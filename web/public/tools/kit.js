@@ -43,4 +43,7 @@
     return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + Kit.esc(title) + '</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;color:#0A0F1C}h1{font-size:1.6rem}h2{font-size:1.2rem;margin-top:1.6rem;border-bottom:2px solid #38BDF8;padding-bottom:.2rem}table{border-collapse:collapse;width:100%;margin:.8rem 0}th,td{border:1px solid #999;padding:.4rem .6rem;text-align:left;vertical-align:top}th{background:#E8F5FD}.muted{color:#555;font-size:.9rem}@media print{body{margin:0}}</style></head><body>' + bodyHtml + '</body></html>';
   };
   window.Kit = Kit;
+  // Skeleton dibuang setelah app.js (defer) selesai membangun antarmuka.
+  function clearSkel() { [].forEach.call(document.querySelectorAll('[data-skel]'), function (e) { e.remove(); }); }
+  if (document.readyState === 'complete') clearSkel(); else document.addEventListener('DOMContentLoaded', clearSkel);
 })();

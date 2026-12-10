@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Entity, Field } from '../../../shared/entities';
 import { renderMd } from '../../../shared/md';
 import { api, errMsg, type Me, type Meta, type Row, type Page } from './api';
-import { useLoad, fmt, toLocalInput, slugify } from './util';
+import { useLoad, useDebounced, fmt, toLocalInput, slugify } from './util';
+import { SkelTable, SkelForm } from './Skel';
 import { MediaPicker } from './Media';
 import { parseMd, MD_IMPORT } from './mdImport';
 
@@ -11,7 +12,8 @@ const REF_SOURCES = ['categories', 'tags', 'applications', 'application_categori
 
 export default function Crud({ ent, meta, me, prefill, clearPrefill }: { ent: Entity; meta: Meta; me: Me; prefill: Row | null; clearPrefill: () => void }) {
   const [mode, setMode] = useState<'list' | 'edit'>('list'), [id, setId] = useState<string | null>(null), [page, setPage] = useState(1), [q, setQ] = useState(''), [status, setStatus] = useState('');
-  const list = useLoad<Page>(() => api(`${ent.key}?page=${page}&q=${encodeURIComponent(q)}&status=${status}`), [ent.key, page, q, status, mode]);
+  const dq = useDebounced(q, 300); // jangan kirim permintaan di setiap ketukan huruf
+  const list = useLoad<Page>(() => api(`${ent.key}?page=${page}&q=${encodeURIComponent(dq)}&status=${status}`), [ent.key, page, dq, status, mode]);
   useEffect(() => { setMode('list'); setPage(1); setQ(''); setStatus(''); }, [ent.key]);
   useEffect(() => { if (prefill) { setId(null); setMode('edit'); } }, [prefill]);
   const hasStatus = ent.content || ent.table === 'prompts';
@@ -22,7 +24,7 @@ export default function Crud({ ent, meta, me, prefill, clearPrefill }: { ent: En
     <div className="filters"><input type="search" placeholder="Cari…" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} aria-label="Cari" />
       {hasStatus && <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} aria-label="Filter status"><option value="">Semua status</option>{meta.statuses.map(s => <option key={s}>{s}</option>)}</select>}</div>
     {list.err && <p className="err">{list.err}</p>}
-    {!d ? <p className="dim">Memuat…</p> : !d.rows.length ? <p className="empty">Belum ada data.</p> :
+    {!d ? (list.err ? null : <SkelTable cols={ent.cols.length} rows={8} />) : !d.rows.length ? <p className="empty">Belum ada data.</p> :
       <div className="tbl"><table><thead><tr>{ent.cols.map(c => <th key={c}>{c.replace(/_/g, ' ')}</th>)}<th /></tr></thead><tbody>
         {d.rows.map(r => <tr key={r.id}>{ent.cols.map(c => <td key={c}>{c === 'status' ? <span className={'st st-' + r[c]}>{r[c]}</span> : /_at$/.test(c) ? fmt(r[c]) : String(r[c] ?? '—')}</td>)}
           <td className="act"><button className="btn" onClick={() => { setId(r.id); setMode('edit'); }}>Ubah</button></td></tr>)}</tbody></table></div>}
@@ -59,7 +61,7 @@ function Editor({ ent, meta, me, id, prefill, onDone }: { ent: Entity; meta: Met
     const r = parseMd(ent.key, imp, refs); setV(o => ({ ...o, ...r.fill }));
     setRep([...(r.report ? ['Laporan verifikasi AI: ' + r.report] : []), ...r.unknown.map(x => 'Tidak dikenali: ' + x), ...r.over.map(x => 'Melebihi batas: ' + x), ...r.review.map(x => 'Perlu verifikasi: ' + x), `${Object.keys(r.fill).length} kolom terisi. Tinjau sebelum menyimpan.`]);
   };
-  if (!loaded) return <p className="dim">{err || 'Memuat…'}</p>;
+  if (!loaded) return err ? <p className="dim">{err}</p> : <><div className="bar"><i className="sk" style={{ width: 200, height: 28 }} /></div><SkelForm n={8} /></>;
   const locked = me.role !== 'admin' && id && v.status && !meta.editorStatuses.includes(v.status);
 
   return (<>

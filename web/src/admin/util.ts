@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
 import { errMsg } from './api';
+export function useDebounced<T>(value: T, ms = 300): T {
+  const [v, setV] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
+  return v;
+}
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | null; err: string; reload: () => void } {
   const [data, setData] = useState<T | null>(null), [err, setErr] = useState(''), [n, setN] = useState(0);
   useEffect(() => { let off = false; setErr(''); fn().then(d => { if (!off) setData(d); }).catch(e => { if (!off) setErr(errMsg(e)); }); return () => { off = true; };

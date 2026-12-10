@@ -8,11 +8,11 @@ import { resolve } from 'node:path';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1000,
+    outDir: 'dist', emptyOutDir: true, target: 'es2020', cssCodeSplit: true, chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: { admin: resolve(__dirname, 'admin/index.html'), lessonPlanner: resolve(__dirname, 'tools/lesson-planner/index.html') },
       // pustaka Excel besar dipisah agar tidak ikut termuat di tempat lain
-      output: { manualChunks: (id: string) => (id.includes('node_modules') && id.includes('xlsx') ? 'vendor-xlsx' : undefined) },
+      output: { manualChunks: (id: string) => (id.includes('node_modules') ? (id.includes('xlsx') ? 'vendor-xlsx' : /node_modules\/(react|react-dom|scheduler)\//.test(id) ? 'vendor-react' : undefined) : undefined) },
     },
   },
   server: { fs: { allow: ['..'] }, proxy: { '/api': 'http://localhost:8787', '/media': 'http://localhost:8787' } },

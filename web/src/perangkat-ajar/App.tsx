@@ -1,19 +1,29 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useWorkspace } from './workflow/useWorkspace';
 import { Stepper } from './workflow/Stepper';
-import { AtpStep } from './workflow/steps/AtpStep';
-import { MateriStep } from './workflow/steps/MateriStep';
-import { RppStep } from './workflow/steps/RppStep';
-import { CetakStep } from './workflow/steps/CetakStep';
-import { SchoolIdentityModal } from './rpp/components/SchoolIdentityModal';
-import { GuidelineModal } from './rpp/components/GuidelineModal';
-import { AiRefineModal } from './rpp/components/AiRefineModal';
-import { RppTableEditorModal } from './rpp/components/RppTableEditorModal';
-import { ExcelGuideAndAiPromptModal } from './rpp/components/ExcelGuideAndAiPromptModal';
 import { AppFooter } from './workflow/AppFooter';
-import { DonasiPage } from './workflow/DonasiPage';
-import { WelcomeModal } from './workflow/WelcomeModal';
+import { StepSkeleton } from './Skeleton';
+
+// Kode tiap langkah dan jendela dimuat malas: halaman pertama hanya memuat kerangka + langkah aktif.
+const AtpStep = lazy(() => import('./workflow/steps/AtpStep').then((m) => ({ default: m.AtpStep })));
+const MateriStep = lazy(() => import('./workflow/steps/MateriStep').then((m) => ({ default: m.MateriStep })));
+const RppStep = lazy(() => import('./workflow/steps/RppStep').then((m) => ({ default: m.RppStep })));
+const CetakStep = lazy(() => import('./workflow/steps/CetakStep').then((m) => ({ default: m.CetakStep })));
+const DonasiPage = lazy(() => import('./workflow/DonasiPage').then((m) => ({ default: m.DonasiPage })));
+const WelcomeModal = lazy(() => import('./workflow/WelcomeModal').then((m) => ({ default: m.WelcomeModal })));
+const SchoolIdentityModal = lazy(() => import('./rpp/components/SchoolIdentityModal').then((m) => ({ default: m.SchoolIdentityModal })));
+const GuidelineModal = lazy(() => import('./rpp/components/GuidelineModal').then((m) => ({ default: m.GuidelineModal })));
+const AiRefineModal = lazy(() => import('./rpp/components/AiRefineModal').then((m) => ({ default: m.AiRefineModal })));
+const RppTableEditorModal = lazy(() => import('./rpp/components/RppTableEditorModal').then((m) => ({ default: m.RppTableEditorModal })));
+const ExcelGuideAndAiPromptModal = lazy(() => import('./rpp/components/ExcelGuideAndAiPromptModal').then((m) => ({ default: m.ExcelGuideAndAiPromptModal })));
+
+/** Saat peramban menganggur, unduh potongan langkah lain agar berpindah langkah terasa instan. */
+const prefetchSteps = () => {
+  void import('./workflow/steps/MateriStep');
+  void import('./workflow/steps/RppStep');
+  void import('./workflow/steps/CetakStep');
+};
 import type { WorkflowStep } from './workflow/types';
 import { useToolEvents } from './events';
 
@@ -41,6 +51,10 @@ const urlFor = (v: View, depth: number): string => {
 export default function App() {
   const ws = useWorkspace();
   useToolEvents(ws.step, ws.units.length);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(prefetchSteps, { timeout: 4000 }); else setTimeout(prefetchSteps, 2500);
+  }, []);
   const ADA_DONASI = () => typeof window !== 'undefined' && window.location.hash === '#donasi';
   const [showDonasi, setShowDonasi] = useState(ADA_DONASI);
 
@@ -158,61 +172,72 @@ export default function App() {
 
       <Stepper ws={ws} onBeforeNavigate={tutupDonasi} />
 
-      {showDonasi ? (
-        <DonasiPage onBack={tutupDonasi} />
-      ) : (
-        <>
-          {ws.step === 'atp' && <AtpStep ws={ws} />}
-          {ws.step === 'materi' && <MateriStep ws={ws} />}
-          {ws.step === 'rpp' && <RppStep ws={ws} />}
-          {ws.step === 'cetak' && <CetakStep ws={ws} />}
-        </>
-      )}
+      <Suspense fallback={<StepSkeleton />}>
+        {showDonasi ? (
+          <DonasiPage onBack={tutupDonasi} />
+        ) : (
+          <>
+            {ws.step === 'atp' && <AtpStep ws={ws} />}
+            {ws.step === 'materi' && <MateriStep ws={ws} />}
+            {ws.step === 'rpp' && <RppStep ws={ws} />}
+            {ws.step === 'cetak' && <CetakStep ws={ws} />}
+          </>
+        )}
+      </Suspense>
 
       <AppFooter onOpenDonasi={bukaDonasi} />
 
-      {/* Pemakaian pertama (aplikasi kosong): arahkan guru mengisi identitas */}
-      <WelcomeModal
-        isOpen={ws.showWelcome}
-        onManual={() => {
-          ws.dismissWelcome();
-          ws.setIsIdentityModalOpen(true);
-        }}
-        onSkip={ws.dismissWelcome}
-      />
-
-      {/* Modal bersama */}
-      <SchoolIdentityModal
-        isOpen={ws.isIdentityModalOpen}
-        onClose={() => ws.setIsIdentityModalOpen(false)}
-        identity={ws.identity}
-        onSave={ws.handleSaveIdentity}
-        onClear={ws.handleClearIdentity}
-      />
-      <GuidelineModal isOpen={ws.isGuidelineModalOpen} onClose={() => ws.setIsGuidelineModalOpen(false)} />
-      {ws.activeModulAjar && (
-      <AiRefineModal
-        isOpen={ws.isAiRefineModalOpen}
-        onClose={() => ws.setIsAiRefineModalOpen(false)}
-        modulAjar={ws.activeModulAjar}
-        identity={ws.identity}
-        onApplyEnrichment={ws.handleApplyEnrichment}
-      />
-      )}
-      <RppTableEditorModal
-        isOpen={ws.isRppEditorOpen}
-        onClose={() => ws.setIsRppEditorOpen(false)}
-        modulList={ws.currentModulAjarList}
-        selectedModulIndex={ws.safeModulIndex}
-        onSaveModul={ws.handleSaveModulFromEditor}
-        identity={ws.identity}
-        initialTab={ws.rppEditorInitialTab}
-      />
-      <ExcelGuideAndAiPromptModal
-        isOpen={ws.isExcelGuideModalOpen}
-        onClose={() => ws.setIsExcelGuideModalOpen(false)}
-        identity={ws.identity}
-      />
+      {/* Jendela dimuat malas dan hanya dipasang saat dibuka */}
+      <Suspense fallback={null}>
+        {/* Pemakaian pertama (aplikasi kosong): arahkan guru mengisi identitas */}
+        {ws.showWelcome && (
+          <WelcomeModal
+            isOpen={ws.showWelcome}
+            onManual={() => {
+              ws.dismissWelcome();
+              ws.setIsIdentityModalOpen(true);
+            }}
+            onSkip={ws.dismissWelcome}
+          />
+        )}
+        {ws.isIdentityModalOpen && (
+          <SchoolIdentityModal
+            isOpen={ws.isIdentityModalOpen}
+            onClose={() => ws.setIsIdentityModalOpen(false)}
+            identity={ws.identity}
+            onSave={ws.handleSaveIdentity}
+            onClear={ws.handleClearIdentity}
+          />
+        )}
+        {ws.isGuidelineModalOpen && <GuidelineModal isOpen={ws.isGuidelineModalOpen} onClose={() => ws.setIsGuidelineModalOpen(false)} />}
+        {ws.activeModulAjar && ws.isAiRefineModalOpen && (
+          <AiRefineModal
+            isOpen={ws.isAiRefineModalOpen}
+            onClose={() => ws.setIsAiRefineModalOpen(false)}
+            modulAjar={ws.activeModulAjar}
+            identity={ws.identity}
+            onApplyEnrichment={ws.handleApplyEnrichment}
+          />
+        )}
+        {ws.isRppEditorOpen && (
+          <RppTableEditorModal
+            isOpen={ws.isRppEditorOpen}
+            onClose={() => ws.setIsRppEditorOpen(false)}
+            modulList={ws.currentModulAjarList}
+            selectedModulIndex={ws.safeModulIndex}
+            onSaveModul={ws.handleSaveModulFromEditor}
+            identity={ws.identity}
+            initialTab={ws.rppEditorInitialTab}
+          />
+        )}
+        {ws.isExcelGuideModalOpen && (
+          <ExcelGuideAndAiPromptModal
+            isOpen={ws.isExcelGuideModalOpen}
+            onClose={() => ws.setIsExcelGuideModalOpen(false)}
+            identity={ws.identity}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

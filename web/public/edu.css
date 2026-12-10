@@ -223,3 +223,29 @@ a{color:var(--cer);text-underline-offset:3px}a:hover{color:var(--ink)}
 .hs-copy{padding-bottom:calc(var(--over-lap) + 5.4rem)}
 .hslide-intro{padding-bottom:calc(var(--over-lap) + 5rem)}
 @media(max-width:520px){.hs-copy{padding-bottom:calc(var(--over-lap) + 7rem)}.hslide-intro{padding-bottom:calc(var(--over-lap) + 6rem)}}
+
+/* ===== Lazy loading + skeleton + performa gulir ===== */
+@keyframes skm{to{transform:translateX(100%)}}
+.skl{position:relative;overflow:hidden;background:var(--powder)}
+.skl::after,.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:translateX(-100%);animation:skm 1.3s ease-in-out infinite;pointer-events:none}
+figure.skl{min-height:12rem}
+img.lz{opacity:0;transition:opacity .35s ease}img.lz.ld{opacity:1}
+.sk{display:block;position:relative;overflow:hidden;border-radius:14px;background:var(--powder)}
+.sk-h{height:2.4rem;width:min(420px,70%);margin-bottom:1rem}.sk-l{height:1rem;width:min(640px,100%);margin:.6rem 0}.sk-l.s{width:55%}.sk-c{height:240px;border-radius:28px}
+.sk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-top:1.6rem}
+.skel-page{position:fixed;left:0;right:0;bottom:0;top:69px;z-index:45;background:var(--bg);padding:2rem 0;opacity:0;transition:opacity .18s ease;pointer-events:none;overflow:hidden}.skel-page.on{opacity:1}
+[data-skel]{display:block}[data-skel] .sk-c{height:180px;border-radius:18px;margin-top:1rem}
+/* kartu menumpuk: peredupan lewat overlay (opacity) menggantikan filter:brightness yang mahal */
+.stack .tile::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#000;opacity:calc(var(--s,0)*.1);pointer-events:none}
+.pcard{backface-visibility:hidden}
+@media(max-width:900px){.hd{-webkit-backdrop-filter:none;backdrop-filter:none;background:#fff}}
+@media(prefers-reduced-motion:reduce){.skl::after,.sk::after{animation:none}.skel-page,img.lz{transition:none}}
+@media print{.skel-page{display:none}}
+
+/* ===== Seluruh kartu = satu tautan (ketukan pertama langsung membuka halaman) ===== */
+.post{position:relative}.post h3 a::after{content:"";position:absolute;inset:0;border-radius:inherit}.post:focus-within{outline:3px solid var(--blue);outline-offset:3px}.post h3 a:focus-visible{outline:none}
+.pcard h3 a::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:2}.pcard:focus-within{outline:3px solid var(--yel);outline-offset:3px}.pcard h3 a:focus-visible{outline:none}
+.pcard,.tile,.post,.card{cursor:pointer;-webkit-tap-highlight-color:rgba(10,31,92,.08)}
+.pbtn{pointer-events:none}
+.hslide-post .hs-copy{position:static}
+a,button,.tile,.post,.card,.pcard{touch-action:manipulation}

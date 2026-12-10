@@ -26,3 +26,6 @@ body{overflow-wrap:break-word;min-width:0}
 @media(min-width:901px){.pill{display:none}}
 @media(prefers-reduced-motion:reduce){.sp{display:none}.pill,.hd,.tile-art img{transition:none}.tile:hover .tile-art img{transform:none}}
 @media print{.sp{display:none}.rv-on .rv{opacity:1!important;transform:none!important}}
+/* Layar sentuh: tanpa gaya :hover yang berubah (iOS/Android menganggap ketukan pertama sebagai "hover" dan baru membuka tautan di ketukan kedua). */
+@media(hover:none){html .tile:hover,html .btn:hover,html .pillar:hover{transform:none}html .tile:hover .go{transform:none}html .tile:hover .tile-art img,html .tile:focus-within .tile-art img{transform:none}}
+.tile:active,.post:active,.pcard:active{opacity:.94}

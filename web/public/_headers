@@ -9,7 +9,15 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /edu.css
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/footer.css
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/motion.css
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/edu.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/js/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /tools/*
   Cache-Control: public, max-age=300
 /ill/*

@@ -28,3 +28,17 @@ fieldset{grid-column:1/-1;border:1.5px solid var(--line);border-radius:12px}.chk
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.8rem}.mi{margin:0;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}.th{aspect-ratio:4/3;background:var(--powder);display:flex;align-items:center;justify-content:center}.th img{width:100%;height:100%;object-fit:cover}.doc{font-weight:800;color:var(--cer)}
 .mi figcaption{padding:.6rem;display:flex;flex-direction:column;gap:.2rem}.acts{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.3rem}.acts .btn{padding:.2rem .6rem;font-size:.78rem}
 @media(max-width:860px){.body{grid-template-columns:1fr}.side{display:none;position:fixed;top:52px;left:0;width:260px;z-index:40;box-shadow:0 20px 40px rgba(0,0,0,.25)}.side.open{display:block}.menu{display:inline-flex}.form{grid-template-columns:1fr}.who{display:none}}
+
+/* ===== Skeleton + performa ===== */
+@keyframes skm{to{transform:translateX(100%)}}
+.sk{display:block;position:relative;overflow:hidden;border-radius:8px;background:#E6EBF3}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:translateX(-100%);animation:skm 1.3s ease-in-out infinite}
+.sk-fill{position:absolute;inset:0;border-radius:0}.th{position:relative}
+.sk-tbl{padding:.4rem .8rem}.sk-row{display:flex;gap:1rem;padding:.8rem 0;border-bottom:1px solid var(--line)}.sk-row:last-child{border-bottom:0}.sk-row .sk{height:14px}
+.sk-stat{gap:.6rem;cursor:default}
+.boot{min-height:100vh;background:var(--ice)}.boot-top{height:52px;background:var(--ink)}.boot-body{display:grid;grid-template-columns:240px 1fr;gap:1rem}.boot-side{background:#fff;border-right:1px solid var(--line);padding:1rem .8rem;display:grid;gap:.6rem;align-content:start;min-height:calc(100vh - 52px)}.boot-side .sk{height:34px;border-radius:12px}.boot-main{padding:1.2rem;display:grid;gap:.8rem;align-content:start}.boot-main .sk-t{height:28px;width:220px}.boot-main .sk-b{height:120px;border-radius:16px}
+@media(max-width:860px){.boot-body{grid-template-columns:1fr}.boot-side{display:none}}
+.is-pending{opacity:.6;transition:opacity .15s ease}
+.mi{content-visibility:auto;contain-intrinsic-size:auto 260px}
+.th img{opacity:0;transition:opacity .3s ease}.th img.ld{opacity:1}
+@media(prefers-reduced-motion:reduce){.sk::after{animation:none}.th img,.is-pending{transition:none}}

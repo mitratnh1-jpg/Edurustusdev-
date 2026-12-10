@@ -11,7 +11,7 @@ export const SITE = 'Rutusdev Edu';
 const ld = (o: object) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 export const crumbsLd = (origin: string, cs: Crumb[]) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: cs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: origin + c.path })) });
 export const crumbsHtml = (cs: Crumb[]) => `<nav class="crumbs" aria-label="Jejak halaman"><ol>${cs.map((c, i) => `<li>${i < cs.length - 1 ? `<a href="${esc(c.path)}">${esc(c.name)}</a>` : `<span aria-current="page">${esc(c.name)}</span>`}</li>`).join('')}</ol></nav>`;
-const LOGO = (dark = false) => `<img class="logo" src="/logo-rutusdev-edu${dark ? '-dark' : ''}.png" width="641" height="104" alt="Rutusdev Edu">`;
+const LOGO = (dark = false) => `<img class="logo" src="/logo-rutusdev-edu${dark ? '-dark' : ''}.png" width="641" height="104" alt="Rutusdev Edu" decoding="async"${dark ? ' loading="lazy"' : ' fetchpriority="high"'}>`;
 
 const SOC_ICON: Record<string, string> = { YouTube: '<path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.200 0-7.800.4A2.500 2.500 0 0 0 2.400 7.200C2 8.800 2 12 2 12s0 3.200.4 4.800a2.500 2.500 0 0 0 1.800 1.800C5.800 19 12 19 12 19s6.200 0 7.800-.4a2.500 2.500 0 0 0 1.800-1.800c.4-1.600.4-4.800.4-4.800s0-3.200-.4-4.800ZM10 15V9l5.200 3Z"/>', GitHub: '<path d="M12 2a10 10 0 0 0-3.200 19.500c.5.100.7-.2.7-.5v-1.800c-2.800.6-3.400-1.200-3.400-1.200-.5-1.200-1.100-1.500-1.100-1.500-.9-.6.100-.6.100-.6 1 .1 1.500 1 1.500 1 .9 1.500 2.300 1.100 2.900.8.1-.7.4-1.100.6-1.400-2.200-.3-4.600-1.100-4.600-5 0-1.100.4-2 1-2.700-.1-.3-.4-1.300.1-2.700 0 0 .8-.3 2.800 1a9.600 9.600 0 0 1 5 0c1.900-1.300 2.800-1 2.800-1 .5 1.400.2 2.400.1 2.700.6.7 1 1.600 1 2.700 0 3.900-2.400 4.700-4.600 5 .4.300.7.900.7 1.800v2.700c0 .3.200.6.700.5A10 10 0 0 0 12 2Z"/>', X: '<path d="M17.800 3h3l-6.500 7.500L22 21h-6l-4.700-6.100L5.900 21h-3l7-8L2 3h6.100l4.200 5.600ZM16.800 19.200h1.700L7.300 4.700H5.500Z"/>' };
 
@@ -30,7 +30,7 @@ export function layout(env: Env, origin: string, S: Settings, p: Page): string {
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5FB8F2">
 ${meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/edu.css"><link rel="stylesheet" href="/footer.css"><link rel="stylesheet" href="/motion.css">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-async><noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript><link rel="stylesheet" href="/edu.css"><link rel="stylesheet" href="/footer.css"><link rel="stylesheet" href="/motion.css">
 ${(p.ld || []).map(ld).join('\n')}
 </head><body>
 <a class="skip" href="#main">Lewati ke konten</a>
