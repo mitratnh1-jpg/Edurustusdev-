@@ -144,7 +144,7 @@
   onScroll();
   if (!('IntersectionObserver' in window)) return;
   var sel = '.hero-in > *, .tile, .post, .card, .split > *, .sec .h2, .sec-title, .appbox, .ft-top > *, .ft-mark, .cta, .empty';
-  var els = [].slice.call(d.querySelectorAll(sel)).filter(function (e) { return !e.closest('.prose') && !e.closest('.rv') && !e.closest('.hero'); });
+  var els = [].slice.call(d.querySelectorAll(sel)).filter(function (e) { return !e.closest('.prose') && !e.closest('.rv') && !e.closest('.hero') && !e.closest('.stack'); });
   root.classList.add('rv-on');
   var io = new IntersectionObserver(function (items) {
     items.forEach(function (it) {
@@ -158,4 +158,31 @@
     var p = e.parentElement, n = seen.get(p) || 0; seen.set(p, n + 1);
     e.classList.add('rv'); e.style.setProperty('--d', Math.min(n, 5) * 70 + 'ms'); io.observe(e);
   });
+})();
+
+// Prinsip kami: kartu menumpuk (sticky); kartu yang tertutup mengecil dan meredup. Hanya di layar <= 900px.
+(function () {
+  var d = document, st = d.querySelector('.stack'); if (!st) return;
+  var cards = [].slice.call(st.children), mq = window.matchMedia('(max-width: 900px)');
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0;
+  function clear() { cards.forEach(function (c) { c.style.transform = ''; c.style.filter = ''; }); }
+  function update() {
+    raf = 0;
+    if (!mq.matches || reduce) { clear(); return; }
+    var prog = cards.map(function (c, i) {
+      var nx = cards[i + 1]; if (!nx) return 0;
+      var top = parseFloat(getComputedStyle(c).top) || 0, nTop = parseFloat(getComputedStyle(nx).top) || 0;
+      var far = c.offsetHeight + 19, near = nTop - top, dd = nx.getBoundingClientRect().top - top;
+      return Math.max(0, Math.min(1, (far - dd) / Math.max(1, far - near)));
+    });
+    cards.forEach(function (c, i) {
+      var s = 0; for (var j = i; j < cards.length; j++) s += prog[j];
+      c.style.transform = s ? 'scale(' + (1 - 0.045 * s).toFixed(4) + ')' : '';
+      c.style.filter = s ? 'brightness(' + (1 - 0.1 * s).toFixed(3) + ')' : '';
+    });
+  }
+  function req() { if (!raf) raf = requestAnimationFrame(update); }
+  window.addEventListener('scroll', req, { passive: true }); window.addEventListener('resize', req);
+  if (mq.addEventListener) mq.addEventListener('change', req);
+  update();
 })();
