@@ -27,7 +27,7 @@ export function layout(env: Env, origin: string, S: Settings, p: Page): string {
     `<meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(p.desc)}"><meta property="og:url" content="${esc(url)}">`,
     `<meta property="og:image" content="${esc(origin + (p.image || '/og-default.png'))}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(origin + (p.image || '/og-default.png'))}">`,
   ].join('\n');
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0A1F5C">
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5FB8F2">
 ${meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/edu.css"><link rel="stylesheet" href="/footer.css"><link rel="stylesheet" href="/motion.css">
@@ -49,7 +49,7 @@ ${(p.ld || []).map(ld).join('\n')}
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/about/">Tentang</a><a href="/contact/">Kontak</a><a href="/privacy/">Privasi</a></nav>
 </div>
 <div class="ft-bar"><span>© ${new Date().getUTCFullYear()} Rutusdev Edu</span><span>Aplikasi dan solusi digital untuk guru Indonesia</span></div>
-</div><div class="ft-mark" aria-hidden="true">rutusdev</div></footer>
+</div><div class="ft-mark" aria-hidden="true"><span data-text="rutusdev">rutusdev</span></div></footer>
 <nav class="pill" aria-label="Navigasi cepat">${nav('home', '/', 'Beranda')}${nav('learn', '/learn/', 'Belajar')}<a class="pill-cta" href="/apps/"${p.active === 'apps' ? ' aria-current="page"' : ''}>Coba gratis <span aria-hidden="true">→</span></a>${nav('articles', '/articles/', 'Artikel')}${nav('about', '/about/', 'Tentang')}</nav>
 <script src="/edu.js" defer></script>${env.CF_BEACON_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${esc(env.CF_BEACON_TOKEN)}"}'></script>` : ''}
 </body></html>`;
