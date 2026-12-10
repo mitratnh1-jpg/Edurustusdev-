@@ -216,3 +216,10 @@ a{color:var(--cer);text-underline-offset:3px}a:hover{color:var(--ink)}
   .stack .tile-n{grid-area:n;align-self:end}.stack .tile h3{grid-area:h;align-self:start}.stack .tile p{grid-area:p;align-self:start}
   .stack .tile-art{grid-area:art;height:210px;margin:0}
 }
+
+/* Kontrol slide hero (garis progres, 02/02, tombol) tidak lagi tertimpa kartu .over, yang menimpa 28px bagian bawah hero (margin-top:-28px). */
+:root{--over-lap:28px}
+.hero-ui{bottom:calc(var(--over-lap) + 1rem)}
+.hs-copy{padding-bottom:calc(var(--over-lap) + 5.4rem)}
+.hslide-intro{padding-bottom:calc(var(--over-lap) + 5rem)}
+@media(max-width:520px){.hs-copy{padding-bottom:calc(var(--over-lap) + 7rem)}.hslide-intro{padding-bottom:calc(var(--over-lap) + 6rem)}}
