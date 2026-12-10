@@ -71,7 +71,7 @@
   onScroll();
   if (!('IntersectionObserver' in window)) return;
   var sel = '.hero-in > *, .tile, .post, .card, .split > *, .sec .h2, .sec-title, .appbox, .ft-top > *, .ft-mark, .cta, .empty';
-  var els = [].slice.call(d.querySelectorAll(sel)).filter(function (e) { return !e.closest('.prose') && !e.closest('.rv'); });
+  var els = [].slice.call(d.querySelectorAll(sel)).filter(function (e) { return !e.closest('.prose') && !e.closest('.rv') && !e.closest('.hero'); });
   root.classList.add('rv-on');
   var io = new IntersectionObserver(function (items) {
     items.forEach(function (it) {
