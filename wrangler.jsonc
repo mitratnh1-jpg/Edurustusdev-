@@ -30,10 +30,10 @@
   "vars": {
     "ALLOWED_ORIGIN": "https://edu.rutusdev.com",
     // Hostname tim Zero Trust tanpa https://, dan dua AUD (aplikasi /admin* dan /api/admin*) dipisah koma.
-    "CF_ACCESS_TEAM_DOMAIN": "GANTI_NAMA_TIM.cloudflareaccess.com",
-    "CF_ACCESS_AUD": "GANTI_AUD_ADMIN,GANTI_AUD_API",
+    "CF_ACCESS_TEAM_DOMAIN": "shy-sun-ca35.cloudflareaccess.com",
+    "CF_ACCESS_AUD": "382bedf444ea3a5a1a79ba397fcf0e0a5a2e36c5a59bc585e40720b0ad98f2ba",
     // Admin utama (peran admin). Editor tambahan dikelola di CMS → Sistem → Pengguna admin.
-    "ADMIN_EMAILS": "GANTI_EMAIL_ADMIN",
+    "ADMIN_EMAILS": "koposmo.surjo@gmail.com",
     "CSP_REPORT_ONLY": "0",
     // Opsional: token Cloudflare Web Analytics (tanpa cookie).
     "CF_BEACON_TOKEN": ""
