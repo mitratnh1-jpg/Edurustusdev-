@@ -1,10 +1,19 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
 
-// Hanya panel admin (React) yang dibangun Vite → /admin/. Situs publik dirender Worker (SSR) agar HTML-nya langsung berisi konten.
+// Panel admin (React) → /admin/. Lesson Planner (Perangkat Ajar Terpadu, React + Tailwind) → /tools/lesson-planner/.
+// Situs publik dirender Worker (SSR) agar HTML-nya langsung berisi konten. Alat guru lain tetap berkas statis di public/tools.
 export default defineConfig({
-  plugins: [react()],
-  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: { admin: resolve(__dirname, 'admin/index.html') } } },
+  plugins: [react(), tailwindcss()],
+  build: {
+    outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      input: { admin: resolve(__dirname, 'admin/index.html'), lessonPlanner: resolve(__dirname, 'tools/lesson-planner/index.html') },
+      // pustaka Excel besar dipisah agar tidak ikut termuat di tempat lain
+      output: { manualChunks: (id: string) => (id.includes('node_modules') && id.includes('xlsx') ? 'vendor-xlsx' : undefined) },
+    },
+  },
   server: { fs: { allow: ['..'] }, proxy: { '/api': 'http://localhost:8787', '/media': 'http://localhost:8787' } },
 });
