@@ -7,7 +7,7 @@ Portal dan CMS untuk guru Indonesia — `edu.rutusdev.com`. Implementasi dari do
 | Situs publik (SSR) | `worker/public.ts`, `worker/layout.ts`, `web/public/edu.css` | HTML langsung berisi konten, title, canonical, OG, JSON-LD. Tanpa JS wajib. |
 | API admin + peran | `worker/admin.ts`, `worker/access.ts`, `shared/entities.ts` | JWT Access diverifikasi di Worker; admin/editor; log aktivitas. |
 | CMS (React/Vite) | `web/src/admin/` → `/admin/` | Konten, Aplikasi, Media, Prompt Studio (+ impor Markdown), Pengaturan, Analitik, Log. |
-| Media R2 | `worker/media.ts` | Validasi magic bytes, kunci acak, public/private, SVG ditolak. |
+| Media R2 | `worker/media.ts` | Validasi magic bytes, kunci acak, public/private, SVG ditolak. Gambar dikompres di peramban (WebP ≤1600px, target ~220 KB); server membatasi 2 MB / 4096px. |
 | SEO | `worker/seo.ts` | `sitemap.xml` dari D1 (hanya published), `robots.txt`, redirect 301 slug. |
 | Aplikasi guru (MVP) | `web/public/tools/*` | Lesson Planner, Quiz Studio, Assessment Studio — berjalan di peramban, tanpa akun. |
 | Skema | `migrations/` | `0001_init`, `0002_seed_awal` (pilar, katalog, preset, pengaturan; tanpa konten palsu). |

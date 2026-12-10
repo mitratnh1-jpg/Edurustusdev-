@@ -2,6 +2,8 @@ import { type Env, type Row, json, uuid, clip, likeEsc, nowIso } from './util';
 import { MEDIA_KEY_RE } from '../shared/md';
 
 const MAX_BYTES = 5 * 1024 * 1024;
+// Pengaman hemat storage: klien sudah mengompres (WebP ≤1600px, target ~220 KB). Gambar non-GIF yang lolos dari kompresi klien dibatasi di sini.
+const IMG_MAX_BYTES = 2 * 1024 * 1024, IMG_MAX_SIDE = 4096;
 const OFFICE: Record<string, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -52,6 +54,11 @@ export async function uploadMedia(req: Request, env: Env, email: string): Promis
   if (!buf.length || buf.length > MAX_BYTES) return json({ error: 'size', detail: 'Ukuran berkas harus 1 byte–5 MB.' }, 413);
   const kind = sniff(buf, (q.get('ext') || '').toLowerCase());
   if (!kind) return json({ error: 'type', detail: 'Hanya PNG, JPG, WebP, GIF, PDF, DOCX, PPTX, atau XLSX.' }, 415);
+  if (kind.image && kind.mime !== 'image/gif') {
+    if (buf.length > IMG_MAX_BYTES) return json({ error: 'size', detail: 'Gambar terlalu besar (maks 2 MB setelah kompresi). Kecilkan dulu resolusinya.' }, 413);
+    const sz = imageSize(buf);
+    if (sz && Math.max(sz.width, sz.height) > IMG_MAX_SIDE) return json({ error: 'size', detail: `Dimensi gambar maks ${IMG_MAX_SIDE}px pada sisi terpanjang.` }, 413);
+  }
   const scope = SCOPES.includes(q.get('scope') || '') ? q.get('scope')! : 'general';
   const owner = /^[a-z0-9-]{1,64}$/.test(q.get('owner') || '') ? q.get('owner')! : 'umum';
   const access = q.get('access') === 'private' ? 'private' : 'public';
@@ -60,7 +67,7 @@ export async function uploadMedia(req: Request, env: Env, email: string): Promis
   const id = uuid(), key = `media/${scope}/${owner}/${id}.${kind.ext}`;
   if (!MEDIA_KEY_RE.test(key)) return json({ error: 'key' }, 400);
   const dim = kind.image ? imageSize(buf) : null;
-  await env.MEDIA.put(key, buf, { httpMetadata: { contentType: kind.mime }, customMetadata: { by: email } });
+  await env.MEDIA.put(key, buf, { httpMetadata: { contentType: kind.mime, cacheControl: access === 'public' ? 'public, max-age=31536000, immutable' : 'private, no-store' }, customMetadata: { by: email } });
   try {
     await env.DB.prepare('INSERT INTO media (id, object_key, mime_type, size_bytes, alt_text, width, height, access_level, attribution, license, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(id, key, kind.mime, buf.length, alt || null, dim?.width ?? null, dim?.height ?? null, access, clip(q.get('attribution'), 300) || null, clip(q.get('license'), 120) || null, email, nowIso()).run();

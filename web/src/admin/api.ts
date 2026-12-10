@@ -22,24 +22,60 @@ export async function api<T = any>(path: string, o: { method?: string; json?: un
   if (!r.ok) throw new Error(d.detail || d.error || String(r.status));
   return d as T;
 }
-// Kecilkan gambar di peramban (WebP ≤1920px; canvas juga membuang EXIF/GPS) sebelum diunggah.
-async function optimize(file: File): Promise<File> {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+
+// ---- Kompresi gambar di peramban (server tidak ikut menanggung beban) ----
+// Strategi: decode sekali → skala ke sisi terpanjang ≤ 1600 px → encode WebP dengan kualitas adaptif sampai ≤ target ukuran
+// → bila masih besar, perkecil dimensi bertahap. Ambil hasil terkecil; berkas asli dipakai hanya bila lebih kecil
+// (kecuali JPEG, selalu di-encode ulang agar EXIF/GPS terbuang). Maksimal 6× encode per gambar.
+export const IMG = { maxSide: 1600, minSide: 900, targetBytes: 220 * 1024, qualities: [0.8, 0.7, 0.6, 0.5], maxInput: 40_000_000 };
+export type Packed = { file: File; before: number; after: number; resized: boolean };
+
+const encode = (cv: HTMLCanvasElement | OffscreenCanvas, type: string, q: number): Promise<Blob | null> =>
+  'convertToBlob' in cv ? cv.convertToBlob({ type, quality: q }).catch(() => null) : new Promise(res => (cv as HTMLCanvasElement).toBlob(res, type, q));
+
+async function pack(file: File): Promise<Packed> {
+  const keep: Packed = { file, before: file.size, after: file.size, resized: false };
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return keep; // GIF (bisa beranimasi) & dokumen dikirim apa adanya
+  let bmp: ImageBitmap | null = null;
   try {
-    const bmp = await createImageBitmap(file), s = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
-    if (file.type === 'image/webp' && s === 1) { bmp.close(); return file; }
-    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
-    cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close();
-    const blob = await new Promise<Blob | null>(res => cv.toBlob(res, 'image/webp', 0.85));
-    return blob && blob.type === 'image/webp' && (blob.size < file.size || s < 1) ? new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }) : file;
-  } catch { return file; }
+    bmp = await createImageBitmap(file); // orientasi EXIF diterapkan otomatis oleh peramban modern
+    const longest = Math.max(bmp.width, bmp.height);
+    let side = Math.min(longest, IMG.maxSide), best: Blob | null = null, bestType = 'image/webp', resized = side < longest;
+    for (let enc = 0; enc < 6; ) {
+      const s = side / longest, w = Math.max(1, Math.round(bmp.width * s)), h = Math.max(1, Math.round(bmp.height * s));
+      const cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const ctx = cv.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null; if (!ctx) break;
+      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bmp, 0, 0, w, h);
+      let done = false;
+      for (const q of IMG.qualities) {
+        if (enc++ >= 6) break;
+        let b = await encode(cv, 'image/webp', q), t = 'image/webp';
+        if (b && b.type !== 'image/webp') { b = file.type === 'image/jpeg' ? await encode(cv, 'image/jpeg', q) : null; t = 'image/jpeg'; } // peramban tanpa encoder WebP
+        if (!b) continue;
+        if (!best || b.size < best.size) { best = b; bestType = t; resized = side < longest; }
+        if (b.size <= IMG.targetBytes) { done = true; break; }
+      }
+      if (done || side <= IMG.minSide) break;
+      side = Math.max(IMG.minSide, Math.round(side * 0.8)); // masih besar → perkecil dimensi
+    }
+    if (!best) return keep;
+    const isJpeg = file.type === 'image/jpeg';
+    if (best.size >= file.size && !isJpeg && !resized) return keep; // jangan memperbesar PNG/WebP yang sudah efisien
+    const ext = bestType === 'image/webp' ? 'webp' : 'jpg';
+    const out = new File([best], file.name.replace(/\.[^.]+$/, '') + '.' + ext, { type: bestType });
+    return { file: out, before: file.size, after: out.size, resized };
+  } catch { return keep; } finally { bmp?.close(); }
 }
-export async function upload(file: File, o: { alt?: string; scope?: string; owner?: string; access?: string; license?: string; attribution?: string }): Promise<Row> {
-  if (file.size > 40_000_000) throw new Error('Berkas terlalu besar (maks 40 MB sebelum dikecilkan).');
-  const f = await optimize(file), ext = (f.name.split('.').pop() || '').toLowerCase();
+
+export type UploadOpts = { alt?: string; scope?: string; owner?: string; access?: string; license?: string; attribution?: string; onStatus?: (s: string) => void };
+export async function upload(file: File, o: UploadOpts): Promise<Row & { _before: number; _after: number }> {
+  if (file.size > IMG.maxInput) throw new Error('Berkas terlalu besar (maks 40 MB sebelum dikecilkan).');
+  o.onStatus?.('Mengompres gambar…');
+  const p = await pack(file), f = p.file, ext = (f.name.split('.').pop() || '').toLowerCase();
+  o.onStatus?.('Mengunggah…');
   const q = new URLSearchParams({ alt: o.alt || '', scope: o.scope || 'general', owner: o.owner || '', access: o.access || 'public', license: o.license || '', attribution: o.attribution || '', ext });
   const r = await call('/api/admin/media?' + q, { method: 'POST', body: f });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.detail || d.error || String(r.status));
-  return d;
+  return { ...d, _before: p.before, _after: p.after };
 }

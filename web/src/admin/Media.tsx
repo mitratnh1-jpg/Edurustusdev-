@@ -9,12 +9,21 @@ export function MediaPicker({ onPick, onClose, scope = 'general', owner = '' }: 
 export default function Media() { return <><div className="bar"><h1>Pustaka media</h1></div><Library scope="general" owner="" /></>; }
 
 function Library({ onPick, scope, owner }: { onPick?: (k: string) => void; scope: string; owner: string }) {
-  const [page, setPage] = useState(1), [q, setQ] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [alt, setAlt] = useState(''), [access, setAccess] = useState('public'), [lic, setLic] = useState(''), [attr, setAttr] = useState('');
+  const [page, setPage] = useState(1), [q, setQ] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [alt, setAlt] = useState(''), [access, setAccess] = useState('public'), [lic, setLic] = useState(''), [attr, setAttr] = useState(''), [info, setInfo] = useState(''), [status, setStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const list = useLoad<Page>(() => api(`media?page=${page}&q=${encodeURIComponent(q)}`), [page, q]);
+  const kb = (n: number) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   const doUpload = async (f: File | undefined) => {
-    if (!f) return; setBusy(true); setErr('');
-    try { await upload(f, { alt, scope, owner: owner || undefined, access, license: lic, attribution: attr }); setAlt(''); setPage(1); list.reload(); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
+    if (!f) return;
+    const reset = () => { if (fileRef.current) fileRef.current.value = ''; };
+    // Cek lebih awal agar tidak membuang waktu mengompres lalu ditolak server.
+    if (access === 'public' && f.type.startsWith('image/') && !alt.trim()) { setInfo(''); setErr('Isi teks alternatif dulu, lalu pilih file lagi.'); document.getElementById('alt')?.focus(); reset(); return; }
+    setBusy(true); setErr(''); setInfo(''); setStatus('');
+    try {
+      const r = await upload(f, { alt, scope, owner: owner || undefined, access, license: lic, attribution: attr, onStatus: setStatus });
+      if (r._after < r._before) setInfo(`Terunggah: ${kb(r._before)} → ${kb(r._after)} (hemat ${Math.round((1 - r._after / r._before) * 100)}%).`); else setInfo(`Terunggah (${kb(r._after)}).`);
+      setAlt(''); setPage(1); list.reload();
+    } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); setStatus(''); reset(); }
   };
   const edit = async (r: Row) => {
     const alt_text = prompt('Teks alternatif', r.alt_text || ''); if (alt_text === null) return;
@@ -28,7 +37,7 @@ function Library({ onPick, scope, owner }: { onPick?: (k: string) => void; scope
       <div className="fld"><label htmlFor="lic">Lisensi</label><input id="lic" value={lic} onChange={e => setLic(e.target.value)} maxLength={120} /></div>
       <div className="fld"><label htmlFor="att">Atribusi/sumber</label><input id="att" value={attr} onChange={e => setAttr(e.target.value)} maxLength={300} /></div>
       <div className="fld"><label htmlFor="file">Berkas (PNG, JPG, WebP, GIF, PDF, DOCX, PPTX, XLSX)</label><input id="file" ref={fileRef} type="file" disabled={busy} accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.pptx,.xlsx" onChange={e => void doUpload(e.target.files?.[0])} /></div></div>
-    {busy && <p className="dim">Mengunggah…</p>}{(err || list.err) && <p className="err">{err || list.err}</p>}
+    {busy && <p className="dim">{status || 'Memproses…'}</p>}{info && !busy && <p className="dim">{info}</p>}{(err || list.err) && <p className="err">{err || list.err}</p>}
     <div className="filters"><input type="search" placeholder="Cari kunci/alt…" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} aria-label="Cari media" /></div>
     <div className="grid">{(d?.rows || []).map(r => <figure key={r.id} className="mi">
       <div className="th">{isImg(r.mime_type) && r.access_level === 'public' ? <img src={'/' + r.object_key} alt={r.alt_text || ''} loading="lazy" /> : <span className="doc">{r.mime_type.split('/').pop()?.slice(0, 12)}</span>}</div>
