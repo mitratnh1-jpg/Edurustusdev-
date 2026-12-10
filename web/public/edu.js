@@ -1,37 +1,76 @@
 
-// Empat pilar: kartu geser bergaya coverflow (kartu tetangga miring 3D), tab dan titik penanda tersinkron.
+// Empat pilar: kartu geser bergaya coverflow (kartu tetangga miring 3D), berputar tanpa ujung (loop), tab dan titik penanda tersinkron.
 (function () {
   var d = document, fl = d.querySelector('.pflow'); if (!fl) return;
-  var cards = [].slice.call(fl.querySelectorAll('.pcard')), tabs = [].slice.call(d.querySelectorAll('.ptab')), dots = d.querySelector('.pdots'), n = cards.length, cur = 0;
-  if (!n) return;
+  var track = fl.querySelector('.ptrack'), orig = [].slice.call(fl.querySelectorAll('.pcard')), tabs = [].slice.call(d.querySelectorAll('.ptab')), dots = d.querySelector('.pdots'), n = orig.length, cur = 0;
+  if (!n || !track) return;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var dotEls = cards.map(function (c, i) {
+  var loop = n > 1;
+  // Gandakan kartu: [salinan] [asli] [salinan]. Pengguna selalu berada di set tengah; saat berhenti di set tepi, posisi dilompatkan senyap ke set tengah.
+  if (loop) {
+    var before = d.createDocumentFragment(), after = d.createDocumentFragment();
+    function clone(c) { var k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); k.setAttribute('inert', ''); k.removeAttribute('id'); return k; }
+    orig.forEach(function (c) { before.appendChild(clone(c)); after.appendChild(clone(c)); });
+    var firstReal = orig[0], lastReal = orig[n - 1];
+    track.insertBefore(before, firstReal);
+    lastReal.parentNode.insertBefore(after, lastReal.nextSibling);
+  }
+  var cards = [].slice.call(track.querySelectorAll('.pcard'));
+  var dotEls = orig.map(function (c, i) {
     var b = d.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Kartu ' + (i + 1));
     b.addEventListener('click', function () { go(i); }); if (dots) dots.appendChild(b); return b;
   });
-  function pos(i) { var c = cards[i]; return c.offsetLeft + c.offsetWidth / 2 - fl.clientWidth / 2; }
-  function go(i) { fl.scrollTo({ left: pos(Math.max(0, Math.min(n - 1, i))), behavior: reduce ? 'auto' : 'smooth' }); }
+  function mod(i) { return ((i % n) + n) % n; }
+  function pos(k) { var c = cards[k]; return c.offsetLeft + c.offsetWidth / 2 - fl.clientWidth / 2; }
+  function idx() { var mid = fl.scrollLeft + fl.clientWidth / 2, best = 0, bd = 1e9; cards.forEach(function (c, k) { var dd = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (dd < bd) { bd = dd; best = k; } }); return best; }
+  function goRaw(k, smooth) { fl.scrollTo({ left: pos(k), behavior: smooth && !reduce ? 'smooth' : 'auto' }); }
+  // go(i): ke kartu i (0..n-1) lewat salinan terdekat, sehingga dari kartu terakhir ke pertama terasa maju terus.
+  function go(i) {
+    if (!loop) { goRaw(Math.max(0, Math.min(n - 1, i)), true); return; }
+    var here = idx(), target = mod(i), bestK = n + target, bd = 1e9;
+    for (var s = 0; s < 3; s++) { var k = s * n + target, dd = Math.abs(k - here); if (dd < bd) { bd = dd; bestK = k; } }
+    goRaw(bestK, true);
+  }
+  function step(dir) { goRaw(Math.max(0, Math.min(cards.length - 1, idx() + dir)), true); }
+  // Lompat senyap ke set tengah setelah gulir berhenti.
+  function recenter() {
+    if (!loop) return;
+    var k = idx();
+    if (k < n || k >= 2 * n) {
+      var snap = fl.style.scrollSnapType; fl.style.scrollSnapType = 'none';
+      goRaw(n + mod(k), false);
+      fl.getBoundingClientRect();
+      fl.style.scrollSnapType = snap;
+      paint();
+    }
+  }
+  var idle = 0;
+  function settle() { clearTimeout(idle); idle = setTimeout(recenter, 140); }
   function paint() {
     var mid = fl.scrollLeft + fl.clientWidth / 2, best = 0, bd = 1e9;
-    cards.forEach(function (c, i) {
+    cards.forEach(function (c, k) {
       var w = c.offsetWidth + 16, dx = (c.offsetLeft + c.offsetWidth / 2 - mid) / w, ad = Math.abs(dx);
-      if (ad < bd) { bd = ad; best = i; }
-      if (!reduce) { var k = Math.max(-1.6, Math.min(1.6, dx)); c.style.transform = 'rotateY(' + (k * 34).toFixed(1) + 'deg) scale(' + (1 - Math.min(Math.abs(k), 1.2) * 0.1).toFixed(3) + ')'; }
+      if (ad < bd) { bd = ad; best = k; }
+      if (!reduce) { var q = Math.max(-1.6, Math.min(1.6, dx)); c.style.transform = 'rotateY(' + (q * 34).toFixed(1) + 'deg) scale(' + (1 - Math.min(Math.abs(q), 1.2) * 0.1).toFixed(3) + ')'; }
     });
-    if (best !== cur || !paint.done) {
-      cur = best; paint.done = 1;
+    var now = loop ? mod(best) : best;
+    if (now !== cur || !paint.done) {
+      cur = now; paint.done = 1;
       tabs.forEach(function (t, i) { t.setAttribute('aria-selected', i === cur ? 'true' : 'false'); });
       dotEls.forEach(function (b, i) { if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
       var t = tabs[cur]; if (t && t.parentNode && t.parentNode.scrollWidth > t.parentNode.clientWidth) t.parentNode.scrollTo({ left: t.offsetLeft - t.parentNode.clientWidth / 2 + t.offsetWidth / 2, behavior: 'smooth' });
     }
   }
   var raf = 0;
-  fl.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }, { passive: true });
+  fl.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); settle(); }, { passive: true });
+  if ('onscrollend' in window) fl.addEventListener('scrollend', function () { clearTimeout(idle); recenter(); });
+  fl.addEventListener('touchend', settle, { passive: true });
   tabs.forEach(function (t, i) { t.addEventListener('click', function () { go(i); }); });
-  fl.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
-  window.addEventListener('resize', function () { fl.scrollLeft = pos(cur); paint(); });
-  fl.scrollLeft = pos(0); paint();
+  fl.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } });
+  window.addEventListener('resize', function () { goRaw(loop ? n + cur : cur, false); paint(); });
+  goRaw(loop ? n : 0, false); paint();
 })();
+
 // Hero slider: geser (scroll-snap), tombol, penghitung, putar otomatis. Tanpa JS, slide tetap bisa digeser dan tautannya berfungsi.
 (function () {
   var d = document, hero = d.querySelector('.hero'); if (!hero) return;

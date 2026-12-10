@@ -163,3 +163,34 @@ a{color:var(--cer);text-underline-offset:3px}a:hover{color:var(--ink)}
 .pdots button::before{content:"";width:8px;height:8px;border-radius:999px;background:#C5CFEA;transition:width .2s,background .2s}.pdots button[aria-current=true]::before{width:24px;background:var(--ink)}
 @media(max-width:520px){.pcard{grid-template-columns:1fr;grid-template-areas:"art" "body";min-height:0;padding:1.2rem}.pbody{padding-top:0}.part{max-height:150px}.pn{top:1rem;left:1.2rem}}
 @media(prefers-reduced-motion:reduce){.pcard{transform:none!important}}
+
+/* ===== Perbaikan beranda: latar gradien Rutusdev 50%, hero lebih lega, tab pilar rapi di ponsel ===== */
+/* Warna gradien Rutusdev (sama dengan wordmark footer) pada opasitas 50%, dilapis putih agar hero di belakangnya tidak tembus. */
+.over{background:linear-gradient(90deg,rgba(255,196,0,.5) 0%,rgba(255,216,77,.5) 30%,rgba(59,107,240,.5) 65%,rgba(196,187,250,.5) 100%),#fff}
+.sec-grad{background:linear-gradient(90deg,rgba(255,196,0,.5) 0%,rgba(255,216,77,.5) 30%,rgba(59,107,240,.5) 65%,rgba(196,187,250,.5) 100%),#fff}
+/* Hero: jarak antarunsur lebih lega; subjudul bergaya sama dengan judul di atasnya */
+.welcome{max-width:640px}
+.welcome .h0{margin:0}
+.welcome small{display:block;margin:1rem auto 0;max-width:30ch;font-size:clamp(1.15rem,3.4vw,1.7rem);font-weight:800;letter-spacing:-.055em;line-height:1.12;color:var(--ink)}
+.welcome .mock-grid{gap:1.4rem;margin-top:2.6rem}
+.welcome .mi{gap:.7rem;font-size:.78rem}
+.hslide-intro .cta{margin-top:2.4rem;gap:1rem}
+.hslide-intro{padding:1rem 0 5rem}
+@media(max-width:520px){
+  .welcome small{margin-top:.8rem;font-size:1.12rem}
+  .welcome .mock-grid{gap:.6rem;margin-top:1.8rem}
+  .welcome .mi{gap:.5rem;font-size:.7rem}
+  .hslide-intro .cta{margin-top:1.8rem;gap:.7rem}
+  .hslide-intro{padding:.6rem 0 5.6rem}
+  /* Empat pilar di ponsel: tab selebar layar dengan tepi memudar, kartu dan titik lebih rapi */
+  .paths{padding:1.6rem 0 1.2rem}
+  .paths .sec-title{margin:.4rem 0 1.2rem}
+  .ptabs{display:flex;width:100%;padding:.25rem;gap:.1rem;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}
+  .ptab{flex:0 0 auto;padding:.45rem .85rem;font-size:.85rem;min-height:42px}
+  .pflow{--cw:min(420px,84vw);margin-top:1.2rem;padding:1rem 0 1.4rem}
+  .pcard{gap:1rem;padding:1.3rem 1.3rem 1.5rem;border-radius:28px}
+  .part{max-height:140px}
+  .pcard h3{font-size:1.6rem}
+  .pcard p{margin-bottom:1.1rem}
+  .pdots{margin-top:.2rem}
+}
