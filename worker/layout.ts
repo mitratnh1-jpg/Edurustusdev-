@@ -49,7 +49,7 @@ ${(p.ld || []).map(ld).join('\n')}
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/about/">Tentang</a><a href="/contact/">Kontak</a><a href="/privacy/">Privasi</a></nav>
 </div>
 <div class="ft-bar"><span>© ${new Date().getUTCFullYear()} Rutusdev Edu</span><span>Aplikasi dan solusi digital untuk guru Indonesia</span></div>
-</div><div class="ft-mark" aria-hidden="true"><span data-text="rutusdev">rutusdev</span></div></footer>
+</div><div class="ft-mark" aria-hidden="true">rutusdev</div></footer>
 <nav class="pill" aria-label="Navigasi cepat">${nav('home', '/', 'Beranda')}${nav('learn', '/learn/', 'Belajar')}<a class="pill-cta" href="/apps/"${p.active === 'apps' ? ' aria-current="page"' : ''}>Coba gratis <span aria-hidden="true">→</span></a>${nav('articles', '/articles/', 'Artikel')}${nav('about', '/about/', 'Tentang')}</nav>
 <script src="/edu.js" defer></script>${env.CF_BEACON_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${esc(env.CF_BEACON_TOKEN)}"}'></script>` : ''}
 </body></html>`;

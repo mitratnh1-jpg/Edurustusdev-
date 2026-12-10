@@ -1,4 +1,4 @@
-/* Footer Rutusdev Edu — hitam pekat bergaya Warih Karya, label mono ala Netlify, aksen kuning #FFC400, wordmark raksasa kuning-biru di dasar putih (gradasi silang bawah untuk kontras). Mobile-first; dimuat setelah edu.css. */
+/* Footer Rutusdev Edu — hitam pekat bergaya Warih Karya, label mono ala Netlify, aksen kuning #FFC400, wordmark raksasa memudar di dasar. Mobile-first; dimuat setelah edu.css. */
 body{padding-bottom:0}
 .ft{background:#000;color:#B9C3DD;padding:2.5rem 0 0;margin:0;overflow:hidden}
 .ft-top{display:grid;grid-template-columns:1fr 1fr;gap:2rem 1rem}
@@ -12,8 +12,8 @@ body{padding-bottom:0}
 .ft-social a{width:44px;height:44px;border-radius:50%;background:#1A1D27;color:#E6EBF8;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s,transform .15s}
 .ft-social a:hover{background:#FFC400;color:#000;transform:translateY(-2px)}
 .ft-bar{display:flex;flex-direction:column;gap:.5rem;margin-top:2.5rem;padding:1.2rem 0;border-top:1px solid #23283A;font:500 .7rem/1.5 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#7F8AA8}
-.ft-mark{font-weight:800;font-size:21vw;line-height:.9;letter-spacing:-.06em;text-align:center;white-space:nowrap;overflow:hidden;padding:1rem 0 96px;user-select:none;pointer-events:none;background:linear-gradient(180deg,#000 0%,#fff 82%)}
-.ft-mark span{position:relative;display:inline-block;padding:.08em .03em;color:transparent;background:linear-gradient(90deg,#FFC400 0%,#FFD84D 30%,#1D4ED8 62%,#3B6BF0 100%);-webkit-background-clip:text;background-clip:text}
-.ft-mark span::after{content:attr(data-text);position:absolute;inset:0;padding:inherit;color:transparent;background:linear-gradient(270deg,#FFC400 0%,#FFD84D 30%,#1D4ED8 62%,#3B6BF0 100%);-webkit-background-clip:text;background-clip:text;-webkit-mask-image:linear-gradient(180deg,transparent 30%,#000 80%);mask-image:linear-gradient(180deg,transparent 30%,#000 80%)}
+.ft-mark{font-weight:800;font-size:21vw;line-height:.8;letter-spacing:-.06em;text-align:center;white-space:nowrap;overflow:hidden;padding:1rem 0 96px;user-select:none;pointer-events:none;
+ background:linear-gradient(90deg,#FFC400 0%,#FFD84D 30%,#3B6BF0 65%,#C4BBFA 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+ -webkit-mask-image:linear-gradient(#000 25%,rgba(0,0,0,0) 92%);mask-image:linear-gradient(#000 25%,rgba(0,0,0,0) 92%)}
 @media(min-width:600px){.ft-bar{flex-direction:row;justify-content:space-between;font-size:.78rem}}
-@media(min-width:901px){.ft{padding-top:4.5rem}.ft-top{grid-template-columns:1.6fr repeat(3,1fr);gap:2.5rem 2rem}.ft-brand{grid-column:auto}.ft-brand .logo{height:40px}.ft-bar{margin-top:4rem}.ft-mark{font-size:min(21vw,18rem);padding-bottom:1rem}}
+@media(min-width:901px){.ft{padding-top:4.5rem}.ft-top{grid-template-columns:1.6fr repeat(3,1fr);gap:2.5rem 2rem}.ft-brand{grid-column:auto}.ft-brand .logo{height:40px}.ft-bar{margin-top:4rem}.ft-mark{font-size:min(21vw,18rem);padding-bottom:0}}

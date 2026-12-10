@@ -60,25 +60,28 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
     const [pillars, apps, posts] = await Promise.all([
       env.DB.prepare('SELECT * FROM application_categories ORDER BY sort_order, name').all<Row>(),
       env.DB.prepare(`SELECT * FROM applications WHERE ${pubWhere('applications')} ORDER BY featured DESC, sort_order, title LIMIT 3`).bind(now).all<Row>(),
-      latest(env, now, 2)]);
+      latest(env, now, 5)]);
     const ps = pillars.results || [];
-    const body = `<section class="hero"><div class="wrap hero-in"><div>
+    const slides = posts.map((p, i) => { const base = '/' + p.kind, href = `${base}/${esc(p.slug)}/`; return `<article class="hslide hslide-post${p.cover_key ? '' : ' hs-nocover'}" aria-roledescription="slide" aria-label="${i + 2} dari ${posts.length + 1}">${img(p.cover_key, p.cover_alt, p.cw, p.ch, 'hs-bg') || ''}<div class="hs-shade"></div><div class="wrap hs-copy"><span class="chip">${p.kind === 'guides' ? 'Panduan' : 'Artikel'}</span><h2 class="hs-t"><a href="${href}">${esc(p.title)}</a></h2><p class="hs-p">${esc(p.excerpt || '')}</p><small class="hs-m">${fmtDate(p.published_at)}</small></div></article>`; }).join('');
+    const body = `<section class="hero" aria-roledescription="carousel" aria-label="Sorotan Rutusdev Edu"><div class="hero-track"><div class="hslide hslide-intro" aria-roledescription="slide" aria-label="1 dari ${posts.length + 1}"><div class="wrap hero-in"><div><img class="hs-mark" src="/logo-mark.svg" alt="" width="72" height="72">
 <span class="eyebrow">${esc(S.hero_eyebrow)}</span>
 <h1 class="h0">${esc(S.hero_title)} <span class="accent">${esc(S.hero_accent)}</span></h1>
 <p class="lead">${esc(S.hero_sub)}</p>
 <p class="cta"><a class="btn btn-sky btn-lg" href="/apps/">${esc(S.cta_primary || 'Jelajahi aplikasi')} →</a> <a class="btn btn-line btn-lg" href="/about/">${esc(S.cta_secondary || 'Kenali Rutusdev Edu')}</a></p></div>
-<div class="hero-art" aria-hidden="true"><div class="mock"><div class="mock-bar"><i></i><i></i><i></i></div><b>Selamat datang, Guru!</b><small>Mari ciptakan pengalaman belajar yang lebih baik.</small><div class="mock-grid"><span class="c-sky">Rencana Pembelajaran</span><span class="c-mint">Kuis Interaktif</span><span class="c-lilac">Asesmen</span></div></div></div></div></section>
+<div class="hero-art" aria-hidden="true"><div class="mock"><div class="mock-bar"><i></i><i></i><i></i></div><b>Selamat datang, Guru!</b><small>Mari ciptakan pengalaman belajar yang lebih baik.</small><div class="mock-grid"><span class="c-sky">Rencana Pembelajaran</span><span class="c-mint">Kuis Interaktif</span><span class="c-lilac">Asesmen</span></div></div></div></div></div>${slides}</div></section>
+<div class="over">
 <section class="sec sec-tight"><div class="wrap"><h2 class="h2 sec-title">Empat pilar untuk guru</h2><div class="tiles tiles-4">${ps.map((p, i) => `<article class="tile c-${['sky', 'rose', 'lilac', 'orange'][i] ?? tone(i)}"><span class="tile-n">${num(i)}</span><h3><a href="/${esc(p.slug)}/">${esc(p.name)}</a></h3><p>${esc(p.description || '')}</p>${art(illSrc(p.slug))}</article>`).join('')}</div></div></section>
 <section class="sec sec-powder"><div class="wrap split"><div><h2 class="h2">Mulai dari kebutuhan di kelas.</h2><p class="muted">Setiap aplikasi menjelaskan hasil yang Anda dapatkan, bukan sekadar nama fitur.</p><p><a class="btn btn-line" href="/apps/">Lihat semua aplikasi</a></p></div>
 <div class="tiles">${(apps.results || []).length ? (apps.results || []).map(appCard).join('') : empty('Aplikasi akan segera tampil di sini.')}</div></div></section>
 <section class="sec sec-ink"><div class="wrap split"><div><h2 class="h2">Teknologi yang dekat dengan praktik mengajar.</h2><p class="on-ink">Bukan sekadar aplikasi. Solusi yang berangkat dari kebutuhan nyata guru.</p><p><a class="btn btn-sky" href="/learn/">Buka pusat belajar</a></p></div>
-<div class="posts">${posts.length ? posts.map(p => textCard(p.kind === 'guides' ? 'Panduan' : 'Artikel', '/' + p.kind, p)).join('') : '<p class="on-ink">Artikel dan panduan pertama sedang disiapkan.</p>'}</div></div></section>
+<div class="posts">${posts.length ? posts.slice(0, 2).map(p => textCard(p.kind === 'guides' ? 'Panduan' : 'Artikel', '/' + p.kind, p)).join('') : '<p class="on-ink">Artikel dan panduan pertama sedang disiapkan.</p>'}</div></div></section>
 <section class="sec"><div class="wrap"><h2 class="h2">Prinsip kami</h2><div class="tiles tiles-4">
 <article class="tile c-sky"><span class="tile-n">01</span><h3>Mudah dipakai</h3><p>Setiap alat menyelesaikan satu pekerjaan yang jelas dan berulang.</p>${art('/ill/principle-easy.svg')}</article>
 <article class="tile c-mint"><span class="tile-n">02</span><h3>Privasi sejak awal</h3><p>Alat berjalan di peramban Anda; tanpa akun siswa dan tanpa pengumpulan isi dokumen.</p>${art('/ill/principle-privacy.svg')}</article>
 <article class="tile c-lilac"><span class="tile-n">03</span><h3>Guru tetap memutuskan</h3><p>Keluaran adalah draf. Anda yang meninjau, menyesuaikan, dan bertanggung jawab atas hasilnya.</p>${art('/ill/principle-teacher.svg')}</article>
 <article class="tile c-sand"><span class="tile-n">04</span><h3>Dapat diakses</h3><p>Nyaman di ponsel dan laptop sekolah, ringan, dan ramah keyboard.</p>${art('/ill/principle-access.svg')}</article></div></div></section>
-<section class="sec sec-ink"><div class="wrap center"><h2 class="h2">Siap meringankan satu pekerjaan hari ini?</h2><p class="on-ink">Pilih satu aplikasi dan coba tanpa mendaftar.</p><p><a class="btn btn-sky btn-lg" href="/apps/">Jelajahi aplikasi →</a></p></div></section>`;
+<section class="sec sec-ink sec-grad"><div class="wrap center"><h2 class="h2">Siap meringankan satu pekerjaan hari ini?</h2><p class="on-ink">Pilih satu aplikasi dan coba tanpa mendaftar.</p><p><a class="btn btn-sky btn-lg" href="/apps/">Jelajahi aplikasi →</a></p></div></section>
+</div>`;
     return out({ title: 'Rutusdev Edu — Aplikasi dan Solusi Digital untuk Guru Indonesia', path: '/', active: 'home', body,
       desc: 'Temukan aplikasi praktis, panduan pembelajaran, dan sumber pengembangan digital untuk membantu guru merancang, mengajar, dan mengevaluasi pembelajaran.',
       ld: [org, { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: origin, inLanguage: 'id', potentialAction: { '@type': 'SearchAction', target: origin + '/search/?q={search_term_string}', 'query-input': 'required name=search_term_string' } }] });
