@@ -1,0 +1,4 @@
+# Salin ke .dev.vars (tidak ikut git). Hanya untuk wrangler dev.
+# Lokal tidak ada JWT Access; atur DEV_ADMIN_EMAIL agar admin bisa dicoba (diabaikan bila ALLOWED_ORIGIN bukan localhost).
+DEV_ADMIN_EMAIL=dev@example.test
+CF_API_TOKEN=
