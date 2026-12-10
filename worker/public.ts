@@ -19,10 +19,15 @@ export async function bump(env: Env, name: string, ref = ''): Promise<void> {
 const img = (key: string | null, alt: string | null, w?: number | null, h?: number | null, cls = '', eager = false) =>
   key ? `<img class="${cls}" src="/${esc(key)}" alt="${esc(alt || '')}"${w && h ? ` width="${w}" height="${h}"` : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : '';
 const empty = (t: string) => `<p class="empty">${esc(t)}</p>`;
-const tags = ['sky', 'lilac', 'mint', 'sand', 'rose', 'ice'];
+const tags = ['sky', 'rose', 'lilac', 'mint', 'sand', 'orange'];
 const tone = (i: number) => tags[i % tags.length];
 
-const appCard = (a: Row, i = 0) => `<article class="card c-${tone(i)}"><h3><a href="/apps/${esc(a.slug)}/" data-ev="app_card_view" data-ref="${esc(a.slug)}">${esc(a.title)}</a></h3><p>${esc(a.tagline || a.summary || '')}</p><div class="row">${a.availability === 'soon' ? '<span class="chip">Segera hadir</span>' : '<span class="chip chip-ok">Tersedia</span>'}<span class="go" aria-hidden="true">→</span></div></article>`;
+// Ilustrasi isometrik (web/public/ill/*.svg). Urutan: ikon media dari CMS → ilustrasi per slug aplikasi → ilustrasi pilar → umum.
+const ILL = new Set(['teacher-tools', 'digital-learning', 'ai-for-educators', 'development', 'lesson-planner', 'quiz-studio', 'assessment-studio', 'principle-easy', 'principle-privacy', 'principle-teacher', 'principle-access', 'generic-app']);
+const illSrc = (...keys: (string | null | undefined)[]) => `/ill/${keys.map(k => String(k || '').replace(/^pil-/, '')).find(k => ILL.has(k)) || 'generic-app'}.svg`;
+const art = (src: string) => `<div class="tile-art"><img src="${src}" alt="" width="240" height="180" loading="lazy" decoding="async"></div>`;
+const num = (i: number) => String(i + 1).padStart(2, '0');
+const appCard = (a: Row, i = 0) => `<article class="tile c-${tone(i)}"><span class="tile-n">${num(i)}</span><h3><a href="/apps/${esc(a.slug)}/" data-ev="app_card_view" data-ref="${esc(a.slug)}">${esc(a.title)}</a></h3><p>${esc(a.tagline || a.summary || '')}</p>${a.icon_key ? `<div class="tile-art"><img src="/${esc(a.icon_key)}" alt="" width="240" height="180" loading="lazy" decoding="async"></div>` : art(illSrc(a.slug, a.category_id))}<div class="tile-row">${a.availability === 'soon' ? '<span class="chip">Segera hadir</span>' : '<span class="chip chip-ok">Tersedia</span>'}<span class="go" aria-hidden="true">→</span></div></article>`;
 const textCard = (kind: string, base: string, a: Row) => `<article class="post"><a class="post-img" href="${base}/${esc(a.slug)}/" tabindex="-1" aria-hidden="true">${img(a.cover_key, a.cover_alt, a.cw, a.ch) || '<span class="ph"></span>'}</a><div><span class="chip">${kind}</span><h3><a href="${base}/${esc(a.slug)}/">${esc(a.title)}</a></h3><p>${esc(a.excerpt || a.summary || '')}</p><small class="muted">${fmtDate(a.published_at)}${a.category_name ? ' · ' + esc(a.category_name) : ''}</small></div></article>`;
 
 async function latest(env: Env, now: string, limit: number): Promise<Row[]> {
@@ -42,7 +47,7 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
   if (!/\/$/.test(path)) return Response.redirect(origin + path + '/' + url.search, 301); // satu bentuk URL: berakhiran "/"
   const S = await settings(env), seg = path.split('/').filter(Boolean), [a, b] = seg, pageN = Math.max(1, Number(url.searchParams.get('page')) || 1);
   const out = (p: Page): Response => new Response(layout(env, origin, S, p), { status: p.status || 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': p.noindex ? 'no-store' : 'public, max-age=60, s-maxage=300' } });
-  const org = { '@context': 'https://schema.org', '@type': 'Organization', name: SITE, url: origin, logo: origin + '/favicon.svg' };
+  const org = { '@context': 'https://schema.org', '@type': 'Organization', name: SITE, url: origin, logo: origin + '/icon-512.png' };
   const notFound = async (): Promise<Response> => {
     const r = await env.DB.prepare('SELECT to_path FROM redirects WHERE from_path = ?').bind(path).first<Row>();
     if (r) return Response.redirect(origin + r.to_path, 301);
@@ -62,17 +67,17 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
 <h1 class="h0">${esc(S.hero_title)} <span class="accent">${esc(S.hero_accent)}</span></h1>
 <p class="lead">${esc(S.hero_sub)}</p>
 <p class="cta"><a class="btn btn-sky btn-lg" href="/apps/">${esc(S.cta_primary || 'Jelajahi aplikasi')} →</a> <a class="btn btn-line btn-lg" href="/about/">${esc(S.cta_secondary || 'Kenali Rutusdev Edu')}</a></p></div>
-<div class="hero-art" aria-hidden="true"><div class="mock"><div class="mock-bar"><i></i><i></i><i></i></div><b>Selamat datang, Guru!</b><small>Mari ciptakan pengalaman belajar yang lebih baik.</small><div class="mock-grid"><span class="c-sky">Rencana Pembelajaran</span><span class="c-mint">Kuis Interaktif</span><span class="c-lilac">Asesmen</span></div></div></div></div>
-<div class="wrap pillars">${ps.map((p, i) => `<a class="pillar c-${tone([0, 1, 2, 3][i] ?? i)}" href="/${esc(p.slug)}/"><b>${esc(p.name)}</b><small>${esc(p.description || '')}</small></a>`).join('')}</div></section>
+<div class="hero-art" aria-hidden="true"><div class="mock"><div class="mock-bar"><i></i><i></i><i></i></div><b>Selamat datang, Guru!</b><small>Mari ciptakan pengalaman belajar yang lebih baik.</small><div class="mock-grid"><span class="c-sky">Rencana Pembelajaran</span><span class="c-mint">Kuis Interaktif</span><span class="c-lilac">Asesmen</span></div></div></div></div></section>
+<section class="sec sec-tight"><div class="wrap"><h2 class="h2 sec-title">Empat pilar untuk guru</h2><div class="tiles tiles-4">${ps.map((p, i) => `<article class="tile c-${['sky', 'rose', 'lilac', 'orange'][i] ?? tone(i)}"><span class="tile-n">${num(i)}</span><h3><a href="/${esc(p.slug)}/">${esc(p.name)}</a></h3><p>${esc(p.description || '')}</p>${art(illSrc(p.slug))}</article>`).join('')}</div></div></section>
 <section class="sec sec-powder"><div class="wrap split"><div><h2 class="h2">Mulai dari kebutuhan di kelas.</h2><p class="muted">Setiap aplikasi menjelaskan hasil yang Anda dapatkan, bukan sekadar nama fitur.</p><p><a class="btn btn-line" href="/apps/">Lihat semua aplikasi</a></p></div>
-<div class="cards">${(apps.results || []).length ? (apps.results || []).map(appCard).join('') : empty('Aplikasi akan segera tampil di sini.')}</div></div></section>
+<div class="tiles">${(apps.results || []).length ? (apps.results || []).map(appCard).join('') : empty('Aplikasi akan segera tampil di sini.')}</div></div></section>
 <section class="sec sec-ink"><div class="wrap split"><div><h2 class="h2">Teknologi yang dekat dengan praktik mengajar.</h2><p class="on-ink">Bukan sekadar aplikasi. Solusi yang berangkat dari kebutuhan nyata guru.</p><p><a class="btn btn-sky" href="/learn/">Buka pusat belajar</a></p></div>
 <div class="posts">${posts.length ? posts.map(p => textCard(p.kind === 'guides' ? 'Panduan' : 'Artikel', '/' + p.kind, p)).join('') : '<p class="on-ink">Artikel dan panduan pertama sedang disiapkan.</p>'}</div></div></section>
-<section class="sec"><div class="wrap"><h2 class="h2">Prinsip kami</h2><div class="cards cards-4">
-<article class="card c-sky"><h3>Mudah dipakai</h3><p>Setiap alat menyelesaikan satu pekerjaan yang jelas dan berulang.</p></article>
-<article class="card c-mint"><h3>Privasi sejak awal</h3><p>Alat berjalan di peramban Anda; tanpa akun siswa dan tanpa pengumpulan isi dokumen.</p></article>
-<article class="card c-lilac"><h3>Guru tetap memutuskan</h3><p>Keluaran adalah draf. Anda yang meninjau, menyesuaikan, dan bertanggung jawab atas hasilnya.</p></article>
-<article class="card c-sand"><h3>Dapat diakses</h3><p>Nyaman di ponsel dan laptop sekolah, ringan, dan ramah keyboard.</p></article></div></div></section>
+<section class="sec"><div class="wrap"><h2 class="h2">Prinsip kami</h2><div class="tiles tiles-4">
+<article class="tile c-sky"><span class="tile-n">01</span><h3>Mudah dipakai</h3><p>Setiap alat menyelesaikan satu pekerjaan yang jelas dan berulang.</p>${art('/ill/principle-easy.svg')}</article>
+<article class="tile c-mint"><span class="tile-n">02</span><h3>Privasi sejak awal</h3><p>Alat berjalan di peramban Anda; tanpa akun siswa dan tanpa pengumpulan isi dokumen.</p>${art('/ill/principle-privacy.svg')}</article>
+<article class="tile c-lilac"><span class="tile-n">03</span><h3>Guru tetap memutuskan</h3><p>Keluaran adalah draf. Anda yang meninjau, menyesuaikan, dan bertanggung jawab atas hasilnya.</p>${art('/ill/principle-teacher.svg')}</article>
+<article class="tile c-sand"><span class="tile-n">04</span><h3>Dapat diakses</h3><p>Nyaman di ponsel dan laptop sekolah, ringan, dan ramah keyboard.</p>${art('/ill/principle-access.svg')}</article></div></div></section>
 <section class="sec sec-ink"><div class="wrap center"><h2 class="h2">Siap meringankan satu pekerjaan hari ini?</h2><p class="on-ink">Pilih satu aplikasi dan coba tanpa mendaftar.</p><p><a class="btn btn-sky btn-lg" href="/apps/">Jelajahi aplikasi →</a></p></div></section>`;
     return out({ title: 'Rutusdev Edu — Aplikasi dan Solusi Digital untuk Guru Indonesia', path: '/', active: 'home', body,
       desc: 'Temukan aplikasi praktis, panduan pembelajaran, dan sumber pengembangan digital untuk membantu guru merancang, mengajar, dan mengevaluasi pembelajaran.',
@@ -84,7 +89,7 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
     const r = await env.DB.prepare(`SELECT a.*, c.name AS cat FROM applications a LEFT JOIN application_categories c ON c.id = a.category_id WHERE ${pubWhere('a')} ORDER BY a.availability, a.sort_order, a.title`).bind(now).all<Row>();
     const rows = r.results || [], cs = [{ name: 'Beranda', path: '/' }, { name: 'Aplikasi', path: '/apps/' }];
     return out({ title: `Katalog Aplikasi untuk Guru | ${SITE}`, desc: 'Aplikasi praktis untuk guru: rencana pembelajaran, kuis interaktif, asesmen, dan lainnya. Dicoba tanpa akun.', path, active: 'apps',
-      body: hero('Aplikasi untuk guru', 'Pilih alat berdasarkan pekerjaan yang ingin Anda ringankan.', cs) + `<section class="sec"><div class="wrap cards">${rows.length ? rows.map(appCard).join('') : empty('Belum ada aplikasi yang diterbitkan.')}</div></section>`,
+      body: hero('Aplikasi untuk guru', 'Pilih alat berdasarkan pekerjaan yang ingin Anda ringankan.', cs) + `<section class="sec"><div class="wrap tiles">${rows.length ? rows.map(appCard).join('') : empty('Belum ada aplikasi yang diterbitkan.')}</div></section>`,
       ld: [crumbsLd(origin, cs)] });
   }
   if (a === 'apps' && b) {
@@ -113,7 +118,7 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
     const cs = [{ name: 'Beranda', path: '/' }, { name: pil.name, path }];
     const intro = renderMd(pil.intro_md).html;
     return out({ title: `${pil.name} — ${plain(pil.description, 70)} | ${SITE}`, desc: plain(pil.intro_md || pil.description, 160), path,
-      body: hero(pil.name, pil.description || '', cs) + `<section class="sec"><div class="wrap">${intro ? `<div class="prose">${intro}</div>` : ''}<h2 class="h2">Aplikasi</h2><div class="cards">${(apps.results || []).length ? (apps.results || []).map(appCard).join('') : empty('Belum ada aplikasi di pilar ini.')}</div>
+      body: hero(pil.name, pil.description || '', cs) + `<section class="sec"><div class="wrap">${intro ? `<div class="prose">${intro}</div>` : ''}<h2 class="h2">Aplikasi</h2><div class="tiles">${(apps.results || []).length ? (apps.results || []).map(appCard).join('') : empty('Belum ada aplikasi di pilar ini.')}</div>
 <h2 class="h2">Bacaan dan panduan</h2><div class="posts posts-grid">${(posts.results || []).length ? (posts.results || []).map(p => textCard(p.kind === 'guides' ? 'Panduan' : 'Artikel', '/' + p.kind, p)).join('') : empty('Konten untuk pilar ini sedang disiapkan.')}</div></div></section>`,
       ld: [crumbsLd(origin, cs)] });
   }
