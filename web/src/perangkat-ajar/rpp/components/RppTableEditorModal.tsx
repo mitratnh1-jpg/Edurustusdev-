@@ -57,8 +57,9 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
 
   // Deep clone current module for safe in-memory editing
   const currentModul = modulList[activeUnitIdx] || modulList[0];
+  // Saat aplikasi masih kosong (belum ada unit), currentModul undefined: JSON.stringify(undefined) bukan JSON valid
   const [editedModul, setEditedModul] = useState<ModulAjarData>(() =>
-    JSON.parse(JSON.stringify(currentModul))
+    currentModul ? JSON.parse(JSON.stringify(currentModul)) : (undefined as unknown as ModulAjarData)
   );
 
   // Sync when activeUnitIdx changes
