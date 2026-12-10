@@ -237,14 +237,13 @@ img.lz{opacity:0;transition:opacity .35s ease}img.lz.ld{opacity:1}
 [data-skel]{display:block}[data-skel] .sk-c{height:180px;border-radius:18px;margin-top:1rem}
 /* kartu menumpuk: peredupan lewat overlay (opacity) menggantikan filter:brightness yang mahal */
 .stack .tile::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#000;opacity:calc(var(--s,0)*.1);pointer-events:none}
-.pcard{backface-visibility:hidden}
 @media(max-width:900px){.hd{-webkit-backdrop-filter:none;backdrop-filter:none;background:#fff}}
 @media(prefers-reduced-motion:reduce){.skl::after,.sk::after{animation:none}.skel-page,img.lz{transition:none}}
 @media print{.skel-page{display:none}}
 
 /* ===== Seluruh kartu = satu tautan (ketukan pertama langsung membuka halaman) ===== */
 .post{position:relative}.post h3 a::after{content:"";position:absolute;inset:0;border-radius:inherit}.post:focus-within{outline:3px solid var(--blue);outline-offset:3px}.post h3 a:focus-visible{outline:none}
-.pcard h3 a::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:2}.pcard:focus-within{outline:3px solid var(--yel);outline-offset:3px}.pcard h3 a:focus-visible{outline:none}
+a.pcard,a.pcard:hover{color:#fff;text-decoration:none}a.pcard:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
 .pcard,.tile,.post,.card{cursor:pointer;-webkit-tap-highlight-color:rgba(10,31,92,.08)}
 .pbtn{pointer-events:none}
 .hslide-post .hs-copy{position:static}
