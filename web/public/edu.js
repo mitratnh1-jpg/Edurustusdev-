@@ -1,3 +1,37 @@
+
+// Empat pilar: kartu geser bergaya coverflow (kartu tetangga miring 3D), tab dan titik penanda tersinkron.
+(function () {
+  var d = document, fl = d.querySelector('.pflow'); if (!fl) return;
+  var cards = [].slice.call(fl.querySelectorAll('.pcard')), tabs = [].slice.call(d.querySelectorAll('.ptab')), dots = d.querySelector('.pdots'), n = cards.length, cur = 0;
+  if (!n) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dotEls = cards.map(function (c, i) {
+    var b = d.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Kartu ' + (i + 1));
+    b.addEventListener('click', function () { go(i); }); if (dots) dots.appendChild(b); return b;
+  });
+  function pos(i) { var c = cards[i]; return c.offsetLeft + c.offsetWidth / 2 - fl.clientWidth / 2; }
+  function go(i) { fl.scrollTo({ left: pos(Math.max(0, Math.min(n - 1, i))), behavior: reduce ? 'auto' : 'smooth' }); }
+  function paint() {
+    var mid = fl.scrollLeft + fl.clientWidth / 2, best = 0, bd = 1e9;
+    cards.forEach(function (c, i) {
+      var w = c.offsetWidth + 16, dx = (c.offsetLeft + c.offsetWidth / 2 - mid) / w, ad = Math.abs(dx);
+      if (ad < bd) { bd = ad; best = i; }
+      if (!reduce) { var k = Math.max(-1.6, Math.min(1.6, dx)); c.style.transform = 'rotateY(' + (k * 34).toFixed(1) + 'deg) scale(' + (1 - Math.min(Math.abs(k), 1.2) * 0.1).toFixed(3) + ')'; }
+    });
+    if (best !== cur || !paint.done) {
+      cur = best; paint.done = 1;
+      tabs.forEach(function (t, i) { t.setAttribute('aria-selected', i === cur ? 'true' : 'false'); });
+      dotEls.forEach(function (b, i) { if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+      var t = tabs[cur]; if (t && t.parentNode && t.parentNode.scrollWidth > t.parentNode.clientWidth) t.parentNode.scrollTo({ left: t.offsetLeft - t.parentNode.clientWidth / 2 + t.offsetWidth / 2, behavior: 'smooth' });
+    }
+  }
+  var raf = 0;
+  fl.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }, { passive: true });
+  tabs.forEach(function (t, i) { t.addEventListener('click', function () { go(i); }); });
+  fl.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
+  window.addEventListener('resize', function () { fl.scrollLeft = pos(cur); paint(); });
+  fl.scrollLeft = pos(0); paint();
+})();
 // Hero slider: geser (scroll-snap), tombol, penghitung, putar otomatis. Tanpa JS, slide tetap bisa digeser dan tautannya berfungsi.
 (function () {
   var d = document, hero = d.querySelector('.hero'); if (!hero) return;
