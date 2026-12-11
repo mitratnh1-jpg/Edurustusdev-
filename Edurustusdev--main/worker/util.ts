@@ -1,0 +1,26 @@
+import { esc } from '../shared/md';
+export { esc };
+export interface Env {
+  DB: D1Database; MEDIA: R2Bucket; ASSETS: Fetcher;
+  ALLOWED_ORIGIN?: string; CF_ACCESS_TEAM_DOMAIN?: string; CF_ACCESS_AUD?: string; ADMIN_EMAILS?: string;
+  CSP_REPORT_ONLY?: string; CF_BEACON_TOKEN?: string; DEV_ADMIN_EMAIL?: string;
+  CF_ZONE_ID?: string; CF_API_TOKEN?: string;
+  RATE_LIMITER_PUBLIC?: RL; RATE_LIMITER_ADMIN?: RL; RATE_LIMITER_UPLOAD?: RL; RATE_LIMITER_EVENT?: RL;
+}
+type RL = { limit(o: { key: string }): Promise<{ success: boolean }> };
+export type Row = Record<string, any>;
+export const json = (d: unknown, s = 200, h: Record<string, string> = {}) =>
+  new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...h } });
+export const nowIso = () => new Date().toISOString();
+export const uuid = () => crypto.randomUUID();
+export const originOf = (env: Env, req: Request) => (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '');
+export const clip = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+export const likeEsc = (s: string) => s.replace(/[\\%_]/g, m => '\\' + m);
+export const clientIp = (req: Request) => req.headers.get('CF-Connecting-IP') || 'unknown';
+export const isLocal = (env: Env) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.ALLOWED_ORIGIN || '');
+// Memecah daftar baris "a | b" menjadi pasangan; dipakai FAQ aplikasi.
+export const lines = (s: string | null | undefined): string[] => (() => { const t = String(s ?? ''); return t.includes('\n') ? t : t.replace(/\\n/g, '\n'); })().split('\n').map(x => x.trim()).filter(Boolean);
+export const fmtDate = (iso: string | null | undefined): string => {
+  if (!iso) return ''; const d = new Date(iso); if (isNaN(+d)) return '';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+};

@@ -1,0 +1,71 @@
+// Rutusdev Edu — satu Worker: routing, SSR publik, API admin, media R2, SEO. Pola mengikuti Rutusmaps (Access JWT di Worker, D1, R2).
+import { type Env, json, originOf, clientIp, nowIso } from './util';
+import { authenticate, handleAdmin } from './admin';
+import { renderPublic, bump } from './public';
+import { serveMedia } from './media';
+import { robots, sitemap } from './seo';
+import { secure } from './security';
+import { EVENT_NAMES } from '../shared/entities';
+
+async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  const p = url.pathname, m = req.method;
+
+  if (p.startsWith('/api/admin')) { // fail-closed: tanpa JWT valid + otorisasi peran → 401
+    const user = await authenticate(req, env);
+    if (!user) return json({ error: 'unauthorized' }, 401);
+    try { return await handleAdmin(req, env, ctx, user, p); } catch (e) { console.error('admin error', e instanceof Error ? e.message : e); return json({ error: 'server' }, 500); }
+  }
+  if (p === '/api/health') return json({ ok: true, time: nowIso() });
+  if (p === '/api/public/event' && m === 'POST') { // analitik agregat tanpa PII; hanya nama peristiwa dari allowlist
+    if (req.headers.get('Origin') !== originOf(env, req)) return json({ error: 'origin' }, 403);
+    if (env.RATE_LIMITER_EVENT && !(await env.RATE_LIMITER_EVENT.limit({ key: clientIp(req) })).success) return json({ error: 'rate' }, 429);
+    const t = await req.text(); if (t.length > 300) return json({ error: 'size' }, 413);
+    let d: any; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
+    const name = String(d?.name || ''), ref = String(d?.ref || '');
+    if (!(EVENT_NAMES as readonly string[]).includes(name) || !/^[a-z0-9-]{0,80}$/.test(ref)) return json({ error: 'invalid' }, 400);
+    ctx.waitUntil(bump(env, name, ref)); return new Response(null, { status: 204 });
+  }
+  if (p.startsWith('/api/')) return json({ error: 'notfound' }, 404);
+
+  if (p.startsWith('/media/') && (m === 'GET' || m === 'HEAD')) return serveMedia(req, env, ctx, async () => !!(await authenticate(req, env)));
+  if (p === '/robots.txt') return robots(env, req);
+  if (p === '/sitemap.xml') return sitemap(env, req);
+
+  if (p === '/admin' ) return Response.redirect(originOf(env, req) + '/admin/', 301);
+  if (p.startsWith('/admin/')) { // pertahanan berlapis: Access di edge, JWT diverifikasi lagi di sini sebelum aset admin dikirim
+    if (!(await authenticate(req, env))) return new Response('Unauthorized', { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    return env.ASSETS.fetch(req);
+  }
+  if (m !== 'GET' && m !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+
+  // Halaman publik: cache edge untuk HTML yang bisa diindeks (kecuali pencarian dan halaman dengan query).
+  const cacheable = !url.search && !p.startsWith('/search');
+  const key = new Request(url.origin + p), cache = caches.default;
+  if (cacheable) { const hit = await cache.match(key); if (hit) return hit; }
+  const res = await renderPublic(req, env, ctx);
+  if (cacheable && res.status === 200) ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+    try { return secure(await route(req, env, ctx, url), env.CSP_REPORT_ONLY === '1', url.pathname); }
+    catch (e) { console.error('fatal', e instanceof Error ? e.stack : e); return secure(new Response('Terjadi kesalahan server.', { status: 500 }), false, url.pathname); }
+  },
+  // Cron: terbitkan konten "scheduled" yang waktunya tiba, lalu buang cache.
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const now = nowIso(); let changed = 0;
+    for (const t of ['articles', 'guides', 'applications', 'learning_resources']) {
+      const r = await env.DB.prepare(`UPDATE ${t} SET status = 'published', updated_at = ? WHERE status = 'scheduled' AND published_at IS NOT NULL AND published_at <= ?`).bind(now, now).run();
+      changed += r.meta.changes || 0;
+    }
+    if (changed) {
+      await env.DB.prepare('INSERT INTO activity_logs (id, actor_email, action, entity_type, entity_id, metadata_json, created_at) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), 'system', 'publish-scheduled', 'cron', null, JSON.stringify({ changed }), now).run();
+      const base = (env.ALLOWED_ORIGIN || '').replace(/\/$/, '');
+      if (base) ctx.waitUntil(Promise.all(['/', '/apps/', '/learn/', '/articles/', '/guides/', '/sitemap.xml'].map(u => caches.default.delete(new Request(base + u)))));
+    }
+    // retensi analitik: 400 hari
+    await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();
+  },
+};
