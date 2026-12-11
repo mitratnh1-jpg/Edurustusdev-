@@ -22,6 +22,7 @@
     "vite.config.ts"
   ],
   "exclude": [
-    "src/perangkat-ajar"
+    "src/perangkat-ajar",
+    "src/assessment-studio"
   ]
 }
