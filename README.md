@@ -10,7 +10,7 @@ Portal dan CMS untuk guru Indonesia — `edu.rutusdev.com`. Implementasi dari do
 | Media R2 | `worker/media.ts` | Validasi magic bytes, kunci acak, public/private, SVG ditolak. Gambar dikompres di peramban (WebP ≤1600px, target ~220 KB); server membatasi 2 MB / 4096px. |
 | SEO | `worker/seo.ts` | `sitemap.xml` dari D1 (hanya published), `robots.txt`, redirect 301 slug. |
 | Aplikasi guru (MVP) | `web/public/tools/*` | Quiz Studio — berjalan di peramban, tanpa akun. |
-| Assessment Studio | `web/tools/assessment-studio/index.html` + `web/src/assessment-studio/` → `/tools/assessment-studio/` | Kisi-Kisi & Kartu Soal (Identitas → Data Master → Data Soal → Cetak), React + Tailwind, dibangun Vite. Impor/ekspor Excel, Word, teks. Data di peramban (localStorage). CSP jalur ini sedikit lebih longgar (`web/public/_headers`) untuk media stimulus soal. |
+| Assessment Studio | `web/tools/assessment-studio/index.html` + `web/src/assessment-studio/` → `/tools/assessment-studio/` | Kisi-Kisi & Kartu Soal (Identitas → Data Master → Data Soal → Cetak), React + Tailwind, dibangun Vite. Impor/ekspor Excel, Word, teks. Data di peramban (localStorage). Foto pendukung soal dan logo sekolah hanya lewat unggah dari perangkat (data URL di peramban); tanpa embed dan tautan gambar, sehingga memakai CSP bawaan yang ketat. |
 | Lesson Planner | `web/tools/lesson-planner/index.html` + `web/src/perangkat-ajar/` → `/tools/lesson-planner/` | Perangkat Ajar Terpadu (ATP → RPP → Materi → Cetak), React + Tailwind, dibangun Vite. Data di peramban (localStorage). |
 | Skema | `migrations/` | `0001_init`, `0002_seed_awal` (pilar, katalog, preset, pengaturan; tanpa konten palsu). |
 

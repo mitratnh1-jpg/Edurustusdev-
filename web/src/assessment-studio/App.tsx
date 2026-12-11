@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ActiveTab, CetakTab, IdentitasSekolahGuru, DataMasterItem, DataSoalItem, KartuSoalValidation, DataImpor, ModeImpor } from './types';
 import { bentukTesDariSoal } from './utils/bentukTes';
+import { bersihkanDaftarMedia } from './utils/media';
 import { defaultIdentitas, defaultMasterList, defaultSoalList } from './data/defaultData';
 import { BerandaView } from './components/BerandaView';
 import { IdentitasGuruView } from './components/IdentitasGuruView';
@@ -42,13 +43,22 @@ const identitasBawaanLamaUtuh = (i: Partial<IdentitasSekolahGuru>) =>
 
 function muatIdentitas(): IdentitasSekolahGuru {
   const saved = muatLokal<IdentitasSekolahGuru>('kumer_identitas', defaultIdentitas);
-  return identitasBawaanLamaUtuh(saved) ? defaultIdentitas : { ...defaultIdentitas, ...saved };
+  if (identitasBawaanLamaUtuh(saved)) return defaultIdentitas;
+  const gabung = { ...defaultIdentitas, ...saved };
+  // Logo hanya dari unggahan perangkat; tautan logo lama dikosongkan
+  if (gabung.logoUrl && !gabung.logoUrl.startsWith('data:image/')) gabung.logoUrl = '';
+  return gabung;
+}
+
+// Media soal hanya berupa foto unggahan; audio, video, embed, dan tautan gambar lama dibuang saat memuat.
+function muatSoal(): DataSoalItem[] {
+  return bersihkanDaftarMedia(muatLokal<DataSoalItem[]>('kumer_soalList', defaultSoalList));
 }
 
 export function App() {
   const [identitas, setIdentitas] = useState<IdentitasSekolahGuru>(muatIdentitas);
   const [masterList, setMasterList] = useState<DataMasterItem[]>(() => muatLokal('kumer_masterList', defaultMasterList));
-  const [soalList, setSoalList] = useState<DataSoalItem[]>(() => muatLokal('kumer_soalList', defaultSoalList));
+  const [soalList, setSoalList] = useState<DataSoalItem[]>(muatSoal);
   const [validationData, setValidationData] = useState<KartuSoalValidation>(() => muatLokal('kumer_validationData', {}));
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
@@ -133,6 +143,7 @@ export function App() {
     const identitasBaru = Object.fromEntries(
       Object.entries(data.identitas || {}).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== 0)
     ) as Partial<IdentitasSekolahGuru>;
+    if (identitasBaru.logoUrl && !identitasBaru.logoUrl.startsWith('data:image/')) delete identitasBaru.logoUrl;
 
     let soalAkhir = soalList;
     let masterAkhir = masterList;
@@ -144,7 +155,8 @@ export function App() {
         peta.set(item.no, awal + i + 1);
         return { ...item, no: awal + i + 1 };
       });
-      soalAkhir = mode === 'tambah' ? [...soalList, ...soalBaru] : soalBaru;
+      const soalBaruBersih = bersihkanDaftarMedia(soalBaru);
+      soalAkhir = mode === 'tambah' ? [...soalList, ...soalBaruBersih] : soalBaruBersih;
 
       if (data.masterList && data.masterList.length > 0) {
         let sisa = awal + soalBaru.length;

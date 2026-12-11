@@ -207,7 +207,7 @@ export const NaskahSoalCetakView: React.FC<NaskahSoalCetakViewProps> = ({
                       {item.rumusanSoal}
                     </div>
 
-                    {/* Media Stimulus (Gambar / Audio / Video / Embed) */}
+                    {/* Foto stimulus */}
                     <MediaStimulusRenderer soal={item} hideInPrint={!includeMedia} />
 
                     {/* Option Presentation 1: PG Sederhana (A sampai E) */}

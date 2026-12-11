@@ -265,7 +265,7 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
               </div>
             </div>
 
-            {/* Stimulus Media / Embed (Gambar / Suara / Video) */}
+            {/* Foto stimulus */}
             <MediaStimulusRenderer soal={soal} />
 
             {/* Pilihan Jawaban - Conditionally Rendered by Question Type */}

@@ -10,7 +10,9 @@ export const KopDokumenResmi: React.FC<KopDokumenResmiProps> = ({
   identitas,
   className = '',
 }) => {
-  const logoUrl = identitas?.logoUrl?.trim() || '';
+  // Logo hanya dari unggahan perangkat (data URL); tautan luar tidak ditampilkan.
+  const logoMentah = identitas?.logoUrl?.trim() || '';
+  const logoUrl = logoMentah.startsWith('data:image/') ? logoMentah : '';
   const instansi1 = identitas?.instansiAtas1?.trim() || '';
   const instansi2 = identitas?.instansiAtas2?.trim() || '';
   const namaSekolah = identitas?.namaSekolah?.trim() || '';
@@ -29,14 +31,13 @@ export const KopDokumenResmi: React.FC<KopDokumenResmiProps> = ({
     <div className={`w-full text-black font-sans select-none ${className}`}>
       {/* Centered Kop Cluster: Logo & Text are clustered together so the logo is not stranded far at the edge */}
       <div className="w-full max-w-[760px] mx-auto flex items-center justify-between gap-3 sm:gap-4 px-2 sm:px-4 pb-1">
-        {/* Left: Logo SMK Muhammadiyah Bawang (compact & properly inset) */}
+        {/* Kiri: logo sekolah (unggahan guru) */}
         <div className="shrink-0 w-20 sm:w-22 flex items-center justify-center">
           {logoUrl ? (
             <img
               src={logoUrl}
               alt={namaSekolah ? `Logo ${namaSekolah}` : 'Logo sekolah'}
               className="w-16 h-16 sm:w-20 sm:h-20 object-contain print:w-18 print:h-18"
-              crossOrigin="anonymous"
               loading="eager"
             />
           ) : (

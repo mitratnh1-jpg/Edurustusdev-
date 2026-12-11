@@ -87,7 +87,8 @@ export interface DataImpor {
 
 export type ModeImpor = 'tambah' | 'ganti';
 
-export type MediaType = 'none' | 'image' | 'audio' | 'video' | 'embed';
+/** Media stimulus hanya berupa foto yang diunggah dari perangkat (disimpan di browser). */
+export type MediaType = 'none' | 'image';
 
 export interface DataSoalItem {
   no: number;
@@ -103,10 +104,9 @@ export interface DataSoalItem {
   kategoriLabel2?: string; // Label kolom 2 kategori (default: 'Salah')
   skor: number;
   pembahasan?: string;
-  // Media & Embed Stimulus (Gambar / Video / Suara):
+  // Foto stimulus: diunggah dari perangkat, disimpan di browser sebagai data URL (data:image/...).
   mediaType?: MediaType;
   mediaUrl?: string;
-  embedCode?: string;
   mediaCaption?: string;
   mediaPosition?: 'above' | 'below';
 }

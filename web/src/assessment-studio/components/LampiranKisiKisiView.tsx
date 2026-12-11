@@ -142,7 +142,7 @@ export const LampiranKisiKisiView: React.FC<LampiranKisiKisiViewProps> = ({
                         {item.rumusanSoal}
                       </p>
 
-                      {/* Stimulus Media / Embed */}
+                      {/* Foto stimulus */}
                       <MediaStimulusRenderer soal={item} />
 
                       {/* 1. Format PG Sederhana (A sampai E) */}

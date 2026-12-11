@@ -2,7 +2,7 @@ import React from 'react';
 import { IdentitasSekolahGuru, JenjangTes, JenjangSekolah } from '../types';
 import { KopDokumenResmi } from './KopDokumenResmi';
 import { resolveNomor, PILIHAN_LABEL_NOMOR } from '../utils/nomorPegawai';
-import { identitasSekolahKosong, PRESET_SEKOLAH, SCHOOL_FIELDS } from '../data/defaultData';
+import { identitasSekolahKosong, SCHOOL_FIELDS } from '../data/defaultData';
 import { DAFTAR_JENJANG, kelasUntukJenjang, faseUntukKelas, labelKompetensi, placeholderKompetensi } from '../utils/jenjang';
 import { OPSI_BENTUK_TES, formatBentukTes, parseBentukTes } from '../utils/bentukTes';
 import { Check, Trash2, ImagePlus } from 'lucide-react';
@@ -137,26 +137,10 @@ export const IdentitasGuruView: React.FC<IdentitasGuruViewProps> = ({
 
   const adaIsiSekolah = SCHOOL_FIELDS.some((k) => String(formData[k] ?? '').trim() !== '');
 
-  // Kolom "Data Sekolah": kosong / sekolah contoh / diisi manual (dibaca dari isi formulir)
-  const presetAktif = (() => {
-    if (!adaIsiSekolah) return '';
-    const cocok = PRESET_SEKOLAH.find((p) =>
-      SCHOOL_FIELDS.every((k) => String(formData[k] ?? '') === String(p.data[k] ?? ''))
-    );
-    return cocok ? cocok.id : 'manual';
-  })();
-
-  const handlePilihDataSekolah = (id: string) => {
-    if (id === 'manual') return;
-    if (adaIsiSekolah && presetAktif !== id) {
-      const pesan = id === ''
-        ? 'Kosongkan semua identitas sekolah (nama, kop, alamat, logo, kepala sekolah, tempat)? Data guru, soal, dan master tidak ikut terhapus.'
-        : 'Isi identitas sekolah dengan data contoh ini? Isian sekolah yang sudah ada akan diganti.';
-      if (!window.confirm(pesan)) return;
-    }
-    const sumber = id === '' ? identitasSekolahKosong : PRESET_SEKOLAH.find((p) => p.id === id)?.data;
-    if (!sumber) return;
-    setFormData((prev) => ({ ...prev, ...sumber } as IdentitasSekolahGuru));
+  const handleKosongkanDataSekolah = () => {
+    if (!adaIsiSekolah) return;
+    if (!window.confirm('Kosongkan semua identitas sekolah (nama, kop, alamat, logo, kepala sekolah, tempat)? Data guru, soal, dan master tidak ikut terhapus.')) return;
+    setFormData((prev) => ({ ...prev, ...identitasSekolahKosong } as IdentitasSekolahGuru));
   };
 
   const handleJenjangSekolahChange = (jenjang: JenjangSekolah) => {
@@ -204,33 +188,13 @@ export const IdentitasGuruView: React.FC<IdentitasGuruViewProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => handlePilihDataSekolah('')}
+            onClick={handleKosongkanDataSekolah}
             disabled={!adaIsiSekolah}
             className="text-[11px] font-bold text-red-700 hover:text-red-900 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded border border-red-200 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Kosongkan Data Sekolah</span>
           </button>
-        </div>
-
-        {/* Pilihan Data Sekolah: mulai kosong, sekolah contoh hanya muncul bila dipilih */}
-        <div className="mb-3 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center bg-slate-50 border border-slate-200 rounded-lg p-3">
-          <label htmlFor="pilih-data-sekolah" className="font-bold text-xs text-slate-800">
-            Data Sekolah
-            <span className="block text-[10px] font-normal text-slate-500">Isi sendiri di bawah, atau pilih contoh.</span>
-          </label>
-          <select
-            id="pilih-data-sekolah"
-            value={presetAktif}
-            onChange={(e) => handlePilihDataSekolah(e.target.value)}
-            className="sm:col-span-2 w-full px-3 py-1.5 bg-white border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 text-xs text-slate-800 font-semibold"
-          >
-            <option value="">Kosong (isi sendiri)</option>
-            {PRESET_SEKOLAH.map((p) => (
-              <option key={p.id} value={p.id}>{p.nama} (contoh)</option>
-            ))}
-            {presetAktif === 'manual' && <option value="manual">Diisi manual</option>}
-          </select>
         </div>
 
         {/* The Live Rendered Kop Component */}
@@ -317,7 +281,7 @@ export const IdentitasGuruView: React.FC<IdentitasGuruViewProps> = ({
                 <label className="font-semibold text-slate-700 block mb-1">Logo Sekolah:</label>
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="w-16 h-16 border border-slate-300 rounded bg-white flex items-center justify-center overflow-hidden">
-                    {formData.logoUrl ? (
+                    {formData.logoUrl && formData.logoUrl.startsWith('data:image/') ? (
                       <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
                     ) : (
                       <span className="text-[10px] text-slate-400 text-center px-1">Belum ada logo</span>
@@ -337,15 +301,8 @@ export const IdentitasGuruView: React.FC<IdentitasGuruViewProps> = ({
                       Hapus Logo
                     </button>
                   )}
-                  <span className="text-[10px] text-slate-500">Disimpan di browser ini (tidak diunggah ke server).</span>
+                  <span className="text-[10px] text-slate-500">Unggah foto logo dari perangkat. Disimpan di browser ini, tidak diunggah ke server.</span>
                 </div>
-                <input
-                  type="text"
-                  value={formData.logoUrl && !formData.logoUrl.startsWith('data:') ? formData.logoUrl : ''}
-                  placeholder="atau tempel URL gambar logo (https://...)"
-                  onChange={(e) => handleChange('logoUrl', e.target.value)}
-                  className="mt-2 w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
-                />
               </div>
             </div>
           </div>

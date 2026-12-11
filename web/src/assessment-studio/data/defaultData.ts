@@ -79,40 +79,6 @@ export const identitasSekolahKosong: Partial<IdentitasSekolahGuru> = {
   tempatPenyusunan: '',
 };
 
-export const LOGO_SMK_MUHAMMADIYAH_BAWANG =
-  'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgzWdtCjCcX2chJuhLX_26N5MmkVK-1SkyO7kgXznQQJPQa6_TB_EJzD1WWpztg7yX9RBRE7rGn0t2Z3FdG06mwwT6pQix8t6vnlcOBm_EgGl9z0jeJemJkppP0KIIjkXGksQvaCLh2dz-gOF6a2H213VQBL6Am8Elhmd76OOnphogk-EoTTbkYbg0TQJhv/s512/34690.png';
-
-/** Data sekolah bawaan: HANYA dipakai bila guru memilihnya di kolom "Data Sekolah". */
-export const identitasSekolahBawaan: Partial<IdentitasSekolahGuru> = {
-  namaSekolah: 'SMK MUHAMMADIYAH BAWANG',
-  jenjangSekolah: 'SMK/MAK',
-  instansiAtas1: 'MAJLIS PENDIDIKAN DASAR DAN MENENGAH',
-  instansiAtas2: 'DAERAH MUHAMMADIYAH BATANG',
-  akreditasi: 'T E R A K R E D I T A S I  “A”',
-  alamatSekolah: 'Jl. Bawang-Sukorejo Km 01 Ds. Jlamprang Kec. Bawang Kab. Batang.',
-  emailSekolah: 'smkmuhbawang@gmail.com',
-  websiteSekolah: 'www.smkmuhiba.sch.id',
-  kontakSekolah: 'Kode Pos. 51274 Telp. (0285) 4486909 Fax. (0285) 4486899',
-  logoUrl: LOGO_SMK_MUHAMMADIYAH_BAWANG,
-  kepalaSekolah: 'Imam Pamungkas, S.Pd., M.Si.',
-  nbmKepalaSekolah: '',
-  nipKepalaSekolah: '',
-  labelNomorKepala: 'NBM',
-  nomorKepala: '',
-  tempatPenyusunan: 'Bawang, Batang',
-};
-
-export interface PresetSekolah {
-  id: string;
-  nama: string;
-  data: Partial<IdentitasSekolahGuru>;
-}
-
-/** Daftar pilihan di kolom "Data Sekolah". Mulai kosong; sekolah contoh hanya muncul sebagai pilihan. */
-export const PRESET_SEKOLAH: PresetSekolah[] = [
-  { id: 'smk-muhammadiyah-bawang', nama: 'SMK Muhammadiyah Bawang', data: identitasSekolahBawaan },
-];
-
 const cpMembaca1 = `By the end of Phase F, students use English to communicate with teachers, peers and others in a range of settings and for a range of purposes. They use and respond to open-ended questions and use strategies to initiate, sustain and conclude conversations and discussion. They understand and identify the main ideas and relevant details of discussions or presentations on a wide range of topics. They use English to express opinions on social issues and to discuss youth-related interests, behaviours and values across cultural contexts. They formulate opinions, make comparisons and evaluate perspectives. They employ self-correction and repair strategies, and use non-verbal elements such as gestures, speed and pitch to be understood in most contexts.`;
 
 const cpMembaca2 = `By the end of Phase F, students independently read and respond to a wide range of texts such as narratives, descriptives, expositions, procedures, argumentatives and discussions. They read to learn and read for pleasure. They locate, synthesize and evaluate specific details and gist from a range of text genres. These texts may be in the form of print or digital texts, including visual, multimodal or interactive texts. They demonstrate an understanding of the main ideas, issues or plot development in a range of texts. They identify the author's purpose and make inference to comprehend implicit information in the text.`;
@@ -184,9 +150,6 @@ const soalContoh: DataSoalItem[] = [
     no: 6,
     kunci: 'A',
     rumusanSoal: '... the new rules can make students learn better. 6:30 is too early for students to come to school.',
-    mediaType: 'image',
-    mediaUrl: 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=80',
-    mediaCaption: 'Gambar 1. School Library and Study Environment',
     pilihanA: 'I doubt that',
     pilihanB: 'I think',
     pilihanC: 'In my opinion',
@@ -682,10 +645,6 @@ const soalContoh: DataSoalItem[] = [
     tipeSoal: 'PGK_MCMA',
     kunci: 'B, C, D',
     rumusanSoal: 'Perhatikan situasi diskusi kelas berikut! Manakah pernyataan berikut yang merupakan ungkapan memberi saran dan opini santun secara tepat? (Pilihlah jawaban yang benar! Jawaban benar dapat lebih dari satu dari lima pernyataan berikut):',
-    mediaType: 'video',
-    mediaUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-    embedCode: '<iframe width="100%" height="220" src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="Video Stimulus" frameborder="0" allowfullscreen></iframe>',
-    mediaCaption: 'Video Stimulus 1: Analytical Discussion on Collaborative Decision Making',
     pilihanA: 'You must follow all my instructions without any questions.',
     pilihanB: 'In my opinion, we should divide the presentation slides equally among members.',
     pilihanC: 'I would suggest that we review the assessment rubric before final submission.',
@@ -752,9 +711,6 @@ const soalContoh: DataSoalItem[] = [
     tipeSoal: 'PGK_KATEGORI',
     kunci: 'Benar, Salah, Benar',
     rumusanSoal: `Perhatikan teks kearifan lokal berikut:\nSifa: "What do you think about Lampung?"\nLisa: "In my opinion, Lampung is a beautiful city. There are so many beautiful beaches there. Lampung is also famous for its tapis or songket. It is traditional cloth in Lampung."\nSifa: "How about its food? Do you think it is delicious?"\nLisa: "I think…. Yes! Do you know seruit? It’s delicious."\n\nTentukan kategori Benar atau Salah untuk setiap pernyataan berikut berdasarkan teks di atas:`,
-    mediaType: 'image',
-    embedCode: '<img src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80" alt="Cultural Heritage of Lampung" class="max-h-48 mx-auto rounded-lg border border-slate-200" />',
-    mediaCaption: 'Gambar Stimulus: Budaya Tradisional dan Kain Tapis Lampung',
     pilihanA: 'Lisa menyatakan opini bahwa Lampung memiliki destinasi pantai yang sangat indah.',
     pilihanB: 'Kain Tapis atau Songket dalam teks dijelaskan sebagai makanan khas masyarakat Lampung.',
     pilihanC: 'Seruit merupakan kuliner khas tradisional Lampung yang dinilai lezat oleh penutur.',

@@ -93,7 +93,7 @@ ATURAN ISI SOAL
 3. Pengecoh harus masuk akal. Jangan memakai pilihan "semua benar" atau "semua salah". Panjang tiap pilihan dibuat seimbang.
 4. Sebarkan kunci jawaban PG agar tidak menumpuk di satu huruf.
 5. Setiap soal wajib punya Pembahasan singkat.
-6. Jangan membuat gambar, audio, atau video. Kosongkan isian media; saya akan menambahkannya sendiri di aplikasi.
+6. Jangan membuat gambar, audio, atau video, dan jangan menulis tautan gambar. Foto pendukung akan saya unggah sendiri lewat tombol Edit di aplikasi.
 7. Langsung kerjakan tanpa bertanya balik. Bila ada data yang kurang, buat asumsi yang wajar.
 
 ATURAN KISI-KISI (WAJIB DIISI DI SETIAP SOAL)

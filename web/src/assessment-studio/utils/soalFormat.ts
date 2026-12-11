@@ -1,4 +1,4 @@
-import { DataMasterItem, DataSoalItem, DeepLearningDimension, LevelKognitif, MediaType, TipePilihanGanda } from '../types';
+import { DataMasterItem, DataSoalItem, DeepLearningDimension, LevelKognitif, TipePilihanGanda } from '../types';
 
 /**
  * Format teks soal yang dibaca aplikasi. Format yang sama dipakai untuk Markdown (.md / .txt)
@@ -69,23 +69,6 @@ const gabungBaris = (b?: string[]) =>
 
 const POSITIF = ['b', 'benar', 'sesuai', 'ya', 'true', 'betul'];
 const NEGATIF = ['s', 'salah', 'tidak', 'tidak sesuai', 'tidak benar', 'bukan', 'false', 'tidak betul'];
-
-function tebakMedia(url: string): MediaType {
-  if (/\.(jpg|jpeg|png|gif|webp|svg)(\?|$)/i.test(url)) return 'image';
-  if (/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(url)) return 'audio';
-  if (/youtube\.com|youtu\.be|\.(mp4|webm)(\?|$)/i.test(url)) return 'video';
-  return 'image';
-}
-
-function bacaTipeMedia(raw: string): MediaType {
-  const t = raw.toLowerCase();
-  if (!t || t === '-' || /^(tidak|none|kosong)/.test(t)) return 'none';
-  if (/gambar|image|foto/.test(t)) return 'image';
-  if (/audio|suara|mp3|listening/.test(t)) return 'audio';
-  if (/video|youtube/.test(t)) return 'video';
-  if (/embed|iframe|html/.test(t)) return 'embed';
-  return 'none';
-}
 
 function tebakTipe(tipeRaw: string, kunciRaw: string): TipePilihanGanda {
   const t = tipeRaw.toLowerCase();
@@ -277,30 +260,9 @@ export function parseSoalTeks(teks: string): HasilParseSoal {
     const skorRaw = parseInt(gabungBaris(b.field.skor), 10);
     const skor = !isNaN(skorRaw) && skorRaw > 0 ? skorRaw : tipe === 'PG_SEDERHANA' ? 2 : 3;
 
-    // Media
-    const mediaRaw = gabungBaris(b.field.media);
-    const linkRaw = gabungBaris(b.field.link);
-    const caption = gabungBaris(b.field.keterangan) || undefined;
-    let mediaType: MediaType = bacaTipeMedia(mediaRaw);
-    let mediaUrl: string | undefined;
-    let embedCode: string | undefined;
-    if (linkRaw && linkRaw !== '-') {
-      if (/^<\s*(iframe|img|audio|video|embed|div)\b/i.test(linkRaw)) {
-        embedCode = linkRaw;
-        if (mediaType === 'none') mediaType = /<img/i.test(linkRaw) ? 'image' : /<audio/i.test(linkRaw) ? 'audio' : /<video|youtube|<iframe/i.test(linkRaw) ? 'video' : 'embed';
-      } else {
-        const u = linkRaw.match(/https?:\/\/[^\s)>\]]+/);
-        if (u) {
-          mediaUrl = u[0];
-          if (mediaType === 'none') mediaType = tebakMedia(u[0]);
-        } else {
-          peringatan.push(`${nama}: link media tidak dikenali (harus diawali https://), media diabaikan.`);
-          mediaType = 'none';
-        }
-      }
-    } else if (mediaType !== 'none') {
-      peringatan.push(`${nama}: jenis media diisi tetapi Link kosong, media diabaikan. Tambahkan gambar lewat tombol Edit.`);
-      mediaType = 'none';
+    // Foto tidak bisa dibawa lewat teks. Isian Media/Link lama diabaikan; foto diunggah lewat tombol Edit.
+    if (gabungBaris(b.field.link) && gabungBaris(b.field.link) !== '-') {
+      peringatan.push(`${nama}: tautan media diabaikan. Foto diunggah dari perangkat lewat tombol Edit di Data Soal.`);
     }
 
     soal.push({
@@ -317,10 +279,6 @@ export function parseSoalTeks(teks: string): HasilParseSoal {
       kategoriLabel2: tipe === 'PGK_KATEGORI' ? label2 : undefined,
       skor,
       pembahasan: gabungBaris(b.field.pembahasan) || undefined,
-      mediaType: mediaType !== 'none' ? mediaType : undefined,
-      mediaUrl,
-      embedCode,
-      mediaCaption: mediaType !== 'none' ? caption : undefined,
     });
 
     // Kisi-kisi (CP, ATP, dst.) yang ditulis di soal yang sama
@@ -385,11 +343,6 @@ export function soalToMarkdown(daftar: DataSoalItem[], master: DataMasterItem[] 
           `Dimensi: ${m.deepLearningDimension}`,
           `Kesukaran: ${m.tingkatKesukaran}`
         );
-      }
-      if (s.mediaType && s.mediaType !== 'none' && (s.mediaUrl || s.embedCode) && !(s.mediaUrl || '').startsWith('data:')) {
-        out.push(`Media: ${s.mediaType === 'image' ? 'gambar' : s.mediaType === 'audio' ? 'audio' : s.mediaType === 'video' ? 'video' : 'embed'}`);
-        out.push(`Link: ${s.embedCode || s.mediaUrl}`);
-        if (s.mediaCaption) out.push(`Keterangan: ${s.mediaCaption}`);
       }
       return out.join('\n');
     })
@@ -501,5 +454,5 @@ export const PETUNJUK_ISIAN: PetunjukBaris[] = [
   { isian: 'Pembahasan', aturan: 'Opsional. Penjelasan kunci jawaban.' },
   { isian: 'Elemen, CP, ATP, Materi, Indikator', aturan: 'Opsional. Mengisi Data Master (kisi-kisi) untuk soal itu. ATP sama dengan IPK atau Alur Tujuan Pembelajaran.' },
   { isian: 'Level, Dimensi, Kesukaran', aturan: 'Opsional. Level diisi L1 (LOTS), L2 (MOTS), atau L3 (HOTS). Dimensi diisi Mindful, Meaningful, atau Joyful Learning. Kesukaran diisi Mudah, Sedang, atau HOTS / Sukar.' },
-  { isian: 'Media, Link, Keterangan', aturan: 'Opsional. Media berisi gambar, audio, atau video. Link berisi alamat https. Keterangan berisi teks di bawah media.' },
+  { isian: 'Foto', aturan: 'Foto tidak ikut di file teks. Setelah impor, unggah foto dari perangkat lewat tombol Edit pada soal di Data Soal.' },
 ];

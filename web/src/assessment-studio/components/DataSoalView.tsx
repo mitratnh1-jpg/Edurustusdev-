@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ActiveTab, DataSoalItem, TipePilihanGanda, MediaType } from '../types';
+import { ActiveTab, DataSoalItem, TipePilihanGanda } from '../types';
 import { MediaStimulusRenderer } from './MediaStimulusRenderer';
+import { adalahFotoUnggahan } from '../utils/media';
 import { Search, Trash2, Edit3, Check, Image as ImageIcon, Upload, Plus, X, FileSpreadsheet } from 'lucide-react';
 import { tipeDiizinkan, bentukBelumTersedia } from '../utils/bentukTes';
 
@@ -104,7 +105,7 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
   };
 
   const handleSaveEdit = (no: number) => {
-    const tipeMedia = editBuffer.mediaType || 'none';
+    const adaFoto = editBuffer.mediaType === 'image' && adalahFotoUnggahan(editBuffer.mediaUrl);
     const tipe = editBuffer.tipeSoal || 'PG_SEDERHANA';
 
     // Soal wajib punya rumusan dan pilihan dasar; kunci sudah punya nilai awal
@@ -125,10 +126,9 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
         ...editBuffer,
         no,
         tipeSoal: tipe,
-        mediaType: tipeMedia,
-        mediaUrl: tipeMedia === 'none' ? undefined : editBuffer.mediaUrl?.trim() || undefined,
-        embedCode: tipeMedia === 'none' ? undefined : editBuffer.embedCode?.trim() || undefined,
-        mediaCaption: tipeMedia === 'none' ? undefined : editBuffer.mediaCaption?.trim() || undefined,
+        mediaType: adaFoto ? 'image' : undefined,
+        mediaUrl: adaFoto ? editBuffer.mediaUrl?.trim() : undefined,
+        mediaCaption: adaFoto ? editBuffer.mediaCaption?.trim() || undefined : undefined,
       }) as DataSoalItem;
 
     if (isNew) {
@@ -231,7 +231,6 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
         setEditBuffer((prev) => ({
           ...prev,
           mediaType: 'image',
-          embedCode: '',
           mediaUrl: canvas.toDataURL(png ? 'image/png' : 'image/jpeg', 0.85),
           mediaCaption: prev.mediaCaption || `Gambar ${editingNo ?? ''}`.trim(),
         }));
@@ -535,31 +534,32 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
               </div>
             )}
 
-            {/* Media: satu tempat untuk gambar, audio, video, dan embed */}
+            {/* Foto stimulus: hanya unggah dari perangkat, disimpan di browser ini */}
             <div className="p-3.5 bg-sky-50/80 border border-sky-300 rounded-xl space-y-3">
               <div className="flex items-center gap-2 pb-2 border-b border-sky-200">
                 <ImageIcon className="w-4 h-4 text-blue-600" />
-                <span className="font-extrabold text-sm text-slate-900">Gambar / Audio / Video (opsional)</span>
+                <span className="font-extrabold text-sm text-slate-900">Foto pendukung soal (opsional)</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Jenis media:</label>
-                  <select
-                    value={editBuffer.mediaType || 'none'}
-                    onChange={(e) => setEditBuffer({ ...editBuffer, mediaType: e.target.value as MediaType })}
-                    className="w-full p-2.5 bg-white border border-slate-300 rounded-lg font-bold text-sm"
-                  >
-                    <option value="none">Tanpa media</option>
-                    <option value="image">Gambar</option>
-                    <option value="audio">Audio (MP3)</option>
-                    <option value="video">Video (YouTube / MP4)</option>
-                    <option value="embed">Kode embed (lanjutan)</option>
-                  </select>
+              {!adalahFotoUnggahan(editBuffer.mediaUrl) ? (
+                <div className="space-y-2">
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl cursor-pointer min-h-11">
+                    <Upload className="w-4 h-4" />
+                    <span>Unggah foto dari perangkat</span>
+                    <input type="file" accept="image/*" className="hidden" onChange={handleUploadGambar} />
+                  </label>
+                  <p className="text-xs text-slate-600">
+                    Format JPG, PNG, atau WebP. Foto diperkecil otomatis dan disimpan di browser ini, tidak diunggah ke server.
+                  </p>
                 </div>
-                {editBuffer.mediaType && editBuffer.mediaType !== 'none' && (
-                  <div className="sm:col-span-2">
-                    <label className="font-bold text-slate-700 block mb-1">Keterangan (opsional):</label>
+              ) : (
+                <div className="space-y-3">
+                  <div className="bg-white p-3 rounded-lg border border-sky-200">
+                    <div className="text-sm font-extrabold text-slate-700 mb-1">Pratinjau:</div>
+                    <MediaStimulusRenderer soal={{ ...(editBuffer as DataSoalItem), no: editingNo || 1 }} />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Keterangan foto (opsional):</label>
                     <input
                       type="text"
                       value={editBuffer.mediaCaption || ''}
@@ -568,62 +568,20 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
                       placeholder="Contoh: Gambar 1. Denah lokasi"
                     />
                   </div>
-                )}
-              </div>
-
-              {editBuffer.mediaType === 'image' && (
-                <div className="space-y-2">
-                  <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl cursor-pointer min-h-11">
-                    <Upload className="w-4 h-4" />
-                    <span>Pilih gambar dari perangkat</span>
-                    <input type="file" accept="image/*" className="hidden" onChange={handleUploadGambar} />
-                  </label>
-                  <p className="text-xs text-slate-600">Atau tempel alamat (URL) gambar di bawah.</p>
-                </div>
-              )}
-
-              {(editBuffer.mediaType === 'image' || editBuffer.mediaType === 'audio' || editBuffer.mediaType === 'video') && (
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {editBuffer.mediaType === 'image' ? 'Alamat (URL) gambar:' : editBuffer.mediaType === 'audio' ? 'Alamat (URL) file audio:' : 'Link YouTube atau file video:'}
-                  </label>
-                  <input
-                    type="text"
-                    value={editBuffer.mediaUrl && editBuffer.mediaUrl.startsWith('data:') ? '(gambar dari perangkat)' : editBuffer.mediaUrl || ''}
-                    readOnly={!!editBuffer.mediaUrl && editBuffer.mediaUrl.startsWith('data:')}
-                    onChange={(e) => setEditBuffer({ ...editBuffer, mediaUrl: e.target.value })}
-                    className="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-mono"
-                    placeholder="https://..."
-                  />
-                  {editBuffer.mediaUrl && editBuffer.mediaUrl.startsWith('data:') && (
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex items-center gap-2 px-3 py-2 bg-white border border-blue-300 text-blue-800 font-bold text-sm rounded-lg cursor-pointer min-h-10">
+                      <Upload className="w-4 h-4" />
+                      <span>Ganti foto</span>
+                      <input type="file" accept="image/*" className="hidden" onChange={handleUploadGambar} />
+                    </label>
                     <button
                       type="button"
-                      onClick={() => setEditBuffer({ ...editBuffer, mediaUrl: '' })}
-                      className="mt-2 px-3 py-2 bg-white border border-rose-300 text-rose-700 font-bold text-sm rounded-lg min-h-10"
+                      onClick={() => setEditBuffer({ ...editBuffer, mediaType: undefined, mediaUrl: undefined, mediaCaption: undefined })}
+                      className="px-3 py-2 bg-white border border-rose-300 text-rose-700 font-bold text-sm rounded-lg min-h-10"
                     >
-                      Hapus gambar ini
+                      Hapus foto
                     </button>
-                  )}
-                </div>
-              )}
-
-              {editBuffer.mediaType && editBuffer.mediaType !== 'none' && (editBuffer.mediaType === 'embed' || !!editBuffer.embedCode) && (
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Kode embed (iframe, img, audio, video):</label>
-                  <textarea
-                    rows={4}
-                    value={editBuffer.embedCode || ''}
-                    onChange={(e) => setEditBuffer({ ...editBuffer, embedCode: e.target.value })}
-                    className="w-full p-2.5 bg-slate-900 text-sky-300 font-mono text-sm rounded-lg border border-slate-700"
-                    placeholder="<iframe src=...></iframe>"
-                  />
-                </div>
-              )}
-
-              {(editBuffer.mediaUrl || editBuffer.embedCode) && editBuffer.mediaType && editBuffer.mediaType !== 'none' && (
-                <div className="bg-white p-3 rounded-lg border border-sky-200">
-                  <div className="text-sm font-extrabold text-slate-700 mb-1">Pratinjau:</div>
-                  <MediaStimulusRenderer soal={{ ...(editBuffer as DataSoalItem), no: editingNo || 1 }} />
+                  </div>
                 </div>
               )}
             </div>
@@ -777,7 +735,7 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
         {filteredSoal.map((item) => {
           const isMcma = item.tipeSoal === 'PGK_MCMA';
           const isKategori = item.tipeSoal === 'PGK_KATEGORI';
-          const hasMedia = item.mediaType && item.mediaType !== 'none' && (item.mediaUrl || item.embedCode);
+          const hasMedia = item.mediaType === 'image' && adalahFotoUnggahan(item.mediaUrl);
           const opsi = [
             ['A', item.pilihanA],
             ['B', item.pilihanB],
@@ -785,8 +743,6 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
             ['D', item.pilihanD],
             ['E', item.pilihanE],
           ].filter(([, t]) => t && t !== '-') as [string, string][];
-          const jenisMedia =
-            item.mediaType === 'image' ? 'Gambar' : item.mediaType === 'audio' ? 'Audio' : item.mediaType === 'video' ? 'Video' : 'Embed';
 
           return (
             <article key={item.no} className="bg-white border border-line rounded-2xl p-4">
@@ -801,7 +757,7 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Kunci: {item.kunci}</span>
                     <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Skor {item.skor}</span>
-                    {hasMedia && <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">{jenisMedia}</span>}
+                    {hasMedia && <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Foto</span>}
                   </div>
                   <p className="text-sm text-slate-900 leading-relaxed line-clamp-3 whitespace-pre-line">{item.rumusanSoal}</p>
                   <ul className="mt-2 space-y-0.5 text-sm text-slate-600">

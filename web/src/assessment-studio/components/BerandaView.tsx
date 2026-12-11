@@ -59,7 +59,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       no: 3,
       tab: 'soal',
       judul: 'Data Soal',
-      ket: 'Rumusan soal, pilihan jawaban, kunci, dan gambar/audio/video.',
+      ket: 'Rumusan soal, pilihan jawaban, kunci, dan foto pendukung (opsional).',
       status: `${soalList.length} butir`,
       selesai: soalList.length > 0,
       tombol: soalList.length > 0 ? 'Buka' : 'Isi Sekarang',
