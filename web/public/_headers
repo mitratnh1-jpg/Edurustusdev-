@@ -34,3 +34,8 @@
   Cache-Control: public, max-age=2592000
 /og-default.png
   Cache-Control: public, max-age=86400
+
+# Quiz Studio boleh menampilkan gambar soal dari tautan HTTPS
+/tools/quiz-studio/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'none'; worker-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests

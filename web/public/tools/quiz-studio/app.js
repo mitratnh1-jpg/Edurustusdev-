@@ -30,12 +30,13 @@
 
   // ---------- Tab: Manual ----------
   function card(qq, i) {
-    var body = [field('Pertanyaan', inp(qq, 'prompt', { rows: 2, max: 2000 }))];
+    function changed() { persist(); drawStatus(); }
+    var body = [field('Pertanyaan', inp(qq, 'prompt', { rows: 2, max: 2000 })), window.QSImages.editor(qq, K, qz, changed)];
     if (qq.type === 'multiple_choice') {
       qq.options.forEach(function (o, k) {
         var t = h('input', { type: 'text', maxlength: 500, 'aria-label': 'Pilihan ' + o.id, placeholder: 'Pilihan ' + o.id }); t.value = o.text; t.addEventListener('input', function () { o.text = t.value; persist(); });
         var r = h('input', { type: 'radio', name: 'c' + qq.id, 'aria-label': 'Jawaban benar: ' + o.id }); r.checked = qq.answer_key[0] === o.id; r.addEventListener('change', function () { qq.answer_key = [o.id]; qq.review = false; persist(); drawStatus(); });
-        body.push(h('div', { class: 'opt' }, r, h('b', {}, o.id + '.'), t));
+        body.push(h('div', { class: 'opt' }, r, h('b', {}, o.id + '.'), t), window.QSImages.editor(o, K, qz, changed));
       });
       body.push(h('small', { class: 'muted' }, 'Pilih tombol radio pada jawaban yang benar.'));
     } else if (qq.type === 'true_false') {
@@ -110,8 +111,8 @@
       h('p', { class: 'privacy' }, 'Exam Guard hanya mendeteksi dan mencatat: perpindahan halaman, kehilangan fokus, keluar layar penuh. Ia tidak mengunci perangkat dan tidak dapat mencegah aplikasi lain, split-screen, atau perangkat kedua. Satu kejadian bukan bukti kecurangan. Untuk ujian berisiko tinggi gunakan perangkat terkelola/kiosk.'));
     return h('details', { class: 'qs-set' }, h('summary', {}, 'Pengaturan pengerjaan, identitas, dan Exam Guard'), h('div', { class: 'acts' }, chk(idn, 'ask_class', 'Minta kelas'), chk(idn, 'ask_number', 'Minta nomor absen (opsional bagi murid)')), h('div', { class: 'acts' }, chk(rep, 'include_answers', 'Sertakan jawaban per soal di laporan'), chk(rep, 'include_event_timeline', 'Tampilkan kronologi aktivitas')), guard);
   }
-  function drawStatus() { var el = K.$('#qs-issues'); if (!el) return; var is = QS.issues(qz); el.textContent = ''; if (!is.length) { el.append(h('p', { class: 'ok' }, 'Kuis siap diterbitkan: ' + qz.questions.length + ' soal.')); return; } el.append(h('p', { class: 'bad' }, is.length + ' hal perlu diperbaiki sebelum diterbitkan:'), h('ul', {}, is.slice(0, 8).map(function (i) { return h('li', {}, i.msg); }))); }
-  function ready() { var is = QS.issues(qz); if (is.length) { alert(is[0].msg + (is.length > 1 ? ' (dan ' + (is.length - 1) + ' lainnya)' : '')); return false; } return true; }
+  function drawStatus() { var el = K.$('#qs-issues'); if (!el) return; var is = QS.issues(qz); el.textContent = ''; var ims = QS.images(qz); if (ims.length) el.append(h('p', { class: 'muted' }, ims.length + ' gambar, ' + (QS.imageTotal(qz) / 1048576).toFixed(1) + ' MB lokal.' + (ims.some(function (i) { return !/^data:/.test(i.src); }) ? ' Murid perlu internet untuk gambar dari tautan.' : ''))); if (!is.length) { el.append(h('p', { class: 'ok' }, 'Kuis siap diterbitkan: ' + qz.questions.length + ' soal.')); return; } el.append(h('p', { class: 'bad' }, is.length + ' hal perlu diperbaiki sebelum diterbitkan:'), h('ul', {}, is.slice(0, 8).map(function (i) { return h('li', {}, i.msg); }))); }
+  function ready() { var is = QS.issues(qz); if (window.QSImages.broken(qz)) is.push({ msg: 'Ada gambar yang gagal dimuat.' }); if (is.length) { alert(is[0].msg + (is.length > 1 ? ' (dan ' + (is.length - 1) + ' lainnya)' : '')); return false; } return true; }
 
   function fetchText(u) { if (cache[u]) return Promise.resolve(cache[u]); return fetch(u).then(function (r) { if (!r.ok) throw new Error('Gagal memuat ' + u); return r.text(); }).then(function (t) { cache[u] = t; return t; }); }
   function exportHtml() {
@@ -122,13 +123,14 @@
       var data = JSON.stringify(pkg).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
       var body = '<div id="app"></div><script>' + f[0].replace(/<\/script/gi, '<\\/script') + '<\/script><script>' + f[1].replace(/<\/script/gi, '<\\/script') + '<\/script><script>QSEngine.run(document.getElementById("app"), ' + data + ');<\/script>';
       var shell = K.docShell(qz.quiz.title || 'Kuis', body).replace('</style>', f[2] + '</style>');
+      if (shell.length > 8e6) alert('Berkas HTML cukup besar (' + (shell.length / 1048576).toFixed(1) + ' MB). Bisa lambat di ponsel lama.');
       K.download((qz.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.html', 'text/html', shell); K.ev('document_exported');
     }, function (e) { alert(e.message); });
   }
   function preview() { if (!ready()) return; out.textContent = ''; var p = QS.publicPackage(qz, true); p.quiz.collect = { mode: 'basic' }; window.QSEngine.run(out, p, { preview: true }); out.scrollIntoView({ behavior: 'smooth' }); K.ev('tool_workflow_completed'); }
   function printView() {
     if (!ready()) return; out.textContent = ''; var o = h('div', {}); o.append(h('h1', {}, qz.quiz.title || 'Lembar Soal'), h('p', { class: 'muted' }, 'Nama: ____________________   Kelas: ______   Tanggal: ____________'));
-    qz.questions.forEach(function (x, i) { o.append(h('p', {}, h('b', {}, (i + 1) + '. '), x.prompt)); if (x.type === 'multiple_choice') o.append(h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, p.text); }))); else if (x.type === 'true_false') o.append(h('p', {}, '☐ Benar     ☐ Salah')); else o.append(h('p', {}, 'Jawaban: ____________________')); });
+    qz.questions.forEach(function (x, i) { o.append(h('p', {}, h('b', {}, (i + 1) + '. '), x.prompt)); if (x.image) o.append(h('img', { src: x.image.src, alt: x.image.caption, style: 'max-width:60%' })); if (x.type === 'multiple_choice') o.append(h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, p.text, p.image ? h('img', { src: p.image.src, alt: p.image.caption, style: 'display:block;max-width:40%' }) : null); }))); else if (x.type === 'true_false') o.append(h('p', {}, '☐ Benar     ☐ Salah')); else o.append(h('p', {}, 'Jawaban: ____________________')); });
     o.append(h('h2', { class: 'pb' }, 'Kunci jawaban'), h('ol', {}, qz.questions.map(function (x) { return h('li', {}, x.type === 'multiple_choice' ? x.answer_key[0] + '. ' + (x.options.filter(function (p) { return p.id === x.answer_key[0]; })[0] || {}).text : x.type === 'true_false' ? (x.answer_key[0] === 'true' ? 'Benar' : 'Salah') : x.answer_key[0], x.explanation ? ' — ' + x.explanation : ''); })));
     out.append(o, h('div', { class: 'acts' }, K.btn('Cetak / simpan PDF', function () { K.ev('document_exported'); window.print(); }, 'btn-sky'), K.btn('Tutup pratinjau', function () { out.textContent = ''; })));
   }

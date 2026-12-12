@@ -6,6 +6,11 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* abaikan */ } }
 
+  function fig(i) {
+    var img = el('img', { src: i.src, alt: i.caption || 'Gambar soal', referrerpolicy: 'no-referrer' }), f = el('figure', { class: 'qs-fig ' + i.size }, img, i.caption ? el('figcaption', {}, i.caption) : null);
+    img.addEventListener('error', function () { img.replaceWith(el('p', { class: 'qs-bad' }, 'Gambar gagal dimuat. Periksa koneksi internet atau beri tahu guru.')); });
+    return f;
+  }
   function run(rootEl, pkg, opts) {
     opts = opts || {};
     var Q = pkg.quiz, questions = pkg.questions, G = Q.exam_guard || {}, guardOn = !!G.enabled && !opts.preview, C = Q.collect || { mode: 'basic' };
@@ -92,13 +97,14 @@
     function render() {
       var id = st.order[st.cur], q = qById(id), cur = (st.answers[id] || [])[0]; ui.body.textContent = ''; ui.prog.textContent = prog();
       var card = el('div', { class: 'qs-card' }, q.section ? el('div', { class: 'qs-muted' }, q.section) : null, el('h2', {}, (st.cur + 1) + '. ' + q.prompt));
+      if (q.image) { var f = fig(q.image); if (q.image.pos === 'before') card.insertBefore(f, card.querySelector('h2')); else card.append(f); }
       if (q.type === 'short_answer') {
         var inp = el('input', { type: 'text', 'aria-label': 'Jawaban soal ' + (st.cur + 1), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); inp.value = cur || '';
         inp.addEventListener('input', function () { setAns(q, inp.value); }); if (guardOn && G.block_clipboard) inp.addEventListener('paste', function (e) { e.preventDefault(); log('paste_blocked'); }); card.append(inp);
       } else {
         q.options.forEach(function (o) {
           var r = el('input', { type: 'radio', name: 'qs-' + q.id, value: o.id }); r.checked = cur === o.id;
-          var lab = el('label', { class: 'qs-opt' + (r.checked ? ' sel' : '') }, r, el('span', {}, (q.type === 'multiple_choice' ? o.id + '. ' : '') + o.text));
+          var lab = el('label', { class: 'qs-opt' + (r.checked ? ' sel' : '') }, r, el('span', {}, (q.type === 'multiple_choice' ? o.id + '. ' : '') + o.text, o.image ? fig(o.image) : null));
           r.addEventListener('change', function () { setAns(q, o.id); [].forEach.call(card.querySelectorAll('.qs-opt'), function (x) { x.classList.remove('sel'); }); lab.classList.add('sel'); }); card.append(lab);
         });
       }

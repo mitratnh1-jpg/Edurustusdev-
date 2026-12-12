@@ -44,17 +44,37 @@
     return o;
   }
 
+  // ---------- Gambar ----------
+  QS.IMAGE_MAX = 200 * 1024; QS.IMAGE_TOTAL = 10 * 1024 * 1024;
+  var DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/;
+  QS.imageBytes = function (s) { return /^data:/.test(s) ? Math.floor((s.length - s.indexOf(',') - 1) * 3 / 4) - (/==$/.test(s) ? 2 : /=$/.test(s) ? 1 : 0) : 0; };
+  QS.imageUrl = function (v) {
+    var u; try { u = new URL(String(v || '').trim()); } catch (e) { return ''; }
+    var host = u.hostname.toLowerCase();
+    if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 1000 || host.indexOf('.') < 0 || host.charAt(0) === '[' || /\.(local|internal|localhost)\.?$/.test(host) || /^[\d.]+$/.test(host)) return '';
+    if (host === 'drive.google.com') { var m = /\/file\/d\/([\w-]+)/.exec(u.pathname), id = m ? m[1] : u.searchParams.get('id'); return /^[\w-]{10,}$/.test(id || '') ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1280' : ''; }
+    return u.href;
+  };
+  function cleanImage(i) {
+    if (!i || typeof i.src !== 'string') return null;
+    var src = DATA_IMG.test(i.src) && QS.imageBytes(i.src) <= QS.IMAGE_MAX ? i.src : QS.imageUrl(i.src);
+    return src ? { src: src, caption: str(i.caption, 200), pos: i.pos === 'before' ? 'before' : 'after', size: /^[sml]$/.test(i.size) ? i.size : 'm' } : null;
+  }
+  QS.images = function (qz) { var a = []; qz.questions.forEach(function (q) { if (q.image) a.push(q.image); (q.options || []).forEach(function (o) { if (o.image) a.push(o.image); }); }); return a; };
+  QS.imageTotal = function (qz) { return QS.images(qz).reduce(function (n, i) { return n + QS.imageBytes(i.src); }, 0); };
+
   function cleanQuestion(q, i) {
     var type = TYPES[q.type] ? q.type : 'short_answer', out = QS.blankQuestion(type, str(q.section, 120));
     out.id = str(q.id, 60) || ('q' + (i + 1)); out.prompt = str(q.prompt, 2000); out.explanation = str(q.explanation, 2000);
     out.points = Math.min(100, Math.max(0, Number(q.points) || 1)); out.review = !!q.review; out.notes = Array.isArray(q.notes) ? q.notes.slice(0, 10).map(function (n) { return str(n, 200); }) : [];
     if (type === 'multiple_choice') {
-      var opts = (Array.isArray(q.options) ? q.options : []).slice(0, 8).map(function (o, k) { return { id: LETTERS[k], text: str(o && o.text != null ? o.text : o, 500) }; });
+      var opts = (Array.isArray(q.options) ? q.options : []).slice(0, 8).map(function (o, k) { var r = { id: LETTERS[k], text: str(o && o.text != null ? o.text : o, 500) }, im = cleanImage(o && o.image); if (im) r.image = im; return r; });
       while (opts.length < 2) opts.push({ id: LETTERS[opts.length], text: '' });
       out.options = opts; var key = Array.isArray(q.answer_key) ? q.answer_key.map(function (x) { return str(x, 4).toUpperCase(); }) : [];
       out.answer_key = key.length && opts.some(function (o) { return o.id === key[0]; }) ? [key[0]] : []; if (!out.answer_key.length) { out.review = true; out.notes.push('Kunci jawaban belum valid.'); }
     } else if (type === 'true_false') { var k0 = String((q.answer_key || [])[0]).toLowerCase(); out.answer_key = [k0 === 'false' ? 'false' : 'true']; }
     else { out.answer_key = (Array.isArray(q.answer_key) ? q.answer_key : []).slice(0, 20).map(function (x) { return str(x, 200); }).filter(function (x) { return x.trim(); }); }
+    var img = cleanImage(q.image); if (img) out.image = img;
     return out;
   }
 
@@ -104,11 +124,12 @@
       if (q.type === 'short_answer' && !q.answer_key.length) list.push({ level: 'error', q: i, msg: n + 'isi jawaban yang diterima.' });
       if (q.review) list.push({ level: 'error', q: i, msg: n + 'perlu ditinjau guru (' + (q.notes[0] || 'hasil impor ambigu') + ').' });
     });
+    if (QS.imageTotal(qz) > QS.IMAGE_TOTAL) list.push({ level: 'error', q: -1, msg: 'Total gambar lokal melebihi 10 MB.' });
     return list;
   };
 
   QS.hash = function (qz) {
-    var s = JSON.stringify({ q: qz.questions.map(function (q) { return [q.id, q.type, q.prompt, q.options, q.answer_key, q.points]; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
+    var s = JSON.stringify({ q: qz.questions.map(function (q) { return [q.id, q.type, q.prompt, q.options, q.answer_key, q.points, q.image]; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h.toString(36);
   };
