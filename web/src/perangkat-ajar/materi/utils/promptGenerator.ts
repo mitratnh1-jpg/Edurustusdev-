@@ -334,6 +334,7 @@ export function generatePromptInduk(
     lines.push('8. Instruksi murid singkat, bertahap, kalimat aktif.');
     lines.push('9. Jika isian kosong atau ambigu, pakai asumsi wajar dan tulis di akhir. Tanya maksimal 3 hal, hanya jika benar-benar menghambat.');
     lines.push('10. Inklusif dan aman: hindari stereotip dan data pribadi murid di slide.');
+    lines.push('    Ikon dan emoji: DILARANG memakai ikon sparkles (✨ ⭐ 🌟 💫 dan sejenisnya) dan jangan menambah ikon atau emoji yang tidak perlu. Pakai hanya bila benar-benar membantu pemahaman, dan seperlunya. Ikon sparkles tidak boleh muncul di judul, tombol, kartu, maupun teks slide; tanda baca dan teks cukup untuk penekanan. Jika pilihan Emoji/ikon di Bagian A bernilai tidak, jangan pakai ikon atau emoji sama sekali.');
     if (mediaAiAktif) {
       lines.push('11. Pencarian media (berlaku jika A.6 / A.8 meminta AI mencari gambar atau video):');
       lines.push('   a. Cari memakai fitur pencarian web bila tersedia. Pilih media yang benar-benar relevan dengan topik dan jenjang di A.1; kualitas dan ketepatan lebih penting daripada jumlah.');

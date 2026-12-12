@@ -14,7 +14,8 @@ const RULES = `- Tulis dalam Bahasa Indonesia yang jelas dan hangat; hindari kla
 - JANGAN mengarang fakta, angka, kutipan, nama, tautan, atau regulasi. Jika ragu, tulis [PERLU VERIFIKASI: alasan singkat].
 - Jangan menyalin teks dari sumber lain; tulis ulang dengan kata sendiri.
 - Gunakan Markdown dasar saja: ##, ###, daftar, tabel, **tebal**. Jangan gunakan HTML.
-- Isi harus menjawab masalah guru secara utuh dan menyertakan langkah yang bisa langsung dicoba.`;
+- Isi harus menjawab masalah guru secara utuh dan menyertakan langkah yang bisa langsung dicoba.
+- Ikon dan emoji: DILARANG memakai ikon sparkles (✨ ⭐ 🌟 💫 dan sejenisnya) dan jangan menambah ikon atau emoji yang tidak perlu. Pakai hanya bila benar-benar membantu pemahaman, dan seperlunya. Judul, daftar, dan tabel ditulis tanpa ikon.`;
 
 export default function PromptStudio({ meta, onOpen }: { meta: Meta; onOpen: (ent: string, fill: Row) => void }) {
   const [type, setType] = useState('artikel'), [brief, setBrief] = useState<Record<string, string>>({}), [presets, setPresets] = useState<{ id: string; label: string }[]>([]), [preset, setPreset] = useState(''), [base, setBase] = useState(''), [refs, setRefs] = useState<Record<string, { id: string; label: string }[]>>({}), [raw, setRaw] = useState(''), [err, setErr] = useState(''), [copied, setCopied] = useState(false);

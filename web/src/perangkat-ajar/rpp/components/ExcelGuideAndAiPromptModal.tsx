@@ -127,6 +127,7 @@ C. ATURAN FORMAT
 - Butir dalam satu sel ditulis bernomor "1. 2. 3." dipisah baris baru, bukan titik koma.
 - Tiap sel maksimal 32.000 karakter. Isi sel tidak boleh diawali "=", "+", atau "-".
 - Semua sel rata atas dan wrap text, header dibuat tebal, jenis font tidak diubah.
+- Ikon dan emoji: DILARANG memakai ikon sparkles (✨ ⭐ 🌟 💫 dan sejenisnya) dan jangan menambah ikon atau emoji yang tidak perlu. Pakai hanya bila benar-benar membantu pemahaman, dan seperlunya. Isi sel ditulis sebagai teks biasa.
 
 D. ATURAN KEJUJURAN
 - Jangan mengarang URL, nama mitra, data murid, atau nama guru.

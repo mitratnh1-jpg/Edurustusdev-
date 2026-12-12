@@ -95,6 +95,7 @@ ATURAN ISI SOAL
 5. Setiap soal wajib punya Pembahasan singkat.
 6. Jangan membuat gambar, audio, atau video, dan jangan menulis tautan gambar. Foto pendukung akan saya unggah sendiri lewat tombol Edit di aplikasi.
 7. Langsung kerjakan tanpa bertanya balik. Bila ada data yang kurang, buat asumsi yang wajar.
+8. Ikon dan emoji: DILARANG memakai ikon sparkles (✨ ⭐ 🌟 💫 dan sejenisnya) dan jangan menambah ikon atau emoji yang tidak perlu. Pakai hanya bila benar-benar membantu pemahaman, dan seperlunya. Isi soal, pilihan, dan pembahasan ditulis sebagai teks biasa.
 
 ATURAN KISI-KISI (WAJIB DIISI DI SETIAP SOAL)
 - Elemen: elemen capaian mata pelajaran ini.
