@@ -1,0 +1,23 @@
+.ws-bar{position:sticky;top:0;z-index:40;background:var(--navy);color:#fff;display:flex;align-items:center;gap:.5rem .8rem;padding:.5rem max(.75rem,env(safe-area-inset-left));min-height:52px;flex-wrap:wrap}
+.ws-bar a:not(.we-btn){color:#fff;font-weight:600;font-size:.9rem;padding:.5rem 0}.ws-bar strong{font:700 1.05rem "Space Grotesk",Inter,sans-serif}
+.ws-bar .we-btn{margin:0;min-height:44px}.ws-sp{flex:1}
+.ws-ss{background:transparent;border:1px solid #4a5473;color:#fff;border-radius:999px;font:600 .8rem Inter,system-ui,sans-serif;min-height:44px;padding:0 .9rem;cursor:default}
+.ws-ss[data-s=ok]::before{content:"● ";color:#6EE7A8}.ws-ss[data-s=busy]::before{content:"● ";color:var(--y)}.ws-ss[data-s=dirty]::before{content:"● ";color:#FCA5A5}.ws-ss[data-s=fail]{border-color:#FCA5A5;cursor:pointer}.ws-ss[data-s=fail]::before{content:"! ";color:#FCA5A5}
+.ws-nav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.ws-nav button{font:inherit;font-weight:700;font-size:.82rem;min-height:56px;border:0;background:transparent;color:var(--mut);cursor:pointer;border-top:4px solid transparent;touch-action:manipulation}
+.ws-nav button[aria-current=page]{color:var(--ink);border-top-color:var(--y);background:var(--pow)}
+.ws-main{max-width:68rem;margin:0 auto;padding:.75rem;padding-left:max(.75rem,env(safe-area-inset-left));padding-right:max(.75rem,env(safe-area-inset-right));padding-bottom:5rem;overflow-wrap:anywhere;outline:0;min-height:60vh}
+.ws-hero{background:var(--navy);color:#fff;border-radius:16px;padding:1.2rem;margin:.2rem 0 .8rem}.ws-hero h1{margin-top:0}.ws-hero p{margin:.3rem 0;color:#D8DEEC}
+.ws-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem}.ws-grid .we-card{margin:0;display:flex;flex-direction:column;gap:.3rem}.ws-grid .we-card h3{margin:0}
+.ws-chip{display:inline-block;background:var(--pow);border:1px solid #E0B43C;border-radius:999px;font-size:.78rem;font-weight:700;padding:.1rem .6rem;margin-right:.3rem}
+.ws-row{display:flex;flex-wrap:wrap;gap:.2rem;margin-top:auto}
+.ws-steps{display:grid;gap:.5rem;margin:.6rem 0;padding:0;list-style:none}.ws-steps li{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:.6rem .8rem}.ws-steps b{font-family:"Space Grotesk",sans-serif}
+.ws-edit{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}.ws-pal .we-card{margin:.7rem 0}.ws-pal h3{margin:.2rem 0}.ws-pal .ws-pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}.ws-pal .we-btn{margin:0;width:100%;justify-content:flex-start;font-size:.92rem}
+.ws-bh{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.ws-bh .we-btn{margin:0 .2rem 0 0}.ws-bh b{font-family:"Space Grotesk",sans-serif}
+.ws-tb{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;position:sticky;top:52px;z-index:20;background:var(--bg);padding:.4rem 0}.ws-tb .we-btn{margin:0}
+.ws-det summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.ws-pv{border:2px dashed var(--bd);border-radius:16px;padding:.2rem;background:#fff}
+@media(min-width:640px){.ws-main{padding:1.2rem;padding-bottom:5rem}.ws-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ws-steps{grid-template-columns:repeat(3,1fr)}.ws-hero{padding:1.8rem}.ws-hero h1{font-size:2.2rem}}
+@media(min-width:900px){.ws-nav{position:sticky;top:52px;display:flex;gap:.3rem;max-width:68rem;margin:0 auto;padding:.5rem .75rem;border:0;background:var(--bg)}.ws-nav button{min-height:46px;border:1.5px solid var(--line);border-radius:999px;background:#fff;padding:0 1.2rem;border-top-width:1.5px}.ws-nav button[aria-current=page]{background:var(--ink);color:#fff;border-color:var(--ink)}.ws-main{padding-bottom:1rem}.ws-tb{top:114px}}
+@media(min-width:1000px){.ws-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ws-edit{grid-template-columns:260px minmax(0,1fr);align-items:start}.ws-pal{order:-1;position:sticky;top:176px;max-height:calc(100vh - 190px);overflow:auto}.ws-pal .ws-pg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:899px){body{padding-bottom:0}.ws-foot-pad{height:56px}}
