@@ -265,6 +265,12 @@ a,button,.tile,.post,.card,.pcard{touch-action:manipulation}
 .cc span{display:flex;flex-direction:column;min-width:0}
 .cc small{font:600 .72rem/1.2 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
 .cc b{font-size:1.02rem;overflow-wrap:anywhere}
+/* warna kartu kontak mengikuti kanalnya; teks dipilih agar kontras terbaca */
+.cc.k-whatsapp{background:#25D366;color:#06210F}.cc.k-whatsapp:hover{color:#06210F;background:#2FE171}
+.cc.k-telegram{background:#2AABEE;color:#04202F}.cc.k-telegram:hover{color:#04202F;background:#46B9F3}
+.cc.k-instagram{background:linear-gradient(135deg,#D6245F 0%,#B02A8F 55%,#7A35B5 100%);color:#fff}.cc.k-instagram:hover{color:#fff;filter:brightness(1.08)}.cc.k-instagram small{opacity:.92}
+.cc.k-email{background:#F5C842;color:#0D0D0E}.cc.k-email:hover{color:#0D0D0E;background:#F8D35F}
+.cc:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .cform-card{background:var(--ice);border:1px solid var(--line);border-radius:var(--r);padding:clamp(1.2rem,3vw,2rem)}
 .cform{display:grid;gap:1rem;margin-top:1rem}
 .fld{display:grid;gap:.35rem}
@@ -275,6 +281,8 @@ a,button,.tile,.post,.card,.pcard{touch-action:manipulation}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .c-status{margin:0;min-height:1.5em;font-weight:600}.c-status.ok{color:#0B6B3A}.c-status.bad{color:#B42318}
 .cform .btn{width:100%}
+.cform .btn[disabled]{opacity:.5;cursor:not-allowed;filter:grayscale(.35)}
+.c-hint{margin:0;font-size:.9rem;color:#475467}
 @media(max-width:900px){.contact-grid{grid-template-columns:1fr}}
 
 /* Latar hero semua halaman (mobile-first): logo miring 5% selalu ada; ilustrasi ikon 15% hanya bila halaman punya ikon.

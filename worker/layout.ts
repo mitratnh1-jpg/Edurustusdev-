@@ -57,6 +57,7 @@ export function layout(env: Env, origin: string, S: Settings, p: Page): string {
     `<meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(p.desc)}"><meta property="og:url" content="${esc(url)}">`,
     `<meta property="og:image" content="${esc(origin + (p.image || '/og-default.png'))}"><meta property="og:image:alt" content="${esc(p.imageAlt || p.title)}">${p.image ? '' : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}`,
     `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(p.title)}"><meta name="twitter:description" content="${esc(p.desc)}"><meta name="twitter:image" content="${esc(origin + (p.image || '/og-default.png'))}"><meta name="twitter:image:alt" content="${esc(p.imageAlt || p.title)}">`,
+    p.noindex ? '' : `<link rel="alternate" type="application/rss+xml" title="${SITE}" href="${esc(origin + '/feed.xml')}">`,
     p.noindex ? '' : `<link rel="alternate" hreflang="id" href="${esc(url)}"><link rel="alternate" hreflang="x-default" href="${esc(url)}">`,
     p.ogType === 'article' && p.published ? `<meta property="article:published_time" content="${esc(p.published)}">${p.modified ? `<meta property="article:modified_time" content="${esc(p.modified)}">` : ''}` : '',
   ].join('\n');

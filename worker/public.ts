@@ -230,7 +230,7 @@ ${q.length >= 2 ? (rows.length ? `<ul class="results">${rows.map(r => `<li><span
   }
   if (a === 'contact' && !b) {
     const cs = [{ name: 'Beranda', path: '/' }, { name: 'Kontak', path }], ch = channels(S), site = env.TURNSTILE_SITE_KEY || '', ok = contactEnabled(env);
-    const cards = ch.length ? `<ul class="cc-list">${ch.map((c, i) => `<li><a class="cc c-${tone(i)}" ${chLink(c)}>${chIcon(c.k)}<span><small>${c.label}</small><b>${esc(c.value)}</b></span></a></li>`).join('')}</ul>` : '<p class="empty">Kanal kontak akan segera diumumkan.</p>';
+    const cards = ch.length ? `<ul class="cc-list">${ch.map(c => `<li><a class="cc k-${c.k}" ${chLink(c)}>${chIcon(c.k)}<span><small>${c.label}</small><b>${esc(c.value)}</b></span></a></li>`).join('')}</ul>` : '<p class="empty">Kanal kontak akan segera diumumkan.</p>';
     const opts = Object.entries(SERVICES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
     const form = ok ? `<form id="cf" class="cform" novalidate>
 <div class="fld"><label for="c-name">Nama</label><input id="c-name" name="name" type="text" autocomplete="name" required minlength="2" maxlength="80"></div>
@@ -239,8 +239,8 @@ ${q.length >= 2 ? (rows.length ? `<ul class="results">${rows.map(r => `<li><span
 <div class="fld"><label for="c-svc">Layanan yang dibutuhkan</label><select id="c-svc" name="service">${opts}</select></div>
 <div class="fld"><label for="c-msg">Ringkasan kebutuhan</label><textarea id="c-msg" name="message" rows="5" required minlength="10" maxlength="2000"></textarea></div>
 <div class="hp" aria-hidden="true"><label>Jangan diisi<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
-${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="id" data-theme="light"></div>` : ''}
-<button class="btn btn-sky btn-lg" type="submit">Kirim permintaan</button>
+${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="id" data-theme="light" data-callback="cfTsOk" data-expired-callback="cfTsNo" data-timeout-callback="cfTsNo" data-error-callback="cfTsErr"></div><p id="c-hint" class="c-hint">Selesaikan verifikasi keamanan agar tombol kirim aktif.</p>` : ''}
+<button class="btn btn-sky btn-lg" type="submit"${site ? ' disabled' : ''}>Kirim permintaan</button>
 <p id="c-status" class="c-status" role="status" aria-live="polite"></p>
 <noscript><p class="muted">Formulir membutuhkan JavaScript. Silakan hubungi kami lewat salah satu kanal di atas.</p></noscript>
 </form>` : '<p class="empty">Formulir sedang dalam penyiapan. Silakan hubungi kami lewat salah satu kanal di samping.</p>';

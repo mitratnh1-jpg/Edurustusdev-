@@ -4,6 +4,7 @@ import { authenticate, handleAdmin } from './admin';
 import { renderPublic, bump } from './public';
 import { serveMedia } from './media';
 import { robots, sitemap, adsTxtRoute } from './seo';
+import { feed } from './feed';
 import { secure } from './security';
 import { handleContact } from './contact';
 import { handleVisit } from './traffic';
@@ -41,6 +42,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p === '/favicon.ico') return Response.redirect(originOf(env, req) + '/icon-192.png', 301); // crawler & peramban lama selalu meminta jalur ini
   if (p === '/robots.txt') return robots(env, req);
   if (p === '/sitemap.xml') return sitemap(env, req);
+  if (p === '/feed.xml') return feed(env, req);
   if (p === '/ads.txt') return adsTxtRoute(env, req);
 
   if (p === '/admin' ) return Response.redirect(originOf(env, req) + '/admin/', 301);
@@ -76,7 +78,7 @@ export default {
     if (changed) {
       await env.DB.prepare('INSERT INTO activity_logs (id, actor_email, action, entity_type, entity_id, metadata_json, created_at) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), 'system', 'publish-scheduled', 'cron', null, JSON.stringify({ changed }), now).run();
       const base = (env.ALLOWED_ORIGIN || '').replace(/\/$/, '');
-      if (base) ctx.waitUntil(Promise.all(['/', '/apps/', '/learn/', '/articles/', '/guides/', '/sitemap.xml'].map(u => caches.default.delete(new Request(base + u)))));
+      if (base) ctx.waitUntil(Promise.all(['/', '/apps/', '/learn/', '/articles/', '/guides/', '/sitemap.xml', '/feed.xml'].map(u => caches.default.delete(new Request(base + u)))));
     }
     // retensi pesan kontak: 365 hari (data pribadi tidak disimpan selamanya)
     await env.DB.prepare('DELETE FROM contact_messages WHERE created_at < ?').bind(new Date(Date.now() - 365 * 864e5).toISOString()).run();

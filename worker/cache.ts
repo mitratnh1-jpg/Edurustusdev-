@@ -1,7 +1,7 @@
 import { type Env, originOf } from './util';
 // Halaman publik di-cache (Cache API per lokasi + s-maxage). Setelah admin menyimpan, URL terkait dibuang dari cache lokal;
 // bila CF_ZONE_ID + CF_API_TOKEN (secret) diisi, URL yang sama juga dibuang di seluruh jaringan Cloudflare.
-export const PUBLIC_ROOTS = ['/', '/apps/', '/learn/', '/articles/', '/guides/', '/teacher-tools/', '/digital-learning/', '/ai-for-educators/', '/development/', '/sitemap.xml'];
+export const PUBLIC_ROOTS = ['/', '/apps/', '/learn/', '/articles/', '/guides/', '/teacher-tools/', '/digital-learning/', '/ai-for-educators/', '/development/', '/sitemap.xml', '/feed.xml'];
 export function purge(env: Env, ctx: ExecutionContext, req: Request, extra: string[] = []): void {
   const base = originOf(env, req), urls = [...new Set([...PUBLIC_ROOTS, ...extra])].map(p => base + p).slice(0, 30);
   ctx.waitUntil((async () => {

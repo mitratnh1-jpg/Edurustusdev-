@@ -1,16 +1,28 @@
 // Formulir kontak: validasi ringan di sisi klien (validasi sebenarnya di server), kirim JSON same-origin, Turnstile dimuat hanya di halaman ini.
+// Tombol kirim nonaktif sampai Turnstile terverifikasi; nonaktif lagi bila token kedaluwarsa, gagal, atau setelah pengiriman.
 (function () {
   var d = document, f = d.getElementById('cf'); if (!f) return;
-  var st = d.getElementById('c-status'), btn = f.querySelector('button[type=submit]'), busy = false;
-  if (f.querySelector('.cf-turnstile')) { var s = d.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'; s.async = true; s.defer = true; d.head.appendChild(s); }
+  var st = d.getElementById('c-status'), btn = f.querySelector('button[type=submit]'), hint = d.getElementById('c-hint'), ts = f.querySelector('.cf-turnstile'), busy = false, verified = !ts;
+  var hintText = hint ? hint.textContent : '';
   function say(msg, ok) { st.textContent = msg; st.className = 'c-status ' + (ok ? 'ok' : 'bad'); }
-  function reset() { try { if (window.turnstile) window.turnstile.reset(); } catch (e) { /* abaikan */ } }
+  function sync() { btn.disabled = busy || !verified; if (hint) hint.hidden = verified; }
+  function waiting() { verified = false; if (hint) hint.textContent = hintText; sync(); }
+  function reset() { try { if (window.turnstile) window.turnstile.reset(); } catch (e) { /* abaikan */ } if (ts) waiting(); }
+  // dipanggil Turnstile lewat atribut data-callback; harus ada sebelum skrip Turnstile dimuat
+  window.cfTsOk = function () { verified = true; sync(); };
+  window.cfTsNo = function () { waiting(); };
+  window.cfTsErr = function () { verified = false; if (hint) hint.textContent = 'Verifikasi keamanan gagal. Muat ulang halaman, lalu coba lagi.'; sync(); };
+  if (ts) {
+    var s = d.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'; s.async = true; s.defer = true;
+    s.onerror = function () { window.cfTsErr(); };
+    d.head.appendChild(s); sync();
+  }
   f.addEventListener('submit', function (e) {
-    e.preventDefault(); if (busy) return;
+    e.preventDefault(); if (busy || btn.disabled) return;
     if (!f.checkValidity()) { f.reportValidity(); return; }
     var fd = new FormData(f), body = { name: fd.get('name'), whatsapp: fd.get('whatsapp'), email: fd.get('email'), service: fd.get('service'), message: fd.get('message'), website: fd.get('website'), token: fd.get('cf-turnstile-response') || '' };
-    if (f.querySelector('.cf-turnstile') && !body.token) { say('Tunggu verifikasi keamanan selesai, lalu kirim lagi.', false); return; }
-    busy = true; btn.disabled = true; say('Mengirim…', true);
+    if (ts && !body.token) { say('Tunggu verifikasi keamanan selesai, lalu kirim lagi.', false); return; }
+    busy = true; sync(); say('Mengirim…', true);
     fetch('/api/public/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); })
       .then(function (r) {
@@ -22,6 +34,6 @@
         else say('Gagal mengirim. Silakan coba lagi atau hubungi kami lewat kanal di samping.', false);
       })
       .catch(function () { say('Koneksi bermasalah. Silakan coba lagi.', false); })
-      .then(function () { busy = false; btn.disabled = false; reset(); });
+      .then(function () { busy = false; reset(); sync(); });
   });
 })();
