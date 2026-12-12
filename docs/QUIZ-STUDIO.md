@@ -62,3 +62,10 @@ Setiap soal dapat memuat satu video (`question.video`). Yang disimpan hanya `{pr
 
 ## Tata letak responsif (mobile first)
 `engine.css` (murid) dan `tools.css` + `local.css` (editor) ditulis mobile-first: dasar untuk ponsel, `min-width:640px` untuk tablet, `min-width:1000px` untuk PC (editor dua kolom pada 960px). Pada ponsel tombol Sebelumnya/Berikutnya menempel di bawah layar (`position:sticky`, memperhatikan `safe-area-inset`), navigasi soal berupa baris yang bisa digeser, target sentuh minimal 44 px, dan input 16 px agar iOS tidak memperbesar layar. Pada PC, navigasi soal berpindah ke kolom kanan yang menempel.
+
+## Panduan & aturan di layar awal murid
+Sebelum form nama, `engine.js` (`guide()`) menampilkan dua kartu: **Panduan mengerjakan** (5 langkah singkat) dan **Aturan kuis**. Aturan dibuat dari pengaturan kuis yang sedang berlaku, jadi tidak pernah salah: waktu, batas percobaan, soal diacak, simpan otomatis/Lanjutkan, kebutuhan internet (Connected dan video), serta blok kuning **Pengawasan browser** (tingkat Santai/Standar/Ketat, jeda 30 dtk atau kumpul otomatis pada ambang, salin-tempel, klik kanan). Kartu tidak tampil pada layar "Lanjutkan" dan "Lihat hasil". Di PC/tablet (>=720px) kedua kartu berdampingan; di ponsel bertumpuk dan halaman bisa digulir.
+
+## Gulir dan layar penuh
+Exam Guard meminta layar penuh pada pembungkus `.qs-shell` (berisi layar kuis + footer), bukan pada layar kuis itu sendiri. Pembungkus memakai `overflow-y:auto` saat `:fullscreen`, sehingga soal panjang tetap bisa digulir; sebelumnya elemen layar penuh memotong isi yang melebihi tinggi layar. Pindah soal otomatis kembali ke awal soal, dan nomor soal aktif digeser ke tengah pada baris navigasi (posisi gulir navigasi tidak lagi kembali ke awal setiap menjawab). Timer kini berada di kolom sendiri pada tablet/PC (sebelumnya menimpa teks progres).
+Catatan uji: layar penuh sungguhan tidak dapat dijalankan di peramban tanpa jendela; perilaku gulir diuji dengan meniru deklarasi `:fullscreen` bawaan peramban. Cek manual di Chrome Android dan Safari iPad sebelum dipakai ujian.

@@ -44,9 +44,16 @@
     var Q = pkg.quiz, questions = pkg.questions, G = Q.exam_guard || {}, guardOn = !!G.enabled && !opts.preview, C = Q.collect || { mode: 'basic' };
     var connected = C.mode === 'connected' && !!C.endpoint && !opts.preview, KEY = 'qs.att.' + Q.id + '.v' + (Q.version || 1);
     var st = null, timerId = null, saveId = null, offset = 0, last = 0, ui = {}, finished = false, hiddenAt = 0, handlers = [], frozen = false;
-    rootEl.textContent = ''; var screen = el('div', {}); rootEl.append(screen, footer()); rootEl = screen; rootEl.classList.add('qs-root');
+    rootEl.textContent = ''; var screen = el('div', {}), shell = el('div', { class: 'qs-shell' }, screen, footer()); rootEl.append(shell); rootEl = screen; rootEl.classList.add('qs-root');
 
     function now() { return Date.now() + offset; }
+    // Kembali ke awal soal saat pindah soal (layar penuh menggulir pembungkus, mode biasa menggulir halaman)
+    function toTop() {
+      try {
+        if (document.fullscreenElement === shell) { shell.scrollTop = 0; return; }
+        var r = rootEl.getBoundingClientRect(); if (r.top < 0) window.scrollTo(0, (window.pageYOffset || 0) + r.top);
+      } catch (e) { /* abaikan */ }
+    }
     function log(type, detail) {
       if (!st || st.events.length >= 400) { if (st) st.dropped = (st.dropped || 0) + 1; return; }
       st.events.push({ type: type, at: QS.isoLocal(new Date(now())), sequence: ++st.seq, t_ms: Math.round(performance.now() - st.perf0), detail: detail || '' }); save();
@@ -62,10 +69,9 @@
     function intro() {
       rootEl.textContent = ''; rootEl.classList.remove('qs-run');
       var prev = !opts.preview && lsGet(KEY), name = el('input', { type: 'text', id: 'qs-name', maxlength: 80, autocomplete: 'name' }), kls = el('input', { type: 'text', id: 'qs-class', maxlength: 40 }), num = el('input', { type: 'text', id: 'qs-num', maxlength: 8, inputmode: 'numeric' }), err = el('p', { class: 'qs-bad', 'aria-live': 'polite' });
-      var idn = Q.identity || {}, gtxt = guardOn ? 'Pengawasan browser aktif (' + ({ relaxed: 'Santai', standard: 'Standar', strict: 'Ketat' }[G.policy] || 'Standar') + '): perpindahan halaman, kehilangan fokus, dan keluar layar penuh dicatat dalam laporan. Notifikasi atau gangguan perangkat dapat memicu pencatatan; catatan ini indikator teknis, bukan tuduhan.' : '';
+      var idn = Q.identity || {};
       var info = [Q.duration_seconds ? 'Durasi: ' + Math.round(Q.duration_seconds / 60) + ' menit' : 'Tanpa batas waktu', questions.length + ' soal', questions.some(function (q) { return q.video; }) ? questions.filter(function (q) { return q.video; }).length + ' soal berisi video (perlu internet)' : '', Q.attempt_limit ? 'Batas percobaan: ' + Q.attempt_limit : 'Percobaan tidak dibatasi'].filter(Boolean).join(' | ');
       rootEl.append(el('h1', {}, Q.title || 'Kuis'), el('p', { class: 'qs-muted' }, info));
-      if (gtxt) rootEl.append(el('div', { class: 'qs-notice' }, gtxt));
       if (opts.preview) rootEl.append(el('div', { class: 'qs-notice' }, 'Mode pratinjau: pengawasan dan pengiriman hasil dinonaktifkan.'));
       if (prev && prev.status === 'submitted' && prev.report && Q.attempt_limit === 1) { rootEl.append(el('div', { class: 'qs-notice' }, 'Kuis ini sudah dikumpulkan dari perangkat ini.'), el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { st = prev; showResult(prev.report, prev.server_result); } }, 'Lihat hasil')); return; }
       if (prev && prev.status === 'running' && prev.q_version === (Q.version || 1)) {
@@ -73,12 +79,12 @@
         return;
       }
       var f = el('div', { class: 'qs-card' }, el('div', { class: 'qs-fld' }, el('label', { for: 'qs-name' }, 'Nama lengkap'), name), idn.ask_class !== false ? el('div', { class: 'qs-fld' }, el('label', { for: 'qs-class' }, 'Kelas'), kls) : null, idn.ask_number ? el('div', { class: 'qs-fld' }, el('label', { for: 'qs-num' }, 'Nomor absen (opsional)'), num) : null, err);
-      var go = el('button', { type: 'button', class: 'qs-btn pri' }, 'Mulai mengerjakan');
+      var go = el('button', { type: 'button', class: 'qs-btn pri qs-start' }, 'Mulai mengerjakan');
       go.addEventListener('click', function () {
         var s = { name: name.value.trim(), 'class': kls.value.trim(), number: num.value.trim() };
         if (!s.name) { err.textContent = 'Isi nama terlebih dahulu.'; return; } if (idn.ask_class !== false && !s['class']) { err.textContent = 'Isi kelas terlebih dahulu.'; return; }
         go.disabled = true; err.textContent = '';
-        var fsP = guardOn && rootEl.requestFullscreen ? rootEl.requestFullscreen().then(function () { return 'ok'; }, function () { return 'denied'; }) : Promise.resolve(guardOn ? 'unsupported' : 'skip');
+        var fsP = guardOn && shell.requestFullscreen ? shell.requestFullscreen().then(function () { return 'ok'; }, function () { return 'denied'; }) : Promise.resolve(guardOn ? 'unsupported' : 'skip');
         fsP.then(function (fs) {
           if (!connected) return begin(s, fs, null);
           err.textContent = 'Menghubungi server...';
@@ -88,7 +94,39 @@
           });
         });
       });
-      rootEl.append(f, go);
+      rootEl.append(guide(idn), f, el('p', { class: 'qs-muted' }, 'Dengan menekan tombol Mulai, panduan dan aturan di atas dianggap sudah dibaca.'), go);
+    }
+
+    // Panduan langkah + aturan kuis. Isi aturan mengikuti pengaturan kuis ini, jadi selalu sesuai dengan yang berlaku.
+    function guide(idn) {
+      function ul(cls, items) { return el(cls === 'qs-steps' ? 'ol' : 'ul', { class: cls }, items.map(function (t) { return el('li', {}, t); })); }
+      var mins = Q.duration_seconds ? Math.max(1, Math.round(Q.duration_seconds / 60)) : 0, lim = Q.attempt_limit, nVid = questions.filter(function (q) { return q.video; }).length, pol = G.policy || 'standard', th = G.warning_threshold || 3;
+      var steps = [
+        'Isi nama lengkap' + (idn.ask_class !== false ? ' dan kelas' : '') + ', lalu tekan tombol Mulai di bagian bawah.',
+        'Baca soal sampai habis. Bila halaman panjang, gulir ke bawah. Pilih satu jawaban, atau ketik jawaban untuk soal isian.',
+        'Pindah soal dengan tombol Sebelumnya atau Berikutnya, atau ketuk nomor soal. Nomor berwarna biru berarti sudah dijawab. Jawaban boleh diganti sebelum dikumpulkan.',
+        'Di soal terakhir tekan Kumpulkan. Periksa dulu soal yang belum dijawab, karena jawaban tidak bisa diubah setelah dikumpulkan.',
+        connected ? 'Hasil terkirim otomatis ke guru. Tunggu sampai muncul konfirmasi.' : 'Setelah dikumpulkan, nilai dan laporan tampil. Kirim laporan ke guru lewat tombol yang tersedia.'
+      ];
+      var rules = ['Kerjakan sendiri dengan jujur.'];
+      if (mins) rules.push('Waktu ' + mins + ' menit. Timer tetap berjalan walau halaman ditutup. Saat waktu habis, jawaban dikumpulkan otomatis.');
+      if (lim) rules.push('Batas percobaan: ' + lim + ' kali.');
+      if (Q.shuffle) rules.push('Urutan soal diacak, bisa berbeda dengan teman.');
+      if (!opts.preview) rules.push('Jawaban tersimpan otomatis. Bila halaman tertutup, buka lagi tautan yang sama di perangkat dan peramban yang sama, lalu pilih Lanjutkan.');
+      if (connected) rules.push('Perlu internet saat mulai dan saat mengumpulkan. Jangan tutup halaman ketika hasil sedang dikirim.');
+      if (nVid) rules.push(nVid + ' soal berisi video dan perlu internet. Tekan Putar video, video diputar di dalam kuis.');
+      var box = el('div', { class: 'qs-card' }, el('h2', {}, 'Aturan kuis'), ul('qs-rules', rules));
+      if (guardOn) {
+        var g = ['Pindah tab atau aplikasi, layar tidak aktif, dan keluar dari layar penuh dicatat di laporan guru.', 'Tetap di halaman kuis sampai selesai. Aktifkan mode jangan ganggu agar notifikasi tidak ikut terhitung.'];
+        if (pol === 'relaxed') g.push('Pada mode ini kejadian hanya dicatat, tanpa peringatan.'); else g.push('Setiap kejadian memunculkan peringatan.');
+        if (pol === 'strict' && G.action === 'freeze') g.push('Mulai kejadian ke-' + th + ', layar dijeda 30 detik setiap kali terjadi.');
+        if (pol === 'strict' && G.action === 'auto_submit') g.push('Pada kejadian ke-' + th + ', jawaban langsung dikumpulkan otomatis.');
+        if (G.block_clipboard) g.push('Menyalin dan menempel dinonaktifkan.');
+        if (G.block_contextmenu) g.push('Klik kanan atau tekan lama dinonaktifkan.');
+        g.push('Catatan ini indikator teknis, bukan tuduhan. Gangguan perangkat bisa memicunya.');
+        box.append(el('div', { class: 'qs-notice qs-guard' }, el('b', {}, 'Pengawasan browser aktif (' + ({ relaxed: 'Santai', standard: 'Standar', strict: 'Ketat' }[pol] || 'Standar') + ')'), ul('qs-rules', g)));
+      }
+      return el('section', { class: 'qs-guide', 'aria-label': 'Panduan dan aturan' }, el('div', { class: 'qs-card' }, el('h2', {}, 'Panduan mengerjakan'), ul('qs-steps', steps)), box);
     }
 
     function begin(student, fs, srv) {
@@ -102,7 +140,7 @@
     }
     function resume(prev) {
       st = prev; offset = st.offset || 0; st.perf0 = performance.now() - ((st.events[st.events.length - 1] || {}).t_ms || 0);
-      if (guardOn && rootEl.requestFullscreen) rootEl.requestFullscreen().catch(function () { });
+      if (guardOn && shell.requestFullscreen) shell.requestFullscreen().catch(function () { });
       log('attempt_resumed'); mount();
     }
 
@@ -110,7 +148,7 @@
     function qById(id) { for (var i = 0; i < questions.length; i++) if (questions[i].id === id) return questions[i]; }
     function answered(id) { var a = st.answers[id]; return a && a.length && String(a[0]).trim() !== ''; }
     function mount() {
-      finished = false; rootEl.textContent = ''; rootEl.classList.add('qs-run');
+      finished = false; ui.painted = false; rootEl.textContent = ''; rootEl.classList.add('qs-run');
       ui.timer = el('span', { class: 'qs-timer', 'aria-live': 'off' }); ui.prog = el('span', { class: 'qs-muted' });
       ui.body = el('div', { class: 'qs-body' }); ui.nav = el('div', { class: 'qs-nav', role: 'group', 'aria-label': 'Navigasi soal' }); ui.msg = el('p', { class: 'qs-muted qs-msg', 'aria-live': 'polite' });
       rootEl.append(el('div', { class: 'qs-bar' }, el('b', {}, Q.title || 'Kuis'), ui.prog, ui.timer), ui.body, ui.nav, ui.msg);
@@ -123,7 +161,8 @@
     }
     function setAns(q, v) { st.answers[q.id] = [v]; save(); ui.prog.textContent = prog(); paintNav(); }
     function prog() { var n = 0; st.order.forEach(function (id) { if (answered(id)) n++; }); return n + ' / ' + questions.length + ' dijawab'; }
-    function paintNav() { ui.nav.textContent = ''; st.order.forEach(function (id, i) { var b = el('button', { type: 'button', class: (answered(id) ? 'done ' : '') + (i === st.cur ? 'cur' : ''), 'aria-label': 'Soal ' + (i + 1) + (answered(id) ? ' sudah dijawab' : ''), onclick: function () { if (frozen) return; st.cur = i; render(); } }, String(i + 1)); ui.nav.append(b); }); }
+    function paintNav() { var sl = ui.nav.scrollLeft; ui.nav.textContent = ''; st.order.forEach(function (id, i) { var b = el('button', { type: 'button', class: (answered(id) ? 'done ' : '') + (i === st.cur ? 'cur' : ''), 'aria-label': 'Soal ' + (i + 1) + (answered(id) ? ' sudah dijawab' : ''), onclick: function () { if (frozen) return; st.cur = i; render(); } }, String(i + 1)); ui.nav.append(b); }); ui.nav.scrollLeft = sl; }
+    function centerNav() { var c = ui.nav.querySelector('.cur'); if (!c || ui.nav.scrollWidth <= ui.nav.clientWidth) return; var n = ui.nav.getBoundingClientRect(), r = c.getBoundingClientRect(); ui.nav.scrollLeft += r.left - n.left - (n.width - r.width) / 2; }
     function render() {
       var id = st.order[st.cur], q = qById(id), cur = (st.answers[id] || [])[0]; ui.body.textContent = ''; ui.prog.textContent = prog();
       var card = el('div', { class: 'qs-card' }, q.section ? el('div', { class: 'qs-muted' }, q.section) : null, el('h2', {}, (st.cur + 1) + '. ' + q.prompt));
@@ -141,7 +180,7 @@
       }
       var prev = el('button', { type: 'button', class: 'qs-btn', onclick: function () { if (st.cur > 0) { st.cur--; render(); } } }, 'Sebelumnya'); prev.disabled = st.cur === 0;
       var last = st.cur === st.order.length - 1, next = last ? el('button', { type: 'button', class: 'qs-btn pri', onclick: confirmSubmit }, 'Kumpulkan') : el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { st.cur++; render(); } }, 'Berikutnya');
-      ui.body.append(card, el('div', { class: 'qs-step' }, prev, next), last ? null : el('button', { type: 'button', class: 'qs-btn qs-quick', onclick: confirmSubmit }, 'Kumpulkan sekarang')); paintNav(); save();
+      ui.body.append(card, el('div', { class: 'qs-step' }, prev, next), last ? null : el('button', { type: 'button', class: 'qs-btn qs-quick', onclick: confirmSubmit }, 'Kumpulkan sekarang')); paintNav(); centerNav(); if (ui.painted) toTop(); ui.painted = true; save();
     }
     function confirmSubmit() {
       var blank = 0; st.order.forEach(function (id) { if (!answered(id)) blank++; });
@@ -183,7 +222,7 @@
       if (strict && G.action === 'freeze') {
         frozen = true; log('freeze_applied'); var s = 30, p = el('p', { class: 'qs-timer' }, 'Dijeda ' + s + ' detik'), iv = setInterval(function () { s--; p.textContent = 'Dijeda ' + s + ' detik'; if (s <= 0) { clearInterval(iv); frozen = false; ov.remove(); } }, 1000); box.append(p);
       } else {
-        box.append(el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { ov.remove(); if (guardOn && rootEl.requestFullscreen && !document.fullscreenElement) rootEl.requestFullscreen().catch(function () { }); } }, 'Mengerti'));
+        box.append(el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { ov.remove(); if (guardOn && shell.requestFullscreen && !document.fullscreenElement) shell.requestFullscreen().catch(function () { }); } }, 'Mengerti'));
       }
       ov.append(box); rootEl.append(ov);
     }
