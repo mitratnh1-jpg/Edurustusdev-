@@ -19,7 +19,7 @@
       identity: { ask_class: true, ask_number: false },
       exam_guard: { enabled: true, policy: 'standard', warning_threshold: 3, action: 'warn_only', block_clipboard: false, block_contextmenu: false },
       report: { include_answers: true, include_event_timeline: true },
-      collect: { mode: 'basic', whatsapp: '', email: '', endpoint: '' }
+      collect: { mode: 'basic', whatsapp: '', group: '', email: '', endpoint: '' }
     };
   };
 
@@ -154,6 +154,8 @@
   // Nomor: 0xxx -> 62xxx; 62xxx / +kode negara dipakai apa adanya.
   QS.phone = function (v) { var s = String(v || '').trim(); if (!/^\+?[\d\s().-]+$/.test(s)) return ''; var d = s.replace(/\D/g, ''); if (d.charAt(0) === '0') d = '62' + d.slice(1); else if (s.charAt(0) !== '+' && d.indexOf('62') !== 0) return ''; return /^[1-9]\d{8,14}$/.test(d) ? d : ''; };
   QS.email = function (v) { var s = String(v || '').trim(); return s.length <= 120 && /^[^\s@?&#,;]+@[^\s@?&#,;]+\.[^\s@?&#,;]+$/.test(s) ? s : ''; };
+  QS.group = function (v) { var m = /^https:\/\/chat\.whatsapp\.com\/([A-Za-z0-9]{10,40})\/?(\?[\w=&.-]*)?$/.exec(String(v || '').trim()); return m ? 'https://chat.whatsapp.com/' + m[1] : ''; };
+  QS.subject = function (r) { var t = function (v) { return String(v || '-').replace(/[\[\]\r\n]/g, ' ').slice(0, 60).trim().toUpperCase(); }; return '[QUIZ STUDIO] [' + t(r.student['class']) + '] [' + t(r.quiz_title) + '] ' + r.student.name; };
   QS.shortReport = function (r) { var x = r.result, t = r.timing; return ['HASIL KUIS', 'Kuis: ' + String(r.quiz_title).slice(0, 80), 'Nama: ' + r.student.name, 'Kelas: ' + (r.student['class'] || '-'), 'Nilai: ' + (x.score == null ? 'menunggu' : x.score + '/100'), 'Benar: ' + x.correct + ' | Salah: ' + x.wrong, 'Durasi: ' + QS.fmtDur(t.duration_seconds), 'Mulai: ' + t.started_at, 'Selesai: ' + t.submitted_at, 'Dihitung di peramban murid.'].join('\n'); };
 
   QS.publicPackage = function (qz, keepKey) {

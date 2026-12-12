@@ -11,7 +11,7 @@
   }
   L.encode = function (qz) {
     var c = qz.quiz.collect, pkg = QS.publicPackage(qz, true); delete pkg.quiz.collect;
-    var raw = new TextEncoder().encode(JSON.stringify({ format: 'rutus-quiz-link', format_version: 1, created_at: new Date().toISOString(), quiz: pkg, delivery: { mode: 'basic', teacher_whatsapp: QS.phone(c.whatsapp), teacher_email: QS.email(c.email) } }));
+    var raw = new TextEncoder().encode(JSON.stringify({ format: 'rutus-quiz-link', format_version: 1, created_at: new Date().toISOString(), quiz: pkg, delivery: { mode: 'basic', teacher_whatsapp: QS.phone(c.whatsapp), teacher_email: QS.email(c.email), whatsapp_group: QS.group(c.group) } }));
     var z = root.CompressionStream ? pipe(raw, new CompressionStream('gzip')) : Promise.resolve(null);
     return z.then(function (g) { var d = b64(g || raw); return (g ? 'g' : 'j') + '.' + sum(d) + '.' + d; });
   };
@@ -27,7 +27,7 @@
       if (!e || e.format !== 'rutus-quiz-link' || e.format_version !== 1) throw new Error('Versi tautan tidak didukung.');
       var list = e.quiz && e.quiz.questions; if (!Array.isArray(list) || list.length > 100) throw new Error('Isi kuis tidak valid.');
       var n = QS.normalize(e.quiz); if (n.error || QS.issues(n.quiz).length) throw new Error(n.error || 'Isi kuis tidak lengkap.');
-      var d = e.delivery || {}; n.quiz.quiz.collect = { mode: 'basic', whatsapp: QS.phone(d.teacher_whatsapp), email: QS.email(d.teacher_email) };
+      var d = e.delivery || {}; n.quiz.quiz.collect = { mode: 'basic', whatsapp: QS.phone(d.teacher_whatsapp), email: QS.email(d.teacher_email), group: QS.group(d.whatsapp_group) };
       n.quiz.quiz.id += '.' + sum(payload); return n.quiz;
     });
   };
@@ -77,7 +77,8 @@
       var c = qz.quiz.collect; result.textContent = ''; if (!ready()) return;
       if (String(c.whatsapp || '').trim() && !QS.phone(c.whatsapp)) return say('Nomor WhatsApp tidak valid. Contoh: 628123456789.');
       if (String(c.email || '').trim() && !QS.email(c.email)) return say('Alamat email tidak valid.');
-      if (!QS.phone(c.whatsapp) && !QS.email(c.email)) return say('Isi nomor WhatsApp atau email guru dahulu.');
+      if (String(c.group || '').trim() && !QS.group(c.group)) return say('Tautan grup tidak valid. Contoh: https://chat.whatsapp.com/...');
+      if (!QS.phone(c.whatsapp) && !QS.email(c.email) && !QS.group(c.group)) return say('Isi tautan grup, nomor WhatsApp, atau email guru dahulu.');
       if (qz.questions.length > 100) return say('Tautan maksimal 100 soal. Gunakan HTML mandiri.');
       L.encode(qz).then(function (payload) {
         if (payload.length > MAX) { say('Kuis terlalu besar untuk tautan (' + payload.length + ' karakter). Bagikan sebagai file HTML.'); result.append(K.btn('Unduh HTML mandiri', exportHtml, 'btn-sky')); return; }
