@@ -103,7 +103,7 @@ ok(r.status===200 && t.includes('wa.me/6283180270019') && t.includes('t.me/rutus
 ok(t.includes('id="cf"') && t.includes('name="website"') && t.includes('/contact.js') && t.includes('ContactPage'), 'halaman Kontak punya formulir + honeypot + skrip + JSON-LD ContactPage');
 ok(!/ style=|<style/i.test(t.replace(/<script type="application\/ld\+json">.*?<\/script>/gs,'')), 'halaman Kontak tanpa style inline (CSP ketat)');
 r = await call('/'); t = await r.text();
-ok(t.includes('class="ft-contact"') && t.includes('mailto:halo@rutusdev.com') && t.includes('halo@rutusdev.com'), 'footer menampilkan email dan kanal kontak');
+ok(t.includes('class="ft-ic"') && t.includes('class="ft-mail"') && t.includes('mailto:halo@rutusdev.com') && t.includes('halo@rutusdev.com'), 'footer menampilkan email dan kanal kontak');
 ok(t.includes('"sameAs"') && t.includes('"contactPoint"'), 'JSON-LD Organization memuat sameAs + contactPoint');
 const good = { name:'Budi Santoso', email:'Budi@Sekolah.sch.id', whatsapp:'+62 812 3456 7890', service:'kemitraan', message:'Kami ingin pelatihan untuk guru di sekolah kami.', website:'' };
 r = await post('/api/public/contact', good); ok(r.status===201, 'kirim formulir valid → 201');

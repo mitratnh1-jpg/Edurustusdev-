@@ -276,3 +276,12 @@ a,button,.tile,.post,.card,.pcard{touch-action:manipulation}
 .c-status{margin:0;min-height:1.5em;font-weight:600}.c-status.ok{color:#0B6B3A}.c-status.bad{color:#B42318}
 .cform .btn{width:100%}
 @media(max-width:900px){.contact-grid{grid-template-columns:1fr}}
+
+/* Hero detail aplikasi tanpa sampul: ilustrasi ikon (15%) di kanan + logo miring besar (5%) sebagai latar */
+.hero-has-deco{position:relative;overflow:hidden}
+.hero-has-deco>.wrap{position:relative;z-index:1}
+.split-one{grid-template-columns:minmax(0,1fr)}
+.hero-deco{position:absolute;inset:0;pointer-events:none;user-select:none}
+.hd-art{position:absolute;right:max(1rem,4vw);top:50%;width:min(46vw,520px);height:auto;transform:translateY(-50%);opacity:.15}
+.hd-logo{position:absolute;right:-6%;bottom:-38%;width:min(72vw,680px);height:auto;transform:rotate(-18deg);opacity:.05}
+@media(max-width:900px){.hd-art{width:min(78vw,380px);right:-4vw;top:auto;bottom:1rem;transform:none}.hd-logo{right:-20%;bottom:-20%}}
