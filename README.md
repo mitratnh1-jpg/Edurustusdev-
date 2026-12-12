@@ -12,6 +12,7 @@ Portal dan CMS untuk guru Indonesia — `edu.rutusdev.com`. Implementasi dari do
 | Aplikasi guru (MVP) | `web/public/tools/*` | Quiz Studio — berjalan di peramban, tanpa akun. |
 | Assessment Studio | `web/tools/assessment-studio/index.html` + `web/src/assessment-studio/` → `/tools/assessment-studio/` | Kisi-Kisi & Kartu Soal (Identitas → Data Master → Data Soal → Cetak), React + Tailwind, dibangun Vite. Impor/ekspor Excel, Word, teks. Data di peramban (localStorage). Foto pendukung soal dan logo sekolah hanya lewat unggah dari perangkat (data URL di peramban); tanpa embed dan tautan gambar, sehingga memakai CSP bawaan yang ketat. |
 | Lesson Planner | `web/tools/lesson-planner/index.html` + `web/src/perangkat-ajar/` → `/tools/lesson-planner/` | Perangkat Ajar Terpadu (ATP → RPP → Materi → Cetak), React + Tailwind, dibangun Vite. Data di peramban (localStorage). |
+| Kontak | `worker/contact.ts`, `web/public/contact.js`, `migrations/0006_kontak.sql` | Halaman Kontak + footer memuat WhatsApp/Telegram/Instagram/Email (diatur di CMS → Website). Formulir → D1, dibaca di CMS → Pesan masuk (admin). Turnstile wajib di produksi: isi `TURNSTILE_SITE_KEY` di `wrangler.jsonc`, lalu `npx wrangler secret put TURNSTILE_SECRET`. Tanpa itu formulir disembunyikan (fail-closed). |
 | Skema | `migrations/` | `0001_init`, `0002_seed_awal` (pilar, katalog, preset, pengaturan; tanpa konten palsu). |
 
 ## Mulai (lokal)

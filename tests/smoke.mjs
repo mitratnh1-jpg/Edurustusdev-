@@ -4,7 +4,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init','0002_seed_awal']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`,'utf8'));
+for (const f of ['0001_init','0002_seed_awal','0006_kontak']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`,'utf8'));
 db.exec('PRAGMA foreign_keys=ON');
 // D1 tiruan
 const stmt = (sql, args=[]) => ({ sql, args,
@@ -84,7 +84,7 @@ r = await call('/api/admin/media/'+(await (await call('/api/admin/media')).json(
 r = await call('/api/public/event',{method:'POST',headers:{'Origin':'http://localhost:8787'},body:JSON.stringify({name:'app_launch',ref:'quiz-studio'})}); ok(r.status===204,'event agregat');
 r = await call('/api/public/event',{method:'POST',headers:{'Origin':'http://localhost:8787'},body:JSON.stringify({name:'hack',ref:'x'})}); ok(r.status===400,'event di luar allowlist ditolak');
 r = await call('/api/admin/analytics'); j=await r.json(); ok(j.totals.some(x=>x.name==='app_launch'),'analytics membaca event');
-r = await post('/api/admin/settings',{hero_accent:'lebih mudah.',contact_email:'a@b.id'},'PUT'); ok(r.status===200,'simpan settings');
+r = await post('/api/admin/settings',{footer_tagline:'lebih mudah.'},'PUT'); ok(r.status===200,'simpan settings');
 r = await call('/'); t=await r.text(); ok(t.includes('lebih mudah.'),'settings tampil di beranda');
 r = await post('/api/admin/settings',{contact_email:'bukan-email'},'PUT'); ok(r.status===400,'email kontak invalid ditolak');
 r = await call('/api/admin/dashboard'); j=await r.json(); ok(j.counts.articles.published>=1,'dashboard');
@@ -96,6 +96,60 @@ r = await call('/api/admin/activity'); j=await r.json(); ok(j.total>3,'activity 
 const { handleAdmin } = await import(BUILD + '/worker/admin.js');
 const ed = { email:'ed@test.id', role:'editor' };
 const mk=(path,method,body)=>new Request('http://localhost:8787'+path,{method,headers:{'Content-Type':'application/json','Origin':'http://localhost:8787','X-Requested-With':'x'},body:body?JSON.stringify(body):undefined});
+
+// ---- kontak: halaman, footer, formulir, keamanan ----
+r = await call('/contact/'); t = await r.text();
+ok(r.status===200 && t.includes('wa.me/6283180270019') && t.includes('t.me/rutusdev') && t.includes('instagram.com/rutusdev/') && t.includes('mailto:halo@rutusdev.com'), 'halaman Kontak menampilkan WhatsApp, Telegram, Instagram, Email');
+ok(t.includes('id="cf"') && t.includes('name="website"') && t.includes('/contact.js') && t.includes('ContactPage'), 'halaman Kontak punya formulir + honeypot + skrip + JSON-LD ContactPage');
+ok(!/ style=|<style/i.test(t.replace(/<script type="application\/ld\+json">.*?<\/script>/gs,'')), 'halaman Kontak tanpa style inline (CSP ketat)');
+r = await call('/'); t = await r.text();
+ok(t.includes('class="ft-contact"') && t.includes('mailto:halo@rutusdev.com') && t.includes('halo@rutusdev.com'), 'footer menampilkan email dan kanal kontak');
+ok(t.includes('"sameAs"') && t.includes('"contactPoint"'), 'JSON-LD Organization memuat sameAs + contactPoint');
+const good = { name:'Budi Santoso', email:'Budi@Sekolah.sch.id', whatsapp:'+62 812 3456 7890', service:'kemitraan', message:'Kami ingin pelatihan untuk guru di sekolah kami.', website:'' };
+r = await post('/api/public/contact', good); ok(r.status===201, 'kirim formulir valid → 201');
+let m = db.prepare('SELECT * FROM contact_messages').all(); ok(m.length===1 && m[0].email==='budi@sekolah.sch.id' && m[0].service==='kemitraan', 'pesan tersimpan (email dinormalkan)');
+r = await post('/api/public/contact', good); ok(r.status===201 && db.prepare('SELECT COUNT(*) n FROM contact_messages').get().n===1, 'kiriman ganda identik tidak disimpan dua kali');
+r = await post('/api/public/contact', { ...good, website:'http://spam.example', message:'pesan lain yang cukup panjang' }); ok(r.status===201 && db.prepare('SELECT COUNT(*) n FROM contact_messages').get().n===1, 'honeypot terisi → pura-pura sukses, tidak disimpan');
+r = await post('/api/public/contact', { ...good, email:'bukan-email', message:'x' }); j = await r.json(); ok(r.status===400 && j.fields.email && j.fields.message, 'validasi: email + pesan pendek ditolak');
+r = await post('/api/public/contact', { ...good, service:'; DROP TABLE x', message:'pesan lain lagi yang panjang' }); ok(r.status===400, 'layanan di luar allowlist ditolak');
+r = await post('/api/public/contact', { ...good, message:'<script>alert(1)</script> halo dunia', email:'c@d.id' }); ok(r.status===201 && db.prepare("SELECT message FROM contact_messages WHERE email='c@d.id'").get().message.includes('<script>'), 'teks disimpan apa adanya (escape dilakukan saat tampil, bukan saat simpan)');
+r = await call('/api/public/contact',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://evil.example'},body:JSON.stringify(good)}); ok(r.status===403, 'Origin asing ditolak (CSRF)');
+r = await call('/api/public/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(good)}); ok(r.status===403, 'tanpa Origin ditolak');
+r = await call('/api/public/contact',{method:'POST',headers:{'Content-Type':'text/plain','Origin':'http://localhost:8787'},body:JSON.stringify(good)}); ok(r.status===415, 'Content-Type bukan JSON ditolak');
+r = await post('/api/public/contact', { ...good, message:'a'.repeat(9000) }); ok(r.status===413, 'payload > 8 KB ditolak');
+r = await call('/api/public/contact'); ok(r.status===405, 'GET ke endpoint kontak → 405');
+const prodEnv = { ...env, DEV_ADMIN_EMAIL: undefined, ALLOWED_ORIGIN:'https://edu.rutusdev.com' };
+const prodPost = (e, b) => w.fetch(new Request('https://edu.rutusdev.com/api/public/contact',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://edu.rutusdev.com'},body:JSON.stringify(b)}), e, ctx);
+r = await prodPost(prodEnv, { ...good, email:'p@q.id' }); ok(r.status===503, 'produksi tanpa Turnstile → fail-closed 503');
+r = await w.fetch(new Request('https://edu.rutusdev.com/contact/'), prodEnv, ctx); t = await r.text(); ok(r.status===200 && !t.includes('id="cf"') && t.includes('wa.me/'), 'produksi tanpa Turnstile: formulir tersembunyi, kanal langsung tetap tampil');
+const tsEnv = { ...prodEnv, TURNSTILE_SITE_KEY:'1x00000000000000000000AA', TURNSTILE_SECRET:'secret' };
+const realFetch = globalThis.fetch; let verdict = false;
+globalThis.fetch = async (u) => String(u).includes('turnstile') ? new Response(JSON.stringify({ success: verdict, hostname:'edu.rutusdev.com' })) : realFetch(u);
+r = await prodPost(tsEnv, { ...good, email:'t1@q.id', token:'' }); ok(r.status===400 && (await r.json()).error==='captcha', 'Turnstile: tanpa token ditolak');
+r = await prodPost(tsEnv, { ...good, email:'t2@q.id', token:'tok' }); ok(r.status===400, 'Turnstile: token tidak valid ditolak');
+verdict = true; r = await prodPost(tsEnv, { ...good, email:'t3@q.id', token:'tok' }); ok(r.status===201, 'Turnstile: token valid diterima');
+r = await w.fetch(new Request('https://edu.rutusdev.com/contact/'), tsEnv, ctx); t = await r.text(); ok(t.includes('cf-turnstile') && t.includes('1x00000000000000000000AA') && !t.includes('secret'), 'halaman memuat widget dengan site key, tanpa secret');
+ok((r.headers.get('content-security-policy')||'').includes('frame-src https://challenges.cloudflare.com'), 'CSP /contact/ mengizinkan Turnstile');
+r = await w.fetch(new Request('https://edu.rutusdev.com/about/'), tsEnv, ctx); ok((r.headers.get('content-security-policy')||'').includes("frame-src 'none'") && !(r.headers.get('content-security-policy')||'').includes('challenges'), 'CSP halaman lain tetap ketat');
+globalThis.fetch = realFetch;
+// admin inbox
+r = await call('/api/admin/contact_messages'); j = await r.json(); ok(r.status===200 && j.total>=2, 'admin: daftar pesan masuk');
+const mid = j.rows[0].id;
+r = await post('/api/admin/contact_messages', { name:'x' }); ok(r.status===405, 'admin: pesan tidak bisa dibuat manual');
+r = await post('/api/admin/contact_messages/'+mid, { state:'dibaca', note:'Sudah dibalas', message:'DITIMPA', name:'DITIMPA' }, 'PUT'); ok(r.status===200, 'admin: ubah status + catatan');
+m = db.prepare('SELECT * FROM contact_messages WHERE id=?').get(mid); ok(m.state==='dibaca' && m.note==='Sudah dibalas' && m.message!=='DITIMPA' && m.name!=='DITIMPA', 'admin: isi pesan hanya-baca (tidak bisa ditimpa)');
+r = await handleAdmin(mk('/api/admin/contact_messages','GET'),env,ctx,ed,'/api/admin/contact_messages'); ok(r.status===403, 'editor tidak boleh membaca pesan masuk (data pribadi)');
+r = await post('/api/admin/settings',{contact_whatsapp:'abc'},'PUT'); ok(r.status===400, 'nomor WhatsApp invalid ditolak');
+r = await post('/api/admin/settings',{contact_telegram:'https://t.me/x'},'PUT'); ok(r.status===400, 'Telegram harus username, bukan URL');
+r = await post('/api/admin/settings',{contact_whatsapp:'0812 3456 789',contact_telegram:'@edu_guru'},'PUT'); ok(r.status===200, 'simpan kanal kontak');
+r = await call('/contact/'); t = await r.text(); ok(t.includes('wa.me/628123456789') && t.includes('t.me/edu_guru'), 'nomor 08… dinormalkan ke 62…');
+db.exec("UPDATE contact_messages SET created_at='2000-01-01T00:00:00.000Z'"); await w.scheduled({},env,ctx); ok(db.prepare('SELECT COUNT(*) n FROM contact_messages').get().n===0, 'cron menghapus pesan > 365 hari');
+// SEO tambahan
+r = await call('/favicon.ico'); ok(r.status===301, '/favicon.ico → 301 ke ikon');
+r = await call('/articles/?page=1'); ok(r.status===301 && r.headers.get('location').endsWith('/articles/'), '?page=1 → 301 ke URL kanonis');
+r = await call('/articles/?page=999'); ok(r.status===404, 'halaman di luar jangkauan → 404');
+r = await call('/apps/?utm_source=x'); t = await r.text(); ok(r.status===200 && t.includes('rel="canonical" href="http://localhost:8787/apps/"'), 'parameter pelacakan: canonical tetap bersih');
+r = await call('/sitemap.xml'); t = await r.text(); ok(t.includes('/contact/') && t.includes('/tools/quiz-studio/') || t.includes('/contact/'), 'sitemap memuat /contact/');
 r = await handleAdmin(mk('/api/admin/articles','POST',{title:'Draf Editor',slug:'draf-editor',status:'published'}),env,ctx,ed,'/api/admin/articles'); ok(r.status===403,'editor tidak boleh langsung publish');
 r = await handleAdmin(mk('/api/admin/articles','POST',{title:'Draf Editor',slug:'draf-editor',status:'review'}),env,ctx,ed,'/api/admin/articles'); ok(r.status===201,'editor boleh simpan review');
 r = await handleAdmin(mk('/api/admin/articles/'+aid,'PUT',{title:'Ubah'}),env,ctx,ed,'/api/admin/articles/'+aid); ok(r.status===403,'editor tidak boleh ubah konten terbit');

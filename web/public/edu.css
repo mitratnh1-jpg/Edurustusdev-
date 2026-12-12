@@ -248,3 +248,31 @@ a.pcard,a.pcard:hover{color:#fff;text-decoration:none}a.pcard:focus-visible{outl
 .pbtn{pointer-events:none}
 .hslide-post .hs-copy{position:static}
 a,button,.tile,.post,.card,.pcard{touch-action:manipulation}
+
+/* Panel ikon di hero halaman aplikasi (dipakai bila aplikasi tak punya gambar sampul) */
+.app-visual{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;max-width:460px;width:100%;margin-inline:auto;padding:1.25rem;border-radius:32px;background:#fff;box-shadow:0 1px 0 rgba(10,31,92,.06),0 18px 40px -22px rgba(10,31,92,.35)}
+.app-visual-art{width:100%;height:100%;object-fit:contain}
+.app-visual-logo{position:absolute;top:1rem;left:1rem;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:#fff;box-shadow:0 0 0 1px rgba(10,31,92,.1),0 6px 14px -8px rgba(10,31,92,.4)}
+.app-visual-logo img{width:24px;height:24px}
+@media(max-width:900px){.app-visual{max-width:340px;margin-inline:0}}
+
+/* Halaman Kontak: kartu kanal + formulir */
+.contact-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:2rem;align-items:start}
+.cc-list{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.8rem}
+.cc{display:flex;align-items:center;gap:1rem;padding:1rem 1.2rem;border-radius:var(--r);color:var(--ink);text-decoration:none;min-height:64px;transition:transform .15s}
+.cc:hover{transform:translateY(-2px);color:var(--ink)}
+.cc svg{flex:none}
+.cc span{display:flex;flex-direction:column;min-width:0}
+.cc small{font:600 .72rem/1.2 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.cc b{font-size:1.02rem;overflow-wrap:anywhere}
+.cform-card{background:var(--ice);border:1px solid var(--line);border-radius:var(--r);padding:clamp(1.2rem,3vw,2rem)}
+.cform{display:grid;gap:1rem;margin-top:1rem}
+.fld{display:grid;gap:.35rem}
+.fld label{font:600 .8rem/1.2 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--ink)}
+.fld input,.fld select,.fld textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:.75rem .95rem;min-height:48px}
+.fld textarea{resize:vertical;min-height:130px}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px rgba(29,78,216,.18)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.c-status{margin:0;min-height:1.5em;font-weight:600}.c-status.ok{color:#0B6B3A}.c-status.bad{color:#B42318}
+.cform .btn{width:100%}
+@media(max-width:900px){.contact-grid{grid-template-columns:1fr}}

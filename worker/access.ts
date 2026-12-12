@@ -1,7 +1,7 @@
 /** Cloudflare Access JWT verification for the Rutusdev Edu admin API.
  * Fail closed: missing configuration, invalid signature, issuer, audience, expiry,
  * or a missing email always denies access. Authorization (ADMIN_EMAILS / tabel admin_users) dilakukan pemanggil.
- * VERSI DEBUG: setiap penolakan dicatat alasannya di log Worker (Observability → Logs).
+ * Setiap penolakan dicatat alasannya (tanpa token, klaim, atau host) di log Worker (Observability → Logs).
  */
 export type AccessClaims = {
   iss?: string; aud?: string | string[]; sub?: string; email?: string;
@@ -18,9 +18,9 @@ const b64url = (s: string): Uint8Array => {
 const decodeJson = <T>(s: string): T => JSON.parse(new TextDecoder().decode(b64url(s))) as T;
 const normalizeTeam = (s: string) => s.trim().replace(/^https?:\/\//i, '').replace(/\/$/, '').toLowerCase();
 
-// DEBUG: catat alasan penolakan (tanpa mencetak JWT penuh), lalu tolak.
-const deny = (why: string, detail?: unknown): null => {
-  console.warn('Access ditolak:', why, detail === undefined ? '' : JSON.stringify(detail));
+// Catat hanya alasan singkat (detail klaim/host sengaja tidak dicetak ke log), lalu tolak.
+const deny = (why: string, _detail?: unknown): null => {
+  console.warn('Access ditolak:', why);
   return null;
 };
 

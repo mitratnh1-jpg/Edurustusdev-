@@ -7,7 +7,7 @@
   "assets": {
     "directory": "./web/dist", "binding": "ASSETS", "not_found_handling": "none",
     "run_worker_first": [
-      "/", "/api/*", "/media/*", "/sitemap.xml", "/robots.txt",
+      "/", "/api/*", "/media/*", "/sitemap.xml", "/robots.txt", "/favicon.ico",
       "/apps", "/apps/*", "/teacher-tools", "/teacher-tools/*", "/digital-learning", "/digital-learning/*",
       "/ai-for-educators", "/ai-for-educators/*", "/development", "/development/*",
       "/learn", "/learn/*", "/guides", "/guides/*", "/articles", "/articles/*", "/category/*",
@@ -22,7 +22,8 @@
     { "name": "RATE_LIMITER_PUBLIC", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
     { "name": "RATE_LIMITER_ADMIN", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
     { "name": "RATE_LIMITER_UPLOAD", "namespace_id": "2003", "simple": { "limit": 20, "period": 60 } },
-    { "name": "RATE_LIMITER_EVENT", "namespace_id": "2004", "simple": { "limit": 60, "period": 60 } }
+    { "name": "RATE_LIMITER_EVENT", "namespace_id": "2004", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RATE_LIMITER_CONTACT", "namespace_id": "2005", "simple": { "limit": 3, "period": 60 } }
   ],
   // Setiap 10 menit: konten berstatus "scheduled" yang waktunya tiba dipublikasikan, lalu cache dibuang.
   "triggers": { "crons": ["*/10 * * * *"] },
@@ -36,6 +37,8 @@
     "ADMIN_EMAILS": "koposmo.surjo@gmail.com",
     "CSP_REPORT_ONLY": "0",
     // Opsional: token Cloudflare Web Analytics (tanpa cookie).
-    "CF_BEACON_TOKEN": ""
+    "CF_BEACON_TOKEN": "",
+    // Formulir kontak: site key Turnstile (publik). Secret-nya JANGAN di sini: npx wrangler secret put TURNSTILE_SECRET
+    "TURNSTILE_SITE_KEY": ""
   }
 }

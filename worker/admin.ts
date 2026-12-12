@@ -135,6 +135,8 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
         if (!(f.k in d)) continue; const s = clip(d[f.k], f.max || 300);
         if (f.k === 'contact_email' && s && !EMAIL_RE.test(s)) return bad('Email kontak tidak valid.');
         if (f.k.startsWith('social_') && s && !/^https:\/\/\S+$/.test(s)) return bad(`${f.label} harus diawali https://`);
+        if (f.k === 'contact_whatsapp' && s && !/^\+?[0-9][0-9 ()-]{6,22}[0-9]$/.test(s)) return bad('Nomor WhatsApp tidak valid (contoh: +62 831 8027 0019).');
+        if ((f.k === 'contact_telegram' || f.k === 'contact_instagram') && s && !/^@?[A-Za-z0-9_.]{2,40}$/.test(s)) return bad(`${f.label}: hanya nama pengguna (huruf, angka, _ dan .), tanpa URL.`);
         stmts.push(env.DB.prepare('INSERT INTO site_settings (key, value_json, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at').bind(f.k, JSON.stringify(s), nowIso()));
       }
       stmts.push(await log(env, user.email, 'update', 'settings', null, { keys: Object.keys(d).filter(k => SETTINGS.some(f => f.k === k)) }));
@@ -189,7 +191,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     const conds: string[] = [], args: unknown[] = [];
     if (s) { conds.push(`${ent.nameCol} LIKE ? ESCAPE '\\'`); args.push('%' + likeEsc(s) + '%'); }
     if (st && (ent.content || ent.table === 'prompts') && (STATUSES as readonly string[]).includes(st)) { conds.push('status = ?'); args.push(st); }
-    const w = conds.length ? 'WHERE ' + conds.join(' AND ') : '', order = hasUpd ? 'updated_at DESC' : `${ent.nameCol === 'name' && ent.table !== 'admin_users' ? 'name' : pk}`;
+    const w = conds.length ? 'WHERE ' + conds.join(' AND ') : '', order = ent.inbox ? 'created_at DESC' : hasUpd ? 'updated_at DESC' : `${ent.nameCol === 'name' && ent.table !== 'admin_users' ? 'name' : pk}`;
     const [rows, tot] = await Promise.all([
       env.DB.prepare(`SELECT ${pk} AS id, ${ent.cols.join(', ')} FROM ${ent.table} ${w} ORDER BY ${order} LIMIT ${PER} OFFSET ${(page - 1) * PER}`).bind(...args).all<Row>(),
       env.DB.prepare(`SELECT COUNT(*) AS n FROM ${ent.table} ${w}`).bind(...args).first<Row>()]);
@@ -203,6 +205,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   }
 
   if (method === 'POST' && !b) {
+    if (ent.inbox) return json({ error: 'method' }, 405); // pesan hanya masuk dari formulir publik
     const d = await body(req); if (!d) return bad('Payload tidak valid atau terlalu besar.');
     const v = validate(ent, d, false, user); if ('err' in v) return bad(v.err);
     const final: Row = ent.fields.some(f => f.k === 'status') ? { status: 'draft', ...v.vals } : { ...v.vals }; const e = editorial(ent, final, null, user); if (e) return bad(e, 403);
@@ -222,6 +225,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (method === 'PUT' && b) {
     const old = await env.DB.prepare(`SELECT * FROM ${ent.table} WHERE ${pk} = ?`).bind(b).first<Row>(); if (!old) return json({ error: 'notfound' }, 404);
     const d = await body(req); if (!d) return bad('Payload tidak valid atau terlalu besar.');
+    for (const f of ent.fields) if (f.ro) delete d[f.k]; // field hanya-baca (mis. isi pesan) tidak pernah ditimpa dari CMS
     const v = validate(ent, d, true, user); if ('err' in v) return bad(v.err);
     const final = { ...old, ...v.vals }; const e = editorial(ent, final, old, user); if (e) return bad(e, 403);
     if (ent.content && final.status === 'published' && !final.published_at) v.vals.published_at = final.published_at = nowIso();

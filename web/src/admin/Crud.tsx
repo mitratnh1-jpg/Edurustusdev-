@@ -20,7 +20,7 @@ export default function Crud({ ent, meta, me, prefill, clearPrefill }: { ent: En
   if (mode === 'edit') return <Editor ent={ent} meta={meta} me={me} id={id} prefill={id ? null : prefill} onDone={() => { clearPrefill(); setMode('list'); }} />;
   const d = list.data, pages = d ? Math.max(1, Math.ceil(d.total / d.per)) : 1;
   return (<>
-    <div className="bar"><h1>{ent.plural}</h1><button className="btn pri" onClick={() => { setId(null); setMode('edit'); }}>+ Tambah</button></div>
+    <div className="bar"><h1>{ent.plural}</h1>{!ent.inbox && <button className="btn pri" onClick={() => { setId(null); setMode('edit'); }}>+ Tambah</button>}</div>
     <div className="filters"><input type="search" placeholder="Cari…" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} aria-label="Cari" />
       {hasStatus && <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} aria-label="Filter status"><option value="">Semua status</option>{meta.statuses.map(s => <option key={s}>{s}</option>)}</select>}</div>
     {list.err && <p className="err">{list.err}</p>}
@@ -69,7 +69,7 @@ function Editor({ ent, meta, me, id, prefill, onDone }: { ent: Entity; meta: Met
     {locked && <p className="err">Konten ini sudah terbit/terjadwal/diarsipkan. Hanya admin yang dapat mengubahnya.</p>}
     {MD_IMPORT[ent.key] && !id && <details className="imp"><summary>Impor hasil AI (Markdown berpenanda @@)</summary><textarea rows={6} value={imp} onChange={e => setImp(e.target.value)} placeholder="@@ Judul&#10;…&#10;@@ Isi&#10;…" /><button className="btn" onClick={doImport} disabled={!imp.trim()}>Isi formulir</button>{rep.length > 0 && <ul className="rep">{rep.map((x, i) => <li key={i}>{x}</li>)}</ul>}</details>}
     <div className="form">
-      {ent.fields.map(f => <FieldInput key={f.k} f={f} v={v[f.k]} set={val => { if (f.k === 'slug') setTouched(true); set(f.k, val); }} refs={refs} statuses={statuses} readOnlyPk={!!id && f.k === ent.pk} owner={String(v.slug || '')} scope={ent.key === 'applications' ? 'apps' : ent.key === 'learning_resources' ? 'resources' : ent.key} />)}
+      {ent.fields.map(f => <FieldInput key={f.k} f={f} v={v[f.k]} set={val => { if (f.k === 'slug') setTouched(true); set(f.k, val); }} refs={refs} statuses={statuses} readOnlyPk={(!!id && f.k === ent.pk) || !!f.ro} owner={String(v.slug || '')} scope={ent.key === 'applications' ? 'apps' : ent.key === 'learning_resources' ? 'resources' : ent.key} />)}
       {ent.tags && <fieldset><legend>Tag</legend><div className="chk">{(refs.tags || []).map(t => <label key={t.id}><input type="checkbox" checked={(v.tag_ids || []).includes(t.id)} onChange={e => set('tag_ids', e.target.checked ? [...(v.tag_ids || []), t.id] : (v.tag_ids || []).filter((x: string) => x !== t.id))} /> {t.label}</label>)}{!(refs.tags || []).length && <span className="dim">Belum ada tag (buat di menu Tag).</span>}</div></fieldset>}
     </div>
     {err && <p className="err" role="alert">{err}</p>}{msg && <p className="ok" role="status">{msg}</p>}
@@ -85,7 +85,7 @@ function FieldInput({ f, v, set, refs, statuses, readOnlyPk, owner, scope }: { f
   const help = f.help && <small className="dim">{f.help}</small>, count = f.max && (f.t === 'text' || f.t === 'textarea' || f.t === 'md') ? <small className="dim cnt">{String(val).length}/{f.max}</small> : null;
   let input;
   switch (f.t) {
-    case 'textarea': input = <textarea id={id} rows={4} maxLength={f.max} value={val} onChange={e => set(e.target.value)} />; break;
+    case 'textarea': input = <textarea id={id} rows={4} maxLength={f.max} value={val} readOnly={!!f.ro} onChange={e => set(e.target.value)} />; break;
     case 'md': input = <><div className="tabs"><button type="button" className={!prev ? 'on' : ''} onClick={() => setPrev(false)}>Tulis</button><button type="button" className={prev ? 'on' : ''} onClick={() => setPrev(true)}>Pratinjau</button></div>{prev ? <div className="preview prose" dangerouslySetInnerHTML={{ __html: html || '<p class="dim">Kosong.</p>' }} /> : <textarea id={id} rows={16} className="mono" value={val} onChange={e => set(e.target.value)} />}</>; break;
     case 'bool': input = <label className="chk1"><input id={id} type="checkbox" checked={!!v} onChange={e => set(e.target.checked ? 1 : 0)} /> Ya</label>; break;
     case 'int': input = <input id={id} type="number" value={val} onChange={e => set(e.target.value)} />; break;

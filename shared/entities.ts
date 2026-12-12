@@ -1,12 +1,13 @@
 // Definisi entitas CMS. Satu sumber untuk: validasi API admin (worker/admin.ts) dan formulir panel admin (dikirim lewat GET /api/admin/meta).
 export type FieldT = 'text' | 'textarea' | 'md' | 'bool' | 'int' | 'enum' | 'ref' | 'date' | 'json' | 'slug' | 'media';
-export type Field = { k: string; label: string; t: FieldT; max?: number; req?: boolean; opts?: string[]; ref?: string; help?: string };
+export type Field = { k: string; label: string; t: FieldT; max?: number; req?: boolean; opts?: string[]; ref?: string; help?: string; ro?: boolean /* hanya-baca di CMS; server mengabaikannya saat simpan */ };
 export type Entity = {
   key: string; table: string; label: string; plural: string; group: 'konten' | 'aplikasi' | 'belajar' | 'prompt' | 'sistem';
   fields: Field[]; cols: string[]; nameCol: 'title' | 'name'; pk?: 'id' | 'email';
   content?: boolean;               // punya status editorial + published_at + created_by/updated_at + redirect slug
   publicPath?: string;             // pola path publik; {slug} diganti slug (dipakai redirect & purge)
   adminOnly?: boolean; tags?: boolean;
+  inbox?: boolean;                 // data masuk dari publik: tidak bisa ditambah lewat CMS, hanya field non-ro yang bisa diubah
 };
 export const STATUSES = ['draft', 'review', 'scheduled', 'published', 'archived'] as const;
 export const EDITOR_STATUSES = ['draft', 'review'];       // editor tidak boleh menjadwalkan/menerbitkan/mengarsipkan
@@ -96,6 +97,11 @@ export const ENTITIES: Entity[] = [
     fields: [
       { k: 'email', label: 'Email (identitas Cloudflare Access)', t: 'text', max: 200, req: true },
       { k: 'role', label: 'Peran', t: 'enum', opts: ['editor', 'admin'], req: true }, { k: 'active', label: 'Aktif', t: 'bool' }] },
+  { key: 'contact_messages', table: 'contact_messages', label: 'Pesan', plural: 'Pesan masuk', group: 'sistem', adminOnly: true, inbox: true, nameCol: 'name', cols: ['name', 'email', 'service', 'state', 'created_at'],
+    fields: [
+      { k: 'name', label: 'Nama', t: 'text', max: 80, ro: true }, { k: 'email', label: 'Email', t: 'text', max: 120, ro: true }, { k: 'whatsapp', label: 'WhatsApp', t: 'text', max: 24, ro: true },
+      { k: 'service', label: 'Layanan', t: 'text', max: 24, ro: true }, { k: 'message', label: 'Pesan', t: 'textarea', max: 2000, ro: true },
+      { k: 'state', label: 'Status penanganan', t: 'enum', opts: ['baru', 'dibaca', 'selesai'], req: true }, { k: 'note', label: 'Catatan internal', t: 'textarea', max: 500 }] },
 ];
 export const ENT: Record<string, Entity> = Object.fromEntries(ENTITIES.map(e => [e.key, e]));
 
@@ -106,6 +112,7 @@ export const SETTINGS: Field[] = [
   { k: 'cta_primary', label: 'Tombol utama', t: 'text', max: 40 }, { k: 'cta_secondary', label: 'Tombol sekunder', t: 'text', max: 40 },
   { k: 'footer_tagline', label: 'Tagline footer', t: 'text', max: 80 },
   { k: 'contact_email', label: 'Email kontak (kosong = disembunyikan)', t: 'text', max: 200 }, { k: 'contact_note', label: 'Catatan kontak', t: 'textarea', max: 300 },
+  { k: 'contact_whatsapp', label: 'WhatsApp (mis. +62 831 8027 0019)', t: 'text', max: 24 }, { k: 'contact_telegram', label: 'Telegram (mis. @rutusdev)', t: 'text', max: 40 }, { k: 'contact_instagram', label: 'Instagram (mis. @rutusdev)', t: 'text', max: 40 },
   { k: 'social_youtube', label: 'URL YouTube', t: 'text', max: 200 }, { k: 'social_github', label: 'URL GitHub', t: 'text', max: 200 }, { k: 'social_x', label: 'URL X', t: 'text', max: 200 },
 ];
 export const EVENT_NAMES = ['app_card_view', 'app_launch', 'tool_workflow_started', 'tool_workflow_completed', 'document_exported', 'guide_opened', 'article_to_app_click', 'search_submitted', 'search_no_results', 'feedback_submitted'] as const;

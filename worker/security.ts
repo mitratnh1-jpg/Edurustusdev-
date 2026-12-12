@@ -10,6 +10,9 @@ const CSP = [
   "frame-src 'none'", "worker-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'",
   'upgrade-insecure-requests',
 ].join('; ');
+// Halaman Kontak memuat widget Turnstile (skrip + iframe + verifikasi dari challenges.cloudflare.com). Hanya jalur ini yang dilonggarkan.
+const TS = 'https://challenges.cloudflare.com';
+const CONTACT_CSP = CSP.replace("script-src 'self'", `script-src 'self' ${TS}`).replace("frame-src 'none'", `frame-src ${TS}`).replace("connect-src 'self'", `connect-src 'self' ${TS}`);
 const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const PERMS = ['accelerometer', 'autoplay', 'bluetooth', 'camera', 'display-capture', 'geolocation', 'gyroscope', 'magnetometer', 'microphone', 'midi', 'payment', 'serial', 'usb', 'xr-spatial-tracking'].map(p => p + '=()').join(', ');
 
@@ -17,7 +20,7 @@ export function secure(r: Response, reportOnly: boolean, pathname: string): Resp
   if (r.status === 101) return r;
   const h = new Headers(r.headers);
   const isApi = /^\/api(\/|$)/i.test(pathname), isAdmin = /^\/admin(\/|$)/i.test(pathname);
-  h.set(reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', isApi ? API_CSP : CSP);
+  h.set(reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', isApi ? API_CSP : /^\/contact\/?$/i.test(pathname) ? CONTACT_CSP : CSP);
   h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', 'DENY');

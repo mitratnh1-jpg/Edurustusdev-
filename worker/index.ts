@@ -5,6 +5,7 @@ import { renderPublic, bump } from './public';
 import { serveMedia } from './media';
 import { robots, sitemap } from './seo';
 import { secure } from './security';
+import { handleContact } from './contact';
 import { EVENT_NAMES } from '../shared/entities';
 
 async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
@@ -25,9 +26,11 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     if (!(EVENT_NAMES as readonly string[]).includes(name) || !/^[a-z0-9-]{0,80}$/.test(ref)) return json({ error: 'invalid' }, 400);
     ctx.waitUntil(bump(env, name, ref)); return new Response(null, { status: 204 });
   }
+  if (p === '/api/public/contact') return handleContact(req, env, ctx);
   if (p.startsWith('/api/')) return json({ error: 'notfound' }, 404);
 
   if (p.startsWith('/media/') && (m === 'GET' || m === 'HEAD')) return serveMedia(req, env, ctx, async () => !!(await authenticate(req, env)));
+  if (p === '/favicon.ico') return Response.redirect(originOf(env, req) + '/icon-192.png', 301); // crawler & peramban lama selalu meminta jalur ini
   if (p === '/robots.txt') return robots(env, req);
   if (p === '/sitemap.xml') return sitemap(env, req);
 
@@ -38,12 +41,13 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (m !== 'GET' && m !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
 
-  // Halaman publik: cache edge untuk HTML yang bisa diindeks (kecuali pencarian dan halaman dengan query).
-  const cacheable = !url.search && !p.startsWith('/search');
-  const key = new Request(url.origin + p), cache = caches.default;
+  // Halaman publik: cache edge untuk HTML yang bisa diindeks (kecuali pencarian). Kunci = path + ?page=N yang valid;
+  // parameter lain (utm_*, fbclid, dll.) tidak memengaruhi isi sehingga tidak boleh menembus cache ke D1.
+  const pg = url.searchParams.get('page'), cacheable = !p.startsWith('/search') && (pg === null || /^[1-9]\d{0,2}$/.test(pg));
+  const key = new Request(url.origin + p + (pg !== null && cacheable ? '?page=' + pg : '')), cache = caches.default;
   if (cacheable) { const hit = await cache.match(key); if (hit) return hit; }
   const res = await renderPublic(req, env, ctx);
-  if (cacheable && res.status === 200) ctx.waitUntil(cache.put(key, res.clone()));
+  if (cacheable && (res.status === 200 || res.status === 404)) ctx.waitUntil(cache.put(key, res.clone())); // 404 ikut di-cache singkat: bot yang menembak URL acak tidak membebani D1
   return res;
 }
 
@@ -65,6 +69,8 @@ export default {
       const base = (env.ALLOWED_ORIGIN || '').replace(/\/$/, '');
       if (base) ctx.waitUntil(Promise.all(['/', '/apps/', '/learn/', '/articles/', '/guides/', '/sitemap.xml'].map(u => caches.default.delete(new Request(base + u)))));
     }
+    // retensi pesan kontak: 365 hari (data pribadi tidak disimpan selamanya)
+    await env.DB.prepare('DELETE FROM contact_messages WHERE created_at < ?').bind(new Date(Date.now() - 365 * 864e5).toISOString()).run();
     // retensi analitik: 400 hari
     await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();
   },

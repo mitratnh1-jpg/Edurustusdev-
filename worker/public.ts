@@ -1,14 +1,15 @@
 // Halaman publik server-rendered: HTML sudah berisi konten, title, description, canonical, Open Graph, dan JSON-LD tanpa JavaScript.
 import { type Env, type Row, esc, fmtDate, lines, likeEsc, originOf, nowIso } from './util';
 import { renderMd, plain } from '../shared/md';
-import { layout, crumbsHtml, crumbsLd, SITE, type Settings, type Page, type Crumb } from './layout';
+import { layout, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, type Settings, type Page, type Crumb } from './layout';
+import { SERVICES, contactEnabled } from './contact';
 
 const PER_PAGE = 12;
 const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'admin', 'api', 'media', 'tools']);
 const pubWhere = (t: string) => `${t}.status = 'published' AND ${t}.published_at IS NOT NULL AND ${t}.published_at <= ?`;
 const coverJoin = (t: string) => `LEFT JOIN media mc ON mc.object_key = ${t}.cover_key AND mc.access_level = 'public'`;
 
-async function settings(env: Env): Promise<Settings> {
+async function settings(env: Env): Promise<Settings> { // tanpa memo per-isolate: hasil sudah di-cache di edge, dan memo bisa menyajikan pengaturan basi setelah admin menyimpan
   const r = await env.DB.prepare('SELECT key, value_json FROM site_settings').all<Row>(), S: Settings = {};
   for (const x of r.results || []) { try { S[x.key] = String(JSON.parse(x.value_json) ?? ''); } catch { /* abaikan */ } }
   return S;
@@ -46,8 +47,8 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
   const url = new URL(req.url), origin = originOf(env, req), path = url.pathname, now = nowIso();
   if (!/\/$/.test(path)) return Response.redirect(origin + path + '/' + url.search, 301); // satu bentuk URL: berakhiran "/"
   const S = await settings(env), seg = path.split('/').filter(Boolean), [a, b] = seg, pageN = Math.max(1, Number(url.searchParams.get('page')) || 1);
-  const out = (p: Page): Response => new Response(layout(env, origin, S, p), { status: p.status || 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': p.noindex ? 'no-store' : 'public, max-age=60, s-maxage=300' } });
-  const org = { '@context': 'https://schema.org', '@type': 'Organization', name: SITE, url: origin, logo: origin + '/icon-512.png' };
+  const out = (p: Page): Response => new Response(layout(env, origin, S, p), { status: p.status || 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': p.status === 404 ? 'public, max-age=0, s-maxage=60' : p.noindex && path.startsWith('/search') ? 'no-store' : 'public, max-age=60, s-maxage=300' } });
+  const org = orgLd(origin, S);
   const notFound = async (): Promise<Response> => {
     const r = await env.DB.prepare('SELECT to_path FROM redirects WHERE from_path = ?').bind(path).first<Row>();
     if (r) return Response.redirect(origin + r.to_path, 301);
@@ -93,7 +94,7 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
     const rows = r.results || [], cs = [{ name: 'Beranda', path: '/' }, { name: 'Aplikasi', path: '/apps/' }];
     return out({ title: `Katalog Aplikasi untuk Guru | ${SITE}`, desc: 'Aplikasi praktis untuk guru: rencana pembelajaran, kuis interaktif, asesmen, dan lainnya. Dicoba tanpa akun.', path, active: 'apps',
       body: hero('Aplikasi untuk guru', 'Pilih alat berdasarkan pekerjaan yang ingin Anda ringankan.', cs) + `<section class="sec"><div class="wrap tiles">${rows.length ? rows.map(appCard).join('') : empty('Belum ada aplikasi yang diterbitkan.')}</div></section>`,
-      ld: [crumbsLd(origin, cs)] });
+      ld: [crumbsLd(origin, cs), { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Katalog Aplikasi untuk Guru', url: origin + path, inLanguage: 'id', mainEntity: { '@type': 'ItemList', itemListElement: rows.map((r, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}/apps/${r.slug}/`, name: r.title })) } }] });
   }
   if (a === 'apps' && b) {
     const app = await env.DB.prepare(`SELECT a.*, c.name AS cat_name, c.slug AS cat_slug, mc.width AS cw, mc.height AS ch FROM applications a LEFT JOIN application_categories c ON c.id = a.category_id ${coverJoin('a')} WHERE a.slug = ? AND ${pubWhere('a')}`).bind(b, now).first<Row>();
@@ -104,11 +105,16 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
     const md = renderMd(app.description_md), feats = lines(app.features_text), faq = lines(app.faq_text).map(l => l.split('|').map(x => x.trim())).filter(x => x[0] && x[1]);
     const cs = [{ name: 'Beranda', path: '/' }, { name: 'Aplikasi', path: '/apps/' }, { name: app.title, path }];
     const cta = app.availability === 'available' && app.launch_url ? `<a class="btn btn-sky btn-lg" href="${esc(app.launch_url)}" data-ev="app_launch" data-ref="${esc(app.slug)}">Buka ${esc(app.title)} →</a>` : '<span class="chip">Segera hadir</span>';
-    const body = `<section class="sec sec-ice"><div class="wrap">${crumbsHtml(cs)}<div class="split"><div><span class="chip">${esc(app.cat_name || 'Aplikasi')}</span><h1 class="h1">${esc(app.title)}</h1><p class="lead">${esc(app.tagline || app.summary || '')}</p><p>${cta}</p>${app.version ? `<small class="muted">Versi ${esc(app.version)}</small>` : ''}</div>${app.cover_key ? `<div>${img(app.cover_key, app.cover_alt, app.cw, app.ch, 'cover', true)}</div>` : ''}</div></div></section>
+    const body = `<section class="sec sec-ice"><div class="wrap">${crumbsHtml(cs)}<div class="split"><div><span class="chip">${esc(app.cat_name || 'Aplikasi')}</span><h1 class="h1">${esc(app.title)}</h1><p class="lead">${esc(app.tagline || app.summary || '')}</p><p>${cta}</p>${app.version ? `<small class="muted">Versi ${esc(app.version)}</small>` : ''}</div>${app.cover_key ? `<div>${img(app.cover_key, app.cover_alt, app.cw, app.ch, 'cover', true)}</div>` : `<div class="app-visual c-sky"><img class="app-visual-art" src="${app.icon_key ? '/' + esc(app.icon_key) : illSrc(app.slug, app.category_id)}" alt="Ikon ${esc(app.title)}" width="240" height="180" fetchpriority="high" decoding="async"><span class="app-visual-logo"><img src="/logo-mark.svg" alt="" width="156" height="156" decoding="async"></span></div>`}</div></div></section>
 <section class="sec"><div class="wrap prose-wrap"><article class="prose">${app.summary ? `<p class="lead">${esc(app.summary)}</p>` : ''}${app.audience ? `<h2>Siapa yang terbantu</h2><p>${esc(app.audience)}</p>` : ''}${feats.length ? `<h2>Fitur dan manfaat</h2><ul>${feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${md.html}${app.limitations_md ? `<h2>Batasan</h2><p>${esc(app.limitations_md)}</p>` : ''}${faq.length ? `<h2>Pertanyaan umum</h2>${faq.map(([q, an]) => `<details><summary>${esc(q)}</summary><p>${esc(an)}</p></details>`).join('')}` : ''}</article>
 <aside class="aside">${(guides.results || []).length ? `<h2 class="h3">Panduan terkait</h2><ul>${(guides.results || []).map(g => `<li><a href="/guides/${esc(g.slug)}/">${esc(g.title)}</a></li>`).join('')}</ul>` : ''}${(arts.results || []).length ? `<h2 class="h3">Artikel terkait</h2><ul>${(arts.results || []).map(g => `<li><a href="/articles/${esc(g.slug)}/">${esc(g.title)}</a></li>`).join('')}</ul>` : ''}</aside></div></section>`;
     return out({ title: app.seo_title || `${app.title} — ${app.tagline || 'Aplikasi untuk Guru'} | ${SITE}`, desc: app.seo_description || plain(app.summary || app.tagline, 160), path, active: 'apps', body, image: app.cover_key ? '/' + app.cover_key : null,
-      ld: [crumbsLd(origin, cs), { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: app.title, description: plain(app.summary, 300), applicationCategory: 'EducationalApplication', operatingSystem: 'Web', inLanguage: 'id', url: origin + path, ...(app.version ? { softwareVersion: app.version } : {}) }] });
+      imageAlt: app.cover_key ? app.cover_alt || app.title : `Ikon ${app.title}`,
+      ld: [crumbsLd(origin, cs), { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: app.title, description: plain(app.summary || app.tagline, 300), applicationCategory: 'EducationalApplication', applicationSubCategory: app.cat_name || 'Teacher Tools', operatingSystem: 'Web', browserRequirements: 'Peramban modern dengan JavaScript', inLanguage: 'id', url: origin + path, isAccessibleForFree: true,
+        image: origin + (app.cover_key ? '/' + app.cover_key : illSrc(app.slug, app.category_id)), offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR', availability: app.availability === 'available' ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder' },
+        publisher: { '@type': 'Organization', name: SITE, url: origin, logo: origin + '/icon-512.png' }, ...(app.audience ? { audience: { '@type': 'EducationalAudience', educationalRole: 'teacher', audienceType: plain(app.audience, 160) } } : {}),
+        ...(feats.length ? { featureList: feats.slice(0, 12) } : {}), ...(app.published_at ? { datePublished: app.published_at } : {}), ...(app.updated_at ? { dateModified: app.updated_at } : {}), ...(app.version ? { softwareVersion: app.version } : {}) },
+        ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, an]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: an } })) }] : [])] });
   }
 
   // ---------- Pilar (landing kategori aplikasi) ----------
@@ -132,6 +138,7 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
     const [rows, tot] = await Promise.all([
       env.DB.prepare(`SELECT x.title, x.slug, x.${col} AS excerpt, x.published_at, x.cover_key, x.cover_alt, mc.width AS cw, mc.height AS ch, c.name AS category_name FROM ${t} x LEFT JOIN categories c ON c.id = x.category_id ${coverJoin('x')} WHERE ${pubWhere('x')} ORDER BY x.published_at DESC LIMIT ${PER_PAGE} OFFSET ${(pageN - 1) * PER_PAGE}`).bind(now).all<Row>(),
       env.DB.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${pubWhere(t)}`).bind(now).first<Row>()]);
+    if (url.searchParams.has('page') && pageN === 1) return Response.redirect(origin + `/${t}/`, 301); // ?page=1 / ?page=abc = duplikat halaman pertama
     const n = tot?.n ?? 0, pages = Math.max(1, Math.ceil(n / PER_PAGE)), base = `/${t}/`, cs = [{ name: 'Beranda', path: '/' }, { name: kind, path: base }];
     if (pageN > pages) return notFound();
     return out({ title: `${kind === 'Artikel' ? 'Artikel Pendidikan dan Teknologi untuk Guru' : 'Panduan Praktis untuk Guru'}${pageN > 1 ? ` — Halaman ${pageN}` : ''} | ${SITE}`, path: pageN > 1 ? `${base}?page=${pageN}` : base, active: t === 'articles' ? 'articles' : 'learn',
@@ -157,9 +164,9 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
 <section class="sec"><div class="wrap narrow">${it.cover_key ? `<figure class="coverfig">${img(it.cover_key, it.cover_alt, it.cw, it.ch, 'cover', true)}</figure>` : ''}${toc.length > 2 ? `<nav class="toc" aria-label="Daftar isi"><b>Daftar isi</b><ol>${toc.map(h => `<li><a href="#${h.id}">${esc(h.text)}</a></li>`).join('')}</ol></nav>` : ''}
 <article class="prose"${!isArt ? ' data-ev-view="guide_opened" data-ref="' + esc(it.slug) + '"' : ''}>${md.html}</article>${appBox}
 ${tg.length ? `<p class="tags">${tg.map(t => `<span class="chip">${esc(t.name)}</span>`).join(' ')}</p>` : ''}${rel.length ? `<h2 class="h3">Baca juga</h2><ul>${rel.map(r => `<li><a href="/${a}/${esc(r.slug)}/">${esc(r.title)}</a></li>`).join('')}</ul>` : ''}</div></section>`;
-    const art = { '@context': 'https://schema.org', '@type': isArt ? 'Article' : 'TechArticle', headline: it.title, description: desc, inLanguage: 'id', datePublished: it.published_at, dateModified: it.updated_at || it.published_at, mainEntityOfPage: origin + path,
-      author: it.author_name ? { '@type': 'Person', name: it.author_name } : { '@type': 'Organization', name: SITE }, publisher: { '@type': 'Organization', name: SITE, url: origin }, ...(it.cover_key ? { image: origin + '/' + it.cover_key } : {}) };
-    return out({ title: it.seo_title || `${it.title} | ${SITE}`, desc, path, active: isArt ? 'articles' : 'learn', body, image: it.cover_key ? '/' + it.cover_key : null, ogType: 'article', ld: [crumbsLd(origin, cs), art] });
+    const art = { '@context': 'https://schema.org', '@type': isArt ? 'Article' : 'TechArticle', headline: it.title, description: desc, inLanguage: 'id', datePublished: it.published_at, dateModified: it.updated_at || it.published_at, mainEntityOfPage: { '@type': 'WebPage', '@id': origin + path }, image: [origin + (it.cover_key ? '/' + it.cover_key : '/og-default.png')], 
+      author: it.author_name ? { '@type': 'Person', name: it.author_name } : { '@type': 'Organization', name: SITE }, publisher: { '@type': 'Organization', name: SITE, url: origin, logo: { '@type': 'ImageObject', url: origin + '/icon-512.png' } } };
+    return out({ title: it.seo_title || `${it.title} | ${SITE}`, desc, path, active: isArt ? 'articles' : 'learn', body, image: it.cover_key ? '/' + it.cover_key : null, ogType: 'article', published: it.published_at, modified: it.updated_at || it.published_at, imageAlt: it.cover_key ? it.cover_alt || it.title : undefined, ld: [crumbsLd(origin, cs), art] });
   }
 
   // ---------- Kategori ----------
@@ -209,9 +216,24 @@ ${q.length >= 2 ? (rows.length ? `<ul class="results">${rows.map(r => `<li><span
       body: hero('Tentang Rutusdev Edu', 'Mitra digital guru Indonesia untuk produktivitas, inovasi pembelajaran, dan pengembangan kompetensi.', cs) + `<section class="sec"><div class="wrap narrow prose"><p>Rutusdev Edu adalah ekosistem aplikasi praktis, sumber belajar, dan panduan yang membantu guru menyelesaikan pekerjaan sehari-hari dengan lebih ringan. Platform ini dibangun di bawah brand Rutusdev, dengan audiens, standar editorial, dan arah produk tersendiri.</p><h2>Prinsip produk</h2><ul><li><strong>Praktis lebih dulu.</strong> Setiap alat menyelesaikan pekerjaan yang jelas dan berulang.</li><li><strong>Berpusat pada guru.</strong> Alur dibangun dari kebutuhan kelas, bukan daftar fitur.</li><li><strong>Bermakna secara pedagogis.</strong> Keluaran adalah draf; guru meninjau sesuai tujuan dan konteks.</li><li><strong>Dapat diakses.</strong> Nyaman di ponsel, laptop sekolah, dan koneksi yang tidak selalu stabil.</li><li><strong>Privasi sejak desain.</strong> Kami menghindari pengumpulan data siswa dan isi dokumen guru.</li></ul></div></section>` });
   }
   if (a === 'contact' && !b) {
-    const cs = [{ name: 'Beranda', path: '/' }, { name: 'Kontak', path }];
-    return out({ title: `Kontak dan Kemitraan | ${SITE}`, desc: 'Hubungi Rutusdev Edu untuk kemitraan, pelatihan sekolah, atau masukan produk.', path, ld: [crumbsLd(origin, cs)],
-      body: hero('Kontak', S.contact_note || 'Hubungi kami untuk kemitraan dan masukan.', cs) + `<section class="sec"><div class="wrap narrow prose">${S.contact_email ? `<p>Email: <a href="mailto:${esc(S.contact_email)}">${esc(S.contact_email)}</a></p>` : '<p>Kanal kontak akan segera diumumkan.</p>'}</div></section>` });
+    const cs = [{ name: 'Beranda', path: '/' }, { name: 'Kontak', path }], ch = channels(S), site = env.TURNSTILE_SITE_KEY || '', ok = contactEnabled(env);
+    const cards = ch.length ? `<ul class="cc-list">${ch.map((c, i) => `<li><a class="cc c-${tone(i)}" ${chLink(c)}>${chIcon(c.k)}<span><small>${c.label}</small><b>${esc(c.value)}</b></span></a></li>`).join('')}</ul>` : '<p class="empty">Kanal kontak akan segera diumumkan.</p>';
+    const opts = Object.entries(SERVICES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+    const form = ok ? `<form id="cf" class="cform" novalidate>
+<div class="fld"><label for="c-name">Nama</label><input id="c-name" name="name" type="text" autocomplete="name" required minlength="2" maxlength="80"></div>
+<div class="fld"><label for="c-wa">WhatsApp (opsional)</label><input id="c-wa" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="24"></div>
+<div class="fld"><label for="c-email">Email</label><input id="c-email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+<div class="fld"><label for="c-svc">Layanan yang dibutuhkan</label><select id="c-svc" name="service">${opts}</select></div>
+<div class="fld"><label for="c-msg">Ringkasan kebutuhan</label><textarea id="c-msg" name="message" rows="5" required minlength="10" maxlength="2000"></textarea></div>
+<div class="hp" aria-hidden="true"><label>Jangan diisi<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="id" data-theme="light"></div>` : ''}
+<button class="btn btn-sky btn-lg" type="submit">Kirim permintaan</button>
+<p id="c-status" class="c-status" role="status" aria-live="polite"></p>
+<noscript><p class="muted">Formulir membutuhkan JavaScript. Silakan hubungi kami lewat salah satu kanal di atas.</p></noscript>
+</form>` : '<p class="empty">Formulir sedang dalam penyiapan. Silakan hubungi kami lewat salah satu kanal di samping.</p>';
+    return out({ title: `Kontak dan Kemitraan | ${SITE}`, desc: 'Hubungi Rutusdev Edu lewat WhatsApp, Telegram, Instagram, email, atau formulir untuk kemitraan, pelatihan sekolah, dan masukan produk.', path, scripts: ok ? ['/contact.js'] : undefined,
+      ld: [crumbsLd(origin, cs), { '@context': 'https://schema.org', '@type': 'ContactPage', name: 'Kontak Rutusdev Edu', url: origin + path, inLanguage: 'id', mainEntity: org }],
+      body: hero('Kontak', S.contact_note || 'Hubungi kami untuk kemitraan dan masukan.', cs) + `<section class="sec"><div class="wrap contact-grid"><div><h2 class="h3">Hubungi langsung</h2>${cards}</div><div class="cform-card"><h2 class="h3">Kirim permintaan</h2>${form}</div></div></section>` });
   }
   if (a === 'privacy' && !b) {
     const cs = [{ name: 'Beranda', path: '/' }, { name: 'Privasi', path }];

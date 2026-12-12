@@ -17,3 +17,13 @@ body{padding-bottom:0}
  -webkit-mask-image:linear-gradient(#000 25%,rgba(0,0,0,0) 92%);mask-image:linear-gradient(#000 25%,rgba(0,0,0,0) 92%)}
 @media(min-width:600px){.ft-bar{flex-direction:row;justify-content:space-between;font-size:.78rem}}
 @media(min-width:901px){.ft{padding-top:4.5rem}.ft-top{grid-template-columns:1.6fr repeat(3,1fr);gap:2.5rem 2rem}.ft-brand{grid-column:auto}.ft-brand .logo{height:40px}.ft-bar{margin-top:4rem}.ft-mark{font-size:min(21vw,18rem);padding-bottom:0}}
+
+/* Kanal kontak di footer: ikon garis + label mono, mengikuti gaya rutusdev.com */
+.ft-contact{list-style:none;margin:2.2rem 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:1.1rem 1rem}
+.ft-contact a{display:flex;align-items:center;gap:.7rem;color:#E6EBF8;text-decoration:none;min-height:44px;min-width:0}
+.ft-contact a:hover{color:#FFD84D}
+.ft-contact svg{flex:none;color:#5FB8F2}
+.ft-contact span{display:flex;flex-direction:column;min-width:0}
+.ft-contact small{font:500 .68rem/1.2 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#7F8AA8}
+.ft-contact b{font:500 .92rem/1.4 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+@media(min-width:901px){.ft-contact{grid-template-columns:repeat(4,auto);justify-content:space-between;margin-top:3rem}}

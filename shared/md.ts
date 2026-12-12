@@ -32,7 +32,8 @@ export function renderMd(src: string | null | undefined): MdResult {
   const fl = () => { if (list.length) { out.push(`<${lt}${lt === 'ol' && ls !== 1 ? ` start="${ls}"` : ''}>${list.map(x => `<li>${inline(x)}</li>`).join('')}</${lt}>`); list = []; lt = ''; } };
   const fq = () => { if (quote.length) { out.push(`<blockquote><p>${quote.map(inline).join('<br>')}</p></blockquote>`); quote = []; } };
   const all = () => { fp(); fl(); fq(); };
-  const lines = src.replace(/\r/g, '').split('\n');
+  // Data lama bisa tersimpan dengan "\n" literal (satu baris): pulihkan menjadi baris baru agar heading/daftar tampil benar.
+  const lines = (src.includes('\n') ? src : src.replace(/\\n/g, '\n')).replace(/\r/g, '').split('\n');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (code) { if (/^\s*```/.test(line)) { out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`); code = null; } else code.push(line); continue; }
