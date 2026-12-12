@@ -9,7 +9,7 @@ Portal dan CMS untuk guru Indonesia — `edu.rutusdev.com`. Implementasi dari do
 | CMS (React/Vite) | `web/src/admin/` → `/admin/` | Konten, Aplikasi, Media, Prompt Studio (+ impor Markdown), Pengaturan, Analitik, Log. |
 | Media R2 | `worker/media.ts` | Validasi magic bytes, kunci acak, public/private, SVG ditolak. Gambar dikompres di peramban (WebP ≤1600px, target ~220 KB); server membatasi 2 MB / 4096px. |
 | SEO | `worker/seo.ts` | `sitemap.xml` dari D1 (hanya published), `robots.txt`, redirect 301 slug. |
-| Aplikasi guru (MVP) | `web/public/tools/*` | Quiz Studio — berjalan di peramban, tanpa akun. |
+| Aplikasi guru (MVP) | `web/public/tools/*` | Quiz Studio 2.0 (jalur Basic + Connected Apps Script; Pro Cloud menyusul) — berjalan di peramban, tanpa akun. Lihat `docs/QUIZ-STUDIO.md`. |
 | Assessment Studio | `web/tools/assessment-studio/index.html` + `web/src/assessment-studio/` → `/tools/assessment-studio/` | Kisi-Kisi & Kartu Soal (Identitas → Data Master → Data Soal → Cetak), React + Tailwind, dibangun Vite. Impor/ekspor Excel, Word, teks. Data di peramban (localStorage). Foto pendukung soal dan logo sekolah hanya lewat unggah dari perangkat (data URL di peramban); tanpa embed dan tautan gambar, sehingga memakai CSP bawaan yang ketat. |
 | Lesson Planner | `web/tools/lesson-planner/index.html` + `web/src/perangkat-ajar/` → `/tools/lesson-planner/` | Perangkat Ajar Terpadu (ATP → RPP → Materi → Cetak), React + Tailwind, dibangun Vite. Data di peramban (localStorage). |
 | Kontak | `worker/contact.ts`, `web/public/contact.js`, `migrations/0006_kontak.sql` | Halaman Kontak + footer memuat WhatsApp/Telegram/Instagram/Email (diatur di CMS → Website). Formulir → D1, dibaca di CMS → Pesan masuk (admin). Turnstile wajib di produksi: isi `TURNSTILE_SITE_KEY` di `wrangler.jsonc`, lalu `npx wrangler secret put TURNSTILE_SECRET`. Tanpa itu formulir disembunyikan (fail-closed). |
@@ -34,6 +34,8 @@ Lokal tanpa Access: `ALLOWED_ORIGIN` di `wrangler.jsonc` harus `http://localhost
 5. Custom domain `edu.rutusdev.com` ke Worker; kirim sitemap ke Search Console.
 
 ## Pengujian
+
+`npm run test:quiz`: schema/parser/importer Quiz Studio + Apps Script (layanan Google tiruan). E2E opsional: `PLAYWRIGHT_MODULES=... node tests/e2e-quiz-studio.mjs`.
 
 `npm run test:smoke` (Node ≥ 22.5): menjalankan Worker terhadap SQLite nyata dengan D1/R2 tiruan — SSR, SEO, 401 tanpa JWT, CSRF, peran editor, upload, redirect slug, cron scheduled.
 

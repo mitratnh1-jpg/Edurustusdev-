@@ -12,7 +12,8 @@
     "deploy": "npm run check:release && npm run typecheck && npm run build && wrangler deploy",
     "d1:migrate:local": "wrangler d1 migrations apply rutusdev-edu --local",
     "d1:migrate": "wrangler d1 migrations apply rutusdev-edu --remote",
-    "test:smoke": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/smoke.mjs"
+    "test:smoke": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/smoke.mjs",
+    "test:quiz": "node tests/quiz-studio.mjs"
   },
   "dependencies": {
     "docx": "^9.5.0",
