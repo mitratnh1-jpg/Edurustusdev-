@@ -20,6 +20,7 @@ const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownlo
 const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await ctx.route('https://script.google.com/**', gsRoute);
 await page.goto('http://localhost:8766/tools/quiz-studio/index.html'); await page.waitForSelector('#builder h2');
+ok(await page.locator('.qs-pick-btn').count() === 3, 'layar awal: 3 tombol jenis implementasi'); await page.click('button[data-mode=basic]'); await page.waitForSelector('.tabs');
 ok(await page.locator('.tabs button').count() === 4, 'editor tampil dengan 4 tab');
 await page.click('text=Markdown'); await page.click('text=Isi contoh'); await page.waitForSelector('.qs-prev');
 ok((await page.textContent('.qs-prev')).includes('3 soal'), 'Markdown: pratinjau 3 soal');

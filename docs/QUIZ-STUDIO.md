@@ -13,6 +13,9 @@ Cakupan sekarang: **Basic Manual** dan **Connected (Google Apps Script)**. **Pro
 
 Ekspor HTML mandiri menyisipkan `core.js` + `engine.js` + `engine.css` apa adanya. Ekspor lama (v1) tetap berfungsi karena berkas mandiri; kuis lama di `edu.quizstudio.v1` dimigrasikan ke v2 otomatis (data lama tidak dihapus).
 
+## Layar awal: pilih jenis implementasi
+Saat kuis masih kosong dan jenisnya belum dipilih, editor menampilkan tiga tombol: **1. Basic**, **2. Connected**, **3. Pro Cloud** (segera hadir, tidak bisa dipilih), lengkap dengan penjelasan singkat dan ringkasan mode online/offline. Pilihan disimpan per kuis (`edu.quizstudio.v2.modepick.<id>` di localStorage) dan mengisi `quiz.collect.mode`. Kuis yang sudah berisi soal langsung masuk editor. Tombol **Ganti jenis** di atas editor membuka layar ini lagi; pemilih di panel Terbitkan tetap berfungsi.
+
 ## Keputusan & batas yang perlu diketahui
 - **CSP**: `web/public/_headers` ditambah `script.google.com` dan `script.googleusercontent.com` pada `connect-src` agar "Uji koneksi" dari editor berjalan. Kuis yang diunduh dibuka di luar situs sehingga tidak terkena CSP.
 - **Basic**: nilai dihitung di peramban, kunci ada di berkas. Tidak ada panggilan ke Worker/D1/R2 selama pengerjaan.

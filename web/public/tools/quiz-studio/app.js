@@ -1,7 +1,7 @@
 (function () {
   var K = window.Kit, QS = window.QS, h = K.h, bd = K.$('#builder'), out = K.$('#out'), saveEl = K.$('#savestate');
   var V1 = 'edu.quizstudio.v1', ACTIVE = 'edu.quizstudio.v2.active', DB = 'edu-quizstudio', STORE = 'quizzes';
-  var qz = null, tab = 'manual', bank = [], idb = null, memOnly = false, timer = null, imp = null, mdText = '', q = '', cache = {};
+  var picking = null, qz = null, tab = 'manual', bank = [], idb = null, memOnly = false, timer = null, imp = null, mdText = '', q = '', cache = {};
 
   // ---------- Penyimpanan: IndexedDB + cadangan localStorage ----------
   function openDB() {
@@ -26,7 +26,7 @@
   function sel(obj, key, opts, after) { var s = h('select', {}, opts.map(function (o) { return h('option', { value: o[0] }, o[1]); })); s.value = String(obj[key]); s.addEventListener('change', function () { var v = s.value; obj[key] = v === 'true' ? true : v === 'false' ? false : v; if (after) after(); persist(); }); return s; }
   function chk(obj, key, label, after) { var c = h('input', { type: 'checkbox' }); c.checked = !!obj[key]; c.addEventListener('change', function () { obj[key] = c.checked; if (after) after(); persist(); }); return h('label', { class: 'qs-chk' }, c, ' ' + label); }
   function msg(text, cls) { return h('p', { class: cls || 'muted', 'aria-live': 'polite' }, text); }
-  function setQuiz(x) { qz = x; imp = null; drawAll(); persist(); }
+  function setQuiz(x) { qz = x; imp = null; picking = null; drawAll(); persist(); }
 
   // ---------- Video soal (YouTube / TikTok / Instagram) ----------
   function videoEditor(qq, changed) {
@@ -183,11 +183,42 @@
     return wrap;
   }
 
+  // ---------- Layar awal: pilih jenis implementasi ----------
+  var MODE_NAME = { basic: 'Basic', connected: 'Connected', pro: 'Pro Cloud' };
+  function modeKey() { return 'edu.quizstudio.v2.modepick.' + qz.quiz.id; }
+  function needPick() { return !qz.questions.length && !K.load(modeKey(), false); }
+  function chooseMode(id) { qz.quiz.collect.mode = id; K.save(modeKey(), true); picking = false; tab = 'manual'; flush(); drawAll(); window.scrollTo({ top: 0 }); }
+  function pickCard(id, name, sub, lines, net, note) {
+    var soon = id === 'pro', cur = qz.quiz.collect.mode === id && K.load(modeKey(), false);
+    return h('div', { class: 'qs-pick-card' + (soon ? ' soon' : '') + (cur ? ' cur' : '') },
+      h('h3', {}, ({ basic: '1', connected: '2', pro: '3' })[id] + '. ' + name + (soon ? ' (segera hadir)' : '')), h('p', { class: 'qs-pick-sub' }, sub),
+      h('ul', {}, lines.map(function (t) { return h('li', {}, t); })), h('p', { class: 'qs-pick-net' }, net),
+      h('button', { type: 'button', class: 'btn ' + (soon ? 'btn-line' : 'btn-sky') + ' qs-pick-btn', 'data-mode': id, 'aria-disabled': soon ? 'true' : false, onclick: function () { if (soon) { note.textContent = 'Pro Cloud belum tersedia. Untuk sekarang pilih Basic atau Connected; jenis bisa diganti kapan saja lewat tombol Ganti jenis.'; return; } chooseMode(id); } }, soon ? 'Segera hadir' : 'Pilih ' + name));
+  }
+  function chooser() {
+    var note = h('p', { class: 'muted', 'aria-live': 'polite' }), back = K.load(modeKey(), false) ? K.btn('Kembali ke editor', function () { picking = false; drawAll(); }) : null;
+    return [h('h2', {}, 'Pilih jenis implementasi kuis'), h('p', { class: 'muted' }, 'Tentukan dulu cara kuis dibagikan dan hasilnya dikumpulkan. Soal bisa dibuat setelah ini, dan jenis bisa diganti kapan saja.'),
+      h('div', { class: 'qs-pick' },
+        pickCard('basic', 'Basic', 'Paling mudah: langsung pakai, tanpa akun dan tanpa setup.', ['Kuis dibagikan sebagai file HTML atau tautan.', 'Murid mengirim hasil lewat WhatsApp, email, Bagikan, atau unduh file.', 'Kunci jawaban ada di dalam file, jadi cocok untuk latihan dan nilai harian, bukan ujian penting.'], 'Offline-friendly: murid boleh mengerjakan tanpa internet.', note),
+        pickCard('connected', 'Connected', 'Hasil masuk otomatis ke Google Spreadsheet milik Anda.', ['Setup sekali lewat Google Apps Script (langkahnya dipandu di layar).', 'Kunci jawaban disimpan di Spreadsheet Anda, tidak ada di file murid; nilai dihitung ulang di server.', 'Lebih aman untuk ulangan, tetap gratis (kuota Google berlaku).'], 'Online: murid perlu internet saat mulai dan saat mengumpulkan.', note),
+        pickCard('pro', 'Pro Cloud', 'Akun guru dengan penyimpanan cloud dan dasbor.', ['Kuis dan hasil tersimpan di cloud, bisa dibuka dari perangkat mana pun.', 'Dasbor hasil, rekap otomatis, dan email.', 'Sedang disiapkan.'], 'Online penuh.', note)),
+      note, h('div', { class: 'qs-net' }, h('h3', {}, 'Mode online dan offline, singkatnya'),
+        h('p', {}, h('b', {}, 'Offline: '), 'murid mengerjakan tanpa internet setelah kuis diterima. File HTML bisa dibuka tanpa internet; tautan perlu internet sekali untuk dibuka. Cocok untuk sinyal lemah. Video dan gambar dari tautan tetap butuh internet.'),
+        h('p', {}, h('b', {}, 'Online: '), 'murid tersambung ke server saat mulai dan saat mengumpulkan, sehingga hasil masuk otomatis dan kunci jawaban tidak dibawa murid. Jika sinyal buruk, murid tidak bisa mulai atau mengumpulkan.'),
+        h('p', { class: 'muted' }, 'Ragu? Mulai dengan Basic; pindah ke Connected nanti tidak menghapus soal Anda.')), back];
+  }
+  function modeBar() {
+    var m = qz.quiz.collect.mode;
+    return h('div', { class: 'qs-modebar' }, h('span', {}, 'Jenis implementasi: ', h('b', {}, MODE_NAME[m] || 'Basic'), ' · ', m === 'connected' ? 'Online (setup ada di bagian Terbitkan di bawah)' : 'Offline-friendly'), K.btn('Ganti jenis', function () { picking = true; drawAll(); }));
+  }
+
   // ---------- Gambar utama ----------
   function flat(a) { return a.reduce(function (o, x) { return o.concat(Array.isArray(x) ? flat(x) : (x == null ? [] : [x])); }, []); }
   function drawAll() {
-    bd.textContent = ''; var tabs = [['manual', 'Buat Manual'], ['import', 'Import File'], ['markdown', 'Markdown'], ['bank', 'Bank Soal']];
-    bd.append(h('h2', {}, 'Susun kuis'), h('div', { class: 'tabs', role: 'tablist' }, tabs.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); })));
+    if (picking === null) picking = needPick();
+    bd.textContent = ''; if (picking) { bd.append.apply(bd, flat(chooser())); return; }
+    var tabs = [['manual', 'Buat Manual'], ['import', 'Import File'], ['markdown', 'Markdown'], ['bank', 'Bank Soal']];
+    bd.append(h('h2', {}, 'Susun kuis'), modeBar(), h('div', { class: 'tabs', role: 'tablist' }, tabs.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); })));
     bd.append.apply(bd, flat((tab === 'manual' ? manualTab() : tab === 'import' ? importTab() : tab === 'markdown' ? markdownTab() : bankTab()).concat([settingsPanel(), publishPanel(), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(function () { return allQuizzes(); }).then(function (l) { bank = l || []; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()])));
     drawStatus();
   }
