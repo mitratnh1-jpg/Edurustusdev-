@@ -1,0 +1,57 @@
+/* Tampilan Quiz Studio (editor guru + halaman murid via tautan). Mobile-first. */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700;800&display=swap');
+body.tool{--ice:#fcfbfa;--line:#e5e0da;--ink:#0d0d0e;--r:12px;background:#fcfbfa;color:#0d0d0e;font-family:Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.tool h1,.tool h2,.tool h3{font-family:'Space Grotesk',system-ui,sans-serif;letter-spacing:-.02em}
+.tool .tbar{position:sticky;top:0;z-index:40;background:#080B14;color:#fff;padding:.55rem max(.75rem,env(safe-area-inset-left));gap:.4rem .9rem}
+.tool .tbar a,.tool .tbar strong{color:#fff}.tool .tbar a{padding:.35rem 0}.tool .tbar .note{color:#a39d95;flex:1 1 100%;margin-left:0;font-size:.75rem}
+.tool .twrap{width:min(64rem,100% - 1rem)}
+.tool .panel,.tool .qs-card{background:#fff;border:1px solid #e5e0da;border-radius:12px}
+.tool .btn,.tool .qs-btn{border-radius:8px;border:1px solid #cfc9c1;background:#fff;color:#080B14;font-weight:700;min-height:44px;box-shadow:none;touch-action:manipulation}
+.tool .btn-sky,.tool .qs-btn.pri{background:#38BDF8;border-color:#38BDF8}
+.tool input[type=text],.tool input[type=email],.tool input[type=number],.tool input[type=url],.tool select,.tool textarea{border-radius:8px;border:1px solid #cfc9c1;font-size:16px;min-height:44px}
+.tool .tabs{display:flex;flex-wrap:nowrap;gap:.25rem;background:#f4f1ee;padding:.25rem;border-radius:10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tool .tabs button{border:0;border-radius:8px;background:transparent;flex:none;min-height:44px;white-space:nowrap}.tool .tabs button[aria-selected=true]{background:#080B14;color:#fff}
+.tool :focus-visible{outline:3px solid #0369A1;outline-offset:2px}
+.qs-local{border-top:1px solid #e5e0da;margin-top:1rem;padding-top:.5rem}.qs-local textarea{width:100%;word-break:break-all}.qs-qr{display:block;max-width:100%;height:auto;margin:.8rem 0}
+.qs-student .tbar a,.qs-student .tbar .note{display:none}
+.tool .qs-root{--qs-pow:#f0f9ff;--qs-line:#e5e0da;font-family:Inter,system-ui,sans-serif}
+.qs-thumb{display:block;max-width:100%;max-height:200px;border:1px solid #e5e0da;border-radius:8px}
+.qs-imged .acts>input[type=url]{flex:1 1 100%;min-height:44px;border:1px solid #cfc9c1;border-radius:8px;padding:0 .6rem;font-size:16px}
+.tool .sr{width:1px;min-height:0;height:1px;padding:0;border:0}
+.qs-vinfo{margin:.3rem 0}
+.qs-student .qs-foot-page{display:none}
+.tool details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.qs-pick{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem;margin:.8rem 0}
+.qs-pick-card{display:flex;flex-direction:column;gap:.4rem;border:1.5px solid #e5e0da;border-radius:12px;padding:.85rem;background:#fff;min-width:0}
+.qs-pick-card.cur{border-color:#38BDF8;box-shadow:0 0 0 2px #bae6fd}.qs-pick-card.soon{background:#f7f5f2}
+.qs-pick-card h3{margin:0;font-size:1.05rem}.qs-pick-sub{margin:0;font-weight:600}
+.qs-pick-card ul{margin:.2rem 0;padding-left:1.1rem;font-size:.92rem;line-height:1.45}
+.qs-pick-net{margin:.2rem 0 .4rem;font-size:.85rem;font-weight:700;background:#f0f9ff;border-radius:8px;padding:.4rem .6rem}
+.qs-pick-btn{margin-top:auto;width:100%}.qs-pick-btn[aria-disabled=true]{opacity:.6}
+.qs-net{border:1px dashed #cfc9c1;border-radius:12px;padding:.7rem .85rem;margin:.8rem 0;font-size:.92rem;line-height:1.5}.qs-net h3{margin:.1rem 0 .4rem;font-size:1rem}.qs-net p{margin:.3rem 0}
+.qs-modebar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:.35rem .35rem .35rem .75rem;margin-bottom:.7rem;font-size:.9rem}
+@media (min-width:640px){
+  .tool .tbar{padding:.65rem max(1rem,calc(50% - 30rem))}.tool .tbar .note{flex:0 1 auto;margin-left:auto;font-size:.8rem}
+  .tool .twrap{width:min(64rem,100% - 1.5rem)}
+  .tool .tabs{flex-wrap:wrap;overflow:visible}
+  .qs-imged .acts>input[type=url]{flex:1 1 12rem}
+}
+@media (min-width:900px){.qs-pick{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print{.tool .tbar{display:none}}
+/* Bentuk Tes (kotak centang) + tombol tambah soal + editor menjodohkan */
+.qs-formbox{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem .8rem;border:1px solid #e5e0da;border-radius:12px;padding:.75rem .85rem;margin:.7rem 0;background:#fff}
+.qs-formhead b{display:block;font-size:1.05rem}.qs-formhead small{color:#1d6fa5;font-size:.88rem}
+.qs-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.1rem .8rem}
+.qs-form{margin-right:0;min-width:0}.qs-form input{flex:none}
+.qs-have{margin:.4rem 0 0;font-size:.85rem}
+@media (min-width:640px){.qs-formbox{grid-template-columns:minmax(0,15rem) minmax(0,1fr)}}
+.qs-addbar{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin:.8rem 0;padding:.65rem;border:1.5px dashed #38BDF8;border-radius:12px;background:#f0f9ff}
+.qs-addbar>b{flex:1 1 100%}.qs-addbar .btn{flex:1 1 auto}
+.qs-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:.4rem;margin:.3rem 0;align-items:center}
+.qs-pair .btn{min-width:44px;padding:0}.qs-pair-h b{font-size:.82rem}
+.qs-pairs textarea,.qs-opts textarea{width:100%}
+.qs-opts .opt{margin-top:.45rem}
+.tool .qcard textarea{border-radius:8px;border:1px solid #cfc9c1;font-size:16px;width:100%;padding:.5rem .6rem}
+@media (max-width:420px){.qs-pair{grid-template-columns:minmax(0,1fr) 44px}.qs-pair input:nth-child(2){grid-column:1;grid-row:2}.qs-pair .btn{grid-row:1 / span 2;grid-column:2}.qs-pair-h{display:none}.qs-pair{margin-bottom:.7rem}}
+.qcard details.qs-extra{border-top:1px dashed #e5e0da;margin-top:.7rem;padding-top:.2rem}
+.qcard details.qs-extra>details{margin:.3rem 0 .3rem .2rem}
