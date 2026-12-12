@@ -130,6 +130,11 @@
     return { score: total ? Math.round(earned / total * 1000) / 10 : 0, earned: earned, total_points: total, correct: ok, wrong: bad, unanswered: blank, per: per };
   };
 
+  // Nomor: 0xxx -> 62xxx; 62xxx / +kode negara dipakai apa adanya.
+  QS.phone = function (v) { var s = String(v || '').trim(); if (!/^\+?[\d\s().-]+$/.test(s)) return ''; var d = s.replace(/\D/g, ''); if (d.charAt(0) === '0') d = '62' + d.slice(1); else if (s.charAt(0) !== '+' && d.indexOf('62') !== 0) return ''; return /^[1-9]\d{8,14}$/.test(d) ? d : ''; };
+  QS.email = function (v) { var s = String(v || '').trim(); return s.length <= 120 && /^[^\s@?&#,;]+@[^\s@?&#,;]+\.[^\s@?&#,;]+$/.test(s) ? s : ''; };
+  QS.shortReport = function (r) { var x = r.result, t = r.timing; return ['HASIL KUIS', 'Kuis: ' + String(r.quiz_title).slice(0, 80), 'Nama: ' + r.student.name, 'Kelas: ' + (r.student['class'] || '-'), 'Nilai: ' + (x.score == null ? 'menunggu' : x.score + '/100'), 'Benar: ' + x.correct + ' | Salah: ' + x.wrong, 'Durasi: ' + QS.fmtDur(t.duration_seconds), 'Mulai: ' + t.started_at, 'Selesai: ' + t.submitted_at, 'Dihitung di peramban murid.'].join('\n'); };
+
   QS.publicPackage = function (qz, keepKey) {
     var p = JSON.parse(JSON.stringify(qz)); delete p.quiz.registered_hash; delete p.quiz.created_at; delete p.quiz.updated_at;
     if (!keepKey) p.questions.forEach(function (q) { delete q.answer_key; delete q.explanation; });

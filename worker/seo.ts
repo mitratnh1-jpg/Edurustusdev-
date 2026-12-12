@@ -14,7 +14,7 @@ export async function sitemap(env: Env, req: Request): Promise<Response> {
     env.DB.prepare('SELECT slug FROM application_categories').all<Row>().then(r => r.results || []),
     // kategori hanya bila punya pengantar atau minimal satu konten terbit (hindari arsip tipis)
     env.DB.prepare(`SELECT c.slug FROM categories c WHERE c.intro_md IS NOT NULL AND c.intro_md <> '' OR EXISTS (SELECT 1 FROM articles a WHERE a.category_id = c.id AND a.status = 'published' AND a.published_at <= ?1) OR EXISTS (SELECT 1 FROM guides g WHERE g.category_id = c.id AND g.status = 'published' AND g.published_at <= ?1)`).bind(now).all<Row>().then(r => r.results || [])]);
-  const urls: [string, string?][] = [['/'], ['/apps/'], ['/learn/'], ['/articles/'], ['/guides/'], ['/about/'], ['/contact/'], ['/privacy/'],
+  const urls: [string, string?][] = [['/'], ['/apps/'], ['/learn/'], ['/articles/'], ['/guides/'], ['/about/'], ['/contact/'], ['/privacy/'], ['/donasi/'],
     ...pillars.map(p => [`/${p.slug}/`] as [string]), ...cats.map(c => [`/category/${c.slug}/`] as [string]),
     ...apps.map(r => [`/apps/${r.slug}/`, r.updated_at] as [string, string]),
     // halaman alat (indexable, same-origin) ikut masuk sitemap

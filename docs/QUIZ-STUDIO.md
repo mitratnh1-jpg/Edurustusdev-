@@ -26,3 +26,8 @@ Ekspor HTML mandiri menyisipkan `core.js` + `engine.js` + `engine.css` apa adany
 - `npm run test:quiz` — parser, migrasi, impor DOCX/XLSX, dan seluruh alur Apps Script (start, submit, idempoten, token salah/kedaluwarsa, payload besar, injeksi rumus, rate limit, kill switch, rotasi token).
 - `tests/e2e-quiz-studio.mjs` — Chromium nyata: editor → Markdown → ekspor Basic/Connected → pengerjaan → laporan; Exam Guard ketat; timer habis.
 - **Belum diuji**: Apps Script sungguhan di akun Google (hanya layanan tiruan), perangkat iOS/Android nyata, kuota Google. Lakukan uji pilot satu kelas sebelum dipakai untuk penilaian.
+
+## Local Publish (tautan tanpa cloud)
+Tersedia pada jalur Basic. Paket kuis dikompresi ke `#/q/<payload>` (maks. 12.000 karakter, 100 soal); lebih besar gunakan HTML mandiri.
+Keterbatasan: kunci jawaban dapat diekstrak, tautan tidak bisa dicabut, checksum hanya mendeteksi kerusakan (bukan tanda tangan).
+Arsip publikasi ada di IndexedDB; cadangkan secara berkala.

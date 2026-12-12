@@ -5,7 +5,7 @@ import { layout, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, ty
 import { SERVICES, contactEnabled } from './contact';
 
 const PER_PAGE = 12;
-const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'admin', 'api', 'media', 'tools']);
+const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'donasi', 'admin', 'api', 'media', 'tools']);
 const pubWhere = (t: string) => `${t}.status = 'published' AND ${t}.published_at IS NOT NULL AND ${t}.published_at <= ?`;
 const coverJoin = (t: string) => `LEFT JOIN media mc ON mc.object_key = ${t}.cover_key AND mc.access_level = 'public'`;
 
@@ -234,6 +234,15 @@ ${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="i
     return out({ title: `Kontak dan Kemitraan | ${SITE}`, desc: 'Hubungi Rutusdev Edu lewat WhatsApp, Telegram, Instagram, email, atau formulir untuk kemitraan, pelatihan sekolah, dan masukan produk.', path, scripts: ok ? ['/contact.js'] : undefined,
       ld: [crumbsLd(origin, cs), { '@context': 'https://schema.org', '@type': 'ContactPage', name: 'Kontak Rutusdev Edu', url: origin + path, inLanguage: 'id', mainEntity: org }],
       body: hero('Kontak', S.contact_note || 'Hubungi kami untuk kemitraan dan masukan.', cs) + `<section class="sec"><div class="wrap contact-grid"><div><h2 class="h3">Hubungi langsung</h2>${cards}</div><div class="cform-card"><h2 class="h3">Kirim permintaan</h2>${form}</div></div></section>` });
+  }
+  if (a === 'donasi' && !b) {
+    const cs = [{ name: 'Beranda', path: '/' }, { name: 'Donasi', path }];
+    const row = (k: string, v: string) => `<div class="dn-row"><dt>${k}</dt><dd>${v}</dd></div>`;
+    return out({ title: `Dukung Pengembangan | ${SITE}`, desc: 'Donasi sukarela untuk mendukung aplikasi guru gratis dan open source.', path, ld: [crumbsLd(origin, cs)], scripts: ['/donasi.js'],
+      body: `<link rel="stylesheet" href="/donasi.css"><div class="dn">
+<section class="dn-hero"><p>Gratis dipakai, bebas berdonasi</p><h1>Dukung pengembangan aplikasi</h1><p>Aplikasi ini dibuat secara open source dan gratis untuk memudahkan pekerjaan guru di Indonesia. Donasi bersifat sukarela, tidak ada kewajiban sama sekali.</p><p><strong>Bantu kami terus berkembang dengan donasi Anda.</strong></p></section>
+<section class="dn-card"><h2>Transfer donasi</h2><dl>${row('Bank', 'Bank Mandiri')}${row('Atas nama', 'HENDRA SETIAWAN')}${row('No. rekening', '<span id="dn-rek">1390021407238</span>')}</dl><button type="button" id="dn-copy">Salin nomor rekening</button><p id="dn-status" aria-live="polite"></p></section>
+<section class="dn-card"><h2>Kontak</h2><div class="dn-links"><a href="https://wa.me/6283180270019" target="_blank" rel="noopener noreferrer">WhatsApp 0831-8027-0019</a><a href="mailto:halo@rutusdev.com">halo@rutusdev.com</a></div></section></div>` });
   }
   if (a === 'privacy' && !b) {
     const cs = [{ name: 'Beranda', path: '/' }, { name: 'Privasi', path }];

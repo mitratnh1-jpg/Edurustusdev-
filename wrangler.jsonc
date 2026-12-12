@@ -11,7 +11,7 @@
       "/apps", "/apps/*", "/teacher-tools", "/teacher-tools/*", "/digital-learning", "/digital-learning/*",
       "/ai-for-educators", "/ai-for-educators/*", "/development", "/development/*",
       "/learn", "/learn/*", "/guides", "/guides/*", "/articles", "/articles/*", "/category/*",
-      "/about", "/about/*", "/contact", "/contact/*", "/search", "/search/*", "/privacy", "/privacy/*",
+      "/about", "/about/*", "/contact", "/contact/*", "/search", "/search/*", "/privacy", "/privacy/*", "/donasi", "/donasi/*",
       "/admin", "/admin/*"
     ]
   },

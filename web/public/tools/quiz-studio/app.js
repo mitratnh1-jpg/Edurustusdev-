@@ -158,6 +158,7 @@
     wrap.append(h('h2', {}, 'Terbitkan & kumpulkan hasil'), field('Jalur pengumpulan hasil', modeSel), h('div', { id: 'qs-issues' }));
     if (c.mode === 'connected') wrap.append(connectedPanel());
     else wrap.append(h('div', { class: 'acts' }, field('WhatsApp guru (opsional, mis. 628123456789)', inp(c, 'whatsapp', { max: 20, ph: '628...' })), field('Email guru (opsional)', inp(c, 'email', { type: 'email', max: 120 }))), h('p', { class: 'privacy' }, 'Basic: RUtusDev tidak menerima atau menyimpan jawaban murid. Murid mengirim laporan lewat WhatsApp, email, Bagikan, atau unduh file. Nilai dihitung di peramban murid dan kunci jawaban berada di berkas kuis sehingga dapat diperiksa; cocok untuk latihan dan penilaian formatif, bukan ujian berisiko tinggi.'));
+    if (c.mode === 'basic') wrap.append(window.QSLocal.panel(qz, K, ready, exportHtml));
     wrap.append(h('div', { class: 'acts' }, K.btn('Coba kuis (pratinjau)', preview, 'btn-sky'), K.btn('Unduh kuis interaktif (HTML)', exportHtml), K.btn('Cetak soal + kunci', printView), K.btn('Simpan JSON', function () { K.download((qz.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json', 'application/json', JSON.stringify(qz, null, 2)); })), h('p', { class: 'privacy' }, 'Sebelum membagikan: tingkat keamanan = ' + (c.mode === 'connected' ? 'lebih baik (penilaian di server Apps Script, kunci tidak dikirim ke murid)' : 'dasar (penilaian di peramban murid)') + '. Exam Guard tidak menjamin perangkat terkunci.'));
     return wrap;
   }
@@ -172,6 +173,8 @@
   }
 
   // ---------- Mulai ----------
+  if (window.QSLocal.isLink()) { window.QSLocal.student(); return; }
+  window.addEventListener('hashchange', function () { if (window.QSLocal.isLink()) location.reload(); });
   openDB().then(function (db) {
     idb = db; return allQuizzes();
   }).then(function (list) {

@@ -77,7 +77,7 @@ ${(p.ld || []).map(ld).join('\n')}
 <div class="ft-brand"><a class="brand" href="/" aria-label="${SITE} — beranda">${LOGO(true)}</a><p>${esc(S.footer_tagline || '')}</p>${social ? `<div class="ft-social" aria-label="Media sosial">${social}</div>` : ''}</div>
 <nav aria-label="Pilar"><b>Pilar</b><a href="/teacher-tools/">Teacher Tools</a><a href="/digital-learning/">Digital Learning</a><a href="/ai-for-educators/">AI for Educators</a><a href="/development/">Teacher Development</a></nav>
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/apps/">Aplikasi</a><a href="/guides/">Panduan</a><a href="/articles/">Artikel</a><a href="/learn/">Pusat belajar</a></nav>
-<nav aria-label="Lainnya"><b>Lainnya</b><a href="/about/">Tentang</a><a href="/contact/">Kontak</a><a href="/privacy/">Privasi</a></nav>
+<nav aria-label="Lainnya"><b>Lainnya</b><a href="/about/">Tentang</a><a href="/contact/">Kontak</a><a href="/privacy/">Privasi</a><a href="/donasi/">Donasi</a></nav>
 </div>
 ${ch.length ? `<div class="ft-contact"><ul class="ft-ic" aria-label="Media sosial dan chat">${ch.filter(c => c.k !== 'email').map(c => `<li><a ${chLink(c)} aria-label="${c.label}: ${esc(c.value)}" title="${c.label}">${chIcon(c.k)}</a></li>`).join('')}</ul>${ch.some(c => c.k === 'email') && ch.some(c => c.k !== 'email') ? '<span class="ft-rule" aria-hidden="true"></span>' : ''}${ch.filter(c => c.k === 'email').map(c => `<a class="ft-mail" ${chLink(c)}>${chIcon(c.k)}<span><small>Email</small><b>${esc(c.value)}</b></span></a>`).join('')}</div>` : ''}
 <div class="ft-bar"><span>© ${new Date().getUTCFullYear()} Rutusdev Edu</span><span>Aplikasi dan solusi digital untuk guru Indonesia</span></div>
