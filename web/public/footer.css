@@ -18,16 +18,17 @@ body{padding-bottom:0}
 @media(min-width:600px){.ft-bar{flex-direction:row;justify-content:space-between;font-size:.78rem}}
 @media(min-width:901px){.ft{padding-top:4.5rem}.ft-top{grid-template-columns:1.6fr repeat(3,1fr);gap:2.5rem 2rem}.ft-brand{grid-column:auto}.ft-brand .logo{height:40px}.ft-bar{margin-top:4rem}.ft-mark{font-size:min(21vw,18rem);padding-bottom:0}}
 
-/* Kanal kontak di footer: ikon saja di kiri (WhatsApp, Telegram, Instagram), email + alamat di kanan */
-.ft-contact{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem 1.5rem;margin-top:2.2rem}
+/* Kanal kontak di footer: ikon (WhatsApp, Telegram, Instagram), garis pendek penyekat, lalu email bergaya mono seperti rancangan awal */
+.ft-contact{display:flex;flex-direction:column;align-items:flex-start;gap:1.1rem;margin-top:2.2rem}
 .ft-ic{list-style:none;margin:0;padding:0;display:flex;gap:.6rem}
 .ft-ic li{margin:0;padding:0}
 .ft-ic a{width:44px;height:44px;border-radius:50%;background:#1A1D27;color:#E6EBF8;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s,transform .15s}
 .ft-ic a:hover{background:#FFC400;color:#000;transform:translateY(-2px)}
-.ft-mail{display:inline-flex;align-items:center;gap:.7rem;margin-left:auto;color:#E6EBF8;text-decoration:none;min-height:44px;text-align:left}
+.ft-rule{display:block;width:40px;height:2px;border-radius:2px;background:#FFC400}
+.ft-mail{display:inline-flex;align-items:center;gap:.8rem;color:#E6EBF8;text-decoration:none;min-height:44px}
 .ft-mail:hover{color:#FFD84D}
 .ft-mail svg{flex:none;color:#5FB8F2}
 .ft-mail span{display:flex;flex-direction:column;min-width:0}
-.ft-mail small{font:500 .68rem/1.2 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#7F8AA8}
-.ft-mail b{font:500 .95rem/1.4 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.ft-mail small{font:500 .7rem/1.2 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#7F8AA8}
+.ft-mail b{font:500 1rem/1.5 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;overflow-wrap:anywhere}
 @media(min-width:901px){.ft-contact{margin-top:3rem}}
