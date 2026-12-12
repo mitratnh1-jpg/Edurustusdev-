@@ -5,10 +5,11 @@ import { ENT, ENTITIES, SETTINGS, STATUSES, EDITOR_STATUSES, type Entity, type F
 import { SLUG_RE, MEDIA_KEY_RE } from '../shared/md';
 import { uploadMedia, mediaInUse } from './media';
 import { purge } from './cache';
+import { adUnitCheck, checkAdSetting } from './ads';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
-const HAS_UPDATED = new Set(['articles', 'guides', 'applications', 'learning_resources', 'prompts']);
+const HAS_UPDATED = new Set(['articles', 'guides', 'applications', 'learning_resources', 'prompts', 'ad_units']);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Otorisasi = JWT valid + (email ada di ADMIN_EMAILS → admin) atau (baris aktif di admin_users → perannya). Selain itu ditolak.
@@ -132,7 +133,9 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       const d = await body(req); if (!d) return bad('Payload tidak valid.');
       const stmts: D1PreparedStatement[] = [];
       for (const f of SETTINGS) {
-        if (!(f.k in d)) continue; const s = clip(d[f.k], f.max || 300);
+        if (!(f.k in d)) continue; let s = clip(d[f.k], f.max || 300);
+        if (f.t === 'enum' && s && !f.opts?.includes(s)) return bad(`${f.label} tidak valid.`);
+        if (f.k === 'adsense_client' || f.k === 'ads_script_hosts' || f.k === 'ads_txt_extra') { const c = checkAdSetting(f.k, s); if ('err' in c) return bad(c.err); s = c.v; }
         if (f.k === 'contact_email' && s && !EMAIL_RE.test(s)) return bad('Email kontak tidak valid.');
         if (f.k.startsWith('social_') && s && !/^https:\/\/\S+$/.test(s)) return bad(`${f.label} harus diawali https://`);
         if (f.k === 'contact_whatsapp' && s && !/^\+?[0-9][0-9 ()-]{6,22}[0-9]$/.test(s)) return bad('Nomor WhatsApp tidak valid (contoh: +62 831 8027 0019).');
@@ -209,6 +212,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     const d = await body(req); if (!d) return bad('Payload tidak valid atau terlalu besar.');
     const v = validate(ent, d, false, user); if ('err' in v) return bad(v.err);
     const final: Row = ent.fields.some(f => f.k === 'status') ? { status: 'draft', ...v.vals } : { ...v.vals }; const e = editorial(ent, final, null, user); if (e) return bad(e, 403);
+    if (ent.table === 'ad_units') { const ae = await adUnitCheck(env, final); if (ae) return bad(ae); }
     const id = pk === 'email' ? String(v.vals.email) : uuid();
     if (ent.content && final.status === 'published' && !final.published_at) final.published_at = nowIso();
     const cols = Object.keys(final).filter(k => k !== pk), extra = ent.content || ent.table === 'prompts' ? ['created_by'] : [], ts = hasUpd ? ['created_at', 'updated_at'] : [];
@@ -228,6 +232,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     for (const f of ent.fields) if (f.ro) delete d[f.k]; // field hanya-baca (mis. isi pesan) tidak pernah ditimpa dari CMS
     const v = validate(ent, d, true, user); if ('err' in v) return bad(v.err);
     const final = { ...old, ...v.vals }; const e = editorial(ent, final, old, user); if (e) return bad(e, 403);
+    if (ent.table === 'ad_units') { const ae = await adUnitCheck(env, final); if (ae) return bad(ae); }
     if (ent.content && final.status === 'published' && !final.published_at) v.vals.published_at = final.published_at = nowIso();
     if (pk === 'email') delete v.vals.email;
     const cols = Object.keys(v.vals); if (hasUpd) cols.push('updated_at'), (v.vals.updated_at = nowIso());

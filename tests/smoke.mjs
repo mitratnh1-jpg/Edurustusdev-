@@ -4,7 +4,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init','0002_seed_awal','0006_kontak']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`,'utf8'));
+for (const f of ['0001_init','0002_seed_awal','0006_kontak','0009_iklan']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`,'utf8'));
 db.exec('PRAGMA foreign_keys=ON');
 // D1 tiruan
 const stmt = (sql, args=[]) => ({ sql, args,
@@ -158,4 +158,83 @@ r = await handleAdmin(mk('/api/admin/admin_users','GET'),env,ctx,ed,'/api/admin/
 r = await handleAdmin(mk('/api/admin/settings','PUT',{hero_accent:'x'}),env,ctx,ed,'/api/admin/settings'); ok(r.status===403,'editor tidak boleh ubah settings');
 r = await post('/api/admin/admin_users',{email:'New@Test.id',role:'editor',active:1}); if(r.status!==201) console.log(r.status, await r.clone().text()); ok(r.status===201,'admin_users create');
 r = await call('/api/admin/admin_users/new%40test.id'); j=await r.json(); ok(j.email==='new@test.id','admin_users baca by email');
+
+// ---- iklan: default mati, kepatuhan, CSP nonce, jalur adsense/sponsor/script, ads.txt, persetujuan ----
+{
+  const cspOf = (x) => x.headers.get('content-security-policy') || '';
+  const para = (i) => `Paragraf ${i} menjelaskan langkah pembelajaran yang praktis untuk guru di kelas, lengkap dengan contoh nyata dan catatan penyesuaian sesuai kebutuhan murid di sekolah.`;
+  let long = ''; for (let i = 1; i <= 16; i++) long += (i % 4 === 1 ? `## Bagian ${i}\n\n` : '') + para(i) + '\n\n';
+  r = await post('/api/admin/articles', { title:'Panduan Panjang', slug:'panduan-panjang', excerpt:'Ringkas.', body_md:long, status:'published', category_id:'cat-asesmen' }); ok(r.status===201, 'iklan: artikel panjang dibuat');
+  const unit = (o) => post('/api/admin/ad_units', { ad_size:'persegi', enabled:1, ...o });
+  const edit = (id, o) => post('/api/admin/ad_units/'+id, o, 'PUT');
+  const page = async (p) => { const x = await call(p); return { x, t: await x.text() }; };
+
+  let g = await page('/articles/panduan-panjang/');
+  ok(g.x.status===200 && !g.t.includes('adslot') && !g.t.includes('google-adsense-account') && !cspOf(g.x).includes('strict-dynamic'), 'iklan: default MATI (tanpa slot, tanpa meta, CSP ketat)');
+  r = await call('/ads.txt'); ok(r.status===404, 'ads.txt: 404 sebelum ada penerbit/penjual');
+  r = await post('/api/admin/settings', { adsense_client:'bukan-id' }, 'PUT'); ok(r.status===400, 'ID penerbit tidak valid ditolak');
+  r = await post('/api/admin/settings', { ads_txt_extra:'ini bukan baris ads.txt' }, 'PUT'); ok(r.status===400, 'baris ads.txt tidak valid ditolak');
+  r = await post('/api/admin/settings', { ads_script_hosts:'https://x.com/a' }, 'PUT'); ok(r.status===400, 'host skrip harus nama host saja');
+  r = await post('/api/admin/settings', { ads_enabled:'mungkin' }, 'PUT'); ok(r.status===400, 'saklar iklan hanya mati/aktif');
+  r = await unit({ name:'AdSense awal', placement:'konten-awal', provider:'adsense', adsense_slot:'1234567890' }); ok(r.status===400, 'slot AdSense aktif ditolak sebelum ID penerbit diisi');
+  r = await post('/api/admin/settings', { adsense_client:'pub-1234567890123456', ads_txt_extra:'example-ads.com, 12345, RESELLER, abcdef123456' }, 'PUT'); ok(r.status===200, 'simpan ID penerbit + ads.txt tambahan');
+  g = await page('/articles/panduan-panjang/'); ok(g.t.includes('name="google-adsense-account" content="ca-pub-1234567890123456"') && !g.t.includes('adslot'), 'meta verifikasi AdSense terpasang, iklan belum tayang');
+  r = await call('/ads.txt'); t = await r.text(); ok(r.status===200 && t.includes('google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0') && t.includes('example-ads.com, 12345, RESELLER'), 'ads.txt: baris Google otomatis + baris tambahan');
+
+  r = await unit({ name:'AdSense awal', placement:'konten-awal', provider:'adsense', adsense_slot:'12ab' }); ok(r.status===400, 'ID unit AdSense harus angka');
+  r = await unit({ name:'AdSense awal', placement:'konten-awal', provider:'adsense', adsense_slot:'1234567890', ad_format:'in-article' }); j = await r.json(); ok(r.status===201, 'slot AdSense konten-awal dibuat'); const uA = j.id;
+  g = await page('/articles/panduan-panjang/'); ok(!g.t.includes('adslot'), 'slot aktif tapi saklar utama mati → tidak tayang');
+  r = await post('/api/admin/settings', { ads_enabled:'aktif' }, 'PUT'); ok(r.status===200, 'saklar utama iklan aktif');
+  g = await page('/articles/panduan-panjang/');
+  const nonce = (cspOf(g.x).match(/'nonce-([A-Za-z0-9+/=]+)'/) || [])[1];
+  ok(g.t.includes('class="adsbygoogle"') && g.t.includes('data-ad-slot="1234567890"') && g.t.includes('data-ad-layout="in-article"') && g.t.includes('class="adlbl">Iklan<'), 'artikel panjang: slot AdSense + label "Iklan"');
+  ok(nonce && g.t.includes('nonce="'+nonce+'"') && !g.t.includes('%%NONCE%%') && cspOf(g.x).includes("'strict-dynamic'"), 'CSP iklan: nonce per respons dipasang di semua skrip + strict-dynamic');
+  ok(!g.x.headers.has('x-rd-ads') && !g.x.headers.has('content-length'), 'penanda internal X-Rd-Ads tidak bocor');
+  ok(g.t.includes('src="/ads.js?v=1"') && g.t.includes('data-ads-prefs') && g.t.includes('data-gate="1"'), 'ads.js + tombol Preferensi iklan + slot menunggu persetujuan');
+  const g2 = await page('/articles/panduan-panjang/'); const n2 = (cspOf(g2.x).match(/'nonce-([A-Za-z0-9+/=]+)'/) || [])[1]; ok(n2 && n2 !== nonce, 'nonce berbeda di tiap respons');
+  const ord = g.t.indexOf('class="adslot'), h1 = g.t.indexOf('<h1'); ok(ord > h1 && g.t.indexOf('Paragraf 2') < ord, 'slot disisipkan setelah paragraf pembuka, bukan di atas judul');
+  g = await page('/articles/cara-bikin-kuis/'); ok(!g.t.includes('adslot') && !cspOf(g.x).includes('strict-dynamic'), 'artikel tipis (<300 kata): tanpa iklan, CSP tetap ketat');
+  for (const p of ['/contact/','/about/','/privacy/','/search/?q=kuis','/apps/','/']) { g = await page(p); ok(!g.t.includes('adslot') && !cspOf(g.x).includes('strict-dynamic'), 'tanpa iklan & CSP ketat: '+p); }
+  g = await page('/privacy/'); ok(g.t.includes('id="iklan"') && g.t.includes('adssettings.google.com') && g.t.includes('partner-sites') && g.t.includes('Preferensi iklan'), 'privasi: bagian iklan/cookie pihak ketiga + opt-out Google');
+  r = await call('/tools/quiz-studio/'); ok(!(await r.text()).includes('adsbygoogle'), 'alat guru tidak memuat iklan');
+
+  // jalur script
+  r = await unit({ name:'Jaringan X', placement:'konten-tengah', provider:'script', network_name:'Jaringan X', script_src:'https://ads.example.net/invoke.js', global_name:'atOptions', global_json:'{"key":"abc","format":"iframe","height":250,"width":300}' }); ok(r.status===400, 'jalur script: host belum diizinkan → ditolak');
+  r = await post('/api/admin/settings', { ads_script_hosts:'ads.example.net' }, 'PUT'); ok(r.status===200, 'host skrip diizinkan');
+  for (const bad of ['window','document','__proto__','1abc','a-b']) { r = await unit({ name:'x', placement:'konten-tengah', provider:'script', network_name:'N', script_src:'https://ads.example.net/i.js', global_name:bad }); ok(r.status===400, 'nama global dilarang: '+bad); }
+  r = await unit({ name:'x', placement:'konten-tengah', provider:'script', network_name:'N', script_src:'http://ads.example.net/i.js' }); ok(r.status===400, 'skrip http:// ditolak');
+  r = await unit({ name:'x', placement:'konten-tengah', provider:'script', network_name:'N', script_src:'https://evil.example/i.js' }); ok(r.status===400, 'host di luar daftar ditolak');
+  r = await unit({ name:'Jaringan X', placement:'konten-tengah', provider:'script', network_name:'Jaringan X', network_privacy_url:'https://ads.example.net/privacy', script_src:'https://ads.example.net/invoke.js', global_name:'atOptions', global_json:'{"key":"abc","format":"iframe","height":250,"width":300}' }); ok(r.status===201, 'slot script dibuat'); const uS = (await r.json()).id;
+  // jalur sponsor
+  r = await unit({ name:'Sponsor', placement:'konten-akhir', provider:'sponsor', sponsor_name:'Toko Buku', image_key:key, image_alt:'Spanduk Toko Buku', link_url:'javascript:alert(1)' }); ok(r.status===400, 'tautan sponsor non-https ditolak');
+  r = await unit({ name:'Sponsor', placement:'konten-akhir', provider:'sponsor', sponsor_name:'Toko Buku', image_key:key, link_url:'https://tokobuku.example/' }); ok(r.status===400, 'sponsor tanpa teks alternatif ditolak');
+  r = await unit({ name:'Sponsor', placement:'konten-akhir', provider:'sponsor', sponsor_name:'Toko Buku', image_key:key, image_alt:'Spanduk Toko Buku', link_url:'https://tokobuku.example/' }); ok(r.status===201, 'slot sponsor dibuat'); const uP = (await r.json()).id;
+  g = await page('/articles/panduan-panjang/'); const cnt = (g.t.match(/<aside class="adslot/g) || []).length;
+  ok(cnt===3 && g.t.includes('data-ad="script"') && g.t.includes('data-src="https://ads.example.net/invoke.js"') && g.t.includes('data-gvar="atOptions"') && g.t.includes('data-gjson="{&quot;key&quot;:&quot;abc&quot;'), 'tiga jalur tayang bersamaan (adsense, script, sponsor) dalam batas 3 slot/halaman');
+  ok(g.t.includes('rel="sponsored noopener noreferrer"') && g.t.includes('Bersponsor') && g.t.includes('data-ev="ad_sponsor_click"') && /<img src="\/media\/[^"]+" alt="Spanduk Toko Buku" width="2" height="2"/.test(g.t), 'sponsor: label, rel=sponsored, gambar berdimensi, analitik klik');
+  { const iA = g.t.indexOf('data-ad="adsense"'), iS = g.t.indexOf('data-ad="script"'), iP = g.t.indexOf('data-ad="sponsor"'), iEnd = g.t.indexOf('</article>'); ok(iA < iS && iS < iEnd && iEnd < iP, 'urutan: awal → tengah → (akhir artikel) → sponsor setelah konten'); }
+  g = await page('/privacy/'); ok(g.t.includes('Jaringan X') && g.t.includes('ads.example.net/privacy') && g.t.includes('Google (AdSense)'), 'privasi mendaftar jaringan iklan yang benar-benar dipakai');
+  r = await post('/api/admin/settings', { ads_consent:'google' }, 'PUT'); g = await page('/articles/panduan-panjang/'); ok(g.t.includes('data-ad="adsense" data-client="ca-pub-1234567890123456" data-gate="0"') && g.t.includes('data-ad="script"') && /data-ad="script" data-gate="1"/.test(g.t), 'mode google: AdSense tanpa gerbang, jaringan lain tetap menunggu persetujuan');
+  r = await post('/api/admin/settings', { ads_consent:'otomatis' }, 'PUT'); ok(r.status===200, 'mode persetujuan otomatis tersimpan'); g = await page('/articles/panduan-panjang/'); ok(g.t.includes('data-ad="adsense" data-client="ca-pub-1234567890123456" data-gate="2"'), 'mode otomatis: AdSense menunggu keputusan wilayah');
+  g = await page('/privacy/'); ok(g.t.includes('Wilayah Ekonomi Eropa'), 'privasi menjelaskan mode otomatis');
+  r = await call('/api/public/region'); j = await r.json(); ok(r.status===200 && j.eea===false && r.headers.get('cache-control').includes('no-store'), 'endpoint wilayah: tanpa data negara → gerbang situs, tidak di-cache');
+  { const eeaReq = new Request('http://localhost:8787/api/public/region'); Object.defineProperty(eeaReq, 'cf', { value: { country: 'DE' } }); r = await w.fetch(eeaReq, env, ctx); j = await r.json(); ok(j.eea===true, 'endpoint wilayah: DE → EEA'); const idReq = new Request('http://localhost:8787/api/public/region'); Object.defineProperty(idReq, 'cf', { value: { country: 'ID' } }); j = await (await w.fetch(idReq, env, ctx)).json(); ok(j.eea===false, 'endpoint wilayah: ID → bukan EEA'); }
+  await post('/api/admin/settings', { ads_consent:'sendiri' }, 'PUT');
+  // hanya sponsor → tanpa skrip & CSP tetap ketat
+  await edit(uA, { enabled:0 }); await edit(uS, { enabled:0 });
+  g = await page('/articles/panduan-panjang/'); ok(g.t.includes('data-ad="sponsor"') && !g.t.includes('/ads.js') && !g.t.includes('nonce=') && !cspOf(g.x).includes('strict-dynamic') && !g.t.includes('data-ads-prefs'), 'hanya sponsor: tanpa skrip pihak ketiga, CSP tetap ketat, tanpa spanduk persetujuan');
+  // daftar
+  for (let i = 0; i < 10; i++) db.prepare("INSERT INTO articles (id,title,slug,excerpt,body_md,status,published_at) VALUES (?,?,?,?,?,'published',?)").run('ad-'+i,'Artikel Daftar '+i,'artikel-daftar-'+i,'Ringkasan '+i,'Isi singkat.', new Date(Date.now()-i*1000).toISOString());
+  r = await unit({ name:'Daftar', placement:'daftar', provider:'sponsor', sponsor_name:'Toko Buku', image_key:key, image_alt:'Spanduk Toko Buku', link_url:'https://tokobuku.example/' }); ok(r.status===201, 'slot daftar dibuat');
+  g = await page('/articles/'); { const k = g.t.indexOf('ad-daftar'); ok(k > g.t.indexOf('Artikel Daftar 1') && k < g.t.indexOf('Artikel Daftar 8') && (g.t.match(/<article class="post"/g) || []).length >= 9, 'daftar ≥ 9 item: slot disisipkan di antara kartu (setelah kartu ke-6)'); }
+  // kontrol akses + pengamanan
+  r = await handleAdmin(mk('/api/admin/ad_units','GET'),env,ctx,ed,'/api/admin/ad_units'); ok(r.status===403, 'editor tidak boleh mengelola slot iklan');
+  r = await unit({ name:'Salah', placement:'header', provider:'adsense' }); ok(r.status===400, 'penempatan di luar daftar ditolak');
+  r = await unit({ name:'Salah', placement:'konten-awal', provider:'x' }); ok(r.status===400, 'penyedia di luar daftar ditolak');
+  await post('/api/admin/settings', { ads_enabled:'mati' }, 'PUT'); g = await page('/articles/panduan-panjang/'); ok(!g.t.includes('adslot') && !cspOf(g.x).includes('strict-dynamic'), 'saklar utama mati → semua slot hilang, CSP kembali ketat');
+  // halaman kebijakan + robots + sitemap
+  for (const p of ['/terms/','/editorial/']) { r = await call(p); t = await r.text(); ok(r.status===200 && t.includes('<h1') && t.includes('canonical'), 'halaman '+p); }
+  r = await call('/robots.txt'); t = await r.text(); ok(t.includes('User-agent: Mediapartners-Google') && t.includes('Disallow: /admin/'), 'robots: perayap AdSense diizinkan, admin tetap tertutup');
+  r = await call('/sitemap.xml'); t = await r.text(); ok(t.includes('/terms/') && t.includes('/editorial/'), 'sitemap memuat /terms/ dan /editorial/');
+}
 console.log(fail? `\n${fail} GAGAL`:'\nSEMUA LULUS'); process.exit(fail?1:0);

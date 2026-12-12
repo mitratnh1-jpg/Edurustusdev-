@@ -2,7 +2,7 @@
 export type FieldT = 'text' | 'textarea' | 'md' | 'bool' | 'int' | 'enum' | 'ref' | 'date' | 'json' | 'slug' | 'media';
 export type Field = { k: string; label: string; t: FieldT; max?: number; req?: boolean; opts?: string[]; ref?: string; help?: string; ro?: boolean /* hanya-baca di CMS; server mengabaikannya saat simpan */ };
 export type Entity = {
-  key: string; table: string; label: string; plural: string; group: 'konten' | 'aplikasi' | 'belajar' | 'prompt' | 'sistem';
+  key: string; table: string; label: string; plural: string; group: 'konten' | 'aplikasi' | 'belajar' | 'prompt' | 'sistem' | 'iklan';
   fields: Field[]; cols: string[]; nameCol: 'title' | 'name'; pk?: 'id' | 'email';
   content?: boolean;               // punya status editorial + published_at + created_by/updated_at + redirect slug
   publicPath?: string;             // pola path publik; {slug} diganti slug (dipakai redirect & purge)
@@ -21,6 +21,17 @@ const cover: Field[] = [
 ];
 const st: Field = { k: 'status', label: 'Status', t: 'enum', opts: [...STATUSES], req: true };
 const pub: Field = { k: 'published_at', label: 'Tanggal terbit', t: 'date', help: 'Untuk status "scheduled": waktu tayang otomatis.' };
+
+
+// Penempatan iklan (jalur iklan). Kunci dipakai di tabel ad_units dan di worker/ads.ts. Urutan = default form (kunci pertama = default kolom SQL).
+export const ADS_PLACEMENTS: Record<string, { label: string; help: string }> = {
+  'konten-awal': { label: 'Dalam konten — setelah pembuka', help: 'Artikel & panduan: disisipkan setelah beberapa paragraf pertama (bukan di atas judul).' },
+  'konten-tengah': { label: 'Dalam konten — tengah', help: 'Artikel & panduan panjang saja (±12 blok isi atau lebih): disisipkan sebelum sub-judul di sekitar tengah.' },
+  'konten-akhir': { label: 'Setelah konten', help: 'Artikel, panduan, dan halaman aplikasi: tepat setelah isi utama.' },
+  'samping': { label: 'Kolom samping (halaman aplikasi)', help: 'Hanya halaman detail aplikasi (kolom samping); di layar sempit jatuh ke bawah.' },
+  'daftar': { label: 'Daftar artikel / panduan', help: 'Di antara kartu pada /articles/ dan /guides/ — hanya tampil bila daftar cukup panjang (≥ 9 item).' },
+};
+export const ADS_PLACEMENT_KEYS = Object.keys(ADS_PLACEMENTS);
 
 export const ENTITIES: Entity[] = [
   { key: 'articles', table: 'articles', label: 'Artikel', plural: 'Artikel', group: 'konten', content: true, tags: true, nameCol: 'title', publicPath: '/articles/{slug}/',
@@ -102,6 +113,25 @@ export const ENTITIES: Entity[] = [
       { k: 'name', label: 'Nama', t: 'text', max: 80, ro: true }, { k: 'email', label: 'Email', t: 'text', max: 120, ro: true }, { k: 'whatsapp', label: 'WhatsApp', t: 'text', max: 24, ro: true },
       { k: 'service', label: 'Layanan', t: 'text', max: 24, ro: true }, { k: 'message', label: 'Pesan', t: 'textarea', max: 2000, ro: true },
       { k: 'state', label: 'Status penanganan', t: 'enum', opts: ['baru', 'dibaca', 'selesai'], req: true }, { k: 'note', label: 'Catatan internal', t: 'textarea', max: 500 }] },
+  { key: 'ad_units', table: 'ad_units', label: 'Slot iklan', plural: 'Slot iklan', group: 'iklan', adminOnly: true, nameCol: 'name', cols: ['name', 'placement', 'provider', 'enabled'],
+    fields: [
+      { k: 'name', label: 'Nama internal', t: 'text', max: 80, req: true },
+      { k: 'placement', label: 'Penempatan', t: 'enum', opts: ADS_PLACEMENT_KEYS, req: true, help: Object.entries(ADS_PLACEMENTS).map(([k, v]) => `${k}: ${v.help}`).join(' ') },
+      { k: 'provider', label: 'Jalur / penyedia', t: 'enum', opts: ['adsense', 'sponsor', 'script'], req: true, help: 'adsense = Google AdSense. sponsor = iklan langsung/afiliasi (gambar + tautan, tanpa skrip pihak ketiga). script = jaringan iklan lain lewat tag skrip (hanya host yang diizinkan di Pengaturan).' },
+      { k: 'enabled', label: 'Aktif', t: 'bool', help: 'Slot hanya tayang bila saklar utama iklan di Website juga "aktif".' },
+      { k: 'ad_size', label: 'Ruang yang disediakan', t: 'enum', opts: ['persegi', 'mendatar', 'tinggi'], req: true, help: 'Mencegah layout bergeser saat iklan muncul. persegi ±280 px, mendatar ±100 px, tinggi ±600 px.' },
+      { k: 'sort_order', label: 'Urutan', t: 'int', help: 'Bila satu penempatan punya beberapa slot aktif, yang berurutan paling kecil dipakai.' },
+      { k: 'adsense_slot', label: 'AdSense: ID unit iklan (angka)', t: 'text', max: 20, help: 'Dari AdSense → Iklan → Menurut unit iklan. Hanya untuk jalur adsense.' },
+      { k: 'ad_format', label: 'AdSense: format', t: 'enum', opts: ['auto', 'in-article', 'rectangle', 'horizontal'] },
+      { k: 'sponsor_name', label: 'Sponsor: nama', t: 'text', max: 80 },
+      { k: 'image_key', label: 'Sponsor: gambar', t: 'media', help: 'Unggah di Pustaka Media (publik).' },
+      { k: 'image_alt', label: 'Sponsor: teks alternatif gambar', t: 'text', max: 200 },
+      { k: 'link_url', label: 'Sponsor: tautan tujuan (https://)', t: 'text', max: 300 },
+      { k: 'network_name', label: 'Skrip: nama jaringan iklan', t: 'text', max: 80, help: 'Ditampilkan di Kebijakan Privasi.' },
+      { k: 'network_privacy_url', label: 'Skrip: URL kebijakan privasi jaringan', t: 'text', max: 300 },
+      { k: 'script_src', label: 'Skrip: URL skrip (https://)', t: 'text', max: 300, help: 'Hostnya harus ada di "Host skrip iklan yang diizinkan" (Website).' },
+      { k: 'global_name', label: 'Skrip: nama variabel global (opsional)', t: 'text', max: 40, help: 'Mis. atOptions. Disetel sebelum skrip dimuat.' },
+      { k: 'global_json', label: 'Skrip: isi variabel global (JSON objek)', t: 'json', max: 1500 }] },
 ];
 export const ENT: Record<string, Entity> = Object.fromEntries(ENTITIES.map(e => [e.key, e]));
 
@@ -113,6 +143,12 @@ export const SETTINGS: Field[] = [
   { k: 'footer_tagline', label: 'Tagline footer', t: 'text', max: 80 },
   { k: 'contact_email', label: 'Email kontak (kosong = disembunyikan)', t: 'text', max: 200 }, { k: 'contact_note', label: 'Catatan kontak', t: 'textarea', max: 300 },
   { k: 'contact_whatsapp', label: 'WhatsApp (mis. +62 831 8027 0019)', t: 'text', max: 24 }, { k: 'contact_telegram', label: 'Telegram (mis. @rutusdev)', t: 'text', max: 40 }, { k: 'contact_instagram', label: 'Instagram (mis. @rutusdev)', t: 'text', max: 40 },
+  // --- Iklan (lihat docs/ADSENSE.md). Saklar utama default "mati" sampai AdSense menyetujui situs. ---
+  { k: 'adsense_client', label: 'ID penerbit AdSense (pub-… atau ca-pub-…)', t: 'text', max: 40, help: 'Mengisi ini memasang meta google-adsense-account di semua halaman dan baris Google di /ads.txt (untuk verifikasi situs) — iklan belum tayang.' },
+  { k: 'ads_enabled', label: 'Iklan: saklar utama', t: 'enum', opts: ['mati', 'aktif'], help: 'Aktifkan hanya setelah situs disetujui AdSense dan slot dibuat di menu Slot iklan.' },
+  { k: 'ads_consent', label: 'Iklan: mode persetujuan', t: 'enum', opts: ['sendiri', 'otomatis', 'google'], help: 'sendiri = spanduk persetujuan situs ini untuk semua pengunjung. otomatis = pengunjung EEA/Inggris/Swiss memakai pesan privasi Google (aktifkan di AdSense → Privasi & pesan), pengunjung lain memakai spanduk situs ini. google = AdSense dimuat langsung dan persetujuan ditangani Google; jalur lain tetap menunggu persetujuan.' },
+  { k: 'ads_script_hosts', label: 'Host skrip iklan yang diizinkan (jalur "script")', t: 'text', max: 400, help: 'Pisahkan dengan koma, tanpa https://, mis. www.highperformanceformat.com, pl123.example.net. Kosong = jalur script tidak tayang.' },
+  { k: 'ads_txt_extra', label: 'ads.txt: baris tambahan', t: 'textarea', max: 3000, help: 'Satu baris per penjual resmi: domain, ID akun, DIRECT atau RESELLER[, ID sertifikasi]. Baris Google dibuat otomatis dari ID penerbit.' },
   { k: 'social_youtube', label: 'URL YouTube', t: 'text', max: 200 }, { k: 'social_github', label: 'URL GitHub', t: 'text', max: 200 }, { k: 'social_x', label: 'URL X', t: 'text', max: 200 },
 ];
-export const EVENT_NAMES = ['app_card_view', 'app_launch', 'tool_workflow_started', 'tool_workflow_completed', 'document_exported', 'guide_opened', 'article_to_app_click', 'search_submitted', 'search_no_results', 'feedback_submitted'] as const;
+export const EVENT_NAMES = ['app_card_view', 'app_launch', 'tool_workflow_started', 'tool_workflow_completed', 'document_exported', 'guide_opened', 'article_to_app_click', 'search_submitted', 'search_no_results', 'feedback_submitted', 'ad_sponsor_click'] as const;

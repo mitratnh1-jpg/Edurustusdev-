@@ -18,7 +18,7 @@ if ((v.CF_ACCESS_AUD || '').split(',').filter(Boolean).length < 2) warns.push('C
 const d1 = (w.d1_databases || []).find(x => x.binding === 'DB'); if (!d1 || ph(d1.database_id)) errors.push('Binding D1 "DB" belum diisi database_id asli.');
 if (!(w.r2_buckets || []).some(x => x.binding === 'MEDIA')) errors.push('Binding R2 "MEDIA" tidak ada.');
 const rl = (w.ratelimits || []).map(x => x.name); for (const n of ['RATE_LIMITER_PUBLIC', 'RATE_LIMITER_ADMIN', 'RATE_LIMITER_UPLOAD', 'RATE_LIMITER_EVENT', 'RATE_LIMITER_CONTACT']) if (!rl.includes(n)) errors.push(`ratelimits "${n}" tidak ada.`);
-const wf = w.assets?.run_worker_first || []; for (const p of ['/admin/*', '/api/*', '/media/*', '/sitemap.xml', '/robots.txt', '/contact/*', '/favicon.ico']) if (!wf.includes(p)) errors.push(`assets.run_worker_first harus memuat ${p}.`);
+const wf = w.assets?.run_worker_first || []; for (const p of ['/admin/*', '/api/*', '/media/*', '/sitemap.xml', '/robots.txt', '/contact/*', '/favicon.ico', '/ads.txt', '/terms/*', '/editorial/*']) if (!wf.includes(p)) errors.push(`assets.run_worker_first harus memuat ${p}.`);
 if (!v.TURNSTILE_SITE_KEY) warns.push('TURNSTILE_SITE_KEY kosong: formulir kontak dimatikan di produksi (fail-closed). Isi site key dan `wrangler secret put TURNSTILE_SECRET`.');
 if (v.CSP_REPORT_ONLY === '1') warns.push('CSP_REPORT_ONLY masih "1" (hanya melapor).');
 if (existsSync(join(root, 'web/public/admin'))) errors.push('web/public/admin ada: akan menimpa panel admin hasil build.');

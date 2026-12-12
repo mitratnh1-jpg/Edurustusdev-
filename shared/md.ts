@@ -11,7 +11,7 @@ const IMG_KEY_RE = /^\/?(media\/(?:articles|apps|guides|resources|general)\/[a-z
 const IMG_LINE = /^!\[([^\]]*)\]\(\s*(\S+?)(?:\s+"([^"]*)")?\s*\)\s*$/;
 
 export type MdHeading = { level: 2 | 3 | 4; text: string; id: string };
-export type MdResult = { html: string; headings: MdHeading[]; words: number };
+export type MdResult = { html: string; headings: MdHeading[]; words: number; blocks: string[] /* blok tingkat atas, dipakai untuk menyisipkan slot iklan */ };
 
 const stripInline = (t: string) => t.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim();
 export const wordCount = (src: string | null | undefined): number =>
@@ -21,7 +21,7 @@ const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').
 
 export function renderMd(src: string | null | undefined): MdResult {
   const out: string[] = [], headings: MdHeading[] = [], used = new Set<string>();
-  if (!src) return { html: '', headings, words: 0 };
+  if (!src) return { html: '', headings, words: 0, blocks: [] };
   const inline = (t: string) => esc(t)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -61,7 +61,7 @@ export function renderMd(src: string | null | undefined): MdResult {
   }
   if (code) out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
   all();
-  return { html: out.join('\n'), headings, words: wordCount(src) };
+  return { html: out.join('\n'), headings, words: wordCount(src), blocks: out };
 }
 export const plain = (s: string | null | undefined, n = 160): string => {
   const t = String(s ?? '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*`>_|-]+/g, ' ').replace(/\s+/g, ' ').trim();

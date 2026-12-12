@@ -3,11 +3,13 @@ import { type Env, json, originOf, clientIp, nowIso } from './util';
 import { authenticate, handleAdmin } from './admin';
 import { renderPublic, bump } from './public';
 import { serveMedia } from './media';
-import { robots, sitemap } from './seo';
+import { robots, sitemap, adsTxtRoute } from './seo';
 import { secure } from './security';
 import { handleContact } from './contact';
 import { EVENT_NAMES } from '../shared/entities';
 
+// Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
+const EEA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
 async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
   const p = url.pathname, m = req.method;
 
@@ -26,6 +28,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     if (!(EVENT_NAMES as readonly string[]).includes(name) || !/^[a-z0-9-]{0,80}$/.test(ref)) return json({ error: 'invalid' }, 400);
     ctx.waitUntil(bump(env, name, ref)); return new Response(null, { status: 204 });
   }
+  if (p === '/api/public/region' && m === 'GET') { // hanya menentukan jalur persetujuan iklan; negara tidak disimpan. Tidak diketahui → false (gerbang situs, lebih ketat)
+    const c = String((req as Request & { cf?: { country?: string } }).cf?.country || '').toUpperCase();
+    return json({ eea: EEA.has(c) }, 200, { 'Cache-Control': 'private, no-store' });
+  }
   if (p === '/api/public/contact') return handleContact(req, env, ctx);
   if (p.startsWith('/api/')) return json({ error: 'notfound' }, 404);
 
@@ -33,6 +39,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p === '/favicon.ico') return Response.redirect(originOf(env, req) + '/icon-192.png', 301); // crawler & peramban lama selalu meminta jalur ini
   if (p === '/robots.txt') return robots(env, req);
   if (p === '/sitemap.xml') return sitemap(env, req);
+  if (p === '/ads.txt') return adsTxtRoute(env, req);
 
   if (p === '/admin' ) return Response.redirect(originOf(env, req) + '/admin/', 301);
   if (p.startsWith('/admin/')) { // pertahanan berlapis: Access di edge, JWT diverifikasi lagi di sini sebelum aset admin dikirim
@@ -54,8 +61,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
-    try { return secure(await route(req, env, ctx, url), env.CSP_REPORT_ONLY === '1', url.pathname); }
-    catch (e) { console.error('fatal', e instanceof Error ? e.stack : e); return secure(new Response('Terjadi kesalahan server.', { status: 500 }), false, url.pathname); }
+    try { return await secure(await route(req, env, ctx, url), env.CSP_REPORT_ONLY === '1', url.pathname); }
+    catch (e) { console.error('fatal', e instanceof Error ? e.stack : e); return await secure(new Response('Terjadi kesalahan server.', { status: 500 }), false, url.pathname); }
   },
   // Cron: terbitkan konten "scheduled" yang waktunya tiba, lalu buang cache.
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

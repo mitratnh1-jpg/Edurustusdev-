@@ -17,7 +17,7 @@ const warm = (k: string) => { if (k === 'media') void loaders.media(); else if (
 
 const GROUPS: [string, string[]][] = [
   ['Ikhtisar', ['dashboard']], ['Konten', ['articles', 'categories', 'tags']], ['Aplikasi', ['applications', 'application_categories']],
-  ['Pembelajaran', ['guides', 'learning_resources']], ['Studio', ['prompt_studio', 'prompts', 'media']], ['Situs', ['settings', 'analytics']], ['Sistem', ['contact_messages', 'activity', 'admin_users']],
+  ['Pembelajaran', ['guides', 'learning_resources']], ['Studio', ['prompt_studio', 'prompts', 'media']], ['Situs', ['settings', 'analytics']], ['Monetisasi', ['ad_units']], ['Sistem', ['contact_messages', 'activity', 'admin_users']],
 ];
 const LABEL: Record<string, string> = { dashboard: 'Dashboard', prompt_studio: 'Prompt Studio', media: 'Media Library', settings: 'Website', analytics: 'Analytics', activity: 'Log aktivitas' };
 

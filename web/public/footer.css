@@ -32,3 +32,18 @@ body{padding-bottom:0}
 .ft-mail small{font:500 .7rem/1.2 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#7F8AA8}
 .ft-mail b{font:500 1rem/1.5 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;overflow-wrap:anywhere}
 @media(min-width:901px){.ft-contact{margin-top:3rem}}
+/* ---- Iklan (lihat worker/ads.ts, public/ads.js, docs/ADSENSE.md) ---- */
+.ad-sq{--ad-h:280px}.ad-wide{--ad-h:100px}.ad-tall{--ad-h:600px}
+.adslot{clear:both;margin:1.75rem auto;max-width:100%}
+.adslot[data-ad="adsense"]:not(.on),.adslot[data-ad="script"]:not(.on){height:0;min-height:0;margin:0;overflow:hidden;visibility:hidden}
+.adlbl{display:block;margin:0 0 .4rem;font:600 .68rem/1 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:#4A5578}
+.adbox{display:block;min-height:var(--ad-h);text-align:center;overflow:hidden}
+.adsbygoogle{display:block}
+.adlink{display:block;text-align:center}.adlink img{max-width:100%;height:auto;border-radius:12px}
+.posts-grid>.adslot,.tiles>.adslot{grid-column:1/-1;width:100%}
+.ft nav .ft-linkbtn{background:none;border:0;padding:.5rem 0;margin:0;font:inherit;font-size:1rem;color:#E6EBF8;text-align:left;cursor:pointer;width:fit-content;border-bottom:1px solid transparent}
+.ft nav .ft-linkbtn:hover{color:#FFD84D;border-color:#FFC400}
+.adbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:90;max-width:640px;margin:0 auto;background:#fff;color:#0A1F5C;border:1px solid #DCE3F5;border-radius:16px;box-shadow:0 14px 34px rgba(10,31,92,.22);padding:1rem 1.1rem}
+.adbar b{display:block;margin-bottom:.3rem}.adbar p{margin:0 0 .8rem;font-size:.9rem;line-height:1.5;color:#4A5578}.adbar .row{display:flex;gap:.5rem;flex-wrap:wrap}
+@media(max-width:900px){.adbar{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media print{.adslot,.adbar,.ft-linkbtn{display:none!important}}
