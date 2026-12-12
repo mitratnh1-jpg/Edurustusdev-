@@ -4,7 +4,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init','0002_seed_awal','0006_kontak','0009_iklan']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`,'utf8'));
+for (const f of ['0001_init','0002_seed_awal','0006_kontak','0009_iklan','0010_traffic','0011_istilah_murid']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`,'utf8'));
 db.exec('PRAGMA foreign_keys=ON');
 // D1 tiruan
 const stmt = (sql, args=[]) => ({ sql, args,
@@ -84,6 +84,11 @@ r = await call('/api/admin/media/'+(await (await call('/api/admin/media')).json(
 r = await call('/api/public/event',{method:'POST',headers:{'Origin':'http://localhost:8787'},body:JSON.stringify({name:'app_launch',ref:'quiz-studio'})}); ok(r.status===204,'event agregat');
 r = await call('/api/public/event',{method:'POST',headers:{'Origin':'http://localhost:8787'},body:JSON.stringify({name:'hack',ref:'x'})}); ok(r.status===400,'event di luar allowlist ditolak');
 r = await call('/api/admin/analytics'); j=await r.json(); ok(j.totals.some(x=>x.name==='app_launch'),'analytics membaca event');
+const visit = (body, ua='Mozilla/5.0') => w.fetch(Object.assign(new Request('http://localhost:8787/api/public/visit',{method:'POST',headers:{'Origin':'http://localhost:8787','User-Agent':ua},body:JSON.stringify(body)}),{cf:{country:'ID',region:'East Java',city:'Surabaya'}}), env, ctx);
+r = await visit({p:'/',r:'www.google.co.id'}); ok(r.status===204,'kunjungan dicatat');
+await visit({p:'/apps/',i:true}); await visit({p:'/',r:''}, 'Googlebot/2.1');
+r = await visit({p:'/admin/'}); ok(r.status===400,'path admin tidak dihitung');
+r = await call('/api/admin/traffic?days=7'); j=await r.json(); ok(j.total.views===2 && j.total.visits===1 && j.sources[0].source==='Google' && j.cities[0].city==='Surabaya' && j.series.length===7,'laporan traffic: sumber, lokasi, bot diabaikan');
 r = await post('/api/admin/settings',{footer_tagline:'lebih mudah.'},'PUT'); ok(r.status===200,'simpan settings');
 r = await call('/'); t=await r.text(); ok(t.includes('lebih mudah.'),'settings tampil di beranda');
 r = await post('/api/admin/settings',{contact_email:'bukan-email'},'PUT'); ok(r.status===400,'email kontak invalid ditolak');

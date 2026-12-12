@@ -86,6 +86,6 @@ ${ch.length ? `<div class="ft-contact"><ul class="ft-ic" aria-label="Media sosia
 <div class="ft-bar"><span>© ${new Date().getUTCFullYear()} Rutusdev Edu</span><span>Aplikasi dan solusi digital untuk guru Indonesia</span></div>
 </div><div class="ft-mark" aria-hidden="true">rutusdev</div></footer>
 <nav class="pill" aria-label="Navigasi cepat">${nav('home', '/', 'Beranda')}${nav('learn', '/learn/', 'Belajar')}<a class="pill-cta" href="/apps/"${p.active === 'apps' ? ' aria-current="page"' : ''}>Coba gratis <span aria-hidden="true">→</span></a>${nav('articles', '/articles/', 'Artikel')}${nav('about', '/about/', 'Tentang')}</nav>
-<script src="/edu.js" defer${nn}></script>${(p.scripts || []).map(x => `<script src="${esc(x)}" defer${nn}></script>`).join('')}${p.adsJs ? `<script src="/ads.js?v=1" defer${nn}></script>` : ''}${env.CF_BEACON_TOKEN ? `<script defer${nn} src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${esc(env.CF_BEACON_TOKEN)}"}'></script>` : ''}
+<script src="/visit.js" defer${nn}></script><script src="/edu.js" defer${nn}></script>${(p.scripts || []).map(x => `<script src="${esc(x)}" defer${nn}></script>`).join('')}${p.adsJs ? `<script src="/ads.js?v=1" defer${nn}></script>` : ''}${env.CF_BEACON_TOKEN ? `<script defer${nn} src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${esc(env.CF_BEACON_TOKEN)}"}'></script>` : ''}
 </body></html>`;
 }

@@ -1,7 +1,7 @@
 # Operasional & daftar uji sebelum rilis
 
 ## Keputusan default MVP (dari dokumen rancangan)
-Admin utama + editor terbatas; aplikasi tanpa akun siswa (data di peramban); konten Bahasa Indonesia; tanpa paywall; gambar publik via R2 lewat Worker (Cloudflare Images belakangan); satu Worker + custom domain.
+Admin utama + editor terbatas; aplikasi tanpa akun murid (data di peramban); konten Bahasa Indonesia; tanpa paywall; gambar publik via R2 lewat Worker (Cloudflare Images belakangan); satu Worker + custom domain.
 
 ## Peran
 - **admin**: semua, termasuk menerbitkan/menjadwalkan/mengarsipkan, menghapus, pengaturan, pengguna, log.

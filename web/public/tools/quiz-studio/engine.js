@@ -236,7 +236,7 @@
           box.append(el('p', {}, el('b', {}, (i + 1) + '. '), q.prompt, el('br'), el('span', { class: g.correct ? 'qs-ok' : 'qs-bad' }, g.correct ? 'Benar. ' : 'Belum tepat. Kunci: ' + key + '. '), exp || ''));
         }); rootEl.append(box);
       }
-      var fname = (rep.quiz_title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + (rep.student.name || 'siswa').toLowerCase().replace(/[^a-z0-9]+/g, '-'), text = QS.reportText(rep), json = JSON.stringify(rep, null, 2);
+      var fname = (rep.quiz_title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + (rep.student.name || 'murid').toLowerCase().replace(/[^a-z0-9]+/g, '-'), text = QS.reportText(rep), json = JSON.stringify(rep, null, 2);
       var ta = el('textarea', { rows: 6, readonly: 'readonly', 'aria-label': 'Ringkasan laporan untuk disalin' }); ta.value = text;
       var acts = el('div', { class: 'qs-card qs-actions' }, el('h2', {}, 'Kirim laporan ke guru'));
       if (!connected || failure) {

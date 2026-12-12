@@ -1,19 +1,20 @@
 import { Suspense, lazy, startTransition, useCallback, useEffect, useState, useTransition } from 'react';
 import { api, errMsg, setOnExpire, signOut, type Me, type Meta, type Row } from './api';
 import { SkelPage } from './Skel';
+import { Icon, TAB_ICON } from './icons';
 
 // Tiap halaman admin dimuat malas (potongan kode terpisah) dan diunduh lebih awal saat menu disinggahi.
 const loaders = {
-  crud: () => import('./Crud'), media: () => import('./Media'), prompt: () => import('./PromptStudio'), views: () => import('./Views'),
+  crud: () => import('./Crud'), media: () => import('./Media'), prompt: () => import('./PromptStudio'), views: () => import('./Views'), dashboard: () => import('./Dashboard'),
 };
 const Crud = lazy(loaders.crud);
 const Media = lazy(loaders.media);
 const PromptStudio = lazy(loaders.prompt);
-const Dashboard = lazy(() => loaders.views().then(m => ({ default: m.Dashboard })));
+const Dashboard = lazy(() => loaders.dashboard().then(m => ({ default: m.Dashboard })));
 const Activity = lazy(() => loaders.views().then(m => ({ default: m.Activity })));
 const Analytics = lazy(() => loaders.views().then(m => ({ default: m.Analytics })));
 const Settings = lazy(() => loaders.views().then(m => ({ default: m.Settings })));
-const warm = (k: string) => { if (k === 'media') void loaders.media(); else if (k === 'prompt_studio') void loaders.prompt(); else if (['dashboard', 'settings', 'analytics', 'activity'].includes(k)) void loaders.views(); else void loaders.crud(); };
+const warm = (k: string) => { if (k === 'media') void loaders.media(); else if (k === 'prompt_studio') void loaders.prompt(); else if (k === 'dashboard') void loaders.dashboard(); else if (['settings', 'analytics', 'activity'].includes(k)) void loaders.views(); else void loaders.crud(); };
 
 const GROUPS: [string, string[]][] = [
   ['Ikhtisar', ['dashboard']], ['Konten', ['articles', 'categories', 'tags']], ['Aplikasi', ['applications', 'application_categories']],
@@ -31,14 +32,29 @@ export default function App() {
   const ent = meta.entities.find(e => e.key === tab);
   const label = (k: string) => LABEL[k] || meta.entities.find(e => e.key === k)?.plural || k;
   const ok = (k: string) => LABEL[k] ? (['settings', 'analytics', 'activity'].includes(k) ? me.role === 'admin' || k === 'analytics' : true) : !!meta.entities.find(e => e.key === k);
-  const menu = GROUPS.map(([g, ks]) => { const items = ks.filter(ok); return items.length ? <div key={g} className="ng"><div className="cap">{g}</div>{items.map(k => <button key={k} className={'ni' + (k === tab ? ' on' : '')} aria-current={k === tab ? 'page' : undefined} onClick={() => go(k)} onMouseEnter={() => warm(k)} onFocus={() => warm(k)} onTouchStart={() => warm(k)}>{label(k)}</button>)}</div> : null; });
+  const menu = GROUPS.map(([g, ks]) => { const items = ks.filter(ok); return items.length ? <div key={g} className="ng"><div className="cap">{g}</div>{items.map(k => <button key={k} className={'ni' + (k === tab ? ' on' : '')} aria-current={k === tab ? 'page' : undefined} onClick={() => go(k)} onMouseEnter={() => warm(k)} onFocus={() => warm(k)} onTouchStart={() => warm(k)}><Icon n={TAB_ICON[k] || 'doc'} /><span>{label(k)}</span></button>)}</div> : null; });
+  const initials = me.email.slice(0, 2).toUpperCase();
   return (<div id="app">
-    <header className="top"><button className="btn menu" onClick={() => setDrawer(!drawer)} aria-label="Menu" aria-expanded={drawer}>☰</button><b className="brand">Rutusdev Edu <span>CMS</span></b>
-      <div className="tr"><a href="/" target="_blank" rel="noopener noreferrer" className="btn">Lihat situs ↗</a><span className="who">{me.email} · {me.role}</span><button className="btn" onClick={signOut}>Keluar</button></div></header>
-    <div className="body"><aside className={'side' + (drawer ? ' open' : '')}><nav aria-label="Menu admin">{menu}</nav></aside>
+    <header className="top">
+      <div className="tl">
+        <button className="ib menu" onClick={() => setDrawer(!drawer)} aria-label="Menu" aria-expanded={drawer}><Icon n={drawer ? 'x' : 'menu'} s={20} /></button>
+        <div className="brand"><img src="/logo-mark.svg" alt="" width="24" height="24" /><b>Rutusdev Edu</b></div>
+        <span className="sub">Dashboard Administrator</span>
+      </div>
+      <div className="tr">
+        <a className="soft" href="/" target="_blank" rel="noopener noreferrer" aria-label="Lihat situs"><span>Lihat situs</span><Icon n="ext" s={14} /></a>
+        <div className="who"><span className="av">{initials}</span><div><b>{me.email}</b><small><Icon n="shield" s={12} />{me.role}</small></div></div>
+        <button className="ib out" onClick={signOut} title="Keluar dari akun" aria-label="Keluar"><Icon n="out" s={18} /></button>
+      </div>
+    </header>
+    <div className="body">
+      <aside className="side"><nav aria-label="Menu admin">{menu}</nav><div className="sfoot"><b>Rutusdev Edu Admin</b><span>Konten, aplikasi, dan traffic dalam satu panel.</span></div></aside>
+      {drawer && <div className="drawer"><div className="shade" onClick={() => setDrawer(false)} /><div className="dsheet"><nav aria-label="Menu admin">{menu}</nav><button className="btn wide" onClick={signOut}>Keluar akun</button></div></div>}
       <main><div className={'wrap' + (pending ? ' is-pending' : '')} aria-busy={pending}><Suspense fallback={<SkelPage />}>
         {tab === 'dashboard' ? <Dashboard meta={meta} go={go} /> : tab === 'media' ? <Media /> : tab === 'settings' && me.role === 'admin' ? <Settings meta={meta} /> : tab === 'analytics' ? <Analytics /> : tab === 'activity' && me.role === 'admin' ? <Activity />
           : tab === 'prompt_studio' ? <PromptStudio meta={meta} onOpen={(e, fill) => { setPrefill(fill); go(e); }} />
           : ent ? <Crud key={ent.key} ent={ent} meta={meta} me={me} prefill={prefill} clearPrefill={() => setPrefill(null)} /> : <p className="empty">Halaman tidak tersedia untuk peran Anda.</p>}
-      </Suspense></div></main></div></div>);
+      </Suspense></div></main>
+    </div>
+  </div>);
 }

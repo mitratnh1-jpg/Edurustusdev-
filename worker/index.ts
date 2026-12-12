@@ -6,6 +6,7 @@ import { serveMedia } from './media';
 import { robots, sitemap, adsTxtRoute } from './seo';
 import { secure } from './security';
 import { handleContact } from './contact';
+import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
 
 // Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
@@ -28,6 +29,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     if (!(EVENT_NAMES as readonly string[]).includes(name) || !/^[a-z0-9-]{0,80}$/.test(ref)) return json({ error: 'invalid' }, 400);
     ctx.waitUntil(bump(env, name, ref)); return new Response(null, { status: 204 });
   }
+  if (p === '/api/public/visit' && m === 'POST') return handleVisit(req, env, ctx);
   if (p === '/api/public/region' && m === 'GET') { // hanya menentukan jalur persetujuan iklan; negara tidak disimpan. Tidak diketahui → false (gerbang situs, lebih ketat)
     const c = String((req as Request & { cf?: { country?: string } }).cf?.country || '').toUpperCase();
     return json({ eea: EEA.has(c) }, 200, { 'Cache-Control': 'private, no-store' });
@@ -79,6 +81,7 @@ export default {
     // retensi pesan kontak: 365 hari (data pribadi tidak disimpan selamanya)
     await env.DB.prepare('DELETE FROM contact_messages WHERE created_at < ?').bind(new Date(Date.now() - 365 * 864e5).toISOString()).run();
     // retensi analitik: 400 hari
+    await env.DB.prepare('DELETE FROM visit_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run().catch(() => undefined);
     await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();
   },
 };

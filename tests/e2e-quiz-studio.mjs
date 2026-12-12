@@ -29,7 +29,7 @@ ok(await page.locator('.qcard').count() === 3, 'soal masuk ke editor manual');
 await page.fill('input[maxlength="120"] >> nth=0', 'Kuis Uji'); // judul
 await page.waitForTimeout(600); ok((await page.textContent('#savestate')).includes('Tersimpan'), 'status simpan lokal terlihat');
 // pratinjau
-await page.click('text=Coba kuis (pratinjau)'); await page.waitForSelector('#out #qs-name'); await page.fill('#qs-name', 'Siswa Uji'); await page.fill('#qs-class', 'XI A'); await page.click('text=Mulai mengerjakan');
+await page.click('text=Coba kuis (pratinjau)'); await page.waitForSelector('#out #qs-name'); await page.fill('#qs-name', 'Murid Uji'); await page.fill('#qs-class', 'XI A'); await page.click('text=Mulai mengerjakan');
 await page.click('#out .qs-opt >> nth=1'); await page.click('#out >> text=Berikutnya'); await page.click('#out .qs-opt >> nth=0'); await page.click('#out >> text=Berikutnya'); await page.fill('#out input[type=text]', 'paris'); await page.click('#out >> text=Kumpulkan >> nth=0'); await page.click('#out >> text=Ya, kumpulkan');
 await page.waitForSelector('#out >> text=Ringkasan aktivitas browser'); ok((await page.textContent('#out')).includes('Pratinjau'), 'pratinjau: hasil + laporan aktivitas');
 // ekspor Basic

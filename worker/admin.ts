@@ -6,6 +6,7 @@ import { SLUG_RE, MEDIA_KEY_RE } from '../shared/md';
 import { uploadMedia, mediaInUse } from './media';
 import { purge } from './cache';
 import { adUnitCheck, checkAdSetting } from './ads';
+import { trafficReport } from './traffic';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
@@ -108,6 +109,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     const act = await env.DB.prepare('SELECT actor_email, action, entity_type, entity_id, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 8').all<Row>();
     return json({ counts: out, media: media?.n ?? 0, activity: act.results || [] });
   }
+  if (a === 'traffic') return json(await trafficReport(env, [7, 30, 90].includes(Number(q.get('days'))) ? Number(q.get('days')) : 30));
   if (a === 'analytics') {
     const days = Math.min(90, Math.max(1, Number(q.get('days')) || 30)), since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
     const t = await env.DB.prepare('SELECT name, SUM(n) AS n FROM event_counts WHERE day >= ? GROUP BY name ORDER BY n DESC').bind(since).all<Row>();

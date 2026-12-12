@@ -3,16 +3,6 @@ import { api, errMsg, type Meta, type Row, type Page } from './api';
 import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
 
-const ST = ['draft', 'review', 'scheduled', 'published', 'archived'];
-export function Dashboard({ meta, go }: { meta: Meta; go: (k: string) => void }) {
-  const d = useLoad<Row>(() => api('dashboard'), []);
-  if (d.err) return <p className="err">{d.err}</p>; if (!d.data) return <><div className="bar"><h1>Ringkasan</h1></div><SkelStats n={7} /></>;
-  const { counts, media, activity } = d.data;
-  return (<><div className="bar"><h1>Ringkasan</h1></div>
-    <div className="stats">{meta.entities.filter(e => e.content).map(e => <button key={e.key} className="stat" onClick={() => go(e.key)}><b>{e.plural}</b>{ST.map(s => <span key={s}><i className={'st st-' + s}>{s}</i> {counts[e.key]?.[s] || 0}</span>)}</button>)}
-      <button className="stat" onClick={() => go('media')}><b>Media</b><span>{media} berkas</span></button></div>
-    <h2>Aktivitas terbaru</h2>{!activity.length ? <p className="empty">Belum ada aktivitas.</p> : <ul className="log">{activity.map((a: Row, i: number) => <li key={i}><b>{a.actor_email}</b> {a.action} {a.entity_type} <span className="dim">{fmt(a.created_at)}</span></li>)}</ul>}</>);
-}
 export function Activity() {
   const [page, setPage] = useState(1); const d = useLoad<Page>(() => api(`activity?page=${page}`), [page]);
   return (<><div className="bar"><h1>Log aktivitas</h1></div>{d.err && <p className="err">{d.err}</p>}
@@ -23,7 +13,7 @@ export function Activity() {
 export function Analytics() {
   const [days, setDays] = useState(30); const d = useLoad<Row>(() => api(`analytics?days=${days}`), [days]);
   return (<><div className="bar"><h1>Analitik produk</h1><select value={days} onChange={e => setDays(Number(e.target.value))} aria-label="Rentang"><option value={7}>7 hari</option><option value={30}>30 hari</option><option value={90}>90 hari</option></select></div>
-    <p className="dim">Hitungan agregat tanpa identitas. Lalu lintas halaman ada di Cloudflare Web Analytics. Isi dokumen, jawaban siswa, dan prompt tidak pernah dicatat.</p>{d.err && <p className="err">{d.err}</p>}
+    <p className="dim">Hitungan agregat tanpa identitas. Traffic dan lokasi pengunjung ada di Dashboard. Isi dokumen, jawaban murid, dan prompt tidak pernah dicatat.</p>{d.err && <p className="err">{d.err}</p>}
     {!d.data && !d.err && <SkelTable cols={2} rows={6} />}
     {d.data && (!d.data.totals.length ? <p className="empty">Belum ada peristiwa.</p> : <><div className="tbl"><table><thead><tr><th>Peristiwa</th><th>Jumlah</th></tr></thead><tbody>{d.data.totals.map((r: Row) => <tr key={r.name}><td>{r.name}</td><td>{r.n}</td></tr>)}</tbody></table></div>
       <h2>Per aplikasi/panduan</h2><div className="tbl"><table><thead><tr><th>Peristiwa</th><th>Rujukan</th><th>Jumlah</th></tr></thead><tbody>{d.data.byRef.map((r: Row, i: number) => <tr key={i}><td>{r.name}</td><td>{r.ref}</td><td>{r.n}</td></tr>)}</tbody></table></div></>)}</>);
