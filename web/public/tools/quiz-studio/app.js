@@ -28,10 +28,27 @@
   function msg(text, cls) { return h('p', { class: cls || 'muted', 'aria-live': 'polite' }, text); }
   function setQuiz(x) { qz = x; imp = null; drawAll(); persist(); }
 
+  // ---------- Video soal (YouTube / TikTok / Instagram) ----------
+  function videoEditor(qq, changed) {
+    var box = h('div', { class: 'qs-imged qs-vided' }), note = h('small', { class: 'muted', 'aria-live': 'polite' });
+    function paint() {
+      box.textContent = ''; var v = qq.video, link = h('input', { type: 'url', inputmode: 'url', maxlength: 500, placeholder: 'Tempel tautan YouTube, TikTok, atau Instagram', 'aria-label': 'Tautan video' });
+      if (v) {
+        var cap = h('input', { type: 'text', maxlength: 200, placeholder: 'Keterangan video (opsional)', 'aria-label': 'Keterangan video' }); cap.value = v.caption || ''; cap.addEventListener('input', function () { v.caption = cap.value; changed(); });
+        box.append(h('p', { class: 'qs-vinfo' }, h('b', {}, QS.VIDEO_PROVIDERS[v.provider]), ' · ' + (v.kind ? v.kind + '/' : '') + v.id + (v.start ? ' · mulai detik ke-' + v.start : '')), cap, h('div', { class: 'acts' }, K.btn('Hapus video', function () { delete qq.video; changed(); paint(); })));
+      }
+      box.append(h('div', { class: 'acts' }, link, K.btn(v ? 'Ganti video' : 'Pasang video', function () {
+        var r = QS.videoParse(link.value); if (!r.ok) { note.textContent = r.msg; return; }
+        r.video.caption = v ? v.caption : ''; qq.video = r.video; note.textContent = ''; changed(); paint();
+      })), note, h('small', { class: 'muted' }, 'Video diputar di dalam kuis dan terkunci di sana (tanpa tombol keluar ke aplikasi lain). Murid perlu internet dan membuka kuis lewat tautan https. Bagian Instagram hanya untuk postingan publik.'));
+    }
+    paint(); var d = h('details', {}, h('summary', {}, qq.video ? 'Video (terpasang)' : 'Tambah video'), box); d.open = !!qq.video; return d;
+  }
+
   // ---------- Tab: Manual ----------
   function card(qq, i) {
     function changed() { persist(); drawStatus(); }
-    var body = [field('Pertanyaan', inp(qq, 'prompt', { rows: 2, max: 2000 })), window.QSImages.editor(qq, K, qz, changed)];
+    var body = [field('Pertanyaan', inp(qq, 'prompt', { rows: 2, max: 2000 })), window.QSImages.editor(qq, K, qz, changed), videoEditor(qq, changed)];
     if (qq.type === 'multiple_choice') {
       qq.options.forEach(function (o, k) {
         var t = h('input', { type: 'text', maxlength: 500, 'aria-label': 'Pilihan ' + o.id, placeholder: 'Pilihan ' + o.id }); t.value = o.text; t.addEventListener('input', function () { o.text = t.value; persist(); });
@@ -111,12 +128,13 @@
       h('p', { class: 'privacy' }, 'Exam Guard hanya mendeteksi dan mencatat: perpindahan halaman, kehilangan fokus, keluar layar penuh. Ia tidak mengunci perangkat dan tidak dapat mencegah aplikasi lain, split-screen, atau perangkat kedua. Satu kejadian bukan bukti kecurangan. Untuk ujian berisiko tinggi gunakan perangkat terkelola/kiosk.'));
     return h('details', { class: 'qs-set' }, h('summary', {}, 'Pengaturan pengerjaan, identitas, dan Exam Guard'), h('div', { class: 'acts' }, chk(idn, 'ask_class', 'Minta kelas'), chk(idn, 'ask_number', 'Minta nomor absen (opsional bagi murid)')), h('div', { class: 'acts' }, chk(rep, 'include_answers', 'Sertakan jawaban per soal di laporan'), chk(rep, 'include_event_timeline', 'Tampilkan kronologi aktivitas')), guard);
   }
-  function drawStatus() { var el = K.$('#qs-issues'); if (!el) return; var is = QS.issues(qz); el.textContent = ''; var ims = QS.images(qz); if (ims.length) el.append(h('p', { class: 'muted' }, ims.length + ' gambar, ' + (QS.imageTotal(qz) / 1048576).toFixed(1) + ' MB lokal.' + (ims.some(function (i) { return !/^data:/.test(i.src); }) ? ' Murid perlu internet untuk gambar dari tautan.' : ''))); if (!is.length) { el.append(h('p', { class: 'ok' }, 'Kuis siap diterbitkan: ' + qz.questions.length + ' soal.')); return; } el.append(h('p', { class: 'bad' }, is.length + ' hal perlu diperbaiki sebelum diterbitkan:'), h('ul', {}, is.slice(0, 8).map(function (i) { return h('li', {}, i.msg); }))); }
+  function drawStatus() { var el = K.$('#qs-issues'); if (!el) return; var is = QS.issues(qz); el.textContent = ''; var ims = QS.images(qz); var nvid = QS.videos(qz).length; if (nvid) el.append(h('p', { class: 'muted' }, nvid + ' soal berisi video. Murid perlu internet dan membuka kuis lewat tautan https.')); if (ims.length) el.append(h('p', { class: 'muted' }, ims.length + ' gambar, ' + (QS.imageTotal(qz) / 1048576).toFixed(1) + ' MB lokal.' + (ims.some(function (i) { return !/^data:/.test(i.src); }) ? ' Murid perlu internet untuk gambar dari tautan.' : ''))); if (!is.length) { el.append(h('p', { class: 'ok' }, 'Kuis siap diterbitkan: ' + qz.questions.length + ' soal.')); return; } el.append(h('p', { class: 'bad' }, is.length + ' hal perlu diperbaiki sebelum diterbitkan:'), h('ul', {}, is.slice(0, 8).map(function (i) { return h('li', {}, i.msg); }))); }
   function ready() { var is = QS.issues(qz); if (window.QSImages.broken(qz)) is.push({ msg: 'Ada gambar yang gagal dimuat.' }); if (is.length) { alert(is[0].msg + (is.length > 1 ? ' (dan ' + (is.length - 1) + ' lainnya)' : '')); return false; } return true; }
 
   function fetchText(u) { if (cache[u]) return Promise.resolve(cache[u]); return fetch(u).then(function (r) { if (!r.ok) throw new Error('Gagal memuat ' + u); return r.text(); }).then(function (t) { cache[u] = t; return t; }); }
   function exportHtml() {
-    if (!ready()) return; var c = qz.quiz.collect, connected = c.mode === 'connected';
+    if (!ready()) return; var c = qz.quiz.collect, connected = c.mode === 'connected', nv = QS.videos(qz).length;
+    if (nv && !confirm('Kuis ini memuat ' + nv + ' video. Video hanya dapat diputar bila kuis dibuka lewat tautan https (mis. tautan Terbitkan atau berkas yang Anda unggah ke hosting), tidak dari berkas HTML yang dibuka langsung di perangkat. Tetap unduh HTML?')) return;
     if (connected) { if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.endpoint)) return alert('URL Web App belum valid. Selesaikan langkah Connected terlebih dahulu.'); if (qz.quiz.registered_hash !== QS.hash(qz)) return alert('Soal berubah sejak terakhir didaftarkan ke Spreadsheet. Tekan "Daftarkan kuis ke Spreadsheet" dahulu.'); }
     Promise.all([fetchText('/tools/quiz-studio/core.js'), fetchText('/tools/quiz-studio/engine.js'), fetchText('/tools/quiz-studio/engine.css')]).then(function (f) {
       var pkg = QS.publicPackage(qz, !connected); if (!connected) pkg.quiz.collect = { mode: 'basic', whatsapp: c.whatsapp, group: c.group, email: c.email };
@@ -130,7 +148,7 @@
   function preview() { if (!ready()) return; out.textContent = ''; var p = QS.publicPackage(qz, true); p.quiz.collect = { mode: 'basic' }; window.QSEngine.run(out, p, { preview: true }); out.scrollIntoView({ behavior: 'smooth' }); K.ev('tool_workflow_completed'); }
   function printView() {
     if (!ready()) return; out.textContent = ''; var o = h('div', {}); o.append(h('h1', {}, qz.quiz.title || 'Lembar Soal'), h('p', { class: 'muted' }, 'Nama: ____________________   Kelas: ______   Tanggal: ____________'));
-    qz.questions.forEach(function (x, i) { o.append(h('p', {}, h('b', {}, (i + 1) + '. '), x.prompt)); if (x.image) o.append(h('img', { src: x.image.src, alt: x.image.caption, style: 'max-width:60%' })); if (x.type === 'multiple_choice') o.append(h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, p.text, p.image ? h('img', { src: p.image.src, alt: p.image.caption, style: 'display:block;max-width:40%' }) : null); }))); else if (x.type === 'true_false') o.append(h('p', {}, '☐ Benar     ☐ Salah')); else o.append(h('p', {}, 'Jawaban: ____________________')); });
+    qz.questions.forEach(function (x, i) { o.append(h('p', {}, h('b', {}, (i + 1) + '. '), x.prompt)); if (x.image) o.append(h('img', { src: x.image.src, alt: x.image.caption, style: 'max-width:60%' })); if (x.video) o.append(h('p', { class: 'muted' }, 'Video (' + QS.VIDEO_PROVIDERS[x.video.provider] + '): ' + QS.videoWatchUrl(x.video) + (x.video.caption ? ' — ' + x.video.caption : ''))); if (x.type === 'multiple_choice') o.append(h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, p.text, p.image ? h('img', { src: p.image.src, alt: p.image.caption, style: 'display:block;max-width:40%' }) : null); }))); else if (x.type === 'true_false') o.append(h('p', {}, '☐ Benar     ☐ Salah')); else o.append(h('p', {}, 'Jawaban: ____________________')); });
     o.append(h('h2', { class: 'pb' }, 'Kunci jawaban'), h('ol', {}, qz.questions.map(function (x) { return h('li', {}, x.type === 'multiple_choice' ? x.answer_key[0] + '. ' + (x.options.filter(function (p) { return p.id === x.answer_key[0]; })[0] || {}).text : x.type === 'true_false' ? (x.answer_key[0] === 'true' ? 'Benar' : 'Salah') : x.answer_key[0], x.explanation ? ' — ' + x.explanation : ''); })));
     out.append(o, h('div', { class: 'acts' }, K.btn('Cetak / simpan PDF', function () { K.ev('document_exported'); window.print(); }, 'btn-sky'), K.btn('Tutup pratinjau', function () { out.textContent = ''; })));
   }

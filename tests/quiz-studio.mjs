@@ -37,6 +37,23 @@ ok(/1\. Apa ibu kota Indonesia\?\nA\. Jakarta/.test(dt) && dt.includes('A & B'),
 const xl = zip({ 'xl/sharedStrings.xml': '<sst><si><t>question</t></si><si><t>option_a</t></si><si><t>option_b</t></si><si><t>answer</t></si><si><t>2+2?</t></si><si><t>3</t></si><si><t>4</t></si></sst>', 'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c></row><row r="2"><c r="A2" t="s"><v>4</v></c><c r="B2" t="s"><v>5</v></c><c r="C2" t="s"><v>6</v></c><c r="D2" t="inlineStr"><is><t>B</t></is></c></row></sheetData></worksheet>' });
 const xr = QS.xlsxToRows(await QS.unzip(xl.buffer.slice(xl.byteOffset, xl.byteOffset + xl.length))); const xq = QS.rowsToQuestions(xr);
 ok(xq.questions.length === 1 && xq.questions[0].answer_key[0] === 'B' && xq.questions[0].options.length === 2, 'XLSX: baris terbaca');
+// ---------- Video soal ----------
+const vp = u => QS.videoParse(u);
+ok(vp('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s').video?.start === 90 && vp('youtu.be/dQw4w9WgXcQ').ok && vp('https://m.youtube.com/shorts/dQw4w9WgXcQ').ok, 'Video: YouTube watch/youtu.be/shorts + waktu mulai');
+ok(vp('https://www.tiktok.com/@guru/video/7234567890123456789').video?.provider === 'tiktok' && !vp('https://vm.tiktok.com/ZMabc/').ok, 'Video: TikTok lengkap diterima, tautan pendek ditolak');
+ok(vp('https://www.instagram.com/reel/C1a2B3c4D5e/?igsh=x').video?.kind === 'reel' && vp('https://www.instagram.com/p/C1a2B3c4D5e/').ok, 'Video: Instagram reel/post');
+ok(!vp('https://evil.com/watch?v=dQw4w9WgXcQ').ok && !vp('https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ').ok && !vp('javascript:alert(1)').ok && !vp('https://www.youtube.com/playlist?list=PL1').ok, 'Video: host lain, subdomain palsu, javascript:, daftar putar ditolak');
+ok(QS.videoInfo({ provider: 'youtube', id: '../../evil' }) === null && QS.videoInfo({ provider: 'youtube', id: 'dQw4w9WgXcQ"onload="x' }) === null, 'Video: ID berbahaya ditolak');
+for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.tiktok.com/@a/video/7234567890123456789', 'https://www.instagram.com/p/C1a2B3c4D5e/']) { const e = QS.videoEmbed(vp(u).video); ok(/^https:\/\/(www\.youtube-nocookie\.com\/embed\/|www\.tiktok\.com\/player\/v1\/|www\.instagram\.com\/p\/)[\w-]+/.test(e) && !e.includes('"') && !e.includes(' '), 'Video: embed hanya host tetap (' + e.slice(8, 30) + ')'); }
+const vq = QS.normalize({ schema_version: 2, quiz: { title: 'V' }, questions: [{ type: 'short_answer', prompt: 'p', answer_key: ['a'], video: { provider: 'youtube', id: 'dQw4w9WgXcQ', start: 9999999, caption: 'x' } }, { type: 'short_answer', prompt: 'q', answer_key: ['a'], video: { provider: 'youtube', id: 'x' } }] });
+ok(vq.quiz.questions[0].video.start === 43200 && vq.quiz.questions[1].video === undefined, 'Video: normalisasi menjepit start dan membuang video tidak valid');
+const noV = { quiz: { duration_seconds: 0, attempt_limit: 1 }, questions: [{ id: 'a', type: 'short_answer', prompt: 'x', options: [], answer_key: ['y'], points: 1 }] };
+ok(QS.hash(noV) === 'o6k0fm', 'Video: hash kuis lama tidak berubah (tidak memaksa daftar ulang Connected)');
+const withV = JSON.parse(JSON.stringify(noV)); withV.questions[0].video = vp('youtu.be/dQw4w9WgXcQ').video; ok(QS.hash(withV) !== QS.hash(noV), 'Video: perubahan video mengubah hash');
+const mv = QS.parseMarkdown('1. Lihat video\nVIDEO: https://youtu.be/dQw4w9WgXcQ?t=5\nANSWER: a\n2. Rusak\nVIDEO: https://evil.com/x\nANSWER: b'); ok(mv.questions[0].video?.start === 5 && !mv.questions[0].review && mv.questions[1].review && !mv.questions[1].video, 'Markdown: baris VIDEO diterima / ditandai review');
+const cv = QS.rowsToQuestions(QS.parseCSV('question,answer,video\nQ1,x,https://youtu.be/dQw4w9WgXcQ\nQ2,y,https://vm.tiktok.com/abc')); ok(cv.questions[0].video?.id === 'dQw4w9WgXcQ' && cv.questions[1].review, 'CSV: kolom video');
+ok(QS.issues({ quiz: {}, questions: Array.from({ length: 31 }, () => ({ prompt: 'x', type: 'short_answer', answer_key: ['a'], options: [], notes: [], video: { provider: 'youtube', id: 'dQw4w9WgXcQ' } })) }).some(i => /video per kuis/.test(i.msg)), 'issues: batas 30 soal berisi video');
+const pubV = QS.publicPackage(withV.questions ? { quiz: { collect: {} }, questions: withV.questions } : null, false); ok(pubV.questions[0].video && !('answer_key' in pubV.questions[0]), 'Paket Connected tetap memuat video, tanpa kunci');
 const pdfErr = await QS.importFile({ name: 'a.pdf', size: 10 }).catch(e => e.message); ok(/PDF belum tersedia/.test(pdfErr), 'PDF: pesan jujur');
 
 // ---------- Code.gs dengan layanan Google tiruan ----------

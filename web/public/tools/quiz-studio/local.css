@@ -1,20 +1,30 @@
-/* Tampilan bergaya Kisi-Kisi & Kartu Soal */
+/* Tampilan Quiz Studio (editor guru + halaman murid via tautan). Mobile-first. */
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700;800&display=swap');
-body.tool{--ice:#fcfbfa;--line:#e5e0da;--ink:#0d0d0e;--r:12px;background:#fcfbfa;color:#0d0d0e;font-family:Inter,system-ui,sans-serif}
+body.tool{--ice:#fcfbfa;--line:#e5e0da;--ink:#0d0d0e;--r:12px;background:#fcfbfa;color:#0d0d0e;font-family:Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 .tool h1,.tool h2,.tool h3{font-family:'Space Grotesk',system-ui,sans-serif;letter-spacing:-.02em}
-.tool .tbar{position:sticky;top:0;z-index:40;background:#080B14;color:#fff;padding:.65rem max(1rem,calc(50% - 30rem))}
-.tool .tbar a,.tool .tbar strong{color:#fff}.tool .tbar .note{color:#a39d95}
-.tool .twrap{width:min(64rem,100% - 1.5rem)}
+.tool .tbar{position:sticky;top:0;z-index:40;background:#080B14;color:#fff;padding:.55rem max(.75rem,env(safe-area-inset-left));gap:.4rem .9rem}
+.tool .tbar a,.tool .tbar strong{color:#fff}.tool .tbar a{padding:.35rem 0}.tool .tbar .note{color:#a39d95;flex:1 1 100%;margin-left:0;font-size:.75rem}
+.tool .twrap{width:min(64rem,100% - 1rem)}
 .tool .panel,.tool .qs-card{background:#fff;border:1px solid #e5e0da;border-radius:12px}
-.tool .btn,.tool .qs-btn{border-radius:8px;border:1px solid #cfc9c1;background:#fff;color:#080B14;font-weight:700;min-height:40px;box-shadow:none}
+.tool .btn,.tool .qs-btn{border-radius:8px;border:1px solid #cfc9c1;background:#fff;color:#080B14;font-weight:700;min-height:44px;box-shadow:none;touch-action:manipulation}
 .tool .btn-sky,.tool .qs-btn.pri{background:#38BDF8;border-color:#38BDF8}
-.tool input[type=text],.tool input[type=email],.tool input[type=number],.tool select,.tool textarea{border-radius:8px;border:1px solid #cfc9c1;font-size:16px}
-.tool .tabs{display:flex;flex-wrap:wrap;gap:.25rem;background:#f4f1ee;padding:.25rem;border-radius:10px}
-.tool .tabs button{border:0;border-radius:8px;background:transparent}.tool .tabs button[aria-selected=true]{background:#080B14;color:#fff}
+.tool input[type=text],.tool input[type=email],.tool input[type=number],.tool input[type=url],.tool select,.tool textarea{border-radius:8px;border:1px solid #cfc9c1;font-size:16px;min-height:44px}
+.tool .tabs{display:flex;flex-wrap:nowrap;gap:.25rem;background:#f4f1ee;padding:.25rem;border-radius:10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tool .tabs button{border:0;border-radius:8px;background:transparent;flex:none;min-height:44px;white-space:nowrap}.tool .tabs button[aria-selected=true]{background:#080B14;color:#fff}
 .tool :focus-visible{outline:3px solid #0369A1;outline-offset:2px}
 .qs-local{border-top:1px solid #e5e0da;margin-top:1rem;padding-top:.5rem}.qs-local textarea{width:100%;word-break:break-all}.qs-qr{display:block;max-width:100%;height:auto;margin:.8rem 0}
 .qs-student .tbar a,.qs-student .tbar .note{display:none}
 .tool .qs-root{--qs-pow:#f0f9ff;--qs-line:#e5e0da;font-family:Inter,system-ui,sans-serif}
-@media print{.tool .tbar{display:none}}
-.qs-thumb{display:block;max-width:100%;max-height:200px;border:1px solid #e5e0da;border-radius:8px}.qs-imged input[type=url]{flex:1 1 12rem;min-height:40px;border:1px solid #cfc9c1;border-radius:8px;padding:0 .6rem;font-size:16px}
+.qs-thumb{display:block;max-width:100%;max-height:200px;border:1px solid #e5e0da;border-radius:8px}
+.qs-imged .acts>input[type=url]{flex:1 1 100%;min-height:44px;border:1px solid #cfc9c1;border-radius:8px;padding:0 .6rem;font-size:16px}
+.tool .sr{width:1px;min-height:0;height:1px;padding:0;border:0}
+.qs-vinfo{margin:.3rem 0}
 .qs-student .qs-foot-page{display:none}
+.tool details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+@media (min-width:640px){
+  .tool .tbar{padding:.65rem max(1rem,calc(50% - 30rem))}.tool .tbar .note{flex:0 1 auto;margin-left:auto;font-size:.8rem}
+  .tool .twrap{width:min(64rem,100% - 1.5rem)}
+  .tool .tabs{flex-wrap:wrap;overflow:visible}
+  .qs-imged .acts>input[type=url]{flex:1 1 12rem}
+}
+@media print{.tool .tbar{display:none}}

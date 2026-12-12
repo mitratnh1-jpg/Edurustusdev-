@@ -60,6 +60,74 @@
     var src = DATA_IMG.test(i.src) && QS.imageBytes(i.src) <= QS.IMAGE_MAX ? i.src : QS.imageUrl(i.src);
     return src ? { src: src, caption: str(i.caption, 200), pos: i.pos === 'before' ? 'before' : 'after', size: /^[sml]$/.test(i.size) ? i.size : 'm' } : null;
   }
+  // ---------- Video (YouTube / TikTok / Instagram) ----------
+  // Yang disimpan hanya {provider, id, kind?, start?, caption?}. URL embed SELALU dibangun ulang dari pola tetap di bawah,
+  // sehingga isi berkas kuis (atau tautan) tidak bisa menyuntikkan alamat lain ke dalam iframe.
+  QS.MAX_VIDEOS = 30;
+  QS.VIDEO_PROVIDERS = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+  var YT_ID = /^[\w-]{11}$/, TT_ID = /^\d{8,25}$/, IG_ID = /^[\w-]{5,40}$/, IG_KIND = /^(p|reel|tv)$/;
+  function ytStart(raw) {
+    var m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(String(raw || '').trim()); if (!m || !m[0]) return 0;
+    var n = (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0); return Math.min(43200, n);
+  }
+  function videoFromUrl(raw) {
+    var t = String(raw == null ? '' : raw).trim(), u;
+    if (!t) return { ok: false, msg: 'Tempel tautan video terlebih dahulu.' };
+    if (t.length > 500) return { ok: false, msg: 'Tautan terlalu panjang.' };
+    if (!/^https?:\/\//i.test(t)) t = 'https://' + t;
+    try { u = new URL(t); } catch (e) { return { ok: false, msg: 'Tautan video tidak valid.' }; }
+    if (u.username || u.password) return { ok: false, msg: 'Tautan video tidak valid.' };
+    var host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, ''), parts = u.pathname.split('/').filter(Boolean), id = '', m;
+    if (host === 'youtu.be') id = parts[0] || '';
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (parts[0] === 'watch') id = u.searchParams.get('v') || ''; else if (/^(shorts|embed|live|v)$/.test(parts[0] || '')) id = parts[1] || '';
+    }
+    if (host === 'youtu.be' || host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (!YT_ID.test(id)) return { ok: false, msg: 'Tautan YouTube tidak dikenali. Gunakan tautan video (watch, youtu.be, atau shorts), bukan daftar putar atau kanal.' };
+      return { ok: true, video: { provider: 'youtube', id: id, start: ytStart(u.searchParams.get('t') || u.searchParams.get('start')) } };
+    }
+    if (host === 'tiktok.com') {
+      if (parts[0] === 'embed' || parts[0] === 'player') id = parts[parts.length - 1] || '';
+      else if ((m = /^video$/.exec(parts[1] || ''))) id = parts[2] || '';
+      if (!TT_ID.test(id)) return { ok: false, msg: 'Tautan TikTok harus lengkap dan memuat /video/ diikuti angka. Tautan pendek (vm.tiktok.com atau /t/) tidak bisa dipakai: buka dahulu di peramban lalu salin alamat lengkapnya.' };
+      return { ok: true, video: { provider: 'tiktok', id: id } };
+    }
+    if (host === 'vm.tiktok.com' || host === 'vt.tiktok.com') return { ok: false, msg: 'Tautan pendek TikTok tidak bisa dipakai. Buka dahulu di peramban lalu salin alamat lengkap yang memuat /video/ dan angka.' };
+    if (host === 'instagram.com') {
+      var k = parts[0] === 'reels' ? 'reel' : parts[0], c = parts[1];
+      if (parts.length >= 3 && !IG_KIND.test(k)) { k = parts[1] === 'reels' ? 'reel' : parts[1]; c = parts[2]; }
+      if (!IG_KIND.test(k || '') || !IG_ID.test(c || '')) return { ok: false, msg: 'Tautan Instagram harus berupa postingan (/p/), reel (/reel/), atau IGTV (/tv/) yang publik.' };
+      return { ok: true, video: { provider: 'instagram', id: c, kind: k } };
+    }
+    return { ok: false, msg: 'Hanya tautan YouTube, TikTok, atau Instagram yang didukung.' };
+  }
+  // Menerima URL (teks) atau objek hasil simpan; mengembalikan objek video bersih atau null.
+  QS.videoParse = function (v) {
+    if (v && typeof v === 'object') {
+      var o = null;
+      if (v.provider === 'youtube' && YT_ID.test(String(v.id))) o = { provider: 'youtube', id: String(v.id), start: Math.min(43200, Math.max(0, parseInt(v.start, 10) || 0)) };
+      else if (v.provider === 'tiktok' && TT_ID.test(String(v.id))) o = { provider: 'tiktok', id: String(v.id) };
+      else if (v.provider === 'instagram' && IG_ID.test(String(v.id)) && IG_KIND.test(String(v.kind))) o = { provider: 'instagram', id: String(v.id), kind: String(v.kind) };
+      if (!o) return { ok: false, msg: 'Data video tidak valid.' };
+      o.caption = str(v.caption, 200); return { ok: true, video: o };
+    }
+    return videoFromUrl(v);
+  };
+  QS.videoInfo = function (v) { var r = QS.videoParse(v); return r.ok ? r.video : null; };
+  // URL yang akan dimuat iframe. Hanya tiga host tetap; murid tidak pernah diberi tautan ini sebagai <a>.
+  QS.videoEmbed = function (v) {
+    if (v.provider === 'youtube') return 'https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1&fs=0&iv_load_policy=3&cc_load_policy=0' + (v.start ? '&start=' + v.start : '');
+    if (v.provider === 'tiktok') return 'https://www.tiktok.com/player/v1/' + v.id + '?controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=0&timestamp=0&loop=0&autoplay=0&music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=0';
+    return 'https://www.instagram.com/' + v.kind + '/' + v.id + '/embed/';
+  };
+  // Tautan asli: hanya untuk guru (pratinjau editor, lembar cetak). Tidak dirender di layar murid.
+  QS.videoWatchUrl = function (v) {
+    if (v.provider === 'youtube') return 'https://youtu.be/' + v.id + (v.start ? '?t=' + v.start : '');
+    if (v.provider === 'tiktok') return 'https://www.tiktok.com/video/' + v.id;
+    return 'https://www.instagram.com/' + v.kind + '/' + v.id + '/';
+  };
+  QS.videos = function (qz) { return qz.questions.filter(function (q) { return q.video; }).map(function (q) { return q.video; }); };
+
   QS.images = function (qz) { var a = []; qz.questions.forEach(function (q) { if (q.image) a.push(q.image); (q.options || []).forEach(function (o) { if (o.image) a.push(o.image); }); }); return a; };
   QS.imageTotal = function (qz) { return QS.images(qz).reduce(function (n, i) { return n + QS.imageBytes(i.src); }, 0); };
 
@@ -75,6 +143,7 @@
     } else if (type === 'true_false') { var k0 = String((q.answer_key || [])[0]).toLowerCase(); out.answer_key = [k0 === 'false' ? 'false' : 'true']; }
     else { out.answer_key = (Array.isArray(q.answer_key) ? q.answer_key : []).slice(0, 20).map(function (x) { return str(x, 200); }).filter(function (x) { return x.trim(); }); }
     var img = cleanImage(q.image); if (img) out.image = img;
+    var vid = q.video ? QS.videoInfo(q.video) : null; if (vid) out.video = vid;
     return out;
   }
 
@@ -124,12 +193,13 @@
       if (q.type === 'short_answer' && !q.answer_key.length) list.push({ level: 'error', q: i, msg: n + 'isi jawaban yang diterima.' });
       if (q.review) list.push({ level: 'error', q: i, msg: n + 'perlu ditinjau guru (' + (q.notes[0] || 'hasil impor ambigu') + ').' });
     });
+    if (QS.videos(qz).length > QS.MAX_VIDEOS) list.push({ level: 'error', q: -1, msg: 'Maksimal ' + QS.MAX_VIDEOS + ' soal dengan video per kuis agar tetap ringan di ponsel murid.' });
     if (QS.imageTotal(qz) > QS.IMAGE_TOTAL) list.push({ level: 'error', q: -1, msg: 'Total gambar lokal melebihi 10 MB.' });
     return list;
   };
 
   QS.hash = function (qz) {
-    var s = JSON.stringify({ q: qz.questions.map(function (q) { return [q.id, q.type, q.prompt, q.options, q.answer_key, q.points, q.image]; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
+    var s = JSON.stringify({ q: qz.questions.map(function (q) { var r = [q.id, q.type, q.prompt, q.options, q.answer_key, q.points, q.image]; if (q.video) r.push(q.video); return r; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h.toString(36);
   };
@@ -189,7 +259,7 @@
     return rows;
   };
 
-  var HEAD_ALIAS = { question: 'question', pertanyaan: 'question', soal: 'question', type: 'type', tipe: 'type', jenis: 'type', answer: 'answer', jawaban: 'answer', kunci: 'answer', explanation: 'explanation', pembahasan: 'explanation', points: 'points', skor: 'points', poin: 'points', section: 'section', bagian: 'section' };
+  var HEAD_ALIAS = { question: 'question', pertanyaan: 'question', soal: 'question', type: 'type', tipe: 'type', jenis: 'type', answer: 'answer', jawaban: 'answer', kunci: 'answer', explanation: 'explanation', pembahasan: 'explanation', points: 'points', skor: 'points', poin: 'points', section: 'section', bagian: 'section', video: 'video', tautan_video: 'video', link_video: 'video' };
   QS.rowsToQuestions = function (rows) {
     var res = { questions: [], warnings: [] };
     if (rows.length < 2) { res.warnings.push('Berkas tidak memiliki baris data.'); return res; }
@@ -207,6 +277,7 @@
         if (L && opts.some(function (o) { return o.id === L; })) q.answer_key = [L]; else { q.answer_key = []; q.review = true; q.notes.push('Kunci "' + ans + '" tidak cocok dengan label opsi.'); }
       } else if (type === 'true_false') { var a = norm(ans); if (/^(true|benar|b|ya)$/.test(a)) q.answer_key = ['true']; else if (/^(false|salah|s|tidak)$/.test(a)) q.answer_key = ['false']; else { q.answer_key = ['true']; q.review = true; q.notes.push('Kunci benar/salah tidak jelas.'); } }
       else { q.answer_key = ans.split(/[;|]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!q.answer_key.length) { q.review = true; q.notes.push('Jawaban yang diterima kosong.'); } }
+      var vurl = g(r, 'video'); if (vurl) { var vr = QS.videoParse(vurl); if (vr.ok) q.video = vr.video; else { q.review = true; q.notes.push('Video: ' + vr.msg); } }
       if (q.review) res.warnings.push(label + ': ' + q.notes[0]);
       res.questions.push(q);
     });
@@ -214,10 +285,10 @@
   };
 
   QS.csvTemplate = function () {
-    return '\uFEFFquestion,type,option_a,option_b,option_c,option_d,answer,explanation,points,section\r\n' +
-      '"What is the purpose of descriptive text?",multiple_choice,To entertain readers,To describe a person or place,To explain a process,To retell past events,B,Descriptive text describes a particular subject.,1,Descriptive Text\r\n' +
-      '"A descriptive text uses simple present tense.",true_false,,,,,true,,1,Descriptive Text\r\n' +
-      '"The opposite of ""big"" is ...",short_answer,,,,,small;little,,1,Vocabulary\r\n';
+    return '\uFEFFquestion,type,option_a,option_b,option_c,option_d,answer,explanation,points,section,video\r\n' +
+      '"What is the purpose of descriptive text?",multiple_choice,To entertain readers,To describe a person or place,To explain a process,To retell past events,B,Descriptive text describes a particular subject.,1,Descriptive Text,\r\n' +
+      '"A descriptive text uses simple present tense.",true_false,,,,,true,,1,Descriptive Text,\r\n' +
+      '"The opposite of ""big"" is ...",short_answer,,,,,small;little,,1,Vocabulary,\r\n';
   };
 
   // ---------- Markdown / teks terstruktur ----------
@@ -225,7 +296,7 @@
   QS.parseMarkdown = function (text) {
     var res = { title: '', questions: [], warnings: [], parser_version: QS.PARSER_VERSION };
     var lines = String(text).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n'), section = '', cur = null, field = 'prompt';
-    var RQ = /^(?:#{1,4}\s*)?(\d{1,3})\s*[.)]\s+(.*)$/, RO = /^\s*(?:[-*]\s*)?\(?([A-Ha-h])[.)]\s+(.*)$/, RA = /^\s*(?:ANSWER|JAWABAN|KUNCI)\s*[:=]\s*(.*)$/i, RE = /^\s*(?:EXPLANATION|PEMBAHASAN)\s*[:=]\s*(.*)$/i, RT = /^\s*TYPE\s*:\s*(.*)$/i, RP = /^\s*(?:POINTS|SKOR|POIN)\s*:\s*(\d+(?:\.\d+)?)/i;
+    var RQ = /^(?:#{1,4}\s*)?(\d{1,3})\s*[.)]\s+(.*)$/, RO = /^\s*(?:[-*]\s*)?\(?([A-Ha-h])[.)]\s+(.*)$/, RA = /^\s*(?:ANSWER|JAWABAN|KUNCI)\s*[:=]\s*(.*)$/i, RE = /^\s*(?:EXPLANATION|PEMBAHASAN)\s*[:=]\s*(.*)$/i, RT = /^\s*TYPE\s*:\s*(.*)$/i, RP = /^\s*(?:POINTS|SKOR|POIN)\s*:\s*(\d+(?:\.\d+)?)/i, RV = /^\s*(?:VIDEO|TAUTAN_VIDEO)\s*[:=]\s*(\S.*)$/i;
     function splitInline(t) {
       var m = /(^|\s)\(?A[.)]\s+/.exec(t); if (!m) return null;
       var start = m.index + m[1].length, idx = [start], expect = 1, re = /\s+\(?([B-H])[.)]\s+/g, mm;
@@ -243,6 +314,7 @@
       var out = QS.blankQuestion(type, q.section); out.prompt = q.prompt; out.explanation = q.explanation; out.points = q.points || 1; var label = 'Soal ' + q.n;
       function flag(m) { out.review = true; out.notes.push(m); res.warnings.push(label + ': ' + m); }
       if (!out.prompt) flag('pertanyaan kosong');
+      if (q._video) { var vp = QS.videoParse(q._video); if (vp.ok) out.video = vp.video; else flag('VIDEO: ' + vp.msg); }
       if (type === 'multiple_choice') {
         out.options = q.options.map(function (o, i) { return { id: LETTERS[i], text: o.replace(/\s+/g, ' ').trim() }; });
         if (out.options.length < 2) { flag('opsi kurang dari 2'); while (out.options.length < 2) out.options.push({ id: LETTERS[out.options.length], text: '' }); }
@@ -271,6 +343,7 @@
       if ((m = RE.exec(line))) { cur.explanation = m[1]; field = 'explanation'; return; }
       if ((m = RT.exec(line))) { var t = norm(m[1]).replace(/[\s-]+/g, '_'); cur._type = /true|benar|tf/.test(t) ? 'true_false' : /short|isian|essay/.test(t) ? 'short_answer' : /multiple|pilihan|mc/.test(t) ? 'multiple_choice' : ''; return; }
       if ((m = RP.exec(line))) { cur.points = Number(m[1]); return; }
+      if ((m = RV.exec(line))) { cur._video = m[1].trim(); return; }
       if (field !== 'explanation') {
         var inl = splitInline(line); if (inl && field === 'prompt' && !cur.options.length) { if (inl.head) cur.prompt += ' ' + inl.head; cur.options = inl.parts; field = 'option'; return; }
         if ((m = RO.exec(line))) { cur.options.push(m[2]); field = 'option'; return; }
@@ -357,9 +430,9 @@
   QS.pad = function (n) { return (n < 10 ? '0' : '') + n; };
   QS.isoLocal = function (d) { d = d || new Date(); var o = -d.getTimezoneOffset(), s = o >= 0 ? '+' : '-'; o = Math.abs(o); return d.getFullYear() + '-' + QS.pad(d.getMonth() + 1) + '-' + QS.pad(d.getDate()) + 'T' + QS.pad(d.getHours()) + ':' + QS.pad(d.getMinutes()) + ':' + QS.pad(d.getSeconds()) + s + QS.pad(Math.floor(o / 60)) + ':' + QS.pad(o % 60); };
   QS.fmtDur = function (s) { s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60); return (m ? m + ' menit ' : '') + (s % 60) + ' detik'; };
-  QS.EVENT_LABEL = { attempt_started: 'Pengerjaan dimulai', attempt_resumed: 'Pengerjaan dilanjutkan', page_hidden: 'Halaman tersembunyi', page_visible: 'Halaman terlihat kembali', window_blur: 'Jendela kehilangan fokus', window_focus: 'Jendela mendapat fokus', fullscreen_enter: 'Masuk layar penuh', fullscreen_exit: 'Keluar layar penuh', fullscreen_denied: 'Layar penuh tidak diizinkan', fullscreen_unsupported: 'Layar penuh tidak didukung perangkat', copy_blocked: 'Salin dibatasi', cut_blocked: 'Potong dibatasi', paste_blocked: 'Tempel dibatasi', contextmenu_blocked: 'Menu klik kanan dibatasi', navigation_attempt: 'Upaya meninggalkan halaman', warning_shown: 'Peringatan ditampilkan', freeze_applied: 'Pengerjaan dijeda sementara', timer_expired: 'Waktu habis', attempt_submitted: 'Jawaban dikumpulkan', attempt_auto_submitted: 'Dikumpulkan otomatis' };
+  QS.EVENT_LABEL = { attempt_started: 'Pengerjaan dimulai', attempt_resumed: 'Pengerjaan dilanjutkan', page_hidden: 'Halaman tersembunyi', page_visible: 'Halaman terlihat kembali', window_blur: 'Jendela kehilangan fokus', window_focus: 'Jendela mendapat fokus', fullscreen_enter: 'Masuk layar penuh', fullscreen_exit: 'Keluar layar penuh', fullscreen_denied: 'Layar penuh tidak diizinkan', fullscreen_unsupported: 'Layar penuh tidak didukung perangkat', copy_blocked: 'Salin dibatasi', cut_blocked: 'Potong dibatasi', paste_blocked: 'Tempel dibatasi', contextmenu_blocked: 'Menu klik kanan dibatasi', navigation_attempt: 'Upaya meninggalkan halaman', warning_shown: 'Peringatan ditampilkan', freeze_applied: 'Pengerjaan dijeda sementara', timer_expired: 'Waktu habis', attempt_submitted: 'Jawaban dikumpulkan', attempt_auto_submitted: 'Dikumpulkan otomatis', video_opened: 'Video dibuka' };
   QS.summarizeEvents = function (ev) {
-    var s = { page_hidden: 0, page_visible: 0, window_blur: 0, window_focus: 0, fullscreen_exit: 0, fullscreen_enter: 0, warnings_shown: 0, navigation_attempt: 0, clipboard_blocked: 0 };
+    var s = { page_hidden: 0, page_visible: 0, window_blur: 0, window_focus: 0, fullscreen_exit: 0, fullscreen_enter: 0, warnings_shown: 0, navigation_attempt: 0, clipboard_blocked: 0, video_opened: 0 };
     ev.forEach(function (e) { if (e.type === 'warning_shown') s.warnings_shown++; else if (/^(copy|cut|paste|contextmenu)_blocked$/.test(e.type)) s.clipboard_blocked++; else if (s[e.type] !== undefined) s[e.type]++; });
     return s;
   };

@@ -35,3 +35,27 @@ Kuis bergambar lokal biasanya melebihi batas tautan, jadi bagikan sebagai HTML. 
 Tersedia pada jalur Basic. Paket kuis dikompresi ke `#/q/<payload>` (maks. 12.000 karakter, 100 soal); lebih besar gunakan HTML mandiri.
 Keterbatasan: kunci jawaban dapat diekstrak, tautan tidak bisa dicabut, checksum hanya mendeteksi kerusakan (bukan tanda tangan).
 Arsip publikasi ada di IndexedDB; cadangkan secara berkala.
+
+## Video soal (YouTube, TikTok, Instagram)
+Setiap soal dapat memuat satu video (`question.video`). Yang disimpan hanya `{provider, id, kind?, start?, caption?}`; URL embed **selalu dibangun ulang** dari pola tetap di `core.js` (`QS.videoEmbed`) dan ID divalidasi ketat, sehingga berkas kuis/tautan tidak bisa menyuntikkan alamat lain ke iframe.
+
+| Penyedia | Tautan yang diterima | Embed |
+|---|---|---|
+| YouTube | `watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/` (+ `t=`/`start=`) | `youtube-nocookie.com/embed/ID` |
+| TikTok | tautan lengkap `/@akun/video/<angka>` (tautan pendek `vm.`/`/t/` ditolak karena butuh pengalihan) | `tiktok.com/player/v1/ID` |
+| Instagram | `/p/`, `/reel/`, `/tv/` publik | `instagram.com/<jenis>/<kode>/embed/` |
+
+**Penguncian di dalam aplikasi**: iframe memakai `sandbox="allow-scripts allow-same-origin"` (tanpa `allow-popups`, `allow-top-navigation`, `allow-forms`, `allow-modals`), tanpa `allowfullscreen`, `allow="encrypted-media"` saja, `referrerpolicy=strict-origin-when-cross-origin`. Parameter pemutar mematikan layar penuh (`fs=0` / `fullscreen_button=0`). `_headers` untuk `/tools/quiz-studio/*` membatasi `frame-src` ke tiga host itu dan mematikan `picture-in-picture`. Tautan asli tidak dirender sebagai `<a>` di layar murid.
+
+**Efisiensi**: video tampil sebagai kartu tanpa permintaan jaringan sampai murid menekan *Putar*; hanya satu iframe hidup dan dibuang saat pindah soal; tanpa thumbnail pihak ketiga; maksimum 30 soal berisi video per kuis.
+
+**Exam Guard**: menekan pemutar memindahkan fokus ke iframe sehingga `window.blur` terpicu. Engine tidak mencatatnya sebagai pelanggaran bila fokus berada di pemutar video; selama fokus di sana, `document.hasFocus()` dipantau tiap 1,5 dtk sehingga pindah aplikasi tetap tercatat. Peristiwa baru: `video_opened`.
+
+**Batas yang jujur**
+- Murid tetap bisa menemukan ID video lewat kode sumber halaman/berkas (Basic maupun Connected). Penguncian mencegah keluar *dari layar kuis*, bukan menyembunyikan video dari murid yang sengaja mencari.
+- Embed YouTube meminta header Referer: dari berkas HTML yang dibuka sebagai `file://`/`content://` pemutar gagal (galat 153). Engine menolak memutar di luar `http(s)` dan menampilkan pesan; gunakan tautan *Terbitkan tautan* atau unggah HTML ke hosting https.
+- Video pribadi, dibatasi usia, atau embed-nya dimatikan pemilik tidak akan tampil. Instagram hanya untuk konten publik dan kadang meminta login. Penyedia melihat IP murid setelah *Putar* ditekan.
+- **Belum diuji** terhadap YouTube/TikTok/Instagram sungguhan, perangkat iOS/Android, atau dalam mode layar penuh Exam Guard; lakukan uji pilot.
+
+## Tata letak responsif (mobile first)
+`engine.css` (murid) dan `tools.css` + `local.css` (editor) ditulis mobile-first: dasar untuk ponsel, `min-width:640px` untuk tablet, `min-width:1000px` untuk PC (editor dua kolom pada 960px). Pada ponsel tombol Sebelumnya/Berikutnya menempel di bawah layar (`position:sticky`, memperhatikan `safe-area-inset`), navigasi soal berupa baris yang bisa digeser, target sentuh minimal 44 px, dan input 16 px agar iOS tidak memperbesar layar. Pada PC, navigasi soal berpindah ke kolom kanan yang menempel.
