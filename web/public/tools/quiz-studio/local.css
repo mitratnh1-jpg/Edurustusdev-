@@ -17,3 +17,4 @@ body.tool{--ice:#fcfbfa;--line:#e5e0da;--ink:#0d0d0e;--r:12px;background:#fcfbfa
 .tool .qs-root{--qs-pow:#f0f9ff;--qs-line:#e5e0da;font-family:Inter,system-ui,sans-serif}
 @media print{.tool .tbar{display:none}}
 .qs-thumb{display:block;max-width:100%;max-height:200px;border:1px solid #e5e0da;border-radius:8px}.qs-imged input[type=url]{flex:1 1 12rem;min-height:40px;border:1px solid #cfc9c1;border-radius:8px;padding:0 .6rem;font-size:16px}
+.qs-student .qs-foot-page{display:none}

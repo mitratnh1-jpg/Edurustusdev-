@@ -1,10 +1,10 @@
 // Tutorial Quiz Studio pada halaman sebelum masuk (/apps/quiz-studio/).
 const step = (title: string, items: string[]) => `<li><h3>${title}</h3><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></li>`;
 const ask = (q: string, a: string) => `<details><summary>${q}</summary><p>${a}</p></details>`;
-export const quizTutorial = `<section class="sec" id="tutorial"><div class="wrap narrow prose">
-<h2>Cara memakai Quiz Studio</h2>
+export const quizTutorial = `<link rel="stylesheet" href="/tutorial.css"><dialog class="tut" id="tut" aria-labelledby="tut-title">
+<div class="tut-head"><h2 id="tut-title">Cara memakai Quiz Studio</h2><button type="button" data-close>Tutup</button></div><div class="tut-body">
 <p>Gratis, tanpa akun. Kuis tersimpan di peramban yang Anda pakai untuk membuatnya.</p>
-<ol>
+<ol class="tut-grid">
 ${step('1. Buat soal', ['Isi judul, mata pelajaran, dan kelas.', 'Ketik soal di <b>Buat Manual</b>, atau masukkan berkas lewat <b>Import File</b> atau <b>Markdown</b>.', 'Tandai jawaban benar pada setiap soal.'])}
 ${step('2. Tambah gambar (boleh dilewati)', ['Tekan <b>Tambah gambar</b> pada soal atau pilihan jawaban.', 'Unggah dari perangkat, atau tempel tautan Google Drive (akses: siapa saja yang memiliki link).', 'Gambar dari tautan memerlukan internet saat murid mengerjakan.'])}
 ${step('3. Atur pengerjaan', ['Buka <b>Pengaturan pengerjaan, identitas, dan Exam Guard</b>.', 'Exam Guard hanya mencatat aktivitas, tidak mengunci perangkat.'])}
@@ -21,4 +21,4 @@ ${ask('Amankah untuk ujian penting?', 'Basic Manual cocok untuk latihan. Kunci j
 ${ask('Tombol tidak membuka aplikasi?', 'Gunakan Salin ringkasan atau Unduh laporan, lalu kirim secara manual.')}
 ${ask('Bagaimana agar soal tidak hilang?', 'Buka Bank Soal dan tekan Cadangkan semua secara berkala.')}
 <p><a class="btn btn-sky btn-lg" href="/tools/quiz-studio/">Buka Quiz Studio →</a></p>
-</div></section>`;
+</div></dialog>`;
