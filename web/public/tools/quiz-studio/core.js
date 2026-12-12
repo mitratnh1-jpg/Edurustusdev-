@@ -3,8 +3,16 @@
   QS.SCHEMA_VERSION = 2;
   QS.PARSER_VERSION = '1.0';
   var LETTERS = 'ABCDEFGH';
-  var TYPES = { multiple_choice: 'Pilihan ganda', true_false: 'Benar / Salah', short_answer: 'Isian singkat' };
+  var TYPES = { multiple_choice: 'Pilihan Ganda', multiple_select: 'Pilihan Ganda Kompleks', matching: 'Menjodohkan', short_answer: 'Isian Singkat', essay: 'Uraian', true_false: 'Benar / Salah' };
   QS.TYPES = TYPES;
+  // Bentuk tes yang bisa dicentang guru (Benar/Salah hanya dipertahankan untuk kuis lama).
+  var FORMS = ['multiple_choice', 'multiple_select', 'matching', 'short_answer', 'essay'];
+  QS.FORMS = FORMS;
+  QS.formsOf = function (qz) {
+    var f = qz.quiz.forms;
+    if (!Array.isArray(f)) { f = []; qz.questions.forEach(function (q) { if (FORMS.indexOf(q.type) > -1 && f.indexOf(q.type) < 0) f.push(q.type); }); if (!f.length) f = ['multiple_choice']; }
+    return FORMS.filter(function (t) { return f.indexOf(t) > -1; });
+  };
   QS.LETTERS = LETTERS;
 
   function uid(p) { return (p || 'id') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -26,6 +34,8 @@
   QS.blankQuestion = function (type, section) {
     var q = { id: uid('q'), type: type, prompt: '', options: [], answer_key: [], explanation: '', points: 1, section: section || '', review: false, notes: [] };
     if (type === 'multiple_choice') { q.options = [0, 1, 2, 3].map(function (i) { return { id: LETTERS[i], text: '' }; }); q.answer_key = ['A']; }
+    if (type === 'multiple_select') { q.options = [0, 1, 2, 3].map(function (i) { return { id: LETTERS[i], text: '' }; }); q.answer_key = []; }
+    if (type === 'matching') { q.pairs = [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }]; }
     if (type === 'true_false') { q.options = [{ id: 'true', text: 'Benar' }, { id: 'false', text: 'Salah' }]; q.answer_key = ['true']; }
     return q;
   };
@@ -34,6 +44,38 @@
     var s = QS.defaultSettings();
     return { schema_version: 2, quiz: { id: uid('quiz'), title: '', subject: '', class_label: '', version: 1, registered_hash: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
       shuffle: s.shuffle, show_explanation: s.show_explanation, duration_seconds: s.duration_seconds, attempt_limit: s.attempt_limit, identity: s.identity, exam_guard: s.exam_guard, report: s.report, collect: s.collect }, questions: [] };
+  };
+
+  // ---------- Menjodohkan & kunci jawaban ----------
+  // Model simpan: q.pairs = [{left, right}]. Paket murid memakai q.lefts + q.rights (urutan abjad, bukan urutan kunci)
+  // dan, bila kunci dibawa, q.answer_key = daftar teks kanan menurut urutan kiri.
+  QS.keyOf = function (q) { return q.type === 'matching' && Array.isArray(q.pairs) ? q.pairs.map(function (p) { return p.right; }) : (q.answer_key || []); };
+  QS.matchParts = function (q) {
+    if (Array.isArray(q.lefts) && Array.isArray(q.rights)) return { lefts: q.lefts, rights: q.rights };
+    var seen = {}, rights = [], pairs = q.pairs || [];
+    pairs.forEach(function (p) { var k = norm(p.right); if (k && !seen[k]) { seen[k] = 1; rights.push(p.right); } });
+    return { lefts: pairs.map(function (p) { return p.left; }), rights: rights };
+  };
+  // "Kucing = Cat; Anjing = Dog" atau satu pasangan per baris. Pemisah: =  =>  ->  |
+  QS.parsePairs = function (text) {
+    return String(text == null ? '' : text).split(/[\n;]+/).map(function (ln) { var m = /^\s*(.+?)\s*(?:=>|->|\||=)\s*(.+?)\s*$/.exec(ln); return m ? { left: str(m[1], 200), right: str(m[2], 200) } : null; }).filter(Boolean).slice(0, 10);
+  };
+  QS.isAnswered = function (q, ans) {
+    var a = Array.isArray(ans) ? ans : (ans == null ? [] : [ans]);
+    if (q.type === 'multiple_select' || q.type === 'matching') return a.some(function (x) { return String(x == null ? '' : x).trim() !== ''; });
+    return a.length > 0 && String(a[0]).trim() !== '';
+  };
+  // Pilihan ganda kompleks: kunci dan jawaban dibandingkan sebagai himpunan huruf.
+  function letterSet(a) { var o = {}, r = []; (a || []).forEach(function (x) { var L = String(x).toUpperCase().trim(); if (L && !o[L]) { o[L] = 1; r.push(L); } }); return r.sort(); }
+  // Teks kunci untuk pembahasan dan lembar cetak. key bawaan = kunci di soal; untuk hasil server, kirim key dari server.
+  QS.keyText = function (q, key) {
+    key = key || QS.keyOf(q);
+    if (q.type === 'multiple_choice') { var o = (q.options || []).filter(function (x) { return x.id === key[0]; })[0]; return key[0] + (o && o.text ? '. ' + o.text : ''); }
+    if (q.type === 'multiple_select') return letterSet(key).join(', ');
+    if (q.type === 'true_false') return key[0] === 'true' ? 'Benar' : 'Salah';
+    if (q.type === 'matching') { var mp = QS.matchParts(q); return mp.lefts.map(function (l, i) { return l + ' \u2192 ' + (key[i] || '?'); }).join('; '); }
+    if (q.type === 'essay') return key.join(' ');
+    return key.join(' / ');
   };
 
   function mergeDeep(base, add) {
@@ -135,12 +177,21 @@
     var type = TYPES[q.type] ? q.type : 'short_answer', out = QS.blankQuestion(type, str(q.section, 120));
     out.id = str(q.id, 60) || ('q' + (i + 1)); out.prompt = str(q.prompt, 2000); out.explanation = str(q.explanation, 2000);
     out.points = Math.min(100, Math.max(0, Number(q.points) || 1)); out.review = !!q.review; out.notes = Array.isArray(q.notes) ? q.notes.slice(0, 10).map(function (n) { return str(n, 200); }) : [];
-    if (type === 'multiple_choice') {
+    if (type === 'multiple_choice' || type === 'multiple_select') {
       var opts = (Array.isArray(q.options) ? q.options : []).slice(0, 8).map(function (o, k) { var r = { id: LETTERS[k], text: str(o && o.text != null ? o.text : o, 500) }, im = cleanImage(o && o.image); if (im) r.image = im; return r; });
       while (opts.length < 2) opts.push({ id: LETTERS[opts.length], text: '' });
       out.options = opts; var key = Array.isArray(q.answer_key) ? q.answer_key.map(function (x) { return str(x, 4).toUpperCase(); }) : [];
-      out.answer_key = key.length && opts.some(function (o) { return o.id === key[0]; }) ? [key[0]] : []; if (!out.answer_key.length) { out.review = true; out.notes.push('Kunci jawaban belum valid.'); }
+      var okIds = function (x) { return opts.some(function (o) { return o.id === x; }); };
+      if (type === 'multiple_choice') out.answer_key = key.length && okIds(key[0]) ? [key[0]] : [];
+      else out.answer_key = letterSet(key.filter(okIds));
+      if (!out.answer_key.length) { out.review = true; out.notes.push('Kunci jawaban belum valid.'); }
+    } else if (type === 'matching') {
+      var src = Array.isArray(q.pairs) ? q.pairs : (Array.isArray(q.lefts) ? q.lefts.map(function (l, k) { return { left: l, right: (q.answer_key || [])[k] }; }) : []);
+      out.pairs = src.slice(0, 10).map(function (p) { return { left: str(p && p.left, 200), right: str(p && p.right, 200) }; });
+      while (out.pairs.length < 2) out.pairs.push({ left: '', right: '' });
+      out.answer_key = [];
     } else if (type === 'true_false') { var k0 = String((q.answer_key || [])[0]).toLowerCase(); out.answer_key = [k0 === 'false' ? 'false' : 'true']; }
+    else if (type === 'essay') { out.answer_key = (Array.isArray(q.answer_key) ? q.answer_key : []).slice(0, 1).map(function (x) { return str(x, 1000); }).filter(function (x) { return x.trim(); }); }
     else { out.answer_key = (Array.isArray(q.answer_key) ? q.answer_key : []).slice(0, 20).map(function (x) { return str(x, 200); }).filter(function (x) { return x.trim(); }); }
     var img = cleanImage(q.image); if (img) out.image = img;
     var vid = q.video ? QS.videoInfo(q.video) : null; if (vid) out.video = vid;
@@ -170,6 +221,7 @@
     q.id = str(m.id, 80) || q.id; q.title = str(m.title, 120); q.subject = str(m.subject, 80); q.class_label = str(m.class_label, 60); q.version = Math.max(1, parseInt(m.version, 10) || 1); q.registered_hash = str(m.registered_hash, 20);
     q.created_at = str(m.created_at, 40) || q.created_at; q.updated_at = str(m.updated_at, 40) || q.updated_at;
     q.shuffle = !!m.shuffle; q.show_explanation = m.show_explanation !== false; q.duration_seconds = Math.min(14400, Math.max(0, parseInt(m.duration_seconds, 10) || 0)); q.attempt_limit = Math.min(99, Math.max(0, parseInt(m.attempt_limit, 10) || 0));
+    if (Array.isArray(m.forms)) q.forms = FORMS.filter(function (t) { return m.forms.indexOf(t) > -1; });
     q.identity = mergeDeep(s.identity, m.identity); q.exam_guard = mergeDeep(s.exam_guard, m.exam_guard); q.report = mergeDeep(s.report, m.report); q.collect = mergeDeep(s.collect, m.collect);
     if (['relaxed', 'standard', 'strict'].indexOf(q.exam_guard.policy) < 0) q.exam_guard.policy = 'standard';
     if (['warn_only', 'freeze', 'auto_submit'].indexOf(q.exam_guard.action) < 0) q.exam_guard.action = 'warn_only';
@@ -186,9 +238,13 @@
     qz.questions.forEach(function (q, i) {
       var n = 'Soal ' + (i + 1) + ': ';
       if (!q.prompt.trim()) list.push({ level: 'error', q: i, msg: n + 'pertanyaan kosong.' });
-      if (q.type === 'multiple_choice') {
-        if (q.options.some(function (o) { return !o.text.trim(); })) list.push({ level: 'error', q: i, msg: n + 'semua pilihan harus diisi.' });
-        if (!q.answer_key.length) list.push({ level: 'error', q: i, msg: n + 'kunci jawaban belum dipilih.' });
+      if (q.type === 'multiple_choice' || q.type === 'multiple_select') {
+        if (q.options.some(function (o) { return !o.text.trim() && !o.image; })) list.push({ level: 'error', q: i, msg: n + 'semua pilihan harus diisi.' });
+        if (!q.answer_key.length) list.push({ level: 'error', q: i, msg: n + (q.type === 'multiple_select' ? 'centang minimal satu jawaban yang benar.' : 'kunci jawaban belum dipilih.') });
+      }
+      if (q.type === 'matching') {
+        if (q.pairs.length < 2) list.push({ level: 'error', q: i, msg: n + 'isi minimal 2 pasangan.' });
+        else if (q.pairs.some(function (p) { return !p.left.trim() || !p.right.trim(); })) list.push({ level: 'error', q: i, msg: n + 'semua sisi kiri dan kanan pasangan harus diisi.' });
       }
       if (q.type === 'short_answer' && !q.answer_key.length) list.push({ level: 'error', q: i, msg: n + 'isi jawaban yang diterima.' });
       if (q.review) list.push({ level: 'error', q: i, msg: n + 'perlu ditinjau guru (' + (q.notes[0] || 'hasil impor ambigu') + ').' });
@@ -199,26 +255,36 @@
   };
 
   QS.hash = function (qz) {
-    var s = JSON.stringify({ q: qz.questions.map(function (q) { var r = [q.id, q.type, q.prompt, q.options, q.answer_key, q.points, q.image]; if (q.video) r.push(q.video); return r; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
+    var s = JSON.stringify({ q: qz.questions.map(function (q) { var r = [q.id, q.type, q.prompt, q.options, q.answer_key, q.points, q.image]; if (q.video) r.push(q.video); if (q.pairs) r.push(q.pairs); return r; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h.toString(36);
   };
 
   QS.gradeOne = function (q, ans) {
-    var a = Array.isArray(ans) ? ans : (ans == null ? [] : [ans]), given = a.length && String(a[0]).trim() !== '';
-    if (!given) return { given: false, correct: false };
-    if (q.type === 'short_answer') { var keys = q.answer_key.map(norm).filter(Boolean); return { given: true, correct: keys.indexOf(norm(a[0])) > -1 }; }
-    return { given: true, correct: String(a[0]).toLowerCase() === String(q.answer_key[0]).toLowerCase() };
+    var a = Array.isArray(ans) ? ans : (ans == null ? [] : [ans]), given = QS.isAnswered(q, a), key = QS.keyOf(q);
+    if (q.type === 'essay') return { given: given, correct: false, manual: true, ratio: 0 };
+    if (!given) return { given: false, correct: false, ratio: 0 };
+    var ok;
+    if (q.type === 'short_answer') { var keys = key.map(norm).filter(Boolean); ok = keys.indexOf(norm(a[0])) > -1; }
+    else if (q.type === 'multiple_select') { var A = letterSet(a), K = letterSet(key); ok = K.length > 0 && A.length === K.length && A.every(function (x, i) { return x === K[i]; }); }
+    else if (q.type === 'matching') {
+      var hit = 0; key.forEach(function (k, i) { if (norm(a[i]) !== '' && norm(a[i]) === norm(k)) hit++; });
+      return { given: true, correct: key.length > 0 && hit === key.length, ratio: key.length ? hit / key.length : 0, hits: hit, of: key.length };
+    }
+    else ok = String(a[0]).toLowerCase() === String(key[0]).toLowerCase();
+    return { given: true, correct: ok, ratio: ok ? 1 : 0 };
   };
 
+  // Soal uraian tidak dinilai otomatis: tidak masuk pembagi skor, dihitung terpisah sebagai "menunggu guru".
   QS.grade = function (questions, answers) {
-    var earned = 0, total = 0, ok = 0, bad = 0, blank = 0, per = {};
+    var earned = 0, total = 0, ok = 0, bad = 0, blank = 0, manual = 0, per = {};
     questions.forEach(function (q) {
-      var g = QS.gradeOne(q, answers[q.id]), pts = Number(q.points) || 0; total += pts;
-      if (!g.given) blank++; else if (g.correct) { ok++; earned += pts; } else bad++;
-      per[q.id] = g;
+      var g = QS.gradeOne(q, answers[q.id]), pts = Number(q.points) || 0; per[q.id] = g;
+      if (g.manual) { manual++; if (!g.given) blank++; return; }
+      total += pts;
+      if (!g.given) blank++; else { earned += pts * g.ratio; if (g.correct) ok++; else bad++; }
     });
-    return { score: total ? Math.round(earned / total * 1000) / 10 : 0, earned: earned, total_points: total, correct: ok, wrong: bad, unanswered: blank, per: per };
+    return { score: total ? Math.round(earned / total * 1000) / 10 : (manual ? null : 0), earned: earned, total_points: total, correct: ok, wrong: bad, unanswered: blank, manual: manual, per: per };
   };
 
   // Nomor: 0xxx -> 62xxx; 62xxx / +kode negara dipakai apa adanya.
@@ -226,12 +292,19 @@
   QS.email = function (v) { var s = String(v || '').trim(); return s.length <= 120 && /^[^\s@?&#,;]+@[^\s@?&#,;]+\.[^\s@?&#,;]+$/.test(s) ? s : ''; };
   QS.group = function (v) { var m = /^https:\/\/chat\.whatsapp\.com\/([A-Za-z0-9]{10,40})\/?(\?[\w=&.-]*)?$/.exec(String(v || '').trim()); return m ? 'https://chat.whatsapp.com/' + m[1] : ''; };
   QS.subject = function (r) { var t = function (v) { return String(v || '-').replace(/[\[\]\r\n]/g, ' ').slice(0, 60).trim().toUpperCase(); }; return '[QUIZ STUDIO] [' + t(r.student['class']) + '] [' + t(r.quiz_title) + '] ' + r.student.name; };
-  QS.shortReport = function (r) { var x = r.result, t = r.timing; return ['HASIL KUIS', 'Kuis: ' + String(r.quiz_title).slice(0, 80), 'Nama: ' + r.student.name, 'Kelas: ' + (r.student['class'] || '-'), 'Nilai: ' + (x.score == null ? 'menunggu' : x.score + '/100'), 'Benar: ' + x.correct + ' | Salah: ' + x.wrong, 'Durasi: ' + QS.fmtDur(t.duration_seconds), 'Mulai: ' + t.started_at, 'Selesai: ' + t.submitted_at, 'Dihitung di peramban murid.'].join('\n'); };
+  function essayLines(r, max) { return (r.essays || []).map(function (e, i) { return 'Uraian ' + (i + 1) + ': ' + String(e.prompt).slice(0, 80) + '\nJawaban: ' + (String(e.answer || '').trim() ? String(e.answer).trim().slice(0, max) : '(kosong)'); }); }
+  QS.shortReport = function (r) { var x = r.result, t = r.timing; return ['HASIL KUIS', 'Kuis: ' + String(r.quiz_title).slice(0, 80), 'Nama: ' + r.student.name, 'Kelas: ' + (r.student['class'] || '-'), 'Nilai: ' + (x.score == null ? 'menunggu' : x.score + '/100'), 'Benar: ' + x.correct + ' | Salah: ' + x.wrong + (x.manual_pending ? ' | Uraian menunggu guru: ' + x.manual_pending : ''), 'Durasi: ' + QS.fmtDur(t.duration_seconds), 'Mulai: ' + t.started_at, 'Selesai: ' + t.submitted_at, 'Dihitung di peramban murid.'].concat(essayLines(r, 250)).join('\n'); };
 
   QS.publicPackage = function (qz, keepKey) {
-    var p = JSON.parse(JSON.stringify(qz)); delete p.quiz.registered_hash; delete p.quiz.created_at; delete p.quiz.updated_at;
-    if (!keepKey) p.questions.forEach(function (q) { delete q.answer_key; delete q.explanation; });
-    p.questions.forEach(function (q) { delete q.review; delete q.notes; });
+    var p = JSON.parse(JSON.stringify(qz)); delete p.quiz.registered_hash; delete p.quiz.created_at; delete p.quiz.updated_at; delete p.quiz.forms;
+    p.questions.forEach(function (q) {
+      if (q.type === 'matching') {
+        var mp = QS.matchParts(q), key = QS.keyOf(q);
+        q.lefts = mp.lefts; q.rights = mp.rights.slice().sort(function (a, b) { return norm(a).localeCompare(norm(b)); }); q.answer_key = key; delete q.pairs;
+      }
+      if (!keepKey) { delete q.answer_key; delete q.explanation; }
+      delete q.review; delete q.notes;
+    });
     if (!keepKey) { p.quiz.collect = { mode: 'connected', endpoint: qz.quiz.collect.endpoint, whatsapp: qz.quiz.collect.whatsapp, email: qz.quiz.collect.email }; }
     return p;
   };
@@ -240,7 +313,7 @@
     return {
       quiz_id: qz.quiz.id, quiz_version: qz.quiz.version, quiz_title: qz.quiz.title,
       settings: { duration_seconds: qz.quiz.duration_seconds, attempt_limit: qz.quiz.attempt_limit, question_count: qz.questions.length, show_explanation: !!qz.quiz.show_explanation, include_answers: !!qz.quiz.report.include_answers, teacher_email: qz.quiz.collect.email || '' },
-      answer_key: qz.questions.map(function (q) { return { id: q.id, type: q.type, points: q.points, key: q.answer_key, explanation: q.explanation }; })
+      answer_key: qz.questions.map(function (q) { return { id: q.id, type: q.type, points: q.points, key: QS.keyOf(q), explanation: q.explanation }; })
     };
   };
 
@@ -259,7 +332,7 @@
     return rows;
   };
 
-  var HEAD_ALIAS = { question: 'question', pertanyaan: 'question', soal: 'question', type: 'type', tipe: 'type', jenis: 'type', answer: 'answer', jawaban: 'answer', kunci: 'answer', explanation: 'explanation', pembahasan: 'explanation', points: 'points', skor: 'points', poin: 'points', section: 'section', bagian: 'section', video: 'video', tautan_video: 'video', link_video: 'video' };
+  var HEAD_ALIAS = { question: 'question', pertanyaan: 'question', soal: 'question', type: 'type', tipe: 'type', jenis: 'type', answer: 'answer', jawaban: 'answer', kunci: 'answer', pairs: 'pairs', pasangan: 'pairs', explanation: 'explanation', pembahasan: 'explanation', points: 'points', skor: 'points', poin: 'points', section: 'section', bagian: 'section', video: 'video', tautan_video: 'video', link_video: 'video' };
   QS.rowsToQuestions = function (rows) {
     var res = { questions: [], warnings: [] };
     if (rows.length < 2) { res.warnings.push('Berkas tidak memiliki baris data.'); return res; }
@@ -268,14 +341,18 @@
     function g(r, k) { var i = head.indexOf(k); return i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim(); }
     rows.slice(1).forEach(function (r, n) {
       var prompt = g(r, 'question'); if (!prompt) return;
-      var ty = norm(g(r, 'type')), opts = []; LETTERS.split('').forEach(function (L) { var t = g(r, 'opt_' + L); if (t) opts.push({ id: L, text: t }); });
-      var type = /benar|true|tf|salah/.test(ty) && !opts.length ? 'true_false' : /isian|short|essay/.test(ty) || (!opts.length && !/benar|true|tf/.test(ty)) ? 'short_answer' : 'multiple_choice';
+      var ty = norm(g(r, 'type')), opts = [], pr = g(r, 'pairs'); LETTERS.split('').forEach(function (L) { var t = g(r, 'opt_' + L); if (t) opts.push({ id: L, text: t }); });
+      var type = /jodoh|match|pasang/.test(ty) || (pr && !ty) ? 'matching' : /kompleks|multiple_select|multi_select|pgk|mcma|banyak/.test(ty) ? 'multiple_select' : /uraian|essay|esai/.test(ty) ? 'essay' : /benar|true|tf|salah/.test(ty) && !opts.length ? 'true_false' : /isian|short/.test(ty) || (!opts.length && !/benar|true|tf/.test(ty)) ? 'short_answer' : 'multiple_choice';
       var q = QS.blankQuestion(type, g(r, 'section')); q.prompt = prompt; q.explanation = g(r, 'explanation'); q.points = Number(g(r, 'points')) || 1; var ans = g(r, 'answer'); var label = 'Baris ' + (n + 2);
-      if (type === 'multiple_choice') {
-        q.options = opts; var L = ans.toUpperCase().replace(/[^A-H]/g, '').slice(0, 1);
-        if (opts.length < 2) { q.review = true; q.notes.push('Opsi kurang dari 2.'); }
-        if (L && opts.some(function (o) { return o.id === L; })) q.answer_key = [L]; else { q.answer_key = []; q.review = true; q.notes.push('Kunci "' + ans + '" tidak cocok dengan label opsi.'); }
+      if (type === 'multiple_choice' || type === 'multiple_select') {
+        q.options = opts; if (opts.length < 2) { q.review = true; q.notes.push('Opsi kurang dari 2.'); }
+        var raw = ans.toUpperCase().replace(/[^A-H]/g, ''), inOpts = function (L) { return opts.some(function (o) { return o.id === L; }); };
+        var Ls = type === 'multiple_choice' ? (raw && inOpts(raw.charAt(0)) ? [raw.charAt(0)] : []) : letterSet(raw.split('')).filter(inOpts);
+        if (Ls.length) q.answer_key = Ls; else { q.answer_key = []; q.review = true; q.notes.push('Kunci \"' + ans + '\" tidak cocok dengan label opsi.'); }
+      } else if (type === 'matching') {
+        q.pairs = QS.parsePairs(pr); if (q.pairs.length < 2) { while (q.pairs.length < 2) q.pairs.push({ left: '', right: '' }); q.review = true; q.notes.push('Isi kolom pairs, contoh: Kucing=Cat; Anjing=Dog.'); }
       } else if (type === 'true_false') { var a = norm(ans); if (/^(true|benar|b|ya)$/.test(a)) q.answer_key = ['true']; else if (/^(false|salah|s|tidak)$/.test(a)) q.answer_key = ['false']; else { q.answer_key = ['true']; q.review = true; q.notes.push('Kunci benar/salah tidak jelas.'); } }
+      else if (type === 'essay') { q.answer_key = ans.trim() ? [ans.trim()] : []; }
       else { q.answer_key = ans.split(/[;|]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!q.answer_key.length) { q.review = true; q.notes.push('Jawaban yang diterima kosong.'); } }
       var vurl = g(r, 'video'); if (vurl) { var vr = QS.videoParse(vurl); if (vr.ok) q.video = vr.video; else { q.review = true; q.notes.push('Video: ' + vr.msg); } }
       if (q.review) res.warnings.push(label + ': ' + q.notes[0]);
@@ -285,18 +362,21 @@
   };
 
   QS.csvTemplate = function () {
-    return '\uFEFFquestion,type,option_a,option_b,option_c,option_d,answer,explanation,points,section,video\r\n' +
-      '"What is the purpose of descriptive text?",multiple_choice,To entertain readers,To describe a person or place,To explain a process,To retell past events,B,Descriptive text describes a particular subject.,1,Descriptive Text,\r\n' +
-      '"A descriptive text uses simple present tense.",true_false,,,,,true,,1,Descriptive Text,\r\n' +
-      '"The opposite of ""big"" is ...",short_answer,,,,,small;little,,1,Vocabulary,\r\n';
+    return '\uFEFFquestion,type,option_a,option_b,option_c,option_d,answer,explanation,points,section,video,pairs\r\n' +
+      '"What is the purpose of descriptive text?",multiple_choice,To entertain readers,To describe a person or place,To explain a process,To retell past events,B,Descriptive text describes a particular subject.,1,Descriptive Text,,\r\n' +
+      '"Which sentences use simple present tense?",multiple_select,She reads a book,He is running,They play football,I went home,A;C,,2,Descriptive Text,,\r\n' +
+      '"Match the word with its meaning.",matching,,,,,,,3,Vocabulary,,Big=Besar; Small=Kecil; Fast=Cepat\r\n' +
+      '"The opposite of ""big"" is ...",short_answer,,,,,small;little,,1,Vocabulary,,\r\n' +
+      '"Describe your best friend in one paragraph.",essay,,,,,"Pedoman: ada ciri fisik, sifat, dan simple present tense",,5,Writing,,\r\n';
   };
 
   // ---------- Markdown / teks terstruktur ----------
-  // Grammar: "# Judul" | "## Bagian" | pertanyaan "N." / "N)" / "### N." | opsi "A." / "A)" | ANSWER:/JAWABAN:/KUNCI: | EXPLANATION:/PEMBAHASAN: | TYPE: | POINTS:
+  // Grammar: "# Judul" | "## Bagian" | pertanyaan "N." / "N)" / "### N." | opsi "A." / "A)" | ANSWER:/JAWABAN:/KUNCI: ("A, C" = pilihan ganda kompleks) | PAIR: kiri = kanan (menjodohkan) | EXPLANATION:/PEMBAHASAN: | TYPE: | POINTS:
   QS.parseMarkdown = function (text) {
     var res = { title: '', questions: [], warnings: [], parser_version: QS.PARSER_VERSION };
     var lines = String(text).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n'), section = '', cur = null, field = 'prompt';
-    var RQ = /^(?:#{1,4}\s*)?(\d{1,3})\s*[.)]\s+(.*)$/, RO = /^\s*(?:[-*]\s*)?\(?([A-Ha-h])[.)]\s+(.*)$/, RA = /^\s*(?:ANSWER|JAWABAN|KUNCI)\s*[:=]\s*(.*)$/i, RE = /^\s*(?:EXPLANATION|PEMBAHASAN)\s*[:=]\s*(.*)$/i, RT = /^\s*TYPE\s*:\s*(.*)$/i, RP = /^\s*(?:POINTS|SKOR|POIN)\s*:\s*(\d+(?:\.\d+)?)/i, RV = /^\s*(?:VIDEO|TAUTAN_VIDEO)\s*[:=]\s*(\S.*)$/i;
+    var RQ = /^(?:#{1,4}\s*)?(\d{1,3})\s*[.)]\s+(.*)$/, RO = /^\s*(?:[-*]\s*)?\(?([A-Ha-h])[.)]\s+(.*)$/, RA = /^\s*(?:ANSWER|JAWABAN|KUNCI)\s*[:=]\s*(.*)$/i, RE = /^\s*(?:EXPLANATION|PEMBAHASAN)\s*[:=]\s*(.*)$/i, RT = /^\s*TYPE\s*:\s*(.*)$/i, RP = /^\s*(?:POINTS|SKOR|POIN)\s*:\s*(\d+(?:\.\d+)?)/i, RV = /^\s*(?:VIDEO|TAUTAN_VIDEO)\s*[:=]\s*(\S.*)$/i, RPR = /^\s*(?:PAIR|PASANGAN|JODOH)\s*[:=]\s*(\S.*)$/i;
+    function multiAns(a) { a = String(a || '').trim(); return /^[A-H]([\s,;&]+(?:(?:dan|and)\s+)?[A-H])+$/i.test(a) || /^[A-H]{2,8}$/i.test(a); }
     function splitInline(t) {
       var m = /(^|\s)\(?A[.)]\s+/.exec(t); if (!m) return null;
       var start = m.index + m[1].length, idx = [start], expect = 1, re = /\s+\(?([B-H])[.)]\s+/g, mm;
@@ -310,18 +390,28 @@
     function finish() {
       if (!cur) return; var q = cur; cur = null;
       q.prompt = q.prompt.replace(/\s+/g, ' ').trim(); q.explanation = q.explanation.replace(/[ \t]+/g, ' ').trim();
-      var type = q._type || (q.options.length >= 2 ? 'multiple_choice' : (/^(true|false|benar|salah)$/i.test(q._ans) ? 'true_false' : 'short_answer'));
+      var type = q._type || (q.pairs.length ? 'matching' : q.options.length >= 2 ? (multiAns(q._ans) ? 'multiple_select' : 'multiple_choice') : (/^(true|false|benar|salah)$/i.test(q._ans) ? 'true_false' : 'short_answer'));
       var out = QS.blankQuestion(type, q.section); out.prompt = q.prompt; out.explanation = q.explanation; out.points = q.points || 1; var label = 'Soal ' + q.n;
       function flag(m) { out.review = true; out.notes.push(m); res.warnings.push(label + ': ' + m); }
       if (!out.prompt) flag('pertanyaan kosong');
       if (q._video) { var vp = QS.videoParse(q._video); if (vp.ok) out.video = vp.video; else flag('VIDEO: ' + vp.msg); }
-      if (type === 'multiple_choice') {
+      if (type === 'multiple_choice' || type === 'multiple_select') {
         out.options = q.options.map(function (o, i) { return { id: LETTERS[i], text: o.replace(/\s+/g, ' ').trim() }; });
         if (out.options.length < 2) { flag('opsi kurang dari 2'); while (out.options.length < 2) out.options.push({ id: LETTERS[out.options.length], text: '' }); }
-        var L = String(q._ans || '').toUpperCase().replace(/[^A-H]/g, '');
+        var L = String(q._ans || '').toUpperCase().replace(/[^A-H]/g, ''), has = function (x) { return out.options.some(function (o) { return o.id === x; }); };
         if (!q._ans) { out.answer_key = []; flag('ANSWER tidak ada'); }
-        else if (L.length !== 1 || !out.options.some(function (o) { return o.id === L; })) { out.answer_key = []; flag('ANSWER "' + q._ans + '" tidak cocok dengan label opsi'); }
+        else if (type === 'multiple_select') {
+          var Ls = letterSet(L.split('')).filter(has);
+          if (!Ls.length || Ls.length !== letterSet(L.split('')).length) { out.answer_key = []; flag('ANSWER "' + q._ans + '" tidak cocok dengan label opsi'); } else out.answer_key = Ls;
+        }
+        else if (L.length !== 1 || !has(L)) { out.answer_key = []; flag('ANSWER "' + q._ans + '" tidak cocok dengan label opsi'); }
         else out.answer_key = [L];
+      } else if (type === 'matching') {
+        out.pairs = q.pairs.slice(0, 10).map(function (p) { return { left: p.left, right: p.right }; });
+        if (out.pairs.length < 2) { flag('pasangan kurang dari 2 (tulis PAIR: kiri = kanan)'); while (out.pairs.length < 2) out.pairs.push({ left: '', right: '' }); }
+        out.answer_key = [];
+      } else if (type === 'essay') {
+        out.answer_key = String(q._ans || '').replace(/\s+/g, ' ').trim() ? [String(q._ans).replace(/\s+/g, ' ').trim().slice(0, 1000)] : [];
       } else if (type === 'true_false') {
         var a = norm(q._ans); if (/^(true|benar)$/.test(a)) out.answer_key = ['true']; else if (/^(false|salah)$/.test(a)) out.answer_key = ['false']; else { out.answer_key = ['true']; flag('ANSWER benar/salah tidak jelas'); }
       } else {
@@ -336,12 +426,13 @@
       if ((m = /^#\s+(.+)$/.exec(line))) { if (!res.title) res.title = m[1].trim(); return; }
       if ((m = /^##\s+(.+)$/.exec(line))) { finish(); section = m[1].trim(); return; }
       if ((m = RQ.exec(line)) && !(cur && field === 'explanation' && !/^#/.test(line) && false)) {
-        if (!(cur && cur.options.length === 0 && !cur._ans && /^[A-Ha-h][.)]/.test(line))) { finish(); cur = { n: Number(m[1]), prompt: m[2], options: [], explanation: '', section: section, points: 0, _ans: '', _type: '' }; field = 'prompt'; var i0 = splitInline(m[2]); if (i0) { cur.prompt = i0.head; cur.options = i0.parts; field = 'option'; } return; }
+        if (!(cur && cur.options.length === 0 && !cur._ans && /^[A-Ha-h][.)]/.test(line))) { finish(); cur = { n: Number(m[1]), prompt: m[2], options: [], pairs: [], explanation: '', section: section, points: 0, _ans: '', _type: '' }; field = 'prompt'; var i0 = splitInline(m[2]); if (i0) { cur.prompt = i0.head; cur.options = i0.parts; field = 'option'; } return; }
       }
       if (!cur) { if (!/^#/.test(line)) res.warnings.push('Baris di luar soal diabaikan: "' + line.slice(0, 50) + '"'); return; }
       if ((m = RA.exec(line))) { cur._ans = m[1].trim(); field = 'answer'; return; }
       if ((m = RE.exec(line))) { cur.explanation = m[1]; field = 'explanation'; return; }
-      if ((m = RT.exec(line))) { var t = norm(m[1]).replace(/[\s-]+/g, '_'); cur._type = /true|benar|tf/.test(t) ? 'true_false' : /short|isian|essay/.test(t) ? 'short_answer' : /multiple|pilihan|mc/.test(t) ? 'multiple_choice' : ''; return; }
+      if ((m = RT.exec(line))) { var t = norm(m[1]).replace(/[\s-]+/g, '_'); cur._type = /kompleks|multiple_select|multi_select|pgk|mcma|banyak/.test(t) ? 'multiple_select' : /jodoh|match|pasang/.test(t) ? 'matching' : /uraian|essay|esai/.test(t) ? 'essay' : /true|benar|tf/.test(t) ? 'true_false' : /short|isian/.test(t) ? 'short_answer' : /multiple|pilihan|mc/.test(t) ? 'multiple_choice' : ''; return; }
+      if ((m = RPR.exec(line))) { QS.parsePairs(m[1]).forEach(function (pp) { cur.pairs.push(pp); }); field = 'pair'; return; }
       if ((m = RP.exec(line))) { cur.points = Number(m[1]); return; }
       if ((m = RV.exec(line))) { cur._video = m[1].trim(); return; }
       if (field !== 'explanation') {
@@ -438,16 +529,16 @@
   };
   QS.csvEscape = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   QS.reportCSV = function (r) {
-    var s = r.activity_summary, cols = [['nama', r.student.name], ['kelas', r.student.class], ['nomor_absen', r.student.number], ['kuis', r.quiz_title], ['mulai', r.timing.started_at], ['selesai', r.timing.submitted_at], ['durasi_detik', r.timing.duration_seconds], ['skor', r.result.score], ['benar', r.result.correct], ['salah', r.result.wrong], ['kosong', r.result.unanswered], ['status', r.result.status], ['sumber_nilai', r.result.scoring_source], ['page_hidden', s.page_hidden], ['window_blur', s.window_blur], ['fullscreen_exit', s.fullscreen_exit], ['peringatan', s.warnings_shown]];
+    var s = r.activity_summary, ess = (r.essays || []).map(function (e) { return e.answer; }).join(' || '), cols = [['nama', r.student.name], ['kelas', r.student.class], ['nomor_absen', r.student.number], ['kuis', r.quiz_title], ['mulai', r.timing.started_at], ['selesai', r.timing.submitted_at], ['durasi_detik', r.timing.duration_seconds], ['skor', r.result.score], ['benar', r.result.correct], ['salah', r.result.wrong], ['kosong', r.result.unanswered], ['status', r.result.status], ['sumber_nilai', r.result.scoring_source], ['page_hidden', s.page_hidden], ['window_blur', s.window_blur], ['fullscreen_exit', s.fullscreen_exit], ['peringatan', s.warnings_shown], ['uraian_menunggu_guru', r.result.manual_pending || 0], ['jawaban_uraian', ess]];
     return '\uFEFF' + cols.map(function (c) { return c[0]; }).join(',') + '\r\n' + cols.map(function (c) { return QS.csvEscape(c[1]); }).join(',') + '\r\n';
   };
   QS.reportText = function (r) {
     var s = r.activity_summary, L = ['*Laporan Kuis: ' + r.quiz_title + '*', 'Nama: ' + r.student.name + (r.student['class'] ? ' / ' + r.student['class'] : '') + (r.student.number ? ' / No. ' + r.student.number : ''),
       'Mulai: ' + r.timing.started_at, 'Selesai: ' + r.timing.submitted_at, 'Durasi: ' + QS.fmtDur(r.timing.duration_seconds),
       'Progres: ' + r.result.answered + ' dari ' + r.result.total_questions + ' soal dijawab',
-      'Nilai: ' + (r.result.score == null ? 'menunggu penilaian server' : r.result.score + ' / 100') + ' (' + r.result.scoring_source + ')',
+      'Nilai: ' + (r.result.score == null ? 'menunggu penilaian' : r.result.score + ' / 100') + ' (' + r.result.scoring_source + ')' + (r.result.manual_pending ? ' - belum termasuk ' + r.result.manual_pending + ' soal uraian yang dinilai guru' : ''),
       'Halaman tersembunyi: ' + s.page_hidden + ' | Jendela kehilangan fokus: ' + s.window_blur + ' | Keluar layar penuh: ' + s.fullscreen_exit + ' | Peringatan: ' + s.warnings_shown,
-      'Status: ' + r.result.status, '(Aktivitas browser adalah indikator teknis, bukan bukti kecurangan.)'];
+      'Status: ' + r.result.status, '(Aktivitas browser adalah indikator teknis, bukan bukti kecurangan.)'].concat(essayLines(r, 1000));
     return L.join('\n');
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = QS;

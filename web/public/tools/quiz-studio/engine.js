@@ -103,7 +103,7 @@
       var mins = Q.duration_seconds ? Math.max(1, Math.round(Q.duration_seconds / 60)) : 0, lim = Q.attempt_limit, nVid = questions.filter(function (q) { return q.video; }).length, pol = G.policy || 'standard', th = G.warning_threshold || 3;
       var steps = [
         'Isi nama lengkap' + (idn.ask_class !== false ? ' dan kelas' : '') + ', lalu tekan tombol Mulai di bagian bawah.',
-        'Baca soal sampai habis. Bila halaman panjang, gulir ke bawah. Pilih satu jawaban, atau ketik jawaban untuk soal isian.',
+        'Baca soal sampai habis. Bila halaman panjang, gulir ke bawah. Ikuti petunjuk di tiap soal: pilih satu jawaban, centang beberapa jawaban, pilih pasangan, atau ketik jawaban untuk isian dan uraian.',
         'Pindah soal dengan tombol Sebelumnya atau Berikutnya, atau ketuk nomor soal. Nomor berwarna biru berarti sudah dijawab. Jawaban boleh diganti sebelum dikumpulkan.',
         'Di soal terakhir tekan Kumpulkan. Periksa dulu soal yang belum dijawab, karena jawaban tidak bisa diubah setelah dikumpulkan.',
         connected ? 'Hasil terkirim otomatis ke guru. Tunggu sampai muncul konfirmasi.' : 'Setelah dikumpulkan, nilai dan laporan tampil. Kirim laporan ke guru lewat tombol yang tersedia.'
@@ -146,7 +146,7 @@
 
     // ---------- Pengerjaan ----------
     function qById(id) { for (var i = 0; i < questions.length; i++) if (questions[i].id === id) return questions[i]; }
-    function answered(id) { var a = st.answers[id]; return a && a.length && String(a[0]).trim() !== ''; }
+    function answered(id) { return QS.isAnswered(qById(id), st.answers[id]); }
     function mount() {
       finished = false; ui.painted = false; rootEl.textContent = ''; rootEl.classList.add('qs-run');
       ui.timer = el('span', { class: 'qs-timer', 'aria-live': 'off' }); ui.prog = el('span', { class: 'qs-muted' });
@@ -160,6 +160,8 @@
       if (left <= 0) { log('timer_expired'); submit('timeout'); }
     }
     function setAns(q, v) { st.answers[q.id] = [v]; save(); ui.prog.textContent = prog(); paintNav(); }
+    function setAnsArr(q, arr) { st.answers[q.id] = arr; save(); ui.prog.textContent = prog(); paintNav(); }
+    function shuffled(list) { var a = list.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
     function prog() { var n = 0; st.order.forEach(function (id) { if (answered(id)) n++; }); return n + ' / ' + questions.length + ' dijawab'; }
     function paintNav() { var sl = ui.nav.scrollLeft; ui.nav.textContent = ''; st.order.forEach(function (id, i) { var b = el('button', { type: 'button', class: (answered(id) ? 'done ' : '') + (i === st.cur ? 'cur' : ''), 'aria-label': 'Soal ' + (i + 1) + (answered(id) ? ' sudah dijawab' : ''), onclick: function () { if (frozen) return; st.cur = i; render(); } }, String(i + 1)); ui.nav.append(b); }); ui.nav.scrollLeft = sl; }
     function centerNav() { var c = ui.nav.querySelector('.cur'); if (!c || ui.nav.scrollWidth <= ui.nav.clientWidth) return; var n = ui.nav.getBoundingClientRect(), r = c.getBoundingClientRect(); ui.nav.scrollLeft += r.left - n.left - (n.width - r.width) / 2; }
@@ -171,6 +173,28 @@
       if (q.type === 'short_answer') {
         var inp = el('input', { type: 'text', 'aria-label': 'Jawaban soal ' + (st.cur + 1), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); inp.value = cur || '';
         inp.addEventListener('input', function () { setAns(q, inp.value); }); if (guardOn && G.block_clipboard) inp.addEventListener('paste', function (e) { e.preventDefault(); log('paste_blocked'); }); card.append(inp);
+      } else if (q.type === 'essay') {
+        var ta = el('textarea', { class: 'qs-essay', rows: 7, maxlength: 3000, 'aria-label': 'Jawaban uraian soal ' + (st.cur + 1), placeholder: 'Tulis jawabanmu di sini' }); ta.value = cur || '';
+        ta.addEventListener('input', function () { setAns(q, ta.value); }); if (guardOn && G.block_clipboard) ta.addEventListener('paste', function (e) { e.preventDefault(); log('paste_blocked'); });
+        card.append(el('p', { class: 'qs-muted' }, 'Soal uraian: tulis dengan kalimatmu sendiri. Dinilai oleh guru.'), ta);
+      } else if (q.type === 'multiple_select') {
+        var have = (st.answers[id] || []).map(String);
+        card.append(el('p', { class: 'qs-muted' }, 'Pilih semua jawaban yang benar. Boleh lebih dari satu.'));
+        q.options.forEach(function (o) {
+          var c = el('input', { type: 'checkbox', value: o.id }); c.checked = have.indexOf(o.id) > -1;
+          var lab = el('label', { class: 'qs-opt' + (c.checked ? ' sel' : '') }, c, el('span', {}, o.id + '. ' + o.text, o.image ? fig(o.image) : null));
+          c.addEventListener('change', function () { lab.classList.toggle('sel', c.checked); var picked = [].map.call(card.querySelectorAll('input[type=checkbox]:checked'), function (x) { return x.value; }); setAnsArr(q, picked); }); card.append(lab);
+        });
+      } else if (q.type === 'matching') {
+        var mp = QS.matchParts(q), mix = st.mix && st.mix[q.id], have2 = (st.answers[id] || []).slice();
+        if (!mix) { mix = shuffled(mp.rights); st.mix = st.mix || {}; st.mix[q.id] = mix; save(); }
+        card.append(el('p', { class: 'qs-muted' }, 'Pilih pasangan yang tepat untuk setiap pernyataan.'));
+        mp.lefts.forEach(function (left, i) {
+          var sel = el('select', { 'aria-label': 'Pasangan untuk: ' + left }, el('option', { value: '' }, 'Pilih pasangan...'), mix.map(function (r) { return el('option', { value: r }, r); }));
+          sel.value = have2[i] || '';
+          sel.addEventListener('change', function () { var arr = (st.answers[q.id] || []).slice(); while (arr.length < mp.lefts.length) arr.push(''); arr[i] = sel.value; setAnsArr(q, arr); });
+          card.append(el('div', { class: 'qs-match' }, el('span', { class: 'qs-mleft' }, (i + 1) + '. ' + left), sel));
+        });
       } else {
         q.options.forEach(function (o) {
           var r = el('input', { type: 'radio', name: 'qs-' + q.id, value: o.id }); r.checked = cur === o.id;
@@ -230,12 +254,13 @@
     // ---------- Submit & laporan ----------
     function buildReport(srv, reason) {
       var ended = srv && srv.finished_ms ? srv.finished_ms : now(), g = QS.grade(questions.some(function (q) { return q.answer_key; }) ? questions : [], st.answers);
+      var essays = questions.filter(function (q) { return q.type === 'essay'; }).map(function (q) { return { prompt: q.prompt, answer: String((st.answers[q.id] || [''])[0] || '') }; });
       var answeredN = 0; st.order.forEach(function (id) { if (answered(id)) answeredN++; });
       var dur = srv && srv.duration_seconds != null ? srv.duration_seconds : Math.round((ended - st.started_ms) / 1000), res = srv || null;
       var rep = { report_version: 1, quiz_id: Q.id, quiz_title: Q.title, quiz_version: Q.version || 1, attempt_id: st.attempt_id, student: { name: st.student.name, 'class': st.student['class'], number: st.student.number },
         timing: { started_at: st.started_iso, submitted_at: QS.isoLocal(new Date(ended)), duration_seconds: dur, active_seconds: Math.max(0, Math.round(dur - st.hidden_ms / 1000)), hidden_seconds: Math.round(st.hidden_ms / 1000), clock_source: st.clock_source },
-        result: { score: res ? res.score : (connected ? null : g.score), total_questions: questions.length, answered: answeredN, unanswered: questions.length - answeredN, correct: res ? res.correct : (connected ? null : g.correct), wrong: res ? res.wrong : (connected ? null : g.wrong), status: reason === 'timeout' ? 'timeout' : (reason === 'auto' ? 'auto_submitted' : 'submitted'), scoring_source: res ? 'apps_script' : (connected ? 'pending_server' : 'browser') },
-        activity_summary: QS.summarizeEvents(st.events), events: st.events.map(function (e) { return { type: e.type, at: e.at, sequence: e.sequence, detail: e.detail }; }), events_dropped: st.dropped || 0, exam_guard_policy: guardOn ? G.policy : 'off' };
+        result: { score: res ? res.score : (connected ? null : g.score), total_questions: questions.length, answered: answeredN, unanswered: questions.length - answeredN, correct: res ? res.correct : (connected ? null : g.correct), wrong: res ? res.wrong : (connected ? null : g.wrong), manual_pending: res && res.manual_pending != null ? res.manual_pending : essays.length, status: reason === 'timeout' ? 'timeout' : (reason === 'auto' ? 'auto_submitted' : 'submitted'), scoring_source: res ? 'apps_script' : (connected ? 'pending_server' : 'browser') },
+        essays: essays, activity_summary: QS.summarizeEvents(st.events), events: st.events.map(function (e) { return { type: e.type, at: e.at, sequence: e.sequence, detail: e.detail }; }), events_dropped: st.dropped || 0, exam_guard_policy: guardOn ? G.policy : 'off' };
       if (Q.report && Q.report.include_answers) rep.answers = st.answers;
       return rep;
     }
@@ -260,6 +285,7 @@
       rootEl.append(el('h1', {}, 'Hasil: ' + (rep.quiz_title || 'Kuis')));
       if (failure) rootEl.append(el('div', { class: 'qs-notice' }, 'Hasil belum terkonfirmasi diterima guru (' + (failure.message || failure.code || 'gagal') + '). Jawaban Anda tersimpan di perangkat ini. Coba kirim ulang, atau unduh laporan dan kirim ke guru secara manual.', el('br'), failure.code === 'expired' || failure.code === 'inactive' || failure.code === 'attempt_limit' ? null : el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { finished = true; send(st.reason || 'manual'); } }, 'Kirim ulang')));
       else if (connected && srv) rootEl.append(el('div', { class: 'qs-notice' }, 'Hasil telah diterima dan dicatat di Spreadsheet guru.'));
+      if (R.manual_pending) rootEl.append(el('div', { class: 'qs-notice' }, R.manual_pending + ' soal uraian dinilai oleh guru. Nilai di bawah belum termasuk soal uraian.'));
       if (st && st.status === 'preview') rootEl.append(el('div', { class: 'qs-notice' }, 'Pratinjau: tidak ada data yang dikirim.'));
       rootEl.append(el('div', { class: 'qs-card' }, el('div', { class: 'qs-stat' },
         el('div', {}, 'Nilai', el('b', {}, R.score == null ? 'Menunggu' : String(R.score))), el('div', {}, 'Dijawab', el('b', {}, R.answered + ' / ' + R.total_questions)), el('div', {}, 'Durasi', el('b', {}, QS.fmtDur(rep.timing.duration_seconds))), el('div', {}, 'Status', el('b', {}, R.status))),
@@ -270,9 +296,13 @@
       if (canReview) {
         var box = el('div', { class: 'qs-card' }, el('h2', {}, 'Pembahasan'));
         questions.forEach(function (q, i) {
-          var a = (rep.answers || st.answers || {})[q.id], g, key, exp;
-          if (rv) { var x = rv[q.id] || {}; g = { correct: !!x.correct }; key = (x.key || []).join(' / '); exp = x.explanation; } else { g = QS.gradeOne(q, a); key = q.type === 'multiple_choice' ? q.answer_key[0] : q.answer_key.join(' / '); exp = q.explanation; }
-          box.append(el('p', {}, el('b', {}, (i + 1) + '. '), q.prompt, el('br'), el('span', { class: g.correct ? 'qs-ok' : 'qs-bad' }, g.correct ? 'Benar. ' : 'Belum tepat. Kunci: ' + key + '. '), exp || ''));
+          var a = (rep.answers || st.answers || {})[q.id], g, keyArr, exp;
+          if (rv) { var x = rv[q.id] || {}; g = { correct: !!x.correct, manual: !!x.manual, ratio: x.ratio, hits: x.hits, of: x.of }; keyArr = x.key || []; exp = x.explanation; } else { g = QS.gradeOne(q, a); keyArr = QS.keyOf(q); exp = q.explanation; }
+          var verdict;
+          if (q.type === 'essay' || g.manual) verdict = el('span', { class: 'qs-muted' }, 'Dinilai guru. ' + (keyArr.length ? 'Pedoman: ' + keyArr.join(' ') + ' ' : ''));
+          else if (g.correct) verdict = el('span', { class: 'qs-ok' }, 'Benar. ');
+          else verdict = el('span', { class: 'qs-bad' }, (q.type === 'matching' && g.of && g.hits ? 'Sebagian benar (' + g.hits + ' dari ' + g.of + '). ' : 'Belum tepat. ') + 'Kunci: ' + QS.keyText(q, keyArr) + '. ');
+          box.append(el('p', {}, el('b', {}, (i + 1) + '. '), q.prompt, el('br'), verdict, exp || ''));
         }); rootEl.append(box);
       }
       var fname = (rep.quiz_title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + (rep.student.name || 'murid').toLowerCase().replace(/[^a-z0-9]+/g, '-'), text = QS.reportText(rep), json = JSON.stringify(rep, null, 2);

@@ -46,57 +46,124 @@
   }
 
   // ---------- Tab: Manual ----------
+  function textIn(obj, key, ph, max, after) { var t = h('input', { type: 'text', maxlength: max || 500, placeholder: ph || '', 'aria-label': ph || '' }); t.value = obj[key] == null ? '' : obj[key]; t.addEventListener('input', function () { obj[key] = t.value; if (after) after(); }); return t; }
+
+  // Pilihan ganda & pilihan ganda kompleks: satu editor, beda kontrol kunci (radio / kotak centang).
+  function optionsEditor(qq, changed) {
+    var multi = qq.type === 'multiple_select', box = h('div', { class: 'qs-opts' });
+    function paint() {
+      box.textContent = '';
+      qq.options.forEach(function (o) {
+        var t = textIn(o, 'text', 'Pilihan ' + o.id, 500, persist);
+        var k = h('input', { type: multi ? 'checkbox' : 'radio', name: 'c' + qq.id, 'aria-label': 'Jawaban benar: ' + o.id }); k.checked = qq.answer_key.indexOf(o.id) > -1;
+        k.addEventListener('change', function () {
+          if (multi) qq.answer_key = qq.options.map(function (x) { return x.id; }).filter(function (id) { return id === o.id ? k.checked : qq.answer_key.indexOf(id) > -1; }); else qq.answer_key = [o.id];
+          qq.review = false; changed();
+        });
+        box.append(h('div', { class: 'opt' }, k, h('b', {}, o.id + '.'), t));
+      });
+      var more = K.btn('+ Pilihan', function () { if (qq.options.length >= 8) return; qq.options.push({ id: QS.LETTERS[qq.options.length], text: '' }); persist(); drawAll(); }), less = K.btn('− Pilihan', function () { if (qq.options.length <= 2) return; var rm = qq.options.pop(); qq.answer_key = qq.answer_key.filter(function (id) { return id !== rm.id; }); persist(); drawAll(); });
+      more.disabled = qq.options.length >= 8; less.disabled = qq.options.length <= 2;
+      box.append(h('div', { class: 'acts' }, more, less), h('small', { class: 'muted' }, multi ? 'Centang semua jawaban yang benar (boleh lebih dari satu). Murid harus memilih persis semuanya agar benar.' : 'Pilih bulatan pada jawaban yang benar.'));
+    }
+    paint(); return box;
+  }
+
+  // Menjodohkan: satu baris per pasangan (kiri, kanan benar). Murid melihat sisi kanan dalam urutan acak.
+  function pairsEditor(qq, changed) {
+    var box = h('div', { class: 'qs-pairs' });
+    function paint() {
+      box.textContent = '';
+      box.append(h('div', { class: 'qs-pair qs-pair-h' }, h('b', {}, 'Kiri (pernyataan)'), h('b', {}, 'Kanan (pasangan benar)'), h('span')));
+      qq.pairs.forEach(function (pr, k) {
+        var rm = K.btn('✕', function () { if (qq.pairs.length <= 2) return; qq.pairs.splice(k, 1); changed(); paint(); }); rm.setAttribute('aria-label', 'Hapus pasangan ' + (k + 1)); rm.disabled = qq.pairs.length <= 2;
+        box.append(h('div', { class: 'qs-pair' }, textIn(pr, 'left', 'Kiri ' + (k + 1), 200, changed), textIn(pr, 'right', 'Kanan ' + (k + 1), 200, changed), rm));
+      });
+      var add = K.btn('+ Pasangan', function () { if (qq.pairs.length >= 10) return; qq.pairs.push({ left: '', right: '' }); changed(); paint(); }); add.disabled = qq.pairs.length >= 10;
+      var bulk = h('textarea', { rows: 4, placeholder: 'Satu pasangan per baris, contoh:\nKucing = Cat\nAnjing = Dog', 'aria-label': 'Tempel banyak pasangan' }), bn = h('small', { class: 'muted', 'aria-live': 'polite' });
+      var det = h('details', {}, h('summary', {}, 'Tempel banyak pasangan sekaligus'), bulk, h('div', { class: 'acts' }, K.btn('Ganti pasangan dengan isi ini', function () { var r = QS.parsePairs(bulk.value); if (r.length < 2) { bn.textContent = 'Tulis minimal 2 baris dengan tanda = (contoh: Kucing = Cat).'; return; } qq.pairs = r; changed(); paint(); })), bn);
+      box.append(h('div', { class: 'acts' }, add), det, h('small', { class: 'muted' }, 'Tulis pasangan yang benar di setiap baris. Maksimal 10 pasangan. Nilai dihitung per pasangan yang tepat.'));
+    }
+    paint(); return box;
+  }
+
+  function answerEditor(qq, changed) {
+    if (qq.type === 'multiple_choice' || qq.type === 'multiple_select') return optionsEditor(qq, changed);
+    if (qq.type === 'matching') return pairsEditor(qq, changed);
+    if (qq.type === 'true_false') { var s1 = h('select', {}, h('option', { value: 'true' }, 'Pernyataan benar'), h('option', { value: 'false' }, 'Pernyataan salah')); s1.value = qq.answer_key[0] || 'true'; s1.addEventListener('change', function () { qq.answer_key = [s1.value]; changed(); }); return field('Kunci', s1); }
+    if (qq.type === 'essay') { var ta = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'Contoh: memuat 3 ciri utama, memakai bahasa baku' }); ta.value = qq.answer_key[0] || ''; ta.addEventListener('input', function () { qq.answer_key = ta.value.trim() ? [ta.value] : []; changed(); }); return field('Pedoman penilaian (opsional)', ta, 'Soal uraian tidak dinilai otomatis: murid mengetik jawaban, guru yang menilai. Pedoman ini tampil di pembahasan murid.'); }
+    var a = h('input', { type: 'text', maxlength: 600, placeholder: 'Contoh: kucing; cat' }); a.value = qq.answer_key.join('; '); a.addEventListener('input', function () { qq.answer_key = a.value.split(';').map(function (x) { return x.trim(); }).filter(Boolean); changed(); });
+    return field('Jawaban yang diterima (pisahkan dengan ;)', a, 'Huruf besar/kecil dan aksen tidak dibedakan.');
+  }
+
   function card(qq, i) {
     function changed() { persist(); drawStatus(); }
-    var body = [field('Pertanyaan', inp(qq, 'prompt', { rows: 2, max: 2000 })), window.QSImages.editor(qq, K, qz, changed), videoEditor(qq, changed)];
-    if (qq.type === 'multiple_choice') {
-      qq.options.forEach(function (o, k) {
-        var t = h('input', { type: 'text', maxlength: 500, 'aria-label': 'Pilihan ' + o.id, placeholder: 'Pilihan ' + o.id }); t.value = o.text; t.addEventListener('input', function () { o.text = t.value; persist(); });
-        var r = h('input', { type: 'radio', name: 'c' + qq.id, 'aria-label': 'Jawaban benar: ' + o.id }); r.checked = qq.answer_key[0] === o.id; r.addEventListener('change', function () { qq.answer_key = [o.id]; qq.review = false; persist(); drawStatus(); });
-        body.push(h('div', { class: 'opt' }, r, h('b', {}, o.id + '.'), t), window.QSImages.editor(o, K, qz, changed));
-      });
-      body.push(h('small', { class: 'muted' }, 'Pilih tombol radio pada jawaban yang benar.'));
-    } else if (qq.type === 'true_false') {
-      var s = h('select', {}, h('option', { value: 'true' }, 'Pernyataan benar'), h('option', { value: 'false' }, 'Pernyataan salah')); s.value = qq.answer_key[0] || 'true'; s.addEventListener('change', function () { qq.answer_key = [s.value]; persist(); }); body.push(field('Kunci', s));
-    } else {
-      var a = h('input', { type: 'text', maxlength: 600 }); a.value = qq.answer_key.join('; '); a.addEventListener('input', function () { qq.answer_key = a.value.split(';').map(function (x) { return x.trim(); }).filter(Boolean); persist(); }); body.push(field('Jawaban yang diterima (pisahkan dengan ;)', a));
-    }
-    body.push(field('Pembahasan (opsional)', inp(qq, 'explanation', { max: 2000 })), h('div', { class: 'acts' }, field('Skor soal', inp(qq, 'points', { type: 'number', num: true, min: 0, maxv: 100 })), field('Bagian (opsional)', inp(qq, 'section', { max: 120 }))));
+    var hasOptImg = (qq.options || []).some(function (o) { return o.image; }), isOpt = qq.type === 'multiple_choice' || qq.type === 'multiple_select';
+    var optImgs = isOpt ? h('details', {}, h('summary', {}, hasOptImg ? 'Gambar pada pilihan (terpasang)' : 'Gambar pada pilihan'), qq.options.map(function (o) { return h('div', {}, h('small', { class: 'muted' }, 'Pilihan ' + o.id), window.QSImages.editor(o, K, qz, changed)); })) : null;
+    if (optImgs) optImgs.open = hasOptImg;
+    var more = h('details', { class: 'qs-extra' }, h('summary', {}, 'Tambahan: gambar, video, pembahasan, skor'), window.QSImages.editor(qq, K, qz, changed), videoEditor(qq, changed), optImgs,
+      field('Pembahasan (opsional)', inp(qq, 'explanation', { rows: 2, max: 2000 })), h('div', { class: 'acts' }, qq.type === 'essay' ? null : field('Skor soal', inp(qq, 'points', { type: 'number', num: true, min: 0, maxv: 100 })), field('Bagian (opsional)', inp(qq, 'section', { max: 120 }))));
+    more.open = !!(qq.image || qq.video || hasOptImg || qq.explanation || qq.section || (qq.type !== 'essay' && Number(qq.points) !== 1));
+    var body = [field('Pertanyaan', inp(qq, 'prompt', { rows: 3, max: 2000, after: drawStatus })), answerEditor(qq, changed), more];
     var flag = qq.review ? h('div', { class: 'qs-warn' }, 'Perlu ditinjau: ' + (qq.notes.join(' ') || 'hasil impor ambigu') + ' ', K.btn('Sudah saya tinjau', function () { qq.review = false; qq.notes = []; persist(); drawAll(); })) : null;
-    return h('div', { class: 'qcard' + (qq.review ? ' qs-review' : '') }, h('div', { class: 'hd2' }, h('b', {}, (i + 1) + '. ' + QS.TYPES[qq.type]), h('span', {}, K.btn('↑', function () { move(i, -1); }), ' ', K.btn('↓', function () { move(i, 1); }), ' ', K.btn('Duplikat', function () { var c = JSON.parse(JSON.stringify(qq)); c.id = QS.uid('q'); qz.questions.splice(i + 1, 0, c); persist(); drawAll(); }), ' ', K.btn('Hapus', function () { qz.questions.splice(i, 1); persist(); drawAll(); }))), flag, body);
+    return h('div', { class: 'qcard' + (qq.review ? ' qs-review' : '') }, h('div', { class: 'hd2' }, h('b', {}, (i + 1) + '. ' + QS.TYPES[qq.type]), h('span', {}, K.btn('↑', function () { move(i, -1); }), ' ', K.btn('↓', function () { move(i, 1); }), ' ', K.btn('Duplikat', function () { var c = JSON.parse(JSON.stringify(qq)); c.id = QS.uid('q'); qz.questions.splice(i + 1, 0, c); persist(); drawAll(); }), ' ', K.btn('Hapus', function () { if (qq.prompt.trim() && !confirm('Hapus soal ' + (i + 1) + '?')) return; qz.questions.splice(i, 1); persist(); drawAll(); }))), flag, body);
   }
   function move(i, d) { var j = i + d; if (j < 0 || j >= qz.questions.length) return; var t = qz.questions[i]; qz.questions[i] = qz.questions[j]; qz.questions[j] = t; persist(); drawAll(); }
+
+  // Bentuk Tes: centang satu atau lebih. Yang dicentang menentukan tombol "+ soal" yang muncul.
+  function formPicker() {
+    var cur = QS.formsOf(qz), counts = {}, grid = h('div', { class: 'qs-forms' });
+    qz.questions.forEach(function (x) { counts[x.type] = (counts[x.type] || 0) + 1; });
+    QS.FORMS.forEach(function (t) {
+      var c = h('input', { type: 'checkbox' }); c.checked = cur.indexOf(t) > -1;
+      c.addEventListener('change', function () { var f = QS.formsOf(qz).filter(function (x) { return x !== t; }); if (c.checked) f.push(t); qz.quiz.forms = QS.FORMS.filter(function (x) { return f.indexOf(x) > -1; }); persist(); drawAll(); });
+      grid.append(h('label', { class: 'qs-chk qs-form' }, c, QS.TYPES[t]));
+    });
+    var have = QS.FORMS.concat(['true_false']).filter(function (t) { return counts[t]; }).map(function (t) { return QS.TYPES[t] + ' ' + counts[t]; }).join(' · ');
+    return h('div', { class: 'qs-formbox' }, h('div', { class: 'qs-formhead' }, h('b', {}, 'Bentuk Tes'), h('small', {}, 'Centang lebih dari satu bila tesnya campuran')), h('div', {}, grid, h('p', { class: 'muted qs-have' }, 'Soal saat ini: ' + (have || '—'))));
+  }
+  function addQuestion(t) {
+    qz.questions.push(QS.blankQuestion(t)); persist(); drawAll();
+    var cards = bd.querySelectorAll('.qcard'), last = cards[cards.length - 1];
+    if (last) { last.scrollIntoView({ behavior: 'smooth', block: 'center' }); var f = last.querySelector('textarea'); if (f) f.focus({ preventScroll: true }); }
+  }
+  function addBar() {
+    var f = QS.formsOf(qz);
+    if (!f.length) return h('p', { class: 'muted' }, 'Centang minimal satu Bentuk Tes di atas untuk menambah soal.');
+    return h('div', { class: 'qs-addbar' }, h('b', {}, 'Tambah soal:'), f.map(function (t) { return K.btn('+ ' + QS.TYPES[t], function () { addQuestion(t); }, 'btn-sky'); }));
+  }
   function manualTab() {
     var m = qz.quiz, dur = { get v() { return Math.round(m.duration_seconds / 60); } }, durI = h('input', { type: 'number', min: 0, max: 240 }); durI.value = dur.v; durI.addEventListener('input', function () { m.duration_seconds = Math.min(240, Math.max(0, Number(durI.value) || 0)) * 60; persist(); });
     return [h('div', { class: 'acts' }, field('Judul kuis', inp(m, 'title', { max: 120 })), field('Mata pelajaran', inp(m, 'subject', { max: 80 })), field('Kelas', inp(m, 'class_label', { max: 60 }))),
       h('div', { class: 'acts' }, field('Durasi (menit, 0 = tanpa batas)', durI), field('Batas percobaan (0 = tidak dibatasi)', inp(m, 'attempt_limit', { type: 'number', num: true, min: 0, maxv: 99 }))),
       h('div', { class: 'acts' }, chk(m, 'shuffle', 'Acak urutan soal'), chk(m, 'show_explanation', 'Tampilkan pembahasan setelah dikumpulkan')),
-      h('div', { class: 'acts' }, K.btn('+ Pilihan ganda', function () { qz.questions.push(QS.blankQuestion('multiple_choice')); persist(); drawAll(); }), K.btn('+ Benar/Salah', function () { qz.questions.push(QS.blankQuestion('true_false')); persist(); drawAll(); }), K.btn('+ Isian singkat', function () { qz.questions.push(QS.blankQuestion('short_answer')); persist(); drawAll(); })),
-      qz.questions.length ? qz.questions.map(card) : h('p', { class: 'muted' }, 'Belum ada soal. Tambahkan dengan tombol di atas, atau gunakan tab Import File / Markdown.')];
+      formPicker(), qz.questions.length ? null : addBar(),
+      qz.questions.length ? qz.questions.map(card) : h('p', { class: 'muted' }, 'Belum ada soal. Tambahkan dengan tombol di atas, atau gunakan tab Import File / Markdown.'),
+      qz.questions.length ? addBar() : null];
   }
 
   // ---------- Tab: Import / Markdown ----------
   function previewBox(r, apply) {
-    var rev = r.questions.filter(function (x) { return x.review; }).length, mc = r.questions.filter(function (x) { return x.type === 'multiple_choice'; }).length, tf = r.questions.filter(function (x) { return x.type === 'true_false'; }).length;
-    var box = h('div', { class: 'qs-prev' }, h('b', {}, 'Terdeteksi: ' + r.questions.length + ' soal (' + mc + ' pilihan ganda, ' + tf + ' benar/salah, ' + (r.questions.length - mc - tf) + ' isian)'), h('p', {}, r.questions.filter(function (x) { return x.explanation; }).length + ' soal punya pembahasan; ' + r.questions.filter(function (x) { return x.answer_key.length; }).length + ' soal punya kunci.' + (rev ? ' ' + rev + ' soal perlu ditinjau.' : '')));
+    var rev = r.questions.filter(function (x) { return x.review; }).length, cnt = {}; r.questions.forEach(function (x) { cnt[x.type] = (cnt[x.type] || 0) + 1; });
+    var box = h('div', { class: 'qs-prev' }, h('b', {}, 'Terdeteksi: ' + r.questions.length + ' soal (' + (Object.keys(cnt).map(function (t) { return cnt[t] + ' ' + QS.TYPES[t].toLowerCase(); }).join(', ') || '-') + ')'), h('p', {}, r.questions.filter(function (x) { return x.explanation; }).length + ' soal punya pembahasan; ' + r.questions.filter(function (x) { return x.answer_key.length; }).length + ' soal punya kunci.' + (rev ? ' ' + rev + ' soal perlu ditinjau.' : '')));
     if (r.warnings && r.warnings.length) box.append(h('ul', { class: 'qs-warn' }, r.warnings.slice(0, 30).map(function (w) { return h('li', {}, w); })));
     if (r.questions.length) box.append(h('div', { class: 'acts' }, K.btn('Tambahkan ke kuis ini', function () { apply(false); }, 'btn-sky'), K.btn('Ganti semua soal', function () { if (!qz.questions.length || confirm('Ganti seluruh soal kuis ini?')) apply(true); }), h('small', { class: 'muted' }, 'Soal bertanda perlu ditinjau tidak dapat diterbitkan sebelum Anda memeriksanya di tab Buat Manual.')));
     return box;
   }
-  function applyImport(r, replace) { if (r.title && !qz.quiz.title) qz.quiz.title = r.title; if (replace) qz.questions = []; r.questions.forEach(function (x) { x.id = QS.uid('q'); qz.questions.push(x); }); imp = null; mdText = ''; tab = 'manual'; persist(); drawAll(); }
+  function applyImport(r, replace) { if (r.title && !qz.quiz.title) qz.quiz.title = r.title; var fm = QS.formsOf(qz); if (replace) qz.questions = []; r.questions.forEach(function (x) { x.id = QS.uid('q'); qz.questions.push(x); if (QS.FORMS.indexOf(x.type) > -1 && fm.indexOf(x.type) < 0) fm.push(x.type); }); qz.quiz.forms = QS.FORMS.filter(function (t) { return fm.indexOf(t) > -1; }); imp = null; mdText = ''; tab = 'manual'; persist(); drawAll(); }
   function importTab() {
     var file = h('input', { type: 'file', accept: '.docx,.xlsx,.csv,.txt,.md,.markdown,.json,.pdf', 'aria-label': 'Pilih berkas kuis' }), box = h('div', {});
     file.addEventListener('change', function () { var f = file.files[0]; if (!f) return; box.textContent = ''; box.append(msg('Membaca ' + f.name + '...')); QS.importFile(f).then(function (r) { imp = r; box.textContent = ''; box.append(h('p', { class: 'muted' }, 'Format terbaca: ' + r.format), previewBox(r, function (rep) { if (r.whole && rep) { var w = r.whole; w.quiz.id = QS.uid('quiz'); setQuiz(w); tab = 'manual'; drawAll(); } else applyImport(r, rep); })); }, function (e) { box.textContent = ''; box.append(msg(e.message, 'bad')); }); });
     return [h('p', {}, 'Format didukung: DOCX, XLSX, CSV, TXT, Markdown, JSON. File diproses di perangkat Anda; tidak diunggah.'), field('Pilih berkas', file), h('div', { class: 'acts' }, K.btn('Unduh template CSV/Excel', function () { K.download('template-kuis.csv', 'text/csv', QS.csvTemplate()); })), box,
-      h('details', {}, h('summary', {}, 'Catatan format'), h('ul', {}, h('li', {}, 'XLSX/CSV: kolom question, type, option_a sampai option_d, answer, explanation, points.'), h('li', {}, 'DOCX/TXT: ikuti aturan Markdown (tab sebelah): nomor soal, opsi A./B., baris ANSWER:.'), h('li', {}, 'PDF belum didukung: salin teksnya ke tab Markdown. PDF pindaian butuh OCR dan wajib diperiksa manual.')))];
+      h('details', {}, h('summary', {}, 'Catatan format'), h('ul', {}, h('li', {}, 'XLSX/CSV: kolom question, type, option_a sampai option_d, answer, explanation, points, pairs. type: multiple_choice, multiple_select, matching, short_answer, essay.'), h('li', {}, 'Pilihan ganda kompleks: answer berisi beberapa huruf, contoh A;C. Menjodohkan: kolom pairs, contoh Kucing=Cat; Anjing=Dog.'), h('li', {}, 'DOCX/TXT: ikuti aturan Markdown (tab sebelah): nomor soal, opsi A./B., baris ANSWER:.'), h('li', {}, 'PDF belum didukung: salin teksnya ke tab Markdown. PDF pindaian butuh OCR dan wajib diperiksa manual.')))];
   }
-  var EXAMPLE = '# Kuis Bahasa Inggris\n## Descriptive Text\n### 1. What is the purpose of descriptive text?\nA. To entertain readers\nB. To describe a person or place\nC. To explain a process\nD. To retell past events\nANSWER: B\nEXPLANATION: Descriptive text describes a particular subject.\n\n### 2. The sky is blue.\nTYPE: true_false\nANSWER: true\n\n### 3. Capital city of France?\nANSWER: Paris';
+  var EXAMPLE = '# Kuis Bahasa Inggris\n## Descriptive Text\n### 1. What is the purpose of descriptive text?\nA. To entertain readers\nB. To describe a person or place\nC. To explain a process\nD. To retell past events\nANSWER: B\nEXPLANATION: Descriptive text describes a particular subject.\n\n### 2. Which sentences use simple present tense?\nA. She reads a book\nB. He is running\nC. They play football\nANSWER: A, C\n\n### 3. Match the word with its meaning.\nPAIR: Big = Besar\nPAIR: Small = Kecil\nPAIR: Fast = Cepat\n\n### 4. Capital city of France?\nANSWER: Paris\n\n### 5. Describe your best friend.\nTYPE: essay\nANSWER: Pedoman: ada ciri fisik dan sifat';
   function markdownTab() {
     var ta = h('textarea', { rows: 12, placeholder: 'Tempel atau ketik soal di sini', 'aria-label': 'Teks Markdown kuis' }), box = h('div', {}); ta.value = mdText;
     function parse() { mdText = ta.value; box.textContent = ''; if (!mdText.trim()) return; var r = QS.parseMarkdown(mdText); box.append(previewBox(r, function (rep) { applyImport(r, rep); })); }
     ta.addEventListener('input', function () { clearTimeout(ta._t); ta._t = setTimeout(parse, 300); }); parse();
     return [field('Teks soal', ta), h('div', { class: 'acts' }, K.btn('Isi contoh', function () { ta.value = EXAMPLE; parse(); })), box,
-      h('details', {}, h('summary', {}, 'Aturan penulisan'), h('ul', {}, h('li', {}, '# Judul kuis; ## Nama bagian (opsional).'), h('li', {}, 'Soal diawali nomor: "1." / "1)" / "### 1.". Opsi diawali "A." "B." (boleh dalam satu baris).'), h('li', {}, 'ANSWER: B (pilihan ganda), ANSWER: true (benar/salah, tambahkan TYPE: true_false), ANSWER: jawaban1; jawaban2 (isian).'), h('li', {}, 'EXPLANATION: pembahasan sampai soal berikutnya. POINTS: 2 untuk skor.'), h('li', {}, 'Kunci yang tidak cocok atau hilang ditandai "perlu ditinjau" dan tidak akan diterbitkan sebelum Anda memeriksanya.')))];
+      h('details', {}, h('summary', {}, 'Aturan penulisan'), h('ul', {}, h('li', {}, '# Judul kuis; ## Nama bagian (opsional).'), h('li', {}, 'Soal diawali nomor: "1." / "1)" / "### 1.". Opsi diawali "A." "B." (boleh dalam satu baris).'), h('li', {}, 'ANSWER: B (pilihan ganda), ANSWER: A, C (pilihan ganda kompleks), ANSWER: jawaban1; jawaban2 (isian singkat).'), h('li', {}, 'Menjodohkan: tulis satu baris PAIR: kiri = kanan untuk setiap pasangan.'), h('li', {}, 'Uraian: tulis TYPE: essay. ANSWER: boleh diisi sebagai pedoman penilaian (opsional).'), h('li', {}, 'EXPLANATION: pembahasan sampai soal berikutnya. POINTS: 2 untuk skor.'), h('li', {}, 'Kunci yang tidak cocok atau hilang ditandai "perlu ditinjau" dan tidak akan diterbitkan sebelum Anda memeriksanya.')))];
   }
 
   // ---------- Tab: Bank ----------
@@ -148,8 +215,16 @@
   function preview() { if (!ready()) return; out.textContent = ''; var p = QS.publicPackage(qz, true); p.quiz.collect = { mode: 'basic' }; window.QSEngine.run(out, p, { preview: true }); out.scrollIntoView({ behavior: 'smooth' }); K.ev('tool_workflow_completed'); }
   function printView() {
     if (!ready()) return; out.textContent = ''; var o = h('div', {}); o.append(h('h1', {}, qz.quiz.title || 'Lembar Soal'), h('p', { class: 'muted' }, 'Nama: ____________________   Kelas: ______   Tanggal: ____________'));
-    qz.questions.forEach(function (x, i) { o.append(h('p', {}, h('b', {}, (i + 1) + '. '), x.prompt)); if (x.image) o.append(h('img', { src: x.image.src, alt: x.image.caption, style: 'max-width:60%' })); if (x.video) o.append(h('p', { class: 'muted' }, 'Video (' + QS.VIDEO_PROVIDERS[x.video.provider] + '): ' + QS.videoWatchUrl(x.video) + (x.video.caption ? ' — ' + x.video.caption : ''))); if (x.type === 'multiple_choice') o.append(h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, p.text, p.image ? h('img', { src: p.image.src, alt: p.image.caption, style: 'display:block;max-width:40%' }) : null); }))); else if (x.type === 'true_false') o.append(h('p', {}, '☐ Benar     ☐ Salah')); else o.append(h('p', {}, 'Jawaban: ____________________')); });
-    o.append(h('h2', { class: 'pb' }, 'Kunci jawaban'), h('ol', {}, qz.questions.map(function (x) { return h('li', {}, x.type === 'multiple_choice' ? x.answer_key[0] + '. ' + (x.options.filter(function (p) { return p.id === x.answer_key[0]; })[0] || {}).text : x.type === 'true_false' ? (x.answer_key[0] === 'true' ? 'Benar' : 'Salah') : x.answer_key[0], x.explanation ? ' — ' + x.explanation : ''); })));
+    qz.questions.forEach(function (x, i) {
+      o.append(h('p', {}, h('b', {}, (i + 1) + '. '), x.prompt)); if (x.image) o.append(h('img', { src: x.image.src, alt: x.image.caption, style: 'max-width:60%' })); if (x.video) o.append(h('p', { class: 'muted' }, 'Video (' + QS.VIDEO_PROVIDERS[x.video.provider] + '): ' + QS.videoWatchUrl(x.video) + (x.video.caption ? ' — ' + x.video.caption : '')));
+      if (x.type === 'multiple_choice') o.append(h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, p.text, p.image ? h('img', { src: p.image.src, alt: p.image.caption, style: 'display:block;max-width:40%' }) : null); })));
+      else if (x.type === 'multiple_select') { o.append(h('p', { class: 'muted' }, 'Pilih semua jawaban yang benar.'), h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, '☐ ' + p.text, p.image ? h('img', { src: p.image.src, alt: p.image.caption, style: 'display:block;max-width:40%' }) : null); }))); }
+      else if (x.type === 'matching') { var mp = QS.matchParts(x), rights = mp.rights.slice().sort(function (a, b) { return QS.norm(a).localeCompare(QS.norm(b)); }); o.append(h('p', { class: 'muted' }, 'Tulis huruf pasangan yang tepat pada kotak.'), h('table', {}, h('tr', {}, h('th', {}, 'Pernyataan'), h('th', {}, 'Pasangan')), mp.lefts.map(function (l, k) { return h('tr', {}, h('td', {}, '[ ] ' + (k + 1) + '. ' + l), h('td', {}, rights[k] != null ? QS.LETTERS[k] + '. ' + rights[k] : '')); }))); }
+      else if (x.type === 'true_false') o.append(h('p', {}, '☐ Benar     ☐ Salah'));
+      else if (x.type === 'essay') o.append(h('p', {}, '______________________________________________'), h('p', {}, '______________________________________________'), h('p', {}, '______________________________________________'));
+      else o.append(h('p', {}, 'Jawaban: ____________________'));
+    });
+    o.append(h('h2', { class: 'pb' }, 'Kunci jawaban'), h('ol', {}, qz.questions.map(function (x) { var k = QS.keyOf(x); return h('li', {}, x.type === 'essay' ? (k.length ? 'Pedoman: ' + k[0] : 'Dinilai guru') : x.type === 'matching' ? (function () { var mp = QS.matchParts(x), rights = mp.rights.slice().sort(function (a, b) { return QS.norm(a).localeCompare(QS.norm(b)); }); return mp.lefts.map(function (l, n) { var ix = rights.map(QS.norm).indexOf(QS.norm(k[n])); return (n + 1) + '=' + (ix > -1 ? QS.LETTERS[ix] : '?'); }).join(', '); })() : QS.keyText(x), x.explanation ? ' — ' + x.explanation : ''); })));
     out.append(o, h('div', { class: 'acts' }, K.btn('Cetak / simpan PDF', function () { K.ev('document_exported'); window.print(); }, 'btn-sky'), K.btn('Tutup pratinjau', function () { out.textContent = ''; })));
   }
 
@@ -166,8 +241,9 @@
     return h('div', { class: 'qs-conn' }, steps,
       h('div', { class: 'acts' }, K.btn('Salin kode Apps Script', function () { fetchText('/tools/quiz-studio/Code.gs').then(function (t) { K.copy(t).then(function (ok) { status.textContent = ok ? 'Kode disalin. Tempel di editor Apps Script.' : 'Gagal menyalin; gunakan Unduh Code.gs.'; }); }, function (e) { status.textContent = e.message; }); }), K.btn('Unduh Code.gs', function () { fetchText('/tools/quiz-studio/Code.gs').then(function (t) { K.download('Code.gs', 'text/plain', t); }); })),
       field('URL Web App (/exec)', url), field('Token admin (disimpan hanya di peramban ini, tidak pernah masuk berkas murid)', token),
-      h('div', { class: 'acts' }, K.btn('Uji koneksi', function () { if (!guard()) return; status.textContent = 'Menguji...'; post({ action: 'adminPing', admin_token: token.value.trim() }).then(function (r) { status.textContent = r.ok ? 'Terhubung. Versi script ' + r.version + ', spreadsheet: ' + r.sheet : 'Gagal: ' + (r.message || r.code); }, function () { status.textContent = 'Tidak dapat terhubung. Periksa URL, deployment ("Siapa saja"), dan koneksi internet.'; }); }),
-        K.btn('Daftarkan kuis ke Spreadsheet', function () { if (!guard() || !ready()) return; var snap = QS.hash(qz), ver = qz.quiz.registered_hash && qz.quiz.registered_hash !== snap ? qz.quiz.version + 1 : qz.quiz.version; status.textContent = 'Mendaftarkan...'; var cfg = QS.configForSheet(qz); cfg.quiz_version = ver; post({ action: 'registerQuiz', admin_token: token.value.trim(), config: cfg }).then(function (r) { if (r.ok) { qz.quiz.version = ver; qz.quiz.registered_hash = snap; persist(); status.textContent = 'Terdaftar (' + r.registered + ' soal, versi ' + ver + '). Sekarang unduh kuis HTML.'; } else status.textContent = 'Gagal: ' + (r.message || r.code); }, function () { status.textContent = 'Tidak dapat terhubung ke server.'; }); }, 'btn-sky'),
+      h('div', { class: 'acts' }, K.btn('Uji koneksi', function () { if (!guard()) return; status.textContent = 'Menguji...'; post({ action: 'adminPing', admin_token: token.value.trim() }).then(function (r) { status.textContent = r.ok ? 'Terhubung. Versi script ' + r.version + ', spreadsheet: ' + r.sheet + (String(r.version) < '2.1.0' ? '. Script ini versi lama: salin ulang kode terbaru agar pilihan ganda kompleks, menjodohkan, dan uraian dinilai benar.' : '') : 'Gagal: ' + (r.message || r.code); }, function () { status.textContent = 'Tidak dapat terhubung. Periksa URL, deployment ("Siapa saja"), dan koneksi internet.'; }); }),
+        K.btn('Daftarkan kuis ke Spreadsheet', function () { if (!guard() || !ready()) return; var snap = QS.hash(qz), ver = qz.quiz.registered_hash && qz.quiz.registered_hash !== snap ? qz.quiz.version + 1 : qz.quiz.version; status.textContent = 'Mendaftarkan...'; var cfg = QS.configForSheet(qz); cfg.quiz_version = ver; var needNew = qz.questions.some(function (x) { return ['multiple_select', 'matching', 'essay'].indexOf(x.type) > -1; });
+          (needNew ? post({ action: 'adminPing', admin_token: token.value.trim() }) : Promise.resolve({ ok: true, version: '9' })).then(function (pg) { if (pg.ok && String(pg.version) < '2.1.0') return { ok: false, message: 'Script Apps Script Anda masih versi lama dan belum bisa menilai pilihan ganda kompleks, menjodohkan, atau uraian. Salin ulang kode terbaru (tombol Salin kode Apps Script), tempel menggantikan kode lama, lalu Terapkan > Kelola deployment > Edit > Versi baru.' }; return post({ action: 'registerQuiz', admin_token: token.value.trim(), config: cfg }); }).then(function (r) { if (r.ok) { qz.quiz.version = ver; qz.quiz.registered_hash = snap; persist(); status.textContent = 'Terdaftar (' + r.registered + ' soal, versi ' + ver + '). Sekarang unduh kuis HTML.'; } else status.textContent = 'Gagal: ' + (r.message || r.code); }, function () { status.textContent = 'Tidak dapat terhubung ke server.'; }); }, 'btn-sky'),
         K.btn('Salin JSON kunci (manual)', function () { K.copy(JSON.stringify(QS.configForSheet(qz))).then(function (ok) { status.textContent = ok ? 'Disalin. Tempel pada sel answer_key di sheet QuizConfig jika pendaftaran otomatis gagal.' : 'Gagal menyalin.'; }); })), status,
       h('p', { class: 'privacy' }, 'Connected: kunci jawaban disimpan di Spreadsheet Anda dan tidak ada di berkas murid; nilai dihitung ulang oleh Apps Script. Kuota dan batas eksekusi Google berlaku. Murid memerlukan internet saat mulai dan saat mengumpulkan. Jika URL bocor: jalankan disableEndpoint() atau rotateAdminToken().'));
   }

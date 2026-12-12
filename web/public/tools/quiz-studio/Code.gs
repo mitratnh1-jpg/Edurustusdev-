@@ -1,14 +1,14 @@
 /**
  * RUtusDev Edu - Quiz Studio Connected (Google Apps Script)
- * Versi script: 2.0.0
+ * Versi script: 2.1.0 (mendukung pilihan ganda kompleks, menjodohkan, dan uraian)
  *
  * PASANG (ringkas): buka Spreadsheet milik Anda > Ekstensi > Apps Script > tempel seluruh kode ini >
  * jalankan fungsi setup() sekali (beri otorisasi) > Terapkan > Deployment baru > jenis "Aplikasi web" >
  * Jalankan sebagai: Saya | Yang memiliki akses: Siapa saja > salin URL aplikasi web ke Quiz Studio.
  * Token admin ada di sheet "Readme" setelah setup(). JANGAN bagikan Spreadsheet ini kepada murid.
  */
-var VERSION = '2.0.0';
-var MAX_BODY = 150000, MAX_EVENTS = 300, MAX_NAME = 80, MAX_CLASS = 40, MAX_TEXT = 500;
+var VERSION = '2.1.0';
+var MAX_BODY = 150000, MAX_EVENTS = 300, MAX_NAME = 80, MAX_CLASS = 40, MAX_TEXT = 500, MAX_ESSAY = 3000;
 var SHEETS = {
   Attempts: ['attempt_id', 'submitted_at', 'quiz_id', 'quiz_title', 'quiz_version', 'student_name', 'student_class', 'student_number', 'started_at', 'finished_at', 'duration_seconds', 'active_seconds', 'score', 'correct_count', 'wrong_count', 'answered_count', 'unanswered_count', 'status', 'scoring_source', 'clock_source', 'warnings_shown', 'event_summary_json', 'answers_json'],
   Events: ['attempt_id', 'event_time', 'event_type', 'event_detail', 'event_sequence'],
@@ -99,22 +99,41 @@ function start_(d) {
 }
 
 // ---------- kumpulkan hasil ----------
+function given_(type, a) {
+  if (!Array.isArray(a)) return false;
+  if (type === 'multiple_select' || type === 'matching') return a.some(function (x) { return String(x == null ? '' : x).trim() !== ''; });
+  return a.length > 0 && String(a[0]).trim() !== '';
+}
+function letters_(arr) { var o = {}, r = []; (arr || []).forEach(function (x) { var L = String(x).toUpperCase().trim(); if (L && !o[L]) { o[L] = 1; r.push(L); } }); return r.sort(); }
+
+// Uraian tidak dinilai otomatis (tidak masuk pembagi skor). Menjodohkan memberi nilai per pasangan yang tepat.
 function scoreAnswers_(keyList, answers) {
-  var earned = 0, total = 0, ok = 0, bad = 0, blank = 0, review = {};
+  var earned = 0, total = 0, ok = 0, bad = 0, blank = 0, manual = 0, review = {};
   keyList.forEach(function (q) {
-    var a = answers[q.id], pts = Number(q.points) || 0, given = Array.isArray(a) && a.length && String(a[0]).trim() !== '', good = false; total += pts;
+    var a = answers[q.id] || [], pts = Number(q.points) || 0, t = q.type, given = given_(t, a), ratio = 0, key = q.key || [], hits = 0;
+    if (t === 'essay') { manual++; if (!given) blank++; review[q.id] = { correct: false, manual: true, key: key, explanation: q.explanation || '' }; return; }
+    total += pts;
     if (given) {
-      if (q.type === 'short_answer') good = (q.key || []).map(norm_).filter(Boolean).indexOf(norm_(a[0])) > -1; else good = String(a[0]).toLowerCase() === String((q.key || [])[0]).toLowerCase();
+      if (t === 'short_answer') ratio = key.map(norm_).filter(Boolean).indexOf(norm_(a[0])) > -1 ? 1 : 0;
+      else if (t === 'multiple_select') { var A = letters_(a), K = letters_(key); ratio = K.length && A.length === K.length && A.every(function (x, i) { return x === K[i]; }) ? 1 : 0; }
+      else if (t === 'matching') { key.forEach(function (k, i) { if (norm_(a[i]) !== '' && norm_(a[i]) === norm_(k)) hits++; }); ratio = key.length ? hits / key.length : 0; }
+      else ratio = String(a[0]).toLowerCase() === String(key[0]).toLowerCase() ? 1 : 0;
     }
-    if (!given) blank++; else if (good) { ok++; earned += pts; } else bad++;
-    review[q.id] = { correct: good, key: q.key || [], explanation: q.explanation || '' };
+    if (!given) blank++; else { earned += pts * ratio; if (ratio === 1) ok++; else bad++; }
+    review[q.id] = { correct: given && ratio === 1, ratio: ratio, hits: hits, of: key.length, key: key, explanation: q.explanation || '' };
   });
-  return { score: total ? Math.round(earned / total * 1000) / 10 : 0, correct: ok, wrong: bad, unanswered: blank, review: review };
+  return { score: total ? Math.round(earned / total * 1000) / 10 : (manual ? null : 0), correct: ok, wrong: bad, unanswered: blank, manual: manual, review: review };
 }
 
 function cleanAnswers_(raw, keyList) {
   var out = {}; if (!raw || typeof raw !== 'object') return out;
-  keyList.forEach(function (q) { var a = raw[q.id]; if (Array.isArray(a) && a.length) out[q.id] = [clip_(a[0], MAX_TEXT)]; });
+  keyList.forEach(function (q) {
+    var a = raw[q.id]; if (!Array.isArray(a) || !a.length) return;
+    if (q.type === 'multiple_select') out[q.id] = a.slice(0, 8).map(function (x) { return clip_(x, 4); });
+    else if (q.type === 'matching') out[q.id] = a.slice(0, 10).map(function (x) { return clip_(x, 200); });
+    else if (q.type === 'essay') out[q.id] = [clip_(a[0], MAX_ESSAY)];
+    else out[q.id] = [clip_(a[0], MAX_TEXT)];
+  });
   return out;
 }
 function cleanEvents_(raw) {
@@ -139,14 +158,21 @@ function submitAttempt(d) {
     var summary = {}; events.forEach(function (e) { summary[e.type] = (summary[e.type] || 0) + 1; });
     var tz = Session.getScriptTimeZone(), fmt = function (ms) { return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd'T'HH:mm:ssXXX"); };
     var attemptRow = { name: row[8], cls: row[9], num: row[10] };
-    var rowOut = [aid, fmt(now), quizId, safe_(cfg.title), ver, safe_(attemptRow.name), safe_(attemptRow.cls), safe_(attemptRow.num), fmt(startedMs), fmt(now), dur, Math.max(0, dur - hidden), g.score, g.correct, g.wrong, answered, g.unanswered, status, 'apps_script', 'server', summary.warning_shown || 0, JSON.stringify(summary), cfg.settings.include_answers ? JSON.stringify(answers) : ''];
+    var rowOut = [aid, fmt(now), quizId, safe_(cfg.title), ver, safe_(attemptRow.name), safe_(attemptRow.cls), safe_(attemptRow.num), fmt(startedMs), fmt(now), dur, Math.max(0, dur - hidden), g.score, g.correct, g.wrong, answered, g.unanswered, status, 'apps_script', 'server', summary.warning_shown || 0, JSON.stringify(summary), savedAnswers_(cfg, answers)];
     writeSummary(rowOut); writeEvents(aid, events);
     tsh.getRange(idx + 1, 8).setValue('submitted');
     try { sendTeacherEmail(rowOut, cfg); } catch (mailErr) { console.error(mailErr); }
-    var result = { score: g.score, correct: g.correct, wrong: g.wrong, unanswered: g.unanswered, answered: answered, status: status, started_at: fmt(startedMs), finished_at: fmt(now), finished_ms: now, duration_seconds: dur };
+    var result = { score: g.score, correct: g.correct, wrong: g.wrong, unanswered: g.unanswered, manual_pending: g.manual, answered: answered, status: status, started_at: fmt(startedMs), finished_at: fmt(now), finished_ms: now, duration_seconds: dur };
     if (cfg.settings.show_explanation) result.review = g.review;
     return out_({ ok: true, result: result });
   });
+}
+
+// Jawaban uraian selalu disimpan (guru perlu membacanya untuk menilai); jawaban lain mengikuti pengaturan include_answers.
+function savedAnswers_(cfg, answers) {
+  if (cfg.settings.include_answers) return JSON.stringify(answers);
+  var only = {}, any = false; cfg.key.forEach(function (q) { if (q.type === 'essay' && answers[q.id]) { only[q.id] = answers[q.id]; any = true; } });
+  return any ? JSON.stringify(only) : '';
 }
 
 function findAttempt_(aid) {
@@ -175,7 +201,7 @@ function admin_(a, d) {
     var sh = sheet_('QuizConfig'), rows = sh.getDataRange().getValues();
     for (var i = 1; i < rows.length; i++) if (String(rows[i][0]) === q.quiz_id && String(rows[i][5]) === 'active' && (a === 'deactivateQuiz' || Number(rows[i][1]) !== Number(q.quiz_version))) sh.getRange(i + 1, 6).setValue('inactive');
     if (a === 'deactivateQuiz') return out_({ ok: true });
-    var key = q.answer_key.map(function (k) { return { id: clip_(k.id, 60), type: clip_(k.type, 20), points: Number(k.points) || 0, key: (Array.isArray(k.key) ? k.key : []).slice(0, 20).map(function (x) { return clip_(x, 200); }), explanation: clip_(k.explanation, 1000) }; });
+    var key = q.answer_key.map(function (k) { return { id: clip_(k.id, 60), type: clip_(k.type, 20), points: Number(k.points) || 0, key: (Array.isArray(k.key) ? k.key : []).slice(0, 20).map(function (x) { return clip_(x, clip_(k.type, 20) === 'essay' ? 1000 : 200); }), explanation: clip_(k.explanation, 1000) }; });
     var s = q.settings || {}, settings = { duration_seconds: Number(s.duration_seconds) || 0, attempt_limit: Number(s.attempt_limit) || 0, question_count: key.length, show_explanation: !!s.show_explanation, include_answers: !!s.include_answers };
     if (s.teacher_email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s.teacher_email))) props_().setProperty('TEACHER_EMAIL', String(s.teacher_email));
     sh.appendRow([q.quiz_id, Number(q.quiz_version), safe_(clip_(q.quiz_title, 120)), JSON.stringify(settings), JSON.stringify(key), 'active', new Date().toISOString()]);

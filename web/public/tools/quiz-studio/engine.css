@@ -82,3 +82,9 @@
 @media (prefers-reduced-motion:reduce){.qs-root *{transition:none!important;animation:none!important}}
 .qs-timer{white-space:nowrap}
 @media print{.qs-bar,.qs-actions,.qs-overlay,.qs-step,.qs-quick,.qs-nav,.qs-vid,.qs-foot{display:none!important}.qs-root{max-width:none;padding:0}}
+/* Bentuk tes baru: pilihan ganda kompleks (kotak centang), menjodohkan (pilih pasangan), uraian */
+.qs-root select{font:inherit;font-size:16px;width:100%;min-height:46px;padding:.5rem .6rem;border:1.5px solid var(--qs-line);border-radius:12px;background:#fff;color:var(--qs-ink)}
+.qs-match{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin:.55rem 0;padding:.65rem;border:1.5px solid var(--qs-line);border-radius:12px}
+.qs-mleft{font-weight:600}
+.qs-root textarea.qs-essay{min-height:10rem;resize:vertical;line-height:1.5}
+@media (min-width:640px){.qs-match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:.8rem}}
