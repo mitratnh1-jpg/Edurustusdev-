@@ -37,7 +37,7 @@
     "ADMIN_EMAILS": "koposmo.surjo@gmail.com",
     "CSP_REPORT_ONLY": "0",
     // Opsional: token Cloudflare Web Analytics (tanpa cookie).
-    "CF_BEACON_TOKEN": "hbgasjajn623886262?">{{::>KMUHVTFCNMMKhsbbshh7626788726yhnn",
+    "CF_BEACON_TOKEN": "hbgasjajn623886262KMUHVTFCNMMKhsbbshh7626788726yhnn",
     // Formulir kontak: site key Turnstile (publik). Secret-nya JANGAN di sini: npx wrangler secret put TURNSTILE_SECRET
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGR8i6pjPxBBiU6O"
   }
