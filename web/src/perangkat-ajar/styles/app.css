@@ -541,6 +541,24 @@
     page-break-after: avoid !important;
   }
 
+  /* Judul lampiran harus tetap bersama awal materi, tetapi tidak boleh
+     meninggalkan halaman kosong hanya karena kartu materi terlalu tinggi. */
+  .print-lampiran-heading {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  /* Kartu lampiran yang panjang boleh mengalir ke halaman berikutnya.
+     Aturan avoid sebelumnya memindahkan seluruh kartu ke halaman baru dan
+     meninggalkan judul lampiran sendirian di halaman sebelumnya. */
+  .print-lampiran-document > .print-lampiran-section,
+  .print-lampiran-document > .border.print-lampiran-section {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
   /* A4 potret: ATP tetap terbaca, tidak memaksa lebar minimum F4. */
   html[data-paper='a4-portrait'] .atp-table {
     min-width: 0 !important;
@@ -562,9 +580,9 @@
   html[data-paper$='portrait'] .rpp-id-grid { grid-template-columns: 1fr 1fr !important; }
   html[data-paper$='portrait'] .rpp-id-row { grid-template-columns: 84px 8px minmax(0, 1fr) !important; padding: 3px 4px !important; font-size: 7.5pt !important; }
 
-  /* Hindari satu kartu kecil tertinggal sendirian di halaman berikutnya. */
-  .print-rpp-document > .border,
-  .print-lampiran-document > .border {
+  /* Hindari kartu pendek RPP tertinggal sendirian di halaman berikutnya.
+     Lampiran sengaja tidak memakai avoid karena beberapa bagiannya panjang. */
+  .print-rpp-document > .border {
     break-inside: avoid;
     page-break-inside: avoid;
   }

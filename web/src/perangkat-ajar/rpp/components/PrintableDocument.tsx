@@ -333,7 +333,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
     return (
       <div className="space-y-6 print-lampiran-document">
-        <div className="text-center pb-2">
+        <div className="text-center pb-2 print-lampiran-heading">
           <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500 block">
             DOKUMEN PENDUKUNG PEMBELAJARAN
           </span>
@@ -346,7 +346,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         </div>
 
         {/* Lampiran 1: Materi Pembelajaran (Diletakkan di atas LKPD sesuai instruksi) */}
-        <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid">
+        <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid print-lampiran-section">
           <div className="border-b border-black pb-1.5">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 1</span>
@@ -449,7 +449,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         </div>
 
         {/* Lampiran 2: LKPD. Isi dari kolom Excel "LKPD ..."; tanpa isi, hanya judul, tautan, dan foto. */}
-        <div className={`border border-black p-4 bg-white space-y-3 text-xs ${lkpdAda ? '' : 'page-break-inside-avoid'}`}>
+        <div className={`border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section ${lkpdAda ? '' : 'page-break-inside-avoid'}`}>
           <div className="border-b border-black pb-1.5">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 2</span>
@@ -483,7 +483,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         </div>
 
         {/* Lampiran 3: Rubrik Observasi Formatif */}
-        <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid">
+        <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid print-lampiran-section">
           <div className="border-b border-black pb-1">
             <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 3</span>
             <h5 className="font-bold text-xs uppercase text-neutral-900">
@@ -530,7 +530,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         </div>
 
         {/* Lampiran 4: Instrumen rekapitulasi nilai (tabel kosong, diisi tangan setelah dicetak) */}
-        <div className="border border-black p-4 bg-white space-y-3 text-xs">
+        <div className="border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section">
           <div className="border-b border-black pb-1">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 4</span>
