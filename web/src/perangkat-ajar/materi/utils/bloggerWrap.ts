@@ -16,6 +16,8 @@ export function halaman(input: string): string {
 /** Satu blok siap tempel di Blogger (Tampilan HTML): iframe srcdoc agar CSS/JS tidak diubah Blogger. */
 export function blogger(html: string, judul = 'Materi interaktif'): string {
   const a = html
+    // Di Blogger logo hanya berupa tautan: logo dari berkas unggahan tidak disertakan.
+    .replace(/<img src="data:[^"]*" alt="Logo sekolah"[^>]*>/g, '<div class="em">&#127891;</div>')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

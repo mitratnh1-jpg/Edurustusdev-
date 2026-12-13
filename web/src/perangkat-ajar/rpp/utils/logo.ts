@@ -78,7 +78,11 @@ export function extractLogoSource(raw: string): LogoParse {
     return fail('Kode embed tidak memuat gambar. Gunakan <img src="..."> atau <svg>.');
   }
 
-  return validateLogoSrc(t);
+  if (/photos\.app\.goo\.gl|photos\.google\.com/.test(t)) {
+    return fail('Tautan berbagi Google Foto tidak bisa ditampilkan. Pakai Google Drive atau tautan gambar langsung (lh3.googleusercontent.com).');
+  }
+  const drive = /drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(t);
+  return validateLogoSrc(drive ? `https://drive.google.com/thumbnail?id=${drive[1]}&sz=w400` : t);
 }
 
 // ---------------------------------------------------------------------------

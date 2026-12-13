@@ -38,6 +38,9 @@ export interface GeneratorOptions {
   activeFormatOnly?: boolean;
 }
 
+const PEDAGOGI =
+  'CARA MENYUSUN MATERI (WAJIB): selalu bertahap (scaffolding) dari pengetahuan awal, ke konsep dasar, contoh yang dimodelkan, latihan terbimbing, lalu penerapan mandiri; terstruktur dengan subjudul berurutan; komprehensif sesuai tujuan pembelajaran; dan kontekstual dengan kehidupan murid serta jenjang/jurusannya. Setiap konsep disertai contoh konkret dan ilustrasi (diagram, analogi, atau studi kasus singkat). Jika materi panjang, tambah slide, jangan dipadatkan atau dipangkas.';
+
 export function generatePromptInduk(
   data: PromptFormData,
   options: GeneratorOptions = { includeSectionsBCD: true, cleanUnusedLines: false }
@@ -61,6 +64,7 @@ export function generatePromptInduk(
   lines.push('*PERAN*');
   lines.push(
     'Kamu adalah desainer pembelajaran dan pengembang materi ajar berpengalaman sekaligus developer front-end. Buat slide materi ajar berdasarkan Bagian A, ikuti aturan Bagian B–D.'
+    + ' ' + PEDAGOGI
   );
   lines.push('');
   lines.push('══ BAGIAN A. ISIAN (EDIT DI SINI) ══');
@@ -332,6 +336,7 @@ export function generatePromptInduk(
   if (includeSectionsBCD) {
     const nomorWajibB = mediaAiAktif ? 12 : 11;
     lines.push('══ BAGIAN B. ATURAN TETAP ══');
+    lines.push(PEDAGOGI);
     lines.push('1. Satu ide per slide, judul jelas, teks singkat (± maks 40 kata), ada ruang untuk aktivitas.');
     lines.push('2. Tiap aktivitas selaras dengan tujuan (A.2), mencantumkan tujuan, durasi, dan bukti belajar. Total durasi sesuai A.1.');
     lines.push('3. Scaffolding bertahap: lihat/dengar → tiru → ubah → mandiri.');

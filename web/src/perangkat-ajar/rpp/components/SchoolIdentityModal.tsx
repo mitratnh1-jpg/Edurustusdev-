@@ -334,6 +334,9 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
                   className="w-full px-2.5 py-1.5 border-2 border-black rounded-lg text-xs bg-white font-mono"
                   spellCheck={false}
                 />
+                <p className="text-[11px] font-semibold text-neutral-700">
+                  Boleh tautan Google Drive (akses &quot;Siapa saja yang memiliki link&quot;) atau tautan gambar langsung Google Foto (lh3.googleusercontent.com). Di HTML Blogger logo hanya berupa tautan, jadi logo dari unggah berkas tidak ikut.
+                </p>
                 <p className="text-[11px] text-neutral-500">
                   Dari kode embed hanya alamat gambar (atau SVG) yang diambil; iframe dan skrip tidak dipakai.
                 </p>
