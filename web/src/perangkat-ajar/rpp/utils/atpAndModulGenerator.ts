@@ -8,6 +8,9 @@ import {
 } from '../types';
 import { buildLangkahKegiatanAwal, defaultLangkahKegiatanAwal } from './kegiatanAwal';
 import { isSmk, mitraBawaan } from './jenjang';
+import { pisahLingkungan } from './lingkunganBelajar';
+
+export { pisahLingkungan };
 
 /** Pilih teks sesuai jenjang: kalimat vokasi (SMK) atau kalimat umum (SD, SMP, SMA). */
 const pilih = (identity: SchoolIdentity, smk: string, umum: string): string => (isSmk(identity) ? smk : umum);
@@ -328,26 +331,6 @@ export function pisahKemitraan(text?: string): { mitra: string; ortu: string } {
   return { mitra: buangLabel(t.slice(0, m.index)), ortu: t.slice(m.index + m[0].length).trim() };
 }
 
-/** Pisahkan sel Lingkungan Belajar: "Ruang Fisik: ... Ruang Virtual: ..." menjadi dua daftar. */
-export function pisahLingkungan(text?: string): { fisik: string[]; virtual: string[] } {
-  const t = (text || '').trim();
-  const butir = (x: string) =>
-    x
-      .split(/\r?\n|;/)
-      .map((b) => b.replace(/^\s*(?:\d{1,2}\s*[.)]|[-•*])\s*/, '').replace(/[\s.]+$/, '').trim())
-      .filter(Boolean);
-  if (!t) return { fisik: [], virtual: [] };
-  const hits = [...t.matchAll(/(?:ruang\s+)?(fisik|virtual)\s*[:：]/gi)];
-  if (hits.length === 0) return { fisik: butir(t), virtual: [] };
-  const hasil = { fisik: [] as string[], virtual: [] as string[] };
-  hits.forEach((m, i) => {
-    const mulai = (m.index ?? 0) + m[0].length;
-    const akhir = i + 1 < hits.length ? hits[i + 1].index : undefined;
-    hasil[m[1].toLowerCase() === 'fisik' ? 'fisik' : 'virtual'].push(...butir(t.slice(mulai, akhir)));
-  });
-  return hasil;
-}
-
 /**
  * Generates both ATP and detailed RPP Deep Learning directly from the comprehensive RPP Excel rows.
  * Synchronizes CP, ATP, materi, metode, sintaks pembelajaran, and asesmen.
@@ -507,15 +490,15 @@ export function generatePerangkatAjarFromRpp(
                   'Google Classroom (mengatur proyek, tugas, materi digital, dan forum diskusi)',
                   'Platform Kolaborasi Digital (Google Docs / Slides / Spreadsheet)',
                 ],
-                budayaBelajar: [
+                budayaBelajar: lingk.budaya.length > 0 ? lingk.budaya : [
                   'Budaya Inkuiri dan Berpikir Kritis',
                   'Budaya Kolaboratif dan Empatik',
                   pilih(identity, 'Budaya 5S/Kaizen dan K3LH', 'Budaya disiplin, kebersihan, dan keselamatan'),
                 ],
                 penerapanNyataBudaya: {
-                  ruangFisik: pilih(identity, 'Pengamatan alat/data di laboratorium/bengkel dan dikelompokkan sesuai fungsinya secara cermat.', 'Pengamatan benda/data di sekitar dan dikelompokkan sesuai cirinya secara cermat.'),
-                  ruangVirtual: 'Murid mengunggah hasil eksperimen/analisis dan berdiskusi di forum online interaktif.',
-                  budayaBelajar: 'Murid melakukan diskusi mendalam dan debat ilmiah santun berbasis data hasil pengamatan.',
+                  ruangFisik: lingk.penerapan.fisik || pilih(identity, 'Pengamatan alat/data di laboratorium/bengkel dan dikelompokkan sesuai fungsinya secara cermat.', 'Pengamatan benda/data di sekitar dan dikelompokkan sesuai cirinya secara cermat.'),
+                  ruangVirtual: lingk.penerapan.virtual || 'Murid mengunggah hasil eksperimen/analisis dan berdiskusi di forum online interaktif.',
+                  budayaBelajar: lingk.penerapan.budaya || 'Murid melakukan diskusi mendalam dan debat ilmiah santun berbasis data hasil pengamatan.',
                 },
               },
               pemanfaatanDigital: row.lingkunganDigital ? [row.lingkunganDigital] : [

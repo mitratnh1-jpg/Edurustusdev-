@@ -8,6 +8,7 @@ import {
   ModulAjarData,
 } from '../types';
 import { getLangkahKegiatanAwal, langkahToExcelCell } from './kegiatanAwal';
+import { formatLingkunganUntukExcel } from './lingkunganBelajar';
 import {
   faseDariKelas,
   getJenjang,
@@ -440,7 +441,7 @@ const PETUNJUK_KOLOM: [string, string, string][] = [
   ['Dimensi Profil Lulusan', 'Opsional', 'Pisahkan dengan koma, mis. Penalaran Kritis, Kreativitas, Kolaborasi.'],
   ['Metode & Model', 'Opsional', 'Mis. PBL, PjBL, Discovery Learning.'],
   ['Kemitraan & Orang Tua', 'Opsional', 'Format: "Mitra: ... Peran Ortu: ...". Mitra bisa narasumber, komunitas, atau dunia kerja.'],
-  ['Lingkungan Belajar', 'Opsional', 'Format: "Ruang Fisik: ... Ruang Virtual: ...".'],
+  ['Lingkungan Belajar', 'Opsional', 'Format: "Ruang Fisik: ... Ruang Virtual: ... Budaya Belajar: ... Penerapan Ruang Fisik: ... Penerapan Ruang Virtual: ... Penerapan Budaya Belajar: ...". Butir bernomor 1. 2. 3. dipisah baris baru. Bagian yang dikosongkan diisi otomatis.'],
   ['Pemanfaatan Digital', 'Opsional', 'Aplikasi/perangkat yang dipakai.'],
   ['Sintaks Pendahuluan (Mindful)', 'Opsional', 'Langkah kegiatan awal, satu langkah per baris atau bernomor.'],
   ['Sintaks Inti 1 (Memahami & Eksplorasi)', 'Opsional', 'Kegiatan inti bagian 1.'],
@@ -478,7 +479,7 @@ const CONTOH_BARIS: any[] = [
   'Penalaran Kritis, Kreativitas, Kolaborasi',
   'Problem-Based Learning (PBL)',
   'Mitra: Petani atau pengelola sumber air di sekitar sekolah. Peran Ortu: Mendampingi pengamatan air di rumah.',
-  'Ruang Fisik: Ruang kelas dan halaman sekolah. Ruang Virtual: Kelas daring sekolah.',
+  'Ruang Fisik:\n1. Ruang kelas dengan meja berkelompok\n2. Halaman sekolah\nRuang Virtual:\n1. Kelas daring sekolah\nBudaya Belajar:\n1. Budaya inkuiri dan berpikir kritis\n2. Budaya kolaboratif dan empatik\nPenerapan Ruang Fisik: Murid mengamati dan mencatat proses penguapan di halaman sekolah.\nPenerapan Ruang Virtual: Murid mengunggah foto hasil pengamatan ke kelas daring.\nPenerapan Budaya Belajar: Murid berdiskusi santun dan saling memberi masukan.',
   'Video pendek, gambar, dan lembar kerja digital',
   '1. Guru membuka dengan salam dan doa.\n2. Guru memeriksa kehadiran dan kesiapan murid.\n3. Guru menunjukkan video hujan dan bertanya: "Dari mana air hujan berasal?"\n4. Guru menyampaikan tujuan pembelajaran.',
   'Murid mengamati percobaan air yang dipanaskan dan didinginkan, lalu mencatat hasil pengamatan.',
@@ -657,7 +658,7 @@ function bangunBarisData(
       profilList.join(', '),
       kerangka.praktikPedagogik.pbl,
       kemitraan,
-      `Ruang Fisik: ${kerangka.lingkunganBelajar.ruangFisik.join('; ')}. Ruang Virtual: ${kerangka.lingkunganBelajar.ruangVirtual.join('; ')}.`,
+      formatLingkunganUntukExcel(kerangka.lingkunganBelajar),
       kerangka.pemanfaatanDigital.join(', '),
       langkahToExcelCell(getLangkahKegiatanAwal(peng, m.judulMateri)),
       peng.kegiatanInti.memahamiBermaknaMenggembirakan.instruksiGuru,

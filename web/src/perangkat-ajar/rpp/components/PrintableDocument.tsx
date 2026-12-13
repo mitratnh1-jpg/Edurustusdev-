@@ -81,7 +81,22 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   const selectedModul = modulAjarList[safeIndex] || modulAjarList[0];
 
   // Official School Kop Surat (matching official letterhead in landscape ratio)
-  const renderKopSurat = () => identity.tanpaKop ? null : (
+  // Kop (dan garis ganda di bawahnya) hanya muncul bila ada logo atau minimal satu bidang kop yang terisi.
+  const adaIsiKop =
+    !!schoolLogoUrl ||
+    [
+      identity.majelisLine1,
+      identity.majelisLine2,
+      identity.schoolName,
+      identity.statusAkreditasi,
+      identity.alamatLengkap,
+      identity.email,
+      identity.website,
+      identity.kodePos,
+      identity.telepon,
+      identity.fax,
+    ].some((v) => terisi(v));
+  const renderKopSurat = () => identity.tanpaKop || !adaIsiKop ? null : (
     <div className="border-b-[3px] border-black pb-2 text-center mb-5 page-break-inside-avoid">
       <div className="flex items-center justify-between gap-4">
         {schoolLogoUrl && (
@@ -157,6 +172,32 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
       {/* Official double rule below kop */}
       <div className="mt-2 border-b-[2.5px] border-black"></div>
       <div className="mt-[2px] border-b-[1px] border-black"></div>
+    </div>
+  );
+
+  // Kotak judul dokumen: dipakai sama persis oleh ATP dan RPP agar tata letak header seragam
+  const renderHeaderDokumen = (judul: string, subjudul?: string) => (
+    <div className="text-center py-2 bg-amber-100/70 border-2 border-black rounded-xl shadow-[3px_3px_0px_#000]">
+      <span className="text-[10px] font-black tracking-widest uppercase text-amber-900 block">
+        DOKUMEN PERANGKAT AJAR KURIKULUM MERDEKA
+      </span>
+      <h2 className="font-display font-black text-lg sm:text-xl text-neutral-900 uppercase">{judul}</h2>
+      {subjudul && (
+        <h3 className="font-black text-xs sm:text-sm text-neutral-900 uppercase tracking-wider">{subjudul}</h3>
+      )}
+      {(terisi(identity.mataPelajaran) || faseKelas) && (
+        <p className="text-xs font-bold text-neutral-700 mt-0.5">
+          {gabung(
+            [terisi(identity.mataPelajaran) && `MATA PELAJARAN: ${identity.mataPelajaran.toUpperCase()}`, faseKelas.toUpperCase()],
+            ' · '
+          )}
+        </p>
+      )}
+      {(terisi(identity.tahunPelajaran) || satuanPendidikan) && (
+        <p className="text-[11px] font-semibold text-neutral-600">
+          {gabung([terisi(identity.tahunPelajaran) && `Tahun Pelajaran ${identity.tahunPelajaran}`, satuanPendidikan], ' · ')}
+        </p>
+      )}
     </div>
   );
 
@@ -551,21 +592,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           </div>
         )}
 
-        {/* Title Header RPP */}
-        <div className="text-center pb-1">
-          <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500 block mb-0.5">
-            PERANGKAT AJAR KURIKULUM MERDEKA{terisi(identity.schoolName) ? ` · ${identity.schoolName.toUpperCase()}` : ''}
-          </span>
-          <h2 className="font-display font-black text-base sm:text-lg text-neutral-950 uppercase tracking-tight">
-            RENCANA PELAKSANAAN PEMBELAJARAN (RPP)
-          </h2>
-          <h3 className="font-black text-sm text-neutral-900 uppercase tracking-wider">
-            PENDEKATAN DEEP LEARNING (MINDFUL, MEANINGFUL, JOYFUL LEARNING)
-          </h3>
-          <p className="text-xs font-bold text-amber-900 mt-0.5">
-            Unit {index + 1}: {modul.judulMateri} ({modul.alokasiWaktuMateri || '18 JP'})
-          </p>
-        </div>
+        {/* Header RPP: tata letak sama dengan ATP. Judul unit tidak diulang karena sudah ada di Lingkup Materi */}
+        {renderHeaderDokumen('RENCANA PELAKSANAAN PEMBELAJARAN (RPP)', 'PENDEKATAN DEEP LEARNING (MINDFUL, MEANINGFUL, JOYFUL LEARNING)')}
 
         {/* A. IDENTITAS - 2-Kolom Landscape dengan Titik Dua yang Selaras Sempurna */}
         <div className="space-y-1.5">
@@ -1147,9 +1175,11 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           {/* c. ASESMEN SUMATIF */}
           <div className="space-y-3 pt-2">
             <h5 className="font-black text-xs text-neutral-900 uppercase">c. Asesmen Sumatif (Akhir Pembelajaran)</h5>
-            <p className="text-xs text-neutral-700 leading-relaxed">
-              {asesmen.asesmenSumatifDetail.pengantar}
-            </p>
+            <FormattedInstruction
+              text={asesmen.asesmenSumatifDetail.pengantar}
+              labelTebal
+              className="text-xs text-neutral-800"
+            />
 
             {/* Sikap Spiritual & Sosial in 2 columns */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -1396,27 +1426,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <section className="space-y-4">
             {renderKopSurat()}
 
-            <div className="text-center py-2 bg-amber-100/70 border-2 border-black rounded-xl shadow-[3px_3px_0px_#000]">
-              <span className="text-[10px] font-black tracking-widest uppercase text-amber-900 block">
-                DOKUMEN PERANGKAT AJAR KURIKULUM MERDEKA
-              </span>
-              <h2 className="font-display font-black text-lg sm:text-xl text-neutral-900 uppercase">
-                ALUR TUJUAN PEMBELAJARAN (ATP)
-              </h2>
-              {(terisi(identity.mataPelajaran) || faseKelas) && (
-                <p className="text-xs font-bold text-neutral-700 mt-0.5">
-                  {gabung(
-                    [terisi(identity.mataPelajaran) && `MATA PELAJARAN: ${identity.mataPelajaran.toUpperCase()}`, faseKelas.toUpperCase()],
-                    ' · '
-                  )}
-                </p>
-              )}
-              {(terisi(identity.tahunPelajaran) || satuanPendidikan) && (
-                <p className="text-[11px] font-semibold text-neutral-600">
-                  {gabung([terisi(identity.tahunPelajaran) && `Tahun Pelajaran ${identity.tahunPelajaran}`, satuanPendidikan], ' · ')}
-                </p>
-              )}
-            </div>
+            {renderHeaderDokumen('ALUR TUJUAN PEMBELAJARAN (ATP)')}
 
             {/* Identitas ATP Tabel - 2-Kolom Landscape dengan Titik Dua yang Selaras */}
             <div className="border border-black overflow-hidden rpp-box bg-white text-xs">

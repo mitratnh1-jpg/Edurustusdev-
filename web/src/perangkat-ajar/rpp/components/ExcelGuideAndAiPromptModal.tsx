@@ -141,7 +141,17 @@ B. ISI PER KOLOM (header → isi)
 - Dimensi Profil Lulusan: 3–4 dimensi dari 8 ini: Keimanan dan Ketakwaan, Kewargaan, Penalaran Kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi.
 - Metode & Model: sesuai Bagian 1 (tulis pendekatan belajar lalu metode / model belajar), atau pilih yang paling cocok.
 - Kemitraan & Orang Tua: sesuai Bagian 1, format "Mitra: ... Peran Ortu: ...". Jangan mengarang nama mitra.
-- Lingkungan Belajar: fisik dan virtual.
+- Lingkungan Belajar: satu sel, format wajib (judul bagian persis seperti ini, butir bernomor satu per baris):
+  Ruang Fisik:
+  1. ...
+  Ruang Virtual:
+  1. ...
+  Budaya Belajar:
+  1. ... (2–3 budaya belajar yang dipraktikkan di kelas)
+  Penerapan Ruang Fisik: satu kalimat kegiatan nyata murid di ruang fisik.
+  Penerapan Ruang Virtual: satu kalimat kegiatan nyata murid di ruang virtual.
+  Penerapan Budaya Belajar: satu kalimat kegiatan nyata yang menunjukkan budaya belajar.
+  Isi harus nyata dan sesuai materi serta kondisi sekolah. Bagian yang tidak bisa diisi: hapus judulnya, jangan diisi karangan.
 - Pemanfaatan Digital: alat yang nyata dan bisa dipakai guru.
 - Sintaks Pendahuluan (Mindful): 4–5 langkah bernomor: salam dan doa, cek kehadiran dan kesiapan, pertanyaan pemantik, tujuan dan alur.
 - Sintaks Inti 1 (Memahami & Eksplorasi): 3–5 langkah bernomor, dengan contoh konkret dari jurusan.
@@ -585,7 +595,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                       <tr>
                         <td className="p-2 border-r border-neutral-300 text-center font-bold">15-18</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold">Metode &amp; Model, Kemitraan Industri &amp; Orang Tua, Lingkungan Belajar, Pemanfaatan Digital</td>
-                        <td className="p-2">Model (PBL / PjBL); Kemitraan: <code>Mitra: ... Peran Ortu: ...</code> (tanpa nama karangan); Lingkungan: <code>Ruang Fisik: ... Ruang Virtual: ...</code>; Digital: alat yang nyata</td>
+                        <td className="p-2">Model (PBL / PjBL); Kemitraan: <code>Mitra: ... Peran Ortu: ...</code> (tanpa nama karangan); Lingkungan: <code>Ruang Fisik: ... Ruang Virtual: ... Budaya Belajar: ... Penerapan Ruang Fisik: ... Penerapan Ruang Virtual: ... Penerapan Budaya Belajar: ...</code> (bagian yang kosong diisi otomatis); Digital: alat yang nyata</td>
                       </tr>
                       <tr className="bg-amber-50">
                         <td className="p-2 border-r border-neutral-300 text-center font-bold">19-22</td>

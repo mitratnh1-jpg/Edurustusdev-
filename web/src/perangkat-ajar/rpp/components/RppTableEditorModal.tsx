@@ -545,19 +545,60 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                       />
                     </div>
 
-                    <div>
-                      <label className="text-xs font-bold text-neutral-800 block mb-1">
-                        6. Budaya Belajar & Pemanfaatan Digital
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={kerangka.lingkunganBelajar.penerapanNyataBudaya.budayaBelajar}
-                        onChange={(e) =>
-                          updateField('rppFormat.perencanaanMendalam.desainPembelajaran.kerangkaPembelajaran.lingkunganBelajar.penerapanNyataBudaya.budayaBelajar', e.target.value)
-                        }
-                        className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white leading-relaxed mb-2"
-                        placeholder="Penerapan budaya belajar (5S, SOP industri)"
-                      />
+                  </div>
+
+                  {/* 6. Lingkungan Belajar: daftar satu butir per baris, sama dengan kolom Excel / keluaran AI */}
+                  <div className="border border-black rounded-lg p-3 bg-neutral-50/60 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-neutral-800">6. Lingkungan Belajar</label>
+                      <span className="text-[10px] font-mono text-neutral-500">Satu butir per baris</span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {([
+                        ['ruangFisik', 'Ruang Fisik'],
+                        ['ruangVirtual', 'Ruang Virtual'],
+                        ['budayaBelajar', 'Budaya Belajar'],
+                      ] as const).map(([kunci, label]) => (
+                        <div key={kunci}>
+                          <label className="text-[11px] font-bold text-neutral-700 block mb-1">{label}</label>
+                          <textarea
+                            rows={4}
+                            value={kerangka.lingkunganBelajar[kunci].join('\n')}
+                            onChange={(e) =>
+                              updateField(
+                                `rppFormat.perencanaanMendalam.desainPembelajaran.kerangkaPembelajaran.lingkunganBelajar.${kunci}`,
+                                e.target.value.split('\n')
+                              )
+                            }
+                            className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white leading-relaxed"
+                            placeholder={`Butir ${label.toLowerCase()}, satu per baris`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[11px] font-bold text-neutral-700">Penerapan nyata budaya belajar berupa:</p>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {([
+                        ['ruangFisik', 'Ruang Fisik'],
+                        ['ruangVirtual', 'Ruang Virtual'],
+                        ['budayaBelajar', 'Budaya Belajar'],
+                      ] as const).map(([kunci, label]) => (
+                        <div key={kunci}>
+                          <label className="text-[11px] font-bold text-neutral-700 block mb-1">{label}</label>
+                          <textarea
+                            rows={3}
+                            value={kerangka.lingkunganBelajar.penerapanNyataBudaya[kunci]}
+                            onChange={(e) =>
+                              updateField(
+                                `rppFormat.perencanaanMendalam.desainPembelajaran.kerangkaPembelajaran.lingkunganBelajar.penerapanNyataBudaya.${kunci}`,
+                                e.target.value
+                              )
+                            }
+                            className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white leading-relaxed"
+                            placeholder={`Penerapan nyata di ${label.toLowerCase()}`}
+                          />
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
