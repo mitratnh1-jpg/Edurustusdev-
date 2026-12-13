@@ -147,6 +147,16 @@ export interface KonteksMasalah {
   lingkunganPenerapan: string;
 }
 
+/** Satu baris alignment antara aktivitas kelas dan bukti belajar yang diharapkan. */
+export interface PemetaanAktivitas {
+  aktivitasId: string;
+  tujuanIds: string[];
+  konsepIds: string[];
+  buktiBelajar: string;
+  asesmen: string;
+  alokasiMenit: number;
+}
+
 export interface PetaKonsep {
   masalahUtama: string;
   capaianAkhir: string;
@@ -200,6 +210,8 @@ export interface PromptFormData {
 
   // 5. MENU AKTIVITAS
   aktivitasTerpilih: string[];
+  /** Pemetaan eksplisit aktivitas -> tujuan -> konsep -> bukti -> asesmen. */
+  pemetaanAktivitas?: PemetaanAktivitas[];
   gameExternalUrl: string;
 
   // 6. ASESMEN

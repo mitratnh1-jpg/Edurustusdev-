@@ -149,6 +149,7 @@ export const INITIAL_FORM_DATA: PromptFormData = {
 
   // 5. MENU AKTIVITAS
   aktivitasTerpilih: ['studi kasus singkat', 'think-pair-share', 'simulasi/role play', 'kuis interaktif', '3-2-1'],
+  pemetaanAktivitas: [],
   gameExternalUrl: '',
 
   // 6. ASESMEN
@@ -221,6 +222,7 @@ export const BLANK_FORM_DATA: PromptFormData = {
   konteksDekatSiswa: '',
   alurList: INITIAL_FORM_DATA.alurList,
   aktivitasTerpilih: ['studi kasus singkat', 'think-pair-share', 'kuis interaktif'],
+  pemetaanAktivitas: [],
   gameExternalUrl: '',
   jenisAsesmen: 'formatif',
   skemaSkor: 'total 100, bobot per soal',

@@ -41,10 +41,22 @@ const t1 = L.tujuanBaru('Murid menyusun lembar pemeriksaan rem');
 Object.assign(t1, { tindakanTeramati: 'menyusun lembar pemeriksaan', kriteria: ['4 dari 5 komponen'], buktiBelajar: 'lembar pemeriksaan terisi' });
 k1.tujuanIds = [t1.id];
 const peta = { ...L.petaKosong(), masalahUtama: 'Mengapa jarak pengereman lebih panjang di jalan basah?', capaianAkhir: 'Murid mampu menyusun prosedur pemeriksaan rem.', konsep: [k1, k2], tujuan: [t1], disetujui: true };
-const data = { ...L.INITIAL_FORM_DATA, petaKonsep: peta };
+const data = {
+  ...L.INITIAL_FORM_DATA,
+  petaKonsep: peta,
+  pemetaanAktivitas: [{
+    aktivitasId: 'studi kasus singkat',
+    tujuanIds: [t1.id],
+    konsepIds: [k1.id],
+    buktiBelajar: 'lembar analisis kasus',
+    asesmen: 'rubrik ketepatan identifikasi ciri phishing',
+    alokasiMenit: 20,
+  }],
+};
 const p = L.generatePromptInduk(data);
 ok(p.includes('Gaya gesek ban dan jalan basah') && p.includes('SUDAH DIPERIKSA DAN DISETUJUI'), 'konsep dan status persetujuan masuk prompt');
 ok(p.includes('conceptId'), 'conceptId diwajibkan pada slide dan soal');
+ok(p.includes('PEMETAAN AKTIVITAS') && p.includes('lembar analisis kasus'), 'pemetaan aktivitas masuk prompt secara eksplisit');
 ok(p.includes('terdeteksi SMK') || L.deteksiJenjang(data) === undefined, 'adaptasi jenjang');
 
 // Validator
@@ -83,7 +95,7 @@ ok(sn.konsep[0].slideIds[0] === 's1' && L.sinkronSlideIds(sn, [{ id: 's1', conce
 
 // Ekspor dan impor JSON
 const im = L.imporRancangan(L.eksporRancangan(data));
-ok(im.ok && im.patch.petaKonsep.konsep.length === 2 && im.patch.learningProgression, 'roundtrip ekspor-impor mempertahankan learning progression');
+ok(im.ok && im.patch.petaKonsep.konsep.length === 2 && im.patch.learningProgression && im.patch.pemetaanAktivitas[0].buktiBelajar === 'lembar analisis kasus', 'roundtrip mempertahankan progression dan pemetaan aktivitas');
 ok(!L.imporRancangan('{rusak').ok && !L.imporRancangan('{"jenis":"lain"}').ok, 'JSON rusak atau jenis salah ditolak');
 const salah = L.imporRancangan(JSON.stringify({ jenis: 'rutusdev-rancangan-pembelajaran', versi: 1, petaKonsep: { konsep: [{ id: 1, judul: { x: 1 }, relasi: 'x', prasyarat: [1, 'a'] }] } }));
 ok(salah.ok && salah.patch.petaKonsep.konsep[0].prasyarat.length === 1, 'tipe data yang salah dinormalkan');

@@ -29,6 +29,35 @@ export const SectionAktivitas: React.FC<SectionAktivitasProps> = ({
     onChange('aktivitasTerpilih', updated);
   };
 
+  const mappingUntuk = (aktivitasId: string) => data.pemetaanAktivitas?.find((item) => item.aktivitasId === aktivitasId);
+  const ubahPemetaan = (aktivitasId: string, patch: Partial<NonNullable<PromptFormData['pemetaanAktivitas']>[number]>) => {
+    const current = mappingUntuk(aktivitasId) || {
+      aktivitasId,
+      tujuanIds: [],
+      konsepIds: [],
+      buktiBelajar: '',
+      asesmen: '',
+      alokasiMenit: 10,
+    };
+    const next = [
+      ...(data.pemetaanAktivitas || []).filter((item) => item.aktivitasId !== aktivitasId),
+      { ...current, ...patch },
+    ];
+    onChange('pemetaanAktivitas', next);
+  };
+  const toggleId = (aktivitasId: string, field: 'tujuanIds' | 'konsepIds', id: string) => {
+    const current = mappingUntuk(aktivitasId)?.[field] || [];
+    ubahPemetaan(aktivitasId, { [field]: current.includes(id) ? current.filter((x) => x !== id) : [...current, id] });
+  };
+  const tujuan = data.petaKonsep?.tujuan || [];
+  const konsep = data.petaKonsep?.konsep || [];
+  const menitDirencanakan = (data.pemetaanAktivitas || [])
+    .filter((item) => data.aktivitasTerpilih.includes(item.aktivitasId))
+    .reduce((total, item) => total + (Number.isFinite(item.alokasiMenit) ? item.alokasiMenit : 0), 0);
+  const durasiMatches = [...(data.durasi || '').matchAll(/(\d+)\s*menit/gi)];
+  const durasiMenit = durasiMatches.length > 0 ? Number(durasiMatches[durasiMatches.length - 1][1]) : 0;
+  const durasiSelaras = durasiMenit > 0 && menitDirencanakan === durasiMenit;
+
   return (
     <div className="space-y-6">
       <div className="border-2 border-stone-900 bg-white rounded-lg neo-shadow overflow-hidden">
@@ -128,6 +157,63 @@ export const SectionAktivitas: React.FC<SectionAktivitasProps> = ({
                 )}
               </div>
             ))}
+          </div>
+
+          <div className="border-2 border-stone-900 rounded-lg bg-[#FFF7ED] p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-black uppercase text-stone-900">Pemetaan Aktivitas & Bukti Belajar</h4>
+                <p className="text-[11px] text-stone-600 mt-0.5">Hubungkan setiap aktivitas dengan tujuan, konsep, bukti yang dihasilkan, asesmen, dan waktu realistis.</p>
+              </div>
+              <span className={`text-[10px] font-mono font-bold px-2 py-1 rounded border border-stone-900 ${durasiSelaras ? 'bg-[#86efac]' : 'bg-[#FEF08A]'}`}>
+                {menitDirencanakan} menit{durasiMenit ? ` / ${durasiMenit} menit` : ''}
+              </span>
+            </div>
+
+            {data.aktivitasTerpilih.length === 0 ? (
+              <p className="text-xs text-stone-600">Pilih aktivitas di atas terlebih dahulu.</p>
+            ) : (
+              <div className="space-y-3">
+                {data.aktivitasTerpilih.map((aktivitasId) => {
+                  const mapping = mappingUntuk(aktivitasId) || { aktivitasId, tujuanIds: [], konsepIds: [], buktiBelajar: '', asesmen: '', alokasiMenit: 10 };
+                  const label = AKTIVITAS_KATEGORI.flatMap((kat) => kat.items).find((item) => item.id === aktivitasId)?.label || aktivitasId;
+                  return (
+                    <div key={aktivitasId} className="bg-white border border-stone-900 rounded p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-stone-900">{label}</span>
+                        <label className="flex items-center gap-1 text-[10px] font-bold text-stone-700">
+                          Menit
+                          <input type="number" min={1} max={240} value={mapping.alokasiMenit || 0} onChange={(e) => ubahPemetaan(aktivitasId, { alokasiMenit: Math.max(1, Number(e.target.value) || 1) })} className="w-14 px-1.5 py-1 border border-stone-900 rounded text-center" />
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase text-stone-600 mb-1">Tujuan</span>
+                          <div className="flex flex-wrap gap-1">
+                            {tujuan.length === 0 ? <span className="text-[10px] text-rose-700">Buat tujuan di Peta Konsep.</span> : tujuan.map((item) => (
+                              <button key={item.id} type="button" onClick={() => toggleId(aktivitasId, 'tujuanIds', item.id)} className={`text-[10px] px-2 py-1 rounded border border-stone-900 text-left ${mapping.tujuanIds.includes(item.id) ? 'bg-[#FEF08A] font-bold' : 'bg-stone-50'}`}>{item.pernyataan || item.id}</button>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase text-stone-600 mb-1">Konsep</span>
+                          <div className="flex flex-wrap gap-1">
+                            {konsep.length === 0 ? <span className="text-[10px] text-rose-700">Buat konsep di Peta Konsep.</span> : konsep.map((item) => (
+                              <button key={item.id} type="button" onClick={() => toggleId(aktivitasId, 'konsepIds', item.id)} className={`text-[10px] px-2 py-1 rounded border border-stone-900 text-left ${mapping.konsepIds.includes(item.id) ? 'bg-[#BAE6FD] font-bold' : 'bg-stone-50'}`}>{item.judul || item.id}</button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <textarea rows={2} value={mapping.buktiBelajar} onChange={(e) => ubahPemetaan(aktivitasId, { buktiBelajar: e.target.value })} placeholder="Bukti belajar yang dihasilkan murid..." className="w-full px-2 py-1.5 text-[11px] border border-stone-900 rounded bg-[#FAF7F2]" />
+                        <input value={mapping.asesmen} onChange={(e) => ubahPemetaan(aktivitasId, { asesmen: e.target.value })} placeholder="Asesmen/kriteria yang memeriksa bukti..." className="w-full px-2 py-1.5 text-[11px] border border-stone-900 rounded bg-[#FAF7F2]" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {!durasiSelaras && durasiMenit > 0 && <p className="text-[10px] text-amber-900 font-medium">Periksa alokasi: jumlah menit aktivitas belum sama dengan durasi pembelajaran.</p>}
           </div>
         </div>
       </div>

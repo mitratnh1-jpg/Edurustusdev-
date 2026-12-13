@@ -202,6 +202,20 @@ export function generatePromptInduk(
   }
   lines.push('');
 
+  lines.push('*5b. PEMETAAN AKTIVITAS → TUJUAN → KONSEP → BUKTI → ASESMEN*');
+  const petaAktivitas = data.pemetaanAktivitas || [];
+  const tujuanById = new Map((data.petaKonsep?.tujuan || []).map((item) => [item.id, item.pernyataan || item.id]));
+  const konsepById = new Map((data.petaKonsep?.konsep || []).map((item) => [item.id, item.judul || item.id]));
+  if (petaAktivitas.length === 0) {
+    lines.push(cleanUnusedLines ? '- Belum ada pemetaan eksplisit; AI wajib mengusulkan pemetaan sebelum menulis aktivitas.' : '- [ISI pemetaan setiap aktivitas terpilih]');
+  } else {
+    petaAktivitas.filter((item) => act.includes(item.aktivitasId)).forEach((item) => {
+      lines.push(`- ${item.aktivitasId} | tujuan: ${item.tujuanIds.map((id) => tujuanById.get(id) || id).join('; ') || '[belum dipilih]'} | konsep: ${item.konsepIds.map((id) => konsepById.get(id) || id).join('; ') || '[belum dipilih]'} | bukti: ${item.buktiBelajar || '[belum ditulis]'} | asesmen: ${item.asesmen || '[belum ditulis]'} | waktu: ${item.alokasiMenit || 0} menit`);
+    });
+  }
+  lines.push('Aturan alignment: setiap aktivitas wajib memiliki minimal satu tujuan, satu konsep, satu bukti belajar yang dapat diamati, asesmen/kriteria yang memeriksa bukti tersebut, dan waktu yang tidak melebihi durasi total. Jangan membuat aktivitas tambahan yang tidak tercantum tanpa alasan pedagogis.');
+  lines.push('');
+
   // 6. ASESMEN
   lines.push('*6. ASESMEN*');
   lines.push(`Jenis: [${data.jenisAsesmen || 'formatif'}]`);

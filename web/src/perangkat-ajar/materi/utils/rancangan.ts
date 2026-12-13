@@ -521,6 +521,14 @@ export function validasiRancangan(data: PromptFormData, slides?: SlideRingkas[])
   if (urutan.siklus.length > 0) hambatanWajib.push('Siklus prasyarat harus diperbaiki sebelum rancangan dapat ditinjau.');
   if (urutan.prasyaratTidakValid.length > 0) hambatanWajib.push('Ada prasyarat yang menunjuk konsep yang tidak tersedia.');
   if (nilai('asesmen') < 50) hambatanWajib.push('Asesmen belum terhubung cukup kuat dengan tujuan dan indikator.');
+  if (peta.konsep.length > 0 && peta.tujuan.length > 0 && data.aktivitasTerpilih.length > 0) {
+    const mappings = new Map((data.pemetaanAktivitas || []).map((item) => [item.aktivitasId, item]));
+    const belumSelaras = data.aktivitasTerpilih.filter((id) => {
+      const item = mappings.get(id);
+      return !item || item.tujuanIds.length === 0 || item.konsepIds.length === 0 || !isi(item.buktiBelajar, 4) || !isi(item.asesmen, 4);
+    });
+    if (belumSelaras.length > 0) hambatanWajib.push(`${belumSelaras.length} aktivitas belum memiliki tujuan, konsep, bukti belajar, dan asesmen yang lengkap.`);
+  }
 
   const wajibLulus = hambatanWajib.length === 0;
   const status = !wajibLulus
@@ -600,6 +608,7 @@ export function eksporRancangan(data: PromptFormData): string {
       kedalaman: { aktif: lapisanAktif(data.kedalaman) },
       petaKonsep: petaDari(data),
       learningProgression: data.learningProgression || undefined,
+      pemetaanAktivitas: data.pemetaanAktivitas || undefined,
     },
     null,
     2
@@ -633,6 +642,20 @@ export function imporRancangan(json: string): HasilImpor {
       nextLearningReadiness: teks((r.learningProgression as Record<string, unknown>).nextLearningReadiness),
     } } : {}),
     konteksMasalah: { ...konteksKosong(), ...(r.konteksMasalah && typeof r.konteksMasalah === 'object' ? (Object.fromEntries(Object.entries(r.konteksMasalah as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Partial<KonteksMasalah>) : {}) },
+    ...(Array.isArray(r.pemetaanAktivitas) ? { pemetaanAktivitas: r.pemetaanAktivitas
+      .filter((x) => x && typeof x === 'object')
+      .map((x) => {
+        const item = x as Record<string, unknown>;
+        return {
+          aktivitasId: teks(item.aktivitasId),
+          tujuanIds: daftar(item.tujuanIds),
+          konsepIds: daftar(item.konsepIds),
+          buktiBelajar: teks(item.buktiBelajar),
+          asesmen: teks(item.asesmen),
+          alokasiMenit: typeof item.alokasiMenit === 'number' && Number.isFinite(item.alokasiMenit) ? Math.max(1, Math.round(item.alokasiMenit)) : 10,
+        };
+      })
+      .filter((item) => item.aktivitasId) } : {}),
   };
   const ked = r.kedalaman as { aktif?: unknown } | undefined;
   if (ked && Array.isArray(ked.aktif)) {
