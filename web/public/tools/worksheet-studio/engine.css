@@ -46,3 +46,5 @@ textarea.we-ro{font-size:14px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{.we-noprint,.we-foot,.we-bar{display:none!important}body{background:#fff}.we-card{break-inside:avoid}}
 .we-fig{margin:.7rem 0}
+
+iframe.we-vid.we-vert{display:block;width:100%;max-width:340px;height:600px;aspect-ratio:auto;margin:auto}

@@ -1,5 +1,5 @@
 /* Worksheet Studio: cache agar alat bisa dibuka tanpa internet. Jaringan diutamakan, cache sebagai cadangan. */
-var V='worksheet-studio-v7',F=['./','index.html','engine.css','app.css','print.css','engine.js','excel.js','print.js','app.js','qr.js','/tools/alur.js','/tools/alur.css','manifest.webmanifest'];
+var V='worksheet-studio-v8',F=['./','index.html','engine.css','app.css','print.css','engine.js','excel.js','print.js','app.js','qr.js','/tools/alur.js','/tools/alur.css','manifest.webmanifest'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return Promise.all(F.map(function(f){return c.add(f).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x!==V}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){var r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin)return;

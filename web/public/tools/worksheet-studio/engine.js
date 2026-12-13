@@ -115,7 +115,11 @@ function chip(i){var c=h('button',{type:'button',class:'we-chip','aria-pressed':
 function zone(c,label){var z=h('div',{class:'we-zone'},h('b',{},label)),it=p.i.map(function(_,i){return i}).filter(function(i){return cur(i)===c});z.append(h('div',{class:'we-chips'},it.map(chip)),h('button',{type:'button',class:'we-btn we-sm','aria-label':(c<0?'Kembalikan butir terpilih ke daftar':'Taruh butir terpilih di '+label),onclick:function(){put(c)}},c<0?'Kembalikan':'Taruh di sini'));z.ondragover=function(e){e.preventDefault()};z.ondrop=function(e){e.preventDefault();var i=+e.dataTransfer.getData('text/plain');if(i>=0&&i<p.i.length){sel=i;put(c)}};return z}
 function draw(f){body.textContent='';body.append(h('p',{class:'we-help'},'Pilih satu butir, lalu tekan "Taruh di sini" pada kategori. Di komputer, butir juga bisa diseret.'),zone(-1,'Daftar butir'),h('div',{class:'we-zones'},p.c.map(function(c,k){return zone(k,c)})));if(f!=null){var x=body.querySelector('[data-i="'+f+'"]');if(x)x.focus()}}
 draw();box.append(body,live);return box};
-function media(b){var u=String(b.src||''),y=yt(u),el;if(y)el=h('iframe',{class:'we-vid',src:'https://www.youtube-nocookie.com/embed/'+y,title:b.q||'Video',allow:'encrypted-media; picture-in-picture',allowfullscreen:true,loading:'lazy',referrerpolicy:'strict-origin-when-cross-origin'});
+function drive(u){var m=/^https:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(String(u||''));return m?'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w1200':u}
+function media(b){var u=String(b.src||''),y=yt(u),t=/^https:\/\/(?:www\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/.exec(u),g=/^https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(p|reel|tv)\/([\w-]+)/.exec(u),el,
+src=y?'https://www.youtube-nocookie.com/embed/'+y+'?rel=0':t?'https://www.tiktok.com/player/v1/'+t[1]+'?rel=0':g?'https://www.instagram.com/'+g[1]+'/'+g[2]+'/embed/':'';
+if(src)el=h('iframe',{class:y?'we-vid':'we-vid we-vert',src:src,title:b.q||'Video',sandbox:'allow-scripts allow-same-origin',allow:'encrypted-media; picture-in-picture',loading:'lazy',referrerpolicy:'strict-origin-when-cross-origin'});
+else if(/^https:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)\//i.test(u))el=h('p',{},'Tautan video belum didukung. Gunakan tautan lengkap video, bukan tautan pendek.');
 else if(okMedia(u)&&/^data:audio|\.(mp3|ogg|wav|m4a|aac)(\?|#|$)/i.test(u))el=h('audio',{controls:true,src:u,preload:'none'});
 else if(okMedia(u)&&/^data:video|\.(mp4|webm)(\?|#|$)/i.test(u))el=h('video',{controls:true,src:u,preload:'none',class:'we-vid'});
 else if(/^https:\/\//.test(u))el=h('a',{href:u,target:'_blank',rel:'noopener noreferrer',class:'we-btn'},'Buka media di tab baru');else return h('span');
@@ -128,7 +132,7 @@ var list=h('div');
 ws.blocks.forEach(function(b){var w,t=b.type;
 if(t==='heading')w=h('h2',{class:'we-hd'},b.text);
 else if(t==='text')w=h('div',{class:'we-tx'},b.text);
-else if(t==='image')w=okSrc(b.src)?h('img',{class:'we-img',src:b.src,alt:b.alt||'',loading:'lazy'}):h('span');
+else if(t==='image')w=okSrc(b.src)?h('img',{class:'we-img',src:drive(b.src),alt:b.alt||'',loading:'lazy'}):h('span');
 else if(t==='timer')w=timer(b);else if(t==='media')w=media(b);
 else if(R[t]){qn++;var set=function(v){A[b.id]=v;persist();upd()};w=h('section',{class:'we-card we-b','aria-labelledby':'q'+b.id},h('h3',{id:'q'+b.id},qn+'. '+(b.q||''),b.req?h('span',{class:'we-req'},'(wajib)'):null),R[t](b,set))}
 else w=h('span');
@@ -162,4 +166,4 @@ h('div',{class:'we-stat'},h('div',{},h('b',{},x.score==null?'Menunggu':x.score),
 opt.preview?h('p',{class:'we-notice'},'Ini pratinjau. Tombol kirim bekerja seperti pada tampilan murid.'):null,acts,rv,
 h('button',{type:'button',class:'we-btn we-noprint',onclick:function(){opt.preview?intro():work()}},opt.preview?'Ulangi pratinjau':'Kembali ke lembar'))}
 if(opt.preview)intro();else store.get(key).then(function(s){intro(s&&s.S?s:null)},function(){intro()})}
-return{okMedia:okMedia,endpoint:endpoint,h:h,uid:uid,nz:nz,lines:lines,phone:phone,email:email,group:group,okSrc:okSrc,cell:cell,dl:dl,slug:slug,fmt:fmt,store:store,mount:mount,footer:footer,fullText:fullText,resize:resize}})();
+return{drive:drive,okMedia:okMedia,endpoint:endpoint,h:h,uid:uid,nz:nz,lines:lines,phone:phone,email:email,group:group,okSrc:okSrc,cell:cell,dl:dl,slug:slug,fmt:fmt,store:store,mount:mount,footer:footer,fullText:fullText,resize:resize}})();

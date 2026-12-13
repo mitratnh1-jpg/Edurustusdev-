@@ -21,7 +21,7 @@ function block(b,n){var t=b.type,q=String(b.q||''),w=h('div',{class:'pp-b pp-t-'
 function head(note){w.append(h('div',{class:'pp-q'},h('span',{class:'pp-n'},n+'.'),h('div',{class:'pp-qt'},q,note?h('em',{class:'pp-nt'},' '+note):null)))}
 if(t==='heading'){return h('div',{class:'pp-h'},b.text||'')}
 if(t==='text'){return h('p',{class:'pp-p'},b.text||'')}
-if(t==='image'){return okSrc(b.src)?h('figure',{class:'pp-fig pp-b'},h('img',{src:b.src,alt:b.alt||''}),b.alt?h('figcaption',{},b.alt):null):h('span')}
+if(t==='image'){return okSrc(b.src)?h('figure',{class:'pp-fig pp-b'},h('img',{src:WSE.drive(b.src),alt:b.alt||''}),b.alt?h('figcaption',{},b.alt):null):h('span')}
 if(t==='media'){w.append(h('div',{class:'pp-media'},h('b',{},'Media: '+(q||'Audio atau video')),h('div',{class:'pp-url'},String(b.src||'')),b.alt?h('div',{class:'pp-nt'},'Transkrip atau deskripsi: '+b.alt):null));return w}
 if(t==='timer'){w.append(h('div',{class:'pp-time'},(q||'Waktu kerja')+':  mulai ................  selesai ................  lama ............ menit'));return w}
 if(t==='mc'){head();o=lines(b.opts).map(strip);o.forEach(function(x,k){w.append(opt('c',x,k))})}

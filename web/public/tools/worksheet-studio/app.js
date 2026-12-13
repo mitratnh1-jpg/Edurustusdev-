@@ -6,10 +6,10 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp
 var T={
 heading:['Judul bagian',0,[['text','Teks judul','in']],{text:'Judul bagian'}],
 text:['Teks atau petunjuk',0,[['text','Isi','ta']],{text:''}],
-media:['Audio atau video',0,[['q','Judul media','in'],['src','Tautan YouTube, audio, atau video (https)','in'],['alt','Transkrip atau deskripsi','ta','Membantu murid tuna rungu dan pembaca layar.']],{q:'',src:'',alt:''}],
+media:['Audio atau video',0,[['q','Judul media','in'],['src','Tautan YouTube, TikTok, Instagram, audio, atau video (https)','in'],['alt','Transkrip atau deskripsi','ta','Membantu murid tuna rungu dan pembaca layar.']],{q:'',src:'',alt:''}],
 sort:['Mengelompokkan (seret)',1,[['q','Petunjuk','ta'],['cats','Kategori, satu per baris','lines'],['items','Butir, satu per baris','lines','Format: butir = kategori']],{q:'Kelompokkan butir berikut.',cats:['Organik','Anorganik'],items:['Kulit pisang = Organik','Botol plastik = Anorganik']}],
 draw:['Papan gambar',1,[['q','Petunjuk menggambar','ta']],{q:'Gambarlah hasil pengamatanmu.'}],
-image:['Gambar',0,[['src','Tautan gambar (https) atau unggah','in'],['alt','Deskripsi gambar untuk pembaca layar','in']],{src:'',alt:''}],
+image:['Gambar',0,[['src','Tautan gambar (https, termasuk Google Drive yang dibagikan "siapa saja") atau unggah','in'],['alt','Deskripsi gambar untuk pembaca layar','in']],{src:'',alt:''}],
 mc:['Pilihan ganda',1,[['q','Pertanyaan','ta'],['opts','Pilihan, satu per baris','lines','Awali jawaban benar dengan tanda * di depan baris.']],{q:'',opts:['*Jawaban benar','Pilihan lain','Pilihan lain']}],
 multi:['Pilihan jamak',1,[['q','Pertanyaan','ta'],['opts','Pilihan, satu per baris','lines','Awali setiap jawaban benar dengan tanda *.']],{q:'',opts:['*Benar','*Benar juga','Salah']}],
 short:['Jawaban singkat',1,[['q','Pertanyaan','ta'],['keys','Kata kunci jawaban benar (opsional)','in','Pisahkan dengan koma. Kosongkan jika guru yang menilai.']],{q:'',keys:''}],
