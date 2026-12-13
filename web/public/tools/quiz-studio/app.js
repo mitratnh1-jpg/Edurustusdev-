@@ -251,11 +251,11 @@
     var c = qz.quiz.collect, wrap = h('div', { class: 'qs-pub' });
     var modeSel = sel(c, 'mode', [['basic', 'Basic Manual (gratis, tanpa konfigurasi)'], ['connected', 'Connected: Google Spreadsheet milik Anda (gratis)'], ['pro', 'Pro Cloud: segera hadir']], drawAll);
     modeSel.querySelector('option[value=pro]').disabled = true;
-    wrap.append(h('h2', {}, 'Terbitkan & kumpulkan hasil'), field('Jalur pengumpulan hasil', modeSel), h('div', { id: 'qs-issues' }));
+    wrap.append(h('h2', {}, 'Terbitkan & kumpulkan hasil'), h('div', { id: 'qs-issues' }));
     if (c.mode === 'connected') wrap.append(connectedPanel());
     else wrap.append(h('div', { class: 'acts' }, field('Tautan grup WhatsApp (opsional)', inp(c, 'group', { max: 200, ph: 'https://chat.whatsapp.com/...' })), field('WhatsApp guru (opsional, mis. 628123456789)', inp(c, 'whatsapp', { max: 20, ph: '628...' })), field('Email guru (opsional)', inp(c, 'email', { type: 'email', max: 120 }))), h('p', { class: 'privacy' }, 'Basic: RUtusDev tidak menerima atau menyimpan jawaban murid. Murid mengirim laporan lewat WhatsApp, email, Bagikan, atau unduh file. Nilai dihitung di peramban murid dan kunci jawaban berada di berkas kuis sehingga dapat diperiksa; cocok untuk latihan dan penilaian formatif, bukan ujian berisiko tinggi.'));
     if (c.mode === 'basic') wrap.append(window.QSLocal.panel(qz, K, ready, exportHtml));
-    wrap.append(h('div', { class: 'acts' }, K.btn('Coba kuis (pratinjau)', preview, 'btn-sky'), K.btn('Unduh kuis interaktif (HTML)', exportHtml), K.btn('Cetak soal + kunci', printView), K.btn('Simpan JSON', function () { K.download((qz.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json', 'application/json', JSON.stringify(qz, null, 2)); })), h('p', { class: 'privacy' }, 'Sebelum membagikan: tingkat keamanan = ' + (c.mode === 'connected' ? 'lebih baik (penilaian di server Apps Script, kunci tidak dikirim ke murid)' : 'dasar (penilaian di peramban murid)') + '. Exam Guard tidak menjamin perangkat terkunci.'));
+    wrap.append(h('div', { class: 'acts' }, K.btn('Coba kuis (pratinjau)', preview, 'btn-sky'), c.mode === 'basic' ? null : K.btn('Unduh kuis interaktif (HTML)', exportHtml), K.btn('Cetak soal + kunci', printView), c.mode === 'basic' ? null : K.btn('Simpan JSON', function () { K.download((qz.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json', 'application/json', JSON.stringify(qz, null, 2)); })), h('p', { class: 'privacy' }, 'Sebelum membagikan: tingkat keamanan = ' + (c.mode === 'connected' ? 'lebih baik (penilaian di server Apps Script, kunci tidak dikirim ke murid)' : 'dasar (penilaian di peramban murid)') + '. Exam Guard tidak menjamin perangkat terkunci.'));
     return wrap;
   }
 
@@ -290,14 +290,20 @@
 
   // ---------- Gambar utama ----------
   var step = 'id';
-  function c_gs() { return qz.quiz.collect.mode === 'connected' ? window.ALUR.gs('/tools/quiz-studio/Code.gs') : null; }
-  function aiTab() {
+  function promptBox(excel) {
     var m = qz.quiz, n = 10;
-    var out = h('textarea', { rows: 10, readonly: 'readonly', 'aria-label': 'Prompt AI' });
-    function make() { out.value = 'Anda penyusun soal berbahasa Indonesia. Buat ' + n + ' soal untuk kuis "' + (m.title || '(isi judul)') + '", mata pelajaran ' + (m.subject || '-') + ', kelas ' + (m.class_label || '-') + ', fase ' + (m.fase || '-') + ', ' + (m.school || 'sekolah -') + '.\nCP/ATP:\n' + (m.cp || '- (sesuaikan dengan fase dan mapel)') + '\nJika saya melampirkan file Excel/CSV, gunakan isinya sebagai kisi-kisi atau bahan soal.\nBalas HANYA Markdown dengan format:\n# Judul\n1. Pertanyaan\nA. ...\nB. ...\nC. ...\nD. ...\nANSWER: B\nEXPLANATION: ...\nPilihan ganda kompleks: ANSWER: A, C. Menjodohkan: baris PAIR: kiri = kanan. Isian: ANSWER: jawaban. Uraian: TYPE: essay.'; }
-    var num = h('input', { type: 'number', min: 1, max: 50, value: n }); num.addEventListener('input', function () { n = Number(num.value) || 10; make(); }); make();
+    var out = h('textarea', { rows: 8, readonly: 'readonly', 'aria-label': 'Prompt AI' }), num = h('input', { type: 'number', min: 1, max: 50, value: n });
+    function make() { out.value = 'Anda penyusun soal berbahasa Indonesia. Buat ' + n + ' soal untuk kuis "' + (m.title || '(isi judul)') + '", mata pelajaran ' + (m.subject || '-') + ', kelas ' + (m.class_label || '-') + ', fase ' + (m.fase || '-') + ', ' + (m.school || 'sekolah -') + '.\nCP/ATP:\n' + (m.cp || '- (sesuaikan dengan fase dan mapel)') + '\n' + (excel ? 'Saya melampirkan template CSV/Excel. Isi dengan kolom yang sama: question, type (multiple_choice, multiple_select, matching, short_answer, essay), option_a sampai option_d, answer (huruf, mis. B atau A;C), explanation, points, pairs (mis. Kucing=Cat; Anjing=Dog). Hapus baris contoh, lalu kembalikan sebagai file .xlsx atau .csv.' : 'Balas HANYA Markdown dengan format:\n# Judul\n1. Pertanyaan\nA. ...\nB. ...\nC. ...\nD. ...\nANSWER: B\nEXPLANATION: ...\nPilihan ganda kompleks: ANSWER: A, C. Menjodohkan: baris PAIR: kiri = kanan. Isian: ANSWER: jawaban. Uraian: TYPE: essay.'); }
+    num.addEventListener('input', function () { n = Number(num.value) || 10; make(); }); make();
     var cp = K.btn('Salin prompt', function () { window.ALUR.copy(out.value, cp); }, 'btn-sky');
-    return [field('Jumlah soal', num), field('Prompt siap tempel', out), cp, h('p', { class: 'muted' }, 'Tempel di aplikasi AI (lampirkan file Excel bila ada), lalu tempel balasannya di bawah. Periksa kunci jawabannya.'), markdownTab()];
+    return [field('Jumlah soal', num), field('Prompt untuk AI', out), h('div', { class: 'acts' }, cp)];
+  }
+  function excelTab() {
+    var p = importTab();
+    return [h('h3', {}, '1. Unduh template'), p[2], h('h3', {}, '2. Isi sendiri atau dibantu AI'), h('p', { class: 'muted' }, 'Untuk AI: salin prompt, lampirkan template di aplikasi AI, lalu unduh file hasilnya.'), promptBox(true), h('h3', {}, '3. Unggah file'), p[0], p[1], p[3], p[4]];
+  }
+  function mdTab() {
+    return [h('h3', {}, '1. Minta AI membuat soal (opsional)'), h('p', { class: 'muted' }, 'Salin prompt, tempel di aplikasi AI, lalu salin balasannya.'), promptBox(false), h('h3', {}, '2. Tempel hasilnya'), markdownTab()];
   }
   function flat(a) { return a.reduce(function (o, x) { return o.concat(Array.isArray(x) ? flat(x) : (x == null ? [] : [x])); }, []); }
   function drawAll() {
@@ -309,12 +315,12 @@
     if (step === 'id') {
       m.fase = m.fase || '';
       var cls = field('Kelas', inp(m, 'class_label', { max: 60 }));
-      body = [h('h2', {}, 'Identitas'), field('Judul kuis', inp(m, 'title', { max: 120 })), field('Sekolah (satuan pendidikan)', inp(m, 'school', { max: 120 })), field('Fase', sel(m, 'fase', ['', 'A', 'B', 'C', 'D', 'E', 'F'].map(function (f) { return [f, f ? 'Fase ' + f : 'Belum dipilih']; }))), cls, field('Mata pelajaran', inp(m, 'subject', { max: 80 })), A.cpList(m.cp, function (v) { m.cp = v; persist(); }), K.btn('Lanjut ke soal', function () { go('soal'); }, 'btn-sky')];
+      body = [h('h2', {}, 'Identitas'), field('Judul kuis', inp(m, 'title', { max: 120 })), field('Sekolah (satuan pendidikan)', inp(m, 'school', { max: 120 })), field('Fase', sel(m, 'fase', ['', 'A', 'B', 'C', 'D', 'E', 'F'].map(function (f) { return [f, f ? 'Fase ' + f : 'Belum dipilih']; }))), cls, field('Mata pelajaran', inp(m, 'subject', { max: 80 })), A.cpList(m.cp, function (v) { m.cp = v; persist(); })];
     } else if (step === 'soal') {
-      var src = [['manual', 'Manual'], ['import', 'Upload Excel/Markdown'], ['ai', 'Dibantu AI'], ['bank', 'Bank Soal']];
-      body = [h('h2', {}, 'Susun soal'), h('div', { class: 'tabs', role: 'tablist' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? [importTab(), h('h3', {}, 'Atau tempel Markdown'), markdownTab()] : tab === 'ai' ? aiTab() : tab === 'bank' ? bankTab() : manualTab());
+      var src = [['manual', 'Manual'], ['import', 'Excel / File'], ['markdown', 'Markdown'], ['bank', 'Bank Soal']];
+      body = [h('h2', {}, 'Susun soal'), h('div', { class: 'tabs', role: 'tablist' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? excelTab() : tab === 'markdown' ? mdTab() : tab === 'bank' ? bankTab() : manualTab());
     } else if (step === 'atur') body = [settingsPanel()];
-    else body = [publishPanel(), c_gs(), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
+    else body = [publishPanel(), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
     bd.append(modeBar());
     bd.append.apply(bd, flat(body));
     bd.append(h('nav', { class: 'al-nav', 'aria-label': 'Langkah' }, [['id', 'Identitas'], ['soal', 'Soal'], ['atur', 'Atur'], ['kirim', 'Terbit']].map(function (t) { return h('button', { type: 'button', 'aria-current': step === t[0] ? 'step' : false, onclick: function () { go(t[0]); } }, t[1]); })));

@@ -1,0 +1,14 @@
+/* Gaya alur bersama (berkas terpisah karena CSP menolak style inline) */
+.al-card{border:1px solid #cfc9c1;border-radius:12px;padding:1rem;margin:.8rem 0;background:#fff}
+.al-btn{min-height:44px;padding:0 1.1rem;border-radius:999px;border:1px solid #cfc9c1;background:#fff;font:700 .95rem Inter,sans-serif;color:#080B14;cursor:pointer}
+.al-pri{background:#F6C744;border-color:#F6C744}.al-btn:disabled{opacity:.5}
+.al-pick .al-btn{width:100%;min-height:58px;font-size:1.1rem}
+.al-row{display:flex;gap:.4rem;margin:.4rem 0}.al-row textarea{flex:1;font:inherit;font-size:16px}
+/* Pill navbar seperti landing page */
+.al-nav,.ws-nav{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:.1rem;max-width:calc(100% - 16px);padding:.4rem;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 45%),rgba(10,31,92,.82);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);box-shadow:0 14px 34px rgba(10,31,92,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.al-nav button{border:0;background:transparent;color:#DCE5FF;font:600 .85rem Inter,sans-serif;min-height:44px;padding:.55rem .9rem;border-radius:999px;white-space:nowrap;cursor:pointer}
+.al-nav button[aria-current]{background:#F6C744;color:#080B14;font-weight:700}
+#builder{padding-bottom:1.5rem}#out:empty{display:none}
+body.tool{padding-bottom:6rem}
+/* Donasi cukup satu, di header */
+.qs-foot a[href*="donasi"],#ftr a[href*="donasi"]{display:none}
