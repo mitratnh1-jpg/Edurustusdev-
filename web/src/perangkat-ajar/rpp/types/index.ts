@@ -51,6 +51,8 @@ export interface ExcelRppRawRow {
   tautanLkpd?: string; // Link LKPD yang bisa dibuka via hyperlink di PDF
   embedLkpd?: string; // Kode embed HTML / iframe LKPD interaktif
   embedRubrik?: string; // Kode embed rubrik penilaian
+  jenisKegiatan?: string; // Jenis kegiatan belajar, satu per baris (mis. Diskusi kelompok: ...)
+  soalLatihan?: string; // Soal latihan, satu per baris: pilihan ganda "Soal | A. .. | B. .. | Kunci: B" atau uraian "Soal => pedoman"
 }
 
 export interface ParsedExcelResult {
@@ -337,6 +339,9 @@ export interface ModulAjarData {
         }[];
       };
     };
+    /** Jenis kegiatan dan soal latihan dari kolom Excel (teks mentah; lihat materi/utils/soalLatihan.ts). */
+    jenisKegiatan?: string;
+    soalLatihan?: string;
     // F. Pengayaan dan Remedial
     pengayaanDanRemedial: {
       pengayaan: string;

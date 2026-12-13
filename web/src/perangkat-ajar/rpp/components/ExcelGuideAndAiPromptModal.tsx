@@ -122,6 +122,8 @@ B. ISI PER KOLOM (header → isi)
   Satu tabel, 2 kolom, 4–6 baris berisi inti materi (istilah, ungkapan, rumus, atau langkah). Isi data tidak boleh mengandung "::", "|", atau ";".
 - Tautan Materi dan Tautan LKPD: URL persis dari Bagian 1. Jika tidak ada, kosongkan.
 - Kode Embed Materi, Kode Embed LKPD, dan Kode Embed Rubrik: kosongkan. Foto lampiran diunggah langsung di aplikasi.
+- Jenis Kegiatan: 3–5 jenis kegiatan belajar, satu per baris, format "Jenis: penjelasan singkat" (mis. "Diskusi kelompok: membahas data percobaan").
+- Soal Latihan: 3–5 soal, satu per baris. Pilihan ganda: "Soal | A. opsi | B. opsi | C. opsi | D. opsi | Kunci: B". Uraian: "Soal => pedoman jawaban". Jangan memakai tanda | di dalam teks soal atau opsi.
 
 C. ATURAN FORMAT
 - Butir dalam satu sel ditulis bernomor "1. 2. 3." dipisah baris baru, bukan titik koma.

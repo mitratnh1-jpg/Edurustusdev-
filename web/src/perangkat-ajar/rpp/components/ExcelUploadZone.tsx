@@ -140,6 +140,8 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
       asesmenProses: 'Asesmen Formatif: Observasi proses diskusi kelompok dan ketepatan langkah kerja.',
       asesmenAkhir: 'Asesmen Sumatif: Penilaian produk/proyek kelompok dan tes akhir unit.',
       pengayaanRemedial: 'Pengayaan: Studi kasus lanjutan. Remedial: Pendampingan bertahap pada indikator yang belum tuntas.',
+      jenisKegiatan: 'Diskusi kelompok: menganalisis kasus\nPraktik: mencoba langkah kerja\nPresentasi: memaparkan hasil temuan',
+      soalLatihan: 'Sebutkan satu contoh penerapan materi ini! => Jawaban bervariasi sesuai konteks.',
     };
     onRppRowsUpdated([...activeRppList, newRppRow]);
     setExpandedRppRow(activeRppList.length);

@@ -8,6 +8,7 @@
 import { isSmk } from '../rpp/utils/jenjang';
 import type { PromptFormData } from '../materi/types';
 import { BLANK_FORM_DATA } from '../materi/data/presets';
+import { barisSoal, parseJenis } from '../materi/utils/soalLatihan';
 import type {
   AlurTujuanPembelajaranItem,
   ExcelRppRawRow,
@@ -199,6 +200,16 @@ export function buildPrefill(
     indikatorBerhasil: indikator,
     pengetahuanAwalSiswa: pengetahuanAwal,
   };
+
+  // Jenis kegiatan dan soal latihan dari Excel ikut terbawa ke prompt AI manual
+  const jenis = parseJenis(modul.rppFormat?.jenisKegiatan);
+  const soal = barisSoal(modul.rppFormat?.soalLatihan);
+  const catatan = joinLines([
+    jenis.length > 0 && `Jenis kegiatan belajar (dari Excel, wajib tampil sebagai kegiatan di slide):\n${jenis.map((j) => `- ${j}`).join('\n')}`,
+    soal.length > 0 &&
+      `Soal latihan (dari Excel, WAJIB dimasukkan persis apa adanya sebagai latihan interaktif dengan umpan balik benar/salah; format "Soal | A. .. | B. .. | Kunci: X" = pilihan ganda, "Soal => pedoman" = uraian):\n${soal.join('\n')}`,
+  ]);
+  if (catatan) prefill.catatanKhusus = catatan;
 
   const metode = clean(rppRow?.metodePembelajaran);
   if (metode) prefill.pendekatan = `${metode} dipadukan dengan Deep Learning (Mindful, Meaningful, Joyful)`;

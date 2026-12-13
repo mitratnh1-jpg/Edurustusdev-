@@ -7,12 +7,17 @@
 import type { SchoolIdentity } from '../../rpp/types';
 import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
+import { barisSoal, parseJenis, parseSoalBaris } from './soalLatihan';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
 export interface Slide {
   id: string;
   judul: string;
   isi: string;
+  /** 'soal' = latihan interaktif (format baris di soalLatihan.ts); lainnya = kartu biasa. */
+  kind?: 'kartu' | 'soal';
+  /** Nomor soal pertama pada slide soal (untuk penomoran berlanjut). */
+  no?: number;
 }
 
 const esc = (v: unknown): string =>
@@ -27,6 +32,7 @@ const baris = (v: unknown): string[] => (ok(v) ? v.split(/\r?\n/).map((l) => l.t
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.filter(ok).map((s) => s.trim()) : []);
 
 const PER_SLIDE = 5;
+const PER_SOAL = 3;
 let seq = 0;
 const nid = () => `s${Date.now().toString(36)}${(seq++).toString(36)}`;
 
@@ -43,6 +49,18 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
     }
   };
 
+  const addSoal = (judul: string, lines: string[]) => {
+    for (let i = 0; i < lines.length; i += PER_SOAL) {
+      out.push({
+        id: nid(),
+        kind: 'soal',
+        no: i + 1,
+        judul: i === 0 ? judul : `${judul} (${i / PER_SOAL + 1})`,
+        isi: lines.slice(i, i + PER_SOAL).join('\n'),
+      });
+    }
+  };
+
   const cp = unit.atpItems[0]?.capaianPembelajaran || desain?.capaianPembelajaran;
   const tp = unit.atpItems.length
     ? unit.atpItems.map((a) => `${a.kodeTp}: ${a.tujuanPembelajaran}`)
@@ -54,6 +72,22 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
     unit.atpItems.filter((a) => ok(a.alurTujuanPembelajaran)).map((a) => `${a.kodeTp}: ${a.alurTujuanPembelajaran}`)
   );
   add('Kegiatan Awal', arr(belajar?.kegiatanAwal?.langkah));
+
+  // Jenis kegiatan: dari kolom Excel; bila kosong, diturunkan dari metode dan sintaks RPP
+  const kerangka = desain?.kerangkaPembelajaran;
+  const jenis = parseJenis(r?.jenisKegiatan);
+  add(
+    'Jenis Kegiatan',
+    jenis.length
+      ? jenis
+      : [
+          ok(kerangka?.praktikPedagogik?.pbl) && `Model: ${kerangka?.praktikPedagogik?.pbl}`,
+          'Kegiatan awal: pembukaan dan pemantik berkesadaran',
+          'Kegiatan inti 1: memahami dan eksplorasi',
+          'Kegiatan inti 2: mengaplikasi dan merefleksi',
+          'Kegiatan penutup: refleksi 3-2-1',
+        ].filter((x): x is string => !!x)
+  );
 
   const inti = belajar?.kegiatanInti;
   add('Kegiatan Inti', baris(inti?.memahamiBermaknaMenggembirakan?.instruksiGuru));
@@ -74,7 +108,9 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
     ...(bb?.pembahasan1 && ok(bb.pembahasan1.uraian) ? [`${bb.pembahasan1.judul || 'Pembahasan 1'}: ${bb.pembahasan1.uraian}`] : []),
     ...(bb?.pembahasan2 && ok(bb.pembahasan2.uraian) ? [`${bb.pembahasan2.judul || 'Pembahasan 2'}: ${bb.pembahasan2.uraian}`] : []),
   ]);
-  add('Uji Pemahaman', arr(bb?.pertanyaanUji).map((q, i) => `${i + 1}. ${q}`));
+  // Soal latihan: dari kolom Excel; bila kosong, memakai pertanyaan uji pada bahan bacaan
+  const soalExcel = barisSoal(r?.soalLatihan);
+  addSoal('Soal Latihan', soalExcel.length ? soalExcel : arr(bb?.pertanyaanUji));
 
   const lk = lamp?.lkpd;
   add('LKPD', [
@@ -115,7 +151,32 @@ function kartu(l: string): string {
   return m ? `<b>${esc(m[1])}</b><br>${esc(m[2])}` : esc(l);
 }
 
+function isiSoal(s: Slide): string {
+  const mulai = s.no ?? 1;
+  return baris(s.isi)
+    .map((l, i) => {
+      const q = parseSoalBaris(l);
+      const no = mulai + i;
+      const warna = WARNA[i % 6];
+      if (q.tipe === 'pg') {
+        const huruf = (j: number) => String.fromCharCode(65 + j);
+        return (
+          `<div class="c ${warna}"><b>${no}. ${esc(q.q)}</b><div class="q">` +
+          q.opsi.map((o, j) => `<button class="o"${j === q.kunci ? ' data-c' : ''}>${huruf(j)}. ${esc(o)}</button>`).join('') +
+          `<span class="f"></span></div></div>`
+        );
+      }
+      return (
+        `<div class="c ${warna}"><b>${no}. ${esc(q.q)}</b>` +
+        (q.jawab ? `<br><button class="rv">Lihat pedoman jawaban</button><div class="c cg ans">${esc(q.jawab)}</div>` : '') +
+        `</div>`
+      );
+    })
+    .join('');
+}
+
 function isiSlide(s: Slide): string {
+  if (s.kind === 'soal') return isiSoal(s);
   const ls = baris(s.isi);
   if (ls.length && ls.every((l) => l.includes(' | '))) {
     const rows = ls.map((l, i) => {
@@ -152,6 +213,7 @@ body{margin:0;background:#fcfbfa}
 #ax table{border-collapse:collapse;width:100%;font-size:.9em}
 #ax th,#ax td{border:2px solid var(--k);padding:6px 8px;text-align:left;vertical-align:top}
 #ax th{background:var(--y)}
+#ax .o{display:block;width:100%;text-align:left;background:#fff}#ax .o.ok{background:var(--g)}#ax .o.no{background:#ff6b6b;animation:axs .3s}@keyframes axs{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#ax .f{display:block;font-weight:800;margin:2px 0 0 4px}#ax .ans{display:none;margin:8px 0 0}#ax .ans.show{display:block}
 #ax button{font:inherit;font-weight:800;color:var(--k);background:var(--p);border:3px solid var(--k);border-radius:999px;padding:8px 16px;margin:4px 4px 4px 0;box-shadow:3px 3px 0 var(--k);cursor:pointer;transition:transform .1s}
 #ax button:active{transform:translate(3px,3px);box-shadow:none}
 #ax .n{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--k);color:#fff;z-index:5;font-weight:800}
@@ -172,6 +234,12 @@ document.getElementById('axp').style.width=((k+1)/n*100)+'%';S[k].scrollTop=0}
 function fs(){var f=R.classList.toggle('fs');document.body.style.overflow=f?'hidden':'';
 if(f){if(R.requestFullscreen)R.requestFullscreen().catch(function(){})}else if(document.fullscreenElement){document.exitFullscreen()}}
 document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement){R.classList.remove('fs');document.body.style.overflow=''}});
+R.addEventListener('click',function(e){
+var o=e.target.closest('.o');
+if(o){var f=o.parentNode.querySelector('.f');
+if(o.hasAttribute('data-c')){o.classList.add('ok');f.textContent='\u2705 Tepat!'}
+else{o.classList.add('no');f.textContent='\u274C Coba lagi';setTimeout(function(){o.classList.remove('no')},600)}}
+var v=e.target.closest('.rv');if(v){v.nextElementSibling.classList.toggle('show')}});
 document.getElementById('axb').onclick=function(){go(i-1)};
 document.getElementById('axn').onclick=function(){go(i+1)};
 document.getElementById('axf').onclick=fs;

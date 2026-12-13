@@ -35,6 +35,11 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label="Turunkan"><ArrowDown className="w-4 h-4" /></button>
             <button type="button" className={icon} onClick={() => onChange(slides.filter((_, j) => j !== i))} aria-label="Hapus slide"><Trash2 className="w-4 h-4" /></button>
           </div>
+          {s.kind === 'soal' && (
+            <p className="text-[11px] text-neutral-600">
+              Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code>. Uraian: <code>Soal =&gt; pedoman jawaban</code>.
+            </p>
+          )}
           <textarea
             className="rt-input"
             style={{ fontSize: 16 }}

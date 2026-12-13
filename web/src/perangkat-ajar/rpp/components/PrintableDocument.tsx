@@ -10,6 +10,7 @@ import { ReadableColumnPoints } from './ReadableColumnPoints';
 import { FormattedInstruction } from './FormattedInstruction';
 import { getLangkahKegiatanAwal } from '../utils/kegiatanAwal';
 import { labelMitra } from '../utils/jenjang';
+import { parseJenis, parseSoal } from '../../materi/utils/soalLatihan';
 
 /** Jumlah baris kosong pada tabel rekap Lampiran 4 (diisi tangan setelah dicetak). */
 const JUMLAH_BARIS_REKAP = 30;
@@ -302,6 +303,41 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </span>
             )}
           </div>
+
+          {/* Jenis kegiatan & soal latihan (dari kolom Excel) */}
+          {(parseJenis(modul.rppFormat.jenisKegiatan).length > 0 || parseSoal(modul.rppFormat.soalLatihan).length > 0) && (
+            <div className="space-y-2">
+              {parseJenis(modul.rppFormat.jenisKegiatan).length > 0 && (
+                <div>
+                  <p className="font-bold text-xs">Jenis Kegiatan</p>
+                  <ul className="list-disc pl-5 space-y-0.5">
+                    {parseJenis(modul.rppFormat.jenisKegiatan).map((j, i) => (
+                      <li key={i}>{j}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {parseSoal(modul.rppFormat.soalLatihan).length > 0 && (
+                <div>
+                  <p className="font-bold text-xs">Soal Latihan</p>
+                  <ol className="list-decimal pl-5 space-y-1">
+                    {parseSoal(modul.rppFormat.soalLatihan).map((q, i) => (
+                      <li key={i}>
+                        {q.q}
+                        {q.tipe === 'pg' && (
+                          <ol className="list-[upper-alpha] pl-5">
+                            {q.opsi.map((o, j) => (
+                              <li key={j}>{o}</li>
+                            ))}
+                          </ol>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Kolom Input Kode Script HTML / Embed Materi */}
           {renderMediaGrid(lampiran.media, 'materi')}

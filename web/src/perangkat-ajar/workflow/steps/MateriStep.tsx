@@ -17,6 +17,7 @@ import { FloatingSheet } from '../FloatingSheet';
 import { buildMateriHtml, buildSlides, type Slide } from '../../materi/utils/materiHtml';
 import { SlideEditor } from '../SlideEditor';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../../materi/utils/appsScript';
+import { parseJenis } from '../../materi/utils/soalLatihan';
 import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
 import { StepNav } from '../StepNav';
@@ -264,8 +265,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     <div className="flex-1 flex flex-col">
       <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full space-y-4">
         <StepHero langkah="Langkah 3 dari 4 · Materi (opsional)" judul="HTML materi siap salin untuk setiap unit">
-          Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Sesuaikan slide bila perlu, salin ke Blogger, lalu hubungkan
-          tautannya ke RPP. Ingin merancang sendiri dengan AI? Gunakan opsi manual di bawah.
+          Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Pilih Instan untuk langsung menyalin ke Blogger, atau Manual untuk merancang sendiri lewat prompt AI. Lalu hubungkan tautannya ke RPP.
         </StepHero>
 
         {/* Pemilih unit */}
@@ -293,32 +293,54 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </div>
           </div>
           <div className="p-4 space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {/* Dua pilihan utama */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
-                className="rt-btn rt-btn-primary justify-center"
+                className="rt-btn rt-btn-primary justify-start text-left !items-start"
                 onClick={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
               >
-                <Copy className="w-4 h-4" />
-                Salin untuk Blogger
+                <Copy className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>
+                  <span className="block font-bold">Instan: salin ke Blogger</span>
+                  <span className="block text-[11px] font-normal opacity-90">Slide, soal latihan, dan kegiatan sudah terisi dari Excel.</span>
+                </span>
               </button>
               <button
                 type="button"
-                className="rt-btn justify-center"
-                onClick={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
+                className="rt-btn rt-btn-dark justify-start text-left !items-start"
+                onClick={() => setAiOpen(true)}
               >
-                <Download className="w-4 h-4" />
-                Unduh .html
-              </button>
-              <button type="button" className="rt-btn justify-center" onClick={() => setLihat((v) => !v)} aria-expanded={lihat}>
-                <Eye className="w-4 h-4" />
-                {lihat ? 'Tutup pratinjau' : 'Pratinjau'}
-              </button>
-              <button type="button" className="rt-btn justify-center" onClick={() => setSlideOpen(true)}>
-                <Layers className="w-4 h-4" />
-                Atur slide
+                <Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>
+                  <span className="block font-bold">Manual: lewat prompt AI</span>
+                  <span className="block text-[11px] font-normal opacity-90">Rancang sendiri dengan AI. Isian terisi dari Excel.</span>
+                </span>
               </button>
             </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" className="rt-btn rt-btn-sm justify-center" onClick={() => setSlideOpen(true)}>
+                <Layers className="w-3.5 h-3.5" />
+                Atur slide
+              </button>
+              <button type="button" className="rt-btn rt-btn-sm justify-center" onClick={() => setLihat((v) => !v)} aria-expanded={lihat}>
+                <Eye className="w-3.5 h-3.5" />
+                {lihat ? 'Tutup' : 'Pratinjau'}
+              </button>
+              <button
+                type="button"
+                className="rt-btn rt-btn-sm justify-center"
+                onClick={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Unduh .html
+              </button>
+            </div>
+            <p className="text-[11px] text-neutral-600">
+              Terisi dari Excel: {slidesAktif.length + 1} slide, termasuk{' '}
+              {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal latihan dan{' '}
+              {parseJenis(activeUnit.modul.rppFormat.jenisKegiatan).length || 'jenis'} kegiatan. Isi kolom Soal Latihan dan Jenis Kegiatan di Excel untuk soal sendiri.
+            </p>
             {lihat && (
               <iframe
                 title="Pratinjau materi"
@@ -376,18 +398,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             Isi tautan semua unit
           </button>
         </Lipat>
-
-        {/* Manual: AI */}
-        <section className="rt-card-sand no-print px-4 py-3 flex flex-wrap items-center gap-3">
-          <span className="flex-1 min-w-[12rem]">
-            <span className="block font-semibold text-sm text-neutral-900">Buat manual dengan AI</span>
-            <span className="block text-xs text-neutral-600">Untuk guru yang ingin merancang materi sendiri. Formulir muncul mengambang.</span>
-          </span>
-          <button type="button" className="rt-btn rt-btn-dark" onClick={() => setAiOpen(true)}>
-            <Sparkles className="w-4 h-4" />
-            Buka formulir AI
-          </button>
-        </section>
 
         <BloggerGuide />
 
