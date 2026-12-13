@@ -178,6 +178,8 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
       k.includes('profillulusan') ||
       k.includes('apersepsi') ||
       k.includes('materilampiran') ||
+      k.includes('rubrikpenilaian') ||
+      k === 'rubrik' ||
       k.includes('isilkpd') ||
       LKPD_KOLOM.some((l) => normalizeKey(l.header) === k)
     );

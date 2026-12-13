@@ -315,6 +315,18 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   // Render Full Lampiran Section (Used under Lembar Pengesahan and for standalone Lampiran tab)
   const renderLampiranContent = (modul: ModulAjarData, index: number) => {
     const lampiran = modul.rppFormat.lampiran;
+    // Rubrik dari Excel/editor adalah sumber utama. Bentuk lama lampiran tetap
+    // dipakai sebagai fallback agar rancangan yang tersimpan sebelum perubahan
+    // ini tetap dapat dicetak.
+    const rubrikTersimpan = parseRubrik(modul.rppFormat.rubrikPenilaian);
+    const rubrikObservasi = rubrikTersimpan.length > 0
+      ? rubrikTersimpan.flatMap((rubrik, rubrikIdx) => rubrik.baris.map((baris, barisIdx) => ({
+          no: rubrikIdx * 100 + barisIdx + 1,
+          aspek: `${rubrik.nama} — ${baris.aspek}`,
+          // Tampilan lampiran lama berurutan dari skor 1 sampai 4.
+          kriteria: baris.skor.slice().reverse().map((isi, skorIdx) => `${isi || '-'} (Skor ${skorIdx + 1})`),
+        })))
+      : lampiran.rubrikObservasiKelompok;
     // Isi LKPD dari kolom Excel "LKPD ..." / editor RPP
     const lkpd = parseLkpd(modul.rppFormat.lkpdIsi);
     const lkpdAda = adaIsiLkpd(lkpd);
@@ -489,7 +501,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
-                {lampiran.rubrikObservasiKelompok.map((item) => (
+                {rubrikObservasi.map((item) => (
                   <React.Fragment key={item.no}>
                     {item.kriteria.map((krit, kIdx) => (
                       <tr key={kIdx}>

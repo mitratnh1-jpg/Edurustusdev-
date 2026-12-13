@@ -30,6 +30,7 @@ import {
 } from '../utils/excelParser';
 import { FotoLampiranField } from '../../workflow/FotoLampiranField';
 import { CONTOH_LKPD, parseLkpd, ringkasLkpd } from '../../materi/utils/lkpd';
+import { parseRubrik } from '../../materi/utils/rubrikRefleksi';
 
 interface RppTableEditorModalProps {
   isOpen: boolean;
@@ -1171,6 +1172,26 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                         className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white leading-relaxed"
                       />
                     </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-black/20">
+                    <label className="text-xs font-bold text-neutral-800 block mb-1">
+                      Rubrik Penilaian (sumber untuk Asesmen, Lampiran 3, dan materi HTML)
+                    </label>
+                    <textarea
+                      rows={7}
+                      value={rpp.rubrikPenilaian || ''}
+                      onChange={(e) =>
+                        updateField('rppFormat.rubrikPenilaian', e.target.value)
+                      }
+                      placeholder={'Nama Rubrik :: Aspek | Sangat Baik (4) | Baik (3) | Cukup (2) | Perlu Bimbingan (1) ; Ketepatan isi | ... | ... | ... | ...\n\nSatu rubrik per baris; gunakan "::" setelah nama dan ";" antar-aspek.'}
+                      className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white leading-relaxed font-mono"
+                    />
+                    <p className="text-[10px] text-neutral-600 mt-1">
+                      {parseRubrik(rpp.rubrikPenilaian).length > 0
+                        ? `${parseRubrik(rpp.rubrikPenilaian).length} rubrik terbaca dan akan dicetak dari isian ini.`
+                        : 'Belum ada rubrik terbaca. Isi satu rubrik per baris atau gunakan format contoh.'}
+                    </p>
                   </div>
                 </div>
               </div>

@@ -67,7 +67,17 @@ const LEVEL_BAWAAN: Record<number, string[]> = {
 
 export function parseRubrik(text?: string): RubrikTabel[] {
   const out: RubrikTabel[] = [];
-  for (const mentah of (text || '').split(/\r?\n/)) {
+  // Excel sering menyimpan satu rubrik dalam beberapa baris visual. Baris yang
+  // diawali nama + "::" adalah rubrik baru; baris berikutnya dianggap lanjutan
+  // sampai ditemukan rubrik berikutnya. Format satu rubrik per baris tetap valid.
+  const records: string[] = [];
+  for (const line of (text || '').split(/\r?\n/)) {
+    const value = line.trim();
+    if (!value) continue;
+    if (value.includes('::') || records.length === 0) records.push(value);
+    else records[records.length - 1] += ` ${value}`;
+  }
+  for (const mentah of records) {
     const l = mentah.replace(awalanNomor, '').trim();
     if (!l) continue;
     const i = l.indexOf('::');
