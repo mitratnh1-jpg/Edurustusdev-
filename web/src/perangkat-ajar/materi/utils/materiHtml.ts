@@ -13,6 +13,7 @@ import { adaJalurKirim, KIRIM_KOSONG, type KirimOpsi } from './kirimHasil';
 import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from './apersepsiMateri';
 import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
 import { gambarUrl, videoEmbed } from './mediaLink';
+import { loadStored, saveStored } from '../../rpp/utils/persistence';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
 export type Bagian = 'tujuan' | 'apersepsi' | 'materi' | 'soal';
@@ -195,7 +196,11 @@ export function slideTersimpanValid(list?: Slide[]): Slide[] | undefined {
  */
 export function samakanSlideTersimpan(unit: WorkflowUnit, bagian: Bagian[]): void {
   try {
-    const semua = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {};
+    let semua = loadStored<Record<string, Slide[]>>('slides');
+    if (!semua) {
+      try { semua = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {}; const migrated = saveStored('slides', semua); if (migrated.ok) localStorage.removeItem('rt_slides_v1'); }
+      catch { semua = {}; }
+    }
     const lama = slideTersimpanValid(semua[unit.key]);
     if (!lama) return;
     const baru = buildSlides(unit);
@@ -216,7 +221,7 @@ export function samakanSlideTersimpan(unit: WorkflowUnit, bagian: Bagian[]): voi
       hasil.splice(sisip, 0, ...pengganti);
     }
     semua[unit.key] = hasil;
-    localStorage.setItem('rt_slides_v1', JSON.stringify(semua));
+    saveStored('slides', semua);
   } catch {
     /* penyimpanan diblokir: slide otomatis tetap memakai data RPP */
   }

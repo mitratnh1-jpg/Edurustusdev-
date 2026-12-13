@@ -73,6 +73,8 @@ ok(kosong.wajibLulus === false && kosong.hambatanWajib.length > 0 && kosong.stat
 // Operasi peta
 const h = L.hapusKonsep(peta, k2.id);
 ok(h.konsep.length === 1 && h.disetujui === false, 'hapus konsep mencabut persetujuan');
+ok(h.approval?.status === 'revision-required' && h.approval.currentRevision > (peta.approval?.currentRevision || 1), 'hapus konsep menaikkan revisi dan membatalkan approval');
+ok(!L.normalisasiPeta({ ...peta, disetujui: true, approval: { status: 'revision-required', currentRevision: 3, approvedRevision: 2 } }).disetujui, 'approval eksplisit yang kedaluwarsa mengalahkan flag legacy disetujui');
 ok(L.urutanBelajar(peta).length === 2, 'urutan belajar tidak menghilangkan konsep');
 
 // Prasyarat ID, urutan topologis, siklus, dan kesiapan approval berbasis revisi
@@ -84,11 +86,16 @@ const topo = { ...L.petaKosong(), masalahUtama: 'masalah cukup jelas', konsep: [
 ok(L.urutanBelajar(topo).map((x) => x.judul).join('>') === 'A>B>C', 'prasyarat ID menghasilkan urutan A ke B ke C');
 const siklus = { ...topo, konsep: [{ ...a, prasyaratIds: [c.id] }, b, { ...c, prasyaratIds: [b.id] }] };
 ok(L.analisisUrutanBelajar(siklus).siklus.length > 0, 'siklus prasyarat dilaporkan');
+const dep = L.konsepBaru('Dampak siklus'); dep.prasyaratIds = [a.id];
+const graphCycle = { ...topo, konsep: [{ ...a, prasyaratIds: [b.id] }, { ...b, prasyaratIds: [a.id] }, dep] };
+const graphAnalysis = L.analisisUrutanBelajar(graphCycle);
+ok(graphAnalysis.siklus.length === 1 && graphAnalysis.siklus[0].length === 2, 'SCC hanya menandai anggota siklus, bukan simpul yang terdampak');
 ok(!L.petaSiap({ ...data, petaKonsep: topo }), 'peta struktural belum disetujui ditolak');
 const approved = { ...topo, approval: { status: 'approved', currentRevision: 2, approvedRevision: 2 }, disetujui: true };
 ok(L.petaSiap({ ...data, petaKonsep: approved }), 'peta dengan approval revisi aktif siap');
 ok(!L.petaSiap({ ...data, petaKonsep: { ...approved, approval: { ...approved.approval, currentRevision: 3 } } }), 'perubahan revisi setelah approval ditolak');
-const migrated = L.normalisasiPeta({ ...topo, konsep: [{ ...a }, { ...b, prasyarat: ['A'] }, c], disetujui: true });
+const { approval: _legacyApproval, ...legacyTopo } = topo;
+const migrated = L.normalisasiPeta({ ...legacyTopo, konsep: [{ ...a }, { ...b, prasyarat: ['A'] }, c], disetujui: true });
 ok(migrated.approval.status === 'approved' && migrated.konsep[1].prasyaratIds.includes(a.id), 'migrasi data lama mempertahankan approval dan memetakan nama prasyarat');
 const sn = L.sinkronSlideIds(peta, [{ id: 's1', conceptId: k1.id }]);
 ok(sn.konsep[0].slideIds[0] === 's1' && L.sinkronSlideIds(sn, [{ id: 's1', conceptId: k1.id }]) === sn, 'slideIds sinkron dan idempoten');
@@ -96,8 +103,24 @@ ok(sn.konsep[0].slideIds[0] === 's1' && L.sinkronSlideIds(sn, [{ id: 's1', conce
 // Ekspor dan impor JSON
 const im = L.imporRancangan(L.eksporRancangan(data));
 ok(im.ok && im.patch.petaKonsep.konsep.length === 2 && im.patch.learningProgression && im.patch.pemetaanAktivitas[0].buktiBelajar === 'lembar analisis kasus', 'roundtrip mempertahankan progression dan pemetaan aktivitas');
+const assess = { ...data, butirAsesmen: [{ id: 'q1', pertanyaan: 'Analisis jarak pengereman', jenis: 'uraian', conceptIds: [k1.id], objectiveIds: [t1.id], levelKognitif: 'C4', kesulitan: 'sedang', kunciAtauKriteria: 'menyebut faktor gesek dan bukti', pembahasan: 'Gesekan memengaruhi jarak pengereman.' }] };
+const va = L.validasiRancangan(assess);
+ok(va.indikator.find(x => x.kode === 'asesmen').skor > L.validasiRancangan(data).indikator.find(x => x.kode === 'asesmen').skor, 'metadata butir asesmen menaikkan keterlacakan asesmen');
+const ai = L.imporRancangan(L.eksporRancangan(assess));
+ok(ai.ok && ai.patch.butirAsesmen?.[0]?.objectiveIds[0] === t1.id, 'roundtrip mempertahankan metadata butir asesmen');
 ok(!L.imporRancangan('{rusak').ok && !L.imporRancangan('{"jenis":"lain"}').ok, 'JSON rusak atau jenis salah ditolak');
+ok(!L.imporRancangan(' '.repeat(2 * 1024 * 1024 + 1)).ok, 'impor di atas 2 MB ditolak');
+const duplicate = { jenis: 'rutusdev-rancangan-pembelajaran', versi: 1, petaKonsep: { konsep: [{ id: 'dup' }, { id: 'dup' }], tujuan: [] } };
+ok(!L.imporRancangan(JSON.stringify(duplicate)).ok, 'ID konsep duplikat ditolak');
+const dangling = { jenis: 'rutusdev-rancangan-pembelajaran', versi: 1, petaKonsep: { konsep: [{ id: 'k1', prasyaratIds: ['missing'] }], tujuan: [] } };
+ok(!L.imporRancangan(JSON.stringify(dangling)).ok, 'referensi prasyarat menggantung ditolak');
+const danglingAssessment = { jenis: 'rutusdev-rancangan-pembelajaran', versi: 2, petaKonsep: { konsep: [{ id: 'k' }], tujuan: [{ id: 't' }] }, butirAsesmen: [{ id: 'q', pertanyaan: 'Q', conceptIds: ['x'], objectiveIds: ['t'] }] };
+ok(!L.imporRancangan(JSON.stringify(danglingAssessment)).ok, 'referensi butir asesmen yang menggantung ditolak');
+ok(!L.imporRancangan(JSON.stringify({ jenis: 'rutusdev-rancangan-pembelajaran', versi: 99 })).ok, 'versi masa depan ditolak');
 const salah = L.imporRancangan(JSON.stringify({ jenis: 'rutusdev-rancangan-pembelajaran', versi: 1, petaKonsep: { konsep: [{ id: 1, judul: { x: 1 }, relasi: 'x', prasyarat: [1, 'a'] }] } }));
 ok(salah.ok && salah.patch.petaKonsep.konsep[0].prasyarat.length === 1, 'tipe data yang salah dinormalkan');
 
+// Pemeriksaan regresi sanitasi: iframe harus dibatasi domain dan sandbox dipaksakan oleh sanitizer.
+const sanitizer = fs.readFileSync(path.resolve(M, 'utils/sanitizeHtml.ts'), 'utf8');
+ok(sanitizer.includes("candidate.startsWith('//')") && sanitizer.includes("clean.setAttribute('sandbox'") && sanitizer.includes('isAllowedFrameUrl'), 'sanitizer menolak protocol-relative URL dan memaksa sandbox iframe');
 process.exit(fail ? 1 : 0);

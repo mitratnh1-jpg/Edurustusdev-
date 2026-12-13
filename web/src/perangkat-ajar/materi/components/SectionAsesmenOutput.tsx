@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { PromptFormData, AssessmentType, SubmissionType, OutputFormatType, WorkModeType, BentukSoalType } from '../types';
+import { PromptFormData, AssessmentType, SubmissionType, OutputFormatType, WorkModeType, BentukSoalType, ButirAsesmen } from '../types';
 import { BENTUK_SOAL_OPTIONS, normalizeBentukSoal } from '../data/presets';
 import { AiMediaPanel } from './AiMediaPanel';
 import { KirimNilaiPanel } from '../../workflow/KirimNilaiPanel';
 import { sanitizeMediaPreview } from '../utils/sanitizeHtml';
+import { petaDari } from '../utils/rancangan';
 import {
   ShieldAlert,
   Award,
@@ -56,6 +57,19 @@ export const SectionAsesmenOutput: React.FC<SectionAsesmenOutputProps> = ({
     );
     if (next.length === 0) return;
     updateQuiz('bentukSoal', next);
+  };
+
+  const petaAsesmen = petaDari(data);
+  const butirAsesmen = data.butirAsesmen || [];
+  const ubahButir = (id: string, patch: Partial<ButirAsesmen>) =>
+    onChange('butirAsesmen', butirAsesmen.map((item) => item.id === id ? { ...item, ...patch } : item));
+  const tambahButir = () => {
+    const item: ButirAsesmen = {
+      id: `asesmen-${Date.now().toString(36)}-${butirAsesmen.length}`,
+      pertanyaan: '', jenis: 'uraian', conceptIds: [], objectiveIds: [],
+      levelKognitif: 'C2', kesulitan: 'sedang', kunciAtauKriteria: '', pembahasan: '',
+    };
+    onChange('butirAsesmen', [...butirAsesmen, item]);
   };
 
   const appScriptCode = `// KODE GOOGLE APPS SCRIPT (doPost) DENGAN LOCKSERVICE 20 DETIK & CEK KUNCI SATU KALI KIRIM
@@ -191,6 +205,59 @@ function doPost(e) {
         </div>
 
         <div className="p-4 sm:p-5 space-y-4">
+          <section className="border-2 border-stone-900 rounded-md bg-[#FFFCF4] p-3 space-y-3" aria-labelledby="assessment-map-title">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 id="assessment-map-title" className="font-heading font-bold text-xs uppercase">Pemetaan Butir Asesmen</h4>
+                <p className="text-[11px] text-stone-600">Hubungkan soal atau unjuk kerja dengan konsep dan tujuan yang benar-benar diukur.</p>
+              </div>
+              <button type="button" onClick={tambahButir} className="px-3 py-2 text-xs font-bold border-2 border-stone-900 rounded bg-[#FEF08A]">+ Tambah butir</button>
+            </div>
+            {petaAsesmen.konsep.length === 0 || petaAsesmen.tujuan.length === 0 ? (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-300 rounded p-2">Lengkapi peta konsep dan tujuan pembelajaran terlebih dahulu agar butir dapat dipetakan.</p>
+            ) : null}
+            {butirAsesmen.map((item, index) => (
+              <div key={item.id} className="border border-stone-300 rounded p-3 space-y-2 bg-white">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-xs">Butir {index + 1}</strong>
+                  <button type="button" onClick={() => onChange('butirAsesmen', butirAsesmen.filter((x) => x.id !== item.id))} className="text-xs text-rose-700 underline" aria-label={`Hapus butir ${index + 1}`}>Hapus</button>
+                </div>
+                <textarea value={item.pertanyaan} onChange={(e) => ubahButir(item.id, { pertanyaan: e.target.value })} rows={2} placeholder="Tulis soal atau deskripsi unjuk kerja..." className="w-full border border-stone-400 rounded p-2 text-sm" />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <label className="text-[11px] font-semibold">Jenis
+                    <select value={item.jenis} onChange={(e) => ubahButir(item.id, { jenis: e.target.value as ButirAsesmen['jenis'] })} className="block w-full border border-stone-400 rounded p-2 text-xs">
+                      <option value="pilihan-ganda">Pilihan ganda</option><option value="pilihan-ganda-kompleks">Pilihan ganda kompleks</option><option value="benar-salah">Benar / salah</option><option value="isian">Isian</option><option value="uraian">Uraian</option><option value="praktik">Praktik / unjuk kerja</option>
+                    </select>
+                  </label>
+                  <label className="text-[11px] font-semibold">Level kognitif
+                    <select value={item.levelKognitif} onChange={(e) => ubahButir(item.id, { levelKognitif: e.target.value as ButirAsesmen['levelKognitif'] })} className="block w-full border border-stone-400 rounded p-2 text-xs">
+                      {(['C1','C2','C3','C4','C5','C6','psikomotor'] as ButirAsesmen['levelKognitif'][]).map((v) => <option key={v} value={v}>{v}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-[11px] font-semibold">Kesulitan
+                    <select value={item.kesulitan} onChange={(e) => ubahButir(item.id, { kesulitan: e.target.value as ButirAsesmen['kesulitan'] })} className="block w-full border border-stone-400 rounded p-2 text-xs">
+                      <option value="mudah">Mudah</option><option value="sedang">Sedang</option><option value="sulit">Sulit</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <fieldset className="border border-stone-300 rounded p-2"><legend className="text-[11px] font-bold px-1">Konsep yang diukur</legend>
+                    {petaAsesmen.konsep.map((k) => <label key={k.id} className="flex items-start gap-2 text-xs py-1"><input type="checkbox" checked={item.conceptIds.includes(k.id)} onChange={(e) => ubahButir(item.id, { conceptIds: e.target.checked ? [...item.conceptIds, k.id] : item.conceptIds.filter((id) => id !== k.id) })} /><span>{k.judul || 'Konsep tanpa judul'}</span></label>)}
+                  </fieldset>
+                  <fieldset className="border border-stone-300 rounded p-2"><legend className="text-[11px] font-bold px-1">Tujuan yang diukur</legend>
+                    {petaAsesmen.tujuan.map((t) => <label key={t.id} className="flex items-start gap-2 text-xs py-1"><input type="checkbox" checked={item.objectiveIds.includes(t.id)} onChange={(e) => ubahButir(item.id, { objectiveIds: e.target.checked ? [...item.objectiveIds, t.id] : item.objectiveIds.filter((id) => id !== t.id) })} /><span>{t.pernyataan || 'Tujuan tanpa pernyataan'}</span></label>)}
+                  </fieldset>
+                </div>
+                <label className="block text-[11px] font-semibold">Kunci jawaban / kriteria penilaian
+                  <textarea value={item.kunciAtauKriteria} onChange={(e) => ubahButir(item.id, { kunciAtauKriteria: e.target.value })} rows={2} className="block w-full border border-stone-400 rounded p-2 text-xs" placeholder="Jawaban benar atau indikator rubrik..." />
+                </label>
+                <label className="block text-[11px] font-semibold">Pembahasan / umpan balik
+                  <textarea value={item.pembahasan} onChange={(e) => ubahButir(item.id, { pembahasan: e.target.value })} rows={2} className="block w-full border border-stone-400 rounded p-2 text-xs" placeholder="Mengapa jawaban/kinerja tersebut tepat?" />
+                </label>
+              </div>
+            ))}
+            {butirAsesmen.length === 0 && <p className="text-xs text-stone-500">Belum ada butir yang dipetakan. Penilaian kualitas asesmen hanya dapat memeriksa kesiapan tujuan dan indikator.</p>}
+          </section>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Jenis Asesmen */}
             <div>

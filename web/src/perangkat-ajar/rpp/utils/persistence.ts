@@ -12,9 +12,9 @@
 const STORAGE_NS = 'rpp-generator';
 const STORAGE_VERSION = 1;
 
-export type StorageKey = 'identity' | 'rows' | 'perangkat' | 'modul' | 'ui' | 'materi';
+export type StorageKey = 'identity' | 'rows' | 'perangkat' | 'modul' | 'ui' | 'materi' | 'slides' | 'deck';
 
-const ALL_KEYS: StorageKey[] = ['identity', 'rows', 'perangkat', 'modul', 'ui', 'materi'];
+const ALL_KEYS: StorageKey[] = ['identity', 'rows', 'perangkat', 'modul', 'ui', 'materi', 'slides', 'deck'];
 
 interface Envelope<T> {
   v: number;
@@ -74,7 +74,7 @@ export function loadStored<T>(key: StorageKey): T | null {
 
 /**
  * Simpan data. Nilai null/undefined berarti "tidak ada data" sehingga kunci dihapus.
- * Jika penulisan gagal, kunci lama dihapus supaya tidak tersisa data usang yang tidak sinkron.
+ * Jika penulisan gagal, snapshot terakhir yang berhasil disimpan dipertahankan agar autosave tidak menyebabkan kehilangan data.
  */
 export function saveStored<T>(key: StorageKey, value: T | null | undefined): SaveResult {
   const storage = getStorage();
@@ -99,11 +99,8 @@ export function saveStored<T>(key: StorageKey, value: T | null | undefined): Sav
     lastWritten.set(key, dataStr);
     return { ok: true, bytes: payload.length };
   } catch (err) {
-    try {
-      storage.removeItem(fullKey(key));
-    } catch {
-      /* diabaikan */
-    }
+    // Pertahankan snapshot terakhir yang berhasil disimpan. Menghapusnya saat
+    // quota penuh justru mengubah kegagalan autosave menjadi kehilangan data.
     lastWritten.delete(key);
     return { ok: false, reason: isQuotaError(err) ? 'quota' : 'error' };
   }

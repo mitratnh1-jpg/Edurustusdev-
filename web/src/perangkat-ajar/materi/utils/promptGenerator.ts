@@ -117,6 +117,11 @@ export function generatePromptInduk(
   lines.push('');
   barisPetaKonsep(data, cleanUnusedLines).forEach((l) => lines.push(l));
   lines.push('');
+  lines.push('*ATURAN KETERLACAKAN ASESMEN (WAJIB)*');
+  lines.push('- Setiap butir asesmen harus mencantumkan conceptIds dan objectiveIds yang benar-benar diukur, level kognitif (C1-C6/psikomotor), tingkat kesulitan, kunci atau kriteria penilaian, serta pembahasan/umpan balik.');
+  lines.push('- Pastikan seluruh tujuan pembelajaran diukur minimal oleh satu butir atau unjuk kerja; jangan memberi label tujuan yang tidak diukur oleh isi soal.');
+  lines.push('- Pisahkan validasi kelengkapan metadata dari verifikasi kebenaran akademik. Tandai fakta, rumus, dan jawaban yang perlu diverifikasi guru.');
+  lines.push('');
 
   // 4. ALUR (urutkan, hapus yang tidak perlu)
   lines.push('*4. ALUR (hanya empat bagian ini yang boleh menjadi slide isi, berurutan)*');

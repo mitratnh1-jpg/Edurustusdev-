@@ -4,6 +4,7 @@
  * Semua field baru bersifat opsional, sehingga proyek dan materi lama tetap valid.
  */
 import type {
+  ButirAsesmen,
   KedalamanMateri,
   KonsepPembelajaran,
   KonteksMasalah,
@@ -203,11 +204,12 @@ export function normalisasiPeta(raw: unknown): PetaKonsep {
   }));
   const a = r.approval && typeof r.approval === 'object' ? r.approval as Record<string, unknown> : {};
   const revisi = typeof a.currentRevision === 'number' ? Math.max(1, Math.floor(a.currentRevision)) : 1;
-  const legacy = r.disetujui === true;
+  const hasApproval = !!(r.approval && typeof r.approval === 'object');
+  const legacy = !hasApproval && r.disetujui === true;
   const status = legacy ? 'approved' : (['draft', 'review', 'approved', 'revision-required'].includes(teks(a.status)) ? teks(a.status) : 'draft');
   return {
     masalahUtama: teks(r.masalahUtama), capaianAkhir: teks(r.capaianAkhir), konsep: konsepMigrasi, tujuan,
-    disetujui: legacy || status === 'approved',
+    disetujui: status === 'approved',
     approval: { status: status as 'draft' | 'review' | 'approved' | 'revision-required', currentRevision: revisi,
       ...(typeof a.approvedRevision === 'number' ? { approvedRevision: a.approvedRevision } : legacy ? { approvedRevision: revisi } : {}),
       ...(teks(a.approvedAt) ? { approvedAt: teks(a.approvedAt) } : {}) },
@@ -225,9 +227,10 @@ export function hapusKonsep(peta: PetaKonsep, id: string): PetaKonsep {
   return {
     ...peta,
     disetujui: false,
+    approval: { ...(peta.approval || { currentRevision: 1 }), status: 'revision-required', currentRevision: (peta.approval?.currentRevision || 1) + 1 },
     konsep: peta.konsep
       .filter((k) => k.id !== id)
-      .map((k) => ({ ...k, relasi: k.relasi.filter((r) => r.targetId !== id) })),
+      .map((k) => ({ ...k, prasyaratIds: k.prasyaratIds.filter((x) => x !== id), relasi: k.relasi.filter((r) => r.targetId !== id) })),
   };
 }
 
@@ -236,6 +239,7 @@ export function hapusTujuan(peta: PetaKonsep, id: string): PetaKonsep {
   return {
     ...peta,
     disetujui: false,
+    approval: { ...(peta.approval || { currentRevision: 1 }), status: 'revision-required', currentRevision: (peta.approval?.currentRevision || 1) + 1 },
     tujuan: peta.tujuan.filter((t) => t.id !== id),
     konsep: peta.konsep.map((k) => ({ ...k, tujuanIds: k.tujuanIds.filter((x) => x !== id) })),
   };
@@ -269,8 +273,29 @@ export function analisisUrutanBelajar(peta: PetaKonsep): HasilUrutanBelajar {
     konsep.push(peta.konsep.find((k) => k.id === id)!);
     (berikutnya.get(id) || []).forEach((next) => { masuk.set(next, (masuk.get(next) || 0) - 1); if (masuk.get(next) === 0) antrean.push(next); });
   }
-  const selesai = new Set(konsep.map((k) => k.id));
-  return { konsep, siklus: peta.konsep.filter((k) => !selesai.has(k.id)).map((k) => [k.id]), prasyaratTidakValid };
+  // Tarjan: simpul sisa topological sort tidak otomatis merupakan anggota siklus.
+  const adjacency = new Map<string, string[]>();
+  peta.konsep.forEach((k) => {
+    const deps = [...new Set([...(k.prasyaratIds || []), ...k.relasi.filter((r) => r.jenis === 'pengembangan').map((r) => r.targetId)])];
+    adjacency.set(k.id, deps.filter((id) => ada.has(id)));
+  });
+  let index = 0;
+  const indices = new Map<string, number>(); const low = new Map<string, number>();
+  const stack: string[] = []; const onStack = new Set<string>(); const siklus: string[][] = [];
+  const visit = (id: string) => {
+    indices.set(id, index); low.set(id, index++); stack.push(id); onStack.add(id);
+    for (const next of adjacency.get(id) || []) {
+      if (!indices.has(next)) { visit(next); low.set(id, Math.min(low.get(id)!, low.get(next)!)); }
+      else if (onStack.has(next)) low.set(id, Math.min(low.get(id)!, indices.get(next)!));
+    }
+    if (low.get(id) === indices.get(id)) {
+      const component: string[] = []; let member: string;
+      do { member = stack.pop()!; onStack.delete(member); component.push(member); } while (member !== id);
+      if (component.length > 1 || (adjacency.get(id) || []).includes(id)) siklus.push(component);
+    }
+  };
+  peta.konsep.forEach((k) => { if (!indices.has(k.id)) visit(k.id); });
+  return { konsep, siklus, prasyaratTidakValid };
 }
 
 export function urutanBelajar(peta: PetaKonsep): KonsepPembelajaran[] { return analisisUrutanBelajar(peta).konsep; }
@@ -479,22 +504,33 @@ export function validasiRancangan(data: PromptFormData, slides?: SlideRingkas[])
     hasil.push({ kode: 'slide', nama: 'Kesesuaian slide', skor: s === null ? null : batas(s), rubrik: 'Konsep yang tampil di slide (60) dan slide yang terkait konsep (40). Belum dinilai bila belum ada slide.', rekomendasi: rek });
   }
 
-  // 8. Asesmen
+  // 8. Asesmen: periksa tujuan/indikator dan butir instrumen bila metadata tersedia.
   {
     const rek: string[] = [];
+    const nk = peta.konsep.length; const nt = peta.tujuan.length;
+    const butir = data.butirAsesmen || [];
     let s = 0;
-    const nk = peta.konsep.length;
-    const nt = peta.tujuan.length;
     if (nk === 0 || nt === 0) rek.push('Asesmen belum dapat dikaitkan: lengkapi tujuan dan konsep.');
     else {
       const tujuanTerlayani = peta.tujuan.filter((t) => peta.konsep.some((k) => k.tujuanIds.includes(t.id)));
-      s += rasio(tujuanTerlayani.length, nt) * 50;
-      s += rasio(peta.konsep.filter((k) => k.indikator.filter((x) => x.trim()).length > 0).length, nk) * 50;
+      const konsepBerindikator = peta.konsep.filter((k) => k.indikator.some((x) => isi(x, 4)));
+      s = rasio(tujuanTerlayani.length, nt) * 35 + rasio(konsepBerindikator.length, nk) * 25;
       const yatim = peta.tujuan.filter((t) => !peta.konsep.some((k) => k.tujuanIds.includes(t.id)));
-      if (yatim.length > 0) rek.push(`Tujuan tanpa konsep pendukung: ${yatim.map((t, i) => t.pernyataan || `Tujuan ${i + 1}`).join('; ')}. Kaitkan ke konsep atau hapus.`);
-      if (peta.konsep.some((k) => k.indikator.filter((x) => x.trim()).length === 0)) rek.push('Beberapa konsep belum punya indikator penguasaan, sehingga soal tidak punya target ukur.');
+      if (yatim.length) rek.push(`Tujuan tanpa konsep pendukung: ${yatim.map((t) => t.pernyataan || t.id).join('; ')}.`);
+      if (konsepBerindikator.length < nk) rek.push('Setiap konsep perlu indikator penguasaan yang dapat diamati.');
+      if (butir.length) {
+        const idsK = new Set(peta.konsep.map((k) => k.id)); const idsT = new Set(peta.tujuan.map((t) => t.id));
+        const valid = butir.filter((b) => b.pertanyaan.trim() && b.conceptIds.some((id) => idsK.has(id)) && b.objectiveIds.some((id) => idsT.has(id)) && b.kunciAtauKriteria.trim() && b.pembahasan.trim());
+        s += rasio(valid.length, butir.length) * 40;
+        if (valid.length !== butir.length) rek.push(`${butir.length - valid.length} butir asesmen belum memiliki pertanyaan, konsep, tujuan, kunci/kriteria, dan pembahasan yang valid.`);
+        const tujuanTerukur = new Set(valid.flatMap((b) => b.objectiveIds));
+        const belumDiukur = peta.tujuan.filter((t) => !tujuanTerukur.has(t.id));
+        if (belumDiukur.length) rek.push(`Tujuan belum diukur oleh butir asesmen: ${belumDiukur.map((t) => t.pernyataan || t.id).join('; ')}.`);
+      } else {
+        rek.push('Belum ada metadata butir asesmen. Skor saat ini hanya menilai kesiapan tujuan dan indikator, bukan mutu soal aktual.');
+      }
     }
-    hasil.push({ kode: 'asesmen', nama: 'Kesesuaian asesmen', skor: batas(s), rubrik: 'Tujuan yang dilayani konsep (50) dan konsep berindikator (50).', rekomendasi: rek });
+    hasil.push({ kode: 'asesmen', nama: 'Kesesuaian asesmen', skor: batas(s), rubrik: 'Tujuan terlayani (35), konsep berindikator (25), butir asesmen tervalidasi (40) bila metadata butir tersedia.', rekomendasi: rek });
   }
 
   const urutan = analisisUrutanBelajar(peta);
@@ -594,7 +630,7 @@ export function sinkronSlideIds(peta: PetaKonsep, slides: { id: string; conceptI
 // Ekspor dan impor JSON
 // ---------------------------------------------------------------------------
 
-export const VERSI_RANCANGAN = 1;
+export const VERSI_RANCANGAN = 2;
 
 export function eksporRancangan(data: PromptFormData): string {
   return JSON.stringify(
@@ -609,6 +645,7 @@ export function eksporRancangan(data: PromptFormData): string {
       petaKonsep: petaDari(data),
       learningProgression: data.learningProgression || undefined,
       pemetaanAktivitas: data.pemetaanAktivitas || undefined,
+      butirAsesmen: data.butirAsesmen || undefined,
     },
     null,
     2
@@ -623,6 +660,7 @@ export interface HasilImpor {
 
 /** Baca JSON rancangan dengan aman: hanya data, tidak pernah dieksekusi. */
 export function imporRancangan(json: string): HasilImpor {
+  if (typeof json !== 'string' || json.length > 2 * 1024 * 1024) return { ok: false, pesan: 'Ukuran berkas rancangan melebihi batas 2 MB.' };
   let obj: unknown;
   try {
     obj = JSON.parse(json);
@@ -632,7 +670,18 @@ export function imporRancangan(json: string): HasilImpor {
   if (!obj || typeof obj !== 'object') return { ok: false, pesan: 'Isi berkas tidak dikenali.' };
   const r = obj as Record<string, unknown>;
   if (r.jenis !== 'rutusdev-rancangan-pembelajaran') return { ok: false, pesan: 'Berkas ini bukan rancangan pembelajaran Rutusdev.' };
-  if (typeof r.versi === 'number' && r.versi > VERSI_RANCANGAN) return { ok: false, pesan: 'Berkas dibuat oleh versi yang lebih baru dan belum dapat dibaca.' };
+  const versi = typeof r.versi === 'number' ? r.versi : 0;
+  if (!Number.isInteger(versi) || versi < 0 || versi > VERSI_RANCANGAN) return { ok: false, pesan: 'Versi berkas tidak valid atau lebih baru dari aplikasi.' };
+  const rawPeta = r.petaKonsep && typeof r.petaKonsep === 'object' ? r.petaKonsep as Record<string, unknown> : {};
+  const rawKonsep = Array.isArray(rawPeta.konsep) ? rawPeta.konsep : [];
+  const rawTujuan = Array.isArray(rawPeta.tujuan) ? rawPeta.tujuan : [];
+  if (rawKonsep.length > 200 || rawTujuan.length > 200) return { ok: false, pesan: 'Jumlah konsep atau tujuan melebihi batas 200.' };
+  const idsK = rawKonsep.map(x => x && typeof x === 'object' ? teks((x as Record<string, unknown>).id) : '').filter(Boolean);
+  const idsT = rawTujuan.map(x => x && typeof x === 'object' ? teks((x as Record<string, unknown>).id) : '').filter(Boolean);
+  if (new Set([...idsK, ...idsT]).size !== idsK.length + idsT.length) return { ok: false, pesan: 'Ditemukan ID konsep atau tujuan yang duplikat/tumpang tindih.' };
+  const setK = new Set(idsK); const setT = new Set(idsT);
+  const referensiRusak = rawKonsep.some(x => { if (!x || typeof x !== 'object') return false; const k=x as Record<string, unknown>; const rel = (Array.isArray(k.relasi) ? k.relasi : []).filter(y => y && typeof y === 'object').map(y => teks((y as Record<string, unknown>).targetId)); return [...daftar(k.prasyaratIds), ...rel].some(id => !setK.has(id)) || daftar(k.tujuanIds).some(id => !setT.has(id)); });
+  if (referensiRusak) return { ok: false, pesan: 'Ada hubungan konsep atau tujuan yang menunjuk ID yang tidak tersedia.' };
   const patch: Partial<PromptFormData> = {
     petaKonsep: normalisasiPeta(r.petaKonsep),
     ...(r.learningProgression && typeof r.learningProgression === 'object' ? { learningProgression: {
@@ -657,6 +706,29 @@ export function imporRancangan(json: string): HasilImpor {
       })
       .filter((item) => item.aktivitasId) } : {}),
   };
+  if (Array.isArray(r.butirAsesmen)) {
+    if (r.butirAsesmen.length > 500) return { ok: false, pesan: 'Jumlah butir asesmen melebihi batas 500.' };
+    const allowedJenis = ['pilihan-ganda', 'pilihan-ganda-kompleks', 'benar-salah', 'isian', 'uraian', 'praktik'];
+    const allowedLevel = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'psikomotor'];
+    const allowedDifficulty = ['mudah', 'sedang', 'sulit'];
+    patch.butirAsesmen = r.butirAsesmen.filter(x => x && typeof x === 'object').map(x => {
+      const b=x as Record<string, unknown>;
+      return { id: teks(b.id), pertanyaan: teks(b.pertanyaan).slice(0, 4000), jenis: (allowedJenis.includes(teks(b.jenis)) ? teks(b.jenis) : 'uraian') as ButirAsesmen['jenis'], conceptIds: daftar(b.conceptIds), objectiveIds: daftar(b.objectiveIds), levelKognitif: (allowedLevel.includes(teks(b.levelKognitif)) ? teks(b.levelKognitif) : 'C2') as ButirAsesmen['levelKognitif'], kesulitan: (allowedDifficulty.includes(teks(b.kesulitan)) ? teks(b.kesulitan) : 'sedang') as ButirAsesmen['kesulitan'], kunciAtauKriteria: teks(b.kunciAtauKriteria).slice(0, 2000), pembahasan: teks(b.pembahasan).slice(0, 4000), miskonsepsiIds: daftar(b.miskonsepsiIds) };
+    });
+  }
+  const aktivitasIds = (patch.pemetaanAktivitas || []).map(item => item.aktivitasId);
+  if (new Set(aktivitasIds).size !== aktivitasIds.length) return { ok: false, pesan: 'Ditemukan pemetaan aktivitas dengan ID yang duplikat.' };
+  const asesmenIds = (patch.butirAsesmen || []).map(item => item.id).filter(Boolean);
+  if (new Set(asesmenIds).size !== asesmenIds.length) return { ok: false, pesan: 'Ditemukan ID butir asesmen yang duplikat.' };
+  const petaImpor = patch.petaKonsep || petaKosong();
+  const konsepIdsImpor = new Set(petaImpor.konsep.map(k => k.id));
+  const tujuanIdsImpor = new Set(petaImpor.tujuan.map(t => t.id));
+  if ((patch.pemetaanAktivitas || []).some(item => item.konsepIds.some(id => !konsepIdsImpor.has(id)) || item.tujuanIds.some(id => !tujuanIdsImpor.has(id)))) {
+    return { ok: false, pesan: 'Pemetaan aktivitas memiliki referensi konsep atau tujuan yang tidak tersedia.' };
+  }
+  if ((patch.butirAsesmen || []).some(item => item.conceptIds.some(id => !konsepIdsImpor.has(id)) || item.objectiveIds.some(id => !tujuanIdsImpor.has(id)))) {
+    return { ok: false, pesan: 'Butir asesmen memiliki referensi konsep atau tujuan yang tidak tersedia.' };
+  }
   const ked = r.kedalaman as { aktif?: unknown } | undefined;
   if (ked && Array.isArray(ked.aktif)) {
     const aktif = SEMUA_LAPISAN.filter((id) => (ked.aktif as unknown[]).includes(id));

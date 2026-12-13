@@ -14,7 +14,7 @@ const TAGS = new Set([
 
 const ATTRIBUTES = new Set([
   'alt', 'class', 'colspan', 'controls', 'height', 'href', 'id', 'loading',
-  'name', 'rowspan', 'src', 'srcset', 'target', 'title', 'type', 'value',
+  'name', 'rowspan', 'src', 'srcset', 'target', 'title', 'type', 'value', 'sandbox', 'referrerpolicy',
   'width', 'allow', 'allowfullscreen',
 ]);
 
@@ -23,7 +23,9 @@ const ALLOWED_IFRAME_HOSTS = new Set(['www.youtube.com', 'youtube.com', 'www.you
 
 function isSafeUrl(value: string, attribute: string): boolean {
   const candidate = value.trim();
-  if (!candidate || candidate.startsWith('#') || candidate.startsWith('/')) return true;
+  if (!candidate || candidate.startsWith('#')) return true;
+  if (candidate.startsWith('//')) return false;
+  if (candidate.startsWith('/') || candidate.startsWith('./') || candidate.startsWith('../')) return true;
   try {
     const url = new URL(candidate, window.location.origin);
     if (!ALLOWED_PROTOCOLS.has(url.protocol)) return false;
@@ -76,6 +78,12 @@ function copySafeNode(node: Node, output: DocumentFragment | HTMLElement): void 
     clean.setAttribute(name, value);
   });
   if (tag === 'a' && clean.getAttribute('target') === '_blank') clean.setAttribute('rel', 'noreferrer noopener');
+  if (tag === 'iframe') {
+    clean.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+    clean.setAttribute('referrerpolicy', 'no-referrer');
+    clean.removeAttribute('allow');
+    clean.removeAttribute('allowfullscreen');
+  }
   source.childNodes.forEach((child) => copySafeNode(child, clean));
   output.appendChild(clean);
 }

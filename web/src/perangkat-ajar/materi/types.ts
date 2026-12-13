@@ -173,6 +173,21 @@ export interface KedalamanMateri {
   aktif: LapisanId[];
 }
 
+
+/** Metadata pemetaan satu butir asesmen ke kompetensi yang benar-benar diukurnya. */
+export interface ButirAsesmen {
+  id: string;
+  pertanyaan: string;
+  jenis: 'pilihan-ganda' | 'pilihan-ganda-kompleks' | 'benar-salah' | 'isian' | 'uraian' | 'praktik';
+  conceptIds: string[];
+  objectiveIds: string[];
+  levelKognitif: 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'psikomotor';
+  kesulitan: 'mudah' | 'sedang' | 'sulit';
+  kunciAtauKriteria: string;
+  pembahasan: string;
+  miskonsepsiIds?: string[];
+}
+
 export interface PromptFormData {
   // 1. IDENTITAS
   mataPelajaran: string;
@@ -212,6 +227,8 @@ export interface PromptFormData {
   aktivitasTerpilih: string[];
   /** Pemetaan eksplisit aktivitas -> tujuan -> konsep -> bukti -> asesmen. */
   pemetaanAktivitas?: PemetaanAktivitas[];
+  /** Pemetaan instrumen nyata ke tujuan dan konsep; opsional untuk kompatibilitas proyek lama. */
+  butirAsesmen?: ButirAsesmen[];
   gameExternalUrl: string;
 
   // 6. ASESMEN

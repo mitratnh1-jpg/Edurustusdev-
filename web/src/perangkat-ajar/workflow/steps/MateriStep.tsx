@@ -26,6 +26,7 @@ import { StepHero } from './StepHero';
 import { StepNav } from '../StepNav';
 import type { Workspace } from '../useWorkspace';
 import type { WorkflowUnit } from '../types';
+import { loadStored, saveStored } from '../../rpp/utils/persistence';
 
 /** Ringkasan ATP unit aktif. Tertutup: hanya keterangan yang tampak. */
 const AtpSummary: React.FC<{ unit: WorkflowUnit; onReset: () => void }> = ({ unit, onReset }) => {
@@ -162,7 +163,9 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   // Slide yang disunting guru, per unit (tersimpan di peramban). Tanpa suntingan = slide otomatis dari Excel.
   const [slideEdit, setSlideEdit] = useState<Record<string, Slide[]>>(() => {
     try {
-      return JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {};
+      const saved = loadStored<Record<string, Slide[]>>('slides');
+      if (saved) return saved;
+      try { const legacy = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {}; const savedLegacy = saveStored('slides', legacy); if (savedLegacy.ok) localStorage.removeItem('rt_slides_v1'); return legacy; } catch { return {}; }
     } catch {
       return {};
     }
@@ -172,7 +175,9 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   // Gaya tampilan dan logo tambahan: satu pengaturan untuk semua unit (tersimpan di peramban)
   const [deckOpsi, setDeckOpsi] = useState<DeckOpsi>(() => {
     try {
-      return { ...DECK_AWAL, ...(JSON.parse(localStorage.getItem('rt_deck_v1') || '{}') || {}) };
+      const saved = loadStored<Partial<DeckOpsi>>('deck');
+      if (saved) return { ...DECK_AWAL, ...saved };
+      try { const legacy = JSON.parse(localStorage.getItem('rt_deck_v1') || '{}') || {}; const savedLegacy = saveStored('deck', legacy); if (savedLegacy.ok) localStorage.removeItem('rt_deck_v1'); return { ...DECK_AWAL, ...legacy }; } catch { return DECK_AWAL; }
     } catch {
       return DECK_AWAL;
     }
@@ -180,7 +185,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const simpanDeckOpsi = (next: DeckOpsi) => {
     setDeckOpsi(next);
     try {
-      localStorage.setItem('rt_deck_v1', JSON.stringify(next));
+      saveStored('deck', next);
     } catch {
       /* penyimpanan diblokir: pengaturan berlaku selama halaman terbuka */
     }
@@ -191,7 +196,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
       if (next) out[key] = next;
       else delete out[key];
       try {
-        localStorage.setItem('rt_slides_v1', JSON.stringify(out));
+        saveStored('slides', out);
       } catch {
         /* penyimpanan penuh/diblokir: suntingan tetap berlaku selama halaman terbuka */
       }
