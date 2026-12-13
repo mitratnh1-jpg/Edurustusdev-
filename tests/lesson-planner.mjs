@@ -40,7 +40,7 @@ Object.assign(k2, { deskripsi: 'Kampas, cakram, kaliper.', subKonsep: ['kampas']
 const t1 = L.tujuanBaru('Murid menyusun lembar pemeriksaan rem');
 Object.assign(t1, { tindakanTeramati: 'menyusun lembar pemeriksaan', kriteria: ['4 dari 5 komponen'], buktiBelajar: 'lembar pemeriksaan terisi' });
 k1.tujuanIds = [t1.id];
-const peta = { ...L.petaKosong(), masalahUtama: 'Mengapa jarak pengereman lebih panjang di jalan basah?', capaianAkhir: 'Murid mampu menyusun prosedur pemeriksaan rem.', konsep: [k1, k2], tujuan: [t1], disetujui: true };
+const peta = { ...L.petaKosong(), masalahUtama: 'Mengapa jarak pengereman lebih panjang di jalan basah?', capaianAkhir: 'Murid mampu menyusun prosedur pemeriksaan rem.', konsep: [k1, k2], tujuan: [t1], disetujui: true, approval: { status: 'approved', currentRevision: 1, approvedRevision: 1 } };
 const data = {
   ...L.INITIAL_FORM_DATA,
   petaKonsep: peta,
@@ -148,8 +148,8 @@ const contextSmk = L.rekomendasiKonteks({ ...L.BLANK_FORM_DATA, topikMateri: 'Si
 ok(contextSmk[0].title === 'Kasus pekerjaan nyata' && contextSmk[0].environment === 'Bengkel sekolah', 'Context Engine mengadaptasi rekomendasi ke konteks SMK');
 const contextSd = L.rekomendasiKonteks({ ...L.BLANK_FORM_DATA, topikMateri: 'Energi', jenjangKelasFase: 'IV SD' });
 ok(contextSd[0].title === 'Pengalaman sehari-hari', 'Context Engine menggunakan pengalaman konkret untuk SD');
-const alignmentEmpty = L.auditAlignment(L.BLANK_FORM_DATA);
-ok(alignmentEmpty.some(x => x.includes('Tujuan pembelajaran')) && alignmentEmpty.some(x => x.includes('Aktivitas')), 'alignment mendeteksi tujuan dan aktivitas yang belum tersedia');
+const alignmentEmpty = L.auditAlignment({ ...L.BLANK_FORM_DATA, cpTpAtp: '', aktivitasTerpilih: [] });
+ok(alignmentEmpty.some(x => x.includes('Tujuan pembelajaran')) && alignmentEmpty.some(x => x.toLowerCase().includes('aktivitas')), 'alignment mendeteksi tujuan dan aktivitas yang belum tersedia');
 const alignmentReady = L.auditAlignment({ ...L.BLANK_FORM_DATA, cpTpAtp: 'Murid mampu menjelaskan konsep', konteksDekatSiswa: 'Rumah', aktivitasTerpilih: ['diskusi'] });
 ok(!alignmentReady.some(x => x.includes('Tujuan pembelajaran belum')), 'alignment tidak menandai tujuan yang sudah diisi sebagai kosong');
 

@@ -543,7 +543,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               <div className="rounded-lg border border-stone-300 bg-white p-3">
                 <p className="text-xs text-stone-600">Mulai dari data inti. Isian ATP/Excel tetap menjadi dasar dan dapat disempurnakan kapan saja.</p>
               </div>
-              <PresetSelector currentData={materiForm} onSelect={ws.applyMateriPreset} />
+              <PresetSelector currentData={materiForm} onSelectPreset={ws.applyMateriPreset} />
               <SectionIdentitas data={materiForm} onChange={handleFieldChange} />
               <ContextAlignmentPanel data={materiForm} onChange={handleFieldChange} />
               <PromptPreviewPanel
