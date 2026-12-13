@@ -614,29 +614,6 @@ export function generatePerangkatAjarFromRpp(
               ],
               rumus: 'Nilai = (Skor Perolehan / 12) x 100',
             },
-            rubrikPenilaianSikapObservasi: [
-              {
-                kriteria: 'Penalaran Kritis',
-                sangatBaik: 'Aktif menganalisis dan mengajukan solusi inovatif secara mandiri',
-                baik: 'Mampu menganalisis masalah dan menyampaikan argumen runtut',
-                cukup: 'Mampu menganalisis jika dibantu pemantik pertanyaan',
-                perluDikembangkan: 'Belum menunjukkan kemampuan menganalisis fakta',
-              },
-              {
-                kriteria: 'Gotong Royong & Kolaborasi',
-                sangatBaik: 'Sangat kooperatif, menghargai rekan kerja, dan membantu teman',
-                baik: 'Bekerja sama dengan baik dalam kelompok',
-                cukup: 'Cenderung pasif dalam diskusi kelompok',
-                perluDikembangkan: 'Enggan bekerjasama dengan anggota kelompok',
-              },
-              {
-                kriteria: 'Kreativitas & Kemandirian',
-                sangatBaik: 'Menghasilkan karya orisinal dan solutif dengan percaya diri',
-                baik: 'Mampu menemukan variasi pemecahan masalah dengan baik',
-                cukup: 'Meniru model yang ada dengan sedikit modifikasi',
-                perluDikembangkan: 'Belum berinisiatif mengembangkan ide baru',
-              },
-            ],
           },
         },
         jenisKegiatan: row.jenisKegiatan || undefined,
@@ -704,38 +681,6 @@ export function generatePerangkatAjarFromRpp(
               pilih(identity, `Jelaskan pentingnya dokumentasi hasil analisis dalam pekerjaan profesional!`, `Jelaskan pentingnya mencatat hasil analisis dalam kegiatan belajar!`),
             ],
           },
-          rubrikObservasiKelompok: [
-            {
-              no: 1,
-              aspek: 'Keaktifan Diskusi',
-              kriteria: [
-                'Pasif (Skor 1)',
-                'Aktif jika ditunjuk (Skor 2)',
-                'Aktif berpendapat (Skor 3)',
-                'Sangat aktif dan memandu jalannya diskusi (Skor 4)',
-              ],
-            },
-            {
-              no: 2,
-              aspek: 'Kerjasama Kelompok',
-              kriteria: [
-                'Bekerja sendiri (Skor 1)',
-                'Bekerja sama dengan sedikit kontribusi (Skor 2)',
-                'Bekerja sama dengan baik (Skor 3)',
-                'Saling membantu dan solid membagi peran (Skor 4)',
-              ],
-            },
-            {
-              no: 3,
-              aspek: 'Tanggung Jawab & Disiplin',
-              kriteria: [
-                'Sering mengabaikan tugas (Skor 1)',
-                'Menyelesaikan tugas setelah diingatkan (Skor 2)',
-                'Menyelesaikan tugas tepat waktu (Skor 3)',
-                'Menyelesaikan tugas dengan kualitas prima dan taat aturan keselamatan (Skor 4)',
-              ],
-            },
-          ],
           embedCodeRubrik: row.embedRubrik || '',
           rekapNilaiSiswaContoh,
         },
@@ -1069,29 +1014,6 @@ function generateRppForMaterial(
             ],
             rumus: 'Nilai Akhir = (Jumlah skor yang diperoleh / 16) x 100',
           },
-          rubrikPenilaianSikapObservasi: [
-            {
-              kriteria: 'Sopan santun',
-              sangatBaik: 'Murid berlaku sopan, baik selama proses pembelajaran maupun di luar kelas.',
-              baik: 'Murid berlaku sopan hanya selama proses pembelajaran di kelas.',
-              cukup: 'Murid berlaku sopan hanya kepada Guru atau murid tertentu.',
-              perluDikembangkan: 'Murid belum menampakkan perilaku sopan dalam interaksi.',
-            },
-            {
-              kriteria: 'Percaya diri',
-              sangatBaik: 'Murid berani berpendapat, bertanya, menjawab pertanyaan, serta mengambil keputusan.',
-              baik: 'Murid berani berpendapat, bertanya, atau menjawab pertanyaan bila diminta.',
-              cukup: 'Murid hanya berani menjawab saat Guru bertanya langsung.',
-              perluDikembangkan: 'Murid kesulitan dalam berpendapat, bertanya, maupun menjawab pertanyaan.',
-            },
-            {
-              kriteria: 'Toleransi',
-              sangatBaik: 'Murid dapat menghargai pendapat murid lain dan menerima kesepakatan meskipun berbeda dengan pendapatnya.',
-              baik: 'Murid dapat menghargai pendapat murid lain dan bersedia menerima kesepakatan kelompok.',
-              cukup: 'Murid dapat menghargai pendapat murid lain namun kurang bisa menerima kesepakatan.',
-              perluDikembangkan: 'Murid tidak dapat menghargai pendapat orang lain dan menolak hasil kesepakatan bersama.',
-            },
-          ],
         },
       },
       pengayaanDanRemedial: {
@@ -1168,58 +1090,6 @@ function generateRppForMaterial(
             'Nyatakan hasil keluaran (output) yang dihasilkan dan evaluasi kesesuaiannya dengan standar SOP!',
           ],
         },
-        rubrikObservasiKelompok: [
-          {
-            no: 1,
-            aspek: 'Keaktifan',
-            kriteria: [
-              'Terlihat, dengan dorongan guru (Skor 1)',
-              'Terlihat, bila bersama temannya (Skor 2)',
-              'Terlihat, berani sendiri tapi kurang tepat (Skor 3)',
-              'Terlihat, berani sendiri dan tepat (Skor 4)',
-            ],
-          },
-          {
-            no: 2,
-            aspek: 'Kerjasama',
-            kriteria: [
-              'Mau menang sendiri (Skor 1)',
-              'Mau bekerjasama tapi pasif (Skor 2)',
-              'Mau bekerjasama tapi mengatur orang lain (Skor 3)',
-              'Mau bekerjasama dan menghargai pendapat temannya (Skor 4)',
-            ],
-          },
-          {
-            no: 3,
-            aspek: 'Tanggung Jawab',
-            kriteria: [
-              'Tidak serius (Skor 1)',
-              'Serius, tapi tidak memahami tugas (Skor 2)',
-              'Serius, memahami tugas tapi kadang-kadang (Skor 3)',
-              'Serius, memahami dan konsekuen terhadap tugas (Skor 4)',
-            ],
-          },
-          {
-            no: 4,
-            aspek: 'Kedisiplinan',
-            kriteria: [
-              'Tidak disiplin (Skor 1)',
-              'Disiplin setelah ditegur (Skor 2)',
-              'Disiplin tetapi kadang melanggar aturan (Skor 3)',
-              'Sangat disiplin terhadap peraturan yang ada (Skor 4)',
-            ],
-          },
-          {
-            no: 5,
-            aspek: 'Ketuntasan',
-            kriteria: [
-              'Tidak tuntas (Skor 1)',
-              'Tuntas tetapi tidak paham (Skor 2)',
-              'Tuntas tetapi ada bagian yang kurang paham (Skor 3)',
-              'Tuntas dan memahami terhadap pelajaran yang diberikan (Skor 4)',
-            ],
-          },
-        ],
         rekapNilaiSiswaContoh,
       },
     },

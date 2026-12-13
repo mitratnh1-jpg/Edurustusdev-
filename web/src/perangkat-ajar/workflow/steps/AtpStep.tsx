@@ -1,11 +1,24 @@
 import { ringkasJudul } from '../../materi/utils/soalLatihan';
 import React from 'react';
-import { BookOpen, RotateCcw } from 'lucide-react';
+import { BookOpen, Download, FileText, RotateCcw } from 'lucide-react';
 import { ExcelUploadZone } from '../../rpp/components/ExcelUploadZone';
 import { IdentityCard } from '../IdentityCard';
 import { StepNav } from '../StepNav';
 import { StepHero, heroBtn } from './StepHero';
 import type { Workspace } from '../useWorkspace';
+
+/** Judul kecil bernomor untuk tiga bagian di Langkah 1. */
+const SubLangkah: React.FC<{ no: number; id: string; judul: string; ket: string }> = ({ no, id, judul, ket }) => (
+  <div className="flex items-start gap-3 no-print">
+    <span className="w-7 h-7 shrink-0 rounded-full bg-[#080B14] text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">
+      {no}
+    </span>
+    <div>
+      <h3 id={id} className="font-semibold text-base text-neutral-900 leading-tight">{judul}</h3>
+      <p className="text-xs text-neutral-600">{ket}</p>
+    </div>
+  </div>
+);
 
 /** Langkah 1: identitas dan data ATP+RPP dari satu template Excel. Hasilnya menjadi dasar Langkah 2-4. */
 export const AtpStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
@@ -24,11 +37,46 @@ export const AtpStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </button>
           }
         >
-          Satu template Excel untuk ATP dan RPP, untuk SD/MI sampai SMA/MA/SMK. Isinya otomatis menjadi dasar RPP
-          (Langkah 2), Materi (Langkah 3, opsional), dan dokumen cetak (Langkah 4).
+          Tiga langkah singkat: isi identitas, unduh template Excel (prompt AI bersifat opsional), lalu unggah file Excel yang sudah
+          terisi. Satu template untuk ATP dan RPP, SD/MI sampai SMA/MA/SMK. Isinya otomatis menjadi dasar RPP (Langkah 2),
+          Materi (Langkah 3, opsional), dan dokumen cetak (Langkah 4).
         </StepHero>
 
-        <IdentityCard ws={ws} />
+        {/* 1 · Identitas */}
+        <section aria-labelledby="atp-1" className="space-y-2">
+          <SubLangkah no={1} id="atp-1" judul="Isi identitas" ket="Sekolah, guru, mapel, kelas, dan fase. Ikut terisi otomatis ke prompt AI." />
+          <IdentityCard ws={ws} />
+        </section>
+
+        {/* 2 · Template dan prompt AI */}
+        <section aria-labelledby="atp-2" className="space-y-2 no-print">
+          <SubLangkah no={2} id="atp-2" judul="Unduh template Excel, isian prompt AI (opsional)" ket="Isi template manual di Excel, atau minta AI mengisinya lewat satu prompt yang sudah memuat identitas Anda." />
+          <div className="rt-card-sand p-4 grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <p className="text-xs text-neutral-700 leading-relaxed">
+                {unitCount > 0
+                  ? 'Unduh data Anda dalam format template, edit di Excel, lalu unggah kembali.'
+                  : 'Isi minimal 4 kolom (Elemen, CP, Lingkup Materi, JP). Kolom lain, termasuk LKPD dan Rubrik Penilaian, boleh kosong atau diisi AI.'}
+              </p>
+              <button type="button" onClick={ws.handleDownloadExcel} className="rt-btn rt-btn-primary w-full sm:w-auto">
+                <Download className="w-4 h-4" />
+                {unitCount > 0 ? 'Unduh Excel (data Anda)' : 'Unduh Template Excel'}
+              </button>
+            </div>
+            <div className="space-y-2">
+              <p className="text-xs text-neutral-700 leading-relaxed">
+                Opsional: lengkapi isian pelajaran, salin prompt, tempel ke Claude ai bersama template, lalu unduh hasilnya (.xlsx).
+              </p>
+              <button type="button" onClick={() => ws.setIsExcelGuideModalOpen(true)} className="rt-btn w-full sm:w-auto">
+                <FileText className="w-4 h-4 text-[#0369A1]" />
+                Isian prompt AI (opsional)
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 3 · Unggah */}
+        <SubLangkah no={3} id="atp-3" judul="Unggah file Excel" ket="Satu baris menjadi satu unit: ATP, RPP, LKPD, dan rubrik langsung tersusun." />
 
         {/* Sumber data */}
         <section aria-labelledby="sumber-atp" className="rt-card no-print">
@@ -61,6 +109,7 @@ export const AtpStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               defaults={{ fase: ws.identity.fase, kelas: ws.identity.kelas, semester: ws.identity.semester }}
               onDownloadExcel={ws.handleDownloadExcel}
               onOpenExcelGuideModal={() => ws.setIsExcelGuideModalOpen(true)}
+              tampilkanUnduh={false}
             />
           </div>
         </section>

@@ -29,6 +29,8 @@ import {
 import {
 } from '../utils/excelParser';
 import { FotoLampiranField } from '../../workflow/FotoLampiranField';
+import { HtmlLampiranEditor } from './HtmlLampiranEditor';
+import { RubrikEditor } from './RubrikEditor';
 import { CONTOH_LKPD, parseLkpd, ringkasLkpd } from '../../materi/utils/lkpd';
 import { parseRubrik } from '../../materi/utils/rubrikRefleksi';
 
@@ -1174,24 +1176,14 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-black/20">
-                    <label className="text-xs font-bold text-neutral-800 block mb-1">
-                      Rubrik Penilaian (sumber untuk Asesmen, Lampiran 3, dan materi HTML)
-                    </label>
-                    <textarea
-                      rows={7}
-                      value={rpp.rubrikPenilaian || ''}
-                      onChange={(e) =>
-                        updateField('rppFormat.rubrikPenilaian', e.target.value)
-                      }
-                      placeholder={'Nama Rubrik :: Aspek | Sangat Baik (4) | Baik (3) | Cukup (2) | Perlu Bimbingan (1) ; Ketepatan isi | ... | ... | ... | ...\n\nSatu rubrik per baris; gunakan "::" setelah nama dan ";" antar-aspek.'}
-                      className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white leading-relaxed font-mono"
-                    />
-                    <p className="text-[10px] text-neutral-600 mt-1">
-                      {parseRubrik(rpp.rubrikPenilaian).length > 0
-                        ? `${parseRubrik(rpp.rubrikPenilaian).length} rubrik terbaca dan akan dicetak dari isian ini.`
-                        : 'Belum ada rubrik terbaca. Isi satu rubrik per baris atau gunakan format contoh.'}
-                    </p>
+                  <div className="pt-3 border-t border-black/20 text-xs text-neutral-800 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <strong>Rubrik penilaian</strong>: {parseRubrik(rpp.rubrikPenilaian).length > 0 ? `${parseRubrik(rpp.rubrikPenilaian).length} rubrik terbaca.` : 'belum ada (tidak ada rubrik bawaan).'}{' '}
+                      Disunting di tab Lampiran, bagian Lampiran 3.
+                    </span>
+                    <button type="button" onClick={() => setActiveTab('lampiran')} className="px-3 py-1.5 bg-white border-2 border-black rounded-lg text-xs font-black">
+                      Buka Lampiran 3
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1204,9 +1196,8 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
               <div className="bg-emerald-50 border-2 border-emerald-400 rounded-xl p-3.5 flex items-start gap-2.5">
                 <Code2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
                 <div className="text-xs text-emerald-950">
-                  <strong className="block font-bold">Foto Lampiran dari Perangkat:</strong>
-                  Unggah foto (misalnya tangkapan layar materi, LKPD, atau rubrik). Foto dikompres dan disimpan di peramban ini, lalu dicetak di bawah lampiran terkait. Tautan tetap bisa diisi dan dapat diklik di PDF.
-                </div>
+                  <strong className="block font-bold">Isi Lampiran Tercetak Langsung:</strong>
+                  HTML yang Anda tulis atau isi lewat kolom Excel &quot;Kode Embed&quot;, rubrik, tautan, dan foto semuanya masuk ke lampiran pada dokumen cetak. Gambar bisa disisipkan dari tautan Google Drive di kotak HTML, atau diunggah dari perangkat (dikompres dan disimpan di peramban ini).</div>
               </div>
 
               {/* Lampiran 1: Materi Pembelajaran (Diatas LKPD) */}
@@ -1214,7 +1205,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                 <div className="bg-neutral-100 p-2.5 border-b border-black font-black text-xs uppercase flex items-center justify-between">
                   <span>Lampiran 1: Materi Pembelajaran</span>
                   <span className="text-[10px] font-mono text-blue-800 font-bold bg-blue-100 px-2 py-0.5 rounded">
-                    Tautan Hiperlink & Script HTML
+                    Tautan, HTML & Foto
                   </span>
                 </div>
                 <div className="p-4 space-y-4">
@@ -1245,6 +1236,15 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                     </p>
                   </div>
 
+                  {/* HTML Lampiran 1: langsung tercetak di bawah tautan materi */}
+                  <HtmlLampiranEditor
+                    id="html-lampiran-1"
+                    label="HTML Lampiran 1 (Materi): teks, tabel, dan gambar dari tautan Google Drive"
+                    value={lampiran.bahanBacaan.embedCode || ''}
+                    onChange={(v) => updateField('rppFormat.lampiran.bahanBacaan.embedCode', v)}
+                    aksen="bg-blue-50/70 border-blue-400"
+                  />
+
                   {/* Foto Materi (unggah dari perangkat) */}
                   <div className="p-3 bg-amber-50/80 border-2 border-dashed border-amber-400 rounded-xl space-y-1.5">
                     <span className="text-xs font-black text-neutral-900 flex items-center gap-1.5">
@@ -1265,7 +1265,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                 <div className="bg-neutral-100 p-2.5 border-b border-black font-black text-xs uppercase flex items-center justify-between">
                   <span>Lampiran 2: LKPD (Lembar Kerja Murid)</span>
                   <span className="text-[10px] font-mono text-emerald-800 font-bold bg-emerald-100 px-2 py-0.5 rounded">
-                    Judul Header, Isi LKPD, Tautan + Foto
+                    Judul, Isi LKPD, Tautan, HTML & Foto
                   </span>
                 </div>
                 <div className="p-4 space-y-4">
@@ -1324,6 +1324,15 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                     </p>
                   </div>
 
+                  {/* HTML Lampiran 2: langsung tercetak di bawah tautan LKPD */}
+                  <HtmlLampiranEditor
+                    id="html-lampiran-2"
+                    label="HTML Lampiran 2 (LKPD): teks, tabel, dan gambar dari tautan Google Drive"
+                    value={lampiran.lkpd.embedCode || ''}
+                    onChange={(v) => updateField('rppFormat.lampiran.lkpd.embedCode', v)}
+                    aksen="bg-emerald-50/70 border-emerald-400"
+                  />
+
                   {/* Foto LKPD (unggah dari perangkat) */}
                   <div className="p-3 bg-amber-50/80 border-2 border-dashed border-amber-400 rounded-xl space-y-1.5">
                     <span className="text-xs font-black text-amber-950 flex items-center gap-1.5">
@@ -1342,12 +1351,24 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
               {/* Lampiran 3: Rubrik Observasi & Foto */}
               <div className="border-2 border-black rounded-xl overflow-hidden bg-white shadow-[3px_3px_0px_#000]">
                 <div className="bg-neutral-100 p-2.5 border-b border-black font-black text-xs uppercase flex items-center justify-between">
-                  <span>Lampiran 3: Rubrik Observasi Aktivitas Kelompok & Kuis</span>
+                  <span>Lampiran 3: Rubrik Penilaian</span>
                   <span className="text-[10px] font-mono text-purple-800 font-bold bg-purple-100 px-2 py-0.5 rounded">
-                    Mendukung Foto
+                    Rubrik, HTML & Foto
                   </span>
                 </div>
                 <div className="p-4 space-y-4">
+                  {/* Rubrik penilaian: dari Excel (AI) atau manual; aspeknya menjadi kolom rekap Lampiran 4 */}
+                  <RubrikEditor value={rpp.rubrikPenilaian || ''} onChange={(t) => updateField('rppFormat.rubrikPenilaian', t)} />
+
+                  {/* HTML Lampiran 3: tercetak di bawah tabel rubrik */}
+                  <HtmlLampiranEditor
+                    id="html-lampiran-3"
+                    label="HTML Lampiran 3 (Rubrik): tambahan teks atau gambar di bawah tabel rubrik"
+                    value={lampiran.embedCodeRubrik || ''}
+                    onChange={(v) => updateField('rppFormat.lampiran.embedCodeRubrik', v)}
+                    aksen="bg-purple-50/70 border-purple-400"
+                  />
+
                   {/* Foto Rubrik (unggah dari perangkat) */}
                   <div className="p-3 bg-purple-50/80 border-2 border-dashed border-purple-400 rounded-xl space-y-1.5">
                     <span className="text-xs font-black text-purple-950 flex items-center gap-1.5">
@@ -1366,7 +1387,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
               {/* Lampiran 4: tabel rekap dicetak kosong */}
               <div className="border border-dashed border-black rounded-xl bg-white p-3 text-xs text-neutral-700">
                 <span className="font-black text-neutral-900">Lampiran 4 (rekap nilai murid)</span> dicetak sebagai tabel
-                kosong untuk diisi tangan, jadi tidak perlu diisi di sini. Unggah gambar atau thumbnail video di
+                kosong untuk diisi tangan. Kolomnya mengikuti aspek rubrik di Lampiran 3, jadi tidak perlu diisi di sini. Unggah gambar atau thumbnail video di
                 Langkah 2 halaman RPP, bagian Media Lampiran.
               </div>
             </div>

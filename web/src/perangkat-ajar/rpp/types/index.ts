@@ -339,12 +339,13 @@ export interface ModulAjarData {
           pedomanSkor: { skor: number; predikat: string; kriteria: string }[];
           rumus: string;
         };
-        rubrikPenilaianSikapObservasi: {
+        /** Lama (tidak dipakai lagi): rubrik bawaan dihapus. Rubrik kini hanya dari kolom Excel / editor (rppFormat.rubrikPenilaian). */
+        rubrikPenilaianSikapObservasi?: {
           kriteria: string;
-          sangatBaik: string; // 4
-          baik: string; // 3
-          cukup: string; // 2
-          perluDikembangkan: string; // 1
+          sangatBaik: string;
+          baik: string;
+          cukup: string;
+          perluDikembangkan: string;
         }[];
       };
     };
@@ -399,12 +400,14 @@ export interface ModulAjarData {
         pembahasan2?: { judul: string; uraian: string };
         pertanyaanUji?: string[];
       };
-      rubrikObservasiKelompok: {
+      /** Lama (tidak dipakai lagi): rubrik bawaan dihapus; Lampiran 3 memakai rppFormat.rubrikPenilaian. */
+      rubrikObservasiKelompok?: {
         no: number;
         aspek: string;
         kriteria: string[];
         embedCode?: string;
       }[];
+      /** HTML Lampiran 3 (boleh memuat gambar bertautan Google Drive); tampil langsung di bawah tabel rubrik. */
       embedCodeRubrik?: string;
       /** Gambar / thumbnail video yang diunggah manual, ditampilkan di bawah Lampiran 1-3. */
       media?: LampiranMedia[];
@@ -440,8 +443,10 @@ export interface LampiranMedia {
   /** Lampiran tujuan: materi = Lampiran 1, lkpd = Lampiran 2, rubrik = Lampiran 3. */
   target: 'materi' | 'lkpd' | 'rubrik';
   jenis: 'gambar' | 'video' | 'tautan';
-  /** Gambar yang sudah dikompres (data URL). Untuk video, ini adalah thumbnail. */
+  /** Gambar yang sudah dikompres (data URL). Untuk video, ini adalah thumbnail. Kosong bila gambar memakai `url`. */
   dataUrl: string;
+  /** Gambar dari tautan (mis. Google Drive yang dibagikan "Siapa saja yang memiliki link"). Dipakai bila dataUrl kosong. */
+  url?: string;
   keterangan: string;
   /** Tautan video (dicetak di bawah thumbnail) atau tautan web/blog (jenis tautan, tanpa gambar). */
   tautan?: string;

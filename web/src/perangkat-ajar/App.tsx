@@ -225,6 +225,7 @@ export default function App() {
             isOpen={ws.isExcelGuideModalOpen}
             onClose={() => ws.setIsExcelGuideModalOpen(false)}
             identity={ws.identity}
+            initialTab="prompt"
           />
         )}
       </Suspense>

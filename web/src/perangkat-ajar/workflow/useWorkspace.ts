@@ -417,6 +417,11 @@ export function useWorkspace() {
   const handleRppRowsUpdated = (newRppRows: ExcelRppRawRow[]) => {
     setRppRows(newRppRows);
     const gen = generatePerangkatAjarFromRpp(newRppRows, identity);
+    // Media lampiran tidak ada di Excel: bawa dari data sebelumnya (per urutan unit)
+    gen.modulAjarList.forEach((m, i) => {
+      const lama = customPerangkat?.modulAjarList[i]?.rppFormat.lampiran.media;
+      if (lama && lama.length > 0) m.rppFormat.lampiran.media = lama;
+    });
     setCustomPerangkat(gen);
     setCurrentDataMode('rpp');
     setCustomModulAjar(null);
@@ -508,6 +513,25 @@ export function useWorkspace() {
       createdAt: new Date().toISOString(),
     });
     setCustomModulAjar(null);
+    // Sunting manual yang punya kolom Excel (rubrik, HTML lampiran, tautan) ikut ke baris Excel, agar tidak hilang saat
+    // identitas diubah atau data dibangkitkan ulang, dan ikut terunduh.
+    if (rppRows && rppRows[index]) {
+      const l = updatedModul.rppFormat.lampiran;
+      setRppRows(
+        rppRows.map((row, i) =>
+          i === index
+            ? {
+                ...row,
+                rubrikPenilaian: updatedModul.rppFormat.rubrikPenilaian || '',
+                lkpdIsi: updatedModul.rppFormat.lkpdIsi || '',
+                embedMateri: l.bahanBacaan.embedCode || '',
+                embedLkpd: l.lkpd.embedCode || '',
+                embedRubrik: l.embedCodeRubrik || '',
+              }
+            : row
+        )
+      );
+    }
     showNotification(`💾 Perubahan RPP & Lampiran Unit ${index + 1} berhasil disimpan dan diterapkan.`);
   };
 

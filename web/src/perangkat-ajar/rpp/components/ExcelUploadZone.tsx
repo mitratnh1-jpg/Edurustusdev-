@@ -27,6 +27,8 @@ interface ExcelUploadZoneProps {
   /** Satu-satunya unduhan: template kosong bila belum ada data, data Anda bila sudah ada. */
   onDownloadExcel: () => void;
   onOpenExcelGuideModal?: () => void;
+  /** false = kartu unduh template disembunyikan (sudah ada di langkah 2 pada Langkah 1); area unggah memakai lebar penuh. */
+  tampilkanUnduh?: boolean;
 }
 
 export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
@@ -40,6 +42,7 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
   defaults,
   onDownloadExcel,
   onOpenExcelGuideModal,
+  tampilkanUnduh = true,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -179,7 +182,7 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`md:col-span-3 border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+          className={`${tampilkanUnduh ? 'md:col-span-3' : 'md:col-span-5'} border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
             isDragging
               ? 'border-emerald-600 bg-emerald-50'
               : 'border-neutral-400 bg-[#fcfbfa] hover:bg-amber-50/60 hover:border-black'
@@ -208,6 +211,8 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
           </p>
         </div>
 
+        {tampilkanUnduh && (
+          <>
         {/* Satu template, satu tombol unduh */}
         <div className="md:col-span-2 rt-card-sand p-4 flex flex-col justify-between gap-3">
           <div>
@@ -235,6 +240,8 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
             terisi, unggah kembali file .xlsx di sini.
           </p>
         </div>
+          </>
+        )}
       </div>
 
       {lastFileName && !errorMessage && (

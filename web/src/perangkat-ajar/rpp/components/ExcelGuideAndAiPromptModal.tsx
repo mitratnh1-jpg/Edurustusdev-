@@ -39,23 +39,28 @@ const CP_OTOMATIS = 'Otomatis dicarikan AI';
 interface ExcelGuideAndAiPromptModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Tidak dipakai lagi: isian prompt dikosongkan agar bisa dipakai guru dan sekolah mana pun. */
+  /** Identitas dari Langkah 1: mapel, jurusan, jenjang, fase, kelas, dan semester diisikan otomatis (tetap bisa diubah). */
   identity?: SchoolIdentity;
+  /** Tab yang dibuka pertama kali. Langkah 1 membuka langsung tab prompt. */
+  initialTab?: 'alur' | 'prompt' | 'skema';
 }
 
 export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProps> = ({
   isOpen,
   onClose,
+  identity,
+  initialTab = 'alur',
 }) => {
-  const [activeTab, setActiveTab] = useState<'alur' | 'prompt' | 'skema'>('alur');
-  // Semua isian dikosongkan secara bawaan; bagian yang kosong tampil sebagai [ ] di prompt
-  const [selectedJurusan, setSelectedJurusan] = useState<string>('');
-  const [selectedMapel, setSelectedMapel] = useState<string>('');
-  const [selectedFase, setSelectedFase] = useState<string>('');
-  const [selectedKelas, setSelectedKelas] = useState<string>('');
-  const [selectedSemester, setSelectedSemester] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<'alur' | 'prompt' | 'skema'>(initialTab);
+  // Diisi dari Identitas (Langkah 1) bila sudah ada; yang kosong tampil sebagai [ ] di prompt dan boleh diisi di chat AI
+  const dariIdentitas = (v?: string): string => (v && v.trim() !== '-' ? v.trim() : '');
+  const [selectedJurusan, setSelectedJurusan] = useState<string>(dariIdentitas(identity?.konsentrasiKeahlian) || dariIdentitas(identity?.programKeahlian));
+  const [selectedMapel, setSelectedMapel] = useState<string>(dariIdentitas(identity?.mataPelajaran));
+  const [selectedFase, setSelectedFase] = useState<string>(dariIdentitas(identity?.fase));
+  const [selectedKelas, setSelectedKelas] = useState<string>(dariIdentitas(identity?.kelas));
+  const [selectedSemester, setSelectedSemester] = useState<string>(dariIdentitas(identity?.semester));
   const [topikMateri, setTopikMateri] = useState<string>('');
-  const [jenjang, setJenjang] = useState<Jenjang | ''>('');
+  const [jenjang, setJenjang] = useState<Jenjang | ''>(identity?.jenjang ?? '');
   const [pendekatanBelajar, setPendekatanBelajar] = useState<string[]>([]);
   const [metodeBelajar, setMetodeBelajar] = useState<string[]>([]);
   const [pendekatanBahasa, setPendekatanBahasa] = useState<string[]>([]);
@@ -196,7 +201,7 @@ B. ISI PER KOLOM (header → isi)
   Judul :: Kolom1 | Kolom2 :: Data1a | Data1b ; Data2a | Data2b
   Satu tabel, 2 kolom, 4–6 baris berisi inti materi (istilah, ungkapan, rumus, atau langkah). Isi data tidak boleh mengandung "::", "|", atau ";".
 - Tautan Materi dan Tautan LKPD: URL persis dari Bagian 1. Jika tidak ada, kosongkan.
-- Kode Embed Materi, Kode Embed LKPD, dan Kode Embed Rubrik: kosongkan. Foto lampiran diunggah langsung di aplikasi.
+- Kode Embed Materi, Kode Embed LKPD, dan Kode Embed Rubrik: kosongkan kecuali Bagian 1 memuat kode HTML dari guru (salin apa adanya). Kolom ini tercetak langsung di Lampiran 1, 2, dan 3; gambar bisa ditautkan dari Google Drive di aplikasi.
 - Jenis Kegiatan: 3–5 jenis kegiatan belajar, satu per baris, format "Jenis: penjelasan singkat" (mis. "Diskusi kelompok: membahas data percobaan").
 - Soal Latihan: satu soal per baris. Jumlah dan jenis mengikuti Bagian 1 (jika kosong: 5 soal campuran). Jika Bagian 1 memuat soal dari guru, masukkan semuanya tanpa mengubah makna, hanya ubah ke format berikut:
 ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
@@ -216,7 +221,7 @@ ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
 - Bentuk Refleksi: satu bentuk per baris, format "Nama: cara pelaksanaan". Pakai nama dari Bagian 1 dan ganti keterangan dalam kurung dengan cara pelaksanaan yang konkret untuk materi ini. Bila Bagian 1 kosong, isi Refleksi 3-2-1 dan Kaizen.
 - Rubrik Penilaian: satu rubrik per baris untuk setiap rubrik di Bagian 1 (bila kosong, pilih satu rubrik yang paling cocok dengan Asesmen Akhir). Format wajib:
   Nama Rubrik :: Aspek | Level 4 | Level 3 | Level 2 | Level 1 ; Aspek berikutnya | Level 4 | Level 3 | Level 2 | Level 1
-  Gunakan 3-4 aspek yang relevan dengan TP, 4 level (Sangat Baik, Baik, Cukup, Perlu Bimbingan) atau 3 level (Mahir, Cakap, Berkembang) bila rubrik KKTP. Baris pertama tabel boleh berupa judul level: "Aspek | Mahir | Cakap | Berkembang". Deskripsi level singkat, bisa diamati, dan tidak mengandung "::", "|", atau ";".
+  Gunakan 3-4 aspek yang relevan dengan TP, 4 level (Sangat Baik, Baik, Cukup, Perlu Bimbingan) atau 3 level (Mahir, Cakap, Berkembang) bila rubrik KKTP. Baris pertama tabel boleh berupa judul level: "Aspek | Mahir | Cakap | Berkembang". Aspek rubrik otomatis menjadi kolom tabel rekap nilai di Lampiran 4 RPP, jadi tulis nama aspek singkat (maksimal 4 kata) dan selaras dengan Asesmen Proses serta Tugas LKPD. Deskripsi level singkat, bisa diamati, dan tidak mengandung "::", "|", atau ";".
 - Deskripsi Pembelajaran: rapikan isi Bagian 1 menjadi 2-3 kalimat tanpa menambah fakta. Bila kosong, biarkan kosong.
 - Kondisi Kelas: salin isi Bagian 1 dengan rapi tanpa menambah angka atau fakta. Bila kosong, biarkan kosong. Gunakan sebagai dasar diferensiasi pada Kesiapan Murid, Jenis Kegiatan, serta Pengayaan dan Remedial.
 - Sarana Prasarana & Lingkungan: salin isi Bagian 1 dengan rapi tanpa menambah fasilitas. Bila kosong, biarkan kosong. Seluruh kegiatan dan alat harus bisa dilakukan dengan sarana yang disebut di sini.
@@ -716,7 +721,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-blue-900">Tautan &amp; Kolom Embed (Materi, LKPD, Rubrik)</td>
                         <td className="p-2">
                           <strong>Tautan Materi & Tautan LKPD</strong>: URL yang aktif dibuka via hyperlink di PDF.<br />
-                          <strong>Kolom Embed</strong>: kosongkan. Foto lampiran diunggah langsung di aplikasi.
+                          <strong>Kolom Embed</strong>: HTML yang tercetak langsung di lampiran (boleh memuat gambar bertautan Google Drive). Boleh dikosongkan; bisa disunting di Editor RPP.
                         </td>
                       </tr>
                       <tr className="bg-emerald-50">

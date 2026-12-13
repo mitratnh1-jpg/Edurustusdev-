@@ -15,6 +15,12 @@ import { parseRefleksi, parseRubrik, pecahDaftar } from '../../materi/utils/rubr
 import { parseApersepsi, parseMateriLampiran } from '../../materi/utils/apersepsiMateri';
 import { adaIsiLkpd, parseLkpd } from '../../materi/utils/lkpd';
 import { LkpdCetak } from './LkpdCetak';
+import { LampiranHtml } from './LampiranHtml';
+import { adaIsiHtml, normalisasiSrcGambar } from '../utils/lampiranHtml';
+import { kolomRekap, rubrikAdaTabel } from '../utils/rubrikEdit';
+
+/** Gambar media: unggahan (data URL) lebih dulu, lalu tautan (mis. Google Drive). */
+const srcMedia = (m: LampiranMedia): string => m.dataUrl || normalisasiSrcGambar(m.url || '');
 
 /** Jumlah baris kosong pada tabel rekap Lampiran 4 (diisi tangan setelah dicetak). */
 const JUMLAH_BARIS_REKAP = 30;
@@ -259,7 +265,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   // Gambar / thumbnail video unggahan manual (Lampiran 1-3)
   const renderMediaGrid = (items: LampiranMedia[] | undefined, target: LampiranMedia['target']) => {
     const milik = (items || []).filter((m) => m.target === target);
-    const list = milik.filter((m) => m.jenis !== 'tautan' && m.dataUrl);
+    const list = milik.filter((m) => m.jenis !== 'tautan' && srcMedia(m));
     const tautan = milik.filter((m) => m.jenis === 'tautan' && m.tautan);
     if (list.length === 0 && tautan.length === 0) return null;
     return (
@@ -281,7 +287,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {list.map((m) => (
           <figure key={m.id} className="border border-black p-1.5 bg-white page-break-inside-avoid m-0">
             <div className="relative bg-neutral-50">
-              <img src={m.dataUrl} alt={m.keterangan || 'Lampiran media'} className="w-full max-h-64 object-contain" />
+              <img src={srcMedia(m)} alt={m.keterangan || 'Lampiran media'} className="w-full max-h-64 object-contain" referrerPolicy="no-referrer" />
               {m.jenis === 'video' && (
                 <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
                   <span className="w-12 h-12 rounded-full bg-black/70 text-white flex items-center justify-center text-lg pl-1">
@@ -312,21 +318,157 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
     );
   };
 
+
+  // Lampiran 3: rubrik penilaian. Kosong = tidak dicetak sama sekali (hanya pengingat di layar).
+  const renderRubrikLampiran = (modul: ModulAjarData, daftar: ReturnType<typeof parseRubrik>) => {
+    const lampiran = modul.rppFormat.lampiran;
+    const adaTabel = rubrikAdaTabel(modul.rppFormat.rubrikPenilaian);
+    const adaNama = daftar.length > 0;
+    const adaHtml = adaIsiHtml(lampiran.embedCodeRubrik);
+    const adaMedia = (lampiran.media || []).some((m) => m.target === 'rubrik');
+    if (!adaNama && !adaHtml && !adaMedia) {
+      return (
+        <div className="no-print border-2 border-dashed border-amber-500 bg-amber-50 p-3 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <strong>Lampiran 3 (Rubrik Penilaian) belum diisi</strong>, jadi tidak ikut tercetak. Isi lewat kolom Excel &quot;Rubrik Penilaian&quot; atau editor.
+          </span>
+          {onOpenRppEditor && (
+            <button onClick={() => onOpenRppEditor('lampiran')} className="px-2.5 py-1 bg-amber-300 hover:bg-amber-200 text-black text-[11px] font-black rounded border border-black">
+              Isi rubrik
+            </button>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className="border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section">
+        <div className="border-b border-black pb-1 page-break-inside-avoid">
+          <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 3</span>
+          <h5 className="font-bold text-xs uppercase text-neutral-900">Rubrik Penilaian</h5>
+        </div>
+        {adaTabel &&
+          daftar
+            .filter((rb) => rb.baris.length > 0)
+            .map((rb, rbIdx) => (
+              <div key={rbIdx} className="space-y-1.5">
+                <h6 className="font-bold text-neutral-900">
+                  {daftar.length > 1 ? `${rbIdx + 1}. ` : ''}
+                  {rb.nama}
+                </h6>
+                <div className="border border-black overflow-hidden rpp-table-wrap">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-neutral-100 border-b border-black font-bold">
+                        <th className="p-1.5 border-r border-black w-10 text-center">No</th>
+                        <th className="p-1.5 border-r border-black text-left w-40">Aspek yang Dinilai</th>
+                        {rb.level.map((lv, lIdx) => (
+                          <th key={lIdx} className={`p-1.5 text-left ${lIdx < rb.level.length - 1 ? 'border-r border-black' : ''}`}>
+                            {lv}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-300">
+                      {rb.baris.map((br, brIdx) => (
+                        <tr key={brIdx}>
+                          <td className="p-1.5 border-r border-neutral-300 text-center font-bold align-top">{brIdx + 1}.</td>
+                          <td className="p-1.5 border-r border-neutral-300 font-bold align-top">{br.aspek}</td>
+                          {br.skor.map((sk, skIdx) => (
+                            <td key={skIdx} className={`p-1.5 align-top ${skIdx < br.skor.length - 1 ? 'border-r border-neutral-300' : ''}`}>
+                              {sk}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+        {daftar.filter((rb) => rb.baris.length === 0).map((rb, i) => (
+          <p key={i} className="font-semibold text-neutral-900">Jenis rubrik: {rb.nama}</p>
+        ))}
+        {/* HTML Lampiran 3 (Kode Embed Rubrik / editor manual) */}
+        <LampiranHtml html={lampiran.embedCodeRubrik} />
+        {renderMediaGrid(lampiran.media, 'rubrik')}
+      </div>
+    );
+  };
+
+  // Lampiran 4: tabel rekap nilai kosong (diisi tangan). Kolom = aspek rubrik Lampiran 3, jadi selalu selaras.
+  const renderRekapLampiran = (modul: ModulAjarData) => {
+    const { kolom, total } = kolomRekap(modul.rppFormat.rubrikPenilaian);
+    const adaAspek = kolom.length > 0;
+    return (
+      <div className="border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section">
+        <div className="border-b border-black pb-1 page-break-inside-avoid">
+          <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 4</span>
+          <h5 className="font-bold text-xs uppercase text-neutral-900">
+            Instrumen Rekapitulasi Nilai Murid{adaAspek ? ' (Mengacu pada Rubrik Lampiran 3)' : ''}
+          </h5>
+        </div>
+        <div className="border border-black overflow-hidden rpp-table-wrap">
+          <table className="w-full text-[10px] border-collapse text-center">
+            <thead>
+              <tr className="bg-neutral-100 border-b border-black font-bold">
+                <th className="p-1 border-r border-black w-8">No</th>
+                <th className="p-1 border-r border-black text-left w-56">Nama Murid</th>
+                {adaAspek ? (
+                  <>
+                    {kolom.map((k, i) => (
+                      <th key={i} className="p-1 border-r border-black">
+                        {k.aspek} (1-{k.maks})
+                      </th>
+                    ))}
+                    <th className="p-1 border-r border-black w-16">Total Skor</th>
+                    <th className="p-1 w-16">Nilai Akhir</th>
+                  </>
+                ) : (
+                  <>
+                    <th className="p-1 border-r border-black w-24">Skor</th>
+                    <th className="p-1 border-r border-black w-24">Nilai Akhir</th>
+                    <th className="p-1 w-40">Keterangan</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-300">
+              {Array.from({ length: JUMLAH_BARIS_REKAP }, (_, i) => (
+                <tr key={i} className="h-6">
+                  <td className="p-1 border-r border-neutral-300 font-bold">{i + 1}</td>
+                  <td className="p-1 border-r border-neutral-300"></td>
+                  {adaAspek ? (
+                    <>
+                      {kolom.map((_k, j) => (
+                        <td key={j} className="p-1 border-r border-neutral-300"></td>
+                      ))}
+                      <td className="p-1 border-r border-neutral-300"></td>
+                      <td className="p-1"></td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="p-1 border-r border-neutral-300"></td>
+                      <td className="p-1 border-r border-neutral-300"></td>
+                      <td className="p-1"></td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {adaAspek && (
+          <div className="text-[11px] font-mono text-neutral-700">Rumus Penilaian: Nilai Akhir = (Total Skor / Skor Maksimal {total}) x 100</div>
+        )}
+      </div>
+    );
+  };
+
   // Render Full Lampiran Section (Used under Lembar Pengesahan and for standalone Lampiran tab)
   const renderLampiranContent = (modul: ModulAjarData, index: number) => {
     const lampiran = modul.rppFormat.lampiran;
-    // Rubrik dari Excel/editor adalah sumber utama. Bentuk lama lampiran tetap
-    // dipakai sebagai fallback agar rancangan yang tersimpan sebelum perubahan
-    // ini tetap dapat dicetak.
-    const rubrikTersimpan = parseRubrik(modul.rppFormat.rubrikPenilaian);
-    const rubrikObservasi = rubrikTersimpan.length > 0
-      ? rubrikTersimpan.flatMap((rubrik, rubrikIdx) => rubrik.baris.map((baris, barisIdx) => ({
-          no: rubrikIdx * 100 + barisIdx + 1,
-          aspek: `${rubrik.nama} — ${baris.aspek}`,
-          // Tampilan lampiran lama berurutan dari skor 1 sampai 4.
-          kriteria: baris.skor.slice().reverse().map((isi, skorIdx) => `${isi || '-'} (Skor ${skorIdx + 1})`),
-        })))
-      : lampiran.rubrikObservasiKelompok;
+    // Rubrik hanya dari kolom Excel "Rubrik Penilaian" atau editor (tanpa isi bawaan).
+    const rubrikDaftar = parseRubrik(modul.rppFormat.rubrikPenilaian);
     // Isi LKPD dari kolom Excel "LKPD ..." / editor RPP
     const lkpd = parseLkpd(modul.rppFormat.lkpdIsi);
     const lkpdAda = adaIsiLkpd(lkpd);
@@ -346,8 +488,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         </div>
 
         {/* Lampiran 1: Materi Pembelajaran (Diletakkan di atas LKPD sesuai instruksi) */}
-        <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid print-lampiran-section">
-          <div className="border-b border-black pb-1.5">
+        <div className="border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section">
+          <div className="border-b border-black pb-1.5 page-break-inside-avoid">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 1</span>
               <h5 className="font-bold text-xs uppercase text-neutral-900">
@@ -445,11 +587,13 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           )}
 
           {/* Kolom Input Kode Script HTML / Embed Materi */}
+          {/* HTML Lampiran 1 (Kode Embed Materi / editor manual): tercetak langsung, gambar Google Drive ikut tampil */}
+          <LampiranHtml html={lampiran.bahanBacaan.embedCode} />
           {renderMediaGrid(lampiran.media, 'materi')}
         </div>
 
         {/* Lampiran 2: LKPD. Isi dari kolom Excel "LKPD ..."; tanpa isi, hanya judul, tautan, dan foto. */}
-        <div className={`border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section ${lkpdAda ? '' : 'page-break-inside-avoid'}`}>
+        <div className="border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section">
           <div className="border-b border-black pb-1.5">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 2</span>
@@ -479,102 +623,16 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           )}
 
           {/* Dibawahnya Kolom Kode Embed LKPD */}
+          {/* HTML Lampiran 2 (Kode Embed LKPD / editor manual) */}
+          <LampiranHtml html={lampiran.lkpd.embedCode} />
           {renderMediaGrid(lampiran.media, 'lkpd')}
         </div>
 
-        {/* Lampiran 3: Rubrik Observasi Formatif */}
-        <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid print-lampiran-section">
-          <div className="border-b border-black pb-1">
-            <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 3</span>
-            <h5 className="font-bold text-xs uppercase text-neutral-900">
-              Rubrik Penilaian Formatif Observasi Aktivitas Murid di Kelompok
-            </h5>
-          </div>
-          <div className="border border-black overflow-hidden rpp-table-wrap">
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-neutral-100 border-b border-black font-bold">
-                  <th className="p-1.5 border-r border-black w-10 text-center">No</th>
-                  <th className="p-1.5 border-r border-black w-48 text-left">Aspek Yang Diamati</th>
-                  <th className="p-1.5 border-r border-black text-left">Kriteria</th>
-                  <th className="p-1.5 w-16 text-center">Skor</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200">
-                {rubrikObservasi.map((item) => (
-                  <React.Fragment key={item.no}>
-                    {item.kriteria.map((krit, kIdx) => (
-                      <tr key={kIdx}>
-                        {kIdx === 0 && (
-                          <>
-                            <td rowSpan={item.kriteria.length} className="p-1.5 border-r border-neutral-300 text-center font-bold align-top">
-                              {item.no}.
-                            </td>
-                            <td rowSpan={item.kriteria.length} className="p-1.5 border-r border-neutral-300 font-bold align-top">
-                              {item.aspek}
-                            </td>
-                          </>
-                        )}
-                        <td className="p-1.5 border-r border-neutral-300">{krit.split('(Skor')[0]}</td>
-                        <td className="p-1.5 text-center font-mono font-bold">{kIdx + 1}</td>
-                      </tr>
-                    ))}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {/* Lampiran 3: rubrik penilaian (tanpa isi bawaan: dari Excel/AI atau editor manual) */}
+        {renderRubrikLampiran(modul, rubrikDaftar)}
 
-          {/* Embed code rendering for Rubrik */}
-          {renderMediaGrid(lampiran.media, 'rubrik')}
-        </div>
-
-        {/* Lampiran 4: Instrumen rekapitulasi nilai (tabel kosong, diisi tangan setelah dicetak) */}
-        <div className="border border-black p-4 bg-white space-y-3 text-xs print-lampiran-section">
-          <div className="border-b border-black pb-1">
-            <div>
-              <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 4</span>
-              <h5 className="font-bold text-xs uppercase text-neutral-900">
-                Instrumen Penilaian Formatif Observasi Aktivitas Murid di Kelompok (Rekapitulasi Nilai Murid)
-              </h5>
-            </div>
-          </div>
-          <div className="border border-black overflow-hidden rpp-table-wrap">
-            <table className="w-full text-[10px] border-collapse text-center">
-              <thead>
-                <tr className="bg-neutral-100 border-b border-black font-bold">
-                  <th className="p-1 border-r border-black w-8">No</th>
-                  <th className="p-1 border-r border-black text-left w-64">Nama Murid</th>
-                  <th className="p-1 border-r border-black w-14">Keaktifan (1-4)</th>
-                  <th className="p-1 border-r border-black w-14">Kerjasama (1-4)</th>
-                  <th className="p-1 border-r border-black w-14">Tanggung Jawab (1-4)</th>
-                  <th className="p-1 border-r border-black w-14">Disiplin (1-4)</th>
-                  <th className="p-1 border-r border-black w-14">Ketuntasan (1-4)</th>
-                  <th className="p-1 border-r border-black w-14">Total Skor</th>
-                  <th className="p-1 w-14">Nilai Akhir</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-300">
-                {Array.from({ length: JUMLAH_BARIS_REKAP }, (_, i) => (
-                  <tr key={i} className="h-6">
-                    <td className="p-1 border-r border-neutral-300 font-bold">{i + 1}</td>
-                    <td className="p-1 border-r border-neutral-300"></td>
-                    <td className="p-1 border-r border-neutral-300"></td>
-                    <td className="p-1 border-r border-neutral-300"></td>
-                    <td className="p-1 border-r border-neutral-300"></td>
-                    <td className="p-1 border-r border-neutral-300"></td>
-                    <td className="p-1 border-r border-neutral-300"></td>
-                    <td className="p-1 border-r border-neutral-300"></td>
-                    <td className="p-1"></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="text-[11px] font-mono text-neutral-700">
-            Rumus Penilaian: Nilai Akhir = (Total Skor / Skor Maksimal 20) x 100
-          </div>
-        </div>
+        {/* Lampiran 4: rekap nilai murid; kolomnya mengikuti aspek rubrik */}
+        {renderRekapLampiran(modul)}
       </div>
     );
   };
@@ -1373,71 +1431,16 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </div>
             </div>
 
-            {/* Rubrik Penilaian Sikap Observasi */}
-            <div className="border border-black p-3 bg-white text-xs mt-3">
-              <h6 className="font-bold text-neutral-900 mb-2">
-                3) Rubrik Penilaian Sikap Observasi Kelompok
-              </h6>
-              <div className="border border-black overflow-hidden rpp-table-wrap">
-                <table className="w-full text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-neutral-100 border-b border-black font-bold">
-                      <th className="p-1.5 border-r border-black text-left w-36">Kriteria</th>
-                      <th className="p-1.5 border-r border-black text-left">Sangat Baik (4)</th>
-                      <th className="p-1.5 border-r border-black text-left">Baik (3)</th>
-                      <th className="p-1.5 border-r border-black text-left">Cukup (2)</th>
-                      <th className="p-1.5 text-left">Perlu Bimbingan (1)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-200">
-                    {asesmen.asesmenSumatifDetail.rubrikPenilaianSikapObservasi.map((rub, rIdx) => (
-                      <tr key={rIdx}>
-                        <td className="p-1.5 border-r border-neutral-300 font-bold bg-neutral-50/50">{rub.kriteria}</td>
-                        <td className="p-1.5 border-r border-neutral-300">{rub.sangatBaik}</td>
-                        <td className="p-1.5 border-r border-neutral-300">{rub.baik}</td>
-                        <td className="p-1.5 border-r border-neutral-300">{rub.cukup}</td>
-                        <td className="p-1.5">{rub.perluDikembangkan}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Rubrik penilaian pilihan guru (kolom Excel "Rubrik Penilaian") */}
-            {parseRubrik(rpp.rubrikPenilaian).map((rb, rbIdx) => (
-              <div key={rbIdx} className="border border-black p-3 bg-white text-xs mt-3 page-break-inside-avoid">
-                <h6 className="font-bold text-neutral-900 mb-2">
-                  {4 + rbIdx}) {rb.nama}
-                </h6>
-                {rb.baris.length > 0 ? (
-                  <div className="border border-black overflow-hidden rpp-table-wrap">
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-neutral-100 border-b border-black font-bold">
-                          <th className="p-1.5 border-r border-black text-left w-36">Aspek</th>
-                          {rb.level.map((lv, lIdx) => (
-                            <th key={lIdx} className={`p-1.5 text-left ${lIdx < rb.level.length - 1 ? 'border-r border-black' : ''}`}>{lv}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-neutral-200">
-                        {rb.baris.map((br, brIdx) => (
-                          <tr key={brIdx}>
-                            <td className="p-1.5 border-r border-neutral-300 font-bold bg-neutral-50/50">{br.aspek}</td>
-                            {br.skor.map((sk, skIdx) => (
-                              <td key={skIdx} className={`p-1.5 ${skIdx < br.skor.length - 1 ? 'border-r border-neutral-300' : ''}`}>{sk}</td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="text-neutral-700">Jenis rubrik yang dipakai pada penilaian unit ini.</p>
-                )}
-              </div>
-            ))}
+            {/* Rubrik penilaian: tanpa isi bawaan; tabel lengkap ada di Lampiran 3 */}
+            {parseRubrik(rpp.rubrikPenilaian).length > 0 && (
+              <p className="text-xs text-neutral-800 mt-3">
+                <span className="font-bold">3) Rubrik Penilaian:</span>{' '}
+                {parseRubrik(rpp.rubrikPenilaian)
+                  .map((rb) => `${rb.nama}${rb.baris.length ? ` (${rb.baris.map((b) => b.aspek).join(', ')})` : ''}`)
+                  .join('; ')}
+                . Tabel rubrik pada Lampiran 3 dan rekap nilai pada Lampiran 4.
+              </p>
+            )}
           </div>
         </div>
 
@@ -1519,6 +1522,31 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </div>
             </div>
           </div>
+
+          {(rpp.refleksiGuruDanPesertaDidik.refleksiPesertaDidik.pertanyaanJurnal?.length > 0 ||
+            rpp.refleksiGuruDanPesertaDidik.hasilTindakLanjut?.length > 0) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              {rpp.refleksiGuruDanPesertaDidik.refleksiPesertaDidik.pertanyaanJurnal?.length > 0 && (
+                <div className="border border-black p-3 bg-white space-y-1.5">
+                  <h5 className="font-bold text-neutral-900">Jurnal Refleksi Murid</h5>
+                  <ol className="list-decimal pl-5 space-y-1">
+                    {rpp.refleksiGuruDanPesertaDidik.refleksiPesertaDidik.pertanyaanJurnal.map((q, i) => (
+                      <li key={i}>
+                        {q}
+                        <span className="block text-neutral-400">........................................................</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {rpp.refleksiGuruDanPesertaDidik.hasilTindakLanjut?.length > 0 && (
+                <div className="border border-black p-3 bg-white space-y-1.5">
+                  <h5 className="font-bold text-neutral-900">Hasil dan Tindak Lanjut</h5>
+                  <ReadableColumnPoints content={rpp.refleksiGuruDanPesertaDidik.hasilTindakLanjut} badgeStyle="number" badgeColor="neutral" className="space-y-1" />
+                </div>
+              )}
+            </div>
+          )}
 
           {parseRefleksi(rpp.bentukRefleksi).length > 0 && (
             <div className="border border-black p-3 bg-white space-y-2 text-xs">

@@ -1,3 +1,4 @@
+import { normalisasiSrcGambar } from '../rpp/utils/lampiranHtml';
 import React, { useRef, useState } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import type { LampiranMedia } from '../rpp/types';
@@ -88,7 +89,7 @@ export const FotoLampiranField: React.FC<Props> = ({ target, media, onChange, ma
         <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {milikTarget.map((m) => (
             <li key={m.id} className="relative border border-black/40 rounded-lg bg-white overflow-hidden">
-              <img src={m.dataUrl} alt={m.keterangan || 'Foto lampiran'} className="w-full h-24 object-cover" />
+              <img src={m.dataUrl || normalisasiSrcGambar(m.url || '')} alt={m.keterangan || 'Foto lampiran'} referrerPolicy="no-referrer" className="w-full h-24 object-cover" />
               <button
                 type="button"
                 onClick={() => onChange(daftar.filter((x) => x.id !== m.id))}

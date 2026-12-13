@@ -3,6 +3,7 @@ import { ImagePlus, Play, Trash2, Upload } from 'lucide-react';
 import type { LampiranMedia } from '../rpp/types';
 import { fileToCompressedDataUrl } from './imageUtils';
 import { normalizeUrl } from './bridge';
+import { normalisasiSrcGambar } from '../rpp/utils/lampiranHtml';
 import type { WorkflowUnit } from './types';
 
 interface Props {
@@ -31,6 +32,8 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
   const [target, setTarget] = useState<LampiranMedia['target']>('materi');
   const [jenis, setJenis] = useState<LampiranMedia['jenis']>('gambar');
   const [dataUrl, setDataUrl] = useState('');
+  const [sumber, setSumber] = useState<'unggah' | 'drive'>('unggah');
+  const [driveUrl, setDriveUrl] = useState('');
   const [keterangan, setKeterangan] = useState('');
   const [tautan, setTautan] = useState('');
   const [error, setError] = useState('');
@@ -39,7 +42,9 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
 
   const penuh = daftar.length >= MAKS_MEDIA;
   const tautanValid = jenis === 'gambar' || tautan.trim() === '' || normalizeUrl(tautan) !== null;
-  const siap = tautanValid && !penuh && (jenis === 'tautan' ? tautan.trim() !== '' : dataUrl !== '');
+  const lewatDrive = jenis === 'gambar' && sumber === 'drive';
+  const srcDrive = lewatDrive ? normalisasiSrcGambar(driveUrl) : '';
+  const siap = tautanValid && !penuh && (jenis === 'tautan' ? tautan.trim() !== '' : lewatDrive ? srcDrive !== '' : dataUrl !== '');
 
   const terimaFile = async (file?: File | null) => {
     if (!file) return;
@@ -62,12 +67,14 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
       id: `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       target,
       jenis,
-      dataUrl: jenis === 'tautan' ? '' : dataUrl,
+      dataUrl: jenis === 'tautan' || lewatDrive ? '' : dataUrl,
+      ...(lewatDrive ? { url: driveUrl.trim() } : {}),
       keterangan: keterangan.trim(),
       ...(jenis !== 'gambar' && tautan.trim() ? { tautan: normalizeUrl(tautan) as string } : {}),
     };
     onSave(unit.index, [...daftar, item]);
     setDataUrl('');
+    setDriveUrl('');
     setKeterangan('');
     setTautan('');
   };
@@ -127,7 +134,35 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
             </div>
           </div>
 
-          {jenis !== 'tautan' && (
+          {jenis === 'gambar' && (
+            <div className="grid grid-cols-2 gap-1" role="group" aria-label="Sumber gambar">
+              <button type="button" aria-pressed={sumber === 'unggah'} onClick={() => setSumber('unggah')} className="rt-tab !justify-center !px-2">
+                Unggah file
+              </button>
+              <button type="button" aria-pressed={sumber === 'drive'} onClick={() => setSumber('drive')} className="rt-tab !justify-center !px-2">
+                Tautan Google Drive
+              </button>
+            </div>
+          )}
+
+          {lewatDrive && (
+            <div className="space-y-1">
+              <label htmlFor="media-drive" className="rt-label block">Tautan gambar Google Drive</label>
+              <input
+                id="media-drive"
+                type="url"
+                inputMode="url"
+                className={`rt-input ${driveUrl.trim() === '' || srcDrive ? '' : '!border-red-500 !bg-red-50'}`}
+                placeholder="https://drive.google.com/file/d/.../view"
+                value={driveUrl}
+                onChange={(e) => setDriveUrl(e.target.value)}
+              />
+              <p className="text-[11px] text-neutral-600">Bagikan berkas dengan akses &quot;Siapa saja yang memiliki link&quot; (Pelihat), lalu tempel tautannya.</p>
+              {srcDrive && <img src={srcDrive} alt="Pratinjau tautan" referrerPolicy="no-referrer" className="mx-auto max-h-36 rounded-md border border-[#e5e0da]" />}
+            </div>
+          )}
+
+          {jenis !== 'tautan' && !lewatDrive && (
           <label
             htmlFor="media-file"
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -226,7 +261,7 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
                     {m.jenis === 'tautan' ? (
                       <span className="flex h-16 items-center justify-center text-sm font-semibold text-[#0369A1]">Tautan web / blog</span>
                     ) : (
-                      <img src={m.dataUrl} alt={m.keterangan || 'Media lampiran'} className="w-full h-32 object-contain" />
+                      <img src={m.dataUrl || normalisasiSrcGambar(m.url || '')} alt={m.keterangan || 'Media lampiran'} referrerPolicy="no-referrer" className="w-full h-32 object-contain" />
                     )}
                     {m.jenis === 'video' && (
                       <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
