@@ -328,16 +328,13 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
         {/* Lampiran 1: Materi Pembelajaran (Diletakkan di atas LKPD sesuai instruksi) */}
         <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid">
-          <div className="border-b border-black pb-1.5 flex items-center justify-between">
+          <div className="border-b border-black pb-1.5">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 1</span>
               <h5 className="font-bold text-xs uppercase text-neutral-900">
                 Materi Pembelajaran: {lampiran.bahanBacaan.judul}
               </h5>
             </div>
-            <span className="text-[10px] font-mono bg-blue-50 text-blue-900 px-2 py-0.5 rounded border border-blue-300">
-              Bahan Ajar & Media
-            </span>
           </div>
 
           {lampiran.bahanBacaan.tautan && lampiran.bahanBacaan.tautan !== 'https://guru.kemdikbud.go.id/' && (
@@ -411,16 +408,13 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
         {/* Lampiran 2: LKPD (Semua teks isi dihapus kecuali judul header, kolom tautan & embed) */}
         <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid">
-          <div className="border-b border-black pb-1.5 flex items-center justify-between">
+          <div className="border-b border-black pb-1.5">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 2</span>
               <h5 className="font-bold text-xs uppercase text-neutral-900">
                 LKPD (Lembar Kerja Murid): {lampiran.lkpd.judul}
               </h5>
             </div>
-            <span className="text-[10px] font-mono bg-emerald-50 text-emerald-900 px-2 py-0.5 rounded border border-emerald-300">
-              Job Sheet / LKPD
-            </span>
           </div>
 
           {lampiran.lkpd.tautan && !lampiran.lkpd.tautan.includes('1sample-lkpd') && (
@@ -493,16 +487,13 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
         {/* Lampiran 4: Instrumen rekapitulasi nilai (tabel kosong, diisi tangan setelah dicetak) */}
         <div className="border border-black p-4 bg-white space-y-3 text-xs">
-          <div className="border-b border-black pb-1 flex items-center justify-between">
+          <div className="border-b border-black pb-1">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 4</span>
               <h5 className="font-bold text-xs uppercase text-neutral-900">
                 Instrumen Penilaian Formatif Observasi Aktivitas Murid di Kelompok (Rekapitulasi Nilai Murid)
               </h5>
             </div>
-            <span className="text-[10px] font-mono text-neutral-700 font-bold bg-neutral-50 px-2 py-0.5 rounded border border-neutral-400">
-              Format F4 Landscape (330mm)
-            </span>
           </div>
           <div className="border border-black overflow-hidden rpp-table-wrap">
             <table className="w-full text-[10px] border-collapse text-center">
@@ -639,7 +630,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           </h4>
 
           {/* 1. Identifikasi */}
-          <div className="space-y-2">
+          <div className="space-y-2 pl-4">
             <h5 className="font-bold text-xs text-neutral-900">1. Identifikasi Kesiapan dan Karakteristik</h5>
             <div className="border border-black overflow-hidden rpp-table-wrap bg-white text-xs">
               <table className="w-full border-collapse">
@@ -742,7 +733,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           </div>
 
           {/* 2. Desain Pembelajaran */}
-          <div className="space-y-2">
+          <div className="space-y-2 pl-4">
             <h5 className="font-bold text-xs text-neutral-900">2. Desain Pembelajaran Terpadu</h5>
             <div className="border border-black overflow-hidden rpp-table-wrap bg-white text-xs">
               <table className="w-full border-collapse">
@@ -790,19 +781,22 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       />
                     </td>
                   </tr>
-                  <tr className="border-b border-black">
-                    <td className="w-56 p-2.5 font-bold align-top bg-neutral-50/70 border-r border-black">
+                  <tr className="border-b border-neutral-300">
+                    <td colSpan={2} className="p-2.5 font-bold bg-neutral-50/70 text-neutral-900">
                       e. Kerangka Pembelajaran
-                      <br />
-                      <span className="font-normal text-[11px] text-neutral-600">1) Praktik Pedagogik</span>
+                    </td>
+                  </tr>
+                  <tr className="border-b border-neutral-300">
+                    <td className="w-56 py-2.5 pr-2.5 pl-7 font-semibold align-top bg-neutral-50/70 border-r border-black text-neutral-900">
+                      1) Praktik Pedagogik
                     </td>
                     <td className="p-2.5 text-neutral-800 space-y-1">
                       <p>{desain.kerangkaPembelajaran.praktikPedagogik.pbl}</p>
                       <p>{desain.kerangkaPembelajaran.praktikPedagogik.pjbl}</p>
                     </td>
                   </tr>
-                  <tr className="border-b border-black">
-                    <td className="w-56 p-2.5 font-bold align-top bg-neutral-50/70 border-r border-black">
+                  <tr className="border-b border-neutral-300">
+                    <td className="w-56 py-2.5 pr-2.5 pl-7 font-semibold align-top bg-neutral-50/70 border-r border-black text-neutral-900">
                       2) Kemitraan Pembelajaran
                     </td>
                     <td className="p-2.5 text-neutral-800 space-y-2.5">
@@ -838,8 +832,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       </div>
                     </td>
                   </tr>
-                  <tr className="border-b border-black">
-                    <td className="w-56 p-2.5 font-bold align-top bg-neutral-50/70 border-r border-black">
+                  <tr className="border-b border-neutral-300">
+                    <td className="w-56 py-2.5 pr-2.5 pl-7 font-semibold align-top bg-neutral-50/70 border-r border-black text-neutral-900">
                       3) Lingkungan Belajar
                     </td>
                     <td className="p-2.5 text-neutral-800 space-y-1.5">
@@ -860,6 +854,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       </div>
                       <div className="mt-2 pt-1 border-t border-neutral-200 space-y-1">
                         <p className="font-semibold text-neutral-900 mb-0.5">Penerapan nyata budaya belajar berupa:</p>
+                        <div className="pl-4 space-y-1">
                         <div className="grid grid-cols-[130px_16px_1fr] items-start">
                           <span className="font-semibold text-neutral-700">Ruang Fisik</span>
                           <span className="text-center font-bold">:</span>
@@ -875,11 +870,12 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                           <span className="text-center font-bold">:</span>
                           <div className="text-neutral-800 pl-1"><ReadableColumnPoints content={desain.kerangkaPembelajaran.lingkunganBelajar.penerapanNyataBudaya.budayaBelajar} badgeStyle="number" badgeColor="neutral" /></div>
                         </div>
+                        </div>
                       </div>
                     </td>
                   </tr>
                   <tr>
-                    <td className="w-56 p-2.5 font-bold align-top bg-neutral-50/70 border-r border-black">
+                    <td className="w-56 py-2.5 pr-2.5 pl-7 font-semibold align-top bg-neutral-50/70 border-r border-black text-neutral-900">
                       4) Pemanfaatan Digital
                     </td>
                     <td className="p-2.5 text-neutral-800">
@@ -902,9 +898,9 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <h4 className="font-black text-xs uppercase text-neutral-900 flex items-center gap-1.5">
             <span>3. Pengalaman Belajar (Sintaks Pendekatan Deep Learning)</span>
           </h4>
-          <h5 className="font-bold text-xs text-neutral-900">a. Langkah-langkah Pembelajaran</h5>
+          <h5 className="font-bold text-xs text-neutral-900 pl-4">a. Langkah-langkah Pembelajaran</h5>
 
-          <div className="border border-black overflow-hidden rpp-table-wrap bg-white text-xs">
+          <div className="border border-black overflow-hidden rpp-table-wrap bg-white text-xs ml-4">
             <table className="w-full border-collapse">
               <tbody>
                 <tr className="border-b border-black">
@@ -949,6 +945,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   <td className="p-2.5 text-neutral-800 space-y-3">
                     <div>
                       <p className="font-bold text-neutral-900 mb-1">a. Memahami (bermakna-menggembirakan)</p>
+                      <div className="pl-4">
                       <FormattedInstruction
                         text={langkah.kegiatanInti.memahamiBermaknaMenggembirakan.instruksiGuru}
                         className="mb-2"
@@ -1007,15 +1004,18 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                           className="space-y-1"
                         />
                       </div>
+                      </div>
                     </div>
 
                     <div className="pt-2 border-t border-neutral-200">
                       <p className="font-bold text-neutral-900 mb-1">b. Merefleksi (berkesadaran - bermakna)</p>
-                      <FormattedInstruction text={langkah.kegiatanInti.merefleksiBerkesadaranBermakna.instruksiAplikasi} />
-                      <FormattedInstruction
-                        text={langkah.kegiatanInti.merefleksiBerkesadaranBermakna.penguatanKonsep}
-                        className="mt-1.5 !text-neutral-700"
-                      />
+                      <div className="pl-4">
+                        <FormattedInstruction text={langkah.kegiatanInti.merefleksiBerkesadaranBermakna.instruksiAplikasi} />
+                        <FormattedInstruction
+                          text={langkah.kegiatanInti.merefleksiBerkesadaranBermakna.penguatanKonsep}
+                          className="mt-1.5 !text-neutral-700"
+                        />
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -1029,7 +1029,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       <p className="font-semibold text-neutral-900 mb-1">
                         • Refleksi individu (Teknik Kaizen 3-2-1):
                       </p>
-                      <div className="space-y-1.5 pl-2 text-xs">
+                      <div className="space-y-1.5 pl-4 text-xs">
                         <div className="flex items-start gap-2">
                           <span className="inline-flex items-center justify-center font-mono font-bold text-[10px] min-w-[20px] h-[18px] px-1 rounded bg-purple-100 text-purple-950 border border-purple-300 shrink-0 mt-[1px] select-none print:border-black print:bg-neutral-100 print:text-black">
                             3
@@ -1095,7 +1095,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           </div>
 
           {/* a. Asesmen Awal Detail */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 pl-4">
             <h5 className="font-bold text-xs text-neutral-900">a. Asesmen Awal: Instrumen Penilaian Awal Pembelajaran</h5>
             <div className="grid grid-cols-[80px_16px_1fr] text-[11px] items-start text-neutral-700">
               <span className="font-semibold">Tujuan</span>
@@ -1132,7 +1132,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           </div>
 
           {/* b. Asesmen Proses */}
-          <div className="space-y-1.5 text-xs">
+          <div className="space-y-1.5 text-xs pl-4">
             <h5 className="font-bold text-xs text-neutral-900">b. Asesmen Proses (Formatif)</h5>
             <div className="border border-black overflow-hidden rpp-box bg-white p-2.5 divide-y divide-neutral-200">
               <div className="flex items-start gap-2 py-1.5">
@@ -1169,7 +1169,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           </div>
 
           {/* c. ASESMEN SUMATIF */}
-          <div className="space-y-3 pt-2">
+          <div className="space-y-3 pt-2 pl-4">
             <h5 className="font-black text-xs text-neutral-900 uppercase">c. Asesmen Sumatif (Akhir Pembelajaran)</h5>
             <FormattedInstruction
               text={asesmen.asesmenSumatifDetail.pengantar}
@@ -1330,7 +1330,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
             <span>G. Refleksi Guru dan Murid</span>
           </h4>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pl-4">
             <div className="border border-black p-3 bg-white space-y-2">
               <h5 className="font-bold text-neutral-900">1. Refleksi Pendidik (Jurnal Refleksi Diri)</h5>
               <div className="border border-black overflow-hidden rpp-table-wrap">
