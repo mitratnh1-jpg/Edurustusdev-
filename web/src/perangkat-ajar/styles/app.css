@@ -580,10 +580,100 @@
   html[data-paper$='portrait'] .rpp-id-grid { grid-template-columns: 1fr 1fr !important; }
   html[data-paper$='portrait'] .rpp-id-row { grid-template-columns: 84px 8px minmax(0, 1fr) !important; padding: 3px 4px !important; font-size: 7.5pt !important; }
 
-  /* Hindari kartu pendek RPP tertinggal sendirian di halaman berikutnya.
-     Lampiran sengaja tidak memakai avoid karena beberapa bagiannya panjang. */
+  /* Jangan mengunci seluruh blok berbingkai RPP. Blok panjang harus dapat
+     mengalir agar sisa halaman tidak kosong hanya karena satu kartu dipindah utuh. */
   .print-rpp-document > .border {
-    break-inside: avoid;
-    page-break-inside: avoid;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  /* Tabel sintaks pembelajaran dibuat sebagai baris-grid saat cetak.
+     Tiap kegiatan menjadi aliran konten mandiri sehingga Kegiatan Inti yang
+     panjang dapat mengisi sisa halaman, bukan dipindah sebagai satu baris tabel. */
+  .rpp-learning-steps-table {
+    display: block !important;
+    width: 100% !important;
+    border-collapse: separate !important;
+  }
+
+  .rpp-learning-steps-table tbody {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .rpp-learning-steps-table tr {
+    display: grid !important;
+    grid-template-columns: 48mm minmax(0, 1fr) !important;
+    width: 100% !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    border-bottom: 1px solid #000 !important;
+  }
+
+  .rpp-learning-steps-table td {
+    display: block !important;
+    min-width: 0 !important;
+    border-bottom: 0 !important;
+  }
+
+  .rpp-learning-steps-table td:first-child {
+    border-right: 1px solid #000 !important;
+  }
+
+  /* Jaga subjudul tetap melekat pada isi setelahnya tanpa mengunci satu
+     paragraf/kartu panjang sebagai satu unit yang tidak boleh terpotong. */
+  .print-rpp-document h1,
+  .print-rpp-document h2,
+  .print-rpp-document h3,
+  .print-rpp-document h4,
+  .print-rpp-document h5,
+  .print-rpp-document h6,
+  .print-lampiran-document h1,
+  .print-lampiran-document h2,
+  .print-lampiran-document h3,
+  .print-lampiran-document h4,
+  .print-lampiran-document h5,
+  .print-lampiran-document h6,
+  .print-rpp-document p.font-bold,
+  .print-lampiran-document p.font-bold {
+    display: block !important;
+    break-after: avoid-page !important;
+    page-break-after: avoid !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Rapatkan utility jarak yang dirancang untuk layar; jarak antarbagian
+     tetap ada, tetapi tidak menghabiskan tinggi halaman cetak. */
+  .print-rpp-document,
+  .print-lampiran-document {
+    row-gap: 3mm !important;
+  }
+
+  .print-rpp-document .space-y-8 > :not([hidden]) ~ :not([hidden]),
+  .print-lampiran-document .space-y-8 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 4mm !important;
+  }
+
+  .print-rpp-document .space-y-6 > :not([hidden]) ~ :not([hidden]),
+  .print-lampiran-document .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 3mm !important;
+  }
+
+  .print-rpp-document .space-y-3 > :not([hidden]) ~ :not([hidden]),
+  .print-lampiran-document .space-y-3 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1.5mm !important;
+  }
+
+  /* Hindari aturan global li { break-inside: avoid } memindahkan daftar
+     panjang sekaligus dan menciptakan ruang kosong yang tidak perlu. */
+  .print-rpp-document li,
+  .print-lampiran-document li {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    orphans: 2;
+    widows: 2;
   }
 }

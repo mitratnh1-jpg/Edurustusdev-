@@ -975,7 +975,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <h5 className="font-bold text-xs text-neutral-900 pl-4">a. Langkah-langkah Pembelajaran</h5>
 
           <div className="border border-black overflow-hidden rpp-table-wrap bg-white text-xs ml-4">
-            <table className="w-full border-collapse">
+            <table className="w-full border-collapse rpp-learning-steps-table">
               <tbody>
                 <tr className="border-b border-black">
                   <td className="w-48 p-2.5 font-bold align-top bg-neutral-50/70 border-r border-black">
