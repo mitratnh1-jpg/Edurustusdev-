@@ -74,6 +74,52 @@ export const SectionIdentitas: React.FC<SectionIdentitasProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
+              <label className="block text-xs font-bold uppercase text-stone-800 mb-1">Subtopik</label>
+              <input
+                type="text"
+                value={data.konteksMasalah?.subtopik ?? ''}
+                onChange={(e) =>
+                  onChange('konteksMasalah', {
+                    fenomena: '',
+                    masalah: '',
+                    relevansi: '',
+                    produkBelajar: '',
+                    lingkunganPenerapan: '',
+                    ...(data.konteksMasalah ?? {}),
+                    subtopik: e.target.value,
+                  })
+                }
+                placeholder="mis. Pengaruh kondisi ban dan jalan basah terhadap jarak berhenti"
+                className="w-full px-3 py-2 text-sm border-2 border-stone-900 rounded bg-[#FAF7F2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-900 transition-all"
+                style={{ fontSize: 16 }}
+              />
+              <p className="text-[11px] text-stone-600 mt-1">Persempit topik agar materi spesifik, bukan sekadar pengertian dan jenis.</p>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase text-stone-800 mb-1">Lingkungan Penerapan</label>
+              <input
+                type="text"
+                value={data.konteksMasalah?.lingkunganPenerapan ?? ''}
+                onChange={(e) =>
+                  onChange('konteksMasalah', {
+                    fenomena: '',
+                    masalah: '',
+                    relevansi: '',
+                    produkBelajar: '',
+                    subtopik: '',
+                    ...(data.konteksMasalah ?? {}),
+                    lingkunganPenerapan: e.target.value,
+                  })
+                }
+                placeholder="mis. Bengkel sekolah, jalan raya, rumah, pasar"
+                className="w-full px-3 py-2 text-sm border-2 border-stone-900 rounded bg-[#FAF7F2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-900 transition-all"
+                style={{ fontSize: 16 }}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
               <label className="block text-xs font-bold uppercase text-stone-800 mb-1">
                 Jenjang, Kelas, Fase <span className="text-rose-600">*</span>
               </label>

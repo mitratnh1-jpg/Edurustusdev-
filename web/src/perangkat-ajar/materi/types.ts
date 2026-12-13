@@ -60,6 +60,85 @@ export interface QuizSettings {
   pantauLayarPenuh: boolean;
 }
 
+
+// ---------------------------------------------------------------------------
+// Instructional Design Studio: konteks masalah, peta konsep, kedalaman materi
+// ---------------------------------------------------------------------------
+
+/** Jenis hubungan antarkonsep pada peta konsep. */
+export type JenisRelasi = 'sebab-akibat' | 'bagian' | 'perbandingan' | 'pengembangan';
+
+/** Tujuh lapisan kedalaman materi. */
+export type LapisanId =
+  | 'konteks'
+  | 'pemantik'
+  | 'konsep'
+  | 'contoh'
+  | 'analisis'
+  | 'penerapan'
+  | 'sintesis';
+
+export interface RelasiKonsep {
+  targetId: string;
+  jenis: JenisRelasi;
+}
+
+/** Satu node peta konsep. Setiap node menjadi sumber pembentukan bagian materi dan slide. */
+export interface KonsepPembelajaran {
+  id: string;
+  judul: string;
+  deskripsi: string;
+  /** Pengetahuan yang harus dikuasai sebelum konsep ini. */
+  prasyarat: string[];
+  subKonsep: string[];
+  relasi: RelasiKonsep[];
+  /** Id tujuan pembelajaran (TujuanTerukur) yang dilayani konsep ini. */
+  tujuanIds: string[];
+  /** Bukti bahwa konsep sudah dikuasai. */
+  indikator: string[];
+  miskonsepsi: string[];
+  contoh: string[];
+  /** Penggunaan konsep dalam situasi nyata. */
+  penerapan: string;
+  /** Id slide yang mewakili konsep (diisi dari penyunting slide). */
+  slideIds: string[];
+}
+
+export interface TujuanTerukur {
+  id: string;
+  pernyataan: string;
+  /** Kata kerja operasional yang dapat diamati. */
+  tindakanTeramati: string;
+  kriteria: string[];
+  /** Bukti belajar yang harus dihasilkan murid. */
+  buktiBelajar: string;
+  asesmenIds: string[];
+}
+
+/** Konteks dan permasalahan nyata. Kolom konteks sendiri memakai konteksDekatSiswa (kompatibel dengan data lama). */
+export interface KonteksMasalah {
+  fenomena: string;
+  masalah: string;
+  relevansi: string;
+  produkBelajar: string;
+  subtopik: string;
+  lingkunganPenerapan: string;
+}
+
+export interface PetaKonsep {
+  masalahUtama: string;
+  capaianAkhir: string;
+  konsep: KonsepPembelajaran[];
+  tujuan: TujuanTerukur[];
+  /** Guru menyatakan struktur sudah diperiksa. AI tidak boleh membuat slide sebelum ini benar. */
+  disetujui: boolean;
+}
+
+export interface KedalamanMateri {
+  /** Lapisan yang dipakai. Kosong = semua lapisan. */
+  aktif: LapisanId[];
+}
+
 export interface PromptFormData {
   // 1. IDENTITAS
   mataPelajaran: string;
@@ -83,6 +162,12 @@ export interface PromptFormData {
   internet: InternetCondition;
   karakterSiswaKendala: string;
   konteksDekatSiswa: string;
+  /** Fenomena, masalah, relevansi, produk belajar (opsional; data lama tidak memilikinya). */
+  konteksMasalah?: KonteksMasalah;
+
+  // 3b. PETA KONSEP & KEDALAMAN (opsional; data lama tetap valid)
+  petaKonsep?: PetaKonsep;
+  kedalaman?: KedalamanMateri;
 
   // 4. ALUR
   alurList: AlurItem[];

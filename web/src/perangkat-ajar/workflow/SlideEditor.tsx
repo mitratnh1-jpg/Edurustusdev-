@@ -2,6 +2,8 @@ import React from 'react';
 import { ArrowDown, ArrowUp, Check, Image as ImageIcon, Plus, RotateCcw, Trash2, Video } from 'lucide-react';
 import { EFEK_DECK, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type Slide } from '../materi/utils/materiHtml';
 import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
+import { sarankanKonsep } from '../materi/utils/rancangan';
+import type { PetaKonsep } from '../materi/types';
 
 interface SlideEditorProps {
   slides: Slide[];
@@ -11,6 +13,8 @@ interface SlideEditorProps {
   onOpsi: (next: DeckOpsi) => void;
   /** True bila Identitas sekolah sudah memiliki logo (kolom logo di sini tidak perlu). */
   logoIdentitas: boolean;
+  /** Peta konsep unit ini. Bila ada konsep, tiap slide dapat dikaitkan ke satu konsep. */
+  peta?: PetaKonsep;
 }
 
 const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
@@ -34,7 +38,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta }) => {
   const set = (i: number, patch: Partial<Slide>) => onChange(slides.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -44,6 +48,14 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
     onChange(next);
   };
   const logo = gambarUrl(opsi.logo);
+  const konsep = peta?.konsep ?? [];
+  const adaKonsep = konsep.length > 0;
+  const idKonsep = new Set(konsep.map((k) => k.id));
+  const belumTerkait = slides.filter((s) => !s.conceptId || !idKonsep.has(s.conceptId)).length;
+  const sarankanSemua = () => {
+    if (!peta) return;
+    onChange(slides.map((s) => (s.conceptId && idKonsep.has(s.conceptId) ? s : { ...s, conceptId: sarankanKonsep(s, peta) ?? s.conceptId })));
+  };
 
   return (
     <div className="space-y-3">
@@ -139,6 +151,22 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         )}
       </section>
 
+      {adaKonsep && (
+        <section className="rt-card p-3 space-y-2" aria-label="Keterkaitan slide dan peta konsep">
+          <h3 className="font-semibold text-sm text-neutral-900">Keterkaitan dengan peta konsep</h3>
+          <p className="text-xs text-neutral-700">
+            {belumTerkait === 0
+              ? 'Semua slide sudah terkait konsep. Urutan slide boleh diubah, kaitan konsep tetap terjaga.'
+              : `${belumTerkait} dari ${slides.length} slide belum terkait konsep. Hubungkan, revisi, atau hapus slide yang tidak melayani tujuan.`}
+          </p>
+          {belumTerkait > 0 && (
+            <button type="button" className="rt-btn rt-btn-sm" onClick={sarankanSemua}>
+              Sarankan konsep otomatis
+            </button>
+          )}
+        </section>
+      )}
+
       <p className="text-xs text-neutral-700 leading-relaxed">
         Satu baris isi = satu kartu. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel.
         Slide sampul dibuat otomatis dari judul unit.
@@ -156,6 +184,28 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label="Turunkan"><ArrowDown className="w-4 h-4" /></button>
               <button type="button" className={icon} onClick={() => onChange(slides.filter((_, j) => j !== i))} aria-label="Hapus slide"><Trash2 className="w-4 h-4" /></button>
             </div>
+
+            {adaKonsep && (
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Konsep terkait</span>
+                <select
+                  className={inputKelas}
+                  style={{ fontSize: 16 }}
+                  value={s.conceptId && idKonsep.has(s.conceptId) ? s.conceptId : ''}
+                  onChange={(e) => set(i, { conceptId: e.target.value || undefined })}
+                >
+                  <option value="">(belum terkait konsep)</option>
+                  {konsep.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.judul || '(konsep tanpa judul)'}
+                    </option>
+                  ))}
+                </select>
+                {(!s.conceptId || !idKonsep.has(s.conceptId)) && (
+                  <span className="block text-[11px] font-bold text-amber-800">Slide ini belum terkait konsep apa pun.</span>
+                )}
+              </label>
+            )}
 
             {s.kind === 'soal' && (
               <p className="text-[11px] text-neutral-600">

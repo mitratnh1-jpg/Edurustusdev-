@@ -1,6 +1,7 @@
 import { PromptFormData, BentukSoalType, AiMediaTarget } from '../types';
 import { normalizeBentukSoal, DEFAULT_AI_MEDIA } from '../data/presets';
 import { adaJalurKirim, kirimDariQuiz } from './kirimHasil';
+import { aturanDesain, barisKonteksMasalah, barisPetaKonsep, petaDari } from './rancangan';
 
 // Deskripsi tiap bentuk soal untuk prompt
 const BENTUK_SOAL_DESKRIPSI: Record<BentukSoalType, { nama: string; detail: string }> = {
@@ -39,7 +40,7 @@ export interface GeneratorOptions {
 }
 
 const PEDAGOGI =
-  'CARA MENYUSUN MATERI (WAJIB): selalu bertahap (scaffolding) dari pengetahuan awal, ke konsep dasar, contoh yang dimodelkan, latihan terbimbing, lalu penerapan mandiri; terstruktur dengan subjudul berurutan; komprehensif sesuai tujuan pembelajaran; dan kontekstual dengan kehidupan murid serta jenjang/jurusannya. Setiap konsep disertai contoh konkret dan ilustrasi (diagram, analogi, atau studi kasus singkat). Jika materi panjang, tambah slide, jangan dipadatkan atau dipangkas.';
+  'CARA MENYUSUN MATERI (WAJIB): materi berangkat dari masalah nyata dan peta konsep, bukan dari daftar definisi. Susun bertahap (scaffolding): pengetahuan awal, konsep dasar, contoh yang dimodelkan, latihan terbimbing, lalu penerapan mandiri. Terstruktur dengan subjudul berurutan; komprehensif sesuai tujuan pembelajaran; kontekstual dengan kehidupan murid serta jenjang/jurusannya; spesifik (hindari materi generik yang berhenti pada pengertian, fungsi, dan jenis). Setiap konsep disertai contoh konkret dan ilustrasi (diagram, analogi, atau studi kasus singkat), dan setiap bagian terhubung ke tujuan dan indikator. Jika materi panjang, tambah slide, jangan dipadatkan atau dipangkas.';
 
 export function generatePromptInduk(
   data: PromptFormData,
@@ -102,6 +103,12 @@ export function generatePromptInduk(
   lines.push(`- Internet: ${data.internet || (cleanUnusedLines ? '' : '[stabil / terbatas / offline]')}`);
   lines.push(`- Karakter murid & kendala: ${data.karakterSiswaKendala || (cleanUnusedLines ? '' : '[ISI]')}`);
   lines.push(`- Konteks yang dekat dengan murid: ${data.konteksDekatSiswa || (cleanUnusedLines ? '' : '[mis. dunia kerja jurusan, lingkungan sekolah]')}`);
+  lines.push('');
+
+  // 3b-3c. KONTEKS MASALAH, PETA KONSEP, KEDALAMAN
+  barisKonteksMasalah(data, cleanUnusedLines).forEach((l) => lines.push(l));
+  lines.push('');
+  barisPetaKonsep(data, cleanUnusedLines).forEach((l) => lines.push(l));
   lines.push('');
 
   // 4. ALUR (urutkan, hapus yang tidak perlu)
@@ -352,6 +359,7 @@ export function generatePromptInduk(
     lines.push('9. Jika isian kosong atau ambigu, pakai asumsi wajar dan tulis di akhir. Tanya maksimal 3 hal, hanya jika benar-benar menghambat.');
     lines.push('10. Inklusif dan aman: hindari stereotip dan data pribadi murid di slide.');
     lines.push('    Ikon dan emoji: DILARANG memakai ikon sparkles (✨ ⭐ 🌟 💫 dan sejenisnya) dan jangan menambah ikon atau emoji yang tidak perlu. Pakai hanya bila benar-benar membantu pemahaman, dan seperlunya. Ikon sparkles tidak boleh muncul di judul, tombol, kartu, maupun teks slide; tanda baca dan teks cukup untuk penekanan. Jika pilihan Emoji/ikon di Bagian A bernilai tidak, jangan pakai ikon atau emoji sama sekali.');
+    aturanDesain(data).forEach((l) => lines.push(l));
     if (mediaAiAktif) {
       lines.push('11. Pencarian media (berlaku jika A.6 / A.8 meminta AI mencari gambar atau video):');
       lines.push('   a. Cari memakai fitur pencarian web bila tersedia. Pilih media yang benar-benar relevan dengan topik dan jenjang di A.1; kualitas dan ketepatan lebih penting daripada jumlah.');
@@ -390,6 +398,7 @@ export function generatePromptInduk(
     lines.push('    Pengganti yang disarankan: if bersarang untuk &&; function biasa untuk =>; Math.min, Math.max, atau Math.sign(selisih) untuk perbandingan besar-kecil; batas loop dengan !== atau forEach; selector CSS memakai class, bukan >.');
     lines.push('  * Font lewat satu tag link Google Fonts tanpa tanda &.');
     lines.push('  * Data di blok script terpisah (window.NQ_ST untuk data slide dan teks, window.NQ_QB untuk bank soal), mesin kuis di blok script terakhir, inisialisasi saat event load.');
+    lines.push('  * Setiap slide Materi di window.NQ_ST dan setiap soal di window.NQ_QB membawa properti conceptId (teks ASCII biasa, sama dengan id konsep di A.3c). Properti ini hanya data: jangan ditampilkan sebagai kode kepada murid, cukup tampilkan judul konsep sebagai label kecil bila membantu.');
     lines.push('  * Jika terdapat gambar, ubah ke ukuran /s800/ pada URL gambar Blogger, dan gambar soal berikutnya di-preload.');
     if (mediaAiAktif) {
       lines.push('  * Contoh markup di aturan B.11 (iframe, figure, img, onerror) hanya menunjukkan struktur. Implementasinya tetap lewat createElement dan properti, mis. img.onerror = function.');
@@ -464,7 +473,14 @@ export function generatePromptInduk(
     lines.push('');
 
     lines.push('══ BAGIAN D. PROSES & FORMAT JAWABAN ══');
-    lines.push(`Tahap 1: Tulis asumsi (maks 5 baris), lalu peta slide dalam tabel: No | Judul | Tujuan | Aktivitas | Durasi | Bukti belajar. Slide isi hanya empat bagian: Tujuan Pembelajaran, Apersepsi dan Pemantik, Materi, Quiz/Soal (aturan B.${nomorWajibB}).`);
+    const petaD = petaDari(data);
+    const petaSiapDipakai = petaD.disetujui && petaD.konsep.length > 0;
+    lines.push(
+      petaSiapDipakai
+        ? 'Tahap 0 (peta konsep, sudah disetujui guru): ringkas peta di A.3c dalam satu tabel (id | konsep | prasyarat | hubungan | indikator | miskonsepsi), periksa kelengkapannya terhadap delapan hal di aturan B.PETA f, lalu langsung lanjut ke Tahap 1.'
+        : 'Tahap 0 (peta konsep, WAJIB dan berhenti di sini): susun atau lengkapi peta konsep dari A.1-A.3c (masalah utama, capaian akhir, tujuan terukur, konsep dengan id, subkonsep, prasyarat, hubungan, miskonsepsi, contoh, penerapan, indikator) dalam tabel, tambahkan hasil pemeriksaan delapan hal di aturan B.PETA f beserta rekomendasi perbaikan, lalu BERHENTI dan tanya: setujui atau revisi peta? Jangan membuat slide sebelum guru menyetujui.'
+    );
+    lines.push(`Tahap 1: Tulis asumsi (maks 5 baris), lalu peta slide dalam tabel: No | Judul | conceptId | Tujuan | Aktivitas | Durasi | Bukti belajar. Setiap baris slide Materi dan soal wajib punya conceptId. Slide isi hanya empat bagian: Tujuan Pembelajaran, Apersepsi dan Pemantik, Materi, Quiz/Soal (aturan B.${nomorWajibB}).`);
     lines.push('Jika mode "rancangan dulu", berhenti di sini dan tanya: lanjut atau revisi?');
     lines.push('Tahap 2: Hasilkan keluaran sesuai A.7.');
     if (isCActive) {
@@ -474,6 +490,7 @@ export function generatePromptInduk(
     if (mediaAiAktif) {
       lines.push('Tambahan Tahap 3: daftar media gambar/video yang disematkan (judul, jenis, sumber/kanal, tautan, lisensi, dipakai di slide/soal mana) sesuai aturan B.11.');
     }
+    lines.push('Tahap 3 tambahan: ringkasan pemeriksaan kualitas (delapan hal pada aturan B.PETA f, masing-masing lulus atau perlu perbaikan, disertai saran), dan tabel keterkaitan conceptId | slide | soal | indikator, serta daftar fakta, rumus, prosedur, dan sumber yang bertanda [VERIFIKASI].');
     lines.push('Tanpa basa-basi.');
   }
 

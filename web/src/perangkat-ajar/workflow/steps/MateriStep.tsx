@@ -5,6 +5,8 @@ import { generatePromptInduk } from '../../materi/utils/promptGenerator';
 import { PresetSelector } from '../../materi/components/PresetSelector';
 import { SectionIdentitas } from '../../materi/components/SectionIdentitas';
 import { SectionKelasAlur } from '../../materi/components/SectionKelasAlur';
+import { SectionPetaKonsep } from '../../materi/components/SectionPetaKonsep';
+import { petaDari, sinkronSlideIds, validasiRancangan } from '../../materi/utils/rancangan';
 import { SectionAktivitas } from '../../materi/components/SectionAktivitas';
 import { SectionAsesmenOutput } from '../../materi/components/SectionAsesmenOutput';
 import { SectionVisualCatatan } from '../../materi/components/SectionVisualCatatan';
@@ -88,6 +90,7 @@ const Lipat: React.FC<{ judul: string; ket: string; children: React.ReactNode }>
 const SUB_LANGKAH = [
   { judul: 'Identitas & Tujuan', bagian: 'Bagian 1–2' },
   { judul: 'Kelas & Alur', bagian: 'Bagian 3–4' },
+  { judul: 'Peta Konsep', bagian: 'Rancangan & validasi' },
   { judul: 'Aktivitas & Media', bagian: 'Bagian 5' },
   { judul: 'Asesmen & Keluaran', bagian: 'Bagian 6–7' },
   { judul: 'Gaya & Catatan', bagian: 'Bagian 8–9' },
@@ -200,11 +203,25 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     () => (activeUnit ? slideTersimpanValid(slideEdit[activeUnit.key]) ?? buildSlides(activeUnit) : []),
     [activeUnit, slideEdit]
   );
+  // Peta konsep unit aktif: dasar keterkaitan slide, label konsep di HTML, dan validasi kualitas
+  const petaAktif = useMemo(() => (materiForm ? petaDari(materiForm) : undefined), [materiForm]);
+  const judulKonsep = useMemo(() => {
+    const out: Record<string, string> = {};
+    petaAktif?.konsep.forEach((k) => {
+      if (k.judul.trim()) out[k.id] = k.judul.trim();
+    });
+    return out;
+  }, [petaAktif]);
+  const mutuRancangan = useMemo(
+    () => (materiForm && petaAktif && petaAktif.konsep.length > 0 ? validasiRancangan(materiForm, slidesAktif) : null),
+    [materiForm, petaAktif, slidesAktif]
+  );
+
   // Jalur kumpul nilai (WhatsApp grup/guru, email) dari pengaturan kuis; berlaku untuk semua unit
   const kirim = useMemo(() => kirimDariQuiz(materiForm?.quizSettings, ws.identity.namaGuru), [materiForm?.quizSettings, ws.identity.namaGuru]);
   const htmlUnit = useMemo(
-    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim, deckOpsi) : ''),
-    [activeUnit, ws.identity, slidesAktif, kirim, deckOpsi]
+    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep) : ''),
+    [activeUnit, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep]
   );
 
   if (!activeUnit || !materiForm) {
@@ -256,9 +273,19 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
   const namaBerkas = (activeUnit.judul || 'materi').replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40);
 
+  /** Peta id konsep ke judul untuk unit mana pun, diambil dari isian tersimpan unit itu. */
+  const judulKonsepUnit = (u: WorkflowUnit): Record<string, string> => {
+    if (u.key === activeUnit.key) return judulKonsep;
+    const out: Record<string, string> = {};
+    petaDari({ petaKonsep: ws.materi.units[u.key]?.form?.petaKonsep }).konsep.forEach((k) => {
+      if (k.judul.trim()) out[k.id] = k.judul.trim();
+    });
+    return out;
+  };
+
   const skripSemuaUnit = () =>
     buildMateriAppsScript(
-      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u), kirim, deckOpsi) }))
+      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u), kirim, deckOpsi, judulKonsepUnit(u)) }))
     );
 
   const handleCopyPrompt = async () => {
@@ -348,6 +375,18 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               Isi HTML materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, dan quiz/soal ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
               {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal). Isi kolom Apersepsi dan Pemantik, Materi Lampiran, dan Soal Latihan di Excel, atau sunting di Langkah 2.
             </p>
+            {mutuRancangan ? (
+              <p className="text-[11px] text-neutral-700 border border-[#e5e0da] rounded-lg px-2.5 py-2 bg-[#fcfbfa]">
+                <b>Kualitas rancangan: {mutuRancangan.skor}/100.</b>{' '}
+                {mutuRancangan.rekomendasi.length > 0
+                  ? `${mutuRancangan.rekomendasi.length} saran perbaikan tersedia. Buka Manual, langkah Peta Konsep, untuk melihat rinciannya.`
+                  : 'Semua indikator terpenuhi.'}
+              </p>
+            ) : (
+              <p className="text-[11px] text-neutral-600">
+                Untuk materi yang lebih spesifik dan terukur, susun peta konsep di jalur Manual (langkah Peta Konsep). Slide lalu dapat dikaitkan ke tiap konsep lewat Atur slide.
+              </p>
+            )}
             {lihat && <HtmlPreview html={htmlUnit} title="Pratinjau materi" />}
           </div>
         </section>
@@ -416,7 +455,14 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
       >
         <SlideEditor
           slides={slidesAktif}
-          onChange={(next) => simpanSlide(activeUnit.key, next)}
+          peta={petaAktif}
+          onChange={(next) => {
+            simpanSlide(activeUnit.key, next);
+            if (petaAktif && petaAktif.konsep.length > 0) {
+              const sinkron = sinkronSlideIds(petaAktif, next);
+              if (sinkron !== petaAktif) ws.updateMateriForm({ petaKonsep: sinkron });
+            }
+          }}
           onReset={() => simpanSlide(activeUnit.key, null)}
           opsi={deckOpsi}
           onOpsi={simpanDeckOpsi}
@@ -476,9 +522,10 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </>
           )}
           {sub === 1 && <SectionKelasAlur data={materiForm} onChange={handleFieldChange} />}
-          {sub === 2 && <SectionAktivitas data={materiForm} onChange={handleFieldChange} />}
-          {sub === 3 && <SectionAsesmenOutput data={materiForm} onChange={handleFieldChange} />}
-          {sub === 4 && <SectionVisualCatatan data={materiForm} onChange={handleFieldChange} />}
+          {sub === 2 && <SectionPetaKonsep data={materiForm} onChange={handleFieldChange} slides={slidesAktif} />}
+          {sub === 3 && <SectionAktivitas data={materiForm} onChange={handleFieldChange} />}
+          {sub === 4 && <SectionAsesmenOutput data={materiForm} onChange={handleFieldChange} />}
+          {sub === 5 && <SectionVisualCatatan data={materiForm} onChange={handleFieldChange} />}
 
           {sub === terakhir - 1 && (
             <>

@@ -252,17 +252,73 @@ export const SectionKelasAlur: React.FC<SectionKelasAlurProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase text-stone-800 mb-1">
-                Konteks yang Dekat dengan Murid
-              </label>
-              <textarea
-                rows={2}
-                value={data.konteksDekatSiswa}
-                onChange={(e) => onChange('konteksDekatSiswa', e.target.value)}
-                placeholder="mis. Dunia kerja kejuruan bengkel/IT, kebiasaan belanja online, isu sampah kantin sekolah"
-                className="w-full px-3 py-2 text-sm border-2 border-stone-900 rounded bg-[#FAF7F2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-900 transition-all"
-              />
+            <div className="md:col-span-2 border-2 border-dashed border-stone-400 rounded-lg p-3 space-y-3 bg-[#FCFBFA]">
+              <div>
+                <p className="text-xs font-bold uppercase text-stone-800">Konteks dan Permasalahan Nyata</p>
+                <p className="text-[11px] text-stone-600">
+                  Dipisah menjadi lima isian agar AI mendapat arah pengembangan materi, bukan hanya kata kunci konteks.
+                </p>
+              </div>
+              {[
+                {
+                  kunci: 'konteks' as const,
+                  nama: 'Konteks',
+                  tanya: 'Di mana dan dalam situasi apa pembelajaran diterapkan?',
+                  contoh: 'mis. Bengkel sepeda motor sekolah saat musim hujan',
+                },
+                {
+                  kunci: 'fenomena' as const,
+                  nama: 'Fenomena',
+                  tanya: 'Apa yang diamati murid?',
+                  contoh: 'mis. Sepeda motor butuh jarak lebih panjang untuk berhenti di jalan basah',
+                },
+                {
+                  kunci: 'masalah' as const,
+                  nama: 'Masalah',
+                  tanya: 'Apa yang perlu diselesaikan?',
+                  contoh: 'mis. Menentukan penyebab dan langkah pemeriksaan yang aman',
+                },
+                {
+                  kunci: 'relevansi' as const,
+                  nama: 'Relevansi',
+                  tanya: 'Mengapa murid perlu mempelajarinya?',
+                  contoh: 'mis. Keselamatan berkendara dan kompetensi teknisi',
+                },
+                {
+                  kunci: 'produkBelajar' as const,
+                  nama: 'Produk belajar',
+                  tanya: 'Apa yang harus dihasilkan murid?',
+                  contoh: 'mis. Diagram analisis penyebab, lembar pemeriksaan, rekomendasi tindakan',
+                },
+              ].map((f) => {
+                const km = data.konteksMasalah ?? {
+                  fenomena: '',
+                  masalah: '',
+                  relevansi: '',
+                  produkBelajar: '',
+                  subtopik: '',
+                  lingkunganPenerapan: '',
+                };
+                const nilai = f.kunci === 'konteks' ? data.konteksDekatSiswa : km[f.kunci];
+                return (
+                  <div key={f.kunci}>
+                    <label className="block text-xs font-bold uppercase text-stone-800 mb-0.5">{f.nama}</label>
+                    <p className="text-[11px] text-stone-600 mb-1">{f.tanya}</p>
+                    <textarea
+                      rows={2}
+                      value={nilai}
+                      onChange={(e) =>
+                        f.kunci === 'konteks'
+                          ? onChange('konteksDekatSiswa', e.target.value)
+                          : onChange('konteksMasalah', { ...km, [f.kunci]: e.target.value })
+                      }
+                      placeholder={f.contoh}
+                      className="w-full px-3 py-2 text-sm border-2 border-stone-900 rounded bg-[#FAF7F2] focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-900 transition-all"
+                      style={{ fontSize: 16 }}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

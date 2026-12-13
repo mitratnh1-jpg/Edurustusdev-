@@ -33,6 +33,8 @@ export interface Slide {
   gambar?: string;
   /** Tautan video (YouTube, Google Drive, Vimeo, atau tautan biasa). */
   video?: string;
+  /** Id konsep pada peta konsep yang diwakili slide ini. Kosong pada data lama atau slide yang belum dikaitkan. */
+  conceptId?: string;
 }
 
 /** Gaya tampilan deck: 'saat-ini' (asli), 'minimalis' (modern minimalis), 'persegi' (persegi modern ala WordPress). */
@@ -598,12 +600,16 @@ function slideKirim(kirim: KirimOpsi): string {
   );
 }
 
+const CSS_KONSEP = '#ax .kn{margin:0 0 8px;font-size:12px;font-weight:700;opacity:.75;letter-spacing:.02em}';
+
 export function buildMateriHtml(
   unit: WorkflowUnit,
   identity: SchoolIdentity,
   slides?: Slide[],
   kirim: KirimOpsi = KIRIM_KOSONG,
-  opsi: DeckOpsi = DECK_AWAL
+  opsi: DeckOpsi = DECK_AWAL,
+  /** Peta id konsep ke judul konsep. Bila diisi, slide yang terkait konsep menampilkan label konsep kecil. */
+  konsep: Record<string, string> = {}
 ): string {
   const daftar = slides ?? buildSlides(unit);
   const kelas = [identity.kelas && `Kelas ${identity.kelas}`, identity.fase && `Fase ${identity.fase}`].filter(Boolean).join(' · ');
@@ -623,7 +629,12 @@ export function buildMateriHtml(
     `<button id="axgo" type="button">Mulai layar penuh</button><p class="ms" id="axgm" role="alert"></p></div></section>`;
 
   const isi = daftar
-    .map((s, i) => `<section class="s"><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${mediaSlide(s)}${isiSlide(s)}</section>`)
+    .map((s, i) => {
+      const namaKonsep = s.conceptId && Object.prototype.hasOwnProperty.call(konsep, s.conceptId) ? konsep[s.conceptId] : '';
+      const label = namaKonsep ? `<p class="kn">Konsep: ${esc(namaKonsep)}</p>` : '';
+      const atribut = namaKonsep && s.conceptId ? ` data-concept="${esc(s.conceptId)}"` : '';
+      return `<section class="s"${atribut}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${label}${mediaSlide(s)}${isiSlide(s)}</section>`;
+    })
     .join('');
 
   const akhir = adaSoal(daftar) ? slideKirim(kirim) : '';
@@ -641,6 +652,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
   );
 }
