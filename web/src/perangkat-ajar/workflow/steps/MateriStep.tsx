@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, Eye, FileCode2, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, Eye, FileCode2, Layers, RotateCcw, Sparkles } from 'lucide-react';
 import type { PromptFormData } from '../../materi/types';
 import { generatePromptInduk } from '../../materi/utils/promptGenerator';
 import { PresetSelector } from '../../materi/components/PresetSelector';
@@ -14,7 +14,8 @@ import { LinkPanel } from '../LinkPanel';
 import { BloggerGuide } from '../BloggerGuide';
 import { BloggerRender } from '../BloggerRender';
 import { FloatingSheet } from '../FloatingSheet';
-import { buildMateriHtml } from '../../materi/utils/materiHtml';
+import { buildMateriHtml, buildSlides, type Slide } from '../../materi/utils/materiHtml';
+import { SlideEditor } from '../SlideEditor';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../../materi/utils/appsScript';
 import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
@@ -155,9 +156,36 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     [materiForm, includeSectionsBCD, cleanUnusedLines]
   );
 
+  // Slide yang disunting guru, per unit (tersimpan di peramban). Tanpa suntingan = slide otomatis dari Excel.
+  const [slideEdit, setSlideEdit] = useState<Record<string, Slide[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {};
+    } catch {
+      return {};
+    }
+  });
+  const [slideOpen, setSlideOpen] = useState(false);
+  const simpanSlide = (key: string, next: Slide[] | null) =>
+    setSlideEdit((prev) => {
+      const out = { ...prev };
+      if (next) out[key] = next;
+      else delete out[key];
+      try {
+        localStorage.setItem('rt_slides_v1', JSON.stringify(out));
+      } catch {
+        /* penyimpanan penuh/diblokir: suntingan tetap berlaku selama halaman terbuka */
+      }
+      return out;
+    });
+
+  const slidesOf = (u: WorkflowUnit): Slide[] => slideEdit[u.key] ?? buildSlides(u);
+  const slidesAktif = useMemo(
+    () => (activeUnit ? slideEdit[activeUnit.key] ?? buildSlides(activeUnit) : []),
+    [activeUnit, slideEdit]
+  );
   const htmlUnit = useMemo(
-    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity) : ''),
-    [activeUnit, ws.identity]
+    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif) : ''),
+    [activeUnit, ws.identity, slidesAktif]
   );
 
   if (!activeUnit || !materiForm) {
@@ -211,7 +239,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
   const skripSemuaUnit = () =>
     buildMateriAppsScript(
-      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity) }))
+      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u)) }))
     );
 
   const urlScript = normalizeScriptUrl(scriptUrl);
@@ -236,7 +264,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     <div className="flex-1 flex flex-col">
       <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full space-y-4">
         <StepHero langkah="Langkah 3 dari 4 · Materi (opsional)" judul="HTML materi siap salin untuk setiap unit">
-          Setelah Excel diunggah, HTML materi tiap unit sudah tersedia. Salin, tempel di Blogger, lalu hubungkan
+          Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Sesuaikan slide bila perlu, salin ke Blogger, lalu hubungkan
           tautannya ke RPP. Ingin merancang sendiri dengan AI? Gunakan opsi manual di bawah.
         </StepHero>
 
@@ -265,7 +293,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </div>
           </div>
           <div className="p-4 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 className="rt-btn rt-btn-primary justify-center"
@@ -286,12 +314,17 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 <Eye className="w-4 h-4" />
                 {lihat ? 'Tutup pratinjau' : 'Pratinjau'}
               </button>
+              <button type="button" className="rt-btn justify-center" onClick={() => setSlideOpen(true)}>
+                <Layers className="w-4 h-4" />
+                Atur slide
+              </button>
             </div>
             {lihat && (
               <iframe
                 title="Pratinjau materi"
                 srcDoc={htmlUnit}
-                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+                allowFullScreen
                 className="w-full h-[60vh] border border-[#e5e0da] rounded-lg bg-white"
               />
             )}
@@ -368,6 +401,27 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         nextLabel="Lanjut ke Preview & Cetak"
         onNext={() => ws.goToStep('cetak')}
       />
+
+      {/* Lembar mengambang: atur slide manual */}
+      <FloatingSheet
+        open={slideOpen}
+        onClose={() => setSlideOpen(false)}
+        title="Atur slide materi"
+        subtitle={`Unit ${activeUnit.nomor}: ${activeUnit.judul} · ${slidesAktif.length + 1} slide`}
+        footer={
+          <div className="flex justify-end">
+            <button type="button" className="rt-btn rt-btn-primary" onClick={() => setSlideOpen(false)}>
+              Selesai
+            </button>
+          </div>
+        }
+      >
+        <SlideEditor
+          slides={slidesAktif}
+          onChange={(next) => simpanSlide(activeUnit.key, next)}
+          onReset={() => simpanSlide(activeUnit.key, null)}
+        />
+      </FloatingSheet>
 
       {/* Lembar mengambang: formulir AI manual */}
       <FloatingSheet
