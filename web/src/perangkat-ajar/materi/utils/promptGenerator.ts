@@ -113,6 +113,13 @@ export function generatePromptInduk(
 
   // 3b-3c. KONTEKS MASALAH, PETA KONSEP, KEDALAMAN
   barisKonteksMasalah(data, cleanUnusedLines).forEach((l) => lines.push(l));
+  lines.push('*ATURAN CONTEXT ENGINE — RELEVANSI KONTEKS*');
+  lines.push(`- Sesuaikan contoh, istilah, kompleksitas bahasa, aktivitas, dan produk belajar dengan profil jenjang: ${data.jenjangKelasFase || 'jenjang yang tercantum pada identitas'}.`);
+  lines.push(`- Pertimbangkan mata pelajaran/topik "${data.mataPelajaran || ''} — ${data.topikMateri || ''}", jurusan/kelompok "${data.sekolahJurusanKelompok || 'tidak ditentukan'}", dan lingkungan murid "${data.konteksDekatSiswa || data.konteksMasalah?.lingkunganPenerapan || 'belum ditentukan'}".`);
+  lines.push('- Jangan mengarang kondisi lokal, fasilitas sekolah, data statistik, standar industri, atau spesifikasi teknis. Jika informasi tidak tersedia, tandai sebagai asumsi atau minta verifikasi guru.');
+  lines.push('- Konteks harus menjadi alasan mempelajari konsep dan memengaruhi aktivitas serta asesmen; jangan hanya menjadi ilustrasi pembuka yang tidak digunakan lagi.');
+  lines.push('- Berikan alternatif konteks yang realistis dan inklusif. Guru berhak memilih, mengubah, atau menolak rekomendasi.');
+  lines.push('');
   lines.push('- Aturan koherensi: kaitkan setiap aktivitas dengan minimal satu tujuan/konsep dan bukti belajar; jangan menambahkan aktivitas yang tidak membantu masalah atau produk belajar.');
   lines.push('');
   barisPetaKonsep(data, cleanUnusedLines).forEach((l) => lines.push(l));
@@ -207,6 +214,12 @@ export function generatePromptInduk(
   }
   lines.push('');
 
+  lines.push('*ATURAN PEDAGOGICAL ALIGNMENT ENGINE*');
+  lines.push('- Setiap tujuan pembelajaran harus memiliki bukti belajar yang dapat diamati dan cara asesmen yang benar-benar mengukur tujuan tersebut.');
+  lines.push('- Setiap aktivitas harus memiliki alasan pedagogis: tujuan yang dilayani, konsep yang dipelajari, bukti yang dihasilkan, serta cara guru memberi umpan balik.');
+  lines.push('- Jangan menambahkan aktivitas atau asesmen hanya untuk memenuhi jumlah. Pilih metode sesuai tujuan, kesiapan murid, waktu, perangkat, dan kondisi internet.');
+  lines.push('- Jika ada tujuan yang belum terukur atau belum memiliki asesmen, tampilkan sebagai celah yang perlu ditinjau guru; jangan menyatakan rancangan sudah selaras.');
+  lines.push('');
   lines.push('*5b. PEMETAAN AKTIVITAS → TUJUAN → KONSEP → BUKTI → ASESMEN*');
   const petaAktivitas = data.pemetaanAktivitas || [];
   const tujuanById = new Map((data.petaKonsep?.tujuan || []).map((item) => [item.id, item.pernyataan || item.id]));

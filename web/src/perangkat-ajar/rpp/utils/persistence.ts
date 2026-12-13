@@ -12,9 +12,9 @@
 const STORAGE_NS = 'rpp-generator';
 const STORAGE_VERSION = 1;
 
-export type StorageKey = 'identity' | 'rows' | 'perangkat' | 'modul' | 'ui' | 'materi' | 'slides' | 'deck' | 'wave3';
+export type StorageKey = 'identity' | 'rows' | 'perangkat' | 'modul' | 'ui' | 'materi' | 'slides' | 'deck' | 'wave3' | 'materi-mode';
 
-const ALL_KEYS: StorageKey[] = ['identity', 'rows', 'perangkat', 'modul', 'ui', 'materi', 'slides', 'deck', 'wave3'];
+const ALL_KEYS: StorageKey[] = ['identity', 'rows', 'perangkat', 'modul', 'ui', 'materi', 'slides', 'deck', 'wave3', 'materi-mode'];
 
 interface Envelope<T> {
   v: number;

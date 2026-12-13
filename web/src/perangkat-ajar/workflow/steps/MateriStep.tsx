@@ -21,6 +21,7 @@ import { HtmlPreview } from '../HtmlPreview';
 import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
 import { Wave3Tools } from '../../materi/components/Wave3Tools';
+import { ContextAlignmentPanel } from '../../materi/components/ContextAlignmentPanel';
 import { buildMateriAppsScript } from '../../materi/utils/appsScript';
 import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
@@ -146,6 +147,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   // Lembar AI mengambang (opsi manual)
   const [aiOpen, setAiOpen] = useState(false);
   const [sub, setSub] = useState(0);
+  const [modeStudio, setModeStudio] = useState<'cepat' | 'mendalam'>(() => loadStored<'cepat' | 'mendalam'>('materi-mode') || 'cepat');
   const sheetTop = useRef<HTMLDivElement>(null);
   const terakhir = SUB_LANGKAH.length - 1;
 
@@ -246,6 +248,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
       </main>
     );
   }
+
+  const ubahModeStudio = (mode: 'cepat' | 'mendalam') => { setModeStudio(mode); saveStored('materi-mode', mode); };
 
   const handleFieldChange = <K extends keyof PromptFormData>(field: K, value: PromptFormData[K]) => {
     ws.updateMateriForm({ [field]: value } as Partial<PromptFormData>);
@@ -521,6 +525,45 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         }
       >
         <div ref={sheetTop} className="scroll-mt-2 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-stone-900 bg-[#FAF7F2] p-3">
+            <div>
+              <p className="text-sm font-black text-stone-900">Cara merancang materi</p>
+              <p className="text-xs text-stone-600">Pilihan ini hanya mengubah tampilan kerja, bukan menghapus data.</p>
+            </div>
+            <div className="flex gap-2" role="group" aria-label="Mode perancangan">
+              <button type="button" onClick={() => ubahModeStudio('cepat')} aria-pressed={modeStudio === 'cepat'}
+                className={`rounded-lg border-2 border-stone-900 px-3 py-2 text-xs font-bold ${modeStudio === 'cepat' ? 'bg-[#FEF08A] shadow-[2px_2px_0px_#000]' : 'bg-white'}`}>Mode Cepat</button>
+              <button type="button" onClick={() => ubahModeStudio('mendalam')} aria-pressed={modeStudio === 'mendalam'}
+                className={`rounded-lg border-2 border-stone-900 px-3 py-2 text-xs font-bold ${modeStudio === 'mendalam' ? 'bg-[#FEF08A] shadow-[2px_2px_0px_#000]' : 'bg-white'}`}>Mode Mendalam</button>
+            </div>
+          </div>
+
+          {modeStudio === 'cepat' ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-stone-300 bg-white p-3">
+                <p className="text-xs text-stone-600">Mulai dari data inti. Isian ATP/Excel tetap menjadi dasar dan dapat disempurnakan kapan saja.</p>
+              </div>
+              <PresetSelector currentData={materiForm} onSelect={ws.applyMateriPreset} />
+              <SectionIdentitas data={materiForm} onChange={handleFieldChange} />
+              <ContextAlignmentPanel data={materiForm} onChange={handleFieldChange} />
+              <PromptPreviewPanel
+                embedded
+                promptText={generatedPrompt}
+                onCopy={handleCopyPrompt}
+                copied={copied}
+                onDownload={handleDownloadPrompt}
+                includeSectionsBCD={includeSectionsBCD}
+                onToggleBCD={setIncludeSectionsBCD}
+                cleanUnusedLines={cleanUnusedLines}
+                onToggleCleanLines={setCleanUnusedLines}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="rt-btn rt-btn-primary" onClick={() => ubahModeStudio('mendalam')}>Atur lebih detail <ArrowRight className="w-4 h-4" /></button>
+                <button type="button" className="rt-btn" onClick={() => setAiOpen(false)}>Selesai</button>
+              </div>
+            </div>
+          ) : (
+          <>
           <SubStepper aktif={sub} onPilih={goSub} />
 
           {sub === 0 && (
@@ -529,7 +572,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               <SectionIdentitas data={materiForm} onChange={handleFieldChange} />
             </>
           )}
-          {sub === 1 && <SectionKelasAlur data={materiForm} onChange={handleFieldChange} />}
+          {sub === 1 && <><SectionKelasAlur data={materiForm} onChange={handleFieldChange} /><ContextAlignmentPanel data={materiForm} onChange={handleFieldChange} /></>}
           {sub === 2 && <SectionPetaKonsep data={materiForm} onChange={handleFieldChange} slides={slidesAktif} />}
           {sub === 3 && <SectionAktivitas data={materiForm} onChange={handleFieldChange} />}
           {sub === 4 && <SectionAsesmenOutput data={materiForm} onChange={handleFieldChange} />}
@@ -559,6 +602,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           )}
 
           {sub === terakhir && <BloggerRender />}
+          </>
+          )}
         </div>
       </FloatingSheet>
     </div>

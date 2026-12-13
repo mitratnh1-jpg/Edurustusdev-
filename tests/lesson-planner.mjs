@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -141,5 +141,16 @@ const enrichment = L.buatRencanaTindakLanjut({ ...data, petaKonsep: peta }, { [t
 ok(enrichment[0].action.includes('Pengayaan'), 'ketuntasan tinggi menghasilkan pengayaan');
 const slideIssues = L.periksaSlide([{ id: 's1', judul: '', isi: '' }, { id: 's2', judul: 'Teks panjang', isi: 'x'.repeat(1500), gambar: 'https://example.org/image.png' }]);
 ok(slideIssues.some(x => x.severity === 'error') && slideIssues.some(x => x.severity === 'warning') && slideIssues.some(x => x.message.includes('alternatif')), 'inspektor slide mendeteksi konten kosong, teks panjang, dan alt gambar yang hilang');
+
+
+// Gelombang 4: rekomendasi konteks lintas jenjang dan pemeriksaan alignment.
+const contextSmk = L.rekomendasiKonteks({ ...L.BLANK_FORM_DATA, topikMateri: 'Sistem pengereman', jenjangKelasFase: 'XI SMK', sekolahJurusanKelompok: 'Teknik Otomotif', konteksDekatSiswa: 'Bengkel sekolah' });
+ok(contextSmk[0].title === 'Kasus pekerjaan nyata' && contextSmk[0].environment === 'Bengkel sekolah', 'Context Engine mengadaptasi rekomendasi ke konteks SMK');
+const contextSd = L.rekomendasiKonteks({ ...L.BLANK_FORM_DATA, topikMateri: 'Energi', jenjangKelasFase: 'IV SD' });
+ok(contextSd[0].title === 'Pengalaman sehari-hari', 'Context Engine menggunakan pengalaman konkret untuk SD');
+const alignmentEmpty = L.auditAlignment(L.BLANK_FORM_DATA);
+ok(alignmentEmpty.some(x => x.includes('Tujuan pembelajaran')) && alignmentEmpty.some(x => x.includes('Aktivitas')), 'alignment mendeteksi tujuan dan aktivitas yang belum tersedia');
+const alignmentReady = L.auditAlignment({ ...L.BLANK_FORM_DATA, cpTpAtp: 'Murid mampu menjelaskan konsep', konteksDekatSiswa: 'Rumah', aktivitasTerpilih: ['diskusi'] });
+ok(!alignmentReady.some(x => x.includes('Tujuan pembelajaran belum')), 'alignment tidak menandai tujuan yang sudah diisi sebagai kosong');
 
 process.exit(fail ? 1 : 0);
