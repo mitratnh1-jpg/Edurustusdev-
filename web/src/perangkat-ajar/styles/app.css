@@ -484,3 +484,9 @@
     font-size: 7pt !important;
   }
 }
+
+/* Baris "label : isi" pada dokumen RPP disusun ke bawah: label di atas, isi di bawahnya (seragam dan hemat ruang). */
+.rpp-kv { display: block; }
+.rpp-kv > :nth-child(1) { display: block; }
+.rpp-kv > :nth-child(2) { display: none; }
+.rpp-kv > :nth-child(3) { display: block; padding-left: 0; margin-top: 1px; }

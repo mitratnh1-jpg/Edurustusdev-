@@ -12,6 +12,7 @@ import { barisSoal, parseSoalBaris } from './soalLatihan';
 import { adaJalurKirim, KIRIM_KOSONG, type KirimOpsi } from './kirimHasil';
 import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from './apersepsiMateri';
 import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
+import { gambarUrl, videoEmbed } from './mediaLink';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
 export type Bagian = 'tujuan' | 'apersepsi' | 'materi' | 'soal';
@@ -26,6 +27,51 @@ export interface Slide {
   kind?: 'kartu' | 'soal';
   /** Nomor soal pertama pada slide soal (untuk penomoran berlanjut). */
   no?: number;
+  /** Warna kartu: p, y, t, v, o, g, w (putih). Kosong = bergantian otomatis. */
+  warna?: string;
+  /** Tautan gambar (Google Drive, alamat gambar Google Foto, atau https biasa). */
+  gambar?: string;
+  /** Tautan video (YouTube, Google Drive, Vimeo, atau tautan biasa). */
+  video?: string;
+}
+
+/** Gaya tampilan deck: 'saat-ini' (asli), 'minimalis' (modern minimalis), 'persegi' (persegi modern ala WordPress). */
+export type GayaDeck = 'saat-ini' | 'minimalis' | 'persegi';
+
+export interface DeckOpsi {
+  gaya: GayaDeck;
+  /** Logo tambahan (tautan). Dipakai hanya bila Identitas sekolah belum memiliki logo. */
+  logo?: string;
+}
+
+export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '' };
+
+export const WARNA_KARTU: { kode: string; nama: string; hex: string }[] = [
+  { kode: 'p', nama: 'Merah muda', hex: '#ff8fab' },
+  { kode: 'y', nama: 'Kuning', hex: '#ffd23f' },
+  { kode: 't', nama: 'Tosca', hex: '#4ecdc4' },
+  { kode: 'v', nama: 'Ungu', hex: '#b69cff' },
+  { kode: 'o', nama: 'Oranye', hex: '#ff9f5a' },
+  { kode: 'g', nama: 'Hijau', hex: '#9be564' },
+  { kode: 'w', nama: 'Putih', hex: '#ffffff' },
+];
+
+/** Kelas warna kartu ke-i pada sebuah slide: warna pilihan guru, atau bergantian otomatis. */
+const kelasWarna = (s: Slide, i: number): string =>
+  s.warna && WARNA_KARTU.some((w) => w.kode === s.warna) ? `c${s.warna}` : WARNA[i % 6];
+
+/** Gambar dan video pada slide (tautan sudah dinormalkan, hanya https). */
+function mediaSlide(s: Slide): string {
+  let out = '';
+  const g = gambarUrl(s.gambar).url;
+  if (g) out += `<img class="im" src="${esc(g)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+  const v = videoEmbed(s.video);
+  if (v.embed) {
+    out += `<div class="vid"><iframe src="${esc(v.embed)}" title="Video" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+  } else if (v.link) {
+    out += `<p><a class="bt" href="${esc(v.link)}" target="_blank" rel="noopener">&#9654; Buka video</a></p>`;
+  }
+  return out;
 }
 
 const esc = (v: unknown): string =>
@@ -186,7 +232,7 @@ function isiSoal(s: Slide): string {
     .map((l, i) => {
       const q = parseSoalBaris(l);
       const no = mulai + i;
-      const buka = (t: string) => `<div class="c ${WARNA[i % 6]} qq" data-t="${t}" data-n="${no}"><b>${no}. ${esc(q.q)}</b>${mediaSoal(q)}`;
+      const buka = (t: string) => `<div class="c ${kelasWarna(s, i)} qq" data-t="${t}" data-n="${no}"><b>${no}. ${esc(q.q)}</b>${mediaSoal(q)}`;
       const cek = `<button type="button" class="cek">Periksa</button><span class="f"></span></div>`;
       if (q.tipe === 'pg' || q.tipe === 'bs') {
         const opsi = q.tipe === 'pg' ? q.opsi.map((o, j) => `${huruf(j)}. ${o}`) : ['Benar', 'Salah'];
@@ -241,7 +287,7 @@ function isiSlide(s: Slide): string {
     });
     return `<div class="c" style="overflow-x:auto"><table>${rows.join('')}</table></div>`;
   }
-  return `<div class="g">${ls.map((l, i) => `<div class="c ${WARNA[i % 6]}">${kartu(l)}</div>`).join('')}</div>`;
+  return `<div class="g">${ls.map((l, i) => `<div class="c ${kelasWarna(s, i)}">${kartu(l)}</div>`).join('')}</div>`;
 }
 
 const CSS = String.raw`
@@ -262,7 +308,7 @@ body{margin:0;background:#fcfbfa}
 #ax .c{background:#fff;border:3px solid var(--k);border-radius:20px;box-shadow:4px 4px 0 var(--k);padding:12px 14px;margin:10px 0;overflow-wrap:anywhere}
 #ax .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:10px 0}
 #ax .g .c{margin:0}
-#ax .cp{background:var(--p)}#ax .cy{background:var(--y)}#ax .ct{background:var(--t)}#ax .cv{background:var(--v)}#ax .co{background:var(--o)}#ax .cg{background:var(--g)}
+#ax .cw{background:#fff}#ax .cp{background:var(--p)}#ax .cy{background:var(--y)}#ax .ct{background:var(--t)}#ax .cv{background:var(--v)}#ax .co{background:var(--o)}#ax .cg{background:var(--g)}
 #ax .em{font-size:2.3rem;line-height:1}
 #ax .tag{display:inline-block;border:2px solid var(--k);border-radius:999px;padding:1px 10px;font-weight:800;font-size:.9rem;background:var(--y);margin:2px 2px 2px 0}
 #ax table{border-collapse:collapse;width:100%;font-size:.9em}
@@ -280,8 +326,64 @@ body{margin:0;background:#fcfbfa}
 @media(min-width:1000px){#ax{font-size:calc(24px*var(--z))}#ax.fs{font-size:calc(28px*var(--z))}#ax.fs .s{padding-left:max(26px,calc((100% - 1100px)/2));padding-right:max(26px,calc((100% - 1100px)/2))}}
 #ax .s{line-height:1.65;overflow-wrap:anywhere}#ax .s>*{max-width:820px;margin-left:auto;margin-right:auto}#ax .g{grid-template-columns:1fr}
 @media(min-width:900px){#ax .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#ax .im{display:block;max-width:100%;max-height:46vh;margin:10px auto;border:3px solid var(--k);border-radius:20px;box-shadow:4px 4px 0 var(--k);background:#fff;object-fit:contain}
+#ax .vid{position:relative;padding-top:56.25%;margin:10px auto;border:3px solid var(--k);border-radius:20px;overflow:hidden;box-shadow:4px 4px 0 var(--k);background:#000}
+#ax .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 @media(prefers-reduced-motion:reduce){#ax *{animation:none!important;transition:none!important}}
 `;
+
+/** Gaya "modern minimalis": latar terang, garis tipis, bayangan lembut, warna pastel, tanpa hiasan. */
+const CSS_MINIMALIS = String.raw`
+#ax.gm{--k:#1f2937;--p:#fde4ea;--y:#fdf3c8;--t:#d9f2ef;--v:#e8e2fb;--o:#fde8d6;--g:#e2f4d2;background:#fafaf9;border:1px solid #e7e5e4;border-radius:16px;box-shadow:0 12px 32px rgba(15,23,42,.08);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ax.gm.fs{border:0;border-radius:0;box-shadow:none}
+#ax.gm .bl{display:none}
+#ax.gm .s{transform:translateX(30px)}#ax.gm .s.l{transform:translateX(-30px)}#ax.gm .s.on{transform:none}
+#ax.gm h2{font:700 1.45rem/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:block;background:none;border:0;border-bottom:2px solid var(--k);border-radius:0;box-shadow:none;transform:none;padding:0 0 8px}
+#ax.gm .big{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:800;letter-spacing:-.02em}
+#ax.gm .c,#ax.gm .im,#ax.gm .vid{border:1px solid #e7e5e4;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+#ax.gm .tag{border:1px solid #d6d3d1;font-weight:600}
+#ax.gm th,#ax.gm td{border:1px solid #d6d3d1}#ax.gm th{background:#f5f5f4}
+#ax.gm button,#ax.gm .bt{background:#fff;border:1px solid #1f2937;border-radius:10px;box-shadow:none;font-weight:600}
+#ax.gm button:active,#ax.gm .bt:active{transform:none}
+#ax.gm .bt.w{background:#e2f4d2}
+#ax.gm .o,#ax.gm .mo{border-radius:10px}#ax.gm .mo[aria-pressed=true]{background:#fdf3c8}
+#ax.gm .o.ok{background:#d1fae5}#ax.gm .o.no{background:#fecaca}
+#ax.gm .in,#ax.gm .ua{border:1px solid #a8a29e;border-radius:10px}
+#ax.gm .rp{border:1px dashed #a8a29e}
+#ax.gm .ov{background:#fafaf9}
+#ax.gm .n{background:#fff;color:var(--k);border-top:1px solid #e7e5e4}
+#ax.gm .n button{background:#f5f5f4;border:1px solid #d6d3d1}
+#ax.gm .pr{height:3px;background:var(--k)}
+`;
+
+/** Gaya "persegi modern ala WordPress": sudut siku, datar, biru #3858e9, kartu putih dengan garis aksen di kiri. */
+const CSS_PERSEGI = String.raw`
+#ax.gp{--k:#1d2327;--p:#d63638;--y:#dba617;--t:#007cba;--v:#7e57c2;--o:#e65100;--g:#2e7d32;background:#f6f7f7;border:1px solid #dcdcde;border-radius:0;box-shadow:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ax.gp.fs{border:0}
+#ax.gp .bl{display:none}
+#ax.gp .s{transform:translateX(24px)}#ax.gp .s.l{transform:translateX(-24px)}#ax.gp .s.on{transform:none}
+#ax.gp h2{font:700 1.4rem/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:block;background:#fff;border:0;border-left:8px solid #3858e9;border-radius:0;box-shadow:none;transform:none;padding:8px 16px}
+#ax.gp .big{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:800;letter-spacing:-.02em}
+#ax.gp .c,#ax.gp .cp,#ax.gp .cy,#ax.gp .ct,#ax.gp .cv,#ax.gp .co,#ax.gp .cg,#ax.gp .cw{background:#fff;border:1px solid #dcdcde;border-left:6px solid #3858e9;border-radius:0;box-shadow:none}
+#ax.gp .cp{border-left-color:var(--p)}#ax.gp .cy{border-left-color:var(--y)}#ax.gp .ct{border-left-color:var(--t)}#ax.gp .cv{border-left-color:var(--v)}#ax.gp .co{border-left-color:var(--o)}#ax.gp .cg{border-left-color:var(--g)}#ax.gp .cw{border-left-color:#1d2327}
+#ax.gp .im,#ax.gp .vid{border:1px solid #dcdcde;border-radius:0;box-shadow:none}
+#ax.gp .tag{border:1px solid #1d2327;border-radius:0;background:#fff;font-weight:600}
+#ax.gp table{border:1px solid #dcdcde}#ax.gp th,#ax.gp td{border:1px solid #dcdcde}#ax.gp th{background:#1d2327;color:#fff}
+#ax.gp button,#ax.gp .bt{background:#3858e9;color:#fff;border:1px solid #3858e9;border-radius:0;box-shadow:none;font-weight:600}
+#ax.gp button:active,#ax.gp .bt:active{transform:none}
+#ax.gp .bt.w{background:#2e7d32;border-color:#2e7d32}
+#ax.gp .o,#ax.gp .mo{background:#fff;color:#1d2327;border:1px solid #8c8f94}
+#ax.gp .mo[aria-pressed=true]{background:#dbe4ff;border-color:#3858e9}
+#ax.gp .o.ok{background:#d6f5dc}#ax.gp .o.no{background:#fbd5d5}
+#ax.gp .in,#ax.gp .ua{border:1px solid #8c8f94;border-radius:0}
+#ax.gp .rp{border:1px dashed #8c8f94;border-radius:0}
+#ax.gp .ov{background:#f6f7f7}
+#ax.gp .n{background:#1d2327}
+#ax.gp .n button{background:#3858e9;color:#fff;border:0;border-radius:0}
+#ax.gp .pr{height:4px;background:#3858e9}
+`;
+
+const KELAS_GAYA: Record<GayaDeck, string> = { 'saat-ini': '', minimalis: 'gm', persegi: 'gp' };
 
 /** Literal JS aman (ASCII murni, tanpa "</script>") untuk disisipkan ke blok script. */
 const jsLit = (v: unknown): string =>
@@ -392,7 +494,13 @@ function slideKirim(kirim: KirimOpsi): string {
   );
 }
 
-export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, slides?: Slide[], kirim: KirimOpsi = KIRIM_KOSONG): string {
+export function buildMateriHtml(
+  unit: WorkflowUnit,
+  identity: SchoolIdentity,
+  slides?: Slide[],
+  kirim: KirimOpsi = KIRIM_KOSONG,
+  opsi: DeckOpsi = DECK_AWAL
+): string {
   const daftar = slides ?? buildSlides(unit);
   const kelas = [identity.kelas && `Kelas ${identity.kelas}`, identity.fase && `Fase ${identity.fase}`].filter(Boolean).join(' · ');
   const chips = [identity.mataPelajaran, kelas, unit.jp, unit.elemen]
@@ -400,8 +508,10 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
     .map((c, i) => `<span class="tag" style="background:var(--${['y', 'p', 't', 'v'][i % 4]})">${esc(c)}</span>`)
     .join('');
 
+  // Logo: dari Identitas sekolah; bila kosong, memakai logo tambahan di Atur slide
+  const logo = /^(data:image\/|https:\/\/)/.test(identity.logoSekolah || '') ? identity.logoSekolah! : gambarUrl(opsi.logo).url || '';
   const cover =
-    `<section class="s on" style="text-align:center">${/^(data:image\/|https:\/\/)/.test(identity.logoSekolah || '') ? `<img src="${esc(identity.logoSekolah!)}" alt="Logo sekolah" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
+    `<section class="s on" style="text-align:center">${logo ? `<img src="${esc(logo)}" alt="Logo sekolah" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
     `<div>${chips}</div>${identity.schoolName ? `<p><b>${esc(identity.schoolName)}</b></p>` : ''}` +
     `<div class="c cy" style="max-width:520px;margin-left:auto;margin-right:auto">` +
     `<input id="axgn" class="in" type="text" maxlength="60" autocomplete="name" aria-label="Nama lengkap" placeholder="Nama lengkap (wajib)">` +
@@ -409,7 +519,7 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
     `<button id="axgo" type="button">Mulai layar penuh</button><p class="ms" id="axgm" role="alert"></p></div></section>`;
 
   const isi = daftar
-    .map((s, i) => `<section class="s"><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${isiSlide(s)}</section>`)
+    .map((s, i) => `<section class="s"><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${mediaSlide(s)}${isiSlide(s)}</section>`)
     .join('');
 
   const akhir = adaSoal(daftar) ? slideKirim(kirim) : '';
@@ -417,7 +527,7 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
 
   const body =
     `<noscript><style>#ax{height:auto}#ax .s{position:static;opacity:1;visibility:visible;transform:none}#ax .n{display:none}</style></noscript>` +
-    `<div id="ax"><div class="pr" id="axp"></div>` +
+    `<div id="ax"${KELAS_GAYA[opsi.gaya] ? ` class="${KELAS_GAYA[opsi.gaya]}"` : ''}><div class="pr" id="axp"></div>` +
     `<span class="bl" style="width:90px;height:90px;background:var(--p);right:-20px;top:70px"></span>` +
     `<span class="bl" style="width:60px;height:60px;background:var(--t);left:-14px;bottom:110px;animation-delay:-3s"></span>` +
     `${cover}${isi}${akhir}` +
@@ -426,6 +536,6 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title><style>${CSS}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title><style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
   );
 }

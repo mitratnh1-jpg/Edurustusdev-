@@ -13,7 +13,7 @@ import { UnitPicker } from '../UnitPicker';
 import { BloggerGuide } from '../BloggerGuide';
 import { BloggerRender } from '../BloggerRender';
 import { FloatingSheet } from '../FloatingSheet';
-import { buildMateriHtml, buildSlides, jumlahSlideHtml, slideTersimpanValid, type Slide } from '../../materi/utils/materiHtml';
+import { buildMateriHtml, buildSlides, DECK_AWAL, jumlahSlideHtml, slideTersimpanValid, type DeckOpsi, type Slide } from '../../materi/utils/materiHtml';
 import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
 import { HtmlPreview } from '../HtmlPreview';
 import { KirimNilaiPanel } from '../KirimNilaiPanel';
@@ -165,6 +165,23 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     }
   });
   const [slideOpen, setSlideOpen] = useState(false);
+
+  // Gaya tampilan dan logo tambahan: satu pengaturan untuk semua unit (tersimpan di peramban)
+  const [deckOpsi, setDeckOpsi] = useState<DeckOpsi>(() => {
+    try {
+      return { ...DECK_AWAL, ...(JSON.parse(localStorage.getItem('rt_deck_v1') || '{}') || {}) };
+    } catch {
+      return DECK_AWAL;
+    }
+  });
+  const simpanDeckOpsi = (next: DeckOpsi) => {
+    setDeckOpsi(next);
+    try {
+      localStorage.setItem('rt_deck_v1', JSON.stringify(next));
+    } catch {
+      /* penyimpanan diblokir: pengaturan berlaku selama halaman terbuka */
+    }
+  };
   const simpanSlide = (key: string, next: Slide[] | null) =>
     setSlideEdit((prev) => {
       const out = { ...prev };
@@ -186,8 +203,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   // Jalur kumpul nilai (WhatsApp grup/guru, email) dari pengaturan kuis; berlaku untuk semua unit
   const kirim = useMemo(() => kirimDariQuiz(materiForm?.quizSettings, ws.identity.namaGuru), [materiForm?.quizSettings, ws.identity.namaGuru]);
   const htmlUnit = useMemo(
-    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim) : ''),
-    [activeUnit, ws.identity, slidesAktif, kirim]
+    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim, deckOpsi) : ''),
+    [activeUnit, ws.identity, slidesAktif, kirim, deckOpsi]
   );
 
   if (!activeUnit || !materiForm) {
@@ -241,7 +258,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
   const skripSemuaUnit = () =>
     buildMateriAppsScript(
-      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u), kirim) }))
+      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u), kirim, deckOpsi) }))
     );
 
   const handleCopyPrompt = async () => {
@@ -401,6 +418,9 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           slides={slidesAktif}
           onChange={(next) => simpanSlide(activeUnit.key, next)}
           onReset={() => simpanSlide(activeUnit.key, null)}
+          opsi={deckOpsi}
+          onOpsi={simpanDeckOpsi}
+          logoIdentitas={/^(data:image\/|https:\/\/)/.test(ws.identity.logoSekolah || '')}
         />
       </FloatingSheet>
 

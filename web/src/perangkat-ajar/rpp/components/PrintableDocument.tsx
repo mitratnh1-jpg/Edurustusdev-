@@ -664,17 +664,17 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       a. Identifikasi Kesiapan Murid
                     </td>
                     <td className="p-2.5 text-neutral-800 space-y-1.5">
-                      <div className="grid grid-cols-[170px_16px_1fr] items-start">
+                      <div className="rpp-kv">
                         <span className="font-bold text-neutral-800">Minat</span>
                         <span className="font-bold text-center text-neutral-900">:</span>
                         <span className="text-neutral-900 pl-1">{ident.kesiapanPesertaDidik.minat}</span>
                       </div>
-                      <div className="grid grid-cols-[170px_16px_1fr] items-start">
+                      <div className="rpp-kv">
                         <span className="font-bold text-neutral-800">Cara Belajar</span>
                         <span className="font-bold text-center text-neutral-900">:</span>
                         <span className="text-neutral-900 pl-1">{ident.kesiapanPesertaDidik.caraBelajar}</span>
                       </div>
-                      <div className="grid grid-cols-[170px_16px_1fr] items-start">
+                      <div className="rpp-kv">
                         <span className="font-bold text-neutral-800">Lingkungan Tempat Tinggal</span>
                         <span className="font-bold text-center text-neutral-900">:</span>
                         <span className="text-neutral-900 pl-1">{ident.kesiapanPesertaDidik.lingkunganTempatTinggal}</span>
@@ -696,12 +696,12 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                         className="space-y-1"
                       />
                       <div className="pt-1.5 border-t border-neutral-200 space-y-1">
-                        <div className="grid grid-cols-[230px_16px_1fr] items-start">
+                        <div className="rpp-kv">
                           <span className="font-bold text-neutral-800">Bersifat Konseptual & Aplikatif</span>
                           <span className="font-bold text-center text-neutral-900">:</span>
                           <span className="text-neutral-900 pl-1">{ident.karakteristikMateri.sifatMateri.konseptualDanAplikatif}</span>
                         </div>
-                        <div className="grid grid-cols-[230px_16px_1fr] items-start">
+                        <div className="rpp-kv">
                           <span className="font-bold text-neutral-800">Menumbuhkan Berpikir Ilmiah</span>
                           <span className="font-bold text-center text-neutral-900">:</span>
                           <span className="text-neutral-900 pl-1">{ident.karakteristikMateri.sifatMateri.kemampuanBerpikirIlmiah}</span>
@@ -861,17 +861,17 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       3) Lingkungan Belajar
                     </td>
                     <td className="p-2.5 text-neutral-800 space-y-1.5">
-                      <div className="grid grid-cols-[130px_16px_1fr] items-start">
+                      <div className="rpp-kv">
                         <span className="font-bold text-neutral-800">Ruang Fisik</span>
                         <span className="font-bold text-center text-neutral-900">:</span>
                           <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={desain.kerangkaPembelajaran.lingkunganBelajar.ruangFisik} badgeStyle="number" badgeColor="neutral" className="space-y-1" /></div>
                       </div>
-                      <div className="grid grid-cols-[130px_16px_1fr] items-start">
+                      <div className="rpp-kv">
                         <span className="font-bold text-neutral-800">Ruang Virtual</span>
                         <span className="font-bold text-center text-neutral-900">:</span>
                           <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={desain.kerangkaPembelajaran.lingkunganBelajar.ruangVirtual} badgeStyle="number" badgeColor="neutral" className="space-y-1" /></div>
                       </div>
-                      <div className="grid grid-cols-[130px_16px_1fr] items-start">
+                      <div className="rpp-kv">
                         <span className="font-bold text-neutral-800">Budaya Belajar</span>
                         <span className="font-bold text-center text-neutral-900">:</span>
                           <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={desain.kerangkaPembelajaran.lingkunganBelajar.budayaBelajar} badgeStyle="number" badgeColor="neutral" className="space-y-1" /></div>
@@ -879,17 +879,17 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       <div className="mt-2 pt-1 border-t border-neutral-200 space-y-1">
                         <p className="font-semibold text-neutral-900 mb-0.5">Penerapan nyata budaya belajar berupa:</p>
                         <div className="pl-4 space-y-1">
-                        <div className="grid grid-cols-[130px_16px_1fr] items-start">
+                        <div className="rpp-kv">
                           <span className="font-semibold text-neutral-700">Ruang Fisik</span>
                           <span className="text-center font-bold">:</span>
                           <div className="text-neutral-800 pl-1"><ReadableColumnPoints content={desain.kerangkaPembelajaran.lingkunganBelajar.penerapanNyataBudaya.ruangFisik} badgeStyle="number" badgeColor="neutral" /></div>
                         </div>
-                        <div className="grid grid-cols-[130px_16px_1fr] items-start">
+                        <div className="rpp-kv">
                           <span className="font-semibold text-neutral-700">Ruang Virtual</span>
                           <span className="text-center font-bold">:</span>
                           <div className="text-neutral-800 pl-1"><ReadableColumnPoints content={desain.kerangkaPembelajaran.lingkunganBelajar.penerapanNyataBudaya.ruangVirtual} badgeStyle="number" badgeColor="neutral" /></div>
                         </div>
-                        <div className="grid grid-cols-[130px_16px_1fr] items-start">
+                        <div className="rpp-kv">
                           <span className="font-semibold text-neutral-700">Budaya Belajar</span>
                           <span className="text-center font-bold">:</span>
                           <div className="text-neutral-800 pl-1"><ReadableColumnPoints content={desain.kerangkaPembelajaran.lingkunganBelajar.penerapanNyataBudaya.budayaBelajar} badgeStyle="number" badgeColor="neutral" /></div>
@@ -1086,12 +1086,12 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                         </div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-[190px_16px_1fr] items-start pt-1">
+                    <div className="rpp-kv pt-1">
                       <span className="font-semibold text-neutral-800">• Kesimpulan dan Penguatan</span>
                       <span className="font-bold text-center text-neutral-900">:</span>
                       <FormattedInstruction text={langkah.kegiatanPenutup.kesimpulanDanPenguatan} className="pl-1" />
                     </div>
-                    <div className="grid grid-cols-[190px_16px_1fr] items-start">
+                    <div className="rpp-kv">
                       <span className="font-semibold text-neutral-800">• Rencana Tindak Lanjut</span>
                       <span className="font-bold text-center text-neutral-900">:</span>
                       <FormattedInstruction text={langkah.kegiatanPenutup.tindakLanjut} className="pl-1" />
@@ -1112,17 +1112,17 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           {/* Ringkasan Asesmen dengan Titik Dua Selaras */}
           <div className="border border-black overflow-hidden rpp-box bg-white text-xs">
             <div className="divide-y divide-neutral-200">
-              <div className="grid grid-cols-[190px_16px_1fr] items-start p-2">
+              <div className="rpp-kv p-2">
                 <span className="font-bold text-neutral-800">Asesmen Awal (Diagnostik)</span>
                 <span className="font-bold text-center text-neutral-900">:</span>
                 <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={asesmen.ringkasan.asesmenAwal} badgeStyle="number" badgeColor="neutral" /></div>
               </div>
-              <div className="grid grid-cols-[190px_16px_1fr] items-start p-2">
+              <div className="rpp-kv p-2">
                 <span className="font-bold text-neutral-800">Asesmen Proses (Formatif)</span>
                 <span className="font-bold text-center text-neutral-900">:</span>
                 <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={asesmen.ringkasan.asesmenProses} badgeStyle="number" badgeColor="neutral" /></div>
               </div>
-              <div className="grid grid-cols-[190px_16px_1fr] items-start p-2">
+              <div className="rpp-kv p-2">
                 <span className="font-bold text-neutral-800">Asesmen Akhir (Sumatif)</span>
                 <span className="font-bold text-center text-neutral-900">:</span>
                 <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={asesmen.ringkasan.asesmenAkhir} badgeStyle="number" badgeColor="neutral" /></div>
@@ -1347,12 +1347,12 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
             <span>F. Pengayaan dan Remedial</span>
           </h4>
           <div className="border border-black p-3 bg-white text-xs divide-y divide-neutral-200">
-            <div className="grid grid-cols-[160px_16px_1fr] items-start py-1.5">
+            <div className="rpp-kv py-1.5">
               <span className="font-bold text-neutral-800">Program Pengayaan</span>
               <span className="font-bold text-center text-neutral-900">:</span>
               <span className="text-neutral-900 pl-1 leading-relaxed">{rpp.pengayaanDanRemedial.pengayaan}</span>
             </div>
-            <div className="grid grid-cols-[160px_16px_1fr] items-start py-1.5">
+            <div className="rpp-kv py-1.5">
               <span className="font-bold text-neutral-800">Program Remedial</span>
               <span className="font-bold text-center text-neutral-900">:</span>
               <span className="text-neutral-900 pl-1 leading-relaxed">{rpp.pengayaanDanRemedial.remedial}</span>

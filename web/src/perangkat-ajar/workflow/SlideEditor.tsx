@@ -1,15 +1,29 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import type { Slide } from '../materi/utils/materiHtml';
+import { ArrowDown, ArrowUp, Check, Image as ImageIcon, Plus, RotateCcw, Trash2, Video } from 'lucide-react';
+import { WARNA_KARTU, type DeckOpsi, type GayaDeck, type Slide } from '../materi/utils/materiHtml';
+import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 
 interface SlideEditorProps {
   slides: Slide[];
   onChange: (next: Slide[]) => void;
   onReset: () => void;
+  opsi: DeckOpsi;
+  onOpsi: (next: DeckOpsi) => void;
+  /** True bila Identitas sekolah sudah memiliki logo (kolom logo di sini tidak perlu). */
+  logoIdentitas: boolean;
 }
 
-/** Penyunting slide manual: ubah judul/isi, pindah urutan, hapus, atau tambah slide. Satu baris isi = satu kartu. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset }) => {
+const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
+  { kode: 'saat-ini', nama: 'Saat ini', ket: 'Ceria, garis tebal, warna cerah', kelas: 'bg-[#FEF08A] rounded-xl' },
+  { kode: 'minimalis', nama: 'Modern minimalis', ket: 'Bersih, garis tipis, pastel', kelas: 'bg-stone-100 rounded-md' },
+  { kode: 'persegi', nama: 'Persegi modern', ket: 'Siku, datar, ala WordPress', kelas: 'bg-white border-l-4 border-[#3858e9]' },
+];
+
+const inputKelas = 'rt-input';
+const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+
+/** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas }) => {
   const set = (i: number, patch: Partial<Slide>) => onChange(slides.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -18,38 +32,146 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
     [next[i], next[j]] = [next[j], next[i]];
     onChange(next);
   };
-  const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+  const logo = gambarUrl(opsi.logo);
 
   return (
     <div className="space-y-3">
+      {/* Gaya tampilan: berlaku untuk semua unit */}
+      <section className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
+        <h3 className="font-semibold text-sm text-neutral-900">Gaya tampilan (semua unit)</h3>
+        <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {GAYA.map((g) => {
+            const aktif = opsi.gaya === g.kode;
+            return (
+              <button
+                key={g.kode}
+                type="button"
+                role="radio"
+                aria-checked={aktif}
+                onClick={() => onOpsi({ ...opsi, gaya: g.kode })}
+                className={`text-left p-3 border-2 border-stone-900 min-h-14 flex items-center gap-3 ${aktif ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'} rounded-lg`}
+              >
+                <span className={`w-9 h-9 shrink-0 border-2 border-stone-900 ${g.kelas}`} aria-hidden />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-semibold text-sm">{g.nama}</span>
+                  <span className="block text-[11px] text-neutral-600">{g.ket}</span>
+                </span>
+                {aktif && <Check className="w-4 h-4 shrink-0" aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+        {logoIdentitas ? (
+          <p className="text-[11px] text-neutral-600">Logo sekolah diambil dari Identitas, tidak perlu diisi lagi.</p>
+        ) : (
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold">Logo di sampul (opsional)</span>
+            <input
+              className={inputKelas}
+              style={{ fontSize: 16 }}
+              inputMode="url"
+              placeholder="Tautan Google Drive atau alamat gambar"
+              value={opsi.logo || ''}
+              onChange={(e) => onOpsi({ ...opsi, logo: e.target.value })}
+            />
+            {logo.peringatan && <span className="block text-[11px] font-bold text-red-700">{logo.peringatan}</span>}
+            <span className="block text-[11px] text-neutral-600">Atau isi di Identitas sekolah agar ikut tampil di RPP.</span>
+          </label>
+        )}
+      </section>
+
       <p className="text-xs text-neutral-700 leading-relaxed">
         Satu baris isi = satu kartu. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel.
         Slide sampul dibuat otomatis dari judul unit.
       </p>
-      {slides.map((s, i) => (
-        <div key={s.id} className="rt-card p-3 space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
-            <input className="rt-input flex-1 min-w-0" value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
-            <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label="Naikkan"><ArrowUp className="w-4 h-4" /></button>
-            <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label="Turunkan"><ArrowDown className="w-4 h-4" /></button>
-            <button type="button" className={icon} onClick={() => onChange(slides.filter((_, j) => j !== i))} aria-label="Hapus slide"><Trash2 className="w-4 h-4" /></button>
+
+      {slides.map((s, i) => {
+        const g = gambarUrl(s.gambar);
+        const v = videoEmbed(s.video);
+        return (
+          <div key={s.id} className="rt-card p-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
+              <input className={`${inputKelas} flex-1 min-w-0`} value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
+              <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label="Naikkan"><ArrowUp className="w-4 h-4" /></button>
+              <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label="Turunkan"><ArrowDown className="w-4 h-4" /></button>
+              <button type="button" className={icon} onClick={() => onChange(slides.filter((_, j) => j !== i))} aria-label="Hapus slide"><Trash2 className="w-4 h-4" /></button>
+            </div>
+
+            {s.kind === 'soal' && (
+              <p className="text-[11px] text-neutral-600">
+                Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>.
+              </p>
+            )}
+            <textarea
+              className={inputKelas}
+              style={{ fontSize: 16 }}
+              rows={Math.min(8, Math.max(3, s.isi.split('\n').length + 1))}
+              value={s.isi}
+              onChange={(e) => set(i, { isi: e.target.value })}
+              aria-label={`Isi slide ${i + 2}`}
+            />
+
+            {/* Warna kartu */}
+            <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Warna kartu slide ${i + 2}`}>
+              <span className="text-xs font-semibold mr-1">Warna kartu</span>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!s.warna}
+                onClick={() => set(i, { warna: undefined })}
+                className={`h-9 px-3 rounded-full border-2 border-stone-900 text-xs font-semibold ${!s.warna ? 'bg-[#FEF08A]' : 'bg-white'}`}
+              >
+                Otomatis
+              </button>
+              {WARNA_KARTU.map((w) => (
+                <button
+                  key={w.kode}
+                  type="button"
+                  role="radio"
+                  aria-checked={s.warna === w.kode}
+                  aria-label={w.nama}
+                  title={w.nama}
+                  onClick={() => set(i, { warna: w.kode })}
+                  className={`w-9 h-9 rounded-full border-2 border-stone-900 flex items-center justify-center ${s.warna === w.kode ? 'ring-2 ring-offset-1 ring-stone-900' : ''}`}
+                  style={{ background: w.hex }}
+                >
+                  {s.warna === w.kode && <Check className="w-4 h-4 text-stone-900" aria-hidden />}
+                </button>
+              ))}
+            </div>
+
+            {/* Gambar dan video */}
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold flex items-center gap-1"><ImageIcon className="w-3.5 h-3.5" /> Gambar (tautan)</span>
+              <input
+                className={inputKelas}
+                style={{ fontSize: 16 }}
+                inputMode="url"
+                placeholder="Tautan Google Drive (dibagikan ke siapa saja) atau alamat gambar"
+                value={s.gambar || ''}
+                onChange={(e) => set(i, { gambar: e.target.value })}
+              />
+              {g.peringatan && <span className="block text-[11px] font-bold text-red-700">{g.peringatan}</span>}
+              {g.url && <img src={g.url} alt="" className="max-h-28 border border-stone-300" referrerPolicy="no-referrer" />}
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold flex items-center gap-1"><Video className="w-3.5 h-3.5" /> Video (tautan)</span>
+              <input
+                className={inputKelas}
+                style={{ fontSize: 16 }}
+                inputMode="url"
+                placeholder="Tautan YouTube, Google Drive, atau Vimeo"
+                value={s.video || ''}
+                onChange={(e) => set(i, { video: e.target.value })}
+              />
+              {v.peringatan && <span className="block text-[11px] font-bold text-red-700">{v.peringatan}</span>}
+              {v.link && <span className="block text-[11px] text-neutral-600">Tautan ini tidak bisa disematkan, jadi tampil sebagai tombol "Buka video".</span>}
+            </label>
           </div>
-          {s.kind === 'soal' && (
-            <p className="text-[11px] text-neutral-600">
-              Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>.
-            </p>
-          )}
-          <textarea
-            className="rt-input"
-            style={{ fontSize: 16 }}
-            rows={Math.min(8, Math.max(3, s.isi.split('\n').length + 1))}
-            value={s.isi}
-            onChange={(e) => set(i, { isi: e.target.value })}
-            aria-label={`Isi slide ${i + 2}`}
-          />
-        </div>
-      ))}
+        );
+      })}
+
       <div className="flex flex-wrap gap-2">
         <button type="button" className="rt-btn rt-btn-primary" onClick={() => onChange([...slides, { id: `n${Date.now().toString(36)}`, judul: 'Slide baru', isi: '' }])}>
           <Plus className="w-4 h-4" />
