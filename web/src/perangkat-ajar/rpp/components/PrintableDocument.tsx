@@ -11,6 +11,7 @@ import { FormattedInstruction } from './FormattedInstruction';
 import { getLangkahKegiatanAwal } from '../utils/kegiatanAwal';
 import { labelMitra } from '../utils/jenjang';
 import { parseJenis, parseSoal } from '../../materi/utils/soalLatihan';
+import { parseApersepsi, parseMateriLampiran } from '../../materi/utils/apersepsiMateri';
 
 /** Jumlah baris kosong pada tabel rekap Lampiran 4 (diisi tangan setelah dicetak). */
 const JUMLAH_BARIS_REKAP = 30;
@@ -352,6 +353,29 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
           </div>
+          )}
+
+          {/* Materi lampiran (kolom Excel "Materi Lampiran"); sama dengan slide Materi di HTML */}
+          {parseMateriLampiran(modul.rppFormat.materiLampiran).length > 0 && (
+            <div className="space-y-1">
+              <p className="font-bold text-xs">Materi</p>
+              <ul className="list-disc pl-5 space-y-0.5 leading-relaxed">
+                {parseMateriLampiran(modul.rppFormat.materiLampiran).map((m, i) => {
+                  const k = /^(.{1,40}?):\s+(.+)$/.exec(m);
+                  return (
+                    <li key={i}>
+                      {k ? (
+                        <>
+                          <strong>{k[1]}:</strong> {k[2]}
+                        </>
+                      ) : (
+                        m
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
 
           {/* Jenis kegiatan & soal latihan (dari kolom Excel) */}
@@ -932,6 +956,18 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       </ol>
                     ) : (
                       <span className="text-neutral-500">–</span>
+                    )}
+                    {parseApersepsi(rpp.apersepsiPemantik).length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-dashed border-neutral-400">
+                        <p className="font-bold">Apersepsi dan Pertanyaan Pemantik</p>
+                        <ul className="list-disc list-outside pl-6 space-y-0.5 leading-relaxed">
+                          {parseApersepsi(rpp.apersepsiPemantik).map((item, i) => (
+                            <li key={i} className="pl-1">
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
                   </td>
                 </tr>

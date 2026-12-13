@@ -13,13 +13,12 @@ import { UnitPicker } from '../UnitPicker';
 import { BloggerGuide } from '../BloggerGuide';
 import { BloggerRender } from '../BloggerRender';
 import { FloatingSheet } from '../FloatingSheet';
-import { buildMateriHtml, buildSlides, jumlahSlideHtml, type Slide } from '../../materi/utils/materiHtml';
+import { buildMateriHtml, buildSlides, jumlahSlideHtml, slideTersimpanValid, type Slide } from '../../materi/utils/materiHtml';
 import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
 import { HtmlPreview } from '../HtmlPreview';
 import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
 import { buildMateriAppsScript } from '../../materi/utils/appsScript';
-import { parseJenis } from '../../materi/utils/soalLatihan';
 import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
 import { StepNav } from '../StepNav';
@@ -179,9 +178,9 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
       return out;
     });
 
-  const slidesOf = (u: WorkflowUnit): Slide[] => slideEdit[u.key] ?? buildSlides(u);
+  const slidesOf = (u: WorkflowUnit): Slide[] => slideTersimpanValid(slideEdit[u.key]) ?? buildSlides(u);
   const slidesAktif = useMemo(
-    () => (activeUnit ? slideEdit[activeUnit.key] ?? buildSlides(activeUnit) : []),
+    () => (activeUnit ? slideTersimpanValid(slideEdit[activeUnit.key]) ?? buildSlides(activeUnit) : []),
     [activeUnit, slideEdit]
   );
   // Jalur kumpul nilai (WhatsApp grup/guru, email) dari pengaturan kuis; berlaku untuk semua unit
@@ -330,9 +329,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </button>
             </div>
             <p className="text-[11px] text-neutral-600">
-              Terisi dari Excel: {jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
-              {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal latihan dan{' '}
-              {parseJenis(activeUnit.modul.rppFormat.jenisKegiatan).length || 'jenis'} kegiatan. Isi kolom Soal Latihan dan Jenis Kegiatan di Excel untuk soal sendiri.
+              Isi HTML materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, dan quiz/soal ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
+              {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal). Isi kolom Apersepsi dan Pemantik, Materi Lampiran, dan Soal Latihan di Excel, atau sunting di Langkah 2.
             </p>
             {lihat && <HtmlPreview html={htmlUnit} title="Pratinjau materi" />}
           </div>

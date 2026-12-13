@@ -153,7 +153,7 @@ B. ISI PER KOLOM (header → isi)
   Penerapan Budaya Belajar: satu kalimat kegiatan nyata yang menunjukkan budaya belajar.
   Isi harus nyata dan sesuai materi serta kondisi sekolah. Bagian yang tidak bisa diisi: hapus judulnya, jangan diisi karangan.
 - Pemanfaatan Digital: alat yang nyata dan bisa dipakai guru.
-- Sintaks Pendahuluan (Mindful): 4–5 langkah bernomor: salam dan doa, cek kehadiran dan kesiapan, pertanyaan pemantik, tujuan dan alur.
+- Sintaks Pendahuluan (Mindful): 4–5 langkah bernomor: salam dan doa, cek kehadiran dan kesiapan, apersepsi dan pertanyaan pemantik (selaras kolom Apersepsi dan Pemantik), tujuan pembelajaran.
 - Sintaks Inti 1 (Memahami & Eksplorasi): 3–5 langkah bernomor, dengan contoh konkret dari jurusan.
 - Sintaks Inti 2 (Mengaplikasi & Merefleksi): 3–4 langkah bernomor, aktivitas menyenangkan (game, simulasi, proyek, roleplay) plus umpan balik teman.
 - Sintaks Penutup: Refleksi 3-2-1 (3 hal dipelajari, 2 hal menarik/sulit, 1 hal ingin diperbaiki), Kaizen, dan kesimpulan guru.
@@ -170,6 +170,8 @@ B. ISI PER KOLOM (header → isi)
 - Soal Latihan: satu soal per baris. Jumlah dan jenis mengikuti Bagian 1 (jika kosong: 5 soal campuran). Jika Bagian 1 memuat soal dari guru, masukkan semuanya tanpa mengubah makna, hanya ubah ke format berikut:
 ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
   Jangan memakai tanda | di dalam teks soal atau opsi.
+- Apersepsi dan Pemantik: 3–4 butir bernomor, satu per baris. Butir pertama diawali \"Apersepsi: ...\" (mengaitkan pengalaman atau pengetahuan awal murid dengan topik), sisanya \"Pemantik: ...\" (pertanyaan terbuka yang memancing nalar kritis, bukan pertanyaan ya/tidak). Harus selaras dengan TP dan Sintaks Pendahuluan. Isi kolom ini tampil di Kegiatan Awal RPP dan sebagai slide Apersepsi di HTML materi.
+- Materi Lampiran: 4–6 butir bernomor, satu per baris, format \"Judul: uraian\" (konsep inti, contoh, istilah penting, langkah atau rumus bila ada). Bahasa sesuai jenjang, ringkas (maks 60 kata per butir), faktual, dan hanya bersumber dari Bagian 1 atau pengetahuan yang pasti benar; ragu = beri komentar sel \"verifikasi\". Selaras dengan Tabel Hasil Eksplorasi dan Soal Latihan. Isi kolom ini tampil di Lampiran 1 RPP dan sebagai slide Materi di HTML materi.
 
 C. ATURAN FORMAT
 - Butir dalam satu sel ditulis bernomor "1. 2. 3." dipisah baris baru, bukan titik koma.

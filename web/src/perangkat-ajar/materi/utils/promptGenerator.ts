@@ -87,7 +87,7 @@ export function generatePromptInduk(
   lines.push(`- Pendekatan: ${data.pendekatan || (cleanUnusedLines ? '' : '[mis. deep learning (mindful, meaningful, joyful), PBL, PjBL, inkuiri]')}`);
   const tujuanAlurSlide = (data.tujuanAlurSlide || '').replace(/\s*\n+\s*/g, ' | ').trim();
   lines.push(
-    `- Tujuan & alur pembelajaran untuk slide pembuka (WAJIB): ${tujuanAlurSlide || 'turunkan dari CP/TP/ATP di atas'}`
+    `- Tujuan pembelajaran untuk slide Tujuan Pembelajaran (WAJIB): ${tujuanAlurSlide || 'turunkan dari CP/TP/ATP di atas'}`
   );
   lines.push('');
 
@@ -101,9 +101,9 @@ export function generatePromptInduk(
   lines.push('');
 
   // 4. ALUR (urutkan, hapus yang tidak perlu)
-  lines.push('*4. ALUR (urutkan, hapus yang tidak perlu)*');
-  // Butir "Tujuan & alur" bersifat WAJIB: selalu aktif, tampil satu kali, tidak bisa dimatikan
-  const isTujuanAlur = (label: string) => /tujuan/i.test(label) && /alur/i.test(label);
+  lines.push('*4. ALUR (hanya empat bagian ini yang boleh menjadi slide isi, berurutan)*');
+  // Butir "Tujuan pembelajaran" bersifat WAJIB: selalu aktif, tampil satu kali, tidak bisa dimatikan
+  const isTujuanAlur = (label: string) => /tujuan/i.test(label);
   const alurLines: string[] = [];
   let wajibIndex = -1;
   data.alurList.forEach((item) => {
@@ -112,7 +112,7 @@ export function generatePromptInduk(
         wajibIndex = alurLines.length;
         const catatan = item.customNote && item.customNote.trim() ? `; catatan: ${item.customNote.trim()}` : '';
         alurLines.push(
-          `[x] Tujuan & alur pembelajaran (WAJIB, ada di awal pembelajaran, tepat setelah slide pembuka; isi sesuai A.2)${catatan}`
+          `[x] Tujuan pembelajaran (WAJIB, slide isi pertama, tepat setelah slide pembuka; isi sesuai A.2)${catatan}`
         );
       }
       return;
@@ -135,7 +135,7 @@ export function generatePromptInduk(
     alurLines.splice(
       Math.min(1, alurLines.length),
       0,
-      '[x] Tujuan & alur pembelajaran (WAJIB, ada di awal pembelajaran, tepat setelah slide pembuka; isi sesuai A.2)'
+      '[x] Tujuan pembelajaran (WAJIB, slide isi pertama, tepat setelah slide pembuka; isi sesuai A.2)'
     );
   }
   alurLines.forEach((l) => lines.push(l));
@@ -362,10 +362,11 @@ export function generatePromptInduk(
         lines.push('   h. Internet kelas TERBATAS (A.3): batasi video maksimal 1-2, tampilkan gambar yang ringan, aktifkan lazy loading, dan sediakan penjelasan teks yang setara bila media gagal dimuat.');
       }
     }
-    lines.push(`${nomorWajibB}. WAJIB di awal pembelajaran, tepat setelah slide pembuka (berlaku untuk semua format A.7): sajikan Tujuan Pembelajaran dan Alur Pembelajaran dalam satu slide, atau dua slide berurutan jika terlalu padat (aturan 40 kata pada aturan 1 boleh dilonggarkan untuk slide ini). Slide ini tidak boleh dilewati atau digabung ke slide lain.`);
-    lines.push('   a. Tujuan: 2-4 butir dalam bahasa murid, diawali kata kerja operasional. Ambil dari "Tujuan & alur pembelajaran untuk slide pembuka" di A.2 bila terisi; jika kosong, turunkan dari CP/TP/ATP di A.2 tanpa mengubah maknanya.');
-    lines.push('   b. Alur: urutan langkah belajar sesuai butir A.4 yang dicentang, berurutan, tiap langkah satu kalimat pendek disertai perkiraan durasi (total sesuai A.1).');
-    lines.push('   c. Tutup dengan satu kalimat tentang hal yang akan dihasilkan atau dibuktikan murid di akhir (selaras Indikator di A.2).');
+    lines.push(`${nomorWajibB}. STRUKTUR SLIDE (WAJIB, berlaku untuk semua format A.7): selain slide pembuka (identitas murid) dan slide Kirim Hasil, slide isi HANYA boleh memuat EMPAT bagian ini, berurutan: (1) Tujuan Pembelajaran, (2) Apersepsi dan Pemantik, (3) Materi, (4) Quiz/Soal. Dilarang menambah slide lain (alur belajar, jenis kegiatan, kegiatan inti, LKPD, refleksi, asesmen terpisah, penutup, tautan lanjutan). Aktivitas di A.5 hanya boleh dipakai sebagai bentuk penyajian di dalam empat bagian ini, bukan slide tersendiri. Aturan 40 kata pada aturan 1 boleh dilonggarkan untuk slide Materi.`);
+    lines.push('   a. Tujuan Pembelajaran: 2-4 butir dalam bahasa murid, diawali kata kerja operasional. Ambil dari "Tujuan pembelajaran untuk slide Tujuan Pembelajaran" di A.2 bila terisi; jika kosong, turunkan dari CP/TP/ATP di A.2 tanpa mengubah maknanya.');
+    lines.push('   b. Apersepsi dan Pemantik: pakai persis butir "Apersepsi dan pemantik (dari Excel/RPP)" di A.9 bila ada, satu butir per kartu. Jika kosong, susun 1 apersepsi yang mengaitkan pengalaman murid dan 2-3 pertanyaan pemantik terbuka, lalu tandai [BARU]. Isi ini juga dipakai di Kegiatan Awal RPP, jadi jangan diubah maknanya.');
+    lines.push('   c. Materi: pakai butir "Materi lampiran (dari Excel/RPP)" di A.9 sebagai isi utama, satu konsep per slide atau kartu, bahasa disesuaikan jenjang, tanpa menambah fakta yang tidak ada di sumber. Jika kosong, susun materi ringkas dari CP/TP di A.2 dan tandai [VERIFIKASI]. Isi ini juga menjadi Lampiran 1 RPP.');
+    lines.push('   d. Quiz/Soal: soal latihan dan kuis sesuai aturan berikutnya, ditempatkan setelah Materi.');
     lines.push(`${nomorWajibB + 1}. WAJIB: dukung DUA jenis soal dan jangan mencampurkannya.`);
     lines.push('   a. SOAL LATIHAN MATERI (formatif, di dalam slide materi): tampil setelah konsep dijelaskan, umpan balik instan benar/salah dengan pembahasan singkat, murid boleh mencoba ulang, tidak mengubah nilai asesmen. Jika A.9 memuat daftar \"Soal latihan (dari Excel)\", itu adalah bank soal latihan materi: pakai persis apa adanya (pilihan ganda: soal, opsi, kunci; uraian: soal dan pedoman jawaban), jangan mengubah kunci. Jika jumlahnya kurang dari kebutuhan slide, tambahkan soal baru yang selaras tujuan A.2 dan tandai [BARU].');
     lines.push('   b. ASESMEN / KUIS (A.6): jenis, skema skor, bentuk soal, pengiriman nilai, dan pengaturan keamanan mengikuti A.6. Tampil sebagai bagian tersendiri setelah materi, dengan identitas murid (nama dan kelas) dan skor akhir.');
@@ -458,7 +459,7 @@ export function generatePromptInduk(
     lines.push('');
 
     lines.push('══ BAGIAN D. PROSES & FORMAT JAWABAN ══');
-    lines.push(`Tahap 1: Tulis asumsi (maks 5 baris), lalu peta slide dalam tabel: No | Judul | Tujuan | Aktivitas | Durasi | Bukti belajar. Slide ke-2 wajib Tujuan & Alur Pembelajaran (aturan B.${nomorWajibB}).`);
+    lines.push(`Tahap 1: Tulis asumsi (maks 5 baris), lalu peta slide dalam tabel: No | Judul | Tujuan | Aktivitas | Durasi | Bukti belajar. Slide isi hanya empat bagian: Tujuan Pembelajaran, Apersepsi dan Pemantik, Materi, Quiz/Soal (aturan B.${nomorWajibB}).`);
     lines.push('Jika mode "rancangan dulu", berhenti di sini dan tanya: lanjut atau revisi?');
     lines.push('Tahap 2: Hasilkan keluaran sesuai A.7.');
     if (isCActive) {

@@ -7,12 +7,18 @@
 import type { SchoolIdentity } from '../../rpp/types';
 import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
-import { barisSoal, parseJenis, parseSoalBaris } from './soalLatihan';
+import { barisSoal, parseSoalBaris } from './soalLatihan';
 import { adaJalurKirim, KIRIM_KOSONG, type KirimOpsi } from './kirimHasil';
+import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from './apersepsiMateri';
+import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
+export type Bagian = 'tujuan' | 'apersepsi' | 'materi' | 'soal';
+
 export interface Slide {
   id: string;
+  /** Bagian materi yang diwakili slide ini. Kosong pada slide tambahan manual atau data lama. */
+  bagian?: Bagian;
   judul: string;
   isi: string;
   /** 'soal' = latihan interaktif (format baris di soalLatihan.ts); lainnya = kartu biasa. */
@@ -37,16 +43,27 @@ const PER_SOAL = 3;
 let seq = 0;
 const nid = () => `s${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-/** Susun slide otomatis dari data unit. Bagian kosong dilewati; daftar panjang dipecah per 5 kartu. */
+/**
+ * Susun slide otomatis dari data unit. HTML materi HANYA memuat empat bagian, berurutan:
+ *   1. Tujuan Pembelajaran   (dari TP/ATP)
+ *   2. Apersepsi dan Pemantik (kolom Excel "Apersepsi dan Pemantik"; cadangan: langkah Kegiatan Awal)
+ *   3. Materi                 (kolom Excel "Materi Lampiran"; cadangan: bahan bacaan Lampiran 1)
+ *   4. Quiz / Soal Latihan    (kolom Excel "Soal Latihan"; cadangan: pertanyaan uji bahan bacaan)
+ * Bagian kosong dilewati; daftar panjang dipecah per 5 kartu (soal per 3).
+ */
 export function buildSlides(unit: WorkflowUnit): Slide[] {
   const r = unit.modul.rppFormat;
   const desain = r?.perencanaanMendalam?.desainPembelajaran;
-  const belajar = r?.pengalamanBelajar;
   const lamp = r?.lampiran;
   const out: Slide[] = [];
-  const add = (judul: string, items: string[]) => {
+  const add = (bagian: Bagian, judul: string, items: string[]) => {
     for (let i = 0; i < items.length; i += PER_SLIDE) {
-      out.push({ id: nid(), judul: i === 0 ? judul : `${judul} (${i / PER_SLIDE + 1})`, isi: items.slice(i, i + PER_SLIDE).join('\n') });
+      out.push({
+        id: nid(),
+        bagian,
+        judul: i === 0 ? judul : `${judul} (${i / PER_SLIDE + 1})`,
+        isi: items.slice(i, i + PER_SLIDE).join('\n'),
+      });
     }
   };
 
@@ -54,6 +71,7 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
     for (let i = 0; i < lines.length; i += PER_SOAL) {
       out.push({
         id: nid(),
+        bagian: 'soal',
         kind: 'soal',
         no: i + 1,
         judul: i === 0 ? judul : `${judul} (${i / PER_SOAL + 1})`,
@@ -62,85 +80,86 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
     }
   };
 
-  const cp = unit.atpItems[0]?.capaianPembelajaran || desain?.capaianPembelajaran;
+  // 1. Tujuan pembelajaran
   const tp = unit.atpItems.length
     ? unit.atpItems.map((a) => `${a.kodeTp}: ${a.tujuanPembelajaran}`)
     : arr(desain?.tujuanPembelajaran);
-  add('Tujuan Pembelajaran', [...(ok(cp) ? [`CP: ${cp.replace(/\s+/g, ' ').trim()}`] : []), ...tp]);
+  add('tujuan', 'Tujuan Pembelajaran', tp);
 
-  add(
-    'Alur Belajar',
-    unit.atpItems.filter((a) => ok(a.alurTujuanPembelajaran)).map((a) => `${a.kodeTp}: ${a.alurTujuanPembelajaran}`)
-  );
-  add('Kegiatan Awal', arr(belajar?.kegiatanAwal?.langkah));
+  // 2. Apersepsi dan pemantik
+  add('apersepsi', 'Apersepsi dan Pemantik', apersepsiUnit(unit));
 
-  // Jenis kegiatan: dari kolom Excel; bila kosong, diturunkan dari metode dan sintaks RPP
-  const kerangka = desain?.kerangkaPembelajaran;
-  const jenis = parseJenis(r?.jenisKegiatan);
-  add(
-    'Jenis Kegiatan',
-    jenis.length
-      ? jenis
-      : [
-          ok(kerangka?.praktikPedagogik?.pbl) && `Model: ${kerangka?.praktikPedagogik?.pbl}`,
-          'Kegiatan awal: pembukaan dan pemantik berkesadaran',
-          'Kegiatan inti 1: memahami dan eksplorasi',
-          'Kegiatan inti 2: mengaplikasi dan merefleksi',
-          'Kegiatan penutup: refleksi 3-2-1',
-        ].filter((x): x is string => !!x)
-  );
+  // 3. Materi lampiran
+  add('materi', 'Materi', materiUnit(unit));
 
-  const inti = belajar?.kegiatanInti;
-  add('Kegiatan Inti', baris(inti?.memahamiBermaknaMenggembirakan?.instruksiGuru));
-  const tabel = inti?.memahamiBermaknaMenggembirakan?.tabelEksplorasi;
-  if (tabel && Array.isArray(tabel.data) && tabel.data.length) {
-    add(tabel.judul || 'Tabel Eksplorasi', [`${tabel.kolom?.[0] ?? ''} | ${tabel.kolom?.[1] ?? ''}`, ...tabel.data.map((d) => `${d[0]} | ${d[1]}`)]);
+  // 4. Quiz / soal latihan: dari kolom Excel; bila kosong, memakai pertanyaan uji pada bahan bacaan
+  const soalExcel = barisSoal(r?.soalLatihan);
+  addSoal('Quiz: Soal Latihan', soalExcel.length ? soalExcel : arr(lamp?.bahanBacaan?.pertanyaanUji));
+
+  return out;
+}
+
+const URUTAN_BAGIAN: Bagian[] = ['tujuan', 'apersepsi', 'materi', 'soal'];
+const bagianSlide = (s: Slide): Bagian | undefined => s.bagian ?? (s.kind === 'soal' ? 'soal' : undefined);
+
+/** Slide hasil suntingan lama (sebelum HTML materi dibatasi empat bagian) dibuang; tanpa penanda bagian = otomatis lagi. */
+export function slideTersimpanValid(list?: Slide[]): Slide[] | undefined {
+  return Array.isArray(list) && list.some((s) => s.bagian) ? list : undefined;
+}
+
+/**
+ * Bila slide unit ini pernah disunting (tersimpan di peramban), ganti slide pada bagian tertentu agar HTML materi
+ * ikut data RPP terbaru. Slide bagian lain dan slide tambahan manual tidak disentuh.
+ */
+export function samakanSlideTersimpan(unit: WorkflowUnit, bagian: Bagian[]): void {
+  try {
+    const semua = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {};
+    const lama = slideTersimpanValid(semua[unit.key]);
+    if (!lama) return;
+    const baru = buildSlides(unit);
+    let hasil = [...lama];
+    for (const b of bagian) {
+      const pengganti = baru.filter((s) => s.bagian === b);
+      const pos = hasil.findIndex((s) => bagianSlide(s) === b);
+      hasil = hasil.filter((s) => bagianSlide(s) !== b);
+      let sisip = pos;
+      if (sisip < 0) {
+        const sebelum = URUTAN_BAGIAN.slice(0, URUTAN_BAGIAN.indexOf(b));
+        sisip = 0;
+        hasil.forEach((s, i) => {
+          const x = bagianSlide(s);
+          if (x && sebelum.includes(x)) sisip = i + 1;
+        });
+      }
+      hasil.splice(sisip, 0, ...pengganti);
+    }
+    semua[unit.key] = hasil;
+    localStorage.setItem('rt_slides_v1', JSON.stringify(semua));
+  } catch {
+    /* penyimpanan diblokir: slide otomatis tetap memakai data RPP */
   }
-  add('Temuan Penting', arr(inti?.memahamiBermaknaMenggembirakan?.rangkumanTemuan));
-  add('Aplikasi dan Refleksi', [
-    ...baris(inti?.merefleksiBerkesadaranBermakna?.instruksiAplikasi),
-    ...baris(inti?.merefleksiBerkesadaranBermakna?.penguatanKonsep),
-  ]);
+}
 
-  const bb = lamp?.bahanBacaan;
-  add('Bahan Bacaan', [
+/** Butir apersepsi unit: kolom Excel; cadangan untuk data lama = langkah Kegiatan Awal yang memuat apersepsi/pemantik. */
+export function apersepsiUnit(unit: WorkflowUnit): string[] {
+  const r = unit.modul.rppFormat;
+  const langsung = parseApersepsi(r?.apersepsiPemantik);
+  if (langsung.length) return langsung;
+  return apersepsiDariKegiatanAwal(getLangkahKegiatanAwal(r?.pengalamanBelajar, unit.judul));
+}
+
+/** Butir materi unit: kolom Excel "Materi Lampiran"; cadangan = bahan bacaan Lampiran 1. */
+export function materiUnit(unit: WorkflowUnit): string[] {
+  const r = unit.modul.rppFormat;
+  const langsung = parseMateriLampiran(r?.materiLampiran);
+  if (langsung.length) return langsung;
+  const bb = r?.lampiran?.bahanBacaan;
+  return [
     ...baris(bb?.pengantarFungsi),
     ...(ok(bb?.analogiIlustrasi) ? [`Analogi: ${bb?.analogiIlustrasi}`] : []),
     ...(bb?.pembahasan1 && ok(bb.pembahasan1.uraian) ? [`${bb.pembahasan1.judul || 'Pembahasan 1'}: ${bb.pembahasan1.uraian}`] : []),
     ...(bb?.pembahasan2 && ok(bb.pembahasan2.uraian) ? [`${bb.pembahasan2.judul || 'Pembahasan 2'}: ${bb.pembahasan2.uraian}`] : []),
-  ]);
-  // Soal latihan: dari kolom Excel; bila kosong, memakai pertanyaan uji pada bahan bacaan
-  const soalExcel = barisSoal(r?.soalLatihan);
-  addSoal('Soal Latihan', soalExcel.length ? soalExcel : arr(bb?.pertanyaanUji));
-
-  const lk = lamp?.lkpd;
-  add('LKPD', [
-    ...(lk?.pertanyaanDiskusi || []).map((p) => p.pertanyaan).filter(ok).map((q, i) => `${i + 1}. ${q}`),
-    ...arr(lk?.soalAnalisisKontekstual),
-  ]);
-
-  const tutup = belajar?.kegiatanPenutup;
-  const r321 = tutup?.refleksiIndividu321;
-  add('Refleksi dan Penutup', [
-    ...(r321
-      ? [
-          ok(r321.tigaHalPenting) && `3 hal penting: ${r321.tigaHalPenting}`,
-          ok(r321.duaPertanyaan) && `2 pertanyaan: ${r321.duaPertanyaan}`,
-          ok(r321.satuHalMenarik) && `1 hal menarik: ${r321.satuHalMenarik}`,
-        ].filter((x): x is string => !!x)
-      : []),
-    ...baris(tutup?.kesimpulanDanPenguatan),
-    ...baris(tutup?.tindakLanjut),
-  ]);
-
-  const rs = r?.asesmen?.ringkasan;
-  add('Asesmen', [
-    ok(rs?.asesmenAwal) && `Awal: ${rs?.asesmenAwal}`,
-    ok(rs?.asesmenProses) && `Proses: ${rs?.asesmenProses}`,
-    ok(rs?.asesmenAkhir) && `Akhir: ${rs?.asesmenAkhir}`,
-  ].filter((x): x is string => !!x));
-
-  return out;
+  ];
 }
 
 const WARNA = ['cp', 'cy', 'ct', 'cv', 'co', 'cg'];

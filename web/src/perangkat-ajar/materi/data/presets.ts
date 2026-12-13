@@ -29,17 +29,12 @@ export const DEFAULT_AI_MEDIA: AiMediaSettings = {
   soal: { gambar: true, video: false, maksGambar: 2, maksVideo: 1, kataKunci: '' },
 };
 
+/** HTML materi hanya memuat empat bagian ini, berurutan. */
 export const DEFAULT_ALUR_LIST = [
-  { id: '1', label: 'Pembuka + pertanyaan pemantik', enabled: true },
-  { id: '2', label: 'Tujuan & alur belajar', enabled: true },
-  { id: '3', label: 'Apersepsi', enabled: true },
-  { id: '4', label: 'Input materi (konsep, contoh, istilah)', enabled: true },
-  { id: '5', label: 'Latihan bertahap (scaffolding)', enabled: true },
-  { id: '6', label: 'Aktivitas inti', enabled: true },
-  { id: '7', label: 'Produk/proyek', enabled: false },
-  { id: '8', label: 'Asesmen', enabled: true },
-  { id: '9', label: 'Refleksi & tindak lanjut', enabled: true },
-  { id: '10', label: 'Slide penutup/tautan lanjutan', enabled: true, customNote: '' },
+  { id: '1', label: 'Tujuan pembelajaran', enabled: true },
+  { id: '2', label: 'Apersepsi dan pemantik', enabled: true },
+  { id: '3', label: 'Materi lampiran (konsep, contoh, istilah)', enabled: true },
+  { id: '4', label: 'Quiz / soal latihan', enabled: true },
 ];
 
 export const AKTIVITAS_KATEGORI = [
@@ -292,16 +287,10 @@ export const PRESET_TEMPLATES: PresetTemplate[] = [
       karakterSiswaKendala: 'Antusias terhadap topik kekinian (AI, medsos), namun sebagian murid masih ragu berbicara bahasa Inggris secara lisan dan memerlukan scaffolding kosa kata akademis.',
       konteksDekatSiswa: 'Dampak algoritma media sosial dan pemanfaatan kecerdasan buatan (AI) dalam pembelajaran murid sehari-hari.',
       alurList: [
-        { id: '1', label: '1. Pembuka + Hook Audio Pemantik (Listening Focus)', enabled: true },
-        { id: '2', label: '2. Tujuan & Alur 4 Keterampilan (Listening, Reading, Speaking, Writing)', enabled: true },
-        { id: '3', label: '3. Apersepsi & Brainstorming Opini (Speaking Warm-up)', enabled: true },
-        { id: '4', label: '4. Input Materi: Model Analytical Text & Structure (Reading Focus)', enabled: true },
-        { id: '5', label: '5. Latihan Bertahap: Cohesive Connectives & Grammar Scaffolding', enabled: true },
-        { id: '6', label: '6. Aktivitas Inti: Mini-Debate / Think-Pair-Share (Speaking Practice)', enabled: true },
-        { id: '7', label: '7. Produk/Proyek: Analytical Exposition Drafting (Writing Practice)', enabled: true },
-        { id: '8', label: '8. Asesmen: Kuis & Pengiriman Esai ke Google Spreadsheet', enabled: true },
-        { id: '9', label: '9. Refleksi & Tindak Lanjut (3-2-1 Exit ticket)', enabled: true },
-        { id: '10', label: '10. Slide Penutup & Tautan Mandiri', enabled: true, customNote: 'https://learnenglish.britishcouncil.org' },
+        { id: '1', label: 'Tujuan pembelajaran (4 keterampilan: Listening, Reading, Speaking, Writing)', enabled: true },
+        { id: '2', label: 'Apersepsi dan pemantik (hook audio, brainstorming opini)', enabled: true },
+        { id: '3', label: 'Materi lampiran (model analytical text, structure, cohesive connectives)', enabled: true },
+        { id: '4', label: 'Quiz / soal latihan', enabled: true },
       ],
       aktivitasTerpilih: ['video/gambar pemicu', 'think-pair-share', 'investigasi data/sumber', 'presentasi/debat', 'proyek/produk', 'kuis interaktif', '3-2-1'],
       jenisAsesmen: 'formatif',

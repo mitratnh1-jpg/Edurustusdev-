@@ -8,7 +8,8 @@
 import { isSmk } from '../rpp/utils/jenjang';
 import type { PromptFormData } from '../materi/types';
 import { BLANK_FORM_DATA } from '../materi/data/presets';
-import { barisSoal, parseJenis } from '../materi/utils/soalLatihan';
+import { barisSoal } from '../materi/utils/soalLatihan';
+import { apersepsiUnit, materiUnit } from '../materi/utils/materiHtml';
 import type {
   AlurTujuanPembelajaranItem,
   ExcelRppRawRow,
@@ -190,11 +191,15 @@ export function buildPrefill(
     pengetahuanAwalSiswa: pengetahuanAwal,
   };
 
-  // Jenis kegiatan dan soal latihan dari Excel ikut terbawa ke prompt AI manual
-  const jenis = parseJenis(modul.rppFormat?.jenisKegiatan);
+  // Apersepsi, materi lampiran, dan soal latihan dari Excel ikut terbawa ke prompt AI manual
   const soal = barisSoal(modul.rppFormat?.soalLatihan);
+  const apersepsi = apersepsiUnit(unit);
+  const materiLampiran = materiUnit(unit);
   const catatan = joinLines([
-    jenis.length > 0 && `Jenis kegiatan belajar (dari Excel, wajib tampil sebagai kegiatan di slide):\n${jenis.map((j) => `- ${j}`).join('\n')}`,
+    apersepsi.length > 0 &&
+      `Apersepsi dan pemantik (dari Excel/RPP, WAJIB tampil persis apa adanya pada slide Apersepsi dan Pemantik):\n${apersepsi.map((a) => `- ${a}`).join('\n')}`,
+    materiLampiran.length > 0 &&
+      `Materi lampiran (dari Excel/RPP, WAJIB menjadi isi slide Materi; boleh dirapikan bahasanya tetapi tidak boleh diubah maknanya):\n${materiLampiran.map((m) => `- ${m}`).join('\n')}`,
     soal.length > 0 &&
       `Soal latihan (dari Excel, WAJIB dimasukkan persis apa adanya sebagai latihan interaktif dengan umpan balik benar/salah; format "Soal | A. .. | B. .. | Kunci: X" = pilihan ganda, "Soal => pedoman" = uraian):\n${soal.join('\n')}`,
   ]);

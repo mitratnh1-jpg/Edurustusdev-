@@ -8,6 +8,7 @@ import {
   ModulAjarData,
 } from '../types';
 import { getLangkahKegiatanAwal, langkahToExcelCell } from './kegiatanAwal';
+import { butirToExcelCell, parseButir } from '../../materi/utils/apersepsiMateri';
 import { formatLingkunganUntukExcel } from './lingkunganBelajar';
 import {
   faseDariKelas,
@@ -61,9 +62,11 @@ export const RPP_TEMPLATE_HEADERS: string[] = [
   'Kode Embed Rubrik',
   'Jenis Kegiatan',
   'Soal Latihan',
+  'Apersepsi dan Pemantik',
+  'Materi Lampiran',
 ];
 
-export const RPP_TEMPLATE_WIDTHS: number[] = [8, 28, 45, 45, 35, 35, 16, 8, 8, 12, 28, 35, 35, 30, 30, 32, 30, 28, 45, 45, 45, 40, 32, 35, 35, 35, 45, 32, 40, 32, 40, 45];
+export const RPP_TEMPLATE_WIDTHS: number[] = [8, 28, 45, 45, 35, 35, 16, 8, 8, 12, 28, 35, 35, 30, 30, 32, 30, 28, 45, 45, 45, 40, 32, 35, 35, 35, 45, 32, 40, 32, 40, 45, 50, 70];
 
 /**
  * Mengurai isi lembar kerja (array of arrays) menjadi baris CP/ATP/RPP.
@@ -164,7 +167,9 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
       k.includes('asesmenakhir') ||
       k.includes('diagnostik') ||
       k.includes('sumatif') ||
-      k.includes('profillulusan')
+      k.includes('profillulusan') ||
+      k.includes('apersepsi') ||
+      k.includes('materilampiran')
     );
 
     const hasElemen = rowKeys.some((k) => k.includes('elemen') || k.includes('aspek') || k.includes('bidang'));
@@ -186,6 +191,8 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
         // (Diagnostik)" mengandung "awal" dan "no". Tanpa urutan ini kolom tersebut saling menimpa.
         if (key.includes('jeniskegiatan') || key.includes('bentukkegiatan')) colMap['jenisKegiatan'] = idx;
         else if (key.includes('soallatihan') || key.includes('latihansoal') || key.includes('bsoal')) colMap['soalLatihan'] = idx;
+        else if (key.includes('apersepsi') || key.includes('pemantik')) colMap['apersepsi'] = idx;
+        else if (key.includes('materilampiran') || key.includes('lampiranmateri') || key.includes('bahanbacaan') || key.includes('bahanajar')) colMap['materiLampiran'] = idx;
         else if (key.includes('asesmenawal') || key.includes('diagnostik')) colMap['asesmenAwal'] = idx;
         else if (key.includes('asesmenproses') || key.includes('formatif') || key.includes('unjukkerja')) colMap['asesmenProses'] = idx;
         else if (key.includes('asesmenakhir') || key.includes('sumatif')) colMap['asesmenAkhir'] = idx;
@@ -289,6 +296,8 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
     const embedLkpdVal = colMap['embedLkpd'] !== undefined ? String(row[colMap['embedLkpd']] || '').trim() : '';
     const jenisKegiatanVal = colMap['jenisKegiatan'] !== undefined ? String(row[colMap['jenisKegiatan']] || '').trim() : '';
     const soalLatihanVal = colMap['soalLatihan'] !== undefined ? String(row[colMap['soalLatihan']] || '').trim() : '';
+    const apersepsiVal = colMap['apersepsi'] !== undefined ? String(row[colMap['apersepsi']] || '').trim() : '';
+    const materiLampiranVal = colMap['materiLampiran'] !== undefined ? String(row[colMap['materiLampiran']] || '').trim() : '';
     const embedRubrikVal = colMap['embedRubrik'] !== undefined ? String(row[colMap['embedRubrik']] || '').trim() : '';
 
     // Skip purely blank or explanatory rows
@@ -360,6 +369,8 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
         embedRubrik: embedRubrikVal,
         jenisKegiatan: jenisKegiatanVal,
         soalLatihan: soalLatihanVal,
+        apersepsiPemantik: apersepsiVal,
+        materiLampiran: materiLampiranVal,
       });
     }
   }
@@ -459,6 +470,8 @@ const PETUNJUK_KOLOM: [string, string, string][] = [
   ['Kode Embed Rubrik', 'Opsional', 'Idem.'],
   ['Jenis Kegiatan', 'Opsional', 'Satu jenis per baris, mis. "Diskusi kelompok: membahas data percobaan". Tampil di slide Blogger.'],
   ['Soal Latihan', 'Opsional', 'Satu soal per baris. Pilihan ganda: "Soal | A. opsi | B. opsi | C. opsi | D. opsi | Kunci: B". Kompleks: "... | Kunci: A, C". Benar/salah: "Pernyataan | Kunci: Benar". Menjodohkan: "Instruksi | kiri = kanan | kiri = kanan". Isian: "Soal | Isian: jawaban". Uraian: "Soal => pedoman jawaban". Tampil di slide HTML dan Lampiran 1 RPP.'],
+  ['Apersepsi dan Pemantik', 'Disarankan', 'Satu butir per baris, bernomor. Awali \"Apersepsi: ...\" untuk mengaitkan pengalaman murid, dan \"Pemantik: ...\" untuk pertanyaan pemantik terbuka. Tampil di Kegiatan Awal RPP dan di slide Apersepsi HTML materi.'],
+  ['Materi Lampiran', 'Disarankan', 'Materi ajar ringkas, satu butir per baris, format \"Judul: uraian\" (3-6 butir: konsep, contoh, istilah, langkah). Tampil di Lampiran 1 RPP dan di slide Materi HTML materi.'],
 ];
 
 /** Satu baris contoh terisi lengkap (netral untuk semua jenjang). Hanya tampil di lembar "Contoh". */
@@ -497,6 +510,8 @@ const CONTOH_BARIS: any[] = [
   '',
   'Diskusi kelompok: membahas data percobaan\nPercobaan: memanaskan dan mendinginkan air\nPresentasi: memaparkan model siklus air',
   'Apa yang terjadi pada air saat dipanaskan? | A. Membeku | B. Menjadi uap | C. Menjadi batu | D. Hilang | Kunci: B\nSebutkan tiga tahapan siklus air! => Penguapan, pengembunan, dan hujan.',
+  '1. Apersepsi: Murid mengingat saat melihat jemuran cepat kering di bawah matahari.\n2. Pemantik: Ke mana perginya air genangan setelah hujan berhenti?\n3. Pemantik: Dari mana air hujan berasal?',
+  '1. Penguapan: air berubah menjadi uap karena panas matahari.\n2. Pengembunan: uap air mendingin dan menjadi titik-titik air di awan.\n3. Hujan: titik air yang berat jatuh ke bumi sebagai hujan.\n4. Siklus: ketiga tahap berulang terus-menerus sehingga air tidak habis.',
 ];
 
 /** Baris keterangan (jenjang, mapel, kelas, fase, semester) di atas header, dibaca kembali saat diunggah. */
@@ -676,6 +691,8 @@ function bangunBarisData(
       lampiran?.embedCodeRubrik || '',
       rpp.jenisKegiatan || '',
       rpp.soalLatihan || '',
+      butirToExcelCell(parseButir(rpp.apersepsiPemantik)),
+      butirToExcelCell(parseButir(rpp.materiLampiran)),
     ];
   });
 }

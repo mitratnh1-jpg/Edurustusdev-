@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { barisSoal, JENIS_SOAL, parseSoalBaris, type JenisSoal } from '../materi/utils/soalLatihan';
-import { buildSlides, type Slide } from '../materi/utils/materiHtml';
+import { samakanSlideTersimpan } from '../materi/utils/materiHtml';
 import type { WorkflowUnit } from './types';
 
 interface Props {
@@ -12,26 +12,6 @@ interface Props {
 const HURUF = ['A', 'B', 'C', 'D', 'E'];
 /** Pemisah format baris tidak boleh ada di dalam isian. */
 const bersih = (v: string): string => v.replace(/\|/g, '/').replace(/=>/g, '→').replace(/\s*\r?\n\s*/g, ' ').trim();
-
-/** Bila slide unit ini pernah disunting, ganti slide soalnya agar HTML materi ikut soal terbaru. */
-function samakanSlide(unit: WorkflowUnit, soal: string) {
-  try {
-    const semua = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {};
-    const lama: Slide[] | undefined = semua[unit.key];
-    if (!lama) return;
-    const baru = buildSlides({
-      ...unit,
-      modul: { ...unit.modul, rppFormat: { ...unit.modul.rppFormat, soalLatihan: soal } },
-    }).filter((s) => s.kind === 'soal');
-    const pos = lama.findIndex((s) => s.kind === 'soal');
-    const sisa = lama.filter((s) => s.kind !== 'soal');
-    sisa.splice(pos < 0 ? sisa.length : pos, 0, ...baru);
-    semua[unit.key] = sisa;
-    localStorage.setItem('rt_slides_v1', JSON.stringify(semua));
-  } catch {
-    /* penyimpanan diblokir: slide otomatis tetap memakai data RPP */
-  }
-}
 
 /** Isian soal latihan per unit. Tersimpan ke RPP (Lampiran 1) dan slide HTML materi sekaligus. */
 export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
@@ -47,7 +27,10 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
 
   const simpan = (next: string[]) => {
     const teks = next.join('\n');
-    samakanSlide(unit, teks);
+    samakanSlideTersimpan(
+      { ...unit, modul: { ...unit.modul, rppFormat: { ...unit.modul.rppFormat, soalLatihan: teks } } },
+      ['soal']
+    );
     onSave(unit.index, teks);
   };
 

@@ -53,6 +53,8 @@ export interface ExcelRppRawRow {
   embedRubrik?: string; // Kode embed rubrik penilaian
   jenisKegiatan?: string; // Jenis kegiatan belajar, satu per baris (mis. Diskusi kelompok: ...)
   soalLatihan?: string; // Soal latihan, satu per baris: pilihan ganda "Soal | A. .. | B. .. | Kunci: B" atau uraian "Soal => pedoman"
+  apersepsiPemantik?: string; // Apersepsi dan pertanyaan pemantik, satu butir per baris. Tampil di Kegiatan Awal RPP dan slide HTML materi
+  materiLampiran?: string; // Materi ajar ringkas, satu butir per baris ("Judul: uraian"). Tampil di Lampiran 1 RPP dan slide HTML materi
 }
 
 export interface ParsedExcelResult {
@@ -342,6 +344,10 @@ export interface ModulAjarData {
     /** Jenis kegiatan dan soal latihan dari kolom Excel (teks mentah; lihat materi/utils/soalLatihan.ts). */
     jenisKegiatan?: string;
     soalLatihan?: string;
+    /** Apersepsi dan pertanyaan pemantik (teks mentah, satu butir per baris; lihat materi/utils/apersepsiMateri.ts). */
+    apersepsiPemantik?: string;
+    /** Materi lampiran (teks mentah, satu butir per baris). Dicetak di Lampiran 1 dan jadi slide Materi di HTML. */
+    materiLampiran?: string;
     // F. Pengayaan dan Remedial
     pengayaanDanRemedial: {
       pengayaan: string;

@@ -621,6 +621,27 @@ export function useWorkspace() {
     showNotification(`Soal latihan Unit ${index + 1} disimpan ke RPP dan materi HTML.`);
   };
 
+  /** Simpan apersepsi/pemantik dan materi lampiran unit ke RPP (Kegiatan Awal, Lampiran 1) dan baris Excel-nya. */
+  const saveApersepsiMateri = (index: number, apersepsi: string, materi: string) => {
+    const target = currentModulAjarList[index];
+    if (!target) return;
+    const nextList = [...currentModulAjarList];
+    nextList[index] = {
+      ...target,
+      rppFormat: { ...target.rppFormat, apersepsiPemantik: apersepsi || undefined, materiLampiran: materi || undefined },
+    };
+    setCustomPerangkat({
+      identity,
+      atpList: currentAtpList,
+      modulAjarList: nextList,
+      createdAt: new Date().toISOString(),
+    });
+    if (rppRows && rppRows[index]) {
+      setRppRows(rppRows.map((row, i) => (i === index ? { ...row, apersepsiPemantik: apersepsi, materiLampiran: materi } : row)));
+    }
+    showNotification(`Apersepsi dan materi Unit ${index + 1} disimpan ke RPP dan materi HTML.`);
+  };
+
   /** Simpan gambar / thumbnail video unggahan manual ke Lampiran RPP unit tertentu. */
   const saveLampiranMedia = (index: number, media: LampiranMedia[]) => {
     const target = currentModulAjarList[index];
@@ -656,6 +677,7 @@ export function useWorkspace() {
     applyMateriPreset,
     resetMateriUnit,
     saveSoalLatihan,
+    saveApersepsiMateri,
     saveLampiranMedia,
 
     // data utama
