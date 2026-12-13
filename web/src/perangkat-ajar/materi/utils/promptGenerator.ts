@@ -1,5 +1,6 @@
 import { PromptFormData, BentukSoalType, AiMediaTarget } from '../types';
 import { normalizeBentukSoal, DEFAULT_AI_MEDIA } from '../data/presets';
+import { adaJalurKirim, kirimDariQuiz } from './kirimHasil';
 
 // Deskripsi tiap bentuk soal untuk prompt
 const BENTUK_SOAL_DESKRIPSI: Record<BentukSoalType, { nama: string; detail: string }> = {
@@ -202,6 +203,17 @@ export function generatePromptInduk(
     lines.push(`Nama sheet tujuan di Google Spreadsheet: [ ${q.sheetName || 'Nilai_Murid'} ]`);
   }
 
+  // Jalur kumpul nilai tanpa server (WhatsApp grup, WhatsApp guru, email), seperti Quiz Studio mode Basic
+  const kirim = kirimDariQuiz(q);
+  const jalurAktif = adaJalurKirim(kirim);
+  if (jalurAktif || !cleanUnusedLines) {
+    const kosong = cleanUnusedLines ? 'tidak dipakai' : 'kosongkan jika tidak dipakai';
+    lines.push('Jalur kumpul nilai tanpa server (tanpa Apps Script; boleh dipakai bersama target di atas):');
+    lines.push(`- Grup WhatsApp kelas: [${kirim.grup || (cleanUnusedLines ? kosong : 'tempel https://chat.whatsapp.com/KODE, atau ' + kosong)}]`);
+    lines.push(`- WhatsApp guru: [${kirim.wa || (cleanUnusedLines ? kosong : 'tulis 628xxxxxxxxxx, atau ' + kosong)}]`);
+    lines.push(`- Email guru: [${kirim.email || (cleanUnusedLines ? kosong : 'tulis alamat email, atau ' + kosong)}]`);
+  }
+
   const bentukTerpilih = normalizeBentukSoal(q.bentukSoal);
   let bentukSoalText: string;
   if (bentukTerpilih.length === 1) {
@@ -354,6 +366,12 @@ export function generatePromptInduk(
     lines.push('   a. Tujuan: 2-4 butir dalam bahasa murid, diawali kata kerja operasional. Ambil dari "Tujuan & alur pembelajaran untuk slide pembuka" di A.2 bila terisi; jika kosong, turunkan dari CP/TP/ATP di A.2 tanpa mengubah maknanya.');
     lines.push('   b. Alur: urutan langkah belajar sesuai butir A.4 yang dicentang, berurutan, tiap langkah satu kalimat pendek disertai perkiraan durasi (total sesuai A.1).');
     lines.push('   c. Tutup dengan satu kalimat tentang hal yang akan dihasilkan atau dibuktikan murid di akhir (selaras Indikator di A.2).');
+    lines.push(`${nomorWajibB + 1}. WAJIB: dukung DUA jenis soal dan jangan mencampurkannya.`);
+    lines.push('   a. SOAL LATIHAN MATERI (formatif, di dalam slide materi): tampil setelah konsep dijelaskan, umpan balik instan benar/salah dengan pembahasan singkat, murid boleh mencoba ulang, tidak mengubah nilai asesmen. Jika A.9 memuat daftar \"Soal latihan (dari Excel)\", itu adalah bank soal latihan materi: pakai persis apa adanya (pilihan ganda: soal, opsi, kunci; uraian: soal dan pedoman jawaban), jangan mengubah kunci. Jika jumlahnya kurang dari kebutuhan slide, tambahkan soal baru yang selaras tujuan A.2 dan tandai [BARU].');
+    lines.push('   b. ASESMEN / KUIS (A.6): jenis, skema skor, bentuk soal, pengiriman nilai, dan pengaturan keamanan mengikuti A.6. Tampil sebagai bagian tersendiri setelah materi, dengan identitas murid (nama dan kelas) dan skor akhir.');
+    lines.push('   c. Setiap soal (latihan maupun asesmen) terhubung ke satu tujuan atau indikator di A.2. Variasikan tingkat kesulitan (mudah, sedang, menantang) dan posisi kunci. Pengecoh berdasar miskonsepsi umum, bukan jebakan bahasa.');
+    lines.push('   d. Pilihan ganda dinilai otomatis oleh peramban. Uraian tidak dinilai otomatis: tampilkan pedoman jawaban atau rubrik setelah murid menjawab, dan sebut statusnya \"dinilai guru\" pada laporan nilai.');
+    lines.push('   e. Pengiriman hasil memakai jalur yang terisi di A.6: Google Spreadsheet (Apps Script), email lewat Web3Forms, grup WhatsApp, WhatsApp guru, atau email guru. Pakai hanya jalur yang terisi; jalur kosong jangan ditampilkan sebagai tombol. Rincian teknis ada di Bagian C.');
     lines.push('');
 
     const isCActive = data.formatKeluaran === 'C';
@@ -421,7 +439,15 @@ export function generatePromptInduk(
       lines.push('     - CSS: user-select: none dan -webkit-touch-callout: none pada konten slide dan soal; untuk input serta textarea kembalikan user-select: text agar pengetikan tetap berfungsi di iOS Safari.');
       lines.push('     - Hitung percobaanTempel dan percobaanKopas (copy, cut, contextmenu), tampilkan di rekap guru, dan sertakan dalam data kirim ke spreadsheet.');
     }
-    lines.push(`- Pengiriman ke Google Spreadsheet (Apps Script): Gunakan fetch POST ke URL Apps Script dengan body JSON: { kunci, nama, kelas, skor, durasiTotal, durasiPerLangkah, keluarTabCount, keluarTabDurasi, keluarTabLog, keluarFullscreenCount,${data.quizSettings.antiKopas ? ' percobaanTempel, percobaanKopas,' : ''} jawaban }. Berikan umpan balik loading dan penanganan response { ok: true } vs { ok: false, dup: true }.`);
+    lines.push(`- Pengiriman ke Google Spreadsheet (Apps Script, hanya jika target A.6 memuat Google Spreadsheet): Gunakan fetch POST ke URL Apps Script dengan body JSON: { kunci, nama, kelas, skor, durasiTotal, durasiPerLangkah, keluarTabCount, keluarTabDurasi, keluarTabLog, keluarFullscreenCount,${data.quizSettings.antiKopas ? ' percobaanTempel, percobaanKopas,' : ''} jawaban }. Berikan umpan balik loading dan penanganan response { ok: true } vs { ok: false, dup: true }.`);
+    lines.push('- Pengiriman via WhatsApp dan email (tanpa server; berlaku untuk soal latihan materi dan kuis asesmen; aktifkan hanya jalur yang terisi di A.6):');
+    lines.push('  * Slide terakhir \"Kirim Hasil\": kolom nama dan kelas (wajib diisi), tombol Hitung nilai, skor besar, dan kotak ringkasan teks: judul materi, nama, kelas, nilai/100, jumlah benar dari total pilihan ganda, durasi (jika dipantau), jawaban uraian (dipotong 250 karakter per soal, status \"dinilai guru\").');
+    lines.push('  * Tombol \"Kirim ke Grup WhatsApp\" (jika grup terisi): buka https://wa.me/?text= diikuti encodeURIComponent(ringkasan); murid memilih grup kelas di WhatsApp. Tampilkan tautan grup dan peringatan bahwa anggota grup dapat membaca nilai.');
+    lines.push('  * Tombol \"WhatsApp Guru\" (jika nomor terisi): https://wa.me/NOMOR?text= diikuti ringkasan terenkode. Nomor format internasional tanpa plus (628...).');
+    lines.push('  * Tombol \"Email Guru\" (jika email terisi): mailto:ALAMAT dengan subject \"[MATERI] [KELAS] [JUDUL] Nama\" dan body berisi ringkasan, semuanya lewat encodeURIComponent. Karena karakter ampersand dilarang di JavaScript, rangkai pemisah parameter dengan String.fromCharCode(38).');
+    lines.push('  * Buat tombol kirim berupa elemen <a> dengan target=\"_blank\" dan rel=\"noopener\"; isi atribut href di event click (sebelum navigasi), jangan memakai window.open setelah proses async agar tidak diblokir popup blocker. Jika nama kosong, batalkan dengan preventDefault dan tampilkan pesan di halaman.');
+    lines.push('  * Jangan memakai alert(), confirm(), atau prompt() untuk alur ini (diblokir di sebagian pratinjau dan WebView); tampilkan pesan status di halaman.');
+    lines.push('  * Selalu sediakan tombol \"Salin ringkasan\" (navigator.clipboard.writeText dengan cadangan textarea dan execCommand copy) sebagai jalur terakhir bila aplikasi WhatsApp atau email tidak terbuka.');
     lines.push('- Semua hal yang harus diganti guru memakai placeholder mudah dicari, mis. GANTI-LOGO, GANTI-KUNCI-FORMULIR, GANTI-URL-APPSCRIPT, GANTI-URL.');
     lines.push('- Integrasi Media: Sisipkan Lampiran HTML Logo Sekolah di sudut atas slide, Lampiran HTML Background di wrapper slide, Lampiran HTML Media Materi pada slide konsep/kegiatan, dan Lampiran HTML Media Soal pada kartu kuis.');
     if (mediaAiAktif) {
@@ -437,7 +463,7 @@ export function generatePromptInduk(
     if (isCActive) {
       lines.push('Khusus A.7 = C: setelah kode jadi, jalankan skrip Python yang meng-escape isi semua tag script ke \\uXXXX (ASCII murni), lalu periksa bahwa tidak ada karakter terlarang (<, >, &, &&, =>, //) di dalam script dan CSS. Tampilkan hasil akhir sebagai satu blok siap tempel ke Blogger.');
     }
-    lines.push('Tahap 3: Lampiran: kunci jawaban, rubrik, catatan guru (tips fasilitasi, antisipasi miskonsepsi), 3 saran penyesuaian untuk kelas lain, serta kode lengkap Google Apps Script (doPost) yang menerapkan LockService 20 detik, validasi kolom Kunci (menghasilkan { ok: false, dup: true } jika duplikat), dan pencatatan telemetri pemantauan integritas' + (data.quizSettings.antiKopas ? ' (termasuk kolom percobaanTempel dan percobaanKopas)' : '') + '.');
+    lines.push('Tahap 3: Lampiran: bank soal lengkap (soal latihan materi dan soal asesmen) dalam tabel No | Jenis | TP terkait | Soal | Kunci | Pembahasan, rubrik uraian, catatan guru (tips fasilitasi, antisipasi miskonsepsi), 3 saran penyesuaian untuk kelas lain, serta (hanya jika target A.6 memuat Google Spreadsheet) kode lengkap Google Apps Script (doPost) yang menerapkan LockService 20 detik, validasi kolom Kunci (menghasilkan { ok: false, dup: true } jika duplikat), dan pencatatan telemetri pemantauan integritas' + (data.quizSettings.antiKopas ? ' (termasuk kolom percobaanTempel dan percobaanKopas)' : '') + '.');
     if (mediaAiAktif) {
       lines.push('Tambahan Tahap 3: daftar media gambar/video yang disematkan (judul, jenis, sumber/kanal, tautan, lisensi, dipakai di slide/soal mana) sesuai aturan B.11.');
     }

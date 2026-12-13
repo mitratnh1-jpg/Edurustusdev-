@@ -42,6 +42,10 @@ export interface QuizSettings {
   appScriptUrl: string;
   sheetName: string;
   namaGuru: string;
+  /** Jalur kumpul nilai tanpa server (opsional): nomor WhatsApp guru, tautan grup WhatsApp, email guru. */
+  waGuru?: string;
+  waGrup?: string;
+  emailGuru?: string;
   bentukSoal: BentukSoalType[];
   hitungNilaiLangsung: boolean;
   timerDurasi: boolean;

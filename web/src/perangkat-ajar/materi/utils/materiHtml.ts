@@ -8,6 +8,7 @@ import type { SchoolIdentity } from '../../rpp/types';
 import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
 import { barisSoal, parseJenis, parseSoalBaris } from './soalLatihan';
+import { adaJalurKirim, KIRIM_KOSONG, type KirimOpsi } from './kirimHasil';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
 export interface Slide {
@@ -161,14 +162,15 @@ function isiSoal(s: Slide): string {
       if (q.tipe === 'pg') {
         const huruf = (j: number) => String.fromCharCode(65 + j);
         return (
-          `<div class="c ${warna}"><b>${no}. ${esc(q.q)}</b><div class="q">` +
+          `<div class="c ${warna} qq" data-t="pg" data-n="${no}"><b>${no}. ${esc(q.q)}</b><div class="q">` +
           q.opsi.map((o, j) => `<button class="o"${j === q.kunci ? ' data-c' : ''}>${huruf(j)}. ${esc(o)}</button>`).join('') +
           `<span class="f"></span></div></div>`
         );
       }
       return (
-        `<div class="c ${warna}"><b>${no}. ${esc(q.q)}</b>` +
-        (q.jawab ? `<br><button class="rv">Lihat pedoman jawaban</button><div class="c cg ans">${esc(q.jawab)}</div>` : '') +
+        `<div class="c ${warna} qq" data-t="u" data-n="${no}"><b>${no}. ${esc(q.q)}</b>` +
+        `<textarea class="ua" rows="2" placeholder="Tulis jawabanmu di sini (ikut dikirim ke guru)"></textarea>` +
+        (q.jawab ? `<button class="rv">Lihat pedoman jawaban</button><div class="c cg ans">${esc(q.jawab)}</div>` : '') +
         `</div>`
       );
     })
@@ -214,6 +216,8 @@ body{margin:0;background:#fcfbfa}
 #ax th,#ax td{border:2px solid var(--k);padding:6px 8px;text-align:left;vertical-align:top}
 #ax th{background:var(--y)}
 #ax .o{display:block;width:100%;text-align:left;background:#fff}#ax .o.ok{background:var(--g)}#ax .o.no{background:#ff6b6b;animation:axs .3s}@keyframes axs{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#ax .f{display:block;font-weight:800;margin:2px 0 0 4px}#ax .ans{display:none;margin:8px 0 0}#ax .ans.show{display:block}
+#ax .ua,#ax .in{display:block;width:100%;font:inherit;font-size:.9em;color:var(--k);background:#fff;border:3px solid var(--k);border-radius:14px;padding:8px 12px;margin:8px 0}#ax .ua{resize:vertical;min-height:64px}
+#ax .bt{display:inline-block;font-weight:800;color:var(--k);background:var(--p);border:3px solid var(--k);border-radius:999px;padding:8px 16px;margin:4px 4px 4px 0;box-shadow:3px 3px 0 var(--k);cursor:pointer;text-decoration:none;text-align:center}#ax .bt.w{background:var(--g)}#ax .bt:active{transform:translate(3px,3px);box-shadow:none}#ax .sc{font:900 2.4rem/1.1 Georgia,serif;margin:6px 0}#ax .ms{font-weight:800;min-height:1.4em;margin:6px 0 0}#ax .rp{white-space:pre-wrap;font-size:.8em;background:#fff;border:2px dashed var(--k);border-radius:12px;padding:8px 10px;margin:8px 0;max-height:9em;overflow:auto}
 #ax button{font:inherit;font-weight:800;color:var(--k);background:var(--p);border:3px solid var(--k);border-radius:999px;padding:8px 16px;margin:4px 4px 4px 0;box-shadow:3px 3px 0 var(--k);cursor:pointer;transition:transform .1s}
 #ax button:active{transform:translate(3px,3px);box-shadow:none}
 #ax .n{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--k);color:#fff;z-index:5;font-weight:800}
@@ -224,9 +228,14 @@ body{margin:0;background:#fcfbfa}
 @media(prefers-reduced-motion:reduce){#ax *{animation:none!important;transition:none!important}}
 `;
 
+/** Literal JS aman (ASCII murni, tanpa "</script>") untuk disisipkan ke blok script. */
+const jsLit = (v: unknown): string =>
+  JSON.stringify(v).replace(/[<>&\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
 const JS = String.raw`
 (function(){
 var R=document.getElementById('ax'),S=R.querySelectorAll('.s'),n=S.length,i=0,sx=0,sy=0;
+function ed(t){var g=t&&t.tagName;return g==='INPUT'||g==='TEXTAREA'}
 function go(k){k=Math.max(0,Math.min(n-1,k));
 S.forEach(function(s,j){s.className='s'+(j===k?' on':j<k?' l':'')});
 i=k;document.getElementById('axc').textContent=(k+1)+' / '+n;
@@ -234,22 +243,78 @@ document.getElementById('axp').style.width=((k+1)/n*100)+'%';S[k].scrollTop=0}
 function fs(){var f=R.classList.toggle('fs');document.body.style.overflow=f?'hidden':'';
 if(f){if(R.requestFullscreen)R.requestFullscreen().catch(function(){})}else if(document.fullscreenElement){document.exitFullscreen()}}
 document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement){R.classList.remove('fs');document.body.style.overflow=''}});
+function msg(t){var m=document.getElementById('axm');if(m)m.textContent=t}
+function laporan(){
+var nm=(document.getElementById('axnm')||{value:''}).value.trim(),kl=(document.getElementById('axkl')||{value:''}).value.trim();
+var Q=R.querySelectorAll('.qq'),pg=0,bn=0,ur=[],j,q,t;
+for(j=0;j<Q.length;j++){q=Q[j];
+if(q.getAttribute('data-t')==='pg'){pg++;if(q.getAttribute('data-f')==='b')bn++}
+else{t=q.querySelector('.ua');ur.push(q.getAttribute('data-n')+'. '+(t&&t.value.trim()?t.value.trim().slice(0,250):'(belum dijawab)'))}}
+var sk=pg?Math.round(bn/pg*100):null;
+var L=['HASIL LATIHAN MATERI','Materi: '+CFG.t,'Nama: '+(nm||'-'),'Kelas: '+(kl||'-'),
+'Nilai: '+(sk===null?'menunggu guru':sk+'/100'),
+'Pilihan ganda benar pada percobaan pertama: '+bn+' dari '+pg];
+if(ur.length){L.push('Jawaban uraian (dinilai guru):');L=L.concat(ur)}
+L.push('Dihitung di peramban murid.');
+return{nama:nm,kelas:kl,skor:sk,benar:bn,pg:pg,teks:L.join('\n')}}
+function tampil(){var r=laporan();
+document.getElementById('axs').textContent=r.skor===null?'Menunggu guru':r.skor+' / 100';
+document.getElementById('axt').textContent=r.teks;return r}
+function kirim(e){var a=e.currentTarget,r=laporan();
+if(!r.nama){e.preventDefault();msg('Isi nama dahulu, lalu tekan tombol kirim lagi.');return}
+tampil();var k=a.getAttribute('data-k'),b=encodeURIComponent(r.teks);
+if(k==='g')a.href='https://wa.me/?text='+b;
+else if(k==='w')a.href='https://wa.me/'+CFG.w+'?text='+b;
+else if(k==='e')a.href='mailto:'+CFG.e+'?subject='+encodeURIComponent('[MATERI] ['+(r.kelas||'-').toUpperCase()+'] ['+CFG.t.slice(0,60).toUpperCase()+'] '+r.nama)+'&body='+encodeURIComponent('Yth. Bapak/Ibu Guru,\n\nBerikut hasil latihan materi saya:\n\n'+r.teks);
+msg(k==='g'?'WhatsApp dibuka. Pilih grup kelas, lalu tekan kirim.':'Aplikasi dibuka. Selesaikan pengiriman di sana. Jika tidak terbuka, pakai Salin ringkasan.')}
 R.addEventListener('click',function(e){
 var o=e.target.closest('.o');
-if(o){var f=o.parentNode.querySelector('.f');
+if(o){var f=o.parentNode.querySelector('.f'),qq=o.closest('.qq');
+if(qq&&!qq.hasAttribute('data-f'))qq.setAttribute('data-f',o.hasAttribute('data-c')?'b':'s');
 if(o.hasAttribute('data-c')){o.classList.add('ok');f.textContent='\u2705 Tepat!'}
 else{o.classList.add('no');f.textContent='\u274C Coba lagi';setTimeout(function(){o.classList.remove('no')},600)}}
 var v=e.target.closest('.rv');if(v){v.nextElementSibling.classList.toggle('show')}});
+var bs=R.querySelectorAll('.bt[data-k]'),z;for(z=0;z<bs.length;z++)bs[z].addEventListener('click',kirim);
+var hb=document.getElementById('axh');if(hb)hb.onclick=function(){tampil();msg('Nilai dihitung. Periksa ringkasan di bawah.')};
+var cb=document.getElementById('axy');if(cb)cb.onclick=function(){var r=tampil(),ta=document.createElement('textarea');
+function ok(){msg('Ringkasan tersalin. Tempel ke WhatsApp atau email.')}
+function cad(){ta.value=r.teks;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(x){msg('Gagal menyalin. Salin teks ringkasan secara manual.')}document.body.removeChild(ta)}
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(r.teks).then(ok,cad);else cad()};
 document.getElementById('axb').onclick=function(){go(i-1)};
 document.getElementById('axn').onclick=function(){go(i+1)};
 document.getElementById('axf').onclick=fs;
-document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft')go(i-1)});
+document.addEventListener('keydown',function(e){if(ed(e.target))return;if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft')go(i-1)});
 R.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-R.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<60)go(i+(dx<0?1:-1))},{passive:true});
+R.addEventListener('touchend',function(e){if(ed(e.target))return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<60)go(i+(dx<0?1:-1))},{passive:true});
 go(0)})();
 `;
 
-export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, slides?: Slide[]): string {
+/** Jumlah slide pada HTML akhir: sampul + isi + slide "Kirim Hasil" (hanya bila ada soal). */
+export const adaSoal = (slides: Slide[]): boolean => slides.some((x) => x.kind === 'soal');
+export const jumlahSlideHtml = (slides: Slide[]): number => slides.length + 1 + (adaSoal(slides) ? 1 : 0);
+
+/** Slide terakhir: murid mengisi nama, nilai dihitung di peramban, lalu dikirim lewat WhatsApp grup/guru atau email. */
+function slideKirim(kirim: KirimOpsi, kelasContoh: string): string {
+  const tombol = [
+    kirim.grup && `<a class="bt w" data-k="g" href="#" target="_blank" rel="noopener">Kirim ke Grup WhatsApp</a>`,
+    kirim.wa && `<a class="bt w" data-k="w" href="#" target="_blank" rel="noopener">WhatsApp Guru</a>`,
+    kirim.email && `<a class="bt" data-k="e" href="#" target="_blank" rel="noopener">Email Guru</a>`,
+  ].filter(Boolean).join('');
+  const info = adaJalurKirim(kirim)
+    ? `<p>${kirim.namaGuru ? `Laporan untuk <b>${esc(kirim.namaGuru)}</b>. ` : ''}Pilih salah satu jalur kirim. ${kirim.grup ? `Grup tujuan: <a href="${esc(kirim.grup)}" target="_blank" rel="noopener">${esc(kirim.grup)}</a>. Anggota grup dapat membaca nilaimu. ` : ''}</p>`
+    : `<p>Guru belum mengisi jalur kirim. Tekan <b>Salin ringkasan</b>, lalu kirim sendiri ke guru.</p>`;
+  return (
+    `<section class="s"><h2>&#128236; Kirim Hasil</h2><div class="c cy">` +
+    `<input id="axnm" class="in" type="text" maxlength="60" autocomplete="name" placeholder="Nama lengkap">` +
+    `<input id="axkl" class="in" type="text" maxlength="30" placeholder="Kelas${kelasContoh ? `, mis. ${esc(kelasContoh)}` : ''}">` +
+    `<button id="axh" type="button">Hitung nilai</button><div class="sc" id="axs">-</div>` +
+    `<div class="rp" id="axt">Tekan Hitung nilai untuk melihat ringkasan hasilmu.</div>` +
+    info +
+    `<div>${tombol}<button id="axy" type="button">Salin ringkasan</button></div><p class="ms" id="axm" role="status"></p></div></section>`
+  );
+}
+
+export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, slides?: Slide[], kirim: KirimOpsi = KIRIM_KOSONG): string {
   const daftar = slides ?? buildSlides(unit);
   const kelas = [identity.kelas && `Kelas ${identity.kelas}`, identity.fase && `Fase ${identity.fase}`].filter(Boolean).join(' · ');
   const chips = [identity.mataPelajaran, kelas, unit.jp, unit.elemen]
@@ -266,16 +331,19 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
     .map((s, i) => `<section class="s"><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${isiSlide(s)}</section>`)
     .join('');
 
+  const akhir = adaSoal(daftar) ? slideKirim(kirim, identity.kelas ? `Kelas ${identity.kelas}` : '') : '';
+  const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email });
+
   const body =
     `<noscript><style>#ax{height:auto}#ax .s{position:static;opacity:1;visibility:visible;transform:none}#ax .n{display:none}</style></noscript>` +
     `<div id="ax"><div class="pr" id="axp"></div>` +
     `<span class="bl" style="width:90px;height:90px;background:var(--p);right:-20px;top:70px"></span>` +
     `<span class="bl" style="width:60px;height:60px;background:var(--t);left:-14px;bottom:110px;animation-delay:-3s"></span>` +
-    `${cover}${isi}` +
+    `${cover}${isi}${akhir}` +
     `<div class="n"><button id="axb" aria-label="Sebelumnya">&#9664;</button><span id="axc">1 / 1</span><button id="axf" aria-label="Layar penuh">&#9974;</button><button id="axn" aria-label="Berikutnya">&#9654;</button></div></div>`;
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title><style>${CSS}</style></head><body>${body}<script>${JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title><style>${CSS}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
   );
 }

@@ -24,16 +24,47 @@ const STEPS: StepDef[] = [
   { id: 'cetak', nomor: '04', judul: 'Cetak', deskripsi: 'Preview dokumen lalu cetak dalam F4 Landscape' },
 ];
 
-/** Bilah atas: logo, empat langkah, status simpan, dan satu-satunya tombol Identitas. */
-export const Stepper: React.FC<StepperProps> = ({ ws, onBeforeNavigate }) => {
+/** Pill empat langkah (01 ATP · 02 RPP · 03 Materi · 04 Cetak). Ditaruh di bilah bawah bersama tombol Kembali/Lanjut. */
+export const StepPills: React.FC<StepperProps> = ({ ws, onBeforeNavigate }) => {
   const total = ws.units.length;
-
   const badgeFor = (id: WorkflowStep): string | null => {
     if (id === 'atp') return total > 0 ? `${total} unit` : null;
     if (id === 'materi') return total > 0 ? `opsional · ${ws.linkedCount}/${total}` : 'opsional';
     return null;
   };
+  return (
+    <nav aria-label="Alur kerja" className="min-w-0 max-w-full flex justify-center">
+      <div className="rt-seg">
+        {STEPS.map((s, i) => {
+          const active = ws.step === s.id;
+          const badge = badgeFor(s.id);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className="rt-step"
+              aria-current={active ? 'step' : undefined}
+              aria-label={`Langkah ${i + 1}: ${s.judul}`}
+              title={`Langkah ${i + 1}: ${s.deskripsi}`}
+              onClick={() => {
+                onBeforeNavigate?.();
+                ws.goToStep(s.id);
+              }}
+            >
+              <span className="rt-step-no">{s.nomor}</span>
+              {/* Di layar sempit hanya langkah aktif yang menampilkan nama */}
+              <span className={`rt-step-text ${active ? 'inline' : 'hidden sm:inline'}`}>{s.judul}</span>
+              {badge && <span className="rt-step-meta hidden xl:inline">{badge}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+};
 
+/** Bilah atas: logo, status simpan, dan satu-satunya tombol Identitas. Pill langkah ada di bilah bawah (StepNav). */
+export const Stepper: React.FC<StepperProps> = ({ ws, onBeforeNavigate }) => {
   const simpanOk = ws.storageStatus === 'ok';
 
   return (
@@ -47,33 +78,7 @@ export const Stepper: React.FC<StepperProps> = ({ ws, onBeforeNavigate }) => {
           </div>
         </div>
 
-        <nav aria-label="Alur kerja" className="flex-1 min-w-0 flex justify-center">
-          <div className="rt-seg">
-            {STEPS.map((s, i) => {
-              const active = ws.step === s.id;
-              const badge = badgeFor(s.id);
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  className="rt-step"
-                  aria-current={active ? 'step' : undefined}
-                  aria-label={`Langkah ${i + 1}: ${s.judul}`}
-                  title={`Langkah ${i + 1}: ${s.deskripsi}`}
-                  onClick={() => {
-                    onBeforeNavigate?.();
-                    ws.goToStep(s.id);
-                  }}
-                >
-                  <span className="rt-step-no">{s.nomor}</span>
-                  {/* Di layar sempit hanya langkah aktif yang menampilkan nama */}
-                  <span className={`rt-step-text ${active ? 'inline' : 'hidden sm:inline'}`}>{s.judul}</span>
-                  {badge && <span className="rt-step-meta hidden xl:inline">{badge}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        <span className="flex-1" aria-hidden="true" />
 
         <span
           className={`rt-pill shrink-0 ${simpanOk ? '' : '!border-red-300 !bg-red-50 !text-red-800'}`}

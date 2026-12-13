@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useWorkspace } from './workflow/useWorkspace';
 import { Stepper } from './workflow/Stepper';
+import { NavContext } from './workflow/NavContext';
 import { AppFooter } from './workflow/AppFooter';
 import { StepSkeleton } from './Skeleton';
 
@@ -157,6 +158,7 @@ export default function App() {
   }, [ws.step, showDonasi, adaModal]);
 
   return (
+    <NavContext.Provider value={{ ws, onBeforeNavigate: tutupDonasi }}>
     <div className="rt-skin min-h-screen bg-[#fcfbfa] text-neutral-900 flex flex-col">
       {/* Notifikasi */}
       {ws.notification && (
@@ -239,5 +241,6 @@ export default function App() {
         )}
       </Suspense>
     </div>
+    </NavContext.Provider>
   );
 }

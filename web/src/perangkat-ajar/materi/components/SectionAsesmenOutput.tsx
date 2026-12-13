@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { PromptFormData, AssessmentType, SubmissionType, OutputFormatType, WorkModeType, BentukSoalType } from '../types';
 import { BENTUK_SOAL_OPTIONS, normalizeBentukSoal } from '../data/presets';
 import { AiMediaPanel } from './AiMediaPanel';
+import { KirimNilaiPanel } from '../../workflow/KirimNilaiPanel';
 import {
   ShieldAlert,
   Award,
@@ -293,6 +294,14 @@ function doPost(e) {
                 placeholder="mis. Ibu Ratna Sari, M.Pd."
                 className="w-full px-3 py-1.5 text-xs border-2 border-stone-900 rounded bg-white"
               />
+            </div>
+
+            {/* Jalur kumpul nilai tanpa server: WhatsApp grup/guru dan email (seperti Quiz Studio) */}
+            <div className="p-3 bg-white border-2 border-emerald-800 rounded-md space-y-2">
+              <span className="block text-xs font-bold uppercase text-stone-900">
+                Jalur WhatsApp & Email Guru (tanpa Apps Script, opsional)
+              </span>
+              <KirimNilaiPanel gaya="neo" q={data.quizSettings} onChange={(patch) => onChange('quizSettings', { ...data.quizSettings, ...patch })} />
             </div>
 
             <div>

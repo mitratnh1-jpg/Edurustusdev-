@@ -14,7 +14,10 @@ import { LinkPanel } from '../LinkPanel';
 import { BloggerGuide } from '../BloggerGuide';
 import { BloggerRender } from '../BloggerRender';
 import { FloatingSheet } from '../FloatingSheet';
-import { buildMateriHtml, buildSlides, type Slide } from '../../materi/utils/materiHtml';
+import { buildMateriHtml, buildSlides, jumlahSlideHtml, type Slide } from '../../materi/utils/materiHtml';
+import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
+import { HtmlPreview } from '../HtmlPreview';
+import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../../materi/utils/appsScript';
 import { parseJenis } from '../../materi/utils/soalLatihan';
@@ -184,9 +187,11 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     () => (activeUnit ? slideEdit[activeUnit.key] ?? buildSlides(activeUnit) : []),
     [activeUnit, slideEdit]
   );
+  // Jalur kumpul nilai (WhatsApp grup/guru, email) dari pengaturan kuis; berlaku untuk semua unit
+  const kirim = useMemo(() => kirimDariQuiz(materiForm?.quizSettings, ws.identity.namaGuru), [materiForm?.quizSettings, ws.identity.namaGuru]);
   const htmlUnit = useMemo(
-    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif) : ''),
-    [activeUnit, ws.identity, slidesAktif]
+    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim) : ''),
+    [activeUnit, ws.identity, slidesAktif, kirim]
   );
 
   if (!activeUnit || !materiForm) {
@@ -240,7 +245,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
   const skripSemuaUnit = () =>
     buildMateriAppsScript(
-      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u)) }))
+      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u), kirim) }))
     );
 
   const urlScript = normalizeScriptUrl(scriptUrl);
@@ -337,21 +342,25 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </button>
             </div>
             <p className="text-[11px] text-neutral-600">
-              Terisi dari Excel: {slidesAktif.length + 1} slide, termasuk{' '}
+              Terisi dari Excel: {jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
               {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal latihan dan{' '}
               {parseJenis(activeUnit.modul.rppFormat.jenisKegiatan).length || 'jenis'} kegiatan. Isi kolom Soal Latihan dan Jenis Kegiatan di Excel untuk soal sendiri.
             </p>
-            {lihat && (
-              <iframe
-                title="Pratinjau materi"
-                srcDoc={htmlUnit}
-                sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-                allowFullScreen
-                className="w-full h-[60vh] border border-[#e5e0da] rounded-lg bg-white"
-              />
-            )}
+            {lihat && <HtmlPreview html={htmlUnit} title="Pratinjau materi" />}
           </div>
         </section>
+
+        {/* Kumpul nilai tanpa server: WhatsApp grup / guru / email */}
+        <Lipat
+          judul="Kumpulkan nilai lewat WhatsApp atau email"
+          ket={
+            adaJalurKirim(kirim)
+              ? `Aktif: ${[kirim.grup && 'grup WhatsApp', kirim.wa && 'WhatsApp guru', kirim.email && 'email guru'].filter(Boolean).join(', ')}. Muncul di slide Kirim Hasil.`
+              : 'Tanpa Apps Script. Isi grup WhatsApp, nomor, atau email agar murid bisa mengirim hasil latihan.'
+          }
+        >
+          <KirimNilaiPanel q={materiForm.quizSettings} onChange={(patch) => ws.updateMateriForm({ quizSettings: { ...materiForm.quizSettings, ...patch } })} />
+        </Lipat>
 
         {/* Otomatis: Apps Script */}
         <Lipat
@@ -417,7 +426,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         open={slideOpen}
         onClose={() => setSlideOpen(false)}
         title="Atur slide materi"
-        subtitle={`Unit ${activeUnit.nomor}: ${activeUnit.judul} · ${slidesAktif.length + 1} slide`}
+        subtitle={`Unit ${activeUnit.nomor}: ${activeUnit.judul} · ${jumlahSlideHtml(slidesAktif)} slide`}
         footer={
           <div className="flex justify-end">
             <button type="button" className="rt-btn rt-btn-primary" onClick={() => setSlideOpen(false)}>
