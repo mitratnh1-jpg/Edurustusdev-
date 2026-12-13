@@ -424,7 +424,7 @@ export function generatePromptInduk(
     lines.push('    Pengganti yang disarankan: if bersarang untuk &&; function biasa untuk =>; Math.min, Math.max, atau Math.sign(selisih) untuk perbandingan besar-kecil; batas loop dengan !== atau forEach; selector CSS memakai class, bukan >.');
     lines.push('  * Font lewat satu tag link Google Fonts tanpa tanda &.');
     lines.push('  * Data di blok script terpisah (window.NQ_ST untuk data slide dan teks, window.NQ_QB untuk bank soal), mesin kuis di blok script terakhir, inisialisasi saat event load.');
-    lines.push('  * Setiap slide Materi di window.NQ_ST dan setiap soal di window.NQ_QB membawa properti conceptId (teks ASCII biasa, sama dengan id konsep di A.3c). Properti ini hanya data: jangan ditampilkan sebagai kode kepada murid, cukup tampilkan judul konsep sebagai label kecil bila membantu.');
+    lines.push('  * Setiap slide Materi di window.NQ_ST dan setiap soal di window.NQ_QB membawa properti conceptIds (array ID konsep yang benar-benar dibahas; boleh lebih dari satu). Untuk kompatibilitas, conceptId boleh diisi dengan ID konsep utama. Properti ini hanya data: jangan ditampilkan sebagai kode kepada murid, cukup tampilkan judul konsep sebagai label kecil bila membantu.');
     lines.push('  * Jika terdapat gambar, ubah ke ukuran /s800/ pada URL gambar Blogger, dan gambar soal berikutnya di-preload.');
     if (mediaAiAktif) {
       lines.push('  * Contoh markup di aturan B.11 (iframe, figure, img, onerror) hanya menunjukkan struktur. Implementasinya tetap lewat createElement dan properti, mis. img.onerror = function.');
@@ -506,7 +506,7 @@ export function generatePromptInduk(
         ? 'Tahap 0 (peta konsep, sudah disetujui guru): ringkas peta di A.3c dalam satu tabel (id | konsep | prasyarat | hubungan | indikator | miskonsepsi), periksa kelengkapannya terhadap delapan hal di aturan B.PETA f, lalu langsung lanjut ke Tahap 1.'
         : 'Tahap 0 (peta konsep, WAJIB dan berhenti di sini): susun atau lengkapi peta konsep dari A.1-A.3c (masalah utama, capaian akhir, tujuan terukur, konsep dengan id, subkonsep, prasyarat, hubungan, miskonsepsi, contoh, penerapan, indikator) dalam tabel, tambahkan hasil pemeriksaan delapan hal di aturan B.PETA f beserta rekomendasi perbaikan, lalu BERHENTI dan tanya: setujui atau revisi peta? Jangan membuat slide sebelum guru menyetujui.'
     );
-    lines.push(`Tahap 1: Tulis asumsi (maks 5 baris), lalu peta slide dalam tabel: No | Judul | conceptId | Tujuan | Aktivitas | Durasi | Bukti belajar. Setiap baris slide Materi dan soal wajib punya conceptId. Slide isi hanya empat bagian: Tujuan Pembelajaran, Apersepsi dan Pemantik, Materi, Quiz/Soal (aturan B.${nomorWajibB}).`);
+    lines.push(`Tahap 1: Tulis asumsi (maks 5 baris), lalu peta slide dalam tabel: No | Judul | conceptIds | Tujuan | Aktivitas | Durasi | Bukti belajar. Setiap baris slide Materi dan soal wajib punya conceptIds (satu atau lebih ID yang benar-benar relevan). Slide isi hanya empat bagian: Tujuan Pembelajaran, Apersepsi dan Pemantik, Materi, Quiz/Soal (aturan B.${nomorWajibB}).`);
     lines.push('Jika mode "rancangan dulu", berhenti di sini dan tanya: lanjut atau revisi?');
     lines.push('Tahap 2: Hasilkan keluaran sesuai A.7.');
     if (isCActive) {

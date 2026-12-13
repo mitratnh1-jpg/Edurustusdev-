@@ -51,10 +51,11 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
   const konsep = peta?.konsep ?? [];
   const adaKonsep = konsep.length > 0;
   const idKonsep = new Set(konsep.map((k) => k.id));
-  const belumTerkait = slides.filter((s) => !s.conceptId || !idKonsep.has(s.conceptId)).length;
+  const idsSlide = (s: Slide) => Array.from(new Set([...(s.conceptIds || []), ...(s.conceptId ? [s.conceptId] : [])])).filter((id) => idKonsep.has(id));
+  const belumTerkait = slides.filter((s) => idsSlide(s).length === 0).length;
   const sarankanSemua = () => {
     if (!peta) return;
-    onChange(slides.map((s) => (s.conceptId && idKonsep.has(s.conceptId) ? s : { ...s, conceptId: sarankanKonsep(s, peta) ?? s.conceptId })));
+    onChange(slides.map((s) => (idsSlide(s).length ? s : { ...s, conceptId: sarankanKonsep(s, peta) ?? s.conceptId })));
   };
 
   return (
@@ -188,22 +189,19 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             {adaKonsep && (
               <label className="block space-y-1">
                 <span className="text-xs font-semibold">Konsep terkait</span>
-                <select
-                  className={inputKelas}
-                  style={{ fontSize: 16 }}
-                  value={s.conceptId && idKonsep.has(s.conceptId) ? s.conceptId : ''}
-                  onChange={(e) => set(i, { conceptId: e.target.value || undefined })}
-                >
-                  <option value="">(belum terkait konsep)</option>
-                  {konsep.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.judul || '(konsep tanpa judul)'}
-                    </option>
-                  ))}
-                </select>
-                {(!s.conceptId || !idKonsep.has(s.conceptId)) && (
-                  <span className="block text-[11px] font-bold text-amber-800">Slide ini belum terkait konsep apa pun.</span>
-                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-stone-300 p-2 bg-white">
+                  {konsep.map((k) => {
+                    const checked = idsSlide(s).includes(k.id);
+                    return <label key={k.id} className="flex items-start gap-2 text-xs py-1">
+                      <input type="checkbox" checked={checked} onChange={(e) => {
+                        const next = e.target.checked ? [...idsSlide(s), k.id] : idsSlide(s).filter((id) => id !== k.id);
+                        set(i, { conceptIds: next, conceptId: next[0] });
+                      }} />
+                      <span>{k.judul || '(konsep tanpa judul)'}</span>
+                    </label>;
+                  })}
+                </div>
+                {idsSlide(s).length === 0 && <span className="block text-[11px] font-bold text-amber-800">Slide ini belum terkait konsep apa pun.</span>}
               </label>
             )}
 

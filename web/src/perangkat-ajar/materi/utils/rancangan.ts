@@ -5,6 +5,7 @@
  */
 import type {
   ButirAsesmen,
+  SumberRujukan,
   KedalamanMateri,
   KonsepPembelajaran,
   KonteksMasalah,
@@ -90,6 +91,8 @@ export function deteksiJenjang(data: Pick<PromptFormData, 'jenjangKelasFase' | '
   if (/\bsd\b|\bmi\b|madrasah ibtidaiyah/.test(t)) return 'SD';
   if (/fase\s*[abc]\b/.test(t)) return 'SD';
   if (/fase\s*d\b/.test(t)) return 'SMP';
+  if (/fase\s*e\b/.test(t)) return /\bsmk\b|\bmak\b|vokasi|kejuruan/.test(t) ? 'SMK' : 'SMA';
+  if (/fase\s*f\b/.test(t)) return /\bsmk\b|\bmak\b|vokasi|kejuruan/.test(t) ? 'SMK' : 'SMA';
   return undefined;
 }
 
@@ -116,6 +119,7 @@ export const konsepBaru = (judul = ''): KonsepPembelajaran => ({
   prasyarat: [],
   prasyaratIds: [],
   subKonsep: [],
+  subKonsepNodes: [],
   relasi: [],
   tujuanIds: [],
   indikator: [],
@@ -163,6 +167,7 @@ export function normalisasiPeta(raw: unknown): PetaKonsep {
         prasyarat: daftar(k.prasyarat),
         prasyaratIds: daftar(k.prasyaratIds),
         subKonsep: daftar(k.subKonsep),
+        subKonsepNodes: (Array.isArray(k.subKonsepNodes) ? k.subKonsepNodes : []).filter(x => x && typeof x === 'object').slice(0, 100).map(x => { const n=x as Record<string, unknown>; return { id: teks(n.id) || idBaru('sub'), judul: teks(n.judul).slice(0, 300), deskripsi: teks(n.deskripsi).slice(0, 2000), indikator: daftar(n.indikator).slice(0, 30), contoh: daftar(n.contoh).slice(0, 30) }; }),
         relasi: (Array.isArray(k.relasi) ? k.relasi : [])
           .filter((y) => y && typeof y === 'object')
           .map((y) => y as Record<string, unknown>)
@@ -209,6 +214,7 @@ export function normalisasiPeta(raw: unknown): PetaKonsep {
   const status = legacy ? 'approved' : (['draft', 'review', 'approved', 'revision-required'].includes(teks(a.status)) ? teks(a.status) : 'draft');
   return {
     masalahUtama: teks(r.masalahUtama), capaianAkhir: teks(r.capaianAkhir), konsep: konsepMigrasi, tujuan,
+    sumberRujukan: (Array.isArray(r.sumberRujukan) ? r.sumberRujukan : []).filter(x => x && typeof x === 'object').slice(0, 100).map(x => { const v=x as Record<string, unknown>; return { id: teks(v.id) || idBaru('src'), judul: teks(v.judul).slice(0, 500), penulis: teks(v.penulis).slice(0, 300), tahun: teks(v.tahun).slice(0, 20), penerbit: teks(v.penerbit).slice(0, 300), url: teks(v.url).slice(0, 2000), jenis: (['buku','jurnal','dokumen-resmi','situs'].includes(teks(v.jenis)) ? teks(v.jenis) : 'situs') as SumberRujukan['jenis'], statusVerifikasi: v.statusVerifikasi === 'diperiksa-guru' ? 'diperiksa-guru' : 'belum-diverifikasi', catatan: teks(v.catatan).slice(0, 2000) }; }),
     disetujui: status === 'approved',
     approval: { status: status as 'draft' | 'review' | 'approved' | 'revision-required', currentRevision: revisi,
       ...(typeof a.approvedRevision === 'number' ? { approvedRevision: a.approvedRevision } : legacy ? { approvedRevision: revisi } : {}),
@@ -341,6 +347,7 @@ export interface SlideRingkas {
   id: string;
   judul: string;
   conceptId?: string;
+  conceptIds?: string[];
   kind?: string;
 }
 
@@ -426,10 +433,10 @@ export function validasiRancangan(data: PromptFormData, slides?: SlideRingkas[])
     if (n === 0) rek.push('Belum ada konsep. Tambahkan konsep utama dan subkonsepnya.');
     else {
       s += (Math.min(n, 4) / 4) * 40;
-      s += rasio(peta.konsep.filter((k) => k.subKonsep.filter((x) => x.trim()).length > 0).length, n) * 30;
+      s += rasio(peta.konsep.filter((k) => k.subKonsep.filter((x) => x.trim()).length > 0 || (k.subKonsepNodes || []).some((x) => x.judul.trim())).length, n) * 30;
       s += rasio(peta.konsep.filter((k) => isi(k.deskripsi, 10)).length, n) * 30;
       if (n < 3) rek.push('Peta konsep minimal memuat 3 konsep agar materi tidak dangkal.');
-      const tanpaSub = peta.konsep.filter((k) => k.subKonsep.filter((x) => x.trim()).length === 0);
+      const tanpaSub = peta.konsep.filter((k) => k.subKonsep.filter((x) => x.trim()).length === 0 && !(k.subKonsepNodes || []).some((x) => x.judul.trim()));
       if (tanpaSub.length > 0) rek.push(`Tambahkan subkonsep pada: ${tanpaSub.map((k) => k.judul || '(tanpa judul)').join(', ')}.`);
     }
     hasil.push({ kode: 'struktur', nama: 'Struktur konsep', skor: batas(s), rubrik: 'Jumlah konsep hingga 4 (40), subkonsep terisi (30), deskripsi konsep (30).', rekomendasi: rek });
@@ -491,12 +498,12 @@ export function validasiRancangan(data: PromptFormData, slides?: SlideRingkas[])
     const n = peta.konsep.length;
     if (slides && slides.length > 0 && n > 0) {
       const ids = new Set(peta.konsep.map((k) => k.id));
-      const terkait = slides.filter((x) => x.conceptId && ids.has(x.conceptId));
-      const konsepTercakup = peta.konsep.filter((k) => slides.some((x) => x.conceptId === k.id));
+      const terkait = slides.filter((x) => (x.conceptIds || []).some((id) => ids.has(id)) || (x.conceptId && ids.has(x.conceptId)));
+      const konsepTercakup = peta.konsep.filter((k) => slides.some((x) => (x.conceptIds || []).includes(k.id) || x.conceptId === k.id));
       s = rasio(konsepTercakup.length, n) * 60 + rasio(terkait.length, slides.length) * 40;
-      const tanpa = slides.filter((x) => !x.conceptId || !ids.has(x.conceptId));
+      const tanpa = slides.filter((x) => !((x.conceptIds || []).some((id) => ids.has(id)) || (x.conceptId && ids.has(x.conceptId))));
       if (tanpa.length > 0) rek.push(`Slide belum terkait konsep: ${tanpa.slice(0, 4).map((x) => `"${x.judul}"`).join(', ')}${tanpa.length > 4 ? ` dan ${tanpa.length - 4} lainnya` : ''}. Hubungkan, revisi, atau hapus.`);
-      const belum = peta.konsep.filter((k) => !slides.some((x) => x.conceptId === k.id));
+      const belum = peta.konsep.filter((k) => !slides.some((x) => (x.conceptIds || []).includes(k.id) || x.conceptId === k.id));
       if (belum.length > 0) rek.push(`Konsep belum muncul di slide mana pun: ${belum.map((k) => k.judul || '(tanpa judul)').join(', ')}.`);
     } else if (slides && slides.length > 0) {
       rek.push('Slide belum dapat diselaraskan karena peta konsep masih kosong.');
@@ -533,6 +540,9 @@ export function validasiRancangan(data: PromptFormData, slides?: SlideRingkas[])
     hasil.push({ kode: 'asesmen', nama: 'Kesesuaian asesmen', skor: batas(s), rubrik: 'Tujuan terlayani (35), konsep berindikator (25), butir asesmen tervalidasi (40) bila metadata butir tersedia.', rekomendasi: rek });
   }
 
+  if (!peta.sumberRujukan?.some((src) => src.judul.trim() && src.penulis.trim() && src.tahun.trim())) {
+    hasil.find((h) => h.kode === 'kedalaman')?.rekomendasi.push('Belum ada sumber rujukan dengan judul, penulis/lembaga, dan tahun yang tercatat. Tambahkan referensi yang benar-benar diperiksa, terutama untuk fakta, angka, rumus, dan prosedur.');
+  }
   const urutan = analisisUrutanBelajar(peta);
   if (urutan.siklus.length) hasil.find((h) => h.kode === 'koherensi')!.rekomendasi.push(`Siklus prasyarat terdeteksi pada konsep: ${urutan.siklus.flat().join(', ')}. Putuskan salah satu arah hubungan.`);
   if (urutan.prasyaratTidakValid.length) hasil.find((h) => h.kode === 'koherensi')!.rekomendasi.push(`Ada ${urutan.prasyaratTidakValid.length} prasyarat yang menunjuk ID konsep yang tidak ada.`);
@@ -615,10 +625,10 @@ export function sarankanKonsep(slide: { judul: string; isi?: string }, peta: Pet
 }
 
 /** Isi slideIds tiap konsep dari kaitan slide saat ini. Mengembalikan peta yang sama bila tidak ada perubahan. */
-export function sinkronSlideIds(peta: PetaKonsep, slides: { id: string; conceptId?: string }[]): PetaKonsep {
+export function sinkronSlideIds(peta: PetaKonsep, slides: { id: string; conceptId?: string; conceptIds?: string[] }[]): PetaKonsep {
   let berubah = false;
   const konsep = peta.konsep.map((k) => {
-    const ids = slides.filter((x) => x.conceptId === k.id).map((x) => x.id);
+    const ids = slides.filter((x) => (x.conceptIds || []).includes(k.id) || x.conceptId === k.id).map((x) => x.id);
     if (ids.length === k.slideIds.length && ids.every((x, i) => x === k.slideIds[i])) return k;
     berubah = true;
     return { ...k, slideIds: ids };
@@ -630,7 +640,7 @@ export function sinkronSlideIds(peta: PetaKonsep, slides: { id: string; conceptI
 // Ekspor dan impor JSON
 // ---------------------------------------------------------------------------
 
-export const VERSI_RANCANGAN = 2;
+export const VERSI_RANCANGAN = 3;
 
 export function eksporRancangan(data: PromptFormData): string {
   return JSON.stringify(
@@ -675,10 +685,16 @@ export function imporRancangan(json: string): HasilImpor {
   const rawPeta = r.petaKonsep && typeof r.petaKonsep === 'object' ? r.petaKonsep as Record<string, unknown> : {};
   const rawKonsep = Array.isArray(rawPeta.konsep) ? rawPeta.konsep : [];
   const rawTujuan = Array.isArray(rawPeta.tujuan) ? rawPeta.tujuan : [];
-  if (rawKonsep.length > 200 || rawTujuan.length > 200) return { ok: false, pesan: 'Jumlah konsep atau tujuan melebihi batas 200.' };
+  const rawSumber = Array.isArray(rawPeta.sumberRujukan) ? rawPeta.sumberRujukan : [];
+  if (rawKonsep.length > 200 || rawTujuan.length > 200 || rawSumber.length > 100) return { ok: false, pesan: 'Jumlah konsep/tujuan maksimal 200 dan sumber maksimal 100.' };
   const idsK = rawKonsep.map(x => x && typeof x === 'object' ? teks((x as Record<string, unknown>).id) : '').filter(Boolean);
   const idsT = rawTujuan.map(x => x && typeof x === 'object' ? teks((x as Record<string, unknown>).id) : '').filter(Boolean);
   if (new Set([...idsK, ...idsT]).size !== idsK.length + idsT.length) return { ok: false, pesan: 'Ditemukan ID konsep atau tujuan yang duplikat/tumpang tindih.' };
+  const idsSub = rawKonsep.flatMap(x => x && typeof x === 'object' && Array.isArray((x as Record<string, unknown>).subKonsepNodes) ? ((x as Record<string, unknown>).subKonsepNodes as unknown[]).filter(y => y && typeof y === 'object').map(y => teks((y as Record<string, unknown>).id)).filter(Boolean) : []);
+  const idsSumber = rawSumber.filter(x => x && typeof x === 'object').map(x => teks((x as Record<string, unknown>).id)).filter(Boolean);
+  if (new Set(idsSub).size !== idsSub.length || new Set(idsSumber).size !== idsSumber.length) return { ok: false, pesan: 'Ditemukan ID subkonsep atau sumber rujukan yang duplikat.' };
+  const urlSumberInvalid = rawSumber.some(x => { if (!x || typeof x !== 'object') return false; const url = teks((x as Record<string, unknown>).url).trim(); return !!url && !/^https?:\/\//i.test(url); });
+  if (urlSumberInvalid) return { ok: false, pesan: 'URL sumber harus menggunakan alamat http:// atau https://.' };
   const setK = new Set(idsK); const setT = new Set(idsT);
   const referensiRusak = rawKonsep.some(x => { if (!x || typeof x !== 'object') return false; const k=x as Record<string, unknown>; const rel = (Array.isArray(k.relasi) ? k.relasi : []).filter(y => y && typeof y === 'object').map(y => teks((y as Record<string, unknown>).targetId)); return [...daftar(k.prasyaratIds), ...rel].some(id => !setK.has(id)) || daftar(k.tujuanIds).some(id => !setT.has(id)); });
   if (referensiRusak) return { ok: false, pesan: 'Ada hubungan konsep atau tujuan yang menunjuk ID yang tidak tersedia.' };
@@ -799,7 +815,8 @@ export function barisPetaKonsep(data: PromptFormData, bersih: boolean): string[]
         .map((r) => `${r.jenis} -> ${judul.get(r.targetId)}`);
       [
         butir('prasyarat', k.prasyarat),
-        butir('subkonsep', k.subKonsep),
+        butir('subkonsep lama', k.subKonsep),
+        ...(k.subKonsepNodes || []).map((sub) => `subkonsep [${sub.id}] ${rapat(sub.judul)}${sub.deskripsi ? `: ${rapat(sub.deskripsi)}` : ''}${sub.indikator.length ? ` | indikator: ${sub.indikator.join('; ')}` : ''}`),
         rel.length > 0 ? `hubungan: ${rel.join('; ')}` : null,
         k.tujuanIds.length > 0 ? `melayani tujuan: ${k.tujuanIds.join(', ')}` : null,
         butir('indikator penguasaan', k.indikator),
@@ -810,6 +827,10 @@ export function barisPetaKonsep(data: PromptFormData, bersih: boolean): string[]
         .filter((x): x is string => !!x)
         .forEach((x) => out.push(`     - ${x}`));
     });
+    if ((peta.sumberRujukan || []).length) {
+      out.push('- Sumber rujukan yang dicatat (status harus diperiksa guru; jangan mengarang metadata):');
+      (peta.sumberRujukan || []).forEach((src, i) => out.push(`  ${i + 1}. ${src.judul} — ${src.penulis || 'penulis/lembaga tidak dicatat'} (${src.tahun || 'tahun tidak dicatat'}), ${src.penerbit || src.jenis}; ${src.url || 'URL tidak dicatat'}; status: ${src.statusVerifikasi}; catatan: ${src.catatan || '-'}`));
+    }
     out.push(
       `- Status peta: ${peta.disetujui ? 'SUDAH DIPERIKSA DAN DISETUJUI guru (boleh dilanjutkan ke slide)' : 'BELUM disetujui guru: tampilkan ringkasan peta lebih dulu dan tunggu persetujuan sebelum membuat slide'}`
     );
@@ -828,7 +849,7 @@ export function aturanDesain(data: PromptFormData): string[] {
   out.push('   b. Peta konsep dahulu: kerangka utama materi adalah peta konsep di A.3c (konsep utama, subkonsep, prasyarat, hubungan sebab-akibat/bagian/perbandingan/pengembangan, miskonsepsi, penerapan, indikator). Jika A.3c kosong atau belum disetujui, susun dan tampilkan peta itu lebih dahulu dalam bentuk tabel, lalu BERHENTI dan minta persetujuan. Dilarang membuat slide sebelum peta selesai dan disetujui.');
   out.push('   c. Tujuh lapisan kedalaman (pakai yang aktif di A.3c; boleh beberapa slide per lapisan, tidak harus satu slide per lapisan): konteks dan fenomena; pertanyaan pemantik; konsep dan prinsip; contoh konkret dan pemodelan; analisis dan latihan terbimbing; penerapan mandiri; sintesis dan refleksi.');
   out.push('   d. Slide adalah representasi materi: fenomena (foto, kasus nyata) -> konsep dasar (penjelasan, diagram) -> hubungan konsep (bagan, alur, perbandingan) -> contoh (demonstrasi) -> analisis (studi kasus, aktivitas) -> penerapan (simulasi, tugas) -> sintesis (rangkuman visual, refleksi). Setiap slide punya fungsi pedagogis yang jelas, bukan sekadar kumpulan teks.');
-  out.push('   e. Keterkaitan wajib: setiap slide Materi dan setiap soal memuat conceptId yang menunjuk id konsep di A.3c (satu slide boleh memuat beberapa konsep bila perlu). Di data slide (window.NQ_ST) dan bank soal (window.NQ_QB) simpan conceptId sebagai teks biasa. Setiap konsep punya tujuan dan indikator; setiap pertanyaan mengukur indikator konsep yang dirujuknya; setiap aktivitas menghasilkan bukti belajar. Urutan slide boleh diubah guru tanpa merusak conceptId.');
+  out.push('   e. Keterkaitan wajib: setiap slide Materi dan setiap soal memuat conceptIds berupa array satu atau lebih ID konsep yang benar-benar dibahas/diukur. conceptId boleh dipakai sebagai ID konsep utama untuk kompatibilitas. Setiap konsep punya tujuan dan indikator; setiap pertanyaan mengukur indikator konsep yang dirujuknya; setiap aktivitas menghasilkan bukti belajar. Urutan slide boleh diubah guru tanpa merusak ID.');
   out.push('   f. Validasi sebelum menyerahkan hasil: periksa delapan hal, yaitu spesifisitas, kontekstualitas, keterukuran tujuan, struktur konsep, koherensi urutan, kedalaman (penjelasan, contoh, penerapan), kesesuaian slide dengan tujuan, dan kesesuaian asesmen. Jika ada yang gagal, perbaiki dahulu, lalu tulis ringkasan pemeriksaan singkat di akhir.');
   if (jenjang) {
     const p = PROFIL_JENJANG[jenjang];
@@ -836,7 +857,7 @@ export function aturanDesain(data: PromptFormData): string[] {
   } else {
     out.push('   g. Adaptasi jenjang: sesuaikan kedalaman, bahasa, kompleksitas, dan bentuk penerapan dengan jenjang di A.1. SD: konkret dan visual (mengamati, mengelompokkan, mencoba). SMP: hubungan sebab-akibat (eksperimen, perbandingan, pemecahan masalah). SMA: analitis dan argumentatif (analisis data, penelitian, argumentasi). SMK: teknis dan prosedural (demonstrasi, praktik, job sheet, produk kerja).');
   }
-  out.push('   h. Penanda verifikasi: tandai [VERIFIKASI] pada setiap fakta, angka, rumus, prosedur, dan sumber yang perlu dicek guru. Jangan mengarang. Prosedur keselamatan wajib ditandai.');
+  out.push('   h. Penanda verifikasi: tandai [VERIFIKASI] pada setiap fakta, angka, rumus, prosedur, dan sumber yang perlu dicek guru. Gunakan sumber rujukan yang tercatat di A.3c bila relevan; jangan mengarang penulis, tahun, penerbit, URL, kutipan, atau isi sumber. Status diperiksa guru bukan bukti validitas otomatis. Prosedur keselamatan wajib ditandai.');
   out.push('   i. Struktur empat bagian slide (Tujuan Pembelajaran, Apersepsi dan Pemantik, Materi, Quiz/Soal) TETAP dipertahankan. Yang diperdalam adalah isi bagian Materi: lapisan kedalaman dan peta konsep dipetakan ke dalam bagian itu.');
   return out;
 }

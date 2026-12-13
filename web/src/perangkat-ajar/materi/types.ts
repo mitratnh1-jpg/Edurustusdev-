@@ -84,6 +84,14 @@ export interface RelasiKonsep {
 }
 
 /** Satu node peta konsep. Setiap node menjadi sumber pembentukan bagian materi dan slide. */
+export interface SubKonsepPembelajaran {
+  id: string;
+  judul: string;
+  deskripsi: string;
+  indikator: string[];
+  contoh: string[];
+}
+
 export interface KonsepPembelajaran {
   id: string;
   judul: string;
@@ -93,6 +101,8 @@ export interface KonsepPembelajaran {
   /** ID konsep prasyarat; field teks di atas dipertahankan untuk kompatibilitas. */
   prasyaratIds: string[];
   subKonsep: string[];
+  /** Subkonsep terstruktur; subKonsep teks dipertahankan untuk kompatibilitas lama. */
+  subKonsepNodes?: SubKonsepPembelajaran[];
   relasi: RelasiKonsep[];
   /** Id tujuan pembelajaran (TujuanTerukur) yang dilayani konsep ini. */
   tujuanIds: string[];
@@ -157,11 +167,25 @@ export interface PemetaanAktivitas {
   alokasiMenit: number;
 }
 
+export interface SumberRujukan {
+  id: string;
+  judul: string;
+  penulis: string;
+  tahun: string;
+  penerbit: string;
+  url: string;
+  jenis: 'buku' | 'jurnal' | 'dokumen-resmi' | 'situs';
+  statusVerifikasi: 'belum-diverifikasi' | 'diperiksa-guru';
+  catatan: string;
+}
+
 export interface PetaKonsep {
   masalahUtama: string;
   capaianAkhir: string;
   konsep: KonsepPembelajaran[];
   tujuan: TujuanTerukur[];
+  /** Referensi yang menjadi landasan materi; status verifikasi dicatat, bukan diasumsikan benar. */
+  sumberRujukan?: SumberRujukan[];
   /** Guru menyatakan struktur sudah diperiksa. AI tidak boleh membuat slide sebelum ini benar. */
   disetujui: boolean;
   /** Status berbasis revisi; disetujui tetap dipakai untuk data lama. */

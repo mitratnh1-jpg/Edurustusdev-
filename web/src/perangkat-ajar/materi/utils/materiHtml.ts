@@ -36,6 +36,8 @@ export interface Slide {
   video?: string;
   /** Id konsep pada peta konsep yang diwakili slide ini. Kosong pada data lama atau slide yang belum dikaitkan. */
   conceptId?: string;
+  /** Banyak konsep dapat dijelaskan dalam satu slide; conceptId dipertahankan untuk data lama. */
+  conceptIds?: string[];
 }
 
 /** Gaya tampilan deck: 'saat-ini' (asli), 'minimalis' (modern minimalis), 'persegi' (persegi modern ala WordPress). */
@@ -635,9 +637,10 @@ export function buildMateriHtml(
 
   const isi = daftar
     .map((s, i) => {
-      const namaKonsep = s.conceptId && Object.prototype.hasOwnProperty.call(konsep, s.conceptId) ? konsep[s.conceptId] : '';
-      const label = namaKonsep ? `<p class="kn">Konsep: ${esc(namaKonsep)}</p>` : '';
-      const atribut = namaKonsep && s.conceptId ? ` data-concept="${esc(s.conceptId)}"` : '';
+      const idsKonsep = Array.from(new Set([...(s.conceptIds || []), ...(s.conceptId ? [s.conceptId] : [])])).filter((id) => Object.prototype.hasOwnProperty.call(konsep, id));
+      const namaKonsep = idsKonsep.map((id) => konsep[id]).filter(Boolean);
+      const label = namaKonsep.length ? `<p class="kn">Konsep: ${namaKonsep.map(esc).join(' · ')}</p>` : '';
+      const atribut = idsKonsep.length ? ` data-concepts="${esc(idsKonsep.join(','))}"` : '';
       return `<section class="s"${atribut}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${label}${mediaSlide(s)}${isiSlide(s)}</section>`;
     })
     .join('');

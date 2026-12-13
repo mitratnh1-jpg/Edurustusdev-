@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronDown, Download, Network, Plus, Trash2, Upload } from 'lucide-react';
-import type { JenisRelasi, KonsepPembelajaran, PetaKonsep, PromptFormData, TujuanTerukur } from '../types';
+import type { JenisRelasi, KonsepPembelajaran, PetaKonsep, PromptFormData, TujuanTerukur, SumberRujukan } from '../types';
 import {
   LAPISAN,
   SEMUA_LAPISAN,
@@ -101,6 +101,12 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
     simpan({ ...peta, konsep: peta.konsep.map((k) => (k.id === id ? { ...k, ...patch } : k)) });
   const ubahTujuan = (id: string, patch: Partial<TujuanTerukur>) =>
     simpan({ ...peta, tujuan: peta.tujuan.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+
+  const tambahSumber = () => {
+    const sumber: SumberRujukan = { id: `src-${Date.now().toString(36)}`, judul: '', penulis: '', tahun: '', penerbit: '', url: '', jenis: 'situs', statusVerifikasi: 'belum-diverifikasi', catatan: '' };
+    simpan({ ...peta, sumberRujukan: [...(peta.sumberRujukan || []), sumber] });
+  };
+  const ubahSumber = (id: string, patch: Partial<SumberRujukan>) => simpan({ ...peta, sumberRujukan: (peta.sumberRujukan || []).map((x) => x.id === id ? { ...x, ...patch } : x) });
 
   const tambahKonsep = () => {
     const k = konsepBaru();
@@ -232,6 +238,18 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
           {analisis.prasyaratTidakValid.length > 0 && <div className="border-2 border-amber-500 bg-amber-50 rounded-lg p-3 text-xs text-amber-900"><b>Referensi prasyarat rusak.</b> Ada ID konsep yang tidak ditemukan; periksa pilihan prasyarat.</div>}
           {peta.konsep.length === 0 && <p className="text-xs text-stone-600 italic">Belum ada konsep. Tambahkan konsep utama lalu subkonsepnya. Anda juga bisa membiarkan kosong agar AI merancang peta lebih dulu dan menunggu persetujuan Anda.</p>}
 
+          {peta.konsep.length > 0 && <section className="rounded-lg border-2 border-sky-300 bg-sky-50 p-3 space-y-2" aria-label="Peta hubungan konsep">
+            <div className="flex items-center justify-between gap-2"><b className="text-xs uppercase tracking-wide">Peta hubungan konsep</b><span className="text-[10px] text-stone-600">Urutan belajar dari prasyarat ke konsep lanjutan</span></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {tertata.map((node, index) => <div key={node.id} className="min-w-0 rounded-lg border-2 border-stone-900 bg-white p-2 shadow-[2px_2px_0_#1c1917]">
+                <div className="text-[10px] font-mono text-stone-500">NODE {index + 1}</div><div className="font-semibold text-xs break-words">{node.judul || 'Konsep tanpa judul'}</div>
+                {node.prasyaratIds.length > 0 && <div className="mt-1 text-[10px] text-sky-800">← Prasyarat: {node.prasyaratIds.map(id => peta.konsep.find(k => k.id === id)?.judul || 'Referensi hilang').join(', ')}</div>}
+                {node.relasi.length > 0 && <div className="mt-1 text-[10px] text-emerald-800">Relasi: {node.relasi.map(r => `${r.jenis} → ${peta.konsep.find(k => k.id === r.targetId)?.judul || 'Referensi hilang'}`).join('; ')}</div>}
+              </div>)}
+            </div>
+            <p className="text-[10px] text-stone-600">Tampilan ini memiliki alternatif daftar di bawah, sehingga tetap dapat digunakan dengan keyboard dan layar kecil.</p>
+          </section>}
+
           {tertata.map((k, i) => {
             const buka = terbuka[k.id] ?? false;
             const lainnya = peta.konsep.filter((x) => x.id !== k.id);
@@ -247,7 +265,7 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold text-sm text-stone-900 truncate">{k.judul || '(konsep tanpa judul)'}</span>
                     <span className="block text-[11px] text-stone-600 truncate">
-                      {k.subKonsep.filter((x) => x.trim()).length} subkonsep · {k.relasi.length} hubungan · {k.indikator.filter((x) => x.trim()).length} indikator
+                      {(k.subKonsepNodes?.length || k.subKonsep.filter((x) => x.trim()).length)} subkonsep · {k.relasi.length} hubungan · {k.indikator.filter((x) => x.trim()).length} indikator
                     </span>
                   </span>
                   <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${buka ? 'rotate-180' : ''}`} aria-hidden />
@@ -266,7 +284,17 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
                       <textarea rows={2} value={k.deskripsi} onChange={(e) => ubahKonsep(k.id, { deskripsi: e.target.value })} className={kolom} style={{ fontSize: 16 }} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <DaftarBaris nama="Subkonsep" nilai={k.subKonsep} onUbah={(v) => ubahKonsep(k.id, { subKonsep: v })} />
+                      <div className="md:col-span-2 rounded-lg border border-violet-300 bg-violet-50 p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2"><b className={label}>Subkonsep terstruktur</b><button type="button" className="rt-btn rt-btn-sm" onClick={() => ubahKonsep(k.id, { subKonsepNodes: [...(k.subKonsepNodes || []), { id: `sub-${Date.now().toString(36)}`, judul: '', deskripsi: '', indikator: [], contoh: [] }] })}><Plus className="w-3 h-3"/> Subkonsep</button></div>
+                        {(k.subKonsepNodes || []).map((sub, si) => <div key={sub.id} className="grid grid-cols-1 md:grid-cols-2 gap-2 rounded border border-violet-200 bg-white p-2">
+                          <input className={kolom} value={sub.judul} placeholder={`Nama subkonsep ${si + 1}`} onChange={e => ubahKonsep(k.id, { subKonsepNodes: (k.subKonsepNodes || []).map(x => x.id === sub.id ? { ...x, judul: e.target.value } : x) })}/>
+                          <button type="button" className="text-xs text-rose-700 underline text-left" onClick={() => ubahKonsep(k.id, { subKonsepNodes: (k.subKonsepNodes || []).filter(x => x.id !== sub.id) })}>Hapus subkonsep</button>
+                          <textarea className={kolom} rows={2} value={sub.deskripsi} placeholder="Penjelasan subkonsep" onChange={e => ubahKonsep(k.id, { subKonsepNodes: (k.subKonsepNodes || []).map(x => x.id === sub.id ? { ...x, deskripsi: e.target.value } : x) })}/>
+                          <DaftarBaris nama="Indikator subkonsep" nilai={sub.indikator} onUbah={v => ubahKonsep(k.id, { subKonsepNodes: (k.subKonsepNodes || []).map(x => x.id === sub.id ? { ...x, indikator: v } : x) })}/>
+                          <DaftarBaris nama="Contoh subkonsep" nilai={sub.contoh} onUbah={v => ubahKonsep(k.id, { subKonsepNodes: (k.subKonsepNodes || []).map(x => x.id === sub.id ? { ...x, contoh: v } : x) })}/>
+                        </div>)}
+                        <DaftarBaris nama="Subkonsep teks lama (kompatibilitas)" nilai={k.subKonsep} onUbah={(v) => ubahKonsep(k.id, { subKonsep: v })} />
+                      </div>
                       <div>
                         <label className={label}>Prasyarat berbasis konsep</label>
                         <select multiple value={k.prasyaratIds || []} onChange={(e) => ubahKonsep(k.id, { prasyaratIds: Array.from(e.target.selectedOptions, (o) => o.value), prasyarat: Array.from(e.target.selectedOptions, (o) => peta.konsep.find((x) => x.id === o.value)?.judul || o.value) })} className={kolom} style={{ fontSize: 16, minHeight: 80 }}>
@@ -417,6 +445,22 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
               <CheckCircle2 className="w-4 h-4" aria-hidden /> Semua indikator terpenuhi.
             </p>
           )}
+
+          {/* Sumber rujukan akademik */}
+          <section className="border-t-2 border-stone-200 pt-3 space-y-3">
+            <div className="flex items-center justify-between gap-2"><div><h4 className="text-xs font-black uppercase">Sumber dan verifikasi materi</h4><p className={kecil}>Catat referensi yang dipakai; pemeriksaan guru bukan verifikasi otomatis.</p></div><button type="button" onClick={tambahSumber} className="rt-btn rt-btn-sm"><Plus className="w-3.5 h-3.5"/> Sumber</button></div>
+            {(peta.sumberRujukan || []).map(src => <div key={src.id} className="grid grid-cols-1 md:grid-cols-2 gap-2 rounded-lg border border-violet-300 p-3 bg-violet-50">
+              <input className={kolom} value={src.judul} onChange={e => ubahSumber(src.id, { judul: e.target.value })} placeholder="Judul sumber" aria-label="Judul sumber"/>
+              <input className={kolom} value={src.penulis} onChange={e => ubahSumber(src.id, { penulis: e.target.value })} placeholder="Penulis/lembaga" aria-label="Penulis atau lembaga"/>
+              <input className={kolom} value={src.tahun} onChange={e => ubahSumber(src.id, { tahun: e.target.value })} placeholder="Tahun" aria-label="Tahun sumber"/>
+              <input className={kolom} value={src.penerbit} onChange={e => ubahSumber(src.id, { penerbit: e.target.value })} placeholder="Penerbit/jurnal" aria-label="Penerbit atau jurnal"/>
+              <input className={kolom} value={src.url} onChange={e => ubahSumber(src.id, { url: e.target.value })} placeholder="https://..." aria-label="URL sumber" inputMode="url"/>
+              <div className="flex gap-2"><select className={kolom} value={src.jenis} onChange={e => ubahSumber(src.id, { jenis: e.target.value as SumberRujukan['jenis'] })}><option value="buku">Buku</option><option value="jurnal">Jurnal</option><option value="dokumen-resmi">Dokumen resmi</option><option value="situs">Situs</option></select><select className={kolom} value={src.statusVerifikasi} onChange={e => ubahSumber(src.id, { statusVerifikasi: e.target.value as SumberRujukan['statusVerifikasi'] })}><option value="belum-diverifikasi">Belum diverifikasi</option><option value="diperiksa-guru">Diperiksa guru</option></select></div>
+              <textarea className={kolom} rows={2} value={src.catatan} onChange={e => ubahSumber(src.id, { catatan: e.target.value })} placeholder="Halaman/bagian yang dirujuk atau catatan"/>
+              <button type="button" className="text-xs text-rose-700 underline text-left" onClick={() => simpan({ ...peta, sumberRujukan: (peta.sumberRujukan || []).filter(x => x.id !== src.id) })}>Hapus sumber</button>
+            </div>)}
+            {(peta.sumberRujukan || []).length === 0 && <p className="text-xs text-stone-500">Belum ada referensi tercatat.</p>}
+          </section>
 
           {/* Persetujuan */}
           <div className="border-t-2 border-stone-200 pt-3 space-y-2">
