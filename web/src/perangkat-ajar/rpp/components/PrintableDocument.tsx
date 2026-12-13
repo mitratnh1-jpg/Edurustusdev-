@@ -12,6 +12,8 @@ import { getLangkahKegiatanAwal } from '../utils/kegiatanAwal';
 import { labelMitra } from '../utils/jenjang';
 import { parseJenis, parseSoal } from '../../materi/utils/soalLatihan';
 import { parseApersepsi, parseMateriLampiran } from '../../materi/utils/apersepsiMateri';
+import { adaIsiLkpd, parseLkpd } from '../../materi/utils/lkpd';
+import { LkpdCetak } from './LkpdCetak';
 
 /** Jumlah baris kosong pada tabel rekap Lampiran 4 (diisi tangan setelah dicetak). */
 const JUMLAH_BARIS_REKAP = 30;
@@ -312,6 +314,9 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   // Render Full Lampiran Section (Used under Lembar Pengesahan and for standalone Lampiran tab)
   const renderLampiranContent = (modul: ModulAjarData, index: number) => {
     const lampiran = modul.rppFormat.lampiran;
+    // Isi LKPD dari kolom Excel "Isi LKPD" / panel Langkah 2 / editor RPP
+    const lkpd = parseLkpd(modul.rppFormat.lkpdIsi);
+    const lkpdAda = adaIsiLkpd(lkpd);
 
     return (
       <div className="space-y-6">
@@ -430,8 +435,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           {renderMediaGrid(lampiran.media, 'materi')}
         </div>
 
-        {/* Lampiran 2: LKPD (Semua teks isi dihapus kecuali judul header, kolom tautan & embed) */}
-        <div className="border border-black p-4 bg-white space-y-3 text-xs page-break-inside-avoid">
+        {/* Lampiran 2: LKPD. Isi dari kolom Excel "Isi LKPD"; tanpa isi, hanya judul, tautan, dan foto. */}
+        <div className={`border border-black p-4 bg-white space-y-3 text-xs ${lkpdAda ? '' : 'page-break-inside-avoid'}`}>
           <div className="border-b border-black pb-1.5">
             <div>
               <span className="text-[10px] font-mono text-neutral-500 font-bold">Lampiran 2</span>
@@ -440,6 +445,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </h5>
             </div>
           </div>
+
+          {lkpdAda && <LkpdCetak lkpd={lkpd} />}
 
           {lampiran.lkpd.tautan && !lampiran.lkpd.tautan.includes('1sample-lkpd') && (
           <div className="p-3 bg-emerald-50/70 border border-emerald-300 rounded-lg space-y-1">

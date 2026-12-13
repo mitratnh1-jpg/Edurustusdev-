@@ -642,6 +642,24 @@ export function useWorkspace() {
     showNotification(`Apersepsi dan materi Unit ${index + 1} disimpan ke RPP dan materi HTML.`);
   };
 
+  /** Simpan isi LKPD unit (teks berjudul bagian) ke RPP: langsung tercetak di Lampiran 2 dan ikut unduhan Excel. */
+  const saveLkpd = (index: number, lkpd: string) => {
+    const target = currentModulAjarList[index];
+    if (!target) return;
+    const nextList = [...currentModulAjarList];
+    nextList[index] = { ...target, rppFormat: { ...target.rppFormat, lkpdIsi: lkpd || undefined } };
+    setCustomPerangkat({
+      identity,
+      atpList: currentAtpList,
+      modulAjarList: nextList,
+      createdAt: new Date().toISOString(),
+    });
+    if (rppRows && rppRows[index]) {
+      setRppRows(rppRows.map((row, i) => (i === index ? { ...row, lkpdIsi: lkpd } : row)));
+    }
+    showNotification(`LKPD Unit ${index + 1} disimpan ke Lampiran 2 RPP.`);
+  };
+
   /** Simpan gambar / thumbnail video unggahan manual ke Lampiran RPP unit tertentu. */
   const saveLampiranMedia = (index: number, media: LampiranMedia[]) => {
     const target = currentModulAjarList[index];
@@ -678,6 +696,7 @@ export function useWorkspace() {
     resetMateriUnit,
     saveSoalLatihan,
     saveApersepsiMateri,
+    saveLkpd,
     saveLampiranMedia,
 
     // data utama

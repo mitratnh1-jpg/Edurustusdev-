@@ -55,6 +55,7 @@ export interface ExcelRppRawRow {
   soalLatihan?: string; // Soal latihan, satu per baris: pilihan ganda "Soal | A. .. | B. .. | Kunci: B" atau uraian "Soal => pedoman"
   apersepsiPemantik?: string; // Apersepsi dan pertanyaan pemantik, satu butir per baris. Tampil di Kegiatan Awal RPP dan slide HTML materi
   materiLampiran?: string; // Materi ajar ringkas, satu butir per baris ("Judul: uraian"). Tampil di Lampiran 1 RPP dan slide HTML materi
+  lkpdIsi?: string; // Isi LKPD (Judul, Tujuan, Petunjuk, Alat dan Bahan, Langkah Kerja, Tabel Pengamatan, Tugas, Refleksi). Dicetak di Lampiran 2 RPP; lihat materi/utils/lkpd.ts
 }
 
 export interface ParsedExcelResult {
@@ -348,6 +349,8 @@ export interface ModulAjarData {
     apersepsiPemantik?: string;
     /** Materi lampiran (teks mentah, satu butir per baris). Dicetak di Lampiran 1 dan jadi slide Materi di HTML. */
     materiLampiran?: string;
+    /** Isi LKPD (teks mentah berjudul bagian; lihat materi/utils/lkpd.ts). Dicetak di Lampiran 2. */
+    lkpdIsi?: string;
     // F. Pengayaan dan Remedial
     pengayaanDanRemedial: {
       pengayaan: string;

@@ -643,6 +643,7 @@ export function generatePerangkatAjarFromRpp(
         soalLatihan: row.soalLatihan || undefined,
         apersepsiPemantik: row.apersepsiPemantik || undefined,
         materiLampiran: row.materiLampiran || undefined,
+        lkpdIsi: row.lkpdIsi || undefined,
         pengayaanDanRemedial: {
           pengayaan: row.pengayaanRemedial ? `Pengayaan: ${row.pengayaanRemedial}` : pilih(identity, 'Diberikan penugasan studi kasus industri lanjutan dan eksplorasi teknologi terkini bagi murid yang telah melampaui KKTP.', 'Diberikan penugasan studi kasus lanjutan dan eksplorasi topik terkini bagi murid yang telah melampaui KKTP.'),
           remedial: 'Diberikan bimbingan terfokus dan penugasan ulang pada indikator yang belum dikuasai murid.',

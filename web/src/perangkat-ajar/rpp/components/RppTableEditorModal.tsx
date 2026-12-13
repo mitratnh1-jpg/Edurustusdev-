@@ -29,6 +29,7 @@ import {
 import {
 } from '../utils/excelParser';
 import { FotoLampiranField } from '../../workflow/FotoLampiranField';
+import { CONTOH_LKPD, parseLkpd, ringkasLkpd } from '../../materi/utils/lkpd';
 
 interface RppTableEditorModalProps {
   isOpen: boolean;
@@ -1238,12 +1239,12 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                 </div>
               </div>
 
-              {/* Lampiran 2: LKPD (Semua teks isi dihapus kecuali judul headernya, kolom tautan & foto) */}
+              {/* Lampiran 2: LKPD (judul header, isi LKPD, tautan, dan foto) */}
               <div className="border-2 border-black rounded-xl overflow-hidden bg-white shadow-[3px_3px_0px_#000]">
                 <div className="bg-neutral-100 p-2.5 border-b border-black font-black text-xs uppercase flex items-center justify-between">
                   <span>Lampiran 2: LKPD (Lembar Kerja Murid)</span>
                   <span className="text-[10px] font-mono text-emerald-800 font-bold bg-emerald-100 px-2 py-0.5 rounded">
-                    Judul Header & Tautan + Foto
+                    Judul Header, Isi LKPD, Tautan + Foto
                   </span>
                 </div>
                 <div className="p-4 space-y-4">
@@ -1267,6 +1268,22 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                         className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white font-mono"
                       />
                     </div>
+                  </div>
+
+                  {/* Isi LKPD: dicetak di Lampiran 2. Boleh ditempel langsung dari hasil AI. */}
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-neutral-800 block">Isi LKPD (dicetak di Lampiran 2)</label>
+                    <textarea
+                      rows={10}
+                      value={rpp.lkpdIsi || ''}
+                      onChange={(e) => updateField('rppFormat.lkpdIsi', e.target.value)}
+                      placeholder={CONTOH_LKPD}
+                      className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white font-mono leading-relaxed"
+                    />
+                    <p className="text-[10px] text-neutral-600">
+                      Judul bagian: Judul, Tujuan, Petunjuk, Alat dan Bahan, Langkah Kerja, Tabel Pengamatan, Tugas, Refleksi. Butir bernomor, satu per baris.
+                      Pedoman jawaban setelah <code>=&gt;</code> tidak ikut dicetak. {ringkasLkpd(parseLkpd(rpp.lkpdIsi)) || 'Belum ada isi terbaca.'}
+                    </p>
                   </div>
 
                   {/* Kolom Tautan LKPD (Hiperlink di PDF Siap Cetak) */}
