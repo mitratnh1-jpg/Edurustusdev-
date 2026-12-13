@@ -3,6 +3,7 @@ import { PromptFormData } from '../types';
 import { AKTIVITAS_KATEGORI } from '../data/presets';
 import { AiMediaPanel } from './AiMediaPanel';
 import { Check, CheckSquare, Link as LinkIcon, AlertCircle, Image, Video, Eye, Film } from 'lucide-react';
+import { sanitizeMediaPreview } from '../utils/sanitizeHtml';
 
 interface SectionAktivitasProps {
   data: PromptFormData;
@@ -224,7 +225,7 @@ export const SectionAktivitas: React.FC<SectionAktivitasProps> = ({
               </span>
               <div
                 className="overflow-hidden rounded border border-dashed border-stone-300 p-2 bg-white"
-                dangerouslySetInnerHTML={{ __html: data.htmlMediaMateri }}
+                dangerouslySetInnerHTML={{ __html: sanitizeMediaPreview(data.htmlMediaMateri) }}
               />
             </div>
           )}

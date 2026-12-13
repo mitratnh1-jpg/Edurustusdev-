@@ -53,8 +53,10 @@ ok(v.indikator.length === 8, 'delapan indikator');
 ok(v.indikator.find((i) => i.kode === 'slide').skor === null, 'kesesuaian slide belum dinilai tanpa slide');
 const v2 = L.validasiRancangan(data, [{ id: 's1', judul: 'Gaya gesek', conceptId: k1.id }, { id: 's2', judul: 'Lain' }]);
 ok(v2.indikator.find((i) => i.kode === 'slide').rekomendasi.length > 0, 'slide tanpa konsep diberi saran');
+ok(Array.isArray(v.hambatanWajib) && typeof v.wajibLulus === 'boolean' && ['belum-siap', 'perlu-revisi', 'siap-review', 'disetujui'].includes(v.status), 'validasi memiliki hard gate dan status bertingkat');
 const kosong = L.validasiRancangan(L.BLANK_FORM_DATA);
 ok(kosong.skor < 40 && kosong.rekomendasi.length > 3, 'form kosong: skor rendah dan banyak saran');
+ok(kosong.wajibLulus === false && kosong.hambatanWajib.length > 0 && kosong.status === 'belum-siap', 'form kosong tidak dapat lolos hanya karena skor');
 
 // Operasi peta
 const h = L.hapusKonsep(peta, k2.id);

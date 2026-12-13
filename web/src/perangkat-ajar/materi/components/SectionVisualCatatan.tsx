@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PromptFormData } from '../types';
 import { Palette, FileQuestion, Image, Eye, Code, School, Flame } from 'lucide-react';
+import { sanitizeHtmlPreview } from '../utils/sanitizeHtml';
 
 interface SectionVisualCatatanProps {
   data: PromptFormData;
@@ -252,7 +253,7 @@ export const SectionVisualCatatan: React.FC<SectionVisualCatatanProps> = ({
                 <span className="text-[10px] font-mono text-stone-500">Pratinjau HTML Logo:</span>
                 <div
                   className="inline-flex items-center"
-                  dangerouslySetInnerHTML={{ __html: data.htmlLogoSekolah }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtmlPreview(data.htmlLogoSekolah) }}
                 />
               </div>
             )}
@@ -317,7 +318,7 @@ export const SectionVisualCatatan: React.FC<SectionVisualCatatanProps> = ({
                 <span className="text-[10px] font-mono text-stone-500 block">Pratinjau HTML Background:</span>
                 <div
                   className="relative overflow-hidden min-h-[60px] rounded border border-dashed border-stone-400 p-2 flex items-center justify-center text-xs text-stone-700 font-medium"
-                  dangerouslySetInnerHTML={{ __html: data.htmlBackgroundSekolah }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtmlPreview(data.htmlBackgroundSekolah) }}
                 />
               </div>
             )}

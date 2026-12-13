@@ -3,6 +3,7 @@ import { PromptFormData, AssessmentType, SubmissionType, OutputFormatType, WorkM
 import { BENTUK_SOAL_OPTIONS, normalizeBentukSoal } from '../data/presets';
 import { AiMediaPanel } from './AiMediaPanel';
 import { KirimNilaiPanel } from '../../workflow/KirimNilaiPanel';
+import { sanitizeMediaPreview } from '../utils/sanitizeHtml';
 import {
   ShieldAlert,
   Award,
@@ -607,7 +608,7 @@ function doPost(e) {
                   <span className="text-[10px] font-mono text-stone-500 block">Pratinjau HTML Media Soal:</span>
                   <div
                     className="overflow-hidden rounded border border-dashed border-stone-300 p-2"
-                    dangerouslySetInnerHTML={{ __html: data.htmlMediaSoal }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeMediaPreview(data.htmlMediaSoal) }}
                   />
                 </div>
               )}

@@ -303,10 +303,13 @@ export interface HasilValidasi {
   skor: number;
   indikator: HasilIndikator[];
   rekomendasi: string[];
-  status?: 'belum-siap' | 'siap-review' | 'siap';
+  status?: 'belum-siap' | 'perlu-revisi' | 'siap-review' | 'disetujui';
   struktural?: number;
   pedagogis?: number;
   akademik?: number;
+  /** Syarat wajib yang gagal tidak dapat ditutupi oleh skor rata-rata. */
+  wajibLulus?: boolean;
+  hambatanWajib?: string[];
 }
 
 export interface SlideRingkas {
@@ -501,10 +504,32 @@ export function validasiRancangan(data: PromptFormData, slides?: SlideRingkas[])
   const dinilai = hasil.filter((h) => h.skor !== null) as (HasilIndikator & { skor: number })[];
   const skor = dinilai.length === 0 ? 0 : Math.round(dinilai.reduce((a, b) => a + b.skor, 0) / dinilai.length);
   const rekomendasi = hasil.flatMap((h) => h.rekomendasi);
-  const struktural = Math.round(((hasil.find((h) => h.kode === 'struktur')?.skor || 0) + (hasil.find((h) => h.kode === 'koherensi')?.skor || 0)) / 2);
-  const pedagogis = Math.round(((hasil.find((h) => h.kode === 'kedalaman')?.skor || 0) + (hasil.find((h) => h.kode === 'keterukuran')?.skor || 0)) / 2);
-  const akademik = Math.round(((hasil.find((h) => h.kode === 'spesifisitas')?.skor || 0) + (hasil.find((h) => h.kode === 'kontekstualitas')?.skor || 0)) / 2);
-  return { skor, indikator: hasil, rekomendasi, struktural, pedagogis, akademik, status: skor >= 70 && urutan.siklus.length === 0 ? 'siap-review' : 'belum-siap' };
+  const nilai = (kode: KodeIndikator): number => hasil.find((h) => h.kode === kode)?.skor || 0;
+  const struktural = Math.round((nilai('struktur') + nilai('koherensi') + nilai('keterukuran') + nilai('asesmen')) / 4);
+  const pedagogis = Math.round((nilai('kontekstualitas') + nilai('kedalaman') + nilai('koherensi') + nilai('keterukuran')) / 4);
+  const akademik = Math.round((nilai('spesifisitas') + nilai('struktur') + nilai('asesmen')) / 3);
+
+  // These are hard gates. A high average must never make an incomplete design look ready.
+  const hambatanWajib: string[] = [];
+  if (!isi(data.topikMateri, 4)) hambatanWajib.push('Topik materi belum diisi secara spesifik.');
+  if (!isi(kon.masalah) && !isi(peta.masalahUtama)) hambatanWajib.push('Masalah utama atau konteks masalah belum dirumuskan.');
+  if (peta.konsep.length < 2) hambatanWajib.push('Peta konsep minimal memerlukan dua konsep.');
+  if (peta.tujuan.length === 0) hambatanWajib.push('Belum ada tujuan pembelajaran terukur.');
+  if (peta.tujuan.some((t) => !isi(t.pernyataan, 10) || !isi(t.tindakanTeramati, 4) || t.kriteria.filter((x) => isi(x, 4)).length === 0)) {
+    hambatanWajib.push('Ada tujuan yang belum memiliki tindakan teramati dan kriteria keberhasilan.');
+  }
+  if (urutan.siklus.length > 0) hambatanWajib.push('Siklus prasyarat harus diperbaiki sebelum rancangan dapat ditinjau.');
+  if (urutan.prasyaratTidakValid.length > 0) hambatanWajib.push('Ada prasyarat yang menunjuk konsep yang tidak tersedia.');
+  if (nilai('asesmen') < 50) hambatanWajib.push('Asesmen belum terhubung cukup kuat dengan tujuan dan indikator.');
+
+  const wajibLulus = hambatanWajib.length === 0;
+  const status = !wajibLulus
+    ? (skor >= 50 ? 'perlu-revisi' : 'belum-siap')
+    : (peta.approval?.status === 'approved' && peta.approval.approvedRevision === peta.approval.currentRevision
+      ? 'disetujui'
+      : skor >= 70 && struktural >= 60 && pedagogis >= 60 && akademik >= 60 ? 'siap-review' : 'perlu-revisi');
+  hambatanWajib.forEach((x) => rekomendasi.unshift(`WAJIB: ${x}`));
+  return { skor, indikator: hasil, rekomendasi, struktural, pedagogis, akademik, status, wajibLulus, hambatanWajib };
 }
 
 /** Syarat struktural sebelum guru dapat memberi persetujuan. */
