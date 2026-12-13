@@ -260,7 +260,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                 onChange={(e) => set(i, { gambar: e.target.value })}
               />
               {g.peringatan && <span className="block text-[11px] font-bold text-red-700">{g.peringatan}</span>}
-              {g.url && <img src={g.url} alt="" className="max-h-28 border border-stone-300" referrerPolicy="no-referrer" />}
+              <input className={inputKelas} style={{ fontSize: 16 }} placeholder="Deskripsi alternatif gambar (wajib jika informatif)" value={s.gambarAlt || ''} onChange={(e) => set(i, { gambarAlt: e.target.value })} aria-label={`Deskripsi alternatif gambar slide ${i + 2}`} />
+              {g.url && <img src={g.url} alt={s.gambarAlt || ''} className="max-h-28 border border-stone-300" referrerPolicy="no-referrer" />}
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold flex items-center gap-1"><Video className="w-3.5 h-3.5" /> Video (tautan)</span>

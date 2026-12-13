@@ -32,6 +32,8 @@ export interface Slide {
   warna?: string;
   /** Tautan gambar (Google Drive, alamat gambar Google Foto, atau https biasa). */
   gambar?: string;
+  /** Deskripsi alternatif untuk aksesibilitas gambar. */
+  gambarAlt?: string;
   /** Tautan video (YouTube, Google Drive, Vimeo, atau tautan biasa). */
   video?: string;
   /** Id konsep pada peta konsep yang diwakili slide ini. Kosong pada data lama atau slide yang belum dikaitkan. */
@@ -95,7 +97,7 @@ const kelasWarna = (s: Slide, i: number): string =>
 function mediaSlide(s: Slide): string {
   let out = '';
   const g = gambarUrl(s.gambar).url;
-  if (g) out += `<img class="im" src="${esc(g)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+  if (g) out += `<img class="im" src="${esc(g)}" alt="${esc(s.gambarAlt || '')}" loading="lazy" referrerpolicy="no-referrer">`;
   const v = videoEmbed(s.video);
   if (v.embed) {
     out += `<div class="vid"><iframe src="${esc(v.embed)}" title="Video" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;

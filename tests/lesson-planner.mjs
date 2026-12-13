@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -130,4 +130,16 @@ ok(salah.ok && salah.patch.petaKonsep.konsep[0].prasyarat.length === 1, 'tipe da
 // Pemeriksaan regresi sanitasi: iframe harus dibatasi domain dan sandbox dipaksakan oleh sanitizer.
 const sanitizer = fs.readFileSync(path.resolve(M, 'utils/sanitizeHtml.ts'), 'utf8');
 ok(sanitizer.includes("candidate.startsWith('//')") && sanitizer.includes("clean.setAttribute('sandbox'") && sanitizer.includes('isAllowedFrameUrl'), 'sanitizer menolak protocol-relative URL dan memaksa sandbox iframe');
+
+
+// Gelombang 3: job sheet, rekomendasi tindak lanjut, dan pemeriksaan slide.
+const w3job = L.jobSheetAwal({ ...L.BLANK_FORM_DATA, topikMateri: 'Sistem Rem' });
+ok(w3job.judul.includes('Sistem Rem') && w3job.k3.length > 0, 'template job sheet memuat topik dan pengingat K3');
+const follow = L.buatRencanaTindakLanjut({ ...data, petaKonsep: peta }, { [t1.id]: 45 });
+ok(follow.length === 1 && follow[0].action.includes('Remedial intensif'), 'ketuntasan rendah menghasilkan remedial intensif');
+const enrichment = L.buatRencanaTindakLanjut({ ...data, petaKonsep: peta }, { [t1.id]: 90 });
+ok(enrichment[0].action.includes('Pengayaan'), 'ketuntasan tinggi menghasilkan pengayaan');
+const slideIssues = L.periksaSlide([{ id: 's1', judul: '', isi: '' }, { id: 's2', judul: 'Teks panjang', isi: 'x'.repeat(1500), gambar: 'https://example.org/image.png' }]);
+ok(slideIssues.some(x => x.severity === 'error') && slideIssues.some(x => x.severity === 'warning') && slideIssues.some(x => x.message.includes('alternatif')), 'inspektor slide mendeteksi konten kosong, teks panjang, dan alt gambar yang hilang');
+
 process.exit(fail ? 1 : 0);

@@ -20,6 +20,7 @@ import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
 import { HtmlPreview } from '../HtmlPreview';
 import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
+import { Wave3Tools } from '../../materi/components/Wave3Tools';
 import { buildMateriAppsScript } from '../../materi/utils/appsScript';
 import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
@@ -432,6 +433,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </button>
           </div>
         </Lipat>
+
+        <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
 
         <BloggerGuide />
       </main>
