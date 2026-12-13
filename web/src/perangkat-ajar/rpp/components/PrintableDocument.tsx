@@ -195,7 +195,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
       )}
       {(terisi(identity.tahunPelajaran) || satuanPendidikan) && (
         <p className="text-[11px] font-semibold text-neutral-600">
-          {gabung([terisi(identity.tahunPelajaran) && `Tahun Pelajaran ${identity.tahunPelajaran}`, satuanPendidikan], ' · ')}
+          {gabung([terisi(identity.tahunPelajaran) && `Tahun Ajaran ${identity.tahunPelajaran}`, satuanPendidikan], ' · ')}
         </p>
       )}
     </div>
@@ -215,7 +215,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
             di <strong>{identity.schoolName}</strong>
           </>
         )}
-        {terisi(identity.tahunPelajaran) && <> untuk Tahun Pelajaran {identity.tahunPelajaran}</>}.
+        {terisi(identity.tahunPelajaran) && <> untuk Tahun Ajaran {identity.tahunPelajaran}</>}.
       </p>
 
       <div className="grid grid-cols-2 gap-8 text-xs text-neutral-900 pt-2 max-w-4xl mx-auto">
@@ -598,7 +598,6 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {/* A. IDENTITAS - 2-Kolom Landscape dengan Titik Dua yang Selaras Sempurna */}
         <div className="space-y-1.5">
           <h4 className="font-black text-xs uppercase text-neutral-900 flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-black inline-block"></span>
             <span>A. Identitas</span>
           </h4>
           <div className="border border-black overflow-hidden rpp-box bg-white">
@@ -616,7 +615,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               <div className="divide-y divide-neutral-200">
                 {idRow('Fase / Kelas', faseKelas)}
                 {idRow('Semester', identity.semester)}
-                {idRow('Tahun Pelajaran', identity.tahunPelajaran)}
+                {idRow('Tahun Ajaran', identity.tahunPelajaran)}
                 <div className="rpp-id-row grid grid-cols-[130px_14px_1fr] items-start p-2">
                   <span className="font-bold text-neutral-800">Alokasi Waktu (JP)</span>
                   <span className="font-bold text-center text-neutral-900">:</span>
@@ -636,7 +635,6 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {/* B. PERENCANAAN PEMBELAJARAN MENDALAM */}
         <div className="space-y-4">
           <h4 className="font-black text-xs uppercase text-neutral-900 flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-black inline-block"></span>
             <span>B. Perencanaan Pembelajaran Mendalam (Deep Learning)</span>
           </h4>
 
@@ -809,8 +807,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     </td>
                     <td className="p-2.5 text-neutral-800 space-y-2.5">
                       <div className="bg-neutral-50/60 p-2 rounded-lg border border-neutral-200">
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <span className="inline-flex items-center justify-center font-mono font-bold text-[10px] min-w-[18px] h-[18px] rounded bg-purple-100 text-purple-950 border border-purple-300 print:border-black print:bg-neutral-100 print:text-black">
+                        <div className="flex items-start gap-1.5 mb-1.5">
+                          <span className="inline-flex items-center justify-center shrink-0 mt-[1px] font-mono font-bold text-[10px] min-w-[18px] h-[18px] rounded bg-purple-100 text-purple-950 border border-purple-300 print:border-black print:bg-neutral-100 print:text-black">
                             1
                           </span>
                           <strong className="text-neutral-900">
@@ -825,8 +823,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                         </ul>
                       </div>
                       <div className="bg-neutral-50/60 p-2 rounded-lg border border-neutral-200">
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <span className="inline-flex items-center justify-center font-mono font-bold text-[10px] min-w-[18px] h-[18px] rounded bg-purple-100 text-purple-950 border border-purple-300 print:border-black print:bg-neutral-100 print:text-black">
+                        <div className="flex items-start gap-1.5 mb-1.5">
+                          <span className="inline-flex items-center justify-center shrink-0 mt-[1px] font-mono font-bold text-[10px] min-w-[18px] h-[18px] rounded bg-purple-100 text-purple-950 border border-purple-300 print:border-black print:bg-neutral-100 print:text-black">
                             2
                           </span>
                           <strong className="text-neutral-900">Orang Tua / Wali Murid</strong>
@@ -902,7 +900,6 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {/* 3. PENGALAMAN BELAJAR (LANGKAH-LANGKAH DEEP LEARNING) */}
         <div className="space-y-3">
           <h4 className="font-black text-xs uppercase text-neutral-900 flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-black inline-block"></span>
             <span>3. Pengalaman Belajar (Sintaks Pendekatan Deep Learning)</span>
           </h4>
           <h5 className="font-bold text-xs text-neutral-900">a. Langkah-langkah Pembelajaran</h5>
@@ -1073,7 +1070,6 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {/* 4. ASESMEN PEMBELAJARAN */}
         <div className="space-y-4">
           <h4 className="font-black text-xs uppercase text-neutral-900 flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-black inline-block"></span>
             <span>4. Asesmen Pembelajaran</span>
           </h4>
 
@@ -1312,7 +1308,6 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {/* F. PENGAYAAN DAN REMEDIAL */}
         <div className="space-y-2">
           <h4 className="font-black text-xs uppercase text-neutral-900 flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-black inline-block"></span>
             <span>F. Pengayaan dan Remedial</span>
           </h4>
           <div className="border border-black p-3 bg-white text-xs divide-y divide-neutral-200">
@@ -1332,7 +1327,6 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {/* G. REFLEKSI GURU DAN MURID */}
         <div className="space-y-3">
           <h4 className="font-black text-xs uppercase text-neutral-900 flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-black inline-block"></span>
             <span>G. Refleksi Guru dan Murid</span>
           </h4>
 
@@ -1441,7 +1435,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <div className="divide-y divide-neutral-200">
                   {idRow('Fase / Kelas', faseKelas)}
                   {idRow('Semester', identity.semester)}
-                  {idRow('Tahun Pelajaran', identity.tahunPelajaran)}
+                  {idRow('Tahun Ajaran', identity.tahunPelajaran)}
                   {idRow('Guru Pengampu', identity.namaGuru)}
                 </div>
               </div>

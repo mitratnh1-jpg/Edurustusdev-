@@ -445,7 +445,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
               </select>
             </div>
             <Field
-              label="Tahun Pelajaran"
+              label="Tahun Ajaran"
               value={formData.tahunPelajaran}
               onChange={(v) => set('tahunPelajaran', v)}
               required
