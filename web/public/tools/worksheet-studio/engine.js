@@ -8,6 +8,7 @@ function phone(v){var s=String(v||'').trim();if(!/^\+?[\d\s().-]+$/.test(s))retu
 function email(v){var s=String(v||'').trim();return s.length<=120&&/^[^\s@?&#,;]+@[^\s@?&#,;]+\.[^\s@?&#,;]+$/.test(s)?s:''}
 function group(v){var m=/^https:\/\/chat\.whatsapp\.com\/([A-Za-z0-9]{10,40})\/?(\?[\w=&.-]*)?$/.exec(String(v||'').trim());return m?'https://chat.whatsapp.com/'+m[1]:''}
 function okSrc(s){return/^(https:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(String(s||''))}
+function drive(u){var m=/^https:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(String(u||''));return m?'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w1200':u}
 function fmt(s){s=Math.max(0,s|0);var m=Math.floor(s/60);return(m<10?'0':'')+m+':'+(s%60<10?'0':'')+s%60}
 function cell(v){var s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}
 function dl(name,mime,text){var a=document.createElement('a'),u=URL.createObjectURL(new Blob([text],{type:mime+';charset=utf-8'}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},3000)}
@@ -115,7 +116,6 @@ function chip(i){var c=h('button',{type:'button',class:'we-chip','aria-pressed':
 function zone(c,label){var z=h('div',{class:'we-zone'},h('b',{},label)),it=p.i.map(function(_,i){return i}).filter(function(i){return cur(i)===c});z.append(h('div',{class:'we-chips'},it.map(chip)),h('button',{type:'button',class:'we-btn we-sm','aria-label':(c<0?'Kembalikan butir terpilih ke daftar':'Taruh butir terpilih di '+label),onclick:function(){put(c)}},c<0?'Kembalikan':'Taruh di sini'));z.ondragover=function(e){e.preventDefault()};z.ondrop=function(e){e.preventDefault();var i=+e.dataTransfer.getData('text/plain');if(i>=0&&i<p.i.length){sel=i;put(c)}};return z}
 function draw(f){body.textContent='';body.append(h('p',{class:'we-help'},'Pilih satu butir, lalu tekan "Taruh di sini" pada kategori. Di komputer, butir juga bisa diseret.'),zone(-1,'Daftar butir'),h('div',{class:'we-zones'},p.c.map(function(c,k){return zone(k,c)})));if(f!=null){var x=body.querySelector('[data-i="'+f+'"]');if(x)x.focus()}}
 draw();box.append(body,live);return box};
-function drive(u){var m=/^https:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(String(u||''));return m?'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w1200':u}
 function media(b){var u=String(b.src||''),y=yt(u),t=/^https:\/\/(?:www\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/.exec(u),g=/^https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(p|reel|tv)\/([\w-]+)/.exec(u),el,
 src=y?'https://www.youtube-nocookie.com/embed/'+y+'?rel=0':t?'https://www.tiktok.com/player/v1/'+t[1]+'?rel=0':g?'https://www.instagram.com/'+g[1]+'/'+g[2]+'/embed/':'';
 if(src)el=h('iframe',{class:y?'we-vid':'we-vid we-vert',src:src,title:b.q||'Video',sandbox:'allow-scripts allow-same-origin',allow:'encrypted-media; picture-in-picture',loading:'lazy',referrerpolicy:'strict-origin-when-cross-origin'});

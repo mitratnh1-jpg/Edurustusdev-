@@ -12,6 +12,7 @@ import { PromptPreviewPanel } from '../../materi/components/PromptPreviewPanel';
 import { UnitPicker, UnitStatusLegend } from '../UnitPicker';
 import { LinkPanel } from '../LinkPanel';
 import { BloggerGuide } from '../BloggerGuide';
+import { BloggerRender } from '../BloggerRender';
 import { StepHero } from './StepHero';
 import { StepNav } from '../StepNav';
 import { readLinks } from '../bridge';
@@ -217,6 +218,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         </StepHero>
 
         <BloggerGuide />
+        <BloggerRender />
 
         {/* Pemilih unit */}
         <section className="space-y-2 no-print" aria-label="Pilih unit">

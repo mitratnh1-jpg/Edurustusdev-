@@ -58,3 +58,14 @@
   Permissions-Policy: accelerometer=(), autoplay=(self), camera=(), geolocation=(), microphone=(), payment=(), usb=(), picture-in-picture=(self), fullscreen=(self)
 /tools/worksheet-studio/sw.js
   Cache-Control: no-cache
+
+# Lesson planner: boleh memuat halaman pratinjau milik sendiri
+/tools/lesson-planner*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self'; worker-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+
+# Pratinjau HTML tempelan guru: terisolasi (sandbox, tanpa akses data situs)
+/tools/pratinjau*
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src https: data:; font-src https: data:; media-src https: data:; frame-src https:; connect-src 'none'; frame-ancestors 'self'
