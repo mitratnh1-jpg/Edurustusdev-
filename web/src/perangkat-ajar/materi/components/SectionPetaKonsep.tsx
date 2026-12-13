@@ -14,7 +14,9 @@ import {
   PROFIL_JENJANG,
   petaDari,
   petaSiap,
+  petaStrukturalSiap,
   tujuanBaru,
+  analisisUrutanBelajar,
   urutanBelajar,
   validasiRancangan,
   type SlideRingkas,
@@ -83,11 +85,17 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
   const berkas = useRef<HTMLInputElement>(null);
 
   const validasi = useMemo(() => validasiRancangan(data, slides), [data, slides]);
-  const siap = petaSiap(data);
+  const siap = petaStrukturalSiap(data);
 
-  /** Setiap perubahan isi membatalkan persetujuan sebelumnya, karena peta yang disetujui sudah berubah. */
-  const simpan = (next: PetaKonsep, tetapSetuju = false) =>
-    onChange('petaKonsep', { ...next, disetujui: tetapSetuju ? next.disetujui : false });
+  /** Perubahan substansi membuat approval lama kedaluwarsa dan menaikkan revisi. */
+  const simpan = (next: PetaKonsep, tetapSetuju = false) => {
+    const sebelumnya = peta.approval?.currentRevision || 1;
+    const revisi = tetapSetuju ? sebelumnya : sebelumnya + 1;
+    const approval = tetapSetuju
+      ? { status: 'approved' as const, currentRevision: sebelumnya, approvedRevision: sebelumnya, approvedAt: new Date().toISOString() }
+      : { status: 'revision-required' as const, currentRevision: revisi, approvedRevision: peta.approval?.approvedRevision };
+    onChange('petaKonsep', { ...next, disetujui: tetapSetuju ? true : false, approval });
+  };
 
   const ubahKonsep = (id: string, patch: Partial<KonsepPembelajaran>) =>
     simpan({ ...peta, konsep: peta.konsep.map((k) => (k.id === id ? { ...k, ...patch } : k)) });
@@ -129,7 +137,8 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
   };
 
   const warnaSkor = (n: number | null) => (n === null ? 'bg-stone-300' : n >= 80 ? 'bg-emerald-500' : n >= 60 ? 'bg-amber-400' : 'bg-rose-500');
-  const tertata = urutanBelajar(peta);
+  const analisis = analisisUrutanBelajar(peta);
+  const tertata = analisis.konsep;
 
   return (
     <div className="space-y-6">
@@ -219,6 +228,8 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
           </button>
         </Judul>
         <div className="p-4 sm:p-5 space-y-3">
+          {analisis.siklus.length > 0 && <div className="border-2 border-red-500 bg-red-50 rounded-lg p-3 text-xs text-red-900"><b>Siklus prasyarat terdeteksi.</b> Urutan belum dapat ditentukan untuk: {analisis.siklus.flat().join(', ')}. Putus salah satu arah hubungan.</div>}
+          {analisis.prasyaratTidakValid.length > 0 && <div className="border-2 border-amber-500 bg-amber-50 rounded-lg p-3 text-xs text-amber-900"><b>Referensi prasyarat rusak.</b> Ada ID konsep yang tidak ditemukan; periksa pilihan prasyarat.</div>}
           {peta.konsep.length === 0 && <p className="text-xs text-stone-600 italic">Belum ada konsep. Tambahkan konsep utama lalu subkonsepnya. Anda juga bisa membiarkan kosong agar AI merancang peta lebih dulu dan menunggu persetujuan Anda.</p>}
 
           {tertata.map((k, i) => {
@@ -256,7 +267,14 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <DaftarBaris nama="Subkonsep" nilai={k.subKonsep} onUbah={(v) => ubahKonsep(k.id, { subKonsep: v })} />
-                      <DaftarBaris nama="Prasyarat" nilai={k.prasyarat} onUbah={(v) => ubahKonsep(k.id, { prasyarat: v })} petunjuk="Pengetahuan yang harus dikuasai sebelumnya" />
+                      <div>
+                        <label className={label}>Prasyarat berbasis konsep</label>
+                        <select multiple value={k.prasyaratIds || []} onChange={(e) => ubahKonsep(k.id, { prasyaratIds: Array.from(e.target.selectedOptions, (o) => o.value), prasyarat: Array.from(e.target.selectedOptions, (o) => peta.konsep.find((x) => x.id === o.value)?.judul || o.value) })} className={kolom} style={{ fontSize: 16, minHeight: 80 }}>
+                          {lainnya.map((x) => <option key={x.id} value={x.id}>{x.judul || '(konsep tanpa judul)'}</option>)}
+                        </select>
+                        <p className={kecil}>Pilih konsep yang wajib dipelajari lebih dahulu.</p>
+                      </div>
+                      <DaftarBaris nama="Catatan prasyarat lama" nilai={k.prasyarat} onUbah={(v) => ubahKonsep(k.id, { prasyarat: v })} petunjuk="Opsional; ID konsep di atas menjadi sumber urutan." />
                       <DaftarBaris nama="Indikator penguasaan" nilai={k.indikator} onUbah={(v) => ubahKonsep(k.id, { indikator: v })} petunjuk="Bukti bahwa konsep sudah dikuasai" />
                       <DaftarBaris nama="Miskonsepsi" nilai={k.miskonsepsi} onUbah={(v) => ubahKonsep(k.id, { miskonsepsi: v })} petunjuk="Kesalahan pemahaman yang perlu diantisipasi" />
                       <DaftarBaris nama="Contoh konkret" nilai={k.contoh} onUbah={(v) => ubahKonsep(k.id, { contoh: v })} />
@@ -409,12 +427,12 @@ export const SectionPetaKonsep: React.FC<Props> = ({ data, onChange, slides }) =
               <input
                 type="checkbox"
                 disabled={!siap}
-                checked={peta.disetujui && siap}
+                checked={peta.approval?.status === 'approved' && peta.approval.approvedRevision === peta.approval.currentRevision && siap}
                 onChange={(e) => simpan({ ...peta, disetujui: e.target.checked }, true)}
               />
               Peta konsep sudah saya periksa dan setujui
             </label>
-            {!siap && <p className={kecil}>Syarat: minimal 2 konsep, 1 tujuan, dan masalah utama terisi. Jika dikosongkan, AI akan merancang peta dan menunggu persetujuan Anda.</p>}
+            {!siap && <p className={kecil}>Syarat: minimal 2 konsep, 1 tujuan, masalah utama terisi, tidak ada siklus, dan semua prasyarat menunjuk konsep yang ada. Jika dikosongkan, AI akan merancang peta dan menunggu persetujuan Anda.</p>}
           </div>
 
           {/* Ekspor / impor */}

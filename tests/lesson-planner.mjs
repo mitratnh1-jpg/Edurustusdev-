@@ -59,6 +59,22 @@ ok(kosong.skor < 40 && kosong.rekomendasi.length > 3, 'form kosong: skor rendah 
 const h = L.hapusKonsep(peta, k2.id);
 ok(h.konsep.length === 1 && h.disetujui === false, 'hapus konsep mencabut persetujuan');
 ok(L.urutanBelajar(peta).length === 2, 'urutan belajar tidak menghilangkan konsep');
+
+// Prasyarat ID, urutan topologis, siklus, dan kesiapan approval berbasis revisi
+const a = L.konsepBaru('A');
+const b = L.konsepBaru('B');
+const c = L.konsepBaru('C');
+b.prasyaratIds = [a.id]; c.prasyaratIds = [b.id];
+const topo = { ...L.petaKosong(), masalahUtama: 'masalah cukup jelas', konsep: [c, a, b], tujuan: [t1] };
+ok(L.urutanBelajar(topo).map((x) => x.judul).join('>') === 'A>B>C', 'prasyarat ID menghasilkan urutan A ke B ke C');
+const siklus = { ...topo, konsep: [{ ...a, prasyaratIds: [c.id] }, b, { ...c, prasyaratIds: [b.id] }] };
+ok(L.analisisUrutanBelajar(siklus).siklus.length > 0, 'siklus prasyarat dilaporkan');
+ok(!L.petaSiap({ ...data, petaKonsep: topo }), 'peta struktural belum disetujui ditolak');
+const approved = { ...topo, approval: { status: 'approved', currentRevision: 2, approvedRevision: 2 }, disetujui: true };
+ok(L.petaSiap({ ...data, petaKonsep: approved }), 'peta dengan approval revisi aktif siap');
+ok(!L.petaSiap({ ...data, petaKonsep: { ...approved, approval: { ...approved.approval, currentRevision: 3 } } }), 'perubahan revisi setelah approval ditolak');
+const migrated = L.normalisasiPeta({ ...topo, konsep: [{ ...a }, { ...b, prasyarat: ['A'] }, c], disetujui: true });
+ok(migrated.approval.status === 'approved' && migrated.konsep[1].prasyaratIds.includes(a.id), 'migrasi data lama mempertahankan approval dan memetakan nama prasyarat');
 const sn = L.sinkronSlideIds(peta, [{ id: 's1', conceptId: k1.id }]);
 ok(sn.konsep[0].slideIds[0] === 's1' && L.sinkronSlideIds(sn, [{ id: 's1', conceptId: k1.id }]) === sn, 'slideIds sinkron dan idempoten');
 

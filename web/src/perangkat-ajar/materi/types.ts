@@ -90,6 +90,8 @@ export interface KonsepPembelajaran {
   deskripsi: string;
   /** Pengetahuan yang harus dikuasai sebelum konsep ini. */
   prasyarat: string[];
+  /** ID konsep prasyarat; field teks di atas dipertahankan untuk kompatibilitas. */
+  prasyaratIds: string[];
   subKonsep: string[];
   relasi: RelasiKonsep[];
   /** Id tujuan pembelajaran (TujuanTerukur) yang dilayani konsep ini. */
@@ -115,6 +117,15 @@ export interface TujuanTerukur {
   asesmenIds: string[];
 }
 
+export type StatusPersetujuan = 'draft' | 'review' | 'approved' | 'revision-required';
+
+export interface ApprovalState {
+  status: StatusPersetujuan;
+  currentRevision: number;
+  approvedRevision?: number;
+  approvedAt?: string;
+}
+
 /** Konteks dan permasalahan nyata. Kolom konteks sendiri memakai konteksDekatSiswa (kompatibel dengan data lama). */
 export interface KonteksMasalah {
   fenomena: string;
@@ -132,6 +143,8 @@ export interface PetaKonsep {
   tujuan: TujuanTerukur[];
   /** Guru menyatakan struktur sudah diperiksa. AI tidak boleh membuat slide sebelum ini benar. */
   disetujui: boolean;
+  /** Status berbasis revisi; disetujui tetap dipakai untuk data lama. */
+  approval?: ApprovalState;
 }
 
 export interface KedalamanMateri {

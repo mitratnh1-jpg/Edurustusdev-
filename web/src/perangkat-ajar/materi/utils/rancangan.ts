@@ -113,6 +113,7 @@ export const konsepBaru = (judul = ''): KonsepPembelajaran => ({
   judul,
   deskripsi: '',
   prasyarat: [],
+  prasyaratIds: [],
   subKonsep: [],
   relasi: [],
   tujuanIds: [],
@@ -138,6 +139,7 @@ export const petaKosong = (): PetaKonsep => ({
   konsep: [],
   tujuan: [],
   disetujui: false,
+  approval: { status: 'draft', currentRevision: 1 },
 });
 
 const teks = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -158,6 +160,7 @@ export function normalisasiPeta(raw: unknown): PetaKonsep {
         id: teks(k.id) || base.id,
         deskripsi: teks(k.deskripsi),
         prasyarat: daftar(k.prasyarat),
+        prasyaratIds: daftar(k.prasyaratIds),
         subKonsep: daftar(k.subKonsep),
         relasi: (Array.isArray(k.relasi) ? k.relasi : [])
           .filter((y) => y && typeof y === 'object')
@@ -189,12 +192,25 @@ export function normalisasiPeta(raw: unknown): PetaKonsep {
         asesmenIds: daftar(t.asesmenIds),
       };
     });
+  const ids = new Set(konsep.map((k) => k.id));
+  const byTitle = new Map(konsep.map((k) => [k.judul.trim().toLowerCase(), k.id]));
+  const konsepMigrasi = konsep.map((k) => ({
+    ...k,
+    prasyaratIds: Array.from(new Set([
+      ...k.prasyaratIds.filter((id) => ids.has(id)),
+      ...k.prasyarat.map((nama) => byTitle.get(nama.trim().toLowerCase())).filter((id): id is string => !!id),
+    ])),
+  }));
+  const a = r.approval && typeof r.approval === 'object' ? r.approval as Record<string, unknown> : {};
+  const revisi = typeof a.currentRevision === 'number' ? Math.max(1, Math.floor(a.currentRevision)) : 1;
+  const legacy = r.disetujui === true;
+  const status = legacy ? 'approved' : (['draft', 'review', 'approved', 'revision-required'].includes(teks(a.status)) ? teks(a.status) : 'draft');
   return {
-    masalahUtama: teks(r.masalahUtama),
-    capaianAkhir: teks(r.capaianAkhir),
-    konsep,
-    tujuan,
-    disetujui: r.disetujui === true,
+    masalahUtama: teks(r.masalahUtama), capaianAkhir: teks(r.capaianAkhir), konsep: konsepMigrasi, tujuan,
+    disetujui: legacy || status === 'approved',
+    approval: { status: status as 'draft' | 'review' | 'approved' | 'revision-required', currentRevision: revisi,
+      ...(typeof a.approvedRevision === 'number' ? { approvedRevision: a.approvedRevision } : legacy ? { approvedRevision: revisi } : {}),
+      ...(teks(a.approvedAt) ? { approvedAt: teks(a.approvedAt) } : {}) },
   };
 }
 
@@ -225,30 +241,39 @@ export function hapusTujuan(peta: PetaKonsep, id: string): PetaKonsep {
   };
 }
 
-/** Urutan pembahasan: konsep prasyarat lebih dulu (urut topologis stabil); siklus dibiarkan pada urutan asli. */
-export function urutanBelajar(peta: PetaKonsep): KonsepPembelajaran[] {
-  const ada = new Set(peta.konsep.map((k) => k.id));
-  const masuk = new Map<string, number>();
-  peta.konsep.forEach((k) => masuk.set(k.id, 0));
-  peta.konsep.forEach((k) =>
-    k.relasi.forEach((r) => {
-      if (r.jenis === 'pengembangan' && ada.has(r.targetId) && r.targetId !== k.id) {
-        masuk.set(r.targetId, (masuk.get(r.targetId) || 0) + 1);
-      }
-    })
-  );
-  const hasil: KonsepPembelajaran[] = [];
-  const tersisa = [...peta.konsep];
-  while (tersisa.length > 0) {
-    const i = tersisa.findIndex((k) => (masuk.get(k.id) || 0) === 0);
-    const [k] = tersisa.splice(i === -1 ? 0 : i, 1);
-    hasil.push(k);
-    k.relasi.forEach((r) => {
-      if (r.jenis === 'pengembangan' && masuk.has(r.targetId)) masuk.set(r.targetId, Math.max(0, (masuk.get(r.targetId) || 0) - 1));
-    });
-  }
-  return hasil;
+export interface HasilUrutanBelajar {
+  konsep: KonsepPembelajaran[];
+  siklus: string[][];
+  prasyaratTidakValid: { konsepId: string; prasyaratId: string }[];
 }
+
+/** Topological sort stabil: prasyarat dan pengembangan selalu mendahului konsep tujuan. */
+export function analisisUrutanBelajar(peta: PetaKonsep): HasilUrutanBelajar {
+  const ada = new Set(peta.konsep.map((k) => k.id));
+  const masuk = new Map(peta.konsep.map((k) => [k.id, 0]));
+  const berikutnya = new Map<string, string[]>();
+  const prasyaratTidakValid: { konsepId: string; prasyaratId: string }[] = [];
+  peta.konsep.forEach((k) => {
+    const deps = new Set([...(k.prasyaratIds || []), ...k.relasi.filter((r) => r.jenis === 'pengembangan').map((r) => r.targetId)]);
+    deps.forEach((id) => {
+      if (!ada.has(id)) { if ((k.prasyaratIds || []).includes(id)) prasyaratTidakValid.push({ konsepId: k.id, prasyaratId: id }); return; }
+      if (id === k.id) return;
+      berikutnya.set(id, [...(berikutnya.get(id) || []), k.id]);
+      masuk.set(k.id, (masuk.get(k.id) || 0) + 1);
+    });
+  });
+  const antrean = peta.konsep.filter((k) => masuk.get(k.id) === 0).map((k) => k.id);
+  const konsep: KonsepPembelajaran[] = [];
+  while (antrean.length) {
+    const id = antrean.shift()!;
+    konsep.push(peta.konsep.find((k) => k.id === id)!);
+    (berikutnya.get(id) || []).forEach((next) => { masuk.set(next, (masuk.get(next) || 0) - 1); if (masuk.get(next) === 0) antrean.push(next); });
+  }
+  const selesai = new Set(konsep.map((k) => k.id));
+  return { konsep, siklus: peta.konsep.filter((k) => !selesai.has(k.id)).map((k) => [k.id]), prasyaratTidakValid };
+}
+
+export function urutanBelajar(peta: PetaKonsep): KonsepPembelajaran[] { return analisisUrutanBelajar(peta).konsep; }
 
 // ---------------------------------------------------------------------------
 // Validasi kualitas: delapan indikator, rubrik tetap, disertai rekomendasi perbaikan
@@ -278,6 +303,10 @@ export interface HasilValidasi {
   skor: number;
   indikator: HasilIndikator[];
   rekomendasi: string[];
+  status?: 'belum-siap' | 'siap-review' | 'siap';
+  struktural?: number;
+  pedagogis?: number;
+  akademik?: number;
 }
 
 export interface SlideRingkas {
@@ -465,15 +494,30 @@ export function validasiRancangan(data: PromptFormData, slides?: SlideRingkas[])
     hasil.push({ kode: 'asesmen', nama: 'Kesesuaian asesmen', skor: batas(s), rubrik: 'Tujuan yang dilayani konsep (50) dan konsep berindikator (50).', rekomendasi: rek });
   }
 
+  const urutan = analisisUrutanBelajar(peta);
+  if (urutan.siklus.length) hasil.find((h) => h.kode === 'koherensi')!.rekomendasi.push(`Siklus prasyarat terdeteksi pada konsep: ${urutan.siklus.flat().join(', ')}. Putuskan salah satu arah hubungan.`);
+  if (urutan.prasyaratTidakValid.length) hasil.find((h) => h.kode === 'koherensi')!.rekomendasi.push(`Ada ${urutan.prasyaratTidakValid.length} prasyarat yang menunjuk ID konsep yang tidak ada.`);
+
   const dinilai = hasil.filter((h) => h.skor !== null) as (HasilIndikator & { skor: number })[];
   const skor = dinilai.length === 0 ? 0 : Math.round(dinilai.reduce((a, b) => a + b.skor, 0) / dinilai.length);
-  return { skor, indikator: hasil, rekomendasi: hasil.flatMap((h) => h.rekomendasi) };
+  const rekomendasi = hasil.flatMap((h) => h.rekomendasi);
+  const struktural = Math.round(((hasil.find((h) => h.kode === 'struktur')?.skor || 0) + (hasil.find((h) => h.kode === 'koherensi')?.skor || 0)) / 2);
+  const pedagogis = Math.round(((hasil.find((h) => h.kode === 'kedalaman')?.skor || 0) + (hasil.find((h) => h.kode === 'keterukuran')?.skor || 0)) / 2);
+  const akademik = Math.round(((hasil.find((h) => h.kode === 'spesifisitas')?.skor || 0) + (hasil.find((h) => h.kode === 'kontekstualitas')?.skor || 0)) / 2);
+  return { skor, indikator: hasil, rekomendasi, struktural, pedagogis, akademik, status: skor >= 70 && urutan.siklus.length === 0 ? 'siap-review' : 'belum-siap' };
 }
 
-/** Peta dianggap siap dikirim ke generator bila ada konsep, tujuan, dan tidak ada skor di bawah ambang pada indikator inti. */
+/** Syarat struktural sebelum guru dapat memberi persetujuan. */
+export function petaStrukturalSiap(data: PromptFormData): boolean {
+  const peta = petaDari(data);
+  const u = analisisUrutanBelajar(peta);
+  return peta.konsep.length >= 2 && peta.tujuan.length >= 1 && isi(peta.masalahUtama) && u.siklus.length === 0 && u.prasyaratTidakValid.length === 0;
+}
+
+/** Kesiapan final: struktur valid dan approval masih berlaku untuk revisi aktif. */
 export function petaSiap(data: PromptFormData): boolean {
   const peta = petaDari(data);
-  return peta.konsep.length >= 2 && peta.tujuan.length >= 1 && isi(peta.masalahUtama);
+  return petaStrukturalSiap(data) && peta.approval?.status === 'approved' && peta.approval.approvedRevision === peta.approval.currentRevision;
 }
 
 // ---------------------------------------------------------------------------
