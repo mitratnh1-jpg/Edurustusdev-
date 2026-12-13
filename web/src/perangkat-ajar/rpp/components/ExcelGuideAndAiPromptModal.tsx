@@ -133,7 +133,7 @@ B. ISI PER KOLOM (header → isi)
 - CP: dari Bagian 1. Jika tertulis "${CP_OTOMATIS}" atau kosong, cari CP resmi terbaru sesuai mapel, fase, dan elemen (pakai pencarian web bila bisa), beri komentar sel "verifikasi".
 - ATP / TP: 3 TP bertingkat, bernomor, berlabel (Memahami), (Mengaplikasi), (Merefleksi), kata kerja operasional, berkonteks jurusan. Jika Bagian 1 memuat ATP / TP, susun 3 TP itu dari ATP tersebut tanpa mengubah maknanya.
 - Tahapan Alur: Tahap 1–3 beserta menitnya (total = alokasi waktu).
-- Lingkup Materi Pokok: topik dan sub-topik.
+- Lingkup Materi Pokok: HANYA judul singkat dan kontekstual, maksimal 8 kata (contoh: Teks Analytical Exposition). Dilarang memuat daftar sub-topik, struktur, atau unsur kebahasaan; tulis rinciannya di Materi Lampiran.
 - Alokasi Waktu (JP): angka saja. Fase: huruf. Kelas: angka Romawi. Semester: "1 (Ganjil)" atau "2 (Genap)".
 - Lintas Disiplin Ilmu: kaitan dengan mapel lain (atau program keahlian bila SMK).
 - Kesiapan Murid: minat dan gaya belajar sebagai perkiraan, tanpa persentase karangan.

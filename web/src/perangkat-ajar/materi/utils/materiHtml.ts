@@ -1,3 +1,4 @@
+import { mediaSoal, ringkasJudul } from './soalLatihan';
 /**
  * Pembuat HTML materi otomatis (deck slide interaktif) dari data unit hasil parser Excel.
  * Slide disusun otomatis oleh buildSlides(), bisa disunting guru (judul, isi, urutan), lalu
@@ -178,7 +179,7 @@ function isiSoal(s: Slide): string {
     .map((l, i) => {
       const q = parseSoalBaris(l);
       const no = mulai + i;
-      const buka = (t: string) => `<div class="c ${WARNA[i % 6]} qq" data-t="${t}" data-n="${no}"><b>${no}. ${esc(q.q)}</b>`;
+      const buka = (t: string) => `<div class="c ${WARNA[i % 6]} qq" data-t="${t}" data-n="${no}"><b>${no}. ${esc(q.q)}</b>${mediaSoal(q)}`;
       const cek = `<button type="button" class="cek">Periksa</button><span class="f"></span></div>`;
       if (q.tipe === 'pg' || q.tipe === 'bs') {
         const opsi = q.tipe === 'pg' ? q.opsi.map((o, j) => `${huruf(j)}. ${o}`) : ['Benar', 'Salah'];
@@ -391,7 +392,7 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
     .join('');
 
   const cover =
-    `<section class="s on" style="text-align:center"><div class="em">&#127891;</div><div class="big">${esc(unit.judul)}</div>` +
+    `<section class="s on" style="text-align:center">${/^(data:image\/|https:\/\/)/.test(identity.logoSekolah || '') ? `<img src="${esc(identity.logoSekolah!)}" alt="Logo sekolah" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
     `<div>${chips}</div>${identity.schoolName ? `<p><b>${esc(identity.schoolName)}</b></p>` : ''}` +
     `<div class="c cy" style="max-width:520px;margin-left:auto;margin-right:auto">` +
     `<input id="axgn" class="in" type="text" maxlength="60" autocomplete="name" aria-label="Nama lengkap" placeholder="Nama lengkap (wajib)">` +

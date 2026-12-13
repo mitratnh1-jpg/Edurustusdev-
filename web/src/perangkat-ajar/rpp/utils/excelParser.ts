@@ -441,7 +441,7 @@ const PETUNJUK_KOLOM: [string, string, string][] = [
   ['CP', 'Wajib', 'Capaian Pembelajaran sesuai fase (salin dari dokumen CP resmi).'],
   ['ATP / TP', 'Disarankan', 'Tujuan pembelajaran bernomor, satu per baris: "1. ...", "2. ...". Setiap nomor menjadi satu baris ATP. Kosong = disusun otomatis.'],
   ['Tahapan Alur', 'Opsional', 'Urutan belajar, mis. "Tahap 1: ..., Tahap 2: ...". Tahap dipasangkan dengan TP bernomor sama.'],
-  ['Lingkup Materi Pokok', 'Wajib', 'Judul materi unit ini. Pisahkan sub-materi dengan koma.'],
+  ['Lingkup Materi Pokok', 'Wajib', 'Judul singkat kontekstual, maks. 8 kata. Rincian sub-materi tulis di Materi Lampiran.'],
   ['Alokasi Waktu (JP)', 'Wajib', 'Jumlah jam pelajaran, hanya angka.'],
   ['Fase', 'Opsional', 'Huruf A sampai F. Kosong = mengikuti kelas.'],
   ['Kelas', 'Opsional', 'Angka romawi I sampai XII. Kosong = mengikuti Identitas.'],

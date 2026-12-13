@@ -1,3 +1,4 @@
+import { ringkasJudul } from '../../materi/utils/soalLatihan';
 import React from 'react';
 import { PencilLine } from 'lucide-react';
 import { UnitPicker } from '../UnitPicker';
@@ -44,7 +45,7 @@ export const RppStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           <section className="rt-card p-4 flex flex-col gap-3" aria-labelledby="isi-rpp">
             <div>
               <span className="rt-label">Unit {unit.nomor}</span>
-              <h3 id="isi-rpp" className="font-semibold text-lg text-neutral-900 leading-tight">{unit.judul}</h3>
+              <h3 id="isi-rpp" className="font-semibold text-lg text-neutral-900 leading-tight">{ringkasJudul(unit.judul)}</h3>
               <p className="text-sm text-neutral-600 mt-1">
                 Sunting desain pembelajaran, sintaks, eksplorasi, dan asesmen RPP unit ini.
               </p>

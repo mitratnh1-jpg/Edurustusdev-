@@ -1,3 +1,4 @@
+import { ringkasJudul } from '../../materi/utils/soalLatihan';
 import React from 'react';
 import { BookOpen, RotateCcw } from 'lucide-react';
 import { ExcelUploadZone } from '../../rpp/components/ExcelUploadZone';
@@ -75,7 +76,7 @@ export const AtpStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               {ws.units.map((u) => (
                 <li key={u.key + u.index} className="py-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                   <span className="font-mono font-bold text-neutral-900">{u.nomor}.</span>
-                  <span className="font-medium text-neutral-900 flex-1 min-w-[10rem]">{u.judul}</span>
+                  <span className="font-medium text-neutral-900 flex-1 min-w-[10rem]">{ringkasJudul(u.judul)}</span>
                   <span className="text-neutral-600">
                     {u.atpItems.length} TP{u.jp ? ` · ${u.jp}` : ''}
                     {u.elemen ? ` · ${u.elemen}` : ''}

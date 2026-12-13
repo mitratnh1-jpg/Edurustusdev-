@@ -1,3 +1,4 @@
+import { ringkasJudul } from '../materi/utils/soalLatihan';
 import React from 'react';
 import type { WorkflowUnit } from './types';
 
@@ -22,7 +23,7 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({ units, activeIndex, onSe
           className="rt-tab max-w-full"
         >
           <span className="text-[11px] font-mono shrink-0 opacity-70">U{u.nomor}</span>
-          <span className="text-[13px] truncate max-w-[14rem]">{u.judul}</span>
+          <span className="text-[13px] truncate max-w-[14rem]">{ringkasJudul(u.judul)}</span>
         </button>
       );
     })}

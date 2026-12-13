@@ -10,13 +10,15 @@
  *   Uraian                 : Soal => pedoman jawaban   (pedoman boleh kosong)
  */
 
-export type Soal =
+export type Soal = Media & (
   | { tipe: 'pg'; q: string; opsi: string[]; kunci: number }
   | { tipe: 'pgk'; q: string; opsi: string[]; kunci: number[] }
   | { tipe: 'bs'; q: string; benar: boolean }
   | { tipe: 'jodoh'; q: string; pasangan: [string, string][] }
   | { tipe: 'isian'; q: string; jawab: string[] }
-  | { tipe: 'uraian'; q: string; jawab?: string };
+  | { tipe: 'uraian'; q: string; jawab?: string }
+);
+type Media = { gambar?: string; video?: string };
 
 export type JenisSoal = Soal['tipe'];
 
@@ -39,6 +41,39 @@ export function barisSoal(text?: string): string[] {
 }
 
 export function parseSoalBaris(line: string): Soal {
+  const media: Media = {};
+  const sisa = line.split('|').filter((p) => {
+    const m = /^\s*(gambar|video)\s*:\s*(https:\/\/\S+)\s*$/i.exec(p);
+    if (m) media[m[1].toLowerCase() as keyof Media] = m[2];
+    return !m;
+  });
+  return { ...parseInti(sisa.join('|')), ...media };
+}
+
+export const idYoutube = (u = ''): string => /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/.exec(u)?.[1] || '';
+
+export function urlGambar(u = ''): string {
+  const d = /drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(u);
+  return d ? `https://drive.google.com/thumbnail?id=${d[1]}&sz=w1200` : u;
+}
+
+/** Judul tampilan singkat: bagian kontekstual sebelum rincian, maks. 60 karakter. */
+export function ringkasJudul(j: string): string {
+  const s = j.split(/\s*(?::|\(|;|,)\s*/)[0].trim() || j;
+  return s.length > 60 ? `${s.slice(0, 60).replace(/\s+\S*$/, '')}…` : s;
+}
+
+/** Gambar dan video soal untuk HTML materi. Sandbox tanpa popup: video hanya bisa diputar. */
+export function mediaSoal(s: Media): string {
+  const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const yt = idYoutube(s.video);
+  return (
+    (s.gambar ? `<img src="${attr(urlGambar(s.gambar))}" alt="Gambar soal" style="display:block;max-width:100%;margin:8px auto">` : '') +
+    (yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?rel=0" title="Video soal" sandbox="allow-scripts allow-same-origin allow-presentation" allow="encrypted-media" referrerpolicy="strict-origin-when-cross-origin" style="display:block;width:100%;aspect-ratio:16/9;border:0;margin:8px 0"></iframe>` : '')
+  );
+}
+
+function parseInti(line: string): Soal {
   const parts = line.split('|').map((p) => p.trim());
   const q = parts[0];
   const akhir = parts[parts.length - 1];

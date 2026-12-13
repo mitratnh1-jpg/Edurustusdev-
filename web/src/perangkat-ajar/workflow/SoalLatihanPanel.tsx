@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { barisSoal, JENIS_SOAL, parseSoalBaris, type JenisSoal } from '../materi/utils/soalLatihan';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { barisSoal, JENIS_SOAL, parseSoalBaris, idYoutube, type JenisSoal } from '../materi/utils/soalLatihan';
 import { samakanSlideTersimpan } from '../materi/utils/materiHtml';
 import type { WorkflowUnit } from './types';
 
@@ -24,6 +24,9 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
   const [pasangan, setPasangan] = useState<[string, string][]>([['', ''], ['', ''], ['', '']]);
   const [jawab, setJawab] = useState('');
   const [error, setError] = useState('');
+  const [gambar, setGambar] = useState('');
+  const [video, setVideo] = useState('');
+  const [sunting, setSunting] = useState<number | null>(null);
 
   const simpan = (next: string[]) => {
     const teks = next.join('\n');
@@ -52,7 +55,34 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
     return bersih(jawab) ? `${q} => ${bersih(jawab)}` : q;
   };
 
+  const kosongkan = () => {
+    setTanya(''); setOpsi(['', '', '', '']); setKunci([]); setPasangan([['', ''], ['', ''], ['', '']]);
+    setJawab(''); setGambar(''); setVideo(''); setSunting(null); setError('');
+  };
+
+  const muat = (i: number) => {
+    const s = parseSoalBaris(daftar[i]);
+    kosongkan();
+    setSunting(i); setJenis(s.tipe); setTanya(s.q); setGambar(s.gambar || ''); setVideo(s.video || '');
+    if (s.tipe === 'pg') { setOpsi(s.opsi); setKunci([s.kunci]); }
+    if (s.tipe === 'pgk') { setOpsi(s.opsi); setKunci(s.kunci); }
+    if (s.tipe === 'bs') setBenar(s.benar);
+    if (s.tipe === 'jodoh') setPasangan(s.pasangan);
+    if (s.tipe === 'isian') setJawab(s.jawab.join('; '));
+    if (s.tipe === 'uraian') setJawab(s.jawab || '');
+    document.getElementById('soal-latihan')?.scrollIntoView();
+  };
+
   const tambah = () => {
+    const g = gambar.trim(), v = video.trim();
+    if (g && (!/^https:\/\/\S+$/.test(g) || /photos\.app\.goo\.gl|photos\.google\.com/.test(g))) {
+      setError('Gunakan tautan Google Drive atau tautan gambar langsung (lh3.googleusercontent.com). Tautan berbagi Google Foto tidak bisa ditampilkan.');
+      return;
+    }
+    if (v && !idYoutube(v)) {
+      setError('Tautan video harus dari YouTube.');
+      return;
+    }
     const baris = susun();
     if (!baris) {
       setError(
@@ -66,13 +96,9 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
       );
       return;
     }
-    simpan([...daftar, baris]);
-    setTanya('');
-    setOpsi(['', '', '', '']);
-    setKunci([]);
-    setPasangan([['', ''], ['', ''], ['', '']]);
-    setJawab('');
-    setError('');
+    const lengkap = [baris, g && `Gambar: ${g}`, v && `Video: ${v}`].filter(Boolean).join(' | ');
+    simpan(sunting === null ? [...daftar, lengkap] : daftar.map((x, i) => (i === sunting ? lengkap : x)));
+    kosongkan();
   };
 
   const tandai = (i: number) =>
@@ -181,11 +207,16 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
           />
         )}
 
+        <input className="rt-input" type="url" value={gambar} onChange={(e) => setGambar(e.target.value)} aria-label="Tautan gambar" placeholder="Tautan gambar Google Drive / Google Foto (opsional)" />
+        <input className="rt-input" type="url" value={video} onChange={(e) => setVideo(e.target.value)} aria-label="Tautan video YouTube" placeholder="Tautan video YouTube (opsional)" />
+        <p className="text-[11px] text-neutral-600">Akses Drive: siapa saja yang memiliki link. Media tampil di HTML materi.</p>
+
         {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
         <button type="button" onClick={tambah} className="rt-btn rt-btn-primary w-full">
           <Plus className="w-4 h-4" />
-          Tambahkan soal
+          {sunting === null ? 'Tambahkan soal' : `Simpan soal ${sunting + 1}`}
         </button>
+        {sunting !== null && <button type="button" className="rt-btn w-full" onClick={kosongkan}>Batal edit</button>}
 
         {daftar.length > 0 && (
           <ol className="space-y-2">
@@ -198,7 +229,10 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
                     {s.q}
                     <span className="block text-[11px] text-neutral-500">{JENIS_SOAL.find((j) => j.id === s.tipe)?.label}</span>
                   </span>
-                  <button type="button" onClick={() => simpan(daftar.filter((_, j) => j !== i))} className="rt-btn rt-btn-sm rt-btn-danger" aria-label={`Hapus soal ${i + 1}`}>
+                  <button type="button" onClick={() => muat(i)} className="rt-btn rt-btn-sm" aria-label={`Edit soal ${i + 1}`}>
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button type="button" onClick={() => { kosongkan(); simpan(daftar.filter((_, j) => j !== i)); }} className="rt-btn rt-btn-sm rt-btn-danger" aria-label={`Hapus soal ${i + 1}`}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </li>
