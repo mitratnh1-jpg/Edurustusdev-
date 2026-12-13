@@ -38,13 +38,37 @@ export interface Slide {
 /** Gaya tampilan deck: 'saat-ini' (asli), 'minimalis' (modern minimalis), 'persegi' (persegi modern ala WordPress). */
 export type GayaDeck = 'saat-ini' | 'minimalis' | 'persegi';
 
+/** Efek perpindahan slide. */
+export type EfekDeck = 'geser' | 'pudar' | 'zoom' | 'naik' | 'tanpa';
+
+export const EFEK_DECK: { kode: EfekDeck; nama: string }[] = [
+  { kode: 'geser', nama: 'Geser' },
+  { kode: 'pudar', nama: 'Pudar' },
+  { kode: 'zoom', nama: 'Zoom' },
+  { kode: 'naik', nama: 'Naik' },
+  { kode: 'tanpa', nama: 'Tanpa efek' },
+];
+
+/** Warna bawaan tiap gaya (untuk tampilan awal pemilih warna). */
+export const WARNA_BAWAAN: Record<GayaDeck, { bg: string; huruf: string }> = {
+  'saat-ini': { bg: '#fff1d0', huruf: '#1d1b2f' },
+  minimalis: { bg: '#fafaf9', huruf: '#1f2937' },
+  persegi: { bg: '#f6f7f7', huruf: '#1d2327' },
+};
+
 export interface DeckOpsi {
   gaya: GayaDeck;
+  /** Warna latar slide (#rrggbb). Kosong = bawaan gaya. */
+  bg?: string;
+  /** Warna huruf (#rrggbb). Kosong = bawaan gaya. */
+  huruf?: string;
+  /** Efek perpindahan slide. */
+  efek?: EfekDeck;
   /** Logo tambahan (tautan). Dipakai hanya bila Identitas sekolah belum memiliki logo. */
   logo?: string;
 }
 
-export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '' };
+export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '', efek: 'geser' };
 
 export const WARNA_KARTU: { kode: string; nama: string; hex: string }[] = [
   { kode: 'p', nama: 'Merah muda', hex: '#ff8fab' },
@@ -385,6 +409,26 @@ const CSS_PERSEGI = String.raw`
 
 const KELAS_GAYA: Record<GayaDeck, string> = { 'saat-ini': '', minimalis: 'gm', persegi: 'gp' };
 
+/** Efek perpindahan slide; ditaruh setelah CSS gaya agar menang. Efek 'geser' = bawaan gaya. */
+const CSS_EFEK = String.raw`
+#ax.fx-pudar .s,#ax.fx-pudar .s.l,#ax.fx-pudar .s.on{transform:none}
+#ax.fx-zoom .s,#ax.fx-zoom .s.l{transform:scale(.9)}#ax.fx-zoom .s.on{transform:none}
+#ax.fx-naik .s{transform:translateY(40px)}#ax.fx-naik .s.l{transform:translateY(-40px)}#ax.fx-naik .s.on{transform:none}
+#ax.fx-tanpa .s{transition:none;transform:none}#ax.fx-tanpa .s.on>*{animation:none}
+`;
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Warna pilihan guru. Hanya #rrggbb yang diterima agar aman disisipkan ke CSS. */
+function cssWarna(opsi: DeckOpsi): string {
+  let out = '';
+  if (opsi.bg && HEX.test(opsi.bg)) out += `#ax{background:${opsi.bg}!important}#ax .ov{background:${opsi.bg}}`;
+  if (opsi.huruf && HEX.test(opsi.huruf)) {
+    out += `#ax,#ax .s,#ax .s .c,#ax .s h2,#ax .s .big,#ax .s .tag,#ax .s p{color:${opsi.huruf}}`;
+  }
+  return out;
+}
+
 /** Literal JS aman (ASCII murni, tanpa "</script>") untuk disisipkan ke blok script. */
 const jsLit = (v: unknown): string =>
   JSON.stringify(v).replace(/[<>&\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
@@ -523,11 +567,12 @@ export function buildMateriHtml(
     .join('');
 
   const akhir = adaSoal(daftar) ? slideKirim(kirim) : '';
+  const kelasDeck = [KELAS_GAYA[opsi.gaya], opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
   const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email });
 
   const body =
     `<noscript><style>#ax{height:auto}#ax .s{position:static;opacity:1;visibility:visible;transform:none}#ax .n{display:none}</style></noscript>` +
-    `<div id="ax"${KELAS_GAYA[opsi.gaya] ? ` class="${KELAS_GAYA[opsi.gaya]}"` : ''}><div class="pr" id="axp"></div>` +
+    `<div id="ax"${kelasDeck ? ` class="${kelasDeck}"` : ''}><div class="pr" id="axp"></div>` +
     `<span class="bl" style="width:90px;height:90px;background:var(--p);right:-20px;top:70px"></span>` +
     `<span class="bl" style="width:60px;height:60px;background:var(--t);left:-14px;bottom:110px;animation-delay:-3s"></span>` +
     `${cover}${isi}${akhir}` +
@@ -536,6 +581,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title><style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title><style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EFEK}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
   );
 }

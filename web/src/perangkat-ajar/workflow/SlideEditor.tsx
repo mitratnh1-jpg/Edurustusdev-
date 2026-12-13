@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, Check, Image as ImageIcon, Plus, RotateCcw, Trash2, Video } from 'lucide-react';
-import { WARNA_KARTU, type DeckOpsi, type GayaDeck, type Slide } from '../materi/utils/materiHtml';
+import { EFEK_DECK, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type Slide } from '../materi/utils/materiHtml';
 import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 
 interface SlideEditorProps {
@@ -20,6 +20,15 @@ const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
 ];
 
 const inputKelas = 'rt-input';
+
+const lum = (hex: string): number => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const kontras = (a: string, b: string): number => {
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
@@ -57,6 +66,54 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                   <span className="block text-[11px] text-neutral-600">{g.ket}</span>
                 </span>
                 {aktif && <Check className="w-4 h-4 shrink-0" aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+        {/* Warna manual dan efek slide */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {([
+            ['bg', 'Warna latar', WARNA_BAWAAN[opsi.gaya].bg],
+            ['huruf', 'Warna huruf', WARNA_BAWAAN[opsi.gaya].huruf],
+          ] as const).map(([kunci, nama, awal]) => (
+            <div key={kunci} className="flex items-center gap-2">
+              <input
+                type="color"
+                aria-label={nama}
+                className="w-12 h-10 p-0 border-2 border-stone-900 bg-white cursor-pointer"
+                value={opsi[kunci] || awal}
+                onChange={(e) => onOpsi({ ...opsi, [kunci]: e.target.value })}
+              />
+              <span className="flex-1 min-w-0">
+                <span className="block text-xs font-semibold">{nama}</span>
+                <span className="block text-[11px] font-mono text-neutral-600">{opsi[kunci] || `${awal} (bawaan)`}</span>
+              </span>
+              {opsi[kunci] && (
+                <button type="button" className="rt-btn rt-btn-sm" onClick={() => onOpsi({ ...opsi, [kunci]: undefined })}>
+                  Bawaan
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {kontras(opsi.bg || WARNA_BAWAAN[opsi.gaya].bg, opsi.huruf || WARNA_BAWAAN[opsi.gaya].huruf) < 4.5 && (
+          <p className="text-[11px] font-bold text-red-700">Kontras huruf dan latar rendah, teks bisa sulit dibaca.</p>
+        )}
+        <p className="text-[11px] text-neutral-600">Warna huruf juga dipakai di dalam kartu. Pilih warna kartu yang kontras (mis. putih untuk huruf gelap).</p>
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Efek slide">
+          <span className="text-xs font-semibold mr-1">Efek slide</span>
+          {EFEK_DECK.map((e) => {
+            const aktif = (opsi.efek || 'geser') === e.kode;
+            return (
+              <button
+                key={e.kode}
+                type="button"
+                role="radio"
+                aria-checked={aktif}
+                onClick={() => onOpsi({ ...opsi, efek: e.kode })}
+                className={`h-9 px-3 rounded-full border-2 border-stone-900 text-xs font-semibold ${aktif ? 'bg-[#FEF08A]' : 'bg-white'}`}
+              >
+                {e.nama}
               </button>
             );
           })}
