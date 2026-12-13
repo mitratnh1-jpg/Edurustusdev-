@@ -1,0 +1,33 @@
+/* Worksheet Studio: pratinjau kertas dan tata letak cetak (A4/F4). Aturan @page diatur lewat print.js agar sesuai pilihan kertas. */
+@page{size:210mm 297mm;margin:15mm 15mm 18mm}
+.pp-ctl .ws-pg2{display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr)}
+.pp-wrap{background:#DDE1EA;border-radius:12px;padding:.6rem;overflow:auto;margin:.6rem 0}
+.pp-paper{background:#fff;color:#000;margin:0 auto;padding:15mm;box-shadow:0 2px 14px rgba(10,15,28,.25);font:11pt/1.45 Arial,Helvetica,"Liberation Sans",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow-wrap:anywhere}
+.pp-a4{width:210mm}.pp-f4{width:215mm}.pp-fs12{font-size:12pt}
+.pp-paper h1.pp-title{font:700 17pt/1.25 Arial,Helvetica,sans-serif;letter-spacing:0;text-align:center;margin:0 0 4mm;padding-bottom:3mm;border-bottom:2.5px double #000}
+.pp-paper h2{font:700 13pt Arial,Helvetica,sans-serif;letter-spacing:0;margin:0 0 2mm}
+.pp-id{display:grid;grid-template-columns:3fr 2fr;gap:2.5mm 6mm;margin:0 0 4mm}.pp-idr{display:flex;align-items:flex-end;gap:2mm}.pp-idr span{white-space:nowrap}.pp-idr i{flex:1;border-bottom:1px dotted #000;height:5.5mm}.pp-sc2 i{border:1.5px solid #000;height:9mm;flex:none;width:20mm}
+.pp-meta{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:.95em}.pp-meta th,.pp-meta td{border:1px solid #000;padding:1.3mm 2.2mm;vertical-align:top;text-align:left}.pp-meta th{width:34%;background:#EDEFF4;font-weight:700}.pp-meta td{white-space:pre-line}
+.pp-b{break-inside:avoid;page-break-inside:avoid;margin:0 0 4.2mm}
+.pp-h{background:#E8EAF0;border-left:1.6mm solid #000;padding:1.8mm 3mm;font-weight:700;margin:5mm 0 3mm;break-after:avoid;page-break-after:avoid;break-inside:avoid}
+.pp-p{margin:0 0 3.5mm;white-space:pre-line}
+.pp-q{display:flex;gap:2mm;align-items:flex-start;margin:0 0 1.6mm}.pp-n{font-weight:700;min-width:6.5mm;text-align:right}.pp-qt{flex:1;white-space:pre-line;font-weight:600}.pp-nt{font-weight:400;font-style:italic;color:#333;font-size:.92em}
+.pp-b>.pp-opt,.pp-b>.pp-lns,.pp-b>.pp-box,.pp-b>.pp-2c,.pp-b>.pp-chips,.pp-b>table,.pp-b>.pp-sent,.pp-b>div:not(.pp-q){margin-left:8.5mm}
+.pp-opt{display:flex;gap:2.2mm;align-items:flex-start;margin:.9mm 0}.pp-mk{flex:none;display:inline-block;width:3.6mm;height:3.6mm;border:1.3px solid #000;margin-top:1mm}.pp-c{border-radius:50%}.pp-s{border-radius:.5mm}
+.pp-lns{margin-top:1mm}.pp-ln{border-bottom:1px solid #444;height:8.2mm}
+.pp-bl{display:inline-block;min-width:28mm;border-bottom:1.2px solid #000;margin:0 1mm}.pp-sent{margin-top:1mm;margin-bottom:0;line-height:2}
+.pp-2c{display:grid;grid-template-columns:1fr 1fr;gap:3mm 10mm}.pp-mr{display:flex;gap:2.5mm;align-items:flex-start;margin:1.2mm 0}.pp-bx{flex:none;width:7mm;height:7mm;border:1.3px solid #000;margin-top:-.5mm}.pp-r{padding-left:1mm}
+.pp-chips{display:flex;flex-wrap:wrap;gap:1.5mm;margin-bottom:2mm}.pp-chip{border:1px solid #000;border-radius:3mm;padding:.6mm 3mm}
+.pp-tb{width:calc(100% - 8.5mm);border-collapse:collapse;table-layout:fixed}.pp-tb th,.pp-tb td{border:1px solid #000;padding:1.4mm 2mm;text-align:left;vertical-align:top;height:8.5mm;overflow-wrap:anywhere}.pp-tb th{background:#EDEFF4}.pp-rh{width:28%}.pp-sortt td{height:34mm}.pp-rb td:first-child{width:56%}.pp-sc{text-align:center!important;width:10%}.pp-sc .pp-mk{margin:0 auto;display:block}
+.pp-box{border:1.3px dashed #000;height:42mm;display:flex;align-items:center;justify-content:center;color:#555;font-style:italic}.pp-tall{height:72mm}
+.pp-media{border:1px solid #000;padding:2mm 3mm}.pp-url{word-break:break-all;font-size:.9em}.pp-time{border:1px solid #000;padding:2mm 3mm}
+.pp-fig{margin:0 0 4mm;text-align:center}.pp-fig img{max-width:100%;max-height:85mm}.pp-fig figcaption{font-size:.85em;color:#333}
+.pp-key{break-before:page;page-break-before:always;margin-top:6mm}.pp-kr{margin:1.2mm 0;break-inside:avoid}
+@media print{
+.ws-bar,.ws-nav,#ftr,.ws-foot-pad,.pp-ctl,.pp-hint,.ws-tb,.we-sr,.we-skip,#live{display:none!important}
+html,body{background:#fff!important}
+.ws-main{padding:0!important;margin:0!important;max-width:none!important;min-height:0!important;overflow:visible!important}
+.pp-wrap{background:none;padding:0;margin:0;border-radius:0;overflow:visible}
+.pp-paper{width:auto!important;margin:0;padding:0;box-shadow:none;zoom:1!important}
+}
+@media(min-width:640px){.pp-ctl .ws-pg2{grid-template-columns:repeat(2,minmax(0,1fr))}}

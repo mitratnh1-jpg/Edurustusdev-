@@ -69,7 +69,7 @@ var lab={nama:'Nama lengkap',panggilan:'Nama panggilan',kode:'Kode peserta'}[ws.
 var n=h('input',{class:'we-in',id:'we-n',autocomplete:'off',maxlength:60}),c=h('input',{class:'we-in',id:'we-c',autocomplete:'off',maxlength:40}),err=h('p',{class:'we-bad',role:'alert'});
 if(saved){n.value=saved.S.name||'';c.value=saved.S.cls||''}
 function go(resume){var nm=n.value.trim();if(!nm){err.textContent=lab+' wajib diisi.';n.focus();return}S.name=nm.slice(0,60);S.cls=c.value.trim().slice(0,40);if(resume&&saved){A=saved.A||{};t0=saved.t0||Date.now()}else{A={};t0=Date.now()}persist();work()}
-view(h('h1',{},ws.title||'Lembar kerja'),h('p',{class:'we-help'},[ws.level,ws.subject].filter(Boolean).join(' · ')+(ws.version?' · versi '+ws.version:'')),ws.desc?h('p',{class:'we-tx'},ws.desc):null,
+view(h('h1',{},ws.title||'Lembar kerja'),h('p',{class:'we-help'},[ws.level,ws.kelas?'Kelas '+ws.kelas:'',ws.fase?'Fase '+ws.fase:'',ws.subject].filter(Boolean).join(' · ')+(ws.version?' · versi '+ws.version:'')),ws.desc?h('p',{class:'we-tx'},ws.desc):null,
 opt.preview?h('p',{class:'we-notice',role:'note'},'Mode pratinjau: begini tampilan murid. Jawaban tidak disimpan.'):null,
 saved&&!opt.preview?h('p',{class:'we-notice',role:'status'},'Pekerjaan sebelumnya ditemukan di perangkat ini. Anda bisa melanjutkan.'):null,
 h('div',{class:'we-card'},h('div',{class:'we-fld'},h('label',{for:'we-n'},lab),n),h('div',{class:'we-fld'},h('label',{for:'we-c'},'Kelas atau kelompok (opsional)'),c),h('p',{class:'we-help'},'Jangan isi NIK, alamat, atau nomor pribadi.'),err,

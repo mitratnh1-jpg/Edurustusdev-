@@ -71,6 +71,22 @@ const fc = await X.fromFile(file('tugas.csv')); ok(fc.format === 'CSV' && fc.ws.
 const fx = await X.fromFile(file('template.xlsx')); ok(fx.format === 'Excel' && fx.ws.blocks.length === 0, 'fromFile: xlsx');
 ok(await X.fromFile(file('lama.xls')).then(() => false, e => /\.xlsx/.test(e.message)) && await X.fromFile(file('a.pdf')).then(() => false, e => /tidak didukung/.test(e.message)), 'fromFile: .xls dan format asing ditolak');
 
+
+// ---------- Kelas, Fase, dan CP ----------
+const fo = X.faseOf;
+ok(fo(1) === 'A' && fo('2') === 'A' && fo('4') === 'B' && fo('6') === 'C' && fo('7A') === 'D' && fo('VIII') === 'D' && fo('IX') === 'D' && fo('X') === 'E' && fo('10') === 'E' && fo('XI') === 'F' && fo('12') === 'F' && fo('Kelas 5') === 'C', 'faseOf: kelas angka dan Romawi -> fase A sampai F');
+ok(fo('13') === '' && fo('abc') === '' && fo('') === '' && fo('0') === '' && fo('Xylophone') === '', 'faseOf: nilai di luar rentang atau bukan kelas -> kosong');
+const infoRows = sheets.Info.map(r => r.slice()); const setInfo = (k, v) => { infoRows.find(r => /^Kelas|^Fase|^Capaian|^Mata/.test(r[0]) && r[0].startsWith(k))[1] = v; };
+setInfo('Kelas', 'VIII'); setInfo('Mata', 'IPA'); setInfo('Capaian', 'Peserta didik mampu menjelaskan ekosistem.');
+const ri = X.sheetsToWs({ ...sheets, Info: infoRows }); ok(ri.ws.kelas === 'VIII' && ri.ws.fase === 'D' && ri.ws.cp.startsWith('Peserta didik') && ri.ws.subject === 'IPA', 'Excel: kelas, fase otomatis dari kelas, CP, dan mata pelajaran dari sheet Info');
+setInfo('Fase', 'fase e'); ok(X.sheetsToWs({ ...sheets, Info: infoRows }).ws.fase === 'E', 'Excel: fase yang ditulis guru diutamakan dan dinormalkan');
+ok(sheets.Info.some(r => r[0] === 'Capaian Pembelajaran (CP)') && sheets.Info.some(r => r[0] === 'Kelas') && sheets.Info.some(r => r[0] === 'Fase'), 'Template: sheet Info memuat baris Kelas, Fase, dan CP');
+ok(rm.ws.kelas === '7' && rm.ws.fase === 'D' && rm.ws.cp.length > 5, 'Markdown: kelas, fase, dan cp terbaca dari contoh prompt');
+const mk = X.parseMd('# J\nKelas: X\nCapaian Pembelajaran: Mampu menganalisis.\n@essay Jelaskan.'); ok(mk.ws.kelas === 'X' && mk.ws.fase === 'E' && mk.ws.cp === 'Mampu menganalisis.', 'Markdown: fase terisi otomatis dari kelas, "Capaian Pembelajaran" dikenali');
+const pk = X.prompt({ mode: 'md', level: 'SMP', kelas: '7', fase: 'D', subject: 'IPA', cp: 'Mengidentifikasi ekosistem.', topic: 'Ekosistem', goal: '', count: 5, kinds: ['mc'] });
+ok(/kelas 7 \(Fase D\), mata pelajaran IPA/.test(pk) && /Capaian Pembelajaran \(CP\): Mengidentifikasi ekosistem\./.test(pk) && /selaras dengan CP/.test(pk), 'Prompt: kelas, fase, mata pelajaran, dan CP masuk ke brief');
+const pn = X.prompt({ mode: 'xlsx', level: 'SMA', topic: 'Limit', goal: '', count: 5, kinds: [] }); ok(/belum diisi/.test(pn) && /jangan mengarang kode/.test(pn) && /Kelas, Fase/.test(pn), 'Prompt: CP kosong -> AI diminta merangkum CP tanpa mengarang kode resmi');
+
 // ---------- Prompt Excel ----------
 const px = X.prompt({ mode: 'xlsx', level: 'SMK', topic: 'Sistem rem', goal: '', count: 6, kinds: ['checklist', 'table'] });
 ok(/template Excel/.test(px) && /Sheet Blok/.test(px) && /Sistem rem/.test(px) && /Checklist, Tabel isian/.test(px) && /manual servis/.test(px), 'Prompt Excel: lampiran template, sheet Blok, topik, jenis, aturan SMK');

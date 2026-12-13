@@ -40,7 +40,11 @@ function splitList(v){v=String(v==null?'':v);var a=v.indexOf('\n')>=0?v.split(/\
 function splitInline(v){return String(v==null?'':v).split(/[,;\n]/).map(function(s){return s.trim()}).filter(Boolean)}
 function lvl(v){var s=String(v||'').trim().toUpperCase(),i;for(i=0;i<LEVELS.length;i++)if(s===LEVELS[i].toUpperCase()||s.indexOf(LEVELS[i].toUpperCase()+'/')===0)return LEVELS[i];return''}
 function idm(v){var s=nn(v);return/panggilan/.test(s)?'panggilan':/kode/.test(s)?'kode':'nama'}
-function newWs(){return{schemaVersion:1,title:'',level:'',subject:'',desc:'',idMode:'nama',blocks:[]}}
+var ROM={i:1,ii:2,iii:3,iv:4,v:5,vi:6,vii:7,viii:8,ix:9,x:10,xi:11,xii:12};
+/* Fase Kurikulum Merdeka dari kelas: 1-2 A, 3-4 B, 5-6 C, 7-9 D, 10 E, 11-12 F. Menerima angka atau angka Romawi. */
+function faseOf(k){var s=String(k==null?'':k).trim().toLowerCase().replace(/^kelas\s*/,''),m=/^(\d{1,2})(?!\d)|^([ivx]{1,4})(?![a-z])/.exec(s),n=m?(m[1]?+m[1]:ROM[m[2]]||0):0;return n<1?'':n<=2?'A':n<=4?'B':n<=6?'C':n<=9?'D':n===10?'E':n<=12?'F':''}
+function faseNorm(v){var m=/^\s*(?:fase\s*)?([A-F])(?![A-Za-z])/i.exec(String(v==null?'':v));return m?m[1].toUpperCase():''}
+function newWs(){return{schemaVersion:1,title:'',level:'',kelas:'',fase:'',subject:'',cp:'',desc:'',idMode:'nama',blocks:[]}}
 function mkBlock(type,cells){var sp=SPEC[type],b={type:type},i,k,v;for(i=0;i<sp[2].length;i++){k=sp[2][i];if(!k)continue;v=cells[i];b[k]=LISTK[k]?splitList(v):String(v==null?'':v).trim()}return b}
 function defaults(b){if(!b.q&&DEF[b.type])b.q=DEF[b.type];if(b.type==='blank'&&!b.text&&/\[[^\]]+\]/.test(b.q||'')){b.text=b.q;b.q='Lengkapi kalimat berikut.'}return b}
 
@@ -107,16 +111,16 @@ function rowsToBlocks(rows,ws,w){var n=0;rows.forEach(function(r,i){r=r||[];if(!
 var a=String(r[0]==null?'':r[0]).trim(),t=typeOf(a);if(!t){if(nn(a)==='jenis'||nn(a)==='jenis blok'||nn(a)==='type')return;w.push('Baris '+(i+1)+': jenis "'+a+'" tidak dikenal'+(a?'':' (kolom Jenis kosong)')+', baris dilewati.');return}
 var b=defaults(mkBlock(t,[r[1],r[2],r[3]]));if(ANSW[t])b.req=yes(r[4]);if(t==='checklist')b.gate=yes(r[5]);ws.blocks.push(b);n++});return n}
 function infoToWs(rows,ws){(rows||[]).forEach(function(r){r=r||[];var k=nn(r[0]),v=String(r[1]==null?'':r[1]).trim();if(!v)return;
-if(/^judul/.test(k))ws.title=v;else if(/^jenjang/.test(k))ws.level=lvl(v);else if(/^(mata pelajaran|mapel|kompetensi)/.test(k))ws.subject=v;else if(/^(petunjuk|deskripsi)/.test(k))ws.desc=v;else if(/^identitas/.test(k))ws.idMode=idm(v)})}
+if(/^judul/.test(k))ws.title=v;else if(/^jenjang/.test(k))ws.level=lvl(v);else if(/^kelas/.test(k))ws.kelas=v.slice(0,20);else if(/^fase/.test(k))ws.fase=faseNorm(v);else if(/^(mata pelajaran|mapel|kompetensi)/.test(k))ws.subject=v;else if(/^(capaian|cp\b)/.test(k))ws.cp=v;else if(/^(petunjuk|deskripsi)/.test(k))ws.desc=v;else if(/^identitas/.test(k))ws.idMode=idm(v)})}
 function sheetsToWs(sheets){var names=Object.keys(sheets),ws=newWs(),w=[],info=names.filter(function(x){return nn(x)==='info'})[0],blok=names.filter(function(x){return nn(x)==='blok'})[0],i,r;
 if(!blok)for(i=0;i<names.length&&!blok;i++){if(nn(names[i])==='contoh')continue;r=(sheets[names[i]]||[]).filter(function(x){return x&&x.some(function(y){return String(y).trim()})})[0];if(r&&nn(r[0])==='jenis')blok=names[i]}
 if(!blok){var rest=names.filter(function(x){return nn(x)!=='info'&&nn(x)!=='petunjuk'&&nn(x)!=='jenis'&&nn(x)!=='contoh'});blok=rest[0]||names[0]}
 if(info)infoToWs(sheets[info],ws);rowsToBlocks(sheets[blok]||[],ws,w);return finish(ws,w)}
-function finish(ws,w){return{ws:ws,warnings:w.concat(check(ws))}}
+function finish(ws,w){if(ws.kelas&&!ws.fase)ws.fase=faseOf(ws.kelas);return{ws:ws,warnings:w.concat(check(ws))}}
 
 /* ---------- Markdown ---------- */
 var KEY={'wajib':'req','kata kunci':'keys','kunci jawaban':'keys','kunci langkah':'gate','kunci':'*','kategori':'cats','kolom':'cols','baris':'rows','kalimat':'text','tautan':'src','link':'src','url':'src','deskripsi':'alt','transkrip':'alt'};
-var HKEY={'jenjang':'level','mata pelajaran':'subject','mapel':'subject','kompetensi keahlian':'subject','petunjuk':'desc','petunjuk umum':'desc','deskripsi':'desc','identitas':'idMode','identitas murid':'idMode'};
+var HKEY={'jenjang':'level','kelas':'kelas','fase':'fase','cp':'cp','capaian pembelajaran':'cp','capaian':'cp','mata pelajaran':'subject','mapel':'subject','kompetensi keahlian':'subject','petunjuk':'desc','petunjuk umum':'desc','deskripsi':'desc','identitas':'idMode','identitas murid':'idMode'};
 function parseMd(text){var ws=newWs(),w=[],cur=null,L=String(text||'').replace(/^\uFEFF/,'').replace(/^[ \t]*```[a-z]*[ \t]*$/gim,'').split(/\r?\n/),i,m;
 function push(){if(cur&&!cur.skip){defaults(cur.b);ws.blocks.push(cur.b)}cur=null}
 function start(t,rest){push();var s=SPEC[t],b={type:t},j,k;for(j=0;j<s[2].length;j++){k=s[2][j];if(k)b[k]=LISTK[k]?[]:''}cur={b:b};k=s[2][0];if(k)b[k]=rest||'';else if(rest&&/^https:\/\//i.test(rest))b.src=rest}
@@ -127,7 +131,7 @@ rest=rest.replace(/^[:：]\s*/,'').trim();
 if(!ty){push();cur={skip:1};w.push('Baris '+(i+1)+': jenis "'+tok+'" tidak dikenal, bagian ini dilewati.');continue}
 start(ty,rest);continue}
 if((m=/^(#{1,6})\s+(.*)$/.exec(t))){var hx=m[2].replace(/\s*#+\s*$/,'').trim();if(!ws.title&&!ws.blocks.length&&!cur)ws.title=hx;else start('heading',hx);continue}
-if(!cur){if((m=/^([^:]{2,30}):\s*(.*)$/.exec(t))){var hk=HKEY[nn(m[1])];if(hk==='level')ws.level=lvl(m[2]);else if(hk==='idMode')ws.idMode=idm(m[2]);else if(hk)ws[hk]=m[2].trim();else if(/^judul/.test(nn(m[1]))&&!ws.title)ws.title=m[2].trim()}continue}
+if(!cur){if((m=/^([^:]{2,30}):\s*(.*)$/.exec(t))){var hk=HKEY[nn(m[1])];if(hk==='level')ws.level=lvl(m[2]);else if(hk==='idMode')ws.idMode=idm(m[2]);else if(hk==='fase')ws.fase=faseNorm(m[2]);else if(hk==='kelas')ws.kelas=m[2].trim().slice(0,20);else if(hk)ws[hk]=m[2].trim();else if(/^judul/.test(nn(m[1]))&&!ws.title)ws.title=m[2].trim()}continue}
 if(cur.skip)continue;
 var bt=cur.b.type,sp=SPEC[bt][2];
 if((m=/^([^:：]{2,24})[:：]\s*(.*)$/.exec(t))&&KEY[nn(m[1])]){var kk=KEY[nn(m[1])],vv=m[2].trim();if(kk==='*')kk=bt==='checklist'?'gate':'keys';
@@ -157,14 +161,15 @@ if(ext==='md'||ext==='markdown'||ext==='txt'||ext==='json')return file.text().th
 return Promise.reject(new Error('Format .'+ext+' tidak didukung. Gunakan .xlsx, .csv, .md, atau .txt.'))}
 
 /* ---------- Prompt untuk AI ---------- */
-var MD=['# Judul lembar kerja','jenjang: SMP','mata pelajaran: IPA','petunjuk: Petunjuk singkat untuk murid.','identitas: nama','','@heading Judul bagian','@text Teks bacaan atau petunjuk.','@mc Pertanyaan pilihan ganda?','- *Jawaban benar','- Pilihan lain','- Pilihan lain','wajib: ya','@multi Pilih semua yang benar.','- *Benar','- *Benar juga','- Salah','@short Pertanyaan jawaban singkat?','kata kunci: kata1, kata2','@blank Lengkapi kalimat.','kalimat: Ibu kota Indonesia adalah [Jakarta].','@match Pasangkan dengan benar.','- Kiri 1 = Kanan 1','- Kiri 2 = Kanan 2','@order Urutkan tahapan berikut.','- Tahap pertama','- Tahap kedua','@sort Kelompokkan butir berikut.','kategori: Kategori A, Kategori B','- Butir 1 = Kategori A','- Butir 2 = Kategori B','@table Tabel pengamatan','kolom: Hasil, Keterangan','- Percobaan 1','- Percobaan 2','@checklist Persiapan alat','kunci langkah: ya','- Butir 1','- Butir 2','@essay Pertanyaan uraian.','@reflect Apa yang paling kamu pelajari?','@rubric Penilaian diri','- Pemahaman','- Hasil'];
+var MD=['# Judul lembar kerja','jenjang: SMP','kelas: 7','fase: D','mata pelajaran: IPA','cp: Ringkasan capaian pembelajaran yang relevan.','petunjuk: Petunjuk singkat untuk murid.','identitas: nama','','@heading Judul bagian','@text Teks bacaan atau petunjuk.','@mc Pertanyaan pilihan ganda?','- *Jawaban benar','- Pilihan lain','- Pilihan lain','wajib: ya','@multi Pilih semua yang benar.','- *Benar','- *Benar juga','- Salah','@short Pertanyaan jawaban singkat?','kata kunci: kata1, kata2','@blank Lengkapi kalimat.','kalimat: Ibu kota Indonesia adalah [Jakarta].','@match Pasangkan dengan benar.','- Kiri 1 = Kanan 1','- Kiri 2 = Kanan 2','@order Urutkan tahapan berikut.','- Tahap pertama','- Tahap kedua','@sort Kelompokkan butir berikut.','kategori: Kategori A, Kategori B','- Butir 1 = Kategori A','- Butir 2 = Kategori B','@table Tabel pengamatan','kolom: Hasil, Keterangan','- Percobaan 1','- Percobaan 2','@checklist Persiapan alat','kunci langkah: ya','- Butir 1','- Butir 2','@essay Pertanyaan uraian.','@reflect Apa yang paling kamu pelajari?','@rubric Penilaian diri','- Pemahaman','- Hasil'];
 function prompt(o){var kinds=(o.kinds||[]).map(function(k){return SPEC[k]?SPEC[k][1]:''}).filter(Boolean),xl=o.mode==='xlsx',p=[
 'Anda perancang lembar kerja peserta didik (LKPD) digital berbahasa Indonesia.',
-'Buat satu lembar kerja untuk jenjang '+o.level+', topik "'+o.topic+'".',
-'Tujuan pembelajaran: '+(o.goal||'sesuaikan dengan topik')+'.',
+'Buat satu lembar kerja untuk jenjang '+o.level+(o.kelas?', kelas '+o.kelas:'')+(o.fase?' (Fase '+o.fase+')':'')+(o.subject?', mata pelajaran '+o.subject:'')+', topik "'+o.topic+'".',
+'Capaian Pembelajaran (CP): '+(o.cp||'belum diisi. Tulis ringkasan CP yang sesuai fase dan mata pelajaran, dan jangan mengarang kode atau nomor resmi.')+(o.cp?' Susun aktivitas agar selaras dengan CP ini.':''),
+'Tujuan pembelajaran: '+(o.goal||'sesuaikan dengan topik dan CP')+'.',
 'Jumlah aktivitas interaktif: '+o.count+' (judul bagian dan teks tidak dihitung). Utamakan jenis: '+(kinds.join(', ')||'campuran')+'.',''];
 if(xl){p.push('Saya melampirkan berkas template Excel Worksheet Studio. Isilah berkas itu:',
-'- Sheet Info: isi kolom Nilai pada baris Judul lembar, Jenjang, Mata pelajaran, Petunjuk umum untuk murid, dan Identitas murid.',
+'- Sheet Info: isi kolom Nilai pada baris Judul lembar, Jenjang, Kelas, Fase (A sampai F), Mata pelajaran, Capaian Pembelajaran (CP), Petunjuk umum untuk murid, dan Identitas murid.',
 '- Sheet Blok: satu blok per baris, mulai baris 2, berurutan dari atas ke bawah. Jangan mengubah nama sheet, kepala kolom, atau menambah kolom.',
 '- Kolom A (Jenis) memakai nama persis dari sheet Jenis. Kolom B, C, D diisi sesuai petunjuk di sheet Jenis. Daftar dalam satu sel ditulis satu butir per baris di dalam sel.',
 '- Kolom E (Wajib): ya atau tidak. Kolom F (Kunci langkah) hanya untuk Checklist: ya atau tidak.',
@@ -222,12 +227,12 @@ var pet=[['Template Worksheet Studio',3],['',0],['Cara memakai',3],
 ['• Sheet Contoh hanya contoh pengisian dan tidak ikut dibaca.',4],
 ['• Gambar tidak bisa diisi lewat Excel; tambahkan di editor setelah diunggah. Tautan audio atau video harus diawali https://.',4],
 ['• Berkas dibaca di perangkat Anda dan tidak dikirim ke server.',4]].map(function(r){return[{v:r[0],s:r[1]}]});
-var info=[H(['Isian','Nilai','Keterangan']),B(['Judul lembar','','Wajib diisi']),B(['Jenjang','Umum','SD, SMP, SMA, SMK, atau Umum']),B(['Mata pelajaran','','Atau kompetensi keahlian untuk SMK']),B(['Petunjuk umum untuk murid','','Singkat dan jelas']),B(['Identitas murid','Nama lengkap','Nama lengkap, Nama panggilan (disarankan untuk SD), atau Kode peserta'])];
+var info=[H(['Isian','Nilai','Keterangan']),B(['Judul lembar','','Wajib diisi']),B(['Jenjang','Umum','SD, SMP, SMA, SMK, atau Umum']),B(['Kelas','','Contoh: 7 atau X. Fase terisi otomatis bila dikosongkan']),B(['Fase','','A (kelas 1-2), B (3-4), C (5-6), D (7-9), E (10), F (11-12)']),B(['Mata pelajaran','','Atau kompetensi keahlian untuk SMK']),B(['Capaian Pembelajaran (CP)','','Ringkasan CP yang menjadi dasar lembar kerja']),B(['Petunjuk umum untuk murid','','Singkat dan jelas']),B(['Identitas murid','Nama lengkap','Nama lengkap, Nama panggilan (disarankan untuk SD), atau Kode peserta'])];
 var jen=[H(['Jenis','Cara mengisi'])].concat(SP.map(function(s){return B([s[1],s[3]])}));
 var blok=[H(BH)],cth=[H(BH)].concat(EX.map(B));
 var sheets=[
 ['Petunjuk',sheetX({first:1,cols:[[110,4]],rows:pet})],
-['Info',sheetX({cols:[[28,2],[30,2],[56,2]],rows:info,val:[dv('B3','"SD,SMP,SMA,SMK,Umum"'),dv('B6','"Nama lengkap,Nama panggilan,Kode peserta"')]})],
+['Info',sheetX({cols:[[28,2],[44,2],[56,2]],rows:info,val:[dv('B3','"SD,SMP,SMA,SMK,Umum"'),dv('B5','"A,B,C,D,E,F"'),dv('B9','"Nama lengkap,Nama panggilan,Kode peserta"')]})],
 ['Blok',sheetX({freeze:1,cols:[[22,2],[48,2],[44,2],[34,2],[10,2],[16,2]],rows:blok,val:[dv('A2:A300','Jenis!$A$2:$A$'+(SP.length+1)),dv('E2:F300','"ya,tidak"')]})],
 ['Jenis',sheetX({cols:[[26,2],[110,2]],rows:jen})],
 ['Contoh',sheetX({freeze:1,cols:[[22,2],[48,2],[44,2],[34,2],[10,2],[16,2]],rows:cth})]];
@@ -241,4 +246,4 @@ sheets.forEach(function(s,i){files.push(['xl/worksheets/sheet'+(i+1)+'.xml',s[1]
 function saveBytes(name,bytes,mime){var a=document.createElement('a'),u=URL.createObjectURL(new Blob([bytes],{type:mime}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},3000)}
 function downloadTemplate(){saveBytes('template-worksheet-studio.xlsx',template(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
 
-return{SP:SP,typeOf:typeOf,check:check,parseCsv:parseCsv,readXlsx:readXlsx,sheetsToWs:sheetsToWs,parseMd:parseMd,parseText:parseText,fromFile:fromFile,prompt:prompt,template:template,downloadTemplate:downloadTemplate}})();
+return{SP:SP,faseOf:faseOf,typeOf:typeOf,check:check,parseCsv:parseCsv,readXlsx:readXlsx,sheetsToWs:sheetsToWs,parseMd:parseMd,parseText:parseText,fromFile:fromFile,prompt:prompt,template:template,downloadTemplate:downloadTemplate}})();
