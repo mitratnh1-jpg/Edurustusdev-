@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, Eye, FileCode2, RotateCcw, Sparkles } from 'lucide-react';
 import type { PromptFormData } from '../../materi/types';
 import { generatePromptInduk } from '../../materi/utils/promptGenerator';
 import { PresetSelector } from '../../materi/components/PresetSelector';
@@ -13,26 +13,33 @@ import { UnitPicker, UnitStatusLegend } from '../UnitPicker';
 import { LinkPanel } from '../LinkPanel';
 import { BloggerGuide } from '../BloggerGuide';
 import { BloggerRender } from '../BloggerRender';
+import { FloatingSheet } from '../FloatingSheet';
+import { buildMateriHtml } from '../../materi/utils/materiHtml';
+import { buildMateriAppsScript, normalizeScriptUrl } from '../../materi/utils/appsScript';
+import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
 import { StepNav } from '../StepNav';
 import { readLinks } from '../bridge';
 import type { Workspace } from '../useWorkspace';
 import type { WorkflowUnit } from '../types';
 
-/** Ringkasan ATP unit aktif: sumber isian otomatis form di bawahnya. */
+/** Ringkasan ATP unit aktif. Tertutup: hanya keterangan yang tampak. */
 const AtpSummary: React.FC<{ unit: WorkflowUnit; onReset: () => void }> = ({ unit, onReset }) => {
   const cp = unit.atpItems[0]?.capaianPembelajaran;
   return (
-    <section className="rt-card no-print">
-      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-sm text-neutral-900">
-          Dasar dari ATP — Unit {unit.nomor}: {unit.judul}
+    <details className="rt-card no-print group">
+      <summary className="cursor-pointer list-none px-4 py-3 flex items-center gap-3 min-h-12">
+        <span className="flex-1 min-w-0">
+          <span className="block font-semibold text-sm text-neutral-900">
+            Dasar dari ATP — Unit {unit.nomor}: {unit.judul}
+          </span>
+          <span className="block text-xs text-neutral-600">
+            {unit.jp || 'JP belum diisi'}
+            {unit.elemen ? ` · ${unit.elemen}` : ''} · {unit.atpItems.length} tujuan pembelajaran
+          </span>
         </span>
-        <span className="text-[11px] font-mono font-bold bg-amber-100 border border-black rounded px-2 py-0.5">
-          {unit.jp || 'JP belum diisi'}
-          {unit.elemen ? ` · ${unit.elemen}` : ''}
-        </span>
-      </div>
+        <ChevronDown className="w-4 h-4 text-neutral-500 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
       <div className="px-4 pb-4 space-y-3 text-xs text-neutral-800">
         {cp && (
           <p>
@@ -44,39 +51,36 @@ const AtpSummary: React.FC<{ unit: WorkflowUnit; onReset: () => void }> = ({ uni
           <ul className="space-y-2">
             {unit.atpItems.map((a) => (
               <li key={a.id} className="border border-[#e5e0da] rounded-lg p-2.5 bg-[#fcfbfa]">
-                <span className="font-mono font-black bg-white border border-black rounded px-1.5 py-0.5 mr-2">
-                  {a.kodeTp}
-                </span>
+                <span className="font-mono font-black bg-white border border-black rounded px-1.5 py-0.5 mr-2">{a.kodeTp}</span>
                 {a.tujuanPembelajaran}
-                {a.alurTujuanPembelajaran && (
-                  <p className="mt-1 text-neutral-600">
-                    <span className="font-bold">Alur: </span>
-                    {a.alurTujuanPembelajaran}
-                  </p>
-                )}
               </li>
             ))}
           </ul>
         ) : (
           <p className="italic text-neutral-500">Belum ada butir ATP untuk unit ini.</p>
         )}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <p className="text-[11px] text-neutral-600 flex-1 min-w-[12rem]">
-            Form di bawah terisi otomatis dari data ini. Anda bebas mengubahnya; perubahan tersimpan per unit.
-          </p>
-          <button
-            type="button"
-            onClick={onReset}
-            className="rt-btn rt-btn-sm"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Isi ulang dari ATP
-          </button>
-        </div>
+        <button type="button" onClick={onReset} className="rt-btn rt-btn-sm">
+          <RotateCcw className="w-3.5 h-3.5" />
+          Isi ulang form AI dari ATP
+        </button>
       </div>
-    </section>
+    </details>
   );
 };
+
+/** Kartu lipat generik: tertutup hanya menampilkan judul dan keterangan. */
+const Lipat: React.FC<{ judul: string; ket: string; children: React.ReactNode }> = ({ judul, ket, children }) => (
+  <details className="rt-card-sand no-print group">
+    <summary className="cursor-pointer list-none px-4 py-3 flex items-center gap-3 min-h-12">
+      <span className="flex-1 min-w-0">
+        <span className="block font-semibold text-sm text-neutral-900">{judul}</span>
+        <span className="block text-xs text-neutral-600">{ket}</span>
+      </span>
+      <ChevronDown className="w-4 h-4 text-neutral-500 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+    </summary>
+    <div className="px-4 pb-4 text-[13px] text-neutral-800 leading-relaxed space-y-2">{children}</div>
+  </details>
+);
 
 /** Urutan langkah kecil di dalam Langkah 3, dari kiri ke kanan; yang terakhir adalah prompt siap salin. */
 const SUB_LANGKAH = [
@@ -85,7 +89,8 @@ const SUB_LANGKAH = [
   { judul: 'Aktivitas & Media', bagian: 'Bagian 5' },
   { judul: 'Asesmen & Keluaran', bagian: 'Bagian 6–7' },
   { judul: 'Gaya & Catatan', bagian: 'Bagian 8–9' },
-  { judul: 'Prompt untuk Claude ai', bagian: 'Siap salin' },
+  { judul: 'Prompt untuk AI', bagian: 'Siap salin' },
+  { judul: 'Render Blogger', bagian: 'Tempel hasil AI' },
 ] as const;
 
 const SubStepper: React.FC<{ aktif: number; onPilih: (i: number) => void }> = ({ aktif, onPilih }) => (
@@ -131,17 +136,28 @@ const SubStepper: React.FC<{ aktif: number; onPilih: (i: number) => void }> = ({
 export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const { activeUnit, materiForm } = ws;
 
+  // Lembar AI mengambang (opsi manual)
+  const [aiOpen, setAiOpen] = useState(false);
   const [sub, setSub] = useState(0);
-  const wizardTop = useRef<HTMLDivElement>(null);
+  const sheetTop = useRef<HTMLDivElement>(null);
   const terakhir = SUB_LANGKAH.length - 1;
 
   const [copied, setCopied] = useState(false);
   const [includeSectionsBCD, setIncludeSectionsBCD] = useState(true);
   const [cleanUnusedLines, setCleanUnusedLines] = useState(false);
 
+  // HTML otomatis
+  const [lihat, setLihat] = useState(false);
+  const [scriptUrl, setScriptUrl] = useState('');
+
   const generatedPrompt = useMemo(
     () => (materiForm ? generatePromptInduk(materiForm, { includeSectionsBCD, cleanUnusedLines }) : ''),
     [materiForm, includeSectionsBCD, cleanUnusedLines]
+  );
+
+  const htmlUnit = useMemo(
+    () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity) : ''),
+    [activeUnit, ws.identity]
   );
 
   if (!activeUnit || !materiForm) {
@@ -150,13 +166,9 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         <div className="rt-card p-6 text-center space-y-3">
           <h2 className="font-display font-black text-xl">Belum ada unit materi</h2>
           <p className="text-sm text-neutral-700">
-            Isi data di Langkah 1 agar unit materi tersedia. Langkah ini opsional dan boleh dilewati.
+            Isi data di Langkah 1 (unggah Excel) agar HTML materi tersedia. Langkah ini opsional dan boleh dilewati.
           </p>
-          <button
-            type="button"
-            onClick={() => ws.goToStep('atp')}
-            className="rt-btn rt-btn-primary"
-          >
+          <button type="button" onClick={() => ws.goToStep('atp')} className="rt-btn rt-btn-primary">
             <ArrowLeft className="w-4 h-4" />
             Ke Langkah 1: ATP
           </button>
@@ -171,54 +183,62 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
   const goSub = (i: number) => {
     setSub(Math.min(Math.max(i, 0), terakhir));
-    window.requestAnimationFrame(() => wizardTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    window.requestAnimationFrame(() => sheetTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
-  const handleCopyPrompt = async () => {
+  const salin = async (teks: string, pesan: string) => {
     try {
-      await navigator.clipboard.writeText(generatedPrompt);
-      setCopied(true);
-      ws.showNotification('Prompt Induk berhasil disalin ke clipboard!');
-      window.setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(teks);
+      ws.showNotification(pesan);
+      return true;
     } catch {
-      ws.showNotification('⚠️ Gagal menyalin otomatis. Pilih teks di panel prompt lalu salin manual.');
+      ws.showNotification('⚠️ Gagal menyalin otomatis. Izinkan akses papan klip lalu coba lagi.');
+      return false;
+    }
+  };
+
+  const unduh = (nama: string, mime: string, isi: string) => {
+    const url = URL.createObjectURL(new Blob([isi], { type: `${mime};charset=utf-8` }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nama;
+    a.click();
+    URL.revokeObjectURL(url);
+    ws.showNotification(`File ${nama} berhasil diunduh!`);
+  };
+
+  const namaBerkas = (activeUnit.judul || 'materi').replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40);
+
+  const skripSemuaUnit = () =>
+    buildMateriAppsScript(
+      ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity) }))
+    );
+
+  const urlScript = normalizeScriptUrl(scriptUrl);
+
+  const handleCopyPrompt = async () => {
+    if (await salin(generatedPrompt, 'Prompt Induk berhasil disalin ke clipboard!')) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
     }
   };
 
   const handleDownloadPrompt = () => {
     const mapel = (materiForm.mataPelajaran || 'MATERI').replace(/[^\p{L}\p{N}]+/gu, '-');
-    const filename = `PROMPT-SLIDE-U${activeUnit.nomor}-${mapel}-${Date.now()}.md`;
-    const blob = new Blob([generatedPrompt], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
-    ws.showNotification(`File ${filename} berhasil diunduh!`);
+    unduh(`PROMPT-SLIDE-U${activeUnit.nomor}-${mapel}-${Date.now()}.md`, 'text/markdown', generatedPrompt);
   };
 
   // Tautan tersimpan ikut menjadi bagian kunci agar panel tautan selalu sinkron dengan RPP
   const links = readLinks(activeUnit.modul);
-  const linkPanelKey = [
-    activeUnit.key,
-    links.tautanMateri,
-    links.embedMateri,
-    links.tautanLkpd,
-    links.embedLkpd,
-  ].join('|');
+  const linkPanelKey = [activeUnit.key, links.tautanMateri, links.embedMateri, links.tautanLkpd, links.embedLkpd].join('|');
 
   return (
     <div className="flex-1 flex flex-col">
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full space-y-5">
-        <StepHero langkah="Langkah 3 dari 4 · Materi (opsional)" judul="Buat prompt slide materi untuk setiap unit">
-          Langkah ini opsional, untuk guru yang ingin bereksperimen memakai blog sebagai media pembelajaran. Pilih unit,
-          isi lima bagian dengan tombol Berikutnya, salin prompt ke Claude ai (claude.ai), lalu tempel tautan hasilnya di panel “Hubungkan hasil materi ke RPP”. Tanpa langkah ini,
-          RPP tetap lengkap dan bisa dicetak.
+      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full space-y-4">
+        <StepHero langkah="Langkah 3 dari 4 · Materi (opsional)" judul="HTML materi siap salin untuk setiap unit">
+          Setelah Excel diunggah, HTML materi tiap unit sudah tersedia. Salin, tempel di Blogger, lalu hubungkan
+          tautannya ke RPP. Ingin merancang sendiri dengan AI? Gunakan opsi manual di bawah.
         </StepHero>
-
-        <BloggerGuide />
-        <BloggerRender />
 
         {/* Pemilih unit */}
         <section className="space-y-2 no-print" aria-label="Pilih unit">
@@ -226,30 +246,178 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             <h3 className="font-semibold text-sm text-neutral-900">Pilih unit materi</h3>
             <UnitStatusLegend />
           </div>
-          <UnitPicker
-            units={ws.units}
-            materi={ws.materi}
-            activeIndex={activeUnit.index}
-            onSelect={(i) => ws.openUnit(i)}
-          />
+          <UnitPicker units={ws.units} materi={ws.materi} activeIndex={activeUnit.index} onSelect={(i) => ws.openUnit(i)} />
         </section>
 
         <AtpSummary unit={activeUnit} onReset={ws.resetMateriUnit} />
 
-        {/* Wizard: satu bagian per layar, dari kiri ke kanan, diakhiri prompt siap salin ke Claude ai */}
-        <div ref={wizardTop} className="scroll-mt-20 space-y-4 max-w-4xl mx-auto w-full">
+        {/* Utama: HTML otomatis */}
+        <section className="rt-card overflow-hidden no-print" aria-labelledby="html-otomatis">
+          <div className="bg-[#080B14] text-white px-4 py-3 flex items-center gap-3">
+            <span className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
+              <FileCode2 className="w-5 h-5 text-[#38BDF8]" />
+            </span>
+            <div className="min-w-0">
+              <h3 id="html-otomatis" className="font-semibold text-base leading-tight">
+                HTML materi — Unit {activeUnit.nomor}
+              </h3>
+              <p className="text-[11px] text-neutral-400 truncate">{activeUnit.judul} · sudah termasuk footer Rutusdev Edu</p>
+            </div>
+          </div>
+          <div className="p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                className="rt-btn rt-btn-primary justify-center"
+                onClick={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
+              >
+                <Copy className="w-4 h-4" />
+                Salin untuk Blogger
+              </button>
+              <button
+                type="button"
+                className="rt-btn justify-center"
+                onClick={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
+              >
+                <Download className="w-4 h-4" />
+                Unduh .html
+              </button>
+              <button type="button" className="rt-btn justify-center" onClick={() => setLihat((v) => !v)} aria-expanded={lihat}>
+                <Eye className="w-4 h-4" />
+                {lihat ? 'Tutup pratinjau' : 'Pratinjau'}
+              </button>
+            </div>
+            {lihat && (
+              <iframe
+                title="Pratinjau materi"
+                srcDoc={htmlUnit}
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                className="w-full h-[60vh] border border-[#e5e0da] rounded-lg bg-white"
+              />
+            )}
+          </div>
+        </section>
+
+        {/* Otomatis: Apps Script */}
+        <Lipat
+          judul="Otomatis lewat Google Apps Script"
+          ket="Salin satu kode, terapkan sekali, tautan semua unit terisi sendiri."
+        >
+          <ol className="list-decimal pl-5 space-y-1 text-xs">
+            <li>Klik <b>Salin skrip</b> di bawah (memuat {ws.units.length} unit materi).</li>
+            <li>Buka script.google.com → <b>Proyek baru</b>, hapus isi bawaan, tempel kodenya.</li>
+            <li>
+              Klik <b>Terapkan → Deployment baru → Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.
+            </li>
+            <li>Salin URL aplikasi web (berakhiran /exec), tempel di bawah, lalu klik <b>Isi tautan semua unit</b>.</li>
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="rt-btn rt-btn-primary" onClick={() => salin(skripSemuaUnit(), 'Skrip Apps Script tersalin. Tempel di editor Apps Script.')}>
+              <Code2 className="w-4 h-4" />
+              Salin skrip
+            </button>
+            <button type="button" className="rt-btn" onClick={() => unduh('Code.gs', 'text/plain', skripSemuaUnit())}>
+              <Download className="w-4 h-4" />
+              Unduh Code.gs
+            </button>
+          </div>
+          <input
+            type="url"
+            inputMode="url"
+            className={`rt-input ${scriptUrl && !urlScript ? 'border-red-600 bg-red-50' : ''}`}
+            placeholder="https://script.google.com/macros/s/.../exec"
+            value={scriptUrl}
+            onChange={(e) => setScriptUrl(e.target.value)}
+            aria-label="URL aplikasi web Apps Script"
+          />
+          {scriptUrl && !urlScript && (
+            <p className="text-[11px] font-bold text-red-700">URL harus dari script.google.com dan berakhiran /exec.</p>
+          )}
+          <button
+            type="button"
+            className="rt-btn"
+            disabled={!urlScript}
+            onClick={() => urlScript && ws.saveMateriLinksAll(urlScript)}
+          >
+            <ExternalLink className="w-4 h-4" />
+            Isi tautan semua unit
+          </button>
+        </Lipat>
+
+        {/* Manual: AI */}
+        <section className="rt-card-sand no-print px-4 py-3 flex flex-wrap items-center gap-3">
+          <span className="flex-1 min-w-[12rem]">
+            <span className="block font-semibold text-sm text-neutral-900">Buat manual dengan AI</span>
+            <span className="block text-xs text-neutral-600">Untuk guru yang ingin merancang materi sendiri. Formulir muncul mengambang.</span>
+          </span>
+          <button type="button" className="rt-btn rt-btn-dark" onClick={() => setAiOpen(true)}>
+            <Sparkles className="w-4 h-4" />
+            Buka formulir AI
+          </button>
+        </section>
+
+        <BloggerGuide />
+
+        <LinkPanel key={linkPanelKey} unit={activeUnit} onSave={ws.saveMateriLinks} />
+      </main>
+
+      <StepNav
+        hint="Opsional: salin HTML materi, terbitkan, lalu tempel tautannya. Anda bisa lanjut kapan saja."
+        backLabel="Kembali ke RPP"
+        onBack={() => ws.goToStep('rpp')}
+        nextLabel="Lanjut ke Preview & Cetak"
+        onNext={() => ws.goToStep('cetak')}
+      />
+
+      {/* Lembar mengambang: formulir AI manual */}
+      <FloatingSheet
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        title="Buat materi manual dengan AI"
+        subtitle={`Unit ${activeUnit.nomor}: ${activeUnit.judul}`}
+        footer={
+          <div className="flex items-center gap-2">
+            {sub > 0 ? (
+              <button type="button" onClick={() => goSub(sub - 1)} className="rt-btn" aria-label="Sebelumnya">
+                <ArrowLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Sebelumnya</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <span className="flex-1 text-center text-[11px] text-neutral-600 min-w-0 truncate">
+              {sub + 1} dari {SUB_LANGKAH.length} · {SUB_LANGKAH[sub].judul}
+            </span>
+            {sub === terakhir - 1 ? (
+              <>
+                <button type="button" onClick={handleCopyPrompt} className="rt-btn rt-btn-primary">
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  {copied ? 'Tersalin' : 'Salin'}
+                </button>
+                <button type="button" onClick={() => goSub(sub + 1)} className="rt-btn" aria-label="Berikutnya">
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </>
+            ) : sub < terakhir ? (
+              <button type="button" onClick={() => goSub(sub + 1)} className="rt-btn rt-btn-primary">
+                <span className="hidden sm:inline">Berikutnya</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button type="button" onClick={() => setAiOpen(false)} className="rt-btn rt-btn-primary">
+                Selesai
+              </button>
+            )}
+          </div>
+        }
+      >
+        <div ref={sheetTop} className="scroll-mt-2 space-y-4">
           <SubStepper aktif={sub} onPilih={goSub} />
 
           {sub === 0 && (
             <>
-              <PresetSelector
-                currentData={materiForm}
-                onSelectPreset={ws.applyMateriPreset}
-              />
-              <SectionIdentitas
-                data={materiForm}
-                onChange={handleFieldChange}
-              />
+              <PresetSelector currentData={materiForm} onSelectPreset={ws.applyMateriPreset} />
+              <SectionIdentitas data={materiForm} onChange={handleFieldChange} />
             </>
           )}
           {sub === 1 && <SectionKelasAlur data={materiForm} onChange={handleFieldChange} />}
@@ -257,23 +425,13 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           {sub === 3 && <SectionAsesmenOutput data={materiForm} onChange={handleFieldChange} />}
           {sub === 4 && <SectionVisualCatatan data={materiForm} onChange={handleFieldChange} />}
 
-          {sub === terakhir && (
+          {sub === terakhir - 1 && (
             <>
-              <section className="rt-card-sand p-4 space-y-2 no-print">
-                <h3 className="font-semibold text-sm text-neutral-900">Prompt siap salin ke Claude ai</h3>
-                <ol className="list-decimal pl-5 space-y-1 text-xs text-neutral-800 leading-relaxed">
-                  <li>Klik <b>Salin Prompt</b> di bawah.</li>
-                  <li>
-                    Buka <b>Claude ai</b> (claude.ai), tempel prompt di kolom chat, lalu kirim.
-                  </li>
-                  <li>
-                    Salin blok hasilnya, terbitkan di Blogger (panduan di atas), lalu tempel tautannya di panel
-                    “Hubungkan hasil materi ke RPP”.
-                  </li>
-                </ol>
-              </section>
-
+              <p className="text-xs text-neutral-700 leading-relaxed">
+                Salin prompt, tempel ke AI pilihan Anda (mis. Claude ai), lalu lanjut ke langkah terakhir untuk merender hasilnya.
+              </p>
               <PromptPreviewPanel
+                embedded
                 promptText={generatedPrompt}
                 onCopy={handleCopyPrompt}
                 copied={copied}
@@ -283,63 +441,16 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 cleanUnusedLines={cleanUnusedLines}
                 onToggleCleanLines={setCleanUnusedLines}
               />
-
-              {/* Keluaran langkah ini → RPP */}
-              <LinkPanel
-                key={linkPanelKey}
-                unit={activeUnit}
-                onSave={ws.saveMateriLinks}
-              />
+              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="rt-btn">
+                Buka Claude ai
+                <ExternalLink className="w-4 h-4" />
+              </a>
             </>
           )}
 
-          {/* Navigasi kiri → kanan untuk tiap bagian */}
-          <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
-            {sub > 0 ? (
-              <button type="button" onClick={() => goSub(sub - 1)} className="rt-btn">
-                <ArrowLeft className="w-4 h-4" />
-                Sebelumnya
-              </button>
-            ) : (
-              <span />
-            )}
-            <span className="flex-1 text-center text-[11px] text-neutral-600 min-w-[6rem]">
-              {sub + 1} dari {SUB_LANGKAH.length} · {SUB_LANGKAH[sub].judul}
-            </span>
-            {sub < terakhir ? (
-              <button type="button" onClick={() => goSub(sub + 1)} className="rt-btn rt-btn-primary">
-                Berikutnya: {SUB_LANGKAH[sub + 1].judul}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={handleCopyPrompt} className="rt-btn rt-btn-primary">
-                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  {copied ? 'Prompt tersalin' : 'Salin Prompt'}
-                </button>
-                <a
-                  href="https://claude.ai/new"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rt-btn"
-                >
-                  Buka Claude ai
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              </div>
-            )}
-          </div>
+          {sub === terakhir && <BloggerRender />}
         </div>
-      </main>
-
-      <StepNav
-        hint="Opsional: isi bagian demi bagian, salin prompt ke Claude ai, terbitkan hasilnya, lalu tempel tautannya. Anda bisa lanjut kapan saja."
-        backLabel="Kembali ke RPP"
-        onBack={() => ws.goToStep('rpp')}
-        nextLabel="Lanjut ke Preview & Cetak"
-        onNext={() => ws.goToStep('cetak')}
-      />
-
+      </FloatingSheet>
     </div>
   );
 };

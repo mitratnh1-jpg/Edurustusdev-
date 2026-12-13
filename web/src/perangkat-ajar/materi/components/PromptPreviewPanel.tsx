@@ -10,6 +10,8 @@ interface PromptPreviewPanelProps {
   onToggleBCD: (val: boolean) => void;
   cleanUnusedLines: boolean;
   onToggleCleanLines: (val: boolean) => void;
+  /** Dipakai di lembar mengambang: tanpa sticky dan tanpa layar penuh. */
+  embedded?: boolean;
 }
 
 export const PromptPreviewPanel: React.FC<PromptPreviewPanelProps> = ({
@@ -21,6 +23,7 @@ export const PromptPreviewPanel: React.FC<PromptPreviewPanelProps> = ({
   onToggleBCD,
   cleanUnusedLines,
   onToggleCleanLines,
+  embedded = false,
 }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -31,9 +34,11 @@ export const PromptPreviewPanel: React.FC<PromptPreviewPanelProps> = ({
   return (
     <div
       className={`border-2 border-stone-900 bg-white rounded-lg neo-shadow flex flex-col transition-all ${
-        isFullscreen
-          ? 'fixed inset-4 z-50 shadow-2xl bg-white overflow-hidden max-h-[92dvh]'
-          : 'sticky top-20 max-h-[calc(100vh-6rem)]'
+        embedded
+          ? 'max-h-[55dvh]'
+          : isFullscreen
+            ? 'fixed inset-4 z-50 shadow-2xl bg-white overflow-hidden max-h-[92dvh]'
+            : 'sticky top-20 max-h-[calc(100vh-6rem)]'
       }`}
     >
       {/* Top Header Card */}
@@ -53,14 +58,14 @@ export const PromptPreviewPanel: React.FC<PromptPreviewPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button
+          {!embedded && <button
             type="button"
             onClick={() => setIsFullscreen(!isFullscreen)}
             title={isFullscreen ? 'Kecilkan' : 'Layar Penuh'}
             className="p-1.5 border border-stone-900 bg-white hover:bg-stone-100 rounded text-stone-900 transition-colors"
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          </button>
+          </button>}
 
           <button
             type="button"

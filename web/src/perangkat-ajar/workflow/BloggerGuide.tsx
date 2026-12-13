@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe } from 'lucide-react';
+import { ChevronDown, Globe } from 'lucide-react';
 
 const LANGKAH: { judul: string; isi: React.ReactNode }[] = [
   {
@@ -54,19 +54,18 @@ const LANGKAH: { judul: string; isi: React.ReactNode }[] = [
 
 /** Penjelasan Langkah 2 bila satu-satunya media pembelajaran yang dipakai adalah blogger.com. */
 export const BloggerGuide: React.FC = () => (
-  <details className="rt-card-sand no-print group" open>
+  <details className="rt-card-sand no-print group">
     <summary className="cursor-pointer list-none px-4 py-3 flex items-center gap-3">
       <span className="w-8 h-8 rounded-lg bg-[#080B14] text-[#38BDF8] flex items-center justify-center shrink-0">
         <Globe className="w-4 h-4" />
       </span>
       <span className="flex-1 min-w-0">
-        <span className="block font-semibold text-sm text-neutral-900">Hanya memakai blogger.com untuk media pembelajaran?</span>
+        <span className="block font-semibold text-sm text-neutral-900">Menerbitkan di blogger.com?</span>
         <span className="block text-xs text-neutral-600">
-          Ikuti 5 langkah ini agar kode dari AI tampil benar di Blogger.
+          5 langkah agar HTML materi tampil benar di Blogger.
         </span>
       </span>
-      <span className="rt-label group-open:hidden">Buka</span>
-      <span className="rt-label hidden group-open:inline">Tutup</span>
+      <ChevronDown className="w-4 h-4 text-neutral-500 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
     </summary>
     <div className="px-4 pb-4">
       <ol className="grid gap-x-6 gap-y-3 md:grid-cols-2 text-[13px] text-neutral-700 leading-relaxed">

@@ -80,10 +80,9 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({ unit, onSave }) => {
 
       <div className="p-4 sm:p-5 space-y-4">
         <ol className="text-xs text-neutral-700 font-medium space-y-1 list-decimal pl-5">
-          <li>Salin prompt induk di atas, tempel ke AI pilihan Anda, lalu minta hasilnya berupa satu blok HTML siap tempel.</li>
+          <li>Salin HTML materi di atas (atau hasil AI dari opsi manual), lalu tempel di Blogger atau Apps Script.</li>
           <li>
-            Terbitkan hasilnya sampai mendapat tautan (untuk Blogger, ikuti panduan di bagian atas halaman; GitHub
-            Pages atau Cloudflare Pages juga bisa).
+            Terbitkan sampai mendapat tautan (Blogger, Apps Script, GitHub Pages, atau Cloudflare Pages).
           </li>
           <li>Tempel tautannya di bawah ini, lalu simpan.</li>
         </ol>

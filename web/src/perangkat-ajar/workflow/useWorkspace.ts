@@ -47,6 +47,7 @@ import {
   composeForm,
   isMateriLinked,
   pickUnitFields,
+  readLinks,
   sanitizeMateri,
   splitPatch,
 } from './bridge';
@@ -641,6 +642,24 @@ export function useWorkspace() {
     );
   };
 
+  /** Isi tautan materi semua unit sekaligus (URL aplikasi web Apps Script + ?u=nomor), Lampiran 2 tidak diubah. */
+  const saveMateriLinksAll = (baseUrl: string) => {
+    if (!currentModulAjarList.length) return;
+    const linkOf = (i: number): MateriLinks => ({
+      ...readLinks(currentModulAjarList[i]),
+      tautanMateri: `${baseUrl}?u=${i + 1}`,
+      embedMateri: '',
+    });
+    setCustomPerangkat({
+      identity,
+      atpList: currentAtpList,
+      modulAjarList: currentModulAjarList.map((m, i) => applyLinks(m, linkOf(i))),
+      createdAt: new Date().toISOString(),
+    });
+    if (rppRows) setRppRows(rppRows.map((row, i) => (currentModulAjarList[i] ? applyLinksToRppRow(row, linkOf(i)) : row)));
+    showNotification(`🔗 Tautan materi ${currentModulAjarList.length} unit terhubung ke Lampiran RPP.`);
+  };
+
   /** Simpan gambar / thumbnail video unggahan manual ke Lampiran RPP unit tertentu. */
   const saveLampiranMedia = (index: number, media: LampiranMedia[]) => {
     const target = currentModulAjarList[index];
@@ -677,6 +696,7 @@ export function useWorkspace() {
     applyMateriPreset,
     resetMateriUnit,
     saveMateriLinks,
+    saveMateriLinksAll,
     saveLampiranMedia,
 
     // data utama

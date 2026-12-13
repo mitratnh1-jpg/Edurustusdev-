@@ -1,18 +1,5 @@
 import React, { useRef, useState } from 'react';
-
-// Footer sama dengan HTML kuis (.qs-foot)
-const FOOTER = `<style>.qs-foot{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center;justify-content:center;max-width:52rem;margin:1.5rem auto .6rem;padding:1rem;border-radius:14px;background:#080B14}.qs-foot img{height:24px;max-width:100%}.qs-foot a{color:#fff;font:600 .85rem ui-monospace,monospace;padding:.5rem 0}</style><footer class="qs-foot"><img src="https://edu.rutusdev.com/logo-rutusdev-edu-dark.png" alt="Rutusdev Edu"><a href="https://rutusdev.com" target="_blank" rel="noopener">&lt;/&gt; developed by @hndx07</a><a href="https://edu.rutusdev.com/donasi/" target="_blank" rel="noopener">&#9825; Donasi</a></footer>`;
-
-function halaman(input: string): string {
-  const s = input.trim().replace(/^```(?:html)?\s*/i, '').replace(/\s*```$/, '');
-  if (/<\/body>/i.test(s)) return s.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => FOOTER + '</body>');
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${s}${FOOTER}</body></html>`;
-}
-
-function blogger(html: string): string {
-  const a = html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\r?\n|\r/g, '&#10;');
-  return `<div><iframe title="Materi interaktif" style="width:100%;height:85vh;border:0" allow="clipboard-write; fullscreen" srcdoc="${a}"></iframe></div>`;
-}
+import { blogger, halaman } from '../materi/utils/bloggerWrap';
 
 export const BloggerRender: React.FC = () => {
   const [teks, setTeks] = useState('');
@@ -39,7 +26,7 @@ export const BloggerRender: React.FC = () => {
       </div>
       <p role="status" className="text-sm text-neutral-700">{pesan}</p>
       {tampil.n > 0 && (
-        <iframe key={tampil.n} ref={frame} title="Pratinjau materi" src="/tools/pratinjau/" sandbox="allow-scripts" className="w-full h-[75vh] border border-neutral-200 rounded-lg"
+        <iframe key={tampil.n} ref={frame} title="Pratinjau materi" src="/tools/pratinjau/" sandbox="allow-scripts" className="w-full h-[60vh] border border-neutral-200 rounded-lg"
           onLoad={() => frame.current?.contentWindow?.postMessage({ html: tampil.html }, '*')} />
       )}
     </section>
