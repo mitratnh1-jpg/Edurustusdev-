@@ -16,6 +16,34 @@ import {
   Info,
 } from 'lucide-react';
 import { SchoolIdentity } from '../types';
+import { JENIS_SOAL, type JenisSoal } from '../../materi/utils/soalLatihan';
+
+const PENDEKATAN = ['Deep Learning (Mindful, Meaningful, Joyful)', 'Saintifik', 'Kontekstual (CTL)', 'Berdiferensiasi', 'TPACK', 'STEAM'];
+const METODE = ['Problem Based Learning', 'Project Based Learning', 'Discovery Learning', 'Inquiry Learning', 'Teaching Factory', 'Diskusi', 'Demonstrasi', 'Praktik'];
+const CP_OTOMATIS = 'Otomatis dicarikan AI';
+
+/** Pilihan langsung (bisa lebih dari satu) + isian bebas; nilainya disimpan sebagai teks dipisah koma. */
+const Pilihan: React.FC<{ id: string; label: string; opsi: string[]; value: string; onChange: (v: string) => void }> = ({ id, label, opsi, value, onChange }) => {
+  // Nama pendekatan "Deep Learning (...)" memuat koma, jadi dicocokkan sebagai potongan teks utuh
+  const rapikan = (v: string) => v.replace(/(,\s*){2,}/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '');
+  const toggle = (o: string) => onChange(rapikan(value.includes(o) ? value.replace(o, '') : `${value}, ${o}`));
+  return (
+    <div>
+      <label htmlFor={id} className="font-bold text-neutral-700 block mb-1 text-[11px]">{label}</label>
+      <div className="flex flex-wrap gap-1.5 mb-1.5" role="group" aria-label={label}>
+        {opsi.map((o) => {
+          const aktif = value.includes(o);
+          return (
+            <button key={o} type="button" aria-pressed={aktif} onClick={() => toggle(o)} className={`px-2.5 py-1.5 rounded-full border border-black text-[11px] font-bold ${aktif ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-800'}`}>
+              {o}
+            </button>
+          );
+        })}
+      </div>
+      <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Pilih di atas atau ketik sendiri" className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
+    </div>
+  );
+};
 
 interface ExcelGuideAndAiPromptModalProps {
   isOpen: boolean;
@@ -39,6 +67,9 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   const [pendekatanBelajar, setPendekatanBelajar] = useState<string>('');
   const [metodeBelajar, setMetodeBelajar] = useState<string>('');
   const [cpAtp, setCpAtp] = useState<string>('');
+  const [jenisSoal, setJenisSoal] = useState<JenisSoal[]>([]);
+  const [jumlahSoal, setJumlahSoal] = useState<string>('');
+  const [soalGuru, setSoalGuru] = useState<string>('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -68,11 +99,14 @@ Alokasi waktu: [2 JP; 1 JP = 45 menit]
 Jumlah unit (1 unit = 1 baris ATP dan RPP): [1]
 
 Opsional (kosongkan bila tidak ada, nanti disusun otomatis):
-CP / ATP resmi (tempel): [${isi(cpAtp)}]
+CP / ATP resmi: [${cpAtp.trim() || CP_OTOMATIS}]
 Dimensi Profil Lulusan: [ ]
 Pendekatan belajar: [${isi(pendekatanBelajar)}]
 Model / metode belajar: [${isi(metodeBelajar)}]
 Kemitraan (narasumber, komunitas, atau dunia kerja) & orang tua: [ ]
+Jenis soal latihan: [${isi(JENIS_SOAL.filter((j) => jenisSoal.includes(j.id)).map((j) => j.label).join(', '))}]
+Jumlah soal latihan: [${isi(jumlahSoal)}]
+Soal / latihan soal dari guru: [${isi(soalGuru)}]
 Tautan materi / LKPD (URL): [ ]
 Catatan khusus / materi sumber: [ ]`;
 
@@ -96,7 +130,7 @@ A. CARA KERJA
 B. ISI PER KOLOM (header → isi)
 - No / Unit: nomor urut (angka).
 - Elemen: dari Bagian 1.
-- CP: dari Bagian 1 (CP / ATP yang saya tempel). Jika kosong, pakai CP resmi fase dan elemen tersebut (cari di web bila bisa), beri komentar sel "verifikasi".
+- CP: dari Bagian 1. Jika tertulis "${CP_OTOMATIS}" atau kosong, cari CP resmi terbaru sesuai mapel, fase, dan elemen (pakai pencarian web bila bisa), beri komentar sel "verifikasi".
 - ATP / TP: 3 TP bertingkat, bernomor, berlabel (Memahami), (Mengaplikasi), (Merefleksi), kata kerja operasional, berkonteks jurusan. Jika Bagian 1 memuat ATP / TP, susun 3 TP itu dari ATP tersebut tanpa mengubah maknanya.
 - Tahapan Alur: Tahap 1–3 beserta menitnya (total = alokasi waktu).
 - Lingkup Materi Pokok: topik dan sub-topik.
@@ -123,7 +157,9 @@ B. ISI PER KOLOM (header → isi)
 - Tautan Materi dan Tautan LKPD: URL persis dari Bagian 1. Jika tidak ada, kosongkan.
 - Kode Embed Materi, Kode Embed LKPD, dan Kode Embed Rubrik: kosongkan. Foto lampiran diunggah langsung di aplikasi.
 - Jenis Kegiatan: 3–5 jenis kegiatan belajar, satu per baris, format "Jenis: penjelasan singkat" (mis. "Diskusi kelompok: membahas data percobaan").
-- Soal Latihan: 3–5 soal, satu per baris. Pilihan ganda: "Soal | A. opsi | B. opsi | C. opsi | D. opsi | Kunci: B". Uraian: "Soal => pedoman jawaban". Jangan memakai tanda | di dalam teks soal atau opsi.
+- Soal Latihan: satu soal per baris. Jumlah dan jenis mengikuti Bagian 1 (jika kosong: 5 soal campuran). Jika Bagian 1 memuat soal dari guru, masukkan semuanya tanpa mengubah makna, hanya ubah ke format berikut:
+${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
+  Jangan memakai tanda | di dalam teks soal atau opsi.
 
 C. ATURAN FORMAT
 - Butir dalam satu sel ditulis bernomor "1. 2. 3." dipisah baris baru, bukan titik koma.
@@ -333,15 +369,9 @@ E. PEMERIKSAAN & SERAH TERIMA
                   <input id="pr-topik" type="text" value={topikMateri} onChange={(e) => setTopikMateri(e.target.value)} className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <label htmlFor="pr-pendekatan" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Pendekatan Belajar</label>
-                    <input id="pr-pendekatan" type="text" value={pendekatanBelajar} onChange={(e) => setPendekatanBelajar(e.target.value)} className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
-                  </div>
-                  <div>
-                    <label htmlFor="pr-metode" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Metode / Model Belajar</label>
-                    <input id="pr-metode" type="text" value={metodeBelajar} onChange={(e) => setMetodeBelajar(e.target.value)} className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
-                  </div>
+                <div className="text-xs space-y-2">
+                  <Pilihan id="pr-pendekatan" label="Pendekatan Belajar" opsi={PENDEKATAN} value={pendekatanBelajar} onChange={setPendekatanBelajar} />
+                  <Pilihan id="pr-metode" label="Metode / Model Belajar" opsi={METODE} value={metodeBelajar} onChange={setMetodeBelajar} />
                 </div>
 
                 <div className="text-xs">
@@ -349,10 +379,33 @@ E. PEMERIKSAAN & SERAH TERIMA
                   <textarea
                     id="pr-cpatp"
                     rows={4}
+                    placeholder="Kosongkan bila tidak ada: otomatis dicarikan AI"
                     value={cpAtp}
                     onChange={(e) => setCpAtp(e.target.value)}
                     className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium"
                   />
+                </div>
+
+                <div className="text-xs pt-2 border-t border-neutral-200 space-y-2">
+                  <p className="font-bold text-neutral-700 text-[11px]">Jenis Soal Latihan (masuk ke RPP dan materi HTML)</p>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jenis soal">
+                    {JENIS_SOAL.map((j) => {
+                      const aktif = jenisSoal.includes(j.id);
+                      return (
+                        <button key={j.id} type="button" aria-pressed={aktif} onClick={() => setJenisSoal(aktif ? jenisSoal.filter((x) => x !== j.id) : [...jenisSoal, j.id])} className={`px-2.5 py-1.5 rounded-full border border-black text-[11px] font-bold ${aktif ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-800'}`}>
+                          {j.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div>
+                    <label htmlFor="pr-jumlah" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Jumlah Soal</label>
+                    <input id="pr-jumlah" type="number" min={1} max={30} inputMode="numeric" value={jumlahSoal} onChange={(e) => setJumlahSoal(e.target.value)} className="w-28 px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
+                  </div>
+                  <div>
+                    <label htmlFor="pr-soal" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Soal / Latihan Soal (opsional)</label>
+                    <textarea id="pr-soal" rows={4} value={soalGuru} onChange={(e) => setSoalGuru(e.target.value)} placeholder="Tempel soal Anda, satu per baris. Kosongkan bila ingin dibuatkan AI." className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
+                  </div>
                 </div>
               </div>
 

@@ -37,7 +37,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           </div>
           {s.kind === 'soal' && (
             <p className="text-[11px] text-neutral-600">
-              Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code>. Uraian: <code>Soal =&gt; pedoman jawaban</code>.
+              Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>.
             </p>
           )}
           <textarea

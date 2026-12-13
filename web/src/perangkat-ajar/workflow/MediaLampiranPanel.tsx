@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ImagePlus, Play, Trash2, Upload } from 'lucide-react';
 import type { LampiranMedia } from '../rpp/types';
 import { fileToCompressedDataUrl } from './imageUtils';
+import { normalizeUrl } from './bridge';
 import type { WorkflowUnit } from './types';
 
 interface Props {
@@ -20,7 +21,7 @@ const TARGET_LABEL: Record<LampiranMedia['target'], string> = {
 const kb = (dataUrl: string) => Math.round((dataUrl.length * 3) / 4 / 1024);
 
 /**
- * Unggah manual gambar atau thumbnail video untuk Lampiran RPP. Embed (iframe) tidak ikut tercetak
+ * Gambar, thumbnail video, atau tautan web/blog untuk Lampiran RPP. Embed (iframe) tidak ikut tercetak
  * dengan baik, sehingga gambar/thumbnail inilah yang tampil di kertas. Untuk video, tautannya ikut dicetak.
  */
 export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
@@ -37,7 +38,8 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
   const [dragOver, setDragOver] = useState(false);
 
   const penuh = daftar.length >= MAKS_MEDIA;
-  const tautanVideoValid = jenis !== 'video' || tautan.trim() === '' || /^https?:\/\//i.test(tautan.trim());
+  const tautanValid = jenis === 'gambar' || tautan.trim() === '' || normalizeUrl(tautan) !== null;
+  const siap = tautanValid && !penuh && (jenis === 'tautan' ? tautan.trim() !== '' : dataUrl !== '');
 
   const terimaFile = async (file?: File | null) => {
     if (!file) return;
@@ -55,14 +57,14 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
   };
 
   const tambah = () => {
-    if (!dataUrl || penuh || !tautanVideoValid) return;
+    if (!siap) return;
     const item: LampiranMedia = {
       id: `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       target,
       jenis,
-      dataUrl,
+      dataUrl: jenis === 'tautan' ? '' : dataUrl,
       keterangan: keterangan.trim(),
-      ...(jenis === 'video' && tautan.trim() ? { tautan: tautan.trim() } : {}),
+      ...(jenis !== 'gambar' && tautan.trim() ? { tautan: normalizeUrl(tautan) as string } : {}),
     };
     onSave(unit.index, [...daftar, item]);
     setDataUrl('');
@@ -82,7 +84,7 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
         <div>
           <span className="rt-label">Lampiran RPP · Unit {unit.nomor}</span>
           <h3 id="media-lampiran" className="font-semibold text-lg text-neutral-900 leading-tight">
-            Gambar &amp; thumbnail video
+            Gambar, video, dan tautan
           </h3>
         </div>
         <span className="rt-pill">
@@ -109,8 +111,8 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
             </div>
             <div className="space-y-1">
               <span className="rt-label block">Jenis</span>
-              <div className="grid grid-cols-2 gap-1" role="group" aria-label="Jenis media">
-                {(['gambar', 'video'] as const).map((j) => (
+              <div className="grid grid-cols-3 gap-1" role="group" aria-label="Jenis media">
+                {(['gambar', 'video', 'tautan'] as const).map((j) => (
                   <button
                     key={j}
                     type="button"
@@ -118,13 +120,14 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
                     onClick={() => setJenis(j)}
                     className="rt-tab !justify-center !px-2"
                   >
-                    {j === 'gambar' ? 'Gambar' : 'Video'}
+                    {j === 'gambar' ? 'Gambar' : j === 'video' ? 'Video' : 'Web/Blog'}
                   </button>
                 ))}
               </div>
             </div>
           </div>
 
+          {jenis !== 'tautan' && (
           <label
             htmlFor="media-file"
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -167,6 +170,7 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
               onChange={(e) => void terimaFile(e.target.files?.[0])}
             />
           </label>
+          )}
           {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
 
           <div className="space-y-1">
@@ -180,27 +184,27 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
             />
           </div>
 
-          {jenis === 'video' && (
+          {jenis !== 'gambar' && (
             <div className="space-y-1">
-              <label htmlFor="media-tautan" className="rt-label block">Tautan video (dicetak di bawah thumbnail)</label>
+              <label htmlFor="media-tautan" className="rt-label block">{jenis === 'video' ? 'Tautan video (dicetak di bawah thumbnail)' : 'Tautan web atau blog'}</label>
               <input
                 id="media-tautan"
                 type="url"
                 inputMode="url"
-                className={`rt-input ${tautanVideoValid ? '' : '!border-red-500 !bg-red-50'}`}
-                placeholder="https://youtu.be/..."
+                className={`rt-input ${tautanValid ? '' : '!border-red-500 !bg-red-50'}`}
+                placeholder={jenis === 'video' ? 'https://youtu.be/...' : 'https://namablog.blogspot.com/...'}
                 value={tautan}
                 onChange={(e) => setTautan(e.target.value)}
-                aria-invalid={!tautanVideoValid}
+                aria-invalid={!tautanValid}
               />
-              {!tautanVideoValid && <p className="text-[11px] font-medium text-red-700">Gunakan alamat yang diawali http:// atau https://.</p>}
+              {!tautanValid && <p className="text-[11px] font-medium text-red-700">Alamat tautan tidak valid.</p>}
             </div>
           )}
 
           <button
             type="button"
             onClick={tambah}
-            disabled={!dataUrl || penuh || !tautanVideoValid}
+            disabled={!siap}
             className="rt-btn rt-btn-primary w-full"
           >
             <ImagePlus className="w-4 h-4" />
@@ -212,14 +216,18 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
         <div>
           {daftar.length === 0 ? (
             <div className="h-full min-h-[10rem] rounded-xl border border-[#e5e0da] bg-[#f8f6f3] flex items-center justify-center text-center p-6 text-sm text-neutral-500">
-              Belum ada media. Gambar yang ditambahkan akan muncul di bawah lampiran yang dipilih pada dokumen cetak.
+              Belum ada media. Gambar atau tautan yang ditambahkan akan muncul di bawah lampiran yang dipilih pada dokumen cetak.
             </div>
           ) : (
             <ul className="grid sm:grid-cols-2 gap-3">
               {daftar.map((m) => (
                 <li key={m.id} className="rounded-xl border border-[#e5e0da] bg-white p-2 flex flex-col gap-2">
                   <div className="relative bg-[#f8f6f3] rounded-md overflow-hidden">
-                    <img src={m.dataUrl} alt={m.keterangan || 'Media lampiran'} className="w-full h-32 object-contain" />
+                    {m.jenis === 'tautan' ? (
+                      <span className="flex h-16 items-center justify-center text-sm font-semibold text-[#0369A1]">Tautan web / blog</span>
+                    ) : (
+                      <img src={m.dataUrl} alt={m.keterangan || 'Media lampiran'} className="w-full h-32 object-contain" />
+                    )}
                     {m.jenis === 'video' && (
                       <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
                         <span className="w-9 h-9 rounded-full bg-black/70 text-white flex items-center justify-center">
@@ -230,7 +238,7 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <span className="rt-pill !py-1">{TARGET_LABEL[m.target]}</span>
-                    <span className="rt-pill !py-1">{m.jenis === 'video' ? 'Video' : 'Gambar'}</span>
+                    <span className="rt-pill !py-1">{m.jenis === 'video' ? 'Video' : m.jenis === 'tautan' ? 'Web/Blog' : 'Gambar'}</span>
                   </div>
                   <input
                     aria-label="Keterangan media"

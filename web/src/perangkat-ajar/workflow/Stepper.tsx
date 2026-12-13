@@ -19,8 +19,8 @@ interface StepDef {
 
 const STEPS: StepDef[] = [
   { id: 'atp', nomor: '01', judul: 'ATP', deskripsi: 'Isi identitas, unggah Excel, dan periksa Alur Tujuan Pembelajaran' },
-  { id: 'rpp', nomor: '02', judul: 'RPP', deskripsi: 'Lengkapi RPP dan lampiran (gambar atau thumbnail video)' },
-  { id: 'materi', nomor: '03', judul: 'Materi', deskripsi: 'Opsional: buat media pembelajaran berupa blog dan hubungkan tautannya' },
+  { id: 'rpp', nomor: '02', judul: 'RPP', deskripsi: 'Lengkapi RPP, soal latihan, dan lampiran (gambar, video, atau tautan)' },
+  { id: 'materi', nomor: '03', judul: 'Materi', deskripsi: 'Opsional: salin HTML materi siap pakai' },
   { id: 'cetak', nomor: '04', judul: 'Cetak', deskripsi: 'Preview dokumen lalu cetak dalam F4 Landscape' },
 ];
 
@@ -29,7 +29,7 @@ export const StepPills: React.FC<StepperProps> = ({ ws, onBeforeNavigate }) => {
   const total = ws.units.length;
   const badgeFor = (id: WorkflowStep): string | null => {
     if (id === 'atp') return total > 0 ? `${total} unit` : null;
-    if (id === 'materi') return total > 0 ? `opsional · ${ws.linkedCount}/${total}` : 'opsional';
+    if (id === 'materi') return 'opsional';
     return null;
   };
   return (

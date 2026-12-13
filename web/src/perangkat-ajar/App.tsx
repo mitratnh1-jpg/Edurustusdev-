@@ -15,7 +15,6 @@ const DonasiPage = lazy(() => import('./workflow/DonasiPage').then((m) => ({ def
 const WelcomeModal = lazy(() => import('./workflow/WelcomeModal').then((m) => ({ default: m.WelcomeModal })));
 const SchoolIdentityModal = lazy(() => import('./rpp/components/SchoolIdentityModal').then((m) => ({ default: m.SchoolIdentityModal })));
 const GuidelineModal = lazy(() => import('./rpp/components/GuidelineModal').then((m) => ({ default: m.GuidelineModal })));
-const AiRefineModal = lazy(() => import('./rpp/components/AiRefineModal').then((m) => ({ default: m.AiRefineModal })));
 const RppTableEditorModal = lazy(() => import('./rpp/components/RppTableEditorModal').then((m) => ({ default: m.RppTableEditorModal })));
 const ExcelGuideAndAiPromptModal = lazy(() => import('./rpp/components/ExcelGuideAndAiPromptModal').then((m) => ({ default: m.ExcelGuideAndAiPromptModal })));
 
@@ -62,7 +61,6 @@ export default function App() {
   const adaModal =
     ws.isIdentityModalOpen ||
     ws.isGuidelineModalOpen ||
-    ws.isAiRefineModalOpen ||
     ws.isRppEditorOpen ||
     ws.isExcelGuideModalOpen;
 
@@ -133,7 +131,6 @@ export default function App() {
   const closeAllModals = () => {
     ws.setIsIdentityModalOpen(false);
     ws.setIsGuidelineModalOpen(false);
-    ws.setIsAiRefineModalOpen(false);
     ws.setIsRppEditorOpen(false);
     ws.setIsExcelGuideModalOpen(false);
   };
@@ -212,15 +209,6 @@ export default function App() {
           />
         )}
         {ws.isGuidelineModalOpen && <GuidelineModal isOpen={ws.isGuidelineModalOpen} onClose={() => ws.setIsGuidelineModalOpen(false)} />}
-        {ws.activeModulAjar && ws.isAiRefineModalOpen && (
-          <AiRefineModal
-            isOpen={ws.isAiRefineModalOpen}
-            onClose={() => ws.setIsAiRefineModalOpen(false)}
-            modulAjar={ws.activeModulAjar}
-            identity={ws.identity}
-            onApplyEnrichment={ws.handleApplyEnrichment}
-          />
-        )}
         {ws.isRppEditorOpen && (
           <RppTableEditorModal
             isOpen={ws.isRppEditorOpen}

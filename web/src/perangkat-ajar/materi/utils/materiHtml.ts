@@ -154,23 +154,49 @@ function kartu(l: string): string {
 
 function isiSoal(s: Slide): string {
   const mulai = s.no ?? 1;
+  const huruf = (j: number) => String.fromCharCode(65 + j);
   return baris(s.isi)
     .map((l, i) => {
       const q = parseSoalBaris(l);
       const no = mulai + i;
-      const warna = WARNA[i % 6];
-      if (q.tipe === 'pg') {
-        const huruf = (j: number) => String.fromCharCode(65 + j);
+      const buka = (t: string) => `<div class="c ${WARNA[i % 6]} qq" data-t="${t}" data-n="${no}"><b>${no}. ${esc(q.q)}</b>`;
+      const cek = `<button type="button" class="cek">Periksa</button><span class="f"></span></div>`;
+      if (q.tipe === 'pg' || q.tipe === 'bs') {
+        const opsi = q.tipe === 'pg' ? q.opsi.map((o, j) => `${huruf(j)}. ${o}`) : ['Benar', 'Salah'];
+        const kunci = q.tipe === 'pg' ? q.kunci : q.benar ? 0 : 1;
         return (
-          `<div class="c ${warna} qq" data-t="pg" data-n="${no}"><b>${no}. ${esc(q.q)}</b><div class="q">` +
-          q.opsi.map((o, j) => `<button class="o"${j === q.kunci ? ' data-c' : ''}>${huruf(j)}. ${esc(o)}</button>`).join('') +
+          buka('pg') +
+          `<div class="q">` +
+          opsi.map((o, j) => `<button type="button" class="o"${j === kunci ? ' data-c' : ''}>${esc(o)}</button>`).join('') +
           `<span class="f"></span></div></div>`
         );
       }
+      if (q.tipe === 'pgk') {
+        return (
+          buka('pgk') +
+          `<p>Pilih semua jawaban yang benar.</p>` +
+          q.opsi
+            .map((o, j) => `<button type="button" class="mo" aria-pressed="false"${q.kunci.includes(j) ? ' data-c' : ''}>${huruf(j)}. ${esc(o)}</button>`)
+            .join('') +
+          cek
+        );
+      }
+      if (q.tipe === 'jodoh') {
+        const kanan = q.pasangan.map(([, b], j) => ({ b, j })).sort((x, y) => x.b.localeCompare(y.b));
+        const pilihan = `<option value="">Pilih pasangan</option>` + kanan.map((k) => `<option value="${k.j}">${esc(k.b)}</option>`).join('');
+        return (
+          buka('jodoh') +
+          q.pasangan.map(([a], j) => `<label class="jd"><span>${esc(a)}</span><select class="in" data-k="${j}">${pilihan}</select></label>`).join('') +
+          cek
+        );
+      }
+      if (q.tipe === 'isian') {
+        return buka('isian') + `<input class="in" type="text" data-a="${esc(q.jawab.join(';'))}" placeholder="Jawaban singkat">` + cek;
+      }
       return (
-        `<div class="c ${warna} qq" data-t="u" data-n="${no}"><b>${no}. ${esc(q.q)}</b>` +
+        buka('u') +
         `<textarea class="ua" rows="2" placeholder="Tulis jawabanmu di sini (ikut dikirim ke guru)"></textarea>` +
-        (q.jawab ? `<button class="rv">Lihat pedoman jawaban</button><div class="c cg ans">${esc(q.jawab)}</div>` : '') +
+        (q.jawab ? `<button type="button" class="rv">Lihat pedoman jawaban</button><div class="c cg ans">${esc(q.jawab)}</div>` : '') +
         `</div>`
       );
     })
@@ -215,7 +241,7 @@ body{margin:0;background:#fcfbfa}
 #ax table{border-collapse:collapse;width:100%;font-size:.9em}
 #ax th,#ax td{border:2px solid var(--k);padding:6px 8px;text-align:left;vertical-align:top}
 #ax th{background:var(--y)}
-#ax .o{display:block;width:100%;text-align:left;background:#fff}#ax .o.ok{background:var(--g)}#ax .o.no{background:#ff6b6b;animation:axs .3s}@keyframes axs{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#ax .f{display:block;font-weight:800;margin:2px 0 0 4px}#ax .ans{display:none;margin:8px 0 0}#ax .ans.show{display:block}
+#ax .o,#ax .mo{display:block;width:100%;text-align:left;background:#fff}#ax .mo[aria-pressed=true]{background:var(--y)}#ax .jd{display:block;margin:8px 0;font-weight:800}#ax .jd select{margin:4px 0 0}#ax .ov{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#fff1d0;font-weight:800}#ax .ov.show{display:flex}#ax .o.ok{background:var(--g)}#ax .o.no{background:#ff6b6b;animation:axs .3s}@keyframes axs{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#ax .f{display:block;font-weight:800;margin:2px 0 0 4px}#ax .ans{display:none;margin:8px 0 0}#ax .ans.show{display:block}
 #ax .ua,#ax .in{display:block;width:100%;font:inherit;font-size:.9em;color:var(--k);background:#fff;border:3px solid var(--k);border-radius:14px;padding:8px 12px;margin:8px 0}#ax .ua{resize:vertical;min-height:64px}
 #ax .bt{display:inline-block;font-weight:800;color:var(--k);background:var(--p);border:3px solid var(--k);border-radius:999px;padding:8px 16px;margin:4px 4px 4px 0;box-shadow:3px 3px 0 var(--k);cursor:pointer;text-decoration:none;text-align:center}#ax .bt.w{background:var(--g)}#ax .bt:active{transform:translate(3px,3px);box-shadow:none}#ax .sc{font:900 2.4rem/1.1 Georgia,serif;margin:6px 0}#ax .ms{font-weight:800;min-height:1.4em;margin:6px 0 0}#ax .rp{white-space:pre-wrap;font-size:.8em;background:#fff;border:2px dashed var(--k);border-radius:12px;padding:8px 10px;margin:8px 0;max-height:9em;overflow:auto}
 #ax button{font:inherit;font-weight:800;color:var(--k);background:var(--p);border:3px solid var(--k);border-radius:999px;padding:8px 16px;margin:4px 4px 4px 0;box-shadow:3px 3px 0 var(--k);cursor:pointer;transition:transform .1s}
@@ -236,24 +262,42 @@ const JS = String.raw`
 (function(){
 var R=document.getElementById('ax'),S=R.querySelectorAll('.s'),n=S.length,i=0,sx=0,sy=0;
 function ed(t){var g=t&&t.tagName;return g==='INPUT'||g==='TEXTAREA'}
-function go(k){k=Math.max(0,Math.min(n-1,k));
+var siap=false,asli=false,ov=document.getElementById('axo');
+function go(k){if(!siap&&k>0)document.getElementById('axgm').textContent='Isi nama dan kelas, lalu tekan Mulai.';
+k=siap?Math.max(0,Math.min(n-1,k)):0;
 S.forEach(function(s,j){s.className='s'+(j===k?' on':j<k?' l':'')});
 i=k;document.getElementById('axc').textContent=(k+1)+' / '+n;
 document.getElementById('axp').style.width=((k+1)/n*100)+'%';S[k].scrollTop=0}
-function fs(){var f=R.classList.toggle('fs');document.body.style.overflow=f?'hidden':'';
-if(f){if(R.requestFullscreen)R.requestFullscreen().catch(function(){})}else if(document.fullscreenElement){document.exitFullscreen()}}
-document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement){R.classList.remove('fs');document.body.style.overflow=''}});
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
+function fs(){R.classList.add('fs');document.body.style.overflow='hidden';ov.classList.remove('show');
+var f=R.requestFullscreen||R.webkitRequestFullscreen;if(!f||fsEl())return;
+try{var p=f.call(R);if(p&&p.catch)p.catch(function(){asli=false})}catch(x){asli=false}}
+function ubah(){if(fsEl()){asli=true;ov.classList.remove('show')}else if(asli&&siap){ov.classList.add('show')}}
+document.addEventListener('fullscreenchange',ubah);document.addEventListener('webkitfullscreenchange',ubah);
+function val(id){var e=document.getElementById(id);return e?e.value.trim():''}
+function mulai(){var a=val('axgn'),b=val('axgk');
+if(!a||!b){document.getElementById('axgm').textContent='Isi nama lengkap dan kelas dahulu.';return}
+var x=document.getElementById('axnm'),y=document.getElementById('axkl');if(x){x.value=a;x.readOnly=true}if(y){y.value=b;y.readOnly=true}
+document.getElementById('axgm').textContent='';siap=true;fs();go(1)}
+function nil(q,ok){if(!q.hasAttribute('data-f'))q.setAttribute('data-f',ok?'b':'s');
+q.querySelector('.f').textContent=ok?'\u2705 Tepat!':'\u274C Belum tepat, coba lagi'}
+function rapi(t){return String(t).toLowerCase().replace(/\s+/g,' ').trim()}
+function periksa(q){var t=q.getAttribute('data-t'),ok=true,e,j;
+if(t==='pgk'){e=q.querySelectorAll('.mo');for(j=0;j<e.length;j++)if((e[j].getAttribute('aria-pressed')==='true')!==e[j].hasAttribute('data-c'))ok=false}
+else if(t==='jodoh'){e=q.querySelectorAll('select');for(j=0;j<e.length;j++){if(e[j].value==='')return;if(e[j].value!==e[j].getAttribute('data-k'))ok=false}}
+else{e=q.querySelector('input');if(!rapi(e.value))return;var a=e.getAttribute('data-a').split(';');ok=false;for(j=0;j<a.length;j++)if(rapi(a[j])===rapi(e.value))ok=true}
+nil(q,ok)}
 function msg(t){var m=document.getElementById('axm');if(m)m.textContent=t}
 function laporan(){
-var nm=(document.getElementById('axnm')||{value:''}).value.trim(),kl=(document.getElementById('axkl')||{value:''}).value.trim();
+var nm=val('axgn'),kl=val('axgk');
 var Q=R.querySelectorAll('.qq'),pg=0,bn=0,ur=[],j,q,t;
 for(j=0;j<Q.length;j++){q=Q[j];
-if(q.getAttribute('data-t')==='pg'){pg++;if(q.getAttribute('data-f')==='b')bn++}
+if(q.getAttribute('data-t')!=='u'){pg++;if(q.getAttribute('data-f')==='b')bn++}
 else{t=q.querySelector('.ua');ur.push(q.getAttribute('data-n')+'. '+(t&&t.value.trim()?t.value.trim().slice(0,250):'(belum dijawab)'))}}
 var sk=pg?Math.round(bn/pg*100):null;
 var L=['HASIL LATIHAN MATERI','Materi: '+CFG.t,'Nama: '+(nm||'-'),'Kelas: '+(kl||'-'),
 'Nilai: '+(sk===null?'menunggu guru':sk+'/100'),
-'Pilihan ganda benar pada percobaan pertama: '+bn+' dari '+pg];
+'Soal otomatis benar pada percobaan pertama: '+bn+' dari '+pg];
 if(ur.length){L.push('Jawaban uraian (dinilai guru):');L=L.concat(ur)}
 L.push('Dihitung di peramban murid.');
 return{nama:nm,kelas:kl,skor:sk,benar:bn,pg:pg,teks:L.join('\n')}}
@@ -268,6 +312,8 @@ else if(k==='w')a.href='https://wa.me/'+CFG.w+'?text='+b;
 else if(k==='e')a.href='mailto:'+CFG.e+'?subject='+encodeURIComponent('[MATERI] ['+(r.kelas||'-').toUpperCase()+'] ['+CFG.t.slice(0,60).toUpperCase()+'] '+r.nama)+'&body='+encodeURIComponent('Yth. Bapak/Ibu Guru,\n\nBerikut hasil latihan materi saya:\n\n'+r.teks);
 msg(k==='g'?'WhatsApp dibuka. Pilih grup kelas, lalu tekan kirim.':'Aplikasi dibuka. Selesaikan pengiriman di sana. Jika tidak terbuka, pakai Salin ringkasan.')}
 R.addEventListener('click',function(e){
+var m=e.target.closest('.mo');if(m)m.setAttribute('aria-pressed',m.getAttribute('aria-pressed')==='true'?'false':'true');
+var c=e.target.closest('.cek');if(c)periksa(c.closest('.qq'));
 var o=e.target.closest('.o');
 if(o){var f=o.parentNode.querySelector('.f'),qq=o.closest('.qq');
 if(qq&&!qq.hasAttribute('data-f'))qq.setAttribute('data-f',o.hasAttribute('data-c')?'b':'s');
@@ -283,6 +329,9 @@ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeT
 document.getElementById('axb').onclick=function(){go(i-1)};
 document.getElementById('axn').onclick=function(){go(i+1)};
 document.getElementById('axf').onclick=fs;
+document.getElementById('axob').onclick=fs;
+document.getElementById('axgo').onclick=mulai;
+['axgn','axgk'].forEach(function(id){document.getElementById(id).addEventListener('keydown',function(e){if(e.key==='Enter')mulai()})});
 document.addEventListener('keydown',function(e){if(ed(e.target))return;if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft')go(i-1)});
 R.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 R.addEventListener('touchend',function(e){if(ed(e.target))return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<60)go(i+(dx<0?1:-1))},{passive:true});
@@ -293,8 +342,8 @@ go(0)})();
 export const adaSoal = (slides: Slide[]): boolean => slides.some((x) => x.kind === 'soal');
 export const jumlahSlideHtml = (slides: Slide[]): number => slides.length + 1 + (adaSoal(slides) ? 1 : 0);
 
-/** Slide terakhir: murid mengisi nama, nilai dihitung di peramban, lalu dikirim lewat WhatsApp grup/guru atau email. */
-function slideKirim(kirim: KirimOpsi, kelasContoh: string): string {
+/** Slide terakhir: nama terisi dari slide awal, nilai dihitung di peramban, lalu dikirim lewat WhatsApp grup/guru atau email. */
+function slideKirim(kirim: KirimOpsi): string {
   const tombol = [
     kirim.grup && `<a class="bt w" data-k="g" href="#" target="_blank" rel="noopener">Kirim ke Grup WhatsApp</a>`,
     kirim.wa && `<a class="bt w" data-k="w" href="#" target="_blank" rel="noopener">WhatsApp Guru</a>`,
@@ -306,7 +355,7 @@ function slideKirim(kirim: KirimOpsi, kelasContoh: string): string {
   return (
     `<section class="s"><h2>&#128236; Kirim Hasil</h2><div class="c cy">` +
     `<input id="axnm" class="in" type="text" maxlength="60" autocomplete="name" placeholder="Nama lengkap">` +
-    `<input id="axkl" class="in" type="text" maxlength="30" placeholder="Kelas${kelasContoh ? `, mis. ${esc(kelasContoh)}` : ''}">` +
+    `<input id="axkl" class="in" type="text" maxlength="30" placeholder="Kelas">` +
     `<button id="axh" type="button">Hitung nilai</button><div class="sc" id="axs">-</div>` +
     `<div class="rp" id="axt">Tekan Hitung nilai untuk melihat ringkasan hasilmu.</div>` +
     info +
@@ -325,13 +374,16 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
   const cover =
     `<section class="s on" style="text-align:center"><div class="em">&#127891;</div><div class="big">${esc(unit.judul)}</div>` +
     `<div>${chips}</div>${identity.schoolName ? `<p><b>${esc(identity.schoolName)}</b></p>` : ''}` +
-    `<p>Geser atau tekan &#9654; untuk mulai. Tombol &#9974; untuk layar penuh.</p></section>`;
+    `<div class="c cy" style="max-width:520px;margin-left:auto;margin-right:auto">` +
+    `<input id="axgn" class="in" type="text" maxlength="60" autocomplete="name" aria-label="Nama lengkap" placeholder="Nama lengkap (wajib)">` +
+    `<input id="axgk" class="in" type="text" maxlength="30" aria-label="Kelas" placeholder="Kelas (wajib)${identity.kelas ? `, mis. ${esc(identity.kelas)}` : ''}">` +
+    `<button id="axgo" type="button">Mulai layar penuh</button><p class="ms" id="axgm" role="alert"></p></div></section>`;
 
   const isi = daftar
     .map((s, i) => `<section class="s"><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${isiSlide(s)}</section>`)
     .join('');
 
-  const akhir = adaSoal(daftar) ? slideKirim(kirim, identity.kelas ? `Kelas ${identity.kelas}` : '') : '';
+  const akhir = adaSoal(daftar) ? slideKirim(kirim) : '';
   const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email });
 
   const body =
@@ -340,6 +392,7 @@ export function buildMateriHtml(unit: WorkflowUnit, identity: SchoolIdentity, sl
     `<span class="bl" style="width:90px;height:90px;background:var(--p);right:-20px;top:70px"></span>` +
     `<span class="bl" style="width:60px;height:60px;background:var(--t);left:-14px;bottom:110px;animation-delay:-3s"></span>` +
     `${cover}${isi}${akhir}` +
+    `<div class="ov" id="axo" role="alertdialog" aria-label="Layar penuh wajib"><p>Kamu keluar dari layar penuh.</p><button type="button" id="axob">Kembali ke layar penuh</button></div>` +
     `<div class="n"><button id="axb" aria-label="Sebelumnya">&#9664;</button><span id="axc">1 / 1</span><button id="axf" aria-label="Layar penuh">&#9974;</button><button id="axn" aria-label="Berikutnya">&#9654;</button></div></div>`;
 
   return halaman(

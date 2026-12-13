@@ -1,0 +1,229 @@
+import React, { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { barisSoal, JENIS_SOAL, parseSoalBaris, type JenisSoal } from '../materi/utils/soalLatihan';
+import { buildSlides, type Slide } from '../materi/utils/materiHtml';
+import type { WorkflowUnit } from './types';
+
+interface Props {
+  unit: WorkflowUnit;
+  onSave: (index: number, soal: string) => void;
+}
+
+const HURUF = ['A', 'B', 'C', 'D', 'E'];
+/** Pemisah format baris tidak boleh ada di dalam isian. */
+const bersih = (v: string): string => v.replace(/\|/g, '/').replace(/=>/g, '→').replace(/\s*\r?\n\s*/g, ' ').trim();
+
+/** Bila slide unit ini pernah disunting, ganti slide soalnya agar HTML materi ikut soal terbaru. */
+function samakanSlide(unit: WorkflowUnit, soal: string) {
+  try {
+    const semua = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {};
+    const lama: Slide[] | undefined = semua[unit.key];
+    if (!lama) return;
+    const baru = buildSlides({
+      ...unit,
+      modul: { ...unit.modul, rppFormat: { ...unit.modul.rppFormat, soalLatihan: soal } },
+    }).filter((s) => s.kind === 'soal');
+    const pos = lama.findIndex((s) => s.kind === 'soal');
+    const sisa = lama.filter((s) => s.kind !== 'soal');
+    sisa.splice(pos < 0 ? sisa.length : pos, 0, ...baru);
+    semua[unit.key] = sisa;
+    localStorage.setItem('rt_slides_v1', JSON.stringify(semua));
+  } catch {
+    /* penyimpanan diblokir: slide otomatis tetap memakai data RPP */
+  }
+}
+
+/** Isian soal latihan per unit. Tersimpan ke RPP (Lampiran 1) dan slide HTML materi sekaligus. */
+export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
+  const daftar = barisSoal(unit.modul.rppFormat.soalLatihan);
+  const [jenis, setJenis] = useState<JenisSoal>('pg');
+  const [tanya, setTanya] = useState('');
+  const [opsi, setOpsi] = useState<string[]>(['', '', '', '']);
+  const [kunci, setKunci] = useState<number[]>([]);
+  const [benar, setBenar] = useState(true);
+  const [pasangan, setPasangan] = useState<[string, string][]>([['', ''], ['', ''], ['', '']]);
+  const [jawab, setJawab] = useState('');
+  const [error, setError] = useState('');
+
+  const simpan = (next: string[]) => {
+    const teks = next.join('\n');
+    samakanSlide(unit, teks);
+    onSave(unit.index, teks);
+  };
+
+  const susun = (): string | null => {
+    const q = bersih(tanya);
+    if (!q) return null;
+    if (jenis === 'pg' || jenis === 'pgk') {
+      const isi = opsi.map((o, i) => ({ teks: bersih(o), i })).filter((o) => o.teks);
+      const benarIdx = isi.map((o, baru) => (kunci.includes(o.i) ? baru : -1)).filter((i) => i >= 0);
+      if (isi.length < 2 || (jenis === 'pg' ? benarIdx.length !== 1 : benarIdx.length < 2)) return null;
+      return [q, ...isi.map((o, i) => `${HURUF[i]}. ${o.teks}`), `Kunci: ${benarIdx.map((i) => HURUF[i]).join(', ')}`].join(' | ');
+    }
+    if (jenis === 'bs') return `${q} | Kunci: ${benar ? 'Benar' : 'Salah'}`;
+    if (jenis === 'jodoh') {
+      const p = pasangan.map(([a, b]) => [bersih(a).replace(/=/g, '-'), bersih(b)]).filter(([a, b]) => a && b);
+      return p.length < 2 ? null : [q, ...p.map(([a, b]) => `${a} = ${b}`)].join(' | ');
+    }
+    if (jenis === 'isian') return bersih(jawab) ? `${q} | Isian: ${bersih(jawab)}` : null;
+    return bersih(jawab) ? `${q} => ${bersih(jawab)}` : q;
+  };
+
+  const tambah = () => {
+    const baris = susun();
+    if (!baris) {
+      setError(
+        jenis === 'pg'
+          ? 'Isi soal, minimal 2 opsi, dan tandai 1 jawaban benar.'
+          : jenis === 'pgk'
+            ? 'Isi soal, lalu tandai minimal 2 jawaban benar.'
+            : jenis === 'jodoh'
+              ? 'Isi instruksi dan minimal 2 pasangan.'
+              : 'Lengkapi soal dan jawabannya.'
+      );
+      return;
+    }
+    simpan([...daftar, baris]);
+    setTanya('');
+    setOpsi(['', '', '', '']);
+    setKunci([]);
+    setPasangan([['', ''], ['', ''], ['', '']]);
+    setJawab('');
+    setError('');
+  };
+
+  const tandai = (i: number) =>
+    setKunci((k) => (jenis === 'pg' ? [i] : k.includes(i) ? k.filter((x) => x !== i) : [...k, i]));
+
+  return (
+    <section aria-labelledby="soal-latihan" className="rt-card no-print overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#e5e0da] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span className="rt-label">Unit {unit.nomor}</span>
+          <h3 id="soal-latihan" className="font-semibold text-lg text-neutral-900 leading-tight">Soal latihan</h3>
+          <p className="text-xs text-neutral-600">Langsung masuk Lampiran 1 RPP dan HTML materi.</p>
+        </div>
+        <span className="rt-pill">{daftar.length} soal</span>
+      </div>
+
+      <div className="p-4 space-y-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jenis soal">
+          {JENIS_SOAL.map((j) => (
+            <button
+              key={j.id}
+              type="button"
+              aria-pressed={jenis === j.id}
+              onClick={() => { setJenis(j.id); setKunci([]); setError(''); }}
+              className={`rt-btn rt-btn-sm ${jenis === j.id ? 'rt-btn-primary' : ''}`}
+            >
+              {j.label}
+            </button>
+          ))}
+        </div>
+
+        <textarea
+          className="rt-input"
+          rows={2}
+          value={tanya}
+          onChange={(e) => setTanya(e.target.value)}
+          aria-label="Pertanyaan"
+          placeholder={jenis === 'jodoh' ? 'Instruksi, mis. Jodohkan alat dengan fungsinya' : jenis === 'bs' ? 'Tulis pernyataan' : 'Tulis pertanyaan'}
+        />
+
+        {(jenis === 'pg' || jenis === 'pgk') && (
+          <div className="space-y-1.5">
+            <p className="text-[11px] text-neutral-600">Centang jawaban yang benar.</p>
+            {opsi.map((o, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  type={jenis === 'pg' ? 'radio' : 'checkbox'}
+                  name="kunci"
+                  className="w-5 h-5 shrink-0"
+                  checked={kunci.includes(i)}
+                  onChange={() => tandai(i)}
+                  aria-label={`Opsi ${HURUF[i]} benar`}
+                />
+                <input
+                  className="rt-input"
+                  value={o}
+                  placeholder={`Opsi ${HURUF[i]}`}
+                  onChange={(e) => setOpsi(opsi.map((x, j) => (j === i ? e.target.value : x)))}
+                />
+              </div>
+            ))}
+            {opsi.length < HURUF.length && (
+              <button type="button" className="rt-btn rt-btn-sm" onClick={() => setOpsi([...opsi, ''])}>+ Opsi</button>
+            )}
+          </div>
+        )}
+
+        {jenis === 'bs' && (
+          <div className="flex gap-2" role="group" aria-label="Kunci">
+            {[true, false].map((v) => (
+              <button key={String(v)} type="button" aria-pressed={benar === v} onClick={() => setBenar(v)} className={`rt-btn ${benar === v ? 'rt-btn-primary' : ''}`}>
+                {v ? 'Benar' : 'Salah'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {jenis === 'jodoh' && (
+          <div className="space-y-1.5">
+            {pasangan.map((p, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2">
+                {[0, 1].map((k) => (
+                  <input
+                    key={k}
+                    className="rt-input"
+                    value={p[k]}
+                    placeholder={k ? `Pasangan ${i + 1}` : `Butir ${i + 1}`}
+                    onChange={(e) =>
+                      setPasangan(pasangan.map((x, j) => (j === i ? ((k ? [x[0], e.target.value] : [e.target.value, x[1]]) as [string, string]) : x)))
+                    }
+                  />
+                ))}
+              </div>
+            ))}
+            <button type="button" className="rt-btn rt-btn-sm" onClick={() => setPasangan([...pasangan, ['', '']])}>+ Pasangan</button>
+          </div>
+        )}
+
+        {(jenis === 'isian' || jenis === 'uraian') && (
+          <input
+            className="rt-input"
+            value={jawab}
+            onChange={(e) => setJawab(e.target.value)}
+            aria-label="Jawaban"
+            placeholder={jenis === 'isian' ? 'Jawaban benar (pisahkan alternatif dengan ;)' : 'Pedoman jawaban (opsional)'}
+          />
+        )}
+
+        {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
+        <button type="button" onClick={tambah} className="rt-btn rt-btn-primary w-full">
+          <Plus className="w-4 h-4" />
+          Tambahkan soal
+        </button>
+
+        {daftar.length > 0 && (
+          <ol className="space-y-2">
+            {daftar.map((baris, i) => {
+              const s = parseSoalBaris(baris);
+              return (
+                <li key={`${i}-${baris}`} className="border border-[#e5e0da] rounded-lg p-2.5 flex items-start gap-2 bg-white">
+                  <span className="text-xs font-mono pt-0.5">{i + 1}.</span>
+                  <span className="flex-1 min-w-0 text-sm break-words">
+                    {s.q}
+                    <span className="block text-[11px] text-neutral-500">{JENIS_SOAL.find((j) => j.id === s.tipe)?.label}</span>
+                  </span>
+                  <button type="button" onClick={() => simpan(daftar.filter((_, j) => j !== i))} className="rt-btn rt-btn-sm rt-btn-danger" aria-label={`Hapus soal ${i + 1}`}>
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+    </section>
+  );
+};

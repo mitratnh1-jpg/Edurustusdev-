@@ -1,6 +1,6 @@
 /**
  * Jembatan data antar tiga langkah:
- *   ATP  →  Materi (generator prompt slide)  →  RPP (lampiran tautan/embed materi)
+ *   ATP  →  RPP  →  Materi (HTML slide dan prompt AI)
  *
  * Semua fungsi di sini murni (tanpa state/React) agar mudah diuji dan dipakai ulang.
  */
@@ -15,18 +15,7 @@ import type {
   ModulAjarData,
   SchoolIdentity,
 } from '../rpp/types';
-import type { MateriLinks, MateriState, WorkflowUnit } from './types';
-
-// ---------------------------------------------------------------------------
-// Nilai bawaan generator RPP yang BUKAN tautan sungguhan
-// ---------------------------------------------------------------------------
-
-/** Tautan contoh bawaan generator RPP untuk Bahan Bacaan bila guru belum mengisi. */
-export const PLACEHOLDER_MATERI_LINK = 'https://guru.kemdikbud.go.id/';
-
-function isPlaceholderLkpd(url: string | undefined): boolean {
-  return !!url && url.includes('1sample-lkpd');
-}
+import type { MateriState, WorkflowUnit } from './types';
 
 // ---------------------------------------------------------------------------
 // Unit: pasangan ATP ↔ Modul RPP
@@ -250,7 +239,7 @@ export function composeForm(
 }
 
 // ---------------------------------------------------------------------------
-// Tautan hasil materi → Lampiran RPP
+// Validasi
 // ---------------------------------------------------------------------------
 
 /** Validasi tautan: hanya http/https. Mengembalikan teks tautan yang sudah dirapikan, atau null bila tidak valid. */
@@ -266,84 +255,6 @@ export function normalizeUrl(input: string): string | null {
   } catch {
     return null;
   }
-}
-
-function escapeAttr(v: string): string {
-  return v
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-/** Baca tautan yang saat ini tersimpan di Lampiran RPP sebuah modul (nilai contoh dianggap kosong). */
-export function readLinks(modul: ModulAjarData): MateriLinks {
-  const lampiran = modul.rppFormat?.lampiran;
-  const tautanMateri = lampiran?.bahanBacaan?.tautan ?? '';
-  const tautanLkpd = lampiran?.lkpd?.tautan ?? '';
-  return {
-    tautanMateri: tautanMateri === PLACEHOLDER_MATERI_LINK ? '' : tautanMateri,
-    embedMateri: lampiran?.bahanBacaan?.embedCode ?? '',
-    tautanLkpd: isPlaceholderLkpd(tautanLkpd) ? '' : tautanLkpd,
-    embedLkpd: lampiran?.lkpd?.embedCode ?? '',
-  };
-}
-
-/** Apakah materi unit ini sudah dihubungkan (ada tautan atau embed sungguhan)? */
-export function isMateriLinked(modul: ModulAjarData): boolean {
-  const l = readLinks(modul);
-  return !!(l.tautanMateri.trim() || l.embedMateri.trim());
-}
-
-/**
- * Tulis tautan ke Lampiran RPP.
- * - Lampiran 1 (Materi): ditulis persis seperti diisi (kosong = hapus).
- * - Lampiran 2 (LKPD): hanya diubah bila diisi, supaya LKPD dari Excel/Editor tidak terhapus.
- */
-export function applyLinks(modul: ModulAjarData, links: MateriLinks): ModulAjarData {
-  const lampiran = modul.rppFormat.lampiran;
-  return {
-    ...modul,
-    rppFormat: {
-      ...modul.rppFormat,
-      lampiran: {
-        ...lampiran,
-        bahanBacaan: {
-          ...lampiran.bahanBacaan,
-          tautan: links.tautanMateri.trim(),
-          embedCode: links.embedMateri.trim(),
-        },
-        lkpd: {
-          ...lampiran.lkpd,
-          tautan: links.tautanLkpd.trim() || lampiran.lkpd.tautan,
-          embedCode: links.embedLkpd.trim() || lampiran.lkpd.embedCode,
-        },
-      },
-    },
-  };
-}
-
-/** Samakan baris Excel RPP Terintegrasi dengan tautan baru, agar Ekspor/Impor Excel tetap konsisten. */
-export function applyLinksToRppRow(row: ExcelRppRawRow, links: MateriLinks): ExcelRppRawRow {
-  return {
-    ...row,
-    tautanMateri: links.tautanMateri.trim(),
-    embedMateri: links.embedMateri.trim(),
-    tautanLkpd: links.tautanLkpd.trim() || row.tautanLkpd,
-    embedLkpd: links.embedLkpd.trim() || row.embedLkpd,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Status unit (dipakai penanda di Stepper & pemilih unit)
-// ---------------------------------------------------------------------------
-
-export type UnitStatus = 'terhubung' | 'draf' | 'kosong';
-
-export function unitStatus(unit: WorkflowUnit, materi: MateriState): UnitStatus {
-  if (isMateriLinked(unit.modul)) return 'terhubung';
-  if (materi.units[unit.key]?.form) return 'draf';
-  return 'kosong';
 }
 
 /** Rapikan state materi hasil baca penyimpanan agar bentuknya selalu valid. */

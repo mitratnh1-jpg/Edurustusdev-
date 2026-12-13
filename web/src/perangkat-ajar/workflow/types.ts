@@ -42,11 +42,3 @@ export interface WorkflowUnit {
   modul: ModulAjarData;
   atpItems: AlurTujuanPembelajaranItem[];
 }
-
-/** Tautan hasil materi yang dihubungkan ke Lampiran RPP. */
-export interface MateriLinks {
-  tautanMateri: string;
-  embedMateri: string;
-  tautanLkpd: string;
-  embedLkpd: string;
-}

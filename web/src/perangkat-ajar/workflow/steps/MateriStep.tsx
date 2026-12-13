@@ -9,8 +9,7 @@ import { SectionAktivitas } from '../../materi/components/SectionAktivitas';
 import { SectionAsesmenOutput } from '../../materi/components/SectionAsesmenOutput';
 import { SectionVisualCatatan } from '../../materi/components/SectionVisualCatatan';
 import { PromptPreviewPanel } from '../../materi/components/PromptPreviewPanel';
-import { UnitPicker, UnitStatusLegend } from '../UnitPicker';
-import { LinkPanel } from '../LinkPanel';
+import { UnitPicker } from '../UnitPicker';
 import { BloggerGuide } from '../BloggerGuide';
 import { BloggerRender } from '../BloggerRender';
 import { FloatingSheet } from '../FloatingSheet';
@@ -19,12 +18,11 @@ import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
 import { HtmlPreview } from '../HtmlPreview';
 import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
-import { buildMateriAppsScript, normalizeScriptUrl } from '../../materi/utils/appsScript';
+import { buildMateriAppsScript } from '../../materi/utils/appsScript';
 import { parseJenis } from '../../materi/utils/soalLatihan';
 import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
 import { StepNav } from '../StepNav';
-import { readLinks } from '../bridge';
 import type { Workspace } from '../useWorkspace';
 import type { WorkflowUnit } from '../types';
 
@@ -153,7 +151,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
   // HTML otomatis
   const [lihat, setLihat] = useState(false);
-  const [scriptUrl, setScriptUrl] = useState('');
 
   const generatedPrompt = useMemo(
     () => (materiForm ? generatePromptInduk(materiForm, { includeSectionsBCD, cleanUnusedLines }) : ''),
@@ -248,8 +245,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
       ws.units.map((u) => ({ nomor: u.nomor, judul: u.judul, html: buildMateriHtml(u, ws.identity, slidesOf(u), kirim) }))
     );
 
-  const urlScript = normalizeScriptUrl(scriptUrl);
-
   const handleCopyPrompt = async () => {
     if (await salin(generatedPrompt, 'Prompt Induk berhasil disalin ke clipboard!')) {
       setCopied(true);
@@ -262,24 +257,17 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     unduh(`PROMPT-SLIDE-U${activeUnit.nomor}-${mapel}-${Date.now()}.md`, 'text/markdown', generatedPrompt);
   };
 
-  // Tautan tersimpan ikut menjadi bagian kunci agar panel tautan selalu sinkron dengan RPP
-  const links = readLinks(activeUnit.modul);
-  const linkPanelKey = [activeUnit.key, links.tautanMateri, links.embedMateri, links.tautanLkpd, links.embedLkpd].join('|');
-
   return (
     <div className="flex-1 flex flex-col">
       <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full space-y-4">
         <StepHero langkah="Langkah 3 dari 4 · Materi (opsional)" judul="HTML materi siap salin untuk setiap unit">
-          Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Pilih Instan untuk langsung menyalin ke Blogger, atau Manual untuk merancang sendiri lewat prompt AI. Lalu hubungkan tautannya ke RPP.
+          Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Pilih Instan untuk langsung menyalin ke Blogger, atau Manual untuk merancang sendiri lewat prompt AI. Murid wajib mengisi nama dan kelas, lalu materi tampil layar penuh.
         </StepHero>
 
         {/* Pemilih unit */}
         <section className="space-y-2 no-print" aria-label="Pilih unit">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-sm text-neutral-900">Pilih unit materi</h3>
-            <UnitStatusLegend />
-          </div>
-          <UnitPicker units={ws.units} materi={ws.materi} activeIndex={activeUnit.index} onSelect={(i) => ws.openUnit(i)} />
+          <h3 className="font-semibold text-sm text-neutral-900">Pilih unit materi</h3>
+          <UnitPicker units={ws.units} activeIndex={activeUnit.index} onSelect={(i) => ws.openUnit(i)} />
         </section>
 
         <AtpSummary unit={activeUnit} onReset={ws.resetMateriUnit} />
@@ -365,7 +353,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         {/* Otomatis: Apps Script */}
         <Lipat
           judul="Otomatis lewat Google Apps Script"
-          ket="Salin satu kode, terapkan sekali, tautan semua unit terisi sendiri."
+          ket="Salin satu kode, terapkan sekali, semua unit punya halaman sendiri."
         >
           <ol className="list-decimal pl-5 space-y-1 text-xs">
             <li>Klik <b>Salin skrip</b> di bawah (memuat {ws.units.length} unit materi).</li>
@@ -373,7 +361,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             <li>
               Klik <b>Terapkan → Deployment baru → Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.
             </li>
-            <li>Salin URL aplikasi web (berakhiran /exec), tempel di bawah, lalu klik <b>Isi tautan semua unit</b>.</li>
+            <li>Salin URL aplikasi web (berakhiran /exec). Unit ke-2 dibuka dengan menambah <code>?u=2</code>. Tautan ini bisa ditambahkan ke Lampiran di Langkah 2 (jenis Web/Blog).</li>
           </ol>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="rt-btn rt-btn-primary" onClick={() => salin(skripSemuaUnit(), 'Skrip Apps Script tersalin. Tempel di editor Apps Script.')}>
@@ -385,36 +373,13 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               Unduh Code.gs
             </button>
           </div>
-          <input
-            type="url"
-            inputMode="url"
-            className={`rt-input ${scriptUrl && !urlScript ? 'border-red-600 bg-red-50' : ''}`}
-            placeholder="https://script.google.com/macros/s/.../exec"
-            value={scriptUrl}
-            onChange={(e) => setScriptUrl(e.target.value)}
-            aria-label="URL aplikasi web Apps Script"
-          />
-          {scriptUrl && !urlScript && (
-            <p className="text-[11px] font-bold text-red-700">URL harus dari script.google.com dan berakhiran /exec.</p>
-          )}
-          <button
-            type="button"
-            className="rt-btn"
-            disabled={!urlScript}
-            onClick={() => urlScript && ws.saveMateriLinksAll(urlScript)}
-          >
-            <ExternalLink className="w-4 h-4" />
-            Isi tautan semua unit
-          </button>
         </Lipat>
 
         <BloggerGuide />
-
-        <LinkPanel key={linkPanelKey} unit={activeUnit} onSave={ws.saveMateriLinks} />
       </main>
 
       <StepNav
-        hint="Opsional: salin HTML materi, terbitkan, lalu tempel tautannya. Anda bisa lanjut kapan saja."
+        hint="Opsional: salin HTML materi lalu terbitkan. Anda bisa lanjut kapan saja."
         backLabel="Kembali ke RPP"
         onBack={() => ws.goToStep('rpp')}
         nextLabel="Lanjut ke Preview & Cetak"

@@ -417,10 +417,10 @@ export interface LampiranMedia {
   id: string;
   /** Lampiran tujuan: materi = Lampiran 1, lkpd = Lampiran 2, rubrik = Lampiran 3. */
   target: 'materi' | 'lkpd' | 'rubrik';
-  jenis: 'gambar' | 'video';
+  jenis: 'gambar' | 'video' | 'tautan';
   /** Gambar yang sudah dikompres (data URL). Untuk video, ini adalah thumbnail. */
   dataUrl: string;
   keterangan: string;
-  /** Tautan video (hanya untuk jenis video); dicetak di bawah thumbnail. */
+  /** Tautan video (dicetak di bawah thumbnail) atau tautan web/blog (jenis tautan, tanpa gambar). */
   tautan?: string;
 }

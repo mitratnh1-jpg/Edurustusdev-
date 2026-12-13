@@ -22,5 +22,5 @@ export function blogger(html: string, judul = 'Materi interaktif'): string {
     .replace(/"/g, '&quot;')
     .replace(/\r?\n|\r/g, '&#10;');
   const t = judul.replace(/[&<>"]/g, ' ');
-  return `<div><iframe title="${t}" style="width:100%;height:85vh;border:0" allow="clipboard-write; fullscreen" srcdoc="${a}"></iframe></div>`;
+  return `<div><iframe title="${t}" style="width:100%;height:85vh;border:0" allow="clipboard-write; fullscreen" allowfullscreen srcdoc="${a}"></iframe></div>`;
 }

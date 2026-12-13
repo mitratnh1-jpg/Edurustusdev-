@@ -213,9 +213,25 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
   // Gambar / thumbnail video unggahan manual (Lampiran 1-3)
   const renderMediaGrid = (items: LampiranMedia[] | undefined, target: LampiranMedia['target']) => {
-    const list = (items || []).filter((m) => m.target === target && m.dataUrl);
-    if (list.length === 0) return null;
+    const milik = (items || []).filter((m) => m.target === target);
+    const list = milik.filter((m) => m.jenis !== 'tautan' && m.dataUrl);
+    const tautan = milik.filter((m) => m.jenis === 'tautan' && m.tautan);
+    if (list.length === 0 && tautan.length === 0) return null;
     return (
+      <>
+      {tautan.length > 0 && (
+        <div className="space-y-1">
+          <p className="font-bold text-xs">Tautan Web / Blog</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {tautan.map((m) => (
+              <li key={m.id}>
+                {m.keterangan && <span className="font-semibold">{m.keterangan}: </span>}
+                <a href={m.tautan} target="_blank" rel="noopener noreferrer" className="font-mono text-blue-700 underline break-all">{m.tautan}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 pt-1">
         {list.map((m) => (
           <figure key={m.id} className="border border-black p-1.5 bg-white page-break-inside-avoid m-0">
@@ -247,6 +263,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           </figure>
         ))}
       </div>
+      </>
     );
   };
 
@@ -282,13 +299,12 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
             </span>
           </div>
 
-          {/* Kolom Tautan Materi (Hiperlink yang aktif di PDF Siap Cetak) */}
+          {lampiran.bahanBacaan.tautan && lampiran.bahanBacaan.tautan !== 'https://guru.kemdikbud.go.id/' && (
           <div className="p-3 bg-blue-50/70 border border-blue-300 rounded-lg space-y-1">
             <span className="font-bold text-blue-950 text-xs flex items-center gap-1.5">
               <span>🔗 Tautan Materi Pembelajaran (Klik untuk Membuka):</span>
             </span>
-            {lampiran.bahanBacaan.tautan ? (
-              <a
+            <a
                 href={lampiran.bahanBacaan.tautan}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -297,12 +313,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <span>{lampiran.bahanBacaan.tautan}</span>
                 <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
-            ) : (
-              <span className="text-neutral-500 italic text-[11px] block">
-                (Tautan materi pembelajaran belum diisi. Tambahkan tautan di Langkah 3: Materi (opsional))
-              </span>
-            )}
           </div>
+          )}
 
           {/* Jenis kegiatan & soal latihan (dari kolom Excel) */}
           {(parseJenis(modul.rppFormat.jenisKegiatan).length > 0 || parseSoal(modul.rppFormat.soalLatihan).length > 0) && (
@@ -324,7 +336,20 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     {parseSoal(modul.rppFormat.soalLatihan).map((q, i) => (
                       <li key={i}>
                         {q.q}
-                        {q.tipe === 'pg' && (
+                        {q.tipe === 'bs' && <span> (Benar / Salah)</span>}
+                        {q.tipe === 'pgk' && <span> (jawaban lebih dari satu)</span>}
+                        {(q.tipe === 'isian' || q.tipe === 'uraian') && <span className="block">Jawaban: ........................................</span>}
+                        {q.tipe === 'jodoh' && (
+                          <div className="grid grid-cols-2 gap-x-6 pl-2">
+                            <ol className="list-decimal pl-5">
+                              {q.pasangan.map(([a], j) => <li key={j}>{a}</li>)}
+                            </ol>
+                            <ol className="list-[lower-alpha] pl-5">
+                              {q.pasangan.map(([, b]) => b).sort((x, y) => x.localeCompare(y)).map((b, j) => <li key={j}>{b}</li>)}
+                            </ol>
+                          </div>
+                        )}
+                        {(q.tipe === 'pg' || q.tipe === 'pgk') && (
                           <ol className="list-[upper-alpha] pl-5">
                             {q.opsi.map((o, j) => (
                               <li key={j}>{o}</li>
@@ -357,13 +382,12 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
             </span>
           </div>
 
-          {/* Kolom Tautan LKPD (Hiperlink yang aktif di PDF Siap Cetak) */}
+          {lampiran.lkpd.tautan && !lampiran.lkpd.tautan.includes('1sample-lkpd') && (
           <div className="p-3 bg-emerald-50/70 border border-emerald-300 rounded-lg space-y-1">
             <span className="font-bold text-emerald-950 text-xs flex items-center gap-1.5">
               <span>🔗 Tautan LKPD Digital (Klik untuk Membuka):</span>
             </span>
-            {lampiran.lkpd.tautan ? (
-              <a
+            <a
                 href={lampiran.lkpd.tautan}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -372,12 +396,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <span>{lampiran.lkpd.tautan}</span>
                 <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
-            ) : (
-              <span className="text-neutral-500 italic text-[11px] block">
-                (Tautan LKPD belum diisi. Tambahkan tautan di Langkah 3: Materi (opsional))
-              </span>
-            )}
           </div>
+          )}
 
           {/* Dibawahnya Kolom Kode Embed LKPD */}
           {renderMediaGrid(lampiran.media, 'lkpd')}

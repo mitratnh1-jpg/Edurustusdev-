@@ -34,20 +34,15 @@ import type { PromptFormData } from '../materi/types';
 import {
   EMPTY_MATERI,
   WORKFLOW_STEPS,
-  type MateriLinks,
   type MateriState,
   type WorkflowStep,
   type WorkflowUnit,
 } from './types';
 import {
-  applyLinks,
-  applyLinksToRppRow,
   buildPrefill,
   buildUnits,
   composeForm,
-  isMateriLinked,
   pickUnitFields,
-  readLinks,
   sanitizeMateri,
   splitPatch,
 } from './bridge';
@@ -213,7 +208,6 @@ export function useWorkspace() {
 
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
   const [isGuidelineModalOpen, setIsGuidelineModalOpen] = useState(false);
-  const [isAiRefineModalOpen, setIsAiRefineModalOpen] = useState(false);
   const [isRppEditorOpen, setIsRppEditorOpen] = useState(false);
   const [isExcelGuideModalOpen, setIsExcelGuideModalOpen] = useState(false);
   const [rppEditorInitialTab, setRppEditorInitialTab] = useState<'desain' | 'sintaks' | 'eksplorasi' | 'asesmen' | 'lampiran'>('sintaks');
@@ -467,6 +461,10 @@ export function useWorkspace() {
     setIdentity(updated);
     if (customPerangkat && rppRows) {
       const regenerated = generatePerangkatAjarFromRpp(rppRows, updated);
+      // Media dan tautan lampiran tidak ada di Excel: bawa dari data sebelumnya
+      regenerated.modulAjarList.forEach((m, i) => {
+        m.rppFormat.lampiran.media = customPerangkat.modulAjarList[i]?.rppFormat.lampiran.media;
+      });
       setCustomPerangkat(regenerated);
     }
     if (customModulAjar) {
@@ -482,12 +480,6 @@ export function useWorkspace() {
   const handleClearIdentity = () => {
     handleSaveIdentity({ ...DEFAULT_SCHOOL_IDENTITY });
     showNotification('Identitas dikosongkan. Isi identitas sekolah Anda lewat tombol Identitas.');
-  };
-
-  // Handle AI enrichment applied
-  const handleApplyEnrichment = (enriched: ModulAjarData) => {
-    setCustomModulAjar(enriched);
-    showNotification(`Pengayaan Deep Learning berhasil diterapkan pada Modul: ${enriched.judulMateri}.`);
   };
 
   // Satu-satunya unduhan Excel: template kosong bila belum ada data, data Anda bila sudah ada
@@ -536,8 +528,6 @@ export function useWorkspace() {
       activeUnit ? composeForm(activeUnit, identity, rppRows?.[activeUnit.index], materi) : null,
     [activeUnit, identity, rppRows, materi]
   );
-
-  const linkedCount = useMemo(() => units.filter((u) => isMateriLinked(u.modul)).length, [units]);
 
   // Layar sambutan: hanya saat aplikasi benar-benar kosong (belum ada unit dan identitas belum diisi)
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
@@ -613,51 +603,22 @@ export function useWorkspace() {
     showNotification(`Form materi Unit ${activeUnit.nomor} diisi ulang dari ATP.`);
   };
 
-  /** Hubungkan hasil materi (tautan/embed) ke Lampiran RPP unit tertentu. */
-  const saveMateriLinks = (index: number, links: MateriLinks) => {
+  /** Simpan soal latihan unit (teks satu soal per baris) ke RPP dan baris Excel-nya. */
+  const saveSoalLatihan = (index: number, soal: string) => {
     const target = currentModulAjarList[index];
     if (!target) return;
-
     const nextList = [...currentModulAjarList];
-    nextList[index] = applyLinks(target, links);
+    nextList[index] = { ...target, rppFormat: { ...target.rppFormat, soalLatihan: soal || undefined } };
     setCustomPerangkat({
       identity,
       atpList: currentAtpList,
       modulAjarList: nextList,
       createdAt: new Date().toISOString(),
     });
-
-    // Samakan juga baris Excel RPP Terintegrasi agar Ekspor/Impor Excel tidak kehilangan tautan
     if (rppRows && rppRows[index]) {
-      const nextRows = [...rppRows];
-      nextRows[index] = applyLinksToRppRow(rppRows[index], links);
-      setRppRows(nextRows);
+      setRppRows(rppRows.map((row, i) => (i === index ? { ...row, soalLatihan: soal } : row)));
     }
-
-    const hasLink = !!(links.tautanMateri.trim() || links.embedMateri.trim());
-    showNotification(
-      hasLink
-        ? `🔗 Materi Unit ${index + 1} terhubung ke Lampiran RPP.`
-        : `Tautan materi Unit ${index + 1} dikosongkan dari Lampiran RPP.`
-    );
-  };
-
-  /** Isi tautan materi semua unit sekaligus (URL aplikasi web Apps Script + ?u=nomor), Lampiran 2 tidak diubah. */
-  const saveMateriLinksAll = (baseUrl: string) => {
-    if (!currentModulAjarList.length) return;
-    const linkOf = (i: number): MateriLinks => ({
-      ...readLinks(currentModulAjarList[i]),
-      tautanMateri: `${baseUrl}?u=${i + 1}`,
-      embedMateri: '',
-    });
-    setCustomPerangkat({
-      identity,
-      atpList: currentAtpList,
-      modulAjarList: currentModulAjarList.map((m, i) => applyLinks(m, linkOf(i))),
-      createdAt: new Date().toISOString(),
-    });
-    if (rppRows) setRppRows(rppRows.map((row, i) => (currentModulAjarList[i] ? applyLinksToRppRow(row, linkOf(i)) : row)));
-    showNotification(`🔗 Tautan materi ${currentModulAjarList.length} unit terhubung ke Lampiran RPP.`);
+    showNotification(`Soal latihan Unit ${index + 1} disimpan ke RPP dan materi HTML.`);
   };
 
   /** Simpan gambar / thumbnail video unggahan manual ke Lampiran RPP unit tertentu. */
@@ -687,7 +648,6 @@ export function useWorkspace() {
     openUnit,
     units,
     activeUnit,
-    linkedCount,
 
     // materi
     materi,
@@ -695,8 +655,7 @@ export function useWorkspace() {
     updateMateriForm,
     applyMateriPreset,
     resetMateriUnit,
-    saveMateriLinks,
-    saveMateriLinksAll,
+    saveSoalLatihan,
     saveLampiranMedia,
 
     // data utama
@@ -721,8 +680,6 @@ export function useWorkspace() {
     setIsIdentityModalOpen,
     isGuidelineModalOpen,
     setIsGuidelineModalOpen,
-    isAiRefineModalOpen,
-    setIsAiRefineModalOpen,
     isRppEditorOpen,
     setIsRppEditorOpen,
     isExcelGuideModalOpen,
@@ -742,7 +699,6 @@ export function useWorkspace() {
     handleSelectSample,
     handleSaveIdentity,
     handleClearIdentity,
-    handleApplyEnrichment,
     handleDownloadExcel,
     showWelcome,
     dismissWelcome: () => setWelcomeDismissed(true),

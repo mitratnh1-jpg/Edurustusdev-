@@ -451,13 +451,13 @@ const PETUNJUK_KOLOM: [string, string, string][] = [
   ['Asesmen Akhir (Sumatif)', 'Opsional', 'Asesmen di akhir unit.'],
   ['Pengayaan dan Remedial', 'Opsional', 'Format: "Pengayaan: ... Remedial: ...".'],
   ['Tabel Hasil Eksplorasi', 'Opsional', 'Format: "Judul :: Kolom1 | Kolom2 :: Data1a | Data1b ; Data2a | Data2b".'],
-  ['Tautan Materi', 'Opsional', 'Diisi otomatis dari Langkah Materi bila Anda memakai media blog.'],
+  ['Tautan Materi', 'Opsional', 'URL materi, web, atau blog. Boleh kosong.'],
   ['Kode Embed Materi', 'Opsional', 'Idem.'],
   ['Tautan LKPD', 'Opsional', 'Idem.'],
   ['Kode Embed LKPD', 'Opsional', 'Idem.'],
   ['Kode Embed Rubrik', 'Opsional', 'Idem.'],
   ['Jenis Kegiatan', 'Opsional', 'Satu jenis per baris, mis. "Diskusi kelompok: membahas data percobaan". Tampil di slide Blogger.'],
-  ['Soal Latihan', 'Opsional', 'Satu soal per baris. Pilihan ganda: "Soal | A. opsi | B. opsi | C. opsi | D. opsi | Kunci: B". Uraian: "Soal => pedoman jawaban" (pedoman boleh kosong). Tampil di slide Blogger dan Lampiran 1 RPP.'],
+  ['Soal Latihan', 'Opsional', 'Satu soal per baris. Pilihan ganda: "Soal | A. opsi | B. opsi | C. opsi | D. opsi | Kunci: B". Kompleks: "... | Kunci: A, C". Benar/salah: "Pernyataan | Kunci: Benar". Menjodohkan: "Instruksi | kiri = kanan | kiri = kanan". Isian: "Soal | Isian: jawaban". Uraian: "Soal => pedoman jawaban". Tampil di slide HTML dan Lampiran 1 RPP.'],
 ];
 
 /** Satu baris contoh terisi lengkap (netral untuk semua jenjang). Hanya tampil di lembar "Contoh". */

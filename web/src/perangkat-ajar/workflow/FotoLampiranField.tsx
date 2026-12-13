@@ -17,7 +17,7 @@ interface Props {
  */
 export const FotoLampiranField: React.FC<Props> = ({ target, media, onChange, maks = 12 }) => {
   const daftar = media ?? [];
-  const milikTarget = daftar.filter((m) => m.target === target);
+  const milikTarget = daftar.filter((m) => m.target === target && m.jenis !== 'tautan');
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [memproses, setMemproses] = useState(false);

@@ -378,6 +378,7 @@ export function generatePromptInduk(
     lines.push(`══ BAGIAN C. MODUL TEKNIS HTML (${isCActive ? 'aktif: A.7 = C' : 'non-aktif: hanya aktif jika A.7 = C'}) ══`);
     lines.push('- ATURAN TEKNIS BLOGGER (wajib):');
     lines.push('  * Satu blok: div, style, script. Tanpa tag html, head, atau body. CSS dan JS di-scope ke satu ID root, tanpa style global.');
+    lines.push('  * WAJIB: slide pembuka meminta nama lengkap dan kelas; murid tidak bisa lanjut sebelum keduanya diisi. Setelah tombol Mulai ditekan, langsung panggil requestFullscreen (dengan cadangan tampilan penuh CSS bila ditolak). Bila murid keluar dari layar penuh, tutup materi dengan tombol "Kembali ke layar penuh".');
     lines.push('  * Di dalam JavaScript hanya boleh karakter ASCII. Semua emoji, simbol, dan tanda kutip lengkung ditulis sebagai \\uXXXX, karena Blogger mengubah karakter non-ASCII menjadi kode seperti &#9201; yang tampil mentah. Tulis data dengan karakter asli, lalu jalankan skrip Python yang meng-escape isi semua tag script (jika tidak ada alat eksekusi kode, tulis \\uXXXX langsung).');
     lines.push('  * Hindari <, >, &, &&, dan => di JavaScript, serta > dan & di CSS. Buat elemen dengan createElement dan textContent, bukan string HTML. Tanpa komentar //.');
     lines.push('    Pengganti yang disarankan: if bersarang untuk &&; function biasa untuk =>; Math.min, Math.max, atau Math.sign(selisih) untuk perbandingan besar-kecil; batas loop dengan !== atau forEach; selector CSS memakai class, bukan >.');

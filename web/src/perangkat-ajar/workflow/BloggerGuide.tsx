@@ -32,11 +32,11 @@ const LANGKAH: { judul: string; isi: React.ReactNode }[] = [
     ),
   },
   {
-    judul: 'Salin tautan hasil terbit',
+    judul: 'Bagikan tautan hasil terbit',
     isi: (
       <>
-        Buka postingan yang sudah terbit, salin alamatnya, lalu tempel di panel <b>“Hubungkan hasil materi ke RPP”</b>{' '}
-        di bawah. Tautan itu otomatis masuk Lampiran 1.
+        Buka postingan yang sudah terbit, salin alamatnya, lalu bagikan ke murid. Bila perlu tercetak di RPP, tambahkan
+        di Langkah 2, bagian Lampiran (jenis Web/Blog).
       </>
     ),
   },
