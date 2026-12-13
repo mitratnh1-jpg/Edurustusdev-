@@ -11,6 +11,7 @@ import { FormattedInstruction } from './FormattedInstruction';
 import { getLangkahKegiatanAwal } from '../utils/kegiatanAwal';
 import { labelMitra } from '../utils/jenjang';
 import { parseJenis, parseSoal } from '../../materi/utils/soalLatihan';
+import { parseRefleksi, parseRubrik, pecahDaftar } from '../../materi/utils/rubrikRefleksi';
 import { parseApersepsi, parseMateriLampiran } from '../../materi/utils/apersepsiMateri';
 import { adaIsiLkpd, parseLkpd } from '../../materi/utils/lkpd';
 import { LkpdCetak } from './LkpdCetak';
@@ -576,6 +577,9 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
     const langkahAwal = getLangkahKegiatanAwal(langkah, modul.judulMateri);
     const asesmen = rpp.asesmen;
     const lampiran = rpp.lampiran;
+    // Bila guru memilih bentuk refleksi tanpa 3-2-1, blok 3-2-1 bawaan tidak dicetak
+    const daftarRefleksi = parseRefleksi(rpp.bentukRefleksi);
+    const pakai321 = daftarRefleksi.length === 0 || daftarRefleksi.some((rf) => /3\s*[-–]\s*2\s*[-–]\s*1/.test(rf.nama));
 
     return (
       <div key={modul.id} className={`relative space-y-6 ${isMultiPrint && index > 0 ? 'page-break-before pt-6' : ''}`}>
@@ -686,6 +690,20 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                         <span className="font-bold text-center text-neutral-900">:</span>
                         <span className="text-neutral-900 pl-1">{ident.kesiapanPesertaDidik.lingkunganTempatTinggal}</span>
                       </div>
+                      {terisi(rpp.kondisiKelas) && (
+                        <div className="rpp-kv">
+                          <span className="font-bold text-neutral-800">Kondisi Kelas</span>
+                          <span className="font-bold text-center text-neutral-900">:</span>
+                          <span className="text-neutral-900 pl-1">{rpp.kondisiKelas}</span>
+                        </div>
+                      )}
+                      {terisi(rpp.deskripsiPembelajaran) && (
+                        <div className="rpp-kv">
+                          <span className="font-bold text-neutral-800">Gambaran Pembelajaran</span>
+                          <span className="font-bold text-center text-neutral-900">:</span>
+                          <span className="text-neutral-900 pl-1">{rpp.deskripsiPembelajaran}</span>
+                        </div>
+                      )}
                     </td>
                   </tr>
 
@@ -824,6 +842,12 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     <td className="p-2.5 text-neutral-800 space-y-1">
                       <p>{desain.kerangkaPembelajaran.praktikPedagogik.pbl}</p>
                       <p>{desain.kerangkaPembelajaran.praktikPedagogik.pjbl}</p>
+                      {pecahDaftar(rpp.pendekatanBahasa).length > 0 && (
+                        <div className="pt-1 border-t border-neutral-200">
+                          <p className="font-bold text-neutral-900">Pendekatan Bahasa:</p>
+                          <ReadableColumnPoints content={pecahDaftar(rpp.pendekatanBahasa)} badgeStyle="number" badgeColor="neutral" className="space-y-1" />
+                        </div>
+                      )}
                     </td>
                   </tr>
                   <tr className="border-b border-neutral-300">
@@ -868,6 +892,13 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       3) Lingkungan Belajar
                     </td>
                     <td className="p-2.5 text-neutral-800 space-y-1.5">
+                      {terisi(rpp.saranaPrasarana) && (
+                        <div className="rpp-kv">
+                          <span className="font-bold text-neutral-800">Sarana Prasarana</span>
+                          <span className="font-bold text-center text-neutral-900">:</span>
+                          <span className="text-neutral-900 pl-1">{rpp.saranaPrasarana}</span>
+                        </div>
+                      )}
                       <div className="rpp-kv">
                         <span className="font-bold text-neutral-800">Ruang Fisik</span>
                         <span className="font-bold text-center text-neutral-900">:</span>
@@ -1068,6 +1099,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     Kegiatan Penutup
                   </td>
                   <td className="p-2.5 text-neutral-800 space-y-2">
+                    {pakai321 && (
                     <div>
                       <p className="font-semibold text-neutral-900 mb-1">
                         • Refleksi individu (Teknik Kaizen 3-2-1):
@@ -1093,6 +1125,20 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                         </div>
                       </div>
                     </div>
+                    )}
+                    {parseRefleksi(rpp.bentukRefleksi).length > 0 && (
+                      <div>
+                        <p className="font-semibold text-neutral-900 mb-1">• Bentuk refleksi yang dipakai:</p>
+                        <ul className="list-disc pl-7 space-y-0.5 text-xs">
+                          {parseRefleksi(rpp.bentukRefleksi).map((rf, i) => (
+                            <li key={i}>
+                              <strong>{rf.nama}</strong>
+                              {rf.cara ? `: ${rf.cara}` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     <div className="rpp-kv pt-1">
                       <span className="font-semibold text-neutral-800">• Kesimpulan dan Penguatan</span>
                       <span className="font-bold text-center text-neutral-900">:</span>
@@ -1345,6 +1391,41 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 </table>
               </div>
             </div>
+
+            {/* Rubrik penilaian pilihan guru (kolom Excel "Rubrik Penilaian") */}
+            {parseRubrik(rpp.rubrikPenilaian).map((rb, rbIdx) => (
+              <div key={rbIdx} className="border border-black p-3 bg-white text-xs mt-3 page-break-inside-avoid">
+                <h6 className="font-bold text-neutral-900 mb-2">
+                  {4 + rbIdx}) {rb.nama}
+                </h6>
+                {rb.baris.length > 0 ? (
+                  <div className="border border-black overflow-hidden rpp-table-wrap">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-neutral-100 border-b border-black font-bold">
+                          <th className="p-1.5 border-r border-black text-left w-36">Aspek</th>
+                          {rb.level.map((lv, lIdx) => (
+                            <th key={lIdx} className={`p-1.5 text-left ${lIdx < rb.level.length - 1 ? 'border-r border-black' : ''}`}>{lv}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-neutral-200">
+                        {rb.baris.map((br, brIdx) => (
+                          <tr key={brIdx}>
+                            <td className="p-1.5 border-r border-neutral-300 font-bold bg-neutral-50/50">{br.aspek}</td>
+                            {br.skor.map((sk, skIdx) => (
+                              <td key={skIdx} className={`p-1.5 ${skIdx < br.skor.length - 1 ? 'border-r border-neutral-300' : ''}`}>{sk}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-neutral-700">Jenis rubrik yang dipakai pada penilaian unit ini.</p>
+                )}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -1426,6 +1507,20 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </div>
             </div>
           </div>
+
+          {parseRefleksi(rpp.bentukRefleksi).length > 0 && (
+            <div className="border border-black p-3 bg-white space-y-2 text-xs">
+              <h5 className="font-bold text-neutral-900">3. Bentuk Refleksi Pilihan Guru</h5>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {parseRefleksi(rpp.bentukRefleksi).map((rf, i) => (
+                  <li key={i}>
+                    <strong>{rf.nama}</strong>
+                    {rf.cara ? `: ${rf.cara}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         {/* Lembar Pengesahan Resmi di Atas Lampiran (Sesuai Regulasi dan Permintaan) */}

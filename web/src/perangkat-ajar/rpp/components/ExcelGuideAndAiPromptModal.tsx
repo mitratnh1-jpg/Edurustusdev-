@@ -17,33 +17,24 @@ import {
 } from 'lucide-react';
 import { SchoolIdentity } from '../types';
 import { JENIS_SOAL, type JenisSoal } from '../../materi/utils/soalLatihan';
+import { JENJANG_LIST, labelJenjang, type Jenjang } from '../utils/jenjang';
+import {
+  PENDEKATAN_BAHASA_OPSI,
+  PENDEKATAN_OPSI,
+  METODE_OPSI,
+  REFLEKSI_OPSI,
+  RUBRIK_OPSI,
+  SEMESTER_OPSI,
+  faseDariKelasPilihan,
+  faseUntukJenjang,
+  kelasUntukPilihan,
+  ketOpsi,
+  labelFase,
+  type Opsi,
+} from '../../materi/utils/opsiPembelajaran';
+import { PilihBanyak, PilihTunggal } from './PilihanDropdown';
 
-const PENDEKATAN = ['Deep Learning (Mindful, Meaningful, Joyful)', 'Saintifik', 'Kontekstual (CTL)', 'Berdiferensiasi', 'TPACK', 'STEAM'];
-const METODE = ['Problem Based Learning', 'Project Based Learning', 'Discovery Learning', 'Inquiry Learning', 'Teaching Factory', 'Diskusi', 'Demonstrasi', 'Praktik'];
 const CP_OTOMATIS = 'Otomatis dicarikan AI';
-
-/** Pilihan langsung (bisa lebih dari satu) + isian bebas; nilainya disimpan sebagai teks dipisah koma. */
-const Pilihan: React.FC<{ id: string; label: string; opsi: string[]; value: string; onChange: (v: string) => void }> = ({ id, label, opsi, value, onChange }) => {
-  // Nama pendekatan "Deep Learning (...)" memuat koma, jadi dicocokkan sebagai potongan teks utuh
-  const rapikan = (v: string) => v.replace(/(,\s*){2,}/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '');
-  const toggle = (o: string) => onChange(rapikan(value.includes(o) ? value.replace(o, '') : `${value}, ${o}`));
-  return (
-    <div>
-      <label htmlFor={id} className="font-bold text-neutral-700 block mb-1 text-[11px]">{label}</label>
-      <div className="flex flex-wrap gap-1.5 mb-1.5" role="group" aria-label={label}>
-        {opsi.map((o) => {
-          const aktif = value.includes(o);
-          return (
-            <button key={o} type="button" aria-pressed={aktif} onClick={() => toggle(o)} className={`px-2.5 py-1.5 rounded-full border border-black text-[11px] font-bold ${aktif ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-800'}`}>
-              {o}
-            </button>
-          );
-        })}
-      </div>
-      <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Pilih di atas atau ketik sendiri" className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
-    </div>
-  );
-};
 
 interface ExcelGuideAndAiPromptModalProps {
   isOpen: boolean;
@@ -64,8 +55,15 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   const [selectedKelas, setSelectedKelas] = useState<string>('');
   const [selectedSemester, setSelectedSemester] = useState<string>('');
   const [topikMateri, setTopikMateri] = useState<string>('');
-  const [pendekatanBelajar, setPendekatanBelajar] = useState<string>('');
-  const [metodeBelajar, setMetodeBelajar] = useState<string>('');
+  const [jenjang, setJenjang] = useState<Jenjang | ''>('');
+  const [pendekatanBelajar, setPendekatanBelajar] = useState<string[]>([]);
+  const [metodeBelajar, setMetodeBelajar] = useState<string[]>([]);
+  const [pendekatanBahasa, setPendekatanBahasa] = useState<string[]>([]);
+  const [bentukRefleksi, setBentukRefleksi] = useState<string[]>([]);
+  const [rubrikPilihan, setRubrikPilihan] = useState<string[]>([]);
+  const [deskripsiBelajar, setDeskripsiBelajar] = useState<string>('');
+  const [kondisiKelas, setKondisiKelas] = useState<string>('');
+  const [saranaSekolah, setSaranaSekolah] = useState<string>('');
   const [cpAtp, setCpAtp] = useState<string>('');
   const [jenisSoal, setJenisSoal] = useState<JenisSoal[]>([]);
   const [jumlahSoal, setJumlahSoal] = useState<string>('');
@@ -88,11 +86,38 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
     ? [selectedFase, selectedKelas, selectedSemester].map((v) => v.trim() || '…').join(' • ')
     : ' ';
 
+  // Jenjang, fase, dan kelas saling menyaring: memilih kelas otomatis mengisi fase
+  const gantiJenjang = (v: string) => {
+    const j = v as Jenjang | '';
+    setJenjang(j);
+    if (selectedFase && !faseUntukJenjang(j).includes(selectedFase)) setSelectedFase('');
+    if (selectedKelas && !kelasUntukPilihan(j).includes(selectedKelas)) setSelectedKelas('');
+  };
+  const gantiFase = (f: string) => {
+    setSelectedFase(f);
+    if (f && selectedKelas && faseDariKelasPilihan(selectedKelas) !== f) setSelectedKelas('');
+  };
+  const gantiKelas = (k: string) => {
+    setSelectedKelas(k);
+    if (k) setSelectedFase(faseDariKelasPilihan(k));
+  };
+
+  /** Pilihan dengan keterangan singkat dalam kurung agar AI tahu maksudnya; dipisah titik koma. */
+  const daftar = (pilihan: string[], katalog?: Opsi[]): string =>
+    pilihan
+      .map((p) => {
+        const k = katalog ? ketOpsi(katalog, p) : '';
+        return k ? `${p} (${k})` : p;
+      })
+      .join('; ');
+  const satuBaris = (v: string): string => v.replace(/\s*\n\s*/g, ' ').trim();
+  const jenjangPrompt = jenjang ? labelJenjang(jenjang).replace(/\s/g, '') : '';
+
   // Bagian 1 prompt: nilai yang sudah diketahui dari identitas/pilihan diisikan, sisanya tetap [ ] untuk diisi guru
   const bagian1Rpp = `* Mata pelajaran: [${isi(selectedMapel)}]
 * Topik / materi pokok: [${isi(topikMateri)}]
 * Elemen CP: [ ]
-* Jenjang (SD/MI, SMP/MTs, SMA/MA, SMK/MAK): [ ]
+* Jenjang (SD/MI, SMP/MTs, SMA/MA, SMK/MAK): [${isi(jenjangPrompt)}]
 * Konteks murid / jurusan (bila ada): [${isi(selectedJurusan)}]
 Fase • Kelas • Semester: [${faseKelasSemester}]
 Alokasi waktu: [2 JP; 1 JP = 45 menit]
@@ -101,8 +126,14 @@ Jumlah unit (1 unit = 1 baris ATP dan RPP): [1]
 Opsional (kosongkan bila tidak ada, nanti disusun otomatis):
 CP / ATP resmi: [${cpAtp.trim() || CP_OTOMATIS}]
 Dimensi Profil Lulusan: [ ]
-Pendekatan belajar: [${isi(pendekatanBelajar)}]
-Model / metode belajar: [${isi(metodeBelajar)}]
+Pendekatan belajar: [${isi(pendekatanBelajar.join('; '))}]
+Model / metode belajar: [${isi(metodeBelajar.join('; '))}]
+Pendekatan bahasa (untuk mapel bahasa): [${isi(daftar(pendekatanBahasa, PENDEKATAN_BAHASA_OPSI))}]
+Bentuk refleksi: [${isi(daftar(bentukRefleksi, REFLEKSI_OPSI))}]
+Rubrik penilaian: [${isi(daftar(rubrikPilihan, RUBRIK_OPSI))}]
+Deskripsi pembelajaran yang diinginkan guru: [${isi(satuBaris(deskripsiBelajar))}]
+Kondisi kelas (jumlah murid, kemampuan, kebiasaan belajar): [${isi(satuBaris(kondisiKelas))}]
+Lingkungan sekolah, sarana, dan prasarana: [${isi(satuBaris(saranaSekolah))}]
 Kemitraan (narasumber, komunitas, atau dunia kerja) & orang tua: [ ]
 Jenis soal latihan: [${isi(JENIS_SOAL.filter((j) => jenisSoal.includes(j.id)).map((j) => j.label).join(', '))}]
 Jumlah soal latihan: [${isi(jumlahSoal)}]
@@ -110,7 +141,7 @@ Soal / latihan soal dari guru: [${isi(soalGuru)}]
 Tautan materi / LKPD (URL): [ ]
 Catatan khusus / materi sumber: [ ]`;
 
-  // SATU prompt untuk ATP dan RPP: mengisi template tunggal (kolom 1-11 = ATP, kolom 12-32 = RPP)
+  // SATU prompt untuk ATP dan RPP: mengisi template tunggal (kolom 1-11 = ATP, kolom 12 dst = RPP)
   const generatedPrompt = `PERAN
 Kamu asisten penyusun perangkat ajar Kurikulum Merdeka (Pembelajaran Mendalam / Deep Learning) untuk guru sesuai jenjang di Bagian 1 (SD/MI, SMP/MTs, SMA/MA, atau SMK/MAK). Tugasmu: mengisi template Excel yang saya lampirkan sampai lengkap, lalu menyerahkan file .xlsx hasilnya. Satu template ini mengisi ATP dan RPP sekaligus: kolom 1–11 membentuk ATP, kolom 12 dan seterusnya melengkapi RPP.
 
@@ -125,7 +156,7 @@ A. CARA KERJA
 1. Buka template Excel terlampir. Cari kolom berdasarkan TEKS HEADER di baris 10 lembar pertama (ATP_RPP), bukan huruf kolom.
 2. Jangan ubah baris 1–10 (kecuali isi baris keterangan Jenjang, Mata Pelajaran, Kelas, Fase, Semester), nama sheet, maupun header. Mulai isi unit 1 di baris 11, unit berikutnya di baris 12 dst. Lembar "Contoh" hanya rujukan, jangan diubah.
 3. Tulis dalam Bahasa Indonesia, sebut "murid". Alur: Memahami → Mengaplikasi → Merefleksi, dengan suasana Mindful, Meaningful, Joyful.
-4. Semua kolom harus selaras dengan Bagian 1 dan saling nyambung: TP ↔ kegiatan ↔ asesmen.
+4. Semua kolom harus selaras dengan Bagian 1 dan saling nyambung: TP ↔ kegiatan ↔ asesmen ↔ rubrik ↔ refleksi.
 
 B. ISI PER KOLOM (header → isi)
 - No / Unit: nomor urut (angka).
@@ -136,10 +167,10 @@ B. ISI PER KOLOM (header → isi)
 - Lingkup Materi Pokok: HANYA judul singkat dan kontekstual, maksimal 8 kata (contoh: Teks Analytical Exposition). Dilarang memuat daftar sub-topik, struktur, atau unsur kebahasaan; tulis rinciannya di Materi Lampiran.
 - Alokasi Waktu (JP): angka saja. Fase: huruf. Kelas: angka Romawi. Semester: "1 (Ganjil)" atau "2 (Genap)".
 - Lintas Disiplin Ilmu: kaitan dengan mapel lain (atau program keahlian bila SMK).
-- Kesiapan Murid: minat dan gaya belajar sebagai perkiraan, tanpa persentase karangan.
+- Kesiapan Murid: minat dan gaya belajar sebagai perkiraan, tanpa persentase karangan. Bila Bagian 1 memuat kondisi kelas, selaraskan dengan itu.
 - Karakteristik Materi: konseptual / prosedural / aplikatif.
 - Dimensi Profil Lulusan: 3–4 dimensi dari 8 ini: Keimanan dan Ketakwaan, Kewargaan, Penalaran Kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi.
-- Metode & Model: sesuai Bagian 1 (tulis pendekatan belajar lalu metode / model belajar), atau pilih yang paling cocok.
+- Metode & Model: sesuai Bagian 1 (tulis pendekatan belajar lalu metode / model belajar), atau pilih yang paling cocok. Pendekatan bahasa TIDAK ditulis di sini, tetapi di kolom Pendekatan Bahasa.
 - Kemitraan & Orang Tua: sesuai Bagian 1, format "Mitra: ... Peran Ortu: ...". Jangan mengarang nama mitra.
 - Lingkungan Belajar: satu sel, format wajib (judul bagian persis seperti ini, butir bernomor satu per baris):
   Ruang Fisik:
@@ -151,15 +182,15 @@ B. ISI PER KOLOM (header → isi)
   Penerapan Ruang Fisik: satu kalimat kegiatan nyata murid di ruang fisik.
   Penerapan Ruang Virtual: satu kalimat kegiatan nyata murid di ruang virtual.
   Penerapan Budaya Belajar: satu kalimat kegiatan nyata yang menunjukkan budaya belajar.
-  Isi harus nyata dan sesuai materi serta kondisi sekolah. Bagian yang tidak bisa diisi: hapus judulnya, jangan diisi karangan.
-- Pemanfaatan Digital: alat yang nyata dan bisa dipakai guru.
+  Isi harus nyata dan sesuai materi serta kondisi sekolah. Bila Bagian 1 memuat lingkungan sekolah, sarana, dan prasarana, susun dari situ dan jangan menambah fasilitas yang tidak disebut. Bagian yang tidak bisa diisi: hapus judulnya, jangan diisi karangan.
+- Pemanfaatan Digital: alat yang nyata dan bisa dipakai guru. Bila Bagian 1 memuat sarana dan prasarana, hanya pakai alat yang tersedia di sana; bila internet terbatas, sediakan alternatif tanpa internet.
 - Sintaks Pendahuluan (Mindful): 4–5 langkah bernomor: salam dan doa, cek kehadiran dan kesiapan, apersepsi dan pertanyaan pemantik (selaras kolom Apersepsi dan Pemantik), tujuan pembelajaran.
 - Sintaks Inti 1 (Memahami & Eksplorasi): 3–5 langkah bernomor, dengan contoh konkret dari jurusan.
 - Sintaks Inti 2 (Mengaplikasi & Merefleksi): 3–4 langkah bernomor, aktivitas menyenangkan (game, simulasi, proyek, roleplay) plus umpan balik teman.
-- Sintaks Penutup: Refleksi 3-2-1 (3 hal dipelajari, 2 hal menarik/sulit, 1 hal ingin diperbaiki), Kaizen, dan kesimpulan guru.
+- Sintaks Penutup: kegiatan refleksi sesuai Bentuk Refleksi di Bagian 1 (bila kosong: Refleksi 3-2-1 yaitu 3 hal dipelajari, 2 hal menarik/sulit, 1 hal ingin diperbaiki, dan Kaizen), lalu kesimpulan guru.
 - Asesmen Awal (Diagnostik): pertanyaan atau kuis singkat pemetaan kesiapan.
 - Asesmen Proses (Formatif): instrumen dan indikator. Jika berupa kuis, tulis soal lengkap dengan opsi, kunci, dan pembahasan singkat.
-- Asesmen Akhir (Sumatif): produk atau unjuk kerja, dinilai dengan KKTP 3 level: Berkembang, Cakap, Mahir.
+- Asesmen Akhir (Sumatif): produk atau unjuk kerja, dinilai dengan KKTP 3 level: Berkembang, Cakap, Mahir. Bila Bagian 1 memilih rubrik penilaian, sebut nama rubrik itu pada Asesmen Proses dan Asesmen Akhir.
 - Pengayaan dan Remedial: dua kelompok, disesuaikan dengan level KKTP.
 - Tabel Hasil Eksplorasi: format wajib
   Judul :: Kolom1 | Kolom2 :: Data1a | Data1b ; Data2a | Data2b
@@ -181,6 +212,14 @@ ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
   LKPD Tabel Pengamatan: Judul :: Kolom1 | Kolom2 :: sel | sel ; sel | sel (2–4 kolom, 3–5 baris; sel isian murid dibiarkan kosong).
   LKPD Tugas: 3–5 butir, \"pertanyaan => pedoman jawaban singkat\" (pedoman tidak dicetak).
   LKPD Refleksi: 1–2 pertanyaan.
+- Pendekatan Bahasa: nama pendekatan dari Bagian 1, dipisah titik koma, tanpa keterangan dalam tanda kurung. Bila kosong dan mapel adalah mapel bahasa, pilih 1-2 yang paling cocok; bila mapel bukan bahasa, kosongkan tanpa warna kuning. Selaraskan Sintaks Inti dan Jenis Kegiatan dengan tahapan pendekatan itu (mis. Genre-Based Approach: Building Knowledge of the Field, Modelling, Joint Construction, Independent Construction).
+- Bentuk Refleksi: satu bentuk per baris, format "Nama: cara pelaksanaan". Pakai nama dari Bagian 1 dan ganti keterangan dalam kurung dengan cara pelaksanaan yang konkret untuk materi ini. Bila Bagian 1 kosong, isi Refleksi 3-2-1 dan Kaizen.
+- Rubrik Penilaian: satu rubrik per baris untuk setiap rubrik di Bagian 1 (bila kosong, pilih satu rubrik yang paling cocok dengan Asesmen Akhir). Format wajib:
+  Nama Rubrik :: Aspek | Level 4 | Level 3 | Level 2 | Level 1 ; Aspek berikutnya | Level 4 | Level 3 | Level 2 | Level 1
+  Gunakan 3-4 aspek yang relevan dengan TP, 4 level (Sangat Baik, Baik, Cukup, Perlu Bimbingan) atau 3 level (Mahir, Cakap, Berkembang) bila rubrik KKTP. Baris pertama tabel boleh berupa judul level: "Aspek | Mahir | Cakap | Berkembang". Deskripsi level singkat, bisa diamati, dan tidak mengandung "::", "|", atau ";".
+- Deskripsi Pembelajaran: rapikan isi Bagian 1 menjadi 2-3 kalimat tanpa menambah fakta. Bila kosong, biarkan kosong.
+- Kondisi Kelas: salin isi Bagian 1 dengan rapi tanpa menambah angka atau fakta. Bila kosong, biarkan kosong. Gunakan sebagai dasar diferensiasi pada Kesiapan Murid, Jenis Kegiatan, serta Pengayaan dan Remedial.
+- Sarana Prasarana & Lingkungan: salin isi Bagian 1 dengan rapi tanpa menambah fasilitas. Bila kosong, biarkan kosong. Seluruh kegiatan dan alat harus bisa dilakukan dengan sarana yang disebut di sini.
 
 C. ATURAN FORMAT
 - Butir dalam satu sel ditulis bernomor "1. 2. 3." dipisah baris baru, bukan titik koma.
@@ -190,11 +229,11 @@ C. ATURAN FORMAT
 
 D. ATURAN KEJUJURAN
 - Jangan mengarang URL, nama mitra, data murid, atau nama guru.
-- Kolom yang tidak bisa diisi dari Bagian 1: kosongkan, beri warna kuning (FFFF00) dan komentar sel "isi manual".
-- Kolom hasil susunan atau asumsi (Kesiapan, Lintas Disiplin, Kemitraan, Pengayaan/Remedial) beri komentar sel "disusun otomatis, mohon dicek".
+- Kolom yang tidak bisa diisi dari Bagian 1: kosongkan, beri warna kuning (FFFF00) dan komentar sel "isi manual". Pengecualian: Deskripsi Pembelajaran, Kondisi Kelas, Sarana Prasarana & Lingkungan, dan Pendekatan Bahasa (bila mapel bukan bahasa) dibiarkan kosong tanpa warna.
+- Kolom hasil susunan atau asumsi (Kesiapan, Lintas Disiplin, Kemitraan, Pengayaan/Remedial, serta Bentuk Refleksi atau Rubrik Penilaian yang Bagian 1-nya kosong) beri komentar sel "disusun otomatis, mohon dicek".
 
 E. PEMERIKSAAN & SERAH TERIMA
-1. Sebelum menyerahkan, baca ulang file: semua kolom terisi (kecuali yang kuning), tidak ada sisa isi contoh lama, format Tabel Hasil Eksplorasi dan 8 kolom LKPD benar.
+1. Sebelum menyerahkan, baca ulang file: semua kolom terisi (kecuali yang kuning dan kolom konteks yang memang kosong di Bagian 1), tidak ada sisa isi contoh lama, format Tabel Hasil Eksplorasi, Rubrik Penilaian, dan 8 kolom LKPD benar.
 2. Simpan sebagai ATP_RPP_[Mapel]_[Topik singkat].xlsx.
 3. Balas maksimal 5 baris: asumsi yang kamu buat dan sel kuning yang perlu saya isi.`;
 
@@ -350,84 +389,128 @@ E. PEMERIKSAAN & SERAH TERIMA
             <div className="space-y-5 max-w-4xl mx-auto">
               
               {/* Isian prompt: semua kolom kosong dan opsional */}
-              <div className="p-4 bg-white border-2 border-black rounded-2xl shadow-[3px_3px_0px_#000] space-y-3">
+              <div className="p-4 bg-white border-2 border-black rounded-2xl shadow-[3px_3px_0px_#000] space-y-5">
                 <div className="pb-2 border-b border-neutral-200">
                   <h4 className="font-display font-black text-sm text-neutral-900">Isian untuk prompt Claude ai</h4>
                   <p className="text-[11px] text-neutral-600">
                     Semua kolom opsional. Kolom yang dikosongkan tetap berupa [ ] di prompt dan bisa Anda isi langsung
-                    di chat Claude ai.
+                    di chat Claude ai. Semua isian ikut masuk ke template Excel, RPP, dan materi HTML.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <label htmlFor="pr-mapel" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Mata Pelajaran</label>
-                    <input id="pr-mapel" type="text" value={selectedMapel} onChange={(e) => setSelectedMapel(e.target.value)} className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
+                {/* Identitas pelajaran */}
+                <section className="space-y-2 text-xs" aria-label="Identitas pelajaran">
+                  <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Identitas Pelajaran</h5>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label htmlFor="pr-mapel" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Mata Pelajaran</label>
+                      <input id="pr-mapel" type="text" value={selectedMapel} onChange={(e) => setSelectedMapel(e.target.value)} className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
+                    </div>
+                    <div>
+                      <label htmlFor="pr-jurusan" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Jurusan / Konsentrasi (bila ada)</label>
+                      <input id="pr-jurusan" type="text" value={selectedJurusan} onChange={(e) => setSelectedJurusan(e.target.value)} className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
+                    </div>
                   </div>
-                  <div>
-                    <label htmlFor="pr-jurusan" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Jurusan / Konsentrasi (bila ada)</label>
-                    <input id="pr-jurusan" type="text" value={selectedJurusan} onChange={(e) => setSelectedJurusan(e.target.value)} className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <label htmlFor="pr-fase" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Fase</label>
-                    <input id="pr-fase" type="text" value={selectedFase} onChange={(e) => setSelectedFase(e.target.value)} className="w-full px-2 py-1.5 border border-black rounded-lg text-xs bg-white text-center font-bold" />
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                    <PilihTunggal id="pr-jenjang" label="Jenjang" value={jenjang} onChange={gantiJenjang} placeholder="Pilih jenjang" opsi={JENJANG_LIST.map((j) => ({ value: j.id, label: j.label }))} />
+                    <PilihTunggal id="pr-fase" label="Fase" value={selectedFase} onChange={gantiFase} placeholder="Pilih fase" opsi={faseUntukJenjang(jenjang).map((f) => ({ value: f, label: labelFase(f) }))} />
+                    <PilihTunggal id="pr-kelas" label="Kelas" value={selectedKelas} onChange={gantiKelas} placeholder="Pilih kelas" opsi={kelasUntukPilihan(jenjang, selectedFase).map((k) => ({ value: k, label: `Kelas ${k}` }))} />
+                    <PilihTunggal id="pr-semester" label="Semester" value={selectedSemester} onChange={setSelectedSemester} placeholder="Pilih semester" opsi={SEMESTER_OPSI.map((x) => ({ value: x, label: x }))} />
                   </div>
+
                   <div>
-                    <label htmlFor="pr-kelas" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Kelas</label>
-                    <input id="pr-kelas" type="text" value={selectedKelas} onChange={(e) => setSelectedKelas(e.target.value)} className="w-full px-2 py-1.5 border border-black rounded-lg text-xs bg-white text-center font-bold" />
+                    <label htmlFor="pr-topik" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Materi Pelajaran / Topik Pokok</label>
+                    <input id="pr-topik" type="text" value={topikMateri} onChange={(e) => setTopikMateri(e.target.value)} className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
                   </div>
+
                   <div>
-                    <label htmlFor="pr-semester" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Semester</label>
-                    <input id="pr-semester" type="text" value={selectedSemester} onChange={(e) => setSelectedSemester(e.target.value)} className="w-full px-2 py-1.5 border border-black rounded-lg text-xs bg-white text-center font-bold" />
+                    <label htmlFor="pr-cpatp" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">CP / ATP (opsional)</label>
+                    <textarea
+                      id="pr-cpatp"
+                      rows={4}
+                      placeholder="Kosongkan bila tidak ada: otomatis dicarikan AI"
+                      value={cpAtp}
+                      onChange={(e) => setCpAtp(e.target.value)}
+                      className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium"
+                    />
                   </div>
-                </div>
+                </section>
 
-                <div className="text-xs">
-                  <label htmlFor="pr-topik" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Materi Pelajaran / Topik Pokok</label>
-                  <input id="pr-topik" type="text" value={topikMateri} onChange={(e) => setTopikMateri(e.target.value)} className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
-                </div>
-
-                <div className="text-xs space-y-2">
-                  <Pilihan id="pr-pendekatan" label="Pendekatan Belajar" opsi={PENDEKATAN} value={pendekatanBelajar} onChange={setPendekatanBelajar} />
-                  <Pilihan id="pr-metode" label="Metode / Model Belajar" opsi={METODE} value={metodeBelajar} onChange={setMetodeBelajar} />
-                </div>
-
-                <div className="text-xs">
-                  <label htmlFor="pr-cpatp" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">CP / ATP (opsional)</label>
-                  <textarea
-                    id="pr-cpatp"
-                    rows={4}
-                    placeholder="Kosongkan bila tidak ada: otomatis dicarikan AI"
-                    value={cpAtp}
-                    onChange={(e) => setCpAtp(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium"
+                {/* Pendekatan dan metode */}
+                <section className="space-y-2 text-xs pt-3 border-t border-neutral-200" aria-label="Pendekatan dan metode belajar">
+                  <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Pendekatan dan Metode</h5>
+                  <PilihBanyak id="pr-pendekatan" label="Pendekatan Belajar" opsi={PENDEKATAN_OPSI} value={pendekatanBelajar} onChange={setPendekatanBelajar} />
+                  <PilihBanyak id="pr-metode" label="Metode / Model Belajar" opsi={METODE_OPSI} value={metodeBelajar} onChange={setMetodeBelajar} />
+                  <PilihBanyak
+                    id="pr-bahasa"
+                    label="Pendekatan Bahasa (untuk mapel bahasa)"
+                    opsi={PENDEKATAN_BAHASA_OPSI.map((o) => o.label)}
+                    value={pendekatanBahasa}
+                    onChange={setPendekatanBahasa}
+                    bantuan="Mis. Genre-Based Approach untuk teks Bahasa Inggris atau Bahasa Indonesia. Kosongkan bila mapel bukan bahasa."
                   />
-                </div>
+                </section>
 
-                <div className="text-xs pt-2 border-t border-neutral-200 space-y-2">
-                  <p className="font-bold text-neutral-700 text-[11px]">Jenis Soal Latihan (masuk ke RPP dan materi HTML)</p>
-                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jenis soal">
-                    {JENIS_SOAL.map((j) => {
-                      const aktif = jenisSoal.includes(j.id);
-                      return (
-                        <button key={j.id} type="button" aria-pressed={aktif} onClick={() => setJenisSoal(aktif ? jenisSoal.filter((x) => x !== j.id) : [...jenisSoal, j.id])} className={`px-2.5 py-1.5 rounded-full border border-black text-[11px] font-bold ${aktif ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-800'}`}>
-                          {j.label}
-                        </button>
-                      );
-                    })}
+                {/* Refleksi dan penilaian */}
+                <section className="space-y-2 text-xs pt-3 border-t border-neutral-200" aria-label="Refleksi dan rubrik penilaian">
+                  <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Refleksi dan Penilaian</h5>
+                  <PilihBanyak
+                    id="pr-refleksi"
+                    label="Bentuk Refleksi"
+                    opsi={REFLEKSI_OPSI.map((o) => o.label)}
+                    value={bentukRefleksi}
+                    onChange={setBentukRefleksi}
+                    bantuan="Masuk ke Kegiatan Penutup, bagian Refleksi RPP, dan slide Refleksi HTML. Kosong = Refleksi 3-2-1 dan Kaizen."
+                  />
+                  <PilihBanyak
+                    id="pr-rubrik"
+                    label="Rubrik Penilaian"
+                    opsi={RUBRIK_OPSI.map((o) => o.label)}
+                    value={rubrikPilihan}
+                    onChange={setRubrikPilihan}
+                    bantuan="AI menyusun tabel kriteria dan level tiap rubrik. Masuk ke Asesmen RPP dan slide Rubrik Penilaian HTML."
+                  />
+                </section>
+
+                {/* Konteks kelas dan sekolah */}
+                <section className="space-y-2 text-xs pt-3 border-t border-neutral-200" aria-label="Konteks kelas dan sekolah">
+                  <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Konteks Kelas dan Sekolah (opsional)</h5>
+                  <div>
+                    <label htmlFor="pr-deskripsi" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Deskripsi Singkat Pembelajaran yang Diinginkan</label>
+                    <textarea id="pr-deskripsi" rows={3} value={deskripsiBelajar} onChange={(e) => setDeskripsiBelajar(e.target.value)} placeholder="Mis. Santai tetapi terarah, banyak praktik berkelompok, murid berani berbicara di depan kelas, ada permainan kosakata." className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
                   </div>
+                  <div>
+                    <label htmlFor="pr-kondisi" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Kondisi Kelas</label>
+                    <textarea id="pr-kondisi" rows={3} value={kondisiKelas} onChange={(e) => setKondisiKelas(e.target.value)} placeholder="Mis. 32 murid, 6 murid belum lancar membaca, sebagian besar suka kerja kelompok, jam pelajaran siang sehingga mudah mengantuk." className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
+                  </div>
+                  <div>
+                    <label htmlFor="pr-sarpras" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Lingkungan Sekolah, Sarana, dan Prasarana</label>
+                    <textarea id="pr-sarpras" rows={3} value={saranaSekolah} onChange={(e) => setSaranaSekolah(e.target.value)} placeholder="Mis. Ada proyektor, Wi-Fi terbatas, tidak ada laboratorium bahasa, ada perpustakaan dan halaman luas, murid membawa HP bergantian." className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
+                  </div>
+                  <p className="text-[10px] text-neutral-500 leading-snug">Dipakai AI agar kegiatan, alat, dan penilaian cocok dengan kelas Anda. AI tidak akan mengarang kondisi atau fasilitas yang tidak Anda tulis.</p>
+                </section>
+
+                {/* Soal latihan */}
+                <section className="space-y-2 text-xs pt-3 border-t border-neutral-200" aria-label="Soal latihan">
+                  <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Soal Latihan (masuk ke RPP dan materi HTML)</h5>
+                  <PilihBanyak
+                    id="pr-jenis-soal"
+                    label="Jenis Soal Latihan"
+                    opsi={JENIS_SOAL.map((j) => j.label)}
+                    value={JENIS_SOAL.filter((j) => jenisSoal.includes(j.id)).map((j) => j.label)}
+                    onChange={(labels) => setJenisSoal(JENIS_SOAL.filter((j) => labels.includes(j.label)).map((j) => j.id))}
+                    bolehKetik={false}
+                  />
                   <div>
                     <label htmlFor="pr-jumlah" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Jumlah Soal</label>
-                    <input id="pr-jumlah" type="number" min={1} max={30} inputMode="numeric" value={jumlahSoal} onChange={(e) => setJumlahSoal(e.target.value)} className="w-28 px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
+                    <input id="pr-jumlah" type="number" min={1} max={30} inputMode="numeric" value={jumlahSoal} onChange={(e) => setJumlahSoal(e.target.value)} className="w-28 px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
                   </div>
                   <div>
                     <label htmlFor="pr-soal" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Soal / Latihan Soal (opsional)</label>
-                    <textarea id="pr-soal" rows={4} value={soalGuru} onChange={(e) => setSoalGuru(e.target.value)} placeholder="Tempel soal Anda, satu per baris. Kosongkan bila ingin dibuatkan AI." className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-medium" />
+                    <textarea id="pr-soal" rows={4} value={soalGuru} onChange={(e) => setSoalGuru(e.target.value)} placeholder="Tempel soal Anda, satu per baris. Kosongkan bila ingin dibuatkan AI." className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
                   </div>
-                </div>
+                </section>
               </div>
 
               {/* Prompt Card Box */}
@@ -649,6 +732,77 @@ E. PEMERIKSAAN & SERAH TERIMA
                 </div>
               </div>
 
+              {/* Skema 3: Kolom tambahan (jenis kegiatan, soal latihan, konteks, refleksi, rubrik) */}
+              <div className="bg-white border-2 border-black rounded-2xl p-4 shadow-[3px_3px_0px_#000] space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-neutral-200">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-sky-400 border border-black inline-block"></span>
+                    <h5 className="font-display font-black text-sm uppercase text-neutral-900">
+                      Format 3: Kolom Tambahan (33-40)
+                    </h5>
+                  </div>
+                  <span className="text-[10px] font-mono text-sky-900 font-bold bg-sky-100 px-2 py-0.5 rounded border border-sky-300">
+                    Semua opsional
+                  </span>
+                </div>
+
+                <div className="border border-black overflow-x-auto rounded-lg">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-sky-100 border-b border-black font-bold text-neutral-900">
+                        <th className="p-2 border-r border-black w-12 text-center">No</th>
+                        <th className="p-2 border-r border-black w-56 text-left">Nama Kolom Excel</th>
+                        <th className="p-2 text-left">Format Isi dan Tujuan di Dokumen</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-200 text-[11px]">
+                      <tr>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">33</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold">Jenis Kegiatan</td>
+                        <td className="p-2">Satu jenis per baris: <code>Diskusi kelompok: membahas data percobaan</code>. Tampil di slide HTML dan Lampiran 1 RPP.</td>
+                      </tr>
+                      <tr className="bg-neutral-50/50">
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">34</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold">Soal Latihan</td>
+                        <td className="p-2">Satu soal per baris sesuai jenis soal (pilihan ganda, kompleks, benar/salah, menjodohkan, isian, uraian). Tampil di slide HTML dan Lampiran 1 RPP.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">35</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Pendekatan Bahasa</td>
+                        <td className="p-2">Nama pendekatan dipisah titik koma, mis. <code>Genre-Based Approach (Teaching-Learning Cycle); Scaffolding</code>. Tampil di Praktik Pedagogik RPP dan slide Jenis Kegiatan.</td>
+                      </tr>
+                      <tr className="bg-neutral-50/50">
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">36</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Bentuk Refleksi</td>
+                        <td className="p-2">Satu bentuk per baris: <code>Nama: cara pelaksanaan</code>. Tampil di Kegiatan Penutup, bagian Refleksi RPP, dan slide Refleksi. Bila tidak memuat 3-2-1, blok 3-2-1 bawaan tidak dicetak.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">37</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Rubrik Penilaian</td>
+                        <td className="p-2">
+                          Satu rubrik per baris: <code>Nama Rubrik :: Aspek | Level 4 | Level 3 | Level 2 | Level 1 ; Aspek 2 | ...</code><br />
+                          Baris pertama tabel boleh judul level (<code>Aspek | Mahir | Cakap | Berkembang</code>). Tampil sebagai tabel di Asesmen RPP dan slide Rubrik Penilaian.
+                        </td>
+                      </tr>
+                      <tr className="bg-neutral-50/50">
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">38</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Deskripsi Pembelajaran</td>
+                        <td className="p-2">Gambaran pembelajaran yang diinginkan guru. Tampil di Identifikasi RPP dan slide Gambaran Pembelajaran.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">39</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Kondisi Kelas</td>
+                        <td className="p-2">Jumlah murid, kemampuan, kebiasaan belajar. Tampil di Identifikasi Kesiapan Murid RPP dan dibawa ke prompt materi HTML.</td>
+                      </tr>
+                      <tr className="bg-neutral-50/50">
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">40</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Sarana Prasarana &amp; Lingkungan</td>
+                        <td className="p-2">Fasilitas dan lingkungan sekolah. Tampil di Lingkungan Belajar RPP dan dibawa ke prompt materi HTML agar aktivitas sesuai sarana.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 

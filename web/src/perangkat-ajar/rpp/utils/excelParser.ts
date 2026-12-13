@@ -66,9 +66,15 @@ export const RPP_TEMPLATE_HEADERS: string[] = [
   'Apersepsi dan Pemantik',
   'Materi Lampiran',
   ...LKPD_KOLOM.map((k) => k.header),
+  'Pendekatan Bahasa',
+  'Bentuk Refleksi',
+  'Rubrik Penilaian',
+  'Deskripsi Pembelajaran',
+  'Kondisi Kelas',
+  'Sarana Prasarana & Lingkungan',
 ];
 
-export const RPP_TEMPLATE_WIDTHS: number[] = [8, 28, 45, 45, 35, 35, 16, 8, 8, 12, 28, 35, 35, 30, 30, 32, 30, 28, 45, 45, 45, 40, 32, 35, 35, 35, 45, 32, 40, 32, 40, 45, 50, 70, 50, 70, 35, 45, 45, 35, 50, 60, 60, 40];
+export const RPP_TEMPLATE_WIDTHS: number[] = [8, 28, 45, 45, 35, 35, 16, 8, 8, 12, 28, 35, 35, 30, 30, 32, 30, 28, 45, 45, 45, 40, 32, 35, 35, 35, 45, 32, 40, 32, 40, 45, 50, 70, 50, 70, 35, 45, 45, 35, 50, 60, 60, 40, 32, 40, 60, 45, 40, 45];
 
 /**
  * Mengurai isi lembar kerja (array of arrays) menjadi baris CP/ATP/RPP.
@@ -196,6 +202,14 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
         // Kolom LKPD dicek paling dulu: "LKPD Tujuan" juga mengandung "tujuan", dst.
         const kolomLkpd = LKPD_KOLOM.find((l) => normalizeKey(l.header) === key);
         if (kolomLkpd) colMap[`lkpd_${kolomLkpd.bagian}`] = idx;
+        // Kolom baru dicek paling awal: "Kondisi Kelas" mengandung "kelas" dan "Sarana Prasarana & Lingkungan"
+        // mengandung "lingkungan", sehingga akan tertimpa kolom lama bila dicek belakangan.
+        else if (key.includes('pendekatanbahasa') || key.includes('pendekatanlinguistik')) colMap['pendekatanBahasa'] = idx;
+        else if (key.includes('bentukrefleksi') || key.includes('jenisrefleksi') || key === 'refleksi') colMap['bentukRefleksi'] = idx;
+        else if (key.includes('rubrikpenilaian') || key.includes('jenisrubrik') || key === 'rubrik') colMap['rubrikPenilaian'] = idx;
+        else if (key.includes('deskripsipembelajaran') || key.includes('gambaranpembelajaran')) colMap['deskripsiPembelajaran'] = idx;
+        else if (key.includes('kondisikelas')) colMap['kondisiKelas'] = idx;
+        else if (key.includes('saranaprasarana') || key.includes('sarpras')) colMap['saranaPrasarana'] = idx;
         else if (key.includes('jeniskegiatan') || key.includes('bentukkegiatan')) colMap['jenisKegiatan'] = idx;
         else if (key.includes('soallatihan') || key.includes('latihansoal') || key.includes('bsoal')) colMap['soalLatihan'] = idx;
         else if (key.includes('isilkpd') || key.includes('lkpdisi') || key.includes('lembarkerja') || key === 'lkpd') colMap['lkpdIsi'] = idx;
@@ -312,6 +326,12 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
       teksSel('lkpdIsi')
     );
     const embedRubrikVal = colMap['embedRubrik'] !== undefined ? String(row[colMap['embedRubrik']] || '').trim() : '';
+    const pendekatanBahasaVal = colMap['pendekatanBahasa'] !== undefined ? String(row[colMap['pendekatanBahasa']] || '').trim() : '';
+    const bentukRefleksiVal = colMap['bentukRefleksi'] !== undefined ? String(row[colMap['bentukRefleksi']] || '').trim() : '';
+    const rubrikPenilaianVal = colMap['rubrikPenilaian'] !== undefined ? String(row[colMap['rubrikPenilaian']] || '').trim() : '';
+    const deskripsiPembelajaranVal = colMap['deskripsiPembelajaran'] !== undefined ? String(row[colMap['deskripsiPembelajaran']] || '').trim() : '';
+    const kondisiKelasVal = colMap['kondisiKelas'] !== undefined ? String(row[colMap['kondisiKelas']] || '').trim() : '';
+    const saranaPrasaranaVal = colMap['saranaPrasarana'] !== undefined ? String(row[colMap['saranaPrasarana']] || '').trim() : '';
 
     // Skip purely blank or explanatory rows
     if (!elemenVal && !cpVal && !materiVal && !tpVal) continue;
@@ -385,6 +405,12 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
         apersepsiPemantik: apersepsiVal,
         materiLampiran: materiLampiranVal,
         lkpdIsi: lkpdIsiVal,
+        pendekatanBahasa: pendekatanBahasaVal,
+        bentukRefleksi: bentukRefleksiVal,
+        rubrikPenilaian: rubrikPenilaianVal,
+        deskripsiPembelajaran: deskripsiPembelajaranVal,
+        kondisiKelas: kondisiKelasVal,
+        saranaPrasarana: saranaPrasaranaVal,
       });
     }
   }
@@ -494,6 +520,12 @@ const PETUNJUK_KOLOM: [string, string, string][] = [
   ['LKPD Tabel Pengamatan', 'Opsional', 'Format: \"Judul :: Kolom1 | Kolom2 :: sel | sel ; sel | sel\". Sel kosong diisi murid.'],
   ['LKPD Tugas', 'Disarankan', 'Satu per baris: \"Soal => pedoman jawaban\". Pedoman hanya untuk guru, tidak dicetak.'],
   ['LKPD Refleksi', 'Opsional', 'Pertanyaan refleksi, satu per baris.'],
+  ['Pendekatan Bahasa', 'Opsional', 'Pendekatan pembelajaran bahasa, mis. Genre-Based Approach, CLT, TBLT. Pisahkan dengan titik koma. Tampil di Praktik Pedagogik RPP dan slide HTML.'],
+  ['Bentuk Refleksi', 'Opsional', 'Satu bentuk per baris, format "Nama: cara pelaksanaan", mis. "Exit Ticket: satu kalimat tentang hal terpenting". Tampil di Kegiatan Penutup dan bagian Refleksi RPP, serta slide Refleksi HTML.'],
+  ['Rubrik Penilaian', 'Opsional', 'Satu rubrik per baris. Format: "Nama Rubrik :: Aspek | Level 4 | Level 3 | Level 2 | Level 1 ; Aspek berikutnya | ...". Baris pertama tabel boleh berupa judul level ("Aspek | Mahir | Cakap | Berkembang"). Tanpa "::" hanya nama rubrik. Tampil di Asesmen dan Lampiran 3 RPP, serta slide Asesmen HTML.'],
+  ['Deskripsi Pembelajaran', 'Opsional', 'Gambaran pembelajaran yang diinginkan guru. Tampil di Identifikasi RPP dan slide pembuka HTML.'],
+  ['Kondisi Kelas', 'Opsional', 'Jumlah murid, rentang kemampuan, dan kebiasaan belajar. Tampil di Identifikasi Kesiapan Murid RPP dan menjadi bahan penyesuaian kegiatan di HTML.'],
+  ['Sarana Prasarana & Lingkungan', 'Opsional', 'Sarana, prasarana, dan lingkungan sekolah yang benar-benar tersedia. Tampil di Lingkungan Belajar RPP.'],
 ];
 
 /** Satu baris contoh terisi lengkap (netral untuk semua jenjang). Hanya tampil di lembar "Contoh". */
@@ -535,6 +567,12 @@ const CONTOH_BARIS: any[] = [
   '1. Apersepsi: Murid mengingat saat melihat jemuran cepat kering di bawah matahari.\n2. Pemantik: Ke mana perginya air genangan setelah hujan berhenti?\n3. Pemantik: Dari mana air hujan berasal?',
   '1. Penguapan: air berubah menjadi uap karena panas matahari.\n2. Pengembunan: uap air mendingin dan menjadi titik-titik air di awan.\n3. Hujan: titik air yang berat jatuh ke bumi sebagai hujan.\n4. Siklus: ketiga tahap berulang terus-menerus sehingga air tidak habis.',
   ...lkpdKeKolom(parseLkpd(CONTOH_LKPD)),
+  'Pendekatan Literasi; Scaffolding',
+  'Refleksi 3-2-1: murid menulis 3 hal yang dipelajari, 2 hal menarik, dan 1 hal yang ingin diperbaiki\nExit Ticket: satu kalimat tentang hal terpenting hari ini sebelum murid keluar kelas',
+  'Rubrik Presentasi Model :: Aspek | Sangat Baik (4) | Baik (3) | Cukup (2) | Perlu Bimbingan (1) ; Ketepatan isi | Semua tahap siklus air benar | Sebagian besar tahap benar | Sebagian kecil tahap benar | Belum ada tahap yang benar ; Kejelasan penyampaian | Runtut dan percaya diri | Runtut | Kadang terputus | Belum runtut',
+  'Pembelajaran berbasis percobaan sederhana yang menyenangkan; murid banyak bergerak, berdiskusi, dan mengamati langsung.',
+  '28 murid dengan kemampuan beragam; 5 murid perlu pendampingan membaca; murid lebih aktif bila ada kegiatan praktik.',
+  'Ruang kelas dengan proyektor, halaman sekolah yang bertaman, tidak ada laboratorium, sinyal internet terbatas.',
 ];
 
 /** Baris keterangan (jenjang, mapel, kelas, fase, semester) di atas header, dibaca kembali saat diunggah. */
@@ -717,6 +755,12 @@ function bangunBarisData(
       butirToExcelCell(parseButir(rpp.apersepsiPemantik)),
       butirToExcelCell(parseButir(rpp.materiLampiran)),
       ...lkpdKeKolom(parseLkpd(rpp.lkpdIsi)),
+      rpp.pendekatanBahasa || '',
+      rpp.bentukRefleksi || '',
+      rpp.rubrikPenilaian || '',
+      rpp.deskripsiPembelajaran || '',
+      rpp.kondisiKelas || '',
+      rpp.saranaPrasarana || '',
     ];
   });
 }

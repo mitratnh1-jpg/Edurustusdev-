@@ -10,6 +10,7 @@ import type { PromptFormData } from '../materi/types';
 import { BLANK_FORM_DATA } from '../materi/data/presets';
 import { barisSoal } from '../materi/utils/soalLatihan';
 import { apersepsiUnit, materiUnit } from '../materi/utils/materiHtml';
+import { parseRefleksi, parseRubrik, pecahDaftar } from '../materi/utils/rubrikRefleksi';
 import type {
   AlurTujuanPembelajaranItem,
   ExcelRppRawRow,
@@ -203,10 +204,33 @@ export function buildPrefill(
     soal.length > 0 &&
       `Soal latihan (dari Excel, WAJIB dimasukkan persis apa adanya sebagai latihan interaktif dengan umpan balik benar/salah; format "Soal | A. .. | B. .. | Kunci: X" = pilihan ganda, "Soal => pedoman" = uraian):\n${soal.join('\n')}`,
   ]);
-  if (catatan) prefill.catatanKhusus = catatan;
+
+  // Masukan guru dari Generator Prompt: gambaran pembelajaran, kondisi kelas, sarpras, refleksi, rubrik
+  const rf = modul.rppFormat;
+  const deskripsi = clean(rf?.deskripsiPembelajaran || rppRow?.deskripsiPembelajaran);
+  const kondisi = clean(rf?.kondisiKelas || rppRow?.kondisiKelas);
+  const sarpras = clean(rf?.saranaPrasarana || rppRow?.saranaPrasarana);
+  const refleksi = parseRefleksi(rf?.bentukRefleksi || rppRow?.bentukRefleksi);
+  const rubrik = parseRubrik(rf?.rubrikPenilaian || rppRow?.rubrikPenilaian);
+  const catatanGuru = joinLines([
+    deskripsi && `Gambaran pembelajaran yang diinginkan guru (ikuti suasana dan gaya ini): ${deskripsi}`,
+    sarpras && `Sarana, prasarana, dan lingkungan sekolah yang tersedia (jangan merancang aktivitas yang butuh sarana di luar ini): ${sarpras}`,
+    refleksi.length > 0 &&
+      `Bentuk refleksi pilihan guru (gunakan sebagai gaya pertanyaan refleksi atau umpan balik di akhir pembelajaran; jangan menambah bagian slide di luar struktur yang sudah ditetapkan):\n${refleksi.map((x) => `- ${x.cara ? `${x.nama}: ${x.cara}` : x.nama}`).join('\n')}`,
+    rubrik.length > 0 &&
+      `Rubrik penilaian pilihan guru (jadikan acuan aspek umpan balik pada kuis dan latihan; aspek dan level mengikuti rubrik ini):\n${rubrik.map((x) => `- ${x.nama}${x.baris.length ? ` (aspek: ${x.baris.map((b) => b.aspek).join(', ')})` : ''}`).join('\n')}`,
+  ]);
+  const catatanAkhir = joinLines([catatan, catatanGuru]);
+  if (catatanAkhir) prefill.catatanKhusus = catatanAkhir;
+  if (kondisi) prefill.karakterSiswaKendala = kondisi;
 
   const metode = clean(rppRow?.metodePembelajaran);
-  if (metode) prefill.pendekatan = `${metode} dipadukan dengan Deep Learning (Mindful, Meaningful, Joyful)`;
+  const pendekatanBahasa = pecahDaftar(rf?.pendekatanBahasa || rppRow?.pendekatanBahasa);
+  const pendekatan = [
+    metode && `${metode} dipadukan dengan Deep Learning (Mindful, Meaningful, Joyful)`,
+    pendekatanBahasa.length > 0 && `Pendekatan bahasa: ${pendekatanBahasa.join('; ')}`,
+  ].filter((x): x is string => !!x);
+  if (pendekatan.length > 0) prefill.pendekatan = pendekatan.join('. ');
 
   if (isSmk(identity) && identity.kategoriMapel !== 'umum') {
     const bidang = meaningful(identity.konsentrasiKeahlian) || meaningful(identity.programKeahlian);

@@ -53,6 +53,12 @@ export interface ExcelRppRawRow {
   embedRubrik?: string; // Kode embed rubrik penilaian
   jenisKegiatan?: string; // Jenis kegiatan belajar, satu per baris (mis. Diskusi kelompok: ...)
   soalLatihan?: string; // Soal latihan, satu per baris: pilihan ganda "Soal | A. .. | B. .. | Kunci: B" atau uraian "Soal => pedoman"
+  pendekatanBahasa?: string; // Pendekatan pembelajaran bahasa (mis. Genre-Based Approach, CLT, TBLT), dipisah koma
+  bentukRefleksi?: string; // Bentuk refleksi murid dan guru, satu per baris: "Nama: cara pelaksanaan"
+  rubrikPenilaian?: string; // Rubrik penilaian, satu rubrik per baris: "Nama :: Aspek | Skor 4 | Skor 3 | Skor 2 | Skor 1 ; Aspek ..."
+  deskripsiPembelajaran?: string; // Gambaran pembelajaran yang diinginkan guru
+  kondisiKelas?: string; // Kondisi kelas: jumlah murid, kemampuan, kebiasaan belajar
+  saranaPrasarana?: string; // Lingkungan sekolah, sarana dan prasarana yang tersedia
   apersepsiPemantik?: string; // Apersepsi dan pertanyaan pemantik, satu butir per baris. Tampil di Kegiatan Awal RPP dan slide HTML materi
   materiLampiran?: string; // Materi ajar ringkas, satu butir per baris ("Judul: uraian"). Tampil di Lampiran 1 RPP dan slide HTML materi
   lkpdIsi?: string; // Isi LKPD (Judul, Tujuan, Petunjuk, Alat dan Bahan, Langkah Kerja, Tabel Pengamatan, Tugas, Refleksi). Dicetak di Lampiran 2 RPP; lihat materi/utils/lkpd.ts
@@ -345,6 +351,13 @@ export interface ModulAjarData {
     /** Jenis kegiatan dan soal latihan dari kolom Excel (teks mentah; lihat materi/utils/soalLatihan.ts). */
     jenisKegiatan?: string;
     soalLatihan?: string;
+    /** Masukan guru dari kolom Excel (teks mentah; lihat materi/utils/rubrikRefleksi.ts). */
+    pendekatanBahasa?: string;
+    bentukRefleksi?: string;
+    rubrikPenilaian?: string;
+    deskripsiPembelajaran?: string;
+    kondisiKelas?: string;
+    saranaPrasarana?: string;
     /** Apersepsi dan pertanyaan pemantik (teks mentah, satu butir per baris; lihat materi/utils/apersepsiMateri.ts). */
     apersepsiPemantik?: string;
     /** Materi lampiran (teks mentah, satu butir per baris). Dicetak di Lampiran 1 dan jadi slide Materi di HTML. */
