@@ -26,7 +26,7 @@ rubric:['Penilaian diri',1,[['q','Judul','in'],['items','Kriteria, satu per bari
 var GR=[['Materi',['heading','text','image','media']],['Soal interaktif',['mc','multi','short','essay','blank','match','order','sort']],['Praktik dan refleksi',['table','checklist','photo','draw','timer','reflect','rubric']]];
 var LV=['SD','SMP','SMA','SMK','Umum'];
 function B(t,p){var b={id:W.uid('b'),type:t};Object.keys(T[t][3]).forEach(function(k){b[k]=T[t][3][k]});if(T[t][1])b.req=false;for(var k in p||{})b[k]=p[k];return b}
-function newWs(o){return Object.assign({schemaVersion:1,id:W.uid('ws-'),title:'Lembar kerja baru',level:'Umum',kelas:'',fase:'',subject:'',cp:'',desc:'',idMode:'nama',version:1,updated:Date.now(),delivery:{group:'',wa:'',email:'',endpoint:''},link:'',blocks:[]},o||{})}
+function newWs(o){return Object.assign({schemaVersion:1,id:W.uid('ws-'),title:'Lembar kerja baru',level:'Umum',kelas:'',fase:'',subject:'',cp:'',school:'',desc:'',idMode:'nama',version:1,updated:Date.now(),delivery:{group:'',wa:'',email:'',endpoint:''},link:'',blocks:[]},o||{})}
 var TPL=[
 {n:'Lembar kosong',l:'Umum',d:'Mulai dari nol dan susun blok sendiri.',mk:function(){return newWs()}},
 {n:'Mengenal Ekosistem di Sekitar Kita',l:'SD',d:'Memasangkan, mengelompokkan, dan refleksi sederhana.',mk:function(){return newWs({title:'Mengenal Ekosistem di Sekitar Kita',level:'SD',subject:'IPAS',idMode:'panggilan',desc:'Kerjakan satu per satu. Baca dengan tenang.',blocks:[B('heading',{text:'Ayo mengamati ekosistem'}),B('match',{q:'Pasangkan makhluk hidup dengan tempat tinggalnya.',pairs:['Ikan = Sungai','Burung = Pohon','Katak = Sawah','Unta = Gurun']}),B('mc',{q:'Manakah yang termasuk komponen abiotik?',opts:['*Air','Kupu-kupu','Pohon','Belalang']}),B('multi',{q:'Pilih semua komponen biotik.',opts:['*Rumput','*Kelinci','Batu','Air']}),B('reflect',{q:'Bagian mana yang paling kamu suka? Mengapa?'})]})}},
@@ -46,7 +46,7 @@ function redo(){if(!S.fut.length)return;S.hist.push(JSON.stringify(S.ws));S.ws=J
 function announce(t){var a=$('#live');a.textContent='';setTimeout(function(){a.textContent=t},30)}
 /* Impor dengan sanitasi berlapis */
 function cleanBlock(x){var sp=x&&T[x.type];if(!sp)return null;var b={id:/^[\w-]{1,40}$/.test(x.id||'')?x.id:W.uid('b'),type:x.type};sp[2].forEach(function(f){var v=x[f[0]];if(f[2]==='bool')b[f[0]]=!!v;else if(f[2]==='lines')b[f[0]]=lines(v).slice(0,200).map(function(s){return s.slice(0,500)});else{v=String(v==null?'':v).slice(0,f[0]==='src'?3e6:5000);if(f[0]==='src'&&!(x.type==='media'?W.okMedia(v):W.okSrc(v)))v='';b[f[0]]=v}});if(sp[1])b.req=!!x.req;return b}
-function cleanWs(x){if(!x||x.schemaVersion!==1||!Array.isArray(x.blocks))return null;var d=x.delivery||{},w=newWs({id:/^[\w-]{1,40}$/.test(x.id||'')?x.id:W.uid('ws-'),title:String(x.title||'Lembar kerja').slice(0,120),level:LV.indexOf(x.level)>=0?x.level:'Umum',kelas:String(x.kelas||'').slice(0,20),fase:/^[A-F]$/.test(x.fase||'')?x.fase:'',subject:String(x.subject||'').slice(0,80),cp:String(x.cp||'').slice(0,2000),desc:String(x.desc||'').slice(0,1000),idMode:['nama','panggilan','kode'].indexOf(x.idMode)>=0?x.idMode:'nama',version:Math.max(1,x.version|0||1),pub:typeof x.pub==='string'?x.pub.slice(0,20):undefined,delivery:{group:String(d.group||'').slice(0,200),wa:String(d.wa||'').slice(0,20),email:String(d.email||'').slice(0,120),endpoint:W.endpoint(d.endpoint)},link:/^https:\/\//.test(x.link||'')?String(x.link).slice(0,300):''});w.blocks=x.blocks.slice(0,300).map(cleanBlock).filter(Boolean);return w}
+function cleanWs(x){if(!x||x.schemaVersion!==1||!Array.isArray(x.blocks))return null;var d=x.delivery||{},w=newWs({id:/^[\w-]{1,40}$/.test(x.id||'')?x.id:W.uid('ws-'),title:String(x.title||'Lembar kerja').slice(0,120),level:LV.indexOf(x.level)>=0?x.level:'Umum',kelas:String(x.kelas||'').slice(0,20),fase:/^[A-F]$/.test(x.fase||'')?x.fase:'',subject:String(x.subject||'').slice(0,80),cp:String(x.cp||'').slice(0,2000),school:String(x.school||'').slice(0,120),desc:String(x.desc||'').slice(0,1000),idMode:['nama','panggilan','kode'].indexOf(x.idMode)>=0?x.idMode:'nama',version:Math.max(1,x.version|0||1),pub:typeof x.pub==='string'?x.pub.slice(0,20):undefined,delivery:{group:String(d.group||'').slice(0,200),wa:String(d.wa||'').slice(0,20),email:String(d.email||'').slice(0,120),endpoint:W.endpoint(d.endpoint)},link:/^https:\/\//.test(x.link||'')?String(x.link).slice(0,300):''});w.blocks=x.blocks.slice(0,300).map(cleanBlock).filter(Boolean);return w}
 /* Pembangun kolom formulir */
 function fld(o,f,idp){var k=f[0],id=idp+k,c,w;
 if(f[2]==='bool'){c=h('input',{type:'checkbox',id:id});c.checked=!!o[k];c.onchange=function(){o[k]=c.checked;mark()};return h('label',{class:'we-chk',for:id},c,f[1])}
@@ -75,8 +75,10 @@ return c}
 /* Tab */
 function empty(){return h('div',{class:'we-card'},h('h2',{},'Belum ada lembar yang dibuka'),h('p',{},'Buka atau buat lembar kerja dahulu.'),h('button',{type:'button',class:'we-btn we-y',onclick:function(){go('home')}},'Ke daftar lembar'))}
 function open(id){var w=S.list.find(function(x){return x.id===id});if(!w)return;S.ws=w;S.hist=[];S.fut=[];S.base=JSON.stringify(w);try{localStorage.setItem('wsr:last',id)}catch(e){}go('edit')}
-function create(w){S.ws=w;S.list.push(w);S.hist=[];S.fut=[];S.base=JSON.stringify(w);save().then(function(){go('edit');announce('Lembar dibuat')})}
-function home(){var m=h('div');
+function create(w){w.school=w.school||localStorage.getItem('edu.school')||'';S.ws=w;S.list.push(w);S.hist=[];S.fut=[];S.base=JSON.stringify(w);save().then(function(){go('edit');announce('Lembar dibuat')})}
+function home(){var m=h('div'),md=localStorage.getItem('edu.ws.mode');
+if(!md)return ALUR.chooser(function(x){localStorage.setItem('edu.ws.mode',x);render()});
+m.append(h('p',{},'Jenis implementasi: ',h('b',{},md==='connected'?'Connected':'Basic'),' ',h('button',{type:'button',class:'we-btn we-sm',onclick:function(){localStorage.removeItem('edu.ws.mode');render()}},'Ganti jenis')));
 m.append(h('section',{class:'ws-hero'},h('h1',{},'Worksheet Studio'),h('p',{},'Dari lembar kerja menjadi pengalaman belajar yang interaktif.'),h('p',{},'Gratis, tanpa akun. Data tetap di perangkat Anda.')),startCard(),
 h('ol',{class:'ws-steps'},h('li',{},h('b',{},'1. Susun'),h('br'),'Unggah Excel atau hasil AI, pilih template, atau mulai dari kosong.'),h('li',{},h('b',{},'2. Bagikan'),h('br'),'Unduh berkas HTML, kirim lewat WhatsApp atau email.'),h('li',{},h('b',{},'3. Terima hasil'),h('br'),'Murid mengirim ke grup WhatsApp atau satu inbox.')));
 m.append(h('h2',{},'Atau pilih template'),h('p',{class:'we-help'},'Ketuk judul untuk melihat isinya.'));var g=h('div',{class:'ws-grid ws-tpls'});
@@ -96,6 +98,7 @@ h('div',{class:'we-fld'},h('label',{for:'imp'},'Impor lembar atau pulihkan cadan
 function edit(){var ws=S.ws,wrap=h('div',{class:'ws-edit'}),cv=h('div'),pal=h('aside',{class:'ws-pal','aria-label':'Tambah blok'});
 var meta=h('details',{class:'we-card ws-det',open:true},h('summary',{},'Informasi lembar'));
 ws.kelas=ws.kelas||'';ws.fase=ws.fase||'';ws.cp=ws.cp||'';
+meta.append(fld(ws,['school','Sekolah (satuan pendidikan)','in'],'m-'));
 var kf=fld(ws,['kelas','Kelas (contoh: 7 atau X)','in'],'m-'),fsl=sel(ws,'fase','m-fase','Fase',[['','Belum dipilih'],['A','Fase A (kelas 1-2)'],['B','Fase B (kelas 3-4)'],['C','Fase C (kelas 5-6)'],['D','Fase D (kelas 7-9)'],['E','Fase E (kelas 10)'],['F','Fase F (kelas 11-12)']]);
 kf.querySelector('input').addEventListener('input',function(e){var f=WSX.faseOf(e.target.value);if(f&&ws.fase!==f){ws.fase=f;fsl.querySelector('select').value=f}});
 meta.append(fld(ws,['title','Judul lembar','in'],'m-'),sel(ws,'level','m-lv','Jenjang',LV.map(function(x){return[x,x]})),kf,fsl,fld(ws,['subject','Mata pelajaran atau kompetensi keahlian','in'],'m-'),fld(ws,['cp','Capaian Pembelajaran (CP)','ta','Ditampilkan pada kepala lembar cetak.'],'m-'),fld(ws,['desc','Petunjuk umum untuk murid','ta'],'m-'),sel(ws,'idMode','m-id','Identitas murid',[['nama','Nama lengkap'],['panggilan','Nama panggilan (disarankan untuk SD)'],['kode','Kode peserta']]));
@@ -118,7 +121,8 @@ m.append(h('h1',{},'Kirim dan bagikan'),h('div',{class:'we-card'},h('h2',{},'Tuj
 row('group','Tautan grup WhatsApp kelas','https://chat.whatsapp.com/…',W.group,'Tautan grup valid.','Format salah. Contoh: https://chat.whatsapp.com/AbCdEf1234','Murid memilih grup ini saat WhatsApp terbuka. Anggota grup dapat membaca nilai.'),
 row('wa','Nomor WhatsApp guru','628123456789',W.phone,'Nomor valid.','Format salah. Contoh: 628123456789','Pesan langsung ke Anda.'),
 row('email','Email penerima (satu inbox)','guru@sekolah.sch.id',W.email,'Email valid.','Format email salah.','Semua laporan masuk ke alamat ini. Murid melampirkan berkas JSON bila ada foto.'),
-row('endpoint','Google Spreadsheet guru (opsional)','https://script.google.com/macros/s/…/exec',W.endpoint,'Alamat valid.','Format salah. Tempel URL aplikasi web dari Apps Script.','Pasang berkas Code.gs di Spreadsheet Anda (petunjuk ada di bagian atas berkas itu). Nilai dan jawaban murid masuk otomatis sebagai baris.')));
+localStorage.getItem('edu.ws.mode')!=='connected'?'':row('endpoint','Google Spreadsheet guru (opsional)','https://script.google.com/macros/s/…/exec',W.endpoint,'Alamat valid.','Format salah. Tempel URL aplikasi web dari Apps Script.','Pasang berkas Code.gs di Spreadsheet Anda (petunjuk ada di bagian atas berkas itu). Nilai dan jawaban murid masuk otomatis sebagai baris.')));
+if(localStorage.getItem('edu.ws.mode')==='connected')m.append(ALUR.gs('Code.gs'));
 var files=h('div',{class:'we-card'},h('h2',{},'Bagikan lembar ke murid'),h('p',{class:'we-help'},'Berkas HTML mandiri bisa dibuka tanpa akun dan tanpa internet.'),h('div',{role:'status',id:'pk'}));
 function fn(){return W.slug(ws.title)+'-v'+ws.version}
 function mk(){var p=prep();return pack(ws).then(function(html){$('#pk').textContent=(p.length?p.join(' ')+' ':'')+'Siap: versi '+ws.version+'.';return html},function(e){$('#pk').textContent='Gagal memuat berkas mesin (engine.js, engine.css). Periksa koneksi, lalu coba lagi.';throw e})}
@@ -164,7 +168,10 @@ c.append(h('h2',{id:'st-h'},'Mulai dari Excel atau AI'),h('p',{class:'we-help'},
 h('ol',{class:'ws-flow'},
 h('li',{},h('b',{},'1. Unduh template Excel'),h('p',{class:'we-help'},'Isi sendiri, atau lampirkan ke asisten AI bersama prompt dari pembuat prompt di bawah.'),h('button',{type:'button',class:'we-btn we-dk',onclick:function(){WSX.downloadTemplate()}},'Unduh template Excel'),pd),
 h('li',{},h('b',{},'2. Unggah hasilnya'),h('p',{class:'we-help'},'Berkas Excel (.xlsx), CSV, atau Markdown (.md, .txt). Teks hasil AI juga bisa ditempel.'),h('div',{class:'we-fld'},h('label',{for:'st-f'},'Pilih berkas'),fi),h('div',{class:'we-fld'},h('label',{for:'st-p'},'Atau tempel teks Markdown'),pa),
-h('button',{type:'button',class:'we-btn we-dk',onclick:function(){var t=pa.value.trim();if(!t){bad('Tempel teks hasil AI dahulu, atau pilih berkas.');pa.focus();return}try{show(WSX.parseText(t))}catch(e){bad(e.message)}}},'Baca teks'),rs)));return c}
+h('button',{type:'button',class:'we-btn we-dk',onclick:function(){var t=pa.value.trim();if(!t){bad('Tempel teks hasil AI dahulu, atau pilih berkas.');pa.focus();return}try{show(WSX.parseText(t))}catch(e){bad(e.message)}}},'Baca teks'),rs)));
+var sc=h('input',{class:'we-in',id:'st-sc',maxlength:120,value:localStorage.getItem('edu.school')||'',oninput:function(){localStorage.setItem('edu.school',sc.value)}});
+cp_.parentNode.hidden=true;cp_.parentNode.before(h('div',{class:'we-fld'},h('label',{for:'st-sc'},'Sekolah (satuan pendidikan)'),sc),ALUR.cpList(cp_.value,function(v){cp_.value=v;cp_.dispatchEvent(new Event('input'))}));
+return c}
 function rekap(){var m=h('div'),list=h('div'),sm=h('p',{class:'we-help',role:'status'});
 function sv(){store.set('rekap',S.rek)}
 function draw(){list.textContent='';var r=S.rek,sc=r.filter(function(x){return x.rep.result.score!=null});sm.textContent=r.length?r.length+' laporan'+(sc.length?' · rata-rata nilai otomatis '+Math.round(sc.reduce(function(a,x){return a+x.rep.result.score},0)/sc.length):''):'';

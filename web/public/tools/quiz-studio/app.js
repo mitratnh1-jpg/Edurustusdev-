@@ -134,7 +134,7 @@
   }
   function manualTab() {
     var m = qz.quiz, dur = { get v() { return Math.round(m.duration_seconds / 60); } }, durI = h('input', { type: 'number', min: 0, max: 240 }); durI.value = dur.v; durI.addEventListener('input', function () { m.duration_seconds = Math.min(240, Math.max(0, Number(durI.value) || 0)) * 60; persist(); });
-    return [h('div', { class: 'acts' }, field('Judul kuis', inp(m, 'title', { max: 120 })), field('Mata pelajaran', inp(m, 'subject', { max: 80 })), field('Kelas', inp(m, 'class_label', { max: 60 }))),
+    return [
       h('div', { class: 'acts' }, field('Durasi (menit, 0 = tanpa batas)', durI), field('Batas percobaan (0 = tidak dibatasi)', inp(m, 'attempt_limit', { type: 'number', num: true, min: 0, maxv: 99 }))),
       h('div', { class: 'acts' }, chk(m, 'shuffle', 'Acak urutan soal'), chk(m, 'show_explanation', 'Tampilkan pembahasan setelah dikumpulkan')),
       formPicker(), qz.questions.length ? null : addBar(),
@@ -263,7 +263,7 @@
   var MODE_NAME = { basic: 'Basic', connected: 'Connected', pro: 'Pro Cloud' };
   function modeKey() { return 'edu.quizstudio.v2.modepick.' + qz.quiz.id; }
   function needPick() { return !qz.questions.length && !K.load(modeKey(), false); }
-  function chooseMode(id) { qz.quiz.collect.mode = id; K.save(modeKey(), true); picking = false; tab = 'manual'; flush(); drawAll(); window.scrollTo({ top: 0 }); }
+  function chooseMode(id) { qz.quiz.collect.mode = id; K.save(modeKey(), true); picking = false; tab = 'manual'; step = 'id'; flush(); drawAll(); window.scrollTo({ top: 0 }); }
   function pickCard(id, name, sub, lines, net, note) {
     var soon = id === 'pro', cur = qz.quiz.collect.mode === id && K.load(modeKey(), false);
     return h('div', { class: 'qs-pick-card' + (soon ? ' soon' : '') + (cur ? ' cur' : '') },
@@ -289,13 +289,35 @@
   }
 
   // ---------- Gambar utama ----------
+  var step = 'id';
+  function c_gs() { return qz.quiz.collect.mode === 'connected' ? window.ALUR.gs('/tools/quiz-studio/Code.gs') : null; }
+  function aiTab() {
+    var m = qz.quiz, n = 10;
+    var out = h('textarea', { rows: 10, readonly: 'readonly', 'aria-label': 'Prompt AI' });
+    function make() { out.value = 'Anda penyusun soal berbahasa Indonesia. Buat ' + n + ' soal untuk kuis "' + (m.title || '(isi judul)') + '", mata pelajaran ' + (m.subject || '-') + ', kelas ' + (m.class_label || '-') + ', fase ' + (m.fase || '-') + ', ' + (m.school || 'sekolah -') + '.\nCP/ATP:\n' + (m.cp || '- (sesuaikan dengan fase dan mapel)') + '\nJika saya melampirkan file Excel/CSV, gunakan isinya sebagai kisi-kisi atau bahan soal.\nBalas HANYA Markdown dengan format:\n# Judul\n1. Pertanyaan\nA. ...\nB. ...\nC. ...\nD. ...\nANSWER: B\nEXPLANATION: ...\nPilihan ganda kompleks: ANSWER: A, C. Menjodohkan: baris PAIR: kiri = kanan. Isian: ANSWER: jawaban. Uraian: TYPE: essay.'; }
+    var num = h('input', { type: 'number', min: 1, max: 50, value: n }); num.addEventListener('input', function () { n = Number(num.value) || 10; make(); }); make();
+    var cp = K.btn('Salin prompt', function () { window.ALUR.copy(out.value, cp); }, 'btn-sky');
+    return [field('Jumlah soal', num), field('Prompt siap tempel', out), cp, h('p', { class: 'muted' }, 'Tempel di aplikasi AI (lampirkan file Excel bila ada), lalu tempel balasannya di bawah. Periksa kunci jawabannya.'), markdownTab()];
+  }
   function flat(a) { return a.reduce(function (o, x) { return o.concat(Array.isArray(x) ? flat(x) : (x == null ? [] : [x])); }, []); }
   function drawAll() {
     if (picking === null) picking = needPick();
     bd.textContent = ''; if (picking) { bd.append.apply(bd, flat(chooser())); return; }
-    var tabs = [['manual', 'Buat Manual'], ['import', 'Import File'], ['markdown', 'Markdown'], ['bank', 'Bank Soal']];
-    bd.append(h('h2', {}, 'Susun kuis'), modeBar(), h('div', { class: 'tabs', role: 'tablist' }, tabs.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); })));
-    bd.append.apply(bd, flat((tab === 'manual' ? manualTab() : tab === 'import' ? importTab() : tab === 'markdown' ? markdownTab() : bankTab()).concat([settingsPanel(), publishPanel(), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(function () { return allQuizzes(); }).then(function (l) { bank = l || []; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()])));
+    var A = window.ALUR, m = qz.quiz;
+    function go(x) { step = x; drawAll(); window.scrollTo({ top: 0 }); }
+    var body;
+    if (step === 'id') {
+      m.fase = m.fase || '';
+      var cls = field('Kelas', inp(m, 'class_label', { max: 60 }));
+      body = [h('h2', {}, 'Identitas'), field('Judul kuis', inp(m, 'title', { max: 120 })), field('Sekolah (satuan pendidikan)', inp(m, 'school', { max: 120 })), field('Fase', sel(m, 'fase', ['', 'A', 'B', 'C', 'D', 'E', 'F'].map(function (f) { return [f, f ? 'Fase ' + f : 'Belum dipilih']; }))), cls, field('Mata pelajaran', inp(m, 'subject', { max: 80 })), A.cpList(m.cp, function (v) { m.cp = v; persist(); }), K.btn('Lanjut ke soal', function () { go('soal'); }, 'btn-sky')];
+    } else if (step === 'soal') {
+      var src = [['manual', 'Manual'], ['import', 'Upload Excel/Markdown'], ['ai', 'Dibantu AI'], ['bank', 'Bank Soal']];
+      body = [h('h2', {}, 'Susun soal'), h('div', { class: 'tabs', role: 'tablist' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? [importTab(), h('h3', {}, 'Atau tempel Markdown'), markdownTab()] : tab === 'ai' ? aiTab() : tab === 'bank' ? bankTab() : manualTab());
+    } else if (step === 'atur') body = [settingsPanel()];
+    else body = [publishPanel(), c_gs(), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
+    bd.append(modeBar());
+    bd.append.apply(bd, flat(body));
+    bd.append(h('nav', { class: 'al-nav', 'aria-label': 'Langkah' }, [['id', 'Identitas'], ['soal', 'Soal'], ['atur', 'Atur'], ['kirim', 'Terbit']].map(function (t) { return h('button', { type: 'button', 'aria-current': step === t[0] ? 'step' : false, onclick: function () { go(t[0]); } }, t[1]); })));
     drawStatus();
   }
 

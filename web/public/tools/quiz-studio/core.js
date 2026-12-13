@@ -218,7 +218,7 @@
     if (!d.quiz || typeof d.quiz !== 'object' || !Array.isArray(d.questions)) return { error: 'Struktur kuis tidak lengkap (quiz / questions).' };
     var base = QS.blankQuiz(), m = d.quiz, s = QS.defaultSettings();
     var q = base.quiz;
-    q.id = str(m.id, 80) || q.id; q.title = str(m.title, 120); q.subject = str(m.subject, 80); q.class_label = str(m.class_label, 60); q.version = Math.max(1, parseInt(m.version, 10) || 1); q.registered_hash = str(m.registered_hash, 20);
+    q.id = str(m.id, 80) || q.id; q.title = str(m.title, 120); q.subject = str(m.subject, 80); q.class_label = str(m.class_label, 60); q.school = str(m.school, 120); q.fase = str(m.fase, 1); q.cp = str(m.cp, 4000); q.version = Math.max(1, parseInt(m.version, 10) || 1); q.registered_hash = str(m.registered_hash, 20);
     q.created_at = str(m.created_at, 40) || q.created_at; q.updated_at = str(m.updated_at, 40) || q.updated_at;
     q.shuffle = !!m.shuffle; q.show_explanation = m.show_explanation !== false; q.duration_seconds = Math.min(14400, Math.max(0, parseInt(m.duration_seconds, 10) || 0)); q.attempt_limit = Math.min(99, Math.max(0, parseInt(m.attempt_limit, 10) || 0));
     if (Array.isArray(m.forms)) q.forms = FORMS.filter(function (t) { return m.forms.indexOf(t) > -1; });
