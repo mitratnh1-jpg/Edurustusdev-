@@ -4,7 +4,6 @@ import { PencilLine } from 'lucide-react';
 import { UnitPicker } from '../UnitPicker';
 import { SoalLatihanPanel } from '../SoalLatihanPanel';
 import { ApersepsiMateriPanel } from '../ApersepsiMateriPanel';
-import { LkpdPanel } from '../LkpdPanel';
 import { MediaLampiranPanel } from '../MediaLampiranPanel';
 import { StepNav } from '../StepNav';
 import { StepHero } from './StepHero';
@@ -32,7 +31,7 @@ export const RppStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     <div className="flex-1 flex flex-col">
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-5 space-y-5">
         <StepHero langkah="Langkah 2 dari 4 · RPP" judul="Lengkapi RPP dan lampiran">
-          Pilih unit, sunting isi RPP, isi apersepsi, materi, soal latihan, dan LKPD, lalu tambahkan gambar, video, atau tautan web/blog ke
+          Pilih unit, sunting isi RPP, isi apersepsi, materi, dan soal latihan, lalu tambahkan gambar, video, atau tautan web/blog ke
           lampiran. Materi (Langkah 3) bersifat opsional; dokumen akhir diperiksa dan dicetak di Langkah 4.
         </StepHero>
 
@@ -63,8 +62,6 @@ export const RppStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         <ApersepsiMateriPanel key={`apm-${unit.key}-${unit.index}`} unit={unit} onSave={ws.saveApersepsiMateri} />
 
         <SoalLatihanPanel key={`soal-${unit.key}-${unit.index}`} unit={unit} onSave={ws.saveSoalLatihan} />
-
-        <LkpdPanel key={`lkpd-${unit.key}-${unit.index}`} unit={unit} identity={ws.identity} onSave={ws.saveLkpd} />
 
         <MediaLampiranPanel key={unit.key + unit.index} unit={unit} onSave={ws.saveLampiranMedia} />
       </main>

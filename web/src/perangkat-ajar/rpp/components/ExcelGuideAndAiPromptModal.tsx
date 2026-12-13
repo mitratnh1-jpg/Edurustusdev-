@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { SchoolIdentity } from '../types';
 import { JENIS_SOAL, type JenisSoal } from '../../materi/utils/soalLatihan';
-import { ATURAN_FORMAT_LKPD } from '../../materi/utils/lkpd';
 
 const PENDEKATAN = ['Deep Learning (Mindful, Meaningful, Joyful)', 'Saintifik', 'Kontekstual (CTL)', 'Berdiferensiasi', 'TPACK', 'STEAM'];
 const METODE = ['Problem Based Learning', 'Project Based Learning', 'Discovery Learning', 'Inquiry Learning', 'Teaching Factory', 'Diskusi', 'Demonstrasi', 'Praktik'];
@@ -173,9 +172,15 @@ ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
   Jangan memakai tanda | di dalam teks soal atau opsi.
 - Apersepsi dan Pemantik: 3–4 butir bernomor, satu per baris. Butir pertama diawali \"Apersepsi: ...\" (mengaitkan pengalaman atau pengetahuan awal murid dengan topik), sisanya \"Pemantik: ...\" (pertanyaan terbuka yang memancing nalar kritis, bukan pertanyaan ya/tidak). Harus selaras dengan TP dan Sintaks Pendahuluan. Isi kolom ini tampil di Kegiatan Awal RPP dan sebagai slide Apersepsi di HTML materi.
 - Materi Lampiran: susun bertahap (scaffolding: pengetahuan awal, konsep dasar, contoh, latihan terbimbing, penerapan), terstruktur, komprehensif, dan kontekstual dengan kehidupan murid; tiap butir memuat contoh atau ilustrasi. 4–6 butir bernomor, satu per baris, format \"Judul: uraian\" (konsep inti, contoh, istilah penting, langkah atau rumus bila ada). Bahasa sesuai jenjang, ringkas (maks 60 kata per butir), faktual, dan hanya bersumber dari Bagian 1 atau pengetahuan yang pasti benar; ragu = beri komentar sel \"verifikasi\". Selaras dengan Tabel Hasil Eksplorasi dan Soal Latihan. Isi kolom ini tampil di Lampiran 1 RPP dan sebagai slide Materi di HTML materi.
-- Isi LKPD: lembar kerja murid siap cetak untuk Lampiran 2 RPP, satu sel. Isinya harus bisa dikerjakan murid di kelas dalam alokasi waktu, selaras dengan TP, Sintaks Inti, Tabel Hasil Eksplorasi, Materi Lampiran, dan Soal Latihan (jangan menyalin soal latihan). Ikuti format ini persis:
-${ATURAN_FORMAT_LKPD.split('\n').map((l) => `  ${l}`).join('\n')}
-  Pedoman jawaban setelah "=>" hanya untuk guru dan tidak dicetak di lembar murid. Maksimal sekitar 350 kata. Isi kolom ini tampil di Lampiran 2 RPP.
+- LKPD (8 kolom berawalan \"LKPD\"): lembar kerja murid siap cetak untuk Lampiran 2 RPP. Harus bisa dikerjakan di kelas dalam alokasi waktu, selaras dengan TP, Sintaks Inti, Tabel Hasil Eksplorasi, dan Materi Lampiran (jangan menyalin soal latihan). Judul bagian TIDAK perlu ditulis di dalam sel. Total maksimal sekitar 350 kata.
+  LKPD Judul: judul kegiatan, maksimal 10 kata.
+  LKPD Tujuan: 1–2 butir \"Murid mampu ...\".
+  LKPD Petunjuk: 2–4 butir (cara bekerja, waktu, keselamatan bila perlu).
+  LKPD Alat dan Bahan: benda nyata yang mudah didapat; kosongkan bila tanpa alat.
+  LKPD Langkah Kerja: 3–6 langkah, kalimat perintah untuk murid.
+  LKPD Tabel Pengamatan: Judul :: Kolom1 | Kolom2 :: sel | sel ; sel | sel (2–4 kolom, 3–5 baris; sel isian murid dibiarkan kosong).
+  LKPD Tugas: 3–5 butir, \"pertanyaan => pedoman jawaban singkat\" (pedoman tidak dicetak).
+  LKPD Refleksi: 1–2 pertanyaan.
 
 C. ATURAN FORMAT
 - Butir dalam satu sel ditulis bernomor "1. 2. 3." dipisah baris baru, bukan titik koma.
@@ -189,7 +194,7 @@ D. ATURAN KEJUJURAN
 - Kolom hasil susunan atau asumsi (Kesiapan, Lintas Disiplin, Kemitraan, Pengayaan/Remedial) beri komentar sel "disusun otomatis, mohon dicek".
 
 E. PEMERIKSAAN & SERAH TERIMA
-1. Sebelum menyerahkan, baca ulang file: semua kolom terisi (kecuali yang kuning), tidak ada sisa isi contoh lama, format Tabel Hasil Eksplorasi dan judul bagian Isi LKPD (Judul, Tujuan, Petunjuk, Alat dan Bahan, Langkah Kerja, Tabel Pengamatan, Tugas, Refleksi) benar.
+1. Sebelum menyerahkan, baca ulang file: semua kolom terisi (kecuali yang kuning), tidak ada sisa isi contoh lama, format Tabel Hasil Eksplorasi dan 8 kolom LKPD benar.
 2. Simpan sebagai ATP_RPP_[Mapel]_[Topik singkat].xlsx.
 3. Balas maksimal 5 baris: asumsi yang kamu buat dan sel kuning yang perlu saya isi.`;
 
@@ -632,11 +637,11 @@ E. PEMERIKSAAN & SERAH TERIMA
                         </td>
                       </tr>
                       <tr className="bg-emerald-50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">37</td>
-                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-emerald-900">Isi LKPD</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">37-44</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-emerald-900">Kolom LKPD</td>
                         <td className="p-2">
-                          Lembar kerja murid untuk <strong>Lampiran 2 RPP</strong>. Judul bagian lalu butir bernomor: <code>Judul</code>, <code>Tujuan</code>, <code>Petunjuk</code>, <code>Alat dan Bahan</code>, <code>Langkah Kerja</code>, <code>Tabel Pengamatan</code>, <code>Tugas</code>, <code>Refleksi</code>.<br />
-                          Tabel: <code>Tabel Pengamatan: Judul :: Kolom1 | Kolom2 :: sel | sel ; sel | sel</code> (sel kosong diisi murid). Tugas: <code>Soal =&gt; pedoman jawaban</code> (pedoman tidak dicetak). Bisa juga diisi atau ditempel langsung di Langkah 2.
+                          Lembar kerja murid untuk <strong>Lampiran 2 RPP</strong>, satu kolom per bagian: <code>LKPD Judul</code>, <code>LKPD Tujuan</code>, <code>LKPD Petunjuk</code>, <code>LKPD Alat dan Bahan</code>, <code>LKPD Langkah Kerja</code>, <code>LKPD Tabel Pengamatan</code>, <code>LKPD Tugas</code>, <code>LKPD Refleksi</code>. Butir bernomor, satu per baris.<br />
+                          Tabel: <code>Judul :: Kolom1 | Kolom2 :: sel | sel ; sel | sel</code> (sel kosong diisi murid). Tugas: <code>Soal =&gt; pedoman jawaban</code> (pedoman tidak dicetak).
                         </td>
                       </tr>
                     </tbody>

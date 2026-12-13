@@ -1,8 +1,8 @@
 /**
  * LKPD (Lembar Kerja Peserta Didik) untuk Lampiran 2 RPP.
  *
- * Satu sumber teks (kolom Excel "Isi LKPD", panel Langkah 2, atau tempelan dari AI) dibaca oleh satu parser,
- * lalu dicetak di Lampiran 2 RPP. Format teks mengikuti pola kolom lain: judul bagian lalu butir bernomor,
+ * Sumbernya kolom "LKPD ..." pada template Excel ATP dan RPP (satu kolom per bagian, lihat LKPD_KOLOM) atau editor RPP.
+ * Semuanya disatukan menjadi teks berjudul bagian, dibaca oleh satu parser, lalu dicetak di Lampiran 2 RPP. Format teks mengikuti pola kolom lain: judul bagian lalu butir bernomor,
  * satu butir per baris. Contoh:
  *
  *   Judul: Percobaan Siklus Air
@@ -212,30 +212,61 @@ export function ringkasLkpd(l: Lkpd): string {
   return bagian.join(', ');
 }
 
-const butirKeTeks = (judul: string, butir: string[]): string[] =>
-  butir.length ? [`${judul}:`, ...butir.map((b, i) => `${i + 1}. ${b}`)] : [];
-
 const bersihPemisahTabel = (v: string): string => rapikanSel(v.replace(/::|[|;]/g, ' - '));
 
-/** Susun ulang menjadi teks baku (dipakai saat menyimpan dan mengekspor ke Excel). */
+/** Kolom LKPD pada template Excel, urut. Satu kolom = satu bagian. */
+export const LKPD_KOLOM: { header: string; bagian: Bagian }[] = (Object.keys(NAMA_BAGIAN) as Bagian[]).map((bagian) => ({
+  header: `LKPD ${NAMA_BAGIAN[bagian]}`,
+  bagian,
+}));
+
+const butirBernomor = (butir: string[]): string => butir.map((b, i) => `${i + 1}. ${b}`).join('\n');
+
+/** Isi tiap kolom Excel LKPD (tanpa judul bagian), urut sesuai LKPD_KOLOM. */
+export function lkpdKeKolom(l: Lkpd): string[] {
+  const isi: Record<Bagian, string> = {
+    judul: l.judul,
+    tujuan: butirBernomor(l.tujuan),
+    petunjuk: butirBernomor(l.petunjuk),
+    alatBahan: butirBernomor(l.alatBahan),
+    langkah: butirBernomor(l.langkah),
+    tabel: l.tabel
+      ? `${bersihPemisahTabel(l.tabel.judul)} :: ${l.tabel.kolom.map(bersihPemisahTabel).join(' | ')} :: ${l.tabel.baris
+          .map((b) => b.map(bersihPemisahTabel).join(' | '))
+          .join(' ; ')}`.trim()
+      : '',
+    tugas: butirBernomor(l.tugas.map((t) => (t.pedoman ? `${t.q} => ${t.pedoman}` : t.q))),
+    refleksi: butirBernomor(l.refleksi),
+  };
+  return LKPD_KOLOM.map((k) => isi[k.bagian]);
+}
+
+/** Judul dan tabel ditulis sebaris dengan judul bagiannya; daftar butir dimulai di baris berikutnya. */
+const tulisBagian = (bagian: Bagian, isi: string): string =>
+  `${NAMA_BAGIAN[bagian]}:${bagian === 'judul' || bagian === 'tabel' ? ' ' : '\n'}${isi}`;
+
+/** Susun ulang menjadi teks baku (dipakai saat menyimpan). */
 export function lkpdKeTeks(l: Lkpd): string {
-  const tabel = l.tabel
-    ? `${NAMA_BAGIAN.tabel}: ${bersihPemisahTabel(l.tabel.judul)} :: ${l.tabel.kolom.map(bersihPemisahTabel).join(' | ')} :: ${l.tabel.baris
-        .map((b) => b.map(bersihPemisahTabel).join(' | '))
-        .join(' ; ')}`
-    : '';
-  return [
-    l.judul ? `${NAMA_BAGIAN.judul}: ${l.judul}` : '',
-    ...butirKeTeks(NAMA_BAGIAN.tujuan, l.tujuan),
-    ...butirKeTeks(NAMA_BAGIAN.petunjuk, l.petunjuk),
-    ...butirKeTeks(NAMA_BAGIAN.alatBahan, l.alatBahan),
-    ...butirKeTeks(NAMA_BAGIAN.langkah, l.langkah),
-    tabel,
-    ...butirKeTeks(NAMA_BAGIAN.tugas, l.tugas.map((t) => (t.pedoman ? `${t.q} => ${t.pedoman}` : t.q))),
-    ...butirKeTeks(NAMA_BAGIAN.refleksi, l.refleksi),
-  ]
+  const kolom = lkpdKeKolom(l);
+  return LKPD_KOLOM.map((k, i) => (kolom[i] ? tulisBagian(k.bagian, kolom[i]) : ''))
     .filter(Boolean)
     .join('\n');
+}
+
+/**
+ * Satukan sel-sel kolom LKPD dari Excel. `lama` adalah isi kolom tunggal "Isi LKPD" (berkas template lama):
+ * bagian yang kolomnya kosong tetap diambil dari sana.
+ */
+export function gabungKolomLkpd(sel: Partial<Record<Bagian, string>>, lama = ''): string {
+  const dasar = lkpdKeKolom(parseLkpd(lama));
+  return normalisasiLkpd(
+    LKPD_KOLOM.map((k, i) => {
+      const isi = (sel[k.bagian] || '').trim() || dasar[i];
+      return isi ? tulisBagian(k.bagian, isi) : '';
+    })
+      .filter(Boolean)
+      .join('\n')
+  );
 }
 
 /** Rapikan teks mentah (mis. hasil tempel dari AI dengan **tebal** atau ##) ke format baku. */
@@ -261,69 +292,3 @@ export const CONTOH_LKPD = [
   'Refleksi:',
   '1. Bagian mana yang paling sulit bagi kelompokmu?',
 ].join('\n');
-
-// ---------------------------------------------------------------------------
-// Prompt AI: hasilnya langsung bisa ditempel ke panel LKPD atau kolom Excel "Isi LKPD"
-// ---------------------------------------------------------------------------
-
-export interface KonteksLkpd {
-  mapel?: string;
-  jenjangKelas?: string;
-  judulMateri: string;
-  jp?: string;
-  tujuan?: string[];
-  materi?: string[];
-  soalLatihan?: string[];
-  model?: string;
-}
-
-/** Aturan format yang sama dipakai prompt panel dan prompt Excel supaya hasilnya selalu terbaca parser. */
-export const ATURAN_FORMAT_LKPD = `Tulis sebagai teks biasa dengan judul bagian persis seperti di bawah (urutan tetap; bagian yang tidak relevan boleh dihapus). Butir bernomor, satu butir per baris:
-Judul: judul kegiatan LKPD, maksimal 10 kata
-Tujuan:
-1. satu atau dua kalimat "Murid mampu ..." selaras dengan tujuan pembelajaran
-Petunjuk:
-1. dua sampai empat butir: cara bekerja (individu atau kelompok), waktu, dan aturan keselamatan bila perlu
-Alat dan Bahan:
-1. alat atau bahan nyata yang mudah didapat (hapus bagian ini bila kegiatan tanpa alat)
-Langkah Kerja:
-1. tiga sampai enam langkah berurutan, kalimat perintah untuk murid, selaras dengan kegiatan inti
-Tabel Pengamatan: Judul tabel :: Kolom1 | Kolom2 | Kolom3 :: sel | sel | sel ; sel | sel | sel
-(dua sampai empat kolom, tiga sampai lima baris; sel yang harus diisi murid dibiarkan kosong; isi sel tidak boleh memuat "::", "|", atau ";")
-Tugas:
-1. pertanyaan atau perintah diskusi/analisis, tiga sampai lima butir, dari mengingat sampai menalar => pedoman jawaban singkat untuk guru
-Refleksi:
-1. satu atau dua pertanyaan refleksi untuk murid`;
-
-/** Prompt siap salin untuk satu unit. Balasan AI ditempel ke panel "Isi LKPD" di Langkah 2. */
-export function susunPromptLkpd(k: KonteksLkpd): string {
-  const baris = (judul: string, isi?: string[]) => (isi && isi.length ? `${judul}:\n${isi.map((i) => `- ${i}`).join('\n')}` : '');
-  const konteks = [
-    k.mapel && `Mata pelajaran: ${k.mapel}`,
-    k.jenjangKelas && `Jenjang / kelas / fase: ${k.jenjangKelas}`,
-    `Materi: ${k.judulMateri}`,
-    k.jp && `Alokasi waktu: ${k.jp}`,
-    k.model && `Model / metode belajar: ${k.model}`,
-    baris('Tujuan pembelajaran', k.tujuan),
-    baris('Materi lampiran (acuan isi, jangan bertentangan)', k.materi),
-    baris('Soal latihan (jangan diulang persis)', k.soalLatihan),
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  return `PERAN
-Kamu asisten guru Kurikulum Merdeka (Pembelajaran Mendalam). Tugasmu: menyusun satu LKPD (Lembar Kerja Peserta Didik, disebut "murid") siap cetak untuk Lampiran 2 RPP.
-
-DATA UNIT
-${konteks}
-
-FORMAT KELUARAN (WAJIB)
-${ATURAN_FORMAT_LKPD}
-
-ATURAN
-- Bahasa Indonesia sesuai jenjang. Sebut "murid", bukan "siswa".
-- Kegiatan harus bisa dikerjakan di kelas dengan alat sederhana, selaras dengan materi dan tujuan di atas, maksimal satu halaman A4 (sekitar 350 kata).
-- Jangan mengarang data, nama orang, atau URL. Ragu = pilih kegiatan yang pasti benar.
-- Jangan memakai markdown (tanpa **, #, atau tabel markdown), emoji, atau ikon.
-- Balas HANYA dengan isi LKPD sesuai format, tanpa kalimat pembuka atau penutup, sehingga bisa langsung saya tempel ke aplikasi.`;
-}

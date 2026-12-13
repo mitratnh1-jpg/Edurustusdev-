@@ -1270,7 +1270,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Isi LKPD: dicetak di Lampiran 2. Boleh ditempel langsung dari hasil AI. */}
+                  {/* Isi LKPD: dicetak di Lampiran 2. Terisi otomatis dari kolom Excel "LKPD ...". */}
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-neutral-800 block">Isi LKPD (dicetak di Lampiran 2)</label>
                     <textarea

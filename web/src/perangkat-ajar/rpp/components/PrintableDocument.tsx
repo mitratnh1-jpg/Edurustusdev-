@@ -314,7 +314,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   // Render Full Lampiran Section (Used under Lembar Pengesahan and for standalone Lampiran tab)
   const renderLampiranContent = (modul: ModulAjarData, index: number) => {
     const lampiran = modul.rppFormat.lampiran;
-    // Isi LKPD dari kolom Excel "Isi LKPD" / panel Langkah 2 / editor RPP
+    // Isi LKPD dari kolom Excel "LKPD ..." / editor RPP
     const lkpd = parseLkpd(modul.rppFormat.lkpdIsi);
     const lkpdAda = adaIsiLkpd(lkpd);
 
@@ -435,7 +435,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           {renderMediaGrid(lampiran.media, 'materi')}
         </div>
 
-        {/* Lampiran 2: LKPD. Isi dari kolom Excel "Isi LKPD"; tanpa isi, hanya judul, tautan, dan foto. */}
+        {/* Lampiran 2: LKPD. Isi dari kolom Excel "LKPD ..."; tanpa isi, hanya judul, tautan, dan foto. */}
         <div className={`border border-black p-4 bg-white space-y-3 text-xs ${lkpdAda ? '' : 'page-break-inside-avoid'}`}>
           <div className="border-b border-black pb-1.5">
             <div>
