@@ -36,7 +36,7 @@ export interface Slide {
 }
 
 /** Gaya tampilan deck: 'saat-ini' (asli), 'minimalis' (modern minimalis), 'persegi' (persegi modern ala WordPress). */
-export type GayaDeck = 'saat-ini' | 'minimalis' | 'persegi';
+export type GayaDeck = 'saat-ini' | 'minimalis' | 'persegi' | 'rutusdev-edu' | 'rutusdev';
 
 /** Efek perpindahan slide. */
 export type EfekDeck = 'geser' | 'pudar' | 'zoom' | 'naik' | 'tanpa';
@@ -54,6 +54,8 @@ export const WARNA_BAWAAN: Record<GayaDeck, { bg: string; huruf: string }> = {
   'saat-ini': { bg: '#fff1d0', huruf: '#1d1b2f' },
   minimalis: { bg: '#fafaf9', huruf: '#1f2937' },
   persegi: { bg: '#f6f7f7', huruf: '#1d2327' },
+  'rutusdev-edu': { bg: '#F4F7FF', huruf: '#0A1F5C' },
+  rutusdev: { bg: '#fcfbfa', huruf: '#0d0d0e' },
 };
 
 export interface DeckOpsi {
@@ -407,7 +409,65 @@ const CSS_PERSEGI = String.raw`
 #ax.gp .pr{height:4px;background:#3858e9}
 `;
 
-const KELAS_GAYA: Record<GayaDeck, string> = { 'saat-ini': '', minimalis: 'gm', persegi: 'gp' };
+const KELAS_GAYA: Record<GayaDeck, string> = { 'saat-ini': '', minimalis: 'gm', persegi: 'gp', 'rutusdev-edu': 'ge', rutusdev: 'gr' };
+
+/** Huruf web untuk gaya merek; bila gagal dimuat, tampil dengan huruf sistem. */
+const FONT_GAYA: Partial<Record<GayaDeck, string>> = {
+  'rutusdev-edu': 'family=Plus+Jakarta+Sans:wght@500;700;800',
+  rutusdev: 'family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500',
+};
+
+/** Gaya "Rutusdev Edu": mengikuti situs edu.rutusdev.com. Navy #0A1F5C, biru #1D4ED8, kuning #FFC400, kartu pastel membulat. */
+const CSS_EDU = String.raw`
+#ax.ge{--k:#0A1F5C;--p:#F5BEF4;--y:#FFE48A;--t:#A8F0D2;--v:#C4BBFA;--o:#FFC7A6;--g:#C5DDFB;background:#F4F7FF;border:0;border-radius:32px;box-shadow:0 30px 60px -30px rgba(10,31,92,.35);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ax.ge.fs{border-radius:0;box-shadow:none}
+#ax.ge .bl{display:none}
+#ax.ge .s{transform:translateX(30px)}#ax.ge .s.l{transform:translateX(-30px)}#ax.ge .s.on{transform:none}
+#ax.ge h2{font:800 1.5rem/1.2 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.04em;display:inline-block;background:linear-gradient(transparent 62%,#FFC400 62%);border:0;border-radius:0;box-shadow:none;transform:none;padding:0 4px}
+#ax.ge .big{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:800;letter-spacing:-.045em;line-height:1.05}
+#ax.ge .c,#ax.ge .cp,#ax.ge .cy,#ax.ge .ct,#ax.ge .cv,#ax.ge .co,#ax.ge .cg{border:0;border-radius:28px;box-shadow:none}
+#ax.ge .cw{background:#fff;border:1px solid #dfe6f7;border-radius:28px;box-shadow:none}
+#ax.ge .im,#ax.ge .vid{border:0;border-radius:28px;box-shadow:0 20px 40px -20px rgba(10,31,92,.35)}
+#ax.ge .tag{background:#EAF0FF;color:#1D4ED8;border:0;font-weight:700;letter-spacing:.02em}
+#ax.ge table{border-radius:18px;overflow:hidden}#ax.ge th,#ax.ge td{border:1px solid #dfe6f7}#ax.ge th{background:#EAF0FF}
+#ax.ge button,#ax.ge .bt{background:#FFC400;color:#0A1F5C;border:1.5px solid transparent;border-radius:999px;box-shadow:none;font-weight:700}
+#ax.ge button:active,#ax.ge .bt:active{transform:none}
+#ax.ge .bt.w{background:#A8F0D2}
+#ax.ge .o,#ax.ge .mo{background:#fff;color:#0A1F5C;border:1.5px solid #cfd8f3;border-radius:18px}
+#ax.ge .mo[aria-pressed=true]{background:#FFE48A;border-color:#FFC400}
+#ax.ge .o.ok{background:#A8F0D2}#ax.ge .o.no{background:#ffc9c9}
+#ax.ge .in,#ax.ge .ua{border:1.5px solid #cfd8f3;border-radius:18px}
+#ax.ge .rp{border:1px dashed #9db2e8;border-radius:18px}
+#ax.ge .ov{background:#F4F7FF}
+#ax.ge .n{background:#0A1F5C}
+#ax.ge .n button{background:#FFC400;color:#0A1F5C;border:0;border-radius:999px}
+#ax.ge .pr{height:5px;background:#FFC400}
+`;
+
+/** Gaya "Rutusdev": mengikuti tampilan Lesson Planner. Latar krem, garis tipis, obsidian #080B14, biru #0369A1, langit #38BDF8, label mono. */
+const CSS_RUTUSDEV = String.raw`
+#ax.gr{--k:#0d0d0e;--p:#ffe3d6;--y:#FEF08A;--t:#d3effb;--v:#e6e0f5;--o:#ffd9c4;--g:#dcf1e0;background:#fcfbfa;border:1px solid #e5e0da;border-radius:18px;box-shadow:none;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ax.gr.fs{border:0;border-radius:0}
+#ax.gr .bl{display:none}
+#ax.gr .s{transform:translateX(30px)}#ax.gr .s.l{transform:translateX(-30px)}#ax.gr .s.on{transform:none}
+#ax.gr h2{font:700 1.45rem/1.25 "Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.02em;display:block;background:none;border:0;border-bottom:1px solid #d3cdc5;border-radius:0;box-shadow:none;transform:none;padding:0 0 8px}
+#ax.gr .big{font-family:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:700;letter-spacing:-.02em}
+#ax.gr .c,#ax.gr .cw,#ax.gr .im,#ax.gr .vid{border:1px solid #e5e0da;border-radius:12px;box-shadow:none}
+#ax.gr .tag{font:500 .7rem/1.2 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;background:#fff;border:1px solid #cfc9c1;border-radius:5px;padding:4px 8px}
+#ax.gr table{font-size:.88em}#ax.gr th,#ax.gr td{border:1px solid #e5e0da}#ax.gr th{background:#f4f1ee}
+#ax.gr button,#ax.gr .bt{background:#0369A1;color:#fff;border:1px solid #0369A1;border-radius:7px;box-shadow:none;font-weight:500}
+#ax.gr button:active,#ax.gr .bt:active{transform:none}
+#ax.gr .bt.w{background:#080B14;border-color:#080B14}
+#ax.gr .o,#ax.gr .mo{background:#fff;color:#0d0d0e;border:1px solid #d3cdc5;border-radius:7px}
+#ax.gr .mo[aria-pressed=true]{background:#FEF08A;border-color:#0d0d0e}
+#ax.gr .o.ok{background:#dcf5e4}#ax.gr .o.no{background:#fdecea}
+#ax.gr .in,#ax.gr .ua{border:1px solid #d3cdc5;border-radius:7px}
+#ax.gr .rp{border:1px dashed #cfc9c1;border-radius:7px}
+#ax.gr .ov{background:#fcfbfa}
+#ax.gr .n{background:#080B14;font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:500}
+#ax.gr .n button{background:#10141F;color:#fff;border:1px solid #34343a;border-radius:7px}
+#ax.gr .pr{height:3px;background:#38BDF8}
+`;
 
 /** Efek perpindahan slide; ditaruh setelah CSS gaya agar menang. Efek 'geser' = bawaan gaya. */
 const CSS_EFEK = String.raw`
@@ -581,6 +641,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title><style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EFEK}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
   );
 }

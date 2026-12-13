@@ -17,6 +17,8 @@ const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
   { kode: 'saat-ini', nama: 'Saat ini', ket: 'Ceria, garis tebal, warna cerah', kelas: 'bg-[#FEF08A] rounded-xl' },
   { kode: 'minimalis', nama: 'Modern minimalis', ket: 'Bersih, garis tipis, pastel', kelas: 'bg-stone-100 rounded-md' },
   { kode: 'persegi', nama: 'Persegi modern', ket: 'Siku, datar, ala WordPress', kelas: 'bg-white border-l-4 border-[#3858e9]' },
+  { kode: 'rutusdev-edu', nama: 'Rutusdev Edu', ket: 'Gaya situs edu.rutusdev.com: navy, biru, kuning, pastel', kelas: 'bg-[#C5DDFB] rounded-2xl border-b-4 border-b-[#FFC400]' },
+  { kode: 'rutusdev', nama: 'Rutusdev', ket: 'Gaya Lesson Planner: krem, obsidian, biru langit', kelas: 'bg-[#fcfbfa] rounded-sm border-t-4 border-t-[#080B14]' },
 ];
 
 const inputKelas = 'rt-input';
@@ -48,7 +50,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       {/* Gaya tampilan: berlaku untuk semua unit */}
       <section className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
         <h3 className="font-semibold text-sm text-neutral-900">Gaya tampilan (semua unit)</h3>
-        <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {GAYA.map((g) => {
             const aktif = opsi.gaya === g.kode;
             return (
