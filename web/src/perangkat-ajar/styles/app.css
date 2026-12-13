@@ -490,3 +490,82 @@
 .rpp-kv > :nth-child(1) { display: block; }
 .rpp-kv > :nth-child(2) { display: none; }
 .rpp-kv > :nth-child(3) { display: block; padding-left: 0; margin-top: 1px; }
+
+
+/* =====================================================================
+   CETAK A4 STABIL
+   Semua blok dokumen memakai kelas semantik agar page-break tidak bergantung
+   pada utility Tailwind yang dapat berubah ketika layout responsif aktif.
+   ===================================================================== */
+@media print {
+  .print-rpp-document,
+  .print-lampiran-document {
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .print-rpp-document + .print-rpp-document,
+  .print-lampiran-document + .print-lampiran-document {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  .print-signature-block {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    min-height: 48mm;
+  }
+
+  .print-rpp-document img,
+  .print-lampiran-document img {
+    max-width: 100% !important;
+    height: auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-rpp-document h1,
+  .print-rpp-document h2,
+  .print-rpp-document h3,
+  .print-rpp-document h4,
+  .print-rpp-document h5,
+  .print-lampiran-document h1,
+  .print-lampiran-document h2,
+  .print-lampiran-document h3,
+  .print-lampiran-document h4,
+  .print-lampiran-document h5 {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  /* A4 potret: ATP tetap terbaca, tidak memaksa lebar minimum F4. */
+  html[data-paper='a4-portrait'] .atp-table {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 6.2pt !important;
+    line-height: 1.18 !important;
+  }
+  html[data-paper='a4-portrait'] .atp-table th,
+  html[data-paper='a4-portrait'] .atp-table td {
+    padding: 2px 2.5px !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+  }
+  html[data-paper='a4-portrait'] .atp-table th { font-size: 6.1pt !important; }
+  html[data-paper='a4-portrait'] .atp-asesmen-item + .atp-asesmen-item { margin-top: 2px !important; }
+  html[data-paper='a4-portrait'] .atp-asesmen-item p { font-size: 5.8pt !important; line-height: 1.15 !important; }
+
+  /* Identitas tidak boleh membuat tabel melebar karena label panjang. */
+  html[data-paper$='portrait'] .rpp-id-grid { grid-template-columns: 1fr 1fr !important; }
+  html[data-paper$='portrait'] .rpp-id-row { grid-template-columns: 84px 8px minmax(0, 1fr) !important; padding: 3px 4px !important; font-size: 7.5pt !important; }
+
+  /* Hindari satu kartu kecil tertinggal sendirian di halaman berikutnya. */
+  .print-rpp-document > .border,
+  .print-lampiran-document > .border {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

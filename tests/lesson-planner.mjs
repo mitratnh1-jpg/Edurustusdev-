@@ -30,6 +30,7 @@ const lama = L.generatePromptInduk(L.BLANK_FORM_DATA);
 ok(lama.includes('3b. KONTEKS DAN PERMASALAHAN NYATA') && lama.includes('3c. PETA KONSEP DAN STRUKTUR MATERI'), 'prompt memuat bagian konteks dan peta konsep');
 ok(lama.includes('Tahap 0 (peta konsep, WAJIB dan berhenti di sini)'), 'tanpa peta: AI wajib berhenti untuk persetujuan');
 ok(lama.includes('EMPAT bagian ini'), 'struktur empat bagian slide tetap');
+ok(lama.includes('LEARNING PROGRESSION'), 'prompt memuat jalur kompetensi');
 
 // Peta lengkap dan disetujui
 const k1 = L.konsepBaru('Gaya gesek ban dan jalan basah');
@@ -80,7 +81,7 @@ ok(sn.konsep[0].slideIds[0] === 's1' && L.sinkronSlideIds(sn, [{ id: 's1', conce
 
 // Ekspor dan impor JSON
 const im = L.imporRancangan(L.eksporRancangan(data));
-ok(im.ok && im.patch.petaKonsep.konsep.length === 2, 'roundtrip ekspor-impor');
+ok(im.ok && im.patch.petaKonsep.konsep.length === 2 && im.patch.learningProgression, 'roundtrip ekspor-impor mempertahankan learning progression');
 ok(!L.imporRancangan('{rusak').ok && !L.imporRancangan('{"jenis":"lain"}').ok, 'JSON rusak atau jenis salah ditolak');
 const salah = L.imporRancangan(JSON.stringify({ jenis: 'rutusdev-rancangan-pembelajaran', versi: 1, petaKonsep: { konsep: [{ id: 1, judul: { x: 1 }, relasi: 'x', prasyarat: [1, 'a'] }] } }));
 ok(salah.ok && salah.patch.petaKonsep.konsep[0].prasyarat.length === 1, 'tipe data yang salah dinormalkan');

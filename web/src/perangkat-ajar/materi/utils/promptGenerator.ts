@@ -90,6 +90,12 @@ export function generatePromptInduk(
   lines.push(`- Indikator berhasil: ${data.indikatorBerhasil || (cleanUnusedLines ? '' : '[ISI atau "buatkan"]')}`);
   lines.push(`- Pengetahuan awal murid: ${data.pengetahuanAwalSiswa || (cleanUnusedLines ? '' : '[ISI]')}`);
   lines.push(`- Pendekatan: ${data.pendekatan || (cleanUnusedLines ? '' : '[mis. deep learning (mindful, meaningful, joyful), PBL, PjBL, inkuiri]')}`);
+  const lp = data.learningProgression;
+  lines.push('*2b. LEARNING PROGRESSION (WAJIB DIJAGA)*');
+  lines.push(`- Kompetensi awal/entry: ${lp?.entryCompetency || (cleanUnusedLines ? '' : '[ISI kompetensi yang sudah dikuasai murid]')}`);
+  lines.push(`- Kompetensi target: ${lp?.targetCompetency || (cleanUnusedLines ? '' : '[ISI kemampuan yang harus dicapai]')}`);
+  lines.push(`- Bukti performa: ${lp?.performanceEvidence || (cleanUnusedLines ? '' : '[ISI produk/performa yang dapat diamati]')}`);
+  lines.push(`- Kesiapan pembelajaran berikutnya: ${lp?.nextLearningReadiness || (cleanUnusedLines ? '' : '[ISI kompetensi lanjutan]')}`);
   const tujuanAlurSlide = (data.tujuanAlurSlide || '').replace(/\s*\n+\s*/g, ' | ').trim();
   lines.push(
     `- Tujuan pembelajaran untuk slide Tujuan Pembelajaran (WAJIB): ${tujuanAlurSlide || 'turunkan dari CP/TP/ATP di atas'}`
@@ -107,6 +113,7 @@ export function generatePromptInduk(
 
   // 3b-3c. KONTEKS MASALAH, PETA KONSEP, KEDALAMAN
   barisKonteksMasalah(data, cleanUnusedLines).forEach((l) => lines.push(l));
+  lines.push('- Aturan koherensi: kaitkan setiap aktivitas dengan minimal satu tujuan/konsep dan bukti belajar; jangan menambahkan aktivitas yang tidak membantu masalah atau produk belajar.');
   lines.push('');
   barisPetaKonsep(data, cleanUnusedLines).forEach((l) => lines.push(l));
   lines.push('');

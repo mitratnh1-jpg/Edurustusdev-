@@ -574,6 +574,7 @@ export function eksporRancangan(data: PromptFormData): string {
       konteksMasalah: konteksDari(data),
       kedalaman: { aktif: lapisanAktif(data.kedalaman) },
       petaKonsep: petaDari(data),
+      learningProgression: data.learningProgression || undefined,
     },
     null,
     2
@@ -600,6 +601,12 @@ export function imporRancangan(json: string): HasilImpor {
   if (typeof r.versi === 'number' && r.versi > VERSI_RANCANGAN) return { ok: false, pesan: 'Berkas dibuat oleh versi yang lebih baru dan belum dapat dibaca.' };
   const patch: Partial<PromptFormData> = {
     petaKonsep: normalisasiPeta(r.petaKonsep),
+    ...(r.learningProgression && typeof r.learningProgression === 'object' ? { learningProgression: {
+      entryCompetency: teks((r.learningProgression as Record<string, unknown>).entryCompetency),
+      targetCompetency: teks((r.learningProgression as Record<string, unknown>).targetCompetency),
+      performanceEvidence: teks((r.learningProgression as Record<string, unknown>).performanceEvidence),
+      nextLearningReadiness: teks((r.learningProgression as Record<string, unknown>).nextLearningReadiness),
+    } } : {}),
     konteksMasalah: { ...konteksKosong(), ...(r.konteksMasalah && typeof r.konteksMasalah === 'object' ? (Object.fromEntries(Object.entries(r.konteksMasalah as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Partial<KonteksMasalah>) : {}) },
   };
   const ked = r.kedalaman as { aktif?: unknown } | undefined;

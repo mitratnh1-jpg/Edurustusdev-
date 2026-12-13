@@ -136,6 +136,12 @@ export const INITIAL_FORM_DATA: PromptFormData = {
   perangkat: ['HP Murid', 'Laptop Guru', 'Proyektor'],
   internet: 'stabil',
   karakterSiswaKendala: 'Murid sangat aktif bermain gadget namun cenderung impulsif mengklik link promo atau undian di WhatsApp.',
+  learningProgression: {
+    entryCompetency: 'Murid dapat menggunakan browser dan membedakan pesan pribadi dengan pesan dari sumber resmi.',
+    targetCompetency: 'Murid mampu menganalisis ciri phishing dan menerapkan verifikasi URL sebelum membuka tautan.',
+    performanceEvidence: 'Murid menghasilkan lembar analisis kasus dan mendemonstrasikan prosedur verifikasi URL dengan alasan yang benar.',
+    nextLearningReadiness: 'Murid siap mempelajari pengamanan akun, autentikasi berlapis, dan respons insiden sederhana.',
+  },
   konteksDekatSiswa: 'Kasus nyata pembobolan rekening atau akun game online akibat link phishing yang marak di kalangan remaja.',
 
   // 4. ALUR

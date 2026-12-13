@@ -127,6 +127,17 @@ export interface ApprovalState {
 }
 
 /** Konteks dan permasalahan nyata. Kolom konteks sendiri memakai konteksDekatSiswa (kompatibel dengan data lama). */
+export interface LearningProgression {
+  /** Kompetensi yang dibawa murid sebelum unit dimulai. */
+  entryCompetency: string;
+  /** Kompetensi inti yang harus berkembang pada unit ini. */
+  targetCompetency: string;
+  /** Bukti performa yang menunjukkan penguasaan. */
+  performanceEvidence: string;
+  /** Kesiapan untuk pembelajaran berikutnya. */
+  nextLearningReadiness: string;
+}
+
 export interface KonteksMasalah {
   fenomena: string;
   masalah: string;
@@ -177,6 +188,8 @@ export interface PromptFormData {
   konteksDekatSiswa: string;
   /** Fenomena, masalah, relevansi, produk belajar (opsional; data lama tidak memilikinya). */
   konteksMasalah?: KonteksMasalah;
+  /** Jalur kompetensi agar unit tidak berdiri sendiri dan capaian dapat diverifikasi. */
+  learningProgression?: LearningProgression;
 
   // 3b. PETA KONSEP & KEDALAMAN (opsional; data lama tetap valid)
   petaKonsep?: PetaKonsep;

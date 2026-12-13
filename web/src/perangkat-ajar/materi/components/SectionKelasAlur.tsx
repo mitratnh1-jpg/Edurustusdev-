@@ -321,6 +321,32 @@ export const SectionKelasAlur: React.FC<SectionKelasAlurProps> = ({
               })}
             </div>
           </div>
+
+          <div className="md:col-span-2 border-2 border-dashed border-emerald-500 rounded-lg p-3 space-y-3 bg-emerald-50/50">
+            <div>
+              <p className="text-xs font-bold uppercase text-stone-800">Jalur Kompetensi (Learning Progression)</p>
+              <p className="text-[11px] text-stone-600">Lengkapi agar unit terhubung dengan kemampuan awal, capaian yang ditargetkan, bukti performa, dan pembelajaran berikutnya.</p>
+            </div>
+            {([
+              ['entryCompetency', 'Kompetensi awal', 'Apa yang sudah dapat dilakukan murid sebelum unit ini?'],
+              ['targetCompetency', 'Kompetensi target', 'Kemampuan utama yang harus berkembang pada akhir unit?'],
+              ['performanceEvidence', 'Bukti performa', 'Produk atau performa apa yang dapat diamati dan dinilai?'],
+              ['nextLearningReadiness', 'Kesiapan berikutnya', 'Apa yang siap dipelajari murid setelah unit ini?'],
+            ] as const).map(([key, title, hint]) => (
+              <div key={key}>
+                <label className="block text-xs font-bold uppercase text-stone-800 mb-0.5">{title}</label>
+                <p className="text-[11px] text-stone-600 mb-1">{hint}</p>
+                <textarea
+                  rows={2}
+                  value={data.learningProgression?.[key] || ''}
+                  onChange={(e) => onChange('learningProgression', { ...(data.learningProgression || { entryCompetency: '', targetCompetency: '', performanceEvidence: '', nextLearningReadiness: '' }), [key]: e.target.value })}
+                  placeholder={hint}
+                  className="w-full px-3 py-2 text-sm border-2 border-stone-900 rounded bg-white focus:outline-none focus:ring-2 focus:ring-stone-900"
+                  style={{ fontSize: 16 }}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

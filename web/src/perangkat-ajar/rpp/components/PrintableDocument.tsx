@@ -207,7 +207,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
   // Lembar Pengesahan Resmi Dokumen (Sesuai Kurikulum Merdeka)
   const renderTandaTanganPengesahan = (contextTitle: string) => (
-    <div className="mt-8 pt-4 border-t-2 border-black page-break-inside-avoid">
+    <div className="mt-8 pt-4 border-t-2 border-black page-break-inside-avoid print-signature-block">
       <div className="text-center font-bold text-xs uppercase tracking-wider text-neutral-800 mb-1">
         LEMBAR PENGESAHAN {contextTitle.toUpperCase()}
       </div>
@@ -332,7 +332,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
     const lkpdAda = adaIsiLkpd(lkpd);
 
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 print-lampiran-document">
         <div className="text-center pb-2">
           <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500 block">
             DOKUMEN PENDUKUNG PEMBELAJARAN
@@ -594,7 +594,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
     const pakai321 = daftarRefleksi.length === 0 || daftarRefleksi.some((rf) => /3\s*[-–]\s*2\s*[-–]\s*1/.test(rf.nama));
 
     return (
-      <div key={modul.id} className={`relative space-y-6 ${isMultiPrint && index > 0 ? 'page-break-before pt-6' : ''}`}>
+      <div key={modul.id} className={`relative space-y-6 print-rpp-document ${isMultiPrint && index > 0 ? 'page-break-before pt-6' : ''}`}>
         {renderKopSurat()}
 
         {/* Quick Table Editor Action (Screen only) */}
