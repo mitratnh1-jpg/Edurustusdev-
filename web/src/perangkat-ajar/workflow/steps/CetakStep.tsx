@@ -113,10 +113,8 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               <span className="rt-label block">2 · Unit</span>
               <UnitPicker
                 units={ws.units}
-                materi={ws.materi}
                 activeIndex={ws.safeModulIndex}
                 onSelect={(i) => ws.setSelectedModulIndex(i)}
-                showStatus={false}
               />
             </div>
           )}

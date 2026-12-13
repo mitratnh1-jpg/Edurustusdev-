@@ -120,7 +120,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
       patchLogo({ logoSumber: 'unggah', logoSekolah: uploaded, logoKode: '' });
     } else {
       const res = logoText.trim() ? extractLogoSource(logoText) : null;
-      if (res && !res.ok) setLogoError(res.error);
+      if (res && 'error' in res) setLogoError(res.error);
       patchLogo({ logoSumber: 'url', logoSekolah: res && res.ok ? res.src : '', logoKode: logoText });
     }
   };
@@ -154,7 +154,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
       setLogoError('');
       patchLogo({ logoSumber: 'url', logoSekolah: res.src, logoKode: value });
     } else {
-      setLogoError(res.error);
+      setLogoError('error' in res ? res.error : '');
       patchLogo({ logoSumber: 'url', logoSekolah: '', logoKode: value });
     }
   };

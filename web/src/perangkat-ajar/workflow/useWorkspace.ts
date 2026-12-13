@@ -274,7 +274,7 @@ export function useWorkspace() {
     ];
 
     const failure = results.find((r) => !r.ok);
-    if (failure && !failure.ok) {
+    if (failure && 'reason' in failure) {
       setStorageStatus(failure.reason);
       if (!storageWarnedRef.current) {
         storageWarnedRef.current = true;

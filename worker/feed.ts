@@ -14,10 +14,10 @@ export async function feed(env: Env, req: Request): Promise<Response> {
     env.DB.prepare(`SELECT title, slug, excerpt AS d, author_name, published_at, updated_at FROM articles WHERE ${W} ORDER BY published_at DESC LIMIT ${LIMIT}`).bind(now).all<Row>(),
     env.DB.prepare(`SELECT title, slug, summary AS d, NULL AS author_name, published_at, updated_at FROM guides WHERE ${W} ORDER BY published_at DESC LIMIT ${LIMIT}`).bind(now).all<Row>(),
   ]);
-  const items = [
-    ...(a.results || []).map(r => ({ ...r, path: `/articles/${r.slug}/`, cat: 'Artikel' })),
-    ...(g.results || []).map(r => ({ ...r, path: `/guides/${r.slug}/`, cat: 'Panduan' })),
-  ].sort((x, y) => String(y.published_at).localeCompare(String(x.published_at))).slice(0, LIMIT);
+  const items: Row[] = [
+    ...(a.results || []).map((r: Row) => ({ ...r, path: `/articles/${r.slug}/`, cat: 'Artikel' })),
+    ...(g.results || []).map((r: Row) => ({ ...r, path: `/guides/${r.slug}/`, cat: 'Panduan' })),
+  ].sort((x: Row, y: Row) => String(y.published_at).localeCompare(String(x.published_at))).slice(0, LIMIT);
   const built = rfc822(items.reduce((m, r) => (String(r.updated_at || r.published_at) > m ? String(r.updated_at || r.published_at) : m), '') || now);
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">

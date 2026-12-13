@@ -119,7 +119,7 @@ export async function fileToLogoDataUrl(file: File, maxDim = 480): Promise<strin
   if (file.type === 'image/svg+xml') {
     const text = await file.text();
     const res = extractLogoSource(text.includes('<svg') ? text.slice(text.indexOf('<svg')) : text);
-    if (!res.ok) throw new Error(res.error);
+    if ('error' in res) throw new Error(res.error);
     return res.src;
   }
 
