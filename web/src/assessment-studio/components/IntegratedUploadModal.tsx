@@ -12,7 +12,6 @@ import {
   FileJson,
   Copy,
   Check,
-  Sparkles,
   ExternalLink,
 } from 'lucide-react';
 import { IdentitasSekolahGuru, DataMasterItem, DataSoalItem, DataImpor, ModeImpor, TipePilihanGanda } from '../types';
@@ -475,7 +474,6 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
             <div className="space-y-5">
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-slate-800 space-y-1">
                 <p className="font-black flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-amber-600" />
                   Belum punya soal? Minta AI membuatkan.
                 </p>
                 <p>

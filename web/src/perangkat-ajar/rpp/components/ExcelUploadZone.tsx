@@ -9,7 +9,6 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
-  Sparkles,
 } from 'lucide-react';
 import { ExcelRawRow, ExcelRppRawRow, ParsedExcelResult } from '../types';
 import { parseExcelFile } from '../utils/excelParser';
@@ -226,7 +225,6 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
             </button>
             {onOpenExcelGuideModal && (
               <button type="button" onClick={onOpenExcelGuideModal} className="rt-btn rt-btn-sm" title="Alur pengisian dan prompt untuk Claude ai">
-                <Sparkles className="w-3.5 h-3.5 text-[#0369A1]" />
                 Panduan & prompt Claude ai
               </button>
             )}

@@ -395,12 +395,12 @@ export function useWorkspace() {
       setCurrentDataMode('rpp');
       const gen = generatePerangkatAjarFromRpp(result.rppRows, updatedIdentity);
       setCustomPerangkat(gen);
-      showNotification(`✨ Excel dimuat: ${result.rppRows.length} unit. ATP dan RPP langsung terisi dari kolom yang Anda isi.`);
+      showNotification(`Excel dimuat: ${result.rppRows.length} unit. ATP dan RPP langsung terisi dari kolom yang Anda isi.`);
     } else {
       setRppRows(undefined);
       setCurrentDataMode('cp');
       setCustomPerangkat(null);
-      showNotification(`✨ Excel dimuat: ${result.cpRows.length} unit. ATP dan draf RPP disusun otomatis.`);
+      showNotification(`Excel dimuat: ${result.cpRows.length} unit. ATP dan draf RPP disusun otomatis.`);
     }
   };
 

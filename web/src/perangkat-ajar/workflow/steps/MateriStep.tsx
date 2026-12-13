@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, Eye, FileCode2, Layers, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, Eye, FileCode2, Layers, RotateCcw } from 'lucide-react';
 import type { PromptFormData } from '../../materi/types';
 import { generatePromptInduk } from '../../materi/utils/promptGenerator';
 import { PresetSelector } from '../../materi/components/PresetSelector';
@@ -303,7 +303,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 className="rt-btn rt-btn-dark justify-start text-left !items-start"
                 onClick={() => setAiOpen(true)}
               >
-                <Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>
                   <span className="block font-bold">Manual: lewat prompt AI</span>
                   <span className="block text-[11px] font-normal opacity-90">Rancang sendiri dengan AI. Isian terisi dari Excel.</span>

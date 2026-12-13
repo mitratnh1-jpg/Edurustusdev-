@@ -15,7 +15,6 @@ import {
   Edit3,
   Link2,
   BookOpen,
-  Sparkles,
   Flame,
 } from 'lucide-react';
 

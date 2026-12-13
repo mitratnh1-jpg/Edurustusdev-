@@ -91,7 +91,14 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
   add('apersepsi', 'Apersepsi dan Pemantik', apersepsiUnit(unit));
 
   // 3. Materi lampiran
-  add('materi', 'Materi', materiUnit(unit));
+  // Satu slide per butir materi; uraian dipecah per dua kalimat agar mudah dibaca
+  materiUnit(unit).forEach((butir) => {
+    const m = /^([^:]{3,60}):\s+(.+)$/.exec(butir);
+    const kalimat = (m ? m[2] : butir).split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/);
+    const isi: string[] = [];
+    for (let i = 0; i < kalimat.length; i += 2) isi.push(kalimat.slice(i, i + 2).join(' '));
+    add('materi', m ? m[1] : 'Materi', isi);
+  });
 
   // 4. Quiz / soal latihan: dari kolom Excel; bila kosong, memakai pertanyaan uji pada bahan bacaan
   const soalExcel = barisSoal(r?.soalLatihan);
@@ -271,6 +278,8 @@ body{margin:0;background:#fcfbfa}
 #ax .pr{position:absolute;top:0;left:0;height:7px;width:8%;background:var(--p);z-index:6;transition:width .4s}
 @media(min-width:700px){#ax{font-size:calc(22px*var(--z));max-width:1100px;min-height:560px}#ax.fs{font-size:calc(24px*var(--z))}#ax .s{padding:22px 26px 16px}#ax h2{font-size:1.5em;padding:8px 18px;margin-bottom:16px}#ax .big{font-size:2.8em}#ax .c{padding:16px 20px;margin:14px 0}#ax .g{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}#ax button{padding:10px 20px}#ax .n button{width:56px}}
 @media(min-width:1000px){#ax{font-size:calc(24px*var(--z))}#ax.fs{font-size:calc(28px*var(--z))}#ax.fs .s{padding-left:max(26px,calc((100% - 1100px)/2));padding-right:max(26px,calc((100% - 1100px)/2))}}
+#ax .s{line-height:1.65;overflow-wrap:anywhere}#ax .s>*{max-width:820px;margin-left:auto;margin-right:auto}#ax .g{grid-template-columns:1fr}
+@media(min-width:900px){#ax .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#ax *{animation:none!important;transition:none!important}}
 `;
 

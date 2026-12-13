@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PromptFormData } from '../types';
-import { Palette, FileQuestion, Image, Eye, Code, School, Flame, Sparkles } from 'lucide-react';
+import { Palette, FileQuestion, Image, Eye, Code, School, Flame } from 'lucide-react';
 
 interface SectionVisualCatatanProps {
   data: PromptFormData;
@@ -66,7 +66,6 @@ export const SectionVisualCatatan: React.FC<SectionVisualCatatanProps> = ({
           <div className="p-3.5 border-2 border-stone-900 bg-[#FAF7F2] rounded-lg space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-emerald-800" />
                 <label className="text-xs font-bold uppercase text-stone-900">
                   Pilihan Efek & Animasi Slide
                 </label>
