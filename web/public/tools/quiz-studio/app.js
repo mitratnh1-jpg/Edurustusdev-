@@ -199,7 +199,7 @@
   function ready() { var is = QS.issues(qz); if (window.QSImages.broken(qz)) is.push({ msg: 'Ada gambar yang gagal dimuat.' }); if (is.length) { alert(is[0].msg + (is.length > 1 ? ' (dan ' + (is.length - 1) + ' lainnya)' : '')); return false; } return true; }
 
   function fetchText(u) { if (cache[u]) return Promise.resolve(cache[u]); return fetch(u).then(function (r) { if (!r.ok) throw new Error('Gagal memuat ' + u); return r.text(); }).then(function (t) { cache[u] = t; return t; }); }
-  function exportHtml() {
+  function exportHtml(cb) {
     if (!ready()) return; var c = qz.quiz.collect, connected = c.mode === 'connected', nv = QS.videos(qz).length;
     if (nv && !confirm('Kuis ini memuat ' + nv + ' video. Video hanya dapat diputar bila kuis dibuka lewat tautan https (mis. tautan Terbitkan atau berkas yang Anda unggah ke hosting), tidak dari berkas HTML yang dibuka langsung di perangkat. Tetap unduh HTML?')) return;
     if (connected) { if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.endpoint)) return alert('URL Web App belum valid. Selesaikan langkah Connected terlebih dahulu.'); if (qz.quiz.registered_hash !== QS.hash(qz)) return alert('Soal berubah sejak terakhir didaftarkan ke Spreadsheet. Tekan "Daftarkan kuis ke Spreadsheet" dahulu.'); }
@@ -207,14 +207,15 @@
       var pkg = QS.publicPackage(qz, !connected); if (!connected) pkg.quiz.collect = { mode: 'basic', whatsapp: c.whatsapp, group: c.group, email: c.email };
       var data = JSON.stringify(pkg).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
       var body = '<div id="app"></div><script>' + f[0].replace(/<\/script/gi, '<\\/script') + '<\/script><script>' + f[1].replace(/<\/script/gi, '<\\/script') + '<\/script><script>QSEngine.run(document.getElementById("app"), ' + data + ');<\/script>';
-      var shell = K.docShell(qz.quiz.title || 'Kuis', body).replace('</style>', f[2] + '</style>');
+      var shell = window.ALUR.withKop(K.docShell(qz.quiz.title || 'Kuis', body).replace('</style>', f[2] + '</style>'));
+      if (typeof cb === 'function') return cb(shell);
       if (shell.length > 8e6) alert('Berkas HTML cukup besar (' + (shell.length / 1048576).toFixed(1) + ' MB). Bisa lambat di ponsel lama.');
       K.download((qz.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.html', 'text/html', shell); K.ev('document_exported');
     }, function (e) { alert(e.message); });
   }
   function preview() { if (!ready()) return; out.textContent = ''; var p = QS.publicPackage(qz, true); p.quiz.collect = { mode: 'basic' }; window.QSEngine.run(out, p, { preview: true }); out.scrollIntoView({ behavior: 'smooth' }); K.ev('tool_workflow_completed'); }
   function printView() {
-    if (!ready()) return; out.textContent = ''; var o = h('div', {}); o.append(h('h1', {}, qz.quiz.title || 'Lembar Soal'), h('p', { class: 'muted' }, 'Nama: ____________________   Kelas: ______   Tanggal: ____________'));
+    if (!ready()) return; out.textContent = ''; var o = h('div', {}), kop = window.ALUR.kopNode(); if (kop) o.append(kop); o.append(h('h1', {}, qz.quiz.title || 'Lembar Soal'), h('p', { class: 'muted' }, 'Nama: ____________________   Kelas: ______   Tanggal: ____________'));
     qz.questions.forEach(function (x, i) {
       o.append(h('p', {}, h('b', {}, (i + 1) + '. '), x.prompt)); if (x.image) o.append(h('img', { src: x.image.src, alt: x.image.caption, style: 'max-width:60%' })); if (x.video) o.append(h('p', { class: 'muted' }, 'Video (' + QS.VIDEO_PROVIDERS[x.video.provider] + '): ' + QS.videoWatchUrl(x.video) + (x.video.caption ? ' — ' + x.video.caption : '')));
       if (x.type === 'multiple_choice') o.append(h('ol', { type: 'A' }, x.options.map(function (p) { return h('li', {}, p.text, p.image ? h('img', { src: p.image.src, alt: p.image.caption, style: 'display:block;max-width:40%' }) : null); })));
@@ -315,12 +316,12 @@
     if (step === 'id') {
       m.fase = m.fase || '';
       var cls = field('Kelas', inp(m, 'class_label', { max: 60 }));
-      body = [h('h2', {}, 'Identitas'), field('Judul kuis', inp(m, 'title', { max: 120 })), field('Sekolah (satuan pendidikan)', inp(m, 'school', { max: 120 })), field('Fase', sel(m, 'fase', ['', 'A', 'B', 'C', 'D', 'E', 'F'].map(function (f) { return [f, f ? 'Fase ' + f : 'Belum dipilih']; }))), cls, field('Mata pelajaran', inp(m, 'subject', { max: 80 })), A.cpList(m.cp, function (v) { m.cp = v; persist(); })];
+      body = [h('h2', {}, 'Identitas'), field('Judul kuis', inp(m, 'title', { max: 120 })), field('Sekolah (satuan pendidikan)', inp(m, 'school', { max: 120 })), field('Fase', sel(m, 'fase', ['', 'A', 'B', 'C', 'D', 'E', 'F'].map(function (f) { return [f, f ? 'Fase ' + f : 'Belum dipilih']; }))), cls, field('Mata pelajaran', inp(m, 'subject', { max: 80 })), A.cpList(m.cp, function (v) { m.cp = v; persist(); }), A.kopCard()];
     } else if (step === 'soal') {
       var src = [['manual', 'Manual'], ['import', 'Excel / File'], ['markdown', 'Markdown'], ['bank', 'Bank Soal']];
       body = [h('h2', {}, 'Susun soal'), h('div', { class: 'tabs', role: 'tablist' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? excelTab() : tab === 'markdown' ? mdTab() : tab === 'bank' ? bankTab() : manualTab());
     } else if (step === 'atur') body = [settingsPanel()];
-    else body = [publishPanel(), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
+    else body = [publishPanel(), A.hostCard(exportHtml, true), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
     bd.append(modeBar());
     bd.append.apply(bd, flat(body));
     bd.append(h('nav', { class: 'al-nav', 'aria-label': 'Langkah' }, [['id', 'Identitas'], ['soal', 'Soal'], ['atur', 'Atur'], ['kirim', 'Terbit']].map(function (t) { return h('button', { type: 'button', 'aria-current': step === t[0] ? 'step' : false, onclick: function () { go(t[0]); } }, t[1]); })));

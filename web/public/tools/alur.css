@@ -12,3 +12,6 @@
 body.tool{padding-bottom:6rem}
 /* Donasi cukup satu, di header */
 .qs-foot a[href*="donasi"],#ftr a[href*="donasi"]{display:none}
+.al-fld{display:block;margin:.6rem 0;font-weight:600}.al-fld input{display:block;width:100%;min-height:44px;font-size:16px}
+.al-kop{display:flex;align-items:center;gap:12px;text-align:center;border-bottom:3px double #000;padding:8px;margin:.6rem 0;background:#fff;color:#000}.al-kop img{width:64px;height:64px;object-fit:contain}.al-kop>div{flex:1;display:flex;flex-direction:column}
+@media print{.al-card,.al-nav{display:none}}

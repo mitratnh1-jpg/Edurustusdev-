@@ -52,6 +52,7 @@ else a='Dinilai guru';
 return h('div',{class:'pp-kr'},h('b',{},n+'.'),' ',a)}
 
 function render(ws,o){o=o||{};var P=PAPER[o.paper]||PAPER.a4,doc=h('div',{class:'pp-paper pp-'+(PAPER[o.paper]?o.paper:'a4')+' pp-fs'+(o.fs===12?12:11)}),qn=0,idl=IDL[ws.idMode]||'Nama',meta=[],lv;
+var kop=window.ALUR&&ALUR.kopNode();if(kop)doc.append(kop);
 doc.append(h('h1',{class:'pp-title'},ws.title||'Lembar kerja'));
 if(o.ident!==false)doc.append(h('div',{class:'pp-id'},h('div',{class:'pp-idr'},h('span',{},idl+' :'),h('i',{})),h('div',{class:'pp-idr pp-s'},h('span',{},'Kelas :'),h('i',{})),h('div',{class:'pp-idr'},h('span',{},'Tanggal :'),h('i',{})),h('div',{class:'pp-idr pp-s pp-sc2'},h('span',{},'Nilai :'),h('i',{}))));
 lv=[ws.level,ws.kelas?'Kelas '+ws.kelas:'',ws.fase?'Fase '+ws.fase:''].filter(Boolean).join(' · ');
