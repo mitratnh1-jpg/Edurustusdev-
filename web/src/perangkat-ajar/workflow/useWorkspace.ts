@@ -462,9 +462,16 @@ export function useWorkspace() {
   };
 
   // Handle identity update
-  const handleSaveIdentity = (updated: SchoolIdentity) => {
+  const handleSaveIdentity = (updated: SchoolIdentity, diam = false) => {
     setIdentity(updated);
-    if (customPerangkat && rppRows) {
+    // Perubahan logo/kop saja tidak perlu menyusun ulang perangkat (suntingan RPP tetap utuh).
+    const TAMPILAN = ['logoSekolah', 'logoSumber', 'logoKode', 'tanpaKop'];
+    const isiBerubah = Object.keys({ ...identity, ...updated }).some(
+      (k) => !TAMPILAN.includes(k) && identity[k as keyof SchoolIdentity] !== updated[k as keyof SchoolIdentity]
+    );
+    if (customPerangkat && !isiBerubah) {
+      setCustomPerangkat({ ...customPerangkat, identity: updated });
+    } else if (customPerangkat && rppRows) {
       const regenerated = generatePerangkatAjarFromRpp(rppRows, updated);
       // Media dan tautan lampiran tidak ada di Excel: bawa dari data sebelumnya
       regenerated.modulAjarList.forEach((m, i) => {
@@ -478,7 +485,7 @@ export function useWorkspace() {
         identity: updated,
       });
     }
-    showNotification('Identitas satuan pendidikan dan guru pengampu berhasil disimpan.');
+    if (!diam) showNotification('Identitas satuan pendidikan dan guru pengampu berhasil disimpan.');
   };
 
   // Kosongkan seluruh identitas (sekolah, guru, kepala sekolah, kop, logo) dalam satu klik

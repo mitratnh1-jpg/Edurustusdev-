@@ -300,3 +300,9 @@
     break-inside: avoid;
   }
 }
+
+/* Jendela mengambang: satu tombol keluar merah di kanan atas */
+.tombol-keluar{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:30;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border-radius:12px;border:2px solid #000!important;background:#dc2626!important;color:#fff!important;box-shadow:2px 2px 0 #000;cursor:pointer}
+.tombol-keluar:hover,.tombol-keluar:active{background:#b91c1c!important}
+.lapis-keluar{padding-top:calc(64px + env(safe-area-inset-top))!important}
+.lapis-keluar>:not(.tombol-keluar){max-height:calc(100dvh - 76px - env(safe-area-inset-top))!important}

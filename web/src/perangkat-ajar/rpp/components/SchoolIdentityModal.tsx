@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Check, School, User, Calendar, UploadCloud, Link2, Trash2, ImageOff } from 'lucide-react';
 import { SchoolIdentity } from '../types';
-import { extractLogoSource, fileToLogoDataUrl } from '../utils/logo';
+import { extractLogoSource, fileToLogoDataUrl, idDrive, tautanLogo } from '../utils/logo';
 import { FASE_LABEL, JENJANG_LIST, faseDariKelas, getJenjang, kelasUntuk, type Jenjang } from '../utils/jenjang';
 
 interface SchoolIdentityModalProps {
@@ -89,17 +89,49 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
   const [logoError, setLogoError] = React.useState('');
   const [logoBusy, setLogoBusy] = React.useState(false);
   const [previewBroken, setPreviewBroken] = React.useState(false);
-
-  React.useEffect(() => {
-    setFormData(identity);
-    setLogoText(identity.logoKode ?? '');
-    setUploaded(identity.logoSumber === 'unggah' ? identity.logoSekolah ?? '' : '');
-    setLogoError('');
-  }, [identity]);
+  const [cadangan, setCadangan] = React.useState(false);
 
   React.useEffect(() => {
     setPreviewBroken(false);
+    setCadangan(false);
   }, [formData.logoSekolah]);
+
+  // ---- Simpan otomatis ----------------------------------------------------
+  const [tersimpan, setTersimpan] = React.useState(false);
+  const tunda = React.useRef<(() => void) | null>(null);
+  const awal = React.useRef(true);
+  const simpanRef = React.useRef(onSave);
+  simpanRef.current = onSave;
+
+  React.useEffect(() => {
+    if (awal.current) {
+      awal.current = false;
+      return;
+    }
+    setTersimpan(false);
+    const simpan = () => {
+      tunda.current = null;
+      let hasil = formData;
+      if (hasil.logoSumber === 'unggah' && !hasil.logoSekolah) hasil = { ...hasil, logoSumber: 'bawaan', logoKode: '' };
+      // Program/konsentrasi keahlian hanya untuk SMK; jangan ikut tercetak di jenjang lain
+      if (getJenjang(hasil) !== 'SMK') hasil = { ...hasil, programKeahlian: '', konsentrasiKeahlian: '', kategoriMapel: 'umum' };
+      simpanRef.current(hasil);
+      setTersimpan(true);
+    };
+    tunda.current = simpan;
+    const t = window.setTimeout(simpan, 500);
+    return () => window.clearTimeout(t);
+  }, [formData]);
+
+  // Jendela ditutup (atau halaman dimuat ulang) sebelum jeda habis: simpan seketika
+  React.useEffect(() => {
+    const flush = () => tunda.current?.();
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -159,24 +191,6 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    let result = formData;
-    if (mode === 'url' && logoText.trim() && !formData.logoSekolah) {
-      setLogoError(logoError || 'Logo dari URL/kode embed belum terbaca. Perbaiki atau pilih Tanpa logo.');
-      return;
-    }
-    if (mode === 'unggah' && !formData.logoSekolah) {
-      result = { ...formData, logoSumber: 'bawaan', logoKode: '' };
-    }
-    if (getJenjang(result) !== 'SMK') {
-      // Program/konsentrasi keahlian hanya untuk SMK; jangan ikut tercetak di jenjang lain
-      result = { ...result, programKeahlian: '', konsentrasiKeahlian: '', kategoriMapel: 'umum' };
-    }
-    onSave(result);
-    onClose();
-  };
-
   const jenjang: Jenjang = getJenjang(formData);
   const kelasPilihan = kelasUntuk(jenjang);
 
@@ -206,7 +220,8 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
     </button>
   );
 
-  const effectiveLogo = formData.logoSekolah || '';
+  const idLogo = idDrive(formData.logoSekolah || '');
+  const effectiveLogo = cadangan && idLogo ? `https://drive.google.com/thumbnail?id=${idLogo}&sz=w500` : tautanLogo(formData.logoSekolah);
 
   const handleClear = () => {
     if (!onClear) return;
@@ -214,21 +229,17 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
       'Kosongkan semua identitas (sekolah, guru, kepala sekolah, kop surat, dan logo)?\n\nData ATP dan RPP tidak ikut terhapus.'
     );
     if (!ok) return;
+    tunda.current = null;
     onClear();
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+    <div className="lapis-keluar fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
+        <X className="w-6 h-6" />
+      </button>
       <div className="bg-[#FFFDF7] neo-box-lg max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 relative animate-in fade-in zoom-in-95 duration-150">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Tutup"
-          className="absolute top-4 right-4 p-1.5 rounded-lg bg-neutral-100 hover:bg-rose-100 border-2 border-black"
-        >
-          <X className="w-5 h-5" />
-        </button>
 
         <div className="flex items-center gap-2 mb-4 pb-3 border-b-2 border-black">
           <div className="w-8 h-8 rounded-lg bg-amber-400 border-2 border-black flex items-center justify-center">
@@ -244,7 +255,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
           {/* Satuan pendidikan */}
           <div className="p-3 bg-amber-50 border-2 border-black rounded-xl space-y-3">
             <Field
@@ -274,7 +285,8 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
                     alt="Pratinjau logo sekolah"
                     className="max-w-full max-h-full object-contain"
                     referrerPolicy="no-referrer"
-                    onError={() => setPreviewBroken(true)}
+                    onError={() => (idLogo && !cadangan ? setCadangan(true) : setPreviewBroken(true))}
+                    onLoad={() => setPreviewBroken(false)}
                   />
                 ) : (
                   <ImageOff className="w-6 h-6 text-neutral-400" aria-label="Tanpa logo" />
@@ -283,14 +295,14 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
               <div className="text-[11px] text-neutral-600 leading-snug">
                 {previewBroken ? (
                   <span className="font-bold text-red-700">
-                    Gambar tidak dapat dimuat dari alamat ini. Dokumen dicetak tanpa logo.
+                    Gambar belum bisa dimuat. Di Google Drive, ubah akses berkas menjadi "Siapa saja yang memiliki link", lalu tempel ulang tautannya.
                   </span>
                 ) : mode === 'bawaan' ? (
                   'Tanpa logo. Kop surat dan watermark dicetak tanpa gambar.'
                 ) : mode === 'unggah' ? (
-                  'Logo unggahan Anda. Tersimpan di peramban ini (localStorage) dan tidak dikirim ke server.'
+                  'Logo unggahan: hanya tampil di RPP dan dokumen cetak, tidak ikut slide materi.'
                 ) : (
-                  'Logo dari URL / kode embed.'
+                  'Logo dari tautan: tampil di RPP dan slide materi.'
                 )}
               </div>
             </div>
@@ -298,8 +310,13 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
             <div className="grid grid-cols-3 gap-2">
               {modeBtn('bawaan', 'Tanpa logo', <ImageOff className="w-3.5 h-3.5" />)}
               {modeBtn('unggah', 'Unggah', <UploadCloud className="w-3.5 h-3.5" />)}
-              {modeBtn('url', 'URL / Embed', <Link2 className="w-3.5 h-3.5" />)}
+              {modeBtn('url', 'Google Drive', <Link2 className="w-3.5 h-3.5" />)}
             </div>
+
+            <p className="text-[11px] text-neutral-700 bg-amber-50 border border-amber-400 rounded-lg p-2 leading-relaxed">
+              <b>Google Drive:</b> logo tampil di RPP dan di slide HTML materi (Blogger/Vercel).<br />
+              <b>Unggah foto:</b> tanpa server, logo hanya tampil di RPP/dokumen cetak dan tidak disertakan di slide materi.
+            </p>
 
             {mode === 'unggah' && (
               <div className="space-y-1.5">
@@ -323,19 +340,19 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
             {mode === 'url' && (
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-neutral-800 block" htmlFor="logo-kode">
-                  URL gambar atau kode embed
+                  Tautan Google Drive atau URL gambar
                 </label>
                 <textarea
                   id="logo-kode"
                   rows={3}
                   value={logoText}
                   onChange={(e) => handleLogoText(e.target.value)}
-                  placeholder={'https://contoh.com/logo.png\natau  <img src="https://contoh.com/logo.png">  atau  <svg>…</svg>'}
+                  placeholder={'https://drive.google.com/file/d/…/view\natau  <img src="https://contoh.com/logo.png">  atau  <svg>…</svg>'}
                   className="w-full px-2.5 py-1.5 border-2 border-black rounded-lg text-xs bg-white font-mono"
                   spellCheck={false}
                 />
                 <p className="text-[11px] font-semibold text-neutral-700">
-                  Boleh tautan Google Drive (akses &quot;Siapa saja yang memiliki link&quot;) atau tautan gambar langsung Google Foto (lh3.googleusercontent.com). Di HTML Blogger logo hanya berupa tautan, jadi logo dari unggah berkas tidak ikut.
+                  Cara: di Google Drive pilih foto → Bagikan → akses &quot;Siapa saja yang memiliki link&quot; → Salin link → tempel di atas. Tautan gambar langsung lain (https) juga bisa.
                 </p>
                 <p className="text-[11px] text-neutral-500">
                   Dari kode embed hanya alamat gambar (atau SVG) yang diambil; iframe dan skrip tidak dipakai.
@@ -575,21 +592,10 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
                 <span>Hapus identitas</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="neo-btn px-4 py-2 bg-neutral-200 hover:bg-neutral-300 text-black text-xs font-bold rounded-lg"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={logoBusy}
-              className="neo-btn px-5 py-2 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-black text-xs font-black rounded-lg flex items-center gap-1.5"
-            >
+            <span role="status" className="ml-auto flex items-center gap-1.5 text-xs font-bold text-emerald-700">
               <Check className="w-4 h-4" />
-              <span>Simpan Identitas</span>
-            </button>
+              {tersimpan ? 'Tersimpan' : 'Tersimpan otomatis saat diisi'}
+            </span>
           </div>
         </form>
       </div>

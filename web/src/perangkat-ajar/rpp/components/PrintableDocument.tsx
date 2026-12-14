@@ -1,3 +1,4 @@
+import { tautanLogo } from '../utils/logo';
 import React from 'react';
 import {
   SchoolIdentity,
@@ -51,7 +52,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 }) => {
   // Logo kop & watermark mengikuti identitas. Tanpa logo (atau alamat rusak) = dicetak tanpa gambar
   const [brokenLogo, setBrokenLogo] = React.useState<string | null>(null);
-  const customLogo = identity.logoSekolah && identity.logoSekolah !== brokenLogo ? identity.logoSekolah : '';
+  const customLogo = identity.logoSekolah && identity.logoSekolah !== brokenLogo ? tautanLogo(identity.logoSekolah) : '';
   const schoolLogoUrl = customLogo;
   const watermarkUrl = customLogo;
 

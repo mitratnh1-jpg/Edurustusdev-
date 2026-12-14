@@ -1,4 +1,5 @@
 import React from 'react';
+import { X } from 'lucide-react';
 import { PencilLine } from 'lucide-react';
 import { APP_NAME } from './brand';
 
@@ -13,7 +14,10 @@ interface WelcomeModalProps {
 export const WelcomeModal: React.FC<WelcomeModalProps> = ({ isOpen, onManual, onSkip }) => {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 no-print">
+    <div className="lapis-keluar fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 no-print">
+      <button type="button" onClick={onSkip} aria-label="Tutup" title="Tutup" className="tombol-keluar">
+        <X className="w-6 h-6" />
+      </button>
       <div
         role="dialog"
         aria-modal="true"

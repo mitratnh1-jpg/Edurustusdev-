@@ -250,7 +250,10 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
   const inputAngka = 'mt-1 w-full p-2.5 border border-slate-300 rounded-lg text-sm font-bold';
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overscroll-contain bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="lapis-keluar fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overscroll-contain bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
+        <X className="w-6 h-6" />
+      </button>
       <div
         role="dialog"
         aria-modal="true"
@@ -268,13 +271,6 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
               <p className="text-xs text-slate-400">Satu file mengisi Identitas, Data Master (CP, ATP), dan Data Soal sekaligus</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Tutup"
-            className="w-9 h-9 shrink-0 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Tab */}

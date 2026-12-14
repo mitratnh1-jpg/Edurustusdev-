@@ -22,6 +22,18 @@ function decodeEntities(s: string): string {
     .replace(/&gt;/gi, '>');
 }
 
+/** ID berkas dari berbagai bentuk tautan Google Drive; '' bila bukan tautan berkas Drive. */
+export function idDrive(url: string): string {
+  if (!/^(https?:\/\/)?(drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com|lh3\.googleusercontent\.com\/d\/)/i.test(url)) return '';
+  return /(?:\/d\/|[?&]id=)([\w-]{10,})/.exec(url)?.[1] ?? '';
+}
+
+/** Alamat yang bisa langsung dipakai pada <img> (termasuk memperbaiki tautan Drive yang tersimpan lama). */
+export function tautanLogo(src?: string): string {
+  const id = idDrive(src || '');
+  return id ? `https://lh3.googleusercontent.com/d/${id}=w500` : src || '';
+}
+
 /** Periksa satu alamat gambar: URL http/https atau data URI gambar. */
 export function validateLogoSrc(input: string): LogoParse {
   const s = (input || '').trim();
@@ -81,8 +93,10 @@ export function extractLogoSource(raw: string): LogoParse {
   if (/photos\.app\.goo\.gl|photos\.google\.com/.test(t)) {
     return fail('Tautan berbagi Google Foto tidak bisa ditampilkan. Pakai Google Drive atau tautan gambar langsung (lh3.googleusercontent.com).');
   }
-  const drive = /drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(t);
-  return validateLogoSrc(drive ? `https://drive.google.com/thumbnail?id=${drive[1]}&sz=w400` : t);
+  if (/drive\.google\.com\/(drive\/)?(u\/\d+\/)?folders\//i.test(t)) {
+    return fail('Itu tautan folder. Buka fotonya, pilih Bagikan, lalu salin tautan berkas gambarnya.');
+  }
+  return validateLogoSrc(tautanLogo(t));
 }
 
 // ---------------------------------------------------------------------------

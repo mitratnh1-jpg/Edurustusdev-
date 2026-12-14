@@ -292,7 +292,10 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs no-print overflow-hidden">
+    <div className="lapis-keluar fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs no-print overflow-hidden">
+      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
+        <X className="w-6 h-6" />
+      </button>
       <div className="bg-[#FFFDF7] neo-box-lg max-w-6xl w-full h-[94dvh] flex flex-col relative animate-in fade-in zoom-in-95 duration-150 border-[3px] border-black shadow-[8px_8px_0px_#000]">
         
         {/* Top Header */}
@@ -318,13 +321,6 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
             >
               <Save className="w-4 h-4" />
               <span>Simpan Perubahan</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl bg-neutral-100 hover:bg-rose-100 border-2 border-black"
-              title="Tutup"
-            >
-              <X className="w-5 h-5" />
             </button>
           </div>
         </div>

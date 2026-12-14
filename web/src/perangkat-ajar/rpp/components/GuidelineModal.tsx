@@ -9,14 +9,11 @@ export const GuidelineModal: React.FC<GuidelineModalProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+    <div className="lapis-keluar fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
+        <X className="w-6 h-6" />
+      </button>
       <div className="bg-[#FFFDF7] neo-box-lg max-w-3xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 relative">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg bg-neutral-100 hover:bg-rose-100 border-2 border-black"
-        >
-          <X className="w-5 h-5" />
-        </button>
 
         <div className="flex items-center gap-2.5 mb-4 pb-3 border-b-2 border-black">
           <div className="w-9 h-9 rounded-xl bg-blue-400 border-2 border-black flex items-center justify-center">

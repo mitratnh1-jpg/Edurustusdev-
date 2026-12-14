@@ -204,7 +204,7 @@ export default function App() {
             isOpen={ws.isIdentityModalOpen}
             onClose={() => ws.setIsIdentityModalOpen(false)}
             identity={ws.identity}
-            onSave={ws.handleSaveIdentity}
+            onSave={(u) => ws.handleSaveIdentity(u, true)}
             onClear={ws.handleClearIdentity}
           />
         )}

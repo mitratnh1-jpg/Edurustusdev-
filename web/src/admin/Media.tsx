@@ -5,7 +5,7 @@ import { SkelGrid } from './Skel';
 
 const isImg = (m: string) => m.startsWith('image/');
 export function MediaPicker({ onPick, onClose, scope = 'general', owner = '' }: { onPick: (key: string) => void; onClose: () => void; scope?: string; owner?: string }) {
-  return <div className="modal" role="dialog" aria-modal="true" aria-label="Pustaka media"><div className="sheet"><div className="bar"><h2>Pilih media</h2><button className="btn" onClick={onClose}>Tutup</button></div><Library scope={scope} owner={owner} onPick={onPick} /></div></div>;
+  return <div className="modal" role="dialog" aria-modal="true" aria-label="Pustaka media"><div className="sheet"><div className="bar"><h2>Pilih media</h2><button className="btn keluar" onClick={onClose}>✕ Tutup</button></div><Library scope={scope} owner={owner} onPick={onPick} /></div></div>;
 }
 export default function Media() { return <><div className="bar"><h1>Pustaka media</h1></div><Library scope="general" owner="" /></>; }
 

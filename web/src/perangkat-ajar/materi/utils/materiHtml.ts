@@ -21,6 +21,7 @@ import { CSS_VISUAL, renderVisual, visualMenggantikanIsi, type VisualInstruction
 import { adalahPreset, CSS_LAYOUT, CSS_PRESET, KELAS_PRESET, type PresetDeck } from './slideStyles';
 import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 import { adaPenandaKaya, CSS_KAYA, kayaAdaAudio, renderKaya, segmenKaya } from './slideKaya';
+import { CSS_ISTILAH, daftarIstilahHtml, segmenTeks } from './rapikanTeks';
 import { CSS_IKON } from './ikonIlustrasi';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
@@ -438,23 +439,37 @@ function isiPoin(s: Slide): string {
   return `<ul class="bp u${u}">${li}</ul>`;
 }
 
+/** Prosa menjadi paragraf; deretan "Istilah: penjelasan" menjadi kartu istilah. */
+function susunProsa(paragraf: string[], judul = '', sumber = ''): string {
+  const kepala = judul ? `<h3>${esc(judul)}</h3>` : '';
+  const segmen = segmenTeks(paragraf);
+  return segmen.map((g, i) => {
+    if (g.jenis === 'istilah') return daftarIstilahHtml(g.daftar, esc);
+    const p = g.paragraf.map((l) => `<p>${l.map(esc).join('<br>')}</p>`).join('');
+    return `<article class="rd">${i === 0 ? kepala : ''}${p}${sumber && i === segmen.length - 1 ? `<small class="rd-src">Sumber: ${esc(sumber)}</small>` : ''}</article>`;
+  }).join('');
+}
+
 function isiBacaan(s: Slide): string {
   const paragraf = String(s.isi || '').trim().split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  const isi = paragraf.map((p) => {
+  let teks: string[] = [];
+  let html = '';
+  const tulis = () => { html += susunProsa(teks); teks = []; };
+  paragraf.forEach((p) => {
     const a = pisahAudio(p);
-    const teks = a.teks ? `<p>${esc(a.teks).replace(/\n/g, '<br>')}</p>` : '';
-    const audio = a.audio ? `<div class="rd-audio">${tombolAudio(a.audio, a.bahasa)}</div>` : '';
-    return teks + audio;
-  }).join('');
-  return `<article class="rd">${isi}</article>`;
+    if (a.teks) teks.push(a.teks);
+    if (a.audio) { tulis(); html += `<div class="rd-audio">${tombolAudio(a.audio, a.bahasa)}</div>`; }
+  });
+  tulis();
+  return html;
 }
 
 function isiBlokTerstruktur(s: Slide): string {
   const blok = s.content || [];
   if (!blok.length) return isiPoin(s);
   return blok.map((b, i) => {
-    if (b.type === 'text') return `<article class="c paragraf"><p>${esc(b.text).replace(/\n/g, '<br>')}</p></article>`;
-    if (b.type === 'reading') return `<article class="rd">${b.heading ? `<h3>${esc(b.heading)}</h3>` : ''}${b.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}${b.source ? `<small class="rd-src">Sumber: ${esc(b.source)}</small>` : ''}</article>`;
+    if (b.type === 'text') return segmenTeks([b.text]).some((g) => g.jenis === 'istilah') ? susunProsa([b.text]) : `<article class="c paragraf"><p>${esc(b.text).replace(/\n/g, '<br>')}</p></article>`;
+    if (b.type === 'reading') return susunProsa(b.paragraphs, b.heading === 'Bacaan Materi' || b.heading === s.judul ? '' : b.heading, b.source);
     if (b.type === 'audio') return `<article class="c audio-card"><div class="au-head"><b>${esc(b.label || (b.kind === 'vocabulary' ? 'Vocabulary' : 'Listening'))}</b><span class="au-badge">${b.kind === 'vocabulary' ? 'VOCABULARY' : 'LISTENING'}</span></div>${b.phonetic ? `<p class="au-meta">${esc(b.phonetic)}</p>` : ''}${b.meaning ? `<p><b>Arti:</b> ${esc(b.meaning)}</p>` : ''}${tombolAudio(b.text, b.language)}${b.kind === 'listening' ? `<details class="au-transcript"><summary>Tampilkan transkrip</summary><p>${esc(b.text)}</p></details>` : ''}</article>`;
     if (b.type === 'bullets' || b.type === 'steps') return `<article class="c"><${b.type === 'steps' ? 'ol' : 'ul'}>${b.items.map((x) => `<li>${esc(x)}</li>`).join('')}</${b.type === 'steps' ? 'ol' : 'ul'}></article>`;
     if (b.type === 'term') return `<article class="c term-card"><b>${esc(b.term)}</b><p>${esc(b.definition)}</p></article>`;
@@ -682,7 +697,7 @@ const CSS_AUDIO = String.raw`
 
 const CSS_READING = String.raw`
 #ax .rd{max-width:66ch;margin:12px auto;padding:clamp(16px,3vw,26px);background:rgba(255,255,255,.96);border:1px solid rgba(13,13,14,.14);border-radius:16px;line-height:1.8;font-size:clamp(17px,1.8vw,21px);text-align:left;overflow-wrap:anywhere}
-#ax .rd p{margin:0 0 1em;text-indent:1.1em}#ax .rd p:last-child{margin-bottom:0}#ax .rd-audio{margin:8px 0 0}
+#ax .rd p{margin:0 0 1em}#ax .rd p:last-child{margin-bottom:0}#ax .rd-audio{margin:8px 0 0}
 `;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -890,9 +905,10 @@ export function buildMateriHtml(
     .join('');
 
   // Logo: dari Identitas sekolah; bila kosong, memakai logo tambahan di Atur slide
-  const logo = /^(data:image\/|https:\/\/)/.test(identity.logoSekolah || '') ? identity.logoSekolah! : gambarUrl(opsi.logo).url || '';
+  // Berkas unggahan (data:) sengaja tidak ikut slide: tanpa server ia hanya untuk RPP/dokumen cetak.
+  const logo = gambarUrl(identity.logoSekolah).url || gambarUrl(opsi.logo).url || '';
   const cover =
-    `<section class="s${halamanTunggal ? '' : ' on'}" style="text-align:center">${logo ? `<img src="${esc(logo)}" alt="Logo sekolah" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
+    `<section class="s${halamanTunggal ? '' : ' on'}" style="text-align:center">${logo ? `<img src="${esc(logo)}" alt="Logo sekolah" referrerpolicy="no-referrer" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
     `<div>${chips}</div>${identity.schoolName ? `<p><b>${esc(identity.schoolName)}</b></p>` : ''}` +
     `<div class="c cy" style="max-width:520px;margin-left:auto;margin-right:auto">` +
     `<input id="axgn" class="in" type="text" maxlength="60" autocomplete="name" aria-label="Nama lengkap" placeholder="Nama lengkap (wajib)">` +
@@ -912,7 +928,8 @@ export function buildMateriHtml(
       const pesan = s.keyMessage && struktur ? `<p class="km">${esc(s.keyMessage)}</p>` : '';
       // Diagram proses yang memuat persis semua butir menggantikan kartu, agar tidak tampil dua kali.
       const kembar = !!vis && visualMenggantikanIsi(s.isi, s.visualIntent);
-      return `<section class="s${slidePoin(s) ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${vis}${kembar ? '' : isiSlide(s)}</section>`;
+      const badan = kembar ? '' : isiSlide(s);
+      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${vis}${badan}</section>`;
     })
     .join('');
 
@@ -940,6 +957,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual ? CSS_IKON : ''}${adaKaya ? CSS_KAYA : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual ? CSS_IKON : ''}${adaKaya ? CSS_KAYA : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
   );
 }
