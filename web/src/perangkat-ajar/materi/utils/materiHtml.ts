@@ -827,7 +827,9 @@ export function buildMateriHtml(
       const struktur = !!(s.role || s.layout || s.keyMessage || vis);
       const atributStruktur = (s.role ? ` data-role="${esc(s.role)}"` : '') + (s.layout ? ` data-layout="${esc(s.layout)}"` : '');
       const pesan = s.keyMessage && struktur ? `<p class="km">${esc(s.keyMessage)}</p>` : '';
-      return `<section class="s${slidePoin(s) ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${vis}${isiSlide(s)}</section>`;
+      // Diagram proses yang memuat persis semua butir menggantikan kartu, agar tidak tampil dua kali.
+      const kembar = !!vis && s.visualIntent?.type === 'process' && s.isi.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n') === s.visualIntent.keyElements.join('\n');
+      return `<section class="s${slidePoin(s) ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${vis}${kembar ? '' : isiSlide(s)}</section>`;
     })
     .join('');
 

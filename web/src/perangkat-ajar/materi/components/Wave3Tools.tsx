@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { lembarKerjaMarkdown } from '../utils/lintasStudio';
 import { History, Gauge, Accessibility, RotateCcw, ExternalLink } from 'lucide-react';
 import type { PromptFormData } from '../types';
 import type { Slide } from '../utils/materiHtml';
@@ -35,6 +36,14 @@ export const Wave3Tools: React.FC<Props> = ({ data, slides, unitKey, jenjang, on
 
   return <section className="rt-card overflow-hidden no-print" aria-label="Studio praktik dan tindak lanjut pembelajaran">
     <div className="px-4 py-3 bg-[#10213f] text-white"><h3 className="font-bold">Studio Praktik & Tindak Lanjut</h3><p className="text-xs text-blue-100">Tindak lanjut asesmen, pemeriksaan slide, dan riwayat lokal per unit. Job sheet dibuat di Worksheet Studio.</p></div>
+    <div className="px-3 pt-3 flex flex-wrap items-center gap-2">
+      {(['lkpd', 'jobsheet'] as const).map((jenis) => (
+        <button key={jenis} type="button" className="rt-btn rt-btn-sm" disabled={!lembarKerjaMarkdown(data, jenis)} onClick={() => download(`${jenis}-worksheet-studio.md`, lembarKerjaMarkdown(data, jenis), 'text/markdown')}>
+          Unduh {jenis === 'lkpd' ? 'LKPD' : 'job sheet'} (.md)
+        </button>
+      ))}
+      <span className="text-[11px] text-neutral-600">Dari tujuan di peta konsep. Impor berkasnya di Worksheet Studio.</span>
+    </div>
     <div className="p-3 flex flex-wrap gap-2 border-b border-stone-200" role="tablist" aria-label="Fitur gelombang tiga">
       {([['followup','Remedial & Pengayaan',Gauge],['quality','Kualitas & Aksesibilitas',Accessibility],['history','Riwayat Revisi',History]] as const).map(([id,label,Icon]) => <button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={`rt-btn rt-btn-sm ${tab===id?'rt-btn-primary':''}`}><Icon className="w-3.5 h-3.5"/>{label}</button>)}
     </div>

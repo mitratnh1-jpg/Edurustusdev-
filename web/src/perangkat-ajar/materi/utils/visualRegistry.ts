@@ -201,7 +201,7 @@ function renderUrutan(v: VisualInstruction, jenis: 'process' | 'cause-effect'): 
   const bw = 420; const x = (W - bw) / 2; const gap = 34;
   const heights = el.map((e) => 30 + bungkus(e, 36, 3).length * LH);
   const extra = jenis === 'cause-effect' ? 18 : 0;
-  const H = 8 + heights.reduce((a, h) => a + h + gap + extra, 0) - gap;
+  const H = 8 + heights.reduce((a, h) => a + h + gap + extra, 0) - gap + 8;
   let s = svgBuka(id, W, H, v.altText, v.purpose);
   let y = 8;
   el.forEach((e, i) => {

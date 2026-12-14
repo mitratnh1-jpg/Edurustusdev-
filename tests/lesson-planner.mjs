@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis'; export * from './utils/lintasStudio';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -365,6 +365,29 @@ ok(bagus.length === 0, 'slide yang baik tidak menghasilkan temuan palsu');
   ok(L.susunInstruksional(h.slides).diubah === 0, 'susun instruksional idempoten');
   const g = L.bacaDataGrafik('Senin ; 12\nSelasa ; 7,5\nrusak');
   ok(g.data.length === 2 && g.data[1].value === 7.5 && g.salah[0] === 'rusak', 'data grafik dibaca dan baris salah dilaporkan');
+}
+
+// Lintas studio: peta konsep -> Worksheet Studio
+{
+  const vm = await import('node:vm');
+  vm.runInThisContext(fs.readFileSync(new URL('../web/public/tools/worksheet-studio/excel.js', import.meta.url), 'utf8'));
+  const peta = { tujuan: [{ id: 't1', pernyataan: 'Menjelaskan alur rem', buktiBelajar: 'Bagan alur', kriteria: ['Urutan benar'] }], konsep: [{ id: 'k1', judul: 'Tekanan fluida', tujuanIds: ['t1'] }] };
+  const data = { topikMateri: 'Rem cakram', mataPelajaran: 'Otomotif', petaKonsep: peta };
+  for (const jenis of ['lkpd', 'jobsheet']) {
+    const r = globalThis.WSX.parseMd(L.lembarKerjaMarkdown(data, jenis));
+    ok(r.warnings.length === 0 && r.ws.blocks.some((b) => b.type === 'checklist'), `${jenis} terbaca Worksheet Studio tanpa peringatan ${JSON.stringify(r.warnings)}`);
+  }
+  ok(L.lembarKerjaMarkdown({ petaKonsep: { tujuan: [], konsep: [] } }, 'lkpd') === '', 'tanpa tujuan tidak ada lembar kerja');
+  const h = L.susunInstruksional([{ id: 's', bagian: 'materi', judul: 'Tekanan', isi: 'a', conceptIds: ['k1'] }], peta);
+  ok(h.slides[0].objectiveIds.join() === 't1', 'tujuan slide diturunkan dari konsep');
+}
+
+// Diagram proses otomatis tidak menggandakan butir
+{
+  const s = L.susunInstruksional([{ id: 'p', bagian: 'materi', judul: 'Langkah kerja', isi: 'Siapkan alat\nPeriksa rem\nRapikan' }]).slides;
+  const u = { key: 'u', nomor: 1, judul: 'Rem', atpItems: [], modul: { rppFormat: {} } };
+  const h = L.buildMateriHtml(u, { schoolName: 'SMK' }, s);
+  ok(h.includes('data-role="process"') && !/<li class="c [^>]*>(?:(?!<\/li>).)*Siapkan alat/.test(h), 'butir diagram proses tidak diulang sebagai kartu');
 }
 
 process.exit(fail ? 1 : 0);

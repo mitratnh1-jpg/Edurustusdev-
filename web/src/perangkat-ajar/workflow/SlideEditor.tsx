@@ -59,7 +59,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
   };
   const [infoSusun, setInfoSusun] = React.useState('');
   const susun = () => {
-    const h = susunInstruksional(slides);
+    const h = susunInstruksional(slides, peta);
     if (!h.diubah) return setInfoSusun('Semua slide materi sudah punya fungsi instruksional.');
     simpanTitik('Sebelum susun instruksional');
     onChange(h.slides);
