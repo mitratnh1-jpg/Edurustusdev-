@@ -63,7 +63,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
     if (!h.diubah) return setInfoSusun('Semua slide materi sudah punya fungsi instruksional.');
     simpanTitik('Sebelum susun instruksional');
     onChange(h.slides);
-    setInfoSusun(`${h.diubah} slide diberi fungsi dan layout, ${h.visual} diagram proses dibuat. Periksa hasilnya; versi sebelumnya ada di Riwayat revisi.`);
+    const rinci = Object.entries(h.jenis).map(([k, n]) => `${n} ${k}`).join(', ');
+    setInfoSusun(`${h.diubah} slide diberi fungsi dan layout, ${h.pesan} pesan utama diturunkan dari tulisanmu, ${h.visual} diagram dibuat${rinci ? ` (${rinci})` : ''}. Diagram hanya dibuat dari struktur yang kamu tulis; periksa hasilnya. Versi sebelumnya ada di Riwayat revisi.`);
   };
   const set = (i: number, patch: Partial<Slide>) => onChange(slides.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => {

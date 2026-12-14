@@ -21,10 +21,18 @@ Patch ini aditif: properti `Slide` lama tidak diubah, semua field baru opsional,
 | 7A Pratinjau | `workflow/SlidePratinjauPanel.tsx` | Pratinjau desktop dan ponsel (iframe sandbox) memakai HTML yang sama dengan ekspor |
 | 7A Riwayat | `workflow/SlideRevisiPanel.tsx`, `materi/utils/slideRiwayat.ts` | Titik revisi lintas sesi per unit (maks. 8, dibatasi ukuran); memulihkan menyimpan keadaan sekarang lebih dulu |
 | Penyimpanan | `materi/utils/slideRiwayat.ts` (`migrasiDenganBackup`) | schemaVersion 2 hanya diberikan pada slide yang sudah memuat field instruksional; backup ditulis sebelum penanda versi; slide lama tidak berubah |
+| 6/7 Susun otomatis lanjutan | `materi/utils/komposisiOtomatis.ts` | Pesan utama = kalimat pertama prosa guru (daftar langkah dan tabel tidak diberi pesan dari butir pertama). Diagram dibuat HANYA dari struktur yang tertulis: tabel `Aspek \| A \| B` (perbandingan), baris bertahun (linimasa), rantai berpanah atau baris Sebab/Mekanisme/Akibat (sebab-akibat), semua baris `A -> B : ket` (peta konsep), `langkah \| alasan` (contoh terselesaikan). Satu baris yang tidak cocok membatalkan diagram |
+| Anti-ganda | `visualRegistry.ts` (`sumberIsi`, `visualMenggantikanIsi`) | Visual otomatis menggantikan daftar teks hanya selama isi slide sama dengan tanda saat disusun; bila guru mengedit isi, teks tampil lagi |
+| 8 Assessment Studio | `materi/utils/lintasStudio.ts` (`kisiKisiAsesmen`, `kisiKisiJson`), `Wave3Tools.tsx` | Unduh kisi-kisi `.json` yang dibaca Impor Assessment Studio (hanya data master, soal tidak diubah). Level/dimensi/kesukaran ditandai usulan |
+| 8 RPP | `lintasStudio.ts` (`periksaKeterlacakanRpp`), `Wave3Tools.tsx`, `MateriStep.tsx` | TP RPP dibandingkan dengan tujuan peta konsep (dua arah, kemiripan kata). Hanya melaporkan; RPP tidak diubah |
+| 8 Worksheet Studio dua arah | `lintasStudio.ts` (`gabungHandoff`), `web/public/tools/worksheet-studio/app.js` (`lpCard`) | Planner menulis handoff ke localStorage (`edu.handoff.lp`, maks. 10 unit); Worksheet Studio menawarkan "Buat lembar" / "Buat versi terbaru". Pembaruan selalu menjadi lembar baru, lembar yang sudah diedit tidak ditimpa |
 
 ## Belum dikerjakan
-- `buildSlides()` belum otomatis membuat slide instruksional; role/layout diisi guru, lewat adapter, atau lewat impor JSON AI (sengaja, agar alur Excel lama tidak berubah).
-- Editor data grafik (`data-chart`: titik, satuan, sumber) di UI; saat ini hanya lewat impor JSON.
-- Wave 8: integrasi RPP, Worksheet Studio, Job Sheet, asesmen (sumber tujuan/konsep bersama).
-- Tes responsif, keyboard, dan tablet pada peramban nyata belum dijalankan; pratinjau ponsel hanya mensimulasikan lebar.
-- Migrasi massal yang MENAIKKAN semua slide lama ke schemaVersion 2 sengaja tidak dilakukan (akan mengubah tampilan slide lama).
+- Penulisan balik ke dokumen RPP (mengubah TP di `modulAjarList`) belum ada; integrasi RPP baru berupa pemeriksaan keterlacakan.
+- Assessment Studio hanya menerima kisi-kisi searah (JSON). Soal dan hasil asesmen belum dibaca kembali ke Lesson Planner.
+- Handoff Worksheet Studio hanya bekerja di peramban dan origin yang sama; pembaruan tidak menggabungkan (merge) ke lembar yang sudah diedit.
+- Diagram otomatis tidak mencakup grafik data (butuh angka, satuan, dan sumber dari guru), anatomi komponen, dan konteks-scene.
+- `buildSlides()` tidak diubah; penyusunan tetap lewat tombol di editor.
+- Typecheck penuh dan `vite build` belum dapat dijalankan di lingkungan penyusun (dependensi tidak terpasang); jalankan `npm run typecheck && npm run build` di Codespace.
+- Uji antarmuka di peramban (tombol baru, editor grafik, keyboard, tablet) belum dilakukan.
+- Migrasi massal yang menaikkan semua slide lama ke schemaVersion 2 sengaja tidak dilakukan.

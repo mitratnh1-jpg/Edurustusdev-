@@ -17,7 +17,7 @@ import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from '
 import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
 import { gambarUrl, videoEmbed } from './mediaLink';
 import { loadStored, saveStored } from '../../rpp/utils/persistence';
-import { CSS_VISUAL, renderVisual, type VisualInstruction } from './visualRegistry';
+import { CSS_VISUAL, renderVisual, visualMenggantikanIsi, type VisualInstruction } from './visualRegistry';
 import { adalahPreset, CSS_LAYOUT, CSS_PRESET, KELAS_PRESET, type PresetDeck } from './slideStyles';
 import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 
@@ -828,7 +828,7 @@ export function buildMateriHtml(
       const atributStruktur = (s.role ? ` data-role="${esc(s.role)}"` : '') + (s.layout ? ` data-layout="${esc(s.layout)}"` : '');
       const pesan = s.keyMessage && struktur ? `<p class="km">${esc(s.keyMessage)}</p>` : '';
       // Diagram proses yang memuat persis semua butir menggantikan kartu, agar tidak tampil dua kali.
-      const kembar = !!vis && s.visualIntent?.type === 'process' && s.isi.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n') === s.visualIntent.keyElements.join('\n');
+      const kembar = !!vis && visualMenggantikanIsi(s.isi, s.visualIntent);
       return `<section class="s${slidePoin(s) ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${vis}${kembar ? '' : isiSlide(s)}</section>`;
     })
     .join('');

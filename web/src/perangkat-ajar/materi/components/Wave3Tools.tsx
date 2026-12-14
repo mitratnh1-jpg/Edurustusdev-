@@ -1,23 +1,34 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { lembarKerjaMarkdown } from '../utils/lintasStudio';
+import { bacaHandoff, gabungHandoff, KUNCI_HANDOFF, kisiKisiAsesmen, kisiKisiJson, lembarKerjaMarkdown, periksaKeterlacakanRpp } from '../utils/lintasStudio';
 import { History, Gauge, Accessibility, RotateCcw, ExternalLink } from 'lucide-react';
 import type { PromptFormData } from '../types';
 import type { Slide } from '../utils/materiHtml';
 import { buatRencanaTindakLanjut, periksaSlide, ringkasPerubahan, type RevisionEntry } from '../utils/wave3';
 import { loadStored, saveStored } from '../../rpp/utils/persistence';
 
-interface Props { data: PromptFormData; slides: Slide[]; unitKey: string; jenjang?: string; onRestore: (snapshot: Partial<PromptFormData>) => void; }
+interface Props { data: PromptFormData; slides: Slide[]; unitKey: string; unitJudul?: string; /** TP/ATP pada RPP unit ini (hanya dibaca). */ tpRpp?: string[]; jenjang?: string; onRestore: (snapshot: Partial<PromptFormData>) => void; }
 type Wave3Store = Record<string, unknown>;
 const readPart = <T,>(unitKey: string, part: string): T | null => { const all = loadStored<Wave3Store>('wave3') || {}; return (all[`${part}:${unitKey}`] as T) ?? null; };
 const writePart = (unitKey: string, part: string, value: unknown) => { const all = loadStored<Wave3Store>('wave3') || {}; saveStored('wave3', { ...all, [`${part}:${unitKey}`]: value }); };
 
-export const Wave3Tools: React.FC<Props> = ({ data, slides, unitKey, jenjang, onRestore }) => {
+export const Wave3Tools: React.FC<Props> = ({ data, slides, unitKey, unitJudul, tpRpp, jenjang, onRestore }) => {
   const [nilai, setNilai] = useState<Record<string, number>>(() => readPart<Record<string, number>>(unitKey, 'mastery') || {});
   const [history, setHistory] = useState<RevisionEntry[]>(() => readPart<RevisionEntry[]>(unitKey, 'history') || []);
   const [tab, setTab] = useState<'followup'|'quality'|'history'>('followup');
   const [lastSnapshot, setLastSnapshot] = useState('');
   const issues = useMemo(() => periksaSlide(slides), [slides]);
   const plans = useMemo(() => buatRencanaTindakLanjut(data, nilai), [data, nilai]);
+  const temuanRpp = useMemo(() => periksaKeterlacakanRpp(tpRpp ?? [], data), [tpRpp, data]);
+  const kisi = useMemo(() => kisiKisiAsesmen(data), [data]);
+
+  // Handoff ke Worksheet Studio (satu asal, localStorage origin yang sama). Hanya menulis bila isi berubah.
+  useEffect(() => {
+    try {
+      const lama = bacaHandoff(localStorage.getItem(KUNCI_HANDOFF));
+      const baru = gabungHandoff(lama, unitKey, unitJudul || data.topikMateri || 'Unit', data);
+      if (baru !== lama) localStorage.setItem(KUNCI_HANDOFF, JSON.stringify(baru));
+    } catch { /* penyimpanan diblokir: unduhan manual tetap tersedia */ }
+  }, [data, unitKey, unitJudul]);
 
   useEffect(() => { writePart(unitKey, 'mastery', nilai); }, [nilai, unitKey]);
   useEffect(() => {
@@ -42,8 +53,14 @@ export const Wave3Tools: React.FC<Props> = ({ data, slides, unitKey, jenjang, on
           Unduh {jenis === 'lkpd' ? 'LKPD' : 'job sheet'} (.md)
         </button>
       ))}
-      <span className="text-[11px] text-neutral-600">Dari tujuan di peta konsep. Impor berkasnya di Worksheet Studio.</span>
+      <span className="text-[11px] text-neutral-600">Dari tujuan di peta konsep. Worksheet Studio di peramban ini juga menawarkan versi terbaru otomatis (tanpa menimpa lembar yang sudah kamu edit).</span>
     </div>
+    <div className="px-3 pt-2 flex flex-wrap items-center gap-2">
+      <button type="button" className="rt-btn rt-btn-sm" disabled={!kisi.masterList.length} onClick={() => download('kisi-kisi-assessment-studio.json', kisiKisiJson(data), 'application/json')}>Unduh kisi-kisi (.json)</button>
+      <span className="text-[11px] text-neutral-600">Impor di Assessment Studio (Impor/Ekspor). Hanya mengisi data master; soal tidak diubah.</span>
+      {kisi.peringatan.length > 0 && kisi.masterList.length > 0 && <ul className="w-full text-[11px] text-amber-900 list-disc pl-5">{kisi.peringatan.slice(0, 4).map((p) => <li key={p}>{p}</li>)}</ul>}
+    </div>
+    {temuanRpp.length > 0 && <div className="mx-3 mt-2 border rounded-lg p-2 text-xs space-y-1" role="status"><b>Keterlacakan ke RPP: {temuanRpp.length} temuan</b>{temuanRpp.slice(0, 6).map((t, n) => <p key={n}><b>{t.jenis === 'tp-rpp-tanpa-tujuan' ? 'TP RPP belum ada di materi' : 'Tujuan materi belum ada di TP RPP'}:</b> {t.teks}<br/><span className="text-neutral-600">{t.dampak} {t.tindakan}</span></p>)}<p className="text-[11px] text-neutral-500">Hanya pemeriksaan; RPP tidak diubah.</p></div>}
     <div className="p-3 flex flex-wrap gap-2 border-b border-stone-200" role="tablist" aria-label="Fitur gelombang tiga">
       {([['followup','Remedial & Pengayaan',Gauge],['quality','Kualitas & Aksesibilitas',Accessibility],['history','Riwayat Revisi',History]] as const).map(([id,label,Icon]) => <button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={`rt-btn rt-btn-sm ${tab===id?'rt-btn-primary':''}`}><Icon className="w-3.5 h-3.5"/>{label}</button>)}
     </div>

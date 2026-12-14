@@ -390,4 +390,79 @@ ok(bagus.length === 0, 'slide yang baik tidak menghasilkan temuan palsu');
   ok(h.includes('data-role="process"') && !/<li class="c [^>]*>(?:(?!<\/li>).)*Siapkan alat/.test(h), 'butir diagram proses tidak diulang sebagai kartu');
 }
 
+// ---------- Wave 6 lanjutan: diagram otomatis hanya dari struktur eksplisit ----------
+{
+  const M = (judul, isi, extra = {}) => ({ id: judul, bagian: 'materi', judul, isi, ...extra });
+  const u = { key: 'u', nomor: 1, judul: 'Rem', atpItems: [], modul: { rppFormat: {} } };
+  const html = (sl) => L.buildMateriHtml(u, { schoolName: 'SMK' }, sl);
+  const jalan = (sl) => L.susunInstruksional(sl);
+
+  const bandingIsi = 'Aspek | Rem cakram | Rem tromol\nPendinginan | Lebih baik | Lebih rendah\nPerawatan | Mudah diperiksa | Perlu dibongkar';
+  const a = jalan([M('Perbedaan rem', bandingIsi)]);
+  ok(a.slides[0].role === 'comparison' && a.slides[0].layout === 'comparison' && a.slides[0].visualIntent?.type === 'comparison', 'tabel "A | B" menjadi perbandingan');
+  ok(a.slides[0].isi === bandingIsi && a.slides[0].judul === 'Perbedaan rem', 'judul dan isi guru tidak berubah');
+  const ha = html(a.slides);
+  ok(ha.includes('<table>') && ha.includes('Lebih baik') && !/<li[^>]*>[^<]*Pendinginan \|/.test(ha), 'tabel dirender dan baris tidak diulang sebagai teks');
+  const diedit = html([{ ...a.slides[0], isi: bandingIsi + '\nBiaya | Sedang | Murah' }]);
+  ok(diedit.includes('Biaya'), 'isi yang diedit guru tampil kembali (tanda tidak cocok)');
+  ok(jalan([M('Perbedaan rem', 'Aspek | A | B\nX | 1 |')]).slides[0].visualIntent === undefined, 'tabel dengan sel kosong tidak dibuat diagram');
+
+  const tl = jalan([M('Sejarah rem', '1900: Rem tromol\n1950 - Rem cakram mobil\n1978: ABS')]);
+  ok(tl.slides[0].visualIntent?.type === 'timeline' && tl.slides[0].visualIntent.labels.join() === '1900,1950,1978', 'linimasa dari baris bertahun');
+  ok(jalan([M('Sejarah rem', '1900: Rem tromol\nawal mula\n1978: ABS')]).slides[0].visualIntent === undefined, 'linimasa dibatalkan bila ada baris tanpa tahun');
+
+  const sa = jalan([M('Dampak rem blong', 'Minyak rem bocor → Tekanan turun → Rem tidak berfungsi')]);
+  ok(sa.slides[0].visualIntent?.type === 'cause-effect' && sa.slides[0].visualIntent.keyElements.length === 3, 'rantai berpanah menjadi sebab-akibat');
+  const sb = jalan([M('Pengaruh gesekan', 'Sebab: kampas tipis\nMekanisme: gesekan berkurang\nAkibat: jarak berhenti naik')]);
+  ok(sb.slides[0].visualIntent?.type === 'cause-effect', 'baris berlabel Sebab/Mekanisme/Akibat menjadi sebab-akibat');
+
+  const pk = jalan([M('Hubungan gaya', 'Pedal -> Master silinder : meneruskan gaya\nMaster silinder -> Kaliper : tekanan fluida')]);
+  ok(pk.slides[0].visualIntent?.type === 'concept-map' && pk.slides[0].visualIntent.keyElements.length === 3 && pk.slides[0].layout === 'diagram', 'relasi berpanah eksplisit menjadi peta konsep');
+  ok(jalan([M('Hubungan', 'A -> B : x\nB juga terkait dengan C')]).slides[0].visualIntent === undefined, 'satu baris bukan relasi membatalkan peta konsep (tidak mengarang)');
+
+  const wc = jalan([M('Contoh soal gaya', 'Tulis yang diketahui | agar tidak ada data terlewat\nPilih rumus F = m.a | karena gaya dan percepatan')]);
+  ok(wc.slides[0].visualIntent?.type === 'worked-example' && wc.slides[0].role === 'worked-example', 'langkah | alasan menjadi contoh terselesaikan');
+
+  const pm = jalan([M('Gaya gesek', 'Gaya gesek adalah gaya yang melawan gerak. Besarnya bergantung pada permukaan.')]);
+  ok(pm.slides[0].keyMessage === 'Gaya gesek adalah gaya yang melawan gerak.' && pm.pesan === 1, 'pesan utama = kalimat pertama prosa guru');
+  ok(L.pesanUtamaDari('Siapkan alat\nPeriksa rem\nRapikan') === '', 'daftar langkah pendek tidak diberi pesan dari butir pertama');
+  ok(L.pesanUtamaDari('A | B | C\n1 | 2 | 3') === '', 'tabel tidak diberi pesan utama dari baris pertama');
+  ok(jalan([M('Gaya', 'Gaya gesek melawan gerak.', { keyMessage: 'Pesan guru' })]).slides[0].keyMessage === 'Pesan guru', 'pesan utama guru tidak ditimpa');
+  const panjang = L.pesanUtamaDari('Kata '.repeat(120).trim());
+  ok(panjang.length <= 200 && panjang.endsWith('…'), 'pesan utama dibatasi tanpa memotong kata');
+  ok(jalan(jalan([M('Perbedaan rem', bandingIsi)]).slides).diubah === 0, 'susun tetap idempoten dengan diagram baru');
+  const xss = jalan([M('Perbedaan x', 'Aspek | <script>alert(1)</script> | B\nK | <img src=x onerror=1> | 2')]);
+  ok(!html(xss.slides).includes('<script>alert(1)') && !html(xss.slides).includes('<img src=x'), 'teks guru di-escape pada diagram otomatis');
+}
+
+// ---------- Wave 8 lanjutan: Assessment Studio, RPP, Worksheet Studio ----------
+{
+  const ks = L.kisiKisiAsesmen(data);
+  ok(ks.masterList.length === 1 && ks.masterList[0].ipk === 'Murid menyusun lembar pemeriksaan rem', 'kisi-kisi: satu baris per tujuan');
+  ok(ks.masterList[0].materi.includes('Gaya gesek ban dan jalan basah') && ks.masterList[0].indikatorSoal.includes('menyusun lembar pemeriksaan'), 'kisi-kisi memuat konsep terkait dan tindakan teramati');
+  ok(ks.peringatan.some((x) => x.includes('usulan')), 'kisi-kisi menandai level sebagai usulan');
+  ok(L.usulLevel('Murid menganalisis penyebab') === 'L3 (HOTS)' && L.usulLevel('Murid menyebutkan komponen') === 'L1 (LOTS)' && L.usulLevel('Murid menyusun daftar') === 'L2 (MOTS)', 'usulan level dari kata kerja');
+  const js = JSON.parse(L.kisiKisiJson(data));
+  ok(Array.isArray(js.masterList) && Array.isArray(js.soalList) && js.soalList.length === 0, 'JSON kisi-kisi cocok dengan impor Assessment Studio (soal kosong)');
+  ok(L.kisiKisiJson({ ...data, petaKonsep: L.petaKosong() }) === '', 'tanpa tujuan tidak ada kisi-kisi');
+
+  const f1 = L.periksaKeterlacakanRpp(['Murid menyusun lembar pemeriksaan rem dengan benar'], data);
+  ok(f1.length === 0, 'RPP: TP yang mirip dengan tujuan tidak ditandai');
+  const f2 = L.periksaKeterlacakanRpp(['Murid menghitung debit air pada pipa'], data);
+  ok(f2.some((x) => x.jenis === 'tp-rpp-tanpa-tujuan') && f2.some((x) => x.jenis === 'tujuan-tanpa-tp-rpp'), 'RPP: TP dan tujuan yang tidak berpasangan dilaporkan dua arah');
+  ok(f2.every((x) => x.dampak && x.tindakan), 'RPP: temuan memuat dampak dan tindakan');
+  ok(L.periksaKeterlacakanRpp([], data).length === 0, 'RPP tanpa TP: tidak ada temuan palsu');
+
+  const h0 = L.bacaHandoff(null);
+  const h1 = L.gabungHandoff(h0, 'u1', 'Rem', data, '2026-12-14T00:00:00Z');
+  ok(h1.units.u1.lkpd.includes('Tujuan 1') && h1.units.u1.jobsheet && h1.units.u1.stamp === '2026-12-14T00:00:00Z', 'handoff memuat LKPD dan job sheet unit');
+  ok(L.gabungHandoff(h1, 'u1', 'Rem', data, '2026-12-15T00:00:00Z') === h1, 'handoff: isi sama tidak mengubah stamp');
+  const data2 = { ...data, petaKonsep: { ...data.petaKonsep, tujuan: [{ ...data.petaKonsep.tujuan[0], pernyataan: 'Murid memeriksa kampas rem' }] } };
+  ok(L.gabungHandoff(h1, 'u1', 'Rem', data2, '2026-12-16T00:00:00Z').units.u1.stamp === '2026-12-16T00:00:00Z', 'handoff: perubahan tujuan memperbarui stamp');
+  ok(L.bacaHandoff('{rusak').v === 1 && Object.keys(L.bacaHandoff('{rusak').units).length === 0, 'handoff rusak diabaikan');
+  let banyak = h0; for (let i = 0; i < 14; i++) banyak = L.gabungHandoff(banyak, 'u' + i, 'U' + i, data, `2026-12-${String(10 + (i % 18)).padStart(2, '0')}T00:00:00Z`);
+  ok(Object.keys(banyak.units).length <= 10, 'handoff dibatasi 10 unit');
+  ok(Object.keys(L.gabungHandoff(h1, 'u1', 'Rem', { ...data, petaKonsep: L.petaKosong() }).units).length === 0, 'tanpa tujuan, unit dihapus dari handoff');
+}
+
 process.exit(fail ? 1 : 0);

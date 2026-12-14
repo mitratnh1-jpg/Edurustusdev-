@@ -34,6 +34,12 @@ export interface VisualInstruction {
   data?: DataPoint[];
   unit?: string;
   source?: string;
+  /**
+   * Tanda isi slide asal bila visual ini disusun otomatis dari tulisan guru (lihat `tandaIsi`).
+   * Selama isi slide masih sama dengan tanda ini, visual menggantikan daftar teks agar tidak tampil dua kali;
+   * begitu guru mengubah isi, tanda tidak cocok dan teks tampil kembali.
+   */
+  sumberIsi?: string;
 }
 
 export const BATAS_VISUAL = {
@@ -43,7 +49,20 @@ export const BATAS_VISUAL = {
   teksPendek: 80,
   teksPanjang: 240,
   dataChart: 12,
+  sumberIsi: 2000,
 } as const;
+
+/** Tanda isi slide: baris tak kosong, dirapikan, dibatasi. Dipakai untuk memastikan visual otomatis masih sesuai isi. */
+export const tandaIsi = (isi: string): string =>
+  String(isi ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, BATAS_VISUAL.sumberIsi);
+
+/** True bila visual (yang sudah menghasilkan HTML) memuat seluruh isi slide sehingga daftar teks tidak perlu ditampilkan lagi. */
+export function visualMenggantikanIsi(isi: string, v: VisualInstruction | undefined): boolean {
+  if (!v) return false;
+  const t = tandaIsi(isi);
+  if (v.sumberIsi) return v.sumberIsi === t;
+  return v.type === 'process' && t === v.keyElements.join('\n');
+}
 
 export const escapeHtml = (v: unknown): string =>
   String(v ?? '')
@@ -100,6 +119,7 @@ export function normalisasiVisual(raw: unknown): { instruksi: VisualInstruction;
     layout: teks(r.layout, 40),
     altText: teks(r.altText, BATAS_VISUAL.teksPanjang),
   };
+  if (typeof r.sumberIsi === 'string' && r.sumberIsi) instruksi.sumberIsi = r.sumberIsi.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').slice(0, BATAS_VISUAL.sumberIsi);
   const catatan = daftar(r.accuracyNotes, 5, BATAS_VISUAL.teksPanjang, temuan, 'Catatan akurasi');
   if (catatan.length) instruksi.accuracyNotes = catatan;
 

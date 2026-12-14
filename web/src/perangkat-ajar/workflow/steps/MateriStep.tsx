@@ -464,7 +464,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           )}
         </Lipat>
 
-        <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
+        <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} unitJudul={activeUnit.judul} tpRpp={activeUnit.atpItems.map((a) => a.tujuanPembelajaran)} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
 
         <BloggerGuide />
       </main>
