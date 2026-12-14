@@ -40,7 +40,7 @@ export const Wave3Tools: React.FC<Props> = ({ data, slides, unitKey, jenjang, on
     </div>
     <nav className="px-3 py-2 flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50" aria-label="Aplikasi terkait">
       <span className="text-xs font-semibold text-neutral-600 w-full sm:w-auto">Aplikasi terkait</span>
-      {([['Worksheet Studio','/tools/worksheet-studio/'],['Assessment Studio','/tools/assessment-studio/'],['Quiz Studio','/tools/quiz-studio/'],['Beranda Rutusdev Edu','/']] as const).map(([label,href]) => <a key={href} href={href} target="_blank" rel="noopener" className="rt-btn rt-btn-sm">{label}<ExternalLink className="w-3.5 h-3.5" aria-hidden="true"/></a>)}
+      {([['Worksheet Studio','/apps/worksheet-studio/'],['Assessment Studio','/apps/assessment-studio/'],['Quiz Studio','/apps/quiz-studio/'],['Beranda Rutusdev Edu','/']] as const).map(([label,href]) => <a key={href} href={href} target="_blank" rel="noopener" className="rt-btn rt-btn-sm">{label}<ExternalLink className="w-3.5 h-3.5" aria-hidden="true"/></a>)}
     </nav>
     <div className="p-4 space-y-3 text-sm">
       {tab==='followup' && <>

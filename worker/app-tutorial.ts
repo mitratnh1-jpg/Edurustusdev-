@@ -16,17 +16,18 @@ ${faq.join('\n')}
 </div></dialog>`;
 
 const lessonTutorial = shell('Cara memakai Lesson Planner',
-  'Gratis, tanpa akun. Data tersimpan di peramban yang Anda pakai, tidak dikirim ke server.',
+  'Gratis, tanpa akun. Perangkat ajar tersimpan di peramban yang Anda pakai, tidak dikirim ke server kami.',
   [
-    step('1. ATP', ['Tekan <b>Isi manual</b>, lalu isi identitas sekolah dan guru. Logo boleh dilewati.', 'Unduh <b>template Excel</b>, isi CP, TP, dan RPP, lalu unggah kembali.', 'Periksa Alur Tujuan Pembelajaran dan daftar unit yang muncul.']),
+    step('1. ATP', ['Tekan <b>Isi manual</b>, lalu isi identitas sekolah dan guru. Logo boleh dilewati.', 'Butuh bantuan AI? Buka <b>Generator Prompt</b>, isi topik dan <b>alokasi waktu (JP)</b>, lalu salin ke Claude ai.', 'Unduh <b>template Excel</b>, isi CP, TP, dan RPP, lalu unggah kembali.', 'Periksa Alur Tujuan Pembelajaran dan daftar unit yang muncul.']),
     step('2. RPP', ['Pilih satu unit, lalu sunting isi RPP lewat <b>editor tabel</b>.', 'Tambahkan gambar atau thumbnail video untuk lampiran.', 'Ulangi untuk unit berikutnya.']),
-    step('3. Materi (boleh dilewati)', ['Isi formulir bertahap dengan tombol <b>Berikutnya</b>.', 'Salin prompt ke Claude ai, lalu terbitkan hasilnya (misalnya lewat Blogger).', 'Tempel tautannya di panel hubungan agar masuk ke Lampiran RPP.']),
+    step('3. Materi (boleh dilewati)', ['Pilih <b>Instan</b> untuk menyalin slide ke Blogger, atau <b>Manual</b> untuk merancang lewat prompt AI.', 'Slide berisi tujuan, apersepsi, materi, soal, <b>refleksi</b>, lalu Kirim Hasil.', 'Nilai bisa dikirim lewat WhatsApp, email, atau Google Spreadsheet.', 'Untuk job sheet, buka <b>Worksheet Studio</b> dari bagian Aplikasi terkait.']),
     step('4. Cetak', ['Pilih dokumen: ATP, RPP + Lampiran, Lampiran saja, Semua RPP, atau ATP + Semua RPP.', 'Pilih kertas F4 atau A4, lanskap atau potret.', 'Tekan cetak, lalu pilih printer atau <b>Simpan sebagai PDF</b>.']),
   ],
-  '<h2>Agar pekerjaan tidak hilang</h2><p>Data tersimpan otomatis di peramban. Pakai <b>ekspor Excel</b> secara berkala, lalu unggah kembali bila berganti perangkat atau data peramban dihapus.</p>',
+  '<h2>Nilai otomatis ke Google Spreadsheet</h2><ol><li>Di langkah Materi, buka <b>Otomatis lewat Google Apps Script</b>, lalu tekan <b>Salin skrip</b>.</li><li>Di script.google.com buat proyek baru, tempel skrip, lalu simpan.</li><li>Pilih fungsi <b>siapkan</b>, tekan Jalankan, lalu izinkan akses.</li><li>Terapkan sebagai <b>Aplikasi web</b>: jalankan sebagai Saya, akses Siapa saja.</li><li>Tempel URL berakhiran /exec ke kolom tautan. Bila memakai Blogger, salin ulang HTML materinya.</li></ol>'
+  + '<h2>Agar pekerjaan tidak hilang</h2><p>Data tersimpan otomatis di peramban. Pakai <b>ekspor Excel</b> secara berkala, lalu unggah kembali bila berganti perangkat atau data peramban dihapus.</p>',
   [
-    ask('Apakah ATP dan RPP dibuat oleh AI?', 'Tidak. Isinya berasal dari Excel dan isian Anda. AI hanya dipakai di langkah Materi, lewat prompt yang Anda salin sendiri.'),
-    ask('Apakah perlu internet?', 'Perlu untuk membuka aplikasi. Setelah terbuka, ATP, RPP, dan cetak bisa dilanjutkan. Langkah Materi memerlukan internet karena memakai Claude ai dan Blogger.'),
+    ask('Apakah ATP dan RPP dibuat oleh AI?', 'Tidak. Isinya berasal dari Excel dan isian Anda. AI hanya membantu lewat prompt yang Anda salin sendiri.'),
+    ask('Apakah perlu internet?', 'Perlu untuk membuka aplikasi. Setelah terbuka, ATP, RPP, dan cetak bisa dilanjutkan. Langkah Materi memerlukan internet karena memakai Claude ai, Blogger, atau Google Apps Script.'),
     ask('Apakah langkah Materi wajib?', 'Tidak. Anda bisa langsung dari RPP ke Cetak.'),
     ask('Cetak tidak sesuai ukuran kertas?', 'Pada jendela cetak, pilih ukuran kertas yang sama dengan pilihan di aplikasi (Folio/F4 atau A4).'),
     ask('Data hilang saat ganti perangkat?', 'Ya, data hanya ada di peramban. Ekspor ke Excel dulu, lalu unggah di perangkat baru.'),
