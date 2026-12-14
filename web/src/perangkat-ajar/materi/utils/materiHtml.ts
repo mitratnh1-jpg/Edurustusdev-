@@ -9,6 +9,7 @@ import type { SchoolIdentity } from '../../rpp/types';
 import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
 import { barisSoal, parseSoalBaris } from './soalLatihan';
+import { jadikanPoin, kelompokPoin, pisahAudio, ukuranPoin, type BarisAudio, type OpsiPoin } from './poinSlide';
 import { adaJalurKirim, KIRIM_KOSONG, type KirimOpsi } from './kirimHasil';
 import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from './apersepsiMateri';
 import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
@@ -137,14 +138,22 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
   const lamp = r?.lampiran;
   const out: Slide[] = [];
   const add = (bagian: Bagian, judul: string, items: string[]) => {
-    for (let i = 0; i < items.length; i += PER_SLIDE) {
-      out.push({
-        id: nid(),
-        bagian,
-        judul: i === 0 ? judul : `${judul} (${i / PER_SLIDE + 1})`,
-        isi: items.slice(i, i + PER_SLIDE).join('\n'),
-      });
+    // Poin dikelompokkan per slide menurut jumlah poin dan panjang teks, agar tiap slide enak dibaca saat dipresentasikan.
+    kelompokPoin(items, PER_SLIDE).forEach((grup, i) => {
+      out.push({ id: nid(), bagian, judul: i === 0 ? judul : `${judul} (${i + 1})`, isi: grup.join('\n') });
+    });
+  };
+
+  /** Satu butir RPP menjadi poin-poin; penanda "| Audio: ..." dipertahankan pada poin terakhir butir itu. */
+  const poinButir = (butir: string, opsi?: OpsiPoin): string[] => {
+    const x = pisahAudio(butir);
+    const poin = x.teks ? jadikanPoin(x.teks, opsi) : [];
+    if (x.audio) {
+      const penanda = `Audio: ${x.audio}${x.bahasa ? ` | Bahasa: ${x.bahasa}` : ''}`;
+      if (poin.length) poin[poin.length - 1] = `${poin[poin.length - 1]} | ${penanda}`;
+      else poin.push(penanda);
     }
+    return poin;
   };
 
   const addSoal = (judul: string, lines: string[]) => {
@@ -164,19 +173,18 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
   const tp = unit.atpItems.length
     ? unit.atpItems.map((a) => `${a.kodeTp}: ${a.tujuanPembelajaran}`)
     : arr(desain?.tujuanPembelajaran);
-  add('tujuan', 'Tujuan Pembelajaran', tp);
+  add('tujuan', 'Tujuan Pembelajaran', tp.flatMap((t) => poinButir(t, { pecahPanjang: false })));
 
   // 2. Apersepsi dan pemantik
-  add('apersepsi', 'Apersepsi dan Pemantik', apersepsiUnit(unit));
+  add('apersepsi', 'Apersepsi dan Pemantik', apersepsiUnit(unit).flatMap((b) => poinButir(b)));
 
   // 3. Materi lampiran
-  // Satu slide per butir materi; uraian dipecah per dua kalimat agar mudah dibaca
+  // Satu butir materi = satu konsep; uraiannya dipecah menjadi poin-poin singkat (maks. 5 poin per slide)
   materiUnit(unit).forEach((butir) => {
-    const m = /^([^:]{3,60}):\s+(.+)$/.exec(butir);
-    const kalimat = (m ? m[2] : butir).split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/);
-    const isi: string[] = [];
-    for (let i = 0; i < kalimat.length; i += 2) isi.push(kalimat.slice(i, i + 2).join(' '));
-    add('materi', m ? m[1] : 'Materi', isi);
+    const x = pisahAudio(butir);
+    const m = /^([^:]{3,60}):\s+(.+)$/.exec(x.teks);
+    const isiButir = m ? `${m[2]}${x.audio ? ` | Audio: ${x.audio}${x.bahasa ? ` | Bahasa: ${x.bahasa}` : ''}` : ''}` : butir;
+    add('materi', m ? m[1] : 'Materi', poinButir(isiButir));
   });
 
   // 4. Quiz / soal latihan: dari kolom Excel; bila kosong, memakai pertanyaan uji pada bahan bacaan
@@ -269,7 +277,7 @@ function isiSoal(s: Slide): string {
     .map((l, i) => {
       const q = parseSoalBaris(l);
       const no = mulai + i;
-      const buka = (t: string) => `<div class="c ${kelasWarna(s, i)} qq" data-t="${t}" data-n="${no}"><b>${no}. ${esc(q.q)}</b>${mediaSoal(q)}`;
+      const buka = (t: string) => `<div class="c ${kelasWarna(s, i)} qq" data-t="${t}" data-n="${no}"><b>${no}. ${esc(q.q)}</b>${q.audio ? tombolAudio(q.audio, q.bahasa) : ''}${mediaSoal(q)}`;
       const cek = `<button type="button" class="cek">Periksa</button><span class="f"></span></div>`;
       if (q.tipe === 'pg' || q.tipe === 'bs') {
         const opsi = q.tipe === 'pg' ? q.opsi.map((o, j) => `${huruf(j)}. ${o}`) : ['Benar', 'Salah'];
@@ -313,18 +321,67 @@ function isiSoal(s: Slide): string {
     .join('');
 }
 
+/** Tombol suara untuk teks yang dibacakan (Web Speech API di peramban murid). Teks yang dibacakan tidak ditampilkan. */
+function tombolAudio(teks: string, bahasa?: string): string {
+  const l = bahasa ? ` data-l="${esc(bahasa)}"` : '';
+  return (
+    `<div class="al"><button type="button" class="au" data-say="${esc(teks)}"${l}>&#128266; Dengar</button>` +
+    `<button type="button" class="au" data-say="${esc(teks)}" data-r=".5"${l}>Dengar sangat lambat</button></div>`
+  );
+}
+
+/** Pengatur kecepatan suara; tampil di slide yang memuat audio. Bawaan: Lambat. */
+const BAR_KECEPATAN =
+  `<div class="ab"><span>Kecepatan suara</span>` +
+  [['.5', 'Sangat lambat'], ['.7', 'Lambat'], ['.85', 'Sedang'], ['1', 'Normal']]
+    .map(([v, n]) => `<button type="button" class="kc${v === '.7' ? ' on' : ''}" data-sp="${v}">${n}</button>`)
+    .join('') +
+  `<span class="as" role="status" aria-live="polite"></span></div>`;
+
+/** Slide ini memuat audio (soal listening atau kartu dengan penanda Audio:)? */
+export const slideAdaAudio = (s: Slide): boolean =>
+  baris(s.isi).some((l) => (s.kind === 'soal' ? !!parseSoalBaris(l).audio : !!pisahAudio(l).audio));
+
+/** Slide berupa tabel ("kolom A | kolom B" di semua baris, tanpa audio). */
+const slideTabel = (s: Slide): boolean => {
+  if (s.kind === 'soal') return false;
+  const ls = baris(s.isi);
+  return ls.length > 0 && ls.every((l) => l.includes(' | ')) && !ls.some((l) => pisahAudio(l).audio);
+};
+
+/** Slide kartu poin (bukan soal dan bukan tabel): isi dirender sebagai poin-poin besar dan diratakan vertikal. */
+const slidePoin = (s: Slide): boolean => s.kind !== 'soal' && !slideTabel(s);
+
+/** Baris panjang (mis. paragraf dari slide tersimpan lama) dipecah otomatis menjadi poin saat dirender. */
+const AMBANG_PANJANG = 170;
+
+function isiPoin(s: Slide): string {
+  const poin: BarisAudio[] = baris(s.isi)
+    .map(pisahAudio)
+    .flatMap((it) =>
+      !it.audio && it.teks.length > AMBANG_PANJANG && !it.teks.includes(' | ') ? jadikanPoin(it.teks).map((teks) => ({ teks })) : [it]
+    );
+  const u = ukuranPoin(poin.map((p) => p.teks || 'x'.repeat(40)));
+  const li = poin
+    .map((p, i) => {
+      const isi = p.teks ? kartu(p.teks) : '<b>&#128266; Dengarkan</b>';
+      return `<li class="c ${kelasWarna(s, i)}"><span class="bu" aria-hidden="true"></span><div class="pb">${isi}${p.audio ? tombolAudio(p.audio, p.bahasa) : ''}</div></li>`;
+    })
+    .join('');
+  return `<ul class="bp u${u}">${li}</ul>`;
+}
+
 function isiSlide(s: Slide): string {
   if (s.kind === 'soal') return isiSoal(s);
-  const ls = baris(s.isi);
-  if (ls.length && ls.every((l) => l.includes(' | '))) {
-    const rows = ls.map((l, i) => {
+  if (slideTabel(s)) {
+    const rows = baris(s.isi).map((l, i) => {
       const [a, ...b] = l.split(' | ');
       const t = i === 0 ? 'th' : 'td';
       return `<tr><${t}>${esc(a)}</${t}><${t}>${esc(b.join(' | '))}</${t}></tr>`;
     });
     return `<div class="c" style="overflow-x:auto"><table>${rows.join('')}</table></div>`;
   }
-  return `<div class="g">${ls.map((l, i) => `<div class="c ${kelasWarna(s, i)}">${kartu(l)}</div>`).join('')}</div>`;
+  return isiPoin(s);
 }
 
 const CSS = String.raw`
@@ -488,6 +545,33 @@ const CSS_EFEK = String.raw`
 #ax.fx-tanpa .s{transition:none;transform:none}#ax.fx-tanpa .s.on>*{animation:none}
 `;
 
+/** Slide poin: daftar poin besar, diratakan vertikal di ruang yang tersedia agar tidak banyak ruang kosong. */
+const CSS_POIN = String.raw`
+#ax{--bw:820px}
+@media(min-width:1000px){#ax{--bw:940px}}
+#ax .s.sk{display:flex;flex-direction:column}
+#ax .s.sk>h2{align-self:flex-start;flex:none;margin-left:max(0px,calc((100% - var(--bw))/2));margin-right:0}
+#ax .s.sk>.kn,#ax .s.sk>.ab,#ax .s.sk>.vid{width:100%;flex:none}
+#ax .s.sk>.im{flex:none}
+#ax .bp{list-style:none;padding:0;margin:auto;display:flex;flex-direction:column;gap:12px;width:100%;max-width:var(--bw)}
+#ax .bp li{display:flex;align-items:flex-start;gap:14px;margin:0;padding:14px 18px;line-height:1.5}
+#ax .bp .bu{flex:none;width:.62em;height:.62em;margin-top:.55em;border:3px solid var(--k);border-radius:50%;background:var(--k)}
+#ax .bp .pb{flex:1;min-width:0}
+#ax .bp.u1 li{font-size:1.3em;padding:20px 22px}
+#ax .bp.u2 li{font-size:1.14em;padding:16px 20px}
+`;
+
+/** Audio: kecepatan suara dan tombol Dengar (hanya dimuat bila ada audio). */
+const CSS_AUDIO = String.raw`
+#ax .ab{display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:sticky;top:0;z-index:3;padding:8px 10px;margin:0 auto 12px;background:var(--y);border:3px solid var(--k);border-radius:18px}
+#ax .ab span{font-weight:800;font-size:.8em;margin-right:2px}
+#ax .ab button{margin:0;padding:4px 12px;font-size:.8em;background:#fff;color:var(--k);box-shadow:none}
+#ax .ab .kc.on{background:var(--k);color:#fff}
+#ax .ab .as{min-height:1.2em}
+#ax .al{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+#ax .al button{margin:0;padding:6px 14px;font-size:.85em}
+`;
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** Warna pilihan guru. Hanya #rrggbb yang diterima agar aman disisipkan ke CSS. */
@@ -506,12 +590,12 @@ const jsLit = (v: unknown): string =>
 
 const JS = String.raw`
 (function(){
-var R=document.getElementById('ax'),S=R.querySelectorAll('.s'),n=S.length,i=0,sx=0,sy=0;
+var R=document.getElementById('ax'),S=R.querySelectorAll('.s'),n=S.length,i=0,sx=0,sy=0,ST=function(){};
 function ed(t){var g=t&&t.tagName;return g==='INPUT'||g==='TEXTAREA'}
 var siap=false,asli=false,ov=document.getElementById('axo');
-function go(k){if(!siap&&k>0)document.getElementById('axgm').textContent='Isi nama dan kelas, lalu tekan Mulai.';
+function go(k){ST();if(!siap&&k>0)document.getElementById('axgm').textContent='Isi nama dan kelas, lalu tekan Mulai.';
 k=siap?Math.max(0,Math.min(n-1,k)):0;
-S.forEach(function(s,j){s.className='s'+(j===k?' on':j<k?' l':'')});
+S.forEach(function(s,j){s.classList.remove('on','l');if(j===k)s.classList.add('on');else if(j<k)s.classList.add('l')});
 i=k;document.getElementById('axc').textContent=(k+1)+' / '+n;
 document.getElementById('axp').style.width=((k+1)/n*100)+'%';S[k].scrollTop=0}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
@@ -584,6 +668,30 @@ R.addEventListener('touchend',function(e){if(ed(e.target))return;var dx=e.change
 go(0)})();
 `;
 
+
+const JS_AUDIO = String.raw`
+var SPD=.7,RUN=0;
+if(window.speechSynthesis)speechSynthesis.getVoices();
+function pickV(l){var v=window.speechSynthesis?speechSynthesis.getVoices():[],k=String(l||'en-US').replace('_','-'),j;
+for(j=0;j<v.length;j++)if(String(v[j].lang).replace('_','-')===k&&/female|samantha|aria|jenny|zira|google us english/i.test(v[j].name))return v[j];
+for(j=0;j<v.length;j++)if(String(v[j].lang).replace('_','-')===k)return v[j];
+for(j=0;j<v.length;j++)if(String(v[j].lang).slice(0,2)===k.slice(0,2))return v[j];
+return null}
+function stat(t){var e=R.querySelectorAll('.as'),j;for(j=0;j<e.length;j++)e[j].textContent=t}
+function say(t,r,l){
+if(!window.speechSynthesis){stat('Browser ini belum mendukung suara. Pakai Chrome atau Safari terbaru.');return}
+speechSynthesis.cancel();var id=++RUN,rate=r||SPD,lang=l||'en-US',vc=pickV(lang),p=t.match(/[^.?!,;:]+[.?!,;:]*\s*/g)||[t],q=0,gap=rate<.8?(rate<.6?450:250):0;
+stat('Sedang diputar...');
+(function nx(){if(id!==RUN)return;if(q>=p.length){stat('');return}
+var u=new SpeechSynthesisUtterance(p[q++]);u.lang=lang;if(vc)u.voice=vc;u.rate=rate;u.pitch=1;u.volume=1;
+var d=function(){if(id!==RUN)return;if(gap)setTimeout(nx,gap);else nx()};u.onend=d;u.onerror=d;speechSynthesis.speak(u)})()}
+ST=function(){RUN++;if(window.speechSynthesis)speechSynthesis.cancel();stat('')};
+R.addEventListener('click',function(e){var t=e.target.closest('.au'),b,j;
+if(t){say(t.getAttribute('data-say'),parseFloat(t.getAttribute('data-r'))||0,t.getAttribute('data-l')||'');return}
+t=e.target.closest('.kc');if(t){SPD=parseFloat(t.getAttribute('data-sp'));b=R.querySelectorAll('.kc');for(j=0;j<b.length;j++)b[j].classList.toggle('on',b[j]===t)}});
+document.addEventListener('visibilitychange',function(){if(document.hidden)ST()});
+`;
+
 /** Jumlah slide pada HTML akhir: sampul + isi + slide "Kirim Hasil" (hanya bila ada soal). */
 export const adaSoal = (slides: Slide[]): boolean => slides.some((x) => x.kind === 'soal');
 export const jumlahSlideHtml = (slides: Slide[]): number => slides.length + 1 + (adaSoal(slides) ? 1 : 0);
@@ -643,11 +751,12 @@ export function buildMateriHtml(
       const namaKonsep = idsKonsep.map((id) => konsep[id]).filter(Boolean);
       const label = namaKonsep.length ? `<p class="kn">Konsep: ${namaKonsep.map(esc).join(' · ')}</p>` : '';
       const atribut = idsKonsep.length ? ` data-concepts="${esc(idsKonsep.join(','))}"` : '';
-      return `<section class="s"${atribut}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${label}${mediaSlide(s)}${isiSlide(s)}</section>`;
+      return `<section class="s${slidePoin(s) ? ' sk' : ''}"${atribut}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${mediaSlide(s)}${isiSlide(s)}</section>`;
     })
     .join('');
 
   const akhir = adaSoal(daftar) ? slideKirim(kirim) : '';
+  const adaAudio = daftar.some(slideAdaAudio);
   const kelasDeck = [KELAS_GAYA[opsi.gaya], opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
   const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email });
 
@@ -662,6 +771,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
   );
 }

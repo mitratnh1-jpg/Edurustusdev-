@@ -169,7 +169,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       )}
 
       <p className="text-xs text-neutral-700 leading-relaxed">
-        Satu baris isi = satu kartu. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel.
+        Satu baris isi = satu poin. Paragraf panjang dipecah otomatis menjadi poin-poin. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel. Tambahkan <b>| Audio: kalimat</b> di akhir baris agar muncul tombol Dengar (suara komputer, bawaan en-US; tambah <b>| Bahasa: id-ID</b> untuk bahasa Indonesia). Baris yang hanya berisi <b>Audio: kalimat</b> menjadi kartu Dengarkan dengan teks tersembunyi.
         Slide sampul dibuat otomatis dari judul unit.
       </p>
 
@@ -207,7 +207,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
             {s.kind === 'soal' && (
               <p className="text-[11px] text-neutral-600">
-                Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>.
+                Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>. Soal listening: tambahkan <code>| Audio: kalimat yang dibacakan</code> di akhir baris.
               </p>
             )}
             <textarea

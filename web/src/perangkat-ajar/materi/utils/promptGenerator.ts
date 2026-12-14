@@ -55,6 +55,10 @@ export function generatePromptInduk(
   const permintaanMateri = ringkasPermintaanMedia(aiMedia.materi);
   const permintaanSoal = ringkasPermintaanMedia(aiMedia.soal);
   const mediaAiAktif = Boolean(permintaanMateri || permintaanSoal);
+  // Media audio aktif bila materi memuat listening/audio atau Excel membawa penanda "| Audio: ..." pada butir atau soal.
+  const pakaiAudio = /listening|audio|menyimak|pronunciation|lafal/i.test(
+    [data.topikMateri, data.cpTpAtp, data.indikatorBerhasil, data.catatanKhusus, ...(data.aktivitasTerpilih || [])].filter(Boolean).join(' ')
+  );
   const aturanInti =
     'Hanya pakai tautan yang benar-benar kamu temukan lewat pencarian web (jangan mengarang ID video YouTube atau URL gambar); jika tidak bisa mencari, tulis placeholder GANTI-VIDEO-YOUTUBE / GANTI-GAMBAR beserta kata kunci pencarian dan tandai [VERIFIKASI].';
 
@@ -383,7 +387,7 @@ export function generatePromptInduk(
     const nomorWajibB = mediaAiAktif ? 12 : 11;
     lines.push('══ BAGIAN B. ATURAN TETAP ══');
     lines.push(PEDAGOGI);
-    lines.push('1. Satu ide per slide, judul jelas, teks singkat (± maks 40 kata), ada ruang untuk aktivitas.');
+    lines.push('1. Satu ide per slide, judul jelas. Teks ramah presentasi: tulis sebagai poin-poin singkat (3-5 poin per slide, ± maks 15 kata per poin), bukan paragraf. Huruf cukup besar untuk dibaca dari belakang kelas dan isi mengisi layar tanpa ruang kosong besar (poin sedikit = huruf lebih besar, bukan slide kosong). Kalimat panjang dari RPP dipecah menjadi poin tanpa mengubah makna. Sisakan ruang hanya pada slide yang memuat aktivitas.');
     lines.push('2. Tiap aktivitas selaras dengan tujuan (A.2), mencantumkan tujuan, durasi, dan bukti belajar. Total durasi sesuai A.1.');
     lines.push('3. Scaffolding bertahap: lihat/dengar → tiru → ubah → mandiri.');
     lines.push('4. Diferensiasi: tiap aktivitas punya versi dasar dan tantangan; contoh disesuaikan dengan konteks di A.1 dan A.3.');
@@ -416,8 +420,8 @@ export function generatePromptInduk(
     }
     lines.push(`${nomorWajibB}. STRUKTUR SLIDE (WAJIB, berlaku untuk semua format A.7): selain slide pembuka (identitas murid) dan slide Kirim Hasil, slide isi HANYA boleh memuat EMPAT bagian ini, berurutan: (1) Tujuan Pembelajaran, (2) Apersepsi dan Pemantik, (3) Materi, (4) Quiz/Soal. Dilarang menambah slide lain (alur belajar, jenis kegiatan, kegiatan inti, LKPD, refleksi, asesmen terpisah, penutup, tautan lanjutan). Aktivitas di A.5 hanya boleh dipakai sebagai bentuk penyajian di dalam empat bagian ini, bukan slide tersendiri. Aturan 40 kata pada aturan 1 boleh dilonggarkan untuk slide Materi.`);
     lines.push('   a. Tujuan Pembelajaran: 2-4 butir dalam bahasa murid, diawali kata kerja operasional. Ambil dari "Tujuan pembelajaran untuk slide Tujuan Pembelajaran" di A.2 bila terisi; jika kosong, turunkan dari CP/TP/ATP di A.2 tanpa mengubah maknanya.');
-    lines.push('   b. Apersepsi dan Pemantik: pakai persis butir "Apersepsi dan pemantik (dari Excel/RPP)" di A.9 bila ada, satu butir per kartu. Jika kosong, susun 1 apersepsi yang mengaitkan pengalaman murid dan 2-3 pertanyaan pemantik terbuka, lalu tandai [BARU]. Isi ini juga dipakai di Kegiatan Awal RPP, jadi jangan diubah maknanya.');
-    lines.push('   c. Materi: pakai butir "Materi lampiran (dari Excel/RPP)" di A.9 sebagai isi utama, satu konsep per slide atau kartu, bahasa disesuaikan jenjang, tanpa menambah fakta yang tidak ada di sumber. Jika kosong, susun materi ringkas dari CP/TP di A.2 dan tandai [VERIFIKASI]. Isi ini juga menjadi Lampiran 1 RPP.');
+    lines.push('   b. Apersepsi dan Pemantik: pakai persis butir "Apersepsi dan pemantik (dari Excel/RPP)" di A.9 bila ada, satu butir per kartu, ditampilkan sebagai poin-poin singkat. Jika kosong, susun 1 apersepsi yang mengaitkan pengalaman murid dan 2-3 pertanyaan pemantik terbuka, lalu tandai [BARU]. Isi ini juga dipakai di Kegiatan Awal RPP, jadi jangan diubah maknanya.');
+    lines.push('   c. Materi: pakai butir "Materi lampiran (dari Excel/RPP)" di A.9 sebagai isi utama, satu konsep per slide atau kartu, ditampilkan sebagai poin-poin singkat (bukan paragraf), bahasa disesuaikan jenjang, tanpa menambah fakta yang tidak ada di sumber. Jika kosong, susun materi ringkas dari CP/TP di A.2 dan tandai [VERIFIKASI]. Isi ini juga menjadi Lampiran 1 RPP.');
     lines.push('   d. Quiz/Soal: soal latihan dan kuis sesuai aturan berikutnya, ditempatkan setelah Materi.');
     lines.push(`${nomorWajibB + 1}. WAJIB: dukung DUA jenis soal dan jangan mencampurkannya.`);
     lines.push('   a. SOAL LATIHAN MATERI (formatif, di dalam slide materi): tampil setelah konsep dijelaskan, umpan balik instan benar/salah dengan pembahasan singkat, murid boleh mencoba ulang, tidak mengubah nilai asesmen. Jika A.9 memuat daftar \"Soal latihan (dari Excel)\", itu adalah bank soal latihan materi: pakai persis apa adanya (pilihan ganda: soal, opsi, kunci; uraian: soal dan pedoman jawaban), jangan mengubah kunci. Jika jumlahnya kurang dari kebutuhan slide, tambahkan soal baru yang selaras tujuan A.2 dan tandai [BARU].');
@@ -446,7 +450,22 @@ export function generatePromptInduk(
     lines.push('- Navigasi: tombol sebelumnya/berikutnya, swipe, keyboard, nomor slide, progress bar.');
     lines.push('- Tombol layar penuh: requestFullscreen API dengan fallback overlay fixed fullscreen khusus Safari iOS.');
     lines.push('- Slide panjang bisa di-scroll di dalam kartu; tidak ada elemen yang menimpa navigasi.');
-    lines.push('- Interaksi sesuai aktivitas terpilih: pilihan dengan umpan balik, kartu balik, audio TTS (hanya jika perlu), video embed (berhenti saat pindah slide).');
+    lines.push(
+      pakaiAudio
+        ? '- Interaksi sesuai aktivitas terpilih: pilihan dengan umpan balik, kartu balik, video embed (berhenti saat pindah slide), dan MEDIA AUDIO sesuai aturan di bawah.'
+        : '- Interaksi sesuai aktivitas terpilih: pilihan dengan umpan balik, kartu balik, audio TTS (hanya jika perlu), video embed (berhenti saat pindah slide).'
+    );
+    if (pakaiAudio) {
+      lines.push('- MEDIA AUDIO / LISTENING (aktif karena materi memuat audio atau listening). Implementasikan seperti modul listening Rutusdev:');
+      lines.push('  * Suara memakai Web Speech API (speechSynthesis) tanpa file audio dan tanpa API berbayar. Bahasa en-US kecuali butir bertanda "| Bahasa: kode". Pilih suara perempuan en-US bila tersedia (Samantha, Aria, Jenny, Zira, Google US English), panggil getVoices dan dengarkan onvoiceschanged.');
+      lines.push('  * Kalimat dibacakan per frasa (pecah di tanda baca). Pada kecepatan di bawah 0.8 beri jeda antarfrasa (± 250 ms; ± 450 ms bila di bawah 0.6) agar murid sempat menangkap kata.');
+      lines.push('  * Setiap soal atau kartu audio punya dua tombol: "Dengar" (memakai kecepatan terpilih) dan "Dengar sangat lambat" (rate 0.5). Murid boleh memutar berulang. Teks yang dibacakan TIDAK ditampilkan (hanya pertanyaan dan opsi), kecuali kartu kosakata yang memang menampilkan katanya.');
+      lines.push('  * Bar kecepatan suara di atas slide yang memuat audio: Sangat lambat (0.5), Lambat (0.7, bawaan), Sedang (0.85), Normal (1), dengan status "Sedang diputar...". Bar tetap terlihat saat slide di-scroll.');
+      lines.push('  * Hentikan suara (speechSynthesis.cancel) saat pindah slide, pindah tab, atau keluar layar penuh. Bila peramban tidak mendukung suara, tampilkan "Browser ini belum mendukung suara. Pakai Chrome atau Safari terbaru."');
+      lines.push('  * Bentuk soal listening: pilihan ganda tunggal (opsi A-E, pilih 1), MCMA (pilih tepat 3 dari A-E dengan penghitung "n / 3 dipilih"), dan pilihan pernyataan (pilih 1 dari 5 pernyataan). Skor dihitung otomatis per soal.');
+      lines.push('  * Kosakata kunci tampil sebagai kartu kata dengan tombol "Dengar kata" dan "Dengar contoh".');
+      lines.push('  * Bila A.9 memuat butir atau soal dengan penanda "| Audio: kalimat", teks setelah Audio: adalah kalimat yang dibacakan (bukan teks tampilan). Butir yang hanya berisi "Audio: kalimat" menjadi kartu "Dengarkan" tanpa menampilkan kalimatnya.');
+    }
     lines.push('- Kuis & Bentuk Soal Interaktif (hanya bentuk yang dipilih di A.6):');
     const bentukAktif = normalizeBentukSoal(data.quizSettings.bentukSoal);
     if (bentukAktif.includes('pilihan ganda')) {

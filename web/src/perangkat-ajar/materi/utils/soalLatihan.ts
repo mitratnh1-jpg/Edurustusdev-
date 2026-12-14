@@ -8,6 +8,10 @@
  *   Menjodohkan            : Instruksi | kiri = kanan | kiri = kanan
  *   Isian Singkat          : Soal | Isian: jawaban1; jawaban2
  *   Uraian                 : Soal => pedoman jawaban   (pedoman boleh kosong)
+ * Media opsional di akhir baris, dipisah |:
+ *   Gambar: https://...   Video: https://youtube...
+ *   Audio: kalimat yang dibacakan suara komputer (soal listening; teks tidak tampil ke murid)
+ *   Bahasa: en-US         (bahasa suara untuk Audio; bawaan en-US)
  */
 
 export type Soal = Media & (
@@ -18,7 +22,8 @@ export type Soal = Media & (
   | { tipe: 'isian'; q: string; jawab: string[] }
   | { tipe: 'uraian'; q: string; jawab?: string }
 );
-type Media = { gambar?: string; video?: string };
+/** audio = teks yang dibacakan suara komputer (tidak ditampilkan ke murid); bahasa = kode suara, bawaan en-US. */
+type Media = { gambar?: string; video?: string; audio?: string; bahasa?: string };
 
 export type JenisSoal = Soal['tipe'];
 
@@ -42,11 +47,26 @@ export function barisSoal(text?: string): string[] {
 
 export function parseSoalBaris(line: string): Soal {
   const media: Media = {};
-  const sisa = line.split('|').filter((p) => {
+  const sisa = line.split('|').filter((p, i) => {
     const m = /^\s*(gambar|video)\s*:\s*(https:\/\/\S+)\s*$/i.exec(p);
-    if (m) media[m[1].toLowerCase() as keyof Media] = m[2];
-    return !m;
+    if (m) {
+      media[m[1].toLowerCase() as 'gambar' | 'video'] = m[2];
+      return false;
+    }
+    if (i === 0) return true; // bagian pertama selalu teks soal
+    const a = /^\s*audio\s*:\s*(\S.*?)\s*$/i.exec(p);
+    if (a) {
+      media.audio = a[1].replace(/\s+/g, ' ');
+      return false;
+    }
+    const b = /^\s*(?:bahasa|lang)\s*:\s*([a-z]{2}(?:-[A-Za-z]{2})?)\s*$/i.exec(p);
+    if (b) {
+      media.bahasa = b[1];
+      return false;
+    }
+    return true;
   });
+  if (!media.audio) delete media.bahasa;
   return { ...parseInti(sisa.join('|')), ...media };
 }
 

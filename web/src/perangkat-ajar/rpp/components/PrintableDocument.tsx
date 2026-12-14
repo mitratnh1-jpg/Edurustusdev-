@@ -558,6 +558,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     {parseSoal(modul.rppFormat.soalLatihan).map((q, i) => (
                       <li key={i}>
                         {q.q}
+                        {q.audio && <span className="block italic text-[11px]">Naskah audio (dibacakan guru atau suara komputer): {q.audio}</span>}
                         {q.tipe === 'bs' && <span> (Benar / Salah)</span>}
                         {q.tipe === 'pgk' && <span> (jawaban lebih dari satu)</span>}
                         {(q.tipe === 'isian' || q.tipe === 'uraian') && <span className="block">Jawaban: ........................................</span>}

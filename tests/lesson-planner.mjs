@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -152,5 +152,35 @@ const alignmentEmpty = L.auditAlignment({ ...L.BLANK_FORM_DATA, cpTpAtp: '', akt
 ok(alignmentEmpty.some(x => x.includes('Tujuan pembelajaran')) && alignmentEmpty.some(x => x.toLowerCase().includes('aktivitas')), 'alignment mendeteksi tujuan dan aktivitas yang belum tersedia');
 const alignmentReady = L.auditAlignment({ ...L.BLANK_FORM_DATA, cpTpAtp: 'Murid mampu menjelaskan konsep', konteksDekatSiswa: 'Rumah', aktivitasTerpilih: ['diskusi'] });
 ok(!alignmentReady.some(x => x.includes('Tujuan pembelajaran belum')), 'alignment tidak menandai tujuan yang sudah diisi sebagai kosong');
+
+// Materi HTML: teks RPP otomatis menjadi poin-poin, dan media audio (suara komputer) seperti modul listening.
+const paragraf = 'Workplace Conversations merupakan komponen esensial dalam kompetensi kejuruan. Memahami konsep ini dapat dianalogikan seperti suatu mesin terpadu yang memproses variabel masukan menjadi keluaran yang terukur.';
+ok(L.jadikanPoin(paragraf).length === 2, 'paragraf RPP dipecah menjadi poin per kalimat');
+const bernomor = L.jadikanPoin('Langkah: 1) Siapkan alat 2) Ukur tekanan ban 3) Catat hasil, dll. Setelah itu lapor.');
+ok(bernomor.length === 3 && bernomor[0] === 'Langkah: Siapkan alat' && bernomor[1] === 'Ukur tekanan ban', 'daftar bernomor dalam satu baris menjadi poin terpisah, singkatan dll. tidak memecah kalimat');
+ok(L.kelompokPoin(['a'.repeat(300), 'b'.repeat(300), 'c'.repeat(50)]).length === 2, 'poin dikelompokkan per slide menurut panjang teks');
+ok(L.ukuranPoin(['singkat']) === 1 && L.ukuranPoin(['x'.repeat(300), 'y'.repeat(300)]) === 3, 'isi sedikit memakai huruf besar, isi banyak huruf standar');
+const au = L.pisahAudio('litter = membuang sampah | Audio: litter | Bahasa: id-ID');
+ok(au.teks === 'litter = membuang sampah' && au.audio === 'litter' && au.bahasa === 'id-ID', 'penanda Audio dan Bahasa dibaca dari baris slide');
+ok(L.pisahAudio('Audio: Hello there.').teks === '' && !L.pisahAudio('Pemantik: apa itu sampah?').audio, 'baris hanya Audio = kartu Dengarkan, baris biasa tanpa audio');
+const soalAudio = L.parseSoalBaris('What do teenagers do? | A. Sell | B. Throw trash | C. Burn | Kunci: B | Audio: Many teenagers throw trash. | Bahasa: en-US');
+ok(soalAudio.tipe === 'pg' && soalAudio.kunci === 1 && soalAudio.audio === 'Many teenagers throw trash.' && soalAudio.opsi.length === 3, 'parser soal membaca Audio tanpa merusak opsi dan kunci');
+ok(L.parseSoalBaris('Audio: apa itu? | A. a | B. b | Kunci: A').q.startsWith('Audio:'), 'bagian pertama soal tidak pernah dianggap penanda Audio');
+const unitDeck = { key: 'u1', judul: 'Stop Littering', jp: '2 JP', elemen: 'Listening', atpItems: [{ kodeTp: 'TP1', tujuanPembelajaran: 'Murid mampu memahami teks.' }],
+  modul: { rppFormat: { apersepsiPemantik: '1. Pemantik: ' + paragraf + '\n2. Audio: Many teenagers throw trash. | Bahasa: en-US', materiLampiran: '1. Konsep: ' + paragraf + ' | Audio: Hello world', soalLatihan: 'What do teenagers do? | A. Sell | B. Throw trash | C. Burn | Kunci: B | Audio: Many teenagers throw trash.' } } };
+const slidesDeck = L.buildSlides(unitDeck);
+ok(slidesDeck.find((x) => x.bagian === 'apersepsi').isi.split('\n').length === 3, 'slide apersepsi: paragraf jadi poin dan baris Audio tetap satu kartu');
+const htmlDeck = L.buildMateriHtml(unitDeck, { schoolName: 'SMK', kelas: 'XI', fase: 'F', mataPelajaran: 'Bahasa Inggris' }, slidesDeck);
+ok(htmlDeck.includes('class="bp') && htmlDeck.includes('s sk') && htmlDeck.includes('class="au"') && htmlDeck.includes('SPD=.7') && htmlDeck.includes('class="ab"'), 'HTML deck memuat poin-poin, tombol audio, dan bar kecepatan suara');
+ok(htmlDeck.includes('Many teenagers throw trash.') && !/<b>\d+\. [^<]*Many teenagers/.test(htmlDeck), 'teks audio hanya ada di atribut tombol, tidak tampil sebagai teks soal');
+const unitTanpaAudio = { ...unitDeck, modul: { rppFormat: { materiLampiran: '1. Konsep: ' + paragraf } } };
+const htmlTanpaAudio = L.buildMateriHtml(unitTanpaAudio, { schoolName: 'SMK' });
+ok(htmlTanpaAudio.includes('class="bp') && !htmlTanpaAudio.includes('SPD=.7') && !htmlTanpaAudio.includes('class="au"'), 'deck tanpa audio tidak memuat kode audio');
+const lamaTersimpan = { id: 's1', bagian: 'materi', judul: 'Lama', isi: paragraf };
+const htmlLama = L.buildMateriHtml(unitTanpaAudio, { schoolName: 'SMK' }, [lamaTersimpan]);
+ok((htmlLama.match(/<li class="c /g) || []).length === 2, 'slide tersimpan berisi paragraf panjang otomatis dirender sebagai poin');
+const promptAudio = L.generatePromptInduk({ ...L.BLANK_FORM_DATA, topikMateri: 'Listening: Stop Littering' });
+ok(promptAudio.includes('MEDIA AUDIO / LISTENING') && promptAudio.includes('Dengar sangat lambat') && promptAudio.includes('poin-poin singkat'), 'prompt memuat aturan media audio dan teks poin-poin untuk materi listening');
+ok(!L.generatePromptInduk({ ...L.BLANK_FORM_DATA, topikMateri: 'Sistem pengereman', cpTpAtp: 'Murid memahami konsep', catatanKhusus: '' }).includes('MEDIA AUDIO / LISTENING'), 'prompt tanpa audio tidak memuat aturan media audio');
 
 process.exit(fail ? 1 : 0);

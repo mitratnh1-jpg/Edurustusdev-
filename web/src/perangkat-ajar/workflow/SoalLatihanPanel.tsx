@@ -26,6 +26,8 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
   const [error, setError] = useState('');
   const [gambar, setGambar] = useState('');
   const [video, setVideo] = useState('');
+  const [audio, setAudio] = useState('');
+  const [bahasa, setBahasa] = useState('en-US');
   const [sunting, setSunting] = useState<number | null>(null);
 
   const simpan = (next: string[]) => {
@@ -57,13 +59,13 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
 
   const kosongkan = () => {
     setTanya(''); setOpsi(['', '', '', '']); setKunci([]); setPasangan([['', ''], ['', ''], ['', '']]);
-    setJawab(''); setGambar(''); setVideo(''); setSunting(null); setError('');
+    setJawab(''); setGambar(''); setVideo(''); setAudio(''); setBahasa('en-US'); setSunting(null); setError('');
   };
 
   const muat = (i: number) => {
     const s = parseSoalBaris(daftar[i]);
     kosongkan();
-    setSunting(i); setJenis(s.tipe); setTanya(s.q); setGambar(s.gambar || ''); setVideo(s.video || '');
+    setSunting(i); setJenis(s.tipe); setTanya(s.q); setGambar(s.gambar || ''); setVideo(s.video || ''); setAudio(s.audio || ''); setBahasa(s.bahasa || 'en-US');
     if (s.tipe === 'pg') { setOpsi(s.opsi); setKunci([s.kunci]); }
     if (s.tipe === 'pgk') { setOpsi(s.opsi); setKunci(s.kunci); }
     if (s.tipe === 'bs') setBenar(s.benar);
@@ -96,7 +98,8 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
       );
       return;
     }
-    const lengkap = [baris, g && `Gambar: ${g}`, v && `Video: ${v}`].filter(Boolean).join(' | ');
+    const a = audio.replace(/[|\s]+/g, ' ').trim();
+    const lengkap = [baris, g && `Gambar: ${g}`, v && `Video: ${v}`, a && `Audio: ${a}`, a && bahasa !== 'en-US' && `Bahasa: ${bahasa}`].filter(Boolean).join(' | ');
     simpan(sunting === null ? [...daftar, lengkap] : daftar.map((x, i) => (i === sunting ? lengkap : x)));
     kosongkan();
   };
@@ -210,6 +213,14 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
         <input className="rt-input" type="url" value={gambar} onChange={(e) => setGambar(e.target.value)} aria-label="Tautan gambar" placeholder="Tautan gambar Google Drive / Google Foto (opsional)" />
         <input className="rt-input" type="url" value={video} onChange={(e) => setVideo(e.target.value)} aria-label="Tautan video YouTube" placeholder="Tautan video YouTube (opsional)" />
         <p className="text-[11px] text-neutral-600">Akses Drive: siapa saja yang memiliki link. Media tampil di HTML materi.</p>
+        <div className="flex flex-wrap gap-2">
+          <input className="rt-input flex-1 min-w-[12rem]" value={audio} onChange={(e) => setAudio(e.target.value)} aria-label="Teks audio" placeholder="Soal listening: kalimat yang dibacakan suara komputer (opsional)" />
+          <select className="rt-input w-auto" value={bahasa} onChange={(e) => setBahasa(e.target.value)} aria-label="Bahasa suara">
+            <option value="en-US">English (en-US)</option>
+            <option value="id-ID">Indonesia (id-ID)</option>
+          </select>
+        </div>
+        <p className="text-[11px] text-neutral-600">Teks audio tidak ditampilkan ke murid. Murid menekan Dengar atau Dengar sangat lambat (suara peramban).</p>
 
         {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
         <button type="button" onClick={tambah} className="rt-btn rt-btn-primary w-full">
