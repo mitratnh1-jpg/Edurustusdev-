@@ -361,6 +361,13 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 </span>
               </button>
             </div>
+            <div className="rounded-lg border border-[#b9d8ec] bg-[#f3f9fd] px-3 py-2 text-[11px] text-neutral-700 leading-relaxed">
+              <strong className="text-neutral-900">Dua jalur menerbitkan ke Blogger:</strong>
+              <ol className="list-decimal pl-4 mt-1 space-y-0.5">
+                <li><b>Instan:</b> buka Atur slide & ekspor HTML, periksa pratinjau, lalu salin otomatis ke Blogger.</li>
+                <li><b>Manual:</b> buka Manual: AI prompt, salin prompt, minta AI membuat HTML, lalu tempel hasilnya ke Blogger.</li>
+              </ol>
+            </div>
             <p className="text-[11px] text-neutral-600">
               Isi HTML materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, quiz/soal, dan refleksi sebelum Kirim Hasil ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
               {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal). Isi kolom Apersepsi dan Pemantik, Materi Lampiran, dan Soal Latihan di Excel, atau sunting di Langkah 2.
@@ -379,70 +386,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             )}
           </div>
         </section>
-
-        {/* Kumpul nilai tanpa server: WhatsApp grup / guru / email */}
-        <Lipat
-          judul="Kumpulkan nilai lewat WhatsApp atau email"
-          ket={
-            adaJalurKirim(kirim)
-              ? `Aktif: ${[kirim.grup && 'grup WhatsApp', kirim.wa && 'WhatsApp guru', kirim.email && 'email guru'].filter(Boolean).join(', ')}. Muncul di slide Kirim Hasil.`
-              : 'Tanpa Apps Script. Isi grup WhatsApp, nomor, atau email agar murid bisa mengirim hasil latihan.'
-          }
-        >
-          <KirimNilaiPanel q={materiForm.quizSettings} onChange={(patch) => ws.updateMateriForm({ quizSettings: { ...materiForm.quizSettings, ...patch } })} />
-        </Lipat>
-
-        {/* Otomatis: Apps Script */}
-        <Lipat
-          judul="Otomatis lewat Google Apps Script"
-          ket={kirim.skrip ? 'Tautan aktif: nilai murid masuk ke Google Spreadsheet Anda.' : 'Nilai masuk otomatis ke Google Spreadsheet, dan tiap unit punya halaman sendiri.'}
-        >
-          <ol className="list-decimal pl-5 space-y-1 text-xs">
-            <li>Tekan <b>Salin skrip</b> (memuat {ws.units.length} unit).</li>
-            <li>Buka script.google.com → <b>Proyek baru</b>. Hapus isinya, tempel, lalu <b>Simpan</b>.</li>
-            <li>Pilih fungsi <b>siapkan</b> → <b>Jalankan</b> → izinkan akses. Tautan spreadsheet muncul di log.</li>
-            <li><b>Terapkan → Deployment baru → Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.</li>
-            <li>Salin URL berakhiran <b>/exec</b>, tempel di kolom di bawah.</li>
-            <li>Bila memakai Blogger, salin ulang HTML materi setelah tautan ditempel.</li>
-          </ol>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="rt-btn rt-btn-primary" onClick={() => salin(skripSemuaUnit(), 'Skrip Apps Script tersalin. Tempel di editor Apps Script.')}>
-              <Code2 className="w-4 h-4" />
-              Salin skrip
-            </button>
-            <button type="button" className="rt-btn" onClick={() => unduh('Code.gs', 'text/plain', skripSemuaUnit())}>
-              <Download className="w-4 h-4" />
-              Unduh Code.gs
-            </button>
-          </div>
-          <label className="block text-xs font-semibold">
-            Tautan aplikasi web (/exec)
-            <input
-              type="url"
-              inputMode="url"
-              placeholder="https://script.google.com/macros/s/…/exec"
-              value={materiForm.quizSettings.appScriptUrl || ''}
-              onChange={(e) => ws.updateMateriForm({ quizSettings: { ...materiForm.quizSettings, appScriptUrl: e.target.value } })}
-              className="mt-1 w-full border border-stone-300 rounded-lg px-3 py-2 bg-white font-normal"
-            />
-          </label>
-          {!!materiForm.quizSettings.appScriptUrl?.trim() && (
-            <p className={`text-xs ${kirim.skrip ? 'text-emerald-800' : 'text-red-700'}`} role="status">
-              {kirim.skrip
-                ? '✓ Tautan sudah masuk ke HTML slide semua unit.'
-                : normalizeScriptUrl(materiForm.quizSettings.appScriptUrl)
-                  ? 'Itu tautan uji (/dev). Pakai URL deployment yang berakhiran /exec.'
-                  : 'Tautan belum benar. Salin URL aplikasi web yang berakhiran /exec.'}
-            </p>
-          )}
-          {kirim.skrip && (
-            <button type="button" className="rt-btn" onClick={() => salin(`${kirim.skrip}?u=${activeUnit.nomor}`, `Tautan halaman Unit ${activeUnit.nomor} tersalin.`)}>
-              Salin tautan halaman Unit {activeUnit.nomor}
-            </button>
-          )}
-        </Lipat>
-
-        <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} unitJudul={activeUnit.judul} tpRpp={activeUnit.atpItems.map((a) => a.tujuanPembelajaran)} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
 
         <BloggerGuide />
       </main>
@@ -489,6 +432,67 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
           kunciUnit={activeUnit.key}
         />
+        <div className="space-y-3">
+          <Lipat
+            judul="Kumpulkan nilai lewat WhatsApp atau email"
+            ket={
+              adaJalurKirim(kirim)
+                ? `Aktif: ${[kirim.grup && 'grup WhatsApp', kirim.wa && 'WhatsApp guru', kirim.email && 'email guru'].filter(Boolean).join(', ')}. Muncul di slide Kirim Hasil.`
+                : 'Tanpa Apps Script. Isi grup WhatsApp, nomor, atau email agar murid bisa mengirim hasil latihan.'
+            }
+          >
+            <KirimNilaiPanel q={materiForm.quizSettings} onChange={(patch) => ws.updateMateriForm({ quizSettings: { ...materiForm.quizSettings, ...patch } })} />
+          </Lipat>
+          <Lipat
+            judul="Otomatis lewat Google Apps Script"
+            ket={kirim.skrip ? 'Tautan aktif: nilai murid masuk ke Google Spreadsheet Anda.' : 'Nilai masuk otomatis ke Google Spreadsheet, dan tiap unit punya halaman sendiri.'}
+          >
+            <ol className="list-decimal pl-5 space-y-1 text-xs">
+              <li>Tekan <b>Salin skrip</b> (memuat {ws.units.length} unit).</li>
+              <li>Buka script.google.com → <b>Proyek baru</b>. Hapus isinya, tempel, lalu <b>Simpan</b>.</li>
+              <li>Pilih fungsi <b>siapkan</b> → <b>Jalankan</b> → izinkan akses. Tautan spreadsheet muncul di log.</li>
+              <li><b>Terapkan → Deployment baru → Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.</li>
+              <li>Salin URL berakhiran <b>/exec</b>, tempel di kolom di bawah.</li>
+              <li>Bila memakai Blogger, salin ulang HTML materi setelah tautan ditempel.</li>
+            </ol>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="rt-btn rt-btn-primary" onClick={() => salin(skripSemuaUnit(), 'Skrip Apps Script tersalin. Tempel di editor Apps Script.')}>
+                <Code2 className="w-4 h-4" />
+                Salin skrip
+              </button>
+              <button type="button" className="rt-btn" onClick={() => unduh('Code.gs', 'text/plain', skripSemuaUnit())}>
+                <Download className="w-4 h-4" />
+                Unduh Code.gs
+              </button>
+            </div>
+            <label className="block text-xs font-semibold">
+              Tautan aplikasi web (/exec)
+              <input
+                type="url"
+                inputMode="url"
+                placeholder="https://script.google.com/macros/s/…/exec"
+                value={materiForm.quizSettings.appScriptUrl || ''}
+                onChange={(e) => ws.updateMateriForm({ quizSettings: { ...materiForm.quizSettings, appScriptUrl: e.target.value } })}
+                className="mt-1 w-full border border-stone-300 rounded-lg px-3 py-2 bg-white font-normal"
+              />
+            </label>
+            {!!materiForm.quizSettings.appScriptUrl?.trim() && (
+              <p className={`text-xs ${kirim.skrip ? 'text-emerald-800' : 'text-red-700'}`} role="status">
+                {kirim.skrip
+                  ? '✓ Tautan sudah masuk ke HTML slide semua unit.'
+                  : normalizeScriptUrl(materiForm.quizSettings.appScriptUrl)
+                    ? 'Itu tautan uji (/dev). Pakai URL deployment yang berakhiran /exec.'
+                    : 'Tautan belum benar. Salin URL aplikasi web yang berakhiran /exec.'}
+              </p>
+            )}
+            {kirim.skrip && (
+              <button type="button" className="rt-btn" onClick={() => salin(`${kirim.skrip}?u=${activeUnit.nomor}`, `Tautan halaman Unit ${activeUnit.nomor} tersalin.`)}>
+                Salin tautan halaman Unit {activeUnit.nomor}
+              </button>
+            )}
+          </Lipat>
+          <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} unitJudul={activeUnit.judul} tpRpp={activeUnit.atpItems.map((a) => a.tujuanPembelajaran)} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
+        </div>
       </FloatingSheet>
 
       {/* Lembar mengambang: formulir AI manual */}
@@ -576,42 +580,51 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           <>
           <SubStepper aktif={sub} onPilih={goSub} />
 
-          {sub === 0 && (
-            <>
-              <PresetSelector currentData={materiForm} onSelectPreset={ws.applyMateriPreset} />
-              <SectionIdentitas data={materiForm} onChange={handleFieldChange} />
-            </>
-          )}
-          {sub === 1 && <><SectionKelasAlur data={materiForm} onChange={handleFieldChange} /><ContextAlignmentPanel data={materiForm} onChange={handleFieldChange} /></>}
-          {sub === 2 && <SectionPetaKonsep data={materiForm} onChange={handleFieldChange} slides={slidesAktif} />}
-          {sub === 3 && <SectionAktivitas data={materiForm} onChange={handleFieldChange} />}
-          {sub === 4 && <SectionAsesmenOutput data={materiForm} onChange={handleFieldChange} />}
-          {sub === 5 && <SectionVisualCatatan data={materiForm} onChange={handleFieldChange} />}
-
-          {sub === terakhir - 1 && (
-            <>
-              <p className="text-xs text-neutral-700 leading-relaxed">
-                Salin prompt, tempel ke AI pilihan Anda (mis. Claude ai), lalu lanjut ke langkah terakhir untuk merender hasilnya.
-              </p>
-              <PromptPreviewPanel
-                embedded
-                promptText={generatedPrompt}
-                onCopy={handleCopyPrompt}
-                copied={copied}
-                onDownload={handleDownloadPrompt}
-                includeSectionsBCD={includeSectionsBCD}
-                onToggleBCD={setIncludeSectionsBCD}
-                cleanUnusedLines={cleanUnusedLines}
-                onToggleCleanLines={setCleanUnusedLines}
-              />
-              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="rt-btn">
-                Buka Claude ai
-                <ExternalLink className="w-4 h-4" />
-              </a>
-            </>
-          )}
-
-          {sub === terakhir && <BloggerRender />}
+          <div className="overflow-hidden rounded-xl" aria-live="polite">
+            <div
+              className="flex items-start transition-transform duration-300 ease-out"
+              style={{ width: `${SUB_LANGKAH.length * 100}%`, transform: `translateX(-${sub * (100 / SUB_LANGKAH.length)}%)` }}
+            >
+              {SUB_LANGKAH.map((_, i) => (
+                <section key={i} className="w-full shrink-0 space-y-4" style={{ width: `${100 / SUB_LANGKAH.length}%` }} aria-hidden={sub !== i}>
+                  {i === 0 && (
+                    <>
+                      <PresetSelector currentData={materiForm} onSelectPreset={ws.applyMateriPreset} />
+                      <SectionIdentitas data={materiForm} onChange={handleFieldChange} />
+                    </>
+                  )}
+                  {i === 1 && <><SectionKelasAlur data={materiForm} onChange={handleFieldChange} /><ContextAlignmentPanel data={materiForm} onChange={handleFieldChange} /></>}
+                  {i === 2 && <SectionPetaKonsep data={materiForm} onChange={handleFieldChange} slides={slidesAktif} />}
+                  {i === 3 && <SectionAktivitas data={materiForm} onChange={handleFieldChange} />}
+                  {i === 4 && <SectionAsesmenOutput data={materiForm} onChange={handleFieldChange} />}
+                  {i === 5 && <SectionVisualCatatan data={materiForm} onChange={handleFieldChange} />}
+                  {i === terakhir - 1 && (
+                    <>
+                      <p className="text-xs text-neutral-700 leading-relaxed">
+                        Salin prompt, tempel ke AI pilihan Anda (mis. Claude ai), lalu lanjut ke langkah terakhir untuk merender hasilnya.
+                      </p>
+                      <PromptPreviewPanel
+                        embedded
+                        promptText={generatedPrompt}
+                        onCopy={handleCopyPrompt}
+                        copied={copied}
+                        onDownload={handleDownloadPrompt}
+                        includeSectionsBCD={includeSectionsBCD}
+                        onToggleBCD={setIncludeSectionsBCD}
+                        cleanUnusedLines={cleanUnusedLines}
+                        onToggleCleanLines={setCleanUnusedLines}
+                      />
+                      <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="rt-btn">
+                        Buka Claude ai
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    </>
+                  )}
+                  {i === terakhir && <BloggerRender />}
+                </section>
+              ))}
+            </div>
+          </div>
           </>
           )}
         </div>

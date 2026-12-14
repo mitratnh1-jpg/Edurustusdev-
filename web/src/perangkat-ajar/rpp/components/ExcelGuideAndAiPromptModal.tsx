@@ -247,7 +247,7 @@ E. PEMERIKSAAN & SERAH TERIMA
 3. Balas maksimal 5 baris: asumsi yang kamu buat dan sel kuning yang perlu saya isi.`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs no-print">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 bg-black/70 backdrop-blur-xs no-print">
       <div className="bg-[#FFFDF7] neo-box-lg max-w-none w-full h-[100dvh] flex flex-col relative animate-in fade-in zoom-in-95 duration-150 border-[3px] border-black shadow-[8px_8px_0px_#000] rounded-none">
         
         {/* Top Header */}

@@ -33,7 +33,7 @@ export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subti
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/60 no-print" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-black/60 no-print" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         role="dialog"
         aria-modal="true"
