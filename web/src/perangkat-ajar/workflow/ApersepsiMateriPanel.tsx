@@ -49,7 +49,7 @@ export const ApersepsiMateriPanel: React.FC<Props> = ({ unit, onSave }) => {
         </label>
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-neutral-900">Materi lampiran</span>
-          <span className="block text-[11px] text-neutral-600">Satu butir per baris, format "Judul: uraian".</span>
+          <span className="block text-[11px] text-neutral-600">Satu butir per baris, format "Judul: uraian". Untuk slide bacaan, kosakata bersuara, listening, dialog, atau ilustrasi bergerak, awali baris dengan [Slide] Judul, [Bacaan], [Kosakata], [Dengar], [Dialog], atau [Ilustrasi] (panduan: Atur slide, Buat slide dengan AI).</span>
           <textarea className="rt-input" style={{ fontSize: 16 }} rows={6} value={materi} onChange={(e) => setMateri(e.target.value)} />
         </label>
         <button type="button" onClick={simpan} disabled={!berubah} className="rt-btn rt-btn-primary w-full disabled:opacity-50">

@@ -10,6 +10,7 @@ import type { PromptFormData } from '../materi/types';
 import { BLANK_FORM_DATA } from '../materi/data/presets';
 import { barisSoal } from '../materi/utils/soalLatihan';
 import { apersepsiUnit, materiUnit, refleksiUnit } from '../materi/utils/materiHtml';
+import { adaPenandaDalamButir } from '../materi/utils/slideKaya';
 import { parseRefleksi, parseRubrik, pecahDaftar } from '../materi/utils/rubrikRefleksi';
 import type {
   AlurTujuanPembelajaranItem,
@@ -221,7 +222,10 @@ export function buildPrefill(
     rubrik.length > 0 &&
       `Rubrik penilaian pilihan guru (jadikan acuan aspek umpan balik pada kuis dan latihan; aspek dan level mengikuti rubrik ini):\n${rubrik.map((x) => `- ${x.nama}${x.baris.length ? ` (aspek: ${x.baris.map((b) => b.aspek).join(', ')})` : ''}`).join('\n')}`,
   ]);
-  const catatanAkhir = joinLines([catatan, catatanGuru]);
+  const catatanKaya = adaPenandaDalamButir([...apersepsi, ...materiLampiran])
+    ? 'Butir berpenanda adalah format slide Rutusdev dan WAJIB dipertahankan: [Slide] = judul slide baru; [Bacaan] = paragraf bacaan rapi (bukan poin); [Kosakata] kata | arti | contoh = kartu kata dengan tombol Dengar kata dan Dengar contoh; [Dengar] = kartu listening dengan teks tersembunyi sampai murid menekan Lihat teks audio; [Dialog] Nama: ucapan = gelembung percakapan dengan tombol suara; [Ilustrasi] ikon > ikon | gerak: ... = gambar ikon beranimasi; [Info]/[Tips]/[Penting]/[K3] = kotak catatan; [Langkah] = daftar bernomor. Kode bahasa pada "| Bahasa: kode" memilih suara.'
+    : '';
+  const catatanAkhir = joinLines([catatan, catatanKaya, catatanGuru]);
   if (catatanAkhir) prefill.catatanKhusus = catatanAkhir;
   if (kondisi) prefill.karakterSiswaKendala = kondisi;
 

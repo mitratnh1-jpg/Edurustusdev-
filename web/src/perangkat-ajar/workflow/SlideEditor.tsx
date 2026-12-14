@@ -8,6 +8,7 @@ import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 import { SlideBlokEditor } from './SlideBlokEditor';
 import { SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
+import { PenyisipKaya } from './SlideKayaTools';
 import { SlideRevisiPanel } from './SlideRevisiPanel';
 import { FloatingSheet } from './FloatingSheet';
 import { NAMA_PRESET, PRESET_DECK } from '../materi/utils/slideStyles';
@@ -29,6 +30,8 @@ interface SlideEditorProps {
   /** Aksi ekspor ditempatkan di dalam editor agar alur utama tetap sederhana. */
   onCopyBlogger?: () => void;
   onDownloadHtml?: () => void;
+  /** Ringkasan unit (judul, mapel, kelas, tujuan) yang ikut ke perintah AI pada panel "Buat slide dengan AI". */
+  konteksAI?: string;
   /** Kunci unit untuk riwayat revisi lintas sesi. */
   kunciUnit?: string;
 }
@@ -54,7 +57,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, onCopyBlogger, onDownloadHtml, kunciUnit }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const [revKey, setRevKey] = React.useState(0);
   const simpanTitik = (label: string) => {
@@ -233,7 +236,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         </section>
       )}
 
-      <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} />
+      <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} />
       <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />
       {kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
 
@@ -284,6 +287,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               <p className="text-[11px] text-neutral-600">
                 Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>. Soal listening: tambahkan <code>| Audio: kalimat yang dibacakan</code> di akhir baris.
               </p>
+            )}
+            {!s.content?.length && s.kind !== 'soal' && (
+              <PenyisipKaya nomor={i + 2} onSisip={(b) => set(i, { isi: s.isi.trim() ? `${s.isi.replace(/\s+$/, '')}\n${b.join('\n')}` : b.join('\n') })} />
             )}
             {!s.content?.length && <textarea
               className={inputKelas}
@@ -370,6 +376,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               <input className={`${inputKelas} w-full`} value={slides[editingIndex].judul} onChange={(e) => set(editingIndex, { judul: e.target.value })} aria-label={`Judul slide ${editingIndex + 2}`} />
             </label>
             <SlideBlokEditor slide={slides[editingIndex]} nomor={editingIndex + 2} onPatch={(patch) => set(editingIndex, patch)} />
+            {!slides[editingIndex].content?.length && slides[editingIndex].kind !== 'soal' && (
+              <PenyisipKaya nomor={editingIndex + 2} onSisip={(b) => set(editingIndex, { isi: slides[editingIndex].isi.trim() ? `${slides[editingIndex].isi.replace(/\s+$/, '')}\n${b.join('\n')}` : b.join('\n') })} />
+            )}
             {!slides[editingIndex].content?.length && <label className="block space-y-1">
               <span className="text-xs font-semibold">Isi slide</span>
               <textarea className={`${inputKelas} w-full min-h-56`} style={{ fontSize: 16 }} value={slides[editingIndex].isi} onChange={(e) => set(editingIndex, { isi: e.target.value })} aria-label={`Isi slide ${editingIndex + 2}`} />

@@ -4,6 +4,7 @@
  * (proses, perbandingan tabel, linimasa bertahun, sebab-akibat, peta konsep berpanah, contoh langkah|alasan). `judul` dan `isi` tidak diubah,
  * sehingga audio, editor lama, dan ekspor tetap sama. Slide soal dan slide yang sudah punya role dilewati.
  */
+import { adaPenandaKaya } from './slideKaya';
 import type { PetaKonsep } from '../types';
 import type { Slide } from './materiHtml';
 import { BATAS_SLIDE, pilihLayout, roleDariLegacy, SLIDE_SCHEMA_VERSION, type SlideRole } from './slideModel';
@@ -149,7 +150,7 @@ export interface RingkasanSusun { slides: Slide[]; diubah: number; visual: numbe
 export function susunInstruksional(slides: Slide[], peta?: PetaKonsep): RingkasanSusun {
   let diubah = 0; let visual = 0; let pesanBaru = 0; const jenis: Record<string, number> = {};
   const hasil = slides.map((s) => {
-    if (s.kind === 'soal' || s.role) return s;
+    if (s.kind === 'soal' || s.role || adaPenandaKaya(s.isi)) return s;
     let role = roleSlide(s);
     const otomatis = s.visualIntent ? undefined : visualOtomatis(s, role);
     if (otomatis?.role) role = otomatis.role;

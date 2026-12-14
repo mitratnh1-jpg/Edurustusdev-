@@ -492,6 +492,12 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
           kunciUnit={activeUnit.key}
+          konteksAI={[
+            `Topik/unit: ${activeUnit.judul}`,
+            ws.identity.mataPelajaran && `Mata pelajaran: ${ws.identity.mataPelajaran}`,
+            (ws.identity.kelas || ws.identity.fase) && `Kelas/fase: ${[ws.identity.kelas, ws.identity.fase && `Fase ${ws.identity.fase}`].filter(Boolean).join(', ')}`,
+            activeUnit.atpItems.length > 0 && `Tujuan pembelajaran:\n${activeUnit.atpItems.slice(0, 4).map((a) => `- ${a.tujuanPembelajaran}`).join('\n')}`,
+          ].filter(Boolean).join('\n')}
         />
       </FloatingSheet>
 

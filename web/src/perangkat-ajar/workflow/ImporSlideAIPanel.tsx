@@ -1,9 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import type { PetaKonsep } from '../materi/types';
-import type { Slide } from '../materi/utils/materiHtml';
+import type { Bagian, Slide } from '../materi/utils/materiHtml';
 import { barisSlideVisualPrompt, parseKeluaranSlideAI } from '../materi/utils/slideModel';
 import { parseTeksCepatSlide } from '../materi/utils/slideParserHtml';
 import { CONTOH_JSON_SLIDE, terapkanImporSlide, type ModeImpor } from '../materi/utils/slideImpor';
+import { buatPromptKaya, drafDariTeksKaya, kenaliFormatTeks, type DrafKaya } from '../materi/utils/slideKaya';
+import { PanduanKaya } from './SlideKayaTools';
+
+const URUTAN_BAGIAN: Bagian[] = ['tujuan', 'apersepsi', 'materi', 'soal'];
+const bagianDari = (s: Slide): Bagian | undefined => s.bagian ?? (s.kind === 'soal' ? 'soal' : undefined);
+const NAMA_JENIS: Record<string, string> = { ilustrasi: 'ilustrasi', bacaan: 'bacaan', kosakata: 'kosakata', dengar: 'listening', dialog: 'dialog', info: 'catatan', langkah: 'langkah', poin: 'poin' };
 
 interface Props {
   slides: Slide[];
@@ -11,10 +17,12 @@ interface Props {
   onChange: (next: Slide[]) => void;
   /** Dipanggil tepat sebelum slide diganti, agar pemanggil dapat menyimpan titik revisi. */
   sebelumTerapkan?: (label: string) => void;
+  /** Ringkasan unit (judul, mapel, kelas, tujuan) yang ikut ke perintah AI. */
+  konteksUnit?: string;
 }
 
 /** Impor keluaran AI: periksa dan normalisasi dahulu; kode mentah tidak pernah dijalankan atau ditempel ke HTML. */
-export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan }) => {
+export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit }) => {
   const [buka, setBuka] = useState(true);
   const [teks, setTeks] = useState('');
   const [konteksGuru, setKonteksGuru] = useState('');
@@ -22,11 +30,40 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
   const [mode, setMode] = useState<ModeImpor>('tambah');
   const [diperiksa, setDiperiksa] = useState<ReturnType<typeof parseKeluaranSlideAI> | null>(null);
   const [pesan, setPesan] = useState('');
+  const [bentuk, setBentuk] = useState<'sederhana' | 'json'>('sederhana');
+  const [kaya, setKaya] = useState<ReturnType<typeof drafDariTeksKaya> | null>(null);
+  const [bagianKaya, setBagianKaya] = useState<'apersepsi' | 'materi'>('materi');
+  const [modeKaya, setModeKaya] = useState<'tambah' | 'ganti'>('tambah');
   const ctx = useMemo(() => ({ objectiveIds: peta?.tujuan.map((t) => t.id) ?? [], conceptIds: peta?.konsep.map((k) => k.id) ?? [] }), [peta]);
 
-  const periksa = () => { setPesan(''); setDiperiksa(parseTeksCepatSlide(teks, ctx)); };
+  const periksa = () => {
+    setPesan('');
+    // Tiga bentuk diterima: JSON, teks bertag cepat ([SLIDE] [BACAAN] [VOCAB] ...), dan format teks sederhana ([Kosakata] [Dengar] [Dialog] ...).
+    if (kenaliFormatTeks(teks) === 'kaya') { setDiperiksa(null); setKaya(drafDariTeksKaya(teks)); return; }
+    setKaya(null); setDiperiksa(parseTeksCepatSlide(teks, ctx));
+  };
+  const terapkanKaya = () => {
+    if (!kaya || kaya.draf.length === 0) { setPesan('Belum ada slide yang dapat dimuat. Pastikan jawaban AI memuat baris [Slide].'); return; }
+    const sama = slides.filter((s) => bagianDari(s) === bagianKaya && s.kind !== 'soal');
+    if (modeKaya === 'ganti' && sama.length && !window.confirm(`Ganti ${sama.length} slide bagian ${bagianKaya} dengan ${kaya.draf.length} slide dari AI? Titik revisi disimpan lebih dulu.`)) return;
+    sebelumTerapkan?.('Sebelum impor teks sederhana AI');
+    const stamp = Date.now().toString(36);
+    const baru: Slide[] = kaya.draf.map((d: DrafKaya, i: number) => ({ id: `k${stamp}${i}`, bagian: bagianKaya, kind: 'kartu', judul: d.judul, isi: d.isi }));
+    let sisa = slides; let pos = 0;
+    if (modeKaya === 'ganti' && sama.length) {
+      pos = slides.findIndex((s) => bagianDari(s) === bagianKaya && s.kind !== 'soal');
+      sisa = slides.filter((s) => !(bagianDari(s) === bagianKaya && s.kind !== 'soal'));
+    } else {
+      slides.forEach((s, i) => { const b = bagianDari(s); if (b && URUTAN_BAGIAN.indexOf(b) <= URUTAN_BAGIAN.indexOf(bagianKaya)) pos = i + 1; });
+    }
+    onChange([...sisa.slice(0, pos), ...baru, ...sisa.slice(pos)]);
+    setPesan(`Selesai: ${baru.length} slide dimuat. Buka Pratinjau untuk melihat dan mencoba tombol suaranya.`);
+    setKaya(null); setTeks('');
+  };
   const buatPrompt = async () => {
-    const prompt = [
+    const prompt = bentuk === 'sederhana'
+      ? buatPromptKaya({ konteksUnit, permintaan: konteksGuru, jenis: ['bacaan', 'kosakata', 'dengar', 'dialog', 'ilustrasi', 'info', 'langkah'] })
+      : [
       'Buat bahan slide pembelajaran yang langsung siap dibaca dan dikerjakan murid berdasarkan konteks di bawah. Sesuaikan bahasa, contoh, tingkat kesulitan, dan jumlah materi dengan kelas serta waktu yang diberikan.',
       'Jika fitur pencarian web tersedia, cari dan verifikasi fakta dari sumber tepercaya/primer. Cantumkan atribusi ringkas yang benar-benar diperiksa pada source bacaan. Jangan mengarang fakta, kutipan, URL, atau mengaku telah mencari jika pencarian tidak tersedia; tulis hal yang perlu diverifikasi guru pada sourceNotes.',
       'Jangan jadikan semua slide sebagai poin. Bacaan naratif harus berupa paragraf utuh; vocabulary dapat berisi kata, pelafalan dan arti dengan tombol audio; listening berisi latihan menyimak dengan transkrip yang dapat dibuka; gunakan ilustrasi ikon/motion sederhana bila membantu pemahaman. Tulis kepada murid, bukan panduan mengajar guru. Jangan tampilkan frasa seperti "guru menjelaskan", catatan produksi, atau placeholder pada materi murid.',
@@ -69,17 +106,38 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
         <div className="space-y-3">
           <p className="text-xs text-neutral-700">Tidak perlu menulis format kode. Ceritakan kebutuhan kelas dengan bahasa biasa. Aplikasi menyiapkan prompt; setelah AI membalas, parser memeriksa isi dan menyusun HTML. HTML/skrip mentah dari AI tidak dijalankan.</p>
           <label className="block space-y-1"><span className="text-xs font-semibold">1. Konteks dari guru</span><textarea className="rt-input" style={{ fontSize: 16 }} rows={4} maxLength={4000} value={konteksGuru} onChange={(e) => setKonteksGuru(e.target.value)} placeholder="Contoh: Bahasa Inggris kelas VII, topik perkenalan diri. Siswa pemula. Buat bacaan dialog singkat, 5 vocabulary dengan audio, latihan listening pendek, dan ilustrasi dua siswa berkenalan." /></label>
+          <div className="flex flex-wrap items-center gap-3" role="radiogroup" aria-label="Bentuk jawaban AI">
+            <span className="text-xs font-semibold">Bentuk jawaban AI</span>
+            <label className="text-xs flex items-center gap-1"><input type="radio" name="bentuk-ai" checked={bentuk === 'sederhana'} onChange={() => { setBentuk('sederhana'); setPromptSiap(''); }} /> Teks sederhana (disarankan)</label>
+            <label className="text-xs flex items-center gap-1"><input type="radio" name="bentuk-ai" checked={bentuk === 'json'} onChange={() => { setBentuk('json'); setPromptSiap(''); }} /> JSON (lanjutan)</label>
+          </div>
           <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" disabled={!konteksGuru.trim()} onClick={buatPrompt}>2. Siapkan & salin prompt AI</button>
           {promptSiap && <div className="space-y-1"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Prompt siap ditempel ke AI</span><button type="button" className="rt-btn rt-btn-sm" onClick={salinUlang}>Salin ulang</button></div><textarea className="rt-input font-mono text-[11px]" style={{ fontSize: 13 }} rows={5} readOnly value={promptSiap} aria-label="Prompt AI siap salin" /></div>}
-          <details className="text-xs"><summary className="cursor-pointer font-semibold">Contoh format teks sederhana (tanpa JSON)</summary><pre className="whitespace-pre-wrap bg-stone-100 p-2 rounded text-[11px]">{'[SLIDE] Sapaan sederhana | role: explanation\n[BACAAN] judul: Baca dialog\nHi, I am Rani. I am a new student.\n\nI live near the school.\n[VOCAB] kata: new | arti: baru | audio: new | bahasa: en-US\n[LISTENING] judul: Dengarkan | audio: Hello, I am Rani.\n[ILUSTRASI] scene: dialog | subjek: Dua murid berkenalan | elemen: Rani, teman'}</pre></details>
+          <PanduanKaya />
+          <details className="text-xs"><summary className="cursor-pointer font-semibold">Contoh format teks bertag (parser cepat)</summary><pre className="whitespace-pre-wrap bg-stone-100 p-2 rounded text-[11px]">{'[SLIDE] Sapaan sederhana | role: explanation\n[BACAAN] judul: Baca dialog\nHi, I am Rani. I am a new student.\n\nI live near the school.\n[VOCAB] kata: new | arti: baru | audio: new | bahasa: en-US\n[LISTENING] judul: Dengarkan | audio: Hello, I am Rani.\n[ILUSTRASI] scene: dialog | subjek: Dua murid berkenalan | elemen: Rani, teman'}</pre></details>
           <details className="text-xs"><summary className="cursor-pointer font-semibold">Contoh bentuk JSON yang diterima</summary><pre className="whitespace-pre-wrap break-words bg-stone-100 p-2 rounded text-[11px] max-h-60 overflow-auto">{CONTOH_JSON_SLIDE}</pre></details>
-          <label className="block space-y-1"><span className="text-xs font-semibold">3. Tempel hasil AI, lalu periksa</span><textarea className="rt-input font-mono" style={{ fontSize: 16 }} rows={7} maxLength={400000} value={teks} onChange={(e) => { setTeks(e.target.value); setDiperiksa(null); }} aria-label="Keluaran JSON atau teks slide dari AI" placeholder={'Tempel JSON {"slides":[...]} atau teks dengan tag [SLIDE], [BACAAN], [VOCAB], [LISTENING], [ILUSTRASI].'} /></label>
+          <label className="block space-y-1"><span className="text-xs font-semibold">3. Tempel hasil AI, lalu periksa</span><textarea className="rt-input font-mono" style={{ fontSize: 16 }} rows={7} maxLength={400000} value={teks} onChange={(e) => { setTeks(e.target.value); setDiperiksa(null); setKaya(null); }} aria-label="Keluaran JSON atau teks slide dari AI" placeholder={'Tempel jawaban AI: teks sederhana ([Slide], [Kosakata], [Dengar], [Dialog], [Ilustrasi], ...), teks bertag [SLIDE]/[BACAAN]/[VOCAB], atau JSON {"slides":[...]}.'} /></label>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" disabled={!teks.trim()} onClick={periksa}>Periksa isi</button>
             <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-impor" checked={mode === 'tambah'} onChange={() => setMode('tambah')} /> Tambahkan / perbarui slide ber-ID sama</label>
             <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-impor" checked={mode === 'ganti'} onChange={() => setMode('ganti')} /> Ganti semua slide</label>
           </div>
           <p className="text-[11px] text-neutral-600">Parser menerima JSON atau format teks bertag, bukan HTML mentah. Setelah diterapkan, hasilnya menjadi slide HTML yang aman dan bisa dilihat pada pratinjau.</p>
+          {kaya && (
+            <div className="space-y-1" role="status">
+              <p className="text-xs font-semibold">{kaya.draf.length} slide siap dimuat{Object.keys(kaya.jenis).filter((k) => k !== 'slide').length ? ` (${Object.entries(kaya.jenis).filter(([k]) => k !== 'slide').map(([k, n]) => `${n} ${NAMA_JENIS[k] ?? k}`).join(', ')})` : ''}. {kaya.temuan.length} catatan.</p>
+              {kaya.draf.length > 0 && <ol className="text-[11px] list-decimal pl-5 max-h-32 overflow-auto">{kaya.draf.map((d, i) => <li key={i}>{d.judul} <span className="text-neutral-500">· {d.isi.split('\n').length} baris</span></li>)}</ol>}
+              {kaya.temuan.length > 0 && <ul className="text-[11px] list-disc pl-5 space-y-0.5 max-h-40 overflow-auto text-amber-900">{kaya.temuan.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-xs flex items-center gap-1">Masuk ke bagian
+                  <select className="rt-input" style={{ fontSize: 14, width: 'auto' }} value={bagianKaya} onChange={(e) => setBagianKaya(e.target.value as 'apersepsi' | 'materi')}><option value="materi">Materi</option><option value="apersepsi">Apersepsi</option></select>
+                </label>
+                <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-kaya" checked={modeKaya === 'tambah'} onChange={() => setModeKaya('tambah')} /> Tambahkan</label>
+                <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-kaya" checked={modeKaya === 'ganti'} onChange={() => setModeKaya('ganti')} /> Ganti slide bagian itu</label>
+                <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={terapkanKaya}>4. Terapkan ke slide</button>
+              </div>
+            </div>
+          )}
           {diperiksa && !diperiksa.ok && <p className="text-xs font-bold text-red-700" role="alert">{diperiksa.alasan}</p>}
           {diperiksa?.ok && (
             <div className="space-y-1" role="status">

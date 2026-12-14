@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/slideParserHtml'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis'; export * from './utils/lintasStudio';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/slideParserHtml'; export * from './utils/slideKaya'; export * from './utils/ikonIlustrasi'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis'; export * from './utils/lintasStudio';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -472,5 +472,20 @@ ok(bagus.length === 0, 'slide yang baik tidak menghasilkan temuan palsu');
   ok(Object.keys(banyak.units).length <= 10, 'handoff dibatasi 10 unit');
   ok(Object.keys(L.gabungHandoff(h1, 'u1', 'Rem', { ...data, petaKonsep: L.petaKosong() }).units).length === 0, 'tanpa tujuan, unit dihapus dari handoff');
 }
+
+// Slide kaya: bacaan, kosakata bersuara, listening, dialog, ilustrasi ikon bergerak (format teks sederhana)
+const kayaTeks = '[Slide] Daily Routines | Bahasa: en-US\n[Ilustrasi] matahari:Pagi > komputer:Kerja > bulan:Malam | gerak: melayang | teks: Satu hari\n[Kosakata] wake up | bangun | I wake up at six. | /weɪk ʌp/ | Ikon: jam\n[Slide] Baca\n[Bacaan] Ana **wakes up** at six. | Suara: ya\n[Dengar] Hello, I am Ana. | Judul: Listening 1 | Teks: sembunyi\n[Dialog] Ana: Hi!\n[Dialog] Budi: Hello!';
+ok(L.kenaliFormatTeks(kayaTeks) === 'kaya' && L.kenaliFormatTeks('{"slides":[]}') === 'json' && L.kenaliFormatTeks('[SLIDE] A\n[VOCAB] kata: new | arti: baru') === 'cepat', 'format teks AI dikenali: kaya, JSON, dan teks bertag cepat');
+const kayaDraf = L.drafDariTeksKaya(kayaTeks);
+ok(kayaDraf.draf.length === 2 && kayaDraf.temuan.length === 0, 'teks sederhana dipecah per [Slide] tanpa catatan masalah');
+ok(L.periksaKaya(['[Kosakta] x | y', '[Ilustrasi] xyzabc > air']).length === 2, 'pemeriksa melaporkan penanda dan ikon yang tidak dikenal');
+const kayaHtml = L.buildMateriHtml({ ...unitTanpaAudio, judul: 'Daily Routines', modul: { ...unitTanpaAudio.modul, rppFormat: { ...unitTanpaAudio.modul.rppFormat, materiLampiran: kayaTeks } } }, { schoolName: 'SMP' });
+ok(kayaHtml.includes('class="vk"') && kayaHtml.includes('kb') && kayaHtml.includes('class="db dk"') && kayaHtml.includes('kg-sc') && kayaHtml.includes('<svg class="kg-ik"') && kayaHtml.includes('Lihat teks audio') && kayaHtml.includes('SPD=.7'), 'HTML memuat kosakata, bacaan, dialog, ilustrasi SVG bergerak, listening, dan kode suara');
+ok(!/<script>[^]*[^\x00-\x7f][^]*<\/script>/.test(kayaHtml.split('<script>').slice(1).join('<script>').split('</script>')[0]), 'skrip HTML tetap ASCII murni (aman untuk Blogger)');
+ok(L.untukCetak(['[Slide] Judul', '[Bacaan] Isi **tebal**', '[Kosakata] cat | kucing | A cat.']).join('|') === 'Judul: Isi tebal|cat = kucing (contoh: A cat.)', 'dokumen cetak RPP memuat teks bersih tanpa penanda');
+const motionHtml = L.renderVisual(L.normalisasiVisual({ type: 'icon-motion', motionScene: 'cycle', purpose: 'a', subject: 'Air', keyElements: ['matahari:Evaporasi', 'hujan:Hujan'], altText: 'siklus air' }).instruksi).html;
+ok(motionHtml.includes('<svg class="kg-ik"') && !motionHtml.includes('&#10022;'), 'visual icon-motion memakai ikon SVG, bukan glyph polos');
+const fenceCepat = L.parseTeksCepatSlide('```text\n[SLIDE] A\n[BACAAN] Judul\nParagraf satu.\n```', objCtx);
+ok(fenceCepat.ok, 'teks bertag berawalan [SLIDE] tidak lagi salah dikira JSON');
 
 process.exit(fail ? 1 : 0);

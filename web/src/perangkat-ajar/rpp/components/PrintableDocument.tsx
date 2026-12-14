@@ -13,6 +13,7 @@ import { labelMitra } from '../utils/jenjang';
 import { parseJenis, parseSoal } from '../../materi/utils/soalLatihan';
 import { parseRefleksi, parseRubrik, pecahDaftar } from '../../materi/utils/rubrikRefleksi';
 import { parseApersepsi, parseMateriLampiran } from '../../materi/utils/apersepsiMateri';
+import { untukCetak } from '../../materi/utils/slideKaya';
 import { adaIsiLkpd, parseLkpd } from '../../materi/utils/lkpd';
 import { LkpdCetak } from './LkpdCetak';
 import { LampiranHtml } from './LampiranHtml';
@@ -516,11 +517,11 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           )}
 
           {/* Materi lampiran (kolom Excel "Materi Lampiran"); sama dengan slide Materi di HTML */}
-          {parseMateriLampiran(modul.rppFormat.materiLampiran).length > 0 && (
+          {untukCetak(parseMateriLampiran(modul.rppFormat.materiLampiran)).length > 0 && (
             <div className="space-y-1">
               <p className="font-bold text-xs">Materi</p>
               <ul className="list-disc pl-5 space-y-0.5 leading-relaxed">
-                {parseMateriLampiran(modul.rppFormat.materiLampiran).map((m, i) => {
+                {untukCetak(parseMateriLampiran(modul.rppFormat.materiLampiran)).map((m, i) => {
                   const k = /^(.{1,40}?):\s+(.+)$/.exec(m);
                   return (
                     <li key={i}>
@@ -1066,11 +1067,11 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     ) : (
                       <span className="text-neutral-500">–</span>
                     )}
-                    {parseApersepsi(rpp.apersepsiPemantik).length > 0 && (
+                    {untukCetak(parseApersepsi(rpp.apersepsiPemantik)).length > 0 && (
                       <div className="mt-2 pt-2 border-t border-dashed border-neutral-400">
                         <p className="font-bold">Apersepsi dan Pertanyaan Pemantik</p>
                         <ul className="list-disc list-outside pl-6 space-y-0.5 leading-relaxed">
-                          {parseApersepsi(rpp.apersepsiPemantik).map((item, i) => (
+                          {untukCetak(parseApersepsi(rpp.apersepsiPemantik)).map((item, i) => (
                             <li key={i} className="pl-1">
                               {item}
                             </li>
