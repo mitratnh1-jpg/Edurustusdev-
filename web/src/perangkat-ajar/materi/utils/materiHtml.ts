@@ -205,12 +205,24 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
   add('apersepsi', 'Apersepsi dan Pemantik', apersepsiUnit(unit).flatMap((b) => poinButir(b)));
 
   // 3. Materi lampiran
-  // Satu butir materi = satu konsep; uraiannya dipecah menjadi poin-poin singkat (maks. 5 poin per slide)
+  // Materi adalah bacaan: pertahankan kalimat dan paragraf, jangan otomatis mengubahnya menjadi bullet.
   materiUnit(unit).forEach((butir) => {
     const x = pisahAudio(butir);
     const m = /^([^:]{3,60}):\s+(.+)$/.exec(x.teks);
-    const isiButir = m ? `${m[2]}${x.audio ? ` | Audio: ${x.audio}${x.bahasa ? ` | Bahasa: ${x.bahasa}` : ''}` : ''}` : butir;
-    add('materi', m ? m[1] : 'Materi', poinButir(isiButir));
+    const judul = m ? m[1] : 'Materi';
+    const paragraf = (m ? m[2] : x.teks).replace(/^[•●▪–—-]\s*/, '').trim();
+    const content: ContentBlock[] = [];
+    if (paragraf) content.push({ type: 'text', text: paragraf });
+    if (x.audio) {
+      const lower = `${judul} ${x.audio}`.toLowerCase();
+      const kind = /vocab|kosakata|pelafalan|pronunciation/.test(lower) ? 'vocabulary' : 'listening';
+      content.push({ type: 'audio', label: kind === 'vocabulary' ? 'Vocabulary · Dengarkan pelafalan' : 'Listening · Dengarkan', text: x.audio, language: x.bahasa, kind });
+    }
+    if (!content.length) return;
+    out.push({
+      id: nid(), bagian: 'materi', judul, isi: [paragraf, x.audio ? `Audio: ${x.audio}` : ''].filter(Boolean).join('\n'),
+      schemaVersion: 2, role: 'explanation', layout: 'split', content,
+    });
   });
 
   // 4. Quiz / soal latihan: dari kolom Excel; bila kosong, memakai pertanyaan uji pada bahan bacaan
@@ -225,7 +237,17 @@ const bagianSlide = (s: Slide): Bagian | undefined => s.bagian ?? (s.kind === 's
 
 /** Slide hasil suntingan lama (sebelum HTML materi dibatasi empat bagian) dibuang; tanpa penanda bagian = otomatis lagi. */
 export function slideTersimpanValid(list?: Slide[]): Slide[] | undefined {
-  return Array.isArray(list) && list.some((s) => s.bagian) ? list : undefined;
+  if (!Array.isArray(list) || !list.some((s) => s.bagian)) return undefined;
+  // Kompatibilitas: slide materi lama yang tersimpan sebagai bullets di browser diubah menjadi bacaan.
+  // Bagian tujuan, apersepsi, soal, dan slide yang sudah memakai blok khusus tidak disentuh.
+  return list.map((s) => {
+    if (s.bagian !== 'materi' || s.kind === 'soal') return s;
+    const blokLama = s.content?.length && s.content.every((b) => b.type === 'bullets');
+    if (s.content?.length && !blokLama) return s;
+    const teks = baris(s.isi).map((line) => line.replace(/^[•●▪–—-]\s*/, '').trim()).filter(Boolean).join(' ');
+    if (!teks) return s;
+    return { ...s, schemaVersion: 2 as const, role: 'explanation' as const, layout: 'split' as const, content: [{ type: 'text' as const, text: teks }] };
+  });
 }
 
 /**
