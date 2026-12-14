@@ -79,15 +79,15 @@ function badan(teks: string, label: string, isi: (t: string) => string): string 
   return out;
 }
 
-/** Baris pendek tanpa tanda baca akhir yang diikuti uraian dianggap subjudul. */
-const miripJudul = (t: string, berikut?: string): boolean =>
-  !!berikut && t.length <= 60 && t.split(/\s+/).length <= 8 && /^[A-Z\u00c0-\u00de]/.test(t) && !/[.!?,;"\u201d]$/.test(t) && berikut.length > t.length + 20;
-
-function daftarIstilahHtml(daftar: Istilah[], isi: (t: string) => string): string {
+const daftarIstilahHtml = (daftar: Istilah[], isi: (t: string) => string): string => {
   return `<ul class="tm">${daftar
     .map((d) => `<li><b>${isi(d.nama)}</b><span>${isi(d.arti.charAt(0).toUpperCase() + d.arti.slice(1))}</span>${d.contoh.length ? `<div class="cn">${d.contoh.map((c) => `<em>${isi(c)}</em>`).join('')}</div>` : ''}</li>`)
     .join('')}</ul>`;
-}
+};
+
+/** Baris pendek tanpa tanda baca akhir yang diikuti uraian dianggap subjudul. */
+const miripJudul = (t: string, berikut?: string): boolean =>
+  !!berikut && t.length <= 60 && t.split(/\s+/).length <= 8 && /^[A-Z\u00c0-\u00de]/.test(t) && !/[.!?,;"\u201d]$/.test(t) && berikut.length > t.length + 20;
 
 /**
  * Menyusun paragraf mentah menjadi HTML terstruktur. `isi` wajib meng-escape teks
