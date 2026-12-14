@@ -1,6 +1,9 @@
 import { PromptFormData, BentukSoalType, AiMediaTarget } from '../types';
 import { normalizeBentukSoal, DEFAULT_AI_MEDIA } from '../data/presets';
 import { adaJalurKirim, kirimDariQuiz } from './kirimHasil';
+import { barisProfilKonteksPrompt } from './contextProfile';
+import { barisAlignmentPrompt } from './alignmentTrace';
+import { barisSlideVisualPrompt } from './slideModel';
 import { aturanDesain, barisKonteksMasalah, barisPetaKonsep, petaDari } from './rancangan';
 
 // Deskripsi tiap bentuk soal untuk prompt
@@ -125,6 +128,12 @@ export function generatePromptInduk(
   lines.push('- Berikan alternatif konteks yang realistis dan inklusif. Guru berhak memilih, mengubah, atau menolak rekomendasi.');
   lines.push('');
   lines.push('- Aturan koherensi: kaitkan setiap aktivitas dengan minimal satu tujuan/konsep dan bukti belajar; jangan menambahkan aktivitas yang tidak membantu masalah atau produk belajar.');
+  lines.push('');
+  barisProfilKonteksPrompt(data).forEach((l) => lines.push(l));
+  lines.push('');
+  barisAlignmentPrompt().forEach((l) => lines.push(l));
+  lines.push('');
+  barisSlideVisualPrompt().forEach((l) => lines.push(l));
   lines.push('');
   barisPetaKonsep(data, cleanUnusedLines).forEach((l) => lines.push(l));
   lines.push('');

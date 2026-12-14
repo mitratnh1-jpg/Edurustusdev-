@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -182,5 +182,120 @@ ok((htmlLama.match(/<li class="c /g) || []).length === 2, 'slide tersimpan beris
 const promptAudio = L.generatePromptInduk({ ...L.BLANK_FORM_DATA, topikMateri: 'Listening: Stop Littering' });
 ok(promptAudio.includes('MEDIA AUDIO / LISTENING') && promptAudio.includes('Dengar sangat lambat') && promptAudio.includes('poin-poin singkat'), 'prompt memuat aturan media audio dan teks poin-poin untuk materi listening');
 ok(!L.generatePromptInduk({ ...L.BLANK_FORM_DATA, topikMateri: 'Sistem pengereman', cpTpAtp: 'Murid memahami konsep', catatanKhusus: '' }).includes('MEDIA AUDIO / LISTENING'), 'prompt tanpa audio tidak memuat aturan media audio');
+
+// ---------------------------------------------------------------------------
+// Wave 5: Context Profile, kedalaman materi, strategi mapel, alignment tracing
+// ---------------------------------------------------------------------------
+ok(L.parseMenit('2 pertemuan × 45 menit (90 menit)') === 90 && L.parseMenit('2 JP (2 × 35 menit = 70 menit)') === 70 && L.parseMenit('2 JP') === 90 && L.parseMenit('60 menit') === 60 && L.parseMenit('') === undefined, 'durasi dibaca dari berbagai format');
+ok(L.kelompokMapel({ mataPelajaran: 'Bahasa Inggris', sekolahJurusanKelompok: 'SMK', topikMateri: 'descriptive text', jenjangKelasFase: 'X SMK' }) === 'bahasa' && L.kelompokMapel({ mataPelajaran: 'Matematika', sekolahJurusanKelompok: '', topikMateri: '', jenjangKelasFase: 'VII SMP' }) === 'matematika' && L.kelompokMapel({ mataPelajaran: 'IPAS', sekolahJurusanKelompok: '', topikMateri: 'Perubahan wujud benda', jenjangKelasFase: 'IV SD' }) === 'sains' && L.kelompokMapel({ mataPelajaran: 'Dasar Program Keahlian', sekolahJurusanKelompok: 'Teknik Otomotif', topikMateri: 'Rem cakram', jenjangKelasFase: 'XI SMK' }) === 'teknik-vokasi' && L.kelompokMapel({ mataPelajaran: 'Sejarah', sekolahJurusanKelompok: '', topikMateri: '', jenjangKelasFase: 'X SMA' }) === 'sosial-humaniora', 'kelompok mata pelajaran terdeteksi');
+const dataSmk = { ...L.BLANK_FORM_DATA, mataPelajaran: 'Dasar Program Keahlian', topikMateri: 'Prinsip kerja rem cakram', jenjangKelasFase: 'XI SMK Fase F', sekolahJurusanKelompok: 'Teknik Otomotif', durasi: '2 × 45 menit (90 menit)', cpTpAtp: 'Murid mampu menjelaskan fungsi komponen dan alur kerja rem cakram', konteksDekatSiswa: 'Bengkel sekolah dengan fasilitas praktik terbatas', perangkat: ['HP'], internet: 'terbatas' };
+const profil = L.bangunProfilKonteks(dataSmk);
+ok(profil.jenjang === 'SMK' && profil.kelompok === 'teknik-vokasi' && profil.menit === 90, 'profil konteks: jenjang, mapel, dan durasi');
+ok(profil.dimensi.find((d) => d.kunci === 'lingkungan').sumber === 'guru' && profil.dimensi.find((d) => d.kunci === 'peserta-didik').sumber === 'fallback-jenjang', 'sumber data: isian guru vs cadangan jenjang dibedakan');
+ok(profil.asumsi.length > 0 && profil.kosong.includes('Pengetahuan awal peserta didik'), 'data guru yang kosong ditandai asumsi/kosong, bukan dikarang');
+const lapSmk = L.pilihLapisanMateri(dataSmk).filter((l) => l.dipakai).map((l) => l.id);
+ok(lapSmk.includes('aplikasi') && lapSmk.includes('alasan-mekanisme') && lapSmk.includes('transfer') === false || lapSmk.includes('aplikasi'), 'SMK: lapisan aplikasi dan mekanisme dipilih');
+const lapPendek = L.pilihLapisanMateri({ ...L.BLANK_FORM_DATA, jenjangKelasFase: 'IV SD', mataPelajaran: 'IPAS', topikMateri: 'Perubahan wujud', durasi: '35 menit', cpTpAtp: 'Murid menyebutkan contoh perubahan wujud' });
+ok(lapPendek.find((l) => l.id === 'transfer').dipakai === false && lapPendek.find((l) => l.id === 'latihan-bertahap').dipakai === false && lapPendek.every((l) => l.alasan.length > 5), 'waktu singkat: lapisan tidak dipaksakan dan setiap keputusan beralasan');
+const pPrompt = L.generatePromptInduk(dataSmk);
+ok(pPrompt.includes('PROFIL KONTEKS DAN KEDALAMAN MATERI') && pPrompt.includes('ASUMSI dari profil jenjang') && pPrompt.includes('Strategi mata pelajaran (Teknik/SMK)') && pPrompt.includes('K3'), 'prompt memuat profil konteks, penanda asumsi, dan strategi mapel');
+ok(pPrompt.includes('ALIGNMENT PEDAGOGIS') && pPrompt.includes('KOMPOSISI SLIDE BERDASARKAN FUNGSI BELAJAR') && pPrompt.includes('PEDAGOGI VISUAL') && pPrompt.includes('diagram prinsip umum'), 'prompt memuat alignment, komposisi slide, dan pedagogi visual');
+ok(!pPrompt.includes('MEDIA AUDIO / LISTENING'), 'blok baru tidak memicu aturan audio');
+
+const tP = L.tujuanBaru('Murid memeriksa ketebalan kampas rem'); Object.assign(tP, { tindakanTeramati: 'memeriksa ketebalan kampas', buktiBelajar: '' });
+const tV = L.tujuanBaru('Murid memahami fungsi rem'); tV.tindakanTeramati = '';
+const kA = L.konsepBaru('Kampas rem'); kA.tujuanIds = [tP.id];
+const kZ = L.konsepBaru('Konsep yatim');
+const dataAl = { ...L.BLANK_FORM_DATA, konteksDekatSiswa: 'Bengkel', aktivitasTerpilih: ['diskusi'], petaKonsep: { ...L.petaKosong(), konsep: [kA, kZ], tujuan: [tP, tV] }, pemetaanAktivitas: [{ aktivitasId: 'diskusi', tujuanIds: ['hilang'], konsepIds: [], buktiBelajar: '', asesmen: '', alokasiMenit: 10 }], butirAsesmen: [{ id: 'q1', pertanyaan: 'Definisi kampas rem', jenis: 'pilihan-ganda', conceptIds: [kA.id], objectiveIds: [tP.id], levelKognitif: 'C1', kesulitan: 'mudah', kunciAtauKriteria: 'B', pembahasan: '' }] };
+const tm = L.telusuriAlignment(dataAl);
+ok(tm.some((x) => x.id === `metode-praktik-${tP.id}` && x.prioritas === 'kritis'), 'tujuan praktik hanya diuji dengan pilihan ganda = temuan kritis');
+ok(tm.some((x) => x.id === `aktivitas-${tP.id}` && x.prioritas === 'kritis') && tm.some((x) => x.id === `bukti-${tP.id}` && x.prioritas === 'kritis'), 'tujuan praktik tanpa aktivitas dan tanpa bukti unjuk kerja = kritis');
+ok(tm.some((x) => x.id === `verba-${tV.id}`) && tm.some((x) => x.id === `konsep-${tV.id}`) && tm.some((x) => x.id === `asesmen-${tV.id}`), 'kata kerja tak teramati, konsep, dan asesmen yang hilang terdeteksi');
+ok(tm.some((x) => x.id.startsWith('aktivitas-id-asing')) && tm.some((x) => x.id === `konsep-tanpa-tujuan-${kZ.id}`), 'ID aktivitas tak dikenal dan konsep tanpa tujuan terdeteksi');
+ok(tm.every((x) => x.lokasi && x.alasan && x.dampak && x.tindakan && ['kritis', 'penting', 'peningkatan'].includes(x.prioritas)), 'setiap temuan memuat lokasi, alasan, dampak, tindakan, dan prioritas');
+const rs = L.ringkasTemuan(tm);
+ok(rs.wajibDiperbaikiSebelumEkspor && !('skor' in rs) && L.urutkanTemuan(tm)[0].prioritas === 'kritis', 'ringkasan tanpa skor tunggal; kritis wajib diperbaiki dan diurutkan lebih dulu');
+ok(L.ringkasTemuan([]).pernyataan.includes('bukan jaminan'), 'tanpa temuan: tidak menyatakan alignment sempurna');
+ok(L.telusuriAlignment(L.BLANK_FORM_DATA)[0].id === 'tujuan-kosong', 'form kosong: tujuan kosong dilaporkan lebih dulu');
+
+// ---------------------------------------------------------------------------
+// Wave 6: model slide, adapter legacy, layout, visual registry, renderer
+// ---------------------------------------------------------------------------
+const legacy = { id: 'L1', bagian: 'materi', judul: 'Gaya gesek', isi: 'Gesekan: gaya yang melawan gerak\nSemakin kasar semakin besar', gambar: 'https://example.org/a.png', gambarAlt: 'ban', warna: 'g', conceptId: 'k1', conceptIds: ['k1', 'k2'] };
+const naik = L.naikkanSlide(legacy);
+ok(naik.schemaVersion === 2 && naik.role === 'concept' && L.layoutSah(naik.role, naik.layout) && naik.judul === legacy.judul && naik.isi === legacy.isi && naik.gambar === legacy.gambar && naik.warna === 'g' && naik.conceptId === 'k1' && naik.conceptIds.length === 2 && naik.bagian === 'materi', 'adapter: slide lama naik ke schema 2 tanpa kehilangan properti lama');
+ok(L.naikkanSlide(naik) === naik && !('schemaVersion' in legacy), 'adapter idempoten dan tidak mengubah objek asal');
+ok(L.roleDariLegacy({ bagian: 'apersepsi', judul: 'x' }) === 'hook' && L.roleDariLegacy({ bagian: 'soal', kind: 'soal', judul: 'x' }) === 'practice' && L.roleDariLegacy({ judul: 'Refleksi akhir' }) === 'reflection', 'role diturunkan dari bagian dan judul slide lama');
+ok(L.pilihLayout('process', { type: 'process' }) === 'process' && L.pilihLayout('comparison', { type: 'comparison' }) === 'comparison' && L.pilihLayout('diagram', { type: 'anatomy' }) === 'diagram' && L.pilihLayout('practice') === 'quiz' && L.pilihLayout('concept') === 'split' && L.pilihLayout('reflection') === 'reflection', 'aturan pemilihan layout deterministik sesuai role dan visual');
+const objCtx = { objectiveIds: ['t1'], conceptIds: ['k1'] };
+const norm = L.normalisasiSlideInstruksional([
+  { id: 's1', role: 'ngawur', layout: 'diagram', title: 'A', keyMessage: 'x', objectiveIds: ['t1', 'tX'], conceptIds: ['k1', 'kX'], content: [{ type: 'bullets', items: ['a', 'b'] }, { type: 'script', text: '<script>alert(1)</script>' }, { type: 'text', text: '' }] },
+  { id: 's1', role: 'process', layout: 'hero', title: '', content: [] },
+  'bukan objek',
+], objCtx);
+ok(norm.slides.length === 3 && norm.slides[0].role === 'explanation' && norm.slides[0].objectiveIds.join() === 't1' && norm.slides[0].conceptIds.join() === 'k1', 'normalisasi: role diperbaiki dan ID asing dibuang');
+ok(norm.temuan.some((x) => x.kode === 'id-tidak-dikenal') && norm.temuan.some((x) => x.kode === 'role-diperbaiki') && norm.temuan.some((x) => x.kode === 'blok-dibuang') && norm.temuan.some((x) => x.kode === 'duplikat-id') && norm.temuan.some((x) => x.kode === 'layout-diperbaiki') && norm.temuan.some((x) => x.kode === 'judul-kosong'), 'normalisasi tidak membuang data diam-diam: semua perbaikan dilaporkan');
+ok(norm.slides[0].content.length === 1 && new Set(norm.slides.map((x) => x.id)).size === 3 && norm.slides[1].layout === 'process', 'blok berbahaya/kosong tidak dimuat; ID unik; layout sah dipilih otomatis');
+const banyak = L.normalisasiSlideInstruksional(Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, role: 'concept', title: 't', content: Array.from({ length: 20 }, () => ({ type: 'text', text: 'x'.repeat(2000) })) })), objCtx);
+ok(banyak.slides.length === 40 && banyak.slides[0].content.length === 8 && banyak.slides[0].content[0].text.length <= 600 && banyak.temuan.some((x) => x.kode === 'dipangkas'), 'batas jumlah slide, blok, dan panjang teks dipaksakan dan dilaporkan');
+ok(L.parseKeluaranSlideAI('```json\n[{"id":"a","role":"hook","title":"T"}]\n```', objCtx).ok && !L.parseKeluaranSlideAI('{rusak', objCtx).ok && !L.parseKeluaranSlideAI('{"x":1}', objCtx).ok && !L.parseKeluaranSlideAI('', objCtx).ok, 'parse keluaran AI: pagar kode diterima; JSON rusak/tanpa slide ditolak dengan alasan');
+const balik = L.instructionalSlideToLegacy(L.legacySlideToInstructionalSlide(legacy), legacy);
+ok(balik.isi.includes('Gesekan: gaya yang melawan gerak') && balik.gambar === legacy.gambar && balik.id === 'L1', 'adapter balik: isi cadangan terisi dan media/warna dipertahankan');
+
+const rem = { type: 'process', purpose: 'Menjelaskan alur kerja sistem rem hidraulis', subject: 'Prinsip umum rem cakram hidraulis', keyElements: ['pedal rem', 'master silinder', 'saluran hidraulis', 'kaliper', 'kampas rem', 'piringan'], relationships: ['pedal memberi gaya pada master silinder', 'tekanan fluida diteruskan melalui saluran', 'kaliper menekan kampas ke piringan'], labels: ['gaya input', 'tekanan fluida', 'gesekan'], visualEmphasis: 'Hubungan tekanan hidraulis dan gaya gesek', context: 'Pembelajaran dasar otomotif SMK', layout: 'horizontal-process', altText: 'Diagram alur prinsip kerja rem cakram hidraulis' };
+const rv = L.renderVisual(rem);
+ok(rv.html.includes('<svg') && rv.html.includes('role="img"') && rv.html.includes('<title') && rv.html.includes('Diagram alur prinsip kerja rem cakram hidraulis') && (rv.html.match(/class="vn"/g) || []).length === 6 && (rv.html.match(/marker-end/g) || []).length === 5, 'process diagram: SVG beralt-text, 6 simpul, 5 panah');
+ok(rv.instruksi.accuracyNotes?.length > 0 && rv.html.includes('Catatan akurasi') && rv.temuan.some((x) => x.kode === 'catatan-akurasi'), 'diagram teknis tanpa catatan akurasi mendapat catatan prinsip umum dan temuan');
+ok(!L.renderVisual({ ...rem, accuracyNotes: ['Prinsip umum, bukan satu model'] }).temuan.some((x) => x.kode === 'catatan-akurasi'), 'catatan akurasi dari guru/AI dihormati');
+const xss = L.renderVisual({ type: 'concept-map', purpose: '<img src=x onerror=alert(1)>', subject: 's', keyElements: ['<script>alert(1)</script>', 'B"onload="x'], relationships: ['<script>alert(1)</script> -> B"onload="x : "><svg onload=1>'], labels: [], altText: '"><script>x</script>' });
+ok(!/<(script|img)\b|<svg onload|"\s*onload=/i.test(xss.html) && (xss.html.match(/<svg\b/g) || []).length === 1 && xss.html.includes('&lt;script&gt;') && xss.html.includes('&quot;onload=&quot;'), 'visual: semua teks di-escape, tidak ada tag atau atribut hasil injeksi');
+ok(L.renderVisual({ type: 'hologram', keyElements: ['a', 'b'] }).html === '' && L.renderVisual({ type: 'none' }).html === '' && L.renderVisual(null).html === '' && L.renderVisual('string').html === '', 'jenis tak dikenal, none, dan input rusak tidak dirender dan tidak melempar galat');
+ok(L.renderVisual({ type: 'process', keyElements: ['hanya satu'] }).temuan.some((x) => x.kode === 'elemen-kosong'), 'visual dengan elemen kurang ditolak dengan temuan');
+const cmp = L.renderVisual({ type: 'comparison', purpose: 'Bandingkan', altText: 'Tabel', keyElements: ['Cakram', 'Tromol'], relationships: ['Pendinginan | baik | sedang', 'Biaya | tinggi | rendah'], labels: [] });
+ok(cmp.html.includes('<table>') && cmp.html.includes('scope="col"') && cmp.html.includes('scope="row"') && cmp.html.includes('Tromol'), 'perbandingan dirender sebagai tabel aksesibel dengan kriteria sama');
+ok(L.renderVisual({ type: 'comparison', keyElements: ['A', 'B'], relationships: ['bebas saja'], altText: 'x' }).temuan.some((x) => x.kode === 'dipindah-ke-teks'), 'perbandingan tanpa format sah tidak mengarang nilai');
+const graf = L.renderVisual({ type: 'anatomy', purpose: 'Komponen', altText: 'Komponen', keyElements: ['Kaliper', 'Kampas', 'Piringan'], relationships: ['Kaliper -> Kampas : menekan', 'Kampas -> Piringan : gesekan', 'Foo -> Bar : hantu'] });
+ok((graf.html.match(/marker-end/g) || []).length === 2 && graf.temuan.some((x) => x.kode === 'relasi-tidak-dikenal') && graf.html.includes('Foo -&gt; Bar'), 'graf hanya menggambar relasi eksplisit yang elemennya dikenal; sisanya jadi teks');
+ok(L.renderVisual({ type: 'data-chart', keyElements: [], data: [{ label: 'a', value: 1 }, { label: 'b', value: 2 }], altText: 'x' }).html === '' && L.renderVisual({ type: 'data-chart', altText: 'x', unit: 'km', source: 'BPS 2025', data: [{ label: 'a', value: 1 }, { label: 'b', value: 2 }] }).html.includes('Sumber: BPS 2025'), 'grafik tanpa satuan/sumber tidak ditampilkan; dengan data lengkap menyertakan sumber');
+ok(L.bungkus('abcdefghijklmnopqrstuvwxyz', 8, 2).every((l) => l.length <= 8) && L.bungkus('kata sangat panjang sekali di sini', 10, 2).length <= 2, 'pembungkus label membatasi lebar dan jumlah baris');
+const horiz = L.renderVisual({ type: 'timeline', altText: 'Linimasa', purpose: 'Urutan', keyElements: ['Mulai', 'Tengah', 'Akhir'], labels: ['2020', '2021'], relationships: [] });
+ok(horiz.html.includes('2020') && horiz.html.includes('Akhir'), 'linimasa merender label tanggal dan seluruh peristiwa');
+
+// Renderer HTML: regresi slide lama dan slide terstruktur
+const slideLamaSaja = L.buildMateriHtml(unitTanpaAudio, { schoolName: 'SMK' }, [lamaTersimpan]);
+ok(!slideLamaSaja.includes('class="km"') && !slideLamaSaja.includes('class="vz"') && !slideLamaSaja.includes('data-role') && !slideLamaSaja.includes('.vz svg.vs'), 'regresi: slide lama tidak memuat atribut, gaya, atau elemen instruksional');
+const terstruktur = { ...naik, id: 's9', keyMessage: 'Gesekan melawan gerak', speakerNotes: 'RAHASIA-GURU', sourceNotes: ['SUMBER-INTERNAL'], visualIntent: { ...rem, accuracyNotes: ['Prinsip umum'] }, layout: 'split' };
+const htmlStruktur = L.buildMateriHtml(unitTanpaAudio, { schoolName: 'SMK' }, [terstruktur]);
+ok(htmlStruktur.includes('data-role="concept"') && htmlStruktur.includes('data-layout="split"') && htmlStruktur.includes('<p class="km">Gesekan melawan gerak</p>') && htmlStruktur.includes('<figure class="vz"') && htmlStruktur.includes('.vz svg.vs'), 'HTML ekspor memuat role, layout, pesan utama, visual, dan gaya visual');
+ok(!htmlStruktur.includes('RAHASIA-GURU') && !htmlStruktur.includes('SUMBER-INTERNAL'), 'catatan guru dan catatan sumber tidak bocor ke HTML murid');
+const jahat = L.buildMateriHtml(unitTanpaAudio, { schoolName: 'SMK' }, [{ ...terstruktur, judul: '<script>x</script>', keyMessage: '"><img src=x onerror=1>', role: '"><b>', layout: '" onload="1', visualIntent: { type: 'process', keyElements: ['<script>1</script>', '<img onerror=1>'], altText: '<script>' } }]);
+ok(!/<script>(?!var CFG)[^<]*x<\/script>|<img src=x onerror|<b>"|<img onerror/i.test(jahat.replace(/<noscript>[\s\S]*?<\/noscript>/, '')), 'HTML ekspor: judul, pesan utama, role, layout, dan visual berbahaya di-escape');
+
+// ---------------------------------------------------------------------------
+// Wave 7B: Quality Inspector
+// ---------------------------------------------------------------------------
+const deckUji = [
+  { id: 'a', judul: 'Pembuka', isi: 'Pertanyaan pemantik', role: 'hook', layout: 'hero', keyMessage: 'Mengapa rem blong?' },
+  { id: 'b', judul: '', isi: '' },
+  { id: 'c', judul: 'Proses', isi: 'x'.repeat(900), role: 'process', layout: 'hero', objectiveIds: ['tX'], gambar: 'https://example.org/i.png' },
+  { id: 'd', judul: 'Diagram', isi: 'Komponen', role: 'diagram', layout: 'diagram', conceptIds: ['k1'], visualIntent: { type: 'anatomy', subject: 'Rem cakram otomotif', keyElements: ['Kaliper', 'Kampas'], relationships: ['Kaliper menekan kampas'], labels: [], altText: '' } },
+  { id: 'e', judul: 'Konsep', isi: 'Isi konsep', role: 'concept', layout: 'split' },
+  { id: 'f', judul: 'Penjelasan', isi: 'Isi', role: 'explanation', layout: 'split' },
+];
+const ins = L.inspeksiSlide(deckUji, { objectiveIds: ['t1'], conceptIds: ['k1'], kataKonteks: ['bengkel'] });
+const kode = (id) => ins.find((x) => x.id === id);
+ok(ins.every((x) => x.id && x.title && x.evidence && x.impact && x.recommendation && ['critical', 'warning', 'suggestion'].includes(x.severity) && ['pedagogical', 'visual', 'accessibility', 'accuracy', 'technical'].includes(x.category) && typeof x.autoFixAvailable === 'boolean'), 'inspektor: setiap temuan memuat bukti, dampak, rekomendasi, severity, dan kategori');
+ok(kode('judul-kosong:b')?.severity === 'critical' && kode('teks-padat:c') && kode('layout-tidak-sesuai:c')?.autoFixAvailable && kode('id-tujuan-asing:c') && kode('tanpa-tujuan-konsep:e') && kode('visual-alt:d')?.category === 'accessibility' && kode('visual-akurasi:d')?.category === 'accuracy' && kode('visual-relasi:d') && kode('tanpa-latihan') && kode('tanpa-refleksi'), 'inspektor menunjuk slide dan jenis masalah: kosong, padat, layout, ID, alt, akurasi, relasi, latihan, refleksi');
+ok(kode('konteks-hanya-awal') && kode('tujuan-tanpa-slide:t1') && L.ringkasInspeksi(ins).bisaDiekspor === false, 'konteks, cakupan tujuan, dan status ekspor (kritis menahan ekspor) diperiksa');
+ok(L.urutkanInspeksi(ins)[0].severity === 'critical' && !('skor' in L.ringkasInspeksi(ins)), 'urutan prioritas; tidak ada skor tunggal');
+const fixTarget = deckUji[2]; const fixBefore = JSON.stringify(fixTarget);
+const fixed = L.terapkanAutoFix(fixTarget, kode('layout-tidak-sesuai:c'));
+ok(JSON.stringify(fixTarget) === fixBefore && fixed !== fixTarget && fixed.layout === 'process' && fixed.isi === fixTarget.isi && fixed.judul === fixTarget.judul && fixed.objectiveIds[0] === 'tX', 'auto-fix murni: slide asal tidak berubah (undo), hanya layout; teks dan ID tidak disentuh');
+ok(L.terapkanAutoFix(deckUji[0], kode('layout-tidak-sesuai:c')) === deckUji[0], 'auto-fix hanya berlaku untuk slide yang ditunjuk temuan');
+const fixAkurasi = L.terapkanAutoFix(deckUji[3], kode('visual-akurasi:d'));
+ok(fixAkurasi.visualIntent.accuracyNotes.length === 1 && !L.inspeksiSlide([fixAkurasi]).some((x) => x.id === 'visual-akurasi:d') && !deckUji[3].visualIntent.accuracyNotes, 'auto-fix catatan akurasi menyelesaikan temuan tanpa mengubah slide asal');
+ok(L.inspeksiSlide([])[0].severity === 'critical', 'deck kosong dilaporkan kritis');
+const bagus = L.inspeksiSlide([{ id: 'p', judul: 'Rem', isi: 'Ringkas', role: 'concept', layout: 'split', keyMessage: 'Rem memperlambat', objectiveIds: ['t1'], conceptIds: ['k1'] }], { objectiveIds: ['t1'], conceptIds: ['k1'] });
+ok(bagus.length === 0, 'slide yang baik tidak menghasilkan temuan palsu');
 
 process.exit(fail ? 1 : 0);

@@ -17,6 +17,8 @@ import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from '
 import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
 import { gambarUrl, videoEmbed } from './mediaLink';
 import { loadStored, saveStored } from '../../rpp/utils/persistence';
+import { CSS_VISUAL, renderVisual, type VisualInstruction } from './visualRegistry';
+import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
 export type Bagian = 'tujuan' | 'apersepsi' | 'materi' | 'soal';
@@ -43,6 +45,25 @@ export interface Slide {
   conceptId?: string;
   /** Banyak konsep dapat dijelaskan dalam satu slide; conceptId dipertahankan untuk data lama. */
   conceptIds?: string[];
+
+  // --- Model instruksional (Wave 6, schemaVersion 2). Semua opsional; `isi` tetap menjadi cadangan untuk data lama. ---
+  schemaVersion?: 2;
+  /** Fungsi instruksional slide (pemantik, konsep, proses, dst.). */
+  role?: SlideRole;
+  /** Pilihan tata letak; harus sah untuk role (lihat slideModel.LAYOUT_PER_ROLE). */
+  layout?: SlideLayout;
+  /** Satu pesan utama slide. */
+  keyMessage?: string;
+  /** Id tujuan pembelajaran (TujuanTerukur.id) yang dilayani slide ini. */
+  objectiveIds?: string[];
+  /** Blok konten terstruktur; `isi` adalah hasil perataannya. */
+  content?: ContentBlock[];
+  /** Instruksi visual terstruktur; dirender oleh visual registry, bukan HTML dari AI. */
+  visualIntent?: VisualInstruction;
+  /** Catatan guru. TIDAK diekspor ke HTML murid. */
+  speakerNotes?: string;
+  /** Sumber atau hal yang perlu diverifikasi guru. TIDAK diekspor ke HTML murid. */
+  sourceNotes?: string[];
 }
 
 /** Gaya tampilan deck: 'saat-ini' (asli), 'minimalis' (modern minimalis), 'persegi' (persegi modern ala WordPress). */
@@ -564,6 +585,12 @@ const CSS_POIN = String.raw`
 `;
 
 /** Audio: kecepatan suara dan tombol Dengar (hanya dimuat bila ada audio). */
+/** Gaya slide instruksional: pesan utama dan tata letak teks + visual. Hanya disertakan bila ada slide terstruktur. */
+const CSS_STRUKTUR = String.raw`
+#ax .km{font-weight:800;margin:4px 0 10px;padding-left:10px;border-left:6px solid var(--y);overflow-wrap:anywhere}
+@media (min-width:760px){#ax .s.sv[data-layout=split].on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px;align-items:start;align-content:start}#ax .s.sv[data-layout=split]>h2,#ax .s.sv[data-layout=split]>.km,#ax .s.sv[data-layout=split]>.kn{grid-column:1/-1}}
+`;
+
 const CSS_AUDIO = String.raw`
 #ax .ab{display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:sticky;top:0;z-index:3;padding:8px 10px;margin:0 auto 12px;background:var(--y);border:3px solid var(--k);border-radius:18px}
 #ax .ab span{font-weight:800;font-size:.8em;margin-right:2px}
@@ -792,12 +819,19 @@ export function buildMateriHtml(
       const namaKonsep = idsKonsep.map((id) => konsep[id]).filter(Boolean);
       const label = namaKonsep.length ? `<p class="kn">Konsep: ${namaKonsep.map(esc).join(' · ')}</p>` : '';
       const atribut = idsKonsep.length ? ` data-concepts="${esc(idsKonsep.join(','))}"` : '';
-      return `<section class="s${slidePoin(s) ? ' sk' : ''}"${atribut}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${mediaSlide(s)}${isiSlide(s)}</section>`;
+      // Slide instruksional (opsional): role/layout menjadi atribut, pesan utama dan visual terstruktur dirender aman.
+      const vis = s.visualIntent ? renderVisual(s.visualIntent).html : '';
+      const struktur = !!(s.role || s.layout || s.keyMessage || vis);
+      const atributStruktur = (s.role ? ` data-role="${esc(s.role)}"` : '') + (s.layout ? ` data-layout="${esc(s.layout)}"` : '');
+      const pesan = s.keyMessage && struktur ? `<p class="km">${esc(s.keyMessage)}</p>` : '';
+      return `<section class="s${slidePoin(s) ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${vis}${isiSlide(s)}</section>`;
     })
     .join('');
 
   const akhir = slideRefleksi(unit) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
+  const adaVisual = daftar.some((x) => !!x.visualIntent && renderVisual(x.visualIntent).html !== '');
+  const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
   const kelasDeck = [KELAS_GAYA[opsi.gaya], opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
   const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email, s: kirim.skrip || '' });
 
@@ -812,6 +846,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaStruktur ? CSS_STRUKTUR : ''}${adaVisual ? CSS_VISUAL : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
   );
 }

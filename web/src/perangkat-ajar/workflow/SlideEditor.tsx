@@ -4,6 +4,7 @@ import { EFEK_DECK, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, typ
 import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 import { sarankanKonsep } from '../materi/utils/rancangan';
 import type { PetaKonsep } from '../materi/types';
+import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 
 interface SlideEditorProps {
   slides: Slide[];
@@ -168,6 +169,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         </section>
       )}
 
+      <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />
+
       <p className="text-xs text-neutral-700 leading-relaxed">
         Satu baris isi = satu poin. Paragraf panjang dipecah otomatis menjadi poin-poin. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel. Tambahkan <b>| Audio: kalimat</b> di akhir baris agar muncul tombol Dengar (suara komputer, bawaan en-US; tambah <b>| Bahasa: id-ID</b> untuk bahasa Indonesia). Baris yang hanya berisi <b>Audio: kalimat</b> menjadi kartu Dengarkan dengan teks tersembunyi.
         Slide sampul dibuat otomatis dari judul unit.
@@ -204,6 +207,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                 {idsSlide(s).length === 0 && <span className="block text-[11px] font-bold text-amber-800">Slide ini belum terkait konsep apa pun.</span>}
               </label>
             )}
+
+            <FungsiSlide slide={s} nomor={i + 2} peta={peta} onPatch={(patch) => set(i, patch)} />
 
             {s.kind === 'soal' && (
               <p className="text-[11px] text-neutral-600">

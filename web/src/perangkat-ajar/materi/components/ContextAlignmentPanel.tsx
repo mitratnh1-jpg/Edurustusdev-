@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import type { PromptFormData } from '../types';
 
 import { auditAlignment, rekomendasiKonteks, type ContextOption } from '../utils/contextEngine';
+import { ringkasTemuan, telusuriAlignment, urutkanTemuan } from '../utils/alignmentTrace';
+import { bangunProfilKonteks } from '../utils/contextProfile';
 
 type Props = {
   data: PromptFormData;
@@ -11,6 +13,9 @@ type Props = {
 export const ContextAlignmentPanel: React.FC<Props> = ({ data, onChange }) => {
   const options = useMemo(() => rekomendasiKonteks(data), [data.topikMateri, data.mataPelajaran, data.jenjangKelasFase, data.sekolahJurusanKelompok, data.konteksDekatSiswa]);
   const issues = useMemo(() => auditAlignment(data), [data]);
+  const temuan = useMemo(() => urutkanTemuan(telusuriAlignment(data)), [data]);
+  const ringkasan = ringkasTemuan(temuan);
+  const profil = useMemo(() => bangunProfilKonteks(data), [data]);
   const apply = (option: ContextOption) => {
     onChange('konteksMasalah', {
       fenomena: option.phenomenon, masalah: option.problem, relevansi: option.relevance,
@@ -60,6 +65,38 @@ export const ContextAlignmentPanel: React.FC<Props> = ({ data, onChange }) => {
         </div>
         {issues.length ? <ul className="mt-2 space-y-1 list-disc pl-5 text-xs text-stone-700">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul> :
           <p className="mt-2 text-xs text-stone-700">Hubungan dasar tujuan, aktivitas, dan asesmen sudah terdeteksi. Tetap tinjau kesesuaian substansi sebelum digunakan.</p>}
+      </div>
+      <div className="border-t-2 border-stone-900 p-4 space-y-2">
+        <h4 className="text-sm font-black">Profil konteks yang dipakai AI</h4>
+        <ul className="space-y-1 text-xs">
+          {profil.dimensi.map((d) => (
+            <li key={d.kunci}>
+              <b>{d.nama}</b>{' '}
+              <span className={`rounded px-1 font-bold ${d.sumber === 'guru' ? 'bg-emerald-200' : d.sumber === 'kosong' ? 'bg-red-200' : 'bg-amber-200'}`}>
+                {d.sumber === 'guru' ? 'data Anda' : d.sumber === 'kosong' ? 'belum diisi' : 'asumsi jenjang'}
+              </span>
+              <span className="block text-stone-700">{d.nilai || 'Lengkapi agar contoh dan asesmen sesuai kelas Anda.'}</span>
+            </li>
+          ))}
+        </ul>
+        {profil.asumsi.length > 0 && <p className="text-[11px] text-stone-600">Asumsi di atas tidak diperlakukan sebagai fakta kelas; ganti dengan data Anda bila berbeda.</p>}
+      </div>
+      <div className="border-t-2 border-stone-900 p-4 bg-[#FAF7F2] space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-black">Keterlacakan tujuan → konsep → aktivitas → bukti → asesmen</h4>
+          <span className={`text-[11px] font-bold rounded px-2 py-1 ${ringkasan.kritis ? 'bg-red-200' : temuan.length ? 'bg-amber-200' : 'bg-emerald-200'}`}>{ringkasan.pernyataan}</span>
+        </div>
+        <ul className="space-y-2">
+          {temuan.slice(0, 12).map((t) => (
+            <li key={t.id} className={`rounded border-2 p-2 text-xs ${t.prioritas === 'kritis' ? 'border-red-700 bg-red-50' : t.prioritas === 'penting' ? 'border-amber-700 bg-amber-50' : 'border-sky-700 bg-sky-50'}`}>
+              <p className="font-bold">{t.prioritas === 'kritis' ? 'Kritis' : t.prioritas === 'penting' ? 'Penting' : 'Peningkatan'} · {t.lokasi}</p>
+              <p><b>Alasan:</b> {t.alasan}</p>
+              <p><b>Dampak:</b> {t.dampak}</p>
+              <p><b>Tindakan:</b> {t.tindakan}</p>
+            </li>
+          ))}
+        </ul>
+        {temuan.length > 12 && <p className="text-[11px] text-stone-600">{temuan.length - 12} temuan lain disembunyikan; perbaiki yang teratas dulu.</p>}
       </div>
     </section>
   );
