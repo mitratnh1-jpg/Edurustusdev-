@@ -19,11 +19,12 @@ const Isian: React.FC<{ nilai: string; onCommit: (v: string) => void; baris?: nu
 
 const baris = (v: string, maks = 40): string[] => v.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, maks);
 
-export const NAMA_BLOK: Record<ContentBlock['type'], string> = { text: 'Paragraf', audio: 'Audio vocabulary/listening', bullets: 'Poin', steps: 'Langkah bernomor', term: 'Istilah', question: 'Pertanyaan', callout: 'Catatan / K3' };
+export const NAMA_BLOK: Record<ContentBlock['type'], string> = { text: 'Paragraf', reading: 'Bacaan paragraf', audio: 'Audio vocabulary/listening', bullets: 'Poin', steps: 'Langkah bernomor', term: 'Istilah', question: 'Pertanyaan', callout: 'Catatan / K3' };
 
 const blokBaru = (t: ContentBlock['type']): ContentBlock => {
   switch (t) {
     case 'text': return { type: 'text', text: '' };
+    case 'reading': return { type: 'reading', heading: 'Bacaan', paragraphs: [''] };
     case 'audio': return { type: 'audio', label: 'Vocabulary / Listening', text: '', kind: 'vocabulary', language: 'en-US' };
     case 'bullets': return { type: 'bullets', items: [''] };
     case 'steps': return { type: 'steps', items: [''] };
@@ -37,6 +38,7 @@ const blokBaru = (t: ContentBlock['type']): ContentBlock => {
 const adaIsi = (b: ContentBlock): boolean => {
   switch (b.type) {
     case 'text': case 'callout': return !!b.text.trim();
+    case 'reading': return b.paragraphs.some((x) => x.trim());
     case 'audio': return !!b.text.trim();
     case 'bullets': case 'steps': return b.items.some((x) => x.trim());
     case 'term': return !!(b.term.trim() && b.definition.trim());
@@ -79,9 +81,11 @@ export const SlideBlokEditor: React.FC<Props> = ({ slide, nomor, onPatch }) => {
                   <button type="button" className={ikon} aria-label={`Turunkan blok ${i + 1}`} disabled={i === blok.length - 1} onClick={() => pindah(i, 1)}><ArrowDown className="w-4 h-4" /></button>
                   <button type="button" className={ikon} aria-label={`Hapus blok ${i + 1}`} onClick={() => simpanBlok(blok.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4" /></button>
                 </div>
+                {b.type === 'reading' && (<><Isian label={`Judul bacaan blok ${i + 1}`} nilai={b.heading || ''} onCommit={(v) => ubah(i, { ...b, heading: v.slice(0, 120) })} placeholder="Judul bacaan (opsional)" /><Isian label={`Paragraf bacaan blok ${i + 1}`} baris={6} nilai={b.paragraphs.join('\n\n')} onCommit={(v) => ubah(i, { ...b, paragraphs: v.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 8) })} placeholder="Tulis bacaan dalam paragraf. Pisahkan paragraf dengan satu baris kosong." /><Isian label={`Sumber bacaan blok ${i + 1}`} nilai={b.source || ''} onCommit={(v) => ubah(i, { ...b, source: v.slice(0, 160) })} placeholder="Sumber (opsional)" /></>)}
                 {b.type === 'audio' && (<>
                   <Isian label={`Label audio blok ${i + 1}`} nilai={b.label} onCommit={(v) => ubah(i, { ...b, label: v.slice(0, 80) })} placeholder="Vocabulary / Listening" />
                   <select className={inp} style={{ fontSize: 16 }} aria-label={`Jenis audio blok ${i + 1}`} value={b.kind || 'listening'} onChange={(e) => ubah(i, { ...b, kind: e.target.value as 'vocabulary' | 'listening' })}><option value="vocabulary">Vocabulary</option><option value="listening">Listening</option></select>
+                  {b.kind === 'vocabulary' && <><Isian label={`Fonetik audio blok ${i + 1}`} nilai={b.phonetic || ''} onCommit={(v) => ubah(i, { ...b, phonetic: v.slice(0, 80) })} placeholder="Fonetik, misalnya /həˈləʊ/" /><Isian label={`Arti vocabulary blok ${i + 1}`} nilai={b.meaning || ''} onCommit={(v) => ubah(i, { ...b, meaning: v.slice(0, 160) })} placeholder="Arti dalam bahasa Indonesia" /></>}
                   <Isian label={`Teks yang dibacakan blok ${i + 1}`} baris={3} nilai={b.text} onCommit={(v) => ubah(i, { ...b, text: v.slice(0, BATAS_SLIDE.teks) })} placeholder="Ketik kata atau kalimat yang akan dibacakan" />
                   <input className={inp} style={{ fontSize: 16 }} aria-label={`Bahasa audio blok ${i + 1}`} value={b.language || 'en-US'} onChange={(e) => ubah(i, { ...b, language: e.target.value.slice(0, 20) })} placeholder="en-US / id-ID" />
                 </>)}
@@ -140,7 +144,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
           const t = e.target.value as VisualType; if (!t) return;
           if (t === 'data-chart') return setGrafikBaru(true);
           const dasar = naikkanSlide({ ...slide });
-          onPatch({ schemaVersion: 2, role: dasar.role, layout: dasar.layout, visualIntent: normalisasiVisual({ type: t, purpose: slide.judul, subject: slide.judul, keyElements: [], relationships: [], labels: [], visualEmphasis: '', context: '', layout: '', altText: '' }).instruksi });
+          onPatch({ schemaVersion: 2, role: dasar.role, layout: dasar.layout, visualIntent: normalisasiVisual({ type: t, purpose: slide.judul, subject: slide.judul, keyElements: t === 'icon-motion' ? [slide.judul || 'Konsep utama', 'Contoh'] : [], motionScene: 'flow', relationships: [], labels: [], visualEmphasis: '', context: '', layout: '', altText: `Ilustrasi ${slide.judul}` }).instruksi });
         }}>
           <option value="">Pilih jenis visual…</option>
           {VISUAL_TYPES.filter((t) => t !== 'none').map((t) => <option key={t} value={t}>{t}</option>)}
@@ -156,6 +160,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
         <p className="text-xs font-bold flex-1">Visual: {v.type}</p>
         <button type="button" className="rt-btn rt-btn-sm" onClick={() => onPatch({ visualIntent: undefined })}>Hapus visual</button>
       </div>
+      {v.type === 'icon-motion' && <label className="block space-y-1"><span className="text-xs font-semibold">Gaya ilustrasi bergerak</span><select className={inp} style={{ fontSize: 16 }} value={v.motionScene || 'flow'} onChange={(e) => set({ motionScene: e.target.value as VisualInstruction['motionScene'] })}><option value="flow">Alur</option><option value="cycle">Siklus</option><option value="wave">Gelombang suara</option><option value="dialog">Dialog</option><option value="compare">Perbandingan</option><option value="eco">Alam / ekosistem</option><option value="science">Sains</option><option value="growth">Pertumbuhan</option></select></label>}
       <label className="block space-y-1"><span className="text-xs font-semibold">Tujuan belajar visual</span><Isian label={`Tujuan visual slide ${nomor}`} nilai={v.purpose} onCommit={(x) => set({ purpose: x })} /></label>
       <label className="block space-y-1"><span className="text-xs font-semibold">Teks alternatif (wajib: jelaskan isi diagram)</span><Isian label={`Teks alternatif visual slide ${nomor}`} baris={2} nilai={v.altText} onCommit={(x) => set({ altText: x })} /></label>
       <div className="space-y-1">

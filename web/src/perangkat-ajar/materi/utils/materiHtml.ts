@@ -204,26 +204,20 @@ export function buildSlides(unit: WorkflowUnit): Slide[] {
   // 2. Apersepsi dan pemantik
   add('apersepsi', 'Apersepsi dan Pemantik', apersepsiUnit(unit).flatMap((b) => poinButir(b)));
 
-  // 3. Materi lampiran
-  // Materi adalah bacaan: pertahankan kalimat dan paragraf, jangan otomatis mengubahnya menjadi bullet.
-  materiUnit(unit).forEach((butir) => {
-    const x = pisahAudio(butir);
-    const m = /^([^:]{3,60}):\s+(.+)$/.exec(x.teks);
-    const judul = m ? m[1] : 'Materi';
-    const paragraf = (m ? m[2] : x.teks).replace(/^[•●▪–—-]\s*/, '').trim();
-    const content: ContentBlock[] = [];
-    if (paragraf) content.push({ type: 'text', text: paragraf });
-    if (x.audio) {
-      const lower = `${judul} ${x.audio}`.toLowerCase();
-      const kind = /vocab|kosakata|pelafalan|pronunciation/.test(lower) ? 'vocabulary' : 'listening';
-      content.push({ type: 'audio', label: kind === 'vocabulary' ? 'Vocabulary · Dengarkan pelafalan' : 'Listening · Dengarkan', text: x.audio, language: x.bahasa, kind });
-    }
-    if (!content.length) return;
-    out.push({
-      id: nid(), bagian: 'materi', judul, isi: [paragraf, x.audio ? `Audio: ${x.audio}` : ''].filter(Boolean).join('\n'),
-      schemaVersion: 2, role: 'explanation', layout: 'split', content,
+  // 3. Materi lampiran: pertahankan uraian sebagai bacaan paragraf, bukan dipecah menjadi bullet.
+  const materi = materiUnit(unit).map((butir) => String(butir || '').trim()).filter(Boolean);
+  if (materi.length) {
+    const paragraf: string[] = [];
+    const audioBlok: ContentBlock[] = [];
+    materi.forEach((butir) => {
+      const x = pisahAudio(butir);
+      const m = /^([^:]{3,60}):\s+(.+)$/.exec(x.teks);
+      paragraf.push(m ? `${m[1]}: ${m[2]}` : x.teks);
+      if (x.audio) audioBlok.push({ type: 'audio', label: m?.[1] || 'Audio materi', text: x.audio, language: x.bahasa || 'en-US', kind: 'vocabulary' });
     });
-  });
+    const teksBacaan = paragraf.join('\n\n');
+    out.push({ id: nid(), bagian: 'materi', judul: 'Materi Pembelajaran', isi: teksBacaan, schemaVersion: 2, role: 'explanation', layout: 'reading', keyMessage: 'Bacalah dan pahami uraian materi berikut.', objectiveIds: [], content: [{ type: 'reading', heading: 'Bacaan Materi', paragraphs: paragraf }, ...audioBlok].slice(0, 8) });
+  }
 
   // 4. Quiz / soal latihan: dari kolom Excel; bila kosong, memakai pertanyaan uji pada bahan bacaan
   const soalExcel = barisSoal(r?.soalLatihan);
@@ -238,15 +232,13 @@ const bagianSlide = (s: Slide): Bagian | undefined => s.bagian ?? (s.kind === 's
 /** Slide hasil suntingan lama (sebelum HTML materi dibatasi empat bagian) dibuang; tanpa penanda bagian = otomatis lagi. */
 export function slideTersimpanValid(list?: Slide[]): Slide[] | undefined {
   if (!Array.isArray(list) || !list.some((s) => s.bagian)) return undefined;
-  // Kompatibilitas: slide materi lama yang tersimpan sebagai bullets di browser diubah menjadi bacaan.
-  // Bagian tujuan, apersepsi, soal, dan slide yang sudah memakai blok khusus tidak disentuh.
+  // Migrasi tampilan materi lama: slide materi tersimpan tanpa blok terstruktur menjadi bacaan paragraf.
+  // Slide tujuan, apersepsi, soal, dan slide yang sudah disunting dengan blok eksplisit tidak disentuh.
   return list.map((s) => {
-    if (s.bagian !== 'materi' || s.kind === 'soal') return s;
-    const blokLama = s.content?.length && s.content.every((b) => b.type === 'bullets');
-    if (s.content?.length && !blokLama) return s;
-    const teks = baris(s.isi).map((line) => line.replace(/^[•●▪–—-]\s*/, '').trim()).filter(Boolean).join(' ');
-    if (!teks) return s;
-    return { ...s, schemaVersion: 2 as const, role: 'explanation' as const, layout: 'split' as const, content: [{ type: 'text' as const, text: teks }] };
+    if (s.bagian !== 'materi' || s.content?.length || !ok(s.isi)) return s;
+    const paragraphs = s.isi.split(/\n{2,}|\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (!paragraphs.length) return s;
+    return { ...s, schemaVersion: 2 as const, role: 'explanation' as const, layout: 'reading' as const, keyMessage: s.keyMessage || 'Bacalah dan pahami uraian materi berikut.', content: [{ type: 'reading' as const, heading: s.judul || 'Bacaan Materi', paragraphs }] };
   });
 }
 
@@ -425,7 +417,8 @@ function isiBlokTerstruktur(s: Slide): string {
   if (!blok.length) return isiPoin(s);
   return blok.map((b, i) => {
     if (b.type === 'text') return `<article class="c paragraf"><p>${esc(b.text).replace(/\n/g, '<br>')}</p></article>`;
-    if (b.type === 'audio') return `<article class="c audio-card"><b>${esc(b.label || (b.kind === 'vocabulary' ? 'Vocabulary' : 'Listening'))}</b>${tombolAudio(b.text, b.language)}</article>`;
+    if (b.type === 'reading') return `<article class="rd">${b.heading ? `<h3>${esc(b.heading)}</h3>` : ''}${b.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}${b.source ? `<small class="rd-src">Sumber: ${esc(b.source)}</small>` : ''}</article>`;
+    if (b.type === 'audio') return `<article class="c audio-card"><div class="au-head"><b>${esc(b.label || (b.kind === 'vocabulary' ? 'Vocabulary' : 'Listening'))}</b><span class="au-badge">${b.kind === 'vocabulary' ? 'VOCABULARY' : 'LISTENING'}</span></div>${b.phonetic ? `<p class="au-meta">${esc(b.phonetic)}</p>` : ''}${b.meaning ? `<p><b>Arti:</b> ${esc(b.meaning)}</p>` : ''}${tombolAudio(b.text, b.language)}${b.kind === 'listening' ? `<details class="au-transcript"><summary>Tampilkan transkrip</summary><p>${esc(b.text)}</p></details>` : ''}</article>`;
     if (b.type === 'bullets' || b.type === 'steps') return `<article class="c"><${b.type === 'steps' ? 'ol' : 'ul'}>${b.items.map((x) => `<li>${esc(x)}</li>`).join('')}</${b.type === 'steps' ? 'ol' : 'ul'}></article>`;
     if (b.type === 'term') return `<article class="c term-card"><b>${esc(b.term)}</b><p>${esc(b.definition)}</p></article>`;
     if (b.type === 'question') return `<article class="c"><b>${esc(b.prompt)}</b>${b.options?.length ? `<ul>${b.options.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</article>`;

@@ -62,6 +62,11 @@ export const CSS_PRESET: Record<PresetDeck, string> = {
 
 /** Tata letak khusus tiap layout. Selektor memakai data-layout yang ditulis renderer; layout tak dikenal memakai tampilan standar. */
 export const CSS_LAYOUT = String.raw`
+#ax .s[data-layout=reading]{text-align:left}
+#ax .s[data-layout=reading] .rd,#ax .rd{max-width:66ch;margin:12px auto;padding:18px 22px;background:rgba(255,255,255,.94);border:2px solid var(--k);border-radius:16px;line-height:1.8;font-size:1.02em;text-align:left}
+#ax .rd h3{margin:0 0 12px;padding-bottom:7px;border-bottom:3px solid var(--y)}#ax .rd p{margin:0 0 14px;text-indent:1.2em}#ax .rd p:last-of-type{margin-bottom:0}#ax .rd-src{display:block;margin-top:12px;text-align:right;opacity:.7}
+#ax .audio-card{padding:14px 16px;text-align:left}#ax .au-head{display:flex;align-items:center;justify-content:space-between;gap:8px}#ax .au-badge{font-size:.72em;font-weight:900;background:var(--y);border:1px solid var(--k);border-radius:20px;padding:3px 9px}#ax .au-meta{font-family:monospace;opacity:.75;margin:3px 0}#ax .au-transcript{margin-top:10px;padding:8px 10px;background:#f8fafc;border-left:4px solid var(--t);border-radius:8px}
+
 #ax .s[data-layout=hero]{text-align:center}
 #ax .s[data-layout=hero] h2{font-size:1.9em}
 #ax .s[data-layout=hero]>.km{border-left:0;border-bottom:6px solid var(--y);padding:0 0 8px;font-size:1.15em}

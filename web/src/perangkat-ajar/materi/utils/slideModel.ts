@@ -17,7 +17,7 @@ export type SlideRole =
   | 'assessment' | 'reflection' | 'summary';
 
 export type SlideLayout =
-  | 'hero' | 'split' | 'process' | 'comparison'
+  | 'hero' | 'split' | 'reading' | 'process' | 'comparison'
   | 'case-study' | 'diagram' | 'worked-example'
   | 'quiz' | 'reflection' | 'summary'
   | 'procedure' | 'checklist';
@@ -27,7 +27,7 @@ export const SLIDE_ROLES: SlideRole[] = [
   'worked-example', 'diagram', 'practice', 'assessment', 'reflection', 'summary',
 ];
 export const SLIDE_LAYOUTS: SlideLayout[] = [
-  'hero', 'split', 'process', 'comparison', 'case-study', 'diagram', 'worked-example',
+  'hero', 'split', 'reading', 'process', 'comparison', 'case-study', 'diagram', 'worked-example',
   'quiz', 'reflection', 'summary', 'procedure', 'checklist',
 ];
 
@@ -37,14 +37,15 @@ export const NAMA_ROLE: Record<SlideRole, string> = {
   diagram: 'Diagram komponen', practice: 'Latihan', assessment: 'Asesmen', reflection: 'Refleksi', summary: 'Rangkuman',
 };
 export const NAMA_LAYOUT: Record<SlideLayout, string> = {
-  hero: 'Pembuka (hero)', split: 'Teks + visual', process: 'Proses', comparison: 'Perbandingan', 'case-study': 'Studi kasus',
+  hero: 'Pembuka (hero)', split: 'Teks + visual', reading: 'Bacaan (paragraf rapi)', process: 'Proses', comparison: 'Perbandingan', 'case-study': 'Studi kasus',
   diagram: 'Diagram / anatomi', 'worked-example': 'Contoh terselesaikan', quiz: 'Latihan / kuis', reflection: 'Refleksi',
   summary: 'Rangkuman', procedure: 'Prosedur kerja', checklist: 'Daftar periksa',
 };
 
 export type ContentBlock =
   | { type: 'text'; text: string }
-  | { type: 'audio'; label: string; text: string; language?: string; kind?: 'vocabulary' | 'listening' }
+  | { type: 'reading'; heading?: string; paragraphs: string[]; source?: string }
+  | { type: 'audio'; label: string; text: string; language?: string; kind?: 'vocabulary' | 'listening'; phonetic?: string; meaning?: string; hideTranscript?: boolean }
   | { type: 'bullets'; items: string[] }
   | { type: 'term'; term: string; definition: string }
   | { type: 'steps'; items: string[] }
@@ -83,12 +84,12 @@ export const BATAS_SLIDE = {
 /** Layout yang sah per role; elemen pertama = bawaan. Dipakai editor untuk menawarkan opsi sesuai tipe konten. */
 export const LAYOUT_PER_ROLE: Record<SlideRole, SlideLayout[]> = {
   hook: ['hero', 'split'],
-  context: ['hero', 'split', 'case-study'],
-  concept: ['split', 'summary', 'hero'],
-  explanation: ['split', 'process', 'diagram'],
+  context: ['hero', 'reading', 'split', 'case-study'],
+  concept: ['split', 'reading', 'summary', 'hero'],
+  explanation: ['split', 'reading', 'process', 'diagram'],
   process: ['process', 'procedure', 'split'],
   comparison: ['comparison', 'split'],
-  'case-study': ['case-study', 'split'],
+  'case-study': ['case-study', 'reading', 'split'],
   'worked-example': ['worked-example', 'procedure'],
   diagram: ['diagram', 'split'],
   practice: ['quiz', 'checklist', 'worked-example'],
@@ -104,11 +105,12 @@ export function pilihLayout(role: SlideRole, visual?: VisualInstruction, content
     const peta: Partial<Record<VisualInstruction['type'], SlideLayout>> = {
       process: 'process', 'cause-effect': 'process', timeline: 'process', comparison: 'comparison',
       anatomy: 'diagram', 'concept-map': 'diagram', 'worked-example': 'worked-example', 'case-study': 'case-study',
-      'context-scene': 'split', 'data-chart': 'split',
+      'context-scene': 'split', 'data-chart': 'split', 'icon-motion': 'split',
     };
     const kandidat = peta[visual.type];
     if (kandidat && (LAYOUT_PER_ROLE[role] ?? []).includes(kandidat)) return kandidat;
   }
+  if (content.some((b) => b.type === 'reading') && (LAYOUT_PER_ROLE[role] ?? []).includes('reading')) return 'reading';
   if (role === 'practice' && content.some((b) => b.type === 'steps')) return 'worked-example';
   return layoutUntukRole(role)[0];
 }
@@ -172,6 +174,7 @@ export function ratakanBlok(content: ContentBlock[]): string {
   for (const b of content) {
     switch (b.type) {
       case 'text': out.push(b.text); break;
+      case 'reading': if (b.heading) out.push(b.heading); out.push(...b.paragraphs); if (b.source) out.push(`Sumber: ${b.source}`); break;
       case 'audio': out.push(`${b.label}: ${b.text}`); break;
       case 'bullets': case 'steps': out.push(...b.items); break;
       case 'term': out.push(`${b.term}: ${b.definition}`); break;
@@ -245,7 +248,8 @@ function normalisasiBlok(raw: unknown): ContentBlock | null {
   const b = raw as Record<string, unknown>;
   switch (b.type) {
     case 'text': { const t = str(b.text, BATAS_SLIDE.teks); return t ? { type: 'text', text: t } : null; }
-    case 'audio': { const text = str(b.text, BATAS_SLIDE.teks); if (!text) return null; const kind = b.kind === 'vocabulary' ? 'vocabulary' : 'listening'; return { type: 'audio', label: str(b.label, 80) || (kind === 'vocabulary' ? 'Vocabulary' : 'Listening'), text, kind, ...(str(b.language, 20) ? { language: str(b.language, 20) } : {}) }; }
+    case 'reading': { const paragraphs = strList(b.paragraphs, 8, 1800); const single = str(b.text, 4000); const ps = paragraphs.length ? paragraphs : single.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 8); return ps.length ? { type: 'reading', ...(str(b.heading, 120) ? { heading: str(b.heading, 120) } : {}), paragraphs: ps, ...(str(b.source, 160) ? { source: str(b.source, 160) } : {}) } : null; }
+    case 'audio': { const text = str(b.text, BATAS_SLIDE.teks); if (!text) return null; const kind = b.kind === 'vocabulary' ? 'vocabulary' : 'listening'; return { type: 'audio', label: str(b.label, 80) || (kind === 'vocabulary' ? 'Vocabulary' : 'Listening'), text, kind, ...(str(b.language, 20) ? { language: str(b.language, 20) } : {}), ...(str(b.phonetic, 80) ? { phonetic: str(b.phonetic, 80) } : {}), ...(str(b.meaning, 160) ? { meaning: str(b.meaning, 160) } : {}), hideTranscript: typeof b.hideTranscript === 'boolean' ? b.hideTranscript : kind === 'listening' }; }
     case 'bullets': { const items = strList(b.items, BATAS_SLIDE.item, BATAS_SLIDE.teks); return items.length ? { type: 'bullets', items } : null; }
     case 'steps': { const items = strList(b.items, BATAS_SLIDE.item, BATAS_SLIDE.teks); return items.length ? { type: 'steps', items } : null; }
     case 'term': { const term = str(b.term, 80); const definition = str(b.definition, BATAS_SLIDE.teks); return term && definition ? { type: 'term', term, definition } : null; }
@@ -342,14 +346,12 @@ export function parseKeluaranSlideAI(teksMentah: string, ctx: KonteksNormalisasi
 /** Blok prompt: komposisi slide berdasarkan fungsi dan pedagogi visual (tanpa HTML/CSS bebas untuk diagram). */
 export function barisSlideVisualPrompt(): string[] {
   return [
-    '*KOMPOSISI SLIDE BERDASARKAN FUNGSI BELAJAR*',
-    '- Susun slide menurut fungsi instruksional (pemantik, konteks/tujuan, konsep, penjelasan/mekanisme, proses, perbandingan, studi kasus, contoh terselesaikan, diagram komponen, latihan, refleksi, rangkuman), bukan memecah paragraf menjadi kartu seragam.',
-    '- Satu slide = satu pesan utama. Jika dua fungsi saling mengganggu, pecah menjadi dua slide. Jangan memakai tata letak yang sama terus-menerus bila fungsi slide berbeda.',
-    '- Definisi/prinsip → teks ringkas + visual; proses → urutan bernomor; perbandingan → tabel dengan kriteria sama; kasus → situasi, data, pertanyaan analisis; latihan → pertanyaan dan alasan jawaban; rangkuman → inti konsep dan pertanyaan penerapan.',
-    '*PEDAGOGI VISUAL*',
-    '- Untuk setiap slide putuskan apakah ilustrasi benar-benar menambah pemahaman. Jika tidak, tanpa ilustrasi (jangan memaksakan dekorasi).',
-    '- Bila perlu, deskripsikan visual secara terstruktur: jenis (proses, komponen, perbandingan, sebab-akibat, linimasa, peta konsep, contoh terselesaikan, studi kasus, grafik data, ilustrasi konteks), tujuan belajarnya, subjek, elemen kunci, relasi dalam bentuk "Elemen A -> Elemen B : keterangan", label, penekanan, catatan akurasi, dan teks alternatif.',
-    '- Jangan menulis HTML/CSS/SVG bebas untuk diagram. Jangan mengarang komponen, angka, arah aliran, atau struktur teknis yang tidak dapat dipertanggungjawabkan; untuk konteks teknis nyatakan sebagai "diagram prinsip umum" dan minta guru memverifikasi.',
-    '- Grafik hanya bila ada data kuantitatif dengan satuan dan sumber. Warna membedakan fungsi, tidak menjadi satu-satunya penanda; semua visual memiliki teks alternatif.',
+    '*KOMPOSISI SLIDE FLEKSIBEL — TIDAK HARUS POIN-POIN*',
+    '- Pilih bentuk konten sesuai konteks: reading untuk cerita/artikel/penjelasan naratif dalam paragraf utuh; audio vocabulary untuk pelafalan kata dan arti; audio listening untuk latihan menyimak; bullets hanya untuk daftar yang memang berupa daftar; steps untuk urutan.',
+    '- Jangan mengubah paragraf, dialog, cerita, atau bacaan menjadi bullet. Gunakan {"type":"reading","heading":"...","paragraphs":["Paragraf pertama...","Paragraf kedua..."]} dan layout reading.',
+    '- Untuk vocabulary gunakan audio dengan kind vocabulary, label, text, language, phonetic, meaning. Untuk listening gunakan kind listening, text berupa naskah audio, language, hideTranscript true.',
+    '*ILUSTRASI IKON & MOTION WEB*',
+    '- Bila membantu, gunakan visualIntent type icon-motion, motionScene flow/cycle/wave/dialog/compare/eco/science/growth, keyElements 2–5 elemen dan altText. Jangan menulis HTML, CSS, script, atau SVG mentah.',
+    '- Hasil wajib JSON valid berisi slides. Utamakan variasi bentuk slide dan keterbacaan siswa; jangan memaksakan semua materi menjadi poin.',
   ];
 }

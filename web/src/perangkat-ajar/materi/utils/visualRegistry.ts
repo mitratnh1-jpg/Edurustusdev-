@@ -9,16 +9,19 @@
 
 export type VisualType =
   | 'process' | 'anatomy' | 'comparison' | 'cause-effect' | 'timeline' | 'concept-map'
-  | 'worked-example' | 'case-study' | 'data-chart' | 'context-scene' | 'none';
+  | 'worked-example' | 'case-study' | 'data-chart' | 'context-scene' | 'icon-motion' | 'none';
 
 export const VISUAL_TYPES: VisualType[] = [
   'process', 'anatomy', 'comparison', 'cause-effect', 'timeline', 'concept-map',
-  'worked-example', 'case-study', 'data-chart', 'context-scene', 'none',
+  'worked-example', 'case-study', 'data-chart', 'context-scene', 'icon-motion', 'none',
 ];
 
 export interface DataPoint { label: string; value: number }
 
+export type MotionScene = 'flow' | 'cycle' | 'wave' | 'dialog' | 'compare' | 'eco' | 'science' | 'growth';
+
 export interface VisualInstruction {
+  motionScene?: MotionScene;
   type: VisualType;
   purpose: string;
   subject: string;
@@ -118,6 +121,7 @@ export function normalisasiVisual(raw: unknown): { instruksi: VisualInstruction;
     context: teks(r.context, BATAS_VISUAL.teksPanjang),
     layout: teks(r.layout, 40),
     altText: teks(r.altText, BATAS_VISUAL.teksPanjang),
+    ...(typeof r.motionScene === 'string' && ['flow','cycle','wave','dialog','compare','eco','science','growth'].includes(r.motionScene) ? { motionScene: r.motionScene as MotionScene } : {}),
   };
   if (typeof r.sumberIsi === 'string' && r.sumberIsi) instruksi.sumberIsi = r.sumberIsi.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').slice(0, BATAS_VISUAL.sumberIsi);
   const catatan = daftar(r.accuracyNotes, 5, BATAS_VISUAL.teksPanjang, temuan, 'Catatan akurasi');
@@ -365,6 +369,14 @@ function renderKonteks(v: VisualInstruction): string {
   return `<div class="vcard vwide vscene" role="group" aria-label="${escapeHtml(v.altText)}"><p><b>${escapeHtml(v.subject)}</b></p>${v.visualEmphasis ? `<p>${escapeHtml(v.visualEmphasis)}</p>` : ''}<p class="vcat">Ilustrasi konteks pembelajaran, bukan bukti faktual.</p></div>`;
 }
 
+
+function renderIkonMotion(v: VisualInstruction): string {
+  const items = v.keyElements.slice(0, 5);
+  const icons = ['✦','◉','➜','◎','◆'];
+  const cards = items.map((item, i) => `<div class="vm-item" style="--vm-i:${i}"><span aria-hidden="true">${icons[i % icons.length]}</span><b>${escapeHtml(item)}</b></div>`).join('');
+  return `<div class="vm-scene vm-${escapeHtml(v.motionScene || 'flow')}" role="img" aria-label="${escapeHtml(v.altText)}">${cards}</div>`;
+}
+
 // ---------------------------------------------------------------------------
 // Entri utama
 // ---------------------------------------------------------------------------
@@ -398,6 +410,7 @@ export function renderVisual(raw: unknown): HasilVisual {
     case 'worked-example': isi = renderContohTerselesaikan(v); break;
     case 'case-study': isi = renderKasus(v); break;
     case 'context-scene': isi = renderKonteks(v); break;
+    case 'icon-motion': isi = renderIkonMotion(v); break;
     case 'anatomy': case 'concept-map': {
       const { tepi, tidakDikenal } = parseRelasi(v.relationships, v.keyElements);
       if (tidakDikenal.length) temuan.push({ kode: 'relasi-tidak-dikenal', pesan: `${tidakDikenal.length} relasi tidak digambar karena bukan bentuk "A -> B : keterangan" atau nama elemennya tidak cocok; relasi ditampilkan sebagai teks.` });
@@ -425,6 +438,12 @@ export function renderVisual(raw: unknown): HasilVisual {
 /** CSS komponen visual. Memakai variabel warna deck (#ax) dan nilai cadangan; kontras gelap di atas terang. */
 export const CSS_VISUAL = String.raw`
 #ax .vz{margin:10px auto;max-width:560px;width:100%}
+#ax .vm-scene{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:16px;background:rgba(255,255,255,.72);border:2px solid var(--k);border-radius:18px}
+#ax .vm-item{min-width:90px;max-width:160px;flex:1 1 100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:112px;padding:12px;border:2px solid var(--k);border-radius:15px;background:#fff;text-align:center;animation:vm-float 3s ease-in-out infinite;animation-delay:calc(var(--vm-i)*.18s)}
+#ax .vm-item span{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--y);font-size:25px;font-weight:900}
+#ax .vm-cycle .vm-item{border-radius:50px;background:#effcfb}#ax .vm-wave .vm-item span{animation:vm-pulse 1s ease-in-out infinite}#ax .vm-eco .vm-item span{background:#d9f99d}#ax .vm-science .vm-item span{background:#ddd6fe}
+@keyframes vm-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}@keyframes vm-pulse{50%{transform:scale(1.18)}}
+@media(prefers-reduced-motion:reduce){#ax .vm-item,#ax .vm-wave .vm-item span{animation:none}}
 #ax .vz svg.vs{display:block;width:100%;height:auto;max-width:100%}
 #ax .vz .vn{fill:#fff;stroke:var(--k,#1d1b2f);stroke-width:3}
 #ax .vz .vd{fill:var(--t,#4ecdc4)}
