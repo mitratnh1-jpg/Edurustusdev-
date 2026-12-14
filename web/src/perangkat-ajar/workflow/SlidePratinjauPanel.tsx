@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Monitor, Smartphone } from 'lucide-react';
 
 /** Pratinjau HTML hasil render yang sama dengan ekspor: tampilan desktop (lebar) dan ponsel (±375 px). Iframe disandbox tanpa akses origin. */
 export const SlidePratinjauPanel: React.FC<{ html: string }> = ({ html }) => {
   const [buka, setBuka] = useState(false);
   const [mode, setMode] = useState<'desktop' | 'ponsel'>('desktop');
+  const frame = useRef<HTMLIFrameElement>(null);
+  const versi = useRef({ html, n: 0 });
+  if (versi.current.html !== html) versi.current = { html, n: versi.current.n + 1 };
+  const terbaru = useRef(html);
+  terbaru.current = html;
   return (
     <section className="rt-card p-3 space-y-2" aria-label="Pratinjau slide">
       <div className="flex items-center justify-between gap-2">
@@ -21,15 +26,20 @@ export const SlidePratinjauPanel: React.FC<{ html: string }> = ({ html }) => {
               </button>
             ))}
           </div>
-          <div className="overflow-auto bg-stone-200 rounded-lg p-2 flex justify-center">
+          <div className="overflow-auto bg-stone-200 rounded-lg p-2 flex justify-center min-h-0">
             <iframe
+              key={versi.current.n}
+              ref={frame}
               title={`Pratinjau slide (${mode})`}
-              srcDoc={html}
+              src="/tools/pratinjau/"
               sandbox="allow-scripts allow-forms"
+              allow="fullscreen; clipboard-write"
+              allowFullScreen
               style={{ width: mode === 'ponsel' ? 375 : '100%', maxWidth: '100%', height: mode === 'ponsel' ? 640 : 520, border: 0, background: '#fff' }}
+              onLoad={() => frame.current?.contentWindow?.postMessage({ html: terbaru.current }, '*')}
             />
           </div>
-          <p className="text-[11px] text-neutral-600">Pratinjau memakai HTML yang sama dengan hasil ekspor. Mode layar penuh dan pengiriman nilai tidak berfungsi di pratinjau.</p>
+          <p className="text-[11px] text-neutral-600">Pratinjau memakai HTML dan CSS yang sama dengan hasil ekspor. Mode layar penuh dan pengiriman nilai tidak berfungsi di pratinjau; gambar dan video memerlukan koneksi jika sumbernya dari internet.</p>
         </>
       )}
     </section>

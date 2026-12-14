@@ -339,24 +339,24 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           </div>
           <div className="p-4 space-y-3">
             {/* Dua pilihan utama: editor ekspor dan prompt AI manual */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
               <button
                 type="button"
-                className="rt-btn rt-btn-primary justify-start text-left !items-start"
+                className="rt-btn rt-btn-primary justify-start text-left !items-start min-w-0 whitespace-normal"
                 onClick={() => setSlideOpen(true)}
               >
-                <span>
+                <span className="min-w-0 break-words leading-snug">
                   <span className="block font-bold">Atur slide & ekspor HTML</span>
                   <span className="block text-[11px] font-normal opacity-90">Atur isi, pratinjau, salin otomatis ke Blogger, atau unduh HTML.</span>
                 </span>
               </button>
               <button
                 type="button"
-                className="rt-btn rt-btn-dark justify-start text-left !items-start"
+                className="rt-btn rt-btn-dark justify-start text-left !items-start min-w-0 whitespace-normal"
                 onClick={() => setAiOpen(true)}
               >
-                <span>
-                  <span className="block font-bold">Manual: menggunakan AI prompt</span>
+                <span className="min-w-0 break-words leading-snug">
+                  <span className="block font-bold">Manual: AI prompt</span>
                   <span className="block text-[11px] font-normal opacity-90">Rancang dan revisi HTML materi secara manual dengan prompt AI.</span>
                 </span>
               </button>

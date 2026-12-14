@@ -103,8 +103,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {onCopyBlogger && <button type="button" className="rt-btn rt-btn-primary" onClick={onCopyBlogger}>Salin otomatis ke Blogger</button>}
-            {onDownloadHtml && <button type="button" className="rt-btn" onClick={onDownloadHtml}>Unduh HTML</button>}
+            {onCopyBlogger && <button type="button" className="rt-btn rt-btn-primary whitespace-normal text-left" onClick={onCopyBlogger}>Salin otomatis ke Blogger</button>}
+            {onDownloadHtml && <button type="button" className="rt-btn whitespace-normal text-left" onClick={onDownloadHtml}>Unduh HTML</button>}
           </div>
         </section>
       )}
