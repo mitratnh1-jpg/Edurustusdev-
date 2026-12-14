@@ -211,14 +211,13 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         </section>
       )}
 
-      <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />
       <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} />
+      <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />
       {htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} />}
       {kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
 
       <p className="text-xs text-neutral-700 leading-relaxed">
-        Isi slide dapat berupa paragraf bacaan, poin, tabel, vocabulary, atau listening. Gunakan Blok konten untuk mengatur paragraf dan audio secara terpisah. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel. Tambahkan <b>| Audio: kalimat</b> di akhir baris agar muncul tombol Dengar (suara komputer, bawaan en-US; tambah <b>| Bahasa: id-ID</b> untuk bahasa Indonesia). Baris yang hanya berisi <b>Audio: kalimat</b> menjadi kartu Dengarkan dengan teks tersembunyi.
-        Slide sampul dibuat otomatis dari judul unit.
+        Buat slide yang langsung dibaca atau dikerjakan murid: pilih paragraf untuk bacaan, langkah hanya untuk prosedur, dan poin hanya untuk daftar. Blok konten mengatur bacaan, vocabulary, listening, pertanyaan, dan ilustrasi ikon; tombol Dengar memakai suara di perangkat murid. Isi blok di bawah agar perubahan tampil sama pada pratinjau dan HTML. Slide sampul dibuat otomatis dari judul unit.
       </p>
 
       {slides.map((s, i) => {
@@ -261,14 +260,14 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                 Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>. Soal listening: tambahkan <code>| Audio: kalimat yang dibacakan</code> di akhir baris.
               </p>
             )}
-            <textarea
+            {!s.content?.length && <textarea
               className={inputKelas}
               style={{ fontSize: 16 }}
               rows={Math.min(8, Math.max(3, s.isi.split('\n').length + 1))}
               value={s.isi}
               onChange={(e) => set(i, { isi: e.target.value })}
               aria-label={`Isi slide ${i + 2}`}
-            />
+            />}
 
             {/* Warna kartu */}
             <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Warna kartu slide ${i + 2}`}>

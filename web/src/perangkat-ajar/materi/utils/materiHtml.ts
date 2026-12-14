@@ -390,8 +390,21 @@ const slideTabel = (s: Slide): boolean => {
   return ls.length > 0 && ls.every((l) => l.includes(' | ')) && !ls.some((l) => pisahAudio(l).audio);
 };
 
+/** Kenali bacaan lama/prosa yang belum memakai blok `reading`; daftar pendek tetap menjadi poin. */
+const slideBacaan = (s: Slide): boolean => {
+  if (s.kind === 'soal' || s.content?.length || slideTabel(s)) return false;
+  if (s.layout === 'reading') return true;
+  const isi = String(s.isi || '').trim();
+  if (!isi) return false;
+  const lines = baris(isi);
+  const explicitList = lines.length > 1 && lines.every((l) => /^\s*(?:[-*•]|\d+[.)])\s+/.test(l));
+  const konteksBacaan = s.bagian === 'materi' || s.role === 'concept' || s.role === 'explanation';
+  const naratif = /\n\s*\n/.test(isi) || lines.some((l) => l.length >= AMBANG_PANJANG || /[.!?]\s+[A-ZÀ-ÖØ-Þ]/.test(l)) || (konteksBacaan && !explicitList);
+  return naratif && konteksBacaan;
+};
+
 /** Slide kartu poin (bukan soal dan bukan tabel): isi dirender sebagai poin-poin besar dan diratakan vertikal. */
-const slidePoin = (s: Slide): boolean => s.kind !== 'soal' && !slideTabel(s);
+const slidePoin = (s: Slide): boolean => s.kind !== 'soal' && !slideTabel(s) && !slideBacaan(s) && !s.content?.some((b) => b.type === 'reading' || b.type === 'text');
 
 /** Baris panjang (mis. paragraf dari slide tersimpan lama) dipecah otomatis menjadi poin saat dirender. */
 const AMBANG_PANJANG = 170;
@@ -410,6 +423,17 @@ function isiPoin(s: Slide): string {
     })
     .join('');
   return `<ul class="bp u${u}">${li}</ul>`;
+}
+
+function isiBacaan(s: Slide): string {
+  const paragraf = String(s.isi || '').trim().split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const isi = paragraf.map((p) => {
+    const a = pisahAudio(p);
+    const teks = a.teks ? `<p>${esc(a.teks).replace(/\n/g, '<br>')}</p>` : '';
+    const audio = a.audio ? `<div class="rd-audio">${tombolAudio(a.audio, a.bahasa)}</div>` : '';
+    return teks + audio;
+  }).join('');
+  return `<article class="rd">${isi}</article>`;
 }
 
 function isiBlokTerstruktur(s: Slide): string {
@@ -437,6 +461,7 @@ function isiSlide(s: Slide): string {
     });
     return `<div class="c" style="overflow-x:auto"><table>${rows.join('')}</table></div>`;
   }
+  if (slideBacaan(s)) return isiBacaan(s);
   return isiPoin(s);
 }
 
@@ -633,6 +658,11 @@ const CSS_AUDIO = String.raw`
 #ax .ab .as{min-height:1.2em}
 #ax .al{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
 #ax .al button{margin:0;padding:6px 14px;font-size:.85em}
+`;
+
+const CSS_READING = String.raw`
+#ax .rd{max-width:66ch;margin:12px auto;padding:clamp(16px,3vw,26px);background:rgba(255,255,255,.96);border:1px solid rgba(13,13,14,.14);border-radius:16px;line-height:1.8;font-size:clamp(17px,1.8vw,21px);text-align:left;overflow-wrap:anywhere}
+#ax .rd p{margin:0 0 1em;text-indent:1.1em}#ax .rd p:last-child{margin-bottom:0}#ax .rd-audio{margin:8px 0 0}
 `;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -866,6 +896,7 @@ export function buildMateriHtml(
 
   const akhir = slideRefleksi(unit) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
+  const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading'));
   const adaVisual = daftar.some((x) => !!x.visualIntent && renderVisual(x.visualIntent).html !== '');
   const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
   const preset = adalahPreset(opsi.preset) ? opsi.preset : undefined;
@@ -883,6 +914,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
   );
 }

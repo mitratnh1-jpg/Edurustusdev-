@@ -5,6 +5,7 @@ import { normalisasiVisual, type MotionScene } from './visualRegistry';
 const meta=(s:string):Record<string,string>=>{const o:Record<string,string>={};s.split('|').forEach((x,i)=>{const m=/^\s*([\w ]+)\s*:\s*(.+)$/.exec(x.trim());if(m)o[m[1].trim().toLowerCase()]=m[2].trim();else if(i===0)o.judul=x.trim()});return o};
 export function parseTeksCepatSlide(teks:string,ctx:KonteksNormalisasi):{ok:true;hasil:HasilNormalisasi}|{ok:false;alasan:string}{
  const raw=String(teks||'').trim();if(!raw)return{ok:false,alasan:'Masukan masih kosong.'};if(raw.length>400000)return{ok:false,alasan:'Teks terlalu besar (maksimal 400 KB).'};
+ if(/^<(?:!doctype|html|head|body|section|div|p|script|style)\b/i.test(raw))return{ok:false,alasan:'Tempel JSON slide atau teks bertag [SLIDE]/[BACAAN], bukan HTML mentah. Aplikasi akan membentuk HTML aman setelah slide diperiksa.'};
  if(/^[\[{]/.test(raw)||/^```(?:json)?/i.test(raw))return parseKeluaranSlideAI(raw,ctx);
  const chunks=raw.split(/(?=^\s*\[SLIDE\])/im).map(x=>x.trim()).filter(Boolean);if(!chunks.length)return{ok:false,alasan:'Gunakan [SLIDE] untuk memulai setiap slide, atau tempel JSON AI.'};
  const slides:Record<string,unknown>[]=chunks.map((chunk,i)=>{const lines=chunk.split(/\r?\n/);const h=meta(lines.shift()!.replace(/^\[SLIDE\]\s*/i,''));const content:ContentBlock[]=[];let mode='';let buf:string[]=[];let visualIntent:unknown;

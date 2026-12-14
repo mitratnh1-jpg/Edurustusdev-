@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis'; export * from './utils/lintasStudio';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/slideParserHtml'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis'; export * from './utils/lintasStudio';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -153,7 +153,7 @@ ok(alignmentEmpty.some(x => x.includes('Tujuan pembelajaran')) && alignmentEmpty
 const alignmentReady = L.auditAlignment({ ...L.BLANK_FORM_DATA, cpTpAtp: 'Murid mampu menjelaskan konsep', konteksDekatSiswa: 'Rumah', aktivitasTerpilih: ['diskusi'] });
 ok(!alignmentReady.some(x => x.includes('Tujuan pembelajaran belum')), 'alignment tidak menandai tujuan yang sudah diisi sebagai kosong');
 
-// Materi HTML: teks RPP otomatis menjadi poin-poin, dan media audio (suara komputer) seperti modul listening.
+// Materi HTML: uraian materi menjadi bacaan paragraf; daftar/pemantik tetap dapat berupa poin dan audio memakai suara komputer.
 const paragraf = 'Workplace Conversations merupakan komponen esensial dalam kompetensi kejuruan. Memahami konsep ini dapat dianalogikan seperti suatu mesin terpadu yang memproses variabel masukan menjadi keluaran yang terukur.';
 ok(L.jadikanPoin(paragraf).length === 2, 'paragraf RPP dipecah menjadi poin per kalimat');
 const bernomor = L.jadikanPoin('Langkah: 1) Siapkan alat 2) Ukur tekanan ban 3) Catat hasil, dll. Setelah itu lapor.');
@@ -175,12 +175,12 @@ ok(htmlDeck.includes('class="bp') && htmlDeck.includes('s sk') && htmlDeck.inclu
 ok(htmlDeck.includes('Many teenagers throw trash.') && !/<b>\d+\. [^<]*Many teenagers/.test(htmlDeck), 'teks audio hanya ada di atribut tombol, tidak tampil sebagai teks soal');
 const unitTanpaAudio = { ...unitDeck, modul: { rppFormat: { materiLampiran: '1. Konsep: ' + paragraf } } };
 const htmlTanpaAudio = L.buildMateriHtml(unitTanpaAudio, { schoolName: 'SMK' });
-ok(htmlTanpaAudio.includes('class="bp') && !htmlTanpaAudio.includes('SPD=.7') && !htmlTanpaAudio.includes('class="au"'), 'deck tanpa audio tidak memuat kode audio');
+ok(htmlTanpaAudio.includes('<article class="rd">') && !htmlTanpaAudio.includes('SPD=.7') && !htmlTanpaAudio.includes('class="au"'), 'bacaan materi dirender sebagai paragraf; deck tanpa audio tidak memuat kode audio');
 const lamaTersimpan = { id: 's1', bagian: 'materi', judul: 'Lama', isi: paragraf };
 const htmlLama = L.buildMateriHtml(unitTanpaAudio, { schoolName: 'SMK' }, [lamaTersimpan]);
-ok((htmlLama.match(/<li class="c /g) || []).length === 2, 'slide tersimpan berisi paragraf panjang otomatis dirender sebagai poin');
+ok(htmlLama.includes('<article class="rd"><p>') && !htmlLama.includes('<li class="c '), 'slide materi lama dengan prosa panjang tampil sebagai bacaan paragraf, bukan poin');
 const promptAudio = L.generatePromptInduk({ ...L.BLANK_FORM_DATA, topikMateri: 'Listening: Stop Littering' });
-ok(promptAudio.includes('MEDIA AUDIO / LISTENING') && promptAudio.includes('Dengar sangat lambat') && promptAudio.includes('poin-poin singkat'), 'prompt memuat aturan media audio dan teks poin-poin untuk materi listening');
+ok(promptAudio.includes('MEDIA AUDIO / LISTENING') && promptAudio.includes('Dengar sangat lambat') && promptAudio.includes('paragraf rapi') && promptAudio.includes('siap dibaca/dikerjakan murid'), 'prompt memuat aturan media audio, bacaan paragraf, dan isi siap pakai untuk murid');
 ok(!L.generatePromptInduk({ ...L.BLANK_FORM_DATA, topikMateri: 'Sistem pengereman', cpTpAtp: 'Murid memahami konsep', catatanKhusus: '' }).includes('MEDIA AUDIO / LISTENING'), 'prompt tanpa audio tidak memuat aturan media audio');
 
 // ---------------------------------------------------------------------------
@@ -200,6 +200,7 @@ ok(lapPendek.find((l) => l.id === 'transfer').dipakai === false && lapPendek.fin
 const pPrompt = L.generatePromptInduk(dataSmk);
 ok(pPrompt.includes('PROFIL KONTEKS DAN KEDALAMAN MATERI') && pPrompt.includes('ASUMSI dari profil jenjang') && pPrompt.includes('Strategi mata pelajaran (Teknik/SMK)') && pPrompt.includes('K3'), 'prompt memuat profil konteks, penanda asumsi, dan strategi mapel');
 ok(pPrompt.includes('ALIGNMENT PEDAGOGIS') && pPrompt.includes('KOMPOSISI SLIDE BERDASARKAN FUNGSI BELAJAR') && pPrompt.includes('PEDAGOGI VISUAL') && pPrompt.includes('diagram prinsip umum'), 'prompt memuat alignment, komposisi slide, dan pedagogi visual');
+ok(pPrompt.includes('ISI SLIDE WAJIB SIAP DIGUNAKAN MURID') && pPrompt.includes('paragraf rapi') && pPrompt.includes('pencarian web') && !pPrompt.includes('bukan paragraf'), 'prompt mengarahkan riset yang jujur dan konten siap pakai untuk murid, bukan aturan bullet-only');
 ok(!pPrompt.includes('MEDIA AUDIO / LISTENING'), 'blok baru tidak memicu aturan audio');
 
 const tP = L.tujuanBaru('Murid memeriksa ketebalan kampas rem'); Object.assign(tP, { tindakanTeramati: 'memeriksa ketebalan kampas', buktiBelajar: '' });
@@ -239,6 +240,13 @@ ok(norm.slides[0].content.length === 1 && new Set(norm.slides.map((x) => x.id)).
 const banyak = L.normalisasiSlideInstruksional(Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, role: 'concept', title: 't', content: Array.from({ length: 20 }, () => ({ type: 'text', text: 'x'.repeat(2000) })) })), objCtx);
 ok(banyak.slides.length === 40 && banyak.slides[0].content.length === 8 && banyak.slides[0].content[0].text.length <= 600 && banyak.temuan.some((x) => x.kode === 'dipangkas'), 'batas jumlah slide, blok, dan panjang teks dipaksakan dan dilaporkan');
 ok(L.parseKeluaranSlideAI('```json\n[{"id":"a","role":"hook","title":"T"}]\n```', objCtx).ok && !L.parseKeluaranSlideAI('{rusak', objCtx).ok && !L.parseKeluaranSlideAI('{"x":1}', objCtx).ok && !L.parseKeluaranSlideAI('', objCtx).ok, 'parse keluaran AI: pagar kode diterima; JSON rusak/tanpa slide ditolak dengan alasan');
+const quickSlides = L.parseTeksCepatSlide('[SLIDE] Perkenalan diri | role: explanation\n[BACAAN] judul: Dialog sederhana\nHi, I am Rani. I am a new student.\n\nI live near the school.\n[VOCAB] kata: new | arti: baru | audio: new | bahasa: en-US\n[LISTENING] judul: Dengarkan dialog | audio: Hello, I am Rani.', objCtx);
+ok(quickSlides.ok && quickSlides.hasil.slides[0].content.some((b) => b.type === 'reading') && quickSlides.hasil.slides[0].content.some((b) => b.type === 'audio' && b.kind === 'vocabulary') && quickSlides.hasil.slides[0].content.some((b) => b.type === 'audio' && b.kind === 'listening'), 'parser teks bertag membentuk bacaan paragraf, vocabulary, dan listening');
+const rawHtmlParse = L.parseTeksCepatSlide('<section><p>materi</p></section>', objCtx);
+ok(!rawHtmlParse.ok && rawHtmlParse.alasan.includes('HTML mentah'), 'parser menolak HTML mentah dengan petunjuk format yang aman');
+const quickHtmlSlides = L.terapkanImporSlide([], quickSlides.ok ? quickSlides.hasil.slides : [], 'tambah').slides;
+const quickHtml = L.buildMateriHtml({ ...unitTanpaAudio, judul: 'Perkenalan diri' }, { schoolName: 'SMP' }, quickHtmlSlides);
+ok(quickHtml.includes('<article class="rd">') && quickHtml.includes('VOCABULARY') && quickHtml.includes('LISTENING'), 'hasil parser dirender menjadi HTML bacaan dan audio');
 const balik = L.instructionalSlideToLegacy(L.legacySlideToInstructionalSlide(legacy), legacy);
 ok(balik.isi.includes('Gesekan: gaya yang melawan gerak') && balik.gambar === legacy.gambar && balik.id === 'L1', 'adapter balik: isi cadangan terisi dan media/warna dipertahankan');
 

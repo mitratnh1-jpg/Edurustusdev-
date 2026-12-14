@@ -198,9 +198,9 @@ export function buildPrefill(
   const materiLampiran = materiUnit(unit);
   const catatan = joinLines([
     apersepsi.length > 0 &&
-      `Apersepsi dan pemantik (dari Excel/RPP, WAJIB tampil persis apa adanya pada slide Apersepsi dan Pemantik, sebagai poin-poin singkat; penanda "| Audio: kalimat" di akhir butir = kalimat yang dibacakan suara komputer dengan tombol Dengar dan Dengar sangat lambat, tanpa menampilkan kalimatnya kecuali butir itu juga memuat teks tampilan):\n${apersepsi.map((a) => `- ${a}`).join('\n')}`,
+      `Apersepsi dan pemantik (dari Excel/RPP, WAJIB tampil persis apa adanya pada slide Apersepsi dan Pemantik. Gunakan poin hanya jika isinya memang daftar; pertanyaan atau kalimat pemantik tampil sebagai teks yang langsung dibaca murid. Penanda "| Audio: kalimat" di akhir butir = kalimat yang dibacakan suara komputer dengan tombol Dengar dan Dengar sangat lambat):\n${apersepsi.map((a) => `- ${a}`).join('\n')}`,
     materiLampiran.length > 0 &&
-      `Materi lampiran (dari Excel/RPP, WAJIB menjadi isi slide Materi; boleh dirapikan bahasanya tetapi tidak boleh diubah maknanya; tampilkan sebagai poin-poin singkat, bukan paragraf; penanda "| Audio: kalimat" = kalimat untuk tombol Dengar):\n${materiLampiran.map((m) => `- ${m}`).join('\n')}`,
+      `Materi lampiran (dari Excel/RPP, WAJIB menjadi isi slide Materi; boleh dirapikan bahasanya tetapi tidak boleh diubah maknanya. Sajikan uraian sebagai bacaan paragraf yang rapi; gunakan poin hanya untuk isi yang memang berupa daftar. Teks harus siap dibaca murid, bukan catatan atau instruksi untuk guru. Penanda "| Audio: kalimat" = kalimat untuk tombol Dengar):\n${materiLampiran.map((m) => `- ${m}`).join('\n')}`,
     `Pertanyaan refleksi (dari Excel/RPP, tampil pada slide Refleksi sebelum Kirim Hasil):\n${refleksiUnit(unit).pertanyaan.map((q) => `- ${q}`).join('\n')}`,
     soal.length > 0 &&
       `Soal latihan (dari Excel, WAJIB dimasukkan persis apa adanya sebagai latihan interaktif dengan umpan balik benar/salah; format "Soal | A. .. | B. .. | Kunci: X" = pilihan ganda, "Soal => pedoman" = uraian; penanda "| Audio: kalimat" = soal listening: kalimat itu dibacakan suara komputer (en-US kecuali ada "| Bahasa: ...") dan TIDAK ditampilkan, sediakan tombol Dengar dan Dengar sangat lambat):\n${soal.join('\n')}`,

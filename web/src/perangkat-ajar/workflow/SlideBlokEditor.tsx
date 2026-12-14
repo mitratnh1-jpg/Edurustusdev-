@@ -60,8 +60,8 @@ export const SlideBlokEditor: React.FC<Props> = ({ slide, nomor, onPatch }) => {
   const pindah = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= blok.length) return; const n = [...blok]; [n[i], n[j]] = [n[j], n[i]]; simpanBlok(n); };
 
   return (
-    <details className="rounded-lg border border-stone-300 bg-white p-2">
-      <summary className="text-xs font-semibold cursor-pointer">Blok konten dan visual (lanjutan){blok.length ? ` · ${blok.length} blok` : ''}</summary>
+    <details open={blok.length > 0} className="rounded-lg border border-stone-300 bg-white p-2">
+      <summary className="text-xs font-semibold cursor-pointer">Isi slide murid: bacaan, audio, aktivitas, dan visual{blok.length ? ` · ${blok.length} blok` : ''}</summary>
       <div className="mt-2 space-y-3">
         {soal ? (
           <p className="text-[11px] text-neutral-600">Slide soal memakai format baris khusus; sunting lewat kolom isi di atas.</p>
