@@ -4,6 +4,7 @@
  * Dipakai oleh HTML materi instan, form pengaturan asesmen, dan prompt AI manual.
  */
 import type { QuizSettings } from '../types';
+import { normalizeScriptUrl } from './appsScript';
 
 export interface KirimOpsi {
   /** Nama guru penerima laporan (tampil di panel kirim). */
@@ -14,6 +15,8 @@ export interface KirimOpsi {
   grup: string;
   /** Email guru. Kosong = jalur tidak dipakai. */
   email: string;
+  /** URL aplikasi web Apps Script (/exec) penerima nilai ke Google Spreadsheet guru. Kosong = tidak dipakai. */
+  skrip?: string;
 }
 
 export const KIRIM_KOSONG: KirimOpsi = { namaGuru: '', wa: '', grup: '', email: '' };
@@ -37,6 +40,12 @@ export function normGrup(v?: string): string {
   return m ? 'https://chat.whatsapp.com/' + m[1] : '';
 }
 
+/** Hanya URL /exec yang bisa dipakai murid (/dev hanya untuk pemilik skrip). */
+export function urlExec(v?: string): string {
+  const u = normalizeScriptUrl(v || '');
+  return u && u.endsWith('/exec') ? u : '';
+}
+
 /** Ambil jalur kirim yang sah dari pengaturan kuis. Isian yang tidak valid dianggap kosong. */
 export function kirimDariQuiz(q: Partial<QuizSettings> | undefined, namaGuruCadangan = ''): KirimOpsi {
   return {
@@ -44,7 +53,8 @@ export function kirimDariQuiz(q: Partial<QuizSettings> | undefined, namaGuruCada
     wa: normWa(q?.waGuru),
     grup: normGrup(q?.waGrup),
     email: normEmail(q?.emailGuru),
+    skrip: urlExec(q?.appScriptUrl),
   };
 }
 
-export const adaJalurKirim = (k: KirimOpsi): boolean => Boolean(k.wa || k.grup || k.email);
+export const adaJalurKirim = (k: KirimOpsi): boolean => Boolean(k.wa || k.grup || k.email || k.skrip);

@@ -631,9 +631,10 @@ var L=['HASIL LATIHAN MATERI','Materi: '+CFG.t,'Nama: '+(nm||'-'),'Kelas: '+(kl|
 'Nilai: '+(sk===null?'menunggu guru':sk+'/100'),
 'Soal otomatis benar pada percobaan pertama: '+bn+' dari '+pg];
 if(ur.length){L.push('Jawaban uraian (dinilai guru):');L=L.concat(ur)}
-var F=R.querySelectorAll('.rf');if(F.length){L.push('Refleksi murid:');for(j=0;j<F.length;j++)L.push((j+1)+'. '+F[j].getAttribute('data-q').slice(0,90)+' - '+(F[j].value.trim()?F[j].value.trim().slice(0,250):'(belum diisi)'))}
+var F=R.querySelectorAll('.rf'),rf=[];for(j=0;j<F.length;j++)rf.push((j+1)+'. '+F[j].getAttribute('data-q').slice(0,90)+' - '+(F[j].value.trim()?F[j].value.trim().slice(0,250):'(belum diisi)'));
+if(rf.length){L.push('Refleksi murid:');L=L.concat(rf)}
 L.push('Dihitung di peramban murid.');
-return{nama:nm,kelas:kl,skor:sk,benar:bn,pg:pg,teks:L.join('\n')}}
+return{nama:nm,kelas:kl,skor:sk,benar:bn,pg:pg,uraian:ur.join('\n'),refleksi:rf.join('\n'),teks:L.join('\n')}}
 function tampil(){var r=laporan();
 document.getElementById('axs').textContent=r.skor===null?'Menunggu guru':r.skor+' / 100';
 document.getElementById('axt').textContent=r.teks;return r}
@@ -659,6 +660,13 @@ var cb=document.getElementById('axy');if(cb)cb.onclick=function(){var r=tampil()
 function ok(){msg('Ringkasan tersalin. Tempel ke WhatsApp atau email.')}
 function cad(){ta.value=r.teks;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(x){msg('Gagal menyalin. Salin teks ringkasan secara manual.')}document.body.removeChild(ta)}
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(r.teks).then(ok,cad);else cad()};
+var sp=document.getElementById('axsp'),ep=window.AX_EXEC||CFG.s;
+if(sp&&ep){sp.style.display='';var ai=document.getElementById('axinfo');if(ai)ai.style.display='none';
+sp.onclick=function(){var r=tampil();if(!r.nama||!r.kelas){msg('Isi nama dan kelas dahulu.');return}
+sp.disabled=true;msg('Mengirim...');
+fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({format:'rutus-materi-submit',materi:CFG.t,nama:r.nama,kelas:r.kelas,nilai:r.skor,benar:r.benar,soal:r.pg,uraian:r.uraian,refleksi:r.refleksi})})
+.then(function(x){return x.json()}).then(function(x){if(!x.ok)throw 0;msg('Nilai sudah diterima guru.')})
+.catch(function(){sp.disabled=false;msg('Pengiriman belum terkonfirmasi. Periksa internet lalu coba lagi, atau pakai Salin ringkasan.')})}}
 document.getElementById('axb').onclick=function(){go(i-1)};
 document.getElementById('axn').onclick=function(){go(i+1)};
 document.getElementById('axf').onclick=fs;
@@ -738,7 +746,7 @@ function slideKirim(kirim: KirimOpsi): string {
   ].filter(Boolean).join('');
   const info = adaJalurKirim(kirim)
     ? `<p>${kirim.namaGuru ? `Laporan untuk <b>${esc(kirim.namaGuru)}</b>. ` : ''}Pilih salah satu jalur kirim. ${kirim.grup ? `Grup tujuan: <a href="${esc(kirim.grup)}" target="_blank" rel="noopener">${esc(kirim.grup)}</a>. Anggota grup dapat membaca nilaimu. ` : ''}</p>`
-    : `<p>Guru belum mengisi jalur kirim. Tekan <b>Salin ringkasan</b>, lalu kirim sendiri ke guru.</p>`;
+    : `<p id="axinfo">Guru belum mengisi jalur kirim. Tekan <b>Salin ringkasan</b>, lalu kirim sendiri ke guru.</p>`;
   return (
     `<section class="s"><h2>&#128236; Kirim Hasil</h2><div class="c cy">` +
     `<input id="axnm" class="in" type="text" maxlength="60" autocomplete="name" placeholder="Nama lengkap">` +
@@ -746,7 +754,7 @@ function slideKirim(kirim: KirimOpsi): string {
     `<button id="axh" type="button">Hitung nilai</button><div class="sc" id="axs">-</div>` +
     `<div class="rp" id="axt">Tekan Hitung nilai untuk melihat ringkasan hasilmu.</div>` +
     info +
-    `<div>${tombol}<button id="axy" type="button">Salin ringkasan</button></div><p class="ms" id="axm" role="status"></p></div></section>`
+    `<div><button id="axsp" type="button" style="display:none">&#128228; Kirim ke Spreadsheet Guru</button>${tombol}<button id="axy" type="button">Salin ringkasan</button></div><p class="ms" id="axm" role="status"></p></div></section>`
   );
 }
 
@@ -791,7 +799,7 @@ export function buildMateriHtml(
   const akhir = slideRefleksi(unit) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
   const kelasDeck = [KELAS_GAYA[opsi.gaya], opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
-  const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email });
+  const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email, s: kirim.skrip || '' });
 
   const body =
     `<noscript><style>#ax{height:auto}#ax .s{position:static;opacity:1;visibility:visible;transform:none}#ax .n{display:none}</style></noscript>` +

@@ -211,11 +211,4 @@ addEventListener('beforeunload',function(e){var s=$('#ss').dataset.s;if(s==='dir
 store.keys().then(function(ks){return Promise.all(ks.filter(function(k){return/^ws:/.test(k)}).map(function(k){return store.get(k)}))}).then(function(a){S.list=a.filter(Boolean);return store.get('rekap')}).then(function(r){S.rek=Array.isArray(r)?r:[];var last;try{last=localStorage.getItem('wsr:last')}catch(e){}var w=S.list.find(function(x){return x.id===last});if(w){S.ws=w;S.base=JSON.stringify(w)}render()},function(){status('fail','Penyimpanan peramban tidak tersedia');render()});
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 render();
-/* Job sheet kiriman Lesson Planner: dibuat sekali sebagai lembar baru, lalu kunci dihapus */
-var kirim=null;try{kirim=JSON.parse(localStorage.getItem('edu.ws.kirim'));localStorage.removeItem('edu.ws.kirim')}catch(e){}
-if(kirim){var baris=function(t){return String(t||'').split(/\n+/).map(function(x){return x.replace(/^\s*(\d+[.)]|[-•])\s*/,'').trim()}).filter(Boolean)},bl=[];
-var teks=function(j,t){if(t)bl.push(B('heading',{text:j}),B('text',{text:t}))},cek=function(j,t,g){var it=baris(t);if(it.length)bl.push(B('checklist',{q:j,items:it,gate:g}))};
-teks('Kompetensi / tujuan',kirim.kompetensi);cek('Alat dan bahan',kirim.alatBahan,false);cek('K3 / keselamatan kerja',kirim.k3,true);cek('Langkah kerja',kirim.langkah,false);teks('Kriteria keberhasilan',kirim.kriteria);
-if(kirim.refleksi)bl.push(B('essay',{q:kirim.refleksi}));
-create(newWs({title:kirim.judul||'Job Sheet',subject:kirim.mapel||'',desc:'Durasi: '+(kirim.durasiMenit||'-')+' menit'+(kirim.kelas?' · '+kirim.kelas:''),blocks:bl}))}
 })();

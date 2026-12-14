@@ -22,7 +22,7 @@ import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
 import { Wave3Tools } from '../../materi/components/Wave3Tools';
 import { ContextAlignmentPanel } from '../../materi/components/ContextAlignmentPanel';
-import { buildMateriAppsScript } from '../../materi/utils/appsScript';
+import { buildMateriAppsScript, normalizeScriptUrl } from '../../materi/utils/appsScript';
 import { blogger } from '../../materi/utils/bloggerWrap';
 import { StepHero } from './StepHero';
 import { StepNav } from '../StepNav';
@@ -416,15 +416,15 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         {/* Otomatis: Apps Script */}
         <Lipat
           judul="Otomatis lewat Google Apps Script"
-          ket="Salin satu kode, terapkan sekali, semua unit punya halaman sendiri."
+          ket={kirim.skrip ? 'Tautan aktif: nilai murid masuk ke Google Spreadsheet Anda.' : 'Nilai masuk otomatis ke Google Spreadsheet, dan tiap unit punya halaman sendiri.'}
         >
           <ol className="list-decimal pl-5 space-y-1 text-xs">
-            <li>Klik <b>Salin skrip</b> di bawah (memuat {ws.units.length} unit materi).</li>
-            <li>Buka script.google.com → <b>Proyek baru</b>, hapus isi bawaan, tempel kodenya.</li>
-            <li>
-              Klik <b>Terapkan → Deployment baru → Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.
-            </li>
-            <li>Salin URL aplikasi web (berakhiran /exec). Unit ke-2 dibuka dengan menambah <code>?u=2</code>. Tautan ini bisa ditambahkan ke Lampiran di Langkah 2 (jenis Web/Blog).</li>
+            <li>Tekan <b>Salin skrip</b> (memuat {ws.units.length} unit).</li>
+            <li>Buka script.google.com → <b>Proyek baru</b>. Hapus isinya, tempel, lalu <b>Simpan</b>.</li>
+            <li>Pilih fungsi <b>siapkan</b> → <b>Jalankan</b> → izinkan akses. Tautan spreadsheet muncul di log.</li>
+            <li><b>Terapkan → Deployment baru → Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.</li>
+            <li>Salin URL berakhiran <b>/exec</b>, tempel di kolom di bawah.</li>
+            <li>Bila memakai Blogger, salin ulang HTML materi setelah tautan ditempel.</li>
           </ol>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="rt-btn rt-btn-primary" onClick={() => salin(skripSemuaUnit(), 'Skrip Apps Script tersalin. Tempel di editor Apps Script.')}>
@@ -436,6 +436,31 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               Unduh Code.gs
             </button>
           </div>
+          <label className="block text-xs font-semibold">
+            Tautan aplikasi web (/exec)
+            <input
+              type="url"
+              inputMode="url"
+              placeholder="https://script.google.com/macros/s/…/exec"
+              value={materiForm.quizSettings.appScriptUrl || ''}
+              onChange={(e) => ws.updateMateriForm({ quizSettings: { ...materiForm.quizSettings, appScriptUrl: e.target.value } })}
+              className="mt-1 w-full border border-stone-300 rounded-lg px-3 py-2 bg-white font-normal"
+            />
+          </label>
+          {!!materiForm.quizSettings.appScriptUrl?.trim() && (
+            <p className={`text-xs ${kirim.skrip ? 'text-emerald-800' : 'text-red-700'}`} role="status">
+              {kirim.skrip
+                ? '✓ Tautan sudah masuk ke HTML slide semua unit.'
+                : normalizeScriptUrl(materiForm.quizSettings.appScriptUrl)
+                  ? 'Itu tautan uji (/dev). Pakai URL deployment yang berakhiran /exec.'
+                  : 'Tautan belum benar. Salin URL aplikasi web yang berakhiran /exec.'}
+            </p>
+          )}
+          {kirim.skrip && (
+            <button type="button" className="rt-btn" onClick={() => salin(`${kirim.skrip}?u=${activeUnit.nomor}`, `Tautan halaman Unit ${activeUnit.nomor} tersalin.`)}>
+              Salin tautan halaman Unit {activeUnit.nomor}
+            </button>
+          )}
         </Lipat>
 
         <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
