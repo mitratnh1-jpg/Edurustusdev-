@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, Eye, FileCode2, Layers, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, FileCode2, RotateCcw } from 'lucide-react';
 import type { PromptFormData } from '../../materi/types';
 import { generatePromptInduk } from '../../materi/utils/promptGenerator';
 import { PresetSelector } from '../../materi/components/PresetSelector';
@@ -17,7 +17,6 @@ import { BloggerRender } from '../BloggerRender';
 import { FloatingSheet } from '../FloatingSheet';
 import { buildMateriHtml, buildSlides, DECK_AWAL, jumlahSlideHtml, slideTersimpanValid, type DeckOpsi, type Slide } from '../../materi/utils/materiHtml';
 import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
-import { HtmlPreview } from '../HtmlPreview';
 import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
 import { migrasiDenganBackup } from '../../materi/utils/slideRiwayat';
@@ -157,7 +156,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const [cleanUnusedLines, setCleanUnusedLines] = useState(false);
 
   // HTML otomatis
-  const [lihat, setLihat] = useState(false);
 
   const generatedPrompt = useMemo(
     () => (materiForm ? generatePromptInduk(materiForm, { includeSectionsBCD, cleanUnusedLines }) : ''),
@@ -340,17 +338,16 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </div>
           </div>
           <div className="p-4 space-y-3">
-            {/* Dua pilihan utama */}
+            {/* Dua pilihan utama: editor ekspor dan prompt AI manual */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 className="rt-btn rt-btn-primary justify-start text-left !items-start"
-                onClick={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
+                onClick={() => setSlideOpen(true)}
               >
-                <Copy className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>
-                  <span className="block font-bold">Instan: salin ke Blogger</span>
-                  <span className="block text-[11px] font-normal opacity-90">Slide, soal latihan, dan kegiatan sudah terisi dari Excel.</span>
+                  <span className="block font-bold">Atur slide & ekspor HTML</span>
+                  <span className="block text-[11px] font-normal opacity-90">Atur isi, pratinjau, salin otomatis ke Blogger, atau unduh HTML.</span>
                 </span>
               </button>
               <button
@@ -359,27 +356,9 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 onClick={() => setAiOpen(true)}
               >
                 <span>
-                  <span className="block font-bold">Manual: lewat prompt AI</span>
-                  <span className="block text-[11px] font-normal opacity-90">Rancang sendiri dengan AI. Isian terisi dari Excel.</span>
+                  <span className="block font-bold">Manual: menggunakan AI prompt</span>
+                  <span className="block text-[11px] font-normal opacity-90">Rancang dan revisi HTML materi secara manual dengan prompt AI.</span>
                 </span>
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <button type="button" className="rt-btn rt-btn-sm justify-center" onClick={() => setSlideOpen(true)}>
-                <Layers className="w-3.5 h-3.5" />
-                Atur slide
-              </button>
-              <button type="button" className="rt-btn rt-btn-sm justify-center" onClick={() => setLihat((v) => !v)} aria-expanded={lihat}>
-                <Eye className="w-3.5 h-3.5" />
-                {lihat ? 'Tutup' : 'Pratinjau'}
-              </button>
-              <button
-                type="button"
-                className="rt-btn rt-btn-sm justify-center"
-                onClick={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
-              >
-                <Download className="w-3.5 h-3.5" />
-                Unduh .html
               </button>
             </div>
             <p className="text-[11px] text-neutral-600">
@@ -398,7 +377,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 Untuk materi yang lebih spesifik dan terukur, susun peta konsep di jalur Manual (langkah Peta Konsep). Slide lalu dapat dikaitkan ke tiap konsep lewat Atur slide.
               </p>
             )}
-            {lihat && <HtmlPreview html={htmlUnit} title="Pratinjau materi" />}
           </div>
         </section>
 
@@ -507,6 +485,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           onOpsi={simpanDeckOpsi}
           logoIdentitas={/^(data:image\/|https:\/\/)/.test(ws.identity.logoSekolah || '')}
           htmlPratinjau={slideOpen ? htmlUnit : undefined}
+          onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
+          onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
           kunciUnit={activeUnit.key}
         />
       </FloatingSheet>

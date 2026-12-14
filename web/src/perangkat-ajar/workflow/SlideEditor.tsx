@@ -26,6 +26,9 @@ interface SlideEditorProps {
   peta?: PetaKonsep;
   /** HTML hasil render unit aktif (sama dengan ekspor) untuk pratinjau desktop/ponsel. */
   htmlPratinjau?: string;
+  /** Aksi ekspor ditempatkan di dalam editor agar alur utama tetap sederhana. */
+  onCopyBlogger?: () => void;
+  onDownloadHtml?: () => void;
   /** Kunci unit untuk riwayat revisi lintas sesi. */
   kunciUnit?: string;
 }
@@ -51,7 +54,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, kunciUnit }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, onCopyBlogger, onDownloadHtml, kunciUnit }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const [revKey, setRevKey] = React.useState(0);
   const simpanTitik = (label: string) => {
@@ -90,6 +93,21 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
   return (
     <div className="space-y-3">
       {htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} />}
+
+      {(onCopyBlogger || onDownloadHtml) && (
+        <section className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">
+          <div>
+            <h3 className="font-semibold text-sm text-neutral-900">Gunakan atau bagikan HTML materi</h3>
+            <p className="text-[11px] text-neutral-600 leading-relaxed">
+              Salin otomatis ke Blogger untuk langsung ditempel sebagai halaman HTML, atau unduh file HTML. Untuk penggunaan offline, HTML tetap dapat dibuka, tetapi gambar dan video dari internet tidak akan muncul tanpa koneksi. File HTML juga dapat digunakan untuk deployment statis di Vercel, Cloudflare Pages, atau Blogger.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {onCopyBlogger && <button type="button" className="rt-btn rt-btn-primary" onClick={onCopyBlogger}>Salin otomatis ke Blogger</button>}
+            {onDownloadHtml && <button type="button" className="rt-btn" onClick={onDownloadHtml}>Unduh HTML</button>}
+          </div>
+        </section>
+      )}
 
       {/* Gaya tampilan: berlaku untuk semua unit */}
       <section className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
