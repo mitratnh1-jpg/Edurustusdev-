@@ -79,6 +79,16 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
 
   if (!isOpen) return null;
 
+  // Isian wajib: tanpa ini AI kehilangan konteks (topik dan CP boleh disimpulkan dari kegiatan)
+  const kurang = [
+    !deskripsiBelajar.trim() && 'Kegiatan pembelajaran',
+    !selectedMapel.trim() && 'Mata pelajaran',
+    !jenjang && 'Jenjang',
+    !selectedKelas.trim() && 'Kelas',
+  ].filter((x): x is string => !!x);
+  const lengkap = kurang.length === 0;
+  const Wajib = () => <span className="text-red-600" aria-label="wajib diisi"> *</span>;
+
   const handleCopy = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
     setCopiedType(type);
@@ -124,14 +134,14 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   const menitPerJp = /^SD/i.test(jenjangPrompt) ? 35 : /^SMP/i.test(jenjangPrompt) ? 40 : 45;
 
   // Bagian 1 prompt: nilai yang sudah diketahui dari identitas/pilihan diisikan, sisanya tetap [ ] untuk diisi guru
-  const bagian1Rpp = `KEGIATAN PEMBELAJARAN (konteks dari guru, ISI INI SAJA): [${isi(satuBaris(deskripsiBelajar))}]
+  const bagian1Rpp = `* KEGIATAN PEMBELAJARAN (konteks dari guru): [${isi(satuBaris(deskripsiBelajar))}]
 
 * Mata pelajaran: [${isi(selectedMapel)}]
-* Topik / materi pokok: [${isi(topikMateri)}]
-* Elemen CP: [ ]
 * Jenjang (SD/MI, SMP/MTs, SMA/MA, SMK/MAK): [${isi(jenjangPrompt)}]
-* Konteks murid / jurusan (bila ada): [${isi(selectedJurusan)}]
-Fase • Kelas • Semester: [${faseKelasSemester}]
+* Fase • Kelas • Semester: [${faseKelasSemester}]
+Topik / materi pokok: [${isi(topikMateri)}]
+Elemen CP: [ ]
+Konteks murid / jurusan (bila ada): [${isi(selectedJurusan)}]
 Alokasi waktu: [${alokasiJp.trim() || '2'} JP; 1 JP = ${menitPerJp} menit]
 Jumlah unit (1 unit = 1 baris ATP dan RPP): [1]
 
@@ -157,7 +167,7 @@ Catatan khusus / materi sumber: [ ]`;
 Kamu asisten penyusun perangkat ajar Kurikulum Merdeka (Pembelajaran Mendalam / Deep Learning) untuk guru sesuai jenjang di Bagian 1 (SD/MI, SMP/MTs, SMA/MA, atau SMK/MAK). Tugasmu: mengisi template Excel yang saya lampirkan sampai lengkap, lalu menyerahkan file .xlsx hasilnya. Satu template ini mengisi ATP dan RPP sekaligus: kolom 1–11 membentuk ATP, kolom 12 dan seterusnya melengkapi RPP.
 
 ══════ BAGIAN 1 — ISI BAGIAN INI SAJA ══════
-(Guru cukup mengisi KEGIATAN PEMBELAJARAN. Isian lain yang masih [ ] disimpulkan AI dari kegiatan itu, identitas, dan template. Tanda * = isian pokok; bila kosong, simpulkan.)
+(Tanda * = WAJIB diisi: kegiatan pembelajaran, mata pelajaran, jenjang, serta fase/kelas. Isian lain yang masih [ ] disimpulkan AI dari kegiatan itu, identitas, dan template. Bila ada isian bertanda * yang masih [ ] atau tidak jelas, JANGAN mengarang: tanyakan dulu kepada saya dan tunggu jawaban sebelum mengisi template.)
 
 ${bagian1Rpp}
 
@@ -301,8 +311,9 @@ E. PEMERIKSAAN & SERAH TERIMA
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="p-2 rounded-xl bg-neutral-100 hover:bg-rose-100 border-2 border-black transition-all"
+              className="p-2 rounded-xl bg-red-600 text-white hover:bg-red-700 active:bg-red-800 border-2 border-black shadow-[2px_2px_0px_#000] transition-all"
               title="Tutup Modal"
+              aria-label="Tutup"
             >
               <X className="w-5 h-5" />
             </button>
@@ -434,7 +445,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                 <div className="pb-2 border-b border-neutral-200">
                   <h4 className="font-display font-black text-sm text-neutral-900">Isian untuk prompt Claude ai</h4>
                   <p className="text-[11px] text-neutral-600">
-                    Cukup isi kegiatan pembelajaran; kolom lain opsional dan disimpulkan AI bila kosong. Kolom yang dikosongkan tetap berupa [ ] di prompt dan bisa Anda isi langsung
+                    Isi kolom bertanda * (wajib); kolom lain opsional dan disimpulkan AI bila kosong. Kolom yang dikosongkan tetap berupa [ ] di prompt dan bisa Anda isi langsung
                     di chat Claude ai. Semua isian ikut masuk ke template Excel, RPP, dan materi HTML.
                   </p>
                 </div>
@@ -442,7 +453,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                 {/* Masukan utama: konteks kegiatan pembelajaran */}
                 <section className="space-y-2 text-xs p-3 rounded-xl border-2 border-black bg-emerald-50" aria-label="Kegiatan pembelajaran">
                   <h5 className="font-black text-[11px] uppercase tracking-wide text-emerald-900">Mulai dari sini: kegiatan pembelajaran</h5>
-                  <label htmlFor="pr-kegiatan" className="font-bold text-neutral-800 block text-[11px]">Apa yang akan dilakukan murid di kelas?</label>
+                  <label htmlFor="pr-kegiatan" className="font-bold text-neutral-800 block text-[11px]">Apa yang akan dilakukan murid di kelas?<Wajib /></label>
                   <textarea
                     id="pr-kegiatan"
                     rows={5}
@@ -452,7 +463,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                     className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium"
                   />
                   <p className="text-[11px] text-emerald-900 leading-snug">
-                    Cukup tulis ini. Slide presentasi, materi, soal latihan, dan RPP disusun otomatis oleh AI mengikuti kegiatan Anda. Kolom lain di bawah boleh dikosongkan.
+                    Kolom bertanda merah * wajib diisi agar AI tidak kehilangan konteks. Slide presentasi, materi, soal latihan, dan RPP disusun otomatis oleh AI mengikuti kegiatan Anda. Kolom lain boleh dikosongkan; topik dan CP disimpulkan dari kegiatan Anda.
                   </p>
                 </section>
 
@@ -461,7 +472,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                   <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Identitas Pelajaran</h5>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <label htmlFor="pr-mapel" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Mata Pelajaran</label>
+                      <label htmlFor="pr-mapel" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Mata Pelajaran<Wajib /></label>
                       <input id="pr-mapel" type="text" value={selectedMapel} onChange={(e) => setSelectedMapel(e.target.value)} className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
                     </div>
                     <div>
@@ -471,9 +482,9 @@ E. PEMERIKSAAN & SERAH TERIMA
                   </div>
 
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                    <PilihTunggal id="pr-jenjang" label="Jenjang" value={jenjang} onChange={gantiJenjang} placeholder="Pilih jenjang" opsi={JENJANG_LIST.map((j) => ({ value: j.id, label: j.label }))} />
-                    <PilihTunggal id="pr-fase" label="Fase" value={selectedFase} onChange={gantiFase} placeholder="Pilih fase" opsi={faseUntukJenjang(jenjang).map((f) => ({ value: f, label: labelFase(f) }))} />
-                    <PilihTunggal id="pr-kelas" label="Kelas" value={selectedKelas} onChange={gantiKelas} placeholder="Pilih kelas" opsi={kelasUntukPilihan(jenjang, selectedFase).map((k) => ({ value: k, label: `Kelas ${k}` }))} />
+                    <PilihTunggal id="pr-jenjang" label={<>Jenjang<Wajib /></>} value={jenjang} onChange={gantiJenjang} placeholder="Pilih jenjang" opsi={JENJANG_LIST.map((j) => ({ value: j.id, label: j.label }))} />
+                    <PilihTunggal id="pr-fase" label={<>Fase (otomatis dari kelas)</>} value={selectedFase} onChange={gantiFase} placeholder="Pilih fase" opsi={faseUntukJenjang(jenjang).map((f) => ({ value: f, label: labelFase(f) }))} />
+                    <PilihTunggal id="pr-kelas" label={<>Kelas<Wajib /></>} value={selectedKelas} onChange={gantiKelas} placeholder="Pilih kelas" opsi={kelasUntukPilihan(jenjang, selectedFase).map((k) => ({ value: k, label: `Kelas ${k}` }))} />
                     <PilihTunggal id="pr-semester" label="Semester" value={selectedSemester} onChange={setSelectedSemester} placeholder="Pilih semester" opsi={SEMESTER_OPSI.map((x) => ({ value: x, label: x }))} />
                   </div>
 
@@ -573,6 +584,12 @@ E. PEMERIKSAAN & SERAH TERIMA
                 </section>
               </div>
 
+              {!lengkap && (
+                <p className="text-xs font-bold text-red-700 bg-red-50 border-2 border-red-600 rounded-xl px-3 py-2" role="status">
+                  Lengkapi dulu agar prompt bisa disalin: {kurang.join(', ')}.
+                </p>
+              )}
+
               {/* Prompt Card Box */}
               <div className="bg-white border-2 border-black rounded-2xl overflow-hidden shadow-[4px_4px_0px_#000]">
                 <div className="p-3 bg-neutral-100 border-b border-black flex items-center justify-between gap-2">
@@ -585,7 +602,9 @@ E. PEMERIKSAAN & SERAH TERIMA
 
                   <button
                     onClick={() => handleCopy(generatedPrompt, 'prompt')}
-                    className="neo-btn px-4 py-1.5 bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-black rounded-lg flex items-center gap-1.5 shadow-[2px_2px_0px_#404040]"
+                    disabled={!lengkap}
+                    title={lengkap ? undefined : `Lengkapi dulu: ${kurang.join(', ')}`}
+                    className="neo-btn px-4 py-1.5 bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-black rounded-lg flex items-center gap-1.5 shadow-[2px_2px_0px_#404040] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {copiedType === 'prompt' ? (
                       <>

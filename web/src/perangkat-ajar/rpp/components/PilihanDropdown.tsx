@@ -5,7 +5,7 @@ const kotak = 'w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-whit
 
 interface PilihTunggalProps {
   id: string;
-  label: string;
+  label: React.ReactNode;
   value: string;
   onChange: (v: string) => void;
   /** Pasangan nilai dan label yang tampil di daftar. */
