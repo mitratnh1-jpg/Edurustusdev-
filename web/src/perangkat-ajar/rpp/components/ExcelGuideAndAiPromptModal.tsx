@@ -72,6 +72,7 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   const [cpAtp, setCpAtp] = useState<string>('');
   const [jenisSoal, setJenisSoal] = useState<JenisSoal[]>([]);
   const [jumlahSoal, setJumlahSoal] = useState<string>('');
+  const [alokasiJp, setAlokasiJp] = useState<string>('');
   const [soalGuru, setSoalGuru] = useState<string>('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
 
@@ -118,6 +119,9 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   const satuBaris = (v: string): string => v.replace(/\s*\n\s*/g, ' ').trim();
   const jenjangPrompt = jenjang ? labelJenjang(jenjang).replace(/\s/g, '') : '';
 
+  // Lama 1 JP mengikuti jenjang: SD 35, SMP 40, SMA/SMK 45 menit
+  const menitPerJp = /^SD/i.test(jenjangPrompt) ? 35 : /^SMP/i.test(jenjangPrompt) ? 40 : 45;
+
   // Bagian 1 prompt: nilai yang sudah diketahui dari identitas/pilihan diisikan, sisanya tetap [ ] untuk diisi guru
   const bagian1Rpp = `* Mata pelajaran: [${isi(selectedMapel)}]
 * Topik / materi pokok: [${isi(topikMateri)}]
@@ -125,7 +129,7 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
 * Jenjang (SD/MI, SMP/MTs, SMA/MA, SMK/MAK): [${isi(jenjangPrompt)}]
 * Konteks murid / jurusan (bila ada): [${isi(selectedJurusan)}]
 Fase • Kelas • Semester: [${faseKelasSemester}]
-Alokasi waktu: [2 JP; 1 JP = 45 menit]
+Alokasi waktu: [${alokasiJp.trim() || '2'} JP; 1 JP = ${menitPerJp} menit]
 Jumlah unit (1 unit = 1 baris ATP dan RPP): [1]
 
 Opsional (kosongkan bila tidak ada, nanti disusun otomatis):
@@ -207,7 +211,7 @@ B. ISI PER KOLOM (header → isi)
 ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
   Jangan memakai tanda | di dalam teks soal atau opsi.
 - Apersepsi dan Pemantik: 3–4 butir bernomor, satu per baris. Butir pertama diawali \"Apersepsi: ...\" (mengaitkan pengalaman atau pengetahuan awal murid dengan topik), sisanya \"Pemantik: ...\" (pertanyaan terbuka yang memancing nalar kritis, bukan pertanyaan ya/tidak). Harus selaras dengan TP dan Sintaks Pendahuluan. Isi kolom ini tampil di Kegiatan Awal RPP dan sebagai slide Apersepsi di HTML materi.
-- Materi Lampiran: susun bertahap (scaffolding: pengetahuan awal, konsep dasar, contoh, latihan terbimbing, penerapan), terstruktur, komprehensif, dan kontekstual dengan kehidupan murid; tiap butir memuat contoh atau ilustrasi. 4–6 butir bernomor, satu per baris, format \"Judul: uraian\" (konsep inti, contoh, istilah penting, langkah atau rumus bila ada). Bahasa sesuai jenjang, ringkas (maks 60 kata per butir), faktual, dan hanya bersumber dari Bagian 1 atau pengetahuan yang pasti benar; ragu = beri komentar sel \"verifikasi\". Selaras dengan Tabel Hasil Eksplorasi dan Soal Latihan. Isi kolom ini tampil di Lampiran 1 RPP dan sebagai slide Materi di HTML materi.
+- Materi Lampiran: tulis MENDALAM, bukan ringkasan. 8–10 butir bernomor, satu butir per baris (tanpa ganti baris di dalam butir), format \"Judul: uraian\", 80–150 kata per butir dalam kalimat pendek agar mudah dipecah menjadi poin slide. Urutan bertahap (scaffolding): (1) fenomena atau masalah nyata, (2) pengetahuan prasyarat, (3) konsep dan prinsip, (4) cara kerja atau hubungan sebab-akibat (MENGAPA dan BAGAIMANA), (5) contoh yang dikerjakan langkah demi langkah, (6) contoh pembanding atau bukan contoh, (7) miskonsepsi atau kesalahan umum beserta koreksinya, (8) latihan terbimbing, (9) penerapan di kehidupan atau dunia kerja sesuai jurusan, (10) rangkuman keterkaitan antarkonsep. Dilarang berhenti pada definisi dan dilarang mengulang isi antarbutir. Bahasa sesuai jenjang, faktual, hanya bersumber dari Bagian 1 atau pengetahuan yang pasti benar; ragu = beri komentar sel \"verifikasi\". Selaras dengan TP, Tabel Hasil Eksplorasi, dan Soal Latihan (setiap soal dapat dijawab dari materi). Isi kolom ini tampil di Lampiran 1 RPP dan sebagai slide Materi di HTML materi.
 - LKPD (8 kolom berawalan \"LKPD\"): lembar kerja murid siap cetak untuk Lampiran 2 RPP. Harus bisa dikerjakan di kelas dalam alokasi waktu, selaras dengan TP, Sintaks Inti, Tabel Hasil Eksplorasi, dan Materi Lampiran (jangan menyalin soal latihan). Judul bagian TIDAK perlu ditulis di dalam sel. Total maksimal sekitar 350 kata.
   LKPD Judul: judul kegiatan, maksimal 10 kata.
   LKPD Tujuan: 1–2 butir \"Murid mampu ...\".
@@ -216,7 +220,7 @@ ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
   LKPD Langkah Kerja: 3–6 langkah, kalimat perintah untuk murid.
   LKPD Tabel Pengamatan: Judul :: Kolom1 | Kolom2 :: sel | sel ; sel | sel (2–4 kolom, 3–5 baris; sel isian murid dibiarkan kosong).
   LKPD Tugas: 3–5 butir, \"pertanyaan => pedoman jawaban singkat\" (pedoman tidak dicetak).
-  LKPD Refleksi: 1–2 pertanyaan.
+  LKPD Refleksi: 3 pertanyaan terbuka yang spesifik pada materi (bukan pertanyaan umum), satu per baris: (1) menjelaskan konsep kunci dengan contoh sendiri, (2) kesulitan atau miskonsepsi yang disadari, (3) penerapan nyata dan rencana perbaikan. Selaras dengan Bentuk Refleksi. Tampil juga sebagai slide Refleksi sebelum Kirim Hasil di HTML materi.
 - Pendekatan Bahasa: nama pendekatan dari Bagian 1, dipisah titik koma, tanpa keterangan dalam tanda kurung. Bila kosong dan mapel adalah mapel bahasa, pilih 1-2 yang paling cocok; bila mapel bukan bahasa, kosongkan tanpa warna kuning. Selaraskan Sintaks Inti dan Jenis Kegiatan dengan tahapan pendekatan itu (mis. Genre-Based Approach: Building Knowledge of the Field, Modelling, Joint Construction, Independent Construction).
 - Bentuk Refleksi: satu bentuk per baris, format "Nama: cara pelaksanaan". Pakai nama dari Bagian 1 dan ganti keterangan dalam kurung dengan cara pelaksanaan yang konkret untuk materi ini. Bila Bagian 1 kosong, isi Refleksi 3-2-1 dan Kaizen.
 - Rubrik Penilaian: satu rubrik per baris untuk setiap rubrik di Bagian 1 (bila kosong, pilih satu rubrik yang paling cocok dengan Asesmen Akhir). Format wajib:
@@ -427,6 +431,12 @@ E. PEMERIKSAAN & SERAH TERIMA
                   <div>
                     <label htmlFor="pr-topik" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Materi Pelajaran / Topik Pokok</label>
                     <input id="pr-topik" type="text" value={topikMateri} onChange={(e) => setTopikMateri(e.target.value)} className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
+                  </div>
+
+                  <div>
+                    <label htmlFor="pr-alokasi" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Alokasi Waktu (JP)</label>
+                    <input id="pr-alokasi" type="number" inputMode="numeric" min={1} max={100} placeholder="2" value={alokasiJp} onChange={(e) => setAlokasiJp(e.target.value.replace(/\D/g, ''))} className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
+                    <p className="text-[11px] text-neutral-500 mt-1">{alokasiJp || '2'} JP × {menitPerJp} menit = {Number(alokasiJp || 2) * menitPerJp} menit. Kosong berarti 2 JP.</p>
                   </div>
 
                   <div>

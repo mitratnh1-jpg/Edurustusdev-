@@ -9,7 +9,7 @@ import { isSmk } from '../rpp/utils/jenjang';
 import type { PromptFormData } from '../materi/types';
 import { BLANK_FORM_DATA } from '../materi/data/presets';
 import { barisSoal } from '../materi/utils/soalLatihan';
-import { apersepsiUnit, materiUnit } from '../materi/utils/materiHtml';
+import { apersepsiUnit, materiUnit, refleksiUnit } from '../materi/utils/materiHtml';
 import { parseRefleksi, parseRubrik, pecahDaftar } from '../materi/utils/rubrikRefleksi';
 import type {
   AlurTujuanPembelajaranItem,
@@ -201,6 +201,7 @@ export function buildPrefill(
       `Apersepsi dan pemantik (dari Excel/RPP, WAJIB tampil persis apa adanya pada slide Apersepsi dan Pemantik, sebagai poin-poin singkat; penanda "| Audio: kalimat" di akhir butir = kalimat yang dibacakan suara komputer dengan tombol Dengar dan Dengar sangat lambat, tanpa menampilkan kalimatnya kecuali butir itu juga memuat teks tampilan):\n${apersepsi.map((a) => `- ${a}`).join('\n')}`,
     materiLampiran.length > 0 &&
       `Materi lampiran (dari Excel/RPP, WAJIB menjadi isi slide Materi; boleh dirapikan bahasanya tetapi tidak boleh diubah maknanya; tampilkan sebagai poin-poin singkat, bukan paragraf; penanda "| Audio: kalimat" = kalimat untuk tombol Dengar):\n${materiLampiran.map((m) => `- ${m}`).join('\n')}`,
+    `Pertanyaan refleksi (dari Excel/RPP, tampil pada slide Refleksi sebelum Kirim Hasil):\n${refleksiUnit(unit).pertanyaan.map((q) => `- ${q}`).join('\n')}`,
     soal.length > 0 &&
       `Soal latihan (dari Excel, WAJIB dimasukkan persis apa adanya sebagai latihan interaktif dengan umpan balik benar/salah; format "Soal | A. .. | B. .. | Kunci: X" = pilihan ganda, "Soal => pedoman" = uraian; penanda "| Audio: kalimat" = soal listening: kalimat itu dibacakan suara komputer (en-US kecuali ada "| Bahasa: ...") dan TIDAK ditampilkan, sediakan tombol Dengar dan Dengar sangat lambat):\n${soal.join('\n')}`,
   ]);
@@ -216,7 +217,7 @@ export function buildPrefill(
     deskripsi && `Gambaran pembelajaran yang diinginkan guru (ikuti suasana dan gaya ini): ${deskripsi}`,
     sarpras && `Sarana, prasarana, dan lingkungan sekolah yang tersedia (jangan merancang aktivitas yang butuh sarana di luar ini): ${sarpras}`,
     refleksi.length > 0 &&
-      `Bentuk refleksi pilihan guru (gunakan sebagai gaya pertanyaan refleksi atau umpan balik di akhir pembelajaran; jangan menambah bagian slide di luar struktur yang sudah ditetapkan):\n${refleksi.map((x) => `- ${x.cara ? `${x.nama}: ${x.cara}` : x.nama}`).join('\n')}`,
+      `Bentuk refleksi pilihan guru (gunakan sebagai petunjuk pada slide Refleksi sebelum Kirim Hasil; jangan menambah bagian slide di luar struktur yang sudah ditetapkan):\n${refleksi.map((x) => `- ${x.cara ? `${x.nama}: ${x.cara}` : x.nama}`).join('\n')}`,
     rubrik.length > 0 &&
       `Rubrik penilaian pilihan guru (jadikan acuan aspek umpan balik pada kuis dan latihan; aspek dan level mengikuti rubrik ini):\n${rubrik.map((x) => `- ${x.nama}${x.baris.length ? ` (aspek: ${x.baris.map((b) => b.aspek).join(', ')})` : ''}`).join('\n')}`,
   ]);

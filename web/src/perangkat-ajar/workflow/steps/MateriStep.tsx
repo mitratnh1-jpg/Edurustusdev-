@@ -382,7 +382,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </button>
             </div>
             <p className="text-[11px] text-neutral-600">
-              Isi HTML materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, dan quiz/soal ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
+              Isi HTML materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, quiz/soal, dan refleksi sebelum Kirim Hasil ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
               {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal). Isi kolom Apersepsi dan Pemantik, Materi Lampiran, dan Soal Latihan di Excel, atau sunting di Langkah 2.
             </p>
             {mutuRancangan ? (

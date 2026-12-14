@@ -10,6 +10,8 @@ import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
 import { barisSoal, parseSoalBaris } from './soalLatihan';
 import { jadikanPoin, kelompokPoin, pisahAudio, ukuranPoin, type BarisAudio, type OpsiPoin } from './poinSlide';
+import { parseLkpd } from './lkpd';
+import { parseRefleksi } from './rubrikRefleksi';
 import { adaJalurKirim, KIRIM_KOSONG, type KirimOpsi } from './kirimHasil';
 import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from './apersepsiMateri';
 import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
@@ -629,6 +631,7 @@ var L=['HASIL LATIHAN MATERI','Materi: '+CFG.t,'Nama: '+(nm||'-'),'Kelas: '+(kl|
 'Nilai: '+(sk===null?'menunggu guru':sk+'/100'),
 'Soal otomatis benar pada percobaan pertama: '+bn+' dari '+pg];
 if(ur.length){L.push('Jawaban uraian (dinilai guru):');L=L.concat(ur)}
+var F=R.querySelectorAll('.rf');if(F.length){L.push('Refleksi murid:');for(j=0;j<F.length;j++)L.push((j+1)+'. '+F[j].getAttribute('data-q').slice(0,90)+' - '+(F[j].value.trim()?F[j].value.trim().slice(0,250):'(belum diisi)'))}
 L.push('Dihitung di peramban murid.');
 return{nama:nm,kelas:kl,skor:sk,benar:bn,pg:pg,teks:L.join('\n')}}
 function tampil(){var r=laporan();
@@ -694,7 +697,37 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)ST()}
 
 /** Jumlah slide pada HTML akhir: sampul + isi + slide "Kirim Hasil" (hanya bila ada soal). */
 export const adaSoal = (slides: Slide[]): boolean => slides.some((x) => x.kind === 'soal');
-export const jumlahSlideHtml = (slides: Slide[]): number => slides.length + 1 + (adaSoal(slides) ? 1 : 0);
+export const jumlahSlideHtml = (slides: Slide[]): number => slides.length + 3; // sampul + isi + Refleksi + Kirim Hasil
+
+const REFLEKSI_BAWAAN = [
+  'Apa konsep terpenting yang kamu pahami hari ini? Jelaskan dengan bahasamu sendiri dan beri satu contoh.',
+  'Bagian mana yang masih sulit atau membingungkan? Mengapa?',
+  'Bagaimana kamu akan menerapkan materi ini, dan apa yang akan kamu perbaiki pada pertemuan berikutnya?',
+];
+
+/** Refleksi murid dari data unit: kolom "LKPD Refleksi", lalu pertanyaan jurnal RPP, lalu cadangan. "Bentuk Refleksi" jadi petunjuk. */
+export function refleksiUnit(unit: WorkflowUnit): { pertanyaan: string[]; petunjuk: string[] } {
+  const r = unit.modul.rppFormat;
+  const lkpd = parseLkpd(r?.lkpdIsi).refleksi.filter(ok);
+  const jurnal = arr(r?.refleksiGuruDanPesertaDidik?.refleksiPesertaDidik?.pertanyaanJurnal);
+  const pertanyaan = (lkpd.length ? lkpd : jurnal.length ? jurnal : REFLEKSI_BAWAAN).slice(0, 5);
+  const petunjuk = parseRefleksi(r?.bentukRefleksi)
+    .filter((x) => !/guru/i.test(x.nama))
+    .map((x) => (x.cara ? `${x.nama}: ${x.cara}` : x.nama));
+  return { pertanyaan, petunjuk };
+}
+
+function slideRefleksi(unit: WorkflowUnit): string {
+  const { pertanyaan, petunjuk } = refleksiUnit(unit);
+  return (
+    `<section class="s"><h2>&#129694; Refleksi Belajar</h2>` +
+    petunjuk.map((p) => `<div class="c cy">${esc(p)}</div>`).join('') +
+    pertanyaan
+      .map((q, i) => `<div class="c cg"><p><b>${i + 1}. ${esc(q)}</b></p><textarea class="ua rf" rows="3" maxlength="500" data-q="${esc(q)}" aria-label="${esc(q)}" placeholder="Tulis refleksimu (ikut dikirim ke guru)"></textarea></div>`)
+      .join('') +
+    `</section>`
+  );
+}
 
 /** Slide terakhir: nama terisi dari slide awal, nilai dihitung di peramban, lalu dikirim lewat WhatsApp grup/guru atau email. */
 function slideKirim(kirim: KirimOpsi): string {
@@ -755,7 +788,7 @@ export function buildMateriHtml(
     })
     .join('');
 
-  const akhir = adaSoal(daftar) ? slideKirim(kirim) : '';
+  const akhir = slideRefleksi(unit) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
   const kelasDeck = [KELAS_GAYA[opsi.gaya], opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
   const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email });

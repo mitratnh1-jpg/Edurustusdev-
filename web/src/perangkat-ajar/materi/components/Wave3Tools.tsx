@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ClipboardList, History, Gauge, Accessibility, Download, Plus, RotateCcw } from 'lucide-react';
+import { ClipboardList, History, Gauge, Accessibility, Download, Plus, RotateCcw, ExternalLink } from 'lucide-react';
 import type { PromptFormData } from '../types';
 import type { Slide } from '../utils/materiHtml';
 import { buatRencanaTindakLanjut, jobSheetAwal, periksaSlide, ringkasPerubahan, type JobSheet, type RevisionEntry } from '../utils/wave3';
@@ -37,11 +37,23 @@ export const Wave3Tools: React.FC<Props> = ({ data, slides, unitKey, jenjang, on
   };
   const jobMarkdown = `# ${job.judul}\n\n**Mapel:** ${data.mataPelajaran || '-'}  \n**Jenjang/Kelas:** ${data.jenjangKelasFase || jenjang || '-'}  \n**Alokasi:** ${job.durasiMenit} menit\n\n## Kompetensi/Tujuan\n${job.kompetensi}\n\n## Alat dan Bahan\n${job.alatBahan}\n\n## Keselamatan dan Kesehatan Kerja (K3)\n${job.k3}\n\n## Langkah Kerja\n${job.langkah}\n\n## Kriteria Keberhasilan\n${job.kriteria}\n\n## Refleksi\n${job.refleksi}\n`;
 
+  // Titipkan job sheet lewat localStorage (satu domain); Worksheet Studio membacanya saat dibuka
+  const kirimKeWorksheet = () => {
+    try {
+      localStorage.setItem('edu.ws.kirim', JSON.stringify({ ...job, mapel: data.mataPelajaran || '', kelas: data.jenjangKelasFase || jenjang || '' }));
+    } catch { alert('Job sheet tidak bisa dikirim: penyimpanan browser penuh atau diblokir.'); return; }
+    window.location.assign('/tools/worksheet-studio/');
+  };
+
   return <section className="rt-card overflow-hidden no-print" aria-label="Studio praktik dan tindak lanjut pembelajaran">
     <div className="px-4 py-3 bg-[#10213f] text-white"><h3 className="font-bold">Studio Praktik & Tindak Lanjut</h3><p className="text-xs text-blue-100">Job sheet, tindak lanjut asesmen, pemeriksaan slide, dan riwayat lokal per unit.</p></div>
     <div className="p-3 flex flex-wrap gap-2 border-b border-stone-200" role="tablist" aria-label="Fitur gelombang tiga">
       {([['job','Job Sheet',ClipboardList],['followup','Remedial & Pengayaan',Gauge],['quality','Kualitas & Aksesibilitas',Accessibility],['history','Riwayat Revisi',History]] as const).map(([id,label,Icon]) => <button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={`rt-btn rt-btn-sm ${tab===id?'rt-btn-primary':''}`}><Icon className="w-3.5 h-3.5"/>{label}</button>)}
     </div>
+    <nav className="px-3 py-2 flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50" aria-label="Aplikasi terkait">
+      <span className="text-xs font-semibold text-neutral-600 w-full sm:w-auto">Aplikasi terkait</span>
+      {([['Worksheet Studio','/tools/worksheet-studio/'],['Assessment Studio','/tools/assessment-studio/'],['Quiz Studio','/tools/quiz-studio/'],['Beranda Rutusdev Edu','/']] as const).map(([label,href]) => <a key={href} href={href} target="_blank" rel="noopener" className="rt-btn rt-btn-sm">{label}<ExternalLink className="w-3.5 h-3.5" aria-hidden="true"/></a>)}
+    </nav>
     <div className="p-4 space-y-3 text-sm">
       {tab==='job' && <>
         <p className="text-xs text-neutral-600">Template dapat digunakan lintas jenjang. Untuk SMK, lengkapi alat, APD, prosedur K3, langkah kerja, dan kriteria hasil sesuai SOP serta fasilitas sekolah.</p>
@@ -54,6 +66,7 @@ export const Wave3Tools: React.FC<Props> = ({ data, slides, unitKey, jenjang, on
         <label className="block text-xs font-semibold">Durasi (menit)<input type="number" min={5} max={1440} className="border border-stone-300 rounded-lg px-3 py-2 mt-1 w-full bg-white" value={job.durasiMenit} onChange={e=>updateJob({durasiMenit:Math.max(5,Math.min(1440,Number(e.target.value)||5))})}/></label>
         <label className="block text-xs font-semibold">Refleksi<textarea className="border border-stone-300 rounded-lg px-3 py-2 mt-1 w-full bg-white" rows={2} value={job.refleksi} onChange={e=>updateJob({refleksi:e.target.value})}/></label>
         <button type="button" className="rt-btn rt-btn-primary" onClick={()=>download('job-sheet.md',jobMarkdown,'text/markdown')}><Download className="w-4 h-4"/>Unduh Job Sheet (.md)</button>
+        <button type="button" className="rt-btn ml-2" onClick={kirimKeWorksheet}><ExternalLink className="w-4 h-4"/>Buka di Worksheet Studio</button>
       </>}
       {tab==='followup' && <>
         <p className="text-xs text-neutral-600">Masukkan persentase ketuntasan per tujuan berdasarkan rekap guru. Ini bukan integrasi nilai otomatis; rekomendasi diturunkan dari data agregat yang Anda masukkan.</p>

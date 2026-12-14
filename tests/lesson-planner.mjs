@@ -29,7 +29,7 @@ const ok = (c, m) => { console.log((c ? 'PASS' : 'FAIL') + ' ' + m); if (!c) fai
 const lama = L.generatePromptInduk(L.BLANK_FORM_DATA);
 ok(lama.includes('3b. KONTEKS DAN PERMASALAHAN NYATA') && lama.includes('3c. PETA KONSEP DAN STRUKTUR MATERI'), 'prompt memuat bagian konteks dan peta konsep');
 ok(lama.includes('Tahap 0 (peta konsep, WAJIB dan berhenti di sini)'), 'tanpa peta: AI wajib berhenti untuk persetujuan');
-ok(lama.includes('EMPAT bagian ini'), 'struktur empat bagian slide tetap');
+ok(lama.includes('LIMA bagian ini'), 'struktur lima bagian slide tetap');
 ok(lama.includes('LEARNING PROGRESSION'), 'prompt memuat jalur kompetensi');
 
 // Peta lengkap dan disetujui
