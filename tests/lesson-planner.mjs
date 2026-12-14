@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -297,5 +297,60 @@ ok(fixAkurasi.visualIntent.accuracyNotes.length === 1 && !L.inspeksiSlide([fixAk
 ok(L.inspeksiSlide([])[0].severity === 'critical', 'deck kosong dilaporkan kritis');
 const bagus = L.inspeksiSlide([{ id: 'p', judul: 'Rem', isi: 'Ringkas', role: 'concept', layout: 'split', keyMessage: 'Rem memperlambat', objectiveIds: ['t1'], conceptIds: ['k1'] }], { objectiveIds: ['t1'], conceptIds: ['k1'] });
 ok(bagus.length === 0, 'slide yang baik tidak menghasilkan temuan palsu');
+
+
+// --- Wave 7A/6D lanjutan: preset desain, CSS layout, impor JSON AI, riwayat revisi, migrasi penyimpanan ---
+{
+  const mem = new Map();
+  globalThis.window = { localStorage: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i], get length() { return mem.size } } };
+  const unitW = { key: 'uw', nomor: 1, judul: 'Rem cakram', jp: '2 JP', elemen: 'Teknik', atpItems: [], modul: { rppFormat: { materiLampiran: '1. Konsep: x', soalLatihan: 'A? | A. a | B. b | Kunci: B' } } };
+  const idW = { schoolName: 'SMK', kelas: 'XI', fase: 'F' };
+  const deckW = [{ id: 'a', judul: 'Alur', isi: 'Pedal ditekan\nTekanan diteruskan', role: 'process', layout: 'process', keyMessage: 'Tekanan meneruskan gaya' }, { id: 'b', judul: 'Lama', isi: 'Satu\nDua' }];
+  for (const p of L.PRESET_DECK) {
+    const h = L.buildMateriHtml(unitW, idW, deckW, undefined, { gaya: 'saat-ini', preset: p });
+    ok(h.includes(` ${L.KELAS_PRESET[p]}"`) || h.includes(`"${L.KELAS_PRESET[p]}"`) || h.includes(`class="${L.KELAS_PRESET[p]}`), `preset ${p}: kelas ditambahkan`);
+    ok(h.includes(`#ax.${L.KELAS_PRESET[p]}{`), `preset ${p}: CSS token disertakan`);
+  }
+  const hLama = L.buildMateriHtml(unitW, idW, [deckW[1]], undefined, { gaya: 'saat-ini' });
+  ok(!hLama.includes('#ax.pa') && !hLama.includes('data-layout') && !hLama.includes('ax-st'), 'slide lama tanpa preset/layout: HTML tidak berubah');
+  const hBad = L.buildMateriHtml(unitW, idW, deckW, undefined, { gaya: 'saat-ini', preset: 'sembarang' });
+  ok(!hBad.includes('#ax.pa{') && !hBad.includes('#ax.pe{') && !hBad.includes('#ax.pt{'), 'preset tak dikenal diabaikan');
+  ok(L.SLIDE_LAYOUTS.filter((l) => l !== 'split').every((l) => L.CSS_LAYOUT.includes(`data-layout=${l}`)), 'semua layout selain split punya CSS khusus (split sudah ada di CSS_STRUKTUR)');
+  ok(!/<script|javascript:|@import|url\(/i.test(L.CSS_LAYOUT + Object.values(L.CSS_PRESET).join('')), 'CSS layout/preset statis dan aman');
+
+  const ctxW = { objectiveIds: ['t1'], conceptIds: ['k1'] };
+  const aiW = JSON.stringify({ slides: [{ id: 'a', role: 'process', title: 'Alur baru', keyMessage: 'Pesan', objectiveIds: ['t1', 'asing'], conceptIds: ['k1'], content: [{ type: 'steps', items: ['Satu', 'Dua'] }] }, { id: 'c', role: 'concept', title: 'Konsep', content: [{ type: 'text', text: 'Isi' }] }] });
+  const pW = L.parseKeluaranSlideAI(aiW, ctxW);
+  ok(pW.ok && pW.hasil.slides.length === 2 && pW.hasil.temuan.some((t) => t.kode === 'id-tidak-dikenal'), 'impor AI: JSON valid dan ID asing dilaporkan');
+  const lamaW = [{ id: 'a', judul: 'Alur', isi: 'x', warna: 'p', gambar: 'https://a/b.png' }, { id: 'z', judul: 'Z', isi: 'z' }];
+  const snapW = JSON.stringify(lamaW);
+  const tW = L.terapkanImporSlide(lamaW, pW.hasil.slides, 'tambah');
+  ok(JSON.stringify(lamaW) === snapW, 'impor AI tidak mengubah array asal');
+  ok(tW.slides.length === 3 && tW.diperbarui === 1 && tW.baru === 1 && tW.slides[0].warna === 'p' && tW.slides[0].gambar === 'https://a/b.png' && tW.slides[1].id === 'z' && tW.slides[2].id === 'c', 'impor mode tambah: ID sama diperbarui di tempat, warna/gambar guru dipertahankan');
+  ok(tW.slides[0].isi === 'Satu\nDua' && tW.slides[0].schemaVersion === 2 && tW.slides[0].objectiveIds.join() === 't1', 'impor: isi cadangan terisi, schemaVersion 2, hanya ID tujuan valid');
+  const gW = L.terapkanImporSlide(lamaW, pW.hasil.slides, 'ganti');
+  ok(gW.slides.length === 2 && gW.slides[0].warna === 'p' && !gW.slides.some((x) => x.id === 'z'), 'impor mode ganti: urutan AI, penyesuaian lokal ber-ID sama dibawa');
+  ok(!L.parseKeluaranSlideAI('bukan json', ctxW).ok && !L.parseKeluaranSlideAI('{"a":1}', ctxW).ok, 'impor: JSON rusak atau tanpa array ditolak dengan alasan');
+  const cW = L.parseKeluaranSlideAI(L.CONTOH_JSON_SLIDE, { objectiveIds: ['<id tujuan>'], conceptIds: ['<id konsep>'] });
+  ok(cW.ok && cW.hasil.slides[0].visualIntent && cW.hasil.visual.length === 0, 'contoh JSON yang ditampilkan di UI valid');
+
+  let dW = [];
+  for (let i = 0; i < 12; i++) dW = L.tambahRevisi(dW, [{ id: 'a', judul: `J${i}`, isi: 'x' }], `r${i}`, 1000 + i);
+  ok(dW.length === L.BATAS_RIWAYAT.snapshot && dW[dW.length - 1].label === 'r11', 'riwayat: dibatasi 8 titik, tertua dibuang');
+  ok(L.tambahRevisi(dW, [{ id: 'a', judul: 'J11', isi: 'x' }], 'dup', 9999) === dW, 'riwayat: snapshot identik tidak digandakan');
+  const slW = [{ id: 'a', judul: 'J', isi: 'x' }]; const d2 = L.tambahRevisi([], slW, 'x', 1); slW[0].judul = 'diubah';
+  ok(d2[0].slides[0].judul === 'J', 'riwayat: snapshot adalah salinan, bukan referensi');
+  L.simpanRiwayat('u/1', d2);
+  ok(L.muatRiwayat('u/1').length === 1 && L.muatRiwayat('lain').length === 0, 'riwayat tersimpan terpisah per unit');
+
+  const dataW = { u1: [{ id: 'a', judul: 'A', isi: 'x' }, { id: 'b', judul: 'B', isi: 'y', role: 'concept' }, { id: 'c', judul: 'C', isi: 'z', schemaVersion: 3, role: 'concept' }] };
+  const dsW = JSON.stringify(dataW); const mW = L.migrasiSlideTersimpan(dataW);
+  ok(JSON.stringify(dataW) === dsW && mW.diubah === 1 && mW.data.u1[0] === dataW.u1[0] && mW.data.u1[1].schemaVersion === 2 && mW.data.u1[2].schemaVersion === 3, 'migrasi: slide lama tak berubah, field instruksional diberi v2, versi masa depan tak disentuh');
+  ok(L.migrasiSlideTersimpan(mW.data).diubah === 0, 'migrasi idempoten');
+  const outW = L.migrasiDenganBackup(dataW);
+  ok(outW.u1[1].schemaVersion === 2 && [...mem.keys()].some((k) => k.includes(':backup:slides:')) && mem.get('rpp-generator:slides-schema') === '2', 'migrasi dengan backup: backup ditulis sebelum penanda versi');
+  ok(L.migrasiDenganBackup(dataW) === dataW, 'migrasi dengan backup hanya berjalan sekali');
+  delete globalThis.window;
+}
 
 process.exit(fail ? 1 : 0);

@@ -18,6 +18,7 @@ import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
 import { gambarUrl, videoEmbed } from './mediaLink';
 import { loadStored, saveStored } from '../../rpp/utils/persistence';
 import { CSS_VISUAL, renderVisual, type VisualInstruction } from './visualRegistry';
+import { adalahPreset, CSS_LAYOUT, CSS_PRESET, KELAS_PRESET, type PresetDeck } from './slideStyles';
 import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
@@ -99,6 +100,8 @@ export interface DeckOpsi {
   efek?: EfekDeck;
   /** Logo tambahan (tautan). Dipakai hanya bila Identitas sekolah belum memiliki logo. */
   logo?: string;
+  /** Preset desain opsional (Academic Clean, Expressive Learning, Technical/Vocational). Hanya mengubah design token. */
+  preset?: PresetDeck;
 }
 
 export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '', efek: 'geser' };
@@ -832,7 +835,8 @@ export function buildMateriHtml(
   const adaAudio = daftar.some(slideAdaAudio);
   const adaVisual = daftar.some((x) => !!x.visualIntent && renderVisual(x.visualIntent).html !== '');
   const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
-  const kelasDeck = [KELAS_GAYA[opsi.gaya], opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
+  const preset = adalahPreset(opsi.preset) ? opsi.preset : undefined;
+  const kelasDeck = [KELAS_GAYA[opsi.gaya], preset ? KELAS_PRESET[preset] : '', opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
   const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email, s: kirim.skrip || '' });
 
   const body =
@@ -846,6 +850,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaStruktur ? CSS_STRUKTUR : ''}${adaVisual ? CSS_VISUAL : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
   );
 }

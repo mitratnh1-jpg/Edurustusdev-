@@ -5,6 +5,12 @@ import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 import { sarankanKonsep } from '../materi/utils/rancangan';
 import type { PetaKonsep } from '../materi/types';
 import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
+import { SlideBlokEditor } from './SlideBlokEditor';
+import { SlidePratinjauPanel } from './SlidePratinjauPanel';
+import { ImporSlideAIPanel } from './ImporSlideAIPanel';
+import { SlideRevisiPanel } from './SlideRevisiPanel';
+import { NAMA_PRESET, PRESET_DECK } from '../materi/utils/slideStyles';
+import { muatRiwayat, simpanRiwayat, tambahRevisi } from '../materi/utils/slideRiwayat';
 
 interface SlideEditorProps {
   slides: Slide[];
@@ -16,6 +22,10 @@ interface SlideEditorProps {
   logoIdentitas: boolean;
   /** Peta konsep unit ini. Bila ada konsep, tiap slide dapat dikaitkan ke satu konsep. */
   peta?: PetaKonsep;
+  /** HTML hasil render unit aktif (sama dengan ekspor) untuk pratinjau desktop/ponsel. */
+  htmlPratinjau?: string;
+  /** Kunci unit untuk riwayat revisi lintas sesi. */
+  kunciUnit?: string;
 }
 
 const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
@@ -39,7 +49,13 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, kunciUnit }) => {
+  const [revKey, setRevKey] = React.useState(0);
+  const simpanTitik = (label: string) => {
+    if (!kunciUnit) return;
+    simpanRiwayat(kunciUnit, tambahRevisi(muatRiwayat(kunciUnit), slides, label, Date.now()));
+    setRevKey((k) => k + 1);
+  };
   const set = (i: number, patch: Partial<Slide>) => onChange(slides.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -85,6 +101,22 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               </button>
             );
           })}
+        </div>
+        <div role="radiogroup" aria-label="Preset desain" className="space-y-1">
+          <span className="text-xs font-semibold">Preset desain (opsional, hanya mengubah warna, huruf, dan bentuk)</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" role="radio" aria-checked={!opsi.preset} onClick={() => onOpsi({ ...opsi, preset: undefined })}
+              className={`text-left p-2 border-2 border-stone-900 rounded-lg ${!opsi.preset ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'}`}>
+              <span className="block font-semibold text-xs">Tanpa preset</span><span className="block text-[11px] text-neutral-600">Hanya gaya tampilan di atas.</span>
+            </button>
+            {PRESET_DECK.map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={opsi.preset === k} onClick={() => onOpsi({ ...opsi, preset: k })}
+                className={`text-left p-2 border-2 border-stone-900 rounded-lg ${opsi.preset === k ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'}`}>
+                <span className="block font-semibold text-xs">{NAMA_PRESET[k].nama}</span><span className="block text-[11px] text-neutral-600">{NAMA_PRESET[k].ket}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-neutral-600">Preset tidak mengubah tujuan, isi, urutan pembelajaran, atau makna diagram. Warna latar/huruf manual tetap menang.</p>
         </div>
         {/* Warna manual dan efek slide */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -170,6 +202,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       )}
 
       <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />
+      <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} />
+      {htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} />}
+      {kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
 
       <p className="text-xs text-neutral-700 leading-relaxed">
         Satu baris isi = satu poin. Paragraf panjang dipecah otomatis menjadi poin-poin. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel. Tambahkan <b>| Audio: kalimat</b> di akhir baris agar muncul tombol Dengar (suara komputer, bawaan en-US; tambah <b>| Bahasa: id-ID</b> untuk bahasa Indonesia). Baris yang hanya berisi <b>Audio: kalimat</b> menjadi kartu Dengarkan dengan teks tersembunyi.
@@ -209,6 +244,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             )}
 
             <FungsiSlide slide={s} nomor={i + 2} peta={peta} onPatch={(patch) => set(i, patch)} />
+            <SlideBlokEditor slide={s} nomor={i + 2} onPatch={(patch) => set(i, patch)} />
 
             {s.kind === 'soal' && (
               <p className="text-[11px] text-neutral-600">

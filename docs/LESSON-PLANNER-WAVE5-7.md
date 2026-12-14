@@ -15,11 +15,16 @@ Patch ini aditif: properti `Slide` lama tidak diubah, semua field baru opsional,
 | UI konteks | `materi/components/ContextAlignmentPanel.tsx` | Profil konteks dan temuan alignment |
 | Prompt | `materi/utils/promptGenerator.ts` | Blok profil konteks, alignment, komposisi slide, pedagogi visual |
 | Tes | `tests/lesson-planner.mjs` | Tes baru Wave 5–7 |
+| 6D Layout & preset | `materi/utils/slideStyles.ts` | CSS khusus untuk 11 layout (split tetap di CSS_STRUKTUR) dan preset Academic Clean / Expressive Learning / Technical-Vocational (hanya design token, CSS statis) |
+| 7A Impor JSON AI | `workflow/ImporSlideAIPanel.tsx`, `materi/utils/slideImpor.ts` | Periksa dulu, tampilkan setiap perbaikan/ID asing, lalu Terapkan (tambah/perbarui atau ganti); warna, gambar, video guru dipertahankan |
+| 7A Blok & visual | `workflow/SlideBlokEditor.tsx` | Tambah/hapus/urut/ubah blok konten; editor elemen visual (label, urutan proses, relasi, catatan akurasi, alt text) |
+| 7A Pratinjau | `workflow/SlidePratinjauPanel.tsx` | Pratinjau desktop dan ponsel (iframe sandbox) memakai HTML yang sama dengan ekspor |
+| 7A Riwayat | `workflow/SlideRevisiPanel.tsx`, `materi/utils/slideRiwayat.ts` | Titik revisi lintas sesi per unit (maks. 8, dibatasi ukuran); memulihkan menyimpan keadaan sekarang lebih dulu |
+| Penyimpanan | `materi/utils/slideRiwayat.ts` (`migrasiDenganBackup`) | schemaVersion 2 hanya diberikan pada slide yang sudah memuat field instruksional; backup ditulis sebelum penanda versi; slide lama tidak berubah |
 
 ## Belum dikerjakan
-- Wave 7A: preview desktop/ponsel di editor, editor elemen diagram (label, urutan proses, alt text visual), tambah/hapus blok konten, riwayat revisi lintas sesi.
-- Impor keluaran JSON AI lewat UI (`parseKeluaranSlideAI` sudah ada dan teruji, belum ada tombolnya).
-- `buildSlides()` belum otomatis membuat slide instruksional; role/layout diisi guru atau lewat adapter.
-- Preset desain (Academic Clean / Expressive / Technical) dan layout khusus untuk semua 12 layout (baru `split` yang punya CSS dua kolom).
-- Wave 8: integrasi RPP, Worksheet Studio, Job Sheet, asesmen.
-- `schemaVersion` untuk localStorage dan migrasi massal dengan backup.
+- `buildSlides()` belum otomatis membuat slide instruksional; role/layout diisi guru, lewat adapter, atau lewat impor JSON AI (sengaja, agar alur Excel lama tidak berubah).
+- Editor data grafik (`data-chart`: titik, satuan, sumber) di UI; saat ini hanya lewat impor JSON.
+- Wave 8: integrasi RPP, Worksheet Studio, Job Sheet, asesmen (sumber tujuan/konsep bersama).
+- Tes responsif, keyboard, dan tablet pada peramban nyata belum dijalankan; pratinjau ponsel hanya mensimulasikan lebar.
+- Migrasi massal yang MENAIKKAN semua slide lama ke schemaVersion 2 sengaja tidak dilakukan (akan mengubah tampilan slide lama).

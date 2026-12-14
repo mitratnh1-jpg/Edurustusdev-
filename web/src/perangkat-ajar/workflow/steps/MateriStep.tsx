@@ -20,6 +20,7 @@ import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
 import { HtmlPreview } from '../HtmlPreview';
 import { KirimNilaiPanel } from '../KirimNilaiPanel';
 import { SlideEditor } from '../SlideEditor';
+import { migrasiDenganBackup } from '../../materi/utils/slideRiwayat';
 import { Wave3Tools } from '../../materi/components/Wave3Tools';
 import { ContextAlignmentPanel } from '../../materi/components/ContextAlignmentPanel';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../../materi/utils/appsScript';
@@ -167,7 +168,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const [slideEdit, setSlideEdit] = useState<Record<string, Slide[]>>(() => {
     try {
       const saved = loadStored<Record<string, Slide[]>>('slides');
-      if (saved) return saved;
+      if (saved) return migrasiDenganBackup(saved);
       try { const legacy = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {}; const savedLegacy = saveStored('slides', legacy); if (savedLegacy.ok) localStorage.removeItem('rt_slides_v1'); return legacy; } catch { return {}; }
     } catch {
       return {};
@@ -504,6 +505,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           opsi={deckOpsi}
           onOpsi={simpanDeckOpsi}
           logoIdentitas={/^(data:image\/|https:\/\/)/.test(ws.identity.logoSekolah || '')}
+          htmlPratinjau={slideOpen ? htmlUnit : undefined}
+          kunciUnit={activeUnit.key}
         />
       </FloatingSheet>
 
