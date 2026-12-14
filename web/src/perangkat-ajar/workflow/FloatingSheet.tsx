@@ -9,13 +9,15 @@ interface FloatingSheetProps {
   children: React.ReactNode;
   /** Bilah aksi yang menempel di bawah lembar (navigasi langkah, tombol salin, dll.). */
   footer?: React.ReactNode;
+  /** Pakai seluruh viewport untuk editor yang membutuhkan ruang kerja lebar. */
+  fullscreen?: boolean;
 }
 
 /**
  * Lembar mengambang: bottom sheet di ponsel, dialog tengah di tablet/PC.
  * Isi digulir di dalam lembar sehingga halaman utama tidak memanjang ke bawah.
  */
-export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subtitle, onClose, children, footer }) => {
+export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subtitle, onClose, children, footer, fullscreen = false }) => {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -36,7 +38,7 @@ export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subti
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="bg-[#FAF7F2] border-2 border-stone-900 w-full md:max-w-3xl h-[92dvh] md:h-auto md:max-h-[88dvh] rounded-t-2xl md:rounded-xl flex flex-col overflow-hidden neo-shadow"
+        className={`bg-[#FAF7F2] border-2 border-stone-900 w-full flex flex-col overflow-hidden neo-shadow ${fullscreen ? 'h-[100dvh] max-w-none rounded-none' : 'h-[92dvh] md:max-w-3xl md:h-auto md:max-h-[88dvh] rounded-t-2xl md:rounded-xl'}`}
       >
         <div className="flex items-start gap-3 bg-[#FEF08A] border-b-2 border-stone-900 px-4 py-3 shrink-0">
           <div className="flex-1 min-w-0">
@@ -52,7 +54,7 @@ export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subti
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-4">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-4">{children}</div>
         {footer && (
           <div className="shrink-0 border-t-2 border-stone-900 bg-white px-3 py-2.5" style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}>
             {footer}

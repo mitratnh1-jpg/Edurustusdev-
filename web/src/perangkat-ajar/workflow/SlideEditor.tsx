@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Check, Image as ImageIcon, Plus, RotateCcw, Trash2, Video } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Image as ImageIcon, Maximize2, Plus, RotateCcw, Trash2, Video } from 'lucide-react';
 import { EFEK_DECK, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type Slide } from '../materi/utils/materiHtml';
 import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 import { sarankanKonsep } from '../materi/utils/rancangan';
@@ -9,6 +9,7 @@ import { SlideBlokEditor } from './SlideBlokEditor';
 import { SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
 import { SlideRevisiPanel } from './SlideRevisiPanel';
+import { FloatingSheet } from './FloatingSheet';
 import { NAMA_PRESET, PRESET_DECK } from '../materi/utils/slideStyles';
 import { susunInstruksional } from '../materi/utils/komposisiOtomatis';
 import { muatRiwayat, simpanRiwayat, tambahRevisi } from '../materi/utils/slideRiwayat';
@@ -51,6 +52,7 @@ const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 bor
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
 export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, kunciUnit }) => {
+  const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const [revKey, setRevKey] = React.useState(0);
   const simpanTitik = (label: string) => {
     if (!kunciUnit) return;
@@ -226,9 +228,13 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         return (
           <div key={s.id} className="rt-card p-3 space-y-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
-              <input className={`${inputKelas} flex-1 min-w-0`} value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
-              <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label="Naikkan"><ArrowUp className="w-4 h-4" /></button>
+                <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
+                <input className={`${inputKelas} flex-1 min-w-0`} value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
+                <button type="button" className="rt-btn rt-btn-sm shrink-0" onClick={() => setEditingIndex(i)} title="Buka editor teks lebar">
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Edit teks lebar</span>
+                </button>
+                <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label="Naikkan"><ArrowUp className="w-4 h-4" /></button>
               <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label="Turunkan"><ArrowDown className="w-4 h-4" /></button>
               <button type="button" className={icon} onClick={() => onChange(slides.filter((_, j) => j !== i))} aria-label="Hapus slide"><Trash2 className="w-4 h-4" /></button>
             </div>
@@ -329,6 +335,29 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           </div>
         );
       })}
+
+      {editingIndex !== null && slides[editingIndex] && (
+        <FloatingSheet
+          open
+          fullscreen
+          onClose={() => setEditingIndex(null)}
+          title={`Edit teks slide ${editingIndex + 2}`}
+          subtitle="Ruang kerja lebar · perubahan tersimpan saat Anda selesai mengedit kolom"
+          footer={<div className="flex justify-end"><button type="button" className="rt-btn rt-btn-primary" onClick={() => setEditingIndex(null)}>Selesai mengedit</button></div>}
+        >
+          <div className="mx-auto w-full max-w-5xl space-y-4">
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold">Judul slide</span>
+              <input className={`${inputKelas} w-full`} value={slides[editingIndex].judul} onChange={(e) => set(editingIndex, { judul: e.target.value })} aria-label={`Judul slide ${editingIndex + 2}`} />
+            </label>
+            <SlideBlokEditor slide={slides[editingIndex]} nomor={editingIndex + 2} onPatch={(patch) => set(editingIndex, patch)} />
+            {!slides[editingIndex].content?.length && <label className="block space-y-1">
+              <span className="text-xs font-semibold">Isi slide</span>
+              <textarea className={`${inputKelas} w-full min-h-56`} style={{ fontSize: 16 }} value={slides[editingIndex].isi} onChange={(e) => set(editingIndex, { isi: e.target.value })} aria-label={`Isi slide ${editingIndex + 2}`} />
+            </label>}
+          </div>
+        </FloatingSheet>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="rt-btn rt-btn-primary" onClick={() => onChange([...slides, { id: `n${Date.now().toString(36)}`, judul: 'Slide baru', isi: '' }])}>

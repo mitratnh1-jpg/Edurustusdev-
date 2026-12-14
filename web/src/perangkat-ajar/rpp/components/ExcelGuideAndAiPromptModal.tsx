@@ -263,6 +263,9 @@ E. PEMERIKSAAN & SERAH TERIMA
               <p className="text-xs text-neutral-700">
                 Alur Resmi Penyiapan Dokumen: <strong>Lampiran CP ➔ Matriks ATP ➔ Modul RPP Deep Learning (.xlsx)</strong>
               </p>
+              <p className="text-[11px] font-bold text-neutral-800 mt-1">
+                Selesai membaca? Tutup halaman ini melalui tombol X di kanan atas.
+              </p>
             </div>
           </div>
 
@@ -821,20 +824,6 @@ E. PEMERIKSAAN & SERAH TERIMA
             </div>
           )}
 
-        </div>
-
-        {/* Modal Footer */}
-        <div className="p-3 bg-neutral-100 border-t-2 border-black flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0">
-          <div className="text-[11px] font-mono text-neutral-600 flex items-center gap-1.5">
-            <span>developed by @hndx07</span>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="neo-btn px-5 py-1.5 bg-neutral-900 text-white font-bold text-xs rounded-xl"
-          >
-            Selesai Membaca & Tutup
-          </button>
         </div>
 
       </div>

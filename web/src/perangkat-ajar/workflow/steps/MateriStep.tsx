@@ -483,6 +483,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         onClose={() => setSlideOpen(false)}
         title="Atur slide materi"
         subtitle={`Unit ${activeUnit.nomor}: ${activeUnit.judul} · ${jumlahSlideHtml(slidesAktif)} slide`}
+        fullscreen
         footer={
           <div className="flex justify-end">
             <button type="button" className="rt-btn rt-btn-primary" onClick={() => setSlideOpen(false)}>
