@@ -237,11 +237,11 @@ const sajiDialog: Penyaji = (grup, o, n, bhs) => {
 };
 
 const GERAK: Record<string, string> = {
-  melayang: 'melayang', float: 'melayang', terbang: 'melayang',
+  melayang: 'melayang', float: 'melayang', terbang: 'melayang', mengambang: 'melayang', ambang: 'melayang',
   berdenyut: 'berdenyut', denyut: 'berdenyut', pulse: 'berdenyut',
-  goyang: 'goyang', wiggle: 'goyang', bergoyang: 'goyang',
+  goyang: 'goyang', wiggle: 'goyang', bergoyang: 'goyang', ayun: 'goyang', mengayun: 'goyang', sway: 'goyang', getar: 'goyang',
   putar: 'putar', berputar: 'putar', spin: 'putar',
-  lompat: 'lompat', bounce: 'lompat', melompat: 'lompat',
+  lompat: 'lompat', bounce: 'lompat', melompat: 'lompat', loncat: 'lompat', meloncat: 'lompat', jump: 'lompat',
   gelombang: 'gelombang', wave: 'gelombang',
   tanpa: 'tanpa', diam: 'tanpa', none: 'tanpa', statis: 'tanpa',
 };
@@ -386,6 +386,23 @@ export function segmenKaya(butir: string[], judulBawaan: string): SegmenKaya[] {
   return segs;
 }
 
+const RE_SLIDE_AWAL = /^\s*(?:[-•*–—▪●]|\d{1,2}[.)])?\s*\*{0,2}\[\s*slide\s*(?::[^\]]*)?\]/i;
+const RE_PENUTUP = /^\s*(?:semoga|demikian|selamat (?:mengajar|belajar)|(?:jika|kalau) (?:anda|kamu|bapak|ibu) (?:ingin|mau|butuh|perlu)|silakan (?:beri tahu|hubungi|tanya)|beri tahu saya|let me know|hope this|i hope|feel free|would you like)/i;
+
+/**
+ * AI sering membuka dengan "Tentu, ini slidenya:" dan menutup dengan "Semoga membantu!". Bila teks memuat baris [Slide],
+ * buang semua yang ada sebelum [Slide] pertama dan sesudah pagar penutup atau kalimat penutup yang umum. Tanpa [Slide], teks tidak diubah.
+ */
+export function buangObrolanAI(teks: string): string {
+  const t = String(teks ?? '').replace(/\r\n?/g, '\n');
+  const baris = t.split('\n');
+  const awal = baris.findIndex((l) => RE_SLIDE_AWAL.test(l));
+  if (awal < 0) return t;
+  let akhir = baris.length;
+  for (let i = awal + 1; i < baris.length; i++) if (/^\s*```/.test(baris[i]) || RE_PENUTUP.test(baris[i])) { akhir = i; break; }
+  return baris.slice(awal, akhir).join('\n').trim();
+}
+
 /** Bersihkan teks hasil AI: buang pagar kode dan baris kosong, kembalikan daftar baris. */
 export function barisDariTeksAI(teks: string): string[] {
   return String(teks ?? '').replace(/\r\n?/g, '\n').split('\n')
@@ -429,7 +446,8 @@ export function untukCetak(butir: string[]): string[] {
 
 /** Kenali bentuk teks tempelan dari AI: JSON, format teks cepat (parser slideParserHtml), atau format kaya (file ini). */
 export function kenaliFormatTeks(teks: string): 'json' | 'cepat' | 'kaya' {
-  let raw = String(teks ?? '').trim();
+  let raw = buangObrolanAI(String(teks ?? '')).trim();
+  if (/"slides"\s*:/.test(raw) && /[{[]/.test(raw)) return 'json';
   const pagar = /^```(\w*)\s*\n([\s\S]*?)\n?```\s*$/.exec(raw);
   if (pagar) { if (pagar[1].toLowerCase() === 'json') return 'json'; raw = pagar[2].trim(); }
   if (/^[\[{]\s*["{\[]/.test(raw)) return 'json';
@@ -446,7 +464,7 @@ export interface DrafKaya { judul: string; isi: string }
 
 /** Teks berformat kaya -> draf slide (judul + isi baris), beserta catatan pemeriksaan untuk guru. */
 export function drafDariTeksKaya(teks: string): { draf: DrafKaya[]; temuan: string[]; jenis: Record<string, number> } {
-  const baris = barisDariTeksAI(teks);
+  const baris = barisDariTeksAI(buangObrolanAI(teks));
   const draf = segmenKaya(baris, 'Slide baru').map((s) => (s.kaya ? { judul: s.judul, isi: s.isi } : { judul: 'Slide baru', isi: s.butir.join('\n') }));
   return { draf, temuan: periksaKaya(baris), jenis: hitungJenis(baris) };
 }

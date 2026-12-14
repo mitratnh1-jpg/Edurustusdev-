@@ -328,24 +328,68 @@ export function normalisasiSlideInstruksional(raw: unknown, ctx: KonteksNormalis
   return { slides, temuan, visual };
 }
 
+/**
+ * Ambil potongan JSON dari jawaban AI yang bercampur kalimat pembuka/penutup atau pagar kode ```.
+ * Mengembalikan teks dari `{`/`[` pembuka pertama sampai pasangannya (tanda kurung di dalam string diabaikan).
+ */
+export function ekstrakJsonAI(teks: string): string {
+  const t = teks.replace(/^\uFEFF/, '').trim();
+  const pagar = /```(?:json|JSON)?\s*\n?([\s\S]*?)```/.exec(t);
+  const sumber = pagar && /[{[]/.test(pagar[1]) ? pagar[1] : t;
+  const mulai = sumber.search(/[{[]/);
+  if (mulai < 0) return sumber.trim();
+  const buka = sumber[mulai]; const tutup = buka === '{' ? '}' : ']';
+  let dalam = false; let lolos = false; let kedalaman = 0;
+  for (let i = mulai; i < sumber.length; i++) {
+    const c = sumber[i];
+    if (dalam) { if (lolos) lolos = false; else if (c === '\\') lolos = true; else if (c === '"') dalam = false; continue; }
+    if (c === '"') { dalam = true; continue; }
+    if (c === buka) kedalaman++;
+    else if (c === tutup && --kedalaman === 0) return sumber.slice(mulai, i + 1);
+  }
+  return sumber.slice(mulai).trim(); // tidak seimbang: biarkan JSON.parse melaporkan galatnya
+}
+
+/** Perbaikan ringan yang aman, hanya setelah JSON.parse pertama gagal: kutip lengkung dan koma menggantung. */
+const perbaikiJsonRingan = (t: string): string =>
+  t.replace(/[\u201C\u201D\u201E]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/,\s*([}\]])/g, '$1');
+
+/** Cari array slide: array langsung, {"slides":[...]}, bersarang sampai dua tingkat, atau satu objek slide tunggal. */
+function cariArraySlide(j: unknown, kedalaman = 0): unknown[] | null {
+  if (Array.isArray(j)) return j;
+  if (!j || typeof j !== 'object' || kedalaman > 2) return null;
+  const o = j as Record<string, unknown>;
+  for (const k of ['slides', 'slide', 'deck', 'daftarSlide']) if (Array.isArray(o[k])) return o[k] as unknown[];
+  for (const v of Object.values(o)) { const r = v && typeof v === 'object' && !Array.isArray(v) ? cariArraySlide(v, kedalaman + 1) : null; if (r) return r; }
+  if (kedalaman === 0 && Array.isArray(o.content) && typeof o.title === 'string') return [o];
+  return null;
+}
+
 /** Parse JSON dari AI tanpa melempar galat. Membuang pagar kode ``` bila ada; tidak mencoba memperbaiki struktur lain. */
 export function parseKeluaranSlideAI(teksMentah: string, ctx: KonteksNormalisasi): { ok: true; hasil: HasilNormalisasi } | { ok: false; alasan: string } {
   if (typeof teksMentah !== 'string' || !teksMentah.trim()) return { ok: false, alasan: 'Keluaran AI kosong.' };
   if (teksMentah.length > 400_000) return { ok: false, alasan: 'Keluaran AI terlalu besar (maks. 400 KB).' };
-  const bersih = teksMentah.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-  try {
-    const j = JSON.parse(bersih) as unknown;
-    const arr = Array.isArray(j) ? j : j && typeof j === 'object' && Array.isArray((j as { slides?: unknown }).slides) ? (j as { slides: unknown[] }).slides : null;
-    if (!arr) return { ok: false, alasan: 'JSON valid tetapi tidak berisi array slide (diharapkan array atau {"slides": [...]}).' };
-    return { ok: true, hasil: normalisasiSlideInstruksional(arr, ctx) };
-  } catch (e) {
-    return { ok: false, alasan: `JSON tidak valid: ${(e as Error).message.slice(0, 120)}` };
+  const bersih = ekstrakJsonAI(teksMentah);
+  let j: unknown;
+  try { j = JSON.parse(bersih); }
+  catch (e1) {
+    try { j = JSON.parse(perbaikiJsonRingan(bersih)); }
+    catch { return { ok: false, alasan: `JSON tidak valid: ${(e1 as Error).message.slice(0, 120)}. Minta AI mengulang jawabannya sebagai JSON saja.` }; }
   }
+  const arr = cariArraySlide(j);
+  if (!arr) return { ok: false, alasan: 'JSON valid tetapi tidak berisi array slide (diharapkan array atau {"slides": [...]}).' };
+  return { ok: true, hasil: normalisasiSlideInstruksional(arr, ctx) };
 }
 
 /** Blok prompt: komposisi slide berdasarkan fungsi dan pedagogi visual (tanpa HTML/CSS bebas untuk diagram). */
 export function barisSlideVisualPrompt(): string[] {
   return [
+    '*KOMPOSISI SLIDE BERDASARKAN FUNGSI BELAJAR*',
+    '- Susun slide menurut fungsi instruksional (pemantik, konteks/tujuan, konsep, penjelasan/mekanisme, proses, perbandingan, studi kasus, contoh terselesaikan, diagram komponen, latihan, refleksi, rangkuman), bukan memecah paragraf menjadi kartu seragam.',
+    '- Satu slide = satu pesan utama. Jika dua fungsi saling mengganggu, pecah menjadi dua slide. Jangan memakai tata letak yang sama terus-menerus bila fungsi slide berbeda.',
+    '*PEDAGOGI VISUAL*',
+    '- Untuk setiap slide putuskan apakah ilustrasi benar-benar menambah pemahaman. Jika tidak, tanpa ilustrasi (jangan memaksakan dekorasi).',
+    '- Jangan menulis HTML/CSS/SVG bebas untuk diagram. Jangan mengarang komponen, angka, arah aliran, atau struktur teknis yang tidak dapat dipertanggungjawabkan; untuk konteks teknis nyatakan sebagai "diagram prinsip umum" dan minta guru memverifikasi.',
     '*KOMPOSISI SLIDE FLEKSIBEL — TIDAK HARUS POIN-POIN*',
     '- Pilih bentuk konten sesuai konteks: reading untuk cerita/artikel/penjelasan naratif dalam paragraf utuh; audio vocabulary untuk pelafalan kata dan arti; audio listening untuk latihan menyimak; bullets hanya untuk daftar yang memang berupa daftar; steps untuk urutan.',
     '- Jangan mengubah paragraf, dialog, cerita, atau bacaan menjadi bullet. Gunakan {"type":"reading","heading":"...","paragraphs":["Paragraf pertama...","Paragraf kedua..."]} dan layout reading.',

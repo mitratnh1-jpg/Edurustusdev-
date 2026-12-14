@@ -488,4 +488,26 @@ ok(motionHtml.includes('<svg class="kg-ik"') && !motionHtml.includes('&#10022;')
 const fenceCepat = L.parseTeksCepatSlide('```text\n[SLIDE] A\n[BACAAN] Judul\nParagraf satu.\n```', objCtx);
 ok(fenceCepat.ok, 'teks bertag berawalan [SLIDE] tidak lagi salah dikira JSON');
 
+// Jawaban AI sungguhan: kalimat pembuka/penutup, pagar kode, kutip lengkung, koma menggantung, sinonim gerak.
+{
+  const ctxA = { objectiveIds: [], conceptIds: [] };
+  const jsonKotor = 'Tentu! Ini hasilnya:\n```json\n{“slides”:[{"id":"a","role":"concept","title":"Halo","content":[{"type":"reading","heading":"H","paragraphs":["Satu","Dua"],},]}],}\n```\nSemoga membantu';
+  const pj = L.parseKeluaranSlideAI(jsonKotor, ctxA);
+  ok(pj.ok && pj.hasil.slides.length === 1 && pj.hasil.slides[0].content[0].type === 'reading', 'JSON AI dibungkus kalimat, pagar kode, kutip lengkung dan koma menggantung tetap terbaca');
+  ok(L.parseKeluaranSlideAI('{"lesson":{"slides":[{"id":"a","role":"hook","title":"T"}]}}', ctxA).ok && !L.parseKeluaranSlideAI('Maaf, saya tidak bisa.', ctxA).ok && !L.parseKeluaranSlideAI('{rusak', ctxA).ok, 'slides bersarang diterima; teks tanpa JSON dan JSON rusak tetap ditolak');
+  const obrolan = 'Tentu, ini slidenya:\n\n[Slide] A\n[Bacaan] Isi satu\n[Kosakata] cat | kucing\n\nSemoga membantu, Bu Guru!';
+  const dk = L.drafDariTeksKaya(obrolan);
+  ok(dk.draf.length === 1 && dk.draf[0].judul === 'A' && !/Tentu|Semoga/.test(dk.draf[0].isi), 'format sederhana: kalimat pembuka dan penutup AI dibuang, bukan menjadi slide');
+  const dkPagar = L.drafDariTeksKaya('Berikut:\n```\n[Slide] B\n[Bacaan] x\n```\nSilakan dicoba.');
+  ok(dkPagar.draf.length === 1 && !/Berikut|Silakan/.test(dkPagar.draf[0].isi), 'format sederhana dalam pagar kode juga dibersihkan');
+  ok(L.drafDariTeksKaya('[Slide] C\n[Bacaan] Paragraf satu.\nParagraf lanjutan baris kedua.').draf[0].isi.includes('lanjutan'), 'baris lanjutan bacaan biasa tidak ikut terbuang');
+  const cepat = L.parseTeksCepatSlide('Tentu, ini slidenya:\n\n[SLIDE] Satu | Pesan: x\n[BACAAN] Halo dunia\n\nSemoga membantu!', ctxA);
+  ok(cepat.ok && cepat.hasil.slides.length === 1 && cepat.hasil.slides[0].title === 'Satu', 'format bertag: kalimat pembuka tidak menjadi slide');
+  const cepatJson = L.parseTeksCepatSlide('Ini:\n```json\n{"slides":[{"id":"a","role":"hook","title":"T"}]}\n```', ctxA);
+  ok(cepatJson.ok && cepatJson.hasil.slides.length === 1, 'panel impor menerima JSON yang didahului kalimat');
+  ok(L.kenaliFormatTeks('Ini:\n```json\n{"slides":[]}\n```') === 'json' && L.kenaliFormatTeks('Tentu!\n[Slide] A\n[Bacaan] x') === 'kaya', 'pengenal format melewati kalimat pembuka');
+  const gr = L.drafDariTeksKaya('[Slide] G\n[Ilustrasi] sepeda:Naik > hujan:Basah | gerak: loncat');
+  ok(gr.temuan.length === 0, 'sinonim gerak (loncat, mengambang, ayun) dikenali');
+}
+
 process.exit(fail ? 1 : 0);

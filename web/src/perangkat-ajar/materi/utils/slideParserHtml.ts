@@ -2,13 +2,14 @@
 import type { ContentBlock, KonteksNormalisasi, HasilNormalisasi, SlideRole, SlideLayout } from './slideModel';
 import { normalisasiSlideInstruksional, parseKeluaranSlideAI } from './slideModel';
 import { normalisasiVisual, type MotionScene } from './visualRegistry';
+import { buangObrolanAI } from './slideKaya';
 const meta=(s:string):Record<string,string>=>{const o:Record<string,string>={};s.split('|').forEach((x,i)=>{const m=/^\s*([\w ]+)\s*:\s*(.+)$/.exec(x.trim());if(m)o[m[1].trim().toLowerCase()]=m[2].trim();else if(i===0)o.judul=x.trim()});return o};
 export function parseTeksCepatSlide(teks:string,ctx:KonteksNormalisasi):{ok:true;hasil:HasilNormalisasi}|{ok:false;alasan:string}{
- let raw=String(teks||'').trim();if(!raw)return{ok:false,alasan:'Masukan masih kosong.'};
+ let raw=buangObrolanAI(String(teks||'')).trim();if(!raw)return{ok:false,alasan:'Masukan masih kosong.'};
  const pagar=/^```(\w*)\s*\n([\s\S]*?)\n?```\s*$/.exec(raw);if(pagar&&pagar[1].toLowerCase()!=='json'&&!/^\s*[\[{]\s*["{\[]/.test(pagar[2]))raw=pagar[2].trim();
  const teksBertag=/^\[(?:SLIDE|BACAAN|PARAGRAF|VOCAB|KOSAKATA|LISTENING|AUDIO|ILUSTRASI|MOTION|POIN|LANGKAH|CATATAN)\]/i.test(raw);if(raw.length>400000)return{ok:false,alasan:'Teks terlalu besar (maksimal 400 KB).'};
  if(/^<(?:!doctype|html|head|body|section|div|p|script|style)\b/i.test(raw))return{ok:false,alasan:'Tempel JSON slide atau teks bertag [SLIDE]/[BACAAN], bukan HTML mentah. Aplikasi akan membentuk HTML aman setelah slide diperiksa.'};
- if(!teksBertag&&(/^[\[{]/.test(raw)||/^```(?:json)?/i.test(raw)))return parseKeluaranSlideAI(raw,ctx);
+ if(!teksBertag&&(/^[\[{]/.test(raw)||/^```(?:json)?/i.test(raw)||(/"slides"\s*:/.test(raw)&&/[{[]/.test(raw))))return parseKeluaranSlideAI(raw,ctx);
  const chunks=raw.split(/(?=^\s*\[SLIDE\])/im).map(x=>x.trim()).filter(Boolean);if(!chunks.length)return{ok:false,alasan:'Gunakan [SLIDE] untuk memulai setiap slide, atau tempel JSON AI.'};
  const slides:Record<string,unknown>[]=chunks.map((chunk,i)=>{const lines=chunk.split(/\r?\n/);const h=meta(lines.shift()!.replace(/^\[SLIDE\]\s*/i,''));const content:ContentBlock[]=[];let mode='';let buf:string[]=[];let visualIntent:unknown;
  const flush=()=>{if(mode==='reading'&&buf.length)content.push({type:'reading',heading:h.bacaan,paragraphs:buf.join('\n').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean),source:h.sumber});if(mode==='bullets'&&buf.length)content.push({type:'bullets',items:buf});if(mode==='steps'&&buf.length)content.push({type:'steps',items:buf});buf=[];mode=''};
