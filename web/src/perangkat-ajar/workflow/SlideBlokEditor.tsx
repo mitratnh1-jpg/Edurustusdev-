@@ -4,6 +4,8 @@ import type { Slide } from '../materi/utils/materiHtml';
 import { BATAS_SLIDE, legacySlideToInstructionalSlide, naikkanSlide, ratakanBlok, type ContentBlock } from '../materi/utils/slideModel';
 import { normalisasiVisual, VISUAL_TYPES, type VisualInstruction, type VisualType } from '../materi/utils/visualRegistry';
 
+import { EditorGrafik } from './EditorGrafik';
+
 const inp = 'rt-input';
 const ikon = 'w-9 h-9 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
@@ -112,6 +114,11 @@ export const SlideBlokEditor: React.FC<Props> = ({ slide, nomor, onPatch }) => {
 
 const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
   const v = slide.visualIntent;
+  const [grafikBaru, setGrafikBaru] = useState(false);
+  const simpanGrafik = (visualIntent: VisualInstruction) => {
+    const dasar = naikkanSlide({ ...slide });
+    onPatch({ schemaVersion: 2, role: dasar.role, layout: dasar.layout, visualIntent });
+  };
   const set = (patch: Partial<VisualInstruction>) => {
     const dasar = naikkanSlide({ ...slide });
     onPatch({ schemaVersion: 2, role: dasar.role, layout: dasar.layout, visualIntent: normalisasiVisual({ ...(v as VisualInstruction), ...patch }).instruksi });
@@ -123,12 +130,14 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
         <p className="text-[11px] text-neutral-600">Tanpa visual. Tambahkan hanya bila diagram menjelaskan hubungan, proses, atau perbandingan (bukan dekorasi).</p>
         <select className={inp} style={{ fontSize: 16 }} aria-label={`Tambah visual slide ${nomor}`} value="" onChange={(e) => {
           const t = e.target.value as VisualType; if (!t) return;
+          if (t === 'data-chart') return setGrafikBaru(true);
           const dasar = naikkanSlide({ ...slide });
           onPatch({ schemaVersion: 2, role: dasar.role, layout: dasar.layout, visualIntent: normalisasiVisual({ type: t, purpose: slide.judul, subject: slide.judul, keyElements: [], relationships: [], labels: [], visualEmphasis: '', context: '', layout: '', altText: '' }).instruksi });
         }}>
           <option value="">Pilih jenis visual…</option>
-          {VISUAL_TYPES.filter((t) => t !== 'none' && t !== 'data-chart').map((t) => <option key={t} value={t}>{t}</option>)}
+          {VISUAL_TYPES.filter((t) => t !== 'none').map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
+        {grafikBaru && <EditorGrafik nomor={nomor} judul={slide.judul} onSimpan={simpanGrafik} />}
       </div>
     );
   }
@@ -157,7 +166,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
       <label className="block space-y-1"><span className="text-xs font-semibold">Relasi (satu baris: Elemen A -&gt; Elemen B : keterangan)</span><Isian label={`Relasi visual slide ${nomor}`} baris={3} nilai={v.relationships.join('\n')} onCommit={(x) => set({ relationships: baris(x, 12) })} /></label>
       <label className="block space-y-1"><span className="text-xs font-semibold">Label (satu baris satu label)</span><Isian label={`Label visual slide ${nomor}`} baris={2} nilai={v.labels.join('\n')} onCommit={(x) => set({ labels: baris(x, 12) })} /></label>
       <label className="block space-y-1"><span className="text-xs font-semibold">Catatan akurasi (untuk diagram teknis)</span><Isian label={`Catatan akurasi visual slide ${nomor}`} baris={2} nilai={(v.accuracyNotes ?? []).join('\n')} onCommit={(x) => set({ accuracyNotes: baris(x, 5) })} /></label>
-      {v.type === 'data-chart' && <p className="text-[11px] text-neutral-600">Data grafik (titik, satuan, sumber) diubah lewat impor JSON AI.</p>}
+      {v.type === 'data-chart' && <EditorGrafik nomor={nomor} judul={slide.judul} visual={v} onSimpan={simpanGrafik} />}
     </div>
   );
 };

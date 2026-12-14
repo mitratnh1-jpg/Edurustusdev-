@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -351,6 +351,20 @@ ok(bagus.length === 0, 'slide yang baik tidak menghasilkan temuan palsu');
   ok(outW.u1[1].schemaVersion === 2 && [...mem.keys()].some((k) => k.includes(':backup:slides:')) && mem.get('rpp-generator:slides-schema') === '2', 'migrasi dengan backup: backup ditulis sebelum penanda versi');
   ok(L.migrasiDenganBackup(dataW) === dataW, 'migrasi dengan backup hanya berjalan sekali');
   delete globalThis.window;
+}
+
+// Susun instruksional (opt-in) dan data grafik
+{
+  const asal = [
+    { id: 'a', bagian: 'materi', judul: 'Langkah mencuci tangan', isi: 'Basahi tangan\nGosok dengan sabun\nBilas' },
+    { id: 'b', kind: 'soal', bagian: 'soal', judul: 'Quiz', isi: 'x' },
+  ];
+  const h = L.susunInstruksional(asal);
+  ok(h.diubah === 1 && h.visual === 1 && h.slides[0].role === 'process' && h.slides[0].isi === asal[0].isi, 'susun instruksional menambah role/visual tanpa mengubah isi');
+  ok(h.slides[1] === asal[1] && !asal[0].role, 'slide soal dan data asal tidak diubah');
+  ok(L.susunInstruksional(h.slides).diubah === 0, 'susun instruksional idempoten');
+  const g = L.bacaDataGrafik('Senin ; 12\nSelasa ; 7,5\nrusak');
+  ok(g.data.length === 2 && g.data[1].value === 7.5 && g.salah[0] === 'rusak', 'data grafik dibaca dan baris salah dilaporkan');
 }
 
 process.exit(fail ? 1 : 0);

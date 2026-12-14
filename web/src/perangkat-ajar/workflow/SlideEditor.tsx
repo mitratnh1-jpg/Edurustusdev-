@@ -10,6 +10,7 @@ import { SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
 import { SlideRevisiPanel } from './SlideRevisiPanel';
 import { NAMA_PRESET, PRESET_DECK } from '../materi/utils/slideStyles';
+import { susunInstruksional } from '../materi/utils/komposisiOtomatis';
 import { muatRiwayat, simpanRiwayat, tambahRevisi } from '../materi/utils/slideRiwayat';
 
 interface SlideEditorProps {
@@ -55,6 +56,14 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
     if (!kunciUnit) return;
     simpanRiwayat(kunciUnit, tambahRevisi(muatRiwayat(kunciUnit), slides, label, Date.now()));
     setRevKey((k) => k + 1);
+  };
+  const [infoSusun, setInfoSusun] = React.useState('');
+  const susun = () => {
+    const h = susunInstruksional(slides);
+    if (!h.diubah) return setInfoSusun('Semua slide materi sudah punya fungsi instruksional.');
+    simpanTitik('Sebelum susun instruksional');
+    onChange(h.slides);
+    setInfoSusun(`${h.diubah} slide diberi fungsi dan layout, ${h.visual} diagram proses dibuat. Periksa hasilnya; versi sebelumnya ada di Riwayat revisi.`);
   };
   const set = (i: number, patch: Partial<Slide>) => onChange(slides.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => {
@@ -326,11 +335,15 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           <Plus className="w-4 h-4" />
           Tambah slide
         </button>
+        <button type="button" className="rt-btn" onClick={susun}>
+          Susun instruksional
+        </button>
         <button type="button" className="rt-btn" onClick={onReset}>
           <RotateCcw className="w-4 h-4" />
           Kembalikan otomatis
         </button>
       </div>
+      <p role="status" className="text-[11px] text-neutral-700">{infoSusun}</p>
     </div>
   );
 };
