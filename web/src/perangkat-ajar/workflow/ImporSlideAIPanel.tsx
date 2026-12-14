@@ -23,7 +23,7 @@ interface Props {
 
 /** Impor keluaran AI: periksa dan normalisasi dahulu; kode mentah tidak pernah dijalankan atau ditempel ke HTML. */
 export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit }) => {
-  const [buka, setBuka] = useState(true);
+  const [buka, setBuka] = useState(false); // tertutup bawaan; dibuka editor bila perlu
   const [teks, setTeks] = useState('');
   const [konteksGuru, setKonteksGuru] = useState('');
   const [promptSiap, setPromptSiap] = useState('');

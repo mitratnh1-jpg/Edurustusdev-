@@ -488,6 +488,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           onOpsi={simpanDeckOpsi}
           logoIdentitas={/^(data:image\/|https:\/\/)/.test(ws.identity.logoSekolah || '')}
           htmlPratinjau={slideOpen ? htmlUnit : undefined}
+          bangunHtmlSlide={(s) => buildMateriHtml(activeUnit, ws.identity, [s], kirim, deckOpsi, judulKonsep, true)}
           onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
           kunciUnit={activeUnit.key}

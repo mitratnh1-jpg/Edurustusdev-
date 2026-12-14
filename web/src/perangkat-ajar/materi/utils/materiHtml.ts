@@ -878,7 +878,9 @@ export function buildMateriHtml(
   kirim: KirimOpsi = KIRIM_KOSONG,
   opsi: DeckOpsi = DECK_AWAL,
   /** Peta id konsep ke judul konsep. Bila diisi, slide yang terkait konsep menampilkan label konsep kecil. */
-  konsep: Record<string, string> = {}
+  konsep: Record<string, string> = {},
+  /** True = pratinjau satu halaman: hanya slide pertama pada `slides` yang tampil (tanpa sampul, Refleksi, dan Kirim Hasil). */
+  halamanTunggal = false
 ): string {
   const daftar = slides ?? buildSlides(unit);
   const kelas = [identity.kelas && `Kelas ${identity.kelas}`, identity.fase && `Fase ${identity.fase}`].filter(Boolean).join(' · ');
@@ -890,7 +892,7 @@ export function buildMateriHtml(
   // Logo: dari Identitas sekolah; bila kosong, memakai logo tambahan di Atur slide
   const logo = /^(data:image\/|https:\/\/)/.test(identity.logoSekolah || '') ? identity.logoSekolah! : gambarUrl(opsi.logo).url || '';
   const cover =
-    `<section class="s on" style="text-align:center">${logo ? `<img src="${esc(logo)}" alt="Logo sekolah" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
+    `<section class="s${halamanTunggal ? '' : ' on'}" style="text-align:center">${logo ? `<img src="${esc(logo)}" alt="Logo sekolah" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
     `<div>${chips}</div>${identity.schoolName ? `<p><b>${esc(identity.schoolName)}</b></p>` : ''}` +
     `<div class="c cy" style="max-width:520px;margin-left:auto;margin-right:auto">` +
     `<input id="axgn" class="in" type="text" maxlength="60" autocomplete="name" aria-label="Nama lengkap" placeholder="Nama lengkap (wajib)">` +
@@ -914,6 +916,9 @@ export function buildMateriHtml(
     })
     .join('');
 
+  // Halaman tunggal: tandai slide yang diedit; skrip deck hanya memakai slide bertanda ini (sampul dan penutup tetap ada di DOM tetapi tersembunyi).
+  const isiTampil = halamanTunggal ? isi.replace('<section class="s', '<section class="s pt') : isi;
+  const tunggal = (j: string): string => (halamanTunggal ? j.replace("R.querySelectorAll('.s')", "R.querySelectorAll('.s.pt')") : j);
   const akhir = slideRefleksi(unit) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
   const adaKaya = daftar.some((x) => x.kind !== 'soal' && adaPenandaKaya(x.isi));
@@ -929,12 +934,12 @@ export function buildMateriHtml(
     `<div id="ax"${kelasDeck ? ` class="${kelasDeck}"` : ''}><div class="pr" id="axp"></div>` +
     `<span class="bl" style="width:90px;height:90px;background:var(--p);right:-20px;top:70px"></span>` +
     `<span class="bl" style="width:60px;height:60px;background:var(--t);left:-14px;bottom:110px;animation-delay:-3s"></span>` +
-    `${cover}${isi}${akhir}` +
+    `${cover}${isiTampil}${akhir}` +
     `<div class="ov" id="axo" role="alertdialog" aria-label="Layar penuh wajib"><p>Kamu keluar dari layar penuh.</p><button type="button" id="axob">Kembali ke layar penuh</button></div>` +
     `<div class="n"><button id="axb" aria-label="Sebelumnya">&#9664;</button><span id="axc">1 / 1</span><button id="axf" aria-label="Layar penuh">&#9974;</button><button id="axn" aria-label="Berikutnya">&#9654;</button></div></div>`;
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual ? CSS_IKON : ''}${adaKaya ? CSS_KAYA : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual ? CSS_IKON : ''}${adaKaya ? CSS_KAYA : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
   );
 }

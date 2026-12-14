@@ -6,7 +6,7 @@ import { sarankanKonsep } from '../materi/utils/rancangan';
 import type { PetaKonsep } from '../materi/types';
 import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 import { SlideBlokEditor } from './SlideBlokEditor';
-import { SlidePratinjauPanel } from './SlidePratinjauPanel';
+import { SlideHalamanPratinjau, SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
 import { PenyisipKaya } from './SlideKayaTools';
 import { SlideRevisiPanel } from './SlideRevisiPanel';
@@ -27,6 +27,8 @@ interface SlideEditorProps {
   peta?: PetaKonsep;
   /** HTML hasil render unit aktif (sama dengan ekspor) untuk pratinjau desktop/ponsel. */
   htmlPratinjau?: string;
+  /** Membangun HTML satu halaman untuk pratinjau di lembar edit slide (hanya slide yang diedit). */
+  bangunHtmlSlide?: (slide: Slide) => string;
   /** Aksi ekspor ditempatkan di dalam editor agar alur utama tetap sederhana. */
   onCopyBlogger?: () => void;
   onDownloadHtml?: () => void;
@@ -57,7 +59,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const [revKey, setRevKey] = React.useState(0);
   const simpanTitik = (label: string) => {
@@ -370,7 +372,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           subtitle="Ruang kerja lebar · perubahan tersimpan saat Anda selesai mengedit kolom"
           footer={<div className="flex justify-end"><button type="button" className="rt-btn rt-btn-primary" onClick={() => setEditingIndex(null)}>Selesai mengedit</button></div>}
         >
-          <div className="mx-auto w-full max-w-5xl space-y-4">
+          <div className="mx-auto w-full max-w-6xl grid gap-4 lg:grid-cols-2 items-start">
+          <div className="space-y-4 min-w-0">
             <label className="block space-y-1">
               <span className="text-xs font-semibold">Judul slide</span>
               <input className={`${inputKelas} w-full`} value={slides[editingIndex].judul} onChange={(e) => set(editingIndex, { judul: e.target.value })} aria-label={`Judul slide ${editingIndex + 2}`} />
@@ -383,6 +386,12 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               <span className="text-xs font-semibold">Isi slide</span>
               <textarea className={`${inputKelas} w-full min-h-56`} style={{ fontSize: 16 }} value={slides[editingIndex].isi} onChange={(e) => set(editingIndex, { isi: e.target.value })} aria-label={`Isi slide ${editingIndex + 2}`} />
             </label>}
+          </div>
+          {bangunHtmlSlide && (
+            <div className="order-first lg:order-none lg:sticky lg:top-0 min-w-0">
+              <SlideHalamanPratinjau html={bangunHtmlSlide(slides[editingIndex])} nomor={editingIndex + 2} />
+            </div>
+          )}
           </div>
         </FloatingSheet>
       )}
