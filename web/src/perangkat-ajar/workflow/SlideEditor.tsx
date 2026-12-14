@@ -6,6 +6,8 @@ import { sarankanKonsep } from '../materi/utils/rancangan';
 import type { PetaKonsep } from '../materi/types';
 import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 import { SlideBlokEditor } from './SlideBlokEditor';
+import { SlideRichEditor } from './SlideRichEditor';
+import { KARTU_BIRU } from './slideKartu';
 import { SlideHalamanPratinjau, SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
 import { PenyisipKaya } from './SlideKayaTools';
@@ -100,7 +102,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       {htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} />}
 
       {(onCopyBlogger || onDownloadHtml) && (
-        <section className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">
+        <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">
           <div>
             <h3 className="font-semibold text-sm text-neutral-900">Gunakan atau bagikan HTML materi</h3>
             <p className="text-[11px] text-neutral-600 leading-relaxed">
@@ -115,7 +117,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       )}
 
       {/* Gaya tampilan: berlaku untuk semua unit */}
-      <section className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
+      <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
         <h3 className="font-semibold text-sm text-neutral-900">Gaya tampilan (semua unit)</h3>
         <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {GAYA.map((g) => {
@@ -223,7 +225,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       </section>
 
       {adaKonsep && (
-        <section className="rt-card p-3 space-y-2" aria-label="Keterkaitan slide dan peta konsep">
+        <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Keterkaitan slide dan peta konsep">
           <h3 className="font-semibold text-sm text-neutral-900">Keterkaitan dengan peta konsep</h3>
           <p className="text-xs text-neutral-700">
             {belumTerkait === 0
@@ -250,7 +252,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         const g = gambarUrl(s.gambar);
         const v = videoEmbed(s.video);
         return (
-          <div key={s.id} className="rt-card p-3 space-y-2">
+          <div key={s.id} style={KARTU_BIRU} className="rt-card p-3 space-y-2">
             <div className="flex items-center gap-2">
                 <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
                 <input className={`${inputKelas} flex-1 min-w-0`} value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
@@ -283,17 +285,21 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             )}
 
             <FungsiSlide slide={s} nomor={i + 2} peta={peta} onPatch={(patch) => set(i, patch)} />
-            <SlideBlokEditor slide={s} nomor={i + 2} onPatch={(patch) => set(i, patch)} />
+            {s.rich !== undefined ? (
+              <p className="text-[11px] text-neutral-700 rounded-lg border border-stone-300 bg-white p-2">Isi slide ini memakai editor tulisan. Buka "Edit teks lebar" untuk mengubah teks, foto, dan video.</p>
+            ) : (
+              <SlideBlokEditor slide={s} nomor={i + 2} onPatch={(patch) => set(i, patch)} />
+            )}
 
             {s.kind === 'soal' && (
               <p className="text-[11px] text-neutral-600">
                 Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>. Soal listening: tambahkan <code>| Audio: kalimat yang dibacakan</code> di akhir baris.
               </p>
             )}
-            {!s.content?.length && s.kind !== 'soal' && (
+            {s.rich === undefined && !s.content?.length && s.kind !== 'soal' && (
               <PenyisipKaya nomor={i + 2} onSisip={(b) => set(i, { isi: s.isi.trim() ? `${s.isi.replace(/\s+$/, '')}\n${b.join('\n')}` : b.join('\n') })} />
             )}
-            {!s.content?.length && <textarea
+            {s.rich === undefined && !s.content?.length && <textarea
               className={inputKelas}
               style={{ fontSize: 16 }}
               rows={Math.min(8, Math.max(3, s.isi.split('\n').length + 1))}
@@ -378,11 +384,12 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               <span className="text-xs font-semibold">Judul slide</span>
               <input className={`${inputKelas} w-full`} value={slides[editingIndex].judul} onChange={(e) => set(editingIndex, { judul: e.target.value })} aria-label={`Judul slide ${editingIndex + 2}`} />
             </label>
-            <SlideBlokEditor slide={slides[editingIndex]} nomor={editingIndex + 2} onPatch={(patch) => set(editingIndex, patch)} />
-            {!slides[editingIndex].content?.length && slides[editingIndex].kind !== 'soal' && (
+            {slides[editingIndex].kind !== 'soal' && <SlideRichEditor slide={slides[editingIndex]} nomor={editingIndex + 2} onPatch={(patch) => set(editingIndex, patch)} />}
+            {slides[editingIndex].rich === undefined && <SlideBlokEditor slide={slides[editingIndex]} nomor={editingIndex + 2} onPatch={(patch) => set(editingIndex, patch)} />}
+            {slides[editingIndex].rich === undefined && !slides[editingIndex].content?.length && slides[editingIndex].kind !== 'soal' && (
               <PenyisipKaya nomor={editingIndex + 2} onSisip={(b) => set(editingIndex, { isi: slides[editingIndex].isi.trim() ? `${slides[editingIndex].isi.replace(/\s+$/, '')}\n${b.join('\n')}` : b.join('\n') })} />
             )}
-            {!slides[editingIndex].content?.length && <label className="block space-y-1">
+            {slides[editingIndex].rich === undefined && !slides[editingIndex].content?.length && <label className="block space-y-1">
               <span className="text-xs font-semibold">Isi slide</span>
               <textarea className={`${inputKelas} w-full min-h-56`} style={{ fontSize: 16 }} value={slides[editingIndex].isi} onChange={(e) => set(editingIndex, { isi: e.target.value })} aria-label={`Isi slide ${editingIndex + 2}`} />
             </label>}

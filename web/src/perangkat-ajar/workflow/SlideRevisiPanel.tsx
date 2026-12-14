@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { KARTU_BIRU } from './slideKartu';
 import type { Slide } from '../materi/utils/materiHtml';
 import { muatRiwayat, simpanRiwayat, tambahRevisi, type Revisi } from '../materi/utils/slideRiwayat';
 
@@ -17,7 +18,7 @@ export const SlideRevisiPanel: React.FC<Props> = ({ kunciUnit, slides, onPulihka
     setPesan(ok ? 'Titik revisi disimpan.' : 'Penyimpanan peramban penuh atau diblokir; titik revisi tidak tersimpan.');
   };
   return (
-    <section className="rt-card p-3 space-y-2" aria-label="Riwayat revisi">
+    <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Riwayat revisi">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold text-sm text-neutral-900">Riwayat revisi</h3>
         <button type="button" className="rt-btn rt-btn-sm" aria-expanded={buka} onClick={() => setBuka(!buka)}>{buka ? 'Tutup' : 'Buka'}</button>

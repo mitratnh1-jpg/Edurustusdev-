@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { KARTU_BIRU } from './slideKartu';
 import type { PetaKonsep } from '../materi/types';
 import type { Slide } from '../materi/utils/materiHtml';
 import { inspeksiSlide, ringkasInspeksi, terapkanAutoFix, urutkanInspeksi, type QualityFinding } from '../materi/utils/qualityInspector';
@@ -36,7 +37,7 @@ export const SlideInspectorPanel: React.FC<PanelProps> = ({ slides, onChange, pe
     onChange(last);
   };
   return (
-    <section className="rt-card p-3 space-y-2" aria-label="Pemeriksa kualitas slide">
+    <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Pemeriksa kualitas slide">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold text-sm text-neutral-900">Pemeriksa kualitas slide</h3>
         <button type="button" className="rt-btn rt-btn-sm" aria-expanded={buka} onClick={() => setBuka(!buka)}>{buka ? 'Sembunyikan' : 'Tampilkan'}</button>

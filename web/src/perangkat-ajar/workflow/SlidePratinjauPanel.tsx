@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { KARTU_BIRU } from './slideKartu';
 import { Monitor, Smartphone } from 'lucide-react';
 
 /** Pratinjau HTML hasil render yang sama dengan ekspor: tampilan desktop (lebar) dan ponsel (±375 px). Iframe disandbox tanpa akses origin. */
@@ -11,7 +12,7 @@ export const SlidePratinjauPanel: React.FC<{ html: string }> = ({ html }) => {
   const terbaru = useRef(html);
   terbaru.current = html;
   return (
-    <section className="rt-card p-3 space-y-2" aria-label="Pratinjau slide">
+    <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Pratinjau slide">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold text-sm text-neutral-900">Pratinjau desktop dan ponsel</h3>
         <button type="button" className="rt-btn rt-btn-sm" aria-expanded={buka} onClick={() => setBuka(!buka)}>{buka ? 'Tutup' : 'Buka'}</button>
@@ -58,7 +59,7 @@ export const SlideHalamanPratinjau: React.FC<{ html: string; nomor: number }> = 
   const terbaru = useRef(tampil.html);
   terbaru.current = tampil.html;
   return (
-    <section className="rt-card p-3 space-y-2" aria-label={`Pratinjau halaman slide ${nomor}`}>
+    <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label={`Pratinjau halaman slide ${nomor}`}>
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h3 className="font-semibold text-sm text-neutral-900">Pratinjau halaman {nomor}</h3>
         <div role="radiogroup" aria-label="Ukuran pratinjau" className="flex gap-2">

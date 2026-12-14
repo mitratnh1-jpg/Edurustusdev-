@@ -16,6 +16,7 @@ import { adaJalurKirim, KIRIM_KOSONG, type KirimOpsi } from './kirimHasil';
 import { apersepsiDariKegiatanAwal, parseApersepsi, parseMateriLampiran } from './apersepsiMateri';
 import { getLangkahKegiatanAwal } from '../../rpp/utils/kegiatanAwal';
 import { gambarUrl, videoEmbed } from './mediaLink';
+import { adaRich, CSS_RICH, renderMediaPosisi, renderRich, type SlideMedia } from './slideRich';
 import { loadStored, saveStored } from '../../rpp/utils/persistence';
 import { CSS_VISUAL, renderVisual, visualMenggantikanIsi, type VisualInstruction } from './visualRegistry';
 import { adalahPreset, CSS_LAYOUT, CSS_PRESET, KELAS_PRESET, type PresetDeck } from './slideStyles';
@@ -45,6 +46,10 @@ export interface Slide {
   gambarAlt?: string;
   /** Tautan video (YouTube, Google Drive, Vimeo, atau tautan biasa). */
   video?: string;
+  /** Teks kaya (tebal, miring, garis bawah, poin, rata teks) dari editor tulisan; HTML tersaring. Bila terisi, menggantikan isi/blok saat dirender. */
+  rich?: string;
+  /** Foto dan video bertautan dengan rata dan bingkai pilihan guru. */
+  media?: SlideMedia[];
   /** Id konsep pada peta konsep yang diwakili slide ini. Kosong pada data lama atau slide yang belum dikaitkan. */
   conceptId?: string;
   /** Banyak konsep dapat dijelaskan dalam satu slide; conceptId dipertahankan untuk data lama. */
@@ -248,7 +253,7 @@ export function slideTersimpanValid(list?: Slide[]): Slide[] | undefined {
   // Migrasi tampilan materi lama: slide materi tersimpan tanpa blok terstruktur menjadi bacaan paragraf.
   // Slide tujuan, apersepsi, soal, dan slide yang sudah disunting dengan blok eksplisit tidak disentuh.
   return list.map((s) => {
-    if (s.bagian !== 'materi' || s.content?.length || !ok(s.isi) || adaPenandaKaya(s.isi)) return s;
+    if (s.bagian !== 'materi' || s.content?.length || adaRich(s) || !ok(s.isi) || adaPenandaKaya(s.isi)) return s;
     const paragraphs = s.isi.split(/\n{2,}|\r?\n/).map((x) => x.trim()).filter(Boolean);
     if (!paragraphs.length) return s;
     return { ...s, schemaVersion: 2 as const, role: 'explanation' as const, layout: 'reading' as const, keyMessage: s.keyMessage || 'Bacalah dan pahami uraian materi berikut.', content: [{ type: 'reading' as const, heading: s.judul || 'Bacaan Materi', paragraphs }] };
@@ -406,7 +411,7 @@ const slideTabel = (s: Slide): boolean => {
 
 /** Kenali bacaan lama/prosa yang belum memakai blok `reading`; daftar pendek tetap menjadi poin. */
 const slideBacaan = (s: Slide): boolean => {
-  if (s.kind === 'soal' || s.content?.length || slideTabel(s) || adaPenandaKaya(s.isi)) return false;
+  if (s.kind === 'soal' || s.content?.length || adaRich(s) || slideTabel(s) || adaPenandaKaya(s.isi)) return false;
   if (s.layout === 'reading') return true;
   const isi = String(s.isi || '').trim();
   if (!isi) return false;
@@ -418,7 +423,7 @@ const slideBacaan = (s: Slide): boolean => {
 };
 
 /** Slide kartu poin (bukan soal dan bukan tabel): isi dirender sebagai poin-poin besar dan diratakan vertikal. */
-const slidePoin = (s: Slide): boolean => s.kind !== 'soal' && !adaPenandaKaya(s.isi) && !slideTabel(s) && !slideBacaan(s) && !s.content?.some((b) => b.type === 'reading' || b.type === 'text');
+const slidePoin = (s: Slide): boolean => s.kind !== 'soal' && !adaRich(s) && !adaPenandaKaya(s.isi) && !slideTabel(s) && !slideBacaan(s) && !s.content?.some((b) => b.type === 'reading' || b.type === 'text');
 
 /** Baris panjang (mis. paragraf dari slide tersimpan lama) dipecah otomatis menjadi poin saat dirender. */
 const AMBANG_PANJANG = 170;
@@ -481,6 +486,7 @@ function isiBlokTerstruktur(s: Slide): string {
 
 function isiSlide(s: Slide): string {
   if (s.kind === 'soal') return isiSoal(s);
+  if (adaRich(s)) return renderRich(s.rich, kelasWarna(s, 0));
   // Slide kaya: bacaan, kosakata, listening, dialog, ilustrasi bergerak. Baris tanpa penanda memakai tampilan bawaan.
   if (adaPenandaKaya(s.isi)) {
     return renderKaya(s.isi, {
@@ -930,7 +936,7 @@ export function buildMateriHtml(
       // Diagram proses yang memuat persis semua butir menggantikan kartu, agar tidak tampil dua kali.
       const kembar = !!vis && visualMenggantikanIsi(s.isi, s.visualIntent);
       const badan = kembar ? '' : isiSlide(s);
-      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${vis}${badan}</section>`;
+      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${renderMediaPosisi(s.media, 'atas')}${vis}${badan}${renderMediaPosisi(s.media, 'bawah')}</section>`;
     })
     .join('');
 
@@ -941,6 +947,7 @@ export function buildMateriHtml(
   const adaAudio = daftar.some(slideAdaAudio);
   const adaKaya = daftar.some((x) => x.kind !== 'soal' && adaPenandaKaya(x.isi));
   const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading' || b.type === 'text'));
+  const adaRichCss = daftar.some((x) => adaRich(x) || !!x.media?.length);
   const adaVisual = daftar.some((x) => !!x.visualIntent && renderVisual(x.visualIntent).html !== '');
   const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
   const preset = adalahPreset(opsi.preset) ? opsi.preset : undefined;
@@ -958,6 +965,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual ? CSS_IKON : ''}${adaKaya ? CSS_KAYA : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual ? CSS_IKON : ''}${adaKaya ? CSS_KAYA : ''}${adaRichCss ? CSS_RICH : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
   );
 }
