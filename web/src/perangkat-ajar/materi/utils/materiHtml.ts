@@ -366,6 +366,7 @@ const BAR_KECEPATAN =
 
 /** Slide ini memuat audio (soal listening atau kartu dengan penanda Audio:)? */
 export const slideAdaAudio = (s: Slide): boolean =>
+  !!s.content?.some((b) => b.type === 'audio') ||
   baris(s.isi).some((l) => (s.kind === 'soal' ? !!parseSoalBaris(l).audio : !!pisahAudio(l).audio));
 
 /** Slide berupa tabel ("kolom A | kolom B" di semua baris, tanpa audio). */
@@ -397,8 +398,22 @@ function isiPoin(s: Slide): string {
   return `<ul class="bp u${u}">${li}</ul>`;
 }
 
+function isiBlokTerstruktur(s: Slide): string {
+  const blok = s.content || [];
+  if (!blok.length) return isiPoin(s);
+  return blok.map((b, i) => {
+    if (b.type === 'text') return `<article class="c paragraf"><p>${esc(b.text).replace(/\n/g, '<br>')}</p></article>`;
+    if (b.type === 'audio') return `<article class="c audio-card"><b>${esc(b.label || (b.kind === 'vocabulary' ? 'Vocabulary' : 'Listening'))}</b>${tombolAudio(b.text, b.language)}</article>`;
+    if (b.type === 'bullets' || b.type === 'steps') return `<article class="c"><${b.type === 'steps' ? 'ol' : 'ul'}>${b.items.map((x) => `<li>${esc(x)}</li>`).join('')}</${b.type === 'steps' ? 'ol' : 'ul'}></article>`;
+    if (b.type === 'term') return `<article class="c term-card"><b>${esc(b.term)}</b><p>${esc(b.definition)}</p></article>`;
+    if (b.type === 'question') return `<article class="c"><b>${esc(b.prompt)}</b>${b.options?.length ? `<ul>${b.options.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</article>`;
+    return `<article class="c"><b>${b.tone === 'warning' ? 'Perhatian' : b.tone === 'safety' ? 'Keselamatan' : 'Catatan'}</b><p>${esc(b.text)}</p></article>`;
+  }).join('');
+}
+
 function isiSlide(s: Slide): string {
   if (s.kind === 'soal') return isiSoal(s);
+  if (s.content?.length) return isiBlokTerstruktur(s);
   if (slideTabel(s)) {
     const rows = baris(s.isi).map((l, i) => {
       const [a, ...b] = l.split(' | ');
@@ -435,6 +450,7 @@ body{margin:0;background:#fcfbfa}
 #ax th,#ax td{border:2px solid var(--k);padding:6px 8px;text-align:left;vertical-align:top}
 #ax th{background:var(--y)}
 #ax .o,#ax .mo{display:block;width:100%;text-align:left;background:#fff}#ax .mo[aria-pressed=true]{background:var(--y)}#ax .jd{display:block;margin:8px 0;font-weight:800}#ax .jd select{margin:4px 0 0}#ax .ov{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#fff1d0;font-weight:800}#ax .ov.show{display:flex}#ax .o.ok{background:var(--g)}#ax .o.no{background:#ff6b6b;animation:axs .3s}@keyframes axs{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#ax .f{display:block;font-weight:800;margin:2px 0 0 4px}#ax .ans{display:none;margin:8px 0 0}#ax .ans.show{display:block}
+#ax .paragraf{display:block;text-align:left;line-height:1.75;font-size:clamp(16px,2vw,21px);padding:clamp(16px,3vw,28px);max-width:78ch;margin:12px auto}#ax .paragraf p{margin:0}#ax .audio-card{display:block;text-align:left;padding:18px}#ax .audio-card .al{margin-top:12px}#ax .term-card{display:block;text-align:left;padding:18px}#ax .term-card p{margin:.5em 0 0}
 #ax .ua,#ax .in{display:block;width:100%;font:inherit;font-size:.9em;color:var(--k);background:#fff;border:3px solid var(--k);border-radius:14px;padding:8px 12px;margin:8px 0}#ax .ua{resize:vertical;min-height:64px}
 #ax .bt{display:inline-block;font-weight:800;color:var(--k);background:var(--p);border:3px solid var(--k);border-radius:999px;padding:8px 16px;margin:4px 4px 4px 0;box-shadow:3px 3px 0 var(--k);cursor:pointer;text-decoration:none;text-align:center}#ax .bt.w{background:var(--g)}#ax .bt:active{transform:translate(3px,3px);box-shadow:none}#ax .sc{font:900 2.4rem/1.1 Georgia,serif;margin:6px 0}#ax .ms{font-weight:800;min-height:1.4em;margin:6px 0 0}#ax .rp{white-space:pre-wrap;font-size:.8em;background:#fff;border:2px dashed var(--k);border-radius:12px;padding:8px 10px;margin:8px 0;max-height:9em;overflow:auto}
 #ax button{font:inherit;font-weight:800;color:var(--k);background:var(--p);border:3px solid var(--k);border-radius:999px;padding:8px 16px;margin:4px 4px 4px 0;box-shadow:3px 3px 0 var(--k);cursor:pointer;transition:transform .1s}

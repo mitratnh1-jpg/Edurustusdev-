@@ -16,12 +16,18 @@ interface Props {
 export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan }) => {
   const [buka, setBuka] = useState(false);
   const [teks, setTeks] = useState('');
+  const [konteksGuru, setKonteksGuru] = useState('');
   const [mode, setMode] = useState<ModeImpor>('tambah');
   const [diperiksa, setDiperiksa] = useState<ReturnType<typeof parseKeluaranSlideAI> | null>(null);
   const [pesan, setPesan] = useState('');
   const ctx = useMemo(() => ({ objectiveIds: peta?.tujuan.map((t) => t.id) ?? [], conceptIds: peta?.konsep.map((k) => k.id) ?? [] }), [peta]);
 
   const periksa = () => { setPesan(''); setDiperiksa(parseKeluaranSlideAI(teks, ctx)); };
+  const salinPrompt = async () => {
+    const prompt = `Buat rancangan slide pembelajaran untuk guru berdasarkan konteks berikut. Hasilkan HANYA JSON valid dengan format {\"slides\":[...]}. Setiap slide memiliki id, role, title, content. Gunakan content type text untuk bacaan paragraf utuh yang runtut (jangan ubah semua menjadi bullet), bullets/steps seperlunya, term untuk vocabulary (term dan definition), audio untuk vocabulary atau listening (label, text, kind: vocabulary|listening, language: en-US/id-ID), question untuk latihan, callout untuk catatan. Gunakan visualIntent terstruktur bila ilustrasi membantu: type (process/anatomy/comparison/cause-effect/timeline/concept-map/worked-example/case-study/context-scene), purpose, subject, keyElements, relationships, labels, visualEmphasis, context, layout, altText. Jangan kirim HTML, CSS, JavaScript, URL gambar, atau SVG mentah. Ilustrasi akan dibuat aman oleh renderer HTML. Buat judul jelas, paragraf ramah siswa, dan variasi bentuk slide.\nKONTEKS GURU:\n${konteksGuru.trim()}\nKonteks tujuan/konsep yang tersedia: ${JSON.stringify(ctx)}`;
+    try { await navigator.clipboard.writeText(prompt); setPesan('Prompt siap. Tempelkan ke AI pilihan Anda, lalu tempel JSON hasilnya di kolom bawah.'); }
+    catch { setTeks(prompt); setPesan('Prompt dimasukkan ke kolom keluaran. Salin seluruh teks prompt, lalu gunakan pada AI.'); }
+  };
   const terapkan = () => {
     if (!diperiksa?.ok) return;
     const jumlah = diperiksa.hasil.slides.length;
@@ -42,9 +48,11 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
       </div>
       {buka && (
         <div className="space-y-2">
-          <p className="text-xs text-neutral-700">Tempel keluaran JSON dari AI. Data diperiksa dulu; tidak ada yang berubah sebelum Anda menekan Terapkan. HTML/CSS/skrip dari AI tidak pernah dijalankan.</p>
+          <p className="text-xs text-neutral-700">Mulai dari konteks mengajar. AI akan diminta menyusun paragraf, vocabulary, listening, latihan, dan arahan ilustrasi. Parser memeriksa hasil sebelum masuk ke HTML; kode mentah dari AI tidak dijalankan.</p>
+          <label className="block space-y-1"><span className="text-xs font-semibold">Konteks dari guru</span><textarea className="rt-input" style={{ fontSize: 16 }} rows={4} value={konteksGuru} onChange={(e) => setKonteksGuru(e.target.value)} placeholder="Contoh: Bahasa Inggris kelas VII, topik introducing yourself. Siswa pemula, gunakan contoh percakapan sederhana, 5 vocabulary, latihan listening pendek, dan ilustrasi dua siswa berkenalan." /></label>
+          <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" disabled={!konteksGuru.trim()} onClick={salinPrompt}>Buat prompt dari konteks guru</button>
           <details className="text-xs"><summary className="cursor-pointer font-semibold">Contoh bentuk JSON</summary><pre className="whitespace-pre-wrap break-words bg-stone-100 p-2 rounded text-[11px] max-h-60 overflow-auto">{CONTOH_JSON_SLIDE}</pre></details>
-          <textarea className="rt-input" style={{ fontSize: 16 }} rows={6} value={teks} onChange={(e) => { setTeks(e.target.value); setDiperiksa(null); }} aria-label="Keluaran JSON dari AI" placeholder='[{"id":"s1","role":"concept", ...}] atau {"slides":[...]}' />
+          <textarea className="rt-input" style={{ fontSize: 16 }} rows={6} value={teks} onChange={(e) => { setTeks(e.target.value); setDiperiksa(null); }} aria-label="Keluaran JSON dari AI" placeholder='Tempel JSON hasil AI di sini: {"slides":[...]}' />
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" disabled={!teks.trim()} onClick={periksa}>Periksa</button>
             <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-impor" checked={mode === 'tambah'} onChange={() => setMode('tambah')} /> Tambahkan / perbarui slide ber-ID sama</label>

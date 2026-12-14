@@ -217,7 +217,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       {kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
 
       <p className="text-xs text-neutral-700 leading-relaxed">
-        Satu baris isi = satu poin. Paragraf panjang dipecah otomatis menjadi poin-poin. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel. Tambahkan <b>| Audio: kalimat</b> di akhir baris agar muncul tombol Dengar (suara komputer, bawaan en-US; tambah <b>| Bahasa: id-ID</b> untuk bahasa Indonesia). Baris yang hanya berisi <b>Audio: kalimat</b> menjadi kartu Dengarkan dengan teks tersembunyi.
+        Isi slide dapat berupa paragraf bacaan, poin, tabel, vocabulary, atau listening. Gunakan Blok konten untuk mengatur paragraf dan audio secara terpisah. Awali dengan <b>Judul: </b> agar judul tebal. Baris berformat <b>kolom A | kolom B</b> menjadi tabel. Tambahkan <b>| Audio: kalimat</b> di akhir baris agar muncul tombol Dengar (suara komputer, bawaan en-US; tambah <b>| Bahasa: id-ID</b> untuk bahasa Indonesia). Baris yang hanya berisi <b>Audio: kalimat</b> menjadi kartu Dengarkan dengan teks tersembunyi.
         Slide sampul dibuat otomatis dari judul unit.
       </p>
 

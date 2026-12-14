@@ -44,6 +44,7 @@ export const NAMA_LAYOUT: Record<SlideLayout, string> = {
 
 export type ContentBlock =
   | { type: 'text'; text: string }
+  | { type: 'audio'; label: string; text: string; language?: string; kind?: 'vocabulary' | 'listening' }
   | { type: 'bullets'; items: string[] }
   | { type: 'term'; term: string; definition: string }
   | { type: 'steps'; items: string[] }
@@ -171,6 +172,7 @@ export function ratakanBlok(content: ContentBlock[]): string {
   for (const b of content) {
     switch (b.type) {
       case 'text': out.push(b.text); break;
+      case 'audio': out.push(`${b.label}: ${b.text}`); break;
       case 'bullets': case 'steps': out.push(...b.items); break;
       case 'term': out.push(`${b.term}: ${b.definition}`); break;
       case 'question': out.push([b.prompt, ...(b.options || []).map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`)].join(' | ')); break;
@@ -243,6 +245,7 @@ function normalisasiBlok(raw: unknown): ContentBlock | null {
   const b = raw as Record<string, unknown>;
   switch (b.type) {
     case 'text': { const t = str(b.text, BATAS_SLIDE.teks); return t ? { type: 'text', text: t } : null; }
+    case 'audio': { const text = str(b.text, BATAS_SLIDE.teks); if (!text) return null; const kind = b.kind === 'vocabulary' ? 'vocabulary' : 'listening'; return { type: 'audio', label: str(b.label, 80) || (kind === 'vocabulary' ? 'Vocabulary' : 'Listening'), text, kind, ...(str(b.language, 20) ? { language: str(b.language, 20) } : {}) }; }
     case 'bullets': { const items = strList(b.items, BATAS_SLIDE.item, BATAS_SLIDE.teks); return items.length ? { type: 'bullets', items } : null; }
     case 'steps': { const items = strList(b.items, BATAS_SLIDE.item, BATAS_SLIDE.teks); return items.length ? { type: 'steps', items } : null; }
     case 'term': { const term = str(b.term, 80); const definition = str(b.definition, BATAS_SLIDE.teks); return term && definition ? { type: 'term', term, definition } : null; }

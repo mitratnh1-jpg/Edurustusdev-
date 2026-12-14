@@ -19,11 +19,12 @@ const Isian: React.FC<{ nilai: string; onCommit: (v: string) => void; baris?: nu
 
 const baris = (v: string, maks = 40): string[] => v.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, maks);
 
-export const NAMA_BLOK: Record<ContentBlock['type'], string> = { text: 'Teks', bullets: 'Poin', steps: 'Langkah bernomor', term: 'Istilah', question: 'Pertanyaan', callout: 'Catatan / K3' };
+export const NAMA_BLOK: Record<ContentBlock['type'], string> = { text: 'Paragraf', audio: 'Audio vocabulary/listening', bullets: 'Poin', steps: 'Langkah bernomor', term: 'Istilah', question: 'Pertanyaan', callout: 'Catatan / K3' };
 
 const blokBaru = (t: ContentBlock['type']): ContentBlock => {
   switch (t) {
     case 'text': return { type: 'text', text: '' };
+    case 'audio': return { type: 'audio', label: 'Vocabulary / Listening', text: '', kind: 'vocabulary', language: 'en-US' };
     case 'bullets': return { type: 'bullets', items: [''] };
     case 'steps': return { type: 'steps', items: [''] };
     case 'term': return { type: 'term', term: '', definition: '' };
@@ -36,6 +37,7 @@ const blokBaru = (t: ContentBlock['type']): ContentBlock => {
 const adaIsi = (b: ContentBlock): boolean => {
   switch (b.type) {
     case 'text': case 'callout': return !!b.text.trim();
+    case 'audio': return !!b.text.trim();
     case 'bullets': case 'steps': return b.items.some((x) => x.trim());
     case 'term': return !!(b.term.trim() && b.definition.trim());
     case 'question': return !!b.prompt.trim();
@@ -77,6 +79,12 @@ export const SlideBlokEditor: React.FC<Props> = ({ slide, nomor, onPatch }) => {
                   <button type="button" className={ikon} aria-label={`Turunkan blok ${i + 1}`} disabled={i === blok.length - 1} onClick={() => pindah(i, 1)}><ArrowDown className="w-4 h-4" /></button>
                   <button type="button" className={ikon} aria-label={`Hapus blok ${i + 1}`} onClick={() => simpanBlok(blok.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4" /></button>
                 </div>
+                {b.type === 'audio' && (<>
+                  <Isian label={`Label audio blok ${i + 1}`} nilai={b.label} onCommit={(v) => ubah(i, { ...b, label: v.slice(0, 80) })} placeholder="Vocabulary / Listening" />
+                  <select className={inp} style={{ fontSize: 16 }} aria-label={`Jenis audio blok ${i + 1}`} value={b.kind || 'listening'} onChange={(e) => ubah(i, { ...b, kind: e.target.value as 'vocabulary' | 'listening' })}><option value="vocabulary">Vocabulary</option><option value="listening">Listening</option></select>
+                  <Isian label={`Teks yang dibacakan blok ${i + 1}`} baris={3} nilai={b.text} onCommit={(v) => ubah(i, { ...b, text: v.slice(0, BATAS_SLIDE.teks) })} placeholder="Ketik kata atau kalimat yang akan dibacakan" />
+                  <input className={inp} style={{ fontSize: 16 }} aria-label={`Bahasa audio blok ${i + 1}`} value={b.language || 'en-US'} onChange={(e) => ubah(i, { ...b, language: e.target.value.slice(0, 20) })} placeholder="en-US / id-ID" />
+                </>)}
                 {(b.type === 'text') && <Isian label={`Teks blok ${i + 1} slide ${nomor}`} baris={3} nilai={b.text} onCommit={(v) => ubah(i, { type: 'text', text: v.slice(0, BATAS_SLIDE.teks) })} />}
                 {(b.type === 'bullets' || b.type === 'steps') && <Isian label={`Butir blok ${i + 1} slide ${nomor} (satu baris satu butir)`} baris={4} nilai={b.items.join('\n')} onCommit={(v) => ubah(i, { type: b.type, items: baris(v).map((x) => x.slice(0, BATAS_SLIDE.teks)) } as ContentBlock)} />}
                 {b.type === 'term' && (<>
