@@ -413,25 +413,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           </div>
         }
       >
-        <SlideEditor
-          slides={slidesAktif}
-          peta={petaAktif}
-          onChange={(next) => {
-            simpanSlide(activeUnit.key, next);
-            if (petaAktif && petaAktif.konsep.length > 0) {
-              const sinkron = sinkronSlideIds(petaAktif, next);
-              if (sinkron !== petaAktif) ws.updateMateriForm({ petaKonsep: sinkron });
-            }
-          }}
-          onReset={() => simpanSlide(activeUnit.key, null)}
-          opsi={deckOpsi}
-          onOpsi={simpanDeckOpsi}
-          logoIdentitas={/^(data:image\/|https:\/\/)/.test(ws.identity.logoSekolah || '')}
-          htmlPratinjau={slideOpen ? htmlUnit : undefined}
-          onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
-          onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
-          kunciUnit={activeUnit.key}
-        />
         <div className="space-y-3">
           <Lipat
             judul="Kumpulkan nilai lewat WhatsApp atau email"
@@ -493,6 +474,25 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           </Lipat>
           <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} unitJudul={activeUnit.judul} tpRpp={activeUnit.atpItems.map((a) => a.tujuanPembelajaran)} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
         </div>
+        <SlideEditor
+          slides={slidesAktif}
+          peta={petaAktif}
+          onChange={(next) => {
+            simpanSlide(activeUnit.key, next);
+            if (petaAktif && petaAktif.konsep.length > 0) {
+              const sinkron = sinkronSlideIds(petaAktif, next);
+              if (sinkron !== petaAktif) ws.updateMateriForm({ petaKonsep: sinkron });
+            }
+          }}
+          onReset={() => simpanSlide(activeUnit.key, null)}
+          opsi={deckOpsi}
+          onOpsi={simpanDeckOpsi}
+          logoIdentitas={/^(data:image\/|https:\/\/)/.test(ws.identity.logoSekolah || '')}
+          htmlPratinjau={slideOpen ? htmlUnit : undefined}
+          onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
+          onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
+          kunciUnit={activeUnit.key}
+        />
       </FloatingSheet>
 
       {/* Lembar mengambang: formulir AI manual */}
@@ -503,6 +503,14 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         subtitle={`Unit ${activeUnit.nomor}: ${activeUnit.judul}`}
         fullscreen
         footer={
+          modeStudio === 'cepat' ? (
+            <div className="flex justify-end">
+              <button type="button" onClick={handleCopyPrompt} className="rt-btn rt-btn-primary">
+                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copied ? 'Tersalin' : 'Salin prompt'}
+              </button>
+            </div>
+          ) : (
           <div className="flex items-center gap-2">
             {sub > 0 ? (
               <button type="button" onClick={() => goSub(sub - 1)} className="rt-btn" aria-label="Sebelumnya">
@@ -536,6 +544,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </button>
             )}
           </div>
+          )
         }
       >
         <div ref={sheetTop} className="scroll-mt-2 space-y-4">
