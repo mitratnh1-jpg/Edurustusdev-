@@ -517,6 +517,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         onClose={() => setAiOpen(false)}
         title="Buat materi manual dengan AI"
         subtitle={`Unit ${activeUnit.nomor}: ${activeUnit.judul}`}
+        fullscreen
         footer={
           <div className="flex items-center gap-2">
             {sub > 0 ? (

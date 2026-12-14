@@ -89,6 +89,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
   return (
     <div className="space-y-3">
+      {htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} />}
+
       {/* Gaya tampilan: berlaku untuk semua unit */}
       <section className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
         <h3 className="font-semibold text-sm text-neutral-900">Gaya tampilan (semua unit)</h3>
@@ -215,7 +217,6 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
       <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} />
       <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />
-      {htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} />}
       {kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
 
       <p className="text-xs text-neutral-700 leading-relaxed">

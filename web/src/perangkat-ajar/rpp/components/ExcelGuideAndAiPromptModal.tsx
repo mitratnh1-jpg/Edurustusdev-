@@ -248,7 +248,7 @@ E. PEMERIKSAAN & SERAH TERIMA
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs no-print">
-      <div className="bg-[#FFFDF7] neo-box-lg max-w-5xl w-full h-[92dvh] flex flex-col relative animate-in fade-in zoom-in-95 duration-150 border-[3px] border-black shadow-[8px_8px_0px_#000]">
+      <div className="bg-[#FFFDF7] neo-box-lg max-w-none w-full h-[100dvh] flex flex-col relative animate-in fade-in zoom-in-95 duration-150 border-[3px] border-black shadow-[8px_8px_0px_#000] rounded-none">
         
         {/* Top Header */}
         <div className="p-4 border-b-2 border-black bg-emerald-200/80 flex items-center justify-between shrink-0">
@@ -321,7 +321,7 @@ E. PEMERIKSAAN & SERAH TERIMA
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#FAF8F5]">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 bg-[#FAF8F5]">
 
           {/* TAB 1: ALUR DUA TAHAP BERBASIS REGULASI */}
           {activeTab === 'alur' && (
