@@ -472,7 +472,6 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </button>
             )}
           </Lipat>
-          <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} unitJudul={activeUnit.judul} tpRpp={activeUnit.atpItems.map((a) => a.tujuanPembelajaran)} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
         </div>
         <SlideEditor
           slides={slidesAktif}
@@ -499,6 +498,10 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             activeUnit.atpItems.length > 0 && `Tujuan pembelajaran:\n${activeUnit.atpItems.slice(0, 4).map((a) => `- ${a.tujuanPembelajaran}`).join('\n')}`,
           ].filter(Boolean).join('\n')}
         />
+        {/* Studio Praktik & Tindak Lanjut: diletakkan paling bawah, setelah pengaturan slide */}
+        <div className="mt-3">
+          <Wave3Tools key={activeUnit.key} unitKey={activeUnit.key} unitJudul={activeUnit.judul} tpRpp={activeUnit.atpItems.map((a) => a.tujuanPembelajaran)} data={materiForm} slides={slidesAktif} jenjang={materiForm.jenjangKelasFase} onRestore={(snapshot) => ws.updateMateriForm(snapshot)} />
+        </div>
       </FloatingSheet>
 
       {/* Lembar mengambang: formulir AI manual */}

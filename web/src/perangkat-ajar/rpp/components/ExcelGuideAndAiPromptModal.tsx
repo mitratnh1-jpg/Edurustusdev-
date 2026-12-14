@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { SchoolIdentity } from '../types';
 import { JENIS_SOAL, type JenisSoal } from '../../materi/utils/soalLatihan';
+import { NAMA_IKON_SVG } from '../../materi/utils/ikonIlustrasi';
 import { JENJANG_LIST, labelJenjang, type Jenjang } from '../utils/jenjang';
 import {
   PENDEKATAN_BAHASA_OPSI,
@@ -123,7 +124,9 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   const menitPerJp = /^SD/i.test(jenjangPrompt) ? 35 : /^SMP/i.test(jenjangPrompt) ? 40 : 45;
 
   // Bagian 1 prompt: nilai yang sudah diketahui dari identitas/pilihan diisikan, sisanya tetap [ ] untuk diisi guru
-  const bagian1Rpp = `* Mata pelajaran: [${isi(selectedMapel)}]
+  const bagian1Rpp = `KEGIATAN PEMBELAJARAN (konteks dari guru, ISI INI SAJA): [${isi(satuBaris(deskripsiBelajar))}]
+
+* Mata pelajaran: [${isi(selectedMapel)}]
 * Topik / materi pokok: [${isi(topikMateri)}]
 * Elemen CP: [ ]
 * Jenjang (SD/MI, SMP/MTs, SMA/MA, SMK/MAK): [${isi(jenjangPrompt)}]
@@ -140,7 +143,6 @@ Model / metode belajar: [${isi(metodeBelajar.join('; '))}]
 Pendekatan bahasa (untuk mapel bahasa): [${isi(daftar(pendekatanBahasa, PENDEKATAN_BAHASA_OPSI))}]
 Bentuk refleksi: [${isi(daftar(bentukRefleksi, REFLEKSI_OPSI))}]
 Rubrik penilaian: [${isi(daftar(rubrikPilihan, RUBRIK_OPSI))}]
-Deskripsi pembelajaran yang diinginkan guru: [${isi(satuBaris(deskripsiBelajar))}]
 Kondisi kelas (jumlah murid, kemampuan, kebiasaan belajar): [${isi(satuBaris(kondisiKelas))}]
 Lingkungan sekolah, sarana, dan prasarana: [${isi(satuBaris(saranaSekolah))}]
 Kemitraan (narasumber, komunitas, atau dunia kerja) & orang tua: [ ]
@@ -155,7 +157,7 @@ Catatan khusus / materi sumber: [ ]`;
 Kamu asisten penyusun perangkat ajar Kurikulum Merdeka (Pembelajaran Mendalam / Deep Learning) untuk guru sesuai jenjang di Bagian 1 (SD/MI, SMP/MTs, SMA/MA, atau SMK/MAK). Tugasmu: mengisi template Excel yang saya lampirkan sampai lengkap, lalu menyerahkan file .xlsx hasilnya. Satu template ini mengisi ATP dan RPP sekaligus: kolom 1–11 membentuk ATP, kolom 12 dan seterusnya melengkapi RPP.
 
 ══════ BAGIAN 1 — ISI BAGIAN INI SAJA ══════
-(Ganti teks di dalam [ ]. Tanda * wajib diisi. Sisanya sudah ada isi bawaan atau boleh kosong.)
+(Guru cukup mengisi KEGIATAN PEMBELAJARAN. Isian lain yang masih [ ] disimpulkan AI dari kegiatan itu, identitas, dan template. Tanda * = isian pokok; bila kosong, simpulkan.)
 
 ${bagian1Rpp}
 
@@ -166,6 +168,11 @@ A. CARA KERJA
 2. Jangan ubah baris 1–10 (kecuali isi baris keterangan Jenjang, Mata Pelajaran, Kelas, Fase, Semester), nama sheet, maupun header. Mulai isi unit 1 di baris 11, unit berikutnya di baris 12 dst. Lembar "Contoh" hanya rujukan, jangan diubah.
 3. Tulis dalam Bahasa Indonesia, sebut "murid". Alur: Memahami → Mengaplikasi → Merefleksi, dengan suasana Mindful, Meaningful, Joyful.
 4. Semua kolom harus selaras dengan Bagian 1 dan saling nyambung: TP ↔ kegiatan ↔ asesmen ↔ rubrik ↔ refleksi.
+
+A2. GURU HANYA MEMBERI KONTEKS, KAMU MENYUSUN SEMUANYA
+1. KEGIATAN PEMBELAJARAN di Bagian 1 adalah satu-satunya masukan yang wajib. Dari situ simpulkan isian pokok yang kosong (topik, Elemen, CP / TP, Lingkup Materi) dan beri komentar sel "disusun otomatis, mohon dicek".
+2. Seluruh RPP (Sintaks, Jenis Kegiatan, Asesmen) harus mengikuti kegiatan yang ditulis guru. Boleh melengkapi agar alur utuh, tetapi jangan mengganti kegiatan guru dan jangan mengarang fakta, alat, atau kondisi kelas yang tidak disebut.
+3. Hasil akhir juga menjadi SLIDE PRESENTASI otomatis di aplikasi: kolom Apersepsi dan Pemantik, Materi Lampiran, Soal Latihan, LKPD Refleksi, dan Rubrik Penilaian langsung dirender menjadi slide. Guru tidak perlu menyusun slide sendiri, jadi tulis kolom-kolom itu dalam format slide di bawah.
 
 B. ISI PER KOLOM (header → isi)
 - No / Unit: nomor urut (angka).
@@ -210,8 +217,30 @@ B. ISI PER KOLOM (header → isi)
 - Soal Latihan: satu soal per baris. Jumlah dan jenis mengikuti Bagian 1 (jika kosong: 5 soal campuran). Jika Bagian 1 memuat soal dari guru, masukkan semuanya tanpa mengubah makna, hanya ubah ke format berikut:
 ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
   Jangan memakai tanda | di dalam teks soal atau opsi.
-- Apersepsi dan Pemantik: 3–4 butir bernomor, satu per baris. Butir pertama diawali \"Apersepsi: ...\" (mengaitkan pengalaman atau pengetahuan awal murid dengan topik), sisanya \"Pemantik: ...\" (pertanyaan terbuka yang memancing nalar kritis, bukan pertanyaan ya/tidak). Harus selaras dengan TP dan Sintaks Pendahuluan. Isi kolom ini tampil di Kegiatan Awal RPP dan sebagai slide Apersepsi di HTML materi.
-- Materi Lampiran: tulis MENDALAM, bukan ringkasan. 8–10 butir bernomor, satu butir per baris (tanpa ganti baris di dalam butir), format \"Judul: uraian\", 80–150 kata per butir dalam kalimat pendek agar mudah dipecah menjadi poin slide. Urutan bertahap (scaffolding): (1) fenomena atau masalah nyata, (2) pengetahuan prasyarat, (3) konsep dan prinsip, (4) cara kerja atau hubungan sebab-akibat (MENGAPA dan BAGAIMANA), (5) contoh yang dikerjakan langkah demi langkah, (6) contoh pembanding atau bukan contoh, (7) miskonsepsi atau kesalahan umum beserta koreksinya, (8) latihan terbimbing, (9) penerapan di kehidupan atau dunia kerja sesuai jurusan, (10) rangkuman keterkaitan antarkonsep. Dilarang berhenti pada definisi dan dilarang mengulang isi antarbutir. Bahasa sesuai jenjang, faktual, hanya bersumber dari Bagian 1 atau pengetahuan yang pasti benar; ragu = beri komentar sel \"verifikasi\". Selaras dengan TP, Tabel Hasil Eksplorasi, dan Soal Latihan (setiap soal dapat dijawab dari materi). Isi kolom ini tampil di Lampiran 1 RPP dan sebagai slide Materi di HTML materi.
+- Apersepsi dan Pemantik: 3–4 butir bernomor, satu per baris. Butir pertama diawali \"Apersepsi: ...\" (mengaitkan pengalaman atau pengetahuan awal murid dengan topik), sisanya \"Pemantik: ...\" (pertanyaan terbuka yang memancing nalar kritis, bukan pertanyaan ya/tidak). Harus selaras dengan TP dan Sintaks Pendahuluan. Isi kolom ini tampil di Kegiatan Awal RPP dan otomatis menjadi slide pembuka Apersepsi di HTML materi, jadi tulis ringkas dan menarik. Tulis butir biasa tanpa penanda slide.
+- Materi Lampiran (INTI SLIDE PRESENTASI): tulis sebagai rangkaian slide yang langsung tampil sebagai presentasi di HTML materi, dan tercetak rapi sebagai Lampiran 1 RPP. Satu baris = satu elemen. Tiap slide diawali baris "[Slide] Judul slide". Jangan memberi nomor atau tanda "-" di depan baris, dan jangan mengganti baris di tengah sebuah elemen.
+  Jumlah dan alur: 8–12 slide bertahap (scaffolding) yang mengikuti KEGIATAN PEMBELAJARAN di Bagian 1: (1) fenomena atau masalah nyata, (2) pengetahuan prasyarat, (3) konsep dan prinsip, (4) cara kerja atau sebab-akibat (MENGAPA dan BAGAIMANA), (5) contoh dikerjakan langkah demi langkah, (6) contoh pembanding atau bukan contoh, (7) miskonsepsi dan koreksinya, (8) latihan terbimbing, (9) penerapan di kehidupan atau dunia kerja sesuai jurusan, (10) rangkuman keterkaitan. Boleh menggabung atau melewati urutan yang tidak relevan. Dilarang berhenti pada definisi dan dilarang mengulang isi antarslide.
+  Ukuran slide: satu pesan utama per slide, 3–5 baris pendek (maksimal 15 kata per baris). Pengecualian: [Bacaan] boleh satu paragraf 40–80 kata. Slide harus nyaman dibaca dari belakang kelas, bukan seperti halaman buku.
+  Penanda yang tersedia. Pilih sendiri sesuai isi materi, guru tidak perlu menentukan:
+  [Slide] Judul slide: membuka slide baru (wajib di awal tiap slide)
+  Baris tanpa penanda: poin biasa
+  [Bacaan] paragraf: teks bacaan rapi. Boleh **tebal**, ==sorot==, __miring__
+  [Langkah] satu langkah per baris: daftar bernomor otomatis
+  [Ilustrasi] ikon:label > ikon:label | gerak: melayang | teks: keterangan: gambar ikon beranimasi. Tanda > = alur berpanah, tanda koma = kumpulan. Ikon bawaan: ${NAMA_IKON_SVG.join(', ')}. Benda lain cukup ditulis namanya yang umum.
+  [Info] / [Tips] / [Penting] / [K3] catatan: kotak catatan. Pakai [Penting] untuk miskonsepsi dan [K3] untuk keselamatan kerja.
+  Khusus mapel bahasa: [Kosakata] kata | arti | contoh kalimat ; [Dialog] Nama: ucapan (satu baris per ujaran) ; [Dengar] kalimat yang dibacakan | Judul: ... | Tugas: ... | Teks: sembunyi. Bahasa suara bawaan en-US; tambahkan "| Bahasa: id-ID" bila bukan Inggris.
+  Pilih jenis slide sesuai mapel dan variasikan, jangan semuanya poin. Contoh: sains memakai [Ilustrasi] dan [Langkah]; bahasa memakai [Kosakata], [Dialog], [Dengar], [Bacaan]; kejuruan memakai [Langkah] dan [K3]. Bila ragu dengan ikon, pakai poin atau [Bacaan].
+  Contoh dua slide:
+  [Slide] Mengapa Daun Berwarna Hijau?
+  [Ilustrasi] matahari:Cahaya > tumbuhan:Klorofil > apel:Energi | gerak: melayang | teks: Alur sederhana
+  Klorofil menyerap cahaya merah dan biru.
+  Cahaya hijau dipantulkan ke mata kita.
+  [Penting] Daun tidak "memilih" warna hijau; hijau adalah cahaya yang tidak diserap.
+  [Slide] Langkah Percobaan
+  [Langkah] Siapkan daun segar dan air hangat.
+  [Langkah] Rendam daun selama 5 menit.
+  [Langkah] Amati perubahan warna air.
+  Isi faktual, hanya bersumber dari Bagian 1 atau pengetahuan yang pasti benar; ragu = beri komentar sel "verifikasi". Selaras dengan TP, Tabel Hasil Eksplorasi, dan Soal Latihan (setiap soal dapat dijawab dari materi). Jangan menulis URL gambar atau video yang tidak ada di Bagian 1.
 - LKPD (8 kolom berawalan \"LKPD\"): lembar kerja murid siap cetak untuk Lampiran 2 RPP. Harus bisa dikerjakan di kelas dalam alokasi waktu, selaras dengan TP, Sintaks Inti, Tabel Hasil Eksplorasi, dan Materi Lampiran (jangan menyalin soal latihan). Judul bagian TIDAK perlu ditulis di dalam sel. Total maksimal sekitar 350 kata.
   LKPD Judul: judul kegiatan, maksimal 10 kata.
   LKPD Tujuan: 1–2 butir \"Murid mampu ...\".
@@ -226,7 +255,7 @@ ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
 - Rubrik Penilaian: satu rubrik per baris untuk setiap rubrik di Bagian 1 (bila kosong, pilih satu rubrik yang paling cocok dengan Asesmen Akhir). Format wajib:
   Nama Rubrik :: Aspek | Level 4 | Level 3 | Level 2 | Level 1 ; Aspek berikutnya | Level 4 | Level 3 | Level 2 | Level 1
   Gunakan 3-4 aspek yang relevan dengan TP, 4 level (Sangat Baik, Baik, Cukup, Perlu Bimbingan) atau 3 level (Mahir, Cakap, Berkembang) bila rubrik KKTP. Baris pertama tabel boleh berupa judul level: "Aspek | Mahir | Cakap | Berkembang". Aspek rubrik otomatis menjadi kolom tabel rekap nilai di Lampiran 4 RPP, jadi tulis nama aspek singkat (maksimal 4 kata) dan selaras dengan Asesmen Proses serta Tugas LKPD. Deskripsi level singkat, bisa diamati, dan tidak mengandung "::", "|", atau ";".
-- Deskripsi Pembelajaran: rapikan isi Bagian 1 menjadi 2-3 kalimat tanpa menambah fakta. Bila kosong, biarkan kosong.
+- Deskripsi Pembelajaran: rapikan KEGIATAN PEMBELAJARAN di Bagian 1 menjadi 2-3 kalimat tanpa menambah fakta. Bila kosong, biarkan kosong.
 - Kondisi Kelas: salin isi Bagian 1 dengan rapi tanpa menambah angka atau fakta. Bila kosong, biarkan kosong. Gunakan sebagai dasar diferensiasi pada Kesiapan Murid, Jenis Kegiatan, serta Pengayaan dan Remedial.
 - Sarana Prasarana & Lingkungan: salin isi Bagian 1 dengan rapi tanpa menambah fasilitas. Bila kosong, biarkan kosong. Seluruh kegiatan dan alat harus bisa dilakukan dengan sarana yang disebut di sini.
 
@@ -238,13 +267,13 @@ C. ATURAN FORMAT
 
 D. ATURAN KEJUJURAN
 - Jangan mengarang URL, nama mitra, data murid, atau nama guru.
-- Kolom yang tidak bisa diisi dari Bagian 1: kosongkan, beri warna kuning (FFFF00) dan komentar sel "isi manual". Pengecualian: Deskripsi Pembelajaran, Kondisi Kelas, Sarana Prasarana & Lingkungan, dan Pendekatan Bahasa (bila mapel bukan bahasa) dibiarkan kosong tanpa warna.
+- Kolom yang tidak bisa diisi dari Bagian 1 maupun disimpulkan dari KEGIATAN PEMBELAJARAN: kosongkan, beri warna kuning (FFFF00) dan komentar sel "isi manual". Pengecualian: Deskripsi Pembelajaran, Kondisi Kelas, Sarana Prasarana & Lingkungan, dan Pendekatan Bahasa (bila mapel bukan bahasa) dibiarkan kosong tanpa warna.
 - Kolom hasil susunan atau asumsi (Kesiapan, Lintas Disiplin, Kemitraan, Pengayaan/Remedial, serta Bentuk Refleksi atau Rubrik Penilaian yang Bagian 1-nya kosong) beri komentar sel "disusun otomatis, mohon dicek".
 
 E. PEMERIKSAAN & SERAH TERIMA
 1. Sebelum menyerahkan, baca ulang file: semua kolom terisi (kecuali yang kuning dan kolom konteks yang memang kosong di Bagian 1), tidak ada sisa isi contoh lama, format Tabel Hasil Eksplorasi, Rubrik Penilaian, dan 8 kolom LKPD benar.
 2. Simpan sebagai ATP_RPP_[Mapel]_[Topik singkat].xlsx.
-3. Balas maksimal 5 baris: asumsi yang kamu buat dan sel kuning yang perlu saya isi.`;
+3. Balas maksimal 5 baris: asumsi yang kamu buat dan sel kuning yang perlu saya isi. Ingatkan bahwa file ini diunggah kembali ke aplikasi, lalu slide presentasi tersusun otomatis di Langkah 3 (Materi).`;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 bg-black/70 backdrop-blur-xs no-print">
@@ -405,13 +434,30 @@ E. PEMERIKSAAN & SERAH TERIMA
                 <div className="pb-2 border-b border-neutral-200">
                   <h4 className="font-display font-black text-sm text-neutral-900">Isian untuk prompt Claude ai</h4>
                   <p className="text-[11px] text-neutral-600">
-                    Semua kolom opsional. Kolom yang dikosongkan tetap berupa [ ] di prompt dan bisa Anda isi langsung
+                    Cukup isi kegiatan pembelajaran; kolom lain opsional dan disimpulkan AI bila kosong. Kolom yang dikosongkan tetap berupa [ ] di prompt dan bisa Anda isi langsung
                     di chat Claude ai. Semua isian ikut masuk ke template Excel, RPP, dan materi HTML.
                   </p>
                 </div>
 
+                {/* Masukan utama: konteks kegiatan pembelajaran */}
+                <section className="space-y-2 text-xs p-3 rounded-xl border-2 border-black bg-emerald-50" aria-label="Kegiatan pembelajaran">
+                  <h5 className="font-black text-[11px] uppercase tracking-wide text-emerald-900">Mulai dari sini: kegiatan pembelajaran</h5>
+                  <label htmlFor="pr-kegiatan" className="font-bold text-neutral-800 block text-[11px]">Apa yang akan dilakukan murid di kelas?</label>
+                  <textarea
+                    id="pr-kegiatan"
+                    rows={5}
+                    value={deskripsiBelajar}
+                    onChange={(e) => setDeskripsiBelajar(e.target.value)}
+                    placeholder="Mis. Murid belajar teks deskriptif tentang tempat wisata: menyimak contoh teks, mengenal kosakata, berdiskusi berpasangan, lalu menulis deskripsi tempat favorit dan membacakannya."
+                    className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium"
+                  />
+                  <p className="text-[11px] text-emerald-900 leading-snug">
+                    Cukup tulis ini. Slide presentasi, materi, soal latihan, dan RPP disusun otomatis oleh AI mengikuti kegiatan Anda. Kolom lain di bawah boleh dikosongkan.
+                  </p>
+                </section>
+
                 {/* Identitas pelajaran */}
-                <section className="space-y-2 text-xs" aria-label="Identitas pelajaran">
+                <section className="space-y-2 text-xs pt-3 border-t border-neutral-200" aria-label="Identitas pelajaran">
                   <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Identitas Pelajaran</h5>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
@@ -494,10 +540,6 @@ E. PEMERIKSAAN & SERAH TERIMA
                 {/* Konteks kelas dan sekolah */}
                 <section className="space-y-2 text-xs pt-3 border-t border-neutral-200" aria-label="Konteks kelas dan sekolah">
                   <h5 className="font-black text-[11px] uppercase tracking-wide text-neutral-500">Konteks Kelas dan Sekolah (opsional)</h5>
-                  <div>
-                    <label htmlFor="pr-deskripsi" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Deskripsi Singkat Pembelajaran yang Diinginkan</label>
-                    <textarea id="pr-deskripsi" rows={3} value={deskripsiBelajar} onChange={(e) => setDeskripsiBelajar(e.target.value)} placeholder="Mis. Santai tetapi terarah, banyak praktik berkelompok, murid berani berbicara di depan kelas, ada permainan kosakata." className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />
-                  </div>
                   <div>
                     <label htmlFor="pr-kondisi" className="font-bold text-neutral-700 block mb-0.5 text-[11px]">Kondisi Kelas</label>
                     <textarea id="pr-kondisi" rows={3} value={kondisiKelas} onChange={(e) => setKondisiKelas(e.target.value)} placeholder="Mis. 32 murid, 6 murid belum lancar membaca, sebagian besar suka kerja kelompok, jam pelajaran siang sehingga mudah mengantuk." className="w-full px-2.5 py-2 border border-black rounded-lg text-xs bg-white font-medium" />

@@ -50,7 +50,7 @@ export const AtpStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
         {/* 2 · Template dan prompt AI */}
         <section aria-labelledby="atp-2" className="space-y-2 no-print">
-          <SubLangkah no={2} id="atp-2" judul="Unduh template Excel, isian prompt AI (opsional)" ket="Isi template manual di Excel, atau minta AI mengisinya lewat satu prompt yang sudah memuat identitas Anda." />
+          <SubLangkah no={2} id="atp-2" judul="Unduh template Excel, isian prompt AI (opsional)" ket="Isi template manual di Excel, atau cukup beri konteks kegiatan belajar dan biarkan AI menyusun slide presentasi lewat satu prompt yang sudah memuat identitas Anda." />
           <div className="rt-card-sand p-4 grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <p className="text-xs text-neutral-700 leading-relaxed">
@@ -65,7 +65,7 @@ export const AtpStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </div>
             <div className="space-y-2">
               <p className="text-xs text-neutral-700 leading-relaxed">
-                Opsional: lengkapi isian pelajaran, salin prompt, tempel ke Claude ai bersama template, lalu unduh hasilnya (.xlsx).
+                Opsional: ceritakan kegiatan pembelajaran Anda, salin prompt, tempel ke Claude ai bersama template. Slide presentasi, materi, soal, dan RPP disusun otomatis, lalu unduh hasilnya (.xlsx).
               </p>
               <button type="button" onClick={() => ws.setIsExcelGuideModalOpen(true)} className="rt-btn w-full sm:w-auto">
                 <FileText className="w-4 h-4 text-[#0369A1]" />
