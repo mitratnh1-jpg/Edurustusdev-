@@ -14,16 +14,18 @@ interface WelcomeModalProps {
 export const WelcomeModal: React.FC<WelcomeModalProps> = ({ isOpen, onManual, onSkip }) => {
   if (!isOpen) return null;
   return (
-    <div className="lapis-keluar fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 no-print">
-      <button type="button" onClick={onSkip} aria-label="Tutup" title="Tutup" className="tombol-keluar">
-        <X className="w-6 h-6" />
-      </button>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 no-print">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-title"
         className="rt-card bg-white max-w-xl w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
       >
+        <div className="keluar-lekat">
+          <button type="button" onClick={onSkip} aria-label="Tutup" className="tombol-keluar">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
         <div>
           <span className="rt-label">{APP_NAME}</span>
           <h2 id="welcome-title" className="font-semibold text-xl text-neutral-900 leading-tight mt-1">

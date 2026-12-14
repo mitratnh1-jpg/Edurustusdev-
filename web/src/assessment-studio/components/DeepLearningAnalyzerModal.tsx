@@ -39,10 +39,7 @@ export const DeepLearningAnalyzerModal: React.FC<DeepLearningAnalyzerModalProps>
   const l3Hots = masterList.filter(m => m.levelKognitif === 'L3 (HOTS)').length;
 
   return createPortal(
-    <div className="lapis-keluar fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overscroll-contain bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
-        <X className="w-6 h-6" />
-      </button>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overscroll-contain bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl border border-slate-200 overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Header */}
         <div className="px-6 py-4 bg-obsidian text-white flex items-center justify-between">
@@ -62,6 +59,13 @@ export const DeepLearningAnalyzerModal: React.FC<DeepLearningAnalyzerModalProps>
               </p>
             </div>
           </div>
+          <button 
+            onClick={onClose}
+            aria-label="Tutup"
+            className="tombol-keluar"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Body Content */}

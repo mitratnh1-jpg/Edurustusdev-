@@ -33,10 +33,7 @@ export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subti
   if (!open) return null;
 
   return (
-    <div className="lapis-keluar fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-black/60 no-print" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
-        <X className="w-6 h-6" />
-      </button>
+    <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-black/60 no-print" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         role="dialog"
         aria-modal="true"
@@ -48,6 +45,14 @@ export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subti
             <h2 className="font-display font-black text-base leading-tight text-stone-900">{title}</h2>
             {subtitle && <p className="text-[11px] text-stone-700 mt-0.5">{subtitle}</p>}
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="tombol-keluar"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-4">{children}</div>
         {footer && (

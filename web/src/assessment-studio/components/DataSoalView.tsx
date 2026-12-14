@@ -247,14 +247,11 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
 
   const editorPanel = (
     <div
-      className="print:hidden lapis-keluar fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs sm:p-4 overscroll-contain"
+      className="print:hidden fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs sm:p-4 overscroll-contain"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) tutupEditor();
       }}
     >
-      <button type="button" onClick={tutupEditor} aria-label="Tutup tanpa menyimpan" title="Tutup tanpa menyimpan" className="tombol-keluar">
-        <X className="w-6 h-6" />
-      </button>
       <div
         role="dialog"
         aria-modal="true"
@@ -306,6 +303,14 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
                 ))}
               </select>
               )}
+              <button
+                type="button"
+                onClick={tutupEditor}
+                aria-label="Tutup tanpa menyimpan"
+                className="tombol-keluar"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
 

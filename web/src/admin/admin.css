@@ -127,4 +127,4 @@ code{font-family:var(--mono);background:var(--sand);border:1px solid var(--line)
 @media(prefers-reduced-motion:reduce){.sk::after{animation:none}.th img,.is-pending{transition:none}}
 .side>*{flex:none}
 .note code{word-break:normal;white-space:nowrap}
-.modal .btn.keluar{background:#dc2626;border-color:#000;color:#fff;font-weight:700;position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:30;min-height:44px}.modal .sheet .bar{padding-right:7rem}
+.modal .btn.keluar{background:#dc2626;border-color:#000;color:#fff;font-weight:700;min-height:44px}

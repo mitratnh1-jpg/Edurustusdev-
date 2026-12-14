@@ -21,7 +21,7 @@ import { CSS_VISUAL, renderVisual, visualMenggantikanIsi, type VisualInstruction
 import { adalahPreset, CSS_LAYOUT, CSS_PRESET, KELAS_PRESET, type PresetDeck } from './slideStyles';
 import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 import { adaPenandaKaya, CSS_KAYA, kayaAdaAudio, renderKaya, segmenKaya } from './slideKaya';
-import { CSS_ISTILAH, daftarIstilahHtml, segmenTeks } from './rapikanTeks';
+import { CSS_ISTILAH, rapikanHtml } from './rapikanTeks';
 import { CSS_IKON } from './ikonIlustrasi';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
@@ -439,15 +439,16 @@ function isiPoin(s: Slide): string {
   return `<ul class="bp u${u}">${li}</ul>`;
 }
 
-/** Prosa menjadi paragraf; deretan "Istilah: penjelasan" menjadi kartu istilah. */
+/** Escape lalu tampilkan **tebal**. */
+const escTebal = (t: string): string => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+
+/** Teks mentah menjadi subjudul, langkah, poin, kartu istilah, dan paragraf pendek. */
 function susunProsa(paragraf: string[], judul = '', sumber = ''): string {
-  const kepala = judul ? `<h3>${esc(judul)}</h3>` : '';
-  const segmen = segmenTeks(paragraf);
-  return segmen.map((g, i) => {
-    if (g.jenis === 'istilah') return daftarIstilahHtml(g.daftar, esc);
-    const p = g.paragraf.map((l) => `<p>${l.map(esc).join('<br>')}</p>`).join('');
-    return `<article class="rd">${i === 0 ? kepala : ''}${p}${sumber && i === segmen.length - 1 ? `<small class="rd-src">Sumber: ${esc(sumber)}</small>` : ''}</article>`;
-  }).join('');
+  const html = rapikanHtml(paragraf, escTebal);
+  if (!html) return '';
+  // Hanya kartu istilah: tampil tanpa bingkai bacaan agar bisa di tengah layar.
+  if (!judul && !sumber && html.startsWith('<ul class="tm">') && html.indexOf('</ul>') === html.length - 5) return html;
+  return `<article class="rd">${judul ? `<h3>${esc(judul)}</h3>` : ''}${html}${sumber ? `<small class="rd-src">Sumber: ${esc(sumber)}</small>` : ''}</article>`;
 }
 
 function isiBacaan(s: Slide): string {
@@ -468,7 +469,7 @@ function isiBlokTerstruktur(s: Slide): string {
   const blok = s.content || [];
   if (!blok.length) return isiPoin(s);
   return blok.map((b, i) => {
-    if (b.type === 'text') return segmenTeks([b.text]).some((g) => g.jenis === 'istilah') ? susunProsa([b.text]) : `<article class="c paragraf"><p>${esc(b.text).replace(/\n/g, '<br>')}</p></article>`;
+    if (b.type === 'text') return susunProsa([b.text]);
     if (b.type === 'reading') return susunProsa(b.paragraphs, b.heading === 'Bacaan Materi' || b.heading === s.judul ? '' : b.heading, b.source);
     if (b.type === 'audio') return `<article class="c audio-card"><div class="au-head"><b>${esc(b.label || (b.kind === 'vocabulary' ? 'Vocabulary' : 'Listening'))}</b><span class="au-badge">${b.kind === 'vocabulary' ? 'VOCABULARY' : 'LISTENING'}</span></div>${b.phonetic ? `<p class="au-meta">${esc(b.phonetic)}</p>` : ''}${b.meaning ? `<p><b>Arti:</b> ${esc(b.meaning)}</p>` : ''}${tombolAudio(b.text, b.language)}${b.kind === 'listening' ? `<details class="au-transcript"><summary>Tampilkan transkrip</summary><p>${esc(b.text)}</p></details>` : ''}</article>`;
     if (b.type === 'bullets' || b.type === 'steps') return `<article class="c"><${b.type === 'steps' ? 'ol' : 'ul'}>${b.items.map((x) => `<li>${esc(x)}</li>`).join('')}</${b.type === 'steps' ? 'ol' : 'ul'}></article>`;
@@ -939,7 +940,7 @@ export function buildMateriHtml(
   const akhir = slideRefleksi(unit) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
   const adaKaya = daftar.some((x) => x.kind !== 'soal' && adaPenandaKaya(x.isi));
-  const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading'));
+  const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading' || b.type === 'text'));
   const adaVisual = daftar.some((x) => !!x.visualIntent && renderVisual(x.visualIntent).html !== '');
   const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
   const preset = adalahPreset(opsi.preset) ? opsi.preset : undefined;

@@ -286,10 +286,7 @@ E. PEMERIKSAAN & SERAH TERIMA
 3. Balas maksimal 5 baris: asumsi yang kamu buat dan sel kuning yang perlu saya isi. Ingatkan bahwa file ini diunggah kembali ke aplikasi, lalu slide presentasi tersusun otomatis di Langkah 3 (Materi).`;
 
   return (
-    <div className="lapis-keluar fixed inset-0 z-[100] flex items-center justify-center p-0 bg-black/70 backdrop-blur-xs no-print">
-      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
-        <X className="w-6 h-6" />
-      </button>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 bg-black/70 backdrop-blur-xs no-print">
       <div className="bg-[#FFFDF7] neo-box-lg max-w-none w-full h-[100dvh] flex flex-col relative animate-in fade-in zoom-in-95 duration-150 border-[3px] border-black shadow-[8px_8px_0px_#000] rounded-none">
         
         {/* Top Header */}
@@ -312,6 +309,14 @@ E. PEMERIKSAAN & SERAH TERIMA
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className="tombol-keluar"
+              title="Tutup Modal"
+              aria-label="Tutup"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
         </div>
 

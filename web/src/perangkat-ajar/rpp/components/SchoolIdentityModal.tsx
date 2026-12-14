@@ -235,11 +235,18 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
   };
 
   return (
-    <div className="lapis-keluar fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
-      <button type="button" onClick={onClose} aria-label="Tutup" title="Tutup" className="tombol-keluar">
-        <X className="w-6 h-6" />
-      </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
       <div className="bg-[#FFFDF7] neo-box-lg max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 relative animate-in fade-in zoom-in-95 duration-150">
+        <div className="keluar-lekat">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup"
+          className="tombol-keluar"
+        >
+          <X className="w-5 h-5" />
+        </button>
+        </div>
 
         <div className="flex items-center gap-2 mb-4 pb-3 border-b-2 border-black">
           <div className="w-8 h-8 rounded-lg bg-amber-400 border-2 border-black flex items-center justify-center">

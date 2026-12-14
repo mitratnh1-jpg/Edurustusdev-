@@ -16,7 +16,7 @@
  *
  * Semua teks di-escape; isi SVG berasal dari pustaka tetap (ikonIlustrasi.ts). Murni (tanpa DOM).
  */
-import { daftarIstilahHtml, segmenTeks } from './rapikanTeks';
+import { rapikanHtml } from './rapikanTeks';
 import { cariIkon, htmlIkon, NAMA_IKON_SVG } from './ikonIlustrasi';
 
 export type JenisKaya = 'slide' | 'bacaan' | 'kosakata' | 'dengar' | 'dialog' | 'ilustrasi' | 'info' | 'langkah' | 'poin' | 'bahasa';
@@ -155,7 +155,7 @@ const sajiBacaan: Penyaji = (grup, o, n, bhs) => {
   }
   if (!paragraf.length && !judul) return '';
   const audio = suara && paragraf.length ? tombolSuara(paragraf.map((p) => akhiri(polos(p))).join(' '), bahasa || 'en-US') : '';
-  return `<article class="c cw kb"${bahasa ? ` lang="${esc(bahasa)}"` : ''}>${judul ? `<h3 class="rj">${inline(judul)}</h3>` : ''}${segmenTeks(paragraf).map((g) => (g.jenis === 'istilah' ? daftarIstilahHtml(g.daftar, inline) : g.paragraf.map((l) => `<p>${l.map(inline).join('<br>')}</p>`).join(''))).join('')}${audio}</article>`;
+  return `<article class="c cw kb"${bahasa ? ` lang="${esc(bahasa)}"` : ''}>${judul ? `<h3 class="rj">${inline(judul)}</h3>` : ''}${rapikanHtml(paragraf, inline)}${audio}</article>`;
 };
 
 const sajiKosakata: Penyaji = (grup, o, n, bhs) => {
