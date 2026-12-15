@@ -106,8 +106,8 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     const res = await handleSadiraAdmin(env, user.email, method, b, d);
     if (isWrite && res.ok && d) {
       const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
-      const target = String(args.registration_id || args.user_id || args.class_id || args.school_id || '').slice(0, 40) || null;
-      await (await log(env, user.email, 'sadira:' + clip(d.action, 40), 'sadira_pro', target, { decision: clip(args.decision, 10) || undefined, status: clip(args.status, 12) || undefined })).run();
+      const target = String(args.order_id || args.registration_id || args.user_id || args.class_id || args.school_id || '').slice(0, 40) || null;
+      await (await log(env, user.email, 'sadira:' + clip(d.action, 40), 'sadira_pro', target, { decision: clip(args.decision, 10) || undefined, status: clip(args.status, 12) || undefined, total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, quantity: Number.isInteger(args.quantity) ? args.quantity : undefined })).run();
     }
     return res;
   }

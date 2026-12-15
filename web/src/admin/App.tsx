@@ -35,8 +35,8 @@ export default function App() {
   const ent = meta.entities.find(e => e.key === tab);
   const label = (k: string) => LABEL[k] || meta.entities.find(e => e.key === k)?.plural || k;
   const ok = (k: string) => LABEL[k] ? (['settings', 'analytics', 'activity', 'sadira_pro'].includes(k) ? me.role === 'admin' || k === 'analytics' : true) : !!meta.entities.find(e => e.key === k);
-  const pendingSadira = sadira?.configured ? Number(sadira.pending || 0) : 0;
-  const menu = GROUPS.map(([g, ks]) => { const items = ks.filter(ok); return items.length ? <div key={g} className="ng"><div className="cap">{g}</div>{items.map(k => <button key={k} className={'ni' + (k === tab ? ' on' : '')} aria-current={k === tab ? 'page' : undefined} onClick={() => go(k)} onMouseEnter={() => warm(k)} onFocus={() => warm(k)} onTouchStart={() => warm(k)}><Icon n={TAB_ICON[k] || 'doc'} /><span>{label(k)}</span>{k === 'sadira_pro' && pendingSadira > 0 && <em className="nb" aria-label={`${pendingSadira} pendaftar menunggu`}>{pendingSadira}</em>}</button>)}</div> : null; });
+  const pendingSadira = sadira?.configured ? Number(sadira.pending || 0) + Number(sadira.payments_waiting || 0) : 0;
+  const menu = GROUPS.map(([g, ks]) => { const items = ks.filter(ok); return items.length ? <div key={g} className="ng"><div className="cap">{g}</div>{items.map(k => <button key={k} className={'ni' + (k === tab ? ' on' : '')} aria-current={k === tab ? 'page' : undefined} onClick={() => go(k)} onMouseEnter={() => warm(k)} onFocus={() => warm(k)} onTouchStart={() => warm(k)}><Icon n={TAB_ICON[k] || 'doc'} /><span>{label(k)}</span>{k === 'sadira_pro' && pendingSadira > 0 && <em className="nb" aria-label={`${pendingSadira} pendaftar atau pembayaran menunggu`}>{pendingSadira}</em>}</button>)}</div> : null; });
   const initials = me.email.slice(0, 2).toUpperCase();
   return (<div id="app">
     <header className="top">

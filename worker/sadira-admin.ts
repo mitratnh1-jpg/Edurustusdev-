@@ -4,13 +4,14 @@ const URL_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const YEAR_RE = /^\d{4}\/\d{4}$/;
 const CODE_RE = /^[A-Za-z0-9-]{3,20}$/;
+const KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
 
 type Cfg = { url: string; key: string };
 type Check = { args: Row } | { err: string };
 
 export function sadiraConfig(env: Env): Cfg | null {
-  const url = String(env.SADIRA_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key = String(env.SADIRA_SUPABASE_SECRET || '').trim();
+  const url = String(env.SADIRA_DB_URL || '').trim().replace(/\/+$/, '');
+  const key = String(env.SADIRA_DB_SECRET || '').trim();
   if (!URL_RE.test(url) || key.length < 20) return null;
   return { url, key };
 }
@@ -65,6 +66,26 @@ function check(action: string, d: Row): Check {
       if (!Number.isInteger(days) || days < 7 || days > 3650) return { err: 'Masa retensi harus 7–3650 hari.' };
       return { args: { days } };
     }
+    case 'payment_confirm': {
+      const order = need(d.order_id), total = typeof d.expected_total === 'number' ? d.expected_total : NaN;
+      if (!order) return { err: 'Tagihan tidak valid.' };
+      if (!Number.isInteger(total) || total < 1 || total > 100_000_000) return { err: 'Nominal tagihan tidak valid.' };
+      return { args: { order_id: order, expected_total: total, note: clip(d.note, 300) } };
+    }
+    case 'payment_reject': {
+      const order = need(d.order_id), note = clip(d.note, 300);
+      if (!order) return { err: 'Tagihan tidak valid.' };
+      if (note.length < 3) return { err: 'Isi alasan penolakan agar guru tahu yang perlu diperbaiki.' };
+      return { args: { order_id: order, note } };
+    }
+    case 'grant_credit': {
+      const school = need(d.school_id), qty = typeof d.quantity === 'number' ? d.quantity : NaN, key = String(d.grant_key || ''), note = clip(d.note, 300);
+      if (!school) return { err: 'Sekolah tidak valid.' };
+      if (!Number.isInteger(qty) || qty < 1 || qty > 100) return { err: 'Jumlah kuota harus 1–100.' };
+      if (!KEY_RE.test(key)) return { err: 'Kunci permintaan tidak valid. Muat ulang halaman.' };
+      if (note.length < 3) return { err: 'Isi alasan pemberian kuota.' };
+      return { args: { school_id: school, quantity: qty, grant_key: key, note } };
+    }
   }
   return { err: 'Aksi tidak dikenal.' };
 }
@@ -73,9 +94,9 @@ function friendly(status: number, d: Row | null): string {
   const code = String(d?.code || ''), msg = String(d?.message || '');
   if (code === '23505') return 'Data sudah ada. Periksa kode sekolah atau nama kelas yang sama.';
   if (code === '23514' || code === '22P02' || code === '22023') return 'Isian tidak memenuhi format yang diminta.';
-  if (code === '42501' || status === 401 || status === 403) return 'Server tidak diizinkan mengakses SADIRA PRO. Periksa secret key Supabase.';
+  if (code === '42501' || status === 401 || status === 403) return 'Server tidak diizinkan mengakses database SADIRA PRO. Periksa kunci rahasia database.';
   if (code === 'P0001' && msg && msg.length <= 160) return msg;
-  if (status === 404) return 'Fungsi server_admin belum ada. Jalankan migrasi Supabase SADIRA PRO terbaru.';
+  if (status === 404) return 'Fungsi server_admin belum ada. Jalankan migrasi database SADIRA PRO terbaru.';
   return 'SADIRA PRO sedang tidak dapat dihubungi. Coba lagi beberapa saat.';
 }
 

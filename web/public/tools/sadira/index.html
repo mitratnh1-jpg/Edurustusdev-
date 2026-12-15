@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SADIRA — Pilih PRO atau MANDIRI untuk Antrean Rapor | Rutusdev Edu</title>
-<meta name="description" content="Portal SADIRA: pilih layanan terkelola SADIRA PRO (Supabase) atau pasang SADIRA MANDIRI di Google Apps Script milik guru untuk antrean pengambilan rapor.">
+<meta name="description" content="Portal SADIRA: pilih layanan terkelola SADIRA PRO di database cloud (Rp50.000 per sesi antrean) atau pasang SADIRA MANDIRI di Google Apps Script milik guru untuk antrean pengambilan rapor.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://edu.rutusdev.com/tools/sadira/">
 <meta property="og:type" content="website">
@@ -34,11 +34,13 @@
 <article class="path pro">
 <span class="tag">PRO</span>
 <h2>Layanan terkelola</h2>
-<p>Dikelola terpusat oleh Rutusdev Edu di Supabase. Cocok untuk sekolah yang tidak ingin mengurus server sendiri.</p>
+<p>Dikelola terpusat oleh Rutusdev Edu di database cloud. Cocok untuk sekolah yang tidak ingin mengurus server sendiri.</p>
+<p class="price"><strong>Rp50.000</strong> <span>per penggunaan · 1 sesi antrean pengambilan rapor untuk 1 kelas</span></p>
 <ul>
 <li>Guru mendaftar, diverifikasi Admin Pusat, lalu ditugaskan ke kelas.</li>
 <li>Guru hanya mengelola kelas yang ditugaskan.</li>
 <li>Pembaruan dan pemantauan dilakukan pusat.</li>
+<li>Bayar lewat transfer Bank Mandiri dengan kode unik; kuota aktif setelah diverifikasi.</li>
 </ul>
 <a class="button primary" href="/tools/sadira/pro/">Masuk atau daftar PRO</a>
 </article>
@@ -61,12 +63,12 @@
 <tbody>
 <tr><th scope="row">Pengelola</th><td>Rutusdev Edu</td><td>Guru atau sekolah pemilik akun Google</td></tr>
 <tr><th scope="row">Akun guru</th><td>Registrasi, verifikasi admin, login</td><td>PIN guru pada deployment sendiri</td></tr>
-<tr><th scope="row">Penyimpanan</th><td>Supabase pusat, terisolasi per sekolah</td><td>Google Sheets milik guru</td></tr>
+<tr><th scope="row">Penyimpanan</th><td>Database cloud pusat, terisolasi per sekolah</td><td>Google Sheets milik guru</td></tr>
 <tr><th scope="row">Skala</th><td>Multi-sekolah, sesuai paket layanan</td><td>Kecil–menengah, mengikuti kuota Google</td></tr>
-<tr><th scope="row">Biaya</th><td>Sesuai paket yang diumumkan Rutusdev Edu</td><td>Gratis dari Rutusdev Edu</td></tr>
+<tr><th scope="row">Biaya</th><td>Rp50.000 per sesi antrean satu kelas</td><td>Gratis dari Rutusdev Edu</td></tr>
 </tbody>
 </table></div>
-<p class="help">Data MANDIRI tidak pernah dikirim ke Supabase PRO. Perpindahan dari MANDIRI ke PRO hanya melalui ekspor/impor yang disengaja dan divalidasi.</p>
+<p class="help">Data MANDIRI tidak pernah dikirim ke database SADIRA PRO. Perpindahan dari MANDIRI ke PRO hanya melalui ekspor/impor yang disengaja dan divalidasi.</p>
 </section>
 <section class="panel setup" id="setup" aria-labelledby="setup-title">
 <div class="section-intro"><p class="eyebrow">MANDIRI · LAUNCHER PERANGKAT</p><h2 id="setup-title">Simpan deployment MANDIRI</h2><p>Simpan URL Web App Apps Script milik Anda agar mudah dibuka dari perangkat ini. QR pendaftaran orang tua dibuat dari panel guru pada deployment, karena QR harus mengarah ke sesi aktif.</p></div>

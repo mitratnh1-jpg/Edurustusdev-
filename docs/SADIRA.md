@@ -66,6 +66,34 @@ Tambahan: `my_profile`, `teacher_dashboard`, `teacher_session_detail`, `teacher_
 - Realtime tidak dipakai. Tidak ada nama orang tua/siswa yang dipublikasikan; label opsional hanya terlihat guru kelas.
 - Token login disimpan di `sessionStorage` (hilang saat tab ditutup). Parameter QR dan tiket memakai fragmen URL (`#s=…&k=…`, `#t=…`) sehingga tidak terkirim ke server atau log akses.
 
+### Harga, kuota, dan pembayaran PRO
+
+Migrasi `supabase/migrations/20261217000000_sadira_pro_billing.sql`.
+
+- **Harga:** `sadira.price_per_use()` = Rp50.000. **Satu penggunaan = satu sesi antrean pengambilan rapor untuk satu kelas** (satu baris `queue_sessions`). Jumlah tiket per sesi tetap dibatasi `max_tickets`, bukan oleh kuota bayar.
+- **Kuota per sekolah**, bukan per guru, sehingga semua guru yang ditugaskan di sekolah memakai saldo yang sama. Saldo = `sum(delta)` dari `sadira.credit_ledger` (buku besar hanya-tambah). Jenis baris: `purchase` (+jumlah, `order_id` unik), `grant` (+jumlah, `grant_key` unik), `use` (−1, `session_id` unik). Constraint unik membuat satu tagihan tidak bisa dikreditkan dua kali dan satu sesi tidak bisa memotong kuota dua kali, bahkan bila fungsi dipanggil bersamaan.
+- **Tagihan** (`sadira.payment_orders`): kode `SDR-XXXXXX`, jumlah 1–20, nominal `jumlah × 50.000 + kode unik 1–999`. Indeks unik parsial pada `total_amount` untuk status `pending`/`submitted` menjamin tidak ada dua tagihan terbuka bernominal sama, jadi admin cukup mencocokkan nominal mutasi. Tagihan `pending` kedaluwarsa 72 jam (diperbarui malas saat data dibaca, tanpa cron). Maksimal 3 tagihan terbuka per sekolah dan 10 pembuatan tagihan per jam per guru.
+- **Rekening:** Bank Mandiri a.n. HENDRA SETIAWAN, no. rek 1390021407238 (sama dengan halaman donasi). Nomor rekening hanya ditampilkan di `pro/app.js`; database tidak menyimpannya.
+
+Idempotensi (tidak saling menimpa):
+
+| Operasi | Kunci | Perilaku bila diulang |
+| --- | --- | --- |
+| `teacher_payment_create(p_school_id, p_quantity, p_idempotency_key)` | `unique (requested_by, idempotency_key)` | Mengembalikan tagihan yang sama (`replayed: true`); jumlah baru diabaikan |
+| `teacher_session_create(…, p_idempotency_key)` | `unique (created_by, create_key)` + `pg_advisory_xact_lock` per sekolah | Mengembalikan sesi yang sama tanpa memotong kuota lagi |
+| `teacher_payment_submit(order_id, nama, tanggal)` | baris dikunci `for update` | Tetap `submitted`; `submitted_at` pertama dipertahankan |
+| `teacher_payment_cancel(order_id)` | status | Sudah batal → `already: true` |
+| `payment_confirm` (admin) | `for update` + `credit_ledger.order_id` unik + `on conflict do nothing` | Sudah lunas → `already: true`, kuota tidak bertambah |
+| `grant_credit` (admin) | `credit_ledger.grant_key` unik | Kunci sama → `already: true` |
+
+`payment_confirm` wajib membawa `expected_total` yang harus sama dengan nominal tagihan, sehingga admin yang membuka data usang tidak mengonfirmasi tagihan yang salah. Pembuatan sesi mengunci dompet sekolah dengan advisory lock sebelum memeriksa saldo, sehingga 12 permintaan serentak pada saldo 3 menghasilkan tepat 3 sesi (diuji).
+
+Browser membuat kunci 128 bit (`crypto.getRandomValues`) per formulir dan menyimpannya di `sessionStorage` (`sadira_pro_keys`) sampai server menjawab sukses. Bila koneksi putus lalu guru menekan tombol lagi, kunci yang sama dikirim ulang. Panel `/admin` membuat kunci baru untuk setiap pemberian kuota manual setelah sukses.
+
+Alur guru: Panel guru → **Kuota dan pembayaran** → **Beli kuota lewat transfer Bank Mandiri** → isi jumlah → **Buat tagihan transfer** → transfer nominal persis dengan berita `SDR-…` → **Saya sudah transfer** (nama pengirim dan tanggal). Alur admin: `/admin` → SADIRA PRO → **Pembayaran Bank Mandiri** → ketik nominal dari mutasi di kotak cari → **Konfirmasi lunas** atau **Tolak** (wajib alasan). Dasbor dan lencana menu ikut menghitung pembayaran yang menunggu verifikasi. Panel Admin Pusat cadangan di halaman PRO tidak memuat pembayaran; verifikasi pembayaran hanya lewat `/admin` agar tercatat atas email Access.
+
+Retensi `admin_purge_old_data` menghapus sesi lama, tetapi baris `use` di buku besar tetap ada (`session_id` tanpa foreign key), sehingga saldo tidak berubah.
+
 ### Admin Pusat lewat panel /admin (satu login)
 
 Verifikasi guru, sekolah, kelas, penugasan, dan retensi dikelola dari menu **Aplikasi → SADIRA PRO** di panel `/admin`. Login cukup sekali lewat Cloudflare Access. Panel Admin Pusat di halaman PRO (login Supabase + MFA) tetap ada sebagai cadangan.
@@ -73,7 +101,7 @@ Verifikasi guru, sekolah, kelas, penugasan, dan retensi dikelola dari menu **Apl
 Alur:
 
 1. Browser admin memanggil `/api/admin/sadira`, `/api/admin/sadira/summary`, atau `POST /api/admin/sadira` dengan `{ action, args }`.
-2. Worker memverifikasi JWT Cloudflare Access (fail-closed), mewajibkan peran `admin` (editor ditolak), memeriksa Origin dan `X-Requested-With` untuk POST, menerapkan `RATE_LIMITER_ADMIN`, lalu memvalidasi aksi dari daftar tetap (`school_save`, `class_save`, `review_registration`, `set_account_status`, `assign_class`, `purge_old_data`) beserta UUID, panjang teks, format kode sekolah, dan tahun ajaran.
+2. Worker memverifikasi JWT Cloudflare Access (fail-closed), mewajibkan peran `admin` (editor ditolak), memeriksa Origin dan `X-Requested-With` untuk POST, menerapkan `RATE_LIMITER_ADMIN`, lalu memvalidasi aksi dari daftar tetap (`school_save`, `class_save`, `review_registration`, `set_account_status`, `assign_class`, `purge_old_data`, `payment_confirm`, `payment_reject`, `grant_credit`) beserta UUID, panjang teks, format kode sekolah, dan tahun ajaran.
 3. Worker memanggil RPC `public.server_admin(p_actor_email, p_action, p_args)` dengan secret key Supabase dan batas waktu 8 detik. Pesan kesalahan teknis dari database disamarkan; hanya pesan validasi buatan sendiri yang diteruskan.
 4. `server_admin` hanya bisa dijalankan peran `service_role` (grant dan pemeriksaan JWT di dalam fungsi). Fungsi ini menyimpan email admin dalam pengaturan transaksi `sadira.actor_email`, lalu memanggil fungsi `admin_*` yang sudah ada. `sadira.require_admin()` menerima konteks server ini; jalur pengguna biasa tetap wajib `super_admin` + `aal2`. Pengguna yang memalsukan `sadira.actor_email` tetap ditolak karena perannya bukan `service_role`.
 5. Audit Supabase (`admin_audit_logs.actor_email`) dan log aktivitas D1 (`sadira:<aksi>`) mencatat email Access.
@@ -82,18 +110,18 @@ Notifikasi: saat panel `/admin` dibuka, aplikasi meminta `sadira/summary` sekali
 
 Pemasangan:
 
-1. Jalankan `supabase/migrations/20261216000000_sadira_pro_admin_server.sql` di Supabase → SQL Editor (setelah migrasi `20261215000000`).
+1. Jalankan `supabase/migrations/20261216000000_sadira_pro_admin_server.sql` lalu `20261217000000_sadira_pro_billing.sql` di Supabase → SQL Editor (setelah migrasi `20261215000000`).
 2. Supabase → Project Settings → API Keys → buat **secret key** (`sb_secret_…`). Kunci ini melewati RLS, jadi hanya disimpan sebagai secret Worker, tidak pernah di repo, `wrangler.jsonc`, atau browser.
 3. Simpan dua secret Worker:
    ```bash
-   npx wrangler secret put SADIRA_SUPABASE_URL
-   npx wrangler secret put SADIRA_SUPABASE_SECRET
+   npx wrangler secret put SADIRA_DB_URL
+   npx wrangler secret put SADIRA_DB_SECRET
    ```
    Isi pertama `https://<ref>.supabase.co`, kedua secret key. Bisa juga lewat Cloudflare → Workers → edurustusdev → Settings → Variables and Secrets (tipe Secret).
 4. Perkuat aplikasi Cloudflare Access untuk `/admin*` dan `/api/admin*`: login Google dengan verifikasi 2 langkah aktif, atau OTP email, dan masa sesi singkat (misalnya 8–24 jam). Access kini menjadi satu-satunya gerbang Admin Pusat.
 5. Buka `/admin/#/sadira_pro`. Bila muncul "SADIRA PRO belum dihubungkan", periksa langkah 1–3.
 
-Rotasi: bila secret key terpapar, buat kunci baru di Supabase, perbarui `SADIRA_SUPABASE_SECRET`, lalu hapus kunci lama.
+Rotasi: bila secret key terpapar, buat kunci baru di Supabase, perbarui `SADIRA_DB_SECRET`, lalu hapus kunci lama.
 
 ### Penerapan PRO (urutan)
 
@@ -106,7 +134,7 @@ Rotasi: bila secret key terpapar, buat kunci baru di Supabase, perbarui `SADIRA_
    update sadira.profiles set role = 'super_admin', account_status = 'active'
    where user_id = (select id from auth.users where email = 'email-admin@domain');
    ```
-6. Isi `web/public/tools/sadira/pro/config.js` dengan URL proyek (`https://<ref>.supabase.co`) dan **publishable/anon key**. Jangan pernah memasukkan `service_role`/secret key. CSP aset statis (`web/public/_headers`) mengizinkan `https://*.supabase.co`; persempit ke host proyek bila sudah pasti.
+6. Isi `apiUrl` di `web/public/tools/sadira/pro/config.js` dengan URL proyek (`https://<ref>.supabase.co`) dan **publishable/anon key**. Jangan pernah memasukkan `service_role`/secret key. CSP aset statis (`web/public/_headers`) mengizinkan `https://*.supabase.co`; persempit ke host proyek bila sudah pasti.
 7. Aktifkan Turnstile untuk masuk, daftar, dan pemulihan kata sandi:
    1. Cloudflare → Turnstile → Add widget. Hostname `edu.rutusdev.com` (tambahkan host staging bila ada), mode **Managed**. Catat site key dan secret key.
    2. Supabase → Authentication → Attack Protection → **Enable Captcha protection** → provider **Turnstile**, tempel **secret key** di sana. Secret key hanya disimpan di Supabase, tidak pernah di repo.
@@ -136,7 +164,7 @@ Lihat `web/public/tools/sadira/README.md` untuk instalasi pengguna. Catatan tekn
 | Data orang tua | Hanya label opsional ≤ 40 karakter + persetujuan privasi |
 | Tiket ganda | Satu tiket aktif per perangkat per sesi (MANDIRI dapat dimatikan lewat `app_settings`) |
 | Masa berlaku sesi/QR | Default 8 jam, dapat diubah 1–24 jam per sesi |
-| Paket PRO | Tidak ditetapkan di kode |
+| Paket PRO | Rp50.000 per penggunaan (1 sesi antrean satu kelas), bayar transfer Bank Mandiri dengan kode unik |
 | Update template MANDIRI | Ganti berkas → Inisialisasi (menambah kolom tanpa menghapus) → deploy versi baru pada deployment yang sama |
 
 ## Status kriteria penerimaan §10
@@ -154,6 +182,10 @@ Lihat `web/public/tools/sadira/README.md` untuk instalasi pengguna. Catatan tekn
 | AC-09 | Responsif, state loading/kosong/error, status berlabel teks |
 | AC-10 | Retensi, cadangan, kuota, dan pemulihan didokumentasikan di sini dan di README MANDIRI |
 
+## Istilah di halaman publik
+
+Teks yang dibaca guru, orang tua, dan admin (portal, halaman PRO, panduan, katalog, tutorial, panel `/admin`) memakai istilah "database cloud" atau "database SADIRA PRO", tidak menyebut nama penyedia. Nama penyedia hanya muncul di dokumen teknis ini, nama folder `supabase/`, dan validasi host di kode. Variabel Worker memakai nama umum `SADIRA_DB_URL` dan `SADIRA_DB_SECRET`; `config.js` memakai `apiUrl`.
+
 ## Tampilan
 
 Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat Ajar Terpadu): latar `#fcfbfa`, obsidian `#080B14`, biru `#0369A1`, aksen langit `#38BDF8`, garis `#e5e0da`; font Space Grotesk (judul), Inter (isi), JetBrains Mono (label). Header berupa bilah terang melayang berisi logo `/logo-rutusdev-edu.png` dan nama aplikasi. Hero gelap berlatar titik. Layar masuk/daftar PRO berupa kartu terbelah: formulir dengan logo Rutusdev Edu di satu sisi dan panel biru melengkung berisi ajakan beralih (daftar ↔ masuk) di sisi lain. Panel bergeser ke sisi berlawanan saat mode berganti (animasi dimatikan bila `prefers-reduced-motion`). Di layar ≤ 720 px panel biru turun ke bawah formulir. Footer gelap bersudut atas 28 px meniru `AppFooter.tsx`: pill "developed by @hndx07" ke rutusdev.com, teks gratis/open source dengan tautan privasi, dan satu tombol "Free to donate" ke `/donasi/` (halaman statis tidak bisa membuka modal donasi React). Semua gaya ada di `app.css`; tidak ada gaya inline sehingga CSP `style-src 'self' https://fonts.googleapis.com` tetap terpenuhi.
@@ -165,6 +197,7 @@ Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat A
 - Langkah 2 instalasi di portal punya tombol **Salin kode** dan **Unduh** untuk `Code.gs`, `Index.html`, dan `Qr.html`. `app.js` mengambil berkas dengan `fetch` dari origin sendiri, memastikan isinya cocok (penanda `function doGet`, `google.script.run`, `window.QSQR`), lalu menyalin ke clipboard atau mengunduh sebagai Blob `text/plain;charset=utf-8`. Pengguna tidak lagi membuka kode mentah di tab browser.
 - `web/public/_headers` memberi `Content-Type: text/plain; charset=utf-8`, `Content-Disposition: attachment`, dan `X-Robots-Tag: noindex` untuk ketiga berkas dan `README.md`, sebagai cadangan bila berkas dibuka langsung. Sebelumnya README tampil dengan huruf rusak karena tidak ada charset.
 - `panduan/index.html` adalah versi HTML dari `README.md`, dirender dengan `shared/md.ts` lalu dibungkus header dan footer SADIRA. Bila README berubah, render ulang bagian isinya agar kedua berkas tetap sama.
+- Migrasi `0022` menambahkan harga dan cara bayar PRO ke teks katalog dan menghapus nama penyedia database dari teks publik.
 - Migrasi `0021` menulis ulang teks katalog dengan `char(10)` karena baris baru pada migrasi 0020 hilang ketika SQL ditempel di Console D1.
 
 ## Cara menguji
@@ -175,11 +208,16 @@ Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat A
   createdb sadira_test
   psql -d sadira_test -v ON_ERROR_STOP=1 -f supabase/tests/stub_auth.sql
   psql -d sadira_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261215000000_sadira_pro.sql
+  psql -d sadira_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000000_sadira_pro_admin_server.sql
+  psql -d sadira_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261217000000_sadira_pro_billing.sql
   psql -d sadira_test -f supabase/tests/sadira_pro_smoke.sql
+  psql -d sadira_test -f supabase/tests/sadira_pro_server_admin.sql
+  psql -d sadira_test -f supabase/tests/sadira_pro_billing.sql
   ```
+  Sebelum dua berkas uji terakhir, buat peran `service_role` dan beri `usage` pada skema `auth` dan `extensions`. `sadira_pro_billing.sql` memeriksa: sesi tanpa kuota ditolak, tagihan dengan kunci sama tidak berlipat, submit ulang idempoten, nominal salah ditolak, konfirmasi ulang tidak menambah kuota, kuota manual dengan kunci sama hanya sekali, sesi dengan kunci sama tidak memotong kuota lagi, dan batas 3 tagihan terbuka.
   Hasil yang diharapkan: admin tanpa MFA ditolak, kelas sekolah lain ditolak saat persetujuan, guru pending/lain ditolak, kode salah ditolak, tiket duplikat perangkat ditolak, kuota penuh ditolak, transisi status tidak sah ditolak, sesi dijeda/ditutup menolak tiket, dan pembatasan percobaan kode salah aktif.
 - Uji konkurensi: buat sesi berkuota besar, jalankan 40 proses `psql` paralel yang memanggil `public_ticket_create`, lalu periksa `count(*) = count(distinct queue_number)`.
 
 ## Dampak beban
 
-Tidak ada endpoint Worker, query D1 runtime, cron, atau polling baru di server Rutusdev Edu. Halaman PRO dan MANDIRI adalah aset statis. Beban PRO berada di Supabase; beban MANDIRI di kuota Google pemilik deployment. Status diperbarui manual oleh pengguna.
+Halaman PRO dan MANDIRI adalah aset statis. Pembayaran tidak menambah endpoint publik, cron, atau polling: guru memanggil RPC database langsung, dan panel `/admin` hanya memanggil `/api/admin/sadira` saat admin membuka atau menekan tombol. Kedaluwarsa tagihan diperbarui saat data dibaca. Beban PRO berada di Supabase; beban MANDIRI di kuota Google pemilik deployment. Status diperbarui manual oleh pengguna.

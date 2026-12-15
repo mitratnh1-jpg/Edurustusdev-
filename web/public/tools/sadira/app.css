@@ -140,6 +140,9 @@ code { max-width: 100%; overflow-wrap: anywhere; border-radius: 5px; background:
 .path h2 { margin: 4px 0; font-size: 21px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .path p, .path li { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .path ul { margin: 6px 0 4px; padding-left: 20px; }
+.path .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--ink); }
+.path .price strong { font: 600 24px/1.2 var(--head); letter-spacing: -.02em; }
+.path .price span { color: var(--muted); font-size: 14px; }
 .path li { padding: 3px 0; }
 .path .button { margin-top: auto; align-self: flex-start; }
 .path.pro { border-top: 4px solid var(--blue); }
@@ -164,7 +167,9 @@ code { max-width: 100%; overflow-wrap: anywhere; border-radius: 5px; background:
 .badge { display: inline-block; padding: 4px 9px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--sand); color: #2b2925; font: 500 12px/1.4 var(--mono); letter-spacing: .03em; line-height: 1.4; }
 .b-waiting, .b-paused, .b-pending { border-color: #ecd5a6; background: #fff7e7; color: #5d3f0c; }
 .b-called, .b-serving { border-color: #a9d3ec; background: #e6f3fb; color: #0c3a57; }
-.b-completed, .b-open, .b-active { border-color: #b8dcc8; background: #e8f5ee; color: #155a37; }
+.b-completed, .b-open, .b-active, .b-paid { border-color: #b8dcc8; background: #e8f5ee; color: #155a37; }
+.b-submitted { border-color: #a9d3ec; background: #e6f3fb; color: #0c3a57; }
+.b-rejected { border-color: #ecb8b8; background: #fff1f1; color: #7a1d1d; }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; font-weight: 400; font-size: 14px; }
 .check input { width: 22px; height: 22px; min-height: 22px; flex: 0 0 22px; margin-top: 2px; }
 .checks { display: grid; gap: 2px; }
@@ -180,6 +185,7 @@ code { max-width: 100%; overflow-wrap: anywhere; border-radius: 5px; background:
 .ticket-card span { color: #e4e4e8; overflow-wrap: anywhere; }
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .facts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.facts.one { grid-template-columns: 1fr; }
 .facts > div { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--sand); }
 .facts b { display: block; font: 600 21px/1.25 var(--head); line-height: 1.25; overflow-wrap: anywhere; }
 .facts span { color: var(--muted); font-size: 12px; }
@@ -197,11 +203,25 @@ code { max-width: 100%; overflow-wrap: anywhere; border-radius: 5px; background:
 .subform h3 { margin: 0; font-size: 16px; font-weight: 600; }
 details.panel > summary { cursor: pointer; font-size: 18px; font-weight: 600; line-height: 1.4; min-height: 32px; }
 details.panel[open] > summary { margin-bottom: 8px; }
+details.sub { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+details.sub > summary { cursor: pointer; font-weight: 600; line-height: 1.4; min-height: 28px; overflow-wrap: anywhere; }
+details.sub[open] > summary { margin-bottom: 4px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.warn-text { color: #5d3f0c; font-weight: 600; }
+.order-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.order-head strong { min-width: 0; }
+.pay-box { display: grid; gap: 0; padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sand); }
+.pay-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pay-row:last-child { border-bottom: 0; }
+.pay-row > div { display: grid; min-width: 0; flex: 1 1 160px; }
+.pay-val { font-size: 15px; overflow-wrap: anywhere; }
+b.pay-val { font-size: 17px; }
 .wrap.narrow h2 { margin: 6px 0; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   .paths { grid-template-columns: 1fr; }
   .grid-3 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {

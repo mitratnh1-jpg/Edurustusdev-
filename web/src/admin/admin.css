@@ -170,6 +170,8 @@ code{font-family:var(--mono);background:var(--sand);border:1px solid var(--line)
 .sp-assign{margin-top:10px}.sp-assign select{flex:1 1 220px;width:auto;min-width:0}
 .sp-add>summary{cursor:pointer;margin-top:14px;font-weight:500;color:var(--blue)}.sp-add .form{margin-top:10px}
 details.box.sp-add>summary{margin-top:0;font:500 18px var(--head);color:var(--txt)}details.box.sp-add[open]>summary{margin-bottom:10px}
+.sp-paid{background:#dcf2e8;color:var(--ok)}.sp-submitted{background:#e6f3fb;color:#0c3a57}.sp-pending{background:#fff7e7;color:#5d3f0c}
+.sp-order .sp-who b{font:600 19px var(--mono)}.sp-order .fld{margin-top:4px}.sp-find{max-width:420px;margin-top:10px}
 .sp-num{width:110px}.sp-setup{margin-top:14px;line-height:1.7}
 @media(max-width:640px){.sp-form{grid-template-columns:1fr}.sp-alert .btn{width:100%;justify-content:center}}
 

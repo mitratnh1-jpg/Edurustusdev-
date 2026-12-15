@@ -1,5 +1,5 @@
 window.SADIRA_PRO_CONFIG = Object.freeze({
-  supabaseUrl: '',
+  apiUrl: '',
   publishableKey: '',
   turnstileSiteKey: ''
 });

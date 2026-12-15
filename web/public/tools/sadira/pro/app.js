@@ -2,7 +2,7 @@
   'use strict';
 
   var cfg = window.SADIRA_PRO_CONFIG || {};
-  var BASE = String(cfg.supabaseUrl || '').trim().replace(/\/+$/, '');
+  var BASE = String(cfg.apiUrl || '').trim().replace(/\/+$/, '');
   var KEY = String(cfg.publishableKey || '').trim();
   var TS_KEY = /^[0-9A-Za-z_-]{10,80}$/.test(String(cfg.turnstileSiteKey || '').trim()) ? String(cfg.turnstileSiteKey).trim() : '';
   var TS_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -20,6 +20,9 @@
   var tsWidget = null;
   var TICKET_LABEL = { waiting: 'Menunggu', called: 'Dipanggil', serving: 'Sedang dilayani', completed: 'Selesai', skipped: 'Dilewati', cancelled: 'Dibatalkan' };
   var SESSION_LABEL = { draft: 'Draf', open: 'Dibuka', paused: 'Dijeda', closed: 'Ditutup', expired: 'Kedaluwarsa' };
+  var ORDER_LABEL = { pending: 'Menunggu transfer', submitted: 'Menunggu verifikasi', paid: 'Lunas', rejected: 'Ditolak', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
+  var BANK = { name: 'Bank Mandiri', holder: 'HENDRA SETIAWAN', account: '1390021407238' };
+  var KEY_STORE = 'sadira_pro_keys';
   var ACCOUNT_LABEL = { pending: 'Menunggu verifikasi', active: 'Aktif', rejected: 'Ditolak', suspended: 'Ditangguhkan' };
   var ACTIONS = {
     waiting: [['called', 'Panggil', 'secondary'], ['cancelled', 'Batalkan', 'danger']],
@@ -263,7 +266,7 @@
 
   function notConfigured() {
     render('SADIRA PRO belum aktif', [h('section', { class: 'panel' }, [
-      h('p', { text: 'Layanan PRO belum dikonfigurasi pada situs ini. Pengelola Rutusdev Edu perlu mengisi URL proyek Supabase dan publishable key di config.js.' }),
+      h('p', { text: 'Layanan PRO belum dikonfigurasi pada situs ini. Pengelola Rutusdev Edu perlu mengisi alamat API database cloud dan kunci publik di config.js.' }),
       h('p', { class: 'help', text: 'Sambil menunggu, sekolah dapat memakai jalur SADIRA MANDIRI dengan Google Apps Script.' }),
       h('p', {}, h('a', { class: 'button primary', href: '/tools/sadira/#mandiri', text: 'Lihat SADIRA MANDIRI' }))
     ])]);
@@ -572,25 +575,165 @@
     }).catch(function (e) { flash(panel, e.message, 'error'); setStatus(''); });
   }
 
-  function teacherView() {
+  function rupiah(n) {
+    return 'Rp' + Number(n || 0).toLocaleString('id-ID');
+  }
+
+  function newKey() {
+    var a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  function formKey(name) {
+    var all = store('session', KEY_STORE) || {};
+    if (!/^[0-9a-f]{32}$/.test(all[name] || '')) { all[name] = newKey(); store('session', KEY_STORE, all); }
+    return all[name];
+  }
+
+  function dropKey(name) {
+    var all = store('session', KEY_STORE) || {};
+    delete all[name];
+    store('session', KEY_STORE, all);
+  }
+
+  function copyValue(label, value, box) {
+    return btn('Salin ' + label, 'secondary small', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(value).then(function () { flash(box, label.charAt(0).toUpperCase() + label.slice(1) + ' tersalin.', 'ok'); }, function () { flash(box, 'Salin manual: ' + value); });
+      else flash(box, 'Salin manual: ' + value);
+    });
+  }
+
+  function payRow(label, value, copyLabel, box, strong) {
+    return h('div', { class: 'pay-row' }, [
+      h('div', {}, [h('span', { class: 'help', text: label }), h(strong ? 'b' : 'span', { class: 'mono pay-val', text: value })]),
+      copyLabel ? copyValue(copyLabel, value.replace(/[^0-9A-Z-]/g, ''), box) : null
+    ]);
+  }
+
+  function orderItem(o, done) {
+    var box = h('div', { class: 'item stack order' });
+    var open = o.status === 'pending' || o.status === 'submitted';
+    box.append(
+      h('div', { class: 'order-head' }, [
+        h('strong', { text: o.reference + ' · ' + o.quantity + ' penggunaan' }),
+        badge(o.status, ORDER_LABEL)
+      ]),
+      h('p', { class: 'help', text: o.school_name + ' · dibuat ' + fmtTime(o.created_at) + (o.status === 'pending' ? ' · bayar sebelum ' + fmtTime(o.expires_at) : '') })
+    );
+    if (open) {
+      box.append(h('div', { class: 'pay-box' }, [
+        payRow('Bank', BANK.name, null, box),
+        payRow('Atas nama', BANK.holder, null, box),
+        payRow('Nomor rekening', BANK.account, 'nomor rekening', box, true),
+        payRow('Nominal tepat (termasuk kode unik ' + o.unique_code + ')', rupiah(o.total_amount), 'nominal', box, true),
+        payRow('Berita transfer', o.reference, 'berita', box, true)
+      ]));
+    }
+    if (o.status === 'pending') {
+      var sender = h('input', { id: 'snd' + o.order_id, maxlength: '80', autocomplete: 'name', placeholder: 'Nama di rekening pengirim' });
+      var when = h('input', { id: 'tgl' + o.order_id, type: 'date', value: new Date().toLocaleDateString('sv-SE') });
+      var send = btn('Saya sudah transfer', 'primary', null, 'submit');
+      box.append(
+        h('p', { class: 'help', text: 'Transfer dengan nominal persis seperti di atas agar pembayaran dapat dicocokkan otomatis dengan mutasi rekening.' }),
+        h('form', { novalidate: true, onsubmit: function (e) {
+          e.preventDefault();
+          if (sender.value.trim().length < 2) return flash(box, 'Isi nama pemilik rekening pengirim.', 'error');
+          busy(send, true);
+          rpc('teacher_payment_submit', { p_order_id: o.order_id, p_sender_name: sender.value, p_transfer_date: when.value })
+            .then(function () { done('Konfirmasi transfer ' + o.reference + ' terkirim. Admin akan memverifikasi.'); })
+            .catch(function (err) { flash(box, err.message, 'error'); busy(send, false); });
+        } }, [h('div', { class: 'grid-2' }, [field('Nama pengirim', sender), field('Tanggal transfer', when)]), h('div', { class: 'actions' }, [send, btn('Batalkan tagihan', 'danger', function () {
+          if (!confirm('Batalkan tagihan ' + o.reference + '? Jangan batalkan bila sudah transfer.')) return;
+          rpc('teacher_payment_cancel', { p_order_id: o.order_id }).then(function () { done('Tagihan ' + o.reference + ' dibatalkan.'); }).catch(function (err) { flash(box, err.message, 'error'); });
+        })])])
+      );
+    } else if (o.status === 'submitted') {
+      box.append(h('p', { class: 'help', text: 'Transfer dilaporkan atas nama ' + (o.sender_name || '-') + ' pada ' + (o.transfer_date || '-') + '. Kuota bertambah setelah admin mencocokkan mutasi.' }));
+    } else if (o.status === 'rejected' && o.review_note) {
+      box.append(note('Alasan: ' + o.review_note, 'warn'));
+    } else if (o.status === 'paid') {
+      box.append(h('p', { class: 'help', text: rupiah(o.total_amount) + ' diterima ' + fmtTime(o.verified_at) + '.' }));
+    }
+    return box;
+  }
+
+  function billingPanel(b, done) {
+    var panel = h('section', { class: 'panel', id: 'billing' });
+    var price = b.unit_price || 50000;
+    panel.append(
+      h('h2', { text: 'Kuota dan pembayaran' }),
+      h('p', { class: 'help', text: 'Harga ' + rupiah(price) + ' per penggunaan. Satu penggunaan = satu sesi antrean pengambilan rapor untuk satu kelas. Kuota berkurang saat sesi dibuat, bukan saat tiket diambil.' })
+    );
+    if (b.schools.length) {
+      panel.append(h('div', { class: 'facts' + (b.schools.length === 1 ? ' one' : b.schools.length === 2 ? ' two' : '') }, b.schools.map(function (s) {
+        return h('div', {}, [h('b', { text: String(s.balance) }), h('span', { text: 'Sisa kuota · ' + s.name })]);
+      })));
+    }
+    if (b.schools.length) {
+      var schoolSel = h('select', { id: 'paySchool' }, b.schools.map(function (s) { return h('option', { value: s.school_id, text: s.name }); }));
+      var qty = h('input', { id: 'payQty', type: 'number', min: '1', max: '20', value: '1', inputmode: 'numeric' });
+      var total = h('p', { class: 'help', 'aria-live': 'polite' });
+      var buy = btn('Buat tagihan transfer', 'primary', null, 'submit');
+      function preview() {
+        var n = Math.floor(Number(qty.value));
+        total.textContent = n >= 1 && n <= 20 ? 'Total ' + rupiah(n * price) + ' ditambah kode unik Rp1–Rp999 untuk memudahkan verifikasi.' : 'Isi jumlah 1–20.';
+      }
+      qty.addEventListener('input', preview);
+      preview();
+      var buyForm = h('details', { class: 'sub' }, [h('summary', { text: 'Beli kuota lewat transfer Bank Mandiri' }), h('form', { novalidate: true, onsubmit: function (e) {
+        e.preventDefault();
+        var n = Math.floor(Number(qty.value));
+        if (!(n >= 1 && n <= 20)) return flash(panel, 'Jumlah penggunaan harus 1–20.', 'error');
+        busy(buy, true);
+        rpc('teacher_payment_create', { p_school_id: schoolSel.value, p_quantity: n, p_idempotency_key: formKey('pay') })
+          .then(function (o) { dropKey('pay'); done('Tagihan ' + o.reference + ' dibuat. Transfer ' + rupiah(o.total_amount) + ' sesuai petunjuk.'); })
+          .catch(function (err) { flash(panel, err.message, 'error'); busy(buy, false); });
+      } }, [b.schools.length > 1 ? field('Sekolah', schoolSel) : null, field('Jumlah penggunaan', qty), total, buy])]);
+      panel.append(buyForm);
+    }
+    var orders = b.orders || [];
+    if (orders.length) {
+      panel.append(h('h3', { text: 'Tagihan' }));
+      orders.forEach(function (o) { panel.append(orderItem(o, done)); });
+    }
+    return panel;
+  }
+
+  function teacherView(message) {
     setStatus('Memuat kelas…', true);
-    rpc('teacher_dashboard').then(function (d) {
+    Promise.all([rpc('teacher_dashboard'), rpc('teacher_billing')]).then(function (all) {
+      var d = all[0], bill = all[1];
+      var left = {};
+      bill.schools.forEach(function (s) { left[s.school_id] = s.balance; });
       var panel = h('section', { class: 'panel' });
-      var classSel = h('select', { id: 'classSel' }, d.classes.map(function (c) { return h('option', { value: c.class_id, text: c.school_name + ' · ' + c.class_name + ' (' + c.academic_year + ')' }); }));
+      var classSel = h('select', { id: 'classSel' }, d.classes.map(function (c) { return h('option', { value: c.class_id, text: c.school_name + ' · ' + c.class_name + ' (' + c.academic_year + ')', 'data-school': c.school_id }); }));
       var date = h('input', { id: 'sessDate', type: 'date', value: new Date().toLocaleDateString('sv-SE') });
       var hours = h('input', { id: 'sessHours', type: 'number', min: '1', max: '24', value: '8', inputmode: 'numeric' });
       var max = h('input', { id: 'sessMax', type: 'number', min: '1', max: '2000', value: '300', inputmode: 'numeric' });
       var submit = btn('Buat sesi dan QR', 'primary wide', null, 'submit');
       panel.append(h('h2', { text: 'Buat sesi antrean' }));
+      var quota = h('p', { class: 'help', 'aria-live': 'polite' });
+      function showQuota() {
+        var opt = classSel.options[classSel.selectedIndex];
+        var n = opt ? Number(left[opt.getAttribute('data-school')] || 0) : 0;
+        quota.textContent = n > 0 ? 'Sisa kuota sekolah: ' + n + ' penggunaan. Membuat sesi memakai 1 penggunaan.' : 'Kuota sekolah habis. Beli kuota di bagian Kuota dan pembayaran.';
+        quota.className = n > 0 ? 'help' : 'help warn-text';
+      }
+      classSel.addEventListener('change', showQuota);
+      if (message) panel.append(note(message, 'ok'));
       if (!d.classes.length) panel.append(note('Belum ada kelas yang ditugaskan. Hubungi Admin Pusat.', 'warn'));
-      else panel.append(h('form', { novalidate: true, onsubmit: function (e) {
-        e.preventDefault();
-        busy(submit, true);
-        rpc('teacher_session_create', { p_class_id: classSel.value, p_session_date: date.value, p_hours: Number(hours.value), p_max_tickets: Number(max.value) })
-          .then(function (r) { sessionDetail(r.session_id, true); })
-          .catch(function (err) { flash(panel, err.message, 'error'); busy(submit, false); });
-      } }, [field('Kelas', classSel), h('div', { class: 'grid-3' }, [field('Tanggal', date), field('Berlaku (jam)', hours), field('Kuota tiket', max)]), submit]));
-      var list = h('section', { class: 'panel' }, [h('div', { class: 'head' }, [h('h2', { text: 'Sesi 30 hari terakhir' }), btn('Muat ulang', 'secondary', teacherView)])]);
+      else {
+        showQuota();
+        panel.append(h('form', { novalidate: true, onsubmit: function (e) {
+          e.preventDefault();
+          busy(submit, true);
+          rpc('teacher_session_create', { p_class_id: classSel.value, p_session_date: date.value, p_hours: Number(hours.value), p_max_tickets: Number(max.value), p_idempotency_key: formKey('session') })
+            .then(function (r) { dropKey('session'); sessionDetail(r.session_id, true); })
+            .catch(function (err) { flash(panel, err.message, 'error'); busy(submit, false); });
+        } }, [field('Kelas', classSel), h('div', { class: 'grid-3' }, [field('Tanggal', date), field('Berlaku (jam)', hours), field('Kuota tiket', max)]), quota, submit]));
+      }
+      var list = h('section', { class: 'panel' }, [h('div', { class: 'head' }, [h('h2', { text: 'Sesi 30 hari terakhir' }), btn('Muat ulang', 'secondary', function () { teacherView(); })])]);
       if (!d.sessions.length) list.append(h('p', { class: 'help', text: 'Belum ada sesi.' }));
       d.sessions.forEach(function (s) {
         list.append(h('div', { class: 'item' }, [
@@ -598,7 +741,7 @@
           btn('Kelola', 'secondary', function () { sessionDetail(s.session_id); })
         ]));
       });
-      render('Panel guru', [panel, list]);
+      render('Panel guru', [panel, billingPanel(bill, teacherView), list]);
     }).catch(function (e) { render('Panel guru', [note(e.message, 'error')]); });
   }
 
@@ -616,7 +759,7 @@
       }
       var live = s.status === 'open' || s.status === 'paused';
       panel.append(
-        btn('← Panel guru', 'secondary', teacherView),
+        btn('← Panel guru', 'secondary', function () { teacherView(); }),
         h('h2', { text: s.class_name + ' · ' + s.session_date }),
         h('p', {}, [badge(s.status, SESSION_LABEL), h('span', { class: 'help inline', text: ' ' + s.school_name + ' · sampai ' + fmtTime(s.expires_at) + ' · kuota ' + s.max_tickets })]),
         h('div', { class: 'facts' }, [
@@ -654,7 +797,7 @@
       });
       if (message) panel.append(note(message, 'ok'));
       render('Kelola sesi', [panel, list]);
-    }).catch(function (e) { render('Kelola sesi', [note(e.message, 'error'), btn('← Panel guru', 'secondary', teacherView)]); });
+    }).catch(function (e) { render('Kelola sesi', [note(e.message, 'error'), btn('← Panel guru', 'secondary', function () { teacherView(); })]); });
   }
 
   function adminView(message) {
