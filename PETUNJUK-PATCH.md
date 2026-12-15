@@ -7,6 +7,8 @@
 - Label tombol di Panel guru menjadi "Beli kuota lewat transfer bank".
 - Tutorial SADIRA: tautan "Panduan teknis MANDIRI" kini berupa tombol garis di samping "Buka portal SADIRA". Gayanya memakai kelas `.tut-cta` di `web/public/tutorial.css`; kedua tombol turun ke baris baru di layar sempit.
 
+- `Index.html` MANDIRI (berkas yang diunduh guru) kini punya footer Rutusdev Edu seperti kuis HTML Quiz Studio: logo, "</> developed by @hndx07", dan "♡ Donasi". Guru yang sudah memasang perlu menyalin ulang `Index.html` lalu membuat deploy versi baru.
+
 ## Migrasi D1
 
 Ada: `migrations/0023_sadira_tanpa_rekening.sql`, hanya UPDATE teks katalog. Panduan: `docs/migrasi/0023_sadira_tanpa_rekening.md`.
