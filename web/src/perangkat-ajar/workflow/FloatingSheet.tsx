@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface FloatingSheetProps {
@@ -17,18 +17,28 @@ interface FloatingSheetProps {
  * Lembar mengambang: bottom sheet di ponsel, dialog tengah di tablet/PC.
  * Isi digulir di dalam lembar sehingga halaman utama tidak memanjang ke bawah.
  */
+const tumpukanLembar: object[] = [];
+
 export const FloatingSheet: React.FC<FloatingSheetProps> = ({ open, title, subtitle, onClose, children, footer, fullscreen = false }) => {
+  const tutupRef = useRef(onClose);
+  tutupRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const id = {};
+    tumpukanLembar.push(id);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && tumpukanLembar[tumpukanLembar.length - 1] === id) tutupRef.current();
+    };
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
     return () => {
+      const k = tumpukanLembar.indexOf(id);
+      if (k >= 0) tumpukanLembar.splice(k, 1);
       document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

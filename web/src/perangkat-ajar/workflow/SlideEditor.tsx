@@ -1,6 +1,10 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Check, Download, Eye, History, Image as ImageIcon, Link2, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Video, Wand2 } from 'lucide-react';
-import { EFEK_DECK, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type Slide } from '../materi/utils/materiHtml';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Link2, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Video, Wand2 } from 'lucide-react';
+import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
+import { ringkasJudul } from '../materi/utils/soalLatihan';
+import { IkonPratinjau } from './IkonPratinjau';
+import { PilihIkonField } from './PilihIkonField';
+import { SlideSampulEditor } from './SlideSampulEditor';
 import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 import { sarankanKonsep } from '../materi/utils/rancangan';
 import type { PetaKonsep } from '../materi/types';
@@ -39,6 +43,7 @@ interface SlideEditorProps {
   konteksAI?: string;
   /** Kunci unit untuk riwayat revisi lintas sesi. */
   kunciUnit?: string;
+  judulUnit?: string;
 }
 
 const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
@@ -69,8 +74,18 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI, judulUnit }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
+  const [terbuka, setTerbuka] = React.useState<string | null>(null);
+  const alihKartu = (id: string) => setTerbuka((t) => (t === id ? null : id));
+  const sampulAktif: SampulOpsi = (kunciUnit && opsi.sampulUnit?.[kunciUnit]) || {};
+  const ubahSampul = (next: SampulOpsi | undefined) => {
+    if (!kunciUnit) return;
+    const peta = { ...(opsi.sampulUnit || {}) };
+    if (next) peta[kunciUnit] = next;
+    else delete peta[kunciUnit];
+    onOpsi({ ...opsi, sampulUnit: Object.keys(peta).length ? peta : undefined });
+  };
   const [panel, setPanel] = React.useState<PanelKode | null>(null);
   const bukaPanel = (k: PanelKode) => setPanel((p) => (p === k ? null : k));
   const [revKey, setRevKey] = React.useState(0);
@@ -237,6 +252,10 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             );
           })}
         </div>
+        <label className="flex items-start gap-2 text-xs text-stone-900">
+          <input type="checkbox" className="mt-0.5" checked={!opsi.tanpaIkonOtomatis} onChange={(e) => onOpsi({ ...opsi, tanpaIkonOtomatis: e.target.checked ? undefined : true })} />
+          <span>Ikon otomatis di judul slide (ikon yang dipilih per slide tetap tampil)</span>
+        </label>
         {logoIdentitas ? (
           <p className="text-[11px] text-neutral-600">Logo sekolah diambil dari Identitas, tidak perlu diisi lagi.</p>
         ) : (
@@ -287,26 +306,68 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       {panel === 'riwayat' && kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
 
       <p className="text-xs text-neutral-700 leading-relaxed">
-        Buat slide yang langsung dibaca atau dikerjakan murid: pilih paragraf untuk bacaan, langkah hanya untuk prosedur, dan poin hanya untuk daftar. Blok konten mengatur bacaan, vocabulary, listening, pertanyaan, dan ilustrasi ikon; tombol Dengar memakai suara di perangkat murid. Isi blok di bawah agar perubahan tampil sama pada pratinjau dan HTML. Slide sampul dibuat otomatis dari judul unit.
+        Buat slide yang langsung dibaca atau dikerjakan murid: pilih paragraf untuk bacaan, langkah hanya untuk prosedur, dan poin hanya untuk daftar. Blok konten mengatur bacaan, vocabulary, listening, pertanyaan, dan ilustrasi ikon; tombol Dengar memakai suara di perangkat murid. Isi blok di bawah agar perubahan tampil sama pada pratinjau dan HTML. Slide 1 (sampul) bisa diedit lewat kartu Sampul. Tekan tombol Edit pada kartu untuk membuka dan mengubahnya.
       </p>
+
+      {kunciUnit && (
+        <div style={KARTU_BIRU} className="rt-card p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">1</span>
+            <IkonPratinjau nilai={sampulAktif.ikon === undefined ? '\u{1F393}' : sampulAktif.ikon} ukuran={24} />
+            <div className="flex-1 min-w-[9rem]">
+              <p className="text-sm font-semibold text-neutral-900 break-words">Sampul: {sampulAktif.judul?.trim() || ringkasJudul(judulUnit || '') || 'Judul unit'}</p>
+              <p className="text-[11px] text-neutral-700">{Object.keys(sampulAktif).length ? 'Sudah disesuaikan' : 'Otomatis dari data unit'}</p>
+            </div>
+            <button type="button" className="rt-btn rt-btn-sm shrink-0 ml-auto" aria-expanded={terbuka === 'sampul'} aria-controls="kartu-sampul" onClick={() => alihKartu('sampul')}>
+              {terbuka === 'sampul' ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
+              {terbuka === 'sampul' ? 'Tutup' : 'Edit'}
+            </button>
+          </div>
+          {terbuka === 'sampul' && (
+            <div id="kartu-sampul" className="mt-3 pt-3 border-t border-stone-400/60">
+              <SlideSampulEditor sampul={sampulAktif} judulOtomatis={ringkasJudul(judulUnit || '')} adaLogo={logoIdentitas || !!logo.url} htmlPratinjau={htmlPratinjau} onUbah={ubahSampul} />
+            </div>
+          )}
+        </div>
+      )}
 
       {slides.map((s, i) => {
         const g = gambarUrl(s.gambar);
         const v = videoEmbed(s.video);
+        const buka = terbuka === s.id;
+        const ikonKode = ikonJudulSlide(s, i, opsi);
+        const ringkas = [
+          s.kind === 'soal' ? 'Soal latihan' : '',
+          s.content?.length ? `${s.content.length} blok` : '',
+          s.visualIntent && s.visualIntent.type !== 'none' ? 'Ada ilustrasi' : '',
+          s.gambar ? 'Ada gambar' : '',
+          s.video ? 'Ada video' : '',
+        ].filter(Boolean).join(' · ') || 'Teks';
         return (
-          <div key={s.id} style={KARTU_BIRU} className="rt-card p-3 space-y-2">
-            <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
-                <input className={`${inputKelas} flex-1 min-w-0`} value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
-                <button type="button" className="rt-btn rt-btn-sm shrink-0" onClick={() => setEditingIndex(i)} title="Buka editor teks lebar">
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Edit teks lebar</span>
+          <div key={s.id} style={KARTU_BIRU} className="rt-card p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
+              {ikonKode && <IkonPratinjau nilai={ikonKode} ukuran={24} />}
+              <div className="flex-1 min-w-[9rem]">
+                <p className="text-sm font-semibold text-neutral-900 break-words">{s.judul || 'Slide tanpa judul'}</p>
+                <p className="text-[11px] text-neutral-700">{ringkas}</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Naikkan slide ${i + 2}`}><ArrowUp className="w-4 h-4" /></button>
+                <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label={`Turunkan slide ${i + 2}`}><ArrowDown className="w-4 h-4" /></button>
+                <button type="button" className="rt-btn rt-btn-sm" aria-expanded={buka} aria-controls={`kartu-slide-${i}`} onClick={() => alihKartu(s.id)}>
+                  {buka ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
+                  {buka ? 'Tutup' : 'Edit'}
                 </button>
-                <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label="Naikkan"><ArrowUp className="w-4 h-4" /></button>
-              <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label="Turunkan"><ArrowDown className="w-4 h-4" /></button>
-              <button type="button" className={icon} onClick={() => onChange(slides.filter((_, j) => j !== i))} aria-label="Hapus slide"><Trash2 className="w-4 h-4" /></button>
+              </div>
             </div>
-
+            {buka && (
+              <div id={`kartu-slide-${i}`} className="mt-3 pt-3 border-t border-stone-400/60 space-y-3">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-stone-900">Judul slide</span>
+                  <input className={`${inputKelas} w-full`} value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
+                </label>
+                <PilihIkonField label="Ikon judul" nilai={s.ikonJudul} otomatis={opsi.tanpaIkonOtomatis ? '' : IKON_JUDUL_OTOMATIS[i % IKON_JUDUL_OTOMATIS.length]} onUbah={(v) => set(i, { ikonJudul: v })} />
             {adaKonsep && (
               <label className="block space-y-1">
                 <span className="text-xs font-semibold">Konsep terkait</span>
@@ -407,6 +468,18 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               {v.peringatan && <span className="block text-[11px] font-bold text-red-700">{v.peringatan}</span>}
               {v.link && <span className="block text-[11px] text-neutral-600">Tautan ini tidak bisa disematkan, jadi tampil sebagai tombol "Buka video".</span>}
             </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button type="button" className="rt-btn rt-btn-sm" onClick={() => setEditingIndex(i)} title="Buka editor teks lebar">
+                    <Maximize2 className="w-3.5 h-3.5" aria-hidden />
+                    Edit teks lebar
+                  </button>
+                  <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={() => { if (window.confirm(`Hapus slide ${i + 2}: ${s.judul || 'tanpa judul'}?`)) { setTerbuka(null); onChange(slides.filter((_, j) => j !== i)); } }}>
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                    Hapus slide
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         );
       })}

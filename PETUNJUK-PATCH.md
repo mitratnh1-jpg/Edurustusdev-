@@ -1,12 +1,14 @@
-# Perbaikan format slide Lesson Planner
-
-Patch ini menargetkan file yang benar pada repositori yang Anda unggah:
-`web/src/perangkat-ajar/materi/utils/materiHtml.ts`
+# Patch: sampul dan ikon judul bisa diedit, pustaka ikon, kartu editor tertutup, aturan AI
 
 Perubahan:
-- Materi lampiran kini dirender sebagai bacaan/paragraf, bukan otomatis dipecah menjadi daftar poin.
-- Penanda audio pada materi dibuat menjadi blok audio Vocabulary/Listening yang memakai tombol suara bawaan HTML.
-- Slide materi lama yang tersimpan di localStorage sebagai bullets dimigrasikan saat dibaca menjadi paragraf, sehingga hasil lama tidak terus menimpa format baru.
-- Bagian tujuan pembelajaran, apersepsi, dan soal tetap menggunakan format yang sudah ada.
+- Slide 1 (sampul) bisa diedit per unit: judul, teks tambahan, ikon, logo, label, dan nama sekolah.
+- Judul slide punya pilihan ikon: otomatis, tanpa ikon, atau pilih dari pustaka. Ada sakelar untuk mematikan ikon otomatis seluruh deck.
+- Pustaka ikon baru (300+ entri, saringan jenjang SD sampai SMK dan kategori, pencarian, ikon sendiri) dipakai juga pada editor ilustrasi ikon bergerak.
+- Kartu slide dan kartu Sampul tertutup secara bawaan dan terbuka lewat tombol Edit. Hapus slide dipindah ke dalam kartu dan meminta konfirmasi.
+- Tombol Escape pada lembar bertumpuk hanya menutup lembar paling atas.
+- Perbaikan galat tipe lama di ImporSlideAIPanel agar `npm run typecheck` lulus.
+- Aturan baku editan AI: docs/ATURAN-AI.md, AGENTS.md, CLAUDE.md. Catatan fitur: docs/SLIDE-EDITOR.md.
 
-Tidak ada dependensi baru, migrasi database, atau perintah npm.
+Migrasi D1: tidak ada.
+Beban server: tidak ada tambahan, seluruh perubahan berjalan di peramban.
+Dependensi baru: tidak ada.

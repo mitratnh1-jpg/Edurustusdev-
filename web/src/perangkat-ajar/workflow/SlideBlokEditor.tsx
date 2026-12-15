@@ -5,6 +5,9 @@ import { BATAS_SLIDE, legacySlideToInstructionalSlide, naikkanSlide, ratakanBlok
 import { normalisasiVisual, VISUAL_TYPES, type VisualInstruction, type VisualType } from '../materi/utils/visualRegistry';
 
 import { EditorGrafik } from './EditorGrafik';
+import { IkonPratinjau } from './IkonPratinjau';
+import { PemilihIkonMuat } from './PilihIkonField';
+import { cariIkonDariTeks } from '../materi/utils/ikonIlustrasi';
 
 const inp = 'rt-input';
 const ikon = 'w-9 h-9 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
@@ -16,6 +19,28 @@ const Isian: React.FC<{ nilai: string; onCommit: (v: string) => void; baris?: nu
   const props = { className: inp, style: { fontSize: 16 }, value: draf, 'aria-label': label, placeholder, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraf(e.target.value), onBlur: () => { if (draf !== nilai) onCommit(draf); } };
   return baris ? <textarea rows={baris} {...props} /> : <input {...props} />;
 };
+
+const NAMA_VISUAL: Record<VisualType, string> = {
+  process: 'Alur proses',
+  anatomy: 'Bagian-bagian (anatomi)',
+  comparison: 'Perbandingan',
+  'cause-effect': 'Sebab-akibat',
+  timeline: 'Garis waktu',
+  'concept-map': 'Peta konsep',
+  'worked-example': 'Contoh langkah demi langkah',
+  'case-study': 'Studi kasus',
+  'data-chart': 'Grafik data',
+  'context-scene': 'Adegan konteks',
+  'icon-motion': 'Ilustrasi ikon bergerak',
+  none: 'Tanpa visual',
+};
+
+const uraiElemen = (e: string): { ikon: string; label: string } => {
+  const m = /^([^:]{1,30}):\s*(.+)$/.exec(e);
+  return m ? { ikon: m[1].trim(), label: m[2] } : { ikon: '', label: e };
+};
+const susunElemen = (ikon: string, label: string): string => (ikon ? `${ikon}: ${label}` : label);
+const MAKS_IKON_TAMPIL = 5;
 
 const baris = (v: string, maks = 40): string[] => v.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, maks);
 
@@ -127,6 +152,7 @@ export const SlideBlokEditor: React.FC<Props> = ({ slide, nomor, onPatch }) => {
 const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
   const v = slide.visualIntent;
   const [grafikBaru, setGrafikBaru] = useState(false);
+  const [pemilih, setPemilih] = useState<{ index: number } | 'tambah' | null>(null);
   const simpanGrafik = (visualIntent: VisualInstruction) => {
     const dasar = naikkanSlide({ ...slide });
     onPatch({ schemaVersion: 2, role: dasar.role, layout: dasar.layout, visualIntent });
@@ -147,7 +173,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
           onPatch({ schemaVersion: 2, role: dasar.role, layout: dasar.layout, visualIntent: normalisasiVisual({ type: t, purpose: slide.judul, subject: slide.judul, keyElements: t === 'icon-motion' ? [slide.judul || 'Konsep utama', 'Contoh'] : [], motionScene: 'flow', relationships: [], labels: [], visualEmphasis: '', context: '', layout: '', altText: `Ilustrasi ${slide.judul}` }).instruksi });
         }}>
           <option value="">Pilih jenis visual…</option>
-          {VISUAL_TYPES.filter((t) => t !== 'none').map((t) => <option key={t} value={t}>{t}</option>)}
+          {VISUAL_TYPES.filter((t) => t !== 'none').map((t) => <option key={t} value={t}>{NAMA_VISUAL[t]}</option>)}
         </select>
         {grafikBaru && <EditorGrafik nomor={nomor} judul={slide.judul} onSimpan={simpanGrafik} />}
       </div>
@@ -157,12 +183,47 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
   return (
     <div className="rounded-lg border border-stone-300 p-2 space-y-2">
       <div className="flex items-center gap-2">
-        <p className="text-xs font-bold flex-1">Visual: {v.type}</p>
+        <p className="text-xs font-bold flex-1">Visual: {NAMA_VISUAL[v.type]}</p>
         <button type="button" className="rt-btn rt-btn-sm" onClick={() => onPatch({ visualIntent: undefined })}>Hapus visual</button>
       </div>
       {v.type === 'icon-motion' && <label className="block space-y-1"><span className="text-xs font-semibold">Gaya ilustrasi bergerak</span><select className={inp} style={{ fontSize: 16 }} value={v.motionScene || 'flow'} onChange={(e) => set({ motionScene: e.target.value as VisualInstruction['motionScene'] })}><option value="flow">Alur</option><option value="cycle">Siklus</option><option value="wave">Gelombang suara</option><option value="dialog">Dialog</option><option value="compare">Perbandingan</option><option value="eco">Alam / ekosistem</option><option value="science">Sains</option><option value="growth">Pertumbuhan</option></select></label>}
       <label className="block space-y-1"><span className="text-xs font-semibold">Tujuan belajar visual</span><Isian label={`Tujuan visual slide ${nomor}`} nilai={v.purpose} onCommit={(x) => set({ purpose: x })} /></label>
       <label className="block space-y-1"><span className="text-xs font-semibold">Teks alternatif (wajib: jelaskan isi diagram)</span><Isian label={`Teks alternatif visual slide ${nomor}`} baris={2} nilai={v.altText} onCommit={(x) => set({ altText: x })} /></label>
+      {v.type === 'icon-motion' ? (
+        <div className="space-y-2">
+          <span className="text-xs font-semibold">Ikon dan teks (maksimal {MAKS_IKON_TAMPIL} tampil, urutan dari atas)</span>
+          {v.keyElements.map((e, i) => {
+            const { ikon: kodeIkon, label } = uraiElemen(e);
+            const tampilIkon = kodeIkon || (cariIkonDariTeks(label).jenis !== 'teks' ? label : '');
+            return (
+              <div key={i} className="flex flex-wrap items-center gap-1.5">
+                <span className="w-6 text-center text-[11px] font-mono font-black">{i + 1}</span>
+                <button type="button" className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100" aria-label={`Pilih ikon elemen ${i + 1}${kodeIkon ? '' : ' (saat ini otomatis)'}`} onClick={() => setPemilih({ index: i })}>
+                  {tampilIkon ? <IkonPratinjau nilai={tampilIkon} ukuran={28} dariTeks={!kodeIkon} /> : <span className="text-[10px] text-stone-800">Pilih</span>}
+                </button>
+                <div className="flex-1 min-w-[7rem]"><Isian label={`Teks elemen ${i + 1} visual slide ${nomor}`} nilai={label} onCommit={(x) => set({ keyElements: v.keyElements.map((y, j) => (j === i ? susunElemen(kodeIkon, x) : y)) })} /></div>
+                <button type="button" className={ikon} aria-label={`Naikkan elemen ${i + 1}`} disabled={i === 0} onClick={() => urut(i, -1)}><ArrowUp className="w-4 h-4" /></button>
+                <button type="button" className={ikon} aria-label={`Turunkan elemen ${i + 1}`} disabled={i === v.keyElements.length - 1} onClick={() => urut(i, 1)}><ArrowDown className="w-4 h-4" /></button>
+                <button type="button" className={ikon} aria-label={`Hapus elemen ${i + 1}`} onClick={() => set({ keyElements: v.keyElements.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></button>
+              </div>
+            );
+          })}
+          <button type="button" className="rt-btn rt-btn-sm" disabled={v.keyElements.length >= MAKS_IKON_TAMPIL} onClick={() => setPemilih('tambah')}>Tambah ikon dari pustaka</button>
+          {pemilih !== null && (
+            <PemilihIkonMuat
+              judul={pemilih === 'tambah' ? 'Tambah ikon ilustrasi' : `Ikon elemen ${pemilih.index + 1}`}
+              nilai={pemilih === 'tambah' ? undefined : uraiElemen(v.keyElements[pemilih.index] ?? '').ikon || undefined}
+              onPilih={(nilai, nama) => {
+                if (pemilih === 'tambah') set({ keyElements: [...v.keyElements, susunElemen(nilai, nama)].slice(0, MAKS_IKON_TAMPIL) });
+                else set({ keyElements: v.keyElements.map((y, j) => (j === pemilih.index ? susunElemen(nilai, uraiElemen(y).label) : y)) });
+                setPemilih(null);
+              }}
+              onOtomatis={pemilih === 'tambah' ? undefined : () => { set({ keyElements: v.keyElements.map((y, j) => (j === pemilih.index ? uraiElemen(y).label : y)) }); setPemilih(null); }}
+              onTutup={() => setPemilih(null)}
+            />
+          )}
+        </div>
+      ) : (
       <div className="space-y-1">
         <span className="text-xs font-semibold">Elemen / urutan proses</span>
         {v.keyElements.map((e, i) => (
@@ -176,6 +237,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
         ))}
         <button type="button" className="rt-btn rt-btn-sm" onClick={() => set({ keyElements: [...v.keyElements, 'Elemen baru'] })}>Tambah elemen</button>
       </div>
+      )}
       <label className="block space-y-1"><span className="text-xs font-semibold">Relasi (satu baris: Elemen A -&gt; Elemen B : keterangan)</span><Isian label={`Relasi visual slide ${nomor}`} baris={3} nilai={v.relationships.join('\n')} onCommit={(x) => set({ relationships: baris(x, 12) })} /></label>
       <label className="block space-y-1"><span className="text-xs font-semibold">Label (satu baris satu label)</span><Isian label={`Label visual slide ${nomor}`} baris={2} nilai={v.labels.join('\n')} onCommit={(x) => set({ labels: baris(x, 12) })} /></label>
       <label className="block space-y-1"><span className="text-xs font-semibold">Catatan akurasi (untuk diagram teknis)</span><Isian label={`Catatan akurasi visual slide ${nomor}`} baris={2} nilai={(v.accuracyNotes ?? []).join('\n')} onCommit={(x) => set({ accuracyNotes: baris(x, 5) })} /></label>

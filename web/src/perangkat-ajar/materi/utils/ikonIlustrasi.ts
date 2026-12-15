@@ -50,6 +50,20 @@ const SVG: Record<string, string> = {
   telinga: `<path d="M22 54c4 4 14 4 16-6 1-6 8-8 8-20a16 16 0 0 0-32 0v6" fill="var(--o)" ${K}/><path d="M26 26a6 6 0 0 1 12 0c0 6-6 6-6 12" ${K} fill="none"/>`,
   mata: `<path d="M4 32C12 18 22 12 32 12s20 6 28 20c-8 14-18 20-28 20S12 46 4 32z" fill="#fff" ${K}/><circle cx="32" cy="32" r="11" fill="var(--t)" ${K}/><circle cx="32" cy="32" r="4" fill="var(--k)"/>`,
   speaker: `<path d="M8 24h12l14-12v40L20 40H8z" fill="var(--v)" ${K}/><path d="M42 22a14 14 0 0 1 0 20M48 14a24 24 0 0 1 0 36" ${K} fill="none"/>`,
+  atom: `<ellipse cx="32" cy="32" rx="27" ry="10" fill="none" ${K}/><ellipse cx="32" cy="32" rx="27" ry="10" fill="none" ${K} transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="27" ry="10" fill="none" ${K} transform="rotate(120 32 32)"/><circle cx="32" cy="32" r="6" fill="var(--y)" ${K}/>`,
+  labu: `<path d="M26 6h12M28 6v16L10 52a4 4 0 0 0 4 6h36a4 4 0 0 0 4-6L36 22V6" fill="#fff" ${K}/><path d="M18 42h28l6 10a3 3 0 0 1-3 4H15a3 3 0 0 1-3-4z" fill="var(--t)" ${K}/>`,
+  grafik: `<path d="M8 8v48h48" ${K} fill="none"/><rect x="14" y="34" width="8" height="22" fill="var(--t)" ${K}/><rect x="28" y="22" width="8" height="34" fill="var(--y)" ${K}/><rect x="42" y="12" width="8" height="44" fill="var(--p)" ${K}/>`,
+  kalkulator: `<rect x="12" y="4" width="40" height="56" rx="5" fill="var(--v)" ${K}/><rect x="18" y="10" width="28" height="12" fill="#fff" stroke="var(--k)" stroke-width="2"/><g fill="var(--k)"><circle cx="22" cy="32" r="3"/><circle cx="32" cy="32" r="3"/><circle cx="42" cy="32" r="3"/><circle cx="22" cy="42" r="3"/><circle cx="32" cy="42" r="3"/><circle cx="42" cy="42" r="3"/><circle cx="22" cy="52" r="3"/><circle cx="32" cy="52" r="3"/><circle cx="42" cy="52" r="3"/></g>`,
+  roket: `<path d="M32 4c10 8 14 20 12 34H20C18 24 22 12 32 4z" fill="#fff" ${K}/><circle cx="32" cy="24" r="5" fill="var(--t)" ${K}/><path d="M20 38l-8 10 10-2zM44 38l8 10-10-2z" fill="var(--p)" ${K}/><path d="M26 44h12l-6 14z" fill="var(--o)" ${K}/>`,
+  koin: `<circle cx="32" cy="32" r="24" fill="var(--y)" ${K}/><circle cx="32" cy="32" r="16" fill="none" stroke="var(--k)" stroke-width="2"/><path d="M36 26c-1-3-9-3-9 1s9 2 9 7-8 4-9 1M32 20v4M32 40v4" ${K} fill="none"/>`,
+  trofi: `<path d="M20 6h24v16a12 12 0 0 1-24 0z" fill="var(--y)" ${K}/><path d="M20 12h-8c0 10 4 14 9 14M44 12h8c0 10-4 14-9 14" ${K} fill="none"/><path d="M32 34v12" ${K} fill="none"/><path d="M26 46h12v10H26z" fill="var(--o)" ${K}/><path d="M22 58h20" ${K} fill="none"/>`,
+  perisai: `<path d="M32 4l22 8v18c0 14-9 24-22 30C19 54 10 44 10 30V12z" fill="var(--t)" ${K}/><path d="M22 32l7 7 13-14" stroke="var(--k)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  lokasi: `<path d="M32 60C18 42 14 34 14 26a18 18 0 0 1 36 0c0 8-4 16-18 34z" fill="var(--p)" ${K}/><circle cx="32" cy="26" r="7" fill="#fff" ${K}/>`,
+  otak: `<path d="M26 10a10 10 0 0 0-11 10 9 9 0 0 0-4 14 9 9 0 0 0 6 14 10 10 0 0 0 19 4V14a8 8 0 0 0-10-4z" fill="var(--p)" ${K}/><path d="M38 10a10 10 0 0 1 11 10 9 9 0 0 1 4 14 9 9 0 0 1-6 14 10 10 0 0 1-9 6" fill="var(--p)" ${K}/><path d="M32 14v40" ${K} fill="none"/>`,
+  kamera: `<rect x="6" y="16" width="52" height="38" rx="6" fill="var(--v)" ${K}/><path d="M22 16l4-8h12l4 8" ${K} fill="none"/><circle cx="32" cy="35" r="11" fill="#fff" ${K}/><circle cx="32" cy="35" r="5" fill="var(--t)" ${K}/>`,
+  gembok: `<path d="M20 28V20a12 12 0 0 1 24 0v8" ${K} fill="none"/><rect x="12" y="28" width="40" height="30" rx="5" fill="var(--y)" ${K}/><circle cx="32" cy="42" r="4" fill="var(--k)"/>`,
+  segitiga: `<path d="M32 8L58 54H6z" fill="var(--y)" ${K}/><path d="M32 8v46" ${K} fill="none" stroke-dasharray="4 4"/>`,
+  kubus: `<path d="M8 20L32 8l24 12v26L32 58 8 46z" fill="var(--t)" ${K}/><path d="M8 20l24 12 24-12M32 32v26" ${K} fill="none"/>`,
 };
 
 /** Sinonim -> nama ikon SVG. Kunci sudah dinormalkan (huruf kecil, tanpa aksen, spasi menjadi "-"). */
@@ -90,6 +104,18 @@ const ALIAS: Record<string, string> = {
   ear: 'telinga', telinga: 'telinga', listening: 'telinga', dengar: 'telinga', mendengar: 'telinga', simak: 'telinga',
   eye: 'mata', mata: 'mata', lihat: 'mata', melihat: 'mata', observe: 'mata', amati: 'mata',
   speaker: 'speaker', suara: 'speaker', audio: 'speaker', sound: 'speaker', bicara: 'speaker',
+  atom: 'atom', molekul: 'atom', partikel: 'atom', kimia: 'labu', flask: 'labu', labu: 'labu', erlenmeyer: 'labu', laboratorium: 'labu',
+  graph: 'grafik', grafik: 'grafik', statistik: 'grafik', diagram: 'grafik', data: 'grafik',
+  calculator: 'kalkulator', kalkulator: 'kalkulator', hitung: 'kalkulator', matematika: 'kalkulator',
+  rocket: 'roket', roket: 'roket', luncur: 'roket',
+  coin: 'koin', koin: 'koin',
+  trophy: 'trofi', trofi: 'trofi', juara: 'trofi',
+  shield: 'perisai', perisai: 'perisai', aman: 'perisai', keamanan: 'perisai',
+  location: 'lokasi', lokasi: 'lokasi',
+  brain: 'otak', otak: 'otak',
+  camera: 'kamera', kamera: 'kamera', foto: 'kamera',
+  lock: 'gembok', gembok: 'gembok',
+  triangle: 'segitiga', segitiga: 'segitiga', kubus: 'kubus', cube: 'kubus', bangun: 'kubus',
 };
 
 /** Kata/benda umum -> emoji. Untuk benda di luar pustaka SVG. */

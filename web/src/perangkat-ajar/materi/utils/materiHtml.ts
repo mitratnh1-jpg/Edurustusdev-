@@ -23,7 +23,7 @@ import { adalahPreset, CSS_LAYOUT, CSS_PRESET, KELAS_PRESET, type PresetDeck } f
 import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 import { adaPenandaKaya, CSS_KAYA, kayaAdaAudio, renderKaya, segmenKaya } from './slideKaya';
 import { CSS_ISTILAH, rapikanHtml } from './rapikanTeks';
-import { CSS_IKON } from './ikonIlustrasi';
+import { CSS_IKON, cariIkon, htmlIkon } from './ikonIlustrasi';
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
 export type Bagian = 'tujuan' | 'apersepsi' | 'materi' | 'soal';
@@ -48,6 +48,7 @@ export interface Slide {
   video?: string;
   /** Teks kaya (tebal, miring, garis bawah, poin, rata teks) dari editor tulisan; HTML tersaring. Bila terisi, menggantikan isi/blok saat dirender. */
   rich?: string;
+  ikonJudul?: string;
   /** Foto dan video bertautan dengan rata dan bingkai pilihan guru. */
   media?: SlideMedia[];
   /** Id konsep pada peta konsep yang diwakili slide ini. Kosong pada data lama atau slide yang belum dikaitkan. */
@@ -98,8 +99,19 @@ export const WARNA_BAWAAN: Record<GayaDeck, { bg: string; huruf: string }> = {
   rutusdev: { bg: '#fcfbfa', huruf: '#0d0d0e' },
 };
 
+export interface SampulOpsi {
+  judul?: string;
+  subjudul?: string;
+  ikon?: string;
+  sembunyikanLogo?: boolean;
+  sembunyikanChip?: boolean;
+  sembunyikanSekolah?: boolean;
+}
+
 export interface DeckOpsi {
   gaya: GayaDeck;
+  sampulUnit?: Record<string, SampulOpsi>;
+  tanpaIkonOtomatis?: boolean;
   /** Warna latar slide (#rrggbb). Kosong = bawaan gaya. */
   bg?: string;
   /** Warna huruf (#rrggbb). Kosong = bawaan gaya. */
@@ -320,7 +332,23 @@ export function materiUnit(unit: WorkflowUnit): string[] {
 }
 
 const WARNA = ['cp', 'cy', 'ct', 'cv', 'co', 'cg'];
-const EMO = ['&#127919;', '&#128161;', '&#128218;', '&#128172;', '&#9997;&#65039;', '&#129695;'];
+export const IKON_JUDUL_OTOMATIS = ['\u{1F3AF}', '\u{1F4A1}', '\u{1F4DA}', '\u{1F4AC}', '\u270D\uFE0F', '\u{1FA9F}'];
+
+export const ikonJudulSlide = (s: Slide, i: number, opsi: DeckOpsi): string => {
+  if (s.ikonJudul !== undefined) return s.ikonJudul;
+  return opsi.tanpaIkonOtomatis ? '' : IKON_JUDUL_OTOMATIS[i % IKON_JUDUL_OTOMATIS.length];
+};
+
+const adaIkonSvg = (kode: string | undefined): boolean => !!kode && cariIkon(kode).jenis === 'svg';
+
+const htmlIkonJudul = (kode: string): string => {
+  const i = cariIkon(kode);
+  if (i.jenis === 'emoji') return `<span class="ij" aria-hidden="true">${esc(i.emoji)}</span>`;
+  if (i.jenis === 'svg') return `<span class="ij" aria-hidden="true">${htmlIkon(kode, 30)}</span>`;
+  return '';
+};
+
+const CSS_IKON_JUDUL = '#ax h2 .ij{display:inline-block;margin-right:.35em;vertical-align:middle;line-height:1}#ax h2 .ij .kg-ik{display:inline-block;vertical-align:middle}#ax .em .kg-ik{margin:0 auto}';
 
 /** Satu baris → isi kartu; teks sebelum ": " (maks 30 huruf) ditebalkan. */
 function kartu(l: string): string {
@@ -914,9 +942,23 @@ export function buildMateriHtml(
   // Logo: dari Identitas sekolah; bila kosong, memakai logo tambahan di Atur slide
   // Berkas unggahan (data:) sengaja tidak ikut slide: tanpa server ia hanya untuk RPP/dokumen cetak.
   const logo = gambarUrl(identity.logoSekolah).url || gambarUrl(opsi.logo).url || '';
+  const sampul = opsi.sampulUnit?.[unit.key] ?? {};
+  const judulSampul = (sampul.judul || '').trim().slice(0, 160) || ringkasJudul(unit.judul);
+  const subjudulSampul = (sampul.subjudul || '').trim().slice(0, 200);
+  const ikonSampul = sampul.ikon !== undefined && (sampul.ikon === '' || cariIkon(sampul.ikon).jenis !== 'teks') ? sampul.ikon.slice(0, 24) : undefined;
+  const logoSampul = sampul.sembunyikanLogo ? '' : logo;
+  let atasSampul = '';
+  if (ikonSampul) {
+    const k = cariIkon(ikonSampul);
+    atasSampul = k.jenis === 'emoji' ? `<div class="em">${esc(k.emoji)}</div>` : `<div class="em">${htmlIkon(ikonSampul, 72)}</div>`;
+  } else if (logoSampul) {
+    atasSampul = `<img src="${esc(logoSampul)}" alt="Logo sekolah" referrerpolicy="no-referrer" style="height:90px;max-width:80%;object-fit:contain">`;
+  } else if (ikonSampul === undefined) {
+    atasSampul = '<div class="em">&#127891;</div>';
+  }
   const cover =
-    `<section class="s${halamanTunggal ? '' : ' on'}" style="text-align:center">${logo ? `<img src="${esc(logo)}" alt="Logo sekolah" referrerpolicy="no-referrer" style="height:90px;max-width:80%;object-fit:contain">` : '<div class="em">&#127891;</div>'}<div class="big">${esc(ringkasJudul(unit.judul))}</div>` +
-    `<div>${chips}</div>${identity.schoolName ? `<p><b>${esc(identity.schoolName)}</b></p>` : ''}` +
+    `<section class="s${halamanTunggal ? '' : ' on'}" style="text-align:center">${atasSampul}<h1 class="big">${esc(judulSampul)}</h1>` +
+    `${subjudulSampul ? `<p>${esc(subjudulSampul)}</p>` : ''}<div>${sampul.sembunyikanChip ? '' : chips}</div>${identity.schoolName && !sampul.sembunyikanSekolah ? `<p><b>${esc(identity.schoolName)}</b></p>` : ''}` +
     `<div class="c cy" style="max-width:520px;margin-left:auto;margin-right:auto">` +
     `<input id="axgn" class="in" type="text" maxlength="60" autocomplete="name" aria-label="Nama lengkap" placeholder="Nama lengkap (wajib)">` +
     `<input id="axgk" class="in" type="text" maxlength="30" aria-label="Kelas" placeholder="Kelas (wajib)${identity.kelas ? `, mis. ${esc(identity.kelas)}` : ''}">` +
@@ -936,7 +978,7 @@ export function buildMateriHtml(
       // Diagram proses yang memuat persis semua butir menggantikan kartu, agar tidak tampil dua kali.
       const kembar = !!vis && visualMenggantikanIsi(s.isi, s.visualIntent);
       const badan = kembar ? '' : isiSlide(s);
-      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${EMO[i % 6]} ${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${renderMediaPosisi(s.media, 'atas')}${vis}${badan}${renderMediaPosisi(s.media, 'bawah')}</section>`;
+      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${htmlIkonJudul(ikonJudulSlide(s, i, opsi))}${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${renderMediaPosisi(s.media, 'atas')}${vis}${badan}${renderMediaPosisi(s.media, 'bawah')}</section>`;
     })
     .join('');
 
@@ -949,6 +991,7 @@ export function buildMateriHtml(
   const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading' || b.type === 'text'));
   const adaRichCss = daftar.some((x) => adaRich(x) || !!x.media?.length);
   const adaVisual = daftar.some((x) => !!x.visualIntent && renderVisual(x.visualIntent).html !== '');
+  const adaIkonSvgDeck = daftar.some((x, i) => adaIkonSvg(ikonJudulSlide(x, i, opsi))) || adaIkonSvg(sampul.ikon);
   const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
   const preset = adalahPreset(opsi.preset) ? opsi.preset : undefined;
   const kelasDeck = [KELAS_GAYA[opsi.gaya], preset ? KELAS_PRESET[preset] : '', opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
@@ -965,6 +1008,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual ? CSS_IKON : ''}${adaKaya ? CSS_KAYA : ''}${adaRichCss ? CSS_RICH : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual || adaIkonSvgDeck ? CSS_IKON : ''}${CSS_IKON_JUDUL}${adaKaya ? CSS_KAYA : ''}${adaRichCss ? CSS_RICH : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
   );
 }

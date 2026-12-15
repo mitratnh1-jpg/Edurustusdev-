@@ -139,7 +139,7 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
               </div>
             </div>
           )}
-          {diperiksa && !diperiksa.ok && <p className="text-xs font-bold text-red-700" role="alert">{diperiksa.alasan}</p>}
+          {diperiksa && diperiksa.ok === false && <p className="text-xs font-bold text-red-700" role="alert">{diperiksa.alasan}</p>}
           {diperiksa?.ok && (
             <div className="space-y-1" role="status">
               <p className="text-xs font-semibold">{diperiksa.hasil.slides.length} slide siap dimuat. {diperiksa.hasil.temuan.length + diperiksa.hasil.visual.reduce((n, v) => n + v.temuan.length, 0)} catatan perlu ditinjau.</p>

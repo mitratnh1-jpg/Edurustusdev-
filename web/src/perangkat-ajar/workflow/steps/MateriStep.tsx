@@ -493,6 +493,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
           kunciUnit={activeUnit.key}
+          judulUnit={activeUnit.judul}
           konteksAI={[
             `Topik/unit: ${activeUnit.judul}`,
             ws.identity.mataPelajaran && `Mata pelajaran: ${ws.identity.mataPelajaran}`,

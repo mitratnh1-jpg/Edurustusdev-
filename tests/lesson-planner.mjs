@@ -10,7 +10,7 @@ const M = fileURLToPath(new URL('../web/src/perangkat-ajar/materi/', import.meta
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'lp.mjs');
 buildSync({
   stdin: {
-    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/slideParserHtml'; export * from './utils/slideKaya'; export * from './utils/ikonIlustrasi'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis'; export * from './utils/lintasStudio';`,
+    contents: `export * from './data/presets'; export * from './utils/promptGenerator'; export * from './utils/rancangan'; export * from './utils/wave3'; export * from './utils/contextEngine'; export * from './utils/poinSlide'; export * from './utils/soalLatihan'; export * from './utils/materiHtml'; export * from './utils/contextProfile'; export * from './utils/alignmentTrace'; export * from './utils/slideModel'; export * from './utils/slideParserHtml'; export * from './utils/slideKaya'; export * from './utils/ikonIlustrasi'; export * from './utils/ikonKatalog'; export * from './utils/visualRegistry'; export * from './utils/qualityInspector'; export * from './utils/slideStyles'; export * from './utils/slideImpor'; export * from './utils/slideRiwayat'; export * from './utils/komposisiOtomatis'; export * from './utils/lintasStudio';`,
     resolveDir: M,
     loader: 'ts',
   },
@@ -508,6 +508,38 @@ ok(fenceCepat.ok, 'teks bertag berawalan [SLIDE] tidak lagi salah dikira JSON');
   ok(L.kenaliFormatTeks('Ini:\n```json\n{"slides":[]}\n```') === 'json' && L.kenaliFormatTeks('Tentu!\n[Slide] A\n[Bacaan] x') === 'kaya', 'pengenal format melewati kalimat pembuka');
   const gr = L.drafDariTeksKaya('[Slide] G\n[Ilustrasi] sepeda:Naik > hujan:Basah | gerak: loncat');
   ok(gr.temuan.length === 0, 'sinonim gerak (loncat, mengambang, ayun) dikenali');
+}
+
+{
+  const unitU = { key: 'u-uji', nomor: 1, judul: 'Fotosintesis pada tumbuhan hijau', jp: '2 JP', elemen: 'Proses', atpItems: [], modul: {} };
+  const idn = { schoolName: 'SDN Uji', mataPelajaran: 'IPA', kelas: '5', fase: 'C', logoSekolah: '' };
+  const sl = [{ id: 'a', judul: 'Satu', isi: 'x' }, { id: 'b', judul: 'Dua', isi: 'y', ikonJudul: '' }, { id: 'c', judul: 'Tiga', isi: 'z', ikonJudul: 'atom' }, { id: 'd', judul: 'Empat', isi: 'w', ikonJudul: '\u{1F6B2}' }];
+  const dasar = L.buildMateriHtml(unitU, idn, sl, undefined, L.DECK_AWAL);
+  ok(dasar.includes('class="ij"') && dasar.includes('<h2><span class="ij" aria-hidden="true">\u{1F3AF}</span>Satu</h2>'), 'judul slide memakai ikon otomatis bawaan');
+  ok(dasar.includes('<h2>Dua</h2>'), 'ikon judul kosong berarti tanpa ikon');
+  ok(/<h2><span class="ij" aria-hidden="true"><svg class="kg-ik"[^>]*>.*?<\/svg><\/span>Tiga<\/h2>/.test(dasar) && dasar.includes('.kg-spin-pelan'), 'ikon judul dari pustaka SVG tampil dan CSS ikon ikut dimuat');
+  ok(dasar.includes('>\u{1F6B2}</span>Empat</h2>'), 'ikon judul emoji pilihan guru tampil');
+  const tanpa = L.buildMateriHtml(unitU, idn, sl, undefined, { ...L.DECK_AWAL, tanpaIkonOtomatis: true });
+  ok(tanpa.includes('<h2>Satu</h2>') && tanpa.includes('>\u{1F6B2}</span>Empat</h2>'), 'ikon otomatis bisa dimatikan tanpa menghapus ikon pilihan');
+  ok(dasar.includes('<h1 class="big">Fotosintesis pada tumbuhan hijau</h1>') && dasar.includes('&#127891;'), 'sampul otomatis memakai judul unit dan topi wisuda');
+  const sam = L.buildMateriHtml(unitU, idn, sl, undefined, { ...L.DECK_AWAL, sampulUnit: { 'u-uji': { judul: 'Belajar <b>Cahaya</b>', subjudul: 'Pekan 3', ikon: 'matahari', sembunyikanChip: true, sembunyikanSekolah: true } } });
+  ok(sam.includes('<h1 class="big">Belajar &lt;b&gt;Cahaya&lt;/b&gt;</h1>') && sam.includes('<p>Pekan 3</p>') && !sam.includes('SDN Uji</b>') && !sam.includes('class="tag"'), 'sampul disunting manual: judul di-escape, subjudul tampil, chip dan sekolah dapat disembunyikan');
+  ok(/<div class="em"><svg class="kg-ik"/.test(sam), 'sampul memakai ikon SVG pilihan');
+  const tanpaIkon = L.buildMateriHtml(unitU, idn, sl, undefined, { ...L.DECK_AWAL, sampulUnit: { 'u-uji': { ikon: '' } } });
+  ok(!tanpaIkon.includes('&#127891;') && !tanpaIkon.includes('<div class="em"><'), 'sampul dapat dibuat tanpa ikon');
+  const lain = L.buildMateriHtml({ ...unitU, key: 'u-lain' }, idn, sl, undefined, { ...L.DECK_AWAL, sampulUnit: { 'u-uji': { judul: 'Khusus unit uji' } } });
+  ok(!lain.includes('Khusus unit uji'), 'sunting sampul hanya berlaku untuk unitnya');
+  const junk = L.buildMateriHtml(unitU, idn, sl, undefined, { ...L.DECK_AWAL, sampulUnit: { 'u-uji': { ikon: 'zzzxyz' } } });
+  ok(junk.includes('&#127891;'), 'ikon sampul tak dikenal kembali ke otomatis');
+
+  ok(L.KATALOG_IKON.length >= 300, 'katalog ikon memuat 300+ entri');
+  ok(['SD', 'SMP', 'SMA', 'SMK'].every((j) => L.cariKatalogIkon({ jenjang: j }).length >= 120), 'setiap jenjang SD, SMP, SMA, SMK punya banyak ikon');
+  ok(L.cariKatalogIkon({ kata: 'tata boga', jenjang: 'SMK' }).length >= 2 && L.cariKatalogIkon({ kata: 'sempoa', jenjang: 'SD' }).length === 1, 'pencarian katalog menyaring kata dan jenjang');
+  ok(L.KATEGORI_IKON.every((k) => L.cariKatalogIkon({ kategori: k.kode }).length >= 8), 'setiap kategori ikon cukup terisi');
+  ok(L.KATALOG_IKON.every((e) => L.cariIkon(e.nilai).jenis !== 'teks'), 'semua ikon katalog dapat dirender');
+  ok(L.cariIkon('atom').jenis === 'svg' && L.cariIkon('kubus').jenis === 'svg' && L.NAMA_IKON_SVG.length >= 49, 'ikon SVG baru terdaftar');
+  const im = L.renderVisual({ type: 'icon-motion', purpose: 'p', subject: 's', keyElements: ['atom: Partikel', '\u{1F6B2}: Sepeda', 'Hujan turun'], relationships: [], labels: [], visualEmphasis: '', context: '', layout: '', altText: 'alt' }).html;
+  ok(im.includes('Partikel') && im.includes('Sepeda') && im.includes('Hujan turun') && !im.includes('&#10022;'), 'elemen ilustrasi dengan ikon pilihan dari pustaka tetap tampil');
 }
 
 process.exit(fail ? 1 : 0);
