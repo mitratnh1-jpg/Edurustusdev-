@@ -8,6 +8,16 @@ export const KUNCI_REVISI_LMS = 'lms-deck';
 
 export type JalurAwal = 'ai' | 'tulis' | 'contoh';
 
+/** Jalur penerima nilai murid. Bentuknya sengaja sama dengan pengaturan kuis Lesson Planner agar KirimNilaiPanel dan kirimDariQuiz dipakai apa adanya. */
+export interface DataKirim {
+  namaGuru: string;
+  waGuru: string;
+  waGrup: string;
+  emailGuru: string;
+  appScriptUrl: string;
+}
+export const KIRIM_DATA_KOSONG: DataKirim = { namaGuru: '', waGuru: '', waGrup: '', emailGuru: '', appScriptUrl: '' };
+
 export interface DataStudio {
   v: 1;
   judul: string;
@@ -17,6 +27,7 @@ export interface DataStudio {
   opsi: DeckOpsi;
   /** Jalur yang dipilih di layar awal; 'ai' membuat panel AI langsung terbuka. */
   jalur: JalurAwal;
+  kirim: DataKirim;
 }
 
 const teks = (v: unknown, maks: number): string => (typeof v === 'string' ? v.slice(0, maks) : '');
@@ -30,7 +41,9 @@ export function bacaDataStudio(mentah: string | null): DataStudio | null {
     const slides = d.slides.length ? slideTersimpanValid(d.slides) : [];
     if (!slides) return null;
     const jalur: JalurAwal = d.jalur === 'ai' || d.jalur === 'contoh' ? d.jalur : 'tulis';
-    return { v: 1, judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), slides, opsi: { ...DECK_AWAL, ...(d.opsi && typeof d.opsi === 'object' ? d.opsi : {}) }, jalur };
+    const k = (d.kirim && typeof d.kirim === 'object' ? d.kirim : {}) as Partial<DataKirim>;
+    const kirim: DataKirim = { namaGuru: teks(k.namaGuru, 80), waGuru: teks(k.waGuru, 30), waGrup: teks(k.waGrup, 120), emailGuru: teks(k.emailGuru, 120), appScriptUrl: teks(k.appScriptUrl, 300) };
+    return { v: 1, judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), slides, opsi: { ...DECK_AWAL, ...(d.opsi && typeof d.opsi === 'object' ? d.opsi : {}) }, jalur, kirim };
   } catch { return null; }
 }
 

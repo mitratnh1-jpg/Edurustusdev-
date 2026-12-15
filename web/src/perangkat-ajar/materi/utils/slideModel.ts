@@ -398,6 +398,6 @@ export function barisSlideVisualPrompt(): string[] {
     '- Jika memakai pencarian web, gunakan sumber yang benar-benar dibuka dan tepercaya; cantumkan atribusi singkat pada source bacaan. Jangan mengarang fakta atau URL. Jika pencarian tidak tersedia, nyatakan keterbatasan pada catatan verifikasi guru, bukan sebagai klaim kepada murid.',
     '*ILUSTRASI IKON & MOTION WEB*',
     '- Bila membantu, gunakan visualIntent type icon-motion, motionScene flow/cycle/wave/dialog/compare/eco/science/growth, keyElements 2–5 elemen dan altText. Jangan menulis HTML, CSS, script, atau SVG mentah.',
-    '- Hasil wajib JSON valid berisi slides. Utamakan variasi bentuk slide, keterbacaan siswa, dan konten yang siap digunakan; jangan memaksakan semua materi menjadi poin.',
+    '- Hasil wajib JSON valid berisi slides. Utamakan variasi bentuk slide, keterbacaan murid, dan konten yang siap digunakan; jangan memaksakan semua materi menjadi poin.',
   ];
 }

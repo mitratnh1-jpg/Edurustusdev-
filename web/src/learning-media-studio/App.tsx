@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SlideEditor } from '../perangkat-ajar/workflow/SlideEditor';
 import { buildMateriHtml, DECK_AWAL, type DeckOpsi, type Slide } from '../perangkat-ajar/materi/utils/materiHtml';
-import { KIRIM_KOSONG } from '../perangkat-ajar/materi/utils/kirimHasil';
+import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kirimHasil';
+import { KirimNilaiPanel } from '../perangkat-ajar/workflow/KirimNilaiPanel';
+import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
-import { buildMateriAppsScript } from '../perangkat-ajar/materi/utils/appsScript';
+import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
 import { DEFAULT_SCHOOL_IDENTITY } from '../perangkat-ajar/rpp/utils/sampleData';
 import type { WorkflowUnit } from '../perangkat-ajar/workflow/types';
-import { hapusDataStudio, kosong, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataStudio, type JalurAwal } from './simpanan';
+import { hapusDataStudio, kosong, KIRIM_DATA_KOSONG, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
 
 /** Unit tiruan agar pembuat HTML slide Lesson Planner dapat dipakai tanpa data ATP/RPP. */
 const unitDari = (judul: string): WorkflowUnit => ({
@@ -42,13 +44,15 @@ export default function App() {
 
   const unit = useMemo(() => unitDari(data?.judul ?? ''), [data?.judul]);
   const identitas = useMemo(() => ({ ...DEFAULT_SCHOOL_IDENTITY, mataPelajaran: data?.mapel ?? '', kelas: data?.kelas ?? '', fase: '', jenjang: undefined }), [data?.mapel, data?.kelas]);
-  const html = useMemo(() => (data ? buildMateriHtml(unit, identitas, data.slides, KIRIM_KOSONG, data.opsi, {}) : ''), [data, unit, identitas]);
+  const kirim = useMemo(() => kirimDariQuiz(data?.kirim as Partial<QuizSettings> | undefined, ''), [data?.kirim]);
+  const html = useMemo(() => (data ? buildMateriHtml(unit, identitas, data.slides, kirim, data.opsi, {}) : ''), [data, unit, identitas, kirim]);
 
+  const ubahKirim = (patch: Partial<DataKirim>) => setData((d) => (d ? { ...d, kirim: { ...d.kirim, ...patch } } : d));
   const ubah = (patch: Partial<DataStudio>) => setData((d) => (d ? { ...d, ...patch } : d));
   const mulai = (jalur: JalurAwal) => {
     const j = judul.trim() || (jalur === 'contoh' ? 'Daily Routines' : '');
     if (!j) { setInfo('Isi dulu judul atau topik media Anda.'); return; }
-    setData({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur });
+    setData({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur, kirim: KIRIM_DATA_KOSONG });
   };
   const mulaiBaru = () => {
     if (!window.confirm('Mulai media baru? Slide yang sekarang akan dihapus dari peramban ini. Unduh HTML-nya lebih dulu bila masih diperlukan.')) return;
@@ -58,8 +62,8 @@ export default function App() {
   const salin = async (teks: string, ok: string) => {
     try { await navigator.clipboard.writeText(teks); setInfo(ok); } catch { setInfo('Gagal menyalin otomatis. Izinkan akses papan klip lalu coba lagi, atau gunakan Unduh HTML.'); }
   };
-  const unduh = (nama: string, isi: string) => {
-    const url = URL.createObjectURL(new Blob([isi], { type: 'text/html;charset=utf-8' }));
+  const unduh = (nama: string, isi: string, mime = 'text/html;charset=utf-8') => {
+    const url = URL.createObjectURL(new Blob([isi], { type: mime }));
     const a = document.createElement('a'); a.href = url; a.download = nama; a.click(); URL.revokeObjectURL(url);
     setInfo(`File ${nama} berhasil diunduh.`);
   };
@@ -120,13 +124,48 @@ export default function App() {
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={30} value={data.kelas} onChange={(e) => ubah({ kelas: e.target.value })} /></label>
               <div className="sm:col-span-4 flex flex-wrap items-center gap-2">
                 <span className="text-xs text-neutral-600">{data.slides.length} slide, tersimpan otomatis</span>
-                <button type="button" className="rt-btn rt-btn-sm ml-auto" onClick={mulaiBaru}>Mulai media baru</button>
+                <button type="button" className="rt-btn rt-btn-sm ml-auto" style={{ background: '#dc2626', borderColor: '#991b1b', color: '#fff' }} onClick={mulaiBaru}>Mulai media baru</button>
               </div>
-              <details className="sm:col-span-4 text-xs">
-                <summary className="cursor-pointer font-semibold">Pakai Google Apps Script (halaman web sendiri + nilai masuk ke Spreadsheet)</summary>
+              <details className="sm:col-span-4 text-xs rt-card p-2" open={adaJalurKirim(kirim)}>
+                <summary className="cursor-pointer font-semibold">Kirim nilai murid: {adaJalurKirim(kirim) ? 'aktif' : 'belum diatur'} (WhatsApp, grup, email, atau Spreadsheet)</summary>
+                <div className="mt-2 space-y-3 text-neutral-700">
+                  <p>Isi jalur yang Anda mau. Setelah diisi, HTML yang Anda unduh atau salin ke Blogger sudah memuatnya, tanpa edit manual. Slide Kirim Hasil muncul otomatis di bagian akhir.</p>
+                  <label className="block space-y-1"><span className="font-semibold">Nama guru penerima (tampil di tombol kirim)</span>
+                    <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={data.kirim.namaGuru} onChange={(e) => ubahKirim({ namaGuru: e.target.value })} placeholder="Contoh: Bu Rina" /></label>
+                  <KirimNilaiPanel q={data.kirim as unknown as QuizSettings} onChange={(patch) => ubahKirim(patch as Partial<DataKirim>)} />
+                  <div className="space-y-2 border-t border-stone-300 pt-2">
+                    <h3 className="font-semibold text-sm text-neutral-900">Otomatis ke Google Spreadsheet (Apps Script)</h3>
+                    <ol className="list-decimal pl-5 space-y-1">
+                      <li>Tekan <b>Salin kode</b> atau <b>Unduh Code.gs</b>.</li>
+                      <li>Buka script.google.com, pilih <b>Proyek baru</b>, hapus isinya, tempel, lalu <b>Simpan</b>.</li>
+                      <li>Pilih fungsi <b>siapkan</b>, tekan <b>Jalankan</b>, lalu izinkan akses. Tautan Spreadsheet muncul di log.</li>
+                      <li>Pilih <b>Terapkan, Deployment baru, Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.</li>
+                      <li>Salin URL berakhiran <b>/exec</b>, tempel di kolom di bawah.</li>
+                    </ol>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => salin(skripGas(), 'Kode Apps Script tersalin. Tempel di script.google.com.')}>Salin kode</button>
+                      <button type="button" className="rt-btn rt-btn-sm" onClick={() => unduh('Code.gs', skripGas(), 'text/plain;charset=utf-8')}>Unduh Code.gs</button>
+                    </div>
+                    <label className="block space-y-1"><span className="font-semibold">Tautan aplikasi web (/exec)</span>
+                      <input className="rt-input" style={{ fontSize: 16 }} type="url" inputMode="url" value={data.kirim.appScriptUrl} onChange={(e) => ubahKirim({ appScriptUrl: e.target.value })} placeholder="https://script.google.com/macros/s/…/exec" /></label>
+                    {data.kirim.appScriptUrl.trim() !== '' && (
+                      <p role="status" className={kirim.skrip ? 'text-emerald-800 font-semibold' : 'text-red-700 font-semibold'}>
+                        {kirim.skrip ? '✓ Tautan sudah masuk ke HTML. Unduh atau salin ulang HTML setelah mengisinya.' : normalizeScriptUrl(data.kirim.appScriptUrl) ? 'Itu tautan uji (/dev). Pakai URL deployment yang berakhiran /exec.' : 'Tautan belum benar. Salin URL aplikasi web yang berakhiran /exec.'}
+                      </p>
+                    )}
+                    {kirim.skrip && <button type="button" className="rt-btn rt-btn-sm" onClick={() => salin(kirim.skrip as string, 'Tautan halaman media (Apps Script) tersalin.')}>Salin tautan halaman Apps Script</button>}
+                  </div>
+                </div>
+              </details>
+              <details className="sm:col-span-4 text-xs rt-card p-2">
+                <summary className="cursor-pointer font-semibold">Bagikan: Blogger atau hosting statis (Cloudflare Pages, Vercel, GitHub Pages, Netlify)</summary>
                 <div className="mt-2 space-y-2 text-neutral-700">
-                  <p>Salin kode di bawah, buka script.google.com, buat proyek baru, tempel, jalankan fungsi <b>siapkan</b>, lalu Terapkan sebagai Aplikasi web (akses: Siapa saja). Tautan /exec itulah halaman media Anda; nama, kelas, dan nilai siswa tercatat otomatis di Spreadsheet. Setelah mengubah slide, salin kode baru dan buat Versi baru pada deployment.</p>
-                  <button type="button" className="rt-btn rt-btn-sm" onClick={() => salin(skripGas(), 'Kode Apps Script tersalin. Tempel di script.google.com.')}>Salin kode Apps Script</button>
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li><b>Blogger:</b> buka tab <b>Ekspor</b> di editor, salin HTML Blogger, lalu tempel di Tampilan HTML.</li>
+                    <li><b>Hosting statis:</b> unduh <b>index.html</b>, letakkan di folder proyek, lalu unggah ke Cloudflare Pages, Vercel, Netlify, atau repositori GitHub Pages. Satu berkas itu sudah lengkap, tidak perlu build.</li>
+                    <li>Jalur kirim nilai di atas ikut tertanam di berkas, jadi isi dahulu sebelum mengunduh.</li>
+                  </ul>
+                  <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => unduh('index.html', html)}>Unduh index.html (untuk hosting)</button>
                 </div>
               </details>
             </div>
@@ -138,7 +177,7 @@ export default function App() {
               onOpsi={(next: DeckOpsi) => ubah({ opsi: next })}
               logoIdentitas={false}
               htmlPratinjau={html}
-              bangunHtmlSlide={(s) => buildMateriHtml(unit, identitas, [s], KIRIM_KOSONG, data.opsi, {}, true)}
+              bangunHtmlSlide={(s) => buildMateriHtml(unit, identitas, [s], kirim, data.opsi, {}, true)}
               onCopyBlogger={() => salin(blogger(html, data.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
               onDownloadHtml={() => unduh(`media-${namaBerkas(data.judul)}.html`, html)}
               kunciUnit={KUNCI_REVISI_LMS}

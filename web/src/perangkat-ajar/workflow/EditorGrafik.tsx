@@ -27,7 +27,7 @@ export const EditorGrafik: React.FC<{ nomor: number; judul: string; visual?: Vis
   return (
     <div className="space-y-1">
       <label className="block space-y-1"><span className="text-xs font-semibold">Data (satu baris: label ; angka)</span><textarea {...kolom} rows={4} aria-label={`Data grafik slide ${nomor}`} value={data} onChange={(e) => setData(e.target.value)} /></label>
-      <input {...kolom} aria-label={`Satuan grafik slide ${nomor}`} placeholder="Satuan, mis. siswa" value={satuan} onChange={(e) => setSatuan(e.target.value)} />
+      <input {...kolom} aria-label={`Satuan grafik slide ${nomor}`} placeholder="Satuan, mis. murid" value={satuan} onChange={(e) => setSatuan(e.target.value)} />
       <input {...kolom} aria-label={`Sumber data slide ${nomor}`} placeholder="Sumber data" value={sumber} onChange={(e) => setSumber(e.target.value)} />
       <input {...kolom} aria-label={`Teks alternatif grafik slide ${nomor}`} placeholder="Teks alternatif (isi grafik)" value={alt} onChange={(e) => setAlt(e.target.value)} />
       <button type="button" className="rt-btn rt-btn-sm" onClick={simpan}>Simpan grafik</button>

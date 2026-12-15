@@ -51,7 +51,45 @@ const assessmentTutorial = shell('Cara memakai Assessment Studio',
     ask('Data hilang saat ganti perangkat?', 'Ya, data hanya ada di peramban. Ekspor ke Excel dulu, lalu impor di perangkat baru.'),
   ], '/tools/assessment-studio/', 'Buka Assessment Studio');
 
-const TUTORIALS: Record<string, string> = { 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial };
+const mediaTutorial = shell('Cara memakai Learning Media Studio',
+  'Gratis, tanpa akun. Slide tersimpan otomatis di peramban yang Anda pakai, tidak dikirim ke server kami.',
+  [
+    step('1. Pilih cara mulai', ['Isi <b>judul atau topik</b>. Mata pelajaran dan kelas boleh dikosongkan.', '<b>Buat dengan prompt AI</b>: ceritakan kebutuhan kelas, salin prompt ke AI pilihan Anda, lalu tempel jawabannya.', '<b>Tulis dan edit langsung</b>: mulai dari slide kosong. <b>Lihat contoh dulu</b>: memuat contoh lengkap yang bisa diubah.']),
+    step('2. Susun slide', ['Di tab <b>Susun Slide</b>, tempel jawaban AI. Aplikasi memeriksanya dan membuat bacaan, kosakata bersuara, listening, dialog, dan ilustrasi bergerak.', 'Tekan <b>Edit</b> pada kartu slide untuk mengubah teks. Gunakan panah untuk memindah urutan.', 'Kode dari AI tidak pernah dijalankan; aplikasi hanya mengambil teksnya.']),
+    step('3. Atur tampilan', ['Tab <b>Gaya</b> mengatur warna dan huruf, tab <b>Pratinjau</b> menampilkan hasil di desktop dan ponsel.', 'Tab <b>Periksa</b> memberi tahu bila ada slide yang kurang rapi.', 'Tab <b>Riwayat</b> mengembalikan versi sebelumnya.']),
+    step('4. Atur kirim nilai (opsional)', ['Buka bagian <b>Kirim nilai murid</b>. Isi grup WhatsApp, WhatsApp guru, email, atau tautan Google Apps Script. Boleh lebih dari satu.', 'Murid mengisi nama dan kelas, mengerjakan latihan, lalu menekan tombol kirim di slide terakhir.']),
+    step('5. Bagikan', ['<b>Blogger</b>: tab Ekspor, salin HTML, tempel di Tampilan HTML.', '<b>Hosting statis</b> (Cloudflare Pages, Vercel, Netlify, GitHub Pages): tekan <b>Unduh index.html</b> lalu unggah berkasnya.', 'Isi dahulu jalur kirim nilai sebelum mengunduh, karena tertanam di berkas.']),
+  ],
+  '<h2>Nilai otomatis ke Google Spreadsheet</h2><ol><li>Di bagian <b>Kirim nilai murid</b>, tekan <b>Salin kode</b>.</li><li>Di script.google.com buat proyek baru, tempel kode, lalu simpan.</li><li>Pilih fungsi <b>siapkan</b>, jalankan, dan izinkan akses.</li><li>Pilih <b>Terapkan, Deployment baru, Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>.</li><li>Salin URL berakhiran <b>/exec</b>, tempel di kolom Tautan aplikasi web, lalu unduh atau salin ulang HTML.</li></ol>'
+  + '<h2>Agar pekerjaan tidak hilang</h2><p>Data tersimpan di peramban perangkat ini. Unduh HTML sebagai cadangan sebelum membersihkan data peramban atau berganti perangkat. Tombol merah <b>Mulai media baru</b> menghapus pekerjaan yang sedang dibuka.</p>',
+  [
+    ask('Apakah harus memakai AI?', 'Tidak. Pilih Tulis dan edit langsung, atau mulai dari contoh.'),
+    ask('Apakah perlu akun?', 'Tidak, baik untuk guru maupun murid.'),
+    ask('Apakah suara kosakata selalu ada?', 'Suara memakai suara bawaan perangkat murid. Kualitasnya bergantung pada perangkat dan peramban.'),
+    ask('Nilai murid tidak masuk ke Spreadsheet?', 'Pastikan tautan berakhiran /exec, akses deployment diatur Siapa saja, dan HTML diunduh atau disalin ulang setelah tautan diisi. Setelah mengubah kode, buat Versi baru pada deployment.'),
+    ask('Data hilang saat ganti perangkat?', 'Ya, data hanya ada di peramban. Unduh HTML dulu sebagai cadangan.'),
+  ], '/tools/learning-media-studio/', 'Buka Learning Media Studio');
+
+const worksheetTutorial = shell('Cara memakai Worksheet Studio',
+  'Gratis, tanpa akun. Lembar kerja tersimpan otomatis di peramban yang Anda pakai.',
+  [
+    step('1. Mulai lembar', ['Pilih template (SD, SMP, SMA, atau job sheet SMK) atau mulai dari kosong.', 'Mau dibantu AI? Isi topik, salin prompt ke AI pilihan Anda, lalu tempel hasilnya.']),
+    step('2. Susun blok', ['Tambahkan blok teks, gambar, audio, video, pilihan ganda, isian, memasangkan, mengurutkan, tabel, checklist, foto bukti, refleksi, dan penilaian diri.', 'Atur urutan blok. Pada job sheet SMK, langkah kerja terbuka bertahap.']),
+    step('3. Periksa', ['Buka <b>Pratinjau</b> dan coba mengerjakan seperti murid.', 'Perubahan tersimpan otomatis; lihat penanda Tersimpan di bagian atas.']),
+    step('4. Atur penerimaan hasil', ['Di bagian <b>Terima hasil</b>, isi tautan grup WhatsApp kelas, WhatsApp guru, email, atau Google Spreadsheet. Boleh lebih dari satu.']),
+    step('5. Bagikan', ['Unduh <b>HTML mandiri</b> untuk dibagikan atau diunggah ke hosting, atau salin <b>tautan</b> dan <b>kode QR</b> lembar.']),
+    step('6. Rekap kelas', ['Buka <b>Rekap kelas</b>, impor laporan murid, beri skor dan catatan guru, lalu unduh CSV.']),
+  ],
+  '<h2>Agar pekerjaan tidak hilang</h2><p>Gunakan <b>Cadangan dan pemulihan</b> untuk mengunduh JSON secara berkala, lalu impor kembali bila berganti perangkat atau data peramban dihapus.</p>'
+  + '<h2>Perhatian</h2><p>Kunci jawaban ikut berada di berkas murid, jadi jangan dipakai untuk asesmen berisiko tinggi. Centang checklist bukan bukti pekerjaan; guru tetap memeriksa hasil dan foto praktik.</p>',
+  [
+    ask('Apakah perlu akun?', 'Tidak, baik untuk guru maupun murid.'),
+    ask('Di mana data disimpan?', 'Di peramban perangkat Anda. Unduh cadangan JSON agar data aman.'),
+    ask('Bagaimana hasil murid sampai ke guru?', 'Lewat grup WhatsApp, WhatsApp guru, email, atau Google Spreadsheet yang Anda atur di bagian Terima hasil.'),
+    ask('Apakah cocok untuk SMK?', 'Ya. Template job sheet menyediakan checklist K3 bertahap, tabel pengukuran, foto bukti, dan penilaian praktik.'),
+  ], '/tools/worksheet-studio/', 'Buka Worksheet Studio');
+
+const TUTORIALS: Record<string, string> = { 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial };
 
 /** HTML tutorial untuk aplikasi ini, atau string kosong bila belum ada (mis. aplikasi "segera hadir"). */
 export const appTutorial = (slug: string): string => TUTORIALS[slug] || '';

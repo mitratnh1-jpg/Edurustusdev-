@@ -11,11 +11,13 @@ const dir = mkdtempSync(join(tmpdir(), 'lms-'));
 const entry = join(dir, 'in.ts');
 writeFileSync(entry, `
 import { bacaDataStudio, slideAwal, kosong, KUNCI_LMS } from '${process.cwd()}/web/src/learning-media-studio/simpanan';
+import { kirimDariQuiz } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/kirimHasil';
+import { appTutorial } from '${process.cwd()}/worker/app-tutorial';
 import { buildMateriAppsScript } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/appsScript';
 import { buildMateriHtml } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/materiHtml';
 import { KIRIM_KOSONG } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/kirimHasil';
 import { DEFAULT_SCHOOL_IDENTITY } from '${process.cwd()}/web/src/perangkat-ajar/rpp/utils/sampleData';
-export { bacaDataStudio, slideAwal, kosong, KUNCI_LMS, buildMateriAppsScript, buildMateriHtml, KIRIM_KOSONG, DEFAULT_SCHOOL_IDENTITY };
+export { kirimDariQuiz, appTutorial, bacaDataStudio, slideAwal, kosong, KUNCI_LMS, buildMateriAppsScript, buildMateriHtml, KIRIM_KOSONG, DEFAULT_SCHOOL_IDENTITY };
 `);
 const out = join(dir, 'out.mjs');
 await build({ entryPoints: [entry], bundle: true, outfile: out, format: 'esm', platform: 'node', logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.svg': 'dataurl' } });
@@ -31,6 +33,20 @@ ok(M.bacaDataStudio(JSON.stringify({ ...dasar, slides: [] })) !== null, 'deck ko
 ok(M.bacaDataStudio('{bukan json') === null, 'JSON rusak ditolak');
 ok(M.bacaDataStudio(JSON.stringify({ ...dasar, slides: [{ judul: 1 }] })) === null, 'slide tidak valid ditolak');
 ok(M.bacaDataStudio(JSON.stringify({ ...dasar, v: 2 })) === null, 'versi data asing ditolak');
+
+// Kirim nilai: data lama tanpa kolom kirim tetap terbaca; jalur diteruskan ke HTML
+const lama = M.bacaDataStudio(JSON.stringify(dasar));
+ok(lama && lama.kirim && lama.kirim.waGuru === '' && lama.kirim.appScriptUrl === '', 'data tanpa kolom kirim terbaca dengan jalur kosong');
+const kd = { namaGuru: 'Bu Rina', waGuru: '08123456789', waGrup: 'https://chat.whatsapp.com/ABCDEFGHIJKL', emailGuru: 'guru@sekolah.sch.id', appScriptUrl: 'https://script.google.com/macros/s/AKfycbX/exec' };
+const kk = M.kirimDariQuiz(kd);
+ok(kk.wa === '628123456789' && kk.grup.includes('chat.whatsapp.com') && kk.email === 'guru@sekolah.sch.id' && kk.skrip.endsWith('/exec'), 'jalur kirim WhatsApp, grup, email, dan Apps Script dikenali');
+ok(M.kirimDariQuiz({ ...kd, appScriptUrl: 'https://script.google.com/macros/s/AKfycbX/dev' }).skrip === '', 'tautan /dev ditolak');
+const unit0 = { nomor: 1, index: 0, key: 'lms', judul: 'Uji', elemen: '', jp: '', atpItems: [], modul: { rppFormat: {} } };
+const hk = M.buildMateriHtml(unit0, { ...M.DEFAULT_SCHOOL_IDENTITY, fase: '' }, M.slideAwal('contoh'), kk, {}, {});
+ok(hk.includes('AKfycbX') && hk.includes('628123456789') && hk.includes('chat.whatsapp.com') && hk.includes('guru@sekolah.sch.id'), 'HTML memuat semua jalur kirim tanpa edit manual');
+const tw = M.appTutorial('learning-media-studio'), tws = M.appTutorial('worksheet-studio');
+ok(tw.includes('index.html') && tw.includes('/exec') && tws.includes('Terima hasil'), 'tutorial Learning Media Studio dan Worksheet Studio tersedia');
+ok(!/siswa/i.test(tw + tws), 'tutorial memakai kata murid');
 
 // Apps Script: jalankan hasil generator dengan tiruan layanan Google
 const unit = { nomor: 1, index: 0, key: 'lms', judul: 'Uji', elemen: '', jp: '', atpItems: [], modul: { rppFormat: {} } };
@@ -55,7 +71,7 @@ ok(terakhir.includes('window.AX_EXEC="https://script.google.com/macros/s/AKfycbX
 ok(terakhir.includes('data-say'), 'halaman memuat tombol suara kosakata/listening');
 const r = vm.runInContext('doPost', ctx)({ postData: { contents: JSON.stringify({ format: 'rutus-materi-submit', materi: 'M', nama: 'Budi', kelas: 'VII', nilai: 80, benar: 4, soal: 5, uraian: '=1+1', refleksi: 'ok' }) } });
 ok(JSON.parse(r.t).ok === true && baris.length === 2 && baris[1][2] === 'Budi', 'doPost mencatat nilai ke Spreadsheet');
-ok(baris[1][7] === "'=1+1", 'teks siswa tidak dibaca sebagai rumus');
+ok(baris[1][7] === "'=1+1", 'teks murid tidak dibaca sebagai rumus');
 ok(JSON.parse(vm.runInContext('doPost', ctx)({ postData: { contents: '{"format":"lain"}' } }).t).ok === false, 'kiriman berformat lain ditolak');
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
