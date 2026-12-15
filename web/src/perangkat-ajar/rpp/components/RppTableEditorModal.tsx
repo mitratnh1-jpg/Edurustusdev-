@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { GulirPanah } from '../../workflow/GulirPanah';
 import {
   X,
   Save,
@@ -334,7 +335,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
           {/* Unit Selector */}
           <div className="flex items-center gap-2">
             <span className="text-xs font-black uppercase text-neutral-600">Pilih Unit RPP:</span>
-            <div className="flex gap-1 overflow-x-auto max-w-md py-0.5">
+            <GulirPanah label="unit RPP" kelasLuar="max-w-md" className="flex gap-1 py-0.5">
               {modulList.map((m, idx) => (
                 <button
                   key={m.id}
@@ -348,7 +349,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                   Unit {m.nomorModul}: {m.judulMateri.slice(0, 18)}...
                 </button>
               ))}
-            </div>
+            </GulirPanah>
           </div>
 
           {/* Navigation Tabs */}

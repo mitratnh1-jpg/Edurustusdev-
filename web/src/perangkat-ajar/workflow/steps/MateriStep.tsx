@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { GulirPanah } from '../GulirPanah';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, Copy, Download, ExternalLink, FileCode2, RotateCcw } from 'lucide-react';
 import type { PromptFormData } from '../../materi/types';
 import { generatePromptInduk } from '../../materi/utils/promptGenerator';
@@ -103,7 +104,7 @@ const SUB_LANGKAH = [
 
 const SubStepper: React.FC<{ aktif: number; onPilih: (i: number) => void }> = ({ aktif, onPilih }) => (
   <nav aria-label="Langkah pengisian materi" className="no-print">
-    <ol className="flex items-stretch gap-2 overflow-x-auto pb-1">
+    <GulirPanah tag="ol" label="langkah" className="flex items-stretch gap-2 pb-1">
       {SUB_LANGKAH.map((item, i) => {
         const selesai = i < aktif;
         const sekarang = i === aktif;
@@ -137,7 +138,7 @@ const SubStepper: React.FC<{ aktif: number; onPilih: (i: number) => void }> = ({
           </li>
         );
       })}
-    </ol>
+    </GulirPanah>
   </nav>
 );
 

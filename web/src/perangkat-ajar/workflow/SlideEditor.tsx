@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Check, Download, Eye, History, Image as ImageIcon, Link2, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Video, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Download, Eye, History, Image as ImageIcon, Link2, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Video, Wand2 } from 'lucide-react';
 import { EFEK_DECK, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type Slide } from '../materi/utils/materiHtml';
 import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 import { sarankanKonsep } from '../materi/utils/rancangan';
@@ -7,6 +7,7 @@ import type { PetaKonsep } from '../materi/types';
 import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 import { SlideBlokEditor } from './SlideBlokEditor';
 import { SlideRichEditor } from './SlideRichEditor';
+import { GulirPanah } from './GulirPanah';
 import { KARTU_BIRU } from './slideKartu';
 import { SlideHalamanPratinjau, SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
@@ -50,7 +51,7 @@ const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
 
 const inputKelas = 'rt-input';
 
-type PanelKode = 'gaya' | 'pratinjau' | 'ai' | 'konsep' | 'periksa' | 'riwayat' | 'ekspor';
+type PanelKode = 'gaya' | 'pratinjau' | 'susun' | 'konsep' | 'periksa' | 'riwayat' | 'ekspor';
 const navTombol = 'h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 const navMati = `${navTombol} bg-white/15 text-white hover:bg-white/25`;
 const navAktif = `${navTombol} bg-white text-[#0369A1]`;
@@ -108,23 +109,25 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
   return (
     <div className="space-y-3">
-      <nav aria-label="Alat slide" className="sticky top-0 z-20 rounded-xl bg-[#0369A1] p-1.5 shadow-md">
-        <div className="flex items-center gap-1.5 overflow-x-auto" role="toolbar">
+      <nav aria-label="Alat slide" className="rounded-xl bg-[#0369A1] p-1.5 shadow-md">
+        <GulirPanah varian="biru" label="alat slide" role="toolbar" ariaLabel="Alat slide" className="flex items-center gap-1.5">
           <button type="button" className={panel === 'gaya' ? navAktif : navMati} aria-pressed={panel === 'gaya'} onClick={() => bukaPanel('gaya')}><Palette className="w-4 h-4" aria-hidden />Gaya</button>
           {htmlPratinjau && <button type="button" className={panel === 'pratinjau' ? navAktif : navMati} aria-pressed={panel === 'pratinjau'} onClick={() => bukaPanel('pratinjau')}><Eye className="w-4 h-4" aria-hidden />Pratinjau</button>}
           {navGaris}
-          <button type="button" className={panel === 'ai' ? navAktif : navMati} aria-pressed={panel === 'ai'} onClick={() => bukaPanel('ai')}><Sparkles className="w-4 h-4" aria-hidden />Slide AI</button>
+          <button type="button" className={panel === 'susun' ? navAktif : navMati} aria-pressed={panel === 'susun'} onClick={() => bukaPanel('susun')}><Wand2 className="w-4 h-4" aria-hidden />Susun Slide</button>
           {adaKonsep && <button type="button" className={panel === 'konsep' ? navAktif : navMati} aria-pressed={panel === 'konsep'} onClick={() => bukaPanel('konsep')}><Link2 className="w-4 h-4" aria-hidden />Konsep{belumTerkait > 0 ? ` (${belumTerkait})` : ''}</button>}
-          <button type="button" className={navMati} onClick={susun}><Wand2 className="w-4 h-4" aria-hidden />Susun</button>
           {navGaris}
           <button type="button" className={panel === 'periksa' ? navAktif : navMati} aria-pressed={panel === 'periksa'} onClick={() => bukaPanel('periksa')}><ShieldCheck className="w-4 h-4" aria-hidden />Periksa</button>
           {kunciUnit && <button type="button" className={panel === 'riwayat' ? navAktif : navMati} aria-pressed={panel === 'riwayat'} onClick={() => bukaPanel('riwayat')}><History className="w-4 h-4" aria-hidden />Riwayat</button>}
           {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />Ekspor</button>}
           {navGaris}
           <button type="button" className={navMati} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />Otomatis</button>
-          <button type="button" className={navAksi} onClick={() => onChange([...slides, { id: `n${Date.now().toString(36)}`, judul: 'Slide baru', isi: '' }])}><Plus className="w-4 h-4" aria-hidden />Slide</button>
-        </div>
+        </GulirPanah>
       </nav>
+      <div role="toolbar" aria-label="Tambah slide" className="rounded-xl bg-[#0369A1]/15 border border-[#38BDF8]/60 p-1.5 flex items-center gap-2">
+        <button type="button" className={navAksi} onClick={() => onChange([...slides, { id: `n${Date.now().toString(36)}`, judul: 'Slide baru', isi: '' }])}><Plus className="w-4 h-4" aria-hidden />Tambah slide</button>
+        <span className="text-[11px] text-neutral-700">{slides.length} slide</span>
+      </div>
       {infoSusun && <p role="status" className="text-[11px] text-neutral-700">{infoSusun}</p>}
 
       {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka />}
@@ -270,7 +273,16 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         </section>
       )}
 
-      {panel === 'ai' && <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} />}
+      {panel === 'susun' && (
+        <div className="space-y-3">
+          <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Susun fungsi instruksional">
+            <h3 className="font-semibold text-sm text-neutral-900">Susun slide</h3>
+            <p className="text-[11px] text-neutral-700 leading-relaxed">Satu tempat untuk menyusun slide: rapikan fungsi instruksional tiap slide secara otomatis, atau tempel hasil AI di bawah untuk membuat dan merevisi slide.</p>
+            <button type="button" className="rt-btn rt-btn-primary" onClick={susun}>Susun fungsi instruksional</button>
+          </section>
+          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} />
+        </div>
+      )}
       {panel === 'periksa' && <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />}
       {panel === 'riwayat' && kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
 
