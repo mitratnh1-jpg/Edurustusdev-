@@ -1,0 +1,3 @@
+/* Gaya sama dengan Lesson Planner (kelas rt-*, kartu, tombol). Tailwind dipindai juga untuk folder ini. */
+@import "../perangkat-ajar/index.css";
+@source "./";

@@ -8,9 +8,6 @@ body{padding-bottom:0}
 .ft nav b{font:600 .75rem/1 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#FFC400;margin:.2rem 0 .9rem}
 .ft nav a{color:#E6EBF8;font-size:1rem;padding:.5rem 0;text-decoration:none;width:fit-content;border-bottom:1px solid transparent}
 .ft nav a:hover{color:#FFD84D;border-color:#FFC400;text-decoration:none}
-.ft-social{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.3rem}
-.ft-social a{width:44px;height:44px;border-radius:50%;background:#1A1D27;color:#E6EBF8;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s,transform .15s}
-.ft-social a:hover{background:#FFC400;color:#000;transform:translateY(-2px)}
 .ft-bar{display:flex;flex-direction:column;gap:.5rem;margin-top:2.5rem;padding:1.2rem 0;border-top:1px solid #23283A;font:500 .7rem/1.5 ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#7F8AA8}
 .ft-mark{font-weight:800;font-size:21vw;line-height:.8;letter-spacing:-.06em;text-align:center;white-space:nowrap;overflow:hidden;padding:1rem 0 96px;user-select:none;pointer-events:none;
  background:linear-gradient(90deg,#FFC400 0%,#FFD84D 30%,#3B6BF0 65%,#C4BBFA 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
@@ -20,7 +17,7 @@ body{padding-bottom:0}
 
 /* Kanal kontak di footer: ikon (WhatsApp, Telegram, Instagram), garis pendek penyekat, lalu email bergaya mono seperti rancangan awal */
 .ft-contact{display:flex;flex-direction:column;align-items:flex-start;gap:1.1rem;margin-top:2.2rem}
-.ft-ic{list-style:none;margin:0;padding:0;display:flex;gap:.6rem}
+.ft-ic{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.6rem}
 .ft-ic li{margin:0;padding:0}
 .ft-ic a{width:44px;height:44px;border-radius:50%;background:#1A1D27;color:#E6EBF8;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s,transform .15s}
 .ft-ic a:hover{background:#FFC400;color:#000;transform:translateY(-2px)}

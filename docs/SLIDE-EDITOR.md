@@ -29,3 +29,7 @@
 ## Pengujian
 
 `npm run test:lesson` memuat uji sampul, ikon judul, dan katalog di `tests/lesson-planner.mjs`.
+
+## Learning Media Studio (aplikasi mandiri)
+
+Pembuat slide materi yang sama dengan Lesson Planner, berdiri sendiri di `/tools/learning-media-studio/` (kode: `web/src/learning-media-studio/`). Tidak ada kode slide yang disalin: aplikasi ini memakai `SlideEditor`, `buildMateriHtml`, dan parser yang sama. Layar awal menawarkan tiga jalur: prompt AI, tulis dan edit langsung, atau contoh. Data tersimpan di `localStorage` dengan kunci `edu.lms.v1` (terpisah dari Lesson Planner). Tombol "Salin kode Apps Script" memakai `buildMateriAppsScript`, sehingga halaman media dapat dipasang sebagai Aplikasi Web dan nilai siswa masuk ke Spreadsheet. Uji: `node tests/learning-media-studio.mjs`. Migrasi D1 `0017` mengaktifkan kartu aplikasi.

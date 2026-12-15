@@ -1,0 +1,154 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { SlideEditor } from '../perangkat-ajar/workflow/SlideEditor';
+import { buildMateriHtml, DECK_AWAL, type DeckOpsi, type Slide } from '../perangkat-ajar/materi/utils/materiHtml';
+import { KIRIM_KOSONG } from '../perangkat-ajar/materi/utils/kirimHasil';
+import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
+import { buildMateriAppsScript } from '../perangkat-ajar/materi/utils/appsScript';
+import { DEFAULT_SCHOOL_IDENTITY } from '../perangkat-ajar/rpp/utils/sampleData';
+import type { WorkflowUnit } from '../perangkat-ajar/workflow/types';
+import { hapusDataStudio, kosong, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataStudio, type JalurAwal } from './simpanan';
+
+/** Unit tiruan agar pembuat HTML slide Lesson Planner dapat dipakai tanpa data ATP/RPP. */
+const unitDari = (judul: string): WorkflowUnit => ({
+  nomor: 1, index: 0, key: KUNCI_REVISI_LMS, judul: judul || 'Media pembelajaran', elemen: '', jp: '', atpItems: [],
+  modul: { rppFormat: {} },
+} as unknown as WorkflowUnit);
+
+const namaBerkas = (judul: string): string => (judul || 'media').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'media';
+
+const PILIHAN: { jalur: JalurAwal; judul: string; isi: string; tombol: string }[] = [
+  { jalur: 'ai', judul: 'Buat dengan prompt AI', isi: 'Tulis topik, salin prompt ke AI pilihan Anda, tempel jawabannya. Slide bacaan, kosakata bersuara, dialog, dan ilustrasi bergerak langsung tersusun.', tombol: 'Mulai dengan AI' },
+  { jalur: 'tulis', judul: 'Tulis dan edit langsung', isi: 'Mulai dari slide kosong. Sisipkan bacaan, kosakata, listening, dialog, dan ilustrasi dengan satu klik, lalu ubah teksnya sendiri.', tombol: 'Mulai dari slide kosong' },
+  { jalur: 'contoh', judul: 'Lihat contoh dulu', isi: 'Muat contoh lengkap (kosakata, bacaan, listening, dialog). Ubah seperlunya atau hapus slidenya.', tombol: 'Buka contoh' },
+];
+
+export default function App() {
+  const [data, setData] = useState<DataStudio | null>(() => muatDataStudio());
+  const [judul, setJudul] = useState('');
+  const [mapel, setMapel] = useState('');
+  const [kelas, setKelas] = useState('');
+  const [info, setInfo] = useState('');
+  const [gagalSimpan, setGagalSimpan] = useState(false);
+  const tunda = useRef<number | undefined>(undefined);
+
+  // Simpan otomatis setelah jeda singkat.
+  useEffect(() => {
+    if (!data) return;
+    window.clearTimeout(tunda.current);
+    tunda.current = window.setTimeout(() => setGagalSimpan(!simpanDataStudio(data)), 400);
+    return () => window.clearTimeout(tunda.current);
+  }, [data]);
+  useEffect(() => { if (!info) return; const t = window.setTimeout(() => setInfo(''), 6000); return () => window.clearTimeout(t); }, [info]);
+
+  const unit = useMemo(() => unitDari(data?.judul ?? ''), [data?.judul]);
+  const identitas = useMemo(() => ({ ...DEFAULT_SCHOOL_IDENTITY, mataPelajaran: data?.mapel ?? '', kelas: data?.kelas ?? '', fase: '', jenjang: undefined }), [data?.mapel, data?.kelas]);
+  const html = useMemo(() => (data ? buildMateriHtml(unit, identitas, data.slides, KIRIM_KOSONG, data.opsi, {}) : ''), [data, unit, identitas]);
+
+  const ubah = (patch: Partial<DataStudio>) => setData((d) => (d ? { ...d, ...patch } : d));
+  const mulai = (jalur: JalurAwal) => {
+    const j = judul.trim() || (jalur === 'contoh' ? 'Daily Routines' : '');
+    if (!j) { setInfo('Isi dulu judul atau topik media Anda.'); return; }
+    setData({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur });
+  };
+  const mulaiBaru = () => {
+    if (!window.confirm('Mulai media baru? Slide yang sekarang akan dihapus dari peramban ini. Unduh HTML-nya lebih dulu bila masih diperlukan.')) return;
+    hapusDataStudio(); setData(null); setJudul(''); setMapel(''); setKelas('');
+  };
+  const skripGas = () => buildMateriAppsScript([{ nomor: 1, judul: data?.judul || 'Media pembelajaran', html }]);
+  const salin = async (teks: string, ok: string) => {
+    try { await navigator.clipboard.writeText(teks); setInfo(ok); } catch { setInfo('Gagal menyalin otomatis. Izinkan akses papan klip lalu coba lagi, atau gunakan Unduh HTML.'); }
+  };
+  const unduh = (nama: string, isi: string) => {
+    const url = URL.createObjectURL(new Blob([isi], { type: 'text/html;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = nama; a.click(); URL.revokeObjectURL(url);
+    setInfo(`File ${nama} berhasil diunduh.`);
+  };
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b-2 border-stone-900 bg-white">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
+          <img src="/logo-mark.svg" alt="" width={36} height={36} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-bold leading-tight">Learning Media Studio</h1>
+            <p className="text-[11px] text-neutral-600">Buat slide materi interaktif. Gratis, tanpa akun, data tersimpan di peramban ini.</p>
+          </div>
+          <a className="rt-btn rt-btn-sm" href="/apps/">Semua aplikasi</a>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {(info || gagalSimpan) && (
+          <div role="status" className="rt-card p-2 text-xs font-semibold">
+            {info}{gagalSimpan && ' Penyimpanan otomatis di peramban gagal (penuh atau diblokir). Unduh HTML agar pekerjaan tidak hilang.'}
+          </div>
+        )}
+
+        {!data ? (
+          <section aria-label="Mulai media baru" className="space-y-4">
+            <div>
+              <h2 className="text-xl font-bold">Mau membuat media apa hari ini?</h2>
+              <p className="text-sm text-neutral-700">Isi tiga kolom singkat, lalu pilih cara membuatnya.</p>
+            </div>
+            <div className="rt-card p-3 grid gap-2 sm:grid-cols-3">
+              <label className="block sm:col-span-3 space-y-1"><span className="text-xs font-semibold">Judul atau topik (wajib)</span>
+                <input className="rt-input" style={{ fontSize: 16 }} maxLength={120} value={judul} onChange={(e) => setJudul(e.target.value)} placeholder="Contoh: Introducing Yourself, Siklus Air, Prosedur K3 Bengkel" /></label>
+              <label className="block sm:col-span-2 space-y-1"><span className="text-xs font-semibold">Mata pelajaran</span>
+                <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={mapel} onChange={(e) => setMapel(e.target.value)} placeholder="Contoh: Bahasa Inggris" /></label>
+              <label className="block space-y-1"><span className="text-xs font-semibold">Kelas</span>
+                <input className="rt-input" style={{ fontSize: 16 }} maxLength={30} value={kelas} onChange={(e) => setKelas(e.target.value)} placeholder="Contoh: VII" /></label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Pilih cara membuat">
+              {PILIHAN.map((p) => (
+                <article key={p.jalur} className="rt-card p-3 flex flex-col gap-2">
+                  <h3 className="font-bold text-sm">{p.judul}</h3>
+                  <p className="text-xs text-neutral-700 flex-1">{p.isi}</p>
+                  <button type="button" className={`rt-btn ${p.jalur === 'ai' ? 'rt-btn-primary' : ''}`} onClick={() => mulai(p.jalur)}>{p.tombol}</button>
+                </article>
+              ))}
+            </div>
+            <p className="text-[11px] text-neutral-600">AI hanya menyusun teks. Aplikasi memeriksa jawabannya dan membuat HTML yang aman; kode dari AI tidak pernah dijalankan.</p>
+          </section>
+        ) : (
+          <section aria-label="Ruang kerja slide" className="space-y-3">
+            <div className="rt-card p-3 grid gap-2 sm:grid-cols-4">
+              <label className="block sm:col-span-2 space-y-1"><span className="text-xs font-semibold">Judul media</span>
+                <input className="rt-input" style={{ fontSize: 16 }} maxLength={120} value={data.judul} onChange={(e) => ubah({ judul: e.target.value })} /></label>
+              <label className="block space-y-1"><span className="text-xs font-semibold">Mata pelajaran</span>
+                <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={data.mapel} onChange={(e) => ubah({ mapel: e.target.value })} /></label>
+              <label className="block space-y-1"><span className="text-xs font-semibold">Kelas</span>
+                <input className="rt-input" style={{ fontSize: 16 }} maxLength={30} value={data.kelas} onChange={(e) => ubah({ kelas: e.target.value })} /></label>
+              <div className="sm:col-span-4 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-neutral-600">{data.slides.length} slide, tersimpan otomatis</span>
+                <button type="button" className="rt-btn rt-btn-sm ml-auto" onClick={mulaiBaru}>Mulai media baru</button>
+              </div>
+              <details className="sm:col-span-4 text-xs">
+                <summary className="cursor-pointer font-semibold">Pakai Google Apps Script (halaman web sendiri + nilai masuk ke Spreadsheet)</summary>
+                <div className="mt-2 space-y-2 text-neutral-700">
+                  <p>Salin kode di bawah, buka script.google.com, buat proyek baru, tempel, jalankan fungsi <b>siapkan</b>, lalu Terapkan sebagai Aplikasi web (akses: Siapa saja). Tautan /exec itulah halaman media Anda; nama, kelas, dan nilai siswa tercatat otomatis di Spreadsheet. Setelah mengubah slide, salin kode baru dan buat Versi baru pada deployment.</p>
+                  <button type="button" className="rt-btn rt-btn-sm" onClick={() => salin(skripGas(), 'Kode Apps Script tersalin. Tempel di script.google.com.')}>Salin kode Apps Script</button>
+                </div>
+              </details>
+            </div>
+            <SlideEditor
+              slides={data.slides}
+              onChange={(next) => ubah({ slides: next })}
+              onReset={() => ubah({ slides: [kosong()] })}
+              opsi={data.opsi}
+              onOpsi={(next: DeckOpsi) => ubah({ opsi: next })}
+              logoIdentitas={false}
+              htmlPratinjau={html}
+              bangunHtmlSlide={(s) => buildMateriHtml(unit, identitas, [s], KIRIM_KOSONG, data.opsi, {}, true)}
+              onCopyBlogger={() => salin(blogger(html, data.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
+              onDownloadHtml={() => unduh(`media-${namaBerkas(data.judul)}.html`, html)}
+              kunciUnit={KUNCI_REVISI_LMS}
+              konteksAI={[`Topik/judul media: ${data.judul}`, data.mapel && `Mata pelajaran: ${data.mapel}`, data.kelas && `Kelas: ${data.kelas}`].filter(Boolean).join('\n')}
+              bukaAI={data.jalur === 'ai'}
+              permintaanAwal={data.jalur === 'ai' ? `Buat slide media pembelajaran tentang "${data.judul}"${data.mapel ? ` untuk mata pelajaran ${data.mapel}` : ''}${data.kelas ? ` kelas ${data.kelas}` : ''}. Sertakan bacaan, kosakata atau istilah penting, ilustrasi bergerak, dan latihan singkat.` : undefined}
+            />
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -46,7 +46,7 @@ export const orgLd = (origin: string, S: Settings) => {
 
 export function layout(env: Env, origin: string, S: Settings, p: Page): string {
   const url = origin + p.path, nav = (k: string, href: string, label: string) => `<a href="${href}"${p.active === k ? ' aria-current="page"' : ''}>${label}</a>`;
-  const social = [['social_youtube', 'YouTube'], ['social_github', 'GitHub'], ['social_x', 'X']].filter(([k]) => S[k]).map(([k, l]) => `<a href="${esc(S[k])}" rel="noopener noreferrer me" target="_blank" aria-label="${l}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">${SOC_ICON[l]}</svg></a>`).join('');
+  const social = [['social_youtube', 'YouTube'], ['social_github', 'GitHub'], ['social_x', 'X']].filter(([k]) => S[k]).map(([k, l]) => `<li><a href="${esc(S[k])}" rel="noopener noreferrer me" target="_blank" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">${SOC_ICON[l]}</svg></a></li>`).join('');
   const ch = channels(S);
   const meta = [
     `<title>${esc(p.title)}</title>`, `<meta name="description" content="${esc(p.desc)}">`,
@@ -65,7 +65,7 @@ export function layout(env: Env, origin: string, S: Settings, p: Page): string {
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5FB8F2"><meta name="author" content="${SITE}"><meta name="format-detection" content="telephone=no">${client ? `<meta name="google-adsense-account" content="${esc(client)}">` : ''}
 ${meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-async><noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript><link rel="stylesheet" href="/edu.css?v=3"><link rel="stylesheet" href="/footer.css?v=4"><link rel="stylesheet" href="/motion.css?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-async><noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript><link rel="stylesheet" href="/edu.css?v=3"><link rel="stylesheet" href="/footer.css?v=5"><link rel="stylesheet" href="/motion.css?v=2">
 ${(p.ld || []).map(ld).join('\n')}
 </head><body>
 <a class="skip" href="#main">Lewati ke konten</a>
@@ -78,12 +78,12 @@ ${(p.ld || []).map(ld).join('\n')}
 <main id="main">${p.body}</main>
 <footer class="ft"><div class="wrap">
 <div class="ft-top">
-<div class="ft-brand"><a class="brand" href="/" aria-label="${SITE} — beranda">${LOGO(true)}</a><p>${esc(S.footer_tagline || '')}</p>${social ? `<div class="ft-social" aria-label="Media sosial">${social}</div>` : ''}</div>
+<div class="ft-brand"><a class="brand" href="/" aria-label="${SITE} — beranda">${LOGO(true)}</a><p>${esc(S.footer_tagline || '')}</p></div>
 <nav aria-label="Pilar"><b>Pilar</b><a href="/teacher-tools/">Teacher Tools</a><a href="/digital-learning/">Digital Learning</a><a href="/ai-for-educators/">AI for Educators</a><a href="/development/">Teacher Development</a></nav>
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/apps/">Aplikasi</a><a href="/guides/">Panduan</a><a href="/articles/">Artikel</a><a href="/learn/">Pusat belajar</a></nav>
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/about/">Tentang</a><a href="/contact/">Kontak</a><a href="/privacy/">Privasi</a><a href="/donasi/">Donasi</a><a href="/terms/">Syarat penggunaan</a><a href="/editorial/">Kebijakan editorial</a>${p.adsGated ? '<button type="button" class="ft-linkbtn" data-ads-prefs>Preferensi iklan</button>' : ''}</nav>
 </div>
-${ch.length ? `<div class="ft-contact"><ul class="ft-ic" aria-label="Media sosial dan chat">${ch.filter(c => c.k !== 'email').map(c => `<li><a ${chLink(c)} aria-label="${c.label}: ${esc(c.value)}" title="${c.label}">${chIcon(c.k)}</a></li>`).join('')}</ul>${ch.some(c => c.k === 'email') && ch.some(c => c.k !== 'email') ? '<span class="ft-rule" aria-hidden="true"></span>' : ''}${ch.filter(c => c.k === 'email').map(c => `<a class="ft-mail" ${chLink(c)}>${chIcon(c.k)}<span><small>Email</small><b>${esc(c.value)}</b></span></a>`).join('')}</div>` : ''}
+${ch.length || social ? `<div class="ft-contact">${ch.some(c => c.k !== 'email') || social ? `<ul class="ft-ic" aria-label="Media sosial dan chat">${ch.filter(c => c.k !== 'email').map(c => `<li><a ${chLink(c)} aria-label="${c.label}: ${esc(c.value)}" title="${c.label}">${chIcon(c.k)}</a></li>`).join('')}${social}</ul>` : ''}${ch.some(c => c.k === 'email') && (ch.some(c => c.k !== 'email') || social) ? '<span class="ft-rule" aria-hidden="true"></span>' : ''}${ch.filter(c => c.k === 'email').map(c => `<a class="ft-mail" ${chLink(c)}>${chIcon(c.k)}<span><small>Email</small><b>${esc(c.value)}</b></span></a>`).join('')}</div>` : ''}
 <div class="ft-bar"><span>© ${new Date().getUTCFullYear()} Rutusdev Edu</span><span>Aplikasi dan solusi digital untuk guru Indonesia</span></div>
 </div><div class="ft-mark" aria-hidden="true">rutusdev</div></footer>
 <nav class="pill" aria-label="Navigasi cepat">${nav('home', '/', 'Beranda')}${nav('learn', '/learn/', 'Belajar')}<a class="pill-cta" href="/apps/"${p.active === 'apps' ? ' aria-current="page"' : ''}>Coba gratis <span aria-hidden="true">→</span></a>${nav('articles', '/articles/', 'Artikel')}${nav('about', '/about/', 'Tentang')}</nav>

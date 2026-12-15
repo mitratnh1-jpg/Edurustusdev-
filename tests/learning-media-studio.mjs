@@ -1,0 +1,61 @@
+// Uji logika Learning Media Studio dan kode Apps Script yang dihasilkan. Jalankan: node tests/learning-media-studio.mjs
+import { build } from 'esbuild';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import vm from 'node:vm';
+
+let pass = 0, fail = 0;
+const ok = (c, n) => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n); } };
+const dir = mkdtempSync(join(tmpdir(), 'lms-'));
+const entry = join(dir, 'in.ts');
+writeFileSync(entry, `
+import { bacaDataStudio, slideAwal, kosong, KUNCI_LMS } from '${process.cwd()}/web/src/learning-media-studio/simpanan';
+import { buildMateriAppsScript } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/appsScript';
+import { buildMateriHtml } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/materiHtml';
+import { KIRIM_KOSONG } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/kirimHasil';
+import { DEFAULT_SCHOOL_IDENTITY } from '${process.cwd()}/web/src/perangkat-ajar/rpp/utils/sampleData';
+export { bacaDataStudio, slideAwal, kosong, KUNCI_LMS, buildMateriAppsScript, buildMateriHtml, KIRIM_KOSONG, DEFAULT_SCHOOL_IDENTITY };
+`);
+const out = join(dir, 'out.mjs');
+await build({ entryPoints: [entry], bundle: true, outfile: out, format: 'esm', platform: 'node', logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.svg': 'dataurl' } });
+const M = await import(out);
+
+ok(M.KUNCI_LMS === 'edu.lms.v1', 'kunci simpanan terpisah dari Lesson Planner');
+ok(M.slideAwal('ai').length === 0, 'jalur AI mulai tanpa slide');
+ok(M.slideAwal('tulis').length === 1, 'jalur tulis mulai dari satu slide kosong');
+ok(M.slideAwal('contoh').length >= 3, 'jalur contoh memuat beberapa slide');
+const dasar = { v: 1, judul: 'T', mapel: '', kelas: '', slides: M.slideAwal('tulis'), opsi: {}, jalur: 'tulis' };
+ok(M.bacaDataStudio(JSON.stringify(dasar)) !== null, 'data valid dibaca');
+ok(M.bacaDataStudio(JSON.stringify({ ...dasar, slides: [] })) !== null, 'deck kosong (jalur AI) tetap valid');
+ok(M.bacaDataStudio('{bukan json') === null, 'JSON rusak ditolak');
+ok(M.bacaDataStudio(JSON.stringify({ ...dasar, slides: [{ judul: 1 }] })) === null, 'slide tidak valid ditolak');
+ok(M.bacaDataStudio(JSON.stringify({ ...dasar, v: 2 })) === null, 'versi data asing ditolak');
+
+// Apps Script: jalankan hasil generator dengan tiruan layanan Google
+const unit = { nomor: 1, index: 0, key: 'lms', judul: 'Uji', elemen: '', jp: '', atpItems: [], modul: { rppFormat: {} } };
+const html = M.buildMateriHtml(unit, { ...M.DEFAULT_SCHOOL_IDENTITY, fase: '' }, M.slideAwal('contoh'), M.KIRIM_KOSONG, {}, {});
+const gs = M.buildMateriAppsScript([{ nomor: 1, judul: 'Uji "kutip" </script>', html }]);
+let terakhir = '', baris = [];
+const keluar = (h) => ({ setTitle() { return this; }, addMetaTag() { return this; }, setXFrameOptionsMode() { return this; } });
+const ctx = { JSON, String, Number, Date, Logger: { log() {} },
+  HtmlService: { createHtmlOutput: (h) => { terakhir = h; return keluar(h); }, XFrameOptionsMode: { ALLOWALL: 1 } },
+  ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/AKfycbX/exec' }) },
+  ContentService: { createTextOutput: (t) => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 1 } },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  CacheService: { getScriptCache: () => { const m = {}; return { get: (k) => m[k] || null, put: (k, v) => { m[k] = v; } }; } },
+  Utilities: { base64Encode: (x) => Buffer.from(x).toString('base64'), computeDigest: (a, b) => Buffer.from(b), DigestAlgorithm: { MD5: 1 }, Charset: { UTF_8: 1 } },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty() {} }) },
+  SpreadsheetApp: { create: () => ({ getId: () => 'x', getUrl: () => 'u', getSheetByName: () => null, insertSheet: () => ({ appendRow(r) { baris.push(r); }, setFrozenRows() {} }) }), openById() {} } };
+vm.createContext(ctx);
+let sintaks = true; try { vm.runInContext(gs, ctx); } catch { sintaks = false; }
+ok(sintaks, 'kode Apps Script valid secara sintaks dan dapat dimuat');
+vm.runInContext('doGet({parameter:{}})', ctx);
+ok(terakhir.includes('window.AX_EXEC="https://script.google.com/macros/s/AKfycbX/exec"') && terakhir.includes('<script>var CFG='), 'halaman materi mendapat alamat /exec untuk kirim nilai');
+ok(terakhir.includes('data-say'), 'halaman memuat tombol suara kosakata/listening');
+const r = vm.runInContext('doPost', ctx)({ postData: { contents: JSON.stringify({ format: 'rutus-materi-submit', materi: 'M', nama: 'Budi', kelas: 'VII', nilai: 80, benar: 4, soal: 5, uraian: '=1+1', refleksi: 'ok' }) } });
+ok(JSON.parse(r.t).ok === true && baris.length === 2 && baris[1][2] === 'Budi', 'doPost mencatat nilai ke Spreadsheet');
+ok(baris[1][7] === "'=1+1", 'teks siswa tidak dibaca sebagai rumus');
+ok(JSON.parse(vm.runInContext('doPost', ctx)({ postData: { contents: '{"format":"lain"}' } }).t).ok === false, 'kiriman berformat lain ditolak');
+console.log(`\n${pass} PASS, ${fail} FAIL`);
+process.exit(fail ? 1 : 0);

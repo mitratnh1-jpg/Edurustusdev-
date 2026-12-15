@@ -20,13 +20,17 @@ interface Props {
   sebelumTerapkan?: (label: string) => void;
   /** Ringkasan unit (judul, mapel, kelas, tujuan) yang ikut ke perintah AI. */
   konteksUnit?: string;
+  /** True = panel langsung terbuka (dipakai Learning Media Studio setelah guru memilih jalur AI). */
+  bukaAwal?: boolean;
+  /** Isi awal kolom konteks dari guru (mis. topik yang sudah diketik di layar awal). */
+  permintaanAwal?: string;
 }
 
 /** Impor keluaran AI: periksa dan normalisasi dahulu; kode mentah tidak pernah dijalankan atau ditempel ke HTML. */
-export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit }) => {
-  const [buka, setBuka] = useState(false); // tertutup bawaan; dibuka editor bila perlu
+export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit, bukaAwal, permintaanAwal }) => {
+  const [buka, setBuka] = useState(!!bukaAwal); // tertutup bawaan; dibuka editor bila perlu
   const [teks, setTeks] = useState('');
-  const [konteksGuru, setKonteksGuru] = useState('');
+  const [konteksGuru, setKonteksGuru] = useState(permintaanAwal ?? '');
   const [promptSiap, setPromptSiap] = useState('');
   const [mode, setMode] = useState<ModeImpor>('tambah');
   const [diperiksa, setDiperiksa] = useState<ReturnType<typeof parseKeluaranSlideAI> | null>(null);
