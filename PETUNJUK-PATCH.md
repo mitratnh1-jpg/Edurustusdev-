@@ -1,31 +1,30 @@
-# Patch SADIRA PRO dan MANDIRI sesuai spesifikasi teknis 1.0
+# Patch tampilan SADIRA mengikuti Lesson Planner
 
 ## Ringkasan
 
-- **Portal** `/tools/sadira/`: dua pilihan layanan (PRO dan MANDIRI) dengan perbandingan singkat. Launcher deployment MANDIRI tetap ada. Panduan instalasi diperbarui ke versi 2.
-- **SADIRA MANDIRI 2.0.0** (`Code.gs`, `Index.html`, `Qr.html` baru): sheet CONFIG/CLASSES/SESSIONS/TICKETS/EVENTS; sesi per kelas dengan QR berkode acak dan masa berlaku; hash untuk kode sesi, token tiket, dan PIN; nomor diterbitkan di dalam LockService; status tiket `waiting/called/serving/completed/skipped/cancelled` dan status sesi `draft/open/paused/closed/expired`; satu tiket aktif per perangkat; pembatasan percobaan salah; menu Google Sheets untuk inisialisasi, PIN, kelas, pemeriksaan konfigurasi, dan retensi. Juga memperbaiki bug versi 1: parameter URL dibaca dari `location.search`, padahal Web App Apps Script berjalan di iframe.
-- **SADIRA PRO**: skema Supabase (`supabase/migrations/…_sadira_pro.sql`) dengan RLS, skema privat, dan RPC `security definer` untuk registrasi guru, verifikasi admin (wajib MFA `aal2`), penugasan kelas, sesi, tiket atomik (penguncian baris + unique), panggilan, penutupan, audit, rate limit, dan retensi. Frontend statis `/tools/sadira/pro/` (tanpa dependensi baru) untuk orang tua, guru, dan Admin Pusat. Aktif setelah `pro/config.js` diisi URL proyek dan publishable key.
-- Tutorial `/apps/sadira/`, README MANDIRI, dan catatan teknis `docs/SADIRA.md` diperbarui. Uji baru: `npm run test:sadira`.
-- CSP aset statis (`web/public/_headers`) menambah `https://*.supabase.co` pada `connect-src` agar halaman PRO dapat memanggil Supabase.
+- `web/public/tools/sadira/app.css`: tema disamakan dengan Lesson Planner (warna, font, tombol, pill, hero gelap bertitik, kartu). Kelas lama dipertahankan sehingga `app.js` portal dan PRO tidak berubah.
+- `web/public/tools/sadira/index.html` dan `pro/index.html`: header baru berisi logo Rutusdev Edu dan nama aplikasi; footer gelap berisi pill "developed by @hndx07", teks gratis/open source, tautan privasi, dan tombol donasi ke `/donasi/`. Font Inter, Space Grotesk, dan JetBrains Mono dimuat dari Google Fonts (sudah diizinkan CSP).
+- `web/public/tools/sadira/Index.html` (MANDIRI): hanya palet warna yang diselaraskan. Pemasang lama tidak wajib memperbarui.
+- `docs/SADIRA.md`: bagian Tampilan.
 
 ## Migrasi D1
 
-Ada: `migrations/0020_sadira_pro_mandiri.sql` hanya memperbarui teks katalog baris `sadira` (tanpa tabel/kolom baru). Panduan manual dan rollback: `docs/migrasi/0020_sadira_pro_mandiri.md`. Migrasi Supabase terpisah dan dijalankan di proyek Supabase PRO (lihat `docs/SADIRA.md`).
+Tidak ada.
 
 ## Dampak beban server
 
-Tidak ada endpoint Worker, query D1 runtime, cron, atau polling baru. Halaman PRO/MANDIRI adalah aset statis. Beban PRO di Supabase, beban MANDIRI di kuota Google pemilik deployment. Status diperbarui manual.
+Tidak ada. Hanya aset statis. Tidak ada endpoint, query, cron, atau polling baru.
 
 ## Uji
 
-- Lulus: `npm run test:sadira`, `npx tsc -p worker`, `npx vite build web`.
-- Lulus: migrasi Supabase + skenario smoke di PostgreSQL 16 lokal dengan stub `auth`; 40 pendaftaran paralel menghasilkan nomor 1–40 tanpa duplikat.
-- Lulus: uji tampilan Playwright 320 px dan 1280 px (portal, PRO dengan Supabase tiruan, MANDIRI dengan `google.script.run` tiruan) tanpa elemen meluap dan tanpa error konsol.
-- `npm run typecheck` gagal pada 4 error yang sudah ada sebelum patch (`web/src/learning-media-studio/main.tsx`, `web/src/perangkat-ajar/materi/utils/materiHtml.ts`); berkas tersebut tidak diubah.
-- Belum diuji: proyek Supabase sungguhan (Auth, email, MFA) dan deployment Apps Script sungguhan.
+- `npm run test:sadira`, `npm run typecheck`, `npx vite build web`: lulus.
+- Playwright 320 px dan 1280 px untuk portal dan PRO: tidak ada elemen keluar layar, tidak ada error JavaScript.
 
 ## Perintah Codespace
 
-```
-unzip -o PATCH-SADIRA-PRO-MANDIRI.zip && rm PATCH-SADIRA-PRO-MANDIRI.zip && git add -A && git commit -m "SADIRA: portal PRO/MANDIRI, MANDIRI 2.0, fondasi PRO Supabase" && git push
+```bash
+unzip -o sadira-ui.zip && rm sadira-ui.zip
+git add -A
+git commit -m "SADIRA: tampilan mengikuti Lesson Planner, logo di header, footer donasi"
+git push
 ```

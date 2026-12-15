@@ -119,6 +119,12 @@ Lihat `web/public/tools/sadira/README.md` untuk instalasi pengguna. Catatan tekn
 | AC-09 | Responsif, state loading/kosong/error, status berlabel teks |
 | AC-10 | Retensi, cadangan, kuota, dan pemulihan didokumentasikan di sini dan di README MANDIRI |
 
+## Tampilan
+
+Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat Ajar Terpadu): latar `#fcfbfa`, obsidian `#080B14`, biru `#0369A1`, aksen langit `#38BDF8`, garis `#e5e0da`; font Space Grotesk (judul), Inter (isi), JetBrains Mono (label). Header berupa bilah terang melayang berisi logo `/logo-rutusdev-edu.png` dan nama aplikasi. Hero gelap berlatar titik. Footer gelap bersudut atas 28 px meniru `AppFooter.tsx`: pill "developed by @hndx07" ke rutusdev.com, teks gratis/open source dengan tautan privasi, dan satu tombol "Free to donate" ke `/donasi/` (halaman statis tidak bisa membuka modal donasi React). Semua gaya ada di `app.css`; tidak ada gaya inline sehingga CSP `style-src 'self' https://fonts.googleapis.com` tetap terpenuhi.
+
+`Index.html` MANDIRI berjalan di Google Apps Script, jadi hanya paletnya yang diselaraskan. Halaman itu tidak memuat logo, font, atau footer dari situs agar tetap berdiri sendiri.
+
 ## Cara menguji
 
 - `npm run test:sadira` — logika Code.gs dengan tiruan layanan Google, sintaks skrip `Index.html`, `app.js`, `pro/app.js`, dan kesamaan `Qr.html`.
