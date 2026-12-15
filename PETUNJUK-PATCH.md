@@ -1,31 +1,62 @@
-# Patch SADIRA PRO dan MANDIRI sesuai spesifikasi teknis 1.0
+# Patch SADIRA PRO: harga Rp50.000, pembayaran Bank Mandiri, idempotensi, dan istilah umum
 
 ## Ringkasan
 
-- **Portal** `/tools/sadira/`: dua pilihan layanan (PRO dan MANDIRI) dengan perbandingan singkat. Launcher deployment MANDIRI tetap ada. Panduan instalasi diperbarui ke versi 2.
-- **SADIRA MANDIRI 2.0.0** (`Code.gs`, `Index.html`, `Qr.html` baru): sheet CONFIG/CLASSES/SESSIONS/TICKETS/EVENTS; sesi per kelas dengan QR berkode acak dan masa berlaku; hash untuk kode sesi, token tiket, dan PIN; nomor diterbitkan di dalam LockService; status tiket `waiting/called/serving/completed/skipped/cancelled` dan status sesi `draft/open/paused/closed/expired`; satu tiket aktif per perangkat; pembatasan percobaan salah; menu Google Sheets untuk inisialisasi, PIN, kelas, pemeriksaan konfigurasi, dan retensi. Juga memperbaiki bug versi 1: parameter URL dibaca dari `location.search`, padahal Web App Apps Script berjalan di iframe.
-- **SADIRA PRO**: skema Supabase (`supabase/migrations/…_sadira_pro.sql`) dengan RLS, skema privat, dan RPC `security definer` untuk registrasi guru, verifikasi admin (wajib MFA `aal2`), penugasan kelas, sesi, tiket atomik (penguncian baris + unique), panggilan, penutupan, audit, rate limit, dan retensi. Frontend statis `/tools/sadira/pro/` (tanpa dependensi baru) untuk orang tua, guru, dan Admin Pusat. Aktif setelah `pro/config.js` diisi URL proyek dan publishable key.
-- Tutorial `/apps/sadira/`, README MANDIRI, dan catatan teknis `docs/SADIRA.md` diperbarui. Uji baru: `npm run test:sadira`.
-- CSP aset statis (`web/public/_headers`) menambah `https://*.supabase.co` pada `connect-src` agar halaman PRO dapat memanggil Supabase.
+- **Harga PRO Rp50.000 per penggunaan.** Satu penggunaan = satu sesi antrean pengambilan rapor untuk satu kelas. Kuota berlaku per sekolah dan dipotong saat guru membuat sesi.
+- **Pembayaran transfer Bank Mandiri** (a.n. HENDRA SETIAWAN, 1390021407238, sama dengan halaman donasi).
+  - Guru membuat tagihan di Panel guru → bagian **Kuota dan pembayaran**.
+  - Setiap tagihan punya nominal unik (`jumlah × 50.000 + 1–999`) dan kode `SDR-XXXXXX` untuk berita transfer.
+  - Guru menekan **Saya sudah transfer** setelah membayar.
+  - Admin mencocokkan nominal mutasi di `/admin` → SADIRA PRO → **Pembayaran Bank Mandiri**.
+  - Dasbor dan lencana menu ikut menghitung pembayaran yang menunggu.
+- **Idempotensi.** Kunci 128 bit per formulir dipakai untuk pembuatan tagihan, pembuatan sesi, dan pemberian kuota manual. Kunci yang sama mengembalikan hasil yang sama.
+  - Konfirmasi lunas dua kali tidak menambah kuota dua kali, karena `order_id` di buku besar bersifat unik.
+  - Konfirmasi wajib membawa nominal yang dicocokkan.
+  - Saldo dijaga advisory lock per sekolah. Dalam uji, 12 permintaan serentak pada saldo 3 menghasilkan tepat 3 sesi.
+- **Tanpa nama penyedia di teks publik.** Portal, halaman PRO, panduan, README, tutorial, katalog, dan panel `/admin` memakai istilah "database cloud".
+  - Variabel Worker diganti menjadi `SADIRA_DB_URL` dan `SADIRA_DB_SECRET`.
+  - `config.js` kini memakai `apiUrl`.
 
-## Migrasi D1
+## Migrasi
 
-Ada: `migrations/0020_sadira_pro_mandiri.sql` hanya memperbarui teks katalog baris `sadira` (tanpa tabel/kolom baru). Panduan manual dan rollback: `docs/migrasi/0020_sadira_pro_mandiri.md`. Migrasi Supabase terpisah dan dijalankan di proyek Supabase PRO (lihat `docs/SADIRA.md`).
+- D1: **ada**, `migrations/0022_sadira_harga_pro.sql`. Hanya UPDATE teks katalog. Panduan: `docs/migrasi/0022_sadira_harga_pro.md`.
+- Database PRO: `supabase/migrations/20261217000000_sadira_pro_billing.sql`. Migrasi ini membuat tabel `payment_orders` dan `credit_ledger`, menambah kolom `queue_sessions.create_key`, dan menambah RPC pembayaran.
+  - `teacher_session_create` sekarang menerima argumen ke-5 (kunci). Halaman PRO lama tidak cocok lagi, jadi deploy situs dan migrasi bersamaan.
+  - Setelah migrasi, sekolah lama bersaldo 0. Beri kuota awal lewat **Tambah kuota manual** bila perlu.
+
+## Langkah manual
+
+1. `npm run d1:migrate`.
+2. Di SQL Editor database PRO, jalankan berurutan: `20261215000000_sadira_pro.sql`, `20261216000000_sadira_pro_admin_server.sql`, `20261217000000_sadira_pro_billing.sql` (lewati yang sudah dijalankan).
+3. Simpan secret Worker dengan nama baru: `npx wrangler secret put SADIRA_DB_URL` dan `npx wrangler secret put SADIRA_DB_SECRET`. Hapus nama lama bila sempat dibuat.
+4. Isi `apiUrl`, `publishableKey`, dan `turnstileSiteKey` di `web/public/tools/sadira/pro/config.js`.
+
+Rincian ada di `docs/SADIRA.md`, bagian "Harga, kuota, dan pembayaran PRO".
 
 ## Dampak beban server
 
-Tidak ada endpoint Worker, query D1 runtime, cron, atau polling baru. Halaman PRO/MANDIRI adalah aset statis. Beban PRO di Supabase, beban MANDIRI di kuota Google pemilik deployment. Status diperbarui manual.
+- Tidak ada endpoint publik, cron, atau polling baru.
+- Guru memanggil RPC database PRO langsung.
+- Panel `/admin` memanggil Worker hanya saat dibuka dan setiap kali tombol ditekan.
+- Tagihan kedaluwarsa diperbarui saat data dibaca.
 
 ## Uji
 
-- Lulus: `npm run test:sadira`, `npx tsc -p worker`, `npx vite build web`.
-- Lulus: migrasi Supabase + skenario smoke di PostgreSQL 16 lokal dengan stub `auth`; 40 pendaftaran paralel menghasilkan nomor 1–40 tanpa duplikat.
-- Lulus: uji tampilan Playwright 320 px dan 1280 px (portal, PRO dengan Supabase tiruan, MANDIRI dengan `google.script.run` tiruan) tanpa elemen meluap dan tanpa error konsol.
-- `npm run typecheck` gagal pada 4 error yang sudah ada sebelum patch (`web/src/learning-media-studio/main.tsx`, `web/src/perangkat-ajar/materi/utils/materiHtml.ts`); berkas tersebut tidak diubah.
-- Belum diuji: proyek Supabase sungguhan (Auth, email, MFA) dan deployment Apps Script sungguhan.
+- `npm run typecheck`, `npx vite build web`, `npm run test:sadira`, `npm run check:release`.
+- `npm run test:smoke`, termasuk 8 uji baru pembayaran: nominal wajib bilangan bulat, tolak wajib alasan, kunci kuota manual wajib, batas jumlah, dan log aktivitas dengan ID tagihan.
+- Postgres 16 lokal, tiga berkas uji:
+  - `supabase/tests/sadira_pro_smoke.sql`
+  - `supabase/tests/sadira_pro_server_admin.sql`
+  - `supabase/tests/sadira_pro_billing.sql`
+- Uji konkurensi 12 proses paralel.
+- Playwright di 320, 360, dan 1280 px:
+  - Kunci yang sama dikirim ulang saat tombol ditekan lagi.
+  - Tidak ada elemen keluar layar dan tidak ada error JavaScript.
 
 ## Perintah Codespace
 
-```
-unzip -o PATCH-SADIRA-PRO-MANDIRI.zip && rm PATCH-SADIRA-PRO-MANDIRI.zip && git add -A && git commit -m "SADIRA: portal PRO/MANDIRI, MANDIRI 2.0, fondasi PRO Supabase" && git push
+```bash
+git fetch origin claude/intelligent-einstein-wdai5d
+git merge origin/claude/intelligent-einstein-wdai5d
+npm run d1:migrate
 ```

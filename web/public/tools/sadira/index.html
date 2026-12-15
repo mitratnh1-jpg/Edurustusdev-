@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SADIRA — Pilih PRO atau MANDIRI untuk Antrean Rapor | Rutusdev Edu</title>
-<meta name="description" content="Portal SADIRA: pilih layanan terkelola SADIRA PRO (Supabase) atau pasang SADIRA MANDIRI di Google Apps Script milik guru untuk antrean pengambilan rapor.">
+<meta name="description" content="Portal SADIRA: pilih layanan terkelola SADIRA PRO di database cloud (Rp50.000 per sesi antrean) atau pasang SADIRA MANDIRI di Google Apps Script milik guru untuk antrean pengambilan rapor.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://edu.rutusdev.com/tools/sadira/">
 <meta property="og:type" content="website">
@@ -14,12 +14,15 @@
 <meta property="og:image" content="https://edu.rutusdev.com/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600&display=swap">
 <link rel="stylesheet" href="/tools/sadira/app.css">
 <script src="/tools/sadira/app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Lewati ke konten</a>
-<header class="top"><a class="brand" href="/apps/" aria-label="Rutusdev Edu, kembali ke katalog aplikasi"><span class="mark" aria-hidden="true">R</span><span><b>Rutusdev Edu</b><small>Teacher Tools</small></span></a><a class="back" href="/apps/">Semua aplikasi</a></header>
+<header class="top"><div class="nav"><a class="brand" href="/" aria-label="Rutusdev Edu, beranda"><img class="logo" src="/logo-rutusdev-edu.png" width="641" height="104" alt="Rutusdev Edu" fetchpriority="high"></a><span class="app-name"><b>SADIRA</b><small>Antrean rapor</small></span><span class="spacer" aria-hidden="true"></span><a class="back" href="/apps/">Semua aplikasi</a></div></header>
 <main id="main" class="wrap">
 <section class="hero" aria-labelledby="page-title">
 <p class="eyebrow">SISTEM ANTREAN SEKOLAH</p>
@@ -31,11 +34,13 @@
 <article class="path pro">
 <span class="tag">PRO</span>
 <h2>Layanan terkelola</h2>
-<p>Dikelola terpusat oleh Rutusdev Edu di Supabase. Cocok untuk sekolah yang tidak ingin mengurus server sendiri.</p>
+<p>Dikelola terpusat oleh Rutusdev Edu di database cloud. Cocok untuk sekolah yang tidak ingin mengurus server sendiri.</p>
+<p class="price"><strong>Rp50.000</strong> <span>per penggunaan · 1 sesi antrean pengambilan rapor untuk 1 kelas</span></p>
 <ul>
 <li>Guru mendaftar, diverifikasi Admin Pusat, lalu ditugaskan ke kelas.</li>
 <li>Guru hanya mengelola kelas yang ditugaskan.</li>
 <li>Pembaruan dan pemantauan dilakukan pusat.</li>
+<li>Bayar lewat transfer Bank Mandiri dengan kode unik; kuota aktif setelah diverifikasi.</li>
 </ul>
 <a class="button primary" href="/tools/sadira/pro/">Masuk atau daftar PRO</a>
 </article>
@@ -58,12 +63,12 @@
 <tbody>
 <tr><th scope="row">Pengelola</th><td>Rutusdev Edu</td><td>Guru atau sekolah pemilik akun Google</td></tr>
 <tr><th scope="row">Akun guru</th><td>Registrasi, verifikasi admin, login</td><td>PIN guru pada deployment sendiri</td></tr>
-<tr><th scope="row">Penyimpanan</th><td>Supabase pusat, terisolasi per sekolah</td><td>Google Sheets milik guru</td></tr>
+<tr><th scope="row">Penyimpanan</th><td>Database cloud pusat, terisolasi per sekolah</td><td>Google Sheets milik guru</td></tr>
 <tr><th scope="row">Skala</th><td>Multi-sekolah, sesuai paket layanan</td><td>Kecil–menengah, mengikuti kuota Google</td></tr>
-<tr><th scope="row">Biaya</th><td>Sesuai paket yang diumumkan Rutusdev Edu</td><td>Gratis dari Rutusdev Edu</td></tr>
+<tr><th scope="row">Biaya</th><td>Rp50.000 per sesi antrean satu kelas</td><td>Gratis dari Rutusdev Edu</td></tr>
 </tbody>
 </table></div>
-<p class="help">Data MANDIRI tidak pernah dikirim ke Supabase PRO. Perpindahan dari MANDIRI ke PRO hanya melalui ekspor/impor yang disengaja dan divalidasi.</p>
+<p class="help">Data MANDIRI tidak pernah dikirim ke database SADIRA PRO. Perpindahan dari MANDIRI ke PRO hanya melalui ekspor/impor yang disengaja dan divalidasi.</p>
 </section>
 <section class="panel setup" id="setup" aria-labelledby="setup-title">
 <div class="section-intro"><p class="eyebrow">MANDIRI · LAUNCHER PERANGKAT</p><h2 id="setup-title">Simpan deployment MANDIRI</h2><p>Simpan URL Web App Apps Script milik Anda agar mudah dibuka dari perangkat ini. QR pendaftaran orang tua dibuat dari panel guru pada deployment, karena QR harus mengarah ke sesi aktif.</p></div>
@@ -98,7 +103,13 @@
 <p class="eyebrow">MANDIRI · PANDUAN INSTALASI</p><h2 id="guide-title">Pasang SADIRA MANDIRI versi 2</h2>
 <ol>
 <li>Buat Google Spreadsheet baru dengan akun Google guru/sekolah yang berwenang. Jangan bagikan Spreadsheet ke publik.</li>
-<li>Buka <b>Ekstensi → Apps Script</b>. Ganti isi <b>Code.gs</b> dengan <a href="Code.gs" download>Code.gs</a>. Tambahkan file HTML <b>Index</b> berisi <a href="Index.html" download>Index.html</a> dan file HTML <b>Qr</b> berisi <a href="Qr.html" download>Qr.html</a>.</li>
+<li>Buka <b>Ekstensi → Apps Script</b>. Ganti isi <b>Code.gs</b>, lalu tambahkan file HTML bernama <b>Index</b> dan <b>Qr</b>. Salin isi setiap berkas di bawah ini ke file yang sesuai.
+<ul class="files" aria-label="Berkas SADIRA MANDIRI">
+<li><span><b>Code.gs</b><small>Ganti seluruh isi file Code.gs</small></span><span class="file-actions"><button class="button secondary" type="button" data-copy="Code.gs">Salin kode</button><a class="button secondary" href="Code.gs" data-download="Code.gs" download="Code.gs">Unduh</a></span></li>
+<li><span><b>Index.html</b><small>Isi file HTML bernama Index</small></span><span class="file-actions"><button class="button secondary" type="button" data-copy="Index.html">Salin kode</button><a class="button secondary" href="Index.html" data-download="Index.html" download="Index.html">Unduh</a></span></li>
+<li><span><b>Qr.html</b><small>Isi file HTML bernama Qr</small></span><span class="file-actions"><button class="button secondary" type="button" data-copy="Qr.html">Salin kode</button><a class="button secondary" href="Qr.html" data-download="Qr.html" download="Qr.html">Unduh</a></span></li>
+</ul>
+<p class="help" id="copyState" role="status" aria-live="polite"></p></li>
 <li>Simpan proyek, kembali ke Spreadsheet, lalu muat ulang halaman. Menu <b>SADIRA</b> akan muncul.</li>
 <li>Jalankan <b>SADIRA → Inisialisasi</b> dan setujui izin. Isi <code>school_name</code>, <code>timezone</code>, dan <code>retention_days</code> pada sheet CONFIG.</li>
 <li>Jalankan <b>SADIRA → Atur PIN guru</b> (minimal 8 karakter) dan <b>SADIRA → Tambah kelas</b> untuk setiap kelas.</li>
@@ -106,11 +117,17 @@
 <li>Buka URL tersebut, masuk ke <b>Panel guru</b>, periksa daftar konfigurasi, lalu buat sesi. Cetak QR sesi dan uji dari ponsel orang tua sebelum hari pengambilan rapor.</li>
 </ol>
 <p class="notice"><b>Tanggung jawab pemilik:</b> pemilik deployment bertanggung jawab atas kuota Google, akses, cadangan, dan retensi data. Rutusdev Edu tidak memiliki akses operasional ke instalasi MANDIRI dan tidak menyimpan PIN, antrean, atau URL Anda di server.</p>
-<p class="guide-links"><a href="README.md">Panduan teknis lengkap MANDIRI</a><a href="/apps/sadira/">Tentang SADIRA</a></p>
+<p class="guide-links"><a href="/tools/sadira/panduan/">Panduan teknis lengkap MANDIRI</a><a href="/apps/sadira/">Tentang SADIRA</a></p>
 </section>
 <section class="panel note" aria-labelledby="device-title"><h2 id="device-title">Penyimpanan launcher</h2><p>Daftar deployment MANDIRI hanya tersimpan di browser perangkat ini, bukan di akun Rutusdev Edu. Hapus konfigurasi dari perangkat bersama setelah selesai.</p></section>
-<footer><a href="/">Rutusdev Edu</a><span aria-hidden="true">·</span><a href="/privacy/">Privasi</a></footer>
 </main>
+<footer class="ft">
+<div class="ft-in">
+<a class="pill" href="https://rutusdev.com" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>developed by @hndx07</a>
+<p class="ft-text">Dibuat untuk membantu kemudahan administrasi guru Indonesia. Aplikasi open source ini gratis digunakan (free to use). <a href="/privacy/">Kebijakan privasi</a></p>
+<a class="button primary ft-donate" href="/donasi/"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>Free to donate →</a>
+</div>
+</footer>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SADIRA","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"id","isAccessibleForFree":true,"url":"https://edu.rutusdev.com/tools/sadira/","description":"Portal SADIRA untuk memilih layanan terkelola PRO atau instalasi MANDIRI berbasis Google Apps Script."}</script>
 </body>
 </html>

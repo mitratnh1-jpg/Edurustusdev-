@@ -4,6 +4,7 @@ export type Row = Record<string, any>;
 export type Page<T = Row> = { rows: T[]; total: number; page: number; per: number };
 export type Meta = { entities: Entity[]; settings: Field[]; statuses: string[]; editorStatuses: string[] };
 export type Me = { email: string; role: 'admin' | 'editor' };
+export type SadiraSummary = { configured: boolean; pending?: number; oldest_pending_at?: string | null; payments_waiting?: number; payments_open?: number };
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 let onExpire: () => void = () => {};
 export const setOnExpire = (f: () => void) => { onExpire = f; };

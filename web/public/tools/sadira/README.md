@@ -1,6 +1,6 @@
 # SADIRA MANDIRI — panduan teknis versi 2.0.0
 
-SADIRA MANDIRI adalah paket instalasi mandiri. Guru memasangnya di akun Google miliknya dengan Google Sheets dan Google Apps Script. Rutusdev Edu menyediakan template dan dokumentasi, tetapi tidak menjadi operator database instalasi tersebut. Data MANDIRI tidak pernah dikirim ke Supabase SADIRA PRO.
+SADIRA MANDIRI adalah paket instalasi mandiri. Guru memasangnya di akun Google miliknya dengan Google Sheets dan Google Apps Script. Rutusdev Edu menyediakan template dan dokumentasi, tetapi tidak menjadi operator database instalasi tersebut. Data MANDIRI tidak pernah dikirim ke database SADIRA PRO.
 
 ## Isi paket
 

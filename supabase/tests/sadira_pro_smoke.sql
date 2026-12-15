@@ -25,8 +25,12 @@ select public.admin_review_registration(:'rid','approve',:'sa',array[:'cb']::uui
 select public.admin_review_registration(:'rid','approve',:'sa',array[:'ca']::uuid[],'ok');
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000000b","aal":"aal1"}',false);
 select public.teacher_dashboard();
-select public.teacher_session_create(:'cb', (now() at time zone 'Asia/Jakarta')::date, 6, 100);
-select public.teacher_session_create(:'ca', (now() at time zone 'Asia/Jakarta')::date, 6, 3) as cr \gset
+reset role;
+insert into sadira.credit_ledger (school_id, delta, kind, grant_key, note) values (:'sa', 5, 'grant', 'smoke-grant-0000001', 'uji');
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000000b","aal":"aal1"}',false);
+select public.teacher_session_create(:'cb', (now() at time zone 'Asia/Jakarta')::date, 6, 100, 'smoke-sesi-0000001');
+select public.teacher_session_create(:'ca', (now() at time zone 'Asia/Jakarta')::date, 6, 3, 'smoke-sesi-0000002') as cr \gset
 select (:'cr'::jsonb ->> 'session_id') as sid, (:'cr'::jsonb ->> 'code') as code \gset
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000000c"}',false);
 select public.teacher_session_detail(:'sid');

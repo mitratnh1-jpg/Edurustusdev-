@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, type Meta, type Row } from './api';
+import { api, type Meta, type Row, type SadiraSummary } from './api';
 import { useLoad, fmt } from './util';
 import { SkelStats } from './Skel';
 import { Icon, TAB_ICON } from './icons';
@@ -51,7 +51,9 @@ function Traffic() {
   </>);
 }
 
-export function Dashboard({ meta, go }: { meta: Meta; go: (k: string) => void }) {
+export function Dashboard({ meta, go, sadira }: { meta: Meta; go: (k: string) => void; sadira: SadiraSummary | null }) {
+  const pending = sadira?.configured ? Number(sadira.pending || 0) : 0, paying = sadira?.configured ? Number(sadira.payments_waiting || 0) : 0;
+  const parts = [pending > 0 ? `${num(pending)} pendaftar` : '', paying > 0 ? `${num(paying)} pembayaran` : ''].filter(Boolean).join(' dan ');
   const d = useLoad<Row>(() => api('dashboard'), []);
   const content = meta.entities.filter(e => e.content);
   const has = (k: string) => content.some(e => e.key === k);
@@ -63,6 +65,9 @@ export function Dashboard({ meta, go }: { meta: Meta; go: (k: string) => void })
         {has('guides') && <button className="btn dk" onClick={() => go('guides')}><Icon n="flag" s={14} />Kelola panduan</button>}
       </div>
     </div>
+    {sadira?.configured && (parts
+      ? <section className="sp-alert" role="status"><div><b><Icon n="alert" />SADIRA PRO: {parts} menunggu verifikasi</b><span>{pending > 0 ? `Pendaftar terlama masuk ${fmt(sadira.oldest_pending_at)}.` : 'Cocokkan nominal unik dengan mutasi Bank Mandiri.'}</span></div><button className="btn pri" onClick={() => go('sadira_pro')}>Buka SADIRA PRO</button></section>
+      : <p className="dim sp-calm"><Icon n="check" s={14} />SADIRA PRO: tidak ada pendaftar atau pembayaran yang menunggu verifikasi.</p>)}
     <Traffic />
     <div className="bar sec-bar"><h2>Konten</h2></div>
     {d.err && <p className="err">{d.err}</p>}
