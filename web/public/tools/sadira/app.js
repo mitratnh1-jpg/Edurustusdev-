@@ -297,5 +297,79 @@
     if (!currentUrl) event.preventDefault();
   });
 
+  var SOURCE_FILES = { 'Code.gs': 'function doGet', 'Index.html': 'google.script.run', 'Qr.html': 'window.QSQR' };
+  var sourceCache = {};
+  var copyState = document.getElementById('copyState');
+
+  function loadSource(name) {
+    if (!Object.prototype.hasOwnProperty.call(SOURCE_FILES, name)) return Promise.reject(new Error('Berkas tidak dikenal.'));
+    if (sourceCache[name]) return Promise.resolve(sourceCache[name]);
+    return fetch('/tools/sadira/' + name, { credentials: 'omit' }).then(function (response) {
+      if (!response.ok) throw new Error('Berkas ' + name + ' tidak dapat dimuat.');
+      return response.text();
+    }).then(function (text) {
+      if (text.indexOf(SOURCE_FILES[name]) === -1) throw new Error('Isi berkas ' + name + ' tidak sesuai. Muat ulang halaman lalu coba lagi.');
+      sourceCache[name] = text;
+      return text;
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.className = 'sr-only';
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (error) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) resolve(); else reject(new Error('Browser menolak penyalinan.'));
+    });
+  }
+
+  function setCopyState(text) {
+    if (copyState) copyState.textContent = text;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (button) {
+    button.addEventListener('click', function () {
+      var name = button.getAttribute('data-copy');
+      button.disabled = true;
+      setCopyState('Menyalin ' + name + '…');
+      loadSource(name).then(copyText).then(function () {
+        setCopyState(name + ' tersalin. Tempel ke file yang sesuai di editor Apps Script, lalu simpan.');
+      }).catch(function (error) {
+        setCopyState((error && error.message ? error.message : 'Gagal menyalin.') + ' Pakai tombol Unduh sebagai gantinya.');
+      }).then(function () {
+        button.disabled = false;
+      });
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-download]'), function (link) {
+    link.addEventListener('click', function (event) {
+      if (!window.Blob || !window.URL || !URL.createObjectURL) return;
+      event.preventDefault();
+      var name = link.getAttribute('data-download');
+      setCopyState('Menyiapkan ' + name + '…');
+      loadSource(name).then(function (text) {
+        var url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        setCopyState(name + ' diunduh.');
+      }).catch(function (error) {
+        setCopyState(error && error.message ? error.message : 'Gagal mengunduh.');
+      });
+    });
+  });
+
   state.removeAttribute('aria-busy');
 }());

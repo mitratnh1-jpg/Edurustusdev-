@@ -101,7 +101,13 @@
 <p class="eyebrow">MANDIRI · PANDUAN INSTALASI</p><h2 id="guide-title">Pasang SADIRA MANDIRI versi 2</h2>
 <ol>
 <li>Buat Google Spreadsheet baru dengan akun Google guru/sekolah yang berwenang. Jangan bagikan Spreadsheet ke publik.</li>
-<li>Buka <b>Ekstensi → Apps Script</b>. Ganti isi <b>Code.gs</b> dengan <a href="Code.gs" download>Code.gs</a>. Tambahkan file HTML <b>Index</b> berisi <a href="Index.html" download>Index.html</a> dan file HTML <b>Qr</b> berisi <a href="Qr.html" download>Qr.html</a>.</li>
+<li>Buka <b>Ekstensi → Apps Script</b>. Ganti isi <b>Code.gs</b>, lalu tambahkan file HTML bernama <b>Index</b> dan <b>Qr</b>. Salin isi setiap berkas di bawah ini ke file yang sesuai.
+<ul class="files" aria-label="Berkas SADIRA MANDIRI">
+<li><span><b>Code.gs</b><small>Ganti seluruh isi file Code.gs</small></span><span class="file-actions"><button class="button secondary" type="button" data-copy="Code.gs">Salin kode</button><a class="button secondary" href="Code.gs" data-download="Code.gs" download="Code.gs">Unduh</a></span></li>
+<li><span><b>Index.html</b><small>Isi file HTML bernama Index</small></span><span class="file-actions"><button class="button secondary" type="button" data-copy="Index.html">Salin kode</button><a class="button secondary" href="Index.html" data-download="Index.html" download="Index.html">Unduh</a></span></li>
+<li><span><b>Qr.html</b><small>Isi file HTML bernama Qr</small></span><span class="file-actions"><button class="button secondary" type="button" data-copy="Qr.html">Salin kode</button><a class="button secondary" href="Qr.html" data-download="Qr.html" download="Qr.html">Unduh</a></span></li>
+</ul>
+<p class="help" id="copyState" role="status" aria-live="polite"></p></li>
 <li>Simpan proyek, kembali ke Spreadsheet, lalu muat ulang halaman. Menu <b>SADIRA</b> akan muncul.</li>
 <li>Jalankan <b>SADIRA → Inisialisasi</b> dan setujui izin. Isi <code>school_name</code>, <code>timezone</code>, dan <code>retention_days</code> pada sheet CONFIG.</li>
 <li>Jalankan <b>SADIRA → Atur PIN guru</b> (minimal 8 karakter) dan <b>SADIRA → Tambah kelas</b> untuk setiap kelas.</li>
@@ -109,7 +115,7 @@
 <li>Buka URL tersebut, masuk ke <b>Panel guru</b>, periksa daftar konfigurasi, lalu buat sesi. Cetak QR sesi dan uji dari ponsel orang tua sebelum hari pengambilan rapor.</li>
 </ol>
 <p class="notice"><b>Tanggung jawab pemilik:</b> pemilik deployment bertanggung jawab atas kuota Google, akses, cadangan, dan retensi data. Rutusdev Edu tidak memiliki akses operasional ke instalasi MANDIRI dan tidak menyimpan PIN, antrean, atau URL Anda di server.</p>
-<p class="guide-links"><a href="README.md">Panduan teknis lengkap MANDIRI</a><a href="/apps/sadira/">Tentang SADIRA</a></p>
+<p class="guide-links"><a href="/tools/sadira/panduan/">Panduan teknis lengkap MANDIRI</a><a href="/apps/sadira/">Tentang SADIRA</a></p>
 </section>
 <section class="panel note" aria-labelledby="device-title"><h2 id="device-title">Penyimpanan launcher</h2><p>Daftar deployment MANDIRI hanya tersimpan di browser perangkat ini, bukan di akun Rutusdev Edu. Hapus konfigurasi dari perangkat bersama setelah selesai.</p></section>
 </main>

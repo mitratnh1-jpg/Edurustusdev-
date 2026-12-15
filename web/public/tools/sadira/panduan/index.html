@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Panduan Teknis SADIRA MANDIRI 2.0 — Google Sheets dan Apps Script | Rutusdev Edu</title>
+<meta name="description" content="Panduan teknis SADIRA MANDIRI versi 2.0.0: isi paket Apps Script, struktur spreadsheet, langkah instalasi, keamanan, retensi, dan pembaruan template.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://edu.rutusdev.com/tools/sadira/panduan/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Panduan Teknis SADIRA MANDIRI 2.0 | Rutusdev Edu">
+<meta property="og:description" content="Instalasi, struktur spreadsheet, keamanan, dan retensi SADIRA MANDIRI di Google Apps Script.">
+<meta property="og:url" content="https://edu.rutusdev.com/tools/sadira/panduan/">
+<meta property="og:image" content="https://edu.rutusdev.com/og-default.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600&display=swap">
+<link rel="stylesheet" href="/tools/sadira/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Lewati ke konten</a>
+<header class="top"><div class="nav"><a class="brand" href="/tools/sadira/" aria-label="Rutusdev Edu, kembali ke portal SADIRA"><img class="logo" src="/logo-rutusdev-edu.png" width="641" height="104" alt="Rutusdev Edu" fetchpriority="high"></a><span class="app-name"><b>SADIRA</b><small>Panduan MANDIRI</small></span><span class="spacer" aria-hidden="true"></span><a class="back" href="/tools/sadira/#panduan">Ke langkah instalasi</a></div></header>
+<main id="main" class="wrap narrow">
+<section class="hero" aria-labelledby="page-title">
+<p class="eyebrow">SADIRA MANDIRI · VERSI 2.0.0</p>
+<h1 id="page-title">Panduan teknis</h1>
+<p class="intro">SADIRA MANDIRI adalah paket instalasi mandiri. Guru memasangnya di akun Google miliknya dengan Google Sheets dan Google Apps Script. Rutusdev Edu menyediakan template dan dokumentasi, tetapi tidak menjadi operator database instalasi tersebut. Data MANDIRI tidak pernah dikirim ke Supabase SADIRA PRO.</p>
+</section>
+<nav class="panel toc" aria-labelledby="toc-title"><h2 id="toc-title">Daftar isi</h2><ol>
+<li><a href="#isi-paket">Isi paket</a></li>
+<li><a href="#struktur-spreadsheet">Struktur spreadsheet</a></li>
+<li><a href="#instalasi">Instalasi</a></li>
+<li><a href="#alur-penggunaan">Alur penggunaan</a></li>
+<li><a href="#fungsi-server">Fungsi server</a></li>
+<li><a href="#keamanan">Keamanan</a></li>
+<li><a href="#retensi-dan-cadangan">Retensi dan cadangan</a></li>
+<li><a href="#batasan-operasional">Batasan operasional</a></li>
+<li><a href="#memperbarui-template-tanpa-menghapus-data">Memperbarui template tanpa menghapus data</a></li>
+<li><a href="#migrasi-dari-versi-1">Migrasi dari versi 1</a></li>
+<li><a href="#uji-sebelum-dipakai">Uji sebelum dipakai</a></li>
+</ol></nav>
+<article class="panel doc">
+<h2 id="isi-paket">Isi paket</h2>
+<div class="tbl" role="region" aria-label="Tabel" tabindex="0"><table><thead><tr><th scope="col">File di Apps Script</th><th scope="col">Fungsi</th></tr></thead><tbody><tr><td><code>Code.gs</code></td><td>Validasi, otorisasi guru, sesi, penerbitan nomor dengan LockService, API status</td></tr><tr><td><code>Index</code> (HTML)</td><td>Halaman orang tua dan panel guru yang responsif</td></tr><tr><td><code>Qr</code> (HTML)</td><td>Pembuat QR lokal (MIT, Kazuhiko Arase) untuk QR sesi di panel guru</td></tr></tbody></table></div>
+<p>Salin atau unduh ketiga berkas dari <a href="/tools/sadira/#panduan">langkah instalasi di portal SADIRA</a>.</p>
+<h2 id="struktur-spreadsheet">Struktur spreadsheet</h2>
+<div class="tbl" role="region" aria-label="Tabel" tabindex="0"><table><thead><tr><th scope="col">Sheet</th><th scope="col">Kolom</th></tr></thead><tbody><tr><td>CONFIG</td><td><code>key</code>, <code>value</code> dengan kunci <code>school_name</code>, <code>teacher_email</code>, <code>timezone</code>, <code>app_settings</code>, <code>retention_days</code></td></tr><tr><td>CLASSES</td><td><code>class_id</code>, <code>class_name</code>, <code>academic_year</code>, <code>active</code></td></tr><tr><td>SESSIONS</td><td><code>session_id</code>, <code>class_id</code>, <code>date</code>, <code>status</code>, <code>event_code_hash</code>, <code>expires_at</code>, <code>last_queue_number</code>, <code>max_tickets</code>, <code>created_at</code>, <code>closed_at</code></td></tr><tr><td>TICKETS</td><td><code>ticket_id</code>, <code>session_id</code>, <code>queue_number</code>, <code>ticket_token_hash</code>, <code>parent_label</code>, <code>status</code>, <code>created_at</code>, <code>updated_at</code>, <code>device_hash</code></td></tr><tr><td>EVENTS</td><td><code>event_id</code>, <code>ticket_id</code>, <code>event_type</code>, <code>timestamp</code>, <code>actor</code>, <code>session_id</code></td></tr></tbody></table></div>
+<p><code>app_settings</code> berisi JSON, contoh: <code>{&quot;session_hours&quot;:8,&quot;max_tickets&quot;:300,&quot;one_ticket_per_device&quot;:true}</code>.</p>
+<ul><li><code>session_hours</code>: masa berlaku QR/sesi bawaan (1–24 jam).</li><li><code>max_tickets</code>: kuota tiket bawaan per sesi (1–2000).</li><li><code>one_ticket_per_device</code>: <code>true</code> menolak tiket kedua dari perangkat yang sama selama tiket pertama masih aktif dalam sesi tersebut. Ubah ke <code>false</code> bila sekolah mengizinkan satu orang tua mengambil beberapa tiket (misalnya kakak-adik sekelas).</li></ul>
+<h2 id="instalasi">Instalasi</h2>
+<ol><li>Buat Google Spreadsheet baru dengan akun Google guru/sekolah yang berwenang. Bagikan hanya kepada pihak yang memang perlu mengelola data.</li><li>Buka <strong>Ekstensi → Apps Script</strong>. Ganti isi <code>Code.gs</code>, lalu tambahkan file HTML <code>Index</code> dan <code>Qr</code> sesuai tabel di atas.</li><li>Simpan proyek, kembali ke Spreadsheet, lalu muat ulang. Menu <strong>SADIRA</strong> muncul di bilah menu.</li><li>Jalankan <strong>SADIRA → 1. Inisialisasi / perbarui sheet</strong> dan setujui izin. Fungsi ini sama dengan <code>initializeApp</code> pada spesifikasi: membuat sheet, header, dan konfigurasi awal tanpa menghapus data.</li><li>Isi sheet CONFIG: <code>school_name</code>, <code>teacher_email</code> (catatan kontak pengelola, bukan alat login), <code>timezone</code> (misalnya <code>Asia/Jakarta</code>, <code>Asia/Makassar</code>, <code>Asia/Jayapura</code>), dan <code>retention_days</code>.</li><li>Jalankan <strong>SADIRA → 2. Atur PIN guru</strong>. PIN 8–64 karakter disimpan sebagai hash bersalt di Script Properties, bukan di sheet.</li><li>Jalankan <strong>SADIRA → 3. Tambah kelas</strong> untuk setiap kelas. Kelas juga dapat dinonaktifkan dengan mengubah kolom <code>active</code> menjadi <code>TIDAK</code>.</li><li>Pilih <strong>Deploy → New deployment → Web app</strong>. Atur <strong>Execute as: Me</strong>. Pilih <strong>Who has access</strong> sesuai kebijakan akun sekolah; orang tua tanpa akun Google memerlukan akses <em>Anyone</em>. Salin URL berakhiran <code>/exec</code>.</li><li>Buka URL, tekan <strong>Panel guru</strong>, masuk dengan PIN, dan pastikan daftar <strong>Konfigurasi belum lengkap</strong> tidak muncul.</li><li>Buat sesi uji, tampilkan QR, lalu uji pendaftaran, pemanggilan, penutupan sesi, dan akses dari ponsel orang tua.</li></ol>
+<h2 id="alur-penggunaan">Alur penggunaan</h2>
+<div class="tbl" role="region" aria-label="Tabel" tabindex="0"><table><thead><tr><th scope="col">Tahap</th><th scope="col">Perilaku</th></tr></thead><tbody><tr><td>Persiapan</td><td>Guru membuat sesi untuk kelas dan tanggal hari itu dengan masa berlaku dan kuota.</td></tr><tr><td>QR</td><td>Panel guru menampilkan QR yang mengarah ke sesi aktif dengan kode sesi acak 12 karakter. Sheet hanya menyimpan hash kode.</td></tr><tr><td>Pendaftaran</td><td>Orang tua memindai QR, mengisi label opsional (misalnya inisial), menyetujui pemberitahuan privasi, lalu meminta tiket.</td></tr><tr><td>Penerbitan tiket</td><td>Server memvalidasi sesi dan kode, mencegah duplikasi sesuai <code>one_ticket_per_device</code>, lalu menaikkan <code>last_queue_number</code> di dalam LockService.</td></tr><tr><td>Pemanggilan</td><td>Guru menekan <strong>Panggil berikutnya</strong> atau memanggil tiket tertentu. Hanya satu tiket boleh berstatus dipanggil/dilayani dalam satu sesi.</td></tr><tr><td>Pembaruan</td><td>Orang tua membuka tiket dari tautan pribadi atau daftar tiket di perangkatnya, lalu menekan <strong>Perbarui status</strong>.</td></tr><tr><td>Penutupan</td><td>Guru menutup sesi. Pendaftaran ditolak dan kode QR dihapus. Tiket yang ada tetap dapat dilayani.</td></tr></tbody></table></div>
+<p>Status tiket: <code>waiting</code>, <code>called</code>, <code>serving</code>, <code>completed</code>, <code>skipped</code>, <code>cancelled</code>. Status sesi: <code>draft</code>, <code>open</code>, <code>paused</code>, <code>closed</code>, <code>expired</code>. Nomor dimulai ulang per sesi, unik dalam sesi, dan nomor tiket yang dibatalkan tidak dipakai ulang.</p>
+<h2 id="fungsi-server">Fungsi server</h2>
+<div class="tbl" role="region" aria-label="Tabel" tabindex="0"><table><thead><tr><th scope="col">Fungsi spesifikasi</th><th scope="col">Fungsi di Code.gs</th><th scope="col">Akses</th></tr></thead><tbody><tr><td>initializeApp</td><td><code>initializeApp</code> (hanya pemilik) dan menu Inisialisasi</td><td>Pemilik</td></tr><tr><td>createSession</td><td><code>createSession(token, input)</code></td><td>Guru (PIN)</td></tr><tr><td>getPublicSession</td><td><code>getPublicSession(sessionId, code)</code></td><td>Publik dengan kode sesi</td></tr><tr><td>createTicket</td><td><code>createTicket(input)</code></td><td>Publik dengan kode sesi</td></tr><tr><td>getTicketStatus</td><td><code>getTicketStatus(token)</code></td><td>Pemegang token tiket</td></tr><tr><td>callNextTicket</td><td><code>callNextTicket(token, sessionId)</code></td><td>Guru</td></tr><tr><td>updateTicketStatus</td><td><code>updateTicketStatus(token, ticketId, status)</code></td><td>Guru</td></tr><tr><td>closeSession</td><td><code>closeSession(token, sessionId)</code></td><td>Guru</td></tr></tbody></table></div>
+<p>Fungsi tambahan: <code>teacherLogin</code>, <code>teacherLogout</code>, <code>getTeacherData</code>, <code>getSessionDetail</code>, <code>setSessionStatus</code> (jeda/buka lagi). Fungsi berakhiran <code>_</code> tidak dapat dipanggil dari browser melalui <code>google.script.run</code>.</p>
+<h2 id="keamanan">Keamanan</h2>
+<ul><li>Alamat email yang dikirim browser tidak dipakai sebagai bukti identitas. Panel guru memakai PIN yang hash-nya disimpan dengan salt acak di Script Properties.</li><li>Sesi login guru disimpan di CacheService selama maksimal 6 jam dengan kunci hash token. Mengganti PIN membatalkan semua sesi login.</li><li>Login dikunci 10 menit setelah 10 kegagalan. Karena Apps Script tidak menerima alamat IP, penguncian ini berlaku untuk seluruh deployment; pakai PIN kuat dan jangan bagikan URL panel ke publik bila tidak perlu.</li><li>Token tiket 64 karakter acak; sheet hanya menyimpan hash SHA-256. Kode sesi juga disimpan sebagai hash di sheet; kode mentah hanya ada di Script Properties milik pemilik untuk menampilkan ulang QR dan dihapus saat sesi ditutup atau kedaluwarsa.</li><li>Percobaan kode sesi yang salah dibatasi 30 per 10 menit per sesi; token tiket yang salah dibatasi 60 per 10 menit. Penerbitan tiket dibatasi 60 per menit per sesi.</li><li>Semua input divalidasi di server. Teks yang ditulis ke sheet dinetralkan dari formula injection. Pesan kesalahan tidak menampilkan detail internal.</li><li>Spreadsheet jangan dibuat publik. Data sensitif tidak dikirim melalui URL; tautan tiket hanya berisi token acak.</li></ul>
+<h2 id="retensi-dan-cadangan">Retensi dan cadangan</h2>
+<ul><li><strong>SADIRA → Hapus data melewati masa retensi</strong> menghapus sesi berstatus ditutup/kedaluwarsa yang dibuat lebih lama dari <code>retention_days</code>, beserta tiket dan event-nya.</li><li>Cadangkan dengan <strong>File → Buat salinan</strong> atau <strong>File → Download → Microsoft Excel</strong> sebelum menghapus data. Pemulihan dilakukan dengan menyalin baris kembali ke sheet yang sama atau memakai salinan spreadsheet sebagai database baru (jalankan Inisialisasi pada salinan, lalu deploy ulang).</li><li>Pemilik deployment bertanggung jawab atas kuota, akses, cadangan, dan retensi.</li></ul>
+<h2 id="batasan-operasional">Batasan operasional</h2>
+<p>Apps Script dan Google Sheets memiliki kuota, batas eksekusi, dan batas konkurensi yang dapat berubah. LockService menjaga nomor tetap unik, tetapi permintaan bersamaan diproses bergiliran sehingga dapat melambat saat ramai. Jalur ini cocok untuk skala kecil hingga menengah. Tidak ada polling otomatis; orang tua dan guru menekan tombol pembaruan saat diperlukan.</p>
+<h2 id="memperbarui-template-tanpa-menghapus-data">Memperbarui template tanpa menghapus data</h2>
+<ol><li>Cadangkan spreadsheet.</li><li>Ganti isi <code>Code.gs</code>, <code>Index</code>, dan <code>Qr</code> dengan versi terbaru.</li><li>Jalankan <strong>SADIRA → Inisialisasi</strong> untuk menambah kolom/konfigurasi baru tanpa menghapus data.</li><li><strong>Deploy → Manage deployments → Edit → Version: New version → Deploy</strong> agar URL <code>/exec</code> tetap sama.</li></ol>
+<h2 id="migrasi-dari-versi-1">Migrasi dari versi 1</h2>
+<p>Versi 1 memakai sheet <code>Pengaturan</code>, <code>Kelas</code>, <code>Guru</code>, dan <code>Antrean</code>. Versi 2 memakai sheet baru sehingga data lama tidak tersentuh. Setelah memasang versi 2: jalankan Inisialisasi, atur PIN, tambah kelas, lalu ekspor sheet lama sebagai arsip. Sheet lama boleh dihapus setelah tidak diperlukan sesuai kebijakan retensi sekolah. Akun guru per email pada versi 1 digantikan satu PIN pengelola per deployment; sekolah dengan banyak wali kelas dapat memasang satu deployment per guru atau memakai SADIRA PRO.</p>
+<h2 id="uji-sebelum-dipakai">Uji sebelum dipakai</h2>
+<ul><li>Dua ponsel mendaftar hampir bersamaan tidak mendapat nomor sama.</li><li>Sesi yang dijeda, ditutup, atau kedaluwarsa menolak tiket baru.</li><li>Token tiket salah ditolak tanpa menampilkan data tiket lain.</li><li>QR, tombol, dan status terbaca di ponsel lebar 320 px.</li><li>Cadangan spreadsheet dapat dibuka dan dipulihkan.</li></ul>
+</article>
+</main>
+<footer class="ft">
+<div class="ft-in">
+<a class="pill" href="https://rutusdev.com" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>developed by @hndx07</a>
+<p class="ft-text">Dibuat untuk membantu kemudahan administrasi guru Indonesia. Aplikasi open source ini gratis digunakan (free to use). <a href="/privacy/">Kebijakan privasi</a></p>
+<a class="button primary ft-donate" href="/donasi/"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>Free to donate →</a>
+</div>
+</footer>
+</body>
+</html>

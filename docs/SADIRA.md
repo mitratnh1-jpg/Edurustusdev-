@@ -7,7 +7,7 @@ Acuan: *Spesifikasi Teknis SADIRA PRO dan MANDIRI* versi 1.0 (15 Desember 2026).
 | Bagian | Berkas |
 | --- | --- |
 | Portal pemilihan jalur | `web/public/tools/sadira/index.html`, `app.css`, `app.js` (launcher deployment MANDIRI di browser) |
-| MANDIRI (Apps Script) | `web/public/tools/sadira/Code.gs`, `Index.html`, `Qr.html`, `README.md` |
+| MANDIRI (Apps Script) | `web/public/tools/sadira/Code.gs`, `Index.html`, `Qr.html`, `README.md`, halaman HTML `panduan/index.html` |
 | PRO frontend | `web/public/tools/sadira/pro/index.html`, `pro/app.js`, `pro/config.js` |
 | PRO backend | `supabase/migrations/20261215000000_sadira_pro.sql` |
 | Uji | `tests/sadira.mjs` (`npm run test:sadira`), `supabase/tests/stub_auth.sql`, `supabase/tests/sadira_pro_smoke.sql` |
@@ -77,8 +77,13 @@ Tambahan: `my_profile`, `teacher_dashboard`, `teacher_session_detail`, `teacher_
    where user_id = (select id from auth.users where email = 'email-admin@domain');
    ```
 6. Isi `web/public/tools/sadira/pro/config.js` dengan URL proyek (`https://<ref>.supabase.co`) dan **publishable/anon key**. Jangan pernah memasukkan `service_role`/secret key. CSP aset statis (`web/public/_headers`) mengizinkan `https://*.supabase.co`; persempit ke host proyek bila sudah pasti.
-7. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
-8. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
+7. Aktifkan Turnstile untuk masuk, daftar, dan pemulihan kata sandi:
+   1. Cloudflare → Turnstile → Add widget. Hostname `edu.rutusdev.com` (tambahkan host staging bila ada), mode **Managed**. Catat site key dan secret key.
+   2. Supabase → Authentication → Attack Protection → **Enable Captcha protection** → provider **Turnstile**, tempel **secret key** di sana. Secret key hanya disimpan di Supabase, tidak pernah di repo.
+   3. Isi `turnstileSiteKey` di `pro/config.js` dengan **site key** (publik). Urutan aman: isi site key dan deploy dulu, baru aktifkan captcha di Supabase. Bila captcha Supabase aktif sementara site key kosong, login dan pendaftaran akan ditolak.
+   4. `pro/app.js` memuat `https://challenges.cloudflare.com/turnstile/v0/api.js` hanya pada layar masuk/daftar/pemulihan, menonaktifkan tombol sampai token diperoleh, mengirim token sebagai `gotrue_meta_security.captcha_token` ke `/auth/v1/token`, `/auth/v1/signup`, dan `/auth/v1/recover`, lalu me-reset widget setelah setiap percobaan karena token hanya sekali pakai. Verifikasi token dilakukan Supabase Auth di server. CSP aset statis mengizinkan `challenges.cloudflare.com` pada `script-src`, `frame-src`, dan `connect-src`.
+8. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
+9. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
 
 Rollback skema (hanya di proyek uji atau bila belum ada data nyata): `drop schema sadira cascade;` lalu hapus fungsi `public.public_*`, `public.teacher_*`, `public.admin_*`, `public.my_profile`, `public.register_teacher`, `public.close_session`, dan trigger `sadira_on_auth_user_created` pada `auth.users`.
 
@@ -121,9 +126,16 @@ Lihat `web/public/tools/sadira/README.md` untuk instalasi pengguna. Catatan tekn
 
 ## Tampilan
 
-Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat Ajar Terpadu): latar `#fcfbfa`, obsidian `#080B14`, biru `#0369A1`, aksen langit `#38BDF8`, garis `#e5e0da`; font Space Grotesk (judul), Inter (isi), JetBrains Mono (label). Header berupa bilah terang melayang berisi logo `/logo-rutusdev-edu.png` dan nama aplikasi. Hero gelap berlatar titik. Footer gelap bersudut atas 28 px meniru `AppFooter.tsx`: pill "developed by @hndx07" ke rutusdev.com, teks gratis/open source dengan tautan privasi, dan satu tombol "Free to donate" ke `/donasi/` (halaman statis tidak bisa membuka modal donasi React). Semua gaya ada di `app.css`; tidak ada gaya inline sehingga CSP `style-src 'self' https://fonts.googleapis.com` tetap terpenuhi.
+Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat Ajar Terpadu): latar `#fcfbfa`, obsidian `#080B14`, biru `#0369A1`, aksen langit `#38BDF8`, garis `#e5e0da`; font Space Grotesk (judul), Inter (isi), JetBrains Mono (label). Header berupa bilah terang melayang berisi logo `/logo-rutusdev-edu.png` dan nama aplikasi. Hero gelap berlatar titik. Layar masuk/daftar PRO berupa kartu terbelah: formulir dengan logo Rutusdev Edu di satu sisi dan panel biru melengkung berisi ajakan beralih (daftar ↔ masuk) di sisi lain. Panel bergeser ke sisi berlawanan saat mode berganti (animasi dimatikan bila `prefers-reduced-motion`). Di layar ≤ 720 px panel biru turun ke bawah formulir. Footer gelap bersudut atas 28 px meniru `AppFooter.tsx`: pill "developed by @hndx07" ke rutusdev.com, teks gratis/open source dengan tautan privasi, dan satu tombol "Free to donate" ke `/donasi/` (halaman statis tidak bisa membuka modal donasi React). Semua gaya ada di `app.css`; tidak ada gaya inline sehingga CSP `style-src 'self' https://fonts.googleapis.com` tetap terpenuhi.
 
 `Index.html` MANDIRI berjalan di Google Apps Script, jadi hanya paletnya yang diselaraskan. Halaman itu tidak memuat logo, font, atau footer dari situs agar tetap berdiri sendiri.
+
+## Berkas sumber dan panduan
+
+- Langkah 2 instalasi di portal punya tombol **Salin kode** dan **Unduh** untuk `Code.gs`, `Index.html`, dan `Qr.html`. `app.js` mengambil berkas dengan `fetch` dari origin sendiri, memastikan isinya cocok (penanda `function doGet`, `google.script.run`, `window.QSQR`), lalu menyalin ke clipboard atau mengunduh sebagai Blob `text/plain;charset=utf-8`. Pengguna tidak lagi membuka kode mentah di tab browser.
+- `web/public/_headers` memberi `Content-Type: text/plain; charset=utf-8`, `Content-Disposition: attachment`, dan `X-Robots-Tag: noindex` untuk ketiga berkas dan `README.md`, sebagai cadangan bila berkas dibuka langsung. Sebelumnya README tampil dengan huruf rusak karena tidak ada charset.
+- `panduan/index.html` adalah versi HTML dari `README.md`, dirender dengan `shared/md.ts` lalu dibungkus header dan footer SADIRA. Bila README berubah, render ulang bagian isinya agar kedua berkas tetap sama.
+- Migrasi `0021` menulis ulang teks katalog dengan `char(10)` karena baris baru pada migrasi 0020 hilang ketika SQL ditempel di Console D1.
 
 ## Cara menguji
 
