@@ -5,6 +5,7 @@
 - Katalog `/apps/sadira/`, portal, dan tutorial tidak lagi menyebut nama bank, nama pemilik, atau nomor rekening. Teksnya cukup "transfer ke rekening bank admin Rutusdev Edu yang tertera di tagihan".
 - Rincian rekening tetap muncul di tagihan pada Panel guru SADIRA PRO, karena guru perlu tahu ke mana harus transfer.
 - Label tombol di Panel guru menjadi "Beli kuota lewat transfer bank".
+- Tutorial SADIRA: tautan "Panduan teknis MANDIRI" kini berupa tombol garis di samping "Buka portal SADIRA". Gayanya memakai kelas `.tut-cta` di `web/public/tutorial.css`; kedua tombol turun ke baris baru di layar sempit.
 
 ## Migrasi D1
 

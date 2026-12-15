@@ -98,7 +98,7 @@ const sadiraTutorial = shell('Cara memakai SADIRA',
     step('4. MANDIRI: pasang di Google', ['Buat Google Spreadsheet, buka <b>Ekstensi → Apps Script</b>, lalu salin isi <b>Code.gs</b>, file HTML <b>Index</b>, dan file HTML <b>Qr</b> lewat tombol <b>Salin kode</b> pada <a href="/tools/sadira/#panduan">langkah instalasi di portal</a>.', 'Muat ulang Spreadsheet, jalankan menu <b>SADIRA → Inisialisasi</b>, <b>Atur PIN guru</b>, dan <b>Tambah kelas</b>.', 'Deploy sebagai Web app (<b>Execute as: Me</b>), buka URL <code>/exec</code>, masuk ke Panel guru, lalu buat sesi dan QR.']),
     step('5. Hari pengambilan rapor', ['Pasang QR sesi di lokasi. Orang tua memindai QR, mengisi label opsional, menyetujui pemberitahuan privasi, dan menerima nomor.', 'Guru menekan <b>Panggil berikutnya</b>, menandai dilayani/selesai/dilewati, lalu menutup sesi setelah selesai.', 'Orang tua membuka tiket dari tautan pribadinya dan menekan <b>Perbarui status</b> untuk melihat posisi terbaru.']),
   ],
-  '<p><a class="btn btn-sky btn-lg" href="/tools/sadira/">Buka portal SADIRA</a> <a href="/tools/sadira/panduan/">Panduan teknis MANDIRI</a></p>',
+  '<p class="tut-cta"><a class="btn btn-sky btn-lg" href="/tools/sadira/">Buka portal SADIRA</a><a class="btn btn-line btn-lg" href="/tools/sadira/panduan/">Panduan teknis MANDIRI</a></p>',
   [
     ask('Apa beda PRO dan MANDIRI?', 'PRO dikelola terpusat oleh Rutusdev Edu di database cloud dengan verifikasi guru dan penugasan kelas. MANDIRI dipasang dan dikelola guru sendiri di Google Apps Script dan Google Sheets.'),
     ask('Apakah data MANDIRI masuk ke server Rutusdev Edu?', 'Tidak. Data MANDIRI tersimpan di Google Sheets milik guru. Tidak ada sinkronisasi otomatis antara MANDIRI dan PRO.'),
