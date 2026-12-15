@@ -1,92 +1,108 @@
-# SADIRA — Sistem Antrean Digital Pengambilan Rapor
+# SADIRA MANDIRI — panduan teknis versi 2.0.0
 
-SADIRA berjalan sebagai Google Apps Script + Google Sheets milik guru atau sekolah. Rutusdev Edu menyediakan katalog, panduan, konfigurasi launcher lokal, dan cara berbagi URL/QR; data antrean tidak disimpan pada server Rutusdev Edu.
+SADIRA MANDIRI adalah paket instalasi mandiri. Guru memasangnya di akun Google miliknya dengan Google Sheets dan Google Apps Script. Rutusdev Edu menyediakan template dan dokumentasi, tetapi tidak menjadi operator database instalasi tersebut. Data MANDIRI tidak pernah dikirim ke Supabase SADIRA PRO.
 
-## Konsep multi-instance
+## Isi paket
 
-Setiap guru atau sekolah membuat deployment dan Spreadsheet sendiri. Misalnya Guru A memakai Apps Script dan Sheet A, sementara Guru B memakai Apps Script dan Sheet B. Keduanya membuka Rutusdev Edu → Tools → SADIRA, lalu menyimpan URL masing-masing dengan nama konfigurasi yang mudah dikenali.
+| File di Apps Script | Sumber | Fungsi |
+| --- | --- | --- |
+| `Code.gs` | [Code.gs](Code.gs) | Validasi, otorisasi guru, sesi, penerbitan nomor dengan LockService, API status |
+| `Index` (HTML) | [Index.html](Index.html) | Halaman orang tua dan panel guru yang responsif |
+| `Qr` (HTML) | [Qr.html](Qr.html) | Pembuat QR lokal (MIT, Kazuhiko Arase) untuk QR sesi di panel guru |
 
-Rutusdev Edu hanya menyimpan nama konfigurasi dan URL deployment di `localStorage` browser pada perangkat yang dipakai. Daftar tersebut tidak terikat akun Rutusdev Edu, tidak tersinkron antargawai, dan tidak mengandung PIN guru. Orang tua membuka URL Web App dari sekolah melalui QR atau tautan; mereka tidak perlu memakai akun Rutusdev Edu.
+## Struktur spreadsheet
 
-## Isi proyek
+| Sheet | Kolom |
+| --- | --- |
+| CONFIG | `key`, `value` dengan kunci `school_name`, `teacher_email`, `timezone`, `app_settings`, `retention_days` |
+| CLASSES | `class_id`, `class_name`, `academic_year`, `active` |
+| SESSIONS | `session_id`, `class_id`, `date`, `status`, `event_code_hash`, `expires_at`, `last_queue_number`, `max_tickets`, `created_at`, `closed_at` |
+| TICKETS | `ticket_id`, `session_id`, `queue_number`, `ticket_token_hash`, `parent_label`, `status`, `created_at`, `updated_at`, `device_hash` |
+| EVENTS | `event_id`, `ticket_id`, `event_type`, `timestamp`, `actor`, `session_id` |
 
-- `Code.gs` — backend, setup sheet, otentikasi guru, antrean, dan status.
-- `Index.html` — antarmuka wali murid dan wali kelas.
-- `/tools/sadira/` di Rutusdev Edu — launcher multi-instance, panduan, serta QR dan berbagi tautan yang diproses di browser.
+`app_settings` berisi JSON, contoh: `{"session_hours":8,"max_tickets":300,"one_ticket_per_device":true}`.
 
-## Persiapan setiap deployment
+- `session_hours`: masa berlaku QR/sesi bawaan (1–24 jam).
+- `max_tickets`: kuota tiket bawaan per sesi (1–2000).
+- `one_ticket_per_device`: `true` menolak tiket kedua dari perangkat yang sama selama tiket pertama masih aktif dalam sesi tersebut. Ubah ke `false` bila sekolah mengizinkan satu orang tua mengambil beberapa tiket (misalnya kakak-adik sekelas).
 
-1. Buat Google Spreadsheet baru menggunakan akun Google sekolah/guru yang berwenang. Buat satu file per deployment agar data sekolah tidak bercampur.
-2. Buka **Ekstensi → Apps Script** dari Spreadsheet tersebut.
-3. Ganti isi `Code.gs` dengan berkas `Code.gs` pada halaman SADIRA.
-4. Tambahkan file HTML bernama **Index** (tanpa ekstensi di dialog Apps Script), lalu tempel isi `Index.html`.
-5. Atur zona waktu proyek: **Project Settings → Time zone → Asia/Jakarta**. Simpan proyek.
-6. Dari editor Apps Script, jalankan fungsi `setupSADIRA_()` satu kali dan setujui izin Google. Empat sheet dibuat: Pengaturan, Kelas, Guru, dan Antrean.
-7. Isi sheet `Pengaturan`: `NAMA_SEKOLAH`, `KODE_KEGIATAN`, `TANGGAL_KEGIATAN`, `PENDAFTARAN_AKTIF` (`YA` atau `TIDAK`), dan `BATAS_ANTREAN_HARIAN`. Batas awal adalah 500 tiket per hari untuk seluruh kelas pada deployment tersebut; sesuaikan berdasarkan kapasitas acara sebelum pendaftaran dibuka. Nilai yang diterima adalah bilangan bulat 1–100000; nilai kosong/tidak valid kembali ke 500. Gunakan kode kegiatan unik minimal 6 karakter dan bagikan hanya kepada wali murid di lokasi.
-8. Untuk deployment lama, jalankan kembali `setupSADIRA_()` dari editor setelah mengganti `Code.gs`; pengaturan yang sudah ada dipertahankan dan batas harian ditambahkan jika belum ada.
-9. Tambahkan kelas dan guru. Fungsi administrasi `tambahKelas_`, `tambahGuru_`, `ubahKodeKegiatan_`, dan `setPendaftaranAktif_` dijalankan dari editor Apps Script oleh pengelola.
-10. Bila memakai fungsi pembungkus data awal, beri nama yang berakhiran `_`, misalnya `isiDataAwal_()`, jalankan sekali dari editor, lalu hapus fungsi pembungkus beserta PIN dari kode setelah selesai.
-11. Deploy melalui **Deploy → New deployment → Web app**. Pilih **Execute as: Me**. Atur **Who has access** sesuai kebijakan akun sekolah. Akses publik mungkin dibutuhkan agar wali murid dapat membuka formulir tanpa login; jangan gunakan jika dilarang kebijakan sekolah.
-12. Salin URL deployment Google Apps Script yang berakhiran `/exec`.
-13. Buka [halaman SADIRA di Rutusdev Edu](https://edu.rutusdev.com/tools/sadira/), pilih **Konfigurasi baru**, beri nama, tempel URL `/exec`, lalu simpan. Ulangi untuk setiap deployment guru/sekolah yang ingin dikelola di browser tersebut.
+## Instalasi
 
-## Contoh pengisian kelas dan guru
+1. Buat Google Spreadsheet baru dengan akun Google guru/sekolah yang berwenang. Bagikan hanya kepada pihak yang memang perlu mengelola data.
+2. Buka **Ekstensi → Apps Script**. Ganti isi `Code.gs`, lalu tambahkan file HTML `Index` dan `Qr` sesuai tabel di atas.
+3. Simpan proyek, kembali ke Spreadsheet, lalu muat ulang. Menu **SADIRA** muncul di bilah menu.
+4. Jalankan **SADIRA → 1. Inisialisasi / perbarui sheet** dan setujui izin. Fungsi ini sama dengan `initializeApp` pada spesifikasi: membuat sheet, header, dan konfigurasi awal tanpa menghapus data.
+5. Isi sheet CONFIG: `school_name`, `teacher_email` (catatan kontak pengelola, bukan alat login), `timezone` (misalnya `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`), dan `retention_days`.
+6. Jalankan **SADIRA → 2. Atur PIN guru**. PIN 8–64 karakter disimpan sebagai hash bersalt di Script Properties, bukan di sheet.
+7. Jalankan **SADIRA → 3. Tambah kelas** untuk setiap kelas. Kelas juga dapat dinonaktifkan dengan mengubah kolom `active` menjadi `TIDAK`.
+8. Pilih **Deploy → New deployment → Web app**. Atur **Execute as: Me**. Pilih **Who has access** sesuai kebijakan akun sekolah; orang tua tanpa akun Google memerlukan akses *Anyone*. Salin URL berakhiran `/exec`.
+9. Buka URL, tekan **Panel guru**, masuk dengan PIN, dan pastikan daftar **Konfigurasi belum lengkap** tidak muncul.
+10. Buat sesi uji, tampilkan QR, lalu uji pendaftaran, pemanggilan, penutupan sesi, dan akses dari ponsel orang tua.
 
-Jalankan fungsi pembungkus sementara dari editor Apps Script, bukan dari halaman publik:
+## Alur penggunaan
 
-```javascript
-function isiDataAwal_() {
-  tambahKelas_("X-AKL", "X AKL");
-  tambahKelas_("X-TO", "X TO");
-  tambahKelas_("X-TJKT", "X TJKT");
+| Tahap | Perilaku |
+| --- | --- |
+| Persiapan | Guru membuat sesi untuk kelas dan tanggal hari itu dengan masa berlaku dan kuota. |
+| QR | Panel guru menampilkan QR yang mengarah ke sesi aktif dengan kode sesi acak 12 karakter. Sheet hanya menyimpan hash kode. |
+| Pendaftaran | Orang tua memindai QR, mengisi label opsional (misalnya inisial), menyetujui pemberitahuan privasi, lalu meminta tiket. |
+| Penerbitan tiket | Server memvalidasi sesi dan kode, mencegah duplikasi sesuai `one_ticket_per_device`, lalu menaikkan `last_queue_number` di dalam LockService. |
+| Pemanggilan | Guru menekan **Panggil berikutnya** atau memanggil tiket tertentu. Hanya satu tiket boleh berstatus dipanggil/dilayani dalam satu sesi. |
+| Pembaruan | Orang tua membuka tiket dari tautan pribadi atau daftar tiket di perangkatnya, lalu menekan **Perbarui status**. |
+| Penutupan | Guru menutup sesi. Pendaftaran ditolak dan kode QR dihapus. Tiket yang ada tetap dapat dilayani. |
 
-  tambahGuru_("guru.akl@sekolah.sch.id", "PIN-UNIK-AKL-2026", "X-AKL");
-  tambahGuru_("guru.to@sekolah.sch.id", "PIN-UNIK-TO-2026", "X-TO");
-  tambahGuru_("guru.tjkt@sekolah.sch.id", "PIN-UNIK-TJKT-2026", "X-TJKT");
-}
-```
+Status tiket: `waiting`, `called`, `serving`, `completed`, `skipped`, `cancelled`. Status sesi: `draft`, `open`, `paused`, `closed`, `expired`. Nomor dimulai ulang per sesi, unik dalam sesi, dan nomor tiket yang dibatalkan tidak dipakai ulang.
 
-Ganti contoh dengan data sebenarnya. PIN minimal 8 karakter; gunakan PIN unik yang tidak dipakai pada akun lain. Jalankan fungsi satu kali, lalu hapus wrapper dan PIN yang tertulis di dalamnya. PIN guru disimpan sebagai hash bersalt, bukan teks asli.
+## Fungsi server
 
-Fungsi administrasi sengaja berakhiran `_`. Apps Script tidak mengekspos fungsi tersebut sebagai fungsi yang dapat dipanggil browser melalui `google.script.run`. Jangan menghapus akhiran ini dan jangan membuat fungsi admin baru yang bisa dipanggil publik.
+| Fungsi spesifikasi | Fungsi di Code.gs | Akses |
+| --- | --- | --- |
+| initializeApp | `initializeApp` (hanya pemilik) dan menu Inisialisasi | Pemilik |
+| createSession | `createSession(token, input)` | Guru (PIN) |
+| getPublicSession | `getPublicSession(sessionId, code)` | Publik dengan kode sesi |
+| createTicket | `createTicket(input)` | Publik dengan kode sesi |
+| getTicketStatus | `getTicketStatus(token)` | Pemegang token tiket |
+| callNextTicket | `callNextTicket(token, sessionId)` | Guru |
+| updateTicketStatus | `updateTicketStatus(token, ticketId, status)` | Guru |
+| closeSession | `closeSession(token, sessionId)` | Guru |
 
-## Penggunaan saat acara
-
-1. Pasang kode QR atau tautan Web App sekolah di area pendaftaran. Launcher Rutusdev Edu membuat kode QR lokal dari URL yang dipilih; URL tidak dikirim ke layanan QR pihak ketiga.
-2. Petugas memberikan kode kegiatan kepada wali murid yang sudah hadir.
-3. Wali murid memilih kelas, mengisi nama wali dan nama siswa, lalu menyimpan tautan tiket pribadinya.
-4. Guru membuka deployment yang sesuai, masuk menggunakan email dan PIN, lalu mengelola antrean kelas yang ditugaskan.
-5. Tombol **Muat Ulang** pada dashboard guru dan **Perbarui Status** pada tiket menjalankan pembacaan saat diminta. Versi ini tidak melakukan polling otomatis.
-6. Tutup pendaftaran setelah kegiatan selesai. Tetapkan kebijakan retensi, ekspor bila diperlukan, dan hapus data sesuai kebijakan sekolah.
-
-## Pemisahan data dan batasan penyimpanan
-
-- Setiap Apps Script memakai Spreadsheet yang dipilih pengelola deployment tersebut. Konfigurasi satu guru tidak mengubah deployment lain.
-- URL deployment hanya disimpan di browser pada perangkat lokal. Berpindah perangkat, browser, atau menghapus data situs berarti URL harus dimasukkan kembali.
-- Setiap orang yang memakai browser/perangkat yang sama dapat melihat nama dan URL konfigurasi yang tersimpan. Hapus konfigurasi dari browser bersama setelah selesai.
-- Rutusdev Edu tidak menyimpan antrean, nama wali, nama siswa, akun guru, atau PIN. Orang tua/guru menggunakan URL Google Apps Script yang dipilih.
-- Kode QR mengandung URL Web App. Bagikan hanya kepada kelompok yang dituju, sesuai kebijakan sekolah.
-- Spreadsheet harus tetap privat. Jangan mengirim data sensitif yang tidak diperlukan seperti NIK, alamat rumah, atau nomor telepon.
+Fungsi tambahan: `teacherLogin`, `teacherLogout`, `getTeacherData`, `getSessionDetail`, `setSessionStatus` (jeda/buka lagi). Fungsi berakhiran `_` tidak dapat dipanggil dari browser melalui `google.script.run`.
 
 ## Keamanan
 
-- Web App yang dijalankan sebagai pemilik harus ditinjau dan diawasi oleh pengelola data sekolah. Hak akses publik dapat membuat fungsi pendaftaran dan pembacaan data publik dapat diakses siapa pun yang mengetahui URL; terapkan hanya bila diizinkan.
-- Akses dashboard guru memeriksa sesi pada setiap operasi, memeriksa status akun dan kelas, membatasi guru pada kelas yang ditetapkan, serta menyimpan sesi di CacheService hingga sekitar 6 jam.
-- Login memiliki pembatasan sementara best-effort: lima kegagalan untuk alamat email yang sama dalam jendela lima menit. CacheService bukan rate limiter berbasis IP dan perilakunya mengikuti kuota Google; pengelola tetap harus memakai PIN kuat serta memantau akses.
-- Tiket menggunakan token acak panjang. Tautan tiket bersifat pribadi; siapa pun yang memiliki tautan dapat melihat ringkasan tiket tersebut.
-- Batas `BATAS_ANTREAN_HARIAN` ditegakkan di server Apps Script dan memakai CacheService untuk menolak pendaftaran lanjutan setelah batas tercapai. Kode kegiatan tetap bukan bukti lokasi yang kuat; siapa pun yang mengetahuinya masih dapat mengirim data palsu hingga batas tercapai. Bagikan hanya di lokasi, pantau pendaftaran, dan tutup setelah acara.
-- Teks masukan yang ditulis ke Sheet dinetralkan bila diawali karakter formula agar nama/kode tidak dieksekusi sebagai rumus. Jangan membuat Spreadsheet menjadi publik atau membagikan akses edit kepada wali murid.
+- Alamat email yang dikirim browser tidak dipakai sebagai bukti identitas. Panel guru memakai PIN yang hash-nya disimpan dengan salt acak di Script Properties.
+- Sesi login guru disimpan di CacheService selama maksimal 6 jam dengan kunci hash token. Mengganti PIN membatalkan semua sesi login.
+- Login dikunci 10 menit setelah 10 kegagalan. Karena Apps Script tidak menerima alamat IP, penguncian ini berlaku untuk seluruh deployment; pakai PIN kuat dan jangan bagikan URL panel ke publik bila tidak perlu.
+- Token tiket 64 karakter acak; sheet hanya menyimpan hash SHA-256. Kode sesi juga disimpan sebagai hash di sheet; kode mentah hanya ada di Script Properties milik pemilik untuk menampilkan ulang QR dan dihapus saat sesi ditutup atau kedaluwarsa.
+- Percobaan kode sesi yang salah dibatasi 30 per 10 menit per sesi; token tiket yang salah dibatasi 60 per 10 menit. Penerbitan tiket dibatasi 60 per menit per sesi.
+- Semua input divalidasi di server. Teks yang ditulis ke sheet dinetralkan dari formula injection. Pesan kesalahan tidak menampilkan detail internal.
+- Spreadsheet jangan dibuat publik. Data sensitif tidak dikirim melalui URL; tautan tiket hanya berisi token acak.
 
-## Beban dan kuota
+## Retensi dan cadangan
 
-Batas awal 500 tiket per hari per deployment dapat disesuaikan di sheet Pengaturan untuk kapasitas acara. Batas ini menghindari penambahan tanpa batas pada satu hari, tetapi tidak menggantikan verifikasi manusia atau pembatasan per IP. Permintaan dibaca/diproses oleh Apps Script dan Google Sheets milik pemilik deployment. Penggunaan tombol manual mengurangi permintaan latar dibanding polling otomatis, tetapi pembacaan dashboard/tiket dan setiap tindakan antrean tetap memakai kuota Apps Script/Sheets. Implementasi awal membaca baris antrean untuk membuat ringkasan; pantau ukuran Sheet dan kuota, terutama untuk acara besar. Tidak ada polling, cron, atau endpoint tambahan pada server Rutusdev Edu.
+- **SADIRA → Hapus data melewati masa retensi** menghapus sesi berstatus ditutup/kedaluwarsa yang dibuat lebih lama dari `retention_days`, beserta tiket dan event-nya.
+- Cadangkan dengan **File → Buat salinan** atau **File → Download → Microsoft Excel** sebelum menghapus data. Pemulihan dilakukan dengan menyalin baris kembali ke sheet yang sama atau memakai salinan spreadsheet sebagai database baru (jalankan Inisialisasi pada salinan, lalu deploy ulang).
+- Pemilik deployment bertanggung jawab atas kuota, akses, cadangan, dan retensi.
 
-## Uji sebelum memakai data nyata
+## Batasan operasional
 
-- Coba pendaftaran dari dua ponsel hampir bersamaan dan pastikan nomor tidak ganda.
-- Pastikan wali kelas A tidak dapat mengelola antrean kelas B.
-- Pastikan tiket hanya dapat dibuka dengan token yang benar.
-- Uji panggil berikutnya, panggil ulang, lewati, tandai selesai, dan pendaftaran ditutup.
-- Uji URL/QR dari ponsel yang tidak login ke akun pemilik deployment jika akses publik memang dipakai.
-- Uji lebar layar ponsel dan koneksi lambat. Siapkan prosedur antrean manual sebagai cadangan.
-- Untuk perubahan kode setelah deployment: **Deploy → Manage deployments → Edit → New version → Deploy**, lalu pastikan URL `/exec` yang tersimpan masih sesuai.
+Apps Script dan Google Sheets memiliki kuota, batas eksekusi, dan batas konkurensi yang dapat berubah. LockService menjaga nomor tetap unik, tetapi permintaan bersamaan diproses bergiliran sehingga dapat melambat saat ramai. Jalur ini cocok untuk skala kecil hingga menengah. Tidak ada polling otomatis; orang tua dan guru menekan tombol pembaruan saat diperlukan.
+
+## Memperbarui template tanpa menghapus data
+
+1. Cadangkan spreadsheet.
+2. Ganti isi `Code.gs`, `Index`, dan `Qr` dengan versi terbaru.
+3. Jalankan **SADIRA → Inisialisasi** untuk menambah kolom/konfigurasi baru tanpa menghapus data.
+4. **Deploy → Manage deployments → Edit → Version: New version → Deploy** agar URL `/exec` tetap sama.
+
+## Migrasi dari versi 1
+
+Versi 1 memakai sheet `Pengaturan`, `Kelas`, `Guru`, dan `Antrean`. Versi 2 memakai sheet baru sehingga data lama tidak tersentuh. Setelah memasang versi 2: jalankan Inisialisasi, atur PIN, tambah kelas, lalu ekspor sheet lama sebagai arsip. Sheet lama boleh dihapus setelah tidak diperlukan sesuai kebijakan retensi sekolah. Akun guru per email pada versi 1 digantikan satu PIN pengelola per deployment; sekolah dengan banyak wali kelas dapat memasang satu deployment per guru atau memakai SADIRA PRO.
+
+## Uji sebelum dipakai
+
+- Dua ponsel mendaftar hampir bersamaan tidak mendapat nomor sama.
+- Sesi yang dijeda, ditutup, atau kedaluwarsa menolak tiket baru.
+- Token tiket salah ditolak tanpa menampilkan data tiket lain.
+- QR, tombol, dan status terbaca di ponsel lebar 320 px.
+- Cadangan spreadsheet dapat dibuka dan dipulihkan.
