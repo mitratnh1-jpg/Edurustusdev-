@@ -31,7 +31,7 @@ Lokal tanpa Access: `ALLOWED_ORIGIN` di `wrangler.jsonc` harus `http://localhost
 
 1. `npx wrangler d1 create rutusdev-edu` → isi `database_id` di `wrangler.jsonc`; `npx wrangler r2 bucket create rutusdev-edu-media`.
 2. `npm run d1:migrate`.
-3. Buat dua aplikasi Cloudflare Access (lihat `docs/CLOUDFLARE-ACCESS.md`), isi `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`.
+3. Buat dua aplikasi Cloudflare Access (lihat `docs/CLOUDFLARE-ACCESS.md`), isi `CF_ACCESS_TEAM_DOMAIN` dan `CF_ACCESS_AUD` di `wrangler.jsonc`, lalu simpan `ADMIN_EMAILS` sebagai Secret (`npx wrangler secret put ADMIN_EMAILS`).
 4. `npm run deploy` (menjalankan `check:release` → gagal bila masih ada placeholder).
 5. Custom domain `edu.rutusdev.com` ke Worker; kirim sitemap ke Search Console.
 

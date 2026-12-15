@@ -1,6 +1,6 @@
 // Halaman publik server-rendered: HTML sudah berisi konten, title, description, canonical, Open Graph, dan JSON-LD tanpa JavaScript.
 import { appTutorial } from './app-tutorial';
-import { type Env, type Row, esc, fmtDate, lines, likeEsc, originOf, nowIso } from './util';
+import { type Env, type Row, esc, fmtDate, lines, likeEsc, originOf, nowIso, pageNum } from './util';
 import { renderMd, plain } from '../shared/md';
 import { layout, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, type Settings, type Page, type Crumb } from './layout';
 import { SERVICES, contactEnabled } from './contact';
@@ -52,7 +52,7 @@ const hero = (title: string, sub: string, cs?: Crumb[], artSrc?: string) => `<se
 export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url), origin = originOf(env, req), path = url.pathname, now = nowIso();
   if (!/\/$/.test(path)) return Response.redirect(origin + path + '/' + url.search, 301); // satu bentuk URL: berakhiran "/"
-  const S = await settings(env), seg = path.split('/').filter(Boolean), [a, b] = seg, pageN = Math.max(1, Number(url.searchParams.get('page')) || 1);
+  const S = await settings(env), seg = path.split('/').filter(Boolean), [a, b] = seg, pageQ = pageNum(url.searchParams.get('page')), pageN = pageQ ?? 1;
   const out = (p: Page): Response => new Response(layout(env, origin, S, p), { status: p.status || 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': p.status === 404 ? 'public, max-age=0, s-maxage=60' : p.noindex && path.startsWith('/search') ? 'no-store' : 'public, max-age=60, s-maxage=300', ...(p.adsJs ? { 'X-Rd-Ads': '1' } : {}), ...(p.video ? { 'X-Rd-Video': '1' } : {}) } });
   const org = orgLd(origin, S);
   const adsOf = (ok: boolean): Promise<Ads | null> => (ok ? loadAds(env, S) : Promise.resolve(null)); // iklan hanya dimuat/dirender untuk halaman ber-konten yang memenuhi ambang
@@ -145,10 +145,10 @@ ${tut}
   // ---------- Daftar artikel / panduan ----------
   if ((a === 'articles' || a === 'guides') && !b) {
     const t = a, kind = t === 'articles' ? 'Artikel' : 'Panduan', col = t === 'articles' ? 'excerpt' : 'summary';
+    if (url.searchParams.has('page') && pageN === 1) return Response.redirect(origin + `/${t}/`, 301);
     const [rows, tot] = await Promise.all([
       env.DB.prepare(`SELECT x.title, x.slug, x.${col} AS excerpt, x.published_at, x.cover_key, x.cover_alt, mc.width AS cw, mc.height AS ch, c.name AS category_name FROM ${t} x LEFT JOIN categories c ON c.id = x.category_id ${coverJoin('x')} WHERE ${pubWhere('x')} ORDER BY x.published_at DESC LIMIT ${PER_PAGE} OFFSET ${(pageN - 1) * PER_PAGE}`).bind(now).all<Row>(),
       env.DB.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${pubWhere(t)}`).bind(now).first<Row>()]);
-    if (url.searchParams.has('page') && pageN === 1) return Response.redirect(origin + `/${t}/`, 301); // ?page=1 / ?page=abc = duplikat halaman pertama
     const n = tot?.n ?? 0, pages = Math.max(1, Math.ceil(n / PER_PAGE)), base = `/${t}/`, cs = [{ name: 'Beranda', path: '/' }, { name: kind, path: base }];
     if (pageN > pages) return notFound();
     const LR = rows.results || [], A = await adsOf(LR.length >= 9), cards = LR.map(p => textCard(kind, base.slice(0, -1), p));

@@ -34,6 +34,10 @@ ok(r.videos === 1 && r.html.includes('<iframe src="https://www.youtube-nocookie.
 const c = M.renderMd('@[video](https://youtu.be/dQw4w9WgXcQ)', { embed: false });
 ok(!c.html.includes('<iframe') && c.html.includes('vid-card'), 'pratinjau admin memakai kartu tautan');
 ok(M.renderMd('@[video](javascript:alert(1))').videos === 0, 'tautan javascript tidak menjadi video');
+ok(!M.renderMd('[x](//evil.example/a)').html.includes('href'), 'tautan //host tidak dirender sebagai tautan internal');
+ok(!M.renderMd('[x](/\\evil.example/a)').html.includes('href'), 'tautan /\\host tidak dirender sebagai tautan');
+ok(M.renderMd('[Panduan](/guides/a/)').html.includes('<a href="/guides/a/">'), 'tautan internal tetap jalan');
+ok(M.renderMd('[Luar](https://contoh.id)').html.includes('rel="noopener noreferrer"'), 'tautan luar tetap diberi rel');
 ok(!M.plain('@[video](https://youtu.be/dQw4w9WgXcQ)\n\nIsi').includes('video'), 'plain membuang penanda video');
 const g = M.renderMd('![Foto kelas](media/articles/abc/123e4567-e89b-12d3-a456-426614174000.webp "Kelas")');
 ok(g.html.includes('<figure><img'), 'gambar media tetap dirender');

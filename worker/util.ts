@@ -25,3 +25,6 @@ export const fmtDate = (iso: string | null | undefined): string => {
   if (!iso) return ''; const d = new Date(iso); if (isNaN(+d)) return '';
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 };
+
+export const PAGE_RE = /^(?:[1-9]\d{0,2}|1000)$/;
+export const pageNum = (v: string | null): number | null => (v === null ? 1 : PAGE_RE.test(v) ? Number(v) : null);

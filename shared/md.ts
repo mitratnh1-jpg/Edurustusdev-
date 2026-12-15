@@ -50,7 +50,7 @@ export function renderMd(src: string | null | undefined, opts: MdOpts = {}): MdR
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, (_m, a, u) => `<a href="${u.replace(/"/g, '%22')}"${/^https?:/.test(u) ? ' rel="noopener noreferrer" target="_blank"' : ''}>${a}</a>`);
+    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/(?![\/\\]))[^\s)]+)\)/g, (_m, a, u) => `<a href="${u.replace(/"/g, '%22')}"${/^https?:/.test(u) ? ' rel="noopener noreferrer" target="_blank"' : ''}>${a}</a>`);
   let para: string[] = [], list: string[] = [], lt: 'ul' | 'ol' | '' = '', ls = 1, quote: string[] = [], code: string[] | null = null;
   const fp = () => { if (para.length) { out.push(`<p>${para.map(inline).join('<br>')}</p>`); para = []; } };
   const fl = () => { if (list.length) { out.push(`<${lt}${lt === 'ol' && ls !== 1 ? ` start="${ls}"` : ''}>${list.map(x => `<li>${inline(x)}</li>`).join('')}</${lt}>`); list = []; lt = ''; } };
