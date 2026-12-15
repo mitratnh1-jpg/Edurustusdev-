@@ -2,7 +2,7 @@
   'use strict';
 
   var cfg = window.SADIRA_PRO_CONFIG || {};
-  var BASE = String(cfg.apiUrl || '').trim().replace(/\/+$/, '');
+  var BASE = String(cfg.apiUrl || cfg.supabaseUrl || '').trim().replace(/\/+$/, '');
   var KEY = String(cfg.publishableKey || '').trim();
   var TS_KEY = /^[0-9A-Za-z_-]{10,80}$/.test(String(cfg.turnstileSiteKey || '').trim()) ? String(cfg.turnstileSiteKey).trim() : '';
   var TS_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
