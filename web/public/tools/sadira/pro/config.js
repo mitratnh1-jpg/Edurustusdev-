@@ -1,4 +1,4 @@
 window.SADIRA_PRO_CONFIG = Object.freeze({
-  supabaseUrl: '',
-  publishableKey: ''
+  supabaseUrl: 'https://sxmwxjbzgzdbksuhvyxe.supabase.co',
+  publishableKey: 'sb_publishable_FUdb2cn8VW2qkq9ECMN5MQ_83_qF5Sh'
 });
