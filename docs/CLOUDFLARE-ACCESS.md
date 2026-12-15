@@ -13,7 +13,7 @@ Zero Trust → Access → Applications → Add → Self-hosted (dua kali):
 3. Isi `wrangler.jsonc`:
    - `CF_ACCESS_TEAM_DOMAIN` = `tim-anda.cloudflareaccess.com`
    - `CF_ACCESS_AUD` = `AUD_ADMIN,AUD_API` (dipisah koma)
-   - `ADMIN_EMAILS` = email admin utama (peran admin). Editor lain: CMS → Pengguna admin.
+   - `ADMIN_EMAILS` = email admin utama (peran admin), dipisah koma. **Jangan** ditulis di `wrangler.jsonc` karena repo publik dan email admin bisa menjadi sasaran phishing. Simpan sebagai Secret: `npx wrangler secret put ADMIN_EMAILS`, atau dashboard Worker → Settings → Variables and Secrets → tipe Secret. `wrangler.jsonc` memakai `keep_vars: true`, jadi nilai di dashboard tidak terhapus saat deploy. `npm run check:release` gagal bila `ADMIN_EMAILS` kembali muncul di `wrangler.jsonc`. Editor lain: CMS → Pengguna admin.
 
 Worker **tetap memverifikasi** JWT (`Cf-Access-Jwt-Assertion`: tanda tangan JWKS, issuer, audience, kedaluwarsa, email) pada `/api/admin/*` **dan** sebelum mengirim aset `/admin/*`. Tanpa konfigurasi lengkap, semuanya menolak (401), bukan terbuka.
 

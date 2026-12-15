@@ -1,5 +1,5 @@
 // Rutusdev Edu — satu Worker: routing, SSR publik, API admin, media R2, SEO. Pola mengikuti Rutusmaps (Access JWT di Worker, D1, R2).
-import { type Env, json, originOf, clientIp, nowIso } from './util';
+import { type Env, json, originOf, clientIp, nowIso, PAGE_RE } from './util';
 import { authenticate, handleAdmin } from './admin';
 import { renderPublic, bump } from './public';
 import { serveMedia } from './media';
@@ -54,7 +54,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
 
   // Halaman publik: cache edge untuk HTML yang bisa diindeks (kecuali pencarian). Kunci = path + ?page=N yang valid;
   // parameter lain (utm_*, fbclid, dll.) tidak memengaruhi isi sehingga tidak boleh menembus cache ke D1.
-  const pg = url.searchParams.get('page'), cacheable = !p.startsWith('/search') && (pg === null || /^[1-9]\d{0,2}$/.test(pg));
+  const pg = url.searchParams.get('page'), cacheable = !p.startsWith('/search') && (pg === null || PAGE_RE.test(pg));
   const key = new Request(url.origin + p + (pg !== null && cacheable ? '?page=' + pg : '')), cache = caches.default;
   if (cacheable) { const hit = await cache.match(key); if (hit) return hit; }
   const res = await renderPublic(req, env, ctx);

@@ -13,7 +13,9 @@ let w = {}; try { w = JSON.parse(parseJsonc(read('wrangler.jsonc'))); } catch (e
 const v = w.vars || {}, ph = s => !s || /GANTI/i.test(String(s));
 if (w.keep_vars !== true) errors.push('wrangler.jsonc: set "keep_vars": true.');
 if (!/^https:\/\/[a-z0-9.-]+$/.test(v.ALLOWED_ORIGIN || '') || /example|localhost/.test(v.ALLOWED_ORIGIN)) errors.push('ALLOWED_ORIGIN harus origin produksi https:// tanpa path.');
-for (const k of ['CF_ACCESS_TEAM_DOMAIN', 'CF_ACCESS_AUD', 'ADMIN_EMAILS']) if (ph(v[k])) errors.push(`${k} masih placeholder (lihat docs/CLOUDFLARE-ACCESS.md). Tanpa ini API admin fail-closed (401).`);
+for (const k of ['CF_ACCESS_TEAM_DOMAIN', 'CF_ACCESS_AUD']) if (ph(v[k])) errors.push(`${k} masih placeholder (lihat docs/CLOUDFLARE-ACCESS.md). Tanpa ini API admin fail-closed (401).`);
+if ('ADMIN_EMAILS' in v) errors.push('ADMIN_EMAILS jangan disimpan di wrangler.jsonc (repo publik). Hapus dari vars lalu atur sebagai Secret: npx wrangler secret put ADMIN_EMAILS.');
+else warns.push('Pastikan ADMIN_EMAILS sudah diatur sebagai Secret di Worker; tanpa itu hanya pengguna di tabel admin_users yang bisa masuk.');
 if ((v.CF_ACCESS_AUD || '').split(',').filter(Boolean).length < 2) warns.push('CF_ACCESS_AUD sebaiknya berisi dua AUD (aplikasi /admin* dan /api/admin*).');
 const d1 = (w.d1_databases || []).find(x => x.binding === 'DB'); if (!d1 || ph(d1.database_id)) errors.push('Binding D1 "DB" belum diisi database_id asli.');
 if (!(w.r2_buckets || []).some(x => x.binding === 'MEDIA')) errors.push('Binding R2 "MEDIA" tidak ada.');

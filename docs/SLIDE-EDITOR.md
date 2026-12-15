@@ -24,6 +24,7 @@
 
 - Kartu slide dan kartu Sampul tertutup secara bawaan. Satu kartu terbuka pada satu waktu, dikendalikan state `terbuka` di `SlideEditor.tsx`.
 - Ilustrasi ikon bergerak: tiap elemen disimpan sebagai `ikon: teks`. Tanpa awalan ikon, ikon dicari otomatis dari teks. Maksimal 5 ikon tampil.
+- Editor ilustrasi (`EditorIlustrasiKaya.tsx`): setiap baris `[Ilustrasi] ikon:label > ikon:label | gerak: … | ukuran: … | teks: … | alt: …` di isi slide punya kartu terstruktur di bawah kotak isi. Kartunya tertutup secara bawaan dan otomatis terbuka saat guru menekan "+ Ilustrasi". Ikon dipilih dari pustaka (`PemilihIkonMuat`), teks bisa diubah, urutan bisa digeser, susunannya bisa alur berpanah atau kumpulan, gerak dan ukurannya bisa diatur, ada keterangan dan teks alternatif, dan ilustrasinya bisa dihapus. Data tetap disimpan sebagai baris teks yang sama, sehingga format lama, Excel, dan impor AI tetap cocok. Fungsi murninya `uraiBarisIlustrasi` / `susunBarisIlustrasi` di `slideKaya.ts`. `susunBarisIlustrasi` membuang karakter pemisah (`|`, `>`, `,`, `:` pada nama ikon) dari isian guru. Baris format visual cepat (`scene:`/`subjek:`/`elemen:`) tidak diambil, karena baris itu menjadi visual terstruktur di "Isi slide murid". Editor ini dipakai Lesson Planner dan Learning Media Studio.
 - `FloatingSheet` memakai tumpukan agar tombol Escape hanya menutup lembar paling atas.
 
 ## Pengujian

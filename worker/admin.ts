@@ -1,6 +1,6 @@
 // API admin (/api/admin/*). Setiap permintaan: JWT Cloudflare Access diverifikasi di Worker (fail-closed) → otorisasi peran → validasi → D1/R2.
 import { verifyAccessRequest } from './access';
-import { type Env, type Row, json, uuid, nowIso, clip, likeEsc, originOf, clientIp, isLocal } from './util';
+import { type Env, type Row, json, uuid, nowIso, clip, likeEsc, originOf, clientIp, isLocal, pageNum } from './util';
 import { ENT, ENTITIES, SETTINGS, STATUSES, EDITOR_STATUSES, type Entity, type Field } from '../shared/entities';
 import { SLUG_RE, MEDIA_KEY_RE } from '../shared/md';
 import { uploadMedia, mediaInUse } from './media';
@@ -129,7 +129,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     return json({ days, totals: t.results || [], byRef: r.results || [] });
   }
   if (a === 'activity') {
-    const page = Math.max(1, Number(q.get('page')) || 1);
+    const page = (pageNum(q.get('page')) ?? 1);
     const [rows, tot] = await Promise.all([
       env.DB.prepare('SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(PER, (page - 1) * PER).all<Row>(),
       env.DB.prepare('SELECT COUNT(*) AS n FROM activity_logs').first<Row>()]);
@@ -163,7 +163,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
 
   if (a === 'media') {
     if (method === 'GET' && !b) {
-      const page = Math.max(1, Number(q.get('page')) || 1), s = clip(q.get('q'), 80), like = '%' + likeEsc(s) + '%';
+      const page = (pageNum(q.get('page')) ?? 1), s = clip(q.get('q'), 80), like = '%' + likeEsc(s) + '%';
       const where = s ? "WHERE object_key LIKE ?1 ESCAPE '\\' OR alt_text LIKE ?1 ESCAPE '\\'" : '';
       const stm = (sql: string) => (s ? env.DB.prepare(sql).bind(like) : env.DB.prepare(sql));
       const [rows, tot] = await Promise.all([
@@ -193,7 +193,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     return json({ error: 'method' }, 405);
   }
 
-  const ent = ENT[a || ''];
+  const ent = a && Object.hasOwn(ENT, a) ? ENT[a] : undefined;
   if (!ent) return json({ error: 'notfound' }, 404);
   if (ent.adminOnly && user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
   const pk = ent.pk || 'id', hasUpd = HAS_UPDATED.has(ent.table);
@@ -204,7 +204,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       const r = await env.DB.prepare(`SELECT ${pk} AS id, ${ent.nameCol} AS label FROM ${ent.table} ORDER BY label LIMIT 500`).all<Row>();
       return json(r.results || []);
     }
-    const page = Math.max(1, Number(q.get('page')) || 1), s = clip(q.get('q'), 80), st = q.get('status') || '';
+    const page = (pageNum(q.get('page')) ?? 1), s = clip(q.get('q'), 80), st = q.get('status') || '';
     const conds: string[] = [], args: unknown[] = [];
     if (s) { conds.push(`${ent.nameCol} LIKE ? ESCAPE '\\'`); args.push('%' + likeEsc(s) + '%'); }
     if (st && (ent.content || ent.table === 'prompts') && (STATUSES as readonly string[]).includes(st)) { conds.push('status = ?'); args.push(st); }

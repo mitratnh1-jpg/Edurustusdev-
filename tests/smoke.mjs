@@ -41,6 +41,7 @@ r = await call('/robots.txt'); t = await r.text(); ok(t.includes('Disallow: /adm
 
 // admin
 r = await call('/api/admin/me'); ok(r.status===200, 'admin me (dev)');
+for (const k of ['constructor','__proto__','toString','hasOwnProperty']) { r = await call('/api/admin/'+k); ok(r.status===404, `/api/admin/${k} → 404, bukan 500`); }
 const noAuthEnv = { ...env, DEV_ADMIN_EMAIL: undefined, ALLOWED_ORIGIN:'https://edu.rutusdev.com' };
 r = await w.fetch(new Request('https://edu.rutusdev.com/api/admin/me'), noAuthEnv, ctx); ok(r.status===401, 'tanpa JWT → 401 (fail-closed)');
 r = await w.fetch(new Request('https://edu.rutusdev.com/api/admin/me',{headers:{'Cf-Access-Jwt-Assertion':'a.b.c'}}), noAuthEnv, ctx); ok(r.status===401, 'JWT palsu → 401');
@@ -153,6 +154,8 @@ db.exec("UPDATE contact_messages SET created_at='2000-01-01T00:00:00.000Z'"); aw
 r = await call('/favicon.ico'); ok(r.status===301, '/favicon.ico → 301 ke ikon');
 r = await call('/articles/?page=1'); ok(r.status===301 && r.headers.get('location').endsWith('/articles/'), '?page=1 → 301 ke URL kanonis');
 r = await call('/articles/?page=999'); ok(r.status===404, 'halaman di luar jangkauan → 404');
+for (const q of ['1e999','1e21','2.5','-3','1001','0x2']) { r = await call('/guides/?page='+q); ok(r.status===301 && r.headers.get('location').endsWith('/guides/'), `?page=${q} → 301 ke halaman pertama, bukan 500`); }
+r = await call('/articles/?page=1e999'); ok(r.status===301, '?page=1e999 di artikel → 301');
 r = await call('/apps/?utm_source=x'); t = await r.text(); ok(r.status===200 && t.includes('rel="canonical" href="http://localhost:8787/apps/"'), 'parameter pelacakan: canonical tetap bersih');
 r = await call('/sitemap.xml'); t = await r.text(); ok(t.includes('/contact/') && t.includes('/tools/quiz-studio/') || t.includes('/contact/'), 'sitemap memuat /contact/');
 r = await handleAdmin(mk('/api/admin/articles','POST',{title:'Draf Editor',slug:'draf-editor',status:'published'}),env,ctx,ed,'/api/admin/articles'); ok(r.status===403,'editor tidak boleh langsung publish');

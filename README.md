@@ -12,6 +12,7 @@ Portal dan CMS untuk guru Indonesia — `edu.rutusdev.com`. Implementasi dari do
 | Aplikasi guru (MVP) | `web/public/tools/*` | Quiz Studio 2.0 (jalur Basic + Connected Apps Script; Pro Cloud menyusul) — berjalan di peramban, tanpa akun. Lihat `docs/QUIZ-STUDIO.md`. |
 | Assessment Studio | `web/tools/assessment-studio/index.html` + `web/src/assessment-studio/` → `/tools/assessment-studio/` | Kisi-Kisi & Kartu Soal (Identitas → Data Master → Data Soal → Cetak), React + Tailwind, dibangun Vite. Impor/ekspor Excel, Word, teks. Data di peramban (localStorage). Foto pendukung soal dan logo sekolah hanya lewat unggah dari perangkat (data URL di peramban); tanpa embed dan tautan gambar, sehingga memakai CSP bawaan yang ketat. |
 | Lesson Planner | `web/tools/lesson-planner/index.html` + `web/src/perangkat-ajar/` → `/tools/lesson-planner/` | Perangkat Ajar Terpadu (ATP → RPP → Materi → Cetak), React + Tailwind, dibangun Vite. Data di peramban (localStorage). |
+| Hadir | `web/tools/hadir/index.html` + `web/src/hadir/` → `/tools/hadir/` | Presensi, nilai, jurnal, kas kelas, dan tautan wali murid. Satu akun guru dengan SADIRA PRO di database cloud yang sama. Lihat `docs/HADIR.md`. |
 | Tutorial aplikasi | `worker/app-tutorial.ts`, `worker/quiz-tutorial.ts`, `web/public/tutorial.js`, `web/public/tutorial.css` | Tombol **Lihat tutorial** dan panel langkah di halaman `/apps/<slug>/` untuk Quiz Studio, Lesson Planner, dan Assessment Studio. Aplikasi baru: tambahkan tutorialnya di `TUTORIALS` pada `app-tutorial.ts`. |
 | Kontak | `worker/contact.ts`, `web/public/contact.js`, `migrations/0006_kontak.sql` | Halaman Kontak + footer memuat WhatsApp/Telegram/Instagram/Email (diatur di CMS → Website). Formulir → D1, dibaca di CMS → Pesan masuk (admin). Turnstile wajib di produksi: isi `TURNSTILE_SITE_KEY` di `wrangler.jsonc`, lalu `npx wrangler secret put TURNSTILE_SECRET`. Tanpa itu formulir disembunyikan (fail-closed). |
 | Iklan | `worker/ads.ts`, `web/public/ads.js`, `migrations/0009_iklan.sql`, `docs/ADSENSE.md` | Slot iklan 3 jalur (AdSense/sponsor/script), ads.txt, persetujuan, CSP nonce. Default mati. |
@@ -31,7 +32,7 @@ Lokal tanpa Access: `ALLOWED_ORIGIN` di `wrangler.jsonc` harus `http://localhost
 
 1. `npx wrangler d1 create rutusdev-edu` → isi `database_id` di `wrangler.jsonc`; `npx wrangler r2 bucket create rutusdev-edu-media`.
 2. `npm run d1:migrate`.
-3. Buat dua aplikasi Cloudflare Access (lihat `docs/CLOUDFLARE-ACCESS.md`), isi `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`.
+3. Buat dua aplikasi Cloudflare Access (lihat `docs/CLOUDFLARE-ACCESS.md`), isi `CF_ACCESS_TEAM_DOMAIN` dan `CF_ACCESS_AUD` di `wrangler.jsonc`, lalu simpan `ADMIN_EMAILS` sebagai Secret (`npx wrangler secret put ADMIN_EMAILS`).
 4. `npm run deploy` (menjalankan `check:release` → gagal bila masih ada placeholder).
 5. Custom domain `edu.rutusdev.com` ke Worker; kirim sitemap ke Search Console.
 

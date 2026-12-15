@@ -23,6 +23,7 @@
   ],
   "exclude": [
     "src/perangkat-ajar",
-    "src/assessment-studio"
+    "src/assessment-studio",
+    "src/hadir"
   ]
 }
