@@ -89,23 +89,23 @@ const worksheetTutorial = shell('Cara memakai Worksheet Studio',
     ask('Apakah cocok untuk SMK?', 'Ya. Template job sheet menyediakan checklist K3 bertahap, tabel pengukuran, foto bukti, dan penilaian praktik.'),
   ], '/tools/worksheet-studio/', 'Buka Worksheet Studio');
 
-const sadiraTutorial = shell('Cara menyiapkan SADIRA',
-  'Setiap guru atau sekolah dapat memakai Google Apps Script dan Google Sheets miliknya sendiri. Rutusdev Edu menjadi katalog, panduan, serta launcher; data antrean tetap terpisah pada setiap deployment.',
+const sadiraTutorial = shell('Cara memakai SADIRA',
+  'SADIRA punya dua jalur terpisah. PRO dikelola Rutusdev Edu di Supabase; MANDIRI dipasang guru di Google Apps Script dan Google Sheets miliknya. Akun, database, dan pengaturan kedua jalur tidak saling terhubung.',
   [
-    step('1. Buat database sekolah', ['Buat Google Spreadsheet baru menggunakan akun Google sekolah.', 'Dari menu <b>Ekstensi → Apps Script</b>, salin file <a href="/tools/sadira/Code.gs" target="_blank" rel="noopener">Code.gs</a> ke editor.', 'Buat file HTML bernama <b>Index</b> (tanpa ekstensi), lalu salin isi <a href="/tools/sadira/Index.html" target="_blank" rel="noopener">Index.html</a>.']),
-    step('2. Siapkan data', ['Atur zona waktu proyek menjadi <b>Asia/Jakarta</b>.', 'Jalankan <code>setupSADIRA_()</code> satu kali dan setujui izin. Empat sheet akan dibuat. Pengaturan `BATAS_ANTREAN_HARIAN` memiliki batas awal 500 tiket per deployment per hari dan dapat disesuaikan sebelum acara.', 'Isi nama sekolah dan kode kegiatan pada sheet Pengaturan. Tambahkan kelas dan akun wali kelas sesuai README teknis. PIN guru minimal 8 karakter.']),
-    step('3. Deploy Web App', ['Pilih <b>Deploy → New deployment → Web app</b>.', 'Atur <b>Execute as: Me</b>. Pilih akses publik hanya bila diizinkan kebijakan Google Workspace sekolah.', 'Salin URL Web App yang berakhiran <code>/exec</code>. Jangan membuka akses Spreadsheet kepada wali murid.']),
-    step('4. Hubungkan dan gunakan', ['Di halaman SADIRA Rutusdev Edu, pilih <b>Konfigurasi baru</b>, beri nama guru/sekolah, tempel URL <code>/exec</code>, lalu simpan. Ulangi untuk setiap deployment mandiri.', 'Pilih deployment, buka untuk memeriksa, lalu bagikan tautan atau kode QR kepada wali murid di lokasi sekolah. Wali murid mendaftar setelah tiba dan menyimpan tautan tiketnya.', 'Nama konfigurasi dan URL hanya tersimpan pada browser/perangkat tersebut, bukan di akun Rutusdev Edu. Wali kelas login ke deploymentnya sendiri dan hanya mengelola kelas yang ditetapkan.']),
+    step('1. Pilih jalur', ['Buka <a href="/tools/sadira/">portal SADIRA</a> dan bandingkan PRO dengan MANDIRI.', 'Pilih <b>PRO</b> bila sekolah ingin layanan terkelola dengan verifikasi guru oleh Admin Pusat.', 'Pilih <b>MANDIRI</b> bila guru ingin memasang sendiri di akun Google tanpa akun SADIRA PRO.']),
+    step('2. PRO: daftar dan tunggu verifikasi', ['Buka <a href="/tools/sadira/pro/">SADIRA PRO</a>, pilih <b>Daftar guru</b>, lalu konfirmasi email.', 'Lengkapi nama sekolah dan informasi verifikasi. Akun berstatus menunggu sampai Admin Pusat mencocokkan identitas dan menugaskan kelas.', 'Setelah aktif, buat sesi untuk kelas yang ditugaskan, tampilkan QR, lalu panggil antrean.']),
+    step('3. MANDIRI: pasang di Google', ['Buat Google Spreadsheet, buka <b>Ekstensi → Apps Script</b>, lalu salin <a href="/tools/sadira/Code.gs" target="_blank" rel="noopener">Code.gs</a>, file HTML <b>Index</b> dari <a href="/tools/sadira/Index.html" target="_blank" rel="noopener">Index.html</a>, dan file HTML <b>Qr</b> dari <a href="/tools/sadira/Qr.html" target="_blank" rel="noopener">Qr.html</a>.', 'Muat ulang Spreadsheet, jalankan menu <b>SADIRA → Inisialisasi</b>, <b>Atur PIN guru</b>, dan <b>Tambah kelas</b>.', 'Deploy sebagai Web app (<b>Execute as: Me</b>), buka URL <code>/exec</code>, masuk ke Panel guru, lalu buat sesi dan QR.']),
+    step('4. Hari pengambilan rapor', ['Pasang QR sesi di lokasi. Orang tua memindai QR, mengisi label opsional, menyetujui pemberitahuan privasi, dan menerima nomor.', 'Guru menekan <b>Panggil berikutnya</b>, menandai dilayani/selesai/dilewati, lalu menutup sesi setelah selesai.', 'Orang tua membuka tiket dari tautan pribadinya dan menekan <b>Perbarui status</b> untuk melihat posisi terbaru.']),
   ],
-  '<p><a class="btn btn-sky btn-lg" href="/tools/sadira/">Buka halaman SADIRA</a> <a href="/tools/sadira/README.md">Panduan teknis lengkap</a></p>',
+  '<p><a class="btn btn-sky btn-lg" href="/tools/sadira/">Buka portal SADIRA</a> <a href="/tools/sadira/README.md">Panduan teknis MANDIRI</a></p>',
   [
-    ask('Apakah semua guru memakai satu database?', 'Tidak. Setiap guru atau sekolah dapat memakai Google Apps Script dan Google Sheets sendiri. Database antar-deployment terpisah.'),
-    ask('Apakah antrean disimpan di Rutusdev Edu?', 'Tidak. Data antrean berada pada Google Sheets milik sekolah dan diproses melalui Google Apps Script.'),
-    ask('Apakah konfigurasi tersimpan di akun Rutusdev Edu?', 'Tidak. Nama konfigurasi dan URL hanya tersimpan lokal di browser/perangkat yang digunakan. Masukkan kembali URL bila berganti perangkat atau membersihkan data browser.'),
-    ask('Apakah wali murid perlu memasang aplikasi?', 'Tidak. Wali murid menggunakan browser pada ponsel.'),
-    ask('Apakah kode kegiatan memastikan orang tua berada di sekolah?', 'Tidak sepenuhnya. Kode kegiatan adalah kontrol praktis untuk pendaftaran di lokasi, bukan bukti lokasi yang kuat. Ganti kode sebelum setiap kegiatan.'),
-    ask('Apakah Spreadsheet perlu dibuat publik?', 'Tidak. Spreadsheet tetap privat. Web App mengaksesnya sesuai otorisasi pemilik deployment.'),
-    ask('Apakah layanan selalu gratis?', 'Google Apps Script dan Sheets memiliki kuota dan batas penggunaan. Ketersediaan akses publik juga mengikuti kebijakan akun sekolah.'),
+    ask('Apa beda PRO dan MANDIRI?', 'PRO dikelola terpusat oleh Rutusdev Edu di Supabase dengan verifikasi guru dan penugasan kelas. MANDIRI dipasang dan dikelola guru sendiri di Google Apps Script dan Google Sheets.'),
+    ask('Apakah data MANDIRI masuk ke server Rutusdev Edu?', 'Tidak. Data MANDIRI tersimpan di Google Sheets milik guru. Tidak ada sinkronisasi otomatis antara MANDIRI dan PRO.'),
+    ask('Apakah orang tua perlu membuat akun?', 'Tidak. Orang tua cukup memindai QR sesi dan menyimpan tautan tiket pribadinya.'),
+    ask('Data apa yang diminta dari orang tua?', 'Hanya label opsional seperti inisial dan persetujuan pemberitahuan privasi. Nama lengkap tidak diperlukan dan tidak ditampilkan kepada publik.'),
+    ask('Bagaimana mencegah nomor ganda?', 'PRO menerbitkan nomor di dalam satu transaksi PostgreSQL dengan penguncian baris dan constraint unik. MANDIRI memakai LockService Apps Script.'),
+    ask('Berapa lama QR berlaku?', 'Sesuai masa berlaku sesi yang dipilih guru (1–24 jam). QR tidak berlaku lagi setelah sesi ditutup atau kedaluwarsa.'),
+    ask('Apakah layanan selalu gratis?', 'MANDIRI gratis dari Rutusdev Edu, tetapi kuota Google tetap berlaku. Paket dan harga PRO diumumkan terpisah.'),
   ], '/tools/sadira/', 'Buka SADIRA');
 
 const TUTORIALS: Record<string, string> = { 'sadira': sadiraTutorial, 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial };

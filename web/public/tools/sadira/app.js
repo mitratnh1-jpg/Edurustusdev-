@@ -177,7 +177,7 @@
       qrCanvas.setAttribute('aria-label', 'Kode QR untuk ' + (selectedProfile() ? selectedProfile().name : 'deployment SADIRA'));
       downloadQr.href = qrCanvas.toDataURL('image/png');
       downloadQr.hidden = false;
-      qrStatus.textContent = 'Pindai kode ini untuk membuka deployment SADIRA yang dipilih.';
+      qrStatus.textContent = 'Pindai kode ini untuk membuka halaman utama deployment. QR orang tua dibuat per sesi dari panel guru.';
     });
   }
 
@@ -257,7 +257,7 @@
     var profile = selectedProfile();
     if (!profile) return;
     if (navigator.share) {
-      navigator.share({ title: 'SADIRA - ' + profile.name, text: 'Buka antrean SADIRA sekolah:', url: profile.url }).then(function () {
+      navigator.share({ title: 'SADIRA - ' + profile.name, text: 'Halaman pengelola SADIRA MANDIRI:', url: profile.url }).then(function () {
         formMessage.textContent = 'Tautan SADIRA berhasil dibagikan.';
       }).catch(function () {
         formMessage.textContent = 'Pembagian dibatalkan. Anda tetap dapat menampilkan kode QR.';
@@ -266,7 +266,7 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(profile.url).then(function () {
-        formMessage.textContent = 'Tautan SADIRA tersalin. Bagikan hanya kepada wali murid yang berkepentingan.';
+        formMessage.textContent = 'Tautan deployment tersalin. Bagikan hanya kepada pengelola yang berwenang.';
       }).catch(function () {
         formMessage.textContent = 'Penyalinan otomatis ditolak browser. Salin URL dari kolom konfigurasi.';
       });
@@ -274,7 +274,7 @@
     }
     webAppUrl.focus();
     webAppUrl.select();
-    formMessage.textContent = 'Salin URL deployment dari kolom konfigurasi lalu bagikan kepada wali murid.';
+    formMessage.textContent = 'Salin URL deployment dari kolom konfigurasi.';
   });
 
   toggleQr.addEventListener('click', function () {

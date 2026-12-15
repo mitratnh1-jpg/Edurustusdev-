@@ -1,0 +1,137 @@
+# SADIRA — catatan teknis PRO dan MANDIRI
+
+Acuan: *Spesifikasi Teknis SADIRA PRO dan MANDIRI* versi 1.0 (15 Desember 2026). Dokumen ini mencatat cara implementasi di repo, keputusan yang diambil, dan cara menguji.
+
+## Peta berkas
+
+| Bagian | Berkas |
+| --- | --- |
+| Portal pemilihan jalur | `web/public/tools/sadira/index.html`, `app.css`, `app.js` (launcher deployment MANDIRI di browser) |
+| MANDIRI (Apps Script) | `web/public/tools/sadira/Code.gs`, `Index.html`, `Qr.html`, `README.md` |
+| PRO frontend | `web/public/tools/sadira/pro/index.html`, `pro/app.js`, `pro/config.js` |
+| PRO backend | `supabase/migrations/20261215000000_sadira_pro.sql` |
+| Uji | `tests/sadira.mjs` (`npm run test:sadira`), `supabase/tests/stub_auth.sql`, `supabase/tests/sadira_pro_smoke.sql` |
+| Katalog D1 | `migrations/0020_sadira_pro_mandiri.sql`, `docs/migrasi/0020_sadira_pro_mandiri.md` |
+| Tutorial `/apps/sadira/` | `worker/app-tutorial.ts` |
+
+## Prinsip pemisahan
+
+- Portal tidak menyimpan data antrean dan tidak memanggil backend mana pun. Ia hanya menautkan ke `/tools/sadira/pro/` atau panduan MANDIRI.
+- Tidak ada endpoint yang menggabungkan dua database. PRO hanya berbicara dengan Supabase; MANDIRI hanya dengan Apps Script milik guru.
+- Kode bersama hanya tampilan (`app.css`) dan pembuat QR lokal (`/tools/worksheet-studio/qr.js`, disalin identik ke `Qr.html` untuk Apps Script; `tests/sadira.mjs` memastikan isinya sama).
+- Tidak ada `service_role` atau rahasia Apps Script di frontend. `pro/app.js` menolak berjalan bila `publishableKey` berupa `sb_secret_…` atau JWT dengan peran selain `anon`.
+
+## SADIRA PRO
+
+### Model data
+
+Tabel berada di skema privat `sadira` yang **tidak** diekspos PostgREST. Client hanya dapat memanggil fungsi RPC di skema `public` yang berjalan `security definer` dengan `search_path = ''` dan memeriksa `auth.uid()`, peran, status akun, serta penugasan kelas di setiap panggilan. RLS tetap diaktifkan pada semua tabel dengan kebijakan `select` sebagai lapis pertahanan bila skema kelak diekspos; tidak ada hak tulis langsung untuk `anon`/`authenticated`.
+
+Tabel mengikuti §3.4 spesifikasi: `schools`, `profiles`, `teacher_registrations`, `classes`, `teacher_assignments`, `queue_sessions`, `queue_tickets`, `queue_events`, `admin_audit_logs`. Tambahan:
+
+- `queue_sessions.last_queue_number` sebagai counter atomik dan `max_tickets` sebagai kuota per sesi.
+- `queue_session_codes` menyimpan kode sesi mentah agar guru yang ditugaskan dapat menampilkan ulang QR. Validasi publik memakai `event_code_hash`. Baris dihapus saat sesi ditutup.
+- `queue_tickets.device_key_hash` untuk aturan satu tiket aktif per perangkat per sesi.
+- `rate_limits` untuk pembatasan permintaan publik per sidik jari IP (di-hash).
+- Konsistensi `school_id` dijaga foreign key komposit `(class_id, school_id) → classes(id, school_id)` pada `teacher_assignments` dan `queue_sessions`.
+
+### Alokasi nomor
+
+`public_ticket_create` mengunci baris sesi (`select … for update`), memeriksa status/kedaluwarsa/kuota/duplikasi, menaikkan `last_queue_number`, lalu memasukkan tiket dalam satu transaksi. Constraint `unique (session_id, queue_number)` menjadi pengaman terakhir. Browser tidak pernah menentukan nomor. Uji 40 pendaftaran paralel menghasilkan nomor 1–40 tanpa duplikat.
+
+### API (RPC)
+
+| Spesifikasi §3.7 | RPC | Akses |
+| --- | --- | --- |
+| register-teacher | `register_teacher` (+ trigger profil `pending` saat signup) | Pengguna login; peran/status tidak bisa diatur dari form |
+| admin-review-registration | `admin_review_registration` | Super admin + MFA (`aal2`) |
+| teacher-session-create | `teacher_session_create` | Guru aktif pada kelas yang ditugaskan |
+| public-session-info | `public_session_info` | Publik dengan kode sesi |
+| public-ticket-create | `public_ticket_create` | Publik dengan kode sesi |
+| public-ticket-status | `public_ticket_status` | Pemegang token tiket |
+| teacher-call-next / update-ticket | `teacher_call_next`, `teacher_update_ticket` | Guru aktif pada kelas sesi |
+| close-session | `close_session` | Guru berwenang atau super admin + MFA |
+
+Tambahan: `my_profile`, `teacher_dashboard`, `teacher_session_detail`, `teacher_session_set_status`, `admin_overview`, `admin_school_save`, `admin_class_save`, `admin_set_account_status`, `admin_assign_class`, `admin_purge_old_data`. Semua operasi admin menulis `admin_audit_logs`.
+
+**Mengapa RPC, bukan Edge Function:** seluruh operasi sensitif sudah berjalan di server PostgreSQL dengan JWT yang diverifikasi PostgREST, tanpa membutuhkan `service_role`. Ini memenuhi §3.5 (validasi JWT dan kewenangan sebelum operasi admin, kunci rahasia tidak di browser) dengan permukaan serangan dan biaya operasional lebih kecil. Edge Function dapat ditambahkan kelak untuk integrasi pihak ketiga (misalnya notifikasi) tanpa mengubah skema.
+
+### Keamanan
+
+- Super admin hanya dibuat melalui SQL (lihat langkah penerapan). Pendaftaran publik selalu `teacher` + `pending`.
+- Admin wajib MFA TOTP: `sadira.require_admin()` menolak JWT tanpa `aal = aal2`. Frontend memandu pendaftaran dan verifikasi faktor.
+- Token tiket 32 byte acak (`gen_random_bytes`), hanya hash SHA-256 yang disimpan. Kode sesi 12 karakter dari alfabet tanpa huruf/angka mirip.
+- Batas permintaan: percobaan kode sesi salah 20 per 10 menit per IP per sesi; token salah 30 per 10 menit per IP; pembuatan tiket 60/menit per IP; info sesi 300 per 10 menit per IP per sesi; cek status 120/menit per IP. Batas longgar karena banyak orang tua memakai Wi-Fi sekolah dengan IP yang sama; yang ketat hanya percobaan salah.
+- Realtime tidak dipakai. Tidak ada nama orang tua/siswa yang dipublikasikan; label opsional hanya terlihat guru kelas.
+- Token login disimpan di `sessionStorage` (hilang saat tab ditutup). Parameter QR dan tiket memakai fragmen URL (`#s=…&k=…`, `#t=…`) sehingga tidak terkirim ke server atau log akses.
+
+### Penerapan PRO (urutan)
+
+1. Buat proyek Supabase **produksi** terpisah dari proyek pengembangan/uji.
+2. Terapkan `supabase/migrations/20261215000000_sadira_pro.sql` dengan `supabase db push` atau tempel di SQL Editor.
+3. Authentication → URL Configuration: Site URL `https://edu.rutusdev.com/tools/sadira/pro/`, tambahkan URL yang sama ke Redirect URLs. Aktifkan konfirmasi email.
+4. Authentication → MFA: aktifkan TOTP.
+5. Daftar akun admin melalui halaman PRO, konfirmasi email, lalu di SQL Editor:
+   ```sql
+   update sadira.profiles set role = 'super_admin', account_status = 'active'
+   where user_id = (select id from auth.users where email = 'email-admin@domain');
+   ```
+6. Isi `web/public/tools/sadira/pro/config.js` dengan URL proyek (`https://<ref>.supabase.co`) dan **publishable/anon key**. Jangan pernah memasukkan `service_role`/secret key. CSP aset statis (`web/public/_headers`) mengizinkan `https://*.supabase.co`; persempit ke host proyek bila sudah pasti.
+7. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
+8. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
+
+Rollback skema (hanya di proyek uji atau bila belum ada data nyata): `drop schema sadira cascade;` lalu hapus fungsi `public.public_*`, `public.teacher_*`, `public.admin_*`, `public.my_profile`, `public.register_teacher`, `public.close_session`, dan trigger `sadira_on_auth_user_created` pada `auth.users`.
+
+## SADIRA MANDIRI
+
+Lihat `web/public/tools/sadira/README.md` untuk instalasi pengguna. Catatan teknis:
+
+- Template versi 2.0.0 memakai sheet CONFIG, CLASSES, SESSIONS, TICKETS, EVENTS sesuai §4.3. Sheet versi 1 tidak disentuh.
+- Parameter Web App dibaca dengan `google.script.url.getLocation` dan tautan tiket diperbarui dengan `google.script.history.replace`, karena halaman Apps Script berjalan di iframe sandbox (versi 1 salah membaca `location.search`).
+- Penguncian nomor memakai `LockService.getScriptLock()` dengan `tryLock(20000)`; `last_queue_number` dinaikkan di dalam kunci.
+- Fungsi publik membungkus error internal menjadi pesan umum (`safe_`/`guard_`).
+- `initializeApp` publik hanya berjalan bila pengguna aktif sama dengan pemilik skrip, sehingga tidak dapat dipicu pengunjung anonim.
+
+## Keputusan §9 yang dipakai sebagai default
+
+| Pertanyaan | Default implementasi |
+| --- | --- |
+| Satu guru banyak kelas | Ya (PRO: `teacher_assignments`; MANDIRI: satu PIN mengelola semua kelas di deployment) |
+| Satu kelas banyak guru | Ya pada PRO; semua guru yang ditugaskan berhak memanggil. Aturan koordinator ditetapkan sekolah secara operasional |
+| Data orang tua | Hanya label opsional ≤ 40 karakter + persetujuan privasi |
+| Tiket ganda | Satu tiket aktif per perangkat per sesi (MANDIRI dapat dimatikan lewat `app_settings`) |
+| Masa berlaku sesi/QR | Default 8 jam, dapat diubah 1–24 jam per sesi |
+| Paket PRO | Tidak ditetapkan di kode |
+| Update template MANDIRI | Ganti berkas → Inisialisasi (menambah kolom tanpa menghapus) → deploy versi baru pada deployment yang sama |
+
+## Status kriteria penerimaan §10
+
+| Kode | Status |
+| --- | --- |
+| AC-01 | Portal menampilkan dua pilihan dengan perbandingan singkat |
+| AC-02 | Registrasi, verifikasi admin, dan login Supabase tersedia; perlu proyek Supabase dan `config.js` terisi |
+| AC-03 | Diuji di PostgreSQL lokal: guru tidak bisa membuat sesi kelas lain atau mengubah peran sendiri |
+| AC-04 | MANDIRI berjalan di akun Google guru tanpa akun PRO |
+| AC-05 | MANDIRI tidak memiliki kode yang menghubungi Supabase |
+| AC-06 | Kedua jalur: buat sesi, tiket unik, panggil, tutup (diuji `tests/sadira.mjs` dan smoke SQL) |
+| AC-07 | Orang tua memakai QR dan tiket tanpa akun |
+| AC-08 | Tidak ada secret server di browser; hanya publishable key |
+| AC-09 | Responsif, state loading/kosong/error, status berlabel teks |
+| AC-10 | Retensi, cadangan, kuota, dan pemulihan didokumentasikan di sini dan di README MANDIRI |
+
+## Cara menguji
+
+- `npm run test:sadira` — logika Code.gs dengan tiruan layanan Google, sintaks skrip `Index.html`, `app.js`, `pro/app.js`, dan kesamaan `Qr.html`.
+- PostgreSQL 15+ lokal:
+  ```
+  createdb sadira_test
+  psql -d sadira_test -v ON_ERROR_STOP=1 -f supabase/tests/stub_auth.sql
+  psql -d sadira_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261215000000_sadira_pro.sql
+  psql -d sadira_test -f supabase/tests/sadira_pro_smoke.sql
+  ```
+  Hasil yang diharapkan: admin tanpa MFA ditolak, kelas sekolah lain ditolak saat persetujuan, guru pending/lain ditolak, kode salah ditolak, tiket duplikat perangkat ditolak, kuota penuh ditolak, transisi status tidak sah ditolak, sesi dijeda/ditutup menolak tiket, dan pembatasan percobaan kode salah aktif.
+- Uji konkurensi: buat sesi berkuota besar, jalankan 40 proses `psql` paralel yang memanggil `public_ticket_create`, lalu periksa `count(*) = count(distinct queue_number)`.
+
+## Dampak beban
+
+Tidak ada endpoint Worker, query D1 runtime, cron, atau polling baru di server Rutusdev Edu. Halaman PRO dan MANDIRI adalah aset statis. Beban PRO berada di Supabase; beban MANDIRI di kuota Google pemilik deployment. Status diperbarui manual oleh pengguna.
