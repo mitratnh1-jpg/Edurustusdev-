@@ -110,7 +110,23 @@ const sadiraTutorial = shell('Cara memakai SADIRA',
     ask('Bagaimana jika saya menekan tombol dua kali atau koneksi putus?', 'Setiap tagihan dan pembuatan sesi membawa kunci idempoten. Permintaan yang terkirim ulang mengembalikan hasil yang sama, sehingga tidak ada tagihan ganda atau kuota terpotong dua kali.'),
   ], '/tools/sadira/', 'Buka SADIRA');
 
-const TUTORIALS: Record<string, string> = { 'sadira': sadiraTutorial, 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial };
+const hadirTutorial = shell('Cara memakai Hadir',
+  'Gratis. Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
+  [
+    step('1. Masuk', ['Tekan <b>Lanjutkan dengan Google</b>, atau masuk dengan email dan kata sandi.', 'Ingin mencoba dulu? Tekan <b>Data Contoh</b>. Data contoh hanya ada di peramban ini.']),
+    step('2. Kelas dan murid', ['Buat kelas lewat menu kelas.', 'Tambahkan murid satu per satu atau impor dari Excel.']),
+    step('3. Presensi dan jurnal', ['Buat sesi pertemuan, lalu tandai H, S, I, A, atau D untuk tiap murid.', 'Materi sesi otomatis masuk ke agenda mengajar.', 'Salin rekap ke WhatsApp atau unduh Excel.']),
+    step('4. Nilai, kas, dan cetak', ['Isi nilai di buku nilai, catat kas kelas, lalu lihat rekap bulanan.', 'Atur kop surat dan logo sekolah, lalu cetak atau simpan sebagai PDF.']),
+  ],
+  '<h2>Tautan pantau wali murid</h2><p>Dari data murid, buat tautan pantau dengan masa aktif tertentu. Tautan hanya bisa disalin saat dibuat. Membuat tautan baru otomatis menutup tautan lama murid tersebut.</p>',
+  [
+    ask('Apakah akun Hadir sama dengan SADIRA PRO?', 'Ya. Keduanya produk Rutusdev Edu dan memakai akun guru yang sama.'),
+    ask('Siapa yang bisa melihat data kelas saya?', 'Hanya Anda. Data tiap guru dipisah di database cloud. Wali murid hanya melihat data anaknya lewat tautan yang Anda buat.'),
+    ask('Apakah skor risiko menentukan nasib murid?', 'Tidak. Skor risiko hanya indikator pendukung dari presensi dan nilai, dan tetap perlu dipadukan dengan penilaian guru.'),
+    ask('Tautan wali murid lupa disalin?', 'Buat tautan baru. Tautan lama akan tertutup otomatis.'),
+  ], '/tools/hadir/', 'Buka Hadir');
+
+const TUTORIALS: Record<string, string> = { 'sadira': sadiraTutorial, 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial, 'hadir': hadirTutorial };
 
 /** HTML tutorial untuk aplikasi ini, atau string kosong bila belum ada (mis. aplikasi "segera hadir"). */
 export const appTutorial = (slug: string): string => TUTORIALS[slug] || '';

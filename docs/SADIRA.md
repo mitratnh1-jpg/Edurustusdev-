@@ -20,6 +20,7 @@ Acuan: *Spesifikasi Teknis SADIRA PRO dan MANDIRI* versi 1.0 (15 Desember 2026).
 - Portal tidak menyimpan data antrean dan tidak memanggil backend mana pun. Ia hanya menautkan ke `/tools/sadira/pro/` atau panduan MANDIRI.
 - Tidak ada endpoint yang menggabungkan dua database. PRO hanya berbicara dengan Supabase; MANDIRI hanya dengan Apps Script milik guru.
 - Kode bersama hanya tampilan (`app.css`) dan pembuat QR lokal (`/tools/worksheet-studio/qr.js`, disalin identik ke `Qr.html` untuk Apps Script; `tests/sadira.mjs` memastikan isinya sama).
+- Proyek database cloud SADIRA PRO juga dipakai Hadir (`docs/HADIR.md`), dengan satu akun guru untuk keduanya. Rutusdev Edu adalah merek utama, sedangkan SADIRA dan Hadir adalah sub-produk. Tabel Hadir ada di skema `public` dengan RLS per guru dan tidak menyentuh skema `sadira`.
 - Tidak ada `service_role` atau rahasia Apps Script di frontend. `pro/app.js` menolak berjalan bila `publishableKey` berupa `sb_secret_…` atau JWT dengan peran selain `anon`.
 
 ## SADIRA PRO

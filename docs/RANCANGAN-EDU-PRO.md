@@ -7,7 +7,7 @@ Status: **rancangan untuk disetujui. Belum ada kode.** Dokumen ini menyesuaikan 
 | Hal | Keputusan |
 |---|---|
 | Infrastruktur | Worker `edurustusdev` + D1 `rutusdev-edu` + R2 `rutusdev-edu-media` yang sudah ada. Tidak ada proyek database baru. |
-| Data Edu | Di D1, tabel berawalan `edu_`, lewat migrasi lanjutan mulai `0024`. Migrasi 0001–0023 tidak diubah. |
+| Data Edu | Di D1, tabel berawalan `edu_`, lewat migrasi lanjutan mulai `0025`. Migrasi 0001–0024 tidak diubah (`0024` dipakai katalog Hadir). |
 | SADIRA PRO | Tetap di Supabase, skema `sadira`, dengan harga Rp50.000 per sesi. Tidak digabung akun, skema, atau tagihannya dengan Edu pada fase ini. |
 | Admin | Cloudflare Access untuk `/admin` dan `/api/admin`, tidak berubah. Verifikasi pembayaran Edu juga dari `/admin`. |
 | Gratis | Basic Quiz, Connected Apps Script, editor lokal, dan ekspor tetap seperti sekarang. Data localStorage/IndexedDB tidak dipaksa pindah. |
@@ -49,7 +49,7 @@ Login email + kata sandi bisa ditambahkan kemudian bila memang dibutuhkan, dan s
 
 **Akun terverifikasi vs sekolah terverifikasi.** Login Google dengan `email_verified` sudah cukup untuk membeli PRO Guru. Paket Sekolah memakai `edu_accounts.account_type = 'school'` dengan owner/admin dan undangan anggota. Verifikasi sekolah oleh Admin Pusat hanya dibutuhkan SADIRA, tidak untuk Edu PRO.
 
-## 4. Skema D1 (`0024_edu_pro_core.sql`, sketsa)
+## 4. Skema D1 (`0025_edu_pro_core.sql`, sketsa)
 
 Mengikuti daftar tabel di PDF, dengan penyesuaian. Semua id bertipe TEXT UUID, waktu dalam ISO-8601 UTC, dan setiap tabel pelanggan punya `account_id`.
 
@@ -67,7 +67,7 @@ CREATE TABLE edu_usage_monthly (account_id TEXT NOT NULL, feature_code TEXT NOT 
 CREATE TABLE edu_audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, account_id TEXT, action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT, meta TEXT, created_at TEXT NOT NULL);
 ```
 
-`edu_workspaces`, `edu_documents`, `edu_assets`, `edu_classes`, `edu_assignments`, dan `edu_submissions` masuk ke migrasi tahap masing-masing (bagian 8), bukan ke `0024`.
+`edu_workspaces`, `edu_documents`, `edu_assets`, `edu_classes`, `edu_assignments`, dan `edu_submissions` masuk ke migrasi tahap masing-masing (bagian 8), bukan ke `0025`.
 
 Aturan:
 - Masa aktif dihitung dari tabel `edu_subscriptions`: aktif jika `now < end_at`, dan dalam masa tenggang jika `now < grace_until` (yaitu `end_at` + 30 hari).
