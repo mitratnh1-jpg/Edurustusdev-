@@ -1,7 +1,7 @@
 # Quiz Studio 2.0 — catatan implementasi
 
 Implementasi dari *Rancangan Produk dan Rekomendasi Development Quiz Studio v2.0 (11 Des 2026)*.
-Cakupan sekarang: **Basic Manual** dan **Connected (Google Apps Script)**. **Pro Cloud belum dibangun** (opsi dinonaktifkan di UI; lanjut pada development berikutnya: auth guru, tabel D1 kuis, API publish/submit, dashboard, email Queue).
+Cakupan sekarang: **Basic Manual** dan **Connected (Google Apps Script)**. **Pro Cloud belum dibangun** (opsi dinonaktifkan di UI; lanjut pada development berikutnya: auth guru, tabel D1 kuis, API publish/submit, dashboard, email Queue). Rancangan Pro Cloud: `docs/RANCANGAN-EDU-PRO.md` (menunggu persetujuan).
 
 ## Berkas (`web/public/tools/quiz-studio/`)
 | Berkas | Isi |

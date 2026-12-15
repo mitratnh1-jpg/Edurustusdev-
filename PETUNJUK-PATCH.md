@@ -1,29 +1,27 @@
-# Patch: teks "null" di SADIRA PRO dan editor ilustrasi
+# Patch: rancangan Rutusdev Edu PRO (dokumen saja)
 
 ## Ringkasan
 
-1. **SADIRA PRO: teks mentah "null".** `Element.append(null)` di peramban menulis teks "null". Ini muncul di formulir "Lengkapi pendaftaran guru" yang tampil setelah login, termasuk login Google, dan di halaman sesi orang tua. Semua `x.append(...)` di `web/public/tools/sadira/pro/app.js` kini memakai pembantu `put()`, yang membuang `null`, `undefined`, dan `false`.
-2. **Editor ilustrasi (Learning Media Studio dan Lesson Planner).** Baris `[Ilustrasi]` di isi slide sekarang punya editor terstruktur, mengikuti konsep editor visual Lesson Planner. Guru bisa:
-   - memilih ikon dari pustaka;
-   - mengubah teks tiap ikon;
-   - menggeser urutan dan menghapus ikon;
-   - mengatur susunan (alur berpanah atau kumpulan), gerak, dan ukuran;
-   - mengisi keterangan dan teks alternatif;
-   - menghapus ilustrasi.
-
-   Guru tidak perlu lagi menyunting kode teks. Format data tidak berubah: editor ini menulis ulang baris teks yang sama. Rinciannya ada di `docs/SLIDE-EDITOR.md`.
+- Dokumen baru `docs/RANCANGAN-EDU-PRO.md` menyesuaikan PDF *Rancangan Implementasi Rutusdev Edu PRO* dengan isi repo:
+  - Arsitektur Worker + D1 + R2.
+  - Akun Edu terpisah dari SADIRA.
+  - Harga Rp39.000 / Rp149.000 / Rp299.000.
+  - Sketsa skema `0024`, API, pembayaran manual, Quiz Pro Cloud, retensi, biaya, urutan tahap, dan daftar keputusan.
+- Koreksi terhadap PDF yang ditandai di dokumen:
+  - Tagihan per semester/tahunan dulu, bukan bulanan, selama pembayaran masih transfer manual.
+  - Login Google saja di rilis pertama, karena repo belum punya layanan email dan Better Auth adalah dependensi baru.
+  - Kode unik transfer dipisah: SADIRA 1–499, Edu 500–999. Tujuannya agar nominal tagihan kedua sistem tidak tertukar di rekening yang sama.
+  - Unggahan ke R2 lewat Worker, tidak lewat presigned URL.
+  - Payload D1 dibatasi karena batas ukuran baris.
+- `docs/QUIZ-STUDIO.md` kini menautkan ke rancangan tersebut.
 
 ## Migrasi D1
 
-Tidak ada.
+Tidak ada. Belum ada kode.
 
 ## Dampak beban server
 
-Tidak ada. Semua pemrosesan berjalan di peramban.
-
-## Uji
-
-Semua lulus: `npm run typecheck`, `npx vite build web`, `npm run test:media` (ditambah 4 uji urai/susun ilustrasi), `npm run test:lesson`, `npm run test:sadira`, dan `npm run test:smoke`. Pemeriksaan di peramban: formulir pendaftaran tidak lagi memuat "null", dan editor ilustrasi rapi di lebar 320 px dan 1280 px.
+Tidak ada.
 
 ## Perintah setelah merge
 
