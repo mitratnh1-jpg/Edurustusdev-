@@ -651,3 +651,45 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     CONTOH_KAYA,
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
 }
+
+export type UkuranIlustrasi = '' | 'kecil' | 'sedang' | 'besar';
+
+export interface DataIlustrasi { item: ItemIlustrasi[]; alur: boolean; gerak: string; ukuran: UkuranIlustrasi; teks: string; alt: string }
+
+export const MAKS_IKON_ILUSTRASI = 6;
+
+const NAMA_UKURAN: Record<number, UkuranIlustrasi> = { 56: 'kecil', 88: 'sedang', 120: 'besar' };
+
+export function uraiBarisIlustrasi(baris: string): DataIlustrasi | null {
+  const p = bacaBaris(baris);
+  if (!p || p.jenis !== 'ilustrasi') return null;
+  if (/\b(?:scene|subjek|elemen)\s*:/i.test(p.isi)) return null;
+  const u = urai(p.isi);
+  const { item, alur } = uraiAdegan(u.pos.join(', '));
+  return {
+    item: item.slice(0, MAKS_IKON_ILUSTRASI),
+    alur,
+    gerak: GERAK[kunciNama(u.lab.gerak || u.lab.motion || '')] || 'melayang',
+    ukuran: NAMA_UKURAN[UKURAN[kunciNama(u.lab.ukuran || '')] ?? 0] ?? '',
+    teks: u.lab.teks || u.lab.text || '',
+    alt: u.lab.alt || '',
+  };
+}
+
+const bersihIlustrasi = (t: string, ikon = false): string =>
+  String(t ?? '').replace(/[\r\n|]+/g, ' ').replace(/->|=>|[>→➜➡,+]/g, ' ').replace(ikon ? /:/g : /$^/, ' ').replace(/\s+/g, ' ').trim().slice(0, ikon ? 40 : 80);
+
+export function susunBarisIlustrasi(d: DataIlustrasi): string {
+  const item = d.item
+    .map((it) => ({ nama: bersihIlustrasi(it.nama, true), label: bersihIlustrasi(it.label) }))
+    .filter((it) => it.nama || it.label)
+    .slice(0, MAKS_IKON_ILUSTRASI)
+    .map((it) => (it.nama && it.label ? `${it.nama}:${it.label}` : it.nama || it.label));
+  const bagian = [item.join(d.alur ? ' > ' : ', ') || 'bintang:Ide utama', `gerak: ${GERAK[kunciNama(d.gerak)] || 'melayang'}`];
+  if (d.ukuran) bagian.push(`ukuran: ${d.ukuran}`);
+  const teks = String(d.teks ?? '').replace(/[\r\n|]+/g, ' ').trim().slice(0, 200);
+  if (teks) bagian.push(`teks: ${teks}`);
+  const alt = String(d.alt ?? '').replace(/[\r\n|]+/g, ' ').trim().slice(0, 200);
+  if (alt) bagian.push(`alt: ${alt}`);
+  return `[Ilustrasi] ${bagian.join(' | ')}`;
+}

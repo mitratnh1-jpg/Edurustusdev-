@@ -67,6 +67,10 @@
     return el;
   }
 
+  function put(el) {
+    el.append.apply(el, [].slice.call(arguments, 1).filter(function (c) { return c !== null && c !== undefined && c !== false; }));
+  }
+
   function btn(text, cls, fn, type) {
     return h('button', { class: 'button ' + cls, type: type || 'button', onclick: fn, text: text });
   }
@@ -300,7 +304,7 @@
         h('label', { class: 'check' }, [consent, h('span', { text: 'Saya memahami bahwa SADIRA PRO menyimpan nomor tiket, label opsional, dan waktu pembaruan untuk mengatur antrean, lalu menghapusnya sesuai kebijakan retensi.' })]),
         submit
       ]);
-      panel.append(
+      put(panel, 
         h('p', { class: 'eyebrow', text: s.school_name }),
         h('h2', { text: s.class_name + ' · ' + s.academic_year }),
         h('p', {}, [badge(s.status, SESSION_LABEL), ' ', h('span', { class: 'help inline', text: s.waiting + ' tiket menunggu · ' + s.session_date })]),
@@ -487,7 +491,7 @@
       }) : null,
       mode === 'login' ? h('p', { class: 'center auth-link' }, h('a', { href: '#', text: 'Lupa kata sandi?', onclick: function (e) { e.preventDefault(); loginView('recover', mode); } })) : null
     ]);
-    formBox.append(
+    put(formBox, 
       h('img', { class: 'auth-mark', src: '/logo-mark.svg', width: '44', height: '44', alt: '' }),
       h('h2', { class: 'auth-title', text: t.title }),
       h('p', { class: 'auth-sub', text: t.sub }),
@@ -509,7 +513,7 @@
     var panel = h('section', { class: 'panel' });
     var pass = h('input', { id: 'newPassword', type: 'password', autocomplete: 'new-password', minlength: '10', maxlength: '72' });
     var submit = btn('Simpan kata sandi baru', 'primary wide', null, 'submit');
-    panel.append(h('form', { novalidate: true, onsubmit: function (e) {
+    put(panel, h('form', { novalidate: true, onsubmit: function (e) {
       e.preventDefault();
       if (pass.value.length < 10) return flash(panel, 'Kata sandi minimal 10 karakter.', 'error');
       busy(submit, true);
@@ -528,7 +532,7 @@
     var contact = h('input', { id: 'regContact', maxlength: '40', inputmode: 'tel', placeholder: 'Opsional' });
     var info = h('input', { id: 'regNote', maxlength: '300', placeholder: 'Contoh: wali kelas VI A' });
     var submit = btn('Kirim pendaftaran', 'primary wide', null, 'submit');
-    panel.append(
+    put(panel, 
       p.account_status === 'rejected' ? note('Pendaftaran sebelumnya ditolak. Perbaiki data lalu kirim ulang bila diperlukan.', 'warn') : null,
       h('form', { novalidate: true, onsubmit: function (e) {
         e.preventDefault();
@@ -560,7 +564,7 @@
       var factor = (u.factors || []).filter(function (f) { return f.factor_type === 'totp' && f.status === 'verified'; })[0];
       if (factor) {
         factorId = factor.id;
-        panel.append(h('p', { text: 'Masukkan kode dari aplikasi autentikator untuk membuka panel admin.' }), h('form', { novalidate: true, onsubmit: verify }, [field('Kode 6 digit', codeInput), submit]));
+        put(panel, h('p', { text: 'Masukkan kode dari aplikasi autentikator untuk membuka panel admin.' }), h('form', { novalidate: true, onsubmit: verify }, [field('Kode 6 digit', codeInput), submit]));
         setStatus('');
         return;
       }
@@ -569,7 +573,7 @@
         return request('/auth/v1/factors', { method: 'POST', body: { factor_type: 'totp', friendly_name: 'SADIRA Admin ' + Date.now() } }).then(function (f) {
           factorId = f.id;
           var img = /^data:image\/svg\+xml/.test(f.totp.qr_code) ? h('img', { src: f.totp.qr_code, alt: 'Kode QR pendaftaran aplikasi autentikator', width: '200', height: '200' }) : null;
-          panel.append(
+          put(panel, 
             h('p', { text: 'Admin Pusat wajib memakai MFA. Pindai QR berikut dengan aplikasi autentikator, lalu masukkan kodenya.' }),
             h('div', { class: 'qr-panel' }, [img, h('p', { class: 'help mono', text: 'Kunci manual: ' + f.totp.secret })]),
             h('form', { novalidate: true, onsubmit: verify }, [field('Kode 6 digit', codeInput), submit])
@@ -619,7 +623,7 @@
   function orderItem(o, done) {
     var box = h('div', { class: 'item stack order' });
     var open = o.status === 'pending' || o.status === 'submitted';
-    box.append(
+    put(box, 
       h('div', { class: 'order-head' }, [
         h('strong', { text: o.reference + ' · ' + o.quantity + ' penggunaan' }),
         badge(o.status, ORDER_LABEL)
@@ -627,7 +631,7 @@
       h('p', { class: 'help', text: o.school_name + ' · dibuat ' + fmtTime(o.created_at) + (o.status === 'pending' ? ' · bayar sebelum ' + fmtTime(o.expires_at) : '') })
     );
     if (open) {
-      box.append(h('div', { class: 'pay-box' }, [
+      put(box, h('div', { class: 'pay-box' }, [
         payRow('Bank', BANK.name, null, box),
         payRow('Atas nama', BANK.holder, null, box),
         payRow('Nomor rekening', BANK.account, 'nomor rekening', box, true),
@@ -639,7 +643,7 @@
       var sender = h('input', { id: 'snd' + o.order_id, maxlength: '80', autocomplete: 'name', placeholder: 'Nama di rekening pengirim' });
       var when = h('input', { id: 'tgl' + o.order_id, type: 'date', value: new Date().toLocaleDateString('sv-SE') });
       var send = btn('Saya sudah transfer', 'primary', null, 'submit');
-      box.append(
+      put(box, 
         h('p', { class: 'help', text: 'Transfer dengan nominal persis seperti di atas agar pembayaran dapat dicocokkan otomatis dengan mutasi rekening.' }),
         h('form', { novalidate: true, onsubmit: function (e) {
           e.preventDefault();
@@ -654,11 +658,11 @@
         })])])
       );
     } else if (o.status === 'submitted') {
-      box.append(h('p', { class: 'help', text: 'Transfer dilaporkan atas nama ' + (o.sender_name || '-') + ' pada ' + (o.transfer_date || '-') + '. Kuota bertambah setelah admin mencocokkan mutasi.' }));
+      put(box, h('p', { class: 'help', text: 'Transfer dilaporkan atas nama ' + (o.sender_name || '-') + ' pada ' + (o.transfer_date || '-') + '. Kuota bertambah setelah admin mencocokkan mutasi.' }));
     } else if (o.status === 'rejected' && o.review_note) {
-      box.append(note('Alasan: ' + o.review_note, 'warn'));
+      put(box, note('Alasan: ' + o.review_note, 'warn'));
     } else if (o.status === 'paid') {
-      box.append(h('p', { class: 'help', text: rupiah(o.total_amount) + ' diterima ' + fmtTime(o.verified_at) + '.' }));
+      put(box, h('p', { class: 'help', text: rupiah(o.total_amount) + ' diterima ' + fmtTime(o.verified_at) + '.' }));
     }
     return box;
   }
@@ -666,12 +670,12 @@
   function billingPanel(b, done) {
     var panel = h('section', { class: 'panel', id: 'billing' });
     var price = b.unit_price || 50000;
-    panel.append(
+    put(panel, 
       h('h2', { text: 'Kuota dan pembayaran' }),
       h('p', { class: 'help', text: 'Harga ' + rupiah(price) + ' per penggunaan. Satu penggunaan = satu sesi antrean pengambilan rapor untuk satu kelas. Kuota berkurang saat sesi dibuat, bukan saat tiket diambil.' })
     );
     if (b.schools.length) {
-      panel.append(h('div', { class: 'facts' + (b.schools.length === 1 ? ' one' : b.schools.length === 2 ? ' two' : '') }, b.schools.map(function (s) {
+      put(panel, h('div', { class: 'facts' + (b.schools.length === 1 ? ' one' : b.schools.length === 2 ? ' two' : '') }, b.schools.map(function (s) {
         return h('div', {}, [h('b', { text: String(s.balance) }), h('span', { text: 'Sisa kuota · ' + s.name })]);
       })));
     }
@@ -695,12 +699,12 @@
           .then(function (o) { dropKey('pay'); done('Tagihan ' + o.reference + ' dibuat. Transfer ' + rupiah(o.total_amount) + ' sesuai petunjuk.'); })
           .catch(function (err) { flash(panel, err.message, 'error'); busy(buy, false); });
       } }, [b.schools.length > 1 ? field('Sekolah', schoolSel) : null, field('Jumlah penggunaan', qty), total, buy])]);
-      panel.append(buyForm);
+      put(panel, buyForm);
     }
     var orders = b.orders || [];
     if (orders.length) {
-      panel.append(h('h3', { text: 'Tagihan' }));
-      orders.forEach(function (o) { panel.append(orderItem(o, done)); });
+      put(panel, h('h3', { text: 'Tagihan' }));
+      orders.forEach(function (o) { put(panel, orderItem(o, done)); });
     }
     return panel;
   }
@@ -717,7 +721,7 @@
       var hours = h('input', { id: 'sessHours', type: 'number', min: '1', max: '24', value: '8', inputmode: 'numeric' });
       var max = h('input', { id: 'sessMax', type: 'number', min: '1', max: '2000', value: '300', inputmode: 'numeric' });
       var submit = btn('Buat sesi dan QR', 'primary wide', null, 'submit');
-      panel.append(h('h2', { text: 'Buat sesi antrean' }));
+      put(panel, h('h2', { text: 'Buat sesi antrean' }));
       var quota = h('p', { class: 'help', 'aria-live': 'polite' });
       function showQuota() {
         var opt = classSel.options[classSel.selectedIndex];
@@ -726,11 +730,11 @@
         quota.className = n > 0 ? 'help' : 'help warn-text';
       }
       classSel.addEventListener('change', showQuota);
-      if (message) panel.append(note(message, 'ok'));
-      if (!d.classes.length) panel.append(note('Belum ada kelas yang ditugaskan. Hubungi Admin Pusat.', 'warn'));
+      if (message) put(panel, note(message, 'ok'));
+      if (!d.classes.length) put(panel, note('Belum ada kelas yang ditugaskan. Hubungi Admin Pusat.', 'warn'));
       else {
         showQuota();
-        panel.append(h('form', { novalidate: true, onsubmit: function (e) {
+        put(panel, h('form', { novalidate: true, onsubmit: function (e) {
           e.preventDefault();
           busy(submit, true);
           rpc('teacher_session_create', { p_class_id: classSel.value, p_session_date: date.value, p_hours: Number(hours.value), p_max_tickets: Number(max.value), p_idempotency_key: formKey('session') })
@@ -739,9 +743,9 @@
         } }, [field('Kelas', classSel), h('div', { class: 'grid-3' }, [field('Tanggal', date), field('Berlaku (jam)', hours), field('Kuota tiket', max)]), quota, submit]));
       }
       var list = h('section', { class: 'panel' }, [h('div', { class: 'head' }, [h('h2', { text: 'Sesi 30 hari terakhir' }), btn('Muat ulang', 'secondary', function () { teacherView(); })])]);
-      if (!d.sessions.length) list.append(h('p', { class: 'help', text: 'Belum ada sesi.' }));
+      if (!d.sessions.length) put(list, h('p', { class: 'help', text: 'Belum ada sesi.' }));
       d.sessions.forEach(function (s) {
-        list.append(h('div', { class: 'item' }, [
+        put(list, h('div', { class: 'item' }, [
           h('div', {}, [h('strong', { text: s.class_name + ' · ' + s.session_date }), h('p', { class: 'help' }, [badge(s.status, SESSION_LABEL), ' ' + s.issued + ' terbit · ' + s.waiting + ' menunggu'])]),
           btn('Kelola', 'secondary', function () { sessionDetail(s.session_id); })
         ]));
@@ -763,7 +767,7 @@
         rpc(fn, args).then(function () { sessionDetail(id, !qrBox.hidden, okText); }).catch(function (err) { flash(panel, err.message, 'error'); });
       }
       var live = s.status === 'open' || s.status === 'paused';
-      panel.append(
+      put(panel, 
         btn('← Panel guru', 'secondary', function () { teacherView(); }),
         h('h2', { text: s.class_name + ' · ' + s.session_date }),
         h('p', {}, [badge(s.status, SESSION_LABEL), h('span', { class: 'help inline', text: ' ' + s.school_name + ' · sampai ' + fmtTime(s.expires_at) + ' · kuota ' + s.max_tickets })]),
@@ -788,9 +792,9 @@
       );
       if (showQr && link) drawQr(canvas, link).catch(function (err) { flash(panel, err.message, 'error'); });
       var list = h('section', { class: 'panel' }, [h('div', { class: 'head' }, [h('h2', { text: 'Antrean berjalan' }), btn('Muat ulang', 'secondary', function () { sessionDetail(id, !qrBox.hidden); })])]);
-      if (!s.tickets.length) list.append(h('p', { class: 'help', text: 'Belum ada tiket.' }));
+      if (!s.tickets.length) put(list, h('p', { class: 'help', text: 'Belum ada tiket.' }));
       s.tickets.forEach(function (t) {
-        list.append(h('div', { class: 'item' }, [
+        put(list, h('div', { class: 'item' }, [
           h('div', {}, [h('strong', { text: 'Nomor ' + t.queue_number + (t.label ? ' · ' + t.label : '') }), h('p', { class: 'help' }, [badge(t.status, TICKET_LABEL), ' ' + fmtTime(t.updated_at)])]),
           h('div', { class: 'item-actions' }, (ACTIONS[t.status] || []).map(function (a) {
             return btn(a[1], a[2] + ' small', function () {
@@ -800,7 +804,7 @@
           }))
         ]));
       });
-      if (message) panel.append(note(message, 'ok'));
+      if (message) put(panel, note(message, 'ok'));
       render('Kelola sesi', [panel, list]);
     }).catch(function (e) { render('Kelola sesi', [note(e.message, 'error'), btn('← Panel guru', 'secondary', function () { teacherView(); })]); });
   }
@@ -819,7 +823,7 @@
         }));
       }
       var reg = h('section', { class: 'panel' }, [h('h2', { text: 'Pendaftaran menunggu verifikasi' })]);
-      if (!d.registrations.length) reg.append(h('p', { class: 'help', text: 'Tidak ada pendaftaran baru.' }));
+      if (!d.registrations.length) put(reg, h('p', { class: 'help', text: 'Tidak ada pendaftaran baru.' }));
       d.registrations.forEach(function (r, i) {
         var box = h('div', { class: 'item stack' });
         var sel = h('select', { id: 'regSchool' + i }, [h('option', { value: '', text: 'Pilih sekolah' })].concat(d.schools.filter(function (s) { return s.status === 'active'; }).map(function (s) { return h('option', { value: s.school_id, text: s.name + ' (' + s.school_code + ')' }); })));
@@ -827,7 +831,7 @@
         var memo = h('input', { id: 'regMemo' + i, maxlength: '300', placeholder: 'Catatan internal (opsional)' });
         sel.addEventListener('change', function () { checks.replaceChildren(classChecks(sel.value, [], 'reg' + i)); });
         var q = r.requested || {};
-        box.append(
+        put(box, 
           h('strong', { text: r.display_name + ' · ' + (r.email || '-') }),
           h('p', { class: 'help', text: 'Sekolah: ' + (q.school_name || '-') + ' · Kode: ' + (q.school_code || '-') + ' · Kontak: ' + (q.contact || '-') + ' · ' + (q.note || '') }),
           field('Sekolah yang dicocokkan', sel), checks, field('Catatan', memo),
@@ -841,7 +845,7 @@
             })
           ])
         );
-        reg.append(box);
+        put(reg, box);
       });
 
       var schoolName = h('input', { id: 'newSchoolName', maxlength: '120' });
@@ -849,10 +853,10 @@
       var schools = h('details', { class: 'panel' }, [h('summary', { text: 'Sekolah (' + d.schools.length + ')' })]);
       d.schools.forEach(function (s) {
         var row = h('div', { class: 'item' }, [h('div', {}, [h('strong', { text: s.name }), h('p', { class: 'help', text: s.school_code + ' · ' + (s.status === 'active' ? 'Aktif' : 'Nonaktif') })])]);
-        row.append(btn(s.status === 'active' ? 'Nonaktifkan' : 'Aktifkan', 'secondary small', function () { act('admin_school_save', { p_school_id: s.school_id, p_name: s.name, p_school_code: s.school_code, p_status: s.status === 'active' ? 'inactive' : 'active' }, schools, 'Sekolah diperbarui.'); }));
-        schools.append(row);
+        put(row, btn(s.status === 'active' ? 'Nonaktifkan' : 'Aktifkan', 'secondary small', function () { act('admin_school_save', { p_school_id: s.school_id, p_name: s.name, p_school_code: s.school_code, p_status: s.status === 'active' ? 'inactive' : 'active' }, schools, 'Sekolah diperbarui.'); }));
+        put(schools, row);
       });
-      schools.append(h('form', { novalidate: true, class: 'subform', onsubmit: function (e) { e.preventDefault(); act('admin_school_save', { p_school_id: null, p_name: schoolName.value, p_school_code: schoolCode.value.toUpperCase(), p_status: 'active' }, schools, 'Sekolah ditambahkan.'); } },
+      put(schools, h('form', { novalidate: true, class: 'subform', onsubmit: function (e) { e.preventDefault(); act('admin_school_save', { p_school_id: null, p_name: schoolName.value, p_school_code: schoolCode.value.toUpperCase(), p_status: 'active' }, schools, 'Sekolah ditambahkan.'); } },
         [h('h3', { text: 'Tambah sekolah' }), field('Nama sekolah', schoolName), field('Kode sekolah', schoolCode), btn('Simpan sekolah', 'primary', null, 'submit')]));
 
       var cSchool = h('select', { id: 'newClassSchool' }, d.schools.map(function (s) { return h('option', { value: s.school_id, text: s.name }); }));
@@ -862,10 +866,10 @@
       d.classes.forEach(function (c) {
         var s = schoolsById[c.school_id] || {};
         var row = h('div', { class: 'item' }, [h('div', {}, [h('strong', { text: c.class_name + ' · ' + c.academic_year }), h('p', { class: 'help', text: (s.name || '-') + ' · ' + (c.status === 'active' ? 'Aktif' : 'Diarsipkan') })])]);
-        row.append(btn(c.status === 'active' ? 'Arsipkan' : 'Aktifkan', 'secondary small', function () { act('admin_class_save', { p_class_id: c.class_id, p_school_id: c.school_id, p_class_name: c.class_name, p_academic_year: c.academic_year, p_status: c.status === 'active' ? 'archived' : 'active' }, classes, 'Kelas diperbarui.'); }));
-        classes.append(row);
+        put(row, btn(c.status === 'active' ? 'Arsipkan' : 'Aktifkan', 'secondary small', function () { act('admin_class_save', { p_class_id: c.class_id, p_school_id: c.school_id, p_class_name: c.class_name, p_academic_year: c.academic_year, p_status: c.status === 'active' ? 'archived' : 'active' }, classes, 'Kelas diperbarui.'); }));
+        put(classes, row);
       });
-      if (d.schools.length) classes.append(h('form', { novalidate: true, class: 'subform', onsubmit: function (e) { e.preventDefault(); act('admin_class_save', { p_class_id: null, p_school_id: cSchool.value, p_class_name: cName.value, p_academic_year: cYear.value, p_status: 'active' }, classes, 'Kelas ditambahkan.'); } },
+      if (d.schools.length) put(classes, h('form', { novalidate: true, class: 'subform', onsubmit: function (e) { e.preventDefault(); act('admin_class_save', { p_class_id: null, p_school_id: cSchool.value, p_class_name: cName.value, p_academic_year: cYear.value, p_status: 'active' }, classes, 'Kelas ditambahkan.'); } },
         [h('h3', { text: 'Tambah kelas' }), field('Sekolah', cSchool), field('Nama kelas', cName), field('Tahun ajaran', cYear), btn('Simpan kelas', 'primary', null, 'submit')]));
 
       var teachers = h('details', { class: 'panel' }, [h('summary', { text: 'Guru terverifikasi (' + d.teachers.length + ')' })]);
@@ -882,13 +886,13 @@
           });
         }
         sel.addEventListener('change', drawChecks);
-        if (d.schools.length) { box.append(field('Sekolah', sel), checks); drawChecks(); }
-        box.append(h('div', { class: 'actions' }, [
+        if (d.schools.length) { put(box, field('Sekolah', sel), checks); drawChecks(); }
+        put(box, h('div', { class: 'actions' }, [
           t.account_status === 'active'
             ? btn('Tangguhkan akun', 'danger', function () { if (confirm('Tangguhkan akun ' + t.display_name + '?')) act('admin_set_account_status', { p_user_id: t.user_id, p_status: 'suspended' }, box, 'Akun ditangguhkan.'); })
             : btn('Aktifkan akun', 'secondary', function () { act('admin_set_account_status', { p_user_id: t.user_id, p_status: 'active' }, box, 'Akun diaktifkan.'); })
         ]));
-        teachers.append(box);
+        put(teachers, box);
       });
 
       var days = h('input', { id: 'retDays', type: 'number', min: '7', max: '3650', value: '90', inputmode: 'numeric' });

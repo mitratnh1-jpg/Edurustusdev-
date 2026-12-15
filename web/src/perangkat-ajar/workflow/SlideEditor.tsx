@@ -16,6 +16,7 @@ import { KARTU_BIRU } from './slideKartu';
 import { SlideHalamanPratinjau, SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
 import { PenyisipKaya } from './SlideKayaTools';
+import { EditorIlustrasiKaya } from './EditorIlustrasiKaya';
 import { SlideRevisiPanel } from './SlideRevisiPanel';
 import { FloatingSheet } from './FloatingSheet';
 import { NAMA_PRESET, PRESET_DECK } from '../materi/utils/slideStyles';
@@ -415,6 +416,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               onChange={(e) => set(i, { isi: e.target.value })}
               aria-label={`Isi slide ${i + 2}`}
             />}
+            {s.rich === undefined && !s.content?.length && s.kind !== 'soal' && <EditorIlustrasiKaya isi={s.isi} nomor={i + 2} onUbah={(isi) => set(i, { isi })} />}
 
             {/* Warna kartu */}
             <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Warna kartu slide ${i + 2}`}>
@@ -513,6 +515,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               <span className="text-xs font-semibold">Isi slide</span>
               <textarea className={`${inputKelas} w-full min-h-56`} style={{ fontSize: 16 }} value={slides[editingIndex].isi} onChange={(e) => set(editingIndex, { isi: e.target.value })} aria-label={`Isi slide ${editingIndex + 2}`} />
             </label>}
+            {slides[editingIndex].rich === undefined && !slides[editingIndex].content?.length && slides[editingIndex].kind !== 'soal' && <EditorIlustrasiKaya isi={slides[editingIndex].isi} nomor={editingIndex + 2} onUbah={(isi) => set(editingIndex, { isi })} />}
           </div>
           {bangunHtmlSlide && (
             <div className="order-first lg:order-none lg:sticky lg:top-0 min-w-0">
