@@ -140,8 +140,15 @@ Rotasi: bila secret key terpapar, buat kunci baru di Supabase, perbarui `SADIRA_
    2. Supabase → Authentication → Attack Protection → **Enable Captcha protection** → provider **Turnstile**, tempel **secret key** di sana. Secret key hanya disimpan di Supabase, tidak pernah di repo.
    3. Isi `turnstileSiteKey` di `pro/config.js` dengan **site key** (publik). Urutan aman: isi site key dan deploy dulu, baru aktifkan captcha di Supabase. Bila captcha Supabase aktif sementara site key kosong, login dan pendaftaran akan ditolak.
    4. `pro/app.js` memuat `https://challenges.cloudflare.com/turnstile/v0/api.js` hanya pada layar masuk/daftar/pemulihan, menonaktifkan tombol sampai token diperoleh, mengirim token sebagai `gotrue_meta_security.captcha_token` ke `/auth/v1/token`, `/auth/v1/signup`, dan `/auth/v1/recover`, lalu me-reset widget setelah setiap percobaan karena token hanya sekali pakai. Verifikasi token dilakukan Supabase Auth di server. CSP aset statis mengizinkan `challenges.cloudflare.com` pada `script-src`, `frame-src`, dan `connect-src`.
-8. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
-9. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
+8. Login Google (opsional; tombol "Lanjutkan dengan Google" muncul di layar masuk dan daftar):
+   1. Google Cloud Console → APIs & Services → OAuth consent screen: isi nama aplikasi, email dukungan, domain `rutusdev.com`, lalu publikasikan.
+   2. Credentials → Create credentials → OAuth client ID → tipe **Web application**. Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`. Catat Client ID dan Client secret.
+   3. Supabase → Authentication → Sign In / Providers → **Google** → aktifkan, tempel Client ID dan Client secret. Secret hanya disimpan di Supabase, tidak pernah di repo.
+   4. Pastikan `https://edu.rutusdev.com/tools/sadira/pro/` ada di Redirect URLs (langkah 3).
+   5. Alur: `pro/app.js` mengarahkan ke `/auth/v1/authorize?provider=google&redirect_to=<HOME>`. Supabase kembali dengan token di fragmen `#access_token=…`, yang sudah dibaca `route()`. Galat OAuth (`?error_description=` atau `#error_description=`) ditampilkan di layar "Tautan tidak berlaku". Akun Google baru masuk sebagai guru `pending` tanpa nama, lalu mengisi nama di formulir pendaftaran sekolah dan tetap menunggu verifikasi admin. Captcha Turnstile tidak berlaku untuk alur OAuth; perlindungannya dari Google.
+   6. Bila provider Google belum aktif, tombol mengarah ke halaman galat Supabase "provider is not enabled". Aktifkan provider sebelum deploy.
+9. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
+10. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
 
 Rollback skema (hanya di proyek uji atau bila belum ada data nyata): `drop schema sadira cascade;` lalu hapus fungsi `public.public_*`, `public.teacher_*`, `public.admin_*`, `public.my_profile`, `public.register_teacher`, `public.close_session`, dan trigger `sadira_on_auth_user_created` pada `auth.users`.
 

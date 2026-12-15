@@ -480,6 +480,11 @@
       tsBox,
       submit,
       gate,
+      mode !== 'recover' ? h('p', { class: 'help center', text: 'atau' }) : null,
+      mode !== 'recover' ? btn('Lanjutkan dengan Google', 'secondary wide', function () {
+        if (mode === 'signup' && !agree.checked) return flash(formBox, 'Setujui ketentuan penggunaan untuk mendaftar.', 'error');
+        location.assign(BASE + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(HOME));
+      }) : null,
       mode === 'login' ? h('p', { class: 'center auth-link' }, h('a', { href: '#', text: 'Lupa kata sandi?', onclick: function (e) { e.preventDefault(); loginView('recover', mode); } })) : null
     ]);
     formBox.append(
@@ -900,6 +905,8 @@
 
   function route() {
     var p = hashParams();
+    var q = new URLSearchParams(location.search);
+    if (!p.error_description && q.get('error_description')) p.error_description = q.get('error_description');
     if (p.access_token) {
       saveAuth({ access_token: p.access_token, refresh_token: p.refresh_token, expires_in: p.expires_in, expires_at: p.expires_at });
       history.replaceState(null, '', location.pathname);

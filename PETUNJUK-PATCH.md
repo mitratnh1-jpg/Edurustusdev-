@@ -8,6 +8,8 @@
 4. **Tautan markdown `//host`.** `shared/md.ts` hanya mengenali `http(s)://…` atau path internal yang diawali satu `/`. `//host` dan `/\host` tidak lagi menjadi tautan.
 5. **ADMIN_EMAILS** dihapus dari `wrangler.jsonc`. `check:release` menolak build jika variabel ini muncul lagi di repo.
 
+6. **Login Google di SADIRA PRO.** Layar masuk dan daftar kini punya tombol "Lanjutkan dengan Google". Di mode daftar, kotak persetujuan ketentuan tetap wajib dicentang. Galat OAuth dari query atau fragmen ditampilkan di layar "Tautan tidak berlaku". Akun Google baru tetap berstatus `pending` dan harus diverifikasi admin. Langkah mengaktifkan provider Google di database cloud ada di `docs/SADIRA.md` (langkah 8).
+
 ## Langkah wajib di dashboard Cloudflare (sebelum atau segera setelah merge)
 
 Workers & Pages → worker ini → Settings → Variables and Secrets:
