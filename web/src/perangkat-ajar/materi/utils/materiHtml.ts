@@ -285,7 +285,8 @@ export function samakanSlideTersimpan(unit: WorkflowUnit, bagian: Bagian[]): voi
       try { semua = JSON.parse(localStorage.getItem('rt_slides_v1') || '{}') || {}; const migrated = saveStored('slides', semua); if (migrated.ok) localStorage.removeItem('rt_slides_v1'); }
       catch { semua = {}; }
     }
-    const lama = slideTersimpanValid(semua[unit.key]);
+    const tersimpan: Record<string, Slide[]> = semua ?? {};
+    const lama = slideTersimpanValid(tersimpan[unit.key]);
     if (!lama) return;
     const baru = buildSlides(unit);
     let hasil = [...lama];
@@ -304,8 +305,8 @@ export function samakanSlideTersimpan(unit: WorkflowUnit, bagian: Bagian[]): voi
       }
       hasil.splice(sisip, 0, ...pengganti);
     }
-    semua[unit.key] = hasil;
-    saveStored('slides', semua);
+    tersimpan[unit.key] = hasil;
+    saveStored('slides', tersimpan);
   } catch {
     /* penyimpanan diblokir: slide otomatis tetap memakai data RPP */
   }
