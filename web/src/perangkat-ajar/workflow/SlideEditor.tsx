@@ -47,6 +47,8 @@ interface SlideEditorProps {
   /** Panel "Buat slide dengan AI" langsung terbuka dan kolom konteksnya terisi (Learning Media Studio). */
   bukaAI?: boolean;
   permintaanAwal?: string;
+  mandiri?: boolean;
+  labelReset?: string;
 }
 
 const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
@@ -77,7 +79,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, mandiri, labelReset }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const [terbuka, setTerbuka] = React.useState<string | null>(null);
   const alihKartu = (id: string) => setTerbuka((t) => (t === id ? null : id));
@@ -139,7 +141,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           {kunciUnit && <button type="button" className={panel === 'riwayat' ? navAktif : navMati} aria-pressed={panel === 'riwayat'} onClick={() => bukaPanel('riwayat')}><History className="w-4 h-4" aria-hidden />Riwayat</button>}
           {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />Ekspor</button>}
           {navGaris}
-          <button type="button" className={navMati} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />Otomatis</button>
+          <button type="button" className={navMati} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />{labelReset || 'Otomatis'}</button>
         </GulirPanah>
       </nav>
       <div role="toolbar" aria-label="Tambah slide" className="rounded-xl bg-[#0369A1]/15 border border-[#38BDF8]/60 p-1.5 flex items-center gap-2">
@@ -168,7 +170,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       {/* Gaya tampilan: berlaku untuk semua unit */}
       {panel === 'gaya' && (
       <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
-        <h3 className="font-semibold text-sm text-neutral-900">Gaya tampilan (semua unit)</h3>
+        <h3 className="font-semibold text-sm text-neutral-900">Gaya tampilan</h3>
         <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {GAYA.map((g) => {
             const aktif = opsi.gaya === g.kode;
@@ -273,7 +275,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
               onChange={(e) => onOpsi({ ...opsi, logo: e.target.value })}
             />
             {logo.peringatan && <span className="block text-[11px] font-bold text-red-700">{logo.peringatan}</span>}
-            <span className="block text-[11px] text-neutral-600">Atau isi di Identitas sekolah agar ikut tampil di RPP.</span>
+            <span className="block text-[11px] text-neutral-600">{mandiri ? 'Tautan gambar atau Google Drive yang dibagikan ke siapa saja. Logo tampil di slide sampul.' : 'Atau isi di Identitas sekolah agar ikut tampil di RPP.'}</span>
           </label>
         )}
       </section>
@@ -318,8 +320,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">1</span>
             <IkonPratinjau nilai={sampulAktif.ikon === undefined ? '\u{1F393}' : sampulAktif.ikon} ukuran={24} />
             <div className="flex-1 min-w-[9rem]">
-              <p className="text-sm font-semibold text-neutral-900 break-words">Sampul: {sampulAktif.judul?.trim() || ringkasJudul(judulUnit || '') || 'Judul unit'}</p>
-              <p className="text-[11px] text-neutral-700">{Object.keys(sampulAktif).length ? 'Sudah disesuaikan' : 'Otomatis dari data unit'}</p>
+              <p className="text-sm font-semibold text-neutral-900 break-words">Sampul: {sampulAktif.judul?.trim() || ringkasJudul(judulUnit || '') || (mandiri ? 'Judul media' : 'Judul unit')}</p>
+              <p className="text-[11px] text-neutral-700">{Object.keys(sampulAktif).length ? 'Sudah disesuaikan' : 'Otomatis dari judul'}</p>
             </div>
             <button type="button" className="rt-btn rt-btn-sm shrink-0 ml-auto" aria-expanded={terbuka === 'sampul'} aria-controls="kartu-sampul" onClick={() => alihKartu('sampul')}>
               {terbuka === 'sampul' ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}

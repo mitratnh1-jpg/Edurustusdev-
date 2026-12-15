@@ -27,7 +27,7 @@ export const SlideRevisiPanel: React.FC<Props> = ({ kunciUnit, slides, onPulihka
         <div className="space-y-2">
           <button type="button" className="rt-btn rt-btn-sm" onClick={() => simpan('Titik revisi manual')}>Simpan titik revisi sekarang</button>
           {pesan && <p className="text-xs" role="status">{pesan}</p>}
-          {daftar.length === 0 ? <p className="text-xs text-neutral-600">Belum ada titik revisi untuk unit ini.</p> : (
+          {daftar.length === 0 ? <p className="text-xs text-neutral-600">Belum ada titik revisi.</p> : (
             <ul className="space-y-1">
               {[...daftar].reverse().map((r) => (
                 <li key={r.id} className="flex items-center gap-2 text-xs border border-stone-300 rounded-lg p-2 bg-white">

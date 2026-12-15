@@ -53,7 +53,7 @@ export default function App() {
       <main><div className={'wrap' + (pending ? ' is-pending' : '')} aria-busy={pending}><Suspense fallback={<SkelPage />}>
         {tab === 'dashboard' ? <Dashboard meta={meta} go={go} /> : tab === 'media' ? <Media /> : tab === 'settings' && me.role === 'admin' ? <Settings meta={meta} /> : tab === 'analytics' ? <Analytics /> : tab === 'activity' && me.role === 'admin' ? <Activity />
           : tab === 'prompt_studio' ? <PromptStudio meta={meta} onOpen={(e, fill) => { setPrefill(fill); go(e); }} />
-          : ent ? <Crud key={ent.key} ent={ent} meta={meta} me={me} prefill={prefill} clearPrefill={() => setPrefill(null)} /> : <p className="empty">Halaman tidak tersedia untuk peran Anda.</p>}
+          : ent ? <Crud key={ent.key} ent={ent} meta={meta} me={me} prefill={prefill} clearPrefill={() => setPrefill(null)} onSwitch={(k, fill) => { setPrefill(fill); go(k); }} /> : <p className="empty">Halaman tidak tersedia untuk peran Anda.</p>}
       </Suspense></div></main>
     </div>
   </div>);

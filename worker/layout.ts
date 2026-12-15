@@ -7,6 +7,7 @@ export type Crumb = { name: string; path: string };
 export type Page = {
   title: string; desc: string; path: string; body: string; ld?: object[]; image?: string | null; ogType?: string;
   noindex?: boolean; scripts?: string[]; imageAlt?: string; published?: string; modified?: string; active?: 'home' | 'apps' | 'learn' | 'articles' | 'about'; prev?: string; next?: string; status?: number;
+  video?: boolean;
   adsJs?: boolean; adsGated?: boolean; // halaman memuat slot iklan berskrip (butuh ads.js + CSP iklan) / ada slot yang menunggu persetujuan
 };
 export const SITE = 'Rutusdev Edu';

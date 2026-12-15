@@ -16,7 +16,8 @@
     "test:quiz": "node tests/quiz-studio.mjs",
     "test:worksheet": "node tests/worksheet-studio.mjs",
     "test:lesson": "node tests/lesson-planner.mjs",
-    "test:media": "node tests/learning-media-studio.mjs"
+    "test:media": "node tests/learning-media-studio.mjs",
+    "test:gaya": "node tests/gaya-tulis.mjs"
   },
   "dependencies": {
     "docx": "^9.5.0",

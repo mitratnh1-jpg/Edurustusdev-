@@ -1,20 +1,19 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SlideEditor } from '../perangkat-ajar/workflow/SlideEditor';
-import { buildMateriHtml, DECK_AWAL, type DeckOpsi, type Slide } from '../perangkat-ajar/materi/utils/materiHtml';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { buildMateriHtml, DECK_AWAL, type DeckOpsi, type IdentitasMateri, type UnitMateri } from '../perangkat-ajar/materi/utils/materiHtml';
 import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kirimHasil';
-import { KirimNilaiPanel } from '../perangkat-ajar/workflow/KirimNilaiPanel';
 import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
-import { DEFAULT_SCHOOL_IDENTITY } from '../perangkat-ajar/rpp/utils/sampleData';
-import type { WorkflowUnit } from '../perangkat-ajar/workflow/types';
 import { hapusDataStudio, kosong, KIRIM_DATA_KOSONG, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
 
-/** Unit tiruan agar pembuat HTML slide Lesson Planner dapat dipakai tanpa data ATP/RPP. */
-const unitDari = (judul: string): WorkflowUnit => ({
-  nomor: 1, index: 0, key: KUNCI_REVISI_LMS, judul: judul || 'Media pembelajaran', elemen: '', jp: '', atpItems: [],
-  modul: { rppFormat: {} },
-} as unknown as WorkflowUnit);
+const SlideEditor = lazy(() => import('../perangkat-ajar/workflow/SlideEditor').then((m) => ({ default: m.SlideEditor })));
+const KirimNilaiPanel = lazy(() => import('../perangkat-ajar/workflow/KirimNilaiPanel').then((m) => ({ default: m.KirimNilaiPanel })));
+
+const Rangka: React.FC<{ tinggi: string }> = ({ tinggi }) => (
+  <div role="status" aria-busy="true" aria-label="Memuat" className={`rounded-lg bg-neutral-200/80 animate-pulse ${tinggi}`}><span className="sr-only">Memuat…</span></div>
+);
+
+const unitDari = (judul: string): UnitMateri => ({ key: KUNCI_REVISI_LMS, judul: judul || 'Media pembelajaran' });
 
 const namaBerkas = (judul: string): string => (judul || 'media').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'media';
 
@@ -43,7 +42,7 @@ export default function App() {
   useEffect(() => { if (!info) return; const t = window.setTimeout(() => setInfo(''), 6000); return () => window.clearTimeout(t); }, [info]);
 
   const unit = useMemo(() => unitDari(data?.judul ?? ''), [data?.judul]);
-  const identitas = useMemo(() => ({ ...DEFAULT_SCHOOL_IDENTITY, mataPelajaran: data?.mapel ?? '', kelas: data?.kelas ?? '', fase: '', jenjang: undefined }), [data?.mapel, data?.kelas]);
+  const identitas = useMemo<IdentitasMateri>(() => ({ schoolName: '', mataPelajaran: data?.mapel ?? '', kelas: data?.kelas ?? '', fase: '' }), [data?.mapel, data?.kelas]);
   const kirim = useMemo(() => kirimDariQuiz(data?.kirim as Partial<QuizSettings> | undefined, ''), [data?.kirim]);
   const html = useMemo(() => (data ? buildMateriHtml(unit, identitas, data.slides, kirim, data.opsi, {}) : ''), [data, unit, identitas, kirim]);
 
@@ -58,6 +57,10 @@ export default function App() {
     if (!window.confirm('Mulai media baru? Slide yang sekarang akan dihapus dari peramban ini. Unduh HTML-nya lebih dulu bila masih diperlukan.')) return;
     hapusDataStudio(); setData(null); setJudul(''); setMapel(''); setKelas('');
   };
+  const kosongkan = () => {
+    if (!window.confirm('Kosongkan semua slide dan mulai dari satu slide kosong? Riwayat revisi tetap tersimpan di tab Riwayat.')) return;
+    ubah({ slides: [kosong()] });
+  };
   const skripGas = () => buildMateriAppsScript([{ nomor: 1, judul: data?.judul || 'Media pembelajaran', html }]);
   const salin = async (teks: string, ok: string) => {
     try { await navigator.clipboard.writeText(teks); setInfo(ok); } catch { setInfo('Gagal menyalin otomatis. Izinkan akses papan klip lalu coba lagi, atau gunakan Unduh HTML.'); }
@@ -71,17 +74,18 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <header className="border-b-2 border-stone-900 bg-white">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
           <img src="/logo-mark.svg" alt="" width={36} height={36} />
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold leading-tight">Learning Media Studio</h1>
             <p className="text-[11px] text-neutral-600">Buat slide materi interaktif. Gratis, tanpa akun, data tersimpan di peramban ini.</p>
           </div>
+          <a className="rt-btn rt-btn-sm" href="/apps/learning-media-studio/">Tutorial</a>
           <a className="rt-btn rt-btn-sm" href="/apps/">Semua aplikasi</a>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+      <main className="max-w-5xl mx-auto px-4 py-4 space-y-4">
         {(info || gagalSimpan) && (
           <div role="status" className="rt-card p-2 text-xs font-semibold">
             {info}{gagalSimpan && ' Penyimpanan otomatis di peramban gagal (penuh atau diblokir). Unduh HTML agar pekerjaan tidak hilang.'}
@@ -132,7 +136,7 @@ export default function App() {
                   <p>Isi jalur yang Anda mau. Setelah diisi, HTML yang Anda unduh atau salin ke Blogger sudah memuatnya, tanpa edit manual. Slide Kirim Hasil muncul otomatis di bagian akhir.</p>
                   <label className="block space-y-1"><span className="font-semibold">Nama guru penerima (tampil di tombol kirim)</span>
                     <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={data.kirim.namaGuru} onChange={(e) => ubahKirim({ namaGuru: e.target.value })} placeholder="Contoh: Bu Rina" /></label>
-                  <KirimNilaiPanel q={data.kirim as unknown as QuizSettings} onChange={(patch) => ubahKirim(patch as Partial<DataKirim>)} />
+                  <Suspense fallback={<Rangka tinggi="h-32" />}><KirimNilaiPanel q={data.kirim as unknown as QuizSettings} onChange={(patch) => ubahKirim(patch as Partial<DataKirim>)} /></Suspense>
                   <div className="space-y-2 border-t border-stone-300 pt-2">
                     <h3 className="font-semibold text-sm text-neutral-900">Otomatis ke Google Spreadsheet (Apps Script)</h3>
                     <ol className="list-decimal pl-5 space-y-1">
@@ -169,10 +173,14 @@ export default function App() {
                 </div>
               </details>
             </div>
+            <Suspense fallback={<Rangka tinggi="h-96" />}>
             <SlideEditor
               slides={data.slides}
               onChange={(next) => ubah({ slides: next })}
-              onReset={() => ubah({ slides: [kosong()] })}
+              onReset={kosongkan}
+              labelReset="Kosongkan"
+              mandiri
+              judulUnit={data.judul}
               opsi={data.opsi}
               onOpsi={(next: DeckOpsi) => ubah({ opsi: next })}
               logoIdentitas={false}
@@ -185,6 +193,7 @@ export default function App() {
               bukaAI={data.jalur === 'ai'}
               permintaanAwal={data.jalur === 'ai' ? `Buat slide media pembelajaran tentang "${data.judul}"${data.mapel ? ` untuk mata pelajaran ${data.mapel}` : ''}${data.kelas ? ` kelas ${data.kelas}` : ''}. Sertakan bacaan, kosakata atau istilah penting, ilustrasi bergerak, dan latihan singkat.` : undefined}
             />
+            </Suspense>
           </section>
         )}
       </main>

@@ -1,5 +1,6 @@
 import { CONTOH_KAYA, drafDariTeksKaya } from '../perangkat-ajar/materi/utils/slideKaya';
 import { DECK_AWAL, slideTersimpanValid, type DeckOpsi, type Slide } from '../perangkat-ajar/materi/utils/materiHtml';
+import { migrasiSlideTersimpan } from '../perangkat-ajar/materi/utils/slideRiwayat';
 
 /** Kunci localStorage milik Learning Media Studio (terpisah dari kunci Lesson Planner). */
 export const KUNCI_LMS = 'edu.lms.v1';
@@ -38,8 +39,9 @@ export function bacaDataStudio(mentah: string | null): DataStudio | null {
   try {
     const d = JSON.parse(mentah) as Partial<DataStudio>;
     if (!d || d.v !== 1 || !Array.isArray(d.slides)) return null;
-    const slides = d.slides.length ? slideTersimpanValid(d.slides) : [];
-    if (!slides) return null;
+    const valid = d.slides.length ? slideTersimpanValid(d.slides) : [];
+    if (!valid) return null;
+    const slides = migrasiSlideTersimpan({ deck: valid }).data.deck;
     const jalur: JalurAwal = d.jalur === 'ai' || d.jalur === 'contoh' ? d.jalur : 'tulis';
     const k = (d.kirim && typeof d.kirim === 'object' ? d.kirim : {}) as Partial<DataKirim>;
     const kirim: DataKirim = { namaGuru: teks(k.namaGuru, 80), waGuru: teks(k.waGuru, 30), waGrup: teks(k.waGrup, 120), emailGuru: teks(k.emailGuru, 120), appScriptUrl: teks(k.appScriptUrl, 300) };

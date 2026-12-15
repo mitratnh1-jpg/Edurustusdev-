@@ -30,7 +30,7 @@ export const SlideSampulEditor: React.FC<Props> = ({ sampul, judulOtomatis, adaL
       <label className="block space-y-1">
         <span className="text-xs font-semibold text-stone-900">Judul sampul</span>
         <input className="rt-input w-full" style={{ fontSize: 16 }} maxLength={160} placeholder={judulOtomatis} value={sampul.judul || ''} onChange={(e) => set({ judul: e.target.value })} />
-        <span className="block text-[11px] text-neutral-700">Kosongkan untuk memakai judul unit secara otomatis.</span>
+        <span className="block text-[11px] text-neutral-700">Kosongkan untuk memakai judul secara otomatis.</span>
       </label>
       <label className="block space-y-1">
         <span className="text-xs font-semibold text-stone-900">Teks tambahan di bawah judul (opsional)</span>

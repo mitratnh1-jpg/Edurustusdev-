@@ -16,8 +16,7 @@ import { appTutorial } from '${process.cwd()}/worker/app-tutorial';
 import { buildMateriAppsScript } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/appsScript';
 import { buildMateriHtml } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/materiHtml';
 import { KIRIM_KOSONG } from '${process.cwd()}/web/src/perangkat-ajar/materi/utils/kirimHasil';
-import { DEFAULT_SCHOOL_IDENTITY } from '${process.cwd()}/web/src/perangkat-ajar/rpp/utils/sampleData';
-export { kirimDariQuiz, appTutorial, bacaDataStudio, slideAwal, kosong, KUNCI_LMS, buildMateriAppsScript, buildMateriHtml, KIRIM_KOSONG, DEFAULT_SCHOOL_IDENTITY };
+export { kirimDariQuiz, appTutorial, bacaDataStudio, slideAwal, kosong, KUNCI_LMS, buildMateriAppsScript, buildMateriHtml, KIRIM_KOSONG };
 `);
 const out = join(dir, 'out.mjs');
 await build({ entryPoints: [entry], bundle: true, outfile: out, format: 'esm', platform: 'node', logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.svg': 'dataurl' } });
@@ -41,16 +40,18 @@ const kd = { namaGuru: 'Bu Rina', waGuru: '08123456789', waGrup: 'https://chat.w
 const kk = M.kirimDariQuiz(kd);
 ok(kk.wa === '628123456789' && kk.grup.includes('chat.whatsapp.com') && kk.email === 'guru@sekolah.sch.id' && kk.skrip.endsWith('/exec'), 'jalur kirim WhatsApp, grup, email, dan Apps Script dikenali');
 ok(M.kirimDariQuiz({ ...kd, appScriptUrl: 'https://script.google.com/macros/s/AKfycbX/dev' }).skrip === '', 'tautan /dev ditolak');
-const unit0 = { nomor: 1, index: 0, key: 'lms', judul: 'Uji', elemen: '', jp: '', atpItems: [], modul: { rppFormat: {} } };
-const hk = M.buildMateriHtml(unit0, { ...M.DEFAULT_SCHOOL_IDENTITY, fase: '' }, M.slideAwal('contoh'), kk, {}, {});
+const unit0 = { key: 'lms', judul: 'Uji' };
+const hk = M.buildMateriHtml(unit0, { schoolName: '', fase: '' }, M.slideAwal('contoh'), kk, {}, {});
 ok(hk.includes('AKfycbX') && hk.includes('628123456789') && hk.includes('chat.whatsapp.com') && hk.includes('guru@sekolah.sch.id'), 'HTML memuat semua jalur kirim tanpa edit manual');
+ok(!/RPP/.test(hk), 'HTML media tidak memuat kata RPP');
 const tw = M.appTutorial('learning-media-studio'), tws = M.appTutorial('worksheet-studio');
 ok(tw.includes('index.html') && tw.includes('/exec') && tws.includes('Terima hasil'), 'tutorial Learning Media Studio dan Worksheet Studio tersedia');
 ok(!/siswa/i.test(tw + tws), 'tutorial memakai kata murid');
+ok(!/RPP/.test(tw) && tw.includes('Sampul') && tw.includes('Riwayat'), 'tutorial Learning Media Studio bebas RPP dan memuat sampul serta riwayat');
 
 // Apps Script: jalankan hasil generator dengan tiruan layanan Google
-const unit = { nomor: 1, index: 0, key: 'lms', judul: 'Uji', elemen: '', jp: '', atpItems: [], modul: { rppFormat: {} } };
-const html = M.buildMateriHtml(unit, { ...M.DEFAULT_SCHOOL_IDENTITY, fase: '' }, M.slideAwal('contoh'), M.KIRIM_KOSONG, {}, {});
+const unit = { key: 'lms', judul: 'Uji' };
+const html = M.buildMateriHtml(unit, { schoolName: '', fase: '' }, M.slideAwal('contoh'), M.KIRIM_KOSONG, {}, {});
 const gs = M.buildMateriAppsScript([{ nomor: 1, judul: 'Uji "kutip" </script>', html }]);
 let terakhir = '', baris = [];
 const keluar = (h) => ({ setTitle() { return this; }, addMetaTag() { return this; }, setXFrameOptionsMode() { return this; } });

@@ -1,14 +1,15 @@
-# Patch: sampul dan ikon judul bisa diedit, pustaka ikon, kartu editor tertutup, aturan AI
+# Patch: Media Studio selaras editor slide, editor teks admin, video artikel, gaya tulis
 
 Perubahan:
-- Slide 1 (sampul) bisa diedit per unit: judul, teks tambahan, ikon, logo, label, dan nama sekolah.
-- Judul slide punya pilihan ikon: otomatis, tanpa ikon, atau pilih dari pustaka. Ada sakelar untuk mematikan ikon otomatis seluruh deck.
-- Pustaka ikon baru (300+ entri, saringan jenjang SD sampai SMK dan kategori, pencarian, ikon sendiri) dipakai juga pada editor ilustrasi ikon bergerak.
-- Kartu slide dan kartu Sampul tertutup secara bawaan dan terbuka lewat tombol Edit. Hapus slide dipindah ke dalam kartu dan meminta konfirmasi.
-- Tombol Escape pada lembar bertumpuk hanya menutup lembar paling atas.
-- Perbaikan galat tipe lama di ImporSlideAIPanel agar `npm run typecheck` lulus.
-- Aturan baku editan AI: docs/ATURAN-AI.md, AGENTS.md, CLAUDE.md. Catatan fitur: docs/SLIDE-EDITOR.md.
+- Learning Media Studio: tidak lagi memakai data RPP/ATP (`UnitMateri` dan `IdentitasMateri` di `materiHtml.ts`), kata RPP dan "unit" dihapus dari teks editor yang dipakai bersama, `judulUnit` diteruskan agar kartu Sampul benar, penyimpanan lama dimigrasi, editor dimuat malas dengan skeleton, tombol Otomatis menjadi Kosongkan dengan konfirmasi, tata letak lebih lebar, dan ada tautan Tutorial di header.
+- Halaman deskripsi aplikasi: tutorial dialog diperbarui (sampul, ikon judul, kartu tertutup, riwayat) dan deskripsi memuat tutorial singkat (migrasi 0018).
+- Admin: editor teks manual (`MdEditor`) dengan toolbar, pratinjau, sisip gambar dari Pustaka Media, sisip video YouTube/Vimeo, kerangka tulisan, dan pemeriksa gaya. Pilihan Jenis konten (Artikel atau Tutorial/Panduan) saat membuat baru.
+- Video di halaman publik: header internal `X-Rd-Video` membuka `frame-src` hanya untuk youtube-nocookie.com dan player.vimeo.com pada halaman yang berisi video. Ini pelonggaran CSP terbatas; tinjau sebelum rilis.
+- Prompt Studio: jenis Tutorial, struktur per jenis, dan aturan gaya anti-klise (sekadar, melainkan, bukan hanya X tetapi Y, dan sejenisnya). Preset prompt di D1 ikut diperbarui.
+- Landing dan Tentang: kalimat klise ("Bukan sekadar aplikasi", "bukan sekadar nama fitur", "Mari ciptakan...") ditulis ulang.
+- Uji baru: `npm run test:gaya`. `npm run test:media` diperbarui.
 
-Migrasi D1: tidak ada.
-Beban server: tidak ada tambahan, seluruh perubahan berjalan di peramban.
+Migrasi D1: ya, `0018_media_studio_tutorial_dan_gaya_prompt.sql` (salinan di `docs/migrasi/`). Hanya dua UPDATE.
+Beban server: tidak ada tambahan; pemeriksaan dan editor berjalan di peramban.
 Dependensi baru: tidak ada.
+Belum dijalankan: `npm run typecheck` penuh dan `vite build` (node_modules tidak tersedia di lingkungan ini). Sintaks semua berkas diperiksa dan kedua uji lulus.

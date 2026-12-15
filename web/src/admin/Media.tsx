@@ -3,13 +3,14 @@ import { api, upload, errMsg, type Row, type Page } from './api';
 import { useLoad, useDebounced, fmt } from './util';
 import { SkelGrid } from './Skel';
 
+export type PickMeta = { alt: string; gambar: boolean; publik: boolean };
 const isImg = (m: string) => m.startsWith('image/');
-export function MediaPicker({ onPick, onClose, scope = 'general', owner = '' }: { onPick: (key: string) => void; onClose: () => void; scope?: string; owner?: string }) {
+export function MediaPicker({ onPick, onClose, scope = 'general', owner = '' }: { onPick: (key: string, meta?: PickMeta) => void; onClose: () => void; scope?: string; owner?: string }) {
   return <div className="modal" role="dialog" aria-modal="true" aria-label="Pustaka media"><div className="sheet"><div className="bar"><h2>Pilih media</h2><button className="btn keluar" onClick={onClose}>✕ Tutup</button></div><Library scope={scope} owner={owner} onPick={onPick} /></div></div>;
 }
 export default function Media() { return <><div className="bar"><h1>Pustaka media</h1></div><Library scope="general" owner="" /></>; }
 
-function Library({ onPick, scope, owner }: { onPick?: (k: string) => void; scope: string; owner: string }) {
+function Library({ onPick, scope, owner }: { onPick?: (k: string, meta?: PickMeta) => void; scope: string; owner: string }) {
   const [page, setPage] = useState(1), [q, setQ] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [alt, setAlt] = useState(''), [access, setAccess] = useState('public'), [lic, setLic] = useState(''), [attr, setAttr] = useState(''), [info, setInfo] = useState(''), [status, setStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const dq = useDebounced(q, 300);
@@ -45,7 +46,7 @@ function Library({ onPick, scope, owner }: { onPick?: (k: string) => void; scope
     <div className="grid">{(d?.rows || []).map(r => <figure key={r.id} className="mi">
       <div className="th">{isImg(r.mime_type) && r.access_level === 'public' ? <img src={'/' + r.object_key} alt={r.alt_text || ''} loading="lazy" decoding="async" onLoad={e => e.currentTarget.classList.add('ld')} onError={e => e.currentTarget.classList.add('ld')} /> : <span className="doc">{r.mime_type.split('/').pop()?.slice(0, 12)}</span>}</div>
       <figcaption><small>{r.access_level} · {(r.size_bytes / 1024).toFixed(0)} KB{r.width ? ` · ${r.width}×${r.height}` : ''}</small><small className="dim">{r.alt_text || 'tanpa alt'} · {fmt(r.created_at)}</small>
-        <div className="acts">{onPick && <button className="btn pri" onClick={() => onPick(r.object_key)}>Pakai</button>}<button className="btn" onClick={() => void navigator.clipboard.writeText(isImg(r.mime_type) ? `![${r.alt_text || ''}](${r.object_key})` : r.object_key)}>Salin</button><button className="btn" onClick={() => void edit(r)}>Alt</button><button className="btn danger" onClick={() => void del(r)}>Hapus</button></div></figcaption></figure>)}</div>
+        <div className="acts">{onPick && <button className="btn pri" onClick={() => onPick(r.object_key, { alt: r.alt_text || '', gambar: isImg(r.mime_type), publik: r.access_level === 'public' })}>Pakai</button>}<button className="btn" onClick={() => void navigator.clipboard.writeText(isImg(r.mime_type) ? `![${r.alt_text || ''}](${r.object_key})` : r.object_key)}>Salin</button><button className="btn" onClick={() => void edit(r)}>Alt</button><button className="btn danger" onClick={() => void del(r)}>Hapus</button></div></figcaption></figure>)}</div>
     {d && !d.rows.length && <p className="empty">Belum ada media.</p>}
     {d && d.total > d.per && <div className="pager"><button className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>←</button><span className="dim">Halaman {page}/{Math.ceil(d.total / d.per)}</span><button className="btn" disabled={page * d.per >= d.total} onClick={() => setPage(page + 1)}>→</button></div>}
   </>);

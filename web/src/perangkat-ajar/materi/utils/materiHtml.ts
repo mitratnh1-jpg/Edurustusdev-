@@ -5,7 +5,6 @@ import { mediaSoal, ringkasJudul } from './soalLatihan';
  * buildMateriHtml() merender satu halaman HTML mandiri. Footer Rutusdev Edu ditambahkan halaman().
  * JavaScript di hasil HTML hanya memakai karakter ASCII (aman untuk Blogger).
  */
-import type { SchoolIdentity } from '../../rpp/types';
 import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
 import { barisSoal, parseSoalBaris } from './soalLatihan';
@@ -24,6 +23,9 @@ import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 import { adaPenandaKaya, CSS_KAYA, kayaAdaAudio, renderKaya, segmenKaya } from './slideKaya';
 import { CSS_ISTILAH, rapikanHtml } from './rapikanTeks';
 import { CSS_IKON, cariIkon, htmlIkon } from './ikonIlustrasi';
+
+export interface IdentitasMateri { schoolName?: string; mataPelajaran?: string; kelas?: string; fase?: string; logoSekolah?: string }
+export interface UnitMateri { key: string; judul: string; jp?: string; elemen?: string; modul?: WorkflowUnit['modul'] }
 
 /** Satu slide: isi berbaris; satu baris = satu kartu. Baris berformat "a | b" menjadi tabel. */
 export type Bagian = 'tujuan' | 'apersepsi' | 'materi' | 'soal';
@@ -875,8 +877,8 @@ const REFLEKSI_BAWAAN = [
 ];
 
 /** Refleksi murid dari data unit: kolom "LKPD Refleksi", lalu pertanyaan jurnal RPP, lalu cadangan. "Bentuk Refleksi" jadi petunjuk. */
-export function refleksiUnit(unit: WorkflowUnit): { pertanyaan: string[]; petunjuk: string[] } {
-  const r = unit.modul.rppFormat;
+export function refleksiUnit(unit: UnitMateri): { pertanyaan: string[]; petunjuk: string[] } {
+  const r = unit.modul?.rppFormat;
   const lkpd = parseLkpd(r?.lkpdIsi).refleksi.filter(ok);
   const jurnal = arr(r?.refleksiGuruDanPesertaDidik?.refleksiPesertaDidik?.pertanyaanJurnal);
   const pertanyaan = (lkpd.length ? lkpd : jurnal.length ? jurnal : REFLEKSI_BAWAAN).slice(0, 5);
@@ -886,7 +888,7 @@ export function refleksiUnit(unit: WorkflowUnit): { pertanyaan: string[]; petunj
   return { pertanyaan, petunjuk };
 }
 
-function slideRefleksi(unit: WorkflowUnit): string {
+function slideRefleksi(unit: UnitMateri): string {
   const { pertanyaan, petunjuk } = refleksiUnit(unit);
   return (
     `<section class="s"><h2>&#129694; Refleksi Belajar</h2>` +
@@ -922,8 +924,8 @@ function slideKirim(kirim: KirimOpsi): string {
 const CSS_KONSEP = '#ax .kn{margin:0 0 8px;font-size:12px;font-weight:700;opacity:.75;letter-spacing:.02em}';
 
 export function buildMateriHtml(
-  unit: WorkflowUnit,
-  identity: SchoolIdentity,
+  unit: UnitMateri,
+  identity: IdentitasMateri,
   slides?: Slide[],
   kirim: KirimOpsi = KIRIM_KOSONG,
   opsi: DeckOpsi = DECK_AWAL,
@@ -932,7 +934,7 @@ export function buildMateriHtml(
   /** True = pratinjau satu halaman: hanya slide pertama pada `slides` yang tampil (tanpa sampul, Refleksi, dan Kirim Hasil). */
   halamanTunggal = false
 ): string {
-  const daftar = slides ?? buildSlides(unit);
+  const daftar = slides ?? buildSlides(unit as WorkflowUnit);
   const kelas = [identity.kelas && `Kelas ${identity.kelas}`, identity.fase && `Fase ${identity.fase}`].filter(Boolean).join(' · ');
   const chips = [identity.mataPelajaran, kelas, unit.jp, unit.elemen]
     .filter(ok)
