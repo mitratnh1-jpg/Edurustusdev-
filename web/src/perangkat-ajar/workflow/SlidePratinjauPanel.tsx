@@ -3,8 +3,8 @@ import { KARTU_BIRU } from './slideKartu';
 import { Monitor, Smartphone } from 'lucide-react';
 
 /** Pratinjau HTML hasil render yang sama dengan ekspor: tampilan desktop (lebar) dan ponsel (±375 px). Iframe disandbox tanpa akses origin. */
-export const SlidePratinjauPanel: React.FC<{ html: string }> = ({ html }) => {
-  const [buka, setBuka] = useState(false);
+export const SlidePratinjauPanel: React.FC<{ html: string; awalBuka?: boolean }> = ({ html, awalBuka = false }) => {
+  const [buka, setBuka] = useState(awalBuka);
   const [mode, setMode] = useState<'desktop' | 'ponsel'>('desktop');
   const frame = useRef<HTMLIFrameElement>(null);
   const versi = useRef({ html, n: 0 });
