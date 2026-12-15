@@ -41,3 +41,12 @@ unzip -o NAMA-PATCH.zip && rm NAMA-PATCH.zip && git add -A && git commit -m "pes
 
 22. Jangan menyertakan `npm install` kecuali diminta.
 23. Tulis ringkasan perubahan, ada tidaknya migrasi D1, dan dampak beban server di `PETUNJUK-PATCH.md` dalam zip.
+
+## Perlindungan kompatibilitas dan beban kerja
+
+24. Pertahankan arsitektur, framework, dependensi, dan database yang ada. Ubah hanya jika ada alasan teknis yang jelas; jangan menghapus fitur berjalan untuk menyederhanakan kode.
+25. Buat perubahan sekecil dan seterukur mungkin. Jaga kompatibilitas data lama, siapkan cara pemulihan/rollback untuk perubahan database, dan jangan mengubah format data tanpa kebutuhan.
+26. Jangan menambah library jika kemampuan yang sama sudah tersedia di repo. Jangan memindahkan pemrosesan ke server jika dapat dilakukan dengan aman di browser.
+27. Operasi yang berpotensi mahal—termasuk pemrosesan AI, query besar, backup tambahan, polling, dan pekerjaan berkala—harus dijelaskan dampak serta bebannya dan dikonfirmasi kepada pemilik repo sebelum dibuat.
+28. Jangan pernah memasukkan API key, token rahasia, password, atau kredensial ke source code, dokumentasi publik, maupun konfigurasi browser yang dapat dibagikan.
+29. Setiap perubahan API harus mempertahankan atau memperkuat validasi input, otorisasi, rate limit, dan penanganan error. Jangan mengendurkan kontrol keamanan demi kemudahan.

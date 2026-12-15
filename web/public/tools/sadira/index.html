@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SADIRA — Antrean Digital Pengambilan Rapor | Rutusdev Edu</title>
+<meta name="description" content="Gunakan SADIRA dengan Google Apps Script dan Google Sheets mandiri untuk setiap guru atau sekolah. Hubungkan, buka, dan bagikan antrean melalui Rutusdev Edu.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://edu.rutusdev.com/tools/sadira/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SADIRA — Antrean Digital Pengambilan Rapor | Rutusdev Edu">
+<meta property="og:description" content="Hubungkan deployment SADIRA milik guru atau sekolah dan bagikan antrean kepada orang tua.">
+<meta property="og:url" content="https://edu.rutusdev.com/tools/sadira/">
+<meta property="og:image" content="https://edu.rutusdev.com/og-default.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tools/sadira/app.css">
+<script src="/tools/sadira/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Lewati ke konten</a>
+<header class="top"><a class="brand" href="/apps/" aria-label="Rutusdev Edu, kembali ke katalog aplikasi"><span class="mark" aria-hidden="true">R</span><span><b>Rutusdev Edu</b><small>Teacher Tools</small></span></a><a class="back" href="/apps/">Semua aplikasi</a></header>
+<main id="main" class="wrap">
+<section class="hero" aria-labelledby="page-title">
+<p class="eyebrow">SISTEM ANTREAN SEKOLAH</p>
+<h1 id="page-title">SADIRA</h1>
+<p class="lead">Sistem Antrean Digital Pengambilan Rapor</p>
+<p class="intro">Satu pintu masuk di Rutusdev Edu, dengan deployment mandiri untuk tiap guru atau sekolah. Antrean, akun guru, dan data tetap berada di Google Apps Script serta Google Sheets milik masing-masing pengelola.</p>
+<div class="actions"><a class="button primary disabled" id="openApp" href="#setup" aria-disabled="true" tabindex="-1">Buka SADIRA</a><a class="button secondary" href="#setup">Hubungkan deployment</a></div>
+<p class="state" id="state" role="status" aria-live="polite" aria-busy="true"><span class="skeleton-line" aria-hidden="true"></span><span class="sr-only">Memuat konfigurasi SADIRA.</span></p>
+</section>
+<section class="grid" aria-label="Cara kerja SADIRA">
+<article class="card"><span class="num">01</span><h2>Mandiri per guru</h2><p>Setiap guru atau sekolah menyiapkan Google Sheet dan Apps Script sendiri. Data antrean tidak bercampur dengan deployment lain.</p></article>
+<article class="card"><span class="num">02</span><h2>Untuk wali murid dan guru</h2><p>Orang tua mengambil tiket dari ponsel. Wali kelas masuk ke deployment sekolahnya untuk mengelola antrean kelas yang ditugaskan.</p></article>
+<article class="card"><span class="num">03</span><h2>Kelola beberapa deployment</h2><p>Simpan beberapa konfigurasi di browser ini, pilih deployment yang diperlukan, lalu bagikan tautan atau kode QR kepada orang tua.</p></article>
+</section>
+<section class="panel setup" id="setup" aria-labelledby="setup-title">
+<div class="section-intro"><p class="eyebrow">PENGATURAN PERANGKAT</p><h2 id="setup-title">Hubungkan SADIRA mandiri</h2><p>Tambahkan satu konfigurasi untuk setiap deployment Apps Script. Nama konfigurasi hanya membantu membedakan sekolah atau guru di perangkat ini.</p></div>
+<div class="form-grid">
+<div>
+<label for="profileSelect">Deployment tersimpan</label>
+<select id="profileSelect" name="profileSelect" aria-describedby="profileHelp"><option value="">Pilih deployment</option></select>
+<p class="help" id="profileHelp">Konfigurasi tidak dibagikan antarperangkat atau akun.</p>
+</div>
+<form id="configForm" novalidate>
+<div class="fields">
+<div><label for="profileName">Nama konfigurasi</label><input id="profileName" name="profileName" type="text" maxlength="80" autocomplete="organization" placeholder="Contoh: SADIRA SD Harapan" required></div>
+<div><label for="webAppUrl">URL Google Apps Script</label><input id="webAppUrl" name="webAppUrl" type="url" inputmode="url" maxlength="500" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="url" spellcheck="false" required></div>
+</div>
+<div class="form-actions"><button class="button primary" id="saveProfile" type="submit">Simpan konfigurasi</button><button class="button secondary" id="newProfile" type="button">Konfigurasi baru</button><button class="button danger" id="deleteProfile" type="button" hidden>Hapus konfigurasi</button></div>
+<p class="help" id="formMessage" role="status" aria-live="polite">URL deployment hanya disimpan di browser pada perangkat ini.</p>
+</form>
+</div>
+<div class="share-panel" id="sharePanel" hidden>
+<div><h3>Bagikan ke wali murid</h3><p id="shareDescription">Gunakan tautan atau kode QR deployment yang sedang dipilih.</p></div>
+<div class="share-actions"><button class="button secondary" id="shareLink" type="button">Bagikan tautan</button><button class="button secondary" id="toggleQr" type="button" aria-expanded="false" aria-controls="qrPanel">Tampilkan kode QR</button></div>
+<div class="qr-panel" id="qrPanel" hidden>
+<div class="qr-frame"><canvas id="qrCanvas" width="288" height="288" aria-label="Kode QR deployment SADIRA"></canvas></div>
+<p class="help" id="qrStatus" role="status" aria-live="polite">Kode QR dibuat di browser ini. Pastikan URL yang dibagikan sesuai deployment sekolah.</p>
+<a class="button secondary download-qr" id="downloadQr" href="#qrPanel" download="sadira-qr.png" hidden>Simpan kode QR</a>
+</div>
+</div>
+</section>
+<section class="panel guide" aria-labelledby="guide-title">
+<p class="eyebrow">PANDUAN PENERAPAN</p><h2 id="guide-title">Siapkan deployment sekolah</h2>
+<ol>
+<li>Buat Google Spreadsheet mandiri menggunakan akun Google sekolah atau guru yang berwenang.</li>
+<li>Buka <b>Ekstensi → Apps Script</b>. Salin file <a href="Code.gs" download>Code.gs</a>, lalu buat file HTML bernama <b>Index</b> dan salin <a href="Index.html" download>Index.html</a>.</li>
+<li>Atur zona waktu proyek ke <b>Asia/Jakarta</b>, jalankan <code>setupSADIRA_()</code>, lalu lengkapi nama sekolah, kode kegiatan, batas antrean harian, kelas, dan akun guru.</li>
+<li>Deploy sebagai <b>Web app</b> dengan akun pemilik. Pilih tingkat akses sesuai kebijakan sekolah, lalu salin URL yang berakhiran <code>/exec</code>.</li>
+<li>Simpan URL pada konfigurasi di atas. Buka SADIRA untuk memeriksa deployment, lalu bagikan tautan atau kode QR kepada wali murid sesuai aturan sekolah.</li>
+</ol>
+<p class="notice"><b>Pemisahan data:</b> Rutusdev Edu hanya menyediakan katalog, panduan, dan launcher. Antrean, akun guru, serta spreadsheet dikelola oleh deployment masing-masing. Jangan membuat Spreadsheet menjadi publik dan jangan menaruh PIN atau kata sandi pada konfigurasi Rutusdev Edu.</p>
+<p class="guide-links"><a href="README.md">Baca panduan teknis lengkap</a><a href="/apps/sadira/">Tentang SADIRA</a></p>
+</section>
+<section class="panel note" aria-labelledby="device-title"><h2 id="device-title">Penyimpanan konfigurasi</h2><p>Daftar deployment tersimpan lokal di browser perangkat ini, bukan pada profil akun Rutusdev Edu. Jika berganti perangkat atau menghapus data browser, masukkan kembali URL deployment. Data antrean tidak dikirim ke server Rutusdev Edu.</p></section>
+<footer><a href="/">Rutusdev Edu</a><span aria-hidden="true">·</span><a href="/privacy/">Privasi</a></footer>
+</main>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SADIRA","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"id","isAccessibleForFree":true,"url":"https://edu.rutusdev.com/tools/sadira/","description":"Pintu masuk untuk menghubungkan deployment SADIRA mandiri milik guru atau sekolah."}</script>
+</body>
+</html>

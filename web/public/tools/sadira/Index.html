@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#176b4d">
+  <title>SADIRA</title>
+  <style>
+    :root{--green:#176b4d;--green2:#0f513b;--mint:#eaf5ef;--ink:#17251f;--muted:#63736b;--line:#dce7e0;--bg:#f5f8f6;--white:#fff;--amber:#fff4d6;--red:#a12b2b;--shadow:0 8px 28px rgba(20,60,42,.08)}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;line-height:1.45}
+    button,input,select{font:inherit}button{cursor:pointer}.wrap{width:min(100% - 28px,760px);margin:0 auto;padding:18px 0 40px}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:13px;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}.brand h1{font-size:18px;margin:0}.brand p{font-size:12px;color:var(--muted);margin:2px 0 0}
+    .pill{font-size:11px;padding:6px 10px;border-radius:99px;background:var(--mint);color:var(--green);font-weight:700}
+    .card{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin:12px 0}
+    h2{font-size:20px;margin:0 0 6px}h3{font-size:15px;margin:0 0 12px}.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+    label{display:block;font-size:13px;font-weight:700;margin:13px 0 6px}input,select{width:100%;padding:13px 12px;border:1px solid #cbd9d0;border-radius:11px;background:#fff;color:var(--ink);outline:none;min-height:46px}
+    input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(23,107,77,.12)}
+    .btn{border:0;border-radius:11px;padding:13px 16px;font-weight:700;min-height:46px}.primary{background:var(--green);color:#fff}.primary:active{background:var(--green2)}.secondary{background:var(--mint);color:var(--green)}.danger{background:#fff0f0;color:var(--red)}.ghost{background:#f1f4f2;color:#33443a}
+    .full{width:100%;margin-top:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.stat{background:#f7faf8;border:1px solid var(--line);border-radius:13px;padding:12px}.stat strong{display:block;font-size:22px}.stat span{font-size:11px;color:var(--muted)}
+    .ticket{text-align:center;background:linear-gradient(145deg,#176b4d,#0f513b);color:white;border-radius:18px;padding:22px}.ticket .big{font-size:42px;font-weight:800;letter-spacing:1px;margin:7px 0}.ticket small{opacity:.85}.ticket .status{display:inline-block;margin-top:12px;padding:7px 13px;border-radius:99px;background:#ffffff24;font-size:12px;font-weight:700}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.row>div{min-width:0;flex:1}.row small{display:block;color:var(--muted);font-size:12px}.row strong{overflow-wrap:anywhere;word-break:break-word}.tag{flex:0 0 auto;font-size:11px;font-weight:700;padding:5px 8px;border-radius:99px;background:#eef2ef}.tag.wait{background:#fff4d6;color:#795600}.tag.call{background:#e5f2ff;color:#155a91}.tag.done{background:#e8f6ed;color:#176b4d}.tag.skip{background:#f1eeee;color:#6b6262}
+    .hidden{display:none!important}.notice{padding:11px 12px;border-radius:11px;background:#f0f5f1;color:#42564a;font-size:12px;margin-top:12px}.error{background:#fff0f0;color:#982d2d}.success{background:#eaf6ee;color:#176b4d}.muted{color:var(--muted)}.small{font-size:12px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.actions .fullrow{grid-column:1/-1}
+    .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.queue-item{padding:12px 0;border-bottom:1px solid var(--line)}.queue-item:last-child{border-bottom:0}.queue-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.queue-top>div{min-width:0;flex:1}.queue-name{font-weight:700;font-size:14px;overflow-wrap:anywhere;word-break:break-word}.footer{text-align:center;color:#87958d;font-size:11px;padding:18px 0}
+    @media(min-width:620px){.wrap{padding-top:28px}.card{padding:22px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.form-grid .fullfield{grid-column:1/-1}}
+    @media(max-width:380px){.wrap{width:min(100% - 20px,760px)}.card{padding:14px}.stats{gap:6px}.stat{padding:9px}.stat strong{font-size:19px}.ticket .big{font-size:36px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="logo">S</div><div><h1>SADIRA</h1><p id="schoolName">Antrean Pengambilan Rapor</p></div></div>
+    <span class="pill">WEB APP</span>
+  </header>
+
+  <main id="homeView">
+    <section class="card">
+      <h2>Ambil Nomor Antrean</h2>
+      <p class="sub">Daftar setelah tiba di sekolah. Isi data sesuai identitas siswa.</p>
+      <div id="closedNotice" class="notice error hidden">Pendaftaran sedang ditutup oleh sekolah.</div>
+      <form id="registerForm">
+        <label for="eventCode">Kode kegiatan sekolah</label>
+        <input id="eventCode" autocomplete="off" required maxlength="40" placeholder="Masukkan kode dari petugas">
+        <div class="form-grid">
+          <div><label for="classCode">Kelas siswa</label><select id="classCode" required><option value="">Pilih kelas</option></select></div>
+          <div><label for="parentName">Nama wali murid</label><input id="parentName" required maxlength="80" autocomplete="name" placeholder="Nama orang tua/wali"></div>
+          <div class="fullfield"><label for="studentName">Nama siswa</label><input id="studentName" required maxlength="80" placeholder="Nama lengkap siswa"></div>
+        </div>
+        <button class="btn primary full" id="registerBtn" type="submit">Ambil Nomor Antrean</button>
+      </form>
+      <div id="registerMessage" class="notice hidden" role="status"></div>
+    </section>
+    <section class="card">
+      <h3>Sudah memiliki nomor antrean?</h3>
+      <p class="sub">Buka kembali tiket menggunakan tautan yang tersimpan di HP atau pindai QR pada tiket.</p>
+      <button class="btn secondary" type="button" onclick="showTicketLookup()">Buka Tiket Saya</button>
+      <div id="lookupBox" class="hidden">
+        <label for="ticketToken">Kode tiket pribadi</label>
+        <input id="ticketToken" placeholder="Tempel kode tiket" autocomplete="off">
+        <button class="btn primary full" onclick="openTicketByInput()">Lihat Status Tiket</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="section-head"><h3>Panel Petugas</h3><span class="small muted">Khusus guru</span></div>
+      <button class="btn ghost" onclick="showTeacherLogin()">Login Wali Kelas</button>
+    </section>
+  </main>
+
+  <main id="ticketView" class="hidden">
+    <section class="card">
+      <div class="section-head"><button class="btn ghost" onclick="goHome()">← Beranda</button><span class="pill">TIKET DIGITAL</span></div>
+      <div class="ticket" style="margin-top:14px">
+        <small>NOMOR ANTREAN ANDA</small><div class="big" id="ticketNumber">A-001</div>
+        <div id="ticketClass">Kelas</div><div class="status" id="ticketStatus">MENUNGGU</div>
+      </div>
+      <div class="row"><div><small>Nama siswa</small><strong id="ticketStudent">-</strong></div></div>
+      <div class="row"><div><small>Nomor sedang dipanggil</small><strong id="currentNumber">-</strong></div></div>
+      <div class="row"><div><small>Posisi antrean</small><strong id="ticketPosition">-</strong></div></div>
+      <div id="ticketHint" class="notice">Simpan halaman ini. Tekan Perbarui Status untuk melihat perubahan terbaru.</div>
+      <button class="btn secondary full" onclick="refreshTicket()">Perbarui Status</button>
+      <button class="btn ghost full" onclick="copyTicketLink()">Salin Tautan Tiket</button>
+    </section>
+  </main>
+
+  <main id="teacherLoginView" class="hidden">
+    <section class="card">
+      <button class="btn ghost" onclick="goHome()">← Beranda</button>
+      <h2 style="margin-top:16px">Login Wali Kelas</h2><p class="sub">Gunakan email dan PIN yang didaftarkan oleh pengelola.</p>
+      <form id="loginForm">
+        <label for="teacherEmail">Email guru</label><input id="teacherEmail" type="email" autocomplete="username" required>
+        <label for="teacherPin">PIN</label><input id="teacherPin" type="password" autocomplete="current-password" required minlength="8">
+        <button class="btn primary full" id="loginBtn">Masuk Dashboard</button>
+      </form>
+      <div id="loginMessage" class="notice hidden" role="status"></div>
+    </section>
+  </main>
+
+  <main id="teacherView" class="hidden">
+    <section class="card">
+      <div class="section-head"><div><h2 id="teacherClass">Dashboard Guru</h2><p class="sub" style="margin:3px 0 0">Pengelolaan antrean kelas hari ini</p></div><button class="btn ghost" onclick="logoutTeacher()">Keluar</button></div>
+      <div class="stats" style="margin-top:15px">
+        <div class="stat"><strong id="countWaiting">0</strong><span>Menunggu</span></div>
+        <div class="stat"><strong id="countDone">0</strong><span>Selesai</span></div>
+        <div class="stat"><strong id="countTotal">0</strong><span>Total</span></div>
+      </div>
+      <div class="ticket" style="margin-top:14px;padding:16px">
+        <small>SEDANG DIPANGGIL</small><div class="big" id="teacherCurrent">-</div>
+      </div>
+      <div class="actions">
+        <button class="btn primary fullrow" onclick="teacherAction('next')">Panggil Berikutnya</button>
+        <button class="btn secondary" onclick="teacherAction('repeat')">Panggil Ulang</button>
+        <button class="btn secondary" onclick="teacherAction('done')">Tandai Selesai</button>
+        <button class="btn danger fullrow" onclick="teacherAction('skip')">Lewati Nomor Ini</button>
+      </div>
+      <div id="teacherMessage" class="notice hidden" role="status"></div>
+    </section>
+    <section class="card">
+      <div class="section-head"><h3>Daftar Antrean</h3><button class="btn ghost" onclick="refreshDashboard()">Muat Ulang</button></div>
+      <div id="queueList"><p class="small muted">Memuat data...</p></div>
+    </section>
+  </main>
+  <div class="footer">SADIRA · Sistem Antrean Digital Pengambilan Rapor</div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let ticketToken = new URLSearchParams(location.search).get("t") || "";
+  let teacherSession = "";
+  let currentTeacherData = null;
+
+  function callServer(name, ...args) {
+    return new Promise((resolve, reject) => {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))))[name](...args);
+    });
+  }
+  function showOnly(id) {
+    ["homeView","ticketView","teacherLoginView","teacherView"].forEach(v => $(v).classList.toggle("hidden", v !== id));
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  function message(id, text, type="") {
+    const el=$(id); el.textContent=text; el.className="notice"+(type ? " "+type : "");
+    el.classList.remove("hidden");
+  }
+  function goHome() {
+    history.replaceState({}, "", location.pathname);
+    showOnly("homeView");
+  }
+  async function init() {
+    try {
+      const cfg=await callServer("getPublicConfig");
+      $("schoolName").textContent=cfg.schoolName;
+      $("classCode").innerHTML='<option value="">Pilih kelas</option>'+cfg.classes.map(c=>`<option value="${escapeAttr(c.kode)}">${escapeHtml(c.nama)}</option>`).join("");
+      if(!cfg.registrationOpen){$("closedNotice").classList.remove("hidden");$("registerBtn").disabled=true;}
+    } catch(e) { message("registerMessage",e.message,"error"); }
+    if(ticketToken){showOnly("ticketView");await refreshTicket();}
+  }
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function escapeAttr(s){return escapeHtml(s);}
+  $("registerForm").addEventListener("submit", async e=>{
+    e.preventDefault(); $("registerBtn").disabled=true; $("registerBtn").textContent="Memproses...";
+    try{
+      const result=await callServer("registerQueue",{
+        eventCode:$("eventCode").value.trim(),classCode:$("classCode").value,
+        parentName:$("parentName").value.trim(),studentName:$("studentName").value.trim()
+      });
+      ticketToken=result.token;
+      history.replaceState({}, "", location.pathname+"?t="+encodeURIComponent(ticketToken));
+      showOnly("ticketView"); await refreshTicket();
+    }catch(err){message("registerMessage",err.message,"error");}
+    finally{$("registerBtn").disabled=false;$("registerBtn").textContent="Ambil Nomor Antrean";}
+  });
+  function showTicketLookup(){$("lookupBox").classList.toggle("hidden");}
+  function openTicketByInput(){
+    const token=$("ticketToken").value.trim(); if(!token)return;
+    ticketToken=token; history.replaceState({}, "", location.pathname+"?t="+encodeURIComponent(token));
+    showOnly("ticketView"); refreshTicket();
+  }
+  async function refreshTicket(){
+    if(!ticketToken)return;
+    try{
+      const t=await callServer("getTicket",ticketToken);
+      $("ticketNumber").textContent=t.number;$("ticketClass").textContent=t.className;
+      $("ticketStudent").textContent=t.studentName;$("currentNumber").textContent=t.currentNumber;
+      $("ticketPosition").textContent=t.status==="MENUNGGU" ? t.position+" antrean lagi" : (t.status==="DIPANGGIL"?"Giliran Anda":"-");
+      $("ticketStatus").textContent=t.status;
+      $("ticketStatus").style.background=t.status==="DIPANGGIL"?"#fff": "rgba(255,255,255,.14)";
+      $("ticketStatus").style.color=t.status==="DIPANGGIL"?"#176b4d":"#fff";
+      $("ticketHint").textContent=t.status==="DIPANGGIL"?"Silakan menuju wali kelas Anda sekarang.":t.status==="SELESAI"?"Pelayanan telah selesai. Terima kasih.":t.status==="DILEWATI"?"Nomor Anda dilewati. Silakan hubungi wali kelas.":"Mohon menunggu. Pantau status secara berkala.";
+    }catch(e){message("ticketHint",e.message,"error");}
+  }
+  async function copyTicketLink(){
+    try{await navigator.clipboard.writeText(location.href);message("ticketHint","Tautan tiket berhasil disalin.","success");}
+    catch(e){message("ticketHint","Salin alamat halaman ini dari bilah alamat browser.","");}
+  }
+  function showTeacherLogin(){showOnly("teacherLoginView");}
+  $("loginForm").addEventListener("submit",async e=>{
+    e.preventDefault();$("loginBtn").disabled=true;
+    try{
+      const result=await callServer("teacherLogin",$("teacherEmail").value.trim(),$("teacherPin").value);
+      teacherSession=result.token;
+      showOnly("teacherView");await refreshDashboard();
+    }catch(err){message("loginMessage",err.message,"error");}
+    finally{$("loginBtn").disabled=false;}
+  });
+  async function refreshDashboard(){
+    if(!teacherSession)return;
+    try{
+      const d=await callServer("getTeacherDashboard",teacherSession);currentTeacherData=d;
+      $("teacherClass").textContent=d.className;$("teacherCurrent").textContent=d.currentNumber;
+      $("countWaiting").textContent=d.counts.waiting;$("countDone").textContent=d.counts.done;$("countTotal").textContent=d.counts.total;
+      $("queueList").innerHTML=d.queue.length?d.queue.map(q=>`
+        <div class="queue-item"><div class="queue-top"><div><div class="queue-name">${escapeHtml(q.number)} · ${escapeHtml(q.studentName)}</div><small class="muted">Wali: ${escapeHtml(q.parentName)}</small></div><span class="tag ${statusClass(q.status)}">${escapeHtml(q.status)}</span></div></div>
+      `).join(""):'<p class="small muted">Belum ada antrean hari ini.</p>';
+    }catch(e){message("teacherMessage",e.message,"error");if(e.message.includes("Sesi"))logoutTeacher();}
+  }
+  function statusClass(s){return s==="MENUNGGU"?"wait":s==="DIPANGGIL"?"call":s==="SELESAI"?"done":"skip";}
+  async function teacherAction(action){
+    const map={next:"callNext",repeat:"repeatCurrent",done:"completeCurrent",skip:"skipCurrent"};
+    try{
+      const result=await callServer(map[action],teacherSession);
+      message("teacherMessage",result.number?("Nomor "+result.number+" berhasil diproses."):("Status diperbarui: "+result.status),"success");
+      await refreshDashboard();
+    }catch(e){message("teacherMessage",e.message,"error");}
+  }
+  async function logoutTeacher(){
+    try{if(teacherSession)await callServer("teacherLogout",teacherSession);}catch(e){}
+    teacherSession="";$("teacherPin").value="";
+    showOnly("homeView");
+  }
+  init();
+</script>
+</body>
+</html>
