@@ -681,7 +681,7 @@
       }
       qty.addEventListener('input', preview);
       preview();
-      var buyForm = h('details', { class: 'sub' }, [h('summary', { text: 'Beli kuota lewat transfer Bank Mandiri' }), h('form', { novalidate: true, onsubmit: function (e) {
+      var buyForm = h('details', { class: 'sub' }, [h('summary', { text: 'Beli kuota lewat transfer bank' }), h('form', { novalidate: true, onsubmit: function (e) {
         e.preventDefault();
         var n = Math.floor(Number(qty.value));
         if (!(n >= 1 && n <= 20)) return flash(panel, 'Jumlah penggunaan harus 1–20.', 'error');

@@ -73,7 +73,7 @@ Migrasi `supabase/migrations/20261217000000_sadira_pro_billing.sql`.
 - **Harga:** `sadira.price_per_use()` = Rp50.000. **Satu penggunaan = satu sesi antrean pengambilan rapor untuk satu kelas** (satu baris `queue_sessions`). Jumlah tiket per sesi tetap dibatasi `max_tickets`, bukan oleh kuota bayar.
 - **Kuota per sekolah**, bukan per guru, sehingga semua guru yang ditugaskan di sekolah memakai saldo yang sama. Saldo = `sum(delta)` dari `sadira.credit_ledger` (buku besar hanya-tambah). Jenis baris: `purchase` (+jumlah, `order_id` unik), `grant` (+jumlah, `grant_key` unik), `use` (−1, `session_id` unik). Constraint unik membuat satu tagihan tidak bisa dikreditkan dua kali dan satu sesi tidak bisa memotong kuota dua kali, bahkan bila fungsi dipanggil bersamaan.
 - **Tagihan** (`sadira.payment_orders`): kode `SDR-XXXXXX`, jumlah 1–20, nominal `jumlah × 50.000 + kode unik 1–999`. Indeks unik parsial pada `total_amount` untuk status `pending`/`submitted` menjamin tidak ada dua tagihan terbuka bernominal sama, jadi admin cukup mencocokkan nominal mutasi. Tagihan `pending` kedaluwarsa 72 jam (diperbarui malas saat data dibaca, tanpa cron). Maksimal 3 tagihan terbuka per sekolah dan 10 pembuatan tagihan per jam per guru.
-- **Rekening:** Bank Mandiri a.n. HENDRA SETIAWAN, no. rek 1390021407238 (sama dengan halaman donasi). Nomor rekening hanya ditampilkan di `pro/app.js`; database tidak menyimpannya.
+- **Rekening:** rekening bank admin Rutusdev Edu (sama dengan halaman donasi). Rinciannya hanya ditampilkan di tagihan pada Panel guru (`pro/app.js`), tidak di katalog, portal, atau tutorial; database tidak menyimpannya.
 
 Idempotensi (tidak saling menimpa):
 
@@ -90,7 +90,7 @@ Idempotensi (tidak saling menimpa):
 
 Browser membuat kunci 128 bit (`crypto.getRandomValues`) per formulir dan menyimpannya di `sessionStorage` (`sadira_pro_keys`) sampai server menjawab sukses. Bila koneksi putus lalu guru menekan tombol lagi, kunci yang sama dikirim ulang. Panel `/admin` membuat kunci baru untuk setiap pemberian kuota manual setelah sukses.
 
-Alur guru: Panel guru → **Kuota dan pembayaran** → **Beli kuota lewat transfer Bank Mandiri** → isi jumlah → **Buat tagihan transfer** → transfer nominal persis dengan berita `SDR-…` → **Saya sudah transfer** (nama pengirim dan tanggal). Alur admin: `/admin` → SADIRA PRO → **Pembayaran Bank Mandiri** → ketik nominal dari mutasi di kotak cari → **Konfirmasi lunas** atau **Tolak** (wajib alasan). Dasbor dan lencana menu ikut menghitung pembayaran yang menunggu verifikasi. Panel Admin Pusat cadangan di halaman PRO tidak memuat pembayaran; verifikasi pembayaran hanya lewat `/admin` agar tercatat atas email Access.
+Alur guru: Panel guru → **Kuota dan pembayaran** → **Beli kuota lewat transfer bank** → isi jumlah → **Buat tagihan transfer** → transfer nominal persis dengan berita `SDR-…` → **Saya sudah transfer** (nama pengirim dan tanggal). Alur admin: `/admin` → SADIRA PRO → **Pembayaran Bank Mandiri** → ketik nominal dari mutasi di kotak cari → **Konfirmasi lunas** atau **Tolak** (wajib alasan). Dasbor dan lencana menu ikut menghitung pembayaran yang menunggu verifikasi. Panel Admin Pusat cadangan di halaman PRO tidak memuat pembayaran; verifikasi pembayaran hanya lewat `/admin` agar tercatat atas email Access.
 
 Retensi `admin_purge_old_data` menghapus sesi lama, tetapi baris `use` di buku besar tetap ada (`session_id` tanpa foreign key), sehingga saldo tidak berubah.
 
@@ -190,7 +190,7 @@ Teks yang dibaca guru, orang tua, dan admin (portal, halaman PRO, panduan, katal
 
 Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat Ajar Terpadu): latar `#fcfbfa`, obsidian `#080B14`, biru `#0369A1`, aksen langit `#38BDF8`, garis `#e5e0da`; font Space Grotesk (judul), Inter (isi), JetBrains Mono (label). Header berupa bilah terang melayang berisi logo `/logo-rutusdev-edu.png` dan nama aplikasi. Hero gelap berlatar titik. Layar masuk/daftar PRO berupa kartu terbelah: formulir dengan logo Rutusdev Edu di satu sisi dan panel biru melengkung berisi ajakan beralih (daftar ↔ masuk) di sisi lain. Panel bergeser ke sisi berlawanan saat mode berganti (animasi dimatikan bila `prefers-reduced-motion`). Di layar ≤ 720 px panel biru turun ke bawah formulir. Footer gelap bersudut atas 28 px meniru `AppFooter.tsx`: pill "developed by @hndx07" ke rutusdev.com, teks gratis/open source dengan tautan privasi, dan satu tombol "Free to donate" ke `/donasi/` (halaman statis tidak bisa membuka modal donasi React). Semua gaya ada di `app.css`; tidak ada gaya inline sehingga CSP `style-src 'self' https://fonts.googleapis.com` tetap terpenuhi.
 
-`Index.html` MANDIRI berjalan di Google Apps Script, jadi hanya paletnya yang diselaraskan. Halaman itu tidak memuat logo, font, atau footer dari situs agar tetap berdiri sendiri.
+`Index.html` MANDIRI berjalan di Google Apps Script, jadi paletnya diselaraskan tanpa memuat font atau CSS dari situs. Di bagian bawah ada footer Rutusdev Edu seperti pada kuis HTML Quiz Studio: pita gelap berisi logo (PNG yang disematkan sebagai data URI, sama dengan `quiz-studio/engine.js`), tautan "</> developed by @hndx07" ke rutusdev.com, dan "♡ Donasi" ke `/donasi/`. Kedua tautan dibuka di tab baru, dan footer disembunyikan saat dicetak. Halaman tetap berdiri sendiri tanpa permintaan jaringan tambahan.
 
 ## Berkas sumber dan panduan
 

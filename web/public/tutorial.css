@@ -7,3 +7,4 @@
 .tut-grid li li{margin:.3rem 0}.tut-grid>li{background:#fff;border:1px solid #e5e0da;border-radius:14px;padding:1rem;min-width:0}.tut-grid h3{margin:0 0 .4rem;font-size:1rem}.tut-grid ul{margin:0;padding-left:1.1rem}
 .tut details{background:#fff;border:1px solid #e5e0da;border-radius:10px;padding:.6rem .8rem;margin:.4rem 0}
 @media (max-width:600px){.tut{width:100vw;height:100vh;height:100dvh;max-height:100dvh;margin:0;border-radius:0}.tut-head{padding-top:max(.8rem,env(safe-area-inset-top))}.tut-body{padding-bottom:max(1.5rem,env(safe-area-inset-bottom))}}
+.tut-cta{display:flex;flex-wrap:wrap;gap:.6rem}.tut-cta .btn{max-width:100%;white-space:normal;text-align:center}
