@@ -9,6 +9,7 @@ Acuan: *Spesifikasi Teknis SADIRA PRO dan MANDIRI* versi 1.0 (15 Desember 2026).
 | Portal pemilihan jalur | `web/public/tools/sadira/index.html`, `app.css`, `app.js` (launcher deployment MANDIRI di browser) |
 | MANDIRI (Apps Script) | `web/public/tools/sadira/Code.gs`, `Index.html`, `Qr.html`, `README.md`, halaman HTML `panduan/index.html` |
 | PRO frontend | `web/public/tools/sadira/pro/index.html`, `pro/app.js`, `pro/config.js` |
+| PRO admin di /admin | `worker/sadira-admin.ts`, rute `/api/admin/sadira*` di `worker/admin.ts`, `web/src/admin/SadiraPro.tsx`, migrasi `supabase/migrations/20261216000000_sadira_pro_admin_server.sql`, uji `supabase/tests/sadira_pro_server_admin.sql` |
 | PRO backend | `supabase/migrations/20261215000000_sadira_pro.sql` |
 | Uji | `tests/sadira.mjs` (`npm run test:sadira`), `supabase/tests/stub_auth.sql`, `supabase/tests/sadira_pro_smoke.sql` |
 | Katalog D1 | `migrations/0020_sadira_pro_mandiri.sql`, `docs/migrasi/0020_sadira_pro_mandiri.md` |
@@ -64,6 +65,35 @@ Tambahan: `my_profile`, `teacher_dashboard`, `teacher_session_detail`, `teacher_
 - Batas permintaan: percobaan kode sesi salah 20 per 10 menit per IP per sesi; token salah 30 per 10 menit per IP; pembuatan tiket 60/menit per IP; info sesi 300 per 10 menit per IP per sesi; cek status 120/menit per IP. Batas longgar karena banyak orang tua memakai Wi-Fi sekolah dengan IP yang sama; yang ketat hanya percobaan salah.
 - Realtime tidak dipakai. Tidak ada nama orang tua/siswa yang dipublikasikan; label opsional hanya terlihat guru kelas.
 - Token login disimpan di `sessionStorage` (hilang saat tab ditutup). Parameter QR dan tiket memakai fragmen URL (`#s=…&k=…`, `#t=…`) sehingga tidak terkirim ke server atau log akses.
+
+### Admin Pusat lewat panel /admin (satu login)
+
+Verifikasi guru, sekolah, kelas, penugasan, dan retensi dikelola dari menu **Aplikasi → SADIRA PRO** di panel `/admin`. Login cukup sekali lewat Cloudflare Access. Panel Admin Pusat di halaman PRO (login Supabase + MFA) tetap ada sebagai cadangan.
+
+Alur:
+
+1. Browser admin memanggil `/api/admin/sadira`, `/api/admin/sadira/summary`, atau `POST /api/admin/sadira` dengan `{ action, args }`.
+2. Worker memverifikasi JWT Cloudflare Access (fail-closed), mewajibkan peran `admin` (editor ditolak), memeriksa Origin dan `X-Requested-With` untuk POST, menerapkan `RATE_LIMITER_ADMIN`, lalu memvalidasi aksi dari daftar tetap (`school_save`, `class_save`, `review_registration`, `set_account_status`, `assign_class`, `purge_old_data`) beserta UUID, panjang teks, format kode sekolah, dan tahun ajaran.
+3. Worker memanggil RPC `public.server_admin(p_actor_email, p_action, p_args)` dengan secret key Supabase dan batas waktu 8 detik. Pesan kesalahan teknis dari database disamarkan; hanya pesan validasi buatan sendiri yang diteruskan.
+4. `server_admin` hanya bisa dijalankan peran `service_role` (grant dan pemeriksaan JWT di dalam fungsi). Fungsi ini menyimpan email admin dalam pengaturan transaksi `sadira.actor_email`, lalu memanggil fungsi `admin_*` yang sudah ada. `sadira.require_admin()` menerima konteks server ini; jalur pengguna biasa tetap wajib `super_admin` + `aal2`. Pengguna yang memalsukan `sadira.actor_email` tetap ditolak karena perannya bukan `service_role`.
+5. Audit Supabase (`admin_audit_logs.actor_email`) dan log aktivitas D1 (`sadira:<aksi>`) mencatat email Access.
+
+Notifikasi: saat panel `/admin` dibuka, aplikasi meminta `sadira/summary` sekali (tanpa polling). Dasbor menampilkan kartu "SADIRA PRO: N pendaftar menunggu verifikasi" dengan tombol **Tinjau pendaftar**, dan menu SADIRA PRO diberi lencana angka. Ringkasan dimuat ulang setelah setiap aksi.
+
+Pemasangan:
+
+1. Jalankan `supabase/migrations/20261216000000_sadira_pro_admin_server.sql` di Supabase → SQL Editor (setelah migrasi `20261215000000`).
+2. Supabase → Project Settings → API Keys → buat **secret key** (`sb_secret_…`). Kunci ini melewati RLS, jadi hanya disimpan sebagai secret Worker, tidak pernah di repo, `wrangler.jsonc`, atau browser.
+3. Simpan dua secret Worker:
+   ```bash
+   npx wrangler secret put SADIRA_SUPABASE_URL
+   npx wrangler secret put SADIRA_SUPABASE_SECRET
+   ```
+   Isi pertama `https://<ref>.supabase.co`, kedua secret key. Bisa juga lewat Cloudflare → Workers → edurustusdev → Settings → Variables and Secrets (tipe Secret).
+4. Perkuat aplikasi Cloudflare Access untuk `/admin*` dan `/api/admin*`: login Google dengan verifikasi 2 langkah aktif, atau OTP email, dan masa sesi singkat (misalnya 8–24 jam). Access kini menjadi satu-satunya gerbang Admin Pusat.
+5. Buka `/admin/#/sadira_pro`. Bila muncul "SADIRA PRO belum dihubungkan", periksa langkah 1–3.
+
+Rotasi: bila secret key terpapar, buat kunci baru di Supabase, perbarui `SADIRA_SUPABASE_SECRET`, lalu hapus kunci lama.
 
 ### Penerapan PRO (urutan)
 

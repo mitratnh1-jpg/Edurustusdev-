@@ -5,6 +5,7 @@ export interface Env {
   ALLOWED_ORIGIN?: string; CF_ACCESS_TEAM_DOMAIN?: string; CF_ACCESS_AUD?: string; ADMIN_EMAILS?: string;
   CSP_REPORT_ONLY?: string; CF_BEACON_TOKEN?: string; DEV_ADMIN_EMAIL?: string;
   CF_ZONE_ID?: string; CF_API_TOKEN?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string;
+  SADIRA_SUPABASE_URL?: string; SADIRA_SUPABASE_SECRET?: string;
   RATE_LIMITER_PUBLIC?: RL; RATE_LIMITER_ADMIN?: RL; RATE_LIMITER_UPLOAD?: RL; RATE_LIMITER_EVENT?: RL; RATE_LIMITER_CONTACT?: RL;
 }
 type RL = { limit(o: { key: string }): Promise<{ success: boolean }> };

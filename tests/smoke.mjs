@@ -242,4 +242,38 @@ r = await call('/api/admin/admin_users/new%40test.id'); j=await r.json(); ok(j.e
   r = await call('/robots.txt'); t = await r.text(); ok(t.includes('User-agent: Mediapartners-Google') && t.includes('Disallow: /admin/'), 'robots: perayap AdSense diizinkan, admin tetap tertutup');
   r = await call('/sitemap.xml'); t = await r.text(); ok(t.includes('/terms/') && t.includes('/editorial/'), 'sitemap memuat /terms/ dan /editorial/');
 }
+{
+  let r, j;
+  r = await call('/api/admin/sadira/summary'); j = await r.json(); ok(r.status===200 && j.configured===false, 'SADIRA PRO: belum dikonfigurasi → configured false');
+  const sEnv = { ...env, SADIRA_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co', SADIRA_SUPABASE_SECRET:'sb_secret_abcdefghijklmnopqrstuvwxyz' };
+  const sCall = (path, init={}) => w.fetch(new Request('http://localhost:8787'+path, init), sEnv, ctx);
+  const sPost = (body) => sCall('/api/admin/sadira', { method:'POST', headers:{'Content-Type':'application/json','Origin':'http://localhost:8787','X-Requested-With':'x'}, body:JSON.stringify(body) });
+  const realFetch2 = globalThis.fetch; const sent = [];
+  globalThis.fetch = async (u, init) => {
+    if (!String(u).startsWith('https://abcdefghijklmnopqrst.supabase.co/')) return realFetch2(u, init);
+    const b = JSON.parse(init.body); sent.push({ u:String(u), h:init.headers, b });
+    if (b.p_action === 'summary') return new Response(JSON.stringify({ pending: 2, oldest_pending_at: '2026-12-15T00:00:00Z' }), { status:200 });
+    if (b.p_action === 'class_save') return new Response(JSON.stringify({ code:'P0001', message:'Kelas tidak ditemukan pada sekolah tersebut.' }), { status:400 });
+    if (b.p_action === 'school_save') return new Response(JSON.stringify({ code:'23505', message:'duplicate key value violates unique constraint "schools_school_code_key"' }), { status:409 });
+    return new Response(JSON.stringify({ ok:true }), { status:200 });
+  };
+  r = await sCall('/api/admin/sadira/summary'); j = await r.json();
+  ok(r.status===200 && j.configured && j.pending===2, 'SADIRA PRO: ringkasan pendaftar');
+  ok(sent[0].u.endsWith('/rest/v1/rpc/server_admin') && sent[0].h.apikey.startsWith('sb_secret_') && !sent[0].h.Authorization && sent[0].b.p_actor_email==='dev@test.id', 'SADIRA PRO: kunci server + email admin dari Access dikirim');
+  r = await sCall('/api/admin/sadira', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' }); ok(r.status===403, 'SADIRA PRO: POST tanpa Origin → 403 (CSRF)');
+  r = await sPost({ action:'drop_all', args:{} }); ok(r.status===400, 'SADIRA PRO: aksi di luar daftar ditolak');
+  r = await sPost({ action:'review_registration', args:{ registration_id:'bukan-uuid', decision:'approve' } }); ok(r.status===400, 'SADIRA PRO: UUID tidak valid ditolak sebelum ke Supabase');
+  r = await sPost({ action:'review_registration', args:{ registration_id:'11111111-1111-4111-8111-111111111111', decision:'approve', school_id:'22222222-2222-4222-8222-222222222222', class_ids:[] } }); ok(r.status===400, 'SADIRA PRO: setujui tanpa kelas ditolak');
+  const before = sent.length;
+  r = await sPost({ action:'review_registration', args:{ registration_id:'11111111-1111-4111-8111-111111111111', decision:'approve', school_id:'22222222-2222-4222-8222-222222222222', class_ids:['33333333-3333-4333-8333-333333333333'], note:' ok ', extra:'x' } });
+  ok(r.status===200 && sent.length===before+1 && !('extra' in sent.at(-1).b.p_args) && sent.at(-1).b.p_args.note==='ok', 'SADIRA PRO: setujui → argumen dibersihkan');
+  const logged = db.prepare("SELECT actor_email, action, entity_id FROM activity_logs WHERE entity_type='sadira_pro' ORDER BY created_at DESC LIMIT 1").get();
+  ok(logged && logged.action==='sadira:review_registration' && logged.entity_id==='11111111-1111-4111-8111-111111111111', 'SADIRA PRO: aksi tercatat di log aktivitas');
+  r = await sPost({ action:'class_save', args:{ school_id:'22222222-2222-4222-8222-222222222222', class_name:'VI A', academic_year:'2026/2027', status:'active' } }); j = await r.json();
+  ok(r.status===400 && j.detail==='Kelas tidak ditemukan pada sekolah tersebut.', 'SADIRA PRO: pesan validasi Supabase diteruskan');
+  r = await sPost({ action:'school_save', args:{ name:'SD Satu', school_code:'sd-1', status:'active' } }); j = await r.json();
+  ok(r.status===400 && !j.detail.includes('constraint') && sent.at(-1).b.p_args.school_code==='SD-1', 'SADIRA PRO: galat teknis disamarkan, kode sekolah dinormalkan');
+  r = await sPost({ action:'purge_old_data', args:{ days: 1 } }); ok(r.status===400, 'SADIRA PRO: retensi < 7 hari ditolak');
+  globalThis.fetch = realFetch2;
+}
 console.log(fail? `\n${fail} GAGAL`:'\nSEMUA LULUS'); process.exit(fail?1:0);

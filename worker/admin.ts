@@ -7,6 +7,7 @@ import { uploadMedia, mediaInUse } from './media';
 import { purge } from './cache';
 import { adUnitCheck, checkAdSetting } from './ads';
 import { trafficReport } from './traffic';
+import { handleSadiraAdmin } from './sadira-admin';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
@@ -99,6 +100,17 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (a === 'me') return json({ email: user.email, role: user.role });
   if (a === 'meta') return json({ entities: ENTITIES.filter(e => !e.adminOnly || user.role === 'admin'), settings: SETTINGS, statuses: STATUSES, editorStatuses: EDITOR_STATUSES });
 
+  if (a === 'sadira') {
+    if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
+    const d = isWrite ? await body(req, 20_000) : null;
+    const res = await handleSadiraAdmin(env, user.email, method, b, d);
+    if (isWrite && res.ok && d) {
+      const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
+      const target = String(args.registration_id || args.user_id || args.class_id || args.school_id || '').slice(0, 40) || null;
+      await (await log(env, user.email, 'sadira:' + clip(d.action, 40), 'sadira_pro', target, { decision: clip(args.decision, 10) || undefined, status: clip(args.status, 12) || undefined })).run();
+    }
+    return res;
+  }
   if (a === 'dashboard') {
     const out: Row = {};
     for (const e of ENTITIES.filter(x => x.content)) {

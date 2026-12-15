@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, type Meta, type Row } from './api';
+import { api, type Meta, type Row, type SadiraSummary } from './api';
 import { useLoad, fmt } from './util';
 import { SkelStats } from './Skel';
 import { Icon, TAB_ICON } from './icons';
@@ -51,7 +51,8 @@ function Traffic() {
   </>);
 }
 
-export function Dashboard({ meta, go }: { meta: Meta; go: (k: string) => void }) {
+export function Dashboard({ meta, go, sadira }: { meta: Meta; go: (k: string) => void; sadira: SadiraSummary | null }) {
+  const pending = sadira?.configured ? Number(sadira.pending || 0) : 0;
   const d = useLoad<Row>(() => api('dashboard'), []);
   const content = meta.entities.filter(e => e.content);
   const has = (k: string) => content.some(e => e.key === k);
@@ -63,6 +64,9 @@ export function Dashboard({ meta, go }: { meta: Meta; go: (k: string) => void })
         {has('guides') && <button className="btn dk" onClick={() => go('guides')}><Icon n="flag" s={14} />Kelola panduan</button>}
       </div>
     </div>
+    {sadira?.configured && (pending > 0
+      ? <section className="sp-alert" role="status"><div><b><Icon n="alert" />SADIRA PRO: {num(pending)} pendaftar menunggu verifikasi</b><span>Pendaftar terlama masuk {fmt(sadira.oldest_pending_at)}.</span></div><button className="btn pri" onClick={() => go('sadira_pro')}>Tinjau pendaftar</button></section>
+      : <p className="dim sp-calm"><Icon n="check" s={14} />SADIRA PRO: tidak ada pendaftar yang menunggu verifikasi.</p>)}
     <Traffic />
     <div className="bar sec-bar"><h2>Konten</h2></div>
     {d.err && <p className="err">{d.err}</p>}

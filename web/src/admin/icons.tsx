@@ -48,5 +48,5 @@ export function Icon({ n, s = 16 }: { n: string; s?: number }) {
 export const TAB_ICON: Record<string, string> = {
   dashboard: 'dash', articles: 'doc', categories: 'folder', tags: 'tag', applications: 'layers', application_categories: 'folder',
   guides: 'flag', learning_resources: 'award', prompt_studio: 'cpu', prompts: 'chat', media: 'image', settings: 'sliders',
-  analytics: 'trend', ad_units: 'card', contact_messages: 'mail', activity: 'history', admin_users: 'shield',
+  analytics: 'trend', ad_units: 'card', contact_messages: 'mail', activity: 'history', admin_users: 'shield', sadira_pro: 'users',
 };
