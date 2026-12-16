@@ -220,9 +220,7 @@
     body.textContent = ''; say('Memeriksa akun…'); dlg.showModal();
     loadCfg().then(function (c) { cfg = c; return token(); }).then(function (t) { render(!!t); }).catch(fail);
   }
-  function mount() {
-    document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
-    document.body.append(h('button', { type: 'button', class: 'edc-btn', 'aria-haspopup': 'dialog', title: 'Simpan atau pulihkan data lewat akun Rutusdev Edu', onclick: open }, [h('span', { 'aria-hidden': 'true', text: '☁' }), ' Cloud']));
-  }
-  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+  if (!window.EDU_RUANG) return;
+  document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
+  window.EDU_CLOUD = { open: open, name: A.name };
 })();

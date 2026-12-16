@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { addToCart, appStatus, APPS, canOpen, rp, tgl, type AppDef, type Me } from './lib';
 
 export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => void; toCart: () => void }) {
@@ -48,18 +48,29 @@ export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => vo
   );
 }
 
+type CloudWin = Window & { EDU_CLOUD?: { open: () => void } };
+
 export function Frame({ app, back }: { app: AppDef; back: () => void }) {
   const [ready, setReady] = useState(false);
+  const [cloud, setCloud] = useState(false);
+  const ref = useRef<HTMLIFrameElement>(null);
+  const win = () => ref.current?.contentWindow as CloudWin | null | undefined;
+  const check = () => {
+    setReady(true);
+    let n = 0;
+    const t = setInterval(() => { const ok = !!win()?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); } }, 250);
+  };
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-white">
       <div className="h-[60px] shrink-0 flex items-center gap-3 px-3 border-b border-[#e5e0da] bg-[#FAF7F2]">
-        <button type="button" className="rt-btn rt-btn-sm" onClick={back}>← Ruang kerja</button>
+        <button type="button" className="rt-btn rt-btn-sm shrink-0" onClick={back} aria-label="Kembali ke ruang kerja">←<span className="hidden sm:inline"> Ruang kerja</span></button>
         <img src="/logo-mark.svg" alt="" width={24} height={24} className="w-6 h-6 hidden sm:block" />
-        <h1 className="font-semibold truncate text-base">{app.name}</h1>
+        <h1 className="font-semibold truncate text-base min-w-0">{app.name}</h1>
         <span className="rt-pill shrink-0">PRO</span>
+        {cloud && <button type="button" className="rt-btn rt-btn-sm rt-btn-primary ml-auto shrink-0" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
       </div>
       {!ready && <div className="absolute inset-x-0 top-[60px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
-      <iframe key={app.slug} src={app.path} title={app.name} className="ruang-frame w-full border-0" allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => setReady(true)} />
+      <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className="ruang-frame w-full border-0" allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); check(); }} />
     </div>
   );
 }

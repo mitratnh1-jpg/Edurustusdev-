@@ -129,13 +129,12 @@ Admin (`/api/admin/edu/...`, Cloudflare Access, khusus peran admin): `summary`, 
 - Kuota kiriman per bulan dihitung di `edu_usage`, dengan zona waktu WIB.
 - Hasil bisa dilihat dan diunduh sebagai CSV di `/akun/#pengumpul`. CSV memakai BOM untuk Excel dan dilindungi dari injeksi rumus.
 
-## Tombol Cloud di studio
+## Tombol Cloud (khusus paket PRO)
 
-- `web/public/edu-cloud.js` dan `edu-cloud.css` dimuat di kelima studio. Tombol **☁ Cloud** mengambil snapshot data studio dari localStorage dan IndexedDB, mengompres dengan gzip, lalu menyimpannya ke slot cadangan.
-- Kunci yang mengandung `token` tidak ikut disimpan.
-- **Pulihkan** menulis ulang data lalu memuat ulang halaman.
-- Tanpa login atau paket, tombol mengarahkan ke `/akun/`.
-- Studio tetap berjalan penuh tanpa akun. Cloud hanya tambahan.
+- Tidak ada tombol Cloud mengambang di versi Free. `web/public/edu-cloud.js` hanya aktif bila studio dibuka di ruang kerja akun (`window.EDU_RUANG` dari `edu-ruang.js`), lalu menyediakan `window.EDU_CLOUD.open()`.
+- Tombol **☁ Cloud** ada di bilah atas ruang kerja (`Frame` di `web/src/akun/Ruang.tsx`) dan hanya muncul untuk aplikasi yang mendukung cadangan cloud (kelima studio).
+- Cloud mengambil snapshot data studio dari localStorage dan IndexedDB, mengompres dengan gzip, lalu menyimpannya ke slot cadangan. Kunci yang mengandung `token` tidak ikut disimpan.
+- **Pulihkan** menulis ulang data lalu memuat ulang studio di dalam ruang kerja.
 
 ## Retensi dan pembersihan
 
