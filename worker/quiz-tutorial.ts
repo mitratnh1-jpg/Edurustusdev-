@@ -20,7 +20,7 @@ ${ask('Apakah perlu internet?', 'Murid perlu internet untuk membuka tautan kuis,
 ${ask('Bisakah murid membuka video di luar kuis?', 'Tidak dari layar kuis: pemutar dikunci tanpa tombol keluar, jendela baru, atau layar penuh. Pada jalur Basic, tautan video tetap ada di berkas kuis, jadi jangan andalkan ini untuk ujian berisiko tinggi.')}
 ${ask('Apakah hasil terkirim otomatis?', 'Tidak pada Basic Manual. Murid harus menekan kirim sendiri.')}
 ${ask('Apakah nilai di grup terlihat teman?', 'Ya. Semua anggota grup bisa membaca. Jika nilai perlu dirahasiakan, pakai email atau nomor guru.')}
-${ask('Amankah untuk ujian penting?', 'Basic Manual cocok untuk latihan. Kunci jawaban ada di berkas kuis dan laporan bisa diubah. Untuk penilaian di server, pakai jalur Connected.')}
+${ask('Amankah untuk ujian penting?', 'Basic Manual cocok untuk latihan. Kunci jawaban ada di berkas kuis dan laporan bisa diubah. Untuk penilaian di server, pakai jalur Connected dengan Apps Script Anda sendiri, atau Pengumpul hasil PRO di halaman <a href="/akun/#pengumpul">Akun</a> tanpa memasang Apps Script.')}
 ${ask('Tombol tidak membuka aplikasi?', 'Gunakan Salin ringkasan atau Unduh laporan, lalu kirim secara manual.')}
 ${ask('Bagaimana agar soal tidak hilang?', 'Buka Bank Soal dan tekan Cadangkan semua secara berkala.')}
 <p><a class="btn btn-sky btn-lg" href="/tools/quiz-studio/">Buka Quiz Studio →</a></p>

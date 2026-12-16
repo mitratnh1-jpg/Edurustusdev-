@@ -96,18 +96,18 @@ function friendly(status: number, d: Row | null): string {
   if (code === '23514' || code === '22P02' || code === '22023') return 'Isian tidak memenuhi format yang diminta.';
   if (code === '42501' || status === 401 || status === 403) return 'Server tidak diizinkan mengakses database SADIRA PRO. Periksa kunci rahasia database.';
   if (code === 'P0001' && msg && msg.length <= 160) return msg;
-  if (status === 404) return 'Fungsi server_admin belum ada. Jalankan migrasi database SADIRA PRO terbaru.';
+  if (status === 404) return 'Fungsi server database belum ada. Jalankan migrasi database cloud terbaru.';
   return 'SADIRA PRO sedang tidak dapat dihubungi. Coba lagi beberapa saat.';
 }
 
-export async function sadiraCall(env: Env, actor: string, action: string, args: Row = {}): Promise<{ ok: true; data: Row } | { ok: false; status: number; detail: string }> {
+export async function sadiraCall(env: Env, actor: string, action: string, args: Row = {}, rpc = 'server_admin'): Promise<{ ok: true; data: Row } | { ok: false; status: number; detail: string }> {
   const cfg = sadiraConfig(env);
   if (!cfg) return { ok: false, status: 503, detail: 'SADIRA PRO belum dihubungkan ke panel admin.' };
   const headers: Record<string, string> = { apikey: cfg.key, 'Content-Type': 'application/json', Accept: 'application/json' };
   if (cfg.key.split('.').length === 3) headers.Authorization = 'Bearer ' + cfg.key;
   let res: Response;
   try {
-    res = await fetch(cfg.url + '/rest/v1/rpc/server_admin', {
+    res = await fetch(cfg.url + '/rest/v1/rpc/' + rpc, {
       method: 'POST', headers, body: JSON.stringify({ p_actor_email: actor, p_action: action, p_args: args }), signal: AbortSignal.timeout(8000),
     });
   } catch {

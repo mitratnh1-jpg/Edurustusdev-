@@ -9,6 +9,7 @@ import { secure } from './security';
 import { handleContact } from './contact';
 import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
+import { handleEdu, serveEduFile, eduCleanup } from './edu';
 
 // Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
 const EEA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
@@ -19,6 +20,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     const user = await authenticate(req, env);
     if (!user) return json({ error: 'unauthorized' }, 401);
     try { return await handleAdmin(req, env, ctx, user, p); } catch (e) { console.error('admin error', e instanceof Error ? e.message : e); return json({ error: 'server' }, 500); }
+  }
+  if (p.startsWith('/api/edu/')) {
+    try { return await handleEdu(req, env, ctx, p); } catch (e) { console.error('edu error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
   }
   if (p === '/api/health') return json({ ok: true, time: nowIso() });
   if (p === '/api/public/event' && m === 'POST') { // analitik agregat tanpa PII; hanya nama peristiwa dari allowlist
@@ -38,6 +42,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p === '/api/public/contact') return handleContact(req, env, ctx);
   if (p.startsWith('/api/')) return json({ error: 'notfound' }, 404);
 
+  if (p.startsWith('/media/edu/') && (m === 'GET' || m === 'HEAD')) return serveEduFile(env, p.slice(11), m === 'HEAD');
   if (p.startsWith('/media/') && (m === 'GET' || m === 'HEAD')) return serveMedia(req, env, ctx, async () => !!(await authenticate(req, env)));
   if (p === '/favicon.ico') return Response.redirect(originOf(env, req) + '/icon-192.png', 301); // crawler & peramban lama selalu meminta jalur ini
   if (p === '/robots.txt') return robots(env, req);
@@ -84,6 +89,8 @@ export default {
     await env.DB.prepare('DELETE FROM contact_messages WHERE created_at < ?').bind(new Date(Date.now() - 365 * 864e5).toISOString()).run();
     // retensi analitik: 400 hari
     await env.DB.prepare('DELETE FROM visit_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run().catch(() => undefined);
+    const t = new Date();
+    if (t.getUTCHours() === 19 && t.getUTCMinutes() < 10) ctx.waitUntil(eduCleanup(env).catch(e => console.error('edu cleanup', e instanceof Error ? e.message : e)));
     await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();
   },
 };

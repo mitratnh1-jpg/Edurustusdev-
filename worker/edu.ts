@@ -1,0 +1,473 @@
+import { type Env, type Row, json, clip, clientIp, nowIso } from './util';
+import { sadiraConfig, sadiraCall } from './sadira-admin';
+
+export const EDU_APPS = ['lesson-planner', 'assessment-studio', 'learning-media-studio', 'quiz-studio', 'worksheet-studio'] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLOT_RE = /^[a-z0-9-]{1,40}$/;
+const CID_RE = /^[a-z0-9]{24}$/;
+const FILE_RE = /^[a-z0-9]{24}\.(png|jpg|webp|gif|pdf|mp3)$/;
+const KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
+const ID_RE = /^[A-Za-z0-9._:-]{1,80}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FILE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3' };
+const MAX_DOC = 1_500_000, MAX_FILE = 10 * 1024 * 1024, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
+export const QUIZ_VERSION = '2.1.0';
+
+export type EduUser = { uid: string; email: string };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string };
+const NONE: Ent = { status: 'none', plan: null, features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
+
+const enc = new TextEncoder();
+const b64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), c => c.charCodeAt(0));
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+export const sha256 = async (s: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+export function rid(n: number): string {
+  const a = 'abcdefghijklmnopqrstuvwxyz0123456789', b = new Uint8Array(n); crypto.getRandomValues(b);
+  let o = ''; for (const x of b) o += a[x % 36]; return o;
+}
+export const month = (ms = Date.now()) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 7);
+const eq = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+
+let jwks: { at: number; keys: Row[] } | null = null;
+const seen = new Map<string, { uid: string; email: string; until: number }>();
+
+async function verifySig(alg: string, jwk: Row, data: Uint8Array, sig: Uint8Array): Promise<boolean> {
+  try {
+    if (alg === 'ES256') {
+      const k = await crypto.subtle.importKey('jwk', jwk as JsonWebKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+      return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sig, data);
+    }
+    const k = await crypto.subtle.importKey('jwk', jwk as JsonWebKey, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k, sig, data);
+  } catch { return false; }
+}
+
+export function readClaims(token: string): { head: Row; pay: Row } | null {
+  const p = token.split('.'); if (p.length !== 3) return null;
+  try {
+    const dec = new TextDecoder();
+    return { head: JSON.parse(dec.decode(b64u(p[0]))), pay: JSON.parse(dec.decode(b64u(p[1]))) };
+  } catch { return null; }
+}
+
+export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
+  const h = req.headers.get('Authorization') || '', t = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  if (!t || t.length > 4096) return null;
+  const cfg = sadiraConfig(env), c = readClaims(t); if (!cfg || !c) return null;
+  const { head, pay } = c, now = Date.now() / 1000;
+  if (typeof pay.exp !== 'number' || pay.exp < now || pay.role !== 'authenticated' || !UUID_RE.test(String(pay.sub || ''))) return null;
+  if (pay.iss && pay.iss !== cfg.url + '/auth/v1') return null;
+  const uid = String(pay.sub).toLowerCase(), email = String(pay.email || '').toLowerCase();
+  if (head.alg === 'ES256' || head.alg === 'RS256') {
+    if (!jwks || Date.now() - jwks.at > 3600_000 || !jwks.keys.some(k => k.kid === head.kid)) {
+      try {
+        const r = await fetch(cfg.url + '/auth/v1/.well-known/jwks.json', { headers: { apikey: cfg.key }, signal: AbortSignal.timeout(5000) });
+        if (r.ok) jwks = { at: Date.now(), keys: ((await r.json()) as Row).keys || [] };
+      } catch { /* jaringan */ }
+    }
+    const k = jwks?.keys.find(x => x.kid === head.kid); if (!k) return null;
+    const p = t.split('.');
+    return (await verifySig(head.alg, k, enc.encode(p[0] + '.' + p[1]), b64u(p[2]))) ? { uid, email } : null;
+  }
+  const key = await sha256(t), hit = seen.get(key);
+  if (hit && hit.until > Date.now()) return { uid: hit.uid, email: hit.email };
+  try {
+    const r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return null;
+    const u = (await r.json()) as Row;
+    if (String(u.id || '').toLowerCase() !== uid) return null;
+    if (seen.size > 500) seen.clear();
+    seen.set(key, { uid, email: String(u.email || email).toLowerCase(), until: Math.min(pay.exp * 1000, Date.now() + 300_000) });
+    return { uid, email: String(u.email || email).toLowerCase() };
+  } catch { return null; }
+}
+
+export async function entitlement(env: Env, uid: string, fresh = false): Promise<Ent> {
+  const row = await env.DB.prepare('SELECT data, checked_at FROM edu_ent WHERE uid = ?').bind(uid).first<Row>();
+  const age = row ? Date.now() - Number(row.checked_at) : Infinity;
+  if (row && !fresh && age < ENT_TTL) return JSON.parse(row.data);
+  const r = await sadiraCall(env, SYSTEM, 'entitlement', { user_id: uid }, 'server_edu');
+  if (!r.ok) return row && age < 6 * ENT_TTL ? JSON.parse(row.data) : NONE;
+  const e = { ...NONE, ...(r.data as Ent) };
+  await env.DB.prepare('INSERT INTO edu_ent (uid, data, checked_at) VALUES (?,?,?) ON CONFLICT(uid) DO UPDATE SET data = excluded.data, checked_at = excluded.checked_at').bind(uid, JSON.stringify(e), Date.now()).run();
+  return e;
+}
+const canStudio = (e: Ent) => e.status === 'active' && e.features.includes('studio');
+
+async function usage(env: Env, uid: string) {
+  const [d, f, s] = await env.DB.batch([
+    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_docs WHERE uid = ?').bind(uid),
+    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_files WHERE uid = ?').bind(uid),
+    env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()),
+  ]);
+  const dr = (d.results?.[0] || {}) as Row, fr = (f.results?.[0] || {}) as Row, sr = (s.results?.[0] || {}) as Row;
+  return { docs: Number(dr.n) || 0, doc_bytes: Number(dr.b) || 0, files: Number(fr.n) || 0, file_bytes: Number(fr.b) || 0, submissions_month: Number(sr.submissions) || 0, month: month() };
+}
+
+const bad = (detail: string, s = 400) => json({ error: 'invalid', detail }, s);
+const need = (e: Ent) => json({ error: 'plan', detail: e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : 'Fitur ini bagian dari paket PRO. Aktifkan paket di halaman Akun.' }, 402);
+
+export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p: string): Promise<Response> {
+  const m = req.method, seg = p.split('/').slice(3);
+  if (seg[0] === 'q' && seg[1]) return collector(req, env, seg[1]);
+  if (req.headers.get('Origin') && req.headers.get('Origin') !== (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '')) return json({ error: 'origin' }, 403);
+  if (!sadiraConfig(env)) return json({ error: 'unconfigured', detail: 'Layanan akun belum dihubungkan.' }, 503);
+  const user = await eduUser(req, env);
+  if (!user) return json({ error: 'unauthorized', detail: 'Sesi berakhir. Masuk lagi di halaman Akun.' }, 401);
+  if (env.RATE_LIMITER_ADMIN && !(await env.RATE_LIMITER_ADMIN.limit({ key: 'edu:' + user.uid })).success) return json({ error: 'rate', detail: 'Terlalu banyak permintaan. Tunggu sebentar.' }, 429);
+  const uid = user.uid;
+
+  if (seg[0] === 'me' && m === 'GET') {
+    const e = await entitlement(env, uid, new URL(req.url).searchParams.has('fresh'));
+    return json({ entitlement: e, usage: await usage(env, uid), apps: EDU_APPS });
+  }
+
+  if (seg[0] === 'docs') {
+    const app = seg[1] || new URL(req.url).searchParams.get('app') || '', slot = seg[2] || '';
+    if (app && !(EDU_APPS as readonly string[]).includes(app)) return bad('Aplikasi tidak dikenal.');
+    if (!seg[1] && m === 'GET') {
+      const r = await env.DB.prepare(`SELECT app, slot, title, bytes, version, updated_at FROM edu_docs WHERE uid = ?${app ? ' AND app = ?' : ''} ORDER BY updated_at DESC LIMIT 200`).bind(...(app ? [uid, app] : [uid])).all<Row>();
+      return json({ docs: r.results || [] });
+    }
+    if (!app || !SLOT_RE.test(slot)) return bad('Nama cadangan tidak valid.');
+    if (m === 'GET') {
+      const e = await entitlement(env, uid);
+      if (e.status === 'none') return need(e);
+      const r = await env.DB.prepare('SELECT body, title, version, updated_at FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).first<Row>();
+      if (!r) return json({ error: 'notfound', detail: 'Cadangan tidak ditemukan.' }, 404);
+      return new Response(r.body as ArrayBuffer, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Version': String(r.version), 'X-Title': encodeURIComponent(String(r.title)), 'X-Updated': String(r.updated_at) } });
+    }
+    if (m === 'DELETE') {
+      await env.DB.prepare('DELETE FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).run();
+      return json({ ok: true });
+    }
+    if (m === 'PUT') {
+      const e = await entitlement(env, uid);
+      if (!canStudio(e)) return need(e);
+      const len = Number(req.headers.get('Content-Length') || 0);
+      if (len > MAX_DOC) return bad('Cadangan terlalu besar (maks. 1,5 MB setelah dipadatkan). Kurangi gambar yang disisipkan langsung.', 413);
+      const body = await req.arrayBuffer();
+      if (!body.byteLength || body.byteLength > MAX_DOC) return bad('Cadangan kosong atau terlalu besar (maks. 1,5 MB setelah dipadatkan).', 413);
+      const b = new Uint8Array(body, 0, 2); if (b[0] !== 0x1f || b[1] !== 0x8b) return bad('Format cadangan tidak dikenal.');
+      let title = ''; try { title = clip(decodeURIComponent(req.headers.get('X-Title') || ''), 80); } catch { title = ''; }
+      const base = Number(req.headers.get('X-Base-Version') || 0), force = req.headers.get('X-Force') === '1';
+      const cur = await env.DB.prepare('SELECT version, bytes FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).first<Row>();
+      const u = await usage(env, uid);
+      if (!cur && u.docs >= e.docs_limit) return bad(`Batas ${e.docs_limit} cadangan untuk paket Anda tercapai. Hapus cadangan lama di halaman Akun.`, 409);
+      if (u.doc_bytes + u.file_bytes - (Number(cur?.bytes) || 0) + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas atau cadangan lama.', 409);
+      if (cur && !force && base !== Number(cur.version)) return json({ error: 'conflict', detail: 'Cadangan di cloud lebih baru dari yang Anda buka (disimpan dari perangkat lain). Pulihkan dulu atau timpa dengan sengaja.', version: cur.version }, 409);
+      const v = (Number(cur?.version) || 0) + 1, at = nowIso();
+      await env.DB.prepare('INSERT INTO edu_docs (uid, app, slot, title, body, bytes, version, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(uid, app, slot) DO UPDATE SET title = excluded.title, body = excluded.body, bytes = excluded.bytes, version = excluded.version, updated_at = excluded.updated_at')
+        .bind(uid, app, slot, title || slot, body, body.byteLength, v, at).run();
+      return json({ ok: true, version: v, updated_at: at, bytes: body.byteLength });
+    }
+  }
+
+  if (seg[0] === 'files') {
+    if (m === 'GET' && !seg[1]) {
+      const r = await env.DB.prepare('SELECT key, name, type, bytes, created_at FROM edu_files WHERE uid = ? ORDER BY created_at DESC LIMIT 300').bind(uid).all<Row>();
+      return json({ files: (r.results || []).map(x => ({ ...x, url: '/media/edu/' + x.key })) });
+    }
+    if (m === 'POST' && !seg[1]) {
+      if (env.RATE_LIMITER_UPLOAD && !(await env.RATE_LIMITER_UPLOAD.limit({ key: 'edu:' + uid })).success) return json({ error: 'rate', detail: 'Terlalu banyak unggahan. Tunggu sebentar.' }, 429);
+      const e = await entitlement(env, uid);
+      if (!canStudio(e)) return need(e);
+      const type = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase(), ext = FILE_TYPES[type];
+      if (!ext) return bad('Jenis berkas tidak didukung. Pakai PNG, JPG, WEBP, GIF, PDF, atau MP3.', 415);
+      if (Number(req.headers.get('Content-Length') || 0) > MAX_FILE) return bad('Berkas terlalu besar (maks. 10 MB).', 413);
+      const body = await req.arrayBuffer();
+      if (!body.byteLength || body.byteLength > MAX_FILE) return bad('Berkas kosong atau terlalu besar (maks. 10 MB).', 413);
+      const u = await usage(env, uid);
+      if (u.doc_bytes + u.file_bytes + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas lama.', 409);
+      let name = ''; try { name = clip(decodeURIComponent(req.headers.get('X-Name') || ''), 120); } catch { name = ''; }
+      const key = rid(24) + '.' + ext;
+      await env.MEDIA.put('edu/' + key, body, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } });
+      await env.DB.prepare('INSERT INTO edu_files (key, uid, name, type, bytes, created_at) VALUES (?,?,?,?,?,?)').bind(key, uid, name || key, type, body.byteLength, nowIso()).run();
+      return json({ ok: true, key, url: '/media/edu/' + key, bytes: body.byteLength });
+    }
+    if (m === 'DELETE' && seg[1] && FILE_RE.test(seg[1])) {
+      const r = await env.DB.prepare('DELETE FROM edu_files WHERE key = ? AND uid = ? RETURNING key').bind(seg[1], uid).first<Row>();
+      if (r) ctx.waitUntil(env.MEDIA.delete('edu/' + seg[1]));
+      return json({ ok: true });
+    }
+  }
+
+  if (seg[0] === 'collectors') {
+    const id = seg[1] || '';
+    if (m === 'GET' && !id) {
+      const r = await env.DB.prepare(`SELECT c.id, c.label, c.active, c.created_at,
+        (SELECT COUNT(*) FROM edu_attempts a WHERE a.collector = c.id AND a.status <> 'issued') AS results,
+        (SELECT COUNT(*) FROM edu_quiz_cfg q WHERE q.collector = c.id AND q.active = 1) AS quizzes
+        FROM edu_collectors c WHERE c.uid = ? ORDER BY c.created_at DESC LIMIT 50`).bind(uid).all<Row>();
+      return json({ collectors: r.results || [] });
+    }
+    if (m === 'POST' && !id) {
+      const e = await entitlement(env, uid);
+      if (!canStudio(e)) return need(e);
+      const d = await readJson(req, 2000); const label = clip(d?.label, 80) || 'Pengumpul hasil';
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors WHERE uid = ?').bind(uid).first<Row>();
+      if (Number(n?.n) >= 20) return bad('Batas 20 pengumpul tercapai. Hapus yang tidak dipakai.', 409);
+      const cid = rid(24), token = rid(40);
+      await env.DB.prepare('INSERT INTO edu_collectors (id, uid, label, admin_hash, active, created_at) VALUES (?,?,?,?,1,?)').bind(cid, uid, label, await sha256(token), nowIso()).run();
+      return json({ ok: true, id: cid, admin_token: token });
+    }
+    if (!CID_RE.test(id)) return bad('Pengumpul tidak valid.');
+    const own = await env.DB.prepare('SELECT id FROM edu_collectors WHERE id = ? AND uid = ?').bind(id, uid).first<Row>();
+    if (!own) return json({ error: 'notfound', detail: 'Pengumpul tidak ditemukan.' }, 404);
+    if (m === 'GET' && seg[2] === 'results') {
+      const r = await env.DB.prepare("SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at FROM edu_attempts WHERE collector = ? AND status <> 'issued' ORDER BY created_at DESC LIMIT 3000").bind(id).all<Row>();
+      return json({ results: (r.results || []).map(x => ({ ...x, result: x.result ? JSON.parse(x.result) : null })) });
+    }
+    if (m === 'POST' && seg[2] === 'token') {
+      const token = rid(40);
+      await env.DB.prepare('UPDATE edu_collectors SET admin_hash = ? WHERE id = ?').bind(await sha256(token), id).run();
+      return json({ ok: true, admin_token: token });
+    }
+    if (m === 'POST' && seg[2] === 'active') {
+      const d = await readJson(req, 200);
+      await env.DB.prepare('UPDATE edu_collectors SET active = ? WHERE id = ?').bind(d?.active ? 1 : 0, id).run();
+      return json({ ok: true });
+    }
+    if (m === 'DELETE' && !seg[2]) {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM edu_attempts WHERE collector = ?').bind(id),
+        env.DB.prepare('DELETE FROM edu_quiz_cfg WHERE collector = ?').bind(id),
+        env.DB.prepare('DELETE FROM edu_collectors WHERE id = ?').bind(id),
+      ]);
+      return json({ ok: true });
+    }
+  }
+  return json({ error: 'notfound' }, 404);
+}
+
+async function readJson(req: Request, max: number): Promise<Row | null> {
+  const t = await req.text(); if (!t || t.length > max) return null;
+  try { const d = JSON.parse(t); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; }
+}
+
+const cors = { 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' };
+const qok = (d: Row) => json({ ok: true, ...d }, 200, cors);
+const qfail = (code: string, message: string) => json({ ok: false, code, message }, 200, cors);
+const s = (v: unknown, n: number) => String(v == null ? '' : v).slice(0, n);
+export const norm = (v: unknown) => s(v, 4000).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+type KeyItem = { id: string; type: string; points: number; key: string[]; explanation: string };
+const given = (type: string, a: unknown) => {
+  if (!Array.isArray(a)) return false;
+  if (type === 'multiple_select' || type === 'matching') return a.some(x => s(x, 4000).trim() !== '');
+  return a.length > 0 && s(a[0], 4000).trim() !== '';
+};
+const letters = (arr: unknown[]) => [...new Set((arr || []).map(x => s(x, 10).toUpperCase().trim()).filter(Boolean))].sort();
+
+export function scoreAnswers(keyList: KeyItem[], answers: Record<string, string[]>) {
+  let earned = 0, total = 0, ok = 0, wrong = 0, blank = 0, manual = 0; const review: Row = {};
+  for (const q of keyList) {
+    const a = answers[q.id] || [], pts = Number(q.points) || 0, t = q.type, g = given(t, a), key = q.key || [];
+    let ratio = 0, hits = 0;
+    if (t === 'essay') { manual++; if (!g) blank++; review[q.id] = { correct: false, manual: true, key, explanation: q.explanation || '' }; continue; }
+    total += pts;
+    if (g) {
+      if (t === 'short_answer') ratio = key.map(norm).filter(Boolean).includes(norm(a[0])) ? 1 : 0;
+      else if (t === 'multiple_select') { const A = letters(a), K = letters(key); ratio = K.length && A.length === K.length && A.every((x, i) => x === K[i]) ? 1 : 0; }
+      else if (t === 'matching') { key.forEach((k, i) => { if (norm(a[i]) !== '' && norm(a[i]) === norm(k)) hits++; }); ratio = key.length ? hits / key.length : 0; }
+      else ratio = s(a[0], 200).toLowerCase() === s(key[0], 200).toLowerCase() ? 1 : 0;
+    }
+    if (!g) blank++; else { earned += pts * ratio; if (ratio === 1) ok++; else wrong++; }
+    review[q.id] = { correct: g && ratio === 1, ratio, hits, of: key.length, key, explanation: q.explanation || '' };
+  }
+  return { score: total ? Math.round(earned / total * 1000) / 10 : (manual ? null : 0), correct: ok, wrong, unanswered: blank, manual, review };
+}
+
+function cleanAnswers(raw: unknown, keyList: KeyItem[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {}; if (!raw || typeof raw !== 'object') return out;
+  for (const q of keyList) {
+    const a = (raw as Row)[q.id]; if (!Array.isArray(a) || !a.length) continue;
+    out[q.id] = q.type === 'multiple_select' ? a.slice(0, 8).map(x => s(x, 4)) : q.type === 'matching' ? a.slice(0, 10).map(x => s(x, 200)) : [s(a[0], q.type === 'essay' ? 3000 : 500)];
+  }
+  return out;
+}
+
+async function ownerOk(env: Env, uid: string): Promise<string | null> {
+  const e = await entitlement(env, uid);
+  if (!canStudio(e)) return 'Pengumpulan hasil dinonaktifkan: paket PRO guru tidak aktif.';
+  const r = await env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()).first<Row>();
+  if ((Number(r?.submissions) || 0) >= e.submissions_month) return 'Kuota pengumpulan bulan ini sudah habis. Hubungi guru.';
+  return null;
+}
+const bump = (env: Env, uid: string) => env.DB.prepare('INSERT INTO edu_usage (uid, month, submissions) VALUES (?,?,1) ON CONFLICT(uid, month) DO UPDATE SET submissions = submissions + 1').bind(uid, month());
+
+export async function collector(req: Request, env: Env, id: string): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
+  if (!CID_RE.test(id)) return qfail('invalid', 'Alamat pengumpul tidak valid.');
+  const c = await env.DB.prepare('SELECT uid, admin_hash, active FROM edu_collectors WHERE id = ?').bind(id).first<Row>();
+  if (!c) return qfail('inactive', 'Alamat pengumpul tidak ditemukan.');
+  if (req.method === 'GET') return qok({ service: 'quiz-studio-connected', version: QUIZ_VERSION, configured: true, enabled: !!c.active });
+  if (req.method !== 'POST') return qfail('invalid', 'Metode tidak didukung.');
+  if (env.RATE_LIMITER_PUBLIC && !(await env.RATE_LIMITER_PUBLIC.limit({ key: 'q:' + id + ':' + clientIp(req) })).success) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
+  const raw = await req.text(); if (!raw || raw.length > 150_000) return qfail('invalid', 'Ukuran data tidak valid.');
+  let d: Row; try { d = JSON.parse(raw); } catch { return qfail('invalid', 'Data tidak dapat dibaca.'); }
+  if (!d || typeof d !== 'object') return qfail('invalid', 'Data tidak valid.');
+  const uid = String(c.uid);
+
+  if (d.format === 'rutus-worksheet-submit') {
+    if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
+    if (!d.student || !d.worksheet || !d.result || !Array.isArray(d.rows)) return qfail('invalid', 'Format tidak valid.');
+    const aid = 'ws-' + (await sha256(id + '|' + s(d.attempt, 200))).slice(0, 32);
+    if (await env.DB.prepare('SELECT 1 FROM edu_attempts WHERE id = ?').bind(aid).first()) return qok({ duplicate: true });
+    const why = await ownerOk(env, uid); if (why) return qfail('inactive', why);
+    const r = d.result as Row, name = s(d.student.name, 80).trim(), cls = s(d.student['class'], 40).trim(), now = Date.now();
+    const result = { score: r.score == null ? null : Number(r.score), correct: Number(r.correct) || 0, wrong: Number(r.wrong) || 0, pending: Number(r.pending) || 0, answered: s(r.answered + '/' + r.questions, 20), duration_seconds: Number(d.duration_sec) || 0, finished_at: s(d.finished_at, 40), rows: (d.rows as Row[]).slice(0, 200).map(x => ({ n: s(x?.n, 10), q: s(x?.q, 300), a: s(x?.a, 1000), g: s(x?.g, 40) })) };
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'worksheet',?,?,?,?,?,?,'',?,?,'submitted',?,?)")
+        .bind(aid, id, s(d.worksheet.id || 'lembar', 80), Number(d.worksheet.version) || 1, s(d.worksheet.title, 120), norm(name) + '|' + norm(cls), name || 'Tanpa nama', cls, now, now, JSON.stringify(result), nowIso()),
+      bump(env, uid),
+    ]);
+    return qok({});
+  }
+
+  const a = d.action;
+  if (a === 'ping') return qok({ version: QUIZ_VERSION, configured: true });
+  if (a === 'adminPing' || a === 'registerQuiz' || a === 'deactivateQuiz') {
+    if (!eq(await sha256(s(d.admin_token, 200)), String(c.admin_hash))) return qfail('unauthorized', 'Token admin salah.');
+    if (a === 'adminPing') return qok({ version: QUIZ_VERSION, sheet: 'Rutusdev Edu Cloud' });
+    const q = d.config as Row;
+    if (!q || !ID_RE.test(s(q.quiz_id, 100)) || !(Number(q.quiz_version) >= 1) || !Array.isArray(q.answer_key) || q.answer_key.length > 200) return qfail('invalid', 'Konfigurasi kuis tidak valid.');
+    const qid = s(q.quiz_id, 80), ver = Math.floor(Number(q.quiz_version));
+    if (a === 'deactivateQuiz') { await env.DB.prepare('UPDATE edu_quiz_cfg SET active = 0 WHERE collector = ? AND quiz_id = ?').bind(id, qid).run(); return qok({}); }
+    const e = await entitlement(env, uid, true); if (!canStudio(e)) return qfail('inactive', 'Paket PRO tidak aktif. Aktifkan di halaman Akun.');
+    const key: KeyItem[] = (q.answer_key as Row[]).map(k => ({ id: s(k?.id, 60), type: s(k?.type, 20), points: Number(k?.points) || 0, key: (Array.isArray(k?.key) ? k.key : []).slice(0, 20).map((x: unknown) => s(x, s(k?.type, 20) === 'essay' ? 1000 : 200)), explanation: s(k?.explanation, 1000) }));
+    const st = (q.settings || {}) as Row, settings = { duration_seconds: Number(st.duration_seconds) || 0, attempt_limit: Number(st.attempt_limit) || 0, question_count: key.length, show_explanation: !!st.show_explanation, include_answers: !!st.include_answers };
+    await env.DB.batch([
+      env.DB.prepare('UPDATE edu_quiz_cfg SET active = 0 WHERE collector = ? AND quiz_id = ? AND version <> ?').bind(id, qid, ver),
+      env.DB.prepare('INSERT INTO edu_quiz_cfg (collector, quiz_id, version, title, settings, answer_key, active, created_at) VALUES (?,?,?,?,?,?,1,?) ON CONFLICT(collector, quiz_id, version) DO UPDATE SET title = excluded.title, settings = excluded.settings, answer_key = excluded.answer_key, active = 1')
+        .bind(id, qid, ver, s(q.quiz_title, 120), JSON.stringify(settings), JSON.stringify(key), nowIso()),
+    ]);
+    return qok({ registered: key.length });
+  }
+  if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
+  const qid = s(d.quiz_id, 100), ver = Number(d.quiz_version);
+  if (!ID_RE.test(qid) || !(ver >= 1)) return qfail('invalid', 'Data kuis tidak valid.');
+  const cfg = await env.DB.prepare('SELECT title, settings, answer_key FROM edu_quiz_cfg WHERE collector = ? AND quiz_id = ? AND version = ? AND active = 1').bind(id, qid, ver).first<Row>();
+  if (!cfg) return qfail('inactive', a === 'start' ? 'Kuis tidak aktif atau belum didaftarkan guru.' : 'Kuis tidak aktif.');
+  const settings = JSON.parse(cfg.settings) as Row, keyList = JSON.parse(cfg.answer_key) as KeyItem[];
+
+  if (a === 'start') {
+    const name = s(d.student_name, 80).trim(), kls = s(d.student_class, 40).trim();
+    if (!name) return qfail('invalid', 'Data awal tidak lengkap.');
+    const why = await ownerOk(env, uid); if (why) return qfail('inactive', why);
+    const nameKey = norm(name) + '|' + norm(kls), limit = Number(settings.attempt_limit) || 0, now = Date.now();
+    if (limit > 0) {
+      const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status <> 'void'").bind(id, qid, nameKey).first<Row>();
+      if (Number(u?.n) >= limit) return qfail('attempt_limit', 'Batas percobaan untuk nama dan kelas ini sudah tercapai.');
+    }
+    const dur = Number(settings.duration_seconds) || 0, expires = now + (dur ? dur * 1000 : 6 * 3600_000) + 600_000;
+    const aid = 'att-' + now.toString(36) + '-' + rid(8), token = rid(48);
+    await env.DB.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, title, token_hash, name_key, name, cls, num, started_ms, expires_ms, status, created_at) VALUES (?,?,'quiz',?,?,?,?,?,?,?,?,?,?,'issued',?)")
+      .bind(aid, id, qid, ver, String(cfg.title), await sha256(token), nameKey, name, kls, s(d.student_number, 8), now, expires, nowIso()).run();
+    return qok({ attempt_id: aid, token, started_at_ms: now, now_ms: now, deadline_ms: dur ? now + dur * 1000 : 0, version: QUIZ_VERSION });
+  }
+  if (a === 'submit') {
+    const aid = s(d.attempt_id, 100), token = s(d.token, 200);
+    if (!ID_RE.test(aid) || token.length < 32 || token.length > 128) return qfail('invalid', 'Data pengiriman tidak valid.');
+    const row = await env.DB.prepare('SELECT * FROM edu_attempts WHERE id = ? AND collector = ?').bind(aid, id).first<Row>();
+    if (!row) return qfail('invalid', 'Sesi pengerjaan tidak ditemukan.');
+    if (!eq(String(row.token_hash), await sha256(token)) || row.quiz_id !== qid || Number(row.version) !== ver) return qfail('invalid', 'Token pengerjaan tidak cocok.');
+    if (row.status !== 'issued') { const pr = JSON.parse(row.result || '{}'); delete pr.answers; delete pr.events; return qok({ duplicate: true, result: pr }); }
+    const now = Date.now(); if (now > Number(row.expires_ms)) return qfail('expired', 'Waktu pengiriman sudah lewat. Hubungi guru untuk pengumpulan manual.');
+    const why = await ownerOk(env, uid); if (why) return qfail('inactive', why);
+    const answers = cleanAnswers(d.answers, keyList), g = scoreAnswers(keyList, answers), answered = keyList.length - g.unanswered;
+    const events = Array.isArray(d.events) ? (d.events as Row[]).slice(0, 300) : [], summary: Record<string, number> = {};
+    for (const ev of events) { const t = s(ev?.type, 40).replace(/[^a-z_]/g, ''); if (t) summary[t] = (summary[t] || 0) + 1; }
+    const started = Number(row.started_ms), dur = Math.round((now - started) / 1000), deadline = Number(settings.duration_seconds) || 0, hidden = Math.max(0, Math.min(dur, Number((d.client as Row)?.hidden_seconds) || 0));
+    let status = d.reason === 'timeout' ? 'timeout' : d.reason === 'auto' ? 'auto_submitted' : 'submitted'; if (deadline && now > started + deadline * 1000 + 15000) status += '_late';
+    const fmt = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 19) + '+07:00';
+    const saved: Row = {}; for (const q of keyList) if (answers[q.id] && (settings.include_answers || q.type === 'essay')) saved[q.id] = answers[q.id];
+    const result = { score: g.score, correct: g.correct, wrong: g.wrong, unanswered: g.unanswered, manual_pending: g.manual, answered, status, started_at: fmt(started), finished_at: fmt(now), finished_ms: now, duration_seconds: dur, active_seconds: Math.max(0, dur - hidden), warnings: summary.warning_shown || 0, events: summary, answers: Object.keys(saved).length ? saved : undefined };
+    const upd = await env.DB.prepare("UPDATE edu_attempts SET status = ?, result = ? WHERE id = ? AND status = 'issued'").bind(status, JSON.stringify(result), aid).run();
+    if (upd.meta.changes) await bump(env, uid).run();
+    const out: Row = { ...result }; delete out.answers; delete out.events; delete out.active_seconds; delete out.warnings;
+    if (settings.show_explanation) out.review = g.review;
+    return qok({ result: out });
+  }
+  return qfail('invalid', 'Aksi tidak dikenal.');
+}
+
+export async function serveEduFile(env: Env, name: string, head: boolean): Promise<Response> {
+  if (!FILE_RE.test(name)) return new Response('Not found', { status: 404 });
+  const o = await env.MEDIA.get('edu/' + name);
+  if (!o) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, max-age=300' } });
+  const h = new Headers(); o.writeHttpMetadata(h);
+  h.set('Cache-Control', 'public, max-age=31536000, immutable'); h.set('ETag', o.httpEtag); h.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (name.endsWith('.pdf')) h.set('Content-Disposition', 'inline');
+  return new Response(head ? null : o.body, { headers: h });
+}
+
+function adminCheck(action: string, d: Row): { args: Row } | { err: string } {
+  if (action === 'payment_confirm') {
+    const total = typeof d.expected_total === 'number' ? d.expected_total : NaN;
+    if (!UUID_RE.test(String(d.order_id || ''))) return { err: 'Tagihan tidak valid.' };
+    if (!Number.isInteger(total) || total < 1 || total > 100_000_000) return { err: 'Nominal tagihan tidak valid.' };
+    return { args: { order_id: String(d.order_id).toLowerCase(), expected_total: total, note: clip(d.note, 300) } };
+  }
+  if (action === 'payment_reject') {
+    const note = clip(d.note, 300);
+    if (!UUID_RE.test(String(d.order_id || ''))) return { err: 'Tagihan tidak valid.' };
+    if (note.length < 3) return { err: 'Isi alasan penolakan agar guru tahu yang perlu diperbaiki.' };
+    return { args: { order_id: String(d.order_id).toLowerCase(), note } };
+  }
+  if (action === 'grant') {
+    const email = clip(d.email, 200).toLowerCase(), days = typeof d.days === 'number' ? d.days : NaN, note = clip(d.note, 300);
+    if (!EMAIL_RE.test(email)) return { err: 'Email guru tidak valid.' };
+    if (!['studio', 'complete'].includes(d.plan)) return { err: 'Pilih paket PRO Studio atau PRO Guru Complete.' };
+    if (!Number.isInteger(days) || days < 1 || days > 366) return { err: 'Lama akses harus 1–366 hari.' };
+    if (!KEY_RE.test(String(d.grant_key || ''))) return { err: 'Kunci permintaan tidak valid. Muat ulang halaman.' };
+    if (note.length < 3) return { err: 'Isi alasan pemberian akses.' };
+    return { args: { email, plan: d.plan, days, grant_key: d.grant_key, note } };
+  }
+  return { err: 'Aksi tidak dikenal.' };
+}
+
+export async function handleEduAdmin(env: Env, actor: string, method: string, sub: string | undefined, payload: Row | null): Promise<Response> {
+  if (method === 'GET' && (sub === 'summary' || sub === undefined)) {
+    if (!sadiraConfig(env)) return json({ configured: false });
+    const r = await sadiraCall(env, actor, sub === 'summary' ? 'summary' : 'overview', {}, 'server_edu');
+    return r.ok ? json({ configured: true, ...r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
+  }
+  if (method === 'POST' && sub === undefined) {
+    if (!payload) return json({ error: 'invalid', detail: 'Payload tidak valid.' }, 400);
+    const action = String(payload.action || ''), c = adminCheck(action, payload.args && typeof payload.args === 'object' ? payload.args : {});
+    if ('err' in c) return json({ error: 'invalid', detail: c.err }, 400);
+    const r = await sadiraCall(env, actor, action, c.args, 'server_edu');
+    if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+    const users = Array.isArray(r.data.users) ? (r.data.users as unknown[]).map(String).filter(x => UUID_RE.test(x)).slice(0, 100) : [];
+    if (users.length) await env.DB.prepare(`DELETE FROM edu_ent WHERE uid IN (${users.map(() => '?').join(',')})`).bind(...users).run();
+    return json({ ok: true, result: r.data, action });
+  }
+  return json({ error: 'notfound' }, 404);
+}
+
+export async function eduCleanup(env: Env): Promise<void> {
+  const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE created_at < ? LIMIT 5000)').bind(ago(180)),
+    env.DB.prepare("DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE status = 'issued' AND created_at < ? LIMIT 5000)").bind(ago(2)),
+    env.DB.prepare('DELETE FROM edu_ent WHERE checked_at < ?').bind(Date.now() - 864e5),
+    env.DB.prepare('DELETE FROM edu_usage WHERE month < ?').bind(month(Date.now() - 400 * 864e5)),
+  ]);
+  if (!sadiraConfig(env)) return;
+  const r = await sadiraCall(env, SYSTEM, 'ended_users', {}, 'server_edu');
+  if (!r.ok || !Array.isArray(r.data)) return;
+  for (const uid of (r.data as unknown[]).map(String).filter(x => UUID_RE.test(x)).slice(0, 200)) {
+    const f = await env.DB.prepare('SELECT key FROM edu_files WHERE uid = ? LIMIT 1000').bind(uid).all<Row>();
+    const keys = (f.results || []).map(x => 'edu/' + x.key);
+    if (keys.length) await env.MEDIA.delete(keys);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM edu_files WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_docs WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_attempts WHERE collector IN (SELECT id FROM edu_collectors WHERE uid = ?)').bind(uid),
+      env.DB.prepare('DELETE FROM edu_quiz_cfg WHERE collector IN (SELECT id FROM edu_collectors WHERE uid = ?)').bind(uid),
+      env.DB.prepare('DELETE FROM edu_collectors WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid),
+    ]);
+  }
+}

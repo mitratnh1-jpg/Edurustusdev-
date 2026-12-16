@@ -18,7 +18,7 @@ ok(pm.questions[3].type === 'true_false', 'Markdown: TYPE benar/salah');
 ok(pm.questions[4].review && pm.questions[5].review && pm.warnings.length === 2, 'Markdown: kunci ambigu/hilang ditandai review');
 ok(QS.issues({ questions: pm.questions, quiz: {} }).some(i => /perlu ditinjau/.test(i.msg)), 'issues: soal review memblokir penerbitan');
 const rows = QS.parseCSV(QS.csvTemplate()); const cq = QS.rowsToQuestions(rows);
-ok(cq.questions.length === 3 && cq.questions[0].answer_key[0] === 'B' && cq.questions[1].type === 'true_false' && cq.questions[2].answer_key.length === 2 && !cq.warnings.length, 'CSV template terbaca');
+ok(cq.questions.length === 5 && cq.questions[0].answer_key[0] === 'B' && cq.questions[1].type === 'multiple_select' && cq.questions[1].answer_key.join() === 'A,C' && cq.questions[2].type === 'matching' && cq.questions[3].answer_key.length === 2 && cq.questions[4].type === 'essay' && !cq.warnings.length, 'CSV template terbaca');
 const v1 = { title: 'Lama', shuffle: true, explain: true, questions: [{ type: 'mc', q: 'Q?', opts: ['a', 'b', 'c', 'd'], correct: 2, exp: 'e' }, { type: 'tf', q: 'T', tf: false }, { type: 'short', q: 'S', answers: 'x;y' }] };
 const mig = QS.normalize(v1);
 ok(mig.migrated === 'v1' && mig.quiz.questions[0].answer_key[0] === 'C' && mig.quiz.questions[1].answer_key[0] === 'false' && mig.quiz.questions[2].answer_key.length === 2, 'Migrasi v1 -> v2');

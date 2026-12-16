@@ -1,0 +1,127 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'fs';
+import zlib from 'zlib';
+import { fileURLToPath } from 'node:url';
+const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
+const db = new DatabaseSync(':memory:');
+for (const f of ['0001_init', '0025_edu_pro_cloud']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
+const conv = (a) => a.map(x => x instanceof ArrayBuffer ? new Uint8Array(x) : x);
+const stmt = (sql, args = []) => ({ sql, args,
+  bind(...a) { return stmt(sql, a); },
+  async all() { return { results: db.prepare(sql).all(...conv(args)), meta: {} }; },
+  async first() { const r = db.prepare(sql).get(...conv(args)); if (r && r.body instanceof Uint8Array) r.body = r.body.buffer.slice(r.body.byteOffset, r.body.byteOffset + r.body.byteLength); return r ?? null; },
+  async run() { const r = db.prepare(sql).run(...conv(args)); return { meta: { changes: Number(r.changes) } }; } });
+const DB = { prepare: (s) => stmt(s), async batch(list) { db.exec('BEGIN'); try { const out = list.map(s => /^\s*select/i.test(s.sql) ? { results: db.prepare(s.sql).all(...conv(s.args)) } : (db.prepare(s.sql).run(...conv(s.args)), { results: [] })); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
+const R2 = new Map();
+const MEDIA = { async put(k, v, o) { R2.set(k, { v, o }); }, async get(k) { const x = R2.get(k); return x ? { body: x.v, httpEtag: '"e"', writeHttpMetadata(h) { h.set('Content-Type', x.o.httpMetadata.contentType); } } : null; }, async delete(k) { for (const x of [].concat(k)) R2.delete(x); } };
+const URLDB = 'https://abcdefghijklmnopqrst.supabase.co';
+const env = { DB, MEDIA, ASSETS: { fetch: async () => new Response('asset') }, ALLOWED_ORIGIN: 'http://localhost:8787', SADIRA_DB_URL: URLDB, SADIRA_DB_SECRET: 'sb_secret_abcdefghijklmnopqrstuvwxyz' };
+const ctx = { waitUntil: (p) => p };
+const BUILD = process.env.SMOKE_BUILD;
+const { default: w } = await import(BUILD + '/worker/index.js');
+const E = await import(BUILD + '/worker/edu.js');
+
+const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' }) + '.c2lnbmF0dXJl';
+const T1 = jwt(U1), T2 = jwt(U2);
+const ents = { [U1]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 }, [U2]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 } };
+const studio = (o = {}) => ({ status: 'active', plan: 'studio', features: ['studio'], docs_limit: 2, storage_mb: 1, submissions_month: 3, ...o });
+let ended = [], calls = 0;
+globalThis.fetch = async (u, init = {}) => {
+  u = String(u); calls++;
+  if (u === URLDB + '/auth/v1/user') {
+    const t = (init.headers.Authorization || '').slice(7);
+    return t === T1 ? Response.json({ id: U1, email: 'a@x.id' }) : t === T2 ? Response.json({ id: U2, email: 'b@x.id' }) : new Response('{}', { status: 401 });
+  }
+  if (u === URLDB + '/rest/v1/rpc/server_edu') {
+    const b = JSON.parse(init.body);
+    if (b.p_action === 'entitlement') return Response.json(ents[b.p_args.user_id]);
+    if (b.p_action === 'ended_users') return Response.json(ended);
+    if (b.p_action === 'payment_confirm') return Response.json({ ok: true, users: [U1] });
+    return Response.json({ ok: true });
+  }
+  return new Response('not mocked', { status: 599 });
+};
+
+const call = (path, init = {}) => w.fetch(new Request('http://localhost:8787' + path, init), env, ctx);
+const auth = (t, extra = {}) => ({ Authorization: 'Bearer ' + t, ...extra });
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS' : 'FAIL') + ' ' + m); if (!c) fail++; };
+
+let r = await call('/api/edu/me'); ok(r.status === 401, 'tanpa token ditolak');
+r = await call('/api/edu/me', { headers: auth('a.b.c') }); ok(r.status === 401, 'token rusak ditolak');
+r = await call('/api/edu/me', { headers: auth(T1) }); let j = await r.json(); ok(r.status === 200 && j.entitlement.status === 'none', 'akun tanpa paket');
+const gz = (o) => zlib.gzipSync(Buffer.from(JSON.stringify(o)));
+const put = (slot, body, base, t = T1, extra = {}) => call('/api/edu/docs/lesson-planner/' + slot, { method: 'PUT', headers: auth(t, { 'Content-Type': 'application/octet-stream', 'X-Title': encodeURIComponent('RPP Kelas 7'), 'X-Base-Version': String(base), ...extra }), body });
+r = await put('utama', gz({ a: 1 }), 0); ok(r.status === 402, 'simpan cloud tanpa paket ditolak (402)');
+ents[U1] = studio();
+r = await put('utama', gz({ a: 1 }), 0); ok(r.status === 402, 'cache hak akses 10 menit tetap dipakai');
+r = await call('/api/edu/me?fresh=1', { headers: auth(T1) }); j = await r.json(); ok(j.entitlement.plan === 'studio', 'segarkan hak akses');
+const n0 = calls; await call('/api/edu/me', { headers: auth(T1) }); ok(calls === n0, 'token dan hak akses dari cache, tanpa panggilan database cloud');
+r = await put('utama', Buffer.from('bukan gzip'), 0); ok(r.status === 400, 'format non-gzip ditolak');
+r = await put('utama', gz({ a: 1 }), 0); j = await r.json(); ok(r.status === 200 && j.version === 1, 'simpan versi 1');
+r = await put('utama', gz({ a: 2 }), 0); ok(r.status === 409, 'konflik versi terdeteksi');
+r = await put('utama', gz({ a: 2 }), 1); j = await r.json(); ok(j.version === 2, 'simpan versi 2');
+r = await put('utama', gz({ a: 3 }), 0, T1, { 'X-Force': '1' }); j = await r.json(); ok(j.version === 3, 'timpa dengan sengaja');
+r = await call('/api/edu/docs/lesson-planner/utama', { headers: auth(T1) }); const back = JSON.parse(zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString());
+ok(back.a === 3 && r.headers.get('x-version') === '3' && decodeURIComponent(r.headers.get('x-title')) === 'RPP Kelas 7', 'pulihkan isi dan versi');
+r = await call('/api/edu/docs/lesson-planner/utama', { headers: auth(T2) }); ok(r.status === 402 || r.status === 404, 'guru lain tidak bisa membaca');
+await put('kedua', gz({ b: 1 }), 0);
+r = await put('ketiga', gz({ c: 1 }), 0); ok(r.status === 409, 'batas jumlah cadangan paket');
+r = await call('/api/edu/docs/zzz', { headers: auth(T1) }); ok(r.status === 400, 'aplikasi tak dikenal ditolak');
+r = await call('/api/edu/docs', { headers: auth(T1) }); j = await r.json(); ok(j.docs.length === 2 && !('body' in j.docs[0]), 'daftar cadangan tanpa isi');
+r = await call('/api/edu/me', { headers: auth(T1), method: 'GET' }); j = await r.json(); ok(j.usage.docs === 2 && j.usage.doc_bytes > 0, 'pemakaian dihitung');
+r = await call('/api/edu/docs', { headers: auth(T1, { Origin: 'https://jahat.example' }) }); ok(r.status === 403, 'origin asing ditolak');
+
+const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png', 'X-Name': 'logo.png' }), body: png }); j = await r.json();
+ok(r.status === 200 && /^\/media\/edu\/[a-z0-9]{24}\.png$/.test(j.url), 'unggah gambar');
+r = await call(j.url); ok(r.status === 200 && r.headers.get('cache-control').includes('immutable') && r.headers.get('content-type') === 'image/png', 'gambar tersaji publik dengan cache panjang');
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'text/html' }), body: '<script>' }); ok(r.status === 415, 'HTML ditolak');
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png' }), body: new Uint8Array(1048576) }); ok(r.status === 409, 'kapasitas penyimpanan dibatasi');
+r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T2) }); ok(R2.has('edu/' + j.key), 'guru lain tidak bisa menghapus');
+r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) }); ok(!R2.has('edu/' + j.key), 'hapus berkas');
+
+r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'Kelas 7A' }) }); j = await r.json();
+const cid = j.id, tok = j.admin_token; ok(/^[a-z0-9]{24}$/.test(cid) && tok.length === 40, 'buat pengumpul');
+const qpost = (b) => call('/api/edu/q/' + cid, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(b) });
+r = await call('/api/edu/q/' + cid); j = await r.json(); ok(j.ok && j.configured && r.headers.get('access-control-allow-origin') === '*', 'GET pengumpul + CORS');
+r = await qpost({ action: 'adminPing', admin_token: 'salah' }); j = await r.json(); ok(!j.ok && j.code === 'unauthorized', 'token admin salah');
+const cfg = { quiz_id: 'qz-1', quiz_version: 1, quiz_title: 'IPA', settings: { attempt_limit: 1, show_explanation: true }, answer_key: [{ id: 'a', type: 'multiple_choice', points: 1, key: ['B'] }, { id: 'b', type: 'short_answer', points: 1, key: ['Fotosintesis'] }, { id: 'c', type: 'essay', points: 0, key: [] }] };
+r = await qpost({ action: 'registerQuiz', admin_token: tok, config: cfg }); j = await r.json(); ok(j.ok && j.registered === 3, 'daftarkan kuis');
+r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Budi', student_class: '7A' }); const st = await r.json(); ok(st.ok && st.token.length === 48, 'mulai pengerjaan');
+r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'budi ', student_class: '7a' }); j = await r.json(); ok(!j.ok && j.code === 'attempt_limit', 'batas percobaan');
+r = await qpost({ action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st.attempt_id, token: 'x'.repeat(48), answers: {} }); j = await r.json(); ok(!j.ok, 'token pengerjaan salah ditolak');
+const sub = { action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st.attempt_id, token: st.token, answers: { a: ['B'], b: ['fotosíntesis'], c: ['Jawaban uraian'] }, events: [{ type: 'warning_shown' }] };
+r = await qpost(sub); j = await r.json(); ok(j.ok && j.result.score === 100 && j.result.manual_pending === 1 && j.result.review && !j.result.answers, 'nilai dihitung di server');
+r = await qpost(sub); j = await r.json(); ok(j.ok && j.duplicate && j.result.score === 100, 'kirim ulang idempoten');
+let use = db.prepare('SELECT submissions FROM edu_usage WHERE uid = ?').get(U1); ok(use.submissions === 1, 'kuota terhitung sekali');
+const ws = { format: 'rutus-worksheet-submit', attempt: 'ws-1|Sari|2026', worksheet: { id: 'ws-1', title: 'Lembar Kerja', version: 1 }, student: { name: 'Sari', class: '7A' }, result: { score: 80, correct: 4, wrong: 1, answered: 5, questions: 5 }, rows: [{ n: '1', q: 'Soal', a: 'Jawab', g: 'benar' }] };
+r = await qpost(ws); j = await r.json(); ok(j.ok, 'kiriman lembar kerja diterima');
+r = await qpost(ws); j = await r.json(); ok(j.ok && j.duplicate, 'lembar kerja ganda diabaikan');
+r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T1) }); j = await r.json();
+ok(j.results.length === 2 && j.results.some(x => x.kind === 'quiz' && x.result.answers.c[0] === 'Jawaban uraian' && x.result.warnings === 1), 'hasil terbaca guru, uraian tersimpan');
+r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T2) }); ok(r.status !== 200, 'hasil tidak terbaca guru lain');
+r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Ani', student_class: '7A' }); const st2 = await r.json();
+db.prepare("UPDATE edu_usage SET submissions = 3").run();
+r = await qpost({ action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st2.attempt_id, token: st2.token, answers: {} }); j = await r.json(); ok(!j.ok && j.code === 'inactive' && /Kuota/.test(j.message), 'kuota bulanan habis menolak kiriman');
+r = await call(`/api/edu/collectors/${cid}/active`, { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/json' }), body: '{"active":false}' });
+r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Cici', student_class: '7A' }); j = await r.json(); ok(!j.ok && j.code === 'disabled', 'pengumpul dinonaktifkan guru');
+
+const sc = E.scoreAnswers([{ id: 'm', type: 'matching', points: 2, key: ['x', 'y'] }, { id: 's', type: 'multiple_select', points: 1, key: ['A', 'C'] }], { m: ['x', 'z'], s: ['c', 'a'] });
+ok(sc.score === 66.7 && sc.correct === 1 && sc.wrong === 1, 'penilaian menjodohkan dan PG kompleks sama dengan Apps Script');
+
+db.prepare("INSERT OR REPLACE INTO edu_ent (uid, data, checked_at) VALUES (?, '{}', ?)").run(U1, Date.now());
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'payment_confirm', args: { order_id: '33333333-3333-4333-8333-333333333333', expected_total: 690777 } });
+ok(r.status === 200 && !db.prepare('SELECT 1 FROM edu_ent WHERE uid = ?').get(U1), 'konfirmasi admin langsung menyegarkan hak akses');
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'grant', args: { email: 'a@x.id', plan: 'school10', days: 30, grant_key: 'grant-key-0000000001', note: 'pilot' } });
+ok(r.status === 400, 'grant paket sekolah ditolak validasi');
+
+ended = [U1];
+await E.eduCleanup(env);
+ok(!db.prepare('SELECT 1 FROM edu_docs WHERE uid = ?').get(U1) && !db.prepare('SELECT 1 FROM edu_collectors WHERE uid = ?').get(U1), 'pembersihan data akun berakhir 120 hari');
+db.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, name_key, name, started_ms, expires_ms, status, created_at) VALUES ('old', 'c', 'quiz', 'q', 1, 'k', 'n', 0, 0, 'submitted', '2020-01-01T00:00:00Z')").run();
+await E.eduCleanup(env);
+ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi jawaban 180 hari');
+
+console.log(fail ? `\n${fail} GAGAL` : '\nEDU: SEMUA LULUS'); process.exit(fail ? 1 : 0);
