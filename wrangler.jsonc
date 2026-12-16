@@ -18,13 +18,15 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rutusdev-edu-media" }],
   // Buat: npx wrangler d1 create rutusdev-edu → salin database_id → npm run d1:migrate
   "d1_databases": [{ "binding": "DB", "database_name": "rutusdev-edu", "database_id": "819aa97b-4d5c-48d0-b62f-c549ae92c63c", "migrations_dir": "migrations" }],
+  "ai": { "binding": "AI" },
   "ratelimits": [
     { "name": "RATE_LIMITER_PUBLIC", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
     { "name": "RATE_LIMITER_ADMIN", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
     { "name": "RATE_LIMITER_UPLOAD", "namespace_id": "2003", "simple": { "limit": 20, "period": 60 } },
     { "name": "RATE_LIMITER_EVENT", "namespace_id": "2004", "simple": { "limit": 60, "period": 60 } },
     { "name": "RATE_LIMITER_CONTACT", "namespace_id": "2005", "simple": { "limit": 3, "period": 60 } },
-    { "name": "RATE_LIMITER_COLLECT", "namespace_id": "2006", "simple": { "limit": 600, "period": 60 } }
+    { "name": "RATE_LIMITER_COLLECT", "namespace_id": "2006", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RATE_LIMITER_BOT", "namespace_id": "2007", "simple": { "limit": 6, "period": 60 } }
   ],
   // Setiap 10 menit: konten berstatus "scheduled" yang waktunya tiba dipublikasikan, lalu cache dibuang.
   "triggers": { "crons": ["*/10 * * * *"] },

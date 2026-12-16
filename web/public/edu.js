@@ -112,3 +112,18 @@
     e.classList.add('rv'); e.style.setProperty('--d', Math.min(n, 5) * 70 + 'ms'); io.observe(e);
   });
 })();
+(function () {
+  var d = document, busy = false;
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-bot]');
+    if (!b) return;
+    e.preventDefault();
+    if (window.EduBot) { window.EduBot.toggle(b); return; }
+    if (busy) return; busy = true;
+    var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = '/bot.css?v=1'; d.head.appendChild(l);
+    var s = d.createElement('script'); s.src = '/bot.js?v=1'; s.defer = true;
+    s.onload = function () { if (window.EduBot) window.EduBot.toggle(b); };
+    s.onerror = function () { busy = false; var wa = b.getAttribute('data-wa'); if (wa) window.open(wa, '_blank', 'noopener'); };
+    d.head.appendChild(s);
+  });
+})();
