@@ -107,6 +107,22 @@
 - Panel biaya membaca catatan harian (tidak memindai tabel tiap dibuka) dan menghitung ukuran jawaban murid di D1 (migrasi D1 `0029_edu_biaya_jawaban.sql`).
 - Skrip iklan pihak ketiga tidak dimuat bila ada sesi login di peramban.
 
+## Tambahan: Asisten Rutusdev Edu (chatbot Workers AI)
+
+- Tombol bot berlogo gaya Rutusdev Edu:
+  - di pill navbar menggantikan **Tentang** (Tentang tetap di footer besar);
+  - di header desktop;
+  - mengambang di pojok kanan bawah pada halaman tanpa pill (ketujuh aplikasi dan `/akun/`).
+- Ditekan → kartu mengambang dengan tombol X merah, chip topik, kolom tanya, dan tombol **Tanya admin di WhatsApp**.
+- Hemat kuota:
+  - skrip kartu dimuat hanya saat tombol ditekan;
+  - empat chip dijawab tanpa AI;
+  - jawaban yang sama di-cache 24 jam di edge;
+  - 6 pertanyaan/menit per IP;
+  - batas 400 jawaban AI/hari (`BOT_DAILY`), dengan `max_tokens` 320.
+- Rincian ada di `docs/CHATBOT.md`. Tidak ada migrasi D1; penghitung harian memakai tabel `edu_kv` (0028).
+- `wrangler.jsonc` berubah: binding `AI` dan rate limiter `RATE_LIMITER_BOT`. Tidak ada secret baru.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -124,9 +140,10 @@
 3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan `https://edu.rutusdev.com/akun/`. Hanya halaman ini yang punya formulir masuk.
 4. Deploy Worker seperti biasa (push ke main).
 5. **Secret `ADMIN_EMAILS`:** pastikan sudah terpasang di Worker (Settings → Variables and Secrets, tipe Secret) sebelum deploy, agar `/admin` tidak terkunci.
-6. **Kendali biaya (sekali):** aktifkan notifikasi pemakaian di Cloudflare (Billing → Notifications) dan spend cap di billing database cloud.
+6. **Workers AI:** tidak perlu langkah tambahan. Binding `AI` di `wrangler.jsonc` aktif saat deploy. Opsional: atur variabel `BOT_DAILY` (default 400) di Worker → Settings → Variables.
+7. **Kendali biaya (sekali):** aktifkan notifikasi pemakaian di Cloudflare (Billing → Notifications) dan spend cap di billing database cloud.
 
-Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada. Tidak ada perubahan `wrangler.jsonc`.
+Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada. `wrangler.jsonc` menambah binding `RATE_LIMITER_COLLECT`, `RATE_LIMITER_BOT`, dan `AI`.
 
 ## Rollback
 
@@ -151,3 +168,7 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
   - satu baris per kiriman murid;
   - penghapusan berkala dibatasi per putaran.
 - R2: berkas dengan cache immutable 1 tahun.
+- Asisten:
+  - Workers AI hanya saat cache jawaban meleset, maksimal 400 jawaban/hari, dalam kuota gratis 10.000 neuron/hari;
+  - D1: satu upsert `edu_kv` per jawaban AI;
+  - database cloud tidak dipanggil per pertanyaan; harga diambil dari cache katalog yang sama dengan `/akun/`.

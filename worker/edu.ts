@@ -143,7 +143,7 @@ function sniff(b: Uint8Array, type: string): { ok: boolean; w?: number; h?: numb
 }
 
 const PLANS_KEY = 'https://edu-cache.internal/plans/v2';
-async function plans(env: Env, ctx: ExecutionContext): Promise<Response> {
+export async function plans(env: Env, ctx: ExecutionContext): Promise<Response> {
   const key = new Request(PLANS_KEY), cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
   const hit = cache ? await cache.match(key) : null;
   if (hit) return hit;
@@ -596,6 +596,7 @@ export async function eduCleanup(env: Env): Promise<void> {
     env.DB.prepare("DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE status = 'issued' AND created_at < ? LIMIT 5000)").bind(ago(2)),
     env.DB.prepare('DELETE FROM edu_ent WHERE checked_at < ?').bind(Date.now() - 864e5),
     env.DB.prepare('DELETE FROM edu_usage WHERE month < ?').bind(month(Date.now() - 400 * 864e5)),
+    env.DB.prepare("DELETE FROM edu_kv WHERE k LIKE 'bot:%' AND updated_at < ?").bind(ago(35)),
   ]);
   if (!sadiraConfig(env)) return;
   const cur = await env.DB.prepare("SELECT v FROM edu_kv WHERE k = 'purge_cursor'").first<Row>().catch(() => null);

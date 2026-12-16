@@ -178,4 +178,35 @@ db.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, nam
 await E.eduCleanup(env);
 ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi jawaban 180 hari');
 
+{
+  const cache = new Map();
+  const prevCaches = globalThis.caches;
+  globalThis.caches = { default: { async match(k) { const r = cache.get(k.url); return r ? r.clone() : undefined; }, async put(k, r) { cache.set(k.url, r.clone()); }, async delete(k) { return cache.delete(k.url); } } };
+  const bot = (body, h = {}) => call('/api/public/bot', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8787', ...h }, body: JSON.stringify(body) });
+  let r = await bot({ q: 'halo' });
+  ok(r.status === 503 && (await r.json()).error === 'off', 'bot: tanpa binding AI → 503 off');
+  let runs = 0, lastIn = null;
+  env.AI = { async run(m, i) { runs++; lastIn = i; return { response: '**Halo**, buka /akun/ untuk paket.' }; } };
+  r = await bot({ q: 'halo' }, { Origin: 'https://jahat.example' });
+  ok(r.status === 403, 'bot: origin lain ditolak');
+  r = await bot({ q: 'x' });
+  ok(r.status === 400, 'bot: pertanyaan terlalu pendek ditolak');
+  r = await bot({ q: 'Apa itu Quiz Studio?' }); let j = await r.json();
+  ok(r.status === 200 && j.a === 'Halo, buka /akun/ untuk paket.' && runs === 1, 'bot: jawaban AI dirapikan tanpa markdown');
+  ok(lastIn.max_tokens <= 320 && lastIn.messages[0].content.includes('PRO Studio: Rp39.000/bulan') && lastIn.messages[0].content.includes('Rp50.000/sesi'), 'bot: harga diambil dari katalog cache');
+  ok(!lastIn.messages[0].content.toLowerCase().includes('supabase'), 'bot: prompt tanpa nama vendor database');
+  await new Promise(res => setTimeout(res, 0));
+  r = await bot({ q: '  apa itu quiz studio  ' }); j = await r.json();
+  ok(r.status === 200 && j.c === 1 && runs === 1, 'bot: pertanyaan sama dari cache, AI tidak dipanggil');
+  r = await bot({ q: 'Lalu bagaimana?', h: [{ r: 'u', t: 'Apa itu Quiz Studio?' }, { r: 'a', t: 'Kuis.' }, { r: 'x', t: '' }] });
+  ok(r.status === 200 && runs === 2 && lastIn.messages.length === 4, 'bot: riwayat dipotong dan dibersihkan');
+  env.BOT_DAILY = '2';
+  r = await bot({ q: 'Pertanyaan ketiga hari ini' }); j = await r.json();
+  ok(r.status === 429 && j.error === 'quota' && runs === 2, 'bot: batas harian menghentikan panggilan AI');
+  db.prepare("INSERT INTO edu_kv (k, v, updated_at) VALUES ('bot:2020-01-01', '5', '2020-01-01T00:00:00Z')").run();
+  await E.eduCleanup(env);
+  ok(!db.prepare("SELECT 1 FROM edu_kv WHERE k = 'bot:2020-01-01'").get(), 'bot: penghitung harian lama dibersihkan');
+  delete env.AI; delete env.BOT_DAILY; globalThis.caches = prevCaches;
+}
+
 console.log(fail ? `\n${fail} GAGAL` : '\nEDU: SEMUA LULUS'); process.exit(fail ? 1 : 0);

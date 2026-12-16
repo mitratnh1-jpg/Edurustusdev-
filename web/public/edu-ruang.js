@@ -81,6 +81,11 @@
     }, true);
     return;
   }
+  if (window.top === window && !document.querySelector('script[src="/bot-fab.js"]') && !location.hash && (!location.search || location.search === '?mandiri')) {
+    var bf = document.createElement('script');
+    bf.src = '/bot-fab.js'; bf.defer = true;
+    document.head.appendChild(bf);
+  }
   if (window.top !== window || location.search || location.hash || location.pathname !== ROOT) return;
   try {
     var h = JSON.parse(localStorage.getItem('edu.ruang') || 'null');

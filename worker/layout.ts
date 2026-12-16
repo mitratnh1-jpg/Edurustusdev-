@@ -45,7 +45,9 @@ export const orgLd = (origin: string, S: Settings) => {
     ...(email || wa ? { contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', availableLanguage: 'id', ...(email ? { email } : {}), ...(wa ? { telephone: '+' + waDigits(wa) } : {}) }] } : {}) };
 };
 
+export const BOT_ICON = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true" focusable="false"><path d="M18 10V5" stroke="#1D4ED8" stroke-width="3" stroke-linecap="round"/><circle cx="18" cy="4" r="3" fill="#FFC400"/><path d="M4 14a4 4 0 0 1 4-4h22a14 14 0 0 1 14 14v14a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z" fill="#1D4ED8"/><rect x="11" y="19" width="6" height="9" rx="3" fill="#fff"/><rect x="23" y="19" width="6" height="9" rx="3" fill="#fff"/><path d="M12 35h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="29" y="30" width="11" height="11" rx="2.5" fill="#FFC400"/></svg>';
 export function layout(env: Env, origin: string, S: Settings, p: Page): string {
+  const waCh = channels(S).find(c => c.k === 'whatsapp'), bot = (cls: string, label: string) => `<button type="button" class="${cls}" data-bot data-wa="${esc(waCh ? waCh.href : 'https://wa.me/6283180270019')}" aria-haspopup="dialog" aria-label="Tanya Asisten Rutusdev Edu"><span class="bot-ico">${BOT_ICON}</span>${label}</button>`;
   const url = origin + p.path, nav = (k: string, href: string, label: string) => `<a href="${href}"${p.active === k ? ' aria-current="page"' : ''}>${label}</a>`;
   const social = [['social_youtube', 'YouTube'], ['social_github', 'GitHub'], ['social_x', 'X']].filter(([k]) => S[k]).map(([k, l]) => `<li><a href="${esc(S[k])}" rel="noopener noreferrer me" target="_blank" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">${SOC_ICON[l]}</svg></a></li>`).join('');
   const ch = channels(S);
@@ -74,7 +76,7 @@ ${(p.ld || []).map(ld).join('\n')}
 <a class="brand" href="/" aria-label="${SITE} — beranda">${LOGO()}</a>
 <nav class="nav" aria-label="Navigasi utama">${nav('apps', '/apps/', 'Aplikasi')}${nav('learn', '/learn/', 'Pembelajaran')}${nav('articles', '/articles/', 'Wawasan')}${nav('about', '/about/', 'Tentang')}</nav>
 <form class="srch" role="search" action="/search/" method="get"><label class="sr" for="q">Cari aplikasi, panduan, dan artikel</label><input id="q" name="q" type="search" placeholder="Cari…" maxlength="80" autocomplete="off"><button type="submit" aria-label="Cari"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>
-<a class="btn btn-sky" href="/apps/">Jelajahi tools <span aria-hidden="true">→</span></a>
+${bot('hd-bot', '<span>Tanya</span>')}<a class="btn btn-sky" href="/apps/">Jelajahi tools <span aria-hidden="true">→</span></a>
 </div></header>
 <main id="main">${p.body}</main>
 <footer class="ft"><div class="wrap">
@@ -87,7 +89,7 @@ ${(p.ld || []).map(ld).join('\n')}
 ${ch.length || social ? `<div class="ft-contact">${ch.some(c => c.k !== 'email') || social ? `<ul class="ft-ic" aria-label="Media sosial dan chat">${ch.filter(c => c.k !== 'email').map(c => `<li><a ${chLink(c)} aria-label="${c.label}: ${esc(c.value)}" title="${c.label}">${chIcon(c.k)}</a></li>`).join('')}${social}</ul>` : ''}${ch.some(c => c.k === 'email') && (ch.some(c => c.k !== 'email') || social) ? '<span class="ft-rule" aria-hidden="true"></span>' : ''}${ch.filter(c => c.k === 'email').map(c => `<a class="ft-mail" ${chLink(c)}>${chIcon(c.k)}<span><small>Email</small><b>${esc(c.value)}</b></span></a>`).join('')}</div>` : ''}
 <div class="ft-bar"><span>© ${new Date().getUTCFullYear()} Rutusdev Edu</span><span>Aplikasi dan solusi digital untuk guru Indonesia</span></div>
 </div><div class="ft-mark" aria-hidden="true">rutusdev</div></footer>
-<nav class="pill" aria-label="Navigasi cepat">${nav('home', '/', 'Beranda')}${nav('learn', '/learn/', 'Belajar')}<a class="pill-cta" href="/apps/"${p.active === 'apps' ? ' aria-current="page"' : ''}>Coba gratis <span aria-hidden="true">→</span></a>${nav('articles', '/articles/', 'Artikel')}${nav('about', '/about/', 'Tentang')}</nav>
+<nav class="pill" aria-label="Navigasi cepat">${nav('home', '/', 'Beranda')}${nav('learn', '/learn/', 'Belajar')}<a class="pill-cta" href="/apps/"${p.active === 'apps' ? ' aria-current="page"' : ''}>Coba gratis <span aria-hidden="true">→</span></a>${nav('articles', '/articles/', 'Artikel')}${bot('pill-bot', '<span class="pill-bot-t">Tanya</span>')}</nav>
 <script src="/visit.js" defer${nn}></script><script src="/edu.js" defer${nn}></script>${(p.scripts || []).map(x => `<script src="${esc(x)}" defer${nn}></script>`).join('')}${p.adsJs ? `<script src="/ads.js?v=1" defer${nn}></script>` : ''}${env.CF_BEACON_TOKEN ? `<script defer${nn} src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${esc(env.CF_BEACON_TOKEN)}"}'></script>` : ''}
 </body></html>`;
 }

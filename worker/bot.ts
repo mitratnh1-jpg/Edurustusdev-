@@ -1,0 +1,70 @@
+import { type Env, json, originOf, clientIp } from './util';
+import { plans } from './edu';
+
+const MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
+const CACHE_TTL = 86400;
+type Turn = { r: 'u' | 'a'; t: string };
+
+const rp = (n: number) => 'Rp' + Math.round(n).toLocaleString('id-ID').replace(/,/g, '.');
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+async function sha(s: string) {
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  return [...b.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function catalog(env: Env, ctx: ExecutionContext): Promise<{ v: number; text: string }> {
+  try {
+    const d = await (await plans(env, ctx)).clone().json() as { plans?: { name?: string; kind?: string; monthly_price?: number; seats?: number }[]; version?: number; sadira_price?: number };
+    const list = (d.plans || []).filter(p => p && p.name && Number(p.monthly_price) > 0).slice(0, 16)
+      .map(p => `${p.name}${p.kind === 'app' ? ' (lisensi satu aplikasi)' : ''}${Number(p.seats) > 1 ? ` (${p.seats} kursi)` : ''}: ${rp(Number(p.monthly_price))}/bulan`);
+    const sad = `SADIRA PRO (antrean rapor): ${rp(Number(d.sadira_price) || 20000)}/sesi`;
+    return { v: Number(d.version) || 0, text: (list.length ? list.join('; ') + '; ' : '') + sad };
+  } catch { return { v: 0, text: 'Rincian harga ada di halaman /akun/.' }; }
+}
+
+const system = (prices: string) => `Kamu Asisten Rutusdev Edu (edu.rutusdev.com), situs alat bantu mengajar untuk guru Indonesia.
+Aturan: jawab dalam bahasa Indonesia yang ramah dan ringkas (paling banyak 5 kalimat atau 5 poin), teks biasa tanpa markdown, tanpa tabel. Bahas hanya Rutusdev Edu, cara memakai aplikasinya, dan kiat mengajar. Pakai hanya fakta di bawah; jangan mengarang harga, fitur, atau tautan. Bila tidak tahu, atau pertanyaan menyangkut tagihan, akun, atau masalah teknis pribadi, sarankan menekan tombol WhatsApp admin di kartu ini. Jangan meminta kata sandi, nomor rekening, atau data pribadi murid.
+Fakta:
+- Paket Free: aplikasi mandiri tanpa akun, data tersimpan di perangkat: Lesson Planner (/tools/lesson-planner/), Quiz Studio (/tools/quiz-studio/), Worksheet Studio (/tools/worksheet-studio/), Assessment Studio (/tools/assessment-studio/), Learning Media Studio (/tools/learning-media-studio/), dan SADIRA MANDIRI untuk rapor (/tools/sadira/). Daftar lengkap di /apps/.
+- Paket PRO terintegrasi di Akun Rutusdev Edu (/akun/): satu akun untuk semua aplikasi yang dibeli, cadangan cloud, ruang kerja, dan pengumpul jawaban murid. Hadir (absensi kelas) hanya tersedia di paket PRO.
+- Harga: ${prices}. Paket dibeli untuk 3, 6, atau 12 bulan; 12 bulan cukup bayar 10 bulan.
+- Cara bayar: pilih paket di /akun/, masukkan ke keranjang, checkout, transfer Bank Mandiri ke rekening admin Rutusdev Edu sesuai nominal tagihan, lalu tekan "Saya sudah transfer". Akses sementara 7 hari langsung terbuka sampai admin memverifikasi.
+- Panduan belajar di /learn/, artikel di /articles/, donasi sukarela di /donasi/.`;
+
+const tidy = (s: string) => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1400);
+
+export async function handleBot(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  if (req.headers.get('Origin') !== originOf(env, req)) return json({ error: 'origin' }, 403);
+  if (!(req.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) return json({ error: 'type' }, 415);
+  const t = await req.text(); if (t.length > 4000) return json({ error: 'size' }, 413);
+  let d: { q?: unknown; h?: unknown }; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
+  const q = clean(d?.q, 400);
+  if (q.length < 2) return json({ error: 'invalid', detail: 'Tulis pertanyaan minimal 2 huruf.' }, 400);
+  const h: Turn[] = (Array.isArray(d?.h) ? d.h : []).slice(-4).map((x: { r?: unknown; t?: unknown }) => ({ r: x?.r === 'a' ? 'a' : 'u', t: clean(x?.t, 600) } as Turn)).filter((x: Turn) => x.t);
+  if (!env.AI) return json({ error: 'off', detail: 'Asisten sedang tidak aktif. Silakan hubungi admin lewat WhatsApp.' }, 503);
+  if (env.RATE_LIMITER_BOT && !(await env.RATE_LIMITER_BOT.limit({ key: clientIp(req) })).success) return json({ error: 'rate', detail: 'Terlalu banyak pertanyaan. Tunggu sebentar lalu coba lagi.' }, 429, { 'Retry-After': '60' });
+
+  const cat = await catalog(env, ctx);
+  const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
+  const key = h.length ? null : new Request(`https://edu-cache.internal/bot/v1/${cat.v}/${await sha(norm(q))}`);
+  const hit = key && cache ? await cache.match(key) : null;
+  if (hit) return json({ a: (await hit.json() as { a: string }).a, c: 1 });
+
+  const day = new Date().toISOString().slice(0, 10), cap = Math.max(0, Number(env.BOT_DAILY) || 400);
+  const row = await env.DB.prepare("INSERT INTO edu_kv (k, v, updated_at) VALUES (?, '1', ?) ON CONFLICT(k) DO UPDATE SET v = CAST(edu_kv.v AS INTEGER) + 1, updated_at = excluded.updated_at RETURNING v")
+    .bind('bot:' + day, new Date().toISOString()).first<{ v: string | number }>();
+  if (Number(row?.v) > cap) return json({ error: 'quota', detail: 'Kuota asisten hari ini sudah habis. Silakan tanya admin lewat WhatsApp.' }, 429);
+
+  const messages = [{ role: 'system', content: system(cat.text) }, ...h.map(x => ({ role: x.r === 'a' ? 'assistant' : 'user', content: x.t })), { role: 'user', content: q }];
+  let a = '';
+  try {
+    const r = await env.AI.run(env.BOT_MODEL || MODEL, { messages, max_tokens: 320, temperature: 0.3 }) as { response?: unknown };
+    a = tidy(typeof r?.response === 'string' ? r.response : '');
+  } catch (e) { console.error('bot ai', e instanceof Error ? e.message : e); }
+  if (!a) return json({ error: 'ai', detail: 'Asisten belum bisa menjawab. Coba lagi atau hubungi admin lewat WhatsApp.' }, 502);
+  if (key && cache) ctx.waitUntil(cache.put(key, new Response(JSON.stringify({ a }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_TTL}` } })));
+  return json({ a });
+}

@@ -7,6 +7,7 @@ import { robots, sitemap, adsTxtRoute } from './seo';
 import { feed } from './feed';
 import { secure } from './security';
 import { handleContact } from './contact';
+import { handleBot } from './bot';
 import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
 import { handleEdu, serveEduFile, eduCleanup } from './edu';
@@ -40,6 +41,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     return json({ eea: EEA.has(c) }, 200, { 'Cache-Control': 'private, no-store' });
   }
   if (p === '/api/public/contact') return handleContact(req, env, ctx);
+  if (p === '/api/public/bot') { try { return await handleBot(req, env, ctx); } catch (e) { console.error('bot error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Asisten sedang bermasalah. Hubungi admin lewat WhatsApp.' }, 500); } }
   if (p.startsWith('/api/')) return json({ error: 'notfound' }, 404);
 
   if (p.startsWith('/media/edu/') && (m === 'GET' || m === 'HEAD')) return serveEduFile(env, p.slice(11), m === 'HEAD', req, ctx);
