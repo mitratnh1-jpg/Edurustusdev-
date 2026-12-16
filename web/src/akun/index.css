@@ -61,12 +61,15 @@
 @keyframes au-right { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes au-left { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes au-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes au-down { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes au-up { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 720px) {
   .au-auth { grid-template-columns: 1fr; min-height: 0; border-radius: 22px; }
   .au-form { padding: 28px 20px 24px; }
-  .au-side, .au-auth.flip .au-side { order: 1; padding: 30px 20px 32px; border-radius: 120px 120px 0 0 / 48px 48px 0 0; }
-  .au-auth.swap .au-side, .au-auth.swap.flip .au-side { animation-name: au-up; }
+  .au-side { order: -1; padding: 30px 20px 32px; border-radius: 0 0 120px 120px / 0 0 48px 48px; }
+  .au-auth.flip .au-side { order: 1; border-radius: 120px 120px 0 0 / 48px 48px 0 0; }
+  .au-auth.swap .au-side { animation-name: au-down; }
+  .au-auth.swap.flip .au-side { animation-name: au-up; }
 }
 @media (max-width: 420px) {
   .au-form { padding: 24px 14px 20px; }

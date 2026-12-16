@@ -126,6 +126,14 @@
 - Rincian ada di `docs/CHATBOT.md`. Tidak ada migrasi D1; penghitung harian memakai tabel `edu_kv` (0028).
 - `wrangler.jsonc` berubah: binding `AI` dan rate limiter `RATE_LIMITER_BOT`. Tidak ada secret baru.
 
+## Tambahan: kerapian tampilan ponsel
+
+- Halaman detail aplikasi: tombol "Buka …" dan "Lihat tutorial" berada dalam satu baris rapi; di ponsel keduanya selebar layar dan bertumpuk dengan jarak seragam.
+- Tombol "Tanya" di pill bawah: ikon bot dan tulisan menyatu dalam satu kapsul putih.
+- `/akun/` di ponsel: panel biru masuk/daftar berada di atas formulir (setara panel kiri di desktop) dan bergeser ke bawah saat beralih ke Daftar.
+- `/akun/`: footer menempel rapat ke bawah dan sisi layar; tombol "Masuk" di header halaman ini dihapus karena formulir masuk sudah ada di halaman yang sama. Tombol Masuk di header halaman lain tetap.
+- Tidak ada migrasi D1 dan tidak ada tambahan beban server (hanya CSS/markup).
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:

@@ -51,7 +51,6 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
         <span className="eh-sp" aria-hidden="true" />
         <div className="eh-acts">
           <a href="#keranjang" className="eh-btn">Keranjang{cart.length ? ` (${cart.length})` : ''}</a>
-          <a href="#masuk" className="eh-btn eh-pri">Masuk</a>
         </div>
       </div>
     </header>
@@ -77,8 +76,8 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
       </div>
 
       <div className="mt-10"><FreeList /></div>
-      <Footer />
     </div>
+    <Footer />
     </>
   );
 }
