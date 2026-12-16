@@ -4,7 +4,7 @@ import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
 
-type Order = { order_id: string; reference: string; plan: string; plan_name: string; period: string; months: number; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null };
+type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
 type Overview = { configured: boolean; orders?: Order[]; active?: Record<string, number>; recent?: Sub[]; plans?: { code: string; name: string; seats: number }[] };
 
@@ -21,14 +21,14 @@ function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
     setBusy(true); setErr('');
     try {
       const r = await act(action, action === 'payment_confirm' ? { order_id: o.order_id, expected_total: o.total_amount, note } : { order_id: o.order_id, note });
-      onDone(action === 'payment_confirm' ? (r?.result?.replayed ? `${o.reference} sudah lunas sebelumnya; masa aktif tidak ditambah dua kali.` : `${o.reference} lunas. ${o.plan_name} aktif ${o.months} bulan untuk ${o.school_name || o.email}.`) : `${o.reference} ditolak.`);
+      onDone(action === 'payment_confirm' ? (r?.result?.replayed ? `${o.reference} sudah lunas sebelumnya; masa aktif tidak ditambah dua kali.` : `${o.reference} lunas. ${o.plan_name} aktif untuk ${o.school_name || o.email}.`) : `${o.reference} ditolak.`);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
   return (<article className="sp-card sp-order">
     <div className="sp-head"><div className="sp-who"><b className="mono">{rp(o.total_amount)}</b><span className={'sp-badge sp-' + o.status}>{ORDER[o.status] || o.status}</span></div><small className="dim">Dibuat {fmt(o.created_at)}</small></div>
     <dl className="sp-info">
       <div><dt>Kode tagihan</dt><dd className="mono">{o.reference}</dd></div>
-      <div><dt>Paket</dt><dd>{o.plan_name} · {o.months} bulan</dd></div>
+      <div><dt>Paket</dt><dd>{o.plan_name}</dd></div>
       <div><dt>Akun</dt><dd>{o.email}{o.school_name ? ` · ${o.school_name}` : ''}</dd></div>
       <div><dt>Isi</dt><dd>{rp(o.base_amount)} + kode unik {o.unique_code}</dd></div>
       <div><dt>Pengirim</dt><dd>{o.sender_name ? `${o.sender_name} · ${o.transfer_date || '—'}` : 'Belum dilaporkan'}</dd></div>
@@ -40,16 +40,16 @@ function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
   </article>);
 }
 
-function Grant({ onDone }: { onDone: (m: string) => void }) {
+function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: string; name: string; seats: number }[] }) {
   const [email, setEmail] = useState(''), [plan, setPlan] = useState('studio'), [days, setDays] = useState(30), [note, setNote] = useState(''), [key, setKey] = useState(newKey), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   return (<details className="sp-add"><summary>Beri akses pilot tanpa pembayaran</summary>
     <form className="form" onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr('');
-      try { const r = await act('grant', { email, plan, days, grant_key: key, note }); onDone(r?.result?.replayed ? 'Permintaan ini sudah diproses sebelumnya.' : `Akses ${plan === 'studio' ? 'PRO Studio' : 'PRO Guru Complete'} ${days} hari diberikan ke ${email}.`); setKey(newKey()); setNote(''); setEmail(''); }
+      try { const r = await act('grant', { email, plan, days, grant_key: key, note }); onDone(r?.result?.replayed ? 'Permintaan ini sudah diproses sebelumnya.' : `Akses ${plans.find(p => p.code === plan)?.name || plan} ${days} hari diberikan ke ${email}.`); setKey(newKey()); setNote(''); setEmail(''); }
       catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
     }}>
       <div className="fld"><label htmlFor="eg-mail">Email akun guru</label><input id="eg-mail" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
-      <div className="fld"><label htmlFor="eg-plan">Paket</label><select id="eg-plan" value={plan} onChange={e => setPlan(e.target.value)}><option value="studio">PRO Studio</option><option value="complete">PRO Guru Complete</option></select></div>
+      <div className="fld"><label htmlFor="eg-plan">Paket</label><select id="eg-plan" value={plan} onChange={e => setPlan(e.target.value)}>{plans.filter(p => p.seats === 1).map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select></div>
       <div className="fld"><label htmlFor="eg-days">Lama (hari)</label><input id="eg-days" type="number" min={1} max={366} value={days} onChange={e => setDays(Number(e.target.value))} /></div>
       <div className="fld wide"><label htmlFor="eg-note">Alasan</label><input id="eg-note" maxLength={300} required value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: pilot SMPN 1, Januari" /></div>
       {err && <p className="err" role="alert">{err}</p>}
@@ -70,7 +70,7 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
   const shown = q.trim() ? open.filter(o => (digits && String(o.total_amount).includes(digits)) || o.reference.includes(key) || o.email.includes(q.trim().toLowerCase())) : open;
   return (<>
     <div className="bar"><h1>Edu PRO</h1><a className="btn" href="/akun/" target="_blank" rel="noopener noreferrer">Lihat halaman Akun<Icon n="ext" s={14} /></a></div>
-    <p className="dim">Paket langganan Rutusdev Edu (Studio, Guru Complete, Sekolah). Akun guru sama dengan Hadir dan SADIRA PRO. Setiap konfirmasi dicatat atas email Anda dan langsung mengaktifkan paket.</p>
+    <p className="dim">Paket langganan Rutusdev Edu (paket lengkap, ketengan per aplikasi, dan sekolah). Satu tagihan bisa berisi beberapa paket. Akun guru sama dengan Hadir dan SADIRA PRO. Setiap konfirmasi dicatat atas email Anda dan langsung mengaktifkan paket.</p>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!data && !d.err && <><SkelStats n={4} /><SkelTable cols={4} rows={4} /></>}
     {data && !data.configured && <div className="banner sp-setup"><b>Database akun belum dihubungkan.</b> Simpan <code>SADIRA_DB_URL</code> dan <code>SADIRA_DB_SECRET</code> sebagai secret Worker, lalu jalankan migrasi <code>20261219000000_edu_pro.sql</code>. Langkah lengkap ada di <code>docs/EDU-PRO.md</code>.</div>}
@@ -87,7 +87,7 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
           <div className="tbl"><table><thead><tr><th>Kode</th><th>Akun</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead><tbody>
             {past.map(o => <tr key={o.order_id}><td className="mono">{o.reference}</td><td>{o.email}</td><td>{o.plan_name}</td><td className="mono">{rp(o.total_amount)}</td><td>{ORDER[o.status] || o.status}{o.review_note ? ' · ' + o.review_note : ''}</td></tr>)}
           </tbody></table></div></details>}
-        <Grant onDone={done} />
+        <Grant onDone={done} plans={data.plans || []} />
       </section>
       {(data.recent || []).length > 0 && <section className="box"><h3><Icon n="doc" />Langganan terbaru</h3>
         <div className="tbl"><table><thead><tr><th>Akun</th><th>Paket</th><th>Mulai</th><th>Berakhir</th><th>Sumber</th></tr></thead><tbody>

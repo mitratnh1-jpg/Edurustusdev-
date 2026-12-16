@@ -5,7 +5,6 @@ interface AppFooterProps {
   onOpenDonasi: () => void;
 }
 
-/** Footer layar (tidak ikut tercetak): kredit pengembang, keterangan gratis/open source, dan tautan donasi. */
 export const AppFooter: React.FC<AppFooterProps> = ({ onOpenDonasi }) => (
   <footer className="no-print mt-10 bg-[#080B14] text-white rounded-t-[28px]">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -19,13 +18,17 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onOpenDonasi }) => (
           <Code2 className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
           developed by @hndx07
         </a>
-        <p className="max-w-xl text-xs leading-relaxed text-neutral-400">
-          Dibuat untuk membantu kemudahan administrasi guru Indonesia. Aplikasi open source ini gratis digunakan (free to use).
+        <p className="edu-free max-w-xl text-xs leading-relaxed text-neutral-400">
+          Versi Free mandiri. Dibuat untuk membantu kemudahan administrasi guru Indonesia. Aplikasi open source ini gratis digunakan (free to use).
+        </p>
+        <p className="edu-pro max-w-xl text-xs leading-relaxed text-neutral-400">
+          Bagian dari Rutusdev Edu PRO: dibuka dari ruang kerja akun, data tersinkron ke cloud.
         </p>
       </div>
       <button
         type="button"
         onClick={onOpenDonasi}
+        data-donasi=""
         className="rt-btn rt-btn-primary !font-mono !text-xs tracking-wide uppercase shrink-0 self-start md:self-auto"
       >
         <Heart className="w-3.5 h-3.5 text-white" aria-hidden="true" />

@@ -78,7 +78,7 @@ export default function App() {
           <img src="/logo-mark.svg" alt="" width={36} height={36} />
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold leading-tight">Learning Media Studio</h1>
-            <p className="text-[11px] text-neutral-600">Buat slide materi interaktif. Gratis, tanpa akun, data tersimpan di peramban ini.</p>
+            <p className="text-[11px] text-neutral-600">Buat slide materi interaktif. <span className="edu-free">Versi Free: tanpa akun, data tersimpan di peramban ini.</span><span className="edu-pro">Versi PRO: cadangan cloud lewat tombol Cloud di bilah atas ruang kerja.</span></p>
           </div>
           <a className="rt-btn rt-btn-sm" href="/apps/learning-media-studio/">Tutorial</a>
           <a className="rt-btn rt-btn-sm" href="/apps/">Semua aplikasi</a>

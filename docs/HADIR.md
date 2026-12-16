@@ -13,7 +13,7 @@ Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
   - Fungsi dan nama tabel kedua produk tidak bertabrakan.
 - Paket Edu PRO, tagihan, dan hak akses ada di skema `edu` pada proyek yang sama (lihat `docs/EDU-PRO.md`), jadi tidak perlu sinkronisasi hak akses.
   - **Hadir gratis untuk 2 kelas.** Trigger `hadir_class_limit` pada `public.classes` menolak kelas ke-3 bila guru tidak punya fitur `hadir`, dengan pesan "Hadir gratis maksimal 2 kelas…".
-  - PRO Guru Complete, PRO Sekolah 10, dan PRO Sekolah 30 membuka kelas tanpa batas. Kelas yang sudah ada tidak dihapus saat paket berakhir.
+  - Paket ketengan Hadir (Rp50.000/bulan), PRO Guru Complete, PRO Sekolah 10, dan PRO Sekolah 30 membuka kelas tanpa batas. Pengguna berbayar membuka Hadir di ruang kerja `/akun/#app/hadir`. Kelas yang sudah ada tidak dihapus saat paket berakhir.
 - SSO lintas produk ditunda. Login cukup memakai sesi database cloud yang sama.
 
 ## Peta berkas
@@ -31,10 +31,11 @@ Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
 ## Perubahan dari Absenhndx
 
 - **Konfigurasi:** modal isian URL/kunci database dihapus. Koneksi dibaca dari `config.js` SADIRA PRO, dengan cadangan `import.meta.env`.
-- **Login:**
-  - Email + kata sandi dengan Turnstile.
-  - Tombol "Lanjutkan dengan Google", dialihkan kembali ke `/tools/hadir/`.
-  - Mode simulasi dengan data contoh lokal.
+- **Login:** Hadir tidak punya formulir masuk sendiri.
+  - Tombol "Masuk dengan Akun Rutusdev Edu" membuka `/akun/?next=/tools/hadir/&pilih=hadir`. Setelah masuk (Google atau email + Turnstile), guru langsung kembali ke Hadir.
+  - Sesi dibaca dari penyimpanan login bersama di domain yang sama.
+  - Mode simulasi dengan data contoh lokal tetap ada.
+- **Footer:** tanpa tombol donasi (layanan akun/PRO). Gantinya tombol "Akun dan paket PRO".
 - **Tampilan:**
   - Gaya neobrutalist diganti tema Lesson Planner: latar `#fcfbfa`, garis `#e5e0da`, biru `#0369A1`, font Space Grotesk/Inter/JetBrains Mono.
   - Tombol tutup merah.

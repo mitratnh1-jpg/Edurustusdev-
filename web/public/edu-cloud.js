@@ -9,6 +9,7 @@
     'worksheet-studio': { name: 'Worksheet Studio', ls: ['edu.ws.', 'edu.school', 'wsr:'], idb: ['rutus-worksheet'] }
   };
   var A = APPS[APP];
+  var PRO = '/akun/?next=' + encodeURIComponent('/tools/' + APP + '/') + '&pilih=studio';
   if (!A || !window.fetch) return;
   var VER = 'edu.cloud.ver', MAX = 1500000, dlg, body, statusEl, cfg;
 
@@ -172,7 +173,7 @@
   function fail(e) {
     if (e && e.code === 401) return render(false);
     say(e && e.message ? e.message : 'Terjadi kendala. Coba lagi.', true);
-    if (e && e.code === 402) statusEl.append(' ', h('a', { href: '/akun/#paket', text: 'Buka halaman Akun' }));
+    if (e && e.code === 402) statusEl.append(' ', h('a', { href: PRO, text: 'Pilih paket PRO' }));
   }
 
   var listEl;
@@ -191,8 +192,8 @@
   function render(logged) {
     body.textContent = '';
     if (!logged) {
-      body.append(h('p', { text: 'Simpan data ' + A.name + ' ke akun Rutusdev Edu agar bisa dibuka di perangkat lain. Masuk dulu dengan akun guru (Google atau email).' }),
-        h('a', { class: 'edc-b edc-pri', href: '/akun/', text: 'Masuk di halaman Akun' }));
+      body.append(h('p', { text: 'Simpan data ' + A.name + ' ke akun Rutusdev Edu agar bisa dibuka di perangkat lain. Fitur ini bagian dari paket PRO: pilih paket lalu masuk sekali di Akun Rutusdev Edu, setelah itu Anda kembali ke sini.' }),
+        h('a', { class: 'edc-b edc-pri', href: PRO, text: 'Pilih paket dan masuk' }));
       return say('');
     }
     var title = h('input', { id: 'edc-title', class: 'edc-in', maxlength: '80', value: 'Cadangan utama' });
@@ -219,9 +220,7 @@
     body.textContent = ''; say('Memeriksa akun…'); dlg.showModal();
     loadCfg().then(function (c) { cfg = c; return token(); }).then(function (t) { render(!!t); }).catch(fail);
   }
-  function mount() {
-    document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
-    document.body.append(h('button', { type: 'button', class: 'edc-btn', 'aria-haspopup': 'dialog', title: 'Simpan atau pulihkan data lewat akun Rutusdev Edu', onclick: open }, [h('span', { 'aria-hidden': 'true', text: '☁' }), ' Cloud']));
-  }
-  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+  if (!window.EDU_RUANG) return;
+  document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
+  window.EDU_CLOUD = { open: open, name: A.name };
 })();

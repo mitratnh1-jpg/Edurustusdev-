@@ -35,18 +35,44 @@
   - `worker/security.ts` tidak menimpa header CORP yang sudah diset.
 - **Better Auth tidak dipakai.** Alasannya ada di `docs/RANCANGAN-EDU-PRO.md`. Dokumentasi teknis lengkap ada di `docs/EDU-PRO.md`.
 
+## Tambahan: satu halaman dan satu tempat masuk
+
+- **`/akun/` sebelum masuk** menampilkan katalog semua paket PRO (termasuk SADIRA PRO), formulir masuk/daftar, dan daftar versi gratis.
+  - Memilih paket lalu masuk membawa guru langsung ke pembayaran paket itu.
+- **Hadir dan SADIRA PRO tidak lagi punya formulir masuk sendiri.**
+  - Tanpa sesi, keduanya mengarahkan ke `/akun/?next=…`. Setelah masuk, guru kembali otomatis.
+  - SADIRA PRO kini memakai sesi login bersama, jadi tidak perlu masuk dua kali.
+  - Tautan tiket orang tua tetap publik.
+- **Pembelian kuota SADIRA PRO pindah ke `/akun/`** bersama tagihan paket Edu. Panel guru SADIRA hanya menampilkan sisa kuota dan tombol "Beli kuota di Akun".
+- **Tautan PRO diarahkan ke `/akun/`:**
+  - portal SADIRA: "Pilih PRO dan masuk";
+  - tombol Cloud studio: "Pilih paket dan masuk";
+  - Hadir.
+- **Versi gratis tetap berdiri sendiri:** studio dan SADIRA MANDIRI, dengan tombol donasi.
+- **Halaman PRO tanpa tombol donasi:** `/akun/`, SADIRA PRO, Hadir.
+- **Katalog paket publik** `GET /api/edu/plans` disimpan di cache 1 jam, jadi pengunjung anonim tidak menyentuh database.
+- **`edu_me()`** kini juga mengembalikan status SADIRA PRO guru. Fungsi `edu.plans_json()` baru.
+
+## Tambahan: keranjang, ketengan, dan ruang kerja berbayar
+
+- Paket ketengan Rp50.000/bulan per aplikasi (Lesson Planner, Quiz Studio, Worksheet Studio, Assessment Studio, Learning Media Studio, Hadir).
+- Keranjang dan checkout di `/akun/`; periode 1, 6, atau 12 bulan; satu transfer untuk seluruh keranjang.
+- Setelah **Saya sudah transfer**, aplikasi langsung terbuka sementara 3 hari di ruang kerja akun sampai admin memverifikasi.
+- Ruang kerja terintegrasi (aplikasi dibuka di dalam akun) hanya untuk paket berbayar. Akun gratis memakai aplikasi mandiri.
+- Tampilan masuk/daftar `/akun/` mengikuti gaya login SADIRA.
+- Pembedaan jelas **Paket PRO** dan **Paket Free** di semua tools; SADIRA tanpa keterangan harga, hanya pilihan paket PRO dan paket Free. Katalog D1 diperbarui lewat `migrations/0026_paket_pro_free.sql`.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
    1. `supabase/migrations/20261218000000_hadir.sql`, bila belum dijalankan;
-   2. `supabase/migrations/20261219000000_edu_pro.sql`.
-2. **D1:** jalankan perintah berikut (menerapkan 0024 dan 0025). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
+   2. `supabase/migrations/20261219000000_edu_pro.sql`;
+   3. `supabase/migrations/20261220000000_edu_keranjang.sql` (keranjang, ketengan, akses sementara).
+2. **D1:** jalankan perintah berikut (menerapkan 0024, 0025, dan 0026). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
    ```
-3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan:
-   - `https://edu.rutusdev.com/akun/`
-   - `https://edu.rutusdev.com/tools/hadir/`
+3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan `https://edu.rutusdev.com/akun/`. Hanya halaman ini yang punya formulir masuk.
 4. Deploy Worker seperti biasa (push ke main).
 
 Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada. Tidak ada perubahan `wrangler.jsonc`.
@@ -58,6 +84,7 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
   ```sql
   drop trigger if exists hadir_class_limit on public.classes;
   drop schema edu cascade;
+  drop function if exists public.edu_checkout(jsonb, text);
   ```
   Lalu jalankan ulang definisi `teacher_payment_create` dari migrasi SADIRA bila ingin kode unik 1–999 lagi.
 

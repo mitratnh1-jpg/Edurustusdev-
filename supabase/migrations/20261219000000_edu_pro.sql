@@ -151,6 +151,14 @@ language sql stable set search_path = '' as $$
     'verified_at', o.verified_at, 'review_note', o.review_note, 'created_at', o.created_at, 'expires_at', o.expires_at)
 $$;
 
+create or replace function edu.plans_json() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('code', code, 'name', name, 'seats', seats, 'monthly_price', monthly_price,
+    'semester_price', monthly_price * 6, 'year_price', monthly_price * 10, 'features', to_jsonb(features),
+    'docs_limit', docs_limit, 'storage_mb', storage_mb, 'submissions_month', submissions_month) order by sort), '[]'::jsonb)
+  from edu.plans where active;
+$$;
+
 create or replace function edu.my_email() returns text
 language sql stable security definer set search_path = '' as $$
   select lower(email) from auth.users where id = auth.uid()
@@ -179,10 +187,15 @@ begin
   return jsonb_build_object(
     'email', em,
     'entitlement', edu.entitlement(uid),
-    'plans', (select jsonb_agg(jsonb_build_object('code', code, 'name', name, 'seats', seats, 'monthly_price', monthly_price,
-                'semester_price', monthly_price * 6, 'year_price', monthly_price * 10, 'features', to_jsonb(features),
-                'docs_limit', docs_limit, 'storage_mb', storage_mb, 'submissions_month', submissions_month) order by sort)
-              from edu.plans where active),
+    'plans', edu.plans_json(),
+    'sadira', jsonb_build_object(
+      'status', case
+        when exists (select 1 from sadira.profiles p where p.user_id = uid and p.role = 'super_admin') then 'admin'
+        when exists (select 1 from sadira.profiles p where p.user_id = uid and p.role = 'teacher' and p.account_status = 'active') then 'active'
+        when exists (select 1 from sadira.profiles p where p.user_id = uid and p.account_status = 'suspended') then 'suspended'
+        when exists (select 1 from sadira.teacher_registrations r where r.user_id = uid) then 'pending'
+        else 'none' end,
+      'price', sadira.price_per_use()),
     'orders', coalesce((select jsonb_agg(edu.order_json(o) order by o.created_at desc)
               from (select * from edu.orders where user_id = uid order by created_at desc limit 20) o), '[]'::jsonb),
     'schools', coalesce((select jsonb_agg(jsonb_build_object(
@@ -432,7 +445,9 @@ begin
     raise exception 'Argumen tidak valid.' using errcode = '22023';
   end if;
 
-  if p_action = 'entitlement' then
+  if p_action = 'plans' then
+    return jsonb_build_object('plans', edu.plans_json(), 'sadira_price', sadira.price_per_use());
+  elsif p_action = 'entitlement' then
     return edu.entitlement((a ->> 'user_id')::uuid);
   elsif p_action = 'summary' then
     perform edu.expire_orders();

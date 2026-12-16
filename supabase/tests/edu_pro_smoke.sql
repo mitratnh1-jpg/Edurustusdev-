@@ -2,7 +2,8 @@
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'guruA@x.id'),
   ('00000000-0000-0000-0000-0000000000e2', 'guruB@x.id'),
-  ('00000000-0000-0000-0000-0000000000e3', 'guruC@x.id');
+  ('00000000-0000-0000-0000-0000000000e3', 'guruC@x.id'),
+  ('00000000-0000-0000-0000-0000000000e4', 'guruD@x.id');
 create temp table hasil (uji text, ok boolean);
 grant all on hasil to authenticated, service_role;
 
@@ -10,18 +11,27 @@ set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}', false);
 insert into hasil select 'awal tanpa paket', public.edu_me() -> 'entitlement' ->> 'status' = 'none';
 insert into hasil select 'harga semester studio 234000', (select (p ->> 'semester_price')::int = 234000 from jsonb_array_elements(public.edu_me() -> 'plans') p where p ->> 'code' = 'studio');
-select public.edu_order_create('complete', 'year', null, null, 'edu-key-00000000001') as o1 \gset
+select public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'complete', 'period', 'year')), 'edu-key-00000000001') as o1 \gset
 select :'o1'::jsonb ->> 'order_id' as oid, (:'o1'::jsonb ->> 'total_amount')::int as tot \gset
 insert into hasil select 'kode unik 500-999', (:'o1'::jsonb ->> 'unique_code')::int between 500 and 999 and :tot = 690000 + (:'o1'::jsonb ->> 'unique_code')::int;
-insert into hasil select 'idempoten', (x ->> 'order_id') = :'oid' and x ->> 'replayed' = 'true' from public.edu_order_create('studio', 'semester', null, null, 'edu-key-00000000001') x;
-insert into hasil select 'kirim konfirmasi', public.edu_order_submit(:'oid', 'Guru A', (now() at time zone 'Asia/Jakarta')::date) ->> 'status' = 'submitted';
-insert into hasil select 'kirim ulang idempoten', public.edu_order_submit(:'oid', 'Guru A', (now() at time zone 'Asia/Jakarta')::date) ->> 'replayed' = 'true';
+insert into hasil select 'idempoten', (x ->> 'order_id') = :'oid' and x ->> 'replayed' = 'true' from public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'studio', 'period', 'semester')), 'edu-key-00000000001') x;
 insert into public.classes (user_id, nama_kelas) values ('00000000-0000-0000-0000-0000000000e1', 'K1'), ('00000000-0000-0000-0000-0000000000e1', 'K2');
 do $$ begin
   begin
     insert into public.classes (user_id, nama_kelas) values ('00000000-0000-0000-0000-0000000000e1', 'K3');
     insert into hasil values ('kelas ke-3 gratis ditolak', false);
   exception when others then insert into hasil values ('kelas ke-3 gratis ditolak', sqlerrm like 'Hadir gratis maksimal 2 kelas%');
+  end;
+end $$;
+insert into hasil select 'kirim konfirmasi', public.edu_order_submit(:'oid', 'Guru A', (now() at time zone 'Asia/Jakarta')::date) ->> 'status' = 'submitted';
+insert into hasil select 'kirim ulang idempoten', public.edu_order_submit(:'oid', 'Guru A', (now() at time zone 'Asia/Jakarta')::date) ->> 'replayed' = 'true';
+insert into hasil select 'akses sementara setelah konfirmasi transfer', e ->> 'status' = 'active' and (e ->> 'provisional')::boolean and e -> 'features' ? 'lesson-planner' and e -> 'features' ? 'hadir'
+  from (select public.edu_me() -> 'entitlement' e) x;
+do $$ begin
+  begin
+    perform public.edu_order_cancel((select (o ->> 'order_id')::uuid from jsonb_array_elements(public.edu_me() -> 'orders') o where o ->> 'status' = 'submitted' limit 1));
+    insert into hasil values ('tagihan terkonfirmasi tidak bisa dibatalkan', false);
+  exception when others then insert into hasil values ('tagihan terkonfirmasi tidak bisa dibatalkan', sqlerrm like 'Tagihan yang sudah dikonfirmasi%');
   end;
 end $$;
 do $$ begin
@@ -47,8 +57,8 @@ do $$ begin
   exception when others then insert into hasil values ('tagihan orang lain', true);
   end;
 end $$;
-select public.edu_order_create('school10', 'semester', null, 'SMK Contoh', 'edu-key-00000000002') as o2 \gset
-select :'o2'::jsonb ->> 'order_id' as oid2, :'o2'::jsonb ->> 'total_amount' as tot2, :'o2'::jsonb ->> 'school_id' as sid \gset
+select public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'school10', 'period', 'semester', 'school_name', 'SMK Contoh')), 'edu-key-00000000002') as o2 \gset
+select :'o2'::jsonb ->> 'order_id' as oid2, :'o2'::jsonb ->> 'total_amount' as tot2, :'o2'::jsonb -> 'items' -> 0 ->> 'school_id' as sid \gset
 do $$ begin
   begin
     perform public.edu_seat_invite((select (public.edu_me() -> 'schools' -> 0 ->> 'school_id')::uuid), 'guruc@x.id');
@@ -105,12 +115,12 @@ select public.edu_seat_remove(:'sid', 'guruc@x.id') ->> 'ok';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e3","role":"authenticated"}', false);
 insert into hasil select 'C kembali ke studio', public.edu_me() -> 'entitlement' ->> 'plan' = 'studio';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}', false);
-select public.edu_order_create('studio', 'semester', null, null, 'edu-key-00000000011') ->> 'status';
-select public.edu_order_create('studio', 'semester', null, null, 'edu-key-00000000012') ->> 'status';
-select public.edu_order_create('studio', 'semester', null, null, 'edu-key-00000000013') ->> 'status';
+select public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'studio', 'period', 'semester')), 'edu-key-00000000011') ->> 'status';
+select public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'studio', 'period', 'semester')), 'edu-key-00000000012') ->> 'status';
+select public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'studio', 'period', 'semester')), 'edu-key-00000000013') ->> 'status';
 do $$ begin
   begin
-    perform public.edu_order_create('studio', 'semester', null, null, 'edu-key-00000000014');
+    perform public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'studio', 'period', 'semester')), 'edu-key-00000000014');
     insert into hasil values ('maks 3 tagihan terbuka', false);
   exception when others then insert into hasil values ('maks 3 tagihan terbuka', sqlerrm like 'Masih ada 3 tagihan%');
   end;
@@ -121,7 +131,57 @@ insert into hasil select 'SADIRA kode 1-499', pg_get_functiondef('public.teacher
 update edu.subscriptions set starts_at = now() - interval '400 days', ends_at = now() - interval '130 days' where grant_key = 'grant-key-000000001';
 set role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+insert into hasil select 'katalog paket publik', jsonb_array_length(public.server_edu('admin@rutusdev.com', 'plans', '{}') -> 'plans') = 10 and (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'sadira_price')::int = 50000;
 insert into hasil select 'ended_users C', public.server_edu('admin@rutusdev.com', 'ended_users', '{}') ? '00000000-0000-0000-0000-0000000000e3';
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', false);
+set role authenticated;
+insert into hasil select 'status SADIRA di edu_me', public.edu_me() -> 'sadira' = '{"status":"none","price":50000}'::jsonb;
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e4","role":"authenticated"}', false);
+set role authenticated;
+do $$ begin
+  begin
+    perform public.edu_checkout('[{"plan":"complete","period":"month"},{"plan":"lesson","period":"month"}]', 'edu-key-d0000000001');
+    insert into hasil values ('ketengan yang sudah termasuk paket ditolak', false);
+  exception when others then insert into hasil values ('ketengan yang sudah termasuk paket ditolak', sqlerrm like '%sudah termasuk%');
+  end;
+  begin
+    perform public.edu_checkout('[{"plan":"lesson","period":"month"},{"plan":"lesson","period":"year"}]', 'edu-key-d0000000002');
+    insert into hasil values ('paket ganda di keranjang ditolak', false);
+  exception when others then insert into hasil values ('paket ganda di keranjang ditolak', sqlerrm like '%dua kali%');
+  end;
+end $$;
+select public.edu_checkout('[{"plan":"lesson","period":"month"},{"plan":"hadir","period":"semester"}]', 'edu-key-d0000000003') as od \gset
+select :'od'::jsonb ->> 'order_id' as oidd, (:'od'::jsonb ->> 'total_amount')::int as totd \gset
+insert into hasil select 'checkout 2 ketengan satu tagihan', :totd = 50000 + 300000 + (:'od'::jsonb ->> 'unique_code')::int and jsonb_array_length(:'od'::jsonb -> 'items') = 2;
+insert into hasil select 'ketengan belum aktif sebelum konfirmasi', public.edu_me() -> 'entitlement' ->> 'status' = 'none';
+select public.edu_order_submit(:'oidd', 'Guru D', (now() at time zone 'Asia/Jakarta')::date) ->> 'status';
+insert into hasil select 'ketengan hanya membuka aplikasi yang dibayar', e -> 'features' ? 'lesson-planner' and e -> 'features' ? 'hadir' and not (e -> 'features' ? 'quiz-studio') and not (e -> 'features' ? 'studio')
+  from (select public.edu_me() -> 'entitlement' e) x;
+reset role;
+update edu.orders set submitted_at = now() - interval '4 days' where id = :'oidd';
+set role authenticated;
+insert into hasil select 'akses sementara habis setelah 3 hari', public.edu_me() -> 'entitlement' ->> 'status' <> 'active';
+reset role;
+update edu.orders set submitted_at = now() where id = :'oidd';
+set role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+insert into hasil select 'tolak mengembalikan guru terdampak', public.server_edu('admin@rutusdev.com', 'payment_reject', jsonb_build_object('order_id', :'oidd', 'note', 'tidak ada mutasi')) -> 'users' ? '00000000-0000-0000-0000-0000000000e4';
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e4","role":"authenticated"}', false);
+set role authenticated;
+insert into hasil select 'ditolak: akses sementara dicabut', public.edu_me() -> 'entitlement' ->> 'status' = 'none';
+select public.edu_checkout('[{"plan":"lesson","period":"month"}]', 'edu-key-d0000000004') as od2 \gset
+select public.edu_order_submit((:'od2'::jsonb ->> 'order_id')::uuid, 'Guru D', (now() at time zone 'Asia/Jakarta')::date) ->> 'status';
+insert into hasil select 'setelah ditolak tidak ada akses sementara 60 hari', public.edu_me() -> 'entitlement' ->> 'status' = 'none';
+reset role;
+set role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+select public.server_edu('admin@rutusdev.com', 'payment_confirm', jsonb_build_object('order_id', :'od2'::jsonb ->> 'order_id', 'expected_total', (:'od2'::jsonb ->> 'total_amount')::int)) ->> 'ok';
+insert into hasil select 'ketengan aktif 1 bulan setelah bayar', e ->> 'status' = 'active' and not (e ->> 'provisional')::boolean and e -> 'features' = '["lesson-planner"]'::jsonb
+  from (select public.server_edu('admin@rutusdev.com', 'entitlement', '{"user_id":"00000000-0000-0000-0000-0000000000e4"}') e) x;
 reset role;
 select uji, ok from hasil where not ok or ok is null;
 select case when bool_and(coalesce(ok, false)) then 'EDU PRO: semua uji lulus (' || count(*) || ')' else 'EDU PRO: ADA YANG GAGAL' end from hasil;

@@ -60,10 +60,97 @@ export const APP_NAMES: Record<string, string> = {
   'quiz-studio': 'Quiz Studio', 'worksheet-studio': 'Worksheet Studio',
 };
 
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string };
-export type Plan = { code: string; name: string; seats: number; monthly_price: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
-export type Order = { order_id: string; reference: string; plan: string; period: 'semester' | 'year'; months: number; school_id: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string };
+export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; items?: EntItem[] };
+export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
+export type Period = 'month' | 'semester' | 'year';
+export type OrderItem = { plan: string; name: string; period: Period; months: number; amount: number; school_id: string | null; school_name: string | null };
+export type Order = { order_id: string; reference: string; items: OrderItem[]; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; submitted_at: string | null; review_note: string | null; created_at: string; expires_at: string };
 export type School = { school_id: string; name: string; capacity: number; seats: { email: string; owner: boolean }[]; invites: string[] };
-export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[] };
+export type Sadira = { status: 'active' | 'pending' | 'suspended' | 'admin' | 'none'; price: number };
+export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira };
 export type Usage = { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number; month: string };
 export type Cloud = { entitlement: Ent; usage: Usage };
+
+export type AppDef = { slug: string; name: string; path: string; plan: string; desc: string };
+export const APPS: AppDef[] = [
+  { slug: 'lesson-planner', name: 'Lesson Planner', path: '/tools/lesson-planner/', plan: 'lesson', desc: 'ATP, modul ajar, materi, slide, dan cetak' },
+  { slug: 'quiz-studio', name: 'Quiz Studio', path: '/tools/quiz-studio/', plan: 'quiz', desc: 'Kuis dengan penilaian di server dan rekap hasil' },
+  { slug: 'worksheet-studio', name: 'Worksheet Studio', path: '/tools/worksheet-studio/', plan: 'worksheet', desc: 'Lembar kerja interaktif dan pengumpulan hasil' },
+  { slug: 'assessment-studio', name: 'Assessment Studio', path: '/tools/assessment-studio/', plan: 'assess', desc: 'Kisi-kisi dan kartu soal' },
+  { slug: 'learning-media-studio', name: 'Learning Media Studio', path: '/tools/learning-media-studio/', plan: 'media', desc: 'Media pembelajaran dan ilustrasi' },
+  { slug: 'hadir', name: 'Hadir', path: '/tools/hadir/', plan: 'hadir', desc: 'Presensi, nilai, jurnal, dan kas kelas tanpa batas kelas' },
+  { slug: 'sadira', name: 'SADIRA PRO', path: '/tools/sadira/pro/', plan: '', desc: 'Antrean pengambilan rapor terkelola, bayar per sesi' },
+];
+export const SERVICES: Record<string, string> = Object.fromEntries(APPS.map(a => [a.path, a.name]));
+export const appByPath = (p: string) => APPS.find(a => a.path === p);
+export const isPro = (e: Ent | undefined) => e?.status === 'active';
+export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && (a.slug === 'sadira' || !!e?.features.includes(a.slug));
+export function appStatus(e: Ent | undefined, a: AppDef): { on: boolean; until?: string; provisional?: boolean } {
+  const it = (e?.items || []).filter(i => i.features.includes(a.slug) && new Date(i.ends_at).getTime() > Date.now()).sort((x, y) => +new Date(y.ends_at) - +new Date(x.ends_at))[0];
+  return it ? { on: true, until: it.ends_at, provisional: it.provisional } : { on: false };
+}
+export function saveHint(e: Ent | undefined) {
+  try {
+    if (!isPro(e)) { localStorage.removeItem('edu.ruang'); return; }
+    localStorage.setItem('edu.ruang', JSON.stringify({ apps: APPS.filter(a => canOpen(e, a)).map(a => a.slug), at: Date.now() }));
+  } catch { return; }
+}
+export const clearHint = () => { try { localStorage.removeItem('edu.ruang'); } catch { return; } };
+
+export type CartItem = { plan: string; period: Period; school_id?: string; school_name?: string };
+const CART = 'edu.cart';
+export function getCart(): CartItem[] {
+  try { const v = JSON.parse(localStorage.getItem(CART) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.plan === 'string').slice(0, 10) : []; } catch { return []; }
+}
+export function setCart(items: CartItem[]) {
+  try { if (items.length) localStorage.setItem(CART, JSON.stringify(items.slice(0, 10))); else localStorage.removeItem(CART); } catch { return; }
+  window.dispatchEvent(new Event('edu-cart'));
+}
+export const PERIODS: { id: Period; label: string; mult: number; months: number }[] = [
+  { id: 'month', label: '1 bulan', mult: 1, months: 1 }, { id: 'semester', label: '6 bulan', mult: 6, months: 6 }, { id: 'year', label: '12 bulan (bayar 10)', mult: 10, months: 12 },
+];
+export const priceOf = (p: Plan, per: Period) => p.monthly_price * (PERIODS.find(x => x.id === per)?.mult || 1);
+export function addToCart(plans: Plan[], code: string): string {
+  const p = plans.find(x => x.code === code); if (!p) return 'Paket tidak ditemukan.';
+  let cart = getCart();
+  if (cart.some(i => i.plan === code)) return `${p.name} sudah ada di keranjang.`;
+  const bundles = cart.map(i => plans.find(x => x.code === i.plan)).filter((x): x is Plan => !!x && x.kind === 'bundle');
+  if (p.kind === 'app' && bundles.some(b => p.features.every(f => b.features.includes(f)))) return `${p.name} sudah termasuk dalam paket lengkap di keranjang.`;
+  let note = '';
+  if (p.kind === 'bundle') {
+    const before = cart.length;
+    cart = cart.filter(i => { const x = plans.find(y => y.code === i.plan); return !(x && x.kind === 'app' && x.features.every(f => p.features.includes(f))); });
+    if (cart.length < before) note = ' Paket ketengan yang sudah termasuk dihapus dari keranjang.';
+    if (p.seats > 1) cart = cart.filter(i => (plans.find(y => y.code === i.plan)?.seats || 1) === 1);
+  }
+  if (cart.length >= 10) return 'Keranjang maksimal 10 paket.';
+  setCart([...cart, { plan: code, period: p.kind === 'app' ? 'month' : 'semester' }]);
+  return `${p.name} masuk keranjang.` + note;
+}
+export type Flow = { next: string; pick: string };
+const FLOW = 'edu.flow';
+
+export function readFlow(): Flow {
+  const q = new URLSearchParams(window.location.search);
+  let f: Flow = { next: '', pick: '' };
+  try { f = { ...f, ...JSON.parse(sessionStorage.getItem(FLOW) || '{}') }; } catch { f = { next: '', pick: '' }; }
+  if (q.has('next') || q.has('pilih')) {
+    f = { next: q.get('next') || '', pick: q.get('pilih') || '' };
+    q.delete('next'); q.delete('pilih');
+    history.replaceState(null, '', window.location.pathname + (q.toString() ? '?' + q : '') + window.location.hash);
+  }
+  if (!SERVICES[f.next]) f.next = '';
+  if (!/^[a-z0-9]{3,20}$/.test(f.pick)) f.pick = '';
+  saveFlow(f);
+  return f;
+}
+export function saveFlow(f: Flow) {
+  try { if (f.next || f.pick) sessionStorage.setItem(FLOW, JSON.stringify(f)); else sessionStorage.removeItem(FLOW); } catch { return; }
+}
+export type Catalog = { plans: Plan[]; sadira_price: number };
+export async function catalog(): Promise<Catalog> {
+  const r = await fetch('/api/edu/plans');
+  if (!r.ok) throw new Error('Daftar paket belum bisa dimuat. Coba lagi.');
+  return r.json();
+}

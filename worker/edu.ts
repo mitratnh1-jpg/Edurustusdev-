@@ -14,7 +14,7 @@ const MAX_DOC = 1_500_000, MAX_FILE = 10 * 1024 * 1024, ENT_TTL = 600_000, SYSTE
 export const QUIZ_VERSION = '2.1.0';
 
 export type EduUser = { uid: string; email: string };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
 const NONE: Ent = { status: 'none', plan: null, features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 
 const enc = new TextEncoder();
@@ -92,7 +92,10 @@ export async function entitlement(env: Env, uid: string, fresh = false): Promise
   await env.DB.prepare('INSERT INTO edu_ent (uid, data, checked_at) VALUES (?,?,?) ON CONFLICT(uid) DO UPDATE SET data = excluded.data, checked_at = excluded.checked_at').bind(uid, JSON.stringify(e), Date.now()).run();
   return e;
 }
-const canStudio = (e: Ent) => e.status === 'active' && e.features.includes('studio');
+const STUDIOS: readonly string[] = EDU_APPS;
+const canApp = (e: Ent, app: string) => e.status === 'active' && e.features.includes(app);
+const anyStudio = (e: Ent) => e.status === 'active' && STUDIOS.some(a => e.features.includes(a));
+const canCollect = (e: Ent) => canApp(e, 'quiz-studio') || canApp(e, 'worksheet-studio');
 
 async function usage(env: Env, uid: string) {
   const [d, f, s] = await env.DB.batch([
@@ -105,11 +108,26 @@ async function usage(env: Env, uid: string) {
 }
 
 const bad = (detail: string, s = 400) => json({ error: 'invalid', detail }, s);
-const need = (e: Ent) => json({ error: 'plan', detail: e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : 'Fitur ini bagian dari paket PRO. Aktifkan paket di halaman Akun.' }, 402);
+const NAMES: Record<string, string> = { 'lesson-planner': 'Lesson Planner', 'quiz-studio': 'Quiz Studio', 'worksheet-studio': 'Worksheet Studio', 'assessment-studio': 'Assessment Studio', 'learning-media-studio': 'Learning Media Studio' };
+const need = (e: Ent, app?: string) => json({ error: 'plan', app: app || null, detail: e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : e.status === 'active' && app ? `Paket Anda belum mencakup ${NAMES[app] || app}. Tambahkan paket ketengan aplikasi ini atau paket lengkap di halaman Akun.` : 'Fitur ini bagian dari paket PRO. Aktifkan paket di halaman Akun.' }, 402);
+
+async function plans(env: Env, ctx: ExecutionContext): Promise<Response> {
+  const key = new Request('https://edu-cache.internal/plans/v1'), cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
+  const hit = cache ? await cache.match(key) : null;
+  if (hit) return hit;
+  if (!sadiraConfig(env)) return json({ plans: [], sadira_price: 50000 });
+  const r = await sadiraCall(env, SYSTEM, 'plans', {}, 'server_edu');
+  if (!r.ok) return json({ error: 'upstream', detail: 'Daftar paket belum bisa dimuat. Coba lagi.' }, 503);
+  const out = json({ plans: Array.isArray(r.data.plans) ? r.data.plans : [], sadira_price: Number(r.data.sadira_price) || 50000 });
+  out.headers.set('Cache-Control', 'public, max-age=3600');
+  if (cache) ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
 
 export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p: string): Promise<Response> {
   const m = req.method, seg = p.split('/').slice(3);
   if (seg[0] === 'q' && seg[1]) return collector(req, env, seg[1]);
+  if (seg[0] === 'plans' && !seg[1] && m === 'GET') return plans(env, ctx);
   if (req.headers.get('Origin') && req.headers.get('Origin') !== (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '')) return json({ error: 'origin' }, 403);
   if (!sadiraConfig(env)) return json({ error: 'unconfigured', detail: 'Layanan akun belum dihubungkan.' }, 503);
   const user = await eduUser(req, env);
@@ -143,7 +161,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     }
     if (m === 'PUT') {
       const e = await entitlement(env, uid);
-      if (!canStudio(e)) return need(e);
+      if (!canApp(e, app)) return need(e, app);
       const len = Number(req.headers.get('Content-Length') || 0);
       if (len > MAX_DOC) return bad('Cadangan terlalu besar (maks. 1,5 MB setelah dipadatkan). Kurangi gambar yang disisipkan langsung.', 413);
       const body = await req.arrayBuffer();
@@ -171,7 +189,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     if (m === 'POST' && !seg[1]) {
       if (env.RATE_LIMITER_UPLOAD && !(await env.RATE_LIMITER_UPLOAD.limit({ key: 'edu:' + uid })).success) return json({ error: 'rate', detail: 'Terlalu banyak unggahan. Tunggu sebentar.' }, 429);
       const e = await entitlement(env, uid);
-      if (!canStudio(e)) return need(e);
+      if (!anyStudio(e)) return need(e);
       const type = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase(), ext = FILE_TYPES[type];
       if (!ext) return bad('Jenis berkas tidak didukung. Pakai PNG, JPG, WEBP, GIF, PDF, atau MP3.', 415);
       if (Number(req.headers.get('Content-Length') || 0) > MAX_FILE) return bad('Berkas terlalu besar (maks. 10 MB).', 413);
@@ -203,7 +221,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     }
     if (m === 'POST' && !id) {
       const e = await entitlement(env, uid);
-      if (!canStudio(e)) return need(e);
+      if (!canCollect(e)) return need(e, 'quiz-studio');
       const d = await readJson(req, 2000); const label = clip(d?.label, 80) || 'Pengumpul hasil';
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors WHERE uid = ?').bind(uid).first<Row>();
       if (Number(n?.n) >= 20) return bad('Batas 20 pengumpul tercapai. Hapus yang tidak dipakai.', 409);
@@ -287,9 +305,9 @@ function cleanAnswers(raw: unknown, keyList: KeyItem[]): Record<string, string[]
   return out;
 }
 
-async function ownerOk(env: Env, uid: string): Promise<string | null> {
+async function ownerOk(env: Env, uid: string, app: string): Promise<string | null> {
   const e = await entitlement(env, uid);
-  if (!canStudio(e)) return 'Pengumpulan hasil dinonaktifkan: paket PRO guru tidak aktif.';
+  if (!canApp(e, app)) return 'Pengumpulan hasil dinonaktifkan: paket PRO guru tidak aktif.';
   const r = await env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()).first<Row>();
   if ((Number(r?.submissions) || 0) >= e.submissions_month) return 'Kuota pengumpulan bulan ini sudah habis. Hubungi guru.';
   return null;
@@ -314,7 +332,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     if (!d.student || !d.worksheet || !d.result || !Array.isArray(d.rows)) return qfail('invalid', 'Format tidak valid.');
     const aid = 'ws-' + (await sha256(id + '|' + s(d.attempt, 200))).slice(0, 32);
     if (await env.DB.prepare('SELECT 1 FROM edu_attempts WHERE id = ?').bind(aid).first()) return qok({ duplicate: true });
-    const why = await ownerOk(env, uid); if (why) return qfail('inactive', why);
+    const why = await ownerOk(env, uid, 'worksheet-studio'); if (why) return qfail('inactive', why);
     const r = d.result as Row, name = s(d.student.name, 80).trim(), cls = s(d.student['class'], 40).trim(), now = Date.now();
     const result = { score: r.score == null ? null : Number(r.score), correct: Number(r.correct) || 0, wrong: Number(r.wrong) || 0, pending: Number(r.pending) || 0, answered: s(r.answered + '/' + r.questions, 20), duration_seconds: Number(d.duration_sec) || 0, finished_at: s(d.finished_at, 40), rows: (d.rows as Row[]).slice(0, 200).map(x => ({ n: s(x?.n, 10), q: s(x?.q, 300), a: s(x?.a, 1000), g: s(x?.g, 40) })) };
     await env.DB.batch([
@@ -334,7 +352,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     if (!q || !ID_RE.test(s(q.quiz_id, 100)) || !(Number(q.quiz_version) >= 1) || !Array.isArray(q.answer_key) || q.answer_key.length > 200) return qfail('invalid', 'Konfigurasi kuis tidak valid.');
     const qid = s(q.quiz_id, 80), ver = Math.floor(Number(q.quiz_version));
     if (a === 'deactivateQuiz') { await env.DB.prepare('UPDATE edu_quiz_cfg SET active = 0 WHERE collector = ? AND quiz_id = ?').bind(id, qid).run(); return qok({}); }
-    const e = await entitlement(env, uid, true); if (!canStudio(e)) return qfail('inactive', 'Paket PRO tidak aktif. Aktifkan di halaman Akun.');
+    const e = await entitlement(env, uid, true); if (!canApp(e, 'quiz-studio')) return qfail('inactive', 'Paket PRO Quiz Studio tidak aktif. Aktifkan di halaman Akun.');
     const key: KeyItem[] = (q.answer_key as Row[]).map(k => ({ id: s(k?.id, 60), type: s(k?.type, 20), points: Number(k?.points) || 0, key: (Array.isArray(k?.key) ? k.key : []).slice(0, 20).map((x: unknown) => s(x, s(k?.type, 20) === 'essay' ? 1000 : 200)), explanation: s(k?.explanation, 1000) }));
     const st = (q.settings || {}) as Row, settings = { duration_seconds: Number(st.duration_seconds) || 0, attempt_limit: Number(st.attempt_limit) || 0, question_count: key.length, show_explanation: !!st.show_explanation, include_answers: !!st.include_answers };
     await env.DB.batch([
@@ -354,7 +372,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   if (a === 'start') {
     const name = s(d.student_name, 80).trim(), kls = s(d.student_class, 40).trim();
     if (!name) return qfail('invalid', 'Data awal tidak lengkap.');
-    const why = await ownerOk(env, uid); if (why) return qfail('inactive', why);
+    const why = await ownerOk(env, uid, 'quiz-studio'); if (why) return qfail('inactive', why);
     const nameKey = norm(name) + '|' + norm(kls), limit = Number(settings.attempt_limit) || 0, now = Date.now();
     if (limit > 0) {
       const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status <> 'void'").bind(id, qid, nameKey).first<Row>();
@@ -374,7 +392,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     if (!eq(String(row.token_hash), await sha256(token)) || row.quiz_id !== qid || Number(row.version) !== ver) return qfail('invalid', 'Token pengerjaan tidak cocok.');
     if (row.status !== 'issued') { const pr = JSON.parse(row.result || '{}'); delete pr.answers; delete pr.events; return qok({ duplicate: true, result: pr }); }
     const now = Date.now(); if (now > Number(row.expires_ms)) return qfail('expired', 'Waktu pengiriman sudah lewat. Hubungi guru untuk pengumpulan manual.');
-    const why = await ownerOk(env, uid); if (why) return qfail('inactive', why);
+    const why = await ownerOk(env, uid, 'quiz-studio'); if (why) return qfail('inactive', why);
     const answers = cleanAnswers(d.answers, keyList), g = scoreAnswers(keyList, answers), answered = keyList.length - g.unanswered;
     const events = Array.isArray(d.events) ? (d.events as Row[]).slice(0, 300) : [], summary: Record<string, number> = {};
     for (const ev of events) { const t = s(ev?.type, 40).replace(/[^a-z_]/g, ''); if (t) summary[t] = (summary[t] || 0) + 1; }
@@ -418,7 +436,7 @@ function adminCheck(action: string, d: Row): { args: Row } | { err: string } {
   if (action === 'grant') {
     const email = clip(d.email, 200).toLowerCase(), days = typeof d.days === 'number' ? d.days : NaN, note = clip(d.note, 300);
     if (!EMAIL_RE.test(email)) return { err: 'Email guru tidak valid.' };
-    if (!['studio', 'complete'].includes(d.plan)) return { err: 'Pilih paket PRO Studio atau PRO Guru Complete.' };
+    if (!/^[a-z]{3,20}$/.test(String(d.plan || ''))) return { err: 'Pilih paket untuk satu guru.' };
     if (!Number.isInteger(days) || days < 1 || days > 366) return { err: 'Lama akses harus 1–366 hari.' };
     if (!KEY_RE.test(String(d.grant_key || ''))) return { err: 'Kunci permintaan tidak valid. Muat ulang halaman.' };
     if (note.length < 3) return { err: 'Isi alasan pemberian akses.' };
