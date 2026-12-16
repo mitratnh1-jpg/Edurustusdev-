@@ -1,0 +1,1 @@
+ALTER TABLE edu_metrics ADD COLUMN attempt_bytes INTEGER NOT NULL DEFAULT 0;

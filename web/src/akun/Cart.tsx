@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addToCart, getCart, newKey, PERIODS, priceOf, rp, rpc, setCart, type CartItem, type Ent, type Me, type Order, type Period, type Plan } from './lib';
+import { addToCart, getCart, newKey, PERIODS, priceOf, rp, rpc, saving, setCart, type CartItem, type Ent, type Me, type Order, type Period, type Plan } from './lib';
 import { PlanInfo, SadiraInfo } from './Plans';
 
 export function useCart(): CartItem[] {
@@ -60,6 +60,7 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
   const key = useRef<{ sig: string; key: string }>({ sig: '', key: '' });
   const rows = cart.map(i => ({ i, p: plans.find(x => x.code === i.plan) })).filter((r): r is { i: CartItem; p: Plan } => !!r.p);
   const total = rows.reduce((n, r) => n + priceOf(r.p, r.i.period), 0);
+  const hemat = saving(plans, cart);
   const upd = (code: string, patch: Partial<CartItem>) => setCart(cart.map(i => i.plan === code ? { ...i, ...patch } : i));
   const school = rows.find(r => r.p.seats > 1);
   const schools = me?.schools || [];
@@ -129,6 +130,16 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
           </li>
         ))}
       </ul>
+      {step === 'cart' && hemat && (
+        <div className="mt-3 rt-card-sand p-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm min-w-0">
+            {hemat.diff >= 0
+              ? <><b>Hemat {rp(hemat.diff)}/bulan:</b> {hemat.bundle.name} sudah mencakup {hemat.apps.map(a => a.name).join(', ')}{hemat.bundle.features.length > hemat.apps.length ? ' dan aplikasi lain' : ''}.</>
+              : <><b>Hanya +{rp(-hemat.diff)}/bulan:</b> {hemat.bundle.name} mencakup {hemat.apps.map(a => a.name).join(', ')} dan aplikasi lain.</>}
+          </p>
+          <button type="button" className="rt-btn rt-btn-sm" onClick={() => { const per = rows.find(r => hemat.apps.some(x => x.code === r.p.code))?.i.period || 'quarter'; setCart([...cart.filter(i => !hemat.apps.some(a => a.code === i.plan)), { plan: hemat.bundle.code, period: per }]); }}>Ganti dengan {hemat.bundle.name}</button>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#e5e0da] pt-3">
         <p className="text-sm text-neutral-700">Subtotal <span className="text-xl font-semibold text-neutral-900 ml-1">{rp(total)}</span><span className="block text-xs">Ditambah kode unik tiga angka agar transfer mudah dicocokkan.</span></p>
         {step === 'cart'
@@ -138,7 +149,7 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
       {step === 'checkout' && (
         <div className="mt-4 rt-card-sand p-4 space-y-3">
           <p className="text-sm"><b>Metode pembayaran:</b> transfer Bank Mandiri ke rekening admin Rutusdev Edu, satu transfer untuk seluruh keranjang.</p>
-          <p className="text-sm text-neutral-700">Setelah Anda menekan <b>Saya sudah transfer</b>, aplikasi di keranjang langsung terbuka di ruang kerja selama 3 hari sambil admin mencocokkan mutasi. Setelah diverifikasi, masa aktif penuh berlaku. Bila transfer tidak ditemukan, akses sementara dicabut.</p>
+          <p className="text-sm text-neutral-700">Setelah Anda menekan <b>Saya sudah transfer</b>, aplikasi di keranjang langsung terbuka di ruang kerja selama 7 hari dengan batas rendah (5 cadangan, 100 MB, 100 kiriman murid) sambil admin mencocokkan mutasi. Setelah diverifikasi, masa aktif dan kuota penuh berlaku. Bila transfer tidak ditemukan, akses sementara dicabut.</p>
           <label className="flex gap-2 items-start text-sm"><input type="checkbox" className="mt-1" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Saya memahami ketentuan di atas serta <a className="underline" href="/terms/" target="_blank" rel="noopener">ketentuan penggunaan</a>.</span></label>
           {msg && <p role="alert" className="text-sm text-red-800">{msg}</p>}
           <button type="button" className="rt-btn rt-btn-primary w-full !py-3" disabled={busy} onClick={pay}>{busy ? 'Membuat tagihan…' : `Buat tagihan ${rp(total)} + kode unik`}</button>

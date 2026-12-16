@@ -45,11 +45,14 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 ## Lisensi PRO per Aplikasi, keranjang, dan checkout
 
 - Istilah untuk pelanggan: **Paket PRO Terintegrasi** (beberapa aplikasi, satu ruang kerja), **Lisensi PRO per Aplikasi** (label kartu: "Lisensi satu aplikasi"), **kursi pengguna** (bukan "seat"), **hak akses** (bukan "entitlement"). Istilah "ketengan" tidak dipakai lagi.
-- Lisensi studio Rp20.000/bulan: `lesson`, `quiz`, `worksheet`, `assess`, `media`. Lisensi Hadir mandiri Rp50.000/bulan (`hadir`). Semuanya `edu.plans.kind = 'app'`; migrasi `20261221000000_edu_lisensi_admin.sql` mengubah 50.000 → 20.000 untuk kelima studio dan mencatatnya di `edu.price_log`.
-- Semua paket bisa dibeli 1 bulan (×1), 6 bulan (×6), atau 12 bulan (×10).
+- Lisensi studio Rp20.000/bulan: `lesson`, `quiz`, `worksheet`, `assess`, `media`. Lisensi Hadir mandiri Rp25.000/bulan (`hadir`, diubah dari Rp50.000 oleh `20261224000000_edu_perbaikan_harga.sql`). Semuanya `edu.plans.kind = 'app'`; migrasi `20261221000000_edu_lisensi_admin.sql` mengubah 50.000 → 20.000 untuk kelima studio dan mencatatnya di `edu.price_log`.
+- Semua paket dibeli 3 bulan (×3, `quarter`), 6 bulan (×6), atau 12 bulan (×10). Periode 1 bulan tidak dijual lagi karena setiap tagihan butuh verifikasi transfer manual; tagihan lama 1 bulan tetap sah.
+- Semua harga wajib kelipatan Rp1.000 (constraint `plans_price_1000`, validasi `plan_update` di database dan Worker). Kode unik Edu 500–999 dan SADIRA 1–499 hanya terpisah bila harga dasar kelipatan 1.000.
+- Kuota kiriman murid: 1.200/bulan (PRO Studio, lisensi Quiz Studio dan Worksheet Studio) dan 2.400/bulan (Complete dan Sekolah). Kuota antarpaket diambil nilai terbesar, tidak dijumlah.
+- Keranjang menampilkan saran **Hemat** bila dua lisensi aplikasi atau lebih tercakup satu paket terintegrasi yang lebih murah (atau paling mahal Rp10.000/bulan lebih mahal), dengan tombol ganti (`saving` di `web/src/akun/lib.ts`).
 - Keranjang disimpan di `localStorage edu.cart` (maks. 10 paket), bisa diisi sebelum masuk. Paket PRO Terintegrasi otomatis menghapus lisensi aplikasi yang sudah tercakup; satu checkout hanya boleh satu paket sekolah.
 - Checkout memanggil `edu_checkout(p_items, p_idempotency_key)`: satu tagihan, satu nominal transfer, banyak `edu.order_items`. Konfirmasi admin membuat satu langganan per item.
-- **Akses sementara:** begitu guru menekan **Saya sudah transfer**, aplikasi di tagihan itu langsung terbuka selama 3 hari dari pengajuan tertua yang masih menunggu. Tidak berlaku bila dalam 60 hari terakhir ada tagihan yang ditolak. Tagihan yang sudah diajukan tidak bisa dibatalkan. Penolakan admin langsung mencabut akses (tembolok Worker dihapus untuk pengguna terkait).
+- **Akses sementara:** begitu guru menekan **Saya sudah transfer**, aplikasi di tagihan itu langsung terbuka selama 7 hari dari pengajuan tertua yang masih menunggu, dengan batas rendah: 5 cadangan, 100 MB, 100 kiriman murid per bulan. Tagihan berstatus submitted yang tidak diverifikasi 14 hari otomatis kedaluwarsa (kode unik dan jatah 3 tagihan dibebaskan) dan muncul di **Tagihan usang** di admin; admin tetap bisa mengonfirmasinya bila mutasi ada. Tagihan submitted lebih dari 3 hari ditandai Usang. Tidak berlaku bila dalam 60 hari terakhir ada tagihan yang ditolak. Tagihan yang sudah diajukan tidak bisa dibatalkan. Penolakan admin langsung mencabut akses (tembolok Worker dihapus untuk pengguna terkait).
 
 ## Arsitektur singkat
 
@@ -74,7 +77,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 | `school30` | PRO Sekolah 30 | Rp1.599.000 | Rp9.594.000 | Rp15.990.000 | 30 | 60/guru | 2 GB/guru | 600/guru | Tanpa batas |
 
 - Harga ada di tabel `edu.plans`. Ubah lewat `/admin` → Edu PRO → **Produk dan harga** (aksi `plan_update`: wajib alasan, memeriksa harga lama, mencatat sebelum/sesudah di `edu.price_log` dan `edu.audit`, menaikkan versi katalog `edu.meta`). Jangan ubah harga langsung dengan SQL kecuali darurat.
-- Periode 1, 6, dan 12 bulan (12 bulan dihitung 10 bulan). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
+- Periode 3, 6, dan 12 bulan (12 bulan dihitung 10 bulan). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
 - SADIRA PRO tetap terpisah: Rp20.000 per sesi antrean rapor (`sadira.price_per_use()`, diubah dari Rp50.000 oleh migrasi `20261223000000_sadira_harga.sql`; tagihan yang sudah dibuat tetap memakai harga lamanya).
 - Tanpa paket, Hadir gratis untuk 2 kelas. Kelas ke-3 ditolak oleh trigger `hadir_class_limit`. Kelas yang sudah ada tidak pernah dihapus.
 
@@ -242,3 +245,13 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Berkas HTML murid mengirim `rutus-worksheet-submit` ke pengumpul dengan CORS biasa dan menampilkan konfirmasi server (terkirim, sudah pernah terkirim, atau pesan kuota/nonaktif). Kiriman ganda diabaikan server.
 - Butuh hak akses Worksheet Studio (Lisensi PRO per Aplikasi atau Paket PRO Terintegrasi) saat murid mengirim; kuota kiriman bulanan dan retensi 180 hari sama dengan Quiz Studio.
 - Nilai lembar kerja dihitung di berkas murid (kunci ada di berkas). Untuk ulangan penting tetap disarankan Quiz Studio Pro Cloud yang menilai di server.
+
+## Perbaikan audit harga dan konektivitas (migrasi `20261224000000_edu_perbaikan_harga.sql`, D1 0029)
+
+- **Konfirmasi nominal:** admin mengetik nominal dari mutasi bank di kartu tagihan (Edu PRO dan SADIRA PRO). Angka itu yang dikirim sebagai `expected_total`, jadi server membandingkan mutasi dengan tagihan, bukan tagihan dengan dirinya sendiri.
+- **Batas laju pengumpul:** `start`, kiriman lembar kerja, dan aksi guru memakai `RATE_LIMITER_COLLECT` (600 permintaan/menit per pengumpul dan IP), cukup untuk beberapa kelas di satu wifi sekolah. `submit` kuis dibatasi per sesi pengerjaan (`RATE_LIMITER_PUBLIC`, 60/menit per `attempt_id`).
+- **Jawaban tidak hilang:** paket dan kuota guru hanya diperiksa saat `start`. `submit` dari sesi yang sah (token cocok, belum lewat batas waktu) selalu diterima dan dihitung, walau paket berakhir atau kuota habis di tengah ujian. Lembar kerja (tanpa `start`) diberi toleransi 10% di atas kuota.
+- **Retensi tanpa celah:** cron harian mengambil hingga 500 akun pemilik data D1 (`edu_docs`, `edu_files`, `edu_collectors`) bergiliran dengan kursor `purge_cursor` di `edu_kv`, lalu menanyakan `purge_check`. Akun dihapus datanya bila tidak aktif dan aktivitas terakhirnya (akhir langganan, akses sementara, tagihan, atau tanggal daftar) lebih dari 120 hari, atau akunnya sudah tidak ada. Tidak ada batas bawah, jadi cron yang gagal berhari-hari tidak membuat data lolos permanen. Akun yang hanya pernah mendapat akses sementara ikut tercakup. `ended_users` tetap ada untuk Worker lama.
+- **Panel biaya:** membaca catatan harian (`edu_metrics`, cron 02.00 WIB) dan daftar 10 akun terbesar dari `edu_kv` `cost_top`, tidak memindai tabel tiap dibuka. Tombol **Hitung ulang sekarang** memanggil `GET /api/admin/edu/costs-fresh`. Taksiran D1 kini menjumlahkan cadangan dan jawaban murid (`attempt_bytes` = panjang `result` + 300 byte per baris).
+- **Iklan dan sesi login:** `ads.js` tidak memuat skrip iklan pihak ketiga bila peramban menyimpan sesi Akun Rutusdev Edu (`sb-<ref>-auth-token`). Slot sponsor (gambar dan tautan) tetap tampil. Pemisahan subdomain untuk akun dan aplikasi PRO tetap disarankan sebagai langkah lanjutan.
+- **Secret admin:** pastikan Secret `ADMIN_EMAILS` terpasang di Worker sebelum deploy (lihat `docs/CLOUDFLARE-ACCESS.md`); tanpa itu `/admin` hanya terbuka bagi baris aktif di `admin_users`.

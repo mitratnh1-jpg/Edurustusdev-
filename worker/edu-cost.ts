@@ -24,24 +24,26 @@ export async function costCfg(env: Env): Promise<CostCfg> {
 }
 
 export async function snapshotNow(env: Env) {
-  const [f, d, u, c, a, s] = await env.DB.batch([
+  const [f, d, u, c, a, s, t] = await env.DB.batch([
     env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_files'),
     env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_docs'),
     env.DB.prepare('SELECT COUNT(*) AS n FROM (SELECT uid FROM edu_files UNION SELECT uid FROM edu_docs UNION SELECT uid FROM edu_collectors)'),
     env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors'),
     env.DB.prepare('SELECT COUNT(*) AS n FROM edu_attempts WHERE created_at >= ?').bind(new Date(Date.now() - 30 * DAY).toISOString()),
     env.DB.prepare('SELECT COALESCE(SUM(submissions), 0) AS n FROM edu_usage WHERE month = ?').bind(jkMonth()),
+    env.DB.prepare('SELECT COALESCE(SUM(LENGTH(result)), 0) + COUNT(*) * 300 AS b FROM edu_attempts'),
   ]);
   const one = (r: D1Result) => (r.results?.[0] || {}) as Row;
   return {
     day: jkDay(), r2_bytes: Number(one(f).b) || 0, files: Number(one(f).n) || 0, doc_bytes: Number(one(d).b) || 0, docs: Number(one(d).n) || 0,
     users: Number(one(u).n) || 0, collectors: Number(one(c).n) || 0, attempts_30d: Number(one(a).n) || 0, submissions_month: Number(one(s).n) || 0,
+    attempt_bytes: Number(one(t).b) || 0,
   };
 }
 
-export function estimate(s: { r2_bytes: number; doc_bytes: number }, cfg: CostCfg) {
+export function estimate(s: { r2_bytes: number; doc_bytes: number; attempt_bytes?: number }, cfg: CostCfg) {
   const r2 = Math.max(0, s.r2_bytes / GB - cfg.r2_free_gb) * cfg.r2_gb_usd;
-  const d1 = Math.max(0, s.doc_bytes / GB - cfg.d1_free_gb) * cfg.d1_gb_usd;
+  const d1 = Math.max(0, (s.doc_bytes + (Number(s.attempt_bytes) || 0)) / GB - cfg.d1_free_gb) * cfg.d1_gb_usd;
   const fixed = cfg.workers_usd + cfg.db_usd, usd = r2 + d1 + fixed;
   return { r2_usd: r2, d1_usd: d1, fixed_usd: fixed, total_usd: usd, total_idr: Math.round(usd * cfg.usd_idr), per_gb_idr: Math.round(cfg.r2_gb_usd * cfg.usd_idr) };
 }
@@ -77,23 +79,28 @@ export async function eduDaily(env: Env): Promise<void> {
   const r = await reconcile(env, { apply: true, pages: 5, resume: true });
   const s = await snapshotNow(env);
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO edu_metrics (day, r2_bytes, files, doc_bytes, docs, users, collectors, attempts_30d, submissions_month, orphans, missing, created_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET r2_bytes = excluded.r2_bytes, files = excluded.files, doc_bytes = excluded.doc_bytes, docs = excluded.docs,
+    env.DB.prepare(`INSERT INTO edu_metrics (day, r2_bytes, files, doc_bytes, docs, users, collectors, attempts_30d, submissions_month, orphans, missing, created_at, attempt_bytes)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET r2_bytes = excluded.r2_bytes, files = excluded.files, doc_bytes = excluded.doc_bytes, docs = excluded.docs,
       users = excluded.users, collectors = excluded.collectors, attempts_30d = excluded.attempts_30d, submissions_month = excluded.submissions_month,
-      orphans = edu_metrics.orphans + excluded.orphans, missing = excluded.missing, created_at = excluded.created_at`)
-      .bind(s.day, s.r2_bytes, s.files, s.doc_bytes, s.docs, s.users, s.collectors, s.attempts_30d, s.submissions_month, r.deleted, r.missing.length, nowIso()),
+      orphans = edu_metrics.orphans + excluded.orphans, missing = excluded.missing, created_at = excluded.created_at, attempt_bytes = excluded.attempt_bytes`)
+      .bind(s.day, s.r2_bytes, s.files, s.doc_bytes, s.docs, s.users, s.collectors, s.attempts_30d, s.submissions_month, r.deleted, r.missing.length, nowIso(), s.attempt_bytes),
     env.DB.prepare('DELETE FROM edu_metrics WHERE day < ?').bind(jkDay(Date.now() - 400 * DAY)),
   ]);
+  await kvSet(env, 'cost_top', { rows: (await env.DB.prepare(TOP_SQL).all<Row>()).results || [] });
 }
 
-export async function costsReport(env: Env): Promise<Response> {
-  const cfg = await costCfg(env), now = await snapshotNow(env);
-  const [h, top] = await env.DB.batch([
-    env.DB.prepare('SELECT * FROM edu_metrics ORDER BY day DESC LIMIT 90'),
-    env.DB.prepare('SELECT uid, SUM(b) AS bytes, SUM(n) AS items FROM (SELECT uid, bytes AS b, 1 AS n FROM edu_files UNION ALL SELECT uid, bytes, 1 FROM edu_docs) GROUP BY uid ORDER BY bytes DESC LIMIT 10'),
-  ]);
-  const hist = ((h.results || []) as Row[]).reverse();
-  return json({ ready: true, cfg, now, estimate: estimate(now, cfg), history: hist, top: top.results || [], per_user_bytes: now.users ? Math.round((now.r2_bytes + now.doc_bytes) / now.users) : 0 });
+const TOP_SQL = 'SELECT uid, SUM(b) AS bytes, SUM(n) AS items FROM (SELECT uid, bytes AS b, 1 AS n FROM edu_files UNION ALL SELECT uid, bytes, 1 FROM edu_docs) GROUP BY uid ORDER BY bytes DESC LIMIT 10';
+
+export async function costsReport(env: Env, fresh = false): Promise<Response> {
+  const cfg = await costCfg(env);
+  const h = await env.DB.prepare('SELECT * FROM edu_metrics ORDER BY day DESC LIMIT 90').all<Row>();
+  const hist = ((h.results || []) as Row[]).reverse(), last = hist[hist.length - 1];
+  const recent = !!last && Date.now() - Date.parse(String(last.created_at)) < 26 * 3600_000;
+  const now = !fresh && recent ? { ...last, day: String(last.day), attempt_bytes: Number(last.attempt_bytes) || 0 } as unknown as Awaited<ReturnType<typeof snapshotNow>> : await snapshotNow(env);
+  let top = !fresh && recent ? await kvGet(env, 'cost_top') : null;
+  if (!top) { top = { rows: (await env.DB.prepare(TOP_SQL).all<Row>()).results || [] }; await kvSet(env, 'cost_top', top); }
+  const used = now.r2_bytes + now.doc_bytes + (Number(now.attempt_bytes) || 0);
+  return json({ ready: true, cached: !fresh && recent, cfg, now, estimate: estimate(now, cfg), history: hist, top: top.rows || [], per_user_bytes: now.users ? Math.round(used / now.users) : 0 });
 }
 
 export async function setCostCfg(env: Env, d: Row): Promise<Response> {

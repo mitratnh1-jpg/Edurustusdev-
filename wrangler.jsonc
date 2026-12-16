@@ -23,7 +23,8 @@
     { "name": "RATE_LIMITER_ADMIN", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
     { "name": "RATE_LIMITER_UPLOAD", "namespace_id": "2003", "simple": { "limit": 20, "period": 60 } },
     { "name": "RATE_LIMITER_EVENT", "namespace_id": "2004", "simple": { "limit": 60, "period": 60 } },
-    { "name": "RATE_LIMITER_CONTACT", "namespace_id": "2005", "simple": { "limit": 3, "period": 60 } }
+    { "name": "RATE_LIMITER_CONTACT", "namespace_id": "2005", "simple": { "limit": 3, "period": 60 } },
+    { "name": "RATE_LIMITER_COLLECT", "namespace_id": "2006", "simple": { "limit": 600, "period": 60 } }
   ],
   // Setiap 10 menit: konten berstatus "scheduled" yang waktunya tiba dipublikasikan, lalu cache dibuang.
   "triggers": { "crons": ["*/10 * * * *"] },

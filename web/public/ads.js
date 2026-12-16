@@ -6,6 +6,7 @@
   var d = document, W = window, KEY = 'rd_ads_consent', TTL = 180 * 864e5;
   var slots = [].slice.call(d.querySelectorAll('.adslot[data-ad]')).filter(function (e) { return e.getAttribute('data-ad') !== 'sponsor'; });
   if (!slots.length) return;
+  try { for (var i = 0; i < localStorage.length; i++) if (/^sb-[a-z0-9]{20}-auth-token$/.test(localStorage.key(i) || '')) return; } catch (e) { return; }
   var gpc = navigator.globalPrivacyControl === true;
   var gated = function (e) { return e.getAttribute('data-gate') === '1'; };
 

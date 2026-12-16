@@ -5,12 +5,12 @@ import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
 import { EduCosts, EduReports } from './EduCost';
 
-type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null };
+type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null; submitted_at?: string | null };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
 type PlanRow = { code: string; name: string; seats: number; kind: string; active: boolean; monthly_price: number; docs_limit: number; storage_mb: number; submissions_month: number };
 type Audit = { at: string; actor: string; action: string; email?: string | null; school_name?: string | null; detail: Row };
 type Metrics = { contracts: number; customers: number; teachers: number; schools: number; seats_capacity: number; seats_used: number; seats_left: number; new_customers_30d: number; revenue_30d: number; revenue_month: number; renewals_30d: number; expiring_14d: number; waiting: number; suspended: number };
-type Overview = { configured: boolean; orders?: Order[]; active?: Record<string, number>; recent?: Sub[]; plans?: PlanRow[]; metrics?: Metrics; audit?: Audit[]; version?: number };
+type Overview = { configured: boolean; orders?: Order[]; stale?: Order[]; active?: Record<string, number>; recent?: Sub[]; plans?: PlanRow[]; metrics?: Metrics; audit?: Audit[]; version?: number };
 type Hit = { user_id: string; email: string; status: string; plan_name: string | null; valid_until: string | null; suspended: boolean; schools: string[] | null };
 type Detail = { user_id: string; email: string; created_at: string; last_sign_in_at: string | null; entitlement: Row; account: { suspended_at: string | null; reason: string | null; actor: string | null } | null;
   subscriptions: { id: number; plan: string; name: string; school_id: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; actor: string | null; note: string | null }[];
@@ -23,18 +23,21 @@ const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b =>
 const act = (action: string, args: Row) => api('edu', { method: 'POST', json: { action, args } });
 
 function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
-  const [note, setNote] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [note, setNote] = useState(''), [amt, setAmt] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const run = async (action: 'payment_confirm' | 'payment_reject') => {
-    if (action === 'payment_confirm' && !confirm(`Konfirmasi ${o.reference} lunas? Pastikan mutasi Bank Mandiri menunjukkan masuk tepat ${rp(o.total_amount)}.`)) return;
+    const typed = Number(amt.replace(/\D/g, ''));
+    if (action === 'payment_confirm' && !typed) { setErr('Ketik nominal yang tertera di mutasi Bank Mandiri.'); return; }
+    if (action === 'payment_confirm' && typed !== o.total_amount) { setErr(`Nominal mutasi ${rp(typed)} tidak sama dengan tagihan ${rp(o.total_amount)}. Periksa lagi mutasi atau cari tagihan dengan nominal itu.`); return; }
+    if (action === 'payment_confirm' && !confirm(`Konfirmasi ${o.reference} lunas sebesar ${rp(typed)}?`)) return;
     if (action === 'payment_reject' && note.trim().length < 3) { setErr('Isi alasan penolakan agar guru tahu yang perlu diperbaiki.'); return; }
     setBusy(true); setErr('');
     try {
-      const r = await act(action, action === 'payment_confirm' ? { order_id: o.order_id, expected_total: o.total_amount, note } : { order_id: o.order_id, note });
+      const r = await act(action, action === 'payment_confirm' ? { order_id: o.order_id, expected_total: typed, note } : { order_id: o.order_id, note });
       onDone(action === 'payment_confirm' ? (r?.result?.replayed ? `${o.reference} sudah lunas sebelumnya; masa aktif tidak ditambah dua kali.` : `${o.reference} lunas. ${o.plan_name} aktif untuk ${o.school_name || o.email}.`) : `${o.reference} ditolak.`);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
   return (<article className="sp-card sp-order">
-    <div className="sp-head"><div className="sp-who"><b className="mono">{rp(o.total_amount)}</b><span className={'sp-badge sp-' + o.status}>{ORDER[o.status] || o.status}</span></div><small className="dim">Dibuat {fmt(o.created_at)}</small></div>
+    <div className="sp-head"><div className="sp-who"><b className="mono">{rp(o.total_amount)}</b><span className={'sp-badge sp-' + o.status}>{ORDER[o.status] || o.status}</span>{o.status === 'submitted' && o.submitted_at && Date.now() - Date.parse(o.submitted_at) > 3 * 864e5 && <span className="sp-badge sp-expired">Usang · lapor {fmt(o.submitted_at)}</span>}</div><small className="dim">Dibuat {fmt(o.created_at)}</small></div>
     <dl className="sp-info">
       <div><dt>Kode tagihan</dt><dd className="mono">{o.reference}</dd></div>
       <div><dt>Paket</dt><dd>{o.plan_name}</dd></div>
@@ -43,6 +46,8 @@ function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
       <div><dt>Pengirim</dt><dd>{o.sender_name ? `${o.sender_name} · ${o.transfer_date || '—'}` : 'Belum dilaporkan'}</dd></div>
       {o.status === 'pending' && <div><dt>Batas bayar</dt><dd>{fmt(o.expires_at)}</dd></div>}
     </dl>
+    {o.status === 'expired' && <p className="dim">Tagihan ini kedaluwarsa otomatis 14 hari setelah guru melapor transfer. Kode unik sudah dibebaskan; konfirmasi hanya bila mutasi benar-benar ada.</p>}
+    <div className="fld"><label htmlFor={'ea-' + o.order_id}>Nominal di mutasi bank (wajib saat konfirmasi)</label><input id={'ea-' + o.order_id} inputMode="numeric" maxLength={14} value={amt} onChange={e => setAmt(e.target.value)} placeholder="Ketik dari mutasi, contoh 690777" /></div>
     <div className="fld"><label htmlFor={'en-' + o.order_id}>Catatan (wajib saat menolak)</label><input id={'en-' + o.order_id} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: mutasi 15/12 pukul 09.12" /></div>
     {err && <p className="err" role="alert">{err}</p>}
     <div className="foot"><button className="btn pri" disabled={busy} onClick={() => void run('payment_confirm')}><Icon n="check" s={14} />Konfirmasi lunas</button><button className="btn danger" disabled={busy} onClick={() => void run('payment_reject')}>Tolak</button></div>
@@ -195,7 +200,7 @@ function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) =>
 function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => void }) {
   const [ed, setEd] = useState<string>(''), [v, setV] = useState<Row>({}), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const p = plans.find(x => x.code === ed);
-  const num = (k: keyof PlanRow, label: string, min: number, max: number) => <div className="fld"><label htmlFor={'pe-' + k}>{label}</label><input id={'pe-' + k} type="number" min={min} max={max} value={Number(v[k] ?? p?.[k] ?? 0)} onChange={e => setV(o => ({ ...o, [k]: Number(e.target.value) }))} /></div>;
+  const num = (k: keyof PlanRow, label: string, min: number, max: number, step = 1) => <div className="fld"><label htmlFor={'pe-' + k}>{label}</label><input id={'pe-' + k} type="number" min={min} max={max} step={step} value={Number(v[k] ?? p?.[k] ?? 0)} onChange={e => setV(o => ({ ...o, [k]: Number(e.target.value) }))} /></div>;
   return (<section className="box" id="edu-plans"><h3><Icon n="tag" />Produk dan harga</h3>
     <p className="dim">Harga di katalog tersimpan di cache paling lama 5 menit; checkout selalu memakai harga database saat itu. Tagihan yang sudah dibuat tidak berubah. Setiap perubahan dicatat sebelum/sesudah.</p>
     <div className="tbl"><table><thead><tr><th>Paket</th><th>Jenis</th><th>Bulanan</th><th>Kuota</th><th>Dijual</th><th><span className="sr-only">Ubah</span></th></tr></thead><tbody>
@@ -211,7 +216,7 @@ function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => voi
       try { await act('plan_update', { code: p.code, expected_price: p.monthly_price, ...Object.fromEntries(changes), reason: v.reason }); setEd(''); onDone(`${p.name} diperbarui.`); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
     }}>
       <p className="wide"><b>{p.name}</b></p>
-      {num('monthly_price', 'Harga bulanan (Rp)', 1000, 100000000)}
+      {num('monthly_price', 'Harga bulanan (Rp, kelipatan 1.000)', 1000, 100000000, 1000)}
       {num('docs_limit', 'Batas cadangan', 0, 1000)}
       {num('storage_mb', 'Penyimpanan (MB)', 0, 20480)}
       {num('submissions_month', 'Kiriman murid/bulan', 0, 100000)}
@@ -229,7 +234,8 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
   const done = (m: string) => { setMsg(m); d.reload(); onChange(); };
   const data = d.data;
   const open = (data?.orders || []).filter(o => o.status === 'pending' || o.status === 'submitted');
-  const past = (data?.orders || []).filter(o => o.status !== 'pending' && o.status !== 'submitted');
+  const usang = (data?.stale || []).filter(o => o.status === 'expired');
+  const past = (data?.orders || []).filter(o => o.status !== 'pending' && o.status !== 'submitted' && !usang.some(u => u.order_id === o.order_id));
   const digits = q.replace(/\D/g, ''), key = q.trim().toUpperCase();
   const shown = q.trim() ? open.filter(o => (digits && String(o.total_amount).includes(digits)) || o.reference.includes(key) || o.email.includes(q.trim().toLowerCase())) : open;
   return (<>
@@ -249,6 +255,9 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
         <p className="dim">Kode unik Edu 500–999 dan SADIRA 1–499, sehingga nominal kedua produk tidak tertukar di rekening yang sama.</p>
         {open.length > 0 && <div className="fld sp-find"><label htmlFor="edu-find">Cari nominal mutasi, kode tagihan, atau email</label><input id="edu-find" inputMode="search" placeholder="Contoh: 690777 atau EDU-ABC123" value={q} onChange={e => setQ(e.target.value)} /></div>}
         {shown.length ? shown.map(o => <OrderCard key={o.order_id} o={o} onDone={done} />) : <p className="dim">{open.length ? 'Tidak ada tagihan yang cocok.' : 'Tidak ada tagihan terbuka.'}</p>}
+        {usang.length > 0 && <details className="sp-add" open><summary>Tagihan usang: dilapor transfer, kedaluwarsa otomatis ({usang.length})</summary>
+          <p className="dim">Guru sudah melapor transfer, tetapi tagihan tidak diverifikasi dalam 14 hari sehingga kedaluwarsa dan kode unik dibebaskan. Cocokkan dengan mutasi lalu konfirmasi atau tolak. Tagihan yang belum diverifikasi lebih dari 3 hari ditandai "Usang" di daftar atas.</p>
+          {usang.map(o => <OrderCard key={'st-' + o.order_id} o={o} onDone={done} />)}</details>}
         {past.length > 0 && <details className="sp-add"><summary>Riwayat 60 hari ({past.length})</summary>
           <div className="tbl"><table><thead><tr><th>Kode</th><th>Akun</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead><tbody>
             {past.map(o => <tr key={o.order_id}><td className="mono">{o.reference}</td><td>{o.email}</td><td>{o.plan_name}</td><td className="mono">{rp(o.total_amount)}</td><td>{ORDER[o.status] || o.status}{o.review_note ? ' · ' + o.review_note : ''}</td></tr>)}
