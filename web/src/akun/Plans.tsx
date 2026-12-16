@@ -6,7 +6,7 @@ export function PlanInfo({ p }: { p: Plan }) {
   const studios = STUDIOS.filter(s => p.features.includes(s)).length;
   return (
     <>
-      <p className="rt-label">{p.kind === 'app' ? 'Ketengan · 1 aplikasi' : p.seats > 1 ? `${p.seats} guru` : '1 guru'}</p>
+      <p className="rt-label">{p.kind === 'app' ? 'Lisensi satu aplikasi' : p.seats > 1 ? `Terintegrasi · ${p.seats} kursi pengguna` : 'Terintegrasi · 1 guru'}</p>
       <h3 className="text-lg font-semibold mt-1">{p.name}</h3>
       <p className="mt-1"><span className="text-2xl font-semibold">{rp(p.monthly_price)}</span><span className="text-sm text-neutral-600">/bulan</span></p>
       <ul className="mt-3 space-y-1 text-sm text-neutral-700 list-disc pl-5">

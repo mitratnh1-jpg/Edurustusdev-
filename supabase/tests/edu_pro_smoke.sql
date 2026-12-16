@@ -20,7 +20,7 @@ do $$ begin
   begin
     insert into public.classes (user_id, nama_kelas) values ('00000000-0000-0000-0000-0000000000e1', 'K3');
     insert into hasil values ('kelas ke-3 gratis ditolak', false);
-  exception when others then insert into hasil values ('kelas ke-3 gratis ditolak', sqlerrm like 'Hadir gratis maksimal 2 kelas%');
+  exception when others then insert into hasil values ('kelas ke-3 gratis ditolak', sqlerrm like 'Versi Free Hadir maksimal 2 kelas%');
   end;
 end $$;
 insert into hasil select 'kirim konfirmasi', public.edu_order_submit(:'oid', 'Guru A', (now() at time zone 'Asia/Jakarta')::date) ->> 'status' = 'submitted';
@@ -155,7 +155,7 @@ do $$ begin
 end $$;
 select public.edu_checkout('[{"plan":"lesson","period":"month"},{"plan":"hadir","period":"semester"}]', 'edu-key-d0000000003') as od \gset
 select :'od'::jsonb ->> 'order_id' as oidd, (:'od'::jsonb ->> 'total_amount')::int as totd \gset
-insert into hasil select 'checkout 2 ketengan satu tagihan', :totd = 50000 + 300000 + (:'od'::jsonb ->> 'unique_code')::int and jsonb_array_length(:'od'::jsonb -> 'items') = 2;
+insert into hasil select 'checkout 2 ketengan satu tagihan', :totd = 20000 + 300000 + (:'od'::jsonb ->> 'unique_code')::int and jsonb_array_length(:'od'::jsonb -> 'items') = 2;
 insert into hasil select 'ketengan belum aktif sebelum konfirmasi', public.edu_me() -> 'entitlement' ->> 'status' = 'none';
 select public.edu_order_submit(:'oidd', 'Guru D', (now() at time zone 'Asia/Jakarta')::date) ->> 'status';
 insert into hasil select 'ketengan hanya membuka aplikasi yang dibayar', e -> 'features' ? 'lesson-planner' and e -> 'features' ? 'hadir' and not (e -> 'features' ? 'quiz-studio') and not (e -> 'features' ? 'studio')
@@ -183,5 +183,84 @@ select public.server_edu('admin@rutusdev.com', 'payment_confirm', jsonb_build_ob
 insert into hasil select 'ketengan aktif 1 bulan setelah bayar', e ->> 'status' = 'active' and not (e ->> 'provisional')::boolean and e -> 'features' = '["lesson-planner"]'::jsonb
   from (select public.server_edu('admin@rutusdev.com', 'entitlement', '{"user_id":"00000000-0000-0000-0000-0000000000e4"}') e) x;
 reset role;
+set role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+insert into hasil select 'harga lisensi aplikasi 20000, Hadir 50000', (select bool_and((p ->> 'monthly_price')::int = case when p ->> 'code' = 'hadir' then 50000 else 20000 end)
+  from jsonb_array_elements(public.server_edu('admin@rutusdev.com', 'plans', '{}') -> 'plans') p where p ->> 'kind' = 'app');
+insert into hasil select 'katalog punya versi', (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'version')::int >= 1;
+select (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'version')::int as v0 \gset
+do $$ begin
+  begin
+    perform public.server_edu('admin@rutusdev.com', 'plan_update', '{"code":"quiz","expected_price":19000,"monthly_price":25000,"reason":"uji harga"}');
+    insert into hasil values ('ubah harga butuh harga lama cocok', false);
+  exception when others then insert into hasil values ('ubah harga butuh harga lama cocok', sqlerrm like 'Harga sudah diubah%');
+  end;
+  begin
+    perform public.server_edu('admin@rutusdev.com', 'plan_update', '{"code":"quiz","expected_price":20000,"monthly_price":25000}');
+    insert into hasil values ('ubah harga butuh alasan', false);
+  exception when others then insert into hasil values ('ubah harga butuh alasan', sqlerrm like 'Isi alasan%');
+  end;
+end $$;
+insert into hasil select 'ubah harga tercatat', public.server_edu('admin@rutusdev.com', 'plan_update', '{"code":"quiz","expected_price":20000,"monthly_price":25000,"reason":"uji harga"}') ->> 'changed' = 'true'
+  and (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'version')::int = :v0 + 1;
+reset role;
+insert into hasil select 'log harga sebelum/sesudah', (select count(*) = 1 from edu.price_log where plan_code = 'quiz' and actor = 'admin@rutusdev.com' and (before ->> 'monthly_price')::int = 20000 and (after ->> 'monthly_price')::int = 25000);
+insert into hasil select 'tagihan lama tidak berubah', (select bool_and(amount = 20000) from edu.order_items where plan_code = 'lesson' and period = 'month');
+insert into hasil select 'audit status tagihan', (select count(*) >= 3 from edu.audit where action in ('order_paid', 'order_rejected', 'order_submitted'))
+  and exists (select 1 from edu.audit where action = 'order_paid' and actor = 'admin@rutusdev.com');
+insert into hasil select 'audit kursi', exists (select 1 from edu.audit where action = 'seat_remove' and user_id = '00000000-0000-0000-0000-0000000000e3');
+set role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+insert into hasil select 'cari email', (select count(*) = 1 from jsonb_array_elements(public.server_edu('admin@rutusdev.com', 'user_search', '{"q":"gurua"}')) x where x ->> 'email' = 'gurua@x.id');
+insert into hasil select 'cari sekolah', (select count(*) >= 1 from jsonb_array_elements(public.server_edu('admin@rutusdev.com', 'user_search', '{"q":"smk cont"}')) x where x ->> 'email' = 'gurub@x.id');
+insert into hasil select 'cari wildcard aman', jsonb_array_length(public.server_edu('admin@rutusdev.com', 'user_search', '{"q":"%%"}')) = 0;
+insert into hasil select 'detail guru', d ->> 'email' = 'gurub@x.id' and jsonb_array_length(d -> 'subscriptions') >= 1 and jsonb_array_length(d -> 'schools') = 1
+  from (select public.server_edu('admin@rutusdev.com', 'user_detail', '{"user_id":"00000000-0000-0000-0000-0000000000e2"}') d) x;
+insert into hasil select 'metrik kontrak dan kursi', (m ->> 'contracts')::int >= 2 and (m ->> 'seats_capacity')::int = 10 and (m ->> 'seats_used')::int = 1 and (m ->> 'seats_left')::int = 9
+  and (m ->> 'revenue_30d')::int > 0 and (m ->> 'schools')::int = 1
+  from (select public.server_edu('admin@rutusdev.com', 'overview', '{}') -> 'metrics' m) x;
+do $$ begin
+  begin
+    perform public.server_edu('admin@rutusdev.com', 'suspend', '{"user_id":"00000000-0000-0000-0000-0000000000e1"}');
+    insert into hasil values ('tangguhkan butuh alasan', false);
+  exception when others then insert into hasil values ('tangguhkan butuh alasan', sqlerrm like 'Isi alasan%');
+  end;
+end $$;
+insert into hasil select 'tangguhkan akun', public.server_edu('admin@rutusdev.com', 'suspend', '{"user_id":"00000000-0000-0000-0000-0000000000e1","reason":"uji tangguh"}') -> 'users' ? '00000000-0000-0000-0000-0000000000e1';
+insert into hasil select 'akun tertangguh tanpa akses', e ->> 'status' = 'none' and (e ->> 'suspended')::boolean
+  from (select public.server_edu('admin@rutusdev.com', 'entitlement', '{"user_id":"00000000-0000-0000-0000-0000000000e1"}') e) x;
+reset role;
+insert into hasil select 'data tetap ada saat ditangguhkan', (select count(*) >= 1 from edu.subscriptions where user_id = '00000000-0000-0000-0000-0000000000e1');
+set role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+select public.server_edu('admin@rutusdev.com', 'suspend', '{"user_id":"00000000-0000-0000-0000-0000000000e2","reason":"uji checkout"}') ->> 'ok';
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', false);
+set role authenticated;
+do $$ begin
+  begin
+    perform public.edu_checkout('[{"plan":"quiz","period":"month"}]', 'edu-key-s0000000001');
+    insert into hasil values ('akun tertangguh tidak bisa checkout', false);
+  exception when others then insert into hasil values ('akun tertangguh tidak bisa checkout', sqlerrm like '%ditangguhkan%');
+  end;
+end $$;
+reset role;
+set role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+select public.server_edu('admin@rutusdev.com', 'unsuspend', '{"user_id":"00000000-0000-0000-0000-0000000000e2","reason":"selesai uji"}') ->> 'ok';
+select public.server_edu('admin@rutusdev.com', 'unsuspend', '{"user_id":"00000000-0000-0000-0000-0000000000e1","reason":"selesai uji"}') ->> 'ok';
+insert into hasil select 'buka tangguh', public.server_edu('admin@rutusdev.com', 'entitlement', '{"user_id":"00000000-0000-0000-0000-0000000000e1"}') ->> 'status' = 'active';
+insert into hasil select 'cabut akses', (r ->> 'revoked')::int >= 1 and r -> 'users' ? '00000000-0000-0000-0000-0000000000e4'
+  from (select public.server_edu('admin@rutusdev.com', 'revoke', '{"user_id":"00000000-0000-0000-0000-0000000000e4","reason":"uji cabut"}') r) x;
+insert into hasil select 'dicabut: tenggang, data tidak dihapus', e ->> 'status' = 'grace' and e ? 'delete_at'
+  from (select public.server_edu('admin@rutusdev.com', 'entitlement', '{"user_id":"00000000-0000-0000-0000-0000000000e4"}') e) x;
+insert into hasil select 'perpanjang dengan alasan', public.server_edu('admin@rutusdev.com', 'extend', '{"user_id":"00000000-0000-0000-0000-0000000000e4","plan":"lesson","days":14,"reason":"kompensasi gangguan","grant_key":"ext-key-0000000001"}') ->> 'ok' = 'true'
+  and public.server_edu('admin@rutusdev.com', 'entitlement', '{"user_id":"00000000-0000-0000-0000-0000000000e4"}') ->> 'status' = 'active';
+insert into hasil select 'perpanjang sekolah kembalikan kursi', public.server_edu('admin@rutusdev.com', 'extend', jsonb_build_object('school_id', :'sid', 'plan', 'school10', 'days', 30, 'reason', 'perpanjangan kontrak', 'grant_key', 'ext-key-0000000002')) -> 'users' ? '00000000-0000-0000-0000-0000000000e2';
+insert into hasil select 'ekspor pelanggan', jsonb_array_length(public.server_edu('admin@rutusdev.com', 'customers_export', '{}')) >= 3;
+reset role;
+insert into hasil select 'audit tindakan admin', (select count(distinct action) = 5 from edu.audit where action in ('suspend', 'unsuspend', 'revoke', 'extend', 'plan_update') and actor = 'admin@rutusdev.com');
+insert into hasil select 'tabel audit tertutup', not has_table_privilege('authenticated', 'edu.audit', 'select') and not has_table_privilege('anon', 'edu.price_log', 'select');
+
 select uji, ok from hasil where not ok or ok is null;
 select case when bool_and(coalesce(ok, false)) then 'EDU PRO: semua uji lulus (' || count(*) || ')' else 'EDU PRO: ADA YANG GAGAL' end from hasil;

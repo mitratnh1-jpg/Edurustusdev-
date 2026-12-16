@@ -27,7 +27,7 @@ const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 
 const T1 = jwt(U1), T2 = jwt(U2);
 const ents = { [U1]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 }, [U2]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 } };
 const studio = (o = {}) => ({ status: 'active', plan: 'studio', features: ['assessment-studio', 'learning-media-studio', 'lesson-planner', 'quiz-studio', 'studio', 'worksheet-studio'], docs_limit: 2, storage_mb: 1, submissions_month: 3, ...o });
-let ended = [], calls = 0;
+let ended = [], calls = 0, fetchUsers = null;
 globalThis.fetch = async (u, init = {}) => {
   u = String(u); calls++;
   if (u === URLDB + '/auth/v1/user') {
@@ -38,8 +38,10 @@ globalThis.fetch = async (u, init = {}) => {
     const b = JSON.parse(init.body);
     if (b.p_action === 'entitlement') return Response.json(ents[b.p_args.user_id]);
     if (b.p_action === 'ended_users') return Response.json(ended);
-    if (b.p_action === 'plans') return Response.json({ plans: [{ code: 'studio', name: 'PRO Studio', monthly_price: 39000 }], sadira_price: 50000 });
+    if (b.p_action === 'plans') return Response.json({ plans: [{ code: 'studio', name: 'PRO Studio', monthly_price: 39000 }], version: 7, sadira_price: 50000 });
+    if (b.p_action === 'user_detail') return Response.json({ email: 'a@x.id', subscriptions: [] });
     if (b.p_action === 'payment_confirm') return Response.json({ ok: true, users: [U1] });
+    if (fetchUsers) return Response.json({ ok: true, users: fetchUsers });
     return Response.json({ ok: true });
   }
   return new Response('not mocked', { status: 599 });
@@ -58,7 +60,7 @@ r = await put('utama', gz({ a: 1 }), 0); ok(r.status === 402, 'simpan cloud tanp
 ents[U1] = studio();
 r = await put('utama', gz({ a: 1 }), 0); ok(r.status === 402, 'cache hak akses 10 menit tetap dipakai');
 r = await call('/api/edu/me?fresh=1', { headers: auth(T1) }); j = await r.json(); ok(j.entitlement.plan === 'studio', 'segarkan hak akses');
-{ const r = await call('/api/edu/plans'); const j = await r.json(); ok(r.status === 200 && j.plans[0].code === 'studio' && j.sadira_price === 50000 && /max-age=3600/.test(r.headers.get('Cache-Control') || ''), 'katalog paket publik tanpa login, dengan cache 1 jam'); }
+{ const r = await call('/api/edu/plans'); const j = await r.json(); ok(r.status === 200 && j.plans[0].code === 'studio' && j.version === 7 && /max-age=300/.test(r.headers.get('Cache-Control') || ''), 'katalog paket publik tanpa login, cache 5 menit + versi'); }
 const n0 = calls; await call('/api/edu/me', { headers: auth(T1) }); ok(calls === n0, 'token dan hak akses dari cache, tanpa panggilan database cloud');
 r = await put('utama', Buffer.from('bukan gzip'), 0); ok(r.status === 400, 'format non-gzip ditolak');
 r = await put('utama', gz({ a: 1 }), 0); j = await r.json(); ok(r.status === 200 && j.version === 1, 'simpan versi 1');
@@ -84,12 +86,22 @@ await call('/api/edu/docs/lesson-planner/ketengan', { method: 'DELETE', headers:
 ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 await call('/api/edu/me?fresh=1', { headers: auth(T2) });
 
-const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+const pngOf = (w, h, n = 40) => { const b = new Uint8Array(n); b.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]); new DataView(b.buffer).setUint32(16, w); new DataView(b.buffer).setUint32(20, h); return b; };
+const png = pngOf(1600, 900);
 r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png', 'X-Name': 'logo.png' }), body: png }); j = await r.json();
 ok(r.status === 200 && /^\/media\/edu\/[a-z0-9]{24}\.png$/.test(j.url), 'unggah gambar');
 r = await call(j.url); ok(r.status === 200 && r.headers.get('cache-control').includes('immutable') && r.headers.get('content-type') === 'image/png', 'gambar tersaji publik dengan cache panjang');
 r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'text/html' }), body: '<script>' }); ok(r.status === 415, 'HTML ditolak');
-r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png' }), body: new Uint8Array(1048576) }); ok(r.status === 409, 'kapasitas penyimpanan dibatasi');
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png', 'X-Name': 'salin.png' }), body: png }); let j2 = await r.json(); ok(j2.duplicate && j2.key === j.key && db.prepare('SELECT COUNT(*) AS n FROM edu_files WHERE uid = ?').get(U1).n === 1, 'berkas sama tidak disimpan dua kali (kunci hash)');
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png' }), body: pngOf(800, 600, 800 * 1024) }); ok(r.status === 413, 'gambar di atas 750 KB ditolak');
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png' }), body: pngOf(4000, 3000) }); ok(r.status === 413, 'dimensi gambar terlalu besar ditolak');
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/jpeg' }), body: png }); ok(r.status === 415, 'isi berkas tidak sesuai jenisnya ditolak');
+const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 17, 8, 4, 176, 6, 64, 3, 1, 34, 0, 2, 17, 1, 3, 17, 1, 0xff, 0xd9]);
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/jpeg', 'X-Name': 'f.jpg' }), body: jpg }); j2 = await r.json(); ok(r.status === 200 && /\.jpg$/.test(j2.key), 'JPEG 1600x1200 diterima');
+await call('/api/edu/files/' + j2.key, { method: 'DELETE', headers: auth(T1) });
+const pdf = new Uint8Array(1100 * 1024); pdf.set([37, 80, 68, 70]);
+r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/pdf' }), body: pdf }); ok(r.status === 409, 'kapasitas penyimpanan dibatasi');
+r = await call('/api/edu/export', { headers: auth(T1) }); j2 = await r.json(); ok(r.status === 200 && j2.files.length === 1 && Array.isArray(j2.docs) && /attachment/.test(r.headers.get('content-disposition') || ''), 'ekspor data akun (manifest JSON)');
 r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T2) }); ok(R2.has('edu/' + j.key), 'guru lain tidak bisa menghapus');
 r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) }); ok(!R2.has('edu/' + j.key), 'hapus berkas');
 
@@ -125,8 +137,24 @@ ok(sc.score === 66.7 && sc.correct === 1 && sc.wrong === 1, 'penilaian menjodohk
 db.prepare("INSERT OR REPLACE INTO edu_ent (uid, data, checked_at) VALUES (?, '{}', ?)").run(U1, Date.now());
 r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'payment_confirm', args: { order_id: '33333333-3333-4333-8333-333333333333', expected_total: 690777 } });
 ok(r.status === 200 && !db.prepare('SELECT 1 FROM edu_ent WHERE uid = ?').get(U1), 'konfirmasi admin langsung menyegarkan hak akses');
-r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'grant', args: { email: 'a@x.id', plan: 'school10', days: 30, grant_key: 'grant-key-0000000001', note: 'pilot' } });
-ok(r.status === 400, 'grant paket sekolah ditolak validasi');
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'grant', args: { email: 'a@x.id', plan: 'studio', days: 30, grant_key: 'grant-key-0000000001', note: 'x' } });
+ok(r.status === 400, 'grant tanpa alasan ditolak validasi');
+for (const [a, args] of [['revoke', { user_id: U1 }], ['suspend', { user_id: U1, reason: 'abc' }], ['revoke', { user_id: U1, school_id: U2, reason: 'alasan jelas' }], ['plan_update', { code: 'quiz', expected_price: 20000, monthly_price: 500, reason: 'alasan jelas' }], ['user_search', { q: 'a' }]]) {
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: a, args }); ok(r.status === 400, 'validasi admin ' + a);
+}
+db.prepare("INSERT OR REPLACE INTO edu_ent (uid, data, checked_at) VALUES (?, '{}', ?)").run(U1, Date.now());
+fetchUsers = [U1];
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'suspend', args: { user_id: U1, reason: 'uji tangguh' } });
+ok(r.status === 200 && !db.prepare('SELECT 1 FROM edu_ent WHERE uid = ?').get(U1), 'tangguhkan menyegarkan hak akses');
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'user_detail', args: { user_id: U1 } }); j = await r.json();
+ok(r.status === 200 && j.result.usage && typeof j.result.collectors === 'number', 'detail guru memuat pemakaian penyimpanan');
+fetchUsers = null;
+ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0, suspended: true };
+await call('/api/edu/me?fresh=1', { headers: auth(T2) });
+r = await call('/api/edu/export', { headers: auth(T2) }); j = await r.json(); ok(r.status === 402 && /ditangguhkan/.test(j.detail), 'akun tertangguh tidak bisa ekspor');
+ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0, delete_at: new Date(Date.now() + 20 * 864e5).toISOString() };
+await call('/api/edu/me?fresh=1', { headers: auth(T2) });
+r = await call('/api/edu/export', { headers: auth(T2) }); ok(r.status === 200, 'ekspor tetap bisa sebelum penghapusan');
 
 ended = [U1];
 await E.eduCleanup(env);

@@ -53,27 +53,37 @@
 - **Katalog paket publik** `GET /api/edu/plans` disimpan di cache 1 jam, jadi pengunjung anonim tidak menyentuh database.
 - **`edu_me()`** kini juga mengembalikan status SADIRA PRO guru. Fungsi `edu.plans_json()` baru.
 
-## Tambahan: keranjang, ketengan, dan ruang kerja berbayar
+## Tambahan: keranjang, lisensi per aplikasi, dan ruang kerja berbayar
 
-- Paket ketengan Rp50.000/bulan per aplikasi (Lesson Planner, Quiz Studio, Worksheet Studio, Assessment Studio, Learning Media Studio, Hadir).
+- Lisensi PRO per Aplikasi (Lesson Planner, Quiz Studio, Worksheet Studio, Assessment Studio, Learning Media Studio, Hadir); harga terbaru di bagian berikut.
 - Keranjang dan checkout di `/akun/`; periode 1, 6, atau 12 bulan; satu transfer untuk seluruh keranjang.
 - Setelah **Saya sudah transfer**, aplikasi langsung terbuka sementara 3 hari di ruang kerja akun sampai admin memverifikasi.
 - Ruang kerja terintegrasi (aplikasi dibuka di dalam akun) hanya untuk paket berbayar. Akun gratis memakai aplikasi mandiri.
 - Tampilan masuk/daftar `/akun/` mengikuti gaya login SADIRA.
 - Pembedaan jelas **Paket PRO** dan **Paket Free** di semua tools; SADIRA tanpa keterangan harga, hanya pilihan paket PRO dan paket Free. Katalog D1 diperbarui lewat `migrations/0026_paket_pro_free.sql`.
 
+## Tambahan: Lisensi PRO per Aplikasi, panel admin, retensi, dan kendali biaya
+
+- Istilah baru: **Paket PRO Terintegrasi** dan **Lisensi PRO per Aplikasi** (pengganti "ketengan"). Lisensi studio Rp20.000/bulan, Lisensi Hadir Rp50.000/bulan. Paket terintegrasi tetap (Studio Rp39.000, Guru Complete Rp69.000, Sekolah 10 Rp599.000, Sekolah 30 Rp1.599.000).
+- Admin Edu PRO: ringkasan bisnis (kontrak, kursi terpakai/sisa, pendapatan, perpanjangan), cari guru/sekolah, detail hak akses dan pemakaian, perpanjang/cabut/tangguhkan dengan alasan, ekspor pelanggan (CSV/JSON), editor harga dengan audit, daftar audit.
+- Peringatan penghapusan data 30 dan 7 hari sebelumnya di halaman Akun, plus tombol **Unduh ekspor data**.
+- Foto dikompres di browser (1600 px, WebP 0,78, tanpa EXIF); Worker menolak gambar > 750 KB atau > 2048 px, memeriksa isi berkas, dan memakai kunci hash sehingga berkas ganda tidak disimpan dua kali. Katalog paket ditembolok 5 menit dengan versi.
+- Katalog D1 memakai istilah baru lewat `migrations/0027_lisensi_pro.sql`.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
    1. `supabase/migrations/20261218000000_hadir.sql`, bila belum dijalankan;
    2. `supabase/migrations/20261219000000_edu_pro.sql`;
-   3. `supabase/migrations/20261220000000_edu_keranjang.sql` (keranjang, ketengan, akses sementara).
-2. **D1:** jalankan perintah berikut (menerapkan 0024, 0025, dan 0026). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
+   3. `supabase/migrations/20261220000000_edu_keranjang.sql` (keranjang, lisensi per aplikasi, akses sementara);
+   4. `supabase/migrations/20261221000000_edu_lisensi_admin.sql` (harga lisensi Rp20.000, audit, penangguhan, aksi admin baru, metrik kursi). Aman dijalankan ulang.
+2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0027). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
    ```
 3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan `https://edu.rutusdev.com/akun/`. Hanya halaman ini yang punya formulir masuk.
 4. Deploy Worker seperti biasa (push ke main).
+5. **Kendali biaya (sekali):** aktifkan notifikasi pemakaian di Cloudflare (Billing → Notifications) dan spend cap di billing database cloud.
 
 Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada. Tidak ada perubahan `wrangler.jsonc`.
 

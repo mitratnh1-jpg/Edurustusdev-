@@ -111,7 +111,7 @@ const sadiraTutorial = shell('Cara memakai SADIRA',
   ], '/tools/sadira/', 'Buka SADIRA');
 
 const hadirTutorial = shell('Cara memakai Hadir',
-  'Versi Free: maksimal 2 kelas. Versi PRO (kelas tanpa batas, di ruang kerja akun) tersedia di paket ketengan Hadir, PRO Guru Complete, dan PRO Sekolah. Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
+  'Versi Free: maksimal 2 kelas. Versi PRO (kelas tanpa batas, di ruang kerja akun) tersedia lewat Lisensi PRO Hadir atau Paket PRO Terintegrasi (PRO Guru Complete dan PRO Sekolah). Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
   [
     step('1. Masuk', ['Tekan <b>Masuk dengan Akun Rutusdev Edu</b>. Masuk sekali dengan Google atau email, lalu Anda kembali ke Hadir.', 'Ingin mencoba dulu? Tekan <b>Data Contoh</b>. Data contoh hanya ada di peramban ini.']),
     step('2. Kelas dan murid', ['Buat kelas lewat menu kelas.', 'Tambahkan murid satu per satu atau impor dari Excel.']),
@@ -124,7 +124,7 @@ const hadirTutorial = shell('Cara memakai Hadir',
     ask('Siapa yang bisa melihat data kelas saya?', 'Hanya Anda. Data tiap guru dipisah di database cloud. Wali murid hanya melihat data anaknya lewat tautan yang Anda buat.'),
     ask('Apakah skor risiko menentukan nasib murid?', 'Tidak. Skor risiko hanya indikator pendukung dari presensi dan nilai, dan tetap perlu dipadukan dengan penilaian guru.'),
     ask('Tautan wali murid lupa disalin?', 'Buat tautan baru. Tautan lama akan tertutup otomatis.'),
-    ask('Berapa kelas di versi Free?', 'Dua kelas. Untuk kelas tanpa batas, pilih paket ketengan Hadir (Rp50.000/bulan), PRO Guru Complete (Rp69.000/bulan), atau PRO Sekolah di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
+    ask('Berapa kelas di versi Free?', 'Dua kelas. Untuk kelas tanpa batas, pilih Lisensi PRO Hadir (Rp50.000/bulan), PRO Guru Complete (Rp69.000/bulan), atau PRO Sekolah di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
   ], '/tools/hadir/', 'Buka Hadir');
 
 const TUTORIALS: Record<string, string> = { 'sadira': sadiraTutorial, 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial, 'hadir': hadirTutorial };

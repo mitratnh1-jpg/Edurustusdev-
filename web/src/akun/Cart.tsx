@@ -32,13 +32,13 @@ export function Catalog({ plans, pick, ent, onSadira, sadiraLabel = 'Pilih SADIR
     <div className="space-y-6">
       {msg && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <a href="#keranjang" className="underline font-semibold">Lihat keranjang</a></p>}
       <div>
-        <h3 className="text-base font-semibold">Paket PRO lengkap</h3>
-        <p className="text-sm text-neutral-700 mb-3">Beberapa aplikasi sekaligus dalam satu ruang kerja.</p>
+        <h3 className="text-base font-semibold">Paket PRO Terintegrasi</h3>
+        <p className="text-sm text-neutral-700 mb-3">Satu langganan, beberapa aplikasi, satu ruang kerja. Termasuk penyimpanan cloud dan fasilitas sinkronisasi sesuai batas paket.</p>
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{bundles.map(card)}</div>
       </div>
       <div>
-        <h3 className="text-base font-semibold">Paket PRO ketengan per aplikasi</h3>
-        <p className="text-sm text-neutral-700 mb-3">Bayar hanya aplikasi yang dipakai. Aplikasi lain tetap terkunci di ruang kerja sampai dibeli.</p>
+        <h3 className="text-base font-semibold">Lisensi PRO per Aplikasi</h3>
+        <p className="text-sm text-neutral-700 mb-3">Pilih aplikasi sesuai kebutuhan. Bayar hanya lisensi yang dipilih. Aplikasi lain tetap dapat digunakan melalui versi Free atau lisensi terpisah.</p>
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{apps.map(card)}</div>
       </div>
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -85,7 +85,7 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
   if (!rows.length) return (
     <section id="keranjang" className="rt-card p-5 scroll-mt-4">
       <h2 className="text-lg font-semibold">Keranjang</h2>
-      <p className="mt-2 text-sm text-neutral-700">Keranjang masih kosong. Pilih paket lengkap atau paket ketengan, lalu tekan <b>Tambah ke keranjang</b>.</p>
+      <p className="mt-2 text-sm text-neutral-700">Keranjang masih kosong. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi, lalu tekan <b>Tambah ke keranjang</b>.</p>
     </section>
   );
 
@@ -101,7 +101,7 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
         {rows.map(({ i, p }) => (
           <li key={p.code} className="py-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-center">
             <div className="min-w-0">
-              <p className="font-semibold">{p.name} <span className="rt-label">{p.kind === 'app' ? 'ketengan' : p.seats > 1 ? p.seats + ' guru' : 'paket lengkap'}</span></p>
+              <p className="font-semibold">{p.name} <span className="rt-label">{p.kind === 'app' ? 'lisensi aplikasi' : p.seats > 1 ? p.seats + ' kursi pengguna' : 'terintegrasi'}</span></p>
               {p.seats > 1 && step === 'checkout' && (
                 <div className="mt-2 max-w-md">
                   <label htmlFor={'sk-' + p.code} className="text-sm font-medium">Sekolah</label>

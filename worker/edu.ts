@@ -10,11 +10,11 @@ const KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
 const ID_RE = /^[A-Za-z0-9._:-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FILE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3' };
-const MAX_DOC = 1_500_000, MAX_FILE = 10 * 1024 * 1024, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
+const MAX_DOC = 1_500_000, MAX_FILE = 10 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX_PX = 2048, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
 export const QUIZ_VERSION = '2.1.0';
 
 export type EduUser = { uid: string; email: string };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
 const NONE: Ent = { status: 'none', plan: null, features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 
 const enc = new TextEncoder();
@@ -109,17 +109,48 @@ async function usage(env: Env, uid: string) {
 
 const bad = (detail: string, s = 400) => json({ error: 'invalid', detail }, s);
 const NAMES: Record<string, string> = { 'lesson-planner': 'Lesson Planner', 'quiz-studio': 'Quiz Studio', 'worksheet-studio': 'Worksheet Studio', 'assessment-studio': 'Assessment Studio', 'learning-media-studio': 'Learning Media Studio' };
-const need = (e: Ent, app?: string) => json({ error: 'plan', app: app || null, detail: e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : e.status === 'active' && app ? `Paket Anda belum mencakup ${NAMES[app] || app}. Tambahkan paket ketengan aplikasi ini atau paket lengkap di halaman Akun.` : 'Fitur ini bagian dari paket PRO. Aktifkan paket di halaman Akun.' }, 402);
+const need = (e: Ent, app?: string) => json({ error: 'plan', app: app || null, detail: e.suspended ? 'Akun ini sedang ditangguhkan. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : e.status === 'active' && app ? `Hak akses Anda belum mencakup ${NAMES[app] || app}. Tambahkan Lisensi PRO per Aplikasi untuk aplikasi ini atau pilih Paket PRO Terintegrasi di halaman Akun.` : 'Fitur ini bagian dari versi PRO. Aktifkan paket di halaman Akun.' }, 402);
+const canRead = (e: Ent) => !e.suspended && (e.status !== 'none' || !!e.delete_at);
 
+function sniff(b: Uint8Array, type: string): { ok: boolean; w?: number; h?: number } {
+  const at = (i: number) => b[i] ?? 0, be16 = (i: number) => (at(i) << 8) | at(i + 1), le16 = (i: number) => at(i) | (at(i + 1) << 8), be32 = (i: number) => ((at(i) << 24) >>> 0) + (at(i + 1) << 16) + (at(i + 2) << 8) + at(i + 3);
+  if (type === 'image/png') return at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47 ? { ok: true, w: be32(16), h: be32(20) } : { ok: false };
+  if (type === 'image/gif') return at(0) === 0x47 && at(1) === 0x49 && at(2) === 0x46 ? { ok: true, w: le16(6), h: le16(8) } : { ok: false };
+  if (type === 'image/webp') {
+    if (!(at(0) === 0x52 && at(1) === 0x49 && at(8) === 0x57 && at(9) === 0x45)) return { ok: false };
+    const c = String.fromCharCode(at(12), at(13), at(14), at(15));
+    if (c === 'VP8X') return { ok: true, w: 1 + (at(24) | (at(25) << 8) | (at(26) << 16)), h: 1 + (at(27) | (at(28) << 8) | (at(29) << 16)) };
+    if (c === 'VP8L') { const x = at(21) | (at(22) << 8) | (at(23) << 16) | (at(24) << 24); return { ok: true, w: (x & 0x3fff) + 1, h: ((x >>> 14) & 0x3fff) + 1 }; }
+    if (c === 'VP8 ') return { ok: true, w: le16(26) & 0x3fff, h: le16(28) & 0x3fff };
+    return { ok: false };
+  }
+  if (type === 'image/jpeg') {
+    if (!(at(0) === 0xff && at(1) === 0xd8)) return { ok: false };
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (at(i) !== 0xff) { i++; continue; }
+      const mk = at(i + 1);
+      if (mk >= 0xc0 && mk <= 0xcf && mk !== 0xc4 && mk !== 0xc8 && mk !== 0xcc) return { ok: true, h: be16(i + 5), w: be16(i + 7) };
+      if (mk === 0xd8 || (mk >= 0xd0 && mk <= 0xd7) || mk === 0x01 || mk === 0xff) { i += mk === 0xff ? 1 : 2; continue; }
+      i += 2 + be16(i + 2);
+    }
+    return { ok: false };
+  }
+  if (type === 'application/pdf') return { ok: at(0) === 0x25 && at(1) === 0x50 && at(2) === 0x44 && at(3) === 0x46 };
+  if (type === 'audio/mpeg') return { ok: (at(0) === 0x49 && at(1) === 0x44 && at(2) === 0x33) || (at(0) === 0xff && (at(1) & 0xe0) === 0xe0) };
+  return { ok: false };
+}
+
+const PLANS_KEY = 'https://edu-cache.internal/plans/v2';
 async function plans(env: Env, ctx: ExecutionContext): Promise<Response> {
-  const key = new Request('https://edu-cache.internal/plans/v1'), cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
+  const key = new Request(PLANS_KEY), cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
   const hit = cache ? await cache.match(key) : null;
   if (hit) return hit;
   if (!sadiraConfig(env)) return json({ plans: [], sadira_price: 50000 });
   const r = await sadiraCall(env, SYSTEM, 'plans', {}, 'server_edu');
   if (!r.ok) return json({ error: 'upstream', detail: 'Daftar paket belum bisa dimuat. Coba lagi.' }, 503);
-  const out = json({ plans: Array.isArray(r.data.plans) ? r.data.plans : [], sadira_price: Number(r.data.sadira_price) || 50000 });
-  out.headers.set('Cache-Control', 'public, max-age=3600');
+  const out = json({ plans: Array.isArray(r.data.plans) ? r.data.plans : [], version: Number(r.data.version) || 1, sadira_price: Number(r.data.sadira_price) || 50000 });
+  out.headers.set('Cache-Control', 'public, max-age=300');
   if (cache) ctx.waitUntil(cache.put(key, out.clone()));
   return out;
 }
@@ -140,6 +171,25 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     return json({ entitlement: e, usage: await usage(env, uid), apps: EDU_APPS });
   }
 
+  if (seg[0] === 'export' && m === 'GET') {
+    const e = await entitlement(env, uid);
+    if (!canRead(e)) return need(e);
+    const [d, f, c] = await env.DB.batch([
+      env.DB.prepare('SELECT app, slot, title, bytes, version, updated_at FROM edu_docs WHERE uid = ? ORDER BY app, slot LIMIT 500').bind(uid),
+      env.DB.prepare('SELECT key, name, type, bytes, created_at FROM edu_files WHERE uid = ? ORDER BY created_at LIMIT 2000').bind(uid),
+      env.DB.prepare('SELECT c.id, c.label, c.active, c.created_at, (SELECT COUNT(*) FROM edu_attempts a WHERE a.collector = c.id AND a.status <> \'issued\') AS results FROM edu_collectors c WHERE c.uid = ? ORDER BY c.created_at LIMIT 500').bind(uid),
+    ]);
+    const origin = new URL(req.url).origin;
+    const body = {
+      exported_at: nowIso(), account: user.email, status: e.status, plan_name: e.plan_name || null, valid_until: e.valid_until || null, delete_at: e.delete_at || null,
+      note: 'Cadangan diunduh lewat tombol Pulihkan di studio atau halaman Akun > Cadangan. Berkas dapat diunduh dari tautan di bawah. Hasil pengumpul dapat diekspor dari halaman Akun > Pengumpul.',
+      docs: (d.results || []).map(x => ({ ...(x as Row), restore: `/api/edu/docs/${(x as Row).app}/${(x as Row).slot}` })),
+      files: (f.results || []).map(x => ({ ...(x as Row), url: origin + '/media/edu/' + (x as Row).key })),
+      collectors: c.results || [],
+    };
+    return new Response(JSON.stringify(body, null, 1), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="rutusdev-edu-ekspor-${nowIso().slice(0, 10)}.json"` } });
+  }
+
   if (seg[0] === 'docs') {
     const app = seg[1] || new URL(req.url).searchParams.get('app') || '', slot = seg[2] || '';
     if (app && !(EDU_APPS as readonly string[]).includes(app)) return bad('Aplikasi tidak dikenal.');
@@ -150,7 +200,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     if (!app || !SLOT_RE.test(slot)) return bad('Nama cadangan tidak valid.');
     if (m === 'GET') {
       const e = await entitlement(env, uid);
-      if (e.status === 'none') return need(e);
+      if (!canRead(e)) return need(e);
       const r = await env.DB.prepare('SELECT body, title, version, updated_at FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).first<Row>();
       if (!r) return json({ error: 'notfound', detail: 'Cadangan tidak ditemukan.' }, 404);
       return new Response(r.body as ArrayBuffer, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Version': String(r.version), 'X-Title': encodeURIComponent(String(r.title)), 'X-Updated': String(r.updated_at) } });
@@ -192,15 +242,21 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (!anyStudio(e)) return need(e);
       const type = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase(), ext = FILE_TYPES[type];
       if (!ext) return bad('Jenis berkas tidak didukung. Pakai PNG, JPG, WEBP, GIF, PDF, atau MP3.', 415);
-      if (Number(req.headers.get('Content-Length') || 0) > MAX_FILE) return bad('Berkas terlalu besar (maks. 10 MB).', 413);
+      const img = type.startsWith('image/'), lim = img ? MAX_IMG : MAX_FILE, limTxt = img ? 'gambar maks. 750 KB setelah dikompres' : 'maks. 10 MB';
+      if (Number(req.headers.get('Content-Length') || 0) > lim) return bad(`Berkas terlalu besar (${limTxt}).`, 413);
       const body = await req.arrayBuffer();
-      if (!body.byteLength || body.byteLength > MAX_FILE) return bad('Berkas kosong atau terlalu besar (maks. 10 MB).', 413);
+      if (!body.byteLength || body.byteLength > lim) return bad(`Berkas kosong atau terlalu besar (${limTxt}).`, 413);
+      const sn = sniff(new Uint8Array(body, 0, Math.min(body.byteLength, 65536)), type);
+      if (!sn.ok) return bad('Isi berkas tidak sesuai jenisnya.', 415);
+      if (img && (!sn.w || !sn.h || sn.w > MAX_PX || sn.h > MAX_PX)) return bad(`Ukuran gambar maks. ${MAX_PX} piksel per sisi. Unggah lewat halaman Akun agar dikompres otomatis.`, 413);
+      const key = (await sha256(uid + ':' + hex(await crypto.subtle.digest('SHA-256', body)))).slice(0, 24) + '.' + ext;
+      const dup = await env.DB.prepare('SELECT key, bytes FROM edu_files WHERE key = ? AND uid = ?').bind(key, uid).first<Row>();
+      if (dup) return json({ ok: true, key, url: '/media/edu/' + key, bytes: Number(dup.bytes), duplicate: true });
       const u = await usage(env, uid);
       if (u.doc_bytes + u.file_bytes + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas lama.', 409);
       let name = ''; try { name = clip(decodeURIComponent(req.headers.get('X-Name') || ''), 120); } catch { name = ''; }
-      const key = rid(24) + '.' + ext;
       await env.MEDIA.put('edu/' + key, body, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } });
-      await env.DB.prepare('INSERT INTO edu_files (key, uid, name, type, bytes, created_at) VALUES (?,?,?,?,?,?)').bind(key, uid, name || key, type, body.byteLength, nowIso()).run();
+      await env.DB.prepare('INSERT OR IGNORE INTO edu_files (key, uid, name, type, bytes, created_at) VALUES (?,?,?,?,?,?)').bind(key, uid, name || key, type, body.byteLength, nowIso()).run();
       return json({ ok: true, key, url: '/media/edu/' + key, bytes: body.byteLength });
     }
     if (m === 'DELETE' && seg[1] && FILE_RE.test(seg[1])) {
@@ -420,7 +476,11 @@ export async function serveEduFile(env: Env, name: string, head: boolean): Promi
   return new Response(head ? null : o.body, { headers: h });
 }
 
+const uuidOf = (v: unknown) => UUID_RE.test(String(v || '')) ? String(v).toLowerCase() : '';
+const intIn = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+
 function adminCheck(action: string, d: Row): { args: Row } | { err: string } {
+  const reason = clip(d.reason ?? d.note, 300);
   if (action === 'payment_confirm') {
     const total = typeof d.expected_total === 'number' ? d.expected_total : NaN;
     if (!UUID_RE.test(String(d.order_id || ''))) return { err: 'Tagihan tidak valid.' };
@@ -433,19 +493,50 @@ function adminCheck(action: string, d: Row): { args: Row } | { err: string } {
     if (note.length < 3) return { err: 'Isi alasan penolakan agar guru tahu yang perlu diperbaiki.' };
     return { args: { order_id: String(d.order_id).toLowerCase(), note } };
   }
-  if (action === 'grant') {
-    const email = clip(d.email, 200).toLowerCase(), days = typeof d.days === 'number' ? d.days : NaN, note = clip(d.note, 300);
-    if (!EMAIL_RE.test(email)) return { err: 'Email guru tidak valid.' };
-    if (!/^[a-z]{3,20}$/.test(String(d.plan || ''))) return { err: 'Pilih paket untuk satu guru.' };
-    if (!Number.isInteger(days) || days < 1 || days > 366) return { err: 'Lama akses harus 1–366 hari.' };
+  if (action === 'grant' || action === 'extend') {
+    const email = clip(d.email, 200).toLowerCase(), user_id = uuidOf(d.user_id), school_id = uuidOf(d.school_id);
+    if (!user_id && !school_id && !EMAIL_RE.test(email)) return { err: 'Email guru tidak valid.' };
+    if (!/^[a-z0-9]{3,20}$/.test(String(d.plan || ''))) return { err: 'Pilih paket.' };
+    if (!intIn(d.days, 1, 400)) return { err: 'Lama akses harus 1–400 hari.' };
     if (!KEY_RE.test(String(d.grant_key || ''))) return { err: 'Kunci permintaan tidak valid. Muat ulang halaman.' };
-    if (note.length < 3) return { err: 'Isi alasan pemberian akses.' };
-    return { args: { email, plan: d.plan, days, grant_key: d.grant_key, note } };
+    if (reason.length < 5) return { err: 'Isi alasan minimal 5 karakter.' };
+    return { args: { email: email || undefined, user_id: user_id || undefined, school_id: school_id || undefined, plan: d.plan, days: d.days, grant_key: d.grant_key, reason, order_id: uuidOf(d.order_id) || undefined } };
+  }
+  if (action === 'revoke') {
+    const user_id = uuidOf(d.user_id), school_id = uuidOf(d.school_id);
+    if (!user_id === !school_id) return { err: 'Pilih satu guru atau satu sekolah.' };
+    if (d.plan && !/^[a-z0-9]{3,20}$/.test(String(d.plan))) return { err: 'Paket tidak valid.' };
+    if (reason.length < 5) return { err: 'Isi alasan minimal 5 karakter.' };
+    return { args: { user_id: user_id || undefined, school_id: school_id || undefined, plan: d.plan || undefined, reason } };
+  }
+  if (action === 'suspend' || action === 'unsuspend') {
+    if (!uuidOf(d.user_id)) return { err: 'Akun tidak valid.' };
+    if (reason.length < 5) return { err: 'Isi alasan minimal 5 karakter.' };
+    return { args: { user_id: uuidOf(d.user_id), reason } };
+  }
+  if (action === 'user_search') {
+    const q = clip(d.q, 100).trim();
+    if (q.length < 2) return { err: 'Ketik minimal 2 karakter email atau nama sekolah.' };
+    return { args: { q } };
+  }
+  if (action === 'user_detail') return uuidOf(d.user_id) ? { args: { user_id: uuidOf(d.user_id) } } : { err: 'Akun tidak valid.' };
+  if (action === 'customers_export') return { args: {} };
+  if (action === 'plan_update') {
+    if (!/^[a-z0-9]{3,20}$/.test(String(d.code || ''))) return { err: 'Paket tidak valid.' };
+    if (!intIn(d.expected_price, 1, 100_000_000)) return { err: 'Harga lama tidak valid. Muat ulang.' };
+    const out: Row = { code: d.code, expected_price: d.expected_price, reason };
+    if (d.monthly_price !== undefined) { if (!intIn(d.monthly_price, 1000, 100_000_000)) return { err: 'Harga bulanan minimal Rp1.000.' }; out.monthly_price = d.monthly_price; }
+    if (d.active !== undefined) { if (typeof d.active !== 'boolean') return { err: 'Status jual tidak valid.' }; out.active = d.active; }
+    if (d.name !== undefined) { const n = clip(d.name, 60).trim(); if (n.length < 3) return { err: 'Nama paket minimal 3 karakter.' }; out.name = n; }
+    for (const [k, hi] of [['docs_limit', 1000], ['storage_mb', 20480], ['submissions_month', 100000]] as const) {
+      if (d[k] !== undefined) { if (!intIn(d[k], 0, hi)) return { err: `Nilai ${k} di luar batas.` }; out[k] = d[k]; }
+    }
+    return { args: out };
   }
   return { err: 'Aksi tidak dikenal.' };
 }
 
-export async function handleEduAdmin(env: Env, actor: string, method: string, sub: string | undefined, payload: Row | null): Promise<Response> {
+export async function handleEduAdmin(env: Env, actor: string, method: string, sub: string | undefined, payload: Row | null, ctx?: ExecutionContext): Promise<Response> {
   if (method === 'GET' && (sub === 'summary' || sub === undefined)) {
     if (!sadiraConfig(env)) return json({ configured: false });
     const r = await sadiraCall(env, actor, sub === 'summary' ? 'summary' : 'overview', {}, 'server_edu');
@@ -459,6 +550,14 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
     const users = Array.isArray(r.data.users) ? (r.data.users as unknown[]).map(String).filter(x => UUID_RE.test(x)).slice(0, 100) : [];
     if (users.length) await env.DB.prepare(`DELETE FROM edu_ent WHERE uid IN (${users.map(() => '?').join(',')})`).bind(...users).run();
+    if (action === 'plan_update' && typeof caches !== 'undefined') {
+      const p = (caches as unknown as { default: Cache }).default.delete(new Request(PLANS_KEY));
+      if (ctx) ctx.waitUntil(p); else await p;
+    }
+    if (action === 'user_detail') {
+      const uid = String(c.args.user_id), [col] = await env.DB.batch([env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors WHERE uid = ?').bind(uid)]);
+      return json({ ok: true, action, result: { ...r.data, usage: await usage(env, uid), collectors: Number((col.results?.[0] as Row)?.n) || 0 } });
+    }
     return json({ ok: true, result: r.data, action });
   }
   return json({ error: 'notfound' }, 404);

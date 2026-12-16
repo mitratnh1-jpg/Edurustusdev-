@@ -52,7 +52,7 @@ export default function Paket({ me, cloud, reload, pick, onPaid }: { me: Me; clo
                   <span className={`text-xs border rounded px-2 py-1 ${cls}`}>{label}</span>
                 </div>
                 {o.status === 'pending' && <Pay o={o} reload={async () => { await r(); onPaid(); }} />}
-                {o.status === 'submitted' && <p className="mt-2 text-sm text-neutral-700">Konfirmasi transfer {rp(o.total_amount)} dari {o.sender_name} sudah diterima. Aplikasinya sudah terbuka sementara di ruang kerja sampai {tgl(new Date(new Date(o.submitted_at || o.created_at).getTime() + 3 * 864e5).toISOString())}; masa aktif penuh berlaku setelah admin memverifikasi mutasi.</p>}
+                {o.status === 'submitted' && <p className="mt-2 text-sm text-neutral-700">Konfirmasi transfer {rp(o.total_amount)} dari {o.sender_name} sudah diterima. {e.provisional ? `Akses sementara aktif sampai ${tgl(new Date(new Date(o.submitted_at || o.created_at).getTime() + 3 * 864e5).toISOString())} atau sampai admin selesai memverifikasi mutasi. Bila transfer tidak ditemukan, akses sementara dicabut.` : 'Aplikasi terbuka setelah admin memverifikasi mutasi.'}</p>}
                 {o.status === 'pending' && <button type="button" className="rt-btn rt-btn-sm rt-btn-danger mt-3" onClick={async () => { if (confirm('Batalkan tagihan ' + o.reference + '?')) { try { await rpc('edu_order_cancel', { p_order_id: o.order_id }); await r(); } catch (err) { alert(err instanceof Error ? err.message : String(err)); } } }}>Batalkan tagihan</button>}
               </article>
             );
