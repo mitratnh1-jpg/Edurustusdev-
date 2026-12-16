@@ -7,7 +7,7 @@ Kartu tanya-jawab mengambang dengan logo bot bergaya Rutusdev Edu (kepala lengku
 | Halaman | Tombol | Kartu muncul |
 | --- | --- | --- |
 | Halaman publik (`worker/layout.ts`), layar ≤900 px | `button.pill-bot` di pill navbar, menggantikan **Tentang** (Tentang tetap ada di footer besar dan header desktop). Di layar ≤400 px hanya ikon, labelnya tetap terbaca pembaca layar. | di atas pill |
-| Halaman publik, layar >900 px | `button.hd-bot` di header, sebelum "Jelajahi tools". Pill tersembunyi, jadi hanya satu tombol tampil. | kanan atas, di bawah header |
+| Halaman publik, layar >900 px | `button.hd-bot` di header, sebelum tombol "Masuk". Pill tersembunyi, jadi hanya satu tombol tampil. | kanan atas, di bawah header |
 | Halaman tanpa pill: ketujuh aplikasi (`/tools/*`) dan `/akun/` | `button.bot-fab` mengambang di pojok kanan bawah (`web/public/bot-fab.js`) | di atas tombol mengambang |
 
 - `bot-fab.js` disisipkan oleh `edu-ruang.js` hanya di tingkat atas. Tidak tampil di dalam iframe ruang kerja, di tautan murid (`#…` atau `?…` selain `?mandiri`), dan di `/akun/#app/<slug>` (aplikasi layar penuh).

@@ -29,6 +29,7 @@ let r = await call('/'); let t = await r.text();
 ok(r.status===200 && t.includes('<h1') && t.includes('Lesson Planner') && t.includes('canonical'), 'beranda 200 + hero + katalog + canonical');
 ok(r.headers.get('content-security-policy')?.includes("default-src 'self'"), 'CSP terpasang');
 { const pill = (t.match(/<nav class="pill"[\s\S]*?<\/nav>/) || [''])[0]; ok(pill.includes('class="pill-bot" data-bot') && !pill.includes('/about/') && t.includes('class="hd-bot" data-bot') && /data-wa="https:\/\/wa\.me\/\d+"/.test(t), 'tombol asisten di pill (ganti Tentang) dan header, dengan tautan WhatsApp'); }
+ok(/<a class="btn btn-sky hd-login" href="\/akun\/">[\s\S]*?Masuk<\/a>/.test(t) && !t.includes('Jelajahi tools'), 'header: tombol Masuk ke /akun/ menggantikan Jelajahi tools');
 r = await call('/apps'); ok(r.status===301, '/apps → 301 trailing slash');
 r = await call('/apps/'); t = await r.text(); ok(r.status===200 && t.includes('Quiz Studio') && t.includes('Segera hadir'), 'katalog');
 r = await call('/apps/quiz-studio/'); t = await r.text(); ok(r.status===200 && t.includes('SoftwareApplication') && t.includes('/tools/quiz-studio/') && t.includes('<title>Quiz Studio'), 'detail aplikasi + JSON-LD + CTA');

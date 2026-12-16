@@ -121,7 +121,7 @@
   - 6 pertanyaan/menit per IP;
   - batas 400 jawaban AI/hari (`BOT_DAILY`), dengan `max_tokens` 320.
 - Tombol mengambang naik otomatis di atas bilah bawah aplikasi (misalnya bilah langkah Lesson Planner), jadi tidak menutupi tombol "Lanjut".
-- "Jelajahi tools" tetap di kanan atas header pada layar HP dan tablet.
+- Tombol header "Jelajahi tools" diganti tombol **Masuk** (ikon masuk) ke `/akun/` (halaman masuk/daftar). Tetap di kanan atas pada semua layar; aplikasi tetap bisa dibuka dari menu Aplikasi dan tombol "Coba gratis" di pill.
 - Tombol "Lanjutkan dengan Google" di `/akun/` kini memakai logo Google.
 - Rincian ada di `docs/CHATBOT.md`. Tidak ada migrasi D1; penghitung harian memakai tabel `edu_kv` (0028).
 - `wrangler.jsonc` berubah: binding `AI` dan rate limiter `RATE_LIMITER_BOT`. Tidak ada secret baru.
