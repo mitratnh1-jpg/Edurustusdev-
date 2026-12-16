@@ -24,7 +24,7 @@
 .pp-fig{margin:0 0 4mm;text-align:center}.pp-fig img{max-width:100%;max-height:85mm}.pp-fig figcaption{font-size:.85em;color:#333}
 .pp-key{break-before:page;page-break-before:always;margin-top:6mm}.pp-kr{margin:1.2mm 0;break-inside:avoid}
 @media print{
-.ws-bar,.ws-nav,#ftr,.ws-foot-pad,.pp-ctl,.pp-hint,.ws-tb,.we-sr,.we-skip,#live{display:none!important}
+.eh-top,.ws-nav,#ftr,.ws-foot-pad,.pp-ctl,.pp-hint,.ws-tb,.we-sr,.we-skip,#live{display:none!important}
 html,body{background:#fff!important}
 .ws-main{padding:0!important;margin:0!important;max-width:none!important;min-height:0!important;overflow:visible!important}
 .pp-wrap{background:none;padding:0;margin:0;border-radius:0;overflow:visible}

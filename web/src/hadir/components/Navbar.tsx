@@ -26,29 +26,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 bg-white border-b border-[#e5e0da] ">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-        {/* Left: Drawer Trigger + Logo */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          <button
-            onClick={onOpenDrawer}
-            className="p-2 sm:p-2.5 rounded-2xl bg-[#fef9c3] hover:bg-[#fde047] transition-all text-slate-900 border border-[#e5e0da] shadow-sm cursor-pointer"
-            aria-label="Buka Menu Navigasi"
-            title="Buka Menu"
-          >
-            <Menu className="w-5 h-5 sm:w-5.5 sm:h-5.5 text-slate-900 stroke-[2.5]" />
-          </button>
-
-          <a href="/" className="flex items-center gap-2 min-w-0" aria-label="Beranda Rutusdev Edu">
-            <img src="/logo-mark.svg" alt="" width={36} height={36} className="w-9 h-9 shrink-0" />
-            <span className="min-w-0 hidden min-[380px]:block">
-              <span className="block font-semibold text-[15px] leading-tight text-neutral-900" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>Hadir</span>
-              <span className="block text-[10px] font-mono uppercase tracking-wider text-neutral-500">Rutusdev Edu</span>
-            </span>
+    <header className="eh-top">
+      <div className="eh-nav">
+          <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+            <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+            <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
           </a>
-        </div>
-
-        {/* Right: HANYA BILAH PEMILIH KELAS */}
+          <span className="eh-app"><b>Hadir</b><small>Presensi dan nilai</small></span>
+          <a className="eh-tier eh-free" href="/akun/?next=%2Ftools%2Fhadir%2F" title="Versi Free mandiri. Lihat paket PRO terintegrasi" aria-label="Versi Free. Lihat paket PRO">FREE</a>
+          <span className="eh-sp" aria-hidden="true" />
+        <div className="eh-acts">
         <div className="relative shrink-0">
           <button
             onClick={() => {
@@ -58,14 +45,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setDropdownOpen(!dropdownOpen);
               }
             }}
-            className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-2xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold text-slate-900 transition-all cursor-pointer"
+            className="eh-btn"
             title="Ganti Kelas Aktif"
+            aria-haspopup="menu"
+            aria-expanded={dropdownOpen}
           >
-            <GraduationCap className="w-4 h-4 text-sky-900 shrink-0 hidden sm:block" />
-            <span className="max-w-[130px] sm:max-w-[200px] truncate">
+            <GraduationCap aria-hidden="true" className="text-[#0369A1] hidden sm:block" />
+            <span className="max-w-[110px] sm:max-w-[200px] truncate">
               {activeClass?.nama || (classes.length > 0 ? 'Pilih Kelas' : '+ Buat Rombel')}
             </span>
-            <ChevronDown className="w-4 h-4 text-slate-900 shrink-0 ml-0.5" />
+            <ChevronDown aria-hidden="true" />
           </button>
 
           {dropdownOpen && (
@@ -121,6 +110,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
           )}
+        </div>
+          <button
+            type="button"
+            onClick={onOpenDrawer}
+            className="eh-btn"
+            aria-label="Buka Menu Navigasi"
+            title="Buka Menu"
+          >
+            <Menu aria-hidden="true" />
+            <span className="eh-txt">Menu</span>
+          </button>
         </div>
       </div>
     </header>

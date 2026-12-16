@@ -12,7 +12,20 @@ export const LoginView: React.FC<LoginViewProps> = ({ onDemoLogin }) => {
   const cfg = getStoredSupabaseConfig();
   const ready = Boolean(cfg.url?.trim() && cfg.anonKey?.trim());
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#f4f1ee]">
+    <div className="min-h-screen flex flex-col bg-[#f4f1ee]">
+      <header className="eh-top">
+        <div className="eh-nav">
+          <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+            <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+            <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
+          </a>
+          <span className="eh-app"><b>Hadir</b><small>Presensi dan nilai</small></span>
+          <a className="eh-tier eh-free" href="/akun/?next=%2Ftools%2Fhadir%2F" title="Versi Free mandiri. Lihat paket PRO terintegrasi" aria-label="Versi Free. Lihat paket PRO">FREE</a>
+          <span className="eh-sp" aria-hidden="true" />
+          <div className="eh-acts"><a className="eh-btn eh-free eh-hide-sm" href="/apps/">Semua aplikasi</a></div>
+        </div>
+      </header>
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md">
         <div className="bg-white border border-[#e5e0da] rounded-2xl p-6 sm:p-8 shadow-xl">
           <div className="flex items-center gap-3 mb-5">
@@ -62,6 +75,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onDemoLogin }) => {
           </div>
         </div>
         <p className="mt-4 text-center text-[11px] text-neutral-600">Data tiap guru terpisah dan hanya bisa dibuka pemiliknya.</p>
+      </div>
       </div>
     </div>
   );

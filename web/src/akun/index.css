@@ -52,7 +52,7 @@
   .au-auth.swap .au-side { animation: au-right .5s cubic-bezier(.2, .8, .2, 1); }
   .au-auth.swap.flip .au-side { animation-name: au-left; }
   .au-auth.swap .au-form { animation: au-fade .45s ease-out; }
-  .ruang-frame { display: block; width: 100%; height: calc(100dvh - 60px); border: 0; background: #fcfbfa; }
+  .ruang-frame { display: block; width: 100%; flex: 1 1 auto; min-height: 0; border: 0; background: #fcfbfa; }
 }
 @keyframes au-right { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes au-left { from { transform: translateX(-100%); } to { transform: none; } }

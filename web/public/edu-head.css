@@ -1,0 +1,29 @@
+.eh-top{position:sticky;top:0;z-index:50;padding:12px max(12px,calc((100% - 1240px)/2)) 0;font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#0d0d0e}
+.eh-nav{min-height:54px;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 12px;border:1px solid #e5e0da;border-radius:12px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 6px 24px rgba(0,0,0,.05)}
+.eh-brand{display:flex;align-items:center;flex:0 0 auto;min-width:0;color:#0d0d0e;text-decoration:none}
+.eh-logo{display:block;width:auto;height:28px;max-width:100%}
+.eh-mark{display:none;width:28px;height:28px}
+.eh-app{display:flex;flex-direction:column;min-width:0;padding-left:12px;border-left:1px solid #e5e0da;line-height:1.1}
+.eh-app b,.eh-app h1{display:block;margin:0;overflow:hidden;color:#0d0d0e;font:600 15px/1.1 "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap;text-overflow:ellipsis}
+.eh-app small{display:block;margin-top:4px;overflow:hidden;color:#5b5853;font:500 10px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis}
+.eh-sp{flex:1 1 auto}
+.eh-acts{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:0}
+.eh-btn{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;margin:0;padding:8px 12px;border:1px solid #d3cdc5;border-radius:7px;background:#fff;color:#0d0d0e;font:500 12px/1.2 Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;transition:transform .15s,background .15s}
+.eh-btn:hover{transform:translateY(-1px);background:#f4f1ee;color:#0d0d0e}
+.eh-btn.eh-pri{border-color:#0369a1;background:#0369a1;color:#fff}
+.eh-btn.eh-pri:hover{border-color:#075985;background:#075985;color:#fff}
+.eh-btn svg{width:16px;height:16px;flex:0 0 auto}
+.eh-pill{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;min-height:28px;padding:4px 9px;border:1px solid #e5e0da;border-radius:5px;background:#f4f1ee;color:#3f3c38;font:500 11px/1.2 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.04em;white-space:nowrap}
+.eh-pill.eh-bad{border-color:#fca5a5;background:#fef2f2;color:#991b1b}
+.eh-pill svg{width:14px;height:14px}
+.eh-tier{display:inline-flex;align-items:center;flex:0 0 auto;min-height:24px;padding:3px 8px;border-radius:5px;background:#080B14;color:#fff;font:600 10px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.08em;text-decoration:none;white-space:nowrap}
+.eh-tier:hover{background:#0369a1;color:#fff}
+.eh-top a:focus-visible,.eh-top button:focus-visible{outline:2px solid #0369a1;outline-offset:2px}
+.edu-ruang .eh-brand,.edu-ruang .eh-free,.edu-ruang .eh-app{display:none!important}
+.edu-ruang .eh-top:not(:has(.eh-acts > :not(.eh-free))){display:none!important}
+.edu-ruang .eh-nav{min-height:46px;padding:5px 8px}
+.edu-ruang .eh-top{padding-top:8px}
+@media (max-width:640px){.eh-hide-sm{display:none!important}.eh-txt{display:none}}
+@media (max-width:420px){.eh-hide-xs{display:none!important}.eh-top{padding:8px 8px 0}.eh-nav{gap:8px;padding:7px 8px}.eh-logo{height:22px}.eh-app{padding-left:8px}.eh-app small{display:none}.eh-btn{padding:7px 9px}.eh-acts{gap:6px}}
+@media (max-width:380px){.eh-logo{display:none}.eh-mark{display:block}}
+@media print{.eh-top{display:none!important}}

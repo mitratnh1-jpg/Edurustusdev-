@@ -73,19 +73,24 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b-2 border-stone-900 bg-white">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
-          <img src="/logo-mark.svg" alt="" width={36} height={36} />
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold leading-tight">Learning Media Studio</h1>
-            <p className="text-[11px] text-neutral-600">Buat slide materi interaktif. <span className="edu-free">Versi Free: tanpa akun, data tersimpan di peramban ini.</span><span className="edu-pro">Versi PRO: cadangan cloud lewat tombol Cloud di bilah atas ruang kerja.</span></p>
+      <header className="eh-top no-print">
+        <div className="eh-nav">
+          <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+            <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+            <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
+          </a>
+          <span className="eh-app"><h1>Learning Media Studio</h1><small>Slide materi interaktif</small></span>
+          <a className="eh-tier eh-free" href="/akun/?next=%2Ftools%2Flearning-media-studio%2F" title="Versi Free mandiri. Lihat paket PRO terintegrasi" aria-label="Versi Free. Lihat paket PRO">FREE</a>
+          <span className="eh-sp" aria-hidden="true" />
+          <div className="eh-acts">
+            <a className="eh-btn eh-free eh-hide-xs" href="/apps/learning-media-studio/">Tutorial</a>
+            <a className="eh-btn eh-free eh-hide-sm" href="/apps/">Semua aplikasi</a>
           </div>
-          <a className="rt-btn rt-btn-sm" href="/apps/learning-media-studio/">Tutorial</a>
-          <a className="rt-btn rt-btn-sm" href="/apps/">Semua aplikasi</a>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-4 space-y-4">
+        <p className="text-xs text-neutral-600"><span className="edu-free">Versi Free: tanpa akun, data tersimpan di peramban ini.</span><span className="edu-pro">Versi PRO: cadangan cloud lewat tombol Cloud di bilah atas ruang kerja.</span></p>
         {(info || gagalSimpan) && (
           <div role="status" className="rt-card p-2 text-xs font-semibold">
             {info}{gagalSimpan && ' Penyimpanan otomatis di peramban gagal (penuh atau diblokir). Unduh HTML agar pekerjaan tidak hilang.'}

@@ -40,17 +40,22 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
   const note = cart.length ? `Keranjang berisi ${cart.length} paket. Masuk atau daftar untuk checkout.` : flow.pick === 'sadira' ? 'Masuk untuk membeli kuota SADIRA PRO.' : back ? `Masuk untuk melanjutkan ke ${back}.` : undefined;
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4">
-      <header className="rt-nav flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <a href="/" className="flex items-center gap-2 min-w-0">
-          <img src="/logo-mark.svg" alt="" width={32} height={32} className="w-8 h-8" />
-          <span className="min-w-0"><span className="block font-semibold leading-tight">Akun dan PRO</span><span className="rt-label block truncate">Rutusdev Edu</span></span>
+    <>
+    <header className="eh-top">
+      <div className="eh-nav">
+        <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+          <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+          <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
         </a>
-        <div className="flex gap-2">
-          <a href="#keranjang" className="rt-btn rt-btn-sm">Keranjang{cart.length ? ` (${cart.length})` : ''}</a>
-          <a href="#masuk" className="rt-btn rt-btn-sm rt-btn-primary">Masuk</a>
+        <span className="eh-app"><b>Akun</b><small>Paket PRO</small></span>
+        <span className="eh-sp" aria-hidden="true" />
+        <div className="eh-acts">
+          <a href="#keranjang" className="eh-btn">Keranjang{cart.length ? ` (${cart.length})` : ''}</a>
+          <a href="#masuk" className="eh-btn eh-pri">Masuk</a>
         </div>
-      </header>
+      </div>
+    </header>
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
 
       <section className="rt-hero mt-4">
         <span className="rt-pill rt-pill-dark">Rutusdev Edu PRO</span>
@@ -74,5 +79,6 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
       <div className="mt-10"><FreeList /></div>
       <Footer />
     </div>
+    </>
   );
 }

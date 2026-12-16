@@ -32,6 +32,13 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - Di ruang kerja akun, teks berkelas `edu-free` dan tombol donasi (`data-donasi`, tautan `/donasi/`) disembunyikan; teks berkelas `edu-pro` hanya tampil di sana. Bilah atas ruang kerja memberi label `PRO`.
 - SADIRA tidak menampilkan harga di deskripsi: portal, tutorial, katalog (migrasi D1 0026), dan halaman Akun hanya menawarkan paket PRO dan paket Free. Nominal baru terlihat di tagihan kuota.
 
+## Header seragam (`web/public/edu-head.css`)
+
+- Semua tools memakai pola header SADIRA: logo Rutusdev Edu, garis pemisah, nama aplikasi dengan subjudul mono, lalu tombol aksi di kanan. Gaya warna dan tombol mengikuti Lesson Planner.
+- Kelas: `eh-top`, `eh-nav`, `eh-brand` (`eh-logo` + `eh-mark` untuk layar ≤380 px), `eh-app`, `eh-sp`, `eh-acts`, `eh-btn` (`eh-pri`), `eh-pill`, `eh-tier`. Bantu: `eh-txt` (teks tombol disembunyikan ≤640 px), `eh-hide-sm`, `eh-hide-xs`.
+- Versi Free menampilkan label `FREE` (`eh-tier eh-free`) yang menaut ke paket PRO di Akun.
+- Di ruang kerja PRO, header Akun memuat nama aplikasi, label PRO, tombol Cloud, dan tombol kembali. Header aplikasi di dalam iframe hanya menampilkan aksi aplikasi, atau disembunyikan bila tidak ada aksi.
+
 ## Paket ketengan, keranjang, dan checkout
 
 - Paket ketengan Rp50.000/bulan per aplikasi: `lesson`, `quiz`, `worksheet`, `assess`, `media`, `hadir` (`edu.plans.kind = 'app'`). Harga bisa diubah di `edu.plans`. Catatan: PRO Studio (Rp39.000) lebih murah dari satu ketengan studio; sesuaikan bila perlu.

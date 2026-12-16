@@ -68,46 +68,45 @@ export const Stepper: React.FC<StepperProps> = ({ ws, onBeforeNavigate }) => {
   const simpanOk = ws.storageStatus === 'ok';
 
   return (
-    <div className="sticky top-0 z-50 px-3 sm:px-4 pt-3 no-print">
-      <div className="rt-nav max-w-7xl mx-auto px-2.5 sm:px-3 py-2 flex items-center gap-2 sm:gap-4">
-        <div className="flex items-center gap-2.5 shrink-0" title={APP_NAME}>
-          <img src="/tools/lesson-planner/logo-mark.svg" alt="" width={32} height={32} className="w-8 h-8 shrink-0" />
-          <div className="hidden md:block leading-none">
-            <span className="block text-[15px] font-semibold tracking-tight text-neutral-900">Perangkat Ajar</span>
-            <span className="block rt-label !text-[10px] mt-1">Terpadu</span>
-          </div>
+    <header className="eh-top no-print">
+      <div className="eh-nav">
+        <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+          <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+          <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
+        </a>
+        <span className="eh-app" title={APP_NAME}><b>Lesson Planner</b><small>Perangkat ajar terpadu</small></span>
+        <a className="eh-tier eh-free" href="/akun/?next=%2Ftools%2Flesson-planner%2F" title="Versi Free mandiri. Lihat paket PRO terintegrasi" aria-label="Versi Free. Lihat paket PRO">FREE</a>
+        <span className="eh-sp" aria-hidden="true" />
+        <div className="eh-acts">
+          <span
+            className={`eh-pill ${simpanOk ? '' : 'eh-bad'}`}
+            title={
+              simpanOk
+                ? `Semua perubahan disimpan otomatis di browser ini (${ws.savedKb} KB).`
+                : 'Penyimpanan otomatis bermasalah (mungkin penuh). Ekspor Excel untuk mengamankan data, atau kurangi jumlah gambar lampiran.'
+            }
+            role="status"
+            aria-label={simpanOk ? `Tersimpan ${ws.savedKb} KB` : 'Simpan bermasalah'}
+          >
+            <Save aria-hidden="true" />
+            <span className="eh-txt">{simpanOk ? `Tersimpan ${ws.savedKb} KB` : 'Simpan bermasalah'}</span>
+          </span>
+          <button
+            type="button"
+            className="eh-btn"
+            title="Atur sekolah, guru, kepala sekolah, mapel, kelas, dan fase"
+            aria-label="Identitas"
+            onClick={() => {
+              onBeforeNavigate?.();
+              ws.setIsIdentityModalOpen(true);
+            }}
+          >
+            <School aria-hidden="true" className="text-[#0369A1]" />
+            <span className="eh-txt">Identitas</span>
+          </button>
+          <a className="eh-btn eh-free eh-hide-sm" href="/apps/">Semua aplikasi</a>
         </div>
-
-        <span className="flex-1" aria-hidden="true" />
-
-        <span
-          className={`rt-pill shrink-0 ${simpanOk ? '' : '!border-red-300 !bg-red-50 !text-red-800'}`}
-          title={
-            simpanOk
-              ? `Semua perubahan disimpan otomatis di browser ini (${ws.savedKb} KB).`
-              : 'Penyimpanan otomatis bermasalah (mungkin penuh). Ekspor Excel untuk mengamankan data, atau kurangi jumlah gambar lampiran.'
-          }
-          role="status"
-          aria-label={simpanOk ? `Tersimpan ${ws.savedKb} KB` : 'Simpan bermasalah'}
-        >
-          <Save className="w-3.5 h-3.5" />
-          <span className="hidden xl:inline">{simpanOk ? `Tersimpan ${ws.savedKb} KB` : 'Simpan bermasalah'}</span>
-        </span>
-
-        <button
-          type="button"
-          className="rt-btn rt-btn-sm shrink-0"
-          title="Atur sekolah, guru, kepala sekolah, mapel, kelas, dan fase"
-          aria-label="Identitas"
-          onClick={() => {
-            onBeforeNavigate?.();
-            ws.setIsIdentityModalOpen(true);
-          }}
-        >
-          <School className="w-4 h-4 text-[#0369A1]" />
-          <span className="hidden sm:inline">Identitas</span>
-        </button>
       </div>
-    </div>
+    </header>
   );
 };
