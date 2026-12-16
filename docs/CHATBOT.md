@@ -12,7 +12,12 @@ Kartu tanya-jawab mengambang dengan logo bot bergaya Rutusdev Edu (kepala lengku
 
 - `bot-fab.js` disisipkan oleh `edu-ruang.js` hanya di tingkat atas. Tidak tampil di dalam iframe ruang kerja, di tautan murid (`#…` atau `?…` selain `?mandiri`), dan di `/akun/#app/<slug>` (aplikasi layar penuh).
 - `/akun/` memuatnya lewat `<script src="/bot-fab.js">` di `web/akun/index.html`.
-- Bila ada bilah tetap di bawah layar (navigasi bawah aplikasi), tombol mengambang dinaikkan di atasnya.
+- Bila ada bilah `fixed`/`sticky` di bawah layar (misalnya bilah langkah ATP–RPP–Materi–Cetak di Lesson Planner), tombol mengambang dinaikkan 12 px di atasnya.
+  - Deteksi memakai `elementsFromPoint` di dua titik dekat pojok kanan bawah.
+  - Lapisan setinggi layar (modal) dilewati.
+  - Dihitung ulang saat gulir (dibatasi `requestAnimationFrame`), saat ukuran layar berubah, dan setelah klik.
+  - Saat bilah berhenti di akhir konten, tombol kembali ke pojok.
+- `z-index` tombol mengambang 60: di atas bilah aplikasi (40), di bawah modal aplikasi (70). Kartu asisten 80.
 
 ## Pemuatan hemat
 

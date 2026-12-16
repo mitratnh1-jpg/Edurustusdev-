@@ -44,6 +44,8 @@
   .au-tsw iframe { max-width: 100%; }
   .au-btn { display: flex; width: 100%; min-height: 46px; margin-top: 14px; align-items: center; justify-content: center; border: 1px solid #d3cdc5; border-radius: 12px; background: #fff; font-size: 14px; font-weight: 600; color: #0d0d0e; cursor: pointer; }
   .au-btn:hover { background: #f4f1ee; }
+  .au-btn.au-google { gap: 10px; }
+  .au-btn.au-google svg { flex: none; }
   .au-btn.au-primary { border-color: #0369a1; background: #0369a1; color: #fff; }
   .au-btn.au-primary:hover { background: #075985; }
   .au-btn:disabled { opacity: .55; cursor: not-allowed; }
