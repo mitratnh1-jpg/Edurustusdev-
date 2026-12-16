@@ -12,7 +12,7 @@ export function useCart(): CartItem[] {
   return c;
 }
 
-export function Catalog({ plans, pick, ent, onSadira, sadiraLabel = 'Pilih SADIRA PRO' }: { plans: Plan[]; pick?: string; ent?: Ent; onSadira: () => void; sadiraLabel?: string }) {
+export function Catalog({ plans, pick, ent, onSadira, sadiraLabel = 'Pilih SADIRA PRO', sadiraPrice }: { plans: Plan[]; pick?: string; ent?: Ent; onSadira: () => void; sadiraLabel?: string; sadiraPrice?: number }) {
   const cart = useCart();
   const [msg, setMsg] = useState('');
   const card = (p: Plan) => {
@@ -43,8 +43,8 @@ export function Catalog({ plans, pick, ent, onSadira, sadiraLabel = 'Pilih SADIR
       </div>
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <article id="plan-sadira" className={`rt-card p-5 flex flex-col ${pick === 'sadira' ? 'ring-2 ring-amber-500' : ''}`}>
-          <SadiraInfo />
-          <button type="button" className="rt-btn rt-btn-primary w-full" style={{ marginTop: 16 }} onClick={onSadira}>{sadiraLabel}</button>
+          <SadiraInfo price={sadiraPrice} />
+          <div className="mt-auto pt-4"><button type="button" className="rt-btn rt-btn-primary w-full" onClick={onSadira}>{sadiraLabel}</button></div>
         </article>
       </div>
     </div>

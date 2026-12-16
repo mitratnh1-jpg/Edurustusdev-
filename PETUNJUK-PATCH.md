@@ -88,6 +88,7 @@
 - Footer semua jalur Free (lima studio dan SADIRA MANDIRI) memuat "Ingin lebih mudah dan praktis? Beli paket PRO!" dengan tombol **Akses PRO** (`web/public/edu-ruang.js`, gaya di `web/public/edu-head.css`).
 - Aturan sembunyi `edu-free` / `edu-pro` dipindah dari `<style>` sisipan (diblokir CSP) ke `edu-head.css`.
 - Tombol "Lihat paket PRO" di pemilih Worksheet/Quiz kini rata tengah; cache Worksheet Studio `worksheet-studio-v12`.
+- Kartu SADIRA di katalog `/akun/` kini berjudul SADIRA PRO dengan harga jelas (Rp50.000/sesi, dari `sadira_price`) tanpa menyebut paket Free.
 - Tanpa migrasi, tanpa beban server tambahan (semua di peramban).
 
 ## Langkah manual (berurutan)

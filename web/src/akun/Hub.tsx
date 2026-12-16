@@ -66,7 +66,7 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
       <section aria-labelledby="paket-judul" className="mt-6 space-y-3">
         <h2 id="paket-judul" className="text-lg font-semibold">1. Pilih paket</h2>
         {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
-        {!cat && !err ? <Skeleton /> : cat && <Catalog plans={cat.plans} pick={flow.pick} onSadira={toLogin} sadiraLabel="Masuk untuk SADIRA PRO" />}
+        {!cat && !err ? <Skeleton /> : cat && <Catalog plans={cat.plans} pick={flow.pick} onSadira={toLogin} sadiraLabel="Masuk untuk SADIRA PRO" sadiraPrice={cat.sadira_price} />}
       </section>
 
       <div className="mt-8">{cat && <CartView plans={cat.plans} me={null} onLogin={toLogin} />}</div>
