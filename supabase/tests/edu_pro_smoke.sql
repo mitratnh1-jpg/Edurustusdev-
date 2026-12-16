@@ -131,12 +131,12 @@ insert into hasil select 'SADIRA kode 1-499', pg_get_functiondef('public.teacher
 update edu.subscriptions set starts_at = now() - interval '400 days', ends_at = now() - interval '130 days' where grant_key = 'grant-key-000000001';
 set role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
-insert into hasil select 'katalog paket publik', jsonb_array_length(public.server_edu('admin@rutusdev.com', 'plans', '{}') -> 'plans') = 10 and (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'sadira_price')::int = 50000;
+insert into hasil select 'katalog paket publik', jsonb_array_length(public.server_edu('admin@rutusdev.com', 'plans', '{}') -> 'plans') = 10 and (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'sadira_price')::int = 20000;
 insert into hasil select 'ended_users C', public.server_edu('admin@rutusdev.com', 'ended_users', '{}') ? '00000000-0000-0000-0000-0000000000e3';
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', false);
 set role authenticated;
-insert into hasil select 'status SADIRA di edu_me', public.edu_me() -> 'sadira' = '{"status":"none","price":50000}'::jsonb;
+insert into hasil select 'status SADIRA di edu_me', public.edu_me() -> 'sadira' = '{"status":"none","price":20000}'::jsonb;
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e4","role":"authenticated"}', false);

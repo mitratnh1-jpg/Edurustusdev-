@@ -102,7 +102,7 @@ function Active() {
 }
 
 export default function Sadira({ me }: { me: Me }) {
-  const s = me.sadira || { status: 'none', price: 50000 };
+  const s = me.sadira || { status: 'none', price: 20000 };
   if (s.status === 'active') return <Active />;
   const text = s.status === 'pending' ? 'Pendaftaran SADIRA PRO Anda sedang diverifikasi Admin Pusat. Kuota bisa dibeli di sini setelah akun aktif.'
     : s.status === 'suspended' ? 'Akses SADIRA PRO untuk akun ini ditangguhkan Admin Pusat.'

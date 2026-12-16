@@ -88,9 +88,10 @@
 - Footer semua jalur Free (lima studio dan SADIRA MANDIRI) memuat "Ingin lebih mudah dan praktis? Beli paket PRO!" dengan tombol **Akses PRO** (`web/public/edu-ruang.js`, gaya di `web/public/edu-head.css`).
 - Aturan sembunyi `edu-free` / `edu-pro` dipindah dari `<style>` sisipan (diblokir CSP) ke `edu-head.css`.
 - Tombol "Lihat paket PRO" di pemilih Worksheet/Quiz kini rata tengah; cache Worksheet Studio `worksheet-studio-v12`.
-- Kartu SADIRA di katalog `/akun/` kini berjudul SADIRA PRO dengan harga jelas (Rp50.000/sesi, dari `sadira_price`) tanpa menyebut paket Free.
+- Kartu SADIRA di katalog `/akun/` kini berjudul SADIRA PRO dengan harga jelas (Rp20.000/sesi, dari `sadira_price`) tanpa menyebut paket Free.
 - Footer seragam di semua jalur Free: logo Rutusdev Edu, deskripsi versi Free mandiri, tombol biru ♥ Free to donate, `</> developed by @hndx07` berikon biru, lalu ajakan Akses PRO. Menggantikan footer lama tiap aplikasi (`web/public/edu-ruang.js`, `web/public/edu-head.css`).
-- Tanpa migrasi, tanpa beban server tambahan (semua di peramban).
+- Harga SADIRA PRO turun menjadi **Rp20.000 per sesi** lewat migrasi database cloud `supabase/migrations/20261223000000_sadira_harga.sql`. Tagihan yang sudah dibuat tetap memakai nominal lamanya.
+- Selain migrasi harga itu, tanpa migrasi lain dan tanpa beban server tambahan.
 
 ## Langkah manual (berurutan)
 
@@ -100,6 +101,7 @@
    3. `supabase/migrations/20261220000000_edu_keranjang.sql` (keranjang, lisensi per aplikasi, akses sementara);
    4. `supabase/migrations/20261221000000_edu_lisensi_admin.sql` (harga lisensi Rp20.000, audit, penangguhan, aksi admin baru, metrik kursi). Aman dijalankan ulang.
    5. `supabase/migrations/20261222000000_edu_laporan.sql` (laporan pendapatan/retensi/churn dan cek integritas). Aman dijalankan ulang.
+   6. `supabase/migrations/20261223000000_sadira_harga.sql` (harga SADIRA PRO Rp20.000 per sesi). Aman dijalankan ulang. Rollback: jalankan file yang sama dengan `select 50000`.
 2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0028). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote

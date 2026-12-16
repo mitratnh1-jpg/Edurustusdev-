@@ -75,7 +75,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 
 - Harga ada di tabel `edu.plans`. Ubah lewat `/admin` → Edu PRO → **Produk dan harga** (aksi `plan_update`: wajib alasan, memeriksa harga lama, mencatat sebelum/sesudah di `edu.price_log` dan `edu.audit`, menaikkan versi katalog `edu.meta`). Jangan ubah harga langsung dengan SQL kecuali darurat.
 - Periode 1, 6, dan 12 bulan (12 bulan dihitung 10 bulan). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
-- SADIRA PRO tetap terpisah: Rp50.000 per sesi antrean rapor.
+- SADIRA PRO tetap terpisah: Rp20.000 per sesi antrean rapor (`sadira.price_per_use()`, diubah dari Rp50.000 oleh migrasi `20261223000000_sadira_harga.sql`; tagihan yang sudah dibuat tetap memakai harga lamanya).
 - Tanpa paket, Hadir gratis untuk 2 kelas. Kelas ke-3 ditolak oleh trigger `hadir_class_limit`. Kelas yang sudah ada tidak pernah dihapus.
 
 ## Pembayaran (transfer Bank Mandiri)

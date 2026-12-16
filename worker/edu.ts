@@ -147,10 +147,10 @@ async function plans(env: Env, ctx: ExecutionContext): Promise<Response> {
   const key = new Request(PLANS_KEY), cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
   const hit = cache ? await cache.match(key) : null;
   if (hit) return hit;
-  if (!sadiraConfig(env)) return json({ plans: [], sadira_price: 50000 });
+  if (!sadiraConfig(env)) return json({ plans: [], sadira_price: 20000 });
   const r = await sadiraCall(env, SYSTEM, 'plans', {}, 'server_edu');
   if (!r.ok) return json({ error: 'upstream', detail: 'Daftar paket belum bisa dimuat. Coba lagi.' }, 503);
-  const out = json({ plans: Array.isArray(r.data.plans) ? r.data.plans : [], version: Number(r.data.version) || 1, sadira_price: Number(r.data.sadira_price) || 50000 });
+  const out = json({ plans: Array.isArray(r.data.plans) ? r.data.plans : [], version: Number(r.data.version) || 1, sadira_price: Number(r.data.sadira_price) || 20000 });
   out.headers.set('Cache-Control', 'public, max-age=300');
   if (cache) ctx.waitUntil(cache.put(key, out.clone()));
   return out;
