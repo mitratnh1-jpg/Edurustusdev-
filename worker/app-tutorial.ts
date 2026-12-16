@@ -16,7 +16,7 @@ ${faq.join('\n')}
 </div></dialog>`;
 
 const lessonTutorial = shell('Cara memakai Lesson Planner',
-  'Gratis, tanpa akun. Perangkat ajar tersimpan di peramban yang Anda pakai, tidak dikirim ke server kami.',
+  'Versi Free: tanpa akun. Perangkat ajar tersimpan di peramban yang Anda pakai, tidak dikirim ke server kami. Versi PRO menambah cadangan cloud dan ruang kerja terintegrasi di Akun Rutusdev Edu.',
   [
     step('1. ATP', ['Tekan <b>Isi manual</b>, lalu isi identitas sekolah dan guru. Logo boleh dilewati.', 'Butuh bantuan AI? Buka <b>Generator Prompt</b>, isi topik dan <b>alokasi waktu (JP)</b>, lalu salin ke Claude ai.', 'Unduh <b>template Excel</b>, isi CP, TP, dan RPP, lalu unggah kembali.', 'Periksa Alur Tujuan Pembelajaran dan daftar unit yang muncul.']),
     step('2. RPP', ['Pilih satu unit, lalu sunting isi RPP lewat <b>editor tabel</b>.', 'Tambahkan gambar atau thumbnail video untuk lampiran.', 'Ulangi untuk unit berikutnya.']),
@@ -34,7 +34,7 @@ const lessonTutorial = shell('Cara memakai Lesson Planner',
   ], '/tools/lesson-planner/', 'Buka Lesson Planner');
 
 const assessmentTutorial = shell('Cara memakai Assessment Studio',
-  'Gratis, tanpa akun. Mulai dari kosong, data tersimpan di peramban yang Anda pakai.',
+  'Versi Free: tanpa akun. Mulai dari kosong, data tersimpan di peramban yang Anda pakai. Versi PRO menambah cadangan cloud dan ruang kerja terintegrasi di Akun Rutusdev Edu.',
   [
     step('1. Pilih cara mengisi', ['Tercepat: tekan <b>Impor / Ekspor</b>, buka tab <b>Unduh</b>, ambil template Excel, Word, atau teks.', 'Isi template, lalu unggah di tab <b>Impor</b>. Identitas, Data Master, dan Data Soal terisi sekaligus.', 'Atau isi langsung lewat empat langkah di bawah.']),
     step('2. Identitas', ['Isi sekolah, jenjang, kelas, mata pelajaran, tahun ajaran, dan guru.', 'Unggah logo sekolah bila ada.', 'Pratinjau kop dokumen langsung terlihat.']),
@@ -52,7 +52,7 @@ const assessmentTutorial = shell('Cara memakai Assessment Studio',
   ], '/tools/assessment-studio/', 'Buka Assessment Studio');
 
 const mediaTutorial = shell('Cara memakai Learning Media Studio',
-  'Gratis, tanpa akun. Slide tersimpan otomatis di peramban yang Anda pakai, tidak dikirim ke server kami.',
+  'Versi Free: tanpa akun. Slide tersimpan otomatis di peramban yang Anda pakai, tidak dikirim ke server kami. Versi PRO menambah cadangan cloud dan ruang kerja terintegrasi di Akun Rutusdev Edu.',
   [
     step('1. Pilih cara mulai', ['Isi <b>judul atau topik</b>. Mata pelajaran dan kelas boleh dikosongkan.', '<b>Buat dengan prompt AI</b>: ceritakan kebutuhan kelas, salin prompt ke AI pilihan Anda, lalu tempel jawabannya.', '<b>Tulis dan edit langsung</b>: mulai dari slide kosong. <b>Lihat contoh dulu</b>: memuat contoh lengkap yang bisa diubah.']),
     step('2. Susun slide', ['Di tab <b>Susun Slide</b>, tempel jawaban AI. Aplikasi memeriksanya dan membuat bacaan, kosakata bersuara, listening, dialog, dan ilustrasi bergerak.', 'Tekan <b>Tambah slide</b> untuk slide baru. Tiap kartu slide tertutup; tekan <b>Edit</b> untuk membukanya, lalu ubah judul, isi, warna kartu, gambar, atau video. Panah memindah urutan.', 'Tekan <b>Edit teks lebar</b> untuk ruang kerja besar dengan pratinjau satu halaman di sebelahnya.', 'Kode dari AI tidak pernah dijalankan; aplikasi hanya mengambil teksnya.']),
@@ -71,7 +71,7 @@ const mediaTutorial = shell('Cara memakai Learning Media Studio',
   ], '/tools/learning-media-studio/', 'Buka Learning Media Studio');
 
 const worksheetTutorial = shell('Cara memakai Worksheet Studio',
-  'Gratis, tanpa akun. Lembar kerja tersimpan otomatis di peramban yang Anda pakai.',
+  'Versi Free: tanpa akun. Lembar kerja tersimpan otomatis di peramban yang Anda pakai. Versi PRO menambah cadangan cloud dan ruang kerja terintegrasi di Akun Rutusdev Edu.',
   [
     step('1. Mulai lembar', ['Pilih template (SD, SMP, SMA, atau job sheet SMK) atau mulai dari kosong.', 'Mau dibantu AI? Isi topik, salin prompt ke AI pilihan Anda, lalu tempel hasilnya.']),
     step('2. Susun blok', ['Tambahkan blok teks, gambar, audio, video, pilihan ganda, isian, memasangkan, mengurutkan, tabel, checklist, foto bukti, refleksi, dan penilaian diri.', 'Atur urutan blok. Pada job sheet SMK, langkah kerja terbuka bertahap.']),
@@ -90,28 +90,28 @@ const worksheetTutorial = shell('Cara memakai Worksheet Studio',
   ], '/tools/worksheet-studio/', 'Buka Worksheet Studio');
 
 const sadiraTutorial = shell('Cara memakai SADIRA',
-  'SADIRA punya dua jalur terpisah. PRO dikelola Rutusdev Edu di database cloud dengan biaya Rp50.000 per penggunaan; MANDIRI dipasang guru di Google Apps Script dan Google Sheets miliknya. Data dan pengaturan kedua jalur tidak saling terhubung. PRO memakai Akun Rutusdev Edu yang sama dengan paket PRO lain.',
+  'SADIRA punya dua paket terpisah. Paket PRO dikelola Rutusdev Edu di database cloud dengan kuota sesi yang dibeli di Akun; paket Free (MANDIRI) dipasang guru di Google Apps Script dan Google Sheets miliknya. Data dan pengaturan kedua jalur tidak saling terhubung. PRO memakai Akun Rutusdev Edu yang sama dengan paket PRO lain.',
   [
-    step('1. Pilih jalur', ['Buka <a href="/tools/sadira/">portal SADIRA</a> dan bandingkan PRO dengan MANDIRI.', 'Pilih <b>PRO</b> bila sekolah ingin layanan terkelola dengan verifikasi guru oleh Admin Pusat.', 'Pilih <b>MANDIRI</b> bila guru ingin memasang sendiri di akun Google tanpa akun Rutusdev Edu.']),
+    step('1. Pilih paket', ['Buka <a href="/tools/sadira/">portal SADIRA</a> dan bandingkan paket PRO dengan paket Free (MANDIRI).', 'Pilih <b>paket PRO</b> bila sekolah ingin layanan terkelola dengan verifikasi guru oleh Admin Pusat.', 'Pilih <b>paket Free (MANDIRI)</b> bila guru ingin memasang sendiri di akun Google tanpa akun Rutusdev Edu.']),
     step('2. PRO: masuk dan tunggu verifikasi', ['Tekan <b>Pilih PRO dan masuk</b> di portal. Masuk sekali di <a href="/akun/?pilih=sadira">Akun Rutusdev Edu</a> (Google atau email), lalu Anda diarahkan ke SADIRA PRO.', 'Lengkapi nama sekolah dan informasi verifikasi. Akun berstatus menunggu sampai Admin Pusat mencocokkan identitas dan menugaskan kelas.', 'Setelah aktif, buat sesi untuk kelas yang ditugaskan, tampilkan QR, lalu panggil antrean.']),
     step('3. PRO: beli kuota lewat transfer bank', ['Buka <a href="/akun/?pilih=sadira">Akun</a> → <b>Paket &amp; tagihan</b> → <b>SADIRA PRO</b>, pilih sekolah dan jumlah penggunaan, lalu tekan <b>Beli kuota</b>.', 'Transfer ke rekening bank admin Rutusdev Edu yang tertera di tagihan dengan <b>nominal persis</b> sesuai tagihan (sudah termasuk kode unik) dan tulis kode tagihan <b>SDR-…</b> di berita transfer.', 'Tekan <b>Saya sudah transfer</b>. Kuota bertambah setelah Admin Pusat mencocokkan mutasi; satu sesi antrean satu kelas memakai satu kuota.']),
-    step('4. MANDIRI: pasang di Google', ['Buat Google Spreadsheet, buka <b>Ekstensi → Apps Script</b>, lalu salin isi <b>Code.gs</b>, file HTML <b>Index</b>, dan file HTML <b>Qr</b> lewat tombol <b>Salin kode</b> pada <a href="/tools/sadira/#panduan">langkah instalasi di portal</a>.', 'Muat ulang Spreadsheet, jalankan menu <b>SADIRA → Inisialisasi</b>, <b>Atur PIN guru</b>, dan <b>Tambah kelas</b>.', 'Deploy sebagai Web app (<b>Execute as: Me</b>), buka URL <code>/exec</code>, masuk ke Panel guru, lalu buat sesi dan QR.']),
+    step('4. Free (MANDIRI): pasang di Google', ['Buat Google Spreadsheet, buka <b>Ekstensi → Apps Script</b>, lalu salin isi <b>Code.gs</b>, file HTML <b>Index</b>, dan file HTML <b>Qr</b> lewat tombol <b>Salin kode</b> pada <a href="/tools/sadira/#panduan">langkah instalasi di portal</a>.', 'Muat ulang Spreadsheet, jalankan menu <b>SADIRA → Inisialisasi</b>, <b>Atur PIN guru</b>, dan <b>Tambah kelas</b>.', 'Deploy sebagai Web app (<b>Execute as: Me</b>), buka URL <code>/exec</code>, masuk ke Panel guru, lalu buat sesi dan QR.']),
     step('5. Hari pengambilan rapor', ['Pasang QR sesi di lokasi. Orang tua memindai QR, mengisi label opsional, menyetujui pemberitahuan privasi, dan menerima nomor.', 'Guru menekan <b>Panggil berikutnya</b>, menandai dilayani/selesai/dilewati, lalu menutup sesi setelah selesai.', 'Orang tua membuka tiket dari tautan pribadinya dan menekan <b>Perbarui status</b> untuk melihat posisi terbaru.']),
   ],
   '<p class="tut-cta"><a class="btn btn-sky btn-lg" href="/tools/sadira/">Buka portal SADIRA</a><a class="btn btn-line btn-lg" href="/tools/sadira/panduan/">Panduan teknis MANDIRI</a></p>',
   [
-    ask('Apa beda PRO dan MANDIRI?', 'PRO dikelola terpusat oleh Rutusdev Edu di database cloud dengan verifikasi guru dan penugasan kelas. MANDIRI dipasang dan dikelola guru sendiri di Google Apps Script dan Google Sheets.'),
+    ask('Apa beda paket PRO dan paket Free?', 'Paket PRO dikelola terpusat oleh Rutusdev Edu di database cloud dengan verifikasi guru dan penugasan kelas. Paket Free (MANDIRI) dipasang dan dikelola guru sendiri di Google Apps Script dan Google Sheets.'),
     ask('Apakah data MANDIRI masuk ke server Rutusdev Edu?', 'Tidak. Data MANDIRI tersimpan di Google Sheets milik guru. Tidak ada sinkronisasi otomatis antara MANDIRI dan PRO.'),
     ask('Apakah orang tua perlu membuat akun?', 'Tidak. Orang tua cukup memindai QR sesi dan menyimpan tautan tiket pribadinya.'),
     ask('Data apa yang diminta dari orang tua?', 'Hanya label opsional seperti inisial dan persetujuan pemberitahuan privasi. Nama lengkap tidak diperlukan dan tidak ditampilkan kepada publik.'),
     ask('Bagaimana mencegah nomor ganda?', 'PRO menerbitkan nomor di dalam satu transaksi PostgreSQL dengan penguncian baris dan constraint unik. MANDIRI memakai LockService Apps Script.'),
     ask('Berapa lama QR berlaku?', 'Sesuai masa berlaku sesi yang dipilih guru (1–24 jam). QR tidak berlaku lagi setelah sesi ditutup atau kedaluwarsa.'),
-    ask('Berapa biaya SADIRA PRO?', 'Rp50.000 per penggunaan. Satu penggunaan adalah satu sesi antrean pengambilan rapor untuk satu kelas. Kuota dipotong saat sesi dibuat; MANDIRI tetap gratis dari Rutusdev Edu, tetapi kuota Google berlaku.'),
+    ask('Bagaimana kuota SADIRA PRO bekerja?', 'Kuota dibeli di halaman <a href="/akun/">Akun</a>. Satu kuota dipakai untuk satu sesi antrean pengambilan rapor satu kelas dan dipotong saat sesi dibuat. Paket Free (MANDIRI) tidak memakai kuota Rutusdev Edu, tetapi kuota Google berlaku.'),
     ask('Bagaimana jika saya menekan tombol dua kali atau koneksi putus?', 'Setiap tagihan dan pembuatan sesi membawa kunci idempoten. Permintaan yang terkirim ulang mengembalikan hasil yang sama, sehingga tidak ada tagihan ganda atau kuota terpotong dua kali.'),
   ], '/tools/sadira/', 'Buka SADIRA');
 
 const hadirTutorial = shell('Cara memakai Hadir',
-  'Gratis untuk 2 kelas. Kelas tanpa batas tersedia di paket ketengan Hadir, PRO Guru Complete, dan PRO Sekolah. Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
+  'Versi Free: maksimal 2 kelas. Versi PRO (kelas tanpa batas, di ruang kerja akun) tersedia di paket ketengan Hadir, PRO Guru Complete, dan PRO Sekolah. Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
   [
     step('1. Masuk', ['Tekan <b>Masuk dengan Akun Rutusdev Edu</b>. Masuk sekali dengan Google atau email, lalu Anda kembali ke Hadir.', 'Ingin mencoba dulu? Tekan <b>Data Contoh</b>. Data contoh hanya ada di peramban ini.']),
     step('2. Kelas dan murid', ['Buat kelas lewat menu kelas.', 'Tambahkan murid satu per satu atau impor dari Excel.']),
@@ -124,7 +124,7 @@ const hadirTutorial = shell('Cara memakai Hadir',
     ask('Siapa yang bisa melihat data kelas saya?', 'Hanya Anda. Data tiap guru dipisah di database cloud. Wali murid hanya melihat data anaknya lewat tautan yang Anda buat.'),
     ask('Apakah skor risiko menentukan nasib murid?', 'Tidak. Skor risiko hanya indikator pendukung dari presensi dan nilai, dan tetap perlu dipadukan dengan penilaian guru.'),
     ask('Tautan wali murid lupa disalin?', 'Buat tautan baru. Tautan lama akan tertutup otomatis.'),
-    ask('Berapa kelas yang bisa dibuat gratis?', 'Dua kelas. Untuk kelas tanpa batas, pilih paket ketengan Hadir (Rp50.000/bulan), PRO Guru Complete (Rp69.000/bulan), atau PRO Sekolah di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
+    ask('Berapa kelas di versi Free?', 'Dua kelas. Untuk kelas tanpa batas, pilih paket ketengan Hadir (Rp50.000/bulan), PRO Guru Complete (Rp69.000/bulan), atau PRO Sekolah di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
   ], '/tools/hadir/', 'Buka Hadir');
 
 const TUTORIALS: Record<string, string> = { 'sadira': sadiraTutorial, 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial, 'hadir': hadirTutorial };

@@ -23,7 +23,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onDemoLogin }) => {
             </div>
           </div>
           <p className="text-sm text-neutral-700 leading-relaxed">
-            Presensi, nilai, jurnal mengajar, dan tautan pantau wali murid. Gratis untuk 2 kelas; kelas tanpa batas dengan PRO Guru Complete atau PRO Sekolah.
+            Presensi, nilai, jurnal mengajar, dan tautan pantau wali murid. Versi Free: maksimal 2 kelas. Versi PRO (paket Hadir, PRO Guru Complete, atau PRO Sekolah): kelas tanpa batas di ruang kerja akun.
           </p>
           <p className="mt-2 text-sm text-neutral-700 leading-relaxed">
             Masuk cukup sekali di Akun Rutusdev Edu. Akun yang sama dipakai untuk paket PRO, cadangan cloud studio, dan SADIRA PRO.

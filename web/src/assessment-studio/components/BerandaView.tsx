@@ -91,7 +91,8 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </p>
           <p className="text-sm text-slate-300 mt-2">
             <strong className="text-white">Cara termudah:</strong> tekan <em>Impor / Ekspor</em>, unduh template, isi, lalu unggah. Atau ikuti 4 langkah di bawah.
-            Tanpa akun; data tersimpan di browser ini.
+            <span className="edu-free">Versi Free: tanpa akun; data tersimpan di browser ini.</span>
+            <span className="edu-pro">Versi PRO: cadangan cloud lewat tombol Cloud.</span>
           </p>
         </div>
       </section>

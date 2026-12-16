@@ -21,7 +21,7 @@ export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => vo
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{a.name}</h3>
                   <span className={`text-xs border rounded px-2 py-0.5 shrink-0 ${ok ? (st.provisional ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200') : 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
-                    {ok ? (a.slug === 'sadira' ? 'Kuota per sesi' : st.provisional ? 'Sementara' : 'Aktif') : 'Terkunci'}
+                    {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-neutral-700">{a.desc}</p>
@@ -56,6 +56,7 @@ export function Frame({ app, back }: { app: AppDef; back: () => void }) {
         <button type="button" className="rt-btn rt-btn-sm" onClick={back}>← Ruang kerja</button>
         <img src="/logo-mark.svg" alt="" width={24} height={24} className="w-6 h-6 hidden sm:block" />
         <h1 className="font-semibold truncate text-base">{app.name}</h1>
+        <span className="rt-pill shrink-0">PRO</span>
       </div>
       {!ready && <div className="absolute inset-x-0 top-[60px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
       <iframe key={app.slug} src={app.path} title={app.name} className="ruang-frame w-full border-0" allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => setReady(true)} />

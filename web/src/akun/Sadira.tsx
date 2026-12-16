@@ -8,14 +8,14 @@ type Bill = { unit_price: number; schools: { school_id: string; name: string; ba
 
 const PANEL = '/tools/sadira/pro/';
 
-function Wrap({ children, price, link = true }: { children: React.ReactNode; price: number; link?: boolean }) {
+function Wrap({ children, link = true }: { children: React.ReactNode; link?: boolean }) {
   return (
     <section id="sadira" className="rt-card p-5 scroll-mt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">SADIRA PRO · antrean rapor</h2>
         {link && <a href={PANEL} className="rt-btn rt-btn-sm">Buka panel SADIRA PRO</a>}
       </div>
-      <p className="mt-1 text-sm text-neutral-700">{rp(price)} per penggunaan. Satu penggunaan adalah satu sesi antrean pengambilan rapor untuk satu kelas. Kuota milik sekolah dan berkurang saat sesi dibuat.</p>
+      <p className="mt-1 text-sm text-neutral-700">Paket PRO terkelola. Satu kuota dipakai untuk satu sesi antrean pengambilan rapor satu kelas. Kuota milik sekolah dan berkurang saat sesi dibuat.</p>
       {children}
     </section>
   );
@@ -47,13 +47,13 @@ function Buy({ bill, done }: { bill: Bill; done: () => Promise<void> }) {
         <input id="sd-q" type="number" min={1} max={20} inputMode="numeric" className="rt-input mt-1" value={qty} onChange={e => setQty(Math.floor(Number(e.target.value)))} />
       </div>
       <button className="rt-btn rt-btn-primary" disabled={busy}>{busy ? 'Membuat tagihan…' : 'Beli kuota'}</button>
-      <p className="sm:col-span-3 text-xs text-neutral-600" aria-live="polite">{okQty ? `Total ${rp(qty * bill.unit_price)} ditambah kode unik Rp1–Rp499 agar transfer mudah dicocokkan.` : 'Isi jumlah 1–20.'}</p>
+      <p className="sm:col-span-3 text-xs text-neutral-600" aria-live="polite">{okQty ? `Total ${rp(qty * bill.unit_price)} ditambah kode unik agar transfer mudah dicocokkan.` : 'Isi jumlah 1–20.'}</p>
       {msg && <p role="alert" className="sm:col-span-3 text-sm text-red-800">{msg}</p>}
     </form>
   );
 }
 
-function Active({ price }: { price: number }) {
+function Active() {
   const [bill, setBill] = useState<Bill | null>(null);
   const [err, setErr] = useState('');
   const load = useCallback(async () => {
@@ -61,12 +61,12 @@ function Active({ price }: { price: number }) {
     try { setBill(await rpc<Bill>('teacher_billing')); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   }, []);
   useEffect(() => { load(); }, [load]);
-  if (err) return <Wrap price={price}><p role="alert" className="mt-3 text-sm text-red-800">{err} <button type="button" className="underline" onClick={load}>Coba lagi</button></p></Wrap>;
-  if (!bill) return <Wrap price={price}><div className="mt-3"><Skeleton /></div></Wrap>;
+  if (err) return <Wrap><p role="alert" className="mt-3 text-sm text-red-800">{err} <button type="button" className="underline" onClick={load}>Coba lagi</button></p></Wrap>;
+  if (!bill) return <Wrap><div className="mt-3"><Skeleton /></div></Wrap>;
   const open = bill.orders.filter(o => o.status === 'pending' || o.status === 'submitted');
   const past = bill.orders.filter(o => o.status !== 'pending' && o.status !== 'submitted');
   return (
-    <Wrap price={bill.unit_price || price}>
+    <Wrap>
       {bill.schools.length === 0
         ? <p className="mt-3 text-sm text-neutral-700">Belum ada kelas yang ditugaskan kepada Anda. Hubungi Admin Pusat SADIRA.</p>
         : <>
@@ -103,13 +103,13 @@ function Active({ price }: { price: number }) {
 
 export default function Sadira({ me }: { me: Me }) {
   const s = me.sadira || { status: 'none', price: 50000 };
-  if (s.status === 'active') return <Active price={s.price} />;
+  if (s.status === 'active') return <Active />;
   const text = s.status === 'pending' ? 'Pendaftaran SADIRA PRO Anda sedang diverifikasi Admin Pusat. Kuota bisa dibeli di sini setelah akun aktif.'
     : s.status === 'suspended' ? 'Akses SADIRA PRO untuk akun ini ditangguhkan Admin Pusat.'
     : s.status === 'admin' ? 'Anda masuk sebagai Admin Pusat SADIRA. Kelola sekolah, guru, dan verifikasi di panel SADIRA PRO.'
     : 'Daftarkan diri sebagai guru SADIRA PRO dengan akun ini. Setelah diverifikasi dan ditugaskan ke kelas, kuota dibeli di halaman ini.';
   return (
-    <Wrap price={s.price} link={s.status !== 'none'}>
+    <Wrap link={s.status !== 'none'}>
       <p className="mt-3 text-sm text-neutral-800">{text}</p>
       {s.status === 'none' && <a href={PANEL} className="rt-btn rt-btn-primary mt-3">Daftar SADIRA PRO</a>}
     </Wrap>

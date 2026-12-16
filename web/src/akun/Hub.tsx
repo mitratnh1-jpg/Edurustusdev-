@@ -11,15 +11,15 @@ export const FREE = [
   ['Worksheet Studio', '/tools/worksheet-studio/', 'Lembar kerja interaktif'],
   ['Assessment Studio', '/tools/assessment-studio/', 'Kisi-kisi dan kartu soal'],
   ['Learning Media Studio', '/tools/learning-media-studio/', 'Media pembelajaran'],
-  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, gratis 2 kelas'],
+  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, maksimal 2 kelas'],
   ['SADIRA MANDIRI', '/tools/sadira/#mandiri', 'Antrean rapor di Google Apps Script sendiri'],
 ];
 
-export function FreeList({ title = 'Versi gratis tanpa paket' }: { title?: string }) {
+export function FreeList({ title = 'Paket Free: aplikasi mandiri' }: { title?: string }) {
   return (
-    <section aria-labelledby="gratis-judul" className="rt-card p-5">
-      <h2 id="gratis-judul" className="text-lg font-semibold">{title}</h2>
-      <p className="mt-1 text-sm text-neutral-700">Aplikasi gratis berdiri sendiri dengan fitur terbatas. Data tersimpan di perangkat Anda. Ruang kerja terintegrasi di akun hanya untuk paket berbayar.</p>
+    <section aria-labelledby="free-judul" className="rt-card p-5">
+      <h2 id="free-judul" className="text-lg font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-neutral-700">Versi Free berdiri sendiri dengan fitur terbatas dan data tersimpan di perangkat Anda. Ruang kerja terintegrasi di akun hanya untuk paket PRO.</p>
       <ul className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {FREE.map(([n, h, d]) => <li key={h}><a href={h} className="block rt-card-sand p-3 hover:ring-2 hover:ring-[#0369A1]"><span className="font-semibold">{n}</span><span className="block text-xs text-neutral-700 mt-0.5">{d}</span></a></li>)}
       </ul>
@@ -61,7 +61,7 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
       <section aria-labelledby="paket-judul" className="mt-6 space-y-3">
         <h2 id="paket-judul" className="text-lg font-semibold">1. Pilih paket</h2>
         {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
-        {!cat && !err ? <Skeleton /> : cat && <Catalog plans={cat.plans} sadiraPrice={cat.sadira_price} pick={flow.pick} onSadira={toLogin} sadiraLabel="Masuk untuk beli kuota" />}
+        {!cat && !err ? <Skeleton /> : cat && <Catalog plans={cat.plans} pick={flow.pick} onSadira={toLogin} sadiraLabel="Masuk untuk SADIRA PRO" />}
       </section>
 
       <div className="mt-8">{cat && <CartView plans={cat.plans} me={null} onLogin={toLogin} />}</div>

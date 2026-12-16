@@ -12,7 +12,7 @@ export function useCart(): CartItem[] {
   return c;
 }
 
-export function Catalog({ plans, sadiraPrice, pick, ent, onSadira, sadiraLabel = 'Lihat SADIRA PRO' }: { plans: Plan[]; sadiraPrice: number; pick?: string; ent?: Ent; onSadira: () => void; sadiraLabel?: string }) {
+export function Catalog({ plans, pick, ent, onSadira, sadiraLabel = 'Pilih SADIRA PRO' }: { plans: Plan[]; pick?: string; ent?: Ent; onSadira: () => void; sadiraLabel?: string }) {
   const cart = useCart();
   const [msg, setMsg] = useState('');
   const card = (p: Plan) => {
@@ -32,18 +32,18 @@ export function Catalog({ plans, sadiraPrice, pick, ent, onSadira, sadiraLabel =
     <div className="space-y-6">
       {msg && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <a href="#keranjang" className="underline font-semibold">Lihat keranjang</a></p>}
       <div>
-        <h3 className="text-base font-semibold">Paket lengkap</h3>
+        <h3 className="text-base font-semibold">Paket PRO lengkap</h3>
         <p className="text-sm text-neutral-700 mb-3">Beberapa aplikasi sekaligus dalam satu ruang kerja.</p>
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{bundles.map(card)}</div>
       </div>
       <div>
-        <h3 className="text-base font-semibold">Paket ketengan per aplikasi</h3>
+        <h3 className="text-base font-semibold">Paket PRO ketengan per aplikasi</h3>
         <p className="text-sm text-neutral-700 mb-3">Bayar hanya aplikasi yang dipakai. Aplikasi lain tetap terkunci di ruang kerja sampai dibeli.</p>
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{apps.map(card)}</div>
       </div>
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <article id="plan-sadira" className={`rt-card p-5 flex flex-col ${pick === 'sadira' ? 'ring-2 ring-amber-500' : ''}`}>
-          <SadiraInfo price={sadiraPrice} />
+          <SadiraInfo />
           <button type="button" className="rt-btn rt-btn-primary w-full" style={{ marginTop: 16 }} onClick={onSadira}>{sadiraLabel}</button>
         </article>
       </div>

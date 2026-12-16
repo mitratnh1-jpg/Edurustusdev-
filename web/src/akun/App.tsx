@@ -124,12 +124,12 @@ export default function App() {
       </header>
 
       <section className="rt-hero mt-4">
-        <span className="rt-pill rt-pill-dark">{e ? (pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : 'Gratis') : 'Memuat'}</span>
-        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{e?.plan_name || 'Rutusdev Edu Gratis'}</h1>
-        <p>{pro ? `Aplikasi berbayar Anda terbuka di ruang kerja akun. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : 'Akun gratis memakai aplikasi versi mandiri dengan fitur terbatas. Beli paket lengkap atau ketengan untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
+        <span className="rt-pill rt-pill-dark">{e ? (pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : 'Free') : 'Memuat'}</span>
+        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{e?.plan_name || 'Akun Free'}</h1>
+        <p>{pro ? `Aplikasi berbayar Anda terbuka di ruang kerja akun. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Beli paket PRO lengkap atau ketengan untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
       </section>
 
-      {back && !pro && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di ruang kerja akun setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Kembali ke {SERVICES[back]} gratis</a></p>}
+      {back && !pro && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di ruang kerja akun setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
       {recovery && <div className="mt-4"><NewPassword done={() => setRecovery(false)} /></div>}
       {err && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{err} <button type="button" className="underline" onClick={() => reload()}>Coba lagi</button></p>}
 
@@ -148,7 +148,7 @@ export default function App() {
             {tab === 'berkas' && <Berkas ent={me.entitlement} cloud={cloud} reload={reload} />}
           </Suspense>
         )}
-        {me && !pro && tab !== 'keranjang' && <div className="mt-6"><FreeList title="Aplikasi gratis (mandiri)" /></div>}
+        {me && !pro && tab !== 'keranjang' && <div className="mt-6"><FreeList /></div>}
       </main>
       <Footer />
     </div>

@@ -32,7 +32,7 @@ export default function Paket({ me, cloud, reload, pick, onPaid }: { me: Me; clo
       <section className="rt-card p-5">
         <h2 className="text-lg font-semibold">Pemakaian</h2>
         {e.status === 'none'
-          ? <p className="mt-2 text-sm text-neutral-700">Belum ada paket PRO. Studio tetap bisa dipakai gratis; data tersimpan di perangkat Anda.</p>
+          ? <p className="mt-2 text-sm text-neutral-700">Belum ada paket PRO. Aplikasi versi Free tetap bisa dipakai; data tersimpan di perangkat Anda.</p>
           : <div className="mt-3 grid sm:grid-cols-3 gap-4">
               <Bar label="Cadangan cloud" used={u?.docs || 0} max={e.docs_limit} />
               <Bar label="Penyimpanan" used={(u?.doc_bytes || 0) + (u?.file_bytes || 0)} max={e.storage_mb * 1048576} fmt={ukuran} />
@@ -63,7 +63,7 @@ export default function Paket({ me, cloud, reload, pick, onPaid }: { me: Me; clo
       <section aria-labelledby="pilih" className="space-y-3">
         <h2 id="pilih" className="text-lg font-semibold">{e.status === 'none' ? 'Pilih paket' : 'Tambah, perpanjang, atau ganti paket'}</h2>
         <p className="text-sm text-neutral-700">Masukkan paket ke keranjang, pilih periode 1, 6, atau 12 bulan (12 bulan dihitung 10 bulan), lalu checkout dan bayar sekali lewat transfer bank. Perpanjangan menambah masa aktif dari tanggal berakhir paket yang sama.</p>
-        <Catalog plans={me.plans} sadiraPrice={me.sadira?.price || 50000} pick={pick} ent={e} sadiraLabel="Ke bagian SADIRA PRO" onSadira={() => document.getElementById('sadira')?.scrollIntoView({ behavior: 'smooth' })} />
+        <Catalog plans={me.plans} pick={pick} ent={e} sadiraLabel="Ke bagian SADIRA PRO" onSadira={() => document.getElementById('sadira')?.scrollIntoView({ behavior: 'smooth' })} />
       </section>
 
       <Sadira me={me} />

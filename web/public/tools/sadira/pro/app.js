@@ -417,9 +417,6 @@
     }).catch(function (e) { flash(panel, e.message, 'error'); setStatus(''); });
   }
 
-  function rupiah(n) {
-    return 'Rp' + Number(n || 0).toLocaleString('id-ID');
-  }
 
   function newKey() {
     var a = new Uint8Array(16);
@@ -446,7 +443,7 @@
       b.schools.length ? h('div', { class: 'facts' + (b.schools.length === 1 ? ' one' : b.schools.length === 2 ? ' two' : '') }, b.schools.map(function (s) {
         return h('div', {}, [h('b', { text: String(s.balance) }), h('span', { text: 'Sisa kuota · ' + s.name })]);
       })) : null,
-      h('p', { class: 'help', text: rupiah(b.unit_price || 50000) + ' per penggunaan. Pembelian kuota, instruksi transfer, dan riwayat tagihan ada di halaman Akun Rutusdev Edu bersama paket PRO lainnya.' + (open ? ' Ada ' + open + ' tagihan berjalan.' : '') })
+      h('p', { class: 'help', text: 'Satu kuota dipakai untuk satu sesi antrean satu kelas. Pembelian kuota, instruksi transfer, dan riwayat tagihan ada di halaman Akun Rutusdev Edu bersama paket PRO lainnya.' + (open ? ' Ada ' + open + ' tagihan berjalan.' : '') })
     ]);
   }
 

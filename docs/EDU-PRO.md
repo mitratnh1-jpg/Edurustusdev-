@@ -25,6 +25,13 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
   - di tingkat atas: bila petunjuk `localStorage edu.ruang` (ditulis `/akun/` hanya untuk akun berbayar, berlaku 30 hari) memuat aplikasi ini dan sesi ada, membuka `/akun/#app/<slug>`. Guru berbayar tidak dikembalikan ke halaman gratis. Tambahkan `?mandiri` untuk tetap membuka versi mandiri.
 - Header: aplikasi hanya boleh dibingkai oleh domain sendiri (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); `/akun/` sendiri tidak boleh dibingkai (`frame-ancestors 'none'`).
 
+## Pembedaan paket PRO dan paket Free
+
+- Istilah tetap di semua tools: **Paket PRO** (terintegrasi di Akun Rutusdev Edu) dan **Paket Free** (aplikasi mandiri). Kata "gratis" tidak dipakai di halaman PRO.
+- Versi Free di tingkat atas menampilkan bilah `FREE` dari `edu-ruang.js` (tidak tampil di tautan murid yang memakai hash/query, dan tidak dicetak).
+- Di ruang kerja akun, teks berkelas `edu-free` dan tombol donasi (`data-donasi`, tautan `/donasi/`) disembunyikan; teks berkelas `edu-pro` hanya tampil di sana. Bilah atas ruang kerja memberi label `PRO`.
+- SADIRA tidak menampilkan harga di deskripsi: portal, tutorial, katalog (migrasi D1 0026), dan halaman Akun hanya menawarkan paket PRO dan paket Free. Nominal baru terlihat di tagihan kuota.
+
 ## Paket ketengan, keranjang, dan checkout
 
 - Paket ketengan Rp50.000/bulan per aplikasi: `lesson`, `quiz`, `worksheet`, `assess`, `media`, `hadir` (`edu.plans.kind = 'app'`). Harga bisa diubah di `edu.plans`. Catatan: PRO Studio (Rp39.000) lebih murah dari satu ketengan studio; sesuaikan bila perlu.

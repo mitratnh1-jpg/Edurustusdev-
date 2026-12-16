@@ -3,7 +3,7 @@ const step = (title: string, items: string[]) => `<li><h3>${title}</h3><ul>${ite
 const ask = (q: string, a: string) => `<details><summary>${q}</summary><p>${a}</p></details>`;
 export const quizTutorial = `<link rel="stylesheet" href="/tutorial.css"><dialog class="tut" id="tut" aria-labelledby="tut-title">
 <div class="tut-head"><h2 id="tut-title">Cara memakai Quiz Studio</h2><button type="button" data-close>Tutup</button></div><div class="tut-body">
-<p>Gratis, tanpa akun. Kuis tersimpan di peramban yang Anda pakai untuk membuatnya.</p>
+<p>Versi Free: tanpa akun. Kuis tersimpan di peramban yang Anda pakai untuk membuatnya.</p>
 <ol class="tut-grid">
 ${step('1. Buat soal', ['Isi judul, mata pelajaran, dan kelas.', 'Ketik soal di <b>Buat Manual</b>, atau masukkan berkas lewat <b>Import File</b> atau <b>Markdown</b>.', 'Tandai jawaban benar pada setiap soal.'])}
 ${step('2. Tambah gambar (boleh dilewati)', ['Tekan <b>Tambah gambar</b> pada soal atau pilihan jawaban.', 'Unggah dari perangkat, atau tempel tautan Google Drive (akses: siapa saja yang memiliki link).', 'Gambar dari tautan memerlukan internet saat murid mengerjakan.'])}
