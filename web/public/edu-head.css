@@ -27,3 +27,23 @@
 @media (max-width:420px){.eh-hide-xs{display:none!important}.eh-top{padding:8px 8px 0}.eh-nav{gap:8px;padding:7px 8px}.eh-logo{height:22px}.eh-app{padding-left:8px}.eh-app small{display:none}.eh-btn{padding:7px 9px}.eh-acts{gap:6px}}
 @media (max-width:380px){.eh-logo{display:none}.eh-mark{display:block}}
 @media print{.eh-top{display:none!important}}
+.edu-ruang .edu-free,.edu-ruang a[href^="/donasi"],.edu-ruang a[href*="/donasi/"],.edu-ruang [data-donasi]{display:none!important}html:not(.edu-ruang) .edu-pro{display:none!important}
+.edu-ft-old{display:none!important}
+.edu-ft{display:block;box-sizing:border-box;width:100%;margin-top:2.5rem;background:#080B14;color:#cbd5e1;border-radius:28px 28px 0 0;font:400 14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center}
+.edu-ft *{box-sizing:border-box}
+.edu-ft-in{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:44rem;margin:0 auto;padding:2rem 1rem 1.4rem}
+.edu-ft-logo{display:block;height:32px;width:auto;max-width:100%}
+.edu-ft-txt{margin:0;max-width:36rem;font-size:13px;color:#cbd5e1;overflow-wrap:anywhere}
+.edu-ft-txt a{color:#e2e8f0;text-decoration:underline;text-underline-offset:3px}
+.edu-ft-txt a:hover{color:#fff}
+.edu-ft .edu-ft-don{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;background:#0369A1;color:#fff;font:600 12px/1 ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;text-decoration:none}
+.edu-ft .edu-ft-don:hover{background:#075985}
+.edu-ft .edu-ft-dev{display:inline-flex;align-items:center;gap:6px;min-height:40px;color:#fff;font:500 14px/1 ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;text-decoration:none}
+.edu-ft .edu-ft-dev svg{color:#38BDF8;flex:none}
+.edu-ft .edu-ft-dev:hover{color:#38BDF8}
+.edu-ft a:focus-visible{outline:3px solid #FFC400;outline-offset:2px}
+.edu-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem .9rem;margin:0;padding:1rem 1rem 1.2rem;border-top:1px solid rgba(255,255,255,.14);font:600 14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;text-align:center}
+.edu-cta span{min-width:0;overflow-wrap:anywhere}
+.edu-ft .edu-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 18px;border-radius:999px;background:#fff;color:#0A1F5C;font:700 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;white-space:nowrap}
+.edu-ft .edu-cta a:hover{background:#FFD84D}
+@media print{.edu-ft{display:none!important}}

@@ -81,6 +81,17 @@
 
 - Jenis implementasi **Pro Cloud** di Worksheet Studio: buat pengumpul langsung dari ruang kerja PRO, hasil murid masuk ke Akun → Pengumpul hasil, konfirmasi terkirim tampil di lembar murid. Versi Free menautkan kartu ini ke paket PRO. Tidak ada migrasi baru.
 
+## Tambahan: tombol kartu, Turnstile, dan ajakan PRO di footer
+
+- Chip status di kartu aplikasi (Tersedia / Segera hadir) kini putih di semua warna kartu, seperti kartu SADIRA (`web/public/edu.css`).
+- Turnstile di halaman masuk tidak lagi terpotong di layar 320 px: memakai ukuran ringkas bila wadah < 300 px (`web/src/akun/Turnstile.tsx`, `index.css`).
+- Footer semua jalur Free (lima studio dan SADIRA MANDIRI) memuat "Ingin lebih mudah dan praktis? Beli paket PRO!" dengan tombol **Akses PRO** (`web/public/edu-ruang.js`, gaya di `web/public/edu-head.css`).
+- Aturan sembunyi `edu-free` / `edu-pro` dipindah dari `<style>` sisipan (diblokir CSP) ke `edu-head.css`.
+- Tombol "Lihat paket PRO" di pemilih Worksheet/Quiz kini rata tengah; cache Worksheet Studio `worksheet-studio-v12`.
+- Kartu SADIRA di katalog `/akun/` kini berjudul SADIRA PRO dengan harga jelas (Rp50.000/sesi, dari `sadira_price`) tanpa menyebut paket Free.
+- Footer seragam di semua jalur Free: logo Rutusdev Edu, deskripsi versi Free mandiri, tombol biru ♥ Free to donate, `</> developed by @hndx07` berikon biru, lalu ajakan Akses PRO. Menggantikan footer lama tiap aplikasi (`web/public/edu-ruang.js`, `web/public/edu-head.css`).
+- Tanpa migrasi, tanpa beban server tambahan (semua di peramban).
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
