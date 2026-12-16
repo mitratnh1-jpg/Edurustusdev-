@@ -9,8 +9,8 @@ box.append(el('button',{type:'button',class:'al-btn',onclick:function(){a.push('
 paint();return box}
 var M=[['basic','1. Basic','Langsung pakai, tanpa akun dan setup. Murid mengirim hasil lewat WhatsApp, email, atau file. Bisa dikerjakan offline.'],
 ['connected','2. Connected','Hasil masuk otomatis ke Google Spreadsheet Anda lewat Apps Script (Code.gs). Perlu internet saat mengirim.'],
-['pro','3. Pro Cloud (segera hadir)','Akun guru, penyimpanan cloud, dan dasbor.']];
-function chooser(pick){return el('div',{class:'al-pick'},el('h2',{},'Pilih jenis implementasi'),...M.map(function(m){return el('div',{class:'al-card'},el('h3',{},m[1]),el('p',{},m[2]),el('button',{type:'button',class:'al-btn al-pri',disabled:m[0]==='pro',onclick:function(){pick(m[0])}},m[0]==='pro'?'Segera hadir':'Pilih '+m[1].slice(3)))}))}
+['pro','3. Pro Cloud','Hasil murid masuk ke Akun Rutusdev Edu tanpa Apps Script. Buat pengumpul dari ruang kerja PRO, rekap diunduh sebagai CSV. Butuh versi PRO.']];
+function chooser(pick,next){var pro=!!window.EDU_RUANG;return el('div',{class:'al-pick'},el('h2',{},'Pilih jenis implementasi'),...M.map(function(m){var lock=m[0]==='pro'&&!pro;return el('div',{class:'al-card'},el('h3',{},m[1]),el('p',{},m[2]),lock?el('a',{class:'al-btn al-pri',href:'/akun/?next='+encodeURIComponent(next||location.pathname)},'Lihat paket PRO'):el('button',{type:'button',class:'al-btn al-pri',onclick:function(){pick(m[0])}},'Pilih '+m[1].slice(3)),lock?el('p',{class:'al-note'},'Versi Free: pilih Basic atau Connected. Pro Cloud terbuka di ruang kerja PRO.'):null)}))}
 function copy(text,btn){navigator.clipboard.writeText(text).then(function(){btn.textContent='Tersalin'},function(){btn.textContent='Gagal. Salin manual.'})}
 function gs(url){var b=el('button',{type:'button',class:'al-btn al-pri',onclick:function(){fetch(url).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){copy(t,b)}).catch(function(){b.textContent='Gagal memuat Code.gs'})}},'Salin kode Code.gs');
 return el('div',{class:'al-card'},el('p',{},'Buat Spreadsheet > Ekstensi > Apps Script > tempel kode > Terapkan sebagai Aplikasi web (akses: Siapa saja) > salin URL /exec.'),b)}

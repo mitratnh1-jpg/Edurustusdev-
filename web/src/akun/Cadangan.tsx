@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, apiJson, APP_NAMES, jam, ukuran, type Ent } from './lib';
+import { api, apiJson, APP_NAMES, exportData, jam, tgl, ukuran, type Ent } from './lib';
 import { Skeleton } from './Skel';
 
 type Doc = { app: string; slot: string; title: string; bytes: number; version: number; updated_at: string };
@@ -15,12 +15,12 @@ export default function Cadangan({ ent }: { ent: Ent }) {
       <section className="rt-card-sand p-4 text-sm leading-relaxed">
         <h2 className="text-base font-semibold">Cara memakai cadangan cloud</h2>
         <ol className="mt-2 list-decimal pl-5 space-y-1">
-          <li>Buka studio, lalu tekan tombol <b>Cloud</b> di pojok kiri bawah.</li>
+          <li>Buka studio dari ruang kerja akun, lalu tekan tombol <b>Cloud</b> di bilah atas.</li>
           <li>Tekan <b>Simpan ke cloud</b>. Data studio di perangkat ini dipadatkan lalu disimpan ke akun Anda.</li>
           <li>Di perangkat lain, masuk dengan akun yang sama, buka studio yang sama, lalu tekan <b>Pulihkan</b>.</li>
         </ol>
-        {ent.status !== 'active' && <p className="mt-2">Menyimpan ke cloud butuh paket PRO aktif. Saat masa tenggang, cadangan masih bisa dipulihkan.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">{Object.entries(LINKS).map(([k, h]) => <a key={k} href={h} className="rt-btn rt-btn-sm">{APP_NAMES[k]}</a>)}</div>
+        {ent.status !== 'active' && <p className="mt-2">Menyimpan ke cloud butuh paket PRO aktif. Setelah paket berakhir, cadangan masih bisa dipulihkan dan diekspor{ent.delete_at ? ` sampai ${tgl(ent.delete_at)}` : ''}.</p>}
+        <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => exportData().catch(e => setErr(e instanceof Error ? e.message : String(e)))}>Unduh ekspor data</button>{Object.entries(LINKS).map(([k, h]) => <a key={k} href={h} className="rt-btn rt-btn-sm">{APP_NAMES[k]}</a>)}</div>
       </section>
       {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
       {!docs ? <Skeleton /> : docs.length === 0 ? <p className="text-sm text-neutral-700">Belum ada cadangan cloud.</p> : (

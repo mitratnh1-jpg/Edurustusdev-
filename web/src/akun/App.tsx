@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { api, appByPath, APPS, canOpen, clearHint, configured, db, friendly, getCart, isPro, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
+import { api, appByPath, APPS, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
 import { FreeList, Hub } from './Hub';
 import { CartView, useCart } from './Cart';
 import { Frame, Ruang } from './Ruang';
@@ -105,7 +105,7 @@ export default function App() {
   const frameApp = route.startsWith('app/') && me ? APPS.find(a => 'app/' + a.slug === route && canOpen(e, a)) : undefined;
   if (frameApp) return <Frame app={frameApp} back={() => go('ruang')} />;
 
-  const keep = e?.status === 'grace';
+  const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
   const tabs = TABS.filter(t => !t.pro || pro || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
   const tab: Tab = (tabs.find(t => t.id === route)?.id) || (route === 'checkout' ? 'keranjang' : pro ? 'ruang' : 'paket');
 
@@ -128,12 +128,22 @@ export default function App() {
     <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
 
       <section className="rt-hero mt-4">
-        <span className="rt-pill rt-pill-dark">{e ? (pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : 'Free') : 'Memuat'}</span>
+        <span className="rt-pill rt-pill-dark">{e ? (e.suspended ? 'Ditangguhkan' : pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : 'Free') : 'Memuat'}</span>
         <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{e?.plan_name || 'Akun Free'}</h1>
-        <p>{pro ? `Aplikasi berbayar Anda terbuka di ruang kerja akun. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Beli paket PRO lengkap atau ketengan untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
+        <p>{e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Aplikasi berbayar Anda terbuka di ruang kerja akun. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
       </section>
 
       {back && !pro && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di ruang kerja akun setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
+      {keep && e?.delete_at && left <= 30 && (
+        <div role="alert" className={`mt-4 rounded-lg border px-3 py-2 text-sm ${left <= 7 ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <p>Data cloud akun ini (cadangan, berkas, dan pengumpul hasil) dihapus otomatis pada <b>{tgl(e.delete_at)}</b>, {left} hari lagi. Unduh ekspor data atau perpanjang paket agar data tetap tersimpan.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => exportData().catch(x => setErr(x instanceof Error ? x.message : String(x)))}>Unduh ekspor data</button>
+            <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('cadangan')}>Lihat cadangan</button>
+            <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('paket')}>Perpanjang paket</button>
+          </div>
+        </div>
+      )}
       {recovery && <div className="mt-4"><NewPassword done={() => setRecovery(false)} /></div>}
       {err && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{err} <button type="button" className="underline" onClick={() => reload()}>Coba lagi</button></p>}
 

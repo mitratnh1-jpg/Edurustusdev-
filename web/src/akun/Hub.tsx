@@ -60,7 +60,7 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
       <section className="rt-hero mt-4">
         <span className="rt-pill rt-pill-dark">Rutusdev Edu PRO</span>
         <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">Semua aplikasi berbayar dalam satu akun</h1>
-        <p>Pilih paket lengkap atau ketengan per aplikasi, checkout, lalu transfer Bank Mandiri. Setelah konfirmasi transfer, aplikasi langsung terbuka di ruang kerja akun, mulai Lesson Planner sampai Hadir.</p>
+        <p>Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi, checkout, lalu transfer Bank Mandiri. Setelah konfirmasi transfer, aplikasi langsung terbuka di ruang kerja akun, mulai Lesson Planner sampai Hadir.</p>
       </section>
 
       <section aria-labelledby="paket-judul" className="mt-6 space-y-3">

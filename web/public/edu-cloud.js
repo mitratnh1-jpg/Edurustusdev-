@@ -222,5 +222,5 @@
   }
   if (!window.EDU_RUANG) return;
   document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
-  window.EDU_CLOUD = { open: open, name: A.name };
+  window.EDU_CLOUD = { open: open, name: A.name, api: function (p, i) { return loadCfg().then(function (c) { cfg = c; return api(p, i); }); } };
 })();

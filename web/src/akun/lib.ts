@@ -43,6 +43,36 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   }
   return r;
 }
+export async function exportData(): Promise<void> {
+  const b = await (await api('export')).blob(), u = URL.createObjectURL(b), a = document.createElement('a');
+  a.href = u; a.download = 'rutusdev-edu-ekspor-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+export const daysLeft = (iso?: string | null) => iso ? Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 864e5)) : Infinity;
+
+const IMG_MAX_IN = 8 * 1024 * 1024, IMG_SIDE = 1600, IMG_OUT = 750 * 1024;
+export async function compressImage(f: File): Promise<File> {
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) {
+    if (f.type === 'image/gif' && f.size > IMG_OUT) throw new Error('GIF maksimal 750 KB. Kecilkan dulu atau pakai PNG/JPG.');
+    return f;
+  }
+  if (f.size > IMG_MAX_IN) throw new Error('Foto maksimal 8 MB sebelum dikompres.');
+  const bmp = await createImageBitmap(f).catch(() => { throw new Error('Gambar tidak bisa dibaca.'); });
+  const k = Math.min(1, IMG_SIDE / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); if (!g) return f;
+  if (f.type === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }
+  g.drawImage(bmp, 0, 0, w, h); bmp.close?.();
+  const enc = (t: string, q: number) => new Promise<Blob | null>(r => c.toBlob(r, t, q));
+  let b = await enc('image/webp', 0.78);
+  if (!b || b.type !== 'image/webp') b = await enc('image/jpeg', 0.78);
+  for (let q = 0.68; b && b.size > IMG_OUT && q >= 0.4; q -= 0.14) b = await enc(b.type, q);
+  if (!b || b.size > IMG_OUT) throw new Error('Gambar masih di atas 750 KB setelah dikompres. Potong atau kecilkan dulu.');
+  if (k === 1 && b.size >= f.size && f.size <= IMG_OUT && f.type !== 'image/jpeg') return f;
+  const ext = b.type === 'image/webp' ? '.webp' : '.jpg';
+  return new File([b], f.name.replace(/\.[a-z0-9]+$/i, '') + ext, { type: b.type });
+}
+
 export const apiJson = async <T = any>(path: string, init: RequestInit = {}): Promise<T> => (await api(path, init)).json();
 
 export const rp = (n: number) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
@@ -61,7 +91,7 @@ export const APP_NAMES: Record<string, string> = {
 };
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; items?: EntItem[] };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[] };
 export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
 export type Period = 'month' | 'semester' | 'year';
 export type OrderItem = { plan: string; name: string; period: Period; months: number; amount: number; school_id: string | null; school_name: string | null };
@@ -116,12 +146,12 @@ export function addToCart(plans: Plan[], code: string): string {
   let cart = getCart();
   if (cart.some(i => i.plan === code)) return `${p.name} sudah ada di keranjang.`;
   const bundles = cart.map(i => plans.find(x => x.code === i.plan)).filter((x): x is Plan => !!x && x.kind === 'bundle');
-  if (p.kind === 'app' && bundles.some(b => p.features.every(f => b.features.includes(f)))) return `${p.name} sudah termasuk dalam paket lengkap di keranjang.`;
+  if (p.kind === 'app' && bundles.some(b => p.features.every(f => b.features.includes(f)))) return `${p.name} sudah termasuk dalam Paket PRO Terintegrasi di keranjang.`;
   let note = '';
   if (p.kind === 'bundle') {
     const before = cart.length;
     cart = cart.filter(i => { const x = plans.find(y => y.code === i.plan); return !(x && x.kind === 'app' && x.features.every(f => p.features.includes(f))); });
-    if (cart.length < before) note = ' Paket ketengan yang sudah termasuk dihapus dari keranjang.';
+    if (cart.length < before) note = ' Lisensi aplikasi yang sudah termasuk dihapus dari keranjang.';
     if (p.seats > 1) cart = cart.filter(i => (plans.find(y => y.code === i.plan)?.seats || 1) === 1);
   }
   if (cart.length >= 10) return 'Keranjang maksimal 10 paket.';

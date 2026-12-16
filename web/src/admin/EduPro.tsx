@@ -1,12 +1,21 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api, errMsg, type Row } from './api';
 import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
+import { EduCosts, EduReports } from './EduCost';
 
 type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
-type Overview = { configured: boolean; orders?: Order[]; active?: Record<string, number>; recent?: Sub[]; plans?: { code: string; name: string; seats: number }[] };
+type PlanRow = { code: string; name: string; seats: number; kind: string; active: boolean; monthly_price: number; docs_limit: number; storage_mb: number; submissions_month: number };
+type Audit = { at: string; actor: string; action: string; email?: string | null; school_name?: string | null; detail: Row };
+type Metrics = { contracts: number; customers: number; teachers: number; schools: number; seats_capacity: number; seats_used: number; seats_left: number; new_customers_30d: number; revenue_30d: number; revenue_month: number; renewals_30d: number; expiring_14d: number; waiting: number; suspended: number };
+type Overview = { configured: boolean; orders?: Order[]; active?: Record<string, number>; recent?: Sub[]; plans?: PlanRow[]; metrics?: Metrics; audit?: Audit[]; version?: number };
+type Hit = { user_id: string; email: string; status: string; plan_name: string | null; valid_until: string | null; suspended: boolean; schools: string[] | null };
+type Detail = { user_id: string; email: string; created_at: string; last_sign_in_at: string | null; entitlement: Row; account: { suspended_at: string | null; reason: string | null; actor: string | null } | null;
+  subscriptions: { id: number; plan: string; name: string; school_id: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; actor: string | null; note: string | null }[];
+  orders: (Order & { items: { name: string; months: number }[] })[]; schools: { school_id: string; name: string; owner: boolean; capacity: number; seats: string[] | null; invites: string[] | null }[];
+  audit: Audit[]; usage?: { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number }; collectors?: number };
 
 const ORDER: Record<string, string> = { pending: 'Menunggu transfer', submitted: 'Menunggu verifikasi', paid: 'Lunas', rejected: 'Ditolak', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
 const rp = (n: number) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
@@ -50,8 +59,8 @@ function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: 
     }}>
       <div className="fld"><label htmlFor="eg-mail">Email akun guru</label><input id="eg-mail" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
       <div className="fld"><label htmlFor="eg-plan">Paket</label><select id="eg-plan" value={plan} onChange={e => setPlan(e.target.value)}>{plans.filter(p => p.seats === 1).map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select></div>
-      <div className="fld"><label htmlFor="eg-days">Lama (hari)</label><input id="eg-days" type="number" min={1} max={366} value={days} onChange={e => setDays(Number(e.target.value))} /></div>
-      <div className="fld wide"><label htmlFor="eg-note">Alasan</label><input id="eg-note" maxLength={300} required value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: pilot SMPN 1, Januari" /></div>
+      <div className="fld"><label htmlFor="eg-days">Lama (hari)</label><input id="eg-days" type="number" min={1} max={400} value={days} onChange={e => setDays(Number(e.target.value))} /></div>
+      <div className="fld wide"><label htmlFor="eg-note">Alasan</label><input id="eg-note" maxLength={300} minLength={5} required value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: pilot SMPN 1, Januari" /></div>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="foot"><button className="btn pri" disabled={busy}>Berikan akses</button></div>
       <p className="dim">Guru harus sudah pernah masuk sekali di halaman Akun. Kunci permintaan mencegah akses ganda bila tombol ditekan dua kali.</p>
@@ -59,9 +68,164 @@ function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: 
   </details>);
 }
 
+const ACT: Record<string, string> = { order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
+const STATUS: Record<string, string> = { active: 'Aktif', grace: 'Masa tenggang', none: 'Free' };
+const mb = (n: number) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+const save = (name: string, text: string, type: string) => { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+const csv = (rows: Row[]) => { const k = Object.keys(rows[0] || {}); const c = (v: unknown) => { const t = v == null ? '' : String(v); return /[",\n;]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"' : t; }; return [k.join(','), ...rows.map(r => k.map(x => c(r[x])).join(','))].join('\n'); };
+const auditText = (a: Audit) => { const d = a.detail || {}; return [d.plan, d.days ? d.days + ' hari' : '', d.total ? rp(Number(d.total)) : '', d.reference, d.reason, d.before && d.after ? `${rp(Number((d.before as Row).monthly_price))} → ${rp(Number((d.after as Row).monthly_price))}` : ''].filter(Boolean).join(' · '); };
+
+function Kpis({ m }: { m: Metrics }) {
+  const k: [string, string, string][] = [
+    ['Pelanggan aktif', String(m.customers), `${m.teachers} guru memakai PRO`],
+    ['Kontrak aktif', String(m.contracts), `${m.schools} sekolah`],
+    ['Kursi sekolah', `${m.seats_used}/${m.seats_capacity}`, `${m.seats_left} kursi tersisa`],
+    ['Pelanggan baru', String(m.new_customers_30d), '30 hari terakhir'],
+    ['Pendapatan', rp(m.revenue_30d), `Bulan ini ${rp(m.revenue_month)}`],
+    ['Perpanjangan', String(m.renewals_30d), `${m.expiring_14d} berakhir ≤ 14 hari`],
+    ['Menunggu verifikasi', String(m.waiting), `${m.suspended} akun ditangguhkan`],
+  ];
+  return <div className="kpis">{k.map(([l, v, s]) => <div className="kpi" key={l}><div className="kh"><small>{l}</small></div><b>{v}</b><span>{s}</span></div>)}</div>;
+}
+
+function Act({ label, danger, fields, run }: { label: string; danger?: boolean; fields?: (set: (k: string, v: unknown) => void, v: Row) => ReactNode; run: (v: Row) => Promise<string | null> }) {
+  const [v, setV] = useState<Row>({}), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const set = (k: string, x: unknown) => setV(o => ({ ...o, [k]: x }));
+  const id = 'a-' + label.replace(/\W+/g, '').toLowerCase();
+  return (<details className="sp-add"><summary>{label}</summary>
+    <form className="form" onSubmit={async e => {
+      e.preventDefault(); setErr('');
+      if (String(v.reason || '').trim().length < 5) { setErr('Isi alasan minimal 5 karakter.'); return; }
+      setBusy(true);
+      try { const m = await run(v); if (m !== null) setV({}); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    }}>
+      {fields?.(set, v)}
+      <div className="fld wide"><label htmlFor={id}>Alasan (wajib, tercatat di audit)</label><input id={id} maxLength={300} value={String(v.reason || '')} onChange={e => set('reason', e.target.value)} /></div>
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="foot"><button className={'btn ' + (danger ? 'danger' : 'pri')} disabled={busy}>{label}</button></div>
+    </form>
+  </details>);
+}
+
+function Customer({ id, plans, onDone, close }: { id: string; plans: PlanRow[]; onDone: (m: string) => void; close: () => void }) {
+  const d = useLoad<{ result: Detail }>(() => act('user_detail', { user_id: id }), [id]);
+  const u = d.data?.result, e = u?.entitlement || {};
+  const fin = (m: string) => { onDone(m); d.reload(); return m; };
+  const single = plans.filter(p => p.seats === 1), multi = plans.filter(p => p.seats > 1);
+  const days = (set: (k: string, v: unknown) => void, v: Row, list: PlanRow[]) => <>
+    <div className="fld"><label htmlFor={'p-' + id}>Paket</label><select id={'p-' + id} value={String(v.plan || list[0]?.code || '')} onChange={x => set('plan', x.target.value)}>{list.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select></div>
+    <div className="fld"><label htmlFor={'d-' + id}>Lama (hari)</label><input id={'d-' + id} type="number" min={1} max={400} value={Number(v.days || 30)} onChange={x => set('days', Number(x.target.value))} /></div>
+  </>;
+  return (<section className="box" aria-live="polite">
+    <div className="bar"><h3><Icon n="users" />{u?.email || 'Memuat…'}</h3><button type="button" className="btn" onClick={close} aria-label="Tutup detail"><Icon n="x" s={14} /></button></div>
+    {d.err && <p className="err" role="alert">{d.err}</p>}
+    {!u && !d.err && <SkelTable cols={3} rows={3} />}
+    {u && <>
+      <dl className="sp-info">
+        <div><dt>Status</dt><dd>{u.account?.suspended_at ? 'Ditangguhkan · ' + (u.account.reason || '') : (STATUS[String(e.status)] || String(e.status)) + (e.provisional ? ' (sementara)' : '')}</dd></div>
+        <div><dt>Hak akses</dt><dd>{String(e.plan_name || '—')}</dd></div>
+        <div><dt>Aktif sampai</dt><dd>{e.valid_until ? fmt(String(e.valid_until)) : '—'}</dd></div>
+        <div><dt>Tenggang / hapus data</dt><dd>{e.grace_until ? fmt(String(e.grace_until)) : '—'}{e.delete_at ? ' · hapus ' + fmt(String(e.delete_at)) : ''}</dd></div>
+        <div><dt>Aplikasi</dt><dd>{(e.features as string[] || []).filter(f => f !== 'studio').join(', ') || '—'}</dd></div>
+        {u.usage && <div><dt>Penyimpanan</dt><dd>{mb(u.usage.doc_bytes + u.usage.file_bytes)} dari {e.storage_mb ? Number(e.storage_mb) / 1024 + ' GB' : '—'} · {u.usage.docs}/{String(e.docs_limit ?? 0)} cadangan · {u.usage.files} berkas</dd></div>}
+        {u.usage && <div><dt>Kiriman murid bulan ini</dt><dd>{u.usage.submissions_month} dari {String(e.submissions_month ?? 0)} · {u.collectors || 0} pengumpul</dd></div>}
+        <div><dt>Akun dibuat / masuk terakhir</dt><dd>{fmt(u.created_at)} · {u.last_sign_in_at ? fmt(u.last_sign_in_at) : '—'}</dd></div>
+      </dl>
+      {u.schools.length > 0 && <div className="tbl"><table><thead><tr><th>Sekolah</th><th>Peran</th><th>Kursi</th><th>Guru</th></tr></thead><tbody>
+        {u.schools.map(s => <tr key={s.school_id}><td>{s.name}</td><td>{s.owner ? 'Pemilik' : 'Anggota'}</td><td className="mono">{(s.seats || []).length}/{s.capacity}{(s.invites || []).length ? ` + ${(s.invites || []).length} undangan` : ''}</td><td>{(s.seats || []).join(', ')}</td></tr>)}
+      </tbody></table></div>}
+      <div className="tbl"><table><thead><tr><th>Paket</th><th>Pemegang</th><th>Mulai</th><th>Berakhir</th><th>Sumber</th></tr></thead><tbody>
+        {u.subscriptions.length ? u.subscriptions.map(s => <tr key={s.id}><td>{s.name}</td><td>{s.school_name || 'Pribadi'}</td><td>{fmt(s.starts_at)}</td><td>{fmt(s.ends_at)}</td><td>{s.source === 'grant' ? 'Admin' : 'Pembayaran'}{s.note ? ' · ' + s.note : ''}</td></tr>) : <tr><td colSpan={5} className="dim">Belum ada langganan.</td></tr>}
+      </tbody></table></div>
+      <Act label="Perpanjang akses guru" fields={(set, v) => days(set, v, single)} run={async v => {
+        const plan = String(v.plan || single[0]?.code), n = Number(v.days || 30);
+        if (!confirm(`Tambah ${n} hari ${plans.find(p => p.code === plan)?.name} untuk ${u.email}?`)) return null;
+        await act('extend', { user_id: u.user_id, plan, days: n, reason: v.reason, grant_key: newKey() }); return fin(`${u.email}: ${plan} diperpanjang ${n} hari.`);
+      }} />
+      {u.schools.filter(s => s.owner).map(s => <Act key={s.school_id} label={'Perpanjang kontrak ' + s.name} fields={(set, v) => days(set, v, multi)} run={async v => {
+        const plan = String(v.plan || multi[0]?.code), n = Number(v.days || 30);
+        if (!confirm(`Tambah ${n} hari ${plan} untuk sekolah ${s.name}?`)) return null;
+        await act('extend', { school_id: s.school_id, plan, days: n, reason: v.reason, grant_key: newKey() }); return fin(`${s.name}: diperpanjang ${n} hari.`);
+      }} />)}
+      <Act label="Cabut akses" danger fields={(set, v) => <div className="fld"><label htmlFor={'r-' + id}>Paket (kosong = semua)</label><select id={'r-' + id} value={String(v.plan || '')} onChange={x => set('plan', x.target.value)}><option value="">Semua paket pribadi</option>{single.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select></div>} run={async v => {
+        if (!confirm(`Cabut akses ${v.plan || 'semua paket pribadi'} milik ${u.email}? Data tidak dihapus; masuk masa tenggang lalu retensi.`)) return null;
+        const r = await act('revoke', { user_id: u.user_id, plan: v.plan || undefined, reason: v.reason }); return fin(`${r?.result?.revoked ?? 0} langganan dicabut untuk ${u.email}.`);
+      }} />
+      {u.schools.filter(s => s.owner).map(s => <Act key={'r' + s.school_id} label={'Cabut kontrak ' + s.name} danger run={async v => {
+        if (!confirm(`Cabut kontrak sekolah ${s.name}? Semua guru di kursinya kehilangan akses PRO.`)) return null;
+        const r = await act('revoke', { school_id: s.school_id, reason: v.reason }); return fin(`${s.name}: ${r?.result?.revoked ?? 0} kontrak dicabut.`);
+      }} />)}
+      {u.account?.suspended_at
+        ? <Act label="Buka tangguhan" run={async v => { await act('unsuspend', { user_id: u.user_id, reason: v.reason }); return fin(`${u.email} tidak lagi ditangguhkan.`); }} />
+        : <Act label="Tangguhkan akun" danger run={async v => {
+          if (!confirm(`Tangguhkan ${u.email}? Akses PRO dan checkout dihentikan; data tetap disimpan sesuai retensi.`)) return null;
+          await act('suspend', { user_id: u.user_id, reason: v.reason }); return fin(`${u.email} ditangguhkan.`);
+        }} />}
+      <div className="foot"><button type="button" className="btn" onClick={() => save(`pelanggan-${u.email.replace(/[^a-z0-9]+/gi, '-')}.json`, JSON.stringify(u, null, 1), 'application/json')}>Ekspor data pelanggan</button></div>
+      {u.audit.length > 0 && <details className="sp-add"><summary>Riwayat audit ({u.audit.length})</summary>
+        <div className="tbl"><table><thead><tr><th>Waktu</th><th>Tindakan</th><th>Oleh</th><th>Rincian</th></tr></thead><tbody>
+          {u.audit.map((a, i) => <tr key={i}><td>{fmt(a.at)}</td><td>{ACT[a.action] || a.action}</td><td>{a.actor}</td><td>{auditText(a)}</td></tr>)}
+        </tbody></table></div></details>}
+    </>}
+  </section>);
+}
+
+function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => void }) {
+  const [q, setQ] = useState(''), [hits, setHits] = useState<Hit[] | null>(null), [sel, setSel] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  return (<section className="box" id="edu-customers"><h3><Icon n="users" />Pelanggan dan sekolah</h3>
+    <form className="form" onSubmit={async e => {
+      e.preventDefault(); setErr(''); setBusy(true);
+      try { const r = await act('user_search', { q }); setHits(r?.result || []); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    }}>
+      <div className="fld wide"><label htmlFor="cu-q">Cari email guru atau nama sekolah</label><input id="cu-q" inputMode="search" minLength={2} maxLength={100} value={q} onChange={e => setQ(e.target.value)} placeholder="Contoh: guru@ atau SMPN 1" /></div>
+      <div className="foot"><button className="btn pri" disabled={busy}>Cari</button>
+        <button type="button" className="btn" disabled={busy} onClick={async () => {
+          setBusy(true); setErr('');
+          try { const r = await act('customers_export', {}); const rows: Row[] = r?.result || []; if (!rows.length) setErr('Belum ada pelanggan.'); else save(`pelanggan-edu-${new Date().toISOString().slice(0, 10)}.csv`, '﻿' + csv(rows), 'text/csv'); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+        }}>Ekspor semua (CSV)</button></div>
+    </form>
+    {err && <p className="err" role="alert">{err}</p>}
+    {hits && (hits.length ? <div className="tbl"><table><thead><tr><th>Email</th><th>Status</th><th>Hak akses</th><th>Sampai</th><th>Sekolah</th><th><span className="sr-only">Buka</span></th></tr></thead><tbody>
+      {hits.map(h => <tr key={h.user_id}><td>{h.email}</td><td>{h.suspended ? 'Ditangguhkan' : STATUS[h.status] || h.status}</td><td>{h.plan_name || '—'}</td><td>{h.valid_until ? fmt(h.valid_until) : '—'}</td><td>{(h.schools || []).join(', ') || '—'}</td><td><button type="button" className="btn" onClick={() => setSel(h.user_id)}>Detail</button></td></tr>)}
+    </tbody></table></div> : <p className="dim">Tidak ada akun yang cocok.</p>)}
+    {sel && <Customer key={sel} id={sel} plans={plans} onDone={onDone} close={() => setSel('')} />}
+  </section>);
+}
+
+function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => void }) {
+  const [ed, setEd] = useState<string>(''), [v, setV] = useState<Row>({}), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const p = plans.find(x => x.code === ed);
+  const num = (k: keyof PlanRow, label: string, min: number, max: number) => <div className="fld"><label htmlFor={'pe-' + k}>{label}</label><input id={'pe-' + k} type="number" min={min} max={max} value={Number(v[k] ?? p?.[k] ?? 0)} onChange={e => setV(o => ({ ...o, [k]: Number(e.target.value) }))} /></div>;
+  return (<section className="box" id="edu-plans"><h3><Icon n="tag" />Produk dan harga</h3>
+    <p className="dim">Harga di katalog tersimpan di cache paling lama 5 menit; checkout selalu memakai harga database saat itu. Tagihan yang sudah dibuat tidak berubah. Setiap perubahan dicatat sebelum/sesudah.</p>
+    <div className="tbl"><table><thead><tr><th>Paket</th><th>Jenis</th><th>Bulanan</th><th>Kuota</th><th>Dijual</th><th><span className="sr-only">Ubah</span></th></tr></thead><tbody>
+      {plans.map(x => <tr key={x.code}><td>{x.name}</td><td>{x.kind === 'app' ? 'Lisensi aplikasi' : x.seats > 1 ? `Terintegrasi · ${x.seats} kursi` : 'Terintegrasi'}</td><td className="mono">{rp(x.monthly_price)}</td><td>{x.docs_limit} cadangan · {x.storage_mb} MB · {x.submissions_month} kiriman</td><td>{x.active ? 'Ya' : 'Tidak'}</td><td><button type="button" className="btn" onClick={() => { setEd(x.code); setV({}); setErr(''); }}>Ubah</button></td></tr>)}
+    </tbody></table></div>
+    {p && <form className="form" onSubmit={async e => {
+      e.preventDefault(); setErr('');
+      const next = { ...v }; const changes = Object.entries(next).filter(([k, x]) => k !== 'reason' && x !== (p as unknown as Row)[k]);
+      if (!changes.length) { setErr('Belum ada perubahan.'); return; }
+      if (String(v.reason || '').trim().length < 5) { setErr('Isi alasan minimal 5 karakter.'); return; }
+      if (!confirm(`Simpan perubahan ${p.name}?\n` + changes.map(([k, x]) => `${k}: ${String((p as unknown as Row)[k])} → ${String(x)}`).join('\n'))) return;
+      setBusy(true);
+      try { await act('plan_update', { code: p.code, expected_price: p.monthly_price, ...Object.fromEntries(changes), reason: v.reason }); setEd(''); onDone(`${p.name} diperbarui.`); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    }}>
+      <p className="wide"><b>{p.name}</b></p>
+      {num('monthly_price', 'Harga bulanan (Rp)', 1000, 100000000)}
+      {num('docs_limit', 'Batas cadangan', 0, 1000)}
+      {num('storage_mb', 'Penyimpanan (MB)', 0, 20480)}
+      {num('submissions_month', 'Kiriman murid/bulan', 0, 100000)}
+      <div className="fld"><label htmlFor="pe-active">Status jual</label><select id="pe-active" value={String(v.active ?? p.active)} onChange={e => setV(o => ({ ...o, active: e.target.value === 'true' }))}><option value="true">Dijual</option><option value="false">Tidak dijual</option></select></div>
+      <div className="fld wide"><label htmlFor="pe-reason">Alasan perubahan</label><input id="pe-reason" maxLength={300} value={String(v.reason || '')} onChange={e => setV(o => ({ ...o, reason: e.target.value }))} /></div>
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="foot"><button className="btn pri" disabled={busy}>Simpan</button><button type="button" className="btn" onClick={() => setEd('')}>Batal</button></div>
+    </form>}
+  </section>);
+}
+
 export default function EduPro({ onChange }: { onChange: () => void }) {
   const d = useLoad<Overview>(() => api('edu'), []);
-  const [msg, setMsg] = useState(''), [q, setQ] = useState('');
+  const [msg, setMsg] = useState(''), [q, setQ] = useState(''), [who, setWho] = useState('');
   const done = (m: string) => { setMsg(m); d.reload(); onChange(); };
   const data = d.data;
   const open = (data?.orders || []).filter(o => o.status === 'pending' || o.status === 'submitted');
@@ -70,14 +234,16 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
   const shown = q.trim() ? open.filter(o => (digits && String(o.total_amount).includes(digits)) || o.reference.includes(key) || o.email.includes(q.trim().toLowerCase())) : open;
   return (<>
     <div className="bar"><h1>Edu PRO</h1><a className="btn" href="/akun/" target="_blank" rel="noopener noreferrer">Lihat halaman Akun<Icon n="ext" s={14} /></a></div>
-    <p className="dim">Paket langganan Rutusdev Edu (paket lengkap, ketengan per aplikasi, dan sekolah). Satu tagihan bisa berisi beberapa paket. Akun guru sama dengan Hadir dan SADIRA PRO. Setiap konfirmasi dicatat atas email Anda dan langsung mengaktifkan paket.</p>
+    <p className="dim">Paket langganan Rutusdev Edu (Paket PRO Terintegrasi, Lisensi PRO per Aplikasi, dan paket sekolah). Satu tagihan bisa berisi beberapa paket. Akun guru sama dengan Hadir dan SADIRA PRO. Setiap konfirmasi dicatat atas email Anda dan langsung mengaktifkan paket.</p>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!data && !d.err && <><SkelStats n={4} /><SkelTable cols={4} rows={4} /></>}
     {data && !data.configured && <div className="banner sp-setup"><b>Database akun belum dihubungkan.</b> Simpan <code>SADIRA_DB_URL</code> dan <code>SADIRA_DB_SECRET</code> sebagai secret Worker, lalu jalankan migrasi <code>20261219000000_edu_pro.sql</code>. Langkah lengkap ada di <code>docs/EDU-PRO.md</code>.</div>}
     {msg && <p className="ok" role="status">{msg}</p>}
     {data?.configured && <>
-      <section className="box"><h3><Icon n="trend" />Langganan aktif</h3>
-        <div className="sp-info">{(data.plans || []).map(p => <div key={p.code}><dt>{p.name}</dt><dd className="mono">{data.active?.[p.code] || 0}</dd></div>)}</div>
+      <section className="box"><h3><Icon n="trend" />Ringkasan bisnis</h3>
+        {data.metrics && <Kpis m={data.metrics} />}
+        <details className="sp-add"><summary>Kontrak aktif per paket</summary>
+          <div className="sp-info">{(data.plans || []).map(p => <div key={p.code}><dt>{p.name}</dt><dd className="mono">{data.active?.[p.code] || 0}</dd></div>)}</div></details>
       </section>
       <section className="box" id="edu-payments"><h3><Icon n="wallet" />Pembayaran Bank Mandiri ({open.filter(o => o.status === 'submitted').length} menunggu verifikasi)</h3>
         <p className="dim">Kode unik Edu 500–999 dan SADIRA 1–499, sehingga nominal kedua produk tidak tertukar di rekening yang sama.</p>
@@ -87,8 +253,17 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
           <div className="tbl"><table><thead><tr><th>Kode</th><th>Akun</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead><tbody>
             {past.map(o => <tr key={o.order_id}><td className="mono">{o.reference}</td><td>{o.email}</td><td>{o.plan_name}</td><td className="mono">{rp(o.total_amount)}</td><td>{ORDER[o.status] || o.status}{o.review_note ? ' · ' + o.review_note : ''}</td></tr>)}
           </tbody></table></div></details>}
-        <Grant onDone={done} plans={data.plans || []} />
+        <Grant onDone={done} plans={(data.plans || []).filter(p => p.active)} />
       </section>
+      <Customers plans={data.plans || []} onDone={done} />
+      <Plans plans={data.plans || []} onDone={done} />
+      <EduReports />
+      <EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={setWho} />
+      {who && <Customer key={who} id={who} plans={data.plans || []} onDone={done} close={() => setWho('')} />}
+      {(data.audit || []).length > 0 && <section className="box"><h3><Icon n="shield" />Audit terbaru</h3>
+        <div className="tbl"><table><thead><tr><th>Waktu</th><th>Tindakan</th><th>Akun</th><th>Oleh</th><th>Rincian</th></tr></thead><tbody>
+          {(data.audit || []).map((a, i) => <tr key={i}><td>{fmt(a.at)}</td><td>{ACT[a.action] || a.action}</td><td>{a.school_name || a.email || '—'}</td><td>{a.actor}</td><td>{auditText(a)}</td></tr>)}
+        </tbody></table></div></section>}
       {(data.recent || []).length > 0 && <section className="box"><h3><Icon n="doc" />Langganan terbaru</h3>
         <div className="tbl"><table><thead><tr><th>Akun</th><th>Paket</th><th>Mulai</th><th>Berakhir</th><th>Sumber</th></tr></thead><tbody>
           {(data.recent || []).map((s, i) => <tr key={i}><td>{s.school_name || s.email}</td><td>{s.plan}</td><td>{fmt(s.starts_at)}</td><td>{fmt(s.ends_at)}</td><td>{s.source === 'grant' ? 'Pilot' + (s.note ? ' · ' + s.note : '') : 'Pembayaran'}</td></tr>)}

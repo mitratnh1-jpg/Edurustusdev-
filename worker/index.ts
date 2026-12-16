@@ -42,7 +42,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p === '/api/public/contact') return handleContact(req, env, ctx);
   if (p.startsWith('/api/')) return json({ error: 'notfound' }, 404);
 
-  if (p.startsWith('/media/edu/') && (m === 'GET' || m === 'HEAD')) return serveEduFile(env, p.slice(11), m === 'HEAD');
+  if (p.startsWith('/media/edu/') && (m === 'GET' || m === 'HEAD')) return serveEduFile(env, p.slice(11), m === 'HEAD', req, ctx);
   if (p.startsWith('/media/') && (m === 'GET' || m === 'HEAD')) return serveMedia(req, env, ctx, async () => !!(await authenticate(req, env)));
   if (p === '/favicon.ico') return Response.redirect(originOf(env, req) + '/icon-192.png', 301); // crawler & peramban lama selalu meminta jalur ini
   if (p === '/robots.txt') return robots(env, req);

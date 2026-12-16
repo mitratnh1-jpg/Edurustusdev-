@@ -115,10 +115,10 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (a === 'edu') {
     if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
     const d = isWrite ? await body(req, 20_000) : null;
-    const res = await handleEduAdmin(env, user.email, method, b, d);
-    if (isWrite && res.ok && d) {
+    const res = await handleEduAdmin(env, user.email, method, b, d, ctx);
+    if (isWrite && res.ok && d && d.action !== 'user_search') {
       const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
-      await (await log(env, user.email, 'edu:' + clip(d.action, 40), 'edu_pro', String(args.order_id || args.email || '').slice(0, 80) || null, { total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, plan: clip(args.plan, 20) || undefined, days: Number.isInteger(args.days) ? args.days : undefined })).run();
+      await (await log(env, user.email, 'edu:' + clip(d.action || b, 40), 'edu_pro', String(args.order_id || args.user_id || args.school_id || args.email || args.code || '').slice(0, 80) || null, { total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, plan: clip(args.plan || args.code, 20) || undefined, days: Number.isInteger(args.days) ? args.days : undefined, price: Number.isInteger(args.monthly_price) ? args.monthly_price : undefined, reason: clip(args.reason, 120) || undefined })).run();
     }
     return res;
   }
