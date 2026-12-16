@@ -31,7 +31,7 @@ export function PlanInfo({ p }: { p: Plan }) {
   );
 }
 
-export function SadiraInfo({ price = 50000 }: { price?: number }) {
+export function SadiraInfo({ price = 20000 }: { price?: number }) {
   return (
     <>
       <p className="rt-label">Antrean rapor · Paket PRO</p>

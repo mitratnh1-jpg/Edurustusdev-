@@ -92,9 +92,9 @@ export const APP_NAMES: Record<string, string> = {
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
 export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[] };
-export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
-export type Period = 'month' | 'semester' | 'year';
-export type OrderItem = { plan: string; name: string; period: Period; months: number; amount: number; school_id: string | null; school_name: string | null };
+export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
+export type Period = 'quarter' | 'semester' | 'year';
+export type OrderItem = { plan: string; name: string; period: Period | 'month'; months: number; amount: number; school_id: string | null; school_name: string | null };
 export type Order = { order_id: string; reference: string; items: OrderItem[]; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; submitted_at: string | null; review_note: string | null; created_at: string; expires_at: string };
 export type School = { school_id: string; name: string; capacity: number; seats: { email: string; owner: boolean }[]; invites: string[] };
 export type Sadira = { status: 'active' | 'pending' | 'suspended' | 'admin' | 'none'; price: number };
@@ -131,16 +131,25 @@ export const clearHint = () => { try { localStorage.removeItem('edu.ruang'); } c
 export type CartItem = { plan: string; period: Period; school_id?: string; school_name?: string };
 const CART = 'edu.cart';
 export function getCart(): CartItem[] {
-  try { const v = JSON.parse(localStorage.getItem(CART) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.plan === 'string').slice(0, 10) : []; } catch { return []; }
+  try { const v = JSON.parse(localStorage.getItem(CART) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.plan === 'string').slice(0, 10).map(x => PERIODS.some(p => p.id === x.period) ? x : { ...x, period: 'quarter' }) : []; } catch { return []; }
 }
 export function setCart(items: CartItem[]) {
   try { if (items.length) localStorage.setItem(CART, JSON.stringify(items.slice(0, 10))); else localStorage.removeItem(CART); } catch { return; }
   window.dispatchEvent(new Event('edu-cart'));
 }
 export const PERIODS: { id: Period; label: string; mult: number; months: number }[] = [
-  { id: 'month', label: '1 bulan', mult: 1, months: 1 }, { id: 'semester', label: '6 bulan', mult: 6, months: 6 }, { id: 'year', label: '12 bulan (bayar 10)', mult: 10, months: 12 },
+  { id: 'quarter', label: '3 bulan', mult: 3, months: 3 }, { id: 'semester', label: '6 bulan', mult: 6, months: 6 }, { id: 'year', label: '12 bulan (bayar 10)', mult: 10, months: 12 },
 ];
 export const priceOf = (p: Plan, per: Period) => p.monthly_price * (PERIODS.find(x => x.id === per)?.mult || 1);
+export function saving(plans: Plan[], cart: CartItem[]): { bundle: Plan; apps: Plan[]; diff: number } | null {
+  const inCart = cart.map(i => plans.find(x => x.code === i.plan)).filter((x): x is Plan => !!x);
+  if (inCart.some(x => x.kind === 'bundle')) return null;
+  const apps = inCart.filter(x => x.kind === 'app');
+  if (apps.length < 2) return null;
+  const sum = apps.reduce((n, x) => n + x.monthly_price, 0);
+  const fit = plans.filter(b => b.kind === 'bundle' && b.seats === 1 && apps.every(a => a.features.every(f => b.features.includes(f)))).sort((a, b) => a.monthly_price - b.monthly_price)[0];
+  return fit && fit.monthly_price - sum <= 10000 ? { bundle: fit, apps, diff: sum - fit.monthly_price } : null;
+}
 export function addToCart(plans: Plan[], code: string): string {
   const p = plans.find(x => x.code === code); if (!p) return 'Paket tidak ditemukan.';
   let cart = getCart();
@@ -155,7 +164,7 @@ export function addToCart(plans: Plan[], code: string): string {
     if (p.seats > 1) cart = cart.filter(i => (plans.find(y => y.code === i.plan)?.seats || 1) === 1);
   }
   if (cart.length >= 10) return 'Keranjang maksimal 10 paket.';
-  setCart([...cart, { plan: code, period: p.kind === 'app' ? 'month' : 'semester' }]);
+  setCart([...cart, { plan: code, period: p.kind === 'app' ? 'quarter' : 'semester' }]);
   return `${p.name} masuk keranjang.` + note;
 }
 export type Flow = { next: string; pick: string };

@@ -88,9 +88,24 @@
 - Footer semua jalur Free (lima studio dan SADIRA MANDIRI) memuat "Ingin lebih mudah dan praktis? Beli paket PRO!" dengan tombol **Akses PRO** (`web/public/edu-ruang.js`, gaya di `web/public/edu-head.css`).
 - Aturan sembunyi `edu-free` / `edu-pro` dipindah dari `<style>` sisipan (diblokir CSP) ke `edu-head.css`.
 - Tombol "Lihat paket PRO" di pemilih Worksheet/Quiz kini rata tengah; cache Worksheet Studio `worksheet-studio-v12`.
-- Kartu SADIRA di katalog `/akun/` kini berjudul SADIRA PRO dengan harga jelas (Rp50.000/sesi, dari `sadira_price`) tanpa menyebut paket Free.
+- Kartu SADIRA di katalog `/akun/` kini berjudul SADIRA PRO dengan harga jelas (Rp20.000/sesi, dari `sadira_price`) tanpa menyebut paket Free.
 - Footer seragam di semua jalur Free: logo Rutusdev Edu, deskripsi versi Free mandiri, tombol biru ♥ Free to donate, `</> developed by @hndx07` berikon biru, lalu ajakan Akses PRO. Menggantikan footer lama tiap aplikasi (`web/public/edu-ruang.js`, `web/public/edu-head.css`).
-- Tanpa migrasi, tanpa beban server tambahan (semua di peramban).
+- Harga SADIRA PRO turun menjadi **Rp20.000 per sesi** lewat migrasi database cloud `supabase/migrations/20261223000000_sadira_harga.sql`. Tagihan yang sudah dibuat tetap memakai nominal lamanya.
+- Selain migrasi harga itu, tanpa migrasi lain dan tanpa beban server tambahan.
+
+## Tambahan: perbaikan audit harga, konektivitas, dan efisiensi
+
+- Harga wajib kelipatan Rp1.000 (constraint database + validasi admin), sehingga kode unik Edu (500–999) dan SADIRA (1–499) tidak pernah tumpang tindih di mutasi.
+- Lisensi Hadir mandiri Rp25.000/bulan (dari Rp50.000). Keranjang menampilkan saran **Hemat** bila gabungan lisensi aplikasi tercakup paket terintegrasi yang lebih murah.
+- Periode 1 bulan diganti 3 bulan (×3). Pilihan sekarang 3, 6, atau 12 bulan (bayar 10). Isi keranjang lama yang 1 bulan otomatis menjadi 3 bulan.
+- Kuota kiriman murid ×4: 1.200/bulan (Studio, lisensi Quiz/Worksheet) dan 2.400/bulan (Complete, Sekolah).
+- Akses sementara 7 hari dengan batas rendah (5 cadangan, 100 MB, 100 kiriman). Tagihan yang dilapor transfer tetapi tidak diverifikasi 14 hari otomatis kedaluwarsa dan masuk **Tagihan usang** di admin.
+- Admin mengetik nominal mutasi bank saat konfirmasi (Edu PRO dan SADIRA PRO).
+- Batas laju pengumpul hasil dinaikkan untuk satu IP sekolah (binding baru `RATE_LIMITER_COLLECT` 600/menit di `wrangler.jsonc`); kiriman kuis dibatasi per sesi pengerjaan.
+- Jawaban murid dari sesi yang sah selalu diterima walau paket berakhir atau kuota habis di tengah ujian.
+- Pembersihan data akun bergiliran tanpa celah waktu, mencakup akun yang hanya pernah mendapat akses sementara.
+- Panel biaya membaca catatan harian (tidak memindai tabel tiap dibuka) dan menghitung ukuran jawaban murid di D1 (migrasi D1 `0029_edu_biaya_jawaban.sql`).
+- Skrip iklan pihak ketiga tidak dimuat bila ada sesi login di peramban.
 
 ## Langkah manual (berurutan)
 
@@ -100,13 +115,16 @@
    3. `supabase/migrations/20261220000000_edu_keranjang.sql` (keranjang, lisensi per aplikasi, akses sementara);
    4. `supabase/migrations/20261221000000_edu_lisensi_admin.sql` (harga lisensi Rp20.000, audit, penangguhan, aksi admin baru, metrik kursi). Aman dijalankan ulang.
    5. `supabase/migrations/20261222000000_edu_laporan.sql` (laporan pendapatan/retensi/churn dan cek integritas). Aman dijalankan ulang.
-2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0028). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
+   6. `supabase/migrations/20261223000000_sadira_harga.sql` (harga SADIRA PRO Rp20.000 per sesi). Aman dijalankan ulang. Rollback: jalankan file yang sama dengan `select 50000`.
+   7. `supabase/migrations/20261224000000_edu_perbaikan_harga.sql` (kelipatan Rp1.000, Hadir Rp25.000, periode 3 bulan, kuota ×4, akses sementara 7 hari, tagihan usang, `purge_check`). Aman dijalankan ulang.
+2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0029). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
    ```
 3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan `https://edu.rutusdev.com/akun/`. Hanya halaman ini yang punya formulir masuk.
 4. Deploy Worker seperti biasa (push ke main).
-5. **Kendali biaya (sekali):** aktifkan notifikasi pemakaian di Cloudflare (Billing → Notifications) dan spend cap di billing database cloud.
+5. **Secret `ADMIN_EMAILS`:** pastikan sudah terpasang di Worker (Settings → Variables and Secrets, tipe Secret) sebelum deploy, agar `/admin` tidak terkunci.
+6. **Kendali biaya (sekali):** aktifkan notifikasi pemakaian di Cloudflare (Billing → Notifications) dan spend cap di billing database cloud.
 
 Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada. Tidak ada perubahan `wrangler.jsonc`.
 

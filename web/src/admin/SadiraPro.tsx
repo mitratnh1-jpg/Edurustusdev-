@@ -59,13 +59,16 @@ function RegCard({ r, schools, classes, onDone }: { r: Reg; schools: School[]; c
 }
 
 function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
-  const [note, setNote] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [note, setNote] = useState(''), [amt, setAmt] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const run = async (action: 'payment_confirm' | 'payment_reject') => {
-    if (action === 'payment_confirm' && !confirm(`Konfirmasi ${o.reference} lunas? Pastikan mutasi Bank Mandiri menunjukkan masuk tepat ${rp(o.total_amount)}.`)) return;
+    const typed = Number(amt.replace(/\D/g, ''));
+    if (action === 'payment_confirm' && !typed) { setErr('Ketik nominal yang tertera di mutasi Bank Mandiri.'); return; }
+    if (action === 'payment_confirm' && typed !== o.total_amount) { setErr(`Nominal mutasi ${rp(typed)} tidak sama dengan tagihan ${rp(o.total_amount)}. Periksa lagi mutasi atau cari tagihan dengan nominal itu.`); return; }
+    if (action === 'payment_confirm' && !confirm(`Konfirmasi ${o.reference} lunas sebesar ${rp(typed)}?`)) return;
     if (action === 'payment_reject' && note.trim().length < 3) { setErr('Isi alasan penolakan agar guru tahu yang perlu diperbaiki.'); return; }
     setBusy(true); setErr('');
     try {
-      const r = await act(action, action === 'payment_confirm' ? { order_id: o.order_id, expected_total: o.total_amount, note } : { order_id: o.order_id, note });
+      const r = await act(action, action === 'payment_confirm' ? { order_id: o.order_id, expected_total: typed, note } : { order_id: o.order_id, note });
       const already = !!r?.result?.already;
       onDone(action === 'payment_confirm' ? (already ? `${o.reference} sudah lunas sebelumnya; kuota tidak ditambah dua kali.` : `${o.reference} lunas. ${o.quantity} kuota ditambahkan ke ${o.school_name}.`) : `${o.reference} ditolak.`);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
@@ -80,6 +83,7 @@ function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
       {o.requested_by_name && <div><dt>Guru</dt><dd>{o.requested_by_name}</dd></div>}
       {o.status === 'pending' && <div><dt>Batas bayar</dt><dd>{fmt(o.expires_at)}</dd></div>}
     </dl>
+    <div className="fld"><label htmlFor={'pa-' + o.order_id}>Nominal di mutasi bank (wajib saat konfirmasi)</label><input id={'pa-' + o.order_id} inputMode="numeric" maxLength={14} value={amt} onChange={e => setAmt(e.target.value)} placeholder="Ketik dari mutasi, contoh 40321" /></div>
     <div className="fld"><label htmlFor={'pn-' + o.order_id}>Catatan (wajib saat menolak)</label><input id={'pn-' + o.order_id} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: mutasi 15/12 pukul 09.12" /></div>
     {err && <p className="err" role="alert">{err}</p>}
     <div className="foot"><button className="btn pri" disabled={busy} onClick={() => void run('payment_confirm')}><Icon n="check" s={14} />Konfirmasi lunas</button><button className="btn danger" disabled={busy} onClick={() => void run('payment_reject')}>Tolak</button></div>

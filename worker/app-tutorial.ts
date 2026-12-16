@@ -124,7 +124,7 @@ const hadirTutorial = shell('Cara memakai Hadir',
     ask('Siapa yang bisa melihat data kelas saya?', 'Hanya Anda. Data tiap guru dipisah di database cloud. Wali murid hanya melihat data anaknya lewat tautan yang Anda buat.'),
     ask('Apakah skor risiko menentukan nasib murid?', 'Tidak. Skor risiko hanya indikator pendukung dari presensi dan nilai, dan tetap perlu dipadukan dengan penilaian guru.'),
     ask('Tautan wali murid lupa disalin?', 'Buat tautan baru. Tautan lama akan tertutup otomatis.'),
-    ask('Berapa kelas di versi Free?', 'Dua kelas. Untuk kelas tanpa batas, pilih Lisensi PRO Hadir (Rp50.000/bulan), PRO Guru Complete (Rp69.000/bulan), atau PRO Sekolah di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
+    ask('Berapa kelas di versi Free?', 'Dua kelas. Untuk kelas tanpa batas, pilih Lisensi PRO Hadir (Rp25.000/bulan), PRO Guru Complete (Rp69.000/bulan), atau PRO Sekolah di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
   ], '/tools/hadir/', 'Buka Hadir');
 
 const TUTORIALS: Record<string, string> = { 'sadira': sadiraTutorial, 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial, 'hadir': hadirTutorial };

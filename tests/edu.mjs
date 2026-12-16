@@ -4,7 +4,7 @@ import zlib from 'zlib';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 const conv = (a) => a.map(x => x instanceof ArrayBuffer ? new Uint8Array(x) : x);
 const stmt = (sql, args = []) => ({ sql, args,
   bind(...a) { return stmt(sql, a); },
@@ -37,7 +37,7 @@ globalThis.fetch = async (u, init = {}) => {
   if (u === URLDB + '/rest/v1/rpc/server_edu') {
     const b = JSON.parse(init.body);
     if (b.p_action === 'entitlement') return Response.json(ents[b.p_args.user_id]);
-    if (b.p_action === 'ended_users') return Response.json(ended);
+    if (b.p_action === 'purge_check') return Response.json(ended.filter(x => b.p_args.user_ids.includes(x)));
     if (b.p_action === 'plans') return Response.json({ plans: [{ code: 'studio', name: 'PRO Studio', monthly_price: 39000 }], version: 7, sadira_price: 50000 });
     if (b.p_action === 'user_detail') return Response.json({ email: 'a@x.id', subscriptions: [] });
     if (b.p_action === 'payment_confirm') return Response.json({ ok: true, users: [U1] });
@@ -128,7 +128,8 @@ ok(j.results.length === 2 && j.results.some(x => x.kind === 'quiz' && x.result.a
 r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T2) }); ok(r.status !== 200, 'hasil tidak terbaca guru lain');
 r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Ani', student_class: '7A' }); const st2 = await r.json();
 db.prepare("UPDATE edu_usage SET submissions = 3").run();
-r = await qpost({ action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st2.attempt_id, token: st2.token, answers: {} }); j = await r.json(); ok(!j.ok && j.code === 'inactive' && /Kuota/.test(j.message), 'kuota bulanan habis menolak kiriman');
+r = await qpost({ action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st2.attempt_id, token: st2.token, answers: {} }); j = await r.json(); ok(j.ok && j.result, 'jawaban dari sesi sah tetap diterima walau kuota habis di tengah ujian');
+r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Budi', student_class: '7A' }); j = await r.json(); ok(!j.ok && j.code === 'inactive' && /Kuota/.test(j.message), 'kuota bulanan habis menolak sesi baru');
 r = await call(`/api/edu/collectors/${cid}/active`, { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/json' }), body: '{"active":false}' });
 r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Cici', student_class: '7A' }); j = await r.json(); ok(!j.ok && j.code === 'disabled', 'pengumpul dinonaktifkan guru');
 
