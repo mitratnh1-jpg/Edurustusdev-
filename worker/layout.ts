@@ -76,7 +76,7 @@ ${(p.ld || []).map(ld).join('\n')}
 <a class="brand" href="/" aria-label="${SITE} — beranda">${LOGO()}</a>
 <nav class="nav" aria-label="Navigasi utama">${nav('apps', '/apps/', 'Aplikasi')}${nav('learn', '/learn/', 'Pembelajaran')}${nav('articles', '/articles/', 'Wawasan')}${nav('about', '/about/', 'Tentang')}</nav>
 <form class="srch" role="search" action="/search/" method="get"><label class="sr" for="q">Cari aplikasi, panduan, dan artikel</label><input id="q" name="q" type="search" placeholder="Cari…" maxlength="80" autocomplete="off"><button type="submit" aria-label="Cari"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>
-${bot('hd-bot', '<span>Tanya</span>')}<a class="btn btn-sky" href="/apps/">Jelajahi tools <span aria-hidden="true">→</span></a>
+${bot('hd-bot', '<span>Tanya</span>')}<a class="btn btn-sky hd-login" href="/akun/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>Masuk</a>
 </div></header>
 <main id="main">${p.body}</main>
 <footer class="ft"><div class="wrap">
