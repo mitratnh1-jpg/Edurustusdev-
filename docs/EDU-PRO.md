@@ -30,6 +30,9 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - Istilah tetap di semua tools: **Paket PRO** (terintegrasi di Akun Rutusdev Edu) dan **Paket Free** (aplikasi mandiri). Kata "gratis" tidak dipakai di halaman PRO. Di katalog dan kartu paket dipakai "Paket PRO Terintegrasi" dan "Lisensi PRO per Aplikasi".
 - Versi Free di tingkat atas menampilkan bilah `FREE` dari `edu-ruang.js` (tidak tampil di tautan murid yang memakai hash/query, dan tidak dicetak).
 - Di ruang kerja akun, teks berkelas `edu-free` dan tombol donasi (`data-donasi`, tautan `/donasi/`) disembunyikan; teks berkelas `edu-pro` hanya tampil di sana. Bilah atas ruang kerja memberi label `PRO`.
+- Aturan sembunyi `edu-free` / `edu-pro` dan gaya ajakan PRO ada di `web/public/edu-head.css` (CSP `style-src 'self'` memblokir `<style>` sisipan). `edu-ruang.js` menautkan `edu-head.css` bila halaman belum memuatnya (SADIRA).
+- Ajakan PRO di footer jalur Free: `edu-ruang.js` menambahkan baris `.edu-cta` "Ingin lebih mudah dan praktis? Beli paket PRO!" dengan tombol **Akses PRO** ke `/akun/?next=<aplikasi>&pilih=<paket>` di footer halaman (bukan footer pratinjau murid). Berlaku di lima studio dan portal SADIRA (MANDIRI); tidak di Hadir, SADIRA PRO, maupun ruang kerja akun. Learning Media Studio tidak punya footer, jadi dibuatkan footer `.edu-cta-ft`. Warna mengikuti latar footer (gelap: tombol putih; terang: tombol navy). Tidak dicetak.
+- Turnstile di `/akun/`: bila wadah lebih sempit dari 300 px (layar 320 px), widget memakai ukuran `compact` agar tidak terpotong.
 - SADIRA tidak menampilkan harga di deskripsi: portal, tutorial, katalog (migrasi D1 0026), dan halaman Akun hanya menawarkan paket PRO dan paket Free. Nominal baru terlihat di tagihan kuota.
 
 ## Header seragam (`web/public/edu-head.css`)

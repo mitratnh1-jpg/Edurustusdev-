@@ -90,11 +90,12 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>
       loadTurnstileScript()
         .then(() => {
           if (cancelled || !containerRef.current || !window.turnstile) return;
+          const narrow = containerRef.current.clientWidth < 300;
           widgetIdRef.current = window.turnstile.render(containerRef.current, {
             sitekey: siteKey,
             action,
             theme: 'light',
-            size: 'flexible',
+            size: narrow ? 'compact' : 'flexible',
             callback: (token) => onTokenRef.current(token),
             'expired-callback': () => onTokenRef.current(null),
             'timeout-callback': () => onTokenRef.current(null),
@@ -127,7 +128,7 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>
       };
     }, [siteKey, action]);
 
-    return <div ref={containerRef} className="w-full min-h-[65px]" />;
+    return <div ref={containerRef} className="au-tsw" />;
   }
 );
 

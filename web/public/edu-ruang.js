@@ -6,9 +6,51 @@
   var top = null;
   try { if (window.top !== window && window.top.location.origin === location.origin && window.top.location.pathname.indexOf('/akun') === 0) top = window.top; } catch (e) { top = null; }
   function slugOf(path) { for (var k in APPS) if (path === APPS[k] || path === APPS[k] + 'index.html') return k; return ''; }
-  var st = document.createElement('style');
-  st.textContent = '.edu-ruang .edu-free,.edu-ruang a[href^="/donasi"],.edu-ruang a[href*="/donasi/"],.edu-ruang [data-donasi]{display:none!important}html:not(.edu-ruang) .edu-pro{display:none!important}';
-  document.head.appendChild(st);
+  if (!document.querySelector('link[href="/edu-head.css"]')) {
+    var st = document.createElement('link');
+    st.rel = 'stylesheet'; st.href = '/edu-head.css';
+    document.head.appendChild(st);
+  }
+  var FREE = APP !== 'hadir' && location.pathname.indexOf('/tools/sadira/pro/') !== 0;
+  var PL = { 'lesson-planner': 'lesson', 'quiz-studio': 'quiz', 'worksheet-studio': 'worksheet', 'assessment-studio': 'assess', 'learning-media-studio': 'media' };
+  var made = null;
+  function host() {
+    var fs = document.querySelectorAll('footer'), f = null;
+    for (var i = fs.length - 1; i >= 0; i--) if (fs[i] !== made && !fs[i].closest('main,dialog,[role="dialog"],#out,.ws-pv')) { f = fs[i]; break; }
+    return f;
+  }
+  function cta(last) {
+    if (window.EDU_RUANG) return;
+    var f = host(), old = document.querySelector('.edu-cta');
+    if (!f && made && document.body.contains(made)) return;
+    if (old && f && old.parentNode === f) return;
+    if (!f && !last) return;
+    if (old) old.remove();
+    if (made && f) { made.remove(); made = null; }
+    if (!f) { made = f = document.createElement('footer'); f.className = 'edu-cta-ft'; document.body.appendChild(f); }
+    var d = document.createElement('p'), t = document.createElement('span'), a = document.createElement('a');
+    d.className = 'edu-cta edu-free no-print';
+    t.textContent = 'Ingin lebih mudah dan praktis? Beli paket PRO!';
+    a.href = '/akun/?next=' + encodeURIComponent(ROOT) + (PL[APP] ? '&pilih=' + PL[APP] : '');
+    a.textContent = 'Akses PRO';
+    d.appendChild(t); d.appendChild(a);
+    var bg = getComputedStyle(f).backgroundColor, m = bg && bg.match(/[\d.]+/g);
+    if (!m || (m.length > 3 && Number(m[3]) === 0) || (Number(m[0]) * 299 + Number(m[1]) * 587 + Number(m[2]) * 114) / 1000 > 140) d.className += ' edu-cta-l';
+    f.appendChild(d);
+  }
+  if (FREE && !top && window.top === window) {
+    var run = function () {
+      var q = false, ready = false;
+      cta(false);
+      new MutationObserver(function () {
+        if (q) return;
+        q = true;
+        requestAnimationFrame(function () { q = false; cta(ready); });
+      }).observe(document.body, { childList: true, subtree: true });
+      setTimeout(function () { ready = true; cta(true); }, 2500);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  }
   if (top) {
     window.EDU_RUANG = true;
     document.documentElement.classList.add('edu-ruang');

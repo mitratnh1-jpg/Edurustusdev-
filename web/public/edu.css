@@ -88,7 +88,7 @@ a{color:var(--cer);text-underline-offset:3px}a:hover{color:var(--ink)}
 .tile-art{margin-top:auto;background:#fff;border-radius:26px;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;padding:.4rem;overflow:hidden}
 .tile-art img{width:100%;height:100%;object-fit:contain}
 .tile-row{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding-top:.3rem}.tile .go{font-size:1.4rem}
-.tile.c-orange .chip,.tile.c-orange .chip-ok{background:#fff;color:#B6420F}
+.tile .chip,.tile .chip-ok{background:#fff}.tile.c-orange .chip,.tile.c-orange .chip-ok{color:#B6420F}
 .split .tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}.split .tile h3{font-size:clamp(1.4rem,2.4vw,1.7rem)}
 @media(max-width:900px){.hero-in,.split,.prose-wrap{grid-template-columns:1fr}.pillars{grid-template-columns:repeat(2,1fr)}.ft-in{grid-template-columns:1fr 1fr}.aside{position:static}.nav,.srch{display:none}.hd .btn{margin-left:auto}.pill{display:flex}.hd .btn .go,.hd .btn span{display:none}.ft-in{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.post{grid-template-columns:80px 1fr}.ft-in{grid-template-columns:1fr}.hd .btn{padding:.5rem .9rem}.logo{height:28px}.tile{border-radius:30px;padding:1.2rem 1.2rem 1.1rem}.tile-art{border-radius:22px}.pill a{font-size:.76rem;padding:.55rem .5rem}.pill a.pill-cta{padding:.55rem .8rem}}

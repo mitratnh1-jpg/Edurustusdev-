@@ -27,3 +27,15 @@
 @media (max-width:420px){.eh-hide-xs{display:none!important}.eh-top{padding:8px 8px 0}.eh-nav{gap:8px;padding:7px 8px}.eh-logo{height:22px}.eh-app{padding-left:8px}.eh-app small{display:none}.eh-btn{padding:7px 9px}.eh-acts{gap:6px}}
 @media (max-width:380px){.eh-logo{display:none}.eh-mark{display:block}}
 @media print{.eh-top{display:none!important}}
+.edu-ruang .edu-free,.edu-ruang a[href^="/donasi"],.edu-ruang a[href*="/donasi/"],.edu-ruang [data-donasi]{display:none!important}html:not(.edu-ruang) .edu-pro{display:none!important}
+.edu-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem .9rem;width:100%;box-sizing:border-box;margin:0;padding:.9rem 1rem;border-top:1px solid rgba(255,255,255,.16);font:600 14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;text-align:center}
+.edu-cta span{min-width:0;overflow-wrap:anywhere}
+.edu-cta a,footer .edu-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 18px;border:0;border-radius:999px;background:#fff;color:#0A1F5C!important;font:700 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;text-decoration:none!important;white-space:nowrap}
+.edu-cta a:hover,footer .edu-cta a:hover{background:#FFD84D}
+.edu-cta a:focus-visible{outline:3px solid #FFC400;outline-offset:2px}
+.edu-cta.edu-cta-l{border-top-color:#DCE3F5;color:#0A1F5C}
+.edu-cta.edu-cta-l a,footer .edu-cta.edu-cta-l a{background:#0A1F5C;color:#fff!important}
+.edu-cta.edu-cta-l a:hover{background:#12297A}
+.edu-cta-ft{margin-top:2.5rem;background:#080B14;border-radius:28px 28px 0 0}
+.edu-cta-ft .edu-cta{border-top:0;padding:1.2rem 1rem}
+@media print{.edu-cta,.edu-cta-ft{display:none!important}}

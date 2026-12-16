@@ -39,7 +39,9 @@
   .au-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; }
   .au-check input { width: 20px; height: 20px; flex: 0 0 20px; margin-top: 2px; accent-color: #0369a1; }
   .au-check a, .au-link button { color: #075985; text-decoration: underline; }
-  .au-ts { min-height: 65px; display: flex; justify-content: center; margin-top: 16px; max-width: 100%; overflow: hidden; }
+  .au-ts { display: flex; justify-content: center; margin-top: 16px; max-width: 100%; }
+  .au-tsw { width: 100%; min-height: 65px; display: flex; justify-content: center; }
+  .au-tsw iframe { max-width: 100%; }
   .au-btn { display: flex; width: 100%; min-height: 46px; margin-top: 14px; align-items: center; justify-content: center; border: 1px solid #d3cdc5; border-radius: 12px; background: #fff; font-size: 14px; font-weight: 600; color: #0d0d0e; cursor: pointer; }
   .au-btn:hover { background: #f4f1ee; }
   .au-btn.au-primary { border-color: #0369a1; background: #0369a1; color: #fff; }
@@ -66,7 +68,6 @@
 }
 @media (max-width: 420px) {
   .au-form { padding: 24px 14px 20px; }
-  .au-ts { margin-inline: -6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .au-auth.swap .au-side, .au-auth.swap .au-form { animation: none; }

@@ -22,4 +22,4 @@ body.tool{padding-bottom:6rem}
 @media(max-width:430px){.ws-nav button{padding:.55rem .46rem;font-size:.74rem}}
 @media(max-width:360px){.ws-nav button{padding:.55rem .34rem;font-size:.7rem}}
 @media print{.al-card,.al-nav{display:none}}
-a.al-btn{display:inline-block;text-decoration:none}.al-note{font-size:.85rem;color:#57534e;margin:.5rem 0 0}
+a.al-btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;box-sizing:border-box}.al-note{font-size:.85rem;color:#57534e;margin:.5rem 0 0}
