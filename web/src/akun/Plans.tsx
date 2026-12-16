@@ -1,0 +1,33 @@
+import { rp, type Plan } from './lib';
+
+export function PlanInfo({ p }: { p: Plan }) {
+  return (
+    <>
+      <p className="rt-label">{p.seats > 1 ? `${p.seats} guru` : '1 guru'}</p>
+      <h3 className="text-lg font-semibold mt-1">{p.name}</h3>
+      <p className="mt-1"><span className="text-2xl font-semibold">{rp(p.monthly_price)}</span><span className="text-sm text-neutral-600">/bulan</span></p>
+      <ul className="mt-3 space-y-1 text-sm text-neutral-700 list-disc pl-5">
+        <li>Semua studio: cadangan cloud {p.docs_limit} berkas per guru</li>
+        <li>Penyimpanan {p.storage_mb >= 1024 ? p.storage_mb / 1024 + ' GB' : p.storage_mb + ' MB'} per guru</li>
+        <li>{p.submissions_month} kiriman kuis/lembar kerja murid per bulan</li>
+        {p.features.includes('hadir') ? <li>Hadir: kelas tanpa batas</li> : <li>Hadir: 2 kelas (gratis)</li>}
+        {p.seats > 1 && <li>Undang guru lewat email; data tiap guru terpisah</li>}
+      </ul>
+    </>
+  );
+}
+
+export function SadiraInfo({ price }: { price: number }) {
+  return (
+    <>
+      <p className="rt-label">Per sesi</p>
+      <h3 className="text-lg font-semibold mt-1">SADIRA PRO</h3>
+      <p className="mt-1"><span className="text-2xl font-semibold">{rp(price)}</span><span className="text-sm text-neutral-600">/sesi</span></p>
+      <ul className="mt-3 space-y-1 text-sm text-neutral-700 list-disc pl-5">
+        <li>Antrean pengambilan rapor terkelola untuk 1 kelas per sesi</li>
+        <li>Orang tua cukup memindai QR, tanpa akun</li>
+        <li>Guru diverifikasi Admin Pusat sebelum membeli kuota</li>
+      </ul>
+    </>
+  );
+}

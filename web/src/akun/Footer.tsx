@@ -1,5 +1,5 @@
 import React from 'react';
-import { Code2, Heart } from 'lucide-react';
+import { Code2 } from 'lucide-react';
 
 export const Footer: React.FC = () => (
   <footer className="no-print mt-10 bg-[#080B14] text-white rounded-t-[28px]">
@@ -10,13 +10,9 @@ export const Footer: React.FC = () => (
           developed by @hndx07
         </a>
         <p className="max-w-xl text-xs leading-relaxed text-neutral-400">
-          Rutusdev Edu: perangkat ajar, kuis, lembar kerja, dan presensi untuk guru Indonesia. <a href="/privacy/" className="underline text-neutral-300 hover:text-white">Kebijakan privasi</a>
+          Rutusdev Edu PRO: satu akun untuk layanan terkelola guru Indonesia. <a href="/privacy/" className="underline text-neutral-300 hover:text-white">Kebijakan privasi</a>
         </p>
       </div>
-      <a href="/donasi/" className="rt-btn rt-btn-primary !font-mono !text-xs tracking-wide uppercase shrink-0 self-start md:self-auto">
-        <Heart className="w-3.5 h-3.5 text-white" aria-hidden="true" />
-        Free to donate <span aria-hidden="true">→</span>
-      </a>
     </div>
   </footer>
 );

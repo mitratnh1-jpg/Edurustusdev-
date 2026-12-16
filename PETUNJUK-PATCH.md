@@ -35,6 +35,24 @@
   - `worker/security.ts` tidak menimpa header CORP yang sudah diset.
 - **Better Auth tidak dipakai.** Alasannya ada di `docs/RANCANGAN-EDU-PRO.md`. Dokumentasi teknis lengkap ada di `docs/EDU-PRO.md`.
 
+## Tambahan: satu halaman dan satu tempat masuk
+
+- **`/akun/` sebelum masuk** menampilkan katalog semua paket PRO (termasuk SADIRA PRO), formulir masuk/daftar, dan daftar versi gratis.
+  - Memilih paket lalu masuk membawa guru langsung ke pembayaran paket itu.
+- **Hadir dan SADIRA PRO tidak lagi punya formulir masuk sendiri.**
+  - Tanpa sesi, keduanya mengarahkan ke `/akun/?next=…`. Setelah masuk, guru kembali otomatis.
+  - SADIRA PRO kini memakai sesi login bersama, jadi tidak perlu masuk dua kali.
+  - Tautan tiket orang tua tetap publik.
+- **Pembelian kuota SADIRA PRO pindah ke `/akun/`** bersama tagihan paket Edu. Panel guru SADIRA hanya menampilkan sisa kuota dan tombol "Beli kuota di Akun".
+- **Tautan PRO diarahkan ke `/akun/`:**
+  - portal SADIRA: "Pilih PRO dan masuk";
+  - tombol Cloud studio: "Pilih paket dan masuk";
+  - Hadir.
+- **Versi gratis tetap berdiri sendiri:** studio dan SADIRA MANDIRI, dengan tombol donasi.
+- **Halaman PRO tanpa tombol donasi:** `/akun/`, SADIRA PRO, Hadir.
+- **Katalog paket publik** `GET /api/edu/plans` disimpan di cache 1 jam, jadi pengunjung anonim tidak menyentuh database.
+- **`edu_me()`** kini juga mengembalikan status SADIRA PRO guru. Fungsi `edu.plans_json()` baru.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -44,9 +62,7 @@
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
    ```
-3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan:
-   - `https://edu.rutusdev.com/akun/`
-   - `https://edu.rutusdev.com/tools/hadir/`
+3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan `https://edu.rutusdev.com/akun/`. Hanya halaman ini yang punya formulir masuk.
 4. Deploy Worker seperti biasa (push ke main).
 
 Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada. Tidak ada perubahan `wrangler.jsonc`.

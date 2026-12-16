@@ -1,14 +1,8 @@
-import { useRef, useState } from 'react';
-import { BANK, copy, newKey, rp, rpc, tgl, ukuran, type Cloud, type Me, type Order, type Plan } from './lib';
-
-const STATUS: Record<string, [string, string]> = {
-  pending: ['Menunggu transfer', 'bg-amber-50 text-amber-900 border-amber-200'],
-  submitted: ['Menunggu verifikasi admin', 'bg-sky-50 text-sky-900 border-sky-200'],
-  paid: ['Lunas, paket aktif', 'bg-emerald-50 text-emerald-900 border-emerald-200'],
-  rejected: ['Ditolak', 'bg-red-50 text-red-900 border-red-200'],
-  cancelled: ['Dibatalkan', 'bg-neutral-100 text-neutral-700 border-neutral-200'],
-  expired: ['Kedaluwarsa', 'bg-neutral-100 text-neutral-700 border-neutral-200'],
-};
+import { useEffect, useRef, useState } from 'react';
+import { newKey, rp, rpc, tgl, ukuran, type Cloud, type Me, type Plan } from './lib';
+import { Pay, STATUS } from './Bayar';
+import { PlanInfo } from './Plans';
+import Sadira from './Sadira';
 
 function Bar({ label, used, max, fmt = (n: number) => String(n) }: { label: string; used: number; max: number; fmt?: (n: number) => string }) {
   const pct = max > 0 ? Math.min(100, Math.round(used / max * 100)) : 0;
@@ -67,35 +61,12 @@ function Buy({ plan, me, reload }: { plan: Plan; me: Me; reload: () => Promise<v
   );
 }
 
-function Pay({ o, reload }: { o: Order; reload: () => Promise<void> }) {
-  const [sender, setSender] = useState('');
-  const [date, setDate] = useState(() => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10));
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState('');
-  const c = async (k: string, v: string) => { if (await copy(v)) { setCopied(k); setTimeout(() => setCopied(''), 1500); } };
-  return (
-    <div className="mt-3 space-y-3">
-      <dl className="grid sm:grid-cols-2 gap-2 text-sm">
-        <div className="rt-card-sand p-3"><dt className="rt-label">Transfer persis</dt><dd className="text-xl font-semibold mt-1">{rp(o.total_amount)} <button type="button" className="rt-btn rt-btn-sm ml-1" onClick={() => c('n', String(o.total_amount))}>{copied === 'n' ? 'Tersalin' : 'Salin'}</button></dd><dd className="text-xs text-neutral-600 mt-1">Tiga angka terakhir ({o.unique_code}) adalah kode unik agar pembayaran mudah dicocokkan.</dd></div>
-        <div className="rt-card-sand p-3"><dt className="rt-label">{BANK.name} a.n. {BANK.holder}</dt><dd className="text-xl font-semibold mt-1 font-mono">{BANK.account} <button type="button" className="rt-btn rt-btn-sm ml-1" onClick={() => c('r', BANK.account)}>{copied === 'r' ? 'Tersalin' : 'Salin'}</button></dd><dd className="text-xs text-neutral-600 mt-1">Bayar sebelum {tgl(o.expires_at)}.</dd></div>
-      </dl>
-      <form className="grid sm:grid-cols-[1fr_auto_auto] gap-2 items-end" onSubmit={async e => {
-        e.preventDefault(); setBusy(true); setMsg('');
-        try { await rpc('edu_order_submit', { p_order_id: o.order_id, p_sender_name: sender, p_transfer_date: date }); await reload(); }
-        catch (err) { setMsg(err instanceof Error ? err.message : String(err)); }
-        setBusy(false);
-      }}>
-        <div><label htmlFor={'sn' + o.order_id} className="text-sm font-medium">Nama pemilik rekening pengirim</label><input id={'sn' + o.order_id} className="rt-input mt-1" maxLength={80} value={sender} onChange={e => setSender(e.target.value)} /></div>
-        <div><label htmlFor={'dt' + o.order_id} className="text-sm font-medium">Tanggal transfer</label><input id={'dt' + o.order_id} type="date" className="rt-input mt-1" value={date} onChange={e => setDate(e.target.value)} /></div>
-        <button className="rt-btn rt-btn-primary" disabled={busy}>Saya sudah transfer</button>
-      </form>
-      {msg && <p role="alert" className="text-sm text-red-800">{msg}</p>}
-    </div>
-  );
-}
-
-export default function Paket({ me, cloud, reload }: { me: Me; cloud: Cloud | null; reload: (fresh?: boolean) => Promise<void> }) {
+export default function Paket({ me, cloud, reload, pick }: { me: Me; cloud: Cloud | null; reload: (fresh?: boolean) => Promise<void>; pick?: string }) {
+  useEffect(() => {
+    if (!pick) return;
+    const t = setTimeout(() => document.getElementById(pick === 'sadira' ? 'sadira' : pick === 'hadir' ? 'plan-complete' : 'plan-' + pick)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    return () => clearTimeout(t);
+  }, [pick]);
   const e = me.entitlement, u = cloud?.usage;
   const r = () => reload(true);
   const open = me.orders.filter(o => o.status === 'pending' || o.status === 'submitted');
@@ -137,23 +108,16 @@ export default function Paket({ me, cloud, reload }: { me: Me; cloud: Cloud | nu
         <p className="text-sm text-neutral-700">Bayar per 6 atau 12 bulan lewat transfer bank. Paket 12 bulan dihitung 10 bulan. Perpanjangan menambah masa aktif dari tanggal berakhir paket yang sama.</p>
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {me.plans.map(p => (
-            <article key={p.code} className={`rt-card p-5 flex flex-col ${e.plan === p.code ? 'ring-2 ring-[#0369A1]' : ''}`}>
-              <p className="rt-label">{p.seats > 1 ? `${p.seats} guru` : '1 guru'}</p>
-              <h3 className="text-lg font-semibold mt-1">{p.name}</h3>
-              <p className="mt-1"><span className="text-2xl font-semibold">{rp(p.monthly_price)}</span><span className="text-sm text-neutral-600">/bulan</span></p>
-              <ul className="mt-3 space-y-1 text-sm text-neutral-700 list-disc pl-5">
-                <li>Semua studio: cadangan cloud {p.docs_limit} berkas per guru</li>
-                <li>Penyimpanan {p.storage_mb >= 1024 ? p.storage_mb / 1024 + ' GB' : p.storage_mb + ' MB'} per guru</li>
-                <li>{p.submissions_month} kiriman kuis/lembar kerja murid per bulan</li>
-                {p.features.includes('hadir') ? <li>Hadir: kelas tanpa batas</li> : <li>Hadir: 2 kelas (gratis)</li>}
-                {p.seats > 1 && <li>Undang guru lewat email; data tiap guru terpisah</li>}
-              </ul>
+            <article key={p.code} id={'plan-' + p.code} className={`rt-card p-5 flex flex-col scroll-mt-4 ${pick === p.code ? 'ring-2 ring-amber-500' : e.plan === p.code ? 'ring-2 ring-[#0369A1]' : ''}`}>
+              {pick === p.code && <p className="mb-2 text-xs font-semibold text-amber-900">Paket pilihan Anda</p>}
+              <PlanInfo p={p} />
               <div className="mt-auto"><Buy plan={p} me={me} reload={r} /></div>
             </article>
           ))}
         </div>
-        <p className="text-xs text-neutral-600">SADIRA PRO dibayar terpisah per sesi antrean rapor di halaman SADIRA PRO.</p>
       </section>
+
+      <Sadira me={me} />
 
       {me.orders.some(o => o.status !== 'pending' && o.status !== 'submitted') && (
         <details className="rt-card p-5">

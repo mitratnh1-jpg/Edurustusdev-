@@ -64,6 +64,40 @@ export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; p
 export type Plan = { code: string; name: string; seats: number; monthly_price: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
 export type Order = { order_id: string; reference: string; plan: string; period: 'semester' | 'year'; months: number; school_id: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string };
 export type School = { school_id: string; name: string; capacity: number; seats: { email: string; owner: boolean }[]; invites: string[] };
-export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[] };
+export type Sadira = { status: 'active' | 'pending' | 'suspended' | 'admin' | 'none'; price: number };
+export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira };
 export type Usage = { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number; month: string };
 export type Cloud = { entitlement: Ent; usage: Usage };
+
+export const SERVICES: Record<string, string> = {
+  '/tools/lesson-planner/': 'Lesson Planner', '/tools/quiz-studio/': 'Quiz Studio', '/tools/worksheet-studio/': 'Worksheet Studio',
+  '/tools/assessment-studio/': 'Assessment Studio', '/tools/learning-media-studio/': 'Learning Media Studio', '/tools/hadir/': 'Hadir', '/tools/sadira/pro/': 'SADIRA PRO',
+};
+export const PICKS = ['studio', 'complete', 'school10', 'school30', 'sadira', 'hadir'];
+export type Flow = { next: string; pick: string };
+const FLOW = 'edu.flow';
+
+export function readFlow(): Flow {
+  const q = new URLSearchParams(window.location.search);
+  let f: Flow = { next: '', pick: '' };
+  try { f = { ...f, ...JSON.parse(sessionStorage.getItem(FLOW) || '{}') }; } catch { f = { next: '', pick: '' }; }
+  if (q.has('next') || q.has('pilih')) {
+    f = { next: q.get('next') || '', pick: q.get('pilih') || '' };
+    q.delete('next'); q.delete('pilih');
+    history.replaceState(null, '', window.location.pathname + (q.toString() ? '?' + q : '') + window.location.hash);
+  }
+  if (!SERVICES[f.next]) f.next = '';
+  if (!PICKS.includes(f.pick)) f.pick = '';
+  saveFlow(f);
+  return f;
+}
+export function saveFlow(f: Flow) {
+  try { if (f.next || f.pick) sessionStorage.setItem(FLOW, JSON.stringify(f)); else sessionStorage.removeItem(FLOW); } catch { return; }
+}
+export const needsPlan = (f: Flow) => !!f.pick && f.pick !== 'sadira' && f.pick !== 'hadir';
+export type Catalog = { plans: Plan[]; sadira_price: number };
+export async function catalog(): Promise<Catalog> {
+  const r = await fetch('/api/edu/plans');
+  if (!r.ok) throw new Error('Daftar paket belum bisa dimuat. Coba lagi.');
+  return r.json();
+}

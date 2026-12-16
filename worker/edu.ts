@@ -107,9 +107,23 @@ async function usage(env: Env, uid: string) {
 const bad = (detail: string, s = 400) => json({ error: 'invalid', detail }, s);
 const need = (e: Ent) => json({ error: 'plan', detail: e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : 'Fitur ini bagian dari paket PRO. Aktifkan paket di halaman Akun.' }, 402);
 
+async function plans(env: Env, ctx: ExecutionContext): Promise<Response> {
+  const key = new Request('https://edu-cache.internal/plans/v1'), cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
+  const hit = cache ? await cache.match(key) : null;
+  if (hit) return hit;
+  if (!sadiraConfig(env)) return json({ plans: [], sadira_price: 50000 });
+  const r = await sadiraCall(env, SYSTEM, 'plans', {}, 'server_edu');
+  if (!r.ok) return json({ error: 'upstream', detail: 'Daftar paket belum bisa dimuat. Coba lagi.' }, 503);
+  const out = json({ plans: Array.isArray(r.data.plans) ? r.data.plans : [], sadira_price: Number(r.data.sadira_price) || 50000 });
+  out.headers.set('Cache-Control', 'public, max-age=3600');
+  if (cache) ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
+
 export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p: string): Promise<Response> {
   const m = req.method, seg = p.split('/').slice(3);
   if (seg[0] === 'q' && seg[1]) return collector(req, env, seg[1]);
+  if (seg[0] === 'plans' && !seg[1] && m === 'GET') return plans(env, ctx);
   if (req.headers.get('Origin') && req.headers.get('Origin') !== (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '')) return json({ error: 'origin' }, 403);
   if (!sadiraConfig(env)) return json({ error: 'unconfigured', detail: 'Layanan akun belum dihubungkan.' }, 503);
   const user = await eduUser(req, env);

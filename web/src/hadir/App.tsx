@@ -44,7 +44,7 @@ export default function App() {
 /** Gerbang autentikasi: loading → login/demo → aplikasi. */
 function TeacherApp() {
   const { isAuthenticated, isLoading, isDemoMode } = useAuth();
-  const { handleLoginSuccess, handleDemoLogin, handleLogout } = useAuthFlow();
+  const { handleDemoLogin, handleLogout } = useAuthFlow();
   const profileApi = useTeacherProfile();
   const printSettings = usePrintSettings(profileApi.remoteSchool);
 
@@ -52,11 +52,7 @@ function TeacherApp() {
 
   if (!isAuthenticated) {
     return (
-      <LoginView
-        onLoginSuccess={handleLoginSuccess}
-        onDemoLogin={handleDemoLogin}
-        schoolName={printSettings.schoolName}
-      />
+      <LoginView onDemoLogin={handleDemoLogin} />
     );
   }
 

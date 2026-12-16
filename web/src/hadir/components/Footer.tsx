@@ -1,5 +1,5 @@
 import React from 'react';
-import { Code2, Heart } from 'lucide-react';
+import { Code2, UserRound } from 'lucide-react';
 
 export const Footer: React.FC = () => (
   <footer className="no-print mt-10 bg-[#080B14] text-white rounded-t-[28px]">
@@ -10,12 +10,12 @@ export const Footer: React.FC = () => (
           developed by @hndx07
         </a>
         <p className="max-w-xl text-xs leading-relaxed text-neutral-400">
-          Hadir adalah aplikasi presensi, nilai, dan jurnal guru dari Rutusdev Edu. <a href="/privacy/" className="underline text-neutral-300 hover:text-white">Kebijakan privasi</a>
+          Hadir adalah layanan presensi, nilai, dan jurnal guru dalam Akun Rutusdev Edu. <a href="/privacy/" className="underline text-neutral-300 hover:text-white">Kebijakan privasi</a>
         </p>
       </div>
-      <a href="/donasi/" className="rt-btn rt-btn-primary !font-mono !text-xs tracking-wide uppercase shrink-0 self-start md:self-auto">
-        <Heart className="w-3.5 h-3.5 text-white" aria-hidden="true" />
-        Free to donate <span aria-hidden="true">→</span>
+      <a href="/akun/" className="rt-btn rt-btn-primary !text-xs shrink-0 self-start md:self-auto">
+        <UserRound className="w-3.5 h-3.5 text-white" aria-hidden="true" />
+        Akun dan paket PRO
       </a>
     </div>
   </footer>

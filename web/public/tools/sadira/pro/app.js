@@ -4,9 +4,9 @@
   var cfg = window.SADIRA_PRO_CONFIG || {};
   var BASE = String(cfg.apiUrl || cfg.supabaseUrl || '').trim().replace(/\/+$/, '');
   var KEY = String(cfg.publishableKey || '').trim();
-  var TS_KEY = /^[0-9A-Za-z_-]{10,80}$/.test(String(cfg.turnstileSiteKey || '').trim()) ? String(cfg.turnstileSiteKey).trim() : '';
-  var TS_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-  var AUTH_STORE = 'sadira_pro_auth';
+  var REF = (/^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(BASE) || [])[1] || '';
+  var AUTH_STORE = 'sb-' + REF + '-auth-token';
+  var LOGIN = '/akun/?next=' + encodeURIComponent('/tools/sadira/pro/') + '&pilih=sadira';
   var DEVICE_STORE = 'sadira_pro_device';
   var TICKET_STORE = 'sadira_pro_tickets';
   var HOME = location.origin + '/tools/sadira/pro/';
@@ -16,12 +16,8 @@
   var signOutBtn = document.getElementById('signOut');
   var auth = null;
   var qrPromise = null;
-  var tsPromise = null;
-  var tsWidget = null;
   var TICKET_LABEL = { waiting: 'Menunggu', called: 'Dipanggil', serving: 'Sedang dilayani', completed: 'Selesai', skipped: 'Dilewati', cancelled: 'Dibatalkan' };
   var SESSION_LABEL = { draft: 'Draf', open: 'Dibuka', paused: 'Dijeda', closed: 'Ditutup', expired: 'Kedaluwarsa' };
-  var ORDER_LABEL = { pending: 'Menunggu transfer', submitted: 'Menunggu verifikasi', paid: 'Lunas', rejected: 'Ditolak', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
-  var BANK = { name: 'Bank Mandiri', holder: 'HENDRA SETIAWAN', account: '1390021407238' };
   var KEY_STORE = 'sadira_pro_keys';
   var ACCOUNT_LABEL = { pending: 'Menunggu verifikasi', active: 'Aktif', rejected: 'Ditolak', suspended: 'Ditangguhkan' };
   var ACTIONS = {
@@ -95,7 +91,6 @@
   }
 
   function render(title, nodes, authMode) {
-    dropTurnstile();
     document.body.classList.toggle('auth-mode', !!authMode);
     titleEl.textContent = title;
     view.replaceChildren.apply(view, [].concat(nodes).filter(Boolean));
@@ -174,19 +169,22 @@
 
   function saveAuth(d) {
     if (!d || !d.access_token) return;
-    auth = {
-      access_token: d.access_token,
-      refresh_token: d.refresh_token,
-      expires_at: Number(d.expires_at) || Math.floor(Date.now() / 1000) + (Number(d.expires_in) || 3600)
-    };
-    store('session', AUTH_STORE, auth);
+    var prev = store('local', AUTH_STORE) || {};
+    var exp = Number(d.expires_at) || Math.floor(Date.now() / 1000) + (Number(d.expires_in) || 3600);
+    auth = { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: exp };
+    store('local', AUTH_STORE, Object.assign({}, prev, d, { expires_at: exp, expires_in: Number(d.expires_in) || 3600, token_type: d.token_type || 'bearer', user: d.user || prev.user }));
     signOutBtn.hidden = false;
   }
 
   function clearAuth() {
     auth = null;
-    store('session', AUTH_STORE, null);
+    store('local', AUTH_STORE, null);
     signOutBtn.hidden = true;
+  }
+
+  function toLogin() {
+    setStatus('Mengalihkan ke halaman masuk…', true);
+    location.replace(LOGIN);
   }
 
   function fresh() {
@@ -343,7 +341,7 @@
 
   function staff() {
     signOutBtn.hidden = !auth;
-    if (!auth) return loginView('login');
+    if (!auth) return toLogin();
     setStatus('Memuat akun…', true);
     rpc('my_profile').then(function (p) {
       if (p.role === 'super_admin') return p.aal === 'aal2' ? adminView() : mfaView();
@@ -357,171 +355,6 @@
       }
       registrationView(p);
     }).catch(function (e) { if (auth) render('Terjadi kendala', [note(e.message, 'error'), btn('Coba lagi', 'primary', staff)]); });
-  }
-
-  function loadTurnstile() {
-    if (window.turnstile) return Promise.resolve(window.turnstile);
-    if (tsPromise) return tsPromise;
-    tsPromise = new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = TS_SRC;
-      s.async = true;
-      s.onload = function () { window.turnstile ? resolve(window.turnstile) : reject(new Error('Verifikasi keamanan tidak tersedia.')); };
-      s.onerror = function () { tsPromise = null; reject(new Error('Verifikasi keamanan gagal dimuat. Periksa koneksi lalu muat ulang halaman.')); };
-      document.head.appendChild(s);
-    });
-    return tsPromise;
-  }
-
-  function dropTurnstile() {
-    if (tsWidget !== null && window.turnstile) { try { window.turnstile.remove(tsWidget); } catch (e) {} }
-    tsWidget = null;
-  }
-
-  function mountTurnstile(box, onToken) {
-    if (!TS_KEY) { onToken('skip'); return; }
-    box.hidden = false;
-    loadTurnstile().then(function (ts) {
-      if (!box.isConnected) return;
-      tsWidget = ts.render(box, {
-        sitekey: TS_KEY,
-        language: 'id',
-        theme: 'light',
-        size: box.clientWidth < 300 ? 'compact' : 'flexible',
-        action: 'sadira-pro-auth',
-        callback: function (token) { onToken(token); },
-        'expired-callback': function () { onToken(''); },
-        'error-callback': function () { onToken(''); }
-      });
-    }).catch(function (e) { onToken(''); box.replaceChildren(note(e.message, 'error')); });
-  }
-
-  function resetTurnstile(onToken) {
-    if (!TS_KEY) return;
-    onToken('');
-    if (tsWidget !== null && window.turnstile) { try { window.turnstile.reset(tsWidget); } catch (e) {} }
-  }
-
-  function passInput(id, autocomplete) {
-    var input = h('input', { id: id, type: 'password', autocomplete: autocomplete, minlength: '10', maxlength: '72', class: 'has-toggle' });
-    var toggle = h('button', { class: 'eye', type: 'button', 'aria-label': 'Tampilkan kata sandi', 'aria-pressed': 'false', 'aria-controls': id });
-    toggle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
-    toggle.addEventListener('click', function () {
-      var show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
-      toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
-      toggle.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
-    });
-    return { input: input, wrap: h('div', { class: 'pass' }, [input, toggle]) };
-  }
-
-  function passField(label, p, help) {
-    return h('div', { class: 'field' }, [h('label', { for: p.input.id, text: label }), p.wrap, help ? h('p', { class: 'help', text: help }) : null]);
-  }
-
-  var AUTH_TEXT = {
-    login: { title: 'Masuk ke SADIRA PRO', sub: 'Kelola sesi antrean, kelas, dan tiket orang tua di sekolah Anda.', submit: 'Masuk', side: 'Belum punya akun?', sideText: 'Daftar sebagai guru, lalu tunggu verifikasi Admin Pusat sebelum mengelola antrean.', sideBtn: 'Daftar sekarang', sideMode: 'signup' },
-    signup: { title: 'Daftar akun guru', sub: 'Akun baru berstatus menunggu sampai Admin Pusat mencocokkan identitas Anda dengan sekolah.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuat sesi, menampilkan QR, dan memanggil antrean.', sideBtn: 'Masuk', sideMode: 'login' },
-    recover: { title: 'Pulihkan kata sandi', sub: 'Masukkan email akun. Tautan untuk membuat kata sandi baru akan dikirim bila email terdaftar.', submit: 'Kirim tautan pemulihan', side: 'Ingat kata sandi?', sideText: 'Kembali ke halaman masuk dan lanjutkan mengelola antrean.', sideBtn: 'Masuk', sideMode: 'login' }
-  };
-
-  function loginView(mode, fromMode) {
-    var t = AUTH_TEXT[mode] || AUTH_TEXT.login;
-    var captcha = '';
-    var sending = false;
-    var formBox = h('div', { class: 'auth-form' });
-    var email = h('input', { id: 'email', type: 'email', autocomplete: 'email', required: true, maxlength: '200', placeholder: 'nama@sekolah.sch.id' });
-    var pass = passInput('password', mode === 'signup' ? 'new-password' : 'current-password');
-    var pass2 = passInput('password2', 'new-password');
-    var name = h('input', { id: 'displayName', maxlength: '80', autocomplete: 'name' });
-    var agree = h('input', { id: 'agree', type: 'checkbox' });
-    var tsBox = h('div', { class: 'ts-box', hidden: true });
-    var submit = btn(t.submit, 'primary wide', null, 'submit');
-    var gate = h('p', { class: 'help center', text: 'Selesaikan verifikasi keamanan untuk melanjutkan.', hidden: !TS_KEY });
-    submit.disabled = !!TS_KEY;
-    function onToken(token) {
-      captcha = token === 'skip' ? '' : token;
-      var ready = !TS_KEY || !!captcha;
-      if (!sending) submit.disabled = !ready;
-      gate.hidden = ready;
-    }
-    function security(body) {
-      if (captcha) body.gotrue_meta_security = { captcha_token: captcha };
-      return body;
-    }
-    var form = h('form', { novalidate: true, onsubmit: function (e) {
-      e.preventDefault();
-      var em = email.value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return flash(formBox, 'Masukkan email yang valid.', 'error');
-      if (mode === 'signup' && name.value.trim().length < 3) return flash(formBox, 'Isi nama lengkap guru.', 'error');
-      if (mode !== 'recover' && pass.input.value.length < 10) return flash(formBox, 'Kata sandi minimal 10 karakter.', 'error');
-      if (mode === 'signup' && pass.input.value !== pass2.input.value) return flash(formBox, 'Ulangi kata sandi dengan isi yang sama.', 'error');
-      if (mode === 'signup' && !agree.checked) return flash(formBox, 'Setujui ketentuan penggunaan untuk mendaftar.', 'error');
-      if (TS_KEY && !captcha) return flash(formBox, 'Selesaikan verifikasi keamanan terlebih dahulu.', 'error');
-      flash(formBox, '');
-      sending = true;
-      busy(submit, true);
-      var p;
-      if (mode === 'login') p = request('/auth/v1/token?grant_type=password', { method: 'POST', anon: true, body: security({ email: em, password: pass.input.value }) }).then(function (d) { saveAuth(d); staff(); });
-      else if (mode === 'signup') p = request('/auth/v1/signup?redirect_to=' + encodeURIComponent(HOME), { method: 'POST', anon: true, body: security({ email: em, password: pass.input.value, data: { display_name: name.value.trim().slice(0, 80) } }) }).then(function (d) {
-        if (d && d.access_token) { saveAuth(d); staff(); }
-        else flash(formBox, 'Periksa email Anda dan buka tautan konfirmasi, lalu masuk untuk melengkapi data sekolah.', 'ok');
-      });
-      else p = request('/auth/v1/recover?redirect_to=' + encodeURIComponent(HOME), { method: 'POST', anon: true, body: security({ email: em }) }).then(function () {
-        flash(formBox, 'Jika email terdaftar, tautan pemulihan telah dikirim.', 'ok');
-      });
-      p.catch(function (err) { flash(formBox, err.message, 'error'); }).then(function () {
-        sending = false;
-        busy(submit, false);
-        if (formBox.isConnected) resetTurnstile(onToken);
-      });
-    } }, [
-      mode === 'signup' ? field('Nama lengkap guru', name) : null,
-      field('Email', email),
-      mode !== 'recover' ? passField('Kata sandi', pass, mode === 'signup' ? 'Minimal 10 karakter. Jangan memakai kata sandi akun lain.' : null) : null,
-      mode === 'signup' ? passField('Ulangi kata sandi', pass2) : null,
-      mode === 'signup' ? h('label', { class: 'check', for: 'agree' }, [agree, h('span', {}, ['Saya menyetujui ', h('a', { href: '/terms/', target: '_blank', rel: 'noopener', text: 'ketentuan penggunaan' }), ' dan ', h('a', { href: '/privacy/', target: '_blank', rel: 'noopener', text: 'kebijakan privasi' }), '.'])]) : null,
-      tsBox,
-      submit,
-      gate,
-      mode !== 'recover' ? h('p', { class: 'help center', text: 'atau' }) : null,
-      mode !== 'recover' ? btn('Lanjutkan dengan Google', 'secondary wide', function () {
-        if (mode === 'signup' && !agree.checked) return flash(formBox, 'Setujui ketentuan penggunaan untuk mendaftar.', 'error');
-        location.assign(BASE + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(HOME));
-      }) : null,
-      mode === 'login' ? h('p', { class: 'center auth-link' }, h('a', { href: '#', text: 'Lupa kata sandi?', onclick: function (e) { e.preventDefault(); loginView('recover', mode); } })) : null
-    ]);
-    put(formBox, 
-      h('img', { class: 'auth-mark', src: '/logo-mark.svg', width: '44', height: '44', alt: '' }),
-      h('h2', { class: 'auth-title', text: t.title }),
-      h('p', { class: 'auth-sub', text: t.sub }),
-      form
-    );
-    var side = h('div', { class: 'auth-side' }, [
-      h('img', { class: 'auth-mark', src: '/logo-mark-dark.svg', width: '44', height: '44', alt: '' }),
-      h('h2', { text: t.side }),
-      h('p', { text: t.sideText }),
-      h('button', { class: 'button ghost-light', type: 'button', text: t.sideBtn, onclick: function () { loginView(t.sideMode, mode); } })
-    ]);
-    var card = h('section', { class: 'auth' + (mode === 'signup' ? ' flip' : '') + (fromMode && fromMode !== mode ? ' swap' : ''), 'aria-label': t.title }, [formBox, side]);
-    render(t.title, [card, h('p', { class: 'help center auth-foot', text: 'Orang tua tidak perlu akun. Pindai QR yang dipasang sekolah untuk mengambil tiket.' })], true);
-    mountTurnstile(tsBox, onToken);
-    if (fromMode) { var first = card.querySelector('input'); if (first) first.focus({ preventScroll: true }); }
-  }
-
-  function passwordResetView() {
-    var panel = h('section', { class: 'panel' });
-    var pass = h('input', { id: 'newPassword', type: 'password', autocomplete: 'new-password', minlength: '10', maxlength: '72' });
-    var submit = btn('Simpan kata sandi baru', 'primary wide', null, 'submit');
-    put(panel, h('form', { novalidate: true, onsubmit: function (e) {
-      e.preventDefault();
-      if (pass.value.length < 10) return flash(panel, 'Kata sandi minimal 10 karakter.', 'error');
-      busy(submit, true);
-      fresh().then(function () { return request('/auth/v1/user', { method: 'PUT', body: { password: pass.value } }); })
-        .then(function () { flash(panel, 'Kata sandi diperbarui.', 'ok'); setTimeout(staff, 900); })
-        .catch(function (err) { flash(panel, err.message, 'error'); }).then(function () { busy(submit, false); });
-    } }, [field('Kata sandi baru', pass), submit]));
-    render('Atur ulang kata sandi', [panel]);
   }
 
   function registrationView(p) {
@@ -606,107 +439,15 @@
     store('session', KEY_STORE, all);
   }
 
-  function copyValue(label, value, box) {
-    return btn('Salin ' + label, 'secondary small', function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(value).then(function () { flash(box, label.charAt(0).toUpperCase() + label.slice(1) + ' tersalin.', 'ok'); }, function () { flash(box, 'Salin manual: ' + value); });
-      else flash(box, 'Salin manual: ' + value);
-    });
-  }
-
-  function payRow(label, value, copyLabel, box, strong) {
-    return h('div', { class: 'pay-row' }, [
-      h('div', {}, [h('span', { class: 'help', text: label }), h(strong ? 'b' : 'span', { class: 'mono pay-val', text: value })]),
-      copyLabel ? copyValue(copyLabel, value.replace(/[^0-9A-Z-]/g, ''), box) : null
-    ]);
-  }
-
-  function orderItem(o, done) {
-    var box = h('div', { class: 'item stack order' });
-    var open = o.status === 'pending' || o.status === 'submitted';
-    put(box, 
-      h('div', { class: 'order-head' }, [
-        h('strong', { text: o.reference + ' · ' + o.quantity + ' penggunaan' }),
-        badge(o.status, ORDER_LABEL)
-      ]),
-      h('p', { class: 'help', text: o.school_name + ' · dibuat ' + fmtTime(o.created_at) + (o.status === 'pending' ? ' · bayar sebelum ' + fmtTime(o.expires_at) : '') })
-    );
-    if (open) {
-      put(box, h('div', { class: 'pay-box' }, [
-        payRow('Bank', BANK.name, null, box),
-        payRow('Atas nama', BANK.holder, null, box),
-        payRow('Nomor rekening', BANK.account, 'nomor rekening', box, true),
-        payRow('Nominal tepat (termasuk kode unik ' + o.unique_code + ')', rupiah(o.total_amount), 'nominal', box, true),
-        payRow('Berita transfer', o.reference, 'berita', box, true)
-      ]));
-    }
-    if (o.status === 'pending') {
-      var sender = h('input', { id: 'snd' + o.order_id, maxlength: '80', autocomplete: 'name', placeholder: 'Nama di rekening pengirim' });
-      var when = h('input', { id: 'tgl' + o.order_id, type: 'date', value: new Date().toLocaleDateString('sv-SE') });
-      var send = btn('Saya sudah transfer', 'primary', null, 'submit');
-      put(box, 
-        h('p', { class: 'help', text: 'Transfer dengan nominal persis seperti di atas agar pembayaran dapat dicocokkan otomatis dengan mutasi rekening.' }),
-        h('form', { novalidate: true, onsubmit: function (e) {
-          e.preventDefault();
-          if (sender.value.trim().length < 2) return flash(box, 'Isi nama pemilik rekening pengirim.', 'error');
-          busy(send, true);
-          rpc('teacher_payment_submit', { p_order_id: o.order_id, p_sender_name: sender.value, p_transfer_date: when.value })
-            .then(function () { done('Konfirmasi transfer ' + o.reference + ' terkirim. Admin akan memverifikasi.'); })
-            .catch(function (err) { flash(box, err.message, 'error'); busy(send, false); });
-        } }, [h('div', { class: 'grid-2' }, [field('Nama pengirim', sender), field('Tanggal transfer', when)]), h('div', { class: 'actions' }, [send, btn('Batalkan tagihan', 'danger', function () {
-          if (!confirm('Batalkan tagihan ' + o.reference + '? Jangan batalkan bila sudah transfer.')) return;
-          rpc('teacher_payment_cancel', { p_order_id: o.order_id }).then(function () { done('Tagihan ' + o.reference + ' dibatalkan.'); }).catch(function (err) { flash(box, err.message, 'error'); });
-        })])])
-      );
-    } else if (o.status === 'submitted') {
-      put(box, h('p', { class: 'help', text: 'Transfer dilaporkan atas nama ' + (o.sender_name || '-') + ' pada ' + (o.transfer_date || '-') + '. Kuota bertambah setelah admin mencocokkan mutasi.' }));
-    } else if (o.status === 'rejected' && o.review_note) {
-      put(box, note('Alasan: ' + o.review_note, 'warn'));
-    } else if (o.status === 'paid') {
-      put(box, h('p', { class: 'help', text: rupiah(o.total_amount) + ' diterima ' + fmtTime(o.verified_at) + '.' }));
-    }
-    return box;
-  }
-
-  function billingPanel(b, done) {
-    var panel = h('section', { class: 'panel', id: 'billing' });
-    var price = b.unit_price || 50000;
-    put(panel, 
-      h('h2', { text: 'Kuota dan pembayaran' }),
-      h('p', { class: 'help', text: 'Harga ' + rupiah(price) + ' per penggunaan. Satu penggunaan = satu sesi antrean pengambilan rapor untuk satu kelas. Kuota berkurang saat sesi dibuat, bukan saat tiket diambil.' })
-    );
-    if (b.schools.length) {
-      put(panel, h('div', { class: 'facts' + (b.schools.length === 1 ? ' one' : b.schools.length === 2 ? ' two' : '') }, b.schools.map(function (s) {
+  function quotaPanel(b) {
+    var open = (b.orders || []).filter(function (o) { return o.status === 'pending' || o.status === 'submitted'; }).length;
+    return h('section', { class: 'panel', id: 'billing' }, [
+      h('div', { class: 'head' }, [h('h2', { text: 'Kuota dan pembayaran' }), h('a', { class: 'button primary', href: '/akun/?pilih=sadira', text: 'Beli kuota di Akun' })]),
+      b.schools.length ? h('div', { class: 'facts' + (b.schools.length === 1 ? ' one' : b.schools.length === 2 ? ' two' : '') }, b.schools.map(function (s) {
         return h('div', {}, [h('b', { text: String(s.balance) }), h('span', { text: 'Sisa kuota · ' + s.name })]);
-      })));
-    }
-    if (b.schools.length) {
-      var schoolSel = h('select', { id: 'paySchool' }, b.schools.map(function (s) { return h('option', { value: s.school_id, text: s.name }); }));
-      var qty = h('input', { id: 'payQty', type: 'number', min: '1', max: '20', value: '1', inputmode: 'numeric' });
-      var total = h('p', { class: 'help', 'aria-live': 'polite' });
-      var buy = btn('Buat tagihan transfer', 'primary', null, 'submit');
-      function preview() {
-        var n = Math.floor(Number(qty.value));
-        total.textContent = n >= 1 && n <= 20 ? 'Total ' + rupiah(n * price) + ' ditambah kode unik Rp1–Rp999 untuk memudahkan verifikasi.' : 'Isi jumlah 1–20.';
-      }
-      qty.addEventListener('input', preview);
-      preview();
-      var buyForm = h('details', { class: 'sub' }, [h('summary', { text: 'Beli kuota lewat transfer bank' }), h('form', { novalidate: true, onsubmit: function (e) {
-        e.preventDefault();
-        var n = Math.floor(Number(qty.value));
-        if (!(n >= 1 && n <= 20)) return flash(panel, 'Jumlah penggunaan harus 1–20.', 'error');
-        busy(buy, true);
-        rpc('teacher_payment_create', { p_school_id: schoolSel.value, p_quantity: n, p_idempotency_key: formKey('pay') })
-          .then(function (o) { dropKey('pay'); done('Tagihan ' + o.reference + ' dibuat. Transfer ' + rupiah(o.total_amount) + ' sesuai petunjuk.'); })
-          .catch(function (err) { flash(panel, err.message, 'error'); busy(buy, false); });
-      } }, [b.schools.length > 1 ? field('Sekolah', schoolSel) : null, field('Jumlah penggunaan', qty), total, buy])]);
-      put(panel, buyForm);
-    }
-    var orders = b.orders || [];
-    if (orders.length) {
-      put(panel, h('h3', { text: 'Tagihan' }));
-      orders.forEach(function (o) { put(panel, orderItem(o, done)); });
-    }
-    return panel;
+      })) : null,
+      h('p', { class: 'help', text: rupiah(b.unit_price || 50000) + ' per penggunaan. Pembelian kuota, instruksi transfer, dan riwayat tagihan ada di halaman Akun Rutusdev Edu bersama paket PRO lainnya.' + (open ? ' Ada ' + open + ' tagihan berjalan.' : '') })
+    ]);
   }
 
   function teacherView(message) {
@@ -726,7 +467,7 @@
       function showQuota() {
         var opt = classSel.options[classSel.selectedIndex];
         var n = opt ? Number(left[opt.getAttribute('data-school')] || 0) : 0;
-        quota.textContent = n > 0 ? 'Sisa kuota sekolah: ' + n + ' penggunaan. Membuat sesi memakai 1 penggunaan.' : 'Kuota sekolah habis. Beli kuota di bagian Kuota dan pembayaran.';
+        quota.textContent = n > 0 ? 'Sisa kuota sekolah: ' + n + ' penggunaan. Membuat sesi memakai 1 penggunaan.' : 'Kuota sekolah habis. Beli kuota di halaman Akun.';
         quota.className = n > 0 ? 'help' : 'help warn-text';
       }
       classSel.addEventListener('change', showQuota);
@@ -750,7 +491,7 @@
           btn('Kelola', 'secondary', function () { sessionDetail(s.session_id); })
         ]));
       });
-      render('Panel guru', [panel, billingPanel(bill, teacherView), list]);
+      render('Panel guru', [panel, quotaPanel(bill), list]);
     }).catch(function (e) { render('Panel guru', [note(e.message, 'error')]); });
   }
 
@@ -914,11 +655,12 @@
     if (p.access_token) {
       saveAuth({ access_token: p.access_token, refresh_token: p.refresh_token, expires_in: p.expires_in, expires_at: p.expires_at });
       history.replaceState(null, '', location.pathname);
-      return p.type === 'recovery' ? passwordResetView() : staff();
+      if (p.type === 'recovery') { location.replace('/akun/'); return; }
+      return staff();
     }
     if (p.error_description) {
       history.replaceState(null, '', location.pathname);
-      render('Tautan tidak berlaku', [note(p.error_description.slice(0, 200), 'error'), btn('Kembali', 'primary', function () { loginView('login'); })]);
+      render('Tautan tidak berlaku', [note(p.error_description.slice(0, 200), 'error'), h('a', { class: 'button primary', href: LOGIN, text: 'Masuk lewat Akun Rutusdev Edu' })]);
       return;
     }
     if (p.t && /^[0-9a-f]{64}$/.test(p.t)) return ticketView(p.t);
@@ -930,12 +672,18 @@
     var a = auth;
     clearAuth();
     if (a) fetch(BASE + '/auth/v1/logout', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + a.access_token }, credentials: 'omit' }).catch(function () {});
-    loginView('login');
+    location.replace('/akun/');
   });
 
   if (!configured()) { notConfigured(); return; }
-  var saved = store('session', AUTH_STORE);
-  if (saved && saved.access_token && saved.refresh_token) { auth = saved; signOutBtn.hidden = false; }
+  var saved = REF ? store('local', AUTH_STORE) : null;
+  if (saved && saved.access_token && saved.refresh_token) { auth = { access_token: saved.access_token, refresh_token: saved.refresh_token, expires_at: Number(saved.expires_at) || 0 }; signOutBtn.hidden = false; }
+  window.addEventListener('storage', function (e) {
+    if (e.key !== AUTH_STORE) return;
+    var v = null; try { v = JSON.parse(e.newValue || 'null'); } catch (x) { v = null; }
+    if (v && v.access_token) auth = { access_token: v.access_token, refresh_token: v.refresh_token, expires_at: Number(v.expires_at) || 0 };
+    else if (auth) { auth = null; toLogin(); }
+  });
   window.addEventListener('hashchange', route);
   route();
 }());

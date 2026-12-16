@@ -4,7 +4,7 @@ import { TurnstileWidget, type TurnstileHandle } from './Turnstile';
 
 type Mode = 'masuk' | 'daftar' | 'lupa';
 
-export function Login({ notice }: { notice?: string }) {
+export function Login({ notice, note }: { notice?: string; note?: string }) {
   const [mode, setMode] = useState<Mode>('masuk');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
@@ -49,16 +49,17 @@ export function Login({ notice }: { notice?: string }) {
 
   const title = mode === 'masuk' ? 'Masuk ke Akun Rutusdev Edu' : mode === 'daftar' ? 'Buat Akun Rutusdev Edu' : 'Atur ulang kata sandi';
   return (
-    <main className="min-h-[80vh] flex items-center justify-center px-4 py-10">
-      <div className="rt-card w-full max-w-md p-6 sm:p-8 shadow-xl">
+    <section id="masuk" aria-labelledby="masuk-judul" className="scroll-mt-4">
+      <div className="rt-card w-full max-w-md mx-auto p-6 sm:p-8 shadow-xl">
         <div className="flex items-center gap-3">
           <img src="/logo-mark.svg" alt="" width={44} height={44} className="w-11 h-11" />
           <div>
             <p className="rt-label">Rutusdev Edu</p>
-            <h1 className="text-2xl font-semibold leading-tight">{title}</h1>
+            <h2 id="masuk-judul" className="text-2xl font-semibold leading-tight">{title}</h2>
           </div>
         </div>
-        <p className="mt-4 text-sm text-neutral-600 leading-relaxed">Satu akun untuk paket PRO, cadangan cloud studio, Hadir, dan SADIRA PRO.</p>
+        <p className="mt-4 text-sm text-neutral-600 leading-relaxed">Satu akun untuk paket PRO, cadangan cloud studio, Hadir, dan SADIRA PRO. Masuk cukup di sini.</p>
+        {note && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{note}</p>}
         {msg && <p role={msg.t === 'err' ? 'alert' : 'status'} className={`mt-4 rounded-lg border px-3 py-2 text-sm ${msg.t === 'err' ? 'border-red-200 bg-red-50 text-red-900' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>{msg.s}</p>}
         {mode !== 'lupa' && (
           <>
@@ -86,6 +87,6 @@ export function Login({ notice }: { notice?: string }) {
             : <button type="button" className="text-sky-800 underline" onClick={() => { setMode('masuk'); setMsg(null); }}>Kembali ke halaman masuk</button>}
         </div>
       </div>
-    </main>
+    </section>
   );
 }

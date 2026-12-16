@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { api, configured, db, friendly, rpc, tgl, type Cloud, type Me } from './lib';
-import { Login } from './Login';
+import { api, configured, db, friendly, needsPlan, readFlow, rpc, saveFlow, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
+import { Hub } from './Hub';
 import { Skeleton } from './Skel';
 import { Footer } from './Footer';
 
@@ -50,6 +50,8 @@ export default function App() {
   const [cloud, setCloud] = useState<Cloud | null>(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState<Tab>(() => (TABS.find(t => '#' + t.id === window.location.hash)?.id) || 'paket');
+  const [flow, setFlow] = useState<Flow>(readFlow);
+  const [leaving, setLeaving] = useState(false);
   const urlErr = new URLSearchParams(window.location.search).get('error_description') || new URLSearchParams(window.location.hash.slice(1)).get('error_description') || '';
 
   useEffect(() => {
@@ -68,11 +70,18 @@ export default function App() {
   }, []);
   useEffect(() => { if (session) reload(); else { setMe(null); setCloud(null); } }, [session?.user.id, reload]);
 
+  useEffect(() => {
+    if (!session || !flow.next || leaving) return;
+    if (needsPlan(flow) && me?.entitlement.status !== 'active') return;
+    const next = flow.next; saveFlow({ next: '', pick: '' }); setLeaving(true); window.location.replace(next);
+  }, [session, me, flow, leaving]);
+  useEffect(() => { if (session && flow.pick && !flow.next) { setTab('paket'); saveFlow({ next: '', pick: '' }); } }, [session, flow]);
+
   const go = (t: Tab) => { setTab(t); history.replaceState(null, '', '#' + t); };
 
   if (!configured) return <main className="max-w-xl mx-auto p-6"><h1 className="text-2xl font-semibold">Akun Rutusdev Edu</h1><p className="mt-3 text-neutral-700">Layanan akun belum dihubungkan. Coba lagi nanti.</p></main>;
-  if (session === undefined) return <main className="max-w-5xl mx-auto p-6"><Skeleton /></main>;
-  if (!session) return <Login notice={urlErr ? friendly(urlErr) : undefined} />;
+  if (session === undefined || leaving || (session && flow.next && !needsPlan(flow))) return <main className="max-w-5xl mx-auto p-6" aria-busy="true"><Skeleton /></main>;
+  if (!session) return <Hub flow={flow} setFlow={setFlow} notice={urlErr ? friendly(urlErr) : undefined} />;
 
   const e = me?.entitlement;
   return (
@@ -97,6 +106,7 @@ export default function App() {
         </nav>
       </section>
 
+      {flow.next && needsPlan(flow) && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Selesaikan pembayaran paket di bawah. Setelah paket aktif, Anda akan diarahkan kembali ke {SERVICES[flow.next]}. <a className="underline font-semibold" href={flow.next} onClick={() => saveFlow({ next: '', pick: '' })}>Kembali sekarang</a></p>}
       {recovery && <div className="mt-4"><NewPassword done={() => setRecovery(false)} /></div>}
       {err && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{err} <button type="button" className="underline" onClick={() => reload()}>Coba lagi</button></p>}
 
@@ -106,7 +116,7 @@ export default function App() {
       <main className="mt-4" role="tabpanel">
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
-            {tab === 'paket' && <Paket me={me} cloud={cloud} reload={reload} />}
+            {tab === 'paket' && <Paket me={me} cloud={cloud} reload={reload} pick={flow.pick} />}
             {tab === 'sekolah' && <Sekolah me={me} reload={reload} goPaket={() => go('paket')} />}
             {tab === 'pengumpul' && <Pengumpul ent={me.entitlement} />}
             {tab === 'cadangan' && <Cadangan ent={me.entitlement} />}

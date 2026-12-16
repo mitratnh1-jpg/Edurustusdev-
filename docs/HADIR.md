@@ -31,10 +31,11 @@ Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
 ## Perubahan dari Absenhndx
 
 - **Konfigurasi:** modal isian URL/kunci database dihapus. Koneksi dibaca dari `config.js` SADIRA PRO, dengan cadangan `import.meta.env`.
-- **Login:**
-  - Email + kata sandi dengan Turnstile.
-  - Tombol "Lanjutkan dengan Google", dialihkan kembali ke `/tools/hadir/`.
-  - Mode simulasi dengan data contoh lokal.
+- **Login:** Hadir tidak punya formulir masuk sendiri.
+  - Tombol "Masuk dengan Akun Rutusdev Edu" membuka `/akun/?next=/tools/hadir/&pilih=hadir`. Setelah masuk (Google atau email + Turnstile), guru langsung kembali ke Hadir.
+  - Sesi dibaca dari penyimpanan login bersama di domain yang sama.
+  - Mode simulasi dengan data contoh lokal tetap ada.
+- **Footer:** tanpa tombol donasi (layanan akun/PRO). Gantinya tombol "Akun dan paket PRO".
 - **Tampilan:**
   - Gaya neobrutalist diganti tema Lesson Planner: latar `#fcfbfa`, garis `#e5e0da`, biru `#0369A1`, font Space Grotesk/Inter/JetBrains Mono.
   - Tombol tutup merah.

@@ -38,6 +38,7 @@ globalThis.fetch = async (u, init = {}) => {
     const b = JSON.parse(init.body);
     if (b.p_action === 'entitlement') return Response.json(ents[b.p_args.user_id]);
     if (b.p_action === 'ended_users') return Response.json(ended);
+    if (b.p_action === 'plans') return Response.json({ plans: [{ code: 'studio', name: 'PRO Studio', monthly_price: 39000 }], sadira_price: 50000 });
     if (b.p_action === 'payment_confirm') return Response.json({ ok: true, users: [U1] });
     return Response.json({ ok: true });
   }
@@ -57,6 +58,7 @@ r = await put('utama', gz({ a: 1 }), 0); ok(r.status === 402, 'simpan cloud tanp
 ents[U1] = studio();
 r = await put('utama', gz({ a: 1 }), 0); ok(r.status === 402, 'cache hak akses 10 menit tetap dipakai');
 r = await call('/api/edu/me?fresh=1', { headers: auth(T1) }); j = await r.json(); ok(j.entitlement.plan === 'studio', 'segarkan hak akses');
+{ const r = await call('/api/edu/plans'); const j = await r.json(); ok(r.status === 200 && j.plans[0].code === 'studio' && j.sadira_price === 50000 && /max-age=3600/.test(r.headers.get('Cache-Control') || ''), 'katalog paket publik tanpa login, dengan cache 1 jam'); }
 const n0 = calls; await call('/api/edu/me', { headers: auth(T1) }); ok(calls === n0, 'token dan hak akses dari cache, tanpa panggilan database cloud');
 r = await put('utama', Buffer.from('bukan gzip'), 0); ok(r.status === 400, 'format non-gzip ditolak');
 r = await put('utama', gz({ a: 1 }), 0); j = await r.json(); ok(r.status === 200 && j.version === 1, 'simpan versi 1');

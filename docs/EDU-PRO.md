@@ -2,6 +2,19 @@
 
 Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Media Studio, Quiz Studio, Worksheet Studio) dan Hadir. Semua dikelola dari satu halaman: **`/akun/`**.
 
+## Satu pintu: `/akun/`
+
+- **Belum masuk:** `/akun/` menampilkan katalog semua paket PRO (Studio, Complete, Sekolah 10/30, SADIRA PRO), formulir masuk/daftar (Google atau email + Turnstile), dan daftar versi gratis.
+- **Hanya di sini ada formulir masuk.** Hadir, SADIRA PRO, dan tombol Cloud studio tidak punya layar masuk sendiri. Mereka mengarahkan ke `/akun/?next=<layanan>&pilih=<paket>` dan memakai sesi bersama (`localStorage` `sb-<ref>-auth-token`, satu domain).
+- **Setelah masuk:**
+  - Bila `pilih` adalah paket berbayar dan guru belum punya paket aktif, guru tetap di Paket & tagihan dengan kartu paket itu disorot. Ada spanduk "kembali ke <layanan>"; setelah paket aktif, guru diarahkan otomatis.
+  - Bila tidak, guru langsung kembali ke `next`.
+  - `next` hanya boleh salah satu jalur layanan yang dikenal (allowlist di `web/src/akun/lib.ts`). Tujuan lain diabaikan.
+  - `next`/`pilih` disimpan di `sessionStorage`, jadi tetap ada setelah kembali dari Google.
+- **Semua tagihan di satu halaman:** paket Edu PRO dan kuota SADIRA PRO (`teacher_billing`, `teacher_payment_create/submit/cancel`). Bagian SADIRA hanya memanggil database bila `edu_me().sadira.status = 'active'`.
+- **Katalog publik:** `GET /api/edu/plans` mengambil `server_edu('plans')` lalu disimpan di cache Cloudflare 1 jam. Pengunjung anonim tidak menyentuh database.
+- **Versi gratis tetap berdiri sendiri** tanpa akun: kelima studio dan SADIRA MANDIRI. Halaman PRO (`/akun/`, SADIRA PRO, Hadir) tidak menampilkan tombol donasi.
+
 ## Arsitektur singkat
 
 | Bagian | Tempat | Alasan |
@@ -127,9 +140,7 @@ Penghapusan dibatasi per putaran, jadi D1 tidak terkunci lama.
    - `supabase/migrations/20261218000000_hadir.sql`, bila belum dijalankan;
    - `supabase/migrations/20261219000000_edu_pro.sql`.
 2. D1: `npx wrangler d1 migrations apply rutusdev-edu --remote` (0024 dan 0025).
-3. Auth → URL Configuration → Redirect URLs, tambahkan:
-   - `https://edu.rutusdev.com/akun/`
-   - `https://edu.rutusdev.com/tools/hadir/`
+3. Auth → URL Configuration → Redirect URLs, tambahkan `https://edu.rutusdev.com/akun/`. Ini satu-satunya halaman masuk; URL Hadir/SADIRA lama boleh dibiarkan.
 4. Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada.
 
 ## Uji
