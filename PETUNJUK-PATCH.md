@@ -53,11 +53,20 @@
 - **Katalog paket publik** `GET /api/edu/plans` disimpan di cache 1 jam, jadi pengunjung anonim tidak menyentuh database.
 - **`edu_me()`** kini juga mengembalikan status SADIRA PRO guru. Fungsi `edu.plans_json()` baru.
 
+## Tambahan: keranjang, ketengan, dan ruang kerja berbayar
+
+- Paket ketengan Rp50.000/bulan per aplikasi (Lesson Planner, Quiz Studio, Worksheet Studio, Assessment Studio, Learning Media Studio, Hadir).
+- Keranjang dan checkout di `/akun/`; periode 1, 6, atau 12 bulan; satu transfer untuk seluruh keranjang.
+- Setelah **Saya sudah transfer**, aplikasi langsung terbuka sementara 3 hari di ruang kerja akun sampai admin memverifikasi.
+- Ruang kerja terintegrasi (aplikasi dibuka di dalam akun) hanya untuk paket berbayar. Akun gratis memakai aplikasi mandiri.
+- Tampilan masuk/daftar `/akun/` mengikuti gaya login SADIRA.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
    1. `supabase/migrations/20261218000000_hadir.sql`, bila belum dijalankan;
-   2. `supabase/migrations/20261219000000_edu_pro.sql`.
+   2. `supabase/migrations/20261219000000_edu_pro.sql`;
+   3. `supabase/migrations/20261220000000_edu_keranjang.sql` (keranjang, ketengan, akses sementara).
 2. **D1:** jalankan perintah berikut (menerapkan 0024 dan 0025). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
@@ -74,6 +83,7 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
   ```sql
   drop trigger if exists hadir_class_limit on public.classes;
   drop schema edu cascade;
+  drop function if exists public.edu_checkout(jsonb, text);
   ```
   Lalu jalankan ulang definisi `teacher_payment_create` dari migrasi SADIRA bila ingin kode unik 1–999 lagi.
 

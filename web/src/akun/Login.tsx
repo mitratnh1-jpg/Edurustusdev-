@@ -4,17 +4,47 @@ import { TurnstileWidget, type TurnstileHandle } from './Turnstile';
 
 type Mode = 'masuk' | 'daftar' | 'lupa';
 
+const TEXT: Record<Mode, { title: string; sub: string; submit: string; side: string; sideText: string; sideBtn: string; sideMode: Mode }> = {
+  masuk: { title: 'Masuk ke Akun Rutusdev Edu', sub: 'Satu akun untuk paket PRO, ruang kerja aplikasi, Hadir, dan SADIRA PRO.', submit: 'Masuk', side: 'Belum punya akun?', sideText: 'Daftar sekali, lalu pilih paket. Aplikasi yang dibayar langsung terbuka di ruang kerja akun.', sideBtn: 'Daftar sekarang', sideMode: 'daftar' },
+  daftar: { title: 'Buat akun guru', sub: 'Gratis membuat akun. Paket PRO dipilih dan dibayar setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
+  lupa: { title: 'Pulihkan kata sandi', sub: 'Masukkan email akun. Tautan untuk membuat kata sandi baru dikirim bila email terdaftar.', submit: 'Kirim tautan pemulihan', side: 'Ingat kata sandi?', sideText: 'Kembali ke halaman masuk dan lanjutkan ke ruang kerja.', sideBtn: 'Masuk', sideMode: 'masuk' },
+};
+
+function Pass({ id, value, onChange, auto, label, help }: { id: string; value: string; onChange: (v: string) => void; auto: string; label: string; help?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="au-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="au-pass">
+        <input id={id} type={show ? 'text' : 'password'} autoComplete={auto} maxLength={72} value={value} onChange={e => onChange(e.target.value)} />
+        <button type="button" className="au-eye" aria-label={show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={show} aria-controls={id} onClick={() => setShow(!show)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+        </button>
+      </div>
+      {help && <p className="au-help">{help}</p>}
+    </div>
+  );
+}
+
 export function Login({ notice, note }: { notice?: string; note?: string }) {
   const [mode, setMode] = useState<Mode>('masuk');
+  const [swap, setSwap] = useState(false);
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
+  const [pass2, setPass2] = useState('');
+  const [agree, setAgree] = useState(false);
   const [cap, setCap] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ t: 'ok' | 'err'; s: string } | null>(notice ? { t: 'err', s: notice } : null);
   const ts = useRef<TurnstileHandle>(null);
   const back = window.location.origin + '/akun/';
+  const t = TEXT[mode];
+
+  const go = (m: Mode) => { setMode(m); setSwap(true); setMsg(null); setPass(''); setPass2(''); setCap(null); };
 
   async function google() {
+    if (mode === 'daftar' && !agree) return setMsg({ t: 'err', s: 'Setujui ketentuan penggunaan untuk mendaftar.' });
     setBusy(true); setMsg(null);
     const { error } = await db().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back } });
     if (error) { setMsg({ t: 'err', s: friendly(error.message) }); setBusy(false); }
@@ -22,23 +52,28 @@ export function Login({ notice, note }: { notice?: string; note?: string }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setMsg({ t: 'err', s: 'Isi email yang valid.' });
-    if (mode !== 'lupa' && pass.length < 8) return setMsg({ t: 'err', s: 'Kata sandi minimal 8 karakter.' });
-    if (SITE_KEY && !cap) return setMsg({ t: 'err', s: 'Tunggu verifikasi keamanan selesai.' });
+    const em = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return setMsg({ t: 'err', s: 'Masukkan email yang valid.' });
+    if (mode === 'daftar' && name.trim().length < 3) return setMsg({ t: 'err', s: 'Isi nama lengkap guru.' });
+    if (mode === 'masuk' && !pass) return setMsg({ t: 'err', s: 'Isi kata sandi.' });
+    if (mode === 'daftar' && pass.length < 10) return setMsg({ t: 'err', s: 'Kata sandi minimal 10 karakter.' });
+    if (mode === 'daftar' && pass !== pass2) return setMsg({ t: 'err', s: 'Ulangi kata sandi dengan isi yang sama.' });
+    if (mode === 'daftar' && !agree) return setMsg({ t: 'err', s: 'Setujui ketentuan penggunaan untuk mendaftar.' });
+    if (SITE_KEY && !cap) return setMsg({ t: 'err', s: 'Selesaikan verifikasi keamanan terlebih dahulu.' });
     setBusy(true); setMsg(null);
     const options = SITE_KEY && cap ? { captchaToken: cap } : {};
     try {
       if (mode === 'masuk') {
-        const { error } = await db().auth.signInWithPassword({ email: email.trim(), password: pass, options });
+        const { error } = await db().auth.signInWithPassword({ email: em, password: pass, options });
         if (error) throw error;
       } else if (mode === 'daftar') {
-        const { error } = await db().auth.signUp({ email: email.trim(), password: pass, options: { ...options, emailRedirectTo: back } });
+        const { data, error } = await db().auth.signUp({ email: em, password: pass, options: { ...options, emailRedirectTo: back, data: { display_name: name.trim().slice(0, 80) } } });
         if (error) throw error;
-        setMsg({ t: 'ok', s: 'Pendaftaran terkirim. Buka email Anda dan tekan tautan konfirmasi, lalu masuk.' });
+        if (!data.session) setMsg({ t: 'ok', s: 'Periksa email Anda dan buka tautan konfirmasi, lalu masuk.' });
       } else {
-        const { error } = await db().auth.resetPasswordForEmail(email.trim(), { ...options, redirectTo: back });
+        const { error } = await db().auth.resetPasswordForEmail(em, { ...options, redirectTo: back });
         if (error) throw error;
-        setMsg({ t: 'ok', s: 'Jika email terdaftar, tautan atur ulang kata sandi sudah dikirim.' });
+        setMsg({ t: 'ok', s: 'Jika email terdaftar, tautan pemulihan sudah dikirim.' });
       }
     } catch (err) {
       setMsg({ t: 'err', s: friendly(err instanceof Error ? err.message : String(err)) });
@@ -47,44 +82,41 @@ export function Login({ notice, note }: { notice?: string; note?: string }) {
     }
   }
 
-  const title = mode === 'masuk' ? 'Masuk ke Akun Rutusdev Edu' : mode === 'daftar' ? 'Buat Akun Rutusdev Edu' : 'Atur ulang kata sandi';
   return (
-    <section id="masuk" aria-labelledby="masuk-judul" className="scroll-mt-4">
-      <div className="rt-card w-full max-w-md mx-auto p-6 sm:p-8 shadow-xl">
-        <div className="flex items-center gap-3">
-          <img src="/logo-mark.svg" alt="" width={44} height={44} className="w-11 h-11" />
-          <div>
-            <p className="rt-label">Rutusdev Edu</p>
-            <h2 id="masuk-judul" className="text-2xl font-semibold leading-tight">{title}</h2>
-          </div>
+    <section id="masuk" className="scroll-mt-4">
+      <div className={`au-auth${mode === 'daftar' ? ' flip' : ''}${swap ? ' swap' : ''}`} key={mode} aria-label={t.title}>
+        <div className="au-form">
+          <img className="au-mark" src="/logo-mark.svg" width={44} height={44} alt="" />
+          <h2 className="au-title">{t.title}</h2>
+          <p className="au-sub">{t.sub}</p>
+          {note && <p className="au-note">{note}</p>}
+          {msg && <p role={msg.t === 'err' ? 'alert' : 'status'} className={msg.t === 'err' ? 'au-msg err' : 'au-msg ok'}>{msg.s}</p>}
+          <form onSubmit={submit} noValidate>
+            {mode === 'daftar' && <div className="au-field"><label htmlFor="nm">Nama lengkap guru</label><input id="nm" autoComplete="name" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></div>}
+            <div className="au-field"><label htmlFor="em">Email</label><input id="em" type="email" autoComplete="email" maxLength={200} placeholder="nama@sekolah.sch.id" value={email} onChange={e => setEmail(e.target.value)} /></div>
+            {mode !== 'lupa' && <Pass id="pw" label="Kata sandi" value={pass} onChange={setPass} auto={mode === 'daftar' ? 'new-password' : 'current-password'} help={mode === 'daftar' ? 'Minimal 10 karakter. Jangan memakai kata sandi akun lain.' : undefined} />}
+            {mode === 'daftar' && <Pass id="pw2" label="Ulangi kata sandi" value={pass2} onChange={setPass2} auto="new-password" />}
+            {mode === 'daftar' && (
+              <label className="au-check" htmlFor="agree">
+                <input id="agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
+                <span>Saya menyetujui <a href="/terms/" target="_blank" rel="noopener">ketentuan penggunaan</a> dan <a href="/privacy/" target="_blank" rel="noopener">kebijakan privasi</a>.</span>
+              </label>
+            )}
+            {SITE_KEY && <div className="au-ts"><TurnstileWidget ref={ts} siteKey={SITE_KEY} action={mode === 'masuk' ? 'login' : mode === 'daftar' ? 'signup' : 'reset'} onToken={setCap} onError={s => setMsg({ t: 'err', s })} /></div>}
+            <button type="submit" className="au-btn au-primary" disabled={busy || (!!SITE_KEY && !cap)}>{busy ? 'Memproses…' : t.submit}</button>
+            {SITE_KEY && !cap && <p className="au-help center">Selesaikan verifikasi keamanan untuk melanjutkan.</p>}
+          </form>
+          {mode !== 'lupa' && <>
+            <p className="au-help center">atau</p>
+            <button type="button" className="au-btn" onClick={google} disabled={busy}>Lanjutkan dengan Google</button>
+          </>}
+          {mode === 'masuk' && <p className="au-link"><button type="button" onClick={() => go('lupa')}>Lupa kata sandi?</button></p>}
         </div>
-        <p className="mt-4 text-sm text-neutral-600 leading-relaxed">Satu akun untuk paket PRO, cadangan cloud studio, Hadir, dan SADIRA PRO. Masuk cukup di sini.</p>
-        {note && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{note}</p>}
-        {msg && <p role={msg.t === 'err' ? 'alert' : 'status'} className={`mt-4 rounded-lg border px-3 py-2 text-sm ${msg.t === 'err' ? 'border-red-200 bg-red-50 text-red-900' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>{msg.s}</p>}
-        {mode !== 'lupa' && (
-          <>
-            <button type="button" onClick={google} disabled={busy} className="rt-btn w-full mt-5 !py-3">Lanjutkan dengan Google</button>
-            <p className="my-4 text-center text-xs text-neutral-500">atau dengan email</p>
-          </>
-        )}
-        <form onSubmit={submit} noValidate className="space-y-3">
-          <div>
-            <label htmlFor="em" className="text-sm font-medium">Email</label>
-            <input id="em" type="email" autoComplete="email" className="rt-input mt-1" value={email} onChange={e => setEmail(e.target.value)} placeholder="guru@sekolah.belajar.id" />
-          </div>
-          {mode !== 'lupa' && (
-            <div>
-              <label htmlFor="pw" className="text-sm font-medium">Kata sandi</label>
-              <input id="pw" type="password" autoComplete={mode === 'daftar' ? 'new-password' : 'current-password'} className="rt-input mt-1" value={pass} onChange={e => setPass(e.target.value)} placeholder="Minimal 8 karakter" />
-            </div>
-          )}
-          {SITE_KEY && <TurnstileWidget ref={ts} siteKey={SITE_KEY} action={mode === 'masuk' ? 'login' : mode === 'daftar' ? 'signup' : 'reset'} onToken={setCap} onError={s => setMsg({ t: 'err', s })} />}
-          <button type="submit" disabled={busy} className="rt-btn rt-btn-primary w-full !py-3">{busy ? 'Memproses…' : mode === 'masuk' ? 'Masuk' : mode === 'daftar' ? 'Daftar' : 'Kirim tautan'}</button>
-        </form>
-        <div className="mt-4 flex flex-wrap justify-between gap-2 text-sm">
-          {mode === 'masuk'
-            ? <><button type="button" className="text-sky-800 underline" onClick={() => { setMode('daftar'); setMsg(null); }}>Belum punya akun? Daftar</button><button type="button" className="text-sky-800 underline" onClick={() => { setMode('lupa'); setMsg(null); }}>Lupa kata sandi</button></>
-            : <button type="button" className="text-sky-800 underline" onClick={() => { setMode('masuk'); setMsg(null); }}>Kembali ke halaman masuk</button>}
+        <div className="au-side">
+          <img className="au-mark" src="/logo-mark-dark.svg" width={44} height={44} alt="" />
+          <h2>{t.side}</h2>
+          <p>{t.sideText}</p>
+          <button type="button" className="au-ghost" onClick={() => go(t.sideMode)}>{t.sideBtn}</button>
         </div>
       </div>
     </section>

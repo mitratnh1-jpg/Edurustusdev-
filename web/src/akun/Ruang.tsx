@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { addToCart, appStatus, APPS, canOpen, rp, tgl, type AppDef, type Me } from './lib';
+
+export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => void; toCart: () => void }) {
+  const e = me.entitlement;
+  const [msg, setMsg] = useState('');
+  const price = (a: AppDef) => me.plans.find(p => p.code === a.plan)?.monthly_price || 0;
+  const items = (e.items || []).filter(i => new Date(i.ends_at).getTime() > Date.now());
+  return (
+    <div className="space-y-5">
+      {e.provisional && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">Sebagian akses masih sementara sambil admin mencocokkan transfer Anda. Akses penuh berlaku otomatis setelah diverifikasi.</p>}
+      {msg && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <button type="button" className="underline font-semibold" onClick={toCart}>Buka keranjang</button></p>}
+      <section aria-labelledby="ruang-judul">
+        <h2 id="ruang-judul" className="text-lg font-semibold">Ruang kerja</h2>
+        <p className="text-sm text-neutral-700 mb-3">Aplikasi berbayar terbuka di sini tanpa keluar dari akun. Data cloud mengikuti akun Anda.</p>
+        <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {APPS.map(a => {
+            const ok = canOpen(e, a), st = appStatus(e, a);
+            return (
+              <li key={a.slug} className={`rt-card p-5 flex flex-col ${ok ? '' : 'bg-neutral-50'}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-semibold">{a.name}</h3>
+                  <span className={`text-xs border rounded px-2 py-0.5 shrink-0 ${ok ? (st.provisional ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200') : 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
+                    {ok ? (a.slug === 'sadira' ? 'Kuota per sesi' : st.provisional ? 'Sementara' : 'Aktif') : 'Terkunci'}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-neutral-700">{a.desc}</p>
+                {ok && st.until && <p className="mt-1 text-xs text-neutral-600">{st.provisional ? 'Menunggu verifikasi, akses sementara sampai ' : 'Aktif sampai '}{tgl(st.until)}</p>}
+                <div className="mt-auto pt-4">
+                  {ok
+                    ? <button type="button" className="rt-btn rt-btn-primary w-full" onClick={() => open(a.slug)}>Buka {a.name}</button>
+                    : <button type="button" className="rt-btn w-full" onClick={() => setMsg(addToCart(me.plans, a.plan))}>Tambah ke keranjang · {rp(price(a))}/bulan</button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      {items.length > 0 && (
+        <section className="rt-card p-5">
+          <h2 className="text-lg font-semibold">Paket aktif</h2>
+          <ul className="mt-2 divide-y divide-[#e5e0da] text-sm">
+            {items.map(i => <li key={i.plan + i.ends_at} className="py-2 flex flex-wrap justify-between gap-2"><span className="font-semibold">{i.name}{i.provisional && <span className="ml-2 font-normal text-sky-900">sementara</span>}</span><span className="text-neutral-700">sampai {tgl(i.ends_at)}</span></li>)}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function Frame({ app, back }: { app: AppDef; back: () => void }) {
+  const [ready, setReady] = useState(false);
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col bg-white">
+      <div className="h-[60px] shrink-0 flex items-center gap-3 px-3 border-b border-[#e5e0da] bg-[#FAF7F2]">
+        <button type="button" className="rt-btn rt-btn-sm" onClick={back}>← Ruang kerja</button>
+        <img src="/logo-mark.svg" alt="" width={24} height={24} className="w-6 h-6 hidden sm:block" />
+        <h1 className="font-semibold truncate text-base">{app.name}</h1>
+      </div>
+      {!ready && <div className="absolute inset-x-0 top-[60px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
+      <iframe key={app.slug} src={app.path} title={app.name} className="ruang-frame w-full border-0" allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => setReady(true)} />
+    </div>
+  );
+}

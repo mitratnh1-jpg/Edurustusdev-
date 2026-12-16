@@ -26,7 +26,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' }) + '.c2lnbmF0dXJl';
 const T1 = jwt(U1), T2 = jwt(U2);
 const ents = { [U1]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 }, [U2]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 } };
-const studio = (o = {}) => ({ status: 'active', plan: 'studio', features: ['studio'], docs_limit: 2, storage_mb: 1, submissions_month: 3, ...o });
+const studio = (o = {}) => ({ status: 'active', plan: 'studio', features: ['assessment-studio', 'learning-media-studio', 'lesson-planner', 'quiz-studio', 'studio', 'worksheet-studio'], docs_limit: 2, storage_mb: 1, submissions_month: 3, ...o });
 let ended = [], calls = 0;
 globalThis.fetch = async (u, init = {}) => {
   u = String(u); calls++;
@@ -74,6 +74,15 @@ r = await call('/api/edu/docs/zzz', { headers: auth(T1) }); ok(r.status === 400,
 r = await call('/api/edu/docs', { headers: auth(T1) }); j = await r.json(); ok(j.docs.length === 2 && !('body' in j.docs[0]), 'daftar cadangan tanpa isi');
 r = await call('/api/edu/me', { headers: auth(T1), method: 'GET' }); j = await r.json(); ok(j.usage.docs === 2 && j.usage.doc_bytes > 0, 'pemakaian dihitung');
 r = await call('/api/edu/docs', { headers: auth(T1, { Origin: 'https://jahat.example' }) }); ok(r.status === 403, 'origin asing ditolak');
+ents[U2] = { status: 'active', plan: 'lesson', features: ['lesson-planner'], docs_limit: 5, storage_mb: 5, submissions_month: 0 };
+await call('/api/edu/me?fresh=1', { headers: auth(T2) });
+r = await put('ketengan', gz({ k: 1 }), 0, T2); ok(r.status === 200, 'ketengan Lesson Planner bisa simpan di Lesson Planner');
+r = await call('/api/edu/docs/quiz-studio/ketengan', { method: 'PUT', headers: auth(T2, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ k: 1 }) }); j = await r.json();
+ok(r.status === 402 && j.app === 'quiz-studio' && j.detail.includes('Quiz Studio'), 'ketengan tidak membuka aplikasi lain (402)');
+r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T2, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'x' }) }); ok(r.status === 402, 'ketengan Lesson Planner tidak bisa membuat pengumpul hasil');
+await call('/api/edu/docs/lesson-planner/ketengan', { method: 'DELETE', headers: auth(T2) });
+ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
+await call('/api/edu/me?fresh=1', { headers: auth(T2) });
 
 const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
 r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png', 'X-Name': 'logo.png' }), body: png }); j = await r.json();

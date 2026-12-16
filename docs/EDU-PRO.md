@@ -15,6 +15,24 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - **Katalog publik:** `GET /api/edu/plans` mengambil `server_edu('plans')` lalu disimpan di cache Cloudflare 1 jam. Pengunjung anonim tidak menyentuh database.
 - **Versi gratis tetap berdiri sendiri** tanpa akun: kelima studio dan SADIRA MANDIRI. Halaman PRO (`/akun/`, SADIRA PRO, Hadir) tidak menampilkan tombol donasi.
 
+## Ruang kerja terintegrasi (khusus paket berbayar)
+
+- **Hanya akun dengan paket aktif** (`entitlement.status = 'active'`, termasuk akses sementara) yang mendapat tab **Ruang kerja** di `/akun/`. Akun gratis hanya melihat Paket & tagihan, Keranjang, dan daftar aplikasi gratis mandiri.
+- `/akun/#app/<slug>` membuka aplikasi dalam iframe layar penuh dengan bilah "← Ruang kerja". Aplikasi hanya terbuka bila paketnya mencakup aplikasi itu (`canOpen` di `web/src/akun/lib.ts`); aplikasi lain tampil **Terkunci** dengan tombol "Tambah ke keranjang".
+- Iframe hanya pembungkus tampilan. Nilai berbayar (cadangan cloud, berkas, pengumpul hasil, Hadir tanpa batas kelas) tetap diperiksa di server per aplikasi (`canApp`, `canCollect`, `anyStudio` di `worker/edu.ts`, trigger `hadir_class_limit`). Pembeli ketengan Lesson Planner mendapat HTTP 402 bila menyimpan cadangan Quiz Studio.
+- `web/public/edu-ruang.js` (dimuat di ketujuh aplikasi):
+  - di dalam iframe akun: menandai `html.edu-ruang`, menyembunyikan tautan donasi, dan membuka tautan ke luar aplikasi di jendela atas (aplikasi lain → `/akun/#app/<slug>`);
+  - di tingkat atas: bila petunjuk `localStorage edu.ruang` (ditulis `/akun/` hanya untuk akun berbayar, berlaku 30 hari) memuat aplikasi ini dan sesi ada, membuka `/akun/#app/<slug>`. Guru berbayar tidak dikembalikan ke halaman gratis. Tambahkan `?mandiri` untuk tetap membuka versi mandiri.
+- Header: aplikasi hanya boleh dibingkai oleh domain sendiri (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); `/akun/` sendiri tidak boleh dibingkai (`frame-ancestors 'none'`).
+
+## Paket ketengan, keranjang, dan checkout
+
+- Paket ketengan Rp50.000/bulan per aplikasi: `lesson`, `quiz`, `worksheet`, `assess`, `media`, `hadir` (`edu.plans.kind = 'app'`). Harga bisa diubah di `edu.plans`. Catatan: PRO Studio (Rp39.000) lebih murah dari satu ketengan studio; sesuaikan bila perlu.
+- Semua paket bisa dibeli 1 bulan (×1), 6 bulan (×6), atau 12 bulan (×10).
+- Keranjang disimpan di `localStorage edu.cart` (maks. 10 paket), bisa diisi sebelum masuk. Paket lengkap otomatis menghapus ketengan yang sudah tercakup; satu checkout hanya boleh satu paket sekolah.
+- Checkout memanggil `edu_checkout(p_items, p_idempotency_key)`: satu tagihan, satu nominal transfer, banyak `edu.order_items`. Konfirmasi admin membuat satu langganan per item.
+- **Akses sementara:** begitu guru menekan **Saya sudah transfer**, aplikasi di tagihan itu langsung terbuka selama 3 hari dari pengajuan tertua yang masih menunggu. Tidak berlaku bila dalam 60 hari terakhir ada tagihan yang ditolak. Tagihan yang sudah diajukan tidak bisa dibatalkan. Penolakan admin langsung mencabut akses (tembolok Worker dihapus untuk pengguna terkait).
+
 ## Arsitektur singkat
 
 | Bagian | Tempat | Alasan |
@@ -38,13 +56,13 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 | `school30` | PRO Sekolah 30 | Rp1.599.000 | Rp9.594.000 | Rp15.990.000 | 30 | 60/guru | 2 GB/guru | 600/guru | Tanpa batas |
 
 - Harga ada di tabel `edu.plans`, jadi bisa diubah dengan SQL tanpa deploy.
-- Hanya periode 6 dan 12 bulan yang dijual. Ini mengurangi pencocokan transfer manual.
+- Periode 1, 6, dan 12 bulan (12 bulan dihitung 10 bulan). Ada juga paket ketengan per aplikasi, lihat di atas.
 - SADIRA PRO tetap terpisah: Rp50.000 per sesi antrean rapor.
 - Tanpa paket, Hadir gratis untuk 2 kelas. Kelas ke-3 ditolak oleh trigger `hadir_class_limit`. Kelas yang sudah ada tidak pernah dihapus.
 
 ## Pembayaran (transfer Bank Mandiri)
 
-1. Guru memilih paket di `/akun/`. Fungsi `edu_order_create` membuat tagihan `EDU-XXXXXX` dengan nominal `harga + kode unik 500–999`.
+1. Guru mengisi keranjang lalu checkout di `/akun/`. Fungsi `edu_checkout` membuat tagihan `EDU-XXXXXX` dengan nominal `harga + kode unik 500–999`.
    - Kode unik SADIRA PRO kini 1–499, jadi nominal kedua produk tidak pernah bentrok.
    - Ada indeks unik pada nominal tagihan terbuka.
 2. Guru transfer persis sebesar nominal, lalu menekan **Saya sudah transfer**.

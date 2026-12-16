@@ -184,7 +184,7 @@
 
   function toLogin() {
     setStatus('Mengalihkan ke halaman masuk…', true);
-    location.replace(LOGIN);
+    (window.EDU_RUANG ? window.top : window).location.replace(window.EDU_RUANG ? '/akun/' : LOGIN);
   }
 
   function fresh() {
