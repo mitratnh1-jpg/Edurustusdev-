@@ -164,8 +164,8 @@ export default function App() {
         )}
         {me && !pro && tab !== 'keranjang' && <div className="mt-6"><FreeList /></div>}
       </main>
-      <Footer />
     </div>
+    <Footer />
     </>
   );
 }
