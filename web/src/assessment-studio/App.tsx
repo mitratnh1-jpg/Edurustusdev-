@@ -12,7 +12,6 @@ import { IntegratedUploadModal } from './components/IntegratedUploadModal';
 import { DeepLearningAnalyzerModal } from './components/DeepLearningAnalyzerModal';
 import { DonasiView } from './components/DonasiView';
 import { AppFooter } from './components/AppFooter';
-import { AppLogo } from './components/Logos';
 import { useToolEvents } from './events';
 import { FileSpreadsheet, Brain, Home, UserCheck, Database, HelpCircle, Printer, Check } from 'lucide-react';
 
@@ -209,39 +208,34 @@ export function App() {
   return (
     <div className="min-h-screen bg-paper flex flex-col text-slate-900 font-sans antialiased">
       {/* Header: satu baris judul + dua aksi global, lalu navigasi (desktop) */}
-      <header className="print:hidden bg-obsidian text-white sticky top-0 z-40">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
-          <button onClick={() => pindah('beranda')} className="text-left min-w-0 flex items-center gap-2.5" aria-label="Ke Beranda">
-            <AppLogo size={36} className="shrink-0" />
-            <span className="min-w-0">
-              <span className="block font-black text-sm sm:text-base leading-tight truncate">Kisi-Kisi & Kartu Soal</span>
-              <span className="block text-[11px] sm:text-xs text-slate-400 truncate font-mono">
-                Untuk guru SD · SMP · SMA/SMK/MA
-              </span>
-            </span>
+      <header className="eh-top print:hidden">
+        <div className="eh-nav">
+          <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+            <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+            <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
+          </a>
+          <button type="button" onClick={() => pindah('beranda')} className="eh-app text-left" aria-label="Assessment Studio, ke Beranda">
+            <b>Assessment Studio</b>
+            <small>Kisi-kisi dan kartu soal</small>
           </button>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setIsImporOpen(true)}
-              className="bg-sky hover:bg-sky-300 text-obsidian font-bold text-xs sm:text-sm px-3 py-2 rounded-lg flex items-center gap-1.5 min-h-10"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>Impor/Ekspor</span>
+          <a className="eh-tier eh-free" href="/akun/?next=%2Ftools%2Fassessment-studio%2F" title="Versi Free mandiri. Lihat paket PRO terintegrasi" aria-label="Versi Free. Lihat paket PRO">FREE</a>
+          <span className="eh-sp" aria-hidden="true" />
+          <div className="eh-acts">
+            <button type="button" onClick={() => setIsImporOpen(true)} className="eh-btn eh-pri" aria-label="Impor/Ekspor">
+              <FileSpreadsheet aria-hidden="true" />
+              <span className="eh-txt">Impor/Ekspor</span>
             </button>
-            <button
-              onClick={() => setIsAiOpen(true)}
-              className="border border-white/30 hover:bg-white/10 text-white font-bold text-xs sm:text-sm px-3 py-2 rounded-lg flex items-center gap-1.5 min-h-10"
-            >
-              <Brain className="w-4 h-4 text-sky" />
-              <span>Analitik</span>
+            <button type="button" onClick={() => setIsAiOpen(true)} className="eh-btn" aria-label="Analitik">
+              <Brain aria-hidden="true" className="text-[#0369A1]" />
+              <span className="eh-txt">Analitik</span>
             </button>
+            <a className="eh-btn eh-free eh-hide-sm" href="/apps/">Semua aplikasi</a>
           </div>
         </div>
 
         {/* Navigasi desktop/tablet */}
-        <nav aria-label="Menu utama" className="hidden md:block bg-obsidian-panel border-t border-white/10">
-          <div className="max-w-5xl mx-auto px-4 flex items-center gap-1 py-1.5">
+        <nav aria-label="Menu utama" className="hidden md:block mt-2">
+          <div className="flex items-center gap-2 overflow-x-auto">
             {NAV.map((item) => {
               const Icon = item.icon;
               const aktif = activeTab === item.id;
@@ -250,14 +244,14 @@ export function App() {
                   key={item.id}
                   onClick={() => pindah(item.id)}
                   aria-current={aktif ? 'page' : undefined}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                    aktif ? 'bg-sky text-obsidian font-black' : 'text-slate-300 hover:bg-white/10'
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-semibold transition-colors shrink-0 ${
+                    aktif ? 'bg-[#080B14] border-[#080B14] text-white' : 'bg-white border-[#d3cdc5] text-neutral-800 hover:bg-[#f4f1ee]'
                   }`}
                 >
                   {item.step ? (
                     <span
                       className={`w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center ${
-                        aktif ? 'bg-obsidian text-sky' : 'bg-white/15 text-white'
+                        aktif ? 'bg-white text-[#080B14]' : 'bg-[#f4f1ee] text-neutral-800'
                       }`}
                     >
                       {item.step}

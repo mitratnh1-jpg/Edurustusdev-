@@ -110,18 +110,22 @@ export default function App() {
   const tab: Tab = (tabs.find(t => t.id === route)?.id) || (route === 'checkout' ? 'keranjang' : pro ? 'ruang' : 'paket');
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4">
-      <header className="rt-nav flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <a href="/" className="flex items-center gap-2 min-w-0">
-          <img src="/logo-mark.svg" alt="" width={32} height={32} className="w-8 h-8" />
-          <span className="min-w-0"><span className="block font-semibold leading-tight">Akun</span><span className="rt-label block truncate">Rutusdev Edu</span></span>
+    <>
+    <header className="eh-top">
+      <div className="eh-nav">
+        <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+          <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+          <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
         </a>
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-sm text-neutral-700 truncate max-w-[40vw]" title={session.user.email || ''}>{session.user.email}</span>
-          <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('keranjang')}>Keranjang{cart.length ? ` (${cart.length})` : ''}</button>
-          <button type="button" className="rt-btn rt-btn-sm" onClick={() => { clearHint(); db().auth.signOut(); }}>Keluar</button>
+        <span className="eh-app"><b>Akun</b><small className="normal-case" title={session.user.email || ''}>{session.user.email}</small></span>
+        <span className="eh-sp" aria-hidden="true" />
+        <div className="eh-acts">
+          <button type="button" className="eh-btn" onClick={() => go('keranjang')}>Keranjang{cart.length ? ` (${cart.length})` : ''}</button>
+          <button type="button" className="eh-btn" onClick={() => { clearHint(); db().auth.signOut(); }}>Keluar</button>
         </div>
-      </header>
+      </div>
+    </header>
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
 
       <section className="rt-hero mt-4">
         <span className="rt-pill rt-pill-dark">{e ? (pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : 'Free') : 'Memuat'}</span>
@@ -152,5 +156,6 @@ export default function App() {
       </main>
       <Footer />
     </div>
+    </>
   );
 }

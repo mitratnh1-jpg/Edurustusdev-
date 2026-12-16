@@ -61,15 +61,23 @@ export function Frame({ app, back }: { app: AppDef; back: () => void }) {
     const t = setInterval(() => { const ok = !!win()?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); } }, 250);
   };
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-white">
-      <div className="h-[60px] shrink-0 flex items-center gap-3 px-3 border-b border-[#e5e0da] bg-[#FAF7F2]">
-        <button type="button" className="rt-btn rt-btn-sm shrink-0" onClick={back} aria-label="Kembali ke ruang kerja">←<span className="hidden sm:inline"> Ruang kerja</span></button>
-        <img src="/logo-mark.svg" alt="" width={24} height={24} className="w-6 h-6 hidden sm:block" />
-        <h1 className="font-semibold truncate text-base min-w-0">{app.name}</h1>
-        <span className="rt-pill shrink-0">PRO</span>
-        {cloud && <button type="button" className="rt-btn rt-btn-sm rt-btn-primary ml-auto shrink-0" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
-      </div>
-      {!ready && <div className="absolute inset-x-0 top-[60px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
+    <div className="fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
+      <header className="eh-top !static shrink-0 !pb-2">
+        <div className="eh-nav">
+          <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+            <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+            <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
+          </a>
+          <span className="eh-app"><h1>{app.name}</h1><small>Ruang kerja PRO</small></span>
+          <span className="eh-sp" aria-hidden="true" />
+          <div className="eh-acts">
+            <span className="eh-pill">PRO</span>
+            {cloud && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
+            <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke ruang kerja">←<span className="eh-txt"> Ruang kerja</span></button>
+          </div>
+        </div>
+      </header>
+      {!ready && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
       <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className="ruang-frame w-full border-0" allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); check(); }} />
     </div>
   );
