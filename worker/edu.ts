@@ -277,9 +277,9 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       return json({ collectors: r.results || [] });
     }
     if (m === 'POST' && !id) {
+      const d = await readJson(req, 2000);
       const e = await entitlement(env, uid);
-      if (!canCollect(e)) return need(e, 'quiz-studio');
-      const d = await readJson(req, 2000); const label = clip(d?.label, 80) || 'Pengumpul hasil';
+      if (!canCollect(e)) return need(e, d?.app === 'worksheet-studio' ? 'worksheet-studio' : 'quiz-studio'); const label = clip(d?.label, 80) || 'Pengumpul hasil';
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors WHERE uid = ?').bind(uid).first<Row>();
       if (Number(n?.n) >= 20) return bad('Batas 20 pengumpul tercapai. Hapus yang tidak dipakai.', 409);
       const cid = rid(24), token = rid(40);

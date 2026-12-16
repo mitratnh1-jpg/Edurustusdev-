@@ -82,6 +82,7 @@ r = await put('ketengan', gz({ k: 1 }), 0, T2); ok(r.status === 200, 'ketengan L
 r = await call('/api/edu/docs/quiz-studio/ketengan', { method: 'PUT', headers: auth(T2, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ k: 1 }) }); j = await r.json();
 ok(r.status === 402 && j.app === 'quiz-studio' && j.detail.includes('Quiz Studio'), 'ketengan tidak membuka aplikasi lain (402)');
 r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T2, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'x' }) }); ok(r.status === 402, 'ketengan Lesson Planner tidak bisa membuat pengumpul hasil');
+r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T2, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'x', app: 'worksheet-studio' }) }); j = await r.json(); ok(r.status === 402 && j.detail.includes('Worksheet Studio'), 'pesan PRO pengumpul menyebut Worksheet Studio');
 await call('/api/edu/docs/lesson-planner/ketengan', { method: 'DELETE', headers: auth(T2) });
 ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 await call('/api/edu/me?fresh=1', { headers: auth(T2) });

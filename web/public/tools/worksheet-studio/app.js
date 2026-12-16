@@ -84,8 +84,9 @@ var lab=baru?'Buat lembar':usang?'Buat versi terbaru':'Sudah dibuat (buat lagi)'
 c.append(h('div',{class:'ws-row'},h('span',{},h('b',{},u.judul||'Unit'),' · '+j[1]+(usang?' · ada pembaruan':'')),h('button',{type:'button',class:'we-btn '+(baru||usang?'we-y':''),'aria-label':lab+' '+j[1]+' '+(u.judul||''),onclick:function(){var r;try{r=WSX.parseText(md)}catch(e){announce('Tidak dapat dibaca: '+e.message);return}var w=cleanWs(r.ws);if(!w||!w.blocks.length){announce('Tidak ada blok yang bisa dibaca');return}
 if(usang||pernah)w.title=w.title+' (pembaruan '+new Date(u.stamp).toLocaleDateString('id-ID')+')';dibuat[id]=u.stamp;try{localStorage.setItem('edu.handoff.lp.dibuat',JSON.stringify(dibuat))}catch(e){}create(w)}},lab)))})});return c}
 function home(){var m=h('div'),md=localStorage.getItem('edu.ws.mode');
-if(!md)return ALUR.chooser(function(x){localStorage.setItem('edu.ws.mode',x);render()});
-m.append(h('p',{},'Jenis implementasi: ',h('b',{},md==='connected'?'Connected':'Basic'),' ',h('button',{type:'button',class:'we-btn we-sm',onclick:function(){localStorage.removeItem('edu.ws.mode');render()}},'Ganti jenis')));
+if(md==='pro'&&!window.EDU_RUANG)md='';
+if(!md)return ALUR.chooser(function(x){localStorage.setItem('edu.ws.mode',x);render()},'/tools/worksheet-studio/');
+m.append(h('p',{},'Jenis implementasi: ',h('b',{},md==='pro'?'Pro Cloud':md==='connected'?'Connected':'Basic'),' ',h('button',{type:'button',class:'we-btn we-sm',onclick:function(){localStorage.removeItem('edu.ws.mode');render()}},'Ganti jenis')));
 m.append(h('section',{class:'ws-hero'},h('h1',{},'Worksheet Studio'),h('p',{},'Dari lembar kerja menjadi pengalaman belajar yang interaktif.'),h('p',{class:'edu-free'},'Versi Free: tanpa akun. Data tetap di perangkat Anda.'),h('p',{class:'edu-pro'},'Versi PRO: cadangan cloud dan pengumpul hasil murid aktif lewat tombol Cloud di bilah atas ruang kerja.')),startCard(),lpCard(),
 h('ol',{class:'ws-steps'},h('li',{},h('b',{},'1. Susun'),h('br'),'Unggah Excel atau hasil AI, pilih template, atau mulai dari kosong.'),h('li',{},h('b',{},'2. Bagikan'),h('br'),'Unduh berkas HTML, kirim lewat WhatsApp atau email.'),h('li',{},h('b',{},'3. Terima hasil'),h('br'),'Murid mengirim ke grup WhatsApp atau satu inbox.')));
 m.append(h('h2',{},'Atau pilih template'),h('p',{class:'we-help'},'Ketuk judul untuk melihat isinya.'));var g=h('div',{class:'ws-grid ws-tpls'});
@@ -121,6 +122,15 @@ return'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="vi
 function hash(s){var x=5381,i;for(i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))>>>0;return x.toString(36)}
 function prep(){var ws=S.ws,p=[];if(!ws.blocks.length)p.push('Lembar masih kosong.');var hs=hash(JSON.stringify([ws.title,ws.desc,ws.idMode,ws.blocks]));if(ws.pub&&ws.pub!==hs){ws.version++}ws.pub=hs;save();
 ws.blocks.forEach(function(b,i){if(b.type==='image'&&!b.alt)p.push('Blok '+(i+1)+': gambar belum punya deskripsi.')});return p}
+function wsMode(){var x=localStorage.getItem('edu.ws.mode');return x==='pro'&&!window.EDU_RUANG?'basic':x}
+function proCard(ws,D,row){var st=h('p',{class:'we-help',role:'status','aria-live':'polite'}),C=window.EDU_CLOUD,box=h('div',{class:'we-card ws-pro'});
+var mk=h('button',{type:'button',class:'we-btn'+(D.endpoint&&W.cloud(D.endpoint)?'':' we-y'),onclick:function(){if(!C||!C.api){st.className='we-bad';st.textContent='Layanan cloud belum siap. Muat ulang ruang kerja.';return}mk.disabled=true;st.className='we-help';st.textContent='Membuat pengumpul…';
+C.api('collectors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:String(ws.title||'Lembar kerja').slice(0,80),app:'worksheet-studio'})}).then(function(r){return r.json()}).then(function(d){D.endpoint='https://edu.rutusdev.com/api/edu/q/'+d.id;mark();save();render();announce('Pengumpul cloud dibuat dan terpasang di lembar ini')},function(e){mk.disabled=false;st.className='we-bad';st.textContent=e&&e.message?e.message:'Gagal membuat pengumpul.'})}},D.endpoint&&W.cloud(D.endpoint)?'Buat pengumpul baru':'Buat pengumpul untuk lembar ini');
+box.append(h('h2',{},'Pengumpul hasil cloud (PRO)'),h('p',{class:'we-help'},'Hasil murid langsung masuk ke Akun Rutusdev Edu Anda, tanpa Apps Script. Rekap per murid bisa dilihat dan diunduh sebagai CSV di halaman Akun.'),
+D.endpoint&&W.cloud(D.endpoint)?h('p',{class:'we-ok'},'Lembar ini sudah terhubung ke pengumpul cloud. Unduh ulang HTML setelah mengganti pengumpul.'):null,
+h('div',{class:'ws-row'},mk,h('a',{class:'we-btn',href:'/akun/#pengumpul',target:'_top'},'Lihat hasil murid')),st,
+row('endpoint','Alamat pengumpul cloud','https://edu.rutusdev.com/api/edu/q/…',W.cloud,'Alamat pengumpul valid.','Format salah. Buat pengumpul dengan tombol di atas atau salin dari halaman Akun.','Terisi otomatis saat pengumpul dibuat. Satu pengumpul boleh dipakai beberapa lembar.'),
+h('p',{class:'we-help'},'Yang dikirim: nama, kelas, nilai, dan jawaban teks (foto tidak ikut). Nilai dihitung di lembar murid, jadi untuk ulangan penting pakai Quiz Studio Pro Cloud yang menilai di server. Kiriman dihitung dalam kuota bulanan paket; jawaban disimpan 180 hari.'));return box}
 function send(){var ws=S.ws,D=ws.delivery,m=h('div');
 function chk(id,fn,lab,ok,bad){var o=h('p',{class:'we-help',id:id+'s',role:'status'});function u(){var v=D[lab];o.className=!v?'we-help':fn(v)?'we-ok':'we-bad';o.textContent=!v?'Opsional':fn(v)?ok:bad}u();return[o,u]}
 function row(k,label,ph,fn,ok,bad,help){var id='d-'+k,c=h('input',{class:'we-in',id:id,type:'text',autocomplete:'off',placeholder:ph,'aria-describedby':id+'h '+id+'s'}),r=chk(id,fn,k,ok,bad);c.value=D[k]||'';c.oninput=function(){D[k]=c.value.trim();r[1]();mark()};return h('div',{class:'we-fld'},h('label',{for:id},label),h('p',{class:'we-help',id:id+'h'},help),c,r[0])}
@@ -128,8 +138,9 @@ m.append(h('h1',{},'Kirim dan bagikan'),h('div',{class:'we-card'},h('h2',{},'Tuj
 row('group','Tautan grup WhatsApp kelas','https://chat.whatsapp.com/…',W.group,'Tautan grup valid.','Format salah. Contoh: https://chat.whatsapp.com/AbCdEf1234','Murid memilih grup ini saat WhatsApp terbuka. Anggota grup dapat membaca nilai.'),
 row('wa','Nomor WhatsApp guru','628123456789',W.phone,'Nomor valid.','Format salah. Contoh: 628123456789','Pesan langsung ke Anda.'),
 row('email','Email penerima (satu inbox)','guru@sekolah.sch.id',W.email,'Email valid.','Format email salah.','Semua laporan masuk ke alamat ini. Murid melampirkan berkas JSON bila ada foto.'),
-localStorage.getItem('edu.ws.mode')!=='connected'?'':row('endpoint','Google Spreadsheet guru (opsional)','https://script.google.com/macros/s/…/exec',W.endpoint,'Alamat valid.','Format salah. Tempel URL aplikasi web dari Apps Script.','Pasang berkas Code.gs di Spreadsheet Anda (petunjuk ada di bagian atas berkas itu). Nilai dan jawaban murid masuk otomatis sebagai baris.')));
-if(localStorage.getItem('edu.ws.mode')==='connected')m.append(ALUR.gs('Code.gs'));
+wsMode()!=='connected'?'':row('endpoint','Google Spreadsheet guru (opsional)','https://script.google.com/macros/s/…/exec',W.endpoint,'Alamat valid.','Format salah. Tempel URL aplikasi web dari Apps Script.','Pasang berkas Code.gs di Spreadsheet Anda (petunjuk ada di bagian atas berkas itu). Nilai dan jawaban murid masuk otomatis sebagai baris.')));
+if(wsMode()==='connected')m.append(ALUR.gs('Code.gs'));
+if(wsMode()==='pro')m.append(proCard(ws,D,row));
 var files=h('div',{class:'we-card'},h('h2',{},'Bagikan lembar ke murid'),h('p',{class:'we-help'},'Berkas HTML mandiri bisa dibuka tanpa akun dan tanpa internet.'),h('div',{role:'status',id:'pk'}));
 function fn(){return W.slug(ws.title)+'-v'+ws.version}
 function mk(){var p=prep();return pack(ws).then(function(html){$('#pk').textContent=(p.length?p.join(' ')+' ':'')+'Siap: versi '+ws.version+'.';return html},function(e){$('#pk').textContent='Gagal memuat berkas mesin (engine.js, engine.css). Periksa koneksi, lalu coba lagi.';throw e})}

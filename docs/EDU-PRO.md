@@ -231,3 +231,11 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - **Cache tepi berkas:** `/media/edu/*` disimpan di cache Worker 1 hari (browser tetap `immutable`), mengurangi operasi baca R2. Menghapus berkas membuang cache di lokasi itu; lokasi lain kedaluwarsa paling lama 1 hari.
 - **Integritas database:** `server_edu_report('integrity')` dan `supabase/tests/restore_check.sql`. Prosedur cadangan dan uji pulih: `docs/BACKUP-RESTORE.md`.
 - **Evaluasi harga Sekolah 30:** `docs/EVALUASI-HARGA.md` (kesimpulan: harga dipertahankan, pantau kursi terpakai).
+
+## Worksheet Studio: jenis Pro Cloud
+
+- Pemilih jenis implementasi (`/tools/alur.js`) kini punya tiga pilihan: Basic, Connected (Google Spreadsheet), dan **Pro Cloud**. Di versi Free, kartu Pro Cloud hanya menaut ke paket PRO; di ruang kerja PRO (`window.EDU_RUANG`) bisa dipilih.
+- Di langkah **Kirim**, kartu "Pengumpul hasil cloud (PRO)" punya tombol **Buat pengumpul untuk lembar ini** (`POST /api/edu/collectors` lewat `EDU_CLOUD.api`, sesi akun yang sama), kolom alamat pengumpul (hanya `https://edu.rutusdev.com/api/edu/q/<id>`), dan tautan ke Akun → Pengumpul hasil.
+- Berkas HTML murid mengirim `rutus-worksheet-submit` ke pengumpul dengan CORS biasa dan menampilkan konfirmasi server (terkirim, sudah pernah terkirim, atau pesan kuota/nonaktif). Kiriman ganda diabaikan server.
+- Butuh hak akses Worksheet Studio (Lisensi PRO per Aplikasi atau Paket PRO Terintegrasi) saat murid mengirim; kuota kiriman bulanan dan retensi 180 hari sama dengan Quiz Studio.
+- Nilai lembar kerja dihitung di berkas murid (kunci ada di berkas). Untuk ulangan penting tetap disarankan Quiz Studio Pro Cloud yang menilai di server.

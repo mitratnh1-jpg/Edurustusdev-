@@ -22,7 +22,7 @@ function Token({ id, token, onClose }: { id: string; token: string; onClose: () 
       </dl>
       <ol className="mt-3 list-decimal pl-5 text-sm space-y-1">
         <li><b>Quiz Studio:</b> pilih mode Connected, tempel alamat pengumpul dan token admin, tekan <b>Uji koneksi</b>, lalu <b>Daftarkan kuis</b>. Tidak perlu Apps Script.</li>
-        <li><b>Worksheet Studio:</b> pilih mode Connected, lalu tempel alamat pengumpul di kolom tujuan kiriman.</li>
+        <li><b>Worksheet Studio:</b> pilih jenis <b>Pro Cloud</b>, lalu di langkah Kirim tekan <b>Buat pengumpul untuk lembar ini</b>, atau tempel alamat pengumpul ini di kolom <b>Alamat pengumpul cloud</b>.</li>
       </ol>
     </div>
   );
@@ -78,7 +78,7 @@ export default function Pengumpul({ ent }: { ent: Ent }) {
     <div className="space-y-4">
       <section className="rt-card p-5">
         <h2 className="text-lg font-semibold">Pengumpul hasil kuis dan lembar kerja</h2>
-        <p className="mt-1 text-sm text-neutral-700">Pengganti Google Apps Script: murid mengerjakan kuis atau lembar kerja, nilai dihitung di server, dan hasilnya masuk ke sini. Kunci jawaban tidak pernah dikirim ke perangkat murid. Jawaban murid disimpan 180 hari.</p>
+        <p className="mt-1 text-sm text-neutral-700">Pengganti Google Apps Script: murid mengerjakan kuis atau lembar kerja, dan hasilnya masuk ke sini. Untuk kuis, nilai dihitung di server dan kunci jawaban tidak dikirim ke perangkat murid; lembar kerja mengirim nilai dari lembar murid. Jawaban murid disimpan 180 hari.</p>
         {ent.status !== 'active'
           ? <p className="mt-3 text-sm rt-card-sand p-3">Membuat pengumpul baru butuh paket PRO aktif.</p>
           : (

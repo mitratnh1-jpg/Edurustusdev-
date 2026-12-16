@@ -77,6 +77,10 @@
 - Berkas murid dilayani lewat cache tepi Worker.
 - Prosedur cadangan/uji pulih: `docs/BACKUP-RESTORE.md` dan `scripts/cloud-backup.sh`, `scripts/cloud-restore-check.sh`. Evaluasi harga: `docs/EVALUASI-HARGA.md`.
 
+## Tambahan: Worksheet Studio versi PRO (Pro Cloud)
+
+- Jenis implementasi **Pro Cloud** di Worksheet Studio: buat pengumpul langsung dari ruang kerja PRO, hasil murid masuk ke Akun → Pengumpul hasil, konfirmasi terkirim tampil di lembar murid. Versi Free menautkan kartu ini ke paket PRO. Tidak ada migrasi baru.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:

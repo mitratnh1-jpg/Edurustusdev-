@@ -71,21 +71,21 @@ const mediaTutorial = shell('Cara memakai Learning Media Studio',
   ], '/tools/learning-media-studio/', 'Buka Learning Media Studio');
 
 const worksheetTutorial = shell('Cara memakai Worksheet Studio',
-  'Versi Free: tanpa akun. Lembar kerja tersimpan otomatis di peramban yang Anda pakai. Versi PRO menambah cadangan cloud dan ruang kerja terintegrasi di Akun Rutusdev Edu.',
+  'Versi Free: tanpa akun. Lembar kerja tersimpan otomatis di peramban yang Anda pakai. Versi PRO menambah jenis Pro Cloud (hasil murid masuk ke Akun Rutusdev Edu tanpa Apps Script), cadangan cloud, dan ruang kerja terintegrasi.',
   [
     step('1. Mulai lembar', ['Pilih template (SD, SMP, SMA, atau job sheet SMK) atau mulai dari kosong.', 'Mau dibantu AI? Isi topik, salin prompt ke AI pilihan Anda, lalu tempel hasilnya.']),
     step('2. Susun blok', ['Tambahkan blok teks, gambar, audio, video, pilihan ganda, isian, memasangkan, mengurutkan, tabel, checklist, foto bukti, refleksi, dan penilaian diri.', 'Atur urutan blok. Pada job sheet SMK, langkah kerja terbuka bertahap.']),
     step('3. Periksa', ['Buka <b>Pratinjau</b> dan coba mengerjakan seperti murid.', 'Perubahan tersimpan otomatis; lihat penanda Tersimpan di bagian atas.']),
-    step('4. Atur penerimaan hasil', ['Di bagian <b>Terima hasil</b>, isi tautan grup WhatsApp kelas, WhatsApp guru, email, atau Google Spreadsheet. Boleh lebih dari satu.']),
+    step('4. Atur penerimaan hasil', ['Di bagian <b>Terima hasil</b>, isi tautan grup WhatsApp kelas, WhatsApp guru, email, atau Google Spreadsheet. Boleh lebih dari satu.', 'Versi PRO: pilih jenis <b>Pro Cloud</b>, lalu tekan <b>Buat pengumpul untuk lembar ini</b>. Hasil murid masuk ke halaman Akun &gt; Pengumpul hasil dan bisa diunduh sebagai CSV.']),
     step('5. Bagikan', ['Unduh <b>HTML mandiri</b> untuk dibagikan atau diunggah ke hosting, atau salin <b>tautan</b> dan <b>kode QR</b> lembar.']),
     step('6. Rekap kelas', ['Buka <b>Rekap kelas</b>, impor laporan murid, beri skor dan catatan guru, lalu unduh CSV.']),
   ],
   '<h2>Agar pekerjaan tidak hilang</h2><p>Gunakan <b>Cadangan dan pemulihan</b> untuk mengunduh JSON secara berkala, lalu impor kembali bila berganti perangkat atau data peramban dihapus.</p>'
   + '<h2>Perhatian</h2><p>Kunci jawaban ikut berada di berkas murid, jadi jangan dipakai untuk asesmen berisiko tinggi. Centang checklist bukan bukti pekerjaan; guru tetap memeriksa hasil dan foto praktik.</p>',
   [
-    ask('Apakah perlu akun?', 'Tidak, baik untuk guru maupun murid.'),
+    ask('Apakah perlu akun?', 'Versi Free tidak perlu akun, baik untuk guru maupun murid. Pro Cloud butuh akun guru dengan versi PRO; murid tetap tanpa akun.'),
     ask('Di mana data disimpan?', 'Di peramban perangkat Anda. Unduh cadangan JSON agar data aman.'),
-    ask('Bagaimana hasil murid sampai ke guru?', 'Lewat grup WhatsApp, WhatsApp guru, email, atau Google Spreadsheet yang Anda atur di bagian Terima hasil.'),
+    ask('Bagaimana hasil murid sampai ke guru?', 'Lewat grup WhatsApp, WhatsApp guru, email, atau Google Spreadsheet yang Anda atur di bagian Terima hasil. Di versi PRO, hasil juga bisa langsung masuk ke Akun Rutusdev Edu lewat Pro Cloud.'),
     ask('Apakah cocok untuk SMK?', 'Ya. Template job sheet menyediakan checklist K3 bertahap, tabel pengukuran, foto bukti, dan penilaian praktik.'),
   ], '/tools/worksheet-studio/', 'Buka Worksheet Studio');
 
