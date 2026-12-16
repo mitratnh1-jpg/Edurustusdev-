@@ -4,7 +4,7 @@ import zlib from 'zlib';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init', '0025_edu_pro_cloud']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 const conv = (a) => a.map(x => x instanceof ArrayBuffer ? new Uint8Array(x) : x);
 const stmt = (sql, args = []) => ({ sql, args,
   bind(...a) { return stmt(sql, a); },
@@ -13,7 +13,7 @@ const stmt = (sql, args = []) => ({ sql, args,
   async run() { const r = db.prepare(sql).run(...conv(args)); return { meta: { changes: Number(r.changes) } }; } });
 const DB = { prepare: (s) => stmt(s), async batch(list) { db.exec('BEGIN'); try { const out = list.map(s => /^\s*select/i.test(s.sql) ? { results: db.prepare(s.sql).all(...conv(s.args)) } : (db.prepare(s.sql).run(...conv(s.args)), { results: [] })); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 const R2 = new Map();
-const MEDIA = { async put(k, v, o) { R2.set(k, { v, o }); }, async get(k) { const x = R2.get(k); return x ? { body: x.v, httpEtag: '"e"', writeHttpMetadata(h) { h.set('Content-Type', x.o.httpMetadata.contentType); } } : null; }, async delete(k) { for (const x of [].concat(k)) R2.delete(x); } };
+const MEDIA = { async put(k, v, o) { R2.set(k, { v, o, at: Date.now() }); }, async list({ prefix, cursor, limit }) { const ks = [...R2.keys()].filter(k => k.startsWith(prefix)).sort(); const st = cursor ? Number(cursor) : 0, page = ks.slice(st, st + limit); return { objects: page.map(k => ({ key: k, uploaded: new Date(R2.get(k).at) })), truncated: st + limit < ks.length, cursor: String(st + limit) }; }, async get(k) { const x = R2.get(k); return x ? { body: x.v, httpEtag: '"e"', writeHttpMetadata(h) { h.set('Content-Type', x.o.httpMetadata.contentType); } } : null; }, async delete(k) { for (const x of [].concat(k)) R2.delete(x); } };
 const URLDB = 'https://abcdefghijklmnopqrst.supabase.co';
 const env = { DB, MEDIA, ASSETS: { fetch: async () => new Response('asset') }, ALLOWED_ORIGIN: 'http://localhost:8787', SADIRA_DB_URL: URLDB, SADIRA_DB_SECRET: 'sb_secret_abcdefghijklmnopqrstuvwxyz' };
 const ctx = { waitUntil: (p) => p };
@@ -156,8 +156,21 @@ ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submiss
 await call('/api/edu/me?fresh=1', { headers: auth(T2) });
 r = await call('/api/edu/export', { headers: auth(T2) }); ok(r.status === 200, 'ekspor tetap bisa sebelum penghapusan');
 
+R2.set('edu/' + 'a'.repeat(24) + '.png', { v: png, o: { httpMetadata: { contentType: 'image/png' } }, at: Date.now() - 3 * 864e5 });
+R2.set('edu/' + 'b'.repeat(24) + '.png', { v: png, o: { httpMetadata: { contentType: 'image/png' } }, at: Date.now() });
+db.prepare("INSERT INTO edu_files (key, uid, name, type, bytes, created_at) VALUES (?, ?, 'hilang.png', 'image/png', 10, '2026-01-01T00:00:00Z')").run('c'.repeat(24) + '.png', U2);
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'reconcile', { apply: false }); j = await r.json();
+ok(j.orphans.length === 2 && j.missing.includes('c'.repeat(24) + '.png') && j.deleted === 0 && R2.has('edu/' + 'a'.repeat(24) + '.png'), 'rekonsiliasi R2: periksa tanpa hapus');
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'reconcile', { apply: true }); j = await r.json();
+ok(j.deleted === 1 && !R2.has('edu/' + 'a'.repeat(24) + '.png') && R2.has('edu/' + 'b'.repeat(24) + '.png'), 'hapus objek yatim hanya yang berumur > 24 jam');
+ok([...R2.keys()].filter(k => db.prepare('SELECT 1 FROM edu_files WHERE key = ?').get(k.slice(4))).length === [...R2.keys()].length - 1, 'objek bercatatan tidak tersentuh');
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'cost_config', { usd_idr: -1 }); ok(r.status === 400, 'asumsi tarif divalidasi');
+r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'cost_config', { usd_idr: 16000, db_usd: 0 }); ok(r.status === 200, 'asumsi tarif disimpan');
+r = await E.handleEduAdmin(env, 'admin@x.id', 'GET', 'costs', null); j = await r.json();
+ok(j.ready && j.cfg.usd_idr === 16000 && j.estimate.fixed_usd === 5 && j.estimate.total_idr === 80000 && j.now.files >= 1 && Array.isArray(j.top), 'laporan biaya memakai pemakaian nyata dan asumsi');
 ended = [U1];
 await E.eduCleanup(env);
+ok(db.prepare('SELECT COUNT(*) AS n FROM edu_metrics').get().n === 1, 'cron menyimpan metrik harian');
 ok(!db.prepare('SELECT 1 FROM edu_docs WHERE uid = ?').get(U1) && !db.prepare('SELECT 1 FROM edu_collectors WHERE uid = ?').get(U1), 'pembersihan data akun berakhir 120 hari');
 db.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, name_key, name, started_ms, expires_ms, status, created_at) VALUES ('old', 'c', 'quiz', 'q', 1, 'k', 'n', 0, 0, 'submitted', '2020-01-01T00:00:00Z')").run();
 await E.eduCleanup(env);

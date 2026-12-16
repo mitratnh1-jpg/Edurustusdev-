@@ -70,6 +70,13 @@
 - Foto dikompres di browser (1600 px, WebP 0,78, tanpa EXIF); Worker menolak gambar > 750 KB atau > 2048 px, memeriksa isi berkas, dan memakai kunci hash sehingga berkas ganda tidak disimpan dua kali. Katalog paket ditembolok 5 menit dengan versi.
 - Katalog D1 memakai istilah baru lewat `migrations/0027_lisensi_pro.sql`.
 
+## Tambahan: biaya, laporan, rekonsiliasi R2, dan cadangan (P2)
+
+- Panel admin Edu PRO: pendapatan dan retensi (MRR, ARPU, churn), biaya operasional dari pemakaian nyata, evaluasi harga per kursi, rekonsiliasi R2, cek integritas.
+- Cron harian menyimpan metrik (`edu_metrics`, migrasi D1 0028) dan membersihkan objek R2 yatim.
+- Berkas murid dilayani lewat cache tepi Worker.
+- Prosedur cadangan/uji pulih: `docs/BACKUP-RESTORE.md` dan `scripts/cloud-backup.sh`, `scripts/cloud-restore-check.sh`. Evaluasi harga: `docs/EVALUASI-HARGA.md`.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -77,7 +84,8 @@
    2. `supabase/migrations/20261219000000_edu_pro.sql`;
    3. `supabase/migrations/20261220000000_edu_keranjang.sql` (keranjang, lisensi per aplikasi, akses sementara);
    4. `supabase/migrations/20261221000000_edu_lisensi_admin.sql` (harga lisensi Rp20.000, audit, penangguhan, aksi admin baru, metrik kursi). Aman dijalankan ulang.
-2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0027). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
+   5. `supabase/migrations/20261222000000_edu_laporan.sql` (laporan pendapatan/retensi/churn dan cek integritas). Aman dijalankan ulang.
+2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0028). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
    ```

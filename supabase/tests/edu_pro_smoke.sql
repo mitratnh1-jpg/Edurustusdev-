@@ -262,5 +262,25 @@ reset role;
 insert into hasil select 'audit tindakan admin', (select count(distinct action) = 5 from edu.audit where action in ('suspend', 'unsuspend', 'revoke', 'extend', 'plan_update') and actor = 'admin@rutusdev.com');
 insert into hasil select 'tabel audit tertutup', not has_table_privilege('authenticated', 'edu.audit', 'select') and not has_table_privilege('anon', 'edu.price_log', 'select');
 
+set role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+insert into hasil select 'laporan 12 bulan', jsonb_array_length(r -> 'months') = 12 and (r -> 'months' -> 11 ->> 'revenue')::int > 0
+  and (r ->> 'mrr')::int > 0 and (select (x ->> 'seats_used_avg')::numeric = 1 from jsonb_array_elements(r -> 'by_plan') x where x ->> 'plan' = 'school10')
+  from (select public.server_edu_report('admin@rutusdev.com', 'reports', '{}') r) z;
+insert into hasil select 'laporan churn: grant C berakhir', (select sum((m ->> 'churned')::int) >= 1 from jsonb_array_elements(public.server_edu_report('admin@rutusdev.com', 'reports', '{}') -> 'months') m);
+insert into hasil select 'cek integritas bersih', (i ->> 'paid_without_subscription')::int = 0 and (i ->> 'items_total_mismatch')::int = 0 and (i ->> 'total_mismatch')::int = 0
+  and (i ->> 'subs_bad_range')::int = 0 and (i ->> 'open_duplicate_totals')::int = 0
+  from (select public.server_edu_report('admin@rutusdev.com', 'integrity', '{}') i) z;
+reset role;
+set role authenticated;
+do $$ begin
+  begin
+    perform public.server_edu_report('a@b.id', 'reports', '{}');
+    insert into hasil values ('guru tidak bisa laporan', false);
+  exception when others then insert into hasil values ('guru tidak bisa laporan', true);
+  end;
+end $$;
+reset role;
+
 select uji, ok from hasil where not ok or ok is null;
 select case when bool_and(coalesce(ok, false)) then 'EDU PRO: semua uji lulus (' || count(*) || ')' else 'EDU PRO: ADA YANG GAGAL' end from hasil;

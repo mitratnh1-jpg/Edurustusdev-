@@ -1,5 +1,6 @@
 import { type Env, type Row, json, clip, clientIp, nowIso } from './util';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
+import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
 
 export const EDU_APPS = ['lesson-planner', 'assessment-studio', 'learning-media-studio', 'quiz-studio', 'worksheet-studio'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -261,7 +262,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     }
     if (m === 'DELETE' && seg[1] && FILE_RE.test(seg[1])) {
       const r = await env.DB.prepare('DELETE FROM edu_files WHERE key = ? AND uid = ? RETURNING key').bind(seg[1], uid).first<Row>();
-      if (r) ctx.waitUntil(env.MEDIA.delete('edu/' + seg[1]));
+      if (r) ctx.waitUntil(Promise.all([env.MEDIA.delete('edu/' + seg[1]), typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default.delete(new Request(new URL(req.url).origin + '/media/edu/' + seg[1])) : null]));
       return json({ ok: true });
     }
   }
@@ -466,14 +467,21 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   return qfail('invalid', 'Aksi tidak dikenal.');
 }
 
-export async function serveEduFile(env: Env, name: string, head: boolean): Promise<Response> {
+export async function serveEduFile(env: Env, name: string, head: boolean, req?: Request, ctx?: ExecutionContext): Promise<Response> {
   if (!FILE_RE.test(name)) return new Response('Not found', { status: 404 });
+  const cache = typeof caches !== 'undefined' && req ? (caches as unknown as { default: Cache }).default : null, ck = req ? new Request(new URL(req.url).origin + '/media/edu/' + name) : null;
+  if (cache && ck) {
+    const hit = await cache.match(ck);
+    if (hit) { const r = new Response(head ? null : hit.body, hit); r.headers.set('Cache-Control', 'public, max-age=31536000, immutable'); return r; }
+  }
   const o = await env.MEDIA.get('edu/' + name);
   if (!o) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, max-age=300' } });
   const h = new Headers(); o.writeHttpMetadata(h);
   h.set('Cache-Control', 'public, max-age=31536000, immutable'); h.set('ETag', o.httpEtag); h.set('Cross-Origin-Resource-Policy', 'cross-origin');
   if (name.endsWith('.pdf')) h.set('Content-Disposition', 'inline');
-  return new Response(head ? null : o.body, { headers: h });
+  const res = new Response(head ? null : o.body, { headers: h });
+  if (cache && ck && !head && ctx) { const c = res.clone(), e = new Response(c.body, c); e.headers.set('Cache-Control', 'public, max-age=86400'); ctx.waitUntil(cache.put(ck, e)); }
+  return res;
 }
 
 const uuidOf = (v: unknown) => UUID_RE.test(String(v || '')) ? String(v).toLowerCase() : '';
@@ -542,6 +550,19 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     const r = await sadiraCall(env, actor, sub === 'summary' ? 'summary' : 'overview', {}, 'server_edu');
     return r.ok ? json({ configured: true, ...r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
   }
+  if (method === 'GET' && (sub === 'reports' || sub === 'integrity')) {
+    if (!sadiraConfig(env)) return json({ configured: false });
+    const r = await sadiraCall(env, actor, sub, {}, 'server_edu_report');
+    return r.ok ? json({ configured: true, ...r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
+  }
+  if (method === 'GET' && sub === 'costs') {
+    try { return await costsReport(env); } catch { return json({ ready: false }); }
+  }
+  if (method === 'POST' && sub === 'cost_config') return payload ? setCostCfg(env, payload) : json({ error: 'invalid', detail: 'Payload tidak valid.' }, 400);
+  if (method === 'POST' && sub === 'reconcile') {
+    const r = await reconcile(env, { apply: payload?.apply === true, pages: 20, resume: false });
+    return json({ ok: true, apply: payload?.apply === true, ...r });
+  }
   if (method === 'POST' && sub === undefined) {
     if (!payload) return json({ error: 'invalid', detail: 'Payload tidak valid.' }, 400);
     const action = String(payload.action || ''), c = adminCheck(action, payload.args && typeof payload.args === 'object' ? payload.args : {});
@@ -564,6 +585,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
 }
 
 export async function eduCleanup(env: Env): Promise<void> {
+  await eduDaily(env).catch(e => console.error('edu daily', e instanceof Error ? e.message : e));
   const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE created_at < ? LIMIT 5000)').bind(ago(180)),

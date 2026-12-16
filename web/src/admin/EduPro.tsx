@@ -3,6 +3,7 @@ import { api, errMsg, type Row } from './api';
 import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
+import { EduCosts, EduReports } from './EduCost';
 
 type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
@@ -224,7 +225,7 @@ function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => voi
 
 export default function EduPro({ onChange }: { onChange: () => void }) {
   const d = useLoad<Overview>(() => api('edu'), []);
-  const [msg, setMsg] = useState(''), [q, setQ] = useState('');
+  const [msg, setMsg] = useState(''), [q, setQ] = useState(''), [who, setWho] = useState('');
   const done = (m: string) => { setMsg(m); d.reload(); onChange(); };
   const data = d.data;
   const open = (data?.orders || []).filter(o => o.status === 'pending' || o.status === 'submitted');
@@ -256,6 +257,9 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
       </section>
       <Customers plans={data.plans || []} onDone={done} />
       <Plans plans={data.plans || []} onDone={done} />
+      <EduReports />
+      <EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={setWho} />
+      {who && <Customer key={who} id={who} plans={data.plans || []} onDone={done} close={() => setWho('')} />}
       {(data.audit || []).length > 0 && <section className="box"><h3><Icon n="shield" />Audit terbaru</h3>
         <div className="tbl"><table><thead><tr><th>Waktu</th><th>Tindakan</th><th>Akun</th><th>Oleh</th><th>Rincian</th></tr></thead><tbody>
           {(data.audit || []).map((a, i) => <tr key={i}><td>{fmt(a.at)}</td><td>{ACT[a.action] || a.action}</td><td>{a.school_name || a.email || '—'}</td><td>{a.actor}</td><td>{auditText(a)}</td></tr>)}

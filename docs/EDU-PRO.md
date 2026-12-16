@@ -222,4 +222,12 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Cloudflare: aktifkan notifikasi tagihan/pemakaian (Billing → Notifications) untuk Workers, R2, dan D1.
 - Database cloud: aktifkan spend cap di pengaturan billing proyek.
 - Pantau mingguan: R2 GB-bulan dan operasi kelas B, request/CPU Worker, egress database cloud.
-- Belum dikerjakan (P2): dasbor biaya, laporan churn/retensi, rekonsiliasi objek R2 yatim, uji pulih cadangan database cloud, evaluasi harga Sekolah 30.
+
+## Biaya, laporan, dan pemeliharaan (P2)
+
+- **Pendapatan dan retensi** (`/admin` → Edu PRO): MRR (dari nilai bulanan item tagihan yang langganannya aktif), ARPU, pendapatan 12 bulan, pelanggan baru, aktif awal/akhir bulan, berhenti, churn 3 bulan. Sumber: `public.server_edu_report('reports')` di migrasi `20261222000000_edu_laporan.sql`.
+- **Biaya operasional:** pemakaian nyata R2 dan D1 (`GET /api/admin/edu/costs`), riwayat 90 hari dari `edu_metrics` (migrasi D1 0028, diisi cron harian 02.00 WIB), perkiraan biaya bulanan dan margin kotor terhadap MRR, 10 akun dengan penyimpanan terbesar, dan tabel **Evaluasi harga per kursi**. Asumsi tarif disimpan di `edu_kv.cost_cfg`.
+- **Rekonsiliasi R2:** cron memeriksa 5 halaman (5.000 objek) per hari dengan kursor di `edu_kv.r2_cursor`, menghapus objek `edu/` tanpa baris `edu_files` yang berumur > 24 jam, dan melaporkan baris yang objeknya hilang. Admin bisa **Periksa sekarang** (tanpa hapus) lalu **Hapus objek yatim**.
+- **Cache tepi berkas:** `/media/edu/*` disimpan di cache Worker 1 hari (browser tetap `immutable`), mengurangi operasi baca R2. Menghapus berkas membuang cache di lokasi itu; lokasi lain kedaluwarsa paling lama 1 hari.
+- **Integritas database:** `server_edu_report('integrity')` dan `supabase/tests/restore_check.sql`. Prosedur cadangan dan uji pulih: `docs/BACKUP-RESTORE.md`.
+- **Evaluasi harga Sekolah 30:** `docs/EVALUASI-HARGA.md` (kesimpulan: harga dipertahankan, pantau kursi terpakai).

@@ -177,3 +177,4 @@ details.box.sp-add>summary{margin-top:0;font:500 18px var(--head);color:var(--tx
 
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .box h3{min-width:0;overflow-wrap:anywhere}.kpi b{overflow-wrap:anywhere;font-size:clamp(20px,6vw,32px)}
+.box h4{margin:18px 0 6px;font:500 14px var(--head)}
