@@ -89,6 +89,7 @@
 - Aturan sembunyi `edu-free` / `edu-pro` dipindah dari `<style>` sisipan (diblokir CSP) ke `edu-head.css`.
 - Tombol "Lihat paket PRO" di pemilih Worksheet/Quiz kini rata tengah; cache Worksheet Studio `worksheet-studio-v12`.
 - Kartu SADIRA di katalog `/akun/` kini berjudul SADIRA PRO dengan harga jelas (Rp50.000/sesi, dari `sadira_price`) tanpa menyebut paket Free.
+- Footer seragam di semua jalur Free: logo Rutusdev Edu, deskripsi versi Free mandiri, tombol biru ♥ Free to donate, `</> developed by @hndx07` berikon biru, lalu ajakan Akses PRO. Menggantikan footer lama tiap aplikasi (`web/public/edu-ruang.js`, `web/public/edu-head.css`).
 - Tanpa migrasi, tanpa beban server tambahan (semua di peramban).
 
 ## Langkah manual (berurutan)

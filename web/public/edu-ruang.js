@@ -13,41 +13,53 @@
   }
   var FREE = APP !== 'hadir' && location.pathname.indexOf('/tools/sadira/pro/') !== 0;
   var PL = { 'lesson-planner': 'lesson', 'quiz-studio': 'quiz', 'worksheet-studio': 'worksheet', 'assessment-studio': 'assess', 'learning-media-studio': 'media' };
-  var made = null;
+  var made = null, old = null;
+  var HEART = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+  var CODE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>';
   function host() {
     var fs = document.querySelectorAll('footer'), f = null;
-    for (var i = fs.length - 1; i >= 0; i--) if (fs[i] !== made && !fs[i].closest('main,dialog,[role="dialog"],#out,.ws-pv')) { f = fs[i]; break; }
+    for (var i = fs.length - 1; i >= 0; i--) if (fs[i] !== made && !fs[i].closest('main,dialog,[role="dialog"],#out,.ws-pv,.edu-ft')) { f = fs[i]; break; }
     return f;
   }
-  function cta(last) {
+  function build() {
+    var f = document.createElement('footer');
+    f.className = 'edu-ft no-print';
+    f.innerHTML = '<div class="edu-ft-in"><img class="edu-ft-logo" src="/logo-rutusdev-edu-dark.png" alt="Rutusdev Edu" width="150" height="32" loading="lazy" decoding="async">' +
+      '<p class="edu-ft-txt">Versi Free mandiri. Dibuat untuk membantu kemudahan administrasi guru Indonesia. Aplikasi open source ini gratis digunakan (free to use). <a href="/privacy/">Kebijakan privasi</a></p>' +
+      '<a class="edu-ft-don" href="/donasi/" target="_blank" rel="noopener">' + HEART + 'Free to donate <span aria-hidden="true">→</span></a>' +
+      '<a class="edu-ft-dev" href="https://rutusdev.com" target="_blank" rel="noopener noreferrer">' + CODE + '<span>developed by @hndx07</span></a></div>' +
+      '<p class="edu-cta"><span>Ingin lebih mudah dan praktis? Beli paket PRO!</span><a href="/akun/?next=' + encodeURIComponent(ROOT) + (PL[APP] ? '&amp;pilih=' + PL[APP] : '') + '">Akses PRO</a></p>';
+    return f;
+  }
+  function cta() {
     if (window.EDU_RUANG) return;
-    var f = host(), old = document.querySelector('.edu-cta');
-    if (!f && made && document.body.contains(made)) return;
-    if (old && f && old.parentNode === f) return;
-    if (!f && !last) return;
-    if (old) old.remove();
-    if (made && f) { made.remove(); made = null; }
-    if (!f) { made = f = document.createElement('footer'); f.className = 'edu-cta-ft'; document.body.appendChild(f); }
-    var d = document.createElement('p'), t = document.createElement('span'), a = document.createElement('a');
-    d.className = 'edu-cta edu-free no-print';
-    t.textContent = 'Ingin lebih mudah dan praktis? Beli paket PRO!';
-    a.href = '/akun/?next=' + encodeURIComponent(ROOT) + (PL[APP] ? '&pilih=' + PL[APP] : '');
-    a.textContent = 'Akses PRO';
-    d.appendChild(t); d.appendChild(a);
-    var bg = getComputedStyle(f).backgroundColor, m = bg && bg.match(/[\d.]+/g);
-    if (!m || (m.length > 3 && Number(m[3]) === 0) || (Number(m[0]) * 299 + Number(m[1]) * 587 + Number(m[2]) * 114) / 1000 > 140) d.className += ' edu-cta-l';
-    f.appendChild(d);
+    var f = host();
+    if (f && f !== old) {
+      if (old) old.classList.remove('edu-ft-old');
+      old = f;
+      f.classList.add('edu-ft-old');
+      if (made) made.remove();
+      made = build();
+      var mb = parseFloat(getComputedStyle(f).marginBottom) || 0;
+      if (mb > 24) made.style.marginBottom = mb + 'px';
+      f.parentNode.insertBefore(made, f.nextSibling);
+      return;
+    }
+    if (f && !f.classList.contains('edu-ft-old')) f.classList.add('edu-ft-old');
+    if (made && document.body.contains(made)) return;
+    made = build();
+    if (f) f.parentNode.insertBefore(made, f.nextSibling); else document.body.appendChild(made);
   }
   if (FREE && !top && window.top === window) {
     var run = function () {
-      var q = false, ready = false;
-      cta(false);
+      var q = false;
+      document.documentElement.classList.add('edu-free-ft');
+      cta();
       new MutationObserver(function () {
         if (q) return;
         q = true;
-        requestAnimationFrame(function () { q = false; cta(ready); });
+        requestAnimationFrame(function () { q = false; cta(); });
       }).observe(document.body, { childList: true, subtree: true });
-      setTimeout(function () { ready = true; cta(true); }, 2500);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
   }
