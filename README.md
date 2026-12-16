@@ -9,10 +9,11 @@ Portal dan CMS untuk guru Indonesia — `edu.rutusdev.com`. Implementasi dari do
 | CMS (React/Vite) | `web/src/admin/` → `/admin/` | Konten, Aplikasi, Media, Prompt Studio (+ impor Markdown), Pengaturan, Analitik, Log. |
 | Media R2 | `worker/media.ts` | Validasi magic bytes, kunci acak, public/private, SVG ditolak. Gambar dikompres di peramban (WebP ≤1600px, target ~220 KB); server membatasi 2 MB / 4096px. |
 | SEO | `worker/seo.ts` | `sitemap.xml` dari D1 (hanya published), `robots.txt`, redirect 301 slug. |
-| Aplikasi guru (MVP) | `web/public/tools/*` | Quiz Studio 2.0 (jalur Basic + Connected Apps Script; Pro Cloud menyusul) — berjalan di peramban, tanpa akun. Lihat `docs/QUIZ-STUDIO.md`. |
+| Aplikasi guru (MVP) | `web/public/tools/*` | Quiz Studio 2.0 (jalur Basic + Connected Apps Script atau Pengumpul hasil PRO) — berjalan di peramban, tanpa akun. Lihat `docs/QUIZ-STUDIO.md`. |
 | Assessment Studio | `web/tools/assessment-studio/index.html` + `web/src/assessment-studio/` → `/tools/assessment-studio/` | Kisi-Kisi & Kartu Soal (Identitas → Data Master → Data Soal → Cetak), React + Tailwind, dibangun Vite. Impor/ekspor Excel, Word, teks. Data di peramban (localStorage). Foto pendukung soal dan logo sekolah hanya lewat unggah dari perangkat (data URL di peramban); tanpa embed dan tautan gambar, sehingga memakai CSP bawaan yang ketat. |
 | Lesson Planner | `web/tools/lesson-planner/index.html` + `web/src/perangkat-ajar/` → `/tools/lesson-planner/` | Perangkat Ajar Terpadu (ATP → RPP → Materi → Cetak), React + Tailwind, dibangun Vite. Data di peramban (localStorage). |
 | Hadir | `web/tools/hadir/index.html` + `web/src/hadir/` → `/tools/hadir/` | Presensi, nilai, jurnal, kas kelas, dan tautan wali murid. Satu akun guru dengan SADIRA PRO di database cloud yang sama. Lihat `docs/HADIR.md`. |
+| Akun dan Edu PRO | `web/akun/index.html` + `web/src/akun/` → `/akun/`, `worker/edu.ts`, `web/public/edu-cloud.js`, `migrations/0025_edu_pro_cloud.sql`, `supabase/migrations/20261219000000_edu_pro.sql` | Satu halaman untuk akun guru, paket PRO, tagihan transfer, kursi sekolah, pengumpul hasil, cadangan cloud, dan berkas. Tombol Cloud di kelima studio. Lihat `docs/EDU-PRO.md`. |
 | Tutorial aplikasi | `worker/app-tutorial.ts`, `worker/quiz-tutorial.ts`, `web/public/tutorial.js`, `web/public/tutorial.css` | Tombol **Lihat tutorial** dan panel langkah di halaman `/apps/<slug>/` untuk Quiz Studio, Lesson Planner, dan Assessment Studio. Aplikasi baru: tambahkan tutorialnya di `TUTORIALS` pada `app-tutorial.ts`. |
 | Kontak | `worker/contact.ts`, `web/public/contact.js`, `migrations/0006_kontak.sql` | Halaman Kontak + footer memuat WhatsApp/Telegram/Instagram/Email (diatur di CMS → Website). Formulir → D1, dibaca di CMS → Pesan masuk (admin). Turnstile wajib di produksi: isi `TURNSTILE_SITE_KEY` di `wrangler.jsonc`, lalu `npx wrangler secret put TURNSTILE_SECRET`. Tanpa itu formulir disembunyikan (fail-closed). |
 | Iklan | `worker/ads.ts`, `web/public/ads.js`, `migrations/0009_iklan.sql`, `docs/ADSENSE.md` | Slot iklan 3 jalur (AdSense/sponsor/script), ads.txt, persetujuan, CSP nonce. Default mati. |
@@ -39,6 +40,8 @@ Lokal tanpa Access: `ALLOWED_ORIGIN` di `wrangler.jsonc` harus `http://localhost
 ## Pengujian
 
 `npm run test:quiz`: schema/parser/importer Quiz Studio + Apps Script (layanan Google tiruan). E2E opsional: `PLAYWRIGHT_MODULES=... node tests/e2e-quiz-studio.mjs`.
+
+`npm run test:edu` (Node ≥ 22.5): API Edu PRO (cadangan, pengumpul hasil, penilaian, kuota, admin, pembersihan) dengan D1 tiruan.
 
 `npm run test:smoke` (Node ≥ 22.5): menjalankan Worker terhadap SQLite nyata dengan D1/R2 tiruan — SSR, SEO, 401 tanpa JWT, CSRF, peran editor, upload, redirect slug, cron scheduled.
 

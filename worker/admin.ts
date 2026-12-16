@@ -8,6 +8,7 @@ import { purge } from './cache';
 import { adUnitCheck, checkAdSetting } from './ads';
 import { trafficReport } from './traffic';
 import { handleSadiraAdmin } from './sadira-admin';
+import { handleEduAdmin } from './edu';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
@@ -108,6 +109,16 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
       const target = String(args.order_id || args.registration_id || args.user_id || args.class_id || args.school_id || '').slice(0, 40) || null;
       await (await log(env, user.email, 'sadira:' + clip(d.action, 40), 'sadira_pro', target, { decision: clip(args.decision, 10) || undefined, status: clip(args.status, 12) || undefined, total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, quantity: Number.isInteger(args.quantity) ? args.quantity : undefined })).run();
+    }
+    return res;
+  }
+  if (a === 'edu') {
+    if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
+    const d = isWrite ? await body(req, 20_000) : null;
+    const res = await handleEduAdmin(env, user.email, method, b, d);
+    if (isWrite && res.ok && d) {
+      const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
+      await (await log(env, user.email, 'edu:' + clip(d.action, 40), 'edu_pro', String(args.order_id || args.email || '').slice(0, 80) || null, { total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, plan: clip(args.plan, 20) || undefined, days: Number.isInteger(args.days) ? args.days : undefined })).run();
     }
     return res;
   }

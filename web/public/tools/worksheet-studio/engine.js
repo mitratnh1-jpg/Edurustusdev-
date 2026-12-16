@@ -24,7 +24,7 @@ function pb(b){var p=[],a=[],re=/\[([^\]]+)\]/g,l=0,m,s=String(b.text||'');while
 function pm(b){return lines(b.pairs).map(function(l){var i=l.indexOf('=');return i<0?[l,'']:[l.slice(0,i).trim(),l.slice(i+1).trim()]})}
 function ps(b){var c=lines(b.cats);return{c:c,i:lines(b.items).map(function(l){var k=l.lastIndexOf('='),n=k<0?'':l.slice(k+1).trim();return{t:k<0?l:l.slice(0,k).trim(),k:c.findIndex(function(x){return nz(x)===nz(n)})}})}}
 function okMedia(s){return/^(https:\/\/|data:(audio|video)\/[\w.+-]+;base64,)/i.test(String(s||''))}
-function endpoint(v){v=String(v||'').trim();return/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{10,200}\/exec$/.test(v)?v:''}
+function endpoint(v){v=String(v||'').trim();return/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{10,200}\/exec$|^https:\/\/edu\.rutusdev\.com\/api\/edu\/q\/[a-z0-9]{24}$/.test(v)?v:''}
 function yt(u){var m=/^https:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/.exec(String(u||''));return m?m[1]:''}
 function shuf(a,seed){var r=a.map(function(_,i){return i}),s=0,i,j,t;for(i=0;i<seed.length;i++)s=(s*31+seed.charCodeAt(i))>>>0;for(i=r.length-1;i>0;i--){s=(s*1664525+1013904223)>>>0;j=s%(i+1);t=r[i];r[i]=r[j];r[j]=t}if(r.length>1&&r.every(function(v,i){return v===i}))r.push(r.shift());return r}
 function done(b,v){var t=b.type,i,n;if(t==='mc')return typeof v==='number';if(t==='multi')return Array.isArray(v)&&v.length>0;if(t==='short'||t==='essay'||t==='reflect')return!!nz(v);if(t==='photo')return!!v;

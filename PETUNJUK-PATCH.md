@@ -1,66 +1,75 @@
-# Patch: integrasi Hadir (presensi guru) ke Rutusdev Edu
+# Patch: Rutusdev Edu PRO (paket, akun, cadangan cloud, pengumpul hasil)
 
 ## Ringkasan
 
-- **Aplikasi Absenhndx** masuk sebagai **Hadir** di `/tools/hadir/`.
-  - Kode ada di `web/src/hadir/`, halaman di `web/tools/hadir/index.html`.
-  - Detail ada di `docs/HADIR.md`.
-- **Satu akun dengan SADIRA PRO.** Hadir memakai proyek database cloud SADIRA dan config `/tools/sadira/pro/config.js`.
-  - Rutusdev Edu menjadi merek utama; SADIRA dan Hadir adalah sub-produk.
-  - Modal isian URL/kunci database dihapus.
-- **Tampilan disamakan dengan Lesson Planner.**
-  - Garis tipis, biru `#0369A1`, Space Grotesk/Inter/JetBrains Mono.
-  - Tombol tutup merah, logo Rutusdev Edu, footer gelap dengan tombol donasi.
-  - Tidak ada teks yang menyebut nama penyedia database.
-  - Komponen cetak tidak diubah.
-- **Login:** email + kata sandi dengan Turnstile, tombol "Lanjutkan dengan Google", dan mode Data Contoh.
-- **Tautan wali murid lebih aman.**
-  - Token dibuat lewat fungsi server dan disimpan sebagai hash sha256. Token hanya tampil sekali saat dibuat.
-  - Tautan lama otomatis dicabut, dan pembuatan tautan dibatasi lajunya.
-  - Ini juga memperbaiki bug: pembuatan tautan selalu gagal karena token kosong.
-- **Skor risiko** diberi label indikator pendukung.
-- **CSP khusus `/tools/hadir*`:** logo kop sekolah boleh berasal dari tautan gambar https.
-- **Tutorial** `/apps/hadir/` ditambahkan di `worker/app-tutorial.ts`.
-- **Dependensi baru** (sudah disetujui): `@supabase/supabase-js`, `@tanstack/react-query`, `qrcode`, `canvas-confetti`, plus tipe `@types/qrcode` dan `@types/canvas-confetti`.
+- **Halaman `/akun/`** adalah satu pintu untuk guru. Di sini guru masuk (Google atau email + Turnstile) dengan akun yang sama dengan Hadir dan SADIRA PRO. Tab yang tersedia:
+  - **Paket & tagihan:** pemakaian, tagihan berjalan dengan instruksi transfer Mandiri, beli/perpanjang, riwayat.
+  - **Sekolah:** kursi guru dan undangan lewat email.
+  - **Pengumpul hasil:** pengganti Apps Script untuk Quiz Studio dan Worksheet Studio, dengan unduhan CSV.
+  - **Cadangan cloud.**
+  - **Berkas.**
+- **Paket** (harga dari PDF arsitektur integrasi), dijual per 6 bulan atau 12 bulan (12 bulan = harga 10 bulan):
+  - PRO Studio Rp39.000/bulan;
+  - PRO Guru Complete Rp69.000/bulan (Studio + Hadir tanpa batas);
+  - PRO Sekolah 10 Rp599.000/bulan;
+  - PRO Sekolah 30 Rp1.599.000/bulan.
+- **Pembayaran** lewat transfer Bank Mandiri dengan kode unik 500–999 dan idempotensi penuh.
+  - Kode unik SADIRA PRO diubah menjadi 1–499, jadi nominal kedua produk tidak pernah sama.
+  - Admin mengonfirmasi di `/admin` → **Edu PRO**. Tab ini memberi lencana jumlah tagihan menunggu dan formulir grant pilot.
+- **Tombol ☁ Cloud** di Lesson Planner, Assessment Studio, Learning Media Studio, Quiz Studio, dan Worksheet Studio: simpan, pulihkan, hapus cadangan, dengan deteksi bentrok versi. Studio tetap gratis dan lokal tanpa akun.
+- **Pengumpul hasil** di `/api/edu/q/:id` kompatibel dengan protokol Apps Script Quiz Studio.
+  - Kunci jawaban di server, nilai dihitung server.
+  - Worksheet Studio bisa mengirim ke alamat yang sama.
+  - Quiz Studio: kartu "Pro Cloud" kini aktif dan mengarahkan ke mode Connected dengan alamat pengumpul.
+- **Hadir** gratis 2 kelas. Kelas tanpa batas untuk PRO Guru Complete/Sekolah.
+- **Retensi:**
+  - jawaban murid 180 hari;
+  - masa tenggang 30 hari setelah paket berakhir;
+  - cadangan/berkas dihapus 120 hari setelah berakhir (cron harian 02:00 WIB).
+
+  Halaman `/privacy/` diperbarui.
 - **Lain-lain:**
-  - `npm run typecheck` kini juga memeriksa `web/src/hadir`.
-  - `docs/RANCANGAN-EDU-PRO.md` menggeser sketsa skema Edu PRO ke `0025`.
+  - Tautan "Akun dan paket PRO" di footer situs.
+  - Tutorial Hadir dan Quiz diperbarui.
+  - `test:quiz` diperbaiki (template CSV kini 5 soal).
+  - `worker/security.ts` tidak menimpa header CORP yang sudah diset.
+- **Better Auth tidak dipakai.** Alasannya ada di `docs/RANCANGAN-EDU-PRO.md`. Dokumentasi teknis lengkap ada di `docs/EDU-PRO.md`.
 
-## Migrasi D1
+## Langkah manual (berurutan)
 
-`migrations/0024_hadir.sql` menambahkan Hadir ke katalog aplikasi. Isinya ada di `docs/migrasi/0024_hadir.md`. Migrasi ini aman diulang.
+1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
+   1. `supabase/migrations/20261218000000_hadir.sql`, bila belum dijalankan;
+   2. `supabase/migrations/20261219000000_edu_pro.sql`.
+2. **D1:** jalankan perintah berikut (menerapkan 0024 dan 0025). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
+   ```
+   npx wrangler d1 migrations apply rutusdev-edu --remote
+   ```
+3. **Authentication → URL Configuration → Redirect URLs.** Tambahkan:
+   - `https://edu.rutusdev.com/akun/`
+   - `https://edu.rutusdev.com/tools/hadir/`
+4. Deploy Worker seperti biasa (push ke main).
 
-```
-npx wrangler d1 migrations apply rutusdev-edu --remote
-```
+Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yang sudah ada. Tidak ada perubahan `wrangler.jsonc`.
 
-Rollback: `DELETE FROM applications WHERE slug = 'hadir';`
+## Rollback
 
-## Langkah di dashboard database cloud (proyek SADIRA)
-
-1. Buka SQL Editor, tempel isi `supabase/migrations/20261218000000_hadir.sql`, lalu Run.
-2. Buka Authentication → URL Configuration → Redirect URLs, lalu tambahkan `https://edu.rutusdev.com/tools/hadir/`.
-3. Opsional, untuk branding:
-   - Ganti nama proyek menjadi "Rutusdev Edu".
-   - Pastikan Site URL `https://edu.rutusdev.com/`.
-   - Isi nama pengirim email auth "Rutusdev Edu".
-
-Tidak ada secret baru, dan tidak ada perubahan `wrangler.jsonc`.
-
-## Uji yang dijalankan
-
-| Uji | Hasil |
-| --- | --- |
-| `npm run typecheck` | Lulus |
-| `npx vite build web` | Lulus |
-| test:smoke, test:lesson, test:media, test:sadira, test:gaya, test:worksheet, check:release | Lulus |
-| `supabase/tests/hadir_smoke.sql` di PostgreSQL 16 | `HADIR: semua uji lulus` |
-| Migrasi D1 di SQLite, termasuk dijalankan ulang | Lulus |
-| Tangkapan layar 1280 px dan 320 px (login dan mode Data Contoh) | Tidak ada teks `null`/`undefined` dan tidak ada nama penyedia |
-
-`test:quiz` "CSV template terbaca" masih gagal. Kegagalan ini sudah ada sebelum patch: uji mengharapkan 3 soal, sedangkan template berisi 5.
+- D1: lihat `docs/migrasi/0025_edu_pro_cloud.md`.
+- Database cloud:
+  ```sql
+  drop trigger if exists hadir_class_limit on public.classes;
+  drop schema edu cascade;
+  ```
+  Lalu jalankan ulang definisi `teacher_payment_create` dari migrasi SADIRA bila ingin kode unik 1–999 lagi.
 
 ## Dampak beban server
 
-- Worker/D1: satu baris katalog. Halaman Hadir berupa aset statis.
-- Database cloud: tabel Hadir baru dengan RLS per guru. Tidak ada realtime, cron, atau polling.
+- Database cloud:
+  - dipanggil saat `/akun/` dibuka;
+  - dipanggil saat tembolok hak akses habis (paling sering 1× per 10 menit per guru aktif);
+  - dipanggil saat tagihan dibuat atau dikonfirmasi;
+  - tidak ada realtime, polling, atau outbox.
+- D1:
+  - satu baris per cadangan (gzip);
+  - satu baris per kiriman murid;
+  - penghapusan berkala dibatasi per putaran.
+- R2: berkas dengan cache immutable 1 tahun.

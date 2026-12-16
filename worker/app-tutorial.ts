@@ -111,7 +111,7 @@ const sadiraTutorial = shell('Cara memakai SADIRA',
   ], '/tools/sadira/', 'Buka SADIRA');
 
 const hadirTutorial = shell('Cara memakai Hadir',
-  'Gratis. Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
+  'Gratis untuk 2 kelas. Kelas tanpa batas tersedia di paket PRO Guru Complete dan PRO Sekolah. Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
   [
     step('1. Masuk', ['Tekan <b>Lanjutkan dengan Google</b>, atau masuk dengan email dan kata sandi.', 'Ingin mencoba dulu? Tekan <b>Data Contoh</b>. Data contoh hanya ada di peramban ini.']),
     step('2. Kelas dan murid', ['Buat kelas lewat menu kelas.', 'Tambahkan murid satu per satu atau impor dari Excel.']),
@@ -124,6 +124,7 @@ const hadirTutorial = shell('Cara memakai Hadir',
     ask('Siapa yang bisa melihat data kelas saya?', 'Hanya Anda. Data tiap guru dipisah di database cloud. Wali murid hanya melihat data anaknya lewat tautan yang Anda buat.'),
     ask('Apakah skor risiko menentukan nasib murid?', 'Tidak. Skor risiko hanya indikator pendukung dari presensi dan nilai, dan tetap perlu dipadukan dengan penilaian guru.'),
     ask('Tautan wali murid lupa disalin?', 'Buat tautan baru. Tautan lama akan tertutup otomatis.'),
+    ask('Berapa kelas yang bisa dibuat gratis?', 'Dua kelas. Untuk kelas tanpa batas, pilih PRO Guru Complete (Rp69.000/bulan) atau PRO Sekolah di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
   ], '/tools/hadir/', 'Buka Hadir');
 
 const TUTORIALS: Record<string, string> = { 'sadira': sadiraTutorial, 'quiz-studio': quizTutorial, 'lesson-planner': lessonTutorial, 'assessment-studio': assessmentTutorial, 'learning-media-studio': mediaTutorial, 'worksheet-studio': worksheetTutorial, 'hadir': hadirTutorial };

@@ -51,7 +51,7 @@ export async function secure(r: Response, reportOnly: boolean, pathname: string)
   h.set('Cross-Origin-Opener-Policy', 'same-origin');
   h.set('X-Permitted-Cross-Domain-Policies', 'none');
   if (isApi || isAdmin) {
-    h.set('Cross-Origin-Resource-Policy', 'same-origin');
+    if (!h.has('Cross-Origin-Resource-Policy')) h.set('Cross-Origin-Resource-Policy', 'same-origin');
     h.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     if (isAdmin || !h.has('Cache-Control')) h.set('Cache-Control', 'no-store');
   }
