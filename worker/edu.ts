@@ -551,6 +551,8 @@ function adminCheck(action: string, d: Row): { args: Row } | { err: string } {
   return { err: 'Aksi tidak dikenal.' };
 }
 
+const USER_STATES = ['all', 'pending', 'trial', 'rejected', 'paid', 'ended', 'free', 'suspended', 'sadira'];
+
 export async function handleEduAdmin(env: Env, actor: string, method: string, sub: string | undefined, payload: Row | null, ctx?: ExecutionContext): Promise<Response> {
   if (method === 'GET' && (sub === 'summary' || sub === undefined)) {
     if (!sadiraConfig(env)) return json({ configured: false });
@@ -602,6 +604,14 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
       return r.ok ? json(r.data) : json({ error: 'upstream', detail: r.detail }, r.status);
     }
     return json({ error: 'invalid', detail: 'Aksi tidak dikenal.' }, 400);
+  }
+  if (method === 'POST' && sub === 'users') {
+    const act = String(payload?.action || ''), g = (payload?.args && typeof payload.args === 'object' ? payload.args : {}) as Row;
+    const state = String(g.state || 'all'), q = clip(g.q, 100).trim(), page = g.page === undefined ? 0 : g.page;
+    if (act !== 'list' && act !== 'export') return json({ error: 'invalid', detail: 'Aksi tidak dikenal.' }, 400);
+    if (!USER_STATES.includes(state) || !intIn(page, 0, 1000)) return json({ error: 'invalid', detail: 'Filter tidak valid.' }, 400);
+    const r = await sadiraCall(env, actor, act, act === 'list' ? { q, state, page: Number(page) } : {}, 'server_edu_users');
+    return r.ok ? json({ ok: true, result: r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
   }
   if (method === 'GET' && (sub === 'costs' || sub === 'costs-fresh')) {
     try { return await costsReport(env, sub === 'costs-fresh'); } catch { return json({ ready: false }); }

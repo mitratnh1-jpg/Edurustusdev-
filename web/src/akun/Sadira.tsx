@@ -4,7 +4,7 @@ import { Pay, STATUS } from './Bayar';
 import { Skeleton } from './Skel';
 
 type SOrder = { order_id: string; reference: string; school_id: string; school_name: string; quantity: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; review_note: string | null; created_at: string; expires_at: string };
-type Bill = { unit_price: number; schools: { school_id: string; name: string; balance: number }[]; orders: SOrder[] };
+type Bill = { unit_price: number; free_left?: number; schools: { school_id: string; name: string; balance: number }[]; orders: SOrder[] };
 
 const PANEL = '/tools/sadira/pro/';
 
@@ -70,6 +70,7 @@ function Active() {
       {bill.schools.length === 0
         ? <p className="mt-3 text-sm text-neutral-700">Belum ada kelas yang ditugaskan kepada Anda. Hubungi Admin Pusat SADIRA.</p>
         : <>
+            {(bill.free_left || 0) > 0 && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><b>Sesi pertama gratis.</b> Sesi antrean pertama yang Anda buat di panel SADIRA PRO tidak memotong kuota sekolah.</p>}
             <ul className="mt-4 grid sm:grid-cols-3 gap-3">
               {bill.schools.map(s => <li key={s.school_id} className="rt-card-sand p-3"><p className="text-2xl font-semibold">{s.balance}</p><p className="text-xs text-neutral-700">Sisa kuota · {s.name}</p></li>)}
             </ul>
@@ -107,7 +108,7 @@ export default function Sadira({ me }: { me: Me }) {
   const text = s.status === 'pending' ? 'Pendaftaran SADIRA PRO Anda sedang diverifikasi Admin Pusat. Kuota bisa dibeli di sini setelah akun aktif.'
     : s.status === 'suspended' ? 'Akses SADIRA PRO untuk akun ini ditangguhkan Admin Pusat.'
     : s.status === 'admin' ? 'Anda masuk sebagai Admin Pusat SADIRA. Kelola sekolah, guru, dan verifikasi di panel SADIRA PRO.'
-    : 'Daftarkan diri sebagai guru SADIRA PRO dengan akun ini. Setelah diverifikasi dan ditugaskan ke kelas, kuota dibeli di halaman ini.';
+    : 'Daftarkan diri sebagai guru SADIRA PRO dengan akun ini. Setelah diverifikasi dan ditugaskan ke kelas, sesi pertama Anda gratis; kuota berikutnya dibeli di halaman ini.';
   return (
     <Wrap link={s.status !== 'none'}>
       <p className="mt-3 text-sm text-neutral-800">{text}</p>

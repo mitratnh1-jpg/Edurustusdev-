@@ -260,6 +260,28 @@
     });
   }
 
+  function saveQr(text, title, sub, name, box) {
+    var qr = document.createElement('canvas');
+    qr.width = qr.height = 880;
+    drawQr(qr, text).then(function () {
+      var out = document.createElement('canvas'), W = 1080, H = 1360, ctx = out.getContext('2d');
+      out.width = W; out.height = H;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#102033'; ctx.textAlign = 'center';
+      ctx.font = '600 52px Inter, system-ui, sans-serif'; ctx.fillText(title, W / 2, 110, W - 80);
+      ctx.font = '400 34px Inter, system-ui, sans-serif'; ctx.fillStyle = '#3f4b5b'; ctx.fillText(sub, W / 2, 168, W - 80);
+      ctx.drawImage(qr, 100, 210);
+      ctx.fillStyle = '#102033'; ctx.font = '500 36px Inter, system-ui, sans-serif'; ctx.fillText('Pindai untuk mengambil nomor antrean rapor', W / 2, 1160, W - 80);
+      ctx.fillStyle = '#6b7280'; ctx.font = '400 26px Inter, system-ui, sans-serif'; ctx.fillText('SADIRA PRO · Rutusdev Edu', W / 2, 1220, W - 80);
+      out.toBlob(function (b) {
+        if (!b) { flash(box, 'QR gagal dibuat. Coba lagi.', 'error'); return; }
+        var u = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+      }, 'image/png');
+    }).catch(function (err) { flash(box, err.message, 'error'); });
+  }
+
   function copy(text, box) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () { flash(box, 'Tautan tersalin.', 'ok'); }, function () { flash(box, 'Salin manual: ' + text); });
@@ -443,7 +465,7 @@
       b.schools.length ? h('div', { class: 'facts' + (b.schools.length === 1 ? ' one' : b.schools.length === 2 ? ' two' : '') }, b.schools.map(function (s) {
         return h('div', {}, [h('b', { text: String(s.balance) }), h('span', { text: 'Sisa kuota · ' + s.name })]);
       })) : null,
-      h('p', { class: 'help', text: 'Satu kuota dipakai untuk satu sesi antrean satu kelas. Pembelian kuota, instruksi transfer, dan riwayat tagihan ada di halaman Akun Rutusdev Edu bersama paket PRO lainnya.' + (open ? ' Ada ' + open + ' tagihan berjalan.' : '') })
+      h('p', { class: 'help', text: (Number(b.free_left || 0) > 0 ? 'Sesi pertama Anda gratis, tanpa memotong kuota sekolah. ' : '') + 'Satu kuota dipakai untuk satu sesi antrean satu kelas. Pembelian kuota, instruksi transfer, dan riwayat tagihan ada di halaman Akun Rutusdev Edu bersama paket PRO lainnya.' + (open ? ' Ada ' + open + ' tagihan berjalan.' : '') })
     ]);
   }
 
@@ -463,9 +485,9 @@
       var quota = h('p', { class: 'help', 'aria-live': 'polite' });
       function showQuota() {
         var opt = classSel.options[classSel.selectedIndex];
-        var n = opt ? Number(left[opt.getAttribute('data-school')] || 0) : 0;
-        quota.textContent = n > 0 ? 'Sisa kuota sekolah: ' + n + ' penggunaan. Membuat sesi memakai 1 penggunaan.' : 'Kuota sekolah habis. Beli kuota di halaman Akun.';
-        quota.className = n > 0 ? 'help' : 'help warn-text';
+        var n = opt ? Number(left[opt.getAttribute('data-school')] || 0) : 0, free = Number(bill.free_left || 0);
+        quota.textContent = free > 0 ? 'Sesi pertama Anda gratis: membuat sesi ini tidak memotong kuota sekolah (sisa kuota sekolah ' + n + ').' : n > 0 ? 'Sisa kuota sekolah: ' + n + ' penggunaan. Membuat sesi memakai 1 penggunaan.' : 'Kuota sekolah habis. Beli kuota di halaman Akun.';
+        quota.className = free > 0 || n > 0 ? 'help' : 'help warn-text';
       }
       classSel.addEventListener('change', showQuota);
       if (message) put(panel, note(message, 'ok'));
@@ -500,7 +522,7 @@
       var waiting = s.tickets.filter(function (t) { return t.status === 'waiting'; }).length;
       var cur = s.tickets.filter(function (t) { return t.status === 'called' || t.status === 'serving'; })[0];
       var canvas = h('canvas', { width: '320', height: '320', 'aria-label': 'Kode QR pendaftaran sesi' });
-      var qrBox = h('div', { class: 'qr-panel', hidden: !showQr }, [h('div', { class: 'qr-frame' }, canvas), h('p', { class: 'help', text: 'Pasang QR di lokasi. QR tidak berlaku setelah sesi ditutup atau kedaluwarsa.' }), btn('Salin tautan sesi', 'secondary', function () { copy(link, panel); })]);
+      var qrBox = h('div', { class: 'qr-panel', hidden: !showQr }, [h('div', { class: 'qr-frame' }, canvas), h('p', { class: 'help', text: 'Pasang QR di lokasi. QR tidak berlaku setelah sesi ditutup atau kedaluwarsa.' }), h('div', { class: 'share-actions' }, [btn('Unduh QR (PNG)', 'primary', function () { saveQr(link, s.class_name + ' · ' + s.session_date, s.school_name || 'Antrean pengambilan rapor', 'qr-sadira-' + String(s.class_name || 'sesi').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + s.session_date + '.png', panel); }), btn('Salin tautan sesi', 'secondary', function () { copy(link, panel); })])]);
       function act(fn, args, okText) {
         rpc(fn, args).then(function () { sessionDetail(id, !qrBox.hidden, okText); }).catch(function (err) { flash(panel, err.message, 'error'); });
       }

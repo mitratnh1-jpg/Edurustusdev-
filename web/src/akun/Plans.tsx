@@ -40,6 +40,7 @@ export function SadiraInfo({ price = 20000 }: { price?: number }) {
       <p className="mt-1"><span className="text-2xl font-semibold">{rp(price)}</span><span className="text-sm text-neutral-600">/sesi</span></p>
       <ul className="mt-3 space-y-1 text-sm text-neutral-700 list-disc pl-5">
         <li>Satu sesi untuk satu kali antrean pengambilan rapor</li>
+        <li>Sesi pertama gratis untuk setiap guru, termasuk pengguna Free</li>
         <li>Layanan terkelola, tanpa memasang Apps Script</li>
         <li>Guru diverifikasi admin, kuota sesi dibeli di akun ini</li>
       </ul>

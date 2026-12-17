@@ -322,3 +322,7 @@ b.pay-val { font-size: 17px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+.actions + .actions { margin-top: 12px; }
+.actions + .qr-panel { margin-top: 20px; }
+.qr-panel .share-actions { margin-top: 4px; justify-content: center; }
+.edu-ruang header.top { display: none !important; }

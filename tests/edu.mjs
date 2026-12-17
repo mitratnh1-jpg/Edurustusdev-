@@ -239,6 +239,9 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'restore', args: { user_id: U3, amount: 2 } }); ok(r.status === 400, 'PRO Gratis admin: pemulihan wajib alasan');
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'restore_submissions', args: { user_id: U3, amount: 2, reason: 'kiriman uji coba guru' } }); ok(r.status === 400, 'PRO Gratis admin: kiriman bulanan tidak dipulihkan manual');
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'reject', args: { user_id: U3 } }); ok(r.status === 400, 'PRO Gratis admin: penolakan wajib alasan');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'users', { action: 'list', args: { state: 'semua' } }); ok(r.status === 400, 'Daftar pengguna admin: filter status divalidasi');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'users', { action: 'list', args: { page: -1 } }); ok(r.status === 400, 'Daftar pengguna admin: halaman divalidasi');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'users', { action: 'hapus', args: {} }); ok(r.status === 400, 'Daftar pengguna admin: aksi tidak dikenal ditolak');
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'approve', args: { user_id: 'bukan-uuid' } }); ok(r.status === 400, 'PRO Gratis admin: persetujuan memvalidasi akun');
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'cfg_set', args: { key: 'catalog', value: 1, reason: 'kunci liar uji' } }); ok(r.status === 400, 'PRO Gratis admin: kunci pengaturan divalidasi');
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'cfg_set', args: { key: 'trial_students', value: -5, reason: 'nilai negatif uji' } }); ok(r.status === 400, 'PRO Gratis admin: nilai negatif ditolak');

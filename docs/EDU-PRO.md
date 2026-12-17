@@ -224,7 +224,7 @@ Penghapusan dibatasi per putaran, jadi D1 tidak terkunci lama.
 ## Panel admin Edu PRO
 
 1. **Ringkasan bisnis** (`overview.metrics`): pelanggan aktif, kontrak aktif (pemegang × paket), guru ber-PRO, kursi sekolah terpakai/kapasitas/sisa, pelanggan baru 30 hari, pendapatan 30 hari dan bulan berjalan, perpanjangan 30 hari, kontrak berakhir ≤14 hari, tagihan menunggu, akun ditangguhkan.
-2. **Pelanggan dan sekolah:** cari email atau nama sekolah (`user_search`, pola `like` di-escape), buka detail (`user_detail` + pemakaian penyimpanan D1), lalu:
+2. **Pelanggan dan pengguna:** daftar semua akun dari `server_edu_users` (`POST /api/admin/edu/users`, aksi `list` dengan `q`, `state` ∈ all/pending/trial/paid/ended/rejected/free/suspended/sadira, `page` 0–1000, 50 per halaman; aksi `export` maks. 10.000 baris CSV). Status dihitung `edu.user_state` langsung dari tabel tanpa memanggil `edu.entitlement` per akun. Kolom: email, nama, cara masuk, tanggal daftar, masuk terakhir, status, paket, kelas/murid Hadir, status SADIRA PRO, sesi SADIRA gratis, total bayar, sekolah. Cari email, nama, atau nama sekolah (pola `like` di-escape), buka detail (`user_detail` + pemakaian penyimpanan D1), lalu:
    - **Perpanjang** guru atau kontrak sekolah (`extend`: paket, hari 1–400, alasan wajib, kunci idempoten).
    - **Cabut akses** (`revoke`): mengakhiri langganan sekarang; data tidak dihapus, akun masuk masa tenggang lalu retensi.
    - **Tangguhkan / buka tangguhan** (`suspend`/`unsuspend`, tabel `edu.accounts`): hak akses menjadi `none` + `suspended`, checkout ditolak trigger `edu_orders_guard`, ekspor/unduh cadangan ditolak; data tetap disimpan sesuai retensi.
@@ -282,3 +282,10 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - **Panel biaya:** membaca catatan harian (`edu_metrics`, cron 02.00 WIB) dan daftar 10 akun terbesar dari `edu_kv` `cost_top`, tidak memindai tabel tiap dibuka. Tombol **Hitung ulang sekarang** memanggil `GET /api/admin/edu/costs-fresh`. Taksiran D1 kini menjumlahkan cadangan dan jawaban murid (`attempt_bytes` = panjang `result` + 300 byte per baris).
 - **Iklan dan sesi login:** `ads.js` tidak memuat skrip iklan pihak ketiga bila peramban menyimpan sesi Akun Rutusdev Edu (`sb-<ref>-auth-token`). Slot sponsor (gambar dan tautan) tetap tampil. Pemisahan subdomain untuk akun dan aplikasi PRO tetap disarankan sebagai langkah lanjutan.
 - **Secret admin:** pastikan Secret `ADMIN_EMAILS` terpasang di Worker sebelum deploy (lihat `docs/CLOUDFLARE-ACCESS.md`); tanpa itu `/admin` hanya terbuka bagi baris aktif di `admin_users`.
+
+## Ruang kerja menunggu persetujuan dan sesi SADIRA PRO gratis (migrasi `20261227000000_edu_akses_pengguna.sql`)
+
+- Akun dengan `trial_pending` membuka tab **Ruang kerja** lebih dulu: ruang kerja kosong berstatus menunggu persetujuan dan kartu **Harga paket** (Paket PRO Terintegrasi, Lisensi PRO per Aplikasi, SADIRA PRO) di sebelahnya.
+- `public.teacher_session_create` memakai jatah gratis lebih dulu bila `sadira.free_left(uid) > 0` (`edu.meta.sadira_free`, bawaan 1 per guru); sesi itu dicatat di `sadira.free_uses` (unik per sesi) dan tidak membuat baris `use` di `credit_ledger`. Kunci `pg_advisory_xact_lock` per guru mencegah dua sesi gratis bersamaan. `teacher_billing` dan respons pembuatan sesi menyertakan `free_left`.
+- Uji: `supabase/tests/sadira_gratis.sql` (14 uji: jatah gratis, replay idempoten, sesi kedua butuh kuota, tabel tertutup, daftar/filter/ekspor pengguna, validasi filter dan identitas admin). `supabase/tests/sadira_pro_billing.sql` mematikan jatah gratis agar alur kuota berbayar tetap teruji.
+
