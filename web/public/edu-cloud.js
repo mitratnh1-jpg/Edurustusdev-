@@ -386,7 +386,7 @@
       note('Memuat hasil…');
       call('collectors/' + id + '/results?ref=' + encodeURIComponent(o.ref())).then(function (r) { return r.json(); }).then(function (d) { all = d.results || []; fill(); pick(); note(''); }, function (e) { note(e && e.code === 404 ? 'Pengumpul hasil tidak ditemukan. Buat ulang tautan murid.' : (e && e.message) || 'Hasil belum bisa dimuat.', true); });
     }
-    box.append(h('h2', { text: 'Rekap hasil murid' }), h('p', { class: 'edc-help', text: 'Diambil langsung dari cloud, sama dengan Akun → Pengumpul hasil. Skor dan catatan guru tersimpan di peramban ini dan ikut di unduhan PDF, Excel, dan CSV.' }),
+    box.append(h('h2', { text: 'Rekap hasil murid' }), h('p', { class: 'edc-help', text: 'Diambil langsung dari cloud, sama dengan Akun → Ruang pengumpulan. Skor dan catatan guru tersimpan di peramban ini dan ikut di unduhan PDF, Excel, dan CSV.' }),
       h('div', { class: 'edc-row' }, [h('button', { type: 'button', class: 'edc-b edc-pri', text: 'Muat ulang', onclick: load }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh PDF', onclick: pdf }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh Excel', onclick: xlsx }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh CSV', onclick: csv }), h('a', { class: 'edc-b', href: '/akun/#pengumpul', target: '_top', text: 'Semua hasil di Akun' })]),
       klsWrap, st, out);
     load();
