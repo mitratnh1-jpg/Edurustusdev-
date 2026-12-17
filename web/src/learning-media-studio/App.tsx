@@ -166,7 +166,7 @@ export default function App() {
                   </div>
                 </div>
               </details>
-              <p className="edu-pro sm:col-span-4 text-xs rt-card p-2"><b>Bagikan ke murid:</b> buka tab <b>Bagikan</b> di editor, lalu tekan <b>Buat tautan murid</b>. Tautan bisa disalin, dibagikan ke WhatsApp, dan QR langsung muncul.</p>
+              <p className="edu-pro sm:col-span-4 text-xs rt-card p-2"><b>Bagikan ke murid:</b> buka tab <b>Bagikan</b> di editor, lalu tekan <b>Buat tautan murid</b>. Tautan bisa disalin, dibagikan ke WhatsApp, dan QR langsung muncul. Nilai murid masuk ke <b>Rekap hasil murid</b> di tab yang sama.</p>
               <details className="edu-free sm:col-span-4 text-xs rt-card p-2">
                 <summary className="cursor-pointer font-semibold">Bagikan: Blogger atau hosting statis (Cloudflare Pages, Vercel, GitHub Pages, Netlify)</summary>
                 <div className="mt-2 space-y-2 text-neutral-700">
@@ -195,6 +195,7 @@ export default function App() {
               onCopyBlogger={() => salin(blogger(html, data.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
               onDownloadHtml={() => unduh(`media-${namaBerkas(data.judul)}.html`, html)}
               htmlBagikan={() => html}
+              appBagikan="learning-media-studio"
               kunciUnit={KUNCI_REVISI_LMS}
               konteksAI={[`Topik/judul media: ${data.judul}`, data.mapel && `Mata pelajaran: ${data.mapel}`, data.kelas && `Kelas: ${data.kelas}`].filter(Boolean).join('\n')}
               bukaAI={data.jalur === 'ai'}

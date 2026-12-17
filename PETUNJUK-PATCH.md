@@ -281,6 +281,17 @@ Dampak beban server:
 - Saat murid membuka tautan: dilayani dari edge cache 60 detik, jadi satu kelas yang membuka bersamaan hanya membaca R2 sekali per menit per lokasi. Tidak ada query database saat murid membuka.
 - Penghapusan akun/purge ikut menghapus tautan dan objek R2-nya.
 
+## Tambahan: rekap hasil murid satu pintu lewat cloud (PRO)
+
+- **Worksheet Studio, tab Rekap (PRO):** tidak lagi mengimpor berkas JSON. Rekap diambil langsung dari pengumpul cloud lembar yang sedang dibuka, berisi nilai, jawaban per soal, skor dan catatan guru, serta Unduh rekap CSV.
+- **Quiz Studio, langkah Terbit (PRO):** kartu Rekap hasil murid muncul di bawah Tautan murid.
+- **Learning Media Studio dan Lesson Planner (PRO):** saat tautan murid dibuat, pengumpul cloud dibuat otomatis dan alamatnya disisipkan ke HTML materi. Tombol murid di slide terakhir menjadi **Kirim ke guru (Rutusdev Edu)**. Rekapnya ada di Atur slide → Bagikan.
+- Semua rekap memakai data yang sama dengan Akun → Pengumpul hasil (jenis baru: Materi). Skor dan catatan guru disimpan di peramban, dan ikut di CSV.
+- Lisensi per aplikasi Lesson Planner atau Learning Media kini boleh membuat pengumpul untuk aplikasinya sendiri.
+- Alamat pengumpul `/api/edu/q/<id>` yang terbuka di peramban sekarang menampilkan halaman penjelasan ("bukan tautan murid"), bukan JSON mentah. Panggilan dari lembar dan kuis tetap JSON.
+
+Tidak ada migrasi baru. Beban server: rekap memanggil `GET /api/edu/collectors/:id/results?ref=` hanya saat tab dibuka atau tombol Muat ulang ditekan, dengan filter per lembar/kuis di D1 (indeks `collector, quiz_id` yang sudah ada). Satu kiriman materi = satu baris D1, dihitung dalam kuota kiriman.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:

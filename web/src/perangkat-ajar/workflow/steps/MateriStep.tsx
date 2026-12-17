@@ -429,6 +429,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         }
       >
         <div className="space-y-3">
+          <p className="edu-pro text-xs rounded-lg border border-[#b9d8ec] bg-[#f3f9fd] px-3 py-2"><b>PRO:</b> murid menekan <b>Kirim ke guru</b> di slide terakhir, lalu nilainya masuk ke rekap cloud. Rekap ada di Atur slide → Bagikan, dan di Akun → Pengumpul hasil. WhatsApp dan email di bawah opsional.</p>
           <Lipat
             judul="Kumpulkan nilai lewat WhatsApp atau email"
             ket={
@@ -509,6 +510,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
           htmlBagikan={() => htmlUnit}
+          appBagikan="lesson-planner"
           kunciUnit={activeUnit.key}
           judulUnit={activeUnit.judul}
           konteksAI={[

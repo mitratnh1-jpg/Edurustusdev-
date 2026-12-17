@@ -43,7 +43,7 @@ export async function secure(r: Response, reportOnly: boolean, pathname: string)
   const ads = wantAds && !isApi && !isAdmin, nonce = ads ? newNonce() : '';
   let body: BodyInit | null = r.body;
   if (ads && r.body) { body = (await r.text()).split('%%NONCE%%').join(nonce); h.delete('Content-Length'); } // HTML di-cache dengan penanda; nonce dibuat baru per respons
-  h.set(reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', ownCsp && /^\/s\//.test(pathname) ? ownCsp : isApi ? API_CSP : /^\/contact\/?$/i.test(pathname) ? CONTACT_CSP : ads ? adsCsp(nonce) : wantVideo && !isAdmin ? VIDEO_CSP : CSP);
+  h.set(reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', ownCsp && /^\/(s|api\/edu\/q)\//.test(pathname) ? ownCsp : isApi ? API_CSP : /^\/contact\/?$/i.test(pathname) ? CONTACT_CSP : ads ? adsCsp(nonce) : wantVideo && !isAdmin ? VIDEO_CSP : CSP);
   h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', 'DENY');

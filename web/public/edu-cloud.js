@@ -279,7 +279,50 @@
     draw();
     return box;
   }
+  function cell(v) { var t = v == null ? '' : String(v); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"'; }
+  function recap(o) {
+    var KEY = 'edu.rekap.' + APP, st = h('p', { class: 'edc-status', role: 'status', 'aria-live': 'polite' }), out = h('div'), rows = [], box = h('div', { class: 'edc-share' });
+    function notes() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function keep(id, k, v) { var m = notes(); m[id] = m[id] || {}; m[id][k] = v; try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { } }
+    function note(t, bad) { st.textContent = t || ''; st.className = 'edc-status' + (bad ? ' edc-bad' : ''); }
+    function score(r) { var x = r.result || {}; return x.score != null ? x.score : (x.manual_pending || x.pending) ? 'Dinilai guru' : '-'; }
+    function csv() {
+      if (!rows.length) return note('Belum ada hasil untuk diunduh.');
+      var n = notes(), hd = ['Waktu', 'Nama', 'Kelas', 'Nomor', 'Judul', 'Nilai otomatis', 'Benar', 'Salah', 'Kosong', 'Perlu dicek', 'Durasi (menit)', 'Skor guru', 'Catatan guru'];
+      var body = rows.map(function (r) { var x = r.result || {}, m = n[r.id] || {}; return [when(r.created_at), r.name, r.cls, r.num, r.title, x.score, x.correct, x.wrong, x.unanswered, x.manual_pending != null ? x.manual_pending : x.pending, Math.round((x.duration_seconds || 0) / 60), m.s, m.n].map(cell).join(','); });
+      var a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + [hd.map(cell).join(',')].concat(body).join('\r\n')], { type: 'text/csv;charset=utf-8' })), download: 'rekap-' + slug(o.title()) + '.csv' });
+      document.body.append(a); a.click(); a.remove();
+    }
+    function draw() {
+      out.textContent = '';
+      if (!rows.length) return out.append(h('p', { class: 'edc-help', text: 'Belum ada kiriman murid. Hasil muncul di sini begitu murid menekan Kirim di tautan murid.' }));
+      var sc = rows.filter(function (r) { return r.result && r.result.score != null; }), n = notes();
+      out.append(h('p', { class: 'edc-help', text: rows.length + ' kiriman' + (sc.length ? ' · rata-rata nilai otomatis ' + Math.round(sc.reduce(function (a, r) { return a + Number(r.result.score); }, 0) / sc.length) : '') }));
+      rows.slice(0, 300).forEach(function (r, i) {
+        var x = r.result || {}, m = n[r.id] || {}, d = h('details', { class: 'edc-res' }, [h('summary', { text: r.name + ' · ' + (r.cls || '-') + ' · ' + score(r) })]);
+        d.append(h('p', { class: 'edc-help', text: when(r.created_at) + ' · benar ' + (x.correct || 0) + ' · salah ' + (x.wrong || 0) + (x.unanswered ? ' · kosong ' + x.unanswered : '') + ((x.manual_pending || x.pending) ? ' · perlu dicek ' + (x.manual_pending || x.pending) : '') }));
+        var lines = o.detail ? o.detail(r) : [];
+        if (lines.length) d.append(h('ol', { class: 'edc-ans' }, lines.map(function (l) { return h('li', {}, [h('b', { text: l.q }), h('span', { text: l.a || '-' }), l.g ? h('small', { text: l.g }) : null]); })));
+        var sid = 'rk-s-' + i, nid = 'rk-n-' + i, si = h('input', { id: sid, class: 'edc-in', type: 'number', min: '0', max: '100', inputmode: 'numeric', value: m.s || '' }), ni = h('input', { id: nid, class: 'edc-in', maxlength: '300', value: m.n || '' });
+        si.addEventListener('input', function () { keep(r.id, 's', si.value); }); ni.addEventListener('input', function () { keep(r.id, 'n', ni.value); });
+        d.append(h('label', { for: sid, text: 'Skor guru (0 sampai 100)' }), si, h('label', { for: nid, text: 'Catatan guru' }), ni);
+        out.append(d);
+      });
+      if (rows.length > 300) out.append(h('p', { class: 'edc-help', text: 'Menampilkan 300 kiriman terbaru. CSV berisi semuanya.' }));
+    }
+    function load() {
+      var id = o.collector();
+      if (!id) { rows = []; draw(); return note('Belum ada pengumpul hasil. Buat tautan murid dahulu, lalu tekan Muat ulang. Rekap terisi otomatis dari cloud.'); }
+      note('Memuat hasil…');
+      call('collectors/' + id + '/results?ref=' + encodeURIComponent(o.ref())).then(function (r) { return r.json(); }).then(function (d) { rows = d.results || []; draw(); note(''); }, function (e) { note(e && e.code === 404 ? 'Pengumpul hasil tidak ditemukan. Buat ulang tautan murid.' : (e && e.message) || 'Hasil belum bisa dimuat.', true); });
+    }
+    box.append(h('h2', { text: 'Rekap hasil murid' }), h('p', { class: 'edc-help', text: 'Diambil langsung dari cloud, sama dengan Akun → Pengumpul hasil. Skor dan catatan guru tersimpan di peramban ini dan ikut di CSV.' }),
+      h('div', { class: 'edc-row' }, [h('button', { type: 'button', class: 'edc-b edc-pri', text: 'Muat ulang', onclick: load }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh rekap CSV', onclick: csv }), h('a', { class: 'edc-b', href: '/akun/#pengumpul', target: '_top', text: 'Semua hasil di Akun' })]),
+      st, out);
+    load();
+    return box;
+  }
   if (!window.EDU_RUANG) return;
   document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
-  window.EDU_CLOUD = { open: open, share: share, name: A.name, api: call };
+  window.EDU_CLOUD = { open: open, share: share, recap: recap, name: A.name, api: call };
 })();
