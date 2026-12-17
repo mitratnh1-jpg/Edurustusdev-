@@ -322,7 +322,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onNavigateTab('penilaian')}
               className="text-xs font-bold text-indigo-950 hover:underline flex items-center gap-1 cursor-pointer"
             >
-              <span>Buka Buku Nilai</span>
+              <span>Buka nilai</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -395,42 +395,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onNavigateTab('risiko')}
               className="text-xs font-bold text-teal-950 hover:underline flex items-center gap-1 cursor-pointer"
             >
-              <span>Lihat Analisis Prediktif</span>
+              <span>Lihat murid perlu perhatian</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Analisis Prediktif / Risk Scoring Teaser Banner */}
-      <div className="bg-[#f3e8ff] border border-[#e5e0da] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-white border border-[#e5e0da] shadow-sm flex items-center justify-center shrink-0">
-            <Flame className="w-6 h-6 text-purple-900" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-slate-900">
-                Analisis Prediktif Risiko Siswa & Draf Deskripsi Rapor
-              </h3>
-              <span className="text-[10px] font-mono font-bold bg-white border border-[#e5e0da] text-purple-950 px-2 py-0.2 rounded-md">
-                RISK SCORING
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 mt-1 max-w-2xl font-medium">
-              Risk scoring berbasis aturan dengan pembobotan multi-fitur (presensi, momentum formatif, dan konsistensi) untuk membantu mendeteksi risiko drop-out atau remedial lebih dini.
-            </p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => onNavigateTab('risiko')}
-          className="px-4 py-2.5 rounded-2xl bg-white hover:bg-[#f4f1ee] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-950 flex items-center justify-center gap-2 shrink-0 transition-all cursor-pointer"
-        >
-          <span>Buka Analisis Prediktif</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
-      </div>
     </div>
   );
 };

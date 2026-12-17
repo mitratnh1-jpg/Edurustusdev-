@@ -46,13 +46,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               }
             }}
             className="eh-btn"
-            title="Ganti Kelas Aktif"
+            title="Ganti kelas"
             aria-haspopup="menu"
             aria-expanded={dropdownOpen}
           >
             <GraduationCap aria-hidden="true" className="text-[#0369A1] hidden sm:block" />
-            <span className="max-w-[110px] sm:max-w-[200px] truncate">
-              {activeClass?.nama || (classes.length > 0 ? 'Pilih Kelas' : '+ Buat Rombel')}
+            <span className="max-w-[84px] min-[360px]:max-w-[110px] sm:max-w-[200px] truncate">
+              {activeClass?.nama || (classes.length > 0 ? 'Pilih kelas' : '+ Buat kelas')}
             </span>
             <ChevronDown aria-hidden="true" />
           </button>
@@ -60,15 +60,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           {dropdownOpen && (
             <div className="absolute right-0 mt-2 w-64 bg-white text-slate-900 rounded-2xl shadow-xl border border-[#e5e0da] py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3.5 py-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
-                <span>PILIH KELAS</span>
+                <span>Pilih kelas</span>
                 <span className="text-[10px] font-mono bg-[#fef9c3] border border-[#e5e0da] px-1.5 py-0.2 rounded font-bold">
-                  {classes.length} ROMBEL
+                  {classes.length} kelas
                 </span>
               </div>
               <div className="p-1.5 space-y-1">
                 {classes.length === 0 ? (
                   <div className="py-4 px-3 text-center text-xs text-slate-500 font-medium">
-                    Belum ada rombel terdaftar.
+                    Belum ada kelas.
                   </div>
                 ) : (
                   classes.map((c) => (
@@ -104,7 +104,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className="w-full py-1.5 px-3 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                   >
-                    <span>+ Kelola & Tambah Rombel</span>
+                    <span>Kelola atau tambah kelas</span>
                   </button>
                 </div>
               )}
@@ -115,8 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onOpenDrawer}
             className="eh-btn"
-            aria-label="Buka Menu Navigasi"
-            title="Buka Menu"
+            aria-label="Buka menu"
           >
             <Menu aria-hidden="true" />
             <span className="eh-txt">Menu</span>

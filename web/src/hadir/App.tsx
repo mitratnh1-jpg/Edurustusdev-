@@ -185,6 +185,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         activeClass={activeClass}
         onSwitchClass={switchToNextClass}
         onOpenClassManagement={openClassManagement}
+        onOpenParentLink={openParentLink}
         onRefreshData={actions.refreshData}
         onDownloadBackup={actions.downloadBackup}
         teacher={teacher}

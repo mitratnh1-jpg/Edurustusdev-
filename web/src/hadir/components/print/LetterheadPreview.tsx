@@ -33,13 +33,13 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
         >
           <div className="flex items-center justify-between gap-3">
             {/* Left Logo Slot */}
-            <div className="w-14 h-14 shrink-0 flex items-center justify-center">
+            <div className="w-10 h-10 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
               {formData.logoPosition === 'left' ? (
                 parsedLogo.type === 'img' && parsedLogo.content ? (
                   <img
                     src={parsedLogo.content}
                     alt="Logo Sekolah"
-                    className="max-w-[48px] max-h-[48px] object-contain"
+                    className="max-w-full max-h-full object-contain"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
@@ -53,7 +53,7 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
                 <img
                   src={TUT_WURI_LOGO_SVG}
                   alt="Tut Wuri"
-                  className="max-w-[48px] max-h-[48px] object-contain"
+                  className="max-w-full max-h-full object-contain"
                 />
               ) : (
                 <div className="w-4 shrink-0" />
@@ -61,7 +61,7 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
             </div>
 
             {/* Text */}
-            <div className="flex-1 text-center px-2">
+            <div className="flex-1 min-w-0 break-words text-center px-1 sm:px-2">
               <h3 className="text-[11px] sm:text-xs font-bold tracking-wider uppercase leading-tight font-serif text-black">
                 {formData.dinasHeader}
               </h3>
@@ -87,13 +87,13 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
             </div>
 
             {/* Right Logo Slot */}
-            <div className="w-14 h-14 shrink-0 flex items-center justify-center">
+            <div className="w-10 h-10 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
               {formData.logoPosition === 'right' || formData.logoPosition === 'both' ? (
                 parsedLogo.type === 'img' && parsedLogo.content ? (
                   <img
                     src={parsedLogo.content}
                     alt="Logo Sekolah"
-                    className="max-w-[48px] max-h-[48px] object-contain"
+                    className="max-w-full max-h-full object-contain"
                     referrerPolicy="no-referrer"
                   />
                 ) : (

@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Flame, LogOut } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import { TeacherProfile, ClassRoom, PrintConfig } from '../types';
 import { getSavedPrintConfig } from '../utils/printConfig';
 import { PrintConfigManualEditor } from './PrintConfigManualEditor';
 import { ProfileSummaryColumn } from './profile/ProfileSummaryColumn';
 import { ProfileEditForm } from './profile/ProfileEditForm';
 import { PasswordCard } from './profile/PasswordCard';
-import { LogoutCard } from './profile/LogoutCard';
-import { LogoutConfirmModal } from './profile/LogoutConfirmModal';
 import { usePasswordChange } from '../hooks/usePasswordChange';
 
 interface ProfileViewProps {
@@ -52,7 +50,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setFormData({ ...teacher });
   }, [teacher]);
 
-  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const passwordForm = usePasswordChange(teacher.email, onShowToast);
 
   const handleInputChange = (field: keyof TeacherProfile, value: string) => {
@@ -90,23 +87,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span className="text-slate-600">{schoolName}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-              Profil Pendidik & Keamanan Akun
+              Profil dan kop cetak
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl font-medium">
-              Kelola data kepegawaian, verifikasi identitas pengajar Kurikulum Merdeka, serta pengaturan akun.
+              Data guru, kop dokumen cetak, dan kata sandi.
             </p>
           </div>
 
-          {/* Quick Logout Header Trigger */}
-          <div className="shrink-0 flex items-center gap-2">
-            <button
-              onClick={() => setShowLogoutModal(true)}
-              className="px-4 py-2.5 rounded-2xl bg-[#fee2e2] hover:bg-[#fca5a5] border border-[#e5e0da] shadow-sm text-xs font-bold text-rose-950 flex items-center gap-2 transition-all cursor-pointer"
-            >
-              <LogOut className="w-4 h-4 text-rose-700" />
-              <span>Keluar (Log Out)</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -124,7 +111,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onReset={() => setFormData({ ...teacher })}
           />
 
-          {/* Edit manual dokumen siap cetak; data kelas dimuat lazy saat pratinjau dibuka */}
           {(activeClass || classes[0]) && (
             <PrintConfigManualEditor
               teacher={formData}
@@ -138,20 +124,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           )}
 
           <PasswordCard form={passwordForm} />
-          <LogoutCard onRequestLogout={() => setShowLogoutModal(true)} />
         </div>
       </div>
 
-      {showLogoutModal && (
-        <LogoutConfirmModal
-          teacher={teacher}
-          onCancel={() => setShowLogoutModal(false)}
-          onConfirm={() => {
-            setShowLogoutModal(false);
-            onLogout();
-          }}
-        />
-      )}
     </div>
   );
 };

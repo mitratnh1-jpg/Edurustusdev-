@@ -106,6 +106,7 @@ export const cleanImageUrl = (url: string): string => {
 const TRUSTED_DATA_URIS: ReadonlySet<string> = new Set([SMK_BISA_LOGO_SVG, GARUDA_LOGO_SVG]);
 
 const NO_LOGO = { type: 'none' as const, content: '' };
+const RASTER_DATA_URI = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
 
 const HTTP_URL_PATTERN = /^https?:\/\/[^\s"'<>]+$/i;
 const RELATIVE_PATH_PATTERN = /^\/(?!\/)[^\s"'<>\\]*$/;
@@ -135,6 +136,7 @@ export const parseLogoEmbed = (
 
   // 1. Preset bawaan (data URI tepercaya) — hanya bila sama persis.
   if (TRUSTED_DATA_URIS.has(input)) return toImageResult(input);
+  if (RASTER_DATA_URI.test(input) && input.length <= 60000) return toImageResult(input);
 
   // 2. Ada markup: ambil URL dari <img src="..."> saja; selain itu ditolak.
   if (input.includes('<') || input.includes('>')) {

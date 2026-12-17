@@ -123,7 +123,6 @@ export const TabContent: React.FC<TabContentProps> = ({
           onCreateNewSession={actions.createNewSession}
           onUpdateSession={actions.updateSession}
           onDeleteSession={actions.deleteSession}
-          onDeleteStudent={studentsApi.deleteStudent}
           onOpenParentLink={onOpenParentLink}
           onOpenWhatsAppModal={onOpenWhatsApp}
           schoolName={schoolName}

@@ -10,6 +10,7 @@ import {
   Flame,
   Plus,
 } from 'lucide-react';
+import { SEC } from './common/btn';
 import {
   Student,
   AttendanceSession,
@@ -227,29 +228,16 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
               <span className="font-bold text-slate-700">Periode: {selectedPeriod}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Rekapitulasi Absensi Bulanan & Periodik
+              Rekap presensi
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
               {schoolName} • Pendidik: {teacher.name} ({teacher.handle})
             </p>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <button
-              onClick={handleExportExcel}
-              className="px-3.5 py-2 rounded-2xl bg-[#fef9c3] hover:bg-[#fde047] text-amber-950 border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-amber-900" />
-              <span>Ekspor Excel</span>
-            </button>
-            <button
-              onClick={() => setShowPrintModal(true)}
-              className="px-3.5 py-2 rounded-2xl bg-[#fee2e2] hover:bg-[#fca5a5] text-rose-950 border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Cetak Kertas Rekap Formal A4 Putih"
-            >
-              <Printer className="w-4 h-4 text-rose-900" />
-              <span>Kertas Cetak</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={handleExportExcel} className={SEC}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" />Excel</button>
+            <button type="button" onClick={() => setShowPrintModal(true)} className={SEC}><Printer className="w-4 h-4" aria-hidden="true" />Cetak</button>
           </div>
         </div>
 

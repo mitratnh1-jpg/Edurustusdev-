@@ -358,3 +358,15 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Beranda berisi: kartu utama Hadir (jumlah kelas, murid, presensi hari ini, tombol Buka Hadir atau Siapkan kelas bila belum ada kelas), alur "Satu alur, tanpa ribet" tiga langkah dengan tombol ke Ruang pengumpulan, modul mengajar bernomor 2 sampai 6, dan bagian **Modul terpisah** untuk SADIRA PRO.
 - Bilah studio dalam iframe menampilkan "Hadir Guru · PRO" atau "Hadir Guru · PRO Gratis" dan tombol kembali "Beranda".
 - Beban server: Beranda menjalankan dua kueri hitung kecil ke database cloud (`classes` dan `attendance_sessions` dengan `head: true`, hanya jumlah baris milik guru lewat RLS) sekali per kunjungan Beranda. Jumlah murid memakai `hadir_students` yang sudah ada di respons akun.
+
+## Penyederhanaan tombol Hadir
+
+- Logo kop cetak tidak lagi memakai URL. Guru menekan **Unggah logo**; gambar dikompres otomatis (WebP, sisi maksimal 512 px dan di bawah 40 KB di PRO, diunggah ke R2 lewat `/api/edu/files`; di luar PRO sisi maksimal 256 px dan di bawah 20 KB, disimpan sebagai data URL di peramban). Lambang bawaan (Tut Wuri, Garuda, SMK BISA, Logo Hadir) tetap ada. Tombol **Lepas logo** merah dan meminta konfirmasi. `parseLogoEmbed` kini menerima data URL raster (webp/jpeg/png base64, maks. 60.000 karakter); SVG dan HTML tetap ditolak. Logo lama berupa tautan tetap tampil dengan catatan agar diganti.
+- Tombol **Simpan Cloud** di Presensi, Nilai, Jurnal, Murid, dan Kas dihapus karena data sudah tersimpan otomatis (tombol itu hanya memunculkan notifikasi).
+- **Link Publik** di tiga tab digabung menjadi satu menu **Tautan wali murid** di menu samping.
+- Pengaturan kelas hanya lewat pemilih kelas di bilah atas (tombol Ganti/Kelola di menu samping dihapus).
+- Keluar hanya di menu samping (merah, dengan konfirmasi) dan disembunyikan di Hadir Guru PRO karena akun sudah punya tombol Keluar. Tombol Keluar di halaman profil dihapus.
+- Presensi: kartu sesi ganda, deretan chip pertemuan, dan tombol "Set Semua Hadir"/"Edit Sesi" kedua dihapus; hapus murid hanya di menu Murid. Di layar kecil, tombol H/S/I/A/D, WA, dan keterangan tampil di bawah nama murid tanpa geser tabel.
+- **Salin Teks WA** diganti **Kirim WA** yang langsung membuka WhatsApp dengan rekap pertemuan; jendela WhatsApp per murid hanya punya satu tombol **Kirim WA**.
+- Kolom formatif hanya diatur lewat **Atur kolom** (pemilih 3/5/8/10 TP di header dihapus). Tombol cetak tidak lagi berwarna merah; merah khusus aksi berisiko. Gaya tombol seragam di `web/src/hadir/components/common/btn.ts`.
+- Beban server: tidak ada kueri baru. Unggah logo PRO memakai satu permintaan unggah berkas kecil saat guru mengganti logo.
