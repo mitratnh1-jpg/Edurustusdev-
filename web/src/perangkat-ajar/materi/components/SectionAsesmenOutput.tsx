@@ -365,7 +365,7 @@ function doPost(e) {
             </div>
 
             {/* Jalur kumpul nilai tanpa server: WhatsApp grup/guru dan email (seperti Quiz Studio) */}
-            <div className="p-3 bg-white border-2 border-emerald-800 rounded-md space-y-2">
+            <div className="edu-free p-3 bg-white border-2 border-emerald-800 rounded-md space-y-2">
               <span className="block text-xs font-bold uppercase text-stone-900">
                 Jalur WhatsApp & Email Guru (tanpa Apps Script, opsional)
               </span>
