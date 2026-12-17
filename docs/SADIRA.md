@@ -64,7 +64,7 @@ Tambahan: `my_profile`, `teacher_dashboard`, `teacher_session_detail`, `teacher_
 - Admin wajib MFA TOTP: `sadira.require_admin()` menolak JWT tanpa `aal = aal2`. Frontend memandu pendaftaran dan verifikasi faktor.
 - Token tiket 32 byte acak (`gen_random_bytes`), hanya hash SHA-256 yang disimpan. Kode sesi 12 karakter dari alfabet tanpa huruf/angka mirip.
 - Batas permintaan: percobaan kode sesi salah 20 per 10 menit per IP per sesi; token salah 30 per 10 menit per IP; pembuatan tiket 60/menit per IP; info sesi 300 per 10 menit per IP per sesi; cek status 120/menit per IP. Batas longgar karena banyak orang tua memakai Wi-Fi sekolah dengan IP yang sama; yang ketat hanya percobaan salah.
-- Realtime tidak dipakai. Tidak ada nama orang tua/siswa yang dipublikasikan; label opsional hanya terlihat guru kelas.
+- Realtime tidak dipakai. Tidak ada nama orang tua/siswa yang dipublikasikan; nama orang tua / wali (≤ 40 karakter) hanya terlihat guru kelas untuk memanggil antrean dan rekap kehadiran.
 - Token login disimpan di `sessionStorage` (hilang saat tab ditutup). Parameter QR dan tiket memakai fragmen URL (`#s=…&k=…`, `#t=…`) sehingga tidak terkirim ke server atau log akses.
 
 ### Harga, kuota, dan pembayaran PRO
@@ -169,7 +169,7 @@ Lihat `web/public/tools/sadira/README.md` untuk instalasi pengguna. Catatan tekn
 | --- | --- |
 | Satu guru banyak kelas | Ya (PRO: `teacher_assignments`; MANDIRI: satu PIN mengelola semua kelas di deployment) |
 | Satu kelas banyak guru | Ya pada PRO; semua guru yang ditugaskan berhak memanggil. Aturan koordinator ditetapkan sekolah secara operasional |
-| Data orang tua | Hanya label opsional ≤ 40 karakter + persetujuan privasi |
+| Data orang tua | Nama orang tua / wali ≤ 40 karakter (wajib di formulir PRO) + persetujuan privasi |
 | Tiket ganda | Satu tiket aktif per perangkat per sesi (MANDIRI dapat dimatikan lewat `app_settings`) |
 | Masa berlaku sesi/QR | Default 8 jam, dapat diubah 1–24 jam per sesi |
 | Paket PRO | Rp50.000 per penggunaan (1 sesi antrean satu kelas), bayar transfer Bank Mandiri dengan kode unik |
@@ -229,3 +229,12 @@ Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat A
 ## Dampak beban
 
 Halaman PRO dan MANDIRI adalah aset statis. Pembayaran tidak menambah endpoint publik, cron, atau polling: guru memanggil RPC database langsung, dan panel `/admin` hanya memanggil `/api/admin/sadira` saat admin membuka atau menekan tombol. Kedaluwarsa tagihan diperbarui saat data dibaca. Beban PRO berada di Supabase; beban MANDIRI di kuota Google pemilik deployment. Status diperbarui manual oleh pengguna.
+
+## Rekap kehadiran dan poster alur (PRO)
+
+- Formulir orang tua meminta **Nama orang tua / wali murid** (dulu "Label pengenal (opsional)"). Disimpan di kolom yang sama (`minimal_parent_fields.label`, maks. 40 karakter), jadi tidak ada migrasi.
+- Halaman **Kelola sesi** menampilkan **Rekap kehadiran**: nomor, nama orang tua / wali, waktu datang (`created_at` tiket), dan status, tanpa tiket yang dibatalkan. Tombol **Unduh rekap (CSV)** membuat berkas di browser (BOM UTF-8, sel diawali `= + - @` diberi tanda kutip agar aman dibuka di spreadsheet).
+- Rekap memakai data `teacher_session_detail` yang sudah dimuat untuk antrean, sehingga tidak menambah panggilan ke server.
+- Poster **Alur pengambilan rapor** juga tampil di halaman wali murid (formulir ambil nomor dan halaman tiket).
+- Panel guru menampilkan poster **Alur untuk orang tua / wali murid** (`/tools/sadira/img/alur-pengambilan-rapor-750.webp`, versi penuh untuk unduhan `alur-pengambilan-rapor.webp`). Gambar dimuat `loading=lazy` dan disajikan dari aset statis.
+

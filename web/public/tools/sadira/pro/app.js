@@ -303,11 +303,12 @@
       var s = r.session;
       var panel = h('section', { class: 'panel' });
       var existing = savedTickets().filter(function (t) { return t.session === sid; })[0];
-      var label = h('input', { id: 'parentLabel', maxlength: '40', autocomplete: 'off', placeholder: 'Contoh: inisial BA' });
+      var label = h('input', { id: 'parentLabel', maxlength: '40', autocomplete: 'name', required: true, placeholder: 'Contoh: Bu Rina' });
       var consent = h('input', { id: 'consent', type: 'checkbox' });
       var submit = btn('Ambil nomor antrean', 'primary wide', null, 'submit');
       var form = h('form', { novalidate: true, onsubmit: function (e) {
         e.preventDefault();
+        if (!label.value.trim()) { label.focus(); return flash(panel, 'Isi nama orang tua / wali murid terlebih dahulu.', 'error'); }
         if (!consent.checked) return flash(panel, 'Centang persetujuan pemberitahuan privasi terlebih dahulu.', 'error');
         busy(submit, true);
         publicRpc('public_ticket_create', { p_session_id: sid, p_code: code, p_parent_label: label.value, p_consent: true, p_device_key: deviceKey() }).then(function (t) {
@@ -320,8 +321,8 @@
           location.hash = 't=' + t.token;
         }).catch(function (err) { flash(panel, err.message, 'error'); }).then(function () { busy(submit, false); });
       } }, [
-        field('Label pengenal (opsional)', label, 'Tidak perlu nama lengkap. Label hanya terlihat oleh guru kelas.'),
-        h('label', { class: 'check' }, [consent, h('span', { text: 'Saya memahami bahwa SADIRA PRO menyimpan nomor tiket, label opsional, dan waktu pembaruan untuk mengatur antrean, lalu menghapusnya sesuai kebijakan retensi.' })]),
+        field('Nama orang tua / wali murid', label, 'Nama hanya terlihat oleh guru kelas untuk memanggil antrean dan rekap kehadiran.'),
+        h('label', { class: 'check' }, [consent, h('span', { text: 'Saya memahami bahwa SADIRA PRO menyimpan nomor antrean, nama orang tua / wali, dan waktu kedatangan untuk mengatur antrean dan rekap kehadiran, lalu menghapusnya sesuai kebijakan retensi.' })]),
         submit
       ]);
       put(panel, 
@@ -331,7 +332,7 @@
         s.registration_open ? form : note('Pendaftaran sesi ini sedang tidak dibuka. Hubungi petugas sekolah.', 'warn'),
         existing ? h('p', {}, h('a', { href: '#t=' + existing.token, text: 'Buka tiket nomor ' + existing.number + ' yang tersimpan' })) : null
       );
-      render('Ambil nomor antrean', [panel]);
+      render('Ambil nomor antrean', [panel, parentGuide()]);
     }).catch(function (e) { render('Sesi tidak dapat dibuka', [note(e.message, 'error')]); });
   }
 
@@ -357,7 +358,7 @@
         );
       }).catch(function (e) { flash(panel, e.message, 'error'); }).then(function () { busy(refresh, false); });
     }
-    render('Tiket antrean', [panel]);
+    render('Tiket antrean', [panel, parentGuide()]);
     load();
   }
 
@@ -510,8 +511,57 @@
           btn('Kelola', 'secondary', function () { sessionDetail(s.session_id); })
         ]));
       });
-      render('Panel guru', [panel, quotaPanel(bill), list]);
+      render('Panel guru', [panel, quotaPanel(bill), list, guidePanel()]);
     }).catch(function (e) { render('Panel guru', [note(e.message, 'error')]); });
+  }
+
+  var GUIDE = '/tools/sadira/img/alur-pengambilan-rapor';
+
+  function guideImg() {
+    return h('img', { class: 'guide-img', src: GUIDE + '-750.webp', srcset: GUIDE + '-750.webp 750w, ' + GUIDE + '.webp 1728w', sizes: '(min-width: 760px) 560px, 92vw', width: '750', height: '1000', loading: 'lazy', decoding: 'async', alt: 'Alur pengambilan rapor untuk orang tua: 1 masuk kelas, 2 pindai QR di lokasi, 3 isi nama orang tua atau wali, 4 tekan Ambil nomor antrean, 5 tunggu giliran sampai nomor dipanggil guru wali kelas.' });
+  }
+
+  function guidePanel() {
+    return h('section', { class: 'panel guide' }, [
+      h('div', { class: 'head' }, [h('h2', { text: 'Alur untuk orang tua / wali murid' }), h('a', { class: 'button secondary', href: GUIDE + '.webp', download: 'alur-pengambilan-rapor.webp', text: 'Unduh poster' })]),
+      h('p', { class: 'help', text: 'Poster yang sama tampil di halaman wali murid setelah memindai QR. Cetak atau bagikan bersama QR sesi supaya orang tua tahu langkahnya.' }),
+      guideImg()
+    ]);
+  }
+
+  function parentGuide() {
+    return h('section', { class: 'panel guide' }, [h('h2', { text: 'Alur pengambilan rapor' }), guideImg()]);
+  }
+
+  function csvCell(v) {
+    var t = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return '"' + t.replace(/"/g, '""') + '"';
+  }
+
+  function recapPanel(s) {
+    var rows = s.tickets.filter(function (t) { return t.status !== 'cancelled'; });
+    var done = rows.filter(function (t) { return t.status === 'completed'; }).length;
+    var box = h('section', { class: 'panel' });
+    var dl = btn('Unduh rekap (CSV)', 'secondary', function () {
+      var lines = [['Nomor', 'Nama orang tua / wali', 'Waktu datang', 'Status'].map(csvCell).join(',')].concat(rows.map(function (t) {
+        return [t.queue_number, t.label || '-', fmtTime(t.created_at), TICKET_LABEL[t.status] || t.status].map(csvCell).join(',');
+      }));
+      var u = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+      var a = h('a', { href: u, download: 'rekap-kehadiran-' + String(s.class_name || 'sesi').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + s.session_date + '.csv' });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+    });
+    put(box, h('div', { class: 'head' }, [h('h2', { text: 'Rekap kehadiran' }), rows.length ? dl : null]),
+      h('p', { class: 'help', text: rows.length + ' orang tua / wali hadir · ' + done + ' selesai dilayani' }));
+    if (!rows.length) { put(box, h('p', { class: 'help', text: 'Belum ada orang tua yang mengambil nomor.' })); return box; }
+    put(box, h('div', { class: 'recap', tabindex: '0', role: 'region', 'aria-label': 'Tabel rekap kehadiran' }, h('table', {}, [
+      h('thead', {}, h('tr', {}, ['No', 'Nama orang tua / wali', 'Waktu datang', 'Status'].map(function (c) { return h('th', { scope: 'col', text: c }); }))),
+      h('tbody', {}, rows.map(function (t) {
+        return h('tr', {}, [h('td', { class: 'mono', text: String(t.queue_number) }), h('td', { text: t.label || '-' }), h('td', { text: fmtTime(t.created_at) }), h('td', {}, badge(t.status, TICKET_LABEL))]);
+      }))
+    ])));
+    return box;
   }
 
   function sessionDetail(id, showQr, message) {
@@ -555,7 +605,7 @@
       if (!s.tickets.length) put(list, h('p', { class: 'help', text: 'Belum ada tiket.' }));
       s.tickets.forEach(function (t) {
         put(list, h('div', { class: 'item' }, [
-          h('div', {}, [h('strong', { text: 'Nomor ' + t.queue_number + (t.label ? ' · ' + t.label : '') }), h('p', { class: 'help' }, [badge(t.status, TICKET_LABEL), ' ' + fmtTime(t.updated_at)])]),
+          h('div', {}, [h('strong', { text: 'Nomor ' + t.queue_number + ' · ' + (t.label || 'Tanpa nama') }), h('p', { class: 'help' }, [badge(t.status, TICKET_LABEL), ' ' + fmtTime(t.updated_at)])]),
           h('div', { class: 'item-actions' }, (ACTIONS[t.status] || []).map(function (a) {
             return btn(a[1], a[2] + ' small', function () {
               if (a[0] === 'cancelled' && !confirm('Batalkan tiket nomor ' + t.queue_number + '? Nomor tidak dipakai ulang.')) return;
@@ -565,7 +615,7 @@
         ]));
       });
       if (message) put(panel, note(message, 'ok'));
-      render('Kelola sesi', [panel, list]);
+      render('Kelola sesi', [panel, list, recapPanel(s)]);
     }).catch(function (e) { render('Kelola sesi', [note(e.message, 'error'), btn('← Panel guru', 'secondary', function () { teacherView(); })]); });
   }
 

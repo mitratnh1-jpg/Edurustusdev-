@@ -173,6 +173,20 @@
 - Perbaikan kecil: teks "null" di beranda Worksheet Studio hilang.
 - Tidak ada migrasi baru.
 
+## Tambahan: perbaikan hak akses tabel Hadir (guru tidak bisa menambah kelas)
+
+- **Gejala:** Hadir gagal menambah kelas (dan data lain) dengan galat database `permission denied for table classes`, walau PRO Gratis sudah disetujui.
+- **Penyebab:** migrasi Hadir mengandalkan hak akses bawaan database cloud untuk tabel baru. Proyek ini tidak memberikan hak itu otomatis, jadi role `authenticated` tidak bisa membaca/menulis tabel Hadir. Keamanan per guru tetap dijaga RLS (`auth.uid() = user_id`).
+- **Perbaikan:** `supabase/migrations/20261228000000_hadir_hak_tabel.sql` memberi `select, insert, update, delete` pada delapan tabel Hadir untuk `authenticated`, mencabut semua akses `anon`, dan menegaskan ulang hak kolom `public_shares`. Aman dijalankan ulang.
+- Uji database lokal kini dijalankan tanpa hak bawaan, sehingga hak yang lupa diberikan langsung ketahuan.
+
+## Tambahan: SADIRA PRO nama orang tua, rekap kehadiran, poster alur
+
+- Formulir wali murid: kolom "Label pengenal (opsional)" diganti **Nama orang tua / wali murid** dan wajib diisi. Teks persetujuan privasi disesuaikan.
+- Kelola sesi: bagian **Rekap kehadiran** (nomor, nama, waktu datang, status) dan tombol **Unduh rekap (CSV)**. Data diambil dari muatan sesi yang sudah ada, tanpa panggilan server tambahan.
+- Poster alur pengambilan rapor (`web/public/tools/sadira/img/`, WebP 75 KB untuk tampilan dan 277 KB untuk unduhan) tampil di panel guru (dengan tombol **Unduh poster**) dan di halaman wali murid. Dimuat lazy.
+- Tidak ada migrasi database.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -186,6 +200,7 @@
    8. `supabase/migrations/20261225000000_edu_pro_gratis.sql` (PRO Gratis: hak akses, ledger kuota murid, batas aktivitas Hadir, `edu_me.trial`, fungsi admin). Aman dijalankan ulang.
    9. `supabase/migrations/20261226000000_edu_harga_persetujuan.sql` (batas PRO Gratis jalan tengah, persetujuan admin, PRO Guru dan PRO Sekolah 20, batas 200 murid paket berbayar). Aman dijalankan ulang.
    10. `supabase/migrations/20261227000000_edu_akses_pengguna.sql` (daftar semua pengguna untuk admin, sesi SADIRA PRO pertama gratis). Aman dijalankan ulang.
+   11. `supabase/migrations/20261228000000_hadir_hak_tabel.sql` (hak akses tabel Hadir untuk guru yang masuk; perbaikan gagal tambah kelas). Aman dijalankan ulang.
 2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0029). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
