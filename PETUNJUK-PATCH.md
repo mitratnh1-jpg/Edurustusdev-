@@ -187,6 +187,12 @@
 - Poster alur pengambilan rapor (`web/public/tools/sadira/img/`, WebP 75 KB untuk tampilan dan 277 KB untuk unduhan) tampil di panel guru (dengan tombol **Unduh poster**) dan di halaman wali murid. Dimuat lazy.
 - Tidak ada migrasi database.
 
+## Tambahan: SQL audit PRO Gratis dan Hadir
+
+- `supabase/audit/audit_pro_gratis_hadir.sql` hanya membaca data, tidak mengubah apa pun. Jalankan di SQL Editor bila batas PRO Gratis terasa tidak berjalan.
+- Hasilnya berupa daftar cek dengan kolom `catatan` (OK, PERIKSA, MASALAH): pengaturan `edu.meta`, fungsi, pemicu batas, hak tabel `authenticated`/`anon`, RLS, jumlah pengguna per status, akun PRO Gratis yang melebihi batas, dan rincian per pengguna.
+- Bukan migrasi: jangan dimasukkan ke urutan langkah manual.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
