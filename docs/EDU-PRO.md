@@ -293,3 +293,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 `edu.user_tier(uid)` mengembalikan `{tier, source}`. `tier`: `gratis` (PRO Gratis yang disetujui), `guru` (paket satu kursi), `sekolah` (langganan sekolah atau paket lebih dari satu kursi), `lisensi` (paket `kind = 'app'`), atau `null`. Bila ada beberapa kontrak aktif, sekolah diutamakan, lalu guru, lalu lisensi. `source`: `bayar` bila ada kontrak aktif dari tagihan lunas, `admin` bila semua kontrak aktif berasal dari pemberian admin (`grant_key`), `gratis` untuk PRO Gratis. Akun ditangguhkan tidak punya jenis. `server_edu_users` menerima filter `guru`, `sekolah`, `lisensi`, `akses_admin` dan mengembalikan hitungan `tiers`.
 
+## Tutorial bergambar di ruang kerja
+
+`Frame` di `web/src/akun/Ruang.tsx` menampilkan `Guide` sebelum iframe studio untuk aplikasi yang belum ditandai di `localStorage['edu.alur']`. Iframe baru dibuat setelah tombol Mulai, lalu disembunyikan (bukan dilepas) saat tutorial dibuka lagi lewat tombol Tutorial, sehingga status studio tetap utuh. Poster ada di `web/public/ill/alur/`, satu per slug aplikasi.
+

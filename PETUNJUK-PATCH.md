@@ -200,6 +200,14 @@
 - Formulir **Beri paket berbayar tanpa pembayaran (akses admin)** kini memperingatkan bahwa formulir ini memasang paket berbayar, bukan PRO Gratis, dan akun yang pernah memakai paket berbayar tidak bisa kembali ke PRO Gratis.
 - Migrasi: `supabase/migrations/20261229000000_edu_jenis_pelanggan.sql` (fungsi `edu.user_tier`, kolom `tier`/`source` di `edu.user_row`, filter baru di `server_edu_users`). Uji: `supabase/tests/edu_jenis_pelanggan.sql` (14 uji).
 
+## Tambahan: tutorial bergambar sebelum masuk studio PRO
+
+- Di ruang kerja, setelah guru memilih aplikasi (Lesson Planner, Quiz Studio, Worksheet Studio, Assessment Studio, Learning Media Studio, Hadir, SADIRA PRO), halaman **Tutorial singkat** tampil lebih dulu: poster alur lima langkah, tombol **Mulai**, pilihan **Langsung buka studio lain kali**, dan tombol unduh gambar.
+- Studio baru dimuat setelah **Mulai** ditekan. Tombol **?** (Tutorial) di header studio membuka poster lagi tanpa memuat ulang studio, jadi pekerjaan yang belum disimpan tidak hilang.
+- Pilihan lewati disimpan per aplikasi di browser (`localStorage` kunci `edu.alur`), tanpa panggilan server.
+- Gambar: `web/public/ill/alur/<slug>.webp` (1200×1800, sekitar 100 KB) dan `<slug>-600.webp` (sekitar 45 KB) lewat `srcset`.
+- Tidak ada migrasi database.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
