@@ -51,6 +51,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p === '/sitemap.xml') return sitemap(env, req);
   if (p === '/feed.xml') return feed(env, req);
   if (p === '/ads.txt') return adsTxtRoute(env, req);
+  if (p === '/.well-known/security.txt' || p === '/security.txt') return securityTxt(env, req);
 
   if (p === '/admin' ) return Response.redirect(originOf(env, req) + '/admin/', 301);
   if (p.startsWith('/admin/')) { // pertahanan berlapis: Access di edge, JWT diverifikasi lagi di sini sebelum aset admin dikirim
@@ -96,3 +97,18 @@ export default {
     await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();
   },
 };
+
+function securityTxt(env: Env, req: Request): Response {
+  const o = originOf(env, req);
+  const exp = new Date(Date.now() + 180 * 864e5); exp.setUTCHours(0, 0, 0, 0);
+  const body = [
+    'Contact: mailto:halo@rutusdev.com',
+    `Contact: ${o}/contact/`,
+    `Expires: ${exp.toISOString().replace('.000Z', 'Z')}`,
+    `Canonical: ${o}/.well-known/security.txt`,
+    `Policy: ${o}/privacy/`,
+    'Preferred-Languages: id, en',
+    '',
+  ].join('\n');
+  return new Response(req.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+}

@@ -40,6 +40,7 @@ for (const p of ['/learn/','/articles/','/guides/','/about/','/contact/','/priva
 r = await call('/search/?q=kuis'); t = await r.text(); ok(t.includes('Quiz Studio') && t.includes('noindex'), 'pencarian menemukan + noindex');
 r = await call('/sitemap.xml'); t = await r.text(); ok(t.includes('/apps/lesson-planner/') && !t.includes('/search') && !t.includes('/admin'), 'sitemap');
 r = await call('/robots.txt'); t = await r.text(); ok(t.includes('Disallow: /admin/') && t.includes('Sitemap:'), 'robots');
+r = await call('/.well-known/security.txt'); t = await r.text(); ok(r.status === 200 && (r.headers.get('content-type') || '').startsWith('text/plain') && /^Contact: mailto:/m.test(t) && /^Expires: \d{4}-\d\d-\d\dT00:00:00Z$/m.test(t) && /^Canonical: https?:\/\/[^\s]+\/\.well-known\/security\.txt$/m.test(t), 'security.txt');
 
 // admin
 r = await call('/api/admin/me'); ok(r.status===200, 'admin me (dev)');

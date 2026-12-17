@@ -238,6 +238,19 @@
 - Guru dengan kursi langsung mendapat paket PRO sekolah tanpa persetujuan admin PRO Gratis, dan tidak bisa mengelola kursi. Guru yang dilepas kehilangan paket sekolah.
 - Uji: `supabase/tests/edu_sekolah_undangan.sql` (11 cek).
 
+## Tambahan: cetak RPP rapi
+
+- Saat dicetak, kolom kiri tabel Langkah Pembelajaran sebelumnya masih memakai lebar layar (192px), padahal ruangnya hanya 48 mm. Garisnya jadi menutupi isi kolom kanan. Sekarang lebarnya mengikuti kolom cetak.
+- Aturan cetak tabel langkah tidak lagi ikut mengenai tabel di dalam sel, sehingga kolom judul tabel kecil di dalam sel sejajar dengan isinya.
+- Label baris (misalnya "Asesmen Awal (Diagnostik)", "Asesmen Proses (Formatif)") dan subjudul tebal tidak lagi tertinggal sendirian di akhir halaman.
+- Berkas: `web/src/perangkat-ajar/styles/app.css`. Tanpa beban server tambahan.
+
+## Tambahan: tindak lanjut laporan pemeriksaan keamanan web
+
+- LOW-01: `/.well-known/security.txt` (dan `/security.txt`) dilayani Worker (`worker/index.ts`, rute di `wrangler.jsonc`). Isinya: kontak `halo@rutusdev.com`, halaman kontak, kebijakan privasi, dan `Expires` yang otomatis 180 hari ke depan sehingga tidak perlu diperbarui manual. Diuji di `npm run test:smoke`.
+- LOW-02: halaman `/tools/*` sengaja memakai `frame-ancestors 'self'` dan `X-Frame-Options: SAMEORIGIN`, karena ruang kerja PRO di `/akun/` membuka studio di dalam iframe milik situs sendiri. Framing dari situs lain tetap ditolak. `/akun/` sendiri tetap `frame-ancestors 'none'` dan `DENY`. Jangan ubah ke `DENY`, karena ruang kerja PRO akan kosong.
+- Saran pengujian terautentikasi (akses lintas pengguna, paket, cadangan cloud): sudah dicakup uji SQL di `supabase/tests/` dan audit `supabase/audit/`. RLS aktif di semua tabel. Kunci publishable di frontend memang kunci publik; kunci service_role hanya ada sebagai Secret Worker.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
