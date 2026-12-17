@@ -4,7 +4,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 
 ## Satu pintu: `/akun/`
 
-- **Belum masuk:** `/akun/` menampilkan katalog semua paket PRO (Studio, Complete, Sekolah 10/30, SADIRA PRO), formulir masuk/daftar (Google atau email + Turnstile), dan daftar versi gratis.
+- **Belum masuk:** `/akun/` menampilkan penjelasan **PRO Gratis** di atas formulir masuk/daftar (Google atau email + Turnstile), daftar harga paket berbayar yang hanya bisa dilihat (tanpa keranjang), dan daftar versi Free. Pesanan dan checkout hanya setelah masuk, di dasbor guru.
 - **Hanya di sini ada formulir masuk.** Hadir, SADIRA PRO, dan tombol Cloud studio tidak punya layar masuk sendiri. Mereka mengarahkan ke `/akun/?next=<layanan>&pilih=<paket>` dan memakai sesi bersama (`localStorage` `sb-<ref>-auth-token`, satu domain).
 - **Setelah masuk:**
   - Bila `pilih` adalah paket berbayar dan guru belum punya paket aktif, guru tetap di Paket & tagihan dengan kartu paket itu disorot. Ada spanduk "kembali ke <layanan>"; setelah paket aktif, guru diarahkan otomatis.
@@ -15,9 +15,30 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - **Katalog publik:** `GET /api/edu/plans` mengambil `server_edu('plans')` lalu disimpan di cache Cloudflare 1 jam. Pengunjung anonim tidak menyentuh database.
 - **Versi gratis tetap berdiri sendiri** tanpa akun: kelima studio dan SADIRA MANDIRI. Halaman PRO (`/akun/`, SADIRA PRO, Hadir) tidak menampilkan tombol donasi.
 
-## Ruang kerja terintegrasi (khusus paket berbayar)
+## Tiga tingkat: Free → PRO Gratis → PRO Berbayar
 
-- **Hanya akun dengan paket aktif** (`entitlement.status = 'active'`, termasuk akses sementara) yang mendapat tab **Ruang kerja** di `/akun/`. Akun gratis hanya melihat Paket & tagihan, Keranjang, dan daftar aplikasi gratis mandiri.
+| Tingkat | Untuk siapa | Batas |
+| --- | --- | --- |
+| Free | Tanpa akun, aplikasi mandiri | Data di perangkat; tidak ada ruang kerja akun |
+| PRO Gratis | Akun guru yang belum pernah berlangganan dan sudah disetujui admin | Kuota 30 murid untuk seluruh akun (kumulatif, sekali per akun), 1 kelas Hadir, per bulan kalender WIB: 20 sesi presensi, 10 jurnal, 30 catatan kas, 60 kiriman murid; 2 cadangan cloud, 20 MB berkas |
+| PRO Berbayar | Paket di `edu.plans` | Sesuai paket dan periode langganan |
+
+- **Hak akses:** `edu.entitlement` (migrasi `20261225000000_edu_pro_gratis.sql`) memberi `plan = 'trial'`, `trial = true`, fitur `studio` + `hadir`, bila akun tidak ditangguhkan, tidak punya langganan/akses sementara yang hidup, dan **belum pernah** punya langganan (`edu.last_end` kosong). Pernah membayar lalu berakhir tidak kembali ke PRO Gratis (masa tenggang lalu retensi berlaku seperti biasa).
+- **Penegakan di backend, bukan di tampilan:**
+  - Kuota murid (satu ledger per akun untuk seluruh ekosistem): `edu.student_quota(user_id, used)` dan log `edu.student_quota_log(user_id, app, delta, at)`. Setiap aplikasi yang menyimpan murid wajib memanggil `edu.student_quota_take(uid, n, app)` dari trigger database (advisory lock per akun, ledger diisi awal dari jumlah murid yang sudah ada). Saat ini hanya Hadir yang menyimpan murid di cloud: trigger `hadir_student_limit` di `public.students`. Quiz dan Worksheet memakai nama bebas, jadi kirimannya tidak mengurangi kuota murid. Menghapus murid tidak mengembalikan kuota. Impor massal yang melewati sisa kuota ditolak utuh. Mengubah dan upsert murid lama tetap boleh. Ledger tidak bisa ditulis guru (RLS + revoke).
+  - Aktivitas Hadir: trigger `hadir_trial_volume` membatasi kelas (total, `trial_cap_classes`) serta sesi presensi, jurnal, dan catatan kas per bulan (`trial_month_*`, dihitung dari `created_at` sejak awal bulan WIB, `edu.month_start()`). Catatan presensi dan nilai sudah terbatas oleh jumlah sesi × murid.
+  - Kiriman murid: kuota bulanan terpisah (`submissions_month` = `trial_submissions`, 120), diisi ulang awal bulan, toleransi 10% untuk lembar kerja seperti paket berbayar. Worker juga menulis penghitung total `edu_usage(month = 'all')` untuk pemantauan admin saja. Menghapus pengumpul tidak mengembalikan jatah bulan itu.
+  - Cadangan dan berkas: batas `docs_limit`/`storage_mb` biasa, dengan pesan ajakan paket berbayar.
+- **Saat kuota habis:** hanya penambahan data yang dikunci. Data lama tetap bisa dibuka, diubah, dan diekspor.
+- **Dasbor guru:** panel **Kuota dan pemakaian** (`web/src/akun/Kuota.tsx`) di atas tab, berisi terpakai, sisa, dan status (Tersedia, Hampir penuh, Terkunci). `edu_me()` mengembalikan `hadir_students` dan objek `trial` (`students_used`, `students_cap`, pemakaian kelas/sesi/jurnal/kas bulan ini, dan `caps`), `null` di luar PRO Gratis. Harga, durasi, dan checkout ada di tab Paket & tagihan.
+- **Admin** (`/admin` → Edu PRO → **PRO Gratis**, `GET/POST /api/admin/edu/trial`, fungsi `public.server_edu_trial`): statistik (akun tanpa langganan, kuota penuh, total murid, konversi), ubah batas (`edu.meta` `trial_*`, alasan wajib, tercatat di `edu.audit`, tembolok hak akses dihapus), dan di detail pelanggan: pemakaian murid dan aktivitas Hadir (bulan ini dan total), log kuota murid, serta tombol kembalikan kuota murid (alasan wajib, tercatat). Kiriman bulanan tidak dipulihkan manual karena terisi ulang tiap bulan. `trial_on = 0` mematikan PRO Gratis untuk akun baru maupun lama.
+- **Retensi:** akun PRO Gratis berstatus aktif, jadi datanya tidak ikut dihapus cron retensi. Ukurannya kecil karena batas di atas. Egress per akun tidak terukur dari aplikasi; pantau di dasbor penyedia.
+- **Persetujuan admin** (migrasi `20261226000000_edu_harga_persetujuan.sql`, `edu.meta.trial_approval = 1`): akun baru berstatus `trial_pending` (hak akses `none`) sampai admin menekan **Setujui** di `/admin` → Edu PRO → PRO Gratis → Menunggu persetujuan. **Tolak** wajib alasan; akun yang ditolak (`trial_rejected`) tetap bisa membeli paket berbayar. Keputusan disimpan di `edu.trial_reviews` dan dicatat di `edu.audit` (`trial_approve`, `trial_reject`); tembolok hak akses akun itu langsung dihapus. Selama menunggu, trigger `hadir_trial_pending` dan `hadir_student_limit` menolak data Hadir baru. Akun yang sudah memakai PRO Gratis sebelum migrasi (punya ledger kuota atau kelas) otomatis disetujui. Matikan kewajiban ini dengan `trial_approval = 0`.
+- **Batasan yang disadari:** persetujuan admin menekan akun ganda, tetapi tetap bergantung pada penilaian admin. Batas per akun tetap menekan biaya per akun; pantau "Menunggu persetujuan" dan "Akun tanpa langganan" di panel admin. Pengaman biaya di tingkat penyedia (notifikasi tagihan Cloudflare, spend cap database cloud) tetap wajib, lihat Kendali biaya.
+
+## Ruang kerja terintegrasi (PRO Gratis dan paket berbayar)
+
+- **Akun dengan hak akses aktif** (`entitlement.status = 'active'`: PRO Gratis, paket berbayar, atau akses sementara) mendapat tab **Ruang kerja** di `/akun/`. Akun tanpa hak akses (ditangguhkan atau setelah retensi) hanya melihat Paket & tagihan, Keranjang, dan daftar aplikasi Free.
 - `/akun/#app/<slug>` membuka aplikasi dalam iframe layar penuh dengan bilah "← Ruang kerja". Aplikasi hanya terbuka bila paketnya mencakup aplikasi itu (`canOpen` di `web/src/akun/lib.ts`); aplikasi lain tampil **Terkunci** dengan tombol "Tambah ke keranjang".
 - Iframe hanya pembungkus tampilan. Nilai berbayar (cadangan cloud, berkas, pengumpul hasil, Hadir tanpa batas kelas) tetap diperiksa di server per aplikasi (`canApp`, `canCollect`, `anyStudio` di `worker/edu.ts`, trigger `hadir_class_limit`). Pembeli ketengan Lesson Planner mendapat HTTP 402 bila menyimpan cadangan Quiz Studio.
 - `web/public/edu-ruang.js` (dimuat di ketujuh aplikasi):
@@ -27,7 +48,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 
 ## Pembedaan paket PRO dan paket Free
 
-- Istilah tetap di semua tools: **Paket PRO** (terintegrasi di Akun Rutusdev Edu) dan **Paket Free** (aplikasi mandiri). Kata "gratis" tidak dipakai di halaman PRO. Di katalog dan kartu paket dipakai "Paket PRO Terintegrasi" dan "Lisensi PRO per Aplikasi".
+- Istilah tetap di semua tools: **Paket PRO** (terintegrasi di Akun Rutusdev Edu, termasuk **PRO Gratis** berkuota) dan **Paket Free** (aplikasi mandiri). Selain nama "PRO Gratis", kata "gratis" tidak dipakai di halaman PRO. Di katalog dan kartu paket dipakai "Paket PRO Terintegrasi" dan "Lisensi PRO per Aplikasi".
 - Versi Free di tingkat atas menampilkan bilah `FREE` dari `edu-ruang.js` (tidak tampil di tautan murid yang memakai hash/query, dan tidak dicetak).
 - Di ruang kerja akun, teks berkelas `edu-free` dan tombol donasi (`data-donasi`, tautan `/donasi/`) disembunyikan; teks berkelas `edu-pro` hanya tampil di sana. Bilah atas ruang kerja memberi label `PRO`.
 - Aturan sembunyi `edu-free` / `edu-pro` dan gaya ajakan PRO ada di `web/public/edu-head.css` (CSP `style-src 'self'` memblokir `<style>` sisipan). `edu-ruang.js` menautkan `edu-head.css` bila halaman belum memuatnya (SADIRA).
@@ -69,15 +90,19 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 
 ## Paket
 
-| Kode | Nama | Bulanan | 6 bulan | 12 bulan (= 10 bulan) | Guru | Cadangan | Penyimpanan | Kiriman murid/bulan | Hadir |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `studio` | PRO Studio | Rp39.000 | Rp234.000 | Rp390.000 | 1 | 30 | 1 GB | 300 | 2 kelas |
-| `complete` | PRO Guru Complete | Rp69.000 | Rp414.000 | Rp690.000 | 1 | 60 | 2 GB | 600 | Tanpa batas |
-| `school10` | PRO Sekolah 10 | Rp599.000 | Rp3.594.000 | Rp5.990.000 | 10 | 60/guru | 2 GB/guru | 600/guru | Tanpa batas |
-| `school30` | PRO Sekolah 30 | Rp1.599.000 | Rp9.594.000 | Rp15.990.000 | 30 | 60/guru | 2 GB/guru | 600/guru | Tanpa batas |
+Dijual sejak migrasi `20261226000000_edu_harga_persetujuan.sql`:
+
+| Kode | Nama | Bulanan | 3 bulan | 6 bulan | 12 bulan | Guru | Cadangan | Penyimpanan | Kiriman murid/bulan | Hadir |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `guru` | PRO Guru | Rp29.000 | Rp87.000 | Rp174.000 | Rp249.000 (`year_price`) | 1 | 20 | 1 GB | 1.200 | Kelas tanpa batas, maks. 200 murid terdaftar |
+| `school20` | PRO Sekolah 20 | Rp249.000 | Rp747.000 | Rp1.494.000 | Rp2.490.000 | 20 | 20/guru | 1 GB/guru | 1.200/guru | Kelas tanpa batas, maks. 200 murid terdaftar per guru |
+
+- `edu.plans.year_price` (opsional) menimpa rumus 12 bulan = 10 × bulanan; dipakai `edu.plans_json()` dan `edu_checkout`. Mengubah harga bulanan lewat admin tidak mengubah `year_price`.
+- `edu.plans.students_cap` (opsional) membatasi murid **terdaftar** di Hadir untuk paket berbayar (`edu.paid_students_cap`, dicek trigger `hadir_student_limit` dengan advisory lock). Berbeda dari PRO Gratis, murid yang dihapus membuka slot lagi. Bila salah satu paket aktif yang mencakup Hadir tidak punya batas (misalnya Lisensi PRO Hadir), murid tanpa batas.
+- Paket lama `studio`, `complete`, `school10`, `school30` dinonaktifkan dari katalog (tercatat di `edu.price_log`). Langganan yang sudah berjalan tetap memakai batas paket lamanya sampai berakhir, tetapi tidak bisa dibeli atau diperpanjang lagi.
 
 - Harga ada di tabel `edu.plans`. Ubah lewat `/admin` → Edu PRO → **Produk dan harga** (aksi `plan_update`: wajib alasan, memeriksa harga lama, mencatat sebelum/sesudah di `edu.price_log` dan `edu.audit`, menaikkan versi katalog `edu.meta`). Jangan ubah harga langsung dengan SQL kecuali darurat.
-- Periode 3, 6, dan 12 bulan (12 bulan dihitung 10 bulan). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
+- Periode 3, 6, dan 12 bulan (12 bulan = `year_price`, atau 10 bulan bila kosong). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
 - SADIRA PRO tetap terpisah: Rp20.000 per sesi antrean rapor (`sadira.price_per_use()`, diubah dari Rp50.000 oleh migrasi `20261223000000_sadira_harga.sql`; tagihan yang sudah dibuat tetap memakai harga lamanya).
 - Tanpa paket, Hadir gratis untuk 2 kelas. Kelas ke-3 ditolak oleh trigger `hadir_class_limit`. Kelas yang sudah ada tidak pernah dihapus.
 
@@ -126,7 +151,7 @@ Semua rute guru memakai `Authorization: Bearer <token akun>`. Token diverifikasi
 | `GET /api/edu/me` | Hak akses + pemakaian (`?fresh` untuk mengabaikan tembolok) |
 | `GET /api/edu/docs[?app=]` | Daftar cadangan |
 | `GET/PUT/DELETE /api/edu/docs/:app/:slot` | Cadangan gzip ≤ 1,5 MB; `X-Base-Version` untuk deteksi bentrok (409), `X-Force` untuk menimpa |
-| `GET/POST /api/edu/files`, `DELETE /api/edu/files/:key` | Gambar, PDF, MP3 ≤ 10 MB ke R2; disajikan di `/media/edu/<kunci>` dengan cache immutable |
+| `GET/POST /api/edu/files`, `DELETE /api/edu/files/:key` | Gambar ≤ 750 KB setelah dikompres, PDF dan MP3 ≤ 5 MB ke R2; disajikan di `/media/edu/<kunci>` dengan cache immutable |
 | `GET/POST /api/edu/collectors` | Pengumpul hasil |
 | `GET /api/edu/collectors/:id/results` | Hasil murid |
 | `POST /api/edu/collectors/:id/token`, `POST /api/edu/collectors/:id/active`, `DELETE /api/edu/collectors/:id` | Token admin baru, aktif/nonaktif, hapus |
@@ -184,7 +209,8 @@ Penghapusan dibatasi per putaran, jadi D1 tidak terkunci lama.
 ## Uji
 
 - `npm run test:edu`: Worker dengan D1 tiruan. Mencakup token, cadangan, bentrok versi, batas paket, berkas, pengumpul, penilaian, kuota, admin, dan pembersihan.
-- `supabase/tests/edu_pro_smoke.sql` di PostgreSQL 16: 30 pemeriksaan, antara lain tagihan, idempotensi, konfirmasi, kursi, masa tenggang, batas kelas Hadir, dan kode unik SADIRA.
+- `supabase/tests/edu_pro_gratis.sql`: 46 pemeriksaan PRO Gratis (batas bawaan jalan tengah, persetujuan admin: menunggu, daftar, tolak wajib alasan, setuju + audit, ditolak; katalog PRO Guru 87rb/249rb dan Sekolah 20; PRO Guru 200 murid terdaftar; hak akses 2 cadangan/20 MB/120 kiriman, 2 kelas, 60 murid kumulatif, impor massal, hapus tidak mengembalikan kuota, upsert, ledger tertutup untuk guru, 40 sesi/bulan dan pengisian ulang bulan berikutnya, 20 jurnal/bulan, pemulihan admin + audit, pengaturan admin, berbayar membuka batas, tidak kembali ke PRO Gratis, akun ditangguhkan, trial_on, purge). Jalankan setelah `edu_pro_smoke.sql`.
+- `supabase/tests/edu_pro_smoke.sql` di PostgreSQL 16 (mematikan PRO Gratis di awal agar perilaku paket lama tetap teruji): 87 pemeriksaan, antara lain tagihan, idempotensi, konfirmasi, kursi, masa tenggang, batas kelas Hadir, dan kode unik SADIRA.
 
 
 ## Harga, cache, dan audit
@@ -219,14 +245,15 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 ## Kendali biaya
 
 - **Foto:** dikompres di browser sebelum diunggah (halaman Akun → Berkas): sisi terpanjang 1600 px, WebP kualitas 0,78 (JPEG 0,78 bila WebP tidak didukung), dikodekan ulang sehingga EXIF/GPS hilang; masukan maks. 8 MB.
-- **Worker** menerima gambar maks. 750 KB dan 2048 px per sisi, memeriksa tanda tangan berkas (PNG/JPEG/WebP/GIF/PDF/MP3) dan dimensi dari header, PDF/MP3 maks. 10 MB, kuota penyimpanan per paket (1 GB Studio, 2 GB Complete/Sekolah), batas cadangan, ukuran cadangan 1,5 MB, kiriman murid per bulan, dan rate limit per pengguna/IP.
+- **Worker** menerima gambar maks. 750 KB dan 2048 px per sisi, memeriksa tanda tangan berkas (PNG/JPEG/WebP/GIF/PDF/MP3) dan dimensi dari header, PDF/MP3 maks. 5 MB, kuota penyimpanan per paket (1 GB PRO Guru dan PRO Sekolah 20; paket lama Studio 1 GB, Complete/Sekolah 2 GB), batas cadangan, ukuran cadangan 1,5 MB, kiriman murid per bulan, dan rate limit per pengguna/IP.
 - **Kunci objek berbasis hash** (`sha256(uid + isi)`), jadi unggahan berkas yang sama tidak menambah objek R2 maupun pemakaian kuota. Objek disajikan `Cache-Control: public, max-age=31536000, immutable`.
 - **Video hanya sematan:** studio menyimpan penyedia + ID video (YouTube, Vimeo, Google Drive; Quiz/Worksheet juga TikTok/Instagram), bukan HTML iframe mentah; tautan non-https dan domain lain ditolak. Bandwidth video ditanggung penyedia; tidak ada janji putar luring. Unggahan video tidak diterima.
 - Materi publik untuk murid dilayani Worker + R2 + D1, bukan database cloud. Tidak ada Realtime dan tidak ada AI tanpa batas.
 
 **Daftar periksa operasional (di luar repo):**
 - Cloudflare: aktifkan notifikasi tagihan/pemakaian (Billing → Notifications) untuk Workers, R2, dan D1.
-- Database cloud: aktifkan spend cap di pengaturan billing proyek.
+- Database cloud: aktifkan spend cap di pengaturan billing proyek (aktif bawaan pada paket Pro).
+- Tarif R2 Standard naik ke US$0,0185/GB-bulan untuk langganan baru mulai 1 Januari 2027 (asumsi bawaan `edu-cost.ts`); 10 GB pertama tetap gratis. Bila asumsi sudah disimpan di panel admin, ubah nilainya di Edu PRO → Biaya.
 - Pantau mingguan: R2 GB-bulan dan operasi kelas B, request/CPU Worker, egress database cloud.
 
 ## Biaya, laporan, dan pemeliharaan (P2)

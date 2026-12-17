@@ -36,7 +36,8 @@
     var w = Kit.h('div', { class: 'fld' }, Kit.h('label', { for: id }, label), c, o.help ? Kit.h('small', { class: 'muted' }, o.help) : null);
     w.control = c; return w;
   };
-  Kit.btn = function (t, fn, cls) { return Kit.h('button', { type: 'button', class: 'btn ' + (cls || 'btn-line'), onclick: fn }, t); };
+  Kit.RISKY = /^(Hapus|Ganti semua|Ganti pasangan|Kosongkan|Reset|Atur ulang|Mulai baru|Arsipkan|✕)/;
+  Kit.btn = function (t, fn, cls) { return Kit.h('button', { type: 'button', class: 'btn ' + (cls || (typeof t === 'string' && Kit.RISKY.test(t) ? 'btn-danger' : 'btn-line')), onclick: fn }, t); };
   Kit.note = function () { return Kit.h('p', { class: 'privacy' }, 'Data Anda hanya tersimpan di peramban ini dan tidak dikirim ke server. Gunakan tombol Hapus data untuk menghapusnya.'); };
   // Dokumen mandiri untuk unduhan/cetak (gaya inline karena berkas diunduh dan dibuka terpisah dari situs).
   Kit.docShell = function (title, bodyHtml) {

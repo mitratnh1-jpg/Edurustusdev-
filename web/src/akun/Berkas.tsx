@@ -17,7 +17,7 @@ export default function Berkas({ ent, cloud, reload }: { ent: Ent; cloud: Cloud 
     <div className="space-y-4">
       <section className="rt-card p-5">
         <h2 className="text-lg font-semibold">Berkas untuk materi</h2>
-        <p className="mt-1 text-sm text-neutral-700">Unggah gambar, PDF, atau audio, lalu tempel tautannya di studio mana pun (kolom gambar/tautan). Tautan bersifat publik tetapi acak dan tidak terdaftar di mesin pencari. Foto dikompres otomatis di perangkat ini (sisi terpanjang 1600 piksel, data lokasi dihapus) sebelum diunggah; maksimal 8 MB sebelum dikompres. PDF dan MP3 maksimal 10 MB. Video tidak diunggah: tempel tautan YouTube, Vimeo, atau Google Drive langsung di studio.</p>
+        <p className="mt-1 text-sm text-neutral-700">Unggah gambar, PDF, atau audio, lalu tempel tautannya di studio mana pun (kolom gambar/tautan). Tautan bersifat publik tetapi acak dan tidak terdaftar di mesin pencari. Foto dikompres otomatis di perangkat ini (sisi terpanjang 1600 piksel, data lokasi dihapus) sebelum diunggah; maksimal 8 MB sebelum dikompres. PDF dan MP3 maksimal 5 MB. Video tidak diunggah: tempel tautan YouTube, Vimeo, atau Google Drive langsung di studio.</p>
         {cloud && <p className="mt-2 text-sm">Terpakai {ukuran((cloud.usage.doc_bytes || 0) + (cloud.usage.file_bytes || 0))} dari {ent.storage_mb ? ukuran(ent.storage_mb * 1048576) : '-'}.</p>}
         {ent.status !== 'active'
           ? <p className="mt-3 text-sm rt-card-sand p-3">Mengunggah berkas butuh paket PRO aktif.</p>
@@ -28,7 +28,7 @@ export default function Berkas({ ent, cloud, reload }: { ent: Ent; cloud: Cloud 
                 const list = [...(e.target.files || [])]; if (!list.length) return;
                 setBusy(true); setMsg(null); let n = 0;
                 for (const f of list) {
-                  try { const x = await compressImage(f); await api('files', { method: 'POST', headers: { 'Content-Type': x.type, 'X-Name': encodeURIComponent(x.name) }, body: x }); n++; }
+                  try { if (!f.type.startsWith('image/') && f.size > 5 * 1048576) throw new Error('PDF dan MP3 maksimal 5 MB.'); const x = await compressImage(f); await api('files', { method: 'POST', headers: { 'Content-Type': x.type, 'X-Name': encodeURIComponent(x.name) }, body: x }); n++; }
                   catch (err) { setMsg({ t: 'err', s: `${f.name}: ${err instanceof Error ? err.message : String(err)}` }); }
                 }
                 if (n) setMsg(m => m || { t: 'ok', s: `${n} berkas terunggah.` });

@@ -47,7 +47,7 @@ export const SlideSampulEditor: React.FC<Props> = ({ sampul, judulOtomatis, adaL
         <label className="flex items-start gap-2 text-xs text-stone-900"><input type="checkbox" className="mt-0.5" checked={!sampul.sembunyikanSekolah} onChange={(e) => set({ sembunyikanSekolah: !e.target.checked })} /><span>Nama sekolah</span></label>
       </fieldset>
       <div>
-        <button type="button" className="rt-btn" disabled={kosong} onClick={() => onUbah(undefined)}>Kembalikan sampul otomatis</button>
+        <button type="button" className="rt-btn rt-btn-danger" disabled={kosong} onClick={() => onUbah(undefined)}>Kembalikan sampul otomatis</button>
       </div>
       {htmlPratinjau && <SlideHalamanPratinjau html={htmlPratinjau} nomor={1} />}
     </div>

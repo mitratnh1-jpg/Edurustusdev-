@@ -134,6 +134,28 @@
 - `/akun/`: footer menempel rapat ke bawah dan sisi layar; tombol "Masuk" di header halaman ini dihapus karena formulir masuk sudah ada di halaman yang sama. Tombol Masuk di header halaman lain tetap.
 - Tidak ada migrasi D1 dan tidak ada tambahan beban server (hanya CSS/markup).
 
+## Tambahan: PRO Gratis (Free → PRO Gratis → PRO Berbayar)
+
+- Akun guru baru langsung mendapat **PRO Gratis**: kelima studio dan Hadir di ruang kerja akun, dengan kuota 60 murid untuk seluruh akun (kumulatif, sekali per akun; hapus murid tidak mengembalikan kuota), 2 kelas Hadir, per bulan 40 sesi presensi, 20 jurnal, 50 catatan kas, dan 120 kiriman murid, serta 2 cadangan cloud dan 20 MB.
+- Semua batas ditegakkan di backend: trigger database Hadir dan Worker untuk kiriman/cadangan. Bila penuh, hanya penambahan data yang dikunci; data lama tetap bisa dibuka, diubah, dan diekspor.
+- `/akun/` sebelum masuk: penjelasan PRO Gratis di atas formulir masuk, daftar harga paket berbayar yang hanya bisa dilihat (tanpa keranjang). Checkout hanya di dasbor setelah masuk.
+- Dasbor guru: panel **Kuota dan pemakaian** dengan terpakai, sisa, status, dan tombol upgrade.
+- Admin → Edu PRO → **PRO Gratis**: statistik, ubah batas (alasan wajib, diaudit), pemakaian dan log per guru, pulihkan kuota murid (alasan wajib, diaudit).
+- Asisten chatbot mengenal PRO Gratis (kunci cache jawaban `bot/v2`).
+- Semua tombol Keluar dan tombol berisiko kehilangan data (hapus, reset, kosongkan, ubah data, ganti semua, pulihkan kuota) kini merah di akun, admin, SADIRA, Hadir, studio React, Quiz, Worksheet (cache offline `worksheet-studio-v13`), dan alur. Aturan ditambahkan ke `docs/ATURAN-AI.md` nomor 12.
+- **Migrasi database cloud baru:** `supabase/migrations/20261225000000_edu_pro_gratis.sql` (jalankan setelah migrasi 20261224). Tidak ada migrasi D1.
+- **Beban server:** satu trigger ringan per penambahan murid/kelas/sesi/jurnal/kas (hitungan berindeks `user_id`) dan satu baris tambahan `edu_usage` per kiriman murid. Tidak ada polling atau panggilan baru di halaman publik; halaman masuk memakai katalog harga yang sudah ditembolok.
+
+## Tambahan: harga baru, persetujuan PRO Gratis, batas berkas 5 MB
+
+- **PRO Gratis jalan tengah:** kuota 30 murid seumur akun, 1 kelas Hadir, per bulan 20 sesi presensi, 10 jurnal, 30 catatan kas, 60 kiriman murid; 2 cadangan, 20 MB. Nilai lama di `edu.meta` hanya diganti bila belum pernah diubah admin.
+- **Persetujuan admin:** PRO Gratis aktif setelah admin menekan Setujui di `/admin` → Edu PRO → PRO Gratis → Menunggu persetujuan. Tolak wajib alasan. Dasbor guru menampilkan status menunggu/ditolak. Akun yang sudah memakai PRO Gratis otomatis disetujui.
+- **Katalog baru:** PRO Guru Rp29.000/bulan atau Rp249.000/12 bulan (200 murid terdaftar, 1 GB, 20 cadangan, 1.200 kiriman/bulan) dan PRO Sekolah 20 Rp249.000/bulan untuk 20 guru. PRO Studio, PRO Guru Complete, Sekolah 10, dan Sekolah 30 tidak dijual lagi; langganan yang berjalan tetap berlaku. Lisensi per aplikasi tetap.
+- **Berkas cloud:** PDF dan MP3 maksimal 5 MB per berkas untuk semua paket (sebelumnya 10 MB). Gambar tetap maks. 750 KB setelah dikompres.
+- **Asumsi biaya R2** di panel biaya: US$0,0185/GB-bulan (tarif langganan baru mulai 1 Januari 2027).
+- **Migrasi database cloud baru:** `supabase/migrations/20261226000000_edu_harga_persetujuan.sql`, jalankan setelah 20261225. Aman dijalankan ulang. Tidak ada migrasi D1.
+- **Beban server:** satu pembacaan hak akses tambahan per penambahan data Hadir oleh akun yang menunggu persetujuan; daftar menunggu dibatasi 100 akun dan hanya dibaca saat admin membuka panel.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -144,6 +166,8 @@
    5. `supabase/migrations/20261222000000_edu_laporan.sql` (laporan pendapatan/retensi/churn dan cek integritas). Aman dijalankan ulang.
    6. `supabase/migrations/20261223000000_sadira_harga.sql` (harga SADIRA PRO Rp20.000 per sesi). Aman dijalankan ulang. Rollback: jalankan file yang sama dengan `select 50000`.
    7. `supabase/migrations/20261224000000_edu_perbaikan_harga.sql` (kelipatan Rp1.000, Hadir Rp25.000, periode 3 bulan, kuota ×4, akses sementara 7 hari, tagihan usang, `purge_check`). Aman dijalankan ulang.
+   8. `supabase/migrations/20261225000000_edu_pro_gratis.sql` (PRO Gratis: hak akses, ledger kuota murid, batas aktivitas Hadir, `edu_me.trial`, fungsi admin). Aman dijalankan ulang.
+   9. `supabase/migrations/20261226000000_edu_harga_persetujuan.sql` (batas PRO Gratis jalan tengah, persetujuan admin, PRO Guru dan PRO Sekolah 20, batas 200 murid paket berbayar). Aman dijalankan ulang.
 2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0029). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote

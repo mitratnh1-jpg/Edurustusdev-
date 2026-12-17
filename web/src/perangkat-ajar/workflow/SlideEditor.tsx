@@ -142,7 +142,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           {kunciUnit && <button type="button" className={panel === 'riwayat' ? navAktif : navMati} aria-pressed={panel === 'riwayat'} onClick={() => bukaPanel('riwayat')}><History className="w-4 h-4" aria-hidden />Riwayat</button>}
           {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />Ekspor</button>}
           {navGaris}
-          <button type="button" className={navMati} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />{labelReset || 'Otomatis'}</button>
+          <button type="button" className={`${navMati} !text-[#fecaca] ring-1 ring-[#fca5a5]/60`} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />{labelReset || 'Otomatis'}</button>
         </GulirPanah>
       </nav>
       <div role="toolbar" aria-label="Tambah slide" className="rounded-xl bg-[#0369A1]/15 border border-[#38BDF8]/60 p-1.5 flex items-center gap-2">

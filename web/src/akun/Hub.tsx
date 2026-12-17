@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { catalog, SERVICES, type Catalog as Cat, type Flow } from './lib';
+import { catalog, rp, SERVICES, type Catalog as Cat, type Flow } from './lib';
 import { Login } from './Login';
-import { Catalog, CartView, useCart } from './Cart';
-import { Skeleton } from './Skel';
+import { PlanInfo } from './Plans';
 import { Footer } from './Footer';
 
 export const FREE = [
@@ -11,7 +10,7 @@ export const FREE = [
   ['Worksheet Studio', '/tools/worksheet-studio/', 'Lembar kerja interaktif'],
   ['Assessment Studio', '/tools/assessment-studio/', 'Kisi-kisi dan kartu soal'],
   ['Learning Media Studio', '/tools/learning-media-studio/', 'Media pembelajaran'],
-  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, maksimal 2 kelas'],
+  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, masuk dengan akun (PRO Gratis 1 kelas, 30 murid)'],
   ['SADIRA MANDIRI', '/tools/sadira/#mandiri', 'Antrean rapor di Google Apps Script sendiri'],
 ];
 
@@ -19,7 +18,7 @@ export function FreeList({ title = 'Paket Free: aplikasi mandiri' }: { title?: s
   return (
     <section aria-labelledby="free-judul" className="rt-card p-5">
       <h2 id="free-judul" className="text-lg font-semibold">{title}</h2>
-      <p className="mt-1 text-sm text-neutral-700">Versi Free berdiri sendiri dengan fitur terbatas dan data tersimpan di perangkat Anda. Ruang kerja terintegrasi di akun hanya untuk paket PRO.</p>
+      <p className="mt-1 text-sm text-neutral-700">Versi Free berdiri sendiri dengan fitur terbatas dan data tersimpan di perangkat Anda. Ruang kerja terintegrasi ada di akun: PRO Gratis dengan kuota terbatas, atau paket berbayar.</p>
       <ul className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {FREE.map(([n, h, d]) => <li key={h}><a href={h} className="block rt-card-sand p-3 hover:ring-2 hover:ring-[#0369A1]"><span className="font-semibold">{n}</span><span className="block text-xs text-neutral-700 mt-0.5">{d}</span></a></li>)}
       </ul>
@@ -27,17 +26,44 @@ export function FreeList({ title = 'Paket Free: aplikasi mandiri' }: { title?: s
   );
 }
 
+export function ProGratis() {
+  return (
+    <section aria-labelledby="gratis-judul" className="rt-card p-5 sm:p-6 border-2 !border-[#0369A1]">
+      <span className="rt-pill">Akses PRO Gratis</span>
+      <h2 id="gratis-judul" className="text-xl sm:text-2xl font-semibold mt-3">Coba fitur PRO tanpa biaya</h2>
+      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu ruang kerja PRO terintegrasi aktif setelah akun disetujui admin: kelima studio dan Hadir dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
+      <ul className="mt-4 grid sm:grid-cols-2 gap-2 text-sm">
+        {[
+          ['Satu akun guru', 'Ruang kerja, cadangan cloud, dan pengumpul hasil dalam satu akun.'],
+          ['Kuota 30 murid', 'Satu kuota murid untuk seluruh akun, sekali pakai. Murid yang dihapus tidak mengembalikan kuota.'],
+          ['Dasbor kuota', 'Pemakaian, sisa kuota, dan bagian yang terkunci terlihat jelas.'],
+          ['Data tetap aman', 'Setelah kuota habis, data lama tetap bisa dibuka, diubah, dan diekspor.'],
+          ['Upgrade kapan saja', 'Harga, pilihan durasi, dan checkout ada di dasbor setelah masuk.'],
+          ['Batas pemakaian', '1 kelas Hadir. Per bulan: 20 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid. 2 cadangan cloud dan 20 MB berkas.'],
+        ].map(([t, d]) => <li key={t} className="rt-card-sand p-3"><b className="block">{t}</b><span className="text-neutral-700">{d}</span></li>)}
+      </ul>
+      <p className="mt-4 text-xs text-neutral-700">Kuota murid diberikan satu kali untuk setiap akun. Batas bulanan diisi ulang setiap awal bulan (WIB). PRO Gratis hanya untuk akun yang belum pernah berlangganan dan aktif setelah disetujui admin, agar kuota tidak dipakai berulang lewat akun ganda.</p>
+    </section>
+  );
+}
+
+function Prices({ cat }: { cat: Cat }) {
+  const show = cat.plans.filter(p => p.kind !== 'app'), apps = cat.plans.filter(p => p.kind === 'app');
+  return (
+    <details className="rt-card p-5">
+      <summary className="cursor-pointer font-semibold">Lihat harga paket berbayar</summary>
+      <p className="mt-2 text-sm text-neutral-700">Harga per bulan. Paket dibeli 3, 6, atau 12 bulan (12 bulan lebih hemat). Masuk untuk memesan dan checkout.</p>
+      <ul className="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">{show.map(p => <li key={p.code} className="rt-card-sand p-4"><PlanInfo p={p} /></li>)}</ul>
+      {apps.length > 0 && <p className="mt-3 text-sm text-neutral-700">Lisensi PRO per Aplikasi: {apps.map(p => `${p.name} ${rp(p.monthly_price)}`).join(', ')} per bulan. SADIRA PRO {rp(cat.sadira_price)}/sesi.</p>}
+    </details>
+  );
+}
+
 export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
   const [cat, setCat] = useState<Cat | null>(null);
-  const [err, setErr] = useState('');
-  const cart = useCart();
-  useEffect(() => { catalog().then(setCat, e => setErr(e instanceof Error ? e.message : String(e))); }, []);
-  const toLogin = () => {
-    document.getElementById('masuk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => document.getElementById('em')?.focus({ preventScroll: true }), 400);
-  };
+  useEffect(() => { catalog().then(setCat, () => setCat(null)); }, []);
   const back = SERVICES[flow.next];
-  const note = cart.length ? `Keranjang berisi ${cart.length} paket. Masuk atau daftar untuk checkout.` : flow.pick === 'sadira' ? 'Masuk untuk membeli kuota SADIRA PRO.' : back ? `Masuk untuk melanjutkan ke ${back}.` : undefined;
+  const note = flow.pick === 'sadira' ? 'Masuk untuk membeli kuota SADIRA PRO.' : flow.pick ? 'Masuk untuk melanjutkan pemesanan paket di dasbor.' : back ? `Masuk untuk melanjutkan ke ${back}.` : undefined;
 
   return (
     <>
@@ -47,35 +73,17 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
           <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
           <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
         </a>
-        <span className="eh-app"><b>Akun</b><small>Paket PRO</small></span>
+        <span className="eh-app"><b>Akun</b><small>PRO Gratis</small></span>
         <span className="eh-sp" aria-hidden="true" />
-        <div className="eh-acts">
-          <a href="#keranjang" className="eh-btn">Keranjang{cart.length ? ` (${cart.length})` : ''}</a>
-        </div>
       </div>
     </header>
     <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
-
-      <section className="rt-hero mt-4">
-        <span className="rt-pill rt-pill-dark">Rutusdev Edu PRO</span>
-        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">Semua aplikasi berbayar dalam satu akun</h1>
-        <p>Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi, checkout, lalu transfer Bank Mandiri. Setelah konfirmasi transfer, aplikasi langsung terbuka di ruang kerja akun, mulai Lesson Planner sampai Hadir.</p>
-      </section>
-
-      <section aria-labelledby="paket-judul" className="mt-6 space-y-3">
-        <h2 id="paket-judul" className="text-lg font-semibold">1. Pilih paket</h2>
-        {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
-        {!cat && !err ? <Skeleton /> : cat && <Catalog plans={cat.plans} pick={flow.pick} onSadira={toLogin} sadiraLabel="Masuk untuk SADIRA PRO" sadiraPrice={cat.sadira_price} />}
-      </section>
-
-      <div className="mt-8">{cat && <CartView plans={cat.plans} me={null} onLogin={toLogin} />}</div>
-
-      <div className="mt-8">
-        <h2 className="text-lg font-semibold mb-3">2. Masuk atau daftar</h2>
+      <div className="mt-4"><ProGratis /></div>
+      <div className="mt-6" id="masuk">
         <Login notice={notice} note={note} />
       </div>
-
-      <div className="mt-10"><FreeList /></div>
+      {cat && <div className="mt-6"><Prices cat={cat} /></div>}
+      <div className="mt-8"><FreeList /></div>
     </div>
     <Footer />
     </>

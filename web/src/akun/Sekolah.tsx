@@ -61,7 +61,7 @@ export default function Sekolah({ me, reload, goPaket }: { me: Me; reload: (fres
         ? (
           <section className="rt-card p-5">
             <h2 className="text-lg font-semibold">Paket untuk sekolah</h2>
-            <p className="mt-2 text-sm text-neutral-700">Paket Sekolah 10 dan Sekolah 30 memberi kursi PRO untuk banyak guru. Setiap guru tetap memakai akun dan datanya sendiri; pemilik paket hanya mengatur siapa yang mendapat kursi.</p>
+            <p className="mt-2 text-sm text-neutral-700">Paket PRO Sekolah 20 memberi kursi PRO untuk 20 guru. Setiap guru tetap memakai akun dan datanya sendiri; pemilik paket hanya mengatur siapa yang mendapat kursi.</p>
             <button type="button" className="rt-btn rt-btn-primary mt-3" onClick={goPaket}>Lihat paket sekolah</button>
           </section>
         )

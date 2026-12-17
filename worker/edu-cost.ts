@@ -2,7 +2,7 @@ import { type Env, type Row, json, nowIso } from './util';
 
 const FILE_RE = /^[a-z0-9]{24}\.(png|jpg|webp|gif|pdf|mp3)$/;
 const GB = 1024 ** 3, DAY = 864e5;
-export const COST_DEFAULT = { usd_idr: 16500, workers_usd: 5, db_usd: 25, r2_free_gb: 10, r2_gb_usd: 0.015, d1_free_gb: 5, d1_gb_usd: 0.75 };
+export const COST_DEFAULT = { usd_idr: 16500, workers_usd: 5, db_usd: 25, r2_free_gb: 10, r2_gb_usd: 0.0185, d1_free_gb: 5, d1_gb_usd: 0.75 };
 export type CostCfg = typeof COST_DEFAULT;
 
 const jkMonth = (ms = Date.now()) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 7);

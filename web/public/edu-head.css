@@ -12,6 +12,8 @@
 .eh-btn:hover{transform:translateY(-1px);background:#f4f1ee;color:#0d0d0e}
 .eh-btn.eh-pri{border-color:#0369a1;background:#0369a1;color:#fff}
 .eh-btn.eh-pri:hover{border-color:#075985;background:#075985;color:#fff}
+.eh-btn.eh-danger{border-color:#e3b9b9;background:#fff1f1;color:#9b1c12}
+.eh-btn.eh-danger:hover{border-color:#9b1c12;background:#9b1c12;color:#fff}
 .eh-btn svg{width:16px;height:16px;flex:0 0 auto}
 .eh-pill{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;min-height:28px;padding:4px 9px;border:1px solid #e5e0da;border-radius:5px;background:#f4f1ee;color:#3f3c38;font:500 11px/1.2 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.04em;white-space:nowrap}
 .eh-pill.eh-bad{border-color:#fca5a5;background:#fef2f2;color:#991b1b}

@@ -133,7 +133,7 @@ function Schools({ schools, balances, onDone }: { schools: School[]; balances: R
   return (<section className="box"><h3><Icon n="org" />Sekolah ({schools.length})</h3>
     {schools.length ? <div className="tbl"><table><thead><tr><th>Nama</th><th>Kode</th><th>Sisa kuota</th><th>Status</th><th aria-label="Aksi" /></tr></thead><tbody>
       {schools.map(s => <tr key={s.school_id}><td>{s.name}</td><td className="mono">{s.school_code}</td><td className="mono">{balances[s.school_id] ?? 0}</td><td>{s.status === 'active' ? 'Aktif' : 'Nonaktif'}</td>
-        <td><button className="btn" disabled={busy} onClick={() => void save({ ...s, status: s.status === 'active' ? 'inactive' : 'active' }, 'Status sekolah diperbarui.')}>{s.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button></td></tr>)}
+        <td><button className={s.status === 'active' ? 'btn danger' : 'btn'} disabled={busy} onClick={() => void save({ ...s, status: s.status === 'active' ? 'inactive' : 'active' }, 'Status sekolah diperbarui.')}>{s.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button></td></tr>)}
     </tbody></table></div> : <p className="dim">Belum ada sekolah.</p>}
     <details className="sp-add"><summary>Tambah sekolah</summary>
       <form className="form" onSubmit={e => { e.preventDefault(); void save({ name, school_code: code, status: 'active' }, 'Sekolah ditambahkan.'); }}>
@@ -157,7 +157,7 @@ function Classes({ schools, classes, onDone }: { schools: School[]; classes: Kla
   return (<section className="box"><h3><Icon n="layers" />Kelas ({classes.length})</h3>
     {classes.length ? <div className="tbl"><table><thead><tr><th>Kelas</th><th>Sekolah</th><th>Tahun ajaran</th><th>Status</th><th aria-label="Aksi" /></tr></thead><tbody>
       {classes.map(c => <tr key={c.class_id}><td>{c.class_name}</td><td>{schoolName(c.school_id)}</td><td>{c.academic_year}</td><td>{c.status === 'active' ? 'Aktif' : 'Diarsipkan'}</td>
-        <td><button className="btn" disabled={busy} onClick={() => void save({ ...c, status: c.status === 'active' ? 'archived' : 'active' }, 'Status kelas diperbarui.')}>{c.status === 'active' ? 'Arsipkan' : 'Aktifkan'}</button></td></tr>)}
+        <td><button className={c.status === 'active' ? 'btn danger' : 'btn'} disabled={busy} onClick={() => void save({ ...c, status: c.status === 'active' ? 'archived' : 'active' }, 'Status kelas diperbarui.')}>{c.status === 'active' ? 'Arsipkan' : 'Aktifkan'}</button></td></tr>)}
     </tbody></table></div> : <p className="dim">Belum ada kelas.</p>}
     <details className="sp-add"><summary>Tambah kelas</summary>
       <form className="form" onSubmit={e => { e.preventDefault(); void save({ school_id: school, class_name: name, academic_year: year, status: 'active' }, 'Kelas ditambahkan.'); }}>

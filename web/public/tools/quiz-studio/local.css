@@ -6,6 +6,7 @@ body.tool{--ice:#fcfbfa;--line:#e5e0da;--ink:#0d0d0e;--r:12px;background:#fcfbfa
 .tool .panel,.tool .qs-card{background:#fff;border:1px solid #e5e0da;border-radius:12px}
 .tool .btn,.tool .qs-btn{border-radius:8px;border:1px solid #cfc9c1;background:#fff;color:#080B14;font-weight:700;min-height:44px;box-shadow:none;touch-action:manipulation}
 .tool .btn-sky,.tool .qs-btn.pri{background:#38BDF8;border-color:#38BDF8}
+.tool .btn-danger,.tool .qs-btn.qs-danger{background:#fff;border-color:#9b1c12;color:#9b1c12}.tool .btn-danger:hover,.tool .qs-btn.qs-danger:hover{background:#fdecea}
 .tool input[type=text],.tool input[type=email],.tool input[type=number],.tool input[type=url],.tool select,.tool textarea{border-radius:8px;border:1px solid #cfc9c1;font-size:16px;min-height:44px}
 .tool .tabs{display:flex;flex-wrap:nowrap;gap:.25rem;background:#f4f1ee;padding:.25rem;border-radius:10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .tool .tabs button{border:0;border-radius:8px;background:transparent;flex:none;min-height:44px;white-space:nowrap}.tool .tabs button[aria-selected=true]{background:#080B14;color:#fff}

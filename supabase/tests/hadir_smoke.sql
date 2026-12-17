@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP 1
+update edu.meta set v = 0 where k = 'trial_on';
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@x.id'), ('00000000-0000-0000-0000-00000000000b', 'b@x.id');
 set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', false);

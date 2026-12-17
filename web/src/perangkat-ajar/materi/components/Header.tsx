@@ -54,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onReset}
             title="Isi ulang form unit ini dari ATP"
-            className="p-2 border-2 border-stone-900 bg-white hover:bg-stone-100 rounded text-stone-700 neo-shadow-sm neo-shadow-hover transition-colors"
+            className="p-2 border-2 border-[#9b1c12] bg-white hover:bg-[#fdecea] rounded text-[#9b1c12] neo-shadow-sm neo-shadow-hover transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
           </button>

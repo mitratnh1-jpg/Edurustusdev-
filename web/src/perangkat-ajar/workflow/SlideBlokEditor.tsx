@@ -11,6 +11,7 @@ import { cariIkonDariTeks } from '../materi/utils/ikonIlustrasi';
 
 const inp = 'rt-input';
 const ikon = 'w-9 h-9 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const ikonHapus = 'w-9 h-9 flex items-center justify-center rounded-lg border-2 border-[#9b1c12] bg-white text-[#9b1c12] hover:bg-[#fdecea] disabled:opacity-40';
 
 /** Kolom yang menyimpan ketikan sementara dan baru menyerahkan nilai saat blur (normalisasi tidak memotong spasi saat mengetik). */
 const Isian: React.FC<{ nilai: string; onCommit: (v: string) => void; baris?: number; label: string; placeholder?: string }> = ({ nilai, onCommit, baris, label, placeholder }) => {
@@ -104,7 +105,7 @@ export const SlideBlokEditor: React.FC<Props> = ({ slide, nomor, onPatch }) => {
                   <span className="text-xs font-bold flex-1">{i + 1}. {NAMA_BLOK[b.type]}</span>
                   <button type="button" className={ikon} aria-label={`Naikkan blok ${i + 1}`} disabled={i === 0} onClick={() => pindah(i, -1)}><ArrowUp className="w-4 h-4" /></button>
                   <button type="button" className={ikon} aria-label={`Turunkan blok ${i + 1}`} disabled={i === blok.length - 1} onClick={() => pindah(i, 1)}><ArrowDown className="w-4 h-4" /></button>
-                  <button type="button" className={ikon} aria-label={`Hapus blok ${i + 1}`} onClick={() => simpanBlok(blok.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4" /></button>
+                  <button type="button" className={ikonHapus} aria-label={`Hapus blok ${i + 1}`} onClick={() => simpanBlok(blok.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4" /></button>
                 </div>
                 {b.type === 'reading' && (<><Isian label={`Judul bacaan blok ${i + 1}`} nilai={b.heading || ''} onCommit={(v) => ubah(i, { ...b, heading: v.slice(0, 120) })} placeholder="Judul bacaan (opsional)" /><Isian label={`Paragraf bacaan blok ${i + 1}`} baris={6} nilai={b.paragraphs.join('\n\n')} onCommit={(v) => ubah(i, { ...b, paragraphs: v.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 8) })} placeholder="Tulis bacaan dalam paragraf. Pisahkan paragraf dengan satu baris kosong." /><Isian label={`Sumber bacaan blok ${i + 1}`} nilai={b.source || ''} onCommit={(v) => ubah(i, { ...b, source: v.slice(0, 160) })} placeholder="Sumber (opsional)" /></>)}
                 {b.type === 'audio' && (<>
@@ -184,7 +185,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
     <div className="rounded-lg border border-stone-300 p-2 space-y-2">
       <div className="flex items-center gap-2">
         <p className="text-xs font-bold flex-1">Visual: {NAMA_VISUAL[v.type]}</p>
-        <button type="button" className="rt-btn rt-btn-sm" onClick={() => onPatch({ visualIntent: undefined })}>Hapus visual</button>
+        <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={() => onPatch({ visualIntent: undefined })}>Hapus visual</button>
       </div>
       {v.type === 'icon-motion' && <label className="block space-y-1"><span className="text-xs font-semibold">Gaya ilustrasi bergerak</span><select className={inp} style={{ fontSize: 16 }} value={v.motionScene || 'flow'} onChange={(e) => set({ motionScene: e.target.value as VisualInstruction['motionScene'] })}><option value="flow">Alur</option><option value="cycle">Siklus</option><option value="wave">Gelombang suara</option><option value="dialog">Dialog</option><option value="compare">Perbandingan</option><option value="eco">Alam / ekosistem</option><option value="science">Sains</option><option value="growth">Pertumbuhan</option></select></label>}
       <label className="block space-y-1"><span className="text-xs font-semibold">Tujuan belajar visual</span><Isian label={`Tujuan visual slide ${nomor}`} nilai={v.purpose} onCommit={(x) => set({ purpose: x })} /></label>
@@ -204,7 +205,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
                 <div className="flex-1 min-w-[7rem]"><Isian label={`Teks elemen ${i + 1} visual slide ${nomor}`} nilai={label} onCommit={(x) => set({ keyElements: v.keyElements.map((y, j) => (j === i ? susunElemen(kodeIkon, x) : y)) })} /></div>
                 <button type="button" className={ikon} aria-label={`Naikkan elemen ${i + 1}`} disabled={i === 0} onClick={() => urut(i, -1)}><ArrowUp className="w-4 h-4" /></button>
                 <button type="button" className={ikon} aria-label={`Turunkan elemen ${i + 1}`} disabled={i === v.keyElements.length - 1} onClick={() => urut(i, 1)}><ArrowDown className="w-4 h-4" /></button>
-                <button type="button" className={ikon} aria-label={`Hapus elemen ${i + 1}`} onClick={() => set({ keyElements: v.keyElements.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></button>
+                <button type="button" className={ikonHapus} aria-label={`Hapus elemen ${i + 1}`} onClick={() => set({ keyElements: v.keyElements.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></button>
               </div>
             );
           })}
@@ -232,7 +233,7 @@ const EditorVisual: React.FC<Props> = ({ slide, nomor, onPatch }) => {
             <div className="flex-1 min-w-0"><Isian label={`Elemen ${i + 1} visual slide ${nomor}`} nilai={e} onCommit={(x) => set({ keyElements: v.keyElements.map((y, j) => (j === i ? x : y)) })} /></div>
             <button type="button" className={ikon} aria-label={`Naikkan elemen ${i + 1}`} disabled={i === 0} onClick={() => urut(i, -1)}><ArrowUp className="w-4 h-4" /></button>
             <button type="button" className={ikon} aria-label={`Turunkan elemen ${i + 1}`} disabled={i === v.keyElements.length - 1} onClick={() => urut(i, 1)}><ArrowDown className="w-4 h-4" /></button>
-            <button type="button" className={ikon} aria-label={`Hapus elemen ${i + 1}`} onClick={() => set({ keyElements: v.keyElements.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></button>
+            <button type="button" className={ikonHapus} aria-label={`Hapus elemen ${i + 1}`} onClick={() => set({ keyElements: v.keyElements.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></button>
           </div>
         ))}
         <button type="button" className="rt-btn rt-btn-sm" onClick={() => set({ keyElements: [...v.keyElements, 'Elemen baru'] })}>Tambah elemen</button>

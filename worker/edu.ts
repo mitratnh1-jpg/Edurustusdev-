@@ -11,11 +11,11 @@ const KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
 const ID_RE = /^[A-Za-z0-9._:-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FILE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3' };
-const MAX_DOC = 1_500_000, MAX_FILE = 10 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX_PX = 2048, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
+const MAX_DOC = 1_500_000, MAX_FILE = 5 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX_PX = 2048, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
 export const QUIZ_VERSION = '2.1.0';
 
 export type EduUser = { uid: string; email: string };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null; suspended?: boolean; delete_at?: string; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
 const NONE: Ent = { status: 'none', plan: null, features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 
 const enc = new TextEncoder();
@@ -98,14 +98,17 @@ const canApp = (e: Ent, app: string) => e.status === 'active' && e.features.incl
 const anyStudio = (e: Ent) => e.status === 'active' && STUDIOS.some(a => e.features.includes(a));
 const canCollect = (e: Ent) => canApp(e, 'quiz-studio') || canApp(e, 'worksheet-studio');
 
+const TOTAL = 'all';
+const BUY = ' Beli paket berbayar di halaman Akun untuk menambah jatah.';
 async function usage(env: Env, uid: string) {
-  const [d, f, s] = await env.DB.batch([
+  const [d, f, s, t] = await env.DB.batch([
     env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_docs WHERE uid = ?').bind(uid),
     env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_files WHERE uid = ?').bind(uid),
     env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()),
+    env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, TOTAL),
   ]);
-  const dr = (d.results?.[0] || {}) as Row, fr = (f.results?.[0] || {}) as Row, sr = (s.results?.[0] || {}) as Row;
-  return { docs: Number(dr.n) || 0, doc_bytes: Number(dr.b) || 0, files: Number(fr.n) || 0, file_bytes: Number(fr.b) || 0, submissions_month: Number(sr.submissions) || 0, month: month() };
+  const dr = (d.results?.[0] || {}) as Row, fr = (f.results?.[0] || {}) as Row, sr = (s.results?.[0] || {}) as Row, tr = (t.results?.[0] || {}) as Row;
+  return { docs: Number(dr.n) || 0, doc_bytes: Number(dr.b) || 0, files: Number(fr.n) || 0, file_bytes: Number(fr.b) || 0, submissions_month: Number(sr.submissions) || 0, submissions_total: Number(tr.submissions) || 0, month: month() };
 }
 
 const bad = (detail: string, s = 400) => json({ error: 'invalid', detail }, s);
@@ -222,8 +225,8 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       const base = Number(req.headers.get('X-Base-Version') || 0), force = req.headers.get('X-Force') === '1';
       const cur = await env.DB.prepare('SELECT version, bytes FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).first<Row>();
       const u = await usage(env, uid);
-      if (!cur && u.docs >= e.docs_limit) return bad(`Batas ${e.docs_limit} cadangan untuk paket Anda tercapai. Hapus cadangan lama di halaman Akun.`, 409);
-      if (u.doc_bytes + u.file_bytes - (Number(cur?.bytes) || 0) + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas atau cadangan lama.', 409);
+      if (!cur && u.docs >= e.docs_limit) return bad(`Batas ${e.docs_limit} cadangan untuk paket Anda tercapai. Hapus cadangan lama di halaman Akun.${e.trial ? BUY : ''}`, 409);
+      if (u.doc_bytes + u.file_bytes - (Number(cur?.bytes) || 0) + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas atau cadangan lama.' + (e.trial ? BUY : ''), 409);
       if (cur && !force && base !== Number(cur.version)) return json({ error: 'conflict', detail: 'Cadangan di cloud lebih baru dari yang Anda buka (disimpan dari perangkat lain). Pulihkan dulu atau timpa dengan sengaja.', version: cur.version }, 409);
       const v = (Number(cur?.version) || 0) + 1, at = nowIso();
       await env.DB.prepare('INSERT INTO edu_docs (uid, app, slot, title, body, bytes, version, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(uid, app, slot) DO UPDATE SET title = excluded.title, body = excluded.body, bytes = excluded.bytes, version = excluded.version, updated_at = excluded.updated_at')
@@ -243,7 +246,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (!anyStudio(e)) return need(e);
       const type = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase(), ext = FILE_TYPES[type];
       if (!ext) return bad('Jenis berkas tidak didukung. Pakai PNG, JPG, WEBP, GIF, PDF, atau MP3.', 415);
-      const img = type.startsWith('image/'), lim = img ? MAX_IMG : MAX_FILE, limTxt = img ? 'gambar maks. 750 KB setelah dikompres' : 'maks. 10 MB';
+      const img = type.startsWith('image/'), lim = img ? MAX_IMG : MAX_FILE, limTxt = img ? 'gambar maks. 750 KB setelah dikompres' : 'maks. 5 MB';
       if (Number(req.headers.get('Content-Length') || 0) > lim) return bad(`Berkas terlalu besar (${limTxt}).`, 413);
       const body = await req.arrayBuffer();
       if (!body.byteLength || body.byteLength > lim) return bad(`Berkas kosong atau terlalu besar (${limTxt}).`, 413);
@@ -254,7 +257,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       const dup = await env.DB.prepare('SELECT key, bytes FROM edu_files WHERE key = ? AND uid = ?').bind(key, uid).first<Row>();
       if (dup) return json({ ok: true, key, url: '/media/edu/' + key, bytes: Number(dup.bytes), duplicate: true });
       const u = await usage(env, uid);
-      if (u.doc_bytes + u.file_bytes + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas lama.', 409);
+      if (u.doc_bytes + u.file_bytes + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas lama.' + (e.trial ? BUY : ''), 409);
       let name = ''; try { name = clip(decodeURIComponent(req.headers.get('X-Name') || ''), 120); } catch { name = ''; }
       await env.MEDIA.put('edu/' + key, body, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } });
       await env.DB.prepare('INSERT OR IGNORE INTO edu_files (key, uid, name, type, bytes, created_at) VALUES (?,?,?,?,?,?)').bind(key, uid, name || key, type, body.byteLength, nowIso()).run();
@@ -366,14 +369,14 @@ async function ownerOk(env: Env, uid: string, app: string, slack = 1): Promise<s
   const e = await entitlement(env, uid);
   if (!canApp(e, app)) return 'Pengumpulan hasil dinonaktifkan: paket PRO guru tidak aktif.';
   const r = await env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()).first<Row>();
-  if ((Number(r?.submissions) || 0) >= Math.ceil(e.submissions_month * slack)) return 'Kuota pengumpulan bulan ini sudah habis. Hubungi guru.';
+  if ((Number(r?.submissions) || 0) >= Math.ceil(e.submissions_month * slack)) return e.trial ? 'Jatah kiriman PRO Gratis guru bulan ini sudah habis. Hubungi guru.' : 'Kuota pengumpulan bulan ini sudah habis. Hubungi guru.';
   return null;
 }
 async function limited(env: Env, key: string, busy: boolean): Promise<boolean> {
   const rl = busy ? env.RATE_LIMITER_COLLECT || env.RATE_LIMITER_PUBLIC : env.RATE_LIMITER_PUBLIC;
   return !!rl && !(await rl.limit({ key })).success;
 }
-const bump = (env: Env, uid: string) => env.DB.prepare('INSERT INTO edu_usage (uid, month, submissions) VALUES (?,?,1) ON CONFLICT(uid, month) DO UPDATE SET submissions = submissions + 1').bind(uid, month());
+const bump = (env: Env, uid: string) => [month(), TOTAL].map(m => env.DB.prepare('INSERT INTO edu_usage (uid, month, submissions) VALUES (?,?,1) ON CONFLICT(uid, month) DO UPDATE SET submissions = submissions + 1').bind(uid, m));
 
 export async function collector(req: Request, env: Env, id: string): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
@@ -400,7 +403,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     await env.DB.batch([
       env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'worksheet',?,?,?,?,?,?,'',?,?,'submitted',?,?)")
         .bind(aid, id, s(d.worksheet.id || 'lembar', 80), Number(d.worksheet.version) || 1, s(d.worksheet.title, 120), norm(name) + '|' + norm(cls), name || 'Tanpa nama', cls, now, now, JSON.stringify(result), nowIso()),
-      bump(env, uid),
+      ...bump(env, uid),
     ]);
     return qok({});
   }
@@ -463,7 +466,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const saved: Row = {}; for (const q of keyList) if (answers[q.id] && (settings.include_answers || q.type === 'essay')) saved[q.id] = answers[q.id];
     const result = { score: g.score, correct: g.correct, wrong: g.wrong, unanswered: g.unanswered, manual_pending: g.manual, answered, status, started_at: fmt(started), finished_at: fmt(now), finished_ms: now, duration_seconds: dur, active_seconds: Math.max(0, dur - hidden), warnings: summary.warning_shown || 0, events: summary, answers: Object.keys(saved).length ? saved : undefined };
     const upd = await env.DB.prepare("UPDATE edu_attempts SET status = ?, result = ? WHERE id = ? AND status = 'issued'").bind(status, JSON.stringify(result), aid).run();
-    if (upd.meta.changes) await bump(env, uid).run();
+    if (upd.meta.changes) await env.DB.batch(bump(env, uid));
     const out: Row = { ...result }; delete out.answers; delete out.events; delete out.active_seconds; delete out.warnings;
     if (settings.show_explanation) out.review = g.review;
     return qok({ result: out });
@@ -558,6 +561,47 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     if (!sadiraConfig(env)) return json({ configured: false });
     const r = await sadiraCall(env, actor, sub, {}, 'server_edu_report');
     return r.ok ? json({ configured: true, ...r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
+  }
+  if (method === 'GET' && sub === 'trial') {
+    if (!sadiraConfig(env)) return json({ configured: false });
+    const [r, d] = await Promise.all([sadiraCall(env, actor, 'stats', {}, 'server_edu_trial'),
+      env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(submissions), 0) AS s FROM edu_usage WHERE month = ?").bind(TOTAL).first<Row>()]);
+    return r.ok ? json({ configured: true, ...r.data, submit_accounts: Number(d?.n) || 0, submit_total: Number(d?.s) || 0 }) : json({ error: 'upstream', detail: r.detail }, r.status);
+  }
+  if (method === 'POST' && sub === 'trial') {
+    const act = String(payload?.action || ''), g = (payload?.args && typeof payload.args === 'object' ? payload.args : {}) as Row, reason = clip(g.reason, 300).trim();
+    if (act === 'cfg_set') {
+      if (!/^trial_[a-z_]{2,40}$/.test(String(g.key || '')) || !intIn(g.value, 0, 100000)) return json({ error: 'invalid', detail: 'Pengaturan tidak valid.' }, 400);
+      if (reason.length < 5) return json({ error: 'invalid', detail: 'Isi alasan minimal 5 karakter.' }, 400);
+      const r = await sadiraCall(env, actor, 'cfg_set', { key: g.key, value: Number(g.value), reason }, 'server_edu_trial');
+      if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+      await env.DB.prepare("DELETE FROM edu_ent WHERE data LIKE '%\"trial\":true%' OR data LIKE '%\"status\":\"none\"%'").run();
+      return json(r.data);
+    }
+    if (act === 'pending') {
+      const r = await sadiraCall(env, actor, 'pending', {}, 'server_edu_trial');
+      return r.ok ? json(r.data) : json({ error: 'upstream', detail: r.detail }, r.status);
+    }
+    if (act === 'approve' || act === 'reject') {
+      const uid = uuidOf(g.user_id); if (!uid) return json({ error: 'invalid', detail: 'Akun tidak valid.' }, 400);
+      if (act === 'reject' && reason.length < 5) return json({ error: 'invalid', detail: 'Isi alasan penolakan minimal 5 karakter.' }, 400);
+      const r = await sadiraCall(env, actor, act, { user_id: uid, reason }, 'server_edu_trial');
+      if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+      await env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid).run();
+      return json(r.data);
+    }
+    if (act === 'usage' || act === 'restore') {
+      const uid = uuidOf(g.user_id); if (!uid) return json({ error: 'invalid', detail: 'Akun tidak valid.' }, 400);
+      if (act === 'usage') {
+        const [r, t] = await Promise.all([sadiraCall(env, actor, 'usage', { user_id: uid }, 'server_edu_trial'), env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, TOTAL).first<Row>()]);
+        return r.ok ? json({ ...r.data, submissions_total: Number(t?.submissions) || 0 }) : json({ error: 'upstream', detail: r.detail }, r.status);
+      }
+      if (!intIn(g.amount, 1, 1000)) return json({ error: 'invalid', detail: 'Jumlah pemulihan 1–1000.' }, 400);
+      if (reason.length < 5) return json({ error: 'invalid', detail: 'Isi alasan minimal 5 karakter.' }, 400);
+      const r = await sadiraCall(env, actor, 'restore', { user_id: uid, amount: Number(g.amount), reason }, 'server_edu_trial');
+      return r.ok ? json(r.data) : json({ error: 'upstream', detail: r.detail }, r.status);
+    }
+    return json({ error: 'invalid', detail: 'Aksi tidak dikenal.' }, 400);
   }
   if (method === 'GET' && (sub === 'costs' || sub === 'costs-fresh')) {
     try { return await costsReport(env, sub === 'costs-fresh'); } catch { return json({ ready: false }); }

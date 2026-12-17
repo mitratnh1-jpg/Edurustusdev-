@@ -61,7 +61,8 @@
   .rt-btn-primary:hover:not(:disabled) { background: var(--rt-blue-h); border-color: var(--rt-blue-h); }
   .rt-btn-dark { background: var(--rt-black); border-color: var(--rt-black); color: #fff; }
   .rt-btn-dark:hover:not(:disabled) { background: var(--rt-panel); }
-  .rt-btn-danger:hover:not(:disabled) { background: #fdecea; border-color: #e7a9a3; color: #9b1c12; }
+  .rt-btn-danger { border-color: #e7a9a3; color: #9b1c12; }
+  .rt-btn-danger:hover:not(:disabled) { background: #fdecea; border-color: #9b1c12; color: #9b1c12; }
   .rt-btn-sm { padding: 8px 11px; font-size: 12px; }
 
   /* Banner langkah: kartu gelap berlatar titik, gaya hero RUtusdev */

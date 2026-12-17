@@ -372,7 +372,7 @@ export const SectionKelasAlur: React.FC<SectionKelasAlurProps> = ({
               type="button"
               onClick={resetAlurList}
               title="Kembalikan ke 10 alur standar Kurikulum Merdeka"
-              className="px-2.5 py-1 text-xs font-bold border border-stone-900 rounded bg-[#FAF7F2] hover:bg-white text-stone-800 flex items-center gap-1.5 transition-colors neo-shadow-sm"
+              className="px-2.5 py-1 text-xs font-bold border border-[#9b1c12] rounded bg-white hover:bg-[#fdecea] text-[#9b1c12] flex items-center gap-1.5 transition-colors neo-shadow-sm"
             >
               <RotateCcw className="w-3 h-3 text-stone-700" />
               <span>Reset Default</span>

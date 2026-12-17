@@ -67,7 +67,7 @@ const AtpSummary: React.FC<{ unit: WorkflowUnit; onReset: () => void }> = ({ uni
         ) : (
           <p className="italic text-neutral-500">Belum ada butir ATP untuk unit ini.</p>
         )}
-        <button type="button" onClick={onReset} className="rt-btn rt-btn-sm">
+        <button type="button" onClick={onReset} className="rt-btn rt-btn-sm rt-btn-danger">
           <RotateCcw className="w-3.5 h-3.5" />
           Isi ulang form AI dari ATP
         </button>

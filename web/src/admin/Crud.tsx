@@ -29,7 +29,7 @@ export default function Crud({ ent, meta, me, prefill, clearPrefill, onSwitch }:
     {!d ? (list.err ? null : <SkelTable cols={ent.cols.length} rows={8} />) : !d.rows.length ? <p className="empty">Belum ada data.</p> :
       <div className="tbl"><table><thead><tr>{ent.cols.map(c => <th key={c}>{c.replace(/_/g, ' ')}</th>)}<th /></tr></thead><tbody>
         {d.rows.map(r => <tr key={r.id}>{ent.cols.map(c => <td key={c}>{c === 'status' ? <span className={'st st-' + r[c]}>{r[c]}</span> : /_at$/.test(c) ? fmt(r[c]) : String(r[c] ?? '—')}</td>)}
-          <td className="act"><button className="btn" onClick={() => { setId(r.id); setMode('edit'); }}>Ubah</button></td></tr>)}</tbody></table></div>}
+          <td className="act"><button className="btn danger" onClick={() => { setId(r.id); setMode('edit'); }}>Ubah</button></td></tr>)}</tbody></table></div>}
     {d && pages > 1 && <div className="pager"><button className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>← Sebelumnya</button><span className="dim">Halaman {page}/{pages} · {d.total} data</span><button className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>Berikutnya →</button></div>}
   </>);
 }

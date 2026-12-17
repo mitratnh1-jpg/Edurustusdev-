@@ -171,7 +171,7 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
             <button
               type="button"
               onClick={() => onReset()}
-              className="px-4 py-2.5 rounded-2xl bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-700 cursor-pointer"
+              className="px-4 py-2.5 rounded-2xl bg-[#fee2e2] hover:bg-[#fca5a5] border border-[#e5e0da] shadow-sm text-xs font-bold text-rose-950 cursor-pointer"
             >
               Reset Form
             </button>

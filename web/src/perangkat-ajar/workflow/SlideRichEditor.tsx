@@ -9,6 +9,7 @@ import { KARTU_BIRU } from './slideKartu';
 interface Props { slide: Slide; nomor: number; onPatch: (patch: Partial<Slide>) => void }
 
 const tomb = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const tombHapus = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-[#9b1c12] bg-white text-[#9b1c12] hover:bg-[#fdecea] disabled:opacity-40';
 const tombAktif = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-[#FEF08A]';
 const inp = 'rt-input';
 const tahan = (e: React.SyntheticEvent) => e.preventDefault();
@@ -214,7 +215,7 @@ const Aktif: React.FC<Props> = ({ slide, nomor, onPatch }) => {
               <span className="text-xs font-bold flex-1 min-w-0 truncate">{i + 1}. {m.jenis === 'video' ? 'Video' : 'Foto'} · <span className="font-mono font-normal">{m.url}</span></span>
               <button type="button" className={tomb} aria-label={`Naikkan media ${i + 1}`} disabled={i === 0} onClick={() => pindah(i, -1)}><ArrowUp className="w-4 h-4" /></button>
               <button type="button" className={tomb} aria-label={`Turunkan media ${i + 1}`} disabled={i === media.length - 1} onClick={() => pindah(i, 1)}><ArrowDown className="w-4 h-4" /></button>
-              <button type="button" className={tomb} aria-label={`Hapus media ${i + 1}`} onClick={() => simpanMedia(media.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4" /></button>
+              <button type="button" className={tombHapus} aria-label={`Hapus media ${i + 1}`} onClick={() => simpanMedia(media.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4" /></button>
             </div>
             <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label={`Rata media ${i + 1}`}>
               <span className="text-[11px] font-semibold mr-1">Rata</span>

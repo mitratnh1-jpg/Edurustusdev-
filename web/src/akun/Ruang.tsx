@@ -12,7 +12,7 @@ export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => vo
       {msg && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <button type="button" className="underline font-semibold" onClick={toCart}>Buka keranjang</button></p>}
       <section aria-labelledby="ruang-judul">
         <h2 id="ruang-judul" className="text-lg font-semibold">Ruang kerja</h2>
-        <p className="text-sm text-neutral-700 mb-3">Aplikasi berbayar terbuka di sini tanpa keluar dari akun. Data cloud mengikuti akun Anda.</p>
+        <p className="text-sm text-neutral-700 mb-3">{e.trial ? 'PRO Gratis membuka kelima studio dan Hadir di sini dengan kuota terbatas. Data cloud mengikuti akun Anda.' : 'Aplikasi berbayar terbuka di sini tanpa keluar dari akun. Data cloud mengikuti akun Anda.'}</p>
         <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {APPS.map(a => {
             const ok = canOpen(e, a), st = appStatus(e, a);
@@ -21,7 +21,7 @@ export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => vo
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{a.name}</h3>
                   <span className={`text-xs border rounded px-2 py-0.5 shrink-0 ${ok ? (st.provisional ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200') : 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
-                    {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
+                    {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : e.trial ? 'PRO Gratis' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-neutral-700">{a.desc}</p>
@@ -50,7 +50,7 @@ export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => vo
 
 type CloudWin = Window & { EDU_CLOUD?: { open: () => void } };
 
-export function Frame({ app, back }: { app: AppDef; back: () => void }) {
+export function Frame({ app, back, trial }: { app: AppDef; back: () => void; trial?: boolean }) {
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState(false);
   const ref = useRef<HTMLIFrameElement>(null);
@@ -68,10 +68,10 @@ export function Frame({ app, back }: { app: AppDef; back: () => void }) {
             <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
             <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
           </a>
-          <span className="eh-app"><h1>{app.name}</h1><small>Ruang kerja PRO</small></span>
+          <span className="eh-app"><h1>{app.name}</h1><small>{trial ? 'Ruang kerja PRO Gratis' : 'Ruang kerja PRO'}</small></span>
           <span className="eh-sp" aria-hidden="true" />
           <div className="eh-acts">
-            <span className="eh-pill">PRO</span>
+            <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>
             {cloud && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
             <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke ruang kerja">←<span className="eh-txt"> Ruang kerja</span></button>
           </div>

@@ -10,6 +10,7 @@ interface Props { isi: string; nomor: number; onUbah: (isi: string) => void }
 
 const inp = 'rt-input';
 const ikonBtn = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const ikonBtnHapus = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-[#9b1c12] bg-white text-[#9b1c12] hover:bg-[#fdecea] disabled:opacity-40';
 const NAMA_GERAK: Record<string, string> = { melayang: 'Melayang', berdenyut: 'Berdenyut', goyang: 'Goyang', putar: 'Berputar', lompat: 'Melompat', gelombang: 'Gelombang', tanpa: 'Diam' };
 
 const Isian: React.FC<{ nilai: string; onCommit: (v: string) => void; label: string; placeholder?: string }> = ({ nilai, onCommit, label, placeholder }) => {
@@ -54,7 +55,7 @@ const KartuIlustrasi: React.FC<{ data: DataIlustrasi; ke: number; nomor: number;
                 <div className="flex-1 min-w-[7rem]"><Isian label={`Teks ikon ${i + 1} ${judul.toLowerCase()} slide ${nomor}`} nilai={t.label} placeholder="Teks di bawah ikon" onCommit={(x) => setItem(i, t.ikon ? { nama: t.ikon, label: x } : { nama: x, label: '' })} /></div>
                 <button type="button" className={ikonBtn} aria-label={`Geser ikon ${i + 1} ke kiri`} disabled={i === 0} onClick={() => urut(i, -1)}><ArrowLeft className="w-4 h-4" /></button>
                 <button type="button" className={ikonBtn} aria-label={`Geser ikon ${i + 1} ke kanan`} disabled={i === data.item.length - 1} onClick={() => urut(i, 1)}><ArrowRight className="w-4 h-4" /></button>
-                <button type="button" className={ikonBtn} aria-label={`Hapus ikon ${i + 1}`} disabled={data.item.length <= 1} onClick={() => set({ item: data.item.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></button>
+                <button type="button" className={ikonBtnHapus} aria-label={`Hapus ikon ${i + 1}`} disabled={data.item.length <= 1} onClick={() => set({ item: data.item.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></button>
               </div>
             );
           })}
@@ -78,7 +79,7 @@ const KartuIlustrasi: React.FC<{ data: DataIlustrasi; ke: number; nomor: number;
           </div>
           <label className="block space-y-1"><span className="text-xs font-semibold">Keterangan di bawah gambar</span><Isian label={`Keterangan ${judul.toLowerCase()} slide ${nomor}`} nilai={data.teks} onCommit={(x) => set({ teks: x })} /></label>
           <label className="block space-y-1"><span className="text-xs font-semibold">Teks alternatif (untuk pembaca layar, opsional)</span><Isian label={`Teks alternatif ${judul.toLowerCase()} slide ${nomor}`} nilai={data.alt} onCommit={(x) => set({ alt: x })} /></label>
-          <button type="button" className="rt-btn rt-btn-sm" onClick={onHapus}><Trash2 className="w-4 h-4" aria-hidden />Hapus ilustrasi</button>
+          <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={onHapus}><Trash2 className="w-4 h-4" aria-hidden />Hapus ilustrasi</button>
         </div>
       )}
       {pemilih !== null && (

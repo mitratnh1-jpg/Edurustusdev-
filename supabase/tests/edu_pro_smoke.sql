@@ -4,6 +4,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e2', 'guruB@x.id'),
   ('00000000-0000-0000-0000-0000000000e3', 'guruC@x.id'),
   ('00000000-0000-0000-0000-0000000000e4', 'guruD@x.id');
+update edu.meta set v = 0 where k = 'trial_on';
+update edu.plans set active = true where code in ('studio', 'complete', 'school10', 'school30');
 create temp table hasil (uji text, ok boolean);
 grant all on hasil to authenticated, service_role;
 
@@ -132,7 +134,7 @@ insert into hasil select 'SADIRA kode 1-499', pg_get_functiondef('public.teacher
 update edu.subscriptions set starts_at = now() - interval '400 days', ends_at = now() - interval '130 days' where grant_key = 'grant-key-000000001';
 set role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
-insert into hasil select 'katalog paket publik', jsonb_array_length(public.server_edu('admin@rutusdev.com', 'plans', '{}') -> 'plans') = 10 and (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'sadira_price')::int = 20000;
+insert into hasil select 'katalog paket publik', jsonb_array_length(public.server_edu('admin@rutusdev.com', 'plans', '{}') -> 'plans') = 12 and (public.server_edu('admin@rutusdev.com', 'plans', '{}') ->> 'sadira_price')::int = 20000;
 insert into hasil select 'ended_users C', public.server_edu('admin@rutusdev.com', 'ended_users', '{}') ? '00000000-0000-0000-0000-0000000000e3';
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', false);
