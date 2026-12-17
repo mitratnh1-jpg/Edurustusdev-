@@ -73,49 +73,18 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
               )}
             </div>
   
-            {/* Edit Manual Sesi Absen Button (Access for already inputted attendance) */}
             <button
               onClick={onEditSession}
               className="px-3.5 py-2 rounded-2xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm text-xs font-bold text-sky-950 flex items-center gap-1.5 transition-all cursor-pointer"
               title="Edit Manual Tanggal, Materi, dan Catatan Pertemuan yang Sudah Diinput"
             >
               <Edit2 className="w-3.5 h-3.5 text-sky-900" />
-              <span>Edit Manual Sesi & Materi</span>
+              <span>Ubah pertemuan</span>
             </button>
           </div>
   
-          <span className="text-[11px] font-medium text-slate-500">
-            Pilih atau edit sesi untuk memperbarui materi dan catatan agenda.
-          </span>
         </div>
   
-        {/* Horizontal Meeting Pills Timeline */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
-          <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0 font-mono mr-1">
-            Sesi:
-          </span>
-          {classSessions.map((s) => {
-            const isActive = s.id === activeSession.id;
-            return (
-              <button
-                key={s.id}
-                onClick={() => onSelectSession(s)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border border-[#e5e0da] ${
-                  isActive
-                    ? 'bg-[#0369a1] text-white shadow-sm'
-                    : 'bg-white hover:bg-[#f4f1ee] text-slate-700 shadow-sm'
-                }`}
-              >
-                Ke-{s.pertemuanKe}{' '}
-                <span className="text-[10px] font-mono font-medium opacity-80">
-                  ({s.tanggal.slice(5)})
-                </span>
-              </button>
-            );
-          })}
-        </div>
-  
-        {/* Pratinjau Pertemuan & Materi Banner */}
         <div className="bg-[#f0fdf4] border border-emerald-900/30 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-bold text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-emerald-900/20 shadow-xs">
@@ -132,7 +101,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
           </div>
           <div className="flex items-center gap-2 text-emerald-900 font-bold text-[11px]">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Tersinkronisasi otomatis ke Agenda Mengajar</span>
+            <span>Tercatat di jurnal mengajar</span>
           </div>
         </div>
       </div>

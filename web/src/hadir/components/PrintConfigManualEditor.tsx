@@ -46,17 +46,14 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
   onUpdatePrintConfig,
   onShowToast,
 }) => {
-  // Local edit form state initialized from printConfig
   const [formData, setFormData] = useState<PrintConfig>({ ...printConfig });
   const [activeSubTab, setActiveSubTab] = useState<'kop' | 'logo' | 'pejabat' | 'integrasi'>('kop');
   const [isSaved, setIsSaved] = useState(false);
 
-  // Selected document to preview/print from the integrated hub
   const [selectedDocType, setSelectedDocType] = useState<PrintableDocumentType>('attendance');
   const [selectedClassId, setSelectedClassId] = useState<string>(activeClass.id);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
 
-  // Parse logo in real-time
   const parsedLogo = parseLogoEmbed(formData.logoEmbedCode);
 
   const handleInputChange = (field: keyof PrintConfig, value: PrintConfig[keyof PrintConfig]) => {
@@ -68,20 +65,20 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
 
   const handleSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    // Logo disimpan sebagai URL murni (HTML/SVG lama dibuang).
     const cleaned = normalizePrintConfig(formData);
     setFormData(cleaned);
     savePrintConfig(cleaned);
     onUpdatePrintConfig(cleaned);
     setIsSaved(true);
     onShowToast(
-      'Kop & Dokumen Siap Cetak Diperbarui',
-      'Identitas kop surat resmi, URL logo, dan nama kepala sekolah berhasil disimpan dan disinkronkan ke seluruh dokumen cetak.'
+      'Kop dokumen disimpan',
+      'Kop, logo, dan kepala sekolah dipakai di semua dokumen cetak.'
     );
     setTimeout(() => setIsSaved(false), 3000);
   };
 
   const handleResetToDefault = () => {
+    if (!window.confirm('Kembalikan kop, logo, dan kepala sekolah ke bawaan? Isian Anda akan hilang.')) return;
     const resetCfg = {
       ...DEFAULT_PRINT_CONFIG,
       schoolName: schoolName || DEFAULT_PRINT_CONFIG.schoolName,
@@ -107,16 +104,14 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
       onShowToast('Preset Logo Dimuat', 'Lambang Garuda Pancasila berhasil disematkan.');
     } else {
       handleInputChange('logoEmbedCode', '');
-      onShowToast('Logo Dikosongkan', 'URL logo sekolah dibersihkan.');
+      onShowToast('Logo dilepas', 'Kop dokumen tanpa logo sekolah.');
     }
   };
 
-  // Determine current class object for integrated printing
   const currentPrintClass = classes.find((c) => c.id === selectedClassId) || activeClass;
 
   return (
     <div className="bg-white border border-[#e5e0da] rounded-2xl p-6 shadow-sm">
-      {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 mb-6 gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-[#fef9c3] border border-[#e5e0da] shadow-sm flex items-center justify-center text-xl shrink-0">
@@ -125,14 +120,11 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Edit Manual Dokumen Siap Cetak & Kop Surat
+                Kop dan dokumen cetak
               </h3>
-              <span className="bg-[#dcfce7] text-slate-900 border border-[#e5e0da] text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
-                Universal Sync
-              </span>
             </div>
             <p className="text-xs text-slate-500 font-medium">
-              Kustomisasi kop surat dinas, URL logo sekolah, pejabat kepala sekolah, dan integrasi cetak semua dokumen
+              Atur kop sekali, dipakai di semua dokumen cetak.
             </p>
           </div>
         </div>
@@ -145,7 +137,6 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
         )}
       </div>
 
-      {/* Sub-Tabs / Mode Navigation */}
       <div className="flex flex-wrap items-center gap-2 mb-6 p-1.5 bg-[#f4f1ee] rounded-2xl border border-[#e5e0da] shadow-sm">
         <button
           type="button"
@@ -157,7 +148,7 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
           }`}
         >
           <Building className="w-3.5 h-3.5" />
-          <span>1. Identitas Kop Surat</span>
+          <span>Kop</span>
         </button>
 
         <button
@@ -170,7 +161,7 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
           }`}
         >
           <ImageIcon className="w-3.5 h-3.5" />
-          <span>2. URL Logo Sekolah</span>
+          <span>Logo</span>
           {parsedLogo.type !== 'none' && (
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
           )}
@@ -186,7 +177,7 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
           }`}
         >
           <GraduationCap className="w-3.5 h-3.5" />
-          <span>3. Kepala Sekolah & Titimangsa</span>
+          <span>Kepala sekolah</span>
         </button>
 
         <button
@@ -199,7 +190,7 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
           }`}
         >
           <Printer className="w-3.5 h-3.5 text-amber-800" />
-          <span>4. Pusat Cetak Universal</span>
+          <span>Cetak</span>
         </button>
       </div>
 
@@ -225,7 +216,6 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
           selectedDocType={selectedDocType}
           onSelectDocType={setSelectedDocType}
           onOpenPreview={() => {
-            // Simpan dulu agar dokumen memakai konfigurasi terbaru
             handleSave();
             setShowPreviewModal(true);
           }}
@@ -234,31 +224,29 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
 
       <LetterheadPreview formData={formData} parsedLogo={parsedLogo} teacher={teacher} />
 
-      {/* Main Save & Reset Actions Strip */}
       <div className="pt-6 mt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={handleResetToDefault}
-          className="px-4 py-2.5 rounded-2xl bg-[#fee2e2] hover:bg-[#fca5a5] border border-[#e5e0da] shadow-sm text-xs font-bold text-rose-950 cursor-pointer flex items-center gap-1.5"
+          className="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white cursor-pointer flex items-center gap-1.5"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
-          <span>Reset ke Standar Dinas</span>
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Kembalikan bawaan</span>
         </button>
 
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => handleSave()}
-            className="px-6 py-2.5 rounded-2xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-950 flex items-center gap-2 cursor-pointer transition-all"
+            className="px-6 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] text-xs font-bold text-white flex items-center gap-2 cursor-pointer transition-all"
           >
-            <Save className="w-4 h-4 text-slate-900" />
-            <span>Simpan Pengaturan Kop & Dokumen</span>
+            <Save className="w-4 h-4" aria-hidden="true" />
+            <span>Simpan</span>
           </button>
         </div>
       </div>
 
 
-      {/* Dokumen cetak terintegrasi: data kelas dimuat lazy, hanya saat pratinjau dibuka */}
       {showPreviewModal && (
         <PrintPreviewHost
           type={selectedDocType}

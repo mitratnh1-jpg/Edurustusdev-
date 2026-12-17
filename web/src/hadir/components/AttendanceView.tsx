@@ -66,7 +66,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('no');
-  const [copyFeedback, setCopyFeedback] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditSessionModalOpen, setIsEditSessionModalOpen] = useState(false);
@@ -132,9 +131,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       recordsMap,
       metrics,
     });
-    navigator.clipboard.writeText(text);
-    setCopyFeedback(true);
-    setTimeout(() => setCopyFeedback(false), 2500);
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleExportCSV = () =>
@@ -238,7 +235,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         activeSession={activeSession}
         classStudents={classStudents}
         metrics={metrics}
-        copyFeedback={copyFeedback}
+        copyFeedback={false}
         onEditSession={() => setIsEditSessionModalOpen(true)}
         onCopyReport={handleCopyReport}
         onSetAllHadir={handleTriggerConfetti}

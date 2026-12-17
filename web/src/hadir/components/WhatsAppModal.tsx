@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import {
   MessageCircle,
-  Copy,
   ExternalLink,
-  Check,
   Send,
   User,
   X,
@@ -36,7 +34,6 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'group' | 'japri'>(targetStudent ? 'japri' : 'group');
   const [selectedStudentId, setSelectedStudentId] = useState<string>(targetStudent?.id || students[0]?.id || '');
-  const [copied, setCopied] = useState(false);
 
   if (!isOpen || !activeClass || !activeSession) return null;
 
@@ -141,12 +138,6 @@ ${schoolName}`;
 
   const currentMessage = activeTab === 'group' ? generateGroupMessage() : generateJapriMessage();
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(currentMessage);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const handleSendWA = () => {
     const phone = activeTab === 'japri' && currentStudent?.kontakOrtu ? currentStudent.kontakOrtu : '';
     const cleanPhone = phone.replace(/[^0-9]/g, '');
@@ -214,13 +205,6 @@ ${schoolName}`;
             </button>
           </div>
 
-          <button
-            onClick={handleCopy}
-            className="px-3.5 py-1.5 mb-1.5 rounded-xl bg-white hover:bg-[#f4f1ee] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-900 flex items-center gap-1.5 transition-all cursor-pointer"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Tersalin!' : 'Salin Teks'}</span>
-          </button>
         </div>
 
         {/* Content body */}
@@ -262,22 +246,16 @@ ${schoolName}`;
         {/* Footer Actions */}
         <div className="p-4 bg-[#f4f1ee] border-t border-[#e5e0da] flex items-center justify-between gap-3">
           <p className="text-[11px] text-slate-600 font-medium">
-            Terkoneksi langsung ke API Deep Link WhatsApp Web & Mobile
+            WhatsApp terbuka dengan pesan siap kirim.
           </p>
           <div className="flex items-center gap-2">
             <button
-              onClick={handleCopy}
-              className="px-3.5 py-2 rounded-2xl bg-white hover:bg-slate-50 border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-900 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Salin</span>
-            </button>
-            <button
               onClick={handleSendWA}
-              className="px-4 py-2 rounded-2xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-900 flex items-center gap-1.5 cursor-pointer"
+              type="button"
+              className="px-4 py-2.5 rounded-2xl bg-[#16a34a] hover:bg-[#15803d] text-sm font-bold text-white flex items-center gap-1.5 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Buka di WhatsApp</span>
+              <span>Kirim WA</span>
             </button>
           </div>
         </div>

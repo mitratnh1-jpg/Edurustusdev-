@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Flame, Image as ImageIcon } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Image as ImageIcon, Upload } from 'lucide-react';
 import { PrintConfig } from '../../types';
-import { APP_LOGO_URL, parseLogoEmbed, toLogoUrl } from '../../utils/printConfig';
+import { APP_LOGO_URL, parseLogoEmbed } from '../../utils/printConfig';
+import { modePro, unggahLogo } from '../../utils/logoUpload';
 
 type FieldChange = (field: keyof PrintConfig, value: PrintConfig[keyof PrintConfig]) => void;
 
@@ -14,199 +15,79 @@ interface LogoEmbedTabProps {
   onPreset: (type: LogoPreset) => void;
 }
 
-/** Pratinjau logo: hanya <img>; URL kosong/gagal dimuat menampilkan placeholder. */
 const LogoPreviewBox: React.FC<{ url: string }> = ({ url }) => {
   const [failed, setFailed] = useState(false);
   if (!url || failed) {
     return (
       <div className="text-center p-2 text-slate-400">
-        <ImageIcon className="w-8 h-8 mx-auto mb-1 stroke-1" />
-        <span className="text-[10px]">{url ? 'Gambar Gagal Dimuat' : 'Logo Kosong'}</span>
+        <ImageIcon className="w-8 h-8 mx-auto mb-1 stroke-1" aria-hidden="true" />
+        <span className="text-[10px]">{url ? 'Gambar gagal dimuat' : 'Belum ada logo'}</span>
       </div>
     );
   }
-  return (
-    <img
-      src={url}
-      alt="Pratinjau Logo"
-      className="max-w-full max-h-full object-contain"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  );
+  return <img src={url} alt="Pratinjau logo sekolah" className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 };
 
-export const LogoEmbedTab: React.FC<LogoEmbedTabProps> = ({
-  formData,
-  parsedLogo,
-  onChange: handleInputChange,
-  onPreset: handlePresetLogo,
-}) => {
-  const hasInput = formData.logoEmbedCode.trim() !== '';
+const PRESETS: [LogoPreset, string][] = [['tutwuri', 'Tut Wuri Handayani'], ['garuda', 'Garuda Pancasila'], ['smkbisa', 'SMK BISA'], ['applogo', 'Logo Hadir']];
+
+export const LogoEmbedTab: React.FC<LogoEmbedTabProps> = ({ formData, parsedLogo, onChange, onPreset }) => {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const url = parsedLogo.type === 'img' ? parsedLogo.content : '';
+  const lama = /^https?:\/\//i.test(url) && !url.startsWith(location.origin + '/media/edu/') && !url.includes('wikimedia') && !url.includes('wikipedia');
+  const pilih = async (f?: File) => {
+    if (!f) return;
+    setBusy(true); setMsg('');
+    try { onChange('logoEmbedCode', await unggahLogo(f)); setMsg('Logo siap. Tekan Simpan untuk memakainya di semua dokumen.'); }
+    catch (e) { setMsg(e instanceof Error ? e.message : 'Unggah logo gagal.'); }
+    finally { setBusy(false); if (ref.current) ref.current.value = ''; }
+  };
   return (
-  <>
-      <div className="space-y-5 animate-in fade-in duration-150">
-        <div className="p-4 rounded-2xl bg-[#eff6ff] border border-[#e5e0da] shadow-sm">
-          <div className="flex items-start gap-3">
-            <Flame className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-blue-950 font-medium">
-              <span className="font-bold">Logo Sekolah = URL Gambar:</span> tempel tautan gambar langsung
-              seperti <code className="bg-white px-1.5 py-0.5 rounded border border-[#e5e0da] font-mono text-[11px]">https://contoh.sch.id/logo.png</code>.
-              Kode HTML atau SVG tidak diterima demi keamanan. Jika Anda menempel{' '}
-              <code className="bg-white px-1.5 py-0.5 rounded border border-[#e5e0da] font-mono text-[11px]">&lt;img src=&quot;https://...&quot;&gt;</code>{' '}
-              lama, hanya alamat URL-nya yang diambil. Logo langsung tampil di kotak pratinjau.
-            </div>
+    <div className="grid grid-cols-1 sm:grid-cols-[8rem_minmax(0,1fr)] gap-4 items-start">
+      <div className="w-32 h-32 rounded-2xl bg-white border border-[#e5e0da] flex items-center justify-center p-2 overflow-hidden mx-auto sm:mx-0">
+        <LogoPreviewBox key={url} url={url} />
+      </div>
+      <div className="space-y-3 min-w-0">
+        <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => pilih(e.target.files?.[0])} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => ref.current?.click()} className="px-3.5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60">
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />{busy ? 'Mengunggah…' : url ? 'Ganti logo' : 'Unggah logo'}
+          </button>
+          {url && (
+            <button type="button" onClick={() => { if (window.confirm('Lepas logo sekolah dari kop dokumen?')) onPreset('empty'); }} className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Lepas logo
+            </button>
+          )}
+        </div>
+        <p className="text-[11px] text-slate-600">JPG, PNG, atau WebP. Gambar dikompres otomatis{modePro() ? ' dan disimpan di cloud akun Anda' : ' dan disimpan di peramban ini'}.</p>
+        {msg && <p role="status" className="text-[11px] font-bold text-slate-800">{msg}</p>}
+        {lama && <p className="text-[11px] text-amber-900">Logo ini masih dari tautan lama. Unggah gambar agar logo tidak hilang bila tautannya berubah.</p>}
+        <div>
+          <span className="text-[11px] font-bold text-slate-700 block mb-1.5">Atau pakai lambang bawaan</span>
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.map(([k, t]) => (
+              <button key={k} type="button" onClick={() => onPreset(k)} className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-[#e5e0da] text-[11px] font-bold text-slate-900 flex items-center gap-1.5">
+                {k === 'applogo' && <img src={APP_LOGO_URL} alt="" className="w-4 h-4 object-contain" />}{t}
+              </button>
+            ))}
           </div>
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Input URL Logo (7 cols) */}
-          <div className="lg:col-span-7 space-y-3">
-            <div>
-              <label
-                htmlFor="logoUrlInput"
-                className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center justify-between"
-              >
-                <span>URL Logo Sekolah</span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Hanya URL https, tanpa HTML/SVG
-                </span>
-              </label>
-              <input
-                id="logoUrlInput"
-                type="text"
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                value={formData.logoEmbedCode}
-                onChange={(e) => handleInputChange('logoEmbedCode', e.target.value)}
-                onBlur={() => {
-                  // Rapikan input (mis. HTML lama berisi <img src>) menjadi URL murni.
-                  const normalized = toLogoUrl(formData.logoEmbedCode);
-                  if (normalized && normalized !== formData.logoEmbedCode) {
-                    handleInputChange('logoEmbedCode', normalized);
-                  }
-                }}
-                placeholder="https://contoh.sch.id/logo.png"
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-mono text-slate-900 focus:bg-white focus:outline-none "
-              />
-              {hasInput && parsedLogo.type === 'none' && (
-                <p className="mt-1.5 flex items-start gap-1 text-[11px] font-bold text-rose-700">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>Format tidak didukung. Tempel URL gambar yang diawali https:// (kode HTML/SVG ditolak).</span>
-                </p>
-              )}
-            </div>
-
-            {/* Quick Presets */}
-            <div>
-              <span className="text-[11px] font-bold text-slate-700 block mb-1.5">
-                Preset Lambang Pendidikan Siap Pakai (1 Klik):
-              </span>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => handlePresetLogo('applogo')}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#dcfce7] hover:bg-[#bbf7d0] border border-[#e5e0da] text-[11px] font-bold text-slate-900 shadow-sm cursor-pointer flex items-center gap-1.5"
-                >
-                  <img src={APP_LOGO_URL} alt="Logo" className="w-4 h-4 object-contain" />
-                  <span>Logo Resmi Hadir</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePresetLogo('tutwuri')}
-                  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-[#e5e0da] text-[11px] font-bold text-slate-900 shadow-sm cursor-pointer flex items-center gap-1.5"
-                >
-                  <Flame className="w-3.5 h-3.5 text-orange-600" />
-                  <span>Tut Wuri Handayani</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePresetLogo('smkbisa')}
-                  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-[#e5e0da] text-[11px] font-bold text-slate-900 shadow-sm cursor-pointer flex items-center gap-1.5"
-                >
-                  <Flame className="w-3.5 h-3.5 text-orange-600" />
-                  <span>SMK BISA Hebat</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePresetLogo('garuda')}
-                  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-[#e5e0da] text-[11px] font-bold text-slate-900 shadow-sm cursor-pointer flex items-center gap-1.5"
-                >
-                  <Flame className="w-3.5 h-3.5 text-orange-600" />
-                  <span>Garuda Pancasila</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePresetLogo('empty')}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#fee2e2] hover:bg-[#fca5a5] border border-[#e5e0da] text-[11px] font-bold text-rose-950 shadow-sm cursor-pointer flex items-center gap-1.5"
-                >
-                  <span>🧹 Kosongkan Logo</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Logo Settings */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  Posisi Logo Sekolah
-                </label>
-                <select
-                  value={formData.logoPosition}
-                  onChange={(e) =>
-                    handleInputChange('logoPosition', e.target.value as 'left' | 'right' | 'both')
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900"
-                >
-                  <option value="right">Sisi Kanan Kop Surat (Standar)</option>
-                  <option value="left">Sisi Kiri Kop Surat</option>
-                  <option value="both">Kedua Sisi (Kiri & Kanan)</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2 pt-5">
-                <input
-                  type="checkbox"
-                  id="showTutWuri"
-                  checked={formData.showTutWuriLogo}
-                  onChange={(e) => handleInputChange('showTutWuriLogo', e.target.checked)}
-                  className="w-4 h-4 rounded border border-[#e5e0da] text-indigo-600 focus:ring-0 cursor-pointer"
-                />
-                <label htmlFor="showTutWuri" className="text-xs font-bold text-slate-800 cursor-pointer">
-                  Tampilkan Logo Tut Wuri di Sisi Kiri
-                </label>
-              </div>
-            </div>
-          </div>
-
-          {/* Live Preview Logo Box (5 cols) */}
-          <div className="lg:col-span-5 bg-[#f4f1ee] border border-[#e5e0da] rounded-2xl p-4 shadow-sm flex flex-col items-center justify-center text-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-3 block">
-              Pratinjau Logo Sekolah
-            </span>
-
-            <div className="w-28 h-28 rounded-2xl bg-white border border-[#e5e0da] shadow-sm flex items-center justify-center p-2 overflow-hidden mb-3">
-              <LogoPreviewBox key={parsedLogo.content} url={parsedLogo.type === 'img' ? parsedLogo.content : ''} />
-            </div>
-
-            {parsedLogo.type !== 'none' ? (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#dcfce7] border border-[#e5e0da] text-[10px] font-bold text-slate-900 shadow-sm">
-                <CheckCircle2 className="w-3 h-3 text-emerald-700" />
-                <span>URL Logo Valid</span>
-              </div>
-            ) : (
-              <span className="text-[10px] text-slate-500 font-medium">
-                Menggunakan lambang resmi Tut Wuri Handayani secara otomatis
-              </span>
-            )}
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="block text-xs font-bold text-slate-800">
+            Posisi logo
+            <select value={formData.logoPosition} onChange={e => onChange('logoPosition', e.target.value as 'left' | 'right' | 'both')} className="mt-1 w-full px-3 py-2 rounded-xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900">
+              <option value="right">Kanan kop</option>
+              <option value="left">Kiri kop</option>
+              <option value="both">Kiri dan kanan</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 sm:pt-5 text-xs font-bold text-slate-800">
+            <input type="checkbox" checked={formData.showTutWuriLogo} onChange={e => onChange('showTutWuriLogo', e.target.checked)} className="w-4 h-4" />
+            Tut Wuri di sisi kiri
+          </label>
         </div>
       </div>
-  </>
+    </div>
   );
 };

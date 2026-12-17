@@ -5,8 +5,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Plus,
-  Cloud,
-  Share2,
   Trash2,
   Receipt,
   CheckCircle2,
@@ -17,6 +15,7 @@ import {
 } from 'lucide-react';
 import { FinanceTransaction, Student, ClassRoom, TeacherProfile, PrintConfig } from '../types';
 import { PrintableDocument } from './PrintableDocument';
+import { PRI, SEC } from './common/btn';
 
 interface FinanceViewProps {
   activeClass?: ClassRoom | null;
@@ -27,8 +26,8 @@ interface FinanceViewProps {
   printConfig?: PrintConfig;
   onAddTransaction: (tx: Omit<FinanceTransaction, 'id'>) => void;
   onDeleteTransaction: (id: string) => void;
-  onSaveToCloud: () => void;
-  onOpenParentLink: () => void;
+  onSaveToCloud?: () => void;
+  onOpenParentLink?: () => void;
   onOpenClassManagement?: () => void;
 }
 
@@ -41,8 +40,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   printConfig,
   onAddTransaction,
   onDeleteTransaction,
-  onSaveToCloud,
-  onOpenParentLink,
   onOpenClassManagement,
 }) => {
   const [activeTab, setActiveTab] = useState<'kas' | 'tabungan'>('kas');
@@ -183,43 +180,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <span className="font-bold text-slate-700">Transparansi Keuangan</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Tabungan Murid & Kas Kelas
+              Kas dan tabungan
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
               Pencatatan pembukuan uang kas kelas serta tabungan mandiri murid
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <button
-              onClick={() => setShowPrintModal(true)}
-              className="px-3.5 py-2 rounded-2xl bg-[#e0f2fe] hover:bg-[#bae6fd] text-sky-950 text-xs sm:text-sm font-bold flex items-center gap-2 border border-[#e5e0da] shadow-sm transition-all cursor-pointer"
-              title="Cetak Buku Kas / Laporan Keuangan format resmi A4 putih"
-            >
-              <Printer className="w-4 h-4 text-sky-900" />
-              <span>Cetak Laporan</span>
-            </button>
-            <button
-              onClick={onSaveToCloud}
-              className="px-3.5 py-2 rounded-2xl bg-[#e0f2fe] hover:bg-[#0284c7] text-slate-950 text-xs sm:text-sm font-bold flex items-center gap-2 border border-[#e5e0da] shadow-sm transition-all cursor-pointer"
-            >
-              <Cloud className="w-4 h-4 text-slate-900" />
-              <span>Simpan ke Cloud</span>
-            </button>
-            <button
-              onClick={onOpenParentLink}
-              className="px-3.5 py-2 rounded-2xl bg-[#ede9fe] hover:bg-[#ddd6fe] text-indigo-950 border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <Share2 className="w-4 h-4 text-indigo-900" />
-              <span>Link Publik Wali</span>
-            </button>
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="px-3.5 py-2 rounded-2xl bg-[#fef9c3] hover:bg-[#fde047] text-amber-950 border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-amber-900" />
-              <span>Catat Transaksi</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setIsModalOpen(true)} className={PRI}><Plus className="w-4 h-4" aria-hidden="true" />Catat transaksi</button>
+            <button type="button" onClick={() => setShowPrintModal(true)} className={SEC}><Printer className="w-4 h-4" aria-hidden="true" />Cetak</button>
           </div>
         </div>
 

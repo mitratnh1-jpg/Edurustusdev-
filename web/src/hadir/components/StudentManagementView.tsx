@@ -3,7 +3,6 @@ import {
   Users,
   UserPlus,
   Plus,
-  Cloud,
   FileSpreadsheet,
   Search,
   Edit2,
@@ -14,6 +13,7 @@ import {
   Flame,
   ClipboardPaste,
 } from 'lucide-react';
+import { PRI, SEC } from './common/btn';
 import { Student, ClassRoom } from '../types';
 import { StudentImportModal } from './StudentImportModal';
 
@@ -23,7 +23,7 @@ interface StudentManagementViewProps {
   onAddStudent: (student: Omit<Student, 'id' | 'noUrut'>) => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (id: string) => void;
-  onSaveToCloud: () => void;
+  onSaveToCloud?: () => void;
   onOpenClassManagement?: () => void;
   schoolName: string;
   onAddStudentsBatch?: (
@@ -38,7 +38,6 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
   onAddStudent,
   onEditStudent,
   onDeleteStudent,
-  onSaveToCloud,
   onOpenClassManagement,
   schoolName,
   onAddStudentsBatch,
@@ -183,61 +182,17 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      {/* Top Header Card - Vintage Postmodern Neobrutalist */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#e5e0da] shadow-sm relative overflow-hidden">
-        {/* Retro Corner Stamp with Fire */}
-        <div className="absolute top-0 right-0 bg-[#ffedd5] border-b border-l border-[#e5e0da] px-3 py-1 rounded-bl-2xl text-[10px] font-mono font-bold text-orange-950 flex items-center gap-1 shadow-xs">
-          <Flame className="w-3 h-3 text-orange-600 fill-orange-500" />
-          <span>MANAJEMEN MURID</span>
-        </div>
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2 sm:pt-0">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-600 mb-1.5 flex-wrap">
-              <span className="bg-[#fef9c3] text-amber-950 px-2.5 py-0.5 rounded-full border border-[#e5e0da] font-mono text-[11px] shadow-sm">
-                {activeClass.nama}
-              </span>
-              <span>•</span>
-              <span className="font-bold text-slate-700">Rombel Belajar</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Manajemen Data Murid
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
-              Total {genderStats.total} murid terdaftar ({genderStats.l} Laki-laki, {genderStats.p} Perempuan) • {schoolName}
-            </p>
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#e5e0da] shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-600 mb-1">{activeClass.nama} · {schoolName}</p>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Murid</h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{genderStats.total} murid ({genderStats.l} laki-laki, {genderStats.p} perempuan). Daftar ini dipakai di semua modul.</p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <button
-              onClick={onSaveToCloud}
-              className="px-3.5 py-2 rounded-2xl bg-[#e0f2fe] hover:bg-[#0284c7] text-slate-950 text-xs sm:text-sm font-bold flex items-center gap-2 border border-[#e5e0da] shadow-sm transition-all cursor-pointer"
-            >
-              <Cloud className="w-4 h-4 text-slate-900" />
-              <span>Simpan ke Cloud</span>
-            </button>
-            <button
-              onClick={() => setIsImportModalOpen(true)}
-              className="px-3.5 py-2 rounded-2xl bg-[#dcfce7] hover:bg-[#bbf7d0] text-slate-900 border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Impor dari Excel atau Copas langsung tabel murid"
-            >
-              <ClipboardPaste className="w-4 h-4 text-emerald-900" />
-              <span>Impor Excel / Copas</span>
-            </button>
-            <button
-              onClick={handleExportCSV}
-              className="px-3.5 py-2 rounded-2xl bg-[#fef9c3] hover:bg-[#fde047] text-amber-950 border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-amber-900" />
-              <span>Ekspor Kelas Ini</span>
-            </button>
-            <button
-              onClick={handleOpenAdd}
-              className="px-3.5 py-2 rounded-2xl bg-[#ede9fe] hover:bg-[#ddd6fe] text-indigo-950 border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <UserPlus className="w-4 h-4 text-indigo-900" />
-              <span>Tambah Murid</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={handleOpenAdd} className={PRI}><UserPlus className="w-4 h-4" aria-hidden="true" />Tambah murid</button>
+            <button type="button" onClick={() => setIsImportModalOpen(true)} className={SEC} title="Impor dari Excel atau tempel tabel"><ClipboardPaste className="w-4 h-4" aria-hidden="true" />Impor</button>
+            <button type="button" onClick={handleExportCSV} className={SEC}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" />Excel</button>
           </div>
         </div>
       </div>

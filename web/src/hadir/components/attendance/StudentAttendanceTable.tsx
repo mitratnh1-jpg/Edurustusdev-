@@ -36,10 +36,10 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
     <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
       <div>
         <h3 className="text-base font-bold text-slate-900">
-          Daftar Kehadiran Murid ({filteredStudents.length} Siswa)
+          Kehadiran murid ({filteredStudents.length})
         </h3>
         <p className="text-[11px] text-slate-500 font-medium">
-          Nomor urut absen otomatis bergeser berurutan jika ada data siswa yang dihapus.
+          Ketuk H, S, I, A, atau D. Tersimpan otomatis.
         </p>
       </div>
 
@@ -47,7 +47,7 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
         <button
           onClick={onSetAllHadir}
           className="px-3 py-1.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] text-white text-xs font-bold flex items-center gap-1.5 transition-all border border-[#e5e0da] shadow-sm cursor-pointer shrink-0"
-          title="Setel semua siswa menjadi Hadir (100%)"
+          title="Tandai semua murid hadir"
         >
           <CheckCircle2 className="w-3.5 h-3.5 text-slate-950" />
           <span>Semua Hadir</span>
@@ -104,12 +104,12 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
       <table className="w-full text-left border-collapse text-xs sm:text-sm">
         <thead>
           <tr className="bg-[#f4f1ee] text-slate-900 font-bold text-xs tracking-wider uppercase border-b border-[#e5e0da]">
-            <th className="py-3 px-3 w-12 text-center whitespace-nowrap">NO</th>
-            <th className="py-3 px-4 min-w-[180px]">NAMA MURID</th>
-            <th className="py-3 px-2 w-12 text-center whitespace-nowrap">L/P</th>
-            <th className="py-3 px-3 min-w-[230px] text-center whitespace-nowrap">PRESENSI (H/S/I/A/D)</th>
-            <th className="py-3 px-3 min-w-[180px] max-w-[250px]">KETERANGAN / ALASAN</th>
-            <th className="py-3 px-3 min-w-[135px] text-center whitespace-nowrap">AKSI</th>
+            <th className="py-3 px-2 sm:px-3 w-10 text-center whitespace-nowrap">No</th>
+            <th className="py-3 px-2 sm:px-4">Nama</th>
+            <th className="hidden sm:table-cell py-3 px-2 w-12 text-center whitespace-nowrap">L/P</th>
+            <th className="hidden sm:table-cell py-3 px-3 text-center whitespace-nowrap">Presensi</th>
+            <th className="hidden sm:table-cell py-3 px-3">Keterangan</th>
+            <th className="hidden sm:table-cell py-3 px-3 text-center whitespace-nowrap">WA</th>
           </tr>
         </thead>
         <tbody className="divide-y-2 divide-slate-100">
@@ -118,12 +118,12 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
               <td colSpan={6} className="py-10 text-center text-slate-500 font-bold bg-[#f4f1ee]/30">
                 <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm text-slate-700 font-bold">
-                  {searchQuery ? 'Tidak ada siswa yang sesuai pencarian' : 'Belum Ada Murid di Kelas Ini'}
+                  {searchQuery ? 'Tidak ada murid yang sesuai pencarian' : 'Belum Ada Murid di Kelas Ini'}
                 </p>
                 <p className="text-xs text-slate-500 font-medium mt-1">
                   {searchQuery
                     ? 'Coba kata kunci pencarian lain'
-                    : 'Buka tab "Data Murid" untuk mendaftarkan siswa ke kelas ini.'}
+                    : 'Buka menu Murid untuk menambahkan murid ke kelas ini.'}
                 </p>
               </td>
             </tr>
