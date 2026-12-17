@@ -38,15 +38,16 @@ export async function secure(r: Response, reportOnly: boolean, pathname: string)
   const h = new Headers(r.headers);
   const wantAds = h.get('X-Rd-Ads') === '1'; h.delete('X-Rd-Ads'); // penanda internal dari renderPublic; tidak pernah keluar ke klien
   const wantVideo = h.get('X-Rd-Video') === '1'; h.delete('X-Rd-Video');
+  const ownCsp = h.get('X-Rd-Csp'); h.delete('X-Rd-Csp');
   const isApi = /^\/api(\/|$)/i.test(pathname), isAdmin = /^\/admin(\/|$)/i.test(pathname);
   const ads = wantAds && !isApi && !isAdmin, nonce = ads ? newNonce() : '';
   let body: BodyInit | null = r.body;
   if (ads && r.body) { body = (await r.text()).split('%%NONCE%%').join(nonce); h.delete('Content-Length'); } // HTML di-cache dengan penanda; nonce dibuat baru per respons
-  h.set(reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', isApi ? API_CSP : /^\/contact\/?$/i.test(pathname) ? CONTACT_CSP : ads ? adsCsp(nonce) : wantVideo && !isAdmin ? VIDEO_CSP : CSP);
+  h.set(reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', ownCsp && /^\/s\//.test(pathname) ? ownCsp : isApi ? API_CSP : /^\/contact\/?$/i.test(pathname) ? CONTACT_CSP : ads ? adsCsp(nonce) : wantVideo && !isAdmin ? VIDEO_CSP : CSP);
   h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', 'DENY');
-  h.set('Referrer-Policy', isApi || isAdmin ? 'no-referrer' : 'strict-origin-when-cross-origin');
+  h.set('Referrer-Policy', isApi || isAdmin ? 'no-referrer' : /^\/s\//.test(pathname) ? 'strict-origin' : 'strict-origin-when-cross-origin');
   h.set('Permissions-Policy', PERMS);
   h.set('Cross-Origin-Opener-Policy', 'same-origin');
   h.set('X-Permitted-Cross-Domain-Policies', 'none');

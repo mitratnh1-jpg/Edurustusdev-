@@ -4,7 +4,7 @@ import zlib from 'zlib';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0030_edu_tautan_murid']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 const conv = (a) => a.map(x => x instanceof ArrayBuffer ? new Uint8Array(x) : x);
 const stmt = (sql, args = []) => ({ sql, args,
   bind(...a) { return stmt(sql, a); },
@@ -106,6 +106,27 @@ r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-
 r = await call('/api/edu/export', { headers: auth(T1) }); j2 = await r.json(); ok(r.status === 200 && j2.files.length === 1 && Array.isArray(j2.docs) && /attachment/.test(r.headers.get('content-disposition') || ''), 'ekspor data akun (manifest JSON)');
 r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T2) }); ok(R2.has('edu/' + j.key), 'guru lain tidak bisa menghapus');
 r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) }); ok(!R2.has('edu/' + j.key), 'hapus berkas');
+{
+  const page = '<!doctype html><html><body><h1>LKPD</h1><script>1</script></body></html>';
+  const hp = (tk, extra = {}) => auth(tk, { 'Content-Type': 'text/html;charset=utf-8', 'X-App': 'worksheet-studio', 'X-Title': encodeURIComponent('LKPD Pecahan'), ...extra });
+  r = await call('/api/edu/pages', { method: 'POST', headers: { 'Content-Type': 'text/html' }, body: page }); ok(r.status === 401, 'tautan murid butuh login');
+  r = await call('/api/edu/pages', { method: 'POST', headers: hp(T2), body: page }); ok(r.status === 402, 'tautan murid butuh paket PRO aplikasinya');
+  r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-App': 'sadira' }), body: page }); ok(r.status >= 400, 'aplikasi tidak dikenal ditolak');
+  r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1), body: 'bukan html' }); ok(r.status === 415, 'isi bukan HTML ditolak');
+  r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1), body: page }); let pj = await r.json();
+  ok(r.status === 200 && /^[a-z0-9]{12}$/.test(pj.id) && pj.url === 'http://localhost:8787/s/' + pj.id && R2.has('edu/pages/' + pj.id + '.html'), 'buat tautan murid');
+  r = await call('/s/' + pj.id); let tx = await r.text(); const csp = r.headers.get('content-security-policy') || '';
+  ok(r.status === 200 && tx.includes('LKPD') && /sandbox allow-scripts/.test(csp) && !/allow-same-origin/.test(csp) && /frame-ancestors 'none'/.test(csp) && /noindex/.test(r.headers.get('x-robots-tag') || ''), 'halaman murid tersaji dalam sandbox tanpa akses sesi situs');
+  ok(!r.headers.get('x-rd-csp'), 'header internal CSP tidak bocor');
+  r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-Page': pj.id }), body: page.replace('LKPD', 'LKPD v2') }); let pj2 = await r.json();
+  ok(pj2.id === pj.id && pj2.updated === true, 'perbarui tautan tetap memakai alamat sama');
+  r = await call('/s/' + pj.id); ok((await r.text()).includes('LKPD v2'), 'isi tautan diperbarui');
+  r = await call('/api/edu/pages', { headers: auth(T1) }); let pl = await r.json(); ok(pl.pages.length === 1 && pl.pages[0].title === 'LKPD Pecahan', 'daftar tautan murid');
+  r = await call('/api/edu/pages/' + pj.id, { method: 'DELETE', headers: auth(T2) }); ok(R2.has('edu/pages/' + pj.id + '.html'), 'guru lain tidak bisa menghapus tautan');
+  r = await call('/api/edu/pages/' + pj.id, { method: 'DELETE', headers: auth(T1) }); ok(r.status === 200 && !R2.has('edu/pages/' + pj.id + '.html'), 'hapus tautan murid');
+  r = await call('/s/' + pj.id); ok(r.status === 404, 'tautan terhapus menampilkan halaman tidak tersedia');
+  r = await call('/s/abc'); ok(r.status === 404, 'id tautan tidak valid 404');
+}
 
 r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'Kelas 7A' }) }); j = await r.json();
 const cid = j.id, tok = j.admin_token; ok(/^[a-z0-9]{24}$/.test(cid) && tok.length === 40, 'buat pengumpul');

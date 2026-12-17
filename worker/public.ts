@@ -7,7 +7,7 @@ import { SERVICES, contactEnabled } from './contact';
 import { loadAds, wc, privacyAds, ADS_MIN_WORDS, ADS_MIN_WORDS_APP, type Ads } from './ads';
 
 const PER_PAGE = 12;
-const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'donasi', 'terms', 'editorial', 'ads.txt', 'admin', 'api', 'media', 'tools']);
+const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'donasi', 'terms', 'editorial', 'ads.txt', 'admin', 'api', 'media', 'tools', 's']);
 const pubWhere = (t: string) => `${t}.status = 'published' AND ${t}.published_at IS NOT NULL AND ${t}.published_at <= ?`;
 const coverJoin = (t: string) => `LEFT JOIN media mc ON mc.object_key = ${t}.cover_key AND mc.access_level = 'public'`;
 

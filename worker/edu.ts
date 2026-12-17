@@ -103,7 +103,7 @@ const BUY = ' Beli paket berbayar di halaman Akun untuk menambah jatah.';
 async function usage(env: Env, uid: string) {
   const [d, f, s, t] = await env.DB.batch([
     env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_docs WHERE uid = ?').bind(uid),
-    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_files WHERE uid = ?').bind(uid),
+    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(b), 0) AS b FROM (SELECT bytes AS b FROM edu_files WHERE uid = ?1 UNION ALL SELECT bytes FROM edu_pages WHERE uid = ?1)').bind(uid),
     env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()),
     env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, TOTAL),
   ]);
@@ -270,6 +270,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     }
   }
 
+  if (seg[0] === 'pages') return pages(req, env, ctx, uid, seg[1] || '');
   if (seg[0] === 'collectors') {
     const id = seg[1] || '';
     if (m === 'GET' && !id) {
@@ -655,7 +656,7 @@ export async function eduCleanup(env: Env): Promise<void> {
   if (!sadiraConfig(env)) return;
   const cur = await env.DB.prepare("SELECT v FROM edu_kv WHERE k = 'purge_cursor'").first<Row>().catch(() => null);
   const from = UUID_RE.test(String(cur?.v || '').replace(/"/g, '')) ? String(cur!.v).replace(/"/g, '') : '';
-  const c = await env.DB.prepare('SELECT uid FROM (SELECT uid FROM edu_docs UNION SELECT uid FROM edu_files UNION SELECT uid FROM edu_collectors) WHERE uid > ? ORDER BY uid LIMIT 500').bind(from).all<Row>();
+  const c = await env.DB.prepare('SELECT uid FROM (SELECT uid FROM edu_docs UNION SELECT uid FROM edu_files UNION SELECT uid FROM edu_collectors UNION SELECT uid FROM edu_pages) WHERE uid > ? ORDER BY uid LIMIT 500').bind(from).all<Row>();
   const ids = (c.results || []).map(x => String(x.uid)).filter(x => UUID_RE.test(x));
   await env.DB.prepare("INSERT INTO edu_kv (k, v, updated_at) VALUES ('purge_cursor', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at")
     .bind(JSON.stringify(ids.length === 500 ? ids[ids.length - 1] : ''), nowIso()).run();
@@ -665,9 +666,11 @@ export async function eduCleanup(env: Env): Promise<void> {
   const ok = new Set(ids);
   for (const uid of (r.data as unknown[]).map(String).filter(x => UUID_RE.test(x) && ok.has(x))) {
     const f = await env.DB.prepare('SELECT key FROM edu_files WHERE uid = ? LIMIT 1000').bind(uid).all<Row>();
-    const keys = (f.results || []).map(x => 'edu/' + x.key);
+    const pg = await env.DB.prepare('SELECT id FROM edu_pages WHERE uid = ? LIMIT 1000').bind(uid).all<Row>();
+    const keys = (f.results || []).map(x => 'edu/' + x.key).concat((pg.results || []).map(x => pageKey(String(x.id))));
     if (keys.length) await env.MEDIA.delete(keys);
     await env.DB.batch([
+      env.DB.prepare('DELETE FROM edu_pages WHERE uid = ?').bind(uid),
       env.DB.prepare('DELETE FROM edu_files WHERE uid = ?').bind(uid),
       env.DB.prepare('DELETE FROM edu_docs WHERE uid = ?').bind(uid),
       env.DB.prepare('DELETE FROM edu_attempts WHERE collector IN (SELECT id FROM edu_collectors WHERE uid = ?)').bind(uid),
@@ -676,4 +679,84 @@ export async function eduCleanup(env: Env): Promise<void> {
       env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid),
     ]);
   }
+}
+
+const PAGE_RE = /^[a-z0-9]{12}$/, MAX_PAGE = 5 * 1048576, MAX_PAGES = 50;
+const pageKey = (id: string) => 'edu/pages/' + id + '.html';
+const pageUrl = (req: Request, env: Env, id: string) => (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '') + '/s/' + id;
+const pageCache = (req: Request, id: string) => new Request(new URL(req.url).origin + '/s/' + id);
+const edgeCache = () => typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
+
+async function pages(req: Request, env: Env, ctx: ExecutionContext, uid: string, id: string): Promise<Response> {
+  const m = req.method;
+  if (m === 'GET' && !id) {
+    const r = await env.DB.prepare('SELECT id, app, title, bytes, created_at, updated_at FROM edu_pages WHERE uid = ? ORDER BY updated_at DESC LIMIT 100').bind(uid).all<Row>();
+    return json({ pages: (r.results || []).map(x => ({ ...x, url: pageUrl(req, env, String(x.id)) })) });
+  }
+  if (m === 'POST' && !id) {
+    if (env.RATE_LIMITER_UPLOAD && !(await env.RATE_LIMITER_UPLOAD.limit({ key: 'edu:' + uid })).success) return json({ error: 'rate', detail: 'Terlalu banyak permintaan. Tunggu sebentar.' }, 429);
+    const app = String(req.headers.get('X-App') || '');
+    if (!STUDIOS.includes(app)) return bad('Aplikasi tidak dikenal.');
+    const e = await entitlement(env, uid);
+    if (!canApp(e, app)) return need(e, app);
+    if ((req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase() !== 'text/html') return bad('Isi harus berupa HTML.', 415);
+    if (Number(req.headers.get('Content-Length') || 0) > MAX_PAGE) return bad('Lembar terlalu besar (maks. 5 MB). Kecilkan atau kurangi gambar.', 413);
+    const body = await req.arrayBuffer();
+    if (!body.byteLength || body.byteLength > MAX_PAGE) return bad('Lembar kosong atau terlalu besar (maks. 5 MB).', 413);
+    const head = new TextDecoder().decode(new Uint8Array(body, 0, Math.min(body.byteLength, 2048))).trimStart().toLowerCase();
+    if (!/<!doctype html|<html[\s>]/.test(head)) return bad('Isi bukan dokumen HTML.', 415);
+    let title = ''; try { title = clip(decodeURIComponent(req.headers.get('X-Title') || ''), 120); } catch { title = ''; }
+    const want = String(req.headers.get('X-Page') || '');
+    const cur = PAGE_RE.test(want) ? await env.DB.prepare('SELECT id, bytes FROM edu_pages WHERE id = ? AND uid = ?').bind(want, uid).first<Row>() : null;
+    if (!cur) {
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_pages WHERE uid = ?').bind(uid).first<Row>();
+      if (Number(n?.n) >= MAX_PAGES) return bad(`Batas ${MAX_PAGES} tautan murid tercapai. Hapus tautan lama di halaman Akun → Berkas.`, 409);
+    }
+    const u = await usage(env, uid);
+    if (u.doc_bytes + u.file_bytes - (Number(cur?.bytes) || 0) + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas atau tautan lama.' + (e.trial ? BUY : ''), 409);
+    const pid = cur ? String(cur.id) : rid(12), now = nowIso();
+    await env.MEDIA.put(pageKey(pid), body, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+    if (cur) await env.DB.prepare('UPDATE edu_pages SET title = ?, app = ?, bytes = ?, updated_at = ? WHERE id = ?').bind(title || 'Lembar murid', app, body.byteLength, now, pid).run();
+    else await env.DB.prepare('INSERT INTO edu_pages (id, uid, app, title, bytes, created_at, updated_at) VALUES (?,?,?,?,?,?,?)').bind(pid, uid, app, title || 'Lembar murid', body.byteLength, now, now).run();
+    const c = edgeCache(); if (c && cur) ctx.waitUntil(c.delete(pageCache(req, pid)));
+    return json({ ok: true, id: pid, url: pageUrl(req, env, pid), bytes: body.byteLength, updated: !!cur });
+  }
+  if (m === 'DELETE' && PAGE_RE.test(id)) {
+    const r = await env.DB.prepare('DELETE FROM edu_pages WHERE id = ? AND uid = ? RETURNING id').bind(id, uid).first<Row>();
+    if (!r) return json({ error: 'notfound', detail: 'Tautan tidak ditemukan.' }, 404);
+    const c = edgeCache();
+    ctx.waitUntil(Promise.all([env.MEDIA.delete(pageKey(id)), c ? c.delete(pageCache(req, id)) : null]));
+    return json({ ok: true });
+  }
+  return json({ error: 'notfound' }, 404);
+}
+
+const PAGE_CSP = [
+  'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads',
+  "default-src 'none'",
+  "script-src 'unsafe-inline' https:",
+  "style-src 'unsafe-inline' https:",
+  'font-src data: https:',
+  'img-src data: blob: https:',
+  'media-src data: blob: https:',
+  'connect-src https://edu.rutusdev.com https://script.google.com https://script.googleusercontent.com',
+  'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.tiktok.com https://www.instagram.com https://drive.google.com',
+  "form-action 'none'", "base-uri 'none'", "frame-ancestors 'none'", "object-src 'none'",
+].join('; ');
+
+const gone = () => new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tautan tidak tersedia</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#171717"><h1 style="font-size:1.4rem">Tautan tidak tersedia</h1><p>Lembar ini sudah dihapus atau alamatnya salah. Minta tautan terbaru kepada guru Anda.</p></body></html>', { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Rd-Csp': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", 'X-Robots-Tag': 'noindex, nofollow' } });
+
+export async function servePage(req: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
+  if (!PAGE_RE.test(id)) return gone();
+  const c = edgeCache(), key = pageCache(req, id);
+  const hit = c ? await c.match(key) : null;
+  if (hit) return req.method === 'HEAD' ? new Response(null, hit) : hit;
+  const o = await env.MEDIA.get(pageKey(id));
+  if (!o) return gone();
+  const out = new Response(o.body, { headers: {
+    'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Rd-Csp': PAGE_CSP,
+    'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'strict-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
+  } });
+  if (c) ctx.waitUntil(c.put(key, out.clone()));
+  return req.method === 'HEAD' ? new Response(null, out) : out;
 }

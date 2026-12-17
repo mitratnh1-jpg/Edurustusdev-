@@ -10,6 +10,7 @@ import { sarankanKonsep } from '../materi/utils/rancangan';
 import type { PetaKonsep } from '../materi/types';
 import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 import { SlideBlokEditor } from './SlideBlokEditor';
+import { modePro, TautanMurid } from './TautanMurid';
 import { SlideRichEditor } from './SlideRichEditor';
 import { GulirPanah } from './GulirPanah';
 import { KARTU_BIRU } from './slideKartu';
@@ -40,6 +41,8 @@ interface SlideEditorProps {
   /** Aksi ekspor ditempatkan di dalam editor agar alur utama tetap sederhana. */
   onCopyBlogger?: () => void;
   onDownloadHtml?: () => void;
+  htmlBagikan?: () => string;
+  kunciBagikan?: string;
   /** Ringkasan unit (judul, mapel, kelas, tujuan) yang ikut ke perintah AI pada panel "Buat slide dengan AI". */
   konteksAI?: string;
   /** Kunci unit untuk riwayat revisi lintas sesi. */
@@ -80,8 +83,9 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, mandiri, labelReset }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, mandiri, labelReset }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
+  const pro = !!htmlBagikan && modePro();
   const [terbuka, setTerbuka] = React.useState<string | null>(null);
   const alihKartu = (id: string) => setTerbuka((t) => (t === id ? null : id));
   const sampulAktif: SampulOpsi = (kunciUnit && opsi.sampulUnit?.[kunciUnit]) || {};
@@ -140,7 +144,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           {navGaris}
           <button type="button" className={panel === 'periksa' ? navAktif : navMati} aria-pressed={panel === 'periksa'} onClick={() => bukaPanel('periksa')}><ShieldCheck className="w-4 h-4" aria-hidden />Periksa</button>
           {kunciUnit && <button type="button" className={panel === 'riwayat' ? navAktif : navMati} aria-pressed={panel === 'riwayat'} onClick={() => bukaPanel('riwayat')}><History className="w-4 h-4" aria-hidden />Riwayat</button>}
-          {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />Ekspor</button>}
+          {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />{pro ? 'Bagikan' : 'Ekspor'}</button>}
           {navGaris}
           <button type="button" className={`${navMati} !text-[#fecaca] ring-1 ring-[#fca5a5]/60`} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />{labelReset || 'Otomatis'}</button>
         </GulirPanah>
@@ -153,7 +157,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
       {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka />}
 
-      {panel === 'ekspor' && (onCopyBlogger || onDownloadHtml) && (
+      {panel === 'ekspor' && pro && htmlBagikan && <TautanMurid kunci={kunciBagikan || kunciUnit || 'materi'} judul={judulUnit || 'Materi'} html={htmlBagikan} />}
+
+      {panel === 'ekspor' && !pro && (onCopyBlogger || onDownloadHtml) && (
         <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">
           <div>
             <h3 className="font-semibold text-sm text-neutral-900">Gunakan atau bagikan HTML materi</h3>

@@ -138,7 +138,7 @@ export default function App() {
               <details className="sm:col-span-4 text-xs rt-card p-2" open={adaJalurKirim(kirim)}>
                 <summary className="cursor-pointer font-semibold">Kirim nilai murid: {adaJalurKirim(kirim) ? 'aktif' : 'belum diatur'} (WhatsApp, grup, email<span className="edu-free">, atau Spreadsheet</span>)</summary>
                 <div className="mt-2 space-y-3 text-neutral-700">
-                  <p>Isi jalur yang Anda mau. Setelah diisi, HTML yang Anda unduh atau salin ke Blogger sudah memuatnya, tanpa edit manual. Slide Kirim Hasil muncul otomatis di bagian akhir.</p>
+                  <p>Isi jalur yang Anda mau. Setelah diisi, <span className="edu-free">HTML yang Anda unduh atau salin ke Blogger</span><span className="edu-pro">tautan murid yang Anda buat atau perbarui</span> sudah memuatnya, tanpa edit manual. Slide Kirim Hasil muncul otomatis di bagian akhir.</p>
                   <label className="block space-y-1"><span className="font-semibold">Nama guru penerima (tampil di tombol kirim)</span>
                     <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={data.kirim.namaGuru} onChange={(e) => ubahKirim({ namaGuru: e.target.value })} placeholder="Contoh: Bu Rina" /></label>
                   <Suspense fallback={<Rangka tinggi="h-32" />}><KirimNilaiPanel q={data.kirim as unknown as QuizSettings} onChange={(patch) => ubahKirim(patch as Partial<DataKirim>)} /></Suspense>
@@ -166,7 +166,8 @@ export default function App() {
                   </div>
                 </div>
               </details>
-              <details className="sm:col-span-4 text-xs rt-card p-2">
+              <p className="edu-pro sm:col-span-4 text-xs rt-card p-2"><b>Bagikan ke murid:</b> buka tab <b>Bagikan</b> di editor, lalu tekan <b>Buat tautan murid</b>. Tautan bisa disalin, dibagikan ke WhatsApp, dan QR langsung muncul.</p>
+              <details className="edu-free sm:col-span-4 text-xs rt-card p-2">
                 <summary className="cursor-pointer font-semibold">Bagikan: Blogger atau hosting statis (Cloudflare Pages, Vercel, GitHub Pages, Netlify)</summary>
                 <div className="mt-2 space-y-2 text-neutral-700">
                   <ul className="list-disc pl-5 space-y-1">
@@ -193,6 +194,7 @@ export default function App() {
               bangunHtmlSlide={(s) => buildMateriHtml(unit, identitas, [s], kirim, data.opsi, {}, true)}
               onCopyBlogger={() => salin(blogger(html, data.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
               onDownloadHtml={() => unduh(`media-${namaBerkas(data.judul)}.html`, html)}
+              htmlBagikan={() => html}
               kunciUnit={KUNCI_REVISI_LMS}
               konteksAI={[`Topik/judul media: ${data.judul}`, data.mapel && `Mata pelajaran: ${data.mapel}`, data.kelas && `Kelas: ${data.kelas}`].filter(Boolean).join('\n')}
               bukaAI={data.jalur === 'ai'}
