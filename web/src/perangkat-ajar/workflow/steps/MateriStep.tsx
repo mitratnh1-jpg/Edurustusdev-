@@ -330,8 +330,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         <AtpSummary unit={activeUnit} onReset={ws.resetMateriUnit} />
 
         {/* Utama: HTML otomatis */}
-        <section className="rt-card overflow-hidden no-print" aria-labelledby="html-otomatis">
-          <div className="bg-[#080B14] text-white px-4 py-3 flex items-center gap-3">
+        <section className="rt-card overflow-hidden no-print" aria-labelledby={pro ? undefined : 'html-otomatis'} aria-label={pro ? `Slide materi Unit ${activeUnit.nomor}` : undefined}>
+          {!pro && <div className="bg-[#080B14] text-white px-4 py-3 flex items-center gap-3">
             <span className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
               <FileCode2 className="w-5 h-5 text-[#38BDF8]" />
             </span>
@@ -341,7 +341,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </h3>
               <p className="text-[11px] text-neutral-400 truncate">{activeUnit.judul} · sudah termasuk footer Rutusdev Edu</p>
             </div>
-          </div>
+          </div>}
           <div className="p-4 space-y-3">
             {/* Dua pilihan utama: editor ekspor dan prompt AI manual */}
             <div className={`grid grid-cols-1 gap-2${pro ? '' : ' lg:grid-cols-2'}`}>
@@ -386,7 +386,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               )}
             </div>
             <p className="text-[11px] text-neutral-600">
-              Isi HTML materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, quiz/soal, dan refleksi sebelum Kirim Hasil ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
+              Isi {pro ? 'slide' : 'HTML'} materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, quiz/soal, dan refleksi sebelum Kirim Hasil ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
               {slidesAktif.filter((x) => x.kind === 'soal').reduce((n, x) => n + x.isi.split('\n').filter(Boolean).length, 0)} soal). Isi kolom Apersepsi dan Pemantik, Materi Lampiran, dan Soal Latihan di Excel, atau sunting di Langkah 2.
             </p>
             {mutuRancangan ? (

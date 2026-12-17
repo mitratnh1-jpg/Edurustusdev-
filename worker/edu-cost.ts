@@ -45,7 +45,8 @@ export function estimate(s: { r2_bytes: number; doc_bytes: number; attempt_bytes
   const r2 = Math.max(0, s.r2_bytes / GB - cfg.r2_free_gb) * cfg.r2_gb_usd;
   const d1 = Math.max(0, (s.doc_bytes + (Number(s.attempt_bytes) || 0)) / GB - cfg.d1_free_gb) * cfg.d1_gb_usd;
   const fixed = cfg.workers_usd + cfg.db_usd, usd = r2 + d1 + fixed;
-  return { r2_usd: r2, d1_usd: d1, fixed_usd: fixed, total_usd: usd, total_idr: Math.round(usd * cfg.usd_idr), per_gb_idr: Math.round(cfg.r2_gb_usd * cfg.usd_idr) };
+  const d1_pct = (s.doc_bytes + (Number(s.attempt_bytes) || 0)) / (10 * GB);
+  return { d1_pct, r2_usd: r2, d1_usd: d1, fixed_usd: fixed, total_usd: usd, total_idr: Math.round(usd * cfg.usd_idr), per_gb_idr: Math.round(cfg.r2_gb_usd * cfg.usd_idr) };
 }
 
 export type Recon = { scanned: number; orphans: string[]; deleted: number; missing: string[]; done: boolean };

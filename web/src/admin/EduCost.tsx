@@ -9,7 +9,7 @@ type PlanRep = { plan: string; name: string; kind: string; seats: number; monthl
 type Reports = { configured: boolean; months?: Month[]; by_plan?: PlanRep[]; mrr?: number; paying?: number };
 type Cfg = { usd_idr: number; workers_usd: number; db_usd: number; r2_free_gb: number; r2_gb_usd: number; d1_free_gb: number; d1_gb_usd: number };
 type Snap = { day: string; r2_bytes: number; files: number; doc_bytes: number; docs: number; users: number; collectors: number; attempts_30d: number; submissions_month: number; attempt_bytes?: number; orphans?: number; missing?: number };
-type Costs = { ready: boolean; cached?: boolean; cfg?: Cfg; now?: Snap; estimate?: { r2_usd: number; d1_usd: number; fixed_usd: number; total_usd: number; total_idr: number; per_gb_idr: number }; history?: Snap[]; top?: { uid: string; bytes: number; items: number }[]; per_user_bytes?: number };
+type Costs = { ready: boolean; cached?: boolean; cfg?: Cfg; now?: Snap; estimate?: { d1_pct?: number; r2_usd: number; d1_usd: number; fixed_usd: number; total_usd: number; total_idr: number; per_gb_idr: number }; history?: Snap[]; top?: { uid: string; bytes: number; items: number }[]; per_user_bytes?: number };
 type Recon = { apply: boolean; scanned: number; orphans: string[]; deleted: number; missing: string[]; done: boolean };
 
 const rp = (n: number) => 'Rp' + Math.round(Number(n || 0)).toLocaleString('id-ID');
@@ -61,18 +61,20 @@ export function EduCosts({ plans, teachers, openUser }: { plans: { code: string;
   if (!c.ready || !c.now || !c.estimate || !c.cfg) return <section className="box"><h3><Icon n="wallet" />Biaya operasional</h3><p className="banner">Tabel metrik belum ada. Jalankan migrasi D1 0028 (<code>npm run d1:migrate</code>), lalu muat ulang.</p></section>;
   const e = c.estimate, n = c.now, cf = { ...c.cfg, ...cfg }, mrr = rep.data?.mrr || 0, rate = cf.usd_idr;
   const fixedIdr = e.fixed_usd * rate, seatsTotal = Math.max(1, teachers), perUser = c.per_user_bytes || 0;
+  const d1p = Math.round((e.d1_pct || 0) * 1000) / 10;
   const k: [string, string, string][] = [
     ['Perkiraan biaya bulan ini', rp(e.total_idr), `$${e.total_usd.toFixed(2)} · tetap $${e.fixed_usd}`],
     ['Margin kotor', mrr ? rp(mrr - e.total_idr) : '—', mrr ? `${pct(mrr - e.total_idr, mrr)} dari MRR ${rp(mrr)}` : 'MRR belum tersedia'],
     ['Penyimpanan R2', size(n.r2_bytes), `${num(n.files)} berkas · ${e.r2_usd ? '$' + e.r2_usd.toFixed(2) : 'dalam kuota gratis'}`],
     ['Data di D1', size(n.doc_bytes + (n.attempt_bytes || 0)), `${num(n.docs)} cadangan ${size(n.doc_bytes)} · jawaban murid ${size(n.attempt_bytes || 0)} · ${e.d1_usd ? '$' + e.d1_usd.toFixed(2) : 'dalam kuota gratis'}`],
+    ['Kapasitas D1', `${d1p.toLocaleString('id-ID')}%`, d1p >= 60 ? 'Mendekati batas 10 GB per database. Turunkan masa simpan jawaban atau pindahkan data lama.' : 'dari batas 10 GB per database (cadangan + jawaban murid)'],
     ['Guru dengan data', num(n.users), `rata-rata ${size(perUser)} per guru`],
     ['Kiriman murid', num(n.submissions_month), `bulan ini · ${num(n.attempts_30d)} jawaban 30 hari · ${num(n.collectors)} pengumpul`],
   ];
   const bundles = plans.filter(p => p.kind !== 'app' || p.code === 'hadir' || p.code === 'lesson');
   const run = async (f: () => Promise<void>) => { setBusy(true); setErr(''); setMsg(''); try { await f(); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); } };
   return (<section className="box" id="edu-costs"><h3><Icon n="wallet" />Biaya operasional</h3>
-    <div className="kpis">{k.map(([l, v, s]) => <div className="kpi" key={l}><div className="kh"><small>{l}</small></div><b>{v}</b><span>{s}</span></div>)}</div>
+    <div className="kpis">{k.map(([l, v, s]) => <div className={'kpi' + (l === 'Kapasitas D1' && d1p >= 60 ? ' kpi-bahaya' : '')} key={l}><div className="kh"><small>{l}</small></div><b>{v}</b><span>{s}</span></div>)}</div>
     <p className="dim">{c.cached ? 'Angka dari catatan harian (cron 02.00 WIB) agar panel tidak memindai seluruh tabel tiap dibuka. ' : 'Angka dihitung langsung. '}<button type="button" className="btn" disabled={busy} onClick={() => setFresh(x => x + 1)}>Hitung ulang sekarang</button></p>
     <p className="dim">Perkiraan memakai pemakaian nyata R2 dan D1 (cadangan dan jawaban murid) serta asumsi tarif di bawah. Operasi R2 kelas A/B, request Worker, dan egress database cloud tidak terukur dari Worker: periksa mingguan di dasbor Cloudflare dan database cloud.</p>
     {(c.history || []).length > 1 && <><h4>Penyimpanan 90 hari (R2 + D1)</h4><Bars rows={(c.history || []).filter((_, i, a) => a.length <= 15 || i % Math.ceil(a.length / 15) === 0 || i === a.length - 1).map(h => [h.day.slice(5), h.r2_bytes + h.doc_bytes + (h.attempt_bytes || 0)])} fmtv={size} /></>}

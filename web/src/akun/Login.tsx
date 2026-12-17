@@ -7,7 +7,7 @@ type Mode = 'masuk' | 'daftar' | 'lupa';
 
 const TEXT: Record<Mode, { title: string; sub: string; submit: string; side: string; sideText: string; sideBtn: string; sideMode: Mode }> = {
   masuk: { title: 'Masuk ke Akun Rutusdev Edu', sub: 'Satu akun untuk PRO Gratis, paket berbayar, ruang kerja aplikasi, Hadir, dan SADIRA PRO.', submit: 'Masuk', side: 'Belum punya akun?', sideText: 'Daftar sekali; PRO Gratis aktif setelah disetujui admin. Upgrade ke paket berbayar kapan saja dari dasbor.', sideBtn: 'Daftar sekarang', sideMode: 'daftar' },
-  daftar: { title: 'Buat akun guru', sub: 'PRO Gratis aktif setelah akun disetujui admin. Paket berbayar bisa langsung dipilih dan dibayar di dasbor setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja, melihat kuota, dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
+  daftar: { title: 'Buat akun guru', sub: 'PRO Gratis langsung aktif untuk email sekolah (sch.id) yang terverifikasi. Email lain aktif setelah disetujui admin. Paket berbayar bisa langsung dipilih dan dibayar di dasbor setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja, melihat kuota, dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
   lupa: { title: 'Pulihkan kata sandi', sub: 'Masukkan email akun. Tautan untuk membuat kata sandi baru dikirim bila email terdaftar.', submit: 'Kirim tautan pemulihan', side: 'Ingat kata sandi?', sideText: 'Kembali ke halaman masuk dan lanjutkan ke ruang kerja.', sideBtn: 'Masuk', sideMode: 'masuk' },
 };
 
@@ -93,6 +93,9 @@ export function Login({ notice, note }: { notice?: string; note?: string }) {
     }
   }
 
+  const gBtn = gis
+              ? <GoogleButton key={gisKey} clientId={GOOGLE_ID} text={mode === 'daftar' ? 'signup_with' : 'continue_with'} onToken={googleToken} onFail={() => setGis(false)} />
+              : <button type="button" className="au-btn au-google" onClick={google} disabled={busy}><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Lanjutkan dengan Google</span></button>;
   return (
     <section id="masuk" className="scroll-mt-4">
       <div className={`au-auth${mode === 'daftar' ? ' flip' : ''}${swap ? ' swap' : ''}`} key={mode} aria-label={t.title}>
@@ -102,6 +105,10 @@ export function Login({ notice, note }: { notice?: string; note?: string }) {
           <p className="au-sub">{t.sub}</p>
           {note && <p className="au-note">{note}</p>}
           {msg && <p role={msg.t === 'err' ? 'alert' : 'status'} className={msg.t === 'err' ? 'au-msg err' : 'au-msg ok'}>{msg.s}</p>}
+          {mode === 'daftar' && <>
+            {gBtn}
+            <p className="au-help center">Paling cepat dengan Google, tanpa email konfirmasi. Atau daftar dengan email:</p>
+          </>}
           <form onSubmit={submit} noValidate>
             {mode === 'daftar' && <div className="au-field"><label htmlFor="nm">Nama lengkap guru</label><input id="nm" autoComplete="name" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></div>}
             <div className="au-field"><label htmlFor="em">Email</label><input id="em" type="email" autoComplete="email" maxLength={200} placeholder="nama@sekolah.sch.id" value={email} onChange={e => setEmail(e.target.value)} /></div>
@@ -117,11 +124,9 @@ export function Login({ notice, note }: { notice?: string; note?: string }) {
             <button type="submit" className="au-btn au-primary" disabled={busy || (!!SITE_KEY && !cap)}>{busy ? 'Memproses…' : t.submit}</button>
             {SITE_KEY && !cap && <p className="au-help center">Selesaikan verifikasi keamanan untuk melanjutkan.</p>}
           </form>
-          {mode !== 'lupa' && <>
+          {mode === 'masuk' && <>
             <p className="au-help center">atau</p>
-            {gis
-              ? <GoogleButton key={gisKey} clientId={GOOGLE_ID} text={mode === 'daftar' ? 'signup_with' : 'continue_with'} onToken={googleToken} onFail={() => setGis(false)} />
-              : <button type="button" className="au-btn au-google" onClick={google} disabled={busy}><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Lanjutkan dengan Google</span></button>}
+            {gBtn}
           </>}
           {mode === 'masuk' && <p className="au-link"><button type="button" onClick={() => go('lupa')}>Lupa kata sandi?</button></p>}
         </div>
