@@ -136,13 +136,13 @@ export default function App() {
                 <button type="button" className="rt-btn rt-btn-sm ml-auto" style={{ background: '#dc2626', borderColor: '#991b1b', color: '#fff' }} onClick={mulaiBaru}>Mulai media baru</button>
               </div>
               <details className="sm:col-span-4 text-xs rt-card p-2" open={adaJalurKirim(kirim)}>
-                <summary className="cursor-pointer font-semibold">Kirim nilai murid: {adaJalurKirim(kirim) ? 'aktif' : 'belum diatur'} (WhatsApp, grup, email, atau Spreadsheet)</summary>
+                <summary className="cursor-pointer font-semibold">Kirim nilai murid: {adaJalurKirim(kirim) ? 'aktif' : 'belum diatur'} (WhatsApp, grup, email<span className="edu-free">, atau Spreadsheet</span>)</summary>
                 <div className="mt-2 space-y-3 text-neutral-700">
                   <p>Isi jalur yang Anda mau. Setelah diisi, HTML yang Anda unduh atau salin ke Blogger sudah memuatnya, tanpa edit manual. Slide Kirim Hasil muncul otomatis di bagian akhir.</p>
                   <label className="block space-y-1"><span className="font-semibold">Nama guru penerima (tampil di tombol kirim)</span>
                     <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={data.kirim.namaGuru} onChange={(e) => ubahKirim({ namaGuru: e.target.value })} placeholder="Contoh: Bu Rina" /></label>
                   <Suspense fallback={<Rangka tinggi="h-32" />}><KirimNilaiPanel q={data.kirim as unknown as QuizSettings} onChange={(patch) => ubahKirim(patch as Partial<DataKirim>)} /></Suspense>
-                  <div className="space-y-2 border-t border-stone-300 pt-2">
+                  <div className="edu-free space-y-2 border-t border-stone-300 pt-2">
                     <h3 className="font-semibold text-sm text-neutral-900">Otomatis ke Google Spreadsheet (Apps Script)</h3>
                     <ol className="list-decimal pl-5 space-y-1">
                       <li>Tekan <b>Salin kode</b> atau <b>Unduh Code.gs</b>.</li>

@@ -49,6 +49,7 @@ export async function upsertGrade(userId: string, grade: Omit<GradeRecord, 'id'>
 
   if (error || !data) {
     console.error('[gradeService] upsertGrade error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 

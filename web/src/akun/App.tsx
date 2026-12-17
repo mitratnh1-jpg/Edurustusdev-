@@ -63,6 +63,7 @@ export default function App() {
     const { data } = db().auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true); if (ev === 'SIGNED_OUT') clearHint(); });
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(() => { document.documentElement.classList.toggle('edu-in', !!session); }, [session]);
   useEffect(() => {
     const f = () => setRoute(readHash());
     window.addEventListener('hashchange', f);

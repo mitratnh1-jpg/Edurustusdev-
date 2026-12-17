@@ -165,6 +165,14 @@
 - **Migrasi database cloud baru:** `supabase/migrations/20261227000000_edu_akses_pengguna.sql`, jalankan setelah 20261226. Aman dijalankan ulang. Tidak ada migrasi D1 dan tidak ada secret baru.
 - **Beban server:** daftar pengguna hanya dibaca saat admin membuka panel (satu kueri per halaman, 50 akun). Sesi gratis hanya menambah satu baris per guru. Unduh QR dibuat di peramban.
 
+## Tambahan: ruang kerja PRO tanpa jalur Free/Connected, bot hanya sebelum masuk, pesan batas Hadir
+
+- **Ruang kerja PRO hanya memakai Pro Cloud:** Quiz Studio dan Worksheet Studio di dalam akun langsung memakai Pro Cloud, tanpa pilihan Basic/Connected dan tanpa tombol Ganti jenis. Panduan Apps Script dan Google Spreadsheet di Quiz Studio, Lesson Planner, dan Learning Media Studio disembunyikan di ruang kerja; versi Free tidak berubah.
+- **Bot:** tombol asisten hanya tampil sebelum masuk. Di dasbor akun setelah masuk dan di dalam ruang kerja, bot tidak tampil.
+- **Hadir menampilkan alasan penolakan:** bila database menolak data baru (mis. batas PRO Gratis 1 kelas tercapai, batas bulanan, atau masih menunggu persetujuan), pesan aslinya kini tampil, bukan hanya "Gagal menyimpan kelas". Batas kelas PRO Gratis bisa diubah admin di `/admin` → Edu PRO → PRO Gratis → pengaturan `trial_cap_classes`.
+- Perbaikan kecil: teks "null" di beranda Worksheet Studio hilang.
+- Tidak ada migrasi baru.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:

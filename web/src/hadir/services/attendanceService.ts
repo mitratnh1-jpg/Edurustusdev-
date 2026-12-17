@@ -128,6 +128,7 @@ export async function createAttendanceSession(
 
   if (error || !data) {
     console.error('[attendanceService] createAttendanceSession error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 
@@ -167,6 +168,7 @@ export async function updateAttendanceSession(session: AttendanceSession): Promi
 
   if (error) {
     console.error('[attendanceService] updateAttendanceSession error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;
@@ -178,6 +180,7 @@ export async function deleteAttendanceSession(sessionId: string): Promise<boolea
 
   if (error) {
     console.error('[attendanceService] deleteAttendanceSession error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;
@@ -220,6 +223,7 @@ export async function upsertAttendanceRecord(
 
   if (error || !data) {
     console.error('[attendanceService] upsertAttendanceRecord error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 
@@ -269,6 +273,7 @@ export async function upsertAttendanceRecordsBatch(
 
   if (error) {
     console.error('[attendanceService] upsertAttendanceRecordsBatch error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;

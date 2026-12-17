@@ -425,6 +425,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           >
             <KirimNilaiPanel q={materiForm.quizSettings} onChange={(patch) => ws.updateMateriForm({ quizSettings: { ...materiForm.quizSettings, ...patch } })} />
           </Lipat>
+          <div className="edu-free">
           <Lipat
             judul="Otomatis lewat Google Apps Script"
             ket={kirim.skrip ? 'Tautan aktif: nilai murid masuk ke Google Spreadsheet Anda.' : 'Nilai masuk otomatis ke Google Spreadsheet, dan tiap unit punya halaman sendiri.'}
@@ -473,6 +474,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </button>
             )}
           </Lipat>
+          </div>
         </div>
         <SlideEditor
           slides={slidesAktif}
