@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addToCart, appStatus, APPS, canOpen, rp, tgl, type AppDef, type Me } from './lib';
 import { PlanInfo } from './Plans';
 
@@ -143,7 +143,16 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
   const [guide, setGuide] = useState(() => !seen(app.slug));
   const [started, setStarted] = useState(!guide);
   const ref = useRef<HTMLIFrameElement>(null);
+  const first = useRef(guide);
   const win = () => ref.current?.contentWindow as CloudWin | null | undefined;
+  useEffect(() => {
+    const f = () => { const st = history.state as { step?: string } | null; const k = st?.step || (first.current ? 'guide' : 'studio'); if (k === 'studio') { setStarted(true); setGuide(false); } else setGuide(true); };
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, []);
+  const step = (k: 'studio' | 'guide') => history.pushState({ edu: 1, step: k }, '', window.location.hash);
+  const mulai = () => { const st = history.state as { step?: string } | null; setStarted(true); setGuide(false); if (st && st.step === 'guide') history.back(); else step('studio'); };
+  const tutor = () => { setGuide(true); step('guide'); };
   const check = () => {
     setReady(true);
     let n = 0;
@@ -161,13 +170,13 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
           <span className="eh-sp" aria-hidden="true" />
           <div className="eh-acts">
             <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>
-            {!guide && <button type="button" className="eh-btn" onClick={() => setGuide(true)} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
+            {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
             <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke ruang kerja">←<span className="eh-txt"> Ruang kerja</span></button>
           </div>
         </div>
       </header>
-      {guide && <Guide app={app} start={() => { setStarted(true); setGuide(false); }} />}
+      {guide && <Guide app={app} start={mulai} />}
       {started && <>
         {!ready && !guide && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
         <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); check(); }} />

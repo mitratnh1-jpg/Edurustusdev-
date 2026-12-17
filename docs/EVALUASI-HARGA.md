@@ -1,41 +1,74 @@
-# Evaluasi harga per kursi (termasuk PRO Sekolah 30)
+# Evaluasi harga dan biaya infrastruktur
 
-Angka di bawah adalah perhitungan awal dengan asumsi tarif (bisa diubah di `/admin` → Edu PRO → Biaya operasional → Asumsi tarif). Tabel **Evaluasi harga per kursi** di panel admin menghitung ulang otomatis dari pemakaian nyata.
+Angka di bawah memakai harga paket yang aktif dan kuota di kode saat dokumen ini ditulis. Tarif dan kurs adalah asumsi; ubah di `/admin` → Edu PRO → Biaya operasional → Asumsi tarif. Panel admin menghitung ulang biaya dari pemakaian nyata, jadi angka di panel lebih akurat daripada dokumen ini.
 
 ## Asumsi
 
 - Kurs Rp16.500/USD.
-- Biaya tetap: Workers Paid $5 + paket database cloud $25 = $30 ≈ **Rp495.000/bulan**.
-- R2 $0,015/GB-bulan setelah 10 GB gratis; egress R2 gratis. D1 termasuk 5 GB.
-- Berkas murid dibaca lewat cache tepi Worker (mulai rilis ini), jadi operasi baca R2 kecil.
+- Biaya tetap: Cloudflare Workers Paid $5 + paket database cloud Pro $25 = $30 ≈ **Rp495.000/bulan**.
+- Workers Paid sudah mencakup 10 juta request/bulan, kuota baca/tulis D1 yang besar, D1 5 GB, dan R2 10 GB. R2 di atas itu $0,015/GB-bulan; egress R2 gratis.
+- Paket database cloud Pro mencakup database 8 GB dan 100 ribu pengguna aktif bulanan.
+- Halaman murid `/s/...` disajikan lewat cache tepi 60 detik. Rekap dimuat hanya saat dibuka. PDF dan Excel rekap dibuat di peramban guru.
+
+## Paket aktif
+
+| Paket | Harga | Kursi | Kuota utama |
+| --- | --- | --- | --- |
+| Lisensi satu aplikasi | Rp20.000/bulan | 1 | aplikasi itu saja |
+| Hadir | Rp25.000/bulan | 1 | Hadir |
+| PRO Guru | Rp29.000/bulan atau Rp249.000/tahun | 1 | semua studio + Hadir, 20 cadangan, 1 GB, 1.200 kiriman/bulan, 200 murid |
+| PRO Sekolah 20 | Rp249.000/bulan | 20 | kuota PRO Guru per kursi |
+| SADIRA PRO | Rp20.000/sesi | 1 | satu sesi pengambilan rapor; sesi pertama gratis |
+| PRO Gratis | Rp0 | 1 | persetujuan admin, 30 murid dan 60 kiriman seumur akun, 1 kelas Hadir |
+
+Pembelian bulanan minimal 3 bulan.
 
 ## Biaya variabel per guru, skenario terburuk
 
 | Komponen | Pemakaian maksimum | Biaya/bulan |
 | --- | --- | --- |
-| Penyimpanan R2 | 2 GB (kuota Complete/Sekolah) | 2 × $0,015 = $0,03 ≈ Rp495 |
-| Cadangan D1 | 60 × 1,5 MB = 90 MB | termasuk kuota D1 |
-| Kiriman murid | 600/bulan, beberapa baris D1 per kiriman | termasuk kuota tulis Workers Paid |
-| Baca berkas R2 | 100.000 baca tanpa cache | ≈ $0,04 ≈ Rp600 |
+| R2: berkas | 1 GB | ≈ $0,015 ≈ Rp250 |
+| R2: tautan murid | 50 tautan × 5 MB = 250 MB | ≈ Rp60 |
+| Cadangan dokumen (D1) | 20 × 1,5 MB = 30 MB | termasuk kuota D1 |
+| Kiriman murid (D1) | 1.200/bulan, beberapa baris per kiriman | termasuk kuota tulis |
+| Request Worker | halaman murid, mulai/kirim, rekap | termasuk 10 juta request |
+| Baca R2 | halaman murid lewat cache tepi | ≈ Rp600 bila tanpa cache sama sekali |
+| Chatbot AI | rate limit, maks. 320 token per jawaban | hampir nol |
 
-Total variabel per guru **< Rp1.500/bulan** walau kuota dipakai penuh. Biaya utama adalah biaya tetap dan waktu admin (verifikasi transfer, dukungan).
+Total variabel per guru **sekitar Rp300 sampai Rp1.500/bulan** walau kuota dipakai penuh.
 
-## Harga per kursi
+## Margin per kursi
 
-| Paket | Harga/bulan | Kursi | Harga per kursi | Margin per kursi setelah biaya variabel terburuk |
-| --- | --- | --- | --- | --- |
-| Lisensi satu aplikasi | Rp20.000 | 1 | Rp20.000 | ≈ Rp18.500 |
-| PRO Studio | Rp39.000 | 1 | Rp39.000 | ≈ Rp37.500 |
-| PRO Guru Complete | Rp69.000 | 1 | Rp69.000 | ≈ Rp67.500 |
-| PRO Sekolah 10 | Rp599.000 | 10 | Rp59.900 | ≈ Rp58.400 |
-| PRO Sekolah 30 | Rp1.599.000 | 30 | Rp53.300 | ≈ Rp51.800 |
+| Paket | Pemasukan per kursi/bulan | Margin setelah biaya variabel terburuk |
+| --- | --- | --- |
+| Lisensi satu aplikasi | Rp20.000 | ≈ Rp18.500 |
+| Hadir | Rp25.000 | ≈ Rp23.500 |
+| PRO Guru bulanan | Rp29.000 | ≈ Rp27.500 |
+| PRO Guru tahunan | ≈ Rp20.750 | ≈ Rp19.250 |
+| PRO Sekolah 20 | Rp12.450 | ≈ Rp10.950 |
+| SADIRA PRO | Rp20.000 per sesi | hampir utuh |
 
-Titik impas biaya tetap: ±10 kursi Sekolah 30, ±25 lisensi aplikasi, atau ±13 PRO Studio per bulan.
+## Titik impas
 
-## Kesimpulan untuk PRO Sekolah 30
+Biaya tetap Rp495.000/bulan tertutup oleh salah satu dari:
 
-1. **Harga Rp1.599.000 menguntungkan.** Satu kontrak Sekolah 30 menutup biaya tetap bulanan lebih dari 3 kali. Biaya variabel 30 guru dengan kuota penuh < Rp45.000.
-2. Diskon per kursi terhadap Sekolah 10 adalah 11% (Rp53.300 vs Rp59.900). Ini wajar untuk volume dan tidak perlu dinaikkan.
-3. Risiko utamanya bukan biaya cloud, melainkan **kursi kosong** (sekolah membayar 30 tetapi memakai sedikit) dan **beban dukungan**. Pantau "rata-rata kursi terpakai" di tabel paket (laporan `by_plan.seats_used_avg`).
-4. **Rekomendasi:** pertahankan harga. Evaluasi ulang setiap 3 bulan dengan panel admin. Bila rata-rata kursi terpakai Sekolah 30 < 15, pertimbangkan paket Sekolah 20 daripada menurunkan harga. Bila beban dukungan per sekolah tinggi, pertimbangkan minimal pembelian 6 bulan untuk paket sekolah.
-5. Harga tidak diubah di rilis ini. Bila diputuskan berubah, gunakan editor harga (beraudit); tagihan lama tidak terpengaruh.
+- ±18 PRO Guru bulanan,
+- ±26 PRO Guru tahunan,
+- ±27 lisensi satu aplikasi,
+- 2 kontrak PRO Sekolah 20 bila pemakaian wajar, atau 3 kontrak bila semua kursi memakai kuota penuh (2 × Rp219.000 = Rp438.000 masih di bawah biaya tetap).
+
+Sebelum titik impas, selisihnya ditanggung pemilik. Untuk menekan biaya di awal, database cloud dapat memakai paket gratis lalu naik ke Pro saat pelanggan berbayar sekitar 15 sampai 20. Risikonya: proyek gratis dijeda bila tidak dipakai seminggu, dan fitur cadangannya terbatas.
+
+Pengguna PRO Gratis hampir tidak menambah biaya karena kuotanya kecil dan butuh persetujuan admin.
+
+## Risiko yang perlu dipantau
+
+1. **Kapasitas D1, bukan biaya.** Satu database D1 maksimal 10 GB. Cadangan dokumen dan jawaban murid (disimpan 180 hari) ada di D1. Pemakaian wajar sekitar 30 sampai 70 MB per guru, jadi batas mulai terasa di kisaran 150 sampai 300 guru aktif. Bila mendekati, pindahkan isi cadangan dan isi jawaban ke R2 (tetap murah, egress gratis).
+2. **Kursi kosong pada PRO Sekolah 20.** Margin per kursi paling tipis. Pantau rata-rata kursi terpakai (`by_plan.seats_used_avg`).
+3. **Waktu admin.** Verifikasi transfer, persetujuan PRO Gratis, dan dukungan adalah biaya terbesar. Pembelian minimal 3 bulan dan paket tahunan mengurangi beban ini.
+
+## Rekomendasi
+
+- Harga saat ini tidak merugikan setelah titik impas. Biaya per guru jauh di bawah harga per kursi.
+- Evaluasi ulang setiap 3 bulan dari panel admin, terutama jumlah pelanggan berbayar terhadap biaya tetap dan ukuran database D1.
+- Bila harga diubah, gunakan editor harga (beraudit); tagihan lama tidak terpengaruh.

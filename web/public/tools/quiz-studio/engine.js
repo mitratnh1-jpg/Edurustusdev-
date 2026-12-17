@@ -280,7 +280,27 @@
     }
 
     // ---------- Hasil ----------
+    function mood(sc) {
+      if (sc == null) return ['\ud83d\udcdd', 'Jawabanmu sudah diterima.', 'Sebagian jawaban dinilai guru. Nilai akhir menyusul.'];
+      sc = Number(sc);
+      return sc >= 90 ? ['\ud83c\udfc6', 'Luar biasa!', 'Hasil kerjamu sangat baik. Pertahankan!'] : sc >= 75 ? ['\ud83c\udf89', 'Hebat!', 'Kamu sudah menguasai sebagian besar materi.'] : sc >= 60 ? ['\ud83d\udc4d', 'Bagus!', 'Sedikit lagi. Ulangi bagian yang belum tepat.'] : ['\ud83d\udcaa', 'Tetap semangat!', 'Pelajari lagi materinya. Kamu pasti bisa.'];
+    }
+    function cloudResult(rep, srv, failure) {
+      rootEl.textContent = ''; rootEl.classList.remove('qs-run');
+      rootEl.append(el('h1', {}, rep.quiz_title || 'Kuis'), el('p', { class: 'qs-muted' }, rep.student.name + (rep.student['class'] ? ' / ' + rep.student['class'] : '')));
+      if (failure || !srv) {
+        rootEl.append(el('div', { class: 'qs-card qs-done' }, el('div', { class: 'qs-emo', 'aria-hidden': 'true' }, '\u23f3'), el('p', { class: 'qs-done-t' }, 'Nilai belum terkirim'), el('p', { class: 'qs-muted' }, (failure && failure.message ? failure.message + ' ' : '') + 'Jawabanmu tersimpan. Periksa internet, lalu tekan Kirim ulang.'),
+          el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { send(st.reason || 'manual'); } }, 'Kirim ulang')));
+        return;
+      }
+      var R = srv, m = mood(R.score);
+      rootEl.append(el('div', { class: 'qs-card qs-done' }, el('div', { class: 'qs-emo', 'aria-hidden': 'true' }, m[0]), el('p', { class: 'qs-done-t' }, m[1]),
+        el('p', { class: 'qs-done-n' }, R.score == null ? 'Menunggu penilaian guru' : el('span', {}, el('b', {}, String(R.score)), ' / 100')), el('p', { class: 'qs-muted' }, m[2]),
+        el('p', { class: 'qs-muted' }, 'Benar ' + (R.correct || 0) + ' · Salah ' + (R.wrong || 0) + (R.manual_pending ? ' · Dinilai guru ' + R.manual_pending : ''))),
+        el('div', { class: 'qs-notice' }, 'Nilai sudah diterima guru. Jawaban tidak bisa diubah lagi.'));
+    }
     function showResult(rep, srv, failure) {
+      if (connected && /^https:\/\/edu\.rutusdev\.com\/api\/edu\/q\//.test(C.endpoint)) return cloudResult(rep, srv, failure);
       rootEl.textContent = ''; rootEl.classList.remove('qs-run'); var s = rep.activity_summary, R = rep.result;
       rootEl.append(el('h1', {}, 'Hasil: ' + (rep.quiz_title || 'Kuis')));
       if (failure) rootEl.append(el('div', { class: 'qs-notice' }, 'Hasil belum terkonfirmasi diterima guru (' + (failure.message || failure.code || 'gagal') + '). Jawaban Anda tersimpan di perangkat ini. Coba kirim ulang, atau unduh laporan dan kirim ke guru secara manual.', el('br'), failure.code === 'expired' || failure.code === 'inactive' || failure.code === 'attempt_limit' ? null : el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { finished = true; send(st.reason || 'manual'); } }, 'Kirim ulang')));

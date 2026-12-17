@@ -1,4 +1,7 @@
-import React, { Suspense, lazy, useCallback, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { getSupabase } from './lib/supabase';
+import { sinkronOtomatis } from '../akun/nilaiHadir';
 import { Navbar } from './components/Navbar';
 import { Drawer } from './components/Drawer';
 import { TabContent } from './components/TabContent';
@@ -8,6 +11,8 @@ import { ParentPortalModal } from './components/ParentPortalModal';
 import { ClassManagementModal } from './components/ClassManagementModal';
 import { AuthLoadingScreen } from './components/AuthLoadingScreen';
 import { Footer } from './components/Footer';
+import { SetupWizard } from './components/SetupWizard';
+import { useStudents } from './hooks/useStudents';
 
 import { ActiveTab, ClassRoom, Student } from './types';
 import { useAuth } from './contexts/AuthContext';
@@ -79,6 +84,18 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const { userId } = useAuth();
   const { teacher } = profileApi;
   const { printConfig, schoolName } = printSettings;
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (isDemoMode || !userId) return;
+    const sb = getSupabase();
+    const api = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+      const { data } = await sb.auth.getSession();
+      const r = await fetch('/api/edu/' + path, { ...init, headers: { ...(init.headers as Record<string, string> || {}), Authorization: 'Bearer ' + (data.session?.access_token || '') } });
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json() as Promise<T>;
+    };
+    sinkronOtomatis(sb, userId, api).then(n => { if (n) { qc.invalidateQueries({ queryKey: ['grades'] }); showToast('Nilai masuk', `${n} nilai dari kuis, lembar kerja, atau materi masuk ke buku nilai.`); } }).catch(() => { });
+  }, [isDemoMode, userId]);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('presensi');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -103,6 +120,12 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
     workspace;
 
   const openClassManagement = useCallback(() => setIsClassModalOpen(true), []);
+  const setupStudents = useStudents(activeClass, !workspace.isInitialLoading && !!activeClass);
+  const [setupOn, setSetupOn] = useState(false);
+  const [setupAdd, setSetupAdd] = useState(false);
+  const needSetup = !workspace.isInitialLoading && (classes.length === 0 || (!!activeClass && !setupStudents.isLoading && setupStudents.students.length === 0));
+  useEffect(() => { if (needSetup) setSetupOn(true); }, [needSetup]);
+  const inSetup = needSetup || setupOn;
   const openParentLink = useCallback(() => setIsParentPortalOpen(true), []);
   const openWhatsApp = useCallback((target?: Student) => {
     setTargetStudentWA(target);
@@ -170,7 +193,15 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 pb-12">
-        <TabContent
+        {inSetup ? (
+          <SetupWizard
+            activeClass={classes.length ? activeClass : null}
+            students={setupStudents.students}
+            onCreateClass={() => { setSetupAdd(true); setIsClassModalOpen(true); }}
+            onImport={setupStudents.importStudents}
+            onDone={() => setSetupOn(false)}
+          />
+        ) : <TabContent
           activeTab={activeTab}
           onNavigateTab={setActiveTab}
           workspace={workspace}
@@ -186,7 +217,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
           onOpenClassManagement={openClassManagement}
           onOpenParentLink={openParentLink}
           onOpenWhatsApp={openWhatsApp}
-        />
+        />}
       </main>
 
       <WhatsAppModal
@@ -228,7 +259,8 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
 
       <ClassManagementModal
         isOpen={isClassModalOpen}
-        onClose={() => setIsClassModalOpen(false)}
+        onClose={() => { setIsClassModalOpen(false); setSetupAdd(false); }}
+        startAdd={setupAdd}
         classes={classes}
         activeClass={activeClass}
         onSelectClass={selectClass}

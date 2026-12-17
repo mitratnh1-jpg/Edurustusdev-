@@ -321,3 +321,23 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Unduhan rekap: `table()` di `recap()` menyusun baris yang sama untuk CSV, Excel (`xlsxOf`, zip tanpa kompresi buatan sendiri, tanpa pustaka luar), dan PDF (iframe tersembunyi + `print()`).
 - Worksheet mengirim `guard: {violations, hidden, fullscreen_exit}` bersama `rutus-worksheet-submit`; Worker menyimpannya sebagai `result.warnings`. Rekap membaca `warnings` (worksheet dan kuis) atau `violations`.
 - `ws.guard === false` mematikan mode fokus untuk satu lembar. Kiriman cloud worksheet berjalan otomatis di `report()`; status terkirim disimpan di `rep.sent` agar tidak terkirim ulang saat halaman dimuat lagi.
+- Kunci setelah kirim: `sudah(kind, ref, name_key)` di Worker membaca `edu_attempts` (collector, kind, quiz_id, name_key). `rutus-worksheet-check` mengembalikan `{already, result}`; kiriman worksheet/materi kedua mengembalikan `{duplicate:true, already:true, result}` tanpa menulis. Engine worksheet (`cloudEp()`, `done()`, `cloudReport()`) dan engine quiz (`cloudResult()`) menampilkan kartu nilai berekspresi tanpa unduhan. Materi mematikan semua isian setelah sukses.
+
+## Riwayat navigasi akun
+
+- `go(r, rep)` di `web/src/akun/App.tsx` memakai `pushState({edu:1})` untuk perpindahan oleh guru dan `replaceState` untuk pengalihan otomatis. `Frame` di `Ruang.tsx` mencatat langkah `{step:'studio'|'guide'}` pada hash yang sama dan membacanya lewat `popstate`. `CartView` mendorong `#checkout` dan mendengar `hashchange`.
+
+## Integrasi nilai dan daftar murid Hadir
+
+- `share()` di `edu-cloud.js` membaca `classes` dan `students` lewat REST database cloud dengan token guru (RLS). Pilihan kelas disimpan di `localStorage` `edu.roster.<id tautan>`. `prep(html, ros)` menyisipkan `window.AX_ROSTER=[{k:kelas, n:[[nama, no_urut]]}]` dan skrip `RS` yang mengganti isian nama/kelas (`we-n/we-c`, `qs-name/qs-class/qs-num`, `axgn/axgk`, `axnm/axkl` bila tanpa gerbang) dengan pilihan kelas lalu nama. Isian asli tetap ada dan diisi lewat event `input`, jadi engine tidak berubah.
+- `web/src/akun/nilaiHadir.ts` dipakai Akun dan Hadir: `kelasHadir`, `muridHadir`, `nilaiHadir`, `cocokkan` (sama persis, lalu awalan unik bila longgar), `terapkan` (isi kolom `f0..f14`/`sts`/`sas`, lewati yang terisi kecuali timpa), `simpan` (upsert `grades` per `class_id,student_id`), `sinkronOtomatis` (jeda 5 menit, `edu.nilai.sync`).
+- API Worker `GET/PUT/DELETE /api/edu/links` untuk `edu_grade_links (uid, kind, ref, collector, title, class_id, class_name, kolom, auto, synced_at)`, maksimal 200 per guru.
+- Hadir memanggil `sinkronOtomatis` saat masuk (bukan mode simulasi) lalu menyegarkan kueri `grades`.
+- `SetupWizard` di Hadir tampil selama belum ada kelas atau kelas aktif belum punya murid; `ClassManagementModal` menerima `startAdd` agar langsung membuka formulir kelas baru.
+
+## Pembatasan kiriman murid
+
+- Satu kiriman = satu murid yang selesai (kuis, lembar kerja, atau materi). Batas per guru per bulan dari `submissions_month` paket: PRO Gratis 60 (pengaturan `trial_submissions`), PRO Guru 1.200, PRO Sekolah 20 1.200 per guru. Admin bisa mengubahnya di panel admin.
+- `ownerOk(env, uid, app, slack, reserve)`: `reserve` (kuis saat `start`) menambahkan sesi `issued` yang belum kedaluwarsa. Lembar kerja/materi memeriksa ketat di awal (`slack` 1) dan memberi toleransi 1,1 saat kirim.
+- Sesi kuis yang ditinggal tetap memegang satu slot sampai kedaluwarsa (durasi kuis + 10 menit, atau 6 jam 10 menit tanpa timer).
+

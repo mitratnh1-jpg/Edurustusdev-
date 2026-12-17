@@ -136,6 +136,14 @@ const cid = j.id, tok = j.admin_token; ok(/^[a-z0-9]{24}$/.test(cid) && tok.leng
   ok(r.status === 200 && a1.id === a2.id && a1.id !== cid && a1.admin_token !== a2.admin_token, 'pengumpul otomatis hanya satu per guru, token diperbarui');
   r = await call('/api/edu/collectors', { headers: auth(T1) }); const cl = await r.json(); ok(cl.collectors.filter(x => x.label === 'Pengumpul otomatis').length === 1, 'daftar pengumpul berisi satu pengumpul otomatis');
   await call('/api/edu/collectors/' + a1.id, { method: 'DELETE', headers: auth(T1) }); }
+{ const lk = (m, b) => call('/api/edu/links', { method: m, headers: auth(T1, { 'Content-Type': 'application/json' }), body: b ? JSON.stringify(b) : undefined });
+  const L = { kind: 'worksheet', ref: 'ws-1', collector: cid, title: 'Ekosistem', class_id: '11111111-1111-4111-8111-111111111111', class_name: '7A', kolom: 'f2', auto: true };
+  r = await lk('PUT', L); ok(r.status === 200, 'sambungan nilai Hadir tersimpan');
+  r = await lk('PUT', { ...L, kolom: 'f99' }); ok(r.status === 400, 'kolom nilai Hadir divalidasi');
+  r = await lk('PUT', { ...L, class_id: 'bukan' }); ok(r.status === 400, 'kelas Hadir divalidasi');
+  r = await lk('PUT', { ...L, auto: false, synced_at: '2026-12-17T07:00:00.000Z' }); r = await lk('GET'); j = await r.json(); ok(j.links.length === 1 && j.links[0].auto === 0 && j.links[0].kolom === 'f2' && j.links[0].synced_at === '2026-12-17T07:00:00.000Z', 'sambungan nilai diperbarui, bukan digandakan');
+  r = await call('/api/edu/links', { headers: auth(T2) }); j = await r.json(); ok(j.links.length === 0, 'sambungan nilai milik guru lain tidak terlihat');
+  r = await lk('DELETE', { kind: 'worksheet', ref: 'ws-1' }); r = await lk('GET'); j = await r.json(); ok(j.links.length === 0, 'sambungan nilai bisa dihapus'); }
 const qpost = (b) => call('/api/edu/q/' + cid, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(b) });
 r = await call('/api/edu/q/' + cid, { headers: { Accept: 'text/html,application/xhtml+xml', 'Sec-Fetch-Dest': 'document' } }); { const t = await r.text(); ok(r.status === 200 && t.includes('bukan tautan murid') && /text\/html/.test(r.headers.get('content-type')), 'alamat pengumpul yang dibuka di peramban menampilkan penjelasan'); }
 r = await call('/api/edu/q/' + cid); j = await r.json(); ok(j.ok && j.service === 'quiz-studio-connected', 'ping GET pengumpul tetap JSON');
@@ -158,10 +166,14 @@ ok(j.results.length === 2 && j.results.some(x => x.kind === 'quiz' && x.result.a
 r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T2) }); ok(r.status !== 200, 'hasil tidak terbaca guru lain');
 r = await call(`/api/edu/collectors/${cid}/results?ref=ws-1`, { headers: auth(T1) }); j = await r.json(); ok(j.results.length === 1 && j.results[0].kind === 'worksheet', 'rekap studio memfilter per lembar');
 ok(j.results[0].result.warnings === 2, 'jumlah keluar halaman mode fokus tersimpan');
+r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, student: { name: 'sari', class: '7a' } }); j = await r.json(); ok(j.ok && j.already && j.result.score === 80, 'cek awal: murid yang sudah mengirim dikenali');
+r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, student: { name: 'Budi', class: '7A' } }); j = await r.json(); ok(j.ok && j.already === false, 'cek awal: murid baru boleh mulai');
+r = await qpost({ ...ws, attempt: 'ws-1|Sari|2027', result: { ...ws.result, score: 100 } }); j = await r.json(); ok(j.ok && j.already && j.result.score === 80, 'kiriman ulang nama yang sama ditolak, nilai lama dipakai');
 { const mt = { format: 'rutus-materi-submit', ref: 'unit-1', app: 'lesson-planner', materi: 'Ekosistem', nama: 'Rina', kelas: '7B', nilai: 75, benar: 3, soal: 4, uraian: ['1. Air penting'], refleksi: ['1. Suka - senang'] };
   r = await qpost(mt); j = await r.json(); ok(j.ok, 'kiriman materi diterima pengumpul cloud');
   r = await qpost(mt); j = await r.json(); ok(j.ok && j.duplicate, 'kiriman materi ganda diabaikan');
   r = await qpost({ ...mt, nama: '' }); j = await r.json(); ok(!j.ok, 'kiriman materi tanpa nama ditolak');
+  r = await qpost({ ...mt, nilai: 100, uraian: ['1. Ubah jawaban'] }); j = await r.json(); ok(j.ok && j.already && j.result.score === 75, 'materi: kiriman ulang nama yang sama tidak mengubah nilai');
   r = await call(`/api/edu/collectors/${cid}/results?ref=unit-1`, { headers: auth(T1) }); j = await r.json();
   ok(j.results.length === 1 && j.results[0].kind === 'materi' && j.results[0].result.score === 75 && j.results[0].result.pending === 1 && j.results[0].result.rows.length === 2, 'rekap materi terbaca dengan uraian dan refleksi');
   db.prepare('UPDATE edu_usage SET submissions = submissions - 1').run(); }
@@ -271,6 +283,14 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
   const gid2 = j.id;
   r = await call('/api/edu/q/' + gid2, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(wsg(5)) }); j = await r.json();
   ok(j.ok, 'PRO Gratis: jatah kiriman diisi ulang bulan berikutnya');
+  { const tk2 = db.prepare('SELECT id FROM edu_collectors WHERE id = ?').get(gid2) && (await (await call('/api/edu/collectors/' + gid2 + '/token', { method: 'POST', headers: auth(T3) })).json()).admin_token;
+    const qp = (b) => call('/api/edu/q/' + gid2, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) });
+    r = await qp({ action: 'registerQuiz', admin_token: tk2, config: { ...cfg, quiz_id: 'qz-g' } }); j = await r.json(); ok(j.ok, 'PRO Gratis: kuis terdaftar');
+    r = await qp({ action: 'start', quiz_id: 'qz-g', quiz_version: 1, student_name: 'Andi', student_class: '7B' }); const s1 = await r.json(); ok(s1.ok, 'PRO Gratis: murid pertama boleh mulai kuis');
+    r = await qp({ action: 'start', quiz_id: 'qz-g', quiz_version: 1, student_name: 'Beni', student_class: '7B' }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: murid yang sedang mengerjakan ikut dihitung, mulai serentak tidak melewati kuota');
+    r = await qp({ action: 'submit', quiz_id: 'qz-g', quiz_version: 1, attempt_id: s1.attempt_id, token: s1.token, answers: { a: ['B'] } }); j = await r.json(); ok(j.ok, 'PRO Gratis: murid yang sudah mulai tetap bisa mengirim');
+    r = await qp({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-x' }, student: { name: 'Cici', class: '7B' } }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: lembar kerja menolak di awal bila kuota habis');
+    r = await qp({ format: 'rutus-materi-check', ref: 'm-x', nama: 'Cici', kelas: '7B' }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: materi menolak di awal bila kuota habis'); }
   for (let i = 0; i < 2; i++) await call('/api/edu/docs/lesson-planner/s' + i, { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i }) });
   r = await call('/api/edu/docs/lesson-planner/s9', { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i: 9 }) }); j = await r.json();
   ok(r.status === 409 && /Batas 2 cadangan/.test(j.detail) && /Beli paket berbayar/.test(j.detail), 'PRO Gratis: batas 2 cadangan menawarkan paket berbayar');

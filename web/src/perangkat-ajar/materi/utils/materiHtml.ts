@@ -773,8 +773,11 @@ document.addEventListener('fullscreenchange',ubah);document.addEventListener('we
 function val(id){var e=document.getElementById(id);return e?e.value.trim():''}
 function mulai(){var a=val('axgn'),b=val('axgk');
 if(!a||!b){document.getElementById('axgm').textContent='Isi nama lengkap dan kelas dahulu.';return}
-var x=document.getElementById('axnm'),y=document.getElementById('axkl');if(x){x.value=a;x.readOnly=true}if(y){y.value=b;y.readOnly=true}
-document.getElementById('axgm').textContent='';siap=true;fs();go(1)}
+var gm=document.getElementById('axgm'),ep=window.AX_EXEC;
+function lanjut(){var x=document.getElementById('axnm'),y=document.getElementById('axkl');if(x){x.value=a;x.readOnly=true}if(y){y.value=b;y.readOnly=true}gm.textContent='';siap=true;go(1)}
+function keluar(t){if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});gm.textContent=t}
+fs();if(!ep)return lanjut();gm.textContent='Memeriksa...';
+fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({format:'rutus-materi-check',ref:window.AX_REF||'',app:window.AX_APP||'',nama:a,kelas:b})}).then(function(r){return r.json()}).then(function(d){if(d&&d.already)return keluar('Kamu sudah mengirim materi ini. Nilai yang tercatat: '+(d.result&&d.result.score!=null?d.result.score:'menunggu guru')+'. Jawaban tidak bisa diubah lagi.');if(d&&d.ok===false&&(d.code==='inactive'||d.code==='disabled'))return keluar(d.message||'Pengumpulan belum bisa menerima jawaban.');lanjut()},function(){lanjut()})}
 function nil(q,ok){if(!q.hasAttribute('data-f'))q.setAttribute('data-f',ok?'b':'s');
 q.querySelector('.f').textContent=ok?'\u2705 Tepat!':'\u274C Belum tepat, coba lagi'}
 function rapi(t){return String(t).toLowerCase().replace(/\s+/g,' ').trim()}
@@ -831,7 +834,7 @@ if(window.AX_EXEC&&hb){sp.style.display='none';hb.textContent='Selesai dan kirim
 sp.onclick=function(){var r=tampil();if(!r.nama||!r.kelas){msg('Isi nama dan kelas dahulu, lalu tekan '+(window.AX_EXEC?'Selesai dan kirim nilai':'kirim')+' lagi.');return}
 sp.disabled=true;if(hb&&window.AX_EXEC)hb.disabled=true;msg('Mengirim...');
 fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({format:'rutus-materi-submit',ref:window.AX_REF||'',app:window.AX_APP||'',materi:CFG.t,nama:r.nama,kelas:r.kelas,nilai:r.skor,benar:r.benar,soal:r.pg,uraian:r.uraian,refleksi:r.refleksi})})
-.then(function(x){return x.json()}).then(function(x){if(!x.ok)throw 0;msg('Nilai sudah diterima guru.')})
+.then(function(x){return x.json()}).then(function(x){if(!x.ok)throw 0;var v=x.already&&x.result?x.result.score:r.skor;var sc=v==null||v===''?null:Number(v),e=sc==null?'\ud83d\udcdd Jawabanmu sudah diterima guru.':sc>=90?'\ud83c\udfc6 Luar biasa!':sc>=75?'\ud83c\udf89 Hebat!':sc>=60?'\ud83d\udc4d Bagus!':'\ud83d\udcaa Tetap semangat!';var sb=document.getElementById('axs');if(sb&&sc!=null)sb.textContent=String(sc);msg(e+' '+(x.already?'Kamu sudah mengirim sebelumnya. Nilai yang tercatat '+(sc==null?'menunggu guru':sc)+'. ':sc==null?'':'Nilai sudah diterima guru. ')+'Jawaban tidak bisa diubah lagi.');var q=R.querySelectorAll('input,textarea,select,button:not(#axb):not(#axn):not(#axf):not(.rv)'),j;for(j=0;j<q.length;j++){q[j].disabled=true}if(hb)hb.style.display='none';if(cb)cb.style.display='none'})
 .catch(function(){sp.disabled=false;if(hb)hb.disabled=false;msg('Pengiriman belum terkonfirmasi. Periksa internet lalu coba lagi, atau pakai Salin ringkasan.')})}}
 document.getElementById('axb').onclick=function(){go(i-1)};
 document.getElementById('axn').onclick=function(){go(i+1)};
