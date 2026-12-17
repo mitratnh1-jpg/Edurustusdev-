@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ActiveTab, DataSoalItem, TipePilihanGanda } from '../types';
 import { MediaStimulusRenderer } from './MediaStimulusRenderer';
-import { adalahFotoUnggahan } from '../utils/media';
+import { adalahFotoUnggahan, fotoPro, unggahFotoPro } from '../utils/media';
 import { Search, Trash2, Edit3, Check, Image as ImageIcon, Upload, Plus, X, FileSpreadsheet } from 'lucide-react';
 import { tipeDiizinkan, bentukBelumTersedia } from '../utils/bentukTes';
 
@@ -212,6 +212,15 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       window.alert('File harus berupa gambar (png, jpg, webp, svg, gif).');
+      return;
+    }
+    if (fotoPro()) {
+      unggahFotoPro(file).then((url) => setEditBuffer((prev) => ({
+        ...prev,
+        mediaType: 'image',
+        mediaUrl: url,
+        mediaCaption: prev.mediaCaption || `Gambar ${editingNo ?? ''}`.trim(),
+      })), (err: unknown) => window.alert(err instanceof Error ? err.message : 'Unggah foto gagal.'));
       return;
     }
     const reader = new FileReader();
@@ -549,7 +558,7 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
                     <input type="file" accept="image/*" className="hidden" onChange={handleUploadGambar} />
                   </label>
                   <p className="text-xs text-slate-600">
-                    Format JPG, PNG, atau WebP. Foto diperkecil otomatis dan disimpan di browser ini, tidak diunggah ke server.
+                    {fotoPro() ? 'Format JPG, PNG, atau WebP. Foto dikompres maksimal lalu disimpan di cloud akun Anda.' : 'Format JPG, PNG, atau WebP. Foto diperkecil otomatis dan disimpan di browser ini, tidak diunggah ke server.'}
                   </p>
                 </div>
               ) : (

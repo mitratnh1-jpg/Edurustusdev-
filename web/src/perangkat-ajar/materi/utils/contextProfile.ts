@@ -1,7 +1,7 @@
 /**
  * Context Profile + Instructional Content Engine (Wave 5A/5B).
  *
- * - Profil konteks: dimensi (identitas, peserta didik, lingkungan, sumber daya, target, kedalaman) lengkap dengan
+ * - Profil konteks: dimensi (identitas, murid, lingkungan, sumber daya, target, kedalaman) lengkap dengan
  *   SUMBER datanya: `guru` (diisi eksplisit), `fallback-jenjang` (profil umum jenjang), atau `kosong`.
  *   Data yang tidak diisi guru tidak pernah ditulis seolah-olah fakta; ia ditandai asumsi.
  * - Strategi mata pelajaran dan pemilihan lapisan kedalaman materi berdasarkan tujuan, waktu, jenjang, kompleksitas.
@@ -87,7 +87,7 @@ export const LAPISAN_MATERI: InfoLapisanMateri[] = [
   { id: 'konsep-inti', nama: 'Konsep inti', pertanyaan: 'Apa definisi, prinsip, istilah, atau ide utamanya?', keluaran: 'Penjelasan ringkas dan istilah kunci' },
   { id: 'alasan-mekanisme', nama: 'Alasan & mekanisme', pertanyaan: 'Mengapa hal itu terjadi? Bagaimana prosesnya?', keluaran: 'Hubungan sebab-akibat, proses, prinsip' },
   { id: 'contoh', nama: 'Contoh', pertanyaan: 'Seperti apa penerapannya dalam situasi nyata?', keluaran: 'Contoh terarah dan contoh tandingan' },
-  { id: 'aplikasi', nama: 'Aplikasi', pertanyaan: 'Bagaimana peserta didik menggunakannya?', keluaran: 'Tugas, demonstrasi, prosedur, pemecahan masalah' },
+  { id: 'aplikasi', nama: 'Aplikasi', pertanyaan: 'Bagaimana murid menggunakannya?', keluaran: 'Tugas, demonstrasi, prosedur, pemecahan masalah' },
   { id: 'miskonsepsi', nama: 'Miskonsepsi', pertanyaan: 'Kesalahan pemahaman apa yang umum terjadi?', keluaran: 'Kontra-contoh, klarifikasi, pertanyaan diagnostik' },
   { id: 'latihan-bertahap', nama: 'Latihan bertahap', pertanyaan: 'Bagaimana dukungan dikurangi secara bertahap?', keluaran: 'Worked example → latihan terbimbing → mandiri' },
   { id: 'transfer', nama: 'Transfer', pertanyaan: 'Bagaimana konsep dipakai pada situasi baru?', keluaran: 'Kasus baru, proyek, refleksi, tantangan' },
@@ -161,8 +161,8 @@ export function bangunProfilKonteks(data: PromptFormData): ProfilKonteks {
   if (!isi(data.topikMateri)) kosong.push('Topik materi');
   if (!isi(data.jenjangKelasFase)) kosong.push('Jenjang/kelas/fase');
 
-  const awal = ambil(isi(data.pengetahuanAwalSiswa), undefined, 'Pengetahuan awal peserta didik');
-  const kendala = ambil(isi(data.karakterSiswaKendala), prof?.karakter, 'Karakter dan hambatan peserta didik');
+  const awal = ambil(isi(data.pengetahuanAwalSiswa), undefined, 'Pengetahuan awal murid');
+  const kendala = ambil(isi(data.karakterSiswaKendala), prof?.karakter, 'Karakter dan hambatan murid');
   const lingkungan = ambil(isi(data.konteksDekatSiswa) || isi(data.konteksMasalah?.lingkunganPenerapan), prof ? `lingkungan umum jenjang ${prof.jenjang} (${prof.penerapan})` : undefined, 'Lingkungan belajar');
   const perangkat = (data.perangkat || []).length ? `${data.perangkat.join(', ')}; internet ${data.internet || 'tidak dinyatakan'}` : '';
   const sumberDaya = ambil(perangkat, undefined, 'Sumber daya (perangkat dan internet)');
@@ -171,7 +171,7 @@ export function bangunProfilKonteks(data: PromptFormData): ProfilKonteks {
   const lapisan = pilihLapisanMateri(data);
   const dimensi: DimensiKonteks[] = [
     { kunci: 'identitas', nama: 'Identitas pembelajaran', nilai: identitasNilai, sumber: identitasNilai ? 'guru' : 'kosong', dampak: 'Tingkat bahasa, kompleksitas, contoh, prasyarat' },
-    { kunci: 'peserta-didik', nama: 'Peserta didik', nilai: [awal.nilai && `Pengetahuan awal: ${awal.nilai}`, kendala.nilai && `Karakter/hambatan: ${kendala.nilai}`].filter(Boolean).join('; '), sumber: awal.sumber === 'guru' || kendala.sumber === 'guru' ? 'guru' : kendala.sumber, dampak: 'Scaffolding, diferensiasi, tempo, dukungan' },
+    { kunci: 'peserta-didik', nama: 'Murid', nilai: [awal.nilai && `Pengetahuan awal: ${awal.nilai}`, kendala.nilai && `Karakter/hambatan: ${kendala.nilai}`].filter(Boolean).join('; '), sumber: awal.sumber === 'guru' || kendala.sumber === 'guru' ? 'guru' : kendala.sumber, dampak: 'Scaffolding, diferensiasi, tempo, dukungan' },
     { kunci: 'lingkungan', nama: 'Lingkungan', nilai: lingkungan.nilai, sumber: lingkungan.sumber, dampak: 'Pemilihan kasus yang dekat; tidak mengarang kondisi setempat' },
     { kunci: 'sumber-daya', nama: 'Sumber daya', nilai: sumberDaya.nilai, sumber: sumberDaya.sumber, dampak: 'Aktivitas realistis dan alternatif low-resource' },
     { kunci: 'target', nama: 'Target', nilai: target.nilai, sumber: target.sumber, dampak: 'Mengikat isi, aktivitas, dan asesmen' },

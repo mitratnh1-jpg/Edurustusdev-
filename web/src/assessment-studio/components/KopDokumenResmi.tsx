@@ -1,4 +1,5 @@
 import React from 'react';
+import { adalahFotoUnggahan } from '../utils/media';
 import { IdentitasSekolahGuru } from '../types';
 
 interface KopDokumenResmiProps {
@@ -12,7 +13,7 @@ export const KopDokumenResmi: React.FC<KopDokumenResmiProps> = ({
 }) => {
   // Logo hanya dari unggahan perangkat (data URL); tautan luar tidak ditampilkan.
   const logoMentah = identitas?.logoUrl?.trim() || '';
-  const logoUrl = logoMentah.startsWith('data:image/') ? logoMentah : '';
+  const logoUrl = adalahFotoUnggahan(logoMentah) ? logoMentah : '';
   const instansi1 = identitas?.instansiAtas1?.trim() || '';
   const instansi2 = identitas?.instansiAtas2?.trim() || '';
   const namaSekolah = identitas?.namaSekolah?.trim() || '';

@@ -3,6 +3,8 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { barisSoal, JENIS_SOAL, parseSoalBaris, idYoutube, type JenisSoal } from '../materi/utils/soalLatihan';
 import { samakanSlideTersimpan } from '../materi/utils/materiHtml';
 import type { WorkflowUnit } from './types';
+import { gambarPro } from './TautanMurid';
+import { UnggahGambarPro } from './UnggahGambarPro';
 
 interface Props {
   unit: WorkflowUnit;
@@ -210,9 +212,13 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
           />
         )}
 
-        <input className="rt-input" type="url" value={gambar} onChange={(e) => setGambar(e.target.value)} aria-label="Tautan gambar" placeholder="Tautan gambar Google Drive / Google Foto (opsional)" />
-        <input className="rt-input" type="url" value={video} onChange={(e) => setVideo(e.target.value)} aria-label="Tautan video YouTube" placeholder="Tautan video YouTube (opsional)" />
-        <p className="text-[11px] text-neutral-600">Akses Drive: siapa saja yang memiliki link. Media tampil di HTML materi.</p>
+        {gambarPro() ? (
+          <UnggahGambarPro label="Unggah gambar soal" value={gambar} onChange={setGambar} />
+        ) : (
+          <input className="rt-input" type="url" value={gambar} onChange={(e) => setGambar(e.target.value)} aria-label="Tautan gambar" placeholder="Tautan gambar Google Drive / Google Foto (opsional)" />
+        )}
+        <input className="rt-input" type="url" value={video} onChange={(e) => setVideo(e.target.value)} aria-label="Tautan video YouTube" placeholder="Tautan video YouTube (opsional, tampil tersemat)" />
+        <p className="text-[11px] text-neutral-600">{gambarPro() ? 'Video YouTube otomatis tersemat di slide. Gambar tersimpan di cloud akun Anda.' : 'Akses Drive: siapa saja yang memiliki link. Media tampil di HTML materi.'}</p>
         <div className="flex flex-wrap gap-2">
           <input className="rt-input flex-1 min-w-[12rem]" value={audio} onChange={(e) => setAudio(e.target.value)} aria-label="Teks audio" placeholder="Soal listening: kalimat yang dibacakan suara komputer (opsional)" />
           <select className="rt-input w-auto" value={bahasa} onChange={(e) => setBahasa(e.target.value)} aria-label="Bahasa suara">

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { AlertCircle, ImagePlus, Info, Trash2 } from 'lucide-react';
 import { ambilIdDrive, buatTagGambar } from '../utils/lampiranHtml';
 import { LampiranHtml } from './LampiranHtml';
+import { gambarPro, unggahGambarPro } from '../../workflow/TautanMurid';
 
 interface Props {
   id: string;
@@ -23,8 +24,26 @@ export const HtmlLampiranEditor: React.FC<Props> = ({ id, label, value, onChange
   const [ket, setKet] = useState('');
   const [galat, setGalat] = useState('');
 
-  const sisipkan = () => {
-    const tag = buatTagGambar(tautan, ket);
+  const pro = gambarPro();
+  const [proses, setProses] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const unggah = async (f?: File | null) => {
+    if (!f) return;
+    setGalat('');
+    setProses(true);
+    try {
+      sisipkan(await unggahGambarPro(f));
+    } catch (e) {
+      setGalat(e instanceof Error ? e.message : 'Unggah gambar gagal.');
+    } finally {
+      setProses(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const sisipkan = (src?: string) => {
+    const tag = buatTagGambar(src || tautan, ket);
     if (!tag) {
       setGalat('Tautan tidak dikenali. Tempel tautan berbagi Google Drive atau alamat gambar yang diawali https://.');
       return;
@@ -49,6 +68,12 @@ export const HtmlLampiranEditor: React.FC<Props> = ({ id, label, value, onChange
       </label>
 
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] items-end p-2 bg-white/80 border border-black/30 rounded-lg">
+        {pro ? (
+          <div className="space-y-0.5">
+            <span className="text-[11px] font-bold text-neutral-800 block">Gambar dari perangkat</span>
+            <span className="block text-[10px] text-neutral-600">Dikompres maksimal lalu disimpan di cloud akun Anda.</span>
+          </div>
+        ) : (
         <div className="space-y-0.5">
           <label htmlFor={`${id}-drive`} className="text-[11px] font-bold text-neutral-800 block">Tautan gambar (Google Drive)</label>
           <input
@@ -64,6 +89,7 @@ export const HtmlLampiranEditor: React.FC<Props> = ({ id, label, value, onChange
             className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white font-mono"
           />
         </div>
+        )}
         <div className="space-y-0.5">
           <label htmlFor={`${id}-ket`} className="text-[11px] font-bold text-neutral-800 block">Keterangan (opsional)</label>
           <input
@@ -75,14 +101,15 @@ export const HtmlLampiranEditor: React.FC<Props> = ({ id, label, value, onChange
             className="w-full px-2.5 py-1.5 border border-black rounded-lg text-xs bg-white"
           />
         </div>
+        {pro && <input ref={fileRef} id={`${id}-file`} type="file" accept="image/*" className="sr-only" onChange={(e) => void unggah(e.target.files?.[0])} />}
         <button
           type="button"
-          onClick={sisipkan}
-          disabled={!tautan.trim()}
+          onClick={() => (pro ? fileRef.current?.click() : sisipkan())}
+          disabled={pro ? proses : !tautan.trim()}
           className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 border-2 border-black rounded-lg text-xs font-black flex items-center justify-center gap-1.5"
         >
           <ImagePlus className="w-4 h-4" aria-hidden="true" />
-          Sisipkan gambar
+          {pro ? (proses ? 'Mengunggah…' : 'Unggah & sisipkan') : 'Sisipkan gambar'}
         </button>
         {galat && (
           <p role="alert" className="sm:col-span-3 text-[11px] font-bold text-red-700 flex items-center gap-1">

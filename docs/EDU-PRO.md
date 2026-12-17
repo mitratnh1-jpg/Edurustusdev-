@@ -27,7 +27,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - **Penegakan di backend, bukan di tampilan:**
   - Kuota murid (satu ledger per akun untuk seluruh ekosistem): `edu.student_quota(user_id, used)` dan log `edu.student_quota_log(user_id, app, delta, at)`. Setiap aplikasi yang menyimpan murid wajib memanggil `edu.student_quota_take(uid, n, app)` dari trigger database (advisory lock per akun, ledger diisi awal dari jumlah murid yang sudah ada). Saat ini hanya Hadir yang menyimpan murid di cloud: trigger `hadir_student_limit` di `public.students`. Quiz dan Worksheet memakai nama bebas, jadi kirimannya tidak mengurangi kuota murid. Menghapus murid tidak mengembalikan kuota. Impor massal yang melewati sisa kuota ditolak utuh. Mengubah dan upsert murid lama tetap boleh. Ledger tidak bisa ditulis guru (RLS + revoke).
   - Aktivitas Hadir: trigger `hadir_trial_volume` membatasi kelas (total, `trial_cap_classes`) serta sesi presensi, jurnal, dan catatan kas per bulan (`trial_month_*`, dihitung dari `created_at` sejak awal bulan WIB, `edu.month_start()`). Catatan presensi dan nilai sudah terbatas oleh jumlah sesi × murid.
-  - Kiriman murid: kuota bulanan terpisah (`submissions_month` = `trial_submissions`, 120), diisi ulang awal bulan, toleransi 10% untuk lembar kerja seperti paket berbayar. Worker juga menulis penghitung total `edu_usage(month = 'all')` untuk pemantauan admin saja. Menghapus pengumpul tidak mengembalikan jatah bulan itu.
+  - Kiriman murid: kuota bulanan terpisah (`submissions_month` = `trial_submissions`, bawaan 60), diisi ulang awal bulan, toleransi 10% untuk lembar kerja seperti paket berbayar. Worker juga menulis penghitung total `edu_usage(month = 'all')` untuk pemantauan admin saja. Menghapus pengumpul tidak mengembalikan jatah bulan itu.
   - Cadangan dan berkas: batas `docs_limit`/`storage_mb` biasa, dengan pesan ajakan paket berbayar.
 - **Saat kuota habis:** hanya penambahan data yang dikunci. Data lama tetap bisa dibuka, diubah, dan diekspor.
 - **Dasbor guru:** panel **Kuota dan pemakaian** (`web/src/akun/Kuota.tsx`) di atas tab, berisi terpakai, sisa, dan status (Tersedia, Hampir penuh, Terkunci). `edu_me()` mengembalikan `hadir_students` dan objek `trial` (`students_used`, `students_cap`, pemakaian kelas/sesi/jurnal/kas bulan ini, dan `caps`), `null` di luar PRO Gratis. Harga, durasi, dan checkout ada di tab Paket & tagihan.
@@ -342,3 +342,10 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - `ownerOk(env, uid, app, slack, reserve)`: `reserve` (kuis saat `start`) menambahkan sesi `issued` yang belum kedaluwarsa. Lembar kerja/materi memeriksa ketat di awal (`slack` 1) dan memberi toleransi 1,1 saat kirim.
 - Sesi kuis yang ditinggal tetap memegang satu slot sampai kedaluwarsa (durasi kuis + 10 menit, atau 6 jam 10 menit tanpa timer).
 
+
+## Gambar PRO di R2
+
+- `window.EDU_CLOUD.image(file)` (`web/public/edu-cloud.js`, hanya ada di ruang kerja PRO) mengompres di peramban lalu memanggil `POST /api/edu/files`. Hasilnya URL absolut `<origin>/media/edu/<24 hex>.<webp|jpg>`. Kompresi: WebP sisi 1280 px, kualitas 0,62 → 0,36, lalu 1024 dan 800 px, sampai ≤ 90 KB; JPEG bila WebP tidak didukung.
+- React: `gambarPro()` dan `unggahGambarPro()` di `web/src/perangkat-ajar/workflow/TautanMurid.tsx`, komponen `UnggahGambarPro.tsx`; `fileToCompressedDataUrl` otomatis mengunggah ke R2 di PRO. Assessment Studio: `fotoPro()`, `unggahFotoPro()`, dan `adalahFotoUnggahan()` (menerima data URL atau URL `/media/edu/`) di `web/src/assessment-studio/utils/media.ts`. Quiz Studio: `QSImages.pro()`. Worksheet Studio: blok Gambar.
+- Di PRO, kolom tautan gambar disembunyikan. Tautan hanya untuk video (YouTube dan sejenisnya), yang tersemat otomatis.
+- Gambar dihitung dalam `storage_mb` paket dan dapat dihapus guru di Akun → Berkas.

@@ -5,6 +5,7 @@ import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
 import { BATAS_RICH, BINGKAI, RASIO, rapikanMedia, rataKanRich, richDariIsi, saringRich, type BingkaiKode, type RasioKode, type RataTeks, type SlideMedia } from '../materi/utils/slideRich';
 import { ratakanBlok } from '../materi/utils/slideModel';
 import { KARTU_BIRU } from './slideKartu';
+import { gambarPro, unggahGambarPro } from './TautanMurid';
 
 interface Props { slide: Slide; nomor: number; onPatch: (patch: Partial<Slide>) => void }
 
@@ -132,10 +133,27 @@ const Aktif: React.FC<Props> = ({ slide, nomor, onPatch }) => {
   const simpanMedia = (next: SlideMedia[]) => onPatch({ media: next });
   const ubahMedia = (i: number, patch: Partial<SlideMedia>) => simpanMedia(media.map((m, j) => (j === i ? { ...m, ...patch } : m)));
   const pindah = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= media.length) return; const n = [...media]; [n[i], n[j]] = [n[j], n[i]]; simpanMedia(n); };
-  const tambahMedia = () => {
+  const pro = gambarPro();
+  const [unggah, setUnggah] = useState(false);
+  const unggahFoto = async (f?: File | null) => {
+    if (!f) return;
+    if (media.length >= BATAS_RICH.media) return setPeringatan(`Maksimal ${BATAS_RICH.media} media per slide.`);
+    setUnggah(true); setPeringatan('');
+    try {
+      const url = await unggahGambarPro(f);
+      simpanMedia([...media, { id: `m${Date.now().toString(36)}`, jenis: 'gambar', url, alt: '', rata: 'tengah', bingkai: 'membulat', rasio: 'auto', posisi: 'bawah' }]);
+      setForm(null);
+    } catch (e) {
+      setPeringatan(e instanceof Error ? e.message : 'Unggah gambar gagal.');
+    } finally {
+      setUnggah(false);
+    }
+  };
+
+  const tambahMedia = (src?: string) => {
     if (!form) return;
-    const hasil = form === 'gambar' ? gambarUrl(tautan) : videoEmbed(tautan);
-    const url = tautan.trim();
+    const url = (src ?? tautan).trim();
+    const hasil = form === 'gambar' ? gambarUrl(url) : videoEmbed(url);
     if (!url) return setPeringatan('Tempel tautan terlebih dahulu.');
     if (hasil.peringatan) return setPeringatan(hasil.peringatan);
     if (media.length >= BATAS_RICH.media) return setPeringatan(`Maksimal ${BATAS_RICH.media} media per slide.`);
@@ -167,18 +185,30 @@ const Aktif: React.FC<Props> = ({ slide, nomor, onPatch }) => {
           <button key={k} type="button" className={tomb} aria-label={nama} title={nama} onMouseDown={tahan} onClick={() => cmd(perintah)}><Ikon className="w-4 h-4" /></button>
         ))}
         <span className="w-px h-6 bg-stone-300 mx-1" aria-hidden />
-        <button type="button" className={form === 'gambar' ? tombAktif : tomb} aria-label="Tambah foto dengan tautan" title="Foto (tautan)" onMouseDown={tahan} onClick={() => { setForm(form === 'gambar' ? null : 'gambar'); setPeringatan(''); }}><ImageIcon className="w-4 h-4" /></button>
+        <button type="button" className={form === 'gambar' ? tombAktif : tomb} aria-label={pro ? 'Tambah foto dari perangkat' : 'Tambah foto dengan tautan'} title={pro ? 'Foto (unggah)' : 'Foto (tautan)'} onMouseDown={tahan} onClick={() => { setForm(form === 'gambar' ? null : 'gambar'); setPeringatan(''); }}><ImageIcon className="w-4 h-4" /></button>
         <button type="button" className={form === 'video' ? tombAktif : tomb} aria-label="Tambah video dengan tautan" title="Video (tautan)" onMouseDown={tahan} onClick={() => { setForm(form === 'video' ? null : 'video'); setPeringatan(''); }}><Video className="w-4 h-4" /></button>
       </div>
 
-      {form && (
+      {form === 'gambar' && pro && (
+        <div className="rounded-lg border border-stone-300 bg-white p-2 space-y-1">
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold">Foto dari perangkat (JPG, PNG, atau WebP). Dikompres maksimal lalu disimpan di cloud akun Anda.</span>
+            <input type="file" accept="image/*" disabled={unggah} className="block w-full text-sm" onChange={(e) => { void unggahFoto(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          {unggah && <p className="text-[11px] text-neutral-700" role="status">Mengompres dan mengunggah…</p>}
+          {peringatan && <p className="text-[11px] font-bold text-red-700">{peringatan}</p>}
+          <div className="flex gap-2"><button type="button" className="rt-btn rt-btn-sm" onClick={() => { setForm(null); setPeringatan(''); }}>Batal</button></div>
+        </div>
+      )}
+
+      {form && !(form === 'gambar' && pro) && (
         <div className="rounded-lg border border-stone-300 bg-white p-2 space-y-1">
           <label className="block space-y-1">
             <span className="text-xs font-semibold">{form === 'gambar' ? 'Tautan foto (Google Drive dibagikan ke siapa saja, atau alamat gambar https)' : 'Tautan video (YouTube, Google Drive, atau Vimeo)'}</span>
             <input className={inp} style={{ fontSize: 16 }} inputMode="url" value={tautan} onChange={(e) => { setTautan(e.target.value); setPeringatan(''); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); tambahMedia(); } }} placeholder="https://..." />
           </label>
           {peringatan && <p className="text-[11px] font-bold text-red-700">{peringatan}</p>}
-          <div className="flex gap-2"><button type="button" className="rt-btn rt-btn-primary rt-btn-sm" onClick={tambahMedia}>Tambahkan</button><button type="button" className="rt-btn rt-btn-sm" onClick={() => { setForm(null); setPeringatan(''); }}>Batal</button></div>
+          <div className="flex gap-2"><button type="button" className="rt-btn rt-btn-primary rt-btn-sm" onClick={() => tambahMedia()}>Tambahkan</button><button type="button" className="rt-btn rt-btn-sm" onClick={() => { setForm(null); setPeringatan(''); }}>Batal</button></div>
         </div>
       )}
 

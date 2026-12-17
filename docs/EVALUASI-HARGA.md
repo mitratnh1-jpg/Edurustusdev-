@@ -19,7 +19,7 @@ Angka di bawah memakai harga paket yang aktif dan kuota di kode saat dokumen ini
 | PRO Guru | Rp29.000/bulan atau Rp249.000/tahun | 1 | semua studio + Hadir, 20 cadangan, 1 GB, 1.200 kiriman/bulan, 200 murid |
 | PRO Sekolah 20 | Rp249.000/bulan | 20 | kuota PRO Guru per kursi |
 | SADIRA PRO | Rp20.000/sesi | 1 | satu sesi pengambilan rapor; sesi pertama gratis |
-| PRO Gratis | Rp0 | 1 | persetujuan admin, 30 murid dan 60 kiriman seumur akun, 1 kelas Hadir |
+| PRO Gratis | Rp0 | 1 | persetujuan admin, 30 murid seumur akun, 60 kiriman per bulan, 1 kelas Hadir |
 
 Pembelian bulanan minimal 3 bulan.
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ActiveTab, CetakTab, IdentitasSekolahGuru, DataMasterItem, DataSoalItem, KartuSoalValidation, DataImpor, ModeImpor } from './types';
 import { bentukTesDariSoal } from './utils/bentukTes';
-import { bersihkanDaftarMedia } from './utils/media';
+import { adalahFotoUnggahan, bersihkanDaftarMedia } from './utils/media';
 import { defaultIdentitas, defaultMasterList, defaultSoalList } from './data/defaultData';
 import { BerandaView } from './components/BerandaView';
 import { IdentitasGuruView } from './components/IdentitasGuruView';
@@ -45,7 +45,7 @@ function muatIdentitas(): IdentitasSekolahGuru {
   if (identitasBawaanLamaUtuh(saved)) return defaultIdentitas;
   const gabung = { ...defaultIdentitas, ...saved };
   // Logo hanya dari unggahan perangkat; tautan logo lama dikosongkan
-  if (gabung.logoUrl && !gabung.logoUrl.startsWith('data:image/')) gabung.logoUrl = '';
+  if (gabung.logoUrl && !adalahFotoUnggahan(gabung.logoUrl)) gabung.logoUrl = '';
   return gabung;
 }
 

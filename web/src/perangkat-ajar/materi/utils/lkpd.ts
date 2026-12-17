@@ -1,5 +1,5 @@
 /**
- * LKPD (Lembar Kerja Peserta Didik) untuk Lampiran 2 RPP.
+ * LKPD (Lembar Kerja Murid) untuk Lampiran 2 RPP.
  *
  * Sumbernya kolom "LKPD ..." pada template Excel ATP dan RPP (satu kolom per bagian, lihat LKPD_KOLOM) atau editor RPP.
  * Semuanya disatukan menjadi teks berjudul bagian, dibaca oleh satu parser, lalu dicetak di Lampiran 2 RPP. Format teks mengikuti pola kolom lain: judul bagian lalu butir bernomor,

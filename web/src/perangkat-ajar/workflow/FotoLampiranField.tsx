@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import type { LampiranMedia } from '../rpp/types';
 import { fileToCompressedDataUrl } from './imageUtils';
+import { gambarPro } from './TautanMurid';
 
 interface Props {
   target: LampiranMedia['target'];
@@ -77,7 +78,7 @@ export const FotoLampiranField: React.FC<Props> = ({ target, media, onChange, ma
           {memproses ? 'Memproses...' : 'Unggah foto'}
         </label>
         <span className="text-[10px] text-neutral-600">
-          JPG, PNG, atau WebP. Dikompres dan disimpan di peramban ini, tidak dikirim ke server.
+          {gambarPro() ? 'JPG, PNG, atau WebP. Dikompres maksimal lalu disimpan di cloud akun Anda.' : 'JPG, PNG, atau WebP. Dikompres dan disimpan di peramban ini, tidak dikirim ke server.'}
         </span>
       </div>
       {error && (
