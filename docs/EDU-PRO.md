@@ -316,6 +316,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Alamat pengumpul untuk materi disisipkan saat tautan dibuat (`window.AX_EXEC`, `AX_REF`, `AX_APP`), disimpan di `localStorage` `edu.materi.procol`.
 - Pengumpul otomatis: `POST /api/edu/collectors {auto:true, app}` mengembalikan pengumpul "Pengumpul otomatis" milik guru (dibuat sekali, token admin diperbarui tiap panggilan). Rekap memfilter per kelas di peramban (`Tampilkan kelas`).
 - `ensurePages()` membuat tabel `edu_pages` bila belum ada, sekali per instance Worker.
+- `share()` menyimpan sidik FNV isi (`h`) bersama `{id,url}`. Saat kartu dibuka, `o.html(true)` dipanggil (mode senyap: Quiz tidak menampilkan peringatan) dan diunggah ulang ke `X-Page` yang sama hanya bila sidiknya berbeda. `pack()` Worksheet tidak lagi memasukkan `page` dan `updated` agar sidik stabil. Sebelum unggah, gaya penyembunyi tautan donasi disisipkan ke `<head>`.
 - Unduhan rekap: `table()` di `recap()` menyusun baris yang sama untuk CSV, Excel (`xlsxOf`, zip tanpa kompresi buatan sendiri, tanpa pustaka luar), dan PDF (iframe tersembunyi + `print()`).
 - Worksheet mengirim `guard: {violations, hidden, fullscreen_exit}` bersama `rutus-worksheet-submit`; Worker menyimpannya sebagai `result.warnings`. Rekap membaca `warnings` (worksheet dan kuis) atau `violations`.
 - `ws.guard === false` mematikan mode fokus untuk satu lembar. Kiriman cloud worksheet berjalan otomatis di `report()`; status terkirim disimpan di `rep.sent` agar tidak terkirim ulang saat halaman dimuat lagi.

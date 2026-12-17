@@ -263,20 +263,28 @@
           call('pages/' + v.id, { method: 'DELETE' }).then(function () { o.set(null); draw(); note('Tautan dihapus.'); }, function (e) { if (e.code === 404) { o.set(null); draw(); note('Tautan sudah tidak ada.'); } else note(e.message, true); });
         } }));
     }
-    make.addEventListener('click', function () {
-      make.disabled = true; note('Menyiapkan lembar…');
-      Promise.resolve().then(o.html).then(function (html) {
-        note('Mengunggah…');
-        var v = o.get(), hd = { 'Content-Type': 'text/html;charset=utf-8', 'X-App': APP, 'X-Title': encodeURIComponent(String(o.title() || A.name).slice(0, 120)) };
+    function prep(html) { html = String(html || ''); var css = '<style>a[href*="/donasi"],.we-don,[data-donasi]{display:none!important}</style>'; return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, css + '</head>') : css + html; }
+    function fp(t) { var x = 2166136261, i; for (i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36) + t.length.toString(36); }
+    var busy = false, auto = false;
+    function upload(quiet) {
+      if (busy) return Promise.resolve(); busy = true; make.disabled = true; note(quiet ? 'Memeriksa versi tautan…' : 'Menyiapkan lembar…');
+      var sum = '';
+      return Promise.resolve(!!quiet).then(o.html).then(function (raw) {
+        var html = prep(raw), v = o.get(); sum = fp(html);
+        if (quiet && v && v.h === sum) throw { message: 'sama' };
+        note(quiet ? 'Memperbarui tautan ke versi terbaru…' : 'Mengunggah…');
+        var hd = { 'Content-Type': 'text/html;charset=utf-8', 'X-App': APP, 'X-Title': encodeURIComponent(String(o.title() || A.name).slice(0, 120)) };
         if (v && v.id) hd['X-Page'] = v.id;
         return call('pages', { method: 'POST', headers: hd, body: html });
       }).then(function (r) { return r.json(); }).then(function (d) {
-        o.set({ id: d.id, url: d.url }); draw(); note(d.updated ? 'Tautan diperbarui dengan isi terbaru.' : 'Tautan murid siap dibagikan.');
-      }, function (e) { if (e && e.message !== 'batal') note(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Gagal membuat tautan.', true); else note(''); })
-        .then(function () { make.disabled = false; });
-    });
+        o.set({ id: d.id, url: d.url, h: sum }); draw(); note(quiet ? 'Tautan diperbarui otomatis ke versi terbaru. Alamat dan QR tetap sama.' : d.updated ? 'Tautan diperbarui dengan isi terbaru.' : 'Tautan murid siap dibagikan.');
+      }, function (e) { if (e && e.message === 'sama') note(''); else if (e && e.message !== 'batal') note(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Gagal membuat tautan.', true); else note(''); })
+        .then(function () { busy = false; make.disabled = false; });
+    }
+    make.addEventListener('click', function () { upload(false); });
     box.append(h('h2', { text: 'Tautan murid' }), make, out, st);
     draw();
+    var v0 = o.get(); if (v0 && v0.id && !auto) { auto = true; setTimeout(function () { upload(true); }, 300); }
     return box;
   }
   function cell(v) { var t = v == null ? '' : String(v); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"'; }

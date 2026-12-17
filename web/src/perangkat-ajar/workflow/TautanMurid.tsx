@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 
-type Tautan = { id: string; url: string };
+type Tautan = { id: string; url: string; h?: string };
 type Opsi = { title: () => string; html: () => Promise<string>; get: () => Tautan | null; set: (v: Tautan | null) => void; text: (u: string) => string };
 type Rekap = { title: () => string; ref: () => string; collector: () => string; detail?: (r: { result?: { rows?: { n: string; q: string; a: string; g: string }[] } }) => { q: string; a: string; g?: string }[] };
 type Cloud = { share?: (o: Opsi) => HTMLElement; recap?: (o: Rekap) => HTMLElement; api?: (p: string, i?: RequestInit) => Promise<Response> };
