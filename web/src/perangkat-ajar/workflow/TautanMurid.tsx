@@ -21,12 +21,12 @@ function kolektor(): string {
 
 async function pastikanKolektor(app: string): Promise<string> {
   const ada = kolektor();
-  if (ada) return ada;
   const api = window.EDU_CLOUD?.api;
   if (!api) throw new Error('Layanan cloud belum siap. Muat ulang ruang kerja.');
   const r = await api('collectors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto: true, app }) });
-  const d = await r.json() as { id: string };
-  try { localStorage.setItem(KOLEKTOR, d.id); } catch { return d.id; }
+  const d = await r.json() as { id?: string; detail?: string };
+  if (!d.id) { if (ada) return ada; throw new Error(d.detail || 'Pengumpul hasil belum bisa disiapkan.'); }
+  if (d.id !== ada) { try { localStorage.setItem(KOLEKTOR, d.id); } catch { return d.id; } }
   return d.id;
 }
 

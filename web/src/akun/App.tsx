@@ -20,7 +20,7 @@ const TABS = [
   { id: 'paket', label: 'Paket & tagihan', pro: false },
   { id: 'keranjang', label: 'Keranjang', pro: false },
   { id: 'sekolah', label: 'Sekolah', pro: true },
-  { id: 'pengumpul', label: 'Pengumpul hasil', pro: true },
+  { id: 'pengumpul', label: 'Ruang pengumpulan', pro: true },
   { id: 'cadangan', label: 'Cadangan cloud', pro: true },
   { id: 'berkas', label: 'Berkas', pro: true },
 ] as const;
