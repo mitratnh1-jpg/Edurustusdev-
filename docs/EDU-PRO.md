@@ -39,8 +39,8 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 
 ## Ruang kerja terintegrasi (PRO Gratis dan paket berbayar)
 
-- **Akun dengan hak akses aktif** (`entitlement.status = 'active'`: PRO Gratis, paket berbayar, atau akses sementara) mendapat tab **Ruang kerja** di `/akun/`. Akun tanpa hak akses (ditangguhkan atau setelah retensi) hanya melihat Paket & tagihan, Keranjang, dan daftar aplikasi Free.
-- `/akun/#app/<slug>` membuka aplikasi dalam iframe layar penuh dengan bilah "← Ruang kerja". Aplikasi hanya terbuka bila paketnya mencakup aplikasi itu (`canOpen` di `web/src/akun/lib.ts`); aplikasi lain tampil **Terkunci** dengan tombol "Tambah ke keranjang".
+- **Akun dengan hak akses aktif** (`entitlement.status = 'active'`: PRO Gratis, paket berbayar, atau akses sementara) mendapat tab **Beranda** (dahulu Ruang kerja) di `/akun/`. Akun tanpa hak akses (ditangguhkan atau setelah retensi) hanya melihat Paket & tagihan, Keranjang, dan daftar aplikasi Free.
+- `/akun/#app/<slug>` membuka aplikasi dalam iframe layar penuh dengan bilah "← Beranda". Aplikasi hanya terbuka bila paketnya mencakup aplikasi itu (`canOpen` di `web/src/akun/lib.ts`); aplikasi lain tampil **Terkunci** dengan tombol "Tambah ke keranjang".
 - Iframe hanya pembungkus tampilan. Nilai berbayar (cadangan cloud, berkas, pengumpul hasil, Hadir tanpa batas kelas) tetap diperiksa di server per aplikasi (`canApp`, `canCollect`, `anyStudio` di `worker/edu.ts`, trigger `hadir_class_limit`). Pembeli ketengan Lesson Planner mendapat HTTP 402 bila menyimpan cadangan Quiz Studio.
 - `web/public/edu-ruang.js` (dimuat di ketujuh aplikasi):
   - di dalam iframe akun: menandai `html.edu-ruang`, menyembunyikan tautan donasi, dan membuka tautan ke luar aplikasi di jendela atas (aplikasi lain → `/akun/#app/<slug>`);
@@ -349,3 +349,12 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - React: `gambarPro()` dan `unggahGambarPro()` di `web/src/perangkat-ajar/workflow/TautanMurid.tsx`, komponen `UnggahGambarPro.tsx`; `fileToCompressedDataUrl` otomatis mengunggah ke R2 di PRO. Assessment Studio: `fotoPro()`, `unggahFotoPro()`, dan `adalahFotoUnggahan()` (menerima data URL atau URL `/media/edu/`) di `web/src/assessment-studio/utils/media.ts`. Quiz Studio: `QSImages.pro()`. Worksheet Studio: blok Gambar.
 - Di PRO, kolom tautan gambar disembunyikan. Tautan hanya untuk video (YouTube dan sejenisnya), yang tersemat otomatis.
 - Gambar dihitung dalam `storage_mb` paket dan dapat dihapus guru di Akun → Berkas.
+
+## Rebranding PRO: Rutusdev Edu: Hadir Guru
+
+- Ruang kerja PRO tampil dengan nama **Rutusdev Edu: Hadir Guru** dan tagline "Administrasi mengajar, lebih tertata." (`BRAND` dan `TAGLINE` di `web/src/akun/lib.ts`). Tema warna tetap.
+- Tab **Ruang kerja** sekarang bernama **Beranda** (id rute tetap `ruang`, jadi tautan lama `/akun/#ruang` tetap berjalan).
+- Urutan `APPS`: Hadir, Lesson Planner, Assessment Studio, Quiz Studio, Worksheet Studio, Learning Media Studio, lalu SADIRA PRO sebagai modul terpisah. Path dan kode paket tidak berubah.
+- Beranda berisi: kartu utama Hadir (jumlah kelas, murid, presensi hari ini, tombol Buka Hadir atau Siapkan kelas bila belum ada kelas), alur "Satu alur, tanpa ribet" tiga langkah dengan tombol ke Ruang pengumpulan, modul mengajar bernomor 2 sampai 6, dan bagian **Modul terpisah** untuk SADIRA PRO.
+- Bilah studio dalam iframe menampilkan "Hadir Guru · PRO" atau "Hadir Guru · PRO Gratis" dan tombol kembali "Beranda".
+- Beban server: Beranda menjalankan dua kueri hitung kecil ke database cloud (`classes` dan `attendance_sessions` dengan `head: true`, hanya jumlah baris milik guru lewat RLS) sekali per kunjungan Beranda. Jumlah murid memakai `hadir_students` yang sudah ada di respons akun.

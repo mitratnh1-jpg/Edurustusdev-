@@ -15,7 +15,7 @@ export default function Cadangan({ ent }: { ent: Ent }) {
       <section className="rt-card-sand p-4 text-sm leading-relaxed">
         <h2 className="text-base font-semibold">Cara memakai cadangan cloud</h2>
         <ol className="mt-2 list-decimal pl-5 space-y-1">
-          <li>Buka studio dari ruang kerja akun, lalu tekan tombol <b>Cloud</b> di bilah atas.</li>
+          <li>Buka modul dari Beranda akun, lalu tekan tombol <b>Cloud</b> di bilah atas.</li>
           <li>Tekan <b>Simpan ke cloud</b>. Data studio di perangkat ini dipadatkan lalu disimpan ke akun Anda.</li>
           <li>Di perangkat lain, masuk dengan akun yang sama, buka studio yang sama, lalu tekan <b>Pulihkan</b>.</li>
         </ol>

@@ -107,14 +107,16 @@ export type Cloud = { entitlement: Ent; usage: Usage };
 
 export type AppDef = { slug: string; name: string; path: string; plan: string; desc: string };
 export const APPS: AppDef[] = [
-  { slug: 'lesson-planner', name: 'Lesson Planner', path: '/tools/lesson-planner/', plan: 'lesson', desc: 'ATP, modul ajar, materi, slide, dan cetak' },
-  { slug: 'quiz-studio', name: 'Quiz Studio', path: '/tools/quiz-studio/', plan: 'quiz', desc: 'Kuis dengan penilaian di server dan rekap hasil' },
-  { slug: 'worksheet-studio', name: 'Worksheet Studio', path: '/tools/worksheet-studio/', plan: 'worksheet', desc: 'Lembar kerja interaktif dan pengumpulan hasil' },
-  { slug: 'assessment-studio', name: 'Assessment Studio', path: '/tools/assessment-studio/', plan: 'assess', desc: 'Kisi-kisi dan kartu soal' },
-  { slug: 'learning-media-studio', name: 'Learning Media Studio', path: '/tools/learning-media-studio/', plan: 'media', desc: 'Media pembelajaran dan ilustrasi' },
-  { slug: 'hadir', name: 'Hadir', path: '/tools/hadir/', plan: 'hadir', desc: 'Presensi, nilai, jurnal, dan kas kelas' },
+  { slug: 'hadir', name: 'Hadir', path: '/tools/hadir/', plan: 'hadir', desc: 'Kelas, daftar murid, presensi, jurnal mengajar, nilai, dan kas kelas' },
+  { slug: 'lesson-planner', name: 'Lesson Planner', path: '/tools/lesson-planner/', plan: 'lesson', desc: 'ATP, modul ajar, slide materi, dan cetak perangkat ajar' },
+  { slug: 'assessment-studio', name: 'Assessment Studio', path: '/tools/assessment-studio/', plan: 'assess', desc: 'Kisi-kisi, kartu soal, dan naskah asesmen siap cetak' },
+  { slug: 'quiz-studio', name: 'Quiz Studio', path: '/tools/quiz-studio/', plan: 'quiz', desc: 'Kuis daring dengan penilaian di server' },
+  { slug: 'worksheet-studio', name: 'Worksheet Studio', path: '/tools/worksheet-studio/', plan: 'worksheet', desc: 'Lembar kerja interaktif untuk murid' },
+  { slug: 'learning-media-studio', name: 'Learning Media Studio', path: '/tools/learning-media-studio/', plan: 'media', desc: 'Slide dan media pembelajaran dengan nilai otomatis' },
   { slug: 'sadira', name: 'SADIRA PRO', path: '/tools/sadira/pro/', plan: '', desc: 'Antrean pengambilan rapor terkelola, bayar per sesi' },
 ];
+export const BRAND = 'Rutusdev Edu: Hadir Guru';
+export const TAGLINE = 'Administrasi mengajar, lebih tertata.';
 export const SERVICES: Record<string, string> = Object.fromEntries(APPS.map(a => [a.path, a.name]));
 export const appByPath = (p: string) => APPS.find(a => a.path === p);
 export const isPro = (e: Ent | undefined) => e?.status === 'active';

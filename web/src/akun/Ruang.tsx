@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addToCart, appStatus, APPS, canOpen, rp, tgl, type AppDef, type Me } from './lib';
+import { addToCart, appStatus, APPS, BRAND, canOpen, db, rp, tgl, type AppDef, type Me } from './lib';
 import { PlanInfo } from './Plans';
 
 function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
@@ -9,19 +9,19 @@ function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
       <section aria-labelledby="ruang-judul" className="rt-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="ruang-judul" className="text-lg font-semibold">Ruang kerja</h2>
+          <h2 id="ruang-judul" className="text-lg font-semibold">Beranda {BRAND}</h2>
           <span className="text-xs border rounded px-2 py-0.5 bg-sky-50 text-sky-900 border-sky-200">Menunggu persetujuan</span>
         </div>
-        <p className="mt-1 text-sm text-neutral-700">Ruang kerja Anda masih kosong. Admin sedang memeriksa akun ini; setelah disetujui, kelima studio dan Hadir terbuka di sini sebagai PRO Gratis dengan kuota terbatas, tanpa perlu masuk ulang.</p>
+        <p className="mt-1 text-sm text-neutral-700">Beranda Anda masih kosong. Admin sedang memeriksa akun ini; setelah disetujui, Hadir dan kelima modul mengajar terbuka di sini sebagai PRO Gratis dengan kuota terbatas, tanpa perlu masuk ulang.</p>
         <ol className="mt-3 space-y-1 text-sm text-neutral-700 list-decimal pl-5">
           <li>Akun dibuat <span className="text-emerald-800 font-semibold">selesai</span></li>
           <li>Persetujuan admin PRO Gratis <span className="text-sky-900 font-semibold">sedang diproses</span></li>
-          <li>Ruang kerja terbuka otomatis di halaman ini</li>
+          <li>Beranda terbuka otomatis di halaman ini</li>
         </ol>
         <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Aplikasi yang terbuka setelah disetujui">
-          {APPS.map(a => (
+          {APPS.map((a, n) => (
             <li key={a.slug} className="rounded-lg border border-dashed border-[#d9d2c9] bg-neutral-50 p-4">
-              <div className="flex items-start justify-between gap-2"><h3 className="font-semibold text-neutral-800">{a.name}</h3><span className="text-xs border rounded px-2 py-0.5 shrink-0 bg-neutral-100 text-neutral-700 border-neutral-200">Terkunci</span></div>
+              <div className="flex items-start justify-between gap-2"><h3 className="font-semibold text-neutral-800">{a.slug === 'sadira' ? 'Modul terpisah: ' : `${n + 1}. `}{a.name}</h3><span className="text-xs border rounded px-2 py-0.5 shrink-0 bg-neutral-100 text-neutral-700 border-neutral-200">Terkunci</span></div>
               <p className="mt-1 text-xs text-neutral-600">{a.desc}</p>
             </li>
           ))}
@@ -54,41 +54,117 @@ function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
   );
 }
 
-export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => void; toCart: () => void }) {
+const hariIni = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+
+function useHadir(on: boolean) {
+  const [st, setSt] = useState<{ kelas: number; hari: number } | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const sb = db();
+    Promise.all([
+      sb.from('classes').select('id', { count: 'exact', head: true }),
+      sb.from('attendance_sessions').select('id', { count: 'exact', head: true }).eq('tanggal', hariIni()),
+    ]).then(([k, h]) => { if (live) setSt({ kelas: k.count || 0, hari: h.count || 0 }); }).catch(() => { if (live) setSt({ kelas: -1, hari: -1 }); });
+    return () => { live = false; };
+  }, [on]);
+  return st;
+}
+
+function Badge({ e, a }: { e: Me['entitlement']; a: AppDef }) {
+  const ok = canOpen(e, a), st = appStatus(e, a);
+  return (
+    <span className={`text-xs border rounded px-2 py-0.5 shrink-0 ${ok ? (st.provisional ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200') : 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
+      {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : e.trial ? 'PRO Gratis' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
+    </span>
+  );
+}
+
+function Angka({ n, label }: { n: number | null; label: string }) {
+  return (
+    <div className="rounded-lg bg-white/10 px-3 py-2 min-w-0">
+      {n === null ? <span className="block h-6 w-10 rounded bg-white/20 animate-pulse" aria-hidden="true" /> : <b className="block text-xl text-white">{n < 0 ? '–' : n}</b>}
+      <span className="block text-xs text-sky-100">{label}</span>
+    </div>
+  );
+}
+
+export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: string) => void; toCart: () => void; toPengumpul: () => void }) {
   const e = me.entitlement;
   const [msg, setMsg] = useState('');
+  const hadir = APPS[0], sadira = APPS.find(a => a.slug === 'sadira')!, studio = APPS.filter(a => a !== hadir && a !== sadira);
+  const okHadir = canOpen(e, hadir);
+  const st = useHadir(okHadir);
   if (e.status !== 'active' && e.trial_pending) return <Waiting me={me} toCart={toCart} />;
   const price = (a: AppDef) => me.plans.find(p => p.code === a.plan)?.monthly_price || 0;
   const items = (e.items || []).filter(i => new Date(i.ends_at).getTime() > Date.now());
+  const tombol = (a: AppDef, cls = '') => canOpen(e, a)
+    ? <button type="button" className={`rt-btn rt-btn-primary w-full ${cls}`} onClick={() => open(a.slug)}>Buka {a.name}</button>
+    : <button type="button" className={`rt-btn w-full ${cls}`} onClick={() => setMsg(addToCart(me.plans, a.plan))}>Tambah ke keranjang · {rp(price(a))}/bulan</button>;
   return (
     <div className="space-y-5">
       {e.provisional && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">Sebagian akses masih sementara sambil admin mencocokkan transfer Anda. Akses penuh berlaku otomatis setelah diverifikasi.</p>}
       {msg && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <button type="button" className="underline font-semibold" onClick={toCart}>Buka keranjang</button></p>}
-      <section aria-labelledby="ruang-judul">
-        <h2 id="ruang-judul" className="text-lg font-semibold">Ruang kerja</h2>
-        <p className="text-sm text-neutral-700 mb-3">{e.trial ? 'PRO Gratis membuka kelima studio dan Hadir di sini dengan kuota terbatas. Data cloud mengikuti akun Anda.' : 'Aplikasi berbayar terbuka di sini tanpa keluar dari akun. Data cloud mengikuti akun Anda.'}</p>
+      <section aria-labelledby="hadir-judul" className="rounded-2xl bg-[#0369A1] text-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-sky-100">Modul utama · 1</p>
+          <span className="text-xs rounded px-2 py-0.5 bg-white/15 text-white">{okHadir ? (e.trial ? 'PRO Gratis' : 'PRO aktif') : 'Terkunci'}</span>
+        </div>
+        <h2 id="hadir-judul" className="mt-1 text-2xl font-semibold !text-white">Hadir</h2>
+        <p className="mt-1 text-sm text-sky-50">{hadir.desc}. Kelas dan murid di sini menjadi dasar semua modul lain.</p>
+        {okHadir && (
+          <div className="mt-4 grid grid-cols-3 gap-2" aria-live="polite">
+            <Angka n={st ? st.kelas : null} label="Kelas" />
+            <Angka n={me.hadir_students ?? 0} label="Murid" />
+            <Angka n={st ? st.hari : null} label="Presensi hari ini" />
+          </div>
+        )}
+        {okHadir && st && st.kelas === 0 && <p className="mt-3 text-sm text-sky-50">Mulai dari sini: buat kelas dan masukkan daftar murid sekali saja, lalu pakai di semua modul.</p>}
+        <div className="mt-4 sm:max-w-xs">
+          {okHadir
+            ? <button type="button" className="rt-btn w-full !bg-white !text-[#0369A1] !border-white font-semibold" onClick={() => open(hadir.slug)}>{st && st.kelas === 0 ? 'Siapkan kelas di Hadir' : 'Buka Hadir'}</button>
+            : <button type="button" className="rt-btn w-full !bg-white !text-[#0369A1] !border-white" onClick={() => setMsg(addToCart(me.plans, hadir.plan))}>Tambah ke keranjang · {rp(price(hadir))}/bulan</button>}
+        </div>
+      </section>
+      <section aria-labelledby="alur-judul" className="rt-card p-5">
+        <h2 id="alur-judul" className="text-lg font-semibold">Satu alur, tanpa ribet</h2>
+        <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+          <li className="rt-card-sand p-4"><b className="text-sky-800">1. Kelas & murid</b><p className="mt-1 text-sm text-neutral-700">Daftar murid dibuat sekali di Hadir.</p></li>
+          <li className="rt-card-sand p-4"><b className="text-sky-800">2. Siapkan & bagikan</b><p className="mt-1 text-sm text-neutral-700">Rencanakan di Lesson Planner, susun asesmen, lalu bagikan kuis, lembar kerja, atau slide ke murid.</p></li>
+          <li className="rt-card-sand p-4"><b className="text-sky-800">3. Nilai masuk Hadir</b><p className="mt-1 text-sm text-neutral-700">Kiriman murid dinilai otomatis dan dicocokkan ke daftar murid Hadir.</p></li>
+        </ol>
+        <button type="button" className="rt-btn mt-3 w-full sm:w-auto" onClick={toPengumpul}>Lihat kiriman murid</button>
+      </section>
+      <section aria-labelledby="modul-judul">
+        <h2 id="modul-judul" className="text-lg font-semibold">Modul mengajar</h2>
+        <p className="text-sm text-neutral-700 mb-3">{e.trial ? 'PRO Gratis membuka semua modul dengan kuota terbatas. Data cloud mengikuti akun Anda.' : 'Modul terbuka di sini tanpa keluar dari akun. Data cloud mengikuti akun Anda.'}</p>
         <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {APPS.map(a => {
-            const ok = canOpen(e, a), st = appStatus(e, a);
+          {studio.map((a, n) => {
+            const s = appStatus(e, a), ok = canOpen(e, a);
             return (
               <li key={a.slug} className={`rt-card p-5 flex flex-col ${ok ? '' : 'bg-neutral-50'}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold">{a.name}</h3>
-                  <span className={`text-xs border rounded px-2 py-0.5 shrink-0 ${ok ? (st.provisional ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200') : 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
-                    {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : e.trial ? 'PRO Gratis' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
-                  </span>
+                  <h3 className="font-semibold"><span className="text-sky-800">{n + 2}.</span> {a.name}</h3>
+                  <Badge e={e} a={a} />
                 </div>
                 <p className="mt-1 text-sm text-neutral-700">{a.desc}</p>
-                {ok && st.until && <p className="mt-1 text-xs text-neutral-600">{st.provisional ? 'Menunggu verifikasi, akses sementara sampai ' : 'Aktif sampai '}{tgl(st.until)}</p>}
-                <div className="mt-auto pt-4">
-                  {ok
-                    ? <button type="button" className="rt-btn rt-btn-primary w-full" onClick={() => open(a.slug)}>Buka {a.name}</button>
-                    : <button type="button" className="rt-btn w-full" onClick={() => setMsg(addToCart(me.plans, a.plan))}>Tambah ke keranjang · {rp(price(a))}/bulan</button>}
-                </div>
+                {ok && s.until && <p className="mt-1 text-xs text-neutral-600">{s.provisional ? 'Menunggu verifikasi, akses sementara sampai ' : 'Aktif sampai '}{tgl(s.until)}</p>}
+                <div className="mt-auto pt-4">{tombol(a)}</div>
               </li>
             );
           })}
         </ul>
+      </section>
+      <section aria-labelledby="terpisah-judul" className="rt-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-600">Modul terpisah</p>
+            <h2 id="terpisah-judul" className="text-lg font-semibold">{sadira.name}</h2>
+          </div>
+          <Badge e={e} a={sadira} />
+        </div>
+        <p className="mt-1 text-sm text-neutral-700">{sadira.desc}. Tidak termasuk paket bulanan; {rp(me.sadira?.price || 20000)}/sesi, sesi pertama gratis.</p>
+        <div className="mt-3 sm:max-w-xs">{tombol(sadira)}</div>
       </section>
       {items.length > 0 && (
         <section className="rt-card p-5">
@@ -166,13 +242,13 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
             <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
             <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
           </a>
-          <span className="eh-app"><h1>{app.name}</h1><small>{trial ? 'Ruang kerja PRO Gratis' : 'Ruang kerja PRO'}</small></span>
+          <span className="eh-app"><h1>{app.name}</h1><small>{trial ? 'Hadir Guru · PRO Gratis' : 'Hadir Guru · PRO'}</small></span>
           <span className="eh-sp" aria-hidden="true" />
           <div className="eh-acts">
             <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
-            <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke ruang kerja">←<span className="eh-txt"> Ruang kerja</span></button>
+            <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke beranda Hadir Guru">←<span className="eh-txt"> Beranda</span></button>
           </div>
         </div>
       </header>
