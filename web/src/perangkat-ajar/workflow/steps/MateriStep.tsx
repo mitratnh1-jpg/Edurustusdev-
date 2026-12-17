@@ -15,6 +15,7 @@ import { PromptPreviewPanel } from '../../materi/components/PromptPreviewPanel';
 import { UnitPicker } from '../UnitPicker';
 import { BloggerGuide } from '../BloggerGuide';
 import { BloggerRender } from '../BloggerRender';
+import { modePro } from '../TautanMurid';
 import { FloatingSheet } from '../FloatingSheet';
 import { buildMateriHtml, buildSlides, DECK_AWAL, jumlahSlideHtml, slideTersimpanValid, type DeckOpsi, type Slide } from '../../materi/utils/materiHtml';
 import { adaJalurKirim, kirimDariQuiz } from '../../materi/utils/kirimHasil';
@@ -173,6 +174,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
       return {};
     }
   });
+  const pro = modePro();
   const [slideOpen, setSlideOpen] = useState(false);
 
   // Gaya tampilan dan logo tambahan: satu pengaturan untuk semua unit (tersimpan di peramban)
@@ -347,8 +349,8 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 onClick={() => setSlideOpen(true)}
               >
                 <span className="min-w-0 break-words leading-snug">
-                  <span className="block font-bold">Atur slide & ekspor HTML</span>
-                  <span className="block text-[11px] font-normal opacity-90">Atur isi, pratinjau, salin otomatis ke Blogger, atau unduh HTML.</span>
+                  <span className="block font-bold">{pro ? 'Atur slide & bagikan' : 'Atur slide & ekspor HTML'}</span>
+                  <span className="block text-[11px] font-normal opacity-90">{pro ? 'Atur isi, pratinjau, lalu buat tautan murid dengan QR.' : 'Atur isi, pratinjau, salin otomatis ke Blogger, atau unduh HTML.'}</span>
                 </span>
               </button>
               <button
@@ -363,11 +365,23 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               </button>
             </div>
             <div className="rounded-lg border border-[#b9d8ec] bg-[#f3f9fd] px-3 py-2 text-[11px] text-neutral-700 leading-relaxed">
-              <strong className="text-neutral-900">Dua jalur menerbitkan ke Blogger:</strong>
-              <ol className="list-decimal pl-4 mt-1 space-y-0.5">
-                <li><b>Instan:</b> buka Atur slide & ekspor HTML, periksa pratinjau, lalu salin otomatis ke Blogger.</li>
-                <li><b>Manual:</b> buka Manual: AI prompt, salin prompt, minta AI membuat HTML, lalu tempel hasilnya ke Blogger.</li>
-              </ol>
+              {pro ? (
+                <>
+                  <strong className="text-neutral-900">Dua jalur membagikan ke murid:</strong>
+                  <ol className="list-decimal pl-4 mt-1 space-y-0.5">
+                    <li><b>Instan:</b> buka Atur slide, pilih Bagikan, lalu tekan Buat tautan murid.</li>
+                    <li><b>Manual:</b> buka Manual: AI prompt, salin prompt, tempel hasil AI di kotak Render, lalu tekan Buat tautan murid.</li>
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <strong className="text-neutral-900">Dua jalur menerbitkan ke Blogger:</strong>
+                  <ol className="list-decimal pl-4 mt-1 space-y-0.5">
+                    <li><b>Instan:</b> buka Atur slide & ekspor HTML, periksa pratinjau, lalu salin otomatis ke Blogger.</li>
+                    <li><b>Manual:</b> buka Manual: AI prompt, salin prompt, minta AI membuat HTML, lalu tempel hasilnya ke Blogger.</li>
+                  </ol>
+                </>
+              )}
             </div>
             <p className="text-[11px] text-neutral-600">
               Isi HTML materi: tujuan pembelajaran, apersepsi/pemantik, materi lampiran, quiz/soal, dan refleksi sebelum Kirim Hasil ({jumlahSlideHtml(slidesAktif)} slide, termasuk{' '}
@@ -388,7 +402,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           </div>
         </section>
 
-        <BloggerGuide />
+        {!pro && <BloggerGuide />}
       </main>
 
       <StepNav
@@ -494,6 +508,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           bangunHtmlSlide={(s) => buildMateriHtml(activeUnit, ws.identity, [s], kirim, deckOpsi, judulKonsep, true)}
           onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
+          htmlBagikan={() => htmlUnit}
           kunciUnit={activeUnit.key}
           judulUnit={activeUnit.judul}
           konteksAI={[
@@ -643,7 +658,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                       </a>
                     </>
                   )}
-                  {i === terakhir && <BloggerRender />}
+                  {i === terakhir && <BloggerRender kunci={activeUnit.key} judul={activeUnit.judul} />}
                 </section>
               ))}
             </div>

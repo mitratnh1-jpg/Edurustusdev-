@@ -251,6 +251,36 @@
 - LOW-02: halaman `/tools/*` sengaja memakai `frame-ancestors 'self'` dan `X-Frame-Options: SAMEORIGIN`, karena ruang kerja PRO di `/akun/` membuka studio di dalam iframe milik situs sendiri. Framing dari situs lain tetap ditolak. `/akun/` sendiri tetap `frame-ancestors 'none'` dan `DENY`. Jangan ubah ke `DENY`, karena ruang kerja PRO akan kosong.
 - Saran pengujian terautentikasi (akses lintas pengguna, paket, cadangan cloud): sudah dicakup uji SQL di `supabase/tests/` dan audit `supabase/audit/`. RLS aktif di semua tabel. Kunci publishable di frontend memang kunci publik; kunci service_role hanya ada sebagai Secret Worker.
 
+## Tambahan: tautan murid PRO (salin, WhatsApp, QR otomatis)
+
+Masalah: di ruang kerja PRO, kolom "Alamat pengumpul cloud" berisi alamat API (`/api/edu/q/...`) yang tidak bisa dibuka murid, sementara jalur Blogger, unduh HTML, dan kirim WhatsApp/email manual masih tampil.
+
+Perbaikan untuk semua studio PRO (Worksheet Studio, Quiz Studio, Learning Media Studio, Lesson Planner langkah Materi):
+
+- Satu tombol **Buat tautan murid** mengunggah lembar ke cloud dan menghasilkan tautan `https://edu.rutusdev.com/s/<id>`. Setelah tautan jadi, langsung tampil:
+  - kolom tautan dan tombol **Salin tautan**;
+  - **Bagikan ke WhatsApp** (pesan + tautan), serta **Bagikan lainnya** bila perangkat mendukung;
+  - kode QR otomatis dan **Unduh QR**;
+  - **Hapus tautan** (merah, dengan konfirmasi).
+- **Perbarui tautan murid** menimpa isi tanpa mengubah alamat dan QR.
+- Worksheet dan Quiz: pengumpul hasil dibuat otomatis (dipakai ulang untuk lembar/kuis berikutnya), dan Quiz didaftarkan ke server otomatis sebelum diunggah. Guru tidak perlu lagi menyalin alamat pengumpul atau token admin. Pilihan "Pakai pengumpul lain" tetap ada di Quiz Studio dalam lipatan opsional.
+- Di PRO, jalur Blogger, unduh HTML, WhatsApp/email manual, dan tempel tautan manual untuk QR disembunyikan. Paket Free tidak berubah.
+- Akun → Berkas punya daftar **Tautan murid** (salin, buka, hapus).
+- Keamanan: halaman `/s/` disajikan dengan CSP `sandbox` tanpa `allow-same-origin`, sehingga skrip di lembar tidak bisa membaca sesi akun di situs. `frame-ancestors 'none'`, `noindex`, Referrer-Policy `strict-origin`. Hanya pemilik yang bisa memperbarui atau menghapus tautannya.
+
+Kode: `worker/edu.ts` (`pages`, `servePage`), `worker/security.ts`, `worker/index.ts`, `wrangler.jsonc` (`/s/*`), `web/public/edu-cloud.js` (`EDU_CLOUD.share`), studio terkait, `web/src/perangkat-ajar/workflow/TautanMurid.tsx`, `web/src/akun/Berkas.tsx`. Uji: `npm run test:edu`.
+
+Langkah manual: jalankan migrasi D1 0030 (`docs/migrasi/0030_edu_tautan_murid.md`):
+```
+npx wrangler d1 migrations apply rutusdev-edu --remote
+```
+
+Dampak beban server:
+- R2: satu objek HTML per tautan (maks. 5 MB, maks. 50 tautan per guru). Ukurannya dihitung dalam kuota penyimpanan paket, jadi tidak menambah biaya di luar kuota.
+- D1: satu baris per tautan; ditulis hanya saat guru membuat, memperbarui, atau menghapus.
+- Saat murid membuka tautan: dilayani dari edge cache 60 detik, jadi satu kelas yang membuka bersamaan hanya membaca R2 sekali per menit per lokasi. Tidak ada query database saat murid membuka.
+- Penghapusan akun/purge ikut menghapus tautan dan objek R2-nya.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -266,7 +296,7 @@
    10. `supabase/migrations/20261227000000_edu_akses_pengguna.sql` (daftar semua pengguna untuk admin, sesi SADIRA PRO pertama gratis). Aman dijalankan ulang.
    11. `supabase/migrations/20261228000000_hadir_hak_tabel.sql` (hak akses tabel Hadir untuk guru yang masuk; perbaikan gagal tambah kelas). Aman dijalankan ulang.
    12. `supabase/migrations/20261229000000_edu_jenis_pelanggan.sql` (jenis pelanggan di panel admin: PRO Gratis, PRO Guru, PRO Sekolah, lisensi, akses admin). Aman dijalankan ulang.
-2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0029). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
+2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0030). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote
    ```

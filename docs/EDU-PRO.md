@@ -156,6 +156,8 @@ Semua rute guru memakai `Authorization: Bearer <token akun>`. Token diverifikasi
 | `GET /api/edu/collectors/:id/results` | Hasil murid |
 | `POST /api/edu/collectors/:id/token`, `POST /api/edu/collectors/:id/active`, `DELETE /api/edu/collectors/:id` | Token admin baru, aktif/nonaktif, hapus |
 | `POST /api/edu/q/:id` (publik) | Endpoint murid untuk kuis dan lembar kerja |
+| `GET/POST /api/edu/pages`, `DELETE /api/edu/pages/:id` | Tautan murid: unggah HTML ≤ 5 MB (`Content-Type: text/html`, `X-App`, `X-Title`, `X-Page` untuk memperbarui), maks. 50 per guru, dihitung dalam kuota penyimpanan |
+| `GET /s/:id` (publik) | Halaman murid dalam CSP `sandbox` tanpa `allow-same-origin`, edge cache 60 detik |
 
 Admin (`/api/admin/edu/...`, Cloudflare Access, khusus peran admin): `summary`, `overview`, `payment_confirm`, `payment_reject`, `grant`.
 
@@ -297,3 +299,11 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 `Frame` di `web/src/akun/Ruang.tsx` menampilkan `Guide` sebelum iframe studio untuk aplikasi yang belum ditandai di `localStorage['edu.alur']`. Iframe baru dibuat setelah tombol Mulai, lalu disembunyikan (bukan dilepas) saat tutorial dibuka lagi lewat tombol Tutorial, sehingga status studio tetap utuh. Poster ada di `web/public/ill/alur/`, satu per slug aplikasi.
 
+
+## Tautan murid (`/s/:id`)
+
+- Semua studio PRO memakai kartu bersama `EDU_CLOUD.share()` dari `web/public/edu-cloud.js`; studio React memakai pembungkus `web/src/perangkat-ajar/workflow/TautanMurid.tsx`.
+- Kartu: Buat/Perbarui tautan murid, Salin tautan, Bagikan ke WhatsApp, Bagikan lainnya (`navigator.share`), QR otomatis + Unduh QR, Hapus tautan.
+- Worksheet: id tautan disimpan di lembar (`ws.page`). Quiz: `localStorage` `edu.quizstudio.pages` per id kuis. Slide materi: `localStorage` `edu.pages.slide` per kunci unit.
+- Pengumpul dibuat otomatis lalu dipakai ulang (`edu.ws.procol`, `edu.quizstudio.procol`). Quiz mendaftarkan kunci jawaban sebelum unggah; bila token admin tidak cocok, token baru diminta lewat `POST /api/edu/collectors/:id/token` lalu dicoba sekali lagi.
+- Halaman berjalan di origin buram (sandbox), jadi `localStorage`/IndexedDB situs tidak bisa diakses dari lembar murid. Kiriman ke `/api/edu/q/:id` tetap jalan karena endpoint itu memakai CORS `*`.

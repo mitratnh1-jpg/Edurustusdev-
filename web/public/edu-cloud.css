@@ -28,4 +28,15 @@
 .edc-status{margin:0;padding:10px 16px 14px;font-size:13px;color:#075985}
 .edc-status:empty{display:none}
 .edc-bad{color:#991b1b}
+.edc-share{border:1px solid #e5e0da;border-radius:12px;background:#fff;color:#0d0d0e;padding:14px 16px;margin:12px 0;font:400 14px/1.5 Inter,system-ui,sans-serif}
+.edc-share h2{margin:0 0 10px;font-size:1.1rem}
+.edc-share label{display:block;font-weight:600;margin:12px 0 4px}
+.edc-share .edc-b{min-height:40px}
+.edc-gap{margin-top:8px}
+.edc-wa{background:#15803d;border-color:#15803d;color:#fff}
+.edc-wa:hover{background:#166534}
+.edc-red,.edc-red:hover{background:#b91c1c;border-color:#b91c1c;color:#fff;margin-top:8px}
+.edc-qr{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:12px}
+.edc-qr canvas{width:min(220px,100%);height:auto;border:1px solid #e5e0da;border-radius:8px}
+.edc-share .edc-status{margin:8px 0 0;padding:0}
 @media print{.edc-dlg{display:none!important}}

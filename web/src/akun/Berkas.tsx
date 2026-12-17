@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, apiJson, compressImage, copy, jam, ukuran, type Cloud, type Ent } from './lib';
+import { api, apiJson, APP_NAMES, compressImage, copy, jam, ukuran, type Cloud, type Ent } from './lib';
 import { Skeleton } from './Skel';
 
+type P = { id: string; app: string; title: string; bytes: number; updated_at: string; url: string };
 type F = { key: string; name: string; type: string; bytes: number; created_at: string; url: string };
 const TYPES = 'image/png,image/jpeg,image/webp,image/gif,application/pdf,audio/mpeg';
 
@@ -10,8 +11,10 @@ export default function Berkas({ ent, cloud, reload }: { ent: Ent; cloud: Cloud 
   const [msg, setMsg] = useState<{ t: 'ok' | 'err'; s: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const inp = useRef<HTMLInputElement>(null);
+  const [pages, setPages] = useState<P[] | null>(null);
   const load = () => apiJson<{ files: F[] }>('files').then(d => setFiles(d.files)).catch(e => setMsg({ t: 'err', s: e.message }));
-  useEffect(() => { load(); }, []);
+  const loadPages = () => apiJson<{ pages: P[] }>('pages').then(d => setPages(d.pages)).catch(() => setPages([]));
+  useEffect(() => { load(); loadPages(); }, []);
   const full = (u: string) => window.location.origin + u;
   return (
     <div className="space-y-4">
@@ -59,6 +62,28 @@ export default function Berkas({ ent, cloud, reload }: { ent: Ent; cloud: Cloud 
           ))}
         </ul>
       )}
+      <section className="rt-card p-5">
+        <h2 className="text-lg font-semibold">Tautan murid</h2>
+        <p className="mt-1 text-sm text-neutral-700">Lembar, kuis, dan materi yang Anda bagikan lewat tombol Buat tautan murid di studio. Ukurannya ikut dihitung dalam kuota penyimpanan. Maksimal 50 tautan.</p>
+        {!pages ? <Skeleton /> : pages.length === 0 ? <p className="mt-2 text-sm text-neutral-700">Belum ada tautan murid.</p> : (
+          <ul className="mt-3 grid sm:grid-cols-2 gap-3">
+            {pages.map(p => (
+              <li key={p.id} className="rounded-lg border border-[#e5e0da] p-3 min-w-0">
+                <p className="text-sm font-medium truncate" title={p.title}>{p.title}</p>
+                <p className="text-xs text-neutral-600">{APP_NAMES[p.app] || p.app} · {ukuran(p.bytes)} · {jam(p.updated_at)}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className="rt-btn rt-btn-sm" onClick={async () => setMsg(await copy(p.url) ? { t: 'ok', s: 'Tautan ' + p.title + ' disalin.' } : { t: 'err', s: 'Gagal menyalin.' })}>Salin tautan</button>
+                  <a className="rt-btn rt-btn-sm" href={p.url} target="_blank" rel="noopener">Buka</a>
+                  <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={async () => {
+                    if (!confirm(`Hapus tautan ${p.title}? Murid tidak bisa membukanya lagi. Hasil yang sudah terkirim tetap tersimpan.`)) return;
+                    try { await api('pages/' + p.id, { method: 'DELETE' }); loadPages(); reload(); } catch (err) { setMsg({ t: 'err', s: err instanceof Error ? err.message : String(err) }); }
+                  }}>Hapus</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

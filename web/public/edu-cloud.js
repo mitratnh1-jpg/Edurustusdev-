@@ -220,7 +220,66 @@
     body.textContent = ''; say('Memeriksa akun…'); dlg.showModal();
     loadCfg().then(function (c) { cfg = c; return token(); }).then(function (t) { render(!!t); }).catch(fail);
   }
+  function qrLoad() {
+    if (window.QSQR) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = h('script', { src: '/tools/quiz-studio/qr.js' }); s.onload = ok; s.onerror = no; document.head.append(s); });
+  }
+  function call(p, i) { return loadCfg().then(function (c) { cfg = c; return api(p, i); }); }
+  function share(o) {
+    var st = h('p', { class: 'edc-status', role: 'status', 'aria-live': 'polite' }), out = h('div', { class: 'edc-out' }), make = h('button', { type: 'button', class: 'edc-b edc-pri' }), box = h('div', { class: 'edc-share' });
+    function note(t, bad) { st.textContent = t || ''; st.className = 'edc-status' + (bad ? ' edc-bad' : ''); }
+    function copy(u, field) {
+      (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { note('Tautan tersalin. Tempel di grup kelas atau pesan.'); }, function () { field.focus(); field.select(); note('Salin manual: tautan sudah dipilih di kolom.'); });
+    }
+    function qr(u) {
+      var w = h('div', { class: 'edc-qr' });
+      qrLoad().then(function () {
+        var m = window.QSQR(u); if (!m) return;
+        var k = 6, c = h('canvas', { role: 'img', 'aria-label': 'Kode QR tautan murid' }), g; c.width = c.height = (m.length + 8) * k; g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+        m.forEach(function (r, y) { r.forEach(function (d, x) { if (d) g.fillRect((x + 4) * k, (y + 4) * k, k, k); }); });
+        w.append(c, h('a', { class: 'edc-b', href: c.toDataURL('image/png'), download: slug(o.title()) + '-qr.png', text: 'Unduh QR' }));
+      }, function () { w.append(h('p', { class: 'edc-help', text: 'Kode QR belum bisa dibuat. Muat ulang halaman.' })); });
+      return w;
+    }
+    function draw() {
+      var v = o.get(); out.textContent = '';
+      make.textContent = v && v.url ? 'Perbarui tautan murid' : 'Buat tautan murid';
+      if (!v || !v.url) return out.append(h('p', { class: 'edc-help', text: 'Tautan dibuat dari isi terbaru. Murid cukup membuka tautan atau memindai QR, tanpa akun dan tanpa mengunduh berkas.' }));
+      var field = h('input', { class: 'edc-in', readonly: 'readonly', value: v.url, 'aria-label': 'Tautan murid', onfocus: function () { field.select(); } });
+      var wa = 'https://wa.me/?text=' + encodeURIComponent(o.text(v.url));
+      out.append(
+        h('label', { text: 'Tautan murid' }),
+        h('div', { class: 'edc-row' }, [field, h('button', { type: 'button', class: 'edc-b edc-pri', text: 'Salin tautan', onclick: function () { copy(v.url, field); } })]),
+        h('div', { class: 'edc-row edc-gap' }, [
+          h('a', { class: 'edc-b edc-wa', href: wa, target: '_blank', rel: 'noopener noreferrer', text: 'Bagikan ke WhatsApp' }),
+          navigator.share ? h('button', { type: 'button', class: 'edc-b', text: 'Bagikan lainnya', onclick: function () { navigator.share({ title: o.title(), text: o.text(v.url) }).catch(function () { }); } }) : null,
+          h('a', { class: 'edc-b', href: v.url, target: '_blank', rel: 'noopener', text: 'Buka tautan' })
+        ]),
+        qr(v.url),
+        h('p', { class: 'edc-help', text: 'Setelah mengubah isi, tekan "Perbarui tautan murid". Tautan dan QR tetap sama.' }),
+        h('button', { type: 'button', class: 'edc-b edc-red', text: 'Hapus tautan', onclick: function () {
+          if (!confirm('Hapus tautan ini? Murid tidak bisa membukanya lagi. Hasil yang sudah terkirim tetap tersimpan.')) return;
+          call('pages/' + v.id, { method: 'DELETE' }).then(function () { o.set(null); draw(); note('Tautan dihapus.'); }, function (e) { if (e.code === 404) { o.set(null); draw(); note('Tautan sudah tidak ada.'); } else note(e.message, true); });
+        } }));
+    }
+    make.addEventListener('click', function () {
+      make.disabled = true; note('Menyiapkan lembar…');
+      Promise.resolve().then(o.html).then(function (html) {
+        note('Mengunggah…');
+        var v = o.get(), hd = { 'Content-Type': 'text/html;charset=utf-8', 'X-App': APP, 'X-Title': encodeURIComponent(String(o.title() || A.name).slice(0, 120)) };
+        if (v && v.id) hd['X-Page'] = v.id;
+        return call('pages', { method: 'POST', headers: hd, body: html });
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        o.set({ id: d.id, url: d.url }); draw(); note(d.updated ? 'Tautan diperbarui dengan isi terbaru.' : 'Tautan murid siap dibagikan.');
+      }, function (e) { if (e && e.message !== 'batal') note(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Gagal membuat tautan.', true); else note(''); })
+        .then(function () { make.disabled = false; });
+    });
+    box.append(h('h2', { text: 'Tautan murid' }), make, out, st);
+    draw();
+    return box;
+  }
   if (!window.EDU_RUANG) return;
   document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
-  window.EDU_CLOUD = { open: open, name: A.name, api: function (p, i) { return loadCfg().then(function (c) { cfg = c; return api(p, i); }); } };
+  window.EDU_CLOUD = { open: open, share: share, name: A.name, api: call };
 })();
