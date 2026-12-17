@@ -180,6 +180,13 @@
 - **Perbaikan:** `supabase/migrations/20261228000000_hadir_hak_tabel.sql` memberi `select, insert, update, delete` pada delapan tabel Hadir untuk `authenticated`, mencabut semua akses `anon`, dan menegaskan ulang hak kolom `public_shares`. Aman dijalankan ulang.
 - Uji database lokal kini dijalankan tanpa hak bawaan, sehingga hak yang lupa diberikan langsung ketahuan.
 
+## Tambahan: SADIRA PRO nama orang tua, rekap kehadiran, poster alur
+
+- Formulir wali murid: kolom "Label pengenal (opsional)" diganti **Nama orang tua / wali murid** dan wajib diisi. Teks persetujuan privasi disesuaikan.
+- Kelola sesi: bagian **Rekap kehadiran** (nomor, nama, waktu datang, status) dan tombol **Unduh rekap (CSV)**. Data diambil dari muatan sesi yang sudah ada, tanpa panggilan server tambahan.
+- Poster alur pengambilan rapor (`web/public/tools/sadira/img/`, WebP 75 KB untuk tampilan dan 277 KB untuk unduhan) tampil di panel guru (dengan tombol **Unduh poster**) dan di halaman wali murid. Dimuat lazy.
+- Tidak ada migrasi database.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:

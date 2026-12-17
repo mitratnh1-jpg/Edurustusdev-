@@ -279,7 +279,7 @@
       var s = r.session;
       var panel = h('section', { class: 'panel' });
       var existing = savedTickets().filter(function (t) { return t.session === sid; })[0];
-      var label = h('input', { id: 'parentLabel', maxlength: '40', autocomplete: 'off', placeholder: 'Contoh: inisial BA' });
+      var label = h('input', { id: 'parentLabel', maxlength: '40', autocomplete: 'name', required: true, placeholder: 'Contoh: Bu Rina' });
       var consent = h('input', { id: 'consent', type: 'checkbox' });
       var submit = btn('Ambil nomor antrean', 'primary wide', null, 'submit');
       var form = h('form', { novalidate: true, onsubmit: function (e) {
@@ -296,8 +296,8 @@
           location.hash = 't=' + t.token;
         }).catch(function (err) { flash(panel, err.message, 'error'); }).then(function () { busy(submit, false); });
       } }, [
-        field('Label pengenal (opsional)', label, 'Tidak perlu nama lengkap. Label hanya terlihat oleh guru kelas.'),
-        h('label', { class: 'check' }, [consent, h('span', { text: 'Saya memahami bahwa SADIRA PRO menyimpan nomor tiket, label opsional, dan waktu pembaruan untuk mengatur antrean, lalu menghapusnya sesuai kebijakan retensi.' })]),
+        field('Nama orang tua / wali murid', label, 'Nama hanya terlihat oleh guru kelas untuk memanggil antrean dan rekap kehadiran.'),
+        h('label', { class: 'check' }, [consent, h('span', { text: 'Saya memahami bahwa SADIRA PRO menyimpan nomor antrean, nama orang tua / wali, dan waktu kedatangan untuk mengatur antrean dan rekap kehadiran, lalu menghapusnya sesuai kebijakan retensi.' })]),
         submit
       ]);
       panel.append(
