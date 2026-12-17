@@ -1,11 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-type Cfg = { apiUrl?: string; publishableKey?: string; anonKey?: string; turnstileSiteKey?: string };
+type Cfg = { apiUrl?: string; publishableKey?: string; anonKey?: string; turnstileSiteKey?: string; googleClientId?: string };
 declare global { interface Window { SADIRA_PRO_CONFIG?: Cfg } }
 
 const cfg: Cfg = window.SADIRA_PRO_CONFIG || {};
 const KEY = cfg.publishableKey || cfg.anonKey || '';
 export const SITE_KEY = cfg.turnstileSiteKey || '';
+export const GOOGLE_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(cfg.googleClientId || '') ? cfg.googleClientId as string : '';
 export const configured = /^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(cfg.apiUrl || '') && KEY.length > 20;
 export const BANK = { name: 'Bank Mandiri', holder: 'HENDRA SETIAWAN', account: '1390021407238' };
 
