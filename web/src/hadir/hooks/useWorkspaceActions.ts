@@ -14,6 +14,7 @@ import { upsertRecordInList } from './useAttendance';
 import { useJournalSync } from './useJournals';
 import { newId } from './mutationUtils';
 import type { Workspace } from './useWorkspace';
+import { tglPanjang, hariIniIso } from '../../lib/tanggal';
 
 interface ActionsOptions {
   workspace: Workspace;
@@ -148,7 +149,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       }
       const nextNumber =
         custom?.pertemuanKe || sessions.reduce((max, s) => Math.max(max, s.pertemuanKe), 0) + 1;
-      const tanggal = custom?.tanggal || new Date().toISOString().split('T')[0];
+      const tanggal = custom?.tanggal || hariIniIso();
       const materi = custom?.materi || '';
       const kegiatan = custom?.kegiatan || '';
 
@@ -213,7 +214,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       void syncSession({ session: saved, records, students });
       showToast(
         'Sesi Absen & Agenda Diperbarui',
-        `Data Pertemuan Ke-${saved.pertemuanKe} (${saved.tanggal}) berhasil disimpan dan disinkronkan ke Agenda Mengajar.`
+        `Data Pertemuan Ke-${saved.pertemuanKe} (${tglPanjang(saved.tanggal)}) berhasil disimpan dan disinkronkan ke Agenda Mengajar.`
       );
     },
     [sessionsApi, activeSession?.id, sessionRecords, recordsApi, syncSession, students, showToast]

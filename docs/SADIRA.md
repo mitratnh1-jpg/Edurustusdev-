@@ -64,7 +64,7 @@ Tambahan: `my_profile`, `teacher_dashboard`, `teacher_session_detail`, `teacher_
 - Admin wajib MFA TOTP: `sadira.require_admin()` menolak JWT tanpa `aal = aal2`. Frontend memandu pendaftaran dan verifikasi faktor.
 - Token tiket 32 byte acak (`gen_random_bytes`), hanya hash SHA-256 yang disimpan. Kode sesi 12 karakter dari alfabet tanpa huruf/angka mirip.
 - Batas permintaan: percobaan kode sesi salah 20 per 10 menit per IP per sesi; token salah 30 per 10 menit per IP; pembuatan tiket 60/menit per IP; info sesi 300 per 10 menit per IP per sesi; cek status 120/menit per IP. Batas longgar karena banyak orang tua memakai Wi-Fi sekolah dengan IP yang sama; yang ketat hanya percobaan salah.
-- Realtime tidak dipakai. Tidak ada nama orang tua/siswa yang dipublikasikan; nama orang tua / wali (≤ 40 karakter) hanya terlihat guru kelas untuk memanggil antrean dan rekap kehadiran.
+- Realtime tidak dipakai. Tidak ada nama orang tua/murid yang dipublikasikan; nama orang tua / wali (≤ 40 karakter) hanya terlihat guru kelas untuk memanggil antrean dan rekap kehadiran.
 - Token login disimpan di `sessionStorage` (hilang saat tab ditutup). Parameter QR dan tiket memakai fragmen URL (`#s=…&k=…`, `#t=…`) sehingga tidak terkirim ke server atau log akses.
 
 ### Harga, kuota, dan pembayaran PRO

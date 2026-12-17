@@ -1,5 +1,6 @@
 import { AttendanceRecord, AttendanceSession, ClassRoom, Student } from '../../types';
 import { AttendanceMetrics } from './attendanceMetrics';
+import { tglPanjang } from '../../../lib/tanggal';
 
 interface WhatsAppReportInput {
   schoolName: string;
@@ -31,7 +32,7 @@ metrics,
   const text = `*LAPORAN PRESENSI HARIAN MURID*
 🏫 *${schoolName}*
 📚 Kelas: ${activeClass ? `${activeClass.nama} | ${activeClass.mapel}` : '-'}
-📅 Tanggal: ${activeSession ? activeSession.tanggal : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
+📅 Tanggal: ${activeSession ? tglPanjang(activeSession.tanggal, true) : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
 📖 Materi: ${activeSession?.materi || 'Kurikulum Merdeka'}
 ━━━━━━━━━━━━━━━━━━
 📊 *Statistik Kehadiran:*

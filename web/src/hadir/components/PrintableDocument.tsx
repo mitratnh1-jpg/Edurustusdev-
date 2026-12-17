@@ -17,6 +17,7 @@ import {
   parseLogoEmbed,
   TUT_WURI_LOGO_SVG,
 } from '../utils/printConfig';
+import { tglAngka, tglPanjang } from '../../lib/tanggal';
 
 export type PrintableDocumentType =
   | 'attendance'
@@ -224,7 +225,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </h2>
               <p className="text-xs font-semibold mt-1">
                 Pertemuan Ke-{activeSess?.pertemuanKe || 1} • Tanggal:{' '}
-                {activeSess ? activeSess.tanggal : todayFormatted}
+                {activeSess ? tglPanjang(activeSess.tanggal, true) : todayFormatted}
               </p>
             </div>
 
@@ -596,7 +597,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 {listToDisplay.map((j, idx) => (
                   <tr key={j.id || idx} className="text-center even:bg-slate-50/50">
                     <td className="border border-black py-1 px-1 font-mono">{idx + 1}</td>
-                    <td className="border border-black py-1 px-2 font-mono">{j.tanggal}</td>
+                    <td className="border border-black py-1 px-2 ">{tglAngka(j.tanggal)}</td>
                     <td className="border border-black py-1 px-1 font-bold">{j.pertemuanKe}</td>
                     <td className="border border-black py-1 px-2">{j.jamPelajaran}</td>
                     <td className="border border-black py-1 px-2 font-semibold text-left">
@@ -705,7 +706,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   classTxs.map((t, idx) => (
                     <tr key={t.id || idx} className="text-center even:bg-slate-50/50">
                       <td className="border border-black py-1 px-1 font-mono">{idx + 1}</td>
-                      <td className="border border-black py-1 px-2 font-mono">{t.tanggal}</td>
+                      <td className="border border-black py-1 px-2 ">{tglAngka(t.tanggal)}</td>
                       <td className="border border-black py-1 px-2">{t.kategori === 'Tabungan Siswa' ? 'Tabungan Murid' : t.kategori}</td>
                       <td className="border border-black py-1 px-2 font-bold font-mono">
                         {t.tipe}

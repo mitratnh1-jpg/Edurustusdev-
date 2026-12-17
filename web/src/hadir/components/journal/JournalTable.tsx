@@ -1,6 +1,7 @@
 import React from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
 import { JournalEntry } from '../../types';
+import { tglPendek } from '../../../lib/tanggal';
 
 interface JournalTableProps {
   filteredJournals: JournalEntry[];
@@ -40,7 +41,7 @@ export const JournalTable: React.FC<JournalTableProps> = ({ filteredJournals, on
                 {idx + 1}
               </td>
               <td className="py-3 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
-                {j.tanggal}
+                {tglPendek(j.tanggal)}
               </td>
               <td className="py-3 px-3 min-w-[150px] max-w-[200px]">
                 <div className="w-full max-w-[185px] overflow-hidden">

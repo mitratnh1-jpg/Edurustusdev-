@@ -16,6 +16,7 @@ import {
 import { FinanceTransaction, Student, ClassRoom, TeacherProfile, PrintConfig } from '../types';
 import { PrintableDocument } from './PrintableDocument';
 import { PRI, SEC } from './common/btn';
+import { tglPendek, hariIniIso } from '../../lib/tanggal';
 
 interface FinanceViewProps {
   activeClass?: ClassRoom | null;
@@ -120,7 +121,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     }
 
     onAddTransaction({
-      tanggal: new Date().toISOString().split('T')[0],
+      tanggal: hariIniIso(),
       classId: activeClass.id,
       tipe: txType,
       kategori: txCategory,
@@ -316,7 +317,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       {idx + 1}
                     </td>
                     <td className="py-3 px-3 font-mono font-bold text-slate-900">
-                      {tx.tanggal}
+                      {tglPendek(tx.tanggal)}
                     </td>
                     <td className="py-3 px-3 text-center">
                       <span

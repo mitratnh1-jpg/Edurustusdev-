@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Calendar, Check, CheckCircle2, ChevronDown, Edit2 } from 'lucide-react';
 import { AttendanceSession } from '../../types';
+import { tglPanjang, tglPendek } from '../../../lib/tanggal';
 
 interface SessionSelectorProps {
   classSessions: AttendanceSession[];
@@ -32,7 +33,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
               >
                 <Calendar className="w-4 h-4 text-emerald-800" />
                 <span>
-                  Pertemuan Ke-{activeSession.pertemuanKe} ({activeSession.tanggal})
+                  Pertemuan Ke-{activeSession.pertemuanKe} ({tglPendek(activeSession.tanggal)})
                 </span>
                 <span className="text-xs bg-slate-900 text-white px-2 py-0.5 rounded-full ml-1 font-mono">
                   {classSessions.length} Sesi <ChevronDown className="w-3 h-3 inline-block ml-0.5" />
@@ -62,7 +63,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
                         <div>
                           <p className="font-bold">Pertemuan Ke-{s.pertemuanKe}</p>
                           <p className="text-[10px] text-slate-500">
-                            {s.tanggal} • {s.materi || s.mapel}
+                            {tglPendek(s.tanggal)} • {s.materi || s.mapel}
                           </p>
                         </div>
                         {s.id === activeSession.id && <Check className="w-4 h-4 text-emerald-700" />}
@@ -91,7 +92,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
               Pertemuan Ke-{activeSession.pertemuanKe}
             </span>
             <span className="text-slate-700 font-medium">
-              📅 {activeSession.tanggal} • 📚 {activeSession.mapel}
+              📅 {tglPanjang(activeSession.tanggal, true)} • 📚 {activeSession.mapel}
             </span>
             {activeSession.materi && (
               <span className="font-bold text-emerald-900 bg-emerald-100/70 px-2 py-0.5 rounded border border-emerald-300">

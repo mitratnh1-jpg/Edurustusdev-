@@ -26,6 +26,7 @@ import {
   FinanceTransaction,
 } from '../types';
 import { APP_LOGO_URL } from '../utils/printConfig';
+import { tglPendek } from '../../lib/tanggal';
 
 export type PublicPortalType = 'absen' | 'rekap' | 'nilai' | 'tabungan';
 
@@ -393,7 +394,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   >
                     {classSessions.map((s) => (
                       <option key={s.id} value={s.id}>
-                        Pertemuan Ke-{s.pertemuanKe} ({s.tanggal})
+                        Pertemuan Ke-{s.pertemuanKe} ({tglPendek(s.tanggal)})
                       </option>
                     ))}
                   </select>

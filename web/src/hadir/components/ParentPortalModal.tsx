@@ -27,6 +27,7 @@ import {
 } from '../services/shareService';
 import { Student, AttendanceRecord, GradeRecord, ClassRoom, TeacherProfile, FinanceTransaction } from '../types';
 import { APP_LOGO_URL } from '../utils/printConfig';
+import { tglPendek } from '../../lib/tanggal';
 
 export type PortalType = 'absen' | 'tabungan' | 'nilai' | 'rekap';
 
@@ -608,7 +609,7 @@ export const ParentPortalModal: React.FC<ParentPortalModalProps> = ({
                       >
                         <div>
                           <p className="font-bold text-slate-900">{tx.keterangan}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">{tx.tanggal}</p>
+                          <p className="text-[10px] text-slate-500 font-mono">{tglPendek(tx.tanggal)}</p>
                         </div>
                         <span
                           className={`font-mono font-bold ${

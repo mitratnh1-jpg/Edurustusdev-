@@ -84,5 +84,18 @@ fs.rmSync(dir, { recursive: true, force: true });
   ok(/export function installApp\(\): void \{\n  if \(!isApp\(\)\) return;/.test(am), 'PWA: manifest dan service worker hanya dipasang di mode app');
 }
 
+{
+  const src = fs.readFileSync(new URL('../web/src/lib/tanggal.ts', import.meta.url), 'utf8');
+  const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const T = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+  ok(T.tglPanjang('2026-12-17') === '17 Desember 2026', 'Tanggal: format panjang Indonesia');
+  ok(T.tglPanjang('2026-12-17', true) === 'Kamis, 17 Desember 2026', 'Tanggal: dengan nama hari');
+  ok(T.tglPendek('2026-01-05') === '5 Jan 2026', 'Tanggal: format pendek');
+  ok(T.tglAngka('2026-01-05') === '05-01-2026', 'Tanggal: format angka tanggal-bulan-tahun');
+  ok(T.tglPanjang('2026-12-16T18:30:00Z') === '17 Desember 2026', 'Tanggal: waktu UTC dibaca sebagai WIB');
+  ok(T.tglPanjang('bukan tanggal') === 'bukan tanggal' && T.tglAngka('') === '-', 'Tanggal: isian tak dikenal tidak dirusak');
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(T.hariIniIso()), 'Tanggal: hari ini untuk isian disimpan dalam format data');
+}
+
 console.log(fail ? `\n${fail} GAGAL` : '\nAPP: SEMUA LULUS');
 process.exit(fail ? 1 : 0);
