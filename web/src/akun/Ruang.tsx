@@ -1,9 +1,63 @@
 import { useRef, useState } from 'react';
 import { addToCart, appStatus, APPS, canOpen, rp, tgl, type AppDef, type Me } from './lib';
+import { PlanInfo } from './Plans';
+
+function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
+  const [msg, setMsg] = useState('');
+  const bundles = me.plans.filter(p => p.kind === 'bundle'), apps = me.plans.filter(p => p.kind === 'app');
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
+      <section aria-labelledby="ruang-judul" className="rt-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="ruang-judul" className="text-lg font-semibold">Ruang kerja</h2>
+          <span className="text-xs border rounded px-2 py-0.5 bg-sky-50 text-sky-900 border-sky-200">Menunggu persetujuan</span>
+        </div>
+        <p className="mt-1 text-sm text-neutral-700">Ruang kerja Anda masih kosong. Admin sedang memeriksa akun ini; setelah disetujui, kelima studio dan Hadir terbuka di sini sebagai PRO Gratis dengan kuota terbatas, tanpa perlu masuk ulang.</p>
+        <ol className="mt-3 space-y-1 text-sm text-neutral-700 list-decimal pl-5">
+          <li>Akun dibuat <span className="text-emerald-800 font-semibold">selesai</span></li>
+          <li>Persetujuan admin PRO Gratis <span className="text-sky-900 font-semibold">sedang diproses</span></li>
+          <li>Ruang kerja terbuka otomatis di halaman ini</li>
+        </ol>
+        <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Aplikasi yang terbuka setelah disetujui">
+          {APPS.map(a => (
+            <li key={a.slug} className="rounded-lg border border-dashed border-[#d9d2c9] bg-neutral-50 p-4">
+              <div className="flex items-start justify-between gap-2"><h3 className="font-semibold text-neutral-800">{a.name}</h3><span className="text-xs border rounded px-2 py-0.5 shrink-0 bg-neutral-100 text-neutral-700 border-neutral-200">Terkunci</span></div>
+              <p className="mt-1 text-xs text-neutral-600">{a.desc}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-sm text-neutral-700">Sambil menunggu, aplikasi versi Free di bawah tetap bisa dipakai. Butuh sekarang? Pilih paket berbayar di samping; akses terbuka setelah pembayaran diverifikasi.</p>
+      </section>
+      <aside aria-labelledby="harga-judul" className="rt-card p-5 lg:sticky lg:top-4">
+        <h2 id="harga-judul" className="text-lg font-semibold">Harga paket</h2>
+        <p className="text-sm text-neutral-700">Harga per bulan, dibeli 3, 6, atau 12 bulan.</p>
+        {msg && <p role="status" className="mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <button type="button" className="underline font-semibold" onClick={toCart}>Buka keranjang</button></p>}
+        <ul className="mt-3 space-y-3">
+          {bundles.map(p => (
+            <li key={p.code} className="rt-card-sand p-4">
+              <PlanInfo p={p} />
+              <button type="button" className="rt-btn rt-btn-primary w-full mt-3" onClick={() => setMsg(addToCart(me.plans, p.code))}>Tambah ke keranjang</button>
+            </li>
+          ))}
+        </ul>
+        {apps.length > 0 && (
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-semibold">Lisensi PRO per Aplikasi</summary>
+            <ul className="mt-2 divide-y divide-[#e5e0da] text-sm">
+              {apps.map(p => <li key={p.code} className="py-2 flex flex-wrap items-center justify-between gap-2"><span>{p.name} · {rp(p.monthly_price)}/bulan</span><button type="button" className="rt-btn rt-btn-sm" onClick={() => setMsg(addToCart(me.plans, p.code))}>Tambah</button></li>)}
+            </ul>
+          </details>
+        )}
+        <p className="mt-3 text-xs text-neutral-600">SADIRA PRO {rp(me.sadira?.price || 20000)}/sesi; sesi pertama tiap guru gratis.</p>
+      </aside>
+    </div>
+  );
+}
 
 export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => void; toCart: () => void }) {
   const e = me.entitlement;
   const [msg, setMsg] = useState('');
+  if (e.status !== 'active' && e.trial_pending) return <Waiting me={me} toCart={toCart} />;
   const price = (a: AppDef) => me.plans.find(p => p.code === a.plan)?.monthly_price || 0;
   const items = (e.items || []).filter(i => new Date(i.ends_at).getTime() > Date.now());
   return (

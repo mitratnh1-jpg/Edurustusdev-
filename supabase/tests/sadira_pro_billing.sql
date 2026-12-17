@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP 0
+update edu.meta set v = 0 where k = 'sadira_free';
 insert into auth.users (id,email,raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000b1','guru1@x','{"display_name":"Guru Bayar"}');
 set role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated","aal":"aal1"}',false);

@@ -337,7 +337,7 @@ function doPost(e) {
                       key={tgt.id}
                       type="button"
                       onClick={() => updateQuiz('submissionTarget', tgt.id)}
-                      className={`px-2 py-1 rounded font-bold transition-all flex items-center gap-1 ${
+                      className={`${tgt.id === 'web3forms' ? '' : 'edu-free '}px-2 py-1 rounded font-bold transition-all flex items-center gap-1 ${
                         isSel
                           ? 'bg-[#FEF08A] text-stone-900 shadow-xs border border-stone-900'
                           : 'text-stone-600 hover:text-stone-900'
@@ -501,7 +501,7 @@ function doPost(e) {
             {/* GOOGLE SPREADSHEET / APPS SCRIPT CONFIGURATION */}
             {(data.quizSettings.submissionTarget === 'appscript' ||
               data.quizSettings.submissionTarget === 'both') && (
-              <div className="p-3 bg-white border-2 border-emerald-800 rounded-md space-y-2">
+              <div className="edu-free p-3 bg-white border-2 border-emerald-800 rounded-md space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <FileSpreadsheet className="w-4 h-4 text-emerald-700" />

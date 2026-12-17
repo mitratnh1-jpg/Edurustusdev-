@@ -52,6 +52,7 @@ export async function createClass(userId: string, cls: Omit<ClassRoom, 'id'> & {
 
   if (error || !data) {
     console.error('[classService] createClass error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 
@@ -88,6 +89,7 @@ export async function updateClass(cls: ClassRoom): Promise<boolean> {
 
   if (error) {
     console.error('[classService] updateClass error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;
@@ -99,6 +101,7 @@ export async function deleteClass(classId: string): Promise<boolean> {
 
   if (error) {
     console.error('[classService] deleteClass error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;

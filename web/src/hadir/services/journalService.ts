@@ -53,6 +53,7 @@ export async function createJournal(userId: string, journal: Omit<JournalEntry, 
 
   if (error || !data) {
     console.error('[journalService] createJournal error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 
@@ -90,6 +91,7 @@ export async function updateJournal(journal: JournalEntry): Promise<boolean> {
 
   if (error) {
     console.error('[journalService] updateJournal error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;
@@ -101,6 +103,7 @@ export async function deleteJournal(journalId: string): Promise<boolean> {
 
   if (error) {
     console.error('[journalService] deleteJournal error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;

@@ -29,3 +29,4 @@
 @media(max-width:420px){.bot-card.bot-at-fab{right:8px}}
 @media print{.bot-fab{display:none!important}}
 .bot-fab[hidden]{display:none}
+html.edu-in .bot-fab,html.edu-in .bot-card{display:none!important}

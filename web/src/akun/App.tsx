@@ -63,6 +63,7 @@ export default function App() {
     const { data } = db().auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true); if (ev === 'SIGNED_OUT') clearHint(); });
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(() => { document.documentElement.classList.toggle('edu-in', !!session); }, [session]);
   useEffect(() => {
     const f = () => setRoute(readHash());
     window.addEventListener('hashchange', f);
@@ -95,7 +96,7 @@ export default function App() {
       go(getCart().length ? 'keranjang' : 'paket'); return;
     }
     const app = route.startsWith('app/') ? APPS.find(x => 'app/' + x.slug === route) : undefined;
-    if (!route || (route.startsWith('app/') && !(app && canOpen(e, app))) || (!isPro(e) && route === 'ruang')) go(getCart().length ? 'keranjang' : isPro(e) ? 'ruang' : 'paket');
+    if (!route || (route.startsWith('app/') && !(app && canOpen(e, app))) || (!isPro(e) && !e.trial_pending && route === 'ruang')) go(getCart().length ? 'keranjang' : isPro(e) || e.trial_pending ? 'ruang' : 'paket');
   }, [me, flow, leaving, route]);
 
   if (!configured) return <main className="max-w-xl mx-auto p-6"><h1 className="text-2xl font-semibold">Akun Rutusdev Edu</h1><p className="mt-3 text-neutral-700">Layanan akun belum dihubungkan. Coba lagi nanti.</p></main>;
@@ -107,8 +108,9 @@ export default function App() {
   if (frameApp) return <Frame app={frameApp} back={() => go('ruang')} trial={!!e?.trial} />;
 
   const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
-  const tabs = TABS.filter(t => !t.pro || pro || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
-  const tab: Tab = (tabs.find(t => t.id === route)?.id) || (route === 'checkout' ? 'keranjang' : pro ? 'ruang' : 'paket');
+  const wait = !pro && !!e?.trial_pending;
+  const tabs = TABS.filter(t => !t.pro || pro || (wait && t.id === 'ruang') || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
+  const tab: Tab = (tabs.find(t => t.id === route)?.id) || (route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
 
   return (
     <>
@@ -134,7 +136,6 @@ export default function App() {
         <p>{e?.trial_pending ? 'Akun Anda sudah dibuat. Ruang kerja PRO Gratis terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Ruang kerja PRO terintegrasi aktif tanpa biaya: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Aplikasi berbayar Anda terbuka di ruang kerja akun. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
       </section>
 
-      {e?.trial_pending && <p role="status" className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"><b>PRO Gratis menunggu persetujuan admin.</b> Setelah disetujui, ruang kerja PRO Gratis terbuka otomatis di halaman ini. Bila perlu sekarang, Anda bisa langsung memilih paket berbayar di Paket &amp; tagihan.</p>}
       {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">PRO Gratis tidak tersedia untuk akun ini. Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket &amp; tagihan.</p>}
       {me && <Kuota me={me} cloud={cloud} toPaket={() => go('paket')} />}
 

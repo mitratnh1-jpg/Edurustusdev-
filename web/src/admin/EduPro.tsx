@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api, errMsg, type Row } from './api';
 import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
@@ -12,7 +12,6 @@ type PlanRow = { code: string; name: string; seats: number; kind: string; active
 type Audit = { at: string; actor: string; action: string; email?: string | null; school_name?: string | null; detail: Row };
 type Metrics = { contracts: number; customers: number; teachers: number; schools: number; seats_capacity: number; seats_used: number; seats_left: number; new_customers_30d: number; revenue_30d: number; revenue_month: number; renewals_30d: number; expiring_14d: number; waiting: number; suspended: number };
 type Overview = { configured: boolean; orders?: Order[]; stale?: Order[]; active?: Record<string, number>; recent?: Sub[]; plans?: PlanRow[]; metrics?: Metrics; audit?: Audit[]; version?: number };
-type Hit = { user_id: string; email: string; status: string; plan_name: string | null; valid_until: string | null; suspended: boolean; schools: string[] | null };
 type Detail = { user_id: string; email: string; created_at: string; last_sign_in_at: string | null; entitlement: Row; account: { suspended_at: string | null; reason: string | null; actor: string | null } | null;
   subscriptions: { id: number; plan: string; name: string; school_id: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; actor: string | null; note: string | null }[];
   orders: (Order & { items: { name: string; months: number }[] })[]; schools: { school_id: string; name: string; owner: boolean; capacity: number; seats: string[] | null; invites: string[] | null }[];
@@ -177,25 +176,57 @@ function Customer({ id, plans, onDone, close }: { id: string; plans: PlanRow[]; 
   </section>);
 }
 
+type UserRow = { user_id: string; email: string; name: string; provider: string; created_at: string; last_sign_in_at: string | null; state: string; plan_name: string | null; valid_until: string | null; classes: number; students: number; paid_total: number; schools: string | null; sadira: string; sadira_free_used: number };
+type UserList = { total: number; page: number; limit: number; all: number; counts: Record<string, number>; rows: UserRow[] };
+const STATE: Record<string, string> = { all: 'Semua', pending: 'Menunggu persetujuan', trial: 'PRO Gratis', paid: 'Berbayar aktif', ended: 'Paket berakhir', rejected: 'PRO Gratis ditolak', free: 'Free', suspended: 'Ditangguhkan', sadira: 'Guru SADIRA PRO' };
+const SADIRA: Record<string, string> = { active: 'Aktif', pending: 'Menunggu verifikasi', rejected: 'Ditolak', suspended: 'Ditangguhkan', admin: 'Admin Pusat', none: '—' };
+const users = (action: 'list' | 'export', args: Row) => api('edu/users', { method: 'POST', json: { action, args } });
+
 function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => void }) {
-  const [q, setQ] = useState(''), [hits, setHits] = useState<Hit[] | null>(null), [sel, setSel] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  return (<section className="box" id="edu-customers"><h3><Icon n="users" />Pelanggan dan sekolah</h3>
-    <form className="form" onSubmit={async e => {
-      e.preventDefault(); setErr(''); setBusy(true);
-      try { const r = await act('user_search', { q }); setHits(r?.result || []); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
-    }}>
-      <div className="fld wide"><label htmlFor="cu-q">Cari email guru atau nama sekolah</label><input id="cu-q" inputMode="search" minLength={2} maxLength={100} value={q} onChange={e => setQ(e.target.value)} placeholder="Contoh: guru@ atau SMPN 1" /></div>
+  const [q, setQ] = useState(''), [state, setState] = useState('all'), [page, setPage] = useState(0), [data, setData] = useState<UserList | null>(null);
+  const [sel, setSel] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const load = async (st = state, pg = page, text = q) => {
+    setErr(''); setBusy(true);
+    try { const r = await users('list', { q: text.trim(), state: st, page: pg }); setData(r?.result || null); setState(st); setPage(pg); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+  };
+  const exp = async (kind: 'users' | 'customers') => {
+    setBusy(true); setErr('');
+    try {
+      const r = kind === 'users' ? await users('export', {}) : await act('customers_export', {});
+      const rows: Row[] = r?.result || [];
+      if (!rows.length) setErr(kind === 'users' ? 'Belum ada pengguna.' : 'Belum ada pelanggan.');
+      else save(`${kind === 'users' ? 'pengguna' : 'pelanggan'}-edu-${new Date().toISOString().slice(0, 10)}.csv`, '\ufeff' + csv(rows), 'text/csv');
+    } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+  };
+  useEffect(() => { void load('all', 0, ''); }, []);
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  return (<section className="box" id="edu-customers"><h3><Icon n="users" />Pelanggan dan pengguna</h3>
+    <p className="dim">Semua akun yang pernah masuk: pengguna Free, menunggu persetujuan, PRO Gratis, pelanggan berbayar, dan guru SADIRA PRO. Buka Detail untuk riwayat tagihan, kontrak, kuota, persetujuan, dan tindakan admin.</p>
+    <form className="form" onSubmit={e => { e.preventDefault(); void load(state, 0); }}>
+      <div className="fld wide"><label htmlFor="cu-q">Cari email, nama guru, atau nama sekolah</label><input id="cu-q" inputMode="search" maxLength={100} value={q} onChange={e => setQ(e.target.value)} placeholder="Kosongkan untuk menampilkan semua" /></div>
+      <div className="fld"><label htmlFor="cu-st">Status</label><select id="cu-st" value={state} onChange={e => void load(e.target.value, 0)}>{Object.entries(STATE).map(([k, v]) => <option key={k} value={k}>{v}{data && k !== 'all' && k !== 'sadira' ? ` (${data.counts[k] || 0})` : data && k === 'all' ? ` (${data.all})` : ''}</option>)}</select></div>
       <div className="foot"><button className="btn pri" disabled={busy}>Cari</button>
-        <button type="button" className="btn" disabled={busy} onClick={async () => {
-          setBusy(true); setErr('');
-          try { const r = await act('customers_export', {}); const rows: Row[] = r?.result || []; if (!rows.length) setErr('Belum ada pelanggan.'); else save(`pelanggan-edu-${new Date().toISOString().slice(0, 10)}.csv`, '﻿' + csv(rows), 'text/csv'); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
-        }}>Ekspor semua (CSV)</button></div>
+        <button type="button" className="btn" disabled={busy} onClick={() => void exp('users')}>Ekspor semua pengguna (CSV)</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => void exp('customers')}>Ekspor pelanggan berbayar (CSV)</button></div>
     </form>
     {err && <p className="err" role="alert">{err}</p>}
-    {hits && (hits.length ? <div className="tbl"><table><thead><tr><th>Email</th><th>Status</th><th>Hak akses</th><th>Sampai</th><th>Sekolah</th><th><span className="sr-only">Buka</span></th></tr></thead><tbody>
-      {hits.map(h => <tr key={h.user_id}><td>{h.email}</td><td>{h.suspended ? 'Ditangguhkan' : STATUS[h.status] || h.status}</td><td>{h.plan_name || '—'}</td><td>{h.valid_until ? fmt(h.valid_until) : '—'}</td><td>{(h.schools || []).join(', ') || '—'}</td><td><button type="button" className="btn" onClick={() => setSel(h.user_id)}>Detail</button></td></tr>)}
-    </tbody></table></div> : <p className="dim">Tidak ada akun yang cocok.</p>)}
-    {sel && <Customer key={sel} id={sel} plans={plans} onDone={onDone} close={() => setSel('')} />}
+    {data && (data.rows.length ? <>
+      <p className="dim" aria-live="polite">{data.total} akun · halaman {data.page + 1} dari {pages}</p>
+      <div className="tbl"><table><thead><tr><th>Akun</th><th>Status</th><th>Paket</th><th>Hadir</th><th>SADIRA PRO</th><th>Bayar</th><th>Masuk terakhir</th><th><span className="sr-only">Buka</span></th></tr></thead><tbody>
+        {data.rows.map(u => <tr key={u.user_id}>
+          <td><b>{u.email}</b>{u.name && <><br /><span className="dim">{u.name}</span></>}<br /><span className="dim">{u.provider === 'google' ? 'Google' : 'Email'} · daftar {fmt(u.created_at)}{u.schools ? ' · ' + u.schools : ''}</span></td>
+          <td>{STATE[u.state] || u.state}</td>
+          <td>{u.plan_name || '—'}{u.valid_until && <><br /><span className="dim">sampai {fmt(u.valid_until)}</span></>}</td>
+          <td className="mono">{u.classes} kelas · {u.students} murid</td>
+          <td>{SADIRA[u.sadira] || u.sadira}{u.sadira_free_used > 0 && <><br /><span className="dim">sesi gratis terpakai</span></>}</td>
+          <td className="mono">{rp(u.paid_total)}</td>
+          <td>{u.last_sign_in_at ? fmt(u.last_sign_in_at) : '—'}</td>
+          <td><button type="button" className="btn" onClick={() => setSel(u.user_id)}>Detail</button></td>
+        </tr>)}
+      </tbody></table></div>
+      {pages > 1 && <div className="foot"><button type="button" className="btn" disabled={busy || page === 0} onClick={() => void load(state, page - 1)}>Sebelumnya</button><button type="button" className="btn" disabled={busy || page + 1 >= pages} onClick={() => void load(state, page + 1)}>Berikutnya</button></div>}
+    </> : <p className="dim">Tidak ada akun yang cocok.</p>)}
+    {sel && <Customer key={sel} id={sel} plans={plans} onDone={m => { onDone(m); void load(); }} close={() => setSel('')} />}
   </section>);
 }
 

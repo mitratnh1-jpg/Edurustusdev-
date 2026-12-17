@@ -156,6 +156,23 @@
 - **Migrasi database cloud baru:** `supabase/migrations/20261226000000_edu_harga_persetujuan.sql`, jalankan setelah 20261225. Aman dijalankan ulang. Tidak ada migrasi D1.
 - **Beban server:** satu pembacaan hak akses tambahan per penambahan data Hadir oleh akun yang menunggu persetujuan; daftar menunggu dibatasi 100 akun dan hanya dibaca saat admin membuka panel.
 
+## Tambahan: ruang kerja menunggu persetujuan, data semua pengguna, sesi SADIRA PRO gratis, unduh QR
+
+- **Dasbor akun baru:** akun yang menunggu persetujuan PRO Gratis langsung membuka tab Ruang kerja. Isinya ruang kerja kosong berstatus "Menunggu persetujuan" (langkah persetujuan dan aplikasi yang terkunci), dengan kartu Harga paket di sebelahnya (di ponsel di bawahnya). Tombol Tambah ke keranjang langsung memakai harga server.
+- **Panel admin → Edu PRO → Pelanggan dan pengguna:** daftar semua akun (Free, menunggu persetujuan, PRO Gratis, berbayar, paket berakhir, ditolak, ditangguhkan, guru SADIRA PRO) dengan cari email/nama/sekolah, filter status beserta jumlahnya, 50 akun per halaman, tombol Detail (riwayat tagihan, kontrak, kuota, persetujuan, tindakan admin), **Ekspor semua pengguna (CSV)**, dan **Ekspor pelanggan berbayar (CSV)**. Fungsi server `server_edu_users` hanya bisa dipanggil Worker (service role); ekspor tercatat di log admin.
+- **SADIRA PRO coba gratis:** sesi antrean pertama setiap guru gratis, termasuk pengguna paket Free, setelah guru diverifikasi Admin Pusat. Sesi gratis tidak memotong kuota sekolah dan tercatat di tabel `sadira.free_uses`. Jumlahnya diatur `edu.meta` kunci `sadira_free` (bawaan 1; isi 0 untuk mematikan).
+- **SADIRA PRO di ruang kerja:** header SADIRA tidak tampil ganda lagi di dalam akun, ada jarak antara tombol sesi dan panel QR, dan tombol **Unduh QR (PNG)** menyimpan QR siap cetak beserta nama kelas, tanggal, dan sekolah.
+- **Migrasi database cloud baru:** `supabase/migrations/20261227000000_edu_akses_pengguna.sql`, jalankan setelah 20261226. Aman dijalankan ulang. Tidak ada migrasi D1 dan tidak ada secret baru.
+- **Beban server:** daftar pengguna hanya dibaca saat admin membuka panel (satu kueri per halaman, 50 akun). Sesi gratis hanya menambah satu baris per guru. Unduh QR dibuat di peramban.
+
+## Tambahan: ruang kerja PRO tanpa jalur Free/Connected, bot hanya sebelum masuk, pesan batas Hadir
+
+- **Ruang kerja PRO hanya memakai Pro Cloud:** Quiz Studio dan Worksheet Studio di dalam akun langsung memakai Pro Cloud, tanpa pilihan Basic/Connected dan tanpa tombol Ganti jenis. Panduan Apps Script dan Google Spreadsheet di Quiz Studio, Lesson Planner, dan Learning Media Studio disembunyikan di ruang kerja; versi Free tidak berubah.
+- **Bot:** tombol asisten hanya tampil sebelum masuk. Di dasbor akun setelah masuk dan di dalam ruang kerja, bot tidak tampil.
+- **Hadir menampilkan alasan penolakan:** bila database menolak data baru (mis. batas PRO Gratis 1 kelas tercapai, batas bulanan, atau masih menunggu persetujuan), pesan aslinya kini tampil, bukan hanya "Gagal menyimpan kelas". Batas kelas PRO Gratis bisa diubah admin di `/admin` → Edu PRO → PRO Gratis → pengaturan `trial_cap_classes`.
+- Perbaikan kecil: teks "null" di beranda Worksheet Studio hilang.
+- Tidak ada migrasi baru.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -168,6 +185,7 @@
    7. `supabase/migrations/20261224000000_edu_perbaikan_harga.sql` (kelipatan Rp1.000, Hadir Rp25.000, periode 3 bulan, kuota ×4, akses sementara 7 hari, tagihan usang, `purge_check`). Aman dijalankan ulang.
    8. `supabase/migrations/20261225000000_edu_pro_gratis.sql` (PRO Gratis: hak akses, ledger kuota murid, batas aktivitas Hadir, `edu_me.trial`, fungsi admin). Aman dijalankan ulang.
    9. `supabase/migrations/20261226000000_edu_harga_persetujuan.sql` (batas PRO Gratis jalan tengah, persetujuan admin, PRO Guru dan PRO Sekolah 20, batas 200 murid paket berbayar). Aman dijalankan ulang.
+   10. `supabase/migrations/20261227000000_edu_akses_pengguna.sql` (daftar semua pengguna untuk admin, sesi SADIRA PRO pertama gratis). Aman dijalankan ulang.
 2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0029). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote

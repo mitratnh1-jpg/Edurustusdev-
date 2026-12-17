@@ -40,6 +40,7 @@ export async function upsertProfile(userId: string, profile: TeacherProfile): Pr
 
   if (error) {
     console.error('[profileService] upsertProfile error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;

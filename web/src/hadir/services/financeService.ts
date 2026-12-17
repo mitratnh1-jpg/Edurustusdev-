@@ -49,6 +49,7 @@ export async function createFinance(userId: string, item: Omit<FinanceTransactio
 
   if (error || !data) {
     console.error('[financeService] createFinance error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 
@@ -72,6 +73,7 @@ export async function deleteFinance(id: string): Promise<boolean> {
 
   if (error) {
     console.error('[financeService] deleteFinance error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;

@@ -65,6 +65,7 @@ export async function createStudent(userId: string, std: Omit<Student, 'id'> & {
 
   if (error || !data) {
     console.error('[studentService] createStudent error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 
@@ -98,6 +99,7 @@ export async function createStudentsBatch(userId: string, students: Omit<Student
 
   if (error || !data) {
     console.error('[studentService] createStudentsBatch error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return [];
   }
 
@@ -129,6 +131,7 @@ export async function updateStudent(std: Student): Promise<boolean> {
 
   if (error) {
     console.error('[studentService] updateStudent error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;
@@ -155,6 +158,7 @@ export async function updateStudentsBatch(students: Student[], userId?: string):
 
   if (error) {
     console.error('[studentService] updateStudentsBatch error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;
@@ -166,6 +170,7 @@ export async function deleteStudent(studentId: string): Promise<boolean> {
 
   if (error) {
     console.error('[studentService] deleteStudent error:', error);
+    if (error?.code === 'P0001') throw new Error(error.message);
     return false;
   }
   return true;

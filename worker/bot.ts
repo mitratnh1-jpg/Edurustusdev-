@@ -19,7 +19,7 @@ async function catalog(env: Env, ctx: ExecutionContext): Promise<{ v: number; te
     const d = await (await plans(env, ctx)).clone().json() as { plans?: { name?: string; kind?: string; monthly_price?: number; year_price?: number; seats?: number }[]; version?: number; sadira_price?: number };
     const list = (d.plans || []).filter(p => p && p.name && Number(p.monthly_price) > 0).slice(0, 16)
       .map(p => `${p.name}${p.kind === 'app' ? ' (lisensi satu aplikasi)' : ''}${Number(p.seats) > 1 ? ` (${p.seats} kursi)` : ''}: ${rp(Number(p.monthly_price))}/bulan${Number(p.year_price) > 0 ? `, ${rp(Number(p.year_price))}/12 bulan` : ''}`);
-    const sad = `SADIRA PRO (antrean rapor): ${rp(Number(d.sadira_price) || 20000)}/sesi`;
+    const sad = `SADIRA PRO (antrean rapor): ${rp(Number(d.sadira_price) || 20000)}/sesi; sesi pertama setiap guru gratis (juga pengguna Free) setelah guru diverifikasi admin`;
     return { v: Number(d.version) || 0, text: (list.length ? list.join('; ') + '; ' : '') + sad };
   } catch { return { v: 0, text: 'Rincian harga ada di halaman /akun/.' }; }
 }
@@ -50,7 +50,7 @@ export async function handleBot(req: Request, env: Env, ctx: ExecutionContext): 
 
   const cat = await catalog(env, ctx);
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
-  const key = h.length ? null : new Request(`https://edu-cache.internal/bot/v2/${cat.v}/${await sha(norm(q))}`);
+  const key = h.length ? null : new Request(`https://edu-cache.internal/bot/v3/${cat.v}/${await sha(norm(q))}`);
   const hit = key && cache ? await cache.match(key) : null;
   if (hit) return json({ a: (await hit.json() as { a: string }).a, c: 1 });
 
