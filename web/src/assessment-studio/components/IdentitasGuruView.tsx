@@ -1,4 +1,5 @@
 import React from 'react';
+import { adalahFotoUnggahan, fotoPro, unggahFotoPro } from '../utils/media';
 import { IdentitasSekolahGuru, JenjangTes, JenjangSekolah } from '../types';
 import { KopDokumenResmi } from './KopDokumenResmi';
 import { resolveNomor, PILIHAN_LABEL_NOMOR } from '../utils/nomorPegawai';
@@ -117,6 +118,10 @@ export const IdentitasGuruView: React.FC<IdentitasGuruViewProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (fotoPro()) {
+      unggahFotoPro(file).then((url) => handleChange('logoUrl', url), (err: unknown) => window.alert(err instanceof Error ? err.message : 'Unggah logo gagal.'));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -281,7 +286,7 @@ export const IdentitasGuruView: React.FC<IdentitasGuruViewProps> = ({
                 <label className="font-semibold text-slate-700 block mb-1">Logo Sekolah:</label>
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="w-16 h-16 border border-slate-300 rounded bg-white flex items-center justify-center overflow-hidden">
-                    {formData.logoUrl && formData.logoUrl.startsWith('data:image/') ? (
+                    {formData.logoUrl && adalahFotoUnggahan(formData.logoUrl) ? (
                       <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
                     ) : (
                       <span className="text-[10px] text-slate-400 text-center px-1">Belum ada logo</span>

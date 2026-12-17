@@ -1,4 +1,6 @@
 import React from 'react';
+import { UnggahGambarPro } from './UnggahGambarPro';
+import { gambarPro } from './TautanMurid';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Link2, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Video, Wand2 } from 'lucide-react';
 import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
 import { ringkasJudul } from '../materi/utils/soalLatihan';
@@ -274,6 +276,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
         ) : (
           <label className="block space-y-1">
             <span className="text-xs font-semibold">Logo di sampul (opsional)</span>
+            {gambarPro() ? <UnggahGambarPro label="Unggah logo sampul" value={opsi.logo || ''} alt="Logo" onChange={(u) => onOpsi({ ...opsi, logo: u })} /> : <>
             <input
               className={inputKelas}
               style={{ fontSize: 16 }}
@@ -284,6 +287,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             />
             {logo.peringatan && <span className="block text-[11px] font-bold text-red-700">{logo.peringatan}</span>}
             <span className="block text-[11px] text-neutral-600">{mandiri ? 'Tautan gambar atau Google Drive yang dibagikan ke siapa saja. Logo tampil di slide sampul.' : 'Atau isi di Identitas sekolah agar ikut tampil di RPP.'}</span>
+            </>}
           </label>
         )}
       </section>
@@ -456,7 +460,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
             {/* Gambar dan video */}
             <label className="block space-y-1">
-              <span className="text-xs font-semibold flex items-center gap-1"><ImageIcon className="w-3.5 h-3.5" /> Gambar (tautan)</span>
+              <span className="text-xs font-semibold flex items-center gap-1"><ImageIcon className="w-3.5 h-3.5" /> {gambarPro() ? 'Gambar' : 'Gambar (tautan)'}</span>
+              {gambarPro() ? <UnggahGambarPro label={`Unggah gambar slide ${i + 2}`} value={s.gambar || ''} alt={s.gambarAlt} onChange={(u) => set(i, { gambar: u || undefined })} /> : <>
               <input
                 className={inputKelas}
                 style={{ fontSize: 16 }}
@@ -466,8 +471,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                 onChange={(e) => set(i, { gambar: e.target.value })}
               />
               {g.peringatan && <span className="block text-[11px] font-bold text-red-700">{g.peringatan}</span>}
+              </>}
               <input className={inputKelas} style={{ fontSize: 16 }} placeholder="Deskripsi alternatif gambar (wajib jika informatif)" value={s.gambarAlt || ''} onChange={(e) => set(i, { gambarAlt: e.target.value })} aria-label={`Deskripsi alternatif gambar slide ${i + 2}`} />
-              {g.url && <img src={g.url} alt={s.gambarAlt || ''} className="max-h-28 border border-stone-300" referrerPolicy="no-referrer" />}
+              {g.url && !gambarPro() && <img src={g.url} alt={s.gambarAlt || ''} className="max-h-28 border border-stone-300" referrerPolicy="no-referrer" />}
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold flex items-center gap-1"><Video className="w-3.5 h-3.5" /> Video (tautan)</span>

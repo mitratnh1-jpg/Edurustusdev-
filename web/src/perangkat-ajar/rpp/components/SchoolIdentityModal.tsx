@@ -1,4 +1,5 @@
 import React from 'react';
+import { gambarPro, unggahGambarPro } from '../../workflow/TautanMurid';
 import { X, Check, School, User, Calendar, UploadCloud, Link2, Trash2, ImageOff } from 'lucide-react';
 import { SchoolIdentity } from '../types';
 import { extractLogoSource, fileToLogoDataUrl, idDrive, tautanLogo } from '../utils/logo';
@@ -141,6 +142,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
 
   // ---- Logo sekolah -------------------------------------------------------
   const mode: LogoMode = formData.logoSumber ?? (formData.logoSekolah ? 'url' : 'bawaan');
+  const pro = gambarPro();
 
   const patchLogo = (patch: Partial<SchoolIdentity>) => setFormData((prev) => ({ ...prev, ...patch }));
 
@@ -164,7 +166,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
     setLogoBusy(true);
     setLogoError('');
     try {
-      const uri = await fileToLogoDataUrl(file);
+      const uri = gambarPro() ? await unggahGambarPro(file) : await fileToLogoDataUrl(file);
       setUploaded(uri);
       patchLogo({ logoSumber: 'unggah', logoSekolah: uri, logoKode: '' });
     } catch (err) {
@@ -307,7 +309,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
                 ) : mode === 'bawaan' ? (
                   'Tanpa logo. Kop surat dan watermark dicetak tanpa gambar.'
                 ) : mode === 'unggah' ? (
-                  'Logo unggahan: hanya tampil di RPP dan dokumen cetak, tidak ikut slide materi.'
+                  pro ? 'Logo unggahan tersimpan di cloud: tampil di RPP, dokumen cetak, dan slide materi.' : 'Logo unggahan: hanya tampil di RPP dan dokumen cetak, tidak ikut slide materi.'
                 ) : (
                   'Logo dari tautan: tampil di RPP dan slide materi.'
                 )}
@@ -317,13 +319,19 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
             <div className="grid grid-cols-3 gap-2">
               {modeBtn('bawaan', 'Tanpa logo', <ImageOff className="w-3.5 h-3.5" />)}
               {modeBtn('unggah', 'Unggah', <UploadCloud className="w-3.5 h-3.5" />)}
-              {modeBtn('url', 'Google Drive', <Link2 className="w-3.5 h-3.5" />)}
+              {!pro && modeBtn('url', 'Google Drive', <Link2 className="w-3.5 h-3.5" />)}
             </div>
 
+            {pro ? (
+              <p className="text-[11px] text-neutral-700 bg-amber-50 border border-amber-400 rounded-lg p-2 leading-relaxed">
+                <b>Unggah logo:</b> dikompres maksimal lalu disimpan di cloud akun Anda. Logo tampil di RPP, dokumen cetak, dan slide materi.
+              </p>
+            ) : (
             <p className="text-[11px] text-neutral-700 bg-amber-50 border border-amber-400 rounded-lg p-2 leading-relaxed">
               <b>Google Drive:</b> logo tampil di RPP dan di slide HTML materi (Blogger/Vercel).<br />
               <b>Unggah foto:</b> tanpa server, logo hanya tampil di RPP/dokumen cetak dan tidak disertakan di slide materi.
             </p>
+            )}
 
             {mode === 'unggah' && (
               <div className="space-y-1.5">
@@ -339,12 +347,16 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
                   className="block w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:border-2 file:border-black file:rounded-lg file:bg-amber-300 file:text-xs file:font-bold file:cursor-pointer"
                 />
                 <p className="text-[11px] text-neutral-500">
-                  {logoBusy ? 'Memproses gambar…' : 'Gambar otomatis diperkecil agar muat di penyimpanan peramban.'}
+                  {logoBusy ? 'Memproses gambar…' : pro ? 'Gambar otomatis dikompres lalu disimpan di cloud akun Anda.' : 'Gambar otomatis diperkecil agar muat di penyimpanan peramban.'}
                 </p>
               </div>
             )}
 
-            {mode === 'url' && (
+            {mode === 'url' && pro && (
+              <p className="text-[11px] text-neutral-700">Logo lama dari tautan masih dipakai. Pilih Unggah untuk menggantinya dengan logo yang disimpan di cloud.</p>
+            )}
+
+            {mode === 'url' && !pro && (
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-neutral-800 block" htmlFor="logo-kode">
                   Tautan Google Drive atau URL gambar

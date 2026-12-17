@@ -4,6 +4,7 @@ import type { LampiranMedia } from '../rpp/types';
 import { fileToCompressedDataUrl } from './imageUtils';
 import { normalizeUrl } from './bridge';
 import { normalisasiSrcGambar } from '../rpp/utils/lampiranHtml';
+import { gambarPro } from './TautanMurid';
 import type { WorkflowUnit } from './types';
 
 interface Props {
@@ -19,7 +20,7 @@ const TARGET_LABEL: Record<LampiranMedia['target'], string> = {
   rubrik: 'Lampiran 3 · Rubrik',
 };
 
-const kb = (dataUrl: string) => Math.round((dataUrl.length * 3) / 4 / 1024);
+const kb = (dataUrl: string) => (dataUrl.startsWith('data:') ? Math.round((dataUrl.length * 3) / 4 / 1024) : 0);
 
 /**
  * Gambar, thumbnail video, atau tautan web/blog untuk Lampiran RPP. Embed (iframe) tidak ikut tercetak
@@ -42,7 +43,8 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
 
   const penuh = daftar.length >= MAKS_MEDIA;
   const tautanValid = jenis === 'gambar' || tautan.trim() === '' || normalizeUrl(tautan) !== null;
-  const lewatDrive = jenis === 'gambar' && sumber === 'drive';
+  const pro = gambarPro();
+  const lewatDrive = !pro && jenis === 'gambar' && sumber === 'drive';
   const srcDrive = lewatDrive ? normalisasiSrcGambar(driveUrl) : '';
   const siap = tautanValid && !penuh && (jenis === 'tautan' ? tautan.trim() !== '' : lewatDrive ? srcDrive !== '' : dataUrl !== '');
 
@@ -134,7 +136,7 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
             </div>
           </div>
 
-          {jenis === 'gambar' && (
+          {jenis === 'gambar' && !pro && (
             <div className="grid grid-cols-2 gap-1" role="group" aria-label="Sumber gambar">
               <button type="button" aria-pressed={sumber === 'unggah'} onClick={() => setSumber('unggah')} className="rt-tab !justify-center !px-2">
                 Unggah file
@@ -193,7 +195,7 @@ export const MediaLampiranPanel: React.FC<Props> = ({ unit, onSave }) => {
                 <span className="block mt-2 text-sm font-medium text-neutral-900">
                   {memproses ? 'Memproses gambar…' : jenis === 'video' ? 'Pilih gambar thumbnail video' : 'Pilih atau seret gambar ke sini'}
                 </span>
-                <span className="block text-xs text-neutral-500 mt-0.5">JPG, PNG, atau WebP. Otomatis dikecilkan agar hemat penyimpanan.</span>
+                <span className="block text-xs text-neutral-500 mt-0.5">{pro ? 'JPG, PNG, atau WebP. Dikompres maksimal lalu disimpan di cloud akun Anda.' : 'JPG, PNG, atau WebP. Otomatis dikecilkan agar hemat penyimpanan.'}</span>
               </span>
             )}
             <input

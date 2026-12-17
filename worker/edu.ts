@@ -730,6 +730,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
     const users = Array.isArray(r.data.users) ? (r.data.users as unknown[]).map(String).filter(x => UUID_RE.test(x)).slice(0, 100) : [];
     if (users.length) await env.DB.prepare(`DELETE FROM edu_ent WHERE uid IN (${users.map(() => '?').join(',')})`).bind(...users).run();
+    if (action === 'plan_update') await env.DB.prepare('DELETE FROM edu_ent WHERE data LIKE ?').bind('%"' + String(c.args.code) + '"%').run();
     if (action === 'plan_update' && typeof caches !== 'undefined') {
       const p = (caches as unknown as { default: Cache }).default.delete(new Request(PLANS_KEY));
       if (ctx) ctx.waitUntil(p); else await p;

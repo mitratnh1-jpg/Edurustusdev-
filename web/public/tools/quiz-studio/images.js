@@ -1,4 +1,3 @@
-/* Pengelola gambar soal: unggah lokal (dikompres di peramban), Google Drive, atau URL HTTPS. */
 (function (root) {
   var QS = root.QS, M = {}, failed = {};
   function magic(b) { return (b[0] === 255 && b[1] === 216 && b[2] === 255) || (b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) || (String.fromCharCode.apply(null, b.slice(0, 4)) === 'RIFF' && String.fromCharCode.apply(null, b.slice(8, 12)) === 'WEBP'); }
@@ -18,6 +17,7 @@
       throw new Error('Gambar tidak bisa dikecilkan sampai 200 KB.');
     });
   };
+  M.pro = function () { return !!(root.EDU_RUANG && root.EDU_CLOUD && typeof root.EDU_CLOUD.image === 'function'); };
   M.broken = function (qz) { var n = 0; QS.images(qz).forEach(function (i) { if (failed[i.src]) n++; }); return n; };
 
   M.editor = function (owner, K, qz, changed) {
@@ -34,15 +34,17 @@
     function paint() {
       box.textContent = ''; var im = owner.image, file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'sr', 'aria-label': 'Unggah gambar' });
       var link = h('input', { type: 'url', placeholder: 'Tautan Google Drive atau https://...', 'aria-label': 'Tautan gambar' });
-      file.addEventListener('change', function () { if (!file.files[0]) return; note.textContent = 'Mengompres...'; M.compress(file.files[0]).then(function (d) { note.textContent = ''; set(d); }, function (e) { note.textContent = e.message; }); });
+      var cloud = M.pro();
+      file.addEventListener('change', function () { var f = file.files[0]; if (!f) return; file.value = ''; note.textContent = cloud ? 'Mengompres dan mengunggah...' : 'Mengompres...'; (cloud ? root.EDU_CLOUD.image(f) : M.compress(f)).then(function (d) { note.textContent = ''; set(d); }, function (e) { note.textContent = e.message; }); });
       if (im) {
-        var info = h('small', { class: 'muted' }, /^data:/.test(im.src) ? 'Gambar lokal, ' + Math.ceil(QS.imageBytes(im.src) / 1024) + ' KB' : 'Tautan eksternal, murid perlu internet');
+        var info = h('small', { class: 'muted' }, /^data:/.test(im.src) ? 'Gambar lokal, ' + Math.ceil(QS.imageBytes(im.src) / 1024) + ' KB' : /\/media\/edu\//.test(im.src) ? 'Tersimpan di cloud akun Anda' : 'Tautan eksternal, murid perlu internet');
         var prev = h('img', { src: im.src, alt: 'Pratinjau gambar', class: 'qs-thumb', referrerpolicy: 'no-referrer' });
         prev.addEventListener('error', function () { failed[im.src] = 1; info.textContent = 'Gagal dimuat. Periksa tautan dan izin berbagi.'; });
         prev.addEventListener('load', function () { delete failed[im.src]; });
         var cap = h('input', { type: 'text', maxlength: 200, placeholder: 'Keterangan gambar (opsional)', 'aria-label': 'Keterangan gambar' }); cap.value = im.caption; cap.addEventListener('input', function () { im.caption = cap.value; changed(); });
         box.append(prev, info, cap, h('div', { class: 'acts' }, pick('size', 'Ukuran', [['s', 'Kecil'], ['m', 'Sedang'], ['l', 'Lebar penuh']]), owner.prompt == null ? null : pick('pos', 'Posisi', [['before', 'Sebelum pertanyaan'], ['after', 'Sesudah pertanyaan']]), K.btn('Hapus gambar', function () { delete owner.image; changed(); paint(); })));
       }
+      if (cloud) { box.append(h('div', { class: 'acts' }, K.btn(im ? 'Ganti dari perangkat' : 'Unggah gambar', function () { file.click(); }), file), h('small', { class: 'muted' }, 'Gambar dikompres maksimal lalu disimpan di cloud akun Anda.'), note); return; }
       box.append(h('div', { class: 'acts' }, K.btn(im ? 'Ganti dari perangkat' : 'Unggah gambar', function () { file.click(); }), file, link, K.btn('Pakai tautan', function () { var u = QS.imageUrl(link.value); if (!u) { note.textContent = 'Gunakan tautan https publik, atau tautan berkas Google Drive.'; return; } note.textContent = ''; set(u); })), note);
     }
     paint();

@@ -3,7 +3,7 @@ import React, { useEffect, useRef } from 'react';
 type Tautan = { id: string; url: string; h?: string };
 type Opsi = { title: () => string; html: () => Promise<string>; get: () => Tautan | null; set: (v: Tautan | null) => void; text: (u: string) => string };
 type Rekap = { title: () => string; ref: () => string; collector: () => string; detail?: (r: { result?: { rows?: { n: string; q: string; a: string; g: string }[] } }) => { q: string; a: string; g?: string }[] };
-type Cloud = { share?: (o: Opsi) => HTMLElement; recap?: (o: Rekap) => HTMLElement; api?: (p: string, i?: RequestInit) => Promise<Response> };
+type Cloud = { share?: (o: Opsi) => HTMLElement; recap?: (o: Rekap) => HTMLElement; api?: (p: string, i?: RequestInit) => Promise<Response>; image?: (f: File) => Promise<string> };
 
 declare global { interface Window { EDU_RUANG?: boolean; EDU_CLOUD?: Cloud } }
 
@@ -35,6 +35,16 @@ function sisipkan(html: string, id: string, ref: string, app: string): string {
   const ep = 'https://edu.rutusdev.com/api/edu/q/' + id;
   const pasang = `<script>window.AX_EXEC=${JSON.stringify(ep)};window.AX_REF=${JSON.stringify(ref).replace(/</g, '\\u003c')};window.AX_APP=${JSON.stringify(app)};</script>`;
   return html.replace(/<script/i, pasang + '<script').replace('&#128228; Kirim ke Spreadsheet Guru', '&#128228; Kirim ke guru (Rutusdev Edu)');
+}
+
+export function gambarPro(): boolean {
+  return modePro() && typeof window.EDU_CLOUD?.image === 'function';
+}
+
+export async function unggahGambarPro(file: File): Promise<string> {
+  const f = window.EDU_CLOUD?.image;
+  if (!f) throw new Error('Layanan cloud belum siap. Muat ulang ruang kerja.');
+  return f(file);
 }
 
 export function modePro(): boolean {

@@ -1,3 +1,5 @@
+import { gambarPro, unggahGambarPro } from './TautanMurid';
+
 /**
  * Kompres gambar unggahan di browser sebelum disimpan, supaya penyimpanan lokal (localStorage)
  * tidak cepat penuh. Hasil: JPEG dengan sisi terpanjang maksimal `maxSide` piksel.
@@ -5,6 +7,7 @@
 export const BATAS_FILE_MB = 8;
 
 export async function fileToCompressedDataUrl(file: File, maxSide = 1000, quality = 0.78): Promise<string> {
+  if (gambarPro()) return unggahGambarPro(file);
   if (!file.type.startsWith('image/')) throw new Error('Berkas bukan gambar. Pilih file JPG, PNG, atau WebP.');
   if (file.size > BATAS_FILE_MB * 1024 * 1024) throw new Error(`Ukuran gambar melebihi ${BATAS_FILE_MB} MB.`);
 

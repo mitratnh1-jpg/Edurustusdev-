@@ -192,7 +192,7 @@ const dataSmk = { ...L.BLANK_FORM_DATA, mataPelajaran: 'Dasar Program Keahlian',
 const profil = L.bangunProfilKonteks(dataSmk);
 ok(profil.jenjang === 'SMK' && profil.kelompok === 'teknik-vokasi' && profil.menit === 90, 'profil konteks: jenjang, mapel, dan durasi');
 ok(profil.dimensi.find((d) => d.kunci === 'lingkungan').sumber === 'guru' && profil.dimensi.find((d) => d.kunci === 'peserta-didik').sumber === 'fallback-jenjang', 'sumber data: isian guru vs cadangan jenjang dibedakan');
-ok(profil.asumsi.length > 0 && profil.kosong.includes('Pengetahuan awal peserta didik'), 'data guru yang kosong ditandai asumsi/kosong, bukan dikarang');
+ok(profil.asumsi.length > 0 && profil.kosong.includes('Pengetahuan awal murid'), 'data guru yang kosong ditandai asumsi/kosong, bukan dikarang');
 const lapSmk = L.pilihLapisanMateri(dataSmk).filter((l) => l.dipakai).map((l) => l.id);
 ok(lapSmk.includes('aplikasi') && lapSmk.includes('alasan-mekanisme') && lapSmk.includes('transfer') === false || lapSmk.includes('aplikasi'), 'SMK: lapisan aplikasi dan mekanisme dipilih');
 const lapPendek = L.pilihLapisanMateri({ ...L.BLANK_FORM_DATA, jenjangKelasFase: 'IV SD', mataPelajaran: 'IPAS', topikMateri: 'Perubahan wujud', durasi: '35 menit', cpTpAtp: 'Murid menyebutkan contoh perubahan wujud' });

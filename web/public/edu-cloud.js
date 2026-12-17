@@ -427,7 +427,50 @@
     load();
     return box;
   }
+  function image(file) {
+    if (!file || !/^image\//.test(file.type || '')) return Promise.reject(new Error('Pilih berkas gambar JPG, PNG, atau WebP.'));
+    if (file.size > 15 * 1048576) return Promise.reject(new Error('Gambar maksimal 15 MB sebelum dikompres.'));
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(file), i = new Image();
+      i.onload = function () { URL.revokeObjectURL(u); ok(i); };
+      i.onerror = function () { URL.revokeObjectURL(u); no(new Error('Gambar tidak dapat dibaca. Pakai JPG, PNG, atau WebP.')); };
+      i.src = u;
+    }).then(function (img) {
+      var W = img.naturalWidth, H = img.naturalHeight;
+      if (!W || !H || W * H > 6e7) throw new Error('Resolusi gambar terlalu besar.');
+      var c = document.createElement('canvas'), best = null, sides = [1280, 1024, 800], qs = [0.62, 0.52, 0.44, 0.36];
+      function enc(t, q) { return new Promise(function (r) { c.toBlob(r, t, q); }); }
+      function draw(side) {
+        var k = Math.min(1, side / Math.max(W, H)); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+        var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.clearRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height); return g;
+      }
+      function step(si, qi) {
+        if (si >= sides.length) return Promise.resolve(best);
+        var g = qi === 0 ? draw(sides[si]) : null;
+        return enc('image/webp', qs[qi]).then(function (b) {
+          if (!b || b.type !== 'image/webp') {
+            var gg = g || c.getContext('2d'); gg.globalCompositeOperation = 'destination-over'; gg.fillStyle = '#fff'; gg.fillRect(0, 0, c.width, c.height); gg.globalCompositeOperation = 'source-over';
+            return enc('image/jpeg', qs[qi] + 0.08);
+          }
+          return b;
+        }).then(function (b) {
+          if (b && (!best || b.size < best.size)) best = b;
+          if (b && b.size <= 90 * 1024) return b;
+          return qi + 1 < qs.length ? step(si, qi + 1) : step(si + 1, 0);
+        });
+      }
+      return step(0, 0);
+    }).then(function (b) {
+      if (!b || b.size > 750 * 1024) throw new Error('Gambar masih terlalu besar setelah dikompres. Potong dulu gambarnya.');
+      var nm = String(file.name || 'gambar').replace(/\.[a-z0-9]+$/i, '').slice(0, 80) + (b.type === 'image/webp' ? '.webp' : '.jpg');
+      return call('files', { method: 'POST', headers: { 'Content-Type': b.type, 'X-Name': encodeURIComponent(nm) }, body: b });
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.url) throw new Error((d && d.detail) || 'Unggah gambar gagal.');
+      return location.origin + d.url;
+    }, function (e) { throw new Error(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Unggah gambar gagal.'); });
+  }
   if (!window.EDU_RUANG) return;
   document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
-  window.EDU_CLOUD = { open: open, share: share, recap: recap, name: A.name, api: call };
+  window.EDU_CLOUD = { open: open, share: share, recap: recap, name: A.name, api: call, image: image };
 })();
