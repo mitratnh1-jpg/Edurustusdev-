@@ -8,6 +8,7 @@ const trial = (action: string, args: Row) => api('edu/trial', { method: 'POST', 
 
 const KEYS: [string, string, number][] = [
   ['trial_on', 'PRO Gratis aktif (1 = ya, 0 = tidak)', 1],
+  ['trial_approval', 'Wajib persetujuan admin (1 = ya, 0 = tidak)', 1],
   ['trial_students', 'Kuota murid seluruh akun (kumulatif)', 10000],
   ['trial_submissions', 'Kiriman murid per bulan', 100000],
   ['trial_docs', 'Batas cadangan cloud', 1000],
@@ -18,7 +19,7 @@ const KEYS: [string, string, number][] = [
   ['trial_month_finances', 'Catatan kas per bulan', 100000],
 ];
 
-type Stats = { configured?: boolean; cfg: Record<string, number>; accounts: number; with_students: number; students_full: number; students_total: number; sessions_month: number; records_total: number; converted: number; submit_accounts: number; submit_total: number };
+type Stats = { configured?: boolean; cfg: Record<string, number>; accounts: number; with_students: number; students_full: number; students_total: number; sessions_month: number; records_total: number; pending: number; converted: number; submit_accounts: number; submit_total: number };
 
 export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   const d = useLoad<Stats>(() => api('edu/trial'), []);
@@ -26,11 +27,12 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   const s = d.data, cfg = s?.cfg || {};
   const kpi = (label: string, v: number | string) => <div key={label}><dt>{label}</dt><dd className="mono">{typeof v === 'number' ? v.toLocaleString('id-ID') : v}</dd></div>;
   return (<section className="box" id="edu-trial"><h3><Icon n="users" />PRO Gratis</h3>
-    <p className="dim">Akun baru tanpa riwayat langganan mendapat PRO Gratis. Kuota murid berlaku sekali untuk seluruh akun: menghapus murid tidak mengembalikan kuota. Kiriman, sesi presensi, jurnal, dan kas dibatasi per bulan kalender WIB. Bila penuh, guru tetap bisa membuka, mengubah, dan mengekspor data lama; menambah data baru dikunci sampai membayar. Setiap perubahan pengaturan dicatat di audit.</p>
+    <p className="dim">Akun baru tanpa riwayat langganan mendapat PRO Gratis setelah disetujui admin. Kuota murid berlaku sekali untuk seluruh akun: menghapus murid tidak mengembalikan kuota. Kiriman, sesi presensi, jurnal, dan kas dibatasi per bulan kalender WIB. Bila penuh, guru tetap bisa membuka, mengubah, dan mengekspor data lama; menambah data baru dikunci sampai membayar. Setiap perubahan pengaturan dicatat di audit.</p>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!s && !d.err && <SkelTable cols={3} rows={2} />}
     {s && <>
       <dl className="sp-info">
+        {kpi('Menunggu persetujuan', s.pending)}
         {kpi('Akun tanpa langganan', s.accounts)}
         {kpi('PRO Gratis memakai Hadir', s.with_students)}
         {kpi('Kuota murid penuh', s.students_full)}
@@ -41,6 +43,7 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
         {kpi('Total kiriman tercatat', s.submit_total)}
         {kpi('Pernah PRO Gratis lalu membayar', s.converted)}
       </dl>
+      <Pending onDone={m => { d.reload(); onDone(m); }} />
       <div className="tbl"><table><thead><tr><th>Pengaturan</th><th>Nilai</th><th><span className="sr-only">Ubah</span></th></tr></thead><tbody>
         {KEYS.map(([key, label]) => <tr key={key}><td>{label}</td><td className="mono">{cfg[key] ?? '—'}</td><td><button type="button" className="btn danger" onClick={() => { setK(key); setVal(String(cfg[key] ?? '')); setWhy(''); setErr(''); }}>Ubah</button></td></tr>)}
       </tbody></table></div>
@@ -63,8 +66,37 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   </section>);
 }
 
+type Wait = { user_id: string; email: string; name: string; created_at: string; last_sign_in_at: string | null };
+
+function Pending({ onDone }: { onDone: (m: string) => void }) {
+  const d = useLoad<{ users: Wait[] }>(() => trial('pending', {}), []);
+  const [rej, setRej] = useState(''), [why, setWhy] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const list = d.data?.users || [];
+  const act = async (kind: 'approve' | 'reject', w: Wait) => {
+    setErr('');
+    if (kind === 'reject' && why.trim().length < 5) { setErr('Isi alasan penolakan minimal 5 karakter.'); return; }
+    if (kind === 'reject' && !confirm(`Tolak PRO Gratis untuk ${w.email}? Akun tetap bisa membeli paket berbayar.`)) return;
+    setBusy(true);
+    try { await trial(kind, { user_id: w.user_id, reason: why.trim() }); setRej(''); setWhy(''); d.reload(); onDone(kind === 'approve' ? `PRO Gratis ${w.email} disetujui.` : `PRO Gratis ${w.email} ditolak.`); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+  };
+  if (d.err) return <p className="err" role="alert">{d.err}</p>;
+  if (!d.data) return <SkelTable cols={3} rows={2} />;
+  return (<div className="sp-add">
+    <h4>Menunggu persetujuan ({list.length.toLocaleString('id-ID')}{list.length >= 100 ? '+' : ''})</h4>
+    {!list.length ? <p className="dim">Tidak ada pendaftar yang menunggu.</p> : <div className="tbl"><table><thead><tr><th>Akun</th><th>Daftar</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
+      {list.map(w => <tr key={w.user_id}><td><b>{w.email}</b>{w.name && <span className="dim"> · {w.name}</span>}</td><td className="mono">{new Date(w.created_at).toLocaleDateString('id-ID')}</td>
+        <td><div className="acts"><button type="button" className="btn pri" disabled={busy} onClick={() => void act('approve', w)}>Setujui</button><button type="button" className="btn danger" disabled={busy} onClick={() => { setRej(rej === w.user_id ? '' : w.user_id); setWhy(''); setErr(''); }}>Tolak</button></div>
+          {rej === w.user_id && <form className="form" onSubmit={e => { e.preventDefault(); void act('reject', w); }}>
+            <div className="fld wide"><label htmlFor={'rj-' + w.user_id}>Alasan penolakan (wajib, tercatat di audit)</label><input id={'rj-' + w.user_id} maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /></div>
+            <div className="foot"><button className="btn danger" disabled={busy}>Tolak PRO Gratis</button></div>
+          </form>}</td></tr>)}
+    </tbody></table></div>}
+    {err && <p className="err" role="alert">{err}</p>}
+  </div>);
+}
+
 type Act = { classes: number; attendance_sessions: number; journals: number; finances: number; attendance_sessions_total: number; attendance_records_total: number; grades_total: number; journals_total: number; finances_total: number };
-type Use = { students_used: number; students_now: number; trial: boolean; submissions_total: number; activity: Act; log: { app: string; delta: number; at: string }[] };
+type Use = { review: { status: string; actor: string; reason: string | null; at: string } | null; students_used: number; students_now: number; trial: boolean; submissions_total: number; activity: Act; log: { app: string; delta: number; at: string }[] };
 
 export function TrialUser({ id, onDone }: { id: string; onDone: (m: string) => void }) {
   const d = useLoad<Use>(() => trial('usage', { user_id: id }), [id]);
@@ -72,7 +104,7 @@ export function TrialUser({ id, onDone }: { id: string; onDone: (m: string) => v
   const u = d.data, a = u?.activity;
   if (d.err) return <p className="err" role="alert">{d.err}</p>;
   if (!u || !a) return null;
-  return (<details className="sp-add"><summary>PRO Gratis: {u.students_used} kuota murid terpakai ({u.students_now} terdaftar){u.trial ? '' : ' · akun tidak lagi PRO Gratis'}</summary>
+  return (<details className="sp-add"><summary>PRO Gratis: {u.students_used} kuota murid terpakai ({u.students_now} terdaftar){u.trial ? '' : ' · akun tidak lagi PRO Gratis'}{u.review ? ` · ${u.review.status === 'approved' ? 'disetujui' : 'ditolak'} ${new Date(u.review.at).toLocaleDateString('id-ID')}` : ''}</summary>
     <dl className="sp-info">
       <div><dt>Kelas</dt><dd className="mono">{a.classes}</dd></div>
       <div><dt>Sesi presensi bulan ini / total</dt><dd className="mono">{a.attendance_sessions} / {a.attendance_sessions_total}</dd></div>

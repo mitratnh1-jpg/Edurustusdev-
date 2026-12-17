@@ -47,7 +47,8 @@ export function Kuota({ me, cloud, toPaket }: { me: Me; cloud: Cloud | null; toP
     { label: 'Cadangan cloud', hint: 'slot cadangan studio tersisa.', used: u?.docs || 0, max: e.docs_limit },
     { label: 'Penyimpanan berkas', hint: 'tersisa untuk gambar, PDF, dan audio.', used: store, max: mb, fmt: ukuran },
     e.features.includes('hadir')
-      ? { label: 'Murid di Hadir', hint: 'Kelas dan murid tanpa batas.', used: me.hadir_students || 0, max: 0, unlimited: 'tanpa batas' }
+      ? e.students_cap ? { label: 'Murid di Hadir', hint: 'slot murid tersisa. Murid yang dihapus membuka slot lagi; kelas tanpa batas.', used: me.hadir_students || 0, max: e.students_cap }
+        : { label: 'Murid di Hadir', hint: 'Kelas dan murid tanpa batas.', used: me.hadir_students || 0, max: 0, unlimited: 'tanpa batas' }
       : { label: 'Murid di Hadir', hint: 'Paket Anda belum mencakup Hadir: maksimal 2 kelas.', used: me.hadir_students || 0, max: 0, unlimited: 'maks. 2 kelas', chip: 'Terbatas' },
   ];
   const locked = e.trial && rows.some(r => !r.unlimited && r.max > 0 && r.used >= r.max);

@@ -56,7 +56,7 @@ function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
 }
 
 function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: string; name: string; seats: number }[] }) {
-  const [email, setEmail] = useState(''), [plan, setPlan] = useState('studio'), [days, setDays] = useState(30), [note, setNote] = useState(''), [key, setKey] = useState(newKey), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(''), [plan, setPlan] = useState('guru'), [days, setDays] = useState(30), [note, setNote] = useState(''), [key, setKey] = useState(newKey), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   return (<details className="sp-add"><summary>Beri akses pilot tanpa pembayaran</summary>
     <form className="form" onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr('');
@@ -74,7 +74,7 @@ function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: 
   </details>);
 }
 
-const ACT: Record<string, string> = { order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', trial_cfg: 'Atur PRO Gratis', trial_restore: 'Pulihkan kuota murid', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
+const ACT: Record<string, string> = { order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', trial_cfg: 'Atur PRO Gratis', trial_restore: 'Pulihkan kuota murid', trial_approve: 'PRO Gratis disetujui', trial_reject: 'PRO Gratis ditolak', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
 const STATUS: Record<string, string> = { active: 'Aktif', grace: 'Masa tenggang', none: 'Free' };
 const mb = (n: number) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
 const save = (name: string, text: string, type: string) => { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); };

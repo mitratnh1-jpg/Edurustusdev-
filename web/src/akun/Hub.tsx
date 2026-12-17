@@ -10,7 +10,7 @@ export const FREE = [
   ['Worksheet Studio', '/tools/worksheet-studio/', 'Lembar kerja interaktif'],
   ['Assessment Studio', '/tools/assessment-studio/', 'Kisi-kisi dan kartu soal'],
   ['Learning Media Studio', '/tools/learning-media-studio/', 'Media pembelajaran'],
-  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, masuk dengan akun (PRO Gratis 2 kelas, 60 murid)'],
+  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, masuk dengan akun (PRO Gratis 1 kelas, 30 murid)'],
   ['SADIRA MANDIRI', '/tools/sadira/#mandiri', 'Antrean rapor di Google Apps Script sendiri'],
 ];
 
@@ -31,18 +31,18 @@ export function ProGratis() {
     <section aria-labelledby="gratis-judul" className="rt-card p-5 sm:p-6 border-2 !border-[#0369A1]">
       <span className="rt-pill">Akses PRO Gratis</span>
       <h2 id="gratis-judul" className="text-xl sm:text-2xl font-semibold mt-3">Coba fitur PRO tanpa biaya</h2>
-      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar atau masuk, dan ruang kerja PRO terintegrasi langsung aktif: kelima studio dan Hadir dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
+      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu ruang kerja PRO terintegrasi aktif setelah akun disetujui admin: kelima studio dan Hadir dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
       <ul className="mt-4 grid sm:grid-cols-2 gap-2 text-sm">
         {[
           ['Satu akun guru', 'Ruang kerja, cadangan cloud, dan pengumpul hasil dalam satu akun.'],
-          ['Kuota 60 murid', 'Satu kuota murid untuk seluruh akun, sekali pakai. Murid yang dihapus tidak mengembalikan kuota.'],
+          ['Kuota 30 murid', 'Satu kuota murid untuk seluruh akun, sekali pakai. Murid yang dihapus tidak mengembalikan kuota.'],
           ['Dasbor kuota', 'Pemakaian, sisa kuota, dan bagian yang terkunci terlihat jelas.'],
           ['Data tetap aman', 'Setelah kuota habis, data lama tetap bisa dibuka, diubah, dan diekspor.'],
           ['Upgrade kapan saja', 'Harga, pilihan durasi, dan checkout ada di dasbor setelah masuk.'],
-          ['Batas pemakaian', '2 kelas Hadir. Per bulan: 40 sesi presensi, 20 jurnal, 50 catatan kas, dan 120 kiriman murid. 2 cadangan cloud dan 20 MB berkas.'],
+          ['Batas pemakaian', '1 kelas Hadir. Per bulan: 20 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid. 2 cadangan cloud dan 20 MB berkas.'],
         ].map(([t, d]) => <li key={t} className="rt-card-sand p-3"><b className="block">{t}</b><span className="text-neutral-700">{d}</span></li>)}
       </ul>
-      <p className="mt-4 text-xs text-neutral-700">Kuota murid diberikan satu kali untuk setiap akun. Batas bulanan diisi ulang setiap awal bulan (WIB). PRO Gratis hanya untuk akun yang belum pernah berlangganan.</p>
+      <p className="mt-4 text-xs text-neutral-700">Kuota murid diberikan satu kali untuk setiap akun. Batas bulanan diisi ulang setiap awal bulan (WIB). PRO Gratis hanya untuk akun yang belum pernah berlangganan dan aktif setelah disetujui admin, agar kuota tidak dipakai berulang lewat akun ganda.</p>
     </section>
   );
 }
@@ -52,7 +52,7 @@ function Prices({ cat }: { cat: Cat }) {
   return (
     <details className="rt-card p-5">
       <summary className="cursor-pointer font-semibold">Lihat harga paket berbayar</summary>
-      <p className="mt-2 text-sm text-neutral-700">Harga per bulan. Paket dibeli 3, 6, atau 12 bulan (12 bulan dihitung 10 bulan). Masuk untuk memesan dan checkout.</p>
+      <p className="mt-2 text-sm text-neutral-700">Harga per bulan. Paket dibeli 3, 6, atau 12 bulan (12 bulan lebih hemat). Masuk untuk memesan dan checkout.</p>
       <ul className="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">{show.map(p => <li key={p.code} className="rt-card-sand p-4"><PlanInfo p={p} /></li>)}</ul>
       {apps.length > 0 && <p className="mt-3 text-sm text-neutral-700">Lisensi PRO per Aplikasi: {apps.map(p => `${p.name} ${rp(p.monthly_price)}`).join(', ')} per bulan. SADIRA PRO {rp(cat.sadira_price)}/sesi.</p>}
     </details>

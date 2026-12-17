@@ -11,11 +11,11 @@ const KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
 const ID_RE = /^[A-Za-z0-9._:-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FILE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3' };
-const MAX_DOC = 1_500_000, MAX_FILE = 10 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX_PX = 2048, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
+const MAX_DOC = 1_500_000, MAX_FILE = 5 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX_PX = 2048, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
 export const QUIZ_VERSION = '2.1.0';
 
 export type EduUser = { uid: string; email: string };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; trial?: boolean; trial_students?: number; suspended?: boolean; delete_at?: string; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null; suspended?: boolean; delete_at?: string; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
 const NONE: Ent = { status: 'none', plan: null, features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 
 const enc = new TextEncoder();
@@ -246,7 +246,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (!anyStudio(e)) return need(e);
       const type = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase(), ext = FILE_TYPES[type];
       if (!ext) return bad('Jenis berkas tidak didukung. Pakai PNG, JPG, WEBP, GIF, PDF, atau MP3.', 415);
-      const img = type.startsWith('image/'), lim = img ? MAX_IMG : MAX_FILE, limTxt = img ? 'gambar maks. 750 KB setelah dikompres' : 'maks. 10 MB';
+      const img = type.startsWith('image/'), lim = img ? MAX_IMG : MAX_FILE, limTxt = img ? 'gambar maks. 750 KB setelah dikompres' : 'maks. 5 MB';
       if (Number(req.headers.get('Content-Length') || 0) > lim) return bad(`Berkas terlalu besar (${limTxt}).`, 413);
       const body = await req.arrayBuffer();
       if (!body.byteLength || body.byteLength > lim) return bad(`Berkas kosong atau terlalu besar (${limTxt}).`, 413);
@@ -576,6 +576,18 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
       const r = await sadiraCall(env, actor, 'cfg_set', { key: g.key, value: Number(g.value), reason }, 'server_edu_trial');
       if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
       await env.DB.prepare("DELETE FROM edu_ent WHERE data LIKE '%\"trial\":true%' OR data LIKE '%\"status\":\"none\"%'").run();
+      return json(r.data);
+    }
+    if (act === 'pending') {
+      const r = await sadiraCall(env, actor, 'pending', {}, 'server_edu_trial');
+      return r.ok ? json(r.data) : json({ error: 'upstream', detail: r.detail }, r.status);
+    }
+    if (act === 'approve' || act === 'reject') {
+      const uid = uuidOf(g.user_id); if (!uid) return json({ error: 'invalid', detail: 'Akun tidak valid.' }, 400);
+      if (act === 'reject' && reason.length < 5) return json({ error: 'invalid', detail: 'Isi alasan penolakan minimal 5 karakter.' }, 400);
+      const r = await sadiraCall(env, actor, act, { user_id: uid, reason }, 'server_edu_trial');
+      if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+      await env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid).run();
       return json(r.data);
     }
     if (act === 'usage' || act === 'restore') {

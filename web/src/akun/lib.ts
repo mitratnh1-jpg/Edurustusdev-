@@ -91,7 +91,7 @@ export const APP_NAMES: Record<string, string> = {
 };
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_submissions?: number };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null };
 export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
 export type Period = 'quarter' | 'semester' | 'year';
 export type OrderItem = { plan: string; name: string; period: Period | 'month'; months: number; amount: number; school_id: string | null; school_name: string | null };
@@ -141,9 +141,9 @@ export function setCart(items: CartItem[]) {
   window.dispatchEvent(new Event('edu-cart'));
 }
 export const PERIODS: { id: Period; label: string; mult: number; months: number }[] = [
-  { id: 'quarter', label: '3 bulan', mult: 3, months: 3 }, { id: 'semester', label: '6 bulan', mult: 6, months: 6 }, { id: 'year', label: '12 bulan (bayar 10)', mult: 10, months: 12 },
+  { id: 'quarter', label: '3 bulan', mult: 3, months: 3 }, { id: 'semester', label: '6 bulan', mult: 6, months: 6 }, { id: 'year', label: '12 bulan (hemat)', mult: 10, months: 12 },
 ];
-export const priceOf = (p: Plan, per: Period) => p.monthly_price * (PERIODS.find(x => x.id === per)?.mult || 1);
+export const priceOf = (p: Plan, per: Period) => (per === 'year' ? p.year_price : per === 'semester' ? p.semester_price : per === 'quarter' ? p.quarter_price : 0) || p.monthly_price * (PERIODS.find(x => x.id === per)?.mult || 1);
 export function saving(plans: Plan[], cart: CartItem[]): { bundle: Plan; apps: Plan[]; diff: number } | null {
   const inCart = cart.map(i => plans.find(x => x.code === i.plan)).filter((x): x is Plan => !!x);
   if (inCart.some(x => x.kind === 'bundle')) return null;
