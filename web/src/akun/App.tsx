@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { api, appByPath, APPS, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
+import { api, appByPath, APPS, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
 import { FreeList, Hub } from './Hub';
 import { CartView, useCart } from './Cart';
 import { Frame, Ruang } from './Ruang';
@@ -16,7 +16,7 @@ const Pengumpul = lazy(() => import('./Pengumpul'));
 const Berkas = lazy(() => import('./Berkas'));
 
 const TABS = [
-  { id: 'ruang', label: 'Ruang kerja', pro: true },
+  { id: 'ruang', label: 'Beranda', pro: true },
   { id: 'paket', label: 'Paket & tagihan', pro: false },
   { id: 'keranjang', label: 'Keranjang', pro: false },
   { id: 'sekolah', label: 'Sekolah', pro: true },
@@ -121,7 +121,7 @@ export default function App() {
           <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
           <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
         </a>
-        <span className="eh-app"><b>Akun</b><small className="normal-case" title={session.user.email || ''}>{session.user.email}</small></span>
+        <span className="eh-app"><b>{pro || wait ? 'Hadir Guru' : 'Akun'}</b><small className="normal-case" title={session.user.email || ''}>{session.user.email}</small></span>
         <span className="eh-sp" aria-hidden="true" />
         <div className="eh-acts">
           <button type="button" className="eh-btn" onClick={() => go('keranjang')}>Keranjang{cart.length ? ` (${cart.length})` : ''}</button>
@@ -133,14 +133,15 @@ export default function App() {
 
       <section className="rt-hero mt-4">
         <span className="rt-pill rt-pill-dark">{e ? (e.suspended ? 'Ditangguhkan' : e.trial && pro ? 'PRO Gratis' : pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : e.trial_pending ? 'Menunggu persetujuan' : 'Free') : 'Memuat'}</span>
-        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{e?.trial && pro ? 'Dasbor guru · PRO Gratis' : e?.trial_pending ? 'Dasbor guru · menunggu PRO Gratis' : e?.plan_name || 'Akun Free'}</h1>
-        <p>{e?.trial_pending ? 'Akun Anda sudah dibuat. Ruang kerja PRO Gratis terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Ruang kerja PRO terintegrasi aktif tanpa biaya: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Aplikasi berbayar Anda terbuka di ruang kerja akun. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
+        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{pro || wait ? BRAND : e?.plan_name || 'Akun Free'}</h1>
+        {(pro || wait) && <p className="!text-sky-100 font-semibold">{TAGLINE}{e?.trial ? ' · PRO Gratis' : wait ? ' · menunggu PRO Gratis' : e?.plan_name ? ` · ${e.plan_name}` : ''}</p>}
+        <p>{e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan lima modul mengajar aktif tanpa biaya dalam satu alur: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Modul berbayar Anda terbuka di beranda Hadir Guru. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
       </section>
 
       {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">PRO Gratis tidak tersedia untuk akun ini. Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket &amp; tagihan.</p>}
       {me && <Kuota me={me} cloud={cloud} toPaket={() => go('paket')} />}
 
-      {back && !pro && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di ruang kerja akun setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
+      {back && !pro && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di Hadir Guru setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
       {keep && e?.delete_at && left <= 30 && (
         <div role="alert" className={`mt-4 rounded-lg border px-3 py-2 text-sm ${left <= 7 ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
           <p>Data cloud akun ini (cadangan, berkas, dan pengumpul hasil) dihapus otomatis pada <b>{tgl(e.delete_at)}</b>, {left} hari lagi. Unduh ekspor data atau perpanjang paket agar data tetap tersimpan.</p>
@@ -158,7 +159,7 @@ export default function App() {
       <main className="mt-4" role="tabpanel">
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
-            {tab === 'ruang' && <Ruang me={me} open={s => go('app/' + s)} toCart={() => go('keranjang')} />}
+            {tab === 'ruang' && <Ruang me={me} open={s => go('app/' + s)} toCart={() => go('keranjang')} toPengumpul={() => go('pengumpul')} />}
             {tab === 'paket' && <Paket me={me} cloud={cloud} reload={reload} pick={pick} onPaid={() => { setPick(''); go('ruang'); }} />}
             {tab === 'keranjang' && <CartView plans={me.plans} me={me} onDone={async () => { await reload(); go('paket'); setTimeout(() => document.getElementById('tagihan')?.scrollIntoView({ behavior: 'smooth' }), 200); }} />}
             {tab === 'sekolah' && <Sekolah me={me} reload={reload} goPaket={() => go('paket')} />}

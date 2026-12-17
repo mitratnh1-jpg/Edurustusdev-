@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Rebranding PRO menjadi Rutusdev Edu: Hadir Guru.** Tab Ruang kerja menjadi Beranda dengan Hadir sebagai modul utama di atas, alur terintegrasi tiga langkah, modul mengajar 2 sampai 6 (Lesson Planner, Assessment, Quiz, Worksheet, Learning Media), dan SADIRA PRO sebagai modul terpisah. Judul halaman `/akun/`, header, Hub PRO Gratis, dan daftar Free ikut diurutkan Hadir lebih dulu. Detail di `docs/EDU-PRO.md`.
 - **Halaman `/akun/`** adalah satu pintu untuk guru. Di sini guru masuk (Google atau email + Turnstile) dengan akun yang sama dengan Hadir dan SADIRA PRO. Tab yang tersedia:
   - **Paket & tagihan:** pemakaian, tagihan berjalan dengan instruksi transfer Mandiri, beli/perpanjang, riwayat.
   - **Sekolah:** kursi guru dan undangan lewat email.

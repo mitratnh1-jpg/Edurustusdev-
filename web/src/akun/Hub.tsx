@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { catalog, rp, SERVICES, type Catalog as Cat, type Flow } from './lib';
+import { BRAND, catalog, rp, SERVICES, TAGLINE, type Catalog as Cat, type Flow } from './lib';
 import { Login } from './Login';
 import { PlanInfo } from './Plans';
 import { Footer } from './Footer';
 
 export const FREE = [
+  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, masuk dengan akun (PRO Gratis 1 kelas, 30 murid)'],
   ['Lesson Planner', '/tools/lesson-planner/', 'Perangkat ajar, slide, dan cetak'],
+  ['Assessment Studio', '/tools/assessment-studio/', 'Kisi-kisi dan kartu soal'],
   ['Quiz Studio', '/tools/quiz-studio/', 'Kuis Basic dan Connected Apps Script'],
   ['Worksheet Studio', '/tools/worksheet-studio/', 'Lembar kerja interaktif'],
-  ['Assessment Studio', '/tools/assessment-studio/', 'Kisi-kisi dan kartu soal'],
   ['Learning Media Studio', '/tools/learning-media-studio/', 'Media pembelajaran'],
-  ['Hadir', '/tools/hadir/', 'Presensi dan nilai, masuk dengan akun (PRO Gratis 1 kelas, 30 murid)'],
   ['SADIRA MANDIRI', '/tools/sadira/#mandiri', 'Antrean rapor di Google Apps Script sendiri'],
 ];
 
@@ -30,11 +30,12 @@ export function ProGratis() {
   return (
     <section aria-labelledby="gratis-judul" className="rt-card p-5 sm:p-6 border-2 !border-[#0369A1]">
       <span className="rt-pill">Akses PRO Gratis</span>
-      <h2 id="gratis-judul" className="text-xl sm:text-2xl font-semibold mt-3">Coba fitur PRO tanpa biaya</h2>
-      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu ruang kerja PRO terintegrasi aktif langsung untuk email sekolah sch.id, atau setelah disetujui admin untuk email lain: kelima studio dan Hadir dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
+      <h2 id="gratis-judul" className="text-xl sm:text-2xl font-semibold mt-3">{BRAND}</h2>
+      <p className="mt-1 font-semibold text-sky-800">{TAGLINE} Coba tanpa biaya.</p>
+      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu Hadir Guru aktif langsung untuk email sekolah sch.id, atau setelah disetujui admin untuk email lain. Kelas dan murid dibuat sekali di Hadir, lalu dipakai Lesson Planner, Assessment, Quiz, Worksheet, dan Learning Media Studio; nilai murid masuk kembali ke Hadir. Semua dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
       <ul className="mt-4 grid sm:grid-cols-2 gap-2 text-sm">
         {[
-          ['Satu akun guru', 'Ruang kerja, cadangan cloud, dan pengumpul hasil dalam satu akun.'],
+          ['Satu alur terintegrasi', 'Hadir sebagai modul utama, lima modul mengajar, cadangan cloud, dan pengumpul hasil dalam satu akun.'],
           ['Kuota 30 murid', 'Satu kuota murid untuk seluruh akun, sekali pakai. Murid yang dihapus tidak mengembalikan kuota.'],
           ['Dasbor kuota', 'Pemakaian, sisa kuota, dan bagian yang terkunci terlihat jelas.'],
           ['Data tetap aman', 'Setelah kuota habis, data lama tetap bisa dibuka, diubah, dan diekspor.'],
@@ -73,7 +74,7 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
           <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
           <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
         </a>
-        <span className="eh-app"><b>Akun</b><small>PRO Gratis</small></span>
+        <span className="eh-app"><b>Hadir Guru</b><small>PRO Gratis</small></span>
         <span className="eh-sp" aria-hidden="true" />
       </div>
     </header>
