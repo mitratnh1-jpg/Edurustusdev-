@@ -1,7 +1,7 @@
 import { Student, AttendanceRecord, GradeRecord, RiskPrediction, ClassRoom } from '../types';
 
 /**
- * Risk Scoring / Analisis Prediktif siswa.
+ * Risk Scoring / Analisis Prediktif murid.
  *
  * Murni heuristik di sisi klien (kombinasi berbobot + fungsi sigmoid) — BUKAN
  * model machine learning / deep learning dan tidak dilatih dari data apa pun.
@@ -19,7 +19,7 @@ export interface RiskWeights {
   bias: number;
 }
 
-// Bobot heuristik untuk klasifikasi risiko siswa SMA/SMK (ditetapkan manual)
+// Bobot heuristik untuk klasifikasi risiko murid SMA/SMK (ditetapkan manual)
 const DEFAULT_WEIGHTS: RiskWeights = {
   w_attendance: -0.35,      // High attendance reduces risk
   w_alpa_penalty: 0.30,     // Unexcused absences strongly increase risk

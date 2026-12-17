@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Hadir: istilah siswa menjadi murid.** Semua teks yang tampil (tabel, cetak, laporan WhatsApp, portal wali murid, keuangan, nilai, jurnal, impor) memakai "murid". Nilai kategori `Tabungan Siswa` tetap disimpan apa adanya karena dikunci aturan database, tetapi tampil sebagai "Tabungan Murid". Impor Excel tetap mengenali kolom berjudul "siswa" atau "peserta didik".
 - **Jalur Play Store fase 3.** PWA Hadir Guru (manifest, ikon maskable, service worker `/akun/sw.js` khusus aset statis) hanya aktif di host app; `assetlinks.json` placeholder; fitur **Hapus akun** di footer `/akun/` (`DELETE /api/edu/account`) yang menghapus akun, data database cloud, D1, dan R2. Kebijakan privasi diperbarui. Detail di `docs/play-store.md`. Tidak ada beban rutin baru.
 - **Jalur Play Store fase 0–1.** Audit hak akses dan risiko (`docs/audit-play.md`), host khusus aplikasi `app.edu.rutusdev.com` dengan mode app yang menyembunyikan harga, pembelian, SADIRA PRO, donasi, iklan, dan CTA. Situs web tidak berubah. Langkah manual (custom domain, redirect login, Turnstile, Google origins) di `docs/play-store.md`. Tes baru `npm run test:app`. Tidak ada beban server baru.
 - **Hadir lebih sederhana.** Logo kop diunggah (bukan URL), tombol duplikat (Simpan Cloud, Link Publik, Keluar, kelola kelas, sesi) dihapus, presensi di HP tanpa geser tabel, dan Salin Teks WA menjadi Kirim WA. Detail di `docs/EDU-PRO.md`.

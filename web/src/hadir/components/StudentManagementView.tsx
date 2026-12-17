@@ -265,12 +265,12 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                   <td colSpan={7} className="py-10 text-center text-slate-500 font-bold bg-[#f4f1ee]/30">
                     <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
                     <p className="text-sm text-slate-700 font-bold">
-                      {searchQuery ? 'Tidak ada siswa yang sesuai pencarian' : 'Belum Ada Murid Terdaftar di Kelas Ini'}
+                      {searchQuery ? 'Tidak ada murid yang sesuai pencarian' : 'Belum Ada Murid Terdaftar di Kelas Ini'}
                     </p>
                     <p className="text-xs text-slate-500 font-medium mt-1">
                       {searchQuery
                         ? 'Coba kata kunci pencarian lain'
-                        : 'Klik "+ Tambah Murid" atau "Impor Excel / CSV" untuk mendaftarkan siswa.'}
+                        : 'Klik "+ Tambah Murid" atau "Impor Excel / CSV" untuk mendaftarkan murid.'}
                     </p>
                   </td>
                 </tr>
@@ -302,7 +302,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                       <button
                         onClick={() => handleOpenEdit(student)}
                         className="p-1.5 rounded-xl bg-[#e0f2fe] hover:bg-[#bae6fd] text-sky-950 border border-[#e5e0da] shadow-sm transition-all cursor-pointer"
-                        title="Edit Data Siswa"
+                        title="Edit Data Murid"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
@@ -317,7 +317,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                           }
                         }}
                         className="p-1.5 rounded-xl bg-[#fee2e2] hover:bg-[#fca5a5] text-rose-950 border border-[#e5e0da] shadow-sm transition-all cursor-pointer"
-                        title="Hapus Siswa (Nomor Absen Otomatis Diganti)"
+                        title="Hapus Murid (Nomor Absen Otomatis Diganti)"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -349,7 +349,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
             <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-slate-800 mb-1">
-                  Nomor Induk Siswa Nasional (NISN)
+                  NISN
                 </label>
                 <input
                   type="text"
@@ -403,7 +403,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
 
               <div>
                 <label className="block font-bold text-slate-800 mb-1">
-                  Catatan Siswa
+                  Catatan Murid
                 </label>
                 <textarea
                   rows={2}

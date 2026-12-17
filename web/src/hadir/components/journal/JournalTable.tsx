@@ -29,7 +29,7 @@ export const JournalTable: React.FC<JournalTableProps> = ({ filteredJournals, on
             <th className="py-3 px-3 min-w-[150px] max-w-[200px]">KELAS & SESI</th>
             <th className="py-3 px-3 w-28 whitespace-nowrap">JAM KBM</th>
             <th className="py-3 px-4 min-w-[280px]">MATERI & KEGIATAN TP MERDEKA</th>
-            <th className="py-3 px-4 min-w-[200px]">CATATAN PRESENSI SISWA</th>
+            <th className="py-3 px-4 min-w-[200px]">CATATAN PRESENSI MURID</th>
             <th className="py-3 px-3 min-w-[100px] text-center whitespace-nowrap">AKSI EDIT</th>
           </tr>
         </thead>

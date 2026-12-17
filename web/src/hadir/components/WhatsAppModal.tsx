@@ -79,14 +79,14 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
 ⏰ Pertemuan: Ke-${activeSession.pertemuanKe} (${activeSession.mapel})
 ━━━━━━━━━━━━━━━━━━
 📊 *Ringkasan Kehadiran:*
-• Total Siswa: ${students.length}
+• Total Murid: ${students.length}
 • Hadir (H): ${hadir} (${pct}%)
 • Sakit (S): ${sakit}
 • Izin (I): ${izin}
 • Alpa (A): ${alpa}
 • Dispen (D): ${dispen}
 
-${absentees.length > 0 ? `*Daftar Siswa Tidak Hadir:*\n${absentees.join('\n')}` : '✅ *Alhamdulillah seluruh siswa hadir 100% hari ini.*'}
+${absentees.length > 0 ? `*Daftar Murid Tidak Hadir:*\n${absentees.join('\n')}` : '✅ *Alhamdulillah seluruh murid hadir 100% hari ini.*'}
 
 ━━━━━━━━━━━━━━━━━━
 _Laporan otomatis via Sistem Informasi Kurikulum Merdeka @hndx07 (Rutusdev Edu)._

@@ -47,7 +47,7 @@ export function buildAttendanceNote(
     return 'Presensi pertemuan baru dibuka (absen kosong, siap diisi).';
   }
   if (sakit === 0 && izin === 0 && alpa === 0 && dispen === 0) {
-    return `Hadir lengkap 100% (${hadir}/${classStudents.length} siswa).`;
+    return `Hadir lengkap 100% (${hadir}/${classStudents.length} murid).`;
   }
   return `H: ${hadir}, S: ${sakit}, I: ${izin}, A: ${alpa}, D: ${dispen}. ${
     keteranganList.length > 0 ? 'Catatan: ' + keteranganList.join('; ') : ''

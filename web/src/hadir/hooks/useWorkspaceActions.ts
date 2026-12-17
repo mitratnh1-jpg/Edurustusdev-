@@ -131,7 +131,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
 
       showToast(
         'Semua Murid Hadir (100%)',
-        `Presensi pertemuan Ke-${session.pertemuanKe} (${students.length} siswa) berhasil diset 100% Hadir & disinkronkan ke Agenda Mengajar.`
+        `Presensi pertemuan Ke-${session.pertemuanKe} (${students.length} murid) berhasil diset 100% Hadir & disinkronkan ke Agenda Mengajar.`
       );
     },
     [activeClass, activeSession, students, sessionRecords, recordsApi, syncSession, showToast]

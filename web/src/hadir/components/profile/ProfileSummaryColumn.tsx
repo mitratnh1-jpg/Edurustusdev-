@@ -97,7 +97,7 @@ export const ProfileSummaryColumn: React.FC<ProfileSummaryColumnProps> = ({
               MURID
             </span>
           </div>
-          <div className="text-2xl font-bold text-slate-900">{totalStudents} Siswa</div>
+          <div className="text-2xl font-bold text-slate-900">{totalStudents} Murid</div>
           <p className="text-[11px] font-medium text-sky-900 mt-0.5">Terdaftar Dalam Database</p>
         </div>
 

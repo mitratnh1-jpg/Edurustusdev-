@@ -659,7 +659,7 @@ export const ParentPortalModal: React.FC<ParentPortalModalProps> = ({
                   Catatan Capaian Kompetensi Kurikulum Merdeka:
                 </span>
                 <p className="text-xs text-slate-800 italic leading-relaxed font-medium">
-                  "{gradeObj?.deskripsi || 'Siswa telah menunjukkan ketercapaian kompetensi pembelajaran yang baik pada semester ini.'}"
+                  "{gradeObj?.deskripsi || 'Murid telah menunjukkan ketercapaian kompetensi pembelajaran yang baik pada semester ini.'}"
                 </p>
               </div>
             </div>
@@ -673,7 +673,7 @@ export const ParentPortalModal: React.FC<ParentPortalModalProps> = ({
                   Ringkasan Presensi Rombel {activeClass.nama}
                 </span>
                 <div className="text-2xl sm:text-3xl font-bold text-slate-950 font-mono mt-1">
-                  {students.length} Siswa Terdaftar
+                  {students.length} Murid Terdaftar
                 </div>
                 <p className="text-xs font-bold text-teal-900 mt-1">
                   Data kehadiran dan keaktifan murid Kurikulum Merdeka terverifikasi

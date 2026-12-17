@@ -58,7 +58,7 @@ className: string | undefined
   const headers = [
     'No',
     'NISN',
-    'Nama Siswa',
+    'Nama Murid',
     ...Array.from({ length: formatifColumns }, (_, i) => `TP ${i + 1}`),
     'STS',
     'SAS',

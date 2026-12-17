@@ -101,7 +101,7 @@ export interface TeacherProfile {
 }
 
 /**
- * Hasil Risk Scoring siswa (heuristik client-side, bukan model machine learning).
+ * Hasil Risk Scoring murid (heuristik client-side, bukan model machine learning).
  */
 export interface RiskPrediction {
   studentId: string;

@@ -122,7 +122,7 @@ export function useGrades(activeClass: ClassRoom | null, enabled = true) {
       const kkm = activeClass?.kkm || 75;
       const now = new Date().toISOString();
       const updated = grades.map((g) => {
-        const name = students.find((st) => st.id === g.studentId)?.nama || 'Siswa';
+        const name = students.find((st) => st.id === g.studentId)?.nama || 'Murid';
         return { ...g, deskripsi: buildGradeDescription(name, g.formatif, kkm), updatedAt: now };
       });
       const ok = await settle(saveManyMutation.mutateAsync(updated));

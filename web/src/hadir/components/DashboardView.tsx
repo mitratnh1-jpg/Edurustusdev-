@@ -168,10 +168,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* 4 Summary Metric Cards in Colorful Soft Pastels */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-slate-100">
-          {/* Total Siswa - Pastel Mint */}
+          {/* Total Murid - Pastel Mint */}
           <div className="bg-[#dcfce7] border border-[#e5e0da] rounded-2xl p-3.5 shadow-sm">
             <div className="flex items-center justify-between text-slate-900">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider">Total Siswa</span>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider">Total Murid</span>
               <Users className="w-4 h-4 text-emerald-900" />
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-slate-950 font-mono mt-1">
@@ -206,7 +206,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {stats.avgGrade}
             </p>
             <p className="text-[10px] text-amber-900 font-bold mt-0.5">
-              {stats.evaluatedCount} siswa telah dinilai
+              {stats.evaluatedCount} murid telah dinilai
             </p>
           </div>
 
@@ -235,7 +235,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Distribusi Predikat Kurikulum Merdeka
             </h3>
             <span className="text-[10px] bg-white border border-[#e5e0da] px-2 py-0.5 rounded-full font-mono font-bold text-slate-900 shadow-sm">
-              N = {stats.evaluatedCount} Siswa
+              N = {stats.evaluatedCount} Murid
             </span>
           </div>
 
@@ -248,7 +248,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span>Sangat Baik (A: 90 - 100)</span>
                 </span>
                 <span className="font-mono text-slate-900">
-                  {stats.predA} Siswa ({stats.pctA}%)
+                  {stats.predA} Murid ({stats.pctA}%)
                 </span>
               </div>
               <div className="w-full bg-[#f4f1ee] border border-[#e5e0da] rounded-full h-3 overflow-hidden p-0.5">
@@ -267,7 +267,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span>Baik (B: 80 - 89)</span>
                 </span>
                 <span className="font-mono text-slate-900">
-                  {stats.predB} Siswa ({stats.pctB}%)
+                  {stats.predB} Murid ({stats.pctB}%)
                 </span>
               </div>
               <div className="w-full bg-[#f4f1ee] border border-[#e5e0da] rounded-full h-3 overflow-hidden p-0.5">
@@ -286,7 +286,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span>Cukup (C: {kkm} - 79)</span>
                 </span>
                 <span className="font-mono text-slate-900">
-                  {stats.predC} Siswa ({stats.pctC}%)
+                  {stats.predC} Murid ({stats.pctC}%)
                 </span>
               </div>
               <div className="w-full bg-[#f4f1ee] border border-[#e5e0da] rounded-full h-3 overflow-hidden p-0.5">
@@ -305,7 +305,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span>Perlu Bimbingan (D: &lt; {kkm})</span>
                 </span>
                 <span className="font-mono text-slate-900">
-                  {stats.predD} Siswa ({stats.pctD}%)
+                  {stats.predD} Murid ({stats.pctD}%)
                 </span>
               </div>
               <div className="w-full bg-[#f4f1ee] border border-[#e5e0da] rounded-full h-3 overflow-hidden p-0.5">
@@ -348,7 +348,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span className="text-xs font-bold">Tuntas Belajar</span>
                 </div>
                 <div className="text-2xl sm:text-3xl font-bold text-slate-950 font-mono">
-                  {stats.tuntasCount} Siswa
+                  {stats.tuntasCount} Murid
                 </div>
                 <p className="text-[11px] font-bold text-emerald-900 mt-0.5">
                   {stats.pctTuntas}% dari total murid
@@ -362,7 +362,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span className="text-xs font-bold">Perlu Remedial</span>
                 </div>
                 <div className="text-2xl sm:text-3xl font-bold text-slate-950 font-mono">
-                  {stats.remedialCount} Siswa
+                  {stats.remedialCount} Murid
                 </div>
                 <p className="text-[11px] font-bold text-rose-900 mt-0.5">
                   {stats.pctRemedial}% perlu bimbingan
@@ -386,7 +386,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* Note */}
             <div className="p-3 bg-[#f4f1ee] border border-[#e5e0da] rounded-2xl text-[11px] text-slate-700 leading-relaxed font-medium">
-              💡 Siswa dengan nilai di bawah KKM ({kkm}) otomatis masuk daftar rekomendasi tindak lanjut remedial Kurikulum Merdeka.
+              💡 Murid dengan nilai di bawah KKM ({kkm}) otomatis masuk daftar rekomendasi tindak lanjut remedial Kurikulum Merdeka.
             </div>
           </div>
 
