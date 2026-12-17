@@ -282,7 +282,8 @@
       get: function () { return K.load(PK, {})[qz.quiz.id] || null; },
       set: function (v) { var m = K.load(PK, {}); if (v) m[qz.quiz.id] = v; else delete m[qz.quiz.id]; K.save(PK, m); },
       text: function (u) { return 'Halo, silakan kerjakan kuis "' + (qz.quiz.title || 'Kuis') + '". Buka tautan ' + u + ' lalu kumpulkan jawaban di akhir kuis.'; },
-      html: function () {
+      html: function (quiet) {
+        if (quiet && (QS.issues(qz).length || window.QSImages.broken(qz))) return Promise.reject(new Error('batal'));
         if (!ready()) return Promise.reject(new Error('batal'));
         return col().then(reg).then(function () { return new Promise(function (ok, no) { exportHtml(ok, no); }); });
       }
