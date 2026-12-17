@@ -289,6 +289,15 @@
       }
     });
   }
+  function proRecap() {
+    var C = window.EDU_CLOUD; if (!C || !C.recap) return null;
+    return C.recap({
+      title: function () { return qz.quiz.title || 'kuis'; },
+      ref: function () { return qz.quiz.id; },
+      collector: function () { var m = /^https:\/\/edu\.rutusdev\.com\/api\/edu\/q\/([a-z0-9]{24})$/.exec(qz.quiz.collect.endpoint || ''); return m ? m[1] : ''; },
+      detail: function (r) { var a = (r.result || {}).answers || {}; return qz.questions.map(function (x, i) { return a[x.id] ? { q: (i + 1) + '. ' + x.prompt, a: [].concat(a[x.id]).join(', ') } : null; }).filter(Boolean); }
+    });
+  }
   function publishPanel() {
     var c = qz.quiz.collect, wrap = h('div', { class: 'qs-pub' });
     var modeSel = sel(c, 'mode', [['basic', 'Basic Manual (gratis, tanpa konfigurasi)'], ['connected', 'Connected: Google Spreadsheet milik Anda atau Pro Cloud']], drawAll);
@@ -362,7 +371,7 @@
       var src = [['manual', 'Manual'], ['import', 'Excel / File'], ['markdown', 'Markdown'], ['bank', 'Bank Soal']];
       body = [h('h2', {}, 'Susun soal'), h('div', { class: 'tabs', role: 'tablist' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? excelTab() : tab === 'markdown' ? mdTab() : tab === 'bank' ? bankTab() : manualTab());
     } else if (step === 'atur') body = [settingsPanel()];
-    else body = [publishPanel(), window.EDU_RUANG ? proShare() : A.hostCard(exportHtml, true), K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
+    else body = [publishPanel(), window.EDU_RUANG ? proShare() : A.hostCard(exportHtml, true), window.EDU_RUANG ? proRecap() : null, K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
     bd.append(modeBar());
     bd.append.apply(bd, flat(body));
     bd.append(h('nav', { class: 'al-nav', 'aria-label': 'Langkah' }, [['id', 'Identitas'], ['soal', 'Soal'], ['atur', 'Atur'], ['kirim', 'Terbit']].map(function (t) { return h('button', { type: 'button', 'aria-current': step === t[0] ? 'step' : false, onclick: function () { go(t[0]); } }, t[1]); })));

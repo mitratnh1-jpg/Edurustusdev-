@@ -193,7 +193,10 @@ h('button',{type:'button',class:'we-btn we-dk',onclick:function(){var t=pa.value
 var sc=h('input',{class:'we-in',id:'st-sc',maxlength:120,value:localStorage.getItem('edu.school')||'',oninput:function(){localStorage.setItem('edu.school',sc.value)}});
 cp_.parentNode.hidden=true;cp_.parentNode.before(h('div',{class:'we-fld'},h('label',{for:'st-sc'},'Sekolah (satuan pendidikan)'),sc),ALUR.cpList(cp_.value,function(v){cp_.value=v;cp_.dispatchEvent(new Event('input'))}));
 return c}
-function rekap(){var m=h('div'),list=h('div'),sm=h('p',{class:'we-help',role:'status'});
+function proRekap(){var ws=S.ws,C=window.EDU_CLOUD,m=h('div');m.append(h('h1',{},'Rekap kelas'));if(!ws){m.append(h('p',{class:'we-help'},'Pilih lembar dahulu di tab Lembar.'));return m}if(!C||!C.recap){m.append(h('p',{class:'we-bad'},'Layanan cloud belum siap. Muat ulang ruang kerja.'));return m}
+m.append(h('p',{class:'we-help'},'Lembar: '+ws.title),C.recap({title:function(){return ws.title||'lembar'},ref:function(){return ws.id},collector:function(){var x=/\/api\/edu\/q\/([a-z0-9]{24})$/.exec((ws.delivery||{}).endpoint||'');return x?x[1]:''},
+detail:function(r){return((r.result||{}).rows||[]).map(function(x){return{q:(x.n?x.n+'. ':'')+x.q,a:x.a,g:x.g==='-'?'':x.g||''}})}}));return m}
+function rekap(){if(wsMode()==='pro')return proRekap();var m=h('div'),list=h('div'),sm=h('p',{class:'we-help',role:'status'});
 function sv(){store.set('rekap',S.rek)}
 function draw(){list.textContent='';var r=S.rek,sc=r.filter(function(x){return x.rep.result.score!=null});sm.textContent=r.length?r.length+' laporan'+(sc.length?' · rata-rata nilai otomatis '+Math.round(sc.reduce(function(a,x){return a+x.rep.result.score},0)/sc.length):''):'';
 r.forEach(function(x,i){var p=x.rep,w=S.list.find(function(y){return y.id===p.worksheet.id}),d=h('details',{class:'we-card ws-det'},h('summary',{},p.student.name+' · '+(p.student['class']||'-')+' · '+(p.result.score==null?'menunggu':p.result.score)));

@@ -3,7 +3,7 @@ import { api, apiJson, copy, jam, type Ent } from './lib';
 import { Skeleton } from './Skel';
 
 type Col = { id: string; label: string; active: number; created_at: string; results: number; quizzes: number };
-type Res = { id: string; kind: 'quiz' | 'worksheet'; quiz_id: string; title: string; name: string; cls: string; num: string; status: string; created_at: string; result: Record<string, any> | null };
+type Res = { id: string; kind: 'quiz' | 'worksheet' | 'materi'; quiz_id: string; title: string; name: string; cls: string; num: string; status: string; created_at: string; result: Record<string, any> | null };
 
 const url = (id: string) => window.location.origin + '/api/edu/q/' + id;
 const csvCell = (v: unknown) => { const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /^[=+\-@\t\r]/.test(s) ? `"'${s.replace(/"/g, '""')}"` : `"${s.replace(/"/g, '""')}"`; };
@@ -21,8 +21,8 @@ function Token({ id, token, onClose }: { id: string; token: string; onClose: () 
         <div><dt className="rt-label">Token admin (khusus Quiz Studio)</dt><dd className="mt-1 flex gap-2"><code className="rt-input !py-2 break-all">{token}</code><button type="button" className="rt-btn rt-btn-sm" onClick={() => cp('t', token)}>{c === 't' ? 'Tersalin' : 'Salin'}</button></dd></div>
       </dl>
       <ol className="mt-3 list-decimal pl-5 text-sm space-y-1">
-        <li><b>Quiz Studio:</b> pilih mode Connected, tempel alamat pengumpul dan token admin, tekan <b>Uji koneksi</b>, lalu <b>Daftarkan kuis</b>. Tidak perlu Apps Script.</li>
-        <li><b>Worksheet Studio:</b> pilih jenis <b>Pro Cloud</b>, lalu di langkah Kirim tekan <b>Buat pengumpul untuk lembar ini</b>, atau tempel alamat pengumpul ini di kolom <b>Alamat pengumpul cloud</b>.</li>
+        <li><b>Cara termudah:</b> di studio PRO tekan <b>Buat tautan murid</b>. Pengumpul dibuat otomatis dan hasil muncul di Rekap studio serta di halaman ini.</li>
+        <li><b>Quiz Studio (opsional):</b> buka Terbit → Pakai pengumpul lain, tempel alamat pengumpul dan token admin ini, lalu Uji koneksi.</li>
       </ol>
     </div>
   );
@@ -35,7 +35,7 @@ function Hasil({ c }: { c: Col }) {
   const csv = () => {
     if (!rows) return;
     const head = ['waktu', 'jenis', 'judul', 'nama', 'kelas', 'nomor', 'nilai', 'benar', 'salah', 'kosong', 'menunggu_dinilai', 'status', 'durasi_detik', 'peringatan', 'jawaban'];
-    const body = rows.map(r => { const x = r.result || {}; return [jam(r.created_at), r.kind === 'quiz' ? 'Kuis' : 'Lembar kerja', r.title, r.name, r.cls, r.num, x.score, x.correct, x.wrong, x.unanswered ?? '', x.manual_pending ?? x.pending ?? '', r.status, x.duration_seconds, x.warnings ?? '', x.answers || x.rows || ''].map(csvCell).join(','); });
+    const body = rows.map(r => { const x = r.result || {}; return [jam(r.created_at), r.kind === 'quiz' ? 'Kuis' : r.kind === 'materi' ? 'Materi' : 'Lembar kerja', r.title, r.name, r.cls, r.num, x.score, x.correct, x.wrong, x.unanswered ?? '', x.manual_pending ?? x.pending ?? '', r.status, x.duration_seconds, x.warnings ?? '', x.answers || x.rows || ''].map(csvCell).join(','); });
     const blob = new Blob(['﻿' + [head.join(','), ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `hasil-${c.label.replace(/[^\w-]+/g, '-').toLowerCase()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -53,7 +53,7 @@ function Hasil({ c }: { c: Col }) {
               <tr key={r.id}>
                 <td className="py-2 pr-3">{r.name}</td><td className="pr-3">{r.cls}</td><td className="pr-3">{r.title}</td>
                 <td className="pr-3 font-semibold">{r.result?.score ?? (r.result?.manual_pending ? 'Dinilai guru' : '-')}</td>
-                <td className="pr-3">{r.kind === 'worksheet' ? 'Lembar kerja' : r.status.replace('_late', ' (terlambat)').replace('auto_submitted', 'otomatis').replace('submitted', 'terkirim').replace('timeout', 'waktu habis')}</td>
+                <td className="pr-3">{r.kind === 'worksheet' ? 'Lembar kerja' : r.kind === 'materi' ? 'Materi' : r.status.replace('_late', ' (terlambat)').replace('auto_submitted', 'otomatis').replace('submitted', 'terkirim').replace('timeout', 'waktu habis')}</td>
                 <td>{jam(r.created_at)}</td>
               </tr>
             ))}

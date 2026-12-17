@@ -307,3 +307,10 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Worksheet: id tautan disimpan di lembar (`ws.page`). Quiz: `localStorage` `edu.quizstudio.pages` per id kuis. Slide materi: `localStorage` `edu.pages.slide` per kunci unit.
 - Pengumpul dibuat otomatis lalu dipakai ulang (`edu.ws.procol`, `edu.quizstudio.procol`). Quiz mendaftarkan kunci jawaban sebelum unggah; bila token admin tidak cocok, token baru diminta lewat `POST /api/edu/collectors/:id/token` lalu dicoba sekali lagi.
 - Halaman berjalan di origin buram (sandbox), jadi `localStorage`/IndexedDB situs tidak bisa diakses dari lembar murid. Kiriman ke `/api/edu/q/:id` tetap jalan karena endpoint itu memakai CORS `*`.
+
+## Rekap cloud di studio
+
+- `EDU_CLOUD.recap({ title, ref, collector, detail })` dari `web/public/edu-cloud.js` menampilkan kiriman dari `GET /api/edu/collectors/:id/results?ref=<id lembar/kuis/unit>`.
+- Worksheet (tab Rekap), Quiz (langkah Terbit), dan slide materi (Atur slide → Bagikan, lewat `TautanMurid.tsx`) memakainya.
+- Materi mengirim format `rutus-materi-submit` (`ref`, `app`, `materi`, `nama`, `kelas`, `nilai`, `benar`, `soal`, `uraian`, `refleksi`) ke pengumpul. Kiriman disimpan sebagai `kind = 'materi'`, dan kiriman yang sama persis tidak dihitung dua kali.
+- Alamat pengumpul untuk materi disisipkan saat tautan dibuat (`window.AX_EXEC`, `AX_REF`, `AX_APP`), disimpan di `localStorage` `edu.materi.procol`.

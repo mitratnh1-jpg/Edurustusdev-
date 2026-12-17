@@ -96,6 +96,7 @@ export async function entitlement(env: Env, uid: string, fresh = false): Promise
 const STUDIOS: readonly string[] = EDU_APPS;
 const canApp = (e: Ent, app: string) => e.status === 'active' && e.features.includes(app);
 const anyStudio = (e: Ent) => e.status === 'active' && STUDIOS.some(a => e.features.includes(a));
+const COLLECT_APPS = ['quiz-studio', 'worksheet-studio', 'lesson-planner', 'learning-media-studio'];
 const canCollect = (e: Ent) => canApp(e, 'quiz-studio') || canApp(e, 'worksheet-studio');
 
 const TOTAL = 'all';
@@ -283,7 +284,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     if (m === 'POST' && !id) {
       const d = await readJson(req, 2000);
       const e = await entitlement(env, uid);
-      if (!canCollect(e)) return need(e, d?.app === 'worksheet-studio' ? 'worksheet-studio' : 'quiz-studio'); const label = clip(d?.label, 80) || 'Pengumpul hasil';
+      const want = COLLECT_APPS.includes(String(d?.app)) ? String(d?.app) : ''; if (want ? !canApp(e, want) : !canCollect(e)) return need(e, want || 'quiz-studio'); const label = clip(d?.label, 80) || 'Pengumpul hasil';
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors WHERE uid = ?').bind(uid).first<Row>();
       if (Number(n?.n) >= 20) return bad('Batas 20 pengumpul tercapai. Hapus yang tidak dipakai.', 409);
       const cid = rid(24), token = rid(40);
@@ -294,7 +295,10 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     const own = await env.DB.prepare('SELECT id FROM edu_collectors WHERE id = ? AND uid = ?').bind(id, uid).first<Row>();
     if (!own) return json({ error: 'notfound', detail: 'Pengumpul tidak ditemukan.' }, 404);
     if (m === 'GET' && seg[2] === 'results') {
-      const r = await env.DB.prepare("SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at FROM edu_attempts WHERE collector = ? AND status <> 'issued' ORDER BY created_at DESC LIMIT 3000").bind(id).all<Row>();
+      const ref = clip(new URL(req.url).searchParams.get('ref'), 100);
+      const r = await (ref
+        ? env.DB.prepare("SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND status <> 'issued' ORDER BY created_at DESC LIMIT 3000").bind(id, ref)
+        : env.DB.prepare("SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at FROM edu_attempts WHERE collector = ? AND status <> 'issued' ORDER BY created_at DESC LIMIT 3000").bind(id)).all<Row>();
       return json({ results: (r.results || []).map(x => ({ ...x, result: x.result ? JSON.parse(x.result) : null })) });
     }
     if (m === 'POST' && seg[2] === 'token') {
@@ -379,8 +383,11 @@ async function limited(env: Env, key: string, busy: boolean): Promise<boolean> {
 }
 const bump = (env: Env, uid: string) => [month(), TOTAL].map(m => env.DB.prepare('INSERT INTO edu_usage (uid, month, submissions) VALUES (?,?,1) ON CONFLICT(uid, month) DO UPDATE SET submissions = submissions + 1').bind(uid, m));
 
+const bukanTautan = () => new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alamat pengumpul hasil</title><body style="font-family:system-ui,sans-serif;max-width:34rem;margin:12vh auto;padding:0 1rem;color:#171717;line-height:1.5"><h1 style="font-size:1.35rem">Ini alamat pengumpul hasil, bukan tautan murid</h1><p>Alamat ini hanya dipakai lembar dan kuis untuk mengirim nilai ke akun guru, jadi tidak bisa dibuka sebagai halaman.</p><p><b>Untuk guru:</b> di studio PRO buka langkah Kirim atau Terbit, tekan <b>Buat tautan murid</b>, lalu bagikan tautan yang berawalan <code>edu.rutusdev.com/s/</code> beserta QR-nya.</p><p><b>Untuk murid:</b> minta tautan terbaru kepada guru Anda.</p></body></html>', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Rd-Csp': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", 'X-Robots-Tag': 'noindex, nofollow' } });
+
 export async function collector(req: Request, env: Env, id: string): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
+  if (req.method === 'GET' && (req.headers.get('Sec-Fetch-Dest') === 'document' || /text\/html/.test(req.headers.get('Accept') || ''))) return bukanTautan();
   if (!CID_RE.test(id)) return qfail('invalid', 'Alamat pengumpul tidak valid.');
   const c = await env.DB.prepare('SELECT uid, admin_hash, active FROM edu_collectors WHERE id = ?').bind(id).first<Row>();
   if (!c) return qfail('inactive', 'Alamat pengumpul tidak ditemukan.');
@@ -404,6 +411,26 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     await env.DB.batch([
       env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'worksheet',?,?,?,?,?,?,'',?,?,'submitted',?,?)")
         .bind(aid, id, s(d.worksheet.id || 'lembar', 80), Number(d.worksheet.version) || 1, s(d.worksheet.title, 120), norm(name) + '|' + norm(cls), name || 'Tanpa nama', cls, now, now, JSON.stringify(result), nowIso()),
+      ...bump(env, uid),
+    ]);
+    return qok({});
+  }
+
+  if (d.format === 'rutus-materi-submit') {
+    if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
+    const name = s(d.nama, 80).trim(), cls = s(d.kelas, 40).trim();
+    if (!name) return qfail('invalid', 'Nama belum diisi.');
+    const app = d.app === 'learning-media-studio' ? 'learning-media-studio' : 'lesson-planner';
+    const aid = 'mt-' + (await sha256(id + '|' + raw)).slice(0, 32);
+    if (await env.DB.prepare('SELECT 1 FROM edu_attempts WHERE id = ?').bind(aid).first()) return qok({ duplicate: true });
+    const why = await ownerOk(env, uid, app, 1.1); if (why) return qfail('inactive', why);
+    const list = (v: unknown, n: number) => (Array.isArray(v) ? v : []).slice(0, n).map(x => s(x, 400));
+    const pg = Math.max(0, Number(d.soal) || 0), bn = Math.min(pg, Math.max(0, Number(d.benar) || 0)), ur = list(d.uraian, 50), rf = list(d.refleksi, 20), now = Date.now();
+    const rows = [...ur.map(x => ({ n: '', q: 'Uraian', a: x, g: 'Perlu dicek guru' })), ...rf.map(x => ({ n: '', q: 'Refleksi', a: x, g: '' }))];
+    const result = { score: d.nilai == null || d.nilai === '' ? null : Math.max(0, Math.min(100, Number(d.nilai) || 0)), correct: bn, wrong: pg - bn, pending: ur.length, answered: s(bn + '/' + pg, 20), duration_seconds: 0, rows };
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'materi',?,1,?,?,?,?,'',?,?,'submitted',?,?)")
+        .bind(aid, id, s(d.ref, 80) || 'materi', s(d.materi, 120) || 'Materi', norm(name) + '|' + norm(cls), name, cls, now, now, JSON.stringify(result), nowIso()),
       ...bump(env, uid),
     ]);
     return qok({});

@@ -43,6 +43,7 @@ interface SlideEditorProps {
   onDownloadHtml?: () => void;
   htmlBagikan?: () => string;
   kunciBagikan?: string;
+  appBagikan?: string;
   /** Ringkasan unit (judul, mapel, kelas, tujuan) yang ikut ke perintah AI pada panel "Buat slide dengan AI". */
   konteksAI?: string;
   /** Kunci unit untuk riwayat revisi lintas sesi. */
@@ -83,7 +84,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, mandiri, labelReset }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, appBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, mandiri, labelReset }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const pro = !!htmlBagikan && modePro();
   const [terbuka, setTerbuka] = React.useState<string | null>(null);
@@ -157,7 +158,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
       {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka />}
 
-      {panel === 'ekspor' && pro && htmlBagikan && <TautanMurid kunci={kunciBagikan || kunciUnit || 'materi'} judul={judulUnit || 'Materi'} html={htmlBagikan} />}
+      {panel === 'ekspor' && pro && htmlBagikan && <TautanMurid kunci={kunciBagikan || kunciUnit || 'materi'} judul={judulUnit || 'Materi'} html={htmlBagikan} app={appBagikan} rekap />}
 
       {panel === 'ekspor' && !pro && (onCopyBlogger || onDownloadHtml) && (
         <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">
