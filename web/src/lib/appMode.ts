@@ -19,3 +19,15 @@ export function isApp(): boolean {
 }
 
 export const APP_NOTE = 'Kelola langganan di situs web.';
+
+export function installApp(): void {
+  if (!isApp()) return;
+  const h = document.head;
+  if (!h.querySelector('link[rel="manifest"]')) {
+    const l = document.createElement('link'); l.rel = 'manifest'; l.href = '/manifest.webmanifest'; h.append(l);
+    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#17324D'; h.append(m);
+  }
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('/akun/sw.js', { scope: '/akun/' }).catch(() => undefined); }, { once: true });
+  }
+}

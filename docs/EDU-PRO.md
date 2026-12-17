@@ -375,3 +375,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 - `isApp()` di `web/src/lib/appMode.ts` aktif di host `app.edu.rutusdev.com` (atau `?app=1` di localhost). Di mode ini `/akun/` membuka Beranda, tab Paket dan Keranjang tidak ada, harga dan tombol beli disembunyikan, SADIRA PRO tidak tampil, dan teks upsell diganti "Kelola langganan di situs web.". Hak akses tetap dari `edu.entitlement()`.
 - Detail host, blokir Worker, dan langkah manual di `docs/play-store.md`.
+
+## Hapus akun
+
+- Footer `/akun/` punya tautan merah **Hapus akun** (juga `/akun/#hapus-akun`). Jendelanya meminta ketik `HAPUS` dan menawarkan ekspor data dulu.
+- `DELETE /api/edu/account` menghapus pengguna lewat API admin layanan akun (kunci rahasia Worker), lalu `purgeUser()` menghapus `edu_pages`, `edu_files`, `edu_docs`, `edu_grade_links`, pengumpul beserta jawaban dan konfigurasi kuis, `edu_usage`, `edu_ent`, serta objek R2-nya. Cron harian memakai `purgeUser()` yang sama.

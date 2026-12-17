@@ -15,6 +15,8 @@ const Sekolah = lazy(() => import('./Sekolah'));
 const Cadangan = lazy(() => import('./Cadangan'));
 const Pengumpul = lazy(() => import('./Pengumpul'));
 const Berkas = lazy(() => import('./Berkas'));
+const HapusAkun = lazy(() => import('./HapusAkun'));
+const AkunTerhapus = lazy(() => import('./HapusAkun').then(m => ({ default: m.AkunTerhapus })));
 
 const TABS = [
   { id: 'ruang', label: 'Beranda', pro: true },
@@ -56,6 +58,7 @@ export default function App() {
   const [pick, setPick] = useState(flow.pick);
   const [back, setBack] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [gone, setGone] = useState(false);
   const cart = useCart();
   const urlErr = new URLSearchParams(window.location.search).get('error_description') || new URLSearchParams(window.location.hash.slice(1)).get('error_description') || '';
 
@@ -87,6 +90,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (session === null && readHash() === 'hapus-akun') sessionStorage.setItem('edu.hapus', '1');
+    if (session && sessionStorage.getItem('edu.hapus')) { sessionStorage.removeItem('edu.hapus'); go('hapus-akun', true); }
+  }, [session, go]);
+
+  useEffect(() => {
     if (!me || leaving) return;
     const e = me.entitlement;
     if (flow.next || flow.pick) {
@@ -101,9 +109,10 @@ export default function App() {
     if (!route || (route.startsWith('app/') && !(app && canOpen(e, app))) || (!isApp() && !isPro(e) && !e.trial_pending && route === 'ruang') || (isApp() && /^(paket|keranjang|checkout)$/.test(route))) go(isApp() ? 'ruang' : getCart().length ? 'keranjang' : isPro(e) || e.trial_pending ? 'ruang' : 'paket', true);
   }, [me, flow, leaving, route]);
 
+  if (gone) return <Suspense fallback={null}><AkunTerhapus /></Suspense>;
   if (!configured) return <main className="max-w-xl mx-auto p-6"><h1 className="text-2xl font-semibold">Akun Rutusdev Edu</h1><p className="mt-3 text-neutral-700">Layanan akun belum dihubungkan. Coba lagi nanti.</p></main>;
   if (session === undefined || leaving) return <main className="max-w-5xl mx-auto p-6" aria-busy="true"><Skeleton /></main>;
-  if (!session) return <Hub flow={flow} notice={urlErr ? friendly(urlErr) : undefined} />;
+  if (!session) return <Hub flow={flow} notice={urlErr ? friendly(urlErr) : undefined} info={route === 'hapus-akun' ? 'Masuk dengan akun yang ingin dihapus. Jendela Hapus akun terbuka setelah masuk.' : undefined} />;
 
   const e = me?.entitlement, pro = isPro(e);
   const frameApp = route.startsWith('app/') && me ? APPS.find(a => 'app/' + a.slug === route && canOpen(e, a)) : undefined;
@@ -174,7 +183,8 @@ export default function App() {
         {me && !pro && !app && tab !== 'keranjang' && <div className="mt-6"><FreeList /></div>}
       </main>
     </div>
-    <Footer />
+    <Footer onHapus={() => go('hapus-akun')} />
+    {route === 'hapus-akun' && <Suspense fallback={null}><HapusAkun me={me} close={() => go(tab)} onDone={() => { history.replaceState(null, '', '/akun/'); setGone(true); }} /></Suspense>}
     </>
   );
 }

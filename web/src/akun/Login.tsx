@@ -33,7 +33,7 @@ function Pass({ id, value, onChange, auto, label, help }: { id: string; value: s
   );
 }
 
-export function Login({ notice, note }: { notice?: string; note?: string }) {
+export function Login({ notice, note, info }: { notice?: string; note?: string; info?: string }) {
   const [mode, setMode] = useState<Mode>('masuk');
   const [swap, setSwap] = useState(false);
   const [name, setName] = useState('');
@@ -43,7 +43,7 @@ export function Login({ notice, note }: { notice?: string; note?: string }) {
   const [agree, setAgree] = useState(false);
   const [cap, setCap] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ t: 'ok' | 'err'; s: string } | null>(notice ? { t: 'err', s: notice } : null);
+  const [msg, setMsg] = useState<{ t: 'ok' | 'err'; s: string } | null>(notice ? { t: 'err', s: notice } : info ? { t: 'ok', s: info } : null);
   const [gis, setGis] = useState(!!GOOGLE_ID);
   const [gisKey, setGisKey] = useState(0);
   const ts = useRef<TurnstileHandle>(null);

@@ -190,6 +190,8 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     return json({ entitlement: e, usage: await usage(env, uid), apps: EDU_APPS });
   }
 
+  if (seg[0] === 'account' && !seg[1] && m === 'DELETE') return deleteAccount(req, env, user);
+
   if (seg[0] === 'export' && m === 'GET') {
     const e = await entitlement(env, uid);
     if (!canRead(e)) return need(e);
@@ -767,21 +769,45 @@ export async function eduCleanup(env: Env): Promise<void> {
   const r = await sadiraCall(env, SYSTEM, 'purge_check', { user_ids: ids }, 'server_edu');
   if (!r.ok || !Array.isArray(r.data)) return;
   const ok = new Set(ids);
-  for (const uid of (r.data as unknown[]).map(String).filter(x => UUID_RE.test(x) && ok.has(x))) {
-    const f = await env.DB.prepare('SELECT key FROM edu_files WHERE uid = ? LIMIT 1000').bind(uid).all<Row>();
-    const pg = await env.DB.prepare('SELECT id FROM edu_pages WHERE uid = ? LIMIT 1000').bind(uid).all<Row>();
-    const keys = (f.results || []).map(x => 'edu/' + x.key).concat((pg.results || []).map(x => pageKey(String(x.id))));
-    if (keys.length) await env.MEDIA.delete(keys);
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM edu_pages WHERE uid = ?').bind(uid),
-      env.DB.prepare('DELETE FROM edu_files WHERE uid = ?').bind(uid),
-      env.DB.prepare('DELETE FROM edu_docs WHERE uid = ?').bind(uid),
-      env.DB.prepare('DELETE FROM edu_attempts WHERE collector IN (SELECT id FROM edu_collectors WHERE uid = ?)').bind(uid),
-      env.DB.prepare('DELETE FROM edu_quiz_cfg WHERE collector IN (SELECT id FROM edu_collectors WHERE uid = ?)').bind(uid),
-      env.DB.prepare('DELETE FROM edu_collectors WHERE uid = ?').bind(uid),
-      env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid),
-    ]);
+  for (const uid of (r.data as unknown[]).map(String).filter(x => UUID_RE.test(x) && ok.has(x))) await purgeUser(env, uid);
+}
+
+export async function purgeUser(env: Env, uid: string, origin?: string): Promise<void> {
+  const f = await env.DB.prepare('SELECT key FROM edu_files WHERE uid = ? LIMIT 1000').bind(uid).all<Row>();
+  const pg = await env.DB.prepare('SELECT id FROM edu_pages WHERE uid = ? LIMIT 1000').bind(uid).all<Row>();
+  const files = (f.results || []).map(x => String(x.key)), ids = (pg.results || []).map(x => String(x.id));
+  const keys = files.map(k => 'edu/' + k).concat(ids.map(pageKey));
+  for (let i = 0; i < keys.length; i += 1000) await env.MEDIA.delete(keys.slice(i, i + 1000));
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM edu_pages WHERE uid = ?').bind(uid),
+    env.DB.prepare('DELETE FROM edu_files WHERE uid = ?').bind(uid),
+    env.DB.prepare('DELETE FROM edu_docs WHERE uid = ?').bind(uid),
+    env.DB.prepare('DELETE FROM edu_grade_links WHERE uid = ?').bind(uid),
+    env.DB.prepare('DELETE FROM edu_attempts WHERE collector IN (SELECT id FROM edu_collectors WHERE uid = ?)').bind(uid),
+    env.DB.prepare('DELETE FROM edu_quiz_cfg WHERE collector IN (SELECT id FROM edu_collectors WHERE uid = ?)').bind(uid),
+    env.DB.prepare('DELETE FROM edu_collectors WHERE uid = ?').bind(uid),
+    env.DB.prepare('DELETE FROM edu_usage WHERE uid = ?').bind(uid),
+    env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid),
+  ]);
+  const c = origin ? edgeCache() : null;
+  if (c) await Promise.all(ids.map(id => c.delete(new Request(origin + '/s/' + id))).concat(files.slice(0, 200).map(k => c.delete(new Request(origin + '/media/edu/' + k))))).catch(() => undefined);
+}
+
+async function deleteAccount(req: Request, env: Env, user: EduUser): Promise<Response> {
+  const b = await readJson(req, 200);
+  if (!b || b.confirm !== 'HAPUS') return json({ error: 'invalid', detail: 'Ketik HAPUS untuk mengonfirmasi.' }, 400);
+  const cfg = sadiraConfig(env)!, headers: Record<string, string> = { apikey: cfg.key };
+  if (cfg.key.split('.').length === 3) headers.Authorization = 'Bearer ' + cfg.key;
+  let r: Response;
+  try { r = await fetch(cfg.url + '/auth/v1/admin/users/' + user.uid, { method: 'DELETE', headers, signal: AbortSignal.timeout(10000) }); }
+  catch { return json({ error: 'upstream', detail: 'Layanan akun sedang tidak dapat dihubungi. Coba lagi beberapa saat.' }, 502); }
+  if (!r.ok && r.status !== 404) {
+    console.error('edu account delete', r.status);
+    return json({ error: 'upstream', detail: 'Akun belum bisa dihapus. Coba lagi beberapa saat atau hubungi admin Rutusdev Edu.' }, 502);
   }
+  for (const [k, v] of seen) if (v.uid === user.uid) seen.delete(k);
+  await purgeUser(env, user.uid, new URL(req.url).origin).catch(e => console.error('edu account purge', e instanceof Error ? e.message : e));
+  return json({ ok: true });
 }
 
 const PAGE_RE = /^[a-z0-9]{12}$/, MAX_PAGE = 5 * 1048576, MAX_PAGES = 50;

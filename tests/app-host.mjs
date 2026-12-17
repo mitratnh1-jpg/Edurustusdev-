@@ -64,5 +64,25 @@ m = await load('localhost', '?app=0', { 'edu.app': '1' });
 ok(!m.v, 'isApp: ?app=0 mematikan mode app');
 fs.rmSync(dir, { recursive: true, force: true });
 
+{
+  const PUB = new URL('../web/public/', import.meta.url);
+  const man = JSON.parse(fs.readFileSync(new URL('manifest.webmanifest', PUB), 'utf8'));
+  ok(man.start_url === '/akun/' && man.display === 'standalone' && man.short_name === 'Hadir Guru' && man.theme_color === '#17324D', 'PWA: manifest Hadir Guru standalone');
+  ok(['192x192', '512x512'].every(z => man.icons.some(i => i.sizes === z && i.purpose === 'maskable' && fs.existsSync(new URL('.' + i.src, PUB)))), 'PWA: ikon maskable 192 dan 512 ada');
+  const al = JSON.parse(fs.readFileSync(new URL('.well-known/assetlinks.json', PUB), 'utf8'));
+  ok(Array.isArray(al) && al[0].target.namespace === 'android_app' && Array.isArray(al[0].target.sha256_cert_fingerprints), 'PWA: assetlinks.json valid');
+  const hd = fs.readFileSync(new URL('_headers', PUB), 'utf8');
+  ok(/\/\.well-known\/assetlinks\.json\n  Content-Type: application\/json/.test(hd), 'PWA: assetlinks.json disajikan application/json');
+  const akunCsp = hd.split('\n/akun*\n')[1].split('\n')[1];
+  ok(/worker-src 'self'/.test(akunCsp) && hd.split('\n').filter(l => /^  Content-Security-Policy:.*worker-src 'self'/.test(l)).length === 2, 'PWA: worker-src self hanya untuk /akun* (dan Worksheet Studio yang sudah ada)');
+  const sw = fs.readFileSync(new URL('akun/sw.js', PUB), 'utf8');
+  const NEVER = new RegExp(sw.match(/const NEVER = \/(.+)\/;/)[1]), STATIC = new RegExp(sw.match(/const STATIC = \/(.+)\/;/)[1]);
+  ok(['/api/edu/me', '/media/edu/x.webp', '/s/abc', '/admin/', '/donasi/'].every(x => NEVER.test(x)), 'PWA: service worker tidak menyimpan /api, /media, /s, admin, donasi');
+  ok(STATIC.test('/assets/a-1.js') && STATIC.test('/edu-head.css') && !STATIC.test('/tools/hadir/') && !STATIC.test('/api/x.js'), 'PWA: service worker hanya menyimpan aset statis');
+  ok(/r\.method !== 'GET'/.test(sw) && /u\.origin !== location\.origin/.test(sw), 'PWA: hanya GET dari asal sendiri (respons database cloud tidak disimpan)');
+  const am = fs.readFileSync(new URL('../web/src/lib/appMode.ts', import.meta.url), 'utf8');
+  ok(/export function installApp\(\): void \{\n  if \(!isApp\(\)\) return;/.test(am), 'PWA: manifest dan service worker hanya dipasang di mode app');
+}
+
 console.log(fail ? `\n${fail} GAGAL` : '\nAPP: SEMUA LULUS');
 process.exit(fail ? 1 : 0);
