@@ -495,7 +495,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const prev = await sudah('materi', s(d.ref, 80) || 'materi', norm(name) + '|' + norm(cls));
     if (prev) return qok({ duplicate: true, already: true, result: prev });
     const why = await ownerOk(env, uid, app, 1.1); if (why) return qfail('inactive', why);
-    const list = (v: unknown, n: number) => (Array.isArray(v) ? v : []).slice(0, n).map(x => s(x, 400));
+    const list = (v: unknown, n: number) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : []).map(x => s(x, 400)).filter(x => x.trim()).slice(0, n);
     const pg = Math.max(0, Number(d.soal) || 0), bn = Math.min(pg, Math.max(0, Number(d.benar) || 0)), ur = list(d.uraian, 50), rf = list(d.refleksi, 20), now = Date.now();
     const rows = [...ur.map(x => ({ n: '', q: 'Uraian', a: x, g: 'Perlu dicek guru' })), ...rf.map(x => ({ n: '', q: 'Refleksi', a: x, g: '' }))];
     const result = { score: d.nilai == null || d.nilai === '' ? null : Math.max(0, Math.min(100, Number(d.nilai) || 0)), correct: bn, wrong: pg - bn, pending: ur.length, answered: s(bn + '/' + pg, 20), duration_seconds: 0, rows };

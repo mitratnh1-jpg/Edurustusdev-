@@ -315,8 +315,10 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   return (
     <div className="flex-1 flex flex-col">
       <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full space-y-4">
-        <StepHero langkah="Langkah 3 dari 4 · Materi (opsional)" judul="HTML materi siap salin untuk setiap unit">
-          Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Pilih Instan untuk langsung menyalin ke Blogger, atau Manual untuk merancang sendiri lewat prompt AI. Murid wajib mengisi nama dan kelas, lalu materi tampil layar penuh.
+        <StepHero langkah="Langkah 3 dari 4 · Materi (opsional)" judul={pro ? 'Slide materi siap dibagikan untuk setiap unit' : 'HTML materi siap salin untuk setiap unit'}>
+          {pro
+            ? 'Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Buka editor slide untuk mengatur isi, lalu bagikan tautan murid. Murid wajib mengisi nama dan kelas, lalu materi tampil layar penuh.'
+            : 'Setelah Excel diunggah, deck slide materi tiap unit sudah tersedia. Pilih Instan untuk langsung menyalin ke Blogger, atau Manual untuk merancang sendiri lewat prompt AI. Murid wajib mengisi nama dan kelas, lalu materi tampil layar penuh.'}
         </StepHero>
 
         {/* Pemilih unit */}
@@ -342,18 +344,18 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           </div>
           <div className="p-4 space-y-3">
             {/* Dua pilihan utama: editor ekspor dan prompt AI manual */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+            <div className={`grid grid-cols-1 gap-2${pro ? '' : ' lg:grid-cols-2'}`}>
               <button
                 type="button"
                 className="rt-btn rt-btn-primary justify-start text-left !items-start min-w-0 whitespace-normal"
                 onClick={() => setSlideOpen(true)}
               >
                 <span className="min-w-0 break-words leading-snug">
-                  <span className="block font-bold">{pro ? 'Atur slide & bagikan' : 'Atur slide & ekspor HTML'}</span>
+                  <span className="block font-bold">{pro ? 'Buka editor slide' : 'Atur slide & ekspor HTML'}</span>
                   <span className="block text-[11px] font-normal opacity-90">{pro ? 'Atur isi, pratinjau, lalu buat tautan murid dengan QR.' : 'Atur isi, pratinjau, salin otomatis ke Blogger, atau unduh HTML.'}</span>
                 </span>
               </button>
-              <button
+              {!pro && <button
                 type="button"
                 className="rt-btn rt-btn-dark justify-start text-left !items-start min-w-0 whitespace-normal"
                 onClick={() => setAiOpen(true)}
@@ -362,15 +364,15 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                   <span className="block font-bold">Manual: AI prompt</span>
                   <span className="block text-[11px] font-normal opacity-90">Rancang dan revisi HTML materi secara manual dengan prompt AI.</span>
                 </span>
-              </button>
+              </button>}
             </div>
             <div className="rounded-lg border border-[#b9d8ec] bg-[#f3f9fd] px-3 py-2 text-[11px] text-neutral-700 leading-relaxed">
               {pro ? (
                 <>
-                  <strong className="text-neutral-900">Dua jalur membagikan ke murid:</strong>
+                  <strong className="text-neutral-900">Cara membagikan ke murid:</strong>
                   <ol className="list-decimal pl-4 mt-1 space-y-0.5">
-                    <li><b>Instan:</b> buka Atur slide, pilih Bagikan, lalu tekan Buat tautan murid.</li>
-                    <li><b>Manual:</b> buka Manual: AI prompt, salin prompt, tempel hasil AI di kotak Render, lalu tekan Buat tautan murid.</li>
+                    <li>Buka editor slide, atur isi, dan periksa pratinjau.</li>
+                    <li>Pilih Bagikan, lalu tekan Buat tautan murid. Nilai murid masuk ke Ruang pengumpulan dengan sendirinya.</li>
                   </ol>
                 </>
               ) : (
@@ -391,10 +393,10 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               <p className="text-[11px] text-neutral-700 border border-[#e5e0da] rounded-lg px-2.5 py-2 bg-[#fcfbfa]">
                 <b>Kualitas rancangan: {mutuRancangan.skor}/100.</b>{' '}
                 {mutuRancangan.rekomendasi.length > 0
-                  ? `${mutuRancangan.rekomendasi.length} saran perbaikan tersedia. Buka Manual, langkah Peta Konsep, untuk melihat rinciannya.`
+                  ? (pro ? `${mutuRancangan.rekomendasi.length} saran perbaikan tersedia.` : `${mutuRancangan.rekomendasi.length} saran perbaikan tersedia. Buka Manual, langkah Peta Konsep, untuk melihat rinciannya.`)
                   : 'Semua indikator terpenuhi.'}
               </p>
-            ) : (
+            ) : pro ? null : (
               <p className="text-[11px] text-neutral-600">
                 Untuk materi yang lebih spesifik dan terukur, susun peta konsep di jalur Manual (langkah Peta Konsep). Slide lalu dapat dikaitkan ke tiap konsep lewat Atur slide.
               </p>
@@ -406,7 +408,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
       </main>
 
       <StepNav
-        hint="Opsional: salin HTML materi lalu terbitkan. Anda bisa lanjut kapan saja."
+        hint={pro ? 'Opsional: bagikan slide materi ke murid. Anda bisa lanjut kapan saja.' : 'Opsional: salin HTML materi lalu terbitkan. Anda bisa lanjut kapan saja.'}
         backLabel="Kembali ke RPP"
         onBack={() => ws.goToStep('rpp')}
         nextLabel="Lanjut ke Preview & Cetak"

@@ -173,6 +173,11 @@ r = await qpost({ ...ws, attempt: 'ws-1|Sari|2027', result: { ...ws.result, scor
   r = await qpost(mt); j = await r.json(); ok(j.ok, 'kiriman materi diterima pengumpul cloud');
   r = await qpost(mt); j = await r.json(); ok(j.ok && j.duplicate, 'kiriman materi ganda diabaikan');
   r = await qpost({ ...mt, nama: '' }); j = await r.json(); ok(!j.ok, 'kiriman materi tanpa nama ditolak');
+  { const mt2 = { ...mt, nama: 'Wulan', uraian: '1. Rantai makanan dimulai dari produsen\n2. (belum dijawab)', refleksi: '1. Apa yang kamu pelajari? - Ekosistem' };
+    r = await qpost(mt2); j = await r.json(); ok(j.ok, 'materi: uraian dan refleksi berupa teks diterima');
+    const row = db.prepare("SELECT result FROM edu_attempts WHERE kind = 'materi' AND name = 'Wulan'").get(); const x = JSON.parse(row.result);
+    ok(x.pending === 2 && x.rows.length === 3 && x.rows[0].a.includes('produsen'), 'materi: jawaban uraian dan refleksi tersimpan untuk guru');
+    db.prepare("DELETE FROM edu_attempts WHERE kind = 'materi' AND name = 'Wulan'").run(); db.prepare('UPDATE edu_usage SET submissions = submissions - 1 WHERE uid = ?').run(U1); }
   r = await qpost({ ...mt, nilai: 100, uraian: ['1. Ubah jawaban'] }); j = await r.json(); ok(j.ok && j.already && j.result.score === 75, 'materi: kiriman ulang nama yang sama tidak mengubah nilai');
   r = await call(`/api/edu/collectors/${cid}/results?ref=unit-1`, { headers: auth(T1) }); j = await r.json();
   ok(j.results.length === 1 && j.results[0].kind === 'materi' && j.results[0].result.score === 75 && j.results[0].result.pending === 1 && j.results[0].result.rows.length === 2, 'rekap materi terbaca dengan uraian dan refleksi');
