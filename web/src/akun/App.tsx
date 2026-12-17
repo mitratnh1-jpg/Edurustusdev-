@@ -80,9 +80,9 @@ export default function App() {
   }, []);
   useEffect(() => { if (session) reload(); else { setMe(null); setCloud(null); } }, [session?.user.id, reload]);
 
-  const go = useCallback((r: string) => {
+  const go = useCallback((r: string, rep = false) => {
     setRoute(r);
-    if (r.startsWith('app/')) history.pushState(null, '', '#' + r); else history.replaceState(null, '', '#' + r);
+    if (rep || readHash() === r) history.replaceState(history.state, '', '#' + r); else history.pushState({ edu: 1 }, '', '#' + r);
   }, []);
 
   useEffect(() => {
@@ -91,13 +91,13 @@ export default function App() {
     if (flow.next || flow.pick) {
       const a = appByPath(flow.next), next = flow.next;
       setFlow({ next: '', pick: '' }); saveFlow({ next: '', pick: '' });
-      if (a && canOpen(e, a)) { go('app/' + a.slug); return; }
+      if (a && canOpen(e, a)) { go('app/' + a.slug, true); return; }
       if (a && (a.slug === 'hadir' || a.slug === 'sadira')) { setLeaving(true); window.location.replace(next); return; }
       if (a) setBack(next);
-      go(getCart().length ? 'keranjang' : 'paket'); return;
+      go(getCart().length ? 'keranjang' : 'paket', true); return;
     }
     const app = route.startsWith('app/') ? APPS.find(x => 'app/' + x.slug === route) : undefined;
-    if (!route || (route.startsWith('app/') && !(app && canOpen(e, app))) || (!isPro(e) && !e.trial_pending && route === 'ruang')) go(getCart().length ? 'keranjang' : isPro(e) || e.trial_pending ? 'ruang' : 'paket');
+    if (!route || (route.startsWith('app/') && !(app && canOpen(e, app))) || (!isPro(e) && !e.trial_pending && route === 'ruang')) go(getCart().length ? 'keranjang' : isPro(e) || e.trial_pending ? 'ruang' : 'paket', true);
   }, [me, flow, leaving, route]);
 
   if (!configured) return <main className="max-w-xl mx-auto p-6"><h1 className="text-2xl font-semibold">Akun Rutusdev Edu</h1><p className="mt-3 text-neutral-700">Layanan akun belum dihubungkan. Coba lagi nanti.</p></main>;

@@ -66,7 +66,12 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
   const schools = me?.schools || [];
   useEffect(() => { if (school && !school.i.school_id && !school.i.school_name && schools[0]) upd(school.i.plan, { school_id: schools[0].school_id }); }, [school?.i.plan, schools.length]);
 
-  const go = (s: 'cart' | 'checkout') => { setStep(s); setMsg(''); history.replaceState(null, '', s === 'checkout' ? '#checkout' : '#keranjang'); };
+  const go = (s: 'cart' | 'checkout') => { setStep(s); setMsg(''); const h = s === 'checkout' ? '#checkout' : '#keranjang'; if (s === 'checkout') history.pushState({ edu: 1 }, '', h); else history.replaceState(history.state, '', h); };
+  useEffect(() => {
+    const f = () => setStep(window.location.hash === '#checkout' ? 'checkout' : 'cart');
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
 
   async function pay() {
     if (!me) return onLogin?.();

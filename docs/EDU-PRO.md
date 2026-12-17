@@ -321,3 +321,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Unduhan rekap: `table()` di `recap()` menyusun baris yang sama untuk CSV, Excel (`xlsxOf`, zip tanpa kompresi buatan sendiri, tanpa pustaka luar), dan PDF (iframe tersembunyi + `print()`).
 - Worksheet mengirim `guard: {violations, hidden, fullscreen_exit}` bersama `rutus-worksheet-submit`; Worker menyimpannya sebagai `result.warnings`. Rekap membaca `warnings` (worksheet dan kuis) atau `violations`.
 - `ws.guard === false` mematikan mode fokus untuk satu lembar. Kiriman cloud worksheet berjalan otomatis di `report()`; status terkirim disimpan di `rep.sent` agar tidak terkirim ulang saat halaman dimuat lagi.
+- Kunci setelah kirim: `sudah(kind, ref, name_key)` di Worker membaca `edu_attempts` (collector, kind, quiz_id, name_key). `rutus-worksheet-check` mengembalikan `{already, result}`; kiriman worksheet/materi kedua mengembalikan `{duplicate:true, already:true, result}` tanpa menulis. Engine worksheet (`cloudEp()`, `done()`, `cloudReport()`) dan engine quiz (`cloudResult()`) menampilkan kartu nilai berekspresi tanpa unduhan. Materi mematikan semua isian setelah sukses.
+
+## Riwayat navigasi akun
+
+- `go(r, rep)` di `web/src/akun/App.tsx` memakai `pushState({edu:1})` untuk perpindahan oleh guru dan `replaceState` untuk pengalihan otomatis. `Frame` di `Ruang.tsx` mencatat langkah `{step:'studio'|'guide'}` pada hash yang sama dan membacanya lewat `popstate`. `CartView` mendorong `#checkout` dan mendengar `hashchange`.

@@ -158,10 +158,14 @@ ok(j.results.length === 2 && j.results.some(x => x.kind === 'quiz' && x.result.a
 r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T2) }); ok(r.status !== 200, 'hasil tidak terbaca guru lain');
 r = await call(`/api/edu/collectors/${cid}/results?ref=ws-1`, { headers: auth(T1) }); j = await r.json(); ok(j.results.length === 1 && j.results[0].kind === 'worksheet', 'rekap studio memfilter per lembar');
 ok(j.results[0].result.warnings === 2, 'jumlah keluar halaman mode fokus tersimpan');
+r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, student: { name: 'sari', class: '7a' } }); j = await r.json(); ok(j.ok && j.already && j.result.score === 80, 'cek awal: murid yang sudah mengirim dikenali');
+r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, student: { name: 'Budi', class: '7A' } }); j = await r.json(); ok(j.ok && j.already === false, 'cek awal: murid baru boleh mulai');
+r = await qpost({ ...ws, attempt: 'ws-1|Sari|2027', result: { ...ws.result, score: 100 } }); j = await r.json(); ok(j.ok && j.already && j.result.score === 80, 'kiriman ulang nama yang sama ditolak, nilai lama dipakai');
 { const mt = { format: 'rutus-materi-submit', ref: 'unit-1', app: 'lesson-planner', materi: 'Ekosistem', nama: 'Rina', kelas: '7B', nilai: 75, benar: 3, soal: 4, uraian: ['1. Air penting'], refleksi: ['1. Suka - senang'] };
   r = await qpost(mt); j = await r.json(); ok(j.ok, 'kiriman materi diterima pengumpul cloud');
   r = await qpost(mt); j = await r.json(); ok(j.ok && j.duplicate, 'kiriman materi ganda diabaikan');
   r = await qpost({ ...mt, nama: '' }); j = await r.json(); ok(!j.ok, 'kiriman materi tanpa nama ditolak');
+  r = await qpost({ ...mt, nilai: 100, uraian: ['1. Ubah jawaban'] }); j = await r.json(); ok(j.ok && j.already && j.result.score === 75, 'materi: kiriman ulang nama yang sama tidak mengubah nilai');
   r = await call(`/api/edu/collectors/${cid}/results?ref=unit-1`, { headers: auth(T1) }); j = await r.json();
   ok(j.results.length === 1 && j.results[0].kind === 'materi' && j.results[0].result.score === 75 && j.results[0].result.pending === 1 && j.results[0].result.rows.length === 2, 'rekap materi terbaca dengan uraian dan refleksi');
   db.prepare('UPDATE edu_usage SET submissions = submissions - 1').run(); }
