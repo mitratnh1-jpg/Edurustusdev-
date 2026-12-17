@@ -96,3 +96,7 @@ Yang diperiksa uji ini:
 
 - Halaman ini aset statis. Worker dan D1 tidak mendapat beban tambahan, selain satu baris katalog.
 - Semua baca/tulis data berjalan dari browser ke database cloud dengan RLS. Tidak ada realtime, cron, atau polling.
+
+## Hak akses tabel
+
+Tabel Hadir di skema `public` diberi hak eksplisit lewat `20261228000000_hadir_hak_tabel.sql`: `authenticated` mendapat `select, insert, update, delete` (dibatasi RLS per guru), `anon` tidak mendapat apa pun, dan `public_shares` hanya kolom tertentu. Jangan mengandalkan hak bawaan database cloud untuk tabel baru; tambahkan `grant` di migrasinya.
