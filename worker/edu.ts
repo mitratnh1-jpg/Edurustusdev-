@@ -551,7 +551,7 @@ function adminCheck(action: string, d: Row): { args: Row } | { err: string } {
   return { err: 'Aksi tidak dikenal.' };
 }
 
-const USER_STATES = ['all', 'pending', 'trial', 'rejected', 'paid', 'ended', 'free', 'suspended', 'sadira'];
+const USER_STATES = ['all', 'pending', 'trial', 'rejected', 'paid', 'guru', 'sekolah', 'lisensi', 'akses_admin', 'ended', 'free', 'suspended', 'sadira'];
 
 export async function handleEduAdmin(env: Env, actor: string, method: string, sub: string | undefined, payload: Row | null, ctx?: ExecutionContext): Promise<Response> {
   if (method === 'GET' && (sub === 'summary' || sub === undefined)) {

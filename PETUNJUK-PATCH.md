@@ -187,6 +187,27 @@
 - Poster alur pengambilan rapor (`web/public/tools/sadira/img/`, WebP 75 KB untuk tampilan dan 277 KB untuk unduhan) tampil di panel guru (dengan tombol **Unduh poster**) dan di halaman wali murid. Dimuat lazy.
 - Tidak ada migrasi database.
 
+## Tambahan: SQL audit PRO Gratis dan Hadir
+
+- `supabase/audit/audit_pro_gratis_hadir.sql` hanya membaca data, tidak mengubah apa pun. Jalankan di SQL Editor bila batas PRO Gratis terasa tidak berjalan.
+- Hasilnya berupa daftar cek dengan kolom `catatan` (OK, PERIKSA, MASALAH): pengaturan `edu.meta`, fungsi, pemicu batas, hak tabel `authenticated`/`anon`, RLS, jumlah pengguna per status, akun PRO Gratis yang melebihi batas, dan rincian per pengguna.
+- Bukan migrasi: jangan dimasukkan ke urutan langkah manual.
+
+## Tambahan: admin membedakan PRO Gratis, PRO Guru, PRO Sekolah
+
+- Daftar **Pelanggan dan pengguna** punya kolom **Jenis**: PRO Gratis · free tier, PRO Guru, PRO Sekolah, atau Lisensi aplikasi, ditambah sumbernya: **Berbayar** (lunas lewat tagihan) atau **Akses admin** (diberikan admin tanpa bayar). Jenis juga tampil di Detail.
+- Filter Status punya pilihan PRO Guru, PRO Sekolah, Lisensi per aplikasi, dan Paket dari admin (tanpa bayar), masing-masing dengan jumlah akun.
+- Formulir **Beri paket berbayar tanpa pembayaran (akses admin)** kini memperingatkan bahwa formulir ini memasang paket berbayar, bukan PRO Gratis, dan akun yang pernah memakai paket berbayar tidak bisa kembali ke PRO Gratis.
+- Migrasi: `supabase/migrations/20261229000000_edu_jenis_pelanggan.sql` (fungsi `edu.user_tier`, kolom `tier`/`source` di `edu.user_row`, filter baru di `server_edu_users`). Uji: `supabase/tests/edu_jenis_pelanggan.sql` (14 uji).
+
+## Tambahan: tutorial bergambar sebelum masuk studio PRO
+
+- Di ruang kerja, setelah guru memilih aplikasi (Lesson Planner, Quiz Studio, Worksheet Studio, Assessment Studio, Learning Media Studio, Hadir, SADIRA PRO), halaman **Tutorial singkat** tampil lebih dulu: poster alur lima langkah, tombol **Mulai**, pilihan **Langsung buka studio lain kali**, dan tombol unduh gambar.
+- Studio baru dimuat setelah **Mulai** ditekan. Tombol **?** (Tutorial) di header studio membuka poster lagi tanpa memuat ulang studio, jadi pekerjaan yang belum disimpan tidak hilang.
+- Pilihan lewati disimpan per aplikasi di browser (`localStorage` kunci `edu.alur`), tanpa panggilan server.
+- Gambar: `web/public/ill/alur/<slug>.webp` (1200×1800, sekitar 100 KB) dan `<slug>-600.webp` (sekitar 45 KB) lewat `srcset`.
+- Tidak ada migrasi database.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:
@@ -201,6 +222,7 @@
    9. `supabase/migrations/20261226000000_edu_harga_persetujuan.sql` (batas PRO Gratis jalan tengah, persetujuan admin, PRO Guru dan PRO Sekolah 20, batas 200 murid paket berbayar). Aman dijalankan ulang.
    10. `supabase/migrations/20261227000000_edu_akses_pengguna.sql` (daftar semua pengguna untuk admin, sesi SADIRA PRO pertama gratis). Aman dijalankan ulang.
    11. `supabase/migrations/20261228000000_hadir_hak_tabel.sql` (hak akses tabel Hadir untuk guru yang masuk; perbaikan gagal tambah kelas). Aman dijalankan ulang.
+   12. `supabase/migrations/20261229000000_edu_jenis_pelanggan.sql` (jenis pelanggan di panel admin: PRO Gratis, PRO Guru, PRO Sekolah, lisensi, akses admin). Aman dijalankan ulang.
 2. **D1:** jalankan perintah berikut (menerapkan 0024 sampai 0029). SQL-nya ada di `docs/migrasi/0024_hadir.md` dan `docs/migrasi/0025_edu_pro_cloud.md`.
    ```
    npx wrangler d1 migrations apply rutusdev-edu --remote

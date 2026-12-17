@@ -104,9 +104,44 @@ export function Ruang({ me, open, toCart }: { me: Me; open: (slug: string) => vo
 
 type CloudWin = Window & { EDU_CLOUD?: { open: () => void } };
 
+const SEEN = 'edu.alur';
+const seen = (slug: string) => { try { const v = JSON.parse(localStorage.getItem(SEEN) || '[]'); return Array.isArray(v) && v.includes(slug); } catch { return false; } };
+const markSeen = (slug: string, on: boolean) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEEN) || '[]'), l = Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string' && x !== slug).slice(0, 20) : [];
+    localStorage.setItem(SEEN, JSON.stringify(on ? [...l, slug] : l));
+  } catch { return; }
+};
+
+function Guide({ app, start }: { app: AppDef; start: () => void }) {
+  const [skip, setSkip] = useState(seen(app.slug));
+  const src = `/ill/alur/${app.slug}`;
+  return (
+    <main className="flex-1 overflow-y-auto px-4 py-5" aria-labelledby="alur-judul">
+      <div className="mx-auto w-full max-w-5xl grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-start">
+        <figure className="m-0">
+        <a href={`${src}.webp`} target="_blank" rel="noopener" className="block" aria-label={`Perbesar gambar tutorial ${app.name}`}><img className="w-full max-w-[600px] mx-auto rounded-2xl border border-[#e5e0da] bg-[#2F49D8]" src={`${src}-600.webp`} srcSet={`${src}-600.webp 600w, ${src}.webp 1200w`} sizes="(min-width: 768px) 600px, 100vw" width={600} height={900} decoding="async" alt={`Alur kerja ${app.name} di ruang kerja PRO, lima langkah dari awal sampai hasil.`} /></a>
+        <figcaption className="mt-2 text-center text-xs text-neutral-600">Ketuk gambar untuk memperbesar.</figcaption>
+        </figure>
+        <section className="rt-card p-5 md:sticky md:top-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-sky-800">Tutorial singkat</p>
+          <h2 id="alur-judul" className="mt-1 text-lg font-semibold">Alur kerja {app.name}</h2>
+          <p className="mt-2 text-sm text-neutral-700">Ikuti lima langkah di gambar. Data yang Anda buat tersimpan di akun ini.</p>
+          <button type="button" className="rt-btn rt-btn-primary w-full mt-4" onClick={() => { markSeen(app.slug, skip); start(); }}>Mulai {app.name}</button>
+          <label className="mt-3 flex items-start gap-2 text-sm text-neutral-700"><input type="checkbox" className="mt-1" checked={skip} onChange={x => setSkip(x.target.checked)} />Langsung buka studio lain kali</label>
+          <a className="rt-btn w-full mt-3" href={`${src}.webp`} download={`alur-${app.slug}.webp`}>Unduh gambar tutorial</a>
+          <p className="mt-3 text-xs text-neutral-600">Tutorial bisa dibuka lagi kapan saja lewat tombol Tutorial di bagian atas studio.</p>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export function Frame({ app, back, trial }: { app: AppDef; back: () => void; trial?: boolean }) {
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState(false);
+  const [guide, setGuide] = useState(() => !seen(app.slug));
+  const [started, setStarted] = useState(!guide);
   const ref = useRef<HTMLIFrameElement>(null);
   const win = () => ref.current?.contentWindow as CloudWin | null | undefined;
   const check = () => {
@@ -126,13 +161,17 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
           <span className="eh-sp" aria-hidden="true" />
           <div className="eh-acts">
             <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>
-            {cloud && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
+            {!guide && <button type="button" className="eh-btn" onClick={() => setGuide(true)} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
+            {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
             <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke ruang kerja">←<span className="eh-txt"> Ruang kerja</span></button>
           </div>
         </div>
       </header>
-      {!ready && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
-      <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className="ruang-frame w-full border-0" allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); check(); }} />
+      {guide && <Guide app={app} start={() => { setStarted(true); setGuide(false); }} />}
+      {started && <>
+        {!ready && !guide && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
+        <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); check(); }} />
+      </>}
     </div>
   );
 }
