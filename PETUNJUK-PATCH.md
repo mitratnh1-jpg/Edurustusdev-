@@ -215,6 +215,22 @@
 - Tab aktif otomatis digeser agar terlihat. Keyboard: panah kiri/kanan pindah tab, Home/End ke tab pertama/terakhir.
 - Tanpa beban server tambahan; murni tampilan di peramban. Lolos 320px tanpa geser horizontal halaman.
 
+## Tambahan: login Google tanpa menampilkan alamat database cloud
+
+- Tombol Google di `/akun/` kini bisa memakai Google Identity Services (`web/src/akun/Google.tsx`). Google mengembalikan ID token langsung ke halaman, lalu halaman menukarnya ke database cloud (`signInWithIdToken`). Layar persetujuan Google menampilkan domain situs, bukan alamat database cloud.
+- Aktif hanya bila `googleClientId` di `web/public/tools/sadira/pro/config.js` diisi. Selama kosong, atau bila skrip Google gagal dimuat, tombol otomatis kembali ke alur pengalihan lama.
+- Keamanan: nonce acak 32 byte per tombol; Google menerima hash SHA-256, database cloud menerima nilai asli lalu mencocokkannya. Nonce dibuat ulang setiap kali login gagal. Mode daftar tetap mewajibkan centang ketentuan sebelum token dikirim.
+- CSP `/akun*` di `web/public/_headers` ditambah `https://accounts.google.com/gsi/` (script, style, connect, frame). Jalur lain tidak berubah.
+- Client ID Google bukan rahasia dan boleh ada di `config.js`. Client secret tetap hanya di pengaturan database cloud, jangan pernah di repo.
+- Tanpa beban server tambahan.
+
+### Langkah penyiapan (sekali)
+1. Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client ID (Web application) yang sudah dipakai login Google.
+2. Di **Authorized JavaScript origins** tambahkan `https://edu.rutusdev.com` (dan domain lain tempat `/akun/` dibuka). Biarkan Authorized redirect URIs yang lama tetap ada untuk alur cadangan.
+3. Di dasbor database cloud → Authentication → Sign In / Providers → Google: pastikan Client ID yang sama tercantum di kolom Client IDs, dan opsi *Skip nonce checks* tetap mati.
+4. Isi `googleClientId` di `web/public/tools/sadira/pro/config.js` dengan Client ID tersebut (format `angka-xxxx.apps.googleusercontent.com`), commit, deploy.
+5. Uji: buka `/akun/`, tombol Google tampil sebagai tombol resmi Google; masuk berhasil tanpa halaman pengalihan.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:

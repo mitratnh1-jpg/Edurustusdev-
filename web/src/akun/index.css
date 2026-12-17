@@ -46,6 +46,8 @@
   .au-btn:hover { background: #f4f1ee; }
   .au-btn.au-google { gap: 10px; }
   .au-btn.au-google svg { flex: none; }
+  .au-gis { display: flex; justify-content: center; min-height: 44px; width: 100%; margin-top: 14px; }
+  .au-gis > div { width: 100%; max-width: 400px; display: flex; justify-content: center; }
   .au-btn.au-primary { border-color: #0369a1; background: #0369a1; color: #fff; }
   .au-btn.au-primary:hover { background: #075985; }
   .au-btn:disabled { opacity: .55; cursor: not-allowed; }
