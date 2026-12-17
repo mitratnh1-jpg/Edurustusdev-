@@ -826,6 +826,7 @@ function cad(){ta.value=r.teks;document.body.appendChild(ta);ta.select();try{doc
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(r.teks).then(ok,cad);else cad()};
 var sp=document.getElementById('axsp'),ep=window.AX_EXEC||CFG.s;
 if(sp&&ep){sp.style.display='';var ai=document.getElementById('axinfo');if(ai)ai.style.display='none';
+if(window.AX_EXEC){var jl=document.getElementById('axjl');if(jl)jl.style.display='none';for(z=0;z<bs.length;z++)bs[z].style.display='none'}
 if(window.AX_EXEC&&hb){sp.style.display='none';hb.textContent='Selesai dan kirim nilai';hb.onclick=function(){sp.onclick()}}
 sp.onclick=function(){var r=tampil();if(!r.nama||!r.kelas){msg('Isi nama dan kelas dahulu, lalu tekan '+(window.AX_EXEC?'Selesai dan kirim nilai':'kirim')+' lagi.');return}
 sp.disabled=true;if(hb&&window.AX_EXEC)hb.disabled=true;msg('Mengirim...');
@@ -910,7 +911,7 @@ function slideKirim(kirim: KirimOpsi): string {
     kirim.email && `<a class="bt" data-k="e" href="#" target="_blank" rel="noopener">Email Guru</a>`,
   ].filter(Boolean).join('');
   const info = adaJalurKirim(kirim)
-    ? `<p>${kirim.namaGuru ? `Laporan untuk <b>${esc(kirim.namaGuru)}</b>. ` : ''}Pilih salah satu jalur kirim. ${kirim.grup ? `Grup tujuan: <a href="${esc(kirim.grup)}" target="_blank" rel="noopener">${esc(kirim.grup)}</a>. Anggota grup dapat membaca nilaimu. ` : ''}</p>`
+    ? `<p id="axjl">${kirim.namaGuru ? `Laporan untuk <b>${esc(kirim.namaGuru)}</b>. ` : ''}Pilih salah satu jalur kirim. ${kirim.grup ? `Grup tujuan: <a href="${esc(kirim.grup)}" target="_blank" rel="noopener">${esc(kirim.grup)}</a>. Anggota grup dapat membaca nilaimu. ` : ''}</p>`
     : `<p id="axinfo">Guru belum mengisi jalur kirim. Tekan <b>Salin ringkasan</b>, lalu kirim sendiri ke guru.</p>`;
   return (
     `<section class="s"><h2>&#128236; Kirim Hasil</h2><div class="c cy">` +
