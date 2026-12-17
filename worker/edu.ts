@@ -1,4 +1,5 @@
 import { type Env, type Row, json, clip, clientIp, nowIso } from './util';
+import { okOrigin } from './app-host';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
 import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
 
@@ -176,7 +177,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   const m = req.method, seg = p.split('/').slice(3);
   if (seg[0] === 'q' && seg[1]) return collector(req, env, seg[1]);
   if (seg[0] === 'plans' && !seg[1] && m === 'GET') return plans(env, ctx);
-  if (req.headers.get('Origin') && req.headers.get('Origin') !== (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '')) return json({ error: 'origin' }, 403);
+  if (req.headers.get('Origin') && !okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
   if (!sadiraConfig(env)) return json({ error: 'unconfigured', detail: 'Layanan akun belum dihubungkan.' }, 503);
   const user = await eduUser(req, env);
   await ensurePages(env);

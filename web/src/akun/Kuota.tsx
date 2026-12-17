@@ -28,7 +28,7 @@ function Meter({ r }: { r: Row }) {
   );
 }
 
-export function Kuota({ me, cloud, toPaket }: { me: Me; cloud: Cloud | null; toPaket: () => void }) {
+export function Kuota({ me, cloud, toPaket }: { me: Me; cloud: Cloud | null; toPaket?: () => void }) {
   const e = me.entitlement, u = cloud?.usage;
   if (e.status === 'none' && !e.delete_at) return null;
   const store = (u?.doc_bytes || 0) + (u?.file_bytes || 0), mb = e.storage_mb * 1048576;
@@ -62,7 +62,7 @@ export function Kuota({ me, cloud, toPaket }: { me: Me; cloud: Cloud | null; toP
             : e.status === 'grace' ? `Masa tenggang sampai ${tgl(e.grace_until)}: data bisa dibuka dan diunduh, tetapi tidak bisa menyimpan baru.`
             : `${e.plan_name || 'Paket PRO'} aktif sampai ${tgl(e.valid_until)}.`}</p>
         </div>
-        {e.trial && <button type="button" className={`rt-btn rt-btn-sm ${locked ? 'rt-btn-primary' : ''}`} onClick={toPaket}>{locked ? 'Buka kunci: pilih paket' : 'Lihat paket berbayar'}</button>}
+        {e.trial && toPaket && <button type="button" className={`rt-btn rt-btn-sm ${locked ? 'rt-btn-primary' : ''}`} onClick={toPaket}>{locked ? 'Buka kunci: pilih paket' : 'Lihat paket berbayar'}</button>}
       </div>
       {!cloud && <p className="mt-3 text-sm text-neutral-700">Pemakaian cloud sedang dimuat atau belum bisa dibaca. Coba muat ulang halaman.</p>}
       <ul className="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">{rows.map(r => <Meter key={r.label} r={r} />)}</ul>

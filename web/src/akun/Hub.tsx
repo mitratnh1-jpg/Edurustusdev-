@@ -3,6 +3,7 @@ import { BRAND, catalog, rp, SERVICES, TAGLINE, type Catalog as Cat, type Flow }
 import { Login } from './Login';
 import { PlanInfo } from './Plans';
 import { Footer } from './Footer';
+import { APP_NOTE, isApp } from '../lib/appMode';
 
 export const FREE = [
   ['Hadir', '/tools/hadir/', 'Presensi dan nilai, masuk dengan akun (PRO Gratis 1 kelas, 30 murid)'],
@@ -39,7 +40,7 @@ export function ProGratis() {
           ['Kuota 30 murid', 'Satu kuota murid untuk seluruh akun, sekali pakai. Murid yang dihapus tidak mengembalikan kuota.'],
           ['Dasbor kuota', 'Pemakaian, sisa kuota, dan bagian yang terkunci terlihat jelas.'],
           ['Data tetap aman', 'Setelah kuota habis, data lama tetap bisa dibuka, diubah, dan diekspor.'],
-          ['Upgrade kapan saja', 'Harga, pilihan durasi, dan checkout ada di dasbor setelah masuk.'],
+          isApp() ? ['Langganan', APP_NOTE] : ['Upgrade kapan saja', 'Harga, pilihan durasi, dan checkout ada di dasbor setelah masuk.'],
           ['Batas pemakaian', '1 kelas Hadir. Per bulan: 20 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid. 2 cadangan cloud dan 20 MB berkas.'],
         ].map(([t, d]) => <li key={t} className="rt-card-sand p-3"><b className="block">{t}</b><span className="text-neutral-700">{d}</span></li>)}
       </ul>
@@ -62,9 +63,10 @@ function Prices({ cat }: { cat: Cat }) {
 
 export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
   const [cat, setCat] = useState<Cat | null>(null);
-  useEffect(() => { catalog().then(setCat, () => setCat(null)); }, []);
+  const app = isApp();
+  useEffect(() => { if (!app) catalog().then(setCat, () => setCat(null)); }, [app]);
   const back = SERVICES[flow.next];
-  const note = flow.pick === 'sadira' ? 'Masuk untuk membeli kuota SADIRA PRO.' : flow.pick ? 'Masuk untuk melanjutkan pemesanan paket di dasbor.' : back ? `Masuk untuk melanjutkan ke ${back}.` : undefined;
+  const note = app ? (back ? `Masuk untuk melanjutkan ke ${back}.` : undefined) : flow.pick === 'sadira' ? 'Masuk untuk membeli kuota SADIRA PRO.' : flow.pick ? 'Masuk untuk melanjutkan pemesanan paket di dasbor.' : back ? `Masuk untuk melanjutkan ke ${back}.` : undefined;
 
   return (
     <>
@@ -83,8 +85,8 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
       <div className="mt-6" id="masuk">
         <Login notice={notice} note={note} />
       </div>
-      {cat && <div className="mt-6"><Prices cat={cat} /></div>}
-      <div className="mt-8"><FreeList /></div>
+      {cat && !app && <div className="mt-6"><Prices cat={cat} /></div>}
+      {!app && <div className="mt-8"><FreeList /></div>}
     </div>
     <Footer />
     </>

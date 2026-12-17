@@ -6,6 +6,7 @@ import { CartView, useCart } from './Cart';
 import { Frame, Ruang } from './Ruang';
 import { Skeleton } from './Skel';
 import { Footer } from './Footer';
+import { APP_NOTE, isApp } from '../lib/appMode';
 import { Kuota } from './Kuota';
 import { TabNav } from './TabNav';
 
@@ -94,10 +95,10 @@ export default function App() {
       if (a && canOpen(e, a)) { go('app/' + a.slug, true); return; }
       if (a && (a.slug === 'hadir' || a.slug === 'sadira')) { setLeaving(true); window.location.replace(next); return; }
       if (a) setBack(next);
-      go(getCart().length ? 'keranjang' : 'paket', true); return;
+      go(isApp() ? 'ruang' : getCart().length ? 'keranjang' : 'paket', true); return;
     }
     const app = route.startsWith('app/') ? APPS.find(x => 'app/' + x.slug === route) : undefined;
-    if (!route || (route.startsWith('app/') && !(app && canOpen(e, app))) || (!isPro(e) && !e.trial_pending && route === 'ruang')) go(getCart().length ? 'keranjang' : isPro(e) || e.trial_pending ? 'ruang' : 'paket', true);
+    if (!route || (route.startsWith('app/') && !(app && canOpen(e, app))) || (!isApp() && !isPro(e) && !e.trial_pending && route === 'ruang') || (isApp() && /^(paket|keranjang|checkout)$/.test(route))) go(isApp() ? 'ruang' : getCart().length ? 'keranjang' : isPro(e) || e.trial_pending ? 'ruang' : 'paket', true);
   }, [me, flow, leaving, route]);
 
   if (!configured) return <main className="max-w-xl mx-auto p-6"><h1 className="text-2xl font-semibold">Akun Rutusdev Edu</h1><p className="mt-3 text-neutral-700">Layanan akun belum dihubungkan. Coba lagi nanti.</p></main>;
@@ -109,10 +110,12 @@ export default function App() {
   if (frameApp) return <Frame app={frameApp} back={() => go('ruang')} trial={!!e?.trial} />;
 
   const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
-  const wait = !pro && !!e?.trial_pending;
-  const tabs = TABS.filter(t => !t.pro || pro || (wait && t.id === 'ruang') || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
-  const tab: Tab = (tabs.find(t => t.id === route)?.id) || (route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
+  const wait = !pro && !!e?.trial_pending, app = isApp();
+  const tabs = TABS.filter(t => !(app && (t.id === 'paket' || t.id === 'keranjang'))).filter(t => (app && t.id === 'ruang') || !t.pro || pro || (wait && t.id === 'ruang') || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
+  const tab: Tab = (tabs.find(t => t.id === route)?.id) || (app ? 'ruang' : route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
 
+  const heroTxt = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan lima modul mengajar aktif tanpa biaya dalam satu alur: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Modul berbayar Anda terbuka di beranda Hadir Guru. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.';
+  const appHero = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan modul mengajar aktif tanpa biaya dengan kuota terbatas. Pantau sisa kuota di bawah; data lama tetap aman bila kuota penuh.' : pro ? `Hak akses aktif sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Masa aktif berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}. ${APP_NOTE}` : e?.delete_at ? `Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor. ${APP_NOTE}` : `Akun ini belum memiliki akses Hadir Guru. ${APP_NOTE}`;
   return (
     <>
     <header className="eh-top">
@@ -124,7 +127,7 @@ export default function App() {
         <span className="eh-app"><b>{pro || wait ? 'Hadir Guru' : 'Akun'}</b><small className="normal-case" title={session.user.email || ''}>{session.user.email}</small></span>
         <span className="eh-sp" aria-hidden="true" />
         <div className="eh-acts">
-          <button type="button" className="eh-btn" onClick={() => go('keranjang')}>Keranjang{cart.length ? ` (${cart.length})` : ''}</button>
+          {!app && <button type="button" className="eh-btn" onClick={() => go('keranjang')}>Keranjang{cart.length ? ` (${cart.length})` : ''}</button>}
           <button type="button" className="eh-btn eh-danger" onClick={() => { clearHint(); db().auth.signOut(); }}>Keluar</button>
         </div>
       </div>
@@ -135,20 +138,20 @@ export default function App() {
         <span className="rt-pill rt-pill-dark">{e ? (e.suspended ? 'Ditangguhkan' : e.trial && pro ? 'PRO Gratis' : pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : e.trial_pending ? 'Menunggu persetujuan' : 'Free') : 'Memuat'}</span>
         <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{pro || wait ? BRAND : e?.plan_name || 'Akun Free'}</h1>
         {(pro || wait) && <p className="!text-sky-100 font-semibold">{TAGLINE}{e?.trial ? ' · PRO Gratis' : wait ? ' · menunggu PRO Gratis' : e?.plan_name ? ` · ${e.plan_name}` : ''}</p>}
-        <p>{e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan lima modul mengajar aktif tanpa biaya dalam satu alur: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Modul berbayar Anda terbuka di beranda Hadir Guru. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.'}</p>
+        <p>{app ? appHero : heroTxt}</p>
       </section>
 
-      {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">PRO Gratis tidak tersedia untuk akun ini. Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket &amp; tagihan.</p>}
-      {me && <Kuota me={me} cloud={cloud} toPaket={() => go('paket')} />}
+      {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">PRO Gratis tidak tersedia untuk akun ini. {app ? APP_NOTE : 'Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket & tagihan.'}</p>}
+      {me && <Kuota me={me} cloud={cloud} toPaket={app ? undefined : () => go('paket')} />}
 
-      {back && !pro && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di Hadir Guru setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
+      {back && !pro && !app && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di Hadir Guru setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
       {keep && e?.delete_at && left <= 30 && (
         <div role="alert" className={`mt-4 rounded-lg border px-3 py-2 text-sm ${left <= 7 ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
-          <p>Data cloud akun ini (cadangan, berkas, dan pengumpul hasil) dihapus otomatis pada <b>{tgl(e.delete_at)}</b>, {left} hari lagi. Unduh ekspor data atau perpanjang paket agar data tetap tersimpan.</p>
+          <p>Data cloud akun ini (cadangan, berkas, dan pengumpul hasil) dihapus otomatis pada <b>{tgl(e.delete_at)}</b>, {left} hari lagi. Unduh ekspor data{app ? `. ${APP_NOTE}` : ' atau perpanjang paket agar data tetap tersimpan.'}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => exportData().catch(x => setErr(x instanceof Error ? x.message : String(x)))}>Unduh ekspor data</button>
             <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('cadangan')}>Lihat cadangan</button>
-            <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('paket')}>Perpanjang paket</button>
+            {!app && <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('paket')}>Perpanjang paket</button>}
           </div>
         </div>
       )}
@@ -160,15 +163,15 @@ export default function App() {
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
             {tab === 'ruang' && <Ruang me={me} open={s => go('app/' + s)} toCart={() => go('keranjang')} toPengumpul={() => go('pengumpul')} />}
-            {tab === 'paket' && <Paket me={me} cloud={cloud} reload={reload} pick={pick} onPaid={() => { setPick(''); go('ruang'); }} />}
-            {tab === 'keranjang' && <CartView plans={me.plans} me={me} onDone={async () => { await reload(); go('paket'); setTimeout(() => document.getElementById('tagihan')?.scrollIntoView({ behavior: 'smooth' }), 200); }} />}
-            {tab === 'sekolah' && <Sekolah me={me} reload={reload} goPaket={() => go('paket')} />}
+            {tab === 'paket' && !app && <Paket me={me} cloud={cloud} reload={reload} pick={pick} onPaid={() => { setPick(''); go('ruang'); }} />}
+            {tab === 'keranjang' && !app && <CartView plans={me.plans} me={me} onDone={async () => { await reload(); go('paket'); setTimeout(() => document.getElementById('tagihan')?.scrollIntoView({ behavior: 'smooth' }), 200); }} />}
+            {tab === 'sekolah' && <Sekolah me={me} reload={reload} goPaket={app ? undefined : () => go('paket')} />}
             {tab === 'pengumpul' && <Pengumpul ent={me.entitlement} />}
             {tab === 'cadangan' && <Cadangan ent={me.entitlement} />}
             {tab === 'berkas' && <Berkas ent={me.entitlement} cloud={cloud} reload={reload} />}
           </Suspense>
         )}
-        {me && !pro && tab !== 'keranjang' && <div className="mt-6"><FreeList /></div>}
+        {me && !pro && !app && tab !== 'keranjang' && <div className="mt-6"><FreeList /></div>}
       </main>
     </div>
     <Footer />

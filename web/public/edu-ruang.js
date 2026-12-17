@@ -11,6 +11,9 @@
     st.rel = 'stylesheet'; st.href = '/edu-head.css';
     document.head.appendChild(st);
   }
+  var APPH = false;
+  try { APPH = location.hostname === 'app.edu.rutusdev.com' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && sessionStorage.getItem('edu.app') === '1'); } catch (e) { APPH = false; }
+  if (APPH) document.documentElement.classList.add('edu-app');
   var FREE = APP !== 'hadir' && location.pathname.indexOf('/tools/sadira/pro/') !== 0;
   var PL = { 'lesson-planner': 'lesson', 'quiz-studio': 'quiz', 'worksheet-studio': 'worksheet', 'assessment-studio': 'assess', 'learning-media-studio': 'media' };
   var made = null, old = null;
@@ -50,7 +53,7 @@
     made = build();
     if (f) f.parentNode.insertBefore(made, f.nextSibling); else document.body.appendChild(made);
   }
-  if (FREE && !top && window.top === window) {
+  if (FREE && !APPH && !top && window.top === window) {
     var run = function () {
       var q = false;
       document.documentElement.classList.add('edu-free-ft');
@@ -81,7 +84,7 @@
     }, true);
     return;
   }
-  if (window.top === window && !document.querySelector('script[src="/bot-fab.js"]') && !location.hash && (!location.search || location.search === '?mandiri')) {
+  if (!APPH && window.top === window && !document.querySelector('script[src="/bot-fab.js"]') && !location.hash && (!location.search || location.search === '?mandiri')) {
     var bf = document.createElement('script');
     bf.src = '/bot-fab.js'; bf.defer = true;
     document.head.appendChild(bf);
