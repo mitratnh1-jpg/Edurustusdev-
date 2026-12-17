@@ -355,3 +355,7 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
   - Workers AI hanya saat cache jawaban meleset, maksimal 400 jawaban/hari, dalam kuota gratis 10.000 neuron/hari;
   - D1: satu upsert `edu_kv` per jawaban AI;
   - database cloud tidak dipanggil per pertanyaan; harga diambil dari cache katalog yang sama dengan `/akun/`.
+
+## Tambahan: evaluasi harga diperbarui
+
+- `docs/EVALUASI-HARGA.md` ditulis ulang untuk paket aktif (lisensi Rp20.000, Hadir Rp25.000, PRO Guru Rp29.000 atau Rp249.000/tahun, PRO Sekolah 20 Rp249.000, SADIRA PRO Rp20.000/sesi, PRO Gratis), biaya variabel termasuk tautan murid, titik impas, dan risiko kapasitas D1 10 GB. Tidak ada perubahan kode.
