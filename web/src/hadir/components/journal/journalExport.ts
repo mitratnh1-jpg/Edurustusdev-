@@ -1,4 +1,5 @@
 import { JournalEntry } from '../../types';
+import { tglAngka } from '../../../lib/tanggal';
 
 /** Unduh CSV agenda mengajar (sesuai filter yang tampil). */
 export function exportJournalsCsv(journals: JournalEntry[], teacherHandle: string): void {
@@ -6,7 +7,7 @@ export function exportJournalsCsv(journals: JournalEntry[], teacherHandle: strin
   const rows = journals.map((j, idx) =>
     [
       idx + 1,
-      `"${j.tanggal}"`,
+      `"${tglAngka(j.tanggal)}"`,
       `"${j.className}"`,
       `"${j.mapel}"`,
       `"${j.pertemuanKe}"`,

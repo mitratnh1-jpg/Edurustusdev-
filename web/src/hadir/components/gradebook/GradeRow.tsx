@@ -134,7 +134,7 @@ export const GradeRow = React.memo(function GradeRow({
         <td className="py-2 px-4 border-l border-[#e5e0da]">
           <textarea
             rows={2}
-            placeholder="Deskripsi pencapaian kompetensi siswa..."
+            placeholder="Deskripsi pencapaian kompetensi murid..."
             value={g?.deskripsi || ''}
             onChange={(e) => onUpdateGrade(student.id, { deskripsi: e.target.value })}
             className="w-full text-[11px] p-2 rounded-xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none resize-none text-slate-900 font-medium leading-tight"

@@ -180,7 +180,7 @@ export const RiskScoringView: React.FC<RiskScoringViewProps> = ({
               RISIKO TINGGI
             </span>
             <p className="text-2xl font-bold text-rose-950 font-mono mt-0.5">
-              {riskStats.tinggi} Siswa
+              {riskStats.tinggi} Murid
             </p>
             <span className="text-[10px] font-bold text-rose-800">butuh intervensi segera</span>
           </div>
@@ -190,7 +190,7 @@ export const RiskScoringView: React.FC<RiskScoringViewProps> = ({
               RISIKO SEDANG
             </span>
             <p className="text-2xl font-bold text-amber-950 font-mono mt-0.5">
-              {riskStats.sedang} Siswa
+              {riskStats.sedang} Murid
             </p>
             <span className="text-[10px] font-bold text-amber-800">pemantauan berkala</span>
           </div>
@@ -200,7 +200,7 @@ export const RiskScoringView: React.FC<RiskScoringViewProps> = ({
               AMAN & TUNTAS
             </span>
             <p className="text-2xl font-bold text-slate-900 font-mono mt-0.5">
-              {riskStats.aman} Siswa
+              {riskStats.aman} Murid
             </p>
             <span className="text-[10px] font-bold text-emerald-800">memenuhi KKM ({activeClass.kkm})</span>
           </div>
@@ -243,7 +243,7 @@ export const RiskScoringView: React.FC<RiskScoringViewProps> = ({
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Cari siswa atau NISN..."
+            placeholder="Cari murid atau NISN..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-1.5 rounded-2xl bg-[#f4f1ee] border border-[#e5e0da] text-xs font-bold text-slate-900 focus:outline-none focus:bg-white "

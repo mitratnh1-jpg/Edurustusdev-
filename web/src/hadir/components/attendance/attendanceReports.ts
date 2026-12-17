@@ -1,5 +1,6 @@
 import { AttendanceRecord, AttendanceSession, ClassRoom, Student } from '../../types';
 import { AttendanceMetrics } from './attendanceMetrics';
+import { tglPanjang } from '../../../lib/tanggal';
 
 interface WhatsAppReportInput {
   schoolName: string;
@@ -28,14 +29,14 @@ metrics,
     }
   });
 
-  const text = `*LAPORAN PRESENSI HARIAN SISWA*
+  const text = `*LAPORAN PRESENSI HARIAN MURID*
 🏫 *${schoolName}*
 📚 Kelas: ${activeClass ? `${activeClass.nama} | ${activeClass.mapel}` : '-'}
-📅 Tanggal: ${activeSession ? activeSession.tanggal : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
+📅 Tanggal: ${activeSession ? tglPanjang(activeSession.tanggal, true) : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
 📖 Materi: ${activeSession?.materi || 'Kurikulum Merdeka'}
 ━━━━━━━━━━━━━━━━━━
 📊 *Statistik Kehadiran:*
-• Total Siswa: ${classStudents.length}
+• Total Murid: ${classStudents.length}
 • Hadir (H): ${metrics.hadir} (${metrics.percentage}%)
 • Sakit (S): ${metrics.sakit}
 • Izin (I): ${metrics.izin}
@@ -44,10 +45,10 @@ metrics,
 ${metrics.belumDiisi > 0 ? `• Belum Diisi: ${metrics.belumDiisi}\n` : ''}
 ${
 absentList.length > 0
-  ? `*Siswa Yang Tidak Hadir:*\n${absentList.join('\n')}`
+  ? `*Murid Yang Tidak Hadir:*\n${absentList.join('\n')}`
   : metrics.belumDiisi > 0
-  ? `_Catatan: Masih ada ${metrics.belumDiisi} siswa belum diisi presensinya._`
-  : '✅ *Semua Siswa Hadir Lengkap (100%)*'
+  ? `_Catatan: Masih ada ${metrics.belumDiisi} murid belum diisi presensinya._`
+  : '✅ *Semua Murid Hadir Lengkap (100%)*'
 }
 
 ━━━━━━━━━━━━━━━━━━
@@ -62,7 +63,7 @@ recordsMap: Map<string, AttendanceRecord>,
 className: string | undefined,
 pertemuanKe: number | undefined
 ): void {
-  const headers = ['No', 'NISN', 'Nama Siswa', 'L/P', 'Status', 'Keterangan'];
+  const headers = ['No', 'NISN', 'Nama Murid', 'L/P', 'Status', 'Keterangan'];
   const rows = filteredStudents.map((s, idx) => {
     const rec = recordsMap.get(s.id);
     return [

@@ -110,6 +110,12 @@
     else { button.textContent = button.dataset.text || button.textContent; button.disabled = false; }
   }
 
+  function fmtDay(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+    if (!m) return v || '';
+    return Number(m[3]) + ' ' + ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][Number(m[2]) - 1] + ' ' + m[1];
+  }
+
   function fmtTime(iso) {
     if (!iso) return '';
     var d = new Date(iso);
@@ -328,7 +334,7 @@
       put(panel, 
         h('p', { class: 'eyebrow', text: s.school_name }),
         h('h2', { text: s.class_name + ' · ' + s.academic_year }),
-        h('p', {}, [badge(s.status, SESSION_LABEL), ' ', h('span', { class: 'help inline', text: s.waiting + ' tiket menunggu · ' + s.session_date })]),
+        h('p', {}, [badge(s.status, SESSION_LABEL), ' ', h('span', { class: 'help inline', text: s.waiting + ' tiket menunggu · ' + fmtDay(s.session_date) })]),
         s.registration_open ? form : note('Pendaftaran sesi ini sedang tidak dibuka. Hubungi petugas sekolah.', 'warn'),
         existing ? h('p', {}, h('a', { href: '#t=' + existing.token, text: 'Buka tiket nomor ' + existing.number + ' yang tersimpan' })) : null
       );
@@ -507,7 +513,7 @@
       if (!d.sessions.length) put(list, h('p', { class: 'help', text: 'Belum ada sesi.' }));
       d.sessions.forEach(function (s) {
         put(list, h('div', { class: 'item' }, [
-          h('div', {}, [h('strong', { text: s.class_name + ' · ' + s.session_date }), h('p', { class: 'help' }, [badge(s.status, SESSION_LABEL), ' ' + s.issued + ' terbit · ' + s.waiting + ' menunggu'])]),
+          h('div', {}, [h('strong', { text: s.class_name + ' · ' + fmtDay(s.session_date) }), h('p', { class: 'help' }, [badge(s.status, SESSION_LABEL), ' ' + s.issued + ' terbit · ' + s.waiting + ' menunggu'])]),
           btn('Kelola', 'secondary', function () { sessionDetail(s.session_id); })
         ]));
       });
@@ -572,14 +578,14 @@
       var waiting = s.tickets.filter(function (t) { return t.status === 'waiting'; }).length;
       var cur = s.tickets.filter(function (t) { return t.status === 'called' || t.status === 'serving'; })[0];
       var canvas = h('canvas', { width: '320', height: '320', 'aria-label': 'Kode QR pendaftaran sesi' });
-      var qrBox = h('div', { class: 'qr-panel', hidden: !showQr }, [h('div', { class: 'qr-frame' }, canvas), h('p', { class: 'help', text: 'Pasang QR di lokasi. QR tidak berlaku setelah sesi ditutup atau kedaluwarsa.' }), h('div', { class: 'share-actions' }, [btn('Unduh QR (PNG)', 'primary', function () { saveQr(link, s.class_name + ' · ' + s.session_date, s.school_name || 'Antrean pengambilan rapor', 'qr-sadira-' + String(s.class_name || 'sesi').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + s.session_date + '.png', panel); }), btn('Salin tautan sesi', 'secondary', function () { copy(link, panel); })])]);
+      var qrBox = h('div', { class: 'qr-panel', hidden: !showQr }, [h('div', { class: 'qr-frame' }, canvas), h('p', { class: 'help', text: 'Pasang QR di lokasi. QR tidak berlaku setelah sesi ditutup atau kedaluwarsa.' }), h('div', { class: 'share-actions' }, [btn('Unduh QR (PNG)', 'primary', function () { saveQr(link, s.class_name + ' · ' + fmtDay(s.session_date), s.school_name || 'Antrean pengambilan rapor', 'qr-sadira-' + String(s.class_name || 'sesi').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + s.session_date + '.png', panel); }), btn('Salin tautan sesi', 'secondary', function () { copy(link, panel); })])]);
       function act(fn, args, okText) {
         rpc(fn, args).then(function () { sessionDetail(id, !qrBox.hidden, okText); }).catch(function (err) { flash(panel, err.message, 'error'); });
       }
       var live = s.status === 'open' || s.status === 'paused';
       put(panel, 
         btn('← Panel guru', 'secondary', function () { teacherView(); }),
-        h('h2', { text: s.class_name + ' · ' + s.session_date }),
+        h('h2', { text: s.class_name + ' · ' + fmtDay(s.session_date) }),
         h('p', {}, [badge(s.status, SESSION_LABEL), h('span', { class: 'help inline', text: ' ' + s.school_name + ' · sampai ' + fmtTime(s.expires_at) + ' · kuota ' + s.max_tickets })]),
         h('div', { class: 'facts' }, [
           h('div', {}, [h('b', { text: String(waiting) }), h('span', { text: 'Menunggu' })]),

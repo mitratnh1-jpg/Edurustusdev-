@@ -26,6 +26,7 @@ import {
   FinanceTransaction,
 } from '../types';
 import { APP_LOGO_URL } from '../utils/printConfig';
+import { tglPendek } from '../../lib/tanggal';
 
 export type PublicPortalType = 'absen' | 'rekap' | 'nilai' | 'tabungan';
 
@@ -203,7 +204,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   Hadir
                 </h1>
                 <span className="text-[11px] font-mono font-bold bg-[#ede9fe] text-indigo-950 border border-[#e5e0da] px-2 py-0.5 rounded-full shadow-sm">
-                  Portal Terbuka Siswa & Wali Murid
+                  Portal Terbuka Murid & Wali Murid
                 </span>
               </div>
               <p className="text-xs text-slate-600 font-medium mt-0.5">
@@ -349,7 +350,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     {sessionMetrics.percent}%
                   </div>
                   <span className="text-xs font-bold text-emerald-900">
-                    {sessionMetrics.hadir} dari {classStudents.length} Siswa Hadir
+                    {sessionMetrics.hadir} dari {classStudents.length} Murid Hadir
                   </span>
                 </div>
               </div>
@@ -393,7 +394,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   >
                     {classSessions.map((s) => (
                       <option key={s.id} value={s.id}>
-                        Pertemuan Ke-{s.pertemuanKe} ({s.tanggal})
+                        Pertemuan Ke-{s.pertemuanKe} ({tglPendek(s.tanggal)})
                       </option>
                     ))}
                   </select>
@@ -406,7 +407,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-emerald-800" />
-                  <span>Daftar Kehadiran Siswa ({classStudents.length} Murid)</span>
+                  <span>Daftar Kehadiran Murid ({classStudents.length} Murid)</span>
                 </h4>
                 <span className="text-xs font-mono font-bold text-slate-500">
                   {currentClass.nama}
@@ -418,7 +419,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <thead>
                     <tr className="bg-[#f4f1ee] text-slate-900 font-bold tracking-wider uppercase border-b border-[#e5e0da]">
                       <th className="py-2.5 px-3 w-10 text-center">NO</th>
-                      <th className="py-2.5 px-3">NAMA SISWA</th>
+                      <th className="py-2.5 px-3">NAMA MURID</th>
                       <th className="py-2.5 px-2 text-center w-12">L/P</th>
                       <th className="py-2.5 px-3 text-center w-28">STATUS</th>
                       <th className="py-2.5 px-3">KETERANGAN</th>
@@ -518,7 +519,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                 <div className="text-right">
                   <span className="text-3xl sm:text-4xl font-bold font-mono text-indigo-950">
-                    {classStudents.length} Siswa
+                    {classStudents.length} Murid
                   </span>
                 </div>
               </div>
@@ -531,7 +532,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <thead>
                     <tr className="bg-[#f4f1ee] text-slate-900 font-bold tracking-wider uppercase border-b border-[#e5e0da]">
                       <th className="py-2.5 px-2 w-8 text-center">NO</th>
-                      <th className="py-2.5 px-3 min-w-[180px]">NAMA SISWA</th>
+                      <th className="py-2.5 px-3 min-w-[180px]">NAMA MURID</th>
                       <th className="py-2.5 px-1 text-center w-8">L/P</th>
                       <th className="py-2.5 px-2 text-center w-10 text-emerald-800">H</th>
                       <th className="py-2.5 px-2 text-center w-10 text-amber-800">S</th>
@@ -595,7 +596,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     BUKU NILAI KURIKULUM MERDEKA
                   </span>
                   <h3 className="text-xl sm:text-2xl font-bold text-slate-950">
-                    Capaian Pembelajaran & Rapor Siswa
+                    Capaian Pembelajaran & Rapor Murid
                   </h3>
                   <p className="text-xs text-amber-900 font-bold mt-1">
                     KKM / Kriteria Ketercapaian TP: {currentClass.kkm} • {currentClass.mapel}
@@ -611,7 +612,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <thead>
                     <tr className="bg-[#f4f1ee] text-slate-900 font-bold tracking-wider uppercase border-b border-[#e5e0da]">
                       <th className="py-2.5 px-2 w-8 text-center">NO</th>
-                      <th className="py-2.5 px-3 min-w-[180px]">NAMA SISWA</th>
+                      <th className="py-2.5 px-3 min-w-[180px]">NAMA MURID</th>
                       <th className="py-2.5 px-2 text-center w-12 font-mono">RATA TP</th>
                       <th className="py-2.5 px-2 text-center w-10 font-mono">STS</th>
                       <th className="py-2.5 px-2 text-center w-10 font-mono">SAS</th>
@@ -668,7 +669,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     BUKU TABUNGAN & KAS
                   </span>
                   <h3 className="text-xl sm:text-2xl font-bold text-slate-950">
-                    Transparansi Keuangan & Tabungan Siswa
+                    Transparansi Keuangan & Tabungan Murid
                   </h3>
                   <p className="text-xs text-sky-900 font-bold mt-1">
                     Pencatatan tertib & terverifikasi wali murid
@@ -684,7 +685,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <thead>
                     <tr className="bg-[#f4f1ee] text-slate-900 font-bold tracking-wider uppercase border-b border-[#e5e0da]">
                       <th className="py-2.5 px-2 w-8 text-center">NO</th>
-                      <th className="py-2.5 px-3 min-w-[200px]">NAMA SISWA</th>
+                      <th className="py-2.5 px-3 min-w-[200px]">NAMA MURID</th>
                       <th className="py-2.5 px-3 text-right font-mono min-w-[140px]">SALDO TABUNGAN</th>
                       <th className="py-2.5 px-3 text-center w-28">STATUS</th>
                     </tr>

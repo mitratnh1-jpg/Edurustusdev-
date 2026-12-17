@@ -3,6 +3,7 @@ import { X, Calendar, Clock, BookOpen, Layers, Flame } from 'lucide-react';
 import { ClassRoom, NewSessionInput } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
 import { formatJamPreset, getJamPresets } from '../../utils/jamPresets';
+import { hariIniIso } from '../../../lib/tanggal';
 
 interface CreateSessionModalProps {
   activeClass: ClassRoom;
@@ -19,7 +20,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
   onSubmit,
 }) => {
   const [createPertemuan, setCreatePertemuan] = useState<number>(nextSessionNumber);
-  const [createTanggal, setCreateTanggal] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [createTanggal, setCreateTanggal] = useState<string>(hariIniIso());
   const [createMapel, setCreateMapel] = useState<string>(activeClass.mapel || '');
   const [createJam, setCreateJam] = useState<string>(
     () => (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || '07.15 - 09.15 WIB'

@@ -50,3 +50,8 @@ unzip -o NAMA-PATCH.zip && rm NAMA-PATCH.zip && git add -A && git commit -m "pes
 27. Operasi yang berpotensi mahal—termasuk pemrosesan AI, query besar, backup tambahan, polling, dan pekerjaan berkala—harus dijelaskan dampak serta bebannya dan dikonfirmasi kepada pemilik repo sebelum dibuat.
 28. Jangan pernah memasukkan API key, token rahasia, password, atau kredensial ke source code, dokumentasi publik, maupun konfigurasi browser yang dapat dibagikan.
 29. Setiap perubahan API harus mempertahankan atau memperkuat validasi input, otorisasi, rate limit, dan penanganan error. Jangan mengendurkan kontrol keamanan demi kemudahan.
+
+## Bahasa dan format tampilan
+
+30. Semua teks yang tampil ke guru, murid, atau wali memakai istilah **murid**, bukan "siswa" atau "peserta didik". Nama kolom data lama (misalnya `konteksDekatSiswa`, nilai kategori `Tabungan Siswa`) dan kata kunci pencocokan impor/AI tetap dipertahankan agar data lama tidak rusak; ubah hanya label tampilannya.
+31. Semua tanggal yang tampil memakai format Indonesia: tanggal, bulan, tahun (mis. `17 Desember 2026`, `17 Des 2026`, atau `17-12-2026` di tabel dan cetak). Pakai helper `web/src/lib/tanggal.ts` (`tglPanjang`, `tglPendek`, `tglAngka`) atau `toLocaleDateString('id-ID', ...)`. Tanggal tersimpan tetap `YYYY-MM-DD`; tanggal "hari ini" untuk isian memakai `hariIniIso()` (zona perangkat), bukan `toISOString()` yang berzona UTC.

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Edit2, Calendar, Clock, BookOpen, Layers, Save, RotateCcw, Trash2, CheckCircle2 } from 'lucide-react';
 import { AttendanceSession } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
+import { tglPanjang } from '../../../lib/tanggal';
 
 interface EditSessionModalProps {
   session: AttendanceSession;
@@ -153,7 +154,7 @@ export const EditSessionModal: React.FC<EditSessionModalProps> = ({
                 onClick={() => {
                   if (
                     window.confirm(
-                      `Hapus sesi pertemuan Ke-${activeSession.pertemuanKe} (${activeSession.tanggal}) beserta riwayat absensinya?`
+                      `Hapus sesi pertemuan Ke-${activeSession.pertemuanKe} (${tglPanjang(activeSession.tanggal)}) beserta riwayat absensinya?`
                     )
                   ) {
                     onDeleteSession(activeSession.id);

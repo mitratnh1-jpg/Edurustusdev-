@@ -189,20 +189,20 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
               value={editKegiatan}
               onChange={(e) => setEditKegiatan(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none resize-none font-medium"
-              placeholder="Aktivitas siswa, metode, dan refleksi..."
+              placeholder="Aktivitas murid, metode, dan refleksi..."
             />
           </div>
 
           <div>
             <label className="block font-bold text-slate-800 mb-1">
-              Catatan Presensi Siswa / Keterangan Kehadiran
+              Catatan Presensi Murid / Keterangan Kehadiran
             </label>
             <input
               type="text"
               value={editCatatanAbsen}
               onChange={(e) => setEditCatatanAbsen(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none font-medium"
-              placeholder="Contoh: Hadir lengkap 100% atau rincian siswa sakit/izin"
+              placeholder="Contoh: Hadir lengkap 100% atau rincian murid sakit/izin"
             />
           </div>
 

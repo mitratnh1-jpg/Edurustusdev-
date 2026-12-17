@@ -111,6 +111,12 @@
     else { button.textContent = button.dataset.text || button.textContent; button.disabled = false; }
   }
 
+  function fmtDay(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+    if (!m) return v || '';
+    return Number(m[3]) + ' ' + ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][Number(m[2]) - 1] + ' ' + m[1];
+  }
+
   function fmtTime(iso) {
     if (!iso) return '';
     var d = new Date(iso);
@@ -303,7 +309,7 @@
       panel.append(
         h('p', { class: 'eyebrow', text: s.school_name }),
         h('h2', { text: s.class_name + ' · ' + s.academic_year }),
-        h('p', {}, [badge(s.status, SESSION_LABEL), ' ', h('span', { class: 'help inline', text: s.waiting + ' tiket menunggu · ' + s.session_date })]),
+        h('p', {}, [badge(s.status, SESSION_LABEL), ' ', h('span', { class: 'help inline', text: s.waiting + ' tiket menunggu · ' + fmtDay(s.session_date) })]),
         s.registration_open ? form : note('Pendaftaran sesi ini sedang tidak dibuka. Hubungi petugas sekolah.', 'warn'),
         existing ? h('p', {}, h('a', { href: '#t=' + existing.token, text: 'Buka tiket nomor ' + existing.number + ' yang tersimpan' })) : null
       );
@@ -744,7 +750,7 @@
       if (!d.sessions.length) list.append(h('p', { class: 'help', text: 'Belum ada sesi.' }));
       d.sessions.forEach(function (s) {
         list.append(h('div', { class: 'item' }, [
-          h('div', {}, [h('strong', { text: s.class_name + ' · ' + s.session_date }), h('p', { class: 'help' }, [badge(s.status, SESSION_LABEL), ' ' + s.issued + ' terbit · ' + s.waiting + ' menunggu'])]),
+          h('div', {}, [h('strong', { text: s.class_name + ' · ' + fmtDay(s.session_date) }), h('p', { class: 'help' }, [badge(s.status, SESSION_LABEL), ' ' + s.issued + ' terbit · ' + s.waiting + ' menunggu'])]),
           btn('Kelola', 'secondary', function () { sessionDetail(s.session_id); })
         ]));
       });
@@ -767,7 +773,7 @@
       var live = s.status === 'open' || s.status === 'paused';
       panel.append(
         btn('← Panel guru', 'secondary', function () { teacherView(); }),
-        h('h2', { text: s.class_name + ' · ' + s.session_date }),
+        h('h2', { text: s.class_name + ' · ' + fmtDay(s.session_date) }),
         h('p', {}, [badge(s.status, SESSION_LABEL), h('span', { class: 'help inline', text: ' ' + s.school_name + ' · sampai ' + fmtTime(s.expires_at) + ' · batas tiket ' + s.max_tickets })]),
         h('div', { class: 'facts' }, [
           h('div', {}, [h('b', { text: String(waiting) }), h('span', { text: 'Menunggu' })]),

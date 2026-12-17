@@ -17,6 +17,7 @@ import {
   parseLogoEmbed,
   TUT_WURI_LOGO_SVG,
 } from '../utils/printConfig';
+import { tglAngka, tglPanjang } from '../../lib/tanggal';
 
 export type PrintableDocumentType =
   | 'attendance'
@@ -220,11 +221,11 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <div className="text-black bg-white">
             <div className="text-center mb-4">
               <h2 className="text-base font-bold uppercase tracking-wider underline">
-                DAFTAR HADIR SISWA PERTEMUAN TATAP MUKA
+                DAFTAR HADIR MURID PERTEMUAN TATAP MUKA
               </h2>
               <p className="text-xs font-semibold mt-1">
                 Pertemuan Ke-{activeSess?.pertemuanKe || 1} • Tanggal:{' '}
-                {activeSess ? activeSess.tanggal : todayFormatted}
+                {activeSess ? tglPanjang(activeSess.tanggal, true) : todayFormatted}
               </p>
             </div>
 
@@ -268,7 +269,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <tr className="bg-slate-100 font-bold text-center">
                   <th className="border border-black py-1.5 px-2 w-10">NO</th>
                   <th className="border border-black py-1.5 px-2 w-28">NISN</th>
-                  <th className="border border-black py-1.5 px-3 text-left">NAMA SISWA</th>
+                  <th className="border border-black py-1.5 px-3 text-left">NAMA MURID</th>
                   <th className="border border-black py-1.5 px-2 w-12">L/P</th>
                   <th className="border border-black py-1.5 px-2 w-20">STATUS</th>
                   <th className="border border-black py-1.5 px-3 text-left">KETERANGAN / ALASAN</th>
@@ -309,7 +310,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
             <div className="border border-black p-2 mb-6 text-xs bg-slate-50">
               <span className="font-bold underline block mb-1">Rekapitulasi Kehadiran:</span>
               <div className="grid grid-cols-6 gap-2 text-center font-semibold">
-                <div>Total Siswa: {students.length}</div>
+                <div>Total Murid: {students.length}</div>
                 <div>Hadir (H): {hadirCount}</div>
                 <div>Sakit (S): {sakitCount}</div>
                 <div>Izin (I): {izinCount}</div>
@@ -348,7 +349,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <div className="text-black bg-white">
             <div className="text-center mb-4">
               <h2 className="text-base font-bold uppercase tracking-wider underline">
-                REKAPITULASI PRESENSI & KEHADIRAN SISWA
+                REKAPITULASI PRESENSI & KEHADIRAN MURID
               </h2>
               <p className="text-xs font-semibold mt-1">
                 Tahun Ajaran {printableClass.tahunAjaran} • Semester {printableClass.semester}
@@ -383,7 +384,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <tr className="bg-slate-100 font-bold text-center">
                   <th className="border border-black py-1.5 px-1 w-8">NO</th>
                   <th className="border border-black py-1.5 px-2 w-24">NISN</th>
-                  <th className="border border-black py-1.5 px-3 text-left">NAMA SISWA</th>
+                  <th className="border border-black py-1.5 px-3 text-left">NAMA MURID</th>
                   <th className="border border-black py-1.5 px-1 w-10">L/P</th>
                   <th className="border border-black py-1.5 px-1 w-10">H</th>
                   <th className="border border-black py-1.5 px-1 w-10">S</th>
@@ -489,7 +490,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <tr className="bg-slate-100 font-bold text-center">
                   <th className="border border-black py-1.5 px-1 w-7">NO</th>
                   <th className="border border-black py-1.5 px-2 w-20">NISN</th>
-                  <th className="border border-black py-1.5 px-2 text-left">NAMA SISWA</th>
+                  <th className="border border-black py-1.5 px-2 text-left">NAMA MURID</th>
                   <th className="border border-black py-1.5 px-1 w-8">L/P</th>
                   <th className="border border-black py-1.5 px-1 w-9">TP 1</th>
                   <th className="border border-black py-1.5 px-1 w-9">TP 2</th>
@@ -596,7 +597,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 {listToDisplay.map((j, idx) => (
                   <tr key={j.id || idx} className="text-center even:bg-slate-50/50">
                     <td className="border border-black py-1 px-1 font-mono">{idx + 1}</td>
-                    <td className="border border-black py-1 px-2 font-mono">{j.tanggal}</td>
+                    <td className="border border-black py-1 px-2 ">{tglAngka(j.tanggal)}</td>
                     <td className="border border-black py-1 px-1 font-bold">{j.pertemuanKe}</td>
                     <td className="border border-black py-1 px-2">{j.jamPelajaran}</td>
                     <td className="border border-black py-1 px-2 font-semibold text-left">
@@ -606,7 +607,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       {j.materiKegiatan}
                     </td>
                     <td className="border border-black py-1 px-3 text-left text-[9px] italic">
-                      {j.absensiCatatan || 'Siswa hadir tertib.'}
+                      {j.absensiCatatan || 'Murid hadir tertib.'}
                     </td>
                   </tr>
                 ))}
@@ -632,7 +633,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <div className="text-black bg-white">
             <div className="text-center mb-4">
               <h2 className="text-base font-bold uppercase tracking-wider underline">
-                BUKU REKAPITULASI KAS & TABUNGAN SISWA
+                BUKU REKAPITULASI KAS & TABUNGAN MURID
               </h2>
               <p className="text-xs font-semibold mt-1">
                 Tahun Ajaran {printableClass.tahunAjaran} • Semester {printableClass.semester}
@@ -684,7 +685,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   <th className="border border-black py-1.5 px-2 w-24">KATEGORI</th>
                   <th className="border border-black py-1.5 px-2 w-16">TIPE</th>
                   <th className="border border-black py-1.5 px-3 text-left">
-                    SISWA / URAIAN TRANSAKSI
+                    MURID / URAIAN TRANSAKSI
                   </th>
                   <th className="border border-black py-1.5 px-2 text-right w-24">
                     MASUK (RP)
@@ -705,8 +706,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   classTxs.map((t, idx) => (
                     <tr key={t.id || idx} className="text-center even:bg-slate-50/50">
                       <td className="border border-black py-1 px-1 font-mono">{idx + 1}</td>
-                      <td className="border border-black py-1 px-2 font-mono">{t.tanggal}</td>
-                      <td className="border border-black py-1 px-2">{t.kategori}</td>
+                      <td className="border border-black py-1 px-2 ">{tglAngka(t.tanggal)}</td>
+                      <td className="border border-black py-1 px-2">{t.kategori === 'Tabungan Siswa' ? 'Tabungan Murid' : t.kategori}</td>
                       <td className="border border-black py-1 px-2 font-bold font-mono">
                         {t.tipe}
                       </td>

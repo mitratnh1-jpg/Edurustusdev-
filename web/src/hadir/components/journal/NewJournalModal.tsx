@@ -3,6 +3,7 @@ import { BookOpen, Plus, X } from 'lucide-react';
 import { ClassRoom, JournalEntry, TeacherProfile } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
 import { formatJamPreset, getJamPresets } from '../../utils/jamPresets';
+import { hariIniIso } from '../../../lib/tanggal';
 
 interface NewJournalModalProps {
   classes: ClassRoom[];
@@ -13,7 +14,7 @@ interface NewJournalModalProps {
 
 /** Formulir "Catat Agenda Baru"; state formulir lokal dan di-reset tiap modal dibuka. */
 export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teacher, onClose, onAddJournal }) => {
-  const [newTanggal, setNewTanggal] = useState(new Date().toISOString().split('T')[0]);
+  const [newTanggal, setNewTanggal] = useState(hariIniIso());
   const [newClassId, setNewClassId] = useState(classes[0]?.id || 'class-1');
   const [newMapel, setNewMapel] = useState(classes[0]?.mapel || 'Bahasa Inggris & Kejuruan');
   const [newPertemuan, setNewPertemuan] = useState<number>(1);
@@ -45,7 +46,7 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
       materiKegiatan: combinedMateriKegiatan,
       materi: newMateri.trim(),
       kegiatan: newKegiatan.trim(),
-      absensiCatatan: newCatatanAbsen.trim() || 'Nihil / Seluruh siswa hadir tertib.',
+      absensiCatatan: newCatatanAbsen.trim() || 'Nihil / Seluruh murid hadir tertib.',
       semester: `${targetClass?.tahunAjaran || '2026/2027'} (${targetClass?.semester || 'Ganjil'})`,
     });
 
@@ -177,14 +178,14 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
 
           <div>
             <label className="block font-bold text-slate-800 mb-1">
-              Catatan Siswa / Kehadiran
+              Catatan Murid / Kehadiran
             </label>
             <input
               type="text"
               value={newCatatanAbsen}
               onChange={(e) => setNewCatatanAbsen(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none font-medium"
-              placeholder="Contoh: Hadir lengkap 100% atau 1 siswa izin"
+              placeholder="Contoh: Hadir lengkap 100% atau 1 murid izin"
             />
           </div>
 

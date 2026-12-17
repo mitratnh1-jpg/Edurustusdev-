@@ -16,6 +16,7 @@ import {
 import { FinanceTransaction, Student, ClassRoom, TeacherProfile, PrintConfig } from '../types';
 import { PrintableDocument } from './PrintableDocument';
 import { PRI, SEC } from './common/btn';
+import { tglPendek, hariIniIso } from '../../lib/tanggal';
 
 interface FinanceViewProps {
   activeClass?: ClassRoom | null;
@@ -120,7 +121,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     }
 
     onAddTransaction({
-      tanggal: new Date().toISOString().split('T')[0],
+      tanggal: hariIniIso(),
       classId: activeClass.id,
       tipe: txType,
       kategori: txCategory,
@@ -145,7 +146,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         </div>
         <h3 className="text-base font-bold text-slate-900 mb-1">Belum Ada Rombel / Kelas Aktif</h3>
         <p className="text-xs font-bold text-slate-600 mb-4">
-          Silakan buat rombel kelas terlebih dahulu untuk mengelola kas kelas dan tabungan siswa.
+          Silakan buat rombel kelas terlebih dahulu untuk mengelola kas kelas dan tabungan murid.
         </p>
         {onOpenClassManagement && (
           <button
@@ -285,12 +286,12 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   : 'bg-white hover:bg-[#f4f1ee] text-slate-700'
               }`}
             >
-              Rekap Saldo Tabungan Siswa
+              Rekap Saldo Tabungan Murid
             </button>
           </div>
 
           <span className="text-xs font-bold text-slate-500">
-            {activeTab === 'kas' ? `${filteredTransactions.length} transaksi kas` : `${students.length} buku tabungan siswa`}
+            {activeTab === 'kas' ? `${filteredTransactions.length} transaksi kas` : `${students.length} buku tabungan murid`}
           </span>
         </div>
 
@@ -316,7 +317,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       {idx + 1}
                     </td>
                     <td className="py-3 px-3 font-mono font-bold text-slate-900">
-                      {tx.tanggal}
+                      {tglPendek(tx.tanggal)}
                     </td>
                     <td className="py-3 px-3 text-center">
                       <span
@@ -430,7 +431,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
                   >
                     <option value="Kas Kelas">Kas Kelas</option>
-                    <option value="Tabungan Siswa">Tabungan Siswa</option>
+                    <option value="Tabungan Siswa">Tabungan Murid</option>
                   </select>
                 </div>
 
@@ -460,7 +461,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     required
                     className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
                   >
-                    <option value="">-- Pilih Siswa --</option>
+                    <option value="">-- Pilih Murid --</option>
                     {students.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.noUrut}. {s.nama} ({s.nisn})

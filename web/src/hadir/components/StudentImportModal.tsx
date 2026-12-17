@@ -297,7 +297,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   // Sample Template
   const handleInsertSample = () => {
     const sample = `No\tNISN\tNama Murid\tL/P\tKontak Ortu\tCatatan
-1\t0051234561\tAhmad Fajar Prasetyo\tL\t081234567890\tSiswa Aktif
+1\t0051234561\tAhmad Fajar Prasetyo\tL\t081234567890\tMurid Aktif
 2\t0051234562\tAnisa Rahmawati\tP\t081345678901\tPengurus Kelas
 3\t0051234563\tBagus Dimas Saputra\tL\t081456789012\t-
 4\t0051234564\tCantika Putri Maharani\tP\t081567890123\t-
@@ -411,7 +411,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
               <textarea
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
-                placeholder="Contoh kolom yang disalin dari Excel:&#10;NISN	Nama Siswa	L/P	Kontak Ortu&#10;0051234561	Ahmad Fajar Prasetyo	L	081234567890&#10;0051234562	Anisa Rahmawati	P	081345678901&#10;0051234563	Bagus Dimas Saputra	L	081456789012"
+                placeholder="Contoh kolom yang disalin dari Excel:&#10;NISN	Nama Murid	L/P	Kontak Ortu&#10;0051234561	Ahmad Fajar Prasetyo	L	081234567890&#10;0051234562	Anisa Rahmawati	P	081345678901&#10;0051234563	Bagus Dimas Saputra	L	081456789012"
                 rows={6}
                 className="w-full p-3.5 rounded-2xl bg-white border border-[#e5e0da] shadow-sm font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 leading-relaxed"
               />
@@ -494,7 +494,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                     <tr>
                       <th className="py-2 px-3 text-center w-10">No</th>
                       <th className="py-2 px-3">NISN</th>
-                      <th className="py-2 px-3">Nama Siswa</th>
+                      <th className="py-2 px-3">Nama Murid</th>
                       <th className="py-2 px-2 text-center w-14">L/P</th>
                       <th className="py-2 px-3">Kontak Ortu</th>
                     </tr>

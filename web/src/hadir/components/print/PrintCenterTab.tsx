@@ -68,7 +68,7 @@ export const PrintCenterTab: React.FC<PrintCenterTabProps> = ({
               </span>
             </div>
             <h4 className="text-xs font-bold text-slate-900">
-              Daftar Hadir Siswa Tatap Muka
+              Daftar Hadir Murid Tatap Muka
             </h4>
             <p className="text-[11px] text-slate-600 mt-0.5">
               Presensi pertemuan per sesi dengan keterangan H/S/I/A/D.
@@ -160,10 +160,10 @@ export const PrintCenterTab: React.FC<PrintCenterTabProps> = ({
               </span>
             </div>
             <h4 className="text-xs font-bold text-slate-900">
-              Rekapitulasi Kas & Tabungan Siswa
+              Rekapitulasi Kas & Tabungan Murid
             </h4>
             <p className="text-[11px] text-slate-600 mt-0.5">
-              Laporan kas kelas dan saldo tabungan siswa terverifikasi.
+              Laporan kas kelas dan saldo tabungan murid terverifikasi.
             </p>
           </div>
         </div>

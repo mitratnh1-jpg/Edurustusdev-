@@ -27,6 +27,7 @@ import {
 } from '../services/shareService';
 import { Student, AttendanceRecord, GradeRecord, ClassRoom, TeacherProfile, FinanceTransaction } from '../types';
 import { APP_LOGO_URL } from '../utils/printConfig';
+import { tglPendek } from '../../lib/tanggal';
 
 export type PortalType = 'absen' | 'tabungan' | 'nilai' | 'rekap';
 
@@ -608,7 +609,7 @@ export const ParentPortalModal: React.FC<ParentPortalModalProps> = ({
                       >
                         <div>
                           <p className="font-bold text-slate-900">{tx.keterangan}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">{tx.tanggal}</p>
+                          <p className="text-[10px] text-slate-500 font-mono">{tglPendek(tx.tanggal)}</p>
                         </div>
                         <span
                           className={`font-mono font-bold ${
@@ -659,7 +660,7 @@ export const ParentPortalModal: React.FC<ParentPortalModalProps> = ({
                   Catatan Capaian Kompetensi Kurikulum Merdeka:
                 </span>
                 <p className="text-xs text-slate-800 italic leading-relaxed font-medium">
-                  "{gradeObj?.deskripsi || 'Siswa telah menunjukkan ketercapaian kompetensi pembelajaran yang baik pada semester ini.'}"
+                  "{gradeObj?.deskripsi || 'Murid telah menunjukkan ketercapaian kompetensi pembelajaran yang baik pada semester ini.'}"
                 </p>
               </div>
             </div>
@@ -673,7 +674,7 @@ export const ParentPortalModal: React.FC<ParentPortalModalProps> = ({
                   Ringkasan Presensi Rombel {activeClass.nama}
                 </span>
                 <div className="text-2xl sm:text-3xl font-bold text-slate-950 font-mono mt-1">
-                  {students.length} Siswa Terdaftar
+                  {students.length} Murid Terdaftar
                 </div>
                 <p className="text-xs font-bold text-teal-900 mt-1">
                   Data kehadiran dan keaktifan murid Kurikulum Merdeka terverifikasi

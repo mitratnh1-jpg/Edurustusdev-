@@ -412,7 +412,7 @@ export const initialFinances: FinanceTransaction[] = [
     classId: INITIAL_CLASS_IDS.class1,
     tipe: 'Pemasukan',
     kategori: 'Tabungan Siswa',
-    keterangan: 'Tabungan Mandiri Siswa (Setoran Kolektif)',
+    keterangan: 'Tabungan Mandiri Murid (Setoran Kolektif)',
     nominal: 15000,
     pencatat: 'Hendra Setiawan, S. Pd.',
     studentId: INITIAL_STUDENT_IDS[0],

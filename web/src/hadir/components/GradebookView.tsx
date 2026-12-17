@@ -236,12 +236,12 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
                 <tr>
                   <td colSpan={formatifColumns + 8} className="py-10 text-center text-slate-500 font-bold bg-[#f4f1ee]/30">
                     <p className="text-sm text-slate-700 font-bold">
-                      {searchQuery ? 'Tidak ada siswa yang sesuai pencarian' : 'Belum Ada Murid Terdaftar di Kelas Ini'}
+                      {searchQuery ? 'Tidak ada murid yang sesuai pencarian' : 'Belum Ada Murid Terdaftar di Kelas Ini'}
                     </p>
                     <p className="text-xs text-slate-500 font-medium mt-1">
                       {searchQuery
                         ? 'Coba kata kunci pencarian lain'
-                        : 'Buka tab "Data Murid" untuk mendaftarkan siswa ke kelas ini.'}
+                        : 'Buka tab "Data Murid" untuk mendaftarkan murid ke kelas ini.'}
                     </p>
                   </td>
                 </tr>
