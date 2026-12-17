@@ -280,18 +280,80 @@
     return box;
   }
   function cell(v) { var t = v == null ? '' : String(v); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"'; }
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var CRC = null;
+  function crc(b) { var c, i, k; if (!CRC) { CRC = []; for (i = 0; i < 256; i++) { c = i; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[i] = c >>> 0; } } c = 0xFFFFFFFF; for (i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var en = new TextEncoder(), parts = [], cd = [], off = 0, cs = 0, tot = 0;
+    files.forEach(function (f) {
+      var nb = en.encode(f[0]), db = en.encode(f[1]), c = crc(db), lh = new Uint8Array(30 + nb.length), v = new DataView(lh.buffer), ch = new Uint8Array(46 + nb.length), x = new DataView(ch.buffer);
+      v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(12, 33, true); v.setUint32(14, c, true); v.setUint32(18, db.length, true); v.setUint32(22, db.length, true); v.setUint16(26, nb.length, true); lh.set(nb, 30);
+      x.setUint32(0, 0x02014b50, true); x.setUint16(4, 20, true); x.setUint16(6, 20, true); x.setUint16(8, 0x0800, true); x.setUint16(14, 33, true); x.setUint32(16, c, true); x.setUint32(20, db.length, true); x.setUint32(24, db.length, true); x.setUint16(28, nb.length, true); x.setUint32(42, off, true); ch.set(nb, 46);
+      parts.push(lh, db); cd.push(ch); off += lh.length + db.length;
+    });
+    cd.forEach(function (x) { cs += x.length; });
+    var e = new Uint8Array(22), ev = new DataView(e.buffer); ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, cs, true); ev.setUint32(16, off, true);
+    parts = parts.concat(cd, [e]); parts.forEach(function (x) { tot += x.length; });
+    var out = new Uint8Array(tot), p = 0; parts.forEach(function (x) { out.set(x, p); p += x.length; }); return out;
+  }
+  function col(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function xlsxOf(hd, body, name) {
+    var X = function (t) { return esc(String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')); };
+    var c = function (v, r, j, s) { var ref = col(j) + r; if (v === '' || v == null) return ''; if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + (s ? ' s="1"' : '') + '><v>' + v + '</v></c>'; return '<c r="' + ref + '"' + (s ? ' s="1"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + X(v) + '</t></is></c>'; };
+    var num = function (v) { return v !== '' && v != null && !isNaN(v) && String(v).trim() !== '' && !/^0\d/.test(String(v)) ? Number(v) : v; };
+    var rowsX = [hd].concat(body).map(function (r, i) { return '<row r="' + (i + 1) + '">' + r.map(function (v, j) { return c(i ? (j >= 5 && j <= 12 ? num(v) : v) : v, i + 1, j, !i); }).join('') + '</row>'; }).join('');
+    var w = [18, 24, 10, 8, 28, 12, 8, 8, 8, 10, 12, 12, 10, 30];
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" tabSelected="1"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + hd.map(function (_, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (w[i] || 14) + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + rowsX + '</sheetData><autoFilter ref="A1:' + col(hd.length - 1) + (body.length + 1) + '"/></worksheet>';
+    return zip([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + X(name) + '" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\'' + X(name) + '\'!$A$1:$' + col(hd.length - 1) + '$' + (body.length + 1) + '</definedName></definedNames></workbook>'],
+      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF2FF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+      ['xl/worksheets/sheet1.xml', sheet]
+    ]);
+  }
   function recap(o) {
     var KEY = 'edu.rekap.' + APP, st = h('p', { class: 'edc-status', role: 'status', 'aria-live': 'polite' }), out = h('div'), rows = [], box = h('div', { class: 'edc-share' });
+    var all = [], kls = h('select', { id: 'rk-kls', class: 'edc-in' }), klsWrap = h('div', { hidden: 'hidden' }, [h('label', { for: 'rk-kls', text: 'Tampilkan kelas' }), kls]);
+    function key(c) { return String(c || '').trim().toUpperCase().replace(/\s+/g, ' '); }
+    function pick() { var v = kls.value; rows = v ? all.filter(function (r) { return (key(r.cls) || '-') === v; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'id'); }) : all; draw(); }
+    kls.addEventListener('change', pick);
+    function fill() { var cur = kls.value, seen = {}; all.forEach(function (r) { var k = key(r.cls) || '-'; seen[k] = (seen[k] || 0) + 1; }); var ks = Object.keys(seen).sort(function (a, b) { return a.localeCompare(b, 'id', { numeric: true }); }); kls.textContent = ''; kls.append(h('option', { value: '', text: 'Semua kelas (' + all.length + ')' })); ks.forEach(function (k) { kls.append(h('option', { value: k, text: (k === '-' ? 'Tanpa kelas' : 'Kelas ' + k) + ' (' + seen[k] + ')' })); }); kls.value = seen[cur] ? cur : ''; klsWrap.hidden = ks.length < 2; }
     function notes() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
     function keep(id, k, v) { var m = notes(); m[id] = m[id] || {}; m[id][k] = v; try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { } }
     function note(t, bad) { st.textContent = t || ''; st.className = 'edc-status' + (bad ? ' edc-bad' : ''); }
     function score(r) { var x = r.result || {}; return x.score != null ? x.score : (x.manual_pending || x.pending) ? 'Dinilai guru' : '-'; }
+    function guard(x) { return x.warnings != null ? x.warnings : x.violations; }
+    function table() {
+      var n = notes();
+      return { hd: ['Waktu', 'Nama', 'Kelas', 'Nomor', 'Judul', 'Nilai otomatis', 'Benar', 'Salah', 'Kosong', 'Perlu dicek', 'Keluar halaman', 'Durasi (menit)', 'Skor guru', 'Catatan guru'],
+        body: rows.map(function (r) { var x = r.result || {}, m = n[r.id] || {}; return [when(r.created_at), r.name, r.cls, r.num, r.title, x.score, x.correct, x.wrong, x.unanswered, x.manual_pending != null ? x.manual_pending : x.pending, guard(x), Math.round((x.duration_seconds || 0) / 60), m.s, m.n]; }) };
+    }
+    function fname(ext) { return 'rekap-' + slug(o.title()) + (kls.value ? '-' + slug(kls.value) : '') + '.' + ext; }
+    function save(blob, ext) { var u = URL.createObjectURL(blob), a = h('a', { href: u, download: fname(ext) }); document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
     function csv() {
       if (!rows.length) return note('Belum ada hasil untuk diunduh.');
-      var n = notes(), hd = ['Waktu', 'Nama', 'Kelas', 'Nomor', 'Judul', 'Nilai otomatis', 'Benar', 'Salah', 'Kosong', 'Perlu dicek', 'Durasi (menit)', 'Skor guru', 'Catatan guru'];
-      var body = rows.map(function (r) { var x = r.result || {}, m = n[r.id] || {}; return [when(r.created_at), r.name, r.cls, r.num, r.title, x.score, x.correct, x.wrong, x.unanswered, x.manual_pending != null ? x.manual_pending : x.pending, Math.round((x.duration_seconds || 0) / 60), m.s, m.n].map(cell).join(','); });
-      var a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + [hd.map(cell).join(',')].concat(body).join('\r\n')], { type: 'text/csv;charset=utf-8' })), download: 'rekap-' + slug(o.title()) + '.csv' });
-      document.body.append(a); a.click(); a.remove();
+      var t = table();
+      save(new Blob(['\ufeff' + [t.hd].concat(t.body).map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'csv');
+    }
+    function xlsx() {
+      if (!rows.length) return note('Belum ada hasil untuk diunduh.');
+      var t = table();
+      save(new Blob([xlsxOf(t.hd, t.body, 'Rekap')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'xlsx');
+    }
+    function pdf() {
+      if (!rows.length) return note('Belum ada hasil untuk diunduh.');
+      var t = table(), keep = [1, 2, 3, 5, 6, 7, 9, 10, 12, 13], ttl = o.title() || 'Rekap hasil murid';
+      var head = '<tr><th>No</th>' + keep.map(function (i) { return '<th>' + esc(t.hd[i]) + '</th>'; }).join('') + '</tr>';
+      var body = t.body.map(function (r, j) { return '<tr><td>' + (j + 1) + '</td>' + keep.map(function (i) { return '<td>' + esc(r[i] == null ? '' : r[i]) + '</td>'; }).join('') + '</tr>'; }).join('');
+      var sc = rows.filter(function (r) { return r.result && r.result.score != null; }), avg = sc.length ? Math.round(sc.reduce(function (a, r) { return a + Number(r.result.score); }, 0) / sc.length) : null;
+      var doc = '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>' + esc(fname('pdf').replace(/\.pdf$/, '')) + '</title><style>@page{size:A4 landscape;margin:12mm}body{font:11px/1.4 system-ui,Arial,sans-serif;color:#111;margin:0}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 10px;color:#444}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef2ff}tr{break-inside:avoid}thead{display:table-header-group}footer{margin-top:10px;color:#666;font-size:10px}</style></head><body><h1>' + esc(ttl) + '</h1><p>' + esc((kls.value ? 'Kelas ' + (kls.value === '-' ? 'tanpa kelas' : kls.value) + ' · ' : 'Semua kelas · ') + rows.length + ' kiriman' + (avg != null ? ' · rata-rata nilai otomatis ' + avg : '') + ' · dicetak ' + when(new Date().toISOString())) + '</p><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table><footer>RUtusDev Edu · Rekap hasil murid</footer></body></html>';
+      var f = h('iframe', { title: 'Cetak rekap', style: 'position:fixed;right:0;bottom:0;width:0;height:0;border:0' });
+      document.body.append(f);
+      var w = f.contentWindow; w.document.open(); w.document.write(doc); w.document.close();
+      setTimeout(function () { try { w.focus(); w.print(); } catch (e) { note('Pratinjau cetak tidak bisa dibuka di peramban ini.', true); } setTimeout(function () { f.remove(); }, 60000); }, 150);
+      note('Pilih "Simpan sebagai PDF" pada jendela cetak.');
     }
     function draw() {
       out.textContent = '';
@@ -299,8 +361,8 @@
       var sc = rows.filter(function (r) { return r.result && r.result.score != null; }), n = notes();
       out.append(h('p', { class: 'edc-help', text: rows.length + ' kiriman' + (sc.length ? ' · rata-rata nilai otomatis ' + Math.round(sc.reduce(function (a, r) { return a + Number(r.result.score); }, 0) / sc.length) : '') }));
       rows.slice(0, 300).forEach(function (r, i) {
-        var x = r.result || {}, m = n[r.id] || {}, d = h('details', { class: 'edc-res' }, [h('summary', { text: r.name + ' · ' + (r.cls || '-') + ' · ' + score(r) })]);
-        d.append(h('p', { class: 'edc-help', text: when(r.created_at) + ' · benar ' + (x.correct || 0) + ' · salah ' + (x.wrong || 0) + (x.unanswered ? ' · kosong ' + x.unanswered : '') + ((x.manual_pending || x.pending) ? ' · perlu dicek ' + (x.manual_pending || x.pending) : '') }));
+        var x = r.result || {}, m = n[r.id] || {}, d = h('details', { class: 'edc-res' }, [h('summary', { text: r.name + ' · ' + (r.cls || '-') + ' · ' + score(r) + (guard(x) ? ' · ⚠ ' + guard(x) : '') })]);
+        d.append(h('p', { class: 'edc-help', text: when(r.created_at) + ' · benar ' + (x.correct || 0) + ' · salah ' + (x.wrong || 0) + (x.unanswered ? ' · kosong ' + x.unanswered : '') + ((x.manual_pending || x.pending) ? ' · perlu dicek ' + (x.manual_pending || x.pending) : '') + (guard(x) ? ' · keluar halaman ' + guard(x) + ' kali' : '') }));
         var lines = o.detail ? o.detail(r) : [];
         if (lines.length) d.append(h('ol', { class: 'edc-ans' }, lines.map(function (l) { return h('li', {}, [h('b', { text: l.q }), h('span', { text: l.a || '-' }), l.g ? h('small', { text: l.g }) : null]); })));
         var sid = 'rk-s-' + i, nid = 'rk-n-' + i, si = h('input', { id: sid, class: 'edc-in', type: 'number', min: '0', max: '100', inputmode: 'numeric', value: m.s || '' }), ni = h('input', { id: nid, class: 'edc-in', maxlength: '300', value: m.n || '' });
@@ -308,17 +370,17 @@
         d.append(h('label', { for: sid, text: 'Skor guru (0 sampai 100)' }), si, h('label', { for: nid, text: 'Catatan guru' }), ni);
         out.append(d);
       });
-      if (rows.length > 300) out.append(h('p', { class: 'edc-help', text: 'Menampilkan 300 kiriman terbaru. CSV berisi semuanya.' }));
+      if (rows.length > 300) out.append(h('p', { class: 'edc-help', text: 'Menampilkan 300 kiriman terbaru. PDF, Excel, dan CSV berisi semuanya.' }));
     }
     function load() {
       var id = o.collector();
-      if (!id) { rows = []; draw(); return note('Belum ada pengumpul hasil. Buat tautan murid dahulu, lalu tekan Muat ulang. Rekap terisi otomatis dari cloud.'); }
+      if (!id) { all = rows = []; fill(); draw(); return note('Belum ada pengumpul hasil. Buat tautan murid dahulu, lalu tekan Muat ulang. Rekap terisi otomatis dari cloud.'); }
       note('Memuat hasil…');
-      call('collectors/' + id + '/results?ref=' + encodeURIComponent(o.ref())).then(function (r) { return r.json(); }).then(function (d) { rows = d.results || []; draw(); note(''); }, function (e) { note(e && e.code === 404 ? 'Pengumpul hasil tidak ditemukan. Buat ulang tautan murid.' : (e && e.message) || 'Hasil belum bisa dimuat.', true); });
+      call('collectors/' + id + '/results?ref=' + encodeURIComponent(o.ref())).then(function (r) { return r.json(); }).then(function (d) { all = d.results || []; fill(); pick(); note(''); }, function (e) { note(e && e.code === 404 ? 'Pengumpul hasil tidak ditemukan. Buat ulang tautan murid.' : (e && e.message) || 'Hasil belum bisa dimuat.', true); });
     }
-    box.append(h('h2', { text: 'Rekap hasil murid' }), h('p', { class: 'edc-help', text: 'Diambil langsung dari cloud, sama dengan Akun → Pengumpul hasil. Skor dan catatan guru tersimpan di peramban ini dan ikut di CSV.' }),
-      h('div', { class: 'edc-row' }, [h('button', { type: 'button', class: 'edc-b edc-pri', text: 'Muat ulang', onclick: load }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh rekap CSV', onclick: csv }), h('a', { class: 'edc-b', href: '/akun/#pengumpul', target: '_top', text: 'Semua hasil di Akun' })]),
-      st, out);
+    box.append(h('h2', { text: 'Rekap hasil murid' }), h('p', { class: 'edc-help', text: 'Diambil langsung dari cloud, sama dengan Akun → Pengumpul hasil. Skor dan catatan guru tersimpan di peramban ini dan ikut di unduhan PDF, Excel, dan CSV.' }),
+      h('div', { class: 'edc-row' }, [h('button', { type: 'button', class: 'edc-b edc-pri', text: 'Muat ulang', onclick: load }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh PDF', onclick: pdf }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh Excel', onclick: xlsx }), h('button', { type: 'button', class: 'edc-b', text: 'Unduh CSV', onclick: csv }), h('a', { class: 'edc-b', href: '/akun/#pengumpul', target: '_top', text: 'Semua hasil di Akun' })]),
+      klsWrap, st, out);
     load();
     return box;
   }

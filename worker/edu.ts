@@ -96,11 +96,22 @@ export async function entitlement(env: Env, uid: string, fresh = false): Promise
 const STUDIOS: readonly string[] = EDU_APPS;
 const canApp = (e: Ent, app: string) => e.status === 'active' && e.features.includes(app);
 const anyStudio = (e: Ent) => e.status === 'active' && STUDIOS.some(a => e.features.includes(a));
+const AUTO_LABEL = 'Pengumpul otomatis';
 const COLLECT_APPS = ['quiz-studio', 'worksheet-studio', 'lesson-planner', 'learning-media-studio'];
 const canCollect = (e: Ent) => canApp(e, 'quiz-studio') || canApp(e, 'worksheet-studio');
 
 const TOTAL = 'all';
 const BUY = ' Beli paket berbayar di halaman Akun untuk menambah jatah.';
+let pagesReady = false;
+async function ensurePages(env: Env): Promise<void> {
+  if (pagesReady) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS edu_pages (id TEXT PRIMARY KEY, uid TEXT NOT NULL, app TEXT NOT NULL, title TEXT NOT NULL, bytes INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS edu_pages_uid_idx ON edu_pages (uid, updated_at)'),
+  ]);
+  pagesReady = true;
+}
+
 async function usage(env: Env, uid: string) {
   const [d, f, s, t] = await env.DB.batch([
     env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_docs WHERE uid = ?').bind(uid),
@@ -167,6 +178,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   if (req.headers.get('Origin') && req.headers.get('Origin') !== (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '')) return json({ error: 'origin' }, 403);
   if (!sadiraConfig(env)) return json({ error: 'unconfigured', detail: 'Layanan akun belum dihubungkan.' }, 503);
   const user = await eduUser(req, env);
+  await ensurePages(env);
   if (!user) return json({ error: 'unauthorized', detail: 'Sesi berakhir. Masuk lagi di halaman Akun.' }, 401);
   if (env.RATE_LIMITER_ADMIN && !(await env.RATE_LIMITER_ADMIN.limit({ key: 'edu:' + user.uid })).success) return json({ error: 'rate', detail: 'Terlalu banyak permintaan. Tunggu sebentar.' }, 429);
   const uid = user.uid;
@@ -284,7 +296,11 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     if (m === 'POST' && !id) {
       const d = await readJson(req, 2000);
       const e = await entitlement(env, uid);
-      const want = COLLECT_APPS.includes(String(d?.app)) ? String(d?.app) : ''; if (want ? !canApp(e, want) : !canCollect(e)) return need(e, want || 'quiz-studio'); const label = clip(d?.label, 80) || 'Pengumpul hasil';
+      const want = COLLECT_APPS.includes(String(d?.app)) ? String(d?.app) : ''; if (want ? !canApp(e, want) : !canCollect(e)) return need(e, want || 'quiz-studio'); if (d?.auto === true) {
+        const own = await env.DB.prepare('SELECT id FROM edu_collectors WHERE uid = ? AND label = ? ORDER BY created_at LIMIT 1').bind(uid, AUTO_LABEL).first<Row>();
+        if (own) { const tk = rid(40); await env.DB.prepare('UPDATE edu_collectors SET admin_hash = ? WHERE id = ?').bind(await sha256(tk), own.id).run(); return json({ ok: true, id: own.id, admin_token: tk, auto: true }); }
+      }
+      const label = d?.auto === true ? AUTO_LABEL : clip(d?.label, 80) || 'Pengumpul hasil';
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors WHERE uid = ?').bind(uid).first<Row>();
       if (Number(n?.n) >= 20) return bad('Batas 20 pengumpul tercapai. Hapus yang tidak dipakai.', 409);
       const cid = rid(24), token = rid(40);
@@ -407,7 +423,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     if (await env.DB.prepare('SELECT 1 FROM edu_attempts WHERE id = ?').bind(aid).first()) return qok({ duplicate: true });
     const why = await ownerOk(env, uid, 'worksheet-studio', 1.1); if (why) return qfail('inactive', why);
     const r = d.result as Row, name = s(d.student.name, 80).trim(), cls = s(d.student['class'], 40).trim(), now = Date.now();
-    const result = { score: r.score == null ? null : Number(r.score), correct: Number(r.correct) || 0, wrong: Number(r.wrong) || 0, pending: Number(r.pending) || 0, answered: s(r.answered + '/' + r.questions, 20), duration_seconds: Number(d.duration_sec) || 0, finished_at: s(d.finished_at, 40), rows: (d.rows as Row[]).slice(0, 200).map(x => ({ n: s(x?.n, 10), q: s(x?.q, 300), a: s(x?.a, 1000), g: s(x?.g, 40) })) };
+    const result = { score: r.score == null ? null : Number(r.score), correct: Number(r.correct) || 0, wrong: Number(r.wrong) || 0, pending: Number(r.pending) || 0, answered: s(r.answered + '/' + r.questions, 20), duration_seconds: Number(d.duration_sec) || 0, finished_at: s(d.finished_at, 40), warnings: Math.min(9999, Math.max(0, Number(d.guard?.violations) || 0)), rows: (d.rows as Row[]).slice(0, 200).map(x => ({ n: s(x?.n, 10), q: s(x?.q, 300), a: s(x?.a, 1000), g: s(x?.g, 40) })) };
     await env.DB.batch([
       env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'worksheet',?,?,?,?,?,?,'',?,?,'submitted',?,?)")
         .bind(aid, id, s(d.worksheet.id || 'lembar', 80), Number(d.worksheet.version) || 1, s(d.worksheet.title, 120), norm(name) + '|' + norm(cls), name || 'Tanpa nama', cls, now, now, JSON.stringify(result), nowIso()),
@@ -582,6 +598,7 @@ function adminCheck(action: string, d: Row): { args: Row } | { err: string } {
 const USER_STATES = ['all', 'pending', 'trial', 'rejected', 'paid', 'guru', 'sekolah', 'lisensi', 'akses_admin', 'ended', 'free', 'suspended', 'sadira'];
 
 export async function handleEduAdmin(env: Env, actor: string, method: string, sub: string | undefined, payload: Row | null, ctx?: ExecutionContext): Promise<Response> {
+  await ensurePages(env);
   if (method === 'GET' && (sub === 'summary' || sub === undefined)) {
     if (!sadiraConfig(env)) return json({ configured: false });
     const r = await sadiraCall(env, actor, sub === 'summary' ? 'summary' : 'overview', {}, 'server_edu');
@@ -671,6 +688,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
 }
 
 export async function eduCleanup(env: Env): Promise<void> {
+  await ensurePages(env).catch(e => console.error('edu pages', e instanceof Error ? e.message : e));
   await eduDaily(env).catch(e => console.error('edu daily', e instanceof Error ? e.message : e));
   const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   await env.DB.batch([

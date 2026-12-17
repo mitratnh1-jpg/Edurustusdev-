@@ -261,13 +261,12 @@
     if (!C || !C.share) return msg('Layanan cloud belum siap. Muat ulang ruang kerja.', 'privacy');
     function json(p, i) { return C.api(p, i).then(function (r) { return r.json(); }); }
     function post(body) { return fetch(qz.quiz.collect.endpoint, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
-    function fresh() { var m = RE.exec(qz.quiz.collect.endpoint || ''); return json('collectors/' + m[1] + '/token', { method: 'POST' }).then(function (d) { K.save(TK, d.admin_token); K.save('edu.quizstudio.procol', qz.quiz.collect.endpoint); return d.admin_token; }); }
+    function fresh() { var m = RE.exec(qz.quiz.collect.endpoint || ''); return json('collectors/' + m[1] + '/token', { method: 'POST' }).then(function (d) { K.save(TK, d.admin_token); return d.admin_token; }); }
     function col() {
-      var c = qz.quiz.collect, last = K.load('edu.quizstudio.procol', ''); c.mode = 'connected';
-      if (!RE.test(c.endpoint || '') && RE.test(last) && K.load(TK, '')) { c.endpoint = last; qz.quiz.registered_hash = ''; persist(); }
+      var c = qz.quiz.collect; c.mode = 'connected';
       if (RE.test(c.endpoint || '')) return K.load(TK, '') ? Promise.resolve(K.load(TK, '')) : fresh();
-      return json('collectors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: String(qz.quiz.title || 'Kuis').slice(0, 80), app: 'quiz-studio' }) })
-        .then(function (d) { c.endpoint = 'https://edu.rutusdev.com/api/edu/q/' + d.id; K.save(TK, d.admin_token); K.save('edu.quizstudio.procol', c.endpoint); qz.quiz.registered_hash = ''; persist(); return d.admin_token; });
+      return json('collectors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto: true, app: 'quiz-studio' }) })
+        .then(function (d) { c.endpoint = 'https://edu.rutusdev.com/api/edu/q/' + d.id; K.save(TK, d.admin_token); qz.quiz.registered_hash = ''; persist(); return d.admin_token; });
     }
     function reg(tk, again) {
       var snap = QS.hash(qz); if (qz.quiz.registered_hash === snap) return Promise.resolve();

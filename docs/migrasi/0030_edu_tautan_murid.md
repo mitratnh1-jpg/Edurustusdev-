@@ -11,6 +11,8 @@ CREATE INDEX IF NOT EXISTS edu_pages_uid_idx ON edu_pages (uid, updated_at);
 
 ## Menerapkan
 
+Worker membuat tabel ini otomatis bila belum ada, jadi langkah ini opsional. Menjalankannya tetap disarankan agar riwayat migrasi D1 rapi.
+
 ```
 npx wrangler d1 migrations apply rutusdev-edu --remote
 ```

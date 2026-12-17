@@ -826,11 +826,12 @@ function cad(){ta.value=r.teks;document.body.appendChild(ta);ta.select();try{doc
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(r.teks).then(ok,cad);else cad()};
 var sp=document.getElementById('axsp'),ep=window.AX_EXEC||CFG.s;
 if(sp&&ep){sp.style.display='';var ai=document.getElementById('axinfo');if(ai)ai.style.display='none';
-sp.onclick=function(){var r=tampil();if(!r.nama||!r.kelas){msg('Isi nama dan kelas dahulu.');return}
-sp.disabled=true;msg('Mengirim...');
+if(window.AX_EXEC&&hb){sp.style.display='none';hb.textContent='Selesai dan kirim nilai';hb.onclick=function(){sp.onclick()}}
+sp.onclick=function(){var r=tampil();if(!r.nama||!r.kelas){msg('Isi nama dan kelas dahulu, lalu tekan '+(window.AX_EXEC?'Selesai dan kirim nilai':'kirim')+' lagi.');return}
+sp.disabled=true;if(hb&&window.AX_EXEC)hb.disabled=true;msg('Mengirim...');
 fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({format:'rutus-materi-submit',ref:window.AX_REF||'',app:window.AX_APP||'',materi:CFG.t,nama:r.nama,kelas:r.kelas,nilai:r.skor,benar:r.benar,soal:r.pg,uraian:r.uraian,refleksi:r.refleksi})})
 .then(function(x){return x.json()}).then(function(x){if(!x.ok)throw 0;msg('Nilai sudah diterima guru.')})
-.catch(function(){sp.disabled=false;msg('Pengiriman belum terkonfirmasi. Periksa internet lalu coba lagi, atau pakai Salin ringkasan.')})}}
+.catch(function(){sp.disabled=false;if(hb)hb.disabled=false;msg('Pengiriman belum terkonfirmasi. Periksa internet lalu coba lagi, atau pakai Salin ringkasan.')})}}
 document.getElementById('axb').onclick=function(){go(i-1)};
 document.getElementById('axn').onclick=function(){go(i+1)};
 document.getElementById('axf').onclick=fs;
