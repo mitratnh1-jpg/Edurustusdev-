@@ -208,6 +208,13 @@
 - Gambar: `web/public/ill/alur/<slug>.webp` (1200×1800, sekitar 100 KB) dan `<slug>-600.webp` (sekitar 45 KB) lewat `srcset`.
 - Tidak ada migrasi database.
 
+## Tambahan: navigasi tab akun dengan panah kiri-kanan
+
+- Baris tab di halaman akun (Ruang kerja, Paket & tagihan, Keranjang, Sekolah, Pengumpul hasil, Cadangan cloud, Berkas) kini memakai tombol panah kiri dan kanan di kedua sisinya (`web/src/akun/TabNav.tsx`).
+- Panah menggeser baris tab; panah yang sudah di ujung diredupkan, dan keduanya disembunyikan bila semua tab sudah muat (desktop).
+- Tab aktif otomatis digeser agar terlihat. Keyboard: panah kiri/kanan pindah tab, Home/End ke tab pertama/terakhir.
+- Tanpa beban server tambahan; murni tampilan di peramban. Lolos 320px tanpa geser horizontal halaman.
+
 ## Langkah manual (berurutan)
 
 1. **Database cloud (proyek SADIRA) → SQL Editor.** Tempel lalu Run:

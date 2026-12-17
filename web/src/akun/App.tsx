@@ -7,6 +7,7 @@ import { Frame, Ruang } from './Ruang';
 import { Skeleton } from './Skel';
 import { Footer } from './Footer';
 import { Kuota } from './Kuota';
+import { TabNav } from './TabNav';
 
 const Paket = lazy(() => import('./Paket'));
 const Sekolah = lazy(() => import('./Sekolah'));
@@ -153,9 +154,7 @@ export default function App() {
       {recovery && <div className="mt-4"><NewPassword done={() => setRecovery(false)} /></div>}
       {err && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{err} <button type="button" className="underline" onClick={() => reload()}>Coba lagi</button></p>}
 
-      <div role="tablist" aria-label="Bagian akun" className="mt-5 flex gap-2 overflow-x-auto pb-1">
-        {tabs.map(t => <button key={t.id} role="tab" type="button" aria-selected={tab === t.id} className="rt-tab shrink-0" onClick={() => go(t.id)}>{t.label}{t.id === 'keranjang' && cart.length ? ` (${cart.length})` : ''}</button>)}
-      </div>
+      <TabNav items={tabs.map(t => ({ id: t.id, label: `${t.label}${t.id === 'keranjang' && cart.length ? ` (${cart.length})` : ''}` }))} active={tab} onPick={id => go(id)} />
       <main className="mt-4" role="tabpanel">
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>

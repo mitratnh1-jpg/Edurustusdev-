@@ -77,3 +77,13 @@
 @media (prefers-reduced-motion: reduce) {
   .au-auth.swap .au-side, .au-auth.swap .au-form { animation: none; }
 }
+
+.rt-tabnav { display: flex; align-items: center; gap: 6px; }
+.rt-tabnav-list { display: flex; gap: 8px; overflow-x: auto; flex: 1 1 auto; min-width: 0; scroll-behavior: smooth; scrollbar-width: none; padding: 2px 0; }
+.rt-tabnav-list::-webkit-scrollbar { display: none; }
+.rt-tabnav-arrow { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--rt-line-strong, #d6d3cc); background: #fff; color: var(--rt-ink, #111); font: 600 20px/1 system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.rt-tabnav-arrow:hover:not(:disabled) { background: var(--rt-sand, #f4f1ea); }
+.rt-tabnav-arrow:disabled { opacity: .3; cursor: default; }
+.rt-tabnav-arrow:focus-visible { outline: 2px solid var(--rt-blue, #2563eb); outline-offset: 2px; }
+.rt-tabnav-list .rt-tab:focus-visible { outline: 2px solid var(--rt-blue, #2563eb); outline-offset: -3px; }
+.rt-tabnav-fit .rt-tabnav-arrow { display: none; }
