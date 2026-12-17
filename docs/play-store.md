@@ -37,3 +37,22 @@ PRO Sekolah hanya dijual di web.
 `npm run test:app` memeriksa pengalihan, blokir, robots, noindex, Origin, dan logika `isApp()`, termasuk bahwa host web tidak berubah.
 
 Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog harga.
+
+## Fase 3: PWA dan hapus akun
+
+### PWA (hanya mode app)
+
+- `installApp()` di `web/src/lib/appMode.ts` menambahkan `<link rel="manifest">` dan `theme-color`, lalu mendaftarkan service worker `/akun/sw.js` (scope `/akun/`). Di `edu.rutusdev.com` tidak ada manifest dan tidak ada service worker.
+- `web/public/manifest.webmanifest`: "Rutusdev Edu: Hadir Guru", short name "Hadir Guru", `start_url` `/akun/`, standalone, tema `#17324D`, ikon 192/512 biasa dan maskable (`icon-maskable-*.png`).
+- Service worker hanya menyimpan aset statis milik sendiri (`/assets/*` cache-first karena nama berkas ber-hash; CSS, JS, gambar lain stale-while-revalidate) dan halaman `/akun/` sebagai cadangan saat luring, maksimal 120 entri. Tidak pernah menyimpan `/api`, `/media`, `/s`, admin, donasi, permintaan selain GET, atau respons dari asal lain (database cloud). Presensi luring tidak dibuat (belum diputuskan); Hadir tetap butuh koneksi.
+- CSP `/akun*` di `web/public/_headers`: `worker-src 'self'; manifest-src 'self'` (sebelumnya `worker-src 'none'`). Halaman lain tidak berubah.
+- `web/public/.well-known/assetlinks.json`: paket `com.rutusdev.edu.hadir` dengan daftar fingerprint kosong, disajikan `application/json`. Isi fingerprint SHA-256 dari Play App Signing pada fase 4.
+
+### Hapus akun (wajib Play)
+
+- Tautan **Hapus akun** (merah) di footer `/akun/`, juga lewat `/akun/#hapus-akun`. Bila belum masuk, halaman meminta masuk dulu lalu jendela terbuka setelah masuk.
+- Jendela berisi daftar data yang terhapus, peringatan untuk paket berbayar aktif dan pemilik paket sekolah, tombol **Unduh ekspor data dulu**, kolom ketik `HAPUS`, dan tombol merah **Hapus akun permanen**.
+- `DELETE /api/edu/account` dengan `{"confirm":"HAPUS"}`: Worker memverifikasi token, menghapus pengguna lewat API admin layanan akun memakai kunci rahasia Worker (`SADIRA_DB_SECRET`, tidak pernah ke peramban), lalu menghapus data D1 dan R2 (`purgeUser`). Data database cloud ikut terhapus karena semua tabel memakai `on delete cascade`. Bila penghapusan D1/R2 gagal, cron harian membersihkannya (`purge_check` mengembalikan akun yang sudah tidak ada).
+- URL penghapusan untuk formulir Play Console: `https://edu.rutusdev.com/akun/#hapus-akun`. Kebijakan privasi menjelaskannya.
+
+Beban server: tidak ada beban rutin baru. Hapus akun memakai satu panggilan ke layanan akun dan beberapa penghapusan D1/R2 saat guru menekan tombol. Service worker mengurangi unduhan ulang aset di aplikasi.

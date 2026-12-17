@@ -25,3 +25,5 @@ Catatan kondisi sistem sebelum aplikasi Android (TWA) dibangun. Dokumen ini tida
 | Aset statis (`/akun/`, `/tools/*`, `/assets/*`) tidak melewati Worker, jadi tidak mendapat header noindex di host app | `robots.txt` host app menolak semua perayap; host app tidak ditautkan dari mana pun |
 | Penghapusan kursi sekolah tidak langsung menghapus cache `edu_ent` | Kedaluwarsa paling lama 10 menit; dicatat untuk perbaikan berikutnya |
 | Login di host app butuh izin asal baru | Langkah manual di `docs/play-store.md` |
+| Hapus akun lalu daftar ulang dengan email yang sama mereset kuota PRO Gratis seumur akun | Akun baru tetap melewati persetujuan admin (kecuali sch.id) |
+| Token lama ES256 tetap lolos verifikasi Worker sampai kedaluwarsa setelah akun dihapus | Hak akses akun yang tidak ada bernilai `none`, jadi tidak bisa menulis; cron membersihkan sisa |

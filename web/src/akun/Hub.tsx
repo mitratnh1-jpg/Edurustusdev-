@@ -61,7 +61,7 @@ function Prices({ cat }: { cat: Cat }) {
   );
 }
 
-export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
+export function Hub({ flow, notice, info }: { flow: Flow; notice?: string; info?: string }) {
   const [cat, setCat] = useState<Cat | null>(null);
   const app = isApp();
   useEffect(() => { if (!app) catalog().then(setCat, () => setCat(null)); }, [app]);
@@ -83,7 +83,7 @@ export function Hub({ flow, notice }: { flow: Flow; notice?: string }) {
     <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
       <div className="mt-4"><ProGratis /></div>
       <div className="mt-6" id="masuk">
-        <Login notice={notice} note={note} />
+        <Login notice={notice} note={note} info={info} />
       </div>
       {cat && !app && <div className="mt-6"><Prices cat={cat} /></div>}
       {!app && <div className="mt-8"><FreeList /></div>}
