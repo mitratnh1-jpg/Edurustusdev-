@@ -228,8 +228,15 @@
 1. Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client ID (Web application) yang sudah dipakai login Google.
 2. Di **Authorized JavaScript origins** tambahkan `https://edu.rutusdev.com` (dan domain lain tempat `/akun/` dibuka). Biarkan Authorized redirect URIs yang lama tetap ada untuk alur cadangan.
 3. Di dasbor database cloud → Authentication → Sign In / Providers → Google: pastikan Client ID yang sama tercantum di kolom Client IDs, dan opsi *Skip nonce checks* tetap mati.
-4. Isi `googleClientId` di `web/public/tools/sadira/pro/config.js` dengan Client ID tersebut (format `angka-xxxx.apps.googleusercontent.com`), commit, deploy.
+4. `googleClientId` di `web/public/tools/sadira/pro/config.js` sudah diisi dengan Client ID web aplikasi. Bila Client ID diganti, ubah nilai ini lalu deploy.
 5. Uji: buka `/akun/`, tombol Google tampil sebagai tombol resmi Google; masuk berhasil tanpa halaman pengalihan.
+
+## Catatan: langganan sekolah (pemilik dan guru undangan)
+
+- Pemilik paket sekolah adalah admin pengendali: melihat kursi terpakai, menambah guru lewat email, membatalkan undangan, dan melepas guru (tab Sekolah). Pemilik ikut memakai satu kursi.
+- Guru yang sudah punya akun langsung mendapat kursi; guru yang belum punya akun mendapat undangan yang otomatis diklaim saat pertama masuk dengan email itu (email atau Google).
+- Guru dengan kursi langsung mendapat paket PRO sekolah tanpa persetujuan admin PRO Gratis, dan tidak bisa mengelola kursi. Guru yang dilepas kehilangan paket sekolah.
+- Uji: `supabase/tests/edu_sekolah_undangan.sql` (11 cek).
 
 ## Langkah manual (berurutan)
 
