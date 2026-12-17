@@ -1,45 +1,22 @@
 import { useEffect } from 'react';
-import { PERIODS, rp, rpc, tgl, ukuran, type Cloud, type Me, type Order } from './lib';
+import { PERIODS, rp, rpc, tgl, type Cloud, type Me, type Order } from './lib';
 import { Pay, STATUS } from './Bayar';
 import { Catalog } from './Cart';
 import Sadira from './Sadira';
 
-function Bar({ label, used, max, fmt = (n: number) => String(n) }: { label: string; used: number; max: number; fmt?: (n: number) => string }) {
-  const pct = max > 0 ? Math.min(100, Math.round(used / max * 100)) : 0;
-  return (
-    <div>
-      <div className="flex justify-between text-sm"><span>{label}</span><span className="text-neutral-700">{fmt(used)} / {max > 0 ? fmt(max) : '-'}</span></div>
-      <div className="mt-1 h-2 rounded-full bg-neutral-200" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-2 rounded-full ${pct >= 90 ? 'bg-red-600' : 'bg-[#0369A1]'}`} style={{ width: pct + '%' }} />
-      </div>
-    </div>
-  );
-}
-
 const what = (o: Order) => o.items.map(i => `${i.name} · ${PERIODS.find(p => p.id === i.period)?.label || i.months + ' bulan'}${i.school_name ? ' · ' + i.school_name : ''}`).join(', ');
 
-export default function Paket({ me, cloud, reload, pick, onPaid }: { me: Me; cloud: Cloud | null; reload: (fresh?: boolean) => Promise<void>; pick?: string; onPaid: () => void }) {
+export default function Paket({ me, reload, pick, onPaid }: { me: Me; cloud: Cloud | null; reload: (fresh?: boolean) => Promise<void>; pick?: string; onPaid: () => void }) {
   useEffect(() => {
     if (!pick) return;
     const t = setTimeout(() => document.getElementById(pick === 'sadira' ? 'sadira' : 'plan-' + pick)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     return () => clearTimeout(t);
   }, [pick]);
-  const e = me.entitlement, u = cloud?.usage;
+  const e = me.entitlement;
   const r = () => reload(true);
   const open = me.orders.filter(o => o.status === 'pending' || o.status === 'submitted');
   return (
     <div className="space-y-5">
-      <section className="rt-card p-5">
-        <h2 className="text-lg font-semibold">Pemakaian</h2>
-        {e.status === 'none'
-          ? <p className="mt-2 text-sm text-neutral-700">Belum ada paket PRO. Aplikasi versi Free tetap bisa dipakai; data tersimpan di perangkat Anda.</p>
-          : <div className="mt-3 grid sm:grid-cols-3 gap-4">
-              <Bar label="Cadangan cloud" used={u?.docs || 0} max={e.docs_limit} />
-              <Bar label="Penyimpanan" used={(u?.doc_bytes || 0) + (u?.file_bytes || 0)} max={e.storage_mb * 1048576} fmt={ukuran} />
-              <Bar label="Kiriman murid bulan ini" used={u?.submissions_month || 0} max={e.submissions_month} />
-            </div>}
-      </section>
-
       {open.length > 0 && (
         <section id="tagihan" className="rt-card p-5">
           <h2 className="text-lg font-semibold">Tagihan berjalan</h2>
@@ -61,7 +38,7 @@ export default function Paket({ me, cloud, reload, pick, onPaid }: { me: Me; clo
       )}
 
       <section aria-labelledby="pilih" className="space-y-3">
-        <h2 id="pilih" className="text-lg font-semibold">{e.status === 'none' ? 'Pilih paket' : 'Tambah, perpanjang, atau ganti paket'}</h2>
+        <h2 id="pilih" className="text-lg font-semibold">{e.status === 'none' || e.trial ? 'Pilih paket berbayar' : 'Tambah, perpanjang, atau ganti paket'}</h2>
         <p className="text-sm text-neutral-700">Masukkan paket ke keranjang, pilih periode 3, 6, atau 12 bulan (12 bulan dihitung 10 bulan), lalu checkout dan bayar sekali lewat transfer bank. Perpanjangan menambah masa aktif dari tanggal berakhir paket yang sama.</p>
         <Catalog plans={me.plans} pick={pick} ent={e} sadiraLabel="Ke bagian SADIRA PRO" sadiraPrice={me.sadira?.price} onSadira={() => document.getElementById('sadira')?.scrollIntoView({ behavior: 'smooth' })} />
       </section>

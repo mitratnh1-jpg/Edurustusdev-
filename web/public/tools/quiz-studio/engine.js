@@ -75,7 +75,7 @@
       if (opts.preview) rootEl.append(el('div', { class: 'qs-notice' }, 'Mode pratinjau: pengawasan dan pengiriman hasil dinonaktifkan.'));
       if (prev && prev.status === 'submitted' && prev.report && Q.attempt_limit === 1) { rootEl.append(el('div', { class: 'qs-notice' }, 'Kuis ini sudah dikumpulkan dari perangkat ini.'), el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { st = prev; showResult(prev.report, prev.server_result); } }, 'Lihat hasil')); return; }
       if (prev && prev.status === 'running' && prev.q_version === (Q.version || 1)) {
-        rootEl.append(el('div', { class: 'qs-card' }, el('b', {}, 'Ada pengerjaan yang belum selesai atas nama ' + (prev.student.name || '-') + '.'), el('br'), el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { resume(prev); } }, 'Lanjutkan'), el('button', { type: 'button', class: 'qs-btn', onclick: function () { lsDel(KEY); intro(); } }, 'Mulai baru')));
+        rootEl.append(el('div', { class: 'qs-card' }, el('b', {}, 'Ada pengerjaan yang belum selesai atas nama ' + (prev.student.name || '-') + '.'), el('br'), el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { resume(prev); } }, 'Lanjutkan'), el('button', { type: 'button', class: 'qs-btn qs-danger', onclick: function () { lsDel(KEY); intro(); } }, 'Mulai baru')));
         return;
       }
       var f = el('div', { class: 'qs-card' }, el('div', { class: 'qs-fld' }, el('label', { for: 'qs-name' }, 'Nama lengkap'), name), idn.ask_class !== false ? el('div', { class: 'qs-fld' }, el('label', { for: 'qs-class' }, 'Kelas'), kls) : null, idn.ask_number ? el('div', { class: 'qs-fld' }, el('label', { for: 'qs-num' }, 'Nomor absen (opsional)'), num) : null, err);

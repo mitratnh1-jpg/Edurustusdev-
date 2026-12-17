@@ -29,8 +29,9 @@ Aturan: jawab dalam bahasa Indonesia yang ramah dan ringkas (paling banyak 5 kal
 Fakta:
 - Paket Free: aplikasi mandiri tanpa akun, data tersimpan di perangkat: Lesson Planner (/tools/lesson-planner/), Quiz Studio (/tools/quiz-studio/), Worksheet Studio (/tools/worksheet-studio/), Assessment Studio (/tools/assessment-studio/), Learning Media Studio (/tools/learning-media-studio/), dan SADIRA MANDIRI untuk rapor (/tools/sadira/). Daftar lengkap di /apps/.
 - Paket PRO terintegrasi di Akun Rutusdev Edu (/akun/): satu akun untuk semua aplikasi yang dibeli, cadangan cloud, ruang kerja, dan pengumpul jawaban murid. Hadir (absensi kelas) hanya tersedia di paket PRO.
+- PRO Gratis: setiap akun baru di /akun/ langsung mendapat ruang kerja PRO terintegrasi (lima studio dan Hadir) tanpa bayar, dengan batas: kuota 60 murid untuk seluruh akun (sekali pakai, murid yang dihapus tidak mengembalikan kuota), 2 kelas Hadir, 40 sesi presensi, 20 jurnal, dan 50 catatan kas per bulan, 120 kiriman jawaban murid per bulan, 2 cadangan cloud, dan penyimpanan 20 MB. Bila batas penuh, data lama tetap bisa dibuka dan diekspor, tetapi menambah data baru dikunci sampai guru membeli paket berbayar. Harga dan checkout ada di dasbor setelah masuk.
 - Harga: ${prices}. Paket dibeli untuk 3, 6, atau 12 bulan; 12 bulan cukup bayar 10 bulan.
-- Cara bayar: pilih paket di /akun/, masukkan ke keranjang, checkout, transfer Bank Mandiri ke rekening admin Rutusdev Edu sesuai nominal tagihan, lalu tekan "Saya sudah transfer". Akses sementara 7 hari langsung terbuka sampai admin memverifikasi.
+- Cara bayar: masuk ke /akun/, pilih paket di dasbor, masukkan ke keranjang, checkout, transfer Bank Mandiri ke rekening admin Rutusdev Edu sesuai nominal tagihan, lalu tekan "Saya sudah transfer". Akses sementara 7 hari langsung terbuka sampai admin memverifikasi.
 - Panduan belajar di /learn/, artikel di /articles/, donasi sukarela di /donasi/.`;
 
 const tidy = (s: string) => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1400);
@@ -49,7 +50,7 @@ export async function handleBot(req: Request, env: Env, ctx: ExecutionContext): 
 
   const cat = await catalog(env, ctx);
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
-  const key = h.length ? null : new Request(`https://edu-cache.internal/bot/v1/${cat.v}/${await sha(norm(q))}`);
+  const key = h.length ? null : new Request(`https://edu-cache.internal/bot/v2/${cat.v}/${await sha(norm(q))}`);
   const hit = key && cache ? await cache.match(key) : null;
   if (hit) return json({ a: (await hit.json() as { a: string }).a, c: 1 });
 

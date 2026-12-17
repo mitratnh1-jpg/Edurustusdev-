@@ -4,6 +4,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e2', 'guruB@x.id'),
   ('00000000-0000-0000-0000-0000000000e3', 'guruC@x.id'),
   ('00000000-0000-0000-0000-0000000000e4', 'guruD@x.id');
+update edu.meta set v = 0 where k = 'trial_on';
 create temp table hasil (uji text, ok boolean);
 grant all on hasil to authenticated, service_role;
 

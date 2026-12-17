@@ -5,8 +5,8 @@ import { TurnstileWidget, type TurnstileHandle } from './Turnstile';
 type Mode = 'masuk' | 'daftar' | 'lupa';
 
 const TEXT: Record<Mode, { title: string; sub: string; submit: string; side: string; sideText: string; sideBtn: string; sideMode: Mode }> = {
-  masuk: { title: 'Masuk ke Akun Rutusdev Edu', sub: 'Satu akun untuk paket PRO, ruang kerja aplikasi, Hadir, dan SADIRA PRO.', submit: 'Masuk', side: 'Belum punya akun?', sideText: 'Daftar sekali, lalu pilih paket. Aplikasi yang dibayar langsung terbuka di ruang kerja akun.', sideBtn: 'Daftar sekarang', sideMode: 'daftar' },
-  daftar: { title: 'Buat akun guru', sub: 'Satu akun untuk semua aplikasi PRO. Paket dipilih dan dibayar setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
+  masuk: { title: 'Masuk ke Akun Rutusdev Edu', sub: 'Satu akun untuk PRO Gratis, paket berbayar, ruang kerja aplikasi, Hadir, dan SADIRA PRO.', submit: 'Masuk', side: 'Belum punya akun?', sideText: 'Daftar sekali dan PRO Gratis langsung aktif. Upgrade ke paket berbayar kapan saja dari dasbor.', sideBtn: 'Daftar sekarang', sideMode: 'daftar' },
+  daftar: { title: 'Buat akun guru', sub: 'PRO Gratis aktif begitu akun dibuat. Paket berbayar dipilih dan dibayar di dasbor setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja, melihat kuota, dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
   lupa: { title: 'Pulihkan kata sandi', sub: 'Masukkan email akun. Tautan untuk membuat kata sandi baru dikirim bila email terdaftar.', submit: 'Kirim tautan pemulihan', side: 'Ingat kata sandi?', sideText: 'Kembali ke halaman masuk dan lanjutkan ke ruang kerja.', sideBtn: 'Masuk', sideMode: 'masuk' },
 };
 

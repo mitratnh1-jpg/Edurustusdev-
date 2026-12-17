@@ -45,7 +45,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           <button type="button" onClick={() => window.location.reload()} style={{ padding: '10px 14px', borderRadius: 7, border: '1px solid #0369A1', background: '#0369A1', color: '#fff', cursor: 'pointer' }}>
             Muat ulang
           </button>
-          <button type="button" onClick={this.resetData} style={{ padding: '10px 14px', borderRadius: 7, border: '1px solid #d3cdc5', background: '#fff', cursor: 'pointer' }}>
+          <button type="button" onClick={this.resetData} style={{ padding: '10px 14px', borderRadius: 7, border: '1px solid #e7a9a3', background: '#fff', color: '#9b1c12', cursor: 'pointer' }}>
             Hapus data tersimpan, lalu muat ulang
           </button>
         </div>

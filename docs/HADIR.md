@@ -81,6 +81,8 @@ psql -d th -v ON_ERROR_STOP=1 -f supabase/tests/hadir_smoke.sql
 
 Sebelumnya, pasang `pgcrypto` di skema `extensions` dan buat peran `service_role`, sama seperti uji SADIRA. Hasil yang diharapkan: `HADIR: semua uji lulus`.
 
+Batas PRO Gratis (kuota 60 murid untuk seluruh akun lewat `edu.student_quota_take`, 2 kelas, 40 sesi presensi, 20 jurnal, dan 50 catatan kas per bulan) ditegakkan trigger database; lihat `docs/EDU-PRO.md` bagian Tiga tingkat dan uji `supabase/tests/edu_pro_gratis.sql`.
+
 Yang diperiksa uji ini:
 
 - Token hanya dikembalikan saat dibuat; `token_hash` tidak terbaca.

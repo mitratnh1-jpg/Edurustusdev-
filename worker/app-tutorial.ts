@@ -111,7 +111,7 @@ const sadiraTutorial = shell('Cara memakai SADIRA',
   ], '/tools/sadira/', 'Buka SADIRA');
 
 const hadirTutorial = shell('Cara memakai Hadir',
-  'Versi Free: maksimal 2 kelas. Versi PRO (kelas tanpa batas, di ruang kerja akun) tersedia lewat Lisensi PRO Hadir atau Paket PRO Terintegrasi (PRO Guru Complete dan PRO Sekolah). Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
+  'Hadir dipakai dengan akun guru. Akun baru mendapat PRO Gratis: 2 kelas dan kuota 60 murid untuk seluruh akun (sekali pakai), serta 40 sesi presensi, 20 jurnal, dan 50 catatan kas per bulan. Kelas dan murid tanpa batas tersedia lewat Lisensi PRO Hadir atau Paket PRO Terintegrasi (PRO Guru Complete dan PRO Sekolah). Masuk dengan akun guru Rutusdev Edu, yaitu akun yang sama dengan SADIRA PRO. Atau coba dulu dengan data contoh tanpa akun.',
   [
     step('1. Masuk', ['Tekan <b>Masuk dengan Akun Rutusdev Edu</b>. Masuk sekali dengan Google atau email, lalu Anda kembali ke Hadir.', 'Ingin mencoba dulu? Tekan <b>Data Contoh</b>. Data contoh hanya ada di peramban ini.']),
     step('2. Kelas dan murid', ['Buat kelas lewat menu kelas.', 'Tambahkan murid satu per satu atau impor dari Excel.']),

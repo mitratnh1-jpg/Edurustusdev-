@@ -15,7 +15,7 @@ Baca seluruh file ini sebelum mengubah apa pun. Aturan berlaku untuk setiap edit
 9. Dilarang membuat dua tombol dengan fungsi sama dalam satu halaman.
 10. Wajib lazy loading dengan skeleton agar pemuatan halaman efisien: komponen berat dimuat dengan `React.lazy` dan `Suspense` yang fallback-nya skeleton (lihat `web/src/perangkat-ajar/Skeleton.tsx` dan `web/src/admin/Skel.tsx`).
 11. Panel editor yang panjang harus tertutup secara bawaan dan terbuka hanya saat pengguna menekan tombolnya.
-12. Semua modal atau halaman mengambang punya tombol keluar (X) berwarna merah. Pakai `FloatingSheet`.
+12. Semua modal atau halaman mengambang punya tombol keluar (X) berwarna merah. Pakai `FloatingSheet`. Semua tombol Keluar (log out) dan tombol yang berisiko menghilangkan atau menimpa data (hapus, reset, kosongkan, ubah data, ganti semua, isi ulang dari sumber, pulihkan kuota) juga merah: `rt-btn-danger` (React), `eh-btn eh-danger` (header), `btn danger` (admin dan SADIRA), `btn-danger` (Kit/Quiz, otomatis dari label lewat `Kit.RISKY`), `we-danger` (Worksheet), `qs-danger`, `al-danger`.
 
 ## Server, data, dan keamanan
 

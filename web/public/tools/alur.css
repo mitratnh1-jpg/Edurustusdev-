@@ -1,7 +1,7 @@
 /* Gaya alur bersama (berkas terpisah karena CSP menolak style inline) */
 .al-card{border:1px solid #cfc9c1;border-radius:12px;padding:1rem;margin:.8rem 0;background:#fff}
 .al-btn{min-height:44px;padding:0 1.1rem;border-radius:999px;border:1px solid #cfc9c1;background:#fff;font:700 .95rem Inter,sans-serif;color:#080B14;cursor:pointer}
-.al-pri{background:#F6C744;border-color:#F6C744}.al-btn:disabled{opacity:.5}
+.al-pri{background:#F6C744;border-color:#F6C744}.al-btn.al-danger{border-color:#9b1c12;color:#9b1c12}.al-btn.al-danger:hover{background:#fdecea}.al-btn:disabled{opacity:.5}
 .al-pick .al-btn{width:100%;min-height:58px;font-size:1.1rem}
 .al-row{display:flex;gap:.4rem;margin:.4rem 0}.al-row textarea{flex:1;font:inherit;font-size:16px}
 /* Pill navbar seperti landing page */

@@ -27,6 +27,7 @@ a{color:var(--cer);text-underline-offset:3px}a:hover{color:var(--ink)}
 .btn-ink{background:var(--wb);color:var(--ink)}.btn-ink:hover{background:var(--wb2);color:var(--ink)}
 .btn-sky{background:var(--yel);color:var(--ink)}.btn-sky:hover{background:var(--yel2);color:var(--ink)}
 .btn-line{background:#fff;color:var(--ink);border-color:var(--ink)}
+.btn-danger{background:#fff;color:#9b1c12;border-color:#9b1c12}.btn-danger:hover{background:#fdecea;color:#9b1c12}
 .chip{display:inline-block;background:var(--powder);color:var(--cer);font-size:.74rem;font-weight:700;padding:.2rem .7rem;border-radius:999px;letter-spacing:.02em}.chip-ok{background:var(--p-mint);color:#0B6B3A}
 /* tipografi */
 .h0,.h1,.h2,.h3{font-weight:700;letter-spacing:-.045em;line-height:1.04;margin:.4em 0}

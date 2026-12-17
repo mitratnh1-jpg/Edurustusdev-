@@ -209,4 +209,37 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
   delete env.AI; delete env.BOT_DAILY; globalThis.caches = prevCaches;
 }
 
+{
+  const U3 = '00000000-0000-0000-0000-0000000000c3', T3 = jwt(U3);
+  ents[U3] = { status: 'active', plan: 'trial', plan_name: 'PRO Gratis', trial: true, trial_students: 60, features: ['assessment-studio', 'hadir', 'learning-media-studio', 'lesson-planner', 'quiz-studio', 'studio', 'worksheet-studio'], docs_limit: 2, storage_mb: 20, submissions_month: 2 };
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init = {}) => String(u) === URLDB + '/auth/v1/user' && (init.headers.Authorization || '').slice(7) === T3 ? Response.json({ id: U3, email: 'c@x.id' }) : prevFetch(u, init);
+  r = await call('/api/edu/me?fresh=1', { headers: auth(T3) }); j = await r.json();
+  ok(j.entitlement.trial && j.usage.submissions_total === 0, 'PRO Gratis: hak akses dan pemakaian akun');
+  r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T3, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'Gratis' }) }); j = await r.json();
+  ok(r.status === 200 && j.id, 'PRO Gratis: boleh membuat pengumpul');
+  const gid = j.id, gpost = (b) => call('/api/edu/q/' + gid, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(b) });
+  const wsg = (n) => ({ ...ws, attempt: 'g-' + n, student: { name: 'Murid ' + n, class: '7B' } });
+  r = await gpost(wsg(1)); j = await r.json(); ok(j.ok, 'PRO Gratis: kiriman 1 diterima');
+  r = await gpost(wsg(2)); j = await r.json(); ok(j.ok, 'PRO Gratis: kiriman 2 diterima');
+  r = await gpost(wsg(3)); j = await r.json(); ok(j.ok, 'PRO Gratis: toleransi 10% lembar kerja');
+  r = await gpost(wsg(4)); j = await r.json(); ok(!j.ok && /PRO Gratis guru bulan ini/.test(j.message), 'PRO Gratis: jatah kiriman bulanan habis');
+  await call('/api/edu/collectors/' + gid, { method: 'DELETE', headers: auth(T3) });
+  r = await call('/api/edu/me', { headers: auth(T3) }); j = await r.json();
+  ok(j.usage.submissions_month === 3 && j.usage.submissions_total === 3, 'PRO Gratis: hapus pengumpul tidak mengembalikan jatah bulan ini');
+  db.prepare("DELETE FROM edu_usage WHERE uid = ? AND month <> 'all'").run(U3);
+  r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T3, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'Bulan baru' }) }); j = await r.json();
+  const gid2 = j.id;
+  r = await call('/api/edu/q/' + gid2, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(wsg(5)) }); j = await r.json();
+  ok(j.ok, 'PRO Gratis: jatah kiriman diisi ulang bulan berikutnya');
+  for (let i = 0; i < 2; i++) await call('/api/edu/docs/lesson-planner/s' + i, { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i }) });
+  r = await call('/api/edu/docs/lesson-planner/s9', { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i: 9 }) }); j = await r.json();
+  ok(r.status === 409 && /Batas 2 cadangan/.test(j.detail) && /Beli paket berbayar/.test(j.detail), 'PRO Gratis: batas 2 cadangan menawarkan paket berbayar');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'restore', args: { user_id: U3, amount: 2 } }); ok(r.status === 400, 'PRO Gratis admin: pemulihan wajib alasan');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'restore_submissions', args: { user_id: U3, amount: 2, reason: 'kiriman uji coba guru' } }); ok(r.status === 400, 'PRO Gratis admin: kiriman bulanan tidak dipulihkan manual');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'cfg_set', args: { key: 'catalog', value: 1, reason: 'kunci liar uji' } }); ok(r.status === 400, 'PRO Gratis admin: kunci pengaturan divalidasi');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'cfg_set', args: { key: 'trial_students', value: -5, reason: 'nilai negatif uji' } }); ok(r.status === 400, 'PRO Gratis admin: nilai negatif ditolak');
+  globalThis.fetch = prevFetch;
+}
+
 console.log(fail ? `\n${fail} GAGAL` : '\nEDU: SEMUA LULUS'); process.exit(fail ? 1 : 0);

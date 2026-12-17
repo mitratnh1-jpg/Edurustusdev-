@@ -91,15 +91,17 @@ export const APP_NAMES: Record<string, string> = {
 };
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[] };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_submissions?: number };
 export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
 export type Period = 'quarter' | 'semester' | 'year';
 export type OrderItem = { plan: string; name: string; period: Period | 'month'; months: number; amount: number; school_id: string | null; school_name: string | null };
 export type Order = { order_id: string; reference: string; items: OrderItem[]; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; submitted_at: string | null; review_note: string | null; created_at: string; expires_at: string };
 export type School = { school_id: string; name: string; capacity: number; seats: { email: string; owner: boolean }[]; invites: string[] };
 export type Sadira = { status: 'active' | 'pending' | 'suspended' | 'admin' | 'none'; price: number };
-export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira };
-export type Usage = { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number; month: string };
+export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira; hadir_students?: number; trial?: Trial | null };
+export type TrialCaps = { classes: number; attendance_sessions: number; journals: number; finances: number };
+export type Trial = TrialCaps & { students_used: number; students_cap: number; caps: TrialCaps };
+export type Usage = { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number; submissions_total?: number; month: string };
 export type Cloud = { entitlement: Ent; usage: Usage };
 
 export type AppDef = { slug: string; name: string; path: string; plan: string; desc: string };
@@ -109,12 +111,13 @@ export const APPS: AppDef[] = [
   { slug: 'worksheet-studio', name: 'Worksheet Studio', path: '/tools/worksheet-studio/', plan: 'worksheet', desc: 'Lembar kerja interaktif dan pengumpulan hasil' },
   { slug: 'assessment-studio', name: 'Assessment Studio', path: '/tools/assessment-studio/', plan: 'assess', desc: 'Kisi-kisi dan kartu soal' },
   { slug: 'learning-media-studio', name: 'Learning Media Studio', path: '/tools/learning-media-studio/', plan: 'media', desc: 'Media pembelajaran dan ilustrasi' },
-  { slug: 'hadir', name: 'Hadir', path: '/tools/hadir/', plan: 'hadir', desc: 'Presensi, nilai, jurnal, dan kas kelas tanpa batas kelas' },
+  { slug: 'hadir', name: 'Hadir', path: '/tools/hadir/', plan: 'hadir', desc: 'Presensi, nilai, jurnal, dan kas kelas' },
   { slug: 'sadira', name: 'SADIRA PRO', path: '/tools/sadira/pro/', plan: '', desc: 'Antrean pengambilan rapor terkelola, bayar per sesi' },
 ];
 export const SERVICES: Record<string, string> = Object.fromEntries(APPS.map(a => [a.path, a.name]));
 export const appByPath = (p: string) => APPS.find(a => a.path === p);
 export const isPro = (e: Ent | undefined) => e?.status === 'active';
+export const isTrial = (e: Ent | undefined) => isPro(e) && !!e?.trial;
 export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && (a.slug === 'sadira' || !!e?.features.includes(a.slug));
 export function appStatus(e: Ent | undefined, a: AppDef): { on: boolean; until?: string; provisional?: boolean } {
   const it = (e?.items || []).filter(i => i.features.includes(a.slug) && new Date(i.ends_at).getTime() > Date.now()).sort((x, y) => +new Date(y.ends_at) - +new Date(x.ends_at))[0];

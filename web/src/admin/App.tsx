@@ -32,7 +32,7 @@ export default function App() {
   useEffect(() => { if (me?.role === 'admin') loadSadira(); }, [me, loadSadira]);
   useEffect(() => { const f = () => startTransition(() => setTab(location.hash.slice(2) || 'dashboard')); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   const go = useCallback((k: string) => { location.hash = '/' + k; setDrawer(false); window.scrollTo(0, 0); }, []);
-  if (!me || !meta) return <main className="solo">{err ? <><p className="err">{err}</p><button className="btn" onClick={() => location.reload()}>Coba lagi</button><button className="btn" onClick={signOut}>Keluar</button></> : <div className="boot" role="status" aria-busy="true" aria-label="Memuat"><div className="boot-top" /><div className="boot-body"><div className="boot-side"><i className="sk" /><i className="sk" /><i className="sk" /><i className="sk" /></div><div className="boot-main"><i className="sk sk-t" /><i className="sk sk-b" /><i className="sk sk-b" /></div></div></div>}</main>;
+  if (!me || !meta) return <main className="solo">{err ? <><p className="err">{err}</p><button className="btn" onClick={() => location.reload()}>Coba lagi</button><button className="btn danger" onClick={signOut}>Keluar</button></> : <div className="boot" role="status" aria-busy="true" aria-label="Memuat"><div className="boot-top" /><div className="boot-body"><div className="boot-side"><i className="sk" /><i className="sk" /><i className="sk" /><i className="sk" /></div><div className="boot-main"><i className="sk sk-t" /><i className="sk sk-b" /><i className="sk sk-b" /></div></div></div>}</main>;
   const ent = meta.entities.find(e => e.key === tab);
   const label = (k: string) => LABEL[k] || meta.entities.find(e => e.key === k)?.plural || k;
   const ok = (k: string) => LABEL[k] ? (['settings', 'analytics', 'activity', 'sadira_pro', 'edu_pro'].includes(k) ? me.role === 'admin' || k === 'analytics' : true) : !!meta.entities.find(e => e.key === k);
@@ -55,7 +55,7 @@ export default function App() {
     </header>
     <div className="body">
       <aside className="side"><nav aria-label="Menu admin">{menu}</nav><div className="sfoot"><b>Rutusdev Edu Admin</b><span>Konten, aplikasi, dan traffic dalam satu panel.</span></div></aside>
-      {drawer && <div className="drawer"><div className="shade" onClick={() => setDrawer(false)} /><div className="dsheet"><nav aria-label="Menu admin">{menu}</nav><button className="btn wide" onClick={signOut}>Keluar akun</button></div></div>}
+      {drawer && <div className="drawer"><div className="shade" onClick={() => setDrawer(false)} /><div className="dsheet"><nav aria-label="Menu admin">{menu}</nav><button className="btn wide danger" onClick={signOut}>Keluar akun</button></div></div>}
       <main><div className={'wrap' + (pending ? ' is-pending' : '')} aria-busy={pending}><Suspense fallback={<SkelPage />}>
         {tab === 'dashboard' ? <Dashboard meta={meta} go={go} sadira={me.role === 'admin' ? sadira : null} /> : tab === 'sadira_pro' && me.role === 'admin' ? <SadiraPro onChange={loadSadira} /> : tab === 'edu_pro' && me.role === 'admin' ? <EduPro onChange={loadSadira} /> : tab === 'media' ? <Media /> : tab === 'settings' && me.role === 'admin' ? <Settings meta={meta} /> : tab === 'analytics' ? <Analytics /> : tab === 'activity' && me.role === 'admin' ? <Activity />
           : tab === 'prompt_studio' ? <PromptStudio meta={meta} onOpen={(e, fill) => { setPrefill(fill); go(e); }} />

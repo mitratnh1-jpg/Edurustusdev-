@@ -4,6 +4,7 @@ import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
 import { EduCosts, EduReports } from './EduCost';
+import { EduTrial, TrialUser } from './EduTrial';
 
 type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null; submitted_at?: string | null };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
@@ -73,12 +74,12 @@ function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: 
   </details>);
 }
 
-const ACT: Record<string, string> = { order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
+const ACT: Record<string, string> = { order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', trial_cfg: 'Atur PRO Gratis', trial_restore: 'Pulihkan kuota murid', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
 const STATUS: Record<string, string> = { active: 'Aktif', grace: 'Masa tenggang', none: 'Free' };
 const mb = (n: number) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
 const save = (name: string, text: string, type: string) => { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
 const csv = (rows: Row[]) => { const k = Object.keys(rows[0] || {}); const c = (v: unknown) => { const t = v == null ? '' : String(v); return /[",\n;]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"' : t; }; return [k.join(','), ...rows.map(r => k.map(x => c(r[x])).join(','))].join('\n'); };
-const auditText = (a: Audit) => { const d = a.detail || {}; return [d.plan, d.days ? d.days + ' hari' : '', d.total ? rp(Number(d.total)) : '', d.reference, d.reason, d.before && d.after ? `${rp(Number((d.before as Row).monthly_price))} → ${rp(Number((d.after as Row).monthly_price))}` : ''].filter(Boolean).join(' · '); };
+const auditText = (a: Audit) => { const d = a.detail || {}; return [d.plan, d.days ? d.days + ' hari' : '', d.total ? rp(Number(d.total)) : '', d.reference, d.reason, d.before && d.after && typeof d.before === 'object' ? `${rp(Number((d.before as Row).monthly_price))} → ${rp(Number((d.after as Row).monthly_price))}` : d.key ? `${d.key}: ${String(d.before ?? '—')} → ${String(d.after)}` : d.amount ? `${String(d.before)} → ${String(d.after)} murid` : ''].filter(Boolean).join(' · '); };
 
 function Kpis({ m }: { m: Metrics }) {
   const k: [string, string, string][] = [
@@ -136,6 +137,7 @@ function Customer({ id, plans, onDone, close }: { id: string; plans: PlanRow[]; 
         {u.usage && <div><dt>Kiriman murid bulan ini</dt><dd>{u.usage.submissions_month} dari {String(e.submissions_month ?? 0)} · {u.collectors || 0} pengumpul</dd></div>}
         <div><dt>Akun dibuat / masuk terakhir</dt><dd>{fmt(u.created_at)} · {u.last_sign_in_at ? fmt(u.last_sign_in_at) : '—'}</dd></div>
       </dl>
+      {(e.trial || !u.subscriptions.length) && <TrialUser id={u.user_id} onDone={onDone} />}
       {u.schools.length > 0 && <div className="tbl"><table><thead><tr><th>Sekolah</th><th>Peran</th><th>Kursi</th><th>Guru</th></tr></thead><tbody>
         {u.schools.map(s => <tr key={s.school_id}><td>{s.name}</td><td>{s.owner ? 'Pemilik' : 'Anggota'}</td><td className="mono">{(s.seats || []).length}/{s.capacity}{(s.invites || []).length ? ` + ${(s.invites || []).length} undangan` : ''}</td><td>{(s.seats || []).join(', ')}</td></tr>)}
       </tbody></table></div>}
@@ -204,7 +206,7 @@ function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => voi
   return (<section className="box" id="edu-plans"><h3><Icon n="tag" />Produk dan harga</h3>
     <p className="dim">Harga di katalog tersimpan di cache paling lama 5 menit; checkout selalu memakai harga database saat itu. Tagihan yang sudah dibuat tidak berubah. Setiap perubahan dicatat sebelum/sesudah.</p>
     <div className="tbl"><table><thead><tr><th>Paket</th><th>Jenis</th><th>Bulanan</th><th>Kuota</th><th>Dijual</th><th><span className="sr-only">Ubah</span></th></tr></thead><tbody>
-      {plans.map(x => <tr key={x.code}><td>{x.name}</td><td>{x.kind === 'app' ? 'Lisensi aplikasi' : x.seats > 1 ? `Terintegrasi · ${x.seats} kursi` : 'Terintegrasi'}</td><td className="mono">{rp(x.monthly_price)}</td><td>{x.docs_limit} cadangan · {x.storage_mb} MB · {x.submissions_month} kiriman</td><td>{x.active ? 'Ya' : 'Tidak'}</td><td><button type="button" className="btn" onClick={() => { setEd(x.code); setV({}); setErr(''); }}>Ubah</button></td></tr>)}
+      {plans.map(x => <tr key={x.code}><td>{x.name}</td><td>{x.kind === 'app' ? 'Lisensi aplikasi' : x.seats > 1 ? `Terintegrasi · ${x.seats} kursi` : 'Terintegrasi'}</td><td className="mono">{rp(x.monthly_price)}</td><td>{x.docs_limit} cadangan · {x.storage_mb} MB · {x.submissions_month} kiriman</td><td>{x.active ? 'Ya' : 'Tidak'}</td><td><button type="button" className="btn danger" onClick={() => { setEd(x.code); setV({}); setErr(''); }}>Ubah</button></td></tr>)}
     </tbody></table></div>
     {p && <form className="form" onSubmit={async e => {
       e.preventDefault(); setErr('');
@@ -223,7 +225,7 @@ function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => voi
       <div className="fld"><label htmlFor="pe-active">Status jual</label><select id="pe-active" value={String(v.active ?? p.active)} onChange={e => setV(o => ({ ...o, active: e.target.value === 'true' }))}><option value="true">Dijual</option><option value="false">Tidak dijual</option></select></div>
       <div className="fld wide"><label htmlFor="pe-reason">Alasan perubahan</label><input id="pe-reason" maxLength={300} value={String(v.reason || '')} onChange={e => setV(o => ({ ...o, reason: e.target.value }))} /></div>
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="foot"><button className="btn pri" disabled={busy}>Simpan</button><button type="button" className="btn" onClick={() => setEd('')}>Batal</button></div>
+      <div className="foot"><button className="btn danger" disabled={busy}>Simpan perubahan</button><button type="button" className="btn" onClick={() => setEd('')}>Batal</button></div>
     </form>}
   </section>);
 }
@@ -266,6 +268,7 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
       </section>
       <Customers plans={data.plans || []} onDone={done} />
       <Plans plans={data.plans || []} onDone={done} />
+      <EduTrial onDone={done} />
       <EduReports />
       <EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={setWho} />
       {who && <Customer key={who} id={who} plans={data.plans || []} onDone={done} close={() => setWho('')} />}

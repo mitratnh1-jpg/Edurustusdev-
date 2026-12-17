@@ -15,7 +15,7 @@
 .qs-opt{display:flex;gap:.7rem;align-items:flex-start;border:1.5px solid var(--qs-line);border-radius:12px;padding:.75rem;margin:.5rem 0;cursor:pointer;min-height:48px;-webkit-tap-highlight-color:transparent}
 .qs-opt.sel{border-color:var(--qs-sky);background:var(--qs-pow)}.qs-opt input{margin:.15rem 0 0;width:1.25rem;height:1.25rem;flex:none}
 .qs-btn{font:inherit;font-weight:700;min-height:46px;padding:.6rem 1.1rem;border-radius:999px;border:1.5px solid var(--qs-ink);background:#fff;color:var(--qs-ink);cursor:pointer;margin:.3rem .3rem 0 0;touch-action:manipulation}
-.qs-btn.pri{background:var(--qs-sky)}.qs-btn[disabled]{opacity:.5;cursor:not-allowed}
+.qs-btn.pri{background:var(--qs-sky)}.qs-btn.qs-danger{border-color:#9b1c12;color:#9b1c12}.qs-btn[disabled]{opacity:.5;cursor:not-allowed}
 /* Tombol Sebelumnya/Berikutnya menempel di bawah layar agar mudah dijangkau ibu jari */
 .qs-step{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;position:sticky;bottom:0;z-index:4;background:#fff;border-top:1px solid var(--qs-line);margin:.8rem -.2rem 0;padding:.55rem .2rem;padding-bottom:max(.55rem,env(safe-area-inset-bottom))}
 .qs-step .qs-btn{width:100%;margin:0}.qs-quick{width:100%;margin:.6rem 0 0}

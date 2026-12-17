@@ -21,7 +21,7 @@ h2{font:400 22px/1.2 var(--head);letter-spacing:-.02em;margin:24px 0 10px}
 .tl,.tr{display:flex;align-items:center;gap:10px;min-width:0}
 .brand{display:flex;align-items:center;gap:9px}.brand b{font:700 20px var(--head);letter-spacing:-.04em}
 .sub{display:none;padding-left:12px;border-left:1px solid var(--line);font-size:13px;color:var(--dim)}
-.ib{background:none;color:var(--txt);padding:8px;display:grid;place-items:center}.ib:hover{background:var(--sand)}.ib.out:hover{background:#fff1f2;color:var(--rose)}
+.ib{background:none;color:var(--txt);padding:8px;display:grid;place-items:center}.ib:hover{background:var(--sand)}.ib.out{color:var(--rose)}.ib.out:hover{background:#fff1f2;color:var(--rose)}
 .menu{display:grid}
 .soft{display:flex;align-items:center;gap:6px;padding:9px 12px;font-size:13px;font-weight:500;color:var(--txt);border:1px solid var(--line2);border-radius:7px;text-decoration:none;white-space:nowrap}.soft:hover{background:var(--sand)}
 .who{display:none;align-items:center;gap:8px;padding-left:12px;border-left:1px solid var(--line)}
@@ -166,7 +166,7 @@ code{font-family:var(--mono);background:var(--sand);border:1px solid var(--line)
 .sp-chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:12px 0 0}
 .sp-chips li{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--sand);font-size:12.5px}
 .sp-chips li span{overflow-wrap:anywhere}.sp-chips li.dim{padding-right:10px}
-.sp-chips button{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--dim)}.sp-chips button:hover{background:#fff1f2;color:var(--rose)}
+.sp-chips button{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--rose)}.sp-chips button:hover{background:#fff1f2;color:var(--rose)}
 .sp-assign{margin-top:10px}.sp-assign select{flex:1 1 220px;width:auto;min-width:0}
 .sp-add>summary{cursor:pointer;margin-top:14px;font-weight:500;color:var(--blue)}.sp-add .form{margin-top:10px}
 details.box.sp-add>summary{margin-top:0;font:500 18px var(--head);color:var(--txt)}details.box.sp-add[open]>summary{margin-bottom:10px}

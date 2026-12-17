@@ -350,7 +350,7 @@
       if (p.registered && p.account_status === 'pending') {
         return render('Menunggu verifikasi', [h('section', { class: 'panel' }, [
           h('p', { text: 'Pendaftaran Anda sudah diterima dan sedang diverifikasi Admin Pusat. Akun belum dapat mengelola antrean sampai disetujui.' }),
-          h('div', { class: 'actions' }, [btn('Periksa status', 'primary', staff), btn('Ubah data pendaftaran', 'secondary', function () { registrationView(p); })])
+          h('div', { class: 'actions' }, [btn('Periksa status', 'primary', staff), btn('Ubah data pendaftaran', 'danger', function () { registrationView(p); })])
         ])]);
       }
       registrationView(p);
