@@ -283,6 +283,14 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
   const gid2 = j.id;
   r = await call('/api/edu/q/' + gid2, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(wsg(5)) }); j = await r.json();
   ok(j.ok, 'PRO Gratis: jatah kiriman diisi ulang bulan berikutnya');
+  { const tk2 = db.prepare('SELECT id FROM edu_collectors WHERE id = ?').get(gid2) && (await (await call('/api/edu/collectors/' + gid2 + '/token', { method: 'POST', headers: auth(T3) })).json()).admin_token;
+    const qp = (b) => call('/api/edu/q/' + gid2, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) });
+    r = await qp({ action: 'registerQuiz', admin_token: tk2, config: { ...cfg, quiz_id: 'qz-g' } }); j = await r.json(); ok(j.ok, 'PRO Gratis: kuis terdaftar');
+    r = await qp({ action: 'start', quiz_id: 'qz-g', quiz_version: 1, student_name: 'Andi', student_class: '7B' }); const s1 = await r.json(); ok(s1.ok, 'PRO Gratis: murid pertama boleh mulai kuis');
+    r = await qp({ action: 'start', quiz_id: 'qz-g', quiz_version: 1, student_name: 'Beni', student_class: '7B' }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: murid yang sedang mengerjakan ikut dihitung, mulai serentak tidak melewati kuota');
+    r = await qp({ action: 'submit', quiz_id: 'qz-g', quiz_version: 1, attempt_id: s1.attempt_id, token: s1.token, answers: { a: ['B'] } }); j = await r.json(); ok(j.ok, 'PRO Gratis: murid yang sudah mulai tetap bisa mengirim');
+    r = await qp({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-x' }, student: { name: 'Cici', class: '7B' } }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: lembar kerja menolak di awal bila kuota habis');
+    r = await qp({ format: 'rutus-materi-check', ref: 'm-x', nama: 'Cici', kelas: '7B' }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: materi menolak di awal bila kuota habis'); }
   for (let i = 0; i < 2; i++) await call('/api/edu/docs/lesson-planner/s' + i, { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i }) });
   r = await call('/api/edu/docs/lesson-planner/s9', { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i: 9 }) }); j = await r.json();
   ok(r.status === 409 && /Batas 2 cadangan/.test(j.detail) && /Beli paket berbayar/.test(j.detail), 'PRO Gratis: batas 2 cadangan menawarkan paket berbayar');

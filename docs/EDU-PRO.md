@@ -335,3 +335,9 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Hadir memanggil `sinkronOtomatis` saat masuk (bukan mode simulasi) lalu menyegarkan kueri `grades`.
 - `SetupWizard` di Hadir tampil selama belum ada kelas atau kelas aktif belum punya murid; `ClassManagementModal` menerima `startAdd` agar langsung membuka formulir kelas baru.
 
+## Pembatasan kiriman murid
+
+- Satu kiriman = satu murid yang selesai (kuis, lembar kerja, atau materi). Batas per guru per bulan dari `submissions_month` paket: PRO Gratis 60 (pengaturan `trial_submissions`), PRO Guru 1.200, PRO Sekolah 20 1.200 per guru. Admin bisa mengubahnya di panel admin.
+- `ownerOk(env, uid, app, slack, reserve)`: `reserve` (kuis saat `start`) menambahkan sesi `issued` yang belum kedaluwarsa. Lembar kerja/materi memeriksa ketat di awal (`slack` 1) dan memberi toleransi 1,1 saat kirim.
+- Sesi kuis yang ditinggal tetap memegang satu slot sampai kedaluwarsa (durasi kuis + 10 menit, atau 6 jam 10 menit tanpa timer).
+

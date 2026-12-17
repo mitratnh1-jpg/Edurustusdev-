@@ -304,6 +304,7 @@ Dampak beban server:
   - **Mode otomatis.** Centang *Masukkan otomatis setiap ada nilai baru*. Nilai baru masuk saat guru membuka Ruang pengumpulan atau Hadir: hanya nama yang sama persis dan kolom yang masih kosong.
   - Sambungan kegiatan ke kelas disimpan di tabel D1 `edu_grade_links` (dibuat otomatis oleh Worker; berkas migrasi `migrations/0031_edu_nilai_hadir.sql`). Nilai ditulis langsung dari peramban guru ke tabel `grades` dengan sesi guru sendiri (RLS), jadi tidak ada kunci rahasia baru.
 - **Hadir: langkah awal wajib.** Bila guru belum punya kelas, Hadir menampilkan *Langkah 1: buat kelas pertama*. Setelah kelas dibuat (atau bila kelas aktif belum punya murid), muncul *Langkah 2: isi data murid* dengan dua cara: ketik manual (satu nama per baris) atau tempel/unggah lewat parser. Tombol *Selesai, mulai pakai Hadir* baru aktif setelah ada murid.
+- **Kuota kiriman ditegakkan sejak murid mulai:** kuis menghitung murid yang sedang mengerjakan (sesi `issued` yang belum kedaluwarsa) bersama kiriman bulan ini, jadi ratusan murid yang mulai serentak tidak bisa melewati kuota. Lembar kerja dan materi PRO memeriksa kuota saat murid menekan Mulai (`rutus-worksheet-check`, `rutus-materi-check` baru), sehingga murid tidak sempat mengerjakan lalu ditolak. Murid yang sudah mulai tetap bisa mengirim (toleransi 10% untuk lembar kerja dan materi). Kartu Tautan murid menampilkan sisa kuota kiriman bulan ini.
 - **Tautan murid lama ikut versi terbaru:** isi halaman `/s/...` disalin saat tautan dibuat, jadi tautan yang dibuat sebelum fitur baru masih memakai versi lama. Sekarang setiap kali guru membuka kartu Tautan murid, studio membandingkan sidik isi terbaru dengan yang terakhir diunggah; bila berbeda, tautan diperbarui otomatis (alamat dan QR tetap). Bila sama, tidak ada unggahan. Halaman murid PRO juga tidak menampilkan tombol Donasi.
 - **Mode fokus murid di Worksheet:** saat murid menekan Mulai, lembar masuk layar penuh. Bila murid membuka aplikasi atau tab lain, atau keluar dari layar penuh, lembar tertutup peringatan sampai murid kembali, dan jumlahnya tercatat ("Keluar halaman") di laporan, rekap, PDF, Excel, dan CSV. Guru bisa mematikannya di Informasi lembar → Mode fokus murid. Catatan: peramban tidak mengizinkan halaman web benar-benar mengunci perangkat; yang bisa dilakukan adalah layar penuh, peringatan yang menutup lembar, dan pencatatan untuk guru. Quiz Studio sudah punya Pengawas ujian serupa.
 
@@ -368,6 +369,8 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
 
 - Sinkron nilai otomatis berjalan di peramban guru paling sering sekali per 5 menit per perangkat: satu baca daftar sambungan, lalu untuk tiap kegiatan otomatis satu baca hasil, satu baca murid dan nilai kelas, dan satu tulis nilai yang berubah saja. Tidak ada beban saat murid mengirim.
 - Daftar murid untuk tautan dibaca sekali saat tautan dibuat atau diperbarui, lalu disimpan di halaman murid. Murid tidak membaca database saat memilih nama.
+
+- Mulai kuis PRO menambah satu hitung sesi aktif guru (indeks `created_at` 2 hari terakhir), hanya bila kiriman bulan ini belum penuh. Mulai lembar kerja/materi PRO memakai pemeriksaan yang sudah ada plus satu baca hak akses (cache) dan satu baca pemakaian. Kartu Tautan murid memanggil `GET /api/edu/me` sekali saat dibuka.
 
 ## Tambahan: evaluasi harga diperbarui
 

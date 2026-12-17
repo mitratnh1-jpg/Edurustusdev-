@@ -409,11 +409,16 @@ function cleanAnswers(raw: unknown, keyList: KeyItem[]): Record<string, string[]
   return out;
 }
 
-async function ownerOk(env: Env, uid: string, app: string, slack = 1): Promise<string | null> {
+async function ownerOk(env: Env, uid: string, app: string, slack = 1, reserve = false): Promise<string | null> {
   const e = await entitlement(env, uid);
   if (!canApp(e, app)) return 'Pengumpulan hasil dinonaktifkan: paket PRO guru tidak aktif.';
   const r = await env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()).first<Row>();
-  if ((Number(r?.submissions) || 0) >= Math.ceil(e.submissions_month * slack)) return e.trial ? 'Jatah kiriman PRO Gratis guru bulan ini sudah habis. Hubungi guru.' : 'Kuota pengumpulan bulan ini sudah habis. Hubungi guru.';
+  let used = Number(r?.submissions) || 0;
+  if (reserve && used < e.submissions_month) {
+    const f = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts a JOIN edu_collectors c ON c.id = a.collector WHERE c.uid = ? AND a.created_at > ? AND a.status = 'issued' AND a.expires_ms > ?").bind(uid, new Date(Date.now() - 2 * 864e5).toISOString(), Date.now()).first<Row>();
+    used += Number(f?.n) || 0;
+  }
+  if (used >= Math.ceil(e.submissions_month * slack)) return e.trial ? 'Jatah kiriman PRO Gratis guru bulan ini sudah habis. Hubungi guru.' : 'Kuota pengumpulan bulan ini sudah habis. Hubungi guru.';
   return null;
 }
 async function limited(env: Env, key: string, busy: boolean): Promise<boolean> {
@@ -449,7 +454,18 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const name = s(d.student?.name, 80).trim(), cls = s(d.student?.['class'], 40).trim();
     if (!name) return qfail('invalid', 'Nama belum diisi.');
     const got = await sudah('worksheet', s(d.worksheet?.id || 'lembar', 80), norm(name) + '|' + norm(cls));
-    return qok(got ? { already: true, result: got } : { already: false });
+    if (got) return qok({ already: true, result: got });
+    const why = await ownerOk(env, uid, 'worksheet-studio'); if (why) return qfail('inactive', why);
+    return qok({ already: false });
+  }
+  if (d.format === 'rutus-materi-check') {
+    if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
+    const name = s(d.nama, 80).trim(), cls = s(d.kelas, 40).trim();
+    if (!name) return qfail('invalid', 'Nama belum diisi.');
+    const got = await sudah('materi', s(d.ref, 80) || 'materi', norm(name) + '|' + norm(cls));
+    if (got) return qok({ already: true, result: got });
+    const why = await ownerOk(env, uid, d.app === 'learning-media-studio' ? 'learning-media-studio' : 'lesson-planner'); if (why) return qfail('inactive', why);
+    return qok({ already: false });
   }
   if (d.format === 'rutus-worksheet-submit') {
     if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
@@ -520,7 +536,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   if (a === 'start') {
     const name = s(d.student_name, 80).trim(), kls = s(d.student_class, 40).trim();
     if (!name) return qfail('invalid', 'Data awal tidak lengkap.');
-    const why = await ownerOk(env, uid, 'quiz-studio'); if (why) return qfail('inactive', why);
+    const why = await ownerOk(env, uid, 'quiz-studio', 1, true); if (why) return qfail('inactive', why);
     const nameKey = norm(name) + '|' + norm(kls), limit = Number(settings.attempt_limit) || 0, now = Date.now();
     if (limit > 0) {
       const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status <> 'void'").bind(id, qid, nameKey).first<Row>();

@@ -310,7 +310,14 @@
         .then(function () { busy = false; make.disabled = false; });
     }
     make.addEventListener('click', function () { upload(false); });
-    box.append(h('h2', { text: 'Tautan murid' }), rbox, make, out, st);
+    var qbox = h('p', { class: 'edc-help' });
+    call('me').then(function (r) { return r.json(); }).then(function (d) {
+      var e = d.entitlement || {}, u = d.usage || {}, max = Number(e.submissions_month) || 0, left = Math.max(0, max - (Number(u.submissions_month) || 0));
+      if (!max) return;
+      qbox.textContent = 'Kuota kiriman bulan ini: sisa ' + left + ' dari ' + max + (e.trial ? ' (PRO Gratis)' : '') + '. Satu murid yang selesai memakai satu kiriman. Bila kuota habis, murid berikutnya tidak bisa mulai mengerjakan sampai bulan depan' + (e.trial ? ' atau sampai Anda memilih paket berbayar.' : ' atau sampai paket ditingkatkan.');
+      if (left < Math.max(5, max * 0.2)) qbox.className = 'edc-help edc-bad';
+    }, function () { });
+    box.append(h('h2', { text: 'Tautan murid' }), rbox, make, qbox, out, st);
     draw(); rdraw();
     var v0 = o.get(); if (v0 && v0.id && !auto) { auto = true; setTimeout(function () { upload(true); }, 300); }
     return box;
