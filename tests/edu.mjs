@@ -4,7 +4,7 @@ import zlib from 'zlib';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0030_edu_tautan_murid']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 const conv = (a) => a.map(x => x instanceof ArrayBuffer ? new Uint8Array(x) : x);
 const stmt = (sql, args = []) => ({ sql, args,
   bind(...a) { return stmt(sql, a); },
@@ -130,6 +130,12 @@ r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) 
 
 r = await call('/api/edu/collectors', { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/json' }), body: JSON.stringify({ label: 'Kelas 7A' }) }); j = await r.json();
 const cid = j.id, tok = j.admin_token; ok(/^[a-z0-9]{24}$/.test(cid) && tok.length === 40, 'buat pengumpul');
+{ const ap = (b) => call('/api/edu/collectors', { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/json' }), body: JSON.stringify(b) });
+  r = await ap({ auto: true, app: 'worksheet-studio' }); const a1 = await r.json();
+  r = await ap({ auto: true, app: 'quiz-studio' }); const a2 = await r.json();
+  ok(r.status === 200 && a1.id === a2.id && a1.id !== cid && a1.admin_token !== a2.admin_token, 'pengumpul otomatis hanya satu per guru, token diperbarui');
+  r = await call('/api/edu/collectors', { headers: auth(T1) }); const cl = await r.json(); ok(cl.collectors.filter(x => x.label === 'Pengumpul otomatis').length === 1, 'daftar pengumpul berisi satu pengumpul otomatis');
+  await call('/api/edu/collectors/' + a1.id, { method: 'DELETE', headers: auth(T1) }); }
 const qpost = (b) => call('/api/edu/q/' + cid, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(b) });
 r = await call('/api/edu/q/' + cid, { headers: { Accept: 'text/html,application/xhtml+xml', 'Sec-Fetch-Dest': 'document' } }); { const t = await r.text(); ok(r.status === 200 && t.includes('bukan tautan murid') && /text\/html/.test(r.headers.get('content-type')), 'alamat pengumpul yang dibuka di peramban menampilkan penjelasan'); }
 r = await call('/api/edu/q/' + cid); j = await r.json(); ok(j.ok && j.service === 'quiz-studio-connected', 'ping GET pengumpul tetap JSON');
@@ -144,13 +150,14 @@ const sub = { action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st
 r = await qpost(sub); j = await r.json(); ok(j.ok && j.result.score === 100 && j.result.manual_pending === 1 && j.result.review && !j.result.answers, 'nilai dihitung di server');
 r = await qpost(sub); j = await r.json(); ok(j.ok && j.duplicate && j.result.score === 100, 'kirim ulang idempoten');
 let use = db.prepare('SELECT submissions FROM edu_usage WHERE uid = ?').get(U1); ok(use.submissions === 1, 'kuota terhitung sekali');
-const ws = { format: 'rutus-worksheet-submit', attempt: 'ws-1|Sari|2026', worksheet: { id: 'ws-1', title: 'Lembar Kerja', version: 1 }, student: { name: 'Sari', class: '7A' }, result: { score: 80, correct: 4, wrong: 1, answered: 5, questions: 5 }, rows: [{ n: '1', q: 'Soal', a: 'Jawab', g: 'benar' }] };
+const ws = { format: 'rutus-worksheet-submit', attempt: 'ws-1|Sari|2026', worksheet: { id: 'ws-1', title: 'Lembar Kerja', version: 1 }, student: { name: 'Sari', class: '7A' }, result: { score: 80, correct: 4, wrong: 1, answered: 5, questions: 5 }, guard: { violations: 2, hidden: 1, fullscreen_exit: 1 }, rows: [{ n: '1', q: 'Soal', a: 'Jawab', g: 'benar' }] };
 r = await qpost(ws); j = await r.json(); ok(j.ok, 'kiriman lembar kerja diterima');
 r = await qpost(ws); j = await r.json(); ok(j.ok && j.duplicate, 'lembar kerja ganda diabaikan');
 r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T1) }); j = await r.json();
 ok(j.results.length === 2 && j.results.some(x => x.kind === 'quiz' && x.result.answers.c[0] === 'Jawaban uraian' && x.result.warnings === 1), 'hasil terbaca guru, uraian tersimpan');
 r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T2) }); ok(r.status !== 200, 'hasil tidak terbaca guru lain');
 r = await call(`/api/edu/collectors/${cid}/results?ref=ws-1`, { headers: auth(T1) }); j = await r.json(); ok(j.results.length === 1 && j.results[0].kind === 'worksheet', 'rekap studio memfilter per lembar');
+ok(j.results[0].result.warnings === 2, 'jumlah keluar halaman mode fokus tersimpan');
 { const mt = { format: 'rutus-materi-submit', ref: 'unit-1', app: 'lesson-planner', materi: 'Ekosistem', nama: 'Rina', kelas: '7B', nilai: 75, benar: 3, soal: 4, uraian: ['1. Air penting'], refleksi: ['1. Suka - senang'] };
   r = await qpost(mt); j = await r.json(); ok(j.ok, 'kiriman materi diterima pengumpul cloud');
   r = await qpost(mt); j = await r.json(); ok(j.ok && j.duplicate, 'kiriman materi ganda diabaikan');

@@ -19,12 +19,12 @@ function kolektor(): string {
   try { const v = localStorage.getItem(KOLEKTOR) || ''; return CID.test(v) ? v : ''; } catch { return ''; }
 }
 
-async function pastikanKolektor(app: string, judul: string): Promise<string> {
+async function pastikanKolektor(app: string): Promise<string> {
   const ada = kolektor();
   if (ada) return ada;
   const api = window.EDU_CLOUD?.api;
   if (!api) throw new Error('Layanan cloud belum siap. Muat ulang ruang kerja.');
-  const r = await api('collectors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: judul.slice(0, 80) || 'Materi', app }) });
+  const r = await api('collectors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto: true, app }) });
   const d = await r.json() as { id: string };
   try { localStorage.setItem(KOLEKTOR, d.id); } catch { return d.id; }
   return d.id;
@@ -54,7 +54,7 @@ export const TautanMurid: React.FC<{ kunci: string; judul: string; html: () => s
       html: async () => {
         const isi = terkini.current.html();
         if (!rekap || !isi.includes('rutus-materi-submit')) return isi;
-        return sisipkan(isi, await pastikanKolektor(nama, terkini.current.judul), kunci, nama);
+        return sisipkan(isi, await pastikanKolektor(nama), kunci, nama);
       },
       get: () => baca()[kunci] || null,
       set: (v) => { const m = baca(); if (v) m[kunci] = v; else delete m[kunci]; try { localStorage.setItem(KUNCI, JSON.stringify(m)); } catch { return; } },

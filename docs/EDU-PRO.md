@@ -314,3 +314,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Worksheet (tab Rekap), Quiz (langkah Terbit), dan slide materi (Atur slide → Bagikan, lewat `TautanMurid.tsx`) memakainya.
 - Materi mengirim format `rutus-materi-submit` (`ref`, `app`, `materi`, `nama`, `kelas`, `nilai`, `benar`, `soal`, `uraian`, `refleksi`) ke pengumpul. Kiriman disimpan sebagai `kind = 'materi'`, dan kiriman yang sama persis tidak dihitung dua kali.
 - Alamat pengumpul untuk materi disisipkan saat tautan dibuat (`window.AX_EXEC`, `AX_REF`, `AX_APP`), disimpan di `localStorage` `edu.materi.procol`.
+- Pengumpul otomatis: `POST /api/edu/collectors {auto:true, app}` mengembalikan pengumpul "Pengumpul otomatis" milik guru (dibuat sekali, token admin diperbarui tiap panggilan). Rekap memfilter per kelas di peramban (`Tampilkan kelas`).
+- `ensurePages()` membuat tabel `edu_pages` bila belum ada, sekali per instance Worker.
+- Unduhan rekap: `table()` di `recap()` menyusun baris yang sama untuk CSV, Excel (`xlsxOf`, zip tanpa kompresi buatan sendiri, tanpa pustaka luar), dan PDF (iframe tersembunyi + `print()`).
+- Worksheet mengirim `guard: {violations, hidden, fullscreen_exit}` bersama `rutus-worksheet-submit`; Worker menyimpannya sebagai `result.warnings`. Rekap membaca `warnings` (worksheet dan kuis) atau `violations`.
+- `ws.guard === false` mematikan mode fokus untuk satu lembar. Kiriman cloud worksheet berjalan otomatis di `report()`; status terkirim disimpan di `rep.sent` agar tidak terkirim ulang saat halaman dimuat lagi.
