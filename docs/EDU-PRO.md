@@ -289,3 +289,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - `public.teacher_session_create` memakai jatah gratis lebih dulu bila `sadira.free_left(uid) > 0` (`edu.meta.sadira_free`, bawaan 1 per guru); sesi itu dicatat di `sadira.free_uses` (unik per sesi) dan tidak membuat baris `use` di `credit_ledger`. Kunci `pg_advisory_xact_lock` per guru mencegah dua sesi gratis bersamaan. `teacher_billing` dan respons pembuatan sesi menyertakan `free_left`.
 - Uji: `supabase/tests/sadira_gratis.sql` (14 uji: jatah gratis, replay idempoten, sesi kedua butuh kuota, tabel tertutup, daftar/filter/ekspor pengguna, validasi filter dan identitas admin). `supabase/tests/sadira_pro_billing.sql` mematikan jatah gratis agar alur kuota berbayar tetap teruji.
 
+## Jenis pelanggan di panel admin
+
+`edu.user_tier(uid)` mengembalikan `{tier, source}`. `tier`: `gratis` (PRO Gratis yang disetujui), `guru` (paket satu kursi), `sekolah` (langganan sekolah atau paket lebih dari satu kursi), `lisensi` (paket `kind = 'app'`), atau `null`. Bila ada beberapa kontrak aktif, sekolah diutamakan, lalu guru, lalu lisensi. `source`: `bayar` bila ada kontrak aktif dari tagihan lunas, `admin` bila semua kontrak aktif berasal dari pemberian admin (`grant_key`), `gratis` untuk PRO Gratis. Akun ditangguhkan tidak punya jenis. `server_edu_users` menerima filter `guru`, `sekolah`, `lisensi`, `akses_admin` dan mengembalikan hitungan `tiers`.
+

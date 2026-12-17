@@ -56,14 +56,15 @@ function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
 
 function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: string; name: string; seats: number }[] }) {
   const [email, setEmail] = useState(''), [plan, setPlan] = useState('guru'), [days, setDays] = useState(30), [note, setNote] = useState(''), [key, setKey] = useState(newKey), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  return (<details className="sp-add"><summary>Beri akses pilot tanpa pembayaran</summary>
+  return (<details className="sp-add"><summary>Beri paket berbayar tanpa pembayaran (akses admin)</summary>
+    <p className="sp-warn">Formulir ini memasang paket berbayar seperti PRO Guru, bukan PRO Gratis. Akun yang pernah memakai paket berbayar tidak bisa kembali ke PRO Gratis. Untuk menyetujui PRO Gratis (free tier), pakai daftar persetujuan di bagian PRO Gratis.</p>
     <form className="form" onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr('');
-      try { const r = await act('grant', { email, plan, days, grant_key: key, note }); onDone(r?.result?.replayed ? 'Permintaan ini sudah diproses sebelumnya.' : `Akses ${plans.find(p => p.code === plan)?.name || plan} ${days} hari diberikan ke ${email}.`); setKey(newKey()); setNote(''); setEmail(''); }
+      try { const r = await act('grant', { email, plan, days, grant_key: key, note }); onDone(r?.result?.replayed ? 'Permintaan ini sudah diproses sebelumnya.' : `Paket ${plans.find(p => p.code === plan)?.name || plan} (akses admin) ${days} hari diberikan ke ${email}.`); setKey(newKey()); setNote(''); setEmail(''); }
       catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
     }}>
       <div className="fld"><label htmlFor="eg-mail">Email akun guru</label><input id="eg-mail" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
-      <div className="fld"><label htmlFor="eg-plan">Paket</label><select id="eg-plan" value={plan} onChange={e => setPlan(e.target.value)}>{plans.filter(p => p.seats === 1).map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select></div>
+      <div className="fld"><label htmlFor="eg-plan">Paket</label><select id="eg-plan" value={plan} onChange={e => setPlan(e.target.value)}>{plans.filter(p => p.seats === 1).map(p => <option key={p.code} value={p.code}>{p.name} · {p.code === 'guru' ? 'paket berbayar' : 'lisensi aplikasi'}</option>)}</select></div>
       <div className="fld"><label htmlFor="eg-days">Lama (hari)</label><input id="eg-days" type="number" min={1} max={400} value={days} onChange={e => setDays(Number(e.target.value))} /></div>
       <div className="fld wide"><label htmlFor="eg-note">Alasan</label><input id="eg-note" maxLength={300} minLength={5} required value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: pilot SMPN 1, Januari" /></div>
       {err && <p className="err" role="alert">{err}</p>}
@@ -112,7 +113,7 @@ function Act({ label, danger, fields, run }: { label: string; danger?: boolean; 
   </details>);
 }
 
-function Customer({ id, plans, onDone, close }: { id: string; plans: PlanRow[]; onDone: (m: string) => void; close: () => void }) {
+function Customer({ id, plans, onDone, close, row }: { id: string; plans: PlanRow[]; onDone: (m: string) => void; close: () => void; row?: UserRow }) {
   const d = useLoad<{ result: Detail }>(() => act('user_detail', { user_id: id }), [id]);
   const u = d.data?.result, e = u?.entitlement || {};
   const fin = (m: string) => { onDone(m); d.reload(); return m; };
@@ -128,6 +129,7 @@ function Customer({ id, plans, onDone, close }: { id: string; plans: PlanRow[]; 
     {u && <>
       <dl className="sp-info">
         <div><dt>Status</dt><dd>{u.account?.suspended_at ? 'Ditangguhkan · ' + (u.account.reason || '') : (STATUS[String(e.status)] || String(e.status)) + (e.provisional ? ' (sementara)' : '')}</dd></div>
+        {row && <div><dt>Jenis</dt><dd><Jenis u={row} /></dd></div>}
         <div><dt>Hak akses</dt><dd>{String(e.plan_name || '—')}</dd></div>
         <div><dt>Aktif sampai</dt><dd>{e.valid_until ? fmt(String(e.valid_until)) : '—'}</dd></div>
         <div><dt>Tenggang / hapus data</dt><dd>{e.grace_until ? fmt(String(e.grace_until)) : '—'}{e.delete_at ? ' · hapus ' + fmt(String(e.delete_at)) : ''}</dd></div>
@@ -176,9 +178,19 @@ function Customer({ id, plans, onDone, close }: { id: string; plans: PlanRow[]; 
   </section>);
 }
 
-type UserRow = { user_id: string; email: string; name: string; provider: string; created_at: string; last_sign_in_at: string | null; state: string; plan_name: string | null; valid_until: string | null; classes: number; students: number; paid_total: number; schools: string | null; sadira: string; sadira_free_used: number };
-type UserList = { total: number; page: number; limit: number; all: number; counts: Record<string, number>; rows: UserRow[] };
-const STATE: Record<string, string> = { all: 'Semua', pending: 'Menunggu persetujuan', trial: 'PRO Gratis', paid: 'Berbayar aktif', ended: 'Paket berakhir', rejected: 'PRO Gratis ditolak', free: 'Free', suspended: 'Ditangguhkan', sadira: 'Guru SADIRA PRO' };
+type UserRow = { user_id: string; email: string; name: string; provider: string; created_at: string; last_sign_in_at: string | null; state: string; plan_name: string | null; valid_until: string | null; classes: number; students: number; paid_total: number; schools: string | null; sadira: string; sadira_free_used: number; tier?: string | null; source?: string | null };
+type UserList = { total: number; page: number; limit: number; all: number; counts: Record<string, number>; tiers?: Record<string, number>; rows: UserRow[] };
+const STATE: Record<string, string> = { all: 'Semua', pending: 'Menunggu persetujuan', trial: 'PRO Gratis (free tier)', paid: 'Semua paket aktif', guru: 'PRO Guru', sekolah: 'PRO Sekolah', lisensi: 'Lisensi per aplikasi', akses_admin: 'Paket dari admin (tanpa bayar)', ended: 'Paket berakhir', rejected: 'PRO Gratis ditolak', free: 'Free', suspended: 'Ditangguhkan', sadira: 'Guru SADIRA PRO' };
+const TIER: Record<string, string> = { gratis: 'PRO Gratis · free tier', guru: 'PRO Guru', sekolah: 'PRO Sekolah', lisensi: 'Lisensi aplikasi' };
+const TIERS = ['guru', 'sekolah', 'lisensi', 'akses_admin'];
+function Jenis({ u }: { u: UserRow }) {
+  if (!u.tier) return <>{STATE[u.state] || u.state}</>;
+  return (<span className="sp-chips sp-jenis">
+    <span className={'sp-badge sp-tier-' + u.tier}>{TIER[u.tier] || u.tier}</span>
+    {u.source === 'bayar' && <span className="sp-badge sp-paid">Berbayar</span>}
+    {u.source === 'admin' && <span className="sp-badge sp-src-admin">Akses admin</span>}
+  </span>);
+}
 const SADIRA: Record<string, string> = { active: 'Aktif', pending: 'Menunggu verifikasi', rejected: 'Ditolak', suspended: 'Ditangguhkan', admin: 'Admin Pusat', none: '—' };
 const users = (action: 'list' | 'export', args: Row) => api('edu/users', { method: 'POST', json: { action, args } });
 
@@ -201,10 +213,10 @@ function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) =>
   useEffect(() => { void load('all', 0, ''); }, []);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
   return (<section className="box" id="edu-customers"><h3><Icon n="users" />Pelanggan dan pengguna</h3>
-    <p className="dim">Semua akun yang pernah masuk: pengguna Free, menunggu persetujuan, PRO Gratis, pelanggan berbayar, dan guru SADIRA PRO. Buka Detail untuk riwayat tagihan, kontrak, kuota, persetujuan, dan tindakan admin.</p>
+    <p className="dim">Semua akun yang pernah masuk. Kolom Jenis membedakan PRO Gratis (free tier), PRO Guru, PRO Sekolah, dan lisensi per aplikasi, beserta sumbernya: Berbayar (lunas lewat tagihan) atau Akses admin (diberikan admin tanpa bayar). Buka Detail untuk riwayat tagihan, kontrak, kuota, persetujuan, dan tindakan admin.</p>
     <form className="form" onSubmit={e => { e.preventDefault(); void load(state, 0); }}>
       <div className="fld wide"><label htmlFor="cu-q">Cari email, nama guru, atau nama sekolah</label><input id="cu-q" inputMode="search" maxLength={100} value={q} onChange={e => setQ(e.target.value)} placeholder="Kosongkan untuk menampilkan semua" /></div>
-      <div className="fld"><label htmlFor="cu-st">Status</label><select id="cu-st" value={state} onChange={e => void load(e.target.value, 0)}>{Object.entries(STATE).map(([k, v]) => <option key={k} value={k}>{v}{data && k !== 'all' && k !== 'sadira' ? ` (${data.counts[k] || 0})` : data && k === 'all' ? ` (${data.all})` : ''}</option>)}</select></div>
+      <div className="fld"><label htmlFor="cu-st">Status</label><select id="cu-st" value={state} onChange={e => void load(e.target.value, 0)}>{Object.entries(STATE).map(([k, v]) => <option key={k} value={k}>{TIERS.includes(k) ? '\u00a0\u00a0· ' : ''}{v}{data && k === 'all' ? ` (${data.all})` : data && TIERS.includes(k) ? ` (${data.tiers?.[k] || 0})` : data && k !== 'sadira' ? ` (${data.counts[k] || 0})` : ''}</option>)}</select></div>
       <div className="foot"><button className="btn pri" disabled={busy}>Cari</button>
         <button type="button" className="btn" disabled={busy} onClick={() => void exp('users')}>Ekspor semua pengguna (CSV)</button>
         <button type="button" className="btn" disabled={busy} onClick={() => void exp('customers')}>Ekspor pelanggan berbayar (CSV)</button></div>
@@ -212,10 +224,10 @@ function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) =>
     {err && <p className="err" role="alert">{err}</p>}
     {data && (data.rows.length ? <>
       <p className="dim" aria-live="polite">{data.total} akun · halaman {data.page + 1} dari {pages}</p>
-      <div className="tbl"><table><thead><tr><th>Akun</th><th>Status</th><th>Paket</th><th>Hadir</th><th>SADIRA PRO</th><th>Bayar</th><th>Masuk terakhir</th><th><span className="sr-only">Buka</span></th></tr></thead><tbody>
+      <div className="tbl"><table><thead><tr><th>Akun</th><th>Jenis</th><th>Paket</th><th>Hadir</th><th>SADIRA PRO</th><th>Bayar</th><th>Masuk terakhir</th><th><span className="sr-only">Buka</span></th></tr></thead><tbody>
         {data.rows.map(u => <tr key={u.user_id}>
           <td><b>{u.email}</b>{u.name && <><br /><span className="dim">{u.name}</span></>}<br /><span className="dim">{u.provider === 'google' ? 'Google' : 'Email'} · daftar {fmt(u.created_at)}{u.schools ? ' · ' + u.schools : ''}</span></td>
-          <td>{STATE[u.state] || u.state}</td>
+          <td><Jenis u={u} /></td>
           <td>{u.plan_name || '—'}{u.valid_until && <><br /><span className="dim">sampai {fmt(u.valid_until)}</span></>}</td>
           <td className="mono">{u.classes} kelas · {u.students} murid</td>
           <td>{SADIRA[u.sadira] || u.sadira}{u.sadira_free_used > 0 && <><br /><span className="dim">sesi gratis terpakai</span></>}</td>
@@ -226,7 +238,7 @@ function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) =>
       </tbody></table></div>
       {pages > 1 && <div className="foot"><button type="button" className="btn" disabled={busy || page === 0} onClick={() => void load(state, page - 1)}>Sebelumnya</button><button type="button" className="btn" disabled={busy || page + 1 >= pages} onClick={() => void load(state, page + 1)}>Berikutnya</button></div>}
     </> : <p className="dim">Tidak ada akun yang cocok.</p>)}
-    {sel && <Customer key={sel} id={sel} plans={plans} onDone={m => { onDone(m); void load(); }} close={() => setSel('')} />}
+    {sel && <Customer key={sel} id={sel} row={data?.rows.find(r => r.user_id === sel)} plans={plans} onDone={m => { onDone(m); void load(); }} close={() => setSel('')} />}
   </section>);
 }
 
