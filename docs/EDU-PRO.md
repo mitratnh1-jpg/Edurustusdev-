@@ -326,3 +326,12 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 ## Riwayat navigasi akun
 
 - `go(r, rep)` di `web/src/akun/App.tsx` memakai `pushState({edu:1})` untuk perpindahan oleh guru dan `replaceState` untuk pengalihan otomatis. `Frame` di `Ruang.tsx` mencatat langkah `{step:'studio'|'guide'}` pada hash yang sama dan membacanya lewat `popstate`. `CartView` mendorong `#checkout` dan mendengar `hashchange`.
+
+## Integrasi nilai dan daftar murid Hadir
+
+- `share()` di `edu-cloud.js` membaca `classes` dan `students` lewat REST database cloud dengan token guru (RLS). Pilihan kelas disimpan di `localStorage` `edu.roster.<id tautan>`. `prep(html, ros)` menyisipkan `window.AX_ROSTER=[{k:kelas, n:[[nama, no_urut]]}]` dan skrip `RS` yang mengganti isian nama/kelas (`we-n/we-c`, `qs-name/qs-class/qs-num`, `axgn/axgk`, `axnm/axkl` bila tanpa gerbang) dengan pilihan kelas lalu nama. Isian asli tetap ada dan diisi lewat event `input`, jadi engine tidak berubah.
+- `web/src/akun/nilaiHadir.ts` dipakai Akun dan Hadir: `kelasHadir`, `muridHadir`, `nilaiHadir`, `cocokkan` (sama persis, lalu awalan unik bila longgar), `terapkan` (isi kolom `f0..f14`/`sts`/`sas`, lewati yang terisi kecuali timpa), `simpan` (upsert `grades` per `class_id,student_id`), `sinkronOtomatis` (jeda 5 menit, `edu.nilai.sync`).
+- API Worker `GET/PUT/DELETE /api/edu/links` untuk `edu_grade_links (uid, kind, ref, collector, title, class_id, class_name, kolom, auto, synced_at)`, maksimal 200 per guru.
+- Hadir memanggil `sinkronOtomatis` saat masuk (bukan mode simulasi) lalu menyegarkan kueri `grades`.
+- `SetupWizard` di Hadir tampil selama belum ada kelas atau kelas aktif belum punya murid; `ClassManagementModal` menerima `startAdd` agar langsung membuka formulir kelas baru.
+

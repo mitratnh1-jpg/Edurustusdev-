@@ -225,6 +225,7 @@
     return new Promise(function (ok, no) { var s = h('script', { src: '/tools/quiz-studio/qr.js' }); s.onload = ok; s.onerror = no; document.head.append(s); });
   }
   function call(p, i) { return loadCfg().then(function (c) { cfg = c; return api(p, i); }); }
+  var RS = "(function(){var R=window.AX_ROSTER;if(!R||!R.length)return;var P=[['we-c','we-n',''],['qs-class','qs-name','qs-num'],['axgk','axgn',''],['axkl','axnm','']];function op(s,v,t){var o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)}function put(i,v){if(!i)return;i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}function lw(t){return String(t||'').trim().toLowerCase()}function mk(p){var c=document.getElementById(p[0]),n=document.getElementById(p[1]),u=p[2]?document.getElementById(p[2]):null;if(!n||n.getAttribute('data-axr'))return;n.setAttribute('data-axr','1');var sc=document.createElement('select'),sn=document.createElement('select');sc.className=sn.className=n.className;sc.setAttribute('aria-label','Pilih kelas');sn.setAttribute('aria-label','Pilih nama');sc.style.width=sn.style.width='100%';op(sc,'','Pilih kelas');R.forEach(function(k,i){op(sc,String(i),k.k)});function fill(){sn.textContent='';op(sn,'',sc.value===''?'Pilih kelas dulu':'Pilih nama');var k=R[+sc.value];if(sc.value!==''&&k)k.n.forEach(function(x,j){op(sn,String(j),x[0])});sn.disabled=sc.value===''}sc.onchange=function(){fill();put(c,sc.value===''?'':R[+sc.value].k);put(n,'');if(u)put(u,'')};sn.onchange=function(){var k=R[+sc.value],x=k&&k.n[+sn.value];put(n,x?x[0]:'');if(u)put(u,x&&x[1]?String(x[1]):'')};var ci=R.length===1?0:-1;R.forEach(function(k,i){if(c&&lw(c.value)&&lw(k.k)===lw(c.value))ci=i});if(ci>=0){sc.value=String(ci);if(c&&lw(c.value)!==lw(R[ci].k))put(c,R[ci].k)}fill();if(ci>=0&&n.value)R[ci].n.forEach(function(x,j){if(lw(x[0])===lw(n.value))sn.value=String(j)});sc.id=p[1]+'-rk';sn.id=p[1]+'-rn';function lab(i){var l=i.id?document.querySelector('label[for='+i.id+']'):null;if(!l&&i.previousElementSibling&&i.previousElementSibling.tagName==='LABEL')l=i.previousElementSibling;return l}n.style.display='none';if(c){c.style.display='none';var ln=lab(n),lc=lab(c),sw=!!(n.compareDocumentPosition(c)&4);if(sw){n.parentNode.insertBefore(sc,n);c.parentNode.insertBefore(sn,c);if(ln){ln.textContent='Kelas';ln.setAttribute('for',sc.id)}if(lc){lc.textContent='Nama';lc.setAttribute('for',sn.id)}}else{n.parentNode.insertBefore(sn,n);c.parentNode.insertBefore(sc,c);if(ln)ln.setAttribute('for',sn.id);if(lc)lc.setAttribute('for',sc.id)}}else{n.parentNode.insertBefore(sc,n);n.parentNode.insertBefore(sn,n)}if(R.length===1)sc.disabled=true}function run(){P.forEach(function(p){if(p[1]==='axnm'&&document.getElementById('axgn'))return;mk(p)})}function boot(){run();new MutationObserver(run).observe(document.body,{childList:true,subtree:true})}if(document.body)boot();else document.addEventListener('DOMContentLoaded',boot)})();";
   function share(o) {
     var st = h('p', { class: 'edc-status', role: 'status', 'aria-live': 'polite' }), out = h('div', { class: 'edc-out' }), make = h('button', { type: 'button', class: 'edc-b edc-pri' }), box = h('div', { class: 'edc-share' });
     function note(t, bad) { st.textContent = t || ''; st.className = 'edc-status' + (bad ? ' edc-bad' : ''); }
@@ -263,27 +264,54 @@
           call('pages/' + v.id, { method: 'DELETE' }).then(function () { o.set(null); draw(); note('Tautan dihapus.'); }, function (e) { if (e.code === 404) { o.set(null); draw(); note('Tautan sudah tidak ada.'); } else note(e.message, true); });
         } }));
     }
-    function prep(html) { html = String(html || ''); var css = '<style>a[href*="/donasi"],.we-don,[data-donasi]{display:none!important}</style>'; return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, css + '</head>') : css + html; }
+    function prep(html, ros) { html = String(html || ''); var css = '<style>a[href*="/donasi"],.we-don,[data-donasi]{display:none!important}</style>' + (ros && ros.length ? '<script>window.AX_ROSTER=' + JSON.stringify(ros).replace(/</g, '\\u003c') + ';' + RS + '</script>' : ''); return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, css + '</head>') : css + html; }
+    var rk = function () { var v = o.get(); return 'edu.roster.' + (v && v.id ? v.id : 'baru.' + APP); };
+    function rsel() { try { var x = JSON.parse(localStorage.getItem(rk()) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+    function rset(a) { try { if (a.length) localStorage.setItem(rk(), JSON.stringify(a)); else localStorage.removeItem(rk()); } catch (e) { } }
+    function rest(p) { return loadCfg().then(function (c) { cfg = c; return token(); }).then(function (t) { if (!t) throw { message: 'Sesi berakhir. Masuk lagi di halaman Akun.', code: 401 }; return fetch(cfg.apiUrl + '/rest/v1/' + p, { headers: { apikey: cfg.publishableKey || cfg.anonKey, Authorization: 'Bearer ' + t } }); }).then(function (r) { if (!r.ok) throw { message: 'Daftar Hadir belum bisa dibuka.' }; return r.json(); }); }
+    function roster() {
+      var sel = rsel(); if (!sel.length) return Promise.resolve(null);
+      return Promise.all([rest('classes?select=id,nama_kelas&id=in.(' + sel.join(',') + ')'), rest('students?select=nama,no_urut,class_id&class_id=in.(' + sel.join(',') + ')&order=no_urut')]).then(function (x) {
+        return x[0].map(function (k) { return { k: k.nama_kelas, n: x[1].filter(function (m) { return m.class_id === k.id; }).map(function (m) { return [m.nama, m.no_urut || 0]; }) }; }).filter(function (k) { return k.n.length; }).sort(function (a, b) { return a.k.localeCompare(b.k, 'id', { numeric: true }); });
+      });
+    }
+    var rbox = h('details', { class: 'edc-ros' });
+    function rdraw() {
+      rbox.textContent = ''; var sel = rsel();
+      rbox.append(h('summary', { text: 'Daftar murid dari Hadir' + (sel.length ? ' (' + sel.length + ' kelas)' : ' (opsional)') }), h('p', { class: 'edc-help', text: 'Murid memilih kelas dan nama dari daftar, jadi nilai cocok dengan Hadir. Hanya nama dan nomor absen yang ikut di tautan.' }));
+      var list = h('div', { class: 'edc-ros-l' }, [h('p', { class: 'edc-help', text: 'Memuat kelas Hadir…' })]); rbox.append(list);
+      rest('classes?select=id,nama_kelas&order=nama_kelas').then(function (ks) {
+        list.textContent = '';
+        if (!ks.length) return list.append(h('p', { class: 'edc-help', text: 'Belum ada kelas di Hadir. Buat kelas dan isi daftar murid di Hadir dulu.' }));
+        ks.forEach(function (k) {
+          var cb = h('input', { type: 'checkbox', value: k.id }); cb.checked = sel.indexOf(k.id) >= 0;
+          cb.addEventListener('change', function () { var a = rsel().filter(function (x) { return x !== k.id; }); if (cb.checked) a.push(k.id); rset(a); rbox.querySelector('summary').textContent = 'Daftar murid dari Hadir' + (a.length ? ' (' + a.length + ' kelas)' : ' (opsional)'); var v = o.get(); note(v && v.url ? 'Tekan "Perbarui tautan murid" agar daftar murid ikut di tautan.' : ''); });
+          list.append(h('label', { class: 'edc-ros-k' }, [cb, document.createTextNode(' ' + k.nama_kelas)]));
+        });
+      }, function (e) { list.textContent = ''; list.append(h('p', { class: 'edc-help', text: e.message || 'Daftar Hadir belum bisa dibuka.' })); });
+    }
     function fp(t) { var x = 2166136261, i; for (i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36) + t.length.toString(36); }
     var busy = false, auto = false;
     function upload(quiet) {
       if (busy) return Promise.resolve(); busy = true; make.disabled = true; note(quiet ? 'Memeriksa versi tautan…' : 'Menyiapkan lembar…');
       var sum = '';
-      return Promise.resolve(!!quiet).then(o.html).then(function (raw) {
-        var html = prep(raw), v = o.get(); sum = fp(html);
+      var was = rk();
+      return Promise.resolve(!!quiet).then(o.html).then(function (raw) { return roster().then(function (r) { return [raw, r]; }, function () { return [raw, null]; }); }).then(function (x) {
+        var html = prep(x[0], x[1]), v = o.get(); sum = fp(html);
         if (quiet && v && v.h === sum) throw { message: 'sama' };
         note(quiet ? 'Memperbarui tautan ke versi terbaru…' : 'Mengunggah…');
         var hd = { 'Content-Type': 'text/html;charset=utf-8', 'X-App': APP, 'X-Title': encodeURIComponent(String(o.title() || A.name).slice(0, 120)) };
         if (v && v.id) hd['X-Page'] = v.id;
         return call('pages', { method: 'POST', headers: hd, body: html });
       }).then(function (r) { return r.json(); }).then(function (d) {
-        o.set({ id: d.id, url: d.url, h: sum }); draw(); note(quiet ? 'Tautan diperbarui otomatis ke versi terbaru. Alamat dan QR tetap sama.' : d.updated ? 'Tautan diperbarui dengan isi terbaru.' : 'Tautan murid siap dibagikan.');
+        var sel = (function () { try { return localStorage.getItem(was); } catch (e) { return null; } })();
+        o.set({ id: d.id, url: d.url, h: sum }); if (sel && rk() !== was) { try { localStorage.setItem(rk(), sel); localStorage.removeItem(was); } catch (e) { } } draw(); note(quiet ? 'Tautan diperbarui otomatis ke versi terbaru. Alamat dan QR tetap sama.' : d.updated ? 'Tautan diperbarui dengan isi terbaru.' : 'Tautan murid siap dibagikan.');
       }, function (e) { if (e && e.message === 'sama') note(''); else if (e && e.message !== 'batal') note(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Gagal membuat tautan.', true); else note(''); })
         .then(function () { busy = false; make.disabled = false; });
     }
     make.addEventListener('click', function () { upload(false); });
-    box.append(h('h2', { text: 'Tautan murid' }), make, out, st);
-    draw();
+    box.append(h('h2', { text: 'Tautan murid' }), rbox, make, out, st);
+    draw(); rdraw();
     var v0 = o.get(); if (v0 && v0.id && !auto) { auto = true; setTimeout(function () { upload(true); }, 300); }
     return box;
   }

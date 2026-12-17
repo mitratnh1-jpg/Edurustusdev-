@@ -108,6 +108,7 @@ async function ensurePages(env: Env): Promise<void> {
   await env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS edu_pages (id TEXT PRIMARY KEY, uid TEXT NOT NULL, app TEXT NOT NULL, title TEXT NOT NULL, bytes INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS edu_pages_uid_idx ON edu_pages (uid, updated_at)'),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS edu_grade_links (uid TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, collector TEXT NOT NULL, title TEXT NOT NULL, class_id TEXT NOT NULL, class_name TEXT NOT NULL, kolom TEXT NOT NULL, auto INTEGER NOT NULL DEFAULT 0, synced_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL, PRIMARY KEY (uid, kind, ref))"),
   ]);
   pagesReady = true;
 }
@@ -284,6 +285,28 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   }
 
   if (seg[0] === 'pages') return pages(req, env, ctx, uid, seg[1] || '');
+  if (seg[0] === 'links') {
+    if (m === 'GET') {
+      const r = await env.DB.prepare('SELECT kind, ref, collector, title, class_id, class_name, kolom, auto, synced_at, updated_at FROM edu_grade_links WHERE uid = ? ORDER BY updated_at DESC LIMIT 200').bind(uid).all<Row>();
+      return json({ links: r.results || [] });
+    }
+    const d = await readJson(req, 2000);
+    const kind = ['quiz', 'worksheet', 'materi'].includes(String(d?.kind)) ? String(d?.kind) : '', ref = clip(d?.ref, 100);
+    if (!kind || !ref) return bad('Kegiatan tidak valid.');
+    if (m === 'DELETE') { await env.DB.prepare('DELETE FROM edu_grade_links WHERE uid = ? AND kind = ? AND ref = ?').bind(uid, kind, ref).run(); return json({ ok: true }); }
+    if (m === 'PUT') {
+      const col = clip(d?.collector, 24), cls = clip(d?.class_id, 36), kolom = /^(f([0-9]|1[0-4])|sts|sas)$/.test(String(d?.kolom)) ? String(d?.kolom) : '';
+      if (!CID_RE.test(col) || !UUID_RE.test(cls) || !kolom) return bad('Pilihan kelas atau kolom nilai tidak valid.');
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_grade_links WHERE uid = ?').bind(uid).first<Row>();
+      if (Number(n?.n) >= 200) return bad('Batas 200 sambungan nilai tercapai. Hapus yang lama.', 409);
+      const sync = typeof d?.synced_at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(d.synced_at) ? d.synced_at : '';
+      await env.DB.prepare(`INSERT INTO edu_grade_links (uid, kind, ref, collector, title, class_id, class_name, kolom, auto, synced_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT (uid, kind, ref) DO UPDATE SET collector = excluded.collector, title = excluded.title, class_id = excluded.class_id, class_name = excluded.class_name, kolom = excluded.kolom, auto = excluded.auto, synced_at = CASE WHEN excluded.synced_at <> '' THEN excluded.synced_at ELSE edu_grade_links.synced_at END, updated_at = excluded.updated_at`)
+        .bind(uid, kind, ref, col, clip(d?.title, 120) || 'Kegiatan', cls.toLowerCase(), clip(d?.class_name, 80), kolom, d?.auto ? 1 : 0, sync, nowIso()).run();
+      return json({ ok: true });
+    }
+    return json({ error: 'notfound' }, 404);
+  }
   if (seg[0] === 'collectors') {
     const id = seg[1] || '';
     if (m === 'GET' && !id) {

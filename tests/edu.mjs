@@ -136,6 +136,14 @@ const cid = j.id, tok = j.admin_token; ok(/^[a-z0-9]{24}$/.test(cid) && tok.leng
   ok(r.status === 200 && a1.id === a2.id && a1.id !== cid && a1.admin_token !== a2.admin_token, 'pengumpul otomatis hanya satu per guru, token diperbarui');
   r = await call('/api/edu/collectors', { headers: auth(T1) }); const cl = await r.json(); ok(cl.collectors.filter(x => x.label === 'Pengumpul otomatis').length === 1, 'daftar pengumpul berisi satu pengumpul otomatis');
   await call('/api/edu/collectors/' + a1.id, { method: 'DELETE', headers: auth(T1) }); }
+{ const lk = (m, b) => call('/api/edu/links', { method: m, headers: auth(T1, { 'Content-Type': 'application/json' }), body: b ? JSON.stringify(b) : undefined });
+  const L = { kind: 'worksheet', ref: 'ws-1', collector: cid, title: 'Ekosistem', class_id: '11111111-1111-4111-8111-111111111111', class_name: '7A', kolom: 'f2', auto: true };
+  r = await lk('PUT', L); ok(r.status === 200, 'sambungan nilai Hadir tersimpan');
+  r = await lk('PUT', { ...L, kolom: 'f99' }); ok(r.status === 400, 'kolom nilai Hadir divalidasi');
+  r = await lk('PUT', { ...L, class_id: 'bukan' }); ok(r.status === 400, 'kelas Hadir divalidasi');
+  r = await lk('PUT', { ...L, auto: false, synced_at: '2026-12-17T07:00:00.000Z' }); r = await lk('GET'); j = await r.json(); ok(j.links.length === 1 && j.links[0].auto === 0 && j.links[0].kolom === 'f2' && j.links[0].synced_at === '2026-12-17T07:00:00.000Z', 'sambungan nilai diperbarui, bukan digandakan');
+  r = await call('/api/edu/links', { headers: auth(T2) }); j = await r.json(); ok(j.links.length === 0, 'sambungan nilai milik guru lain tidak terlihat');
+  r = await lk('DELETE', { kind: 'worksheet', ref: 'ws-1' }); r = await lk('GET'); j = await r.json(); ok(j.links.length === 0, 'sambungan nilai bisa dihapus'); }
 const qpost = (b) => call('/api/edu/q/' + cid, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', Origin: 'https://blog.example' }, body: JSON.stringify(b) });
 r = await call('/api/edu/q/' + cid, { headers: { Accept: 'text/html,application/xhtml+xml', 'Sec-Fetch-Dest': 'document' } }); { const t = await r.text(); ok(r.status === 200 && t.includes('bukan tautan murid') && /text\/html/.test(r.headers.get('content-type')), 'alamat pengumpul yang dibuka di peramban menampilkan penjelasan'); }
 r = await call('/api/edu/q/' + cid); j = await r.json(); ok(j.ok && j.service === 'quiz-studio-connected', 'ping GET pengumpul tetap JSON');

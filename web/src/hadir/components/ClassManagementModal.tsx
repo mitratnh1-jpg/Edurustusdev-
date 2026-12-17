@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   GraduationCap,
@@ -23,6 +23,7 @@ interface ClassManagementModalProps {
   onAddClass: (newClass: Omit<ClassRoom, 'id'>) => void;
   onEditClass: (updatedClass: ClassRoom) => void;
   onDeleteClass: (classId: string) => void;
+  startAdd?: boolean;
 }
 
 export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
@@ -34,6 +35,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
   onAddClass,
   onEditClass,
   onDeleteClass,
+  startAdd,
 }) => {
   const [viewState, setViewState] = useState<'list' | 'add' | 'edit'>('list');
   const [editingClass, setEditingClass] = useState<ClassRoom | null>(null);
@@ -125,6 +127,8 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
     onDeleteClass(clsId);
     setDeleteConfirmId(null);
   };
+
+  useEffect(() => { if (isOpen && startAdd) handleOpenAdd(); }, [isOpen, startAdd]);
 
   if (!isOpen) return null;
 
