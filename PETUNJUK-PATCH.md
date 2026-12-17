@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Jalur Play Store fase 0–1.** Audit hak akses dan risiko (`docs/audit-play.md`), host khusus aplikasi `app.edu.rutusdev.com` dengan mode app yang menyembunyikan harga, pembelian, SADIRA PRO, donasi, iklan, dan CTA. Situs web tidak berubah. Langkah manual (custom domain, redirect login, Turnstile, Google origins) di `docs/play-store.md`. Tes baru `npm run test:app`. Tidak ada beban server baru.
 - **Hadir lebih sederhana.** Logo kop diunggah (bukan URL), tombol duplikat (Simpan Cloud, Link Publik, Keluar, kelola kelas, sesi) dihapus, presensi di HP tanpa geser tabel, dan Salin Teks WA menjadi Kirim WA. Detail di `docs/EDU-PRO.md`.
 - **Rebranding PRO menjadi Rutusdev Edu: Hadir Guru.** Tab Ruang kerja menjadi Beranda dengan Hadir sebagai modul utama di atas, alur terintegrasi tiga langkah, modul mengajar 2 sampai 6 (Lesson Planner, Assessment, Quiz, Worksheet, Learning Media), dan SADIRA PRO sebagai modul terpisah. Judul halaman `/akun/`, header, Hub PRO Gratis, dan daftar Free ikut diurutkan Hadir lebih dulu. Detail di `docs/EDU-PRO.md`.
 - **Halaman `/akun/`** adalah satu pintu untuk guru. Di sini guru masuk (Google atau email + Turnstile) dengan akun yang sama dengan Hadir dan SADIRA PRO. Tab yang tersedia:

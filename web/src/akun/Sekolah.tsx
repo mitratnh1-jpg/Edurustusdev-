@@ -52,7 +52,7 @@ function Kelola({ s, reload }: { s: School; reload: () => Promise<void> }) {
   );
 }
 
-export default function Sekolah({ me, reload, goPaket }: { me: Me; reload: (fresh?: boolean) => Promise<void>; goPaket: () => void }) {
+export default function Sekolah({ me, reload, goPaket }: { me: Me; reload: (fresh?: boolean) => Promise<void>; goPaket?: () => void }) {
   const r = () => reload(true);
   return (
     <div className="space-y-4">
@@ -62,7 +62,7 @@ export default function Sekolah({ me, reload, goPaket }: { me: Me; reload: (fres
           <section className="rt-card p-5">
             <h2 className="text-lg font-semibold">Paket untuk sekolah</h2>
             <p className="mt-2 text-sm text-neutral-700">Paket PRO Sekolah 20 memberi kursi PRO untuk 20 guru. Setiap guru tetap memakai akun dan datanya sendiri; pemilik paket hanya mengatur siapa yang mendapat kursi.</p>
-            <button type="button" className="rt-btn rt-btn-primary mt-3" onClick={goPaket}>Lihat paket sekolah</button>
+            {goPaket ? <button type="button" className="rt-btn rt-btn-primary mt-3" onClick={goPaket}>Lihat paket sekolah</button> : <p className="mt-3 text-sm text-neutral-700">Kelola langganan di situs web.</p>}
           </section>
         )
         : me.schools.map(s => <Kelola key={s.school_id} s={s} reload={r} />)}

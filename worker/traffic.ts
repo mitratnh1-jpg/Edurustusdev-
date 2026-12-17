@@ -1,5 +1,6 @@
 // Traffic pengunjung: dari mana (sumber) dan lokasi (negara/provinsi/kota). Hanya hitungan agregat per hari.
 import { type Env, type Row, json, originOf, clientIp, clip } from './util';
+import { okOrigin } from './app-host';
 
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|curl|wget|python/i;
 const NAMED: [RegExp, string][] = [
@@ -15,7 +16,7 @@ export function sourceName(raw: string): string {
 const wibDay = (ago = 0) => new Date(Date.now() + 7 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
 
 export async function handleVisit(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  if (req.headers.get('Origin') !== originOf(env, req)) return json({ error: 'origin' }, 403);
+  if (!okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
   if (env.RATE_LIMITER_EVENT && !(await env.RATE_LIMITER_EVENT.limit({ key: 'v:' + clientIp(req) })).success) return json({ error: 'rate' }, 429);
   const t = await req.text(); if (t.length > 600) return json({ error: 'size' }, 413);
   let d: any; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }

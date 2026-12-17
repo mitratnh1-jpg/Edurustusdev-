@@ -2,6 +2,9 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import '../perangkat-ajar/styles/rutus.css';
 import App from './App';
+import { isApp } from '../lib/appMode';
+
+isApp();
 
 document.querySelectorAll<HTMLLinkElement>('link[data-async]').forEach((l) => { l.media = 'all'; });
 createRoot(document.getElementById('root')!).render(<App />);

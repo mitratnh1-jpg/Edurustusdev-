@@ -370,3 +370,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - **Salin Teks WA** diganti **Kirim WA** yang langsung membuka WhatsApp dengan rekap pertemuan; jendela WhatsApp per murid hanya punya satu tombol **Kirim WA**.
 - Kolom formatif hanya diatur lewat **Atur kolom** (pemilih 3/5/8/10 TP di header dihapus). Tombol cetak tidak lagi berwarna merah; merah khusus aksi berisiko. Gaya tombol seragam di `web/src/hadir/components/common/btn.ts`.
 - Beban server: tidak ada kueri baru. Unggah logo PRO memakai satu permintaan unggah berkas kecil saat guru mengganti logo.
+
+## Mode app (Play Store)
+
+- `isApp()` di `web/src/lib/appMode.ts` aktif di host `app.edu.rutusdev.com` (atau `?app=1` di localhost). Di mode ini `/akun/` membuka Beranda, tab Paket dan Keranjang tidak ada, harga dan tombol beli disembunyikan, SADIRA PRO tidak tampil, dan teks upsell diganti "Kelola langganan di situs web.". Hak akses tetap dari `edu.entitlement()`.
+- Detail host, blokir Worker, dan langkah manual di `docs/play-store.md`.

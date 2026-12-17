@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { addToCart, appStatus, APPS, BRAND, canOpen, db, rp, tgl, type AppDef, type Me } from './lib';
 import { PlanInfo } from './Plans';
+import { APP_NOTE, isApp } from '../lib/appMode';
 
 function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
   const [msg, setMsg] = useState('');
-  const bundles = me.plans.filter(p => p.kind === 'bundle'), apps = me.plans.filter(p => p.kind === 'app');
+  const bundles = me.plans.filter(p => p.kind === 'bundle'), apps = me.plans.filter(p => p.kind === 'app'), app = isApp();
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
+    <div className={`grid gap-5 lg:items-start ${app ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]'}`}>
       <section aria-labelledby="ruang-judul" className="rt-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="ruang-judul" className="text-lg font-semibold">Beranda {BRAND}</h2>
@@ -19,16 +20,16 @@ function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
           <li>Beranda terbuka otomatis di halaman ini</li>
         </ol>
         <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Aplikasi yang terbuka setelah disetujui">
-          {APPS.map((a, n) => (
+          {APPS.filter(a => !app || a.slug !== 'sadira').map((a, n) => (
             <li key={a.slug} className="rounded-lg border border-dashed border-[#d9d2c9] bg-neutral-50 p-4">
               <div className="flex items-start justify-between gap-2"><h3 className="font-semibold text-neutral-800">{a.slug === 'sadira' ? 'Modul terpisah: ' : `${n + 1}. `}{a.name}</h3><span className="text-xs border rounded px-2 py-0.5 shrink-0 bg-neutral-100 text-neutral-700 border-neutral-200">Terkunci</span></div>
               <p className="mt-1 text-xs text-neutral-600">{a.desc}</p>
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-sm text-neutral-700">Sambil menunggu, aplikasi versi Free di bawah tetap bisa dipakai. Butuh sekarang? Pilih paket berbayar di samping; akses terbuka setelah pembayaran diverifikasi.</p>
+        {!app && <p className="mt-4 text-sm text-neutral-700">Sambil menunggu, aplikasi versi Free di bawah tetap bisa dipakai. Butuh sekarang? Pilih paket berbayar di samping; akses terbuka setelah pembayaran diverifikasi.</p>}
       </section>
-      <aside aria-labelledby="harga-judul" className="rt-card p-5 lg:sticky lg:top-4">
+      {!app && <aside aria-labelledby="harga-judul" className="rt-card p-5 lg:sticky lg:top-4">
         <h2 id="harga-judul" className="text-lg font-semibold">Harga paket</h2>
         <p className="text-sm text-neutral-700">Harga per bulan, dibeli 3, 6, atau 12 bulan.</p>
         {msg && <p role="status" className="mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <button type="button" className="underline font-semibold" onClick={toCart}>Buka keranjang</button></p>}
@@ -49,7 +50,7 @@ function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
           </details>
         )}
         <p className="mt-3 text-xs text-neutral-600">SADIRA PRO {rp(me.sadira?.price || 20000)}/sesi; sesi pertama tiap guru gratis.</p>
-      </aside>
+      </aside>}
     </div>
   );
 }
@@ -93,13 +94,14 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
   const e = me.entitlement;
   const [msg, setMsg] = useState('');
   const hadir = APPS[0], sadira = APPS.find(a => a.slug === 'sadira')!, studio = APPS.filter(a => a !== hadir && a !== sadira);
-  const okHadir = canOpen(e, hadir);
+  const okHadir = canOpen(e, hadir), app = isApp();
   const st = useHadir(okHadir);
   if (e.status !== 'active' && e.trial_pending) return <Waiting me={me} toCart={toCart} />;
   const price = (a: AppDef) => me.plans.find(p => p.code === a.plan)?.monthly_price || 0;
   const items = (e.items || []).filter(i => new Date(i.ends_at).getTime() > Date.now());
   const tombol = (a: AppDef, cls = '') => canOpen(e, a)
     ? <button type="button" className={`rt-btn rt-btn-primary w-full ${cls}`} onClick={() => open(a.slug)}>Buka {a.name}</button>
+    : app ? <p className={`text-sm text-neutral-600 ${cls}`}>Terkunci. {APP_NOTE}</p>
     : <button type="button" className={`rt-btn w-full ${cls}`} onClick={() => setMsg(addToCart(me.plans, a.plan))}>Tambah ke keranjang · {rp(price(a))}/bulan</button>;
   return (
     <div className="space-y-5">
@@ -123,6 +125,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
         <div className="mt-4 sm:max-w-xs">
           {okHadir
             ? <button type="button" className="rt-btn w-full !bg-white !text-[#0369A1] !border-white font-semibold" onClick={() => open(hadir.slug)}>{st && st.kelas === 0 ? 'Siapkan kelas di Hadir' : 'Buka Hadir'}</button>
+            : app ? <p className="text-sm text-sky-50">Terkunci. {APP_NOTE}</p>
             : <button type="button" className="rt-btn w-full !bg-white !text-[#0369A1] !border-white" onClick={() => setMsg(addToCart(me.plans, hadir.plan))}>Tambah ke keranjang · {rp(price(hadir))}/bulan</button>}
         </div>
       </section>
@@ -155,7 +158,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
           })}
         </ul>
       </section>
-      <section aria-labelledby="terpisah-judul" className="rt-card p-5">
+      {!app && <section aria-labelledby="terpisah-judul" className="rt-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-neutral-600">Modul terpisah</p>
@@ -165,7 +168,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
         </div>
         <p className="mt-1 text-sm text-neutral-700">{sadira.desc}. Tidak termasuk paket bulanan; {rp(me.sadira?.price || 20000)}/sesi, sesi pertama gratis.</p>
         <div className="mt-3 sm:max-w-xs">{tombol(sadira)}</div>
-      </section>
+      </section>}
       {items.length > 0 && (
         <section className="rt-card p-5">
           <h2 className="text-lg font-semibold">Paket aktif</h2>

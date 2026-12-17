@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { db, friendly, GOOGLE_ID, SITE_KEY } from './lib';
 import { GoogleButton } from './Google';
 import { TurnstileWidget, type TurnstileHandle } from './Turnstile';
+import { isApp } from '../lib/appMode';
 
 type Mode = 'masuk' | 'daftar' | 'lupa';
 
@@ -9,6 +10,11 @@ const TEXT: Record<Mode, { title: string; sub: string; submit: string; side: str
   masuk: { title: 'Masuk ke Akun Rutusdev Edu', sub: 'Satu akun untuk PRO Gratis, paket berbayar, ruang kerja aplikasi, Hadir, dan SADIRA PRO.', submit: 'Masuk', side: 'Belum punya akun?', sideText: 'Daftar sekali; PRO Gratis aktif setelah disetujui admin. Upgrade ke paket berbayar kapan saja dari dasbor.', sideBtn: 'Daftar sekarang', sideMode: 'daftar' },
   daftar: { title: 'Buat akun guru', sub: 'PRO Gratis langsung aktif untuk email sekolah (sch.id) yang terverifikasi. Email lain aktif setelah disetujui admin. Paket berbayar bisa langsung dipilih dan dibayar di dasbor setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja, melihat kuota, dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
   lupa: { title: 'Pulihkan kata sandi', sub: 'Masukkan email akun. Tautan untuk membuat kata sandi baru dikirim bila email terdaftar.', submit: 'Kirim tautan pemulihan', side: 'Ingat kata sandi?', sideText: 'Kembali ke halaman masuk dan lanjutkan ke ruang kerja.', sideBtn: 'Masuk', sideMode: 'masuk' },
+};
+
+const APP_TEXT: Partial<Record<Mode, { sub: string; sideText: string }>> = {
+  masuk: { sub: 'Satu akun untuk Hadir dan modul mengajar Rutusdev Edu.', sideText: 'Daftar sekali dengan email sekolah atau email lain; akses mengikuti hak akses akun.' },
+  daftar: { sub: 'Akses gratis langsung aktif untuk email sekolah (sch.id) yang terverifikasi. Email lain aktif setelah disetujui admin.', sideText: 'Masuk untuk membuka Hadir dan melihat kuota akun.' },
 };
 
 function Pass({ id, value, onChange, auto, label, help }: { id: string; value: string; onChange: (v: string) => void; auto: string; label: string; help?: string }) {
@@ -42,7 +48,7 @@ export function Login({ notice, note }: { notice?: string; note?: string }) {
   const [gisKey, setGisKey] = useState(0);
   const ts = useRef<TurnstileHandle>(null);
   const back = window.location.origin + '/akun/';
-  const t = TEXT[mode];
+  const t = isApp() ? { ...TEXT[mode], ...APP_TEXT[mode] } : TEXT[mode];
 
   const go = (m: Mode) => { setMode(m); setSwap(true); setMsg(null); setPass(''); setPass2(''); setCap(null); };
 

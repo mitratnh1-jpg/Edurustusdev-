@@ -11,11 +11,13 @@ import { handleBot } from './bot';
 import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
 import { handleEdu, serveEduFile, eduCleanup, servePage } from './edu';
+import { appGuard, isAppHost, okOrigin } from './app-host';
 
 // Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
 const EEA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
 async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
   const p = url.pathname, m = req.method;
+  if (isAppHost(url)) { const g = appGuard(env, url); if (g) return g; }
 
   if (p.startsWith('/api/admin')) { // fail-closed: tanpa JWT valid + otorisasi peran → 401
     const user = await authenticate(req, env);
@@ -27,7 +29,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (p === '/api/health') return json({ ok: true, time: nowIso() });
   if (p === '/api/public/event' && m === 'POST') { // analitik agregat tanpa PII; hanya nama peristiwa dari allowlist
-    if (req.headers.get('Origin') !== originOf(env, req)) return json({ error: 'origin' }, 403);
+    if (!okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
     if (env.RATE_LIMITER_EVENT && !(await env.RATE_LIMITER_EVENT.limit({ key: clientIp(req) })).success) return json({ error: 'rate' }, 429);
     const t = await req.text(); if (t.length > 300) return json({ error: 'size' }, 413);
     let d: any; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
@@ -74,7 +76,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
-    try { return await secure(await route(req, env, ctx, url), env.CSP_REPORT_ONLY === '1', url.pathname); }
+    try { const r = await secure(await route(req, env, ctx, url), env.CSP_REPORT_ONLY === '1', url.pathname); if (isAppHost(url) && !r.headers.has('X-Robots-Tag')) { const o = new Response(r.body, r); o.headers.set('X-Robots-Tag', 'noindex, nofollow'); return o; } return r; }
     catch (e) { console.error('fatal', e instanceof Error ? e.stack : e); return await secure(new Response('Terjadi kesalahan server.', { status: 500 }), false, url.pathname); }
   },
   // Cron: terbitkan konten "scheduled" yang waktunya tiba, lalu buang cache.
