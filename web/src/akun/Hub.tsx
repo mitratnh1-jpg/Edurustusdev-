@@ -31,7 +31,7 @@ export function ProGratis() {
     <section aria-labelledby="gratis-judul" className="rt-card p-5 sm:p-6 border-2 !border-[#0369A1]">
       <span className="rt-pill">Akses PRO Gratis</span>
       <h2 id="gratis-judul" className="text-xl sm:text-2xl font-semibold mt-3">Coba fitur PRO tanpa biaya</h2>
-      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu ruang kerja PRO terintegrasi aktif setelah akun disetujui admin: kelima studio dan Hadir dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
+      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu ruang kerja PRO terintegrasi aktif langsung untuk email sekolah sch.id, atau setelah disetujui admin untuk email lain: kelima studio dan Hadir dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
       <ul className="mt-4 grid sm:grid-cols-2 gap-2 text-sm">
         {[
           ['Satu akun guru', 'Ruang kerja, cadangan cloud, dan pengumpul hasil dalam satu akun.'],

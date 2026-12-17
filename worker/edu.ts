@@ -536,6 +536,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   if (a === 'start') {
     const name = s(d.student_name, 80).trim(), kls = s(d.student_class, 40).trim();
     if (!name) return qfail('invalid', 'Data awal tidak lengkap.');
+    if (env.RATE_LIMITER_COLLECT_ALL && !(await env.RATE_LIMITER_COLLECT_ALL.limit({ key: 'qall:' + id })).success) return qfail('busy', 'Terlalu banyak murid memulai bersamaan. Coba lagi sebentar.');
     const why = await ownerOk(env, uid, 'quiz-studio', 1, true); if (why) return qfail('inactive', why);
     const nameKey = norm(name) + '|' + norm(kls), limit = Number(settings.attempt_limit) || 0, now = Date.now();
     if (limit > 0) {
@@ -747,7 +748,7 @@ export async function eduCleanup(env: Env): Promise<void> {
   await eduDaily(env).catch(e => console.error('edu daily', e instanceof Error ? e.message : e));
   const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE created_at < ? LIMIT 5000)').bind(ago(180)),
+    env.DB.prepare('DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE created_at < ? LIMIT 5000)').bind(ago(Math.min(180, Math.max(30, Number(env.ATTEMPT_RETENTION_DAYS) || 180)))),
     env.DB.prepare("DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE status = 'issued' AND created_at < ? LIMIT 5000)").bind(ago(2)),
     env.DB.prepare('DELETE FROM edu_ent WHERE checked_at < ?').bind(Date.now() - 864e5),
     env.DB.prepare('DELETE FROM edu_usage WHERE month < ?').bind(month(Date.now() - 400 * 864e5)),

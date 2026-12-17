@@ -6,7 +6,7 @@ export interface Env {
   CSP_REPORT_ONLY?: string; CF_BEACON_TOKEN?: string; DEV_ADMIN_EMAIL?: string;
   CF_ZONE_ID?: string; CF_API_TOKEN?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string;
   SADIRA_DB_URL?: string; SADIRA_DB_SECRET?: string;
-  RATE_LIMITER_PUBLIC?: RL; RATE_LIMITER_ADMIN?: RL; RATE_LIMITER_UPLOAD?: RL; RATE_LIMITER_EVENT?: RL; RATE_LIMITER_CONTACT?: RL; RATE_LIMITER_COLLECT?: RL; RATE_LIMITER_BOT?: RL;
+  RATE_LIMITER_PUBLIC?: RL; RATE_LIMITER_ADMIN?: RL; RATE_LIMITER_UPLOAD?: RL; RATE_LIMITER_EVENT?: RL; RATE_LIMITER_CONTACT?: RL; RATE_LIMITER_COLLECT?: RL; RATE_LIMITER_BOT?: RL; RATE_LIMITER_COLLECT_ALL?: RL; ATTEMPT_RETENTION_DAYS?: string;
   AI?: { run(model: string, input: unknown): Promise<unknown> }; BOT_MODEL?: string; BOT_DAILY?: string;
 }
 type RL = { limit(o: { key: string }): Promise<{ success: boolean }> };

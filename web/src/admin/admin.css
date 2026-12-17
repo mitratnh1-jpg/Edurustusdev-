@@ -179,3 +179,4 @@ details.box.sp-add>summary{margin-top:0;font:500 18px var(--head);color:var(--tx
 .box h3{min-width:0;overflow-wrap:anywhere}.kpi b{overflow-wrap:anywhere;font-size:clamp(20px,6vw,32px)}
 .box h4{margin:18px 0 6px;font:500 14px var(--head)}
 .sp-jenis{margin:0}.sp-tier-gratis{background:#e6f3fb;color:#0c3a57}.sp-tier-guru{background:#dcf2e8;color:var(--ok)}.sp-tier-sekolah{background:#ede9fe;color:#4c1d95}.sp-tier-lisensi{background:#fff7e7;color:#5d3f0c}.sp-src-admin{background:#fef3c7;color:#78350f}
+.kpi.kpi-bahaya{background:#fef2f2}.kpi.kpi-bahaya b,.kpi.kpi-bahaya>span{color:#b91c1c}

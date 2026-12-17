@@ -34,6 +34,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - **Admin** (`/admin` → Edu PRO → **PRO Gratis**, `GET/POST /api/admin/edu/trial`, fungsi `public.server_edu_trial`): statistik (akun tanpa langganan, kuota penuh, total murid, konversi), ubah batas (`edu.meta` `trial_*`, alasan wajib, tercatat di `edu.audit`, tembolok hak akses dihapus), dan di detail pelanggan: pemakaian murid dan aktivitas Hadir (bulan ini dan total), log kuota murid, serta tombol kembalikan kuota murid (alasan wajib, tercatat). Kiriman bulanan tidak dipulihkan manual karena terisi ulang tiap bulan. `trial_on = 0` mematikan PRO Gratis untuk akun baru maupun lama.
 - **Retensi:** akun PRO Gratis berstatus aktif, jadi datanya tidak ikut dihapus cron retensi. Ukurannya kecil karena batas di atas. Egress per akun tidak terukur dari aplikasi; pantau di dasbor penyedia.
 - **Persetujuan admin** (migrasi `20261226000000_edu_harga_persetujuan.sql`, `edu.meta.trial_approval = 1`): akun baru berstatus `trial_pending` (hak akses `none`) sampai admin menekan **Setujui** di `/admin` → Edu PRO → PRO Gratis → Menunggu persetujuan. **Tolak** wajib alasan; akun yang ditolak (`trial_rejected`) tetap bisa membeli paket berbayar. Keputusan disimpan di `edu.trial_reviews` dan dicatat di `edu.audit` (`trial_approve`, `trial_reject`); tembolok hak akses akun itu langsung dihapus. Selama menunggu, trigger `hadir_trial_pending` dan `hadir_student_limit` menolak data Hadir baru. Akun yang sudah memakai PRO Gratis sebelum migrasi (punya ledger kuota atau kelas) otomatis disetujui. Matikan kewajiban ini dengan `trial_approval = 0`.
+- **Persetujuan otomatis email sekolah** (migrasi `20261230000000_edu_setuju_sekolah.sql`): trigger `edu_setuju_sekolah` pada `auth.users` (insert, atau update `email`/`email_confirmed_at`) menulis `approved` dengan pelaku `otomatis` bila email terverifikasi berakhiran `.sch.id`. `on conflict do nothing`, jadi penolakan admin tidak tertimpa. Daftar "Menunggu persetujuan" otomatis tidak memuat akun itu karena sudah punya baris di `edu.trial_reviews`.
 - **Batasan yang disadari:** persetujuan admin menekan akun ganda, tetapi tetap bergantung pada penilaian admin. Batas per akun tetap menekan biaya per akun; pantau "Menunggu persetujuan" dan "Akun tanpa langganan" di panel admin. Pengaman biaya di tingkat penyedia (notifikasi tagihan Cloudflare, spend cap database cloud) tetap wajib, lihat Kendali biaya.
 
 ## Ruang kerja terintegrasi (PRO Gratis dan paket berbayar)
@@ -181,7 +182,7 @@ Admin (`/api/admin/edu/...`, Cloudflare Access, khusus peran admin): `summary`, 
 
 Cron Worker berjalan setiap hari pukul 19:00 UTC (02:00 WIB):
 
-- Menghapus jawaban murid yang berumur lebih dari 180 hari.
+- Menghapus jawaban murid yang berumur lebih dari `ATTEMPT_RETENTION_DAYS` hari (30–180, bawaan 180).
 - Menghapus percobaan yang tidak pernah dikirim setelah 2 hari.
 - Menghapus tembolok hak akses yang berumur lebih dari 1 hari.
 - Menghapus hitungan bulanan yang berumur lebih dari 13 bulan.
