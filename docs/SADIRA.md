@@ -11,6 +11,7 @@ Acuan: *Spesifikasi Teknis SADIRA PRO dan MANDIRI* versi 1.0 (15 Desember 2026).
 | PRO frontend | `web/public/tools/sadira/pro/index.html`, `pro/app.js`, `pro/config.js` |
 | PRO admin di /admin | `worker/sadira-admin.ts`, rute `/api/admin/sadira*` di `worker/admin.ts`, `web/src/admin/SadiraPro.tsx`, migrasi `supabase/migrations/20261216000000_sadira_pro_admin_server.sql`, uji `supabase/tests/sadira_pro_server_admin.sql` |
 | PRO backend | `supabase/migrations/20261215000000_sadira_pro.sql` |
+| Mode tiket | migrasi `supabase/migrations/20270101000001_sadira_mode_tiket.sql`, uji `supabase/tests/sadira_mode_tiket.sql`, `tests/e2e-sadira-mode.mjs` |
 | Denyut antrean | `worker/sadira-pulse.ts` (`GET /api/sadira/pulse`), migrasi `supabase/migrations/20270101000000_sadira_pulse.sql`, uji `tests/sadira-pulse.mjs`, `tests/e2e-sadira-pulse.mjs`, `supabase/tests/sadira_pulse.sql` |
 | Uji | `tests/sadira.mjs` (`npm run test:sadira`), `supabase/tests/stub_auth.sql`, `supabase/tests/sadira_pro_smoke.sql` |
 | Katalog D1 | `migrations/0020_sadira_pro_mandiri.sql`, `docs/migrasi/0020_sadira_pro_mandiri.md` |
@@ -52,6 +53,7 @@ Tabel mengikuti §3.4 spesifikasi: `schools`, `profiles`, `teacher_registrations
 | public-session-info | `public_session_info` | Publik dengan kode sesi |
 | public-ticket-create | `public_ticket_create` | Publik dengan kode sesi |
 | public-ticket-status | `public_ticket_status` | Pemegang token tiket |
+| (mode tiket) | `teacher_session_set_mode`, `public_ticket_set_label` | Guru aktif pada kelas sesi; pemegang token tiket |
 | (denyut) | `public_session_pulse` lewat Worker `/api/sadira/pulse` | Publik dengan id sesi; hanya nomor dan status |
 | teacher-call-next / update-ticket | `teacher_call_next`, `teacher_update_ticket` | Guru aktif pada kelas sesi |
 | close-session | `close_session` | Guru berwenang atau super admin + MFA |
@@ -150,7 +152,7 @@ Rotasi: bila secret key terpapar, buat kunci baru di Supabase, perbarui `SADIRA_
    3. Redirect URLs cukup berisi `https://edu.rutusdev.com/akun/`.
    4. Alur: SADIRA PRO tanpa sesi mengalihkan ke `/akun/?next=/tools/sadira/pro/&pilih=sadira`. Setelah masuk, guru kembali ke SADIRA PRO. `pro/app.js` memakai sesi login bersama (`localStorage` kunci `sb-<ref>-auth-token`) dan menulis ulang token yang diperbarui ke kunci yang sama. Tautan orang tua (`#s=…&k=…`, `#t=…`) tetap publik tanpa login.
    5. Pembelian kuota dan riwayat tagihan SADIRA PRO ada di `/akun/` → Paket & tagihan → SADIRA PRO. Panel guru SADIRA hanya menampilkan sisa kuota dan tombol "Beli kuota di Akun".
-9. Terapkan `supabase/migrations/20270101000000_sadira_pulse.sql` (denyut dan batas cek status per tiket). Worker membaca `SADIRA_DB_URL` (secret yang sudah ada) dan var publik `SADIRA_PUBLIC_KEY` di `wrangler.jsonc`, serta binding `RATE_LIMITER_PULSE` (namespace 2009). Bila migrasi belum diterapkan, denyut gagal dan klien tetap bisa memakai tombol Perbarui status.
+9. Terapkan `supabase/migrations/20270101000000_sadira_pulse.sql` (denyut dan batas cek status per tiket), lalu `20270101000001_sadira_mode_tiket.sql` (mode tiket dan idempotensi). Worker membaca `SADIRA_DB_URL` (secret yang sudah ada) dan var publik `SADIRA_PUBLIC_KEY` di `wrangler.jsonc`, serta binding `RATE_LIMITER_PULSE` (namespace 2009). Bila migrasi belum diterapkan, denyut gagal dan klien tetap bisa memakai tombol Perbarui status.
 10. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
 11. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
 
@@ -227,7 +229,7 @@ Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat A
   ```
   Sebelum dua berkas uji terakhir, buat peran `service_role` dan beri `usage` pada skema `auth` dan `extensions`. `sadira_pro_billing.sql` memeriksa: sesi tanpa kuota ditolak, tagihan dengan kunci sama tidak berlipat, submit ulang idempoten, nominal salah ditolak, konfirmasi ulang tidak menambah kuota, kuota manual dengan kunci sama hanya sekali, sesi dengan kunci sama tidak memotong kuota lagi, dan batas 3 tagihan terbuka.
   Hasil yang diharapkan: admin tanpa MFA ditolak, kelas sekolah lain ditolak saat persetujuan, guru pending/lain ditolak, kode salah ditolak, tiket duplikat perangkat ditolak, kuota penuh ditolak, transisi status tidak sah ditolak, sesi dijeda/ditutup menolak tiket, dan pembatasan percobaan kode salah aktif.
-- Denyut: `npm run test:pulse` (Worker: cache, gabungan permintaan, kunci publik, 400/405/429/502/503) dan `supabase/tests/sadira_pulse.sql` setelah semua migrasi (tanpa nama, versi, kedaluwarsa, batas per tiket). E2E opsional dengan Playwright: `node tests/e2e-sadira-pulse.mjs` (jeda 15/5/3 detik, tab tersembunyi tanpa permintaan, getar saat dipanggil, berhenti di status akhir dan saat rute berganti, guru memuat detail hanya saat berubah, wake lock).
+- Denyut: `npm run test:pulse` (Worker: cache, gabungan permintaan, kunci publik, 400/405/429/502/503) dan `supabase/tests/sadira_pulse.sql` setelah semua migrasi (tanpa nama, versi, kedaluwarsa, batas per tiket). E2E opsional dengan Playwright: `node tests/e2e-sadira-pulse.mjs` dan `node tests/e2e-sadira-mode.mjs` (mode Langsung sekali scan, muat ulang/scan ulang/galat jaringan/dua tab tetap satu nomor, mode nama tanpa ambil otomatis, guru memilih dan mengganti mode, ketukan ganda Panggil). Mode tiket diuji juga oleh `supabase/tests/sadira_mode_tiket.sql`. (jeda 15/5/3 detik, tab tersembunyi tanpa permintaan, getar saat dipanggil, berhenti di status akhir dan saat rute berganti, guru memuat detail hanya saat berubah, wake lock).
 - Uji konkurensi: buat sesi berkuota besar, jalankan 40 proses `psql` paralel yang memanggil `public_ticket_create`, lalu periksa `count(*) = count(distinct queue_number)`.
 
 ## Antrean otomatis tanpa muat ulang (denyut)
@@ -238,6 +240,27 @@ Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat A
 - **Orang tua** (`#t=…`): satu `public_ticket_status` saat dibuka, lalu denyut. Posisi = jumlah nomor menunggu yang lebih kecil + 1, nomor dipanggil = nomor terbesar di `called` + `serving`. Jeda 15 detik bila posisi > 10, 5 detik bila ≤ 10, 3 detik saat dipanggil/dilayani. Saat nomor keluar dari daftar atau sesi ditutup/kedaluwarsa, `public_ticket_status` dipanggil sekali untuk status akhir, lalu berhenti. Saat berubah menjadi **Dipanggil**: getar `[200,100,200]`, bunyi pendek WebAudio (dibuka oleh tombol Ambil nomor antrean atau sentuhan pertama di halaman tiket), dan judul tab berkedip sampai jendela difokus. Tombol **Perbarui status** tetap ada. Tiket yang dibuka di perangkat lain mendapat id sesi dari `public_ticket_status` (`session_id`).
 - **Guru** (Kelola sesi): denyut tiap 5 detik selama terlihat. `teacher_session_detail` hanya dipanggil bila `status`, `n`, atau `v` berubah, dengan jeda 1,5 detik, tanpa menggulir halaman. Setelah aksi guru, data dimuat seketika. Screen Wake Lock aktif selama halaman antrean terlihat, dilepas saat tersembunyi, diabaikan bila browser tidak mendukung.
 - Tab tersembunyi atau layar HP terkunci tidak mengirim permintaan, jadi getar/bunyi hanya terjadi saat halaman tiket terbuka. Halaman tiket memberi tahu bahwa status diperbarui otomatis.
+
+## Dua cara ambil nomor dan idempotensi
+
+- Guru memilih **Cara ambil nomor** per sesi saat membuat sesi, dan bisa menggantinya di Kelola sesi:
+  - **Dengan nama** (bawaan): orang tua mengisi nama sebelum mendapat nomor.
+  - **Langsung (sekali scan)**: nomor keluar otomatis setelah pemberitahuan privasi singkat.
+- Mode disimpan di server (`queue_sessions.ticket_mode`), bukan di tautan, jadi mode Dengan nama tidak bisa dilewati dengan mengubah URL. QR sama untuk kedua mode, dan perubahan mode berlaku untuk tiket berikutnya.
+- `teacher_session_create` tidak diubah. Bila pilihan Langsung gagal disimpan, sesi tetap Dengan nama dan guru melihat peringatan.
+- `public_ticket_create` (tanda tangan sama):
+  - Mode Dengan nama menolak nama kosong. Mode Langsung mewajibkan kunci perangkat (`deviceKey()` di `localStorage`).
+  - **Idempoten per perangkat:** bila perangkat sudah punya tiket aktif di sesi itu, server membuat token baru untuk tiket yang sama dan membalas `existing:true` dengan nomor yang sama. `last_queue_number` tidak naik, dan token lama tidak berlaku lagi. Penguncian baris sesi menyerialkan permintaan ganda.
+  - Tiket lama tetap bisa diambil ulang walau sesi dijeda. Tiket baru hanya untuk sesi `open`.
+  - Bila percobaan ulang membawa nama dan tiket belum bernama, namanya diisi.
+- Batas pembuatan tiket kini 120/menit per sesi (per IP, karena ember memakai `client_fingerprint`). Sebelumnya 60/menit per IP untuk semua sesi.
+- `public_ticket_set_label`: orang tua mode Langsung bisa mengisi **Nama wali (untuk rekap kehadiran)** di halaman tiket. Token diperiksa, hanya untuk tiket aktif, nama dibersihkan (≤ 40 karakter), idempoten, dibatasi 20/menit per tiket. Nama kosong ditolak agar mode Dengan nama tidak bisa dikosongkan.
+- Klien orang tua:
+  - Tiket aktif yang tersimpan untuk sesi itu langsung dibuka tanpa memanggil server. Tiket selesai atau dibatalkan ditandai `done`.
+  - Mode Langsung memanggil `public_ticket_create` sekali, sekitar 1 detik setelah halaman terlihat. Tidak otomatis bila `navigator.webdriver`; galat jaringan diulang paling banyak 2 kali.
+  - Kunci `localStorage` singkat mencegah dua tab mengirim bersamaan. Bila token sebuah tab sudah diganti tab lain, halaman tiket pindah ke token terbaru.
+  - Bila tiket tidak ditemukan, tersedia tombol **Buka ulang nomor antrean**, yang memakai kunci perangkat yang sama sehingga nomornya tetap.
+- Guru: tombol Panggil, aksi tiket, Jeda, Ganti mode, dan Tutup dikunci (`busy`) sampai respons datang. `teacher_call_next` sudah menolak memanggil nomor kedua selama masih ada yang dipanggil/dilayani, jadi parameter `p_expect` tidak ditambahkan (menambah parameter membuat panggilan lama dengan satu argumen ambigu).
 
 ## Dampak beban
 

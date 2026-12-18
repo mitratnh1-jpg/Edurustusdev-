@@ -44,9 +44,9 @@ select public.public_session_info(:'sid', lower(:'code'));
 select public.public_ticket_create(:'sid', :'code', 'Bu <Ani>', false, null);
 select public.public_ticket_create(:'sid', :'code', 'Bu <Ani>', true, 'devicekey-aaaaaaaaaaaa') as t1 \gset
 select public.public_ticket_create(:'sid', :'code', 'x', true, 'devicekey-aaaaaaaaaaaa');
-select public.public_ticket_create(:'sid', :'code', '', true, 'devicekey-bbbbbbbbbbbb') as t2 \gset
-select public.public_ticket_create(:'sid', :'code', '', true, null);
-select public.public_ticket_create(:'sid', :'code', '', true, null);
+select public.public_ticket_create(:'sid', :'code', 'Pak Wali', true, 'devicekey-bbbbbbbbbbbb') as t2 \gset
+select public.public_ticket_create(:'sid', :'code', 'Bu Wali', true, null);
+select public.public_ticket_create(:'sid', :'code', 'Bu Wali Dua', true, null);
 select public.public_ticket_status(:'t2'::jsonb->>'token');
 select public.public_ticket_status('abc');
 select * from sadira.queue_tickets;

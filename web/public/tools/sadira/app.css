@@ -159,6 +159,9 @@ code { max-width: 100%; overflow-wrap: anywhere; border-radius: 5px; background:
 .narrow > .state { color: var(--muted); margin: 0 0 8px; }
 .skeleton-line.dark { background: linear-gradient(90deg, #ebe6e0 25%, #f6f3f0 45%, #ebe6e0 65%); background-size: 220% 100%; }
 .field { min-width: 0; }
+fieldset.field { border: 0; padding: 0; margin: 12px 0 0; }
+fieldset.field legend { padding: 0; font-size: 13px; font-weight: 600; }
+fieldset.field .check { margin-top: 8px; }
 .msg { margin: 12px 0 0 !important; padding: 11px 13px; border-radius: 8px; background: var(--pale); color: #0c3a57 !important; font-size: 14px; overflow-wrap: anywhere; }
 .msg.ok { background: #e8f5ee; color: #155a37 !important; }
 .msg.error { background: #fff1f1; color: #7a1d1d !important; }
