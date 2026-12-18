@@ -2,6 +2,7 @@ import { type Env, type Row, json, clip, clientIp, nowIso } from './util';
 import { okOrigin } from './app-host';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
 import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
+import { reportPageId } from './contact';
 
 export const EDU_APPS = ['lesson-planner', 'assessment-studio', 'learning-media-studio', 'quiz-studio', 'worksheet-studio'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -717,6 +718,20 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     const r = await sadiraCall(env, actor, act, act === 'list' ? { q, state, page: Number(page) } : {}, 'server_edu_users');
     return r.ok ? json({ ok: true, result: r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
   }
+  if (method === 'POST' && sub === 'pages') {
+    const act = String(payload?.action || ''), g = (payload?.args && typeof payload.args === 'object' ? payload.args : {}) as Row, id = reportPageId(g.page), reason = clip(g.reason, 300).trim();
+    if (act !== 'info' && act !== 'takedown') return json({ error: 'invalid', detail: 'Aksi tidak dikenal.' }, 400);
+    if (!id) return json({ error: 'invalid', detail: 'Alamat halaman tidak valid. Tempel alamat /s/... atau 12 karakter kodenya.' }, 400);
+    const row = await env.DB.prepare('SELECT id, uid, app, title, bytes, created_at, updated_at FROM edu_pages WHERE id = ?').bind(id).first<Row>();
+    if (act === 'info') return json({ ok: true, result: row || null });
+    if (reason.length < 5) return json({ error: 'invalid', detail: 'Isi alasan minimal 5 karakter.' }, 400);
+    if (!row) return json({ error: 'notfound', detail: 'Halaman tidak ditemukan atau sudah dihapus.' }, 404);
+    await env.MEDIA.delete(pageKey(id));
+    await env.DB.prepare('DELETE FROM edu_pages WHERE id = ?').bind(id).run();
+    const c = edgeCache(), web = (env.ALLOWED_ORIGIN || 'https://edu.rutusdev.com').replace(/\/$/, '');
+    if (c) { const p = c.delete(new Request(web + '/s/' + id)).catch(() => false); if (ctx) ctx.waitUntil(p); else await p; }
+    return json({ ok: true, result: { id, uid: row.uid, title: row.title } });
+  }
   if (method === 'GET' && (sub === 'costs' || sub === 'costs-fresh')) {
     try { return await costsReport(env, sub === 'costs-fresh'); } catch { return json({ ready: false }); }
   }
@@ -894,7 +909,10 @@ export async function servePage(req: Request, env: Env, ctx: ExecutionContext, i
   if (hit) return req.method === 'HEAD' ? new Response(null, hit) : hit;
   const o = await env.MEDIA.get(pageKey(id));
   if (!o) return gone();
-  const out = new Response(o.body, { headers: {
+  const web = (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '');
+  const tail = new TextEncoder().encode(`<p style="all:initial;display:block;margin:24px auto 12px;padding:4px 8px;text-align:center;font:13px/1.4 system-ui,sans-serif;color:#525252"><a href="${web}/lapor/?h=${id}" target="_blank" rel="noopener noreferrer" style="all:initial;font:inherit;color:#525252;text-decoration:underline;cursor:pointer">Laporkan halaman ini</a></p>`);
+  const body = (new Response(o.body).body as ReadableStream<Uint8Array>).pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ flush(c) { c.enqueue(tail); } }));
+  const out = new Response(body, { headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Rd-Csp': PAGE_CSP,
     'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'strict-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
   } });

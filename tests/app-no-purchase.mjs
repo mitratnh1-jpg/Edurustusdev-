@@ -74,6 +74,7 @@ const clean = (s, where) => {
   ok(!s.buttons.some(t => BUY.test(t)), `${where}: tanpa tombol beli/perpanjang/upgrade/keranjang` + (s.buttons.filter(t => BUY.test(t)).length ? ' → ' + s.buttons.filter(t => BUY.test(t)).join(' | ') : ''));
   ok(!/paket sekolah|PRO Sekolah/i.test(s.text), `${where}: tanpa paket sekolah`);
   ok(!/SADIRA/i.test(s.text), `${where}: tanpa SADIRA`);
+  ok(!/di situs web|kelola langganan|langganan di/i.test(s.text), `${where}: tanpa arahan mengelola atau membeli di luar app`);
   ok(!/donasi/i.test(s.text) && !s.hrefs.some(h => /donasi/i.test(h || '')), `${where}: tanpa donasi`);
   ok(!s.hrefs.some(h => /#(paket|keranjang|checkout)\b|\/(checkout|bayar|payment)/i.test(h || '')), `${where}: tanpa tautan pembayaran`);
 };

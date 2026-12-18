@@ -5,6 +5,7 @@ import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
 import { EduCosts, EduReports } from './EduCost';
 import { EduTrial, TrialUser } from './EduTrial';
+import { EduLapor } from './EduLapor';
 
 type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null; submitted_at?: string | null };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
@@ -312,6 +313,7 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
       <Customers plans={data.plans || []} onDone={done} />
       <Plans plans={data.plans || []} onDone={done} />
       <EduTrial onDone={done} />
+      <EduLapor onDone={done} />
       <EduReports />
       <EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={setWho} />
       {who && <Customer key={who} id={who} plans={data.plans || []} onDone={done} close={() => setWho('')} />}

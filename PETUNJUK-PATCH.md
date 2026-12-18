@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+- **Google Play: teks netral dan jalur lapor konten guru.**
+  - Mode app: `APP_NOTE` kini "Akses mengikuti paket akun Anda." (sebelumnya "Kelola langganan di situs web."), juga di tab Sekolah, agar tidak terbaca sebagai arahan membayar di luar app. Web tidak berubah.
+  - Syarat penggunaan: bagian baru "Konten yang Anda bagikan" (`/terms/#konten`).
+  - Setiap halaman `/s/*` (di situs web) kini diakhiri tautan kecil **Laporkan halaman ini** yang ditambahkan Worker setelah HTML guru. Halaman baru `/lapor/` (formulir Turnstile) menyimpan laporan ke Pesan kontak berawalan `[Laporan konten] /s/<kode>`.
+  - Admin Edu PRO: bagian **Laporan halaman murid** untuk memeriksa pemilik dan menurunkan halaman (alasan wajib, tercatat di log aktivitas).
+  - Tanpa migrasi. Beban server: tidak ada kueri tambahan saat halaman murid dibuka (tautan ditambahkan pada aliran yang sama dan ikut di-cache edge); formulir lapor memakai batas harian kontak yang sudah ada; penurunan hanya saat admin bertindak.
 - **Host app: halaman murid `/s/*` dibuka di situs web.** Di `app.edu.rutusdev.com`, `/s/*` kini dialihkan 301 ke `edu.rutusdev.com/s/*`, sehingga HTML buatan guru (yang boleh memuat skrip pihak ketiga, termasuk iklan atau analitik) tidak berjalan sebagai konten aplikasi Play; di TWA halaman itu terbuka di Custom Tab. Tautan murid dari studio sudah memakai domain web, jadi murid tidak merasakan perubahan. `edu.rutusdev.com` tidak berubah. Tanpa migrasi. Beban server: satu respons pengalihan tanpa database bila tautan host app dibuka.
 - **Tes, dependensi, dan pagar pembelian di database.**
   - `npm run test:app` kini tanpa peramban (lulus langsung setelah `npm ci`). Uji Chromium pindah ke `npm run test:app:e2e` (`tests/app-no-purchase.mjs`, `tests/e2e-sadira-mode.mjs`, `tests/e2e-sadira-pulse.mjs`). Playwright `1.63.0` dipatok di `devDependencies`; browser dipasang sekali dengan `npx playwright install chromium`. Uji e2e Quiz Studio belum ikut karena usang sejak wizard dan perlu ditulis ulang.

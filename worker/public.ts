@@ -3,11 +3,11 @@ import { appTutorial } from './app-tutorial';
 import { type Env, type Row, esc, fmtDate, lines, likeEsc, originOf, nowIso, pageNum } from './util';
 import { renderMd, plain } from '../shared/md';
 import { layout, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, type Settings, type Page, type Crumb } from './layout';
-import { SERVICES, DELETE_SERVICE, contactEnabled } from './contact';
+import { SERVICES, DELETE_SERVICE, REPORT_SERVICE, contactEnabled } from './contact';
 import { loadAds, wc, privacyAds, ADS_MIN_WORDS, ADS_MIN_WORDS_APP, type Ads } from './ads';
 
 const PER_PAGE = 12;
-const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'hapus-akun', 'donasi', 'terms', 'editorial', 'ads.txt', 'admin', 'api', 'media', 'tools', 's']);
+const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'hapus-akun', 'lapor', 'donasi', 'terms', 'editorial', 'ads.txt', 'admin', 'api', 'media', 'tools', 's']);
 const pubWhere = (t: string) => `${t}.status = 'published' AND ${t}.published_at IS NOT NULL AND ${t}.published_at <= ?`;
 const coverJoin = (t: string) => `LEFT JOIN media mc ON mc.object_key = ${t}.cover_key AND mc.access_level = 'public'`;
 
@@ -260,11 +260,12 @@ ${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="i
   if (a === 'terms' && !b) {
     const cs = [{ name: 'Beranda', path: '/' }, { name: 'Syarat penggunaan', path }];
     return out({ title: `Syarat Penggunaan | ${SITE}`, desc: 'Ketentuan memakai situs dan aplikasi Rutusdev Edu: penggunaan yang wajar, hak cipta, batas tanggung jawab, dan tautan atau iklan pihak ketiga.', path, ld: [crumbsLd(origin, cs)],
-      body: hero('Syarat penggunaan', 'Aturan sederhana agar alat dan konten ini tetap bermanfaat bagi semua guru.', cs) + `<section class="sec"><div class="wrap narrow prose"><p class="muted">Diperbarui 12 Desember 2026.</p>
+      body: hero('Syarat penggunaan', 'Aturan sederhana agar alat dan konten ini tetap bermanfaat bagi semua guru.', cs) + `<section class="sec"><div class="wrap narrow prose"><p class="muted">Diperbarui 18 Desember 2026.</p>
 <h2>Penerimaan</h2><p>Dengan memakai situs dan aplikasi Rutusdev Edu, Anda menyetujui syarat ini. Bila tidak setuju, mohon berhenti menggunakan layanan.</p>
 <h2>Layanan</h2><p>Lesson Planner, Quiz Studio, Assessment Studio, serta artikel dan panduan disediakan gratis tanpa akun. Alat berjalan di peramban Anda dan menyimpan data di perangkat Anda sendiri; cadangkan dokumen penting karena data peramban dapat hilang bila penyimpanan dibersihkan.</p>
 <h2>Keluaran adalah draf</h2><p>Rencana pembelajaran, soal, dan dokumen lain yang dihasilkan alat ini adalah draf bantu. Guru bertanggung jawab meninjau ketepatan isi, kesesuaian dengan kurikulum dan kebutuhan murid, serta kepatuhan pada ketentuan sekolah sebelum dipakai atau dicetak.</p>
 <h2>Penggunaan yang wajar</h2><p>Gunakan layanan untuk keperluan pembelajaran dan pekerjaan guru. Jangan merusak atau membebani layanan secara sengaja, mengambil konten secara massal tanpa izin, mencoba mengakses area admin, atau memasukkan data pribadi murid yang tidak perlu (pakai inisial atau nomor absen).</p>
+<h2 id="konten">Konten yang Anda bagikan</h2><p>Halaman, kuis, lembar kerja, dan berkas yang Anda terbitkan lewat tautan (alamat <code>/s/</code> dan <code>/media/</code>) adalah konten Anda dan menjadi tanggung jawab Anda. Konten itu dibuka murid, jadi dilarang memuat:</p><ul><li>data pribadi murid atau orang lain yang tidak perlu (nomor telepon, alamat, foto tanpa izin, nilai yang bisa dikenali);</li><li>pornografi, kekerasan, atau konten lain yang tidak pantas untuk murid;</li><li>ujaran kebencian, perundungan, atau ancaman;</li><li>penipuan, tautan berbahaya, permintaan kata sandi atau pembayaran, serta skrip pelacak atau iklan pihak ketiga;</li><li>materi yang melanggar hak cipta atau hukum yang berlaku.</li></ul><p>Siapa pun dapat melaporkan halaman lewat tautan <strong>Laporkan halaman ini</strong> di bagian bawah setiap halaman yang dibagikan, atau lewat halaman <a href="/lapor/">Laporkan halaman</a>. Kami meninjau laporan, dapat menurunkan konten yang melanggar tanpa pemberitahuan lebih dulu, dan dapat menghentikan akun yang berulang kali atau secara berat melanggar.</p>
 <h2>Hak cipta</h2><p>Teks, ilustrasi, dan desain situs ini milik Rutusdev Edu kecuali dinyatakan lain. Dokumen yang Anda susun dengan alat ini adalah milik Anda; pastikan materi, gambar, dan logo yang Anda masukkan boleh Anda pakai.</p>
 <h2>Tautan dan iklan pihak ketiga</h2><p>Situs dapat memuat tautan ke situs lain dan, pada halaman tertentu, iklan yang dilabeli jelas. Kami tidak mengendalikan isi situs atau iklan pihak ketiga dan tidak bertanggung jawab atasnya. Rinciannya ada di <a href="/privacy/">Kebijakan privasi</a> dan <a href="/editorial/">Kebijakan editorial dan iklan</a>.</p>
 <h2>Batas tanggung jawab</h2><p>Layanan disediakan sebagaimana adanya, tanpa jaminan bebas gangguan atau galat. Sejauh diizinkan hukum, kami tidak bertanggung jawab atas kerugian tidak langsung akibat penggunaan layanan.</p>
@@ -302,6 +303,27 @@ ${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="i
 <h2>Data yang dihapus</h2><ul><li>Akun guru (email dan identitas masuk, termasuk tautan Google).</li><li>Data Hadir: kelas, murid, presensi, jurnal, nilai, kas, dan tautan wali murid.</li><li>Cadangan cloud, berkas unggahan, halaman yang dibagikan, ruang pengumpulan, dan jawaban murid.</li><li>Riwayat tagihan, hak akses paket, dan data SADIRA PRO milik akun.</li></ul>
 <h2>Data yang tersisa</h2><ul><li>Data di penyimpanan peramban perangkat Anda tetap ada sampai Anda menghapusnya lewat tombol Hapus data di tiap aplikasi atau pengaturan peramban.</li><li>Pesan yang Anda kirim lewat formulir Kontak atau formulir ini disimpan paling lama 365 hari.</li><li>Statistik kunjungan dan hitungan pemakaian agregat tanpa identitas tidak terkait dengan akun dan tidak ikut dihapus.</li><li>Salinan cadangan otomatis milik penyedia infrastruktur dapat bertahan sementara sampai siklus cadangannya berakhir.</li></ul>
 <p>Rincian lain ada di <a href="/privacy/">Kebijakan privasi</a>.</p></div></section>` });
+  }
+  if (a === 'lapor' && !b) {
+    const cs = [{ name: 'Beranda', path: '/' }, { name: 'Laporkan halaman', path }], site = env.TURNSTILE_SITE_KEY || '', ok = contactEnabled(env);
+    const form = ok ? `<form id="cf" class="cform" novalidate>
+<input type="hidden" name="service" value="${REPORT_SERVICE}">
+<div class="fld"><label for="c-page">Alamat halaman yang dilaporkan</label><input id="c-page" name="page" type="url" inputmode="url" required maxlength="200" placeholder="https://edu.rutusdev.com/s/..."></div>
+<div class="fld"><label for="c-msg">Alasan laporan</label><textarea id="c-msg" name="message" rows="4" required minlength="10" maxlength="1900" placeholder="Contoh: berisi data pribadi murid, konten tidak pantas, penipuan, atau melanggar hak cipta."></textarea></div>
+<div class="fld"><label for="c-name">Nama</label><input id="c-name" name="name" type="text" autocomplete="name" required minlength="2" maxlength="80"></div>
+<div class="fld"><label for="c-email">Email untuk tindak lanjut</label><input id="c-email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+<div class="hp" aria-hidden="true"><label>Jangan diisi<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="id" data-theme="light" data-callback="cfTsOk" data-expired-callback="cfTsNo" data-timeout-callback="cfTsNo" data-error-callback="cfTsErr"></div><p id="c-hint" class="c-hint">Selesaikan verifikasi keamanan agar tombol kirim aktif.</p>` : ''}
+<button class="btn btn-sky btn-lg" type="submit"${site ? ' disabled' : ''}>Kirim laporan</button>
+<p id="c-status" class="c-status" role="status" aria-live="polite"></p>
+<noscript><p class="muted">Formulir membutuhkan JavaScript. Kirim alamat halaman dan alasannya ke halo@rutusdev.com dengan judul "Laporan konten".</p></noscript>
+</form>` : '<p class="empty">Formulir sedang dalam penyiapan. Kirim alamat halaman dan alasannya ke halo@rutusdev.com dengan judul "Laporan konten".</p>';
+    return out({ title: `Laporkan Halaman | ${SITE}`, desc: 'Laporkan halaman kuis, lembar kerja, atau materi yang dibagikan guru lewat Rutusdev Edu bila isinya melanggar aturan.', path, scripts: ok ? ['/contact.js'] : undefined, ld: [crumbsLd(origin, cs)],
+      body: hero('Laporkan halaman', 'Untuk halaman yang dibagikan guru lewat tautan edu.rutusdev.com/s/.', cs) + `<section class="sec"><div class="wrap narrow prose">
+<p>Halaman di alamat <code>/s/</code> dibuat dan dibagikan oleh guru, bukan oleh Rutusdev Edu. Bila isinya melanggar <a href="/terms/#konten">aturan konten</a>, misalnya memuat data pribadi murid, konten tidak pantas untuk murid, penipuan, ujaran kebencian, atau pelanggaran hak cipta, laporkan lewat formulir ini.</p>
+<p>Laporan ditinjau admin. Halaman yang melanggar diturunkan dan pemilik akun dapat ditegur atau akunnya dihentikan. Identitas pelapor tidak diberitahukan kepada guru pemilik halaman.</p>
+<div class="cform-card"><h2 class="h3">Formulir laporan</h2>${form}</div>
+<p>Bila ada bahaya langsung bagi seseorang, hubungi juga pihak berwenang setempat.</p></div></section>` });
   }
   if (a === 'privacy' && !b) {
     const cs = [{ name: 'Beranda', path: '/' }, { name: 'Privasi', path }];

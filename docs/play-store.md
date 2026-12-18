@@ -19,7 +19,7 @@ Host khusus aplikasi: `app.edu.rutusdev.com`. Situs web `edu.rutusdev.com` tidak
 
 Mode app aktif bila host adalah host app. Di localhost bisa diuji dengan `?app=1` (matikan dengan `?app=0`). Mode app menyembunyikan:
 
-- tab Paket dan Keranjang, harga, tombol beli/perpanjang, daftar Free, dan teks ajakan berbayar; diganti catatan "Kelola langganan di situs web.";
+- tab Paket dan Keranjang, harga, tombol beli/perpanjang, daftar Free, dan teks ajakan berbayar; diganti catatan netral "Akses mengikuti paket akun Anda." (`APP_NOTE`), tanpa menyebut atau mengarahkan ke tempat membeli;
 - SADIRA PRO (tidak dijual di Android pada rilis awal);
 - tautan donasi, CTA footer, tombol bot, dan iklan di studio.
 
@@ -65,7 +65,7 @@ Beban server: tidak ada beban rutin baru. Hapus akun memakai beberapa penghapusa
 
 ## Kepatuhan Google Play (rilis pertama)
 
-Model monetisasi rilis pertama: **konsumsi-saja**. Tidak ada pembelian, keranjang, harga, upgrade, atau tautan checkout di host app; teks netral "Kelola langganan di situs web." tanpa tautan. Play Billing hanya dikerjakan bila nanti diputuskan menjual di dalam app.
+Model monetisasi rilis pertama: **konsumsi-saja**. Tidak ada pembelian, keranjang, harga, upgrade, atau tautan checkout di host app; teks netral "Akses mengikuti paket akun Anda." tanpa tautan dan tanpa menyebut situs web, karena arahan mengelola atau membeli di luar app pun dapat dinilai ajakan ke metode pembayaran lain. `tests/app-no-purchase.mjs` memeriksa teks seperti "di situs web" atau "kelola langganan" tidak muncul. Play Billing hanya dikerjakan bila nanti diputuskan menjual di dalam app.
 
 - Kebijakan privasi (`/privacy/`): target pengguna guru dewasa, data murid yang dimasukkan guru, pihak ketiga dan perannya, retensi per jenis data, dua jalur hapus akun, kontak, tanggal pembaruan.
 - Matriks Data safety: `docs/data-safety.md`.
@@ -81,6 +81,15 @@ Model monetisasi rilis pertama: **konsumsi-saja**. Tidak ada pembelian, keranjan
 - Di ruang kerja, aplikasi dibuka dalam iframe `/tools/...`, tetapi Hadir dan SADIRA juga dibuka sebagai halaman penuh (`window.location.replace` setelah masuk dari tautan `/tools/hadir/`). Dengan `scope: /akun/`, PWA yang dipasang menampilkan bilah URL di halaman penuh itu, padahal Hadir modul utama aplikasi.
 - Di TWA, bilah Custom Tab muncul saat meninggalkan **origin** yang terverifikasi Digital Asset Links, bukan saat keluar dari `scope`. Mengubah `scope` tidak akan mengeluarkan `/s/...` dari app; karena itu `/s/*` dialihkan ke origin web oleh Worker (lihat di atas).
 - Login Google memakai Google Identity Services dengan `ux_mode: 'popup'` dan tetap di `/akun/`; tidak terpengaruh `scope`, tetapi tetap perlu diuji di perangkat setelah AAB jadi.
+
+### Konten buatan guru (UGC)
+
+Halaman `/s/*`, kuis, dan lembar kerja dibuat guru di dalam app lalu dibuka murid, jadi diperlakukan sebagai konten buatan pengguna:
+
+- Aturan konten ada di `/terms/#konten` (data pribadi murid, konten tidak pantas, ujaran kebencian, penipuan, skrip pelacak atau iklan, hak cipta) beserta hak menurunkan konten dan menghentikan akun.
+- Setiap halaman `/s/*` diakhiri tautan **Laporkan halaman ini** yang ditambahkan Worker setelah HTML guru (isi guru tidak diubah). Tautan membuka `/lapor/?h=<kode>`: formulir dengan Turnstile dan batas kontak yang sudah ada; laporan masuk ke Pesan kontak sebagai layanan "lainnya" dengan awalan `[Laporan konten] /s/<kode>`.
+- Panel admin Edu PRO, bagian **Laporan halaman murid**: tempel alamat atau kode, lihat judul dan akun pemilik, lalu **Turunkan halaman** dengan alasan wajib. Berkas R2, baris D1, dan cache edge dihapus; tindakan tercatat di log aktivitas admin (`edu:takedown`).
+- Langkah manual: tentukan siapa yang memeriksa Pesan kontak berawalan `[Laporan konten]` dan tenggatnya (disarankan 2 hari kerja; konten yang membahayakan murid segera).
 
 ### Langkah manual (bukan kode)
 

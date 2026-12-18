@@ -38,7 +38,7 @@ Jawaban umum untuk formulir:
 | Statistik kunjungan dan peristiwa agregat | Analitik: interaksi aplikasi | D1 `visit_counts`, `event_counts` | Analitik | CF (D1) | Otomatis, tanpa identitas | Tidak | Ya | Tidak terkait akun | 400 hari |
 | Diagnostik (log Worker) | Info aplikasi dan performa: log kerusakan | Log Cloudflare Workers, tanpa isi permintaan | Diagnostik | CF | Otomatis | Tidak | Ya | Tidak terkait akun | Sesuai retensi log Cloudflare |
 | Token Turnstile | Info aplikasi: lainnya | tidak disimpan | Keamanan, anti-bot | CF | Wajib di formulir dan masuk | Tidak | Ya | Tidak disimpan | Tidak disimpan |
-| Pesan kontak dan permintaan hapus akun | Info pribadi: Nama, Email; Pesan | D1 `contact_messages` | Dukungan | CF (D1) | Opsional, di situs web | Tidak | Ya | Ya, atas permintaan | 365 hari |
+| Pesan kontak, permintaan hapus akun, dan laporan konten (alamat halaman `/s/` dan alasan) | Info pribadi: Nama, Email; Pesan | D1 `contact_messages` | Dukungan | CF (D1) | Opsional, di situs web | Tidak | Ya | Ya, atas permintaan | 365 hari |
 | Antrean SADIRA PRO (nomor, status, isian minimal orang tua) | Info pribadi: Nama | `sadira.queue_tickets` | Fungsi aplikasi | SB | Tidak ada di app Android | Tidak | Ya | Ya | Sesuai retensi admin (`admin_purge_old_data`) |
 
 ## Catatan audit
