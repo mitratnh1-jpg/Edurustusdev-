@@ -42,6 +42,8 @@ import { fetchGrades, upsertGrade } from './gradeService';
 import { fetchJournals, createJournal, updateJournal, deleteJournal } from './journalService';
 import { fetchFinances, createFinance, deleteFinance } from './financeService';
 import * as demo from './demoStore';
+import { getSupabase } from '../lib/supabase';
+import { hapusJadwal, muatJadwal, simpanJadwal, tambahJadwal, urut, type Jadwal } from '../../lib/jadwal';
 
 export interface FullSnapshot {
   classes: ClassRoom[];
@@ -51,6 +53,7 @@ export interface FullSnapshot {
   grades: GradeRecord[];
   journals: JournalEntry[];
   finances: FinanceTransaction[];
+  schedules: Jadwal[];
 }
 
 export interface Repository {
@@ -100,6 +103,12 @@ export interface Repository {
     listByClass(classId: string): Promise<FinanceTransaction[]>;
     create(tx: FinanceTransaction): Promise<FinanceTransaction>;
     remove(id: string): Promise<void>;
+  };
+  schedules: {
+    list(): Promise<Jadwal[]>;
+    save(j: Omit<Jadwal, 'id'> & { id?: string }): Promise<Jadwal>;
+    addMany(list: Omit<Jadwal, 'id'>[]): Promise<Jadwal[]>;
+    remove(ids: string[]): Promise<void>;
   };
   /** Seluruh data (dipakai untuk backup JSON; satu-satunya jalur yang memuat semua kelas). */
   snapshot(): Promise<FullSnapshot>;
@@ -212,17 +221,24 @@ function createSupabaseRepository(userId: string): Repository {
         ensureOk(await deleteFinance(id), 'Gagal menghapus transaksi.');
       },
     },
+    schedules: {
+      list: () => muatJadwal(getSupabase()),
+      save: (j) => simpanJadwal(getSupabase(), j),
+      addMany: (list) => tambahJadwal(getSupabase(), list),
+      remove: (ids) => hapusJadwal(getSupabase(), ids),
+    },
     snapshot: async () => {
-      const [classes, students, sessions, grades, journals, finances] = await Promise.all([
+      const [classes, students, sessions, grades, journals, finances, schedules] = await Promise.all([
         fetchClasses(userId),
         fetchStudents(userId),
         fetchAttendanceSessions(userId),
         fetchGrades(userId),
         fetchJournals(userId),
         fetchFinances(userId),
+        muatJadwal(getSupabase()).catch(() => [] as Jadwal[]),
       ]);
       const attendanceRecords = await fetchAttendanceRecords(sessions.map((s) => s.id));
-      return { classes, students, sessions, attendanceRecords, grades, journals, finances };
+      return { classes, students, sessions, attendanceRecords, grades, journals, finances, schedules };
     },
   };
 }
@@ -267,6 +283,7 @@ function createDemoRepository(): Repository {
         demo.updateCollection('grades', (list) => list.filter((g) => g.classId !== classId));
         demo.updateCollection('journals', (list) => list.filter((j) => j.classId !== classId));
         demo.updateCollection('finances', (list) => list.filter((t) => t.classId !== classId));
+        demo.updateCollection('schedules', (list) => list.map((j) => (j.classId === classId ? { ...j, classId: null } : j)));
       },
     },
     students: {
@@ -370,6 +387,25 @@ function createDemoRepository(): Repository {
         demo.updateCollection('finances', (list) => list.filter((t) => t.id !== id));
       },
     },
+    schedules: {
+      list: async () => urut(demo.readCollection('schedules')),
+      save: async (j) => {
+        const row: Jadwal = { ...j, id: j.id || crypto.randomUUID() };
+        demo.updateCollection('schedules', (list) => (list.some((x) => x.id === row.id) ? list.map((x) => (x.id === row.id ? row : x)) : [...list, row]));
+        return row;
+      },
+      addMany: async (list) => {
+        const rows = list.map((j) => ({ ...j, id: crypto.randomUUID() }));
+        const cur = demo.readCollection('schedules');
+        if (cur.length + rows.length > 100) throw new Error('Jadwal mengajar maksimal 100 baris per guru.');
+        demo.writeCollection('schedules', [...cur, ...rows]);
+        return rows;
+      },
+      remove: async (ids) => {
+        const set = new Set(ids);
+        demo.updateCollection('schedules', (list) => list.filter((x) => !set.has(x.id)));
+      },
+    },
     snapshot: async () => {
       const data = demo.readDemoSnapshot();
       return {
@@ -380,6 +416,7 @@ function createDemoRepository(): Repository {
         grades: data.grades,
         journals: data.journals,
         finances: data.finances,
+        schedules: data.schedules,
       };
     },
   };

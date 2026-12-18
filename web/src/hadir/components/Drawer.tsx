@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, CalendarCheck, FileSpreadsheet, Users, BookOpen, Wallet, BarChart3, RefreshCw, Download, LogOut, User, Award, AlertTriangle, QrCode } from 'lucide-react';
+import { X, CalendarClock, CalendarCheck, FileSpreadsheet, Users, BookOpen, Wallet, BarChart3, RefreshCw, Download, LogOut, User, Award, AlertTriangle, QrCode } from 'lucide-react';
 import { ActiveTab, ClassRoom, TeacherProfile } from '../types';
 import { modePro } from '../utils/logoUpload';
 
@@ -21,6 +21,7 @@ interface DrawerProps {
 
 const MENU: { id: ActiveTab; label: string; sub: string; Icon: React.FC<{ className?: string }> }[] = [
   { id: 'presensi', label: 'Presensi', sub: 'Kehadiran harian', Icon: CalendarCheck },
+  { id: 'jadwal', label: 'Jadwal mengajar', sub: 'Isi manual atau tempel', Icon: CalendarClock },
   { id: 'penilaian', label: 'Nilai', sub: 'Formatif, STS, SAS, deskripsi', Icon: Award },
   { id: 'jurnal', label: 'Jurnal mengajar', sub: 'Agenda tiap pertemuan', Icon: BookOpen },
   { id: 'murid', label: 'Murid', sub: 'Daftar murid kelas', Icon: Users },

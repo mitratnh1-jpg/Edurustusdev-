@@ -29,6 +29,7 @@ Jawaban umum untuk formulir:
 | Presensi | Aktivitas aplikasi: lainnya | `attendance_sessions`, `attendance_records` | Fungsi aplikasi | SB | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
 | Nilai | Aktivitas aplikasi: lainnya | `grades`, D1 `edu_grade_links` | Fungsi aplikasi | SB, CF (D1) | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
 | Jurnal mengajar | Aktivitas aplikasi: lainnya | `journals` | Fungsi aplikasi | SB | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
+| Jadwal mengajar (hari, jam, kelas, mapel, ruang) | Aktivitas aplikasi: lainnya | `teaching_schedules`; salinan sementara di `sessionStorage` peramban (`edu.jadwal.saran`, 10 menit) | Fungsi aplikasi | SB | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
 | Kas kelas | Info keuangan: lainnya | `finances` | Fungsi aplikasi | SB | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
 | Jawaban murid (nama, kelas, nomor absen, jawaban) | Info pribadi: Nama; Aktivitas aplikasi | D1 `edu_attempts` | Penilaian otomatis | CF (D1) | Diisi murid lewat tautan guru | Tidak | Ya | Ya | 180 hari (`ATTEMPT_RETENTION_DAYS`, cron `eduCleanup`) |
 | Cadangan cloud dokumen | File dan dokumen | D1 `edu_docs` | Cadangan atas permintaan guru | CF (D1) | Opsional | Tidak | Ya | Ya | Dihapus 120 hari setelah paket berakhir |

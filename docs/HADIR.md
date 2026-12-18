@@ -100,3 +100,39 @@ Yang diperiksa uji ini:
 ## Hak akses tabel
 
 Tabel Hadir di skema `public` diberi hak eksplisit lewat `20261228000000_hadir_hak_tabel.sql`: `authenticated` mendapat `select, insert, update, delete` (dibatasi RLS per guru), `anon` tidak mendapat apa pun, dan `public_shares` hanya kolom tertentu. Jangan mengandalkan hak bawaan database cloud untuk tabel baru; tambahkan `grant` di migrasinya.
+
+## Jadwal mengajar
+
+Guru mengisi jadwal mengajar sekali, lalu jadwal itu dipakai di semua jalur, baik `edu.rutusdev.com` maupun `app.edu.rutusdev.com`.
+
+| Bagian | Berkas |
+| --- | --- |
+| Tabel | `public.teaching_schedules` (`supabase/migrations/20270101000003_hadir_jadwal.sql`), uji `supabase/tests/hadir_jadwal.sql` |
+| Parser dan akses data bersama | `web/src/lib/jadwal.ts` (dipakai Hadir dan `/akun/`), uji `npm run test:jadwal` |
+| Hadir | Tab `jadwal` (`components/jadwal/JadwalView.tsx`, `JadwalForm.tsx`, `JadwalTempel.tsx`), strip `JadwalHariIni.tsx` di tab Presensi, hook `hooks/useJadwal.ts`, repositori `schedules` (cloud dan simulasi) |
+| Beranda akun | `web/src/akun/JadwalBeranda.tsx` |
+| Studio | `web/public/edu-cloud.js`: `EDU_CLOUD.jadwal()` dan saran `<datalist>` untuk kolom mata pelajaran dan kelas |
+| Uji peramban | `tests/e2e-jadwal.mjs` (bagian dari `npm run test:app:e2e`) |
+
+Aturan data:
+
+- Satu baris berisi hari (1 = Senin sampai 7 = Minggu), jam mulai dan selesai, kelas (teks, dan `class_id` bila kelas ada di Hadir), mata pelajaran, ruang, dan catatan.
+- RLS per guru. `class_id` harus kelas milik guru yang sama.
+- Batas 100 baris per guru ditegakkan trigger `hadir_schedule_guard`. Trigger juga merapikan spasi, mengunci `user_id`, dan memperbarui `updated_at`.
+- Menghapus kelas membuat `class_id` jadi null, sehingga jadwal tetap ada dengan nama kelasnya. Menghapus akun menghapus jadwal lewat kaskade dari `auth.users`.
+
+Format yang dibaca parser:
+
+- Satu baris per jadwal, misalnya `Senin 07.00 - 08.20 VIII B Matematika R.12`. Pemisah jam boleh `-`, `s.d.`, `sampai`, atau `hingga`, dan pemisah kolom boleh koma, `|`, `;`, atau tab.
+- Blok per hari: satu baris berisi nama hari saja, diikuti baris-baris jam.
+- Tabel dengan kepala kolom (Hari, Jam atau Mulai/Selesai, Kelas, Mapel, Ruang, Catatan). Sel hari yang kosong mengikuti baris di atasnya, sesuai hasil salinan sel gabungan dari spreadsheet.
+- `Jam ke-1-2` atau `JP 3` dihitung dari preset jam pelajaran guru. Preset tersimpan di perangkat. Bila preset belum ada, baris diberi catatan dan tidak bisa disimpan sebelum jamnya diisi.
+- Nama kelas dicocokkan dengan kelas Hadir. Bila tidak cocok, parser mengenali pola kelas seperti `VII A`, `7C`, atau `X TKJ 1`. Romawi `I` tanpa pemisah tidak dianggap kelas, sehingga `IPA` tetap terbaca sebagai mata pelajaran.
+- Baris kembar (hari, jam mulai, dan kelas sama) digabung. Masukan dibatasi 400 baris dan 40.000 karakter.
+
+Integrasi:
+
+- **Presensi:** tombol Mulai presensi memilih kelas lalu membuka formulir sesi dengan mapel dan jam dari jadwal. Formulir sesi biasa juga memakai jadwal kelas pada tanggal yang dipilih, selama guru belum mengubah kolom itu.
+- **Jurnal:** formulir jurnal baru memilih kelas yang sedang atau akan diajar hari ini, lalu mengisi mapel dan jam dengan cara yang sama.
+- **Beranda akun:** kartu Jadwal hari ini. Tombolnya menyimpan penanda `edu.jadwal.mulai` di `sessionStorage`, lalu membuka Hadir, di ruang kerja atau di `/tools/hadir/`. Hadir memakai penanda itu sekali. `?jadwal=<id>` atau `?tab=jadwal` di URL Hadir juga bisa dipakai.
+- **Studio:** bila guru sudah masuk, kolom teks berlabel mata pelajaran atau kelas mendapat daftar saran dari jadwal. Saran ini hanya bantuan ketik dan tidak mengubah data studio.

@@ -16,12 +16,13 @@
     "test:quiz": "node tests/quiz-studio.mjs",
     "test:worksheet": "node tests/worksheet-studio.mjs",
     "test:lesson": "node tests/lesson-planner.mjs",
+    "test:jadwal": "node tests/jadwal.mjs",
     "test:media": "node tests/learning-media-studio.mjs",
     "test:gaya": "node tests/gaya-tulis.mjs",
     "test:sadira": "node tests/sadira.mjs",
     "test:pulse": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/sadira-pulse.mjs",
     "test:app": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/app-host.mjs",
-    "test:app:e2e": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/app-no-purchase.mjs && node tests/e2e-sadira-mode.mjs && node tests/e2e-sadira-pulse.mjs",
+    "test:app:e2e": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/app-no-purchase.mjs && node tests/e2e-sadira-mode.mjs && node tests/e2e-sadira-pulse.mjs && node tests/e2e-jadwal.mjs",
     "test:edu": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/edu.mjs"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import type { Jadwal } from '../../lib/jadwal';
 import {
   Student,
   ClassRoom,
@@ -418,4 +419,12 @@ export const initialFinances: FinanceTransaction[] = [
     studentId: INITIAL_STUDENT_IDS[0],
     studentName: 'ADHITYA WAHYU PRADANA',
   },
+];
+
+export const initialSchedules: Jadwal[] = [
+  { id: 'd3a10000-0000-4000-8000-000000000001', classId: INITIAL_CLASS_IDS.class1, hari: 1, mulai: '07:00', selesai: '08:20', kelas: 'X TO 4 - Absen Harian', mapel: 'Absen Harian & Kejuruan', ruang: '', catatan: '' },
+  { id: 'd3a10000-0000-4000-8000-000000000002', classId: INITIAL_CLASS_IDS.class2, hari: 2, mulai: '09:30', selesai: '10:50', kelas: 'XII TJAT 1', mapel: 'Bahasa Inggris', ruang: 'R.12', catatan: '' },
+  { id: 'd3a10000-0000-4000-8000-000000000003', classId: INITIAL_CLASS_IDS.class3, hari: 3, mulai: '07:00', selesai: '08:20', kelas: 'XII TKJ 1', mapel: 'Administrasi Infrastruktur Jaringan', ruang: 'Lab TKJ', catatan: '' },
+  { id: 'd3a10000-0000-4000-8000-000000000004', classId: INITIAL_CLASS_IDS.class2, hari: 4, mulai: '10:00', selesai: '11:20', kelas: 'XII TJAT 1', mapel: 'Bahasa Inggris', ruang: 'R.12', catatan: '' },
+  { id: 'd3a10000-0000-4000-8000-000000000005', classId: INITIAL_CLASS_IDS.class1, hari: 5, mulai: '07:30', selesai: '08:50', kelas: 'X TO 4 - Absen Harian', mapel: 'Absen Harian & Kejuruan', ruang: '', catatan: '' },
 ];

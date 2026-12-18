@@ -14,6 +14,9 @@ import { FinanceView } from './FinanceView';
 import { DashboardView } from './DashboardView';
 import { RiskScoringView } from './RiskScoringView';
 import { ProfileView } from './ProfileView';
+import { JadwalView } from './jadwal/JadwalView';
+import type { Jadwal } from '../../lib/jadwal';
+import type { useJadwal } from '../hooks/useJadwal';
 import type { Workspace } from '../hooks/useWorkspace';
 import type { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useStudentCount } from '../hooks/useStudents';
@@ -34,6 +37,10 @@ interface TabContentProps {
   onOpenClassManagement: () => void;
   onOpenParentLink: () => void;
   onOpenWhatsApp: (target?: Student) => void;
+  jadwalApi: ReturnType<typeof useJadwal>;
+  onMulaiJadwal: (j: Jadwal) => void;
+  awalSesi: { mapel: string; jam: string; n: number } | null;
+  onAwalDipakai: () => void;
 }
 
 const TabLoading: React.FC = () => (
@@ -66,6 +73,10 @@ export const TabContent: React.FC<TabContentProps> = ({
   onOpenClassManagement,
   onOpenParentLink,
   onOpenWhatsApp,
+  jadwalApi,
+  onMulaiJadwal,
+  awalSesi,
+  onAwalDipakai,
 }) => {
   const {
     classes,
@@ -102,6 +113,7 @@ export const TabContent: React.FC<TabContentProps> = ({
         financesApi.isLoading,
       risiko: studentsApi.isLoading || recordsApi.isClassLoading || gradesApi.isLoading,
       profil: false,
+      jadwal: false,
       supabase: false,
     }[activeTab];
 
@@ -129,9 +141,26 @@ export const TabContent: React.FC<TabContentProps> = ({
           teacher={teacher}
           printConfig={printConfig}
           onOpenClassManagement={onOpenClassManagement}
+          awalSesi={awalSesi}
+          onAwalDipakai={onAwalDipakai}
         />
       );
 
+    case 'jadwal':
+      return (
+        <JadwalView
+          jadwal={jadwalApi.jadwal}
+          isLoading={jadwalApi.isLoading}
+          error={jadwalApi.error}
+          classes={classes}
+          mapelBawaan={teacher.mapelUtama || ''}
+          sibuk={jadwalApi.sibuk}
+          onSimpan={jadwalApi.simpan}
+          onTambahBanyak={jadwalApi.tambahBanyak}
+          onHapus={jadwalApi.hapus}
+          onMulai={onMulaiJadwal}
+        />
+      );
     case 'rekap':
       return (
         <MonthlyRecapView

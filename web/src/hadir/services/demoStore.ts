@@ -6,6 +6,7 @@
  * data SAMA dengan versi sebelumnya (`hndx_merdeka_app_v2_demo_*`), jadi data
  * demo yang sudah tersimpan tetap terbaca.
  */
+import type { Jadwal } from '../../lib/jadwal';
 import {
   AttendanceRecord,
   AttendanceSession,
@@ -20,6 +21,7 @@ import {
   initialAttendanceRecords,
   initialClasses,
   initialFinances,
+  initialSchedules,
   initialGrades,
   initialJournals,
   initialSessions,
@@ -38,6 +40,7 @@ export interface DemoCollections {
   grades: GradeRecord[];
   journals: JournalEntry[];
   finances: FinanceTransaction[];
+  schedules: Jadwal[];
 }
 
 export type DemoCollectionName = keyof DemoCollections;
@@ -50,6 +53,7 @@ const COLLECTION_FALLBACKS: DemoCollections = {
   grades: initialGrades,
   journals: initialJournals,
   finances: initialFinances,
+  schedules: initialSchedules,
 };
 
 const keyOf = (name: DemoCollectionName | 'teacher') => `${DEMO_PREFIX}_${name}`;
@@ -121,6 +125,7 @@ export function readDemoSnapshot(): DemoCollections {
     grades: readCollection('grades'),
     journals: readCollection('journals'),
     finances: readCollection('finances'),
+    schedules: readCollection('schedules'),
   };
 }
 

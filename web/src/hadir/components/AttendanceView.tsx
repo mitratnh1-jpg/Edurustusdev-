@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, GraduationCap, Plus } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -41,6 +41,8 @@ interface AttendanceViewProps {
   schoolName: string;
   teacher?: TeacherProfile;
   printConfig?: PrintConfig;
+  awalSesi?: { mapel: string; jam: string; n: number } | null;
+  onAwalDipakai?: () => void;
 }
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
@@ -63,11 +65,22 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   schoolName,
   teacher,
   printConfig,
+  awalSesi,
+  onAwalDipakai,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('no');
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [awal, setAwal] = useState<{ mapel: string; jam: string } | null>(null);
+  const awalN = useRef(0);
+  useEffect(() => {
+    if (!awalSesi || awalSesi.n === awalN.current || !activeClass) return;
+    awalN.current = awalSesi.n;
+    setAwal({ mapel: awalSesi.mapel, jam: awalSesi.jam });
+    setIsCreateModalOpen(true);
+    onAwalDipakai?.();
+  }, [awalSesi, activeClass, onAwalDipakai]);
   const [isEditSessionModalOpen, setIsEditSessionModalOpen] = useState(false);
 
   // Class-specific students & sessions (strict filter by activeClass.id)
@@ -158,8 +171,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       <CreateSessionModal
         activeClass={activeClass}
         nextSessionNumber={nextSessionNumber}
-        onClose={() => setIsCreateModalOpen(false)}
+        onClose={() => { setIsCreateModalOpen(false); setAwal(null); }}
         onSubmit={onCreateNewSession}
+        awal={awal}
       />
     ) : null;
 

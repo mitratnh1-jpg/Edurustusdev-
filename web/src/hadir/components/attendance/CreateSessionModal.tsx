@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Calendar, Clock, BookOpen, Layers, Flame } from 'lucide-react';
 import { ClassRoom, NewSessionInput } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
 import { formatJamPreset, getJamPresets } from '../../utils/jamPresets';
 import { hariIniIso } from '../../../lib/tanggal';
+import { HARI, rentang, saranUntuk } from '../../../lib/jadwal';
+import { useJadwal } from '../../hooks/useJadwal';
 
 interface CreateSessionModalProps {
   activeClass: ClassRoom;
   nextSessionNumber: number;
   onClose: () => void;
   onSubmit: (data: NewSessionInput) => void;
+  awal?: { mapel: string; jam: string } | null;
 }
 
 /** Formulir "Buat Sesi Absen Baru"; state formulir lokal, di-reset tiap modal dibuka (dipasang ulang). */
@@ -18,13 +21,25 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
   nextSessionNumber,
   onClose,
   onSubmit,
+  awal,
 }) => {
   const [createPertemuan, setCreatePertemuan] = useState<number>(nextSessionNumber);
   const [createTanggal, setCreateTanggal] = useState<string>(hariIniIso());
-  const [createMapel, setCreateMapel] = useState<string>(activeClass.mapel || '');
+  const [createMapel, setCreateMapel] = useState<string>(awal?.mapel || activeClass.mapel || '');
   const [createJam, setCreateJam] = useState<string>(
-    () => (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || '07.15 - 09.15 WIB'
+    () => awal?.jam || (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || '07.15 - 09.15 WIB'
   );
+  const { jadwal } = useJadwal();
+  const disentuh = useRef(!!awal);
+  const saran = useMemo(
+    () => saranUntuk(jadwal, { id: activeClass.id, nama: activeClass.nama, mapel: activeClass.mapel }, createTanggal, getJamPresets()),
+    [jadwal, activeClass.id, activeClass.nama, activeClass.mapel, createTanggal]
+  );
+  useEffect(() => {
+    if (disentuh.current || !saran) return;
+    setCreateMapel(saran.mapel);
+    setCreateJam(saran.jam);
+  }, [saran]);
   const [createMateri, setCreateMateri] = useState<string>('');
   const [createKegiatan, setCreateKegiatan] = useState<string>('');
   const [createStartMode, setCreateStartMode] = useState<'empty' | 'all_hadir'>('empty');
@@ -107,7 +122,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                 type="text"
                 required
                 value={createMapel}
-                onChange={(e) => setCreateMapel(e.target.value)}
+                onChange={(e) => { disentuh.current = true; setCreateMapel(e.target.value); }}
                 className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
               />
             </div>
@@ -116,9 +131,14 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
               label="Jam Tatap Muka"
               required
               value={createJam}
-              onChange={setCreateJam}
+              onChange={(v) => { disentuh.current = true; setCreateJam(v); }}
             />
           </div>
+          {saran && (
+            <p className="text-[11px] font-bold text-sky-900 bg-[#e0f2fe] border border-[#e5e0da] rounded-xl px-3 py-1.5" role="status">
+              Sesuai jadwal mengajar: {HARI[saran.jadwal.hari]} {rentang(saran.jadwal)}{saran.jadwal.ruang ? `, ${saran.jadwal.ruang}` : ''}
+            </p>
+          )}
 
           {/* Materi yang Diajarkan */}
           <div>

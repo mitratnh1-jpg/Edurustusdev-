@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from './lib/supabase';
 import { sinkronOtomatis } from '../akun/nilaiHadir';
@@ -13,6 +13,10 @@ import { AuthLoadingScreen } from './components/AuthLoadingScreen';
 import { Footer } from './components/Footer';
 import { SetupWizard } from './components/SetupWizard';
 import { useStudents } from './hooks/useStudents';
+import { useJadwal } from './hooks/useJadwal';
+import { JadwalHariIni } from './components/jadwal/JadwalHariIni';
+import { jamTeks, type Jadwal } from '../lib/jadwal';
+import { getJamPresets } from './utils/jamPresets';
 
 import { ActiveTab, ClassRoom, Student } from './types';
 import { useAuth } from './contexts/AuthContext';
@@ -120,6 +124,34 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
     workspace;
 
   const openClassManagement = useCallback(() => setIsClassModalOpen(true), []);
+  const jadwalApi = useJadwal(!workspace.isInitialLoading);
+  const [awalSesi, setAwalSesi] = useState<{ mapel: string; jam: string; n: number } | null>(null);
+  const awalDipakai = useCallback(() => setAwalSesi(null), []);
+  const mulaiJadwal = useCallback((j: Jadwal) => {
+    const cls = classes.find((c) => c.id === j.classId);
+    if (!cls) {
+      showToast('Kelas belum ada di Hadir', `Buat kelas ${j.kelas} atau sambungkan jadwal ke kelas yang ada.`);
+      setActiveTab('jadwal');
+      return;
+    }
+    if (activeClass?.id !== cls.id) selectClass(cls);
+    setActiveTab('presensi');
+    setAwalSesi((x) => ({ mapel: j.mapel || cls.mapel, jam: jamTeks(j, getJamPresets()), n: (x?.n || 0) + 1 }));
+  }, [classes, activeClass?.id, selectClass, showToast]);
+  const dariUrl = useRef(false);
+  useEffect(() => {
+    if (dariUrl.current || workspace.isInitialLoading || jadwalApi.isLoading) return;
+    const q = new URLSearchParams(location.search);
+    let simpan = '';
+    try { simpan = sessionStorage.getItem('edu.jadwal.mulai') || ''; sessionStorage.removeItem('edu.jadwal.mulai'); } catch { simpan = ''; }
+    const id = q.get('jadwal') || (simpan !== 'tab' ? simpan : ''), tab = q.get('tab') || (simpan === 'tab' ? 'jadwal' : '');
+    dariUrl.current = true;
+    if (!id && tab !== 'jadwal') return;
+    q.delete('jadwal'); q.delete('tab');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    const j = id ? jadwalApi.jadwal.find((x) => x.id === id) : undefined;
+    if (j) mulaiJadwal(j); else setActiveTab('jadwal');
+  }, [workspace.isInitialLoading, jadwalApi.isLoading, jadwalApi.jadwal, mulaiJadwal]);
   const setupStudents = useStudents(activeClass, !workspace.isInitialLoading && !!activeClass);
   const [setupOn, setSetupOn] = useState(false);
   const [setupAdd, setSetupAdd] = useState(false);
@@ -202,7 +234,9 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
             onImport={setupStudents.importStudents}
             onDone={() => setSetupOn(false)}
           />
-        ) : <TabContent
+        ) : <>
+        {activeTab === 'presensi' && <JadwalHariIni jadwal={jadwalApi.jadwal} classes={classes} onMulai={mulaiJadwal} onLihat={() => setActiveTab('jadwal')} />}
+        <TabContent
           activeTab={activeTab}
           onNavigateTab={setActiveTab}
           workspace={workspace}
@@ -218,7 +252,12 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
           onOpenClassManagement={openClassManagement}
           onOpenParentLink={openParentLink}
           onOpenWhatsApp={openWhatsApp}
-        />}
+          jadwalApi={jadwalApi}
+          onMulaiJadwal={mulaiJadwal}
+          awalSesi={awalSesi}
+          onAwalDipakai={awalDipakai}
+        />
+        </>}
       </main>
 
       <WhatsAppModal

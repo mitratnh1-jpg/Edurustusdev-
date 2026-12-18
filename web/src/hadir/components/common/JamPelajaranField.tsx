@@ -31,7 +31,7 @@ export const JamPelajaranField: React.FC<JamPelajaranFieldProps> = ({
 
   // Nilai lama / hasil ketikan yang tidak cocok dengan preset ditampilkan sebagai teks biasa.
   const [manualMode, setManualMode] = useState(() => value.trim() !== '' && !matched);
-  const showManual = presets.length === 0 || manualMode;
+  const showManual = presets.length === 0 || manualMode || (value.trim() !== '' && !matched);
 
   const backToPresets = () => {
     if (!matched) onChange(''); // hindari nilai tersembunyi yang tidak tampak di dropdown

@@ -32,6 +32,7 @@ export const TAB_DATA_NEEDS: Record<ActiveTab, readonly DataNeed[]> = {
   risiko: ['students', 'classRecords', 'grades'],
   // Profil hanya butuh profil + kelas (+ jumlah murid). Pusat Cetak memuat data kelas saat pratinjau dibuka.
   profil: [],
+  jadwal: [],
   supabase: [],
 };
 

@@ -133,6 +133,7 @@ export interface AuthSession {
 
 export type ActiveTab = 
   | 'presensi' 
+  | 'jadwal'
   | 'rekap' 
   | 'penilaian' 
   | 'murid' 

@@ -21,6 +21,7 @@ export const queryKeys = {
 
   // Agenda mengajar lintas kelas (difilter di UI)
   journals: (scope: string) => ['journals', scope] as const,
+  schedules: (scope: string) => ['schedules', scope] as const,
 } as const;
 
 /** Prefix untuk memilih semua cache catatan presensi milik scope. */
