@@ -8,7 +8,10 @@
   var AUTH_STORE = 'sb-' + REF + '-auth-token';
   var LOGIN = '/akun/?next=' + encodeURIComponent('/tools/sadira/pro/') + '&pilih=sadira';
   var DEVICE_STORE = 'sadira_pro_device';
+  var UUID_OK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var TICKET_STORE = 'sadira_pro_tickets';
+  var LOCK_STORE = 'sadira_pro_lock_';
+  var MODE_LABEL = { nama: 'Dengan nama', langsung: 'Langsung (sekali scan)' };
   var HOME = location.origin + '/tools/sadira/pro/';
   var view = document.getElementById('view');
   var statusEl = document.getElementById('status');
@@ -91,6 +94,9 @@
   }
 
   function render(title, nodes, authMode) {
+    stopPolls();
+    blink(false);
+    awake(false);
     document.body.classList.toggle('auth-mode', !!authMode);
     titleEl.textContent = title;
     view.replaceChildren.apply(view, [].concat(nodes).filter(Boolean));
@@ -108,6 +114,163 @@
     if (!button) return;
     if (on) { button.dataset.text = button.textContent; button.textContent = text || 'Memproses…'; button.disabled = true; }
     else { button.textContent = button.dataset.text || button.textContent; button.disabled = false; }
+  }
+
+  var polls = [];
+  var audioCtx = null;
+  var blinkTimer = 0;
+  var baseTitle = document.title;
+  var wake = { want: false, lock: null, pending: false };
+  var LIVE = { waiting: 1, called: 1, serving: 1 };
+  var teacherSeen = {};
+
+  function stopPolls() {
+    polls.slice().forEach(function (p) { p.stop(); });
+  }
+
+  function poller(fn, o) {
+    o = o || {};
+    var min = o.min || 5000;
+    var max = Math.max(min, o.max || 60000);
+    var started = Date.now();
+    var fail = 0;
+    var timer = 0;
+    var running = false;
+    var last = 0;
+    var live = true;
+    var self = { stop: stop, on: function () { return live; } };
+    function stop() {
+      if (!live) return;
+      live = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', kick);
+      window.removeEventListener('pageshow', onShow);
+      var i = polls.indexOf(self);
+      if (i >= 0) polls.splice(i, 1);
+    }
+    function later(ms) {
+      clearTimeout(timer);
+      timer = 0;
+      if (live && !document.hidden) timer = setTimeout(run, Math.round(ms * (1 + Math.random() * 0.2)));
+    }
+    function run() {
+      timer = 0;
+      if (!live || running || document.hidden) return;
+      if (Date.now() - started > 216e5) return stop();
+      running = true;
+      last = Date.now();
+      var p;
+      try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
+      p.then(function (next) {
+        running = false;
+        fail = 0;
+        if (next === false) return stop();
+        later(typeof next === 'number' ? Math.min(max, Math.max(min, next)) : min);
+      }, function () {
+        running = false;
+        fail++;
+        later(Math.min(60000, min * Math.pow(2, fail)));
+      });
+    }
+    function kick() {
+      if (!live || running || document.hidden) return;
+      if (Date.now() - last < 1000) return later(1000);
+      clearTimeout(timer);
+      run();
+    }
+    function onShow(e) {
+      if (e && e.persisted) kick();
+    }
+    function onVis() {
+      if (document.hidden) { clearTimeout(timer); timer = 0; } else kick();
+    }
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('online', kick);
+    window.addEventListener('pageshow', onShow);
+    polls.push(self);
+    later(o.first == null ? min : o.first);
+    return self;
+  }
+
+  function pulse(sid) {
+    return fetch('/api/sadira/pulse?s=' + encodeURIComponent(sid), { credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } }).then(function (r) {
+      if (!r.ok) throw new Error('Denyut antrean ' + r.status);
+      return r.json();
+    }).then(function (p) {
+      if (!p || typeof p.ok !== 'boolean') throw new Error('Denyut antrean tidak valid.');
+      if (p.ok && !(Array.isArray(p.waiting) && Array.isArray(p.called) && Array.isArray(p.serving))) throw new Error('Denyut antrean tidak valid.');
+      return p;
+    });
+  }
+
+  function unlockSound() {
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    try {
+      if (!audioCtx) audioCtx = new A();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+    } catch (e) { audioCtx = null; }
+  }
+
+  function beep() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    try {
+      [0, 0.35].forEach(function (d) {
+        var o = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        var t0 = audioCtx.currentTime + d;
+        o.type = 'sine';
+        o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(t0);
+        o.stop(t0 + 0.3);
+      });
+    } catch (e) {}
+  }
+
+  function blink(on) {
+    if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = 0; document.title = baseTitle; }
+    if (!on || document.hasFocus()) return;
+    var alt = false;
+    blinkTimer = setInterval(function () {
+      alt = !alt;
+      document.title = alt ? 'Giliran Anda! · SADIRA' : baseTitle;
+    }, 1000);
+  }
+
+  function alertCalled() {
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    beep();
+    blink(true);
+  }
+
+  function syncAwake() {
+    var wl = navigator.wakeLock;
+    if (!wl || typeof wl.request !== 'function') return;
+    if (wake.want && !document.hidden) {
+      if (wake.lock || wake.pending) return;
+      wake.pending = true;
+      wl.request('screen').then(function (l) {
+        wake.pending = false;
+        if (!wake.want || document.hidden) { l.release().catch(function () {}); return; }
+        wake.lock = l;
+        l.addEventListener('release', function () { if (wake.lock === l) wake.lock = null; });
+      }, function () { wake.pending = false; });
+    } else if (wake.lock) {
+      var l = wake.lock;
+      wake.lock = null;
+      l.release().catch(function () {});
+    }
+  }
+
+  function awake(on) {
+    wake.want = on;
+    if (on) syncAwake(); else setTimeout(syncAwake, 0);
   }
 
   function fmtDay(v) {
@@ -236,9 +399,27 @@
   }
 
   function saveTicket(t) {
-    var l = savedTickets().filter(function (x) { return x.token !== t.token; });
+    var l = savedTickets().filter(function (x) { return x.token !== t.token && !(t.session && x.session === t.session && !x.done); });
     l.unshift(t);
     store('local', TICKET_STORE, l.slice(0, 10));
+  }
+
+  function markTicket(token, patch) {
+    store('local', TICKET_STORE, savedTickets().map(function (x) {
+      if (x.token !== token) return x;
+      var y = {};
+      Object.keys(x).forEach(function (k) { y[k] = x[k]; });
+      Object.keys(patch).forEach(function (k) { y[k] = patch[k]; });
+      return y;
+    }));
+  }
+
+  function forgetTicket(token) {
+    store('local', TICKET_STORE, savedTickets().filter(function (x) { return x.token !== token; }));
+  }
+
+  function activeTicket(sid) {
+    return savedTickets().filter(function (t) { return t.session === sid && !t.done; })[0];
   }
 
   function loadQr() {
@@ -303,68 +484,207 @@
   }
 
   function publicSession(sid, code) {
+    var mine = activeTicket(sid);
+    if (mine) { location.replace('#t=' + mine.token); return; }
     setStatus('Memeriksa sesi…', true);
     publicRpc('public_session_info', { p_session_id: sid, p_code: code }).then(function (r) {
       if (!r || !r.ok) return render('Sesi tidak dapat dibuka', [h('section', { class: 'panel' }, [note(r ? r.error : 'Sesi tidak valid.', 'error')])]);
       var s = r.session;
+      var direct = s.ticket_mode === 'langsung';
       var panel = h('section', { class: 'panel' });
-      var existing = savedTickets().filter(function (t) { return t.session === sid; })[0];
-      var label = h('input', { id: 'parentLabel', maxlength: '40', autocomplete: 'name', required: true, placeholder: 'Contoh: Bu Rina' });
-      var consent = h('input', { id: 'consent', type: 'checkbox' });
-      var submit = btn('Ambil nomor antrean', 'primary wide', null, 'submit');
-      var form = h('form', { novalidate: true, onsubmit: function (e) {
-        e.preventDefault();
-        if (!label.value.trim()) { label.focus(); return flash(panel, 'Isi nama orang tua / wali murid terlebih dahulu.', 'error'); }
-        if (!consent.checked) return flash(panel, 'Centang persetujuan pemberitahuan privasi terlebih dahulu.', 'error');
-        busy(submit, true);
-        publicRpc('public_ticket_create', { p_session_id: sid, p_code: code, p_parent_label: label.value, p_consent: true, p_device_key: deviceKey() }).then(function (t) {
-          if (!t.ok) {
-            flash(panel, t.error, 'error');
-            if (t.duplicate && existing) location.hash = 't=' + existing.token;
+      var sending = false;
+      function done(t) {
+        saveTicket({ token: t.token, number: t.queue_number, session: sid, k: code, className: s.class_name, savedAt: new Date().toISOString() });
+        store('local', LOCK_STORE + sid, null);
+        location.hash = 't=' + t.token;
+      }
+      function create(labelText, button, tries) {
+        if (sending) return;
+        sending = true;
+        busy(button, true);
+        store('local', LOCK_STORE + sid, Date.now());
+        publicRpc('public_ticket_create', { p_session_id: sid, p_code: code, p_parent_label: labelText, p_consent: true, p_device_key: deviceKey() }).then(function (t) {
+          sending = false;
+          busy(button, false);
+          store('local', LOCK_STORE + sid, null);
+          if (!t || !t.ok) { flash(panel, t ? t.error : 'Permintaan gagal.', 'error'); if (direct) manual(); return; }
+          done(t);
+        }, function (err) {
+          sending = false;
+          busy(button, false);
+          store('local', LOCK_STORE + sid, null);
+          if ((!err.status || err.status >= 500) && tries > 0) {
+            flash(panel, 'Koneksi tersendat. Mencoba lagi…', 'warn');
+            setTimeout(function () { create(labelText, button, tries - 1); }, (3 - tries) * 1500 + 1500);
             return;
           }
-          saveTicket({ token: t.token, number: t.queue_number, session: sid, className: s.class_name, savedAt: new Date().toISOString() });
-          location.hash = 't=' + t.token;
-        }).catch(function (err) { flash(panel, err.message, 'error'); }).then(function () { busy(submit, false); });
-      } }, [
-        field('Nama orang tua / wali murid', label, 'Nama hanya terlihat oleh guru kelas untuk memanggil antrean dan rekap kehadiran.'),
-        h('label', { class: 'check' }, [consent, h('span', { text: 'Saya memahami bahwa SADIRA PRO menyimpan nomor antrean, nama orang tua / wali, dan waktu kedatangan untuk mengatur antrean dan rekap kehadiran, lalu menghapusnya sesuai kebijakan retensi.' })]),
-        submit
-      ]);
-      put(panel, 
+          flash(panel, err.message, 'error');
+          if (direct) manual();
+        });
+      }
+      var takeBtn = btn('Ambil nomor', 'primary wide', function () { unlockSound(); create('', takeBtn, 2); });
+      var waitNote = note('Menyiapkan nomor Anda…', '');
+      function manual() {
+        waitNote.hidden = true;
+        takeBtn.hidden = false;
+      }
+      function auto() {
+        if (navigator.webdriver) return manual();
+        if (document.visibilityState !== 'visible') {
+          document.addEventListener('visibilitychange', function once() {
+            if (document.visibilityState !== 'visible') return;
+            document.removeEventListener('visibilitychange', once);
+            auto();
+          });
+          return;
+        }
+        var lock = Number(store('local', LOCK_STORE + sid)) || 0;
+        if (Date.now() - lock < 8000) {
+          setTimeout(function () {
+            var t = activeTicket(sid);
+            if (t) location.replace('#t=' + t.token); else auto();
+          }, 1500);
+          return;
+        }
+        if (location.hash.indexOf('s=' + sid) < 0) return;
+        create('', takeBtn, 2);
+      }
+      var body;
+      if (direct) {
+        takeBtn.hidden = true;
+        body = h('div', {}, [
+          h('p', { class: 'help', text: 'Nomor antrean diambil otomatis untuk perangkat ini. SADIRA PRO menyimpan nomor antrean dan waktu kedatangan untuk mengatur antrean dan rekap kehadiran, lalu menghapusnya sesuai kebijakan retensi. Nama wali boleh diisi nanti di halaman tiket.' }),
+          waitNote,
+          takeBtn
+        ]);
+      } else {
+        var label = h('input', { id: 'parentLabel', maxlength: '40', autocomplete: 'name', required: true, placeholder: 'Contoh: Bu Rina' });
+        var consent = h('input', { id: 'consent', type: 'checkbox' });
+        var submit = btn('Ambil nomor antrean', 'primary wide', null, 'submit');
+        body = h('form', { novalidate: true, onsubmit: function (e) {
+          e.preventDefault();
+          if (!label.value.trim()) { label.focus(); return flash(panel, 'Isi nama orang tua / wali murid terlebih dahulu.', 'error'); }
+          if (!consent.checked) return flash(panel, 'Centang persetujuan pemberitahuan privasi terlebih dahulu.', 'error');
+          unlockSound();
+          create(label.value, submit, 2);
+        } }, [
+          field('Nama orang tua / wali murid', label, 'Nama hanya terlihat oleh guru kelas untuk memanggil antrean dan rekap kehadiran.'),
+          h('label', { class: 'check' }, [consent, h('span', { text: 'Saya memahami bahwa SADIRA PRO menyimpan nomor antrean, nama orang tua / wali, dan waktu kedatangan untuk mengatur antrean dan rekap kehadiran, lalu menghapusnya sesuai kebijakan retensi.' })]),
+          submit
+        ]);
+      }
+      put(panel,
         h('p', { class: 'eyebrow', text: s.school_name }),
         h('h2', { text: s.class_name + ' · ' + s.academic_year }),
         h('p', {}, [badge(s.status, SESSION_LABEL), ' ', h('span', { class: 'help inline', text: s.waiting + ' tiket menunggu · ' + fmtDay(s.session_date) })]),
-        s.registration_open ? form : note('Pendaftaran sesi ini sedang tidak dibuka. Hubungi petugas sekolah.', 'warn'),
-        existing ? h('p', {}, h('a', { href: '#t=' + existing.token, text: 'Buka tiket nomor ' + existing.number + ' yang tersimpan' })) : null
+        s.registration_open ? body : note('Pendaftaran sesi ini sedang tidak dibuka. Hubungi petugas sekolah.', 'warn')
       );
       render('Ambil nomor antrean', [panel, parentGuide()]);
+      if (direct && s.registration_open) setTimeout(auto, 1000);
     }).catch(function (e) { render('Sesi tidak dapat dibuka', [note(e.message, 'error')]); });
   }
 
   function ticketView(token) {
     var panel = h('section', { class: 'panel' });
-    var refresh = btn('Perbarui status', 'primary', function () { load(); });
+    var mine = savedTickets().filter(function (x) { return x.token === token; })[0];
+    var sid = mine && UUID_OK.test(mine.session || '') ? mine.session : '';
+    var t = null;
+    var poll = null;
+    var drawn = '';
+    var stamp = h('p', { class: 'help' });
+    var info = h('div');
+    var nameInput = h('input', { id: 'waliLabel', maxlength: '40', autocomplete: 'name', placeholder: 'Contoh: Bu Rina' });
+    var nameBtn = btn('Simpan', 'secondary', null, 'submit');
+    var nameBox = h('form', { novalidate: true, class: 'subform', hidden: true, onsubmit: function (e) {
+      e.preventDefault();
+      if (!nameInput.value.trim()) { nameInput.focus(); return flash(nameBox, 'Isi nama wali terlebih dahulu.', 'error'); }
+      if (nameBtn.disabled) return;
+      busy(nameBtn, true);
+      publicRpc('public_ticket_set_label', { p_token: token, p_label: nameInput.value }).then(function (r) {
+        if (!r.ok) return flash(nameBox, r.error, 'error');
+        nameInput.value = r.label;
+        if (t) t.label = r.label;
+        flash(nameBox, 'Nama wali tersimpan.', 'ok');
+      }).catch(function (err) { flash(nameBox, err.message, 'error'); }).then(function () { busy(nameBtn, false); });
+    } }, [field('Nama wali (untuk rekap kehadiran)', nameInput, 'Opsional. Hanya terlihat oleh guru kelas.'), nameBtn]);
+    var refresh = btn('Perbarui status', 'primary', function () { unlockSound(); load(); });
+    var actions = h('div', { class: 'actions' }, [refresh, btn('Salin tautan tiket', 'secondary', function () { copy(HOME + '#t=' + token, panel); })]);
+    panel.replaceChildren(info, nameBox, actions, stamp);
+    function liveT() {
+      return !!t && !!LIVE[t.status] && t.session_status !== 'closed' && t.session_status !== 'expired';
+    }
+    function gap() {
+      return t.status !== 'waiting' ? 3000 : t.position > 10 ? 15000 : 5000;
+    }
+    function draw() {
+      var auto = !!poll && poll.on();
+      stamp.textContent = (auto ? 'Diperbarui otomatis · terakhir ' : 'Diperbarui ') + fmtTime(t.at) + '. Tautan tiket bersifat pribadi.';
+      var sig = [t.status, t.position, t.current_number, t.session_status, auto].join('|');
+      if (sig === drawn) return;
+      drawn = sig;
+      var hint = { waiting: auto ? 'Mohon menunggu. Status diperbarui otomatis, halaman tidak perlu dimuat ulang.' : 'Mohon menunggu. Tekan Perbarui status untuk melihat posisi terbaru.', called: 'Giliran Anda. Silakan menuju guru sekarang.', serving: 'Anda sedang dilayani.', completed: 'Pelayanan selesai. Terima kasih.', skipped: 'Nomor Anda dilewati. Hubungi guru di lokasi.', cancelled: 'Tiket dibatalkan. Hubungi guru bila ini keliru.' }[t.status] || '';
+      nameBox.hidden = !(t.ticket_mode === 'langsung' && LIVE[t.status]);
+      if (t.status === 'completed' || t.status === 'cancelled') markTicket(token, { done: true });
+      info.replaceChildren(
+        h('div', { class: 'ticket-card' }, [h('small', { text: 'NOMOR ANTREAN ANDA' }), h('strong', { text: String(t.queue_number) }), h('span', { text: t.school_name + ' · ' + t.class_name })]),
+        h('p', {}, [badge(t.status, TICKET_LABEL), h('span', { class: 'help inline', text: ' Sesi ' + String(SESSION_LABEL[t.session_status] || t.session_status).toLowerCase() })]),
+        h('div', { class: 'facts two' }, [
+          h('div', {}, [h('b', { text: t.status === 'waiting' ? String(t.position) : '-' }), h('span', { text: 'Posisi' })]),
+          h('div', {}, [h('b', { text: t.current_number == null ? '-' : String(t.current_number) }), h('span', { text: 'Dipanggil' })])
+        ]),
+        note(hint, t.status === 'called' ? 'ok' : '')
+      );
+    }
+    function changed(prev) {
+      if (prev && prev !== 'called' && t.status === 'called') alertCalled();
+    }
     function load() {
       busy(refresh, true, 'Memuat…');
-      publicRpc('public_ticket_status', { p_token: token }).then(function (r) {
-        if (!r.ok) return flash(panel, r.error, 'error');
-        var t = r.ticket;
-        var hint = { waiting: 'Mohon menunggu. Tekan Perbarui status secara berkala.', called: 'Giliran Anda. Silakan menuju guru sekarang.', serving: 'Anda sedang dilayani.', completed: 'Pelayanan selesai. Terima kasih.', skipped: 'Nomor Anda dilewati. Hubungi guru di lokasi.', cancelled: 'Tiket dibatalkan. Hubungi guru bila ini keliru.' }[t.status] || '';
-        panel.replaceChildren(
-          h('div', { class: 'ticket-card' }, [h('small', { text: 'NOMOR ANTREAN ANDA' }), h('strong', { text: String(t.queue_number) }), h('span', { text: t.school_name + ' · ' + t.class_name })]),
-          h('p', {}, [badge(t.status, TICKET_LABEL), h('span', { class: 'help inline', text: ' Sesi ' + String(SESSION_LABEL[t.session_status] || t.session_status).toLowerCase() })]),
-          h('div', { class: 'facts two' }, [
-            h('div', {}, [h('b', { text: t.status === 'waiting' ? String(t.position) : '-' }), h('span', { text: 'Posisi' })]),
-            h('div', {}, [h('b', { text: t.current_number == null ? '-' : String(t.current_number) }), h('span', { text: 'Dipanggil' })])
-          ]),
-          note(hint, t.status === 'called' ? 'ok' : ''),
-          h('div', { class: 'actions' }, [refresh, btn('Salin tautan tiket', 'secondary', function () { copy(HOME + '#t=' + token, panel); })]),
-          h('p', { class: 'help', text: 'Diperbarui ' + fmtTime(t.updated_at) + '. Tautan tiket bersifat pribadi.' })
-        );
+      return publicRpc('public_ticket_status', { p_token: token }).then(function (r) {
+        if (!r.ok) {
+          flash(panel, r.error, 'error');
+          if (/^Tiket tidak ditemukan/.test(r.error || '') && mine) {
+            forgetTicket(token);
+            var newer = activeTicket(mine.session);
+            if (newer && newer.token !== token) { location.replace('#t=' + newer.token); return; }
+            if (mine.k) put(panel, h('p', {}, h('a', { class: 'button primary', href: '#s=' + encodeURIComponent(mine.session) + '&k=' + encodeURIComponent(mine.k), text: 'Buka ulang nomor antrean' })));
+          }
+          return;
+        }
+        var prev = t && t.status;
+        var hadLabel = !!t;
+        t = r.ticket;
+        if (!hadLabel && t.label && !nameInput.value) nameInput.value = t.label;
+        t.at = new Date().toISOString();
+        if (!sid && UUID_OK.test(t.session_id || '')) sid = t.session_id;
+        if (liveT() && sid && !(poll && poll.on())) poll = poller(tick, { min: 3000, max: 15000, first: gap() });
+        draw();
+        changed(prev);
       }).catch(function (e) { flash(panel, e.message, 'error'); }).then(function () { busy(refresh, false); });
     }
+    function settle() {
+      return load().then(function () { return liveT() ? gap() : false; });
+    }
+    function tick() {
+      return pulse(sid).then(function (p) {
+        if (!p.ok || p.status === 'closed' || p.status === 'expired') return settle();
+        var n = t.queue_number;
+        var st = p.called.indexOf(n) >= 0 ? 'called' : p.serving.indexOf(n) >= 0 ? 'serving' : p.waiting.indexOf(n) >= 0 ? 'waiting' : '';
+        if (!st) return settle();
+        var cur = p.called.concat(p.serving);
+        var prev = t.status;
+        t.status = st;
+        t.position = st === 'waiting' ? p.waiting.filter(function (x) { return x < n; }).length + 1 : 0;
+        t.current_number = cur.length ? Math.max.apply(null, cur) : null;
+        t.session_status = p.status;
+        t.at = new Date().toISOString();
+        draw();
+        changed(prev);
+        return gap();
+      });
+    }
     render('Tiket antrean', [panel, parentGuide()]);
+    panel.addEventListener('pointerdown', unlockSound);
     load();
   }
 
@@ -488,6 +808,13 @@
       var hours = h('input', { id: 'sessHours', type: 'number', min: '1', max: '24', value: '8', inputmode: 'numeric' });
       var max = h('input', { id: 'sessMax', type: 'number', min: '1', max: '2000', value: '300', inputmode: 'numeric' });
       var submit = btn('Buat sesi dan QR', 'primary wide', null, 'submit');
+      var modeNama = h('input', { type: 'radio', name: 'ticketMode', value: 'nama', checked: true });
+      var modeLangsung = h('input', { type: 'radio', name: 'ticketMode', value: 'langsung' });
+      var modeBox = h('fieldset', { class: 'field' }, [
+        h('legend', { text: 'Cara ambil nomor' }),
+        h('label', { class: 'check' }, [modeNama, h('span', { text: 'Dengan nama: orang tua mengisi nama sebelum mendapat nomor.' })]),
+        h('label', { class: 'check' }, [modeLangsung, h('span', { text: 'Langsung (sekali scan): nomor keluar otomatis, nama boleh diisi menyusul.' })])
+      ]);
       put(panel, h('h2', { text: 'Buat sesi antrean' }));
       var quota = h('p', { class: 'help', 'aria-live': 'polite' });
       function showQuota() {
@@ -505,9 +832,17 @@
           e.preventDefault();
           busy(submit, true);
           rpc('teacher_session_create', { p_class_id: classSel.value, p_session_date: date.value, p_hours: Number(hours.value), p_max_tickets: Number(max.value), p_idempotency_key: formKey('session') })
-            .then(function (r) { dropKey('session'); sessionDetail(r.session_id, true); })
+            .then(function (r) {
+              dropKey('session');
+              if (!modeLangsung.checked) return sessionDetail(r.session_id, true);
+              return rpc('teacher_session_set_mode', { p_session_id: r.session_id, p_mode: 'langsung' }).then(function () {
+                sessionDetail(r.session_id, true);
+              }, function () {
+                sessionDetail(r.session_id, true, 'Sesi dibuat dengan cara Dengan nama karena mode Langsung gagal disimpan. Ganti mode di bawah.');
+              });
+            })
             .catch(function (err) { flash(panel, err.message, 'error'); busy(submit, false); });
-        } }, [field('Kelas', classSel), h('div', { class: 'grid-3' }, [field('Tanggal', date), field('Berlaku (jam)', hours), field('Kuota tiket', max)]), quota, submit]));
+        } }, [field('Kelas', classSel), h('div', { class: 'grid-3' }, [field('Tanggal', date), field('Berlaku (jam)', hours), field('Kuota tiket', max)]), modeBox, quota, submit]));
       }
       var list = h('section', { class: 'panel' }, [h('div', { class: 'head' }, [h('h2', { text: 'Sesi 30 hari terakhir' }), btn('Muat ulang', 'secondary', function () { teacherView(); })])]);
       if (!d.sessions.length) put(list, h('p', { class: 'help', text: 'Belum ada sesi.' }));
@@ -570,8 +905,8 @@
     return box;
   }
 
-  function sessionDetail(id, showQr, message) {
-    setStatus('Memuat sesi…', true);
+  function sessionDetail(id, showQr, message, quiet) {
+    if (!quiet) setStatus('Memuat sesi…', true);
     rpc('teacher_session_detail', { p_session_id: id }).then(function (s) {
       var panel = h('section', { class: 'panel' });
       var link = s.code ? HOME + '#s=' + encodeURIComponent(s.session_id) + '&k=' + encodeURIComponent(s.code) : '';
@@ -579,9 +914,13 @@
       var cur = s.tickets.filter(function (t) { return t.status === 'called' || t.status === 'serving'; })[0];
       var canvas = h('canvas', { width: '320', height: '320', 'aria-label': 'Kode QR pendaftaran sesi' });
       var qrBox = h('div', { class: 'qr-panel', hidden: !showQr }, [h('div', { class: 'qr-frame' }, canvas), h('p', { class: 'help', text: 'Pasang QR di lokasi. QR tidak berlaku setelah sesi ditutup atau kedaluwarsa.' }), h('div', { class: 'share-actions' }, [btn('Unduh QR (PNG)', 'primary', function () { saveQr(link, s.class_name + ' · ' + fmtDay(s.session_date), s.school_name || 'Antrean pengambilan rapor', 'qr-sadira-' + String(s.class_name || 'sesi').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + s.session_date + '.png', panel); }), btn('Salin tautan sesi', 'secondary', function () { copy(link, panel); })])]);
-      function act(fn, args, okText) {
-        rpc(fn, args).then(function () { sessionDetail(id, !qrBox.hidden, okText); }).catch(function (err) { flash(panel, err.message, 'error'); });
+      function act(fn, args, okText, button) {
+        if (button && button.disabled) return;
+        busy(button, true);
+        rpc(fn, args).then(function () { sessionDetail(id, !qrBox.hidden, okText); }).catch(function (err) { busy(button, false); flash(panel, err.message, 'error'); });
       }
+      var mode = s.ticket_mode === 'langsung' ? 'langsung' : 'nama';
+      var other = mode === 'langsung' ? 'nama' : 'langsung';
       var live = s.status === 'open' || s.status === 'paused';
       put(panel, 
         btn('← Panel guru', 'secondary', function () { teacherView(); }),
@@ -592,16 +931,19 @@
           h('div', {}, [h('b', { text: cur ? String(cur.queue_number) : '-' }), h('span', { text: 'Dipanggil' })]),
           h('div', {}, [h('b', { text: String(s.issued) }), h('span', { text: 'Terbit' })])
         ]),
-        h('div', { class: 'actions' }, [btn('Panggil berikutnya', 'primary', function () { act('teacher_call_next', { p_session_id: id }, 'Tiket berikutnya dipanggil.'); })]),
+        h('p', { class: 'help', text: 'Cara ambil nomor: ' + MODE_LABEL[mode] + '. Berlaku untuk tiket berikutnya; QR tetap sama.' }),
+        h('div', { class: 'actions' }, [btn('Panggil berikutnya', 'primary', function (e) { act('teacher_call_next', { p_session_id: id }, 'Tiket berikutnya dipanggil.', e.currentTarget); })]),
         h('div', { class: 'actions' }, [
           link ? btn(showQr ? 'Sembunyikan QR sesi' : 'Tampilkan QR sesi', 'secondary', function (e) {
             qrBox.hidden = !qrBox.hidden;
             e.target.textContent = qrBox.hidden ? 'Tampilkan QR sesi' : 'Sembunyikan QR sesi';
             if (!qrBox.hidden) drawQr(canvas, link).catch(function (err) { flash(panel, err.message, 'error'); });
           }) : null,
-          live ? btn(s.status === 'paused' ? 'Buka lagi pendaftaran' : 'Jeda pendaftaran', 'secondary', function () { act('teacher_session_set_status', { p_session_id: id, p_status: s.status === 'paused' ? 'open' : 'paused' }, 'Status sesi diperbarui.'); }) : null,
-          s.status !== 'closed' ? btn('Tutup sesi', 'danger', function () {
-            if (confirm('Tutup sesi ini? Pendaftaran baru ditolak dan QR tidak berlaku lagi. Tiket yang ada tetap dapat dilayani.')) act('close_session', { p_session_id: id }, 'Sesi ditutup.');
+          live ? btn(s.status === 'paused' ? 'Buka lagi pendaftaran' : 'Jeda pendaftaran', 'secondary', function (e) { act('teacher_session_set_status', { p_session_id: id, p_status: s.status === 'paused' ? 'open' : 'paused' }, 'Status sesi diperbarui.', e.currentTarget); }) : null,
+          live ? btn('Ganti ke ' + (other === 'langsung' ? 'Langsung' : 'Dengan nama'), 'secondary', function (e) { act('teacher_session_set_mode', { p_session_id: id, p_mode: other }, 'Cara ambil nomor: ' + MODE_LABEL[other] + '.', e.currentTarget); }) : null,
+          s.status !== 'closed' ? btn('Tutup sesi', 'danger', function (e) {
+            var b = e.currentTarget;
+            if (confirm('Tutup sesi ini? Pendaftaran baru ditolak dan QR tidak berlaku lagi. Tiket yang ada tetap dapat dilayani.')) act('close_session', { p_session_id: id }, 'Sesi ditutup.', b);
           }) : null
         ]),
         link ? qrBox : null
@@ -611,18 +953,36 @@
       if (!s.tickets.length) put(list, h('p', { class: 'help', text: 'Belum ada tiket.' }));
       s.tickets.forEach(function (t) {
         put(list, h('div', { class: 'item' }, [
-          h('div', {}, [h('strong', { text: 'Nomor ' + t.queue_number + ' · ' + (t.label || 'Tanpa nama') }), h('p', { class: 'help' }, [badge(t.status, TICKET_LABEL), ' ' + fmtTime(t.updated_at)])]),
+          h('div', {}, [h('strong', { text: 'Nomor ' + t.queue_number + ' · ' + (t.label || '(tanpa nama)') }), h('p', { class: 'help' }, [badge(t.status, TICKET_LABEL), ' ' + fmtTime(t.updated_at)])]),
           h('div', { class: 'item-actions' }, (ACTIONS[t.status] || []).map(function (a) {
-            return btn(a[1], a[2] + ' small', function () {
+            return btn(a[1], a[2] + ' small', function (e) {
+              var b = e.currentTarget;
               if (a[0] === 'cancelled' && !confirm('Batalkan tiket nomor ' + t.queue_number + '? Nomor tidak dipakai ulang.')) return;
-              act('teacher_update_ticket', { p_ticket_id: t.ticket_id, p_status: a[0] }, 'Nomor ' + t.queue_number + ': ' + TICKET_LABEL[a[0]] + '.');
+              act('teacher_update_ticket', { p_ticket_id: t.ticket_id, p_status: a[0] }, 'Nomor ' + t.queue_number + ': ' + TICKET_LABEL[a[0]] + '.', b);
             });
           }))
         ]));
       });
       if (message) put(panel, note(message, 'ok'));
+      var y = quiet ? window.scrollY : 0;
       render('Kelola sesi', [panel, list, recapPanel(s)]);
-    }).catch(function (e) { render('Kelola sesi', [note(e.message, 'error'), btn('← Panel guru', 'secondary', function () { teacherView(); })]); });
+      if (quiet) window.scrollTo(0, y);
+      var v = 0;
+      s.tickets.forEach(function (t) { var ms = Date.parse(t.updated_at); if (ms > v) v = ms; });
+      var seen = s.status + '|' + s.tickets.length + '|' + Math.floor(v);
+      var wait = 0;
+      var watch = poller(function () {
+        return pulse(id).then(function (p) {
+          if (!p.ok) return false;
+          var now = p.status + '|' + p.n + '|' + p.v;
+          if (now === seen || now === teacherSeen[id]) return;
+          teacherSeen[id] = now;
+          clearTimeout(wait);
+          wait = setTimeout(function () { if (watch.on()) sessionDetail(id, !qrBox.hidden, '', true); }, 1500);
+        });
+      }, { min: 5000, max: 5000 });
+      awake(true);
+    }).catch(function (e) { if (quiet) { delete teacherSeen[id]; return; } render('Kelola sesi', [note(e.message, 'error'), btn('← Panel guru', 'secondary', function () { teacherView(); })]); });
   }
 
   function adminView(message) {
@@ -760,5 +1120,7 @@
     else if (auth) { auth = null; toLogin(); }
   });
   window.addEventListener('hashchange', route);
+  document.addEventListener('visibilitychange', syncAwake);
+  window.addEventListener('focus', function () { blink(false); });
   route();
 }());
