@@ -83,12 +83,14 @@ const clean = (s, where) => {
   const { ctx, page } = await view(false);
   const s = await scan(page);
   ok(/Rp\s?\d/.test(s.text) || s.buttons.some(t => BUY.test(t)), 'kontrol web: tampilan web memang punya jalur beli (pemeriksaan bekerja)');
+  ok(await page.waitForSelector('.bot-fab', { state: 'attached', timeout: 3000 }).then(() => true, () => false), 'kontrol web: tombol chatbot tetap ada di web');
   await ctx.close();
 }
 {
   const { ctx, page } = await view(true);
   ok(await page.evaluate(() => document.documentElement.classList.contains('edu-app')), 'mode app aktif');
   clean(await scan(page), 'app beranda');
+  ok(!(await page.$('.bot-fab, [data-bot]')) && !(await page.evaluate(() => [...document.scripts].some(x => /\/bot\.js/.test(x.src)))), 'app: tanpa chatbot');
   for (const h of ['paket', 'keranjang', 'checkout']) {
     await page.evaluate(x => { location.hash = x; }, h);
     await page.waitForTimeout(300);
