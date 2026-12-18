@@ -11,6 +11,7 @@ import { handleBot } from './bot';
 import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
 import { handleEdu, serveEduFile, eduCleanup, servePage } from './edu';
+import { handlePlay } from './play';
 import { AKUN_HTML, akunPage, appGuard, isAppHost, okOrigin } from './app-host';
 import { handlePulse } from './sadira-pulse';
 
@@ -24,6 +25,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     const user = await authenticate(req, env);
     if (!user) return json({ error: 'unauthorized' }, 401);
     try { return await handleAdmin(req, env, ctx, user, p); } catch (e) { console.error('admin error', e instanceof Error ? e.message : e); return json({ error: 'server' }, 500); }
+  }
+  if (p.startsWith('/api/edu/play/')) {
+    try { return await handlePlay(req, env, p); } catch (e) { console.error('play error', e instanceof Error ? e.message : 'x'); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
   }
   if (p.startsWith('/api/edu/')) {
     try { return await handleEdu(req, env, ctx, p); } catch (e) { console.error('edu error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }

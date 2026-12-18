@@ -67,7 +67,7 @@ Beban server: tidak ada beban rutin baru. Hapus akun memakai beberapa penghapusa
 
 ## Kepatuhan Google Play (rilis pertama)
 
-Model monetisasi rilis pertama: **konsumsi-saja**. Tidak ada pembelian, keranjang, harga, upgrade, atau tautan checkout di host app; teks netral "Akses mengikuti paket akun Anda." tanpa tautan dan tanpa menyebut situs web, karena arahan mengelola atau membeli di luar app pun dapat dinilai ajakan ke metode pembayaran lain. `tests/app-no-purchase.mjs` memeriksa teks seperti "di situs web" atau "kelola langganan" tidak muncul. Play Billing hanya dikerjakan bila nanti diputuskan menjual di dalam app.
+Model monetisasi: **konsumsi-saja, lalu Google Play Billing** (lihat bagian Google Play Billing di bawah, mati secara bawaan). Tidak ada keranjang, harga web, upgrade web, atau tautan checkout web di host app; teks netral "Akses mengikuti paket akun Anda." tanpa tautan dan tanpa menyebut situs web, karena arahan mengelola atau membeli di luar app pun dapat dinilai ajakan ke metode pembayaran lain. `tests/app-no-purchase.mjs` memeriksa teks seperti "di situs web" atau "kelola langganan" tidak muncul saat Play Billing mati. Satu-satunya jalur beli di app adalah Google Play Billing.
 
 - Kebijakan privasi (`/privacy/`): target pengguna guru dewasa, data murid yang dimasukkan guru, pihak ketiga dan perannya, retensi per jenis data, dua jalur hapus akun, kontak, tanggal pembaruan.
 - Matriks Data safety: `docs/data-safety.md`.
@@ -104,8 +104,61 @@ Halaman `/s/*`, kuis, dan lembar kerja dibuat guru di dalam app lalu dibuka muri
 
 ## Navigasi bawah di aplikasi
 
-Di host app, `web/public/edu-app.js` memasang bilah navigasi bawah berisi lima tombol: Perangkat, Media, Hadir, Asesmen, serta Kuis & LKPD. Hadir ada di tengah sebagai bulatan besar. Modul yang termasuk paket membuka ruang kerja `/akun/#app/<modul>` (daftarnya dibaca dari `edu.ruang` di `localStorage`; `saveHint` memancarkan event `edu-ruang` saat daftar berubah). Modul lain membuka versi Free.
+Di host app, `web/public/edu-app.js` memasang bilah navigasi bawah berisi lima tombol: **Beranda** (dasbor `/akun/#ruang`), Perangkat (Lesson Planner), **Hadir** (bulatan besar di tengah), Asesmen, dan **Lainnya** (lembar pilihan Media, Kuis, LKPD dengan X merah; Escape menutup). Semua tombol membuka ruang kerja `/akun/#app/<modul>`; tidak ada tautan ke versi Free.
+
+- Bilah hanya tampil bila ada sesi masuk (kunci `sb-*-auth-token` di `localStorage`). Halaman masuk dan daftar tanpa bilah. Bilah digambar ulang saat `hashchange`, event `edu-ruang` (dipancarkan `saveHint`, `clearHint`, dan perubahan sesi), dan `storage`.
+- Modul yang belum termasuk paket (tidak ada di `edu.ruang`) tampil redup dengan ikon gembok. Menekannya hanya menampilkan pesan "<Modul> belum termasuk paket akun Anda. Akses mengikuti paket akun Anda." tanpa membuka apa pun.
+- Halaman studio tingkat atas (`/tools/<modul>/`, termasuk `?mandiri`) di host app langsung dialihkan ke `/akun/#app/<modul>`, jadi versi Free mandiri tidak bisa dibuka di Android. Di web tidak berubah. Pengalihan ini di peramban karena `/tools/*` tidak melewati Worker.
+- Bilah disembunyikan saat fokus di kolom isian, termasuk kolom di dalam iframe studio (sama origin), dan saat mencetak. Tidak dipasang di dalam iframe atau di halaman SADIRA.
+- Elemen yang menempel di bawah layar diberi kelas `edu-sub-nav`, `edu-sticky-b`, atau `edu-sub-toast`, atau berupa `.qs-step`, agar digeser ke atas bilah. Elemen baru seperti itu juga perlu diberi salah satu kelas tersebut.
 
 Warna mengikuti tema web: latar putih dan `#fcfbfa`, garis `#e5e0da`, teks `#0d0d0e`, biru utama `#0369A1` untuk tombol aktif dan bulatan Hadir.
 
-Bilah disembunyikan saat fokus ada di kolom isian dan saat mencetak. Bilah tidak dipasang di dalam iframe atau di halaman SADIRA. Elemen yang menempel di bawah layar diberi kelas `edu-sub-nav`, `edu-sticky-b`, atau `edu-sub-toast`, atau berupa `.qs-step`, agar digeser ke atas bilah. Elemen baru seperti itu juga perlu diberi salah satu kelas tersebut.
+Beranda di app dipadatkan: tanpa kotak "Satu alur", tanpa pill PRO dan tombol kembali ganda di bingkai modul, kuota dalam satu baris yang bisa dibuka ("Kuota dan pemakaian"), modul terkunci diringkas dalam satu kartu "Belum termasuk paket", dan kartu Jadwal hari ini hanya tampil bila Hadir termasuk paket. Kotak centang "Jangan tampilkan tutorial ini lagi" langsung disimpan saat dicentang. Uji: `tests/e2e-app-nav.mjs`.
+
+## Google Play Billing (khusus Android)
+
+Paket di app: **PRO Gratis terbatas** (persetujuan admin, seperti sebelumnya) dan **PRO berbayar lewat Google Play**. Versi Free mandiri hanya di web. Pembayaran web (transfer dan konfirmasi admin) tetap ada di web dan tetap ditolak dari app oleh `edu.assert_not_app_origin()`.
+
+Alur:
+
+1. `/akun/` di app memuat `GET /api/edu/play/config`. Bila saklar mati, kartu tidak tampil sama sekali.
+2. Bila hidup, peramban memanggil Digital Goods API (`getDigitalGoodsService('https://play.google.com/billing')`) untuk harga, periode, masa uji coba, dan harga perkenalan dari Play. Harga tidak pernah ditulis di kode.
+3. Tombol "Berlangganan lewat Google Play" membuka `PaymentRequest` metode `https://play.google.com/billing`. Token pembelian dikirim ke `POST /api/edu/play/verify`. Pembayaran hanya ditandai selesai setelah server memverifikasi.
+4. Worker memanggil `purchases.subscriptionsv2.get`, memetakan status, lalu RPC `server_play` (`apply`) menulis `edu.play_purchases` dan baris `edu.subscriptions` (`source = 'google_play'`). Hak akses tetap dihitung `edu.entitlement()`; tidak ada sistem hak akses kedua. Setelah akses aktif, Worker melakukan acknowledge (wajib dalam 3 hari) dan mencatatnya.
+5. Pemulihan: sekali per sesi, `listPurchases()` diverifikasi ulang; tombol "Pulihkan pembelian" melakukan hal yang sama.
+6. RTDN: Pub/Sub push ke `/api/edu/play/rtdn?token=<rahasia>`. Worker membaca ulang status dari Google (isi notifikasi tidak dipercaya), lalu `apply`. Pembelian yang di-void memaksa `revoked`. Gagal Google atau database menjawab 503 agar Pub/Sub mengulang.
+
+Keamanan dan idempotensi:
+
+- Kunci idempotensi adalah SHA-256 token pembelian (`token_hash`); token asli tidak disimpan di database. Token yang dikirim ulang tidak menambah masa aktif.
+- Token milik akun lain ditolak (409). Bila Google mengembalikan `obfuscatedExternalAccountId`, nilainya harus sama dengan `sha256('edu:'+uid)` (field `account` di config).
+- Hanya paket satu kursi (`seats = 1`) yang bisa dijual; paket sekolah dan SADIRA tidak dijual lewat Play.
+- `linkedPurchaseToken` (upgrade/downgrade) mengakhiri langganan lama.
+- Batas laju per guru memakai `RATE_LIMITER_ADMIN` (`play:<uid>`).
+- Status yang membuka akses: `active`, `grace`, `canceled` (sampai masa berakhir). `pending`, `on_hold`, `paused`, `expired`, `revoked` menutup akses.
+
+Teks wajib di kartu: harga dan periode dari Play, keterangan diperpanjang otomatis setiap periode sampai dibatalkan atau dibayar sekali di muka, masa uji coba, tautan "Kelola atau batalkan di Google Play" (`https://play.google.com/store/account/subscriptions?sku=..&package=..`), dan catatan bahwa menghapus aplikasi atau akun tidak membatalkan langganan. Bila Digital Goods tidak tersedia, tampil "Pembelian lewat Google Play sementara tidak tersedia" dan "Coba lagi", tanpa jalur web.
+
+Beban server: `config` satu RPC ringan saat Beranda app dibuka; `verify` dan RTDN masing-masing satu panggilan Google plus satu RPC, hanya saat membeli, memulihkan, atau saat Google mengirim notifikasi (kira-kira sekali per perpanjangan per pelanggan). Token akses Google di-cache di memori Worker. Tidak ada polling.
+
+### Langkah manual menyalakan Play Billing
+
+1. Terapkan migrasi `supabase/migrations/20270101000005_edu_play_billing.sql` di SQL Editor database cloud.
+2. Play Console: buat produk langganan (mis. `pro_guru_bulanan`) dengan base plan, harga, dan masa uji coba. ID produk harus cocok dengan regex di tabel.
+3. Daftarkan produk ke paket:
+   ```sql
+   insert into edu.play_products (product_id, plan_code, billing, active, sort)
+   values ('pro_guru_bulanan', 'guru', 'auto', true, 1)
+   on conflict (product_id) do update set plan_code = excluded.plan_code, billing = excluded.billing, active = excluded.active;
+   ```
+4. Google Cloud: service account dengan akses Play Developer API (Play Console → Pengguna dan izin: lihat data keuangan, kelola pesanan dan langganan). Simpan JSON hanya sebagai secret: `wrangler secret put PLAY_SA_JSON`. Jangan pernah ke repo.
+5. Buat rahasia acak minimal 24 karakter: `wrangler secret put PLAY_RTDN_TOKEN`. Pub/Sub topic + push subscription ke `https://app.edu.rutusdev.com/api/edu/play/rtdn?token=<rahasia>`, lalu isi topic di Play Console → Monetisasi → RTDN.
+6. Opsional: variabel `PLAY_PACKAGE` bila nama paket bukan `com.rutusdev.edu.hadir`.
+7. Bubblewrap/PWABuilder: aktifkan fitur `playBilling` di TWA, isi fingerprint di `assetlinks.json`.
+8. Uji di jalur internal dengan license tester (pembelian uji ditandai "pembelian uji").
+9. Baru setelah semua lulus: `update edu.meta set v = 1 where k = 'play_billing_on';`. Mematikan: set `0`; langganan yang sudah aktif tetap berjalan sampai masa berakhir.
+
+Uji: `npm run test:play` (Worker, Google dan database ditiru), `tests/e2e-play-billing.mjs` (Chromium, Digital Goods dan PaymentRequest ditiru, bagian dari `test:app:e2e`), `supabase/tests/edu_play_billing.sql`.
+
+Keputusan terbuka: perpanjangan otomatis atau prabayar, ID produk dan harga di Play Console, siapa memegang akses Play Developer API dan Pub/Sub, dan apakah TWA mengisi `obfuscatedAccountId` (belum diverifikasi di perangkat; tanpa itu, pengikatan akun memakai pemilik token pertama).

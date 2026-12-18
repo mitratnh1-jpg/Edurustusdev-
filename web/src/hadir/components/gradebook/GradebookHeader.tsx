@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileSpreadsheet, Printer, Sliders, Sparkles } from 'lucide-react';
+import { FileSpreadsheet, ListChecks, Printer, Sliders } from 'lucide-react';
 import { ClassRoom } from '../../types';
 import { PRI, SEC } from '../common/btn';
 
@@ -30,7 +30,7 @@ export const GradebookHeader: React.FC<GradebookHeaderProps> = ({ activeClass, f
         <p className="text-xs sm:text-sm text-slate-600 mt-0.5">Formatif, STS, SAS, dan deskripsi rapor. Nilai kuis dan lembar kerja masuk otomatis.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onGenerateAllDescriptions} className={PRI}><Sparkles className="w-4 h-4" aria-hidden="true" />Buat deskripsi</button>
+        <button type="button" onClick={onGenerateAllDescriptions} className={PRI}><ListChecks className="w-4 h-4" aria-hidden="true" />Buat deskripsi</button>
         <button type="button" onClick={() => onToggleSettings()} className={SEC}><Sliders className="w-4 h-4" aria-hidden="true" />Atur kolom</button>
         <button type="button" onClick={onExport} className={SEC}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" />Excel</button>
         <button type="button" onClick={() => onPrint()} className={SEC}><Printer className="w-4 h-4" aria-hidden="true" />Cetak</button>

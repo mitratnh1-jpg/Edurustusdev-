@@ -110,7 +110,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
       {msg && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">{msg} <button type="button" className="underline font-semibold" onClick={toCart}>Buka keranjang</button></p>}
       <section aria-labelledby="hadir-judul" className="rounded-2xl bg-[#0369A1] text-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-sky-100">Modul utama · 1</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-sky-100">{app ? 'Modul utama' : 'Modul utama · 1'}</p>
           <span className="text-xs rounded px-2 py-0.5 bg-white/15 text-white">{okHadir ? (e.trial ? 'PRO Gratis' : 'PRO aktif') : 'Terkunci'}</span>
         </div>
         <h2 id="hadir-judul" className="mt-1 text-2xl font-semibold !text-white">Hadir</h2>
@@ -130,8 +130,8 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
             : <button type="button" className="rt-btn w-full !bg-white !text-[#0369A1] !border-white" onClick={() => setMsg(addToCart(me.plans, hadir.plan))}>Tambah ke keranjang · {rp(price(hadir))}/bulan</button>}
         </div>
       </section>
-      <JadwalBeranda bukaHadir={() => { if (okHadir) open(hadir.slug); else window.location.assign(hadir.path); }} />
-      <section aria-labelledby="alur-judul" className="rt-card p-5">
+      {(okHadir || !app) && <JadwalBeranda bukaHadir={() => { if (okHadir) open(hadir.slug); else window.location.assign(hadir.path); }} />}
+      {!app && <section aria-labelledby="alur-judul" className="rt-card p-5">
         <h2 id="alur-judul" className="text-lg font-semibold">Satu alur, tanpa ribet</h2>
         <ol className="mt-3 grid gap-3 sm:grid-cols-3">
           <li className="rt-card-sand p-4"><b className="text-sky-800">1. Kelas & murid</b><p className="mt-1 text-sm text-neutral-700">Daftar murid dibuat sekali di Hadir.</p></li>
@@ -139,17 +139,18 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
           <li className="rt-card-sand p-4"><b className="text-sky-800">3. Nilai masuk Hadir</b><p className="mt-1 text-sm text-neutral-700">Kiriman murid dinilai otomatis dan dicocokkan ke daftar murid Hadir.</p></li>
         </ol>
         <button type="button" className="rt-btn mt-3 w-full sm:w-auto" onClick={toPengumpul}>Lihat kiriman murid</button>
-      </section>
+      </section>}
       <section aria-labelledby="modul-judul">
         <h2 id="modul-judul" className="text-lg font-semibold">Modul mengajar</h2>
         <p className="text-sm text-neutral-700 mb-3">{e.trial ? 'PRO Gratis membuka semua modul dengan kuota terbatas. Data cloud mengikuti akun Anda.' : 'Modul terbuka di sini tanpa keluar dari akun. Data cloud mengikuti akun Anda.'}</p>
         <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {studio.map((a, n) => {
             const s = appStatus(e, a), ok = canOpen(e, a);
+            if (app && !ok) return null;
             return (
               <li key={a.slug} className={`rt-card p-5 flex flex-col ${ok ? '' : 'bg-neutral-50'}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold"><span className="text-sky-800">{n + 2}.</span> {a.name}</h3>
+                  <h3 className="font-semibold">{!app && <span className="text-sky-800">{n + 2}. </span>}{a.name}</h3>
                   <Badge e={e} a={a} />
                 </div>
                 <p className="mt-1 text-sm text-neutral-700">{a.desc}</p>
@@ -159,6 +160,13 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
             );
           })}
         </ul>
+        {app && studio.some(a => !canOpen(e, a)) && (
+          <div className="rt-card mt-4 p-4 bg-neutral-50" data-terkunci>
+            <h3 className="text-sm font-semibold text-neutral-800">Belum termasuk paket</h3>
+            <p className="mt-1 text-sm text-neutral-700">{studio.filter(a => !canOpen(e, a)).map(a => a.name).join(', ')}.</p>
+            <p className="mt-1 text-xs text-neutral-600">{APP_NOTE}</p>
+          </div>
+        )}
       </section>
       {!app && <section aria-labelledby="terpisah-judul" className="rt-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -209,7 +217,7 @@ function Guide({ app, start }: { app: AppDef; start: () => void }) {
           <h2 id="alur-judul" className="mt-1 text-lg font-semibold">Alur kerja {app.name}</h2>
           <p className="mt-2 text-sm text-neutral-700">Ikuti lima langkah di gambar. Data yang Anda buat tersimpan di akun ini.</p>
           <button type="button" className="rt-btn rt-btn-primary w-full mt-4" onClick={() => { markSeen(app.slug, skip); start(); }}>Mulai {app.name}</button>
-          <label className="mt-3 flex items-start gap-2 text-sm text-neutral-700"><input type="checkbox" className="mt-1" checked={skip} onChange={x => setSkip(x.target.checked)} />Langsung buka studio lain kali</label>
+          <label className="mt-3 flex items-start gap-2 text-sm text-neutral-700"><input type="checkbox" className="mt-1" checked={skip} onChange={x => { setSkip(x.target.checked); markSeen(app.slug, x.target.checked); }} />Jangan tampilkan tutorial ini lagi</label>
           <a className="rt-btn w-full mt-3" href={`${src}.webp`} download={`alur-${app.slug}.webp`}>Unduh gambar tutorial</a>
           <p className="mt-3 text-xs text-neutral-600">Tutorial bisa dibuka lagi kapan saja lewat tombol Tutorial di bagian atas studio.</p>
         </section>
@@ -250,10 +258,10 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
           <span className="eh-app"><h1>{app.name}</h1><small>{trial ? 'Hadir Guru · PRO Gratis' : 'Hadir Guru · PRO'}</small></span>
           <span className="eh-sp" aria-hidden="true" />
           <div className="eh-acts">
-            <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>
+            {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
-            <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke beranda Hadir Guru">←<span className="eh-txt"> Beranda</span></button>
+            {!isApp() && <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke beranda Hadir Guru">←<span className="eh-txt"> Beranda</span></button>}
           </div>
         </div>
       </header>

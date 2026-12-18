@@ -27,7 +27,19 @@ export function FreeList({ title = 'Paket Free: aplikasi mandiri' }: { title?: s
   );
 }
 
-export function ProGratis() {
+export function ProGratis({ ringkas }: { ringkas?: boolean }) {
+  if (ringkas) return (
+    <details className="rt-card p-4">
+      <summary className="cursor-pointer font-semibold">Tentang akses Hadir Guru</summary>
+      <p className="mt-2 text-sm text-neutral-700">Setelah mendaftar, akun mendapat PRO Gratis dengan kuota terbatas: aktif langsung untuk email sekolah sch.id, atau setelah disetujui admin untuk email lain. Kelas dan murid dibuat sekali di Hadir lalu dipakai di semua modul mengajar.</p>
+      <ul className="mt-2 list-disc pl-5 text-sm text-neutral-700">
+        <li>1 kelas Hadir dan kuota 30 murid sekali per akun.</li>
+        <li>Per bulan: 20 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid.</li>
+        <li>Data lama tetap bisa dibuka dan diekspor saat kuota penuh.</li>
+        <li>{APP_NOTE}</li>
+      </ul>
+    </details>
+  );
   return (
     <section aria-labelledby="gratis-judul" className="rt-card p-5 sm:p-6 border-2 !border-[#0369A1]">
       <span className="rt-pill">Akses PRO Gratis</span>
@@ -81,10 +93,11 @@ export function Hub({ flow, notice, info }: { flow: Flow; notice?: string; info?
       </div>
     </header>
     <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
-      <div className="mt-4"><ProGratis /></div>
-      <div className="mt-6" id="masuk">
+      {!app && <div className="mt-4"><ProGratis /></div>}
+      <div className={app ? 'mt-4' : 'mt-6'} id="masuk">
         <Login notice={notice} note={note} info={info} />
       </div>
+      {app && <div className="mt-6"><ProGratis ringkas /></div>}
       {cat && !app && <div className="mt-6"><Prices cat={cat} /></div>}
       {!app && <div className="mt-8"><FreeList /></div>}
     </div>

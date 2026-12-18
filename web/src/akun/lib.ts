@@ -133,7 +133,7 @@ export function saveHint(e: Ent | undefined) {
     window.dispatchEvent(new Event('edu-ruang'));
   } catch { return; }
 }
-export const clearHint = () => { try { localStorage.removeItem('edu.ruang'); } catch { return; } };
+export const clearHint = () => { try { localStorage.removeItem('edu.ruang'); window.dispatchEvent(new Event('edu-ruang')); } catch { return; } };
 
 export type CartItem = { plan: string; period: Period; school_id?: string; school_name?: string };
 const CART = 'edu.cart';

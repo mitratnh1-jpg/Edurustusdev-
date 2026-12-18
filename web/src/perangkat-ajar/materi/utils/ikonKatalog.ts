@@ -314,7 +314,6 @@ const EMOJI_DATA = `
 👏|Tepuk tangan|karakter|DPAK|apresiasi
 👍|Jempol|karakter|DPAK|setuju
 🎯|Target|karakter|DPAK|tujuan
-🌟|Bintang bersinar|karakter|DPAK|prestasi
 🎓|Topi wisuda|karakter|DPAK|lulus
 🎒|Tas sekolah|karakter|DPAK|sekolah
 🏫|Sekolah|karakter|DPAK|kelas

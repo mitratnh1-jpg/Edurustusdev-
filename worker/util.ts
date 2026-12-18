@@ -8,6 +8,7 @@ export interface Env {
   SADIRA_DB_URL?: string; SADIRA_DB_SECRET?: string; SADIRA_PUBLIC_KEY?: string;
   RATE_LIMITER_PUBLIC?: RL; RATE_LIMITER_ADMIN?: RL; RATE_LIMITER_UPLOAD?: RL; RATE_LIMITER_EVENT?: RL; RATE_LIMITER_CONTACT?: RL; RATE_LIMITER_COLLECT?: RL; RATE_LIMITER_BOT?: RL; RATE_LIMITER_COLLECT_ALL?: RL; RATE_LIMITER_PULSE?: RL; ATTEMPT_RETENTION_DAYS?: string;
   AI?: { run(model: string, input: unknown): Promise<unknown> }; BOT_MODEL?: string; BOT_DAILY?: string;
+  PLAY_PACKAGE?: string; PLAY_SA_JSON?: string; PLAY_RTDN_TOKEN?: string;
 }
 type RL = { limit(o: { key: string }): Promise<{ success: boolean }> };
 export type Row = Record<string, any>;
