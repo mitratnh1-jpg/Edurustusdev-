@@ -271,7 +271,7 @@ export function App() {
       {notification && (
         <div
           role="status"
-          className="print:hidden fixed z-50 left-3 right-3 bottom-20 md:bottom-5 md:left-auto md:right-5 md:max-w-sm bg-obsidian text-white px-4 py-3 rounded-xl shadow-xl border border-white/10 text-sm flex items-center gap-2.5"
+          className="edu-sub-toast print:hidden fixed z-50 left-3 right-3 bottom-20 md:bottom-5 md:left-auto md:right-5 md:max-w-sm bg-obsidian text-white px-4 py-3 rounded-xl shadow-xl border border-white/10 text-sm flex items-center gap-2.5"
         >
           <Check className="w-4 h-4 text-sky shrink-0" />
           <span className="font-semibold">{notification}</span>
@@ -329,7 +329,7 @@ export function App() {
       {/* Navigasi bawah (ponsel) */}
       <nav
         aria-label="Menu utama"
-        className="print:hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-line shadow-[0_-2px_8px_rgba(0,0,0,0.06)]"
+        className="edu-sub-nav print:hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-line shadow-[0_-2px_8px_rgba(0,0,0,0.06)]"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="grid grid-cols-5">

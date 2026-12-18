@@ -128,8 +128,9 @@ export function appStatus(e: Ent | undefined, a: AppDef): { on: boolean; until?:
 }
 export function saveHint(e: Ent | undefined) {
   try {
-    if (!isPro(e)) { localStorage.removeItem('edu.ruang'); return; }
+    if (!isPro(e)) { localStorage.removeItem('edu.ruang'); window.dispatchEvent(new Event('edu-ruang')); return; }
     localStorage.setItem('edu.ruang', JSON.stringify({ apps: APPS.filter(a => canOpen(e, a)).map(a => a.slug), at: Date.now() }));
+    window.dispatchEvent(new Event('edu-ruang'));
   } catch { return; }
 }
 export const clearHint = () => { try { localStorage.removeItem('edu.ruang'); } catch { return; } };

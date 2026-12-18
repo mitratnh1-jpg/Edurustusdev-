@@ -100,3 +100,10 @@ Halaman `/s/*`, kuis, dan lembar kerja dibuat guru di dalam app lalu dibuka muri
 - Play Console: target audiens hanya dewasa (guru); listing tidak memasarkan untuk anak; screenshot dari aplikasi yang berjalan.
 - Uji hapus akun dari aplikasi, dari Chrome tanpa sesi lama, dan lewat formulir publik, pada akun yang punya data Hadir, berkas, cadangan, pengumpul, dan tagihan.
 - Isi Data safety (dari `docs/data-safety.md`), Ads (tidak ada iklan), content rating, dan app access setelah AAB final.
+
+
+## Navigasi bawah di aplikasi
+
+Di host app, `web/public/edu-app.js` memasang bilah navigasi bawah berisi lima tombol: Perangkat, Media, Hadir, Asesmen, serta Kuis & LKPD. Hadir ada di tengah sebagai bulatan besar. Modul yang termasuk paket membuka ruang kerja `/akun/#app/<modul>` (daftarnya dibaca dari `edu.ruang` di `localStorage`; `saveHint` memancarkan event `edu-ruang` saat daftar berubah). Modul lain membuka versi Free.
+
+Bilah disembunyikan saat fokus ada di kolom isian dan saat mencetak. Bilah tidak dipasang di dalam iframe atau di halaman SADIRA. Elemen yang menempel di bawah layar diberi kelas `edu-sub-nav`, `edu-sticky-b`, atau `edu-sub-toast`, atau berupa `.qs-step`, agar digeser ke atas bilah. Elemen baru seperti itu juga perlu diberi salah satu kelas tersebut.

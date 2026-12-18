@@ -240,7 +240,7 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
     const t = setInterval(() => { const ok = !!win()?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); } }, 250);
   };
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
+    <div className="edu-frame fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
       <header className="eh-top !static shrink-0 !pb-2">
         <div className="eh-nav">
           <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
