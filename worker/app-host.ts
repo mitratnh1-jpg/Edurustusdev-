@@ -9,7 +9,7 @@ export const okOrigin = (env: Env, req: Request, origin: string | null) => {
 
 const NOINDEX = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
 const BLOCK = [/^\/admin(\/|$)/, /^\/api\/admin(\/|$)/, /^\/donasi(\/|$)/, /^\/api\/edu\/plans\/?$/];
-const PASS = [/^\/api\//, /^\/s\//, /^\/media\//, /^\/favicon\.ico$/, /^\/\.well-known\//, /^\/security\.txt$/];
+const PASS = [/^\/api\//, /^\/media\//, /^\/favicon\.ico$/, /^\/\.well-known\//, /^\/security\.txt$/];
 
 export function appGuard(env: Env, url: URL): Response | null {
   const p = url.pathname;

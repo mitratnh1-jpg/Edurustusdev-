@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Host app: halaman murid `/s/*` dibuka di situs web.** Di `app.edu.rutusdev.com`, `/s/*` kini dialihkan 301 ke `edu.rutusdev.com/s/*`, sehingga HTML buatan guru (yang boleh memuat skrip pihak ketiga, termasuk iklan atau analitik) tidak berjalan sebagai konten aplikasi Play; di TWA halaman itu terbuka di Custom Tab. Tautan murid dari studio sudah memakai domain web, jadi murid tidak merasakan perubahan. `edu.rutusdev.com` tidak berubah. Tanpa migrasi. Beban server: satu respons pengalihan tanpa database bila tautan host app dibuka.
 - **Tes, dependensi, dan pagar pembelian di database.**
   - `npm run test:app` kini tanpa peramban (lulus langsung setelah `npm ci`). Uji Chromium pindah ke `npm run test:app:e2e` (`tests/app-no-purchase.mjs`, `tests/e2e-sadira-mode.mjs`, `tests/e2e-sadira-pulse.mjs`). Playwright `1.63.0` dipatok di `devDependencies`; browser dipasang sekali dengan `npx playwright install chromium`. Uji e2e Quiz Studio belum ikut karena usang sejak wizard dan perlu ditulis ulang.
   - Vite 5.4.21 → 6.4.6 (esbuild 0.21.5 → 0.25.12). Vite 5 tidak punya rilis tertambal untuk celah dev-server; 6.4.6 adalah rilis tertambal terdekat dan kompatibel dengan `@vitejs/plugin-react` 4 dan `@tailwindcss/vite` 4. `npm audit`: 0 celah. Hasil build tidak berubah perilaku.

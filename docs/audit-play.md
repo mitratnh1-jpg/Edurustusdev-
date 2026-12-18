@@ -22,6 +22,7 @@ Catatan kondisi sistem sebelum aplikasi Android (TWA) dibangun. Dokumen ini tida
 | Risiko | Penanganan |
 |---|---|
 | Pembayaran memakai RPC database cloud langsung dari peramban (`edu_checkout`, `edu_order_cancel`, `teacher_payment_create`, `teacher_payment_cancel`), jadi Worker tidak bisa memblokirnya di host app | Yang dijamin hanya **tidak ada antarmuka beli** di host app: tombol beli, keranjang, paket, harga, paket sekolah, SADIRA, dan donasi disembunyikan, dan `#paket`, `#keranjang`, `#checkout` dialihkan ke beranda. Hak akses tetap dihitung server. Diuji oleh `tests/app-no-purchase.mjs` (`npm run test:app:e2e`). Sejak migrasi `20270101000002_edu_tolak_beli_app.sql`, RPC pembelian juga menolak permintaan ber-Origin host app (`edu.assert_not_app_origin()`) |
+| Halaman murid `/s/*` berisi HTML buatan guru yang boleh memuat skrip `https:` apa pun (iklan, analitik) | Di host app, `/s/*` dialihkan 301 ke `edu.rutusdev.com`, jadi di TWA terbuka di Custom Tab, bukan sebagai konten app. Diuji `tests/app-host.mjs` |
 | Aset statis (`/tools/*`, `/assets/*`) tidak melewati Worker, jadi tidak mendapat header noindex di host app | `robots.txt` host app menolak semua perayap (kecuali `assetlinks.json`); host app tidak ditautkan dari mana pun. HTML `/akun/` kini lewat Worker dan diberi noindex di host app |
 | Penghapusan kursi sekolah tidak langsung menghapus cache `edu_ent` | Kedaluwarsa paling lama 10 menit; dicatat untuk perbaikan berikutnya |
 | Login di host app butuh izin asal baru | Langkah manual di `docs/play-store.md` |
