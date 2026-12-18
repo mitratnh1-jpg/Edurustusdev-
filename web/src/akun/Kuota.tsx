@@ -28,7 +28,7 @@ function Meter({ r }: { r: Row }) {
   );
 }
 
-export function Kuota({ me, cloud, toPaket }: { me: Me; cloud: Cloud | null; toPaket?: () => void }) {
+export function Kuota({ me, cloud, toPaket, ringkas }: { me: Me; cloud: Cloud | null; toPaket?: () => void; ringkas?: boolean }) {
   const e = me.entitlement, u = cloud?.usage;
   if (e.status === 'none' && !e.delete_at) return null;
   const store = (u?.doc_bytes || 0) + (u?.file_bytes || 0), mb = e.storage_mb * 1048576;
@@ -52,6 +52,19 @@ export function Kuota({ me, cloud, toPaket }: { me: Me; cloud: Cloud | null; toP
       : { label: 'Murid di Hadir', hint: 'Paket Anda belum mencakup Hadir: maksimal 2 kelas.', used: me.hadir_students || 0, max: 0, unlimited: 'maks. 2 kelas', chip: 'Terbatas' },
   ];
   const locked = e.trial && rows.some(r => !r.unlimited && r.max > 0 && r.used >= r.max);
+  const desc = e.trial
+    ? 'PRO Gratis: kuota murid berlaku sekali untuk seluruh akun; kiriman, presensi, jurnal, dan kas diisi ulang setiap awal bulan. Bagian yang penuh hanya mengunci data baru; data lama tetap bisa dibuka, diubah, dan diekspor.'
+    : e.status === 'grace' ? `Masa tenggang sampai ${tgl(e.grace_until)}: data bisa dibuka dan diunduh, tetapi tidak bisa menyimpan baru.`
+    : `${e.plan_name || 'Paket PRO'} aktif sampai ${tgl(e.valid_until)}.`;
+  const full = rows.filter(r => !r.unlimited && r.max > 0 && r.used >= r.max).length;
+  if (ringkas) return (
+    <details className="rt-card p-4 mt-4" open={full > 0}>
+      <summary className="cursor-pointer flex items-center justify-between gap-3 font-semibold"><span>Kuota dan pemakaian</span><span className={`text-xs border rounded px-2 py-0.5 shrink-0 font-normal ${full ? 'bg-red-50 text-red-900 border-red-200' : 'bg-sky-50 text-sky-900 border-sky-200'}`}>{full ? `${full} penuh` : 'Tersedia'}</span></summary>
+      <p className="mt-2 text-sm text-neutral-700">{desc}</p>
+      {!cloud && <p className="mt-2 text-sm text-neutral-700">Pemakaian cloud sedang dimuat atau belum bisa dibaca. Coba muat ulang halaman.</p>}
+      <ul className="mt-3 grid gap-3">{rows.map(r => <Meter key={r.label} r={r} />)}</ul>
+    </details>
+  );
   return (
     <section aria-labelledby="kuota-judul" className="rt-card p-5 mt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">

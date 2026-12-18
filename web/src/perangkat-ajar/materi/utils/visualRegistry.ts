@@ -374,7 +374,7 @@ function renderKonteks(v: VisualInstruction): string {
 
 function renderIkonMotion(v: VisualInstruction): string {
   const items = v.keyElements.slice(0, 5);
-  const glyph = ['✦', '◉', '➜', '◎', '◆'];
+  const glyph = ['●', '◉', '➜', '◎', '◆'];
   const alur = (v.motionScene || 'flow') === 'flow' || v.motionScene === 'cycle';
   const cards = items.map((item, i) => {
     // Format "ikon: label" memilih ikon sendiri; tanpa itu ikon dicari dari kata pada teks (mis. "Hujan turun" -> hujan).

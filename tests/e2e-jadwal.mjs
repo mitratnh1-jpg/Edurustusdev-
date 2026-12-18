@@ -98,8 +98,7 @@ const session = { access_token: token, refresh_token: 'r', token_type: 'bearer',
 const ROWS = [{ id: 'aaaaaaaa-0000-4000-8000-000000000001', class_id: 'c1', hari: 5, jam_mulai: '07:00:00', jam_selesai: '08:20:00', kelas: 'VIII B', mapel: 'Matematika', ruang: 'R.7', catatan: '' }, { id: 'aaaaaaaa-0000-4000-8000-000000000002', class_id: null, hari: 5, jam_mulai: '10:00:00', jam_selesai: '11:20:00', kelas: 'IX C', mapel: 'Statistika', ruang: '', catatan: '' }];
 const ME0 = { email: 'guru@uji.id', entitlement: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 }, plans: [], orders: [], schools: [], memberships: [], hadir_students: 0, trial: null };
 const PRO = { ...ME0, entitlement: { status: 'active', plan: 'hadir', plan_name: 'Hadir', features: ['hadir'], docs_limit: 10, storage_mb: 100, submissions_month: 100, valid_until: '2027-06-01T00:00:00Z', items: [{ plan: 'hadir', name: 'Hadir', kind: 'app', features: ['hadir'], ends_at: '2027-06-01T00:00:00Z', provisional: false }] } };
-for (const app of [false, true]) {
-  const ME = app ? ME0 : PRO;
+for (const [app, ME] of [[false, PRO], [true, PRO], [true, ME0]]) {
   const ctx = await b.newContext({ viewport: { width: 320, height: 720 }, serviceWorkers: 'block' });
   await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); localStorage.setItem('edu.alur', '["hadir"]'); }, [`sb-${REF}-auth-token`, JSON.stringify(session)]);
   await ctx.route(EXT, r => r.fulfill({ body: '' }));
@@ -117,6 +116,12 @@ for (const app of [false, true]) {
   await page.goto(ORIGIN + '/akun/?app=' + (app ? 1 : 0) + '#ruang');
   const w = app ? 'app' : 'web';
   const sec = page.getByRole('region', { name: 'Jadwal hari ini, Jumat' });
+  if (ME === ME0) {
+    await page.waitForSelector('text=Hadir', { timeout: 15000 }); await page.waitForTimeout(1500);
+    ok(await sec.count() === 0, 'akun app tanpa Hadir: kartu jadwal tidak tampil (tanpa tombol ke modul terkunci)');
+    await ctx.close();
+    continue;
+  }
   const seen = await sec.waitFor({ timeout: 15000 }).then(() => true, () => false);
   ok(seen, `akun ${w}: kartu jadwal hari ini tampil di Beranda`);
   if (seen) {
@@ -124,8 +129,8 @@ for (const app of [false, true]) {
     ok(await sec.getByRole('button', { name: 'Mulai presensi' }).count() === 1 && await sec.getByText('Kelas belum ada di Hadir').isVisible(), `akun ${w}: tombol mulai hanya untuk kelas yang tersambung`);
     ok(await overflow(page) <= 0, `akun ${w} 320 px: tanpa geser samping`);
     await sec.getByRole('button', { name: 'Mulai presensi' }).click();
-    const dibuka = app ? await page.waitForURL(/\/tools\/hadir\//, { timeout: 10000 }).then(() => true, () => false) : await page.waitForSelector('iframe[src="/tools/hadir/"]', { state: 'attached', timeout: 10000 }).then(() => true, () => false);
-    ok(dibuka, `akun ${w}: mulai presensi membuka Hadir ${app ? 'langsung' : 'di ruang kerja'}`);
+    const dibuka = await page.waitForSelector('iframe[src="/tools/hadir/"]', { state: 'attached', timeout: 10000 }).then(() => true, () => false);
+    ok(dibuka, `akun ${w}: mulai presensi membuka Hadir di ruang kerja`);
   }
   await ctx.close();
   if (!app) {

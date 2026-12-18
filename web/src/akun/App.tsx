@@ -9,6 +9,7 @@ import { Footer } from './Footer';
 import { APP_NOTE, isApp } from '../lib/appMode';
 import { Kuota } from './Kuota';
 import { TabNav } from './TabNav';
+const PlayBilling = lazy(() => import('./PlayBilling').then(m => ({ default: m.PlayBilling })));
 
 const Paket = lazy(() => import('./Paket'));
 const Sekolah = lazy(() => import('./Sekolah'));
@@ -65,7 +66,7 @@ export default function App() {
   useEffect(() => {
     if (!configured) { setSession(null); return; }
     db().auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = db().auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true); if (ev === 'SIGNED_OUT') clearHint(); });
+    const { data } = db().auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true); if (ev === 'SIGNED_OUT') clearHint(); setTimeout(() => window.dispatchEvent(new Event('edu-ruang')), 0); });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => { document.documentElement.classList.toggle('edu-in', !!session); }, [session]);
@@ -145,13 +146,13 @@ export default function App() {
 
       <section className="rt-hero mt-4">
         <span className="rt-pill rt-pill-dark">{e ? (e.suspended ? 'Ditangguhkan' : e.trial && pro ? 'PRO Gratis' : pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : e.trial_pending ? 'Menunggu persetujuan' : 'Free') : 'Memuat'}</span>
-        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{pro || wait ? BRAND : e?.plan_name || 'Akun Free'}</h1>
+        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{pro || wait ? BRAND : e?.plan_name || (app ? BRAND : 'Akun Free')}</h1>
         {(pro || wait) && <p className="!text-sky-100 font-semibold">{TAGLINE}{e?.trial ? ' · PRO Gratis' : wait ? ' · menunggu PRO Gratis' : e?.plan_name ? ` · ${e.plan_name}` : ''}</p>}
         <p>{app ? appHero : heroTxt}</p>
       </section>
 
       {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">PRO Gratis tidak tersedia untuk akun ini. {app ? APP_NOTE : 'Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket & tagihan.'}</p>}
-      {me && <Kuota me={me} cloud={cloud} toPaket={app ? undefined : () => go('paket')} />}
+      {me && <Kuota me={me} cloud={cloud} toPaket={app ? undefined : () => go('paket')} ringkas={app} />}
 
       {back && !pro && !app && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di Hadir Guru setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
       {keep && e?.delete_at && left <= 30 && (
@@ -171,6 +172,7 @@ export default function App() {
       <main className="mt-4" role="tabpanel">
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
+            {tab === 'ruang' && app && <PlayBilling reload={() => reload(true)} paid={pro && !e?.trial && !e?.provisional} />}
             {tab === 'ruang' && <Ruang me={me} open={s => go('app/' + s)} toCart={() => go('keranjang')} toPengumpul={() => go('pengumpul')} />}
             {tab === 'paket' && !app && <Paket me={me} cloud={cloud} reload={reload} pick={pick} onPaid={() => { setPick(''); go('ruang'); }} />}
             {tab === 'keranjang' && !app && <CartView plans={me.plans} me={me} onDone={async () => { await reload(); go('paket'); setTimeout(() => document.getElementById('tagihan')?.scrollIntoView({ behavior: 'smooth' }), 200); }} />}

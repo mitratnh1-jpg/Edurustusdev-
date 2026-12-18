@@ -2,6 +2,21 @@
 
 ## Ringkasan
 
+- **Android: Google Play Billing (mati secara bawaan) dan tanpa versi Free mandiri.**
+  - App hanya mendukung PRO Gratis terbatas dan PRO berbayar lewat Google Play. Halaman studio `/tools/<modul>/` (juga `?mandiri`) di host app dialihkan ke `/akun/#app/<modul>`; versi Free hanya di web. Web tidak berubah.
+  - Migrasi `supabase/migrations/20270101000005_edu_play_billing.sql` (idempotent): `edu.play_products`, `edu.play_purchases` (kunci SHA-256 token pembelian, token asli tidak disimpan), kolom `edu.subscriptions.source` (`web`/`google_play`), saklar `edu.meta.play_billing_on = 0`, RPC `public.server_play` (hanya `service_role`). Hak akses tetap dari `edu.entitlement()`.
+  - Worker `worker/play.ts`: `GET /api/edu/play/config`, `POST /api/edu/play/verify` (verifikasi `purchases.subscriptionsv2.get`, acknowledge), `POST /api/edu/play/rtdn?token=` (Pub/Sub). Secret baru: `PLAY_SA_JSON`, `PLAY_RTDN_TOKEN` (pakai `wrangler secret put`, jangan ke repo); variabel opsional `PLAY_PACKAGE`.
+  - UI `web/src/akun/PlayBilling.tsx` (hanya `isApp()`): harga/periode/uji coba dari Play, teks perpanjangan otomatis, tombol beli, Pulihkan pembelian, Kelola atau batalkan di Google Play, status tidak tersedia tanpa jalur web. Dibungkus penangkap galat agar Beranda tidak kosong bila kartu gagal.
+  - Privasi dan `docs/data-safety.md` menambah data langganan Google Play. Langkah menyalakan ada di `docs/play-store.md` bagian Google Play Billing.
+  - Uji: `supabase/tests/edu_play_billing.sql`, `npm run test:play` (24 uji), `tests/e2e-play-billing.mjs` (ikut `test:app:e2e`).
+  - **Langkah manual:** terapkan migrasi `20270101000005` di SQL Editor. Saklar tetap 0 sampai produk Play, secret, RTDN, dan uji license tester selesai.
+- **Android: UI/UX disederhanakan.**
+  - Navigasi bawah: **Beranda**, Perangkat, **Hadir** (tengah), Asesmen, **Lainnya** (Media, Kuis, LKPD). Tidak tampil di halaman masuk/daftar. Modul terkunci redup dengan gembok dan hanya memberi pesan.
+  - Beranda app: modul terkunci diringkas jadi satu kartu, kuota satu baris lipat, tanpa kotak "Satu alur", tanpa pill PRO dan tombol kembali ganda di bingkai modul, jadwal hanya bila Hadir aktif. Tautan rutusdev.com di footer akun tidak dirender di app.
+  - Tutorial: centang "Jangan tampilkan tutorial ini lagi" langsung tersimpan, jadi tidak muncul lagi.
+  - Bilah bawah juga disembunyikan saat mengetik di kolom dalam iframe studio.
+  - Ikon sparkles dihapus (Gradebook, katalog ikon, glyph visual).
+  - Uji: `tests/e2e-app-nav.mjs` dan `tests/e2e-jadwal.mjs` diperbarui.
 - **Hadir: tautan publik wali murid dihapus total (web dan app).**
   - Bukan sekadar menyembunyikan tombol. Migrasi database cloud `supabase/migrations/20270101000004_hadir_tanpa_tautan_publik.sql` (idempotent) mencabut hak akses tabel, menandai semua tautan sebagai dicabut, menghapus seluruh baris, lalu menghapus fungsi `get_public_share` (akses `anon`), `hadir_share_create`, dan tabel `public_shares`. Data kelas, murid, presensi, nilai, dan kas tidak tersentuh.
   - Menu "Tautan wali murid", modal pembuat tautan, halaman portal, hook, dan layanan RPC dihapus. URL lama `/tools/hadir/?p=…` hanya menampilkan pesan statis "Tautan wali murid sudah tidak tersedia" tanpa memanggil server, dengan `noindex`, dan token dihapus dari bilah alamat.

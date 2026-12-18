@@ -375,6 +375,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 - `isApp()` di `web/src/lib/appMode.ts` aktif di host `app.edu.rutusdev.com` (atau `?app=1` di localhost). Di mode ini `/akun/` membuka Beranda, tab Paket dan Keranjang tidak ada, harga dan tombol beli disembunyikan, SADIRA PRO tidak tampil, dan teks upsell diganti "Akses mengikuti paket akun Anda.". Hak akses tetap dari `edu.entitlement()`.
 - Detail host, blokir Worker, dan langkah manual di `docs/play-store.md`.
+- Google Play Billing (khusus app, mati secara bawaan): `edu.play_products`, `edu.play_purchases`, `edu.subscriptions.source = 'google_play'`, RPC `server_play`, rute `/api/edu/play/*`. Hak akses tetap dari `edu.entitlement()`. Detail dan langkah menyalakan di `docs/play-store.md`.
+- Di app tidak ada versi Free mandiri: hanya PRO Gratis terbatas dan PRO berbayar lewat Google Play.
 
 ## Hapus akun
 
