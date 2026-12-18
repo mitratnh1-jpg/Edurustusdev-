@@ -1,6 +1,8 @@
 (function () {
   var d = document, W = window, busy = false;
-  if (W.top !== W || d.querySelector('[data-bot]')) return;
+  var app = false;
+  try { var h = location.hostname, q = new URLSearchParams(location.search).get('app'); app = h === 'app.edu.rutusdev.com' || (/^(localhost|127\.0\.0\.1)$/.test(h) && q !== '0' && (q === '1' || sessionStorage.getItem('edu.app') === '1')); } catch (e) { app = false; }
+  if (app || W.top !== W || d.querySelector('[data-bot]')) return;
   var ICON = '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true" focusable="false"><path d="M18 10V5" stroke="#1D4ED8" stroke-width="3" stroke-linecap="round"/><circle cx="18" cy="4" r="3" fill="#FFC400"/><path d="M4 14a4 4 0 0 1 4-4h22a14 14 0 0 1 14 14v14a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z" fill="#1D4ED8"/><rect x="11" y="19" width="6" height="9" rx="3" fill="#fff"/><rect x="23" y="19" width="6" height="9" rx="3" fill="#fff"/><path d="M12 35h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="29" y="30" width="11" height="11" rx="2.5" fill="#FFC400"/></svg>';
   if (!d.querySelector('link[href^="/bot.css"]')) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = '/bot.css?v=2'; d.head.appendChild(l); }
   var b = d.createElement('button');

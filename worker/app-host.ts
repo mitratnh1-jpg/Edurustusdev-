@@ -27,7 +27,7 @@ const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="
 export async function akunPage(req: Request, env: Env, url: URL): Promise<Response> {
   const r = await env.ASSETS.fetch(req);
   if (!isAppHost(url) || r.status !== 200 || !/text\/html/i.test(r.headers.get('Content-Type') || '')) return r;
-  const t = new HTMLRewriter().on('head', { element(e) { e.append(HEAD_APP, { html: true }); } }).transform(r);
+  const t = new HTMLRewriter().on('head', { element(e) { e.append(HEAD_APP, { html: true }); } }).on('script[src^="/bot-fab.js"]', { element(e) { e.remove(); } }).transform(r);
   const o = new Response(t.body, t);
   o.headers.delete('Content-Length');
   o.headers.set('X-Robots-Tag', 'noindex, nofollow');

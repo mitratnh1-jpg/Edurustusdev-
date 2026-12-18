@@ -12,6 +12,8 @@ Host khusus aplikasi: `app.edu.rutusdev.com`. Situs web `edu.rutusdev.com` tidak
 - `/admin`, `/api/admin`, `/donasi`, dan daftar harga `/api/edu/plans` ditolak (403).
 - `robots.txt` menolak semua perayap kecuali `/.well-known/assetlinks.json` (`Allow` ditulis sebelum `Disallow: /`), karena Digital Asset Links tidak boleh diblokir robots.txt. `/.well-known/` tidak pernah dialihkan. Sitemap, feed, dan `ads.txt` 404.
 - `/api/*` dan `/media/*` tetap berjalan. `/s/*` (halaman murid berisi HTML buatan guru) dialihkan 301 ke `edu.rutusdev.com/s/*`, sehingga di TWA terbuka di Custom Tab, di luar konten aplikasi: HTML guru boleh memuat skrip `https:` apa pun, termasuk iklan atau analitik pihak ketiga, dan itu tidak boleh berjalan di dalam app. Tautan murid yang dibuat studio sudah memakai domain web, jadi alur murid tidak berubah. Halaman lain yang lewat Worker juga dialihkan 301 ke situs web.
+- Tanpa tautan ke `rutusdev.com` di mode app (situs itu memuat daftar harga jasa): disembunyikan lewat `.edu-app` di `edu-head.css`, dan `edu-app.js` untuk halaman yang tidak memuat `edu-ruang.js`. Diuji `tests/app-no-purchase.mjs` di `/akun/` dan semua alat.
+- `/akun/` di host app tanpa chatbot Asisten: Worker membuang `bot-fab.js` dari HTML, dan skripnya juga berhenti sendiri di host app.
 - Semua respons Worker di host app diberi `X-Robots-Tag: noindex, nofollow`.
 - Pemeriksaan Origin API Edu dan event menerima asal host app hanya bila permintaan memang datang ke host app.
 

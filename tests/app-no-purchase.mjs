@@ -83,12 +83,14 @@ const clean = (s, where) => {
   const { ctx, page } = await view(false);
   const s = await scan(page);
   ok(/Rp\s?\d/.test(s.text) || s.buttons.some(t => BUY.test(t)), 'kontrol web: tampilan web memang punya jalur beli (pemeriksaan bekerja)');
+  ok(await page.waitForSelector('.bot-fab', { state: 'attached', timeout: 3000 }).then(() => true, () => false), 'kontrol web: tombol chatbot tetap ada di web');
   await ctx.close();
 }
 {
   const { ctx, page } = await view(true);
   ok(await page.evaluate(() => document.documentElement.classList.contains('edu-app')), 'mode app aktif');
   clean(await scan(page), 'app beranda');
+  ok(!(await page.$('.bot-fab, [data-bot]')) && !(await page.evaluate(() => [...document.scripts].some(x => /\/bot\.js/.test(x.src)))), 'app: tanpa chatbot');
   for (const h of ['paket', 'keranjang', 'checkout']) {
     await page.evaluate(x => { location.hash = x; }, h);
     await page.waitForTimeout(300);
@@ -134,6 +136,26 @@ const clean = (s, where) => {
   await p3.addScriptTag({ content: code });
   ok((await p3.evaluate(() => window.__ai())) === true && !(await p3.$('[role=dialog]')), 'AI: mode web tidak menampilkan jendela');
   await c2.close();
+}
+{
+  const PAGES = ['/akun/', '/tools/hadir/', '/tools/lesson-planner/', '/tools/assessment-studio/', '/tools/learning-media-studio/', '/tools/quiz-studio/', '/tools/worksheet-studio/', '/tools/sadira/', '/tools/sadira/panduan/'];
+  const RUT = 'a[href^="https://rutusdev.com"],a[href^="http://rutusdev.com"],a[href^="https://www.rutusdev.com"]';
+  const visible = async (app) => {
+    const ctx = await b.newContext(), page = await ctx.newPage(), out = {};
+    await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    await page.goto(`http://localhost:${PORT}/tools/sadira/pro/config.js`);
+    await page.evaluate(a => { if (a) sessionStorage.setItem('edu.app', '1'); else sessionStorage.removeItem('edu.app'); }, app);
+    for (const p of PAGES) {
+      await page.goto(`http://localhost:${PORT}${p}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+      await page.waitForTimeout(900);
+      out[p] = await page.$$eval(RUT, els => els.filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').length).catch(() => -1);
+    }
+    await ctx.close();
+    return out;
+  };
+  const web = await visible(false), app = await visible(true);
+  ok(Object.values(web).reduce((a, n) => a + Math.max(n, 0), 0) > 0, 'kontrol web: tautan rutusdev.com memang tampil di web (pemeriksaan bekerja) ' + JSON.stringify(web));
+  for (const p of PAGES) ok(app[p] === 0, `app ${p}: tanpa tautan ke rutusdev.com (${app[p]})`);
 }
 await b.close(); srv.close();
 console.log(fail ? `\n${fail} GAGAL` : '\nAPP TANPA BELI: SEMUA LULUS'); process.exit(fail ? 1 : 0);
