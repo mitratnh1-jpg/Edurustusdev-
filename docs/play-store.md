@@ -46,7 +46,7 @@ Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog
 
 - Manifest statis untuk PWABuilder: `/akun`, `/akun/`, dan `/akun/index.html` masuk `run_worker_first`. `akunPage()` di `worker/app-host.ts` mengambil aset apa adanya (header `_headers`, termasuk CSP, tetap utuh). Hanya di host app, HTMLRewriter menyisipkan `<link rel="manifest">` dan `theme-color` ke `<head>`. Di `edu.rutusdev.com` aset diteruskan tanpa diubah dan tanpa `secure()`. Beban server: satu invokasi Worker per buka halaman `/akun/` (HTML saja, bukan JS/CSS/gambar), tanpa D1, KV, atau database cloud.
 - `installApp()` di `web/src/lib/appMode.ts` tetap menambahkan `<link rel="manifest">` dan `theme-color`, lalu mendaftarkan service worker `/akun/sw.js` (scope `/akun/`). Di `edu.rutusdev.com` tidak ada manifest dan tidak ada service worker.
-- `web/public/manifest.webmanifest`: "Rutusdev Edu: Hadir Guru", short name "Hadir Guru", `start_url` `/akun/`, standalone, tema `#17324D`, ikon 192/512 biasa dan maskable (`icon-maskable-*.png`).
+- `web/public/manifest.webmanifest`: "Rutusdev Edu: Hadir Guru", short name "Hadir Guru", `start_url` `/akun/`, standalone, tema `#0369A1` (biru utama versi web), ikon 192/512 biasa dan maskable (`icon-maskable-*.png`).
 - Service worker hanya menyimpan aset statis milik sendiri (`/assets/*` cache-first karena nama berkas ber-hash; CSS, JS, gambar lain stale-while-revalidate) dan halaman `/akun/` sebagai cadangan saat luring, maksimal 120 entri. Tidak pernah menyimpan `/api`, `/media`, `/s`, admin, donasi, permintaan selain GET, atau respons dari asal lain (database cloud). Presensi luring tidak dibuat (belum diputuskan); Hadir tetap butuh koneksi.
 - CSP `/akun*` di `web/public/_headers`: `worker-src 'self'; manifest-src 'self'` (sebelumnya `worker-src 'none'`). Halaman lain tidak berubah.
 - `web/public/.well-known/assetlinks.json`: paket `com.rutusdev.edu.hadir` dengan daftar fingerprint kosong, disajikan `application/json`. Isi fingerprint SHA-256 dari Play App Signing pada fase 4.
@@ -105,5 +105,7 @@ Halaman `/s/*`, kuis, dan lembar kerja dibuat guru di dalam app lalu dibuka muri
 ## Navigasi bawah di aplikasi
 
 Di host app, `web/public/edu-app.js` memasang bilah navigasi bawah berisi lima tombol: Perangkat, Media, Hadir, Asesmen, serta Kuis & LKPD. Hadir ada di tengah sebagai bulatan besar. Modul yang termasuk paket membuka ruang kerja `/akun/#app/<modul>` (daftarnya dibaca dari `edu.ruang` di `localStorage`; `saveHint` memancarkan event `edu-ruang` saat daftar berubah). Modul lain membuka versi Free.
+
+Warna mengikuti tema web: latar putih dan `#fcfbfa`, garis `#e5e0da`, teks `#0d0d0e`, biru utama `#0369A1` untuk tombol aktif dan bulatan Hadir.
 
 Bilah disembunyikan saat fokus ada di kolom isian dan saat mencetak. Bilah tidak dipasang di dalam iframe atau di halaman SADIRA. Elemen yang menempel di bawah layar diberi kelas `edu-sub-nav`, `edu-sticky-b`, atau `edu-sub-toast`, atau berupa `.qs-step`, agar digeser ke atas bilah. Elemen baru seperti itu juga perlu diberi salah satu kelas tersebut.

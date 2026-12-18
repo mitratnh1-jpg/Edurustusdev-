@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from './lib/supabase';
 import { sinkronOtomatis } from '../akun/nilaiHadir';
@@ -7,7 +7,6 @@ import { Drawer } from './components/Drawer';
 import { TabContent } from './components/TabContent';
 import { LoginView } from './components/LoginView';
 import { WhatsAppModal } from './components/WhatsAppModal';
-import { ParentPortalModal } from './components/ParentPortalModal';
 import { ClassManagementModal } from './components/ClassManagementModal';
 import { AuthLoadingScreen } from './components/AuthLoadingScreen';
 import { Footer } from './components/Footer';
@@ -22,31 +21,15 @@ import { ActiveTab, ClassRoom, Student } from './types';
 import { useAuth } from './contexts/AuthContext';
 import { useToast } from './contexts/ToastContext';
 import { useAuthFlow } from './hooks/useAuthFlow';
-import { usePublicToken } from './hooks/usePublicToken';
 import { usePrintSettings } from './hooks/usePrintSettings';
 import { useTeacherProfile } from './hooks/useTeacherProfile';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useWorkspaceActions } from './hooks/useWorkspaceActions';
 
-// Halaman publik (?p=token) dimuat terpisah agar tidak membebani bundle aplikasi guru.
-const PublicSharePage = lazy(() =>
-  import('./components/PublicSharePage').then((m) => ({ default: m.PublicSharePage }))
-);
-
 type TeacherProfileApi = ReturnType<typeof useTeacherProfile>;
 type PrintSettingsApi = ReturnType<typeof usePrintSettings>;
 
 export default function App() {
-  // SECURITY: hanya token-based public share (?p=64hex). Mode lama ?portal=... dinonaktifkan.
-  const publicToken = usePublicToken();
-
-  if (publicToken) {
-    return (
-      <Suspense fallback={<AuthLoadingScreen title="Memuat Tautan..." subtitle="Menyiapkan halaman wali murid" />}>
-        <PublicSharePage token={publicToken} />
-      </Suspense>
-    );
-  }
   return <TeacherApp />;
 }
 
@@ -106,11 +89,9 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [targetStudentWA, setTargetStudentWA] = useState<Student | undefined>(undefined);
-  const [isParentPortalOpen, setIsParentPortalOpen] = useState(false);
 
   const workspace = useWorkspace({
     activeTab,
-    parentPortalOpen: isParentPortalOpen,
     whatsAppOpen: isWhatsAppModalOpen,
   });
   const actions = useWorkspaceActions({
@@ -158,7 +139,6 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const needSetup = !workspace.isInitialLoading && (classes.length === 0 || (!!activeClass && !setupStudents.isLoading && setupStudents.students.length === 0));
   useEffect(() => { if (needSetup) setSetupOn(true); }, [needSetup]);
   const inSetup = needSetup || setupOn;
-  const openParentLink = useCallback(() => setIsParentPortalOpen(true), []);
   const openWhatsApp = useCallback((target?: Student) => {
     setTargetStudentWA(target);
     setIsWhatsAppModalOpen(true);
@@ -217,7 +197,6 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         activeClass={activeClass}
         onSwitchClass={switchToNextClass}
         onOpenClassManagement={openClassManagement}
-        onOpenParentLink={openParentLink}
         onRefreshData={actions.refreshData}
         onDownloadBackup={actions.downloadBackup}
         teacher={teacher}
@@ -250,8 +229,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
           onSaveToCloud={saveToCloudNotice}
           onShowToast={showToast}
           onOpenClassManagement={openClassManagement}
-          onOpenParentLink={openParentLink}
-          onOpenWhatsApp={openWhatsApp}
+            onOpenWhatsApp={openWhatsApp}
           jadwalApi={jadwalApi}
           onMulaiJadwal={mulaiJadwal}
           awalSesi={awalSesi}
@@ -273,28 +251,6 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         targetStudent={targetStudentWA}
         teacher={teacher}
         schoolName={schoolName}
-      />
-
-      <ParentPortalModal
-        isOpen={isParentPortalOpen}
-        onClose={() => setIsParentPortalOpen(false)}
-        activeClass={activeClass}
-        students={studentsApi.students}
-        attendanceRecords={recordsApi.classRecords}
-        grades={workspace.gradesApi.grades}
-        finances={workspace.financesApi.finances}
-        teacher={teacher}
-        schoolName={schoolName}
-        userId={userId}
-        isDemoMode={isDemoMode}
-        // Portal penuh lama dinonaktifkan — hanya tautan token (?p=) yang aman
-        onOpenFullPublicPortal={() => {
-          setIsParentPortalOpen(false);
-          showToast(
-            'Portal Publik Aman',
-            'Gunakan tautan token (?p=...) yang dibuat dari modal ini. Mode ?portal= sudah dinonaktifkan.'
-          );
-        }}
       />
 
       <ClassManagementModal

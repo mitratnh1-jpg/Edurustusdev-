@@ -36,7 +36,7 @@ export default function HapusAkun({ me, close, onDone }: { me: Me | null; close:
         <p className="mt-3 text-sm text-neutral-700">Akun <b className="break-all">{me?.email}</b> dihapus permanen dan tidak bisa dipulihkan. Yang ikut terhapus:</p>
         <ul className="mt-2 list-disc pl-5 text-sm text-neutral-700 space-y-1">
           <li>Kelas, murid, presensi, jurnal, nilai, dan kas di Hadir.</li>
-          <li>Cadangan cloud, berkas, tautan wali murid, ruang pengumpulan, dan jawaban murid.</li>
+          <li>Cadangan cloud, berkas, ruang pengumpulan, dan jawaban murid.</li>
           <li>Riwayat tagihan, hak akses, dan data SADIRA PRO milik akun ini.</li>
         </ul>
         {paid && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Hak akses berbayar yang masih aktif ikut berakhir tanpa pengembalian dana.</p>}

@@ -36,7 +36,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onDemoLogin }) => {
             </div>
           </div>
           <p className="text-sm text-neutral-700 leading-relaxed">
-            Presensi, nilai, jurnal mengajar, dan tautan pantau wali murid. PRO Gratis (setelah disetujui admin): 1 kelas dan kuota 30 murid sekali per akun, dengan batas bulanan presensi, jurnal, dan kas. Paket berbayar (Lisensi Hadir, PRO Guru sampai 200 murid, atau PRO Sekolah 20): kelas tanpa batas di ruang kerja akun.
+            Presensi, nilai, jurnal mengajar, dan jadwal mengajar. PRO Gratis (setelah disetujui admin): 1 kelas dan kuota 30 murid sekali per akun, dengan batas bulanan presensi, jurnal, dan kas. Paket berbayar (Lisensi Hadir, PRO Guru sampai 200 murid, atau PRO Sekolah 20): kelas tanpa batas di ruang kerja akun.
           </p>
           <p className="mt-2 text-sm text-neutral-700 leading-relaxed">
             Masuk cukup sekali di Akun Rutusdev Edu. Akun yang sama dipakai untuk paket PRO, cadangan cloud studio, dan SADIRA PRO.

@@ -23,7 +23,7 @@ export function appGuard(env: Env, url: URL): Response | null {
 }
 
 export const AKUN_HTML = /^\/akun(\/|\/index\.html)?$/;
-const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#17324D">';
+const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0369A1">';
 export async function akunPage(req: Request, env: Env, url: URL): Promise<Response> {
   const r = await env.ASSETS.fetch(req);
   if (!isAppHost(url) || r.status !== 200 || !/text\/html/i.test(r.headers.get('Content-Type') || '')) return r;

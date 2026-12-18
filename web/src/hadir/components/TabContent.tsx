@@ -35,7 +35,6 @@ interface TabContentProps {
   onSaveToCloud: () => void;
   onShowToast: (title: string, desc: string) => void;
   onOpenClassManagement: () => void;
-  onOpenParentLink: () => void;
   onOpenWhatsApp: (target?: Student) => void;
   jadwalApi: ReturnType<typeof useJadwal>;
   onMulaiJadwal: (j: Jadwal) => void;
@@ -71,7 +70,6 @@ export const TabContent: React.FC<TabContentProps> = ({
   onSaveToCloud,
   onShowToast,
   onOpenClassManagement,
-  onOpenParentLink,
   onOpenWhatsApp,
   jadwalApi,
   onMulaiJadwal,
@@ -135,7 +133,6 @@ export const TabContent: React.FC<TabContentProps> = ({
           onCreateNewSession={actions.createNewSession}
           onUpdateSession={actions.updateSession}
           onDeleteSession={actions.deleteSession}
-          onOpenParentLink={onOpenParentLink}
           onOpenWhatsAppModal={onOpenWhatsApp}
           schoolName={schoolName}
           teacher={teacher}
@@ -184,7 +181,6 @@ export const TabContent: React.FC<TabContentProps> = ({
           onUpdateGrade={gradesApi.updateGrade}
           onGenerateAllDescriptions={actions.generateAllDescriptions}
           onSaveToCloud={onSaveToCloud}
-          onOpenParentLink={onOpenParentLink}
           schoolName={schoolName}
           teacher={teacher}
           onUpdateClass={classesApi.editClass}
@@ -236,7 +232,6 @@ export const TabContent: React.FC<TabContentProps> = ({
           onAddTransaction={financesApi.addTransaction}
           onDeleteTransaction={financesApi.deleteTransaction}
           onSaveToCloud={onSaveToCloud}
-          onOpenParentLink={onOpenParentLink}
         />
       );
 

@@ -7,7 +7,6 @@ interface AttendanceHeaderCardProps {
   activeClass: ClassRoom;
   schoolName: string;
   onSaveToCloud?: () => void;
-  onOpenParentLink?: () => void;
   onCreateSession: () => void;
   onExportCsv: () => void;
   onPrint: () => void;

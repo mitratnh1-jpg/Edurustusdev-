@@ -35,7 +35,6 @@ interface AttendanceViewProps {
   onUpdateSession?: (session: AttendanceSession) => void;
   onDeleteSession?: (sessionId: string) => void;
   onDeleteStudent?: (studentId: string) => void;
-  onOpenParentLink: () => void;
   onOpenWhatsAppModal: (targetStudent?: Student) => void;
   onOpenClassManagement?: () => void;
   schoolName: string;
@@ -59,7 +58,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   onUpdateSession,
   onDeleteSession,
   onDeleteStudent,
-  onOpenParentLink,
   onOpenWhatsAppModal,
   onOpenClassManagement,
   schoolName,
@@ -232,7 +230,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         activeClass={activeClass}
         schoolName={schoolName}
         onSaveToCloud={onSaveToCloud}
-        onOpenParentLink={onOpenParentLink}
         onCreateSession={() => setIsCreateModalOpen(true)}
         onExportCsv={handleExportCSV}
         onPrint={() => setShowPrintModal(true)}

@@ -1,6 +1,6 @@
 # Hadir — catatan teknis
 
-Hadir adalah aplikasi presensi, nilai, jurnal mengajar, kas kelas, rekap bulanan, dan tautan pantau wali murid. Asalnya dari repo Absenhndx, yang kini dipindah ke `web/src/hadir/` dan memakai merek Rutusdev Edu.
+Hadir adalah aplikasi presensi, nilai, jurnal mengajar, kas kelas, rekap bulanan, dan jadwal mengajar. Hadir tidak menyediakan tautan publik untuk wali murid. Asalnya dari repo Absenhndx, yang kini dipindah ke `web/src/hadir/` dan memakai merek Rutusdev Edu.
 
 Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
 
@@ -24,7 +24,7 @@ Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
 | Kode | `web/src/hadir/**` (React 18, React Query, Tailwind v4), `tsconfig.json` sendiri dan masuk `npm run typecheck` |
 | Konfigurasi | Memakai `/tools/sadira/pro/config.js` (`apiUrl`, `publishableKey`, `turnstileSiteKey`). Tidak ada kunci di kode. |
 | Skema database | `supabase/migrations/20261218000000_hadir.sql` |
-| Uji database | `supabase/tests/hadir_smoke.sql` |
+| Uji database | `supabase/tests/hadir_smoke.sql`, `supabase/tests/hadir_tanpa_tautan_publik.sql` |
 | Katalog D1 | `migrations/0024_hadir.sql`, `docs/migrasi/0024_hadir.md` |
 | CSP | Blok `/tools/hadir*` di `web/public/_headers` |
 
@@ -43,15 +43,24 @@ Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
   - Logo memakai `/logo-mark.svg`.
   - Komponen cetak (kop surat, dokumen) tidak diubah agar hasil cetak tetap sama.
 - **Teks publik** tidak menyebut nama penyedia database. Istilah yang dipakai: "database cloud".
-- **Tautan wali murid:**
-  - Token tidak lagi disimpan mentah. `hadir_share_create` (security definer) membuat token acak dan menyimpan `token_hash` (sha256), lalu mengembalikan token satu kali saja.
-  - Tautan lama untuk murid yang sama dicabut otomatis.
-  - Batas pembuatan: 120 tautan per jam per guru. Masa aktif paling lama 365 hari.
-  - Guru hanya bisa membaca metadata tautan dan mencabutnya (`update(revoked_at)`). Salin ulang tidak bisa; buat tautan baru.
-  - `get_public_share(token)` membandingkan hash.
-  - `anon` tidak punya akses tabel apa pun.
-- **Bug yang diperbaiki:** versi asli memasukkan `public_shares` tanpa token padahal kolomnya `not null`, sehingga pembuatan tautan selalu gagal.
+- **Tautan wali murid (dihapus):** fitur tautan pantau wali murid sudah dihapus, termasuk mekanisme backend-nya. Lihat bagian *Penghapusan tautan wali murid*.
 - **Risk scoring** diberi label "indikator pendukung" dan tidak dipakai sebagai keputusan tentang murid.
+
+## Penghapusan tautan wali murid
+
+Menyembunyikan tombol saja tidak cukup, karena tautan lama tetap bisa dibuka selama fungsi publiknya masih ada. Penghapusan dilakukan di tiga lapis:
+
+1. **Database cloud** (`supabase/migrations/20270101000004_hadir_tanpa_tautan_publik.sql`, idempotent):
+   - Mencabut hak `anon` dan `authenticated` pada `public.public_shares`, menandai semua tautan aktif sebagai dicabut, lalu menghapus seluruh barisnya.
+   - Menghapus fungsi `get_public_share(text)`, satu-satunya pintu `anon` ke data murid, dan `hadir_share_create(...)`.
+   - Menghapus tabel `public.public_shares`.
+   - Data kelas, murid, presensi, nilai, dan kas tidak tersentuh.
+2. **Aplikasi:** menu "Tautan wali murid", modal pembuat tautan, halaman portal, dan layanan pemanggil RPC dihapus. URL lama `/tools/hadir/?p=<token>` hanya menampilkan pesan statis "Tautan wali murid sudah tidak tersedia". Halaman ini tidak memanggil server, memasang `noindex`, dan menghapus token dari bilah alamat.
+3. **Teks:** katalog (D1 `0032_hadir_tanpa_tautan_wali.sql`), meta halaman, panduan, halaman Privasi, halaman Hapus akun, dan `docs/data-safety.md` tidak lagi menyebut tautan wali murid.
+
+Uji `supabase/tests/hadir_tanpa_tautan_publik.sql` membuat tautan dengan skema lama, memastikan tautan itu terbuka, menjalankan migrasi dua kali, lalu memastikan tabel dan kedua fungsi hilang, tautan lama gagal dibuka (`undefined_function`), tautan baru tidak bisa dibuat, dan data murid tetap ada.
+
+Rollback: tidak disediakan. Token lama hanya tersimpan sebagai hash dan sudah dihapus, sehingga tautan lama tidak bisa dipulihkan. Bila fitur ini diperlukan lagi, buat migrasi baru dengan rancangan baru.
 
 ## CSP
 

@@ -36,12 +36,10 @@ export const TAB_DATA_NEEDS: Record<ActiveTab, readonly DataNeed[]> = {
   supabase: [],
 };
 
-const PARENT_PORTAL_NEEDS: readonly DataNeed[] = ['students', 'classRecords', 'grades', 'finances'];
 const WHATSAPP_NEEDS: readonly DataNeed[] = ['students', 'sessions', 'sessionRecords'];
 
 interface WorkspaceOptions {
   activeTab: ActiveTab;
-  parentPortalOpen: boolean;
   whatsAppOpen: boolean;
 }
 
@@ -50,7 +48,7 @@ interface WorkspaceOptions {
  * Pemilihan disimpan sebagai ID; objek kelas/sesi aktif diturunkan dari data
  * terbaru sehingga tidak pernah basi setelah edit/hapus.
  */
-export function useWorkspace({ activeTab, parentPortalOpen, whatsAppOpen }: WorkspaceOptions) {
+export function useWorkspace({ activeTab, whatsAppOpen }: WorkspaceOptions) {
   const classesApi = useClasses();
   const { classes } = classesApi;
 
@@ -64,10 +62,9 @@ export function useWorkspace({ activeTab, parentPortalOpen, whatsAppOpen }: Work
 
   const needs = useMemo(() => {
     const set = new Set<DataNeed>(TAB_DATA_NEEDS[activeTab]);
-    if (parentPortalOpen) PARENT_PORTAL_NEEDS.forEach((n) => set.add(n));
     if (whatsAppOpen) WHATSAPP_NEEDS.forEach((n) => set.add(n));
     return set;
-  }, [activeTab, parentPortalOpen, whatsAppOpen]);
+  }, [activeTab, whatsAppOpen]);
 
   const studentsApi = useStudents(activeClass, needs.has('students'));
   const sessionsApi = useAttendanceSessions(activeClass, needs.has('sessions'));

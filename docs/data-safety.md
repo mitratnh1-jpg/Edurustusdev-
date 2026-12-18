@@ -48,3 +48,4 @@ Jawaban umum untuk formulir:
 - Data di localStorage peramban tidak dikirim ke server dan tidak termasuk "dikumpulkan" menurut Play, tetapi disebutkan di kebijakan privasi.
 - Google Apps Script jalur Connected dipasang dan dimiliki guru; data tidak melewati server Rutusdev Edu.
 - Web Analytics Cloudflare dan AdSense hanya di situs web publik, tidak di host app.
+- Tautan publik wali murid sudah dihapus (migrasi `20270101000004_hadir_tanpa_tautan_publik.sql`). Tabel `public_shares` dan fungsi `get_public_share` tidak ada lagi, jadi tidak ada data murid yang bisa dibuka tanpa akun guru. Jangan menyebut berbagi data ke wali murid di formulir Data safety. Satu-satunya jalur ke wali murid adalah rekap WhatsApp yang dikirim guru sendiri dari ponselnya.
