@@ -35,6 +35,9 @@ ok(H.appGuard(env, new URL('https://app.edu.rutusdev.com/.well-known/assetlinks.
 for (const p of ['/sitemap.xml', '/ads.txt', '/feed.xml']) { r = await go(APP, p); ok(r.status === 404, `host app: ${p} 404`); }
 r = await go(APP, '/about/?x=1');
 ok(r.status === 301 && r.headers.get('Location') === 'https://edu.rutusdev.com/about/?x=1', 'host app: halaman publik diarahkan ke web');
+for (const p of ['/s/abcdef123456', '/s/abcdef123456/?x=1']) { r = await go(APP, p); ok(r.status === 301 && r.headers.get('Location') === 'https://edu.rutusdev.com' + p, `host app: ${p} dibuka di situs web, bukan di dalam app`); }
+r = await go(WEB, '/s/abcdef123456');
+ok(r.status !== 301, 'host web: /s/ tetap disajikan langsung');
 r = await go(APP, '/api/health');
 ok(r.status === 200, 'host app: API tetap jalan');
 r = await go(APP, '/favicon.ico');

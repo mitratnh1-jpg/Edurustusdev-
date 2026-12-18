@@ -11,7 +11,7 @@ Host khusus aplikasi: `app.edu.rutusdev.com`. Situs web `edu.rutusdev.com` tidak
 - `/` dialihkan ke `/akun/`.
 - `/admin`, `/api/admin`, `/donasi`, dan daftar harga `/api/edu/plans` ditolak (403).
 - `robots.txt` menolak semua perayap kecuali `/.well-known/assetlinks.json` (`Allow` ditulis sebelum `Disallow: /`), karena Digital Asset Links tidak boleh diblokir robots.txt. `/.well-known/` tidak pernah dialihkan. Sitemap, feed, dan `ads.txt` 404.
-- `/api/*`, `/s/*`, `/media/*` tetap berjalan. Halaman lain yang lewat Worker dialihkan 301 ke situs web.
+- `/api/*` dan `/media/*` tetap berjalan. `/s/*` (halaman murid berisi HTML buatan guru) dialihkan 301 ke `edu.rutusdev.com/s/*`, sehingga di TWA terbuka di Custom Tab, di luar konten aplikasi: HTML guru boleh memuat skrip `https:` apa pun, termasuk iklan atau analitik pihak ketiga, dan itu tidak boleh berjalan di dalam app. Tautan murid yang dibuat studio sudah memakai domain web, jadi alur murid tidak berubah. Halaman lain yang lewat Worker juga dialihkan 301 ke situs web.
 - Semua respons Worker di host app diberi `X-Robots-Tag: noindex, nofollow`.
 - Pemeriksaan Origin API Edu dan event menerima asal host app hanya bila permintaan memang datang ke host app.
 
@@ -79,9 +79,8 @@ Model monetisasi rilis pertama: **konsumsi-saja**. Tidak ada pembelian, keranjan
 `scope` tetap `/`, tidak diubah ke `/akun/`:
 
 - Di ruang kerja, aplikasi dibuka dalam iframe `/tools/...`, tetapi Hadir dan SADIRA juga dibuka sebagai halaman penuh (`window.location.replace` setelah masuk dari tautan `/tools/hadir/`). Dengan `scope: /akun/`, PWA yang dipasang menampilkan bilah URL di halaman penuh itu, padahal Hadir modul utama aplikasi.
-- Di TWA, bilah Custom Tab muncul saat meninggalkan **origin** yang terverifikasi Digital Asset Links, bukan saat keluar dari `scope`. Jadi `/s/...` di origin yang sama tetap terbuka di dalam app walau `scope` dipersempit; mengubah `scope` tidak mencapai tujuan itu.
+- Di TWA, bilah Custom Tab muncul saat meninggalkan **origin** yang terverifikasi Digital Asset Links, bukan saat keluar dari `scope`. Mengubah `scope` tidak akan mengeluarkan `/s/...` dari app; karena itu `/s/*` dialihkan ke origin web oleh Worker (lihat di atas).
 - Login Google memakai Google Identity Services dengan `ux_mode: 'popup'` dan tetap di `/akun/`; tidak terpengaruh `scope`, tetapi tetap perlu diuji di perangkat setelah AAB jadi.
-- Bila nanti `/s/...` harus keluar dari app, caranya membuka tautan itu dengan `target="_blank"` di mode app, bukan lewat `scope`.
 
 ### Langkah manual (bukan kode)
 
