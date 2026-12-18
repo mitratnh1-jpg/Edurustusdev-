@@ -25,6 +25,7 @@ const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 
 const T1 = jwt(U1), T2 = jwt(U2);
 const sha = async (s) => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).toString('hex');
 const future = new Date(Date.now() + 30 * 864e5).toISOString();
+const INTENT = '33333333-3333-4333-8333-333333333333';
 const play = {}, owners = {}, applies = [], acks = [], rpcBodies = [];
 let googleDown = false, tokenCalls = 0, assertion = '';
 const subOf = (o) => ({ subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', startTime: new Date().toISOString(), acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING', latestOrderId: 'GPA.1234', lineItems: [{ productId: 'hadir_pro_guru', expiryTime: future, autoRenewingPlan: { autoRenewEnabled: true }, offerDetails: { basePlanId: 'bulanan' } }], ...o });
@@ -36,9 +37,11 @@ globalThis.fetch = async (u, init = {}) => {
     rpcBodies.push(init.body); const b = JSON.parse(init.body), a = b.p_args;
     if (b.p_action === 'config') return Response.json({ on: true, products: [{ id: 'hadir_pro_guru', plan: 'guru', name: 'PRO Guru', billing: 'auto' }], mine: [] });
     if (b.p_action === 'ack') return Response.json({ ok: true });
+    if (b.p_action === 'intent') return a.product_id === 'hadir_pro_guru' ? Response.json({ ok: true, intent: INTENT, expires_at: future }) : Response.json({ ok: false, error: 'product' });
     applies.push(a);
     if (owners[a.token_hash] && a.user_id && owners[a.token_hash] !== a.user_id) return Response.json({ ok: false, error: 'owner' });
     if (!owners[a.token_hash] && !a.user_id) return Response.json({ ok: false, error: 'unknown' });
+    if (!owners[a.token_hash] && a.intent !== INTENT) return Response.json({ ok: false, error: 'intent' });
     owners[a.token_hash] ||= a.user_id;
     const live = ['active', 'grace', 'canceled'].includes(a.state);
     return Response.json({ ok: true, access: live, state: a.state, ends_at: a.ends_at, user_id: owners[a.token_hash], acknowledged: a.acknowledged });
@@ -70,7 +73,7 @@ ok(!JSON.stringify(j).includes('price'), 'config tidak memuat harga web');
 
 r = await verify(T1, { token: 'pendek' }); ok(r.status === 400, 'token tidak valid ditolak');
 const TP = 'tokenpending' + 'x'.repeat(30); play[TP] = subOf({ subscriptionState: 'SUBSCRIPTION_STATE_PENDING' });
-r = await verify(T1, { token: TP, product: 'hadir_pro_guru' }); j = await r.json();
+r = await verify(T1, { token: TP, product: 'hadir_pro_guru', intent: INTENT }); j = await r.json();
 ok(r.status === 200 && j.access === false && acks.length === 0, 'pembayaran pending tidak membuka PRO dan tidak di-acknowledge');
 const [, sig] = [assertion.split('.')[0], assertion.split('.')[2]];
 const pub = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', kp.publicKey, Buffer.from(sig, 'base64url'), new TextEncoder().encode(assertion.split('.').slice(0, 2).join('.')));
@@ -78,6 +81,13 @@ ok(pub && JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url')).scope ==
 
 const TA = 'tokenaktif' + 'y'.repeat(30); play[TA] = subOf();
 r = await verify(T1, { token: TA, product: 'hadir_pro_guru' }); j = await r.json();
+ok(r.status === 409 && j.error === 'intent' && acks.length === 0, 'token tanpa niat beli tidak dihubungkan otomatis');
+r = await verify(T1, { token: TA, product: 'hadir_pro_guru', intent: 'bukan-uuid' }); ok(r.status === 400, 'niat beli tidak valid ditolak');
+r = await call('/api/edu/play/intent', { method: 'POST', headers: { Authorization: 'Bearer ' + T1, 'Content-Type': 'application/json' }, body: JSON.stringify({ product: 'hadir_pro_guru' }) }); j = await r.json();
+ok(r.status === 200 && j.intent === INTENT && JSON.parse(rpcBodies.at(-1)).p_args.user_id === U1, 'niat beli dibuat untuk akun yang masuk');
+r = await call('/api/edu/play/intent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: 'hadir_pro_guru' }) }); ok(r.status === 401, 'niat beli tanpa sesi ditolak');
+r = await call('/api/edu/play/intent', { method: 'POST', headers: { Authorization: 'Bearer ' + T1, 'Content-Type': 'application/json' }, body: JSON.stringify({ product: 'hadir_sekolah' }) }); ok(r.status === 400, 'niat beli produk yang tidak dijual ditolak');
+r = await verify(T1, { token: TA, product: 'hadir_pro_guru', intent: INTENT }); j = await r.json();
 ok(r.status === 200 && j.access === true && j.entitlement.plan === 'guru', 'pembelian aktif diverifikasi server lalu PRO terbuka');
 ok(acks.length === 1 && acks[0] === 'subscriptions/hadir_pro_guru/tokens/' + TA + ':acknowledge', 'pembelian di-acknowledge oleh server');
 const last = applies.at(-1);

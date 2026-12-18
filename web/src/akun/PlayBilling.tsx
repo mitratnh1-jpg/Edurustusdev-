@@ -1,10 +1,10 @@
-import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiJson, tgl } from './lib';
 
 export const PLAY = 'https://play.google.com/billing';
 
-type Product = { id: string; plan: string; name: string; billing: 'auto' | 'prepaid'; students_cap?: number | null; submissions_month?: number; storage_mb?: number };
-type Mine = { product: string; name: string; state: string; auto_renew: boolean; ends_at: string | null; test: boolean };
+type Product = { id: string; plan: string; name: string; billing: 'auto' | 'prepaid'; base_plan?: string | null; students_cap?: number | null; submissions_month?: number; storage_mb?: number };
+type Mine = { product: string; name: string; state: string; auto_renew: boolean; billing?: 'auto' | 'prepaid'; ends_at: string | null; test: boolean };
 type Config = { on: boolean; package?: string; products: Product[]; mine: Mine[] };
 type Detail = { itemId: string; title: string; description?: string; price: { currency: string; value: string }; subscriptionPeriod?: string; freeTrialPeriod?: string; introductoryPrice?: { currency: string; value: string }; introductoryPricePeriod?: string };
 type Goods = { getDetails(ids: string[]): Promise<Detail[]>; listPurchases(): Promise<{ itemId: string; purchaseToken: string }[]> };
@@ -36,15 +36,18 @@ function rapi(c: Partial<Config> | null): Config {
   return { ...(c || {}), on: !!c?.on, products: Array.isArray(c?.products) ? c.products : [], mine: Array.isArray(c?.mine) ? c.mine : [] } as Config;
 }
 
-async function verify(token: string, product?: string) {
-  return apiJson<{ ok: boolean; access: boolean; state: string }>('play/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, product }) });
+async function verify(token: string, product?: string, intent?: string) {
+  return apiJson<{ ok: boolean; access: boolean; state: string }>('play/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, product, intent }) });
 }
 
-function Inti({ reload, paid }: { reload: () => Promise<void> | void; paid: boolean }) {
+function Inti({ reload, paid, email }: { reload: () => Promise<void> | void; paid: boolean; email?: string }) {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [svc, setSvc] = useState<Goods | null | undefined>(undefined);
   const [items, setItems] = useState<Detail[]>([]);
   const [busy, setBusy] = useState('');
+  const [tanya, setTanya] = useState('');
+  const muat = useRef(reload);
+  muat.current = reload;
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -61,21 +64,22 @@ function Inti({ reload, paid }: { reload: () => Promise<void> | void; paid: bool
       const list = await s.listPurchases().catch(() => []);
       let got = false;
       for (const x of list.slice(0, 5)) { const r = await verify(x.purchaseToken, x.itemId).catch(() => null); if (r?.access) got = true; }
-      if (got) { await reload(); const c2 = await apiJson<Config>('play/config').catch(() => null); if (c2) setCfg(rapi(c2)); }
+      if (got) { await muat.current(); const c2 = await apiJson<Config>('play/config').catch(() => null); if (c2) setCfg(rapi(c2)); }
     }
-  }, [reload]);
+  }, []);
   useEffect(() => { load(); }, [load]);
 
   if (!cfg || (!cfg.on && !cfg.mine.length)) return null;
 
   const buy = async (p: Product) => {
-    setBusy(p.id); setMsg(null);
+    setTanya(''); setBusy(p.id); setMsg(null);
     try {
+      const niat = await apiJson<{ ok: boolean; intent: string }>('play/intent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: p.id }) });
       const req = new PaymentRequest([{ supportedMethods: PLAY, data: { sku: p.id } }], { total: { label: 'Total', amount: { currency: 'IDR', value: '0' } } });
       const res = await req.show();
       const token = String((res.details as { purchaseToken?: string })?.purchaseToken || '');
       let r: { access: boolean; state: string } | null = null;
-      try { r = token ? await verify(token, p.id) : null; } catch (x) { await res.complete('fail'); throw x; }
+      try { r = token ? await verify(token, p.id, niat.intent) : null; } catch (x) { await res.complete('fail'); throw x; }
       await res.complete(r ? 'success' : 'fail');
       if (r?.access) { setMsg({ ok: true, t: 'Pembayaran berhasil diverifikasi. Paket akun Anda sudah aktif.' }); await reload(); }
       else if (r?.state === 'pending') setMsg({ ok: true, t: 'Pembayaran sedang diproses Google Play. Paket aktif otomatis setelah pembayaran selesai.' });
@@ -100,6 +104,7 @@ function Inti({ reload, paid }: { reload: () => Promise<void> | void; paid: bool
     } catch { setMsg({ ok: false, t: 'Pemulihan pembelian sementara tidak tersedia. Coba lagi.' }); } finally { setBusy(''); }
   };
 
+  const prabayar = paid && cfg.mine.some(m => m.billing === 'prepaid' && (m.state === 'active' || m.state === 'canceled') && !!m.ends_at && Date.parse(m.ends_at) > Date.now());
   const manage = (sku: string) => `https://play.google.com/store/account/subscriptions?sku=${encodeURIComponent(sku)}&package=${encodeURIComponent(cfg.package || '')}`;
   const shown = cfg.products.map(p => ({ p, d: items.find(x => x.itemId === p.id) })).filter(x => !!x.d) as { p: Product; d: Detail }[];
 
@@ -112,12 +117,12 @@ function Inti({ reload, paid }: { reload: () => Promise<void> | void; paid: bool
             <li key={i} className="rt-card-sand p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2"><b>{m.name}</b><span className="text-xs border rounded px-2 py-0.5 border-[#e5e0da] bg-white">{STATE[m.state] || m.state}</span></div>
               {m.ends_at && <p className="mt-1 text-neutral-700">{m.auto_renew && (m.state === 'active' || m.state === 'grace') ? 'Diperpanjang otomatis pada' : 'Aktif sampai'} {tgl(m.ends_at)}{m.test ? ' (pembelian uji)' : ''}</p>}
-              <a className="rt-btn rt-btn-sm w-full mt-2" href={manage(m.product)} target="_blank" rel="noopener noreferrer">Kelola atau batalkan di Google Play</a>
+              <a className="rt-btn rt-btn-sm w-full mt-2" href={manage(m.product)} target="_blank" rel="noopener noreferrer">{m.billing === 'prepaid' ? 'Lihat di Google Play' : 'Kelola atau batalkan di Google Play'}</a>
             </li>
           ))}
         </ul>
       )}
-      {cfg.on && !paid && (svc === null ? (
+      {cfg.on && (!paid || prabayar) && (svc === null ? (
         <div className="mt-3 text-sm">
           <p className="text-neutral-700">Pembelian lewat Google Play sementara tidak tersedia di perangkat ini. Pastikan aplikasi dipasang dari Google Play.</p>
           <button type="button" className="rt-btn rt-btn-sm w-full mt-2" onClick={() => load()}>Coba lagi</button>
@@ -137,11 +142,21 @@ function Inti({ reload, paid }: { reload: () => Promise<void> | void; paid: bool
                 <p className="mt-2 text-neutral-700">
                   {p.billing === 'auto'
                     ? `Langganan diperpanjang otomatis${per ? ` setiap ${per}` : ''} sebesar ${harga(d.price)} sampai dibatalkan. Batalkan kapan saja di Google Play.`
-                    : `Dibayar sekali di muka${per ? ` untuk ${per}` : ''}. Tidak diperpanjang otomatis.`}
+                    : `Prabayar: dibayar sekali di muka${per ? ` untuk ${/^\d/.test(per) ? per : '1 ' + per}` : ''}. Tidak diperpanjang otomatis dan tidak ada tagihan berulang. Akses berakhir pada tanggal yang tertera; perpanjang sendiri bila masih dibutuhkan.`}
                   {trial ? ` Uji coba gratis ${trial}; tagihan pertama ${harga(d.price)} setelah uji coba berakhir kecuali dibatalkan sebelumnya.` : ''}
                   {intro && d.introductoryPricePeriod ? ` Harga awal ${intro} untuk ${periode(d.introductoryPricePeriod)} pertama, lalu ${harga(d.price)}.` : ''}
                 </p>
-                <button type="button" className="rt-btn rt-btn-primary w-full mt-3" disabled={!!busy} onClick={() => buy(p)}>{busy === p.id ? 'Memproses…' : p.billing === 'auto' ? 'Berlangganan lewat Google Play' : 'Beli lewat Google Play'}</button>
+                {tanya === p.id ? (
+                  <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50 p-3" data-konfirmasi>
+                    <p className="text-sky-950">Paket akan dihubungkan ke akun <b className="break-all">{email || 'yang sedang masuk'}</b>. Pembelian tidak dipindahkan otomatis ke akun lain. Pastikan ini akun Hadir Anda.</p>
+                    <div className="mt-2 grid gap-2">
+                      <button type="button" className="rt-btn rt-btn-primary w-full" disabled={!!busy} onClick={() => buy(p)}>Ya, lanjut ke Google Play</button>
+                      <button type="button" className="rt-btn w-full" onClick={() => setTanya('')}>Batal</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="rt-btn rt-btn-primary w-full mt-3" disabled={!!busy} onClick={() => { setMsg(null); setTanya(p.id); }}>{busy === p.id ? 'Memproses…' : prabayar ? 'Perpanjang lewat Google Play' : p.billing === 'auto' ? 'Berlangganan lewat Google Play' : 'Beli lewat Google Play'}</button>
+                )}
               </li>
             );
           })}
@@ -149,7 +164,7 @@ function Inti({ reload, paid }: { reload: () => Promise<void> | void; paid: bool
       ))}
       {cfg.on && svc && <button type="button" className="rt-btn rt-btn-sm w-full mt-3" disabled={!!busy} onClick={restore}>{busy === 'pulih' ? 'Memeriksa…' : 'Pulihkan pembelian'}</button>}
       {msg && <p role="status" className={`mt-3 rounded-lg border px-3 py-2 text-sm ${msg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>{msg.t}</p>}
-      <p className="mt-3 text-xs text-neutral-600">Pembayaran diproses Google Play. Rutusdev Edu tidak menerima data kartu atau rekening. Menghapus aplikasi atau akun tidak otomatis membatalkan langganan Google Play yang masih berjalan.</p>
+      <p className="mt-3 text-xs text-neutral-600">Pembayaran diproses Google Play. Rutusdev Edu tidak menerima data kartu atau rekening. Paket prabayar berakhir sendiri pada tanggalnya. Untuk langganan yang diperpanjang otomatis, menghapus aplikasi atau akun tidak membatalkan langganan; batalkan di Google Play.</p>
     </section>
   );
 }
@@ -160,6 +175,6 @@ class Aman extends Component<{ children: ReactNode }, { gagal: boolean }> {
   render() { return this.state.gagal ? null : this.props.children; }
 }
 
-export function PlayBilling(p: { reload: () => Promise<void> | void; paid: boolean }) {
+export function PlayBilling(p: { reload: () => Promise<void> | void; paid: boolean; email?: string }) {
   return <Aman><Inti {...p} /></Aman>;
 }

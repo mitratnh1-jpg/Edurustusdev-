@@ -172,7 +172,7 @@ export default function App() {
       <main className="mt-4" role="tabpanel">
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
-            {tab === 'ruang' && app && <PlayBilling reload={() => reload(true)} paid={pro && !e?.trial && !e?.provisional} />}
+            {tab === 'ruang' && app && <PlayBilling reload={() => reload(true)} paid={pro && !e?.trial && !e?.provisional} email={me?.email} />}
             {tab === 'ruang' && <Ruang me={me} open={s => go('app/' + s)} toCart={() => go('keranjang')} toPengumpul={() => go('pengumpul')} />}
             {tab === 'paket' && !app && <Paket me={me} cloud={cloud} reload={reload} pick={pick} onPaid={() => { setPick(''); go('ruang'); }} />}
             {tab === 'keranjang' && !app && <CartView plans={me.plans} me={me} onDone={async () => { await reload(); go('paket'); setTimeout(() => document.getElementById('tagihan')?.scrollIntoView({ behavior: 'smooth' }), 200); }} />}

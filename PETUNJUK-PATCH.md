@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Google Play Billing: prabayar dan purchase intent.**
+  - Rilis pertama prabayar (tanpa perpanjangan otomatis). Produk `hadir_pro_guru` (base plan `monthly-prepaid`), opsional `hadir_pro_guru_tahunan` (`annual-prepaid`). Dua produk karena dari TWA hanya satu base plan per produk yang bisa dibeli (Android Browser Helper Billing 1.2.0).
+  - Migrasi `supabase/migrations/20270101000006_edu_play_intent.sql` (idempotent): kolom `play_products.base_plan_id`, bawaan `billing = 'prepaid'`, tabel `edu.play_intents`, `server_play` baru (aksi `intent`, klaim token baru wajib niat beli, tanpa pengaitan ulang otomatis, perpanjangan hanya dari token milik akun yang sama).
+  - Worker: `POST /api/edu/play/intent`; `verify` menerima `intent` dan menjawab 409 `intent` untuk token yang tidak dimulai dari akun itu.
+  - UI: konfirmasi akun (email) sebelum Google Play dibuka, teks prabayar, "Aktif sampai …", tombol "Perpanjang lewat Google Play", "Lihat di Google Play". Perbaikan: pesan hasil pembelian tidak lagi hilang saat halaman dirender ulang.
+  - Uji: `supabase/tests/edu_play_intent.sql`, `edu_play_billing.sql` diperbarui, `test:play`, `tests/e2e-play-billing.mjs`.
+  - **Langkah manual:** terapkan migrasi `20270101000006` setelah `20270101000005`. Gerbang uji perangkat asli ada di `docs/play-store.md`.
 - **Android: bilah langkah studio pindah ke atas, tutorial tanpa centang, tombol Google rapi.**
   - Di app, bilah langkah Assessment, Worksheet, dan Quiz Studio, serta pill langkah Lesson Planner, dipindah ke ruang kosong header atas studio (`edu-app-top`, `web/public/edu-app.js`, `web/public/edu-head.css`). Tidak lagi bertumpuk dengan navigasi bawah app.
   - Lesson Planner di app: tombol Kembali dan Lanjut dihapus; Cetak dan "Lewati Materi" tetap sebagai tombol biasa di akhir halaman (`StepNav.tsx`).

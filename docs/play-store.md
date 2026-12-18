@@ -126,47 +126,67 @@ Beranda di app dipadatkan: tanpa kotak "Satu alur", tanpa pill PRO dan tombol ke
 
 ## Google Play Billing (khusus Android)
 
-Paket di app: **PRO Gratis terbatas** (persetujuan admin, seperti sebelumnya) dan **PRO berbayar lewat Google Play**. Versi Free mandiri hanya di web. Pembayaran web (transfer dan konfirmasi admin) tetap ada di web dan tetap ditolak dari app oleh `edu.assert_not_app_origin()`.
+Paket di app: **PRO Gratis terbatas** (persetujuan admin, seperti sebelumnya) dan **PRO Guru berbayar lewat Google Play**. Versi Free mandiri hanya di web. Pembayaran web (transfer dan konfirmasi admin) tetap ada di web dan tetap ditolak dari app oleh `edu.assert_not_app_origin()`.
 
-Alur:
+### Keputusan rilis pertama
+
+- **Prabayar, tanpa perpanjangan otomatis.** PRO Guru dijual sebagai langganan Play dengan base plan prabayar (bulanan dan tahunan). Tidak ada tagihan berulang; tanggal kedaluwarsa tampil jelas ("Aktif sampai …"), dan guru memperpanjang sendiri (tombol "Perpanjang lewat Google Play"). Auto-renew kelak adalah perubahan produk tersendiri: teks penagihan berulang dan cara membatalkan sudah ada di kode untuk `billing = 'auto'`, tetapi tidak dipakai di rilis ini.
+- **ID produk dan base plan.** Dari TWA hanya satu base plan per produk yang bisa dibeli. Android Browser Helper Billing 1.2.0 (Play Billing Library 8.3.0) menulis: "the library now returns the first eligible base plan or offer it finds" dan "ABH exposes only one of the eligible Play subscription plans/offers returned for that product". PaymentRequest hanya membawa `sku`. Karena itu bulanan dan tahunan dibuat sebagai **dua produk**, masing-masing satu base plan prabayar:
+  - `hadir_pro_guru` → base plan `monthly-prepaid` (ID stabil utama, rilis pertama);
+  - `hadir_pro_guru_tahunan` → base plan `annual-prepaid` (opsional, aktifkan bila harga tahunan sudah diputuskan).
+
+  Kolom `edu.play_products.base_plan_id` mengunci base plan yang diharapkan; pembelian baru dengan base plan lain ditolak. Harga tidak ditanam di kode: harga lokal diatur di Play Console dan dibaca dari Digital Goods API. Harga web saat ini hanya titik pembanding; nominal Play ditetapkan setelah menghitung biaya Google dan margin.
+- **Akses API dan Pub/Sub di bawah organisasi.** Owner/admin utama Play Console dan Google Cloud tetap akun Hendra atau organisasi Rutusdev, bukan akun pribadi developer sebagai satu-satunya pemilik. Service account khusus integrasi dibuat di project Google Cloud organisasi, dengan izin minimum di Play Console (lihat informasi aplikasi dan data keuangan, kelola pesanan dan langganan) yang dibatasi ke aplikasi ini. Topic dan push subscription Pub/Sub dibuat di project organisasi yang sama. Kredensial hanya di secret Worker, tidak di repo atau frontend.
+- **Pengaitan ke akun Hadir ditentukan backend.** Dokumentasi TWA hanya menunjukkan `sku` pada data PaymentRequest; `obfuscatedAccountId` ada di alur native Billing Library. Jadi pengikatan yang dikonfirmasi Play tidak diasumsikan. Pengaitan memakai **purchase intent**:
+  1. Guru harus masuk. Sebelum Google Play dibuka, kartu menampilkan konfirmasi "Paket akan dihubungkan ke akun <email> …" dengan tombol "Ya, lanjut ke Google Play" dan "Batal".
+  2. `POST /api/edu/play/intent` membuat niat beli (`edu.play_intents`) yang terikat ke akun dan produk, berlaku 3 hari (sama dengan batas acknowledge), maksimal 20 per akun per hari.
+  3. Token dari PaymentRequest diverifikasi ke Google, lalu `apply` hanya mengklaim token baru bila ada niat beli milik akun itu untuk produk itu, belum terpakai, belum kedaluwarsa, dan dibuat paling lambat 10 menit setelah waktu mulai pembelian menurut Google. Niat beli lalu ditandai terpakai bersama hash token.
+  4. Token yang sudah diklaim tidak bisa dikaitkan ulang ke akun lain (409 `owner`), dan token tanpa niat beli yang sah ditolak (409 `intent`). Tidak ada pengaitan ulang otomatis.
+  5. Perpanjangan prabayar atau ganti paket (`linkedPurchaseToken`) boleh diklaim tanpa niat beli baru hanya bila token lamanya milik akun yang sama.
+  6. "Pulihkan pembelian" hanya menyinkronkan token milik akun itu, atau mengklaim pembelian yang verifikasinya sempat gagal bila masih ada niat beli terbuka yang cocok.
+
+  Bila Google mengembalikan `obfuscatedExternalAccountId`, nilainya tetap wajib sama dengan `sha256('edu:'+uid)`.
+
+### Alur teknis
 
 1. `/akun/` di app memuat `GET /api/edu/play/config`. Bila saklar mati, kartu tidak tampil sama sekali.
-2. Bila hidup, peramban memanggil Digital Goods API (`getDigitalGoodsService('https://play.google.com/billing')`) untuk harga, periode, masa uji coba, dan harga perkenalan dari Play. Harga tidak pernah ditulis di kode.
-3. Tombol "Berlangganan lewat Google Play" membuka `PaymentRequest` metode `https://play.google.com/billing`. Token pembelian dikirim ke `POST /api/edu/play/verify`. Pembayaran hanya ditandai selesai setelah server memverifikasi.
-4. Worker memanggil `purchases.subscriptionsv2.get`, memetakan status, lalu RPC `server_play` (`apply`) menulis `edu.play_purchases` dan baris `edu.subscriptions` (`source = 'google_play'`). Hak akses tetap dihitung `edu.entitlement()`; tidak ada sistem hak akses kedua. Setelah akses aktif, Worker melakukan acknowledge (wajib dalam 3 hari) dan mencatatnya.
-5. Pemulihan: sekali per sesi, `listPurchases()` diverifikasi ulang; tombol "Pulihkan pembelian" melakukan hal yang sama.
-6. RTDN: Pub/Sub push ke `/api/edu/play/rtdn?token=<rahasia>`. Worker membaca ulang status dari Google (isi notifikasi tidak dipercaya), lalu `apply`. Pembelian yang di-void memaksa `revoked`. Gagal Google atau database menjawab 503 agar Pub/Sub mengulang.
+2. Bila hidup, peramban memanggil Digital Goods API (`getDigitalGoodsService('https://play.google.com/billing')`) untuk judul, harga, dan periode dari Play.
+3. Konfirmasi akun → `POST /api/edu/play/intent` → `PaymentRequest` metode `https://play.google.com/billing` dengan `data: { sku }` → `POST /api/edu/play/verify` (`token`, `product`, `intent`). Pembayaran hanya ditandai selesai setelah server memverifikasi.
+4. Worker memanggil `purchases.subscriptionsv2.get`, memetakan status, lalu RPC `server_play` (`apply`) menulis `edu.play_purchases` dan baris `edu.subscriptions` (`source = 'google_play'`). Hak akses tetap dihitung `edu.entitlement()`. Setelah akses aktif, Worker melakukan acknowledge (wajib dalam 3 hari).
+5. RTDN: Pub/Sub push ke `/api/edu/play/rtdn?token=<rahasia>`. Worker membaca ulang status dari Google (isi notifikasi tidak dipercaya), lalu `apply`; token yang belum diklaim diabaikan. Pembelian yang di-void memaksa `revoked`. Gagal Google atau database menjawab 503 agar Pub/Sub mengulang.
 
-Keamanan dan idempotensi:
+Keamanan: kunci idempotensi adalah SHA-256 token pembelian; token asli tidak disimpan di database. Token yang dikirim ulang tidak menambah masa aktif. Hanya paket satu kursi (`seats = 1`) yang bisa dijual. Batas laju per guru `RATE_LIMITER_ADMIN` (`play:<uid>`). Status yang membuka akses: `active`, `grace`, `canceled` (sampai masa berakhir).
 
-- Kunci idempotensi adalah SHA-256 token pembelian (`token_hash`); token asli tidak disimpan di database. Token yang dikirim ulang tidak menambah masa aktif.
-- Token milik akun lain ditolak (409). Bila Google mengembalikan `obfuscatedExternalAccountId`, nilainya harus sama dengan `sha256('edu:'+uid)` (field `account` di config).
-- Hanya paket satu kursi (`seats = 1`) yang bisa dijual; paket sekolah dan SADIRA tidak dijual lewat Play.
-- `linkedPurchaseToken` (upgrade/downgrade) mengakhiri langganan lama.
-- Batas laju per guru memakai `RATE_LIMITER_ADMIN` (`play:<uid>`).
-- Status yang membuka akses: `active`, `grace`, `canceled` (sampai masa berakhir). `pending`, `on_hold`, `paused`, `expired`, `revoked` menutup akses.
+Header `Permissions-Policy` `/akun/` di host app memakai `payment=(self)`; tanpa itu `PaymentRequest` diblokir.
 
-Teks wajib di kartu: harga dan periode dari Play, keterangan diperpanjang otomatis setiap periode sampai dibatalkan atau dibayar sekali di muka, masa uji coba, tautan "Kelola atau batalkan di Google Play" (`https://play.google.com/store/account/subscriptions?sku=..&package=..`), dan catatan bahwa menghapus aplikasi atau akun tidak membatalkan langganan. Bila Digital Goods tidak tersedia, tampil "Pembelian lewat Google Play sementara tidak tersedia" dan "Coba lagi", tanpa jalur web.
+Beban server: `config` satu RPC ringan saat Beranda app dibuka; `intent` satu RPC saat guru mengonfirmasi pembelian; `verify` dan RTDN masing-masing satu panggilan Google plus satu RPC. Token akses Google di-cache di memori Worker. Tidak ada polling.
 
-Beban server: `config` satu RPC ringan saat Beranda app dibuka; `verify` dan RTDN masing-masing satu panggilan Google plus satu RPC, hanya saat membeli, memulihkan, atau saat Google mengirim notifikasi (kira-kira sekali per perpanjangan per pelanggan). Token akses Google di-cache di memori Worker. Tidak ada polling.
+### Gerbang sebelum tombol beli dirilis
+
+Saklar `play_billing_on` tetap 0 sampai semua ini lulus di **perangkat asli, jalur internal**, dengan license tester:
+
+1. Produk `hadir_pro_guru` tampil dengan harga Play dan periode yang benar; base plan yang dibeli memang `monthly-prepaid` (cek `edu.play_purchases.base_plan_id`).
+2. Pembelian → niat beli terpakai → paket aktif di akun yang dikonfirmasi; tanggal kedaluwarsa benar.
+3. Token yang sama di akun Hadir lain ditolak; "Pulihkan pembelian" di akun lain tidak mengaitkan ulang.
+4. Perpanjangan prabayar menambah masa aktif dan menggantikan token lama.
+5. Pengembalian dana (void) mencabut akses lewat RTDN.
+6. Periksa apakah `obfuscatedExternalAccountId` terisi. Bila pengikatan kuat yang dikonfirmasi Play adalah syarat rilis dan nilainya kosong, tunda penjualan sampai wrapper memakai integrasi native yang mengirim ID itu.
 
 ### Langkah manual menyalakan Play Billing
 
-1. Terapkan migrasi `supabase/migrations/20270101000005_edu_play_billing.sql` di SQL Editor database cloud.
-2. Play Console: buat produk langganan (mis. `pro_guru_bulanan`) dengan base plan, harga, dan masa uji coba. ID produk harus cocok dengan regex di tabel.
+1. Terapkan migrasi `20270101000005_edu_play_billing.sql` lalu `20270101000006_edu_play_intent.sql` di SQL Editor database cloud.
+2. Play Console (akun organisasi): buat langganan `hadir_pro_guru` dengan satu base plan prabayar `monthly-prepaid`; opsional `hadir_pro_guru_tahunan` dengan `annual-prepaid`. Atur harga lokal di sana.
 3. Daftarkan produk ke paket:
    ```sql
-   insert into edu.play_products (product_id, plan_code, billing, active, sort)
-   values ('pro_guru_bulanan', 'guru', 'auto', true, 1)
-   on conflict (product_id) do update set plan_code = excluded.plan_code, billing = excluded.billing, active = excluded.active;
+   insert into edu.play_products (product_id, plan_code, billing, base_plan_id, active, sort)
+   values ('hadir_pro_guru', 'guru', 'prepaid', 'monthly-prepaid', true, 1)
+   on conflict (product_id) do update set plan_code = excluded.plan_code, billing = excluded.billing, base_plan_id = excluded.base_plan_id, active = excluded.active;
    ```
-4. Google Cloud: service account dengan akses Play Developer API (Play Console → Pengguna dan izin: lihat data keuangan, kelola pesanan dan langganan). Simpan JSON hanya sebagai secret: `wrangler secret put PLAY_SA_JSON`. Jangan pernah ke repo.
-5. Buat rahasia acak minimal 24 karakter: `wrangler secret put PLAY_RTDN_TOKEN`. Pub/Sub topic + push subscription ke `https://app.edu.rutusdev.com/api/edu/play/rtdn?token=<rahasia>`, lalu isi topic di Play Console → Monetisasi → RTDN.
+4. Google Cloud (project organisasi): service account khusus, undang ke Play Console dengan izin minimum untuk aplikasi ini saja. Simpan JSON hanya sebagai secret: `wrangler secret put PLAY_SA_JSON`.
+5. Rahasia acak minimal 24 karakter: `wrangler secret put PLAY_RTDN_TOKEN`. Pub/Sub topic + push subscription (project organisasi) ke `https://app.edu.rutusdev.com/api/edu/play/rtdn?token=<rahasia>`, lalu isi topic di Play Console → Monetisasi → RTDN.
 6. Opsional: variabel `PLAY_PACKAGE` bila nama paket bukan `com.rutusdev.edu.hadir`.
-7. Bubblewrap/PWABuilder: aktifkan fitur `playBilling` di TWA, isi fingerprint di `assetlinks.json`.
-8. Uji di jalur internal dengan license tester (pembelian uji ditandai "pembelian uji").
-9. Baru setelah semua lulus: `update edu.meta set v = 1 where k = 'play_billing_on';`. Mematikan: set `0`; langganan yang sudah aktif tetap berjalan sampai masa berakhir.
+7. Bubblewrap/PWABuilder: aktifkan fitur `playBilling` (Android Browser Helper Billing 1.2.0 atau lebih baru; Play mewajibkan Play Billing Library 8 untuk pembaruan aplikasi), isi fingerprint di `assetlinks.json`.
+8. Jalankan gerbang di atas.
+9. Baru setelah semua lulus: `update edu.meta set v = 1 where k = 'play_billing_on';`. Mematikan: set `0`; paket yang sudah aktif tetap berjalan sampai tanggal berakhirnya.
 
-Uji: `npm run test:play` (Worker, Google dan database ditiru), `tests/e2e-play-billing.mjs` (Chromium, Digital Goods dan PaymentRequest ditiru, bagian dari `test:app:e2e`), `supabase/tests/edu_play_billing.sql`.
-
-Keputusan terbuka: perpanjangan otomatis atau prabayar, ID produk dan harga di Play Console, siapa memegang akses Play Developer API dan Pub/Sub, dan apakah TWA mengisi `obfuscatedAccountId` (belum diverifikasi di perangkat; tanpa itu, pengikatan akun memakai pemilik token pertama).
+Uji: `npm run test:play` (Worker, Google dan database ditiru), `tests/e2e-play-billing.mjs` (Chromium, Digital Goods dan PaymentRequest ditiru, bagian dari `test:app:e2e`), `supabase/tests/edu_play_billing.sql`, `supabase/tests/edu_play_intent.sql`.

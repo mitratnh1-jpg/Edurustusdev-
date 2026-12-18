@@ -19,9 +19,12 @@ reset role;
 do $$ declare c jsonb := public.server_play('system@edu.rutusdev.com', 'config', '{"user_id":"00000000-0000-0000-0000-00000000000a"}'); begin
   if (c ->> 'on')::boolean then raise exception 'play billing harus mati secara bawaan'; end if;
   if jsonb_array_length(c -> 'products') <> 1 or c -> 'products' -> 0 ->> 'id' <> 'hadir_pro_guru' then raise exception 'produk sekolah atau nonaktif ikut tampil: %', c; end if;
+  if (public.server_play('system@edu.rutusdev.com', 'intent', '{"user_id":"00000000-0000-0000-0000-00000000000a","product_id":"hadir_pro_guru"}') ->> 'error') <> 'off' then raise exception 'niat beli dibuat saat saklar mati'; end if;
 end $$;
+update edu.meta set v = 1 where k = 'play_billing_on';
 
 do $$ declare r jsonb; h text := repeat('a', 64); begin
+  perform public.server_play('system@edu.rutusdev.com', 'intent', '{"user_id":"00000000-0000-0000-0000-00000000000a","product_id":"hadir_pro_guru"}');
   r := public.server_play('system@edu.rutusdev.com', 'apply', jsonb_build_object('user_id', '00000000-0000-0000-0000-00000000000a', 'token_hash', h, 'product_id', 'hadir_pro_guru', 'state', 'pending', 'ends_at', now() + interval '30 days'));
   if not (r ->> 'ok')::boolean or (r ->> 'access')::boolean then raise exception 'pending tidak boleh membuka akses: %', r; end if;
   if edu.entitlement('00000000-0000-0000-0000-00000000000a') ->> 'status' <> 'none' then raise exception 'pending membuka paket'; end if;
@@ -62,6 +65,7 @@ do $$ declare r jsonb; h text := repeat('a', 64); begin
   r := public.server_play('system@edu.rutusdev.com', 'apply', jsonb_build_object('user_id', '00000000-0000-0000-0000-00000000000b', 'token_hash', repeat('d', 64), 'product_id', 'lama', 'state', 'active', 'ends_at', now() + interval '30 days'));
   if r ->> 'error' <> 'product' then raise exception 'produk nonaktif diterima untuk pembelian baru: %', r; end if;
 
+  perform public.server_play('system@edu.rutusdev.com', 'intent', '{"user_id":"00000000-0000-0000-0000-00000000000b","product_id":"hadir_pro_guru"}');
   r := public.server_play('system@edu.rutusdev.com', 'apply', jsonb_build_object('user_id', '00000000-0000-0000-0000-00000000000b', 'token_hash', repeat('e', 64), 'product_id', 'hadir_pro_guru', 'state', 'active', 'ends_at', now() + interval '30 days'));
   r := public.server_play('system@edu.rutusdev.com', 'apply', jsonb_build_object('user_id', '00000000-0000-0000-0000-00000000000b', 'token_hash', repeat('f', 64), 'linked_hash', repeat('e', 64), 'product_id', 'hadir_pro_guru', 'state', 'active', 'ends_at', now() + interval '365 days'));
   if (select count(*) from edu.subscriptions where user_id = '00000000-0000-0000-0000-00000000000b' and ends_at > now()) <> 1 then raise exception 'token lama setelah ganti paket masih aktif'; end if;
