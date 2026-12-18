@@ -36,8 +36,14 @@ for (const p of ['/sitemap.xml', '/ads.txt', '/feed.xml']) { r = await go(APP, p
 r = await go(APP, '/about/?x=1');
 ok(r.status === 301 && r.headers.get('Location') === 'https://edu.rutusdev.com/about/?x=1', 'host app: halaman publik diarahkan ke web');
 for (const p of ['/s/abcdef123456', '/s/abcdef123456/?x=1']) { r = await go(APP, p); ok(r.status === 301 && r.headers.get('Location') === 'https://edu.rutusdev.com' + p, `host app: ${p} dibuka di situs web, bukan di dalam app`); }
-r = await go(WEB, '/s/abcdef123456');
-ok(r.status !== 301, 'host web: /s/ tetap disajikan langsung');
+{
+  const HTML = '<!doctype html><html><body><h1>LKPD Pecahan</h1></body></html>', asked = [];
+  const e3 = { ...env, MEDIA: { async get(k) { asked.push(k); return k === 'edu/pages/abcdef123456.html' ? { body: new TextEncoder().encode(HTML) } : null; } } };
+  r = await w.fetch(new Request(`https://${WEB}/s/abcdef123456`), e3, ctx); const t = await r.text();
+  ok(r.status === 200 && /text\/html/.test(r.headers.get('Content-Type') || '') && t.startsWith(HTML) && t.includes('href="https://edu.rutusdev.com/lapor/?h=abcdef123456"') && /sandbox allow-scripts/.test(r.headers.get('Content-Security-Policy') || '') && asked[0] === 'edu/pages/abcdef123456.html', 'host web: /s/ disajikan langsung (200, isi guru utuh, tautan lapor, CSP sandbox)');
+  r = await w.fetch(new Request(`https://${WEB}/s/zzzzzzzzzzzz`), e3, ctx);
+  ok(r.status === 404, 'host web: /s/ yang tidak ada → 404');
+}
 r = await go(APP, '/api/health');
 ok(r.status === 200, 'host app: API tetap jalan');
 r = await go(APP, '/favicon.ico');
