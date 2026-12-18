@@ -118,13 +118,25 @@ r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) 
   r = await call('/s/' + pj.id); let tx = await r.text(); const csp = r.headers.get('content-security-policy') || '';
   ok(r.status === 200 && tx.includes('LKPD') && /sandbox allow-scripts/.test(csp) && !/allow-same-origin/.test(csp) && /frame-ancestors 'none'/.test(csp) && /noindex/.test(r.headers.get('x-robots-tag') || ''), 'halaman murid tersaji dalam sandbox tanpa akses sesi situs');
   ok(!r.headers.get('x-rd-csp'), 'header internal CSP tidak bocor');
+  ok(tx.trimEnd().endsWith('</p>') && tx.includes(`href="http://localhost:8787/lapor/?h=${pj.id}"`) && /target="_blank" rel="noopener noreferrer"[^>]*>Laporkan halaman ini</.test(tx) && tx.startsWith('<!doctype html><html><body><h1>LKPD'), 'halaman murid: tautan Laporkan halaman ini ditambahkan di akhir, isi guru utuh');
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-Page': pj.id }), body: page.replace('LKPD', 'LKPD v2') }); let pj2 = await r.json();
   ok(pj2.id === pj.id && pj2.updated === true, 'perbarui tautan tetap memakai alamat sama');
   r = await call('/s/' + pj.id); ok((await r.text()).includes('LKPD v2'), 'isi tautan diperbarui');
   r = await call('/api/edu/pages', { headers: auth(T1) }); let pl = await r.json(); ok(pl.pages.length === 1 && pl.pages[0].title === 'LKPD Pecahan', 'daftar tautan murid');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'info', args: { page: 'http://localhost:8787/s/' + pj.id } }); j = await r.json();
+  ok(r.status === 200 && j.result.id === pj.id && j.result.uid === U1 && j.result.title === 'LKPD Pecahan', 'admin: periksa halaman dari alamat lengkap');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'info', args: { page: 'zzzzzzzzzzzz' } }); j = await r.json(); ok(r.status === 200 && j.result === null, 'admin: halaman tidak ada → null');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'info', args: { page: 'bukan alamat' } }); ok(r.status === 400, 'admin: alamat tidak valid ditolak');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'takedown', args: { page: pj.id, reason: '' } }); ok(r.status === 400 && R2.has('edu/pages/' + pj.id + '.html'), 'admin: turunkan halaman wajib alasan');
   r = await call('/api/edu/pages/' + pj.id, { method: 'DELETE', headers: auth(T2) }); ok(R2.has('edu/pages/' + pj.id + '.html'), 'guru lain tidak bisa menghapus tautan');
   r = await call('/api/edu/pages/' + pj.id, { method: 'DELETE', headers: auth(T1) }); ok(r.status === 200 && !R2.has('edu/pages/' + pj.id + '.html'), 'hapus tautan murid');
   r = await call('/s/' + pj.id); ok(r.status === 404, 'tautan terhapus menampilkan halaman tidak tersedia');
+  r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1), body: page }); const pk = (await r.json()).id;
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'takedown', args: { page: pk, reason: 'memuat data pribadi murid' } }); j = await r.json();
+  ok(r.status === 200 && j.result.id === pk && j.result.uid === U1 && !R2.has('edu/pages/' + pk + '.html'), 'admin: turunkan halaman yang dilaporkan');
+  r = await call('/s/' + pk); ok(r.status === 404, 'halaman yang diturunkan tidak bisa dibuka');
+  r = await call('/api/edu/pages', { headers: auth(T1) }); pl = await r.json(); ok(!pl.pages.some(x => x.id === pk), 'halaman yang diturunkan hilang dari daftar guru');
+  r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'takedown', args: { page: pk, reason: 'ulang' } }); ok(r.status === 404, 'admin: turunkan ulang → 404');
   r = await call('/s/abc'); ok(r.status === 404, 'id tautan tidak valid 404');
 }
 

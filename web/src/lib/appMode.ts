@@ -18,7 +18,7 @@ export function isApp(): boolean {
   return cached;
 }
 
-export const APP_NOTE = 'Kelola langganan di situs web.';
+export const APP_NOTE = 'Akses mengikuti paket akun Anda.';
 
 export function installApp(): void {
   if (!isApp()) return;

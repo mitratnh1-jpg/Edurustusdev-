@@ -4,6 +4,8 @@
   var d = document, f = d.getElementById('cf'); if (!f) return;
   var st = d.getElementById('c-status'), btn = f.querySelector('button[type=submit]'), hint = d.getElementById('c-hint'), ts = f.querySelector('.cf-turnstile'), busy = false, verified = !ts;
   var hintText = hint ? hint.textContent : '';
+  var pg = f.elements.namedItem('page'), q = /^[a-z0-9]{12}$/.exec(new URLSearchParams(location.search).get('h') || '');
+  if (pg && q && !pg.value) pg.value = location.origin + '/s/' + q[0];
   function say(msg, ok) { st.textContent = msg; st.className = 'c-status ' + (ok ? 'ok' : 'bad'); }
   function sync() { btn.disabled = busy || !verified; if (hint) hint.hidden = verified; }
   function waiting() { verified = false; if (hint) hint.textContent = hintText; sync(); }
@@ -20,7 +22,7 @@
   f.addEventListener('submit', function (e) {
     e.preventDefault(); if (busy || btn.disabled) return;
     if (!f.checkValidity()) { f.reportValidity(); return; }
-    var fd = new FormData(f), body = { name: fd.get('name'), whatsapp: fd.get('whatsapp'), email: fd.get('email'), service: fd.get('service'), message: fd.get('message'), website: fd.get('website'), token: fd.get('cf-turnstile-response') || '' };
+    var fd = new FormData(f), body = { name: fd.get('name'), whatsapp: fd.get('whatsapp'), email: fd.get('email'), service: fd.get('service'), message: fd.get('message'), page: fd.get('page'), website: fd.get('website'), token: fd.get('cf-turnstile-response') || '' };
     if (ts && !body.token) { say('Tunggu verifikasi keamanan selesai, lalu kirim lagi.', false); return; }
     busy = true; sync(); say('Mengirim…', true);
     fetch('/api/public/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })

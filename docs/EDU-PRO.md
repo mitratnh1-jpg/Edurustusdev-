@@ -373,7 +373,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 ## Mode app (Play Store)
 
-- `isApp()` di `web/src/lib/appMode.ts` aktif di host `app.edu.rutusdev.com` (atau `?app=1` di localhost). Di mode ini `/akun/` membuka Beranda, tab Paket dan Keranjang tidak ada, harga dan tombol beli disembunyikan, SADIRA PRO tidak tampil, dan teks upsell diganti "Kelola langganan di situs web.". Hak akses tetap dari `edu.entitlement()`.
+- `isApp()` di `web/src/lib/appMode.ts` aktif di host `app.edu.rutusdev.com` (atau `?app=1` di localhost). Di mode ini `/akun/` membuka Beranda, tab Paket dan Keranjang tidak ada, harga dan tombol beli disembunyikan, SADIRA PRO tidak tampil, dan teks upsell diganti "Akses mengikuti paket akun Anda.". Hak akses tetap dari `edu.entitlement()`.
 - Detail host, blokir Worker, dan langkah manual di `docs/play-store.md`.
 
 ## Hapus akun

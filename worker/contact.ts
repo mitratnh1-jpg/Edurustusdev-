@@ -7,6 +7,8 @@ export const SERVICES: Record<string, string> = {
   konsultasi: 'Belum tahu, ingin konsultasi', kemitraan: 'Kemitraan', pelatihan: 'Pelatihan untuk sekolah', masukan: 'Masukan produk atau aplikasi', lainnya: 'Lainnya',
 };
 export const DELETE_SERVICE = 'hapus-akun';
+export const REPORT_SERVICE = 'lapor-konten';
+export const reportPageId = (v: unknown) => /(?:^|\/s\/)([a-z0-9]{12})\/?(?:[?#].*)?$/.exec(String(v || '').trim())?.[1] || '';
 const EMAIL_RE = /^[^\s@<>"',;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const WA_RE = /^\+?[0-9][0-9 ()-]{6,22}[0-9]$/;
 // buang karakter kendali (kecuali \n pada pesan) dan penanda arah teks yang dapat dipakai menipu tampilan
@@ -40,14 +42,16 @@ export async function handleContact(req: Request, env: Env, ctx: ExecutionContex
   let d: Record<string, unknown>; try { const x = JSON.parse(t); if (!x || typeof x !== 'object' || Array.isArray(x)) throw 0; d = x; } catch { return err('json', 400); }
 
   if (typeof d.website === 'string' && d.website) return json({ ok: true }, 201); // honeypot terisi → pura-pura sukses, tidak disimpan
-  const service = String(d.service || 'konsultasi'), del = service === DELETE_SERVICE;
-  const name = clean(d.name, 80), email = clean(d.email, 120).toLowerCase(), wa = clean(d.whatsapp, 24), note = clean(d.message, 1900, true), message = del ? '[Hapus akun] ' + (note || 'Tanpa keterangan.') : clean(d.message, 2000, true);
+  const service = String(d.service || 'konsultasi'), del = service === DELETE_SERVICE, rep = service === REPORT_SERVICE, pid = rep ? reportPageId(d.page) : '';
+  const name = clean(d.name, 80), email = clean(d.email, 120).toLowerCase(), wa = clean(d.whatsapp, 24), note = clean(d.message, 1900, true), message = del ? '[Hapus akun] ' + (note || 'Tanpa keterangan.') : rep ? `[Laporan konten] /s/${pid} ` + note : clean(d.message, 2000, true);
   const fields: Record<string, string> = {};
+  if (rep && !pid) fields.page = 'Tempel alamat halaman yang dilaporkan (edu.rutusdev.com/s/...).';
+  if (rep && note.length < 10) fields.message = 'Jelaskan alasan laporan minimal 10 karakter.';
   if (name.length < 2) fields.name = 'Nama minimal 2 huruf.';
   if (!EMAIL_RE.test(email)) fields.email = 'Email tidak valid.';
   if (wa && !WA_RE.test(wa)) fields.whatsapp = 'Nomor WhatsApp tidak valid.';
-  if (!del && !Object.hasOwn(SERVICES, service)) fields.service = 'Pilih layanan dari daftar.';
-  if (message.length < 10) fields.message = 'Ringkasan minimal 10 karakter.';
+  if (!del && !rep && !Object.hasOwn(SERVICES, service)) fields.service = 'Pilih layanan dari daftar.';
+  if (!fields.message && message.length < 10) fields.message = 'Ringkasan minimal 10 karakter.';
   if (Object.keys(fields).length) return err('invalid', 400, { fields });
 
   if (!isLocal(env) || env.TURNSTILE_SECRET) {
@@ -57,6 +61,6 @@ export async function handleContact(req: Request, env: Env, ctx: ExecutionContex
   const day = await env.DB.prepare('SELECT COUNT(*) AS n FROM contact_messages WHERE created_at >= ?').bind(since).first<{ n: number }>();
   if ((day?.n ?? 0) >= 200) return json({ error: 'busy' }, 429, { 'Retry-After': '3600' }); // pelindung D1 dari banjir pesan
   const dup = await env.DB.prepare('SELECT 1 AS x FROM contact_messages WHERE email = ? AND message = ? AND created_at >= ?').bind(email, message, new Date(Date.now() - 6e5).toISOString()).first();
-  if (!dup) await env.DB.prepare('INSERT INTO contact_messages (id, name, email, whatsapp, service, message, created_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), name, email, wa || null, del ? 'lainnya' : service, message, nowIso()).run();
+  if (!dup) await env.DB.prepare('INSERT INTO contact_messages (id, name, email, whatsapp, service, message, created_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), name, email, wa || null, del || rep ? 'lainnya' : service, message, nowIso()).run();
   return json({ ok: true }, 201);
 }
