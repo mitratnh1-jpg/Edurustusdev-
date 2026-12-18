@@ -12,7 +12,7 @@
       "/ai-for-educators", "/ai-for-educators/*", "/development", "/development/*",
       "/learn", "/learn/*", "/guides", "/guides/*", "/articles", "/articles/*", "/category/*",
       "/about", "/about/*", "/contact", "/contact/*", "/search", "/search/*", "/privacy", "/privacy/*", "/donasi", "/donasi/*", "/terms", "/terms/*", "/editorial", "/editorial/*", "/ads.txt",
-      "/admin", "/admin/*"
+      "/admin", "/admin/*", "/akun", "/akun/", "/akun/index.html"
     ]
   },
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rutusdev-edu-media" }],

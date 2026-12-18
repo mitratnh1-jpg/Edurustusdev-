@@ -14,10 +14,22 @@ const PASS = [/^\/api\//, /^\/s\//, /^\/media\//, /^\/favicon\.ico$/, /^\/\.well
 export function appGuard(env: Env, url: URL): Response | null {
   const p = url.pathname;
   if (BLOCK.some(r => r.test(p))) return p.startsWith('/api/') ? json({ error: 'app', detail: 'Tidak tersedia di aplikasi.' }, 403, NOINDEX) : new Response('Tidak tersedia di aplikasi.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...NOINDEX } });
-  if (p === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+  if (p === '/robots.txt') return new Response('User-agent: *\nAllow: /.well-known/assetlinks.json\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
   if (p === '/sitemap.xml' || p === '/feed.xml' || p === '/ads.txt') return new Response('Not found', { status: 404, headers: NOINDEX });
   if (p === '/') return new Response(null, { status: 302, headers: { Location: '/akun/', ...NOINDEX } });
   if (PASS.some(r => r.test(p))) return null;
   const web = (env.ALLOWED_ORIGIN || 'https://edu.rutusdev.com').replace(/\/$/, '');
   return new Response(null, { status: 301, headers: { Location: web + p + url.search, 'Cache-Control': 'public, max-age=3600' } });
+}
+
+export const AKUN_HTML = /^\/akun(\/|\/index\.html)?$/;
+const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#17324D">';
+export async function akunPage(req: Request, env: Env, url: URL): Promise<Response> {
+  const r = await env.ASSETS.fetch(req);
+  if (!isAppHost(url) || r.status !== 200 || !/text\/html/i.test(r.headers.get('Content-Type') || '')) return r;
+  const t = new HTMLRewriter().on('head', { element(e) { e.append(HEAD_APP, { html: true }); } }).transform(r);
+  const o = new Response(t.body, t);
+  o.headers.delete('Content-Length');
+  o.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return o;
 }

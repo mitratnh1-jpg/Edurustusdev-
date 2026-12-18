@@ -11,7 +11,7 @@ import { handleBot } from './bot';
 import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
 import { handleEdu, serveEduFile, eduCleanup, servePage } from './edu';
-import { appGuard, isAppHost, okOrigin } from './app-host';
+import { AKUN_HTML, akunPage, appGuard, isAppHost, okOrigin } from './app-host';
 import { handlePulse } from './sadira-pulse';
 
 // Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
@@ -78,6 +78,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    if (AKUN_HTML.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return akunPage(req, env, url);
     try { const r = await secure(await route(req, env, ctx, url), env.CSP_REPORT_ONLY === '1', url.pathname); if (isAppHost(url) && !r.headers.has('X-Robots-Tag')) { const o = new Response(r.body, r); o.headers.set('X-Robots-Tag', 'noindex, nofollow'); return o; } return r; }
     catch (e) { console.error('fatal', e instanceof Error ? e.stack : e); return await secure(new Response('Terjadi kesalahan server.', { status: 500 }), false, url.pathname); }
   },

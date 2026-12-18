@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Host app siap PWABuilder.** `robots.txt` di `app.edu.rutusdev.com` kini mengizinkan `/.well-known/assetlinks.json` (tetap menolak yang lain), supaya verifikasi TWA tidak gagal dan aplikasi tidak tampil dengan address bar. Halaman `/akun/` di host app kini memuat `<link rel="manifest">` langsung di HTML (disisipkan Worker lewat HTMLRewriter), jadi PWABuilder bisa mendeteksinya tanpa menjalankan JavaScript. `edu.rutusdev.com/akun/` tetap tanpa manifest dan header-nya tidak berubah. Beban server: satu invokasi Worker per buka HTML `/akun/`, tanpa database.
 - **Lesson Planner: cetak F4 dan A4 rapi.**
   - Baris tabel yang panjang (mis. Kegiatan Inti, Lingkungan Belajar) kini mengalir ke halaman berikutnya, tidak lagi dipindah utuh sehingga sisa halaman kosong. Yang tetap utuh hanya subjudul, butir bernomor, dan baris kecil. Paragraf boleh terbelah dengan minimal 2 baris di tiap halaman.
   - Perbaikan bug: aturan ukuran kertas `@page` sebelumnya tidak sah (`size: 210mm 297mm portrait`), sehingga browser mengabaikan pilihan kertas dan margin. Kini ukuran F4/A4 dan marginnya benar-benar dipakai.

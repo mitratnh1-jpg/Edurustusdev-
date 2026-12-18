@@ -10,7 +10,7 @@ Host khusus aplikasi: `app.edu.rutusdev.com`. Situs web `edu.rutusdev.com` tidak
 
 - `/` dialihkan ke `/akun/`.
 - `/admin`, `/api/admin`, `/donasi`, dan daftar harga `/api/edu/plans` ditolak (403).
-- `robots.txt` menolak semua perayap; sitemap, feed, dan `ads.txt` 404.
+- `robots.txt` menolak semua perayap kecuali `/.well-known/assetlinks.json` (`Allow` ditulis sebelum `Disallow: /`), karena Digital Asset Links tidak boleh diblokir robots.txt. `/.well-known/` tidak pernah dialihkan. Sitemap, feed, dan `ads.txt` 404.
 - `/api/*`, `/s/*`, `/media/*` tetap berjalan. Halaman lain yang lewat Worker dialihkan 301 ke situs web.
 - Semua respons Worker di host app diberi `X-Robots-Tag: noindex, nofollow`.
 - Pemeriksaan Origin API Edu dan event menerima asal host app hanya bila permintaan memang datang ke host app.
@@ -42,7 +42,8 @@ Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog
 
 ### PWA (hanya mode app)
 
-- `installApp()` di `web/src/lib/appMode.ts` menambahkan `<link rel="manifest">` dan `theme-color`, lalu mendaftarkan service worker `/akun/sw.js` (scope `/akun/`). Di `edu.rutusdev.com` tidak ada manifest dan tidak ada service worker.
+- Manifest statis untuk PWABuilder: `/akun`, `/akun/`, dan `/akun/index.html` masuk `run_worker_first`. `akunPage()` di `worker/app-host.ts` mengambil aset apa adanya (header `_headers`, termasuk CSP, tetap utuh). Hanya di host app, HTMLRewriter menyisipkan `<link rel="manifest">` dan `theme-color` ke `<head>`. Di `edu.rutusdev.com` aset diteruskan tanpa diubah dan tanpa `secure()`. Beban server: satu invokasi Worker per buka halaman `/akun/` (HTML saja, bukan JS/CSS/gambar), tanpa D1, KV, atau database cloud.
+- `installApp()` di `web/src/lib/appMode.ts` tetap menambahkan `<link rel="manifest">` dan `theme-color`, lalu mendaftarkan service worker `/akun/sw.js` (scope `/akun/`). Di `edu.rutusdev.com` tidak ada manifest dan tidak ada service worker.
 - `web/public/manifest.webmanifest`: "Rutusdev Edu: Hadir Guru", short name "Hadir Guru", `start_url` `/akun/`, standalone, tema `#17324D`, ikon 192/512 biasa dan maskable (`icon-maskable-*.png`).
 - Service worker hanya menyimpan aset statis milik sendiri (`/assets/*` cache-first karena nama berkas ber-hash; CSS, JS, gambar lain stale-while-revalidate) dan halaman `/akun/` sebagai cadangan saat luring, maksimal 120 entri. Tidak pernah menyimpan `/api`, `/media`, `/s`, admin, donasi, permintaan selain GET, atau respons dari asal lain (database cloud). Presensi luring tidak dibuat (belum diputuskan); Hadir tetap butuh koneksi.
 - CSP `/akun*` di `web/public/_headers`: `worker-src 'self'; manifest-src 'self'` (sebelumnya `worker-src 'none'`). Halaman lain tidak berubah.

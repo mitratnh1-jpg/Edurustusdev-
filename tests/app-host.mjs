@@ -16,7 +16,22 @@ let r = await go(APP, '/');
 ok(r.status === 302 && r.headers.get('Location') === '/akun/', 'host app: / diarahkan ke /akun/');
 for (const p of ['/admin/', '/admin', '/api/admin/x', '/donasi/', '/donasi', '/api/edu/plans']) { r = await go(APP, p); ok(r.status === 403, `host app: ${p} ditolak 403`); }
 r = await go(APP, '/robots.txt');
-ok(r.status === 200 && (await r.text()).includes('Disallow: /'), 'host app: robots.txt melarang indeks');
+{ const t = await r.text(); ok(r.status === 200 && t.includes('Disallow: /') && t.indexOf('Allow: /.well-known/assetlinks.json') > -1 && t.indexOf('Allow: /.well-known/assetlinks.json') < t.indexOf('Disallow: /'), 'host app: robots.txt melarang indeks kecuali assetlinks.json'); }
+ok(H.appGuard(env, new URL('https://app.edu.rutusdev.com/.well-known/assetlinks.json')) === null, 'host app: assetlinks.json tidak diarahkan');
+{
+  globalThis.HTMLRewriter = class { constructor() { this.h = []; } on(s, h) { this.h.push(h); return this; } transform(res) { const self = this; return new Response(new ReadableStream({ async start(c) { let t = await res.text(), add = ''; for (const h of self.h) h.element({ append: (x) => { add += x; } }); c.enqueue(new TextEncoder().encode(t.replace('</head>', add + '</head>'))); c.close(); } }), res); } };
+  const HTML = '<!doctype html><html><head><title>x</title></head><body></body></html>';
+  const CSP = "default-src 'self'; manifest-src 'self'";
+  const e2 = { ...env, ASSETS: { fetch: async () => new Response(HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache' } }) } };
+  const g2 = (host, p) => w.fetch(new Request(`https://${host}${p}`), e2, ctx);
+  for (const p of ['/akun/', '/akun', '/akun/index.html']) {
+    r = await g2(APP, p); const t = await r.text();
+    ok(r.status === 200 && t.includes('<link rel="manifest" href="/manifest.webmanifest">') && t.includes('name="theme-color"') && r.headers.get('Content-Security-Policy') === CSP && r.headers.get('Cache-Control') === 'no-cache' && /noindex/.test(r.headers.get('X-Robots-Tag') || ''), `host app: ${p} memuat manifest statis, header aset utuh`);
+    r = await g2(WEB, p);
+    ok((await r.text()) === HTML && r.headers.get('Content-Security-Policy') === CSP && !r.headers.get('X-Robots-Tag'), `host web: ${p} tetap tanpa manifest, tidak berubah`);
+  }
+  delete globalThis.HTMLRewriter;
+}
 for (const p of ['/sitemap.xml', '/ads.txt', '/feed.xml']) { r = await go(APP, p); ok(r.status === 404, `host app: ${p} 404`); }
 r = await go(APP, '/about/?x=1');
 ok(r.status === 301 && r.headers.get('Location') === 'https://edu.rutusdev.com/about/?x=1', 'host app: halaman publik diarahkan ke web');
