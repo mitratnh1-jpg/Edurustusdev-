@@ -11,6 +11,7 @@ Acuan: *Spesifikasi Teknis SADIRA PRO dan MANDIRI* versi 1.0 (15 Desember 2026).
 | PRO frontend | `web/public/tools/sadira/pro/index.html`, `pro/app.js`, `pro/config.js` |
 | PRO admin di /admin | `worker/sadira-admin.ts`, rute `/api/admin/sadira*` di `worker/admin.ts`, `web/src/admin/SadiraPro.tsx`, migrasi `supabase/migrations/20261216000000_sadira_pro_admin_server.sql`, uji `supabase/tests/sadira_pro_server_admin.sql` |
 | PRO backend | `supabase/migrations/20261215000000_sadira_pro.sql` |
+| Denyut antrean | `worker/sadira-pulse.ts` (`GET /api/sadira/pulse`), migrasi `supabase/migrations/20270101000000_sadira_pulse.sql`, uji `tests/sadira-pulse.mjs`, `tests/e2e-sadira-pulse.mjs`, `supabase/tests/sadira_pulse.sql` |
 | Uji | `tests/sadira.mjs` (`npm run test:sadira`), `supabase/tests/stub_auth.sql`, `supabase/tests/sadira_pro_smoke.sql` |
 | Katalog D1 | `migrations/0020_sadira_pro_mandiri.sql`, `docs/migrasi/0020_sadira_pro_mandiri.md` |
 | Tutorial `/apps/sadira/` | `worker/app-tutorial.ts` |
@@ -51,6 +52,7 @@ Tabel mengikuti §3.4 spesifikasi: `schools`, `profiles`, `teacher_registrations
 | public-session-info | `public_session_info` | Publik dengan kode sesi |
 | public-ticket-create | `public_ticket_create` | Publik dengan kode sesi |
 | public-ticket-status | `public_ticket_status` | Pemegang token tiket |
+| (denyut) | `public_session_pulse` lewat Worker `/api/sadira/pulse` | Publik dengan id sesi; hanya nomor dan status |
 | teacher-call-next / update-ticket | `teacher_call_next`, `teacher_update_ticket` | Guru aktif pada kelas sesi |
 | close-session | `close_session` | Guru berwenang atau super admin + MFA |
 
@@ -63,8 +65,8 @@ Tambahan: `my_profile`, `teacher_dashboard`, `teacher_session_detail`, `teacher_
 - Super admin hanya dibuat melalui SQL (lihat langkah penerapan). Pendaftaran publik selalu `teacher` + `pending`.
 - Admin wajib MFA TOTP: `sadira.require_admin()` menolak JWT tanpa `aal = aal2`. Frontend memandu pendaftaran dan verifikasi faktor.
 - Token tiket 32 byte acak (`gen_random_bytes`), hanya hash SHA-256 yang disimpan. Kode sesi 12 karakter dari alfabet tanpa huruf/angka mirip.
-- Batas permintaan: percobaan kode sesi salah 20 per 10 menit per IP per sesi; token salah 30 per 10 menit per IP; pembuatan tiket 60/menit per IP; info sesi 300 per 10 menit per IP per sesi; cek status 120/menit per IP. Batas longgar karena banyak orang tua memakai Wi-Fi sekolah dengan IP yang sama; yang ketat hanya percobaan salah.
-- Realtime tidak dipakai. Tidak ada nama orang tua/murid yang dipublikasikan; nama orang tua / wali (≤ 40 karakter) hanya terlihat guru kelas untuk memanggil antrean dan rekap kehadiran.
+- Batas permintaan: percobaan kode sesi salah 20 per 10 menit per IP per sesi; token salah 30 per 10 menit per IP; pembuatan tiket 60/menit per IP; info sesi 300 per 10 menit per IP per sesi; cek status 30/menit **per tiket** (sejak migrasi denyut; sebelumnya 120/menit per IP sehingga satu Wi-Fi sekolah berbagi kuota); denyut 300/menit per IP di Worker. Ember batas database memang per IP lewat `sadira.client_fingerprint()`, bukan global. Batas longgar karena banyak orang tua memakai Wi-Fi sekolah dengan IP yang sama; yang ketat hanya percobaan salah.
+- Realtime database tidak dipakai; pembaruan otomatis memakai denyut (lihat bagian berikut). Tidak ada nama orang tua/murid yang dipublikasikan; nama orang tua / wali (≤ 40 karakter) hanya terlihat guru kelas untuk memanggil antrean dan rekap kehadiran.
 - Token login disimpan di `sessionStorage` (hilang saat tab ditutup). Parameter QR dan tiket memakai fragmen URL (`#s=…&k=…`, `#t=…`) sehingga tidak terkirim ke server atau log akses.
 
 ### Harga, kuota, dan pembayaran PRO
@@ -148,8 +150,9 @@ Rotasi: bila secret key terpapar, buat kunci baru di Supabase, perbarui `SADIRA_
    3. Redirect URLs cukup berisi `https://edu.rutusdev.com/akun/`.
    4. Alur: SADIRA PRO tanpa sesi mengalihkan ke `/akun/?next=/tools/sadira/pro/&pilih=sadira`. Setelah masuk, guru kembali ke SADIRA PRO. `pro/app.js` memakai sesi login bersama (`localStorage` kunci `sb-<ref>-auth-token`) dan menulis ulang token yang diperbarui ke kunci yang sama. Tautan orang tua (`#s=…&k=…`, `#t=…`) tetap publik tanpa login.
    5. Pembelian kuota dan riwayat tagihan SADIRA PRO ada di `/akun/` → Paket & tagihan → SADIRA PRO. Panel guru SADIRA hanya menampilkan sisa kuota dan tombol "Beli kuota di Akun".
-9. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
-10. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
+9. Terapkan `supabase/migrations/20270101000000_sadira_pulse.sql` (denyut dan batas cek status per tiket). Worker membaca `SADIRA_DB_URL` (secret yang sudah ada) dan var publik `SADIRA_PUBLIC_KEY` di `wrangler.jsonc`, serta binding `RATE_LIMITER_PULSE` (namespace 2009). Bila migrasi belum diterapkan, denyut gagal dan klien tetap bisa memakai tombol Perbarui status.
+10. Siapkan backup (Point-in-Time Recovery atau `pg_dump` terjadwal), pemantauan kuota, dan prosedur insiden. Rotasi kunci bila terpapar.
+11. Jalankan uji beban pendaftaran bersamaan pada staging sebelum hari pengambilan rapor.
 
 Rollback skema (hanya di proyek uji atau bila belum ada data nyata): `drop schema sadira cascade;` lalu hapus fungsi `public.public_*`, `public.teacher_*`, `public.admin_*`, `public.my_profile`, `public.register_teacher`, `public.close_session`, dan trigger `sadira_on_auth_user_created` pada `auth.users`.
 
@@ -224,11 +227,31 @@ Portal `/tools/sadira/` dan halaman PRO memakai tema Lesson Planner (Perangkat A
   ```
   Sebelum dua berkas uji terakhir, buat peran `service_role` dan beri `usage` pada skema `auth` dan `extensions`. `sadira_pro_billing.sql` memeriksa: sesi tanpa kuota ditolak, tagihan dengan kunci sama tidak berlipat, submit ulang idempoten, nominal salah ditolak, konfirmasi ulang tidak menambah kuota, kuota manual dengan kunci sama hanya sekali, sesi dengan kunci sama tidak memotong kuota lagi, dan batas 3 tagihan terbuka.
   Hasil yang diharapkan: admin tanpa MFA ditolak, kelas sekolah lain ditolak saat persetujuan, guru pending/lain ditolak, kode salah ditolak, tiket duplikat perangkat ditolak, kuota penuh ditolak, transisi status tidak sah ditolak, sesi dijeda/ditutup menolak tiket, dan pembatasan percobaan kode salah aktif.
+- Denyut: `npm run test:pulse` (Worker: cache, gabungan permintaan, kunci publik, 400/405/429/502/503) dan `supabase/tests/sadira_pulse.sql` setelah semua migrasi (tanpa nama, versi, kedaluwarsa, batas per tiket). E2E opsional dengan Playwright: `node tests/e2e-sadira-pulse.mjs` (jeda 15/5/3 detik, tab tersembunyi tanpa permintaan, getar saat dipanggil, berhenti di status akhir dan saat rute berganti, guru memuat detail hanya saat berubah, wake lock).
 - Uji konkurensi: buat sesi berkuota besar, jalankan 40 proses `psql` paralel yang memanggil `public_ticket_create`, lalu periksa `count(*) = count(distinct queue_number)`.
+
+## Antrean otomatis tanpa muat ulang (denyut)
+
+- **Denyut** `GET /api/sadira/pulse?s=<id sesi>` berisi `{ok, status, v, n, waiting[], called[], serving[]}`: status sesi (dihitung `expired` bila lewat waktu), versi `v` (waktu ubah tiket terakhir dalam milidetik), jumlah tiket, dan **hanya nomor antrean** per status. Tanpa nama, label, token, atau id tiket. Jangan menambahkan nama atau label ke denyut.
+- Worker (`worker/sadira-pulse.ts`) memakai **kunci publik** (`SADIRA_PUBLIC_KEY`, publishable key yang sama dengan `pro/config.js`), bukan `SADIRA_DB_SECRET`. Respons ke browser `Cache-Control: no-store` dan `noindex`. Di sisi Worker ada memo 3 detik per isolate, penggabungan permintaan yang sedang berjalan, dan cache edge (`caches.default`, 3 detik) per sesi, sehingga ratusan orang tua dalam satu sesi tetap menjadi paling banyak sekitar 20 panggilan database per menit per pusat data Cloudflare. Batas longgar `RATE_LIMITER_PULSE` 300/menit per IP. Melewati `appGuard` seperti API lain.
+- **Klien** (`pro/app.js`, helper `poller`): `setTimeout` berantai dengan jitter 0–20%, berhenti saat tab tersembunyi dan langsung menyegarkan saat tab terlihat lagi, kembali online, atau halaman dipulihkan dari bfcache. Saat gagal, jeda berlipat sampai 60 detik. Berhenti saat rute berganti, status akhir, atau setelah 6 jam.
+- **Orang tua** (`#t=…`): satu `public_ticket_status` saat dibuka, lalu denyut. Posisi = jumlah nomor menunggu yang lebih kecil + 1, nomor dipanggil = nomor terbesar di `called` + `serving`. Jeda 15 detik bila posisi > 10, 5 detik bila ≤ 10, 3 detik saat dipanggil/dilayani. Saat nomor keluar dari daftar atau sesi ditutup/kedaluwarsa, `public_ticket_status` dipanggil sekali untuk status akhir, lalu berhenti. Saat berubah menjadi **Dipanggil**: getar `[200,100,200]`, bunyi pendek WebAudio (dibuka oleh tombol Ambil nomor antrean atau sentuhan pertama di halaman tiket), dan judul tab berkedip sampai jendela difokus. Tombol **Perbarui status** tetap ada. Tiket yang dibuka di perangkat lain mendapat id sesi dari `public_ticket_status` (`session_id`).
+- **Guru** (Kelola sesi): denyut tiap 5 detik selama terlihat. `teacher_session_detail` hanya dipanggil bila `status`, `n`, atau `v` berubah, dengan jeda 1,5 detik, tanpa menggulir halaman. Setelah aksi guru, data dimuat seketika. Screen Wake Lock aktif selama halaman antrean terlihat, dilepas saat tersembunyi, diabaikan bila browser tidak mendukung.
+- Tab tersembunyi atau layar HP terkunci tidak mengirim permintaan, jadi getar/bunyi hanya terjadi saat halaman tiket terbuka. Halaman tiket memberi tahu bahwa status diperbarui otomatis.
 
 ## Dampak beban
 
-Halaman PRO dan MANDIRI adalah aset statis. Pembayaran tidak menambah endpoint publik, cron, atau polling: guru memanggil RPC database langsung, dan panel `/admin` hanya memanggil `/api/admin/sadira` saat admin membuka atau menekan tombol. Kedaluwarsa tagihan diperbarui saat data dibaca. Beban PRO berada di Supabase; beban MANDIRI di kuota Google pemilik deployment. Status diperbarui manual oleh pengguna.
+Halaman PRO dan MANDIRI adalah aset statis. Pembayaran tidak menambah endpoint publik atau cron: guru memanggil RPC database langsung, dan panel `/admin` hanya memanggil `/api/admin/sadira` saat admin membuka atau menekan tombol. Kedaluwarsa tagihan diperbarui saat data dibaca. Beban MANDIRI di kuota Google pemilik deployment.
+
+Denyut PRO (perkiraan satu sesi 300 orang tua, semua layar menyala, terburuk):
+
+| Bagian | Perkiraan |
+| --- | --- |
+| Database cloud | ≤ ~20 `public_session_pulse`/menit per sesi per pusat data (cache 3 detik), ditambah satu `public_ticket_status` per tiket di akhir dan `teacher_session_detail` hanya saat ada perubahan. Kueri denyut memakai indeks `queue_tickets(session_id, status)`. |
+| Permintaan Worker | ~290 × 4/menit + ~10 × 12/menit + ~2 × 20/menit + guru 12/menit ≈ 1.350/menit (~22/detik). Sesi 4 jam ≈ 320 ribu permintaan. Dalam praktik jauh lebih kecil karena tab tersembunyi dan layar terkunci berhenti. |
+| Biaya | Paket Workers berbayar: ±US$0,10 per sesi 4 jam seperti di atas. Paket gratis (100 ribu permintaan/hari) bisa habis bila beberapa sesi besar berjalan bersamaan; pantau grafik Workers saat hari rapor. |
+
+Sebelumnya orang tua menekan tombol berulang ke `public_ticket_status` langsung ke database, yang tidak di-cache.
 
 ## Rekap kehadiran dan poster alur (PRO)
 

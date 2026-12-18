@@ -12,6 +12,7 @@ import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
 import { handleEdu, serveEduFile, eduCleanup, servePage } from './edu';
 import { appGuard, isAppHost, okOrigin } from './app-host';
+import { handlePulse } from './sadira-pulse';
 
 // Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
 const EEA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
@@ -27,6 +28,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p.startsWith('/api/edu/')) {
     try { return await handleEdu(req, env, ctx, p); } catch (e) { console.error('edu error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
   }
+  if (p === '/api/sadira/pulse') return handlePulse(req, env, ctx, url);
   if (p === '/api/health') return json({ ok: true, time: nowIso() });
   if (p === '/api/public/event' && m === 'POST') { // analitik agregat tanpa PII; hanya nama peristiwa dari allowlist
     if (!okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
