@@ -431,16 +431,17 @@
   }
 
   /* Potongan kecil tetap utuh; hanya blok panjang yang boleh terbelah */
-  .rpp-table-wrap td > p,
-  .rpp-table-wrap td > div > div,
-  .rpp-table-wrap td li {
+  .rpp-table-wrap td p.font-bold,
+  .rpp-table-wrap td p.font-semibold,
+  .rpp-table-wrap td .flex.items-start {
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  .rpp-table-wrap td {
-    orphans: 3;
-    widows: 3;
+  .rpp-table-wrap td,
+  .rpp-table-wrap td p {
+    orphans: 2;
+    widows: 2;
   }
 
   .rpp-id-grid {

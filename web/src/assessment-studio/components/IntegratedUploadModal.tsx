@@ -22,6 +22,7 @@ import { parseTeksTerpadu, buatTeksTerpadu, buatTemplateTerpadu } from '../utils
 import { bacaTeksWord, unduhWordDariTeks } from '../utils/wordSoal';
 import { buatPromptSoalAI, FormatKeluaranAI, URL_CLAUDE_AI } from '../utils/promptSoalAI';
 import { tipeDiizinkan } from '../utils/bentukTes';
+import { aiNotice } from '../../lib/aiNotice';
 
 interface IntegratedUploadModalProps {
   isOpen: boolean;
@@ -585,7 +586,7 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      if (await salinTeks(promptAI)) {
+                      if ((await aiNotice()) && await salinTeks(promptAI)) {
                         setPromptDisalin(true);
                         window.setTimeout(() => setPromptDisalin(false), 2500);
                       }

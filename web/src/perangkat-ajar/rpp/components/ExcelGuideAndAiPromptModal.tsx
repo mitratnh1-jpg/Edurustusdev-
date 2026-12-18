@@ -34,6 +34,7 @@ import {
   type Opsi,
 } from '../../materi/utils/opsiPembelajaran';
 import { PilihBanyak, PilihTunggal } from './PilihanDropdown';
+import { aiNotice } from '../../../lib/aiNotice';
 
 const CP_OTOMATIS = 'Otomatis dicarikan AI';
 
@@ -89,7 +90,8 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   const lengkap = kurang.length === 0;
   const Wajib = () => <span className="text-red-600" aria-label="wajib diisi"> *</span>;
 
-  const handleCopy = (text: string, type: string) => {
+  const handleCopy = async (text: string, type: string) => {
+    if (type === 'prompt' && !(await aiNotice())) return;
     navigator.clipboard.writeText(text);
     setCopiedType(type);
     setTimeout(() => {

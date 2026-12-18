@@ -10,7 +10,7 @@ Host khusus aplikasi: `app.edu.rutusdev.com`. Situs web `edu.rutusdev.com` tidak
 
 - `/` dialihkan ke `/akun/`.
 - `/admin`, `/api/admin`, `/donasi`, dan daftar harga `/api/edu/plans` ditolak (403).
-- `robots.txt` menolak semua perayap; sitemap, feed, dan `ads.txt` 404.
+- `robots.txt` menolak semua perayap kecuali `/.well-known/assetlinks.json` (`Allow` ditulis sebelum `Disallow: /`), karena Digital Asset Links tidak boleh diblokir robots.txt. `/.well-known/` tidak pernah dialihkan. Sitemap, feed, dan `ads.txt` 404.
 - `/api/*`, `/s/*`, `/media/*` tetap berjalan. Halaman lain yang lewat Worker dialihkan 301 ke situs web.
 - Semua respons Worker di host app diberi `X-Robots-Tag: noindex, nofollow`.
 - Pemeriksaan Origin API Edu dan event menerima asal host app hanya bila permintaan memang datang ke host app.
@@ -42,7 +42,8 @@ Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog
 
 ### PWA (hanya mode app)
 
-- `installApp()` di `web/src/lib/appMode.ts` menambahkan `<link rel="manifest">` dan `theme-color`, lalu mendaftarkan service worker `/akun/sw.js` (scope `/akun/`). Di `edu.rutusdev.com` tidak ada manifest dan tidak ada service worker.
+- Manifest statis untuk PWABuilder: `/akun`, `/akun/`, dan `/akun/index.html` masuk `run_worker_first`. `akunPage()` di `worker/app-host.ts` mengambil aset apa adanya (header `_headers`, termasuk CSP, tetap utuh). Hanya di host app, HTMLRewriter menyisipkan `<link rel="manifest">` dan `theme-color` ke `<head>`. Di `edu.rutusdev.com` aset diteruskan tanpa diubah dan tanpa `secure()`. Beban server: satu invokasi Worker per buka halaman `/akun/` (HTML saja, bukan JS/CSS/gambar), tanpa D1, KV, atau database cloud.
+- `installApp()` di `web/src/lib/appMode.ts` tetap menambahkan `<link rel="manifest">` dan `theme-color`, lalu mendaftarkan service worker `/akun/sw.js` (scope `/akun/`). Di `edu.rutusdev.com` tidak ada manifest dan tidak ada service worker.
 - `web/public/manifest.webmanifest`: "Rutusdev Edu: Hadir Guru", short name "Hadir Guru", `start_url` `/akun/`, standalone, tema `#17324D`, ikon 192/512 biasa dan maskable (`icon-maskable-*.png`).
 - Service worker hanya menyimpan aset statis milik sendiri (`/assets/*` cache-first karena nama berkas ber-hash; CSS, JS, gambar lain stale-while-revalidate) dan halaman `/akun/` sebagai cadangan saat luring, maksimal 120 entri. Tidak pernah menyimpan `/api`, `/media`, `/s`, admin, donasi, permintaan selain GET, atau respons dari asal lain (database cloud). Presensi luring tidak dibuat (belum diputuskan); Hadir tetap butuh koneksi.
 - CSP `/akun*` di `web/public/_headers`: `worker-src 'self'; manifest-src 'self'` (sebelumnya `worker-src 'none'`). Halaman lain tidak berubah.
@@ -52,7 +53,39 @@ Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog
 
 - Tautan **Hapus akun** (merah) di footer `/akun/`, juga lewat `/akun/#hapus-akun`. Bila belum masuk, halaman meminta masuk dulu lalu jendela terbuka setelah masuk.
 - Jendela berisi daftar data yang terhapus, peringatan untuk paket berbayar aktif dan pemilik paket sekolah, tombol **Unduh ekspor data dulu**, kolom ketik `HAPUS`, dan tombol merah **Hapus akun permanen**.
-- `DELETE /api/edu/account` dengan `{"confirm":"HAPUS"}`: Worker memverifikasi token, menghapus pengguna lewat API admin layanan akun memakai kunci rahasia Worker (`SADIRA_DB_SECRET`, tidak pernah ke peramban), lalu menghapus data D1 dan R2 (`purgeUser`). Data database cloud ikut terhapus karena semua tabel memakai `on delete cascade`. Bila penghapusan D1/R2 gagal, cron harian membersihkannya (`purge_check` mengembalikan akun yang sudah tidak ada).
-- URL penghapusan untuk formulir Play Console: `https://edu.rutusdev.com/akun/#hapus-akun`. Kebijakan privasi menjelaskannya.
+- `DELETE /api/edu/account` dengan `{"confirm":"HAPUS"}`, urutan jujur:
+  1. `purgeUser()` menghapus berkas R2 dan baris D1 (berulang per 1000 sampai habis, lalu memastikan tidak ada sisa). Bila gagal: 502 "Penghapusan data belum tuntas. Coba lagi." dan akun **tidak** dihapus.
+  2. Pengguna dihapus lewat API admin layanan akun memakai kunci rahasia Worker (`SADIRA_DB_SECRET`, tidak pernah ke peramban). Bila gagal: 502, aman diulang (data D1/R2 sudah kosong, `purgeUser` idempoten).
+  3. `{ ok: true }` hanya setelah keduanya selesai. Data database cloud ikut terhapus karena semua tabel memakai `on delete cascade` ke `auth.users`.
+- `purgeUser` tidak bergantung pada keberadaan pengguna auth, jadi antrean penghapusan tidak dibutuhkan. Cron `purge_check` tetap ada sebagai jaring pengaman.
+- Halaman publik `https://edu.rutusdev.com/hapus-akun/` (boleh diindeks, ada di sitemap dan footer): langkah lewat aplikasi atau `/akun/#hapus-akun`, data yang terhapus dan yang tersisa, serta formulir permintaan untuk yang tidak bisa masuk. Formulir memakai handler kontak (`service: "hapus-akun"`, Origin, Turnstile, rate limit, honeypot, batas harian) dan masuk ke **Sistem → contact_messages** di panel admin sebagai layanan `lainnya` dengan pesan berawalan `[Hapus akun]` (kolom `service` dibatasi CHECK, jadi tidak perlu migrasi). Admin memproses manual: balas ke email itu, minta konfirmasi dari pemilik email, lalu hapus akun dari panel database cloud.
+- URL penghapusan untuk formulir Play Console: **`https://edu.rutusdev.com/hapus-akun/`**.
 
-Beban server: tidak ada beban rutin baru. Hapus akun memakai satu panggilan ke layanan akun dan beberapa penghapusan D1/R2 saat guru menekan tombol. Service worker mengurangi unduhan ulang aset di aplikasi.
+Beban server: tidak ada beban rutin baru. Hapus akun memakai beberapa penghapusan D1/R2 lalu satu panggilan ke layanan akun saat guru menekan tombol. Halaman `/hapus-akun/` di-cache edge seperti halaman publik lain. Service worker mengurangi unduhan ulang aset di aplikasi.
+
+## Kepatuhan Google Play (rilis pertama)
+
+Model monetisasi rilis pertama: **konsumsi-saja**. Tidak ada pembelian, keranjang, harga, upgrade, atau tautan checkout di host app; teks netral "Kelola langganan di situs web." tanpa tautan. Play Billing hanya dikerjakan bila nanti diputuskan menjual di dalam app.
+
+- Kebijakan privasi (`/privacy/`): target pengguna guru dewasa, data murid yang dimasukkan guru, pihak ketiga dan perannya, retensi per jenis data, dua jalur hapus akun, kontak, tanggal pembaruan.
+- Matriks Data safety: `docs/data-safety.md`.
+- Pemberitahuan AI (`web/src/lib/aiNotice.ts`, hanya `isApp()`): jendela satu kali (tanda `edu.ai-notice` di localStorage) sebelum prompt AI pertama disalin di Lesson Planner (Prompt Induk, impor slide AI, panduan Excel) dan Assessment Studio. Fitur AI di app hanya menyalin prompt untuk ditempel guru ke layanan AI pilihannya; Asisten (Workers AI) hanya ada di situs web. X membatalkan tanpa menandai.
+- Tes tanpa jalur beli: `tests/app-no-purchase.mjs`, dijalankan oleh `npm run test:app` (lihat `docs/audit-play.md`).
+- Tidak ada SDK iklan atau analitik di paket Android.
+
+### Evaluasi `scope` manifest
+
+`scope` tetap `/`, tidak diubah ke `/akun/`:
+
+- Di ruang kerja, aplikasi dibuka dalam iframe `/tools/...`, tetapi Hadir dan SADIRA juga dibuka sebagai halaman penuh (`window.location.replace` setelah masuk dari tautan `/tools/hadir/`). Dengan `scope: /akun/`, PWA yang dipasang menampilkan bilah URL di halaman penuh itu, padahal Hadir modul utama aplikasi.
+- Di TWA, bilah Custom Tab muncul saat meninggalkan **origin** yang terverifikasi Digital Asset Links, bukan saat keluar dari `scope`. Jadi `/s/...` di origin yang sama tetap terbuka di dalam app walau `scope` dipersempit; mengubah `scope` tidak mencapai tujuan itu.
+- Login Google memakai Google Identity Services dengan `ux_mode: 'popup'` dan tetap di `/akun/`; tidak terpengaruh `scope`, tetapi tetap perlu diuji di perangkat setelah AAB jadi.
+- Bila nanti `/s/...` harus keluar dari app, caranya membuka tautan itu dengan `target="_blank"` di mode app, bukan lewat `scope`.
+
+### Langkah manual (bukan kode)
+
+- PWABuilder: target API Android 16 (API 36) atau lebih tinggi.
+- Isi fingerprint SHA-256 di `web/public/.well-known/assetlinks.json` setelah Play App Signing aktif (kunci Play, dan kunci PWABuilder bila menguji APK).
+- Play Console: target audiens hanya dewasa (guru); listing tidak memasarkan untuk anak; screenshot dari aplikasi yang berjalan.
+- Uji hapus akun dari aplikasi, dari Chrome tanpa sesi lama, dan lewat formulir publik, pada akun yang punya data Hadir, berkas, cadangan, pengumpul, dan tagihan.
+- Isi Data safety (dari `docs/data-safety.md`), Ads (tidak ada iklan), content rating, dan app access setelah AAB final.
