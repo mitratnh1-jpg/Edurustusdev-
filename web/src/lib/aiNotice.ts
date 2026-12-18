@@ -25,11 +25,11 @@ export function aiNotice(): Promise<boolean> {
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'ai-notice-title');
     const x = el('button', { position: 'absolute', right: '12px', top: '12px', width: '36px', height: '36px', borderRadius: '9999px', border: '0', background: '#dc2626', color: '#fff', fontSize: '20px', lineHeight: '36px', cursor: 'pointer' }, '×');
     x.type = 'button'; x.setAttribute('aria-label', 'Tutup');
-    const h = el('h2', { margin: '0 44px 8px 0', fontSize: '18px', fontWeight: '600', color: '#17324D' }, 'Sebelum memakai fitur AI');
+    const h = el('h2', { margin: '0 44px 8px 0', fontSize: '18px', fontWeight: '600', color: '#0d0d0e' }, 'Sebelum memakai fitur AI');
     h.id = 'ai-notice-title';
     const ul = el('ul', { margin: '0', paddingLeft: '20px' });
     for (const t of AI_NOTICE_POINTS) ul.append(el('li', { margin: '6px 0', overflowWrap: 'anywhere' }, t));
-    const ok = el('button', { marginTop: '16px', width: '100%', padding: '10px 16px', borderRadius: '12px', border: '0', background: '#17324D', color: '#fff', fontWeight: '600', fontSize: '15px', cursor: 'pointer' }, 'Saya mengerti, lanjutkan');
+    const ok = el('button', { marginTop: '16px', width: '100%', padding: '10px 16px', borderRadius: '12px', border: '0', background: '#0369A1', color: '#fff', fontWeight: '600', fontSize: '15px', cursor: 'pointer' }, 'Saya mengerti, lanjutkan');
     ok.type = 'button';
     card.append(x, h, ul, ok); wrap.append(card); d.body.append(wrap);
     const done = (v: boolean) => {

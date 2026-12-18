@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from './lib/supabase';
 import { sinkronOtomatis } from '../akun/nilaiHadir';
@@ -7,42 +7,29 @@ import { Drawer } from './components/Drawer';
 import { TabContent } from './components/TabContent';
 import { LoginView } from './components/LoginView';
 import { WhatsAppModal } from './components/WhatsAppModal';
-import { ParentPortalModal } from './components/ParentPortalModal';
 import { ClassManagementModal } from './components/ClassManagementModal';
 import { AuthLoadingScreen } from './components/AuthLoadingScreen';
 import { Footer } from './components/Footer';
 import { SetupWizard } from './components/SetupWizard';
 import { useStudents } from './hooks/useStudents';
+import { useJadwal } from './hooks/useJadwal';
+import { JadwalHariIni } from './components/jadwal/JadwalHariIni';
+import { jamTeks, type Jadwal } from '../lib/jadwal';
+import { getJamPresets } from './utils/jamPresets';
 
 import { ActiveTab, ClassRoom, Student } from './types';
 import { useAuth } from './contexts/AuthContext';
 import { useToast } from './contexts/ToastContext';
 import { useAuthFlow } from './hooks/useAuthFlow';
-import { usePublicToken } from './hooks/usePublicToken';
 import { usePrintSettings } from './hooks/usePrintSettings';
 import { useTeacherProfile } from './hooks/useTeacherProfile';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useWorkspaceActions } from './hooks/useWorkspaceActions';
 
-// Halaman publik (?p=token) dimuat terpisah agar tidak membebani bundle aplikasi guru.
-const PublicSharePage = lazy(() =>
-  import('./components/PublicSharePage').then((m) => ({ default: m.PublicSharePage }))
-);
-
 type TeacherProfileApi = ReturnType<typeof useTeacherProfile>;
 type PrintSettingsApi = ReturnType<typeof usePrintSettings>;
 
 export default function App() {
-  // SECURITY: hanya token-based public share (?p=64hex). Mode lama ?portal=... dinonaktifkan.
-  const publicToken = usePublicToken();
-
-  if (publicToken) {
-    return (
-      <Suspense fallback={<AuthLoadingScreen title="Memuat Tautan..." subtitle="Menyiapkan halaman wali murid" />}>
-        <PublicSharePage token={publicToken} />
-      </Suspense>
-    );
-  }
   return <TeacherApp />;
 }
 
@@ -102,11 +89,9 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [targetStudentWA, setTargetStudentWA] = useState<Student | undefined>(undefined);
-  const [isParentPortalOpen, setIsParentPortalOpen] = useState(false);
 
   const workspace = useWorkspace({
     activeTab,
-    parentPortalOpen: isParentPortalOpen,
     whatsAppOpen: isWhatsAppModalOpen,
   });
   const actions = useWorkspaceActions({
@@ -120,13 +105,40 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
     workspace;
 
   const openClassManagement = useCallback(() => setIsClassModalOpen(true), []);
+  const jadwalApi = useJadwal(!workspace.isInitialLoading);
+  const [awalSesi, setAwalSesi] = useState<{ mapel: string; jam: string; n: number } | null>(null);
+  const awalDipakai = useCallback(() => setAwalSesi(null), []);
+  const mulaiJadwal = useCallback((j: Jadwal) => {
+    const cls = classes.find((c) => c.id === j.classId);
+    if (!cls) {
+      showToast('Kelas belum ada di Hadir', `Buat kelas ${j.kelas} atau sambungkan jadwal ke kelas yang ada.`);
+      setActiveTab('jadwal');
+      return;
+    }
+    if (activeClass?.id !== cls.id) selectClass(cls);
+    setActiveTab('presensi');
+    setAwalSesi((x) => ({ mapel: j.mapel || cls.mapel, jam: jamTeks(j, getJamPresets()), n: (x?.n || 0) + 1 }));
+  }, [classes, activeClass?.id, selectClass, showToast]);
+  const dariUrl = useRef(false);
+  useEffect(() => {
+    if (dariUrl.current || workspace.isInitialLoading || jadwalApi.isLoading) return;
+    const q = new URLSearchParams(location.search);
+    let simpan = '';
+    try { simpan = sessionStorage.getItem('edu.jadwal.mulai') || ''; sessionStorage.removeItem('edu.jadwal.mulai'); } catch { simpan = ''; }
+    const id = q.get('jadwal') || (simpan !== 'tab' ? simpan : ''), tab = q.get('tab') || (simpan === 'tab' ? 'jadwal' : '');
+    dariUrl.current = true;
+    if (!id && tab !== 'jadwal') return;
+    q.delete('jadwal'); q.delete('tab');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    const j = id ? jadwalApi.jadwal.find((x) => x.id === id) : undefined;
+    if (j) mulaiJadwal(j); else setActiveTab('jadwal');
+  }, [workspace.isInitialLoading, jadwalApi.isLoading, jadwalApi.jadwal, mulaiJadwal]);
   const setupStudents = useStudents(activeClass, !workspace.isInitialLoading && !!activeClass);
   const [setupOn, setSetupOn] = useState(false);
   const [setupAdd, setSetupAdd] = useState(false);
   const needSetup = !workspace.isInitialLoading && (classes.length === 0 || (!!activeClass && !setupStudents.isLoading && setupStudents.students.length === 0));
   useEffect(() => { if (needSetup) setSetupOn(true); }, [needSetup]);
   const inSetup = needSetup || setupOn;
-  const openParentLink = useCallback(() => setIsParentPortalOpen(true), []);
   const openWhatsApp = useCallback((target?: Student) => {
     setTargetStudentWA(target);
     setIsWhatsAppModalOpen(true);
@@ -185,7 +197,6 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         activeClass={activeClass}
         onSwitchClass={switchToNextClass}
         onOpenClassManagement={openClassManagement}
-        onOpenParentLink={openParentLink}
         onRefreshData={actions.refreshData}
         onDownloadBackup={actions.downloadBackup}
         teacher={teacher}
@@ -202,7 +213,9 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
             onImport={setupStudents.importStudents}
             onDone={() => setSetupOn(false)}
           />
-        ) : <TabContent
+        ) : <>
+        {activeTab === 'presensi' && <JadwalHariIni jadwal={jadwalApi.jadwal} classes={classes} onMulai={mulaiJadwal} onLihat={() => setActiveTab('jadwal')} />}
+        <TabContent
           activeTab={activeTab}
           onNavigateTab={setActiveTab}
           workspace={workspace}
@@ -216,9 +229,13 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
           onSaveToCloud={saveToCloudNotice}
           onShowToast={showToast}
           onOpenClassManagement={openClassManagement}
-          onOpenParentLink={openParentLink}
-          onOpenWhatsApp={openWhatsApp}
-        />}
+            onOpenWhatsApp={openWhatsApp}
+          jadwalApi={jadwalApi}
+          onMulaiJadwal={mulaiJadwal}
+          awalSesi={awalSesi}
+          onAwalDipakai={awalDipakai}
+        />
+        </>}
       </main>
 
       <WhatsAppModal
@@ -234,28 +251,6 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         targetStudent={targetStudentWA}
         teacher={teacher}
         schoolName={schoolName}
-      />
-
-      <ParentPortalModal
-        isOpen={isParentPortalOpen}
-        onClose={() => setIsParentPortalOpen(false)}
-        activeClass={activeClass}
-        students={studentsApi.students}
-        attendanceRecords={recordsApi.classRecords}
-        grades={workspace.gradesApi.grades}
-        finances={workspace.financesApi.finances}
-        teacher={teacher}
-        schoolName={schoolName}
-        userId={userId}
-        isDemoMode={isDemoMode}
-        // Portal penuh lama dinonaktifkan — hanya tautan token (?p=) yang aman
-        onOpenFullPublicPortal={() => {
-          setIsParentPortalOpen(false);
-          showToast(
-            'Portal Publik Aman',
-            'Gunakan tautan token (?p=...) yang dibuat dari modal ini. Mode ?portal= sudah dinonaktifkan.'
-          );
-        }}
       />
 
       <ClassManagementModal

@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, CalendarCheck, FileSpreadsheet, Users, BookOpen, Wallet, BarChart3, RefreshCw, Download, LogOut, User, Award, AlertTriangle, QrCode } from 'lucide-react';
+import { X, CalendarClock, CalendarCheck, FileSpreadsheet, Users, BookOpen, Wallet, BarChart3, RefreshCw, Download, LogOut, User, Award, AlertTriangle } from 'lucide-react';
 import { ActiveTab, ClassRoom, TeacherProfile } from '../types';
 import { modePro } from '../utils/logoUpload';
 
@@ -11,7 +11,6 @@ interface DrawerProps {
   activeClass?: ClassRoom | null;
   onSwitchClass?: () => void;
   onOpenClassManagement?: () => void;
-  onOpenParentLink?: () => void;
   onRefreshData: () => void;
   onDownloadBackup: () => void;
   teacher: TeacherProfile;
@@ -21,6 +20,7 @@ interface DrawerProps {
 
 const MENU: { id: ActiveTab; label: string; sub: string; Icon: React.FC<{ className?: string }> }[] = [
   { id: 'presensi', label: 'Presensi', sub: 'Kehadiran harian', Icon: CalendarCheck },
+  { id: 'jadwal', label: 'Jadwal mengajar', sub: 'Isi manual atau tempel', Icon: CalendarClock },
   { id: 'penilaian', label: 'Nilai', sub: 'Formatif, STS, SAS, deskripsi', Icon: Award },
   { id: 'jurnal', label: 'Jurnal mengajar', sub: 'Agenda tiap pertemuan', Icon: BookOpen },
   { id: 'murid', label: 'Murid', sub: 'Daftar murid kelas', Icon: Users },
@@ -30,7 +30,7 @@ const MENU: { id: ActiveTab; label: string; sub: string; Icon: React.FC<{ classN
   { id: 'risiko', label: 'Murid perlu perhatian', sub: 'Kehadiran dan nilai rendah', Icon: AlertTriangle },
 ];
 
-export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, activeTab, onSelectTab, activeClass, onOpenParentLink, onRefreshData, onDownloadBackup, teacher, onLogout }) => {
+export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, activeTab, onSelectTab, activeClass, onRefreshData, onDownloadBackup, teacher, onLogout }) => {
   if (!isOpen) return null;
   const go = (t: ActiveTab) => { onSelectTab(t); onClose(); };
   const act = (f?: () => void) => () => { onClose(); f?.(); };
@@ -62,7 +62,6 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, activeTab, onSe
             );
           })}
           <div className="mt-2 pt-2 border-t border-[#e5e0da]">
-            {onOpenParentLink && <button type="button" onClick={act(onOpenParentLink)} className={`${row} hover:bg-[#f4f1ee]`}><QrCode className="w-5 h-5 text-slate-500 shrink-0" /><span className="text-sm font-bold">Tautan wali murid</span></button>}
             <button type="button" onClick={() => go('profil')} aria-current={activeTab === 'profil' ? 'page' : undefined} className={`${row} ${activeTab === 'profil' ? 'bg-[#e0f2fe]' : 'hover:bg-[#f4f1ee]'}`}><User className="w-5 h-5 text-slate-500 shrink-0" /><span className="min-w-0"><span className="block text-sm font-bold leading-tight">Profil dan kop cetak</span><span className="block text-[11px] text-slate-500 truncate">{teacher.name}</span></span></button>
             <button type="button" onClick={act(onRefreshData)} className={`${row} hover:bg-[#f4f1ee]`}><RefreshCw className="w-5 h-5 text-slate-500 shrink-0" /><span className="text-sm font-bold">Muat ulang data</span></button>
             <button type="button" onClick={act(onDownloadBackup)} className={`${row} hover:bg-[#f4f1ee]`}><Download className="w-5 h-5 text-slate-500 shrink-0" /><span className="text-sm font-bold">Unduh cadangan (JSON)</span></button>

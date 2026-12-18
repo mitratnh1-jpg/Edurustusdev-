@@ -17,7 +17,6 @@ interface GradebookHeaderProps {
   onToggleSettings: () => void;
   onGenerateAllDescriptions: () => void;
   onSaveToCloud?: () => void;
-  onOpenParentLink?: () => void;
   onPrint: () => void;
   onExport: () => void;
 }

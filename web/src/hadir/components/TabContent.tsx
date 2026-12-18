@@ -14,6 +14,9 @@ import { FinanceView } from './FinanceView';
 import { DashboardView } from './DashboardView';
 import { RiskScoringView } from './RiskScoringView';
 import { ProfileView } from './ProfileView';
+import { JadwalView } from './jadwal/JadwalView';
+import type { Jadwal } from '../../lib/jadwal';
+import type { useJadwal } from '../hooks/useJadwal';
 import type { Workspace } from '../hooks/useWorkspace';
 import type { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useStudentCount } from '../hooks/useStudents';
@@ -32,8 +35,11 @@ interface TabContentProps {
   onSaveToCloud: () => void;
   onShowToast: (title: string, desc: string) => void;
   onOpenClassManagement: () => void;
-  onOpenParentLink: () => void;
   onOpenWhatsApp: (target?: Student) => void;
+  jadwalApi: ReturnType<typeof useJadwal>;
+  onMulaiJadwal: (j: Jadwal) => void;
+  awalSesi: { mapel: string; jam: string; n: number } | null;
+  onAwalDipakai: () => void;
 }
 
 const TabLoading: React.FC = () => (
@@ -64,8 +70,11 @@ export const TabContent: React.FC<TabContentProps> = ({
   onSaveToCloud,
   onShowToast,
   onOpenClassManagement,
-  onOpenParentLink,
   onOpenWhatsApp,
+  jadwalApi,
+  onMulaiJadwal,
+  awalSesi,
+  onAwalDipakai,
 }) => {
   const {
     classes,
@@ -102,6 +111,7 @@ export const TabContent: React.FC<TabContentProps> = ({
         financesApi.isLoading,
       risiko: studentsApi.isLoading || recordsApi.isClassLoading || gradesApi.isLoading,
       profil: false,
+      jadwal: false,
       supabase: false,
     }[activeTab];
 
@@ -123,15 +133,31 @@ export const TabContent: React.FC<TabContentProps> = ({
           onCreateNewSession={actions.createNewSession}
           onUpdateSession={actions.updateSession}
           onDeleteSession={actions.deleteSession}
-          onOpenParentLink={onOpenParentLink}
           onOpenWhatsAppModal={onOpenWhatsApp}
           schoolName={schoolName}
           teacher={teacher}
           printConfig={printConfig}
           onOpenClassManagement={onOpenClassManagement}
+          awalSesi={awalSesi}
+          onAwalDipakai={onAwalDipakai}
         />
       );
 
+    case 'jadwal':
+      return (
+        <JadwalView
+          jadwal={jadwalApi.jadwal}
+          isLoading={jadwalApi.isLoading}
+          error={jadwalApi.error}
+          classes={classes}
+          mapelBawaan={teacher.mapelUtama || ''}
+          sibuk={jadwalApi.sibuk}
+          onSimpan={jadwalApi.simpan}
+          onTambahBanyak={jadwalApi.tambahBanyak}
+          onHapus={jadwalApi.hapus}
+          onMulai={onMulaiJadwal}
+        />
+      );
     case 'rekap':
       return (
         <MonthlyRecapView
@@ -155,7 +181,6 @@ export const TabContent: React.FC<TabContentProps> = ({
           onUpdateGrade={gradesApi.updateGrade}
           onGenerateAllDescriptions={actions.generateAllDescriptions}
           onSaveToCloud={onSaveToCloud}
-          onOpenParentLink={onOpenParentLink}
           schoolName={schoolName}
           teacher={teacher}
           onUpdateClass={classesApi.editClass}
@@ -207,7 +232,6 @@ export const TabContent: React.FC<TabContentProps> = ({
           onAddTransaction={financesApi.addTransaction}
           onDeleteTransaction={financesApi.deleteTransaction}
           onSaveToCloud={onSaveToCloud}
-          onOpenParentLink={onOpenParentLink}
         />
       );
 

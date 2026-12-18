@@ -25,7 +25,7 @@ export function installApp(): void {
   const h = document.head;
   if (!h.querySelector('link[rel="manifest"]')) {
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = '/manifest.webmanifest'; h.append(l);
-    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#17324D'; h.append(m);
+    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#0369A1'; h.append(m);
   }
   if ('serviceWorker' in navigator && window.isSecureContext) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('/akun/sw.js', { scope: '/akun/' }).catch(() => undefined); }, { once: true });

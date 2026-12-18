@@ -7,18 +7,9 @@ import { AppErrorBoundary } from './components/AppErrorBoundary';
 
 const root = createRoot(document.getElementById('root')!);
 
-// Tautan wali murid (?p=<token>) dirender terpisah dari aplikasi guru:
-// tanpa AuthProvider, tanpa App, tanpa localStorage, dan hanya memuat
-// kode halaman publik (bundle jauh lebih kecil di ponsel wali murid).
-const shareToken = new URLSearchParams(window.location.search).get('p');
-
-if (shareToken) {
-  import('./components/PublicSharePage').then(({ PublicSharePage }) => {
-    root.render(
-      <AppErrorBoundary>
-        <PublicSharePage token={shareToken} />
-      </AppErrorBoundary>
-    );
+if (new URLSearchParams(window.location.search).has('p')) {
+  import('./components/TautanDitutup').then(({ TautanDitutup }) => {
+    root.render(<TautanDitutup />);
   });
 } else {
   Promise.all([

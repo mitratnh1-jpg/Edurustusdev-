@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addToCart, appStatus, APPS, BRAND, canOpen, db, rp, tgl, type AppDef, type Me } from './lib';
 import { PlanInfo } from './Plans';
 import { APP_NOTE, isApp } from '../lib/appMode';
+import { JadwalBeranda } from './JadwalBeranda';
 
 function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
   const [msg, setMsg] = useState('');
@@ -129,6 +130,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
             : <button type="button" className="rt-btn w-full !bg-white !text-[#0369A1] !border-white" onClick={() => setMsg(addToCart(me.plans, hadir.plan))}>Tambah ke keranjang · {rp(price(hadir))}/bulan</button>}
         </div>
       </section>
+      <JadwalBeranda bukaHadir={() => { if (okHadir) open(hadir.slug); else window.location.assign(hadir.path); }} />
       <section aria-labelledby="alur-judul" className="rt-card p-5">
         <h2 id="alur-judul" className="text-lg font-semibold">Satu alur, tanpa ribet</h2>
         <ol className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -238,7 +240,7 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
     const t = setInterval(() => { const ok = !!win()?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); } }, 250);
   };
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
+    <div className="edu-frame fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
       <header className="eh-top !static shrink-0 !pb-2">
         <div className="eh-nav">
           <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">

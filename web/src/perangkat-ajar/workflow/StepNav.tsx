@@ -25,7 +25,7 @@ interface StepNavProps {
 export const StepNav: React.FC<StepNavProps> = ({ hint, backLabel, onBack, nextLabel, onNext, nextDisabled, nextIcon, altLabel, onAlt }) => {
   const nav = useNavCtx();
   return (
-    <div className="sticky bottom-0 z-40 px-3 sm:px-4 pb-3 pt-6 pointer-events-none no-print">
+    <div className="edu-sticky-b sticky bottom-0 z-40 px-3 sm:px-4 pb-3 pt-6 pointer-events-none no-print">
       <div className="rt-bottom max-w-7xl mx-auto px-3 py-2.5 flex flex-col gap-2 pointer-events-auto">
         {nav && (
           <div className="flex justify-center">

@@ -92,7 +92,5 @@ export function downloadJsonBackup(data: unknown, filename?: string): void {
 /**
  * Skema tabel + Row Level Security untuk Supabase (PostgreSQL).
  * Aman dijalankan berulang kali di Supabase SQL Editor.
- * Tabel tautan wali murid (public_shares) ada di berkas terpisah:
- * supabase_public_share.sql — jalankan SETELAH skema ini.
  */
 

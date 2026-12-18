@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Plus, X } from 'lucide-react';
 import { ClassRoom, JournalEntry, TeacherProfile } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
 import { formatJamPreset, getJamPresets } from '../../utils/jamPresets';
 import { hariIniIso } from '../../../lib/tanggal';
+import { HARI, berikutnya, rentang, saranUntuk } from '../../../lib/jadwal';
+import { useJadwal } from '../../hooks/useJadwal';
 
 interface NewJournalModalProps {
   classes: ClassRoom[];
@@ -15,7 +17,8 @@ interface NewJournalModalProps {
 /** Formulir "Catat Agenda Baru"; state formulir lokal dan di-reset tiap modal dibuka. */
 export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teacher, onClose, onAddJournal }) => {
   const [newTanggal, setNewTanggal] = useState(hariIniIso());
-  const [newClassId, setNewClassId] = useState(classes[0]?.id || 'class-1');
+  const { jadwal } = useJadwal();
+  const [newClassId, setNewClassId] = useState(() => { const b = berikutnya(jadwal); return (b?.classId && classes.some((c) => c.id === b.classId) ? b.classId : classes[0]?.id) || 'class-1'; });
   const [newMapel, setNewMapel] = useState(classes[0]?.mapel || 'Bahasa Inggris & Kejuruan');
   const [newPertemuan, setNewPertemuan] = useState<number>(1);
   const [newJam, setNewJam] = useState(
@@ -24,6 +27,17 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
   const [newMateri, setNewMateri] = useState('');
   const [newKegiatan, setNewKegiatan] = useState('');
   const [newCatatanAbsen, setNewCatatanAbsen] = useState('');
+  const disentuh = useRef(false);
+  const kelasDipilih = classes.find((c) => c.id === newClassId);
+  const saran = useMemo(
+    () => (kelasDipilih ? saranUntuk(jadwal, { id: kelasDipilih.id, nama: kelasDipilih.nama, mapel: kelasDipilih.mapel }, newTanggal, getJamPresets()) : null),
+    [jadwal, kelasDipilih, newTanggal]
+  );
+  useEffect(() => {
+    if (disentuh.current || !saran) return;
+    setNewMapel(saran.mapel);
+    setNewJam(saran.jam);
+  }, [saran]);
 
   const handleCreateEntry = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +115,7 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
                 value={newClassId}
                 onChange={(e) => {
                   setNewClassId(e.target.value);
+                  disentuh.current = false;
                   const target = classes.find((c) => c.id === e.target.value);
                   if (target) setNewMapel(target.mapel);
                 }}
@@ -133,9 +148,14 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
               label="Jam Tatap Muka *"
               required
               value={newJam}
-              onChange={setNewJam}
+              onChange={(v) => { disentuh.current = true; setNewJam(v); }}
             />
           </div>
+          {saran && (
+            <p className="text-[11px] font-bold text-sky-900 bg-[#e0f2fe] border border-[#e5e0da] rounded-xl px-3 py-1.5" role="status">
+              Sesuai jadwal mengajar: {HARI[saran.jadwal.hari]} {rentang(saran.jadwal)}{saran.jadwal.ruang ? `, ${saran.jadwal.ruang}` : ''}
+            </p>
+          )}
 
           <div>
             <label className="block font-bold text-slate-800 mb-1">
@@ -144,7 +164,7 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
             <input
               type="text"
               value={newMapel}
-              onChange={(e) => setNewMapel(e.target.value)}
+              onChange={(e) => { disentuh.current = true; setNewMapel(e.target.value); }}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
             />
           </div>

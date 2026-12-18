@@ -28,7 +28,6 @@ interface FinanceViewProps {
   onAddTransaction: (tx: Omit<FinanceTransaction, 'id'>) => void;
   onDeleteTransaction: (id: string) => void;
   onSaveToCloud?: () => void;
-  onOpenParentLink?: () => void;
   onOpenClassManagement?: () => void;
 }
 

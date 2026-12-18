@@ -363,7 +363,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 - Logo kop cetak tidak lagi memakai URL. Guru menekan **Unggah logo**; gambar dikompres otomatis (WebP, sisi maksimal 512 px dan di bawah 40 KB di PRO, diunggah ke R2 lewat `/api/edu/files`; di luar PRO sisi maksimal 256 px dan di bawah 20 KB, disimpan sebagai data URL di peramban). Lambang bawaan (Tut Wuri, Garuda, SMK BISA, Logo Hadir) tetap ada. Tombol **Lepas logo** merah dan meminta konfirmasi. `parseLogoEmbed` kini menerima data URL raster (webp/jpeg/png base64, maks. 60.000 karakter); SVG dan HTML tetap ditolak. Logo lama berupa tautan tetap tampil dengan catatan agar diganti.
 - Tombol **Simpan Cloud** di Presensi, Nilai, Jurnal, Murid, dan Kas dihapus karena data sudah tersimpan otomatis (tombol itu hanya memunculkan notifikasi).
-- **Link Publik** di tiga tab digabung menjadi satu menu **Tautan wali murid** di menu samping.
+- **Link Publik** di tiga tab digabung menjadi satu menu **Tautan wali murid** di menu samping. Fitur ini kemudian dihapus seluruhnya (lihat `docs/HADIR.md`, bagian Penghapusan tautan wali murid).
 - Pengaturan kelas hanya lewat pemilih kelas di bilah atas (tombol Ganti/Kelola di menu samping dihapus).
 - Keluar hanya di menu samping (merah, dengan konfirmasi) dan disembunyikan di Hadir Guru PRO karena akun sudah punya tombol Keluar. Tombol Keluar di halaman profil dihapus.
 - Presensi: kartu sesi ganda, deretan chip pertemuan, dan tombol "Set Semua Hadir"/"Edit Sesi" kedua dihapus; hapus murid hanya di menu Murid. Di layar kecil, tombol H/S/I/A/D, WA, dan keterangan tampil di bawah nama murid tanpa geser tabel.

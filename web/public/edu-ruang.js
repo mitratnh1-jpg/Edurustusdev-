@@ -84,7 +84,9 @@
     }, true);
     return;
   }
-  if (!APPH && window.top === window && !document.querySelector('script[src="/bot-fab.js"]') && !location.hash && (!location.search || location.search === '?mandiri')) {
+  var PRO = false;
+  try { var ph = JSON.parse(localStorage.getItem('edu.ruang') || 'null'); PRO = !!(ph && ph.apps && ph.apps.length && Date.now() - Number(ph.at || 0) <= 2592e6); } catch (e) { PRO = false; }
+  if (!APPH && !PRO && window.top === window && !document.querySelector('script[src="/bot-fab.js"]') && !location.hash && (!location.search || location.search === '?mandiri')) {
     var bf = document.createElement('script');
     bf.src = '/bot-fab.js'; bf.defer = true;
     document.head.appendChild(bf);

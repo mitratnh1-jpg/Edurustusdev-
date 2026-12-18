@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, GraduationCap, Plus } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -35,12 +35,13 @@ interface AttendanceViewProps {
   onUpdateSession?: (session: AttendanceSession) => void;
   onDeleteSession?: (sessionId: string) => void;
   onDeleteStudent?: (studentId: string) => void;
-  onOpenParentLink: () => void;
   onOpenWhatsAppModal: (targetStudent?: Student) => void;
   onOpenClassManagement?: () => void;
   schoolName: string;
   teacher?: TeacherProfile;
   printConfig?: PrintConfig;
+  awalSesi?: { mapel: string; jam: string; n: number } | null;
+  onAwalDipakai?: () => void;
 }
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
@@ -57,17 +58,27 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   onUpdateSession,
   onDeleteSession,
   onDeleteStudent,
-  onOpenParentLink,
   onOpenWhatsAppModal,
   onOpenClassManagement,
   schoolName,
   teacher,
   printConfig,
+  awalSesi,
+  onAwalDipakai,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('no');
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [awal, setAwal] = useState<{ mapel: string; jam: string } | null>(null);
+  const awalN = useRef(0);
+  useEffect(() => {
+    if (!awalSesi || awalSesi.n === awalN.current || !activeClass) return;
+    awalN.current = awalSesi.n;
+    setAwal({ mapel: awalSesi.mapel, jam: awalSesi.jam });
+    setIsCreateModalOpen(true);
+    onAwalDipakai?.();
+  }, [awalSesi, activeClass, onAwalDipakai]);
   const [isEditSessionModalOpen, setIsEditSessionModalOpen] = useState(false);
 
   // Class-specific students & sessions (strict filter by activeClass.id)
@@ -158,8 +169,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       <CreateSessionModal
         activeClass={activeClass}
         nextSessionNumber={nextSessionNumber}
-        onClose={() => setIsCreateModalOpen(false)}
+        onClose={() => { setIsCreateModalOpen(false); setAwal(null); }}
         onSubmit={onCreateNewSession}
+        awal={awal}
       />
     ) : null;
 
@@ -218,7 +230,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         activeClass={activeClass}
         schoolName={schoolName}
         onSaveToCloud={onSaveToCloud}
-        onOpenParentLink={onOpenParentLink}
         onCreateSession={() => setIsCreateModalOpen(true)}
         onExportCsv={handleExportCSV}
         onPrint={() => setShowPrintModal(true)}

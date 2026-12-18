@@ -92,7 +92,7 @@ fs.rmSync(dir, { recursive: true, force: true });
 {
   const PUB = new URL('../web/public/', import.meta.url);
   const man = JSON.parse(fs.readFileSync(new URL('manifest.webmanifest', PUB), 'utf8'));
-  ok(man.start_url === '/akun/' && man.display === 'standalone' && man.short_name === 'Hadir Guru' && man.theme_color === '#17324D', 'PWA: manifest Hadir Guru standalone');
+  ok(man.start_url === '/akun/' && man.display === 'standalone' && man.short_name === 'Hadir Guru' && man.theme_color === '#0369A1', 'PWA: manifest Hadir Guru standalone');
   ok(['192x192', '512x512'].every(z => man.icons.some(i => i.sizes === z && i.purpose === 'maskable' && fs.existsSync(new URL('.' + i.src, PUB)))), 'PWA: ikon maskable 192 dan 512 ada');
   const al = JSON.parse(fs.readFileSync(new URL('.well-known/assetlinks.json', PUB), 'utf8'));
   ok(Array.isArray(al) && al[0].target.namespace === 'android_app' && Array.isArray(al[0].target.sha256_cert_fingerprints), 'PWA: assetlinks.json valid');

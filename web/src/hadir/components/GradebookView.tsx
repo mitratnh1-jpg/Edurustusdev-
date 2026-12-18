@@ -14,7 +14,6 @@ interface GradebookViewProps {
   onUpdateGrade: (studentId: string, updatedGrade: Partial<GradeRecord>) => void;
   onGenerateAllDescriptions: () => void;
   onSaveToCloud: () => void;
-  onOpenParentLink: () => void;
   onOpenClassManagement?: () => void;
   schoolName: string;
   teacher?: TeacherProfile;
@@ -28,7 +27,6 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
   onUpdateGrade,
   onGenerateAllDescriptions,
   onSaveToCloud,
-  onOpenParentLink,
   onOpenClassManagement,
   schoolName,
   teacher,
@@ -135,7 +133,6 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
         onToggleSettings={() => setEditingTpTitle((open) => !open)}
         onGenerateAllDescriptions={onGenerateAllDescriptions}
         onSaveToCloud={onSaveToCloud}
-        onOpenParentLink={onOpenParentLink}
         onPrint={() => setShowPrintModal(true)}
         onExport={handleExportExcel}
       />

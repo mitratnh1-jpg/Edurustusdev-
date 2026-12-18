@@ -118,12 +118,12 @@ const hadirTutorial = shell('Cara memakai Hadir',
     step('3. Presensi dan jurnal', ['Buat sesi pertemuan, lalu tandai H, S, I, A, atau D untuk tiap murid.', 'Materi sesi otomatis masuk ke agenda mengajar.', 'Salin rekap ke WhatsApp atau unduh Excel.']),
     step('4. Nilai, kas, dan cetak', ['Isi nilai di buku nilai, catat kas kelas, lalu lihat rekap bulanan.', 'Atur kop surat dan logo sekolah, lalu cetak atau simpan sebagai PDF.']),
   ],
-  '<h2>Tautan pantau wali murid</h2><p>Dari data murid, buat tautan pantau dengan masa aktif tertentu. Tautan hanya bisa disalin saat dibuat. Membuat tautan baru otomatis menutup tautan lama murid tersebut.</p>',
+  '<h2>Jadwal mengajar</h2><p>Isi jadwal mingguan di menu Jadwal mengajar, satu per satu atau tempel teks jadwal. Jadwal hari ini tampil di atas presensi dan mengisi otomatis sesi presensi serta jurnal. Hadir tidak menyediakan tautan publik untuk wali murid.</p>',
   [
     ask('Apakah akun Hadir sama dengan SADIRA PRO?', 'Ya. Keduanya produk Rutusdev Edu dan memakai akun guru yang sama.'),
-    ask('Siapa yang bisa melihat data kelas saya?', 'Hanya Anda. Data tiap guru dipisah di database cloud. Wali murid hanya melihat data anaknya lewat tautan yang Anda buat.'),
+    ask('Siapa yang bisa melihat data kelas saya?', 'Hanya Anda. Data tiap guru dipisah di database cloud. Tidak ada tautan publik untuk wali murid.'),
     ask('Apakah skor risiko menentukan nasib murid?', 'Tidak. Skor risiko hanya indikator pendukung dari presensi dan nilai, dan tetap perlu dipadukan dengan penilaian guru.'),
-    ask('Tautan wali murid lupa disalin?', 'Buat tautan baru. Tautan lama akan tertutup otomatis.'),
+    ask('Bagaimana wali murid melihat kehadiran anaknya?', 'Kirim rekap lewat WhatsApp dari Hadir. Tautan pantau wali murid sudah dihapus dan semua tautan lama sudah dicabut.'),
     ask('Berapa kelas di versi Free?', 'Dua kelas. Untuk kelas tanpa batas, pilih Lisensi PRO Hadir (Rp25.000/bulan), PRO Guru (Rp29.000/bulan), atau PRO Sekolah 20 di halaman <a href="/akun/">Akun</a>. Data kelas yang sudah ada tidak pernah dihapus saat paket berakhir.'),
   ], '/tools/hadir/', 'Buka Hadir');
 

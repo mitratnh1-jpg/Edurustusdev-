@@ -470,7 +470,42 @@
       return location.origin + d.url;
     }, function (e) { throw new Error(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Unggah gambar gagal.'); });
   }
+  var JDW = 'edu.jadwal.saran';
+  function masuk() { try { for (var i = 0; i < localStorage.length; i++) if (/^sb-[a-z0-9]{20}-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; }
+  function jadwal() {
+    try { var c = JSON.parse(sessionStorage.getItem(JDW) || 'null'); if (c && c.t > Date.now() - 600000 && Array.isArray(c.d)) return Promise.resolve(c.d); } catch (e) { }
+    if (!masuk()) return Promise.resolve([]);
+    return loadCfg().then(function (c) { cfg = c; return token(); }).then(function (t) {
+      if (!t) return [];
+      return fetch(cfg.apiUrl + '/rest/v1/teaching_schedules?select=hari,jam_mulai,jam_selesai,kelas,mapel&order=hari,jam_mulai&limit=100', { headers: { apikey: cfg.publishableKey || cfg.anonKey, Authorization: 'Bearer ' + t } })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (d) { d = Array.isArray(d) ? d : []; try { sessionStorage.setItem(JDW, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { } return d; });
+    }).catch(function () { return []; });
+  }
+  function saran(d) {
+    var mp = {}, kl = {};
+    d.forEach(function (r) { if (r && r.mapel) mp[String(r.mapel).slice(0, 120)] = 1; if (r && r.kelas) kl[String(r.kelas).slice(0, 60)] = 1; });
+    if (!Object.keys(mp).length && !Object.keys(kl).length) return;
+    function dl(id, o) { if (document.getElementById(id)) return; var l = h('datalist', { id: id }); Object.keys(o).slice(0, 40).forEach(function (v) { l.append(h('option', { value: v })); }); document.body.append(l); }
+    dl('edu-jadwal-mapel', mp); dl('edu-jadwal-kelas', kl);
+    function teks(el) {
+      var t = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.name, el.id].join(' '), lb = el.closest('label');
+      if (!lb && el.id) lb = document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(el.id) : el.id) + '"]');
+      if (lb) t += ' ' + lb.textContent;
+      return t.toLowerCase();
+    }
+    function scan() {
+      document.querySelectorAll('input[type="text"]:not([list]),input:not([type]):not([list])').forEach(function (el) {
+        var t = teks(el);
+        if (/mata pelajaran|\bmapel\b|\bsubject\b/.test(t)) el.setAttribute('list', 'edu-jadwal-mapel');
+        else if (/(^|[^a-z])kelas([^a-z]|$)|class_label|\brombel\b/.test(t) && !/jumlah|sekolah|wali/.test(t)) el.setAttribute('list', 'edu-jadwal-kelas');
+      });
+    }
+    var q = 0; scan();
+    new MutationObserver(function () { if (q) return; q = requestAnimationFrame(function () { q = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
+  }
+  jadwal().then(saran);
   if (!window.EDU_RUANG) return;
   document.head.append(h('link', { rel: 'stylesheet', href: '/edu-cloud.css' }));
-  window.EDU_CLOUD = { open: open, share: share, recap: recap, name: A.name, api: call, image: image };
+  window.EDU_CLOUD = { open: open, share: share, recap: recap, name: A.name, api: call, image: image, jadwal: jadwal };
 })();
