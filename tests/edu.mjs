@@ -328,13 +328,18 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
   r = await delReq({}); ok(r.status === 400 && !del.length, 'Hapus akun: tanpa konfirmasi HAPUS ditolak');
   r = await call('/api/edu/account', { method: 'DELETE', headers: auth(T4, { 'Content-Type': 'application/json', Origin: 'https://jahat.example' }), body: JSON.stringify({ confirm: 'HAPUS' }) }); ok(r.status === 403 && !del.length, 'Hapus akun: origin asing ditolak');
   r = await call('/api/edu/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'HAPUS' }) }); ok(r.status === 401, 'Hapus akun: tanpa token ditolak');
-  fail500 = true; r = await delReq({ confirm: 'HAPUS' });
-  ok(r.status === 502 && db.prepare('SELECT COUNT(*) n FROM edu_docs WHERE uid = ?').get(U4).n === 1, 'Hapus akun: gagal di layanan akun, data cloud tidak disentuh');
+  for (let i = 0; i < 1203; i++) { const k = U4 + '/b' + i + '.webp'; db.prepare('INSERT INTO edu_files (key, uid, name, type, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(k, U4, 'b', 'image/webp', 1, now); R2.set('edu/' + k, { v: 'x', o: {}, at: Date.now() }); }
+  const r2del = MEDIA.delete; MEDIA.delete = async () => { throw new Error('r2 down'); };
+  r = await delReq({ confirm: 'HAPUS' }); j = await r.json();
+  ok(r.status === 502 && !j.ok && /belum tuntas/.test(j.detail) && !del.length && db.prepare('SELECT COUNT(*) n FROM edu_docs WHERE uid = ?').get(U4).n === 1, 'Hapus akun: pembersihan data gagal, tidak ok dan akun tidak dihapus');
+  MEDIA.delete = r2del;
+  fail500 = true; r = await delReq({ confirm: 'HAPUS' }); j = await r.json();
+  ok(r.status === 502 && !j.ok && del.length === 1 && db.prepare('SELECT COUNT(*) n FROM edu_files WHERE uid = ?').get(U4).n === 0 && ![...R2.keys()].some(k => k.startsWith('edu/' + U4)), 'Hapus akun: data terhapus lebih dulu, layanan akun gagal tetap 502');
   fail500 = false; r = await delReq({ confirm: 'HAPUS' }); j = await r.json();
   const h = del[del.length - 1];
   ok(r.status === 200 && j.ok && h.method === 'DELETE' && h.headers.apikey && !h.headers.Authorization, 'Hapus akun: akun dihapus lewat layanan akun dengan kunci server');
   const left = ['edu_docs', 'edu_files', 'edu_collectors'].reduce((a, t) => a + db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE uid = ?`).get(U4).n, 0);
-  ok(left === 0 && !R2.has('edu/' + U4 + '/f1.webp'), 'Hapus akun: cadangan, berkas R2, dan pengumpul ikut terhapus');
+  ok(left === 0 && ![...R2.keys()].some(k => k.startsWith('edu/' + U4)), 'Hapus akun: pemanggilan ulang berhasil, tidak ada sisa D1/R2 (lebih dari 1000 berkas)');
   r = await call('/api/edu/me', { headers: auth(T4) }); ok(r.status === 401, 'Hapus akun: sesi lama tidak lagi diterima');
   globalThis.fetch = prevFetch;
 }

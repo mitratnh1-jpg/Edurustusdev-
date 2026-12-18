@@ -31,6 +31,7 @@ import { StepNav } from '../StepNav';
 import type { Workspace } from '../useWorkspace';
 import type { WorkflowUnit } from '../types';
 import { loadStored, saveStored } from '../../rpp/utils/persistence';
+import { aiNotice } from '../../../lib/aiNotice';
 
 /** Ringkasan ATP unit aktif. Tertutup: hanya keterangan yang tampak. */
 const AtpSummary: React.FC<{ unit: WorkflowUnit; onReset: () => void }> = ({ unit, onReset }) => {
@@ -301,6 +302,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     );
 
   const handleCopyPrompt = async () => {
+    if (!(await aiNotice())) return;
     if (await salin(generatedPrompt, 'Prompt Induk berhasil disalin ke clipboard!')) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);

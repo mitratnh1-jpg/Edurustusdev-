@@ -57,7 +57,9 @@ export default function Sekolah({ me, reload, goPaket }: { me: Me; reload: (fres
   return (
     <div className="space-y-4">
       {me.memberships.length > 0 && <p className="rt-card-sand p-4 text-sm">Anda terdaftar sebagai guru di: <b>{me.memberships.join(', ')}</b>. Paket sekolah otomatis berlaku di akun ini.</p>}
-      {me.schools.length === 0
+      {me.schools.length === 0 && !goPaket
+        ? (!me.memberships.length && <p className="rt-card p-5 text-sm text-neutral-700">Belum ada sekolah yang terhubung ke akun ini.</p>)
+        : me.schools.length === 0
         ? (
           <section className="rt-card p-5">
             <h2 className="text-lg font-semibold">Paket untuk sekolah</h2>

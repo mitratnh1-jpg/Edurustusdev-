@@ -7,6 +7,7 @@ import { parseTeksCepatSlide } from '../materi/utils/slideParserHtml';
 import { CONTOH_JSON_SLIDE, terapkanImporSlide, type ModeImpor } from '../materi/utils/slideImpor';
 import { buatPromptKaya, drafDariTeksKaya, kenaliFormatTeks, type DrafKaya } from '../materi/utils/slideKaya';
 import { PanduanKaya } from './SlideKayaTools';
+import { aiNotice } from '../../lib/aiNotice';
 
 const URUTAN_BAGIAN: Bagian[] = ['tujuan', 'apersepsi', 'materi', 'soal'];
 const bagianDari = (s: Slide): Bagian | undefined => s.bagian ?? (s.kind === 'soal' ? 'soal' : undefined);
@@ -77,6 +78,7 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
       `KONTEKS GURU:\n${konteksGuru.trim()}`,
       `ID tujuan/konsep yang tersedia (gunakan hanya jika relevan): ${JSON.stringify(ctx)}`,
     ].join('\n\n');
+    if (!(await aiNotice())) return;
     setPromptSiap(prompt);
     try {
       await navigator.clipboard.writeText(prompt);
@@ -86,6 +88,7 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
     }
   };
   const salinUlang = async () => {
+    if (!(await aiNotice())) return;
     try { await navigator.clipboard.writeText(promptSiap); setPesan('Prompt berhasil disalin.'); }
     catch { setPesan('Salin prompt secara manual dari kotak prompt.'); }
   };

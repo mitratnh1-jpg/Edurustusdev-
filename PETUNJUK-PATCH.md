@@ -2,6 +2,15 @@
 
 ## Ringkasan
 
+- **Kepatuhan Google Play (rilis pertama, konsumsi-saja).**
+  - Hapus akun jujur: data D1/R2 dihapus lebih dulu (berulang sampai habis, termasuk akun dengan lebih dari 1000 berkas), baru akun di layanan akun. Bila salah satu gagal, respons 502 dan aman diulang; `{ ok: true }` hanya setelah keduanya selesai. Cron `purge_check` tetap ada.
+  - Halaman publik `/hapus-akun/` (diindeks, di sitemap dan footer) untuk orang yang tidak bisa masuk atau sudah mencopot aplikasi: langkah, data yang terhapus dan tersisa, formulir permintaan (Turnstile, rate limit, masuk ke pesan kontak di panel admin, diproses manual setelah verifikasi email). URL ini dipakai di Play Console.
+  - Kebijakan privasi dilengkapi: target guru dewasa, data murid yang dimasukkan guru, pihak ketiga dan perannya, retensi per jenis data, dua jalur hapus akun, kontak, tanggal pembaruan.
+  - `docs/data-safety.md`: matriks Data safety dari audit kode.
+  - Mode app: jendela pemberitahuan AI satu kali sebelum prompt AI pertama disalin. Tab Sekolah tidak lagi menawarkan PRO Sekolah 20 di app (hanya muncul bila akun punya sekolah).
+  - Tes baru `tests/app-no-purchase.mjs` (Chromium, ikut `npm run test:app`): tanpa harga, tombol beli, paket sekolah, SADIRA, donasi, dan tautan pembayaran di mode app; `#paket`/`#keranjang`/`#checkout` dialihkan; pemberitahuan AI.
+  - `scope` manifest dievaluasi dan tetap `/` (alasan di `docs/play-store.md`).
+  - Tanpa migrasi. Beban server: tidak ada beban rutin baru. Hapus akun sedikit lebih banyak kueri D1 saat tombol ditekan; halaman `/hapus-akun/` di-cache edge; formulir memakai batas harian kontak yang sudah ada.
 - **Host app siap PWABuilder.** `robots.txt` di `app.edu.rutusdev.com` kini mengizinkan `/.well-known/assetlinks.json` (tetap menolak yang lain), supaya verifikasi TWA tidak gagal dan aplikasi tidak tampil dengan address bar. Halaman `/akun/` di host app kini memuat `<link rel="manifest">` langsung di HTML (disisipkan Worker lewat HTMLRewriter), jadi PWABuilder bisa mendeteksinya tanpa menjalankan JavaScript. `edu.rutusdev.com/akun/` tetap tanpa manifest dan header-nya tidak berubah. Beban server: satu invokasi Worker per buka HTML `/akun/`, tanpa database.
 - **Lesson Planner: cetak F4 dan A4 rapi.**
   - Baris tabel yang panjang (mis. Kegiatan Inti, Lingkungan Belajar) kini mengalir ke halaman berikutnya, tidak lagi dipindah utuh sehingga sisa halaman kosong. Yang tetap utuh hanya subjudul, butir bernomor, dan baris kecil. Paragraf boleh terbelah dengan minimal 2 baris di tiap halaman.
