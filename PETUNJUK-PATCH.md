@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Uji `test:app`: `/s/` di host web diuji sungguhan.** Mock kini punya binding `MEDIA` palsu; uji memeriksa status 200, isi guru utuh, tautan lapor, CSP sandbox, dan 404 untuk halaman yang tidak ada (sebelumnya hanya "bukan pengalihan", sementara Worker diam-diam melempar TypeError). Tanpa perubahan kode produksi.
 - **Google Play: teks netral dan jalur lapor konten guru.**
   - Mode app: `APP_NOTE` kini "Akses mengikuti paket akun Anda." (sebelumnya "Kelola langganan di situs web."), juga di tab Sekolah, agar tidak terbaca sebagai arahan membayar di luar app. Web tidak berubah.
   - Syarat penggunaan: bagian baru "Konten yang Anda bagikan" (`/terms/#konten`).
