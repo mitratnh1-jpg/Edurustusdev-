@@ -34,6 +34,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (p === '/api/sadira/pulse') return handlePulse(req, env, ctx, url);
   if (p === '/api/health') return json({ ok: true, time: nowIso() });
+  if (isAppHost(url) && (p === '/api/public/visit' || p === '/api/public/event') && m === 'POST') return new Response(null, { status: 204 });
   if (p === '/api/public/event' && m === 'POST') { // analitik agregat tanpa PII; hanya nama peristiwa dari allowlist
     if (!okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
     if (env.RATE_LIMITER_EVENT && !(await env.RATE_LIMITER_EVENT.limit({ key: clientIp(req) })).success) return json({ error: 'rate' }, 429);

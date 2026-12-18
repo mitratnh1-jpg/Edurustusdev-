@@ -152,7 +152,7 @@ Semua rute guru memakai `Authorization: Bearer <token akun>`. Token diverifikasi
 | `GET /api/edu/me` | Hak akses + pemakaian (`?fresh` untuk mengabaikan tembolok) |
 | `GET /api/edu/docs[?app=]` | Daftar cadangan |
 | `GET/PUT/DELETE /api/edu/docs/:app/:slot` | Cadangan gzip ≤ 1,5 MB; `X-Base-Version` untuk deteksi bentrok (409), `X-Force` untuk menimpa |
-| `GET/POST /api/edu/files`, `DELETE /api/edu/files/:key` | Gambar ≤ 750 KB setelah dikompres, PDF dan MP3 ≤ 5 MB ke R2; disajikan di `/media/edu/<kunci>` dengan cache immutable |
+| `GET/POST /api/edu/files`, `DELETE /api/edu/files/:key` | Gambar ≤ 750 KB setelah dikompres, PDF dan MP3 ≤ 5 MB ke R2; disajikan di `/media/edu/<kunci>` (tautan acak, `private, max-age=86400`, `noindex`, `no-referrer`) |
 | `GET/POST /api/edu/collectors` | Pengumpul hasil |
 | `GET /api/edu/collectors/:id/results` | Hasil murid |
 | `POST /api/edu/collectors/:id/token`, `POST /api/edu/collectors/:id/active`, `DELETE /api/edu/collectors/:id` | Token admin baru, aktif/nonaktif, hapus |
@@ -249,7 +249,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 - **Foto:** dikompres di browser sebelum diunggah (halaman Akun → Berkas): sisi terpanjang 1600 px, WebP kualitas 0,78 (JPEG 0,78 bila WebP tidak didukung), dikodekan ulang sehingga EXIF/GPS hilang; masukan maks. 8 MB.
 - **Worker** menerima gambar maks. 750 KB dan 2048 px per sisi, memeriksa tanda tangan berkas (PNG/JPEG/WebP/GIF/PDF/MP3) dan dimensi dari header, PDF/MP3 maks. 5 MB, kuota penyimpanan per paket (1 GB PRO Guru dan PRO Sekolah 20; paket lama Studio 1 GB, Complete/Sekolah 2 GB), batas cadangan, ukuran cadangan 1,5 MB, kiriman murid per bulan, dan rate limit per pengguna/IP.
-- **Kunci objek berbasis hash** (`sha256(uid + isi)`), jadi unggahan berkas yang sama tidak menambah objek R2 maupun pemakaian kuota. Objek disajikan `Cache-Control: public, max-age=31536000, immutable`.
+- **Kunci objek berbasis hash** (`sha256(uid + isi)`), jadi unggahan berkas yang sama tidak menambah objek R2 maupun pemakaian kuota. Objek disajikan `Cache-Control: private, max-age=86400` dengan `X-Robots-Tag: noindex` dan `Referrer-Policy: no-referrer`, supaya berkas yang dihapus hilang dari peramban paling lama 1 hari.
 - **Video hanya sematan:** studio menyimpan penyedia + ID video (YouTube, Vimeo, Google Drive; Quiz/Worksheet juga TikTok/Instagram), bukan HTML iframe mentah; tautan non-https dan domain lain ditolak. Bandwidth video ditanggung penyedia; tidak ada janji putar luring. Unggahan video tidak diterima.
 - Materi publik untuk murid dilayani Worker + R2 + D1, bukan database cloud. Tidak ada Realtime dan tidak ada AI tanpa batas.
 
@@ -264,7 +264,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - **Pendapatan dan retensi** (`/admin` → Edu PRO): MRR (dari nilai bulanan item tagihan yang langganannya aktif), ARPU, pendapatan 12 bulan, pelanggan baru, aktif awal/akhir bulan, berhenti, churn 3 bulan. Sumber: `public.server_edu_report('reports')` di migrasi `20261222000000_edu_laporan.sql`.
 - **Biaya operasional:** pemakaian nyata R2 dan D1 (`GET /api/admin/edu/costs`), riwayat 90 hari dari `edu_metrics` (migrasi D1 0028, diisi cron harian 02.00 WIB), perkiraan biaya bulanan dan margin kotor terhadap MRR, 10 akun dengan penyimpanan terbesar, dan tabel **Evaluasi harga per kursi**. Asumsi tarif disimpan di `edu_kv.cost_cfg`.
 - **Rekonsiliasi R2:** cron memeriksa 5 halaman (5.000 objek) per hari dengan kursor di `edu_kv.r2_cursor`, menghapus objek `edu/` tanpa baris `edu_files` yang berumur > 24 jam, dan melaporkan baris yang objeknya hilang. Admin bisa **Periksa sekarang** (tanpa hapus) lalu **Hapus objek yatim**.
-- **Cache tepi berkas:** `/media/edu/*` disimpan di cache Worker 1 hari (browser tetap `immutable`), mengurangi operasi baca R2. Menghapus berkas membuang cache di lokasi itu; lokasi lain kedaluwarsa paling lama 1 hari.
+- **Cache tepi berkas:** `/media/edu/*` disimpan di cache Worker 1 hari, mengurangi operasi baca R2. Menghapus berkas, hapus akun, dan pembersihan retensi membuang cache semua berkas di host web dan app (tidak lagi dibatasi 200 berkas); lokasi tepi lain kedaluwarsa paling lama 1 hari.
 - **Integritas database:** `server_edu_report('integrity')` dan `supabase/tests/restore_check.sql`. Prosedur cadangan dan uji pulih: `docs/BACKUP-RESTORE.md`.
 - **Evaluasi harga Sekolah 30:** `docs/EVALUASI-HARGA.md` (kesimpulan: harga dipertahankan, pantau kursi terpakai).
 

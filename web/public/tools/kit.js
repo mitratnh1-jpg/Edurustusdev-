@@ -23,7 +23,7 @@
   };
   Kit.copy = function (t) { return navigator.clipboard ? navigator.clipboard.writeText(t).then(function () { return true; }, function () { return false; }) : Promise.resolve(false); };
   Kit.slug = function () { return (location.pathname.split('/').filter(Boolean)[1] || '').replace(/[^a-z0-9-]/g, ''); };
-  Kit.ev = function (name) { try { navigator.sendBeacon('/api/public/event', new Blob([JSON.stringify({ name: name, ref: Kit.slug() })], { type: 'application/json' })); } catch (e) { /* abaikan */ } };
+  Kit.ev = function (name) { if (/^app\.edu\.rutusdev\.com$/.test(location.hostname) || document.documentElement.classList.contains('edu-app')) return; try { navigator.sendBeacon('/api/public/event', new Blob([JSON.stringify({ name: name, ref: Kit.slug() })], { type: 'application/json' })); } catch (e) { /* abaikan */ } };
   var started = false; Kit.started = function () { if (!started) { started = true; Kit.ev('tool_workflow_started'); } };
   // Kontrol formulir berlabel (aksesibel): Kit.f(id, label, {type, value, rows, options, ph, help})
   Kit.f = function (id, label, o) {

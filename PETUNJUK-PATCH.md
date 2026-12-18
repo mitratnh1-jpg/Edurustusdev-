@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+- **Android: siap dibangun dan diaudit untuk Play.**
+  - Footer donasi dihapus dari semua studio dan SADIRA di app (footer tidak dirender atau disembunyikan, `#donasi` tidak terbuka). Footer `/akun/` tetap (privasi, hapus akun).
+  - Proyek TWA `android/` (Bubblewrap 1.28.1): API 36, `billing:1.2.0` (Play Billing Library 8), tanpa SDK iklan/analitik, kunci unggah hanya dari variabel lingkungan. Workflow `.github/workflows/android-aab.yml` membangun AAB dan mengunggahnya sebagai artefak.
+  - `npm run test:android` (masuk `test:app`) mengaudit wrapper; `npm run test:release` gagal selama `assetlinks.json` belum berisi fingerprint Play App Signing.
+  - Berkas `/media/edu/*`: `Cache-Control: private, max-age=86400` (sebelumnya `immutable` 1 tahun), `noindex`, `no-referrer`, `nosniff`. Hapus akun dan pembersihan retensi membuang cache semua berkas di host web dan app (sebelumnya hanya 200 pertama, dan retensi tidak membuang cache sama sekali). Peringatan "Jangan unggah data pribadi murid" di Berkas.
+    - Beban server: peramban meminta ulang berkas paling cepat sekali sehari per orang; permintaan itu dilayani cache Worker, bukan R2.
+  - Analitik mati di host app (kunjungan, peristiwa, Web Analytics). Data safety dan privasi diperbarui.
+  - **Langkah manual:** secret GitHub kunci unggah, jalankan workflow Android AAB, isi fingerprint lalu `npm run test:release`, cek Web Analytics hanya untuk `edu.rutusdev.com`, uji jalur internal. Detail di `docs/play-store.md`.
 - **Google Play Billing: prabayar dan purchase intent.**
   - Rilis pertama prabayar (tanpa perpanjangan otomatis). Produk `hadir_pro_guru` (base plan `monthly-prepaid`), opsional `hadir_pro_guru_tahunan` (`annual-prepaid`). Dua produk karena dari TWA hanya satu base plan per produk yang bisa dibeli (Android Browser Helper Billing 1.2.0).
   - Migrasi `supabase/migrations/20270101000006_edu_play_intent.sql` (idempotent): kolom `play_products.base_plan_id`, bawaan `billing = 'prepaid'`, tabel `edu.play_intents`, `server_play` baru (aksi `intent`, klaim token baru wajib niat beli, tanpa pengaitan ulang otomatis, perpanjangan hanya dari token milik akun yang sama).

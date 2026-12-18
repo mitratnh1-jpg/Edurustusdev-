@@ -91,7 +91,7 @@ const pngOf = (w, h, n = 40) => { const b = new Uint8Array(n); b.set([137, 80, 7
 const png = pngOf(1600, 900);
 r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png', 'X-Name': 'logo.png' }), body: png }); j = await r.json();
 ok(r.status === 200 && /^\/media\/edu\/[a-z0-9]{24}\.png$/.test(j.url), 'unggah gambar');
-r = await call(j.url); ok(r.status === 200 && r.headers.get('cache-control').includes('immutable') && r.headers.get('content-type') === 'image/png', 'gambar tersaji publik dengan cache panjang');
+r = await call(j.url); ok(r.status === 200 && r.headers.get('cache-control') === 'private, max-age=86400' && /noindex/.test(r.headers.get('x-robots-tag') || '') && r.headers.get('referrer-policy') === 'no-referrer' && r.headers.get('content-type') === 'image/png', 'berkas tersaji lewat tautan acak: cache peramban 1 hari, tanpa indeks, tanpa referrer');
 r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'text/html' }), body: '<script>' }); ok(r.status === 415, 'HTML ditolak');
 r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png', 'X-Name': 'salin.png' }), body: png }); let j2 = await r.json(); ok(j2.duplicate && j2.key === j.key && db.prepare('SELECT COUNT(*) AS n FROM edu_files WHERE uid = ?').get(U1).n === 1, 'berkas sama tidak disimpan dua kali (kunci hash)');
 r = await call('/api/edu/files', { method: 'POST', headers: auth(T1, { 'Content-Type': 'image/png' }), body: pngOf(800, 600, 800 * 1024) }); ok(r.status === 413, 'gambar di atas 750 KB ditolak');
@@ -345,7 +345,11 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
   r = await delReq({ confirm: 'HAPUS' }); j = await r.json();
   ok(r.status === 502 && !j.ok && /belum tuntas/.test(j.detail) && !del.length && db.prepare('SELECT COUNT(*) n FROM edu_docs WHERE uid = ?').get(U4).n === 1, 'Hapus akun: pembersihan data gagal, tidak ok dan akun tidak dihapus');
   MEDIA.delete = r2del;
+  const purged = new Set(), prevC = globalThis.caches;
+  globalThis.caches = { default: { async match() { return undefined; }, async put() {}, async delete(k) { purged.add(k.url); return true; } } };
   fail500 = true; r = await delReq({ confirm: 'HAPUS' }); j = await r.json();
+  globalThis.caches = prevC;
+  ok(['http://localhost:8787', 'https://app.edu.rutusdev.com'].every(o => purged.has(o + '/media/edu/' + U4 + '/f1.webp') && purged.has(o + '/media/edu/' + U4 + '/b1202.webp')) && [...purged].filter(u => u.includes('/media/edu/')).length === 2 * 1204, 'Hapus akun: cache semua berkas dibuang di host web dan app (lebih dari 200 berkas)');
   ok(r.status === 502 && !j.ok && del.length === 1 && db.prepare('SELECT COUNT(*) n FROM edu_files WHERE uid = ?').get(U4).n === 0 && ![...R2.keys()].some(k => k.startsWith('edu/' + U4)), 'Hapus akun: data terhapus lebih dulu, layanan akun gagal tetap 502');
   fail500 = false; r = await delReq({ confirm: 'HAPUS' }); j = await r.json();
   const h = del[del.length - 1];

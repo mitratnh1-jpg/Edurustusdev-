@@ -1,5 +1,5 @@
 import { type Env, type Row, json, clip, clientIp, nowIso } from './util';
-import { okOrigin } from './app-host';
+import { APP_HOST, okOrigin } from './app-host';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
 import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
 import { reportPageId } from './contact';
@@ -283,7 +283,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     }
     if (m === 'DELETE' && seg[1] && FILE_RE.test(seg[1])) {
       const r = await env.DB.prepare('DELETE FROM edu_files WHERE key = ? AND uid = ? RETURNING key').bind(seg[1], uid).first<Row>();
-      if (r) ctx.waitUntil(Promise.all([env.MEDIA.delete('edu/' + seg[1]), typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default.delete(new Request(new URL(req.url).origin + '/media/edu/' + seg[1])) : null]));
+      if (r) { const c = edgeCache(); ctx.waitUntil(Promise.all([env.MEDIA.delete('edu/' + seg[1]), ...(c ? hosts(env, new URL(req.url).origin).map(o => c.delete(new Request(o + '/media/edu/' + seg[1])).catch(() => false)) : [])])); }
       return json({ ok: true });
     }
   }
@@ -578,17 +578,24 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   return qfail('invalid', 'Aksi tidak dikenal.');
 }
 
+const fileHeaders = (h: Headers) => {
+  h.set('Cache-Control', 'private, max-age=86400');
+  h.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  h.set('Referrer-Policy', 'no-referrer');
+  h.set('X-Content-Type-Options', 'nosniff');
+};
+
 export async function serveEduFile(env: Env, name: string, head: boolean, req?: Request, ctx?: ExecutionContext): Promise<Response> {
   if (!FILE_RE.test(name)) return new Response('Not found', { status: 404 });
   const cache = typeof caches !== 'undefined' && req ? (caches as unknown as { default: Cache }).default : null, ck = req ? new Request(new URL(req.url).origin + '/media/edu/' + name) : null;
   if (cache && ck) {
     const hit = await cache.match(ck);
-    if (hit) { const r = new Response(head ? null : hit.body, hit); r.headers.set('Cache-Control', 'public, max-age=31536000, immutable'); return r; }
+    if (hit) { const r = new Response(head ? null : hit.body, hit); fileHeaders(r.headers); return r; }
   }
   const o = await env.MEDIA.get('edu/' + name);
   if (!o) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, max-age=300' } });
   const h = new Headers(); o.writeHttpMetadata(h);
-  h.set('Cache-Control', 'public, max-age=31536000, immutable'); h.set('ETag', o.httpEtag); h.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  fileHeaders(h); h.set('ETag', o.httpEtag); h.set('Cross-Origin-Resource-Policy', 'cross-origin');
   if (name.endsWith('.pdf')) h.set('Content-Disposition', 'inline');
   const res = new Response(head ? null : o.body, { headers: h });
   if (cache && ck && !head && ctx) { const c = res.clone(), e = new Response(c.body, c); e.headers.set('Cache-Control', 'public, max-age=86400'); ctx.waitUntil(cache.put(ck, e)); }
@@ -787,8 +794,10 @@ export async function eduCleanup(env: Env): Promise<void> {
   for (const uid of (r.data as unknown[]).map(String).filter(x => UUID_RE.test(x) && ok.has(x))) await purgeUser(env, uid);
 }
 
+const hosts = (env: Env, origin?: string) => [...new Set([origin, env.ALLOWED_ORIGIN || 'https://edu.rutusdev.com', 'https://' + APP_HOST].filter((x): x is string => !!x).map(x => x.replace(/\/$/, '')))];
+
 export async function purgeUser(env: Env, uid: string, origin?: string): Promise<void> {
-  const c = origin ? edgeCache() : null;
+  const c = edgeCache(), all = hosts(env, origin);
   for (let round = 0; round < 50; round++) {
     const f = await env.DB.prepare('SELECT rowid AS r, key FROM edu_files WHERE uid = ? ORDER BY rowid LIMIT 1000').bind(uid).all<Row>();
     const pg = await env.DB.prepare('SELECT rowid AS r, id FROM edu_pages WHERE uid = ? ORDER BY rowid LIMIT 1000').bind(uid).all<Row>();
@@ -801,7 +810,10 @@ export async function purgeUser(env: Env, uid: string, origin?: string): Promise
       env.DB.prepare('DELETE FROM edu_files WHERE uid = ? AND rowid <= ?').bind(uid, top(f.results)),
       env.DB.prepare('DELETE FROM edu_pages WHERE uid = ? AND rowid <= ?').bind(uid, top(pg.results)),
     ]);
-    if (c) await Promise.all(ids.map(id => c.delete(new Request(origin + '/s/' + id))).concat(files.slice(0, 200).map(k => c.delete(new Request(origin + '/media/edu/' + k))))).catch(() => undefined);
+    if (c) {
+      const urls = all.flatMap(o => ids.map(id => o + '/s/' + id).concat(files.map(k => o + '/media/edu/' + k)));
+      for (let i = 0; i < urls.length; i += 100) await Promise.all(urls.slice(i, i + 100).map(u => c.delete(new Request(u)).catch(() => false)));
+    }
   }
   const left = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM edu_files WHERE uid = ?) + (SELECT COUNT(*) FROM edu_pages WHERE uid = ?) AS n').bind(uid, uid).first<Row>();
   if (Number(left?.n || 0) > 0) throw new Error('purge incomplete');

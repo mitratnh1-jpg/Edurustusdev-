@@ -172,6 +172,37 @@ const NAV = { name: 'Navigasi utama' };
   await ctx.close();
 }
 
+{
+  const ctx = await ctxOf(360, true, true, meOf([...ALL, 'sadira'])), page = await ctx.newPage();
+  const scan = () => {
+    const vis = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+    const foot = [...document.querySelectorAll('footer, .edu-ft, #ftr')].filter(e => vis(e) && e.innerText.trim());
+    const don = [...document.querySelectorAll('a, button')].filter(e => vis(e) && /dona/i.test(e.innerText + ' ' + (e.getAttribute('href') || '')));
+    return { foot: foot.length, don: don.length };
+  };
+  for (const slug of [...ALL, 'sadira']) {
+    await page.goto(ORIGIN + '/akun/?app=1#app/' + slug);
+    await page.locator('iframe').waitFor({ state: 'attached', timeout: 15000 });
+    const mulai = page.getByRole('button', { name: /^Mulai/ });
+    if (await mulai.count()) await mulai.first().click();
+    await page.frameLocator('iframe').locator('body').waitFor({ timeout: 15000 });
+    await page.waitForTimeout(1500);
+    const fr = page.frames().find(f => f !== page.mainFrame() && f.url().includes('/tools/'));
+    const r = fr ? await fr.evaluate(scan) : { foot: -1, don: -1 };
+    ok(r.foot === 0 && r.don === 0, `app ${slug}: tanpa footer donasi`);
+  }
+  for (const pth of ['/tools/sadira/', '/tools/sadira/panduan/']) {
+    await page.goto(ORIGIN + pth);
+    await page.waitForTimeout(1200);
+    const r = await page.evaluate(scan);
+    ok(r.don === 0 && r.foot === 0, `app ${pth}: tanpa footer donasi`);
+  }
+  await page.goto(ORIGIN + '/tools/lesson-planner/#donasi');
+  await page.waitForTimeout(1200);
+  ok(!/Dukung|Donasi/i.test(await page.locator('body').innerText()), 'app: #donasi tidak membuka halaman donasi');
+  await ctx.close();
+}
+
 await b.close(); srv.close();
 console.log(fail ? `NAVIGASI APP GAGAL (${fail})` : 'NAVIGASI APP LULUS');
 process.exit(fail ? 1 : 0);

@@ -22,16 +22,19 @@ export function appGuard(env: Env, url: URL): Response | null {
   return new Response(null, { status: 301, headers: { Location: web + p + url.search, 'Cache-Control': 'public, max-age=3600' } });
 }
 
+const DROP = { element(e: Element) { e.remove(); } };
 export const AKUN_HTML = /^\/akun(\/|\/index\.html)?$/;
 const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0369A1">';
 export async function akunPage(req: Request, env: Env, url: URL): Promise<Response> {
   const r = await env.ASSETS.fetch(req);
   if (!isAppHost(url) || r.status !== 200 || !/text\/html/i.test(r.headers.get('Content-Type') || '')) return r;
-  const t = new HTMLRewriter().on('head', { element(e) { e.append(HEAD_APP, { html: true }); } }).on('script[src^="/bot-fab.js"]', { element(e) { e.remove(); } }).transform(r);
+  const t = new HTMLRewriter().on('head', { element(e) { e.append(HEAD_APP, { html: true }); } }).on('script[src^="/bot-fab.js"]', DROP).on('script[src^="/visit.js"]', DROP).on('script[src*="cloudflareinsights.com"]', DROP).transform(r);
   const o = new Response(t.body, t);
   o.headers.delete('Content-Length');
   o.headers.set('X-Robots-Tag', 'noindex, nofollow');
   const pp = o.headers.get('Permissions-Policy');
   if (pp) o.headers.set('Permissions-Policy', pp.replace(/payment=\(\)/, 'payment=(self)'));
+  const csp = o.headers.get('Content-Security-Policy');
+  if (csp) o.headers.set('Content-Security-Policy', csp.replace(/ https:\/\/(static\.)?cloudflareinsights\.com/g, ''));
   return o;
 }

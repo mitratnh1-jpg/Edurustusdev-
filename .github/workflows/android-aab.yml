@@ -1,0 +1,42 @@
+name: Android AAB
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', 'web/public/.well-known/assetlinks.json', '.github/workflows/android-aab.yml']
+permissions: { contents: read }
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/android-wrapper.mjs
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: Kunci unggah
+        env: { K: '${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}' }
+        run: if [ -n "$K" ]; then echo "$K" | base64 -d > "$RUNNER_TEMP/upload.keystore"; echo "ANDROID_KEYSTORE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"; fi
+      - name: Build AAB
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: '${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}'
+          ANDROID_KEY_ALIAS: '${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}'
+          ANDROID_KEY_PASSWORD: '${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}'
+        run: chmod +x gradlew && ./gradlew --no-daemon bundleRelease
+      - name: Periksa AAB
+        run: |
+          f=android/app/build/outputs/bundle/release/app-release.aab
+          test -f "$f"
+          unzip -p "$f" base/manifest/AndroidManifest.xml > /dev/null
+          sha256sum "$f" | tee aab.sha256
+          if [ -n "$ANDROID_KEYSTORE" ]; then jarsigner -verify "$f" > /dev/null && echo "Bertanda tangan kunci unggah"; else echo "Tanpa tanda tangan: isi secret kunci unggah untuk AAB yang bisa diunggah ke Play"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadir-guru-aab
+          retention-days: 30
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            aab.sha256

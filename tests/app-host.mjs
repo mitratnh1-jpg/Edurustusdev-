@@ -19,21 +19,26 @@ r = await go(APP, '/robots.txt');
 { const t = await r.text(); ok(r.status === 200 && t.includes('Disallow: /') && t.indexOf('Allow: /.well-known/assetlinks.json') > -1 && t.indexOf('Allow: /.well-known/assetlinks.json') < t.indexOf('Disallow: /'), 'host app: robots.txt melarang indeks kecuali assetlinks.json'); }
 ok(H.appGuard(env, new URL('https://app.edu.rutusdev.com/.well-known/assetlinks.json')) === null, 'host app: assetlinks.json tidak diarahkan');
 {
-  globalThis.HTMLRewriter = class { constructor() { this.h = []; } on(s, h) { this.h.push([s, h]); return this; } transform(res) { const self = this; return new Response(new ReadableStream({ async start(c) { let t = await res.text(); for (const [sel, h] of self.h) { if (sel === 'head') { let add = ''; h.element({ append: (x) => { add += x; } }); t = t.replace('</head>', add + '</head>'); } else { const m = /^script\[src\^="([^"]+)"\]$/.exec(sel); if (!m) throw new Error('selektor tak dikenal ' + sel); t = t.replace(/<script\b[^>]*\bsrc="([^"]*)"[^>]*><\/script>/g, (all, src) => { if (!src.startsWith(m[1])) return all; let gone = false; h.element({ remove: () => { gone = true; } }); return gone ? '' : all; }); } } c.enqueue(new TextEncoder().encode(t)); c.close(); } }), res); } };
-  const HTML = '<!doctype html><html><head><title>x</title><script src="/visit.js" defer></script><script src="/bot-fab.js" defer></script></head><body></body></html>';
-  const CSP = "default-src 'self'; manifest-src 'self'";
+  globalThis.HTMLRewriter = class { constructor() { this.h = []; } on(s, h) { this.h.push([s, h]); return this; } transform(res) { const self = this; return new Response(new ReadableStream({ async start(c) { let t = await res.text(); for (const [sel, h] of self.h) { if (sel === 'head') { let add = ''; h.element({ append: (x) => { add += x; } }); t = t.replace('</head>', add + '</head>'); } else { const m = /^script\[src(\^|\*)="([^"]+)"\]$/.exec(sel); if (!m) throw new Error('selektor tak dikenal ' + sel); t = t.replace(/<script\b[^>]*\bsrc="([^"]*)"[^>]*><\/script>/g, (all, src) => { if (m[1] === '^' ? !src.startsWith(m[2]) : !src.includes(m[2])) return all; let gone = false; h.element({ remove: () => { gone = true; } }); return gone ? '' : all; }); } } c.enqueue(new TextEncoder().encode(t)); c.close(); } }), res); } };
+  const HTML = '<!doctype html><html><head><title>x</title><script src="/visit.js" defer></script><script src="/bot-fab.js" defer></script><script src="https://static.cloudflareinsights.com/beacon.min.js" defer></script></head><body></body></html>';
+  const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'", CSP_APP = "default-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'";
   const e2 = { ...env, ASSETS: { fetch: async () => new Response(HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache', 'Permissions-Policy': 'camera=(), payment=(), usb=()' } }) } };
   const g2 = (host, p) => w.fetch(new Request(`https://${host}${p}`), e2, ctx);
   for (const p of ['/akun/', '/akun', '/akun/index.html']) {
     r = await g2(APP, p); const t = await r.text();
-    ok(r.status === 200 && t.includes('<link rel="manifest" href="/manifest.webmanifest">') && t.includes('name="theme-color"') && r.headers.get('Content-Security-Policy') === CSP && r.headers.get('Cache-Control') === 'no-cache' && /noindex/.test(r.headers.get('X-Robots-Tag') || ''), `host app: ${p} memuat manifest statis, header aset utuh`);
-    ok(!t.includes('bot-fab.js') && t.includes('<script src="/visit.js" defer></script>'), `host app: ${p} tanpa chatbot (bot-fab.js dibuang), skrip lain utuh`);
+    ok(r.status === 200 && t.includes('<link rel="manifest" href="/manifest.webmanifest">') && t.includes('name="theme-color"') && r.headers.get('Content-Security-Policy') === CSP_APP && r.headers.get('Cache-Control') === 'no-cache' && /noindex/.test(r.headers.get('X-Robots-Tag') || ''), `host app: ${p} memuat manifest statis, header aset utuh`);
+    ok(!t.includes('bot-fab.js') && !t.includes('visit.js') && !t.includes('cloudflareinsights') && t.includes('<title>x</title>'), `host app: ${p} tanpa chatbot, hitungan kunjungan, dan Web Analytics`);
     ok(r.headers.get('Permissions-Policy') === 'camera=(), payment=(self), usb=()', `host app: ${p} mengizinkan PaymentRequest dari halaman sendiri (Google Play Billing)`);
     r = await g2(WEB, p);
     ok(r.headers.get('Permissions-Policy') === 'camera=(), payment=(), usb=()', `host web: ${p} tetap memblokir PaymentRequest`);
     ok((await r.text()) === HTML && r.headers.get('Content-Security-Policy') === CSP && !r.headers.get('X-Robots-Tag'), `host web: ${p} tetap tanpa manifest, tidak berubah`);
   }
   delete globalThis.HTMLRewriter;
+}
+for (const p of ['/api/public/visit', '/api/public/event']) {
+  const hit = [], e3 = { ...env, DB: { prepare: () => { hit.push(1); throw new Error('DB tidak boleh dipakai'); } } };
+  r = await w.fetch(new Request(`https://${APP}${p}`, { method: 'POST', headers: { Origin: 'https://' + APP, 'Content-Type': 'application/json' }, body: JSON.stringify({ p: '/akun/', name: 'tool_workflow_started', ref: 'x' }) }), e3, ctx);
+  ok(r.status === 204 && !hit.length, `host app: ${p} tidak mencatat apa pun`);
 }
 for (const p of ['/sitemap.xml', '/ads.txt', '/feed.xml']) { r = await go(APP, p); ok(r.status === 404, `host app: ${p} 404`); }
 r = await go(APP, '/about/?x=1');

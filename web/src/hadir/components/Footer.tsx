@@ -1,7 +1,8 @@
 import React from 'react';
 import { Code2, UserRound } from 'lucide-react';
+import { isApp } from '../../lib/appMode';
 
-export const Footer: React.FC = () => (
+export const Footer: React.FC = () => isApp() ? null : (
   <footer className="no-print mt-10 bg-[#080B14] text-white rounded-t-[28px]">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div className="space-y-2 min-w-0">
