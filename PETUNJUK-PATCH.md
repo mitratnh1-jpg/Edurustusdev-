@@ -3,6 +3,7 @@
 ## Ringkasan
 
 - **Host app: `/akun/` tanpa chatbot.** Di `app.edu.rutusdev.com`, Worker membuang `<script src="/bot-fab.js">` dari HTML `/akun/` (HTMLRewriter yang sama dengan penyisipan manifest), dan `bot-fab.js` sendiri berhenti bila berjalan di host app (atau `?app=1` di localhost). Tombol Asisten di `edu.rutusdev.com/akun/` tidak berubah. Tanpa migrasi, tanpa beban server baru.
+- **Host app: tanpa tautan ke rutusdev.com.** Situs rutusdev.com memuat daftar harga jasa web, jadi kredit "developed by @hndx07" disembunyikan di mode app: aturan CSS `.edu-app a[href^="https://rutusdev.com"]` di `edu-head.css` (berlaku di `/akun/` dan semua alat yang memuat `edu-ruang.js`), dan skrip kecil baru `web/public/edu-app.js` untuk panduan SADIRA yang tidak memuat `edu-ruang.js`. Di web semua tautan tetap tampil.
 - **Uji `test:app`: `/s/` di host web diuji sungguhan.** Mock kini punya binding `MEDIA` palsu; uji memeriksa status 200, isi guru utuh, tautan lapor, CSP sandbox, dan 404 untuk halaman yang tidak ada (sebelumnya hanya "bukan pengalihan", sementara Worker diam-diam melempar TypeError). Tanpa perubahan kode produksi.
 - **Google Play: teks netral dan jalur lapor konten guru.**
   - Mode app: `APP_NOTE` kini "Akses mengikuti paket akun Anda." (sebelumnya "Kelola langganan di situs web."), juga di tab Sekolah, agar tidak terbaca sebagai arahan membayar di luar app. Web tidak berubah.

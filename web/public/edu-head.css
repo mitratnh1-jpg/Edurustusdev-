@@ -49,4 +49,4 @@
 .edu-ft .edu-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 18px;border-radius:999px;background:#fff;color:#0A1F5C;font:700 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;white-space:nowrap}
 .edu-ft .edu-cta a:hover{background:#FFD84D}
 @media print{.edu-ft{display:none!important}}
-.edu-app a[href^="/donasi"],.edu-app a[href*="/donasi/"],.edu-app [data-donasi],.edu-app .edu-cta,.edu-app .edu-ft-don,.edu-app a[href="/apps/"],.edu-app a[href^="/akun/?"][href*="pilih="]{display:none!important}
+.edu-app a[href^="/donasi"],.edu-app a[href*="/donasi/"],.edu-app [data-donasi],.edu-app .edu-cta,.edu-app .edu-ft-don,.edu-app a[href="/apps/"],.edu-app a[href^="/akun/?"][href*="pilih="],.edu-app a[href^="https://rutusdev.com"],.edu-app a[href^="http://rutusdev.com"],.edu-app a[href^="https://www.rutusdev.com"]{display:none!important}
