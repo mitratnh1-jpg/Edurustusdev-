@@ -15,7 +15,6 @@ jobs:
       - run: node tests/android-wrapper.mjs
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@v3
       - name: Kunci unggah
         env: { K: '${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}' }
         run: if [ -n "$K" ]; then echo "$K" | base64 -d > "$RUNNER_TEMP/upload.keystore"; echo "ANDROID_KEYSTORE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"; fi
