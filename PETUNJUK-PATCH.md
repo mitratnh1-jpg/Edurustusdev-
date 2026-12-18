@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+- **Tes, dependensi, dan pagar pembelian di database.**
+  - `npm run test:app` kini tanpa peramban (lulus langsung setelah `npm ci`). Uji Chromium pindah ke `npm run test:app:e2e` (`tests/app-no-purchase.mjs`, `tests/e2e-sadira-mode.mjs`, `tests/e2e-sadira-pulse.mjs`). Playwright `1.63.0` dipatok di `devDependencies`; browser dipasang sekali dengan `npx playwright install chromium`. Uji e2e Quiz Studio belum ikut karena usang sejak wizard dan perlu ditulis ulang.
+  - Vite 5.4.21 → 6.4.6 (esbuild 0.21.5 → 0.25.12). Vite 5 tidak punya rilis tertambal untuk celah dev-server; 6.4.6 adalah rilis tertambal terdekat dan kompatibel dengan `@vitejs/plugin-react` 4 dan `@tailwindcss/vite` 4. `npm audit`: 0 celah. Hasil build tidak berubah perilaku.
+  - Migrasi `supabase/migrations/20270101000002_edu_tolak_beli_app.sql`: `edu.assert_not_app_origin()` menolak RPC pembelian/pesanan yang datang dari `https://app.edu.rutusdev.com` (`edu_checkout`, `edu_order_submit`, `edu_order_cancel`, `teacher_payment_create`, `teacher_payment_submit`, `teacher_payment_cancel`). Badan fungsi disalin persis dari definisi yang berlaku, hanya ditambah satu baris di awal. Idempoten. Uji `supabase/tests/edu_tolak_beli_app.sql` (18 uji); uji SQL lama tetap lulus. **Langkah manual:** terapkan migrasi ini sesudah dua migrasi SADIRA. Rollback: terapkan ulang definisi fungsi dari migrasi sebelumnya lalu `drop function edu.assert_not_app_origin();`.
+  - Beban server: tidak ada. Satu pembacaan pengaturan per panggilan RPC pembelian.
 - **Kepatuhan Google Play (rilis pertama, konsumsi-saja).**
   - Hapus akun jujur: data D1/R2 dihapus lebih dulu (berulang sampai habis, termasuk akun dengan lebih dari 1000 berkas), baru akun di layanan akun. Bila salah satu gagal, respons 502 dan aman diulang; `{ ok: true }` hanya setelah keduanya selesai. Cron `purge_check` tetap ada.
   - Halaman publik `/hapus-akun/` (diindeks, di sitemap dan footer) untuk orang yang tidak bisa masuk atau sudah mencopot aplikasi: langkah, data yang terhapus dan tersisa, formulir permintaan (Turnstile, rate limit, masuk ke pesan kontak di panel admin, diproses manual setelah verifikasi email). URL ini dipakai di Play Console.

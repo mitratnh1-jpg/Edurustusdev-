@@ -39,7 +39,17 @@ Lokal tanpa Access: `ALLOWED_ORIGIN` di `wrangler.jsonc` harus `http://localhost
 
 ## Pengujian
 
-`npm run test:quiz`: schema/parser/importer Quiz Studio + Apps Script (layanan Google tiruan). E2E opsional: `PLAYWRIGHT_MODULES=... node tests/e2e-quiz-studio.mjs`.
+`npm run test:quiz`: schema/parser/importer Quiz Studio + Apps Script (layanan Google tiruan).
+
+`npm run test:app`: host app (`app.edu.rutusdev.com`) tanpa peramban. Lulus langsung setelah `npm ci`.
+
+`npm run test:app:e2e`: uji peramban (Chromium lewat Playwright): `tests/app-no-purchase.mjs`, `tests/e2e-sadira-mode.mjs`, `tests/e2e-sadira-pulse.mjs`. Playwright dipatok di `devDependencies` (`1.63.0`), tetapi browsernya tidak ikut `npm ci`. Pasang sekali:
+
+```
+npx playwright install chromium
+```
+
+`tests/e2e-quiz-studio.mjs` dan `tests/e2e-quiz-video.mjs` belum ikut `test:app:e2e`: keduanya usang sejak Quiz Studio menjadi wizard empat langkah dan perlu ditulis ulang.
 
 `npm run test:edu` (Node ≥ 22.5): API Edu PRO (cadangan, pengumpul hasil, penilaian, kuota, admin, pembersihan) dengan D1 tiruan.
 
