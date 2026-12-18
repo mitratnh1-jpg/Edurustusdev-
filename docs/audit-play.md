@@ -21,7 +21,7 @@ Catatan kondisi sistem sebelum aplikasi Android (TWA) dibangun. Dokumen ini tida
 
 | Risiko | Penanganan |
 |---|---|
-| Pembayaran memakai RPC database cloud langsung dari peramban (`edu_checkout`, `edu_order_cancel`, `teacher_payment_create`, `teacher_payment_cancel`), jadi Worker tidak bisa memblokirnya di host app | Yang dijamin hanya **tidak ada antarmuka beli** di host app: tombol beli, keranjang, paket, harga, paket sekolah, SADIRA, dan donasi disembunyikan, dan `#paket`, `#keranjang`, `#checkout` dialihkan ke beranda. Hak akses tetap dihitung server. Diuji oleh `tests/app-no-purchase.mjs` (bagian dari `npm run test:app`) |
+| Pembayaran memakai RPC database cloud langsung dari peramban (`edu_checkout`, `edu_order_cancel`, `teacher_payment_create`, `teacher_payment_cancel`), jadi Worker tidak bisa memblokirnya di host app | Yang dijamin hanya **tidak ada antarmuka beli** di host app: tombol beli, keranjang, paket, harga, paket sekolah, SADIRA, dan donasi disembunyikan, dan `#paket`, `#keranjang`, `#checkout` dialihkan ke beranda. Hak akses tetap dihitung server. Diuji oleh `tests/app-no-purchase.mjs` (`npm run test:app:e2e`). Sejak migrasi `20270101000002_edu_tolak_beli_app.sql`, RPC pembelian juga menolak permintaan ber-Origin host app (`edu.assert_not_app_origin()`) |
 | Aset statis (`/tools/*`, `/assets/*`) tidak melewati Worker, jadi tidak mendapat header noindex di host app | `robots.txt` host app menolak semua perayap (kecuali `assetlinks.json`); host app tidak ditautkan dari mana pun. HTML `/akun/` kini lewat Worker dan diberi noindex di host app |
 | Penghapusan kursi sekolah tidak langsung menghapus cache `edu_ent` | Kedaluwarsa paling lama 10 menit; dicatat untuk perbaikan berikutnya |
 | Login di host app butuh izin asal baru | Langkah manual di `docs/play-store.md` |
@@ -30,7 +30,7 @@ Catatan kondisi sistem sebelum aplikasi Android (TWA) dibangun. Dokumen ini tida
 
 ## Tes tanpa jalur beli
 
-`tests/app-no-purchase.mjs` membangun `web/dist` (lewati dengan `APP_NO_BUILD=1` bila sudah dibangun), menyajikannya di localhost, lalu membuka `/akun/?app=1` di Chromium dengan sesi tiruan dan respons database cloud tiruan. Yang diperiksa:
+`tests/app-no-purchase.mjs` (`npm run test:app:e2e`, butuh `npx playwright install chromium`) membangun `web/dist` (lewati dengan `APP_NO_BUILD=1` bila sudah dibangun), menyajikannya di localhost, lalu membuka `/akun/?app=1` di Chromium dengan sesi tiruan dan respons database cloud tiruan. Yang diperiksa:
 
 - kontrol: tampilan web (`?app=0`) memang punya harga atau tombol beli, sehingga pemeriksaan tidak lulus kosong;
 - mode app untuk akun PRO dan akun tanpa paket: tidak ada teks `Rp`, tombol beli/perpanjang/upgrade/keranjang/checkout/bayar, paket sekolah, SADIRA, donasi, atau tautan pembayaran, di beranda dan semua tab;

@@ -34,7 +34,7 @@ PRO Sekolah hanya dijual di web.
 
 ### Uji
 
-`npm run test:app` memeriksa pengalihan, blokir, robots, noindex, Origin, dan logika `isApp()`, termasuk bahwa host web tidak berubah.
+`npm run test:app` (tanpa peramban) memeriksa pengalihan, blokir, robots, noindex, Origin, manifest statis, dan logika `isApp()`, termasuk bahwa host web tidak berubah. `npm run test:app:e2e` menjalankan uji Chromium (`tests/app-no-purchase.mjs` dan uji e2e SADIRA); butuh `npx playwright install chromium` sekali.
 
 Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog harga.
 
@@ -70,7 +70,8 @@ Model monetisasi rilis pertama: **konsumsi-saja**. Tidak ada pembelian, keranjan
 - Kebijakan privasi (`/privacy/`): target pengguna guru dewasa, data murid yang dimasukkan guru, pihak ketiga dan perannya, retensi per jenis data, dua jalur hapus akun, kontak, tanggal pembaruan.
 - Matriks Data safety: `docs/data-safety.md`.
 - Pemberitahuan AI (`web/src/lib/aiNotice.ts`, hanya `isApp()`): jendela satu kali (tanda `edu.ai-notice` di localStorage) sebelum prompt AI pertama disalin di Lesson Planner (Prompt Induk, impor slide AI, panduan Excel) dan Assessment Studio. Fitur AI di app hanya menyalin prompt untuk ditempel guru ke layanan AI pilihannya; Asisten (Workers AI) hanya ada di situs web. X membatalkan tanpa menandai.
-- Tes tanpa jalur beli: `tests/app-no-purchase.mjs`, dijalankan oleh `npm run test:app` (lihat `docs/audit-play.md`).
+- Tes tanpa jalur beli: `tests/app-no-purchase.mjs`, dijalankan oleh `npm run test:app:e2e` (lihat `docs/audit-play.md`).
+- Penolakan di database cloud: migrasi `supabase/migrations/20270101000002_edu_tolak_beli_app.sql` menambah `edu.assert_not_app_origin()`, yang membaca `current_setting('request.headers', true)` dan menolak bila `origin` = `https://app.edu.rutusdev.com` (huruf besar dan garis miring akhir dinormalkan). Dipanggil di awal `edu_checkout`, `edu_order_submit`, `edu_order_cancel`, `teacher_payment_create`, `teacher_payment_submit`, dan `teacher_payment_cancel`. Panggilan dari Worker (tanpa Origin) dan dari situs web tetap berjalan. Fungsi ini tidak bisa dipanggil langsung oleh `anon`/`authenticated`. Uji: `supabase/tests/edu_tolak_beli_app.sql` (18 uji). Origin bisa dipalsukan oleh klien selain peramban, jadi ini pagar tambahan agar app tidak bisa membeli, bukan kontrol keamanan; hak akses tetap dihitung server. **Langkah manual:** terapkan migrasi ini di database cloud. Bila nanti ada migrasi yang mengganti salah satu fungsi itu, sertakan lagi `perform edu.assert_not_app_origin();` di awal badannya.
 - Tidak ada SDK iklan atau analitik di paket Android.
 
 ### Evaluasi `scope` manifest
