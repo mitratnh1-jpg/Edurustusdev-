@@ -22,12 +22,13 @@ const session = { access_token: token, refresh_token: 'r', token_type: 'bearer',
 const future = new Date(Date.now() + 30 * 864e5).toISOString();
 const TRIAL = { status: 'active', plan: 'pro-gratis', plan_name: 'PRO Gratis', features: ['hadir', 'learning-media-studio'], docs_limit: 10, storage_mb: 100, submissions_month: 60, valid_until: future, trial: true, items: [{ plan: 'pro-gratis', name: 'PRO Gratis', kind: 'bundle', features: ['hadir', 'learning-media-studio'], ends_at: future, provisional: false }] };
 const ME = { email: 'guru@uji.id', entitlement: TRIAL, plans: [], orders: [], schools: [], memberships: [], hadir_students: 0, trial: { status: 'active' } };
-const PRODUCT = { id: 'pro_guru_bulanan', plan: 'guru', name: 'PRO Guru', billing: 'auto', students_cap: 200 };
+const PRODUCT = { id: 'hadir_pro_guru', plan: 'guru', name: 'PRO Guru', billing: 'prepaid', base_plan: 'monthly-prepaid', students_cap: 200 };
+const INTENT = '33333333-3333-4333-8333-333333333333';
 const TOKEN = 'tok_' + 'a'.repeat(40);
 
 const b = await chromium.launch();
 async function ctxOf({ app = true, on = true, goods = true, owned = false } = {}) {
-  const st = { verify: [], mine: [] };
+  const st = { verify: [], mine: [], intents: [] };
   const ctx = await b.newContext({ viewport: { width: 320, height: 720 }, serviceWorkers: 'block' });
   await ctx.addInitScript(([k, v, goods, owned, TOKEN, sku]) => {
     localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); localStorage.setItem('edu.alur', '["hadir","learning-media-studio"]');
@@ -35,7 +36,7 @@ async function ctxOf({ app = true, on = true, goods = true, owned = false } = {}
     window.getDigitalGoodsService = async m => {
       if (m !== 'https://play.google.com/billing') throw new Error('metode');
       return {
-        getDetails: async ids => ids.map(id => ({ itemId: id, title: 'PRO Guru', price: { currency: 'IDR', value: '49000' }, subscriptionPeriod: 'P1M', freeTrialPeriod: 'P7D' })),
+        getDetails: async ids => ids.map(id => ({ itemId: id, title: 'PRO Guru', price: { currency: 'IDR', value: '49000' }, subscriptionPeriod: 'P1M' })),
         listPurchases: async () => owned ? [{ itemId: sku, purchaseToken: TOKEN }] : []
       };
     };
@@ -52,9 +53,10 @@ async function ctxOf({ app = true, on = true, goods = true, owned = false } = {}
   await ctx.route(ORIGIN + '/api/**', r => {
     const u = new URL(r.request().url());
     if (u.pathname === '/api/edu/play/config') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on, package: 'com.rutusdev.edu.hadir', account: 'x', products: on ? [PRODUCT] : [], mine: st.mine }) });
+    if (u.pathname === '/api/edu/play/intent') { st.intents.push(r.request().postDataJSON()); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, intent: INTENT }) }); }
     if (u.pathname === '/api/edu/play/verify') {
       const body = r.request().postDataJSON(); st.verify.push(body);
-      st.mine = [{ product: PRODUCT.id, name: 'PRO Guru', state: 'active', auto_renew: true, ends_at: future, test: true }];
+      st.mine = [{ product: PRODUCT.id, name: 'PRO Guru', state: 'active', auto_renew: false, billing: 'prepaid', ends_at: future, test: true }];
       return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, access: true, state: 'active', ends_at: future }) });
     }
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ entitlement: TRIAL, usage: { docs: 0, doc_bytes: 0, files: 0, file_bytes: 0, submissions_month: 0, month: '2026-12' } }) });
@@ -71,31 +73,38 @@ const noWeb = async page => {
 {
   const { ctx, st, url } = await ctxOf(), page = await ctx.newPage();
   await page.goto(url);
-  const card = page.locator('[data-produk="pro_guru_bulanan"]');
+  const card = page.locator('[data-produk="hadir_pro_guru"]');
   await card.waitFor({ timeout: 15000 });
   const t = await card.innerText();
   ok(/IDR|49\.000/.test(t) && /\/ bulan/.test(t), 'app: harga dan periode dari Google Play');
-  ok(/diperpanjang otomatis setiap bulan/i.test(t) && /Batalkan kapan saja di Google Play/.test(t), 'app: teks perpanjangan otomatis dan pembatalan');
-  ok(/7 hari/.test(t), 'app: masa uji coba ditampilkan');
+  ok(/Prabayar/.test(t) && /Tidak diperpanjang otomatis/.test(t) && /tidak ada tagihan berulang/.test(t) && !/diperpanjang otomatis setiap/i.test(t), 'app: teks prabayar tanpa perpanjangan otomatis');
   ok(await page.getByRole('button', { name: 'Pulihkan pembelian' }).count() === 1, 'app: tombol pulihkan pembelian');
   ok(await noWeb(page), 'app: tanpa tautan pembelian web dan tanpa harga web');
   ok(st.verify.length === 0, 'app: tanpa pembelian, tidak ada verifikasi otomatis');
-  await card.getByRole('button', { name: /Google Play/ }).click();
+  await card.getByRole('button', { name: 'Beli lewat Google Play' }).click();
+  const konf = card.locator('[data-konfirmasi]');
+  ok(await konf.isVisible() && (await konf.innerText()).includes('guru@uji.id') && st.intents.length === 0 && !(await page.evaluate(() => window.__payReq)), 'app: akun dikonfirmasi dulu sebelum membuka Google Play');
+  await konf.getByRole('button', { name: 'Batal' }).click();
+  ok(await card.locator('[data-konfirmasi]').count() === 0 && st.intents.length === 0, 'app: batal tidak membuat niat beli');
+  await card.getByRole('button', { name: 'Beli lewat Google Play' }).click();
+  await card.getByRole('button', { name: 'Ya, lanjut ke Google Play' }).click();
   await page.getByText('Pembayaran berhasil diverifikasi').waitFor({ timeout: 10000 });
-  ok(st.verify.length === 1 && st.verify[0].token === TOKEN && st.verify[0].product === PRODUCT.id, 'app: token pembelian dikirim ke server untuk diverifikasi');
+  ok(st.intents.length === 1 && st.intents[0].product === PRODUCT.id, 'app: niat beli dibuat untuk produk sebelum pembayaran');
+  ok(st.verify.length === 1 && st.verify[0].token === TOKEN && st.verify[0].product === PRODUCT.id && st.verify[0].intent === INTENT, 'app: token dan niat beli dikirim ke server untuk diverifikasi');
   const req = await page.evaluate(() => window.__payReq);
   ok(req?.[0]?.supportedMethods === 'https://play.google.com/billing' && req?.[0]?.data?.sku === PRODUCT.id, 'app: PaymentRequest memakai Google Play Billing');
   ok(await page.evaluate(() => window.__payDone) === 'success', 'app: pembayaran diselesaikan setelah server memverifikasi');
-  const kelola = page.getByRole('link', { name: 'Kelola atau batalkan di Google Play' });
+  const kelola = page.getByRole('link', { name: 'Lihat di Google Play' });
   await kelola.waitFor({ timeout: 5000 });
-  ok((await kelola.getAttribute('href')).startsWith('https://play.google.com/store/account/subscriptions?sku=pro_guru_bulanan&package=com.rutusdev.edu.hadir'), 'app: tautan kelola langganan Google Play');
+  ok((await kelola.getAttribute('href')).startsWith('https://play.google.com/store/account/subscriptions?sku=hadir_pro_guru&package=com.rutusdev.edu.hadir'), 'app: tautan ke Google Play untuk paket prabayar');
+  ok(/Aktif sampai/.test(await page.locator('[data-play]').innerText()), 'app: tanggal kedaluwarsa paket prabayar ditampilkan');
   ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, 'app 320 px: kartu langganan tanpa geser samping');
   await ctx.close();
 }
 {
   const { ctx, st, url } = await ctxOf({ owned: true }), page = await ctx.newPage();
   await page.goto(url);
-  await page.getByRole('link', { name: 'Kelola atau batalkan di Google Play' }).waitFor({ timeout: 15000 });
+  await page.getByRole('link', { name: 'Lihat di Google Play' }).waitFor({ timeout: 15000 });
   ok(st.verify.length === 1 && st.verify[0].token === TOKEN, 'app: pembelian lama dipulihkan otomatis sekali');
   await ctx.close();
 }

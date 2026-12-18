@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { StepPills } from './Stepper';
 import { useNavCtx } from './NavContext';
+import { isApp } from '../../lib/appMode';
 
 interface StepNavProps {
   /** Petunjuk satu kalimat: apa yang perlu dilakukan di langkah ini. */
@@ -24,6 +25,29 @@ interface StepNavProps {
  */
 export const StepNav: React.FC<StepNavProps> = ({ hint, backLabel, onBack, nextLabel, onNext, nextDisabled, nextIcon, altLabel, onAlt }) => {
   const nav = useNavCtx();
+  if (isApp()) {
+    const aksi = (onAlt && altLabel) || (onNext && nextLabel && nextIcon);
+    return (
+      <>
+        {nav && (
+          <div className="edu-top-steps no-print">
+            <StepPills ws={nav.ws} onBeforeNavigate={nav.onBeforeNavigate} />
+          </div>
+        )}
+        {aksi && (
+          <div className="max-w-7xl mx-auto px-3 sm:px-4 pt-4 pb-6 flex flex-wrap gap-2 no-print">
+            {onAlt && altLabel && <button type="button" onClick={onAlt} className="rt-btn">{altLabel}</button>}
+            {onNext && nextLabel && nextIcon && (
+              <button type="button" onClick={onNext} disabled={nextDisabled} className="rt-btn rt-btn-primary">
+                {nextLabel}
+                {nextIcon}
+              </button>
+            )}
+          </div>
+        )}
+      </>
+    );
+  }
   return (
     <div className="edu-sticky-b sticky bottom-0 z-40 px-3 sm:px-4 pb-3 pt-6 pointer-events-none no-print">
       <div className="rt-bottom max-w-7xl mx-auto px-3 py-2.5 flex flex-col gap-2 pointer-events-auto">

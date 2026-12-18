@@ -31,5 +31,7 @@ export async function akunPage(req: Request, env: Env, url: URL): Promise<Respon
   const o = new Response(t.body, t);
   o.headers.delete('Content-Length');
   o.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  const pp = o.headers.get('Permissions-Policy');
+  if (pp) o.headers.set('Permissions-Policy', pp.replace(/payment=\(\)/, 'payment=(self)'));
   return o;
 }

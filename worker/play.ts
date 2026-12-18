@@ -7,6 +7,7 @@ const SYSTEM = 'system@edu.rutusdev.com';
 const API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/';
 const TOKEN_RE = /^[A-Za-z0-9._-]{20,2000}$/;
 const PRODUCT_RE = /^[a-z0-9][a-z0-9._]{0,98}[a-z0-9]$/;
+const INTENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PKG_RE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const STATES: Record<string, string> = {
   SUBSCRIPTION_STATE_ACTIVE: 'active', SUBSCRIPTION_STATE_IN_GRACE_PERIOD: 'grace', SUBSCRIPTION_STATE_CANCELED: 'canceled',
@@ -88,10 +89,10 @@ async function fetchSub(env: Env, token: string): Promise<{ ok: true; sub: Sub }
   return s ? { ok: true, sub: s } : { ok: false, status: 404 };
 }
 
-async function sync(env: Env, token: string, sub: Sub, uid: string | null, state?: string): Promise<Row> {
+async function sync(env: Env, token: string, sub: Sub, uid: string | null, state?: string, intent?: string): Promise<Row> {
   const hash = await sha256(token);
   const r = await sadiraCall(env, SYSTEM, 'apply', {
-    user_id: uid, token_hash: hash, product_id: sub.product, base_plan_id: sub.base, state: state || sub.state, auto_renew: sub.auto,
+    user_id: uid, intent: intent || null, token_hash: hash, product_id: sub.product, base_plan_id: sub.base, state: state || sub.state, auto_renew: sub.auto,
     starts_at: sub.start, ends_at: sub.end, acknowledged: sub.acked, linked_hash: sub.linked ? await sha256(sub.linked) : null, order_ref: sub.order, test: sub.test,
   }, 'server_play');
   if (!r.ok) throw new Error('db ' + r.status);
@@ -139,19 +140,33 @@ export async function handlePlay(req: Request, env: Env, p: string): Promise<Res
     return json({ on: !!r.data.on, package: playPackage(env), account: await sha256('edu:' + user.uid), products: r.data.on ? r.data.products || [] : [], mine: r.data.mine || [] });
   }
 
+  if (sub === 'intent' && m === 'POST') {
+    if (!playReady(env)) return off();
+    const t = await req.text(); if (t.length > 1000) return json({ error: 'size' }, 413);
+    let b: Row; try { b = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
+    const product = String(b?.product || '');
+    if (!PRODUCT_RE.test(product)) return json({ error: 'invalid', detail: 'Produk tidak valid.' }, 400);
+    const r = await sadiraCall(env, SYSTEM, 'intent', { user_id: user.uid, product_id: product }, 'server_play');
+    if (!r.ok) return json({ error: 'server', detail: 'Pembelian belum bisa dimulai. Coba lagi.' }, 503);
+    if (!r.data.ok) return r.data.error === 'limit' ? json({ error: 'rate', detail: 'Terlalu banyak percobaan pembelian hari ini. Coba lagi besok.' }, 429) : r.data.error === 'off' ? off() : json({ error: 'invalid', detail: 'Produk ini tidak tersedia.' }, 400);
+    return json({ ok: true, intent: r.data.intent, expires_at: r.data.expires_at });
+  }
+
   if (sub === 'verify' && m === 'POST') {
     if (!playReady(env)) return off();
     const t = await req.text(); if (t.length > 4000) return json({ error: 'size' }, 413);
     let b: Row; try { b = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
-    const token = String(b?.token || ''), product = String(b?.product || '');
-    if (!TOKEN_RE.test(token) || (product && !PRODUCT_RE.test(product))) return json({ error: 'invalid', detail: 'Data pembelian tidak valid.' }, 400);
+    const token = String(b?.token || ''), product = String(b?.product || ''), intent = String(b?.intent || '');
+    if (!TOKEN_RE.test(token) || (product && !PRODUCT_RE.test(product)) || (intent && !INTENT_RE.test(intent))) return json({ error: 'invalid', detail: 'Data pembelian tidak valid.' }, 400);
     const f = await fetchSub(env, token);
     if (!f.ok) return f.status === 404 ? json({ error: 'invalid', detail: 'Pembelian tidak ditemukan di Google Play.' }, 400) : json({ error: 'google', detail: 'Google Play sedang tidak dapat dihubungi. Coba lagi beberapa saat; pembelian Anda tetap tercatat di Google Play.' }, 503);
     if (product && f.sub.product !== product) return json({ error: 'invalid', detail: 'Produk pembelian tidak cocok.' }, 400);
     if (f.sub.account && f.sub.account !== await sha256('edu:' + user.uid)) return json({ error: 'owner', detail: 'Pembelian ini terhubung ke akun lain.' }, 409);
     let d: Row;
-    try { d = await sync(env, token, f.sub, user.uid); } catch { return json({ error: 'server', detail: 'Status paket belum bisa diperbarui. Coba lagi; pembelian Anda tetap tercatat di Google Play.' }, 503); }
-    if (!d.ok) return d.error === 'owner' ? json({ error: 'owner', detail: 'Pembelian ini terhubung ke akun lain.' }, 409) : json({ error: 'invalid', detail: 'Produk ini tidak tersedia.' }, 400);
+    try { d = await sync(env, token, f.sub, user.uid, undefined, intent); } catch { return json({ error: 'server', detail: 'Status paket belum bisa diperbarui. Coba lagi; pembelian Anda tetap tercatat di Google Play.' }, 503); }
+    if (!d.ok) return d.error === 'owner' ? json({ error: 'owner', detail: 'Pembelian ini terhubung ke akun lain.' }, 409)
+      : d.error === 'intent' ? json({ error: 'intent', detail: 'Pembelian ini tidak dimulai dari akun ini, jadi tidak dihubungkan otomatis. Masuk dengan akun yang dipakai saat membeli.' }, 409)
+      : json({ error: 'invalid', detail: 'Produk ini tidak tersedia.' }, 400);
     return json({ ok: true, access: !!d.access, state: d.state, ends_at: d.ends_at || null, entitlement: await entitlement(env, user.uid) });
   }
   return json({ error: 'not_found' }, 404);

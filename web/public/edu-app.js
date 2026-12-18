@@ -8,6 +8,29 @@
   function strip() { D.querySelectorAll('a[href^="https://rutusdev.com"],a[href^="http://rutusdev.com"],a[href^="https://www.rutusdev.com"]').forEach(function (a) { a.remove(); }); }
   var inFrame = false;
   try { inFrame = window.top !== window; } catch (e) { inFrame = true; }
+  if (inFrame && !/^\/tools\/sadira\//.test(location.pathname)) {
+    H.classList.add('edu-app-top');
+    var NAVS = '.edu-sub-nav,.ws-nav,.al-nav,.edu-top-steps';
+    var ukur = function () {
+      var a = D.querySelector('.eh-top .eh-acts'), w = a && a.offsetParent ? a.getBoundingClientRect().width : 0;
+      H.style.setProperty('--eh-r', Math.ceil(w ? w + 8 : 0) + 'px');
+    };
+    var aktif = function () {
+      D.querySelectorAll(NAVS).forEach(function (n) {
+        var c = n.querySelector('[aria-current]');
+        if (c && n.scrollWidth > n.clientWidth) n.scrollLeft = Math.max(0, c.offsetLeft - (n.clientWidth - c.offsetWidth) / 2);
+      });
+    };
+    var antre = false;
+    var segar = function () { if (antre) return; antre = true; requestAnimationFrame(function () { antre = false; ukur(); aktif(); }); };
+    var mulai = function () {
+      strip(); segar();
+      new MutationObserver(segar).observe(D.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+      addEventListener('resize', segar);
+    };
+    if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', mulai); else mulai();
+    return;
+  }
   if (inFrame || /^\/tools\/sadira\//.test(location.pathname)) { if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', strip); else strip(); return; }
 
   var PATH = { 'lesson-planner': '/tools/lesson-planner/', 'learning-media-studio': '/tools/learning-media-studio/', 'hadir': '/tools/hadir/', 'assessment-studio': '/tools/assessment-studio/', 'quiz-studio': '/tools/quiz-studio/', 'worksheet-studio': '/tools/worksheet-studio/' };
