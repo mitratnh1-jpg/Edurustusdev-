@@ -203,7 +203,6 @@ const markSeen = (slug: string, on: boolean) => {
 };
 
 function Guide({ app, start }: { app: AppDef; start: () => void }) {
-  const [skip, setSkip] = useState(seen(app.slug));
   const src = `/ill/alur/${app.slug}`;
   return (
     <main className="flex-1 overflow-y-auto px-4 py-5" aria-labelledby="alur-judul">
@@ -216,10 +215,9 @@ function Guide({ app, start }: { app: AppDef; start: () => void }) {
           <p className="text-xs font-semibold uppercase tracking-wide text-sky-800">Tutorial singkat</p>
           <h2 id="alur-judul" className="mt-1 text-lg font-semibold">Alur kerja {app.name}</h2>
           <p className="mt-2 text-sm text-neutral-700">Ikuti lima langkah di gambar. Data yang Anda buat tersimpan di akun ini.</p>
-          <button type="button" className="rt-btn rt-btn-primary w-full mt-4" onClick={() => { markSeen(app.slug, skip); start(); }}>Mulai {app.name}</button>
-          <label className="mt-3 flex items-start gap-2 text-sm text-neutral-700"><input type="checkbox" className="mt-1" checked={skip} onChange={x => { setSkip(x.target.checked); markSeen(app.slug, x.target.checked); }} />Jangan tampilkan tutorial ini lagi</label>
+          <button type="button" className="rt-btn rt-btn-primary w-full mt-4" onClick={() => { markSeen(app.slug, true); start(); }}>Mulai {app.name}</button>
           <a className="rt-btn w-full mt-3" href={`${src}.webp`} download={`alur-${app.slug}.webp`}>Unduh gambar tutorial</a>
-          <p className="mt-3 text-xs text-neutral-600">Tutorial bisa dibuka lagi kapan saja lewat tombol Tutorial di bagian atas studio.</p>
+          <p className="mt-3 text-xs text-neutral-600">Tutorial hanya tampil sekali. Buka lagi kapan saja lewat tombol ? di bagian atas studio.</p>
         </section>
       </div>
     </main>

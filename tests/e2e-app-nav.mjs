@@ -23,18 +23,20 @@ const future = new Date(Date.now() + 30 * 864e5).toISOString();
 const ME = { email: 'guru@uji.id', entitlement: { status: 'active', plan: 'x', plan_name: 'PRO', features: ['hadir', 'learning-media-studio'], docs_limit: 10, storage_mb: 100, submissions_month: 100, valid_until: future, items: [{ plan: 'x', name: 'PRO', kind: 'bundle', features: ['hadir', 'learning-media-studio'], ends_at: future, provisional: false }] }, plans: [], orders: [], schools: [], memberships: [], hadir_students: 0, trial: null };
 
 const b = await chromium.launch();
-async function ctxOf(w = 320, login = true, alur = true) {
+const ALL = ['hadir', 'lesson-planner', 'learning-media-studio', 'assessment-studio', 'quiz-studio', 'worksheet-studio'];
+const meOf = f => ({ ...ME, entitlement: { ...ME.entitlement, features: f, items: [{ ...ME.entitlement.items[0], features: f }] } });
+async function ctxOf(w = 320, login = true, alur = true, me = ME) {
   const ctx = await b.newContext({ viewport: { width: w, height: 720 }, serviceWorkers: 'block' });
-  await ctx.addInitScript(([k, v, login, alur]) => { if (login) localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); if (alur) localStorage.setItem('edu.alur', '["hadir","learning-media-studio"]'); }, [`sb-${REF}-auth-token`, JSON.stringify(session), login, alur]);
+  await ctx.addInitScript(([k, v, login, alur]) => { if (login) localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); if (alur) localStorage.setItem('edu.alur', JSON.stringify(alur)); }, [`sb-${REF}-auth-token`, JSON.stringify(session), login, alur && ALL]);
   await ctx.route(EXT, r => r.fulfill({ body: '' }));
   await ctx.route(API + '/**', r => {
     const u = r.request().url();
-    if (u.includes('/rpc/edu_me')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) });
+    if (u.includes('/rpc/edu_me')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) });
     if (u.includes('/auth/v1/user')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(session.user) });
     if (u.includes('/rest/v1/') && r.request().method() === 'HEAD') return r.fulfill({ status: 200, headers: { 'content-range': '0-0/0' } });
     return r.fulfill({ contentType: 'application/json', headers: { 'content-range': '0-0/0' }, body: u.includes('/rpc/') ? '{}' : '[]' });
   });
-  await ctx.route(ORIGIN + '/api/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ entitlement: ME.entitlement, usage: { docs: 0, doc_bytes: 0, files: 0, file_bytes: 0, submissions_month: 0, month: '2026-12' } }) }));
+  await ctx.route(ORIGIN + '/api/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ entitlement: me.entitlement, usage: { docs: 0, doc_bytes: 0, files: 0, file_bytes: 0, submissions_month: 0, month: '2026-12' } }) }));
   return ctx;
 }
 const box = (page, sel) => page.locator(sel).boundingBox();
@@ -133,14 +135,40 @@ const NAV = { name: 'Navigasi utama' };
   await ctx.close();
 }
 {
+  const ctx = await ctxOf(360, true, true, meOf(ALL)), page = await ctx.newPage();
+  for (const [slug, sel] of [['assessment-studio', '.edu-sub-nav'], ['worksheet-studio', '.ws-nav'], ['quiz-studio', '.al-nav']]) {
+    await page.goto(ORIGIN + '/akun/?app=1#app/' + slug);
+    await page.locator('iframe').waitFor({ state: 'attached', timeout: 15000 });
+    const f = page.frameLocator('iframe'), nav = f.locator(sel).first();
+    await nav.waitFor({ timeout: 15000 });
+    await page.waitForTimeout(600);
+    const nb = await nav.boundingBox(), hb = await f.locator('.eh-top .eh-nav').boundingBox(), ab = await f.locator('.eh-top .eh-acts').boundingBox().catch(() => null);
+    ok(nb && hb && nb.y >= hb.y && nb.y + nb.height <= hb.y + hb.height + 1, `app ${slug}: bilah langkah pindah ke header atas`);
+    ok(nb && (!ab || !ab.width || nb.x + nb.width <= ab.x + 1), `app ${slug}: bilah langkah tidak menimpa tombol header`);
+    await page.reload();
+  }
+  await page.goto(ORIGIN + '/akun/?app=1#app/lesson-planner');
+  await page.locator('iframe').waitFor({ state: 'attached', timeout: 15000 });
+  const lp = page.frameLocator('iframe');
+  await lp.getByRole('button', { name: 'Lewati dulu' }).click({ timeout: 15000 }).catch(() => 0);
+  await lp.locator('.edu-top-steps').waitFor({ timeout: 15000 });
+  ok(await lp.getByRole('button', { name: /^Lanjut ke|^Kembali ke/ }).count() === 0, 'app Lesson Planner: tanpa tombol Kembali dan Lanjut');
+  ok(await lp.locator('.edu-sticky-b').count() === 0, 'app Lesson Planner: tanpa bilah bawah');
+  await ctx.close();
+}
+{
   const ctx = await ctxOf(360, true, false), page = await ctx.newPage();
   await page.goto(ORIGIN + '/akun/?app=1#app/hadir');
-  const cek = page.getByLabel('Jangan tampilkan tutorial ini lagi');
-  await cek.waitFor({ timeout: 15000 });
-  await cek.check();
+  const mulai = page.getByRole('button', { name: 'Mulai Hadir' });
+  await mulai.waitFor({ timeout: 15000 });
+  ok(await page.getByRole('checkbox').count() === 0, 'app: tutorial tanpa kotak centang');
+  await mulai.click();
+  await page.locator('iframe[src="/tools/hadir/"]').waitFor({ state: 'attached', timeout: 10000 });
   await page.reload();
-  await page.waitForTimeout(1500);
-  ok(await page.getByLabel('Jangan tampilkan tutorial ini lagi').count() === 0, 'app: tutorial tidak muncul lagi setelah dicentang');
+  await page.locator('iframe[src="/tools/hadir/"]').waitFor({ state: 'attached', timeout: 15000 });
+  ok(await page.getByRole('button', { name: 'Mulai Hadir' }).count() === 0, 'app: tutorial hanya tampil sekali');
+  await page.getByRole('button', { name: 'Tutorial Hadir' }).click();
+  ok(await page.getByRole('button', { name: 'Mulai Hadir' }).isVisible(), 'app: tutorial bisa dibuka lagi lewat tombol ?');
   await ctx.close();
 }
 

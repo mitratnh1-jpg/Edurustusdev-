@@ -114,7 +114,15 @@ Di host app, `web/public/edu-app.js` memasang bilah navigasi bawah berisi lima t
 
 Warna mengikuti tema web: latar putih dan `#fcfbfa`, garis `#e5e0da`, teks `#0d0d0e`, biru utama `#0369A1` untuk tombol aktif dan bulatan Hadir.
 
-Beranda di app dipadatkan: tanpa kotak "Satu alur", tanpa pill PRO dan tombol kembali ganda di bingkai modul, kuota dalam satu baris yang bisa dibuka ("Kuota dan pemakaian"), modul terkunci diringkas dalam satu kartu "Belum termasuk paket", dan kartu Jadwal hari ini hanya tampil bila Hadir termasuk paket. Kotak centang "Jangan tampilkan tutorial ini lagi" langsung disimpan saat dicentang. Uji: `tests/e2e-app-nav.mjs`.
+Di dalam studio (iframe ruang kerja) di app, `edu-app.js` memberi kelas `edu-app-top` pada `<html>`. Bilah langkah yang tadinya di bawah layar (`.edu-sub-nav` Assessment Studio, `.ws-nav` Worksheet Studio, `.al-nav` Quiz Studio, dan `.edu-top-steps` Lesson Planner/Learning Media Studio) dipindah ke ruang kosong di header atas studio, di kiri tombol header. Lebar tombol header diukur dan disimpan di variabel CSS `--eh-r`; bilah bisa digeser ke samping, dan langkah aktif digulir ke tengah. Di Lesson Planner app tombol Kembali dan Lanjut dihapus (pindah langkah lewat bilah atas); tombol Cetak dan jalan pintas "Lewati Materi" tetap ada sebagai tombol biasa di akhir halaman. Hanya berlaku di layar di bawah 900 px dan hanya di app; web tidak berubah. Bilah langkah baru di studio perlu memakai salah satu kelas itu.
+
+Tutorial ruang kerja tidak lagi memakai kotak centang: tampil sekali saat modul pertama kali dibuka, lalu tidak muncul lagi setelah "Mulai"; bisa dibuka lagi lewat tombol ?.
+
+Tombol Masuk dengan Google: bila stylesheet Google belum atau tidak termuat, tombol cadangan Google tampil tanpa gaya (logo raksasa, teks ganda). `web/src/akun/index.css` (`.au-gis`) kini membatasi ukuran logo, menata tombol cadangan, dan menyembunyikan label aksesibilitas ganda. Berlaku di web dan app.
+
+Header `Permissions-Policy` `/akun/` di host app diubah Worker dari `payment=()` menjadi `payment=(self)` agar `PaymentRequest` Google Play Billing bisa dipanggil; host web tetap `payment=()`.
+
+Beranda di app dipadatkan: tanpa kotak "Satu alur", tanpa pill PRO dan tombol kembali ganda di bingkai modul, kuota dalam satu baris yang bisa dibuka ("Kuota dan pemakaian"), modul terkunci diringkas dalam satu kartu "Belum termasuk paket", dan kartu Jadwal hari ini hanya tampil bila Hadir termasuk paket. Uji: `tests/e2e-app-nav.mjs`.
 
 ## Google Play Billing (khusus Android)
 

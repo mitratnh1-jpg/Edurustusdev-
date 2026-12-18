@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Android: bilah langkah studio pindah ke atas, tutorial tanpa centang, tombol Google rapi.**
+  - Di app, bilah langkah Assessment, Worksheet, dan Quiz Studio, serta pill langkah Lesson Planner, dipindah ke ruang kosong header atas studio (`edu-app-top`, `web/public/edu-app.js`, `web/public/edu-head.css`). Tidak lagi bertumpuk dengan navigasi bawah app.
+  - Lesson Planner di app: tombol Kembali dan Lanjut dihapus; Cetak dan "Lewati Materi" tetap sebagai tombol biasa di akhir halaman (`StepNav.tsx`).
+  - Tutorial ruang kerja: kotak centang dihapus. Tutorial tampil sekali, lalu bisa dibuka lagi lewat tombol ?.
+  - Tombol Masuk dengan Google: tombol cadangan Google tidak lagi tampil sebagai logo raksasa dan teks ganda bila stylesheet Google belum termuat (`web/src/akun/index.css`).
+  - Host app `/akun/`: `Permissions-Policy` `payment=(self)` agar Google Play Billing bisa berjalan; host web tetap `payment=()`.
+  - Uji: `tests/e2e-app-nav.mjs` (bilah atas tiap studio, Lesson Planner tanpa Kembali/Lanjut, tutorial sekali), `tests/app-host.mjs` (Permissions-Policy).
 - **Android: Google Play Billing (mati secara bawaan) dan tanpa versi Free mandiri.**
   - App hanya mendukung PRO Gratis terbatas dan PRO berbayar lewat Google Play. Halaman studio `/tools/<modul>/` (juga `?mandiri`) di host app dialihkan ke `/akun/#app/<modul>`; versi Free hanya di web. Web tidak berubah.
   - Migrasi `supabase/migrations/20270101000005_edu_play_billing.sql` (idempotent): `edu.play_products`, `edu.play_purchases` (kunci SHA-256 token pembelian, token asli tidak disimpan), kolom `edu.subscriptions.source` (`web`/`google_play`), saklar `edu.meta.play_billing_on = 0`, RPC `public.server_play` (hanya `service_role`). Hak akses tetap dari `edu.entitlement()`.
@@ -13,7 +20,6 @@
 - **Android: UI/UX disederhanakan.**
   - Navigasi bawah: **Beranda**, Perangkat, **Hadir** (tengah), Asesmen, **Lainnya** (Media, Kuis, LKPD). Tidak tampil di halaman masuk/daftar. Modul terkunci redup dengan gembok dan hanya memberi pesan.
   - Beranda app: modul terkunci diringkas jadi satu kartu, kuota satu baris lipat, tanpa kotak "Satu alur", tanpa pill PRO dan tombol kembali ganda di bingkai modul, jadwal hanya bila Hadir aktif. Tautan rutusdev.com di footer akun tidak dirender di app.
-  - Tutorial: centang "Jangan tampilkan tutorial ini lagi" langsung tersimpan, jadi tidak muncul lagi.
   - Bilah bawah juga disembunyikan saat mengetik di kolom dalam iframe studio.
   - Ikon sparkles dihapus (Gradebook, katalog ikon, glyph visual).
   - Uji: `tests/e2e-app-nav.mjs` dan `tests/e2e-jadwal.mjs` diperbarui.
