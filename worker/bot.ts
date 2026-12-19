@@ -55,9 +55,14 @@ export async function handleBot(req: Request, env: Env, ctx: ExecutionContext): 
   if (hit) return json({ a: (await hit.json() as { a: string }).a, c: 1 });
 
   const day = new Date().toISOString().slice(0, 10), cap = Math.max(0, Number(env.BOT_DAILY) || 400);
-  const row = await env.DB.prepare("INSERT INTO edu_kv (k, v, updated_at) VALUES (?, '1', ?) ON CONFLICT(k) DO UPDATE SET v = CAST(edu_kv.v AS INTEGER) + 1, updated_at = excluded.updated_at RETURNING v")
-    .bind('bot:' + day, new Date().toISOString()).first<{ v: string | number }>();
-  if (Number(row?.v) > cap) return json({ error: 'quota', detail: 'Kuota asisten hari ini sudah habis. Silakan tanya admin lewat WhatsApp.' }, 429);
+  const stamp = new Date().toISOString(), kk = 'bot:' + day;
+  const step = () => env.DB.prepare('UPDATE edu_kv SET v = CAST(v AS INTEGER) + 1, updated_at = ? WHERE k = ? AND CAST(v AS INTEGER) < ? RETURNING v').bind(stamp, kk, cap).first<{ v: string | number }>();
+  let counted = await step();
+  if (!counted) {
+    counted = await env.DB.prepare("INSERT OR IGNORE INTO edu_kv (k, v, updated_at) VALUES (?, '1', ?) RETURNING v").bind(kk, stamp).first<{ v: string | number }>();
+    if (!counted) counted = await step();
+  }
+  if (!counted) return json({ error: 'quota', detail: 'Kuota asisten hari ini sudah habis. Silakan tanya admin lewat WhatsApp.' }, 429);
 
   const messages = [{ role: 'system', content: system(cat.text) }, ...h.map(x => ({ role: x.r === 'a' ? 'assistant' : 'user', content: x.t })), { role: 'user', content: q }];
   let a = '';
