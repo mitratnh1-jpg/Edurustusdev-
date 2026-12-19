@@ -14,6 +14,9 @@ import { handleEdu, serveEduFile, eduCleanup, servePage } from './edu';
 import { handlePlay } from './play';
 import { AKUN_HTML, akunPage, appGuard, isAppHost, okOrigin } from './app-host';
 import { handlePulse } from './sadira-pulse';
+import { handleNotifyHook, notifSweep } from './notif';
+
+export { NotifHub } from './notif';
 
 // Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
 const EEA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
@@ -28,6 +31,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (p.startsWith('/api/edu/play/')) {
     try { return await handlePlay(req, env, p); } catch (e) { console.error('play error', e instanceof Error ? e.message : 'x'); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
+  }
+  if (p === '/api/edu/notify') {
+    try { return await handleNotifyHook(req, env, ctx); } catch (e) { console.error('notify error', e instanceof Error ? e.message : 'x'); return json({ error: 'server' }, 500); }
   }
   if (p.startsWith('/api/edu/')) {
     try { return await handleEdu(req, env, ctx, p); } catch (e) { console.error('edu error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
@@ -103,6 +109,7 @@ export default {
     await env.DB.prepare('DELETE FROM contact_messages WHERE created_at < ?').bind(new Date(Date.now() - 365 * 864e5).toISOString()).run();
     // retensi analitik: 400 hari
     await env.DB.prepare('DELETE FROM visit_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run().catch(() => undefined);
+    ctx.waitUntil(notifSweep(env).catch(e => console.error('notif sweep', e instanceof Error ? e.message : 'x')));
     const t = new Date();
     if (t.getUTCHours() === 19 && t.getUTCMinutes() < 10) ctx.waitUntil(eduCleanup(env).catch(e => console.error('edu cleanup', e instanceof Error ? e.message : e)));
     await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();
