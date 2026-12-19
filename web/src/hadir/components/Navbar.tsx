@@ -114,7 +114,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="eh-btn"
+            className="eh-btn eh-menu"
             aria-label="Buka menu"
           >
             <Menu aria-hidden="true" />

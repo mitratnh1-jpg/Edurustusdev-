@@ -2,6 +2,10 @@
 
 ## Ringkasan
 
+- **Privasi dan tata letak Hadir.**
+  - Bagian "Pihak ketiga dan perannya" di `/privacy/` (`worker/public.ts`) disederhanakan menjadi empat poin: infrastruktur dan basis data (Supabase, Cloudflare), Google, penyedia video, Google AdSense.
+  - Hadir di ruang kerja (web dan app): tombol menu pindah ke kiri bilah atas, pilihan kelas di kanan (`.eh-menu` di `Navbar.tsx`, aturan `.edu-ruang` di `edu-head.css`).
+  - Label pojok (Ruang Pendidik dan label serupa di Dasbor, Rekap, Keuangan, Risiko) tidak lagi melayang di atas isi kartu pada layar di bawah 768 px; label tampil di baris sendiri. Uji di `tests/e2e-app-nav.mjs`.
 - **Android: siap dibangun dan diaudit untuk Play.**
   - Footer donasi dihapus dari semua studio dan SADIRA di app (footer tidak dirender atau disembunyikan, `#donasi` tidak terbuka). Footer `/akun/` tetap (privasi, hapus akun).
   - Proyek TWA `android/` (Bubblewrap 1.28.1): API 36, `billing:1.2.0` (Play Billing Library 8), tanpa SDK iklan/analitik, kunci unggah hanya dari variabel lingkungan. Workflow `.github/workflows/android-aab.yml` membangun AAB dan mengunggahnya sebagai artefak.

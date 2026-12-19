@@ -133,7 +133,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Top Banner Card - Vintage Postmodern Neobrutalist */}
       <div className="bg-white text-slate-900 rounded-2xl p-4 sm:p-6 border border-[#e5e0da] shadow-sm relative overflow-hidden">
         {/* Retro Corner Stamp with Fire */}
-        <div className="absolute top-0 right-0 bg-[#ede9fe] border-b border-l border-[#e5e0da] px-3 py-1 rounded-bl-2xl text-[10px] font-mono font-bold text-indigo-950 flex items-center gap-1 shadow-xs">
+        <div className="relative mb-3 w-fit max-w-full flex-wrap bg-[#ede9fe] border border-[#e5e0da] md:border-t-0 md:border-r-0 px-3 py-1 rounded-2xl md:absolute md:mb-0 md:top-0 md:right-0 md:rounded-none md:rounded-bl-2xl text-[10px] font-mono font-bold text-indigo-950 flex items-center gap-1 shadow-xs">
           <Flame className="w-3 h-3 text-orange-600 fill-orange-500" />
           <span>ANALITIK MERDEKA</span>
         </div>

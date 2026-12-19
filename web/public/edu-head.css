@@ -24,6 +24,7 @@
 .edu-ruang .eh-brand,.edu-ruang .eh-free,.edu-ruang .eh-app{display:none!important}
 .edu-ruang .eh-top:not(:has(.eh-acts > :not(.eh-free))){display:none!important}
 .edu-ruang .eh-nav{min-height:46px;padding:5px 8px}
+.edu-ruang .eh-acts:has(.eh-menu){flex:1 1 auto;justify-content:space-between}.edu-ruang .eh-menu{order:-1}.edu-ruang .eh-nav:has(.eh-menu) .eh-sp{display:none}
 .edu-ruang .eh-top{padding-top:8px}
 @media (max-width:640px){.eh-hide-sm{display:none!important}.eh-txt{display:none}}
 @media (max-width:420px){.eh-hide-xs{display:none!important}.eh-top{padding:8px 8px 0}.eh-nav{gap:8px;padding:7px 8px}.eh-logo{height:22px}.eh-app{padding-left:8px}.eh-app small{display:none}.eh-btn{padding:7px 9px}.eh-acts{gap:6px}}

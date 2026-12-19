@@ -203,6 +203,35 @@ const NAV = { name: 'Navigasi utama' };
   await ctx.close();
 }
 
+{
+  const ctx = await ctxOf(360, true, true, meOf(ALL)), page = await ctx.newPage();
+  await ctx.route(API + '/rest/v1/classes**', r => r.request().method() === 'GET' ? r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'c1', user_id: UID, nama_kelas: 'X TO 5', mapel: 'Informatika', created_at: '2026-01-01' }]) }) : r.fallback());
+  await ctx.route(API + '/rest/v1/students**', r => r.request().method() === 'GET' ? r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 's1', nisn: '1', no_urut: 1, nama: 'Ani', gender: 'P', class_id: 'c1', created_at: '2026-01-01' }]) }) : r.fallback());
+  await page.goto(ORIGIN + '/akun/?app=1#app/hadir');
+  await page.locator('iframe').waitFor({ state: 'attached', timeout: 15000 });
+  await page.waitForTimeout(1200);
+  const mulai = page.getByRole('button', { name: /^Mulai/ });
+  if (await mulai.count()) await mulai.first().click();
+  const f = page.frameLocator('iframe');
+  await f.locator('.eh-menu').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(800);
+  const mb = await f.locator('.eh-menu').boundingBox(), kb = await f.locator('.eh-acts button[aria-haspopup="menu"]').boundingBox();
+  ok(mb && kb && mb.x < 40 && mb.x + mb.width < kb.x, 'app Hadir: tombol menu di kiri, pilihan kelas di kanan');
+  await f.locator('.eh-menu').click();
+  await f.getByRole('button', { name: /Profil dan kop cetak/ }).click();
+  await page.waitForTimeout(800);
+  const fr = page.frames().find(x => x.url().includes('/tools/hadir/'));
+  const r = await fr.evaluate(() => {
+    const t = [...document.querySelectorAll('div')].find(d => d.className.includes('md:absolute') && /RUANG PENDIDIK/.test(d.innerText || ''));
+    const h = [...document.querySelectorAll('span')].find(x => x.innerText === 'IDENTITAS RESMI');
+    if (!t || !h) return null;
+    const a = t.getBoundingClientRect(), c = h.getBoundingClientRect();
+    return a.bottom <= c.top || c.bottom <= a.top || a.right <= c.left || c.right <= a.left;
+  });
+  ok(r === true, 'app Hadir: label Ruang Pendidik tidak menabrak kartu profil');
+  await ctx.close();
+}
+
 await b.close(); srv.close();
 console.log(fail ? `NAVIGASI APP GAGAL (${fail})` : 'NAVIGASI APP LULUS');
 process.exit(fail ? 1 : 0);
