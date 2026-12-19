@@ -12,6 +12,7 @@ const Media = lazy(loaders.media);
 const SadiraPro = lazy(loaders.sadira);
 const EduPro = lazy(loaders.edu);
 const PromptStudio = lazy(loaders.prompt);
+const Notif = lazy(() => import('./Notif'));
 const Dashboard = lazy(() => loaders.dashboard().then(m => ({ default: m.Dashboard })));
 const Activity = lazy(() => loaders.views().then(m => ({ default: m.Activity })));
 const Analytics = lazy(() => loaders.views().then(m => ({ default: m.Analytics })));
@@ -48,6 +49,7 @@ export default function App() {
         <span className="sub">Dashboard Administrator</span>
       </div>
       <div className="tr">
+        {me.role === 'admin' && <Suspense fallback={<span className="ib nt-sk" aria-hidden="true" />}><Notif go={go} /></Suspense>}
         <a className="soft" href="/" target="_blank" rel="noopener noreferrer" aria-label="Lihat situs"><span>Lihat situs</span><Icon n="ext" s={14} /></a>
         <div className="who"><span className="av">{initials}</span><div><b>{me.email}</b><small><Icon n="shield" s={12} />{me.role}</small></div></div>
         <button className="ib out" onClick={signOut} title="Keluar dari akun" aria-label="Keluar"><Icon n="out" s={18} /></button>
