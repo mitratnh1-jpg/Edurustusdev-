@@ -20,6 +20,8 @@ import {
 
 const EMPTY_JOURNALS: JournalEntry[] = [];
 
+const JOURNAL_SYNC_DELAY_MS = 1500;
+
 /** Agenda mengajar (lintas kelas, difilter di UI). Lazy: dimuat saat tab Jurnal/Profil dibuka. */
 export function useJournals(enabled = true) {
   const { scope, repo } = useDataSource();
@@ -177,12 +179,12 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
     [queryClient, showToast]
   );
 
-  const syncSession = useCallback(
+  const enqueue = useCallback(
     (req: JournalSyncRequest): Promise<void> => {
       pending.current.set(req.session.id, req);
       queue.current = queue.current.then(async () => {
         const next = pending.current.get(req.session.id);
-        if (!next) return; // sudah diproses oleh permintaan yang lebih baru
+        if (!next) return;
         pending.current.delete(req.session.id);
         try {
           await run(next);
@@ -194,6 +196,79 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
     },
     [run]
   );
+
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const waiting = useRef(new Map<string, JournalSyncRequest>());
+  const resolvers = useRef(new Map<string, (() => void)[]>());
+
+  const release = useCallback(
+    (sessionId: string): Promise<void> => {
+      const timer = timers.current.get(sessionId);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timers.current.delete(sessionId);
+      }
+      const req = waiting.current.get(sessionId);
+      waiting.current.delete(sessionId);
+      const done = resolvers.current.get(sessionId) ?? [];
+      resolvers.current.delete(sessionId);
+      const finish = () => done.forEach((fn) => fn());
+      if (!req) {
+        finish();
+        return Promise.resolve();
+      }
+      const promise = enqueue(req);
+      promise.then(finish, finish);
+      return promise;
+    },
+    [enqueue]
+  );
+
+  const syncSession = useCallback(
+    (req: JournalSyncRequest, options?: { immediate?: boolean }): Promise<void> => {
+      const sessionId = req.session.id;
+      waiting.current.set(sessionId, req);
+      if (options?.immediate) return release(sessionId);
+
+      const existing = timers.current.get(sessionId);
+      if (existing !== undefined) clearTimeout(existing);
+      return new Promise<void>((resolve) => {
+        const list = resolvers.current.get(sessionId) ?? [];
+        list.push(resolve);
+        resolvers.current.set(sessionId, list);
+        timers.current.set(
+          sessionId,
+          setTimeout(() => {
+            void release(sessionId);
+          }, JOURNAL_SYNC_DELAY_MS)
+        );
+      });
+    },
+    [release]
+  );
+
+  const releaseRef = useRef(release);
+  useEffect(() => {
+    releaseRef.current = release;
+  }, [release]);
+
+  useEffect(() => {
+    const flushAll = () => {
+      Array.from(waiting.current.keys()).forEach((id) => {
+        void releaseRef.current(id);
+      });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushAll();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushAll);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushAll);
+      flushAll();
+    };
+  }, []);
 
   /** Sinkronkan seluruh sesi di SEMUA kelas (aksi manual dari tab Jurnal). */
   const syncAllClasses = useCallback(async () => {
@@ -215,7 +290,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
         queryFn: () => r.records.listBySessions(sessions.map((x) => x.id)),
       });
       sessions.forEach((session) => {
-        void syncSession({ session, records, students });
+        void syncSession({ session, records, students }, { immediate: true });
       });
     }
     await queue.current;
