@@ -189,10 +189,7 @@ function createSupabaseRepository(userId: string): Repository {
       upsert: async (record) =>
         ensure(await upsertAttendanceRecord(record), 'Gagal menyimpan presensi.'),
       upsertBatch: async (records) => {
-        if (await upsertAttendanceRecordsBatch(records)) return;
-        // Fallback: simpan satu per satu bila upsert batch ditolak (mis. constraint berbeda).
-        const results = await Promise.all(records.map((rec) => upsertAttendanceRecord(rec)));
-        ensureOk(results.every(Boolean), 'Gagal menyimpan presensi massal.');
+        ensureOk(await upsertAttendanceRecordsBatch(records), 'Gagal menyimpan presensi massal.');
       },
     },
     grades: {
