@@ -32,6 +32,7 @@ export const month = (ms = Date.now()) => new Date(ms + 7 * 3600_000).toISOStrin
 const eq = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
 let jwks: { at: number; keys: Row[] } | null = null;
+let jwksTry = 0;
 const seen = new Map<string, { uid: string; email: string; until: number }>();
 
 async function verifySig(alg: string, jwk: Row, data: Uint8Array, sig: Uint8Array): Promise<boolean> {
@@ -62,7 +63,8 @@ export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
   if (pay.iss && pay.iss !== cfg.url + '/auth/v1') return null;
   const uid = String(pay.sub).toLowerCase(), email = String(pay.email || '').toLowerCase();
   if (head.alg === 'ES256' || head.alg === 'RS256') {
-    if (!jwks || Date.now() - jwks.at > 3600_000 || !jwks.keys.some(k => k.kid === head.kid)) {
+    if ((!jwks || Date.now() - jwks.at > 3600_000 || !jwks.keys.some(k => k.kid === head.kid)) && Date.now() - jwksTry > 60_000) {
+      jwksTry = Date.now();
       try {
         const r = await fetch(cfg.url + '/auth/v1/.well-known/jwks.json', { headers: { apikey: cfg.key }, signal: AbortSignal.timeout(5000) });
         if (r.ok) jwks = { at: Date.now(), keys: ((await r.json()) as Row).keys || [] };
@@ -74,6 +76,8 @@ export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
   }
   const key = await sha256(t), hit = seen.get(key);
   if (hit && hit.until > Date.now()) return { uid: hit.uid, email: hit.email };
+  const gate = env.RATE_LIMITER_COLLECT || env.RATE_LIMITER_PUBLIC;
+  if (gate && !(await gate.limit({ key: 'hs:' + clientIp(req) })).success) return null;
   try {
     const r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(5000) });
     if (!r.ok) return null;
