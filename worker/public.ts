@@ -16,8 +16,15 @@ async function settings(env: Env): Promise<Settings> { // tanpa memo per-isolate
   for (const x of r.results || []) { try { S[x.key] = String(JSON.parse(x.value_json) ?? ''); } catch { /* abaikan */ } }
   return S;
 }
+const EVENT_ROWS_PER_DAY = 3000;
+
 export async function bump(env: Env, name: string, ref = ''): Promise<void> {
-  await env.DB.prepare('INSERT INTO event_counts (day, name, ref, n) VALUES (?,?,?,1) ON CONFLICT(day, name, ref) DO UPDATE SET n = n + 1').bind(nowIso().slice(0, 10), name, ref).run().catch(() => undefined);
+  const day = nowIso().slice(0, 10);
+  try {
+    const up = await env.DB.prepare('UPDATE event_counts SET n = n + 1 WHERE day = ? AND name = ? AND ref = ?').bind(day, name, ref).run();
+    if (up.meta.changes) return;
+    await env.DB.prepare('INSERT INTO event_counts (day, name, ref, n) SELECT ?,?,?,1 WHERE (SELECT COUNT(*) FROM event_counts WHERE day = ?) < ? ON CONFLICT(day, name, ref) DO UPDATE SET n = n + 1').bind(day, name, ref, day, EVENT_ROWS_PER_DAY).run();
+  } catch { return; }
 }
 const img = (key: string | null, alt: string | null, w?: number | null, h?: number | null, cls = '', eager = false) =>
   key ? `<img class="${cls}" src="/${esc(key)}" alt="${esc(alt || '')}"${w && h ? ` width="${w}" height="${h}"` : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : '';
