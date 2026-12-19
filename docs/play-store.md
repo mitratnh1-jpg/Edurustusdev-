@@ -95,12 +95,42 @@ Halaman `/s/*`, kuis, dan lembar kerja dibuat guru di dalam app lalu dibuka muri
 
 ### Langkah manual (bukan kode)
 
-- PWABuilder: target API Android 16 (API 36) atau lebih tinggi.
-- Isi fingerprint SHA-256 di `web/public/.well-known/assetlinks.json` setelah Play App Signing aktif (kunci Play, dan kunci PWABuilder bila menguji APK).
+- Wrapper dan AAB: lihat bagian "Wrapper Android dan AAB" di bawah (API 36, Play Billing Library 8, fingerprint).
 - Play Console: target audiens hanya dewasa (guru); listing tidak memasarkan untuk anak; screenshot dari aplikasi yang berjalan.
 - Uji hapus akun dari aplikasi, dari Chrome tanpa sesi lama, dan lewat formulir publik, pada akun yang punya data Hadir, berkas, cadangan, pengumpul, dan tagihan.
 - Isi Data safety (dari `docs/data-safety.md`), Ads (tidak ada iklan), content rating, dan app access setelah AAB final.
 
+
+## Tanpa donasi dan tanpa analitik di aplikasi
+
+- Footer studio (Lesson Planner, Asesmen, Hadir) tidak dirender saat `isApp()`. Footer Quiz (`.qs-foot-page`), Worksheet (`#ftr`), dan SADIRA (`footer.ft`, `.ft-donate`) disembunyikan lewat kelas `edu-app`. Hash `#donasi` tidak membuka halaman donasi di app, dan `/donasi` diblokir di host app. Footer `/akun/` tetap ada karena memuat tautan Kebijakan privasi dan Hapus akun. Uji: `tests/e2e-app-nav.mjs` ("tanpa footer donasi").
+- Analitik mati di host app: `/visit.js` dan skrip Web Analytics dibuang dari `/akun/`, CSP `/akun/` tanpa `cloudflareinsights.com`, klien (`visit.js`, `kit.js`, `events.ts`) tidak mengirim, dan Worker menjawab `/api/public/visit` serta `/api/public/event` dari host app dengan 204 tanpa menulis D1. Uji: `tests/app-host.mjs`.
+- Langkah manual: di Cloudflare → Web Analytics, pastikan situs hanya `edu.rutusdev.com` (atau aturan penyuntikan otomatis mengecualikan `app.edu.rutusdev.com`), karena halaman studio statis di host app tidak melewati Worker.
+
+## Wrapper Android dan AAB
+
+Proyek TWA ada di `android/`, dibuat dengan Bubblewrap 1.28.1 (`@bubblewrap/core`) dari `android/twa-manifest.json`. Isinya:
+
+- `compileSdkVersion 36`, `targetSdkVersion 36` (wajib untuk aplikasi baru sejak 31 Agustus 2026), `minSdkVersion 24`.
+- `com.google.androidbrowserhelper:androidbrowserhelper:2.8.0` dan `com.google.androidbrowserhelper:billing:1.2.0` (Play Billing Library 8). `PaymentActivity`, `PaymentService`, dan `DigitalGoodsRequestHandler` sudah terpasang.
+- Host `app.edu.rutusdev.com`, `startUrl` `/akun/`, paket `com.rutusdev.edu.hadir`, notifikasi mati, fallback Custom Tabs.
+- Tanpa SDK iklan atau analitik. Tidak ada keystore, AAB, atau kata sandi di repo (`android/.gitignore`). Kunci unggah dibaca dari variabel lingkungan `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+Membuat AAB:
+
+1. GitHub Actions → **Android AAB** (`.github/workflows/android-aab.yml`) → Run workflow. Workflow menjalankan `tests/android-wrapper.mjs`, lalu `./gradlew bundleRelease`, mencetak SHA-256 AAB, dan mengunggah AAB sebagai artefak (30 hari) untuk diaudit.
+2. Agar AAB bisa diunggah ke Play, simpan kunci unggah (upload key, bukan kunci Play App Signing) sebagai **GitHub Secrets** repo: `ANDROID_UPLOAD_KEYSTORE_B64` (keystore dalam base64), `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`. Tanpa secret itu AAB dibuat tanpa tanda tangan (hanya untuk audit).
+3. Alternatif lokal: JDK 17 + Android SDK, lalu `cd android && ./gradlew bundleRelease`, atau `bubblewrap build`.
+4. Ubah versi: naikkan `appVersionCode` dan `appVersionName` di `android/twa-manifest.json`, lalu `bubblewrap update` (atau samakan `versionCode`/`versionName` di `android/app/build.gradle`). `bubblewrap update` menimpa `app/build.gradle`; pasang kembali blok `signingConfigs` yang membaca variabel lingkungan, lalu jalankan `npm run test:android`.
+
+Digital Asset Links:
+
+1. Setelah AAB pertama diunggah, salin **SHA-256 certificate fingerprint** dari Play Console → Test and release → App integrity → Play app signing (kunci penandatanganan aplikasi). Tambahkan juga fingerprint kunci unggah bila APK lokal ikut diuji.
+2. Isi `sha256_cert_fingerprints` di `web/public/.well-known/assetlinks.json` (format `AB:CD:…`, 32 pasang heksadesimal huruf besar) dan `fingerprints` di `android/twa-manifest.json`, lalu deploy.
+3. `npm run test:release` gagal selama daftar fingerprint kosong atau versi tidak cocok. Jalankan sebelum setiap rilis. `npm run test:android` (bagian dari `test:app`) memeriksa format, API 36, billing, tanpa SDK iklan/analitik, dan tanpa kunci di repo.
+4. Pasang aplikasi dari jalur internal Play, buka, dan pastikan tidak ada bilah alamat (mode tepercaya). Bila bilah alamat muncul, fingerprint atau `assetlinks.json` di host app belum benar.
+
+Uji manual sebelum rilis: lihat gerbang di bagian Play Billing. `play_billing_on` tetap 0 bila rilis pertama tanpa pembelian.
 
 ## Navigasi bawah di aplikasi
 

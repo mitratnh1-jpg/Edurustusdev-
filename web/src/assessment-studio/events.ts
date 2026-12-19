@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
+import { isApp } from '../lib/appMode';
 
 /** Peristiwa agregat tanpa data pribadi (nama + slug alat), sama seperti alat guru lain di Rutusdev Edu. Nama harus ada di EVENT_NAMES. */
 const REF = 'assessment-studio';
 
 export function ev(name: 'tool_workflow_started' | 'tool_workflow_completed' | 'document_exported'): void {
+  if (isApp()) return;
   try {
     navigator.sendBeacon('/api/public/event', new Blob([JSON.stringify({ name, ref: REF })], { type: 'application/json' }));
   } catch {

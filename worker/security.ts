@@ -47,7 +47,7 @@ export async function secure(r: Response, reportOnly: boolean, pathname: string)
   h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', 'DENY');
-  h.set('Referrer-Policy', isApi || isAdmin ? 'no-referrer' : /^\/s\//.test(pathname) ? 'strict-origin' : 'strict-origin-when-cross-origin');
+  h.set('Referrer-Policy', isApi || isAdmin || pathname.startsWith('/media/') ? 'no-referrer' : /^\/s\//.test(pathname) ? 'strict-origin' : 'strict-origin-when-cross-origin');
   h.set('Permissions-Policy', PERMS);
   h.set('Cross-Origin-Opener-Policy', 'same-origin');
   h.set('X-Permitted-Cross-Domain-Policies', 'none');

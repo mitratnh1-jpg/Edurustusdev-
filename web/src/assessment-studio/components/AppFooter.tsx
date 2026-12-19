@@ -1,11 +1,12 @@
 import React from 'react';
 import { Code2, Heart } from 'lucide-react';
+import { isApp } from '../../lib/appMode';
 
 interface AppFooterProps {
   onOpenDonasi: () => void;
 }
 
-export const AppFooter: React.FC<AppFooterProps> = ({ onOpenDonasi }) => (
+export const AppFooter: React.FC<AppFooterProps> = ({ onOpenDonasi }) => isApp() ? null : (
   <footer className="print:hidden bg-obsidian text-slate-300 mb-16 md:mb-0">
     <div className="max-w-5xl mx-auto px-4 py-6 text-center space-y-2">
       <a

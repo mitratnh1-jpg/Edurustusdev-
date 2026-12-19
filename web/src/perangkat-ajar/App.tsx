@@ -4,6 +4,7 @@ import { useWorkspace } from './workflow/useWorkspace';
 import { Stepper } from './workflow/Stepper';
 import { NavContext } from './workflow/NavContext';
 import { AppFooter } from './workflow/AppFooter';
+import { isApp } from '../lib/appMode';
 import { StepSkeleton } from './Skeleton';
 
 // Kode tiap langkah dan jendela dimuat malas: halaman pertama hanya memuat kerangka + langkah aktif.
@@ -55,7 +56,7 @@ export default function App() {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(prefetchSteps, { timeout: 4000 }); else setTimeout(prefetchSteps, 2500);
   }, []);
-  const ADA_DONASI = () => typeof window !== 'undefined' && window.location.hash === '#donasi';
+  const ADA_DONASI = () => typeof window !== 'undefined' && !isApp() && window.location.hash === '#donasi';
   const [showDonasi, setShowDonasi] = useState(ADA_DONASI);
 
   const adaModal =

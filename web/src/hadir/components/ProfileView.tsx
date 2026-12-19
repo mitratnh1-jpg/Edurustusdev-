@@ -69,7 +69,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Header Banner - Vintage Postmodern Neobrutalist */}
       <div className="bg-white border border-[#e5e0da] rounded-2xl p-4 sm:p-6 shadow-sm relative overflow-hidden">
         {/* Decorative corner tag */}
-        <div className="absolute top-0 right-0 bg-[#ede9fe] border-b border-l border-[#e5e0da] px-3.5 py-1.5 rounded-bl-2xl text-[11px] font-mono font-bold text-indigo-950 flex items-center gap-1.5 shadow-sm">
+        <div className="relative mb-3 w-fit max-w-full flex-wrap bg-[#ede9fe] border border-[#e5e0da] md:border-t-0 md:border-r-0 px-3.5 py-1.5 rounded-2xl md:absolute md:mb-0 md:top-0 md:right-0 md:rounded-none md:rounded-bl-2xl text-[11px] font-mono font-bold text-indigo-950 flex items-center gap-1.5 shadow-sm">
           <Flame className="w-3.5 h-3.5 text-orange-600 fill-orange-500" />
           <span>RUANG PENDIDIK</span>
           <span className="bg-slate-900 text-white px-2 py-0.2 rounded-full text-[10px]">
@@ -79,8 +79,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 sm:pt-0">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-600 mb-1.5">
-              <span className="bg-[#fef9c3] text-amber-950 px-2.5 py-0.5 rounded-full border border-[#e5e0da] font-mono text-[11px] shadow-sm">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-slate-600 mb-1.5">
+              <span className="whitespace-nowrap bg-[#fef9c3] text-amber-950 px-2.5 py-0.5 rounded-full border border-[#e5e0da] font-mono text-[11px] shadow-sm">
                 IDENTITAS RESMI
               </span>
               <span>•</span>

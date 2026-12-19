@@ -4,6 +4,7 @@ import { bentukTesDariSoal } from './utils/bentukTes';
 import { adalahFotoUnggahan, bersihkanDaftarMedia } from './utils/media';
 import { defaultIdentitas, defaultMasterList, defaultSoalList } from './data/defaultData';
 import { BerandaView } from './components/BerandaView';
+import { isApp } from '../lib/appMode';
 import { IdentitasGuruView } from './components/IdentitasGuruView';
 import { DataMasterView } from './components/DataMasterView';
 import { DataSoalView } from './components/DataSoalView';
@@ -61,7 +62,7 @@ export function App() {
   const [validationData, setValidationData] = useState<KartuSoalValidation>(() => muatLokal('kumer_validationData', {}));
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
-    typeof window !== 'undefined' && window.location.hash === '#donasi' ? 'donasi' : 'beranda'
+    typeof window !== 'undefined' && !isApp() && window.location.hash === '#donasi' ? 'donasi' : 'beranda'
   );
   const [cetakTab, setCetakTab] = useState<CetakTab>('naskah');
   const [currentSoalNo, setCurrentSoalNo] = useState<number>(1);
@@ -98,7 +99,7 @@ export function App() {
 
   // Tautan langsung (#donasi): sisipkan Beranda di bawahnya agar gestur kembali tidak keluar dari situs
   useEffect(() => {
-    if (window.location.hash === '#donasi' && !window.history.state?.donasi) {
+    if (!isApp() && window.location.hash === '#donasi' && !window.history.state?.donasi) {
       window.history.replaceState(null, '', URL_DASAR());
       window.history.pushState({ donasi: true }, '', '#donasi');
     }
@@ -126,7 +127,7 @@ export function App() {
       const tujuan = tabTujuanRef.current;
       tabTujuanRef.current = null;
       setActiveTab((prev) => {
-        if (window.location.hash === '#donasi') return 'donasi';
+        if (!isApp() && window.location.hash === '#donasi') return 'donasi';
         return tujuan ?? (prev === 'donasi' ? 'beranda' : prev);
       });
       window.scrollTo({ top: 0 });

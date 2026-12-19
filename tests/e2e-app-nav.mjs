@@ -172,6 +172,96 @@ const NAV = { name: 'Navigasi utama' };
   await ctx.close();
 }
 
+{
+  const ctx = await ctxOf(360, true, true, meOf([...ALL, 'sadira'])), page = await ctx.newPage();
+  const scan = () => {
+    const vis = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+    const foot = [...document.querySelectorAll('footer, .edu-ft, #ftr')].filter(e => vis(e) && e.innerText.trim());
+    const don = [...document.querySelectorAll('a, button')].filter(e => vis(e) && /dona/i.test(e.innerText + ' ' + (e.getAttribute('href') || '')));
+    return { foot: foot.length, don: don.length };
+  };
+  for (const slug of [...ALL, 'sadira']) {
+    await page.goto(ORIGIN + '/akun/?app=1#app/' + slug);
+    await page.locator('iframe').waitFor({ state: 'attached', timeout: 15000 });
+    const mulai = page.getByRole('button', { name: /^Mulai/ });
+    if (await mulai.count()) await mulai.first().click();
+    await page.frameLocator('iframe').locator('body').waitFor({ timeout: 15000 });
+    await page.waitForTimeout(1500);
+    const fr = page.frames().find(f => f !== page.mainFrame() && f.url().includes('/tools/'));
+    const r = fr ? await fr.evaluate(scan) : { foot: -1, don: -1 };
+    ok(r.foot === 0 && r.don === 0, `app ${slug}: tanpa footer donasi`);
+  }
+  for (const pth of ['/tools/sadira/', '/tools/sadira/panduan/']) {
+    await page.goto(ORIGIN + pth);
+    await page.waitForTimeout(1200);
+    const r = await page.evaluate(scan);
+    ok(r.don === 0 && r.foot === 0, `app ${pth}: tanpa footer donasi`);
+  }
+  await page.goto(ORIGIN + '/tools/lesson-planner/#donasi');
+  await page.waitForTimeout(1200);
+  ok(!/Dukung|Donasi/i.test(await page.locator('body').innerText()), 'app: #donasi tidak membuka halaman donasi');
+  await ctx.close();
+}
+
+{
+  const ctx = await ctxOf(360, true, true, meOf(ALL)), page = await ctx.newPage();
+  await ctx.route(API + '/rest/v1/classes**', r => r.request().method() === 'GET' ? r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'c1', user_id: UID, nama_kelas: 'X TO 5', mapel: 'Informatika', created_at: '2026-01-01' }]) }) : r.fallback());
+  await ctx.route(API + '/rest/v1/students**', r => r.request().method() === 'GET' ? r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 's1', nisn: '1', no_urut: 1, nama: 'Ani', gender: 'P', class_id: 'c1', created_at: '2026-01-01' }]) }) : r.fallback());
+  await page.goto(ORIGIN + '/akun/?app=1#app/hadir');
+  await page.locator('iframe').waitFor({ state: 'attached', timeout: 15000 });
+  await page.waitForTimeout(1200);
+  const mulai = page.getByRole('button', { name: /^Mulai/ });
+  if (await mulai.count()) await mulai.first().click();
+  const f = page.frameLocator('iframe');
+  await f.locator('.eh-menu').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(800);
+  const mb = await f.locator('.eh-menu').boundingBox(), kb = await f.locator('.eh-acts button[aria-haspopup="menu"]').boundingBox();
+  ok(mb && kb && mb.x < 40 && mb.x + mb.width < kb.x, 'app Hadir: tombol menu di kiri, pilihan kelas di kanan');
+  await f.locator('.eh-menu').click();
+  await f.getByRole('button', { name: /Profil dan kop cetak/ }).click();
+  await page.waitForTimeout(800);
+  const fr = page.frames().find(x => x.url().includes('/tools/hadir/'));
+  const r = await fr.evaluate(() => {
+    const t = [...document.querySelectorAll('div')].find(d => d.className.includes('md:absolute') && /RUANG PENDIDIK/.test(d.innerText || ''));
+    const h = [...document.querySelectorAll('span')].find(x => x.innerText === 'IDENTITAS RESMI');
+    if (!t || !h) return null;
+    const a = t.getBoundingClientRect(), c = h.getBoundingClientRect();
+    return a.bottom <= c.top || c.bottom <= a.top || a.right <= c.left || c.right <= a.left;
+  });
+  ok(r === true, 'app Hadir: label Ruang Pendidik tidak menabrak kartu profil');
+  await ctx.close();
+}
+
+{
+  const ctx = await ctxOf(360, false), page = await ctx.newPage();
+  await page.goto(ORIGIN + '/akun/?app=1');
+  const side = page.locator('.au-side');
+  await side.waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  const rel = () => page.evaluate(() => document.querySelector('.au-side').getBoundingClientRect().top - document.querySelector('.au-auth').getBoundingClientRect().top);
+  const y0 = await rel();
+  await page.locator('.au-ghost').click();
+  await page.waitForTimeout(80);
+  const an = await page.evaluate(() => { const s = document.querySelector('.au-side'); return s.getAnimations().map(a => a.effect.getTiming().duration); });
+  const yMid = await rel();
+  await page.waitForTimeout(450);
+  const yHalf = await rel();
+  await page.waitForTimeout(900);
+  const y1 = await rel();
+  ok(an.some(d => d >= 800), 'app masuk/daftar: panel bergeser dengan animasi pelan (>= 800 ms)');
+  ok(y1 > y0 + 100 && yMid < y1 - 50 && yHalf > yMid && yHalf < y1, 'app masuk/daftar: panel turun bertahap dari atas ke bawah');
+  await page.locator('.au-ghost').click();
+  await page.waitForTimeout(1500);
+  ok(Math.abs((await rel()) - y0) < 2, 'app masuk/daftar: panel kembali naik ke atas');
+  await page.route(ORIGIN + '/api/edu/plans', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ plans: [], sadira_price: 0 }) }));
+  await page.goto(ORIGIN + '/akun/?app=0');
+  await side.waitFor({ timeout: 15000 });
+  await page.locator('.au-ghost').click();
+  await page.waitForTimeout(80);
+  ok(await page.evaluate(() => document.querySelector('.au-side').getAnimations().every(a => !(a.effect.getTiming().duration >= 800))), 'web: animasi masuk/daftar tidak berubah');
+  await ctx.close();
+}
+
 await b.close(); srv.close();
 console.log(fail ? `NAVIGASI APP GAGAL (${fail})` : 'NAVIGASI APP LULUS');
 process.exit(fail ? 1 : 0);

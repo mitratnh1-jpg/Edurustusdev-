@@ -82,6 +82,7 @@
 @media (max-width: 420px) {
   .au-form { padding: 24px 14px 20px; }
 }
+html.edu-app .au-auth.swap .au-side, html.edu-app .au-auth.swap .au-form { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .au-auth.swap .au-side, .au-auth.swap .au-form { animation: none; }
 }
