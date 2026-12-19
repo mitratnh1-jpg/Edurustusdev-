@@ -9,6 +9,7 @@ import { adUnitCheck, checkAdSetting } from './ads';
 import { trafficReport } from './traffic';
 import { handleSadiraAdmin } from './sadira-admin';
 import { handleEduAdmin } from './edu';
+import { handleNotifAdmin } from './notif';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
@@ -111,6 +112,10 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       await (await log(env, user.email, 'sadira:' + clip(d.action, 40), 'sadira_pro', target, { decision: clip(args.decision, 10) || undefined, status: clip(args.status, 12) || undefined, total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, quantity: Number.isInteger(args.quantity) ? args.quantity : undefined })).run();
     }
     return res;
+  }
+  if (a === 'notif') {
+    if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
+    return handleNotifAdmin(req, env, user.email, b);
   }
   if (a === 'edu') {
     if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
