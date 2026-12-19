@@ -191,7 +191,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       if (initialRecords.length > 0) {
         void recordsApi.saveRecordsBatch(activeClass.id, created.id, initialRecords);
       }
-      void syncSession({ session: created, records: initialRecords, students });
+      void syncSession({ session: created, records: initialRecords, students }, { immediate: true });
 
       showToast(
         'Sesi Absen Baru & Agenda Mengajar Terbentuk',
@@ -211,7 +211,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         saved.id === activeSession?.id
           ? sessionRecords
           : await recordsApi.loadSessionRecords(saved.id);
-      void syncSession({ session: saved, records, students });
+      void syncSession({ session: saved, records, students }, { immediate: true });
       showToast(
         'Sesi Absen & Agenda Diperbarui',
         `Data Pertemuan Ke-${saved.pertemuanKe} (${tglPanjang(saved.tanggal)}) berhasil disimpan dan disinkronkan ke Agenda Mengajar.`
