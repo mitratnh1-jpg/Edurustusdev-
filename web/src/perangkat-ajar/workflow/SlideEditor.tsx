@@ -18,6 +18,7 @@ import { GulirPanah } from './GulirPanah';
 import { KARTU_BIRU } from './slideKartu';
 import { SlideHalamanPratinjau, SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
+import type { ModeSoal } from '../materi/utils/soalAI';
 import { PenyisipKaya } from './SlideKayaTools';
 import { EditorIlustrasiKaya } from './EditorIlustrasiKaya';
 import { SlideRevisiPanel } from './SlideRevisiPanel';
@@ -54,6 +55,7 @@ interface SlideEditorProps {
   /** Panel "Buat slide dengan AI" langsung terbuka dan kolom konteksnya terisi (Learning Media Studio). */
   bukaAI?: boolean;
   permintaanAwal?: string;
+  onSimpanSoalRpp?: (baris: string[], mode: ModeSoal) => void;
   mandiri?: boolean;
   labelReset?: string;
 }
@@ -86,7 +88,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, appBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, mandiri, labelReset }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, appBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, onSimpanSoalRpp, mandiri, labelReset }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const pro = !!htmlBagikan && modePro();
   const [terbuka, setTerbuka] = React.useState<string | null>(null);
@@ -316,7 +318,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             <p className="text-[11px] text-neutral-700 leading-relaxed">Satu tempat untuk menyusun slide: rapikan fungsi instruksional tiap slide secara otomatis, atau tempel hasil AI di bawah untuk membuat dan merevisi slide.</p>
             <button type="button" className="rt-btn rt-btn-primary" onClick={susun}>Susun fungsi instruksional</button>
           </section>
-          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} bukaAwal={bukaAI} permintaanAwal={permintaanAwal} />
+          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} bukaAwal={bukaAI} permintaanAwal={permintaanAwal} onSimpanSoalRpp={onSimpanSoalRpp} />
         </div>
       )}
       {panel === 'periksa' && <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />}
