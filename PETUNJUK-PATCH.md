@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Android: transisi Masuk/Daftar.** Di app (`isApp()`), panel biru kartu masuk bergeser pelan dari atas ke bawah saat beralih ke Daftar, dan naik lagi saat kembali ke Masuk (950 ms, `cubic-bezier(.65,0,.35,1)`). Tinggi kartu ikut berubah halus, lalu formulir muncul memudar dan bergeser. Dibuat dengan Web Animations API di `web/src/akun/Login.tsx`, tanpa dependensi. Animasi CSS lama dimatikan di app. Web tidak berubah, dan bila pengguna memilih "kurangi gerakan" animasi tidak dijalankan. Uji di `tests/e2e-app-nav.mjs`.
 - **Privasi dan tata letak Hadir.**
   - Bagian "Pihak ketiga dan perannya" di `/privacy/` (`worker/public.ts`) disederhanakan menjadi empat poin: infrastruktur dan basis data (Supabase, Cloudflare), Google, penyedia video, Google AdSense.
   - Hadir di ruang kerja (web dan app): tombol menu pindah ke kiri bilah atas, pilihan kelas di kanan (`.eh-menu` di `Navbar.tsx`, aturan `.edu-ruang` di `edu-head.css`).

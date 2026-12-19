@@ -232,6 +232,36 @@ const NAV = { name: 'Navigasi utama' };
   await ctx.close();
 }
 
+{
+  const ctx = await ctxOf(360, false), page = await ctx.newPage();
+  await page.goto(ORIGIN + '/akun/?app=1');
+  const side = page.locator('.au-side');
+  await side.waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  const rel = () => page.evaluate(() => document.querySelector('.au-side').getBoundingClientRect().top - document.querySelector('.au-auth').getBoundingClientRect().top);
+  const y0 = await rel();
+  await page.locator('.au-ghost').click();
+  await page.waitForTimeout(80);
+  const an = await page.evaluate(() => { const s = document.querySelector('.au-side'); return s.getAnimations().map(a => a.effect.getTiming().duration); });
+  const yMid = await rel();
+  await page.waitForTimeout(450);
+  const yHalf = await rel();
+  await page.waitForTimeout(900);
+  const y1 = await rel();
+  ok(an.some(d => d >= 800), 'app masuk/daftar: panel bergeser dengan animasi pelan (>= 800 ms)');
+  ok(y1 > y0 + 100 && yMid < y1 - 50 && yHalf > yMid && yHalf < y1, 'app masuk/daftar: panel turun bertahap dari atas ke bawah');
+  await page.locator('.au-ghost').click();
+  await page.waitForTimeout(1500);
+  ok(Math.abs((await rel()) - y0) < 2, 'app masuk/daftar: panel kembali naik ke atas');
+  await page.route(ORIGIN + '/api/edu/plans', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ plans: [], sadira_price: 0 }) }));
+  await page.goto(ORIGIN + '/akun/?app=0');
+  await side.waitFor({ timeout: 15000 });
+  await page.locator('.au-ghost').click();
+  await page.waitForTimeout(80);
+  ok(await page.evaluate(() => document.querySelector('.au-side').getAnimations().every(a => !(a.effect.getTiming().duration >= 800))), 'web: animasi masuk/daftar tidak berubah');
+  await ctx.close();
+}
+
 await b.close(); srv.close();
 console.log(fail ? `NAVIGASI APP GAGAL (${fail})` : 'NAVIGASI APP LULUS');
 process.exit(fail ? 1 : 0);
