@@ -1,12 +1,17 @@
 import { getSupabase } from '../lib/supabase';
 import { AttendanceSession, AttendanceRecord, AttendanceStatus } from '../types';
 
+const SESSION_COLUMNS =
+  'id,class_id,pertemuan_ke,tanggal,mapel,jam_pelajaran,materi,kegiatan,catatan_kegiatan,created_at';
+const RECORD_COLUMNS = 'id,session_id,student_id,status,keterangan,updated_at';
+const BATCH_CHUNK_SIZE = 200;
+
 export async function fetchAttendanceSessions(
   userId: string,
   classId?: string
 ): Promise<AttendanceSession[]> {
   const supabase = getSupabase();
-  let query = supabase.from('attendance_sessions').select('*').eq('user_id', userId);
+  let query = supabase.from('attendance_sessions').select(SESSION_COLUMNS).eq('user_id', userId);
   if (classId) query = query.eq('class_id', classId);
   const { data, error } = await query.order('pertemuan_ke', { ascending: true });
 
@@ -57,7 +62,7 @@ async function fetchRecordRows(sessionIds: string[]) {
   for (let from = 0; ; from += RECORD_PAGE_SIZE) {
     const { data, error } = await supabase
       .from('attendance_records')
-      .select('*')
+      .select(RECORD_COLUMNS)
       .in('session_id', sessionIds)
       .order('id', { ascending: true })
       .range(from, from + RECORD_PAGE_SIZE - 1);
@@ -186,54 +191,59 @@ export async function deleteAttendanceSession(sessionId: string): Promise<boolea
   return true;
 }
 
+function isConflictTargetError(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(
+    error &&
+      (error.code === '42P10' ||
+        error.message?.includes('ON CONFLICT') ||
+        error.message?.includes('constraint'))
+  );
+}
+
+async function upsertRows(rows: Record<string, unknown>[]) {
+  const supabase = getSupabase();
+  let { error } = await supabase
+    .from('attendance_records')
+    .upsert(rows, { onConflict: 'session_id,student_id' });
+
+  if (isConflictTargetError(error)) {
+    const fallback = await supabase.from('attendance_records').upsert(rows, { onConflict: 'id' });
+    error = fallback.error;
+  }
+  return error;
+}
+
 export async function upsertAttendanceRecord(
   record: Omit<AttendanceRecord, 'id'> & { id?: string }
 ): Promise<AttendanceRecord | null> {
-  const supabase = getSupabase();
   const id = record.id || crypto.randomUUID();
-  const payload = {
-    id,
-    session_id: record.sessionId,
-    student_id: record.studentId,
-    status: record.status,
-    keterangan: record.keterangan || '',
-    updated_at: new Date().toISOString(),
-  };
+  const updatedAt = new Date().toISOString();
+  const keterangan = record.keterangan || '';
 
-  let { data, error } = await supabase
-    .from('attendance_records')
-    .upsert(payload, { onConflict: 'session_id,student_id' })
-    .select()
-    .single();
+  const error = await upsertRows([
+    {
+      id,
+      session_id: record.sessionId,
+      student_id: record.studentId,
+      status: record.status,
+      keterangan,
+      updated_at: updatedAt,
+    },
+  ]);
 
-  if (
-    error &&
-    (error.code === '42P10' ||
-      error.message?.includes('ON CONFLICT') ||
-      error.message?.includes('constraint'))
-  ) {
-    const fallback = await supabase
-      .from('attendance_records')
-      .upsert(payload, { onConflict: 'id' })
-      .select()
-      .single();
-    data = fallback.data;
-    error = fallback.error;
-  }
-
-  if (error || !data) {
+  if (error) {
     console.error('[attendanceService] upsertAttendanceRecord error:', error);
     if (error?.code === 'P0001') throw new Error(error.message);
     return null;
   }
 
   return {
-    id: data.id,
-    sessionId: data.session_id,
-    studentId: data.student_id,
-    status: data.status,
-    keterangan: data.keterangan,
-    updatedAt: data.updated_at,
+    id,
+    sessionId: record.sessionId,
+    studentId: record.studentId,
+    status: record.status,
+    keterangan,
+    updatedAt,
   };
 }
 
@@ -241,40 +251,23 @@ export async function upsertAttendanceRecordsBatch(
   records: (Omit<AttendanceRecord, 'id'> & { id?: string })[]
 ): Promise<boolean> {
   if (!records || records.length === 0) return true;
-  const supabase = getSupabase();
+  const updatedAt = new Date().toISOString();
   const rows = records.map((r) => ({
     id: r.id || crypto.randomUUID(),
     session_id: r.sessionId,
     student_id: r.studentId,
     status: r.status,
     keterangan: r.keterangan || '',
-    updated_at: new Date().toISOString(),
+    updated_at: updatedAt,
   }));
 
-  let { error } = await supabase
-    .from('attendance_records')
-    .upsert(rows, { onConflict: 'session_id,student_id' });
-
-  if (
-    error &&
-    (error.code === '42P10' ||
-      error.message?.includes('ON CONFLICT') ||
-      error.message?.includes('constraint'))
-  ) {
-    console.warn(
-      '[attendanceService] fallback upsert onConflict id:',
-      error.message
-    );
-    const fallback = await supabase
-      .from('attendance_records')
-      .upsert(rows, { onConflict: 'id' });
-    error = fallback.error;
-  }
-
-  if (error) {
-    console.error('[attendanceService] upsertAttendanceRecordsBatch error:', error);
-    if (error?.code === 'P0001') throw new Error(error.message);
-    return false;
+  for (let i = 0; i < rows.length; i += BATCH_CHUNK_SIZE) {
+    const error = await upsertRows(rows.slice(i, i + BATCH_CHUNK_SIZE));
+    if (error) {
+      console.error('[attendanceService] upsertAttendanceRecordsBatch error:', error);
+      if (error?.code === 'P0001') throw new Error(error.message);
+      return false;
+    }
   }
   return true;
 }
