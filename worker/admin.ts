@@ -180,7 +180,8 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (a === 'media') {
     if (method === 'GET' && !b) {
       const page = (pageNum(q.get('page')) ?? 1), s = clip(q.get('q'), 80), like = '%' + likeEsc(s) + '%';
-      const where = s ? "WHERE object_key LIKE ?1 ESCAPE '\\' OR alt_text LIKE ?1 ESCAPE '\\'" : '';
+      const own = user.role === 'admin' ? '' : "access_level = 'public'";
+      const where = s ? `WHERE (object_key LIKE ?1 ESCAPE '\\' OR alt_text LIKE ?1 ESCAPE '\\')${own ? ' AND ' + own : ''}` : own ? `WHERE ${own}` : '';
       const stm = (sql: string) => (s ? env.DB.prepare(sql).bind(like) : env.DB.prepare(sql));
       const [rows, tot] = await Promise.all([
         env.DB.prepare(`SELECT * FROM media ${where} ORDER BY created_at DESC LIMIT ${PER} OFFSET ${(page - 1) * PER}`).bind(...(s ? [like] : [])).all<Row>(),
@@ -188,6 +189,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       return json({ rows: rows.results || [], total: tot?.n ?? 0, page, per: PER });
     }
     if (method === 'POST' && !b) {
+      if (user.role !== 'admin' && q.get('access') === 'private') return json({ error: 'forbidden', detail: 'Hanya admin yang dapat mengunggah berkas privat.' }, 403);
       if (env.RATE_LIMITER_UPLOAD && !(await env.RATE_LIMITER_UPLOAD.limit({ key: user.email })).success) return json({ error: 'rate' }, 429);
       const res = await uploadMedia(req, env, user.email);
       if (res.status === 201) { const d = await res.clone().json<Row>(); await (await log(env, user.email, 'upload', 'media', d.id, { key: d.object_key })).run(); }
@@ -195,16 +197,19 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     }
     if (b && method === 'PATCH') {
       const d = await body(req); if (!d) return bad('Payload tidak valid.');
-      const access = d.access_level === 'private' ? 'private' : 'public';
+      const cur = await env.DB.prepare('SELECT object_key, access_level FROM media WHERE id = ?').bind(b).first<Row>();
+      if (!cur) return json({ error: 'notfound' }, 404);
+      if (user.role !== 'admin' && cur.access_level !== 'public') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
+      const access = user.role === 'admin' ? (d.access_level === 'private' ? 'private' : 'public') : 'public';
       await env.DB.prepare('UPDATE media SET alt_text = ?, attribution = ?, license = ?, access_level = ? WHERE id = ?').bind(clip(d.alt_text, 300) || null, clip(d.attribution, 300) || null, clip(d.license, 120) || null, access, b).run();
-      await (await log(env, user.email, 'update', 'media', b)).run(); purge(env, ctx, req); return json({ ok: true });
+      await (await log(env, user.email, 'update', 'media', b)).run(); purge(env, ctx, req, ['/' + String(cur.object_key)]); return json({ ok: true });
     }
     if (b && method === 'DELETE') {
       if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
       const m = await env.DB.prepare('SELECT object_key FROM media WHERE id = ?').bind(b).first<Row>(); if (!m) return json({ error: 'notfound' }, 404);
       if (await mediaInUse(env, m.object_key)) return json({ error: 'conflict', detail: 'Media masih dipakai konten. Lepas dulu dari konten tersebut.' }, 409);
       await env.DB.batch([env.DB.prepare('DELETE FROM media WHERE id = ?').bind(b), await log(env, user.email, 'delete', 'media', b, { key: m.object_key })]);
-      await env.MEDIA.delete(m.object_key); return json({ ok: true });
+      await env.MEDIA.delete(m.object_key); purge(env, ctx, req, ['/' + String(m.object_key)]); return json({ ok: true });
     }
     return json({ error: 'method' }, 405);
   }
