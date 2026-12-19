@@ -1,11 +1,13 @@
 import { getSupabase } from '../lib/supabase';
 import { ClassRoom } from '../types';
 
+const CLASS_COLUMNS = 'id,nama_kelas,tingkat,jurusan,tahun_ajaran,semester,mapel,kkm,formatif_count,tp_titles';
+
 export async function fetchClasses(userId: string): Promise<ClassRoom[]> {
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from('classes')
-    .select('*')
+    .select(CLASS_COLUMNS)
     .eq('user_id', userId)
     .order('created_at', { ascending: true });
 
