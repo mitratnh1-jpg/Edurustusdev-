@@ -370,6 +370,21 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   return json({ error: 'notfound' }, 404);
 }
 
+async function readText(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get('Content-Length') || 0) > max) return null;
+  if (!req.body) return '';
+  const rd = req.body.getReader(), dec = new TextDecoder();
+  let n = 0, out = '';
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { await rd.cancel().catch(() => undefined); return null; }
+    out += dec.decode(value, { stream: true });
+  }
+  return out + dec.decode();
+}
+
 async function readJson(req: Request, max: number): Promise<Row | null> {
   const t = await req.text(); if (!t || t.length > max) return null;
   try { const d = JSON.parse(t); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; }
@@ -441,15 +456,17 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
   if (req.method === 'GET' && (req.headers.get('Sec-Fetch-Dest') === 'document' || /text\/html/.test(req.headers.get('Accept') || ''))) return bukanTautan();
   if (!CID_RE.test(id)) return qfail('invalid', 'Alamat pengumpul tidak valid.');
+  if (req.method === 'GET' && await limited(env, 'qg:' + id + ':' + clientIp(req), true)) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
   const c = await env.DB.prepare('SELECT uid, admin_hash, active FROM edu_collectors WHERE id = ?').bind(id).first<Row>();
   if (!c) return qfail('inactive', 'Alamat pengumpul tidak ditemukan.');
   if (req.method === 'GET') return qok({ service: 'quiz-studio-connected', version: QUIZ_VERSION, configured: true, enabled: !!c.active });
   if (req.method !== 'POST') return qfail('invalid', 'Metode tidak didukung.');
-  const raw = await req.text(); if (!raw || raw.length > 150_000) return qfail('invalid', 'Ukuran data tidak valid.');
+  const raw = await readText(req, 200_000); if (!raw || raw.length > 150_000) return qfail('invalid', 'Ukuran data tidak valid.');
   let d: Row; try { d = JSON.parse(raw); } catch { return qfail('invalid', 'Data tidak dapat dibaca.'); }
   if (!d || typeof d !== 'object') return qfail('invalid', 'Data tidak valid.');
   const sub = d.action === 'submit' && typeof d.attempt_id === 'string' && ID_RE.test(d.attempt_id);
-  if (await limited(env, sub ? 'qa:' + d.attempt_id : 'qc:' + id + ':' + clientIp(req), !sub)) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
+  const ip = clientIp(req), over = sub ? (await limited(env, 'qa:' + d.attempt_id, false)) || (await limited(env, 'qs:' + id + ':' + ip, true)) : await limited(env, 'qc:' + id + ':' + ip, true);
+  if (over) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
   const uid = String(c.uid);
 
   const sudah = async (kind: string, ref: string, nk: string) => {
