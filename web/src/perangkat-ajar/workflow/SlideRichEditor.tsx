@@ -1,546 +1,285 @@
-import React from 'react';
-import { UnggahGambarPro } from './UnggahGambarPro';
-import { gambarPro } from './TautanMurid';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Link2, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Video, Wand2 } from 'lucide-react';
-import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
-import { ringkasJudul } from '../materi/utils/soalLatihan';
-import { IkonPratinjau } from './IkonPratinjau';
-import { PilihIkonField } from './PilihIkonField';
-import { SlideSampulEditor } from './SlideSampulEditor';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, Image as ImageIcon, Italic, List, ListOrdered, Redo2, Trash2, Underline, Undo2, Video } from 'lucide-react';
+import type { Slide } from '../materi/utils/materiHtml';
 import { gambarUrl, videoEmbed } from '../materi/utils/mediaLink';
-import { sarankanKonsep } from '../materi/utils/rancangan';
-import type { PetaKonsep } from '../materi/types';
-import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
-import { SlideBlokEditor } from './SlideBlokEditor';
-import { modePro, TautanMurid } from './TautanMurid';
-import { SlideRichEditor } from './SlideRichEditor';
-import { GulirPanah } from './GulirPanah';
+import { BATAS_RICH, BINGKAI, RASIO, rapikanMedia, rataKanRich, richDariIsi, saringRich, type BingkaiKode, type RasioKode, type RataTeks, type SlideMedia } from '../materi/utils/slideRich';
+import { ratakanBlok } from '../materi/utils/slideModel';
 import { KARTU_BIRU } from './slideKartu';
-import { SlideHalamanPratinjau, SlidePratinjauPanel } from './SlidePratinjauPanel';
-import { ImporSlideAIPanel } from './ImporSlideAIPanel';
-import type { ModeSoal } from '../materi/utils/soalAI';
-import { PenyisipKaya } from './SlideKayaTools';
-import { EditorIlustrasiKaya } from './EditorIlustrasiKaya';
-import { SlideRevisiPanel } from './SlideRevisiPanel';
-import { FloatingSheet } from './FloatingSheet';
-import { NAMA_PRESET, PRESET_DECK } from '../materi/utils/slideStyles';
-import { susunInstruksional } from '../materi/utils/komposisiOtomatis';
-import { muatRiwayat, simpanRiwayat, tambahRevisi } from '../materi/utils/slideRiwayat';
+import { gambarPro, unggahGambarPro } from './TautanMurid';
 
-interface SlideEditorProps {
-  slides: Slide[];
-  onChange: (next: Slide[]) => void;
-  onReset: () => void;
-  opsi: DeckOpsi;
-  onOpsi: (next: DeckOpsi) => void;
-  /** True bila Identitas sekolah sudah memiliki logo (kolom logo di sini tidak perlu). */
-  logoIdentitas: boolean;
-  /** Peta konsep unit ini. Bila ada konsep, tiap slide dapat dikaitkan ke satu konsep. */
-  peta?: PetaKonsep;
-  /** HTML hasil render unit aktif (sama dengan ekspor) untuk pratinjau desktop/ponsel. */
-  htmlPratinjau?: string;
-  /** Membangun HTML satu halaman untuk pratinjau di lembar edit slide (hanya slide yang diedit). */
-  bangunHtmlSlide?: (slide: Slide) => string;
-  /** Aksi ekspor ditempatkan di dalam editor agar alur utama tetap sederhana. */
-  onCopyBlogger?: () => void;
-  onDownloadHtml?: () => void;
-  htmlBagikan?: () => string;
-  kunciBagikan?: string;
-  appBagikan?: string;
-  /** Ringkasan unit (judul, mapel, kelas, tujuan) yang ikut ke perintah AI pada panel "Buat slide dengan AI". */
-  konteksAI?: string;
-  /** Kunci unit untuk riwayat revisi lintas sesi. */
-  kunciUnit?: string;
-  judulUnit?: string;
-  /** Panel "Buat slide dengan AI" langsung terbuka dan kolom konteksnya terisi (Learning Media Studio). */
-  bukaAI?: boolean;
-  permintaanAwal?: string;
-  onSimpanSoalRpp?: (baris: string[], mode: ModeSoal) => void;
-  mandiri?: boolean;
-  labelReset?: string;
-}
+interface Props { slide: Slide; nomor: number; onPatch: (patch: Partial<Slide>) => void }
 
-const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
-  { kode: 'saat-ini', nama: 'Saat ini', ket: 'Ceria, garis tebal, warna cerah', kelas: 'bg-[#FEF08A] rounded-xl' },
-  { kode: 'minimalis', nama: 'Modern minimalis', ket: 'Bersih, garis tipis, pastel', kelas: 'bg-stone-100 rounded-md' },
-  { kode: 'persegi', nama: 'Persegi modern', ket: 'Siku, datar, ala WordPress', kelas: 'bg-white border-l-4 border-[#3858e9]' },
-  { kode: 'rutusdev-edu', nama: 'Rutusdev Edu', ket: 'Gaya situs edu.rutusdev.com: navy, biru, kuning, pastel', kelas: 'bg-[#C5DDFB] rounded-2xl border-b-4 border-b-[#FFC400]' },
-  { kode: 'rutusdev', nama: 'Rutusdev', ket: 'Gaya Lesson Planner: krem, obsidian, biru langit', kelas: 'bg-[#fcfbfa] rounded-sm border-t-4 border-t-[#080B14]' },
-];
+const tomb = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const tombHapus = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-[#9b1c12] bg-white text-[#9b1c12] hover:bg-[#fdecea] disabled:opacity-40';
+const tombAktif = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-[#FEF08A]';
+const inp = 'rt-input';
+const tahan = (e: React.SyntheticEvent) => e.preventDefault();
 
-const inputKelas = 'rt-input';
+/** Teks awal dari slide: blok terstruktur diratakan, lalu diubah menjadi HTML sederhana. */
+const awalDariSlide = (s: Slide): string => richDariIsi(s.content?.length ? ratakanBlok(s.content) : s.isi);
 
-type PanelKode = 'gaya' | 'pratinjau' | 'susun' | 'konsep' | 'periksa' | 'riwayat' | 'ekspor';
-const navTombol = 'h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
-const navMati = `${navTombol} bg-white/15 text-white hover:bg-white/25`;
-const navAktif = `${navTombol} bg-white text-[#0369A1]`;
-const navAksi = `${navTombol} bg-[#38BDF8] text-[#082f49] hover:bg-[#7dd3fc]`;
-const navGaris = <span className="w-px h-6 bg-white/30 shrink-0 mx-0.5" aria-hidden />;
-
-const lum = (hex: string): number => {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+export const SlideRichEditor: React.FC<Props> = ({ slide, nomor, onPatch }) => {
+  const aktif = slide.rich !== undefined;
+  const adaAudio = !!slide.content?.some((b) => b.type === 'audio');
+  if (!aktif) {
+    return (
+      <section className="rt-card p-3 space-y-2" style={KARTU_BIRU} aria-label="Editor tulisan">
+        <h3 className="font-semibold text-sm text-neutral-900">Editor tulisan (tebal, miring, poin, rata teks, foto, video)</h3>
+        <p className="text-[11px] text-neutral-700 leading-relaxed">
+          Aktifkan untuk menyunting isi slide seperti pengolah kata. Isi yang ada sekarang dipindahkan ke editor dan tampil sama di pratinjau dan HTML.
+          {adaAudio && ' Peringatan: blok audio (tombol Dengar) menjadi teks biasa di editor ini; pakai blok konten bila tombol suara masih dibutuhkan.'}
+        </p>
+        <button type="button" className="rt-btn rt-btn-primary" onClick={() => { const h = saringRich(awalDariSlide(slide)); onPatch({ rich: h, isi: rataKanRich(h) || slide.isi }); }}>
+          Aktifkan editor tulisan
+        </button>
+      </section>
+    );
+  }
+  return <Aktif key={slide.id} slide={slide} nomor={nomor} onPatch={onPatch} />;
 };
-const kontras = (a: string, b: string): number => {
-  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
-  return (x + 0.05) / (y + 0.05);
-};
-const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
-/** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, appBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, onSimpanSoalRpp, mandiri, labelReset }) => {
-  const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
-  const pro = !!htmlBagikan && modePro();
-  const [terbuka, setTerbuka] = React.useState<string | null>(null);
-  const alihKartu = (id: string) => setTerbuka((t) => (t === id ? null : id));
-  const sampulAktif: SampulOpsi = (kunciUnit && opsi.sampulUnit?.[kunciUnit]) || {};
-  const ubahSampul = (next: SampulOpsi | undefined) => {
-    if (!kunciUnit) return;
-    const peta = { ...(opsi.sampulUnit || {}) };
-    if (next) peta[kunciUnit] = next;
-    else delete peta[kunciUnit];
-    onOpsi({ ...opsi, sampulUnit: Object.keys(peta).length ? peta : undefined });
+const Aktif: React.FC<Props> = ({ slide, nomor, onPatch }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const hist = useRef<string[]>([]);
+  const idx = useRef(0);
+  const tundaSimpan = useRef<number | undefined>(undefined);
+  const tundaSnap = useRef<number | undefined>(undefined);
+  const [, paksa] = useState(0);
+  const [fmt, setFmt] = useState({ b: false, i: false, u: false, ul: false, ol: false });
+  const [form, setForm] = useState<'gambar' | 'video' | null>(null);
+  const [tautan, setTautan] = useState('');
+  const [peringatan, setPeringatan] = useState('');
+  const patchRef = useRef(onPatch);
+  patchRef.current = onPatch;
+
+  const kirim = useCallback(() => {
+    if (!ref.current) return;
+    const h = saringRich(ref.current.innerHTML);
+    patchRef.current({ rich: h, isi: rataKanRich(h) });
+  }, []);
+  const jadwalKirim = useCallback(() => {
+    window.clearTimeout(tundaSimpan.current);
+    tundaSimpan.current = window.setTimeout(kirim, 250);
+  }, [kirim]);
+  const snap = useCallback(() => {
+    if (!ref.current) return;
+    const h = ref.current.innerHTML;
+    if (hist.current[idx.current] === h) return;
+    hist.current = hist.current.slice(0, idx.current + 1);
+    hist.current.push(h);
+    if (hist.current.length > 100) hist.current.shift();
+    idx.current = hist.current.length - 1;
+    paksa((n) => n + 1);
+  }, []);
+  const bacaFmt = useCallback(() => {
+    if (!ref.current || !ref.current.contains(document.getSelection()?.anchorNode ?? null)) return;
+    const q = (c: string) => { try { return document.queryCommandState(c); } catch { return false; } };
+    setFmt({ b: q('bold'), i: q('italic'), u: q('underline'), ul: q('insertUnorderedList'), ol: q('insertOrderedList') });
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.innerHTML = saringRich(slide.rich) || '<p><br></p>';
+    hist.current = [el.innerHTML];
+    idx.current = 0;
+    try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* abaikan */ }
+    const sebelum = (e: Event) => {
+      const t = (e as InputEvent).inputType;
+      if (t === 'historyUndo') { e.preventDefault(); undo(); }
+      else if (t === 'historyRedo') { e.preventDefault(); redo(); }
+    };
+    el.addEventListener('beforeinput', sebelum);
+    document.addEventListener('selectionchange', bacaFmt);
+    return () => {
+      el.removeEventListener('beforeinput', sebelum);
+      document.removeEventListener('selectionchange', bacaFmt);
+      window.clearTimeout(tundaSimpan.current);
+      window.clearTimeout(tundaSnap.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pulihkan = (i: number) => {
+    const el = ref.current;
+    if (!el || i < 0 || i >= hist.current.length) return;
+    idx.current = i;
+    el.innerHTML = hist.current[i];
+    el.focus();
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const sel = document.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(r);
+    kirim();
+    paksa((n) => n + 1);
   };
-  const [panel, setPanel] = React.useState<PanelKode | null>(bukaAI ? 'susun' : null);
-  const bukaPanel = (k: PanelKode) => setPanel((p) => (p === k ? null : k));
-  const [revKey, setRevKey] = React.useState(0);
-  const simpanTitik = (label: string) => {
-    if (!kunciUnit) return;
-    simpanRiwayat(kunciUnit, tambahRevisi(muatRiwayat(kunciUnit), slides, label, Date.now()));
-    setRevKey((k) => k + 1);
+  function undo() { window.clearTimeout(tundaSnap.current); snap(); pulihkan(idx.current - 1); }
+  function redo() { pulihkan(idx.current + 1); }
+
+  const cmd = (nama: string) => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    snap();
+    try { document.execCommand(nama, false); } catch { /* abaikan */ }
+    snap();
+    kirim();
+    bacaFmt();
   };
-  const [infoSusun, setInfoSusun] = React.useState('');
-  const susun = () => {
-    const h = susunInstruksional(slides, peta);
-    if (!h.diubah) return setInfoSusun('Semua slide materi sudah punya fungsi instruksional.');
-    simpanTitik('Sebelum susun instruksional');
-    onChange(h.slides);
-    const rinci = Object.entries(h.jenis).map(([k, n]) => `${n} ${k}`).join(', ');
-    setInfoSusun(`${h.diubah} slide diberi fungsi dan layout, ${h.pesan} pesan utama diturunkan dari tulisanmu, ${h.visual} diagram dibuat${rinci ? ` (${rinci})` : ''}. Diagram hanya dibuat dari struktur yang kamu tulis; periksa hasilnya. Versi sebelumnya ada di Riwayat revisi.`);
+
+  const media = rapikanMedia(slide.media);
+  const simpanMedia = (next: SlideMedia[]) => onPatch({ media: next });
+  const ubahMedia = (i: number, patch: Partial<SlideMedia>) => simpanMedia(media.map((m, j) => (j === i ? { ...m, ...patch } : m)));
+  const pindah = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= media.length) return; const n = [...media]; [n[i], n[j]] = [n[j], n[i]]; simpanMedia(n); };
+  const pro = gambarPro();
+  const [unggah, setUnggah] = useState(false);
+  const unggahFoto = async (f?: File | null) => {
+    if (!f) return;
+    if (media.length >= BATAS_RICH.media) return setPeringatan(`Maksimal ${BATAS_RICH.media} media per slide.`);
+    setUnggah(true); setPeringatan('');
+    try {
+      const url = await unggahGambarPro(f);
+      simpanMedia([...media, { id: `m${Date.now().toString(36)}`, jenis: 'gambar', url, alt: '', rata: 'tengah', bingkai: 'membulat', rasio: 'auto', posisi: 'bawah' }]);
+      setForm(null);
+    } catch (e) {
+      setPeringatan(e instanceof Error ? e.message : 'Unggah gambar gagal.');
+    } finally {
+      setUnggah(false);
+    }
   };
-  const set = (i: number, patch: Partial<Slide>) => onChange(slides.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const move = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= slides.length) return;
-    const next = [...slides];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
+
+  const tambahMedia = (src?: string) => {
+    if (!form) return;
+    const url = (src ?? tautan).trim();
+    const hasil = form === 'gambar' ? gambarUrl(url) : videoEmbed(url);
+    if (!url) return setPeringatan('Tempel tautan terlebih dahulu.');
+    if (hasil.peringatan) return setPeringatan(hasil.peringatan);
+    if (media.length >= BATAS_RICH.media) return setPeringatan(`Maksimal ${BATAS_RICH.media} media per slide.`);
+    simpanMedia([...media, { id: `m${Date.now().toString(36)}`, jenis: form, url, alt: '', rata: 'tengah', bingkai: 'membulat', rasio: 'auto', posisi: 'bawah' }]);
+    setTautan(''); setPeringatan(''); setForm(null);
   };
-  const logo = gambarUrl(opsi.logo);
-  const konsep = peta?.konsep ?? [];
-  const adaKonsep = konsep.length > 0;
-  const idKonsep = new Set(konsep.map((k) => k.id));
-  const idsSlide = (s: Slide) => Array.from(new Set([...(s.conceptIds || []), ...(s.conceptId ? [s.conceptId] : [])])).filter((id) => idKonsep.has(id));
-  const belumTerkait = slides.filter((s) => idsSlide(s).length === 0).length;
-  const sarankanSemua = () => {
-    if (!peta) return;
-    onChange(slides.map((s) => (idsSlide(s).length ? s : { ...s, conceptId: sarankanKonsep(s, peta) ?? s.conceptId })));
-  };
+
+  const rataTombol: [RataTeks, string, React.ElementType, string][] = [['kiri', 'justifyLeft', AlignLeft, 'Rata kiri'], ['tengah', 'justifyCenter', AlignCenter, 'Rata tengah'], ['kanan', 'justifyRight', AlignRight, 'Rata kanan']];
 
   return (
-    <div className="space-y-3">
-      <nav aria-label="Alat slide" className="rounded-xl bg-[#0369A1] p-1.5 shadow-md">
-        <GulirPanah varian="biru" label="alat slide" role="toolbar" ariaLabel="Alat slide" className="flex items-center gap-1.5">
-          <button type="button" className={panel === 'gaya' ? navAktif : navMati} aria-pressed={panel === 'gaya'} onClick={() => bukaPanel('gaya')}><Palette className="w-4 h-4" aria-hidden />Gaya</button>
-          {htmlPratinjau && <button type="button" className={panel === 'pratinjau' ? navAktif : navMati} aria-pressed={panel === 'pratinjau'} onClick={() => bukaPanel('pratinjau')}><Eye className="w-4 h-4" aria-hidden />Pratinjau</button>}
-          {navGaris}
-          <button type="button" className={panel === 'susun' ? navAktif : navMati} aria-pressed={panel === 'susun'} onClick={() => bukaPanel('susun')}><Wand2 className="w-4 h-4" aria-hidden />Susun Slide</button>
-          {adaKonsep && <button type="button" className={panel === 'konsep' ? navAktif : navMati} aria-pressed={panel === 'konsep'} onClick={() => bukaPanel('konsep')}><Link2 className="w-4 h-4" aria-hidden />Konsep{belumTerkait > 0 ? ` (${belumTerkait})` : ''}</button>}
-          {navGaris}
-          <button type="button" className={panel === 'periksa' ? navAktif : navMati} aria-pressed={panel === 'periksa'} onClick={() => bukaPanel('periksa')}><ShieldCheck className="w-4 h-4" aria-hidden />Periksa</button>
-          {kunciUnit && <button type="button" className={panel === 'riwayat' ? navAktif : navMati} aria-pressed={panel === 'riwayat'} onClick={() => bukaPanel('riwayat')}><History className="w-4 h-4" aria-hidden />Riwayat</button>}
-          {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />{pro ? 'Bagikan' : 'Ekspor'}</button>}
-          {navGaris}
-          <button type="button" className={`${navMati} !text-[#fecaca] ring-1 ring-[#fca5a5]/60`} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />{labelReset || 'Otomatis'}</button>
-        </GulirPanah>
-      </nav>
-      <div role="toolbar" aria-label="Tambah slide" className="rounded-xl bg-[#0369A1]/15 border border-[#38BDF8]/60 p-1.5 flex items-center gap-2">
-        <button type="button" className={navAksi} onClick={() => onChange([...slides, { id: `n${Date.now().toString(36)}`, judul: 'Slide baru', isi: '' }])}><Plus className="w-4 h-4" aria-hidden />Tambah slide</button>
-        <span className="text-[11px] text-neutral-700">{slides.length} slide</span>
+    <section className="rt-card p-3 space-y-3" style={KARTU_BIRU} aria-label={`Editor tulisan slide ${nomor}`}>
+      <div className="flex items-start gap-2">
+        <h3 className="font-semibold text-sm text-neutral-900 flex-1">Editor tulisan slide {nomor}</h3>
+        <button type="button" className="rt-btn rt-btn-sm" onClick={() => { if (window.confirm('Kembali ke isi biasa? Tulisan dari editor ini tetap tersimpan sebagai teks polos.')) onPatch({ rich: undefined }); }}>Pakai isi biasa</button>
       </div>
-      {infoSusun && <p role="status" className="text-[11px] text-neutral-700">{infoSusun}</p>}
 
-      {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka slides={slides} onSlides={onChange} kunciRefleksi={!!opsi.kunciRefleksi} onKunciRefleksi={(v) => onOpsi({ ...opsi, kunciRefleksi: v })} />}
+      <div role="toolbar" aria-label="Format tulisan" className="flex flex-wrap items-center gap-1 rounded-lg border border-stone-300 bg-white p-1.5 sticky top-0 z-10">
+        <button type="button" className={tomb} aria-label="Urungkan (undo)" title="Urungkan" disabled={idx.current <= 0} onMouseDown={tahan} onClick={undo}><Undo2 className="w-4 h-4" /></button>
+        <button type="button" className={tomb} aria-label="Ulangi (redo)" title="Ulangi" disabled={idx.current >= hist.current.length - 1} onMouseDown={tahan} onClick={redo}><Redo2 className="w-4 h-4" /></button>
+        <span className="w-px h-6 bg-stone-300 mx-1" aria-hidden />
+        <button type="button" className={fmt.b ? tombAktif : tomb} aria-pressed={fmt.b} aria-label="Tebal" title="Tebal (B)" onMouseDown={tahan} onClick={() => cmd('bold')}><Bold className="w-4 h-4" /></button>
+        <button type="button" className={fmt.i ? tombAktif : tomb} aria-pressed={fmt.i} aria-label="Miring" title="Miring (I)" onMouseDown={tahan} onClick={() => cmd('italic')}><Italic className="w-4 h-4" /></button>
+        <button type="button" className={fmt.u ? tombAktif : tomb} aria-pressed={fmt.u} aria-label="Garis bawah" title="Garis bawah (U)" onMouseDown={tahan} onClick={() => cmd('underline')}><Underline className="w-4 h-4" /></button>
+        <span className="w-px h-6 bg-stone-300 mx-1" aria-hidden />
+        <button type="button" className={fmt.ul ? tombAktif : tomb} aria-pressed={fmt.ul} aria-label="Poin-poin" title="Poin-poin" onMouseDown={tahan} onClick={() => cmd('insertUnorderedList')}><List className="w-4 h-4" /></button>
+        <button type="button" className={fmt.ol ? tombAktif : tomb} aria-pressed={fmt.ol} aria-label="Daftar bernomor" title="Daftar bernomor" onMouseDown={tahan} onClick={() => cmd('insertOrderedList')}><ListOrdered className="w-4 h-4" /></button>
+        <span className="w-px h-6 bg-stone-300 mx-1" aria-hidden />
+        {rataTombol.map(([k, perintah, Ikon, nama]) => (
+          <button key={k} type="button" className={tomb} aria-label={nama} title={nama} onMouseDown={tahan} onClick={() => cmd(perintah)}><Ikon className="w-4 h-4" /></button>
+        ))}
+        <span className="w-px h-6 bg-stone-300 mx-1" aria-hidden />
+        <button type="button" className={form === 'gambar' ? tombAktif : tomb} aria-label={pro ? 'Tambah foto dari perangkat' : 'Tambah foto dengan tautan'} title={pro ? 'Foto (unggah)' : 'Foto (tautan)'} onMouseDown={tahan} onClick={() => { setForm(form === 'gambar' ? null : 'gambar'); setPeringatan(''); }}><ImageIcon className="w-4 h-4" /></button>
+        <button type="button" className={form === 'video' ? tombAktif : tomb} aria-label="Tambah video dengan tautan" title="Video (tautan)" onMouseDown={tahan} onClick={() => { setForm(form === 'video' ? null : 'video'); setPeringatan(''); }}><Video className="w-4 h-4" /></button>
+      </div>
 
-      {panel === 'ekspor' && pro && htmlBagikan && <TautanMurid kunci={kunciBagikan || kunciUnit || 'materi'} judul={judulUnit || 'Materi'} html={htmlBagikan} app={appBagikan} rekap />}
-
-      {panel === 'ekspor' && !pro && (onCopyBlogger || onDownloadHtml) && (
-        <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">
-          <div>
-            <h3 className="font-semibold text-sm text-neutral-900">Gunakan atau bagikan HTML materi</h3>
-            <p className="text-[11px] text-neutral-600 leading-relaxed">
-              Salin otomatis ke Blogger untuk langsung ditempel sebagai halaman HTML, atau unduh file HTML. Untuk penggunaan offline, HTML tetap dapat dibuka, tetapi gambar dan video dari internet tidak akan muncul tanpa koneksi. File HTML juga dapat digunakan untuk deployment statis di Vercel, Cloudflare Pages, atau Blogger.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {onCopyBlogger && <button type="button" className="rt-btn rt-btn-primary whitespace-normal text-left" onClick={onCopyBlogger}>Salin otomatis ke Blogger</button>}
-            {onDownloadHtml && <button type="button" className="rt-btn whitespace-normal text-left" onClick={onDownloadHtml}>Unduh HTML</button>}
-          </div>
-        </section>
-      )}
-
-      {/* Gaya tampilan: berlaku untuk semua unit */}
-      {panel === 'gaya' && (
-      <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Gaya tampilan">
-        <h3 className="font-semibold text-sm text-neutral-900">Gaya tampilan</h3>
-        <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {GAYA.map((g) => {
-            const aktif = opsi.gaya === g.kode;
-            return (
-              <button
-                key={g.kode}
-                type="button"
-                role="radio"
-                aria-checked={aktif}
-                onClick={() => onOpsi({ ...opsi, gaya: g.kode })}
-                className={`text-left p-3 border-2 border-stone-900 min-h-14 flex items-center gap-3 ${aktif ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'} rounded-lg`}
-              >
-                <span className={`w-9 h-9 shrink-0 border-2 border-stone-900 ${g.kelas}`} aria-hidden />
-                <span className="flex-1 min-w-0">
-                  <span className="block font-semibold text-sm">{g.nama}</span>
-                  <span className="block text-[11px] text-neutral-600">{g.ket}</span>
-                </span>
-                {aktif && <Check className="w-4 h-4 shrink-0" aria-hidden />}
-              </button>
-            );
-          })}
-        </div>
-        <div role="radiogroup" aria-label="Preset desain" className="space-y-1">
-          <span className="text-xs font-semibold">Preset desain (opsional, hanya mengubah warna, huruf, dan bentuk)</span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" role="radio" aria-checked={!opsi.preset} onClick={() => onOpsi({ ...opsi, preset: undefined })}
-              className={`text-left p-2 border-2 border-stone-900 rounded-lg ${!opsi.preset ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'}`}>
-              <span className="block font-semibold text-xs">Tanpa preset</span><span className="block text-[11px] text-neutral-600">Hanya gaya tampilan di atas.</span>
-            </button>
-            {PRESET_DECK.map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={opsi.preset === k} onClick={() => onOpsi({ ...opsi, preset: k })}
-                className={`text-left p-2 border-2 border-stone-900 rounded-lg ${opsi.preset === k ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'}`}>
-                <span className="block font-semibold text-xs">{NAMA_PRESET[k].nama}</span><span className="block text-[11px] text-neutral-600">{NAMA_PRESET[k].ket}</span>
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-neutral-600">Preset tidak mengubah tujuan, isi, urutan pembelajaran, atau makna diagram. Warna latar/huruf manual tetap menang.</p>
-        </div>
-        {/* Warna manual dan efek slide */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {([
-            ['bg', 'Warna latar', WARNA_BAWAAN[opsi.gaya].bg],
-            ['huruf', 'Warna huruf', WARNA_BAWAAN[opsi.gaya].huruf],
-          ] as const).map(([kunci, nama, awal]) => (
-            <div key={kunci} className="flex items-center gap-2">
-              <input
-                type="color"
-                aria-label={nama}
-                className="w-12 h-10 p-0 border-2 border-stone-900 bg-white cursor-pointer"
-                value={opsi[kunci] || awal}
-                onChange={(e) => onOpsi({ ...opsi, [kunci]: e.target.value })}
-              />
-              <span className="flex-1 min-w-0">
-                <span className="block text-xs font-semibold">{nama}</span>
-                <span className="block text-[11px] font-mono text-neutral-600">{opsi[kunci] || `${awal} (bawaan)`}</span>
-              </span>
-              {opsi[kunci] && (
-                <button type="button" className="rt-btn rt-btn-sm" onClick={() => onOpsi({ ...opsi, [kunci]: undefined })}>
-                  Bawaan
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-        {kontras(opsi.bg || WARNA_BAWAAN[opsi.gaya].bg, opsi.huruf || WARNA_BAWAAN[opsi.gaya].huruf) < 4.5 && (
-          <p className="text-[11px] font-bold text-red-700">Kontras huruf dan latar rendah, teks bisa sulit dibaca.</p>
-        )}
-        <p className="text-[11px] text-neutral-600">Warna huruf juga dipakai di dalam kartu. Pilih warna kartu yang kontras (mis. putih untuk huruf gelap).</p>
-        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Efek slide">
-          <span className="text-xs font-semibold mr-1">Efek slide</span>
-          {EFEK_DECK.map((e) => {
-            const aktif = (opsi.efek || 'geser') === e.kode;
-            return (
-              <button
-                key={e.kode}
-                type="button"
-                role="radio"
-                aria-checked={aktif}
-                onClick={() => onOpsi({ ...opsi, efek: e.kode })}
-                className={`h-9 px-3 rounded-full border-2 border-stone-900 text-xs font-semibold ${aktif ? 'bg-[#FEF08A]' : 'bg-white'}`}
-              >
-                {e.nama}
-              </button>
-            );
-          })}
-        </div>
-        <label className="flex items-start gap-2 text-xs text-stone-900">
-          <input type="checkbox" className="mt-0.5" checked={!opsi.tanpaIkonOtomatis} onChange={(e) => onOpsi({ ...opsi, tanpaIkonOtomatis: e.target.checked ? undefined : true })} />
-          <span>Ikon otomatis di judul slide (ikon yang dipilih per slide tetap tampil)</span>
-        </label>
-        {logoIdentitas ? (
-          <p className="text-[11px] text-neutral-600">Logo sekolah diambil dari Identitas, tidak perlu diisi lagi.</p>
-        ) : (
+      {form === 'gambar' && pro && (
+        <div className="rounded-lg border border-stone-300 bg-white p-2 space-y-1">
           <label className="block space-y-1">
-            <span className="text-xs font-semibold">Logo di sampul (opsional)</span>
-            {gambarPro() ? <UnggahGambarPro label="Unggah logo sampul" value={opsi.logo || ''} alt="Logo" onChange={(u) => onOpsi({ ...opsi, logo: u })} /> : <>
-            <input
-              className={inputKelas}
-              style={{ fontSize: 16 }}
-              inputMode="url"
-              placeholder="Tautan Google Drive atau alamat gambar"
-              value={opsi.logo || ''}
-              onChange={(e) => onOpsi({ ...opsi, logo: e.target.value })}
-            />
-            {logo.peringatan && <span className="block text-[11px] font-bold text-red-700">{logo.peringatan}</span>}
-            <span className="block text-[11px] text-neutral-600">{mandiri ? 'Tautan gambar atau Google Drive yang dibagikan ke siapa saja. Logo tampil di slide sampul.' : 'Atau isi di Identitas sekolah agar ikut tampil di RPP.'}</span>
-            </>}
+            <span className="text-xs font-semibold">Foto dari perangkat (JPG, PNG, atau WebP). Dikompres maksimal lalu disimpan di cloud akun Anda.</span>
+            <input type="file" accept="image/*" disabled={unggah} className="block w-full text-sm" onChange={(e) => { void unggahFoto(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
-        )}
-      </section>
-      )}
-
-      {panel === 'konsep' && adaKonsep && (
-        <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Keterkaitan slide dan peta konsep">
-          <h3 className="font-semibold text-sm text-neutral-900">Keterkaitan dengan peta konsep</h3>
-          <p className="text-xs text-neutral-700">
-            {belumTerkait === 0
-              ? 'Semua slide sudah terkait konsep. Urutan slide boleh diubah, kaitan konsep tetap terjaga.'
-              : `${belumTerkait} dari ${slides.length} slide belum terkait konsep. Hubungkan, revisi, atau hapus slide yang tidak melayani tujuan.`}
-          </p>
-          {belumTerkait > 0 && (
-            <button type="button" className="rt-btn rt-btn-sm" onClick={sarankanSemua}>
-              Sarankan konsep otomatis
-            </button>
-          )}
-        </section>
-      )}
-
-      {panel === 'susun' && (
-        <div className="space-y-3">
-          <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Susun fungsi instruksional">
-            <h3 className="font-semibold text-sm text-neutral-900">Susun slide</h3>
-            <p className="text-[11px] text-neutral-700 leading-relaxed">Satu tempat untuk menyusun slide: rapikan fungsi instruksional tiap slide secara otomatis, atau tempel hasil AI di bawah untuk membuat dan merevisi slide.</p>
-            <button type="button" className="rt-btn rt-btn-primary" onClick={susun}>Susun fungsi instruksional</button>
-          </section>
-          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} bukaAwal={bukaAI} permintaanAwal={permintaanAwal} onSimpanSoalRpp={onSimpanSoalRpp} />
-        </div>
-      )}
-      {panel === 'periksa' && <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />}
-      {panel === 'riwayat' && kunciUnit && <SlideRevisiPanel kunciUnit={kunciUnit} slides={slides} onPulihkan={onChange} daftarKey={revKey} />}
-
-      <p className="text-xs text-neutral-700 leading-relaxed">
-        Buat slide yang langsung dibaca atau dikerjakan murid: pilih paragraf untuk bacaan, langkah hanya untuk prosedur, dan poin hanya untuk daftar. Blok konten mengatur bacaan, vocabulary, listening, pertanyaan, dan ilustrasi ikon; tombol Dengar memakai suara di perangkat murid. Isi blok di bawah agar perubahan tampil sama pada pratinjau dan HTML. Slide 1 (sampul) bisa diedit lewat kartu Sampul. Tekan tombol Edit pada kartu untuk membuka dan mengubahnya.
-      </p>
-
-      {kunciUnit && (
-        <div style={KARTU_BIRU} className="rt-card p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">1</span>
-            <IkonPratinjau nilai={sampulAktif.ikon === undefined ? '\u{1F393}' : sampulAktif.ikon} ukuran={24} />
-            <div className="flex-1 min-w-[9rem]">
-              <p className="text-sm font-semibold text-neutral-900 break-words">Sampul: {sampulAktif.judul?.trim() || ringkasJudul(judulUnit || '') || (mandiri ? 'Judul media' : 'Judul unit')}</p>
-              <p className="text-[11px] text-neutral-700">{Object.keys(sampulAktif).length ? 'Sudah disesuaikan' : 'Otomatis dari judul'}</p>
-            </div>
-            <button type="button" className="rt-btn rt-btn-sm shrink-0 ml-auto" aria-expanded={terbuka === 'sampul'} aria-controls="kartu-sampul" onClick={() => alihKartu('sampul')}>
-              {terbuka === 'sampul' ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
-              {terbuka === 'sampul' ? 'Tutup' : 'Edit'}
-            </button>
-          </div>
-          {terbuka === 'sampul' && (
-            <div id="kartu-sampul" className="mt-3 pt-3 border-t border-stone-400/60">
-              <SlideSampulEditor sampul={sampulAktif} judulOtomatis={ringkasJudul(judulUnit || '')} adaLogo={logoIdentitas || !!logo.url} htmlPratinjau={htmlPratinjau} onUbah={ubahSampul} />
-            </div>
-          )}
+          {unggah && <p className="text-[11px] text-neutral-700" role="status">Mengompres dan mengunggah…</p>}
+          {peringatan && <p className="text-[11px] font-bold text-red-700">{peringatan}</p>}
+          <div className="flex gap-2"><button type="button" className="rt-btn rt-btn-sm" onClick={() => { setForm(null); setPeringatan(''); }}>Batal</button></div>
         </div>
       )}
 
-      {slides.map((s, i) => {
-        const g = gambarUrl(s.gambar);
-        const v = videoEmbed(s.video);
-        const buka = terbuka === s.id;
-        const ikonKode = ikonJudulSlide(s, i, opsi);
-        const ringkas = [
-          s.kind === 'soal' ? 'Soal latihan' : '',
-          s.content?.length ? `${s.content.length} blok` : '',
-          s.visualIntent && s.visualIntent.type !== 'none' ? 'Ada ilustrasi' : '',
-          s.gambar ? 'Ada gambar' : '',
-          s.video ? 'Ada video' : '',
-        ].filter(Boolean).join(' · ') || 'Teks';
-        return (
-          <div key={s.id} style={KARTU_BIRU} className="rt-card p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] font-black w-6 text-center shrink-0">{i + 2}</span>
-              {ikonKode && <IkonPratinjau nilai={ikonKode} ukuran={24} />}
-              <div className="flex-1 min-w-[9rem]">
-                <p className="text-sm font-semibold text-neutral-900 break-words">{s.judul || 'Slide tanpa judul'}</p>
-                <p className="text-[11px] text-neutral-700">{ringkas}</p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Naikkan slide ${i + 2}`}><ArrowUp className="w-4 h-4" /></button>
-                <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label={`Turunkan slide ${i + 2}`}><ArrowDown className="w-4 h-4" /></button>
-                <button type="button" className="rt-btn rt-btn-sm" aria-expanded={buka} aria-controls={`kartu-slide-${i}`} onClick={() => alihKartu(s.id)}>
-                  {buka ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
-                  {buka ? 'Tutup' : 'Edit'}
-                </button>
-              </div>
+      {form && !(form === 'gambar' && pro) && (
+        <div className="rounded-lg border border-stone-300 bg-white p-2 space-y-1">
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold">{form === 'gambar' ? 'Tautan foto (Google Drive dibagikan ke siapa saja, atau alamat gambar https)' : 'Tautan video (YouTube, Google Drive, atau Vimeo)'}</span>
+            <input className={inp} style={{ fontSize: 16 }} inputMode="url" value={tautan} onChange={(e) => { setTautan(e.target.value); setPeringatan(''); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); tambahMedia(); } }} placeholder="https://..." />
+          </label>
+          {peringatan && <p className="text-[11px] font-bold text-red-700">{peringatan}</p>}
+          <div className="flex gap-2"><button type="button" className="rt-btn rt-btn-primary rt-btn-sm" onClick={() => tambahMedia()}>Tambahkan</button><button type="button" className="rt-btn rt-btn-sm" onClick={() => { setForm(null); setPeringatan(''); }}>Batal</button></div>
+        </div>
+      )}
+
+      <div
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-label={`Isi slide ${nomor}`}
+        spellCheck
+        className="min-h-56 rounded-lg border-2 border-stone-900 bg-white p-3 leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-400 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-1 [&_li]:my-0.5 [&_.ra-c]:text-center [&_.ra-r]:text-right [&_.ra-l]:text-left"
+        style={{ fontSize: 16 }}
+        onInput={() => { window.clearTimeout(tundaSnap.current); tundaSnap.current = window.setTimeout(snap, 400); jadwalKirim(); }}
+        onBlur={() => { snap(); kirim(); }}
+        onKeyUp={bacaFmt}
+        onMouseUp={bacaFmt}
+        onPaste={(e) => { e.preventDefault(); const t = e.clipboardData.getData('text/plain'); snap(); document.execCommand('insertText', false, t); snap(); jadwalKirim(); }}
+        onKeyDown={(e) => {
+          const k = e.key.toLowerCase();
+          if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+          else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
+          else if ((e.ctrlKey || e.metaKey) && ['b', 'i', 'u'].includes(k)) { e.preventDefault(); cmd(k === 'b' ? 'bold' : k === 'i' ? 'italic' : 'underline'); }
+        }}
+      />
+      <p className="text-[11px] text-neutral-700">Pilih teks lalu tekan tombol format. Tempel dari Word atau web masuk sebagai teks polos. Pratinjau di sebelah menampilkan hasil yang sama dengan HTML ekspor.</p>
+
+      <div className="space-y-2">
+        <h4 className="text-xs font-bold">Foto dan video{media.length ? ` · ${media.length}` : ''}</h4>
+        {media.length === 0 && <p className="text-[11px] text-neutral-600">Belum ada. Pakai tombol foto atau video di bilah atas untuk menambah lewat tautan.</p>}
+        {media.map((m, i) => (
+          <div key={m.id} className="rounded-lg border border-stone-300 bg-white p-2 space-y-2">
+            <div className="flex items-center gap-1">
+              <span className="text-xs font-bold flex-1 min-w-0 truncate">{i + 1}. {m.jenis === 'video' ? 'Video' : 'Foto'} · <span className="font-mono font-normal">{m.url}</span></span>
+              <button type="button" className={tomb} aria-label={`Naikkan media ${i + 1}`} disabled={i === 0} onClick={() => pindah(i, -1)}><ArrowUp className="w-4 h-4" /></button>
+              <button type="button" className={tomb} aria-label={`Turunkan media ${i + 1}`} disabled={i === media.length - 1} onClick={() => pindah(i, 1)}><ArrowDown className="w-4 h-4" /></button>
+              <button type="button" className={tombHapus} aria-label={`Hapus media ${i + 1}`} onClick={() => simpanMedia(media.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4" /></button>
             </div>
-            {buka && (
-              <div id={`kartu-slide-${i}`} className="mt-3 pt-3 border-t border-stone-400/60 space-y-3">
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-stone-900">Judul slide</span>
-                  <input className={`${inputKelas} w-full`} value={s.judul} onChange={(e) => set(i, { judul: e.target.value })} aria-label={`Judul slide ${i + 2}`} />
-                </label>
-                <PilihIkonField label="Ikon judul" nilai={s.ikonJudul} otomatis={opsi.tanpaIkonOtomatis ? '' : IKON_JUDUL_OTOMATIS[i % IKON_JUDUL_OTOMATIS.length]} onUbah={(v) => set(i, { ikonJudul: v })} />
-            {adaKonsep && (
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold">Konsep terkait</span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-stone-300 p-2 bg-white">
-                  {konsep.map((k) => {
-                    const checked = idsSlide(s).includes(k.id);
-                    return <label key={k.id} className="flex items-start gap-2 text-xs py-1">
-                      <input type="checkbox" checked={checked} onChange={(e) => {
-                        const next = e.target.checked ? [...idsSlide(s), k.id] : idsSlide(s).filter((id) => id !== k.id);
-                        set(i, { conceptIds: next, conceptId: next[0] });
-                      }} />
-                      <span>{k.judul || '(konsep tanpa judul)'}</span>
-                    </label>;
-                  })}
-                </div>
-                {idsSlide(s).length === 0 && <span className="block text-[11px] font-bold text-amber-800">Slide ini belum terkait konsep apa pun.</span>}
-              </label>
-            )}
-
-            <FungsiSlide slide={s} nomor={i + 2} peta={peta} onPatch={(patch) => set(i, patch)} />
-            {s.rich !== undefined ? (
-              <p className="text-[11px] text-neutral-700 rounded-lg border border-stone-300 bg-white p-2">Isi slide ini memakai editor tulisan. Buka "Edit teks lebar" untuk mengubah teks, foto, dan video.</p>
-            ) : (
-              <SlideBlokEditor slide={s} nomor={i + 2} onPatch={(patch) => set(i, patch)} />
-            )}
-
-            {s.kind === 'soal' && (
-              <p className="text-[11px] text-neutral-600">
-                Satu baris = satu soal. Pilihan ganda: <code>Soal | A. opsi | B. opsi | Kunci: B</code> (kompleks: <code>Kunci: A, C</code>). Benar/salah: <code>Pernyataan | Kunci: Benar</code>. Menjodohkan: <code>Instruksi | kiri = kanan | kiri = kanan</code>. Isian: <code>Soal | Isian: jawaban</code>. Uraian: <code>Soal =&gt; pedoman</code>. Soal listening: tambahkan <code>| Audio: kalimat yang dibacakan</code> di akhir baris.
-              </p>
-            )}
-            {s.rich === undefined && !s.content?.length && s.kind !== 'soal' && (
-              <PenyisipKaya nomor={i + 2} onSisip={(b) => set(i, { isi: s.isi.trim() ? `${s.isi.replace(/\s+$/, '')}\n${b.join('\n')}` : b.join('\n') })} />
-            )}
-            {s.rich === undefined && !s.content?.length && <textarea
-              className={inputKelas}
-              style={{ fontSize: 16 }}
-              rows={Math.min(8, Math.max(3, s.isi.split('\n').length + 1))}
-              value={s.isi}
-              onChange={(e) => set(i, { isi: e.target.value })}
-              aria-label={`Isi slide ${i + 2}`}
-            />}
-            {s.rich === undefined && !s.content?.length && s.kind !== 'soal' && <EditorIlustrasiKaya isi={s.isi} nomor={i + 2} onUbah={(isi) => set(i, { isi })} />}
-
-            {/* Warna kartu */}
-            <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Warna kartu slide ${i + 2}`}>
-              <span className="text-xs font-semibold mr-1">Warna kartu</span>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!s.warna}
-                onClick={() => set(i, { warna: undefined })}
-                className={`h-9 px-3 rounded-full border-2 border-stone-900 text-xs font-semibold ${!s.warna ? 'bg-[#FEF08A]' : 'bg-white'}`}
-              >
-                Otomatis
-              </button>
-              {WARNA_KARTU.map((w) => (
-                <button
-                  key={w.kode}
-                  type="button"
-                  role="radio"
-                  aria-checked={s.warna === w.kode}
-                  aria-label={w.nama}
-                  title={w.nama}
-                  onClick={() => set(i, { warna: w.kode })}
-                  className={`w-9 h-9 rounded-full border-2 border-stone-900 flex items-center justify-center ${s.warna === w.kode ? 'ring-2 ring-offset-1 ring-stone-900' : ''}`}
-                  style={{ background: w.hex }}
-                >
-                  {s.warna === w.kode && <Check className="w-4 h-4 text-stone-900" aria-hidden />}
-                </button>
+            <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label={`Rata media ${i + 1}`}>
+              <span className="text-[11px] font-semibold mr-1">Rata</span>
+              {rataTombol.map(([k, , Ikon, nama]) => (
+                <button key={k} type="button" role="radio" aria-checked={m.rata === k} aria-label={nama} title={nama} className={m.rata === k ? tombAktif : tomb} onClick={() => ubahMedia(i, { rata: k })}><Ikon className="w-4 h-4" /></button>
               ))}
+              <select className={`${inp} w-auto ml-auto`} style={{ fontSize: 16 }} aria-label={`Posisi media ${i + 1}`} value={m.posisi || 'bawah'} onChange={(e) => ubahMedia(i, { posisi: e.target.value as 'atas' | 'bawah' })}>
+                <option value="atas">Di atas teks</option><option value="bawah">Di bawah teks</option>
+              </select>
             </div>
-
-            {/* Gambar dan video */}
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold flex items-center gap-1"><ImageIcon className="w-3.5 h-3.5" /> {gambarPro() ? 'Gambar' : 'Gambar (tautan)'}</span>
-              {gambarPro() ? <UnggahGambarPro label={`Unggah gambar slide ${i + 2}`} value={s.gambar || ''} alt={s.gambarAlt} onChange={(u) => set(i, { gambar: u || undefined })} /> : <>
-              <input
-                className={inputKelas}
-                style={{ fontSize: 16 }}
-                inputMode="url"
-                placeholder="Tautan Google Drive (dibagikan ke siapa saja) atau alamat gambar"
-                value={s.gambar || ''}
-                onChange={(e) => set(i, { gambar: e.target.value })}
-              />
-              {g.peringatan && <span className="block text-[11px] font-bold text-red-700">{g.peringatan}</span>}
-              </>}
-              <input className={inputKelas} style={{ fontSize: 16 }} placeholder="Deskripsi alternatif gambar (wajib jika informatif)" value={s.gambarAlt || ''} onChange={(e) => set(i, { gambarAlt: e.target.value })} aria-label={`Deskripsi alternatif gambar slide ${i + 2}`} />
-              {g.url && !gambarPro() && <img src={g.url} alt={s.gambarAlt || ''} className="max-h-28 border border-stone-300" referrerPolicy="no-referrer" />}
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold flex items-center gap-1"><Video className="w-3.5 h-3.5" /> Video (tautan)</span>
-              <input
-                className={inputKelas}
-                style={{ fontSize: 16 }}
-                inputMode="url"
-                placeholder="Tautan YouTube, Google Drive, atau Vimeo"
-                value={s.video || ''}
-                onChange={(e) => set(i, { video: e.target.value })}
-              />
-              {v.peringatan && <span className="block text-[11px] font-bold text-red-700">{v.peringatan}</span>}
-              {v.link && <span className="block text-[11px] text-neutral-600">Tautan ini tidak bisa disematkan, jadi tampil sebagai tombol "Buka video".</span>}
-            </label>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <button type="button" className="rt-btn rt-btn-sm" onClick={() => setEditingIndex(i)} title="Buka editor teks lebar">
-                    <Maximize2 className="w-3.5 h-3.5" aria-hidden />
-                    Edit teks lebar
-                  </button>
-                  <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={() => { if (window.confirm(`Hapus slide ${i + 2}: ${s.judul || 'tanpa judul'}?`)) { setTerbuka(null); onChange(slides.filter((_, j) => j !== i)); } }}>
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden />
-                    Hapus slide
-                  </button>
-                </div>
+            <div className="space-y-1" role="radiogroup" aria-label={`Preset bingkai media ${i + 1}`}>
+              <span className="text-[11px] font-semibold">Preset bingkai</span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                {BINGKAI.map((b) => (
+                  <button key={b.kode} type="button" role="radio" aria-checked={m.bingkai === b.kode} title={b.ket} onClick={() => ubahMedia(i, { bingkai: b.kode as BingkaiKode })}
+                    className={`text-left px-2 py-1.5 rounded-lg border-2 border-stone-900 text-xs font-semibold ${m.bingkai === b.kode ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'}`}>{b.nama}</button>
+                ))}
               </div>
-            )}
-          </div>
-        );
-      })}
-
-      {editingIndex !== null && slides[editingIndex] && (
-        <FloatingSheet
-          open
-          fullscreen
-          onClose={() => setEditingIndex(null)}
-          title={`Edit teks slide ${editingIndex + 2}`}
-          subtitle="Ruang kerja lebar · perubahan tersimpan saat Anda selesai mengedit kolom"
-          footer={<div className="flex justify-end"><button type="button" className="rt-btn rt-btn-primary" onClick={() => setEditingIndex(null)}>Selesai mengedit</button></div>}
-        >
-          <div className="mx-auto w-full max-w-6xl grid gap-4 lg:grid-cols-2 items-start">
-          <div className="space-y-4 min-w-0">
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold">Judul slide</span>
-              <input className={`${inputKelas} w-full`} value={slides[editingIndex].judul} onChange={(e) => set(editingIndex, { judul: e.target.value })} aria-label={`Judul slide ${editingIndex + 2}`} />
-            </label>
-            {slides[editingIndex].kind !== 'soal' && <SlideRichEditor slide={slides[editingIndex]} nomor={editingIndex + 2} onPatch={(patch) => set(editingIndex, patch)} />}
-            {slides[editingIndex].rich === undefined && <SlideBlokEditor slide={slides[editingIndex]} nomor={editingIndex + 2} onPatch={(patch) => set(editingIndex, patch)} />}
-            {slides[editingIndex].rich === undefined && !slides[editingIndex].content?.length && slides[editingIndex].kind !== 'soal' && (
-              <PenyisipKaya nomor={editingIndex + 2} onSisip={(b) => set(editingIndex, { isi: slides[editingIndex].isi.trim() ? `${slides[editingIndex].isi.replace(/\s+$/, '')}\n${b.join('\n')}` : b.join('\n') })} />
-            )}
-            {slides[editingIndex].rich === undefined && !slides[editingIndex].content?.length && <label className="block space-y-1">
-              <span className="text-xs font-semibold">Isi slide</span>
-              <textarea className={`${inputKelas} w-full min-h-56`} style={{ fontSize: 16 }} value={slides[editingIndex].isi} onChange={(e) => set(editingIndex, { isi: e.target.value })} aria-label={`Isi slide ${editingIndex + 2}`} />
-            </label>}
-            {slides[editingIndex].rich === undefined && !slides[editingIndex].content?.length && slides[editingIndex].kind !== 'soal' && <EditorIlustrasiKaya isi={slides[editingIndex].isi} nomor={editingIndex + 2} onUbah={(isi) => set(editingIndex, { isi })} />}
-          </div>
-          {bangunHtmlSlide && (
-            <div className="order-first lg:order-none lg:sticky lg:top-0 min-w-0">
-              <SlideHalamanPratinjau html={bangunHtmlSlide(slides[editingIndex])} nomor={editingIndex + 2} />
             </div>
-          )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label className="block space-y-1"><span className="text-[11px] font-semibold">Rasio</span>
+                <select className={inp} style={{ fontSize: 16 }} value={m.rasio} disabled={m.bingkai === 'lingkaran'} onChange={(e) => ubahMedia(i, { rasio: e.target.value as RasioKode })}>
+                  {RASIO.map((r) => <option key={r.kode} value={r.kode}>{r.nama}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1"><span className="text-[11px] font-semibold">{m.jenis === 'video' ? 'Judul video' : 'Deskripsi alternatif (aksesibilitas)'}</span>
+                <input className={inp} style={{ fontSize: 16 }} value={m.alt || ''} onChange={(e) => ubahMedia(i, { alt: e.target.value.slice(0, 200) })} />
+              </label>
+            </div>
+            {m.jenis === 'video' && videoEmbed(m.url).link && <p className="text-[11px] text-neutral-600">Tautan ini tidak bisa disematkan, jadi tampil sebagai tombol "Buka video".</p>}
+            {(m.jenis === 'gambar' ? gambarUrl(m.url).peringatan : videoEmbed(m.url).peringatan) && <p className="text-[11px] font-bold text-red-700">{m.jenis === 'gambar' ? gambarUrl(m.url).peringatan : videoEmbed(m.url).peringatan}</p>}
           </div>
-        </FloatingSheet>
-      )}
-
-    </div>
+        ))}
+      </div>
+    </section>
   );
 };
