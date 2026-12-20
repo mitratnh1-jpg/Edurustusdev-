@@ -1,0 +1,1143 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Pencil, Play, Plus, Share2, Users } from 'lucide-react';
+import { GameCanvas } from './components/GameCanvas';
+import { SessionSetupModal } from './components/SessionSetupModal';
+import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
+import { BIOMES, GAME_TEMPLATES, GENRE_CATALOG } from './templates';
+import { resolveGenre } from './contentAdapter';
+import { genresForTier, minTierLabel, TIER_LABEL } from './access';
+import { HASH_MURID } from './kirimNilai';
+import {
+  clearResults,
+  createRoom,
+  kickParticipant,
+  loadStore,
+  makeId,
+  recordResult,
+  removeGame,
+  saveStore,
+  setRoomStatus,
+  subscribeStore,
+  updateParticipantProgress,
+  upsertGame,
+} from './storage';
+import {
+  createGameApi,
+  createRoomApi,
+  deleteGameApi,
+  fetchGamesApi,
+  fetchResultsApi,
+  fetchRoomsApi,
+  fetchRoomSnapshotApi,
+  fetchTeacherQuota,
+  finishRoomApi,
+  heartbeatRoomApi,
+  kickParticipantApi,
+  probeGameApi,
+  readTeacherToken,
+  sendRoomProgressApi,
+  sendSoloProgressApi,
+  startRoomApi,
+  startSoloApi,
+  updateGameApi,
+} from './api';
+import type { JoinedSessionPayload } from './components/JoinView';
+import type {
+  GameTier,
+  AnswerFeedback,
+  AppMode,
+  AvatarId,
+  DifficultyLevel,
+  EngineSnapshot,
+  GameGenre,
+  GameRecord,
+  GameResult,
+  RoomRecord,
+  StudioStore,
+  TeacherQuota,
+} from './types';
+
+const EditorView = lazy(() => import('./components/EditorView').then(m => ({ default: m.EditorView })));
+const RoomView = lazy(() => import('./components/RoomView').then(m => ({ default: m.RoomView })));
+const ResultsView = lazy(() => import('./components/ResultsView').then(m => ({ default: m.ResultsView })));
+const PlansView = lazy(() => import('./components/PlansView').then(m => ({ default: m.PlansView })));
+const JoinView = lazy(() => import('./components/JoinView').then(m => ({ default: m.JoinView })));
+const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ default: m.SharePanel })));
+const StudentLinkView = lazy(() => import('./components/StudentLinkView').then(m => ({ default: m.StudentLinkView })));
+
+function proHint(): boolean {
+  try {
+    const h = JSON.parse(localStorage.getItem('edu.ruang') || 'null') as { apps?: unknown; at?: unknown } | null;
+    return Boolean(h && Array.isArray(h.apps) && h.apps.includes('game-studio') && Date.now() - Number(h.at || 0) <= 2592e6);
+  } catch {
+    return false;
+  }
+}
+const SortMatchGame = lazy(() => import('./components/SortMatchGame').then(m => ({ default: m.SortMatchGame })));
+const MysteryEscapeGame = lazy(() => import('./components/MysteryEscapeGame').then(m => ({ default: m.MysteryEscapeGame })));
+const QuizRacingGame = lazy(() => import('./components/QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
+const MysteryIsland3D = lazy(() => import('./components/MysteryIsland3D').then(m => ({ default: m.MysteryIsland3D })));
+
+type TabId = 'library' | 'editor' | 'rooms' | 'results' | 'plans' | 'join';
+
+interface PlaySession {
+  game: GameRecord;
+  mode: 'solo' | 'class';
+  playerName: string;
+  avatarId: AvatarId;
+  roomCode?: string;
+  participantId?: string;
+  apiSessionId?: string;
+  studentToken?: string;
+  difficulty: DifficultyLevel;
+  initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
+}
+
+function PanelSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="gs-skeleton h-10 w-64" />
+      <div className="gs-skeleton h-40 w-full" />
+      <div className="gs-skeleton h-40 w-full" />
+    </div>
+  );
+}
+
+const NAV_ITEMS: { id: TabId; label: string }[] = [
+  { id: 'library', label: 'Permainan' },
+  { id: 'editor', label: 'Editor' },
+  { id: 'rooms', label: 'Ruang Kelas' },
+  { id: 'results', label: 'Laporan' },
+  { id: 'plans', label: 'Paket' },
+];
+
+export function App() {
+  const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
+  const [appMode, setAppMode] = useState<AppMode>('checking');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [shareGame, setShareGame] = useState<GameRecord | null>(null);
+  const [teacherAuthed, setTeacherAuthed] = useState(false);
+  const [quota, setQuota] = useState<TeacherQuota | null>(null);
+  const [apiGames, setApiGames] = useState<GameRecord[]>([]);
+  const [apiRooms, setApiRooms] = useState<RoomRecord[]>([]);
+  const [apiResults, setApiResults] = useState<GameResult[]>([]);
+  const [activePlayersCount, setActivePlayersCount] = useState<number | undefined>(undefined);
+  const [apiError, setApiError] = useState('');
+
+  const [store, setStore] = useState<StudioStore>(() => loadStore());
+  const [tab, setTab] = useState<TabId>(() => {
+    const q = new URLSearchParams(window.location.search);
+    return q.get('kode') ? 'join' : 'library';
+  });
+  const [joinCode, setJoinCode] = useState(() => (new URLSearchParams(window.location.search).get('kode') || '').toUpperCase());
+  const [editingGame, setEditingGame] = useState<GameRecord | null>(null);
+  const [playSession, setPlaySession] = useState<PlaySession | null>(null);
+  const [pendingGame, setPendingGame] = useState<GameRecord | null>(null);
+  const [startingSession, setStartingSession] = useState(false);
+  const [difficultyPref, setDifficultyPref] = useState<DifficultyLevel>(() => readStoredDifficulty());
+  const [avatarPref, setAvatarPref] = useState<AvatarId>('penjelajah');
+  const [genreFilter, setGenreFilter] = useState<'all' | GameGenre>('all');
+  const [toast, setToast] = useState('');
+
+  const dataMode: AppMode = freeOnly
+    ? 'local'
+    : appMode === 'api'
+      ? (teacherAuthed && quota?.tier !== 'free' ? 'api' : 'local')
+      : appMode;
+  const tier: GameTier = freeOnly ? 'free' : appMode === 'local' ? 'pro' : appMode === 'api' && teacherAuthed && quota ? quota.tier : 'free';
+  const allowedGenres = genresForTier(tier, quota?.limits.genres);
+  const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
+  const navItems = NAV_ITEMS.filter(item => item.id !== 'rooms' || canRooms);
+
+  const handleSelectDifficulty = useCallback((level: DifficultyLevel) => {
+    setDifficultyPref(level);
+    saveStoredDifficulty(level);
+  }, []);
+
+  const flash = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(prev => (prev === msg ? '' : prev)), 3000);
+  }, []);
+
+  const loadApiTeacherData = useCallback(async () => {
+    const hasToken = readTeacherToken().length > 20;
+    setTeacherAuthed(hasToken);
+    if (!hasToken) {
+      setQuota(null);
+      setApiGames([]);
+      setApiRooms([]);
+      setApiResults([]);
+      return;
+    }
+    try {
+      const [q, g, r, rm] = await Promise.all([
+        fetchTeacherQuota(),
+        fetchGamesApi(),
+        fetchResultsApi(),
+        fetchRoomsApi(),
+      ]);
+      setQuota(q);
+      setApiGames(g);
+      setApiResults(r);
+      setApiRooms(prev => {
+        const fullCodes = new Map(prev.filter(x => /^[A-HJ-NP-Z2-9]{8}$/.test(x.code)).map(x => [x.id, x]));
+        return rm.map(row => {
+          const kept = fullCodes.get(row.id);
+          return kept || {
+            id: row.id,
+            code: row.code_hint,
+            gameId: row.game_id,
+            title: row.title,
+            status: row.status,
+            maxPlayers: row.max_players,
+            durationMin: row.duration_min,
+            createdAt: row.created_at,
+            startedAt: null,
+            endedAt: null,
+            expiresAt: row.expires_at,
+            configSnapshot: { theme: 'hutan', worldWidth: 2200, missions: [], stars: [] },
+            participants: [],
+          };
+        });
+      });
+      setApiError('');
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'Gagal memuat data server.');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (studentHash) return;
+    if (!import.meta.env.DEV && !(readTeacherToken().length > 20 && proHint())) {
+      setFreeOnly(true);
+      setAppMode('local');
+      return;
+    }
+    let alive = true;
+    probeGameApi().then(ok => {
+      if (!alive) return;
+      if (ok) {
+        setAppMode('api');
+        loadApiTeacherData();
+      } else {
+        setAppMode('local');
+      }
+    });
+    return () => { alive = false; };
+  }, [loadApiTeacherData, studentHash]);
+
+  useEffect(() => {
+    if (dataMode !== 'local') return;
+    return subscribeStore(() => setStore(loadStore()));
+  }, [dataMode]);
+
+  useEffect(() => {
+    if (dataMode !== 'api' || tab !== 'rooms') return;
+    const target = apiRooms.find(r => /^[A-HJ-NP-Z2-9]{8}$/.test(r.code));
+    if (!target) return;
+    let alive = true;
+    const pull = async () => {
+      try {
+        const snap = await fetchRoomSnapshotApi(target.code);
+        if (!alive) return;
+        setActivePlayersCount(snap.active_players);
+        setApiRooms(prev => prev.map(r => (
+          r.code === target.code
+            ? { ...r, status: snap.status, participants: snap.leaderboard }
+            : r
+        )));
+      } catch {
+        return;
+      }
+    };
+    pull();
+    const timer = window.setInterval(pull, 7000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [dataMode, tab, apiRooms[0]?.code]);
+
+  useEffect(() => {
+    if (appMode !== 'api' || playSession?.mode !== 'class' || !playSession.roomCode || !playSession.studentToken) return;
+    const code = playSession.roomCode;
+    const token = playSession.studentToken;
+    const beat = () => {
+      heartbeatRoomApi(code, token).catch(err => {
+        flash(err instanceof Error ? err.message : 'Koneksi ke ruang terputus.');
+      });
+    };
+    const timer = window.setInterval(beat, 30_000);
+    return () => window.clearInterval(timer);
+  }, [appMode, playSession, flash]);
+
+  const allGames = dataMode === 'api' ? apiGames : store.games;
+  const games = allGames.filter(g => allowedGenres.includes(resolveGenre(g.config, g.genre)));
+  const rooms = dataMode === 'api' ? apiRooms : store.rooms;
+  const results = dataMode === 'api' ? apiResults : store.results;
+  const genreCatalog = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
+  const templateList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
+  const activeRoomsCount = rooms.filter(r => r.status === 'waiting' || r.status === 'running').length;
+
+  async function handleSaveGame(game: GameRecord) {
+    if (dataMode === 'api') {
+      try {
+        const exists = apiGames.some(g => g.id === game.id);
+        if (exists) await updateGameApi(game);
+        else await createGameApi(game);
+        await loadApiTeacherData();
+        setEditingGame(null);
+        setTab('library');
+        flash('Permainan disimpan ke server.');
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal menyimpan permainan.');
+      }
+      return;
+    }
+    const isNew = !store.games.some(g => g.id === game.id);
+    if (tier === 'free' && isNew && games.length >= 1) {
+      flash('Paket Free hanya menyimpan 1 game Quiz Racing. Ubah game yang ada, atau masuk akun PRO untuk menambah game.');
+      return;
+    }
+    if (!allowedGenres.includes(resolveGenre(game.config, game.genre))) {
+      flash(`Jenis game ini tidak termasuk ${TIER_LABEL[tier]}.`);
+      return;
+    }
+    const next = upsertGame(store, game);
+    setStore(next);
+    setEditingGame(null);
+    setTab('library');
+    flash('Permainan disimpan di peramban lokal.');
+  }
+
+  async function handleDeleteGame(gameId: string) {
+    if (dataMode === 'api') {
+      try {
+        await deleteGameApi(gameId);
+        await loadApiTeacherData();
+        setEditingGame(null);
+        setTab('library');
+        flash('Permainan diarsipkan di server.');
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal menghapus permainan.');
+      }
+      return;
+    }
+    const next = removeGame(store, gameId);
+    setStore(next);
+    setEditingGame(null);
+    setTab('library');
+    flash('Permainan dihapus.');
+  }
+
+  async function handleCreateRoom(game: GameRecord, durationMin: number, maxPlayers: number) {
+    if (dataMode === 'api') {
+      try {
+        const created = await createRoomApi(game.id, durationMin);
+        setApiRooms(prev => [created, ...prev.filter(r => r.id !== created.id)]);
+        setActivePlayersCount(0);
+        flash(`Ruang ${created.code} siap dibagikan.`);
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal membuat ruang kelas.');
+      }
+      return;
+    }
+    const { store: next } = createRoom(store, game, durationMin, maxPlayers);
+    setStore(next);
+    flash('Ruang lokal baru berhasil dibuat (sinkron antar tab).');
+  }
+
+  async function handleSetRoomStatus(code: string, status: RoomRecord['status']) {
+    if (dataMode === 'api') {
+      try {
+        if (status === 'running') await startRoomApi(code);
+        else if (status === 'closed' || status === 'finished') await finishRoomApi(code);
+        setApiRooms(prev => prev.map(r => (r.code === code ? { ...r, status } : r)));
+        flash(status === 'running' ? 'Sesi kelas dimulai.' : 'Ruang kelas ditutup.');
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal mengubah status ruang.');
+      }
+      return;
+    }
+    setStore(setRoomStatus(store, code, status));
+  }
+
+  async function handleKick(code: string, participantId: string) {
+    if (dataMode === 'api') {
+      try {
+        await kickParticipantApi(code, participantId);
+        setApiRooms(prev => prev.map(r => (
+          r.code === code
+            ? { ...r, participants: r.participants.filter(p => p.id !== participantId) }
+            : r
+        )));
+        flash('Murid dikeluarkan dari ruang.');
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal mengeluarkan murid.');
+      }
+      return;
+    }
+    setStore(kickParticipant(store, code, participantId));
+  }
+
+  function openSessionSetup(game: GameRecord) {
+    if (game.config.difficulty) {
+      handleSelectDifficulty(game.config.difficulty);
+    }
+    setPendingGame(game);
+  }
+
+  async function handlePlaySolo(game: GameRecord, chosenDifficulty: DifficultyLevel = difficultyPref) {
+    if (!allowedGenres.includes(resolveGenre(game.config, game.genre))) {
+      flash(`Jenis game ini tidak termasuk ${TIER_LABEL[tier]}.`);
+      return;
+    }
+    if (dataMode === 'api') {
+      setStartingSession(true);
+      try {
+        const res = await startSoloApi(game.id, 'Latihan Mandiri');
+        setPendingGame(null);
+        setPlaySession({
+          game: { ...game, config: { ...res.config, difficulty: chosenDifficulty } },
+          mode: 'solo',
+          playerName: 'Latihan Mandiri',
+          avatarId: avatarPref,
+          difficulty: chosenDifficulty,
+          apiSessionId: res.sessionId,
+        });
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal memulai sesi solo.');
+      } finally {
+        setStartingSession(false);
+      }
+      return;
+    }
+    setPendingGame(null);
+    setPlaySession({
+      game: { ...game, config: { ...game.config, difficulty: chosenDifficulty } },
+      mode: 'solo',
+      playerName: 'Latihan Mandiri',
+      avatarId: avatarPref,
+      difficulty: chosenDifficulty,
+    });
+  }
+
+  function handleJoinedRoom(payload: JoinedSessionPayload) {
+    const { room, participant, studentToken, initialProgress, difficulty } = payload;
+    const chosenDifficulty = difficulty || difficultyPref;
+    const game: GameRecord = {
+      id: room.gameId,
+      templateId: 'tpl-room',
+      genre: room.configSnapshot.genre,
+      title: room.title,
+      subject: 'Sesi Kelas',
+      className: '',
+      instructions: '',
+      theme: room.configSnapshot.theme,
+      durationMin: room.durationMin,
+      status: 'published',
+      config: { ...room.configSnapshot, difficulty: chosenDifficulty },
+      createdAt: room.createdAt,
+      updatedAt: room.createdAt,
+    };
+    setPlaySession({
+      game,
+      mode: 'class',
+      playerName: participant.nickname,
+      avatarId: participant.avatar,
+      roomCode: room.code,
+      participantId: participant.id,
+      studentToken,
+      difficulty: chosenDifficulty,
+      initialProgress,
+    });
+  }
+
+  function handleToggleMute() {
+    const next = { ...store, muted: !store.muted };
+    saveStore(next, false);
+    setStore(next);
+  }
+
+  async function handleSubmitAnswer(missionId: string, answerIndex: number): Promise<AnswerFeedback> {
+    if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
+      const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
+        type: 'answer',
+        missionId,
+        answerIndex,
+      });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
+    if (playSession?.mode === 'solo' && playSession.apiSessionId) {
+      const res = await sendSoloProgressApi(playSession.apiSessionId, {
+        type: 'answer',
+        missionId,
+        answerIndex,
+      });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
+    throw new Error('Sesi server tidak aktif.');
+  }
+
+  async function handleSubmitSort(itemId: string, categoryIndex: number): Promise<AnswerFeedback> {
+    if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
+      const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
+        type: 'sort',
+        itemId,
+        categoryIndex,
+      });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
+    if (playSession?.mode === 'solo' && playSession.apiSessionId) {
+      const res = await sendSoloProgressApi(playSession.apiSessionId, {
+        type: 'sort',
+        itemId,
+        categoryIndex,
+      });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
+    throw new Error('Sesi server tidak aktif.');
+  }
+
+  function handleStarCollect(starsCount: number) {
+    if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
+      sendRoomProgressApi(playSession.roomCode, playSession.studentToken, { type: 'star', starsCount }).catch(() => undefined);
+    } else if (playSession?.mode === 'solo' && playSession.apiSessionId) {
+      sendSoloProgressApi(playSession.apiSessionId, { type: 'star', starsCount }).catch(() => undefined);
+    }
+  }
+
+  function handleProgress(snap: EngineSnapshot) {
+    if (appMode === 'local' && playSession?.mode === 'class' && playSession.roomCode && playSession.participantId) {
+      updateParticipantProgress(playSession.roomCode, playSession.participantId, {
+        score: snap.score,
+        missionsDone: snap.missionsDone,
+        correctCount: snap.correctCount,
+        wrongCount: snap.wrongCount,
+        starsCollected: snap.stars,
+        finished: snap.status === 'finished',
+      });
+    }
+  }
+
+  async function handleComplete(snap: EngineSnapshot, maxScore: number) {
+    if (!playSession) return;
+    if (playSession.apiSessionId || playSession.studentToken) {
+      try {
+        if (playSession.mode === 'class' && playSession.roomCode && playSession.studentToken) {
+          await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, { type: 'finish' });
+        } else if (playSession.mode === 'solo' && playSession.apiSessionId) {
+          await sendSoloProgressApi(playSession.apiSessionId, { type: 'finish' });
+          await loadApiTeacherData();
+        }
+        flash('Hasil permainan divalidasi dan disimpan di server.');
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal menyimpan hasil akhir.');
+      }
+      return;
+    }
+    const next = recordResult(store, {
+      gameId: playSession.game.id,
+      gameTitle: playSession.game.title,
+      genre: resolveGenre(playSession.game.config, playSession.game.genre),
+      roomCode: playSession.roomCode || null,
+      mode: playSession.mode,
+      playerName: playSession.playerName,
+      score: snap.score,
+      maxScore,
+      correctCount: snap.correctCount,
+      wrongCount: snap.wrongCount,
+      missionsDone: snap.missionsDone,
+      missionsTotal: snap.missionsTotal,
+      starsCollected: snap.stars,
+      durationSec: snap.elapsedSec,
+      difficulty: playSession.difficulty,
+    });
+    setStore(next);
+    flash('Hasil permainan tercatat di Laporan lokal.');
+  }
+
+  function defaultInstructionsForGenre(g: GameGenre): string {
+    if (g === 'sort-match') return 'Seret atau ketuk setiap kartu konsep ke kategori yang paling tepat.';
+    if (g === 'mystery-escape') return 'Jelajahi ruangan, temukan petunjuk, dan pecahkan kode untuk mengambil kunci keluar.';
+    if (g === 'quiz-racing') return 'Pindah jalur untuk menghindari rintangan dan jawab kuis checkpoint agar mendapat turbo boost.';
+    if (g === 'mystery-island-3d') return 'Jelajahi 3 zona pulau tropis 3D, selesaikan checkpoint untuk membuka gerbang, dan capai peti harta di puncak mercusuar.';
+    return 'Gerakkan karakter, kumpulkan bintang, dan jawab semua pos misi.';
+  }
+
+  function defaultSubjectForTemplate(tplId: string): string {
+    if (tplId === 'tpl-hutan') return 'Matematika';
+    if (tplId === 'tpl-sort-jaringan') return 'Informatika / TKJ';
+    if (tplId === 'tpl-escape-lab') return 'IPA';
+    if (tplId === 'tpl-race-english' || tplId === 'tpl-sekolah') return 'Bahasa Inggris';
+    if (tplId === 'tpl-bengkel') return 'Produktif SMK';
+    if (tplId === 'tpl-lab') return 'IPA';
+    if (tplId === 'tpl-island-3d') return 'IPA & IPS Terpadu';
+    return 'IPS';
+  }
+
+  function handleUseTemplate(tplId: string) {
+    const tpl = GAME_TEMPLATES.find(t => t.id === tplId);
+    if (!tpl) return;
+    const now = new Date().toISOString();
+    const cloned = structuredClone(tpl.config);
+    cloned.genre = tpl.genre;
+    setEditingGame({
+      id: makeId('g'),
+      templateId: tpl.id,
+      genre: tpl.genre,
+      title: `${tpl.name}`,
+      subject: defaultSubjectForTemplate(tpl.id),
+      className: '',
+      instructions: defaultInstructionsForGenre(tpl.genre),
+      theme: tpl.theme,
+      durationMin: 20,
+      status: 'published',
+      config: cloned,
+      createdAt: now,
+      updatedAt: now,
+    });
+    setTab('editor');
+  }
+
+  function handleStartGenre(genreId: GameGenre) {
+    const tpl = GAME_TEMPLATES.find(t => t.genre === genreId) || GAME_TEMPLATES[0];
+    if (tpl) handleUseTemplate(tpl.id);
+  }
+
+  const useServerGrading = appMode === 'api' && Boolean(playSession?.apiSessionId || playSession?.studentToken);
+  const filteredGames = genreFilter === 'all'
+    ? games
+    : games.filter(g => resolveGenre(g.config, g.genre) === genreFilter);
+
+  if (studentHash) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+        <StudentLinkView hash={studentHash} />
+      </Suspense>
+    );
+  }
+
+  if (playSession) {
+    const activeGenre = resolveGenre(playSession.game.config, playSession.game.genre);
+    if (activeGenre === 'sort-match') {
+      return (
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+          <SortMatchGame
+            game={playSession.game}
+            playerName={playSession.playerName}
+            avatarId={playSession.avatarId}
+            mode={playSession.mode}
+            roomCode={playSession.roomCode}
+            muted={store.muted}
+            difficulty={playSession.difficulty}
+            initialProgress={playSession.initialProgress}
+            onToggleMute={handleToggleMute}
+            onSubmitSort={useServerGrading ? handleSubmitSort : undefined}
+            onProgress={handleProgress}
+            onComplete={handleComplete}
+            onExit={() => setPlaySession(null)}
+          />
+        </Suspense>
+      );
+    }
+    if (activeGenre === 'mystery-escape') {
+      return (
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+          <MysteryEscapeGame
+            game={playSession.game}
+            playerName={playSession.playerName}
+            avatarId={playSession.avatarId}
+            mode={playSession.mode}
+            roomCode={playSession.roomCode}
+            muted={store.muted}
+            difficulty={playSession.difficulty}
+            initialProgress={playSession.initialProgress}
+            onToggleMute={handleToggleMute}
+            onAvatarChange={a => {
+              setAvatarPref(a);
+              setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
+            }}
+            onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+            onProgress={handleProgress}
+            onComplete={handleComplete}
+            onExit={() => setPlaySession(null)}
+          />
+        </Suspense>
+      );
+    }
+    if (activeGenre === 'quiz-racing') {
+      return (
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+          <QuizRacingGame
+            game={playSession.game}
+            playerName={playSession.playerName}
+            avatarId={playSession.avatarId}
+            mode={playSession.mode}
+            roomCode={playSession.roomCode}
+            muted={store.muted}
+            difficulty={playSession.difficulty}
+            onDifficultyChange={d => {
+              handleSelectDifficulty(d);
+              setPlaySession(prev => (prev ? { ...prev, difficulty: d } : prev));
+            }}
+            initialProgress={playSession.initialProgress}
+            onToggleMute={handleToggleMute}
+            onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+            onProgress={handleProgress}
+            onComplete={handleComplete}
+            onExit={() => setPlaySession(null)}
+          />
+        </Suspense>
+      );
+    }
+    if (activeGenre === 'mystery-island-3d') {
+      return (
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#080b14] text-white p-6 text-sm font-semibold">Memuat dunia 3D Pulau Misteri...</div>}>
+          <MysteryIsland3D
+            game={playSession.game}
+            playerName={playSession.playerName}
+            avatarId={playSession.avatarId}
+            mode={playSession.mode}
+            roomCode={playSession.roomCode}
+            muted={store.muted}
+            difficulty={playSession.difficulty}
+            initialProgress={playSession.initialProgress}
+            onToggleMute={handleToggleMute}
+            onAvatarChange={a => {
+              setAvatarPref(a);
+              setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
+            }}
+            onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+            onProgress={handleProgress}
+            onComplete={handleComplete}
+            onExit={() => setPlaySession(null)}
+          />
+        </Suspense>
+      );
+    }
+    return (
+      <GameCanvas
+        game={playSession.game}
+        playerName={playSession.playerName}
+        avatarId={playSession.avatarId}
+        mode={playSession.mode}
+        roomCode={playSession.roomCode}
+        muted={store.muted}
+        difficulty={playSession.difficulty}
+        onDifficultyChange={d => {
+          handleSelectDifficulty(d);
+          setPlaySession(prev => (prev ? { ...prev, difficulty: d } : prev));
+        }}
+        initialProgress={playSession.initialProgress}
+        onToggleMute={handleToggleMute}
+        onAvatarChange={a => {
+          setAvatarPref(a);
+          setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
+        }}
+        onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+        onStarCollect={useServerGrading ? handleStarCollect : undefined}
+        onProgress={handleProgress}
+        onComplete={handleComplete}
+        onExit={() => setPlaySession(null)}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#fcfbfa] text-[#080b14]">
+      <header className="sticky top-0 z-30 border-b border-[#e5e0da] bg-[#fcfbfa]/95 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center gap-3">
+          <a href="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap" aria-label="Beranda Rutusdev Edu">
+            <img src="/logo-mark.svg" width={28} height={28} alt="" className="w-7 h-7" />
+            <span className="leading-none">
+              <span className="block text-[11px] font-medium text-zinc-600">Rutusdev Edu</span>
+              <span className="block text-sm font-extrabold tracking-tight">Game Studio</span>
+            </span>
+          </a>
+
+          <nav className="hidden md:flex items-center gap-1 mx-auto" aria-label="Navigasi Game Studio">
+            {navItems.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === 'editor') setEditingGame(null);
+                  setTab(item.id);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  tab === item.id
+                    ? 'bg-[#080b14] text-white'
+                    : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2 shrink-0">
+            {!freeOnly && <button
+              type="button"
+              onClick={() => setTab('join')}
+              className="gs-btn-primary px-3.5 py-2 text-sm whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+            >
+              <Users className="w-4 h-4" />
+              <span>Gabung Kode</span>
+            </button>}
+          </div>
+        </div>
+
+        <div className="md:hidden border-t border-[#e5e0da] overflow-x-auto">
+          <div className="flex items-center gap-1 px-3 py-2 min-w-max">
+            {navItems.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === 'editor') setEditingGame(null);
+                  setTab(item.id);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${
+                  tab === item.id ? 'bg-[#080b14] text-white' : 'text-zinc-700'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6">
+        {appMode === 'local' && !freeOnly && (
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm text-amber-950">
+            <b>Mode Pratinjau Lokal</b> — API server belum aktif di alamat ini. Game, hasil, dan kode ruang disimpan di peramban ini saja (sinkron antar tab via BroadcastChannel, belum lintas HP/laptop).
+          </div>
+        )}
+        {appMode === 'api' && apiError && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-900">
+            {apiError}
+          </div>
+        )}
+        {toast && (
+          <div role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-medium text-sky-950">
+            {toast}
+          </div>
+        )}
+
+        {appMode === 'checking' ? (
+          <PanelSkeleton />
+        ) : tab === 'library' ? (
+          <div className="space-y-8">
+            <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#e5e0da]">
+              <div className="max-w-2xl">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#080b14]">
+                  Studio Game Edukasi Multi-Genre
+                </h1>
+                <p className="mt-2 text-sm sm:text-base text-zinc-700">
+                  Ubah satu bank materi menjadi 4 game 2D (Adventure Quest, Sort &amp; Match, Mystery Escape, Quiz Racing) plus mode tambahan 3D opsional (Mystery Island 3D). Mainkan mandiri atau buka ruang kelas bersama tanpa akun murid.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingGame(null);
+                  setTab('editor');
+                }}
+                className="gs-btn-primary px-4 py-2.5 text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Buat Game Baru</span>
+              </button>
+            </section>
+
+            <div className="gs-sand p-4 text-sm">
+              <p className="min-w-0 break-words">
+                <b>{TIER_LABEL[tier]}</b>
+                {tier === 'free'
+                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game Quiz Racing tersimpan di peramban ini. Bagikan ke murid lewat tautan; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
+                  : tier === 'terbatas'
+                    ? ': kuota coba dari PRO Gratis. Empat game 2D terbuka, tanpa mode 3D dan ruang kelas.'
+                    : tier === 'pro'
+                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk Mystery Island 3D dan ruang kelas.')
+                      : tier === 'solo'
+                        ? ': paket khusus game, semua game untuk permainan mandiri.'
+                        : ': paket khusus game, semua game dan ruang kelas bersama.'}
+              </p>
+            </div>
+
+            <section className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-extrabold">Koleksi Permainan Anda</h2>
+                  <p className="text-xs text-zinc-600 tabular-nums">{filteredGames.length} dari {games.length} game ditampilkan</p>
+                </div>
+                <div className="flex items-center gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label="Filter jenis permainan">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={genreFilter === 'all'}
+                    onClick={() => setGenreFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                      genreFilter === 'all' ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                    }`}
+                  >
+                    Semua
+                  </button>
+                  {genreCatalog.map(gc => (
+                    <button
+                      key={gc.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={genreFilter === gc.id}
+                      onClick={() => setGenreFilter(gc.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        genreFilter === gc.id ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                      }`}
+                    >
+                      {gc.shortName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {filteredGames.length === 0 ? (
+                <div className="gs-card p-8 text-center text-sm text-zinc-600">
+                  {games.length === 0
+                    ? 'Belum ada game tersimpan. Pilih salah satu jenis permainan atau template di bawah.'
+                    : 'Belum ada game untuk genre ini. Pilih dari Katalog Genre atau ubah filter.'}
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredGames.map(g => {
+                    const biome = BIOMES[g.theme] || BIOMES.hutan;
+                    const gGenre = resolveGenre(g.config, g.genre);
+                    const gMeta = GENRE_CATALOG.find(x => x.id === gGenre) || GENRE_CATALOG[0];
+                    const taskCount = gGenre === 'sort-match' && g.config.sortItems?.length
+                      ? g.config.sortItems.length
+                      : g.config.missions.length;
+                    const taskLabel = gGenre === 'sort-match' ? 'kartu' : 'misi';
+                    return (
+                      <article key={g.id} className="gs-card overflow-hidden flex flex-col">
+                        <div
+                          className="h-24 p-4 flex flex-col justify-between text-white"
+                          style={{ background: `linear-gradient(135deg, ${gGenre === 'platform' ? biome.accent : gMeta.accent}, #0f172a)` }}
+                        >
+                          <span className="text-[11px] font-semibold opacity-95">
+                            {gMeta.name} · {biome.label}
+                          </span>
+                          <h3 className="text-base font-extrabold leading-tight line-clamp-2">{g.title}</h3>
+                        </div>
+                        <div className="p-4 flex-1 flex flex-col gap-3">
+                          <p className="text-xs font-medium text-zinc-600 tabular-nums">
+                            {g.subject}{g.className ? ` · ${g.className}` : ''} · {taskCount} {taskLabel} · {g.durationMin} menit
+                          </p>
+                          <p className="text-sm text-zinc-700 line-clamp-2 flex-1">{g.instructions}</p>
+                          <div className="flex items-center gap-2 pt-2 border-t border-[#e5e0da]/80">
+                            <button
+                              type="button"
+                              onClick={() => openSessionSetup(g)}
+                              className="gs-btn-primary flex-1 py-2 text-sm inline-flex items-center justify-center gap-1.5"
+                            >
+                              <Play className="w-4 h-4" />
+                              <span>Mainkan</span>
+                            </button>
+                            {dataMode === 'local' && gGenre === 'quiz-racing' && (
+                              <button
+                                type="button"
+                                onClick={() => setShareGame(g)}
+                                className="gs-btn-secondary p-2"
+                                aria-label={`Bagikan ${g.title} ke murid`}
+                                title="Bagikan ke murid"
+                              >
+                                <Share2 className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingGame(g);
+                                setTab('editor');
+                              }}
+                              className="gs-btn-secondary p-2"
+                              aria-label={`Ubah ${g.title}`}
+                              title="Ubah permainan"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-lg font-extrabold">Katalog Genre Game (2D &amp; 3D Opsional)</h2>
+                <p className="text-sm text-zinc-600">Pilih mekanisme permainan yang sesuai dengan tujuan belajar; semua memakai bank materi dan laporan yang sama.</p>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {genreCatalog.map(gc => (
+                  <button
+                    key={gc.id}
+                    type="button"
+                    onClick={() => handleStartGenre(gc.id)}
+                    className="gs-card p-4 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2"
+                  >
+                    <span className="w-full h-1.5 rounded-full" style={{ background: gc.accent }} />
+                    <span className="font-extrabold text-sm text-[#080b14]">{gc.name}</span>
+                    <span className="text-xs text-zinc-700 flex-1">{gc.description}</span>
+                    <span className="text-[11px] text-zinc-500">{gc.subjects}</span>
+                    <span className="text-[11px] font-semibold text-[#0369a1] pt-1 border-t border-[#e5e0da]/70">
+                      {gc.is3d ? 'Coba Mode 3D' : `Buat ${gc.shortName}`} · {gc.controlsHint}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-lg font-extrabold">Katalog Template Siap Pakai</h2>
+                <p className="text-sm text-zinc-600">Pilih template lintas genre dan latar tematik lalu sesuaikan soal dengan mata pelajaran Anda.</p>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {templateList.map(t => {
+                  const gMeta = GENRE_CATALOG.find(x => x.id === t.genre) || GENRE_CATALOG[0];
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleUseTemplate(t.id)}
+                      className="gs-card p-4 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2"
+                    >
+                      <span className="w-full h-2 rounded-full" style={{ background: t.accent }} />
+                      <span className="text-[11px] font-medium text-zinc-500">{gMeta.name}</span>
+                      <span className="font-bold text-sm text-[#080b14]">{t.name}</span>
+                      <span className="text-xs text-zinc-600 line-clamp-3 flex-1">{t.description}</span>
+                      <span className="text-[11px] font-semibold text-[#0369a1]">
+                        {minTierLabel(t.genre)} · Pakai template
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        ) : (
+          <Suspense fallback={<PanelSkeleton />}>
+            {tab === 'editor' && (
+              <EditorView
+                initialGame={editingGame}
+                onSave={handleSaveGame}
+                onPreview={rec => {
+                  if (dataMode === 'api') {
+                    setPlaySession({
+                      game: { ...rec, config: { ...rec.config, difficulty: difficultyPref } },
+                      mode: 'solo',
+                      playerName: 'Pratinjau Editor',
+                      avatarId: avatarPref,
+                      difficulty: difficultyPref,
+                    });
+                  } else {
+                    openSessionSetup(rec);
+                  }
+                }}
+                onDelete={editingGame ? handleDeleteGame : undefined}
+                onCancel={() => {
+                  setEditingGame(null);
+                  setTab('library');
+                }}
+                allowedGenres={allowedGenres}
+              />
+            )}
+            {tab === 'rooms' && canRooms && (
+              <RoomView
+                mode={dataMode}
+                games={games}
+                rooms={rooms}
+                activePlayersCount={activePlayersCount}
+                teacherAuthed={teacherAuthed}
+                onCreateRoom={handleCreateRoom}
+                onSetStatus={handleSetRoomStatus}
+                onKick={handleKick}
+                onOpenJoinDemo={code => {
+                  setJoinCode(code);
+                  setTab('join');
+                }}
+              />
+            )}
+            {tab === 'results' && (
+              <ResultsView
+                results={results}
+                onClear={() => {
+                  if (dataMode === 'api') {
+                    flash('Riwayat server dikelola otomatis dengan masa retensi 180 hari.');
+                    return;
+                  }
+                  setStore(clearResults(store));
+                  flash('Riwayat laporan dihapus.');
+                }}
+              />
+            )}
+            {tab === 'plans' && (
+              <PlansView
+                mode={dataMode}
+                tier={tier}
+                quota={quota}
+                gamesCount={games.length}
+                usage={store.usage}
+                activeRooms={activeRoomsCount}
+              />
+            )}
+            {tab === 'join' && (
+              <JoinView
+                mode={appMode}
+                initialCode={joinCode}
+                onJoined={handleJoinedRoom}
+                onBack={() => setTab('library')}
+              />
+            )}
+          </Suspense>
+        )}
+      </main>
+
+      <footer className="border-t border-[#e5e0da] py-5 px-3 sm:px-6 text-xs text-zinc-600">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Rutusdev Edu Game Studio · {TIER_LABEL[tier]} · {dataMode === 'api' ? 'Tersimpan di server akun' : appMode === 'local' && !freeOnly ? 'Mode pratinjau lokal' : 'Tersimpan di peramban ini, tanpa server'}
+          </span>
+          <a href="/akun/" className="font-semibold text-[#0369a1] hover:underline">Kelola Akun & Paket</a>
+        </div>
+      </footer>
+
+      {shareGame && (
+        <Suspense fallback={null}>
+          <SharePanel game={shareGame} onClose={() => setShareGame(null)} />
+        </Suspense>
+      )}
+
+      {pendingGame && (
+        <SessionSetupModal
+          game={pendingGame}
+          difficulty={difficultyPref}
+          avatarId={avatarPref}
+          busy={startingSession}
+          onDifficultyChange={handleSelectDifficulty}
+          onAvatarChange={setAvatarPref}
+          onStart={() => handlePlaySolo(pendingGame, difficultyPref)}
+          onCancel={() => {
+            if (!startingSession) setPendingGame(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

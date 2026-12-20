@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addToCart, appStatus, APPS, BRAND, canOpen, db, rp, tgl, type AppDef, type Me } from './lib';
+import { addToCart, appStatus, APPS, BRAND, canOpen, db, gameTierLabel, rp, tgl, type AppDef, type Me } from './lib';
 import { PlanInfo } from './Plans';
 import { APP_NOTE, isApp } from '../lib/appMode';
 import { JadwalBeranda } from './JadwalBeranda';
@@ -77,7 +77,7 @@ function Badge({ e, a }: { e: Me['entitlement']; a: AppDef }) {
   const ok = canOpen(e, a), st = appStatus(e, a);
   return (
     <span className={`text-xs border rounded px-2 py-0.5 shrink-0 ${ok ? (st.provisional ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200') : 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
-      {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : e.trial ? 'PRO Gratis' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
+      {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : a.slug === 'game-studio' ? gameTierLabel(e) : e.trial ? 'PRO Gratis' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
     </span>
   );
 }
@@ -94,7 +94,7 @@ function Angka({ n, label }: { n: number | null; label: string }) {
 export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: string) => void; toCart: () => void; toPengumpul: () => void }) {
   const e = me.entitlement;
   const [msg, setMsg] = useState('');
-  const hadir = APPS[0], sadira = APPS.find(a => a.slug === 'sadira')!, studio = APPS.filter(a => a !== hadir && a !== sadira);
+  const hadir = APPS[0], sadira = APPS.find(a => a.slug === 'sadira')!, studio = APPS.filter(a => a !== hadir && a !== sadira && !(isApp() && a.slug === 'game-studio'));
   const okHadir = canOpen(e, hadir), app = isApp();
   const st = useHadir(okHadir);
   if (e.status !== 'active' && e.trial_pending) return <Waiting me={me} toCart={toCart} />;

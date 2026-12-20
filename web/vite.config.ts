@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     outDir: 'dist', emptyOutDir: true, target: 'es2020', cssCodeSplit: true, chunkSizeWarningLimit: 1000,
     rollupOptions: {
-      input: { admin: resolve(__dirname, 'admin/index.html'), lessonPlanner: resolve(__dirname, 'tools/lesson-planner/index.html'), assessmentStudio: resolve(__dirname, 'tools/assessment-studio/index.html'), learningMediaStudio: resolve(__dirname, 'tools/learning-media-studio/index.html'), hadir: resolve(__dirname, 'tools/hadir/index.html'),
+      input: { admin: resolve(__dirname, 'admin/index.html'), lessonPlanner: resolve(__dirname, 'tools/lesson-planner/index.html'), assessmentStudio: resolve(__dirname, 'tools/assessment-studio/index.html'), learningMediaStudio: resolve(__dirname, 'tools/learning-media-studio/index.html'), gameStudio: resolve(__dirname, 'tools/game-studio/index.html'), hadir: resolve(__dirname, 'tools/hadir/index.html'),
         akun: resolve(__dirname, 'akun/index.html') },
       // pustaka Excel besar dipisah agar tidak ikut termuat di tempat lain
       output: { manualChunks: (id: string) => (id.includes('node_modules') ? (id.includes('xlsx') ? 'vendor-xlsx' : /node_modules\/(react|react-dom|scheduler)\//.test(id) ? 'vendor-react' : undefined) : undefined) },

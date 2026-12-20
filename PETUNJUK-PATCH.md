@@ -2,6 +2,22 @@
 
 ## Ringkasan
 
+- **Game Studio: Paket Free tanpa server, kirim nilai murid, dan Quiz Racing lebih hidup.**
+  - Tanpa akun PRO, Game Studio tidak memanggil `/api/game` sama sekali. Server juga menolak semua penulisan dari tingkat Free (402), jadi tidak ada data Free di D1.
+  - Guru membagikan tautan game ke murid. Data game ada di bagian `#` URL yang tidak dikirim ke server. Murid bermain di perangkatnya, lalu mengirim nilai ke Spreadsheet guru (Apps Script milik guru), WhatsApp guru, grup WhatsApp, atau email.
+  - Quiz Racing: hitung mundur, kontrol geser dan ketuk untuk ponsel, getar perangkat, serpihan, guncangan, kilatan, garis kecepatan, combo, teks melayang, konfeti finis, serta lingkungan yang lebih kaya. Efek mengikuti setelan kurangi gerakan.
+  - Perbaikan: header `/tools/game-studio*` (sebelumnya `X-Frame-Options: DENY` membuat Game Studio tidak bisa tampil di ruang kerja `/akun/`), tombol tutup modal merah, panel di atas ikon chatbot.
+  - Tanpa migrasi baru (0037 diperbarui: batas Free 0 game dan 0 sesi di server, kategori katalog aman bila belum ada). Beban server Paket Free: nol, kecuali hitungan kunjungan `visit.js` yang juga dipakai semua aplikasi Free.
+- **Game Studio masuk repo, dengan tiga jalur paket yang tegas.**
+  - Modul dari zip Game Studio dipasang: `web/src/game-studio/`, `web/tools/game-studio/index.html`, `worker/game.ts` (route `/api/game/*` dan `/api/admin/game/*`, pembersihan harian ikut cron 19.00 UTC), uji `tests/game-studio.mjs` (`npm run test:game`). Hanya bagian Game Studio yang diambil; file lain di zip berasal dari snapshot lama dan tidak menimpa repo. File lepasan yang diunggah terpisah (engine, Quiz Racing, Mystery Escape, Mystery Island 3D, islandAssets) lebih lama dari isi zip, jadi yang dipakai versi zip.
+  - **Paket Free** (tanpa akun): hanya 1 game Quiz Racing, disimpan di peramban. Tab Ruang Kelas tidak tampil.
+  - **Paket PRO**: *PRO Terbatas* (akun PRO Gratis) membuka 4 game 2D, 2 game tersimpan, 30 sesi/bulan, tanpa 3D dan ruang kelas. *Paket PRO* berbayar (fitur `studio`) membuka semua game termasuk Mystery Island 3D, 10 game, 600 sesi, ruang kelas 20 murid.
+  - **Paket Khusus Game**: *Game Solo* dan *Game Class* (`gamesolo`, `gameclass` di Supabase, tetap `active = false`, belum dijual).
+  - Penegakan di server: jenis game diperiksa saat buat, ubah, mulai sesi, dan buat ruang (HTTP 402); ruang dari pemilik yang paketnya berakhir menolak murid baru (410); `tier_limits` dari admin divalidasi per tingkat sebelum disimpan.
+  - Akun: kartu Game Studio di Beranda dengan label paketnya (tidak tampil di aplikasi Android), Game Studio di daftar Paket Free, `edu-ruang.js` mengenali `game-studio`. Chatbot tahu pembagian paket.
+  - Dependensi baru: `three` dan `@types/three` (dibutuhkan Mystery Island 3D, dimuat lazy hanya saat mode 3D dibuka).
+  - **Migrasi D1:** `0034_game_studio`, `0035_game_studio_genres`, `0036_game_studio_3d`, `0037_game_studio_paket` (jalankan berurutan; panduan dan rollback di `docs/migrasi/`). **Supabase:** `20270102000000_edu_game_studio.sql` (paket game nonaktif).
+  - **Beban server:** Paket Free tidak memanggil API game. Akun PRO memakai D1 dengan kuota sesi per bulan. Satu-satunya polling adalah papan skor ruang kelas tiap 7 detik saat guru membuka tab Ruang Kelas (bawaan zip). Sertakan ini dalam keputusan sebelum menyalakan paket Class untuk banyak guru.
 - **Android: transisi Masuk/Daftar.** Di app (`isApp()`), panel biru kartu masuk bergeser pelan dari atas ke bawah saat beralih ke Daftar, dan naik lagi saat kembali ke Masuk (950 ms, `cubic-bezier(.65,0,.35,1)`). Tinggi kartu ikut berubah halus, lalu formulir muncul memudar dan bergeser. Dibuat dengan Web Animations API di `web/src/akun/Login.tsx`, tanpa dependensi. Animasi CSS lama dimatikan di app. Web tidak berubah, dan bila pengguna memilih "kurangi gerakan" animasi tidak dijalankan. Uji di `tests/e2e-app-nav.mjs`.
 - **Privasi dan tata letak Hadir.**
   - Bagian "Pihak ketiga dan perannya" di `/privacy/` (`worker/public.ts`) disederhanakan menjadi empat poin: infrastruktur dan basis data (Supabase, Cloudflare), Google, penyedia video, Google AdSense.

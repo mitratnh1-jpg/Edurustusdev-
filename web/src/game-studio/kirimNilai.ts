@@ -1,0 +1,295 @@
+import { normEmail, normGrup, normWa, urlExec } from '../perangkat-ajar/materi/utils/kirimHasil';
+import { BIOMES, VEHICLE_OPTIONS } from './templates';
+import type { DifficultyLevel, GameRecord, GameTheme, Mission, RaceVehicle } from './types';
+
+export interface KirimGame {
+  namaGuru: string;
+  wa: string;
+  grup: string;
+  email: string;
+  skrip: string;
+}
+
+export interface HasilMurid {
+  nama: string;
+  kelas: string;
+  skor: number;
+  skorMaks: number;
+  benar: number;
+  salah: number;
+  soal: number;
+  detik: number;
+  percobaan: number;
+}
+
+export const KIRIM_KOSONG: KirimGame = { namaGuru: '', wa: '', grup: '', email: '', skrip: '' };
+export const HASH_MURID = '#main=';
+const KIRIM_KEY = 'rutusdev.game-studio.kirim.v1';
+const MAX_HASH = 60_000;
+
+const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
+const intIn = (v: unknown, min: number, max: number, d: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
+};
+
+export function rapikanKirim(k: Partial<KirimGame> | null | undefined): KirimGame {
+  return {
+    namaGuru: clip(k?.namaGuru, 80),
+    wa: normWa(k?.wa),
+    grup: normGrup(k?.grup),
+    email: normEmail(k?.email),
+    skrip: urlExec(k?.skrip),
+  };
+}
+
+export const adaJalur = (k: KirimGame) => Boolean(k.wa || k.grup || k.email || k.skrip);
+
+export function bacaKirimGuru(): Partial<KirimGame> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KIRIM_KEY) || 'null') as Partial<KirimGame> | null;
+    if (!raw || typeof raw !== 'object') return { ...KIRIM_KOSONG };
+    return {
+      namaGuru: clip(raw.namaGuru, 80),
+      wa: clip(raw.wa, 30),
+      grup: clip(raw.grup, 120),
+      email: clip(raw.email, 120),
+      skrip: clip(raw.skrip, 200),
+    };
+  } catch {
+    return { ...KIRIM_KOSONG };
+  }
+}
+
+export function simpanKirimGuru(k: Partial<KirimGame>): void {
+  try {
+    localStorage.setItem(KIRIM_KEY, JSON.stringify(k));
+  } catch {
+    return;
+  }
+}
+
+function keBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function dariBase64Url(s: string): string {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function rapikanMisi(raw: unknown, i: number): Mission | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Record<string, unknown>;
+  const kind = m.kind === 'tf' ? 'tf' : 'mcq';
+  const prompt = clip(m.prompt, 320);
+  if (prompt.length < 2) return null;
+  const options = kind === 'tf'
+    ? ['Benar', 'Salah']
+    : (Array.isArray(m.options) ? m.options.map(o => clip(o, 120)).filter(Boolean).slice(0, 4) : []);
+  if (options.length < 2) return null;
+  const id = typeof m.id === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(m.id) ? m.id : `m${i + 1}`;
+  return {
+    id,
+    title: clip(m.title, 60) || `Checkpoint ${i + 1}`,
+    kind,
+    prompt,
+    options,
+    correctIndex: intIn(m.correctIndex, 0, options.length - 1, 0),
+    points: intIn(m.points, 10, 1000, 100),
+    explanation: clip(m.explanation, 280),
+    hint: clip(m.hint, 200) || undefined,
+    x: intIn(m.x, 0, 4000, 500 + i * 400),
+    y: intIn(m.y, 0, 2000, 520),
+  };
+}
+
+export function buatTautanMurid(game: GameRecord, kirim: KirimGame): string {
+  const data = {
+    v: 1,
+    t: game.title,
+    s: game.subject,
+    k: game.className,
+    i: game.instructions,
+    th: game.theme,
+    rv: game.config.raceVehicle || 'mobil',
+    d: game.config.difficulty || 'medium',
+    m: game.config.missions.map(m => ({
+      id: m.id,
+      title: m.title,
+      kind: m.kind,
+      prompt: m.prompt,
+      options: m.options,
+      correctIndex: m.correctIndex ?? 0,
+      points: m.points,
+      explanation: m.explanation || '',
+      hint: m.hint || '',
+    })),
+    c: kirim,
+  };
+  return `${window.location.origin}/tools/game-studio/${HASH_MURID}${keBase64Url(JSON.stringify(data))}`;
+}
+
+export function bacaTautanMurid(hash: string): { game: GameRecord; kirim: KirimGame } | null {
+  if (!hash.startsWith(HASH_MURID) || hash.length > MAX_HASH) return null;
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(dariBase64Url(hash.slice(HASH_MURID.length)));
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.m)) return null;
+  const missions = (raw.m as unknown[]).slice(0, 20).map(rapikanMisi).filter((m): m is Mission => Boolean(m));
+  if (!missions.length) return null;
+  const theme = (Object.keys(BIOMES) as GameTheme[]).includes(raw.th as GameTheme) ? raw.th as GameTheme : 'nusantara';
+  const vehicle = VEHICLE_OPTIONS.some(v => v.id === raw.rv) ? raw.rv as RaceVehicle : 'mobil';
+  const difficulty: DifficultyLevel = raw.d === 'easy' || raw.d === 'hard' ? raw.d : 'medium';
+  const now = new Date().toISOString();
+  return {
+    game: {
+      id: 'tautan-murid',
+      templateId: 'tpl-race-english',
+      genre: 'quiz-racing',
+      title: clip(raw.t, 80) || 'Quiz Racing',
+      subject: clip(raw.s, 50),
+      className: clip(raw.k, 30),
+      instructions: clip(raw.i, 300),
+      theme,
+      durationMin: 15,
+      status: 'published',
+      config: { genre: 'quiz-racing', theme, worldWidth: 1950, missions, stars: [], raceVehicle: vehicle, difficulty },
+      createdAt: now,
+      updatedAt: now,
+    },
+    kirim: rapikanKirim(raw.c as Partial<KirimGame>),
+  };
+}
+
+export function jam(detik: number): string {
+  const s = Math.max(0, Math.round(detik));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function teksHasil(judul: string, h: HasilMurid): string {
+  return [
+    'HASIL GAME QUIZ RACING',
+    `Game: ${judul}`,
+    `Nama: ${h.nama || '-'}`,
+    `Kelas: ${h.kelas || '-'}`,
+    `Skor: ${h.skor} dari ${h.skorMaks}`,
+    `Benar: ${h.benar} dari ${h.soal} soal`,
+    `Salah: ${h.salah}`,
+    `Waktu: ${jam(h.detik)}`,
+    `Percobaan ke: ${h.percobaan}`,
+    'Dihitung di peramban murid.',
+  ].join('\n');
+}
+
+export function tautanWa(nomor: string, teks: string): string {
+  return `https://wa.me/${nomor}?text=${encodeURIComponent(teks)}`;
+}
+
+export function tautanWaPilih(teks: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(teks)}`;
+}
+
+export function tautanEmail(email: string, judul: string, h: HasilMurid, teks: string): string {
+  const subjek = `[GAME] [${(h.kelas || '-').toUpperCase()}] [${judul.slice(0, 60).toUpperCase()}] ${h.nama}`;
+  const isi = `Yth. Bapak/Ibu Guru,\n\nBerikut hasil game saya:\n\n${teks}`;
+  return `mailto:${email}?subject=${encodeURIComponent(subjek)}&body=${encodeURIComponent(isi)}`;
+}
+
+export async function kirimKeSpreadsheet(url: string, judul: string, h: HasilMurid): Promise<boolean> {
+  const tujuan = urlExec(url);
+  if (!tujuan) return false;
+  const res = await fetch(tujuan, {
+    method: 'POST',
+    body: JSON.stringify({
+      format: 'rutus-game-submit',
+      game: judul.slice(0, 120),
+      nama: h.nama.slice(0, 60),
+      kelas: h.kelas.slice(0, 30),
+      skor: h.skor,
+      skorMaks: h.skorMaks,
+      benar: h.benar,
+      salah: h.salah,
+      soal: h.soal,
+      detik: h.detik,
+      percobaan: h.percobaan,
+    }),
+  });
+  const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+  return Boolean(data?.ok);
+}
+
+export function skripGameAppsScript(): string {
+  return `function siapkan() {
+  Logger.log('Spreadsheet nilai: ' + sheet_().getParent().getUrl());
+}
+
+function sheet_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('SHEET_ID');
+  var ss = id ? SpreadsheetApp.openById(id) : null;
+  if (!ss) {
+    ss = SpreadsheetApp.create('Nilai Game - Rutusdev Edu');
+    props.setProperty('SHEET_ID', ss.getId());
+  }
+  var sh = ss.getSheetByName('Nilai');
+  if (!sh) {
+    sh = ss.insertSheet('Nilai');
+    sh.appendRow(['Waktu', 'Game', 'Nama', 'Kelas', 'Skor', 'Skor Maks', 'Benar', 'Salah', 'Jumlah Soal', 'Durasi (detik)', 'Percobaan']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function aman_(v, maks) {
+  var t = String(v === null || v === undefined ? '' : v).slice(0, maks);
+  return /^[=+\\-@\\t\\r]/.test(t) ? "'" + t : t;
+}
+
+function angka_(v, maks) {
+  var n = Math.round(Number(v));
+  return isFinite(n) ? Math.max(0, Math.min(maks, n)) : 0;
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return json_({ ok: true, app: 'rutus-game' });
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    var body = e && e.postData ? e.postData.contents : '';
+    if (!body || body.length > 4000) return json_({ ok: false });
+    var d = JSON.parse(body);
+    if (d.format !== 'rutus-game-submit' || !String(d.nama || '').trim()) return json_({ ok: false });
+    lock.waitLock(20000);
+    var kunci = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, body, Utilities.Charset.UTF_8));
+    var cache = CacheService.getScriptCache();
+    if (!cache.get(kunci)) {
+      sheet_().appendRow([new Date(), aman_(d.game, 120), aman_(d.nama, 60), aman_(d.kelas, 30),
+        angka_(d.skor, 100000), angka_(d.skorMaks, 100000), angka_(d.benar, 100), angka_(d.salah, 100),
+        angka_(d.soal, 100), angka_(d.detik, 86400), angka_(d.percobaan, 1000)]);
+      cache.put(kunci, '1', 21600);
+    }
+    return json_({ ok: true });
+  } catch (err) {
+    return json_({ ok: false });
+  } finally {
+    lock.releaseLock();
+  }
+}
+`;
+}

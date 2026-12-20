@@ -6,7 +6,7 @@
     "dev": "vite web",
     "dev:api": "wrangler dev",
     "build": "vite build web",
-    "typecheck": "tsc -p web && tsc -p web/src/perangkat-ajar && tsc -p web/src/assessment-studio && tsc -p web/src/learning-media-studio && tsc -p web/src/hadir && tsc -p web/src/akun && tsc -p worker",
+    "typecheck": "tsc -p web && tsc -p web/src/perangkat-ajar && tsc -p web/src/assessment-studio && tsc -p web/src/learning-media-studio && tsc -p web/src/game-studio && tsc -p web/src/hadir && tsc -p web/src/akun && tsc -p worker",
     "postinstall": "vite build web",
     "check:release": "node scripts/check-release.mjs",
     "deploy": "npm run check:release && npm run typecheck && npm run build && wrangler deploy",
@@ -27,7 +27,8 @@
     "test:app": "node tests/android-wrapper.mjs > /dev/null && node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/app-host.mjs",
     "test:app:e2e": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/app-no-purchase.mjs && node tests/e2e-sadira-mode.mjs && node tests/e2e-sadira-pulse.mjs && node tests/e2e-jadwal.mjs && node tests/e2e-app-nav.mjs && node tests/e2e-play-billing.mjs && node tests/e2e-bot-pro.mjs",
     "test:edu": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/edu.mjs",
-    "test:notif": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/admin-notif.mjs"
+    "test:notif": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/admin-notif.mjs",
+    "test:game": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/game-studio.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
@@ -39,6 +40,7 @@
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "three": "^0.187.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
@@ -48,6 +50,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4",
     "playwright": "1.63.0",
     "tailwindcss": "^4.3.3",
