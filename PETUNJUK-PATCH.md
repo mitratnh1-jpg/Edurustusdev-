@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Community Library: spesifikasi teknis (dokumen saja).** `docs/COMMUNITY-LIBRARY.md` memetakan usulan perpustakaan karya guru ke arsitektur repo: format paket karya `rutus-karya/1` per aplikasi, rancangan migrasi D1 `0040` (belum dibuat sebagai berkas), prefiks R2 `lib/` dengan aset bersama berbasis hash, rute `/api/lib/*`, hak akses dari `entitlement()`, lisensi, moderasi, kuota yang diatur admin, dan roadmap. Bagian 15 berisi keputusan yang perlu dikonfirmasi pemilik sebelum implementasi. Tanpa perubahan kode, tanpa migrasi D1, tanpa beban server baru.
 - **Game Studio: perbaikan teks katalog `/apps/game-studio/`.** Console D1 menghapus baris baru di teks yang ditempel, sehingga daftar fitur dan bagian "Yang bisa dilakukan" menyatu. Migrasi `0039_game_studio_katalog_rapi` menulis ulang teks dengan `char(10)` (satu baris, aman untuk console); `0037` juga diubah ke pola yang sama. Isi katalog ikut diperbarui (unduh HTML Free, tautan tugas PRO, rancang soal dengan AI).
 - **Game Studio: unduh HTML Free, Sentuh Jentik semua game, layar penuh wajib, rancang materi dengan AI.**
   - Paket Free: guru mengunduh satu berkas HTML game mandiri (bisa offline), bukan tautan. Nilai tetap dikirim murid lewat Apps Script, WhatsApp, atau email.
