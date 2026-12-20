@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON;');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro']) {
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi']) {
   db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 }
 

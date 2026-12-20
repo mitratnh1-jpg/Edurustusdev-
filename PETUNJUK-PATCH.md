@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Game Studio: perbaikan teks katalog `/apps/game-studio/`.** Console D1 menghapus baris baru di teks yang ditempel, sehingga daftar fitur dan bagian "Yang bisa dilakukan" menyatu. Migrasi `0039_game_studio_katalog_rapi` menulis ulang teks dengan `char(10)` (satu baris, aman untuk console); `0037` juga diubah ke pola yang sama. Isi katalog ikut diperbarui (unduh HTML Free, tautan tugas PRO, rancang soal dengan AI).
 - **Game Studio: unduh HTML Free, Sentuh Jentik semua game, layar penuh wajib, rancang materi dengan AI.**
   - Paket Free: guru mengunduh satu berkas HTML game mandiri (bisa offline), bukan tautan. Nilai tetap dikirim murid lewat Apps Script, WhatsApp, atau email.
   - Semua game bisa memakai kontrol Tombol atau Sentuh Jentik (satu setelan untuk semua game).
