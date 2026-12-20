@@ -1,6 +1,29 @@
 # Community Library — spesifikasi teknis (rancangan)
 
-Status: **rancangan, belum dibangun.** Dokumen ini menerjemahkan usulan produk Community Library ke arsitektur repo saat ini. Bagian bertanda **Keputusan pemilik** wajib dikonfirmasi sebelum implementasi (aturan 14 dan 27 di `docs/ATURAN-AI.md`).
+Status: **tahap 1–3 sudah dibangun** (20 Desember 2026). Nama di antarmuka: **Pustaka Guru**. Bagian 1–13 adalah rancangan awal; bila berbeda, bagian 0 di bawah yang berlaku.
+
+## 0. Yang benar-benar dibangun
+
+| Bagian | Implementasi |
+| --- | --- |
+| Migrasi | `migrations/0040_community_library.sql`, panduan manual dan rollback di `docs/migrasi/0040_community_library.md`. Tujuh tabel: `lib_authors`, `lib_items`, `lib_uses`, `lib_favorites`, `lib_reports`, `lib_settings`, `lib_audit`. Tidak ada `lib_assets` dan tidak ada status `draft`: karya langsung `pending`. |
+| Paket | Hanya JSON `rutus-karya/1` (gzip). Gambar ikut di dalam data sebagai data URL, jadi tidak ada tabel aset atau deduplikasi. Batas bawaan 1.536 KB setelah kompres. Satu objek R2 per versi: `lib/<id>/v<versi>.json.gz`; versi lama dihapus saat versi baru masuk. |
+| Server | `worker/library.ts`, rute di bawah `/api/edu/lib/*` (memakai login dan hak akses Edu yang ada di `worker/edu.ts`). Server mendekompresi paket (batas 8 MB), memeriksa format, membuang alamat pengumpul jawaban, kontak, dan catatan guru, lalu membuat pratinjau sendiri tanpa kunci jawaban. Pratinjau disimpan di kolom `preview`, jadi katalog dan detail tidak membaca R2. |
+| Katalog | `GET /api/edu/lib/items` dan `/items/<id>` publik, 24 per halaman (maks. 50 halaman), filter aplikasi, jenjang, mapel, kata kunci (≥ 3 huruf, `LIKE` pada judul/topik/kata kunci). Disimpan di Cache API edge 120 detik. |
+| Gunakan karya | `GET /api/edu/lib/items/<id>/package` untuk PRO aktif. Pemakaian dihitung sekali per guru (`lib_uses`), kuota harian semua PRO dan kuota bulanan PRO Gratis. Salinan disimpan di peramban guru (IndexedDB/localStorage studio), bukan di server. |
+| Studio | `web/public/edu-pustaka.js` dimuat Quiz Studio, Worksheet Studio, dan Learning Media Studio. Hanya aktif di dalam Ruang Kerja akun (`EDU_RUANG`). Tombol **Pustaka** di bilah Ruang Kerja membuka dialog terbit; impor berjalan otomatis lewat `localStorage` `edu.pustaka.impor` (berlaku 15 menit). |
+| Akun | Tab **Pustaka** (`web/src/akun/Pustaka.tsx`): Jelajahi, Favorit, Karya saya, Profil pembuat; detail karya di FloatingSheet (`#pustaka/<id>`). |
+| Admin | Tab **Pustaka Guru** (`web/src/admin/Pustaka.tsx`): antrean tinjauan, laporan, unduh JSON paket, setujui/tolak/turunkan/pulihkan, batasi pembuat, ubah kuota. Semua tindakan wajib alasan dan tercatat di `lib_audit` serta log admin. |
+| SEO | Halaman publik `/pustaka/` dan `/pustaka/<id>/` (metadata dan pratinjau saja, JSON-LD `LearningResource`) dirender Worker, masuk sitemap. |
+| Hapus akun | Karya, berkas R2, favorit, laporan, dan profil pembuat ikut dihapus. Ekspor data akun memuat daftar karya. |
+| Uji | `npm run test:library` (`tests/library.mjs`). |
+
+## 0.1 Keputusan pemilik (sudah diputuskan)
+
+1. Isi katalog hanya paket karya JSON, tanpa PDF/PPTX: paling ringan untuk D1, R2, dan Worker.
+2. PRO Gratis boleh menggunakan karya (20 per bulan) dan menerbitkan (maks. 3 karya).
+3. SEO pilihan A, dengan halaman berisi metadata saja dan di-cache di edge.
+4. Bawaan lain yang dipilih karena paling ringan: moderasi `pre`, tanpa FTS5, tanpa akses Free/anonim ke paket, hapus akun menghapus karya.
 
 Disusun 20 Desember 2026.
 
@@ -376,7 +399,7 @@ Pilihan B: katalog hanya di `/akun/` (tanpa SEO, `noindex`). Lebih sederhana, ta
 
 Pengujian per tahap: `npm run typecheck`, `npx vite build web`, `npm run test:quiz` (tahap 2), uji baru `tests/library.mjs` untuk validasi paket (format salah, zip bomb, kunci jawaban di pratinjau, lisensi `pribadi`, akun tanpa hak akses, kuota harian, idempotensi `/use`).
 
-## 15. Keputusan pemilik yang dibutuhkan sebelum tahap 1
+## 15. Keputusan pemilik (diputuskan, lihat bagian 0.1)
 
 1. Isi katalog v1 hanya **paket karya JSON** (tanpa unggah PDF/PPTX bebas). Setuju?
 2. PRO Gratis: boleh **menggunakan** karya (kuota 20/bulan)? Boleh **mempublikasikan** (maks. 3)?

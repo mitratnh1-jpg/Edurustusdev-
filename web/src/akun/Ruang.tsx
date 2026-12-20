@@ -191,7 +191,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
   );
 }
 
-type CloudWin = Window & { EDU_CLOUD?: { open: () => void } };
+type CloudWin = Window & { EDU_CLOUD?: { open: () => void }; EDU_PUSTAKA?: { open: () => void } };
 
 const SEEN = 'edu.alur';
 const seen = (slug: string) => { try { const v = JSON.parse(localStorage.getItem(SEEN) || '[]'); return Array.isArray(v) && v.includes(slug); } catch { return false; } };
@@ -271,6 +271,7 @@ export function MenuAkun({ app, apps, nav, home, go }: { app: AppDef | null; app
 export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: AppDef[]; go: (slug: string) => void; back: () => void; nav: MenuNav; trial?: boolean }) {
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState(false);
+  const [lib, setLib] = useState(false);
   const [guide, setGuide] = useState(() => !seen(app.slug));
   const [started, setStarted] = useState(!guide);
   const ref = useRef<HTMLIFrameElement>(null);
@@ -287,7 +288,7 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
   const check = () => {
     setReady(true);
     let n = 0;
-    const t = setInterval(() => { const ok = !!win()?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); } }, 250);
+    const t = setInterval(() => { const w = win(), ok = !!w?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); setLib(!!w?.EDU_PUSTAKA); } }, 250);
   };
   return (
     <div className="edu-frame fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
@@ -302,6 +303,7 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
           <div className="eh-acts">
             {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
+            {lib && !guide && <button type="button" className="eh-btn" aria-haspopup="dialog" title="Terbitkan karya ke Pustaka Guru" onClick={() => win()?.EDU_PUSTAKA?.open()}>Pustaka</button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
             {!isApp() && <MenuAkun app={app} apps={apps} nav={nav} home={back} go={go} />}
           </div>
@@ -310,7 +312,7 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
       {guide && <Guide app={app} start={mulai} />}
       {started && <>
         {!ready && !guide && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
-        <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); check(); }} />
+        <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); setLib(false); check(); }} />
       </>}
     </div>
   );
