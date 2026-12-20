@@ -264,7 +264,22 @@
           call('pages/' + v.id, { method: 'DELETE' }).then(function () { o.set(null); draw(); note('Tautan dihapus.'); }, function (e) { if (e.code === 404) { o.set(null); draw(); note('Tautan sudah tidak ada.'); } else note(e.message, true); });
         } }));
     }
-    function prep(html, ros) { html = String(html || ''); var css = '<style>a[href*="/donasi"],.we-don,[data-donasi]{display:none!important}</style>' + (ros && ros.length ? '<script>window.AX_ROSTER=' + JSON.stringify(ros).replace(/</g, '\\u003c') + ';' + RS + '</script>' : ''); return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, css + '</head>') : css + html; }
+    // Halaman murid (PRO): tautan "developed by" ke rutusdev.com menjadi teks biasa dan tautan donasi dibuang. Berjalan di halaman murid, juga untuk footer yang dibuat skrip kuis/lembar kerja.
+    function bersihkanTautan() {
+      function f() {
+        var a = document.querySelectorAll('a[href*="rutusdev.com"]'), i, e, h, s;
+        for (i = 0; i < a.length; i++) {
+          e = a[i]; h = e.getAttribute('href') || '';
+          if (/\/donasi/.test(h)) { e.remove(); continue; }
+          if (/^https?:\/\/(www\.)?rutusdev\.com\/?$/i.test(h)) { s = document.createElement('span'); s.className = e.className; s.innerHTML = e.innerHTML; e.parentNode.replaceChild(s, e); }
+        }
+      }
+      f();
+      document.addEventListener('DOMContentLoaded', f);
+      new MutationObserver(f).observe(document.documentElement, { childList: true, subtree: true });
+    }
+    var BERSIH = '<script>(' + bersihkanTautan.toString() + ')()<\/script>';
+    function prep(html, ros) { html = String(html || ''); var css = '<style>a[href*="/donasi"],.we-don,[data-donasi]{display:none!important}</style>' + BERSIH + (ros && ros.length ? '<script>window.AX_ROSTER=' + JSON.stringify(ros).replace(/</g, '\\u003c') + ';' + RS + '</script>' : ''); return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, css + '</head>') : css + html; }
     var rk = function () { var v = o.get(); return 'edu.roster.' + (v && v.id ? v.id : 'baru.' + APP); };
     function rsel() { try { var x = JSON.parse(localStorage.getItem(rk()) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
     function rset(a) { try { if (a.length) localStorage.setItem(rk(), JSON.stringify(a)); else localStorage.removeItem(rk()); } catch (e) { } }
