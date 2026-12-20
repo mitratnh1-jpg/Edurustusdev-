@@ -15,6 +15,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { buzz, sound } from '../audio';
+import { useControlPrefs } from '../controls';
+import { ControlModeSwitch } from './ControlModeSwitch';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { VEHICLE_OPTIONS } from '../templates';
@@ -37,6 +39,7 @@ interface QuizRacingGameProps {
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
+  holdPause?: boolean;
   exitLabel?: string;
 }
 
@@ -101,6 +104,7 @@ export function QuizRacingGame({
   onProgress,
   onComplete,
   onExit,
+  holdPause = false,
   exitLabel = 'Kembali ke daftar',
 }: QuizRacingGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -114,9 +118,14 @@ export function QuizRacingGame({
   const [vehicle, setVehicle] = useState<RaceVehicle>(game.config.raceVehicle || 'mobil');
   const [phase, setPhase] = useState<'ready' | 'countdown' | 'racing' | 'quiz' | 'finished'>('ready');
   const [combo, setCombo] = useState(0);
+  const [ctrl] = useControlPrefs();
+  const flick = ctrl.mode === 'flick';
   const [showHint, setShowHint] = useState(true);
   const reduceMotion = useMemo(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), []);
   const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (holdPause) setPaused(true);
+  }, [holdPause]);
   const [score, setScore] = useState(initialProgress?.score || 0);
   const [correctCount, setCorrectCount] = useState(initialProgress?.correctCount || 0);
   const [wrongCount, setWrongCount] = useState(initialProgress?.wrongCount || 0);
@@ -766,7 +775,7 @@ export function QuizRacingGame({
   }
 
   function onStagePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (phase !== 'racing' || paused) return;
+    if (!flick || phase !== 'racing' || paused) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     gestureRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
   }
@@ -936,7 +945,7 @@ export function QuizRacingGame({
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => (phase === 'finished' || phase === 'ready' || phase === 'countdown' ? onExit() : setPaused(true))}
+              onClick={onExit}
               aria-label="Kembali"
               className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center shrink-0"
             >
@@ -952,6 +961,7 @@ export function QuizRacingGame({
             <span>Skor {score}</span>
             <span>{progressPct}%</span>
             <span>{speedHud} km/j</span>
+            {flick && <span className="font-extrabold text-orange-300">Turbo {boostCharge}</span>}
             {combo >= 2 && <span className="font-extrabold text-amber-300">Combo x{combo}</span>}
             <span className="text-white/40">·</span>
             <span className="font-bold text-white/95">{diffOption.label}</span>
@@ -963,7 +973,7 @@ export function QuizRacingGame({
           </div>
           <button
             type="button"
-            disabled={phase !== 'racing'}
+            disabled={phase !== 'racing' && phase !== 'countdown'}
             onClick={() => setPaused(p => !p)}
             aria-label={paused ? 'Lanjutkan' : 'Jeda'}
             className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center disabled:opacity-40"
@@ -975,7 +985,8 @@ export function QuizRacingGame({
 
       {phase === 'ready' && (
         <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="gs-scroll-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 shadow-2xl gs-pop space-y-4 text-center">
+          <div className="gs-scroll-panel w-full max-w-sm pendek:max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 pendek:p-3 shadow-2xl gs-pop text-center pendek:grid pendek:grid-cols-2 pendek:gap-4 pendek:items-start">
+            <div className="space-y-4 pendek:space-y-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[#c2410c]">Quiz Racing</p>
               <h3 className="text-xl font-extrabold text-[#080b14] mt-0.5">{game.title}</h3>
@@ -1000,6 +1011,8 @@ export function QuizRacingGame({
                 </button>
               ))}
             </div>
+            </div>
+            <div className="space-y-4 pendek:space-y-3 mt-4 pendek:mt-0">
             {onDifficultyChange && (
               <div className="gs-sand p-3 text-left">
                 <DifficultySelector
@@ -1010,21 +1023,27 @@ export function QuizRacingGame({
                 />
               </div>
             )}
-            <p className="text-[11px] text-zinc-600">Di ponsel: geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo.</p>
-            <button type="button" onClick={startCountdown} className="gs-btn-primary w-full py-2.5 text-sm">
-              Mulai Balapan
-            </button>
+            <div className="gs-sand p-3">
+              <ControlModeSwitch flickHint="Geser kiri/kanan di mana saja untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tombol panah kiri/kanan dan tombol Turbo di bawah layar." />
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={onExit} className="gs-btn-secondary flex-1 py-2.5 text-sm">Kembali</button>
+              <button type="button" onClick={startCountdown} className="gs-btn-primary flex-[2] py-2.5 text-sm">
+                Mulai Balapan
+              </button>
+            </div>
+            </div>
           </div>
         </div>
       )}
 
-      {(phase === 'countdown' || (phase === 'racing' && showHint)) && (
+      {flick && (phase === 'countdown' || (phase === 'racing' && showHint)) && (
         <div className="pointer-events-none absolute inset-x-0 top-28 sm:top-32 z-10 flex justify-center px-4">
           <p className="gs-hud-pill rounded-full px-4 py-2 text-xs sm:text-sm font-semibold text-center">Geser kiri/kanan untuk pindah jalur · Geser ke atas untuk Turbo</p>
         </div>
       )}
 
-      {phase === 'racing' && (
+      {phase === 'racing' && !flick && (
         <div className={`pointer-events-none relative z-10 mt-auto flex items-end justify-between gap-3 gs-safe-bottom ${paused ? 'opacity-25' : 'opacity-100'}`}>
           <div className={`flex items-center gap-3 ${paused ? '' : 'pointer-events-auto'}`}>
             <button
@@ -1124,7 +1143,7 @@ export function QuizRacingGame({
         </div>
       )}
 
-      {paused && phase === 'racing' && (
+      {paused && (phase === 'racing' || phase === 'countdown') && (
         <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="gs-scroll-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 shadow-2xl gs-pop space-y-4">
             <div className="text-center">
@@ -1138,6 +1157,9 @@ export function QuizRacingGame({
               <Play className="w-4 h-4 fill-white" />
               <span>Lanjutkan</span>
             </button>
+            <div className="gs-sand p-3">
+              <ControlModeSwitch flickHint="Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo." buttonsHint="Tombol panah dan Turbo di bawah layar." />
+            </div>
             <div className="gs-sand p-3.5 flex items-center justify-between gap-2 text-sm">
               <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
                 {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}

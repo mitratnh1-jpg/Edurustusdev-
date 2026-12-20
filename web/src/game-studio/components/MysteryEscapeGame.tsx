@@ -18,6 +18,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { sound } from '../audio';
+import { flickDir, useControlPrefs } from '../controls';
+import { ControlModeSwitch } from './ControlModeSwitch';
 import { escapeLivesForDifficulty, getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { buildEscapeRooms } from '../contentAdapter';
 import { AVATAR_OPTIONS, BIOMES } from '../templates';
@@ -40,6 +42,7 @@ interface MysteryEscapeGameProps {
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
+  holdPause?: boolean;
 }
 
 function formatClock(sec: number): string {
@@ -61,6 +64,7 @@ export function MysteryEscapeGame({
   onProgress,
   onComplete,
   onExit,
+  holdPause = false,
 }: MysteryEscapeGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rooms = useMemo(() => buildEscapeRooms(game.config.missions), [game.config.missions]);
@@ -82,6 +86,12 @@ export function MysteryEscapeGame({
   const [wrongCount, setWrongCount] = useState(initialProgress?.wrongCount || 0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [ctrl] = useControlPrefs();
+  const flick = ctrl.mode === 'flick';
+  const flickRef = useRef<{ id: number; x: number; y: number; t: number } | null>(null);
+  useEffect(() => {
+    if (holdPause) setPaused(true);
+  }, [holdPause]);
   const [finished, setFinished] = useState(false);
   const [outOfLives, setOutOfLives] = useState(false);
   const [nearbyTarget, setNearbyTarget] = useState<{ kind: 'mission'; mission: Mission } | { kind: 'door' } | null>(null);
@@ -504,6 +514,49 @@ export function MysteryEscapeGame({
     }
   }
 
+  function nextTargetX(dir: 1 | -1): number {
+    const px = playerXRef.current;
+    const pts = objectPositions
+      .filter(p => !(allowRestart ? Boolean(solvedMap[p.mission.id]) : p.mission.id in solvedMap))
+      .map(p => p.normX)
+      .concat(doorNormX)
+      .filter(x => (x - px) * dir > 0.03)
+      .sort((a, b) => Math.abs(a - px) - Math.abs(b - px));
+    return pts.length ? pts[0] : dir > 0 ? 0.92 : 0.08;
+  }
+
+  function onStageDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!flick) {
+      handleCanvasTap(e);
+      return;
+    }
+    if (paused || activeMission || finished) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    flickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+  }
+
+  function onStageUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    const f = flickRef.current;
+    flickRef.current = null;
+    if (!flick || !f || f.id !== e.pointerId || paused || activeMission || finished) return;
+    const dx = e.clientX - f.x;
+    const dy = e.clientY - f.y;
+    const fl = flickDir(dx, dy, performance.now() - f.t);
+    if (!fl) {
+      handleCanvasTap(e);
+      return;
+    }
+    if (Math.abs(dy) > Math.abs(dx) && dy < 0) {
+      if (nearbyTarget) triggerContextAction();
+      else sound.pick();
+      return;
+    }
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      targetXRef.current = nextTargetX(dx > 0 ? 1 : -1);
+      sound.pick();
+    }
+  }
+
   function handleCanvasTap(e: React.PointerEvent<HTMLCanvasElement>) {
     if (paused || activeMission || finished) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -694,14 +747,14 @@ export function MysteryEscapeGame({
 
   return (
     <div className="gs-game-stage">
-      <canvas ref={canvasRef} onPointerDown={handleCanvasTap} className="gs-game-canvas absolute inset-0 w-full h-full block" />
+      <canvas ref={canvasRef} onPointerDown={onStageDown} onPointerUp={onStageUp} onPointerCancel={() => { flickRef.current = null; }} className="gs-game-canvas absolute inset-0 w-full h-full block touch-none select-none" />
 
       <div className="pointer-events-none relative z-10 flex items-start justify-between gap-2 gs-safe-top">
         <div className="flex flex-col gap-1.5 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => (finished ? onExit() : setPaused(true))}
+              onClick={onExit}
               aria-label="Kembali"
               className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center shrink-0"
             >
@@ -757,7 +810,7 @@ export function MysteryEscapeGame({
       )}
 
       <div className={`pointer-events-none relative z-10 mt-auto flex items-end justify-between gap-3 gs-safe-bottom ${controlsActive ? 'opacity-100' : 'opacity-25'}`}>
-        <div className={`flex items-center gap-3 ${controlsActive ? 'pointer-events-auto' : ''}`}>
+        <div className={`flex items-center gap-3 ${controlsActive && !flick ? 'pointer-events-auto' : ''} ${flick ? 'invisible' : ''}`}>
           <button
             type="button"
             aria-label="Jalan kiri"
@@ -805,7 +858,7 @@ export function MysteryEscapeGame({
           )}
           {!nearbyTarget && (
             <div className="gs-hud-pill rounded-full px-3 py-1.5 text-[11px] font-medium">
-              {roomUnlocked ? 'Pintu terbuka! Pergi ke kanan.' : 'Ketuk objek bercahaya untuk mencari kunci.'}
+              {flick ? (roomUnlocked ? 'Jentik ke kanan menuju pintu, jentik ke atas untuk keluar.' : 'Jentik kiri/kanan ke objek, jentik ke atas untuk memeriksa.') : roomUnlocked ? 'Pintu terbuka! Pergi ke kanan.' : 'Ketuk objek bercahaya untuk mencari kunci.'}
             </div>
           )}
         </div>
@@ -949,6 +1002,7 @@ export function MysteryEscapeGame({
                   {muted ? 'Mati' : 'Aktif'}
                 </button>
               </div>
+              <ControlModeSwitch flickHint="Jentik kiri/kanan untuk berjalan ke objek berikutnya, jentik ke atas untuk memeriksa atau membuka pintu." buttonsHint="Tahan tombol panah untuk berjalan, ketuk objek untuk memeriksa." />
               {onAvatarChange && (
                 <div className="space-y-1">
                   <label htmlFor="esc-avatar" className="block text-xs font-semibold text-zinc-700">Karakter</label>

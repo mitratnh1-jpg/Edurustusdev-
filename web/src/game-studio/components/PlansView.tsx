@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { TIER_LABEL } from '../access';
+import { TutorialPro } from './TutorialPro';
 import { CAPACITY_ADDONS, TIER_PLANS } from '../templates';
 import type { AppMode, GameTier, TeacherQuota, TierMeta, UsageState } from '../types';
 
@@ -15,7 +16,7 @@ interface PlansViewProps {
 const rp = (n: number) => 'Rp' + n.toLocaleString('id-ID');
 
 const GROUPS: { id: TierMeta['group']; title: string; desc: string }[] = [
-  { id: 'free', title: 'Paket Free', desc: 'Versi mandiri tanpa akun dan tanpa server. Satu jenis game; murid bermain lewat tautan dan mengirim nilai sendiri.' },
+  { id: 'free', title: 'Paket Free', desc: 'Versi mandiri tanpa akun dan tanpa server. Satu jenis game; guru mengunduh berkas HTML, murid bermain dan mengirim nilai sendiri.' },
   { id: 'pro', title: 'Paket PRO', desc: 'Game Studio ikut di akun PRO. PRO Terbatas memberi kuota coba, Paket PRO membuka semua game.' },
   { id: 'game', title: 'Paket Khusus Game', desc: 'Lisensi Game Studio saja, tanpa aplikasi guru lain. Harga rencana, belum bisa dibeli.' },
 ];
@@ -107,6 +108,7 @@ export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }:
             <div className={`grid gap-4 ${plans.length > 1 ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
               {plans.map(plan => <PlanCard key={plan.id} plan={plan} current={plan.id === tier} />)}
             </div>
+            {g.id === 'pro' && <TutorialPro />}
           </section>
         );
       })}

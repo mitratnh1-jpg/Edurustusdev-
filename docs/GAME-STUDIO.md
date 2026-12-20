@@ -37,6 +37,25 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - Paket `gamesolo` (Rp10.000) dan `gameclass` (Rp25.000) sudah ada di Supabase tetapi `active = false`, jadi belum bisa dibeli. Add-on kapasitas juga belum dijual sampai uji beban selesai.
 - Di `/akun/`, kartu Game Studio terbuka untuk PRO Terbatas, Paket PRO, dan Paket Khusus Game, dengan label paket masing-masing (`gameTierLabel` di `web/src/akun/lib.ts`). Kartu tidak tampil di aplikasi Android karena host app belum melayani `/tools/game-studio/`.
 
+## Paket Free: unduh HTML mandiri
+
+- Guru Free menekan ikon unduh di kartu game, mengisi jalur kirim nilai (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menekan **Unduh HTML game**. Tautan `#main=` tidak lagi ditawarkan di tampilan (tautan lama tetap bisa dibuka).
+- Berkas dibuat di peramban guru (`buatHtmlMandiri` di `kirimNilai.ts`): `pemain.js` (bundel IIFE React + Quiz Racing + CSS, sekitar 270 KB) disisipkan bersama data game dalam satu berkas `.html`. Bisa dibuka murid langsung dari berkas, tanpa server dan tanpa internet; internet hanya dipakai saat murid mengirim nilai.
+- `pemain.js` dibangun otomatis oleh plugin `pemainGame` di `web/vite.config.ts` setelah build utama (`dist/tools/game-studio/pemain.js`), jadi perintah build tidak berubah.
+- Data di berkas disanitasi ulang saat dibuka (`rapikanDataMurid`). Kunci jawaban ada di dalam berkas, jadi untuk latihan, bukan ujian.
+
+## Kontrol, layar penuh, orientasi
+
+- **Tombol atau Sentuh Jentik** untuk semua game, disimpan bersama di `localStorage rutusdev.game-studio.prefs.v1` (`controls.ts`, `ControlModeSwitch.tsx`): Adventure (sudah ada), Quiz Racing (geser pindah jalur, geser atas Turbo, ketuk sisi layar), Mystery Escape (jentik ke objek berikutnya, jentik atas memeriksa), Sort & Match (jentik kartu ke arah kotak kelompok), Pulau 3D (separuh kiri joystick mengambang, separuh kanan putar kamera, jentik atas lompat). Getar mengikuti setelan getar.
+- **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, berkas HTML Free). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
+- **Orientasi bebas:** tidak dikunci. Varian Tailwind `pendek` (landscape dengan tinggi maksimal 560 px) membuat panel mulai dua kolom dan Sort & Match berdampingan (kartu dan kotak kelompok).
+- **Tombol kembali:** game, editor, dan tab masuk riwayat peramban; tombol kembali ponsel menutup game atau editor dan kembali ke halaman sebelumnya. Tombol Kembali di dalam game langsung keluar.
+
+## Rancang cepat dari materi
+
+- Di Editor (`RancangMateri.tsx`, `materiMarkdown.ts`): guru mengisi mata pelajaran, kelas, materi, dan jumlah soal, menyalin prompt AI, lalu menempel jawaban AI atau menulis Markdown sendiri dan menekan **Terapkan ke game**.
+- Format: `# Judul`, `Mapel:`, `Kelas:`, `## Soal` dengan `1. pertanyaan`, `- [x] benar`, `- [ ] pilihan`, `> Pembahasan:`, `> Petunjuk:`, serta `## Kelompok` dengan `### Nama kelompok` dan `- item` untuk Sort & Match. Parser hanya membaca teks (tag HTML dibuang, panjang dipotong, maks. 20 soal, 6 kelompok, 30 kartu) dan memberi peringatan bila format kurang tepat.
+
 ## Tautan tugas PRO bertoken
 
 Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polanya dua lapis: tautan publik dengan token acak yang bisa dicabut, lalu token sesi sementara per murid.

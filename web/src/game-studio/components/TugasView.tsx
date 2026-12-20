@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { linkInfoApi, linkStartApi, type LinkResult } from '../api';
+import { masukLayarPenuh } from '../layarPenuh';
 import type { GameConfig } from '../types';
 
 export interface TugasMulai {
@@ -55,6 +56,7 @@ export function TugasView({ token, hasil, onStart }: TugasViewProps) {
 
   async function mulai() {
     if (sibuk) return;
+    masukLayarPenuh();
     setSibuk(true);
     setGalat('');
     try {

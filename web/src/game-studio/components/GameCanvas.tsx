@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { PlatformGameEngine } from '../engine';
 import { sound } from '../audio';
+import { type ControlPrefs, type CtrlMode, type CtrlSize, readPrefs, savePrefs } from '../controls';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { AVATAR_OPTIONS } from '../templates';
@@ -67,8 +68,6 @@ const STORY_BEATS: Record<GameTheme, { title: string; premise: string; relic: st
   },
 };
 
-type CtrlSize = 'sm' | 'md' | 'lg';
-type CtrlMode = 'buttons' | 'flick';
 type MoveKey = 'left' | 'right' | 'jump';
 
 interface FlickTracker {
@@ -92,40 +91,15 @@ interface FlickIndicator {
   jump: boolean;
 }
 
-const PREFS_KEY = 'rutusdev.game-studio.prefs.v1';
 const TUTORIAL_KEY = 'rutusdev.game-studio.tutorial.v1';
 const FLICK_TUTORIAL_KEY = 'rutusdev.game-studio.flick-tutorial.v1';
 
-interface ControlPrefs {
-  mode: CtrlMode;
-  size: CtrlSize;
-  haptic: boolean;
-}
 
 const SIZE_MAP: Record<CtrlSize, { move: string; jump: string; label: string }> = {
   sm: { move: 'w-14 h-14', jump: 'w-16 h-16', label: 'Kecil' },
   md: { move: 'w-16 h-16', jump: 'w-[4.75rem] h-[4.75rem]', label: 'Normal' },
   lg: { move: 'w-[4.5rem] h-[4.5rem]', jump: 'w-[5.25rem] h-[5.25rem]', label: 'Besar' },
 };
-
-function readPrefs(): ControlPrefs {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
-    const mode: CtrlMode = raw?.mode === 'flick' ? 'flick' : 'buttons';
-    const size: CtrlSize = raw?.size === 'sm' || raw?.size === 'lg' ? raw.size : 'md';
-    return { mode, size, haptic: raw?.haptic !== false };
-  } catch {
-    return { mode: 'buttons', size: 'md', haptic: true };
-  }
-}
-
-function savePrefs(p: ControlPrefs) {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
-  } catch {
-    return;
-  }
-}
 
 function readTutorialSeen(mode: CtrlMode): boolean {
   try {
@@ -166,6 +140,7 @@ interface GameCanvasProps {
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
+  holdPause?: boolean;
 }
 
 export function GameCanvas({
@@ -185,6 +160,7 @@ export function GameCanvas({
   onProgress,
   onComplete,
   onExit,
+  holdPause = false,
 }: GameCanvasProps) {
   const diffProfile = getDifficultyProfile(difficulty);
   const diffOption = getDifficultyOption(difficulty);
@@ -210,6 +186,9 @@ export function GameCanvas({
     status: 'playing',
   });
   const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (holdPause) setPaused(true);
+  }, [holdPause]);
   const [prefs, setPrefs] = useState<ControlPrefs>(() => readPrefs());
   const [showIntro, setShowIntro] = useState(() => !(initialProgress?.answeredIds?.length));
   const [showTutorial, setShowTutorial] = useState(() => !readTutorialSeen(readPrefs().mode));
@@ -694,10 +673,7 @@ export function GameCanvas({
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <button
                 type="button"
-                onClick={() => {
-                  if (snap.status === 'finished' || showIntro) onExit();
-                  else setPaused(true);
-                }}
+                onClick={onExit}
                 aria-label="Kembali"
                 className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-transform"
               >
@@ -796,7 +772,8 @@ export function GameCanvas({
 
       {showIntro && snap.status !== 'finished' && (
         <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-          <div className="gs-scroll-panel w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 shadow-2xl gs-pop space-y-4">
+          <div className="gs-scroll-panel w-full max-w-md pendek:max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 pendek:p-3 shadow-2xl gs-pop space-y-4 pendek:space-y-0 pendek:grid pendek:grid-cols-2 pendek:gap-4 pendek:items-start">
+            <div className="space-y-4 pendek:space-y-3">
             <div className="space-y-1">
               <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">
                 {story.title}
@@ -847,6 +824,8 @@ export function GameCanvas({
                   : 'Gunakan tombol arah di kiri bawah dan tombol lompat di kanan bawah. Tekan tombol Buka saat berada dekat pos misi.'}
               </p>
             </div>
+            </div>
+            <div className="space-y-4 pendek:space-y-3">
 
             {onDifficultyChange && (
               <div className="gs-sand p-3">
@@ -859,17 +838,21 @@ export function GameCanvas({
               </div>
             )}
 
+            <div className="flex gap-2">
+            <button type="button" onClick={onExit} className="gs-btn-secondary flex-1 py-3 text-sm">Kembali</button>
             <button
               type="button"
               onClick={() => {
                 setShowIntro(false);
                 dismissTutorial();
               }}
-              className="gs-btn-primary w-full py-3 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+              className="gs-btn-primary flex-[2] py-3 text-sm font-bold inline-flex items-center justify-center gap-1.5"
             >
               <Play className="w-4 h-4 fill-white" />
               <span>Mulai Petualangan</span>
             </button>
+            </div>
+            </div>
           </div>
         </div>
       )}

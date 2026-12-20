@@ -186,7 +186,7 @@ export const TIER_PLANS: TierMeta[] = [
     roomMinutes: 0,
     multiplayer: false,
     storage: 'Peramban perangkat ini, tanpa server',
-    linksLabel: 'Tidak ada; bagikan tautan tanpa server (nilai dikirim murid)',
+    linksLabel: 'Tidak ada; guru mengunduh berkas HTML game mandiri',
     reportLabel: 'Dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email',
     ctaLabel: 'Pakai versi Free',
     ctaHref: '/tools/game-studio/',

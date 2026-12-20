@@ -14,6 +14,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { sound } from '../audio';
+import { angleDiff, flickDir, useControlPrefs } from '../controls';
+import { ControlModeSwitch } from './ControlModeSwitch';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { deriveSortDeck, shuffleItems } from '../contentAdapter';
 import { BIOMES } from '../templates';
@@ -36,6 +38,7 @@ interface SortMatchGameProps {
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
+  holdPause?: boolean;
 }
 
 const BIN_COLORS = ['#0369a1', '#047857', '#b45309', '#7c3aed', '#be123c', '#0f766e'];
@@ -59,6 +62,7 @@ export function SortMatchGame({
   onProgress,
   onComplete,
   onExit,
+  holdPause = false,
 }: SortMatchGameProps) {
   const biome = BIOMES[game.theme] || BIOMES.sekolah;
   const diffProfile = getDifficultyProfile(difficulty);
@@ -85,6 +89,11 @@ export function SortMatchGame({
   const [wrongCount, setWrongCount] = useState(initialProgress?.wrongCount || 0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [ctrl] = useControlPrefs();
+  const flick = ctrl.mode === 'flick';
+  useEffect(() => {
+    if (holdPause) setPaused(true);
+  }, [holdPause]);
   const [finished, setFinished] = useState(false);
   const [failedOut, setFailedOut] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,7 +104,7 @@ export function SortMatchGame({
   const mascotTimerRef = useRef<number | null>(null);
   const binRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const completedSentRef = useRef(false);
-  const dragOriginRef = useRef<{ id: string; startX: number; startY: number; moved: boolean } | null>(null);
+  const dragOriginRef = useRef<{ id: string; startX: number; startY: number; moved: boolean; t: number } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -256,7 +265,7 @@ export function SortMatchGame({
   function handleCardPointerDown(itemId: string, label: string, e: React.PointerEvent<HTMLButtonElement>) {
     if (busy || finished || paused) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    dragOriginRef.current = { id: itemId, startX: e.clientX, startY: e.clientY, moved: false };
+    dragOriginRef.current = { id: itemId, startX: e.clientX, startY: e.clientY, moved: false, t: performance.now() };
     setDragState({ id: itemId, label, x: e.clientX, y: e.clientY });
   }
 
@@ -277,6 +286,19 @@ export function SortMatchGame({
     if (!orig) return;
     if (orig.moved && dropIdx !== null) {
       placeItem(orig.id, dropIdx);
+    } else if (orig.moved && flick) {
+      const fl = flickDir(e.clientX - orig.startX, e.clientY - orig.startY, performance.now() - orig.t, 24);
+      if (!fl) return;
+      let best = -1;
+      let bestDiff = 0.75;
+      binRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const d = angleDiff(fl.angle, Math.atan2(r.top + r.height / 2 - orig.startY, r.left + r.width / 2 - orig.startX));
+        if (d < bestDiff) { bestDiff = d; best = i; }
+      });
+      if (best >= 0) placeItem(orig.id, best);
+      else sound.pick();
     } else if (!orig.moved) {
       sound.pick();
       setSelectedId(prev => (prev === orig.id ? null : orig.id));
@@ -312,7 +334,7 @@ export function SortMatchGame({
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => (finished ? onExit() : setPaused(true))}
+              onClick={onExit}
               aria-label="Kembali"
               className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center shrink-0"
             >
@@ -355,7 +377,7 @@ export function SortMatchGame({
       </div>
 
       <div className="gs-scroll-panel relative z-10 flex-1 overflow-y-auto px-3 sm:px-6 py-3 flex flex-col max-w-5xl w-full mx-auto gap-3">
-        <div className="flex items-center justify-between gap-2.5 bg-white/75 border border-white/85 rounded-2xl px-3 py-1.5">
+        <div className="flex items-center justify-between gap-2.5 bg-white/75 border border-white/85 rounded-2xl px-3 py-1.5 pendek:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <CharacterCompanion
               avatarId={avatarId}
@@ -376,7 +398,7 @@ export function SortMatchGame({
               <p className="font-bold leading-snug inline-flex items-center gap-1.5">
                 <Layers className="w-4 h-4 text-[#0369a1] shrink-0" />
                 <span className="truncate sm:whitespace-normal">
-                  {selectedId ? 'Sekarang ketuk kelompok tujuan di bawah' : 'Seret kartu atau ketuk kartu lalu pilih kelompoknya'}
+                  {selectedId ? 'Sekarang ketuk kelompok tujuan di bawah' : flick ? 'Jentik kartu ke arah kelompoknya, atau ketuk kartu lalu pilih kelompok' : 'Seret kartu atau ketuk kartu lalu pilih kelompoknya'}
                 </span>
               </p>
               <p className="text-[11px] font-medium text-zinc-700 mt-0.5">{modeLabels[sortMode]}</p>
@@ -405,7 +427,8 @@ export function SortMatchGame({
           </div>
         )}
 
-        <div className="bg-white/80 backdrop-blur-xs border border-white/80 rounded-2xl p-3 sm:p-4 shadow-sm">
+        <div className="space-y-3 pendek:space-y-0 pendek:grid pendek:grid-cols-2 pendek:gap-3 pendek:items-start">
+        <div className="bg-white/80 backdrop-blur-xs border border-white/80 rounded-2xl p-3 sm:p-4 shadow-sm pendek:max-h-[calc(100dvh-7.5rem)] pendek:overflow-y-auto">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <span className="text-xs font-bold uppercase tracking-wide text-zinc-600">
               Kartu untuk Dikelompokkan ({remaining.length} tersisa)
@@ -416,7 +439,7 @@ export function SortMatchGame({
               Semua kartu sudah dikelompokkan!
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 pendek:grid-cols-1 gap-2.5">
               {remaining.map(item => {
                 const isDragging = dragState?.id === item.id;
                 const isSelected = selectedId === item.id;
@@ -450,7 +473,7 @@ export function SortMatchGame({
         </div>
 
         <div
-          className={`grid gap-3 pb-4 ${
+          className={`grid gap-3 pb-4 pendek:grid-cols-1 pendek:pb-0 pendek:max-h-[calc(100dvh-7.5rem)] pendek:overflow-y-auto ${
             deck.categories.length <= 2
               ? 'grid-cols-1 sm:grid-cols-2'
               : deck.categories.length === 3
@@ -510,6 +533,7 @@ export function SortMatchGame({
             );
           })}
         </div>
+        </div>
       </div>
 
       {dragState && (
@@ -554,6 +578,7 @@ export function SortMatchGame({
                   {muted ? 'Mati' : 'Aktif'}
                 </button>
               </div>
+              <ControlModeSwitch flickHint="Jentik kartu ke arah kotak kelompoknya. Ketuk kartu lalu kotak juga tetap bisa." buttonsHint="Seret kartu ke kotak kelompok, atau ketuk kartu lalu ketuk kotaknya." />
               {allowRestart && (
                 <div className="space-y-1.5">
                   <span className="block text-xs font-semibold text-zinc-700">Mode Tantangan</span>

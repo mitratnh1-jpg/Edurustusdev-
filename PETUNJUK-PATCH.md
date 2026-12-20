@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+- **Game Studio: unduh HTML Free, Sentuh Jentik semua game, layar penuh wajib, rancang materi dengan AI.**
+  - Paket Free: guru mengunduh satu berkas HTML game mandiri (bisa offline), bukan tautan. Nilai tetap dikirim murid lewat Apps Script, WhatsApp, atau email.
+  - Semua game bisa memakai kontrol Tombol atau Sentuh Jentik (satu setelan untuk semua game).
+  - Murid wajib layar penuh saat mengerjakan; keluar layar penuh menjeda game. Bisa landscape maupun portrait di ponsel dan tablet (tata letak khusus landscape pendek).
+  - Tombol kembali (termasuk tombol kembali ponsel) kembali ke halaman sebelumnya.
+  - Halaman awal disederhanakan: Pilih Game dengan ilustrasi kecil, lalu Koleksi Permainan dan Katalog Template. Panduan bergambar 4 langkah untuk paket PRO.
+  - Editor: Rancang cepat dari materi (prompt AI + parser Markdown).
+  - Tanpa migrasi baru, tanpa beban server baru (berkas HTML dibuat di peramban guru).
 - **Game Studio: tautan tugas PRO bertoken.**
   - Guru PRO membuat tautan tugas per game: token acak 32 karakter (hanya hash di D1, tampil sekali), masa berlaku 1–30 hari, batas murid per tautan, dan kode akses kelas opsional. Guru bisa menutup tautan, membuat ulang token (tautan lama langsung mati), melihat laporan per murid, dan mengunduh CSV.
   - Saat murid mulai, server menerbitkan token sesi 40 karakter (3 jam, hanya untuk sesi itu). Jawaban dinilai server, kunci jawaban tidak dikirim, dan kiriman ulang atau "selesai" ganda tidak membuat hasil ganda. Satu perangkat satu sesi; membuka ulang melanjutkan sesi.

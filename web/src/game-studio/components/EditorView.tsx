@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { minTierLabel } from '../access';
+import { RancangMateri } from './RancangMateri';
 import { BIOMES, buildAutoStars, GAME_TEMPLATES, GENRE_CATALOG, VEHICLE_OPTIONS } from '../templates';
 import { missionsToSortDraft, resolveGenre } from '../contentAdapter';
 import { makeId, sanitizeText } from '../storage';
@@ -266,6 +267,31 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
           {error}
         </div>
       )}
+
+      <RancangMateri
+        genre={genre}
+        subject={subject}
+        className={className}
+        onSubject={setSubject}
+        onClassName={setClassName}
+        onApply={r => {
+          if (r.title) setTitle(r.title);
+          if (r.subject) setSubject(r.subject);
+          if (r.className) setClassName(r.className);
+          if (r.missions.length) {
+            setMissions(r.missions);
+            setExpandedId(r.missions[0].id);
+          }
+          if (r.categories.length >= 2 && r.items.length >= 2) {
+            setSortCategories(r.categories);
+            setSortItems(r.items);
+          } else if (genre === 'sort-match' && r.missions.length) {
+            const draft = missionsToSortDraft(r.missions);
+            setSortCategories(draft.categories);
+            setSortItems(draft.items);
+          }
+        }}
+      />
 
       <div className="gs-card p-5 space-y-3">
         <div>
