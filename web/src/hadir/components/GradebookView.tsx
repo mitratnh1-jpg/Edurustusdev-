@@ -5,7 +5,8 @@ import { PrintableDocument } from './PrintableDocument';
 import { GradebookHeader } from './gradebook/GradebookHeader';
 import { GradeRow } from './gradebook/GradeRow';
 import { GradeSettingsModal } from './gradebook/GradeSettingsModal';
-import { computeClassStats, exportGradesCsv } from './gradebook/gradeCalculations';
+import { buildGradesSheets, computeClassStats } from './gradebook/gradeCalculations';
+import { useUnduhExcel } from '../hooks/useUnduhExcel';
 
 interface GradebookViewProps {
   activeClass?: ClassRoom | null;
@@ -33,6 +34,7 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
   onUpdateClass,
   printConfig,
 }) => {
+  const unduh = useUnduhExcel();
   const [formatifColumns, setFormatifColumns] = useState<number>(activeClass?.formatifCount || 5);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<'no' | 'az' | 'za'>('az');
@@ -81,12 +83,9 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
   }, [classStudents, searchQuery, sortMode]);
 
   const handleExportExcel = () =>
-    exportGradesCsv(
-      filteredStudents,
-      gradesMap,
-      formatifColumns,
-      activeClass?.kkm || 75,
-      activeClass?.nama
+    unduh(
+      `Penilaian_Merdeka_${activeClass?.nama || 'Kelas'}`,
+      buildGradesSheets(filteredStudents, gradesMap, formatifColumns, activeClass?.kkm || 75)
     );
 
   if (!activeClass) {
