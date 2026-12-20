@@ -13,12 +13,16 @@ import {
   Wand2,
 } from 'lucide-react';
 import {
+  ADVENTURE_PACKS,
   buildAutoCampaign,
   createEmptyCampaignProgress,
+  DEFAULT_PACK_ID,
   findDuplicateQuestionIds,
-  NETWORK_CAMPAIGN_MISSIONS,
+  fitGenre,
+  packById,
   recommendGenreForMission,
   recommendWorldCount,
+  UMUM_STARTER_MISSIONS,
   WORLD_THEME_LIST,
   WORLD_THEMES,
 } from '../campaign';
@@ -66,12 +70,15 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
     () =>
       initialGame?.config.missions?.length
         ? structuredClone(initialGame.config.missions)
-        : structuredClone(NETWORK_CAMPAIGN_MISSIONS),
+        : structuredClone(UMUM_STARTER_MISSIONS),
     [initialGame],
   );
 
-  const [title, setTitle] = useState(initialGame?.title || 'Misi Jaringan Digital');
-  const [subject, setSubject] = useState(initialGame?.subject || 'Informatika / TKJ');
+  const [dipilih, setDipilih] = useState(Boolean(initialGame?.config.campaign));
+  const [pack, setPack] = useState(initialGame?.config.campaign?.pack || DEFAULT_PACK_ID);
+  const [story, setStory] = useState(initialGame?.instructions || '');
+  const [title, setTitle] = useState(initialGame?.title || packById(DEFAULT_PACK_ID).adventure);
+  const [subject, setSubject] = useState(initialGame?.subject || 'Umum');
   const [className, setClassName] = useState(initialGame?.className || '');
   const [durationMin, setDurationMin] = useState(initialGame?.durationMin || 40);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialGame?.config.difficulty || 'medium');
@@ -97,6 +104,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
       difficulty: 'medium',
       includeFinalMission: true,
       allowedGenres,
+      pack: DEFAULT_PACK_ID,
     });
   });
 
@@ -117,7 +125,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
       title: title.trim() || 'Kampanye Petualangan',
       subject: subject.trim() || 'Umum',
       className: className.trim(),
-      instructions: `Jelajahi ${campaign.worlds.length} dunia petualangan untuk menyelesaikan seluruh misi ${subject.trim() || 'materi ini'}.`,
+      instructions: ((builderMode === 'custom' && story.trim()) || packById(pack).story).slice(0, 300) || `Jelajahi ${campaign.worlds.length} dunia petualangan untuk menyelesaikan seluruh misi ${subject.trim() || 'materi ini'}.`,
       theme: firstWorld?.gameTheme || 'hutan',
       durationMin: Math.max(10, Math.min(90, Math.round(durationMin) || 40)),
       status: 'published',
@@ -136,6 +144,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
         campaign: {
           ...campaign,
           mode: builderMode,
+          pack,
           allowQuestionReuse: false,
           includeFinalMission: includeFinal,
         },
@@ -158,9 +167,40 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
       difficulty,
       includeFinalMission: includeFinal,
       allowedGenres,
+      pack,
     });
     setCampaign(next);
+    setBuilderMode('auto');
     setOpenWorldId(next.worlds[0]?.worldId || null);
+  }
+
+  function choosePath(path: 'universal' | 'sendiri') {
+    setDipilih(true);
+    if (path === 'sendiri') {
+      setBuilderMode('custom');
+      setCampaign(prev => ({ ...prev, mode: 'custom' }));
+    }
+  }
+
+  function choosePack(id: string) {
+    const prev = packById(pack);
+    const next = packById(id);
+    const subjectOf = (p: { id: string; label: string }) => (p.id === DEFAULT_PACK_ID ? 'Umum' : p.label);
+    setPack(next.id);
+    if (!title.trim() || title === prev.adventure) setTitle(next.adventure);
+    if (!subject.trim() || subject === subjectOf(prev)) setSubject(subjectOf(next));
+    const rebuilt = buildAutoCampaign({
+      campaignId: campaign.campaignId,
+      missions,
+      worldCount,
+      difficulty,
+      includeFinalMission: includeFinal,
+      allowedGenres,
+      pack: next.id,
+    });
+    setCampaign(rebuilt);
+    setBuilderMode('auto');
+    setOpenWorldId(rebuilt.worlds[0]?.worldId || null);
   }
 
   function patchWorld(worldId: string, updater: (w: CampaignWorld) => CampaignWorld) {
@@ -200,6 +240,8 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
     setError('');
     const nextIdx = campaign.worlds.length;
     const preset = WORLD_THEME_LIST[nextIdx % WORLD_THEME_LIST.length];
+    const startIds = missions.slice(0, Math.min(3, missions.length));
+    const genre = fitGenre(preset.defaultGenre, startIds, allowedGenres);
     const id = makeId('w');
     const newWorld: CampaignWorld = {
       worldId: id,
@@ -217,13 +259,13 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
           levelId: `${id}-l1`,
           title: `Misi ${preset.shortLabel}`,
           missionBrief: 'Selesaikan tantangan untuk membuka dunia berikutnya.',
-          genre: preset.defaultGenre,
-          questionIds: missions.slice(0, Math.min(3, missions.length)).map(m => m.id),
+          genre,
+          questionIds: startIds.map(m => m.id),
           difficulty,
           rewardStars: 3,
-          ...(preset.defaultGenre === 'quiz-racing' ? { raceVehicle: 'mobil' as RaceVehicle } : {}),
-          ...(preset.defaultGenre === 'mystery-escape' ? { escapeLives: 3 } : {}),
-          ...(preset.defaultGenre === 'sort-match' ? { sortMode: 'classic' as const } : {}),
+          ...(genre === 'quiz-racing' ? { raceVehicle: 'mobil' as RaceVehicle } : {}),
+          ...(genre === 'mystery-escape' ? { escapeLives: 3 } : {}),
+          ...(genre === 'sort-match' ? { sortMode: 'classic' as const } : {}),
         },
       ],
     };
@@ -283,6 +325,39 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
     onSave(buildDraftRecord());
   }
 
+  if (!dipilih) {
+    const tersedia = GENRE_CATALOG.filter(gc => !allowedGenres || allowedGenres.includes(gc.id)).map(gc => gc.shortName || gc.name);
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3 min-w-0">
+          <button type="button" onClick={onCancel} className="gs-btn-secondary min-h-[44px] px-3 text-sm inline-flex items-center gap-1.5 shrink-0">
+            <ArrowLeft className="w-4 h-4" />
+            <span>Kembali</span>
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#080b14] leading-tight">Buat Petualangan Belajarmu</h1>
+            <p className="text-xs sm:text-sm text-zinc-600">Satu mesin petualangan untuk semua mapel dan jenjang. Pilih cara membangunnya.</p>
+          </div>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <button type="button" onClick={() => choosePath('universal')} className="gs-card p-4 sm:p-5 text-left hover:border-[#0369a1] transition-colors space-y-1.5 min-w-0">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Cepat dan praktis</span>
+            <span className="block text-base font-extrabold text-[#080b14]">Gunakan Dunia Universal</span>
+            <span className="block text-sm text-zinc-700 break-words">Dunia dan cerita sudah disediakan. Pilih tema mapel, isi materi lewat prompt AI, peta tersusun otomatis dari mudah ke sulit.</span>
+          </button>
+          <button type="button" onClick={() => choosePath('sendiri')} className="gs-card p-4 sm:p-5 text-left hover:border-[#0369a1] transition-colors space-y-1.5 min-w-0">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Kreativitas penuh</span>
+            <span className="block text-base font-extrabold text-[#080b14]">Buat Petualangan Sendiri</span>
+            <span className="block text-sm text-zinc-700 break-words">Tentukan judul, cerita, nama dan urutan dunia, tema visual, serta game untuk tiap dunia.</span>
+          </button>
+        </div>
+        <p className="text-xs text-zinc-600 break-words">
+          Game yang bisa dipakai di paketmu: {tersedia.join(', ')}. Keduanya memakai mesin yang sama, jadi mengubah nama atau urutan dunia pada Dunia Universal otomatis menjadi petualangan sendiri.
+        </p>
+      </div>
+    );
+  }
+
   if (previewOpen) {
     const draft = buildDraftRecord();
     const previewProgress = createEmptyCampaignProgress(draft.config.campaign!, 'preview');
@@ -315,7 +390,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
               Petualangan Dunia
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600">
-              Susun satu bank soal menjadi kampanye multi-dunia memakai game yang sudah ada.
+              Satu mesin petualangan untuk semua mapel dan jenjang.
             </p>
           </div>
         </div>
@@ -382,6 +457,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
                   difficulty,
                   includeFinalMission: includeFinal,
                   allowedGenres,
+                  pack,
                 });
                 setCampaign(nextCamp);
                 setBuilderMode('auto');
@@ -416,6 +492,24 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
             <span>Tambah Dunia</span>
           </button>
         </div>
+
+        {builderMode === 'auto' ? (
+          <div className="gs-sand p-3 sm:p-4 space-y-2">
+            <label htmlFor="ab-pack" className="block text-xs font-semibold text-zinc-700">Tema petualangan (Dunia Universal)</label>
+            <select id="ab-pack" className="gs-input sm:max-w-xs" value={pack} onChange={e => choosePack(e.target.value)}>
+              {ADVENTURE_PACKS.map(pk => (
+                <option key={pk.id} value={pk.id}>{pk.label}</option>
+              ))}
+            </select>
+            <p className="text-xs text-zinc-700 break-words">{packById(pack).story}</p>
+          </div>
+        ) : (
+          <div className="gs-sand p-3 sm:p-4 space-y-2">
+            <label htmlFor="ab-story" className="block text-xs font-semibold text-zinc-700">Cerita petualangan</label>
+            <textarea id="ab-story" className="gs-input min-h-[72px]" value={story} maxLength={300} onChange={e => setStory(e.target.value)} placeholder="Tulis latar cerita singkat yang tampil di peta, misalnya: Kerajaan Angka kehilangan rumusnya..." />
+            <p className="text-xs text-zinc-600">Ubah nama dunia, tema visual, urutan, dan game tiap dunia di daftar bawah.</p>
+          </div>
+        )}
 
         <div className="space-y-3">
           {campaign.worlds.map((world, idx) => {
@@ -636,7 +730,8 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
                       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto gs-scroll-panel pr-1">
                         {missions.map((m, mi) => {
                           const checked = level.questionIds.includes(m.id);
-                          const recGenre = recommendGenreForMission(m);
+                          const recRaw = recommendGenreForMission(m).genre;
+                          const recGenre = { genre: !allowedGenres || allowedGenres.includes(recRaw) ? recRaw : allowedGenres[0] };
                           return (
                             <label
                               key={m.id}
@@ -712,10 +807,10 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
               </button>
               <button
                 type="button"
-                onClick={() => setMissions(structuredClone(NETWORK_CAMPAIGN_MISSIONS))}
+                onClick={() => setMissions(structuredClone(UMUM_STARTER_MISSIONS))}
                 className="gs-btn-danger min-h-[40px] px-3 text-xs"
               >
-                Muat Ulang Contoh 20 Soal Jaringan
+                Muat Ulang Contoh Soal
               </button>
             </div>
 

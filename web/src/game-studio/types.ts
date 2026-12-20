@@ -136,6 +136,7 @@ export interface CampaignConfig {
   campaignId: string;
   version: number;
   mode: 'auto' | 'custom';
+  pack?: string;
   allowQuestionReuse?: boolean;
   includeFinalMission?: boolean;
   worlds: CampaignWorld[];

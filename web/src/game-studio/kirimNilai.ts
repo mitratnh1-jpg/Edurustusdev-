@@ -1,6 +1,7 @@
 import { normEmail, normGrup, normWa, urlExec } from '../perangkat-ajar/materi/utils/kirimHasil';
+import { WORLD_THEMES } from './campaign';
 import { BIOMES, VEHICLE_OPTIONS } from './templates';
-import type { DifficultyLevel, GameRecord, GameTheme, Mission, RaceVehicle } from './types';
+import type { CampaignConfig, CampaignLevel, CampaignReward, CampaignWorld, DifficultyLevel, GameRecord, GameTheme, Mission, RaceVehicle, WorldThemeId } from './types';
 
 export interface KirimGame {
   namaGuru: string;
@@ -110,6 +111,79 @@ function rapikanMisi(raw: unknown, i: number): Mission | null {
   };
 }
 
+const SAFE_ID = /^[a-zA-Z0-9_-]{1,48}$/;
+const UNLOCK_TYPES = ['start', 'complete-prev', 'score-pct', 'open'] as const;
+const REWARD_ICONS: CampaignReward['icon'][] = ['shield', 'compass', 'bolt', 'key', 'crown', 'flag', 'flask', 'rocket'];
+
+function rapikanKampanye(raw: unknown, missions: Mission[]): CampaignConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rc = raw as Record<string, unknown>;
+  const valid = new Set(missions.map(m => m.id));
+  const used = new Set<string>();
+  const worlds: CampaignWorld[] = [];
+  const rawWorlds = Array.isArray(rc.worlds) ? rc.worlds.slice(0, 8) : [];
+  rawWorlds.forEach((wr, wi) => {
+    const w = (wr && typeof wr === 'object' ? wr : {}) as Record<string, unknown>;
+    const worldId = SAFE_ID.test(String(w.worldId)) ? String(w.worldId) : `w${wi + 1}`;
+    const themeId = (Object.keys(WORLD_THEMES) as WorldThemeId[]).includes(w.themeId as WorldThemeId) ? w.themeId as WorldThemeId : 'kamp-pelatihan';
+    const tema = WORLD_THEMES[themeId];
+    const levels: CampaignLevel[] = [];
+    const rawLevels = Array.isArray(w.levels) ? w.levels.slice(0, 4) : [];
+    rawLevels.forEach((lr, li) => {
+      const l = (lr && typeof lr === 'object' ? lr : {}) as Record<string, unknown>;
+      const ids: string[] = [];
+      for (const q of Array.isArray(l.questionIds) ? l.questionIds.slice(0, 20) : []) {
+        const id = clip(q, 40);
+        if (valid.has(id) && !used.has(id)) {
+          used.add(id);
+          ids.push(id);
+        }
+      }
+      if (!ids.length) return;
+      levels.push({
+        levelId: SAFE_ID.test(String(l.levelId)) ? String(l.levelId) : `${worldId}-l${li + 1}`,
+        title: clip(l.title, 60) || `Level ${li + 1}`,
+        missionBrief: clip(l.missionBrief, 200),
+        genre: 'quiz-racing',
+        questionIds: ids,
+        rewardStars: intIn(l.rewardStars, 1, 5, 3),
+        raceVehicle: VEHICLE_OPTIONS.some(v => v.id === l.raceVehicle) ? l.raceVehicle as RaceVehicle : 'mobil',
+        ...(l.isFinalMission ? { isFinalMission: true } : {}),
+      });
+    });
+    if (!levels.length) return;
+    const aturan = (w.unlockRule && typeof w.unlockRule === 'object' ? w.unlockRule : {}) as Record<string, unknown>;
+    const tipe = UNLOCK_TYPES.find(t => t === aturan.type) || 'complete-prev';
+    const hadiah = (w.reward && typeof w.reward === 'object' ? w.reward : {}) as Record<string, unknown>;
+    worlds.push({
+      worldId,
+      order: worlds.length + 1,
+      title: clip(w.title, 60) || `Dunia ${worlds.length + 1}`,
+      description: clip(w.description, 220),
+      themeId,
+      gameTheme: tema.gameTheme,
+      accent: /^#[0-9a-fA-F]{6}$/.test(String(w.accent)) ? String(w.accent) : tema.accent,
+      missionGoal: clip(w.missionGoal, 160),
+      unlockRule: { type: worlds.length === 0 ? 'start' : tipe, ...(tipe === 'score-pct' ? { minPct: intIn(aturan.minPct, 10, 100, 60) } : {}) },
+      reward: {
+        badgeTitle: clip(hadiah.badgeTitle, 40) || 'Penjelajah',
+        bonusStars: intIn(hadiah.bonusStars, 1, 10, 3),
+        icon: REWARD_ICONS.find(i => i === hadiah.icon) || tema.icon,
+      },
+      levels,
+    });
+  });
+  if (!worlds.length) return undefined;
+  return {
+    campaignId: SAFE_ID.test(String(rc.campaignId)) ? String(rc.campaignId) : 'cmp-murid',
+    version: 1,
+    mode: rc.mode === 'custom' ? 'custom' : 'auto',
+    allowQuestionReuse: false,
+    includeFinalMission: Boolean(rc.includeFinalMission),
+    worlds,
+  };
+}
+
 export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, unknown> {
   return {
     v: 1,
@@ -120,6 +194,7 @@ export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, un
     th: game.theme,
     rv: game.config.raceVehicle || 'mobil',
     d: game.config.difficulty || 'medium',
+    ...(game.config.campaign ? { cp: game.config.campaign } : {}),
     m: game.config.missions.map(m => ({
       id: m.id,
       title: m.title,
@@ -157,6 +232,7 @@ export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: Kir
   const vehicle = VEHICLE_OPTIONS.some(v => v.id === raw.rv) ? raw.rv as RaceVehicle : 'mobil';
   const difficulty: DifficultyLevel = raw.d === 'easy' || raw.d === 'hard' ? raw.d : 'medium';
   const now = new Date().toISOString();
+  const campaign = rapikanKampanye(raw.cp, missions);
   return {
     game: {
       id: 'tautan-murid',
@@ -169,7 +245,7 @@ export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: Kir
       theme,
       durationMin: 15,
       status: 'published',
-      config: { genre: 'quiz-racing', theme, worldWidth: 1950, missions, stars: [], raceVehicle: vehicle, difficulty },
+      config: { genre: 'quiz-racing', theme, worldWidth: 1950, missions, stars: [], raceVehicle: vehicle, difficulty, ...(campaign ? { campaign } : {}) },
       createdAt: now,
       updatedAt: now,
     },
@@ -182,9 +258,9 @@ export function jam(detik: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function teksHasil(judul: string, h: HasilMurid): string {
+export function teksHasil(judul: string, h: HasilMurid, jenis = 'Quiz Racing'): string {
   return [
-    'HASIL GAME QUIZ RACING',
+    `HASIL GAME ${jenis.toUpperCase()}`,
     `Game: ${judul}`,
     `Nama: ${h.nama || '-'}`,
     `Kelas: ${h.kelas || '-'}`,

@@ -360,6 +360,8 @@ export function WorldMapView({
           </div>
         </section>
 
+        {game.instructions && <p className="px-1 text-sm text-slate-700 break-words">{game.instructions}</p>}
+
         <section aria-label="Peta Petualangan Dunia" className="relative py-2 sm:py-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7 relative">
             {campaign.worlds.map((world, idx) => {

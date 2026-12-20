@@ -2,9 +2,19 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { masukLayarPenuh } from '../layarPenuh';
 import { FullscreenGuard } from './FullscreenGuard';
 import { rapikanDataMurid, bacaTautanMurid, jam, kirimKeSpreadsheet, tautanEmail, tautanWa, tautanWaPilih, teksHasil, type HasilMurid } from '../kirimNilai';
-import type { EngineSnapshot } from '../types';
+import {
+  buildLevelGameRecord,
+  getCampaignSummary,
+  loadCampaignProgress,
+  recordLevelCompletion,
+  resetCampaignProgress,
+  sanitizePlayerKey,
+  type CampaignProgressState,
+} from '../campaign';
+import type { CampaignLevel, CampaignWorld, EngineSnapshot } from '../types';
 
 const QuizRacingGame = lazy(() => import('./QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
+const WorldMapView = lazy(() => import('./WorldMapView').then(m => ({ default: m.WorldMapView })));
 
 interface StudentLinkViewProps {
   hash?: string;
@@ -18,23 +28,28 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
   const data = useMemo(() => (raw !== undefined ? rapikanDataMurid(raw) : bacaTautanMurid(hash)), [hash, raw]);
   const [nama, setNama] = useState('');
   const [kelas, setKelas] = useState(() => data?.game.className || '');
-  const [tahap, setTahap] = useState<'isi' | 'main' | 'hasil'>('isi');
+  const [tahap, setTahap] = useState<'isi' | 'peta' | 'main' | 'hasil'>('isi');
   const [hasil, setHasil] = useState<HasilMurid | null>(null);
   const [percobaan, setPercobaan] = useState(0);
   const [muted, setMuted] = useState(false);
   const [pesan, setPesan] = useState('');
   const [kirimGs, setKirimGs] = useState<'idle' | 'proses' | 'ok' | 'gagal'>('idle');
   const [punyaHasil, setPunyaHasil] = useState(false);
+  const [progres, setProgres] = useState<CampaignProgressState | null>(null);
+  const [levelAktif, setLevelAktif] = useState<{ world: CampaignWorld; level: CampaignLevel } | null>(null);
+  const [detikKampanye, setDetikKampanye] = useState(0);
+  const kamp = data?.game.config.campaign;
+  const semuaSelesai = Boolean(kamp && progres && getCampaignSummary(kamp, progres).allDone);
 
   useEffect(() => {
-    if (tahap === 'main' && (window.history.state as { gs?: string } | null)?.gs !== 'play') window.history.pushState({ gs: 'play' }, '');
+    if ((tahap === 'main' || tahap === 'peta') && (window.history.state as { gs?: string } | null)?.gs !== 'play') window.history.pushState({ gs: 'play' }, '');
   }, [tahap]);
 
   useEffect(() => {
-    const onPop = () => setTahap(t => (t === 'main' ? (punyaHasil ? 'hasil' : 'isi') : t));
+    const onPop = () => setTahap(t => (t === 'main' ? (kamp ? (semuaSelesai ? 'hasil' : 'peta') : punyaHasil ? 'hasil' : 'isi') : t === 'peta' ? (punyaHasil ? 'hasil' : 'isi') : t));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [punyaHasil]);
+  }, [punyaHasil, kamp, semuaSelesai]);
 
   if (!data) {
     return (
@@ -50,25 +65,66 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
   const { game, kirim } = data;
   const soal = game.config.missions.length;
   const namaOk = clip(nama, 60).length >= 2;
-  const teks = hasil ? teksHasil(game.title, hasil) : '';
+  const teks = hasil ? teksHasil(game.title, hasil, kamp ? 'Petualangan Dunia' : 'Quiz Racing') : '';
 
-  function selesai(snap: EngineSnapshot, maxScore: number) {
+  function catatHasil(skor: number, skorMaks: number, benar: number, salah: number, detik: number) {
     const ke = percobaan + 1;
     setPercobaan(ke);
     setHasil({
       nama: clip(nama, 60),
       kelas: clip(kelas, 30),
-      skor: Math.max(0, Math.round(snap.score)),
-      skorMaks: Math.max(0, Math.round(maxScore)),
-      benar: snap.correctCount,
-      salah: snap.wrongCount,
+      skor: Math.max(0, Math.round(skor)),
+      skorMaks: Math.max(0, Math.round(skorMaks)),
+      benar,
+      salah,
       soal,
-      detik: snap.elapsedSec,
+      detik,
       percobaan: ke,
     });
     setKirimGs('idle');
     setPesan('');
     setPunyaHasil(true);
+  }
+
+  function selesai(snap: EngineSnapshot, maxScore: number) {
+    catatHasil(snap.score, maxScore, snap.correctCount, snap.wrongCount, snap.elapsedSec);
+  }
+
+  function mulai() {
+    masukLayarPenuh();
+    if (kamp) {
+      setProgres(loadCampaignProgress(kamp, sanitizePlayerKey(clip(nama, 60))));
+      setTahap('peta');
+      return;
+    }
+    setTahap('main');
+  }
+
+  function selesaiLevel(snap: EngineSnapshot, maxScore: number) {
+    if (!kamp || !progres || !levelAktif) return;
+    const { state } = recordLevelCompletion(kamp, progres, levelAktif.world.worldId, levelAktif.level.levelId, {
+      score: snap.score,
+      maxScore,
+      correctCount: snap.correctCount,
+      wrongCount: snap.wrongCount,
+    });
+    setProgres(state);
+    const detik = detikKampanye + snap.elapsedSec;
+    setDetikKampanye(detik);
+    if (!getCampaignSummary(kamp, state).allDone) return;
+    const lv = Object.values(state.levels);
+    catatHasil(
+      lv.reduce((a, x) => a + x.bestScore, 0),
+      lv.reduce((a, x) => a + x.maxScore, 0),
+      lv.reduce((a, x) => a + x.correctCount, 0),
+      lv.reduce((a, x) => a + x.wrongCount, 0),
+      detik,
+    );
+  }
+
+  function keluarGame() {
+    if ((window.history.state as { gs?: string } | null)?.gs === 'play') window.history.back();
+    else setTahap(kamp ? (semuaSelesai ? 'hasil' : 'peta') : hasil ? 'hasil' : 'isi');
   }
 
   async function keSpreadsheet() {
@@ -90,24 +146,46 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
     }
   }
 
+  if (tahap === 'peta' && kamp && progres) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><div className="gs-skeleton h-40 w-full max-w-md" /></div>}>
+        <WorldMapView
+          game={game}
+          progress={progres}
+          playerName={clip(nama, 60)}
+          appMode="local"
+          onPlayLevel={(world, level) => {
+            masukLayarPenuh();
+            setLevelAktif({ world, level });
+            setTahap('main');
+          }}
+          onResetProgress={() => setProgres(resetCampaignProgress(kamp, progres.playerKey))}
+          onExit={() => {
+            if ((window.history.state as { gs?: string } | null)?.gs === 'play') window.history.back();
+            else setTahap(punyaHasil ? 'hasil' : 'isi');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   if (tahap === 'main') {
+    const gameAktif = kamp && levelAktif ? buildLevelGameRecord(game, levelAktif.world, levelAktif.level, game.config.difficulty) : game;
     return (
       <FullscreenGuard>{held => (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><div className="gs-skeleton h-40 w-full max-w-md" /></div>}>
         <QuizRacingGame
+          key={gameAktif.id}
           holdPause={held}
-          game={game}
+          game={gameAktif}
           playerName={clip(nama, 60)}
           mode="solo"
           muted={muted}
           difficulty={game.config.difficulty}
           onToggleMute={() => setMuted(m => !m)}
-          onComplete={selesai}
-          onExit={() => {
-            if ((window.history.state as { gs?: string } | null)?.gs === 'play') window.history.back();
-            else setTahap(hasil ? 'hasil' : 'isi');
-          }}
-          exitLabel="Lihat hasil & kirim nilai"
+          onComplete={kamp ? selesaiLevel : selesai}
+          onExit={keluarGame}
+          exitLabel={kamp && !semuaSelesai ? 'Kembali ke peta' : 'Lihat hasil & kirim nilai'}
         />
       </Suspense>
       )}</FullscreenGuard>
@@ -127,7 +205,7 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
       </header>
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-6 space-y-5">
         <section className="gs-card p-5 space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Quiz Racing{game.subject ? ` · ${game.subject}` : ''}</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">{kamp ? 'Petualangan Dunia' : 'Quiz Racing'}{game.subject ? ` · ${game.subject}` : ''}</p>
           <h1 className="text-2xl font-extrabold leading-tight break-words">{game.title}</h1>
           {game.instructions && <p className="text-sm text-zinc-700 break-words">{game.instructions}</p>}
           <p className="text-xs text-zinc-600">{soal} soal{kirim.namaGuru ? ` · dari ${kirim.namaGuru}` : ''}</p>
@@ -146,7 +224,7 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
                 <input className="gs-input mt-1" maxLength={30} value={kelas} onChange={e => setKelas(e.target.value)} placeholder="Contoh: VII-B" />
               </label>
             </div>
-            <button type="button" disabled={!namaOk} onClick={() => { masukLayarPenuh(); setTahap('main'); }} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
+            <button type="button" disabled={!namaOk} onClick={mulai} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
               Mulai bermain
             </button>
             {!namaOk && <p className="text-xs text-zinc-600">Isi nama minimal 2 huruf agar nilai bisa dikenali guru.</p>}
@@ -200,7 +278,17 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
               {pesan && <p role="status" className="text-xs font-semibold text-emerald-800">{pesan}</p>}
             </div>
 
-            <button type="button" onClick={() => { masukLayarPenuh(); setTahap('main'); }} className="gs-btn-secondary w-full py-2.5 text-sm">Main lagi</button>
+            <button type="button" onClick={() => {
+              if (kamp && progres) {
+                masukLayarPenuh();
+                setProgres(resetCampaignProgress(kamp, progres.playerKey));
+                setDetikKampanye(0);
+                setTahap('peta');
+                return;
+              }
+              masukLayarPenuh();
+              setTahap('main');
+            }} className="gs-btn-secondary w-full py-2.5 text-sm">Main lagi</button>
             <p className="text-[11px] text-zinc-600">Nilai dihitung di perangkat ini. Ringkasan mencatat percobaan ke berapa.</p>
           </section>
         )}

@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Petualangan Dunia universal: dua jalur, terbuka untuk Free, PRO Terbatas, dan PRO.**
+  - **Dua jalur:** kartu Petualangan Dunia kini membuka pilihan **Gunakan Dunia Universal** (dunia dan cerita bawaan, guru pilih tema mapel dan isi materi lewat prompt AI) atau **Buat Petualangan Sendiri** (judul, cerita, nama dan urutan dunia, tema visual, game tiap dunia). Satu mesin, hanya `mode` kampanye yang berbeda.
+  - **Dunia tidak lagi terikat jurusan:** urutan bawaan Gerbang Pengetahuan, Kota Tantangan, Zona Eksperimen, Menara Pemecahan Masalah, dan Arena Mastery; 10 tema (Universal, Matematika, Bahasa Indonesia, Bahasa Inggris, IPA, IPS, Informatika, Sejarah, PJOK, Produktif SMK) hanya mengganti nama dunia dan cerita. Contoh soal awal lintas mapel. Cerita tampil di peta.
+  - **Semua paket:** Free memakai Petualangan Dunia dengan semua level Quiz Racing dan membagikannya lewat berkas HTML mandiri (peta dunia ikut di berkas murid, progres di perangkat murid, hasil gabungan dikirim lewat Spreadsheet, WhatsApp, atau email). PRO Terbatas memakai level 2D, PRO semua game. Batas jumlah game per paket tidak berubah; game contoh Free tidak dihitung dan diganti saat Free menyimpan game pertamanya.
+  - **Berkas:** `campaign.ts`, `AdventureBuilder.tsx`, `WorldMapView.tsx`, `StudentLinkView.tsx`, `kirimNilai.ts`, `App.tsx`, `types.ts`, `worker/game.ts` (menyimpan `campaign.pack` yang tervalidasi), `tests/game-studio.mjs`, dokumen `docs/GAME-WORLD-SYSTEM.md` dan `docs/GAME-STUDIO.md`.
+  - **Belum dikerjakan (tahap berikutnya dari usulan):** kesulitan adaptif per jenjang, misi cabang dan side quest, avatar dan koleksi, jenis misi Sequence, Problem Solving, dan Simulation, serta perpustakaan misi publik.
+  - Tanpa migrasi D1, tanpa polling, tanpa dependensi baru. Berkas `pemain.js` Free bertambah karena memuat peta dunia.
 - **Prompt AI Markdown tegas di semua alat, dan tombol menu Hadir dua garis.**
   - **Pola keluaran yang sama:** prompt Game Studio, Asesmen, Quiz Studio, Lembar Kerja, dan teks slide kini meminta AI membalas SATU blok kode (` ```markdown ` atau ` ```text `) tanpa salam, pengantar, penutup, atau pertanyaan balik, langsung mulai dari baris pertama format, lengkap dengan contoh FORMAT dan daftar "PERIKSA SEBELUM MEMBALAS" yang tidak boleh ditulis di jawaban. Alasannya: tombol Salin di chat AI menyalin teks mentah dari blok kode, sehingga Markdown tidak rusak oleh tampilan.
   - **Berkas:** `assessment-studio/utils/promptSoalAI.ts`, `public/tools/quiz-studio/app.js` (contoh format kini mencakup pilihan ganda, pilihan jamak, menjodohkan, isian singkat, esai), `public/tools/worksheet-studio/excel.js`, `perangkat-ajar/materi/utils/slideKaya.ts` dan `soalAI.ts`.
