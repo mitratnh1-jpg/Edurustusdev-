@@ -32,8 +32,9 @@ export const JadwalView: React.FC<Props> = ({ jadwal, isLoading, error, classes,
   const perHari = useMemo(() => { const m = new Map<number, Jadwal[]>(); urut(jadwal).forEach((j) => m.set(j.hari, [...(m.get(j.hari) || []), j])); return m; }, [jadwal]);
   const hari = [1, 2, 3, 4, 5, 6, 7].filter((h) => h <= 6 || perHari.has(7));
   const terhubung = (j: Jadwal) => !!j.classId && classes.some((c) => c.id === j.classId);
-  const hapus = (j: Jadwal) => { if (window.confirm(`Hapus jadwal ${HARI[j.hari]} ${rentang(j)} ${j.kelas}?`)) void onHapus([j.id]); };
-  const hapusSemua = () => { if (window.confirm(`Hapus semua ${jadwal.length} baris jadwal? Data presensi dan jurnal tidak ikut terhapus.`)) void onHapus(jadwal.map((j) => j.id)); };
+  const WAJIB = ' Setiap kelas wajib punya jadwal mapel, jadi Anda akan diminta mengisinya lagi.';
+  const hapus = (j: Jadwal) => { const terakhir = !!j.classId && jadwal.filter((x) => x.classId === j.classId).length === 1; if (window.confirm(`Hapus jadwal ${HARI[j.hari]} ${rentang(j)} ${j.kelas}?${terakhir ? WAJIB : ''}`)) void onHapus([j.id]); };
+  const hapusSemua = () => { if (window.confirm(`Hapus semua ${jadwal.length} baris jadwal? Data presensi dan jurnal tidak ikut terhapus.${WAJIB}`)) void onHapus(jadwal.map((j) => j.id)); };
 
   if (isLoading) {
     return (
