@@ -15,6 +15,7 @@ import { handlePlay } from './play';
 import { AKUN_HTML, akunPage, appGuard, isAppHost, okOrigin } from './app-host';
 import { handlePulse } from './sadira-pulse';
 import { handleNotifyHook, notifSweep } from './notif';
+import { handleGame, gameCleanup } from './game';
 
 export { NotifHub } from './notif';
 
@@ -37,6 +38,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (p.startsWith('/api/edu/')) {
     try { return await handleEdu(req, env, ctx, p); } catch (e) { console.error('edu error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
+  }
+  if (p.startsWith('/api/game/')) {
+    try { return await handleGame(req, env, p); } catch (e) { console.error('game error', e instanceof Error ? e.message : 'x'); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
   }
   if (p === '/api/sadira/pulse') return handlePulse(req, env, ctx, url);
   if (p === '/api/health') return json({ ok: true, time: nowIso() });
@@ -111,7 +115,10 @@ export default {
     await env.DB.prepare('DELETE FROM visit_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run().catch(() => undefined);
     ctx.waitUntil(notifSweep(env).catch(e => console.error('notif sweep', e instanceof Error ? e.message : 'x')));
     const t = new Date();
-    if (t.getUTCHours() === 19 && t.getUTCMinutes() < 10) ctx.waitUntil(eduCleanup(env).catch(e => console.error('edu cleanup', e instanceof Error ? e.message : e)));
+    if (t.getUTCHours() === 19 && t.getUTCMinutes() < 10) {
+      ctx.waitUntil(eduCleanup(env).catch(e => console.error('edu cleanup', e instanceof Error ? e.message : e)));
+      ctx.waitUntil(gameCleanup(env).catch(e => console.error('game cleanup', e instanceof Error ? e.message : 'x')));
+    }
     await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();
   },
 };

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var APPS = { 'lesson-planner': '/tools/lesson-planner/', 'quiz-studio': '/tools/quiz-studio/', 'worksheet-studio': '/tools/worksheet-studio/', 'assessment-studio': '/tools/assessment-studio/', 'learning-media-studio': '/tools/learning-media-studio/', 'hadir': '/tools/hadir/', 'sadira': '/tools/sadira/pro/' };
+  var APPS = { 'lesson-planner': '/tools/lesson-planner/', 'quiz-studio': '/tools/quiz-studio/', 'worksheet-studio': '/tools/worksheet-studio/', 'assessment-studio': '/tools/assessment-studio/', 'learning-media-studio': '/tools/learning-media-studio/', 'game-studio': '/tools/game-studio/', 'hadir': '/tools/hadir/', 'sadira': '/tools/sadira/pro/' };
   var me = document.currentScript, APP = me && me.getAttribute('data-app'), ROOT = APPS[APP];
   if (!ROOT) return;
   var top = null;
@@ -15,7 +15,7 @@
   try { APPH = location.hostname === 'app.edu.rutusdev.com' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && sessionStorage.getItem('edu.app') === '1'); } catch (e) { APPH = false; }
   if (APPH) document.documentElement.classList.add('edu-app');
   var FREE = APP !== 'hadir' && location.pathname.indexOf('/tools/sadira/pro/') !== 0;
-  var PL = { 'lesson-planner': 'lesson', 'quiz-studio': 'quiz', 'worksheet-studio': 'worksheet', 'assessment-studio': 'assess', 'learning-media-studio': 'media' };
+  var PL = { 'lesson-planner': 'lesson', 'quiz-studio': 'quiz', 'worksheet-studio': 'worksheet', 'assessment-studio': 'assess', 'learning-media-studio': 'media', 'game-studio': 'guru' };
   var made = null, old = null;
   var HEART = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
   var CODE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>';

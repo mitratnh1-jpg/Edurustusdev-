@@ -10,6 +10,7 @@ import { trafficReport } from './traffic';
 import { handleSadiraAdmin } from './sadira-admin';
 import { handleEduAdmin } from './edu';
 import { handleNotifAdmin } from './notif';
+import { handleGameAdmin } from './game';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
@@ -125,6 +126,12 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
       await (await log(env, user.email, 'edu:' + clip(d.action || b, 40), 'edu_pro', String(args.order_id || args.user_id || args.school_id || args.email || args.code || args.page || '').slice(0, 80) || null, { total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, plan: clip(args.plan || args.code, 20) || undefined, days: Number.isInteger(args.days) ? args.days : undefined, price: Number.isInteger(args.monthly_price) ? args.monthly_price : undefined, reason: clip(args.reason, 120) || undefined })).run();
     }
+    return res;
+  }
+  if (a === 'game') {
+    if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
+    const res = await handleGameAdmin(req, env, path);
+    if (isWrite && res.ok) await (await log(env, user.email, 'game:config', 'game_studio', null)).run();
     return res;
   }
   if (a === 'dashboard') {

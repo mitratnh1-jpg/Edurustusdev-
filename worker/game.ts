@@ -1,0 +1,905 @@
+import { type Env, type Row, json, clip, clientIp, nowIso, uuid } from './util';
+import { eduUser, entitlement, month, rid, sha256, type Ent } from './edu';
+
+type GameTier = 'free' | 'terbatas' | 'pro' | 'solo' | 'class';
+type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d';
+type SortMode = 'classic' | 'timed' | 'challenge';
+type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
+type TierLimit = { games: number; templates: number; monthly_sessions: number; multiplayer: boolean; max_players: number; active_rooms: number; room_minutes: number; genres: GameGenre[] };
+type MissionKind = 'mcq' | 'tf';
+type SortItemRaw = { id: string; label: string; categoryIndex: number; points: number; explanation: string };
+type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; x: number; y: number };
+type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang' };
+
+const GENRES = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
+const SORT_MODES = new Set(['classic', 'timed', 'challenge']);
+const VEHICLES = new Set(['mobil', 'motor', 'roket', 'sepeda']);
+const THEMES = new Set(['hutan', 'sekolah', 'bengkel', 'laboratorium', 'nusantara']);
+const AVATARS = new Set(['penjelajah', 'cendekia', 'ilmuwan', 'teknisi', 'pemandu']);
+const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_RE = /^[A-HJ-NP-Z2-9]{8}$/;
+const MAX_CONFIG_BYTES = 100_000;
+const MAX_RETENTION_DAYS = 180;
+const ACTIVE_WINDOW_MS = 10 * 60_000;
+
+const ALL_GENRES: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d'];
+const GENRES_2D: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing'];
+const TIERS: GameTier[] = ['free', 'terbatas', 'pro', 'solo', 'class'];
+const TIER_NAME: Record<GameTier, string> = { free: 'Paket Free', terbatas: 'PRO Terbatas', pro: 'Paket PRO', solo: 'Paket Game Solo', class: 'Paket Game Class' };
+
+const DEFAULT_LIMITS: Record<GameTier, TierLimit> = {
+  free: { games: 1, templates: 1, monthly_sessions: 20, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: ['quiz-racing'] },
+  terbatas: { games: 2, templates: 4, monthly_sessions: 30, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: GENRES_2D },
+  pro: { games: 10, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: 20, active_rooms: 1, room_minutes: 90, genres: ALL_GENRES },
+  solo: { games: 5, templates: 9, monthly_sessions: 300, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: ALL_GENRES },
+  class: { games: 5, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: 20, active_rooms: 1, room_minutes: 90, genres: ALL_GENRES },
+};
+
+const bad = (detail: string, status = 400) => json({ error: 'invalid', detail }, status);
+
+async function readJson(req: Request, max = 120_000): Promise<Row | null> {
+  if (Number(req.headers.get('Content-Length') || 0) > max) return null;
+  const text = await req.text();
+  if (text.length > max) return null;
+  try {
+    const d = JSON.parse(text);
+    return d && typeof d === 'object' && !Array.isArray(d) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+function randomRoomCode(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (const b of bytes) out += CODE_ALPHA[b % CODE_ALPHA.length];
+  return out;
+}
+
+function resolveTiers(ent: Ent): { tier: GameTier; tiers: GameTier[]; cap: number } {
+  if (ent.status !== 'active' || ent.suspended) return { tier: 'free', tiers: ['free'], cap: 1 };
+  const f = new Set(ent.features || []);
+  const tiers: GameTier[] = [];
+  let cap = 20;
+  if (f.has('game_studio_class')) {
+    tiers.push('class');
+    if (f.has('game_capacity_100')) cap = 100;
+    else if (f.has('game_capacity_50')) cap = 50;
+    else if (f.has('game_capacity_40')) cap = 40;
+    else if (f.has('game_capacity_30')) cap = 30;
+  }
+  if (f.has('game_studio_solo')) tiers.push('solo');
+  if (ent.trial) tiers.push('terbatas');
+  else if (f.has('studio')) tiers.push('pro');
+  if (!tiers.length) tiers.push('free');
+  const rank: GameTier[] = ['class', 'pro', 'solo', 'terbatas', 'free'];
+  const tier = rank.find(t => tiers.includes(t)) || 'free';
+  return { tier, tiers, cap };
+}
+
+function mergeLimits(all: Record<GameTier, TierLimit>, tiers: GameTier[], cap: number): TierLimit {
+  const list = tiers.map(t => ({ ...all[t], max_players: t === 'class' ? cap : all[t].max_players }));
+  const out: TierLimit = { ...list[0], genres: [...list[0].genres] };
+  for (const l of list.slice(1)) {
+    out.games = Math.max(out.games, l.games);
+    out.templates = Math.max(out.templates, l.templates);
+    out.monthly_sessions = Math.max(out.monthly_sessions, l.monthly_sessions);
+    out.multiplayer = out.multiplayer || l.multiplayer;
+    out.max_players = Math.max(out.max_players, l.max_players);
+    out.active_rooms = Math.max(out.active_rooms, l.active_rooms);
+    out.room_minutes = Math.max(out.room_minutes, l.room_minutes);
+    for (const g of l.genres) if (!out.genres.includes(g)) out.genres.push(g);
+  }
+  out.genres = ALL_GENRES.filter(g => out.genres.includes(g));
+  return out;
+}
+
+function cleanLimit(raw: unknown, base: TierLimit): TierLimit {
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Row : {};
+  const n = (v: unknown, d: number, max: number) => (Number.isInteger(v) && Number(v) >= 0 ? Math.min(max, Number(v)) : d);
+  const genres = Array.isArray(o.genres) ? ALL_GENRES.filter(g => (o.genres as unknown[]).includes(g)) : base.genres;
+  return {
+    games: n(o.games, base.games, 100),
+    templates: n(o.templates, base.templates, 100),
+    monthly_sessions: n(o.monthly_sessions, base.monthly_sessions, 100_000),
+    multiplayer: typeof o.multiplayer === 'boolean' ? o.multiplayer : base.multiplayer,
+    max_players: n(o.max_players, base.max_players, 100),
+    active_rooms: n(o.active_rooms, base.active_rooms, 10),
+    room_minutes: n(o.room_minutes, base.room_minutes, 240),
+    genres: genres.length ? genres : base.genres,
+  };
+}
+
+const genreOf = (configJson: string): GameGenre => {
+  try {
+    const g = String((JSON.parse(configJson) as Row)?.genre || '');
+    return GENRES.has(g) ? g as GameGenre : 'platform';
+  } catch {
+    return 'platform';
+  }
+};
+
+const genreDenied = (limit: TierLimit, tier: GameTier, genre: GameGenre) => limit.genres.includes(genre)
+  ? null
+  : json({ error: 'upgrade', detail: genre === 'mystery-island-3d'
+    ? `Mystery Island 3D hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
+    : `Jenis game ini tidak termasuk ${TIER_NAME[tier]}. Paket Free hanya Quiz Racing; PRO Terbatas membuka 4 game 2D.` }, 402);
+
+async function moduleEnabled(env: Env): Promise<boolean> {
+  const row = await env.DB.prepare('SELECT value_json FROM edu_game_settings WHERE key = ?').bind('module_enabled').first<Row>().catch(() => null);
+  if (!row) return true;
+  try { return JSON.parse(String(row.value_json)) !== false; } catch { return true; }
+}
+
+async function getLimits(env: Env): Promise<Record<GameTier, TierLimit>> {
+  const row = await env.DB.prepare('SELECT value_json FROM edu_game_settings WHERE key = ?').bind('tier_limits').first<Row>().catch(() => null);
+  if (!row) return DEFAULT_LIMITS;
+  try {
+    const parsed = JSON.parse(String(row.value_json)) as Row;
+    const out = {} as Record<GameTier, TierLimit>;
+    for (const t of TIERS) out[t] = cleanLimit(parsed?.[t], DEFAULT_LIMITS[t]);
+    return out;
+  } catch {
+    return DEFAULT_LIMITS;
+  }
+}
+
+function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: GameConfig; rawJson: string } | { ok: false; err: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, err: 'Konfigurasi permainan tidak valid.' };
+  const obj = raw as Row;
+  const genre: GameGenre = GENRES.has(String(obj.genre || '')) ? (String(obj.genre) as GameGenre) : 'platform';
+  const theme = THEMES.has(String(obj.theme || fallbackTheme)) ? String(obj.theme || fallbackTheme) : 'hutan';
+  const worldWidth = Math.max(1600, Math.min(3600, Math.round(Number(obj.worldWidth) || 2200)));
+  const mList = Array.isArray(obj.missions) ? obj.missions : [];
+  if (genre !== 'sort-match' && (mList.length < 1 || mList.length > 20)) return { ok: false, err: 'Jumlah misi harus antara 1 sampai 20.' };
+  if (mList.length > 20) return { ok: false, err: 'Jumlah misi maksimal 20.' };
+  const missions: MissionRaw[] = [];
+  const usedIds = new Set<string>();
+  for (let i = 0; i < mList.length; i++) {
+    const m = mList[i] as Row;
+    const id = /^[a-zA-Z0-9_-]{1,32}$/.test(String(m?.id || '')) && !usedIds.has(String(m.id)) ? String(m.id) : `m${i + 1}`;
+    usedIds.add(id);
+    const kind: MissionKind = m?.kind === 'tf' ? 'tf' : 'mcq';
+    const prompt = clip(m?.prompt, 320);
+    if (prompt.length < 4) return { ok: false, err: `Pertanyaan misi ${i + 1} terlalu pendek.` };
+    const options = kind === 'tf'
+      ? ['Benar', 'Salah']
+      : (Array.isArray(m?.options) ? m.options.map((x: unknown) => clip(x, 120)).filter(Boolean).slice(0, 4) : []);
+    if (kind === 'mcq' && options.length < 2) return { ok: false, err: `Misi ${i + 1} minimal memiliki 2 pilihan jawaban.` };
+    const correctIndex = Number(m?.correctIndex);
+    if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) {
+      return { ok: false, err: `Kunci jawaban misi ${i + 1} tidak valid.` };
+    }
+    const points = Math.max(10, Math.min(500, Math.round(Number(m?.points) || 100)));
+    const x = Math.max(240, Math.min(worldWidth - 260, Math.round(Number(m?.x) || (360 + i * 320))));
+    const y = Math.max(140, Math.min(440, Math.round(Number(m?.y) || 340)));
+    const hint = clip(m?.hint, 180);
+    const category = clip(m?.category, 40);
+    missions.push({
+      id,
+      title: clip(m?.title, 60) || `Pos ${i + 1}`,
+      kind,
+      prompt,
+      options,
+      correctIndex,
+      points,
+      explanation: clip(m?.explanation, 280),
+      ...(hint ? { hint } : {}),
+      ...(category ? { category } : {}),
+      x,
+      y,
+    });
+  }
+  const sList = Array.isArray(obj.stars) ? obj.stars.slice(0, 40) : [];
+  const stars = sList.map((s: Row, i: number) => ({
+    id: /^[a-zA-Z0-9_-]{1,32}$/.test(String(s?.id || '')) ? String(s.id) : `s${i + 1}`,
+    x: Math.max(120, Math.min(worldWidth - 140, Math.round(Number(s?.x) || (240 + i * 140)))),
+    y: Math.max(100, Math.min(440, Math.round(Number(s?.y) || 260))),
+    value: 10,
+  }));
+
+  const sortMode: SortMode = SORT_MODES.has(String(obj.sortMode || '')) ? (String(obj.sortMode) as SortMode) : 'classic';
+  const sortCategories = Array.isArray(obj.sortCategories)
+    ? obj.sortCategories.map((c: unknown) => clip(c, 48)).filter(Boolean).slice(0, 6)
+    : [];
+  const sortItems: SortItemRaw[] = [];
+  const usedSortIds = new Set<string>();
+  if (Array.isArray(obj.sortItems)) {
+    const rawItems = obj.sortItems.slice(0, 24);
+    for (let i = 0; i < rawItems.length; i++) {
+      const it = rawItems[i] as Row;
+      const sid = /^[a-zA-Z0-9_-]{1,32}$/.test(String(it?.id || '')) && !usedSortIds.has(String(it.id)) ? String(it.id) : `si${i + 1}`;
+      usedSortIds.add(sid);
+      const label = clip(it?.label, 96);
+      if (label.length < 1) continue;
+      const catIdx = Number(it?.categoryIndex);
+      if (sortCategories.length >= 2 && (!Number.isInteger(catIdx) || catIdx < 0 || catIdx >= sortCategories.length)) {
+        return { ok: false, err: `Kategori item sortir ${i + 1} tidak valid.` };
+      }
+      sortItems.push({
+        id: sid,
+        label,
+        categoryIndex: Number.isInteger(catIdx) && catIdx >= 0 ? catIdx : 0,
+        points: Math.max(10, Math.min(500, Math.round(Number(it?.points) || 100))),
+        explanation: clip(it?.explanation, 240),
+      });
+    }
+  }
+  if (genre === 'sort-match' && (sortCategories.length < 2 || sortItems.length < 2) && missions.length < 1) {
+    return { ok: false, err: 'Game Sort & Match minimal memiliki 2 kategori dan 2 item.' };
+  }
+
+  const escapeLives = Math.max(1, Math.min(5, Math.round(Number(obj.escapeLives) || 3)));
+  const raceVehicle: RaceVehicle = VEHICLES.has(String(obj.raceVehicle || '')) ? (String(obj.raceVehicle) as RaceVehicle) : 'mobil';
+  const islandQuality: 'ringan' | 'seimbang' = obj.islandQuality === 'ringan' ? 'ringan' : 'seimbang';
+
+  const cfg: GameConfig = {
+    genre,
+    theme,
+    worldWidth,
+    missions,
+    stars,
+    ...(sortCategories.length ? { sortMode, sortCategories, sortItems } : {}),
+    ...(genre === 'mystery-escape' ? { escapeLives } : {}),
+    ...(genre === 'quiz-racing' ? { raceVehicle } : {}),
+    ...(genre === 'mystery-island-3d' ? { islandQuality } : {}),
+  };
+  const rawJson = JSON.stringify(cfg);
+  if (rawJson.length > MAX_CONFIG_BYTES) return { ok: false, err: 'Konfigurasi terlalu besar (maks. 100 KB).' };
+  return { ok: true, cfg, rawJson };
+}
+
+function publicConfig(cfg: GameConfig) {
+  return {
+    genre: cfg.genre || 'platform',
+    theme: cfg.theme,
+    worldWidth: cfg.worldWidth,
+    stars: cfg.stars,
+    ...(cfg.sortMode ? { sortMode: cfg.sortMode } : {}),
+    ...(cfg.sortCategories ? { sortCategories: cfg.sortCategories } : {}),
+    ...(cfg.sortItems ? { sortItems: cfg.sortItems.map(it => ({ id: it.id, label: it.label, points: it.points })) } : {}),
+    ...(cfg.escapeLives ? { escapeLives: cfg.escapeLives } : {}),
+    ...(cfg.raceVehicle ? { raceVehicle: cfg.raceVehicle } : {}),
+    ...(cfg.islandQuality ? { islandQuality: cfg.islandQuality } : {}),
+    missions: cfg.missions.map(m => ({
+      id: m.id,
+      title: m.title,
+      kind: m.kind,
+      prompt: m.prompt,
+      options: m.options,
+      points: m.points,
+      ...(m.hint ? { hint: m.hint } : {}),
+      ...(m.category ? { category: m.category } : {}),
+      x: m.x,
+      y: m.y,
+    })),
+  };
+}
+
+function sanitizeTemplateConfig(rawJson: string, fallbackTheme: string) {
+  try {
+    const parsed = JSON.parse(rawJson) as Row;
+    const genre: GameGenre = GENRES.has(String(parsed?.genre || '')) ? (String(parsed?.genre) as GameGenre) : 'platform';
+    const theme = THEMES.has(String(parsed?.theme || fallbackTheme)) ? String(parsed?.theme || fallbackTheme) : 'hutan';
+    const worldWidth = Math.max(1600, Math.min(3600, Math.round(Number(parsed?.worldWidth) || 2200)));
+    const rawMissions = Array.isArray(parsed?.missions) ? parsed.missions : [];
+    const missions = rawMissions.slice(0, 20).map((m: Row, i: number) => ({
+      id: /^[a-zA-Z0-9_-]{1,32}$/.test(String(m?.id || '')) ? String(m.id) : `m${i + 1}`,
+      title: clip(m?.title, 60) || `Pos ${i + 1}`,
+      kind: m?.kind === 'tf' ? 'tf' : 'mcq',
+      prompt: clip(m?.prompt, 320),
+      options: m?.kind === 'tf'
+        ? ['Benar', 'Salah']
+        : (Array.isArray(m?.options) ? m.options.map((x: unknown) => clip(x, 120)).filter(Boolean).slice(0, 4) : []),
+      points: Math.max(10, Math.min(500, Math.round(Number(m?.points) || 100))),
+      ...(clip(m?.hint, 180) ? { hint: clip(m?.hint, 180) } : {}),
+      ...(clip(m?.category, 40) ? { category: clip(m?.category, 40) } : {}),
+      x: Math.max(240, Math.min(worldWidth - 260, Math.round(Number(m?.x) || (360 + i * 320)))),
+      y: Math.max(140, Math.min(440, Math.round(Number(m?.y) || 340))),
+    }));
+    const rawStars = Array.isArray(parsed?.stars) ? parsed.stars : [];
+    const stars = rawStars.slice(0, 40).map((s: Row, i: number) => ({
+      id: /^[a-zA-Z0-9_-]{1,32}$/.test(String(s?.id || '')) ? String(s.id) : `s${i + 1}`,
+      x: Math.max(120, Math.min(worldWidth - 140, Math.round(Number(s?.x) || (240 + i * 140)))),
+      y: Math.max(100, Math.min(440, Math.round(Number(s?.y) || 260))),
+      value: 10,
+    }));
+    const sortCategories = Array.isArray(parsed?.sortCategories)
+      ? parsed.sortCategories.map((c: unknown) => clip(c, 48)).filter(Boolean).slice(0, 6)
+      : undefined;
+    const sortItems = Array.isArray(parsed?.sortItems)
+      ? parsed.sortItems.slice(0, 24).map((it: Row, i: number) => ({
+          id: /^[a-zA-Z0-9_-]{1,32}$/.test(String(it?.id || '')) ? String(it.id) : `si${i + 1}`,
+          label: clip(it?.label, 96),
+          points: Math.max(10, Math.min(500, Math.round(Number(it?.points) || 100))),
+        }))
+      : undefined;
+    return {
+      genre,
+      theme,
+      worldWidth,
+      missions,
+      stars,
+      ...(sortCategories ? { sortCategories } : {}),
+      ...(sortItems ? { sortItems } : {}),
+    };
+  } catch {
+    return { genre: 'platform', theme: THEMES.has(fallbackTheme) ? fallbackTheme : 'hutan', worldWidth: 2200, missions: [], stars: [] };
+  }
+}
+
+function totalTasksOf(cfg: GameConfig): number {
+  if (cfg.genre === 'sort-match' && Array.isArray(cfg.sortItems) && cfg.sortItems.length > 0) {
+    return cfg.sortItems.length;
+  }
+  return cfg.missions.length;
+}
+
+function maxScoreOf(cfg: GameConfig): number {
+  if (cfg.genre === 'sort-match' && Array.isArray(cfg.sortItems) && cfg.sortItems.length > 0) {
+    return cfg.sortItems.reduce((sum, it) => sum + (it.points || 100), 0);
+  }
+  return cfg.missions.reduce((sum, m) => sum + m.points, 0) + cfg.stars.reduce((sum, s) => sum + s.value, 0);
+}
+
+async function usageOf(env: Env, uid: string): Promise<{ month: string; solo_sessions: number; class_sessions: number; rooms_created: number }> {
+  const m = month();
+  const row = await env.DB.prepare('SELECT solo_sessions, class_sessions, rooms_created FROM edu_game_usage WHERE uid = ? AND month = ?').bind(uid, m).first<Row>();
+  return {
+    month: m,
+    solo_sessions: Number(row?.solo_sessions || 0),
+    class_sessions: Number(row?.class_sessions || 0),
+    rooms_created: Number(row?.rooms_created || 0),
+  };
+}
+
+async function bumpUsage(env: Env, uid: string, field: 'solo_sessions' | 'class_sessions' | 'rooms_created'): Promise<void> {
+  const m = month();
+  await env.DB.prepare(
+    `INSERT INTO edu_game_usage (uid, month, ${field}) VALUES (?, ?, 1) ON CONFLICT(uid, month) DO UPDATE SET ${field} = ${field} + 1`,
+  ).bind(uid, m).run();
+}
+
+export async function handleGame(req: Request, env: Env, path: string): Promise<Response> {
+  if (!(await moduleEnabled(env))) return json({ error: 'disabled', detail: 'Modul Game Studio sedang dinonaktifkan sementara.' }, 503);
+  const method = req.method;
+  const seg = path.replace(/^\/api\/game\/?/, '').split('/').filter(Boolean);
+  const ip = clientIp(req);
+  const gate = env.RATE_LIMITER_PUBLIC;
+  if (gate && !(await gate.limit({ key: `game:${ip}` })).success) {
+    return json({ error: 'rate', detail: 'Terlalu banyak permintaan. Tunggu sebentar.' }, 429, { 'Retry-After': '30' });
+  }
+
+  if (seg[0] === 'catalog' && method === 'GET') {
+    const setting = await env.DB.prepare('SELECT value_json FROM edu_game_settings WHERE key = ?').bind('enabled_genres').first<Row>().catch(() => null);
+    let enabledSet = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
+    if (setting?.value_json) {
+      try {
+        const parsed = JSON.parse(String(setting.value_json));
+        if (Array.isArray(parsed)) enabledSet = new Set(parsed.map(String));
+      } catch {
+        enabledSet = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
+      }
+    }
+    const genres = [
+      { id: 'platform', name: 'Adventure Quest', enabled: enabledSet.has('platform'), is3d: false },
+      { id: 'sort-match', name: 'Sort & Match', enabled: enabledSet.has('sort-match'), is3d: false },
+      { id: 'mystery-escape', name: 'Mystery Escape', enabled: enabledSet.has('mystery-escape'), is3d: false },
+      { id: 'quiz-racing', name: 'Quiz Racing', enabled: enabledSet.has('quiz-racing'), is3d: false },
+      { id: 'mystery-island-3d', name: 'Mystery Island 3D', enabled: enabledSet.has('mystery-island-3d'), is3d: true },
+    ];
+    return json({ genres });
+  }
+
+  if (seg[0] === 'templates' && method === 'GET') {
+    const r = await env.DB.prepare('SELECT id, name, description, theme, tier, config_json, version FROM edu_game_templates WHERE active = 1 ORDER BY sort_order, name').all<Row>();
+    const templates = (r.results || []).map(row => ({
+      id: String(row.id),
+      name: String(row.name),
+      description: String(row.description),
+      theme: String(row.theme),
+      tier: String(row.tier),
+      version: Number(row.version || 1),
+      config: sanitizeTemplateConfig(String(row.config_json || '{}'), String(row.theme || 'hutan')),
+    }));
+    return json({ templates });
+  }
+
+  if (seg[0] === 'rooms' && seg[1] && seg[2] === 'join' && method === 'POST') {
+    const code = seg[1].toUpperCase();
+    if (!ROOM_CODE_RE.test(code)) return bad('Kode ruang tidak valid.');
+    const b = await readJson(req, 1024);
+    const codeHash = await sha256(code);
+    const room = await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE code_hash = ?').bind(codeHash).first<Row>();
+    if (!room) return json({ error: 'notfound', detail: 'Kode ruang tidak ditemukan.' }, 404);
+    if (String(room.status) === 'closed' || String(room.status) === 'finished' || Date.parse(String(room.expires_at)) < Date.now()) {
+      return json({ error: 'closed', detail: 'Ruang sudah ditutup atau kedaluwarsa.' }, 410);
+    }
+    const cfg = JSON.parse(String(room.config_snapshot)) as GameConfig;
+    const now = nowIso();
+    const resumeRaw = clip(b?.resumeToken, 128);
+    if (resumeRaw.length >= 24) {
+      const resumeHash = await sha256(resumeRaw);
+      const existing = await env.DB.prepare('SELECT * FROM edu_game_participants WHERE room_id = ? AND token_hash = ?').bind(String(room.id), resumeHash).first<Row>();
+      if (existing && String(existing.status) !== 'kicked') {
+        const existingSess = await env.DB.prepare('SELECT * FROM edu_game_sessions WHERE room_id = ? AND token_hash = ?').bind(String(room.id), resumeHash).first<Row>();
+        await env.DB.prepare('UPDATE edu_game_participants SET last_seen_at = ? WHERE id = ?').bind(now, String(existing.id)).run();
+        const answered = existingSess ? JSON.parse(String(existingSess.answered_json || '{}')) : {};
+        return json({
+          resumed: true,
+          token: resumeRaw,
+          participantId: String(existing.id),
+          sessionId: existingSess ? String(existingSess.id) : '',
+          room: { code, title: String(room.title), status: String(room.status), duration_min: Number(room.duration_min), expires_at: String(room.expires_at) },
+          progress: {
+            score: Number(existingSess?.score ?? existing.score ?? 0),
+            correct_count: Number(existingSess?.correct_count ?? existing.correct_count ?? 0),
+            wrong_count: Number(existingSess?.wrong_count ?? existing.wrong_count ?? 0),
+            stars_collected: Number(existingSess?.stars_collected ?? 0),
+            answered_ids: Object.keys(answered),
+          },
+          config: publicConfig(cfg),
+        });
+      }
+    }
+    const nickname = clip(b?.nickname, 32).replace(/[<>"'`]/g, '');
+    if (nickname.length < 2) return bad('Nama panggilan minimal 2 karakter.');
+    const avatar = AVATARS.has(String(b?.avatar || '')) ? String(b?.avatar) : 'penjelajah';
+    const ownerEnt = await entitlement(env, String(room.uid));
+    if (ownerEnt.suspended) return json({ error: 'closed', detail: 'Ruang tidak dapat menerima peserta saat ini.' }, 403);
+    const owner = resolveTiers(ownerEnt);
+    const ownerLimit = mergeLimits(await getLimits(env), owner.tiers, owner.cap);
+    if (!ownerLimit.multiplayer) return json({ error: 'closed', detail: 'Paket pemilik ruang tidak lagi mencakup ruang kelas.' }, 410);
+    const usage = await usageOf(env, String(room.uid));
+    if (usage.solo_sessions + usage.class_sessions >= ownerLimit.monthly_sessions) {
+      return json({ error: 'quota', detail: `Kuota sesi bulanan pemilik ruang (${ownerLimit.monthly_sessions}) sudah habis.` }, 409);
+    }
+    const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
+    const maxSeat = Math.min(Number(room.max_players), ownerLimit.max_players > 0 ? ownerLimit.max_players : Number(room.max_players));
+    const participantId = uuid();
+    const sessionId = uuid();
+    const token = rid(40);
+    const tokenHash = await sha256(token);
+    const reserve = await env.DB.prepare(
+      "INSERT INTO edu_game_participants (id, room_id, nickname, token_hash, avatar, status, score, missions_done, missions_total, correct_count, wrong_count, joined_at, last_seen_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM edu_game_participants WHERE room_id = ? AND status = 'active' AND last_seen_at >= ?) < ?",
+    ).bind(participantId, String(room.id), nickname, tokenHash, avatar, 'active', 0, 0, totalTasksOf(cfg), 0, 0, now, now, String(room.id), activeCutoff, maxSeat).run();
+    if (!reserve.meta.changes) {
+      return json({ error: 'full', detail: `Kapasitas aktif ruang penuh (${maxSeat} murid).` }, 409);
+    }
+    try {
+      await env.DB.prepare('INSERT INTO edu_game_sessions (id, game_id, room_id, uid, mode, player_id, player_name, token_hash, status, answered_json, score, correct_count, wrong_count, stars_collected, started_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(sessionId, String(room.game_id), String(room.id), String(room.uid), 'class', participantId, nickname, tokenHash, 'running', '{}', 0, 0, 0, 0, now, String(room.expires_at)).run();
+    } catch (err) {
+      await env.DB.prepare('DELETE FROM edu_game_participants WHERE id = ?').bind(participantId).run().catch(() => undefined);
+      throw err;
+    }
+    await bumpUsage(env, String(room.uid), 'class_sessions');
+    return json({
+      resumed: false,
+      token,
+      participantId,
+      sessionId,
+      room: { code, title: String(room.title), status: String(room.status), duration_min: Number(room.duration_min), expires_at: String(room.expires_at) },
+      progress: { score: 0, correct_count: 0, wrong_count: 0, stars_collected: 0, answered_ids: [] },
+      config: publicConfig(cfg),
+    }, 201);
+  }
+
+  if (seg[0] === 'rooms' && seg[1] && seg[2] === 'heartbeat' && method === 'POST') {
+    const code = seg[1].toUpperCase();
+    if (!ROOM_CODE_RE.test(code)) return bad('Kode ruang tidak valid.');
+    const auth = req.headers.get('Authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    if (token.length < 24) return json({ error: 'unauthorized', detail: 'Token murid tidak valid.' }, 401);
+    const room = await env.DB.prepare('SELECT id, status, expires_at FROM edu_game_rooms WHERE code_hash = ?').bind(await sha256(code)).first<Row>();
+    if (!room) return json({ error: 'notfound', detail: 'Ruang tidak ditemukan.' }, 404);
+    const expired = Date.parse(String(room.expires_at)) < Date.now();
+    const roomStatus = expired && String(room.status) !== 'closed' ? 'finished' : String(room.status);
+    if (roomStatus === 'closed' || roomStatus === 'finished') return json({ error: 'closed', status: roomStatus, detail: 'Ruang sudah ditutup atau kedaluwarsa.' }, 410);
+    const tokenHash = await sha256(token);
+    const p = await env.DB.prepare('SELECT id, status FROM edu_game_participants WHERE room_id = ? AND token_hash = ?').bind(String(room.id), tokenHash).first<Row>();
+    if (!p || String(p.status) === 'kicked') return json({ error: 'unauthorized', detail: 'Peserta dikeluarkan atau tidak terdaftar.' }, 401);
+    await env.DB.prepare('UPDATE edu_game_participants SET last_seen_at = ? WHERE id = ?').bind(nowIso(), String(p.id)).run();
+    return json({ ok: true, status: roomStatus, participant_status: String(p.status) });
+  }
+
+  if (seg[0] === 'rooms' && seg[1] && !seg[2] && method === 'GET') {
+    const code = seg[1].toUpperCase();
+    if (!ROOM_CODE_RE.test(code)) return bad('Kode ruang tidak valid.');
+    const room = await env.DB.prepare('SELECT id, title, status, max_players, duration_min, expires_at, started_at, ended_at FROM edu_game_rooms WHERE code_hash = ?').bind(await sha256(code)).first<Row>();
+    if (!room) return json({ error: 'notfound', detail: 'Kode ruang tidak ditemukan.' }, 404);
+    const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
+    const [cntAll, cntActive] = await env.DB.batch([
+      env.DB.prepare("SELECT COUNT(*) AS n FROM edu_game_participants WHERE room_id = ? AND status != 'kicked'").bind(String(room.id)),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM edu_game_participants WHERE room_id = ? AND status = 'active' AND last_seen_at >= ?").bind(String(room.id), activeCutoff),
+    ]);
+    return json({
+      code,
+      title: String(room.title),
+      status: Date.parse(String(room.expires_at)) < Date.now() && room.status !== 'closed' ? 'finished' : String(room.status),
+      players: Number((cntAll.results?.[0] as Row)?.n || 0),
+      active_players: Number((cntActive.results?.[0] as Row)?.n || 0),
+      max_players: Number(room.max_players),
+      duration_min: Number(room.duration_min),
+      expires_at: String(room.expires_at),
+    });
+  }
+
+  if (seg[0] === 'rooms' && seg[1] && seg[2] === 'progress' && method === 'POST') {
+    const code = seg[1].toUpperCase();
+    if (!ROOM_CODE_RE.test(code)) return bad('Kode ruang tidak valid.');
+    const auth = req.headers.get('Authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    if (token.length < 24) return json({ error: 'unauthorized', detail: 'Token murid tidak valid.' }, 401);
+    const tokenHash = await sha256(token);
+    const b = await readJson(req, 4096);
+    if (!b) return bad('Payload tidak valid.');
+    const room = await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE code_hash = ?').bind(await sha256(code)).first<Row>();
+    if (!room || String(room.status) === 'closed' || Date.parse(String(room.expires_at)) < Date.now()) {
+      return json({ error: 'closed', detail: 'Ruang sudah ditutup atau kedaluwarsa.' }, 410);
+    }
+    const p = await env.DB.prepare('SELECT * FROM edu_game_participants WHERE room_id = ? AND token_hash = ?').bind(String(room.id), tokenHash).first<Row>();
+    if (!p || String(p.status) === 'kicked') return json({ error: 'unauthorized', detail: 'Peserta tidak terdaftar di ruang ini.' }, 401);
+    const sess = await env.DB.prepare('SELECT * FROM edu_game_sessions WHERE room_id = ? AND token_hash = ?').bind(String(room.id), tokenHash).first<Row>();
+    if (!sess) return json({ error: 'notfound', detail: 'Sesi tidak ditemukan.' }, 404);
+    const cfg = JSON.parse(String(room.config_snapshot)) as GameConfig;
+    const answered = JSON.parse(String(sess.answered_json || '{}')) as Record<string, { answerIndex: number; correct: boolean }>;
+    let score = Number(sess.score || 0);
+    let correctCount = Number(sess.correct_count || 0);
+    let wrongCount = Number(sess.wrong_count || 0);
+    let starsCollected = Number(sess.stars_collected || 0);
+    let feedback: Row | null = null;
+    const totalTasks = totalTasksOf(cfg);
+    if (b.type === 'answer') {
+      const mid = clip(b.missionId, 32);
+      const ans = Number(b.answerIndex);
+      const mission = cfg.missions.find(m => m.id === mid);
+      if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return bad('Jawaban tidak valid.');
+      if (answered[mid]) {
+        return json({
+          already: true,
+          correct: answered[mid].correct,
+          score,
+          correct_count: correctCount,
+          wrong_count: wrongCount,
+          missions_done: Object.keys(answered).length,
+          missions_total: totalTasks,
+          feedback: { missionId: mid, correct: answered[mid].correct, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: answered[mid].correct ? mission.points : 0 },
+        });
+      }
+      const ok = ans === mission.correctIndex;
+      answered[mid] = { answerIndex: ans, correct: ok };
+      if (ok) { score += mission.points; correctCount += 1; } else { wrongCount += 1; }
+      feedback = { missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 };
+    } else if (b.type === 'sort') {
+      const itemId = clip(b.itemId, 32);
+      const catIdx = Number(b.categoryIndex);
+      const sortItems = Array.isArray(cfg.sortItems) ? cfg.sortItems : [];
+      const catCount = Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
+      const item = sortItems.find(it => it.id === itemId);
+      if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
+      if (answered[itemId]) {
+        return json({
+          already: true,
+          correct: answered[itemId].correct,
+          score,
+          correct_count: correctCount,
+          wrong_count: wrongCount,
+          missions_done: Object.keys(answered).length,
+          missions_total: totalTasks,
+          feedback: { missionId: itemId, correct: answered[itemId].correct, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: answered[itemId].correct ? item.points : 0 },
+        });
+      }
+      const ok = catIdx === item.categoryIndex;
+      answered[itemId] = { answerIndex: catIdx, correct: ok };
+      if (ok) { score += item.points; correctCount += 1; } else { wrongCount += 1; }
+      feedback = { missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 };
+    } else if (b.type === 'star') {
+      const starCount = Math.max(0, Math.min(cfg.stars.length, Math.round(Number(b.starsCount) || 0)));
+      if (starCount > starsCollected) {
+        score += (starCount - starsCollected) * 10;
+        starsCollected = starCount;
+      }
+    }
+    const maxAllowed = maxScoreOf(cfg);
+    score = Math.max(0, Math.min(maxAllowed, score));
+    const now = nowIso();
+    const missionsDone = Object.keys(answered).length;
+    const isFinish = b.type === 'finish';
+    await env.DB.batch([
+      env.DB.prepare('UPDATE edu_game_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = ?, finished_at = ? WHERE id = ?')
+        .bind(JSON.stringify(answered), score, correctCount, wrongCount, starsCollected, isFinish ? 'completed' : String(sess.status), isFinish ? now : sess.finished_at, String(sess.id)),
+      env.DB.prepare('UPDATE edu_game_participants SET score = ?, missions_done = ?, correct_count = ?, wrong_count = ?, status = ?, last_seen_at = ? WHERE id = ?')
+        .bind(score, missionsDone, correctCount, wrongCount, isFinish ? 'finished' : String(p.status), now, String(p.id)),
+    ]);
+    if (isFinish) {
+      const sec = Math.max(1, Math.min(7200, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000)));
+      await env.DB.prepare('INSERT INTO edu_game_results (id, game_id, room_id, session_id, uid, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET score = excluded.score, correct_count = excluded.correct_count, wrong_count = excluded.wrong_count, missions_done = excluded.missions_done, duration_sec = excluded.duration_sec, completed_at = excluded.completed_at')
+        .bind(uuid(), String(room.game_id), String(room.id), String(sess.id), String(room.uid), 'class', String(p.nickname), score, maxAllowed, correctCount, wrongCount, missionsDone, totalTasks, sec, now).run();
+    }
+    return json({ ok: true, score, max_score: maxAllowed, correct_count: correctCount, wrong_count: wrongCount, missions_done: missionsDone, missions_total: totalTasks, stars_collected: starsCollected, feedback });
+  }
+
+  if (seg[0] === 'rooms' && seg[1] && seg[2] === 'snapshot' && method === 'GET') {
+    const code = seg[1].toUpperCase();
+    if (!ROOM_CODE_RE.test(code)) return bad('Kode ruang tidak valid.');
+    const room = await env.DB.prepare('SELECT id, title, status, max_players, duration_min, expires_at, started_at, ended_at FROM edu_game_rooms WHERE code_hash = ?').bind(await sha256(code)).first<Row>();
+    if (!room) return json({ error: 'notfound', detail: 'Ruang tidak ditemukan.' }, 404);
+    const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
+    const list = await env.DB.prepare("SELECT id, nickname, avatar, status, score, missions_done, missions_total, correct_count, wrong_count, last_seen_at FROM edu_game_participants WHERE room_id = ? AND status != 'kicked' ORDER BY score DESC, missions_done DESC, joined_at ASC LIMIT 100").bind(String(room.id)).all<Row>();
+    const rows = list.results || [];
+    const activePlayers = rows.filter(x => String(x.status) === 'active' && String(x.last_seen_at || '') >= activeCutoff).length;
+    const avgPct = rows.length
+      ? Math.round(rows.reduce((sum, x) => sum + (Number(x.missions_total) > 0 ? Number(x.missions_done) / Number(x.missions_total) : 0), 0) / rows.length * 100)
+      : 0;
+    return json({
+      code,
+      title: String(room.title),
+      status: Date.parse(String(room.expires_at)) < Date.now() && String(room.status) !== 'closed' ? 'finished' : String(room.status),
+      max_players: Number(room.max_players),
+      player_count: rows.length,
+      active_players: activePlayers,
+      progress_pct: avgPct,
+      leaderboard: rows.map((r, i) => ({
+        rank: i + 1,
+        id: String(r.id),
+        nickname: String(r.nickname),
+        avatar: String(r.avatar),
+        status: String(r.status),
+        score: Number(r.score),
+        missions_done: Number(r.missions_done),
+        missions_total: Number(r.missions_total),
+        correct_count: Number(r.correct_count),
+        wrong_count: Number(r.wrong_count),
+        last_seen_at: String(r.last_seen_at || ''),
+      })),
+    });
+  }
+
+  const user = await eduUser(req, env);
+  if (!user) return json({ error: 'unauthorized', detail: 'Silakan masuk di halaman Akun Rutusdev Edu terlebih dahulu.' }, 401);
+  const ent = await entitlement(env, user.uid);
+  if (ent.suspended) return json({ error: 'suspended', detail: 'Akun sedang ditangguhkan.' }, 403);
+  const resolved = resolveTiers(ent);
+  const tier = resolved.tier;
+  const limit: TierLimit = mergeLimits(await getLimits(env), resolved.tiers, resolved.cap);
+
+  if (seg[0] === 'me' && method === 'GET') {
+    const usage = await usageOf(env, user.uid);
+    const activeGames = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_games WHERE uid = ? AND status != 'archived'").bind(user.uid).first<Row>();
+    return json({ tier, tier_name: TIER_NAME[tier], limits: limit, usage, active_games: Number(activeGames?.n || 0) });
+  }
+
+  if (seg[0] === 'games' && !seg[1] && method === 'GET') {
+    const r = await env.DB.prepare("SELECT id, template_id, title, subject, class_name, instructions, theme, duration_min, config_json, status, created_at, updated_at FROM edu_games WHERE uid = ? AND status != 'archived' ORDER BY updated_at DESC LIMIT 50").bind(user.uid).all<Row>();
+    return json({ games: r.results || [] });
+  }
+
+  if (seg[0] === 'games' && !seg[1] && method === 'POST') {
+    const b = await readJson(req, MAX_CONFIG_BYTES + 4096);
+    if (!b) return bad('Payload permainan tidak valid.');
+    const cnt = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_games WHERE uid = ? AND status != 'archived'").bind(user.uid).first<Row>();
+    if (Number(cnt?.n || 0) >= limit.games) return json({ error: 'quota', detail: `Batas ${limit.games} game aktif untuk ${TIER_NAME[tier]} tercapai.` }, 409);
+    const title = clip(b.title, 80);
+    if (title.length < 3) return bad('Judul permainan minimal 3 karakter.');
+    const templateId = clip(b.template_id, 40) || 'tpl-hutan';
+    const tpl = await env.DB.prepare('SELECT id, theme, tier FROM edu_game_templates WHERE id = ? AND active = 1').bind(templateId).first<Row>();
+    if (!tpl) return bad('Template tidak tersedia.');
+    const clean = sanitizeConfig(b.config, String(tpl.theme));
+    if (!clean.ok) return bad(clean.err);
+    const deniedNew = genreDenied(limit, tier, clean.cfg.genre || 'platform');
+    if (deniedNew) return deniedNew;
+    const id = uuid();
+    const now = nowIso();
+    await env.DB.prepare('INSERT INTO edu_games (id, uid, template_id, title, subject, class_name, instructions, theme, duration_min, config_json, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, user.uid, templateId, title, clip(b.subject, 50) || 'Umum', clip(b.class_name, 30), clip(b.instructions, 300), clean.cfg.theme, Math.max(5, Math.min(90, Math.round(Number(b.duration_min) || 15))), clean.rawJson, b.status === 'draft' ? 'draft' : 'published', now, now).run();
+    return json({ id, ok: true }, 201);
+  }
+
+  if (seg[0] === 'games' && seg[1] && method === 'PUT') {
+    const b = await readJson(req, MAX_CONFIG_BYTES + 4096);
+    if (!b) return bad('Payload tidak valid.');
+    const cur = await env.DB.prepare('SELECT id, theme FROM edu_games WHERE id = ? AND uid = ?').bind(seg[1], user.uid).first<Row>();
+    if (!cur) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
+    const clean = sanitizeConfig(b.config, String(cur.theme));
+    if (!clean.ok) return bad(clean.err);
+    const deniedEdit = genreDenied(limit, tier, clean.cfg.genre || 'platform');
+    if (deniedEdit) return deniedEdit;
+    await env.DB.prepare('UPDATE edu_games SET title = ?, subject = ?, class_name = ?, instructions = ?, theme = ?, duration_min = ?, config_json = ?, status = ?, updated_at = ? WHERE id = ? AND uid = ?')
+      .bind(clip(b.title, 80) || 'Game', clip(b.subject, 50) || 'Umum', clip(b.class_name, 30), clip(b.instructions, 300), clean.cfg.theme, Math.max(5, Math.min(90, Math.round(Number(b.duration_min) || 15))), clean.rawJson, b.status === 'draft' ? 'draft' : 'published', nowIso(), seg[1], user.uid).run();
+    return json({ ok: true });
+  }
+
+  if (seg[0] === 'games' && seg[1] && method === 'DELETE') {
+    const r = await env.DB.prepare("UPDATE edu_games SET status = 'archived', updated_at = ? WHERE id = ? AND uid = ?").bind(nowIso(), seg[1], user.uid).run();
+    if (!r.meta.changes) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
+    return json({ ok: true });
+  }
+
+  if (seg[0] === 'solo' && seg[1] === 'start' && method === 'POST') {
+    const b = await readJson(req, 1024);
+    const game = await env.DB.prepare("SELECT * FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(clip(b?.gameId, 64), user.uid).first<Row>();
+    if (!game) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
+    const deniedPlay = genreDenied(limit, tier, genreOf(String(game.config_json)));
+    if (deniedPlay) return deniedPlay;
+    const usage = await usageOf(env, user.uid);
+    if (usage.solo_sessions + usage.class_sessions >= limit.monthly_sessions) {
+      return json({ error: 'quota', detail: `Kuota ${limit.monthly_sessions} sesi permainan bulan ini sudah habis.` }, 409);
+    }
+    const cfg = JSON.parse(String(game.config_json)) as GameConfig;
+    const sessionId = uuid();
+    const now = nowIso();
+    const exp = new Date(Date.now() + 2 * 3600_000).toISOString();
+    await env.DB.prepare('INSERT INTO edu_game_sessions (id, game_id, room_id, uid, mode, player_id, player_name, status, answered_json, score, correct_count, wrong_count, stars_collected, started_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(sessionId, String(game.id), null, user.uid, 'solo', null, clip(b?.playerName, 32) || 'Latihan Guru', 'running', '{}', 0, 0, 0, 0, now, exp).run();
+    await bumpUsage(env, user.uid, 'solo_sessions');
+    return json({ sessionId, config: publicConfig(cfg) }, 201);
+  }
+
+  if (seg[0] === 'solo' && seg[1] && seg[2] === 'progress' && method === 'POST') {
+    const sess = await env.DB.prepare("SELECT * FROM edu_game_sessions WHERE id = ? AND uid = ? AND mode = 'solo'").bind(clip(seg[1], 64), user.uid).first<Row>();
+    if (!sess) return json({ error: 'notfound', detail: 'Sesi solo tidak ditemukan.' }, 404);
+    const game = await env.DB.prepare('SELECT id, config_json FROM edu_games WHERE id = ?').bind(String(sess.game_id)).first<Row>();
+    if (!game) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
+    const b = await readJson(req, 4096);
+    if (!b) return bad('Payload tidak valid.');
+    const cfg = JSON.parse(String(game.config_json)) as GameConfig;
+    const answered = JSON.parse(String(sess.answered_json || '{}')) as Record<string, { answerIndex: number; correct: boolean }>;
+    let score = Number(sess.score || 0);
+    let correctCount = Number(sess.correct_count || 0);
+    let wrongCount = Number(sess.wrong_count || 0);
+    let starsCollected = Number(sess.stars_collected || 0);
+    let feedback: Row | null = null;
+    const totalTasks = totalTasksOf(cfg);
+    if (b.type === 'answer') {
+      const mid = clip(b.missionId, 32);
+      const ans = Number(b.answerIndex);
+      const mission = cfg.missions.find(m => m.id === mid);
+      if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return bad('Jawaban tidak valid.');
+      if (answered[mid]) return json({ already: true, correct: answered[mid].correct, score, correct_count: correctCount, wrong_count: wrongCount });
+      const ok = ans === mission.correctIndex;
+      answered[mid] = { answerIndex: ans, correct: ok };
+      if (ok) { score += mission.points; correctCount += 1; } else { wrongCount += 1; }
+      feedback = { missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 };
+    } else if (b.type === 'sort') {
+      const itemId = clip(b.itemId, 32);
+      const catIdx = Number(b.categoryIndex);
+      const sortItems = Array.isArray(cfg.sortItems) ? cfg.sortItems : [];
+      const catCount = Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
+      const item = sortItems.find(it => it.id === itemId);
+      if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
+      if (answered[itemId]) return json({ already: true, correct: answered[itemId].correct, score, correct_count: correctCount, wrong_count: wrongCount });
+      const ok = catIdx === item.categoryIndex;
+      answered[itemId] = { answerIndex: catIdx, correct: ok };
+      if (ok) { score += item.points; correctCount += 1; } else { wrongCount += 1; }
+      feedback = { missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 };
+    } else if (b.type === 'star') {
+      const starCount = Math.max(0, Math.min(cfg.stars.length, Math.round(Number(b.starsCount) || 0)));
+      if (starCount > starsCollected) {
+        score += (starCount - starsCollected) * 10;
+        starsCollected = starCount;
+      }
+    }
+    const maxAllowed = maxScoreOf(cfg);
+    score = Math.max(0, Math.min(maxAllowed, score));
+    const now = nowIso();
+    const missionsDone = Object.keys(answered).length;
+    const isFinish = b.type === 'finish';
+    await env.DB.prepare('UPDATE edu_game_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = ?, finished_at = ? WHERE id = ?')
+      .bind(JSON.stringify(answered), score, correctCount, wrongCount, starsCollected, isFinish ? 'completed' : 'running', isFinish ? now : sess.finished_at, String(sess.id)).run();
+    if (isFinish) {
+      const sec = Math.max(1, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000));
+      await env.DB.prepare('INSERT INTO edu_game_results (id, game_id, room_id, session_id, uid, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET score = excluded.score, correct_count = excluded.correct_count, wrong_count = excluded.wrong_count, missions_done = excluded.missions_done, duration_sec = excluded.duration_sec, completed_at = excluded.completed_at')
+        .bind(uuid(), String(game.id), null, String(sess.id), user.uid, 'solo', String(sess.player_name || 'Latihan Guru'), score, maxAllowed, correctCount, wrongCount, missionsDone, totalTasks, sec, now).run();
+    }
+    return json({ ok: true, score, max_score: maxAllowed, correct_count: correctCount, wrong_count: wrongCount, missions_done: missionsDone, missions_total: totalTasks, feedback });
+  }
+
+  if (seg[0] === 'rooms' && !seg[1] && method === 'GET') {
+    const rows = await env.DB.prepare('SELECT id, game_id, code_hint, title, status, max_players, duration_min, created_at, started_at, ended_at, expires_at FROM edu_game_rooms WHERE uid = ? ORDER BY created_at DESC LIMIT 20').bind(user.uid).all<Row>();
+    return json({ rooms: rows.results || [] });
+  }
+
+  if (seg[0] === 'rooms' && !seg[1] && method === 'POST') {
+    if (!limit.multiplayer) return json({ error: 'upgrade', detail: `Ruang kelas memerlukan Paket PRO atau Paket Game Class. Paket Anda: ${TIER_NAME[tier]}.` }, 402);
+    const active = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_game_rooms WHERE uid = ? AND status IN ('waiting', 'running') AND expires_at > ?").bind(user.uid, nowIso()).first<Row>();
+    if (Number(active?.n || 0) >= limit.active_rooms) return json({ error: 'quota', detail: `Maksimal ${limit.active_rooms} ruang aktif bersamaan. Tutup ruang lama terlebih dahulu.` }, 409);
+    const b = await readJson(req, 1024);
+    const game = await env.DB.prepare("SELECT * FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(clip(b?.gameId, 64), user.uid).first<Row>();
+    if (!game) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
+    const deniedRoom = genreDenied(limit, tier, genreOf(String(game.config_json)));
+    if (deniedRoom) return deniedRoom;
+    const code = randomRoomCode();
+    const roomId = uuid();
+    const now = nowIso();
+    const dur = Math.max(10, Math.min(limit.room_minutes, Math.round(Number(b?.duration_min) || 60)));
+    const exp = new Date(Date.now() + dur * 60_000).toISOString();
+    await env.DB.prepare('INSERT INTO edu_game_rooms (id, game_id, uid, code_hash, code_hint, title, status, max_players, duration_min, config_snapshot, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(roomId, String(game.id), user.uid, await sha256(code), code.slice(0, 4) + '••••', String(game.title), 'waiting', limit.max_players, dur, String(game.config_json), now, exp).run();
+    await bumpUsage(env, user.uid, 'rooms_created');
+    return json({ id: roomId, code, title: String(game.title), max_players: limit.max_players, duration_min: dur, expires_at: exp }, 201);
+  }
+
+  if (seg[0] === 'rooms' && seg[1] && ['start', 'finish', 'kick', 'report'].includes(seg[2] || '')) {
+    const code = seg[1].toUpperCase();
+    const room = await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE code_hash = ? AND uid = ?').bind(await sha256(code), user.uid).first<Row>();
+    if (!room) return json({ error: 'notfound', detail: 'Ruang tidak ditemukan atau bukan milik akun ini.' }, 404);
+    if (seg[2] === 'start' && method === 'POST') {
+      await env.DB.prepare("UPDATE edu_game_rooms SET status = 'running', started_at = ? WHERE id = ?").bind(nowIso(), String(room.id)).run();
+      return json({ ok: true, status: 'running' });
+    }
+    if (seg[2] === 'finish' && method === 'POST') {
+      await env.DB.prepare("UPDATE edu_game_rooms SET status = 'closed', ended_at = ? WHERE id = ?").bind(nowIso(), String(room.id)).run();
+      return json({ ok: true, status: 'closed' });
+    }
+    if (seg[2] === 'kick' && method === 'POST') {
+      const b = await readJson(req, 512);
+      await env.DB.prepare("UPDATE edu_game_participants SET status = 'kicked' WHERE id = ? AND room_id = ?").bind(clip(b?.participantId, 64), String(room.id)).run();
+      return json({ ok: true });
+    }
+    if (seg[2] === 'report' && method === 'GET') {
+      const rows = await env.DB.prepare('SELECT id, nickname, avatar, status, score, missions_done, missions_total, correct_count, wrong_count, joined_at, last_seen_at FROM edu_game_participants WHERE room_id = ? ORDER BY score DESC, nickname ASC').bind(String(room.id)).all<Row>();
+      return json({ room: { id: room.id, title: room.title, status: room.status, max_players: room.max_players, created_at: room.created_at, ended_at: room.ended_at }, participants: rows.results || [] });
+    }
+  }
+
+  if (seg[0] === 'results' && method === 'GET') {
+    const r = await env.DB.prepare('SELECT id, game_id, room_id, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at FROM edu_game_results WHERE uid = ? ORDER BY completed_at DESC LIMIT 200').bind(user.uid).all<Row>();
+    return json({ results: r.results || [] });
+  }
+
+  return json({ error: 'notfound' }, 404);
+}
+
+export async function handleGameAdmin(req: Request, env: Env, path: string): Promise<Response> {
+  const seg = path.replace(/^\/api\/admin\/game\/?/, '').split('/').filter(Boolean);
+  if (seg[0] === 'overview' && req.method === 'GET') {
+    const [enabled, limits, rooms, results, usage] = await env.DB.batch([
+      env.DB.prepare('SELECT value_json FROM edu_game_settings WHERE key = ?').bind('module_enabled'),
+      env.DB.prepare('SELECT value_json FROM edu_game_settings WHERE key = ?').bind('tier_limits'),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM edu_game_rooms WHERE status IN ('waiting', 'running') AND expires_at > ?").bind(nowIso()),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM edu_game_results WHERE completed_at >= ?').bind(new Date(Date.now() - 30 * 864e5).toISOString()),
+      env.DB.prepare('SELECT COALESCE(SUM(solo_sessions),0) AS solo, COALESCE(SUM(class_sessions),0) AS cls, COALESCE(SUM(rooms_created),0) AS rooms FROM edu_game_usage WHERE month = ?').bind(month()),
+    ]);
+    const one = (r: D1Result) => (r.results?.[0] || {}) as Row;
+    return json({
+      module_enabled: one(enabled).value_json ? JSON.parse(String(one(enabled).value_json)) : true,
+      tier_limits: one(limits).value_json ? await getLimits(env) : DEFAULT_LIMITS,
+      tier_names: TIER_NAME,
+      active_rooms: Number(one(rooms).n || 0),
+      results_30d: Number(one(results).n || 0),
+      usage_month: one(usage),
+    });
+  }
+  if (seg[0] === 'config' && req.method === 'POST') {
+    const b = await readJson(req, 8192);
+    if (!b) return bad('Payload tidak valid.');
+    const now = nowIso();
+    if (typeof b.module_enabled === 'boolean') {
+      await env.DB.prepare('INSERT INTO edu_game_settings (key, value_json, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at')
+        .bind('module_enabled', JSON.stringify(b.module_enabled), now).run();
+    }
+    if (b.tier_limits && typeof b.tier_limits === 'object' && !Array.isArray(b.tier_limits)) {
+      const cleanAll = {} as Record<GameTier, TierLimit>;
+      for (const t of TIERS) cleanAll[t] = cleanLimit((b.tier_limits as Row)[t], DEFAULT_LIMITS[t]);
+      await env.DB.prepare('INSERT INTO edu_game_settings (key, value_json, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at')
+        .bind('tier_limits', JSON.stringify(cleanAll), now).run();
+    }
+    return json({ ok: true });
+  }
+  return json({ error: 'notfound' }, 404);
+}
+
+export async function gameCleanup(env: Env): Promise<void> {
+  const now = nowIso();
+  const cutoff = new Date(Date.now() - MAX_RETENTION_DAYS * 864e5).toISOString();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE edu_game_rooms SET status = 'closed', ended_at = COALESCE(ended_at, ?) WHERE status IN ('waiting', 'running') AND expires_at < ?").bind(now, now),
+    env.DB.prepare('DELETE FROM edu_game_results WHERE completed_at < ?').bind(cutoff),
+    env.DB.prepare("DELETE FROM edu_game_sessions WHERE expires_at < ? AND status = 'running'").bind(now),
+    env.DB.prepare('DELETE FROM edu_game_sessions WHERE COALESCE(finished_at, started_at) < ?').bind(cutoff),
+    env.DB.prepare('DELETE FROM edu_game_participants WHERE last_seen_at < ?').bind(cutoff),
+    env.DB.prepare("DELETE FROM edu_game_rooms WHERE status IN ('closed', 'finished') AND COALESCE(ended_at, expires_at) < ?").bind(cutoff),
+  ]);
+}
