@@ -29,6 +29,8 @@ import { FloatingJoystickSurface } from './FloatingJoystickSurface';
 import { analogSteer } from '../racing/analogController';
 import { handlingFor } from '../racing/vehicleHandling';
 import { createVehicleState, resetVehicleState, speedSteerFactor, stepAnalog, stepAssist } from '../racing/vehiclePhysics';
+import { buildRoadTrack, createRoadSample, curveLateralForce, sampleRoad, slopeSpeedFactor, SURFACE_TUNE } from '../racing/roadTrack';
+import { createRoadView, curveOffsetAt, flatDepth, normFromDepth, screenDepth, updateRoadView } from '../racing/roadProjection';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { BIOMES, VEHICLE_OPTIONS } from '../templates';
@@ -393,6 +395,9 @@ export function QuizRacingGame({
     () => Math.round(Math.min(1850, Math.max(1260, diffProfile.quizRacing.cruiseSpeed * 6.2))),
     [diffProfile.quizRacing.cruiseSpeed],
   );
+  const roadTrack = useMemo(() => buildRoadTrack(trackLength, visibleAhead), [trackLength, visibleAhead]);
+  const roadViewRef = useRef(createRoadView());
+  const roadSampleRef = useRef(createRoadSample());
   const checkpointZs = useMemo(() => {
     const step = trackLength / Math.max(1, missions.length + 1);
     return missions.map((_, i) => Math.round(step * (i + 1)));
@@ -1029,30 +1034,21 @@ export function QuizRacingGame({
       const roadSpanY = Math.max(120 * dpr, playerY - horizonY);
       const roadBaseW = Math.min(w * 0.88, Math.max(310 * dpr, h * 0.96));
       const vehScaleBase = Math.max(0.95 * dpr, Math.min(1.58 * dpr, ((roadBaseW / 3) * 0.6) / 48));
-      const swayAmp = reducedMotion ? 0 : Math.min(48 * dpr, w * 0.068);
-
-      const curveAtNorm = (normDist: number) => {
-        if (swayAmp <= 0) return 0;
-        const clamped = Math.max(0, Math.min(1.1, normDist));
-        const worldProgress = (distRef.current + clamped * visibleAhead) / Math.max(1, trackLength);
-        const turnSignal = Math.sin(worldProgress * Math.PI * 4.5) * 0.85 + Math.sin(worldProgress * Math.PI * 9) * 0.15;
-        return turnSignal * swayAmp * Math.pow(clamped, 1.3);
-      };
+      const curveAmp = reducedMotion ? 0 : w * 0.17;
+      const hillScale = reducedMotion ? 0 : 1;
+      const roadView = roadViewRef.current;
+      const refreshRoadView = () => updateRoadView(roadView, roadTrack, distRef.current, visibleAhead);
+      refreshRoadView();
 
       const projectZ = (worldZ: number): ProjectedPoint => {
         const relZ = worldZ - distRef.current;
         const norm = relZ / Math.max(1, visibleAhead);
-        let depth: number;
-        if (norm >= 0) {
-          depth = Math.pow(Math.min(1.3, norm), 0.62);
-        } else {
-          depth = norm * 1.18;
-        }
-        const y = playerY - depth * roadSpanY;
-        const tY = Math.max(0.28, Math.min(1.32, (y - horizonY) / roadSpanY));
+        const y = playerY - screenDepth(roadView, norm, hillScale) * roadSpanY;
+        const yFlat = playerY - flatDepth(norm) * roadSpanY;
+        const tY = Math.max(0.28, Math.min(1.32, (yFlat - horizonY) / roadSpanY));
         const scale = 0.4 + 0.6 * tY;
         const roadW = roadBaseW * scale;
-        const centerX = w * 0.5 + curveAtNorm(Math.max(0, norm));
+        const centerX = w * 0.5 + curveOffsetAt(roadView, Math.max(0, norm)) * 2 * curveAmp;
         return {
           y,
           scale,
@@ -1064,12 +1060,12 @@ export function QuizRacingGame({
       };
 
       const projectFromY = (yPos: number): ProjectedPoint => {
-        const depth = (playerY - yPos) / roadSpanY;
-        const norm = depth > 0 ? Math.pow(depth, 1 / 0.62) : depth / 1.18;
-        const tY = Math.max(0.28, Math.min(1.32, (yPos - horizonY) / roadSpanY));
+        const norm = normFromDepth(roadView, (playerY - yPos) / roadSpanY, hillScale);
+        const yFlat = playerY - flatDepth(norm) * roadSpanY;
+        const tY = Math.max(0.28, Math.min(1.32, (yFlat - horizonY) / roadSpanY));
         const scale = 0.4 + 0.6 * tY;
         const roadW = roadBaseW * scale;
-        const centerX = w * 0.5 + curveAtNorm(Math.max(0, norm));
+        const centerX = w * 0.5 + curveOffsetAt(roadView, Math.max(0, norm)) * 2 * curveAmp;
         return { y: yPos, scale, centerX, roadW, left: centerX - roadW * 0.5, norm };
       };
 
@@ -1099,6 +1095,9 @@ export function QuizRacingGame({
           if (boostTimerRef.current > 0) boostTimerRef.current = Math.max(0, boostTimerRef.current - dt);
           if (slowTimerRef.current > 0) slowTimerRef.current = Math.max(0, slowTimerRef.current - dt);
 
+          const roadHere = sampleRoad(roadTrack, distRef.current, roadSampleRef.current);
+          const surfaceTune = SURFACE_TUNE[roadHere.surface];
+          const roadSpeedMult = slopeSpeedFactor(roadHere.slope) * surfaceTune.speed;
           const zonePaceMult =
             curZoneInfo.index === 0 ? 0.96 : curZoneInfo.index === 3 ? 1.07 : curZoneInfo.index === 4 ? 1.1 : 1.0;
           const gasHeld = gasRef.current;
@@ -1109,7 +1108,7 @@ export function QuizRacingGame({
               ? 0
               : slowTimerRef.current > 0
                 ? raceTune.slowSpeed
-                : raceTune.cruiseSpeed * zonePaceMult * hv.paceMult;
+                : raceTune.cruiseSpeed * zonePaceMult * hv.paceMult * roadSpeedMult;
           const cur = speedRef.current;
           const accelRate = nitro ? 3.4 : targetSpeed > cur ? (2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9) * hv.accelMult : gasHeld ? 5.2 : 1.25;
           speedRef.current += (targetSpeed - cur) * (1 - Math.exp(-accelRate * dt));
@@ -1123,10 +1122,15 @@ export function QuizRacingGame({
           const phys = vehicleRef.current;
           phys.x = laneVisualRef.current;
           phys.v = laneVelRef.current;
+          const roadGrip = SURFACE_TUNE[roadSampleRef.current.surface].grip;
           const drive = {
             handling: hv,
-            surfaceGrip: 1 - 0.55 * puddleSlipRef.current,
+            surfaceGrip: (1 - 0.55 * puddleSlipRef.current) * roadGrip,
             speedFactor: speedSteerFactor(speedRef.current, raceTune.cruiseSpeed, hv),
+            lateralForce:
+              steerModeRef.current === 'analog' && !reducedMotion
+                ? curveLateralForce(roadSampleRef.current.curve, speedRef.current / Math.max(1, raceTune.cruiseSpeed))
+                : 0,
           };
           if (steerModeRef.current === 'analog') {
             stepAnalog(phys, analogXRef.current, drive, dt);
@@ -1475,6 +1479,8 @@ export function QuizRacingGame({
       }
 
       ctx.save();
+      refreshRoadView();
+
       if (shakeRef.current > 0 && !reducedMotion) {
         const mag = shakeRef.current * 6 * dpr;
         ctx.translate(
@@ -1566,6 +1572,59 @@ export function QuizRacingGame({
       }
       ctx.closePath();
       ctx.fill();
+
+      {
+        const surfZ0 = distRef.current - 120;
+        const surfZ1 = distRef.current + visibleAhead;
+        const scroll = (animTime * 90) % 120;
+        for (const seg of roadTrack.segments) {
+          if (seg.surface === 'normal' || seg.end < surfZ0 || seg.start > surfZ1) continue;
+          const zA = Math.max(seg.start, surfZ0);
+          const zB = Math.min(seg.end, surfZ1);
+          for (let z = zA; z < zB; z += 70) {
+            const zn = Math.min(zB, z + 70);
+            const q0 = projectZ(z);
+            const q1 = projectZ(zn);
+            if (q1.y > h + 40 || q0.y < horizonY - 4) continue;
+            ctx.fillStyle =
+              seg.surface === 'wet'
+                ? 'rgba(186, 230, 253, 0.13)'
+                : seg.surface === 'mud'
+                  ? 'rgba(120, 72, 24, 0.5)'
+                  : 'rgba(250, 204, 21, 0.2)';
+            ctx.beginPath();
+            ctx.moveTo(q0.left, q0.y);
+            ctx.lineTo(q0.left + q0.roadW, q0.y);
+            ctx.lineTo(q1.left + q1.roadW, q1.y);
+            ctx.lineTo(q1.left, q1.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+          for (let z = Math.floor((zA - scroll) / 120) * 120 + scroll; z < zB; z += 120) {
+            if (z < zA) continue;
+            const q = projectZ(z);
+            if (q.y > h + 20 || q.y < horizonY) continue;
+            if (seg.surface === 'wet') {
+              ctx.fillStyle = 'rgba(224, 242, 254, 0.22)';
+              ctx.fillRect(q.left + q.roadW * 0.08, q.y, q.roadW * 0.84, Math.max(1, 2.4 * dpr * q.scale));
+            } else if (seg.surface === 'mud') {
+              ctx.fillStyle = 'rgba(66, 32, 6, 0.42)';
+              ctx.fillRect(q.left + q.roadW * (0.12 + ((z / 120) % 3) * 0.22), q.y, q.roadW * 0.2, Math.max(1.5, 4 * dpr * q.scale));
+            } else {
+              const cx = q.left + q.roadW * 0.5;
+              const cw = q.roadW * 0.3;
+              const ch = Math.max(2, 9 * dpr * q.scale);
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.8)';
+              ctx.lineWidth = Math.max(1.5, 3 * dpr * q.scale);
+              ctx.beginPath();
+              ctx.moveTo(cx - cw, q.y);
+              ctx.lineTo(cx, q.y - ch);
+              ctx.lineTo(cx + cw, q.y);
+              ctx.stroke();
+            }
+          }
+        }
+      }
       ctx.restore();
 
       for (const sp of branchSplitsRef.current) {

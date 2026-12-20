@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+- **Quiz Racing 2.0 fase 3: lintasan berbasis segmen (tikungan, tanjakan, permukaan).**
+  - **Lintasan:** tiap zona punya rencana segmen sendiri (lurus, tikungan kiri dan kanan, tanjakan, turunan, jembatan, lompatan, jalan basah, lumpur, jalur boost) yang selalu diakhiri lurus dan datar menjelang finis. Jalan membelok dan menanjak secara mulus (proyeksi pseudo-3D di Canvas 2D, tanpa dependensi baru), mobil tetap di tengah jalan.
+  - **Gameplay:** tanjakan memperlambat dan turunan mempercepat, permukaan basah dan lumpur menurunkan grip, jalur boost mempercepat, tikungan mendorong mobil pada kemudi analog. Mode kurangi gerakan mematikan tikungan dan tanjakan.
+  - **Berkas:** `racing/roadTrack.ts`, `racing/roadProjection.ts` (baru), `racing/vehiclePhysics.ts` (gaya lateral), `QuizRacingGame.tsx`, `tests/racing-road.mjs` (skrip `test:race` kini menjalankan dua berkas uji), `docs/QUIZ-RACING-2.md`.
+  - Tanpa migrasi D1, tanpa polling, seluruh perhitungan di klien.
 - **Quiz Racing 2.0 tahap A: joystick jadi kemudi analog dengan fisika kendaraan.**
   - **Kemudi:** mode Joystick tidak lagi memindah jalur satu per satu, tetapi menggerakkan posisi lateral secara kontinu (zona mati 12%, kurva halus, momentum, redaman, grip, batas jalan). Dilepas = kendaraan meluncur lalu berhenti di tempat. Tombol, keyboard, dan Jentik tetap pindah jalur (pegas yang kini disetel per kendaraan).
   - **Karakter kendaraan:** mobil stabil, motor lincah, roket cepat tapi licin, sepeda lambat dan stabil (kemudi, laju jelajah, akselerasi). Genangan mengurangi grip; dinding jalan menahan, memantul ringan, memperlambat, dan menggetarkan layar.

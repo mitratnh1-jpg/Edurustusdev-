@@ -47,9 +47,21 @@ Joystick dilepas, dibatalkan (`pointercancel`), kehilangan tangkapan (`lostpoint
 
 ## Pengujian
 
-- `npm run test:race` (`tests/racing-physics.mjs`): 25 uji (zona mati, kurva, tanpa drift saat diam, momentum, batas jalan, tidak tembus dinding, independen refresh rate, perbedaan kendaraan, grip genangan, faktor kecepatan, bantuan jalur).
+- `npm run test:race` (`tests/racing-physics.mjs` 25 uji dan `tests/racing-road.mjs` 46 uji): fisika kendaraan dan mesin jalan. Rincian fisika: 25 uji (zona mati, kurva, tanpa drift saat diam, momentum, batas jalan, tidak tembus dinding, independen refresh rate, perbedaan kendaraan, grip genangan, faktor kecepatan, bantuan jalur).
 - Uji peramban (Playwright, layar 390 dan 320 px, sentuhan ganda GAS + joystick lewat CDP): mobil bergeser kontinu mengikuti sapuan, berhenti di tempat setelah jari dilepas, tidak terus mendorong setelah `blur`; mode Tombol tetap menempel ke tiga jalur tanpa getar; tanpa luapan horizontal.
 
-## Belum dikerjakan (tahap berikutnya, menunggu persetujuan)
+## Fase 3 selesai: mesin segmen jalan
+
+Berkas: `racing/roadTrack.ts` (data lintasan), `racing/roadProjection.ts` (proyeksi), diuji `tests/racing-road.mjs`.
+
+- **Segmen:** `RoadSegment` memuat `type` (`straight`, `curve-left`, `curve-right`, `hill-up`, `hill-down`, `bridge`, `split`, `jump`), panjang, `curveStrength` bertanda (kiri negatif), `elevation`, `surface` (`normal`, `wet`, `mud`, `boost`), `biomeId`, dan `obstaclePattern` opsional.
+- **Rencana per zona:** `ZONE_ROAD_PLANS` (lurus, tikungan, tanjakan, jembatan, lompatan, jalan basah dan lumpur, jalur boost). Zona tetap seperlima lintasan seperti sebelumnya. Panjang segmen menyesuaikan panjang lintasan (satuan maksimum 700, rencana diulang bila zona panjang), jadi lima zona selalu memuat seluruh rencananya dan segmen terakhir selalu lurus dan datar sebelum garis finis.
+- **Kemulusan:** kekuatan tikungan berpindah dengan kurva halus (maksimum 0,72), tinggi memakai kurva halus sehingga tidak ada patahan.
+- **Proyeksi:** pergeseran tikungan dihitung dengan integrasi ganda kelengkungan sepanjang jarak pandang (seperti jalan OutRun), dihitung sekali per frame dan di-cache (`RoadView`, tanpa alokasi baru). Tanjakan menggeser titik jalan secara vertikal relatif terhadap tinggi mobil. Kemiringan dibatasi saat lintasan dibangun supaya proyeksi selalu menanjak monoton (jalan tidak melipat); diuji untuk semua zona, lima panjang lintasan, dan jarak pandang 1260 sampai 1850.
+- **Posisi pemain:** pemain selalu di titik tengah jalan (pergeseran tikungan dan tanjakan di jarak nol adalah nol), jadi mobil tetap di jalan saat berbelok. Semua benda memakai `projectZ`, sehingga ikut membelok tanpa mengubah logika tabrakan.
+- **Efek ke gameplay:** tanjakan memperlambat dan turunan mempercepat (maks ±7%); permukaan mengubah grip dan laju (basah 0,78 dan 0,98; lumpur 0,6 dan 0,88; boost 1 dan 1,1); tikungan mendorong mobil ke sisi luar hanya pada kemudi analog (`curveLateralForce`, dorongan lembut, dapat diimbangi kemudi kecil). Bantuan jalur (tombol dan jentik) tidak didorong.
+- **Tampilan:** permukaan digambar di atas aspal (kilap dan garis basah, bercak lumpur, panah boost bergulir). Mode kurangi gerakan mematikan tikungan, tanjakan, dan dorongan tikungan.
+
+## Belum dikerjakan (tahap berikutnya)
 
 Mesin segmen jalan dan proyeksi pseudo-3D, drift, kepribadian lawan (agresif, defensif, adaptif), perbaikan Knowledge Gate, visual lingkungan per zona, near miss, time trial, route challenge, boss race, tingkat kualitas grafis, dan optimasi lanjutan.
