@@ -117,7 +117,7 @@ export default function App() {
 
   const e = me?.entitlement, pro = isPro(e);
   const frameApp = route.startsWith('app/') && me ? APPS.find(a => 'app/' + a.slug === route && canOpen(e, a)) : undefined;
-  if (frameApp) return <Frame app={frameApp} back={() => go('ruang')} trial={!!e?.trial} />;
+  if (frameApp) return <Frame key={frameApp.slug} app={frameApp} apps={APPS.filter(a => canOpen(e, a))} go={s => go('app/' + s)} back={() => go('ruang')} trial={!!e?.trial} />;
 
   const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
   const wait = !pro && !!e?.trial_pending, app = isApp();
