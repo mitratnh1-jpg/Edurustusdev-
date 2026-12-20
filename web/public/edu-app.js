@@ -1,14 +1,11 @@
 (function () {
   var app = false;
   try { app = location.hostname === 'app.edu.rutusdev.com' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (/[?&]app=1(&|$)/.test(location.search) || (sessionStorage.getItem('edu.app') === '1' && !/[?&]app=0(&|$)/.test(location.search)))); } catch (e) { app = false; }
-  if (!app) return;
-  try { sessionStorage.setItem('edu.app', '1'); } catch (e) { }
   var D = document, H = D.documentElement;
-  H.classList.add('edu-app');
-  function strip() { D.querySelectorAll('a[href^="https://rutusdev.com"],a[href^="http://rutusdev.com"],a[href^="https://www.rutusdev.com"]').forEach(function (a) { a.remove(); }); }
   var inFrame = false;
   try { inFrame = window.top !== window; } catch (e) { inFrame = true; }
-  if (inFrame && !/^\/tools\/sadira\//.test(location.pathname)) {
+  function strip() { D.querySelectorAll('a[href^="https://rutusdev.com"],a[href^="http://rutusdev.com"],a[href^="https://www.rutusdev.com"]').forEach(function (a) { a.remove(); }); }
+  function topNav(withStrip) {
     H.classList.add('edu-app-top');
     var NAVS = '.edu-sub-nav,.ws-nav,.al-nav,.edu-top-steps';
     var ukur = function () {
@@ -24,11 +21,21 @@
     var antre = false;
     var segar = function () { if (antre) return; antre = true; requestAnimationFrame(function () { antre = false; ukur(); aktif(); }); };
     var mulai = function () {
-      strip(); segar();
+      if (withStrip) strip();
+      segar();
       new MutationObserver(segar).observe(D.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
       addEventListener('resize', segar);
     };
     if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', mulai); else mulai();
+  }
+  if (!app) {
+    if (inFrame && H.classList.contains('edu-ruang') && /^\/tools\/assessment-studio\//.test(location.pathname)) topNav(false);
+    return;
+  }
+  try { sessionStorage.setItem('edu.app', '1'); } catch (e) { }
+  H.classList.add('edu-app');
+  if (inFrame && !/^\/tools\/sadira\//.test(location.pathname)) {
+    topNav(true);
     return;
   }
   if (inFrame || /^\/tools\/sadira\//.test(location.pathname)) { if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', strip); else strip(); return; }
