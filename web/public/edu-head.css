@@ -79,7 +79,7 @@
 @media (max-width:899px){
 .edu-app-top.edu-ruang:has(.edu-sub-nav,.ws-nav,.al-nav,.edu-top-steps) .eh-top.eh-top{display:block!important}
 .edu-app-top:has(.edu-sub-nav,.ws-nav,.al-nav,.edu-top-steps) .eh-nav{min-height:50px}
-.edu-app-top .edu-sub-nav,.edu-app-top .ws-nav,.edu-app-top .al-nav,.edu-app-top .edu-top-steps{position:fixed!important;top:13px!important;bottom:auto!important;left:16px!important;right:calc(16px + var(--eh-r,0px))!important;transform:none!important;max-width:none!important;width:auto!important;height:40px;margin:0!important;z-index:55!important;display:flex!important;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px!important;border:0!important;border-radius:10px!important;background:#f3f0ec!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font:600 12.5px/1.2 Inter,system-ui,sans-serif}
+.edu-app-top .edu-sub-nav,.edu-app-top .ws-nav,.edu-app-top .al-nav,.edu-app-top .edu-top-steps{position:fixed!important;top:13px!important;bottom:auto!important;left:max(16px,calc((100vw - 1240px)/2 + 16px))!important;right:calc(max(16px,calc((100vw - 1240px)/2 + 16px)) + var(--eh-r,0px))!important;transform:none!important;max-width:none!important;width:auto!important;height:40px;margin:0!important;z-index:55!important;display:flex!important;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px!important;border:0!important;border-radius:10px!important;background:#f3f0ec!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font:600 12.5px/1.2 Inter,system-ui,sans-serif}
 .edu-app-top .edu-sub-nav::-webkit-scrollbar,.edu-app-top .ws-nav::-webkit-scrollbar,.edu-app-top .al-nav::-webkit-scrollbar,.edu-app-top .edu-top-steps::-webkit-scrollbar{display:none}
 .edu-app-top .edu-sub-nav>div{display:flex!important;gap:2px;flex:none}
 .edu-app-top .edu-sub-nav button,.edu-app-top .ws-nav button,.edu-app-top .al-nav button{flex:none!important;display:inline-flex!important;flex-direction:row!important;align-items:center;justify-content:center;min-height:36px!important;height:36px;padding:0 10px!important;margin:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#3f3f46!important;font:inherit!important;white-space:nowrap;box-shadow:none!important}
@@ -88,4 +88,5 @@
 .edu-app-top .edu-top-steps .rt-seg{flex:none;flex-wrap:nowrap;background:transparent;border:0;padding:0;box-shadow:none}
 .edu-app-top .ws-main,.edu-app-top .al-main{padding-bottom:1rem!important}
 .edu-app-top .edu-sub-toast{bottom:16px!important}
+.edu-app-top .edu-desk-nav{display:none!important}
 }
