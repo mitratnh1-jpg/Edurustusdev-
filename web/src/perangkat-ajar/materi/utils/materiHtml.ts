@@ -51,7 +51,7 @@ export interface Slide {
   /** Teks kaya (tebal, miring, garis bawah, poin, rata teks) dari editor tulisan; HTML tersaring. Bila terisi, menggantikan isi/blok saat dirender. */
   rich?: string;
   ikonJudul?: string;
-  /** Dikunci untuk murid: murid tidak bisa lanjut ke slide berikutnya sebelum semua isian slide ini terisi. Guru di pratinjau tidak dikunci. */
+  /** Gembok untuk murid. Slide soal otomatis terkunci (kosong = terkunci): murid tidak bisa lanjut sebelum semua isian terisi. `false` = gembok dibuka guru. Slide lain hanya terkunci bila `true`. Guru di pratinjau tidak terkena kunci. */
   kunci?: boolean;
   /** Foto dan video bertautan dengan rata dan bingkai pilihan guru. */
   media?: SlideMedia[];
@@ -126,11 +126,14 @@ export interface DeckOpsi {
   logo?: string;
   /** Preset desain opsional (Academic Clean, Expressive Learning, Technical/Vocational). Hanya mengubah design token. */
   preset?: PresetDeck;
-  /** Slide Refleksi dikunci untuk murid sampai semua refleksi terisi. */
+  /** Slide Refleksi otomatis terkunci untuk murid sampai semua refleksi terisi (kosong = terkunci). `false` = gembok dibuka guru. */
   kunciRefleksi?: boolean;
 }
 
 export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '', efek: 'geser' };
+
+/** Status gembok slide untuk murid. Slide soal otomatis terkunci kecuali guru membukanya (kunci === false). */
+export const slideTerkunci = (s: Slide): boolean => (s.kind === 'soal' ? s.kunci !== false : !!s.kunci);
 
 export const WARNA_KARTU: { kode: string; nama: string; hex: string }[] = [
   { kode: 'p', nama: 'Merah muda', hex: '#ff8fab' },
@@ -1016,7 +1019,8 @@ function slideKirim(kirim: KirimOpsi): string {
 
 /** Penanda kunci slide (hanya terlihat di pratinjau guru) dan pesan singkat saat murid mencoba lanjut. */
 const CSS_GURU = String.raw`#ax #axlk{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:88%;z-index:70;background:var(--k,#111);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:.9rem;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}#ax #axlk.show{opacity:1}
-#ax.gu .s[data-kunci]:before{content:"\1F512 Dikunci untuk murid";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px solid var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}`;
+#ax.gu .s[data-kunci]:before{content:"\1F512 Dikunci untuk murid";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px solid var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}
+#ax.gu .s[data-buka]:before{content:"\1F513 Gembok dibuka guru";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px dashed var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}`;
 
 const CSS_KONSEP = '#ax .kn{margin:0 0 8px;font-size:12px;font-weight:700;opacity:.75;letter-spacing:.02em}';
 
@@ -1079,14 +1083,14 @@ export function buildMateriHtml(
       // Diagram proses yang memuat persis semua butir menggantikan kartu, agar tidak tampil dua kali.
       const kembar = !!vis && visualMenggantikanIsi(s.isi, s.visualIntent);
       const badan = kembar ? '' : isiSlide(s);
-      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}${s.kunci ? ' data-kunci="1"' : ''}><h2>${htmlIkonJudul(ikonJudulSlide(s, i, opsi))}${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${renderMediaPosisi(s.media, 'atas')}${vis}${badan}${renderMediaPosisi(s.media, 'bawah')}</section>`;
+      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}${slideTerkunci(s) ? ' data-kunci="1"' : s.kind === 'soal' ? ' data-buka="1"' : ''}><h2>${htmlIkonJudul(ikonJudulSlide(s, i, opsi))}${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${renderMediaPosisi(s.media, 'atas')}${vis}${badan}${renderMediaPosisi(s.media, 'bawah')}</section>`;
     })
     .join('');
 
   // Halaman tunggal: tandai slide yang diedit; skrip deck hanya memakai slide bertanda ini (sampul dan penutup tetap ada di DOM tetapi tersembunyi).
   const isiTampil = halamanTunggal ? isi.replace('<section class="s', '<section class="s pt') : isi;
   const tunggal = (j: string): string => (halamanTunggal ? j.replace("R.querySelectorAll('.s')", "R.querySelectorAll('.s.pt')") : j);
-  const akhir = slideRefleksi(unit, !!opsi.kunciRefleksi) + slideKirim(kirim);
+  const akhir = slideRefleksi(unit, opsi.kunciRefleksi !== false) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
   const adaKaya = daftar.some((x) => x.kind !== 'soal' && adaPenandaKaya(x.isi));
   const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading' || b.type === 'text'));
