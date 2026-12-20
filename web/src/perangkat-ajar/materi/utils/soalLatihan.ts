@@ -6,6 +6,7 @@
  *   Pilihan Ganda Kompleks : Soal | A. opsi | B. opsi | C. opsi | Kunci: A, C
  *   Benar / Salah          : Pernyataan | Kunci: Benar
  *   Menjodohkan            : Instruksi | kiri = kanan | kiri = kanan
+ *                            (kiri atau kanan boleh berupa tautan gambar https://..., mis. "https://... = Router"; murid menarik jawaban ke kotak di samping soal)
  *   Isian Singkat          : Soal | Isian: jawaban1; jawaban2
  *   Uraian                 : Soal => pedoman jawaban   (pedoman boleh kosong)
  * Media opsional di akhir baris, dipisah |:
@@ -113,7 +114,8 @@ function parseInti(line: string): Soal {
     }
   }
   if (parts.length >= 3) {
-    const pasangan = parts.slice(1).map((p) => /^(.+?)\s*=\s*(.+)$/.exec(p));
+    // Tanda " = " (berspasi) dicari dulu agar tautan gambar yang memuat "=" (mis. ?id=) tidak terpotong.
+    const pasangan = parts.slice(1).map((p) => /^(.+?)\s+=\s+(.+)$/.exec(p) || /^(.+?)\s*=\s*(.+)$/.exec(p));
     if (pasangan.every(Boolean)) return { tipe: 'jodoh', q, pasangan: pasangan.map((p) => [p![1], p![2]]) };
   }
   const [tanya, ...rest] = line.split('=>');
