@@ -236,6 +236,12 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     [activeUnit, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep]
   );
 
+  // Pratinjau guru: navigasi bebas (tanpa kunci), nilai tidak dikirim; hanya dibangun saat panel slide terbuka.
+  const htmlGuru = useMemo(
+    () => (activeUnit && slideOpen ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep, false, true) : ''),
+    [activeUnit, slideOpen, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep]
+  );
+
   if (!activeUnit || !materiForm) {
     return (
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-12">
@@ -512,7 +518,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           opsi={deckOpsi}
           onOpsi={simpanDeckOpsi}
           logoIdentitas={/^https:\/\//.test(ws.identity.logoSekolah || '')}
-          htmlPratinjau={slideOpen ? htmlUnit : undefined}
+          htmlPratinjau={slideOpen ? htmlGuru : undefined}
           bangunHtmlSlide={(s) => buildMateriHtml(activeUnit, ws.identity, [s], kirim, deckOpsi, judulKonsep, true)}
           onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
