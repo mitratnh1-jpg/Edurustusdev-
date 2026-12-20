@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Slide } from '../materi/utils/materiHtml';
+import { slideTerkunci, type Slide } from '../materi/utils/materiHtml';
 import { KARTU_BIRU } from './slideKartu';
-import { Monitor, Smartphone } from 'lucide-react';
+import { Lock, Monitor, Smartphone, Unlock } from 'lucide-react';
 
 /** Pratinjau HTML hasil render yang sama dengan ekspor: tampilan desktop (lebar) dan ponsel (±375 px). Iframe disandbox tanpa akses origin. */
 export const SlidePratinjauPanel: React.FC<{
@@ -12,7 +12,7 @@ export const SlidePratinjauPanel: React.FC<{
   onSlides?: (next: Slide[]) => void;
   kunciRefleksi?: boolean;
   onKunciRefleksi?: (v: boolean) => void;
-}> = ({ html, awalBuka = false, slides, onSlides, kunciRefleksi = false, onKunciRefleksi }) => {
+}> = ({ html, awalBuka = false, slides, onSlides, kunciRefleksi = true, onKunciRefleksi }) => {
   const [buka, setBuka] = useState(awalBuka);
   const [mode, setMode] = useState<'desktop' | 'ponsel'>('desktop');
   const frame = useRef<HTMLIFrameElement>(null);
@@ -31,10 +31,12 @@ export const SlidePratinjauPanel: React.FC<{
     return () => window.removeEventListener('message', dengar);
   }, []);
   const soal = (slides ?? []).map((s, i) => ({ s, i })).filter((x) => x.s.kind === 'soal');
-  const setKunci = (daftar: number[], v: boolean) => {
+  // Slide soal otomatis terkunci. Terkunci = bidang kosong (otomatis); dibuka guru = `false` yang tersimpan.
+  const setKunci = (daftar: number[], terkunci: boolean) => {
     if (!slides || !onSlides) return;
-    onSlides(slides.map((s, i) => (daftar.includes(i) ? { ...s, kunci: v || undefined } : s)));
+    onSlides(slides.map((s, i) => (daftar.includes(i) ? { ...s, kunci: terkunci ? undefined : false } : s)));
   };
+  const adaTerbuka = soal.some((x) => !slideTerkunci(x.s)) || (!!onKunciRefleksi && !kunciRefleksi);
   return (
     <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Pratinjau slide">
       <div className="flex items-center justify-between gap-2">
@@ -67,31 +69,42 @@ export const SlidePratinjauPanel: React.FC<{
           <p className="text-[11px] text-neutral-600">Pratinjau guru: Anda bebas berpindah slide tanpa mengisi nama dan tanpa terkunci. Murid tetap dikunci pada slide bertanda gembok sampai semua isiannya terisi. Tombol Kirim nilai di sini hanya menampilkan nilai dan ekspresi, tidak mengirim ke siapa pun. Gambar dan video memerlukan koneksi jika sumbernya dari internet.</p>
           {slides && onSlides && (
             <fieldset className="border-2 border-stone-900 rounded-lg bg-white p-3 space-y-2">
-              <legend className="px-1 text-sm font-semibold text-neutral-900">Kunci slide untuk murid</legend>
-              <p className="text-xs text-neutral-700">Centang slide yang harus diisi murid dulu sebelum bisa lanjut ke slide berikutnya. Guru tidak terkena kunci. Pengaturan tersimpan bersama slide dan ikut ke HTML murid.</p>
+              <legend className="px-1 text-sm font-semibold text-neutral-900">Gembok slide untuk murid</legend>
+              <p className="text-xs text-neutral-700">
+                Slide soal dan Refleksi otomatis bergembok: murid tidak bisa lanjut sebelum semua isiannya terisi. Hanya guru yang bisa membuka gembok, per slide atau sekaligus. Guru sendiri tidak terkena gembok. Pengaturan tersimpan bersama slide dan ikut ke HTML murid.
+              </p>
               <div className="flex gap-2 flex-wrap">
-                <button type="button" className="rt-btn rt-btn-sm" onClick={() => { setKunci(soal.map((x) => x.i), true); onKunciRefleksi?.(true); }}>Kunci semua soal dan refleksi</button>
-                <button type="button" className="rt-btn rt-btn-sm" onClick={() => { setKunci(soal.map((x) => x.i), false); onKunciRefleksi?.(false); }}>Buka semua kunci</button>
+                <button type="button" className="rt-btn rt-btn-sm" onClick={() => { if (window.confirm('Buka gembok semua slide soal dan Refleksi? Murid akan bisa melewati slide tanpa mengisi.')) { setKunci(soal.map((x) => x.i), false); onKunciRefleksi?.(false); } }}>
+                  <Unlock className="w-3.5 h-3.5" aria-hidden /> Buka semua gembok
+                </button>
+                <button type="button" className="rt-btn rt-btn-sm" disabled={!adaTerbuka} onClick={() => { setKunci(soal.map((x) => x.i), true); onKunciRefleksi?.(true); }}>
+                  <Lock className="w-3.5 h-3.5" aria-hidden /> Gembok semua kembali
+                </button>
               </div>
               <ul className="space-y-1">
-                {soal.map(({ s, i }) => (
-                  <li key={i}>
-                    <label className="flex items-start gap-2 text-sm text-neutral-900 cursor-pointer">
-                      <input type="checkbox" className="mt-1" checked={!!s.kunci} onChange={(e) => setKunci([i], e.target.checked)} />
-                      <span>Slide {i + 2}: {s.judul || 'Soal latihan'}</span>
-                    </label>
-                  </li>
-                ))}
+                {soal.map(({ s, i }) => {
+                  const kunci = slideTerkunci(s);
+                  return (
+                    <li key={i} className="flex items-center gap-2">
+                      {kunci ? <Lock className="w-4 h-4 shrink-0" aria-hidden /> : <Unlock className="w-4 h-4 shrink-0 text-amber-700" aria-hidden />}
+                      <span className="flex-1 min-w-0 text-sm text-neutral-900 break-words">Slide {i + 2}: {s.judul || 'Soal latihan'}</span>
+                      <button type="button" className="rt-btn rt-btn-sm shrink-0" aria-pressed={!kunci} onClick={() => setKunci([i], !kunci)} aria-label={`${kunci ? 'Buka gembok' : 'Gembok kembali'} slide ${i + 2}`}>
+                        {kunci ? 'Buka gembok' : 'Gembok lagi'}
+                      </button>
+                    </li>
+                  );
+                })}
                 {onKunciRefleksi && (
-                  <li>
-                    <label className="flex items-start gap-2 text-sm text-neutral-900 cursor-pointer">
-                      <input type="checkbox" className="mt-1" checked={kunciRefleksi} onChange={(e) => onKunciRefleksi(e.target.checked)} />
-                      <span>Slide Refleksi Belajar</span>
-                    </label>
+                  <li className="flex items-center gap-2">
+                    {kunciRefleksi ? <Lock className="w-4 h-4 shrink-0" aria-hidden /> : <Unlock className="w-4 h-4 shrink-0 text-amber-700" aria-hidden />}
+                    <span className="flex-1 min-w-0 text-sm text-neutral-900">Slide Refleksi Belajar</span>
+                    <button type="button" className="rt-btn rt-btn-sm shrink-0" aria-pressed={!kunciRefleksi} onClick={() => onKunciRefleksi(!kunciRefleksi)} aria-label={`${kunciRefleksi ? 'Buka gembok' : 'Gembok kembali'} slide Refleksi`}>
+                      {kunciRefleksi ? 'Buka gembok' : 'Gembok lagi'}
+                    </button>
                   </li>
                 )}
               </ul>
-              {soal.length === 0 && <p className="text-xs text-neutral-600">Belum ada slide soal. Slide materi biasa tidak punya isian, jadi tidak perlu dikunci.</p>}
+              {soal.length === 0 && <p className="text-xs text-neutral-600">Belum ada slide soal. Slide materi biasa tidak punya isian, jadi tidak digembok.</p>}
             </fieldset>
           )}
         </>
