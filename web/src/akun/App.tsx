@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { api, appByPath, APPS, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
 import { FreeList, Hub } from './Hub';
 import { CartView, useCart } from './Cart';
-import { Frame, Ruang } from './Ruang';
+import { Frame, MenuAkun, Ruang, type MenuNav } from './Ruang';
 import { Skeleton } from './Skel';
 import { Footer } from './Footer';
 import { APP_NOTE, isApp } from '../lib/appMode';
@@ -116,8 +116,10 @@ export default function App() {
   if (!session) return <Hub flow={flow} notice={urlErr ? friendly(urlErr) : undefined} info={route === 'hapus-akun' ? 'Masuk dengan akun yang ingin dihapus. Jendela Hapus akun terbuka setelah masuk.' : undefined} />;
 
   const e = me?.entitlement, pro = isPro(e);
+  const menuPages = TABS.filter(t => t.id === 'pengumpul' || t.id === 'cadangan' || t.id === 'berkas');
+  const nav: MenuNav = { email: session.user.email || '', pages: pro ? menuPages.map(t => ({ id: t.id, label: t.label })) : [], goPage: id => go(id), logout: () => { clearHint(); db().auth.signOut(); } };
   const frameApp = route.startsWith('app/') && me ? APPS.find(a => 'app/' + a.slug === route && canOpen(e, a)) : undefined;
-  if (frameApp) return <Frame key={frameApp.slug} app={frameApp} apps={APPS.filter(a => canOpen(e, a))} go={s => go('app/' + s)} back={() => go('ruang')} trial={!!e?.trial} />;
+  if (frameApp) return <Frame key={frameApp.slug} app={frameApp} apps={APPS.filter(a => canOpen(e, a))} go={s => go('app/' + s)} back={() => go('ruang')} nav={nav} trial={!!e?.trial} />;
 
   const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
   const wait = !pro && !!e?.trial_pending, app = isApp();
@@ -138,7 +140,9 @@ export default function App() {
         <span className="eh-sp" aria-hidden="true" />
         <div className="eh-acts">
           {!app && <button type="button" className="eh-btn" onClick={() => go('keranjang')}>Keranjang{cart.length ? ` (${cart.length})` : ''}</button>}
-          <button type="button" className="eh-btn eh-danger" onClick={() => { clearHint(); db().auth.signOut(); }}>Keluar</button>
+          {app
+            ? <button type="button" className="eh-btn eh-danger" onClick={nav.logout}>Keluar</button>
+            : <MenuAkun app={null} apps={APPS.filter(a => canOpen(e, a))} nav={nav} home={() => go('ruang')} go={s => go('app/' + s)} />}
         </div>
       </div>
     </header>
@@ -168,7 +172,7 @@ export default function App() {
       {recovery && <div className="mt-4"><NewPassword done={() => setRecovery(false)} /></div>}
       {err && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{err} <button type="button" className="underline" onClick={() => reload()}>Coba lagi</button></p>}
 
-      <TabNav items={tabs.map(t => ({ id: t.id, label: `${t.label}${t.id === 'keranjang' && cart.length ? ` (${cart.length})` : ''}` }))} active={tab} onPick={id => go(id)} />
+      <TabNav items={tabs.filter(t => app || !menuPages.some(m => m.id === t.id)).map(t => ({ id: t.id, label: `${t.label}${t.id === 'keranjang' && cart.length ? ` (${cart.length})` : ''}` }))} active={tab} onPick={id => go(id)} />
       <main className="mt-4" role="tabpanel">
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
