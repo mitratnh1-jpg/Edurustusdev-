@@ -317,7 +317,7 @@
     return h('div', { class: 'qs-pick-card' + (soon ? ' soon' : '') + (cur ? ' cur' : '') },
       h('h3', {}, ({ basic: '1', connected: '2', pro: '3' })[id] + '. ' + name + (soon ? ' (segera hadir)' : '')), h('p', { class: 'qs-pick-sub' }, sub),
       h('ul', {}, lines.map(function (t) { return h('li', {}, t); })), h('p', { class: 'qs-pick-net' }, net),
-      h('button', { type: 'button', class: 'btn ' + (soon ? 'btn-line' : 'btn-sky') + ' qs-pick-btn', 'data-mode': id, 'aria-disabled': soon ? 'true' : false, onclick: function () { if (soon) { note.textContent = 'Pro Cloud belum tersedia. Untuk sekarang pilih Basic atau Connected; jenis bisa diganti kapan saja lewat tombol Ganti jenis.'; return; } if (id === 'pro') { K.save('edu.quizstudio.procloud', true); return chooseMode('connected'); } chooseMode(id); } }, soon ? 'Segera hadir' : 'Pilih ' + name));
+      h('button', { type: 'button', class: 'btn ' + (soon ? 'btn-line' : 'btn-sky') + ' qs-pick-btn', 'data-mode': id, 'aria-disabled': soon ? 'true' : false, onclick: function () { if (soon) { note.textContent = 'Pro Cloud belum tersedia. Untuk sekarang pilih Basic atau Connected; jenis bisa diganti kapan saja lewat tombol Ganti jenis.'; return; } if (id === 'pro') { window.location.assign('/akun/?next=' + encodeURIComponent('/tools/quiz-studio/') + '&pilih=quiz'); return; } chooseMode(id); } }, soon ? 'Segera hadir' : id === 'pro' ? 'Masuk untuk Pro Cloud' : 'Pilih ' + name));
   }
   function chooser() {
     var note = h('p', { class: 'muted', 'aria-live': 'polite' }), back = K.load(modeKey(), false) ? K.btn('Kembali ke editor', function () { picking = false; drawAll(); }) : null;
