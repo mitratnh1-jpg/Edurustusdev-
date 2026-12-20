@@ -45,6 +45,7 @@ export default function App() {
   const identitas = useMemo<IdentitasMateri>(() => ({ schoolName: '', mataPelajaran: data?.mapel ?? '', kelas: data?.kelas ?? '', fase: '' }), [data?.mapel, data?.kelas]);
   const kirim = useMemo(() => kirimDariQuiz(data?.kirim as Partial<QuizSettings> | undefined, ''), [data?.kirim]);
   const html = useMemo(() => (data ? buildMateriHtml(unit, identitas, data.slides, kirim, data.opsi, {}) : ''), [data, unit, identitas, kirim]);
+  const htmlGuru = useMemo(() => (data ? buildMateriHtml(unit, identitas, data.slides, kirim, data.opsi, {}, false, true) : ''), [data, unit, identitas, kirim]);
 
   const ubahKirim = (patch: Partial<DataKirim>) => setData((d) => (d ? { ...d, kirim: { ...d.kirim, ...patch } } : d));
   const ubah = (patch: Partial<DataStudio>) => setData((d) => (d ? { ...d, ...patch } : d));
@@ -190,7 +191,7 @@ export default function App() {
               opsi={data.opsi}
               onOpsi={(next: DeckOpsi) => ubah({ opsi: next })}
               logoIdentitas={false}
-              htmlPratinjau={html}
+              htmlPratinjau={htmlGuru}
               bangunHtmlSlide={(s) => buildMateriHtml(unit, identitas, [s], kirim, data.opsi, {}, true)}
               onCopyBlogger={() => salin(blogger(html, data.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
               onDownloadHtml={() => unduh(`media-${namaBerkas(data.judul)}.html`, html)}
