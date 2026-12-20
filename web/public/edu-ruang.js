@@ -31,7 +31,7 @@
       '<p class="edu-ft-txt">Versi Free mandiri. Dibuat untuk membantu kemudahan administrasi guru Indonesia. Aplikasi open source ini gratis digunakan (free to use). <a href="/privacy/">Kebijakan privasi</a></p>' +
       '<a class="edu-ft-don" href="/donasi/" target="_blank" rel="noopener">' + HEART + 'Free to donate <span aria-hidden="true">→</span></a>' +
       '<a class="edu-ft-dev" href="https://rutusdev.com" target="_blank" rel="noopener noreferrer">' + CODE + '<span>developed by @hndx07</span></a></div>' +
-      '<p class="edu-cta"><span>Ingin lebih mudah dan praktis? Beli paket PRO!</span><a href="/akun/?next=' + encodeURIComponent(ROOT) + (PL[APP] ? '&amp;pilih=' + PL[APP] : '') + '">Akses PRO</a></p>';
+      '<p class="edu-cta"><span>Ingin lebih mudah dan praktis? Coba paket PRO gratis!</span><a href="/akun/?next=' + encodeURIComponent(ROOT) + (PL[APP] ? '&amp;pilih=' + PL[APP] : '') + '">Coba PRO gratis</a></p>';
     return f;
   }
   function cta() {
