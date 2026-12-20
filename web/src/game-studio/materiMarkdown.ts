@@ -128,16 +128,26 @@ export function buatPromptAi(opts: { materi: string; subject: string; className:
     petunjuk ? '- Petunjuk dan Pembahasan masing-masing tepat 1 kalimat. Petunjuk tidak boleh menyebut jawaban.' : '- Pembahasan tepat 1 kalimat.',
     sort ? '- Isi juga bagian Kelompok sesuai alur game di atas.' : '- Jangan menulis bagian Kelompok.',
     '',
-    'ATURAN KELUARAN (WAJIB DIPATUHI)',
-    '- Balas HANYA dengan teks Markdown sesuai FORMAT. Baris pertama jawaban harus diawali "# ".',
-    '- Dilarang menulis salam, pengantar, penutup, catatan, saran, atau penjelasan apa pun di luar FORMAT.',
-    '- Dilarang memakai blok kode (```), tabel, HTML, emoji, huruf tebal (**), huruf miring, atau rumus LaTeX. Tulis rumus dengan teks biasa, misalnya x^2 atau H2O.',
+    'ATURAN KELUARAN (WAJIB DIPATUHI, GURU AKAN MENYALIN JAWABANMU APA ADANYA)',
+    '- Balas dengan SATU blok kode saja: baris pertama ```markdown, isi sesuai FORMAT, baris terakhir ```. Satu blok itu adalah seluruh jawabanmu.',
+    '- Tidak boleh ada satu huruf pun di luar blok kode: tanpa salam, pengantar, penutup, catatan, saran, ajakan, atau penjelasan.',
+    '- Di dalam blok kode dilarang memakai tabel, HTML, emoji, huruf tebal (**), huruf miring, atau rumus LaTeX. Tulis rumus dengan teks biasa, misalnya x^2 atau H2O.',
+    '- Baris pertama di dalam blok kode harus diawali "# " lalu judul. Tutup isi dengan baris "## Selesai" dan jangan menulis apa pun setelahnya selain penutup blok kode.',
     '- Tandai jawaban benar dengan "- [x]" dan pilihan lain dengan "- [ ]". Jangan beri huruf A/B/C/D di depan pilihan.',
     `- Setiap soal diikuti baris keterangan yang diawali "> " dengan label berikut, berurutan, satu baris per label: ${label.join(', ')}.`,
-    '- Tutup jawaban dengan baris "## Selesai" dan jangan menulis apa pun setelahnya.',
+    '- Jangan bertanya balik. Bila materi kurang lengkap, tetap buat soal terbaik dari materi yang ada.',
+    '',
+    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan)',
+    `- Jumlah soal tepat ${opts.jumlah}, bernomor 1 sampai ${opts.jumlah}.`,
+    '- Setiap soal punya tepat satu "- [x]".',
+    `- Setiap soal punya semua baris keterangan: ${label.join(', ')}.`,
+    sort ? '- Bagian Kelompok ada, 2 sampai 4 kelompok, tidak ada istilah yang muncul dua kali.' : '- Tidak ada bagian Kelompok.',
+    '- Tidak ada teks di luar blok kode.',
     '',
     'FORMAT (salin strukturnya, ganti isinya)',
+    '```markdown',
     contohMarkdown(opts.genre),
+    '```',
   ].join('\n');
 }
 
@@ -221,6 +231,12 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
       continue;
     }
     if ((m = /^[-*+]\s+(.+)$/.exec(line))) { cur.options.push(bersih(m[1].replace(/^[A-Ea-e][.)]\s+/, ''), 120)); continue; }
+    if ((m = /^>?\s*(?:jawaban|kunci)(?:\s+benar)?\s*:\s*\(?([A-Ea-e])\)?\b/i.exec(line)) && cur.options.length) {
+      const idx = m[1].toLowerCase().charCodeAt(0) - 97;
+      if (idx < cur.options.length) cur.correct = [idx];
+      continue;
+    }
+    if ((m = /^[A-Ea-e][.)]\s+(.+)$/.exec(line))) { cur.options.push(bersih(m[1], 120)); continue; }
     if ((m = /^>\s*istilah\s*:\s*(.+)$/i.exec(line))) { cur.term = bersih(m[1], 56); continue; }
     if ((m = /^>\s*kategori\s*:\s*(.+)$/i.exec(line))) { cur.category = bersih(m[1], 48); continue; }
     if ((m = /^>\s*(pembahasan|penjelasan)\s*:\s*(.+)$/i.exec(line))) { cur.explanation = bersih(m[2], 280); continue; }

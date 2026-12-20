@@ -47,6 +47,7 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
   const [pilih, setPilih] = useState<Record<string, string>>({});
   const [pesan, setPesan] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [konv, setKonv] = useState<import('../../akun/nilaiHadir').KonversiXp>({ min: 1, target: 100 });
 
   useEffect(() => {
     let hidup = true;
@@ -54,6 +55,7 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
       .then(async m => {
         if (!hidup) return;
         setMod(m);
+        setKonv(m.nh.muatKonversi(linkId));
         if (!m.lib.configured) throw new Error('Masuk ke akun Rutusdev Edu untuk menyambungkan nilai ke Hadir.');
         const sb = m.lib.db();
         const { data } = await sb.auth.getSession();
@@ -82,7 +84,13 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
     };
   }, [linkId]);
 
-  const kiriman = useMemo(() => (mod ? mod.nh.kirimanGame(linkId, sessions) : []), [mod, linkId, sessions]);
+  const kiriman = useMemo(() => (mod ? mod.nh.kirimanGame(linkId, sessions, konv) : []), [mod, linkId, sessions, konv]);
+  const ubahKonv = (b: Partial<import('../../akun/nilaiHadir').KonversiXp>) => {
+    if (!mod) return;
+    const n = mod.nh.rapikanKonversi({ ...konv, ...b });
+    setKonv(n);
+    mod.nh.simpanKonversi(linkId, n);
+  };
   const k = kelas?.find(x => x.id === kid);
   const cocok = kiriman;
 
@@ -166,7 +174,7 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
     <section className="rounded-xl border border-[#e5e0da] bg-[#f4f1ec] p-4 space-y-3" aria-labelledby={`gs-hadir-${linkId}`}>
       <div>
         <h4 id={`gs-hadir-${linkId}`} className="text-sm font-bold text-[#080b14]">Masukkan ke nilai Hadir</h4>
-        <p className="text-xs text-zinc-600 mt-0.5">Nilai = skor ÷ skor maksimal × 100, diambil dari percobaan terbaik murid yang selesai. Nama dicocokkan dengan daftar murid di Hadir.</p>
+        <p className="text-xs text-zinc-600 mt-0.5">XP game diubah menjadi nilai 1-100 sebelum masuk ke Hadir. Diambil dari percobaan terbaik murid yang selesai. Nama dicocokkan dengan daftar murid di Hadir.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block text-xs font-semibold text-zinc-700">
@@ -189,6 +197,17 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
       </div>
       {k && (
         <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-zinc-700">
+              Nilai terendah murid yang selesai (1-90)
+              <input type="number" inputMode="numeric" min={1} max={90} className="gs-input mt-1" value={konv.min} onChange={e => ubahKonv({ min: Number(e.target.value) })} />
+            </label>
+            <label className="block text-xs font-semibold text-zinc-700">
+              Nilai 100 diperoleh pada XP (% dari XP maksimal)
+              <input type="number" inputMode="numeric" min={10} max={100} className="gs-input mt-1" value={konv.target} onChange={e => ubahKonv({ target: Number(e.target.value) })} />
+            </label>
+          </div>
+          <p className="text-xs text-zinc-600">Contoh: terendah 50 dan target 80% berarti XP 0 jadi nilai 50, XP 80% dari maksimal atau lebih jadi nilai 100. Pengaturan ini tersimpan di peramban ini dan dipakai juga oleh pemasukan otomatis.</p>
           <label className="flex items-start gap-2 text-xs text-zinc-700">
             <input type="checkbox" className="mt-0.5" checked={auto} onChange={e => gantiAuto(e.target.checked)} />
             <span>Masukkan otomatis setiap Hadir dibuka: hanya nama yang sama persis dan kolom yang masih kosong.</span>
@@ -201,10 +220,11 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
             <p className="text-xs text-zinc-600">Belum ada murid yang menyelesaikan game ini. Nyalakan pemasukan otomatis agar nilai masuk sendiri ke kelas {k.nama}.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs border-collapse tabular-nums min-w-[460px]">
+              <table className="w-full text-xs border-collapse tabular-nums min-w-[520px]">
                 <thead>
                   <tr className="border-b border-[#e5e0da] text-left text-zinc-600">
                     <th className="py-1.5 pr-2">Nama di game</th>
+                    <th className="py-1.5 pr-2">XP</th>
                     <th className="py-1.5 pr-2">Nilai</th>
                     <th className="py-1.5 pr-2">Murid di Hadir</th>
                     <th className="py-1.5">Nilai di Hadir</th>
@@ -214,7 +234,8 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
                   {cocok.slice(0, 300).map(r => (
                     <tr key={r.id} className="border-b border-[#e5e0da]/70 last:border-0">
                       <td className="py-1.5 pr-2 font-semibold break-words">{r.name}</td>
-                      <td className="py-1.5 pr-2">{nh.skor(r)}</td>
+                      <td className="py-1.5 pr-2">{String(r.result?.xp ?? '-')}/{String(r.result?.xp_max ?? '-')}</td>
+                      <td className="py-1.5 pr-2 font-bold">{nh.skor(r)}</td>
                       <td className="py-1.5 pr-2">
                         <select className="gs-input !py-1 !text-xs" aria-label={`Murid di Hadir untuk ${r.name}`} value={pilih[r.id] || ''} onChange={e => setPilih({ ...pilih, [r.id]: e.target.value })}>
                           <option value="">Lewati</option>

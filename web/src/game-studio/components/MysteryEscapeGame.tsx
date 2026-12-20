@@ -506,6 +506,7 @@ export function MysteryEscapeGame({
   const facingRef = useRef(1);
   const walkPhaseRef = useRef(0);
   const speedRef = useRef(0);
+  const stepIdxRef = useRef(0);
   const reactionRef = useRef<{ pose: 'celebrate' | 'hurt' | 'interact'; until: number }>({ pose: 'celebrate', until: 0 });
   const charAnimRef = useRef<CharacterAnimState>(createCharacterAnimState());
   const targetXRef = useRef<number | null>(null);
@@ -887,6 +888,11 @@ export function MysteryEscapeGame({
           facingRef.current = dir > 0 ? 1 : -1;
           speedRef.current += (mag - speedRef.current) * (1 - Math.exp(-11 * dt));
           walkPhaseRef.current += dt * (8.8 + speedRef.current * 4.5);
+          const stepNow = Math.floor(walkPhaseRef.current / Math.PI);
+          if (stepNow !== stepIdxRef.current) {
+            stepIdxRef.current = stepNow;
+            sound.footstep();
+          }
         } else {
           speedRef.current *= Math.pow(0.001, dt);
           if (speedRef.current > 0.04) walkPhaseRef.current += dt * (6.5 * speedRef.current);
@@ -1392,7 +1398,11 @@ export function MysteryEscapeGame({
     completedRef.current = true;
     setFinished(true);
     setOutOfLives(failed);
-    sound.win();
+    if (failed) sound.scream(0.9);
+    else {
+      sound.win();
+      sound.cheer();
+    }
     if (!failed) awardXpOnce(`s:esc-finish:${game.id}`, 'skill', XP_RULES.areaComplete);
     const snap: EngineSnapshot = {
       score: nextScore,
@@ -1602,7 +1612,13 @@ export function MysteryEscapeGame({
           pose: res.correct ? 'celebrate' : 'hurt',
           until: performance.now() + (res.correct ? 1400 : 850),
         };
-        res.correct ? sound.correct() : sound.wrong();
+        if (res.correct) {
+          sound.correct();
+          sound.cheer();
+        } else {
+          sound.wrong();
+          sound.oops();
+        }
       } catch (err) {
         setPickedIndex(null);
         setSubmitError(err instanceof Error ? err.message : 'Gagal memeriksa jawaban di server.');
@@ -1637,7 +1653,13 @@ export function MysteryEscapeGame({
       setAttemptedMap(prev => ({ ...prev, [activeMission.id]: prevTries + 1 }));
     }
     reactionRef.current = { pose: ok ? 'celebrate' : 'hurt', until: performance.now() + (ok ? 1400 : 850) };
-    ok ? sound.correct() : sound.wrong();
+    if (ok) {
+      sound.correct();
+      sound.cheer();
+    } else {
+      sound.wrong();
+      sound.oops();
+    }
     setFeedback({
       missionId: activeMission.id,
       correct: ok,

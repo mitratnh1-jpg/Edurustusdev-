@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Pencil, Play, Plus, Share2, Users } from 'lucide-react';
+import { Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
 import { GenreArt } from './components/GenreArt';
+import { AppFooter } from './components/AppFooter';
 import { TutorialPro } from './components/TutorialPro';
 import { FullscreenGuard } from './components/FullscreenGuard';
 import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
@@ -77,7 +78,6 @@ import type {
 
 const EditorView = lazy(() => import('./components/EditorView').then(m => ({ default: m.EditorView })));
 const RoomView = lazy(() => import('./components/RoomView').then(m => ({ default: m.RoomView })));
-const ResultsView = lazy(() => import('./components/ResultsView').then(m => ({ default: m.ResultsView })));
 const PlansView = lazy(() => import('./components/PlansView').then(m => ({ default: m.PlansView })));
 const JoinView = lazy(() => import('./components/JoinView').then(m => ({ default: m.JoinView })));
 const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ default: m.SharePanel })));
@@ -100,7 +100,7 @@ const MysteryEscapeGame = lazy(() => import('./components/MysteryEscapeGame').th
 const QuizRacingGame = lazy(() => import('./components/QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
 const MysteryIsland3D = lazy(() => import('./components/MysteryIsland3D').then(m => ({ default: m.MysteryIsland3D })));
 
-type TabId = 'library' | 'editor' | 'rooms' | 'results' | 'plans' | 'join';
+type TabId = 'library' | 'editor' | 'rooms' | 'plans' | 'join';
 
 interface PlaySession {
   game: GameRecord;
@@ -138,7 +138,6 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
   { id: 'library', label: 'Permainan' },
   { id: 'editor', label: 'Editor' },
   { id: 'rooms', label: 'Ruang Kelas' },
-  { id: 'results', label: 'Laporan' },
   { id: 'plans', label: 'Paket' },
 ];
 
@@ -191,7 +190,7 @@ export function App() {
   };
   const canCampaign = tier !== 'free' && allowedGenres.filter(x => x !== 'mystery-island-3d').length >= 2;
   const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
-  const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || canRooms) && (item.id !== 'plans' || tier !== 'free'));
+  const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || tier !== 'free') && (item.id !== 'plans' || tier !== 'free'));
 
   const navRef = useRef({ play: false, map: false, tab: 'library' as TabId });
   navRef.current = { play: Boolean(playSession), map: Boolean(campaign), tab };
@@ -745,7 +744,7 @@ export function App() {
       difficulty: playSession.difficulty,
     });
     setStore(next);
-    flash('Hasil permainan tercatat di Laporan lokal.');
+    flash('Hasil permainan tercatat.');
   }
 
   function defaultInstructionsForGenre(g: GameGenre): string {
@@ -1008,74 +1007,46 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#fcfbfa] text-[#080b14]">
-      <header className="sticky top-0 z-30 border-b border-[#e5e0da] bg-[#fcfbfa]/95 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center gap-3">
-          <a href="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap" aria-label="Beranda Rutusdev Edu">
-            <img src="/logo-mark.svg" width={28} height={28} alt="" className="w-7 h-7" />
-            <span className="leading-none">
-              <span className="block text-[11px] font-medium text-zinc-600">Rutusdev Edu</span>
-              <span className="block text-sm font-extrabold tracking-tight">Game Studio</span>
-            </span>
+      <header className="eh-top print:hidden">
+        <div className="eh-nav">
+          <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
+            <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
+            <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
           </a>
-
-          <nav className="hidden md:flex items-center gap-1 mx-auto" aria-label="Navigasi Game Studio">
-            {navItems.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id === 'editor') {
-                    setEditingGame(null);
-                    setEditorKind('game');
-                  }
-                  setTab(item.id);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  tab === item.id
-                    ? 'bg-[#080b14] text-white'
-                    : 'text-zinc-700 hover:bg-[#f4f1ec]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-2 shrink-0">
-            {!freeOnly && <button
-              type="button"
-              onClick={() => setTab('join')}
-              className="gs-btn-primary px-3.5 py-2 text-sm whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
-            >
-              <Users className="w-4 h-4" />
-              <span>Gabung Kode</span>
-            </button>}
-          </div>
-        </div>
-
-        <div className="md:hidden border-t border-[#e5e0da] overflow-x-auto">
-          <div className="flex items-center gap-1 px-3 py-2 min-w-max">
-            {navItems.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id === 'editor') {
-                    setEditingGame(null);
-                    setEditorKind('game');
-                  }
-                  setTab(item.id);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${
-                  tab === item.id ? 'bg-[#080b14] text-white' : 'text-zinc-700'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <span className="eh-app text-left">
+            <b>Game Studio</b>
+            <small>Game belajar untuk murid</small>
+          </span>
+          <span className="eh-sp" aria-hidden="true" />
+          <div className="eh-acts">
+            <a className="eh-btn eh-free eh-hide-sm" href="/apps/">Semua aplikasi</a>
           </div>
         </div>
       </header>
+
+      <nav className="max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3" aria-label="Navigasi Game Studio">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {navItems.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={tab === item.id ? 'page' : undefined}
+              onClick={() => {
+                if (item.id === 'editor') {
+                  setEditingGame(null);
+                  setEditorKind('game');
+                }
+                setTab(item.id);
+              }}
+              className={`px-4 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                tab === item.id ? 'bg-[#080b14] border-[#080b14] text-white' : 'bg-white border-[#d3cdc5] text-neutral-800 hover:bg-[#f4f1ee]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6">
         {appMode === 'local' && !freeOnly && (
@@ -1373,6 +1344,13 @@ export function App() {
                 allowedGenres={allowedGenres}
               />
             )}
+            {tab === 'rooms' && !canRooms && (
+              <section className="gs-sand p-5 space-y-2">
+                <h2 className="text-lg font-extrabold">Ruang Kelas belum terbuka di paket Anda</h2>
+                <p className="text-sm text-zinc-700">Ruang Kelas dipakai guru untuk mengatur sesi bersama satu kelas dan membuka kode ruang. Fitur ini tersedia di paket PRO dan paket khusus game kelas.</p>
+                <a href="/akun/" className="gs-btn-primary inline-flex px-4 py-2 text-sm">Lihat paket di Akun</a>
+              </section>
+            )}
             {tab === 'rooms' && canRooms && (
               <RoomView
                 mode={dataMode}
@@ -1386,19 +1364,6 @@ export function App() {
                 onOpenJoinDemo={code => {
                   setJoinCode(code);
                   setTab('join');
-                }}
-              />
-            )}
-            {tab === 'results' && (
-              <ResultsView
-                results={results}
-                onClear={() => {
-                  if (dataMode === 'api') {
-                    flash('Riwayat server dikelola otomatis dengan masa retensi 180 hari.');
-                    return;
-                  }
-                  setStore(clearResults(store));
-                  flash('Riwayat laporan dihapus.');
                 }}
               />
             )}
@@ -1424,14 +1389,7 @@ export function App() {
         )}
       </main>
 
-      <footer className="border-t border-[#e5e0da] py-5 px-3 sm:px-6 text-xs text-zinc-600">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <span>
-            Rutusdev Edu Game Studio · {TIER_LABEL[tier]} · {dataMode === 'api' ? 'Tersimpan di server akun' : appMode === 'local' && !freeOnly ? 'Mode pratinjau lokal' : 'Tersimpan di peramban ini, tanpa server'}
-          </span>
-          <a href="/akun/" className="font-semibold text-[#0369a1] hover:underline">Kelola Akun & Paket</a>
-        </div>
-      </footer>
+      <AppFooter />
 
       {linkGame && (
         <Suspense fallback={null}>

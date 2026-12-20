@@ -29,6 +29,8 @@ class SoundEngine {
   private reverbSend: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
+  private stepSide = false;
+  private lastStep = 0;
   private volume = readStoredVolume();
 
   setMuted(m: boolean) {
@@ -220,6 +222,77 @@ class SoundEngine {
   private riser(dur: number, from: number, to: number, gain: number, delay = 0) {
     this.noiseBurst(dur, from, to, 1.2, gain, delay, 'bandpass', 0.5);
     this.tone(from / 4, to / 4, dur, 'sawtooth', gain * 0.55, delay, 0.4);
+  }
+
+  private voice(f0: number, f1: number, dur: number, gainPeak: number, delay = 0, formants: [number, number] = [800, 1250], vibrato = 0) {
+    const ctx = this.ensure();
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime + delay;
+    const end = t + dur;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(60, f1), end);
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, t);
+    bus.gain.linearRampToValueAtTime(gainPeak, t + Math.min(0.05, dur * 0.25));
+    bus.gain.setValueAtTime(gainPeak, t + dur * 0.6);
+    bus.gain.exponentialRampToValueAtTime(0.0001, end);
+    for (const fc of formants) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = fc;
+      bp.Q.value = 5;
+      const g = ctx.createGain();
+      g.gain.value = fc === formants[0] ? 1 : 0.7;
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(bus);
+    }
+    if (vibrato > 0) {
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = 6.5;
+      depth.gain.value = vibrato;
+      lfo.connect(depth);
+      depth.connect(osc.frequency);
+      lfo.start(t);
+      lfo.stop(end + 0.02);
+    }
+    this.route(bus, ctx, 0.25);
+    osc.start(t);
+    osc.stop(end + 0.02);
+  }
+
+  footstep() {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastStep < 110) return;
+    this.lastStep = now;
+    this.stepSide = !this.stepSide;
+    const k = this.stepSide ? 1 : 0.88;
+    this.noiseBurst(0.07, 520 * k, 170, 1.1, 0.07, 0, 'lowpass', 0.06);
+    this.tone(96 * k, 52, 0.08, 'sine', 0.05, 0, 0.04);
+  }
+
+  scream(pitch = 1) {
+    buzz([60, 30, 90]);
+    this.voice(430 * pitch, 880 * pitch, 0.22, 0.34, 0, [850, 1300], 14);
+    this.voice(880 * pitch, 340 * pitch, 0.62, 0.34, 0.2, [800, 1200], 22);
+    this.noiseBurst(0.5, 3200, 1400, 1.2, 0.05, 0.1, 'bandpass', 0.3);
+  }
+
+  oops() {
+    buzz([30, 30, 50]);
+    this.voice(430, 320, 0.16, 0.26, 0, [650, 1050]);
+    this.voice(360, 230, 0.26, 0.26, 0.2, [500, 900]);
+  }
+
+  cheer() {
+    buzz([20, 30, 20, 30, 40]);
+    this.voice(330, 560, 0.2, 0.28, 0, [720, 1150]);
+    this.voice(480, 780, 0.34, 0.3, 0.17, [760, 1250], 8);
+    this.chord([659.25, 783.99, 1046.5], 0.3, 0.12, 0.2, 'triangle');
+    this.noiseBurst(0.3, 3000, 8000, 1.4, 0.05, 0.2, 'highpass', 0.6);
   }
 
   jump() {

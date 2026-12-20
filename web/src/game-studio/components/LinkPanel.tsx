@@ -16,12 +16,6 @@ const jamWib = (iso: string) => new Date(iso).toLocaleTimeString('id-ID', { hour
 const durasi = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const STATUS: Record<LinkRow['status'], string> = { active: 'Aktif', closed: 'Ditutup', expired: 'Habis masa berlaku' };
 
-function csvSel(v: string | number): string {
-  const t = String(v);
-  const aman = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
-  return /[",\n;]/.test(aman) ? `"${aman.replace(/"/g, '""')}"` : aman;
-}
-
 async function salinTeks(teks: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(teks);
@@ -110,21 +104,29 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
     await muat();
   });
 
-  function unduhCsv() {
+  async function unduhExcel() {
     if (!laporan) return;
-    const kepala = ['Nama', 'Kelas', 'Status', 'Skor', 'Skor Maks', 'Benar', 'Salah', 'Soal Dijawab', 'Jumlah Soal', 'Durasi', 'Mulai', 'Selesai'];
-    const baris = laporan.sessions.map(s => [
-      s.player_name, s.class_name, s.status === 'completed' ? 'Selesai' : s.status === 'running' ? 'Berjalan' : 'Kedaluwarsa',
-      s.score, s.max_score, s.correct_count, s.wrong_count, s.missions_done, s.missions_total, durasi(s.duration_sec),
-      `${tglAngka(s.started_at)} ${jamWib(s.started_at)}`, s.finished_at ? `${tglAngka(s.finished_at)} ${jamWib(s.finished_at)}` : '',
-    ]);
-    const isi = [kepala, ...baris].map(r => r.map(csvSel).join(';')).join('\r\n');
-    const blob = new Blob(['\ufeff' + isi], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `nilai-${laporan.link.title.replace(/[^\w-]+/g, '-').slice(0, 40)}.csv`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const [XLSX, nh] = await Promise.all([import('xlsx'), import('../../akun/nilaiHadir')]);
+    const k = nh.muatKonversi(laporan.link.id);
+    const baris = laporan.sessions.map(s => ({
+      Nama: s.player_name,
+      Kelas: s.class_name,
+      Status: s.status === 'completed' ? 'Selesai' : s.status === 'running' ? 'Berjalan' : 'Kedaluwarsa',
+      XP: s.score,
+      'XP Maksimal': s.max_score,
+      'Nilai (1-100)': s.status === 'completed' && s.max_score > 0 ? nh.xpKeNilai(s.score, s.max_score, k) : '',
+      Benar: s.correct_count,
+      Salah: s.wrong_count,
+      'Soal Dijawab': s.missions_done,
+      'Jumlah Soal': s.missions_total,
+      Durasi: durasi(s.duration_sec),
+      Mulai: `${tglAngka(s.started_at)} ${jamWib(s.started_at)}`,
+      Selesai: s.finished_at ? `${tglAngka(s.finished_at)} ${jamWib(s.finished_at)}` : '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(baris.length ? baris : [{ Info: 'Belum ada murid yang masuk.' }]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Nilai Game');
+    XLSX.writeFile(wb, `nilai-${laporan.link.title.replace(/[^\w-]+/g, '-').slice(0, 40)}.xlsx`);
   }
 
   const aktif = links.filter(l => l.status === 'active').length;
@@ -222,7 +224,7 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
           <section className="gs-card p-4 space-y-3" aria-labelledby="gs-link-lapor">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 id="gs-link-lapor" className="text-sm font-bold">Hasil murid ({laporan.sessions.length})</h3>
-              <button type="button" onClick={unduhCsv} disabled={!laporan.sessions.length} className="gs-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">Unduh CSV</button>
+              <button type="button" onClick={unduhExcel} disabled={!laporan.sessions.length} className="gs-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">Unduh Excel</button>
             </div>
             <p className={`text-xs ${laporan.monitor.spike ? 'font-semibold text-red-800' : 'text-zinc-600'}`}>
               {laporan.monitor.spike ? 'Lonjakan: ' : ''}{laporan.monitor.starts_10m} murid masuk dalam 10 menit terakhir, {laporan.monitor.starts_1h} dalam 1 jam.
@@ -237,7 +239,7 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
                     <tr className="border-b border-[#e5e0da] text-left text-zinc-600">
                       <th className="py-1.5 pr-2">Nama</th>
                       <th className="py-1.5 pr-2">Kelas</th>
-                      <th className="py-1.5 pr-2">Skor</th>
+                      <th className="py-1.5 pr-2">XP</th>
                       <th className="py-1.5 pr-2">Benar</th>
                       <th className="py-1.5 pr-2">Durasi</th>
                       <th className="py-1.5">Selesai</th>

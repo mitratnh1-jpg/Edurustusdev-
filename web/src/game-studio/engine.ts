@@ -115,6 +115,7 @@ export class PlatformGameEngine {
   private scaleX = 1;
   private scaleY = 1;
   private walkPhase = 0;
+  private stepIdx = 0;
   private charAnim: CharacterAnimState = createCharacterAnimState();
   private cheerTimer = 0;
   private hurtTimer = 0;
@@ -398,6 +399,7 @@ export class PlatformGameEngine {
         this.correctCount += 1;
         this.cheerTimer = 1.15;
         sound.correct();
+        sound.cheer();
         const burstX = missionObj ? missionObj.x : this.px + this.pw / 2;
         this.spawnBurst(burstX, GROUND_Y - 64, '#10b981', 22);
         this.spawnBurst(burstX, GROUND_Y - 64, '#facc15', 16);
@@ -417,6 +419,7 @@ export class PlatformGameEngine {
         this.wrongCount += 1;
         this.hurtTimer = 0.7;
         sound.wrong();
+        sound.oops();
         this.spawnBurst(this.px + this.pw / 2, this.py + 12, '#f59e0b', 12);
         if (this.allowRetryOnWrong) {
           this.cb.onStoryEvent?.(`Pos ${mIdx + 1} belum terbuka. Pelajari pembahasannya lalu coba lagi.`, 'retry');
@@ -441,6 +444,7 @@ export class PlatformGameEngine {
     this.wrongCount += 1;
     this.hurtTimer = 0.7;
     sound.wrong();
+    sound.oops();
     this.spawnBurst(this.px + this.pw / 2, this.py + 12, '#f59e0b', 10);
     this.emitSnapshot(true);
   }
@@ -760,6 +764,7 @@ export class PlatformGameEngine {
           this.vx = -this.facing * 240;
           this.score = Math.max(0, this.score - 10);
           sound.wrong();
+          sound.scream();
           this.spawnBurst(cx, cy, '#f97316', 12);
           this.cb.onStoryEvent?.('Hati-hati penjaga lintasan! Lompat di atasnya untuk melumpuhkan.', 'retry');
         }
@@ -774,6 +779,7 @@ export class PlatformGameEngine {
           this.vy = -380;
           this.score = Math.max(0, this.score - 10);
           sound.wrong();
+          sound.scream(1.1);
           this.spawnBurst(cx, GROUND_Y - 10, '#ef4444', 12);
           this.cb.onStoryEvent?.('Awas rintangan berduri! Gunakan lompatan atau jalur platform atas.', 'retry');
           break;
@@ -810,6 +816,11 @@ export class PlatformGameEngine {
     if (this.grounded && Math.abs(this.vx) > 12) {
       const speedNorm = Math.min(1.25, Math.abs(this.vx) / MOVE_SPEED);
       this.walkPhase += dt * (9.5 + speedNorm * 6.2);
+      const stepNow = Math.floor(this.walkPhase / Math.PI);
+      if (stepNow !== this.stepIdx) {
+        this.stepIdx = stepNow;
+        if (Math.abs(this.vx) > 45) sound.footstep();
+      }
       if (Math.abs(this.vx) > 45) {
         this.dustTimer -= dt;
         if (this.dustTimer <= 0) {
@@ -840,6 +851,7 @@ export class PlatformGameEngine {
       this.finished = true;
       this.cheerTimer = 3;
       sound.win();
+      sound.cheer();
       this.spawnBurst(finishX, GROUND_Y - 120, '#38bdf8', 24);
       this.spawnBurst(finishX, GROUND_Y - 120, '#facc15', 24);
       this.spawnBurst(finishX, GROUND_Y - 120, '#34d399', 20);
