@@ -26,6 +26,9 @@ import { buzz, sound } from '../audio';
 import { CTRL_SIZE, nextCtrlMode, useControlPrefs } from '../controls';
 import { ControlModeSwitch } from './ControlModeSwitch';
 import { FloatingJoystickSurface } from './FloatingJoystickSurface';
+import { analogSteer } from '../racing/analogController';
+import { handlingFor } from '../racing/vehicleHandling';
+import { createVehicleState, resetVehicleState, speedSteerFactor, stepAnalog, stepAssist } from '../racing/vehiclePhysics';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { BIOMES, VEHICLE_OPTIONS } from '../templates';
@@ -192,8 +195,6 @@ const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const CONFETTI_COLORS = ['#facc15', '#38bdf8', '#34d399', '#fb7185', '#a78bfa', '#f97316'];
 
 const LANE_INPUT_COOLDOWN_MS = 70;
-const LANE_SPRING_K = 150;
-const LANE_SPRING_C = 2 * Math.sqrt(150) * 0.88;
 const FLICK_DEAD_ZONE_PX = 38;
 const TURBO_FLICK_MIN_PX = 48;
 const DIAGONAL_RATIO = 1.35;
@@ -499,7 +500,9 @@ export function QuizRacingGame({
   const [prefs, updatePrefs] = useControlPrefs();
   const [volume, setVolume] = useState(() => Math.round(sound.getVolume() * 100));
   const [swipeBadge, setSwipeBadge] = useState<'left' | 'right' | 'turbo' | null>(null);
-  const joyLaneLockRef = useRef<-1 | 0 | 1>(0);
+  const analogXRef = useRef(0);
+  const steerModeRef = useRef<'assist' | 'analog'>('assist');
+  const vehicleRef = useRef(createVehicleState(1));
   const swipeRef = useRef<{ id: number; startX: number; startY: number; handled: boolean } | null>(null);
   const swipeBadgeTimerRef = useRef<number | null>(null);
 
@@ -937,10 +940,26 @@ export function QuizRacingGame({
   useEffect(() => {
     if (phase !== 'racing' || paused) {
       gasRef.current = false;
+      analogXRef.current = 0;
       setGasOn(false);
       sound.engineStop();
     }
   }, [phase, paused]);
+
+  useEffect(() => {
+    const release = () => {
+      analogXRef.current = 0;
+    };
+    const onVisibility = () => {
+      if (document.hidden) release();
+    };
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     const setGas = (on: boolean) => {
@@ -984,6 +1003,7 @@ export function QuizRacingGame({
     let animTime = 0;
     let exhaustTimer = 0;
     let prevLaneVisual = laneVisualRef.current;
+    let wallCooldown = 0;
 
     const resize = () => {
       const r = canvas.getBoundingClientRect();
@@ -1062,6 +1082,7 @@ export function QuizRacingGame({
 
       if (st.phase === 'racing' && !st.paused) {
         const raceTune = st.diffProfile.quizRacing;
+        const hv = handlingFor(st.vehicle);
         sound.engineUpdate(st.vehicle, speedRef.current / Math.max(1, raceTune.cruiseSpeed), gasRef.current, boostTimerRef.current > 0);
         if (recoveryTargetDistRef.current !== null) {
           const targetZ = recoveryTargetDistRef.current;
@@ -1088,9 +1109,9 @@ export function QuizRacingGame({
               ? 0
               : slowTimerRef.current > 0
                 ? raceTune.slowSpeed
-                : raceTune.cruiseSpeed * zonePaceMult;
+                : raceTune.cruiseSpeed * zonePaceMult * hv.paceMult;
           const cur = speedRef.current;
-          const accelRate = nitro ? 3.4 : targetSpeed > cur ? 2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9 : gasHeld ? 5.2 : 1.25;
+          const accelRate = nitro ? 3.4 : targetSpeed > cur ? (2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9) * hv.accelMult : gasHeld ? 5.2 : 1.25;
           speedRef.current += (targetSpeed - cur) * (1 - Math.exp(-accelRate * dt));
           if (!gasHeld && !nitro && speedRef.current < 5) speedRef.current = 0;
           distRef.current += speedRef.current * dt;
@@ -1099,17 +1120,29 @@ export function QuizRacingGame({
         }
 
         {
-          const h = Math.min(dt, 0.032);
-          const steps = 2;
-          for (let i = 0; i < steps; i++) {
-            const dh = h / steps;
-            const acc = LANE_SPRING_K * (laneRef.current - laneVisualRef.current) - LANE_SPRING_C * laneVelRef.current;
-            laneVelRef.current += acc * dh;
-            laneVisualRef.current += laneVelRef.current * dh;
+          const phys = vehicleRef.current;
+          phys.x = laneVisualRef.current;
+          phys.v = laneVelRef.current;
+          const drive = {
+            handling: hv,
+            surfaceGrip: 1 - 0.55 * puddleSlipRef.current,
+            speedFactor: speedSteerFactor(speedRef.current, raceTune.cruiseSpeed, hv),
+          };
+          if (steerModeRef.current === 'analog') {
+            stepAnalog(phys, analogXRef.current, drive, dt);
+            laneRef.current = Math.max(0, Math.min(2, Math.round(phys.x)));
+          } else {
+            stepAssist(phys, laneRef.current, drive, dt);
           }
-          if (Math.abs(laneRef.current - laneVisualRef.current) < 0.002 && Math.abs(laneVelRef.current) < 0.02) {
-            laneVisualRef.current = laneRef.current;
-            laneVelRef.current = 0;
+          laneVisualRef.current = phys.x;
+          laneVelRef.current = phys.v;
+          wallCooldown = Math.max(0, wallCooldown - dt);
+          if (phys.wall !== 0 && speedRef.current > 0) {
+            speedRef.current *= Math.exp(-1.8 * dt);
+            if (phys.wallImpact > 1.2 && wallCooldown <= 0) {
+              wallCooldown = 0.5;
+              shakeRef.current = Math.max(shakeRef.current, 0.3);
+            }
           }
         }
 
@@ -1204,6 +1237,7 @@ export function QuizRacingGame({
           if (Math.abs(rel) < 44 && Math.abs(laneVisualRef.current - pud.lane) < 0.52) {
             pud.splashed = true;
             puddleSlipRef.current = 1;
+            laneVelRef.current += (Math.random() < 0.5 ? -1 : 1) * 0.9;
             const px = pProj.left + (pProj.roadW / 3) * (pud.lane + 0.5);
             spawnParticles(px, playerY + 14 * dpr, 8, '#bae6fd', 140 * dpr, 0.7);
             spawnTag('LICIN', px, playerY - 40 * vehScaleBase, '#bae6fd');
@@ -1214,7 +1248,7 @@ export function QuizRacingGame({
           mg.gapLane = getMovingGateGapLane(mg, animTime);
           if (mg.hit) continue;
           const rel = mg.z - distRef.current;
-          if (Math.abs(rel) < 34 && Math.round(laneVisualRef.current) !== mg.gapLane) {
+          if (Math.abs(rel) < 34 && Math.abs(laneVisualRef.current - mg.gapLane) > 0.46) {
             mg.hit = true;
             slowTimerRef.current = Math.max(slowTimerRef.current, raceTune.slowDuration * 0.9);
             shakeRef.current = 1;
@@ -2525,8 +2559,11 @@ export function QuizRacingGame({
     if (phase !== 'racing' || paused) return;
     const now = performance.now();
     if (now < laneCooldownUntilRef.current) return;
-    const next = Math.max(0, Math.min(2, laneRef.current + delta));
-    if (next === laneRef.current) return;
+    const base = steerModeRef.current === 'analog' ? Math.max(0, Math.min(2, Math.round(laneVisualRef.current))) : laneRef.current;
+    const next = Math.max(0, Math.min(2, base + delta));
+    if (next === laneRef.current && steerModeRef.current === 'assist') return;
+    steerModeRef.current = 'assist';
+    analogXRef.current = 0;
     laneRef.current = next;
     laneCooldownUntilRef.current = now + LANE_INPUT_COOLDOWN_MS;
     sound.pick();
@@ -2656,6 +2693,9 @@ export function QuizRacingGame({
     laneRef.current = 1;
     laneVisualRef.current = 1;
     laneVelRef.current = 0;
+    steerModeRef.current = 'assist';
+    analogXRef.current = 0;
+    resetVehicleState(vehicleRef.current, 1);
     laneCooldownUntilRef.current = 0;
     speedRef.current = 0;
     boostTimerRef.current = 0;
@@ -2768,21 +2808,12 @@ export function QuizRacingGame({
           ariaLabel="Area joystick melayang Quiz Racing"
           haptic={prefs.haptic}
           onChange={vec => {
-            if (!vec.active || Math.abs(vec.x) < 0.22) {
-              joyLaneLockRef.current = 0;
+            if (!vec.active) {
+              analogXRef.current = 0;
               return;
             }
-            if (vec.x < -0.45 && joyLaneLockRef.current !== -1) {
-              joyLaneLockRef.current = -1;
-              shiftLane(-1);
-              vibrate(8);
-              flashSwipe('left');
-            } else if (vec.x > 0.45 && joyLaneLockRef.current !== 1) {
-              joyLaneLockRef.current = 1;
-              shiftLane(1);
-              vibrate(8);
-              flashSwipe('right');
-            }
+            steerModeRef.current = 'analog';
+            analogXRef.current = analogSteer(vec.x);
           }}
           onUpPull={() => {
             activateTurbo();
@@ -3134,7 +3165,7 @@ export function QuizRacingGame({
           ) : (
             <div className="gs-flick-hint-bar rounded-2xl px-3.5 py-2 text-[11px] sm:text-xs font-bold inline-flex items-center gap-2 max-w-[60vw]">
               {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4 text-emerald-300 shrink-0" /> : <Hand className="w-4 h-4 text-amber-300 shrink-0" />}
-              <span className="truncate">{prefs.mode === 'joystick' ? 'Tahan GAS · Joystick geser jalur · ↑ Turbo' : 'Tahan GAS · ← Geser jalur → · ↑ Turbo'}</span>
+              <span className="truncate">{prefs.mode === 'joystick' ? 'Tahan GAS · Joystick kemudi bebas · ↑ Turbo' : 'Tahan GAS · ← Geser jalur → · ↑ Turbo'}</span>
             </div>
           )}
 
@@ -3315,7 +3346,7 @@ export function QuizRacingGame({
             </button>
             <div className="gs-sand p-3.5 space-y-3 text-sm">
               <div className="space-y-1.5">
-                <ControlModeSwitch flickHint="Tahan tombol GAS agar melaju. Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tahan GAS agar melaju. Tombol panah kiri/kanan dan tombol Turbo di bawah layar." />
+                <ControlModeSwitch flickHint="Tahan tombol GAS agar melaju. Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tahan GAS agar melaju. Tombol panah kiri/kanan dan tombol Turbo di bawah layar." joystickHint="Sentuh dan geser kiri/kanan di mana saja untuk mengemudi bebas, tarik ke atas untuk Turbo. Lepas jari: kendaraan meluncur dan berhenti di tempat." />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 font-medium text-zinc-800">

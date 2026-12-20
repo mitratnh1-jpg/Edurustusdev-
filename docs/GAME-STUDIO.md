@@ -48,6 +48,7 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 ## Kontrol, layar penuh, orientasi
 
 - **Tombol atau Sentuh Jentik** untuk semua game, disimpan bersama di `localStorage rutusdev.game-studio.prefs.v1` (`controls.ts`, `ControlModeSwitch.tsx`): Adventure (sudah ada), Quiz Racing (geser pindah jalur, geser atas Turbo, ketuk sisi layar), Mystery Escape (jentik ke objek berikutnya, jentik atas memeriksa), Sort & Match (jentik kartu ke arah kotak kelompok), Pulau 3D (separuh kiri joystick mengambang, separuh kanan putar kamera, jentik atas lompat). Getar mengikuti setelan getar.
+- **Joystick Quiz Racing memakai kemudi analog** (posisi lateral kontinu dengan momentum, zona mati, batas jalan, dan karakter per kendaraan). Detail dan angka ada di `docs/QUIZ-RACING-2.md`; Tombol dan Jentik tetap memakai pindah jalur.
 - **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, berkas HTML Free). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
 - **Orientasi bebas:** tidak dikunci. Varian Tailwind `pendek` (landscape dengan tinggi maksimal 560 px) membuat panel mulai dua kolom dan Sort & Match berdampingan (kartu dan kotak kelompok).
 - **Tombol kembali:** game, editor, dan tab masuk riwayat peramban; tombol kembali ponsel menutup game atau editor dan kembali ke halaman sebelumnya. Tombol Kembali di dalam game langsung keluar.

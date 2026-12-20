@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+- **Quiz Racing 2.0 tahap A: joystick jadi kemudi analog dengan fisika kendaraan.**
+  - **Kemudi:** mode Joystick tidak lagi memindah jalur satu per satu, tetapi menggerakkan posisi lateral secara kontinu (zona mati 12%, kurva halus, momentum, redaman, grip, batas jalan). Dilepas = kendaraan meluncur lalu berhenti di tempat. Tombol, keyboard, dan Jentik tetap pindah jalur (pegas yang kini disetel per kendaraan).
+  - **Karakter kendaraan:** mobil stabil, motor lincah, roket cepat tapi licin, sepeda lambat dan stabil (kemudi, laju jelajah, akselerasi). Genangan mengurangi grip; dinding jalan menahan, memantul ringan, memperlambat, dan menggetarkan layar.
+  - **Stabilitas:** fisika memakai sub-langkah tetap 1/120 detik dan batas `dt` 0,05 detik sehingga tidak bergantung refresh rate. Masukan dibersihkan saat jari dilepas, dibatalkan, jendela kehilangan fokus, tab disembunyikan, atau game dijeda.
+  - **Tidak berubah:** penilaian jawaban di server, XP, mastery, remedial, Solo, Kelas, PRO, dan Hadir. Tabrakan gerbang bergerak kini memakai posisi visual yang kontinu.
+  - **Berkas:** `racing/analogController.ts`, `racing/vehicleHandling.ts`, `racing/vehiclePhysics.ts` (baru), `QuizRacingGame.tsx`, `tests/racing-physics.mjs` dan skrip `test:race`, dokumen `docs/QUIZ-RACING-2.md` dan `docs/GAME-STUDIO.md`.
+  - **Belum dikerjakan:** mesin segmen jalan dan pseudo-3D, drift, kepribadian lawan, near miss, time trial, route challenge, boss race, tingkat grafis, visual zona (menunggu persetujuan tahap berikutnya).
+  - Tanpa migrasi D1, tanpa polling, tanpa dependensi baru, seluruh fisika di sisi klien.
 - **Petualangan Dunia universal: dua jalur, terbuka untuk Free, PRO Terbatas, dan PRO.**
   - **Dua jalur:** kartu Petualangan Dunia kini membuka pilihan **Gunakan Dunia Universal** (dunia dan cerita bawaan, guru pilih tema mapel dan isi materi lewat prompt AI) atau **Buat Petualangan Sendiri** (judul, cerita, nama dan urutan dunia, tema visual, game tiap dunia). Satu mesin, hanya `mode` kampanye yang berbeda.
   - **Dunia tidak lagi terikat jurusan:** urutan bawaan Gerbang Pengetahuan, Kota Tantangan, Zona Eksperimen, Menara Pemecahan Masalah, dan Arena Mastery; 10 tema (Universal, Matematika, Bahasa Indonesia, Bahasa Inggris, IPA, IPS, Informatika, Sejarah, PJOK, Produktif SMK) hanya mengganti nama dunia dan cerita. Contoh soal awal lintas mapel. Cerita tampil di peta.
