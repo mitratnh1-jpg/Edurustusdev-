@@ -1168,7 +1168,7 @@ export function GameCanvas({
                 const isCorrect = feedback ? idx === feedback.correctIndex : false;
                 let style = 'bg-white border-[#e5e0da] hover:border-[#0369a1] text-[#080b14]';
                 if (feedback) {
-                  if (isCorrect) style = 'bg-emerald-50 border-emerald-600 text-emerald-950';
+                  if (isCorrect) style = 'bg-emerald-50 border-emerald-600 text-emerald-950 gs-shine';
                   else if (chosen) style = 'bg-amber-50 border-amber-600 text-amber-950';
                   else style = 'bg-zinc-50 border-[#e5e0da] text-zinc-500';
                 }

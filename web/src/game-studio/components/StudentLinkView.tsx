@@ -86,6 +86,7 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
           onToggleMute={() => setMuted(m => !m)}
           onComplete={selesai}
           onExit={() => setTahap(hasil ? 'hasil' : 'isi')}
+          exitLabel="Lihat hasil & kirim nilai"
         />
       </Suspense>
     );
@@ -182,6 +183,9 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
           </section>
         )}
       </main>
+      <footer className="border-t border-[#e5e0da] py-4 px-4 text-center text-xs text-zinc-600">
+        Rutusdev Edu Game Studio · Nama dan nilai hanya dikirim ke guru lewat jalur yang kamu pilih. <a href="/privacy/" className="font-semibold text-[#0369a1] underline">Kebijakan privasi</a>
+      </footer>
     </div>
   );
 }

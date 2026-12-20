@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+- **Game Studio: Paket Free tanpa server, kirim nilai murid, dan Quiz Racing lebih hidup.**
+  - Tanpa akun PRO, Game Studio tidak memanggil `/api/game` sama sekali. Server juga menolak semua penulisan dari tingkat Free (402), jadi tidak ada data Free di D1.
+  - Guru membagikan tautan game ke murid. Data game ada di bagian `#` URL yang tidak dikirim ke server. Murid bermain di perangkatnya, lalu mengirim nilai ke Spreadsheet guru (Apps Script milik guru), WhatsApp guru, grup WhatsApp, atau email.
+  - Quiz Racing: hitung mundur, kontrol geser dan ketuk untuk ponsel, getar perangkat, serpihan, guncangan, kilatan, garis kecepatan, combo, teks melayang, konfeti finis, serta lingkungan yang lebih kaya. Efek mengikuti setelan kurangi gerakan.
+  - Perbaikan: header `/tools/game-studio*` (sebelumnya `X-Frame-Options: DENY` membuat Game Studio tidak bisa tampil di ruang kerja `/akun/`), tombol tutup modal merah, panel di atas ikon chatbot.
+  - Tanpa migrasi baru (0037 diperbarui: batas Free 0 game dan 0 sesi di server, kategori katalog aman bila belum ada). Beban server Paket Free: nol, kecuali hitungan kunjungan `visit.js` yang juga dipakai semua aplikasi Free.
 - **Game Studio masuk repo, dengan tiga jalur paket yang tegas.**
   - Modul dari zip Game Studio dipasang: `web/src/game-studio/`, `web/tools/game-studio/index.html`, `worker/game.ts` (route `/api/game/*` dan `/api/admin/game/*`, pembersihan harian ikut cron 19.00 UTC), uji `tests/game-studio.mjs` (`npm run test:game`). Hanya bagian Game Studio yang diambil; file lain di zip berasal dari snapshot lama dan tidak menimpa repo. File lepasan yang diunggah terpisah (engine, Quiz Racing, Mystery Escape, Mystery Island 3D, islandAssets) lebih lama dari isi zip, jadi yang dipakai versi zip.
   - **Paket Free** (tanpa akun): hanya 1 game Quiz Racing, disimpan di peramban. Tab Ruang Kelas tidak tampil.

@@ -1181,7 +1181,7 @@ export function MysteryIsland3D({
                 const isRight = feedback && idx === feedback.correctIndex;
                 const isWrong = feedback && isPicked && !feedback.correct;
                 const cls = isRight
-                  ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                  ? 'border-emerald-600 bg-emerald-50 text-emerald-950 gs-shine'
                   : isWrong
                     ? 'border-red-500 bg-red-50 text-red-950'
                     : isPicked

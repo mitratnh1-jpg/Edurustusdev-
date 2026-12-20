@@ -1,3 +1,11 @@
+export function buzz(pattern: number | number[]): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+  } catch {
+    return;
+  }
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
@@ -55,17 +63,20 @@ class SoundEngine {
   }
 
   correct() {
+    buzz([20, 40, 30]);
     this.tone(523.25, 523.25, 0.11, 'triangle', 0.12, 0);
     this.tone(659.25, 659.25, 0.12, 'triangle', 0.12, 0.08);
     this.tone(783.99, 1046.5, 0.22, 'sine', 0.12, 0.16);
   }
 
   wrong() {
+    buzz(70);
     this.tone(240, 185, 0.18, 'sawtooth', 0.06, 0);
     this.tone(190, 140, 0.2, 'sawtooth', 0.06, 0.11);
   }
 
   win() {
+    buzz([40, 60, 40, 60, 120]);
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, idx) => this.tone(n, n, 0.24, 'triangle', 0.12, idx * 0.095));
   }
@@ -75,6 +86,7 @@ class SoundEngine {
   }
 
   unlock() {
+    buzz(30);
     this.tone(392, 523.25, 0.14, 'triangle', 0.11, 0);
     this.tone(587.33, 783.99, 0.22, 'sine', 0.12, 0.1);
   }

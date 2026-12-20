@@ -15,13 +15,21 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 
 | Jalur | Tingkat | Siapa | Game | Game tersimpan | Sesi/bulan | Ruang kelas |
 | --- | --- | --- | --- | ---: | ---: | --- |
-| Paket Free | `free` | Tanpa akun, atau akun tanpa hak akses aktif | 1 game: Quiz Racing | 1 | 20 (akun) / perangkat | Tidak |
+| Paket Free | `free` | Tanpa akun, atau akun tanpa hak akses aktif | 1 game: Quiz Racing | 1 (di peramban) | Tanpa server | Tidak |
 | Paket PRO | `terbatas` (PRO Terbatas) | PRO Gratis (`entitlement.trial = true`) | 4 game 2D | 2 | 30 | Tidak |
 | Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk Mystery Island 3D | 10 | 600 | 20 murid, 1 ruang, 90 menit |
 | Paket Khusus Game | `solo` (Paket Game Solo) | Fitur `game_studio_solo` (plan `gamesolo`) | Semua | 5 | 300 | Tidak |
 | Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 20 murid (+add-on 30/40/50/100) |
 
-- **Paket Free tanpa akun** berjalan di peramban (localStorage), tanpa memanggil API game. Hanya game Quiz Racing yang tampil dan bisa disimpan (maks. 1). Data guru tidak masuk server, jadi beban server nol.
+- **Paket Free tidak memakai server.** Tanpa token akun dan petunjuk ruang kerja PRO (`localStorage edu.ruang` berisi `game-studio`), `App.tsx` langsung masuk mode Free dan tidak memanggil `/api/game/*` sama sekali (termasuk probe `templates`). Hanya Quiz Racing yang tampil, maks. 1 game, tersimpan di localStorage. Di server, tingkat `free` ditolak untuk semua permintaan tulis (402) dan batasnya 0 game, 0 sesi, jadi akun tanpa PRO pun tidak menulis ke D1.
+- **Kirim nilai Paket Free** (`web/src/game-studio/kirimNilai.ts`, `components/SharePanel.tsx`, `components/StudentLinkView.tsx`):
+  - Guru menekan ikon Bagikan di kartu game, mengisi jalur kirim (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menyalin tautan murid. Jalur kirim disimpan di `localStorage rutusdev.game-studio.kirim.v1`.
+  - Tautan berbentuk `/tools/game-studio/#main=<base64url JSON>`. Bagian `#` tidak pernah dikirim ke server. Isi tautan disanitasi ulang saat dibuka (hanya Quiz Racing, maks. 20 soal, teks dipotong, jalur kirim divalidasi dengan `normWa`, `normEmail`, `normGrup`, `urlExec` dari `perangkat-ajar/materi/utils/kirimHasil.ts`).
+  - Murid mengisi nama dan kelas, bermain, lalu mengirim ringkasan: ke Spreadsheet guru (POST `rutus-game-submit` ke Apps Script milik guru, kode dari tombol "Salin kode Apps Script"; Apps Script menolak isian berbentuk rumus dan kiriman ganda), WhatsApp guru, grup WhatsApp, atau email. Ringkasan mencatat percobaan ke berapa.
+  - Kunci jawaban ikut di tautan dan nilai dihitung di perangkat murid, jadi jalur ini untuk latihan, bukan ujian.
+  - `edu-ruang.js` tidak memasang footer Free dan chatbot pada tautan murid (`#main=`).
+- **Header** `/tools/game-studio*` di `web/public/_headers`: `frame-ancestors 'self'` dan `X-Frame-Options: SAMEORIGIN` agar bisa dibuka di ruang kerja `/akun/`, `connect-src` mengizinkan `script.google.com` untuk Apps Script.
+- **Tampilan Quiz Racing:** hitung mundur 3-2-1-GO, kontrol geser (kiri/kanan pindah jalur, ke atas Turbo) dan ketuk sisi layar, getar perangkat (`buzz` di `audio.ts`, juga dipakai game lain saat benar, salah, finis, dan membuka kunci), serpihan kerucut, guncangan layar, kilatan, garis kecepatan dan cahaya tepi saat Turbo, teks melayang (+poin, COMBO, Nyaris!), combo jawaban benar berturut-turut memperpanjang Turbo, konfeti di garis finis, serta lingkungan pohon, bunga, dan pita checkpoint. Semua efek gerak dikurangi bila perangkat memakai setelan kurangi gerakan. `roundRect` memakai cadangan `rect` untuk peramban lama.
 - **Lisensi per aplikasi** (misalnya hanya Quiz Studio) tidak membuka Game Studio dan dihitung Paket Free di server.
 - **Gabungan hak akses:** bila akun punya lebih dari satu (misalnya Paket PRO + Paket Game Class), batas diambil nilai terbesar dan daftar game digabung. Label paket mengikuti urutan Class, PRO, Solo, Terbatas, Free.
 - **Ruang kelas** hanya bisa dibuat Paket PRO dan Paket Game Class. Bila paket pemilik ruang berakhir, murid tidak bisa bergabung lagi (410).
