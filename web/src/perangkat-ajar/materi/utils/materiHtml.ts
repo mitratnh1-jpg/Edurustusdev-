@@ -7,7 +7,7 @@ import { mediaSoal, ringkasJudul } from './soalLatihan';
  */
 import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
-import { barisSoal, parseSoalBaris } from './soalLatihan';
+import { barisSoal, parseSoalBaris, urlGambar } from './soalLatihan';
 import { jadikanPoin, kelompokPoin, pisahAudio, ukuranPoin, type BarisAudio, type OpsiPoin } from './poinSlide';
 import { parseLkpd } from './lkpd';
 import { parseRefleksi } from './rubrikRefleksi';
@@ -393,11 +393,16 @@ function isiSoal(s: Slide): string {
         );
       }
       if (q.tipe === 'jodoh') {
+        // Sisi kiri atau kanan yang hanya berisi tautan https:// ditampilkan sebagai gambar (bisa ditarik seperti teks).
+        const gbr = (t: string) => /^https:\/\/\S+$/.test(t.trim());
+        const isiSisi = (t: string) => (gbr(t) ? `<img src="${esc(urlGambar(t.trim()))}" alt="Gambar" loading="lazy" referrerpolicy="no-referrer">` : esc(t));
         const kanan = q.pasangan.map(([, b], j) => ({ b, j })).sort((x, y) => x.b.localeCompare(y.b));
-        const pilihan = `<option value="">Pilih pasangan</option>` + kanan.map((k) => `<option value="${k.j}">${esc(k.b)}</option>`).join('');
+        const pilihan =
+          `<option value="">Pilih pasangan</option>` +
+          kanan.map((k) => `<option value="${k.j}"${gbr(k.b) ? ` data-img="${esc(urlGambar(k.b.trim()))}"` : ''}>${gbr(k.b) ? `Gambar ${k.j + 1}` : esc(k.b)}</option>`).join('');
         return (
           buka('jodoh') +
-          q.pasangan.map(([a], j) => `<label class="jd"><span>${esc(a)}</span><select class="in" data-k="${j}">${pilihan}</select></label>`).join('') +
+          q.pasangan.map(([a], j) => `<label class="jd"><span>${isiSisi(a)}</span><select class="in" data-k="${j}">${pilihan}</select></label>`).join('') +
           cek
         );
       }
@@ -583,8 +588,11 @@ body{margin:0;background:#fcfbfa}
 #ax .vid{position:relative;padding-top:56.25%;margin:10px auto;border:3px solid var(--k);border-radius:20px;overflow:hidden;box-shadow:4px 4px 0 var(--k);background:#000}
 #ax .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 @media(prefers-reduced-motion:reduce){#ax *{animation:none!important;transition:none!important}}
-#ax .dn{font-size:.85em;margin:6px 0}#ax .dk,#ax .dg{margin:8px 0}#ax .dk{display:flex;flex-wrap:wrap;gap:8px;min-height:56px;padding:10px;border:3px dashed var(--k);border-radius:14px;background:rgba(255,255,255,.6)}#ax .dg{display:grid;gap:8px}
-#ax .dz{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:60px;padding:8px 12px;border:3px dashed var(--k);border-radius:14px;background:#fff}#ax .dz .dl{flex:1 1 40%;font-weight:800}
+#ax .dn{font-size:.85em;margin:6px 0}#ax .jd img{display:block;max-width:100%;max-height:90px;margin:4px 0}
+#ax .dk{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;min-height:56px;padding:10px;border:3px dashed var(--k);border-radius:14px;background:rgba(255,255,255,.6)}#ax .dg{display:grid;gap:8px;margin:8px 0}
+#ax .dr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch}#ax .dl{display:flex;align-items:center;justify-content:center;padding:8px 12px;font-weight:800;background:#fff;border:3px solid var(--k);border-radius:14px;overflow-wrap:anywhere;text-align:center}
+#ax .dz{display:flex;align-items:center;justify-content:center;min-height:60px;padding:6px;border:3px dashed var(--k);border-radius:14px;background:#fff}#ax .dz .dc{width:100%}
+#ax .dl img,#ax .dz img,#ax .dk img{display:block;max-width:100%;max-height:110px;object-fit:contain;margin:0 auto;pointer-events:none;-webkit-user-drag:none}
 #ax .dk.dh,#ax .dz.dh{outline:4px solid var(--y);outline-offset:2px}#ax .dz.ok{border-style:solid;background:#d9f7be}#ax .dz.no{border-style:solid;background:#ffd6d6}
 #ax .dc{margin:0;padding:8px 14px;background:var(--y);touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab;transition:none}#ax .dc.sl{outline:4px solid var(--k);outline-offset:2px}#ax .dc.dg2{position:relative;z-index:50;cursor:grabbing;box-shadow:5px 5px 0 var(--k)}
 `;
@@ -825,20 +833,23 @@ else if(k==='e')a.href='mailto:'+CFG.e+'?subject='+encodeURIComponent('[MATERI] 
 msg(k==='g'?'WhatsApp dibuka. Pilih grup kelas, lalu tekan kirim.':'Aplikasi dibuka. Selesaikan pengiriman di sana. Jika tidak terbuka, pakai Salin ringkasan.')}
 function tandai(q){var z=q.querySelectorAll('.dz'),m,c;for(m=0;m<z.length;m++){c=z[m].querySelector('.dc');z[m].className='dz'+(c?(c.getAttribute('data-j')===z[m].getAttribute('data-k')?' ok':' no'):'')}}
 function dnd(q){
-var ls=q.querySelectorAll('label.jd'),sl=[],j,k,b,w,s,cur=null,d=null,op,tray,grid,nt,ck;
+var ls=q.querySelectorAll('label.jd'),sl=[],j,k,b,w,s,cur=null,d=null,op,tray,grid,nt,ck,r,l,x,m;
 if(!ls.length||q.getAttribute('data-d'))return;
 q.setAttribute('data-d','1');
 for(j=0;j<ls.length;j++){sl[j]=ls[j].querySelector('select');ls[j].style.display='none'}
 op=sl[0].options;ck=q.querySelector('.cek');
-nt=document.createElement('p');nt.className='dn';nt.textContent='Tarik kartu ke jawaban yang cocok. Di HP bisa juga ketuk kartu, lalu ketuk kotak jawabannya.';
+nt=document.createElement('p');nt.className='dn';nt.textContent='Tarik jawaban ke kotak kosong di samping soal yang cocok. Di HP bisa juga ketuk jawaban, lalu ketuk kotaknya.';
 tray=document.createElement('div');tray.className='dk';grid=document.createElement('div');grid.className='dg';
-for(j=0;j<ls.length;j++){b=document.createElement('button');b.type='button';b.className='dc';b.setAttribute('data-j',String(j));b.textContent=ls[j].querySelector('span').textContent;tray.appendChild(b)}
-for(k=1;k<op.length;k++){w=document.createElement('div');w.className='dz';w.setAttribute('data-k',op[k].value);w.setAttribute('aria-label','Kotak jawaban '+op[k].text);s=document.createElement('span');s.className='dl';s.textContent=op[k].text;w.appendChild(s);grid.appendChild(w)}
+for(k=1;k<op.length;k++){b=document.createElement('button');b.type='button';b.className='dc';b.setAttribute('data-j',op[k].value);
+if(op[k].getAttribute('data-img')){x=document.createElement('img');x.src=op[k].getAttribute('data-img');x.alt=op[k].text;x.draggable=false;x.referrerPolicy='no-referrer';b.appendChild(x)}else b.textContent=op[k].text;
+tray.appendChild(b)}
+for(j=0;j<ls.length;j++){r=document.createElement('div');r.className='dr';l=document.createElement('div');l.className='dl';x=ls[j].querySelector('span').childNodes;for(m=0;m<x.length;m++)l.appendChild(x[m].cloneNode(true));
+w=document.createElement('div');w.className='dz';w.setAttribute('data-k',String(j));w.setAttribute('aria-label','Kotak jawaban '+(j+1));r.appendChild(l);r.appendChild(w);grid.appendChild(r)}
 q.insertBefore(nt,ck);q.insertBefore(tray,ck);q.insertBefore(grid,ck);
 function bersih(){var h=q.querySelectorAll('.dh'),m;for(m=0;m<h.length;m++)h[m].classList.remove('dh')}
 function sinkron(){var z=grid.querySelectorAll('.dz'),m,c,f=q.querySelector('.f');
 for(m=0;m<sl.length;m++)sl[m].value='';
-for(m=0;m<z.length;m++){z[m].className='dz';c=z[m].querySelector('.dc');if(c)sl[+c.getAttribute('data-j')].value=z[m].getAttribute('data-k')}
+for(m=0;m<z.length;m++){z[m].className='dz';c=z[m].querySelector('.dc');if(c)sl[+z[m].getAttribute('data-k')].value=c.getAttribute('data-j')}
 if(f)f.textContent=''}
 function taruh(c,t){var x;
 if(t.classList.contains('dz')){x=t.querySelector('.dc');if(x&&x!==c)tray.appendChild(x);t.appendChild(c)}else tray.appendChild(c);
