@@ -1,4 +1,5 @@
 import type { AvatarId, GameRecord, GameResult, Participant, RoomRecord, StudioStore } from './types';
+import { computeLevelInfo, getMasteryState } from './masteryEngine';
 import { createStarterGames } from './templates';
 
 const STORE_KEY = 'rutusdev.game-studio.v1';
@@ -190,6 +191,9 @@ export function joinLocalRoom(
     return { ok: false, error: `Kapasitas ruang penuh (${room.maxPlayers} murid).` };
   }
   const now = new Date().toISOString();
+  const mastery = getMasteryState();
+  const totalXp = mastery.knowledgeXp + mastery.skillXp;
+  const lvl = computeLevelInfo(totalXp).level;
   const participant: Participant = {
     id: makeId('p'),
     nickname,
@@ -203,6 +207,10 @@ export function joinLocalRoom(
     correctCount: 0,
     wrongCount: 0,
     starsCollected: 0,
+    knowledgeXp: mastery.knowledgeXp,
+    skillXp: mastery.skillXp,
+    totalXp,
+    level: lvl,
     joinedAt: now,
     lastSeenAt: now,
   };
@@ -219,10 +227,21 @@ export function joinLocalRoom(
 export function updateParticipantProgress(
   code: string,
   participantId: string,
-  patch: Pick<Participant, 'score' | 'missionsDone' | 'correctCount' | 'wrongCount' | 'starsCollected'> & { finished?: boolean },
+  patch: Pick<Participant, 'score' | 'missionsDone' | 'correctCount' | 'wrongCount' | 'starsCollected'> & {
+    finished?: boolean;
+    knowledgeXp?: number;
+    skillXp?: number;
+    totalXp?: number;
+    level?: number;
+  },
 ): void {
   const store = loadStore();
   const now = new Date().toISOString();
+  const mastery = getMasteryState();
+  const nextKnowledge = typeof patch.knowledgeXp === 'number' ? patch.knowledgeXp : mastery.knowledgeXp;
+  const nextSkill = typeof patch.skillXp === 'number' ? patch.skillXp : mastery.skillXp;
+  const nextTotal = typeof patch.totalXp === 'number' ? patch.totalXp : nextKnowledge + nextSkill;
+  const nextLevel = typeof patch.level === 'number' ? patch.level : computeLevelInfo(nextTotal).level;
   const rooms = store.rooms.map(r => {
     if (r.code !== code) return r;
     return {
@@ -236,6 +255,10 @@ export function updateParticipantProgress(
           correctCount: patch.correctCount,
           wrongCount: patch.wrongCount,
           starsCollected: patch.starsCollected,
+          knowledgeXp: Math.max(p.knowledgeXp || 0, nextKnowledge),
+          skillXp: Math.max(p.skillXp || 0, nextSkill),
+          totalXp: Math.max(p.totalXp || 0, nextTotal),
+          level: Math.max(p.level || 1, nextLevel),
           status: patch.finished ? 'finished' : p.status,
           lastSeenAt: now,
         };

@@ -22,6 +22,7 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 | Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 20 murid (+add-on 30/40/50/100) |
 
 - **Paket Free tidak memakai server.** Tanpa token akun dan petunjuk ruang kerja PRO (`localStorage edu.ruang` berisi `game-studio`), `App.tsx` langsung masuk mode Free dan tidak memanggil `/api/game/*` sama sekali (termasuk probe `templates`). Hanya Quiz Racing yang tampil, maks. 1 game, tersimpan di localStorage. Di server, tingkat `free` ditolak untuk semua permintaan tulis (402) dan batasnya 0 game, 0 sesi, jadi akun tanpa PRO pun tidak menulis ke D1.
+- **Halaman Free hanya Quiz Racing dan tanpa harga.** Pada tingkat `free` (`tier === 'free'` di `App.tsx`) tab **Paket** tidak ditampilkan dan tidak bisa dirender, sehingga tidak ada harga, perbandingan paket, atau daftar game paket lain. Kartu Pilih Game, filter, Katalog Template, pilihan Jenis Permainan, teks Editor, kolom Petunjuk dan Kategori Konsep (khusus game lain), serta prompt AI di Rancang Cepat semuanya hanya memuat Quiz Racing. Petualangan Dunia tidak muncul (`canCampaign` mensyaratkan bukan Free). Tab Paket tetap ada untuk PRO Terbatas ke atas, dan kartu Paket Free di sana tidak memuat harga.
 - **Kirim nilai Paket Free** (`web/src/game-studio/kirimNilai.ts`, `components/SharePanel.tsx`, `components/StudentLinkView.tsx`):
   - Guru menekan ikon Bagikan di kartu game, mengisi jalur kirim (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menyalin tautan murid. Jalur kirim disimpan di `localStorage rutusdev.game-studio.kirim.v1`.
   - Tautan berbentuk `/tools/game-studio/#main=<base64url JSON>`. Bagian `#` tidak pernah dikirim ke server. Isi tautan disanitasi ulang saat dibuka (hanya Quiz Racing, maks. 20 soal, teks dipotong, jalur kirim divalidasi dengan `normWa`, `normEmail`, `normGrup`, `urlExec` dari `perangkat-ajar/materi/utils/kirimHasil.ts`).
@@ -55,6 +56,20 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 
 - Di Editor (`RancangMateri.tsx`, `materiMarkdown.ts`): guru mengisi mata pelajaran, kelas, materi, dan jumlah soal, menyalin prompt AI, lalu menempel jawaban AI atau menulis Markdown sendiri dan menekan **Terapkan ke game**.
 - Format: `# Judul`, `Mapel:`, `Kelas:`, `## Soal` dengan `1. pertanyaan`, `- [x] benar`, `- [ ] pilihan`, `> Pembahasan:`, `> Petunjuk:`, serta `## Kelompok` dengan `### Nama kelompok` dan `- item` untuk Sort & Match. Parser hanya membaca teks (tag HTML dibuang, panjang dipotong, maks. 20 soal, 6 kelompok, 30 kartu) dan memberi peringatan bila format kurang tepat.
+
+## Petualangan Dunia dan Mystery Escape baru
+
+- Kartu **Petualangan Dunia** di Pilih Game (PRO Terbatas ke atas) menggabungkan beberapa game 2D menjadi peta dunia: dunia, level, bintang, lencana, dan Misi Terakhir. Konfigurasinya disimpan di `config.campaign` pada `edu_games.config_json`, jadi tanpa migrasi D1. Tiap level memakai ulang game yang sudah ada (`buildLevelGameRecord`), dan progres tampilan murid ada di `localStorage`.
+- Mystery Escape kini punya lima ruang bertema, inventaris, benda tersembunyi, teka-teki, Pemulihan Konsep (jawaban salah tidak membuka kunci), XP Pengetahuan dan XP Keterampilan, karakter laki-laki atau perempuan dengan kemampuan sama, serta progres yang bertahan setelah muat ulang.
+- Prompt AI di Rancang Cepat kini per alur game dan tegas: AI diminta membalas Markdown saja, tanpa pengantar atau penutup, dan ditutup `## Selesai`, sehingga siap salin tempel. Penguraian tetap menerima jawaban AI yang kurang patuh.
+- Nilai tautan tugas bisa dimasukkan ke kolom nilai Hadir (lihat bagian berikut).
+- Rincian: `docs/GAME-WORLD-SYSTEM.md`. Acuan standar kualitas: `docs/REFERENSI-GAME-STUDIO.md`.
+
+## Nilai ke Hadir
+
+- Di laporan tautan tugas (`LinkPanel.tsx`, panel `KeHadirGame.tsx`, dimuat malas), guru memilih kelas Hadir dan kolom nilai (`f0` sampai `f14`, `sts`, `sas`), mencocokkan nama murid, lalu menekan **Masukkan N nilai ke Hadir**. Nilai = skor ÷ skor maksimal × 100 dari percobaan selesai terbaik per nama murid.
+- Opsi **otomatis** menyimpan sambungan di `edu_grade_links` (`kind = 'game'`, `ref` dan `collector` = id tautan game). `sinkronOtomatis` di `web/src/akun/nilaiHadir.ts` mengisi kolom kosong dari `GET /api/game/links/:id/report` saat guru membuka Hadir atau Akun (jeda 5 menit). Tidak ada polling, cron, atau tabel baru.
+- Worker (`/api/edu/links`) menerima `kind = 'game'` hanya bila `collector` sama dengan `ref` dan tautan itu milik guru yang sama. Data kelas dan nilai tetap di Supabase (RLS per pengguna); CSP `/tools/game-studio*` mengizinkan `https://*.supabase.co` untuk itu.
 
 ## Tautan tugas PRO bertoken
 

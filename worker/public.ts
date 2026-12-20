@@ -4,10 +4,11 @@ import { type Env, type Row, esc, fmtDate, lines, likeEsc, originOf, nowIso, pag
 import { renderMd, plain } from '../shared/md';
 import { layout, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, type Settings, type Page, type Crumb } from './layout';
 import { SERVICES, DELETE_SERVICE, REPORT_SERVICE, contactEnabled } from './contact';
+import { pustakaPage } from './library';
 import { loadAds, wc, privacyAds, ADS_MIN_WORDS, ADS_MIN_WORDS_APP, type Ads } from './ads';
 
 const PER_PAGE = 12;
-const RESERVED = new Set(['apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'hapus-akun', 'lapor', 'donasi', 'terms', 'editorial', 'ads.txt', 'admin', 'api', 'media', 'tools', 's']);
+const RESERVED = new Set(['pustaka', 'apps', 'learn', 'guides', 'articles', 'category', 'about', 'contact', 'search', 'privacy', 'hapus-akun', 'lapor', 'donasi', 'terms', 'editorial', 'ads.txt', 'admin', 'api', 'media', 'tools', 's']);
 const pubWhere = (t: string) => `${t}.status = 'published' AND ${t}.published_at IS NOT NULL AND ${t}.published_at <= ?`;
 const coverJoin = (t: string) => `LEFT JOIN media mc ON mc.object_key = ${t}.cover_key AND mc.access_level = 'public'`;
 
@@ -104,6 +105,10 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
   }
 
   // ---------- Aplikasi ----------
+  if (a === 'pustaka' && seg.length <= 2) {
+    const pg = await pustakaPage(env, origin, b, pageN, { crumbs: crumbsHtml, crumbsLd });
+    return pg ? out(pg) : notFound();
+  }
   if (a === 'apps' && !b) {
     const r = await env.DB.prepare(`SELECT a.*, c.name AS cat FROM applications a LEFT JOIN application_categories c ON c.id = a.category_id WHERE ${pubWhere('a')} ORDER BY a.availability, a.sort_order, a.title`).bind(now).all<Row>();
     const rows = r.results || [], cs = [{ name: 'Beranda', path: '/' }, { name: 'Aplikasi', path: '/apps/' }];
@@ -267,12 +272,13 @@ ${site ? `<div class="cf-turnstile" data-sitekey="${esc(site)}" data-language="i
   if (a === 'terms' && !b) {
     const cs = [{ name: 'Beranda', path: '/' }, { name: 'Syarat penggunaan', path }];
     return out({ title: `Syarat Penggunaan | ${SITE}`, desc: 'Ketentuan memakai situs dan aplikasi Rutusdev Edu: penggunaan yang wajar, hak cipta, batas tanggung jawab, dan tautan atau iklan pihak ketiga.', path, ld: [crumbsLd(origin, cs)],
-      body: hero('Syarat penggunaan', 'Aturan sederhana agar alat dan konten ini tetap bermanfaat bagi semua guru.', cs) + `<section class="sec"><div class="wrap narrow prose"><p class="muted">Diperbarui 18 Desember 2026.</p>
+      body: hero('Syarat penggunaan', 'Aturan sederhana agar alat dan konten ini tetap bermanfaat bagi semua guru.', cs) + `<section class="sec"><div class="wrap narrow prose"><p class="muted">Diperbarui 20 Desember 2026.</p>
 <h2>Penerimaan</h2><p>Dengan memakai situs dan aplikasi Rutusdev Edu, Anda menyetujui syarat ini. Bila tidak setuju, mohon berhenti menggunakan layanan.</p>
 <h2>Layanan</h2><p>Lesson Planner, Quiz Studio, Assessment Studio, serta artikel dan panduan disediakan gratis tanpa akun. Alat berjalan di peramban Anda dan menyimpan data di perangkat Anda sendiri; cadangkan dokumen penting karena data peramban dapat hilang bila penyimpanan dibersihkan.</p>
 <h2>Keluaran adalah draf</h2><p>Rencana pembelajaran, soal, dan dokumen lain yang dihasilkan alat ini adalah draf bantu. Guru bertanggung jawab meninjau ketepatan isi, kesesuaian dengan kurikulum dan kebutuhan murid, serta kepatuhan pada ketentuan sekolah sebelum dipakai atau dicetak.</p>
 <h2>Penggunaan yang wajar</h2><p>Gunakan layanan untuk keperluan pembelajaran dan pekerjaan guru. Jangan merusak atau membebani layanan secara sengaja, mengambil konten secara massal tanpa izin, mencoba mengakses area admin, atau memasukkan data pribadi murid yang tidak perlu (pakai inisial atau nomor absen).</p>
 <h2 id="konten">Konten yang Anda bagikan</h2><p>Halaman, kuis, lembar kerja, dan berkas yang Anda terbitkan lewat tautan (alamat <code>/s/</code> dan <code>/media/</code>) adalah konten Anda dan menjadi tanggung jawab Anda. Konten itu dibuka murid, jadi dilarang memuat:</p><ul><li>data pribadi murid atau orang lain yang tidak perlu (nomor telepon, alamat, foto tanpa izin, nilai yang bisa dikenali);</li><li>pornografi, kekerasan, atau konten lain yang tidak pantas untuk murid;</li><li>ujaran kebencian, perundungan, atau ancaman;</li><li>penipuan, tautan berbahaya, permintaan kata sandi atau pembayaran, serta skrip pelacak atau iklan pihak ketiga;</li><li>materi yang melanggar hak cipta atau hukum yang berlaku.</li></ul><p>Siapa pun dapat melaporkan halaman lewat tautan <strong>Laporkan halaman ini</strong> di bagian bawah setiap halaman yang dibagikan, atau lewat halaman <a href="/lapor/">Laporkan halaman</a>. Kami meninjau laporan, dapat menurunkan konten yang melanggar tanpa pemberitahuan lebih dulu, dan dapat menghentikan akun yang berulang kali atau secara berat melanggar.</p>
+<h2 id="pustaka">Pustaka Guru</h2><p>Guru PRO dapat menerbitkan kuis, lembar kerja, dan media ajar ke <a href="/pustaka/">Pustaka Guru</a> agar dipakai guru lain. Dengan menerbitkan, Anda menyatakan karya itu milik Anda atau boleh Anda bagikan, tidak memuat data pribadi murid, dan memenuhi aturan konten di atas. Setiap karya ditinjau admin sebelum tampil dan dapat diturunkan bila dilaporkan melanggar.</p><ul><li><strong>Boleh digunakan</strong>: guru lain boleh memakai salinannya di kelas, tetapi tidak boleh menerbitkannya ulang.</li><li><strong>Boleh diadaptasi</strong>: guru lain boleh mengubah dan menerbitkan ulang dengan menyebut pembuat asli sebagai sumber.</li><li><strong>Khusus pembuat</strong>: hanya tampil sebagai portofolio dan tidak bisa dipakai guru lain.</li></ul><p>Guru yang memakai karya mendapat salinan mandiri di perangkatnya; perubahan pada salinan tidak mengubah karya asli. Anda dapat menarik atau menghapus karya kapan saja, dan karya ikut terhapus bila akun dihapus. Salinan yang sudah dipakai guru lain tetap ada di perangkat mereka.</p>
 <h2>Hak cipta</h2><p>Teks, ilustrasi, dan desain situs ini milik Rutusdev Edu kecuali dinyatakan lain. Dokumen yang Anda susun dengan alat ini adalah milik Anda; pastikan materi, gambar, dan logo yang Anda masukkan boleh Anda pakai.</p>
 <h2>Tautan dan iklan pihak ketiga</h2><p>Situs dapat memuat tautan ke situs lain dan, pada halaman tertentu, iklan yang dilabeli jelas. Kami tidak mengendalikan isi situs atau iklan pihak ketiga dan tidak bertanggung jawab atasnya. Rinciannya ada di <a href="/privacy/">Kebijakan privasi</a> dan <a href="/editorial/">Kebijakan editorial dan iklan</a>.</p>
 <h2>Batas tanggung jawab</h2><p>Layanan disediakan sebagaimana adanya, tanpa jaminan bebas gangguan atau galat. Sejauh diizinkan hukum, kami tidak bertanggung jawab atas kerugian tidak langsung akibat penggunaan layanan.</p>

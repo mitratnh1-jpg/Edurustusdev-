@@ -16,6 +16,12 @@ interface EditorViewProps {
   allowedGenres: GameGenre[];
 }
 
+function daftarNama(names: string[]): string {
+  if (names.length <= 1) return names[0] || '';
+  if (names.length === 2) return `${names[0]} atau ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, atau ${names[names.length - 1]}`;
+}
+
 function makeBlankMission(index: number, worldWidth: number): Mission {
   return {
     id: makeId('m'),
@@ -33,6 +39,7 @@ function makeBlankMission(index: number, worldWidth: number): Mission {
 
 export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel, allowedGenres }: EditorViewProps) {
   const genreList = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
+  const hanyaBalap = allowedGenres.every(g => g === 'quiz-racing');
   const tplList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
   const baseTpl = tplList[0] || GAME_TEMPLATES[0];
   const [id] = useState(initialGame?.id || makeId('g'));
@@ -230,7 +237,9 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
             {initialGame ? 'Ubah Permainan' : 'Buat Permainan Baru'}
           </h2>
           <p className="text-sm text-zinc-600">
-            Satu bank materi dapat dimainkan sebagai Adventure Quest, Sort &amp; Match, Mystery Escape, atau Quiz Racing.
+            {genreList.length > 1
+              ? `Satu bank materi dapat dimainkan sebagai ${daftarNama(genreList.map(gc => gc.name))}.`
+              : `Isi bank materi, lalu mainkan sebagai ${genreList[0]?.name || 'Quiz Racing'}.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -331,7 +340,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
             <input
               id="gs-title"
               className="gs-input"
-              placeholder="Contoh: Petualangan Pecahan Kelas VII"
+              placeholder="Contoh: Latihan Pecahan Kelas VII"
               value={title}
               onChange={e => setTitle(e.target.value)}
             />
@@ -753,26 +762,28 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
                       </div>
                     </div>
 
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-zinc-700 mb-1">Petunjuk / Hint (Escape Room)</label>
-                        <input
-                          className="gs-input"
-                          placeholder="Muncul saat murid membuka petunjuk."
-                          value={m.hint || ''}
-                          onChange={e => updateMission(m.id, { hint: e.target.value })}
-                        />
+                    {!hanyaBalap && (
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-zinc-700 mb-1">Petunjuk / Hint (Escape Room)</label>
+                          <input
+                            className="gs-input"
+                            placeholder="Muncul saat murid membuka petunjuk."
+                            value={m.hint || ''}
+                            onChange={e => updateMission(m.id, { hint: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-zinc-700 mb-1">Kategori Konsep (Sort &amp; Match)</label>
+                          <input
+                            className="gs-input"
+                            placeholder="Contoh: Hardware, Software"
+                            value={m.category || ''}
+                            onChange={e => updateMission(m.id, { category: e.target.value })}
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-zinc-700 mb-1">Kategori Konsep (Sort &amp; Match)</label>
-                        <input
-                          className="gs-input"
-                          placeholder="Contoh: Hardware, Software"
-                          value={m.category || ''}
-                          onChange={e => updateMission(m.id, { category: e.target.value })}
-                        />
-                      </div>
-                    </div>
+                    )}
 
                     <div>
                       <label className="block text-xs font-semibold text-zinc-700 mb-1">Pembahasan Singkat</label>

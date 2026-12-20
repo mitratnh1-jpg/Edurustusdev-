@@ -29,8 +29,8 @@ function PlanCard({ plan, current }: { plan: TierMeta; current: boolean }) {
         {current && <span className="text-[11px] font-bold text-[#0369a1] whitespace-nowrap">Paket Anda</span>}
       </div>
       <p className="text-xs text-zinc-600 mt-1">{plan.tagline}</p>
-      <p className="mt-4 text-xl font-extrabold text-[#080b14] break-words">{plan.priceLabel}</p>
-      <p className="text-[11px] text-zinc-600 mt-0.5 break-words">{plan.access}</p>
+      {plan.group !== 'free' && <p className="mt-4 text-xl font-extrabold text-[#080b14] break-words">{plan.priceLabel}</p>}
+      <p className={`text-[11px] text-zinc-600 break-words ${plan.group === 'free' ? 'mt-4' : 'mt-0.5'}`}>{plan.access}</p>
       <ul className="mt-4 space-y-2 text-sm text-zinc-800 flex-1">
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span className="break-words">{plan.genresLabel}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>Maks. {plan.gamesLimit} game tersimpan</span></li>

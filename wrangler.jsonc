@@ -8,7 +8,7 @@
     "directory": "./web/dist", "binding": "ASSETS", "not_found_handling": "none",
     "run_worker_first": [
       "/", "/api/*", "/media/*", "/s/*", "/sitemap.xml", "/robots.txt", "/.well-known/security.txt", "/security.txt", "/favicon.ico",
-      "/apps", "/apps/*", "/teacher-tools", "/teacher-tools/*", "/digital-learning", "/digital-learning/*",
+      "/apps", "/apps/*", "/pustaka", "/pustaka/*", "/teacher-tools", "/teacher-tools/*", "/digital-learning", "/digital-learning/*",
       "/ai-for-educators", "/ai-for-educators/*", "/development", "/development/*",
       "/learn", "/learn/*", "/guides", "/guides/*", "/articles", "/articles/*", "/category/*",
       "/about", "/about/*", "/contact", "/contact/*", "/hapus-akun", "/hapus-akun/*", "/lapor", "/lapor/*", "/search", "/search/*", "/privacy", "/privacy/*", "/donasi", "/donasi/*", "/terms", "/terms/*", "/editorial", "/editorial/*", "/ads.txt",

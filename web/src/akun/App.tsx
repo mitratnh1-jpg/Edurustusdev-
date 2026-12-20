@@ -16,11 +16,13 @@ const Sekolah = lazy(() => import('./Sekolah'));
 const Cadangan = lazy(() => import('./Cadangan'));
 const Pengumpul = lazy(() => import('./Pengumpul'));
 const Berkas = lazy(() => import('./Berkas'));
+const Pustaka = lazy(() => import('./Pustaka'));
 const HapusAkun = lazy(() => import('./HapusAkun'));
 const AkunTerhapus = lazy(() => import('./HapusAkun').then(m => ({ default: m.AkunTerhapus })));
 
 const TABS = [
   { id: 'ruang', label: 'Beranda', pro: true },
+  { id: 'pustaka', label: 'Pustaka', pro: true },
   { id: 'paket', label: 'Paket & tagihan', pro: false },
   { id: 'keranjang', label: 'Keranjang', pro: false },
   { id: 'sekolah', label: 'Sekolah', pro: true },
@@ -124,7 +126,7 @@ export default function App() {
   const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
   const wait = !pro && !!e?.trial_pending, app = isApp();
   const tabs = TABS.filter(t => !(app && (t.id === 'paket' || t.id === 'keranjang' || (t.id === 'sekolah' && !me?.schools.length && !me?.memberships.length)))).filter(t => (app && t.id === 'ruang') || !t.pro || pro || (wait && t.id === 'ruang') || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
-  const tab: Tab = (tabs.find(t => t.id === route)?.id) || (app ? 'ruang' : route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
+  const tab: Tab = (tabs.find(t => t.id === route.split('/')[0])?.id) || (app ? 'ruang' : route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
 
   const heroTxt = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan lima modul mengajar aktif tanpa biaya dalam satu alur: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Modul berbayar Anda terbuka di beranda Hadir Guru. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.';
   const appHero = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan modul mengajar aktif tanpa biaya dengan kuota terbatas. Pantau sisa kuota di bawah; data lama tetap aman bila kuota penuh.' : pro ? `Hak akses aktif sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Masa aktif berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}. ${APP_NOTE}` : e?.delete_at ? `Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor. ${APP_NOTE}` : `Akun ini belum memiliki akses Hadir Guru. ${APP_NOTE}`;
@@ -183,6 +185,7 @@ export default function App() {
             {tab === 'sekolah' && <Sekolah me={me} reload={reload} goPaket={app ? undefined : () => go('paket')} />}
             {tab === 'pengumpul' && <Pengumpul ent={me.entitlement} />}
             {tab === 'cadangan' && <Cadangan ent={me.entitlement} />}
+            {tab === 'pustaka' && <Pustaka ent={me.entitlement} route={route} go={r => go(r)} open={s => go('app/' + s)} />}
             {tab === 'berkas' && <Berkas ent={me.entitlement} cloud={cloud} reload={reload} />}
           </Suspense>
         )}

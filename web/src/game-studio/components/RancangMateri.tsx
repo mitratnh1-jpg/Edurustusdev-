@@ -1,9 +1,17 @@
 import { useState } from 'react';
-import { buatPromptAi, CONTOH_MARKDOWN, parseMateriMarkdown, type RancanganMateri } from '../materiMarkdown';
-import type { GameGenre } from '../types';
+import { buatPromptAi, contohMarkdown, parseMateriMarkdown, type JenisPrompt, type RancanganMateri } from '../materiMarkdown';
+
+const NAMA_ALUR: Record<JenisPrompt, string> = {
+  'quiz-racing': 'Quiz Racing',
+  platform: 'Adventure Quest',
+  'mystery-escape': 'Mystery Escape',
+  'sort-match': 'Sort & Match',
+  'mystery-island-3d': 'Mystery Island 3D',
+  petualangan: 'Petualangan Dunia',
+};
 
 interface RancangMateriProps {
-  genre: GameGenre;
+  genre: JenisPrompt;
   subject: string;
   className: string;
   onSubject: (v: string) => void;
@@ -17,15 +25,17 @@ export function RancangMateri({ genre, subject, className, onSubject, onClassNam
   const [md, setMd] = useState('');
   const [pesan, setPesan] = useState('');
   const [hasil, setHasil] = useState<RancanganMateri | null>(null);
+  const [promptManual, setPromptManual] = useState('');
 
   async function salinPrompt() {
     const teks = buatPromptAi({ materi, subject, className, jumlah, genre });
     try {
       await navigator.clipboard.writeText(teks);
-      setPesan('Prompt tersalin. Tempel di ChatGPT, Gemini, atau AI lain, lalu salin jawabannya ke kotak di bawah.');
+      setPromptManual('');
+      setPesan('Prompt tersalin. Tempel di ChatGPT, Gemini, atau AI lain. Salin seluruh jawabannya ke kotak di bawah.');
     } catch {
-      setMd(teks);
-      setPesan('Papan klip tidak diizinkan. Prompt ditaruh di kotak di bawah; salin manual.');
+      setPromptManual(teks);
+      setPesan('Papan klip tidak diizinkan. Tekan lama kotak prompt, pilih semua, lalu salin.');
     }
   }
 
@@ -46,6 +56,12 @@ export function RancangMateri({ genre, subject, className, onSubject, onClassNam
         <h3 id="gs-rancang" className="text-base font-bold">Rancang cepat dari materi</h3>
         <p className="text-xs text-zinc-600">Isi mata pelajaran, kelas, dan materi. Salin prompt ke AI, tempel jawabannya, lalu terapkan. Bisa juga menulis langsung dengan format Markdown.</p>
       </div>
+      <ol className="grid gap-2 sm:grid-cols-3 text-[11px] font-semibold text-zinc-700">
+        <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">1.</b> Isi materi, lalu Salin prompt AI</li>
+        <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">2.</b> Tempel di AI, salin seluruh jawabannya</li>
+        <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">3.</b> Tempel di kotak jawaban, Terapkan</li>
+      </ol>
+      <p className="text-[11px] text-zinc-600">Prompt disusun khusus untuk alur <b>{NAMA_ALUR[genre]}</b>: AI diminta membalas Markdown saja, tanpa pengantar atau penutup.</p>
       <div className="grid sm:grid-cols-3 gap-3">
         <label className="block text-xs font-semibold text-zinc-700 min-w-0">
           Mata pelajaran
@@ -67,13 +83,19 @@ export function RancangMateri({ genre, subject, className, onSubject, onClassNam
         <textarea className="gs-input mt-1 min-h-[96px]" maxLength={4000} value={materi} onChange={e => setMateri(e.target.value)} placeholder="Tempel ringkasan materi, tujuan pembelajaran, atau poin penting di sini." />
       </label>
       <button type="button" onClick={salinPrompt} className="gs-btn-secondary w-full py-2.5 text-sm">Salin prompt AI</button>
+      {promptManual && (
+        <label className="block text-xs font-semibold text-zinc-700">
+          Prompt AI
+          <textarea readOnly className="gs-input mt-1 min-h-[140px] font-mono text-[11px]" value={promptManual} onFocus={e => e.currentTarget.select()} />
+        </label>
+      )}
       <label className="block text-xs font-semibold text-zinc-700">
         Jawaban AI atau Markdown buatan sendiri
         <textarea className="gs-input mt-1 min-h-[140px] font-mono text-xs" maxLength={30000} value={md} onChange={e => setMd(e.target.value)} placeholder={'1. Pertanyaan?\n- [x] Jawaban benar\n- [ ] Pilihan lain\n> Pembahasan: ...'} />
       </label>
       <details className="rounded-xl border border-[#e5e0da] bg-white p-3 text-xs">
         <summary className="cursor-pointer font-semibold">Lihat contoh format Markdown</summary>
-        <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-[11px] text-zinc-700">{CONTOH_MARKDOWN}</pre>
+        <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-[11px] text-zinc-700">{contohMarkdown(genre)}</pre>
       </details>
       <button type="button" onClick={terapkan} disabled={!md.trim()} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">Terapkan ke game</button>
       {pesan && <p role="status" className="text-xs font-semibold text-emerald-800">{pesan}</p>}

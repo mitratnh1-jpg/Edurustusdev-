@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Play, X } from 'lucide-react';
+import { AVATAR_GENDER_OPTIONS, getAvatarProfile, saveAvatarProfile, subscribeAvatarProfile, type AvatarGender } from '../avatarProfile';
 import { resolveGenre } from '../contentAdapter';
 import { AVATAR_OPTIONS, BIOMES, GENRE_CATALOG } from '../templates';
 import { CharacterCompanion } from './CharacterCompanion';
@@ -26,6 +28,8 @@ export function SessionSetupModal({
   onStart,
   onCancel,
 }: SessionSetupModalProps) {
+  const [gender, setGender] = useState<AvatarGender>(() => getAvatarProfile().gender);
+  useEffect(() => subscribeAvatarProfile(p => setGender(p.gender)), []);
   const genre = resolveGenre(game.config, game.genre);
   const genreMeta = GENRE_CATALOG.find(g => g.id === genre) || GENRE_CATALOG[0];
   const biome = BIOMES[game.theme] || BIOMES.hutan;
@@ -98,6 +102,22 @@ export function SessionSetupModal({
               ))}
             </div>
           </div>
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Jenis karakter">
+            {AVATAR_GENDER_OPTIONS.map(g => (
+              <button
+                key={g.id}
+                type="button"
+                aria-pressed={gender === g.id}
+                onClick={() => setGender(saveAvatarProfile({ gender: g.id }).gender)}
+                className={`min-h-[40px] rounded-xl border px-2 py-1 text-xs font-semibold ${
+                  gender === g.id ? 'border-[#0369a1] bg-sky-50 text-[#080b14]' : 'border-[#e5e0da] bg-white text-zinc-700 hover:bg-[#f4f1ec]'
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-zinc-600">Karakter laki-laki dan perempuan punya kemampuan yang sama; hanya penampilannya yang berbeda.</p>
         </div>
 
         <div className="flex gap-2 pt-1">

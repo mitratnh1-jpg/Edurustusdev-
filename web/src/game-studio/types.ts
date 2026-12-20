@@ -83,6 +83,64 @@ export interface StarItem {
   value: number;
 }
 
+export type WorldThemeId =
+  | 'kamp-pelatihan'
+  | 'kota-digital'
+  | 'laboratorium-sains'
+  | 'jalur-data'
+  | 'menara-server'
+  | 'pulau-tropis'
+  | 'kerajaan-kuno'
+  | 'luar-angkasa';
+
+export interface UnlockRule {
+  type: 'start' | 'complete-prev' | 'score-pct' | 'open';
+  minPct?: number;
+}
+
+export interface CampaignReward {
+  badgeTitle: string;
+  bonusStars: number;
+  icon: 'shield' | 'compass' | 'bolt' | 'key' | 'crown' | 'flag' | 'flask' | 'rocket';
+}
+
+export interface CampaignLevel {
+  levelId: string;
+  title: string;
+  missionBrief: string;
+  genre: GameGenre;
+  questionIds: string[];
+  difficulty?: DifficultyLevel;
+  rewardStars?: number;
+  sortMode?: SortMode;
+  raceVehicle?: RaceVehicle;
+  escapeLives?: number;
+  isFinalMission?: boolean;
+}
+
+export interface CampaignWorld {
+  worldId: string;
+  order: number;
+  title: string;
+  description: string;
+  themeId: WorldThemeId;
+  gameTheme: GameTheme;
+  accent: string;
+  missionGoal: string;
+  unlockRule: UnlockRule;
+  reward: CampaignReward;
+  levels: CampaignLevel[];
+}
+
+export interface CampaignConfig {
+  campaignId: string;
+  version: number;
+  mode: 'auto' | 'custom';
+  allowQuestionReuse?: boolean;
+  includeFinalMission?: boolean;
+  worlds: CampaignWorld[];
+}
+
 export interface GameConfig {
   genre?: GameGenre;
   theme: GameTheme;
@@ -96,6 +154,7 @@ export interface GameConfig {
   raceVehicle?: RaceVehicle;
   islandQuality?: 'ringan' | 'seimbang';
   difficulty?: DifficultyLevel;
+  campaign?: CampaignConfig;
 }
 
 export interface GameTemplate {
@@ -136,8 +195,60 @@ export interface Participant {
   correctCount: number;
   wrongCount: number;
   starsCollected: number;
+  knowledgeXp?: number;
+  skillXp?: number;
+  totalXp?: number;
+  level?: number;
   joinedAt: string;
   lastSeenAt: string;
+}
+
+export interface QuestionTelemetryEntry {
+  missionId: string;
+  title?: string;
+  prompt?: string;
+  category?: string;
+  firstCorrect: boolean | null;
+  solvedFinal: boolean;
+  attempts: number;
+  wrongAttempts: number;
+  recovered: boolean;
+  mastered: boolean;
+  hintsUsed: number;
+}
+
+export interface QuestionBlindSpotStat {
+  missionId: string;
+  title: string;
+  prompt: string;
+  category: string;
+  attemptsCount: number;
+  firstAttemptCorrectCount: number;
+  firstAttemptWrongCount: number;
+  wrongAttemptsTotal: number;
+  recoveredCount: number;
+  masteredCount: number;
+  solvedFinalCount: number;
+  hintsUsedTotal: number;
+  firstAttemptAccuracy: number;
+  recoveryRate: number;
+  finalAccuracy: number;
+  difficultyTag: 'kritis' | 'perlu-perhatian' | 'dikuasai';
+}
+
+export interface ClassAnalyticsSummary {
+  sessionsAnalyzed: number;
+  questionsTracked: number;
+  avgFirstAttemptAccuracy: number;
+  avgRecoveryRate: number;
+  avgFinalAccuracy: number;
+  hardestCount: number;
+  totalHintsUsed: number;
+}
+
+export interface RoomAnalyticsPayload {
+  summary: ClassAnalyticsSummary;
+  blindSpots: QuestionBlindSpotStat[];
 }
 
 export interface RoomRecord {
@@ -154,6 +265,8 @@ export interface RoomRecord {
   expiresAt: string;
   configSnapshot: GameConfig;
   participants: Participant[];
+  xpLeaderboard?: Participant[];
+  analytics?: RoomAnalyticsPayload;
 }
 
 export interface GameResult {
@@ -174,6 +287,15 @@ export interface GameResult {
   durationSec: number;
   completedAt: string;
   difficulty?: DifficultyLevel;
+  knowledgeXp?: number;
+  skillXp?: number;
+  masteredCount?: number;
+  recoveryCount?: number;
+  firstAttemptAccuracy?: number;
+  finalAccuracy?: number;
+  totalAttempts?: number;
+  hintsUsed?: number;
+  questionStats?: QuestionTelemetryEntry[];
 }
 
 export interface UsageState {

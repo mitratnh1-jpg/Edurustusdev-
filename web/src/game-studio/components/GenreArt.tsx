@@ -1,7 +1,26 @@
 import type { GameGenre } from '../types';
 
-export function GenreArt({ genre, className = 'w-16 h-12' }: { genre: GameGenre; className?: string }) {
+export function GenreArt({ genre, className = 'w-16 h-12' }: { genre: GameGenre | 'petualangan'; className?: string }) {
   const common = { viewBox: '0 0 64 48', className, 'aria-hidden': true as const, focusable: 'false' as const };
+  if (genre === 'petualangan') {
+    return (
+      <svg {...common}>
+        <rect width="64" height="48" rx="10" fill="#7fd3f0" />
+        <path d="M0 40 q16 -6 32 0 t32 0 v8 h-64z" fill="#38b2d6" />
+        <ellipse cx="12" cy="34" rx="9" ry="5" fill="#f6dfa8" />
+        <ellipse cx="12" cy="32.5" rx="6" ry="3" fill="#58c06a" />
+        <ellipse cx="33" cy="22" rx="9" ry="5" fill="#f6dfa8" />
+        <ellipse cx="33" cy="20.5" rx="6" ry="3" fill="#a78bfa" />
+        <ellipse cx="53" cy="31" rx="8" ry="4.5" fill="#f6dfa8" />
+        <ellipse cx="53" cy="29.5" rx="5.5" ry="2.7" fill="#fb923c" />
+        <path d="M14 31 q8 -12 17 -10 M36 21 q10 1 15 7" stroke="#fff" strokeWidth="1.6" strokeDasharray="2.5 2.5" fill="none" strokeLinecap="round" />
+        <rect x="52.6" y="17" width="1.3" height="12" fill="#1b216a" />
+        <path d="M53.9 17 h7 l-2 2.5 l2 2.5 h-7z" fill="#e5484d" />
+        <circle cx="12" cy="31" r="2.2" fill="#facc15" stroke="#1b216a" strokeWidth=".8" />
+        <path d="M33 8 l1.4 2.9 l3.2 .4 l-2.3 2.2 l.6 3.1 l-2.9 -1.5 l-2.9 1.5 l.6 -3.1 l-2.3 -2.2 l3.2 -.4z" fill="#fde047" />
+      </svg>
+    );
+  }
   if (genre === 'quiz-racing') {
     return (
       <svg {...common}>

@@ -11,6 +11,7 @@ import { handleSadiraAdmin } from './sadira-admin';
 import { handleEduAdmin } from './edu';
 import { handleNotifAdmin } from './notif';
 import { handleGameAdmin } from './game';
+import { handleLibAdmin } from './library';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
@@ -126,6 +127,13 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
       await (await log(env, user.email, 'edu:' + clip(d.action || b, 40), 'edu_pro', String(args.order_id || args.user_id || args.school_id || args.email || args.code || args.page || '').slice(0, 80) || null, { total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, plan: clip(args.plan || args.code, 20) || undefined, days: Number.isInteger(args.days) ? args.days : undefined, price: Number.isInteger(args.monthly_price) ? args.monthly_price : undefined, reason: clip(args.reason, 120) || undefined })).run();
     }
+    return res;
+  }
+  if (a === 'lib') {
+    if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
+    const d = isWrite ? await body(req, 20_000) : null;
+    const res = await handleLibAdmin(req, env, user.email, b, d);
+    if (isWrite && res.ok && d) { const args: Row = d.args && typeof d.args === 'object' ? d.args : {}; await (await log(env, user.email, 'lib:' + clip(d.action, 40), 'pustaka', String(args.id || args.report || args.uid || '').slice(0, 80) || null, { reason: clip(args.reason, 200) || undefined })).run(); }
     return res;
   }
   if (a === 'game') {

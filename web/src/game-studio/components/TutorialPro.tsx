@@ -16,16 +16,36 @@ function Gambar1() {
   );
 }
 
-function Gambar2() {
+function GambarPilih() {
   return (
     <svg {...svg}>
       <rect width="96" height="64" rx="10" fill="#f4f1ec" />
-      <rect x="10" y="10" width="76" height="34" rx="5" fill="#fff" stroke="#e5e0da" />
-      <text x="16" y="21" fontSize="6" fontFamily="monospace" fill="#475569">1. Soal...</text>
-      <text x="16" y="29" fontSize="6" fontFamily="monospace" fill="#047857">- [x] benar</text>
-      <text x="16" y="37" fontSize="6" fontFamily="monospace" fill="#475569">- [ ] pilihan</text>
-      <rect x="54" y="48" width="32" height="10" rx="5" fill="#0369a1" />
-      <text x="70" y="55.5" textAnchor="middle" fontSize="6" fontWeight="700" fill="#fff">Simpan</text>
+      <rect x="8" y="12" width="24" height="40" rx="5" fill="#fff" stroke="#e5e0da" />
+      <rect x="12" y="16" width="16" height="12" rx="3" fill="#22a653" />
+      <rect x="12" y="32" width="16" height="3" rx="1.5" fill="#cbd5e1" />
+      <rect x="36" y="12" width="24" height="40" rx="5" fill="#fff" stroke="#0369a1" strokeWidth="2" />
+      <rect x="40" y="16" width="16" height="12" rx="3" fill="#25365a" />
+      <rect x="40" y="32" width="16" height="3" rx="1.5" fill="#cbd5e1" />
+      <rect x="64" y="12" width="24" height="40" rx="5" fill="#fff" stroke="#e5e0da" />
+      <rect x="68" y="16" width="16" height="12" rx="3" fill="#7fd3f0" />
+      <rect x="68" y="32" width="16" height="3" rx="1.5" fill="#cbd5e1" />
+    </svg>
+  );
+}
+
+function GambarDunia() {
+  return (
+    <svg {...svg}>
+      <rect width="96" height="64" rx="10" fill="#7fd3f0" />
+      <ellipse cx="20" cy="44" rx="13" ry="7" fill="#f6dfa8" />
+      <ellipse cx="20" cy="42" rx="9" ry="4" fill="#58c06a" />
+      <ellipse cx="48" cy="28" rx="13" ry="7" fill="#f6dfa8" />
+      <ellipse cx="48" cy="26" rx="9" ry="4" fill="#a78bfa" />
+      <ellipse cx="76" cy="42" rx="11" ry="6" fill="#f6dfa8" />
+      <ellipse cx="76" cy="40" rx="7.5" ry="3.5" fill="#fb923c" />
+      <path d="M22 41 q12 -16 24 -14 M52 27 q16 2 22 12" stroke="#fff" strokeWidth="2" strokeDasharray="3 3" fill="none" strokeLinecap="round" />
+      <rect x="75.4" y="26" width="1.6" height="14" fill="#1b216a" />
+      <path d="M77 26 h9 l-2.5 3 l2.5 3 h-9z" fill="#e5484d" />
     </svg>
   );
 }
@@ -63,17 +83,18 @@ function Gambar4() {
 }
 
 const LANGKAH = [
-  { judul: 'Isi materi', isi: 'Di Editor, isi mata pelajaran, kelas, dan materi. Salin prompt AI ke ChatGPT, Gemini, atau AI lain.', Gambar: Gambar1 },
-  { judul: 'Tempel dan simpan', isi: 'Tempel jawaban AI (format Markdown) lalu tekan Terapkan. Periksa soal, kemudian Simpan.', Gambar: Gambar2 },
+  { judul: 'Pilih game', isi: 'Pilih jenis game, atau Petualangan Dunia untuk merangkai beberapa game dalam satu peta.', Gambar: GambarPilih },
+  { judul: 'Isi dengan AI', isi: 'Isi mapel, kelas, dan materi. Salin prompt AI, tempel jawabannya (Markdown), lalu tekan Terapkan.', Gambar: Gambar1 },
+  { judul: 'Susun dunia', isi: 'Peta tersusun otomatis dari mudah ke sulit. Atur urutan dunia, game, dan lencana, lalu Simpan.', Gambar: GambarDunia },
   { judul: 'Bagikan ke murid', isi: 'Buat tautan tugas bertoken untuk dikerjakan kapan saja, atau buka Ruang Kelas untuk main bersama.', Gambar: Gambar3 },
-  { judul: 'Lihat nilai', isi: 'Nilai dihitung server. Buka Lihat hasil di tautan tugas atau Laporan, lalu unduh CSV.', Gambar: Gambar4 },
+  { judul: 'Nilai ke Hadir', isi: 'Di Lihat hasil, pilih kelas dan kolom nilai Hadir. Nyalakan otomatis agar nilai masuk sendiri.', Gambar: Gambar4 },
 ];
 
 export function TutorialPro({ open = false }: { open?: boolean }) {
   return (
     <details className="gs-card p-4" open={open}>
-      <summary className="cursor-pointer text-sm font-bold text-[#080b14]">Cara pakai paket PRO (4 langkah)</summary>
-      <ol className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <summary className="cursor-pointer text-sm font-bold text-[#080b14]">Cara pakai paket PRO (5 langkah)</summary>
+      <ol className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {LANGKAH.map(({ judul, isi, Gambar }, i) => (
           <li key={judul} className="gs-sand p-3 flex flex-col gap-2 min-w-0">
             <Gambar />

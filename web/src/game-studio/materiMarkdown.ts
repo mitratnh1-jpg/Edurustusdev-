@@ -13,58 +13,144 @@ export interface RancanganMateri {
 const bersih = (v: string, n: number) => v.replace(/<[^>]*>/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const uid = (p: string, i: number) => `${p}${i + 1}-${Math.random().toString(36).slice(2, 7)}`;
 
-export const CONTOH_MARKDOWN = `# Ekosistem Sawah
-Mapel: IPA
-Kelas: VII
+export type JenisPrompt = GameGenre | 'petualangan';
 
-## Soal
-1. Organisme yang berperan sebagai produsen di sawah adalah?
-- [ ] Belalang
-- [x] Padi
-- [ ] Ular
-- [ ] Elang
-> Pembahasan: Padi membuat makanan sendiri lewat fotosintesis.
-> Petunjuk: Cari makhluk hidup yang berfotosintesis.
+type Label = 'Istilah' | 'Kategori' | 'Petunjuk' | 'Pembahasan';
 
-2. Belalang termasuk konsumen tingkat pertama.
-- [x] Benar
-- [ ] Salah
-> Pembahasan: Belalang memakan tumbuhan secara langsung.
+const LABEL: Record<JenisPrompt, Label[]> = {
+  'quiz-racing': ['Istilah', 'Pembahasan'],
+  platform: ['Istilah', 'Petunjuk', 'Pembahasan'],
+  'mystery-escape': ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan'],
+  'sort-match': ['Kategori', 'Pembahasan'],
+  'mystery-island-3d': ['Istilah', 'Pembahasan'],
+  petualangan: ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan'],
+};
 
-## Kelompok
-### Produsen
-- Padi
-- Rumput liar
-### Konsumen
-- Belalang
-- Katak
-- Ular
-`;
+const CONTOH_SOAL: { tanya: string; opsi: string[]; benar: number; kelompok: string; isi: Record<Label, string> }[] = [
+  {
+    tanya: 'Organisme yang berperan sebagai produsen di sawah adalah ...',
+    opsi: ['Belalang', 'Padi', 'Ular', 'Elang'],
+    benar: 1,
+    kelompok: 'Produsen',
+    isi: { Istilah: 'Produsen', Kategori: 'Peran Makhluk Hidup', Petunjuk: 'Cari makhluk hidup yang membuat makanannya sendiri.', Pembahasan: 'Padi membuat makanan sendiri lewat fotosintesis.' },
+  },
+  {
+    tanya: 'Belalang termasuk konsumen tingkat pertama.',
+    opsi: ['Benar', 'Salah'],
+    benar: 0,
+    kelompok: 'Konsumen',
+    isi: { Istilah: 'Konsumen I', Kategori: 'Peran Makhluk Hidup', Petunjuk: 'Perhatikan apa yang dimakan belalang.', Pembahasan: 'Belalang memakan tumbuhan secara langsung.' },
+  },
+];
 
-export function buatPromptAi(opts: { materi: string; subject: string; className: string; jumlah: number; genre: GameGenre }): string {
+const CONTOH_KELOMPOK: [string, string[]][] = [
+  ['Produsen', ['Padi', 'Rumput liar']],
+  ['Konsumen', ['Belalang', 'Katak', 'Ular']],
+];
+
+export function contohMarkdown(genre: JenisPrompt): string {
+  const baris = ['# Ekosistem Sawah', 'Mapel: IPA', 'Kelas: VII', '', '## Soal'];
+  CONTOH_SOAL.forEach((c, i) => {
+    baris.push(`${i + 1}. ${c.tanya}`);
+    c.opsi.forEach((o, j) => baris.push(`- [${j === c.benar ? 'x' : ' '}] ${o}`));
+    LABEL[genre].forEach(l => baris.push(`> ${l}: ${l === 'Kategori' && genre === 'sort-match' ? c.kelompok : c.isi[l]}`));
+    baris.push('');
+  });
+  if (genre === 'sort-match') {
+    baris.push('## Kelompok');
+    CONTOH_KELOMPOK.forEach(([nama, isi]) => {
+      baris.push(`### ${nama}`);
+      isi.forEach(x => baris.push(`- ${x}`));
+    });
+    baris.push('');
+  }
+  baris.push('## Selesai');
+  return baris.join('\n');
+}
+
+const ALUR: Record<JenisPrompt, string[]> = {
+  'quiz-racing': [
+    'Game: Quiz Racing (balapan, murid menjawab cepat sambil melaju).',
+    'Soal pendek, paling banyak 20 kata. Pilihan jawaban paling banyak 5 kata.',
+    'Istilah adalah label topik singkat di kartu soal (1 sampai 3 kata) dan tidak boleh berisi jawaban.',
+    'Urutkan dari mudah ke sulit.',
+  ],
+  platform: [
+    'Game: Adventure Quest (murid menjelajah peta 2D dan berhenti di pos misi).',
+    'Setiap soal adalah satu pos misi. Istilah dipakai sebagai nama pos (1 sampai 3 kata).',
+    'Urutkan sesuai alur materi dari pengenalan ke penerapan.',
+  ],
+  'mystery-escape': [
+    'Game: Mystery Escape (murid menyelidiki ruangan terkunci; tiap soal adalah benda atau petunjuk yang harus dipecahkan).',
+    'Susun alur penyelidikan: 1/3 awal soal mengamati fakta, 1/3 tengah menganalisis sebab-akibat, 1/3 akhir menyimpulkan atau menerapkan.',
+    'Istilah adalah nama benda atau konsep yang diselidiki (1 sampai 3 kata), misalnya Termometer atau Rantai Makanan.',
+    'Petunjuk harus mengarahkan cara berpikir tanpa menyebut jawaban.',
+  ],
+  'sort-match': [
+    'Game: Sort & Match (murid memasukkan kartu istilah ke kelompok yang benar).',
+    'Bagian Kelompok WAJIB: 2 sampai 4 kelompok, masing-masing 3 sampai 6 istilah singkat (paling banyak 4 kata), total paling banyak 24 istilah.',
+    'Setiap istilah hanya boleh muncul di satu kelompok.',
+  ],
+  'mystery-island-3d': [
+    'Game: Mystery Island 3D (murid menjelajah pulau dan membuka gerbang dengan menjawab soal).',
+    'Istilah dipakai sebagai nama gerbang atau tugu (1 sampai 3 kata).',
+    'Urutkan dari mudah ke sulit.',
+  ],
+  petualangan: [
+    'Game: Petualangan Dunia (soal dibagi otomatis ke beberapa dunia berurutan; dunia awal mudah, dunia akhir paling menantang).',
+    'Urutkan soal dari mudah ke sulit karena urutan menentukan dunia.',
+    'Setiap soal WAJIB punya Istilah (1 sampai 3 kata, nama konsep) dan Kategori.',
+    'Pakai 2 sampai 4 nama Kategori yang sama berulang di seluruh soal agar dunia pengelompokan bisa dibuat.',
+  ],
+};
+
+export function buatPromptAi(opts: { materi: string; subject: string; className: string; jumlah: number; genre: JenisPrompt }): string {
   const sort = opts.genre === 'sort-match';
+  const label = LABEL[opts.genre];
+  const petunjuk = label.includes('Petunjuk');
   return [
-    'Kamu adalah guru yang menyusun soal latihan untuk game belajar.',
-    `Mata pelajaran: ${opts.subject || '-'}`,
-    `Kelas: ${opts.className || '-'}`,
+    'Kamu adalah guru yang menyusun soal untuk game belajar. Kerjakan tugas ini tanpa bertanya balik.',
+    '',
+    'DATA',
+    `Mata pelajaran: ${opts.subject.trim() || '-'}`,
+    `Kelas: ${opts.className.trim() || '-'}`,
     'Materi:',
     opts.materi.trim() || '-',
     '',
-    `Buat ${opts.jumlah} soal pilihan ganda (4 pilihan, satu jawaban benar) dan boleh beberapa soal benar/salah, sesuai tingkat kelas tersebut, dalam bahasa Indonesia.`,
-    sort ? 'Buat juga bagian Kelompok: 2 sampai 4 kelompok, masing-masing 3 sampai 6 kata atau istilah singkat dari materi.' : 'Bagian Kelompok boleh ditambahkan bila materinya cocok untuk mengelompokkan istilah.',
-    'Jawab HANYA dengan teks Markdown persis seperti format di bawah, tanpa penjelasan lain, tanpa tabel, tanpa HTML, tanpa blok kode.',
-    'Tandai jawaban benar dengan [x] dan pilihan lain dengan [ ]. Pembahasan dan petunjuk singkat (maksimal 1 kalimat).',
+    'ALUR GAME',
+    ...ALUR[opts.genre].map(t => `- ${t}`),
     '',
-    'FORMAT:',
-    CONTOH_MARKDOWN,
+    'TUGAS',
+    `- Buat tepat ${opts.jumlah} soal dalam bahasa Indonesia yang baku dan sesuai tingkat kelas.`,
+    '- Pilihan ganda: tepat 4 pilihan, tepat satu benar. Boleh ada beberapa soal Benar/Salah dengan pilihan persis "Benar" dan "Salah".',
+    '- Pilihan salah harus masuk akal (miskonsepsi umum), bukan asal.',
+    '- Jangan pakai pilihan "semua benar", "semua salah", atau "A dan B".',
+    petunjuk ? '- Petunjuk dan Pembahasan masing-masing tepat 1 kalimat. Petunjuk tidak boleh menyebut jawaban.' : '- Pembahasan tepat 1 kalimat.',
+    sort ? '- Isi juga bagian Kelompok sesuai alur game di atas.' : '- Jangan menulis bagian Kelompok.',
+    '',
+    'ATURAN KELUARAN (WAJIB DIPATUHI)',
+    '- Balas HANYA dengan teks Markdown sesuai FORMAT. Baris pertama jawaban harus diawali "# ".',
+    '- Dilarang menulis salam, pengantar, penutup, catatan, saran, atau penjelasan apa pun di luar FORMAT.',
+    '- Dilarang memakai blok kode (```), tabel, HTML, emoji, huruf tebal (**), huruf miring, atau rumus LaTeX. Tulis rumus dengan teks biasa, misalnya x^2 atau H2O.',
+    '- Tandai jawaban benar dengan "- [x]" dan pilihan lain dengan "- [ ]". Jangan beri huruf A/B/C/D di depan pilihan.',
+    `- Setiap soal diikuti baris keterangan yang diawali "> " dengan label berikut, berurutan, satu baris per label: ${label.join(', ')}.`,
+    '- Tutup jawaban dengan baris "## Selesai" dan jangan menulis apa pun setelahnya.',
+    '',
+    'FORMAT (salin strukturnya, ganti isinya)',
+    contohMarkdown(opts.genre),
   ].join('\n');
 }
 
 export function parseMateriMarkdown(md: string): RancanganMateri {
   const out: RancanganMateri = { title: '', subject: '', className: '', missions: [], categories: [], items: [], warnings: [] };
-  const lines = md.replace(/\r/g, '').replace(/^```[a-z]*\n?|```$/gm, '').split('\n').slice(0, 800);
+  const lines = md
+    .replace(/\r/g, '')
+    .replace(/\u00a0/g, ' ')
+    .split('\n')
+    .map(l => l.replace(/^\s*```.*$/, '').replace(/\*\*/g, '').replace(/^\s*\\?([#>*-])/, '$1'))
+    .slice(0, 900);
   let bagian: 'soal' | 'kelompok' | 'lain' = 'soal';
-  let cur: { prompt: string; options: string[]; correct: number[]; explanation: string; hint: string } | null = null;
+  let cur: { prompt: string; options: string[]; correct: number[]; explanation: string; hint: string; term: string; category: string } | null = null;
   let kategori = -1;
   const tutup = () => {
     if (!cur) return;
@@ -80,7 +166,7 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
       const tf = opts.length === 2 && /^benar$/i.test(opts[0]) && /^salah$/i.test(opts[1]);
       out.missions.push({
         id: uid('m', i),
-        title: `Soal ${i + 1}`,
+        title: cur.term || `Soal ${i + 1}`,
         kind: tf ? 'tf' : 'mcq',
         prompt: cur.prompt,
         options: tf ? ['Benar', 'Salah'] : opts,
@@ -88,6 +174,7 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
         points: 100,
         explanation: cur.explanation,
         hint: cur.hint || undefined,
+        ...(cur.category ? { category: cur.category } : {}),
         x: 500 + i * 440,
         y: 520,
       });
@@ -99,6 +186,7 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
     if (!line) continue;
     let m: RegExpExecArray | null;
     if ((m = /^#\s+(.+)$/.exec(line))) { out.title = bersih(m[1], 80); continue; }
+    if (/^##\s*selesai\b/i.test(line)) break;
     if ((m = /^##\s+(.+)$/.exec(line))) {
       tutup();
       const h = m[1].toLowerCase();
@@ -123,20 +211,22 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
     if (bagian !== 'soal') continue;
     if ((m = /^\d+[.)]\s+(.+)$/.exec(line))) {
       tutup();
-      cur = { prompt: bersih(m[1], 320), options: [], correct: [], explanation: '', hint: '' };
+      cur = { prompt: bersih(m[1].replace(/^soal\s*\d*\s*[:.)-]\s*/i, ''), 320), options: [], correct: [], explanation: '', hint: '', term: '', category: '' };
       continue;
     }
     if (!cur) continue;
-    if ((m = /^[-*]\s+\[([ xX])\]\s*(.+)$/.exec(line))) {
-      if (m[1].toLowerCase() === 'x') cur.correct.push(cur.options.length);
-      cur.options.push(bersih(m[2], 120));
+    if ((m = /^[-*+]\s+\[\s*([xX✓✔]?)\s*\]\s*(.+)$/.exec(line))) {
+      if (m[1]) cur.correct.push(cur.options.length);
+      cur.options.push(bersih(m[2].replace(/^[A-Ea-e][.)]\s+/, ''), 120));
       continue;
     }
-    if ((m = /^[-*]\s+(.+)$/.exec(line))) { cur.options.push(bersih(m[1], 120)); continue; }
+    if ((m = /^[-*+]\s+(.+)$/.exec(line))) { cur.options.push(bersih(m[1].replace(/^[A-Ea-e][.)]\s+/, ''), 120)); continue; }
+    if ((m = /^>\s*istilah\s*:\s*(.+)$/i.exec(line))) { cur.term = bersih(m[1], 56); continue; }
+    if ((m = /^>\s*kategori\s*:\s*(.+)$/i.exec(line))) { cur.category = bersih(m[1], 48); continue; }
     if ((m = /^>\s*(pembahasan|penjelasan)\s*:\s*(.+)$/i.exec(line))) { cur.explanation = bersih(m[2], 280); continue; }
     if ((m = /^>\s*petunjuk\s*:\s*(.+)$/i.exec(line))) { cur.hint = bersih(m[1], 200); continue; }
     if ((m = /^>\s*(.+)$/.exec(line))) { cur.explanation = bersih(`${cur.explanation} ${m[1]}`, 280); continue; }
-    cur.prompt = bersih(`${cur.prompt} ${line}`, 320);
+    if (!cur.options.length) cur.prompt = bersih(`${cur.prompt} ${line}`, 320);
   }
   tutup();
   if (out.categories.length === 1) out.warnings.push('Bagian Kelompok perlu minimal 2 kelompok.');

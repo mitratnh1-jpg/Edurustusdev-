@@ -11,6 +11,18 @@ import { resolveGenre } from './contentAdapter';
 import { genresForTier, minTierLabel, TIER_LABEL } from './access';
 import { HASH_MURID } from './kirimNilai';
 import {
+  buildLevelGameRecord,
+  campaignGenres,
+  getCampaignSummary,
+  isCampaignGame,
+  loadCampaignProgress,
+  recordLevelCompletion,
+  resetCampaignProgress,
+  sanitizePlayerKey,
+  syncAnsweredProgress,
+  type CampaignProgressState,
+} from './campaign';
+import {
   clearResults,
   createRoom,
   kickParticipant,
@@ -48,6 +60,7 @@ import {
 } from './api';
 import type { JoinedSessionPayload } from './components/JoinView';
 import type {
+  CampaignWorld,
   GameTier,
   AnswerFeedback,
   AppMode,
@@ -71,6 +84,8 @@ const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ def
 const StudentLinkView = lazy(() => import('./components/StudentLinkView').then(m => ({ default: m.StudentLinkView })));
 const LinkPanel = lazy(() => import('./components/LinkPanel').then(m => ({ default: m.LinkPanel })));
 const TugasView = lazy(() => import('./components/TugasView').then(m => ({ default: m.TugasView })));
+const WorldMapView = lazy(() => import('./components/WorldMapView').then(m => ({ default: m.WorldMapView })));
+const AdventureBuilder = lazy(() => import('./components/AdventureBuilder').then(m => ({ default: m.AdventureBuilder })));
 
 function proHint(): boolean {
   try {
@@ -99,6 +114,14 @@ interface PlaySession {
   linkToken?: string;
   difficulty: DifficultyLevel;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
+  campaignRef?: { worldId: string; levelId: string };
+}
+
+interface CampaignSession {
+  base: PlaySession;
+  progress: CampaignProgressState;
+  banner: CampaignWorld | null;
+  answered: string[];
 }
 
 function PanelSkeleton() {
@@ -146,11 +169,13 @@ export function App() {
   const [joinCode, setJoinCode] = useState(() => (new URLSearchParams(window.location.search).get('kode') || '').toUpperCase());
   const [editingGame, setEditingGame] = useState<GameRecord | null>(null);
   const [playSession, setPlaySession] = useState<PlaySession | null>(null);
+  const [campaign, setCampaign] = useState<CampaignSession | null>(null);
+  const [editorKind, setEditorKind] = useState<'game' | 'campaign'>('game');
   const [pendingGame, setPendingGame] = useState<GameRecord | null>(null);
   const [startingSession, setStartingSession] = useState(false);
   const [difficultyPref, setDifficultyPref] = useState<DifficultyLevel>(() => readStoredDifficulty());
   const [avatarPref, setAvatarPref] = useState<AvatarId>('penjelajah');
-  const [genreFilter, setGenreFilter] = useState<'all' | GameGenre>('all');
+  const [genreFilter, setGenreFilter] = useState<'all' | 'petualangan' | GameGenre>('all');
   const [toast, setToast] = useState('');
 
   const dataMode: AppMode = freeOnly
@@ -160,15 +185,23 @@ export function App() {
       : appMode;
   const tier: GameTier = freeOnly ? 'free' : appMode === 'local' ? 'pro' : appMode === 'api' && teacherAuthed && quota ? quota.tier : 'free';
   const allowedGenres = genresForTier(tier, quota?.limits.genres);
+  const gameAllowed = (g: GameRecord) => {
+    if (!allowedGenres.includes(resolveGenre(g.config, g.genre))) return false;
+    return !isCampaignGame(g) || (tier !== 'free' && campaignGenres(g).every(x => allowedGenres.includes(x)));
+  };
+  const canCampaign = tier !== 'free' && allowedGenres.filter(x => x !== 'mystery-island-3d').length >= 2;
   const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
-  const navItems = NAV_ITEMS.filter(item => item.id !== 'rooms' || canRooms);
+  const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || canRooms) && (item.id !== 'plans' || tier !== 'free'));
 
-  const navRef = useRef({ play: false, tab: 'library' as TabId });
-  navRef.current = { play: Boolean(playSession), tab };
+  const navRef = useRef({ play: false, map: false, tab: 'library' as TabId });
+  navRef.current = { play: Boolean(playSession), map: Boolean(campaign), tab };
+  const playDepth = playSession ? (campaign ? 2 : 1) : campaign ? 1 : 0;
 
   useEffect(() => {
-    if (playSession && (window.history.state as { gs?: string } | null)?.gs !== 'play') window.history.pushState({ gs: 'play' }, '');
-  }, [Boolean(playSession)]);
+    const gs = (window.history.state as { gs?: string } | null)?.gs;
+    if (playDepth === 1 && gs !== 'play') window.history.pushState({ gs: 'play' }, '');
+    if (playDepth === 2 && gs !== 'level') window.history.pushState({ gs: 'level' }, '');
+  }, [playDepth]);
 
   useEffect(() => {
     const gs = (window.history.state as { gs?: string } | null)?.gs;
@@ -182,6 +215,10 @@ export function App() {
         setPlaySession(null);
         return;
       }
+      if (navRef.current.map) {
+        setCampaign(null);
+        return;
+      }
       if (navRef.current.tab !== 'library') {
         setEditingGame(null);
         setTab('library');
@@ -192,9 +229,45 @@ export function App() {
   }, []);
 
   const closePlay = () => {
-    if ((window.history.state as { gs?: string } | null)?.gs === 'play') window.history.back();
+    const gs = (window.history.state as { gs?: string } | null)?.gs;
+    if (gs === 'play' || gs === 'level') window.history.back();
     else setPlaySession(null);
   };
+
+  const closeMap = () => {
+    if ((window.history.state as { gs?: string } | null)?.gs === 'play') window.history.back();
+    else setCampaign(null);
+  };
+
+  function startPlay(ps: PlaySession) {
+    const camp = ps.game.config.campaign;
+    if (!camp || !isCampaignGame(ps.game)) {
+      setPlaySession(ps);
+      return;
+    }
+    const answered = ps.initialProgress?.answeredIds || [];
+    const playerKey = sanitizePlayerKey(ps.linkToken ? `t${ps.linkToken.slice(0, 10)}` : ps.playerName, ps.roomCode);
+    const progress = syncAnsweredProgress(camp, loadCampaignProgress(camp, playerKey), answered);
+    setCampaign({ base: ps, progress, banner: null, answered });
+  }
+
+  function playLevel(world: CampaignWorld, level: CampaignWorld['levels'][number]) {
+    if (!campaign) return;
+    const base = campaign.base;
+    const rec = buildLevelGameRecord(base.game, world, level, base.difficulty);
+    const ids = new Set(rec.config.missions.map(m => m.id));
+    const done = campaign.answered.filter(id => ids.has(id));
+    setPlaySession({
+      ...base,
+      game: { ...rec, config: { ...rec.config, difficulty: base.difficulty } },
+      campaignRef: { worldId: world.worldId, levelId: level.levelId },
+      initialProgress: done.length ? { score: 0, correctCount: 0, wrongCount: 0, answeredIds: done } : undefined,
+    });
+  }
+
+  function noteAnswered(id: string) {
+    setCampaign(prev => (prev && !prev.answered.includes(id) ? { ...prev, answered: [...prev.answered, id] } : prev));
+  }
 
   const handleSelectDifficulty = useCallback((level: DifficultyLevel) => {
     setDifficultyPref(level);
@@ -319,7 +392,7 @@ export function App() {
   }, [appMode, playSession, flash]);
 
   const allGames = dataMode === 'api' ? apiGames : store.games;
-  const games = allGames.filter(g => allowedGenres.includes(resolveGenre(g.config, g.genre)));
+  const games = allGames.filter(gameAllowed);
   const rooms = dataMode === 'api' ? apiRooms : store.rooms;
   const results = dataMode === 'api' ? apiResults : store.results;
   const genreCatalog = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
@@ -346,7 +419,7 @@ export function App() {
       flash('Paket Free hanya menyimpan 1 game Quiz Racing. Ubah game yang ada, atau masuk akun PRO untuk menambah game.');
       return;
     }
-    if (!allowedGenres.includes(resolveGenre(game.config, game.genre))) {
+    if (!gameAllowed(game)) {
       flash(`Jenis game ini tidak termasuk ${TIER_LABEL[tier]}.`);
       return;
     }
@@ -435,7 +508,7 @@ export function App() {
   }
 
   async function handlePlaySolo(game: GameRecord, chosenDifficulty: DifficultyLevel = difficultyPref) {
-    if (!allowedGenres.includes(resolveGenre(game.config, game.genre))) {
+    if (!gameAllowed(game)) {
       flash(`Jenis game ini tidak termasuk ${TIER_LABEL[tier]}.`);
       return;
     }
@@ -444,7 +517,7 @@ export function App() {
       try {
         const res = await startSoloApi(game.id, 'Latihan Mandiri');
         setPendingGame(null);
-        setPlaySession({
+        startPlay({
           game: { ...game, config: { ...res.config, difficulty: chosenDifficulty } },
           mode: 'solo',
           playerName: 'Latihan Mandiri',
@@ -460,7 +533,7 @@ export function App() {
       return;
     }
     setPendingGame(null);
-    setPlaySession({
+    startPlay({
       game: { ...game, config: { ...game.config, difficulty: chosenDifficulty } },
       mode: 'solo',
       playerName: 'Latihan Mandiri',
@@ -487,7 +560,7 @@ export function App() {
       createdAt: room.createdAt,
       updatedAt: room.createdAt,
     };
-    setPlaySession({
+    startPlay({
       game,
       mode: 'class',
       playerName: participant.nickname,
@@ -510,6 +583,7 @@ export function App() {
     if (playSession?.linkToken) {
       const res = await linkProgressApi(playSession.linkToken, { type: 'answer', missionId, answerIndex });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      noteAnswered(missionId);
       return { ...res.feedback, serverScore: res.score };
     }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
@@ -519,6 +593,7 @@ export function App() {
         answerIndex,
       });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      noteAnswered(missionId);
       return { ...res.feedback, serverScore: res.score };
     }
     if (playSession?.mode === 'solo' && playSession.apiSessionId) {
@@ -528,6 +603,7 @@ export function App() {
         answerIndex,
       });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      noteAnswered(missionId);
       return { ...res.feedback, serverScore: res.score };
     }
     throw new Error('Sesi server tidak aktif.');
@@ -537,6 +613,7 @@ export function App() {
     if (playSession?.linkToken) {
       const res = await linkProgressApi(playSession.linkToken, { type: 'sort', itemId, categoryIndex });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      noteAnswered(itemId);
       return { ...res.feedback, serverScore: res.score };
     }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
@@ -546,6 +623,7 @@ export function App() {
         categoryIndex,
       });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      noteAnswered(itemId);
       return { ...res.feedback, serverScore: res.score };
     }
     if (playSession?.mode === 'solo' && playSession.apiSessionId) {
@@ -555,6 +633,7 @@ export function App() {
         categoryIndex,
       });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      noteAnswered(itemId);
       return { ...res.feedback, serverScore: res.score };
     }
     throw new Error('Sesi server tidak aktif.');
@@ -587,12 +666,39 @@ export function App() {
 
   async function handleComplete(snap: EngineSnapshot, maxScore: number) {
     if (!playSession) return;
+    let total = { score: snap.score, maxScore, correct: snap.correctCount, wrong: snap.wrongCount, done: snap.missionsDone, all: snap.missionsTotal, title: playSession.game.title, gameId: playSession.game.id };
+    if (playSession.campaignRef && campaign?.base.game.config.campaign) {
+      const camp = campaign.base.game.config.campaign;
+      const { state, newlyUnlockedWorld } = recordLevelCompletion(camp, campaign.progress, playSession.campaignRef.worldId, playSession.campaignRef.levelId, {
+        score: snap.score,
+        maxScore,
+        correctCount: snap.correctCount,
+        wrongCount: snap.wrongCount,
+      });
+      setCampaign(prev => (prev ? { ...prev, progress: state, banner: newlyUnlockedWorld || prev.banner } : prev));
+      const summary = getCampaignSummary(camp, state);
+      if (!summary.allDone) {
+        flash(newlyUnlockedWorld ? `Level selesai! Dunia ${newlyUnlockedWorld.title} terbuka.` : 'Level selesai! Kembali ke peta untuk misi berikutnya.');
+        return;
+      }
+      const lv = Object.values(state.levels);
+      total = {
+        score: lv.reduce((a, x) => a + x.bestScore, 0),
+        maxScore: lv.reduce((a, x) => a + x.maxScore, 0),
+        correct: lv.reduce((a, x) => a + x.correctCount, 0),
+        wrong: lv.reduce((a, x) => a + x.wrongCount, 0),
+        done: campaign.base.game.config.missions.length,
+        all: campaign.base.game.config.missions.length,
+        title: campaign.base.game.title,
+        gameId: campaign.base.game.id,
+      };
+    }
     if (playSession.linkToken) {
       try {
         const res = await linkProgressApi(playSession.linkToken, { type: 'finish' });
         setTugasHasil({
           score: res.score,
-          max_score: Number(res.max_score ?? maxScore),
+          max_score: Number(res.max_score ?? total.maxScore),
           correct_count: res.correct_count,
           wrong_count: res.wrong_count,
           missions_done: res.missions_done,
@@ -622,18 +728,18 @@ export function App() {
       return;
     }
     const next = recordResult(store, {
-      gameId: playSession.game.id,
-      gameTitle: playSession.game.title,
+      gameId: total.gameId,
+      gameTitle: total.title,
       genre: resolveGenre(playSession.game.config, playSession.game.genre),
       roomCode: playSession.roomCode || null,
       mode: playSession.mode,
       playerName: playSession.playerName,
-      score: snap.score,
-      maxScore,
-      correctCount: snap.correctCount,
-      wrongCount: snap.wrongCount,
-      missionsDone: snap.missionsDone,
-      missionsTotal: snap.missionsTotal,
+      score: total.score,
+      maxScore: total.maxScore,
+      correctCount: total.correct,
+      wrongCount: total.wrong,
+      missionsDone: total.done,
+      missionsTotal: total.all,
       starsCollected: snap.stars,
       durationSec: snap.elapsedSec,
       difficulty: playSession.difficulty,
@@ -690,12 +796,15 @@ export function App() {
     if (tpl) handleUseTemplate(tpl.id);
   }
 
-  const useServerGrading = Boolean(playSession?.linkToken) || (appMode === 'api' && Boolean(playSession?.apiSessionId || playSession?.studentToken));
+  const useServerGradingFor = (ps?: PlaySession | null) => Boolean(ps?.linkToken) || (appMode === 'api' && Boolean(ps?.apiSessionId || ps?.studentToken));
+  const useServerGrading = useServerGradingFor(playSession);
   const filteredGames = genreFilter === 'all'
     ? games
-    : games.filter(g => resolveGenre(g.config, g.genre) === genreFilter);
+    : genreFilter === 'petualangan'
+      ? games.filter(g => isCampaignGame(g))
+      : games.filter(g => !isCampaignGame(g) && resolveGenre(g.config, g.genre) === genreFilter);
 
-  if (tugasToken && !playSession) {
+  if (tugasToken && !playSession && !campaign) {
     return (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
         <TugasView
@@ -704,7 +813,7 @@ export function App() {
           onStart={t => {
             const now = new Date().toISOString();
             const genre = resolveGenre(t.config, t.config.genre);
-            setPlaySession({
+            startPlay({
               game: { id: 'tugas', templateId: '', genre, title: t.title, subject: '', className: t.kelas, instructions: '', theme: t.config.theme, durationMin: 30, status: 'published', config: t.config, createdAt: now, updatedAt: now },
               mode: 'solo',
               playerName: t.nama,
@@ -723,6 +832,39 @@ export function App() {
     return (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
         <StudentLinkView hash={studentHash} />
+      </Suspense>
+    );
+  }
+
+  if (campaign && !playSession) {
+    const cs = campaign;
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+        <WorldMapView
+          game={cs.base.game}
+          progress={cs.progress}
+          playerName={cs.base.playerName}
+          mode={cs.base.mode}
+          roomCode={cs.base.roomCode}
+          appMode={appMode}
+          avatarId={cs.base.avatarId}
+          onAvatarChange={a => {
+            setAvatarPref(a);
+            setCampaign(prev => (prev ? { ...prev, base: { ...prev.base, avatarId: a } } : prev));
+          }}
+          unlockedBannerWorld={cs.banner}
+          onDismissUnlockBanner={() => setCampaign(prev => (prev ? { ...prev, banner: null } : prev))}
+          onPlayLevel={playLevel}
+          onResetProgress={
+            useServerGradingFor(cs.base)
+              ? undefined
+              : () => {
+                  const camp = cs.base.game.config.campaign;
+                  if (camp) setCampaign(prev => (prev ? { ...prev, progress: resetCampaignProgress(camp, prev.progress.playerKey) } : prev));
+                }
+          }
+          onExit={closeMap}
+        />
       </Suspense>
     );
   }
@@ -882,7 +1024,10 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  if (item.id === 'editor') setEditingGame(null);
+                  if (item.id === 'editor') {
+                    setEditingGame(null);
+                    setEditorKind('game');
+                  }
                   setTab(item.id);
                 }}
                 className={`px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
@@ -915,7 +1060,10 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  if (item.id === 'editor') setEditingGame(null);
+                  if (item.id === 'editor') {
+                    setEditingGame(null);
+                    setEditorKind('game');
+                  }
                   setTab(item.id);
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${
@@ -959,6 +1107,7 @@ export function App() {
                 type="button"
                 onClick={() => {
                   setEditingGame(null);
+                  setEditorKind('game');
                   setTab('editor');
                 }}
                 className="gs-btn-primary px-4 py-2.5 text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
@@ -969,12 +1118,15 @@ export function App() {
             </section>
             <section className="space-y-3" aria-labelledby="gs-pilih-game">
               <h2 id="gs-pilih-game" className="text-lg font-extrabold">Pilih Game</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div className={`grid grid-cols-2 sm:grid-cols-3 ${canCampaign ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3`}>
                 {genreCatalog.map(gc => (
                   <button
                     key={gc.id}
                     type="button"
-                    onClick={() => handleStartGenre(gc.id)}
+                    onClick={() => {
+                      setEditorKind('game');
+                      handleStartGenre(gc.id);
+                    }}
                     className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0"
                   >
                     <GenreArt genre={gc.id} />
@@ -982,6 +1134,22 @@ export function App() {
                     <span className="text-xs text-zinc-600 line-clamp-2">{gc.description}</span>
                   </button>
                 ))}
+                {canCampaign && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingGame(null);
+                      setEditorKind('campaign');
+                      setTab('editor');
+                    }}
+                    className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0 relative"
+                  >
+                    <span className="absolute top-2 right-2 rounded-full bg-[#fde047] border border-[#1b216a] px-1.5 py-0.5 text-[9px] font-black text-[#1b216a]">BARU</span>
+                    <GenreArt genre="petualangan" />
+                    <span className="font-extrabold text-sm text-[#080b14] break-words">Petualangan Dunia</span>
+                    <span className="text-xs text-zinc-600 line-clamp-2">Rangkai beberapa game jadi peta dunia berurutan dengan lencana dan Misi Terakhir.</span>
+                  </button>
+                )}
               </div>
             </section>
 
@@ -1020,6 +1188,19 @@ export function App() {
                   >
                     Semua
                   </button>
+                  {canCampaign && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={genreFilter === 'petualangan'}
+                      onClick={() => setGenreFilter('petualangan')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        genreFilter === 'petualangan' ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                      }`}
+                    >
+                      Petualangan
+                    </button>
+                  )}
                   {genreCatalog.map(gc => (
                     <button
                       key={gc.id}
@@ -1048,18 +1229,20 @@ export function App() {
                     const biome = BIOMES[g.theme] || BIOMES.hutan;
                     const gGenre = resolveGenre(g.config, g.genre);
                     const gMeta = GENRE_CATALOG.find(x => x.id === gGenre) || GENRE_CATALOG[0];
-                    const taskCount = gGenre === 'sort-match' && g.config.sortItems?.length
+                    const worlds = g.config.campaign?.worlds.length || 0;
+                    const isCamp = isCampaignGame(g);
+                    const taskCount = !isCamp && gGenre === 'sort-match' && g.config.sortItems?.length
                       ? g.config.sortItems.length
                       : g.config.missions.length;
-                    const taskLabel = gGenre === 'sort-match' ? 'kartu' : 'misi';
+                    const taskLabel = !isCamp && gGenre === 'sort-match' ? 'kartu' : isCamp ? `soal · ${worlds} dunia` : 'misi';
                     return (
                       <article key={g.id} className="gs-card overflow-hidden flex flex-col">
                         <div
                           className="h-24 p-4 flex flex-col justify-between text-white"
-                          style={{ background: `linear-gradient(135deg, ${gGenre === 'platform' ? biome.accent : gMeta.accent}, #0f172a)` }}
+                          style={{ background: isCamp ? 'linear-gradient(135deg, #2e49d9, #1b216a)' : `linear-gradient(135deg, ${gGenre === 'platform' ? biome.accent : gMeta.accent}, #0f172a)` }}
                         >
                           <span className="text-[11px] font-semibold opacity-95">
-                            {gMeta.name} · {biome.label}
+                            {isCamp ? `Petualangan Dunia · ${worlds} dunia` : `${gMeta.name} · ${biome.label}`}
                           </span>
                           <h3 className="text-base font-extrabold leading-tight line-clamp-2">{g.title}</h3>
                         </div>
@@ -1088,7 +1271,7 @@ export function App() {
                                 <Share2 className="w-4 h-4" />
                               </button>
                             )}
-                            {dataMode === 'local' && gGenre === 'quiz-racing' && (
+                            {dataMode === 'local' && gGenre === 'quiz-racing' && !isCamp && (
                               <button
                                 type="button"
                                 onClick={() => setShareGame(g)}
@@ -1103,6 +1286,7 @@ export function App() {
                               type="button"
                               onClick={() => {
                                 setEditingGame(g);
+                                setEditorKind(isCamp ? 'campaign' : 'game');
                                 setTab('editor');
                               }}
                               className="gs-btn-secondary p-2"
@@ -1151,7 +1335,20 @@ export function App() {
           </div>
         ) : (
           <Suspense fallback={<PanelSkeleton />}>
-            {tab === 'editor' && (
+            {tab === 'editor' && editorKind === 'campaign' && (
+              <AdventureBuilder
+                key={editingGame?.id || 'baru'}
+                initialGame={editingGame}
+                allowedGenres={allowedGenres.filter(x => x !== 'mystery-island-3d')}
+                onSave={handleSaveGame}
+                onCancel={() => {
+                  setEditingGame(null);
+                  setEditorKind('game');
+                  setTab('library');
+                }}
+              />
+            )}
+            {tab === 'editor' && editorKind !== 'campaign' && (
               <EditorView
                 initialGame={editingGame}
                 onSave={handleSaveGame}
@@ -1205,7 +1402,7 @@ export function App() {
                 }}
               />
             )}
-            {tab === 'plans' && (
+            {tab === 'plans' && tier !== 'free' && (
               <PlansView
                 mode={dataMode}
                 tier={tier}

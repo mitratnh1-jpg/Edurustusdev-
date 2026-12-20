@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { tglAngka, tglPendek } from '../../lib/tanggal';
 import { closeLinkApi, createLinkApi, linkReportApi, listLinksApi, rotateLinkApi, type LinkReport, type LinkRow } from '../api';
 import type { GameRecord } from '../types';
+
+const KeHadirGame = lazy(() => import('./KeHadirGame').then(m => ({ default: m.KeHadirGame })));
 
 interface LinkPanelProps {
   game: GameRecord;
@@ -256,6 +258,9 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
                 </table>
               </div>
             )}
+            <Suspense fallback={<div className="gs-skeleton h-24 w-full" />}>
+              <KeHadirGame key={laporan.link.id} linkId={laporan.link.id} title={laporan.link.title} sessions={laporan.sessions} />
+            </Suspense>
           </section>
         )}
       </div>
