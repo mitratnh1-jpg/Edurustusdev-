@@ -1173,6 +1173,7 @@ export function QuizRacingGame({
             slowTimerRef.current = Math.max(slowTimerRef.current, raceTune.slowDuration * 0.9);
             shakeRef.current = 1;
             sound.wrong();
+            sound.scream(0.95);
             vibrate([32, 24, 32]);
             spawnParticles(vxNow, playerY - 6 * dpr, 12, '#f59e0b', 195 * dpr);
             spawnTag('TERTAHAN', vxNow, playerY - 52 * vehScaleBase, '#fde047');
@@ -1246,6 +1247,7 @@ export function QuizRacingGame({
                   sound.checkpoint();
                   sound.boost();
                   if (nextStreak >= 2) sound.combo(nextStreak);
+                  if (nextStreak === 3 || nextStreak % 5 === 0) sound.cheer();
                   recordQuestionAttempt({
                     gameId: game.id,
                     questionId: m.id,
@@ -1262,6 +1264,7 @@ export function QuizRacingGame({
                   slowTimerRef.current = 1.35;
                   boostChargeRef.current = Math.max(0, +(boostChargeRef.current - 0.25).toFixed(2));
                   sound.wrong();
+                  sound.oops();
                   vibrate([26, 22, 26]);
                   recordQuestionAttempt({
                     gameId: game.id,
@@ -1322,6 +1325,7 @@ export function QuizRacingGame({
           gatePassedAtRef.current.set('__finish__', animTime);
           gateOutcomeRef.current.set('__finish__', 'ok');
           sound.win();
+          sound.cheer();
           if (!finishConfettiRef.current) {
             finishConfettiRef.current = true;
             spawnCheckpointBurst(pProj.centerX, playerY - 48 * vehScaleBase, dpr, true);

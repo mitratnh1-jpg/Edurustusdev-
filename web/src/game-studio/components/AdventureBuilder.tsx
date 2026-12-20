@@ -101,7 +101,6 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
   });
 
   const [bankOpen, setBankOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(!initialGame);
   const [openWorldId, setOpenWorldId] = useState<string | null>(campaign.worlds[0]?.worldId || null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [error, setError] = useState('');
@@ -353,129 +352,14 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
         </div>
       )}
 
-      <section className="gs-card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-[#080b14]">Identitas & Mode Kampanye</h2>
-          <div className="inline-flex rounded-xl border border-[#e5e0da] p-0.5 bg-[#f4f1ec]" role="tablist" aria-label="Mode pembuatan kampanye">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={builderMode === 'auto'}
-              onClick={() => setBuilderMode('auto')}
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-bold transition-colors ${
-                builderMode === 'auto' ? 'bg-[#080b14] text-white' : 'text-zinc-700'
-              }`}
-            >
-              Otomatis
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={builderMode === 'custom'}
-              onClick={() => setBuilderMode('custom')}
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-bold transition-colors ${
-                builderMode === 'custom' ? 'bg-[#080b14] text-white' : 'text-zinc-700'
-              }`}
-            >
-              Atur Sendiri
-            </button>
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="sm:col-span-2">
-            <label htmlFor="ab-title" className="block text-xs font-semibold text-zinc-700 mb-1">Judul Kampanye</label>
-            <input id="ab-title" className="gs-input" value={title} onChange={e => setTitle(e.target.value)} maxLength={80} />
-          </div>
-          <div>
-            <label htmlFor="ab-subject" className="block text-xs font-semibold text-zinc-700 mb-1">Mata Pelajaran</label>
-            <input id="ab-subject" className="gs-input" value={subject} onChange={e => setSubject(e.target.value)} maxLength={50} />
-          </div>
-          <div>
-            <label htmlFor="ab-class" className="block text-xs font-semibold text-zinc-700 mb-1">Kelas (opsional)</label>
-            <input id="ab-class" className="gs-input" value={className} onChange={e => setClassName(e.target.value)} maxLength={30} placeholder="X-TKJ" />
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end pt-2 border-t border-[#e5e0da]/70">
-          <div>
-            <label htmlFor="ab-wc" className="block text-xs font-semibold text-zinc-700 mb-1">
-              Jumlah Dunia (saran: {rec.min}–{rec.max})
-            </label>
-            <select
-              id="ab-wc"
-              className="gs-input tabular-nums"
-              value={worldCount}
-              onChange={e => setWorldCount(Number(e.target.value))}
-            >
-              {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                <option key={n} value={n}>{n} dunia</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="ab-diff" className="block text-xs font-semibold text-zinc-700 mb-1">Kesulitan Bawaan</label>
-            <select
-              id="ab-diff"
-              className="gs-input"
-              value={difficulty}
-              onChange={e => setDifficulty(e.target.value as DifficultyLevel)}
-            >
-              <option value="easy">Mudah</option>
-              <option value="medium">Sedang</option>
-              <option value="hard">Sulit</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="ab-dur" className="block text-xs font-semibold text-zinc-700 mb-1">Durasi (menit)</label>
-            <input
-              id="ab-dur"
-              type="number"
-              min={10}
-              max={90}
-              className="gs-input tabular-nums"
-              value={durationMin}
-              onChange={e => setDurationMin(Number(e.target.value))}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={handleGenerateAuto}
-            className="gs-btn-primary min-h-[44px] px-4 text-sm inline-flex items-center justify-center gap-1.5"
-          >
-            <Wand2 className="w-4 h-4" />
-            <span>Buat Peta Otomatis</span>
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-zinc-700">
-          <label className="inline-flex items-center gap-2 cursor-pointer min-h-[36px]">
-            <input type="checkbox" checked={includeFinal} onChange={e => setIncludeFinal(e.target.checked)} />
-            <span>Sertakan Misi Terakhir (soal pamungkas, minimal 6 soal)</span>
-          </label>
-          <span className="text-zinc-500 ml-auto tabular-nums">
-            Total bank soal: <b>{missions.length}</b> · Dunia: <b>{campaign.worlds.length}</b>
-          </span>
-        </div>
-      </section>
-
       <section className="space-y-3" aria-labelledby="gs-isi-soal">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 id="gs-isi-soal" className="text-base font-extrabold text-[#080b14]">Isi Soal dari Materi</h2>
-            <p className="text-xs text-zinc-600">Salin prompt ke AI, tempel jawabannya, peta dunia langsung tersusun dari mudah ke sulit.</p>
+            <p className="text-xs text-zinc-600">Isi materi, salin prompt ke AI, tempel jawabannya. Judul, mapel, kelas, dan peta dunia tersusun otomatis dari mudah ke sulit.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setImportOpen(v => !v)}
-            aria-expanded={importOpen}
-            className="gs-btn-secondary min-h-[44px] px-3 text-xs inline-flex items-center gap-1.5"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>{importOpen ? 'Tutup' : 'Buka Prompt AI'}</span>
-          </button>
         </div>
-          {importOpen && (
+          {(
             <RancangMateri
               genre="petualangan"
               subject={subject}
@@ -510,10 +394,18 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-extrabold text-[#080b14]">Daftar Dunia & Penugasan Game</h2>
-            <p className="text-xs text-zinc-600">
-              Setiap dunia memakai game yang sudah ada (Sort &amp; Match, Adventure Quest, Quiz Racing, Mystery Escape) dengan latar dan tantangan berbeda.
+            <h2 className="text-base font-extrabold text-[#080b14]">Peta Dunia</h2>
+            <p className="text-xs text-zinc-600 tabular-nums">
+              {missions.length} soal · {campaign.worlds.length} dunia. Setiap dunia memakai game yang sudah ada dengan latar berbeda.
             </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <label htmlFor="ab-title" className="sr-only">Judul kampanye</label>
+            <input id="ab-title" className="gs-input flex-1 min-w-[10rem] sm:w-56" value={title} onChange={e => setTitle(e.target.value)} maxLength={80} placeholder="Judul kampanye" />
+            <button type="button" onClick={handleGenerateAuto} className="gs-btn-secondary min-h-[44px] px-3 text-xs inline-flex items-center gap-1.5">
+              <Wand2 className="w-4 h-4" />
+              <span>Susun Ulang Otomatis</span>
+            </button>
           </div>
           <button
             type="button"
@@ -811,7 +703,6 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
               <button
                 type="button"
                 onClick={() => {
-                  setImportOpen(true);
                   window.requestAnimationFrame(() => document.getElementById('gs-isi-soal')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
                 }}
                 className="gs-btn-secondary min-h-[40px] px-3 text-xs inline-flex items-center gap-1.5"

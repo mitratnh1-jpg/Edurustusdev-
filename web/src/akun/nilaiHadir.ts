@@ -78,15 +78,44 @@ export async function simpan(sb: SupabaseClient, uid: string, classId: string, r
 
 export type SesiGame = { player_name: string; class_name: string; status: string; score: number; max_score: number; started_at: string; finished_at: string | null };
 
-export function kirimanGame(linkId: string, sesi: SesiGame[]): Kiriman[] {
+export type KonversiXp = { min: number; target: number };
+
+export const KONVERSI_AWAL: KonversiXp = { min: 1, target: 100 };
+
+const KONV = 'edu.game.konversi.';
+
+export function muatKonversi(linkId: string): KonversiXp {
+  try {
+    const j = JSON.parse(localStorage.getItem(KONV + linkId) || '{}') as Partial<KonversiXp>;
+    return rapikanKonversi({ min: Number(j.min ?? KONVERSI_AWAL.min), target: Number(j.target ?? KONVERSI_AWAL.target) });
+  } catch { return KONVERSI_AWAL; }
+}
+
+export function simpanKonversi(linkId: string, k: KonversiXp): void {
+  try { localStorage.setItem(KONV + linkId, JSON.stringify(rapikanKonversi(k))); } catch { }
+}
+
+export function rapikanKonversi(k: KonversiXp): KonversiXp {
+  const min = Math.round(Math.max(0, Math.min(90, Number.isFinite(k.min) ? k.min : 1)));
+  const target = Math.round(Math.max(10, Math.min(100, Number.isFinite(k.target) ? k.target : 100)));
+  return { min, target };
+}
+
+export function xpKeNilai(xp: number, maxXp: number, k: KonversiXp = KONVERSI_AWAL): number {
+  const { min, target } = rapikanKonversi(k);
+  const rasio = Math.max(0, Math.min(1, (Number(xp) / Number(maxXp)) / (target / 100)));
+  return Math.max(Math.max(1, min), Math.min(100, Math.round(min + (100 - min) * rasio)));
+}
+
+export function kirimanGame(linkId: string, sesi: SesiGame[], k: KonversiXp = muatKonversi(linkId)): Kiriman[] {
   const best = new Map<string, Kiriman>();
   for (const s of sesi) {
     if (s.status !== 'completed' || !(Number(s.max_score) > 0)) continue;
-    const pct = Math.round(Math.max(0, Math.min(100, (Number(s.score) / Number(s.max_score)) * 100)) * 100) / 100;
+    const nilai = xpKeNilai(Number(s.score), Number(s.max_score), k);
     const key = `${norm(s.player_name)}|${norm(s.class_name)}`;
     const cur = best.get(key);
-    if (cur && (skor(cur) ?? 0) >= pct) continue;
-    best.set(key, { id: `${linkId}:${key}`, kind: 'game', quiz_id: linkId, title: '', name: s.player_name, cls: s.class_name, num: '', created_at: s.finished_at || s.started_at, result: { score: pct } });
+    if (cur && (skor(cur) ?? 0) >= nilai) continue;
+    best.set(key, { id: `${linkId}:${key}`, kind: 'game', quiz_id: linkId, title: '', name: s.player_name, cls: s.class_name, num: '', created_at: s.finished_at || s.started_at, result: { score: nilai, xp: Number(s.score), xp_max: Number(s.max_score) } });
   }
   return [...best.values()];
 }

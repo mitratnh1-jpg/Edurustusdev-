@@ -65,7 +65,14 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - Nilai tautan tugas bisa dimasukkan ke kolom nilai Hadir (lihat bagian berikut).
 - Rincian: `docs/GAME-WORLD-SYSTEM.md`. Acuan standar kualitas: `docs/REFERENSI-GAME-STUDIO.md`.
 
+## Navigasi dan nilai
+
+Tab: Permainan, Editor, Ruang Kelas (terkunci sesuai paket, tersembunyi di Free), Paket (tersembunyi di Free). Tidak ada tab Laporan dan tombol Gabung Kode; murid masuk lewat tautan atau kode ruang. Hasil murid dan Excel ada di `LinkPanel`.
+
 ## Nilai ke Hadir
+
+XP diubah ke nilai 1-100 lewat `xpKeNilai(xp, xpMaks, {min, target})`: nilai = min + (100 - min) x min(1, XP/XPmaks / (target/100)), dibulatkan, minimal 1. Pengaturan per tautan di `localStorage` `edu.game.konversi.<linkId>`.
+
 
 - Di laporan tautan tugas (`LinkPanel.tsx`, panel `KeHadirGame.tsx`, dimuat malas), guru memilih kelas Hadir dan kolom nilai (`f0` sampai `f14`, `sts`, `sas`), mencocokkan nama murid, lalu menekan **Masukkan N nilai ke Hadir**. Nilai = skor ÷ skor maksimal × 100 dari percobaan selesai terbaik per nama murid.
 - Opsi **otomatis** menyimpan sambungan di `edu_grade_links` (`kind = 'game'`, `ref` dan `collector` = id tautan game). `sinkronOtomatis` di `web/src/akun/nilaiHadir.ts` mengisi kolom kosong dari `GET /api/game/links/:id/report` saat guru membuka Hadir atau Akun (jeda 5 menit). Tidak ada polling, cron, atau tabel baru.

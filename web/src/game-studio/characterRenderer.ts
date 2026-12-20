@@ -1451,7 +1451,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
       ctx.ellipse(4.8, 6.2, 1.9, 1.0, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (isJump) {
+  } else if (isJump || isFall) {
     ctx.fillStyle = isGirl ? '#be185d' : '#9a3412';
     ctx.ellipse(4.9, 5, isGirl ? 1.8 : 2.2, isGirl ? 2.2 : 2.6, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1461,7 +1461,21 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
       ctx.arc(4.9, 5.6, 0.9, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (isHurt || isDefeat) {
+  } else if (isHurt) {
+    ctx.fillStyle = isGirl ? '#9d174d' : '#7f1d1d';
+    ctx.ellipse(4.9, 5.6, isGirl ? 2.4 : 2.8, 3.4 + Math.sin(time * 38) * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isGirl ? '#fda4af' : '#fb7185';
+    ctx.beginPath();
+    ctx.ellipse(4.9, 7.0, 1.5, 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(12.6, -9.5);
+    ctx.quadraticCurveTo(14.6, -6.2, 12.6, -4.8);
+    ctx.quadraticCurveTo(10.6, -6.2, 12.6, -9.5);
+    ctx.fill();
+  } else if (isDefeat) {
     ctx.arc(4.9, 7.5, 2.9, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
   } else if (isThink) {
