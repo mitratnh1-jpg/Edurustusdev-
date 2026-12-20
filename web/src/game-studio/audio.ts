@@ -13,7 +13,9 @@ const VOLUME_KEY = 'rutusdev.game-studio.volume.v1';
 
 function readStoredVolume(): number {
   try {
-    const raw = Number(localStorage.getItem(VOLUME_KEY));
+    const saved = localStorage.getItem(VOLUME_KEY);
+    if (saved === null || saved.trim() === '') return 0.75;
+    const raw = Number(saved);
     if (Number.isFinite(raw) && raw >= 0 && raw <= 1) return raw;
   } catch {
     return 0.75;
