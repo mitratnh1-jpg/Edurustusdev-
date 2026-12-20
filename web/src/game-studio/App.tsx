@@ -30,6 +30,8 @@ import {
   fetchRoomsApi,
   fetchRoomSnapshotApi,
   fetchTeacherQuota,
+  linkProgressApi,
+  type LinkResult,
   finishRoomApi,
   heartbeatRoomApi,
   kickParticipantApi,
@@ -64,6 +66,8 @@ const PlansView = lazy(() => import('./components/PlansView').then(m => ({ defau
 const JoinView = lazy(() => import('./components/JoinView').then(m => ({ default: m.JoinView })));
 const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ default: m.SharePanel })));
 const StudentLinkView = lazy(() => import('./components/StudentLinkView').then(m => ({ default: m.StudentLinkView })));
+const LinkPanel = lazy(() => import('./components/LinkPanel').then(m => ({ default: m.LinkPanel })));
+const TugasView = lazy(() => import('./components/TugasView').then(m => ({ default: m.TugasView })));
 
 function proHint(): boolean {
   try {
@@ -89,6 +93,7 @@ interface PlaySession {
   participantId?: string;
   apiSessionId?: string;
   studentToken?: string;
+  linkToken?: string;
   difficulty: DifficultyLevel;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
 }
@@ -113,6 +118,12 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
 
 export function App() {
   const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
+  const [tugasToken] = useState(() => {
+    const m = /^#tugas=([a-z0-9]{32})$/.exec(window.location.hash);
+    return m ? m[1] : '';
+  });
+  const [tugasHasil, setTugasHasil] = useState<(LinkResult & { nama: string }) | null>(null);
+  const [linkGame, setLinkGame] = useState<GameRecord | null>(null);
   const [appMode, setAppMode] = useState<AppMode>('checking');
   const [freeOnly, setFreeOnly] = useState(false);
   const [shareGame, setShareGame] = useState<GameRecord | null>(null);
@@ -207,7 +218,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (studentHash) return;
+    if (studentHash || tugasToken) return;
     if (!import.meta.env.DEV && !(readTeacherToken().length > 20 && proHint())) {
       setFreeOnly(true);
       setAppMode('local');
@@ -224,7 +235,7 @@ export function App() {
       }
     });
     return () => { alive = false; };
-  }, [loadApiTeacherData, studentHash]);
+  }, [loadApiTeacherData, studentHash, tugasToken]);
 
   useEffect(() => {
     if (dataMode !== 'local') return;
@@ -460,6 +471,11 @@ export function App() {
   }
 
   async function handleSubmitAnswer(missionId: string, answerIndex: number): Promise<AnswerFeedback> {
+    if (playSession?.linkToken) {
+      const res = await linkProgressApi(playSession.linkToken, { type: 'answer', missionId, answerIndex });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
       const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
         type: 'answer',
@@ -482,6 +498,11 @@ export function App() {
   }
 
   async function handleSubmitSort(itemId: string, categoryIndex: number): Promise<AnswerFeedback> {
+    if (playSession?.linkToken) {
+      const res = await linkProgressApi(playSession.linkToken, { type: 'sort', itemId, categoryIndex });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
       const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
         type: 'sort',
@@ -504,6 +525,10 @@ export function App() {
   }
 
   function handleStarCollect(starsCount: number) {
+    if (playSession?.linkToken) {
+      linkProgressApi(playSession.linkToken, { type: 'star', starsCount }).catch(() => undefined);
+      return;
+    }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
       sendRoomProgressApi(playSession.roomCode, playSession.studentToken, { type: 'star', starsCount }).catch(() => undefined);
     } else if (playSession?.mode === 'solo' && playSession.apiSessionId) {
@@ -526,6 +551,26 @@ export function App() {
 
   async function handleComplete(snap: EngineSnapshot, maxScore: number) {
     if (!playSession) return;
+    if (playSession.linkToken) {
+      try {
+        const res = await linkProgressApi(playSession.linkToken, { type: 'finish' });
+        setTugasHasil({
+          score: res.score,
+          max_score: Number(res.max_score ?? maxScore),
+          correct_count: res.correct_count,
+          wrong_count: res.wrong_count,
+          missions_done: res.missions_done,
+          missions_total: res.missions_total,
+          duration_sec: Number(res.duration_sec ?? snap.elapsedSec),
+          finished_at: res.finished_at ?? null,
+          nama: playSession.playerName,
+        });
+        flash('Nilai tersimpan di server guru.');
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal menyimpan nilai. Buka ulang tautan untuk mencoba lagi.');
+      }
+      return;
+    }
     if (playSession.apiSessionId || playSession.studentToken) {
       try {
         if (playSession.mode === 'class' && playSession.roomCode && playSession.studentToken) {
@@ -609,10 +654,34 @@ export function App() {
     if (tpl) handleUseTemplate(tpl.id);
   }
 
-  const useServerGrading = appMode === 'api' && Boolean(playSession?.apiSessionId || playSession?.studentToken);
+  const useServerGrading = Boolean(playSession?.linkToken) || (appMode === 'api' && Boolean(playSession?.apiSessionId || playSession?.studentToken));
   const filteredGames = genreFilter === 'all'
     ? games
     : games.filter(g => resolveGenre(g.config, g.genre) === genreFilter);
+
+  if (tugasToken && !playSession) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+        <TugasView
+          token={tugasToken}
+          hasil={tugasHasil}
+          onStart={t => {
+            const now = new Date().toISOString();
+            const genre = resolveGenre(t.config, t.config.genre);
+            setPlaySession({
+              game: { id: 'tugas', templateId: '', genre, title: t.title, subject: '', className: t.kelas, instructions: '', theme: t.config.theme, durationMin: 30, status: 'published', config: t.config, createdAt: now, updatedAt: now },
+              mode: 'solo',
+              playerName: t.nama,
+              avatarId: avatarPref,
+              difficulty: t.config.difficulty || 'medium',
+              linkToken: t.sessionToken,
+              initialProgress: { score: t.progress.score, correctCount: t.progress.correct_count, wrongCount: t.progress.wrong_count, answeredIds: t.progress.answered_ids },
+            });
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   if (studentHash) {
     return (
@@ -946,6 +1015,17 @@ export function App() {
                               <Play className="w-4 h-4" />
                               <span>Mainkan</span>
                             </button>
+                            {dataMode === 'api' && (quota?.limits.links || 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setLinkGame(g)}
+                                className="gs-btn-secondary p-2"
+                                aria-label={`Tautan tugas ${g.title}`}
+                                title="Tautan tugas bertoken"
+                              >
+                                <Share2 className="w-4 h-4" />
+                              </button>
+                            )}
                             {dataMode === 'local' && gGenre === 'quiz-racing' && (
                               <button
                                 type="button"
@@ -1117,6 +1197,12 @@ export function App() {
           <a href="/akun/" className="font-semibold text-[#0369a1] hover:underline">Kelola Akun & Paket</a>
         </div>
       </footer>
+
+      {linkGame && (
+        <Suspense fallback={null}>
+          <LinkPanel game={linkGame} onClose={() => setLinkGame(null)} />
+        </Suspense>
+      )}
 
       {shareGame && (
         <Suspense fallback={null}>

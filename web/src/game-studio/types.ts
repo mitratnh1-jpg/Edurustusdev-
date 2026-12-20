@@ -62,6 +62,8 @@ export interface TeacherQuota {
     active_rooms: number;
     room_minutes: number;
     genres?: string[];
+    links?: number;
+    link_sessions?: number;
   };
   usage: {
     month: string;
@@ -196,6 +198,7 @@ export interface TierMeta {
   roomMinutes: number;
   multiplayer: boolean;
   storage: string;
+  linksLabel: string;
   reportLabel: string;
   ctaLabel: string;
   ctaHref: string;

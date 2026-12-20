@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+- **Game Studio: tautan tugas PRO bertoken.**
+  - Guru PRO membuat tautan tugas per game: token acak 32 karakter (hanya hash di D1, tampil sekali), masa berlaku 1–30 hari, batas murid per tautan, dan kode akses kelas opsional. Guru bisa menutup tautan, membuat ulang token (tautan lama langsung mati), melihat laporan per murid, dan mengunduh CSV.
+  - Saat murid mulai, server menerbitkan token sesi 40 karakter (3 jam, hanya untuk sesi itu). Jawaban dinilai server, kunci jawaban tidak dikirim, dan kiriman ulang atau "selesai" ganda tidak membuat hasil ganda. Satu perangkat satu sesi; membuka ulang melanjutkan sesi.
+  - Pengaman: batas ukuran payload, batas laju per IP dan per tautan (40 murid mulai/menit), kursi atomik, kuota sesi bulanan guru, cek ulang paket guru, pantauan lonjakan di laporan guru dan panel admin.
+  - Kuota: PRO Terbatas 1 tautan (30 murid), Paket PRO 10 tautan (200 murid), Paket Game Solo 5 (100), Paket Game Class 5 (200). Paket Free tidak bisa.
+  - Perbaikan privasi: hapus akun kini ikut menghapus semua data Game Studio (sebelumnya tertinggal), halaman `/privacy/` menjelaskan data Game Studio dan retensi 180 hari.
+  - **Migrasi D1:** `0038_game_studio_tautan_pro` (panduan dan rollback di `docs/migrasi/0038_game_studio_tautan_pro.md`). Jalankan sebelum guru memakai tautan tugas.
+  - **Beban server:** setiap murid pada tautan tugas = 1 baris sesi + 1 tulis D1 per jawaban, sama seperti ruang kelas, dan dibatasi kuota sesi bulanan guru. Tanpa polling dan tanpa cron baru (pembersihan ikut cron harian yang sudah ada).
 - **Game Studio: Paket Free tanpa server, kirim nilai murid, dan Quiz Racing lebih hidup.**
   - Tanpa akun PRO, Game Studio tidak memanggil `/api/game` sama sekali. Server juga menolak semua penulisan dari tingkat Free (402), jadi tidak ada data Free di D1.
   - Guru membagikan tautan game ke murid. Data game ada di bagian `#` URL yang tidak dikirim ke server. Murid bermain di perangkatnya, lalu mengirim nilai ke Spreadsheet guru (Apps Script milik guru), WhatsApp guru, grup WhatsApp, atau email.

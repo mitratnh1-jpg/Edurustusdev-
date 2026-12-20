@@ -37,9 +37,26 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - Paket `gamesolo` (Rp10.000) dan `gameclass` (Rp25.000) sudah ada di Supabase tetapi `active = false`, jadi belum bisa dibeli. Add-on kapasitas juga belum dijual sampai uji beban selesai.
 - Di `/akun/`, kartu Game Studio terbuka untuk PRO Terbatas, Paket PRO, dan Paket Khusus Game, dengan label paket masing-masing (`gameTierLabel` di `web/src/akun/lib.ts`). Kartu tidak tampil di aplikasi Android karena host app belum melayani `/tools/game-studio/`.
 
+## Tautan tugas PRO bertoken
+
+Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polanya dua lapis: tautan publik dengan token acak yang bisa dicabut, lalu token sesi sementara per murid.
+
+- **Siapa:** PRO Terbatas (1 tautan aktif, 30 murid per tautan), Paket PRO (10 tautan, 200 murid), Paket Game Solo (5 tautan, 100 murid), Paket Game Class (5 tautan, 200 murid). Paket Free tidak bisa (402). Batas bisa diubah admin lewat `tier_limits` (`links`, `link_sessions`).
+- **Token tautan:** 32 karakter acak (`rid(32)`, sekitar 165 bit). Disimpan hanya sebagai SHA-256, tampil sekali ke guru saat dibuat atau dibuat ulang. Bentuk tautan `/tools/game-studio/#tugas=<token>`; token ada di bagian `#`, jadi tidak masuk log permintaan halaman, dan dikirim ke API lewat body POST, bukan path.
+- **Kendali guru** (`LinkPanel.tsx`): masa berlaku 1 sampai 30 hari, batas murid per tautan, kode akses kelas opsional (4 sampai 12 huruf/angka, disimpan sebagai hash), **Buat ulang token** (tautan lama langsung mati, isi soal diperbarui dari game), **Tutup tautan** (murid baru ditolak dan sesi berjalan tidak bisa mengirim lagi), laporan per murid, dan unduh CSV (sel diawali `=+-@` diberi tanda kutip agar tidak dibaca sebagai rumus).
+- **Token sesi murid:** diterbitkan server saat `POST /api/game/t/start`, 40 karakter acak, berlaku 3 jam, hanya untuk satu sesi di satu tautan, dikirim di header `Authorization`. Disimpan hanya sebagai SHA-256.
+- **Satu perangkat, satu sesi:** peramban membuat `clientKey` acak per tautan (localStorage). Mulai ulang dari perangkat yang sama melanjutkan sesi dengan token sesi baru (token lama mati); setelah selesai, perangkat itu hanya melihat hasilnya. Menghapus data peramban memang bisa membuat sesi baru, tetapi tetap memakan kuota tautan dan tercatat di laporan.
+- **Idempoten:** jawaban kedua untuk soal yang sama mengembalikan hasil pertama tanpa mengubah skor; `finish` kedua mengembalikan hasil yang sama tanpa menambah `results_count`.
+- **Penilaian di server:** kunci jawaban tidak pernah dikirim ke murid sebelum dijawab; skor dari peramban diabaikan dan dibatasi `maxScoreOf`. Durasi dihitung dari waktu server.
+- **Pengaman beban dan penyalahgunaan:** batas ukuran (info 512 B, start 1 KB, progress 2 KB), batas laju `RATE_LIMITER_COLLECT` per IP untuk semua `/api/game/t/*` (600/menit, agar satu kelas di balik satu IP sekolah tidak terblokir), `RATE_LIMITER_PUBLIC` per IP khusus `start` (60/menit), maksimal 40 murid mulai per menit per tautan, kursi atomik `sessions_count < max_sessions`, kuota sesi bulanan guru (sesi tautan dihitung bersama sesi solo dan kelas), dan cek ulang paket guru saat murid mulai.
+- **Pantauan lonjakan:** laporan guru menampilkan jumlah murid masuk 10 menit dan 1 jam terakhir, dengan peringatan bila 10 menit terakhir mencapai 30 atau separuh batas tautan. Admin (`GET /api/admin/game/overview`) melihat tautan aktif, sesi 24 jam, dan tautan dengan 30 murid atau lebih dalam 10 menit.
+- **Retensi:** sesi berjalan yang lewat 3 jam ditandai `expired`; tautan yang habis masa berlaku ditutup otomatis; sesi dan tautan dihapus 180 hari setelahnya (`gameCleanup`). Hapus akun menghapus semua data Game Studio akun itu (`purgeUser`).
+- **Endpoint:** guru `GET/POST /api/game/links`, `POST /api/game/links/:id/close`, `POST /api/game/links/:id/rotate`, `GET /api/game/links/:id/report`; murid `POST /api/game/t/info`, `POST /api/game/t/start`, `POST /api/game/t/progress`.
+- **Batasan yang disadari:** tautan tetap bisa diteruskan ke orang lain dan kode kelas juga bisa dibagikan; token mencegah tebakan alamat, bukan membuktikan identitas murid. Tutup atau buat ulang token bila laporan menunjukkan lonjakan yang tidak wajar.
+
 ## Database & Migrasi
 
-- **Cloudflare D1**: `migrations/0034_game_studio.sql` sampai `0037_game_studio_paket.sql` (catatan dan rollback di `docs/migrasi/0034` sampai `0037`). 0037 menyimpan batas lima tingkat dan menambah Game Studio ke katalog `applications` (halaman `/apps/` dan sitemap).
+- **Cloudflare D1**: `migrations/0034_game_studio.sql` sampai `0038_game_studio_tautan_pro.sql` (catatan dan rollback di `docs/migrasi/0034` sampai `0038`). 0037 menyimpan batas lima tingkat dan menambah Game Studio ke katalog `applications` (halaman `/apps/` dan sitemap).
 - **Supabase**: `supabase/migrations/20270102000000_edu_game_studio.sql` (paket `gamesolo` Rp10.000 dan `gameclass` Rp25.000 dalam status `active = false`).
 
 ## Endpoint API (`worker/game.ts`)

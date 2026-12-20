@@ -468,3 +468,96 @@ export async function sendRoomProgressApi(
 export async function fetchCatalogApi(): Promise<{ genres: { id: string; name: string; enabled: boolean }[] }> {
   return reqJson('catalog', { method: 'GET' });
 }
+
+export interface LinkRow {
+  id: string;
+  game_id: string;
+  title: string;
+  token_hint: string;
+  status: 'active' | 'closed' | 'expired';
+  max_sessions: number;
+  sessions_count: number;
+  results_count: number;
+  has_code: boolean;
+  created_at: string;
+  rotated_at: string | null;
+  expires_at: string;
+  closed_at: string | null;
+}
+
+export interface LinkSessionRow {
+  player_name: string;
+  class_name: string;
+  status: 'running' | 'completed' | 'expired';
+  score: number;
+  max_score: number;
+  correct_count: number;
+  wrong_count: number;
+  missions_done: number;
+  missions_total: number;
+  duration_sec: number;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface LinkReport {
+  link: { id: string; title: string; status: string; max_sessions: number; sessions_count: number; results_count: number; expires_at: string };
+  monitor: { starts_10m: number; starts_1h: number; spike: boolean };
+  sessions: LinkSessionRow[];
+}
+
+export interface LinkResult {
+  score: number;
+  max_score: number;
+  correct_count: number;
+  wrong_count: number;
+  missions_done: number;
+  missions_total: number;
+  duration_sec: number;
+  finished_at: string | null;
+}
+
+export async function listLinksApi(): Promise<{ links: LinkRow[]; limits: { links: number; link_sessions: number } }> {
+  return reqJson('links', { method: 'GET' }, readTeacherToken());
+}
+
+export async function createLinkApi(body: { gameId: string; days: number; max_sessions: number; access_code: string }): Promise<{ id: string; token: string; title: string; max_sessions: number; expires_at: string; has_code: boolean }> {
+  return reqJson('links', { method: 'POST', body: JSON.stringify(body) }, readTeacherToken());
+}
+
+export async function closeLinkApi(id: string): Promise<{ ok: boolean }> {
+  return reqJson(`links/${encodeURIComponent(id)}/close`, { method: 'POST' }, readTeacherToken());
+}
+
+export async function rotateLinkApi(id: string): Promise<{ ok: boolean; token: string; expires_at: string }> {
+  return reqJson(`links/${encodeURIComponent(id)}/rotate`, { method: 'POST' }, readTeacherToken());
+}
+
+export async function linkReportApi(id: string): Promise<LinkReport> {
+  return reqJson(`links/${encodeURIComponent(id)}/report`, { method: 'GET' }, readTeacherToken());
+}
+
+export async function linkInfoApi(token: string): Promise<{ title: string; genre: string; tasks: number; requires_code: boolean; expires_at: string; full: boolean }> {
+  return reqJson('t/info', { method: 'POST', body: JSON.stringify({ token }) });
+}
+
+export type LinkStartResponse =
+  | { completed: true; player_name: string; title: string; result: LinkResult }
+  | {
+    completed: false;
+    resumed: boolean;
+    sessionToken: string;
+    title: string;
+    player_name: string;
+    expires_at: string;
+    config: GameConfig;
+    progress: { score: number; correct_count: number; wrong_count: number; stars_collected: number; answered_ids: string[] };
+  };
+
+export async function linkStartApi(body: { token: string; nama: string; kelas: string; code: string; clientKey: string }): Promise<LinkStartResponse> {
+  return reqJson('t/start', { method: 'POST', body: JSON.stringify(body) });
+}
+
+export async function linkProgressApi(sessionToken: string, payload: ProgressPayload): Promise<ProgressResponse & Partial<LinkResult>> {
+  return reqJson('t/progress', { method: 'POST', body: JSON.stringify(payload) }, sessionToken);
+}
