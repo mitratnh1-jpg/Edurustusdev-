@@ -44,23 +44,23 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
   // Form States
   const [formNama, setFormNama] = useState('');
   const [formTingkat, setFormTingkat] = useState('10');
-  const [formJurusan, setFormJurusan] = useState('DKV');
-  const [formMapel, setFormMapel] = useState('Dasar-dasar Kejuruan');
-  const [formTahunAjaran, setFormTahunAjaran] = useState('2025/2026');
+  const [formJurusan, setFormJurusan] = useState('');
+  const [formMapel, setFormMapel] = useState('');
+  const [formTahunAjaran, setFormTahunAjaran] = useState('');
   const [formSemester, setFormSemester] = useState<'Ganjil' | 'Genap'>('Ganjil');
-  const [formKkm, setFormKkm] = useState<number>(75);
-  const [formFormatifCount, setFormFormatifCount] = useState<number>(5);
+  const [formKkm, setFormKkm] = useState('');
+  const [formFormatifCount, setFormFormatifCount] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const resetForm = () => {
     setFormNama('');
     setFormTingkat('10');
-    setFormJurusan('DKV');
-    setFormMapel('Dasar-dasar Kejuruan');
-    setFormTahunAjaran('2025/2026');
+    setFormJurusan('');
+    setFormMapel('');
+    setFormTahunAjaran('');
     setFormSemester('Ganjil');
-    setFormKkm(75);
-    setFormFormatifCount(5);
+    setFormKkm('');
+    setFormFormatifCount('');
     setErrorMsg(null);
   };
 
@@ -77,8 +77,8 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
     setFormMapel(cls.mapel);
     setFormTahunAjaran(cls.tahunAjaran);
     setFormSemester(cls.semester);
-    setFormKkm(cls.kkm || 75);
-    setFormFormatifCount(cls.formatifCount || 5);
+    setFormKkm(String(cls.kkm || 75));
+    setFormFormatifCount(String(cls.formatifCount || 5));
     setErrorMsg(null);
     setViewState('edit');
   };
@@ -371,7 +371,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                     type="text"
                     value={formTahunAjaran}
                     onChange={(e) => setFormTahunAjaran(e.target.value)}
-                    placeholder="2025/2026"
+                    placeholder="Contoh: 2026/2027"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-[#e5e0da] text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
                   />
                 </div>
@@ -399,7 +399,8 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                     min="50"
                     max="100"
                     value={formKkm}
-                    onChange={(e) => setFormKkm(Number(e.target.value))}
+                    onChange={(e) => setFormKkm(e.target.value)}
+                    placeholder="75"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-[#e5e0da] text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
                   />
                 </div>
@@ -413,7 +414,8 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                     min="1"
                     max="15"
                     value={formFormatifCount}
-                    onChange={(e) => setFormFormatifCount(Number(e.target.value))}
+                    onChange={(e) => setFormFormatifCount(e.target.value)}
+                    placeholder="5"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-[#e5e0da] text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
                   />
                 </div>
