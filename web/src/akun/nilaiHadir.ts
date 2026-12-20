@@ -76,6 +76,29 @@ export async function simpan(sb: SupabaseClient, uid: string, classId: string, r
   if (error) throw new Error(error.code === 'P0001' ? error.message : 'Nilai belum tersimpan di Hadir. Coba lagi.');
 }
 
+export type SesiGame = { player_name: string; class_name: string; status: string; score: number; max_score: number; started_at: string; finished_at: string | null };
+
+export function kirimanGame(linkId: string, sesi: SesiGame[]): Kiriman[] {
+  const best = new Map<string, Kiriman>();
+  for (const s of sesi) {
+    if (s.status !== 'completed' || !(Number(s.max_score) > 0)) continue;
+    const pct = Math.round(Math.max(0, Math.min(100, (Number(s.score) / Number(s.max_score)) * 100)) * 100) / 100;
+    const key = `${norm(s.player_name)}|${norm(s.class_name)}`;
+    const cur = best.get(key);
+    if (cur && (skor(cur) ?? 0) >= pct) continue;
+    best.set(key, { id: `${linkId}:${key}`, kind: 'game', quiz_id: linkId, title: '', name: s.player_name, cls: s.class_name, num: '', created_at: s.finished_at || s.started_at, result: { score: pct } });
+  }
+  return [...best.values()];
+}
+
+export async function laporanGame(sb: SupabaseClient, linkId: string): Promise<SesiGame[]> {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(`/api/game/links/${encodeURIComponent(linkId)}/report`, { headers: { Authorization: 'Bearer ' + (data.session?.access_token || '') } });
+  if (!r.ok) throw new Error('Laporan game belum bisa dibuka.');
+  const j = await r.json() as { sessions?: SesiGame[] };
+  return Array.isArray(j.sessions) ? j.sessions : [];
+}
+
 const SYNC = 'edu.nilai.sync';
 
 export async function sinkronOtomatis(sb: SupabaseClient, uid: string, api: Api, paksa = false): Promise<number> {
@@ -84,8 +107,10 @@ export async function sinkronOtomatis(sb: SupabaseClient, uid: string, api: Api,
   let total = 0;
   for (const l of links.filter(x => x.auto)) {
     try {
-      const { results } = await api<{ results: Kiriman[] }>(`collectors/${l.collector}/results?ref=${encodeURIComponent(l.ref)}`);
-      const rows = results.filter(r => r.kind === l.kind && skor(r) != null && (!r.cls || norm(r.cls) === norm(l.class_name)));
+      const results = l.kind === 'game'
+        ? kirimanGame(l.ref, await laporanGame(sb, l.ref))
+        : (await api<{ results: Kiriman[] }>(`collectors/${l.collector}/results?ref=${encodeURIComponent(l.ref)}`)).results;
+      const rows = results.filter(r => r.kind === l.kind && skor(r) != null && (l.kind === 'game' || !r.cls || norm(r.cls) === norm(l.class_name)));
       if (!rows.length) continue;
       const [murid, nilai] = await Promise.all([muridHadir(sb, l.class_id), nilaiHadir(sb, l.class_id)]);
       const m = cocokkan(rows, murid, false);

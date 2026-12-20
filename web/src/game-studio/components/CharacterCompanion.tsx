@@ -1,10 +1,19 @@
 import { useEffect, useRef } from 'react';
-import { type CharacterPose, drawCharacter2D } from '../characterRenderer';
+import {
+  type CharacterPose,
+  createCharacterAnimState,
+  drawCharacter2D,
+  stepCharacterAnim,
+} from '../characterRenderer';
+import type { AvatarAccessoryId, AvatarGender, AvatarStyle } from '../avatarProfile';
 import type { AvatarId } from '../types';
 
 interface CharacterCompanionProps {
   avatarId: AvatarId;
   pose?: CharacterPose;
+  gender?: AvatarGender;
+  style?: AvatarStyle;
+  accessory?: AvatarAccessoryId;
   size?: number;
   facing?: 1 | -1;
   className?: string;
@@ -13,13 +22,16 @@ interface CharacterCompanionProps {
 export function CharacterCompanion({
   avatarId,
   pose = 'idle',
+  gender,
+  style,
+  accessory,
   size = 76,
   facing = 1,
   className = '',
 }: CharacterCompanionProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const propsRef = useRef({ avatarId, pose, facing });
-  propsRef.current = { avatarId, pose, facing };
+  const propsRef = useRef({ avatarId, pose, gender, style, accessory, facing });
+  propsRef.current = { avatarId, pose, gender, style, accessory, facing };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -28,11 +40,13 @@ export function CharacterCompanion({
     if (!ctx) return;
 
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const animState = createCharacterAnimState();
     let raf = 0;
     let last = performance.now();
     let elapsed = 0;
+    let walkPhase = 0;
 
-    const drawFrame = (t: number) => {
+    const drawFrame = (t: number, dt: number) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const px = Math.round(size * dpr);
       if (canvas.width !== px || canvas.height !== px) {
@@ -43,8 +57,24 @@ export function CharacterCompanion({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
 
-      const { avatarId: av, pose: currentPose, facing: face } = propsRef.current;
+      const {
+        avatarId: av,
+        pose: currentPose,
+        gender: gen,
+        style: st,
+        accessory: acc,
+        facing: face,
+      } = propsRef.current;
       const charScale = size / 84;
+      if (currentPose === 'run') walkPhase += dt * 13.5;
+      else if (currentPose === 'walk') walkPhase += dt * 9.5;
+      const speedNorm = currentPose === 'run' ? 1.25 : currentPose === 'walk' ? 0.85 : 0;
+      stepCharacterAnim(animState, dt, {
+        pose: currentPose,
+        time: t,
+        walkPhase,
+        speedNorm,
+      });
 
       ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
       ctx.beginPath();
@@ -56,16 +86,20 @@ export function CharacterCompanion({
         avatarId: av,
         time: t,
         pose: currentPose,
-        walkPhase: t * 10,
-        speedNorm: currentPose === 'walk' ? 0.85 : 0,
+        gender: gen,
+        style: st,
+        accessory: acc,
+        walkPhase,
+        speedNorm,
         facing: face,
         scale: charScale,
+        animState,
       });
       ctx.restore();
     };
 
     if (reduced) {
-      drawFrame(0.3);
+      drawFrame(0.3, 0.016);
       return;
     }
 
@@ -73,7 +107,7 @@ export function CharacterCompanion({
       const dt = Math.min(0.05, Math.max(0.001, (ts - last) / 1000));
       last = ts;
       elapsed += dt;
-      drawFrame(elapsed);
+      drawFrame(elapsed, dt);
       raf = requestAnimationFrame(loop);
     };
 

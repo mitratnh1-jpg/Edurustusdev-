@@ -144,7 +144,7 @@ export const GENRE_CATALOG: GenreMeta[] = [
     id: 'mystery-escape',
     name: 'Mystery Escape',
     shortName: 'Escape Room',
-    description: 'Jelajahi 3 ruangan terkunci, cari petunjuk, pecahkan teka-teki, dan raih kunci.',
+    description: 'Selidiki ruangan terkunci, kumpulkan petunjuk, pecahkan teka-teki, dan pulihkan konsep yang keliru.',
     subjects: 'Bahasa, IPA, Sejarah, TKJ, Otomotif',
     controlsHint: 'Jalan kiri/kanan, ketuk objek & buka pintu',
     accent: '#b45309',

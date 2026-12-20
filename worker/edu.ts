@@ -303,12 +303,15 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       return json({ links: r.results || [] });
     }
     const d = await readJson(req, 2000);
-    const kind = ['quiz', 'worksheet', 'materi'].includes(String(d?.kind)) ? String(d?.kind) : '', ref = clip(d?.ref, 100);
+    const kind = ['quiz', 'worksheet', 'materi', 'game'].includes(String(d?.kind)) ? String(d?.kind) : '', ref = clip(d?.ref, 100);
     if (!kind || !ref) return bad('Kegiatan tidak valid.');
     if (m === 'DELETE') { await env.DB.prepare('DELETE FROM edu_grade_links WHERE uid = ? AND kind = ? AND ref = ?').bind(uid, kind, ref).run(); return json({ ok: true }); }
     if (m === 'PUT') {
-      const col = clip(d?.collector, 24), cls = clip(d?.class_id, 36), kolom = /^(f([0-9]|1[0-4])|sts|sas)$/.test(String(d?.kolom)) ? String(d?.kolom) : '';
-      if (!CID_RE.test(col) || !UUID_RE.test(cls) || !kolom) return bad('Pilihan kelas atau kolom nilai tidak valid.');
+      const col = clip(d?.collector, 36), cls = clip(d?.class_id, 36), kolom = /^(f([0-9]|1[0-4])|sts|sas)$/.test(String(d?.kolom)) ? String(d?.kolom) : '';
+      const colOk = kind === 'game'
+        ? UUID_RE.test(col) && col === ref && Boolean(await env.DB.prepare('SELECT id FROM edu_game_links WHERE id = ? AND uid = ?').bind(col, uid).first<Row>())
+        : CID_RE.test(col);
+      if (!colOk || !UUID_RE.test(cls) || !kolom) return bad('Pilihan kelas atau kolom nilai tidak valid.');
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_grade_links WHERE uid = ?').bind(uid).first<Row>();
       if (Number(n?.n) >= 200) return bad('Batas 200 sambungan nilai tercapai. Hapus yang lama.', 409);
       const sync = typeof d?.synced_at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(d.synced_at) ? d.synced_at : '';

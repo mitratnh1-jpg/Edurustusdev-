@@ -299,7 +299,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 ## Tutorial bergambar di ruang kerja
 
-`Frame` di `web/src/akun/Ruang.tsx` menampilkan `Guide` sebelum iframe studio untuk aplikasi yang belum ditandai di `localStorage['edu.alur']`. Iframe baru dibuat setelah tombol Mulai, lalu disembunyikan (bukan dilepas) saat tutorial dibuka lagi lewat tombol Tutorial, sehingga status studio tetap utuh. Poster ada di `web/public/ill/alur/`, satu per slug aplikasi.
+`Frame` di `web/src/akun/Ruang.tsx` menampilkan `Guide` sebelum iframe studio untuk aplikasi yang belum ditandai di `localStorage['edu.alur']`. Iframe baru dibuat setelah tombol Mulai, lalu disembunyikan (bukan dilepas) saat tutorial dibuka lagi lewat tombol Tutorial, sehingga status studio tetap utuh. Poster ada di `web/public/ill/alur/`, satu per slug aplikasi. Poster `game-studio` (1200x1800 dan `-600`) memuat lima langkah: Pilih game, Isi dengan AI, Susun dunia, Bagikan ke murid, Nilai ke Hadir. Tutorial singkat di dalam Game Studio (`TutorialPro.tsx`) memakai lima langkah yang sama.
 
 
 ## Tautan murid (`/s/:id`)
@@ -333,7 +333,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 - `share()` di `edu-cloud.js` membaca `classes` dan `students` lewat REST database cloud dengan token guru (RLS). Pilihan kelas disimpan di `localStorage` `edu.roster.<id tautan>`. `prep(html, ros)` menyisipkan `window.AX_ROSTER=[{k:kelas, n:[[nama, no_urut]]}]` dan skrip `RS` yang mengganti isian nama/kelas (`we-n/we-c`, `qs-name/qs-class/qs-num`, `axgn/axgk`, `axnm/axkl` bila tanpa gerbang) dengan pilihan kelas lalu nama. Isian asli tetap ada dan diisi lewat event `input`, jadi engine tidak berubah.
 - `web/src/akun/nilaiHadir.ts` dipakai Akun dan Hadir: `kelasHadir`, `muridHadir`, `nilaiHadir`, `cocokkan` (sama persis, lalu awalan unik bila longgar), `terapkan` (isi kolom `f0..f14`/`sts`/`sas`, lewati yang terisi kecuali timpa), `simpan` (upsert `grades` per `class_id,student_id`), `sinkronOtomatis` (jeda 5 menit, `edu.nilai.sync`).
-- API Worker `GET/PUT/DELETE /api/edu/links` untuk `edu_grade_links (uid, kind, ref, collector, title, class_id, class_name, kolom, auto, synced_at)`, maksimal 200 per guru.
+- `sinkronOtomatis` juga menangani sambungan `kind = 'game'` (nilai tautan tugas Game Studio): `ref` dan `collector` berisi id tautan game, laporan dibaca dari `GET /api/game/links/:id/report`, skor = skor ÷ skor maksimal × 100 dari percobaan selesai terbaik per nama, dan filter nama kelas dilewati karena laporan game tidak memuat kelas. Panel pemasukan ada di `web/src/game-studio/components/KeHadirGame.tsx`.
+- API Worker `GET/PUT/DELETE /api/edu/links` untuk `edu_grade_links (uid, kind, ref, collector, title, class_id, class_name, kolom, auto, synced_at)`, maksimal 200 per guru. `kind = 'game'` hanya diterima bila `collector` berupa UUID yang sama dengan `ref` dan tautan game itu milik guru yang sama.
 - Hadir memanggil `sinkronOtomatis` saat masuk (bukan mode simulasi) lalu menyegarkan kueri `grades`.
 - `SetupWizard` di Hadir tampil selama belum ada kelas atau kelas aktif belum punya murid; `ClassManagementModal` menerima `startAdd` agar langsung membuka formulir kelas baru.
 

@@ -9,6 +9,12 @@ export interface ControlPrefs {
   haptic: boolean;
 }
 
+export const CTRL_SIZE: Record<CtrlSize, { move: string; jump: string; label: string }> = {
+  sm: { move: 'w-14 h-14', jump: 'w-16 h-16', label: 'Kecil' },
+  md: { move: 'w-16 h-16', jump: 'w-[4.75rem] h-[4.75rem]', label: 'Normal' },
+  lg: { move: 'w-[4.5rem] h-[4.5rem]', jump: 'w-[5.25rem] h-[5.25rem]', label: 'Besar' },
+};
+
 export const PREFS_KEY = 'rutusdev.game-studio.prefs.v1';
 const EVENT = 'gs-prefs';
 

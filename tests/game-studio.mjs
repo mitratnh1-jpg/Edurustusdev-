@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON;');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi']) {
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0031_edu_nilai_hadir', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi']) {
   db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 }
 
@@ -360,6 +360,18 @@ j = await r.json();
 ok(r.status === 200 && j.sessions.length === 2 && j.link.results_count === 1 && j.monitor.starts_10m === 2 && j.monitor.spike === false, 'laporan guru memuat sesi, hasil, dan pantauan lonjakan');
 r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_CLASS) });
 ok(r.status === 404, 'guru lain tidak bisa membuka laporan tautan');
+
+const eduLink = (t, m, b) => call('/api/edu/links', { method: m, headers: auth(t), body: b ? JSON.stringify(b) : undefined });
+const GL = { kind: 'game', ref: linkId, collector: linkId, title: 'Pro Tautan', class_id: '11111111-1111-4111-8111-111111111111', class_name: '7A', kolom: 'f1', auto: true };
+r = await eduLink(T_PRO, 'PUT', GL);
+ok(r.status === 200, 'tautan tugas game bisa disambungkan ke kolom nilai Hadir');
+r = await eduLink(T_PRO, 'PUT', { ...GL, collector: 'a'.repeat(24) });
+ok(r.status === 400, 'sambungan nilai game wajib memakai id tautan game itu sendiri');
+r = await eduLink(T_CLASS, 'PUT', GL);
+ok(r.status >= 400, 'guru lain tidak bisa menyambungkan tautan game milik orang lain ke Hadir');
+r = await eduLink(T_PRO, 'GET');
+j = await r.json();
+ok(j.links.some(l => l.kind === 'game' && l.ref === linkId && l.auto === 1 && l.kolom === 'f1'), 'sambungan nilai game tersimpan dengan pemasukan otomatis');
 r = await call('/api/game/me', { headers: auth(T_PRO) });
 j = await r.json();
 ok(j.usage.link_sessions === 2 && j.limits.links === 10, 'sesi tautan ikut kuota sesi bulanan guru');
@@ -512,6 +524,72 @@ r = await call(`/api/game/solo/${islandSessionId}/progress`, {
 });
 j = await r.json();
 ok(r.status === 200 && j.score === 100 && j.feedback?.correct === true, 'mystery-island-3d memvalidasi checkpoint di server');
+
+const campMission = (id, title, category, correctIndex = 0) => ({ id, title, category, kind: 'mcq', prompt: `Konsep ${title} termasuk kelompok apa?`, options: ['A', 'B', 'C', 'D'], correctIndex, points: 100, explanation: `${title} termasuk ${category}.`, x: 480, y: 520 });
+const campaignPayload = (title, levelGenres) => ({
+  template_id: 'tpl-hutan',
+  title,
+  subject: 'IPA',
+  duration_min: 40,
+  config: {
+    genre: levelGenres[0],
+    theme: 'hutan',
+    worldWidth: 2200,
+    missions: [
+      campMission('c1', 'Padi', 'Produsen'),
+      campMission('c2', 'Belalang', 'Konsumen'),
+      campMission('c3', 'Rumput', 'Produsen'),
+      campMission('c4', 'Katak', 'Konsumen', 2),
+      campMission('c5', 'Elang', 'Konsumen', 1),
+    ],
+    stars: [],
+    campaign: {
+      campaignId: 'cmp-uji',
+      mode: 'custom',
+      worlds: [
+        { worldId: 'w1', title: 'Kamp', themeId: 'kamp-pelatihan', gameTheme: 'hutan', unlockRule: { type: 'start' }, reward: { badgeTitle: 'Rekrut', bonusStars: 3, icon: 'shield' }, levels: [{ levelId: 'w1-l1', title: 'Pilah', genre: levelGenres[0], questionIds: ['c1', 'c2', 'c3', 'c4', 'zz'] }] },
+        { worldId: 'w2', title: 'Menara', themeId: 'menara-server', gameTheme: 'laboratorium', unlockRule: { type: 'complete-prev' }, reward: { badgeTitle: 'Penjaga', bonusStars: 3, icon: 'key' }, levels: [{ levelId: 'w2-l1', title: 'Puncak', genre: levelGenres[1], questionIds: ['c4', 'c5'] }] },
+        { worldId: 'w3', title: '<b>Kosong</b>', themeId: 'luar-angkasa', levels: [{ levelId: 'w3-l1', genre: 'quiz-racing', questionIds: ['c1'] }] },
+      ],
+    },
+  },
+});
+
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_TRIAL), body: JSON.stringify(campaignPayload('Kampanye 3D', ['sort-match', 'mystery-island-3d'])) });
+ok(r.status === 402, 'PRO Terbatas ditolak membuat Petualangan Dunia yang memuat level 3D');
+
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(campaignPayload('Petualangan Ekosistem', ['sort-match', 'mystery-escape'])) });
+j = await r.json();
+const campGameId = j.id;
+ok(r.status === 201, 'Paket PRO dapat menyimpan Petualangan Dunia');
+const campRow = JSON.parse(db.prepare('SELECT config_json FROM edu_games WHERE id = ?').get(campGameId).config_json);
+ok(
+  campRow.campaign.worlds.length === 2
+    && JSON.stringify(campRow.campaign.worlds[0].levels[0].questionIds) === '["c1","c2","c3","c4"]'
+    && JSON.stringify(campRow.campaign.worlds[1].levels[0].questionIds) === '["c5"]'
+    && campRow.campaign.allowQuestionReuse === false,
+  'kampanye disanitasi: id asing dibuang, soal ganda lintas dunia dibuang, dunia kosong dihapus',
+);
+
+r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ gameId: campGameId }) });
+j = await r.json();
+const campSessionId = j.sessionId;
+ok(r.status === 201 && j.config.campaign?.worlds.length === 2 && !('correctIndex' in j.config.missions[0]) && j.config.missions[0].category === 'Produsen', 'solo/start mengirim peta kampanye dan kategori tanpa kunci jawaban');
+
+r = await call(`/api/game/solo/${campSessionId}/progress`, { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ type: 'sort', itemId: 'c2', categoryIndex: 1 }) });
+j = await r.json();
+ok(r.status === 200 && j.feedback?.correct === true && j.score === 100, 'level Sort & Match kampanye dinilai server dari kategori soal');
+
+r = await call(`/api/game/solo/${campSessionId}/progress`, { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ type: 'sort', itemId: 'c3', categoryIndex: 1 }) });
+j = await r.json();
+ok(r.status === 200 && j.feedback?.correct === false && j.score === 100, 'pengelompokan salah pada level kampanye tidak menambah skor');
+
+r = await call(`/api/game/solo/${campSessionId}/progress`, { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ type: 'answer', missionId: 'c5', answerIndex: 1 }) });
+j = await r.json();
+ok(r.status === 200 && j.feedback?.correct === true && j.score === 200, 'level Mystery Escape kampanye memakai penilaian jawaban server');
+
+r = await call(`/api/game/solo/${campSessionId}/progress`, { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ type: 'sort', itemId: 'c5', categoryIndex: 1 }) });
+ok(r.status === 400, 'soal level non-Sort tidak bisa dinilai sebagai kartu sortir');
 
 if (fail > 0) {
   console.error(`\nTotal gagal: ${fail}`);

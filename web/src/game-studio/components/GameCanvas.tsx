@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { PlatformGameEngine } from '../engine';
 import { sound } from '../audio';
-import { type ControlPrefs, type CtrlMode, type CtrlSize, readPrefs, savePrefs } from '../controls';
+import { type ControlPrefs, type CtrlMode, type CtrlSize, CTRL_SIZE, readPrefs, savePrefs } from '../controls';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { AVATAR_OPTIONS } from '../templates';
@@ -95,11 +95,7 @@ const TUTORIAL_KEY = 'rutusdev.game-studio.tutorial.v1';
 const FLICK_TUTORIAL_KEY = 'rutusdev.game-studio.flick-tutorial.v1';
 
 
-const SIZE_MAP: Record<CtrlSize, { move: string; jump: string; label: string }> = {
-  sm: { move: 'w-14 h-14', jump: 'w-16 h-16', label: 'Kecil' },
-  md: { move: 'w-16 h-16', jump: 'w-[4.75rem] h-[4.75rem]', label: 'Normal' },
-  lg: { move: 'w-[4.5rem] h-[4.5rem]', jump: 'w-[5.25rem] h-[5.25rem]', label: 'Besar' },
-};
+const SIZE_MAP = CTRL_SIZE;
 
 function readTutorialSeen(mode: CtrlMode): boolean {
   try {

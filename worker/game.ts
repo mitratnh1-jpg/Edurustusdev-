@@ -9,13 +9,21 @@ type TierLimit = { games: number; templates: number; monthly_sessions: number; m
 type MissionKind = 'mcq' | 'tf';
 type SortItemRaw = { id: string; label: string; categoryIndex: number; points: number; explanation: string };
 type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; x: number; y: number };
-type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang' };
+type CampaignLevelRaw = { levelId: string; title: string; missionBrief: string; genre: GameGenre; questionIds: string[]; difficulty?: string; rewardStars: number; sortMode?: SortMode; raceVehicle?: RaceVehicle; escapeLives?: number; isFinalMission?: boolean };
+type CampaignWorldRaw = { worldId: string; order: number; title: string; description: string; themeId: string; gameTheme: string; accent: string; missionGoal: string; unlockRule: { type: string; minPct?: number }; reward: { badgeTitle: string; bonusStars: number; icon: string }; levels: CampaignLevelRaw[] };
+type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
+type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang'; campaign?: CampaignRaw };
 
 const GENRES = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
 const SORT_MODES = new Set(['classic', 'timed', 'challenge']);
 const VEHICLES = new Set(['mobil', 'motor', 'roket', 'sepeda']);
 const THEMES = new Set(['hutan', 'sekolah', 'bengkel', 'laboratorium', 'nusantara']);
 const AVATARS = new Set(['penjelajah', 'cendekia', 'ilmuwan', 'teknisi', 'pemandu']);
+const WORLD_THEMES = new Set(['kamp-pelatihan', 'kota-digital', 'laboratorium-sains', 'jalur-data', 'menara-server', 'pulau-tropis', 'kerajaan-kuno', 'luar-angkasa']);
+const UNLOCK_TYPES = new Set(['start', 'complete-prev', 'score-pct', 'open']);
+const REWARD_ICONS = new Set(['shield', 'compass', 'bolt', 'key', 'crown', 'flag', 'flask', 'rocket']);
+const DIFFICULTIES = new Set(['easy', 'medium', 'hard']);
+const SAFE_ID = /^[a-zA-Z0-9_-]{1,32}$/;
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_RE = /^[A-HJ-NP-Z2-9]{8}$/;
 const MAX_CONFIG_BYTES = 100_000;
@@ -115,14 +123,118 @@ function cleanLimit(raw: unknown, base: TierLimit): TierLimit {
   };
 }
 
-const genreOf = (configJson: string): GameGenre => {
+const genresOf = (configJson: string): GameGenre[] => {
   try {
-    const g = String((JSON.parse(configJson) as Row)?.genre || '');
-    return GENRES.has(g) ? g as GameGenre : 'platform';
+    const c = JSON.parse(configJson) as Row;
+    const out = new Set<GameGenre>([GENRES.has(String(c?.genre || '')) ? String(c.genre) as GameGenre : 'platform']);
+    const worlds = Array.isArray((c?.campaign as Row | undefined)?.worlds) ? (c.campaign as Row).worlds as Row[] : [];
+    for (const w of worlds) for (const l of Array.isArray(w?.levels) ? w.levels as Row[] : []) if (GENRES.has(String(l?.genre || ''))) out.add(String(l.genre) as GameGenre);
+    return Array.from(out);
   } catch {
-    return 'platform';
+    return ['platform'];
   }
 };
+
+const anyGenreDenied = (limit: TierLimit, tier: GameTier, configJson: string) => {
+  for (const g of genresOf(configJson)) {
+    const d = genreDenied(limit, tier, g);
+    if (d) return d;
+  }
+  return null;
+};
+
+const sortable = (list: MissionRaw[]) => list.length >= 2
+  && list.every(m => Boolean(m.category) && !/^soal\s*\d+$/i.test(m.title.trim()))
+  && new Set(list.map(m => m.category)).size >= 2;
+
+function campaignSortItem(cfg: GameConfig, itemId: string): { item: SortItemRaw; catCount: number } | null {
+  if (!cfg.campaign) return null;
+  const byId = new Map(cfg.missions.map(m => [m.id, m]));
+  for (const w of cfg.campaign.worlds) {
+    for (const l of w.levels) {
+      if (l.genre !== 'sort-match' || !l.questionIds.includes(itemId)) continue;
+      const list = l.questionIds.map(id => byId.get(id)).filter((m): m is MissionRaw => Boolean(m));
+      if (!sortable(list)) continue;
+      const cats = Array.from(new Set(list.map(m => String(m.category)))).slice(0, 6);
+      const m = byId.get(itemId);
+      const idx = m ? cats.indexOf(String(m.category)) : -1;
+      if (!m || idx < 0) continue;
+      return { item: { id: m.id, label: m.title, categoryIndex: idx, points: m.points, explanation: m.explanation }, catCount: cats.length };
+    }
+  }
+  return null;
+}
+
+function sanitizeCampaign(raw: unknown, missions: MissionRaw[]): CampaignRaw | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const rc = raw as Row;
+  const valid = new Set(missions.map(m => m.id));
+  const used = new Set<string>();
+  const worlds: CampaignWorldRaw[] = [];
+  const rawWorlds = Array.isArray(rc.worlds) ? rc.worlds.slice(0, 8) : [];
+  for (let wi = 0; wi < rawWorlds.length; wi++) {
+    const w = (rawWorlds[wi] && typeof rawWorlds[wi] === 'object' ? rawWorlds[wi] : {}) as Row;
+    const worldId = SAFE_ID.test(String(w.worldId || '')) ? String(w.worldId) : `w${wi + 1}`;
+    const rule = (w.unlockRule && typeof w.unlockRule === 'object' ? w.unlockRule : {}) as Row;
+    const ruleType = UNLOCK_TYPES.has(String(rule.type || '')) ? String(rule.type) : wi === 0 ? 'start' : 'complete-prev';
+    const reward = (w.reward && typeof w.reward === 'object' ? w.reward : {}) as Row;
+    const levels: CampaignLevelRaw[] = [];
+    const rawLevels = Array.isArray(w.levels) ? w.levels.slice(0, 4) : [];
+    for (let li = 0; li < rawLevels.length; li++) {
+      const l = (rawLevels[li] && typeof rawLevels[li] === 'object' ? rawLevels[li] : {}) as Row;
+      const ids: string[] = [];
+      for (const q of Array.isArray(l.questionIds) ? l.questionIds.slice(0, 20) : []) {
+        const id = clip(q, 32);
+        if (valid.has(id) && !used.has(id)) {
+          used.add(id);
+          ids.push(id);
+        }
+      }
+      if (!ids.length) continue;
+      const genre = GENRES.has(String(l.genre || '')) ? String(l.genre) as GameGenre : 'platform';
+      levels.push({
+        levelId: SAFE_ID.test(String(l.levelId || '')) ? String(l.levelId) : `${worldId}-l${li + 1}`,
+        title: clip(l.title, 60) || `Level ${li + 1}`,
+        missionBrief: clip(l.missionBrief, 200),
+        genre,
+        questionIds: ids,
+        ...(DIFFICULTIES.has(String(l.difficulty || '')) ? { difficulty: String(l.difficulty) } : {}),
+        rewardStars: Math.max(1, Math.min(5, Math.round(Number(l.rewardStars) || 3))),
+        ...(SORT_MODES.has(String(l.sortMode || '')) ? { sortMode: String(l.sortMode) as SortMode } : {}),
+        ...(VEHICLES.has(String(l.raceVehicle || '')) ? { raceVehicle: String(l.raceVehicle) as RaceVehicle } : {}),
+        ...(genre === 'mystery-escape' ? { escapeLives: Math.max(1, Math.min(5, Math.round(Number(l.escapeLives) || 3))) } : {}),
+        ...(l.isFinalMission ? { isFinalMission: true } : {}),
+      });
+    }
+    if (!levels.length) continue;
+    worlds.push({
+      worldId,
+      order: worlds.length + 1,
+      title: clip(w.title, 60) || `Dunia ${worlds.length + 1}`,
+      description: clip(w.description, 220),
+      themeId: WORLD_THEMES.has(String(w.themeId || '')) ? String(w.themeId) : 'kamp-pelatihan',
+      gameTheme: THEMES.has(String(w.gameTheme || '')) ? String(w.gameTheme) : 'hutan',
+      accent: /^#[0-9a-fA-F]{6}$/.test(String(w.accent || '')) ? String(w.accent) : '#2e49d9',
+      missionGoal: clip(w.missionGoal, 160),
+      unlockRule: { type: worlds.length === 0 ? 'start' : ruleType, ...(ruleType === 'score-pct' ? { minPct: Math.max(10, Math.min(100, Math.round(Number(rule.minPct) || 60))) } : {}) },
+      reward: {
+        badgeTitle: clip(reward.badgeTitle, 40) || 'Penjelajah',
+        bonusStars: Math.max(1, Math.min(10, Math.round(Number(reward.bonusStars) || 3))),
+        icon: REWARD_ICONS.has(String(reward.icon || '')) ? String(reward.icon) : 'shield',
+      },
+      levels,
+    });
+  }
+  if (!worlds.length) return undefined;
+  return {
+    campaignId: /^[a-zA-Z0-9_-]{1,48}$/.test(String(rc.campaignId || '')) ? String(rc.campaignId) : `cmp-${uuid().slice(0, 8)}`,
+    version: 1,
+    mode: rc.mode === 'custom' ? 'custom' : 'auto',
+    allowQuestionReuse: false,
+    includeFinalMission: Boolean(rc.includeFinalMission),
+    worlds,
+  };
+}
 
 const genreDenied = (limit: TierLimit, tier: GameTier, genre: GameGenre) => limit.genres.includes(genre)
   ? null
@@ -237,6 +349,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
   const escapeLives = Math.max(1, Math.min(5, Math.round(Number(obj.escapeLives) || 3)));
   const raceVehicle: RaceVehicle = VEHICLES.has(String(obj.raceVehicle || '')) ? (String(obj.raceVehicle) as RaceVehicle) : 'mobil';
   const islandQuality: 'ringan' | 'seimbang' = obj.islandQuality === 'ringan' ? 'ringan' : 'seimbang';
+  const campaign = sanitizeCampaign(obj.campaign, missions);
 
   const cfg: GameConfig = {
     genre,
@@ -248,6 +361,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
     ...(genre === 'mystery-escape' ? { escapeLives } : {}),
     ...(genre === 'quiz-racing' ? { raceVehicle } : {}),
     ...(genre === 'mystery-island-3d' ? { islandQuality } : {}),
+    ...(campaign ? { campaign } : {}),
   };
   const rawJson = JSON.stringify(cfg);
   if (rawJson.length > MAX_CONFIG_BYTES) return { ok: false, err: 'Konfigurasi terlalu besar (maks. 100 KB).' };
@@ -266,6 +380,7 @@ function publicConfig(cfg: GameConfig) {
     ...(cfg.escapeLives ? { escapeLives: cfg.escapeLives } : {}),
     ...(cfg.raceVehicle ? { raceVehicle: cfg.raceVehicle } : {}),
     ...(cfg.islandQuality ? { islandQuality: cfg.islandQuality } : {}),
+    ...(cfg.campaign ? { campaign: cfg.campaign } : {}),
     missions: cfg.missions.map(m => ({
       id: m.id,
       title: m.title,
@@ -406,8 +521,9 @@ function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row):
     const itemId = clip(b.itemId, 32);
     const catIdx = Number(b.categoryIndex);
     const sortItems = Array.isArray(cfg.sortItems) ? cfg.sortItems : [];
-    const catCount = Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
-    const item = sortItems.find(it => it.id === itemId);
+    const fromCampaign = sortItems.some(it => it.id === itemId) ? null : campaignSortItem(cfg, itemId);
+    const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
+    const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
     if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return { err: 'Pengelompokan tidak valid.' };
     const fb = (ok: boolean) => ({ missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 });
     if (answered[itemId]) return { already: fb(answered[itemId].correct) };
@@ -513,7 +629,7 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     if (ownerEnt.suspended) return json({ error: 'closed', detail: 'Tautan tidak dapat menerima murid saat ini.' }, 403);
     const owner = resolveTiers(ownerEnt);
     const ownerLimit = mergeLimits(await getLimits(env), owner.tiers, owner.cap);
-    if (ownerLimit.links <= 0 || !ownerLimit.genres.includes(cfg.genre || 'platform')) {
+    if (ownerLimit.links <= 0 || !genresOf(JSON.stringify(cfg)).every(g => ownerLimit.genres.includes(g))) {
       return json({ error: 'closed', detail: 'Paket guru tidak lagi mencakup tautan tugas ini.' }, 410);
     }
     const usage = await usageOf(env, String(link.uid));
@@ -809,8 +925,9 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
       const itemId = clip(b.itemId, 32);
       const catIdx = Number(b.categoryIndex);
       const sortItems = Array.isArray(cfg.sortItems) ? cfg.sortItems : [];
-      const catCount = Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
-      const item = sortItems.find(it => it.id === itemId);
+      const fromCampaign = sortItems.some(it => it.id === itemId) ? null : campaignSortItem(cfg, itemId);
+      const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
+      const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
       if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
       if (answered[itemId]) {
         return json({
@@ -925,7 +1042,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     if (!tpl) return bad('Template tidak tersedia.');
     const clean = sanitizeConfig(b.config, String(tpl.theme));
     if (!clean.ok) return bad(clean.err);
-    const deniedNew = genreDenied(limit, tier, clean.cfg.genre || 'platform');
+    const deniedNew = anyGenreDenied(limit, tier, clean.rawJson);
     if (deniedNew) return deniedNew;
     const id = uuid();
     const now = nowIso();
@@ -941,7 +1058,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     if (!cur) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
     const clean = sanitizeConfig(b.config, String(cur.theme));
     if (!clean.ok) return bad(clean.err);
-    const deniedEdit = genreDenied(limit, tier, clean.cfg.genre || 'platform');
+    const deniedEdit = anyGenreDenied(limit, tier, clean.rawJson);
     if (deniedEdit) return deniedEdit;
     await env.DB.prepare('UPDATE edu_games SET title = ?, subject = ?, class_name = ?, instructions = ?, theme = ?, duration_min = ?, config_json = ?, status = ?, updated_at = ? WHERE id = ? AND uid = ?')
       .bind(clip(b.title, 80) || 'Game', clip(b.subject, 50) || 'Umum', clip(b.class_name, 30), clip(b.instructions, 300), clean.cfg.theme, Math.max(5, Math.min(90, Math.round(Number(b.duration_min) || 15))), clean.rawJson, b.status === 'draft' ? 'draft' : 'published', nowIso(), seg[1], user.uid).run();
@@ -958,7 +1075,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const b = await readJson(req, 1024);
     const game = await env.DB.prepare("SELECT * FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(clip(b?.gameId, 64), user.uid).first<Row>();
     if (!game) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
-    const deniedPlay = genreDenied(limit, tier, genreOf(String(game.config_json)));
+    const deniedPlay = anyGenreDenied(limit, tier, String(game.config_json));
     if (deniedPlay) return deniedPlay;
     const usage = await usageOf(env, user.uid);
     if (usedSessions(usage) >= limit.monthly_sessions) {
@@ -1003,8 +1120,9 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
       const itemId = clip(b.itemId, 32);
       const catIdx = Number(b.categoryIndex);
       const sortItems = Array.isArray(cfg.sortItems) ? cfg.sortItems : [];
-      const catCount = Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
-      const item = sortItems.find(it => it.id === itemId);
+      const fromCampaign = sortItems.some(it => it.id === itemId) ? null : campaignSortItem(cfg, itemId);
+      const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
+      const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
       if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
       if (answered[itemId]) return json({ already: true, correct: answered[itemId].correct, score, correct_count: correctCount, wrong_count: wrongCount });
       const ok = catIdx === item.categoryIndex;
@@ -1045,7 +1163,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const b = await readJson(req, 1024);
     const game = await env.DB.prepare("SELECT * FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(clip(b?.gameId, 64), user.uid).first<Row>();
     if (!game) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
-    const deniedRoom = genreDenied(limit, tier, genreOf(String(game.config_json)));
+    const deniedRoom = anyGenreDenied(limit, tier, String(game.config_json));
     if (deniedRoom) return deniedRoom;
     const code = randomRoomCode();
     const roomId = uuid();
@@ -1112,7 +1230,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     if (Number(active?.n || 0) >= limit.links) return json({ error: 'quota', detail: `Maksimal ${limit.links} tautan aktif untuk ${TIER_NAME[tier]}. Tutup tautan lama terlebih dahulu.` }, 409);
     const game = await env.DB.prepare("SELECT id, title, config_json FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(clip(b.gameId, 64), user.uid).first<Row>();
     if (!game) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
-    const deniedLink = genreDenied(limit, tier, genreOf(String(game.config_json)));
+    const deniedLink = anyGenreDenied(limit, tier, String(game.config_json));
     if (deniedLink) return deniedLink;
     const days = Math.max(1, Math.min(30, Math.round(Number(b.days) || 7)));
     const maxSessions = Math.max(1, Math.min(limit.link_sessions, Math.round(Number(b.max_sessions) || limit.link_sessions)));
@@ -1138,7 +1256,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
       if (limit.links <= 0) return json({ error: 'upgrade', detail: `Tautan tugas khusus paket PRO. Paket Anda: ${TIER_NAME[tier]}.` }, 402);
       if (String(link.status) !== 'active' || Date.parse(String(link.expires_at)) < Date.now()) return json({ error: 'closed', detail: 'Tautan sudah ditutup atau habis masa berlakunya. Buat tautan baru.' }, 410);
       const game = await env.DB.prepare("SELECT title, config_json FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(String(link.game_id), user.uid).first<Row>();
-      const snapshot = game && limit.genres.includes(genreOf(String(game.config_json))) ? String(game.config_json) : String(link.config_snapshot);
+      const snapshot = game && genresOf(String(game.config_json)).every(g => limit.genres.includes(g)) ? String(game.config_json) : String(link.config_snapshot);
       const token = rid(32);
       await env.DB.prepare('UPDATE edu_game_links SET token_hash = ?, token_hint = ?, rotated_at = ?, config_snapshot = ?, title = ? WHERE id = ?')
         .bind(await sha256(token), token.slice(0, 4) + '…', nowIso(), snapshot, game ? String(game.title) : String(link.title), String(link.id)).run();
