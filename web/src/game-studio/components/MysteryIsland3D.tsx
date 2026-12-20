@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useHideAssistant } from '../hideAssistant';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -115,6 +116,7 @@ export function MysteryIsland3D({
   onExit,
   holdPause = false,
 }: MysteryIsland3DProps) {
+  useHideAssistant();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const zones = useMemo(() => buildIslandZones(game.config.missions), [game.config.missions]);
   const layout = useMemo(() => buildIslandLayout(zones), [zones]);

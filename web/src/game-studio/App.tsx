@@ -1209,13 +1209,16 @@ export function App() {
                     return (
                       <article key={g.id} className="gs-card overflow-hidden flex flex-col">
                         <div
-                          className="h-24 p-4 flex flex-col justify-between text-white"
+                          className="relative h-32 p-4 flex flex-col justify-between text-white overflow-hidden"
                           style={{ background: isCamp ? 'linear-gradient(135deg, #2e49d9, #1b216a)' : `linear-gradient(135deg, ${gGenre === 'platform' ? biome.accent : gMeta.accent}, #0f172a)` }}
                         >
-                          <span className="text-[11px] font-semibold opacity-95">
+                          <span className="pointer-events-none absolute -right-3 -bottom-4 rotate-[-5deg] drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]">
+                            <GenreArt genre={isCamp ? 'petualangan' : gGenre} className="w-32 h-24 opacity-95" />
+                          </span>
+                          <span className="relative text-[11px] font-semibold opacity-95 max-w-[68%] break-words">
                             {isCamp ? `Petualangan Dunia · ${worlds} dunia` : `${gMeta.name} · ${biome.label}`}
                           </span>
-                          <h3 className="text-base font-extrabold leading-tight line-clamp-2">{g.title}</h3>
+                          <h3 className="relative text-base font-extrabold leading-tight line-clamp-2 max-w-[68%] break-words">{g.title}</h3>
                         </div>
                         <div className="p-4 flex-1 flex flex-col gap-3">
                           <p className="text-xs font-medium text-zinc-600 tabular-nums">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useHideAssistant } from '../hideAssistant';
 import {
   ArrowLeft,
   ArrowRight,
@@ -439,6 +440,7 @@ export function MysteryEscapeGame({
   onExit,
   holdPause = false,
 }: MysteryEscapeGameProps) {
+  useHideAssistant();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rooms = useMemo(() => buildEscapeRooms(game.config.missions), [game.config.missions]);
   const biome = BIOMES[game.theme] || BIOMES.laboratorium;

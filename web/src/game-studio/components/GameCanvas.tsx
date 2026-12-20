@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useHideAssistant } from '../hideAssistant';
 import {
   ArrowLeft,
   ArrowRight,
@@ -152,6 +153,7 @@ export function GameCanvas({
   onExit,
   holdPause = false,
 }: GameCanvasProps) {
+  useHideAssistant();
   const diffProfile = getDifficultyProfile(difficulty);
   const diffOption = getDifficultyOption(difficulty);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

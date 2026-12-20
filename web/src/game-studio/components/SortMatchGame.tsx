@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useHideAssistant } from '../hideAssistant';
 import {
   ArrowDown,
   ArrowLeft,
@@ -182,6 +183,7 @@ export function SortMatchGame({
   onExit,
   holdPause = false,
 }: SortMatchGameProps) {
+  useHideAssistant();
   const diffProfile = getDifficultyProfile(difficulty);
   const diffOption = getDifficultyOption(difficulty);
   const timedLimit = diffProfile.sortMatch.timedSeconds;

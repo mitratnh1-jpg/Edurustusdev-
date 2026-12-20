@@ -818,3 +818,9 @@
     animation: none;
   }
 }
+
+html.gs-playing .bot-fab,
+html.gs-playing [data-bot],
+html.gs-playing .bot-card {
+  display: none !important;
+}

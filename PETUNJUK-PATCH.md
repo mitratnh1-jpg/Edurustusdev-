@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Game Studio: balap dengan tombol GAS, suara mesin, kendaraan lebih detail, kartu koleksi berilustrasi.**
+  - **GAS:** tombol GAS besar di atas Turbo (tahan untuk melaju; di keyboard tahan panah atas atau W, Turbo = Spasi). Tanpa gas kendaraan berhenti pelan-pelan (mesin mengerem), Turbo tetap menyalakan nitro. Percepatan memakai kurva halus, tersedia di mode Tombol, Sentuh Jentik, dan Joystick; tombol multi-sentuh aman untuk ponsel (`touch-action: none`, pointer capture, gas dilepas saat jeda, ganti tab, atau layar kuis).
+  - **Suara mesin:** sintetis lewat Web Audio (`audio.ts` `engineUpdate`/`engineStop`): nada mengikuti putaran mesin dengan pergantian gigi, denyut pembakaran, angin, dan gemuruh roket; beda untuk mobil, motor, roket. Tanpa file audio.
+  - **Kendaraan:** mobil, motor, dan roket digambar ulang di `characterRenderer.ts` (gradasi bodi, kaca, sayap, ban dengan tapak berputar, lampu depan dan lampu rem menyala saat tidak digas, api knalpot saat digas).
+  - **Chatbot:** ikon asisten disembunyikan selama game berjalan (`hideAssistant.ts`).
+  - **Kartu Koleksi Permainan Anda:** sampul memakai ilustrasi genre (`GenreArt`) seperti kartu Pilih Game.
+  - Tanpa migrasi D1, tanpa beban server baru.
 - **Game Studio: perapian navigasi, editor berpusat pada prompt, XP ke nilai 1-100, joystick melayang, dan efek suara karakter.**
   - **Navigasi:** header ganda dan tombol Gabung Kode dihapus; satu baris tab (Permainan, Editor, Ruang Kelas, Paket) memakai gaya header dan footer aplikasi lain (`AppFooter`). Tab Laporan dihapus: hasil murid dan Ekspor Excel kini ada di panel tautan tugas (`LinkPanel`, tombol Unduh Excel dengan kolom Nilai 1-100). Ruang Kelas (Class Multiplayer) tetap diatur guru dan hanya terbuka sesuai paket (`limits.multiplayer`); paket lain melihat penjelasan. Paket Free tidak menampilkan Ruang Kelas dan Paket.
   - **Editor:** kartu Identitas & Mode Kampanye dihapus; Petualangan Dunia dimulai dari prompt AI dan Markdown, judul, mapel, kelas, dan peta dunia terisi otomatis. Prompt kini meminta AI membalas satu blok kode Markdown (agar tombol Salin AI tidak merusak format), ada daftar periksa internal, dan pembaca menerima baris `A.`/`Jawaban: B`.

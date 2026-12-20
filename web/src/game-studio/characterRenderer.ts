@@ -1560,6 +1560,8 @@ export interface RaceVehicleRenderParams {
   boosting: boolean;
   hitFlash: boolean;
   speedNorm: number;
+  throttle?: number;
+  braking?: boolean;
   gender?: AvatarGender;
   style?: AvatarStyle;
   accessory?: AvatarAccessoryId;
@@ -1575,6 +1577,8 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     boosting,
     hitFlash,
     speedNorm,
+    throttle = 0,
+    braking = false,
     gender = shared.gender,
     style = shared.style,
     accessory = shared.accessory,
@@ -1587,6 +1591,60 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
   const tilt = steer * 0.24;
   const wheelAngle = steer * 0.42;
   const scarfWave = Math.sin(time * (18 + speedNorm * 12)) * 5.5;
+
+  const treadPhase = (time * (14 + speedNorm * 70)) % 6;
+  const drawTire = (wx: number, wy: number, angle: number, w: number, h: number) => {
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#0b1120';
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(4, w / 2.4));
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (let ty = -h / 2 + 1.5 + treadPhase; ty < h / 2 - 1; ty += 6) {
+      ctx.moveTo(-w / 2 + 1.2, ty);
+      ctx.lineTo(w / 2 - 1.2, ty);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
+    ctx.fillRect(-w * 0.12, -h / 2 + 2, w * 0.24, h - 4);
+    ctx.restore();
+  };
+  const bodyGradient = (x0: number, x1: number) => {
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, bodyLight);
+    g.addColorStop(0.42, vOpt.color);
+    g.addColorStop(1, bodyDark);
+    return g;
+  };
+  const glow = (gx: number, gy: number, r: number, color: string) => {
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(gx, gy, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const tailGlow = (positions: [number, number][]) => {
+    const r = braking ? 9 : 5;
+    const col = braking ? 'rgba(248, 113, 113, 0.95)' : 'rgba(239, 68, 68, 0.4)';
+    for (const [tx, ty] of positions) glow(tx, ty, r, col);
+  };
+  const exhaustFlame = (fx: number, fy: number, w: number) => {
+    if (boosting || throttle < 0.5 || speedNorm < 0.25) return;
+    const len = 5 + speedNorm * 9 + Math.sin(time * 70 + fx) * 2.4;
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.75)';
+    ctx.beginPath();
+    ctx.moveTo(fx - w, fy);
+    ctx.lineTo(fx, fy + len);
+    ctx.lineTo(fx + w, fy);
+    ctx.closePath();
+    ctx.fill();
+  };
 
   ctx.save();
   ctx.translate(0, bob);
@@ -1703,45 +1761,77 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
   };
 
   if (vehicle === 'motor' || vehicle === 'sepeda') {
-    ctx.save();
-    ctx.translate(0, -24);
-    ctx.rotate(wheelAngle);
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(-5.5, -13, 11, 24, 5);
-    ctx.fill();
-    ctx.restore();
+    drawTire(0, -24, wheelAngle, 11, 25);
+    drawTire(0, 24, 0, 12, 25);
 
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(-6, 12, 12, 24, 5);
-    ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(8.5, 10, 3.4, 20);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.5)';
+    ctx.fillRect(9.1, 10, 1, 20);
+    exhaustFlame(10.2, 30, 1.8);
 
-    ctx.fillStyle = hitFlash ? '#ef4444' : vOpt.color;
+    ctx.fillStyle = hitFlash ? '#ef4444' : bodyGradient(-11, 11);
     ctx.beginPath();
-    ctx.roundRect(-11, -24, 22, 48, 11);
+    ctx.roundRect(-11, -26, 22, 52, 11);
     ctx.fill();
     ctx.fillStyle = vOpt.trim;
-    ctx.fillRect(-3.5, -22, 7, 44);
+    ctx.fillRect(-3.2, -24, 6.4, 46);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(-9, -24, 3.5, 34, 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-6.5, 4, 13, 20, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.roundRect(-4.2, -29, 8.4, 4.6, 2.2);
+    ctx.fill();
+    glow(0, -32, 9, 'rgba(254, 240, 138, 0.32)');
 
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-16, -11);
-    ctx.lineTo(16, -11);
+    ctx.moveTo(-17, -11);
+    ctx.lineTo(17, -11);
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(-17, -11, 2.1, 0, Math.PI * 2);
+    ctx.arc(17, -11, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = av.coat;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(-15.5, -10.5);
+    ctx.moveTo(8, 0);
+    ctx.lineTo(15.5, -10.5);
     ctx.stroke();
 
     ctx.fillStyle = av.coat;
     ctx.beginPath();
-    ctx.ellipse(0, 3, 13, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 4, 12, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(-3.5, 1, 4.5, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#f7cba2';
     ctx.beginPath();
-    ctx.arc(-11, -9, 3.2, 0, Math.PI * 2);
-    ctx.arc(11, -9, 3.2, 0, Math.PI * 2);
+    ctx.arc(-16, -10.5, 3, 0, Math.PI * 2);
+    ctx.arc(16, -10.5, 3, 0, Math.PI * 2);
     ctx.fill();
+
+    tailGlow([[0, 27]]);
+    ctx.fillStyle = braking ? '#fecaca' : '#ef4444';
+    ctx.fillRect(-3.5, 25.5, 7, 2.6);
 
     drawScarf(0, 2);
     drawDriverHelmet(0, -2, 9.5);
@@ -1764,6 +1854,8 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.beginPath();
     ctx.roundRect(-9, 28, 18, 8, 3);
     ctx.fill();
+    exhaustFlame(0, 36, 5);
+    glow(0, 36, braking ? 4 : 7, braking ? 'rgba(148, 163, 184, 0.3)' : 'rgba(251, 146, 60, 0.5)');
 
     ctx.fillStyle = hitFlash ? '#ef4444' : vOpt.color;
     ctx.beginPath();
@@ -1796,47 +1888,65 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.ellipse(-3, -9, 4.5, 6.5, -0.3, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    const drawWheel = (wx: number, wy: number, angle: number) => {
-      ctx.save();
-      ctx.translate(wx, wy);
-      ctx.rotate(angle);
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(-4.8, -9.5, 9.6, 19, 3.5);
-      ctx.fill();
-      ctx.restore();
-    };
-    drawWheel(-22, -20, wheelAngle);
-    drawWheel(22, -20, wheelAngle);
-    drawWheel(-22, 19, 0);
-    drawWheel(22, 19, 0);
-
-    ctx.fillStyle = hitFlash ? '#ef4444' : vOpt.color;
-    ctx.beginPath();
-    ctx.roundRect(-21, -37, 42, 74, [15, 15, 10, 10]);
-    ctx.fill();
-
-    ctx.fillStyle = bodyLight;
-    ctx.beginPath();
-    ctx.roundRect(-18.5, -34, 14, 66, [12, 4, 4, 8]);
-    ctx.fill();
-
-    ctx.fillStyle = vOpt.trim;
-    ctx.fillRect(-4, -37, 8, 74);
+    drawTire(-23, -20, wheelAngle, 10, 20);
+    drawTire(23, -20, wheelAngle, 10, 20);
+    drawTire(-23, 20, 0, 10.4, 21);
+    drawTire(23, 20, 0, 10.4, 21);
 
     ctx.fillStyle = bodyDark;
     ctx.beginPath();
-    ctx.roundRect(-22, 29, 44, 7, 3);
+    ctx.roundRect(-26, -45, 52, 7, 3);
     ctx.fill();
+    ctx.fillStyle = vOpt.trim;
+    ctx.fillRect(-26, -46, 4, 9);
+    ctx.fillRect(22, -46, 4, 9);
+
+    ctx.fillStyle = hitFlash ? '#ef4444' : bodyGradient(-21, 21);
+    ctx.beginPath();
+    ctx.roundRect(-21, -38, 42, 76, [16, 16, 10, 10]);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.beginPath();
+    ctx.roundRect(-18.5, -35, 9, 64, [10, 3, 3, 6]);
+    ctx.fill();
+
+    ctx.fillStyle = vOpt.trim;
+    ctx.fillRect(-3.6, -38, 7.2, 76);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.fillRect(-0.4, -38, 0.8, 76);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-19, -8, 3.2, 8);
+    ctx.fillRect(15.8, -8, 3.2, 8);
+
+    ctx.fillStyle = bodyDark;
+    ctx.beginPath();
+    ctx.roundRect(-25, 29, 50, 8, 3);
+    ctx.fill();
+    ctx.fillStyle = vOpt.trim;
+    ctx.fillRect(-25, 28, 4, 10);
+    ctx.fillRect(21, 28, 4, 10);
 
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.roundRect(-15.5, -16, 31, 26, 8);
+    ctx.roundRect(-15.5, -16, 31, 28, 9);
     ctx.fill();
 
-    ctx.fillStyle = '#38bdf8';
+    const glass = ctx.createLinearGradient(0, -15, 0, -4);
+    glass.addColorStop(0, '#7dd3fc');
+    glass.addColorStop(1, '#0284c7');
+    ctx.fillStyle = glass;
     ctx.beginPath();
-    ctx.roundRect(-13.5, -14, 27, 9, [6, 6, 2, 2]);
+    ctx.roundRect(-13.5, -14.5, 27, 9.5, [7, 7, 2, 2]);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(-10, -13.5);
+    ctx.lineTo(-4, -13.5);
+    ctx.lineTo(-8, -6);
+    ctx.lineTo(-12, -6);
+    ctx.closePath();
     ctx.fill();
 
     drawScarf(0, 4);
@@ -1846,14 +1956,23 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.fill();
     drawDriverHelmet(0, -1, 7.8);
 
-    ctx.fillStyle = '#fef08a';
+    glow(-13, -41, 10, 'rgba(254, 240, 138, 0.3)');
+    glow(13, -41, 10, 'rgba(254, 240, 138, 0.3)');
+    ctx.fillStyle = '#fef9c3';
     ctx.beginPath();
-    ctx.roundRect(-17, -37, 8, 4, 2);
-    ctx.roundRect(9, -37, 8, 4, 2);
+    ctx.roundRect(-17, -38, 8, 4, 2);
+    ctx.roundRect(9, -38, 8, 4, 2);
     ctx.fill();
-    ctx.fillStyle = '#ef4444';
+
+    tailGlow([[-13, 37], [13, 37]]);
+    ctx.fillStyle = braking ? '#fecaca' : '#ef4444';
     ctx.fillRect(-17, 34, 8, 3);
     ctx.fillRect(9, 34, 8, 3);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-5, 36, 3, 4);
+    ctx.fillRect(2, 36, 3, 4);
+    exhaustFlame(-3.5, 40, 2);
+    exhaustFlame(3.5, 40, 2);
   }
 
   ctx.restore();
