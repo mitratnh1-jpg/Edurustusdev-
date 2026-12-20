@@ -20,7 +20,6 @@ import {
 import { sound } from '../audio';
 import { flickDir, useControlPrefs } from '../controls';
 import { ControlModeSwitch } from './ControlModeSwitch';
-import { getAvatarProfile } from '../avatarProfile';
 import { buildIslandZones } from '../contentAdapter';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { AVATAR_OPTIONS } from '../templates';
@@ -53,7 +52,6 @@ import {
   resolvePlayerMove,
   WATER_LEVEL,
 } from '../engine3d/islandWorld';
-import { DualXpBadge } from './MasteryBadges';
 import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, Mission } from '../types';
 
 interface MysteryIsland3DProps {
@@ -409,8 +407,7 @@ export function MysteryIsland3D({
     });
 
     const avMeta = AVATAR_OPTIONS.find(a => a.id === avatarRef.current) || AVATAR_OPTIONS[0];
-    const avProfile = getAvatarProfile();
-    const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat, avProfile.gender, avProfile.style);
+    const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat);
     let px = layout.spawnPos.x;
     let pz = layout.spawnPos.z;
     let py = groundHeightAt(px, pz);
@@ -593,47 +590,41 @@ export function MysteryIsland3D({
         explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, 0.1, 10, dt);
       } else if (!grounded) {
         if (wasGrounded) explorer.bodyGroup.scale.set(0.88, 1.16, 0.88);
-        const tAir = THREE.MathUtils.clamp(-vy / 7.5, -1, 1);
-        const u = (tAir + 1) * 0.5;
-        const apex = 1 - Math.abs(tAir);
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, -0.58 + u * 0.86 - apex * 0.12, 14, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, 0.44 - u * 0.68 + apex * 0.08, 14, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0.78 - u * 0.48 + apex * 0.22, 14, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0.46 + u * 0.14 + apex * 0.16, 14, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, -2.18 + u * 1.12 - apex * 0.14, 14, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, -1.9 + u * 1.0, 14, dt);
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.2 + apex * 0.12, 10, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.2 - apex * 0.12, 10, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.35 - u * 0.22, 10, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.38 - u * 0.2, 10, dt);
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, 0.12 - u * 0.2, 9, dt);
+        const rising = vy > 0;
+        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, rising ? -0.48 : 0.25, 12, dt);
+        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, rising ? 0.36 : -0.22, 12, dt);
+        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0.55, 12, dt);
+        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0.4, 12, dt);
+        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, rising ? -2.0 : -1.1, 12, dt);
+        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, rising ? -1.8 : -0.9, 12, dt);
+        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.22, 10, dt);
+        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.22, 10, dt);
+        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.45, 10, dt);
+        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.45, 10, dt);
+        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, rising ? 0.1 : -0.06, 8, dt);
         explorer.bodyGroup.rotation.y = THREE.MathUtils.damp(explorer.bodyGroup.rotation.y, 0, 8, dt);
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, -0.12 + u * 0.22, 9, dt);
+        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, rising ? -0.1 : 0.08, 8, dt);
         explorer.headGroup.rotation.y = THREE.MathUtils.damp(explorer.headGroup.rotation.y, 0, 8, dt);
       } else if (movingSpeed > 0.08) {
-        walkPhase += dt * (8 + movingSpeed * 5.6);
-        const s = Math.sin(walkPhase);
-        const c = Math.cos(walkPhase);
-        const swing = s * 0.78 * movingSpeed;
-        const liftL = (0.08 + Math.max(0, c) * 0.76 + Math.max(0, -s) * 0.16) * movingSpeed;
-        const liftR = (0.08 + Math.max(0, -c) * 0.76 + Math.max(0, s) * 0.16) * movingSpeed;
-        const armLag = Math.sin(walkPhase - 0.25) * movingSpeed;
-        const walkDip = (-Math.cos(walkPhase * 2) * 0.06 + 0.055) * movingSpeed;
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, swing, 22, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, -swing, 22, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, liftL, 22, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, liftR, 22, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, -armLag * 0.9, 20, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, armLag * 0.9, 20, dt);
+        walkPhase += dt * (8 + movingSpeed * 5.2);
+        const swing = Math.sin(walkPhase) * 0.72 * movingSpeed;
+        const liftL = Math.max(0, Math.cos(walkPhase)) * 0.65 * movingSpeed;
+        const liftR = Math.max(0, -Math.cos(walkPhase)) * 0.65 * movingSpeed;
+        explorer.leftLeg.rotation.x = swing;
+        explorer.rightLeg.rotation.x = -swing;
+        explorer.leftKnee.rotation.x = liftL;
+        explorer.rightKnee.rotation.x = liftR;
+        explorer.leftArm.rotation.x = -swing * 0.85;
+        explorer.rightArm.rotation.x = swing * 0.85;
         explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.08, 10, dt);
         explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.08, 10, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.32 - Math.max(0, -armLag) * 0.52, 20, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.32 - Math.max(0, armLag) * 0.52, 20, dt);
-        explorer.bodyGroup.position.y = THREE.MathUtils.damp(explorer.bodyGroup.position.y, walkDip, 18, dt);
+        explorer.leftElbow.rotation.x = -0.35 - Math.max(0, -swing) * 0.45;
+        explorer.rightElbow.rotation.x = -0.35 - Math.max(0, swing) * 0.45;
+        explorer.bodyGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.095;
         explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, 0.14 * movingSpeed, 10, dt);
-        explorer.bodyGroup.rotation.y = THREE.MathUtils.damp(explorer.bodyGroup.rotation.y, s * 0.12 * movingSpeed, 16, dt);
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, -0.06 + Math.sin(walkPhase * 2 - 0.55) * 0.04 * movingSpeed, 10, dt);
-        explorer.headGroup.rotation.y = THREE.MathUtils.damp(explorer.headGroup.rotation.y, -s * 0.07 * movingSpeed, 14, dt);
+        explorer.bodyGroup.rotation.y = Math.sin(walkPhase) * 0.11 * movingSpeed;
+        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, -0.06, 8, dt);
+        explorer.headGroup.rotation.y = -explorer.bodyGroup.rotation.y * 0.55;
       } else {
         explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, 0, 10, dt);
         explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, 0, 10, dt);
@@ -1407,7 +1398,6 @@ export function MysteryIsland3D({
             <p className="text-xs text-zinc-600">
               {correctCount} benar · {wrongCount} perlu latihan · {missionsDone}/{missionsTotal} checkpoint
             </p>
-            <DualXpBadge />
             <div className="flex flex-wrap gap-2 pt-2">
               {allowRestart && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 py-2.5 text-sm">

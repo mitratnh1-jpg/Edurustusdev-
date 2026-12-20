@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { AvatarGender, AvatarStyle } from '../avatarProfile';
 import {
   groundHeightAt,
   type IslandGate,
@@ -401,57 +400,41 @@ export function createSparkles(count = 70): SparkleRig {
   return { points, update };
 }
 
-export function createExplorerModel(
-  coatHex: string,
-  scarfHex: string,
-  hatHex: string,
-  gender: AvatarGender = 'perempuan',
-  style: AvatarStyle = 'klasik',
-): ExplorerRig {
-  const isGirl = gender === 'perempuan';
+export function createExplorerModel(coatHex: string, scarfHex: string, hatHex: string): ExplorerRig {
   const group = new THREE.Group();
   const bodyGroup = new THREE.Group();
   group.add(bodyGroup);
   group.add(createContactShadow(0.74, 0.4));
 
-  const skinMat = std(isGirl ? '#fde0c8' : '#f6cba6', 0.62);
-  const hairMat = std(isGirl ? (style === 'klasik' ? '#3d1e16' : '#632b19') : '#432818', 0.88);
+  const skinMat = std('#f6cba6', 0.62);
+  const hairMat = std('#432818', 0.88);
   const coatMat = std(coatHex, 0.68, 0.02);
   const scarfMat = std(scarfHex, 0.58);
   const hatMat = std(hatHex, 0.74, 0.02);
-  const pantMat = std(isGirl ? '#fff7ed' : '#314159', 0.84);
-  const skirtMat = std(style === 'klasik' ? coatHex : '#334155', 0.72, 0.02);
-  const bootMat = std(isGirl ? (style === 'klasik' ? '#881337' : '#9a3412') : '#5c3012', 0.5, 0.05);
+  const pantMat = std('#314159', 0.84);
+  const bootMat = std('#5c3012', 0.5, 0.05);
   const soleMat = std('#1e1b18', 0.9);
-  const packMat = std(isGirl ? '#c2410c' : '#b4541a', 0.72);
+  const packMat = std('#b4541a', 0.72);
   const rollMat = std('#0f766e', 0.78);
   const buckleMat = std('#fbbf24', 0.24, 0.82);
   const strapMat = std('#5a2f12', 0.78);
   const eyeMat = std('#181326', 0.16, 0.08);
   const shineMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const cheekMat = std(isGirl ? '#f472b6' : '#ff98a6', 0.82);
-  const mouthMat = new THREE.MeshBasicMaterial({ color: isGirl ? '#be185d' : '#8a3b32' });
+  const cheekMat = std('#ff98a6', 0.82);
+  const mouthMat = new THREE.MeshBasicMaterial({ color: '#8a3b32' });
 
   const makeLeg = (xSign: number) => {
     const hip = new THREE.Group();
-    hip.position.set(xSign * (isGirl ? 0.115 : 0.135), 0.58, 0);
-    const thigh = shadowed(
-      new THREE.Mesh(new THREE.CapsuleGeometry(isGirl ? 0.078 : 0.092, 0.13, 4, 10), isGirl ? skinMat : pantMat),
-    );
+    hip.position.set(xSign * 0.135, 0.58, 0);
+    const thigh = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.092, 0.13, 4, 10), pantMat));
     thigh.position.y = -0.12;
     const knee = new THREE.Group();
     knee.position.set(0, -0.22, 0);
-    const shin = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(isGirl ? 0.074 : 0.082, 0.12, 4, 10), pantMat));
+    const shin = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.12, 4, 10), pantMat));
     shin.position.y = -0.11;
-    if (isGirl) {
-      const sockBand = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.016, 6, 14), scarfMat);
-      sockBand.rotation.x = Math.PI / 2;
-      sockBand.position.y = -0.04;
-      knee.add(sockBand);
-    }
-    const boot = shadowed(sphere(isGirl ? 0.112 : 0.122, bootMat, 1, 0.68, 1.32, 14));
+    const boot = shadowed(sphere(0.122, bootMat, 1, 0.68, 1.38, 14));
     boot.position.set(0, -0.24, 0.05);
-    const sole = new THREE.Mesh(new RoundedBoxGeometry(isGirl ? 0.19 : 0.21, 0.04, isGirl ? 0.28 : 0.3, 2, 0.015), soleMat);
+    const sole = new THREE.Mesh(new RoundedBoxGeometry(0.21, 0.04, 0.3, 2, 0.015), soleMat);
     sole.position.set(0, -0.31, 0.05);
     knee.add(shin, boot, sole);
     hip.add(thigh, knee);
@@ -461,21 +444,9 @@ export function createExplorerModel(
   const legLeft = makeLeg(-1);
   const legRight = makeLeg(1);
 
-  const torso = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(isGirl ? 0.235 : 0.26, 0.32, 6, 16), coatMat));
+  const torso = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.32, 6, 16), coatMat));
   torso.position.y = 0.92;
-  torso.scale.set(isGirl ? 0.92 : 1.02, 1, isGirl ? 0.78 : 0.82);
-
-  let skirt: THREE.Mesh | null = null;
-  let skirtTrim: THREE.Mesh | null = null;
-  if (isGirl) {
-    skirt = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 0.24, 18), skirtMat));
-    skirt.position.y = 0.64;
-    skirt.scale.set(1, 1, 0.88);
-    skirtTrim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.018, 6, 22), style === 'klasik' ? pantMat : scarfMat);
-    skirtTrim.rotation.x = Math.PI / 2;
-    skirtTrim.position.y = 0.53;
-    skirtTrim.scale.set(1, 0.88, 1);
-  }
+  torso.scale.set(1.02, 1, 0.82);
 
   const smallSphereGeo = new THREE.SphereGeometry(1, 10, 8);
   const chestButtons1 = new THREE.Mesh(smallSphereGeo, buckleMat);
@@ -551,33 +522,24 @@ export function createExplorerModel(
 
   const eyeGroup = new THREE.Group();
   eyeGroup.position.set(0, 0.27, 0.3);
-  const eyeL = sphere(isGirl ? 0.072 : 0.062, eyeMat, 1, isGirl ? 1.34 : 1.26, 0.6, 12);
+  const eyeL = sphere(0.062, eyeMat, 1, 1.26, 0.6, 12);
   eyeL.position.set(-0.115, 0, 0);
   const eyeR = eyeL.clone();
   eyeR.position.x = 0.115;
-  const shineL = sphere(isGirl ? 0.025 : 0.021, shineMat, 1, 1, 1, 8);
-  shineL.position.set(-0.098, 0.028, 0.038);
+  const shineL = sphere(0.021, shineMat, 1, 1, 1, 8);
+  shineL.position.set(-0.098, 0.025, 0.036);
   const shineR = shineL.clone();
   shineR.position.x = 0.132;
   eyeGroup.add(eyeL, eyeR, shineL, shineR);
-  if (isGirl) {
-    const lashL = new THREE.Mesh(new RoundedBoxGeometry(0.065, 0.016, 0.018, 1, 0.006), eyeMat);
-    lashL.position.set(-0.165, 0.052, 0.022);
-    lashL.rotation.z = -0.38;
-    const lashR = lashL.clone();
-    lashR.position.x = 0.165;
-    lashR.rotation.z = 0.38;
-    eyeGroup.add(lashL, lashR);
-  }
 
-  const browL = new THREE.Mesh(new RoundedBoxGeometry(0.095, 0.02, 0.022, 1, 0.01), hairMat);
-  browL.position.set(-0.115, 0.378, 0.305);
+  const browL = new THREE.Mesh(new RoundedBoxGeometry(0.095, 0.024, 0.024, 1, 0.01), hairMat);
+  browL.position.set(-0.115, 0.375, 0.305);
   browL.rotation.z = 0.08;
   const browR = browL.clone();
   browR.position.x = 0.115;
   browR.rotation.z = -0.08;
 
-  const cheekL = sphere(isGirl ? 0.064 : 0.056, cheekMat, 1, 0.68, 0.4, 10);
+  const cheekL = sphere(0.056, cheekMat, 1, 0.65, 0.4, 10);
   cheekL.position.set(-0.2, 0.18, 0.27);
   const cheekR = cheekL.clone();
   cheekR.position.x = 0.2;
@@ -607,46 +569,19 @@ export function createExplorerModel(
     crown, brim, brimEdge, hatBand, hatBadge,
   );
 
-  if (isGirl) {
-    const sideLockL = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.22, 4, 8), hairMat));
-    sideLockL.position.set(-0.27, 0.16, 0.1);
-    sideLockL.rotation.z = 0.14;
-    const sideLockR = sideLockL.clone();
-    sideLockR.position.x = 0.27;
-    sideLockR.rotation.z = -0.14;
-    headGroup.add(sideLockL, sideLockR);
-
-    if (style === 'klasik') {
-      const ponytail = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.34, 4, 10), hairMat));
-      ponytail.position.set(0, 0.14, -0.37);
-      ponytail.rotation.x = 0.42;
-      const bowLoopL = sphere(0.068, scarfMat, 1.15, 0.72, 0.55, 10);
-      bowLoopL.position.set(-0.065, 0.32, -0.33);
-      const bowLoopR = bowLoopL.clone();
-      bowLoopR.position.x = 0.065;
-      const bowKnot = sphere(0.036, scarfMat, 1, 1, 1, 8);
-      bowKnot.position.set(0, 0.32, -0.34);
-      headGroup.add(ponytail, bowLoopL, bowLoopR, bowKnot);
-    } else {
-      const backBob = shadowed(sphere(0.32, hairMat, 1.08, 0.9, 0.88, 14));
-      backBob.position.set(0, 0.16, -0.12);
-      headGroup.add(backBob);
-    }
-  }
-
   const makeArm = (xSign: number) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(xSign * (isGirl ? 0.31 : 0.35), 1.13, 0);
-    const upper = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(isGirl ? 0.068 : 0.078, 0.13, 4, 10), coatMat));
+    shoulder.position.set(xSign * 0.35, 1.13, 0);
+    const upper = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.13, 4, 10), coatMat));
     upper.position.y = -0.1;
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.21, 0);
-    const fore = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(isGirl ? 0.06 : 0.068, 0.12, 4, 10), coatMat));
+    const fore = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.12, 4, 10), coatMat));
     fore.position.y = -0.09;
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(isGirl ? 0.064 : 0.072, 0.022, 6, 14), scarfMat);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.022, 6, 14), scarfMat);
     cuff.rotation.x = Math.PI / 2;
     cuff.position.y = -0.18;
-    const hand = sphere(isGirl ? 0.074 : 0.082, skinMat, 1, 1, 1, 12);
+    const hand = sphere(0.082, skinMat, 1, 1, 1, 12);
     hand.position.y = -0.23;
     elbow.add(fore, cuff, hand);
     shoulder.add(upper, elbow);
@@ -662,9 +597,6 @@ export function createExplorerModel(
     backpack, packFlap, packBuckle, bedroll,
     headGroup, armLeft.shoulder, armRight.shoulder,
   );
-  if (skirt && skirtTrim) {
-    bodyGroup.add(skirt, skirtTrim);
-  }
   return {
     group,
     bodyGroup,
