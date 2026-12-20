@@ -1,6 +1,12 @@
 import { BIOMES } from './templates';
 import { sound } from './audio';
-import { type CharacterPose, drawCharacter2D } from './characterRenderer';
+import {
+  type CharacterAnimState,
+  type CharacterPose,
+  createCharacterAnimState,
+  drawCharacter2D,
+  stepCharacterAnim,
+} from './characterRenderer';
 import { getDifficultyProfile } from './difficulty';
 import type { AvatarId, DifficultyLevel, EngineSnapshot, GameConfig, Mission } from './types';
 
@@ -17,6 +23,39 @@ interface SpringPad {
   y: number;
   w: number;
   bounce: number;
+}
+
+interface HazardZone {
+  id: string;
+  x: number;
+  w: number;
+}
+
+interface PatrolObstacle {
+  id: string;
+  x: number;
+  y: number;
+  minX: number;
+  maxX: number;
+  speed: number;
+  dir: 1 | -1;
+  stunTimer: number;
+}
+
+interface PuzzleGate {
+  id: string;
+  gateX: number;
+  switchX: number;
+  switchY: number;
+  opened: boolean;
+  openAnim: number;
+}
+
+interface SecretChest {
+  id: string;
+  x: number;
+  y: number;
+  opened: boolean;
 }
 
 interface Particle {
@@ -36,6 +75,7 @@ export interface EngineCallbacks {
   onStarCollect: (starsCollected: number, score: number) => void;
   onFinish: (snap: EngineSnapshot) => void;
   onStoryEvent?: (message: string, kind: 'clue' | 'portal' | 'retry') => void;
+  onSkillEvent?: (kind: 'puzzle' | 'secret', id: string, message: string) => void;
 }
 
 const VW = 1280;
@@ -75,8 +115,10 @@ export class PlatformGameEngine {
   private scaleX = 1;
   private scaleY = 1;
   private walkPhase = 0;
+  private charAnim: CharacterAnimState = createCharacterAnimState();
   private cheerTimer = 0;
   private hurtTimer = 0;
+  private hurtInvuln = 0;
   private dustTimer = 0;
   private camX = 0;
   private lastSnapTs = 0;
@@ -87,6 +129,10 @@ export class PlatformGameEngine {
 
   private platforms: Platform[] = [];
   private springs: SpringPad[] = [];
+  private hazards: HazardZone[] = [];
+  private patrols: PatrolObstacle[] = [];
+  private puzzleGates: PuzzleGate[] = [];
+  private secretChests: SecretChest[] = [];
   private collectedStars = new Set<string>();
   private missionResults = new Map<string, boolean>();
   private solvedMissions = new Set<string>();
@@ -94,6 +140,7 @@ export class PlatformGameEngine {
   private allowRetryOnWrong = true;
   private speedMult = 1;
   private movingPlatformMult = 1;
+  private patrolSpeedMult = 1;
   private portalAnnounced = false;
   private particles: Particle[] = [];
   private score = 0;
@@ -128,10 +175,23 @@ export class PlatformGameEngine {
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  private isSafeX(x: number, pad = 115): boolean {
+    if (x < 240 || x > this.config.worldWidth - 260) return false;
+    for (const m of this.config.missions) {
+      if (Math.abs(x - m.x) < pad) return false;
+    }
+    return true;
+  }
+
   private buildWorld() {
     const w = Math.max(1600, this.config.worldWidth);
     this.platforms = [];
     this.springs = [];
+    this.hazards = [];
+    this.patrols = [];
+    this.puzzleGates = [];
+    this.secretChests = [];
+
     const span = Math.max(3, Math.floor((w - 520) / 360));
     for (let i = 0; i < span; i++) {
       const bx = 260 + i * 360;
@@ -144,6 +204,94 @@ export class PlatformGameEngine {
         this.springs.push({ x: bx - 78, y: GROUND_Y - 14, w: 46, bounce: 0 });
       }
     }
+
+    const gateAnchors = w >= 2450 ? [Math.round(w * 0.42), Math.round(w * 0.72)] : [Math.round(w * 0.48)];
+    gateAnchors.forEach((rawGateX, idx) => {
+      let gateX = rawGateX;
+      for (let shift = 0; shift < 5; shift++) {
+        const cand = rawGateX + (shift % 2 === 0 ? shift * 65 : -shift * 65);
+        if (this.isSafeX(cand, 105)) {
+          gateX = cand;
+          break;
+        }
+      }
+      if (!this.isSafeX(gateX, 88)) return;
+      const switchPlatX = Math.max(250, gateX - 245);
+      const switchPlatY = 408;
+      this.platforms.push({ x: switchPlatX, y: switchPlatY, w: 148, h: 22 });
+      this.springs.push({ x: Math.max(195, switchPlatX - 56), y: GROUND_Y - 14, w: 44, bounce: 0 });
+      this.puzzleGates.push({
+        id: `pg-${idx + 1}`,
+        gateX,
+        switchX: switchPlatX + 74,
+        switchY: switchPlatY,
+        opened: false,
+        openAnim: 0,
+      });
+    });
+
+    const hazardCandidates = [
+      Math.round(w * 0.25),
+      Math.round(w * 0.59),
+      Math.round(w * 0.81),
+    ];
+    hazardCandidates.forEach((rawHx, idx) => {
+      let hx = rawHx;
+      for (let shift = 0; shift < 5; shift++) {
+        const cand = rawHx + (shift % 2 === 0 ? shift * 55 : -shift * 55);
+        const nearGate = this.puzzleGates.some(g => Math.abs(cand - g.gateX) < 110);
+        if (!nearGate && this.isSafeX(cand, 115)) {
+          hx = cand;
+          break;
+        }
+      }
+      const nearGate = this.puzzleGates.some(g => Math.abs(hx - g.gateX) < 95);
+      if (nearGate || !this.isSafeX(hx, 96)) return;
+      this.hazards.push({ id: `hz-${idx + 1}`, x: hx - 36, w: 72 });
+    });
+
+    for (let i = 0; i < this.platforms.length; i++) {
+      const pl = this.platforms[i];
+      if (!pl.moving && pl.y <= 380 && this.secretChests.length < 2) {
+        this.secretChests.push({
+          id: `sc-${this.secretChests.length + 1}`,
+          x: pl.x + pl.w / 2,
+          y: pl.y,
+          opened: false,
+        });
+      }
+    }
+    if (this.secretChests.length === 0 && this.platforms[0]) {
+      this.secretChests.push({
+        id: 'sc-1',
+        x: this.platforms[0].x + this.platforms[0].w / 2,
+        y: this.platforms[0].y,
+        opened: false,
+      });
+    }
+
+    const patrolSeeds = [Math.round(w * 0.34), Math.round(w * 0.66)];
+    patrolSeeds.forEach((pxSeed, idx) => {
+      let px = pxSeed;
+      for (let shift = 0; shift < 4; shift++) {
+        const cand = pxSeed + (shift % 2 === 0 ? shift * 60 : -shift * 60);
+        if (this.isSafeX(cand, 110) && !this.puzzleGates.some(g => Math.abs(cand - g.gateX) < 100)) {
+          px = cand;
+          break;
+        }
+      }
+      if (!this.isSafeX(px, 85)) return;
+      this.patrols.push({
+        id: `pt-${idx + 1}`,
+        x: px,
+        y: GROUND_Y - 18,
+        minX: Math.max(220, px - 78),
+        maxX: Math.min(w - 220, px + 78),
+        speed: 78 + idx * 14,
+        dir: idx % 2 === 0 ? 1 : -1,
+        stunTimer: 0,
+      });
+    });
   }
 
   private resize() {
@@ -188,6 +336,7 @@ export class PlatformGameEngine {
     const profile = getDifficultyProfile(level).platform;
     this.speedMult = profile.speedMult;
     this.movingPlatformMult = profile.movingPlatformMult;
+    this.patrolSpeedMult = level === 'easy' ? 0.65 : level === 'hard' ? 1.3 : 1;
   }
 
   private isMissionLocked(missionId: string): boolean {
@@ -321,11 +470,16 @@ export class PlatformGameEngine {
     this.vy = 0;
     this.camX = 0;
     this.facing = 1;
+    this.walkPhase = 0;
+    this.charAnim = createCharacterAnimState();
     this.elapsedSec = 0;
     this.started = false;
     this.finished = false;
     this.paused = false;
     this.activeMissionId = null;
+    this.hurtInvuln = 0;
+    this.hurtTimer = 0;
+    this.cheerTimer = 0;
     this.score = 0;
     this.correctCount = 0;
     this.wrongCount = 0;
@@ -335,6 +489,7 @@ export class PlatformGameEngine {
     this.attemptCounts.clear();
     this.portalAnnounced = false;
     this.particles = [];
+    this.buildWorld();
     this.emitSnapshot(true);
   }
 
@@ -473,9 +628,27 @@ export class PlatformGameEngine {
     this.vy += GRAVITY * dt;
     if (this.vy > 1100) this.vy = 1100;
 
+    if (this.hurtInvuln > 0) this.hurtInvuln = Math.max(0, this.hurtInvuln - dt);
+
     const prevBottom = this.py + this.ph;
     this.px += this.vx * dt;
     this.px = Math.max(24, Math.min(this.config.worldWidth - this.pw - 24, this.px));
+
+    for (const pg of this.puzzleGates) {
+      if (pg.opened) {
+        pg.openAnim = Math.min(1, pg.openAnim + dt * 3.5);
+        continue;
+      }
+      const blocksLower = this.py + this.ph > GROUND_Y - 126;
+      if (blocksLower && this.px + this.pw > pg.gateX - 10 && this.px < pg.gateX + 10) {
+        if (this.px + this.pw / 2 < pg.gateX) {
+          this.px = pg.gateX - 10 - this.pw;
+        } else {
+          this.px = pg.gateX + 10;
+        }
+        this.vx = 0;
+      }
+    }
 
     this.py += this.vy * dt;
     const wasGrounded = this.grounded;
@@ -503,11 +676,12 @@ export class PlatformGameEngine {
     if (this.grounded && !wasGrounded) {
       this.scaleX = 1.18;
       this.scaleY = 0.84;
+      this.charAnim.landRecover = 1;
       this.spawnDust(this.px + this.pw / 2, this.py + this.ph);
     }
 
-    this.scaleX += (1 - this.scaleX) * Math.min(1, dt * 14);
-    this.scaleY += (1 - this.scaleY) * Math.min(1, dt * 14);
+    this.scaleX += (1 - this.scaleX) * (1 - Math.exp(-15 * dt));
+    this.scaleY += (1 - this.scaleY) * (1 - Math.exp(-15 * dt));
 
     for (const sp of this.springs) {
       const hit = this.vy >= 0
@@ -528,6 +702,85 @@ export class PlatformGameEngine {
 
     const cx = this.px + this.pw / 2;
     const cy = this.py + this.ph / 2;
+
+    for (const pg of this.puzzleGates) {
+      if (pg.opened) continue;
+      if (Math.abs(cx - pg.switchX) < 32 && Math.abs(this.py + this.ph - pg.switchY) < 28) {
+        pg.opened = true;
+        sound.unlock();
+        this.cheerTimer = 0.85;
+        this.spawnBurst(pg.switchX, pg.switchY - 14, '#38bdf8', 16);
+        this.spawnBurst(pg.gateX, GROUND_Y - 70, '#34d399', 22);
+        this.cb.onStoryEvent?.('Tuas energi aktif! Penghalang jalur terbuka.', 'clue');
+        this.cb.onSkillEvent?.('puzzle', pg.id, 'Teka-teki gerbang selesai! +30 Skill XP');
+      }
+    }
+
+    for (const sc of this.secretChests) {
+      if (sc.opened) continue;
+      if (Math.abs(cx - sc.x) < 34 && Math.abs(this.py + this.ph - sc.y) < 38) {
+        sc.opened = true;
+        this.score += 25;
+        sound.star();
+        this.cheerTimer = 0.75;
+        this.spawnBurst(sc.x, sc.y - 18, '#facc15', 18);
+        this.cb.onStoryEvent?.('Peti rahasia ditemukan! +25 poin & +20 Skill XP.', 'clue');
+        this.cb.onSkillEvent?.('secret', sc.id, 'Peti rahasia ditemukan! +20 Skill XP');
+      }
+    }
+
+    for (const pt of this.patrols) {
+      if (pt.stunTimer > 0) {
+        pt.stunTimer = Math.max(0, pt.stunTimer - dt);
+        continue;
+      }
+      pt.x += pt.dir * pt.speed * this.patrolSpeedMult * dt;
+      if (pt.x <= pt.minX) {
+        pt.x = pt.minX;
+        pt.dir = 1;
+      } else if (pt.x >= pt.maxX) {
+        pt.x = pt.maxX;
+        pt.dir = -1;
+      }
+      const dx = Math.abs(cx - pt.x);
+      const dy = Math.abs(cy - pt.y);
+      if (dx < 26 && dy < 24) {
+        const stomp = this.vy > 40 && prevBottom <= pt.y + 4;
+        if (stomp) {
+          pt.stunTimer = 4.5;
+          this.vy = -510;
+          this.score += 15;
+          sound.spring();
+          this.spawnBurst(pt.x, pt.y - 8, '#34d399', 14);
+          this.cb.onStoryEvent?.('Rintangan patroli berhasil dilumpuhkan! +15 poin.', 'clue');
+        } else if (this.hurtInvuln <= 0) {
+          this.hurtInvuln = 1.25;
+          this.hurtTimer = 0.65;
+          this.vy = -300;
+          this.vx = -this.facing * 240;
+          this.score = Math.max(0, this.score - 10);
+          sound.wrong();
+          this.spawnBurst(cx, cy, '#f97316', 12);
+          this.cb.onStoryEvent?.('Hati-hati penjaga lintasan! Lompat di atasnya untuk melumpuhkan.', 'retry');
+        }
+      }
+    }
+
+    if (this.hurtInvuln <= 0 && this.grounded) {
+      for (const hz of this.hazards) {
+        if (cx > hz.x + 6 && cx < hz.x + hz.w - 6 && Math.abs(this.py + this.ph - GROUND_Y) < 12) {
+          this.hurtInvuln = 1.15;
+          this.hurtTimer = 0.6;
+          this.vy = -380;
+          this.score = Math.max(0, this.score - 10);
+          sound.wrong();
+          this.spawnBurst(cx, GROUND_Y - 10, '#ef4444', 12);
+          this.cb.onStoryEvent?.('Awas rintangan berduri! Gunakan lompatan atau jalur platform atas.', 'retry');
+          break;
+        }
+      }
+    }
+
     for (const st of this.config.stars) {
       if (this.collectedStars.has(st.id)) continue;
       if (Math.hypot(cx - st.x, cy - st.y) < 38) {
@@ -554,15 +807,33 @@ export class PlatformGameEngine {
 
     if (this.cheerTimer > 0) this.cheerTimer = Math.max(0, this.cheerTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
-    if (this.grounded && Math.abs(this.vx) > 25) {
+    if (this.grounded && Math.abs(this.vx) > 12) {
       const speedNorm = Math.min(1.25, Math.abs(this.vx) / MOVE_SPEED);
-      this.walkPhase += dt * (11.5 + speedNorm * 4.5);
-      this.dustTimer -= dt;
-      if (this.dustTimer <= 0) {
-        this.dustTimer = 0.22;
-        this.spawnDust(this.px + this.pw / 2 - this.facing * 8, this.py + this.ph);
+      this.walkPhase += dt * (9.5 + speedNorm * 6.2);
+      if (Math.abs(this.vx) > 45) {
+        this.dustTimer -= dt;
+        if (this.dustTimer <= 0) {
+          this.dustTimer = 0.21;
+          this.spawnDust(this.px + this.pw / 2 - this.facing * 8, this.py + this.ph);
+        }
       }
     }
+
+    const animSpeed = Math.min(1.25, Math.abs(this.vx) / MOVE_SPEED);
+    const animRunning = this.grounded && Math.abs(this.vx) > 18;
+    let animPose: CharacterPose = 'idle';
+    if (this.finished || this.cheerTimer > 0) animPose = 'celebrate';
+    else if (this.hurtTimer > 0) animPose = 'hurt';
+    else if (!this.grounded) animPose = this.vy < 40 ? 'jump' : 'fall';
+    else if (animRunning) animPose = 'walk';
+    stepCharacterAnim(this.charAnim, dt, {
+      pose: animPose,
+      time: this.time,
+      walkPhase: this.walkPhase,
+      speedNorm: animSpeed,
+      vyNorm: Math.max(-1, Math.min(1, this.vy / 560)),
+      lean: animRunning ? 0.1 * animSpeed : 0,
+    });
 
     const finishX = this.config.worldWidth - 135;
     if (Math.abs(cx - finishX) < 58 && this.canOpenPortal()) {
@@ -625,8 +896,12 @@ export class PlatformGameEngine {
     ctx.translate(-Math.round(this.camX), 0);
     this.drawGround(ctx, biome);
     this.drawEnergyConduits(ctx, biome);
+    this.drawHazards(ctx, biome);
     this.drawPlatforms(ctx, biome);
+    this.drawPuzzleGates(ctx);
+    this.drawSecretChests(ctx);
     this.drawSprings(ctx);
+    this.drawPatrols(ctx, biome);
     this.drawMissions(ctx, biome);
     this.drawFinishPortal(ctx, biome);
     this.drawStars(ctx);
@@ -646,10 +921,26 @@ export class PlatformGameEngine {
     ctx.fillRect(0, 0, visibleW, VH);
 
     const sunX = visibleW * 0.78 - this.camX * 0.04;
+    ctx.save();
+    ctx.translate(sunX, 130);
+    ctx.rotate(this.time * 0.06);
     ctx.fillStyle = biome.sun;
-    ctx.globalAlpha = 0.25;
+    ctx.globalAlpha = 0.09;
+    for (let r = 0; r < 8; r++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-22, -260);
+      ctx.lineTo(22, -260);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = biome.sun;
+    ctx.globalAlpha = 0.28;
     ctx.beginPath();
-    ctx.arc(sunX, 130, 82, 0, Math.PI * 2);
+    ctx.arc(sunX, 130, 88, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.beginPath();
@@ -737,6 +1028,19 @@ export class PlatformGameEngine {
         ctx.stroke();
       }
     }
+
+    ctx.save();
+    const moteColor = biome.id === 'laboratorium' ? '#67e8f9' : biome.id === 'bengkel' ? '#fde047' : biome.id === 'nusantara' ? '#fdba74' : '#ffffff';
+    ctx.fillStyle = moteColor;
+    for (let i = 0; i < 18; i++) {
+      const mx = ((i * 137 + this.time * (14 + (i % 4) * 6) - this.camX * (0.2 + (i % 3) * 0.12)) % (visibleW + 60) + (visibleW + 60)) % (visibleW + 60) - 30;
+      const my = 120 + ((i * 79) % 410) + Math.sin(this.time * 1.4 + i) * 18;
+      ctx.globalAlpha = 0.2 + Math.sin(this.time * 2.2 + i * 1.7) * 0.14;
+      ctx.beginPath();
+      ctx.arc(mx, my, 2 + (i % 3) * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   private drawGround(ctx: CanvasRenderingContext2D, biome: (typeof BIOMES)['hutan']) {
@@ -758,13 +1062,26 @@ export class PlatformGameEngine {
       ctx.arc(x + 18, GROUND_Y + 18, 12, 0, Math.PI);
       ctx.fill();
     }
+
+    ctx.strokeStyle = biome.groundTop;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    for (let x = 24; x < this.config.worldWidth; x += 58) {
+      const sway = Math.sin(this.time * 2.6 + x * 0.04) * 3;
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y + 2);
+      ctx.lineTo(x - 4 + sway, GROUND_Y - 10);
+      ctx.moveTo(x + 6, GROUND_Y + 2);
+      ctx.lineTo(x + 9 + sway, GROUND_Y - 8);
+      ctx.stroke();
+    }
   }
 
   private drawPlatforms(ctx: CanvasRenderingContext2D, biome: (typeof BIOMES)['hutan']) {
     for (const pl of this.platforms) {
-      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
       ctx.beginPath();
-      ctx.roundRect(pl.x + 4, pl.y + 8, pl.w, pl.h, 10);
+      ctx.roundRect(pl.x + 5, pl.y + 9, pl.w, pl.h, 10);
       ctx.fill();
 
       ctx.fillStyle = biome.platformBody;
@@ -772,10 +1089,155 @@ export class PlatformGameEngine {
       ctx.roundRect(pl.x, pl.y, pl.w, pl.h, 8);
       ctx.fill();
 
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      for (let rx = pl.x + 16; rx < pl.x + pl.w - 14; rx += 28) {
+        ctx.beginPath();
+        ctx.arc(rx, pl.y + pl.h - 7, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.fillStyle = biome.platformTop;
       ctx.beginPath();
       ctx.roundRect(pl.x, pl.y, pl.w, 10, [8, 8, 2, 2]);
       ctx.fill();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.roundRect(pl.x + 6, pl.y + 2, pl.w - 12, 3, 2);
+      ctx.fill();
+
+      if (pl.moving) {
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(pl.x + 12, pl.y + pl.h / 2 + 2, 3.2, 0, Math.PI * 2);
+        ctx.arc(pl.x + pl.w - 12, pl.y + pl.h / 2 + 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  private drawHazards(ctx: CanvasRenderingContext2D, biome: (typeof BIOMES)['hutan']) {
+    const spikeColor = biome.id === 'laboratorium' ? '#06b6d4' : biome.id === 'bengkel' ? '#f59e0b' : '#e11d48';
+    for (const hz of this.hazards) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(hz.x, GROUND_Y - 5, hz.w, 8, 3);
+      ctx.fill();
+
+      const count = Math.max(4, Math.floor(hz.w / 14));
+      const step = hz.w / count;
+      ctx.fillStyle = spikeColor;
+      for (let i = 0; i < count; i++) {
+        const sx = hz.x + i * step;
+        const pulse = Math.sin(this.time * 5 + i) * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(sx + 1, GROUND_Y - 2);
+        ctx.lineTo(sx + step / 2, GROUND_Y - 19 - pulse);
+        ctx.lineTo(sx + step - 1, GROUND_Y - 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  private drawPuzzleGates(ctx: CanvasRenderingContext2D) {
+    for (const pg of this.puzzleGates) {
+      ctx.save();
+      ctx.strokeStyle = pg.opened ? '#34d399' : '#f59e0b';
+      ctx.lineWidth = pg.opened ? 4 : 2.5;
+      ctx.setLineDash(pg.opened ? [] : [6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(pg.switchX, pg.switchY);
+      ctx.lineTo(pg.switchX, GROUND_Y + 4);
+      ctx.lineTo(pg.gateX, GROUND_Y + 4);
+      ctx.stroke();
+      ctx.restore();
+
+      const pressDip = pg.opened ? 6 : 0;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(pg.switchX - 24, pg.switchY - 6, 48, 6);
+      ctx.fillStyle = pg.opened ? '#10b981' : '#f59e0b';
+      ctx.beginPath();
+      ctx.roundRect(pg.switchX - 18, pg.switchY - 14 + pressDip, 36, 10 - pressDip * 0.4, 4);
+      ctx.fill();
+      if (!pg.opened) {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TUAS', pg.switchX, pg.switchY - 21);
+      }
+
+      const barrierH = Math.max(0, 128 * (1 - pg.openAnim));
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(pg.gateX - 14, GROUND_Y - 140, 28, 14);
+      if (barrierH > 2) {
+        const pulse = 0.7 + Math.sin(this.time * 7) * 0.25;
+        ctx.fillStyle = `rgba(245, 158, 11, ${pulse.toFixed(2)})`;
+        ctx.fillRect(pg.gateX - 7, GROUND_Y - barrierH, 14, barrierH);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(pg.gateX - 2, GROUND_Y - barrierH + 4, 4, Math.max(0, barrierH - 8));
+      } else {
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+        ctx.fillRect(pg.gateX - 6, GROUND_Y - 126, 12, 126);
+      }
+    }
+  }
+
+  private drawSecretChests(ctx: CanvasRenderingContext2D) {
+    for (const sc of this.secretChests) {
+      const bob = sc.opened ? 0 : Math.sin(this.time * 3.8) * 3;
+      ctx.save();
+      ctx.translate(sc.x, sc.y + bob);
+      if (!sc.opened) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.26)';
+        ctx.beginPath();
+        ctx.arc(0, -14, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = sc.opened ? '#64748b' : '#b45309';
+      ctx.beginPath();
+      ctx.roundRect(-16, -24, 32, 24, 5);
+      ctx.fill();
+      ctx.fillStyle = sc.opened ? '#94a3b8' : '#f59e0b';
+      ctx.beginPath();
+      ctx.roundRect(-17, sc.opened ? -30 : -26, 34, 9, [5, 5, 2, 2]);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-3.5, -17, 7, 7);
+      ctx.restore();
+    }
+  }
+
+  private drawPatrols(ctx: CanvasRenderingContext2D, biome: (typeof BIOMES)['hutan']) {
+    const bodyCol = biome.id === 'laboratorium' ? '#0284c7' : biome.id === 'bengkel' ? '#ea580c' : '#7c3aed';
+    for (const pt of this.patrols) {
+      const stunned = pt.stunTimer > 0;
+      const bob = stunned ? 4 : Math.abs(Math.sin(this.time * 8)) * 4;
+      ctx.save();
+      ctx.translate(pt.x, pt.y + bob);
+      ctx.scale(pt.dir, stunned ? 0.65 : 1);
+      ctx.fillStyle = stunned ? '#64748b' : bodyCol;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(6, -3, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(7.2, -3, 2, 0, Math.PI * 2);
+      ctx.fill();
+      if (!stunned) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(-4, -13);
+        ctx.lineTo(0, -21);
+        ctx.lineTo(4, -13);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -1045,7 +1507,7 @@ export class PlatformGameEngine {
     if (this.finished || this.cheerTimer > 0) pose = 'celebrate';
     else if (this.hurtTimer > 0) pose = 'hurt';
     else if (!this.grounded) pose = this.vy < 40 ? 'jump' : 'fall';
-    else if (running) pose = 'walk';
+    else if (running) pose = speedNorm > 0.92 ? 'run' : 'walk';
 
     const heightAboveGround = Math.max(0, GROUND_Y - footY);
     const shScale = Math.max(0.42, 1 - heightAboveGround / 320);
@@ -1054,6 +1516,9 @@ export class PlatformGameEngine {
     ctx.ellipse(footX, GROUND_Y + 3, 22 * shScale, 5.5 * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    if (this.hurtInvuln > 0 && Math.floor(this.time * 16) % 2 === 1) {
+      ctx.globalAlpha = 0.52;
+    }
     ctx.save();
     ctx.translate(footX, footY);
     drawCharacter2D(ctx, {
@@ -1062,13 +1527,16 @@ export class PlatformGameEngine {
       pose,
       walkPhase: this.walkPhase,
       speedNorm,
+      vyNorm: Math.max(-1, Math.min(1, this.vy / 560)),
       scaleX: this.scaleX,
       scaleY: this.scaleY,
       facing: this.facing,
       scale: 1.06,
       lean: running ? 0.1 * speedNorm : 0,
+      animState: this.charAnim,
     });
     ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   private drawParticles(ctx: CanvasRenderingContext2D) {

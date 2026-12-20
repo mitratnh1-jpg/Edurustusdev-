@@ -41,7 +41,7 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 ## Paket Free: unduh HTML mandiri
 
 - Guru Free menekan ikon unduh di kartu game, mengisi jalur kirim nilai (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menekan **Unduh HTML game**. Tautan `#main=` tidak lagi ditawarkan di tampilan (tautan lama tetap bisa dibuka).
-- Berkas dibuat di peramban guru (`buatHtmlMandiri` di `kirimNilai.ts`): `pemain.js` (bundel IIFE React + Quiz Racing + CSS, sekitar 270 KB) disisipkan bersama data game dalam satu berkas `.html`. Bisa dibuka murid langsung dari berkas, tanpa server dan tanpa internet; internet hanya dipakai saat murid mengirim nilai.
+- Berkas dibuat di peramban guru (`buatHtmlMandiri` di `kirimNilai.ts`): `pemain.js` (bundel IIFE React + Quiz Racing + CSS, sekitar 380 KB) disisipkan bersama data game dalam satu berkas `.html`. Bisa dibuka murid langsung dari berkas, tanpa server dan tanpa internet; internet hanya dipakai saat murid mengirim nilai.
 - `pemain.js` dibangun otomatis oleh plugin `pemainGame` di `web/vite.config.ts` setelah build utama (`dist/tools/game-studio/pemain.js`), jadi perintah build tidak berubah.
 - Data di berkas disanitasi ulang saat dibuka (`rapikanDataMurid`). Kunci jawaban ada di dalam berkas, jadi untuk latihan, bukan ujian.
 
