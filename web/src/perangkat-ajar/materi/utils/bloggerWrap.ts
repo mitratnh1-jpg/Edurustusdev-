@@ -3,7 +3,7 @@
  * dan bungkus iframe untuk Blogger. Dipakai oleh HTML otomatis, render manual, dan skrip Apps Script.
  */
 
-export const FOOTER = `<style>.qs-foot{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center;justify-content:center;max-width:52rem;margin:1.5rem auto .6rem;padding:1rem;border-radius:14px;background:#080B14}.qs-foot img{height:24px;max-width:100%}.qs-foot a{color:#fff;font:600 .85rem ui-monospace,monospace;padding:.5rem 0}</style><footer class="qs-foot"><img src="https://edu.rutusdev.com/logo-rutusdev-edu-dark.png" alt="Rutusdev Edu"><a href="https://rutusdev.com" target="_blank" rel="noopener">&lt;/&gt; developed by @hndx07</a><a href="https://edu.rutusdev.com/donasi/" target="_blank" rel="noopener">&#9825; Donasi</a></footer>`;
+export const FOOTER = `<style>.qs-foot{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center;justify-content:center;max-width:52rem;margin:1.5rem auto .6rem;padding:1rem;border-radius:14px;background:#080B14}.qs-foot img{height:24px;max-width:100%}.qs-foot a{color:#fff;font:600 .85rem ui-monospace,monospace;padding:.5rem 0}</style><footer class="qs-foot"><img src="https://edu.rutusdev.com/logo-rutusdev-edu-dark.png" alt="Rutusdev Edu"><a href="https://rutusdev.com" target="_blank" rel="noopener">&lt;/&gt; developed by @hndx07</a></footer>`;
 
 /** Jadikan halaman HTML utuh dan pastikan footer Rutusdev Edu ada tepat satu kali. */
 export function halaman(input: string): string {
