@@ -40,7 +40,7 @@ export function petunjukSoalAI(opsi: OpsiSoalAI, luarJson = false): string {
     'LATIHAN SOAL (WAJIB, ikut dimuat ke slide):',
     luarJson
       ? `Pengecualian dari aturan "HANYA JSON": setelah JSON selesai, di luar JSON, tulis tepat ${jumlah} soal latihan. Pakai jenis soal berikut dan bagi jumlahnya serata mungkin: ${jenis.map((j) => j.label).join(', ')}.`
-      : `Setelah seluruh slide, tulis tepat ${jumlah} soal latihan. Pakai jenis soal berikut dan bagi jumlahnya serata mungkin: ${jenis.map((j) => j.label).join(', ')}.`,
+      : `Setelah seluruh slide, tulis tepat ${jumlah} soal latihan di dalam blok kode yang sama. Pakai jenis soal berikut dan bagi jumlahnya serata mungkin: ${jenis.map((j) => j.label).join(', ')}.`,
     'Satu soal = satu baris yang diawali penanda [Soal] (jangan diawali nomor atau tanda lain). Format tiap jenis:',
     ...jenis.map((j) => `[Soal] ${j.format}`),
     ...jenis.map((j) => `- ${PETUNJUK_JENIS[j.id]}`),

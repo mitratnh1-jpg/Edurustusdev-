@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+- **Prompt AI Markdown tegas di semua alat, dan tombol menu Hadir dua garis.**
+  - **Pola keluaran yang sama:** prompt Game Studio, Asesmen, Quiz Studio, Lembar Kerja, dan teks slide kini meminta AI membalas SATU blok kode (` ```markdown ` atau ` ```text `) tanpa salam, pengantar, penutup, atau pertanyaan balik, langsung mulai dari baris pertama format, lengkap dengan contoh FORMAT dan daftar "PERIKSA SEBELUM MEMBALAS" yang tidak boleh ditulis di jawaban. Alasannya: tombol Salin di chat AI menyalin teks mentah dari blok kode, sehingga Markdown tidak rusak oleh tampilan.
+  - **Berkas:** `assessment-studio/utils/promptSoalAI.ts`, `public/tools/quiz-studio/app.js` (contoh format kini mencakup pilihan ganda, pilihan jamak, menjodohkan, isian singkat, esai), `public/tools/worksheet-studio/excel.js`, `perangkat-ajar/materi/utils/slideKaya.ts` dan `soalAI.ts`.
+  - **Penguraian:** `QS.parseMarkdown` di Quiz Studio kini mengabaikan baris pagar kode. Penguraian Asesmen, Lembar Kerja, dan slide sudah diuji menerima jawaban polos, berpagar, maupun yang dibungkus kalimat pengantar. Prompt JSON, prompt induk Blogger (HTML), dan Prompt Studio admin sengaja tidak diubah karena bukan Markdown.
+  - **Hadir:** tombol menu di dalam Hadir kini hanya ikon dua garis (area sentuh 44 px), tombol "Menu" berteks di header akun tetap satu-satunya yang bertulisan (`Navbar.tsx`, `edu-head.css`).
+  - Tanpa migrasi D1, tanpa polling, tanpa dependensi baru. Uji `tests/worksheet-studio.mjs` menyesuaikan regex contoh FORMAT.
 - **Game Studio: balap dengan tombol GAS, suara mesin, kendaraan lebih detail, kartu koleksi berilustrasi.**
   - **GAS:** tombol GAS besar di atas Turbo (tahan untuk melaju; di keyboard tahan panah atas atau W, Turbo = Spasi). Tanpa gas kendaraan berhenti pelan-pelan (mesin mengerem), Turbo tetap menyalakan nitro. Percepatan memakai kurva halus, tersedia di mode Tombol, Sentuh Jentik, dan Joystick; tombol multi-sentuh aman untuk ponsel (`touch-action: none`, pointer capture, gas dilepas saat jeda, ganti tab, atau layar kuis).
   - **Suara mesin:** sintetis lewat Web Audio (`audio.ts` `engineUpdate`/`engineStop`): nada mengikuti putaran mesin dengan pergantian gigi, denyut pembakaran, angin, dan gemuruh roket; beda untuk mobil, motor, roket. Tanpa file audio.
