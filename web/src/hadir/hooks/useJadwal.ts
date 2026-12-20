@@ -56,6 +56,7 @@ export function useJadwal(enabled = true) {
   return {
     jadwal: query.data ?? EMPTY,
     isLoading: query.isLoading,
+    termuat: query.isSuccess,
     error: query.error instanceof Error ? query.error.message : '',
     simpan: useCallback((j: Baru & { id?: string }) => save.mutateAsync(j).then(() => true, () => false), [save.mutateAsync]),
     tambahBanyak: useCallback((rows: Baru[], ganti: boolean) => addMany.mutateAsync({ rows, ganti }).then(() => true, () => false), [addMany.mutateAsync]),
