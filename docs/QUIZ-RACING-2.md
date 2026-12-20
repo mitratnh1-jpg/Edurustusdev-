@@ -62,6 +62,15 @@ Berkas: `racing/roadTrack.ts` (data lintasan), `racing/roadProjection.ts` (proye
 - **Efek ke gameplay:** tanjakan memperlambat dan turunan mempercepat (maks ±7%); permukaan mengubah grip dan laju (basah 0,78 dan 0,98; lumpur 0,6 dan 0,88; boost 1 dan 1,1); tikungan mendorong mobil ke sisi luar hanya pada kemudi analog (`curveLateralForce`, dorongan lembut, dapat diimbangi kemudi kecil). Bantuan jalur (tombol dan jentik) tidak didorong.
 - **Tampilan:** permukaan digambar di atas aspal (kilap dan garis basah, bercak lumpur, panah boost bergulir). Mode kurangi gerakan mematikan tikungan, tanjakan, dan dorongan tikungan.
 
+## Fase 4 selesai: game feel dan kualitas grafis
+
+Berkas: `racing/driftController.ts`, `racing/graphicsQuality.ts`, diuji `tests/racing-feel.mjs` (37 uji).
+
+- **Drift (hanya kemudi analog):** dimulai bila stik hampir penuh ke satu arah (kemudi ≥ 0,78), kendaraan sudah meluncur ke arah itu (kecepatan samping ≥ 55% maksimum) dan laju ≥ 62% jelajah, tidak menempel dinding. Selama drift, kecepatan samping ditahan (`DRIFT_CAP_REDUCTION`, tersisa 28%) sehingga kendaraan meluncur terkendali dan drift lama bisa terjadi di jalan selebar 2,4 jalur. Syarat bertahan lebih longgar (kemudi ≥ 0,6, laju ≥ 55%).
+- **Hadiah dan risiko:** muatan naik 0,42 per detik. Dilepas (atau menyentuh dinding) dengan muatan ≥ 0,2 menambah Turbo sebesar muatan × 0,6; muatan ≥ 0,6 disebut Drift Sempurna (hanya label dan suara berbeda). Setelah 2,6 detik kendaraan kehilangan kendali: laju turun 26%, melambat 0,9 detik, layar bergetar, ada masa tunggu 1,1 detik. Tidak ada tambahan skor atau XP, jadi tidak ada pemberian ganda dan XP Skill yang disebut di spek sengaja belum dibuat.
+- **Visual:** badan mobil miring mengikuti arah drift dan kecepatan samping, asap ban di roda belakang, bar muatan (biru, kuning saat sempurna, merah berkedip saat hampir lepas). Kamera sedikit miring mengikuti kemudi dan tikungan (maks sekitar 1°, ujung kanvas tetap tertutup), latar langit dan perbukitan bergeser sesuai tikungan (paralaks). Mode kurangi gerakan mematikan semua ini.
+- **Kualitas grafis:** Otomatis, Rendah, Sedang, Tinggi di menu jeda, disimpan di `localStorage rutusdev.game-studio.gfx.v1`. Otomatis memakai rekomendasi perangkat (inti CPU, memori, mode hemat data) lalu mengukur frame rata-rata tiap 120 frame: bila di bawah 38 FPS, turun satu tingkat (tidak pernah naik sendiri agar tidak bolak-balik). Profil mengatur batas DPR, jumlah partikel, kemiringan kamera, dekorasi permukaan, hujan, garis kecepatan, vinyet, asap ban, dan kerapatan dekorasi tepi jalan.
+
 ## Belum dikerjakan (tahap berikutnya)
 
 Mesin segmen jalan dan proyeksi pseudo-3D, drift, kepribadian lawan (agresif, defensif, adaptif), perbaikan Knowledge Gate, visual lingkungan per zona, near miss, time trial, route challenge, boss race, tingkat kualitas grafis, dan optimasi lanjutan.

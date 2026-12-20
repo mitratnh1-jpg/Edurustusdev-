@@ -5,6 +5,7 @@ export const LATERAL_MAX = 2.2;
 export const PHYSICS_STEP = 1 / 120;
 export const MAX_FRAME_DT = 0.05;
 
+export const DRIFT_CAP_REDUCTION = 0.72;
 const STEER_SMOOTH_TAU = 0.05;
 const WALL_BOUNCE = 0.25;
 const ASSIST_STIFFNESS = 150;
@@ -22,6 +23,7 @@ export interface StepContext {
   surfaceGrip: number;
   speedFactor: number;
   lateralForce?: number;
+  slide?: number;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -65,9 +67,10 @@ export function stepAnalog(s: VehicleState, input: number, ctx: StepContext, dt:
   const h = ctx.handling;
   const surface = clamp(ctx.surfaceGrip, 0.2, 1);
   const power = h.steerPower * ctx.speedFactor * h.grip * surface;
-  const damping = h.damping * (0.5 + 0.5 * surface);
+  const damping = h.damping * (0.5 + 0.5 * surface) * (1 - 0.3 * clamp(ctx.slide ?? 0, 0, 1));
   const target = clamp(input, -1, 1);
   const force = ctx.lateralForce ?? 0;
+  const cap = h.maxLateralSpeed * (1 - DRIFT_CAP_REDUCTION * clamp(ctx.slide ?? 0, 0, 1));
   let rem = clamp(dt, 0, MAX_FRAME_DT);
   s.wall = 0;
   s.wallImpact = 0;
@@ -76,7 +79,7 @@ export function stepAnalog(s: VehicleState, input: number, ctx: StepContext, dt:
     rem -= step;
     s.steer += (target - s.steer) * (1 - Math.exp(-step / STEER_SMOOTH_TAU));
     s.v += (power * s.steer + force - damping * s.v) * step;
-    s.v = clamp(s.v, -h.maxLateralSpeed, h.maxLateralSpeed);
+    s.v = clamp(s.v, -cap, cap);
     s.x += s.v * step;
     applyBounds(s);
   }

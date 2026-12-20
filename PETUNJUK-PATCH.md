@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+- **Quiz Racing 2.0 fase 4: drift, kemiringan kamera, paralaks, asap ban, dan kualitas grafis.**
+  - **Drift:** belok tajam dengan joystick memulai drift (kendaraan meluncur terkendali, badan miring, asap ban, bar muatan). Dilepas tepat waktu mengisi Turbo, terlalu lama membuat kehilangan kendali. Tanpa tambahan skor atau XP.
+  - **Game feel:** kamera sedikit miring mengikuti kemudi dan tikungan, latar bergeser mengikuti tikungan. Dimatikan oleh mode kurangi gerakan.
+  - **Kualitas grafis:** Otomatis, Rendah, Sedang, Tinggi di menu jeda; Otomatis menurunkan kualitas sendiri bila frame rata-rata di bawah 38 FPS. Membatasi DPR, partikel, hujan, garis kecepatan, dan dekorasi pada kualitas rendah.
+  - **Berkas:** `racing/driftController.ts`, `racing/graphicsQuality.ts` (baru), `racing/vehiclePhysics.ts`, `QuizRacingGame.tsx`, `tests/racing-feel.mjs`, `docs/QUIZ-RACING-2.md`. Tanpa migrasi D1, tanpa dependensi baru.
 - **Quiz Racing 2.0 fase 3: lintasan berbasis segmen (tikungan, tanjakan, permukaan).**
   - **Lintasan:** tiap zona punya rencana segmen sendiri (lurus, tikungan kiri dan kanan, tanjakan, turunan, jembatan, lompatan, jalan basah, lumpur, jalur boost) yang selalu diakhiri lurus dan datar menjelang finis. Jalan membelok dan menanjak secara mulus (proyeksi pseudo-3D di Canvas 2D, tanpa dependensi baru), mobil tetap di tengah jalan.
   - **Gameplay:** tanjakan memperlambat dan turunan mempercepat, permukaan basah dan lumpur menurunkan grip, jalur boost mempercepat, tikungan mendorong mobil pada kemudi analog. Mode kurangi gerakan mematikan tikungan dan tanjakan.

@@ -29,6 +29,25 @@ import { FloatingJoystickSurface } from './FloatingJoystickSurface';
 import { analogSteer } from '../racing/analogController';
 import { handlingFor } from '../racing/vehicleHandling';
 import { createVehicleState, resetVehicleState, speedSteerFactor, stepAnalog, stepAssist } from '../racing/vehiclePhysics';
+import {
+  createDriftState,
+  driftRisk,
+  driftSlide,
+  resetDriftState,
+  stepDrift,
+} from '../racing/driftController';
+import {
+  createFrameMeter,
+  deviceRecommendation,
+  GFX_LABEL,
+  GFX_PROFILES,
+  lowerLevel,
+  pushFrame,
+  readGfxPref,
+  saveGfxPref,
+  type GfxLevel,
+  type GfxPref,
+} from '../racing/graphicsQuality';
 import { buildRoadTrack, createRoadSample, curveLateralForce, sampleRoad, slopeSpeedFactor, SURFACE_TUNE } from '../racing/roadTrack';
 import { createRoadView, curveOffsetAt, flatDepth, normFromDepth, screenDepth, updateRoadView } from '../racing/roadProjection';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
@@ -398,6 +417,18 @@ export function QuizRacingGame({
   const roadTrack = useMemo(() => buildRoadTrack(trackLength, visibleAhead), [trackLength, visibleAhead]);
   const roadViewRef = useRef(createRoadView());
   const roadSampleRef = useRef(createRoadSample());
+  const driftRef = useRef(createDriftState());
+  const camTiltRef = useRef(0);
+  const bgScrollRef = useRef(0);
+  const smokeTimerRef = useRef(0);
+  const frameMeterRef = useRef(createFrameMeter());
+  const [gfxPref, setGfxPref] = useState<GfxPref>(() => readGfxPref());
+  const [autoGfxLevel, setAutoGfxLevel] = useState<GfxLevel>(() => deviceRecommendation());
+  const gfxLevel: GfxLevel = gfxPref === 'auto' ? autoGfxLevel : gfxPref;
+  const gfxLevelRef = useRef<GfxLevel>(gfxLevel);
+  gfxLevelRef.current = gfxLevel;
+  const gfxPrefRef = useRef<GfxPref>(gfxPref);
+  gfxPrefRef.current = gfxPref;
   const checkpointZs = useMemo(() => {
     const step = trackLength / Math.max(1, missions.length + 1);
     return missions.map((_, i) => Math.round(step * (i + 1)));
@@ -579,7 +610,7 @@ export function QuizRacingGame({
     if (reducedMotion) return;
     const pool = particlesRef.current;
     for (let i = 0; i < count; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = 55 + Math.random() * speedMax;
       pool.push({
@@ -603,7 +634,7 @@ export function QuizRacingGame({
       : ['#34d399', '#6ee7b7', '#a7f3d0', '#facc15', '#ffffff'];
 
     for (let i = 0; i < 16; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const t = i / 15;
       const ang = -Math.PI * (0.1 + 0.8 * t) + (Math.random() - 0.5) * 0.2;
       const spd = (150 + Math.random() * 195) * scaleUnit;
@@ -624,7 +655,7 @@ export function QuizRacingGame({
     }
 
     for (let i = 0; i < 10; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = (65 + Math.random() * 155) * scaleUnit;
       pool.push({
@@ -646,7 +677,7 @@ export function QuizRacingGame({
     }
 
     for (let i = 0; i < 8; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = (40 + Math.random() * 115) * scaleUnit;
       pool.push({
@@ -850,6 +881,10 @@ export function QuizRacingGame({
   }, [game.id, diffProfile.quizRacing.obstacleStep, vehicle, trackLength]);
 
   useEffect(() => {
+    window.dispatchEvent(new Event('resize'));
+  }, [gfxLevel]);
+
+  useEffect(() => {
     sound.setMuted(muted);
   }, [muted]);
 
@@ -946,6 +981,7 @@ export function QuizRacingGame({
     if (phase !== 'racing' || paused) {
       gasRef.current = false;
       analogXRef.current = 0;
+      resetDriftState(driftRef.current);
       setGasOn(false);
       sound.engineStop();
     }
@@ -1013,7 +1049,7 @@ export function QuizRacingGame({
     const resize = () => {
       const r = canvas.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, GFX_PROFILES[gfxLevelRef.current].dprCap);
       canvas.width = Math.round(r.width * dpr);
       canvas.height = Math.round(r.height * dpr);
     };
@@ -1025,8 +1061,17 @@ export function QuizRacingGame({
       last = ts;
       animTime += dt;
       const st = stateRef.current;
+      if (st.phase === 'racing' && !st.paused && !document.hidden && gfxPrefRef.current === 'auto') {
+        const verdict = pushFrame(frameMeterRef.current, dt);
+        if (verdict === 'slow' && gfxLevelRef.current !== 'low') {
+          const lowered = lowerLevel(gfxLevelRef.current);
+          gfxLevelRef.current = lowered;
+          setAutoGfxLevel(lowered);
+        }
+      }
+      const gfx = GFX_PROFILES[gfxLevelRef.current];
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, GFX_PROFILES[gfxLevelRef.current].dprCap);
       const w = canvas.width || 1280;
       const h = canvas.height || 720;
       const horizonY = Math.round(Math.min(116 * dpr, h * 0.175));
@@ -1068,6 +1113,8 @@ export function QuizRacingGame({
         const centerX = w * 0.5 + curveOffsetAt(roadView, Math.max(0, norm)) * 2 * curveAmp;
         return { y: yPos, scale, centerX, roadW, left: centerX - roadW * 0.5, norm };
       };
+
+      const pProjDrift = () => projectZ(distRef.current);
 
       const getZoneNow = (worldZ: number) => getZoneAtProgress(worldZ / Math.max(1, trackLength));
       const curZoneInfo = getZoneNow(distRef.current + visibleAhead * 0.12);
@@ -1131,11 +1178,41 @@ export function QuizRacingGame({
               steerModeRef.current === 'analog' && !reducedMotion
                 ? curveLateralForce(roadSampleRef.current.curve, speedRef.current / Math.max(1, raceTune.cruiseSpeed))
                 : 0,
+            slide: driftSlide(driftRef.current),
           };
           if (steerModeRef.current === 'analog') {
             stepAnalog(phys, analogXRef.current, drive, dt);
             laneRef.current = Math.max(0, Math.min(2, Math.round(phys.x)));
+            const driftEvent = stepDrift(
+              driftRef.current,
+              {
+                steer: phys.steer,
+                lateralVelocity: phys.v,
+                maxLateral: hv.maxLateralSpeed,
+                speedRatio: speedRef.current / Math.max(1, raceTune.cruiseSpeed),
+                wall: phys.wall !== 0,
+              },
+              dt,
+            );
+            if (driftEvent?.type === 'release') {
+              boostChargeRef.current = Math.min(3, +(boostChargeRef.current + driftEvent.charge * 0.6).toFixed(2));
+              sound.boost();
+              spawnTag(
+                driftEvent.perfect ? 'DRIFT SEMPURNA!' : 'DRIFT +TURBO',
+                pProjDrift().centerX,
+                playerY - 72 * vehScaleBase,
+                driftEvent.perfect ? '#fde047' : '#7dd3fc',
+              );
+            } else if (driftEvent?.type === 'spin') {
+              speedRef.current *= 0.74;
+              slowTimerRef.current = Math.max(slowTimerRef.current, 0.9);
+              shakeRef.current = Math.max(shakeRef.current, 0.5);
+              phys.v -= driftEvent.dir * 1.6;
+              sound.oops();
+              spawnTag('KEHILANGAN KENDALI', pProjDrift().centerX, playerY - 72 * vehScaleBase, '#fca5a5');
+            }
           } else {
+            if (driftRef.current.active || driftRef.current.angle !== 0) resetDriftState(driftRef.current);
             stepAssist(phys, laneRef.current, drive, dt);
           }
           laneVisualRef.current = phys.x;
@@ -1481,6 +1558,25 @@ export function QuizRacingGame({
       ctx.save();
       refreshRoadView();
 
+      {
+        const speedRatioNow = speedRef.current / Math.max(1, st.diffProfile.quizRacing.cruiseSpeed);
+        const curveNow = reducedMotion ? 0 : roadSampleRef.current.curve;
+        if (!reducedMotion && st.phase === 'racing' && !st.paused) {
+          bgScrollRef.current += curveNow * speedRatioNow * dt * 34 * dpr;
+        }
+        const maxLat = handlingFor(st.vehicle).maxLateralSpeed;
+        const tiltTarget =
+          reducedMotion || !gfx.cameraTilt || st.phase !== 'racing' || st.paused
+            ? 0
+            : Math.max(-1, Math.min(1, laneVelRef.current / maxLat)) * -0.009 - curveNow * Math.min(1.2, speedRatioNow) * 0.008;
+        camTiltRef.current += (tiltTarget - camTiltRef.current) * (1 - Math.exp(-6 * dt));
+      }
+      if (Math.abs(camTiltRef.current) > 0.0004) {
+        ctx.translate(w / 2, h);
+        ctx.rotate(camTiltRef.current);
+        ctx.translate(-w / 2, -h);
+      }
+
       if (shakeRef.current > 0 && !reducedMotion) {
         const mag = shakeRef.current * 6 * dpr;
         ctx.translate(
@@ -1600,7 +1696,7 @@ export function QuizRacingGame({
             ctx.closePath();
             ctx.fill();
           }
-          for (let z = Math.floor((zA - scroll) / 120) * 120 + scroll; z < zB; z += 120) {
+          for (let z = Math.floor((zA - scroll) / 120) * 120 + scroll; gfx.surfaceDecor && z < zB; z += 120) {
             if (z < zA) continue;
             const q = projectZ(z);
             if (q.y > h + 20 || q.y < horizonY) continue;
@@ -1742,7 +1838,7 @@ export function QuizRacingGame({
         }
       }
 
-      const propStep = 230;
+      const propStep = gfx.propStep;
       const maxPropZ = distRef.current + visibleAhead;
       const firstProp = Math.floor((distRef.current - 160) / propStep) * propStep;
       for (let z = Math.floor(maxPropZ / propStep) * propStep; z >= firstProp; z -= propStep) {
@@ -2394,7 +2490,7 @@ export function QuizRacingGame({
         ctx.save();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.44)';
         ctx.lineWidth = 3 * dpr;
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < gfx.speedLines; i++) {
           const lx = ((i * 107 + 41) % Math.max(60, w - 30)) + 15;
           const ly = horizonY + ((animTime * 1350 * dpr + i * 160 * dpr) % Math.max(140, h - horizonY + 80)) - 40;
           ctx.beginPath();
@@ -2402,11 +2498,13 @@ export function QuizRacingGame({
           ctx.lineTo(lx, ly + 66 * dpr);
           ctx.stroke();
         }
-        const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, w * 0.72);
-        vig.addColorStop(0, 'rgba(250, 204, 21, 0)');
-        vig.addColorStop(1, 'rgba(245, 158, 11, 0.22)');
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, horizonY, w, h - horizonY);
+        if (gfx.vignette) {
+          const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, w * 0.72);
+          vig.addColorStop(0, 'rgba(250, 204, 21, 0)');
+          vig.addColorStop(1, 'rgba(245, 158, 11, 0.22)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, horizonY, w, h - horizonY);
+        }
         ctx.restore();
       }
 
@@ -2417,8 +2515,22 @@ export function QuizRacingGame({
         ctx.fillRect(vx + treadOff - 3 * dpr, playerY + 24 * vehScaleBase, 6 * dpr, 48 * dpr);
       }
 
+      const driftNow = driftRef.current;
+      if (driftNow.active && gfx.tireSmoke && !reducedMotion) {
+        smokeTimerRef.current -= dt;
+        if (smokeTimerRef.current <= 0) {
+          smokeTimerRef.current = 0.05;
+          spawnParticles(vx - 16 * vehScaleBase, playerY + 34 * vehScaleBase, 1, 'rgba(226, 232, 240, 0.7)', 36 * dpr, 0.35);
+          spawnParticles(vx + 16 * vehScaleBase, playerY + 34 * vehScaleBase, 1, 'rgba(226, 232, 240, 0.7)', 36 * dpr, 0.35);
+        }
+      }
+
       ctx.save();
       ctx.translate(vx + (hitFlash ? Math.sin(animTime * 55) * 6 * dpr : 0), playerY + suspBob);
+      if (!reducedMotion && st.phase === 'racing') {
+        const rollLimit = handlingFor(st.vehicle).maxLateralSpeed;
+        ctx.rotate(driftNow.angle + Math.max(-1, Math.min(1, laneVelRef.current / rollLimit)) * 0.05);
+      }
       if (st.phase === 'finished') {
         ctx.translate(0, Math.sin(animTime * 10) * -8 * dpr);
       }
@@ -2435,6 +2547,26 @@ export function QuizRacingGame({
         braking: !gasRef.current && boostTimerRef.current <= 0,
       });
       ctx.restore();
+
+      if (driftNow.active) {
+        const risk = driftRisk(driftNow);
+        const bw = 88 * dpr;
+        const bh = 9 * dpr;
+        const bx = vx - bw / 2;
+        const by = playerY + 58 * vehScaleBase;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+        ctx.beginPath();
+        ctx.roundRect(bx - 2 * dpr, by - 2 * dpr, bw + 4 * dpr, bh + 4 * dpr, 6 * dpr);
+        ctx.fill();
+        ctx.fillStyle = risk > 0.78 ? (Math.floor(animTime * 10) % 2 === 0 ? '#ef4444' : '#fca5a5') : driftNow.charge >= 0.7 ? '#facc15' : '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, Math.max(bh, bw * driftNow.charge), bh, 5 * dpr);
+        ctx.fill();
+        ctx.font = `900 ${10 * dpr}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(risk > 0.78 ? 'LEPAS!' : 'DRIFT', vx, by - 5 * dpr);
+      }
 
       for (const pt of pool) {
         const lifeRatio = Math.max(0, 1 - pt.life / pt.maxLife);
@@ -2519,7 +2651,7 @@ export function QuizRacingGame({
         ctx.save();
         ctx.strokeStyle = 'rgba(203, 213, 225, 0.34)';
         ctx.lineWidth = Math.max(1, 1.5 * dpr);
-        for (let r = 0; r < 26; r++) {
+        for (let r = 0; r < gfx.rainDrops; r++) {
           const rx = ((r * 137 + animTime * 120 * dpr) % (w + 40)) - 20;
           const ry = horizonY + ((animTime * 960 * dpr + r * 95 * dpr) % Math.max(160, h - horizonY + 40)) - 20;
           ctx.beginPath();
@@ -2543,7 +2675,7 @@ export function QuizRacingGame({
       ctx.fill();
       ctx.globalAlpha = 1;
 
-      const cloudShift = (distRef.current * 0.04) % (w + 180 * dpr);
+      const cloudShift = (((distRef.current * 0.04 + bgScrollRef.current * 0.6) % (w + 180 * dpr)) + (w + 180 * dpr)) % (w + 180 * dpr);
       ctx.fillStyle = curZone.cloud;
       for (let c = 0; c < 4; c++) {
         const cx = ((c * w * 0.32 - cloudShift) % (w + 180 * dpr) + (w + 180 * dpr)) % (w + 180 * dpr) - 90 * dpr;
@@ -2553,7 +2685,7 @@ export function QuizRacingGame({
         ctx.fill();
       }
 
-      const hillShift = (distRef.current * 0.1) % w;
+      const hillShift = (((distRef.current * 0.1 + bgScrollRef.current * 1.5) % w) + w) % w;
       if (curZone.id === 'neon') {
         ctx.fillStyle = curZone.farHill;
         const colW = 34 * dpr;
@@ -2755,6 +2887,9 @@ export function QuizRacingGame({
     steerModeRef.current = 'assist';
     analogXRef.current = 0;
     resetVehicleState(vehicleRef.current, 1);
+    resetDriftState(driftRef.current);
+    camTiltRef.current = 0;
+    bgScrollRef.current = 0;
     laneCooldownUntilRef.current = 0;
     speedRef.current = 0;
     boostTimerRef.current = 0;
@@ -3224,7 +3359,7 @@ export function QuizRacingGame({
           ) : (
             <div className="gs-flick-hint-bar rounded-2xl px-3.5 py-2 text-[11px] sm:text-xs font-bold inline-flex items-center gap-2 max-w-[60vw]">
               {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4 text-emerald-300 shrink-0" /> : <Hand className="w-4 h-4 text-amber-300 shrink-0" />}
-              <span className="truncate">{prefs.mode === 'joystick' ? 'Tahan GAS · Joystick kemudi bebas · ↑ Turbo' : 'Tahan GAS · ← Geser jalur → · ↑ Turbo'}</span>
+              <span className="truncate">{prefs.mode === 'joystick' ? 'Tahan GAS · Joystick bebas · Belok tajam = Drift' : 'Tahan GAS · ← Geser jalur → · ↑ Turbo'}</span>
             </div>
           )}
 
@@ -3405,7 +3540,28 @@ export function QuizRacingGame({
             </button>
             <div className="gs-sand p-3.5 space-y-3 text-sm">
               <div className="space-y-1.5">
-                <ControlModeSwitch flickHint="Tahan tombol GAS agar melaju. Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tahan GAS agar melaju. Tombol panah kiri/kanan dan tombol Turbo di bawah layar." joystickHint="Sentuh dan geser kiri/kanan di mana saja untuk mengemudi bebas, tarik ke atas untuk Turbo. Lepas jari: kendaraan meluncur dan berhenti di tempat." />
+                <ControlModeSwitch flickHint="Tahan tombol GAS agar melaju. Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tahan GAS agar melaju. Tombol panah kiri/kanan dan tombol Turbo di bawah layar." joystickHint="Sentuh dan geser kiri/kanan di mana saja untuk mengemudi bebas, tarik ke atas untuk Turbo. Lepas jari: kendaraan meluncur dan berhenti di tempat. Belok tajam sambil melaju untuk drift, lepas sebelum terlalu lama agar Turbo terisi." />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-semibold text-zinc-700">
+                  Kualitas Grafis{gfxPref === 'auto' ? ` · otomatis: ${GFX_LABEL[gfxLevel]}` : ''}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Kualitas grafis">
+                  {(['auto', 'low', 'medium', 'high'] as GfxPref[]).map(opt => (
+                    <button
+                      key={opt}
+                      type="button"
+                      aria-pressed={gfxPref === opt}
+                      onClick={() => {
+                        setGfxPref(opt);
+                        saveGfxPref(opt);
+                      }}
+                      className={`${gfxPref === opt ? 'gs-btn-primary' : 'gs-btn-secondary'} px-1 py-1.5 text-[11px] min-h-[38px]`}
+                    >
+                      {GFX_LABEL[opt]}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
