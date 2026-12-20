@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useHideAssistant } from '../hideAssistant';
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
   Flag,
+  ChevronsUp,
   Flame,
   Gauge,
   Hand,
@@ -361,6 +363,7 @@ export function QuizRacingGame({
   holdPause = false,
   exitLabel = 'Kembali ke daftar',
 }: QuizRacingGameProps) {
+  useHideAssistant();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const missions = game.config.missions;
@@ -449,6 +452,8 @@ export function QuizRacingGame({
   const laneCooldownUntilRef = useRef(0);
   const distRef = useRef(0);
   const speedRef = useRef(0);
+  const gasRef = useRef(false);
+  const [gasOn, setGasOn] = useState(false);
   const boostTimerRef = useRef(0);
   const slowTimerRef = useRef(0);
   const puddleSlipRef = useRef(0);
@@ -920,7 +925,7 @@ export function QuizRacingGame({
       if (paused) return;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') shiftLane(-1);
       else if (e.code === 'ArrowRight' || e.code === 'KeyD') shiftLane(1);
-      else if (e.code === 'Space' || e.code === 'ArrowUp') {
+      else if (e.code === 'Space') {
         e.preventDefault();
         activateTurbo();
       }
@@ -928,6 +933,41 @@ export function QuizRacingGame({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [phase, paused, feedback, activeMission]);
+
+  useEffect(() => {
+    if (phase !== 'racing' || paused) {
+      gasRef.current = false;
+      setGasOn(false);
+      sound.engineStop();
+    }
+  }, [phase, paused]);
+
+  useEffect(() => {
+    const setGas = (on: boolean) => {
+      if (gasRef.current === on) return;
+      gasRef.current = on;
+      setGasOn(on);
+    };
+    const isGas = (e: KeyboardEvent) => e.code === 'ArrowUp' || e.code === 'KeyW';
+    const down = (e: KeyboardEvent) => {
+      if (!isGas(e) || phase !== 'racing' || paused) return;
+      e.preventDefault();
+      setGas(true);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (isGas(e)) setGas(false);
+    };
+    const off = () => setGas(false);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', off);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', off);
+      sound.engineStop(true);
+    };
+  }, [phase, paused]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1022,6 +1062,7 @@ export function QuizRacingGame({
 
       if (st.phase === 'racing' && !st.paused) {
         const raceTune = st.diffProfile.quizRacing;
+        sound.engineUpdate(st.vehicle, speedRef.current / Math.max(1, raceTune.cruiseSpeed), gasRef.current, boostTimerRef.current > 0);
         if (recoveryTargetDistRef.current !== null) {
           const targetZ = recoveryTargetDistRef.current;
           const diffZ = targetZ - distRef.current;
@@ -1039,14 +1080,19 @@ export function QuizRacingGame({
 
           const zonePaceMult =
             curZoneInfo.index === 0 ? 0.96 : curZoneInfo.index === 3 ? 1.07 : curZoneInfo.index === 4 ? 1.1 : 1.0;
-          const targetSpeed =
-            boostTimerRef.current > 0
-              ? raceTune.boostSpeed * (curZoneInfo.index === 4 ? 1.05 : 1)
+          const gasHeld = gasRef.current;
+          const nitro = boostTimerRef.current > 0;
+          const targetSpeed = nitro
+            ? raceTune.boostSpeed * (curZoneInfo.index === 4 ? 1.05 : 1)
+            : !gasHeld
+              ? 0
               : slowTimerRef.current > 0
                 ? raceTune.slowSpeed
                 : raceTune.cruiseSpeed * zonePaceMult;
-          const accelRate = targetSpeed > speedRef.current ? 4.8 : 6.2;
-          speedRef.current += (targetSpeed - speedRef.current) * (1 - Math.exp(-accelRate * dt));
+          const cur = speedRef.current;
+          const accelRate = nitro ? 3.4 : targetSpeed > cur ? 2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9 : gasHeld ? 5.2 : 1.25;
+          speedRef.current += (targetSpeed - cur) * (1 - Math.exp(-accelRate * dt));
+          if (!gasHeld && !nitro && speedRef.current < 5) speedRef.current = 0;
           distRef.current += speedRef.current * dt;
         } else {
           speedRef.current = Math.max(0, speedRef.current * Math.exp(-6.0 * dt));
@@ -2292,6 +2338,8 @@ export function QuizRacingGame({
         boosting: boostTimerRef.current > 0,
         hitFlash,
         speedNorm,
+        throttle: gasRef.current || boostTimerRef.current > 0 ? 1 : 0,
+        braking: !gasRef.current && boostTimerRef.current <= 0,
       });
       ctx.restore();
 
@@ -2967,7 +3015,7 @@ export function QuizRacingGame({
               <p className="text-xs font-bold text-amber-300">Balapan Edukasi Arcade</p>
               <h3 className="text-xl font-extrabold text-white mt-0.5">{game.title}</h3>
               <p className="text-xs text-slate-300 mt-1">
-                Kumpulkan bintang Turbo, hindari rintangan, dan taklukkan {missions.length} gerbang kuis.
+                Tahan tombol GAS untuk melaju, kumpulkan bintang Turbo, hindari rintangan, dan taklukkan {missions.length} gerbang kuis.
               </p>
             </div>
 
@@ -3086,15 +3134,51 @@ export function QuizRacingGame({
           ) : (
             <div className="gs-flick-hint-bar rounded-2xl px-3.5 py-2 text-[11px] sm:text-xs font-bold inline-flex items-center gap-2 max-w-[60vw]">
               {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4 text-emerald-300 shrink-0" /> : <Hand className="w-4 h-4 text-amber-300 shrink-0" />}
-              <span className="truncate">{prefs.mode === 'joystick' ? 'Joystick melayang · Geser jalur · ↑ Turbo' : '← Geser jalur → · ↑ Turbo'}</span>
+              <span className="truncate">{prefs.mode === 'joystick' ? 'Tahan GAS · Joystick geser jalur · ↑ Turbo' : 'Tahan GAS · ← Geser jalur → · ↑ Turbo'}</span>
             </div>
           )}
 
+          <div className="flex flex-col items-end gap-2">
+            <button
+              type="button"
+              aria-label="Gas, tahan untuk melaju"
+              aria-pressed={gasOn}
+              onPointerDown={e => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                if (paused) return;
+                gasRef.current = true;
+                setGasOn(true);
+                vibrate(8);
+              }}
+              onPointerUp={() => {
+                gasRef.current = false;
+                setGasOn(false);
+              }}
+              onPointerCancel={() => {
+                gasRef.current = false;
+                setGasOn(false);
+              }}
+              onLostPointerCapture={() => {
+                gasRef.current = false;
+                setGasOn(false);
+              }}
+              onContextMenu={e => e.preventDefault()}
+              style={{ touchAction: 'none', WebkitTouchCallout: 'none', userSelect: 'none' }}
+              className={`pointer-events-auto h-[84px] [@media(max-height:480px)]:h-[56px] min-w-[132px] px-5 rounded-2xl border-b-4 text-white font-black text-sm inline-flex flex-col items-center justify-center gap-0.5 transition-transform ${
+                gasOn
+                  ? 'translate-y-0.5 border-b-2 border-emerald-900 bg-gradient-to-b from-emerald-300 to-emerald-500 shadow-[0_0_24px_rgba(52,211,153,0.65)]'
+                  : 'border-emerald-800 bg-gradient-to-b from-emerald-400 to-emerald-600 shadow-lg'
+              }`}
+            >
+              <ChevronsUp className="w-7 h-7" />
+              <span className="tracking-wider">GAS</span>
+            </button>
           <button
             type="button"
             disabled={fullCharges <= 0}
             onPointerDown={() => activateTurbo()}
-            className={`pointer-events-auto gs-ctrl-btn h-[68px] px-5 gap-1 text-xs font-black disabled:opacity-45 min-w-[114px] ${
+            className={`pointer-events-auto gs-ctrl-btn h-[60px] [@media(max-height:480px)]:h-[48px] px-5 gap-1 text-xs font-black disabled:opacity-45 min-w-[132px] ${
               fullCharges > 0 ? 'gs-ctrl-action gs-turbo-ready' : ''
             }`}
           >
@@ -3109,6 +3193,16 @@ export function QuizRacingGame({
               />
             </span>
           </button>
+          </div>
+        </div>
+      )}
+
+      {phase === 'racing' && !paused && !gasOn && speedHud < 6 && (
+        <div className="pointer-events-none absolute inset-x-0 top-[58%] z-10 flex justify-center px-4">
+          <div className="gs-flick-hint-bar rounded-2xl px-4 py-2 text-xs sm:text-sm font-black inline-flex items-center gap-2 gs-pop">
+            <ChevronsUp className="w-4 h-4 text-emerald-300 shrink-0" />
+            <span>Tahan GAS (atau tombol ↑ / W) untuk melaju</span>
+          </div>
         </div>
       )}
 
@@ -3221,7 +3315,7 @@ export function QuizRacingGame({
             </button>
             <div className="gs-sand p-3.5 space-y-3 text-sm">
               <div className="space-y-1.5">
-                <ControlModeSwitch flickHint="Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tombol panah kiri/kanan dan tombol Turbo di bawah layar." />
+                <ControlModeSwitch flickHint="Tahan tombol GAS agar melaju. Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tahan GAS agar melaju. Tombol panah kiri/kanan dan tombol Turbo di bawah layar." />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 font-medium text-zinc-800">

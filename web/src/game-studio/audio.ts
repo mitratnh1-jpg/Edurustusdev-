@@ -31,6 +31,20 @@ class SoundEngine {
   private muted = false;
   private stepSide = false;
   private lastStep = 0;
+  private eng: {
+    kind: string;
+    oscs: OscillatorNode[];
+    lfo: OscillatorNode;
+    noise: AudioBufferSourceNode;
+    body: GainNode;
+    lp: BiquadFilterNode;
+    vol: GainNode;
+    lfoDepth: GainNode;
+    wind: GainNode;
+    windBp: BiquadFilterNode;
+    rumble: GainNode;
+    rpm: number;
+  } | null = null;
   private volume = readStoredVolume();
 
   setMuted(m: boolean) {
@@ -262,6 +276,134 @@ class SoundEngine {
     this.route(bus, ctx, 0.25);
     osc.start(t);
     osc.stop(end + 0.02);
+  }
+
+  engineUpdate(kind: string, speed: number, gas: boolean, nitro: boolean) {
+    const ctx = this.ensure();
+    if (!ctx || !this.master) return;
+    if (!this.eng || this.eng.kind !== kind) {
+      this.engineStop(true);
+      const rocket = kind === 'roket';
+      const bike = kind === 'motor' || kind === 'sepeda';
+      const body = ctx.createGain();
+      body.gain.value = 1;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 1.4;
+      lp.frequency.value = 500;
+      const vol = ctx.createGain();
+      vol.gain.value = 0.0001;
+      body.connect(lp);
+      lp.connect(vol);
+      const defs: { type: OscillatorType; mul: number; detune: number; g: number }[] = rocket
+        ? [
+            { type: 'sawtooth', mul: 1, detune: -12, g: 0.4 },
+            { type: 'triangle', mul: 0.5, detune: 8, g: 0.6 },
+          ]
+        : bike
+          ? [
+              { type: 'sawtooth', mul: 1, detune: -7, g: 0.5 },
+              { type: 'square', mul: 0.5, detune: 5, g: 0.35 },
+              { type: 'sawtooth', mul: 2, detune: 9, g: 0.14 },
+            ]
+          : [
+              { type: 'sawtooth', mul: 1, detune: -9, g: 0.45 },
+              { type: 'square', mul: 0.5, detune: 6, g: 0.4 },
+              { type: 'sine', mul: 0.25, detune: 0, g: 0.5 },
+            ];
+      const oscs = defs.map(d => {
+        const o = ctx.createOscillator();
+        o.type = d.type;
+        o.detune.value = d.detune;
+        o.frequency.value = 50 * d.mul;
+        (o as OscillatorNode & { mul?: number }).mul = d.mul;
+        const g = ctx.createGain();
+        g.gain.value = d.g;
+        o.connect(g);
+        g.connect(body);
+        o.start();
+        return o;
+      });
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 20;
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(vol.gain);
+      lfo.start();
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.ensureNoise(ctx);
+      noise.loop = true;
+      const windBp = ctx.createBiquadFilter();
+      windBp.type = 'bandpass';
+      windBp.Q.value = 0.7;
+      windBp.frequency.value = 800;
+      const wind = ctx.createGain();
+      wind.gain.value = 0.0001;
+      noise.connect(windBp);
+      windBp.connect(wind);
+      const rumbleLp = ctx.createBiquadFilter();
+      rumbleLp.type = 'lowpass';
+      rumbleLp.frequency.value = rocket ? 420 : 240;
+      const rumble = ctx.createGain();
+      rumble.gain.value = 0.0001;
+      noise.connect(rumbleLp);
+      rumbleLp.connect(rumble);
+      noise.start();
+      this.route(vol, ctx, 0.06);
+      wind.connect(this.master);
+      rumble.connect(this.master);
+      this.eng = { kind, oscs, lfo, noise, body, lp, vol, lfoDepth, wind, windBp, rumble, rpm: 0.1 };
+    }
+    const e = this.eng;
+    if (!e) return;
+    const t = ctx.currentTime;
+    const rocket = kind === 'roket';
+    const bike = kind === 'motor' || kind === 'sepeda';
+    const s = Math.max(0, Math.min(1.4, speed));
+    const gears = bike ? 5 : rocket ? 3 : 4;
+    const gp = (s / 1.4) * gears;
+    const gear = Math.min(gears - 1, Math.floor(gp));
+    const frac = gp - gear;
+    const fromSpeed = 0.2 + frac * 0.8;
+    const target = gas || nitro ? Math.max(fromSpeed, 0.34) : s > 0.02 ? Math.max(0.12, fromSpeed * 0.5) : 0.08;
+    e.rpm += (target - e.rpm) * (target < e.rpm ? 0.22 : 0.14);
+    const base = rocket ? 58 : bike ? 82 : 46;
+    const f = base * (1 + e.rpm * (bike ? 3.6 : 3.2) + gear * 0.06) * (nitro ? 1.1 : 1);
+    for (const o of e.oscs) {
+      const mul = (o as OscillatorNode & { mul?: number }).mul || 1;
+      o.frequency.setTargetAtTime(f * mul, t, 0.05);
+    }
+    e.lp.frequency.setTargetAtTime(380 + e.rpm * (nitro ? 3600 : 2400), t, 0.06);
+    const loud = (0.045 + e.rpm * 0.075) * (gas || nitro ? 1 : 0.5) + (nitro ? 0.03 : 0);
+    e.vol.gain.setTargetAtTime(loud, t, 0.07);
+    e.lfo.frequency.setTargetAtTime(Math.max(9, f * (bike ? 0.34 : 0.25)), t, 0.08);
+    e.lfoDepth.gain.setTargetAtTime(loud * (bike ? 0.5 : 0.36), t, 0.08);
+    e.wind.gain.setTargetAtTime(Math.pow(s / 1.4, 1.4) * 0.09 + (nitro ? 0.04 : 0), t, 0.1);
+    e.windBp.frequency.setTargetAtTime(500 + s * 1300, t, 0.1);
+    e.rumble.gain.setTargetAtTime((rocket ? 0.11 : 0.035) * (0.3 + e.rpm) * (gas || nitro ? 1 : 0.4), t, 0.1);
+  }
+
+  engineStop(now = false) {
+    const e = this.eng;
+    if (!e) return;
+    this.eng = null;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const fade = now ? 0.04 : 0.25;
+    try {
+      e.vol.gain.cancelScheduledValues(t);
+      e.vol.gain.setTargetAtTime(0.0001, t, fade / 3);
+      e.wind.gain.setTargetAtTime(0.0001, t, fade / 3);
+      e.rumble.gain.setTargetAtTime(0.0001, t, fade / 3);
+      for (const o of e.oscs) o.stop(t + fade + 0.1);
+      e.lfo.stop(t + fade + 0.1);
+      e.noise.stop(t + fade + 0.1);
+    } catch {
+      void 0;
+    }
   }
 
   footstep() {
