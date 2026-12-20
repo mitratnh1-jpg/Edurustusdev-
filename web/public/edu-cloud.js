@@ -283,26 +283,35 @@
     var rk = function () { var v = o.get(); return 'edu.roster.' + (v && v.id ? v.id : 'baru.' + APP); };
     function rsel() { try { var x = JSON.parse(localStorage.getItem(rk()) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
     function rset(a) { try { if (a.length) localStorage.setItem(rk(), JSON.stringify(a)); else localStorage.removeItem(rk()); } catch (e) { } }
+    function aget() { try { var x = JSON.parse(localStorage.getItem('edu.roster.alias') || '{}'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
+    function aset(id, v) { var m = aget(); v = String(v || '').trim().slice(0, 30); if (v) m[id] = v; else delete m[id]; try { localStorage.setItem('edu.roster.alias', JSON.stringify(m)); } catch (e) { } }
     function rest(p) { return loadCfg().then(function (c) { cfg = c; return token(); }).then(function (t) { if (!t) throw { message: 'Sesi berakhir. Masuk lagi di halaman Akun.', code: 401 }; return fetch(cfg.apiUrl + '/rest/v1/' + p, { headers: { apikey: cfg.publishableKey || cfg.anonKey, Authorization: 'Bearer ' + t } }); }).then(function (r) { if (!r.ok) throw { message: 'Daftar Hadir belum bisa dibuka.' }; return r.json(); }); }
     function roster() {
       var sel = rsel(); if (!sel.length) return Promise.resolve(null);
       return Promise.all([rest('classes?select=id,nama_kelas&id=in.(' + sel.join(',') + ')'), rest('students?select=nama,no_urut,class_id&class_id=in.(' + sel.join(',') + ')&order=no_urut')]).then(function (x) {
-        return x[0].map(function (k) { return { k: k.nama_kelas, n: x[1].filter(function (m) { return m.class_id === k.id; }).map(function (m) { return [m.nama, m.no_urut || 0]; }) }; }).filter(function (k) { return k.n.length; }).sort(function (a, b) { return a.k.localeCompare(b.k, 'id', { numeric: true }); });
+        return x[0].map(function (k) { return { k: (aget()[k.id] || k.nama_kelas), n: x[1].filter(function (m) { return m.class_id === k.id; }).map(function (m) { return [m.nama, m.no_urut || 0]; }) }; }).filter(function (k) { return k.n.length; }).sort(function (a, b) { return a.k.localeCompare(b.k, 'id', { numeric: true }); });
       });
     }
-    var rbox = h('details', { class: 'edc-ros' });
+    var rbox = h('details', { class: 'edc-ros', open: 'open' });
     function rdraw() {
       rbox.textContent = ''; var sel = rsel();
-      rbox.append(h('summary', { text: 'Daftar murid dari Hadir' + (sel.length ? ' (' + sel.length + ' kelas)' : ' (opsional)') }), h('p', { class: 'edc-help', text: 'Murid memilih kelas dan nama dari daftar, jadi nilai cocok dengan Hadir. Hanya nama dan nomor absen yang ikut di tautan.' }));
+      var judul = function (n) { return 'Kelas dari Hadir' + (n ? ' (' + n + ' kelas dipilih)' : ' (belum dipilih)'); };
+      rbox.append(h('summary', { text: judul(sel.length) }), h('p', { class: 'edc-help', text: 'Pilih kelas Hadir yang boleh membuka tautan ini. Murid memilih kelas dan namanya dari daftar, jadi nilai masuk ke kelas yang benar. Nama kelas di halaman murid bisa Anda ubah sebelum dibagikan. Hanya nama dan nomor absen yang ikut di tautan.' }));
       var list = h('div', { class: 'edc-ros-l' }, [h('p', { class: 'edc-help', text: 'Memuat kelas Hadir…' })]); rbox.append(list);
       rest('classes?select=id,nama_kelas&order=nama_kelas').then(function (ks) {
         list.textContent = '';
         if (!ks.length) return list.append(h('p', { class: 'edc-help', text: 'Belum ada kelas di Hadir. Buat kelas dan isi daftar murid di Hadir dulu.' }));
+        var al = aget();
         ks.forEach(function (k) {
           var cb = h('input', { type: 'checkbox', value: k.id }); cb.checked = sel.indexOf(k.id) >= 0;
-          cb.addEventListener('change', function () { var a = rsel().filter(function (x) { return x !== k.id; }); if (cb.checked) a.push(k.id); rset(a); rbox.querySelector('summary').textContent = 'Daftar murid dari Hadir' + (a.length ? ' (' + a.length + ' kelas)' : ' (opsional)'); var v = o.get(); note(v && v.url ? 'Tekan "Perbarui tautan murid" agar daftar murid ikut di tautan.' : ''); });
-          list.append(h('label', { class: 'edc-ros-k' }, [cb, document.createTextNode(' ' + k.nama_kelas)]));
+          var nm = h('input', { type: 'text', class: 'edc-in edc-ros-a', maxlength: '30', value: al[k.id] || k.nama_kelas, 'aria-label': 'Nama kelas di halaman murid untuk ' + k.nama_kelas });
+          nm.disabled = !cb.checked;
+          function perlu() { var v = o.get(); note(v && v.url ? 'Tekan \"Perbarui tautan murid\" agar perubahan kelas ikut di tautan.' : ''); }
+          cb.addEventListener('change', function () { var a = rsel().filter(function (x) { return x !== k.id; }); if (cb.checked) a.push(k.id); rset(a); nm.disabled = !cb.checked; rbox.querySelector('summary').textContent = judul(a.length); perlu(); });
+          nm.addEventListener('change', function () { var t = nm.value.trim(); aset(k.id, t && t !== k.nama_kelas ? t : ''); if (!t) nm.value = k.nama_kelas; perlu(); });
+          list.append(h('div', { class: 'edc-ros-r' }, [h('label', { class: 'edc-ros-k' }, [cb, document.createTextNode(' ' + k.nama_kelas)]), nm]));
         });
+        list.append(h('p', { class: 'edc-help', text: 'Ingin nilai tetap cocok dengan Hadir? Biarkan nama kelas sama seperti di Hadir. Mengubahnya hanya mengubah tulisan yang dilihat murid dan tercatat di rekap.' }));
       }, function (e) { list.textContent = ''; list.append(h('p', { class: 'edc-help', text: e.message || 'Daftar Hadir belum bisa dibuka.' })); });
     }
     function fp(t) { var x = 2166136261, i; for (i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36) + t.length.toString(36); }
