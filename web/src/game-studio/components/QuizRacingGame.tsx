@@ -4,24 +4,37 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
+  Flag,
+  Flame,
+  Gauge,
+  Hand,
   Pause,
   Play,
   RotateCcw,
   Star,
   Trophy,
+  Vibrate,
   Volume2,
   VolumeX,
   XCircle,
   Zap,
 } from 'lucide-react';
 import { buzz, sound } from '../audio';
-import { useControlPrefs } from '../controls';
+import { CTRL_SIZE, useControlPrefs } from '../controls';
 import { ControlModeSwitch } from './ControlModeSwitch';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
-import { VEHICLE_OPTIONS } from '../templates';
+import { BIOMES, VEHICLE_OPTIONS } from '../templates';
 import { drawRaceVehicle2D } from '../characterRenderer';
 import { maxScoreOfGame } from '../storage';
+import {
+  awardXpOnce,
+  getMasteryState,
+  recordQuestionAttempt,
+  XP_RULES,
+} from '../masteryEngine';
+import { DualXpBadge } from './MasteryBadges';
+import { RecoveryChallengePanel } from './RecoveryChallengePanel';
 import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, Mission, RaceVehicle } from '../types';
 
 interface QuizRacingGameProps {
@@ -47,7 +60,43 @@ interface Obstacle {
   lane: number;
   z: number;
   hit: boolean;
-  passed?: boolean;
+  kind: 'cone' | 'barrier';
+}
+
+interface EnergyStar {
+  lane: number;
+  z: number;
+  taken: boolean;
+  kind?: 'coin' | 'data';
+}
+
+interface BoostPad {
+  lane: number;
+  z: number;
+  used: boolean;
+}
+
+interface MovingGate {
+  z: number;
+  phase: number;
+  speed: number;
+  hit: boolean;
+  gapLane: number;
+}
+
+interface BranchSplit {
+  z: number;
+  len: number;
+  safeLane: number;
+  bonusLane: number;
+  labelSafe: string;
+  labelBonus: string;
+}
+
+interface Puddle {
+  lane: number;
+  z: number;
+  splashed: boolean;
 }
 
 interface Particle {
@@ -55,38 +104,240 @@ interface Particle {
   y: number;
   vx: number;
   vy: number;
-  g: number;
   life: number;
-  max: number;
+  maxLife: number;
   size: number;
   color: string;
-  rot: number;
-  spin: number;
-  kind: 'spark' | 'chip';
-  road: boolean;
+  shape?: 'dot' | 'star' | 'spark';
+  rot?: number;
+  vRot?: number;
+  drag?: number;
+  gravityScale?: number;
+  glow?: boolean;
 }
 
-interface FloatText {
+interface FloatingTag {
   text: string;
   x: number;
   y: number;
   life: number;
-  max: number;
+  maxLife: number;
   color: string;
-  size: number;
 }
 
-const MAX_PARTICLES = 320;
+interface RivalCar {
+  lane: number;
+  targetLane: number;
+  z: number;
+  speedMult: number;
+  phase: number;
+  decisionAt: number;
+  boosting: boolean;
+  vehicle: RaceVehicle;
+  avatarId: AvatarId;
+  gender?: 'laki' | 'perempuan';
+  style?: 'klasik' | 'petualang';
+  kind: 'traffic' | 'chase';
+  overtaken?: boolean;
+}
 
-function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r);
-  else ctx.rect(x, y, w, h);
-  ctx.fill();
+interface ProjectedPoint {
+  y: number;
+  scale: number;
+  centerX: number;
+  roadW: number;
+  left: number;
+  norm: number;
+}
+
+interface ZoneTheme {
+  id: 'valley' | 'neon' | 'bridge' | 'storm' | 'final';
+  name: string;
+  subtitle: string;
+  start: number;
+  end: number;
+  skyTop: string;
+  skyBottom: string;
+  sun: string;
+  cloud: string;
+  farHill: string;
+  midHill: string;
+  turfBase: string;
+  turfEdge: string;
+  roadTint: string;
+  curbA: string;
+  curbB: string;
+  dashColor: string;
+  accent: string;
+}
+
+interface ZoneBannerState {
+  index: number;
+  name: string;
+  subtitle: string;
+  accent: string;
+}
+
+interface DriveGateToast {
+  ok: boolean;
+  title: string;
+  detail: string;
+}
+
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const CONFETTI_COLORS = ['#facc15', '#38bdf8', '#34d399', '#fb7185', '#a78bfa', '#f97316'];
+
+const LANE_TRANSITION_DURATION = 0.27;
+const LANE_INPUT_COOLDOWN_MS = 210;
+const FLICK_DEAD_ZONE_PX = 38;
+const TURBO_FLICK_MIN_PX = 48;
+const DIAGONAL_RATIO = 1.35;
+
+const RACING_ZONES: ZoneTheme[] = [
+  {
+    id: 'valley',
+    name: 'Green Valley',
+    subtitle: 'Pemanasan · Koin & Turbo',
+    start: 0,
+    end: 0.2,
+    skyTop: '#0284c7',
+    skyBottom: '#bae6fd',
+    sun: '#fef08a',
+    cloud: 'rgba(255,255,255,0.78)',
+    farHill: '#15803d',
+    midHill: '#166534',
+    turfBase: '#16a34a',
+    turfEdge: '#14532d',
+    roadTint: 'rgba(15,23,42,0.06)',
+    curbA: '#ef4444',
+    curbB: '#f8fafc',
+    dashColor: 'rgba(255,255,255,0.86)',
+    accent: '#22c55e',
+  },
+  {
+    id: 'neon',
+    name: 'Neon City',
+    subtitle: 'Tantangan Trafik & Data',
+    start: 0.2,
+    end: 0.4,
+    skyTop: '#0f172a',
+    skyBottom: '#312e81',
+    sun: '#f472b6',
+    cloud: 'rgba(129,140,248,0.28)',
+    farHill: '#1e1b4b',
+    midHill: '#312e81',
+    turfBase: '#1e293b',
+    turfEdge: '#0f172a',
+    roadTint: 'rgba(88,28,135,0.22)',
+    curbA: '#ec4899',
+    curbB: '#22d3ee',
+    dashColor: 'rgba(34,211,238,0.82)',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'bridge',
+    name: 'Data Bridge',
+    subtitle: 'Jalur Cabang & Gerbang Gerak',
+    start: 0.4,
+    end: 0.6,
+    skyTop: '#0369a1',
+    skyBottom: '#7dd3fc',
+    sun: '#e0f2fe',
+    cloud: 'rgba(224,242,254,0.68)',
+    farHill: '#0c4a6e',
+    midHill: '#075985',
+    turfBase: '#0284c7',
+    turfEdge: '#0c4a6e',
+    roadTint: 'rgba(14,116,144,0.16)',
+    curbA: '#38bdf8',
+    curbB: '#e2e8f0',
+    dashColor: 'rgba(186,230,253,0.9)',
+    accent: '#06b6d4',
+  },
+  {
+    id: 'storm',
+    name: 'Storm Highway',
+    subtitle: 'Hujan Deras & Genangan',
+    start: 0.6,
+    end: 0.8,
+    skyTop: '#1e293b',
+    skyBottom: '#475569',
+    sun: '#cbd5e1',
+    cloud: 'rgba(100,116,139,0.55)',
+    farHill: '#334155',
+    midHill: '#1e293b',
+    turfBase: '#273449',
+    turfEdge: '#0f172a',
+    roadTint: 'rgba(15,23,42,0.34)',
+    curbA: '#f59e0b',
+    curbB: '#334155',
+    dashColor: 'rgba(253,224,71,0.78)',
+    accent: '#f59e0b',
+  },
+  {
+    id: 'final',
+    name: 'Final Circuit',
+    subtitle: 'Kejar Rival menuju Finis',
+    start: 0.8,
+    end: 1.01,
+    skyTop: '#7c2d12',
+    skyBottom: '#fb923c',
+    sun: '#fef08a',
+    cloud: 'rgba(254,215,170,0.52)',
+    farHill: '#451a03',
+    midHill: '#7c2d12',
+    turfBase: '#15803d',
+    turfEdge: '#052e16',
+    roadTint: 'rgba(251,146,60,0.12)',
+    curbA: '#facc15',
+    curbB: '#0f172a',
+    dashColor: 'rgba(254,240,138,0.92)',
+    accent: '#facc15',
+  },
+];
+
+function getZoneAtProgress(prog: number): { index: number; zone: ZoneTheme } {
+  const p = Math.max(0, Math.min(0.9999, prog));
+  const idx = Math.min(RACING_ZONES.length - 1, Math.floor(p * RACING_ZONES.length));
+  return { index: idx, zone: RACING_ZONES[idx] };
+}
+
+function getMovingGateGapLane(g: MovingGate, t: number): number {
+  const wave = Math.sin(t * g.speed + g.phase);
+  if (wave < -0.33) return 0;
+  if (wave > 0.33) return 2;
+  return 1;
 }
 
 function formatClock(sec: number): string {
   return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+function createAsphaltTile(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const tile = document.createElement('canvas');
+  tile.width = 128;
+  tile.height = 128;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return null;
+  tctx.fillStyle = '#2f3b4d';
+  tctx.fillRect(0, 0, 128, 128);
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 420; i++) {
+    const x = rand() * 128;
+    const y = rand() * 128;
+    const s = 1 + rand() * 2;
+    tctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(15,23,42,0.18)';
+    tctx.fillRect(x, y, s, s);
+  }
+  tctx.fillStyle = 'rgba(15,23,42,0.14)';
+  tctx.fillRect(28, 0, 6, 128);
+  tctx.fillRect(94, 0, 6, 128);
+  return tile;
 }
 
 export function QuizRacingGame({
@@ -108,20 +359,59 @@ export function QuizRacingGame({
   exitLabel = 'Kembali ke daftar',
 }: QuizRacingGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const missions = game.config.missions;
+  const biome = BIOMES[game.theme] || BIOMES.hutan;
   const allowRestart = !onSubmitAnswer;
   const maxScore = maxScoreOfGame(game.config);
-  const trackLength = Math.max(1800, (missions.length + 1) * 520);
   const diffProfile = getDifficultyProfile(difficulty);
   const diffOption = getDifficultyOption(difficulty);
 
+  const [raceLengthMode, setRaceLengthMode] = useState<'short' | 'long'>('long');
+
+  const segmentLength = useMemo(() => {
+    const baseSeg = Math.round(Math.max(1280, diffProfile.quizRacing.cruiseSpeed * 5.8));
+    if (raceLengthMode === 'short') return baseSeg;
+    const targetTrack = Math.round(diffProfile.quizRacing.cruiseSpeed * 112);
+    return Math.max(baseSeg, Math.round(targetTrack / Math.max(1, missions.length + 1)));
+  }, [diffProfile.quizRacing.cruiseSpeed, raceLengthMode, missions.length]);
+
+  const trackLength = useMemo(() => {
+    const raw = segmentLength * (missions.length + 1);
+    const minLen = raceLengthMode === 'long' ? Math.round(diffProfile.quizRacing.cruiseSpeed * 105) : 5400;
+    return Math.max(minLen, raw);
+  }, [segmentLength, missions.length, raceLengthMode, diffProfile.quizRacing.cruiseSpeed]);
+
+  const visibleAhead = useMemo(
+    () => Math.round(Math.min(1850, Math.max(1260, diffProfile.quizRacing.cruiseSpeed * 6.2))),
+    [diffProfile.quizRacing.cruiseSpeed],
+  );
+  const checkpointZs = useMemo(() => {
+    const step = trackLength / Math.max(1, missions.length + 1);
+    return missions.map((_, i) => Math.round(step * (i + 1)));
+  }, [missions.length, trackLength]);
+
+  const driveGateMap = useMemo(() => {
+    const map = new Map<string, { laneLabels: [string, string, string]; laneToOpt: [number, number, number] }>();
+    if (onSubmitAnswer) return map;
+    for (const m of missions) {
+      if (m.options.length === 3) {
+        map.set(m.id, { laneLabels: ['A', 'B', 'C'], laneToOpt: [0, 1, 2] });
+      } else if (m.options.length === 2) {
+        map.set(m.id, { laneLabels: ['A', '?', 'B'], laneToOpt: [0, -1, 1] });
+      }
+    }
+    return map;
+  }, [missions, onSubmitAnswer]);
+
+  const reducedMotion = useMemo(
+    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+    [],
+  );
+
   const [vehicle, setVehicle] = useState<RaceVehicle>(game.config.raceVehicle || 'mobil');
   const [phase, setPhase] = useState<'ready' | 'countdown' | 'racing' | 'quiz' | 'finished'>('ready');
-  const [combo, setCombo] = useState(0);
-  const [ctrl] = useControlPrefs();
-  const flick = ctrl.mode === 'flick';
-  const [showHint, setShowHint] = useState(true);
-  const reduceMotion = useMemo(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), []);
+  const [countdownNum, setCountdownNum] = useState(3);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (holdPause) setPaused(true);
@@ -129,116 +419,472 @@ export function QuizRacingGame({
   const [score, setScore] = useState(initialProgress?.score || 0);
   const [correctCount, setCorrectCount] = useState(initialProgress?.correctCount || 0);
   const [wrongCount, setWrongCount] = useState(initialProgress?.wrongCount || 0);
+  const [streak, setStreak] = useState(0);
+  const [coinsCollected, setCoinsCollected] = useState(0);
   const [answeredCount, setAnsweredCount] = useState(initialProgress?.answeredIds.length || 0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
   const [boostCharge, setBoostCharge] = useState(1);
   const [speedHud, setSpeedHud] = useState(0);
+  const [currentZoneIdx, setCurrentZoneIdx] = useState(0);
+  const [zoneBanner, setZoneBanner] = useState<ZoneBannerState | null>(null);
+  const [driveToast, setDriveToast] = useState<DriveGateToast | null>(null);
+  const [approachMission, setApproachMission] = useState<{ index: number; mission: Mission; isTwoChoice: boolean } | null>(null);
+  const [nextCpInfo, setNextCpInfo] = useState<{ index: number; distMeters: number; approaching: boolean } | null>(null);
 
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
+  const [recoveryMission, setRecoveryMission] = useState<Mission | null>(null);
+  const [recoveryGateIdx, setRecoveryGateIdx] = useState<number>(-1);
   const [pickedIndex, setPickedIndex] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
   const laneRef = useRef(1);
+  const laneFromRef = useRef(1);
+  const laneAnimRef = useRef(1);
   const laneVisualRef = useRef(1);
+  const laneCooldownUntilRef = useRef(0);
   const distRef = useRef(0);
-  const speedRef = useRef(210);
+  const speedRef = useRef(0);
   const boostTimerRef = useRef(0);
   const slowTimerRef = useRef(0);
-  const triggeredIdsRef = useRef<Set<string>>(new Set(initialProgress?.answeredIds || []));
-  const obstaclesRef = useRef<Obstacle[]>([]);
-  const completedRef = useRef(false);
-  const particlesRef = useRef<Particle[]>([]);
-  const floatsRef = useRef<FloatText[]>([]);
+  const puddleSlipRef = useRef(0);
   const shakeRef = useRef(0);
-  const flashRef = useRef<{ color: string; a: number }>({ color: '255, 255, 255', a: 0 });
-  const countdownRef = useRef(3.2);
-  const goTimerRef = useRef(0);
-  const clockRef = useRef(0);
-  const laneChangeRef = useRef<{ from: number; at: number }>({ from: 1, at: -10 });
-  const finishTimerRef = useRef<number | null>(null);
-  const comboRef = useRef(0);
-  const geomRef = useRef({ w: 1280, h: 720, roadLeft: 0, laneW: 100, playerY: 500, unit: 1 });
-  const gestureRef = useRef<{ id: number; x: number; y: number; t: number; moved: boolean } | null>(null);
+  const boostChargeRef = useRef(1);
+  const scoreRef = useRef(initialProgress?.score || 0);
+  const correctRef = useRef(initialProgress?.correctCount || 0);
+  const wrongRef = useRef(initialProgress?.wrongCount || 0);
+  const answeredRef = useRef(initialProgress?.answeredIds.length || 0);
+  const streakRef = useRef(0);
+  const elapsedRef = useRef(0);
+  const zoneIdxRef = useRef(0);
+  const zoneBannerTimerRef = useRef<number | null>(null);
+  const driveToastTimerRef = useRef<number | null>(null);
+  const finishConfettiRef = useRef(false);
+  const triggeredIdsRef = useRef<Set<string>>(new Set(initialProgress?.answeredIds || []));
+  const gatePassedAtRef = useRef<Map<string, number>>(new Map());
+  const gateOutcomeRef = useRef<Map<string, 'ok' | 'wrong'>>(new Map());
+  const pendingGatePulseRef = useRef<string | null>(null);
+  const recoveryMissionRef = useRef<Mission | null>(null);
+  const recoveryTargetDistRef = useRef<number | null>(null);
+  const gateWrongCountsRef = useRef<Map<string, number>>(new Map());
+  const penalizedGatesRef = useRef<Set<string>>(new Set());
+  recoveryMissionRef.current = recoveryMission;
+  const obstaclesRef = useRef<Obstacle[]>([]);
+  const starsRef = useRef<EnergyStar[]>([]);
+  const boostPadsRef = useRef<BoostPad[]>([]);
+  const movingGatesRef = useRef<MovingGate[]>([]);
+  const branchSplitsRef = useRef<BranchSplit[]>([]);
+  const puddlesRef = useRef<Puddle[]>([]);
+  const particlesRef = useRef<Particle[]>([]);
+  const tagsRef = useRef<FloatingTag[]>([]);
+  const rivalsRef = useRef<RivalCar[]>([]);
+  const coinsRef = useRef(0);
 
-  function pushParticle(p: Particle) {
-    const list = particlesRef.current;
-    if (list.length >= MAX_PARTICLES) list.shift();
-    list.push(p);
+  scoreRef.current = score;
+  correctRef.current = correctCount;
+  wrongRef.current = wrongCount;
+  answeredRef.current = answeredCount;
+  streakRef.current = streak;
+  elapsedRef.current = elapsedSec;
+
+  const [prefs, updatePrefs] = useControlPrefs();
+  const [volume, setVolume] = useState(() => Math.round(sound.getVolume() * 100));
+  const [swipeBadge, setSwipeBadge] = useState<'left' | 'right' | 'turbo' | null>(null);
+  const swipeRef = useRef<{ id: number; startX: number; startY: number; handled: boolean } | null>(null);
+  const lastTapRef = useRef(0);
+  const swipeBadgeTimerRef = useRef<number | null>(null);
+
+  const vibrate = (ms: number | number[]) => buzz(ms);
+  function flashSwipe(kind: 'left' | 'right' | 'turbo') {
+    setSwipeBadge(kind);
+    if (swipeBadgeTimerRef.current) window.clearTimeout(swipeBadgeTimerRef.current);
+    swipeBadgeTimerRef.current = window.setTimeout(() => setSwipeBadge(null), 260);
+  }
+  function showZoneBanner(idx: number) {
+    const z = RACING_ZONES[idx];
+    if (!z) return;
+    setZoneBanner({ index: idx, name: z.name, subtitle: z.subtitle, accent: z.accent });
+    if (zoneBannerTimerRef.current) window.clearTimeout(zoneBannerTimerRef.current);
+    zoneBannerTimerRef.current = window.setTimeout(() => setZoneBanner(null), 2600);
+  }
+  function showDriveToast(ok: boolean, title: string, detail: string) {
+    setDriveToast({ ok, title, detail });
+    if (driveToastTimerRef.current) window.clearTimeout(driveToastTimerRef.current);
+    driveToastTimerRef.current = window.setTimeout(() => setDriveToast(null), 2200);
   }
 
-  function spawnDebris(x: number, y: number, unit: number) {
-    if (reduceMotion) return;
-    for (let i = 0; i < 16; i++) {
-      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
-      const sp = (180 + Math.random() * 260) * unit;
-      pushParticle({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: 900 * unit, life: 0.9, max: 0.9, size: (6 + Math.random() * 7) * unit, color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fb923c' : '#ea580c', rot: Math.random() * 6, spin: (Math.random() - 0.5) * 16, kind: 'chip', road: true });
-    }
-  }
+  const completedRef = useRef(false);
+  const stateRef = useRef({ phase, paused, vehicle, avatarId, diffProfile, biome });
+  stateRef.current = { phase, paused, vehicle, avatarId, diffProfile, biome };
 
-  function spawnSparks(x: number, y: number, unit: number, n: number, colors: string[]) {
-    if (reduceMotion) return;
-    for (let i = 0; i < n; i++) {
+  useEffect(() => {
+    if (phase !== 'ready') return;
+    const canvas = previewCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    const start = performance.now();
+    const render = (ts: number) => {
+      const t = (ts - start) / 1000;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = 160 * dpr;
+      const h = 112 * dpr;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h * 0.62, 42 * dpr, 30 * dpr, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(w / 2, h * 0.56 + Math.sin(t * 4) * 2.5 * dpr);
+      ctx.scale(1.22 * dpr, 1.22 * dpr);
+      drawRaceVehicle2D(ctx, {
+        vehicle,
+        avatarId,
+        time: t,
+        steer: Math.sin(t * 1.8) * 0.25,
+        boosting: true,
+        hitFlash: false,
+        speedNorm: 1,
+      });
+      ctx.restore();
+      raf = requestAnimationFrame(render);
+    };
+    raf = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, vehicle, avatarId]);
+
+  function spawnParticles(x: number, y: number, count: number, color: string, speedMax = 210, spreadY = 1) {
+    if (reducedMotion) return;
+    const pool = particlesRef.current;
+    for (let i = 0; i < count; i++) {
+      if (pool.length >= 76) pool.shift();
       const ang = Math.random() * Math.PI * 2;
-      const sp = (90 + Math.random() * 220) * unit;
-      pushParticle({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: 120 * unit, life: 0.6 + Math.random() * 0.4, max: 1, size: (3 + Math.random() * 3) * unit, color: colors[i % colors.length], rot: 0, spin: 0, kind: 'spark', road: false });
+      const spd = 55 + Math.random() * speedMax;
+      pool.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd * spreadY,
+        life: 0,
+        maxLife: 0.38 + Math.random() * 0.34,
+        size: 3.5 + Math.random() * 5,
+        color,
+      });
     }
   }
 
-  function spawnExhaust(x: number, y: number, unit: number, hot: boolean) {
-    if (reduceMotion) return;
-    pushParticle({ x: x + (Math.random() - 0.5) * 14 * unit, y: y + 40 * unit, vx: (Math.random() - 0.5) * 40 * unit, vy: (120 + Math.random() * 120) * unit, g: 0, life: hot ? 0.45 : 0.35, max: hot ? 0.45 : 0.35, size: (hot ? 5 : 3.5) * unit * (0.7 + Math.random() * 0.6), color: hot ? (Math.random() < 0.5 ? '#fde047' : '#fb923c') : 'rgba(226, 232, 240, 0.8)', rot: 0, spin: 0, kind: 'spark', road: false });
-  }
+  function spawnCheckpointBurst(cx: number, cy: number, scaleUnit: number, isFinish = false) {
+    if (reducedMotion) return;
+    const pool = particlesRef.current;
+    const palette = isFinish
+      ? ['#facc15', '#fde047', '#34d399', '#38bdf8', '#ffffff']
+      : ['#34d399', '#6ee7b7', '#a7f3d0', '#facc15', '#ffffff'];
 
-  function spawnConfetti(w: number, h: number, unit: number, n: number) {
-    if (reduceMotion) return;
-    const cols = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#ffffff', '#fb923c'];
-    for (let i = 0; i < n; i++) {
-      const fromLeft = i % 2 === 0;
-      const ang = fromLeft ? -Math.PI / 3 - Math.random() * 0.5 : -Math.PI * 2 / 3 + Math.random() * 0.5;
-      const sp = (500 + Math.random() * 500) * unit;
-      pushParticle({ x: fromLeft ? w * 0.05 : w * 0.95, y: h * 0.9, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: 520 * unit, life: 2.4, max: 2.4, size: (7 + Math.random() * 6) * unit, color: cols[i % cols.length], rot: Math.random() * 6, spin: (Math.random() - 0.5) * 14, kind: 'chip', road: false });
+    for (let i = 0; i < 16; i++) {
+      if (pool.length >= 76) pool.shift();
+      const t = i / 15;
+      const ang = -Math.PI * (0.1 + 0.8 * t) + (Math.random() - 0.5) * 0.2;
+      const spd = (150 + Math.random() * 195) * scaleUnit;
+      pool.push({
+        x: cx + (t - 0.5) * 140 * scaleUnit,
+        y: cy + (Math.random() - 0.5) * 20 * scaleUnit,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 35 * scaleUnit,
+        life: 0,
+        maxLife: 0.55 + Math.random() * 0.42,
+        size: (3.2 + Math.random() * 3.8) * scaleUnit,
+        color: palette[i % palette.length],
+        shape: 'spark',
+        drag: 1.9,
+        gravityScale: 0.65,
+        glow: true,
+      });
+    }
+
+    for (let i = 0; i < 10; i++) {
+      if (pool.length >= 76) pool.shift();
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (65 + Math.random() * 155) * scaleUnit;
+      pool.push({
+        x: cx + (Math.random() - 0.5) * 90 * scaleUnit,
+        y: cy - 10 * scaleUnit + (Math.random() - 0.5) * 40 * scaleUnit,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 45 * scaleUnit,
+        life: 0,
+        maxLife: 0.68 + Math.random() * 0.45,
+        size: (6 + Math.random() * 5.5) * scaleUnit,
+        color: i % 3 === 0 ? '#ffffff' : palette[(i + 1) % palette.length],
+        shape: 'star',
+        rot: Math.random() * Math.PI,
+        vRot: (Math.random() - 0.5) * 5.2,
+        drag: 2.2,
+        gravityScale: 0.25,
+        glow: true,
+      });
+    }
+
+    for (let i = 0; i < 8; i++) {
+      if (pool.length >= 76) pool.shift();
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (40 + Math.random() * 115) * scaleUnit;
+      pool.push({
+        x: cx + (Math.random() - 0.5) * 110 * scaleUnit,
+        y: cy + (Math.random() - 0.5) * 32 * scaleUnit,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd * 0.7 - 55 * scaleUnit,
+        life: 0,
+        maxLife: 0.75 + Math.random() * 0.45,
+        size: (4.5 + Math.random() * 4.5) * scaleUnit,
+        color: palette[i % palette.length],
+        shape: 'dot',
+        drag: 1.5,
+        gravityScale: -0.18,
+        glow: true,
+      });
     }
   }
 
-  function addFloat(text: string, x: number, y: number, color: string, size: number, life = 1.2) {
-    floatsRef.current.push({ text, x, y, life, max: life, color, size });
-    if (floatsRef.current.length > 12) floatsRef.current.shift();
+  function spawnTag(text: string, x: number, y: number, color: string) {
+    if (reducedMotion) return;
+    tagsRef.current.push({ text, x, y, life: 0, maxLife: 0.85, color });
+    if (tagsRef.current.length > 6) tagsRef.current.shift();
   }
 
-  useEffect(() => () => {
-    if (finishTimerRef.current !== null) window.clearTimeout(finishTimerRef.current);
-  }, []);
-
-  useEffect(() => {
-    if (phase !== 'racing' || !showHint) return;
-    const id = window.setTimeout(() => setShowHint(false), 4500);
-    return () => window.clearTimeout(id);
-  }, [phase, showHint]);
-  const stateRef = useRef({ phase, paused, vehicle, avatarId, boostCharge, diffProfile });
-  stateRef.current = { phase, paused, vehicle, avatarId, boostCharge, diffProfile };
-
-  const checkpointZs = missions.map((_, i) => Math.round(((i + 1) / (missions.length + 1)) * trackLength));
-
-  function seedObstacles(step = diffProfile.quizRacing.obstacleStep) {
+  function seedTrack(step = diffProfile.quizRacing.obstacleStep) {
     const obs: Obstacle[] = [];
-    for (let z = 280; z < trackLength - 180; z += step) {
-      const nearGate = checkpointZs.some(gz => Math.abs(gz - z) < 95);
-      if (nearGate) continue;
-      obs.push({ lane: Math.floor(Math.random() * 3), z, hit: false });
+    const coins: EnergyStar[] = [];
+    const pads: BoostPad[] = [];
+    const mGates: MovingGate[] = [];
+    const splits: BranchSplit[] = [];
+    const puddles: Puddle[] = [];
+    const safeGatePad = 260;
+
+    let seed = 4207 + trackLength % 997;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    const isNearGate = (z: number, pad = safeGatePad) =>
+      checkpointZs.some(gz => Math.abs(gz - z) < pad) || Math.abs(trackLength - z) < pad + 60;
+
+    const splitCandidates = [0.44, 0.54, 0.87];
+    splitCandidates.forEach((p, idx) => {
+      const z = Math.round(trackLength * p);
+      if (isNearGate(z, 220)) return;
+      const safeLane = idx % 2 === 0 ? 0 : 2;
+      const bonusLane = safeLane === 0 ? 2 : 0;
+      splits.push({
+        z,
+        len: 480,
+        safeLane,
+        bonusLane,
+        labelSafe: 'AMAN',
+        labelBonus: 'BONUS',
+      });
+      for (let k = 0; k < 3; k++) {
+        coins.push({ lane: bonusLane, z: z + 95 + k * 115, taken: false, kind: 'data' });
+      }
+      pads.push({ lane: bonusLane, z: z + 420, used: false });
+      obs.push({ lane: bonusLane, z: z + 215, hit: false, kind: 'cone' });
+    });
+
+    const gateCandidates = [0.49, 0.58, 0.84, 0.92];
+    gateCandidates.forEach((p, idx) => {
+      const z = Math.round(trackLength * p);
+      if (isNearGate(z, 280)) return;
+      if (splits.some(sp => z > sp.z - 120 && z < sp.z + sp.len + 120)) return;
+      mGates.push({
+        z,
+        phase: idx * 1.45,
+        speed: 1.05 + (idx >= 2 ? 0.25 : 0),
+        hit: false,
+        gapLane: 1,
+      });
+    });
+
+    const padCandidates = [0.09, 0.17, 0.29, 0.37, 0.66, 0.76, 0.96];
+    padCandidates.forEach((p, idx) => {
+      const z = Math.round(trackLength * p);
+      if (isNearGate(z, 190)) return;
+      pads.push({ lane: (idx * 2 + 1) % 3, z, used: false });
+    });
+
+    let toggle = 0;
+    const baseStep = Math.round(step * 1.42);
+    for (let z = 440; z < trackLength - 340; z += baseStep) {
+      if (isNearGate(z, safeGatePad)) continue;
+      if (splits.some(sp => z >= sp.z - 90 && z <= sp.z + sp.len + 90)) continue;
+      if (mGates.some(mg => Math.abs(mg.z - z) < 210)) continue;
+
+      const prog = z / Math.max(1, trackLength);
+      const { index: zoneIdx } = getZoneAtProgress(prog);
+
+      if (zoneIdx === 0) {
+        if (toggle % 2 === 0) {
+          const obsLane = toggle % 4 === 0 ? 0 : 2;
+          obs.push({ lane: obsLane, z, hit: false, kind: 'cone' });
+          const coinLane = 1;
+          coins.push({ lane: coinLane, z: z + 70, taken: false, kind: 'coin' });
+          coins.push({ lane: coinLane, z: z + 170, taken: false, kind: 'coin' });
+        } else {
+          const arcStart = toggle % 3;
+          for (let c = 0; c < 3; c++) {
+            coins.push({ lane: Math.min(2, Math.max(0, arcStart === 0 ? c : 2 - c)), z: z + c * 95, taken: false, kind: 'coin' });
+          }
+        }
+      } else if (zoneIdx === 1) {
+        const obsLane = Math.floor(rand() * 3);
+        obs.push({ lane: obsLane, z, hit: false, kind: toggle % 2 === 0 ? 'barrier' : 'cone' });
+        const dataLane = (obsLane + 1) % 3;
+        coins.push({ lane: dataLane, z: z + 40, taken: false, kind: 'data' });
+        coins.push({ lane: (dataLane + (toggle % 2)) % 3, z: z + 145, taken: false, kind: 'data' });
+      } else if (zoneIdx === 2) {
+        const obsLane = toggle % 3;
+        obs.push({ lane: obsLane, z, hit: false, kind: 'barrier' });
+        coins.push({ lane: (obsLane + 2) % 3, z: z + 60, taken: false, kind: 'data' });
+      } else if (zoneIdx === 3) {
+        const pudLane = Math.floor(rand() * 3);
+        puddles.push({ lane: pudLane, z, splashed: false });
+        const obsLane = (pudLane + 1) % 3;
+        obs.push({ lane: obsLane, z: z + 55, hit: false, kind: toggle % 3 === 0 ? 'barrier' : 'cone' });
+        const coinLane = (pudLane + 2) % 3;
+        coins.push({ lane: coinLane, z: z + 30, taken: false, kind: 'coin' });
+        coins.push({ lane: coinLane, z: z + 130, taken: false, kind: 'data' });
+      } else {
+        const obsLane = Math.floor(rand() * 3);
+        obs.push({ lane: obsLane, z, hit: false, kind: 'barrier' });
+        const freeLane = (obsLane + 1 + (toggle % 2)) % 3;
+        coins.push({ lane: freeLane, z: z + 45, taken: false, kind: 'coin' });
+        if (toggle % 3 === 0) {
+          pads.push({ lane: freeLane, z: z + 145, used: false });
+        }
+      }
+      toggle += 1;
     }
+
     obstaclesRef.current = obs;
+    starsRef.current = coins;
+    boostPadsRef.current = pads;
+    movingGatesRef.current = mGates;
+    branchSplitsRef.current = splits;
+    puddlesRef.current = puddles;
+    particlesRef.current = [];
+    tagsRef.current = [];
+    gatePassedAtRef.current.clear();
+    gateOutcomeRef.current.clear();
+    pendingGatePulseRef.current = null;
+    finishConfettiRef.current = false;
+
+    const rivalPool: RaceVehicle[] = (['mobil', 'motor', 'roket', 'sepeda'] as RaceVehicle[]).filter(v => v !== vehicle);
+    rivalsRef.current = [
+      {
+        lane: 0,
+        targetLane: 0,
+        z: 260,
+        speedMult: 0.94,
+        phase: 0.4,
+        decisionAt: 2.4,
+        boosting: false,
+        vehicle: rivalPool[0] || 'motor',
+        avatarId: 'cendekia',
+        gender: 'perempuan',
+        style: 'klasik',
+        kind: 'traffic',
+      },
+      {
+        lane: 2,
+        targetLane: 2,
+        z: 140,
+        speedMult: 0.87,
+        phase: 2.1,
+        decisionAt: 3.3,
+        boosting: false,
+        vehicle: rivalPool[1] || 'sepeda',
+        avatarId: 'ilmuwan',
+        gender: 'laki',
+        style: 'petualang',
+        kind: 'traffic',
+      },
+      {
+        lane: 1,
+        targetLane: 1,
+        z: Math.round(trackLength * 0.805),
+        speedMult: 1.03,
+        phase: 0.9,
+        decisionAt: 1.5,
+        boosting: true,
+        vehicle: rivalPool[2] || 'roket',
+        avatarId: 'teknisi',
+        gender: 'perempuan',
+        style: 'petualang',
+        kind: 'chase',
+        overtaken: false,
+      },
+    ];
   }
 
   useEffect(() => {
-    seedObstacles(diffProfile.quizRacing.obstacleStep);
-  }, [game.id, diffProfile.quizRacing.obstacleStep]);
+    seedTrack(diffProfile.quizRacing.obstacleStep);
+  }, [game.id, diffProfile.quizRacing.obstacleStep, vehicle, trackLength]);
 
   useEffect(() => {
     sound.setMuted(muted);
   }, [muted]);
+
+  useEffect(() => {
+    return () => {
+      if (swipeBadgeTimerRef.current) window.clearTimeout(swipeBadgeTimerRef.current);
+      if (zoneBannerTimerRef.current) window.clearTimeout(zoneBannerTimerRef.current);
+      if (driveToastTimerRef.current) window.clearTimeout(driveToastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden && phase === 'racing') setPaused(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'countdown') return;
+    if (reducedMotion) {
+      sound.countdown(true);
+      setPhase('racing');
+      return;
+    }
+    setCountdownNum(3);
+    sound.countdown(false);
+    const t1 = window.setTimeout(() => {
+      setCountdownNum(2);
+      sound.countdown(false);
+    }, 520);
+    const t2 = window.setTimeout(() => {
+      setCountdownNum(1);
+      sound.countdown(false);
+    }, 1040);
+    const t3 = window.setTimeout(() => {
+      setCountdownNum(0);
+      sound.countdown(true);
+    }, 1560);
+    const t4 = window.setTimeout(() => {
+      setPhase('racing');
+    }, 1920);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(t4);
+    };
+  }, [phase, reducedMotion]);
 
   useEffect(() => {
     if (phase !== 'racing' || paused) return;
@@ -252,6 +898,14 @@ export function QuizRacingGame({
         if (feedback && (e.code === 'Enter' || e.code === 'Space')) {
           e.preventDefault();
           continueRace();
+          return;
+        }
+        if (!feedback && activeMission) {
+          const digitMap: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
+          if (e.code in digitMap && digitMap[e.code] < activeMission.options.length) {
+            e.preventDefault();
+            handleChoose(digitMap[e.code]);
+          }
         }
         return;
       }
@@ -271,7 +925,7 @@ export function QuizRacingGame({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, paused, feedback, boostCharge]);
+  }, [phase, paused, feedback, activeMission]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -279,13 +933,15 @@ export function QuizRacingGame({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const asphaltTile = createAsphaltTile();
+    const asphaltPattern = asphaltTile ? ctx.createPattern(asphaltTile, 'repeat') : null;
+
     let raf = 0;
     let last = performance.now();
     let lastHud = 0;
     let animTime = 0;
+    let exhaustTimer = 0;
     let prevLaneVisual = laneVisualRef.current;
-    let lastCount = 4;
-    let zoom = 1;
 
     const resize = () => {
       const r = canvas.getBoundingClientRect();
@@ -297,80 +953,251 @@ export function QuizRacingGame({
     resize();
     window.addEventListener('resize', resize);
 
-    const rnd = (n: number) => {
-      const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-      return v - Math.floor(v);
-    };
-
     const loop = (ts: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (ts - last) / 1000));
       last = ts;
       animTime += dt;
-      clockRef.current = animTime;
       const st = stateRef.current;
-      const raceTune = st.diffProfile.quizRacing;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = canvas.width || 1280;
       const h = canvas.height || 720;
-      const roadW = Math.min(w * 0.86, Math.max(300, h * 0.78));
-      const roadLeft = (w - roadW) / 2;
-      const laneW = roadW / 3;
-      const playerY = h * 0.72;
-      const pxPerUnit = Math.max(0.85, h / 640);
-      const unit = Math.max(1, h / 720);
-      geomRef.current = { w, h, roadLeft, laneW, playerY, unit };
-      let scrollPx = 0;
+      const horizonY = Math.round(Math.min(116 * dpr, h * 0.175));
+      const playerY = h * 0.74;
+      const roadSpanY = Math.max(120 * dpr, playerY - horizonY);
+      const roadBaseW = Math.min(w * 0.88, Math.max(310 * dpr, h * 0.96));
+      const vehScaleBase = Math.max(0.95 * dpr, Math.min(1.58 * dpr, ((roadBaseW / 3) * 0.6) / 48));
+      const swayAmp = reducedMotion ? 0 : Math.min(48 * dpr, w * 0.068);
 
-      if (st.phase === 'countdown' && !st.paused) {
-        countdownRef.current -= dt;
-        const n = Math.ceil(countdownRef.current - 0.2);
-        if (n !== lastCount && n >= 1 && n <= 3) {
-          lastCount = n;
-          sound.pick();
-          buzz(15);
+      const curveAtNorm = (normDist: number) => {
+        if (swayAmp <= 0) return 0;
+        const clamped = Math.max(0, Math.min(1.1, normDist));
+        const worldProgress = (distRef.current + clamped * visibleAhead) / Math.max(1, trackLength);
+        const turnSignal = Math.sin(worldProgress * Math.PI * 4.5) * 0.85 + Math.sin(worldProgress * Math.PI * 9) * 0.15;
+        return turnSignal * swayAmp * Math.pow(clamped, 1.3);
+      };
+
+      const projectZ = (worldZ: number): ProjectedPoint => {
+        const relZ = worldZ - distRef.current;
+        const norm = relZ / Math.max(1, visibleAhead);
+        let depth: number;
+        if (norm >= 0) {
+          depth = Math.pow(Math.min(1.3, norm), 0.62);
+        } else {
+          depth = norm * 1.18;
         }
-        if (countdownRef.current <= 0.2 && lastCount !== 0) {
-          lastCount = 0;
-          goTimerRef.current = 0.8;
-          sound.boost();
-          buzz([20, 30, 40]);
-          boostTimerRef.current = 0.6;
-          setPhase('racing');
-        }
-        if (Math.random() < 0.6) spawnExhaust(roadLeft + laneW * (laneVisualRef.current + 0.5), playerY, unit, false);
-      }
+        const y = playerY - depth * roadSpanY;
+        const tY = Math.max(0.28, Math.min(1.32, (y - horizonY) / roadSpanY));
+        const scale = 0.4 + 0.6 * tY;
+        const roadW = roadBaseW * scale;
+        const centerX = w * 0.5 + curveAtNorm(Math.max(0, norm));
+        return {
+          y,
+          scale,
+          centerX,
+          roadW,
+          left: centerX - roadW * 0.5,
+          norm,
+        };
+      };
+
+      const projectFromY = (yPos: number): ProjectedPoint => {
+        const depth = (playerY - yPos) / roadSpanY;
+        const norm = depth > 0 ? Math.pow(depth, 1 / 0.62) : depth / 1.18;
+        const tY = Math.max(0.28, Math.min(1.32, (yPos - horizonY) / roadSpanY));
+        const scale = 0.4 + 0.6 * tY;
+        const roadW = roadBaseW * scale;
+        const centerX = w * 0.5 + curveAtNorm(Math.max(0, norm));
+        return { y: yPos, scale, centerX, roadW, left: centerX - roadW * 0.5, norm };
+      };
+
+      const getZoneNow = (worldZ: number) => getZoneAtProgress(worldZ / Math.max(1, trackLength));
+      const curZoneInfo = getZoneNow(distRef.current + visibleAhead * 0.12);
+      const curZone = curZoneInfo.zone;
+
+      if (shakeRef.current > 0) shakeRef.current = Math.max(0, shakeRef.current - dt * 3.8);
+      if (puddleSlipRef.current > 0) puddleSlipRef.current = Math.max(0, puddleSlipRef.current - dt * 2.4);
 
       if (st.phase === 'racing' && !st.paused) {
-        if (boostTimerRef.current > 0) boostTimerRef.current = Math.max(0, boostTimerRef.current - dt);
-        if (slowTimerRef.current > 0) slowTimerRef.current = Math.max(0, slowTimerRef.current - dt);
+        const raceTune = st.diffProfile.quizRacing;
+        if (recoveryTargetDistRef.current !== null) {
+          const targetZ = recoveryTargetDistRef.current;
+          const diffZ = targetZ - distRef.current;
+          if (Math.abs(diffZ) < 6) {
+            distRef.current = targetZ;
+            recoveryTargetDistRef.current = null;
+            speedRef.current = 0;
+          } else {
+            distRef.current += diffZ * (1 - Math.exp(-5.0 * dt));
+            speedRef.current = Math.max(0, speedRef.current * Math.exp(-4.5 * dt));
+          }
+        } else if (!recoveryMissionRef.current) {
+          if (boostTimerRef.current > 0) boostTimerRef.current = Math.max(0, boostTimerRef.current - dt);
+          if (slowTimerRef.current > 0) slowTimerRef.current = Math.max(0, slowTimerRef.current - dt);
 
-        const targetSpeed = boostTimerRef.current > 0 ? raceTune.boostSpeed : slowTimerRef.current > 0 ? raceTune.slowSpeed : raceTune.cruiseSpeed;
-        speedRef.current += (targetSpeed - speedRef.current) * Math.min(1, dt * 6);
-        const step = speedRef.current * dt;
-        distRef.current += step;
-        scrollPx = step * pxPerUnit;
-        laneVisualRef.current += (laneRef.current - laneVisualRef.current) * Math.min(1, dt * 14);
+          const zonePaceMult =
+            curZoneInfo.index === 0 ? 0.96 : curZoneInfo.index === 3 ? 1.07 : curZoneInfo.index === 4 ? 1.1 : 1.0;
+          const targetSpeed =
+            boostTimerRef.current > 0
+              ? raceTune.boostSpeed * (curZoneInfo.index === 4 ? 1.05 : 1)
+              : slowTimerRef.current > 0
+                ? raceTune.slowSpeed
+                : raceTune.cruiseSpeed * zonePaceMult;
+          const accelRate = targetSpeed > speedRef.current ? 4.8 : 6.2;
+          speedRef.current += (targetSpeed - speedRef.current) * (1 - Math.exp(-accelRate * dt));
+          distRef.current += speedRef.current * dt;
+        } else {
+          speedRef.current = Math.max(0, speedRef.current * Math.exp(-6.0 * dt));
+        }
+
+        if (laneAnimRef.current < 1) {
+          laneAnimRef.current = Math.min(1, laneAnimRef.current + dt / LANE_TRANSITION_DURATION);
+          const eased = 1 - Math.pow(1 - laneAnimRef.current, 3);
+          laneVisualRef.current = laneFromRef.current + (laneRef.current - laneFromRef.current) * eased;
+        } else {
+          laneVisualRef.current = laneRef.current;
+        }
+
+        const newZoneIdx = getZoneNow(distRef.current).index;
+        if (newZoneIdx !== zoneIdxRef.current) {
+          zoneIdxRef.current = newZoneIdx;
+          setCurrentZoneIdx(newZoneIdx);
+          showZoneBanner(newZoneIdx);
+          sound.pick();
+        }
+
+        for (let ri = 0; ri < rivalsRef.current.length; ri++) {
+          const r = rivalsRef.current[ri];
+          const isChase = r.kind === 'chase';
+          if (isChase && distRef.current < trackLength * 0.72) {
+            r.z = Math.round(trackLength * 0.805);
+            continue;
+          }
+          if (animTime >= r.decisionAt) {
+            r.decisionAt = animTime + (isChase ? 1.45 : 2.1) + Math.random() * 1.4;
+            const candidates = [0, 1, 2].filter(cand => {
+              const playerClose = Math.abs(r.z - distRef.current) < 190 && cand === laneRef.current;
+              const peerClose = rivalsRef.current.some(
+                (other, oi) => oi !== ri && Math.abs(other.z - r.z) < 220 && Math.round(other.targetLane) === cand,
+              );
+              return !playerClose && !peerClose;
+            });
+            if (candidates.length > 0) {
+              r.targetLane = candidates[Math.floor(Math.random() * candidates.length)];
+            }
+          }
+          r.lane += (r.targetLane - r.lane) * (1 - Math.exp(-(isChase ? 4.8 : 3.9) * dt));
+          const surgeWave = Math.sin(animTime * (isChase ? 1.3 : 0.92) + r.phase);
+          r.boosting = surgeWave > 0.64;
+          const densityBonus = curZoneInfo.index === 1 ? 0.04 : curZoneInfo.index === 4 ? 0.03 : 0;
+          const rivalSpeed = raceTune.cruiseSpeed * (r.speedMult + densityBonus + surgeWave * 0.07 + (r.boosting ? 0.09 : 0));
+          r.z += rivalSpeed * dt;
+          if (!isChase && r.z < distRef.current - 340) {
+            r.z = distRef.current + visibleAhead * 0.88 + ri * 160;
+          }
+          if (isChase && !r.overtaken && distRef.current > r.z + 60 && distRef.current > trackLength * 0.8) {
+            r.overtaken = true;
+            const bonus = 50;
+            scoreRef.current += bonus;
+            setScore(scoreRef.current);
+            boostChargeRef.current = Math.min(3, +(boostChargeRef.current + 0.5).toFixed(2));
+            sound.boost();
+            const rp = projectZ(distRef.current);
+            spawnCheckpointBurst(rp.centerX, playerY - 40 * vehScaleBase, dpr * 0.8, false);
+            spawnTag('SALIP RIVAL +50', rp.centerX, playerY - 76 * vehScaleBase, '#fde047');
+            showDriveToast(true, 'Rival Tersalip!', '+50 poin & +50% Turbo');
+          }
+          if (r.z > trackLength - 85) r.z = trackLength - 85;
+        }
+
+        const pProj = projectZ(distRef.current);
+        const vxNow = pProj.left + (pProj.roadW / 3) * (laneVisualRef.current + 0.5);
+        if (pendingGatePulseRef.current) {
+          const pulseId = pendingGatePulseRef.current;
+          pendingGatePulseRef.current = null;
+          gatePassedAtRef.current.set(pulseId, animTime);
+          gateOutcomeRef.current.set(pulseId, 'ok');
+          spawnCheckpointBurst(pProj.centerX, playerY - 40 * vehScaleBase, dpr, false);
+        }
+        if (boostTimerRef.current > 0) {
+          exhaustTimer -= dt;
+          if (exhaustTimer <= 0) {
+            exhaustTimer = 0.045;
+            spawnParticles(vxNow, playerY + 38 * vehScaleBase, 2, '#fde047', 85 * dpr, 1.5);
+          }
+        }
+
+        for (const pad of boostPadsRef.current) {
+          if (pad.used) continue;
+          const rel = pad.z - distRef.current;
+          if (Math.abs(rel) < 42 && Math.abs(laneVisualRef.current - pad.lane) < 0.5) {
+            pad.used = true;
+            boostTimerRef.current = Math.max(boostTimerRef.current, 1.15);
+            boostChargeRef.current = Math.min(3, +(boostChargeRef.current + 0.2).toFixed(2));
+            shakeRef.current = 0.4;
+            sound.boost();
+            vibrate(14);
+            const bx = pProj.left + (pProj.roadW / 3) * (pad.lane + 0.5);
+            spawnParticles(bx, playerY + 8 * dpr, 10, '#38bdf8', 190 * dpr);
+            spawnTag('TURBO PAD!', bx, playerY - 52 * vehScaleBase, '#7dd3fc');
+          }
+        }
+
+        for (const pud of puddlesRef.current) {
+          if (pud.splashed) continue;
+          const rel = pud.z - distRef.current;
+          if (Math.abs(rel) < 44 && Math.abs(laneVisualRef.current - pud.lane) < 0.52) {
+            pud.splashed = true;
+            puddleSlipRef.current = 1;
+            const px = pProj.left + (pProj.roadW / 3) * (pud.lane + 0.5);
+            spawnParticles(px, playerY + 14 * dpr, 8, '#bae6fd', 140 * dpr, 0.7);
+            spawnTag('LICIN', px, playerY - 40 * vehScaleBase, '#bae6fd');
+          }
+        }
+
+        for (const mg of movingGatesRef.current) {
+          mg.gapLane = getMovingGateGapLane(mg, animTime);
+          if (mg.hit) continue;
+          const rel = mg.z - distRef.current;
+          if (Math.abs(rel) < 34 && Math.round(laneVisualRef.current) !== mg.gapLane) {
+            mg.hit = true;
+            slowTimerRef.current = Math.max(slowTimerRef.current, raceTune.slowDuration * 0.9);
+            shakeRef.current = 1;
+            sound.wrong();
+            vibrate([32, 24, 32]);
+            spawnParticles(vxNow, playerY - 6 * dpr, 12, '#f59e0b', 195 * dpr);
+            spawnTag('TERTAHAN', vxNow, playerY - 52 * vehScaleBase, '#fde047');
+          }
+        }
 
         for (const ob of obstaclesRef.current) {
           if (ob.hit) continue;
           const rel = ob.z - distRef.current;
-          if (Math.abs(rel) < 26 && Math.round(laneVisualRef.current) === ob.lane) {
+          if (Math.abs(rel) < 34 && Math.abs(laneVisualRef.current - ob.lane) < 0.44) {
             ob.hit = true;
             slowTimerRef.current = raceTune.slowDuration;
+            shakeRef.current = 1;
             sound.wrong();
-            const ox = roadLeft + laneW * (ob.lane + 0.5);
-            const oy = playerY - rel * pxPerUnit;
-            spawnDebris(ox, oy, unit);
-            shakeRef.current = Math.max(shakeRef.current, 0.55);
-            flashRef.current = { color: '239, 68, 68', a: 0.32 };
-            addFloat('Aduh!', ox, oy - 30 * unit, '#fecaca', 1.1);
-          } else if (!ob.passed && rel < -26) {
-            ob.passed = true;
-            const lc = laneChangeRef.current;
-            if (lc.from === ob.lane && animTime - lc.at < 0.5) {
-              const ox = roadLeft + laneW * (ob.lane + 0.5);
-              addFloat('Nyaris!', ox, playerY - 50 * unit, '#fde047', 1);
-              spawnSparks(roadLeft + laneW * (laneVisualRef.current + 0.5), playerY, unit, 10, ['#fde047', '#ffffff']);
-            }
+            vibrate([32, 24, 32]);
+            spawnParticles(pProj.left + (pProj.roadW / 3) * (ob.lane + 0.5), playerY, 10, '#fb923c', 180 * dpr);
+            spawnTag('MELAMBAT', vxNow, playerY - 46 * vehScaleBase, '#fca5a5');
+          }
+        }
+
+        for (const star of starsRef.current) {
+          if (star.taken) continue;
+          const rel = star.z - distRef.current;
+          if (Math.abs(rel) < 42 && Math.abs(laneVisualRef.current - star.lane) < 0.52) {
+            star.taken = true;
+            coinsRef.current += 1;
+            boostChargeRef.current = Math.min(3, +(boostChargeRef.current + (star.kind === 'data' ? 0.3 : 0.25)).toFixed(2));
+            sound.collect();
+            vibrate(9);
+            awardXpOnce(`s:race-coin:${game.id}:${Math.round(star.z)}:${star.lane}`, 'skill', XP_RULES.secretCollect);
+            const sx = pProj.left + (pProj.roadW / 3) * (star.lane + 0.5);
+            const isData = star.kind === 'data';
+            spawnParticles(sx, playerY - 10 * dpr, 10, isData ? '#38bdf8' : '#facc15', 160 * dpr);
+            spawnTag(isData ? '+DATA TURBO' : '+25% TURBO', sx, playerY - 48 * vehScaleBase, isData ? '#7dd3fc' : '#fde047');
           }
         }
 
@@ -379,10 +1206,99 @@ export function QuizRacingGame({
           if (triggeredIdsRef.current.has(m.id)) continue;
           if (distRef.current >= checkpointZs[i]) {
             triggeredIdsRef.current.add(m.id);
-            sound.open();
-            buzz(20);
-            flashRef.current = { color: '255, 255, 255', a: 0.45 };
-            spawnSparks(w / 2, playerY - 20 * unit, unit, 26, ['#7dd3fc', '#ffffff', '#fde047']);
+            gatePassedAtRef.current.set(m.id, animTime);
+            const dg = driveGateMap.get(m.id);
+            if (dg) {
+              const laneChoice = Math.max(0, Math.min(2, Math.round(laneRef.current)));
+              const optIdx = dg.laneToOpt[laneChoice];
+              if (optIdx >= 0) {
+                const expected = typeof m.correctIndex === 'number' ? m.correctIndex : 0;
+                const ok = optIdx === expected;
+                const nextScore = scoreRef.current + (ok ? m.points : 0);
+                const nextCorrect = correctRef.current + (ok ? 1 : 0);
+                const nextWrong = wrongRef.current + (ok ? 0 : 1);
+                const nextDone = answeredRef.current + 1;
+                scoreRef.current = nextScore;
+                correctRef.current = nextCorrect;
+                wrongRef.current = nextWrong;
+                answeredRef.current = nextDone;
+                setScore(nextScore);
+                setCorrectCount(nextCorrect);
+                setWrongCount(nextWrong);
+                setAnsweredCount(nextDone);
+                gateOutcomeRef.current.set(m.id, ok ? 'ok' : 'wrong');
+                if (ok) {
+                  const nextStreak = streakRef.current + 1;
+                  streakRef.current = nextStreak;
+                  setStreak(nextStreak);
+                  boostTimerRef.current = 1.95;
+                  boostChargeRef.current = Math.min(3, +(boostChargeRef.current + 0.75).toFixed(2));
+                  shakeRef.current = 0.55;
+                  sound.checkpoint();
+                  sound.boost();
+                  if (nextStreak >= 2) sound.combo(nextStreak);
+                  recordQuestionAttempt({
+                    gameId: game.id,
+                    questionId: m.id,
+                    category: m.category || m.title,
+                    correct: true,
+                  });
+                  awardXpOnce(`s:race-gate:${game.id}:${m.id}`, 'skill', XP_RULES.racingGateSkill);
+                  spawnCheckpointBurst(pProj.centerX, playerY - 44 * vehScaleBase, dpr, false);
+                  spawnTag(`BENAR +${m.points}`, pProj.centerX, playerY - 72 * vehScaleBase, '#a7f3d0');
+                  showDriveToast(true, `Gerbang ${i + 1} Benar!`, `+${m.points} poin · +100 Knowledge XP`);
+                } else {
+                  streakRef.current = 0;
+                  setStreak(0);
+                  slowTimerRef.current = 1.35;
+                  boostChargeRef.current = Math.max(0, +(boostChargeRef.current - 0.25).toFixed(2));
+                  sound.wrong();
+                  vibrate([26, 22, 26]);
+                  recordQuestionAttempt({
+                    gameId: game.id,
+                    questionId: m.id,
+                    category: m.category || m.title,
+                    correct: false,
+                  });
+                  const prevWrong = gateWrongCountsRef.current.get(m.id) || 0;
+                  gateWrongCountsRef.current.set(m.id, prevWrong + 1);
+                  spawnParticles(pProj.centerX, playerY - 24 * vehScaleBase, 10, '#fb923c', 175 * dpr);
+                  spawnTag('GERBANG TERKUNCI', pProj.centerX, playerY - 70 * vehScaleBase, '#fde047');
+                  if (!getMasteryState().practiceMode) {
+                    if (!penalizedGatesRef.current.has(m.id) && prevWrong >= 1) {
+                      penalizedGatesRef.current.add(m.id);
+                      recoveryTargetDistRef.current = Math.max(0, checkpointZs[i] - 240);
+                    }
+                    setRecoveryGateIdx(i);
+                    setRecoveryMission(m);
+                  } else {
+                    showDriveToast(
+                      false,
+                      `Gerbang ${i + 1} belum tepat`,
+                      'Mode latihan aktif — pahami konsepnya tanpa mundur.',
+                    );
+                  }
+                }
+                onProgress?.({
+                  score: nextScore,
+                  stars: nextCorrect,
+                  starsTotal: missions.length,
+                  missionsDone: nextDone,
+                  missionsTotal: missions.length,
+                  correctCount: nextCorrect,
+                  wrongCount: nextWrong,
+                  elapsedSec: elapsedRef.current,
+                  nearbyMissionId: null,
+                  status: 'playing',
+                });
+                setApproachMission(null);
+                continue;
+              }
+            }
+            sound.checkpoint();
+            spawnCheckpointBurst(pProj.centerX, playerY - 44 * vehScaleBase, dpr, false);
+            spawnTag(`CP ${i + 1} ✓`, pProj.centerX, playerY - 68 * vehScaleBase, '#a7f3d0');
+            setApproachMission(null);
             setActiveMission(m);
             setPickedIndex(null);
             setFeedback(null);
@@ -394,340 +1310,1126 @@ export function QuizRacingGame({
 
         if (distRef.current >= trackLength && !completedRef.current) {
           completedRef.current = true;
+          gatePassedAtRef.current.set('__finish__', animTime);
+          gateOutcomeRef.current.set('__finish__', 'ok');
           sound.win();
+          if (!finishConfettiRef.current) {
+            finishConfettiRef.current = true;
+            spawnCheckpointBurst(pProj.centerX, playerY - 48 * vehScaleBase, dpr, true);
+            for (let c = 0; c < 4; c++) {
+              spawnParticles(vxNow + (c - 1.5) * 48 * dpr, playerY - 24 * dpr, 6, CONFETTI_COLORS[c % CONFETTI_COLORS.length], 230 * dpr);
+            }
+          }
+          setApproachMission(null);
+          setPhase('finished');
           setProgressPct(100);
-          flashRef.current = { color: '255, 255, 255', a: 0.55 };
-          spawnConfetti(w, h, unit, 160);
-          addFloat('FINISH!', w / 2, h * 0.38, '#fde047', 2.4);
-          finishTimerRef.current = window.setTimeout(() => setPhase('finished'), reduceMotion ? 250 : 1500);
+          setNextCpInfo(null);
         }
 
-        if (boostTimerRef.current > 0 && Math.random() < 0.9) spawnExhaust(roadLeft + laneW * (laneVisualRef.current + 0.5), playerY, unit, true);
-
-        if (ts - lastHud > 120) {
+        if (ts - lastHud > 110) {
           lastHud = ts;
           setProgressPct(Math.min(100, Math.round((distRef.current / trackLength) * 100)));
-          setSpeedHud(Math.round(speedRef.current * 0.45));
+          setSpeedHud(Math.round(speedRef.current * 0.48));
+          setCoinsCollected(coinsRef.current);
+          setBoostCharge(boostChargeRef.current);
+          const nextIdx = missions.findIndex(m => !triggeredIdsRef.current.has(m.id));
+          if (nextIdx >= 0) {
+            const distUnits = Math.max(0, checkpointZs[nextIdx] - distRef.current);
+            const approaching = distUnits <= visibleAhead * 0.48;
+            setNextCpInfo({ index: nextIdx + 1, distMeters: Math.round(distUnits / 5), approaching });
+            const nextM = missions[nextIdx];
+            if (driveGateMap.has(nextM.id) && distUnits <= visibleAhead * 0.96) {
+              setApproachMission({ index: nextIdx, mission: nextM, isTwoChoice: nextM.options.length === 2 });
+            } else {
+              setApproachMission(null);
+            }
+          } else {
+            setNextCpInfo(null);
+            setApproachMission(null);
+          }
         }
       }
 
-      const moving = !st.paused && st.phase !== 'quiz';
-      const boosting = boostTimerRef.current > 0;
-      zoom += ((boosting && !reduceMotion ? 1.045 : 1) - zoom) * Math.min(1, dt * 4);
-      const scroll = distRef.current * pxPerUnit;
+      if (st.phase === 'finished' && !st.paused && particlesRef.current.length < 22 && Math.random() < 0.16) {
+        spawnParticles(
+          w * (0.18 + Math.random() * 0.64),
+          h * 0.24,
+          4,
+          CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+          190 * dpr,
+        );
+      }
 
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const pool = particlesRef.current;
+      for (let i = pool.length - 1; i >= 0; i--) {
+        const pt = pool[i];
+        pt.life += dt;
+        const damp = pt.drag ? Math.max(0, 1 - pt.drag * dt) : 1;
+        pt.vx *= damp;
+        pt.vy *= damp;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 150 * dpr * (pt.gravityScale ?? 1) * dt;
+        if (pt.vRot) pt.rot = (pt.rot || 0) + pt.vRot * dt;
+        if (pt.life >= pt.maxLife) pool.splice(i, 1);
+      }
+
+      const tagPool = tagsRef.current;
+      for (let i = tagPool.length - 1; i >= 0; i--) {
+        tagPool[i].life += dt;
+        tagPool[i].y -= 52 * dpr * dt;
+        if (tagPool[i].life >= tagPool[i].maxLife) tagPool.splice(i, 1);
+      }
+
       ctx.save();
-      if (shakeRef.current > 0 && !reduceMotion) {
-        const mag = shakeRef.current * 16 * unit;
-        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
-      }
-      if (moving) shakeRef.current = Math.max(0, shakeRef.current - dt * 1.6);
-      if (zoom !== 1) {
-        ctx.translate(w / 2, playerY);
-        ctx.scale(zoom, zoom);
-        ctx.translate(-w / 2, -playerY);
+      if (shakeRef.current > 0 && !reducedMotion) {
+        const mag = shakeRef.current * 6 * dpr;
+        ctx.translate(
+          Math.sin(animTime * 68) * mag,
+          Math.cos(animTime * 54) * mag * 0.65,
+        );
       }
 
-      const bgG = ctx.createLinearGradient(0, 0, w, 0);
-      bgG.addColorStop(0, '#1f9d4d');
-      bgG.addColorStop(0.5, '#27ae5a');
-      bgG.addColorStop(1, '#1f9d4d');
-      ctx.fillStyle = bgG;
-      ctx.fillRect(-w * 0.1, -h * 0.1, w * 1.2, h * 1.2);
+      const turfGrad = ctx.createLinearGradient(0, horizonY, w, horizonY);
+      turfGrad.addColorStop(0, curZone.turfEdge);
+      turfGrad.addColorStop(0.5, curZone.turfBase);
+      turfGrad.addColorStop(1, curZone.turfEdge);
+      ctx.fillStyle = turfGrad;
+      ctx.fillRect(-20, horizonY, w + 40, h - horizonY + 20);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
-      const grassStripe = scroll % 120;
-      for (let y = -120; y < h + 120; y += 120) ctx.fillRect(-w * 0.1, y + grassStripe, w * 1.2, 60);
+      const turfBandStep = 190;
+      const firstBand = Math.floor((distRef.current - 260) / turfBandStep) * turfBandStep;
+      for (let z = firstBand; z <= distRef.current + visibleAhead; z += turfBandStep) {
+        const p0 = projectZ(z);
+        const p1 = projectZ(z + turfBandStep * 0.52);
+        if (p1.y < horizonY || p0.y > h + 30) continue;
+        const idx = Math.abs(Math.floor(z / turfBandStep));
+        const bandZone = getZoneNow(z).zone;
+        ctx.fillStyle =
+          bandZone.id === 'bridge'
+            ? idx % 2 === 0
+              ? 'rgba(186, 230, 253, 0.24)'
+              : 'rgba(12, 74, 110, 0.28)'
+            : bandZone.id === 'neon'
+              ? idx % 2 === 0
+                ? 'rgba(236, 72, 153, 0.08)'
+                : 'rgba(34, 211, 238, 0.06)'
+              : idx % 2 === 0
+                ? 'rgba(255, 255, 255, 0.065)'
+                : 'rgba(0, 0, 0, 0.07)';
+        ctx.fillRect(-20, Math.max(horizonY, p1.y), w + 40, Math.max(0, p0.y - Math.max(horizonY, p1.y)));
+      }
 
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.fillRect(roadLeft - 18, -h * 0.1, 8, h * 1.2);
-      ctx.fillRect(roadLeft + roadW + 10, -h * 0.1, 8, h * 1.2);
+      const segs = 14;
+      ctx.save();
+      ctx.beginPath();
+      for (let s = 0; s <= segs; s++) {
+        const sy = horizonY + ((h - horizonY + 24) * s) / segs;
+        const pp = projectFromY(sy);
+        if (s === 0) ctx.moveTo(pp.left, sy);
+        else ctx.lineTo(pp.left, sy);
+      }
+      for (let s = segs; s >= 0; s--) {
+        const sy = horizonY + ((h - horizonY + 24) * s) / segs;
+        const pp = projectFromY(sy);
+        ctx.lineTo(pp.left + pp.roadW, sy);
+      }
+      ctx.closePath();
+      ctx.clip();
 
-      const sideSpace = roadLeft - 34;
-      if (sideSpace > 36) {
-        const r0 = Math.floor((scroll - h - 160) / 150);
-        const r1 = Math.floor((scroll + 160) / 150);
-        for (let r = r0; r <= r1; r++) {
-          const y = scroll - r * 150 + rnd(r * 3.3) * 40;
-          for (const side of [-1, 1]) {
-            const seed = r * 2 + (side > 0 ? 1 : 0);
-            if (rnd(seed) < 0.18) continue;
-            const off = 28 + rnd(seed + 9) * Math.max(0, sideSpace - 56);
-            const x = side < 0 ? roadLeft - 30 - off : roadLeft + roadW + 30 + off;
-            const size = (16 + rnd(seed + 4) * 12) * unit;
-            if (rnd(seed + 2) > 0.3) {
-              const sway = Math.sin(animTime * 1.6 + seed) * 1.5 * unit;
-              ctx.fillStyle = 'rgba(0,0,0,0.16)';
-              ctx.beginPath();
-              ctx.ellipse(x + 5, y + size * 0.55, size * 1.05, size * 0.8, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = '#166534';
-              ctx.beginPath();
-              ctx.arc(x + sway, y, size, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = '#22a653';
-              ctx.beginPath();
-              ctx.arc(x - size * 0.2 + sway, y - size * 0.25, size * 0.7, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = 'rgba(190, 242, 100, 0.35)';
-              ctx.beginPath();
-              ctx.arc(x - size * 0.35 + sway, y - size * 0.4, size * 0.32, 0, Math.PI * 2);
-              ctx.fill();
-            } else {
-              const cols = ['#fb7185', '#fde047', '#ffffff', '#c4b5fd'];
-              for (let k = 0; k < 4; k++) {
-                ctx.fillStyle = cols[Math.floor(rnd(seed + k) * cols.length)];
-                ctx.beginPath();
-                ctx.arc(x + (k - 1.5) * 9 * unit, y + (k % 2) * 8 * unit, 3.2 * unit, 0, Math.PI * 2);
-                ctx.fill();
-              }
+      if (asphaltPattern) {
+        const patOffY = (distRef.current * 0.95) % 128;
+        ctx.save();
+        ctx.translate(0, patOffY);
+        ctx.fillStyle = asphaltPattern;
+        ctx.fillRect(0, horizonY - 140, w, h - horizonY + 280);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, horizonY, w, h - horizonY);
+      }
+
+      ctx.fillStyle = curZone.roadTint;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      const sheen = ctx.createLinearGradient(0, horizonY, 0, h);
+      sheen.addColorStop(0, 'rgba(15,23,42,0.45)');
+      sheen.addColorStop(0.4, curZone.id === 'storm' ? 'rgba(186,230,253,0.08)' : 'rgba(255,255,255,0.02)');
+      sheen.addColorStop(1, curZone.id === 'storm' ? 'rgba(186,230,253,0.16)' : 'rgba(255,255,255,0.08)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      ctx.fillStyle = boostTimerRef.current > 0 ? 'rgba(250, 204, 21, 0.16)' : 'rgba(56, 189, 248, 0.1)';
+      ctx.beginPath();
+      for (let s = 0; s <= segs; s++) {
+        const sy = horizonY + ((h - horizonY + 24) * s) / segs;
+        const pp = projectFromY(sy);
+        ctx.lineTo(pp.left + (pp.roadW / 3) * laneVisualRef.current, sy);
+      }
+      for (let s = segs; s >= 0; s--) {
+        const sy = horizonY + ((h - horizonY + 24) * s) / segs;
+        const pp = projectFromY(sy);
+        ctx.lineTo(pp.left + (pp.roadW / 3) * (laneVisualRef.current + 1), sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      for (const sp of branchSplitsRef.current) {
+        if (sp.z + sp.len < distRef.current - 120 || sp.z > distRef.current + visibleAhead) continue;
+        const zStart = Math.max(distRef.current - 60, sp.z);
+        const zEnd = Math.min(distRef.current + visibleAhead, sp.z + sp.len);
+        if (zEnd <= zStart) continue;
+        const p0 = projectZ(zStart);
+        const p1 = projectZ(zEnd);
+        const safeL0 = p0.left + (p0.roadW / 3) * sp.safeLane;
+        const safeR0 = safeL0 + p0.roadW / 3;
+        const safeL1 = p1.left + (p1.roadW / 3) * sp.safeLane;
+        const safeR1 = safeL1 + p1.roadW / 3;
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(safeL0, p0.y);
+        ctx.lineTo(safeR0, p0.y);
+        ctx.lineTo(safeR1, p1.y);
+        ctx.lineTo(safeL1, p1.y);
+        ctx.closePath();
+        ctx.fill();
+
+        const bonL0 = p0.left + (p0.roadW / 3) * sp.bonusLane;
+        const bonR0 = bonL0 + p0.roadW / 3;
+        const bonL1 = p1.left + (p1.roadW / 3) * sp.bonusLane;
+        const bonR1 = bonL1 + p1.roadW / 3;
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(bonL0, p0.y);
+        ctx.lineTo(bonR0, p0.y);
+        ctx.lineTo(bonR1, p1.y);
+        ctx.lineTo(bonL1, p1.y);
+        ctx.closePath();
+        ctx.fill();
+
+        if (sp.z > distRef.current - 40 && sp.z < distRef.current + visibleAhead * 0.9) {
+          const mp = projectZ(sp.z + 20);
+          const fpx = Math.max(8 * dpr, Math.round(11 * dpr * Math.max(0.65, mp.scale)));
+          ctx.font = `900 ${fpx}px "Plus Jakarta Sans", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const sx = mp.left + (mp.roadW / 3) * (sp.safeLane + 0.5);
+          const bx = mp.left + (mp.roadW / 3) * (sp.bonusLane + 0.5);
+          ctx.fillStyle = '#064e3b';
+          ctx.fillRect(sx - 28 * dpr * mp.scale, mp.y - 10 * dpr * mp.scale, 56 * dpr * mp.scale, 20 * dpr * mp.scale);
+          ctx.fillStyle = '#86efac';
+          ctx.fillText(sp.labelSafe, sx, mp.y);
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(bx - 30 * dpr * mp.scale, mp.y - 10 * dpr * mp.scale, 60 * dpr * mp.scale, 20 * dpr * mp.scale);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText(sp.labelBonus, bx, mp.y);
+        }
+      }
+
+      const curbStep = 92;
+      const firstCurb = Math.floor((distRef.current - 220) / curbStep) * curbStep;
+      for (let z = firstCurb; z <= distRef.current + visibleAhead; z += curbStep) {
+        const p0 = projectZ(z);
+        const p1 = projectZ(z + curbStep);
+        if (p1.y > h + 40 || p0.y < horizonY) continue;
+        const isA = Math.abs(Math.floor(z / curbStep)) % 2 === 0;
+        const cw0 = 15 * dpr * p0.scale;
+        const cw1 = 15 * dpr * p1.scale;
+        const cz = getZoneNow(z).zone;
+        ctx.fillStyle = isA ? cz.curbA : cz.curbB;
+
+        ctx.beginPath();
+        ctx.moveTo(p0.left - cw0, p0.y);
+        ctx.lineTo(p0.left, p0.y);
+        ctx.lineTo(p1.left, p1.y);
+        ctx.lineTo(p1.left - cw1, p1.y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(p0.left + p0.roadW, p0.y);
+        ctx.lineTo(p0.left + p0.roadW + cw0, p0.y);
+        ctx.lineTo(p1.left + p1.roadW + cw1, p1.y);
+        ctx.lineTo(p1.left + p1.roadW, p1.y);
+        ctx.closePath();
+        ctx.fill();
+
+        if (isA) {
+          const dashH0 = p0.y;
+          const dashH1 = p1.y;
+          const dl0 = Math.max(2, 6.5 * dpr * p0.scale);
+          const dl1 = Math.max(1.5, 6.5 * dpr * p1.scale);
+          ctx.fillStyle = cz.dashColor;
+          for (const laneSplit of [1, 2]) {
+            const x0 = p0.left + (p0.roadW * laneSplit) / 3;
+            const x1 = p1.left + (p1.roadW * laneSplit) / 3;
+            ctx.beginPath();
+            ctx.moveTo(x0 - dl0 * 0.5, dashH0);
+            ctx.lineTo(x0 + dl0 * 0.5, dashH0);
+            ctx.lineTo(x1 + dl1 * 0.5, dashH1);
+            ctx.lineTo(x1 - dl1 * 0.5, dashH1);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      const startZ = 0;
+      if (startZ > distRef.current - 200 && startZ < distRef.current + visibleAhead) {
+        const sp = projectZ(startZ);
+        if (sp.y >= horizonY && sp.y <= h + 40) {
+          const sq = sp.roadW / 12;
+          const sh = Math.max(4, sq * 0.65);
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 12; c++) {
+              ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(15,23,42,0.85)';
+              ctx.fillRect(sp.left + c * sq, sp.y - sh + r * sh, sq + 0.5, sh + 0.5);
             }
           }
         }
       }
 
-      const roadG = ctx.createLinearGradient(roadLeft, 0, roadLeft + roadW, 0);
-      roadG.addColorStop(0, '#2b3646');
-      roadG.addColorStop(0.5, '#3b4a5f');
-      roadG.addColorStop(1, '#2b3646');
-      ctx.fillStyle = roadG;
-      ctx.fillRect(roadLeft, -h * 0.1, roadW, h * 1.2);
+      const propStep = 230;
+      const maxPropZ = distRef.current + visibleAhead;
+      const firstProp = Math.floor((distRef.current - 160) / propStep) * propStep;
+      for (let z = Math.floor(maxPropZ / propStep) * propStep; z >= firstProp; z -= propStep) {
+        const pp = projectZ(z);
+        if (pp.y < horizonY - 8 * dpr || pp.y > h + 60 * dpr) continue;
+        const propIdx = Math.abs(Math.floor(z / propStep));
+        const ps = pp.scale;
+        const pz = getZoneNow(z).zone;
+        const nearGate = checkpointZs.some(gz => Math.abs(gz - z) < 120) || Math.abs(trackLength - z) < 120;
+        if (nearGate) continue;
 
-      ctx.fillStyle = 'rgba(255,255,255,0.035)';
-      for (let y = -200; y < h + 200; y += 200) ctx.fillRect(roadLeft, y + (scroll % 200), roadW, 2);
+        const drawSideProp = (side: -1 | 1) => {
+          const xEdge = side === -1 ? pp.left : pp.left + pp.roadW;
+          const offset = (26 + 52) * dpr * ps;
+          const px = xEdge + side * offset;
+          if (px < -90 * dpr || px > w + 90 * dpr) return;
 
-      const curbH = 44;
-      const curbOff = scroll % (curbH * 2);
-      for (let y = -curbH * 2; y < h + curbH * 2; y += curbH) {
-        const isRed = Math.floor((y - curbOff) / curbH) % 2 === 0;
-        ctx.fillStyle = isRed ? '#ef4444' : '#f8fafc';
-        rr(ctx, roadLeft - 11, y + curbOff, 11, curbH - 1, 3);
-        rr(ctx, roadLeft + roadW, y + curbOff, 11, curbH - 1, 3);
+          if (pz.id === 'bridge') {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(xEdge + side * 18 * dpr * ps - 4 * dpr * ps, pp.y - 42 * dpr * ps, 8 * dpr * ps, 48 * dpr * ps);
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(xEdge + side * 18 * dpr * ps, pp.y - 44 * dpr * ps, 5 * dpr * ps, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+          }
+
+          if (pz.id === 'neon') {
+            const bh = (36 + (propIdx % 3) * 18) * dpr * ps;
+            const bw = 34 * dpr * ps;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(px - bw * 0.5, pp.y - bh, bw, bh + 4 * dpr * ps);
+            ctx.fillStyle = propIdx % 2 === 0 ? '#ec4899' : '#22d3ee';
+            ctx.fillRect(px - bw * 0.5 + 3 * dpr * ps, pp.y - bh + 4 * dpr * ps, bw - 6 * dpr * ps, 4 * dpr * ps);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.72)';
+            for (let wy = 14; wy < bh / (dpr * ps) - 8; wy += 12) {
+              ctx.fillRect(px - bw * 0.28, pp.y - wy * dpr * ps, 6 * dpr * ps, 5 * dpr * ps);
+              ctx.fillRect(px + bw * 0.08, pp.y - wy * dpr * ps, 6 * dpr * ps, 5 * dpr * ps);
+            }
+            return;
+          }
+
+          if (pz.id === 'storm') {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(px - 3 * dpr * ps, pp.y - 44 * dpr * ps, 6 * dpr * ps, 48 * dpr * ps);
+            ctx.fillStyle = propIdx % 2 === 0 ? '#facc15' : '#94a3b8';
+            ctx.beginPath();
+            ctx.arc(px, pp.y - 45 * dpr * ps, 6 * dpr * ps, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
+            ctx.beginPath();
+            ctx.arc(px, pp.y - 45 * dpr * ps, 16 * dpr * ps, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+          }
+
+          if (pz.id === 'final') {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(px - 30 * dpr * ps, pp.y - 28 * dpr * ps, 60 * dpr * ps, 32 * dpr * ps);
+            for (let b = 0; b < 5; b++) {
+              ctx.fillStyle = b % 2 === 0 ? '#facc15' : '#f97316';
+              ctx.fillRect(px - 28 * dpr * ps + b * 11 * dpr * ps, pp.y - 26 * dpr * ps, 9 * dpr * ps, 10 * dpr * ps);
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(px - 30 * dpr * ps, pp.y - 31 * dpr * ps, 60 * dpr * ps, 4 * dpr * ps);
+            return;
+          }
+
+          const kind = (propIdx + (side === 1 ? 1 : 0)) % 4;
+          if (kind === 0) {
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(px - 28 * dpr * ps, pp.y - 10 * dpr * ps, 56 * dpr * ps, 22 * dpr * ps);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(px - 24 * dpr * ps, pp.y - 26 * dpr * ps, 48 * dpr * ps, 28 * dpr * ps);
+            for (let b = 0; b < 4; b++) {
+              ctx.fillStyle = b % 2 === 0 ? (side === -1 ? '#0284c7' : '#f59e0b') : '#1e293b';
+              ctx.fillRect(px - 24 * dpr * ps + b * 12 * dpr * ps, pp.y - 26 * dpr * ps, 12 * dpr * ps, 28 * dpr * ps);
+            }
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(px - 26 * dpr * ps, pp.y - 29 * dpr * ps, 52 * dpr * ps, 4 * dpr * ps);
+          } else if (kind === 2) {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(px - 2.5 * dpr * ps, pp.y - 36 * dpr * ps, 5 * dpr * ps, 40 * dpr * ps);
+            ctx.fillStyle = side === -1 ? '#0ea5e9' : '#f43f5e';
+            ctx.beginPath();
+            ctx.moveTo(px, pp.y - 36 * dpr * ps);
+            ctx.lineTo(px - side * 24 * dpr * ps, pp.y - 27 * dpr * ps + Math.sin(animTime * 8 + propIdx) * 2.5 * dpr * ps);
+            ctx.lineTo(px, pp.y - 18 * dpr * ps);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.beginPath();
+            ctx.ellipse(px + 4 * dpr * ps, pp.y + 4 * dpr * ps, 22 * dpr * ps, 9 * dpr * ps, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#14532d';
+            ctx.beginPath();
+            ctx.arc(px, pp.y - 10 * dpr * ps, 22 * dpr * ps, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(px - 4 * dpr * ps, pp.y - 14 * dpr * ps, 15 * dpr * ps, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath();
+            ctx.arc(px - 8 * dpr * ps, pp.y - 18 * dpr * ps, 6 * dpr * ps, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        };
+
+        drawSideProp(-1);
+        drawSideProp(1);
       }
 
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      const dashOff = scroll % 88;
-      for (let y = -88; y < h + 88; y += 88) {
-        rr(ctx, roadLeft + laneW - 3, y + dashOff, 6, 44, 3);
-        rr(ctx, roadLeft + laneW * 2 - 3, y + dashOff, 6, 44, 3);
-      }
+      const drawCheckpointGate = (
+        worldZ: number,
+        labelText: string,
+        shortNum: string,
+        accentHex: string,
+        passedAt: number | undefined,
+        isFinish: boolean,
+        laneLabels?: [string, string, string],
+        outcome?: 'ok' | 'wrong',
+      ) => {
+        const gp = projectZ(worldZ);
+        if (gp.norm > 1.02 || gp.y > h + 90 * dpr || gp.y < horizonY - 24 * dpr) return;
 
-      const finY = playerY - (trackLength - distRef.current) * pxPerUnit;
-      if (finY > -80 && finY < h + 80) {
-        const sq = roadW / 12;
-        for (let r = 0; r < 2; r++) {
-          for (let c = 0; c < 12; c++) {
-            ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
-            ctx.fillRect(roadLeft + c * sq, finY - sq + r * sq, sq, sq);
+        const gs = gp.scale;
+        const approaching = !passedAt && gp.norm <= 0.44 && gp.norm > 0;
+        const passAge = typeof passedAt === 'number' ? animTime - passedAt : -1;
+        const pulseDur = 1.45;
+        const isFlashing = !reducedMotion && passAge >= 0 && passAge < pulseDur;
+        const isPassed = typeof passedAt === 'number';
+        const isWrongPass = isPassed && outcome === 'wrong';
+        const showFullLabel = isFinish || approaching || isPassed;
+        const laneEdgePad = 14 * dpr * gs;
+        const leftPylonX = gp.left - laneEdgePad;
+        const rightPylonX = gp.left + gp.roadW + laneEdgePad;
+        const pylonW = 14 * dpr * gs;
+        const archH = Math.max(24 * dpr, (isFinish ? 92 : 82) * dpr * gs);
+        const beamTopY = gp.y - archH;
+        const breathe = isPassed ? 0.55 + 0.45 * Math.sin(animTime * 4.2) : 0;
+        const passT = isFlashing ? Math.min(1, passAge / pulseDur) : 0;
+        const easeOut = 1 - Math.pow(1 - passT, 3);
+        const pulseGlow = isFlashing ? (1 - passT) * (1 - passT * 0.25) : 0;
+        const glowRgb = isFinish ? '250, 204, 21' : isWrongPass ? '251, 146, 60' : '52, 211, 153';
+        const coreRgb = isFinish ? '254, 249, 195' : isWrongPass ? '254, 215, 170' : '167, 243, 208';
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(gp.centerX, gp.y + 4 * dpr * gs, gp.roadW * 0.56, 7 * dpr * gs, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isPassed) {
+          const bloomR = gp.roadW * 0.62 + (isFlashing ? easeOut * gp.roadW * 0.42 : 0);
+          const bloomAlpha = Math.min(0.75, 0.14 + breathe * 0.1 + pulseGlow * 0.48);
+          const bloomGrad = ctx.createRadialGradient(
+            gp.centerX,
+            gp.y - archH * 0.48,
+            4 * dpr * gs,
+            gp.centerX,
+            gp.y - archH * 0.48,
+            bloomR,
+          );
+          bloomGrad.addColorStop(0, `rgba(${coreRgb}, ${bloomAlpha.toFixed(3)})`);
+          bloomGrad.addColorStop(0.45, `rgba(${glowRgb}, ${(bloomAlpha * 0.48).toFixed(3)})`);
+          bloomGrad.addColorStop(1, `rgba(${glowRgb}, 0)`);
+          ctx.fillStyle = bloomGrad;
+          ctx.beginPath();
+          ctx.ellipse(gp.centerX, gp.y - archH * 0.48, bloomR, archH * 1.15, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (isFinish) {
+          const sq = gp.roadW / 12;
+          const sh = Math.max(4, 11 * dpr * gs);
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 12; c++) {
+              ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
+              ctx.fillRect(gp.left + c * sq, gp.y - sh + r * sh, sq + 0.5, sh + 0.5);
+            }
+          }
+          if (isPassed) {
+            ctx.fillStyle = `rgba(250, 204, 21, ${(0.2 + breathe * 0.15 + pulseGlow * 0.45).toFixed(3)})`;
+            ctx.fillRect(gp.left, gp.y - sh - 3 * dpr * gs, gp.roadW, sh * 2 + 6 * dpr * gs);
+          }
+        } else {
+          if (isPassed) {
+            const stripGlow = 0.28 + breathe * 0.18 + pulseGlow * 0.45;
+            ctx.fillStyle = `rgba(${glowRgb}, ${stripGlow.toFixed(3)})`;
+            ctx.fillRect(gp.left - 8 * dpr * gs, gp.y - 9 * dpr * gs, gp.roadW + 16 * dpr * gs, Math.max(6, 18 * dpr * gs));
+          }
+          ctx.fillStyle = isPassed
+            ? isWrongPass
+              ? 'rgba(251, 146, 60, 0.85)'
+              : 'rgba(52, 211, 153, 0.85)'
+            : approaching
+              ? 'rgba(56, 189, 248, 0.48)'
+              : 'rgba(255, 255, 255, 0.4)';
+          ctx.fillRect(gp.left, gp.y - 3.5 * dpr * gs, gp.roadW, Math.max(2.5, 7 * dpr * gs));
+        }
+
+        if (isFlashing) {
+          const beamAlpha = pulseGlow * 0.42;
+          const beamH = archH * (1.2 + easeOut * 0.9);
+          const beamW = pylonW * (2.4 - easeOut * 0.8);
+          for (const px of [leftPylonX, rightPylonX]) {
+            const pGrad = ctx.createLinearGradient(px, gp.y, px, gp.y - beamH);
+            pGrad.addColorStop(0, `rgba(${coreRgb}, ${beamAlpha.toFixed(3)})`);
+            pGrad.addColorStop(0.55, `rgba(${glowRgb}, ${(beamAlpha * 0.65).toFixed(3)})`);
+            pGrad.addColorStop(1, `rgba(${glowRgb}, 0)`);
+            ctx.fillStyle = pGrad;
+            ctx.fillRect(px - beamW * 0.5, gp.y - beamH, beamW, beamH);
           }
         }
-        ctx.fillStyle = '#e2e8f0';
-        rr(ctx, roadLeft - 16, finY - sq - 10, 14, sq * 2 + 20, 6);
-        rr(ctx, roadLeft + roadW + 2, finY - sq - 10, 14, sq * 2 + 20, 6);
-      }
 
-      for (let i = 0; i < missions.length; i++) {
-        const m = missions[i];
-        const gy = playerY - (checkpointZs[i] - distRef.current) * pxPerUnit;
-        if (gy < -60 || gy > h + 60) continue;
-        const done = triggeredIdsRef.current.has(m.id);
-        const base = done ? '16, 185, 129' : '56, 189, 248';
-        const pulse = done ? 0.5 : 0.45 + Math.sin(animTime * 6) * 0.15;
-        const band = ctx.createLinearGradient(0, gy - 26, 0, gy + 26);
-        band.addColorStop(0, `rgba(${base}, 0)`);
-        band.addColorStop(0.5, `rgba(${base}, ${pulse})`);
-        band.addColorStop(1, `rgba(${base}, 0)`);
-        ctx.fillStyle = band;
-        ctx.fillRect(roadLeft, gy - 26, roadW, 52);
-        ctx.strokeStyle = done ? '#6ee7b7' : '#e0f2fe';
-        ctx.lineWidth = 3;
-        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([14, 10]);
+        const towerColor = isPassed ? (isWrongPass ? '#7c2d12' : '#065f46') : '#0f172a';
+        ctx.fillStyle = towerColor;
+        ctx.fillRect(leftPylonX - pylonW * 0.5, beamTopY, pylonW, archH + 4 * dpr * gs);
+        ctx.fillRect(rightPylonX - pylonW * 0.5, beamTopY, pylonW, archH + 4 * dpr * gs);
+
+        const stripeColor = isPassed ? (isWrongPass ? '#fb923c' : '#34d399') : isFinish ? '#facc15' : accentHex;
+        ctx.fillStyle = stripeColor;
+        ctx.fillRect(leftPylonX - pylonW * 0.25, beamTopY + archH * 0.25, pylonW * 0.5, archH * 0.16);
+        ctx.fillRect(rightPylonX - pylonW * 0.25, beamTopY + archH * 0.25, pylonW * 0.5, archH * 0.16);
+
+        if (isPassed) {
+          const haloAlpha = 0.2 + breathe * 0.16 + pulseGlow * 0.52;
+          ctx.strokeStyle = `rgba(${glowRgb}, ${haloAlpha.toFixed(3)})`;
+          ctx.lineWidth = Math.max(6, (16 + pulseGlow * 14) * dpr * gs);
+          ctx.beginPath();
+          ctx.moveTo(leftPylonX, beamTopY + 12 * dpr * gs);
+          ctx.quadraticCurveTo(gp.centerX, beamTopY - 22 * dpr * gs, rightPylonX, beamTopY + 12 * dpr * gs);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = isPassed
+          ? isFinish
+            ? '#fde047'
+            : isWrongPass
+              ? '#fdba74'
+              : '#6ee7b7'
+          : isFinish
+            ? '#facc15'
+            : '#e2e8f0';
+        ctx.lineWidth = Math.max(2.5, 6.5 * dpr * gs);
         ctx.beginPath();
-        ctx.moveTo(roadLeft, gy);
-        ctx.lineTo(roadLeft + roadW, gy);
+        ctx.moveTo(leftPylonX, beamTopY + 12 * dpr * gs);
+        ctx.quadraticCurveTo(gp.centerX, beamTopY - 22 * dpr * gs, rightPylonX, beamTopY + 12 * dpr * gs);
         ctx.stroke();
-        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
-        const fs = Math.max(13, Math.round(h * 0.025));
-        ctx.font = `800 ${fs}px "Plus Jakarta Sans", sans-serif`;
-        const label = done ? 'SELESAI' : `CHECKPOINT ${i + 1}`;
-        const lw = ctx.measureText(label).width + 28;
-        ctx.fillStyle = done ? 'rgba(5, 150, 105, 0.92)' : 'rgba(3, 105, 161, 0.92)';
-        rr(ctx, w / 2 - lw / 2, gy - fs * 0.95, lw, fs * 1.9, fs);
-        ctx.fillStyle = '#ffffff';
+
+        ctx.strokeStyle = isPassed ? `rgba(255, 255, 255, ${(0.35 + pulseGlow * 0.6).toFixed(3)})` : '#0f172a';
+        ctx.lineWidth = Math.max(1.2, (isPassed ? 2.4 : 3) * dpr * gs);
+        ctx.beginPath();
+        ctx.moveTo(leftPylonX, beamTopY + (isPassed ? 12 : 20) * dpr * gs);
+        ctx.quadraticCurveTo(gp.centerX, beamTopY - (isPassed ? 22 : 12) * dpr * gs, rightPylonX, beamTopY + (isPassed ? 12 : 20) * dpr * gs);
+        ctx.stroke();
+
+        const blink = Math.sin(animTime * (approaching ? 12 : 4)) > 0;
+        const lampColor = isPassed ? (isFinish ? '#fef08a' : isWrongPass ? '#fed7aa' : '#a7f3d0') : blink ? '#facc15' : '#38bdf8';
+        const lampR = Math.max(2.5, 5.5 * dpr * gs);
+        if (isPassed) {
+          const lHaloAlpha = 0.28 + breathe * 0.22 + pulseGlow * 0.45;
+          ctx.fillStyle = `rgba(${glowRgb}, ${lHaloAlpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(leftPylonX, beamTopY, lampR * (2.6 + pulseGlow * 1.4), 0, Math.PI * 2);
+          ctx.arc(rightPylonX, beamTopY, lampR * (2.6 + pulseGlow * 1.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = lampColor;
+        ctx.beginPath();
+        ctx.arc(leftPylonX, beamTopY, lampR, 0, Math.PI * 2);
+        ctx.arc(rightPylonX, beamTopY, lampR, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!isPassed && laneLabels && gp.norm <= 0.92 && gp.norm >= -0.05) {
+          const pillColors = ['#0284c7', '#7c3aed', '#059669'];
+          for (let ln = 0; ln < 3; ln++) {
+            const lx = gp.left + (gp.roadW / 3) * (ln + 0.5);
+            const ly = beamTopY + archH * 0.34;
+            const lw = Math.max(22 * dpr * gs, (gp.roadW / 3) * 0.52);
+            const lh = Math.max(16 * dpr, 26 * dpr * Math.max(0.7, gs));
+            ctx.fillStyle = laneLabels[ln] === '?' ? 'rgba(15,23,42,0.78)' : pillColors[ln];
+            ctx.beginPath();
+            ctx.roundRect(lx - lw * 0.5, ly - lh * 0.5, lw, lh, lh * 0.38);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1.2, 2 * dpr * gs);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `900 ${Math.max(10 * dpr, Math.round(14 * dpr * Math.max(0.7, gs)))}px "Plus Jakarta Sans", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(laneLabels[ln], lx, ly + 0.5 * dpr);
+          }
+        }
+
+        if (isFlashing) {
+          const rx1 = gp.roadW * (0.28 + easeOut * 0.68);
+          const ry1 = archH * (0.34 + easeOut * 0.72);
+          ctx.save();
+          ctx.strokeStyle = `rgba(${glowRgb}, ${(pulseGlow * 0.9).toFixed(3)})`;
+          ctx.lineWidth = Math.max(2, (7.5 * (1 - passT * 0.6)) * dpr * gs);
+          ctx.beginPath();
+          ctx.ellipse(gp.centerX, gp.y - archH * 0.5, rx1, ry1, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (passAge > 0.14) {
+            const p2 = Math.min(1, (passAge - 0.14) / (pulseDur - 0.14));
+            const e2 = 1 - Math.pow(1 - p2, 3);
+            const a2 = (1 - p2) * 0.85;
+            ctx.strokeStyle = `rgba(${coreRgb}, ${a2.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.5, (4.5 * (1 - p2 * 0.65)) * dpr * gs);
+            ctx.beginPath();
+            ctx.ellipse(
+              gp.centerX,
+              gp.y - archH * 0.5,
+              gp.roadW * (0.2 + e2 * 0.54),
+              archH * (0.24 + e2 * 0.56),
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        const badgeText = isFinish
+          ? isPassed
+            ? '✓ FINIS'
+            : 'FINIS'
+          : isPassed
+            ? isWrongPass
+              ? `✗ ${shortNum}`
+              : `✓ ${shortNum}`
+            : showFullLabel
+              ? labelText
+              : shortNum;
+        const fontPx = Math.max(9 * dpr, Math.round((showFullLabel ? 12.5 : 10.5) * dpr * Math.max(0.7, gs)));
+        ctx.font = `900 ${fontPx}px "Plus Jakarta Sans", sans-serif`;
+        const metrics = ctx.measureText(badgeText);
+        const bw = Math.max(24 * dpr * gs, metrics.width + 18 * dpr * gs);
+        const bh = Math.max(16 * dpr, 24 * dpr * Math.max(0.72, gs));
+        const by = beamTopY - 12 * dpr * gs - bh * 0.5;
+        const badgePop = isFlashing && passAge < 0.42 ? 1 + Math.sin((passAge / 0.42) * Math.PI) * 0.24 : 1;
+
+        ctx.save();
+        ctx.translate(gp.centerX, by + bh * 0.5);
+        ctx.scale(badgePop, badgePop);
+
+        if (isPassed) {
+          ctx.fillStyle = `rgba(${glowRgb}, ${(0.22 + breathe * 0.18 + pulseGlow * 0.45).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.roundRect(-bw * 0.5 - 6 * dpr * gs, -bh * 0.5 - 6 * dpr * gs, bw + 12 * dpr * gs, bh + 12 * dpr * gs, bh * 0.65);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = isFinish ? '#facc15' : isPassed ? (isWrongPass ? '#ea580c' : '#059669') : '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, bh * 0.42);
+        ctx.fill();
+        ctx.strokeStyle = isFinish ? (isPassed ? '#ffffff' : '#0f172a') : isPassed ? (isWrongPass ? '#fed7aa' : '#a7f3d0') : stripeColor;
+        ctx.lineWidth = Math.max(1.2, 2.2 * dpr * gs);
+        ctx.stroke();
+
+        ctx.fillStyle = isFinish ? '#0f172a' : '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, w / 2, gy + 1);
+        ctx.fillText(badgeText, 0, bh * 0.02);
+        ctx.restore();
+      };
+
+      const renderQueue: Array<{ z: number; draw: () => void }> = [];
+
+      for (const pad of boostPadsRef.current) {
+        const rel = pad.z - distRef.current;
+        if (rel < -120 || rel > visibleAhead) continue;
+        renderQueue.push({
+          z: pad.z + 10,
+          draw: () => {
+            const bp = projectZ(pad.z);
+            const bx = bp.left + (bp.roadW / 3) * (pad.lane + 0.5);
+            const bw = (bp.roadW / 3) * 0.62;
+            const bh = 28 * dpr * bp.scale;
+            ctx.fillStyle = pad.used ? 'rgba(56, 189, 248, 0.25)' : 'rgba(14, 165, 233, 0.55)';
+            ctx.beginPath();
+            ctx.roundRect(bx - bw * 0.5, bp.y - bh * 0.5, bw, bh, 6 * dpr * bp.scale);
+            ctx.fill();
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = Math.max(1.5, 2.8 * dpr * bp.scale);
+            const chevPulse = ((animTime * 4) % 1) * bh * 0.3;
+            for (let c = 0; c < 2; c++) {
+              const cy = bp.y + bh * 0.2 - c * bh * 0.38 - chevPulse * 0.4;
+              ctx.beginPath();
+              ctx.moveTo(bx - bw * 0.28, cy + bh * 0.16);
+              ctx.lineTo(bx, cy - bh * 0.14);
+              ctx.lineTo(bx + bw * 0.28, cy + bh * 0.16);
+              ctx.stroke();
+            }
+          },
+        });
+      }
+
+      for (const pud of puddlesRef.current) {
+        const rel = pud.z - distRef.current;
+        if (rel < -120 || rel > visibleAhead) continue;
+        renderQueue.push({
+          z: pud.z + 8,
+          draw: () => {
+            const pp = projectZ(pud.z);
+            const px = pp.left + (pp.roadW / 3) * (pud.lane + 0.5);
+            const rx = (pp.roadW / 3) * 0.38;
+            const ry = 10 * dpr * pp.scale;
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+            ctx.beginPath();
+            ctx.ellipse(px, pp.y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.42)';
+            ctx.beginPath();
+            ctx.ellipse(px - rx * 0.2, pp.y - ry * 0.2, rx * 0.45, ry * 0.35, 0, 0, Math.PI * 2);
+            ctx.fill();
+          },
+        });
+      }
+
+      for (const mg of movingGatesRef.current) {
+        const rel = mg.z - distRef.current;
+        if (rel < -120 || rel > visibleAhead) continue;
+        renderQueue.push({
+          z: mg.z,
+          draw: () => {
+            const mp = projectZ(mg.z);
+            const gap = getMovingGateGapLane(mg, animTime);
+            const ms = mp.scale;
+            for (let ln = 0; ln < 3; ln++) {
+              const lx = mp.left + (mp.roadW / 3) * ln;
+              const lw = mp.roadW / 3;
+              if (ln === gap) {
+                ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+                ctx.fillRect(lx + 4 * dpr * ms, mp.y - 6 * dpr * ms, lw - 8 * dpr * ms, 12 * dpr * ms);
+                ctx.strokeStyle = '#86efac';
+                ctx.lineWidth = Math.max(1.5, 2.5 * dpr * ms);
+                ctx.beginPath();
+                ctx.moveTo(lx + lw * 0.5 - 8 * dpr * ms, mp.y + 4 * dpr * ms);
+                ctx.lineTo(lx + lw * 0.5, mp.y - 6 * dpr * ms);
+                ctx.lineTo(lx + lw * 0.5 + 8 * dpr * ms, mp.y + 4 * dpr * ms);
+                ctx.stroke();
+              } else {
+                ctx.fillStyle = mg.hit ? 'rgba(251, 146, 60, 0.65)' : '#dc2626';
+                ctx.fillRect(lx + 2 * dpr * ms, mp.y - 24 * dpr * ms, lw - 4 * dpr * ms, 26 * dpr * ms);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(lx + 6 * dpr * ms, mp.y - 18 * dpr * ms, lw - 12 * dpr * ms, 6 * dpr * ms);
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(lx + 2 * dpr * ms, mp.y - 2 * dpr * ms, lw - 4 * dpr * ms, 4 * dpr * ms);
+              }
+            }
+          },
+        });
+      }
+
+      for (const star of starsRef.current) {
+        if (star.taken) continue;
+        const rel = star.z - distRef.current;
+        if (rel < -120 || rel > visibleAhead) continue;
+        renderQueue.push({
+          z: star.z,
+          draw: () => {
+            const sp = projectZ(star.z);
+            const sx = sp.left + (sp.roadW / 3) * (star.lane + 0.5);
+            const bob = Math.sin(animTime * 6 + star.z) * 4 * dpr * sp.scale;
+            const sr = 14.5 * dpr * sp.scale;
+            const isData = star.kind === 'data';
+            ctx.fillStyle = isData ? 'rgba(56, 189, 248, 0.36)' : 'rgba(250, 204, 21, 0.34)';
+            ctx.beginPath();
+            ctx.arc(sx, sp.y - 8 * dpr * sp.scale + bob, sr * 1.65, 0, Math.PI * 2);
+            ctx.fill();
+            if (isData) {
+              ctx.save();
+              ctx.translate(sx, sp.y - 8 * dpr * sp.scale + bob);
+              ctx.rotate(animTime * 2.4);
+              ctx.fillStyle = '#38bdf8';
+              ctx.strokeStyle = '#e0f2fe';
+              ctx.lineWidth = Math.max(1, 2 * dpr * sp.scale);
+              ctx.beginPath();
+              ctx.moveTo(0, -sr);
+              ctx.lineTo(sr * 0.85, 0);
+              ctx.lineTo(0, sr);
+              ctx.lineTo(-sr * 0.85, 0);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            } else {
+              ctx.fillStyle = '#facc15';
+              ctx.strokeStyle = '#92400e';
+              ctx.lineWidth = Math.max(1, 2 * dpr * sp.scale);
+              ctx.beginPath();
+              for (let p = 0; p < 10; p++) {
+                const rad = p % 2 === 0 ? sr : sr * 0.48;
+                const ang = -Math.PI / 2 + (Math.PI * p) / 5 + animTime * 2.2;
+                const px = sx + Math.cos(ang) * rad;
+                const py = sp.y - 8 * dpr * sp.scale + bob + Math.sin(ang) * rad;
+                if (p === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+          },
+        });
       }
 
       for (const ob of obstaclesRef.current) {
         if (ob.hit) continue;
-        const oy = playerY - (ob.z - distRef.current) * pxPerUnit;
-        if (oy < -50 || oy > h + 50) continue;
-        const ox = roadLeft + laneW * (ob.lane + 0.5);
-        const s = unit;
-        ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.beginPath();
-        ctx.ellipse(ox + 3 * s, oy + 18 * s, 22 * s, 8 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#1e293b';
-        rr(ctx, ox - 20 * s, oy + 10 * s, 40 * s, 10 * s, 5 * s);
-        const cone = ctx.createLinearGradient(ox - 16 * s, 0, ox + 16 * s, 0);
-        cone.addColorStop(0, '#fb923c');
-        cone.addColorStop(0.5, '#fdba74');
-        cone.addColorStop(1, '#ea580c');
-        ctx.fillStyle = cone;
-        ctx.beginPath();
-        ctx.moveTo(ox - 4 * s, oy - 22 * s);
-        ctx.quadraticCurveTo(ox, oy - 27 * s, ox + 4 * s, oy - 22 * s);
-        ctx.lineTo(ox + 16 * s, oy + 12 * s);
-        ctx.lineTo(ox - 16 * s, oy + 12 * s);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(ox - 9 * s, oy - 5 * s);
-        ctx.lineTo(ox + 9 * s, oy - 5 * s);
-        ctx.lineTo(ox + 12 * s, oy + 3 * s);
-        ctx.lineTo(ox - 12 * s, oy + 3 * s);
-        ctx.closePath();
-        ctx.fill();
+        const rel = ob.z - distRef.current;
+        if (rel < -120 || rel > visibleAhead) continue;
+        renderQueue.push({
+          z: ob.z,
+          draw: () => {
+            const op = projectZ(ob.z);
+            const ox = op.left + (op.roadW / 3) * (ob.lane + 0.5);
+            const os = op.scale * Math.max(0.95 * dpr, Math.min(1.32 * dpr, (roadBaseW / 3) / 98));
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.ellipse(ox + 2 * os, op.y + 8 * os, 22 * os, 6 * os, 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (ob.kind === 'barrier') {
+              ctx.fillStyle = '#dc2626';
+              ctx.beginPath();
+              ctx.roundRect(ox - 27 * os, op.y - 16 * os, 54 * os, 22 * os, 5 * os);
+              ctx.fill();
+              ctx.fillStyle = '#f8fafc';
+              ctx.fillRect(ox - 18 * os, op.y - 14 * os, 8 * os, 18 * os);
+              ctx.fillRect(ox + 10 * os, op.y - 14 * os, 8 * os, 18 * os);
+            } else {
+              ctx.fillStyle = '#f97316';
+              ctx.beginPath();
+              ctx.moveTo(ox, op.y - 26 * os);
+              ctx.lineTo(ox - 18 * os, op.y + 8 * os);
+              ctx.lineTo(ox + 18 * os, op.y + 8 * os);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(ox - 10 * os, op.y - 7 * os, 20 * os, 6 * os);
+              ctx.fillStyle = '#c2410c';
+              ctx.fillRect(ox - 20 * os, op.y + 6 * os, 40 * os, 4 * os);
+            }
+          },
+        });
       }
 
-      const vx = roadLeft + laneW * (laneVisualRef.current + 0.5);
+      for (const r of rivalsRef.current) {
+        const rel = r.z - distRef.current;
+        if (rel < -220 || rel > visibleAhead) continue;
+        renderQueue.push({
+          z: r.z,
+          draw: () => {
+            const rp = projectZ(r.z);
+            const rx = rp.left + (rp.roadW / 3) * (r.lane + 0.5);
+            const rs = vehScaleBase * (r.kind === 'chase' ? 0.94 : 0.86) * rp.scale;
+            ctx.save();
+            ctx.translate(rx, rp.y);
+            ctx.scale(rs, rs);
+            drawRaceVehicle2D(ctx, {
+              vehicle: r.vehicle,
+              avatarId: r.avatarId,
+              gender: r.gender,
+              style: r.style,
+              accessory: 'none',
+              time: animTime + r.phase,
+              steer: Math.max(-0.5, Math.min(0.5, (r.targetLane - r.lane) * 0.8)),
+              boosting: r.boosting,
+              hitFlash: false,
+              speedNorm: 1,
+            });
+            ctx.restore();
+            if (r.kind === 'chase') {
+              const badgeY = rp.y - 60 * rs;
+              ctx.fillStyle = '#facc15';
+              ctx.beginPath();
+              ctx.roundRect(rx - 26 * dpr * rp.scale, badgeY - 9 * dpr * rp.scale, 52 * dpr * rp.scale, 18 * dpr * rp.scale, 6 * dpr * rp.scale);
+              ctx.fill();
+              ctx.fillStyle = '#0f172a';
+              ctx.font = `900 ${Math.max(8 * dpr, Math.round(10 * dpr * rp.scale))}px "Plus Jakarta Sans", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('RIVAL', rx, badgeY);
+            }
+          },
+        });
+      }
+
+      for (let i = 0; i < missions.length; i++) {
+        const m = missions[i];
+        const gz = checkpointZs[i];
+        const rel = gz - distRef.current;
+        if (rel < -220 || rel > visibleAhead) continue;
+        const dg = driveGateMap.get(m.id);
+        renderQueue.push({
+          z: gz,
+          draw: () =>
+            drawCheckpointGate(
+              gz,
+              `CP ${i + 1}`,
+              `${i + 1}`,
+              '#0ea5e9',
+              gatePassedAtRef.current.get(m.id),
+              false,
+              dg?.laneLabels,
+              gateOutcomeRef.current.get(m.id),
+            ),
+        });
+      }
+
+      if (trackLength - distRef.current <= visibleAhead && trackLength - distRef.current >= -220) {
+        renderQueue.push({
+          z: trackLength,
+          draw: () =>
+            drawCheckpointGate(
+              trackLength,
+              'FINIS',
+              'F',
+              '#facc15',
+              gatePassedAtRef.current.get('__finish__'),
+              true,
+            ),
+        });
+      }
+
+      renderQueue.sort((a, b) => b.z - a.z);
+      for (const item of renderQueue) {
+        item.draw();
+      }
+
+      const pProj = projectZ(distRef.current);
+      const puddleWobble = puddleSlipRef.current > 0 && !reducedMotion ? Math.sin(animTime * 28) * 7 * dpr * puddleSlipRef.current : 0;
+      const vx = pProj.left + (pProj.roadW / 3) * (laneVisualRef.current + 0.5) + puddleWobble;
       const steerVel = (laneVisualRef.current - prevLaneVisual) / Math.max(0.008, dt);
       prevLaneVisual = laneVisualRef.current;
       const steerClamped = Math.max(-1, Math.min(1, steerVel * 0.24));
+      const raceTune = st.diffProfile.quizRacing;
       const speedNorm = Math.max(0.15, Math.min(1.4, speedRef.current / Math.max(1, raceTune.cruiseSpeed)));
       const hitFlash = slowTimerRef.current > 0 && Math.floor(animTime * 16) % 2 === 0;
+      const suspBob = reducedMotion ? 0 : Math.sin(animTime * (8 + speedNorm * 6)) * 1.4 * dpr;
 
-      const lineCount = boosting ? 18 : speedNorm > 0.9 && moving && st.phase === 'racing' ? 6 : 0;
-      if (lineCount) {
+      if (boostTimerRef.current > 0 && !reducedMotion) {
         ctx.save();
-        ctx.strokeStyle = boosting ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.16)';
-        ctx.lineWidth = 2 * unit;
-        for (let i = 0; i < lineCount; i++) {
-          const sx = (i % 2 === 0 ? roadLeft + ((i * 73 + 29) % Math.max(40, roadW - 16)) + 8 : ((i * 97) % Math.max(40, w)));
-          const len = (boosting ? 70 : 36) * unit;
-          const sy = ((animTime * (boosting ? 1500 : 900) + i * 130) % (h + 160)) - 80;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.44)';
+        ctx.lineWidth = 3 * dpr;
+        for (let i = 0; i < 12; i++) {
+          const lx = ((i * 107 + 41) % Math.max(60, w - 30)) + 15;
+          const ly = horizonY + ((animTime * 1350 * dpr + i * 160 * dpr) % Math.max(140, h - horizonY + 80)) - 40;
           ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx, sy + len);
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx, ly + 66 * dpr);
           ctx.stroke();
         }
+        const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, w * 0.72);
+        vig.addColorStop(0, 'rgba(250, 204, 21, 0)');
+        vig.addColorStop(1, 'rgba(245, 158, 11, 0.22)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, horizonY, w, h - horizonY);
         ctx.restore();
       }
 
-      if (boosting) {
-        const glow = ctx.createRadialGradient(vx, playerY + 30 * unit, 4, vx, playerY + 30 * unit, 90 * unit);
-        glow.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
-        glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(vx, playerY + 30 * unit, 90 * unit, 0, Math.PI * 2);
-        ctx.fill();
+      if (Math.abs(steerClamped) > 0.34 || boostTimerRef.current > 0) {
+        ctx.fillStyle = boostTimerRef.current > 0 ? 'rgba(250, 204, 21, 0.28)' : 'rgba(15, 23, 42, 0.34)';
+        const treadOff = 18 * vehScaleBase;
+        ctx.fillRect(vx - treadOff - 3 * dpr, playerY + 24 * vehScaleBase, 6 * dpr, 48 * dpr);
+        ctx.fillRect(vx + treadOff - 3 * dpr, playerY + 24 * vehScaleBase, 6 * dpr, 48 * dpr);
       }
-
-      const parts = particlesRef.current;
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const p = parts[i];
-        if (moving) {
-          p.life -= dt;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt + (p.road ? scrollPx : 0);
-          p.vy += p.g * dt;
-          p.rot += p.spin * dt;
-        }
-        if (p.life <= 0 || p.y > h + 60) {
-          parts.splice(i, 1);
-          continue;
-        }
-        const a = Math.max(0, Math.min(1, p.life / p.max));
-        ctx.globalAlpha = a;
-        ctx.fillStyle = p.color;
-        if (p.kind === 'spark') {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * (0.4 + a * 0.6), 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
-          ctx.restore();
-        }
-      }
-      ctx.globalAlpha = 1;
 
       ctx.save();
-      ctx.translate(vx + (hitFlash ? Math.sin(animTime * 55) * 4 : 0), playerY);
+      ctx.translate(vx + (hitFlash ? Math.sin(animTime * 55) * 6 * dpr : 0), playerY + suspBob);
+      if (st.phase === 'finished') {
+        ctx.translate(0, Math.sin(animTime * 10) * -8 * dpr);
+      }
+      ctx.scale(vehScaleBase, vehScaleBase);
       drawRaceVehicle2D(ctx, {
         vehicle: st.vehicle,
         avatarId: st.avatarId,
         time: animTime,
         steer: steerClamped,
-        boosting,
+        boosting: boostTimerRef.current > 0,
         hitFlash,
         speedNorm,
       });
       ctx.restore();
-      ctx.restore();
 
-      if (boosting && !reduceMotion) {
-        const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-        vg.addColorStop(0, 'rgba(56, 189, 248, 0)');
-        vg.addColorStop(1, 'rgba(14, 165, 233, 0.32)');
-        ctx.fillStyle = vg;
-        ctx.fillRect(0, 0, w, h);
-      }
-
-      const floats = floatsRef.current;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      for (let i = floats.length - 1; i >= 0; i--) {
-        const f = floats[i];
-        if (moving || st.phase === 'quiz') f.life -= dt;
-        if (f.life <= 0) {
-          floats.splice(i, 1);
-          continue;
+      for (const pt of pool) {
+        const lifeRatio = Math.max(0, 1 - pt.life / pt.maxLife);
+        const alpha = Math.pow(lifeRatio, 0.82);
+        const popScale = pt.life < 0.08 ? 0.55 + (pt.life / 0.08) * 0.55 : 0.35 + lifeRatio * 0.72;
+        const r = pt.size * popScale;
+        if (pt.shape === 'spark') {
+          const ang = Math.atan2(pt.vy, pt.vx);
+          const spd = Math.hypot(pt.vx, pt.vy);
+          const len = Math.max(r * 2.2, Math.min(26 * dpr, spd * 0.065));
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(ang);
+          if (pt.glow) {
+            ctx.globalAlpha = alpha * 0.34;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, len * 0.78, r * 1.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.roundRect(-len * 0.5, -r * 0.45, len, r * 0.9, r * 0.45);
+          ctx.fill();
+          ctx.restore();
+        } else if (pt.shape === 'star') {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot || 0);
+          if (pt.glow) {
+            ctx.globalAlpha = alpha * 0.3;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          for (let sp = 0; sp < 8; sp++) {
+            const rad = sp % 2 === 0 ? r : r * 0.34;
+            const a = (Math.PI * sp) / 4;
+            const px = Math.cos(a) * rad;
+            const py = Math.sin(a) * rad;
+            if (sp === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else {
+          if (pt.glow) {
+            ctx.globalAlpha = alpha * 0.28;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, r * 1.85 + 2 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, r + 1.5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
         }
-        const t = 1 - f.life / f.max;
-        const pop = t < 0.15 ? 0.6 + (t / 0.15) * 0.6 : 1.2 - Math.min(0.2, (t - 0.15) * 0.5);
-        const fs = Math.round(26 * unit * f.size * pop);
-        ctx.globalAlpha = Math.min(1, f.life / Math.min(0.5, f.max));
-        ctx.font = `900 ${fs}px "Plus Jakarta Sans", sans-serif`;
-        const fy = f.y - t * 60 * unit;
-        const half = ctx.measureText(f.text).width / 2 + 8 * unit;
-        const fx = Math.min(w - half, Math.max(half, f.x));
-        ctx.lineWidth = Math.max(3, fs * 0.16);
-        ctx.strokeStyle = 'rgba(8, 11, 20, 0.85)';
-        ctx.strokeText(f.text, fx, fy);
-        ctx.fillStyle = f.color;
-        ctx.fillText(f.text, fx, fy);
       }
       ctx.globalAlpha = 1;
 
-      if (st.phase === 'countdown' || goTimerRef.current > 0) {
-        if (goTimerRef.current > 0 && moving) goTimerRef.current = Math.max(0, goTimerRef.current - dt);
-        const label = st.phase === 'countdown' ? String(Math.max(1, Math.ceil(countdownRef.current - 0.2))) : 'GO!';
-        const frac = st.phase === 'countdown' ? (countdownRef.current - 0.2) % 1 : goTimerRef.current / 0.8;
-        const scale = reduceMotion ? 1 : 1 + Math.max(0, frac) * 0.6;
-        const fs = Math.round(Math.min(w, h) * 0.2 * scale);
-        ctx.globalAlpha = st.phase === 'countdown' ? 1 : Math.min(1, goTimerRef.current / 0.4);
-        ctx.font = `900 ${fs}px "Plus Jakarta Sans", sans-serif`;
-        ctx.lineWidth = Math.max(4, fs * 0.08);
-        ctx.strokeStyle = 'rgba(8, 11, 20, 0.85)';
-        ctx.strokeText(label, w / 2, h * 0.42);
-        ctx.fillStyle = label === 'GO!' ? '#4ade80' : '#fde047';
-        ctx.fillText(label, w / 2, h * 0.42);
-        ctx.globalAlpha = 1;
+      for (const tg of tagPool) {
+        const alpha = Math.max(0, 1 - tg.life / tg.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.font = `900 ${15 * dpr}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(tg.text, tg.x + 1.5 * dpr, tg.y + 1.5 * dpr);
+        ctx.fillStyle = tg.color;
+        ctx.fillText(tg.text, tg.x, tg.y);
+      }
+      ctx.globalAlpha = 1;
+
+      if (curZone.id === 'storm' && !reducedMotion) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.34)';
+        ctx.lineWidth = Math.max(1, 1.5 * dpr);
+        for (let r = 0; r < 26; r++) {
+          const rx = ((r * 137 + animTime * 120 * dpr) % (w + 40)) - 20;
+          const ry = horizonY + ((animTime * 960 * dpr + r * 95 * dpr) % Math.max(160, h - horizonY + 40)) - 20;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 8 * dpr, ry + 26 * dpr);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
-      if (flashRef.current.a > 0) {
-        ctx.fillStyle = `rgba(${flashRef.current.color}, ${reduceMotion ? flashRef.current.a * 0.4 : flashRef.current.a})`;
-        ctx.fillRect(0, 0, w, h);
-        flashRef.current.a = Math.max(0, flashRef.current.a - dt * 1.8);
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+      skyGrad.addColorStop(0, curZone.skyTop);
+      skyGrad.addColorStop(1, curZone.skyBottom);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(-20, -20, w + 40, horizonY + 20);
+
+      ctx.fillStyle = curZone.sun;
+      ctx.globalAlpha = curZone.id === 'storm' ? 0.35 : 0.9;
+      ctx.beginPath();
+      ctx.arc(w * 0.82, horizonY * 0.52, Math.max(20 * dpr, horizonY * 0.3), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      const cloudShift = (distRef.current * 0.04) % (w + 180 * dpr);
+      ctx.fillStyle = curZone.cloud;
+      for (let c = 0; c < 4; c++) {
+        const cx = ((c * w * 0.32 - cloudShift) % (w + 180 * dpr) + (w + 180 * dpr)) % (w + 180 * dpr) - 90 * dpr;
+        const cy = horizonY * (0.28 + (c % 2) * 0.22);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 42 * dpr, 13 * dpr, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
+
+      const hillShift = (distRef.current * 0.1) % w;
+      if (curZone.id === 'neon') {
+        ctx.fillStyle = curZone.farHill;
+        const colW = 34 * dpr;
+        for (let bx = -colW; bx <= w + colW; bx += colW) {
+          const idx = Math.abs(Math.floor((bx + hillShift) / colW));
+          const bh = 18 * dpr + (idx % 4) * 14 * dpr;
+          ctx.fillRect(bx, horizonY - bh, colW - 4 * dpr, bh);
+          if (idx % 3 === 0) {
+            ctx.fillStyle = idx % 2 === 0 ? '#ec4899' : '#22d3ee';
+            ctx.fillRect(bx + 4 * dpr, horizonY - bh + 4 * dpr, colW - 12 * dpr, 3 * dpr);
+            ctx.fillStyle = curZone.farHill;
+          }
+        }
+      } else {
+        ctx.fillStyle = curZone.farHill;
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        for (let hx = -100 * dpr; hx <= w + 140 * dpr; hx += 100 * dpr) {
+          const hh = 20 * dpr + Math.abs(Math.sin((hx + hillShift) * 0.008)) * 34 * dpr;
+          ctx.lineTo(hx, horizonY - hh);
+        }
+        ctx.lineTo(w, horizonY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = curZone.midHill;
+      ctx.fillRect(0, horizonY - 9 * dpr, w, 12 * dpr);
+
+      ctx.restore();
 
       raf = requestAnimationFrame(loop);
     };
@@ -737,7 +2439,7 @@ export function QuizRacingGame({
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
     };
-  }, [game.id, missions.length]);
+  }, [game.id, missions.length, checkpointZs, trackLength, visibleAhead, reducedMotion, driveGateMap]);
 
   useEffect(() => {
     if (phase !== 'finished') return;
@@ -753,71 +2455,32 @@ export function QuizRacingGame({
       nearbyMissionId: null,
       status: 'finished',
     };
+    awardXpOnce(`s:race-finish:${game.id}`, 'skill', XP_RULES.areaComplete, { cleanRace: wrongCount <= 1 });
     onProgress?.(snap);
     onComplete(snap, maxScore);
   }, [phase]);
 
   function shiftLane(delta: -1 | 1) {
+    if (phase !== 'racing' || paused) return;
+    const now = performance.now();
+    if (now < laneCooldownUntilRef.current) return;
     const next = Math.max(0, Math.min(2, laneRef.current + delta));
-    if (next === laneRef.current) {
-      buzz(8);
-      return;
-    }
-    laneChangeRef.current = { from: laneRef.current, at: clockRef.current };
+    if (next === laneRef.current) return;
+    laneFromRef.current = laneVisualRef.current;
     laneRef.current = next;
+    laneAnimRef.current = 0;
+    laneCooldownUntilRef.current = now + LANE_INPUT_COOLDOWN_MS;
     sound.pick();
   }
 
-  function startCountdown() {
-    countdownRef.current = 3.2;
-    goTimerRef.current = 0;
-    setPhase('countdown');
-  }
-
-  function onStagePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (!flick || phase !== 'racing' || paused) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    gestureRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-  }
-
-  function onStagePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
-    const g = gestureRef.current;
-    if (!g || g.id !== e.pointerId || phase !== 'racing' || paused) return;
-    const dx = e.clientX - g.x;
-    const dy = e.clientY - g.y;
-    if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) {
-      shiftLane(dx > 0 ? 1 : -1);
-      g.x = e.clientX;
-      g.y = e.clientY;
-      g.moved = true;
-    } else if (dy < -44 && Math.abs(dy) > Math.abs(dx)) {
-      activateTurbo();
-      g.x = e.clientX;
-      g.y = e.clientY;
-      g.moved = true;
-    }
-  }
-
-  function onStagePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
-    const g = gestureRef.current;
-    gestureRef.current = null;
-    if (!g || g.id !== e.pointerId || g.moved || phase !== 'racing' || paused) return;
-    if (performance.now() - g.t > 350) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
-    if (nx < 0.4) shiftLane(-1);
-    else if (nx > 0.6) shiftLane(1);
-  }
-
   function activateTurbo() {
-    if (phase !== 'racing' || paused || boostCharge <= 0 || boostTimerRef.current > 0) return;
-    setBoostCharge(c => Math.max(0, c - 1));
-    boostTimerRef.current = 1.9;
+    if (phase !== 'racing' || paused || boostChargeRef.current < 1 || boostTimerRef.current > 0) return;
+    boostChargeRef.current = Math.max(0, +(boostChargeRef.current - 1).toFixed(2));
+    setBoostCharge(boostChargeRef.current);
+    boostTimerRef.current = 2.1;
+    shakeRef.current = 0.72;
     sound.boost();
-    buzz(25);
-    const g = geomRef.current;
-    addFloat('TURBO!', g.roadLeft + g.laneW * (laneRef.current + 0.5), g.playerY - 70 * g.unit, '#fdba74', 1.2, 1);
-    flashRef.current = { color: '253, 186, 116', a: 0.18 };
+    vibrate([14, 18, 14]);
   }
 
   async function handleChoose(idx: number) {
@@ -829,6 +2492,13 @@ export function QuizRacingGame({
       try {
         const res = await onSubmitAnswer(activeMission.id, idx);
         setFeedback(res);
+        recordQuestionAttempt({
+          gameId: game.id,
+          questionId: activeMission.id,
+          category: activeMission.category || activeMission.title,
+          correct: res.correct,
+        });
+        if (res.correct) awardXpOnce(`s:race-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.racingGateSkill);
         res.correct ? sound.boost() : sound.wrong();
       } catch (err) {
         setPickedIndex(null);
@@ -841,6 +2511,13 @@ export function QuizRacingGame({
     const expected = typeof activeMission.correctIndex === 'number' ? activeMission.correctIndex : 0;
     const ok = idx === expected;
     ok ? sound.boost() : sound.wrong();
+    recordQuestionAttempt({
+      gameId: game.id,
+      questionId: activeMission.id,
+      category: activeMission.category || activeMission.title,
+      correct: ok,
+    });
+    if (ok) awardXpOnce(`s:race-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.racingGateSkill);
     setFeedback({
       missionId: activeMission.id,
       correct: ok,
@@ -852,6 +2529,29 @@ export function QuizRacingGame({
 
   function continueRace() {
     if (!activeMission || !feedback) return;
+    if (!feedback.correct && !getMasteryState().practiceMode) {
+      const m = activeMission;
+      const idx = missions.findIndex(x => x.id === m.id);
+      setStreak(0);
+      slowTimerRef.current = 1.4;
+      if (idx >= 0 && !penalizedGatesRef.current.has(m.id)) {
+        const prevWrong = gateWrongCountsRef.current.get(m.id) || 0;
+        gateWrongCountsRef.current.set(m.id, prevWrong + 1);
+        if (prevWrong >= 1) {
+          penalizedGatesRef.current.add(m.id);
+          recoveryTargetDistRef.current = Math.max(0, checkpointZs[idx] - 240);
+        }
+      }
+      const nextWrong = wrongCount + 1;
+      setWrongCount(nextWrong);
+      setActiveMission(null);
+      setPickedIndex(null);
+      setFeedback(null);
+      setPhase('racing');
+      setRecoveryGateIdx(idx);
+      setRecoveryMission(m);
+      return;
+    }
     const nextScore = typeof feedback.serverScore === 'number' ? feedback.serverScore : score + feedback.pointsEarned;
     const nextCorrect = correctCount + (feedback.correct ? 1 : 0);
     const nextWrong = wrongCount + (feedback.correct ? 0 : 1);
@@ -860,24 +2560,18 @@ export function QuizRacingGame({
     setCorrectCount(nextCorrect);
     setWrongCount(nextWrong);
     setAnsweredCount(nextDone);
-    const g = geomRef.current;
-    const carX = g.roadLeft + g.laneW * (laneRef.current + 0.5);
     if (feedback.correct) {
-      const nextCombo = comboRef.current + 1;
-      comboRef.current = nextCombo;
-      setCombo(nextCombo);
-      boostTimerRef.current = 2.0 + Math.min(3, nextCombo - 1) * 0.35;
-      setBoostCharge(c => Math.min(3, c + 1));
-      addFloat(`+${feedback.pointsEarned}`, carX, g.playerY - 60 * g.unit, '#86efac', 1.3);
-      if (nextCombo >= 2) addFloat(`COMBO x${nextCombo}`, g.w / 2, g.h * 0.3, '#fde047', 1.6, 1.5);
-      spawnSparks(carX, g.playerY, g.unit, 40, ['#fde047', '#86efac', '#7dd3fc', '#ffffff']);
-      flashRef.current = { color: '134, 239, 172', a: 0.25 };
+      const nextStreak = streak + 1;
+      setStreak(nextStreak);
+      if (nextStreak >= 2) sound.combo(nextStreak);
+      boostTimerRef.current = 2.1;
+      shakeRef.current = 0.62;
+      boostChargeRef.current = Math.min(3, +(boostChargeRef.current + 1).toFixed(2));
+      setBoostCharge(boostChargeRef.current);
+      pendingGatePulseRef.current = activeMission.id;
     } else {
-      comboRef.current = 0;
-      setCombo(0);
-      slowTimerRef.current = 1.0;
-      shakeRef.current = Math.max(shakeRef.current, 0.3);
-      addFloat('Pelan dulu...', carX, g.playerY - 60 * g.unit, '#fecaca', 1);
+      setStreak(0);
+      slowTimerRef.current = 0.95;
     }
     onProgress?.({
       score: nextScore,
@@ -901,187 +2595,505 @@ export function QuizRacingGame({
     completedRef.current = false;
     distRef.current = 0;
     laneRef.current = 1;
+    laneFromRef.current = 1;
+    laneAnimRef.current = 1;
     laneVisualRef.current = 1;
-    speedRef.current = diffProfile.quizRacing.cruiseSpeed;
+    laneCooldownUntilRef.current = 0;
+    speedRef.current = 0;
     boostTimerRef.current = 0;
     slowTimerRef.current = 0;
+    puddleSlipRef.current = 0;
+    shakeRef.current = 0;
+    boostChargeRef.current = 1;
+    coinsRef.current = 0;
+    scoreRef.current = 0;
+    correctRef.current = 0;
+    wrongRef.current = 0;
+    answeredRef.current = 0;
+    streakRef.current = 0;
+    zoneIdxRef.current = 0;
+    setCurrentZoneIdx(0);
+    setZoneBanner(null);
+    setDriveToast(null);
+    setApproachMission(null);
     triggeredIdsRef.current.clear();
-    seedObstacles(diffProfile.quizRacing.obstacleStep);
+    gateWrongCountsRef.current.clear();
+    penalizedGatesRef.current.clear();
+    recoveryTargetDistRef.current = null;
+    setRecoveryMission(null);
+    setRecoveryGateIdx(-1);
+    seedTrack(diffProfile.quizRacing.obstacleStep);
     setScore(0);
     setCorrectCount(0);
     setWrongCount(0);
+    setStreak(0);
+    setCoinsCollected(0);
     setAnsweredCount(0);
     setElapsedSec(0);
     setProgressPct(0);
+    setNextCpInfo(null);
     setBoostCharge(1);
     setPaused(false);
     setActiveMission(null);
     setFeedback(null);
-    particlesRef.current = [];
-    floatsRef.current = [];
-    comboRef.current = 0;
-    setCombo(0);
-    if (finishTimerRef.current !== null) window.clearTimeout(finishTimerRef.current);
-    finishTimerRef.current = null;
-    startCountdown();
+    setPhase('countdown');
   }
 
   const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
   const ratingStars = accuracy >= 90 ? 3 : accuracy >= 60 ? 2 : 1;
+  const finishPlace = accuracy >= 80 ? 'Juara 1' : accuracy >= 50 ? 'Posisi 2' : 'Posisi 3';
+  const fullCharges = Math.floor(boostCharge);
+  const sz = CTRL_SIZE[prefs.size];
+  const currentZone = RACING_ZONES[currentZoneIdx] || RACING_ZONES[0];
+
+  function handleTrackSwipeDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (phase !== 'racing' || paused) return;
+    if (swipeRef.current && swipeRef.current.id !== e.pointerId) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    swipeRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, handled: false };
+  }
+
+  function handleTrackSwipeMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (phase !== 'racing' || paused) return;
+    const tr = swipeRef.current;
+    if (!tr || tr.id !== e.pointerId || tr.handled) return;
+    const dx = e.clientX - tr.startX;
+    const dy = e.clientY - tr.startY;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    if (absX >= FLICK_DEAD_ZONE_PX && absX >= absY * DIAGONAL_RATIO) {
+      tr.handled = true;
+      const dir = dx < 0 ? -1 : 1;
+      shiftLane(dir);
+      vibrate(10);
+      flashSwipe(dir === -1 ? 'left' : 'right');
+    } else if (dy <= -TURBO_FLICK_MIN_PX && absY >= absX * DIAGONAL_RATIO) {
+      tr.handled = true;
+      activateTurbo();
+      flashSwipe('turbo');
+    }
+  }
+
+  function handleTrackSwipeCancel(e: React.PointerEvent<HTMLDivElement>) {
+    const tr = swipeRef.current;
+    if (!tr || tr.id !== e.pointerId) return;
+    swipeRef.current = null;
+  }
+
+  function handleTrackSwipeUp(e: React.PointerEvent<HTMLDivElement>) {
+    const tr = swipeRef.current;
+    if (!tr || tr.id !== e.pointerId) return;
+    swipeRef.current = null;
+    if (phase !== 'racing' || paused) return;
+    if (!tr.handled) {
+      const dx = e.clientX - tr.startX;
+      const dy = e.clientY - tr.startY;
+      if (Math.hypot(dx, dy) > 22) return;
+      const now = performance.now();
+      if (now - lastTapRef.current < 280) {
+        activateTurbo();
+        flashSwipe('turbo');
+        lastTapRef.current = 0;
+      } else {
+        lastTapRef.current = now;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const dir = relX < 0.5 ? -1 : 1;
+        shiftLane(dir);
+        vibrate(8);
+        flashSwipe(dir === -1 ? 'left' : 'right');
+      }
+    }
+  }
 
   return (
     <div className="gs-game-stage">
-      <canvas
-        ref={canvasRef}
-        onPointerDown={onStagePointerDown}
-        onPointerMove={onStagePointerMove}
-        onPointerUp={onStagePointerUp}
-        onPointerCancel={() => { gestureRef.current = null; }}
-        className="gs-game-canvas absolute inset-0 w-full h-full block touch-none select-none"
-      />
+      <canvas ref={canvasRef} className="gs-game-canvas absolute inset-0 w-full h-full block" />
 
-      <div className="pointer-events-none relative z-10 flex items-start justify-between gap-2 gs-safe-top">
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onExit}
-              aria-label="Kembali"
-              className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center shrink-0"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <div className="min-w-0 gs-hud-pill rounded-full px-3 py-1.5">
-              <span className="block text-xs sm:text-sm font-bold truncate max-w-[44vw] sm:max-w-[320px]">
-                {game.title}
-              </span>
+      {phase === 'racing' && !paused && prefs.mode === 'flick' && (
+        <div
+          className="gs-flick-surface"
+          aria-label="Area sentuh jentik Quiz Racing"
+          onPointerDown={handleTrackSwipeDown}
+          onPointerMove={handleTrackSwipeMove}
+          onPointerUp={handleTrackSwipeUp}
+          onPointerCancel={handleTrackSwipeCancel}
+          onLostPointerCapture={handleTrackSwipeCancel}
+        >
+          {swipeBadge && (
+            <div className="fixed inset-x-0 top-1/2 -translate-y-1/2 flex justify-center pointer-events-none">
+              <div className="gs-flick-ring !relative !m-0 !w-16 !h-16 gs-pop">
+                {swipeBadge === 'left' ? (
+                  <ArrowLeft className="w-7 h-7" />
+                ) : swipeBadge === 'right' ? (
+                  <ArrowRight className="w-7 h-7" />
+                ) : (
+                  <Zap className="w-7 h-7 text-amber-300" />
+                )}
+              </div>
             </div>
-          </div>
-          <div className="gs-hud-pill rounded-full px-3 py-1.5 inline-flex items-center gap-2.5 text-xs sm:text-sm font-semibold w-fit tabular-nums">
-            <span>Skor {score}</span>
-            <span>{progressPct}%</span>
-            <span>{speedHud} km/j</span>
-            {flick && <span className="font-extrabold text-orange-300">Turbo {boostCharge}</span>}
-            {combo >= 2 && <span className="font-extrabold text-amber-300">Combo x{combo}</span>}
-            <span className="text-white/40">·</span>
-            <span className="font-bold text-white/95">{diffOption.label}</span>
+          )}
+        </div>
+      )}
+
+      <div className="pointer-events-none relative z-10 flex items-center justify-between gap-2 gs-safe-top">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => (phase === 'finished' || phase === 'ready' ? onExit() : setPaused(true))}
+            aria-label="Kembali"
+            className="pointer-events-auto gs-arcade-badge w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+
+          <div className="gs-arcade-badge rounded-2xl px-3 py-1.5 flex items-center gap-2.5 tabular-nums">
+            <span className="inline-flex items-center gap-1 text-amber-300 font-black text-sm">
+              <Star className="w-4 h-4 fill-amber-400 text-amber-300" />
+              {score}
+            </span>
+            <span className="text-white/25">|</span>
+            <span className="inline-flex items-center gap-1 text-sky-300 font-black text-xs sm:text-sm">
+              <Gauge className="w-3.5 h-3.5" />
+              {speedHud}
+            </span>
+            {coinsCollected > 0 && (
+              <span className="hidden sm:inline-flex items-center gap-0.5 text-yellow-200 font-bold text-xs">
+                <Zap className="w-3.5 h-3.5 fill-yellow-300 text-yellow-300" />
+                {coinsCollected}
+              </span>
+            )}
+            {streak >= 2 && (
+              <span className="inline-flex items-center gap-0.5 text-orange-300 font-black text-xs gs-combo-pop">
+                <Flame className="w-3.5 h-3.5 fill-orange-400" />
+                x{streak}
+              </span>
+            )}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="gs-hud-pill rounded-full px-3 py-2 text-xs sm:text-sm font-mono font-bold tabular-nums">
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              vibrate(12);
+              updatePrefs({ mode: prefs.mode === 'flick' ? 'buttons' : 'flick' });
+            }}
+            aria-label={prefs.mode === 'flick' ? 'Ganti ke kontrol tombol' : 'Ganti ke Sentuh Jentik'}
+            className="pointer-events-auto gs-arcade-badge rounded-2xl h-11 px-3 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold active:scale-95 transition-transform"
+          >
+            <Hand className="w-4 h-4" />
+            <span className="hidden sm:inline">{prefs.mode === 'flick' ? 'Jentik' : 'Tombol'}</span>
+          </button>
+          <div className="gs-arcade-badge rounded-2xl px-2.5 py-2 text-xs font-mono font-bold tabular-nums">
             {formatClock(elapsedSec)}
           </div>
           <button
             type="button"
-            disabled={phase !== 'racing' && phase !== 'countdown'}
+            disabled={phase !== 'racing'}
             onClick={() => setPaused(p => !p)}
             aria-label={paused ? 'Lanjutkan' : 'Jeda'}
-            className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center disabled:opacity-40"
+            className="pointer-events-auto gs-arcade-badge w-11 h-11 rounded-2xl flex items-center justify-center disabled:opacity-40 active:scale-95 transition-transform"
           >
             {paused ? <Play className="w-5 h-5 fill-white" /> : <Pause className="w-5 h-5 fill-white" />}
           </button>
         </div>
       </div>
 
+      {phase === 'racing' && (
+        <div className="pointer-events-none relative z-10 mx-auto mt-1.5 px-3 w-full max-w-md flex flex-col items-center gap-1">
+          <div className="gs-arcade-badge rounded-2xl px-3 py-1.5 flex items-center gap-2 w-full">
+            <span
+              className="text-[10px] font-black shrink-0 px-1.5 py-0.5 rounded-md bg-white/10"
+              style={{ color: currentZone.accent }}
+            >
+              Z{currentZoneIdx + 1} · {currentZone.name}
+            </span>
+            <div className="relative flex-1 h-2 rounded-full bg-white/15">
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-amber-400 via-sky-400 to-emerald-400 transition-all duration-150"
+                style={{ width: `${progressPct}%` }}
+              />
+              {checkpointZs.map((cz, i) => {
+                const posPct = Math.round((cz / trackLength) * 100);
+                const passed = triggeredIdsRef.current.has(missions[i].id);
+                return (
+                  <span
+                    key={`dot-${i}`}
+                    className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border ${
+                      passed ? 'bg-emerald-400 border-white' : 'bg-slate-900 border-amber-300'
+                    }`}
+                    style={{ left: `${posPct}%` }}
+                  />
+                );
+              })}
+              <span
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-amber-400 shadow-md transition-all duration-150"
+                style={{ left: `${progressPct}%` }}
+              />
+            </div>
+            <Flag className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="text-[11px] font-black text-white tabular-nums shrink-0">{progressPct}%</span>
+          </div>
+
+          {zoneBanner && (
+            <div
+              className="gs-arcade-badge rounded-2xl px-3.5 py-1.5 text-center gs-pop border-2"
+              style={{ borderColor: zoneBanner.accent }}
+            >
+              <p className="text-[11px] font-black tracking-wide" style={{ color: zoneBanner.accent }}>
+                ZONA {zoneBanner.index + 1} · {zoneBanner.name.toUpperCase()}
+              </p>
+              <p className="text-[10px] font-semibold text-white/90">{zoneBanner.subtitle}</p>
+            </div>
+          )}
+
+          {driveToast && (
+            <div
+              className={`rounded-2xl px-3.5 py-1.5 text-center shadow-lg border gs-pop ${
+                driveToast.ok
+                  ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100'
+                  : 'bg-amber-950/90 border-amber-400 text-amber-100'
+              }`}
+            >
+              <p className="text-[11px] font-black">{driveToast.title}</p>
+              {driveToast.detail && <p className="text-[10px] font-medium opacity-90 line-clamp-1">{driveToast.detail}</p>}
+            </div>
+          )}
+
+          {approachMission && (
+            <div className="w-full rounded-2xl bg-slate-950/88 border-2 border-sky-400 px-3 py-2 shadow-xl gs-pop">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black text-sky-300 shrink-0">
+                  GERBANG CP {approachMission.index + 1}
+                </span>
+                {nextCpInfo && (
+                  <span className="text-[10px] font-black text-amber-300 tabular-nums shrink-0">
+                    {nextCpInfo.distMeters} m
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs font-extrabold text-white leading-snug line-clamp-2">
+                {approachMission.mission.prompt}
+              </p>
+              <div className="mt-1.5 grid grid-cols-3 gap-1">
+                {approachMission.isTwoChoice ? (
+                  <>
+                    <span className="rounded-lg bg-sky-700/90 px-1.5 py-1 text-[10px] font-bold text-white truncate text-center">
+                      A: {approachMission.mission.options[0]}
+                    </span>
+                    <span className="rounded-lg bg-slate-800/90 px-1.5 py-1 text-[10px] font-bold text-slate-300 text-center">
+                      ← Pilih →
+                    </span>
+                    <span className="rounded-lg bg-emerald-700/90 px-1.5 py-1 text-[10px] font-bold text-white truncate text-center">
+                      B: {approachMission.mission.options[1]}
+                    </span>
+                  </>
+                ) : (
+                  approachMission.mission.options.slice(0, 3).map((opt, idx) => (
+                    <span
+                      key={idx}
+                      className={`rounded-lg px-1.5 py-1 text-[10px] font-bold text-white truncate text-center ${
+                        idx === 0 ? 'bg-sky-700/90' : idx === 1 ? 'bg-violet-700/90' : 'bg-emerald-700/90'
+                      }`}
+                    >
+                      {OPTION_LETTERS[idx]}: {opt}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {!approachMission && !zoneBanner && nextCpInfo && nextCpInfo.approaching && (
+            <span className="gs-arcade-badge rounded-full px-2.5 py-0.5 text-[10px] font-black text-amber-200 tabular-nums gs-pop">
+              Gerbang CP {nextCpInfo.index} · {nextCpInfo.distMeters} m
+            </span>
+          )}
+        </div>
+      )}
+
+      {phase === 'countdown' && (
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
+          <div
+            key={countdownNum}
+            className="gs-race-countdown rounded-3xl bg-slate-950/88 border-4 border-amber-400 px-10 py-6 text-center shadow-2xl"
+          >
+            <p className="text-xs font-black text-amber-300">Siap di garis start</p>
+            <p className="text-6xl font-black text-white mt-1 tabular-nums">
+              {countdownNum > 0 ? countdownNum : 'GAS!'}
+            </p>
+          </div>
+        </div>
+      )}
+
       {phase === 'ready' && (
-        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="gs-scroll-panel w-full max-w-sm pendek:max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 pendek:p-3 shadow-2xl gs-pop text-center pendek:grid pendek:grid-cols-2 pendek:gap-4 pendek:items-start">
-            <div className="space-y-4 pendek:space-y-3">
+        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="gs-scroll-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-slate-900/92 border-2 border-white/25 p-5 shadow-2xl gs-pop space-y-4 text-center text-white">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#c2410c]">Quiz Racing</p>
-              <h3 className="text-xl font-extrabold text-[#080b14] mt-0.5">{game.title}</h3>
-              <p className="text-xs text-zinc-600 mt-1">
-                Pilih kendaraan, hindari rintangan di 3 jalur, dan jawab checkpoint untuk mendapat turbo boost.
+              <p className="text-xs font-bold text-amber-300">Balapan Edukasi Arcade</p>
+              <h3 className="text-xl font-extrabold text-white mt-0.5">{game.title}</h3>
+              <p className="text-xs text-slate-300 mt-1">
+                Kumpulkan bintang Turbo, hindari rintangan, dan taklukkan {missions.length} gerbang kuis.
               </p>
             </div>
+
+            <div className="flex justify-center">
+              <canvas
+                ref={previewCanvasRef}
+                width={160}
+                height={112}
+                className="w-[160px] h-[112px] rounded-2xl bg-slate-800/80 border border-white/15"
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               {VEHICLE_OPTIONS.map(v => (
                 <button
                   key={v.id}
                   type="button"
                   onClick={() => setVehicle(v.id)}
-                  className={`rounded-xl border px-3 py-2.5 text-sm font-semibold flex items-center gap-2 ${
+                  className={`rounded-2xl border-2 px-3 py-2.5 text-sm font-bold flex items-center gap-2 min-h-[46px] transition-all ${
                     vehicle === v.id
-                      ? 'border-[#0369a1] bg-sky-50 text-[#080b14]'
-                      : 'border-[#e5e0da] bg-white text-zinc-700'
+                      ? 'border-amber-400 bg-amber-400/20 text-white shadow-xs'
+                      : 'border-white/15 bg-white/5 text-slate-200'
                   }`}
                 >
-                  <span className="w-4 h-4 rounded-full shrink-0" style={{ background: v.color }} />
+                  <span className="w-4 h-4 rounded-full shrink-0 border border-white/40" style={{ background: v.color }} />
                   <span className="truncate">{v.label}</span>
                 </button>
               ))}
             </div>
+
+            <div className="space-y-1.5 text-left">
+              <span className="block text-[11px] font-bold text-slate-300">Panjang Lintasan (5 Zona)</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRaceLengthMode('short')}
+                  className={`rounded-xl border-2 px-3 py-2 text-xs font-black min-h-[44px] transition-all ${
+                    raceLengthMode === 'short'
+                      ? 'border-sky-400 bg-sky-400/20 text-white'
+                      : 'border-white/15 bg-white/5 text-slate-200'
+                  }`}
+                >
+                  Singkat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRaceLengthMode('long')}
+                  className={`rounded-xl border-2 px-3 py-2 text-xs font-black min-h-[44px] transition-all ${
+                    raceLengthMode === 'long'
+                      ? 'border-amber-400 bg-amber-400/20 text-white'
+                      : 'border-white/15 bg-white/5 text-slate-200'
+                  }`}
+                >
+                  Panjang (~110 dtk)
+                </button>
+              </div>
             </div>
-            <div className="space-y-4 pendek:space-y-3 mt-4 pendek:mt-0">
+
             {onDifficultyChange && (
-              <div className="gs-sand p-3 text-left">
-                <DifficultySelector
-                  value={difficulty}
-                  onChange={onDifficultyChange}
-                  genre="quiz-racing"
-                  compact
-                />
+              <div className="rounded-2xl bg-white/95 text-[#080b14] p-3 text-left">
+                <DifficultySelector value={difficulty} onChange={onDifficultyChange} genre="quiz-racing" compact />
               </div>
             )}
-            <div className="gs-sand p-3">
-              <ControlModeSwitch flickHint="Geser kiri/kanan di mana saja untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tombol panah kiri/kanan dan tombol Turbo di bawah layar." />
-            </div>
-            <div className="flex gap-2">
-              <button type="button" onClick={onExit} className="gs-btn-secondary flex-1 py-2.5 text-sm">Kembali</button>
-              <button type="button" onClick={startCountdown} className="gs-btn-primary flex-[2] py-2.5 text-sm">
-                Mulai Balapan
+
+            <button
+              type="button"
+              onClick={() => {
+                speedRef.current = 0;
+                zoneIdxRef.current = 0;
+                setCurrentZoneIdx(0);
+                showZoneBanner(0);
+                setPhase('countdown');
+              }}
+              className="w-full py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 border-b-4 border-orange-800 text-sm font-black min-h-[50px] inline-flex items-center justify-center gap-2 active:translate-y-0.5 active:border-b-2 transition-all"
+            >
+              <Play className="w-4 h-4 fill-slate-950" />
+              <span>Mulai Balapan</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {phase === 'racing' && (
+        <div
+          className={`pointer-events-none relative z-10 mt-auto flex items-end justify-between gap-3 gs-safe-bottom ${
+            paused ? 'opacity-25' : 'opacity-100'
+          }`}
+        >
+          {prefs.mode === 'buttons' ? (
+            <div className={`gs-ctrl-rocker ${paused ? '' : 'pointer-events-auto'}`}>
+              <button
+                type="button"
+                aria-label="Pindah jalur kiri"
+                onPointerDown={() => {
+                  vibrate(8);
+                  shiftLane(-1);
+                }}
+                className={`gs-ctrl-btn ${sz.move}`}
+              >
+                <ArrowLeft className="w-7 h-7" />
+                <span className="text-[9px] font-bold opacity-90 leading-none">Kiri</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Pindah jalur kanan"
+                onPointerDown={() => {
+                  vibrate(8);
+                  shiftLane(1);
+                }}
+                className={`gs-ctrl-btn ${sz.move}`}
+              >
+                <ArrowRight className="w-7 h-7" />
+                <span className="text-[9px] font-bold opacity-90 leading-none">Kanan</span>
               </button>
             </div>
+          ) : (
+            <div className="gs-flick-hint-bar rounded-2xl px-3.5 py-2 text-[11px] sm:text-xs font-bold inline-flex items-center gap-2 max-w-[60vw]">
+              <Hand className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="truncate">← Geser jalur → · ↑ Turbo</span>
             </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {flick && (phase === 'countdown' || (phase === 'racing' && showHint)) && (
-        <div className="pointer-events-none absolute inset-x-0 top-28 sm:top-32 z-10 flex justify-center px-4">
-          <p className="gs-hud-pill rounded-full px-4 py-2 text-xs sm:text-sm font-semibold text-center">Geser kiri/kanan untuk pindah jalur · Geser ke atas untuk Turbo</p>
-        </div>
-      )}
-
-      {phase === 'racing' && !flick && (
-        <div className={`pointer-events-none relative z-10 mt-auto flex items-end justify-between gap-3 gs-safe-bottom ${paused ? 'opacity-25' : 'opacity-100'}`}>
-          <div className={`flex items-center gap-3 ${paused ? '' : 'pointer-events-auto'}`}>
-            <button
-              type="button"
-              aria-label="Pindah jalur kiri"
-              onPointerDown={() => shiftLane(-1)}
-              className="gs-ctrl-btn w-16 h-16"
-            >
-              <ArrowLeft className="w-7 h-7" />
-            </button>
-            <button
-              type="button"
-              aria-label="Pindah jalur kanan"
-              onPointerDown={() => shiftLane(1)}
-              className="gs-ctrl-btn w-16 h-16"
-            >
-              <ArrowRight className="w-7 h-7" />
-            </button>
-          </div>
           <button
             type="button"
-            disabled={boostCharge <= 0}
-            onPointerDown={activateTurbo}
-            className={`pointer-events-auto gs-ctrl-btn h-16 px-5 gap-1.5 text-sm font-extrabold disabled:opacity-40 ${boostCharge > 0 ? 'gs-ctrl-action gs-pulse' : ''}`}
+            disabled={fullCharges <= 0}
+            onPointerDown={() => activateTurbo()}
+            className={`pointer-events-auto gs-ctrl-btn h-[68px] px-5 gap-1 text-xs font-black disabled:opacity-45 min-w-[114px] ${
+              fullCharges > 0 ? 'gs-ctrl-action gs-turbo-ready' : ''
+            }`}
           >
-            <Zap className="w-5 h-5" />
-            <span>Turbo ({boostCharge})</span>
+            <span className="inline-flex items-center gap-1">
+              <Zap className="w-4 h-4 fill-white" />
+              <span>Turbo ({fullCharges})</span>
+            </span>
+            <span className="w-20 h-2 rounded-full bg-black/35 overflow-hidden border border-white/30">
+              <span
+                className="block h-full bg-gradient-to-r from-yellow-200 to-amber-300 transition-all duration-150"
+                style={{ width: `${Math.min(100, Math.round((boostCharge / 3) * 100))}%` }}
+              />
+            </span>
           </button>
         </div>
       )}
 
       {phase === 'quiz' && activeMission && (
-        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-          <div className="gs-scroll-panel w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-6 shadow-2xl my-auto gs-pop">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#c2410c]">
-              {activeMission.title} · +{activeMission.points} poin
-            </p>
-            <p className="mt-2 text-base sm:text-lg font-bold text-[#080b14] leading-snug">
+        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/72 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+          <div className="gs-scroll-panel w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white border-4 border-sky-400 p-4 sm:p-6 shadow-2xl my-auto gs-pop">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-[#0369a1]">
+                Checkpoint {answeredCount + 1}/{missions.length} · +{activeMission.points} poin
+              </span>
+              {streak >= 2 && (
+                <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-800 bg-amber-100 rounded-lg px-2 py-0.5">
+                  <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-600" />
+                  x{streak}
+                </span>
+              )}
+            </div>
+            <p className="mt-2 text-base sm:text-lg font-extrabold text-[#080b14] leading-snug">
               {activeMission.prompt}
             </p>
             {submitError && (
@@ -1093,11 +3105,11 @@ export function QuizRacingGame({
               {activeMission.options.map((opt, idx) => {
                 const chosen = pickedIndex === idx;
                 const isCorrect = feedback ? idx === feedback.correctIndex : false;
-                let style = 'bg-white border-[#e5e0da] hover:border-[#0369a1] text-[#080b14]';
+                let style = 'bg-slate-50 border-slate-200 border-b-4 hover:border-sky-400 text-[#080b14]';
                 if (feedback) {
-                  if (isCorrect) style = 'bg-emerald-50 border-emerald-600 text-emerald-950 gs-shine';
-                  else if (chosen) style = 'bg-amber-50 border-amber-600 text-amber-950';
-                  else style = 'bg-zinc-50 border-[#e5e0da] text-zinc-500';
+                  if (feedback.correct && isCorrect) style = 'bg-emerald-50 border-emerald-600 border-b-4 text-emerald-950';
+                  else if (chosen && !feedback.correct) style = 'bg-amber-50 border-amber-600 border-b-4 text-amber-950 gs-shake-soft';
+                  else style = 'bg-zinc-50 border-[#e5e0da] text-zinc-600';
                 }
                 return (
                   <button
@@ -1105,19 +3117,24 @@ export function QuizRacingGame({
                     type="button"
                     disabled={Boolean(feedback) || submitting}
                     onClick={() => handleChoose(idx)}
-                    className={`w-full text-left rounded-xl border px-3.5 py-2.5 text-sm sm:text-base font-medium flex items-center justify-between gap-2 ${style}`}
+                    className={`w-full text-left rounded-2xl border-2 px-3.5 py-3 min-h-[52px] text-sm sm:text-base font-bold flex items-center justify-between gap-2 transition-colors ${style}`}
                   >
-                    <span>{opt}</span>
-                    {feedback && isCorrect && (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 shrink-0">
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-xl bg-slate-900 text-white text-xs font-black flex items-center justify-center shrink-0">
+                        {OPTION_LETTERS[idx] || idx + 1}
+                      </span>
+                      <span className="break-words">{opt}</span>
+                    </span>
+                    {feedback && feedback.correct && isCorrect && (
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 shrink-0">
                         <CheckCircle2 className="w-4 h-4" />
                         Boost!
                       </span>
                     )}
-                    {feedback && chosen && !isCorrect && (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 shrink-0">
+                    {feedback && chosen && !feedback.correct && (
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-700 shrink-0">
                         <XCircle className="w-4 h-4" />
-                        Salah
+                        Belum tepat
                       </span>
                     )}
                   </button>
@@ -1125,17 +3142,25 @@ export function QuizRacingGame({
               })}
             </div>
             {feedback && (
-              <div className="mt-4 rounded-xl bg-[#f4f1ec] border border-[#e5e0da] p-3 text-sm text-[#080b14]">
-                <p className="font-semibold">
-                  {feedback.correct ? `Turbo aktif! (+${feedback.pointsEarned} poin & +1 Turbo)` : 'Kecepatan melambat sementara.'}
+              <div className={`mt-4 rounded-2xl border p-3 text-sm text-[#080b14] ${
+                feedback.correct ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
+              }`}>
+                <p className="font-extrabold">
+                  {feedback.correct
+                    ? `Turbo aktif! (+${feedback.pointsEarned} poin & +1 Turbo)`
+                    : 'Gerbang terkunci! Kendaraan melambat — pulihkan pemahaman dulu untuk membuka jalur.'}
                 </p>
-                {feedback.explanation && <p className="mt-1 text-zinc-700">{feedback.explanation}</p>}
+                {feedback.correct && feedback.explanation && <p className="mt-1 text-zinc-700">{feedback.explanation}</p>}
               </div>
             )}
             {feedback && (
               <div className="mt-4 flex justify-end">
-                <button type="button" onClick={continueRace} className="gs-btn-primary px-5 py-2 text-sm">
-                  Lanjut Balapan
+                <button
+                  type="button"
+                  onClick={continueRace}
+                  className="gs-btn-primary px-6 py-2.5 text-sm font-extrabold min-h-[44px]"
+                >
+                  {feedback.correct ? 'Lanjut Balapan' : 'Mulai Pemulihan'}
                 </button>
               </div>
             )}
@@ -1143,40 +3168,84 @@ export function QuizRacingGame({
         </div>
       )}
 
-      {paused && (phase === 'racing' || phase === 'countdown') && (
-        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="gs-scroll-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 shadow-2xl gs-pop space-y-4">
+      {paused && phase === 'racing' && (
+        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/68 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="gs-scroll-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white border border-[#e5e0da] p-4 sm:p-5 shadow-2xl gs-pop space-y-4">
             <div className="text-center">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#0369a1]">Balapan dijeda</p>
+              <p className="text-xs font-semibold text-[#0369a1]">Balapan dijeda</p>
               <h3 className="text-xl font-extrabold text-[#080b14] mt-0.5 truncate">{game.title}</h3>
               <p className="text-xs text-zinc-600 mt-0.5">
-                {mode === 'class' ? `Ruang ${roomCode || ''}` : 'Single Player'} · {playerName}
+                {mode === 'class' ? `Ruang ${roomCode || ''}` : 'Single Player'} · {playerName} · {diffOption.label}
               </p>
             </div>
-            <button type="button" onClick={() => setPaused(false)} className="gs-btn-primary w-full py-2.5 text-sm inline-flex items-center justify-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPaused(false)}
+              className="gs-btn-primary w-full py-2.5 text-sm inline-flex items-center justify-center gap-1.5 min-h-[44px]"
+            >
               <Play className="w-4 h-4 fill-white" />
               <span>Lanjutkan</span>
             </button>
-            <div className="gs-sand p-3">
-              <ControlModeSwitch flickHint="Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo." buttonsHint="Tombol panah dan Turbo di bawah layar." />
-            </div>
-            <div className="gs-sand p-3.5 flex items-center justify-between gap-2 text-sm">
-              <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
-                {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                Efek Suara
-              </span>
-              <button type="button" onClick={onToggleMute} className="gs-btn-secondary px-3 py-1 text-xs">
-                {muted ? 'Mati' : 'Aktif'}
-              </button>
+            <div className="gs-sand p-3.5 space-y-3 text-sm">
+              <div className="space-y-1.5">
+                <ControlModeSwitch flickHint="Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tombol panah kiri/kanan dan tombol Turbo di bawah layar." />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
+                  <Vibrate className="w-4 h-4" />
+                  Getar Sentuh
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updatePrefs({ haptic: !prefs.haptic })}
+                  className="gs-btn-secondary px-3 py-1.5 text-xs min-h-[38px]"
+                >
+                  {prefs.haptic ? 'Aktif' : 'Mati'}
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
+                    {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                    Efek Suara
+                  </span>
+                  <button type="button" onClick={onToggleMute} className="gs-btn-secondary px-3 py-1.5 text-xs min-h-[38px]">
+                    {muted ? 'Mati' : 'Aktif'}
+                  </button>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-zinc-600">
+                  <span className="w-12 shrink-0">Volume</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={muted ? 0 : volume}
+                    aria-label="Volume efek suara"
+                    onChange={e => {
+                      const next = Number(e.target.value);
+                      setVolume(next);
+                      sound.setVolume(next / 100);
+                      if (muted && next > 0) onToggleMute();
+                    }}
+                    className="flex-1 accent-[#0369a1]"
+                  />
+                  <span className="w-9 text-right tabular-nums font-semibold">{muted ? '0%' : `${volume}%`}</span>
+                </label>
+              </div>
             </div>
             <div className="flex gap-2">
               {allowRestart && (
-                <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 py-2 text-sm inline-flex items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  className="gs-btn-secondary flex-1 py-2.5 text-sm inline-flex items-center justify-center gap-1.5 min-h-[44px]"
+                >
                   <RotateCcw className="w-4 h-4" />
                   <span>Ulangi</span>
                 </button>
               )}
-              <button type="button" onClick={onExit} className="gs-btn-danger flex-1 py-2 text-sm">
+              <button type="button" onClick={onExit} className="gs-btn-danger flex-1 py-2.5 text-sm min-h-[44px]">
                 Keluar
               </button>
             </div>
@@ -1185,48 +3254,88 @@ export function QuizRacingGame({
       )}
 
       {phase === 'finished' && (
-        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="gs-scroll-panel w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-5 sm:p-6 text-center shadow-2xl gs-pop">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
-              <Trophy className="w-6 h-6" />
+        <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/72 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="gs-scroll-panel w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white border border-[#e5e0da] p-5 sm:p-6 text-center shadow-2xl gs-pop">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+              <Trophy className="w-7 h-7" />
             </div>
-            <div className="mt-3 flex items-center justify-center gap-1">
+            <div className="mt-3 flex items-center justify-center gap-1.5">
               {[1, 2, 3].map(n => (
-                <Star key={n} className={`w-6 h-6 ${n <= ratingStars ? 'text-amber-400 fill-amber-400' : 'text-zinc-300'}`} />
+                <Star
+                  key={n}
+                  className={`w-7 h-7 ${n <= ratingStars ? 'text-amber-400 fill-amber-400 gs-combo-pop' : 'text-zinc-300'}`}
+                />
               ))}
             </div>
-            <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-emerald-700">Garis finis tercapai!</p>
+            <p className="mt-2 text-xs font-extrabold text-emerald-700">
+              {finishPlace} · Garis finis tercapai!
+            </p>
             <h3 className="mt-1 text-2xl font-extrabold text-[#080b14]">{game.title}</h3>
             <p className="mt-0.5 text-sm text-zinc-600">{playerName}</p>
-            <div className="mt-5 grid grid-cols-3 gap-2 tabular-nums">
-              <div className="gs-sand p-3">
-                <span className="block text-xs text-zinc-600">Skor</span>
-                <span className="block text-xl font-extrabold text-[#0369a1]">{score}</span>
-                <span className="block text-[11px] text-zinc-500">dari {maxScore}</span>
+            <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
+              <div className="gs-sand p-2.5">
+                <span className="block text-[11px] text-zinc-600">Skor</span>
+                <span className="block text-lg font-extrabold text-[#0369a1]">{score}</span>
               </div>
-              <div className="gs-sand p-3">
-                <span className="block text-xs text-zinc-600">Akurasi</span>
-                <span className="block text-xl font-extrabold text-[#080b14]">{accuracy}%</span>
-                <span className="block text-[11px] text-zinc-500">{correctCount}/{missions.length} benar</span>
+              <div className="gs-sand p-2.5">
+                <span className="block text-[11px] text-zinc-600">Akurasi</span>
+                <span className="block text-lg font-extrabold text-[#080b14]">{accuracy}%</span>
               </div>
-              <div className="gs-sand p-3">
-                <span className="block text-xs text-zinc-600">Waktu</span>
-                <span className="block text-xl font-extrabold text-[#080b14]">{formatClock(elapsedSec)}</span>
-                <span className="block text-[11px] text-zinc-500">{VEHICLE_OPTIONS.find(v => v.id === vehicle)?.label}</span>
+              <div className="gs-sand p-2.5">
+                <span className="block text-[11px] text-zinc-600">Bintang</span>
+                <span className="block text-lg font-extrabold text-amber-600">{coinsCollected}</span>
               </div>
+              <div className="gs-sand p-2.5">
+                <span className="block text-[11px] text-zinc-600">Waktu</span>
+                <span className="block text-lg font-extrabold text-[#080b14]">{formatClock(elapsedSec)}</span>
+              </div>
+            </div>
+            <div className="mt-4">
+              <DualXpBadge />
             </div>
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
               {allowRestart && (
-                <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 py-2.5 text-sm">
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  className="gs-btn-secondary flex-1 py-2.5 text-sm min-h-[44px]"
+                >
                   Balapan lagi
                 </button>
               )}
-              <button type="button" onClick={onExit} className="gs-btn-primary flex-1 py-2.5 text-sm">
+              <button type="button" onClick={onExit} className="gs-btn-primary flex-1 py-2.5 text-sm min-h-[44px]">
                 {exitLabel}
               </button>
             </div>
           </div>
         </div>
+      )}
+
+      {recoveryMission && (
+        <RecoveryChallengePanel
+          gameId={game.id}
+          missedMission={recoveryMission}
+          allMissions={missions}
+          apiMode={Boolean(onSubmitAnswer)}
+          contextLabel={recoveryGateIdx >= 0 ? `Recovery Zone · Gerbang ${recoveryGateIdx + 1}` : 'Recovery Zone'}
+          onRecovered={() => {
+            const recoveredId = recoveryMission.id;
+            gateOutcomeRef.current.set(recoveredId, 'ok');
+            pendingGatePulseRef.current = recoveredId;
+            recoveryTargetDistRef.current = null;
+            boostTimerRef.current = 1.65;
+            slowTimerRef.current = 0;
+            sound.boost();
+            setRecoveryMission(null);
+            setRecoveryGateIdx(-1);
+            showDriveToast(true, 'Momentum Pulih!', 'Gerbang terbuka & turbo pemulihan aktif');
+            if (onSubmitAnswer) {
+              const nextDone = answeredRef.current + 1;
+              answeredRef.current = nextDone;
+              setAnsweredCount(nextDone);
+            }
+          }}
+        />
       )}
     </div>
   );
