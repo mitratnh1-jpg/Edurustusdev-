@@ -26,6 +26,7 @@ function readStoredVolume(): number {
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private reverbSend: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
   private volume = readStoredVolume();
@@ -62,7 +63,26 @@ class SoundEngine {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.volume;
-      this.master.connect(this.ctx.destination);
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 5;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.22;
+      this.master.connect(comp);
+      const makeup = this.ctx.createGain();
+      makeup.gain.value = 1.7;
+      comp.connect(makeup);
+      makeup.connect(this.ctx.destination);
+      const verb = this.ctx.createConvolver();
+      verb.buffer = this.buildImpulse(this.ctx);
+      this.reverbSend = this.ctx.createGain();
+      this.reverbSend.gain.value = 1;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.34;
+      this.reverbSend.connect(verb);
+      verb.connect(wet);
+      wet.connect(this.master);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => undefined);
@@ -82,22 +102,65 @@ class SoundEngine {
     return buf;
   }
 
-  private tone(freq: number, endFreq: number, dur: number, type: OscillatorType, gainPeak: number, delay = 0) {
+  private buildImpulse(ctx: AudioContext): AudioBuffer {
+    const len = Math.floor(ctx.sampleRate * 1.7);
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const k = i / len;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (k < 0.012 ? k / 0.012 : 1);
+      }
+    }
+    return buf;
+  }
+
+  private route(node: AudioNode, ctx: AudioContext, wet: number) {
+    node.connect(this.master as GainNode);
+    if (wet > 0 && this.reverbSend) {
+      const send = ctx.createGain();
+      send.gain.value = wet;
+      node.connect(send);
+      send.connect(this.reverbSend);
+    }
+  }
+
+  private tone(freq: number, endFreq: number, dur: number, type: OscillatorType, gainPeak: number, delay = 0, wet = 0.5) {
     const ctx = this.ensure();
     if (!ctx || !this.master) return;
     const t = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(gainPeak, t + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(gain);
-    gain.connect(this.master);
-    osc.start(t);
-    osc.stop(t + dur + 0.025);
+    const end = t + dur + 0.12;
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, t);
+    bus.gain.linearRampToValueAtTime(gainPeak, t + 0.012);
+    bus.gain.exponentialRampToValueAtTime(gainPeak * 0.45, t + dur * 0.55);
+    bus.gain.exponentialRampToValueAtTime(0.0001, end);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.9;
+    lp.frequency.setValueAtTime(Math.min(9000, Math.max(freq, endFreq) * 7), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(600, Math.max(freq, endFreq) * 2.2), end);
+    lp.connect(bus);
+    const layers: { type: OscillatorType; detune: number; mul: number; g: number }[] = [
+      { type, detune: -9, mul: 1, g: 0.55 },
+      { type, detune: 9, mul: 1, g: 0.55 },
+      { type: 'sine', detune: 0, mul: 0.5, g: 0.5 },
+      { type: 'sine', detune: 0, mul: 2, g: 0.16 },
+    ];
+    for (const l of layers) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = l.type;
+      osc.detune.value = l.detune;
+      osc.frequency.setValueAtTime(freq * l.mul, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq * l.mul), t + dur);
+      g.gain.value = l.g;
+      osc.connect(g);
+      g.connect(lp);
+      osc.start(t);
+      osc.stop(end + 0.02);
+    }
+    this.route(bus, ctx, wet);
   }
 
   private noiseBurst(
@@ -108,6 +171,7 @@ class SoundEngine {
     gainPeak: number,
     delay = 0,
     filterType: BiquadFilterType = 'bandpass',
+    wet = 0.35,
   ) {
     const ctx = this.ensure();
     if (!ctx || !this.master) return;
@@ -121,17 +185,46 @@ class SoundEngine {
     filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), t + dur);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(gainPeak, t + Math.min(0.02, dur * 0.25));
+    gain.gain.linearRampToValueAtTime(gainPeak, t + Math.min(0.03, dur * 0.3));
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    this.route(gain, ctx, wet);
     src.start(t);
     src.stop(t + dur + 0.03);
   }
 
+  private boom(power = 1, delay = 0) {
+    const ctx = this.ensure();
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(130, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.45);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.34 * power, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    osc.connect(g);
+    this.route(g, ctx, 0.25);
+    osc.start(t);
+    osc.stop(t + 0.75);
+    this.noiseBurst(0.35, 900, 120, 0.8, 0.11 * power, delay, 'lowpass', 0.5);
+  }
+
+  private chord(freqs: number[], dur: number, gain: number, delay = 0, type: OscillatorType = 'sawtooth') {
+    freqs.forEach((f, i) => this.tone(f, f, dur, type, gain / Math.sqrt(freqs.length), delay + i * 0.018, 0.65));
+  }
+
+  private riser(dur: number, from: number, to: number, gain: number, delay = 0) {
+    this.noiseBurst(dur, from, to, 1.2, gain, delay, 'bandpass', 0.5);
+    this.tone(from / 4, to / 4, dur, 'sawtooth', gain * 0.55, delay, 0.4);
+  }
+
   jump() {
-    this.tone(240, 520, 0.14, 'triangle', 0.14);
+    this.tone(260, 560, 0.16, 'triangle', 0.16, 0, 0.25);
+    this.noiseBurst(0.08, 600, 2400, 1.2, 0.04, 0, 'bandpass', 0.2);
   }
 
   spring() {
@@ -139,8 +232,8 @@ class SoundEngine {
   }
 
   star() {
-    this.tone(740, 990, 0.09, 'sine', 0.12);
-    this.tone(1120, 1480, 0.12, 'triangle', 0.1, 0.055);
+    this.tone(990, 1320, 0.16, 'sine', 0.12, 0, 0.8);
+    this.tone(1480, 1980, 0.22, 'triangle', 0.09, 0.06, 0.85);
   }
 
   open() {
@@ -149,24 +242,25 @@ class SoundEngine {
 
   correct() {
     buzz([20, 40, 30]);
-    this.tone(523.25, 523.25, 0.12, 'triangle', 0.13, 0);
-    this.tone(659.25, 659.25, 0.13, 'triangle', 0.13, 0.07);
-    this.tone(783.99, 783.99, 0.14, 'sine', 0.12, 0.14);
-    this.tone(1046.5, 1174.66, 0.22, 'sine', 0.11, 0.2);
+    this.chord([523.25, 659.25, 783.99], 0.34, 0.2, 0, 'triangle');
+    this.tone(1046.5, 1174.66, 0.4, 'sine', 0.13, 0.16, 0.8);
+    this.noiseBurst(0.18, 2400, 7000, 1.6, 0.045, 0.02, 'highpass', 0.6);
   }
 
   wrong() {
     buzz(70);
-    this.tone(220, 165, 0.16, 'triangle', 0.12, 0);
-    this.tone(175, 128, 0.22, 'sawtooth', 0.055, 0.1);
-    this.noiseBurst(0.09, 420, 180, 1.4, 0.04, 0, 'lowpass');
+    this.boom(0.55);
+    this.tone(196, 130, 0.34, 'sawtooth', 0.12, 0.02, 0.45);
+    this.tone(185, 123, 0.34, 'sawtooth', 0.1, 0.02, 0.45);
   }
 
   win() {
     buzz([40, 60, 40, 60, 120]);
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((n, idx) => this.tone(n, n, 0.24, 'triangle', 0.14, idx * 0.095));
-    this.noiseBurst(0.28, 1800, 3600, 2.2, 0.035, 0.28, 'bandpass');
+    this.boom(0.9);
+    this.chord([523.25, 659.25, 783.99], 0.3, 0.2, 0.04, 'triangle');
+    this.chord([587.33, 739.99, 880], 0.3, 0.2, 0.26, 'triangle');
+    this.chord([659.25, 830.61, 987.77, 1318.5], 0.9, 0.26, 0.5, 'sawtooth');
+    this.noiseBurst(0.7, 2000, 8000, 1.4, 0.06, 0.5, 'highpass', 0.7);
   }
 
   pick() {
@@ -175,15 +269,16 @@ class SoundEngine {
 
   unlock() {
     buzz(30);
-    this.tone(392, 523.25, 0.14, 'triangle', 0.12, 0);
-    this.tone(587.33, 783.99, 0.22, 'sine', 0.13, 0.1);
+    this.boom(0.5);
+    this.riser(0.3, 800, 4800, 0.08, 0.02);
+    this.chord([392, 523.25, 783.99], 0.5, 0.2, 0.22, 'sawtooth');
   }
 
   boost() {
-    this.noiseBurst(0.38, 480, 2800, 1.6, 0.12, 0, 'bandpass');
-    this.tone(185, 680, 0.28, 'sawtooth', 0.065, 0);
-    this.tone(370, 1120, 0.26, 'triangle', 0.1, 0.04);
-    this.tone(740, 1380, 0.16, 'sine', 0.08, 0.12);
+    this.riser(0.42, 500, 5200, 0.14);
+    this.tone(150, 520, 0.34, 'sawtooth', 0.1, 0, 0.35);
+    this.tone(740, 1480, 0.22, 'triangle', 0.09, 0.1, 0.6);
+    this.boom(0.35, 0.05);
   }
 
   flip() {
@@ -198,29 +293,29 @@ class SoundEngine {
 
   combo(level = 2) {
     const base = Math.min(920, 520 + level * 65);
-    this.tone(base, base * 1.12, 0.09, 'triangle', 0.12, 0);
-    this.tone(base * 1.25, base * 1.5, 0.16, 'sine', 0.13, 0.065);
-    this.tone(base * 1.5, base * 2, 0.18, 'sine', 0.09, 0.13);
+    this.chord([base, base * 1.25, base * 1.5], 0.22, 0.16, 0, 'triangle');
+    this.tone(base * 2, base * 2.4, 0.28, 'sine', 0.11, 0.09, 0.8);
   }
 
   checkpoint() {
-    this.tone(587.33, 587.33, 0.09, 'triangle', 0.11, 0);
-    this.tone(880, 1046.5, 0.18, 'sine', 0.12, 0.08);
+    this.chord([587.33, 880], 0.18, 0.16, 0, 'triangle');
+    this.tone(1174.66, 1318.5, 0.3, 'sine', 0.13, 0.12, 0.8);
   }
 
   collect() {
-    this.tone(880, 1240, 0.07, 'sine', 0.1, 0);
-    this.tone(1320, 1580, 0.1, 'triangle', 0.085, 0.04);
+    this.tone(1046.5, 1480, 0.14, 'sine', 0.12, 0, 0.7);
+    this.tone(1568, 2093, 0.2, 'triangle', 0.08, 0.05, 0.8);
   }
 
   countdown(go = false) {
     if (go) {
-      this.tone(659.25, 880, 0.16, 'triangle', 0.14, 0);
-      this.tone(1046.5, 1174.66, 0.22, 'sine', 0.13, 0.06);
-      this.noiseBurst(0.22, 700, 2400, 1.5, 0.07, 0.02, 'bandpass');
+      this.boom(0.8);
+      this.chord([659.25, 987.77, 1318.5], 0.5, 0.2, 0, 'sawtooth');
+      this.riser(0.32, 900, 6000, 0.07, 0.02);
       return;
     }
-    this.tone(440, 415, 0.1, 'triangle', 0.11, 0);
+    this.tone(440, 430, 0.14, 'triangle', 0.14, 0, 0.3);
+    this.tone(220, 215, 0.14, 'sine', 0.12, 0, 0.1);
   }
 }
 
