@@ -224,7 +224,9 @@ function Guide({ app, start }: { app: AppDef; start: () => void }) {
   );
 }
 
-function MenuApp({ app, apps, back, go }: { app: AppDef; apps: AppDef[]; back: () => void; go: (slug: string) => void }) {
+export type MenuNav = { email: string; pages: { id: string; label: string }[]; goPage: (id: string) => void; logout: () => void };
+
+export function MenuAkun({ app, apps, nav, home, go }: { app: AppDef | null; apps: AppDef[]; nav: MenuNav; home: () => void; go: (slug: string) => void }) {
   const [buka, setBuka] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -237,7 +239,9 @@ function MenuApp({ app, apps, back, go }: { app: AppDef; apps: AppDef[]; back: (
     return () => { document.removeEventListener('mousedown', luar); document.removeEventListener('touchstart', luar); document.removeEventListener('keydown', esc); };
   }, [buka]);
   const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-neutral-900 hover:bg-[#f4f1ee]';
+  const aktif = '!bg-[#0369a1] !text-white';
   const pilih = (fn: () => void) => { setBuka(false); fn(); };
+  const garis = <div className="my-1 h-px bg-[#e5e0da]" role="separator" />;
   return (
     <div ref={box} className="relative">
       <button type="button" className="eh-btn" aria-haspopup="menu" aria-expanded={buka} aria-label="Menu aplikasi" onClick={() => setBuka(v => !v)}>
@@ -245,19 +249,26 @@ function MenuApp({ app, apps, back, go }: { app: AppDef; apps: AppDef[]; back: (
         <span className="eh-txt"> Menu</span>
       </button>
       {buka && (
-        <div role="menu" aria-label="Pindah aplikasi" className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-xl border border-[#e5e0da] bg-white p-1.5 shadow-lg">
-          <button type="button" role="menuitem" className={item} onClick={() => pilih(back)}>← Beranda</button>
-          <div className="my-1 h-px bg-[#e5e0da]" role="separator" />
+        <div role="menu" aria-label="Menu akun" className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-xl border border-[#e5e0da] bg-white p-1.5 shadow-lg">
+          <button type="button" role="menuitem" aria-current={app ? undefined : 'page'} className={`${item} ${app ? '' : aktif}`} onClick={() => pilih(() => { if (app) home(); })}>{app ? '← Beranda' : 'Beranda'}</button>
+          {apps.length > 0 && garis}
           {apps.map(a => (
-            <button key={a.slug} type="button" role="menuitem" aria-current={a.slug === app.slug ? 'page' : undefined} className={`${item} ${a.slug === app.slug ? '!bg-[#0369a1] !text-white' : ''}`} onClick={() => pilih(() => { if (a.slug !== app.slug) go(a.slug); })}>{a.name}</button>
+            <button key={a.slug} type="button" role="menuitem" aria-current={app && a.slug === app.slug ? 'page' : undefined} className={`${item} ${app && a.slug === app.slug ? aktif : ''}`} onClick={() => pilih(() => { if (!app || a.slug !== app.slug) go(a.slug); })}>{a.name}</button>
           ))}
+          {nav.pages.length > 0 && garis}
+          {nav.pages.map(pg => (
+            <button key={pg.id} type="button" role="menuitem" className={item} onClick={() => pilih(() => nav.goPage(pg.id))}>{pg.label}</button>
+          ))}
+          {garis}
+          <p className="px-3 py-1.5 text-xs text-neutral-600 break-all" title={nav.email}>{nav.email}</p>
+          <button type="button" role="menuitem" className={`${item} !text-red-700 hover:!bg-red-50`} onClick={() => pilih(nav.logout)}>Keluar</button>
         </div>
       )}
     </div>
   );
 }
 
-export function Frame({ app, apps, go, back, trial }: { app: AppDef; apps: AppDef[]; go: (slug: string) => void; back: () => void; trial?: boolean }) {
+export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: AppDef[]; go: (slug: string) => void; back: () => void; nav: MenuNav; trial?: boolean }) {
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState(false);
   const [guide, setGuide] = useState(() => !seen(app.slug));
@@ -292,7 +303,7 @@ export function Frame({ app, apps, go, back, trial }: { app: AppDef; apps: AppDe
             {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
-            {!isApp() && <MenuApp app={app} apps={apps} back={back} go={go} />}
+            {!isApp() && <MenuAkun app={app} apps={apps} nav={nav} home={back} go={go} />}
           </div>
         </div>
       </header>
