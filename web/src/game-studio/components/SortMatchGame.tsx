@@ -834,6 +834,7 @@ export function SortMatchGame({
         <div className="flex items-center gap-1.5 shrink-0">
           {!isMemory && phase === 'playing' && (
             <ControlModeToggle
+              joystick={false}
               compact
               mode={prefs.mode}
               onChange={next => {
@@ -1390,6 +1391,7 @@ export function SortMatchGame({
                 <div className="space-y-1.5">
                   <span className="block text-xs font-bold text-slate-700">Mode Kontrol HP</span>
                   <ControlModeToggle
+              joystick={false}
                     mode={prefs.mode}
                     onChange={next => {
                       buzz(10);

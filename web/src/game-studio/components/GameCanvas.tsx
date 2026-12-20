@@ -9,6 +9,7 @@ import {
   DoorOpen,
   Gamepad2,
   Hand,
+  Joystick,
   Lightbulb,
   Pause,
   Play,
@@ -25,6 +26,7 @@ import { buzz, sound } from '../audio';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { CTRL_SIZE as SIZE_MAP, type CtrlSize, markTutorialSeen, readTutorialSeen, useControlPrefs } from '../controls';
 import { ControlModeToggle } from './ControlModeToggle';
+import { FloatingJoystickSurface } from './FloatingJoystickSurface';
 import { DifficultySelector } from './DifficultySelector';
 import { AVATAR_OPTIONS } from '../templates';
 import { maxScoreOfGame } from '../storage';
@@ -663,6 +665,25 @@ export function GameCanvas({
     <div className="gs-game-stage">
       <canvas ref={canvasRef} className="gs-game-canvas absolute inset-0 w-full h-full block" />
 
+      {prefs.mode === 'joystick' && controlsActive && (
+        <FloatingJoystickSurface
+          ariaLabel="Area joystick melayang untuk menggerakkan karakter"
+          haptic={prefs.haptic}
+          onChange={vec => {
+            engineRef.current?.setTouchInput({
+              left: vec.active && vec.x < -0.22,
+              right: vec.active && vec.x > 0.22,
+              jump: vec.active && vec.y < -0.58,
+            });
+          }}
+          onQuickTap={() => {
+            if (snap.nearbyMissionId) engineRef.current?.triggerInteract();
+            else triggerFlickJump();
+          }}
+          onUpPull={() => triggerFlickJump()}
+        />
+      )}
+
       {prefs.mode === 'flick' && controlsActive && (
         <div
           className="gs-flick-surface"
@@ -845,7 +866,9 @@ export function GameCanvas({
               <p className="text-[11px] text-zinc-600 leading-snug">
                 {prefs.mode === 'flick'
                   ? 'Geser layar kiri/kanan untuk lari, jentik atas/ketuk untuk lompat, dan ketuk dekat pos misi (atau tekan tombol Buka) untuk membukanya.'
-                  : 'Gunakan tombol arah di kiri bawah dan tombol lompat di kanan bawah. Tekan tombol Buka saat berada dekat pos misi.'}
+                  : prefs.mode === 'joystick'
+                    ? 'Sentuh dan geser di mana saja untuk memunculkan joystick melayang, tarik ke atas untuk lompat, dan tekan tombol Buka saat dekat pos misi.'
+                    : 'Gunakan tombol arah di kiri bawah dan tombol lompat di kanan bawah. Tekan tombol Buka saat berada dekat pos misi.'}
               </p>
             </div>
 
@@ -881,7 +904,9 @@ export function GameCanvas({
             <p className="text-xs font-semibold leading-snug">
               {prefs.mode === 'flick'
                 ? 'Geser kiri/kanan untuk berlari, jentik atas untuk lompat, dan ketuk dekat pos untuk membuka tantangan.'
-                : 'Gunakan tombol kiri/kanan dan lompat di bawah layar. Tekan Buka saat dekat pos misi.'}
+                : prefs.mode === 'joystick'
+                  ? 'Sentuh di mana saja untuk joystick melayang. Geser kiri/kanan untuk lari, tarik atas untuk lompat.'
+                  : 'Gunakan tombol kiri/kanan dan lompat di bawah layar. Tekan Buka saat dekat pos misi.'}
             </p>
             <button
               type="button"
@@ -966,7 +991,9 @@ export function GameCanvas({
             <span className="truncate">
               {snap.nearbyMissionId
                 ? 'Ketuk layar atau Buka pos'
-                : '← Geser lari → · ↑ Lompat'}
+                : prefs.mode === 'joystick'
+                  ? 'Joystick melayang · Tarik ↑ lompat'
+                  : '← Geser lari → · ↑ Lompat'}
             </span>
           </div>
           {snap.nearbyMissionId && controlsActive && (
@@ -1014,7 +1041,9 @@ export function GameCanvas({
                 <p className="text-[11px] text-zinc-600 leading-snug">
                   {prefs.mode === 'flick'
                     ? 'Geser/jentik layar kiri & kanan untuk bergerak, jentik atas atau ketuk untuk melompat.'
-                    : 'Gunakan tombol arah & lompat transparan di bagian bawah layar.'}
+                    : prefs.mode === 'joystick'
+                      ? 'Sentuh dan geser di mana saja pada layar untuk menggunakan joystick melayang.'
+                      : 'Gunakan tombol arah & lompat transparan di bagian bawah layar.'}
                 </p>
               </div>
 

@@ -8,6 +8,7 @@ import {
   Flame,
   Gauge,
   Hand,
+  Joystick,
   Pause,
   Play,
   RotateCcw,
@@ -20,8 +21,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { buzz, sound } from '../audio';
-import { CTRL_SIZE, useControlPrefs } from '../controls';
+import { CTRL_SIZE, nextCtrlMode, useControlPrefs } from '../controls';
 import { ControlModeSwitch } from './ControlModeSwitch';
+import { FloatingJoystickSurface } from './FloatingJoystickSurface';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { BIOMES, VEHICLE_OPTIONS } from '../templates';
@@ -187,8 +189,9 @@ interface DriveGateToast {
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const CONFETTI_COLORS = ['#facc15', '#38bdf8', '#34d399', '#fb7185', '#a78bfa', '#f97316'];
 
-const LANE_TRANSITION_DURATION = 0.27;
-const LANE_INPUT_COOLDOWN_MS = 210;
+const LANE_INPUT_COOLDOWN_MS = 70;
+const LANE_SPRING_K = 150;
+const LANE_SPRING_C = 2 * Math.sqrt(150) * 0.88;
 const FLICK_DEAD_ZONE_PX = 38;
 const TURBO_FLICK_MIN_PX = 48;
 const DIAGONAL_RATIO = 1.35;
@@ -441,9 +444,8 @@ export function QuizRacingGame({
   const [submitError, setSubmitError] = useState('');
 
   const laneRef = useRef(1);
-  const laneFromRef = useRef(1);
-  const laneAnimRef = useRef(1);
   const laneVisualRef = useRef(1);
+  const laneVelRef = useRef(0);
   const laneCooldownUntilRef = useRef(0);
   const distRef = useRef(0);
   const speedRef = useRef(0);
@@ -492,8 +494,8 @@ export function QuizRacingGame({
   const [prefs, updatePrefs] = useControlPrefs();
   const [volume, setVolume] = useState(() => Math.round(sound.getVolume() * 100));
   const [swipeBadge, setSwipeBadge] = useState<'left' | 'right' | 'turbo' | null>(null);
+  const joyLaneLockRef = useRef<-1 | 0 | 1>(0);
   const swipeRef = useRef<{ id: number; startX: number; startY: number; handled: boolean } | null>(null);
-  const lastTapRef = useRef(0);
   const swipeBadgeTimerRef = useRef<number | null>(null);
 
   const vibrate = (ms: number | number[]) => buzz(ms);
@@ -1050,12 +1052,19 @@ export function QuizRacingGame({
           speedRef.current = Math.max(0, speedRef.current * Math.exp(-6.0 * dt));
         }
 
-        if (laneAnimRef.current < 1) {
-          laneAnimRef.current = Math.min(1, laneAnimRef.current + dt / LANE_TRANSITION_DURATION);
-          const eased = 1 - Math.pow(1 - laneAnimRef.current, 3);
-          laneVisualRef.current = laneFromRef.current + (laneRef.current - laneFromRef.current) * eased;
-        } else {
-          laneVisualRef.current = laneRef.current;
+        {
+          const h = Math.min(dt, 0.032);
+          const steps = 2;
+          for (let i = 0; i < steps; i++) {
+            const dh = h / steps;
+            const acc = LANE_SPRING_K * (laneRef.current - laneVisualRef.current) - LANE_SPRING_C * laneVelRef.current;
+            laneVelRef.current += acc * dh;
+            laneVisualRef.current += laneVelRef.current * dh;
+          }
+          if (Math.abs(laneRef.current - laneVisualRef.current) < 0.002 && Math.abs(laneVelRef.current) < 0.02) {
+            laneVisualRef.current = laneRef.current;
+            laneVelRef.current = 0;
+          }
         }
 
         const newZoneIdx = getZoneNow(distRef.current).index;
@@ -2466,9 +2475,7 @@ export function QuizRacingGame({
     if (now < laneCooldownUntilRef.current) return;
     const next = Math.max(0, Math.min(2, laneRef.current + delta));
     if (next === laneRef.current) return;
-    laneFromRef.current = laneVisualRef.current;
     laneRef.current = next;
-    laneAnimRef.current = 0;
     laneCooldownUntilRef.current = now + LANE_INPUT_COOLDOWN_MS;
     sound.pick();
   }
@@ -2595,9 +2602,8 @@ export function QuizRacingGame({
     completedRef.current = false;
     distRef.current = 0;
     laneRef.current = 1;
-    laneFromRef.current = 1;
-    laneAnimRef.current = 1;
     laneVisualRef.current = 1;
+    laneVelRef.current = 0;
     laneCooldownUntilRef.current = 0;
     speedRef.current = 0;
     boostTimerRef.current = 0;
@@ -2667,6 +2673,9 @@ export function QuizRacingGame({
       shiftLane(dir);
       vibrate(10);
       flashSwipe(dir === -1 ? 'left' : 'right');
+      tr.startX = e.clientX;
+      tr.startY = e.clientY;
+      tr.handled = false;
     } else if (dy <= -TURBO_FLICK_MIN_PX && absY >= absX * DIAGONAL_RATIO) {
       tr.handled = true;
       activateTurbo();
@@ -2689,26 +2698,46 @@ export function QuizRacingGame({
       const dx = e.clientX - tr.startX;
       const dy = e.clientY - tr.startY;
       if (Math.hypot(dx, dy) > 22) return;
-      const now = performance.now();
-      if (now - lastTapRef.current < 280) {
-        activateTurbo();
-        flashSwipe('turbo');
-        lastTapRef.current = 0;
-      } else {
-        lastTapRef.current = now;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
-        const dir = relX < 0.5 ? -1 : 1;
-        shiftLane(dir);
-        vibrate(8);
-        flashSwipe(dir === -1 ? 'left' : 'right');
-      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const dir = relX < 0.5 ? -1 : 1;
+      shiftLane(dir);
+      vibrate(8);
+      flashSwipe(dir === -1 ? 'left' : 'right');
     }
   }
 
   return (
     <div className="gs-game-stage">
       <canvas ref={canvasRef} className="gs-game-canvas absolute inset-0 w-full h-full block" />
+
+      {phase === 'racing' && !paused && prefs.mode === 'joystick' && (
+        <FloatingJoystickSurface
+          ariaLabel="Area joystick melayang Quiz Racing"
+          haptic={prefs.haptic}
+          onChange={vec => {
+            if (!vec.active || Math.abs(vec.x) < 0.22) {
+              joyLaneLockRef.current = 0;
+              return;
+            }
+            if (vec.x < -0.45 && joyLaneLockRef.current !== -1) {
+              joyLaneLockRef.current = -1;
+              shiftLane(-1);
+              vibrate(8);
+              flashSwipe('left');
+            } else if (vec.x > 0.45 && joyLaneLockRef.current !== 1) {
+              joyLaneLockRef.current = 1;
+              shiftLane(1);
+              vibrate(8);
+              flashSwipe('right');
+            }
+          }}
+          onUpPull={() => {
+            activateTurbo();
+            flashSwipe('turbo');
+          }}
+        />
+      )}
 
       {phase === 'racing' && !paused && prefs.mode === 'flick' && (
         <div
@@ -2777,13 +2806,13 @@ export function QuizRacingGame({
             type="button"
             onClick={() => {
               vibrate(12);
-              updatePrefs({ mode: prefs.mode === 'flick' ? 'buttons' : 'flick' });
+              updatePrefs({ mode: nextCtrlMode(prefs.mode) });
             }}
-            aria-label={prefs.mode === 'flick' ? 'Ganti ke kontrol tombol' : 'Ganti ke Sentuh Jentik'}
+            aria-label="Ganti mode kontrol"
             className="pointer-events-auto gs-arcade-badge rounded-2xl h-11 px-3 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold active:scale-95 transition-transform"
           >
-            <Hand className="w-4 h-4" />
-            <span className="hidden sm:inline">{prefs.mode === 'flick' ? 'Jentik' : 'Tombol'}</span>
+            {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
+            <span className="hidden sm:inline">{prefs.mode === 'flick' ? 'Jentik' : prefs.mode === 'joystick' ? 'Joystick' : 'Tombol'}</span>
           </button>
           <div className="gs-arcade-badge rounded-2xl px-2.5 py-2 text-xs font-mono font-bold tabular-nums">
             {formatClock(elapsedSec)}
@@ -3052,8 +3081,8 @@ export function QuizRacingGame({
             </div>
           ) : (
             <div className="gs-flick-hint-bar rounded-2xl px-3.5 py-2 text-[11px] sm:text-xs font-bold inline-flex items-center gap-2 max-w-[60vw]">
-              <Hand className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="truncate">← Geser jalur → · ↑ Turbo</span>
+              {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4 text-emerald-300 shrink-0" /> : <Hand className="w-4 h-4 text-amber-300 shrink-0" />}
+              <span className="truncate">{prefs.mode === 'joystick' ? 'Joystick melayang · Geser jalur · ↑ Turbo' : '← Geser jalur → · ↑ Turbo'}</span>
             </div>
           )}
 

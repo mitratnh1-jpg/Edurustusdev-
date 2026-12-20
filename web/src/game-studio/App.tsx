@@ -1119,21 +1119,6 @@ export function App() {
             <section className="space-y-3" aria-labelledby="gs-pilih-game">
               <h2 id="gs-pilih-game" className="text-lg font-extrabold">Pilih Game</h2>
               <div className={`grid grid-cols-2 sm:grid-cols-3 ${canCampaign ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3`}>
-                {genreCatalog.map(gc => (
-                  <button
-                    key={gc.id}
-                    type="button"
-                    onClick={() => {
-                      setEditorKind('game');
-                      handleStartGenre(gc.id);
-                    }}
-                    className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0"
-                  >
-                    <GenreArt genre={gc.id} />
-                    <span className="font-extrabold text-sm text-[#080b14] break-words">{gc.name}</span>
-                    <span className="text-xs text-zinc-600 line-clamp-2">{gc.description}</span>
-                  </button>
-                ))}
                 {canCampaign && (
                   <button
                     type="button"
@@ -1150,6 +1135,21 @@ export function App() {
                     <span className="text-xs text-zinc-600 line-clamp-2">Rangkai beberapa game jadi peta dunia berurutan dengan lencana dan Misi Terakhir.</span>
                   </button>
                 )}
+                {genreCatalog.map(gc => (
+                  <button
+                    key={gc.id}
+                    type="button"
+                    onClick={() => {
+                      setEditorKind('game');
+                      handleStartGenre(gc.id);
+                    }}
+                    className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0"
+                  >
+                    <GenreArt genre={gc.id} />
+                    <span className="font-extrabold text-sm text-[#080b14] break-words">{gc.name}</span>
+                    <span className="text-xs text-zinc-600 line-clamp-2">{gc.description}</span>
+                  </button>
+                ))}
               </div>
             </section>
 
