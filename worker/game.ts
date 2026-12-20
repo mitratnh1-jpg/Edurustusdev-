@@ -5,7 +5,7 @@ type GameTier = 'free' | 'terbatas' | 'pro' | 'solo' | 'class';
 type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d';
 type SortMode = 'classic' | 'timed' | 'challenge';
 type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
-type TierLimit = { games: number; templates: number; monthly_sessions: number; multiplayer: boolean; max_players: number; active_rooms: number; room_minutes: number; genres: GameGenre[] };
+type TierLimit = { games: number; templates: number; monthly_sessions: number; multiplayer: boolean; max_players: number; active_rooms: number; room_minutes: number; links: number; link_sessions: number; genres: GameGenre[] };
 type MissionKind = 'mcq' | 'tf';
 type SortItemRaw = { id: string; label: string; categoryIndex: number; points: number; explanation: string };
 type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; x: number; y: number };
@@ -28,11 +28,11 @@ const TIERS: GameTier[] = ['free', 'terbatas', 'pro', 'solo', 'class'];
 const TIER_NAME: Record<GameTier, string> = { free: 'Paket Free', terbatas: 'PRO Terbatas', pro: 'Paket PRO', solo: 'Paket Game Solo', class: 'Paket Game Class' };
 
 const DEFAULT_LIMITS: Record<GameTier, TierLimit> = {
-  free: { games: 0, templates: 0, monthly_sessions: 0, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: ['quiz-racing'] },
-  terbatas: { games: 2, templates: 4, monthly_sessions: 30, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: GENRES_2D },
-  pro: { games: 10, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: 20, active_rooms: 1, room_minutes: 90, genres: ALL_GENRES },
-  solo: { games: 5, templates: 9, monthly_sessions: 300, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: ALL_GENRES },
-  class: { games: 5, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: 20, active_rooms: 1, room_minutes: 90, genres: ALL_GENRES },
+  free: { games: 0, templates: 0, monthly_sessions: 0, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, links: 0, link_sessions: 0, genres: ['quiz-racing'] },
+  terbatas: { games: 2, templates: 4, monthly_sessions: 30, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, links: 1, link_sessions: 30, genres: GENRES_2D },
+  pro: { games: 10, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: 20, active_rooms: 1, room_minutes: 90, links: 10, link_sessions: 200, genres: ALL_GENRES },
+  solo: { games: 5, templates: 9, monthly_sessions: 300, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, links: 5, link_sessions: 100, genres: ALL_GENRES },
+  class: { games: 5, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: 20, active_rooms: 1, room_minutes: 90, links: 5, link_sessions: 200, genres: ALL_GENRES },
 };
 
 const bad = (detail: string, status = 400) => json({ error: 'invalid', detail }, status);
@@ -89,6 +89,8 @@ function mergeLimits(all: Record<GameTier, TierLimit>, tiers: GameTier[], cap: n
     out.max_players = Math.max(out.max_players, l.max_players);
     out.active_rooms = Math.max(out.active_rooms, l.active_rooms);
     out.room_minutes = Math.max(out.room_minutes, l.room_minutes);
+    out.links = Math.max(out.links, l.links);
+    out.link_sessions = Math.max(out.link_sessions, l.link_sessions);
     for (const g of l.genres) if (!out.genres.includes(g)) out.genres.push(g);
   }
   out.genres = ALL_GENRES.filter(g => out.genres.includes(g));
@@ -107,6 +109,8 @@ function cleanLimit(raw: unknown, base: TierLimit): TierLimit {
     max_players: n(o.max_players, base.max_players, 100),
     active_rooms: n(o.active_rooms, base.active_rooms, 10),
     room_minutes: n(o.room_minutes, base.room_minutes, 240),
+    links: n(o.links, base.links, 50),
+    link_sessions: n(o.link_sessions, base.link_sessions, 1000),
     genres: genres.length ? genres : base.genres,
   };
 }
@@ -343,16 +347,30 @@ function maxScoreOf(cfg: GameConfig): number {
   return cfg.missions.reduce((sum, m) => sum + m.points, 0) + cfg.stars.reduce((sum, s) => sum + s.value, 0);
 }
 
-async function usageOf(env: Env, uid: string): Promise<{ month: string; solo_sessions: number; class_sessions: number; rooms_created: number }> {
+const monthStartIso = () => new Date(`${month()}-01T00:00:00+07:00`).toISOString();
+
+async function linkSessionsThisMonth(env: Env, uid: string): Promise<number> {
+  try {
+    const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_game_link_sessions WHERE uid = ? AND started_at >= ?').bind(uid, monthStartIso()).first<Row>();
+    return Number(r?.n || 0);
+  } catch {
+    return 0;
+  }
+}
+
+async function usageOf(env: Env, uid: string): Promise<{ month: string; solo_sessions: number; class_sessions: number; link_sessions: number; rooms_created: number }> {
   const m = month();
   const row = await env.DB.prepare('SELECT solo_sessions, class_sessions, rooms_created FROM edu_game_usage WHERE uid = ? AND month = ?').bind(uid, m).first<Row>();
   return {
     month: m,
     solo_sessions: Number(row?.solo_sessions || 0),
     class_sessions: Number(row?.class_sessions || 0),
+    link_sessions: await linkSessionsThisMonth(env, uid),
     rooms_created: Number(row?.rooms_created || 0),
   };
 }
+
+const usedSessions = (u: { solo_sessions: number; class_sessions: number; link_sessions: number }) => u.solo_sessions + u.class_sessions + u.link_sessions;
 
 async function bumpUsage(env: Env, uid: string, field: 'solo_sessions' | 'class_sessions' | 'rooms_created'): Promise<void> {
   const m = month();
@@ -361,14 +379,229 @@ async function bumpUsage(env: Env, uid: string, field: 'solo_sessions' | 'class_
   ).bind(uid, m).run();
 }
 
+const LINK_TOKEN_RE = /^[a-z0-9]{32}$/;
+const SESSION_TOKEN_RE = /^[a-z0-9]{40}$/;
+const CLIENT_KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
+const ACCESS_CODE_RE = /^[A-Z0-9]{4,12}$/;
+const LINK_SESSION_MS = 3 * 3600_000;
+const LINK_BURST_PER_MIN = 40;
+
+type Answered = Record<string, { answerIndex: number; correct: boolean }>;
+type GradeState = { score: number; correct: number; wrong: number; stars: number };
+
+function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row): { err?: string; already?: Row; feedback?: Row } {
+  if (b.type === 'answer') {
+    const mid = clip(b.missionId, 32);
+    const ans = Number(b.answerIndex);
+    const mission = cfg.missions.find(m => m.id === mid);
+    if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return { err: 'Jawaban tidak valid.' };
+    const fb = (ok: boolean) => ({ missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 });
+    if (answered[mid]) return { already: fb(answered[mid].correct) };
+    const ok = ans === mission.correctIndex;
+    answered[mid] = { answerIndex: ans, correct: ok };
+    if (ok) { st.score += mission.points; st.correct += 1; } else { st.wrong += 1; }
+    return { feedback: fb(ok) };
+  }
+  if (b.type === 'sort') {
+    const itemId = clip(b.itemId, 32);
+    const catIdx = Number(b.categoryIndex);
+    const sortItems = Array.isArray(cfg.sortItems) ? cfg.sortItems : [];
+    const catCount = Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
+    const item = sortItems.find(it => it.id === itemId);
+    if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return { err: 'Pengelompokan tidak valid.' };
+    const fb = (ok: boolean) => ({ missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 });
+    if (answered[itemId]) return { already: fb(answered[itemId].correct) };
+    const ok = catIdx === item.categoryIndex;
+    answered[itemId] = { answerIndex: catIdx, correct: ok };
+    if (ok) { st.score += item.points; st.correct += 1; } else { st.wrong += 1; }
+    return { feedback: fb(ok) };
+  }
+  if (b.type === 'star') {
+    const starCount = Math.max(0, Math.min(cfg.stars.length, Math.round(Number(b.starsCount) || 0)));
+    if (starCount > st.stars) {
+      st.score += (starCount - st.stars) * 10;
+      st.stars = starCount;
+    }
+    return {};
+  }
+  if (b.type === 'finish') return {};
+  return { err: 'Jenis kiriman tidak dikenal.' };
+}
+
+const linkResult = (sess: Row) => ({
+  score: Number(sess.score),
+  max_score: Number(sess.max_score),
+  correct_count: Number(sess.correct_count),
+  wrong_count: Number(sess.wrong_count),
+  missions_done: Object.keys(JSON.parse(String(sess.answered_json || '{}'))).length,
+  missions_total: Number(sess.missions_total),
+  duration_sec: Number(sess.duration_sec),
+  finished_at: sess.finished_at ? String(sess.finished_at) : null,
+});
+
+async function findLink(env: Env, token: string): Promise<{ link?: Row; res?: Response }> {
+  if (!LINK_TOKEN_RE.test(token)) return { res: json({ error: 'notfound', detail: 'Tautan tugas tidak valid.' }, 404) };
+  const link = await env.DB.prepare('SELECT * FROM edu_game_links WHERE token_hash = ?').bind(await sha256(token)).first<Row>();
+  if (!link) return { res: json({ error: 'notfound', detail: 'Tautan tidak ditemukan atau sudah diganti guru. Minta tautan terbaru.' }, 404) };
+  if (String(link.status) !== 'active') return { res: json({ error: 'closed', detail: 'Guru sudah menutup tautan ini.' }, 410) };
+  if (Date.parse(String(link.expires_at)) < Date.now()) return { res: json({ error: 'closed', detail: 'Masa berlaku tautan sudah habis.' }, 410) };
+  return { link };
+}
+
+async function handleLinkPublic(req: Request, env: Env, action: string, ip: string): Promise<Response> {
+  if (action === 'info') {
+    const b = await readJson(req, 512);
+    const { link, res } = await findLink(env, clip(b?.token, 64));
+    if (!link) return res as Response;
+    const cfg = JSON.parse(String(link.config_snapshot)) as GameConfig;
+    return json({
+      title: String(link.title),
+      genre: cfg.genre || 'platform',
+      tasks: totalTasksOf(cfg),
+      requires_code: Boolean(link.access_code_hash),
+      expires_at: String(link.expires_at),
+      full: Number(link.sessions_count) >= Number(link.max_sessions),
+    });
+  }
+
+  if (action === 'start') {
+    const startGate = env.RATE_LIMITER_PUBLIC;
+    if (startGate && !(await startGate.limit({ key: `gamet-start:${ip}` })).success) {
+      return json({ error: 'rate', detail: 'Terlalu banyak percobaan masuk. Tunggu sebentar.' }, 429, { 'Retry-After': '30' });
+    }
+    const b = await readJson(req, 1024);
+    if (!b) return bad('Data tidak valid.');
+    const { link, res } = await findLink(env, clip(b.token, 64));
+    if (!link) return res as Response;
+    const clientKey = clip(b.clientKey, 64);
+    if (!CLIENT_KEY_RE.test(clientKey)) return bad('Kunci perangkat tidak valid. Muat ulang halaman.');
+    if (link.access_code_hash) {
+      const code = clip(b.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!ACCESS_CODE_RE.test(code) || (await sha256(`${link.id}:${code}`)) !== String(link.access_code_hash)) {
+        return json({ error: 'code', detail: 'Kode akses kelas salah.' }, 403);
+      }
+    }
+    const cfg = JSON.parse(String(link.config_snapshot)) as GameConfig;
+    const now = nowIso();
+    const token = rid(40);
+    const tokenHash = await sha256(token);
+    const exp = new Date(Date.now() + LINK_SESSION_MS).toISOString();
+    const existing = await env.DB.prepare('SELECT * FROM edu_game_link_sessions WHERE link_id = ? AND client_key = ?').bind(String(link.id), clientKey).first<Row>();
+    if (existing) {
+      if (String(existing.status) === 'completed') {
+        return json({ completed: true, player_name: String(existing.player_name), title: String(link.title), result: linkResult(existing) });
+      }
+      if (String(existing.status) === 'running' && Date.parse(String(existing.expires_at)) > Date.now()) {
+        await env.DB.prepare('UPDATE edu_game_link_sessions SET token_hash = ? WHERE id = ?').bind(tokenHash, String(existing.id)).run();
+        const answered = JSON.parse(String(existing.answered_json || '{}')) as Answered;
+        return json({
+          resumed: true,
+          sessionToken: token,
+          title: String(link.title),
+          player_name: String(existing.player_name),
+          expires_at: String(existing.expires_at),
+          config: publicConfig(cfg),
+          progress: { score: Number(existing.score), correct_count: Number(existing.correct_count), wrong_count: Number(existing.wrong_count), stars_collected: Number(existing.stars_collected), answered_ids: Object.keys(answered) },
+        });
+      }
+      return json({ error: 'closed', detail: 'Sesi di perangkat ini sudah berakhir.' }, 410);
+    }
+    const nama = clip(b.nama, 60).replace(/[<>"'`]/g, '');
+    if (nama.length < 2) return bad('Nama minimal 2 huruf.');
+    const kelas = clip(b.kelas, 30).replace(/[<>"'`]/g, '');
+    const ownerEnt = await entitlement(env, String(link.uid));
+    if (ownerEnt.suspended) return json({ error: 'closed', detail: 'Tautan tidak dapat menerima murid saat ini.' }, 403);
+    const owner = resolveTiers(ownerEnt);
+    const ownerLimit = mergeLimits(await getLimits(env), owner.tiers, owner.cap);
+    if (ownerLimit.links <= 0 || !ownerLimit.genres.includes(cfg.genre || 'platform')) {
+      return json({ error: 'closed', detail: 'Paket guru tidak lagi mencakup tautan tugas ini.' }, 410);
+    }
+    const usage = await usageOf(env, String(link.uid));
+    if (usedSessions(usage) >= ownerLimit.monthly_sessions) {
+      return json({ error: 'quota', detail: 'Kuota sesi bulanan guru sudah habis. Hubungi guru.' }, 409);
+    }
+    const burst = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_game_link_sessions WHERE link_id = ? AND started_at >= ?').bind(String(link.id), new Date(Date.now() - 60_000).toISOString()).first<Row>();
+    if (Number(burst?.n || 0) >= LINK_BURST_PER_MIN) {
+      return json({ error: 'rate', detail: 'Terlalu banyak murid masuk bersamaan. Coba lagi sebentar lagi.' }, 429, { 'Retry-After': '20' });
+    }
+    const seat = await env.DB.prepare("UPDATE edu_game_links SET sessions_count = sessions_count + 1 WHERE id = ? AND status = 'active' AND expires_at > ? AND sessions_count < max_sessions").bind(String(link.id), now).run();
+    if (!seat.meta.changes) return json({ error: 'full', detail: `Batas ${Number(link.max_sessions)} murid untuk tautan ini sudah tercapai.` }, 409);
+    const sessionId = uuid();
+    try {
+      await env.DB.prepare('INSERT INTO edu_game_link_sessions (id, link_id, uid, client_key, player_name, class_name, token_hash, status, answered_json, max_score, missions_total, started_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(sessionId, String(link.id), String(link.uid), clientKey, nama, kelas, tokenHash, 'running', '{}', maxScoreOf(cfg), totalTasksOf(cfg), now, exp).run();
+    } catch (err) {
+      await env.DB.prepare('UPDATE edu_game_links SET sessions_count = MAX(0, sessions_count - 1) WHERE id = ?').bind(String(link.id)).run().catch(() => undefined);
+      if (/UNIQUE/i.test(err instanceof Error ? err.message : String(err))) return json({ error: 'busy', detail: 'Sesi sedang dibuat. Tekan Mulai sekali lagi.' }, 409);
+      throw err;
+    }
+    return json({
+      resumed: false,
+      sessionToken: token,
+      title: String(link.title),
+      player_name: nama,
+      expires_at: exp,
+      config: publicConfig(cfg),
+      progress: { score: 0, correct_count: 0, wrong_count: 0, stars_collected: 0, answered_ids: [] },
+    }, 201);
+  }
+
+  if (action === 'progress') {
+    const auth = req.headers.get('Authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    if (!SESSION_TOKEN_RE.test(token)) return json({ error: 'unauthorized', detail: 'Token sesi tidak valid.' }, 401);
+    const b = await readJson(req, 2048);
+    if (!b) return bad('Payload tidak valid.');
+    const sess = await env.DB.prepare('SELECT * FROM edu_game_link_sessions WHERE token_hash = ?').bind(await sha256(token)).first<Row>();
+    if (!sess) return json({ error: 'unauthorized', detail: 'Sesi tidak ditemukan. Buka ulang tautan dari guru.' }, 401);
+    if (String(sess.status) === 'completed') {
+      if (b.type === 'finish') return json({ ok: true, already: true, ...linkResult(sess) });
+      return json({ error: 'done', detail: 'Permainan ini sudah selesai dan nilainya tersimpan.' }, 409);
+    }
+    if (String(sess.status) !== 'running' || Date.parse(String(sess.expires_at)) < Date.now()) return json({ error: 'closed', detail: 'Waktu sesi sudah habis.' }, 410);
+    const link = await env.DB.prepare('SELECT status, expires_at, config_snapshot FROM edu_game_links WHERE id = ?').bind(String(sess.link_id)).first<Row>();
+    if (!link || String(link.status) !== 'active') return json({ error: 'closed', detail: 'Guru sudah menutup tautan ini.' }, 410);
+    const cfg = JSON.parse(String(link.config_snapshot)) as GameConfig;
+    const answered = JSON.parse(String(sess.answered_json || '{}')) as Answered;
+    const st: GradeState = { score: Number(sess.score), correct: Number(sess.correct_count), wrong: Number(sess.wrong_count), stars: Number(sess.stars_collected) };
+    const step = gradeStep(cfg, answered, st, b);
+    if (step.err) return bad(step.err);
+    const maxAllowed = maxScoreOf(cfg);
+    const totalTasks = totalTasksOf(cfg);
+    if (step.already) {
+      return json({ already: true, correct: step.already.correct, score: st.score, max_score: maxAllowed, correct_count: st.correct, wrong_count: st.wrong, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: step.already });
+    }
+    st.score = Math.max(0, Math.min(maxAllowed, st.score));
+    const now = nowIso();
+    if (b.type === 'finish') {
+      const sec = Math.max(1, Math.min(10_800, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000)));
+      const done = await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = 'completed', finished_at = ?, duration_sec = ? WHERE id = ? AND status = 'running'")
+        .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, now, sec, String(sess.id)).run();
+      if (done.meta.changes) await env.DB.prepare('UPDATE edu_game_links SET results_count = results_count + 1 WHERE id = ?').bind(String(sess.link_id)).run();
+      const fresh = await env.DB.prepare('SELECT * FROM edu_game_link_sessions WHERE id = ?').bind(String(sess.id)).first<Row>();
+      return json({ ok: true, already: !done.meta.changes, ...linkResult(fresh || sess) });
+    }
+    await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ? WHERE id = ? AND status = 'running'")
+      .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, String(sess.id)).run();
+    return json({ ok: true, score: st.score, max_score: maxAllowed, correct_count: st.correct, wrong_count: st.wrong, missions_done: Object.keys(answered).length, missions_total: totalTasks, stars_collected: st.stars, feedback: step.feedback || null });
+  }
+
+  return json({ error: 'notfound' }, 404);
+}
+
 export async function handleGame(req: Request, env: Env, path: string): Promise<Response> {
   if (!(await moduleEnabled(env))) return json({ error: 'disabled', detail: 'Modul Game Studio sedang dinonaktifkan sementara.' }, 503);
   const method = req.method;
   const seg = path.replace(/^\/api\/game\/?/, '').split('/').filter(Boolean);
   const ip = clientIp(req);
-  const gate = env.RATE_LIMITER_PUBLIC;
-  if (gate && !(await gate.limit({ key: `game:${ip}` })).success) {
+  const isLink = seg[0] === 't';
+  const gate = isLink ? env.RATE_LIMITER_COLLECT : env.RATE_LIMITER_PUBLIC;
+  if (gate && !(await gate.limit({ key: `${isLink ? 'gamet' : 'game'}:${ip}` })).success) {
     return json({ error: 'rate', detail: 'Terlalu banyak permintaan. Tunggu sebentar.' }, 429, { 'Retry-After': '30' });
+  }
+  if (isLink) {
+    if (method !== 'POST' || !['info', 'start', 'progress'].includes(seg[1] || '') || seg.length !== 2) return json({ error: 'notfound' }, 404);
+    return handleLinkPublic(req, env, seg[1], ip);
   }
 
   if (seg[0] === 'catalog' && method === 'GET') {
@@ -452,7 +685,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const ownerLimit = mergeLimits(await getLimits(env), owner.tiers, owner.cap);
     if (!ownerLimit.multiplayer) return json({ error: 'closed', detail: 'Paket pemilik ruang tidak lagi mencakup ruang kelas.' }, 410);
     const usage = await usageOf(env, String(room.uid));
-    if (usage.solo_sessions + usage.class_sessions >= ownerLimit.monthly_sessions) {
+    if (usedSessions(usage) >= ownerLimit.monthly_sessions) {
       return json({ error: 'quota', detail: `Kuota sesi bulanan pemilik ruang (${ownerLimit.monthly_sessions}) sudah habis.` }, 409);
     }
     const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
@@ -728,7 +961,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const deniedPlay = genreDenied(limit, tier, genreOf(String(game.config_json)));
     if (deniedPlay) return deniedPlay;
     const usage = await usageOf(env, user.uid);
-    if (usage.solo_sessions + usage.class_sessions >= limit.monthly_sessions) {
+    if (usedSessions(usage) >= limit.monthly_sessions) {
       return json({ error: 'quota', detail: `Kuota ${limit.monthly_sessions} sesi permainan bulan ini sudah habis.` }, 409);
     }
     const cfg = JSON.parse(String(game.config_json)) as GameConfig;
@@ -848,6 +1081,100 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     }
   }
 
+  if (seg[0] === 'links' && !seg[1] && method === 'GET') {
+    const r = await env.DB.prepare('SELECT id, game_id, title, token_hint, status, max_sessions, sessions_count, results_count, access_code_hash, created_at, rotated_at, expires_at, closed_at FROM edu_game_links WHERE uid = ? ORDER BY created_at DESC LIMIT 50').bind(user.uid).all<Row>();
+    const now = Date.now();
+    return json({
+      links: (r.results || []).map(l => ({
+        id: String(l.id),
+        game_id: String(l.game_id),
+        title: String(l.title),
+        token_hint: String(l.token_hint),
+        status: String(l.status) === 'active' && Date.parse(String(l.expires_at)) < now ? 'expired' : String(l.status),
+        max_sessions: Number(l.max_sessions),
+        sessions_count: Number(l.sessions_count),
+        results_count: Number(l.results_count),
+        has_code: Boolean(l.access_code_hash),
+        created_at: String(l.created_at),
+        rotated_at: l.rotated_at ? String(l.rotated_at) : null,
+        expires_at: String(l.expires_at),
+        closed_at: l.closed_at ? String(l.closed_at) : null,
+      })),
+      limits: { links: limit.links, link_sessions: limit.link_sessions },
+    });
+  }
+
+  if (seg[0] === 'links' && !seg[1] && method === 'POST') {
+    if (limit.links <= 0) return json({ error: 'upgrade', detail: `Tautan tugas khusus paket PRO. Paket Anda: ${TIER_NAME[tier]}.` }, 402);
+    const b = await readJson(req, 1024);
+    if (!b) return bad('Data tidak valid.');
+    const active = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_game_links WHERE uid = ? AND status = 'active' AND expires_at > ?").bind(user.uid, nowIso()).first<Row>();
+    if (Number(active?.n || 0) >= limit.links) return json({ error: 'quota', detail: `Maksimal ${limit.links} tautan aktif untuk ${TIER_NAME[tier]}. Tutup tautan lama terlebih dahulu.` }, 409);
+    const game = await env.DB.prepare("SELECT id, title, config_json FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(clip(b.gameId, 64), user.uid).first<Row>();
+    if (!game) return json({ error: 'notfound', detail: 'Permainan tidak ditemukan.' }, 404);
+    const deniedLink = genreDenied(limit, tier, genreOf(String(game.config_json)));
+    if (deniedLink) return deniedLink;
+    const days = Math.max(1, Math.min(30, Math.round(Number(b.days) || 7)));
+    const maxSessions = Math.max(1, Math.min(limit.link_sessions, Math.round(Number(b.max_sessions) || limit.link_sessions)));
+    const rawCode = clip(b.access_code, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (rawCode && !ACCESS_CODE_RE.test(rawCode)) return bad('Kode akses kelas 4 sampai 12 huruf atau angka.');
+    const id = uuid();
+    const token = rid(32);
+    const now = nowIso();
+    const exp = new Date(Date.now() + days * 864e5).toISOString();
+    await env.DB.prepare('INSERT INTO edu_game_links (id, game_id, uid, token_hash, token_hint, title, config_snapshot, access_code_hash, status, max_sessions, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, String(game.id), user.uid, await sha256(token), token.slice(0, 4) + '…', String(game.title), String(game.config_json), rawCode ? await sha256(`${id}:${rawCode}`) : null, 'active', maxSessions, now, exp).run();
+    return json({ id, token, title: String(game.title), max_sessions: maxSessions, expires_at: exp, has_code: Boolean(rawCode) }, 201);
+  }
+
+  if (seg[0] === 'links' && seg[1] && ['close', 'rotate', 'report'].includes(seg[2] || '') && seg.length === 3) {
+    const link = await env.DB.prepare('SELECT * FROM edu_game_links WHERE id = ? AND uid = ?').bind(clip(seg[1], 64), user.uid).first<Row>();
+    if (!link) return json({ error: 'notfound', detail: 'Tautan tidak ditemukan.' }, 404);
+    if (seg[2] === 'close' && method === 'POST') {
+      await env.DB.prepare("UPDATE edu_game_links SET status = 'closed', closed_at = COALESCE(closed_at, ?) WHERE id = ?").bind(nowIso(), String(link.id)).run();
+      return json({ ok: true, status: 'closed' });
+    }
+    if (seg[2] === 'rotate' && method === 'POST') {
+      if (limit.links <= 0) return json({ error: 'upgrade', detail: `Tautan tugas khusus paket PRO. Paket Anda: ${TIER_NAME[tier]}.` }, 402);
+      if (String(link.status) !== 'active' || Date.parse(String(link.expires_at)) < Date.now()) return json({ error: 'closed', detail: 'Tautan sudah ditutup atau habis masa berlakunya. Buat tautan baru.' }, 410);
+      const game = await env.DB.prepare("SELECT title, config_json FROM edu_games WHERE id = ? AND uid = ? AND status != 'archived'").bind(String(link.game_id), user.uid).first<Row>();
+      const snapshot = game && limit.genres.includes(genreOf(String(game.config_json))) ? String(game.config_json) : String(link.config_snapshot);
+      const token = rid(32);
+      await env.DB.prepare('UPDATE edu_game_links SET token_hash = ?, token_hint = ?, rotated_at = ?, config_snapshot = ?, title = ? WHERE id = ?')
+        .bind(await sha256(token), token.slice(0, 4) + '…', nowIso(), snapshot, game ? String(game.title) : String(link.title), String(link.id)).run();
+      return json({ ok: true, token, expires_at: String(link.expires_at) });
+    }
+    if (seg[2] === 'report' && method === 'GET') {
+      const t10 = new Date(Date.now() - 10 * 60_000).toISOString();
+      const t60 = new Date(Date.now() - 3600_000).toISOString();
+      const [rows, s10, s60] = await env.DB.batch([
+        env.DB.prepare('SELECT player_name, class_name, status, score, max_score, correct_count, wrong_count, missions_total, answered_json, duration_sec, started_at, finished_at FROM edu_game_link_sessions WHERE link_id = ? ORDER BY started_at DESC LIMIT 1000').bind(String(link.id)),
+        env.DB.prepare('SELECT COUNT(*) AS n FROM edu_game_link_sessions WHERE link_id = ? AND started_at >= ?').bind(String(link.id), t10),
+        env.DB.prepare('SELECT COUNT(*) AS n FROM edu_game_link_sessions WHERE link_id = ? AND started_at >= ?').bind(String(link.id), t60),
+      ]);
+      const starts10 = Number((s10.results?.[0] as Row | undefined)?.n || 0);
+      return json({
+        link: { id: String(link.id), title: String(link.title), status: String(link.status), max_sessions: Number(link.max_sessions), sessions_count: Number(link.sessions_count), results_count: Number(link.results_count), expires_at: String(link.expires_at) },
+        monitor: { starts_10m: starts10, starts_1h: Number((s60.results?.[0] as Row | undefined)?.n || 0), spike: starts10 >= Math.max(30, Math.ceil(Number(link.max_sessions) * 0.5)) },
+        sessions: ((rows.results || []) as Row[]).map(r => ({
+          player_name: String(r.player_name),
+          class_name: String(r.class_name),
+          status: String(r.status),
+          score: Number(r.score),
+          max_score: Number(r.max_score),
+          correct_count: Number(r.correct_count),
+          wrong_count: Number(r.wrong_count),
+          missions_done: Object.keys(JSON.parse(String(r.answered_json || '{}'))).length,
+          missions_total: Number(r.missions_total),
+          duration_sec: Number(r.duration_sec),
+          started_at: String(r.started_at),
+          finished_at: r.finished_at ? String(r.finished_at) : null,
+        })),
+      });
+    }
+    return json({ error: 'notfound' }, 404);
+  }
+
   if (seg[0] === 'results' && method === 'GET') {
     const r = await env.DB.prepare('SELECT id, game_id, room_id, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at FROM edu_game_results WHERE uid = ? ORDER BY completed_at DESC LIMIT 200').bind(user.uid).all<Row>();
     return json({ results: r.results || [] });
@@ -874,6 +1201,11 @@ export async function handleGameAdmin(req: Request, env: Env, path: string): Pro
       active_rooms: Number(one(rooms).n || 0),
       results_30d: Number(one(results).n || 0),
       usage_month: one(usage),
+      links: await env.DB.batch([
+        env.DB.prepare("SELECT COUNT(*) AS n FROM edu_game_links WHERE status = 'active' AND expires_at > ?").bind(nowIso()),
+        env.DB.prepare('SELECT COUNT(*) AS n FROM edu_game_link_sessions WHERE started_at >= ?').bind(new Date(Date.now() - 864e5).toISOString()),
+        env.DB.prepare('SELECT link_id, COUNT(*) AS n FROM edu_game_link_sessions WHERE started_at >= ? GROUP BY link_id HAVING n >= 30 ORDER BY n DESC LIMIT 10').bind(new Date(Date.now() - 10 * 60_000).toISOString()),
+      ]).then(([a, d, sp]) => ({ active: Number(one(a).n || 0), sessions_24h: Number(one(d).n || 0), spikes_10m: sp.results || [] })).catch(() => null),
     });
   }
   if (seg[0] === 'config' && req.method === 'POST') {
@@ -906,4 +1238,14 @@ export async function gameCleanup(env: Env): Promise<void> {
     env.DB.prepare('DELETE FROM edu_game_participants WHERE last_seen_at < ?').bind(cutoff),
     env.DB.prepare("DELETE FROM edu_game_rooms WHERE status IN ('closed', 'finished') AND COALESCE(ended_at, expires_at) < ?").bind(cutoff),
   ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE edu_game_link_sessions SET status = 'expired' WHERE status = 'running' AND expires_at < ?").bind(now),
+      env.DB.prepare('DELETE FROM edu_game_link_sessions WHERE started_at < ?').bind(cutoff),
+      env.DB.prepare("UPDATE edu_game_links SET status = 'closed', closed_at = COALESCE(closed_at, expires_at) WHERE status = 'active' AND expires_at < ?").bind(now),
+      env.DB.prepare('DELETE FROM edu_game_links WHERE expires_at < ?').bind(cutoff),
+    ]);
+  } catch (e) {
+    if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
 }

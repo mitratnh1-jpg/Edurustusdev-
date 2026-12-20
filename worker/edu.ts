@@ -847,6 +847,26 @@ export async function purgeUser(env: Env, uid: string, origin?: string): Promise
     env.DB.prepare('DELETE FROM edu_usage WHERE uid = ?').bind(uid),
     env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid),
   ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM edu_game_link_sessions WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_links WHERE uid = ?').bind(uid),
+    ]);
+  } catch (e) {
+    if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
+  try {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM edu_game_results WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_sessions WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_participants WHERE room_id IN (SELECT id FROM edu_game_rooms WHERE uid = ?)').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_rooms WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_games WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_usage WHERE uid = ?').bind(uid),
+    ]);
+  } catch (e) {
+    if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
 }
 
 async function deleteAccount(req: Request, env: Env, user: EduUser): Promise<Response> {

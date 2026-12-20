@@ -1,7 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Pencil, Play, Plus, Share2, Users } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Pencil, Play, Plus, Share2, Users } from 'lucide-react';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
+import { GenreArt } from './components/GenreArt';
+import { TutorialPro } from './components/TutorialPro';
+import { FullscreenGuard } from './components/FullscreenGuard';
 import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
 import { BIOMES, GAME_TEMPLATES, GENRE_CATALOG } from './templates';
 import { resolveGenre } from './contentAdapter';
@@ -30,6 +33,8 @@ import {
   fetchRoomsApi,
   fetchRoomSnapshotApi,
   fetchTeacherQuota,
+  linkProgressApi,
+  type LinkResult,
   finishRoomApi,
   heartbeatRoomApi,
   kickParticipantApi,
@@ -64,6 +69,8 @@ const PlansView = lazy(() => import('./components/PlansView').then(m => ({ defau
 const JoinView = lazy(() => import('./components/JoinView').then(m => ({ default: m.JoinView })));
 const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ default: m.SharePanel })));
 const StudentLinkView = lazy(() => import('./components/StudentLinkView').then(m => ({ default: m.StudentLinkView })));
+const LinkPanel = lazy(() => import('./components/LinkPanel').then(m => ({ default: m.LinkPanel })));
+const TugasView = lazy(() => import('./components/TugasView').then(m => ({ default: m.TugasView })));
 
 function proHint(): boolean {
   try {
@@ -89,6 +96,7 @@ interface PlaySession {
   participantId?: string;
   apiSessionId?: string;
   studentToken?: string;
+  linkToken?: string;
   difficulty: DifficultyLevel;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
 }
@@ -113,6 +121,12 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
 
 export function App() {
   const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
+  const [tugasToken] = useState(() => {
+    const m = /^#tugas=([a-z0-9]{32})$/.exec(window.location.hash);
+    return m ? m[1] : '';
+  });
+  const [tugasHasil, setTugasHasil] = useState<(LinkResult & { nama: string }) | null>(null);
+  const [linkGame, setLinkGame] = useState<GameRecord | null>(null);
   const [appMode, setAppMode] = useState<AppMode>('checking');
   const [freeOnly, setFreeOnly] = useState(false);
   const [shareGame, setShareGame] = useState<GameRecord | null>(null);
@@ -148,6 +162,39 @@ export function App() {
   const allowedGenres = genresForTier(tier, quota?.limits.genres);
   const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
   const navItems = NAV_ITEMS.filter(item => item.id !== 'rooms' || canRooms);
+
+  const navRef = useRef({ play: false, tab: 'library' as TabId });
+  navRef.current = { play: Boolean(playSession), tab };
+
+  useEffect(() => {
+    if (playSession && (window.history.state as { gs?: string } | null)?.gs !== 'play') window.history.pushState({ gs: 'play' }, '');
+  }, [Boolean(playSession)]);
+
+  useEffect(() => {
+    const gs = (window.history.state as { gs?: string } | null)?.gs;
+    if (tab !== 'library' && !playSession && !gs) window.history.pushState({ gs: 'tab' }, '');
+    if (tab === 'library' && !playSession && gs === 'tab') window.history.back();
+  }, [tab]);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (navRef.current.play) {
+        setPlaySession(null);
+        return;
+      }
+      if (navRef.current.tab !== 'library') {
+        setEditingGame(null);
+        setTab('library');
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const closePlay = () => {
+    if ((window.history.state as { gs?: string } | null)?.gs === 'play') window.history.back();
+    else setPlaySession(null);
+  };
 
   const handleSelectDifficulty = useCallback((level: DifficultyLevel) => {
     setDifficultyPref(level);
@@ -207,7 +254,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (studentHash) return;
+    if (studentHash || tugasToken) return;
     if (!import.meta.env.DEV && !(readTeacherToken().length > 20 && proHint())) {
       setFreeOnly(true);
       setAppMode('local');
@@ -224,7 +271,7 @@ export function App() {
       }
     });
     return () => { alive = false; };
-  }, [loadApiTeacherData, studentHash]);
+  }, [loadApiTeacherData, studentHash, tugasToken]);
 
   useEffect(() => {
     if (dataMode !== 'local') return;
@@ -460,6 +507,11 @@ export function App() {
   }
 
   async function handleSubmitAnswer(missionId: string, answerIndex: number): Promise<AnswerFeedback> {
+    if (playSession?.linkToken) {
+      const res = await linkProgressApi(playSession.linkToken, { type: 'answer', missionId, answerIndex });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
       const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
         type: 'answer',
@@ -482,6 +534,11 @@ export function App() {
   }
 
   async function handleSubmitSort(itemId: string, categoryIndex: number): Promise<AnswerFeedback> {
+    if (playSession?.linkToken) {
+      const res = await linkProgressApi(playSession.linkToken, { type: 'sort', itemId, categoryIndex });
+      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+      return { ...res.feedback, serverScore: res.score };
+    }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
       const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
         type: 'sort',
@@ -504,6 +561,10 @@ export function App() {
   }
 
   function handleStarCollect(starsCount: number) {
+    if (playSession?.linkToken) {
+      linkProgressApi(playSession.linkToken, { type: 'star', starsCount }).catch(() => undefined);
+      return;
+    }
     if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
       sendRoomProgressApi(playSession.roomCode, playSession.studentToken, { type: 'star', starsCount }).catch(() => undefined);
     } else if (playSession?.mode === 'solo' && playSession.apiSessionId) {
@@ -526,6 +587,26 @@ export function App() {
 
   async function handleComplete(snap: EngineSnapshot, maxScore: number) {
     if (!playSession) return;
+    if (playSession.linkToken) {
+      try {
+        const res = await linkProgressApi(playSession.linkToken, { type: 'finish' });
+        setTugasHasil({
+          score: res.score,
+          max_score: Number(res.max_score ?? maxScore),
+          correct_count: res.correct_count,
+          wrong_count: res.wrong_count,
+          missions_done: res.missions_done,
+          missions_total: res.missions_total,
+          duration_sec: Number(res.duration_sec ?? snap.elapsedSec),
+          finished_at: res.finished_at ?? null,
+          nama: playSession.playerName,
+        });
+        flash('Nilai tersimpan di server guru.');
+      } catch (err) {
+        flash(err instanceof Error ? err.message : 'Gagal menyimpan nilai. Buka ulang tautan untuk mencoba lagi.');
+      }
+      return;
+    }
     if (playSession.apiSessionId || playSession.studentToken) {
       try {
         if (playSession.mode === 'class' && playSession.roomCode && playSession.studentToken) {
@@ -609,10 +690,34 @@ export function App() {
     if (tpl) handleUseTemplate(tpl.id);
   }
 
-  const useServerGrading = appMode === 'api' && Boolean(playSession?.apiSessionId || playSession?.studentToken);
+  const useServerGrading = Boolean(playSession?.linkToken) || (appMode === 'api' && Boolean(playSession?.apiSessionId || playSession?.studentToken));
   const filteredGames = genreFilter === 'all'
     ? games
     : games.filter(g => resolveGenre(g.config, g.genre) === genreFilter);
+
+  if (tugasToken && !playSession) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+        <TugasView
+          token={tugasToken}
+          hasil={tugasHasil}
+          onStart={t => {
+            const now = new Date().toISOString();
+            const genre = resolveGenre(t.config, t.config.genre);
+            setPlaySession({
+              game: { id: 'tugas', templateId: '', genre, title: t.title, subject: '', className: t.kelas, instructions: '', theme: t.config.theme, durationMin: 30, status: 'published', config: t.config, createdAt: now, updatedAt: now },
+              mode: 'solo',
+              playerName: t.nama,
+              avatarId: avatarPref,
+              difficulty: t.config.difficulty || 'medium',
+              linkToken: t.sessionToken,
+              initialProgress: { score: t.progress.score, correctCount: t.progress.correct_count, wrongCount: t.progress.wrong_count, answeredIds: t.progress.answered_ids },
+            });
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   if (studentHash) {
     return (
@@ -623,129 +728,140 @@ export function App() {
   }
 
   if (playSession) {
-    const activeGenre = resolveGenre(playSession.game.config, playSession.game.genre);
-    if (activeGenre === 'sort-match') {
+    const ps = playSession;
+    const renderGame = (held: boolean) => {
+      const activeGenre = resolveGenre(ps.game.config, ps.game.genre);
+      if (activeGenre === 'sort-match') {
+        return (
+          <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+            <SortMatchGame
+              game={ps.game}
+              playerName={ps.playerName}
+              avatarId={ps.avatarId}
+              mode={ps.mode}
+              roomCode={ps.roomCode}
+              muted={store.muted}
+              difficulty={ps.difficulty}
+              initialProgress={ps.initialProgress}
+              onToggleMute={handleToggleMute}
+              onSubmitSort={useServerGrading ? handleSubmitSort : undefined}
+              onProgress={handleProgress}
+              onComplete={handleComplete}
+              onExit={closePlay}
+              holdPause={held}
+            />
+          </Suspense>
+        );
+      }
+      if (activeGenre === 'mystery-escape') {
+        return (
+          <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+            <MysteryEscapeGame
+              game={ps.game}
+              playerName={ps.playerName}
+              avatarId={ps.avatarId}
+              mode={ps.mode}
+              roomCode={ps.roomCode}
+              muted={store.muted}
+              difficulty={ps.difficulty}
+              initialProgress={ps.initialProgress}
+              onToggleMute={handleToggleMute}
+              onAvatarChange={a => {
+                setAvatarPref(a);
+                setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
+              }}
+              onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+              onProgress={handleProgress}
+              onComplete={handleComplete}
+              onExit={closePlay}
+              holdPause={held}
+            />
+          </Suspense>
+        );
+      }
+      if (activeGenre === 'quiz-racing') {
+        return (
+          <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+            <QuizRacingGame
+              game={ps.game}
+              playerName={ps.playerName}
+              avatarId={ps.avatarId}
+              mode={ps.mode}
+              roomCode={ps.roomCode}
+              muted={store.muted}
+              difficulty={ps.difficulty}
+              onDifficultyChange={d => {
+                handleSelectDifficulty(d);
+                setPlaySession(prev => (prev ? { ...prev, difficulty: d } : prev));
+              }}
+              initialProgress={ps.initialProgress}
+              onToggleMute={handleToggleMute}
+              onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+              onProgress={handleProgress}
+              onComplete={handleComplete}
+              onExit={closePlay}
+              holdPause={held}
+            />
+          </Suspense>
+        );
+      }
+      if (activeGenre === 'mystery-island-3d') {
+        return (
+          <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#080b14] text-white p-6 text-sm font-semibold">Memuat dunia 3D Pulau Misteri...</div>}>
+            <MysteryIsland3D
+              game={ps.game}
+              playerName={ps.playerName}
+              avatarId={ps.avatarId}
+              mode={ps.mode}
+              roomCode={ps.roomCode}
+              muted={store.muted}
+              difficulty={ps.difficulty}
+              initialProgress={ps.initialProgress}
+              onToggleMute={handleToggleMute}
+              onAvatarChange={a => {
+                setAvatarPref(a);
+                setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
+              }}
+              onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+              onProgress={handleProgress}
+              onComplete={handleComplete}
+              onExit={closePlay}
+              holdPause={held}
+            />
+          </Suspense>
+        );
+      }
       return (
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
-          <SortMatchGame
-            game={playSession.game}
-            playerName={playSession.playerName}
-            avatarId={playSession.avatarId}
-            mode={playSession.mode}
-            roomCode={playSession.roomCode}
-            muted={store.muted}
-            difficulty={playSession.difficulty}
-            initialProgress={playSession.initialProgress}
-            onToggleMute={handleToggleMute}
-            onSubmitSort={useServerGrading ? handleSubmitSort : undefined}
-            onProgress={handleProgress}
-            onComplete={handleComplete}
-            onExit={() => setPlaySession(null)}
-          />
-        </Suspense>
+        <GameCanvas
+          game={ps.game}
+          playerName={ps.playerName}
+          avatarId={ps.avatarId}
+          mode={ps.mode}
+          roomCode={ps.roomCode}
+          muted={store.muted}
+          difficulty={ps.difficulty}
+          onDifficultyChange={d => {
+            handleSelectDifficulty(d);
+            setPlaySession(prev => (prev ? { ...prev, difficulty: d } : prev));
+          }}
+          initialProgress={ps.initialProgress}
+          onToggleMute={handleToggleMute}
+          onAvatarChange={a => {
+            setAvatarPref(a);
+            setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
+          }}
+          onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+          onStarCollect={useServerGrading ? handleStarCollect : undefined}
+          onProgress={handleProgress}
+          onComplete={handleComplete}
+          onExit={closePlay}
+              holdPause={held}
+        />
       );
-    }
-    if (activeGenre === 'mystery-escape') {
-      return (
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
-          <MysteryEscapeGame
-            game={playSession.game}
-            playerName={playSession.playerName}
-            avatarId={playSession.avatarId}
-            mode={playSession.mode}
-            roomCode={playSession.roomCode}
-            muted={store.muted}
-            difficulty={playSession.difficulty}
-            initialProgress={playSession.initialProgress}
-            onToggleMute={handleToggleMute}
-            onAvatarChange={a => {
-              setAvatarPref(a);
-              setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
-            }}
-            onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-            onProgress={handleProgress}
-            onComplete={handleComplete}
-            onExit={() => setPlaySession(null)}
-          />
-        </Suspense>
-      );
-    }
-    if (activeGenre === 'quiz-racing') {
-      return (
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
-          <QuizRacingGame
-            game={playSession.game}
-            playerName={playSession.playerName}
-            avatarId={playSession.avatarId}
-            mode={playSession.mode}
-            roomCode={playSession.roomCode}
-            muted={store.muted}
-            difficulty={playSession.difficulty}
-            onDifficultyChange={d => {
-              handleSelectDifficulty(d);
-              setPlaySession(prev => (prev ? { ...prev, difficulty: d } : prev));
-            }}
-            initialProgress={playSession.initialProgress}
-            onToggleMute={handleToggleMute}
-            onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-            onProgress={handleProgress}
-            onComplete={handleComplete}
-            onExit={() => setPlaySession(null)}
-          />
-        </Suspense>
-      );
-    }
-    if (activeGenre === 'mystery-island-3d') {
-      return (
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#080b14] text-white p-6 text-sm font-semibold">Memuat dunia 3D Pulau Misteri...</div>}>
-          <MysteryIsland3D
-            game={playSession.game}
-            playerName={playSession.playerName}
-            avatarId={playSession.avatarId}
-            mode={playSession.mode}
-            roomCode={playSession.roomCode}
-            muted={store.muted}
-            difficulty={playSession.difficulty}
-            initialProgress={playSession.initialProgress}
-            onToggleMute={handleToggleMute}
-            onAvatarChange={a => {
-              setAvatarPref(a);
-              setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
-            }}
-            onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-            onProgress={handleProgress}
-            onComplete={handleComplete}
-            onExit={() => setPlaySession(null)}
-          />
-        </Suspense>
-      );
-    }
-    return (
-      <GameCanvas
-        game={playSession.game}
-        playerName={playSession.playerName}
-        avatarId={playSession.avatarId}
-        mode={playSession.mode}
-        roomCode={playSession.roomCode}
-        muted={store.muted}
-        difficulty={playSession.difficulty}
-        onDifficultyChange={d => {
-          handleSelectDifficulty(d);
-          setPlaySession(prev => (prev ? { ...prev, difficulty: d } : prev));
-        }}
-        initialProgress={playSession.initialProgress}
-        onToggleMute={handleToggleMute}
-        onAvatarChange={a => {
-          setAvatarPref(a);
-          setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
-        }}
-        onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-        onStarCollect={useServerGrading ? handleStarCollect : undefined}
-        onProgress={handleProgress}
-        onComplete={handleComplete}
-        onExit={() => setPlaySession(null)}
-      />
-    );
+    };
+    return ps.studentToken || ps.linkToken
+      ? <FullscreenGuard>{held => renderGame(held)}</FullscreenGuard>
+      : renderGame(false);
   }
 
   return (
@@ -834,14 +950,10 @@ export function App() {
           <PanelSkeleton />
         ) : tab === 'library' ? (
           <div className="space-y-8">
-            <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#e5e0da]">
-              <div className="max-w-2xl">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#080b14]">
-                  Studio Game Edukasi Multi-Genre
-                </h1>
-                <p className="mt-2 text-sm sm:text-base text-zinc-700">
-                  Ubah satu bank materi menjadi 4 game 2D (Adventure Quest, Sort &amp; Match, Mystery Escape, Quiz Racing) plus mode tambahan 3D opsional (Mystery Island 3D). Mainkan mandiri atau buka ruang kelas bersama tanpa akun murid.
-                </p>
+            <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#080b14]">Game Studio</h1>
+                <p className="mt-1 text-sm text-zinc-700">Pilih jenis game, isi materi, lalu mainkan bersama murid.</p>
               </div>
               <button
                 type="button"
@@ -855,12 +967,29 @@ export function App() {
                 <span>Buat Game Baru</span>
               </button>
             </section>
+            <section className="space-y-3" aria-labelledby="gs-pilih-game">
+              <h2 id="gs-pilih-game" className="text-lg font-extrabold">Pilih Game</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                {genreCatalog.map(gc => (
+                  <button
+                    key={gc.id}
+                    type="button"
+                    onClick={() => handleStartGenre(gc.id)}
+                    className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0"
+                  >
+                    <GenreArt genre={gc.id} />
+                    <span className="font-extrabold text-sm text-[#080b14] break-words">{gc.name}</span>
+                    <span className="text-xs text-zinc-600 line-clamp-2">{gc.description}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
 
             <div className="gs-sand p-4 text-sm">
               <p className="min-w-0 break-words">
                 <b>{TIER_LABEL[tier]}</b>
                 {tier === 'free'
-                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game Quiz Racing tersimpan di peramban ini. Bagikan ke murid lewat tautan; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
+                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game Quiz Racing tersimpan di peramban ini. Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
                   : tier === 'terbatas'
                     ? ': kuota coba dari PRO Gratis. Empat game 2D terbuka, tanpa mode 3D dan ruang kelas.'
                     : tier === 'pro'
@@ -870,6 +999,8 @@ export function App() {
                         : ': paket khusus game, semua game dan ruang kelas bersama.'}
               </p>
             </div>
+
+            {tier !== 'free' && appMode === 'api' && <TutorialPro />}
 
             <section className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -946,15 +1077,26 @@ export function App() {
                               <Play className="w-4 h-4" />
                               <span>Mainkan</span>
                             </button>
+                            {dataMode === 'api' && (quota?.limits.links || 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setLinkGame(g)}
+                                className="gs-btn-secondary p-2"
+                                aria-label={`Tautan tugas ${g.title}`}
+                                title="Tautan tugas bertoken"
+                              >
+                                <Share2 className="w-4 h-4" />
+                              </button>
+                            )}
                             {dataMode === 'local' && gGenre === 'quiz-racing' && (
                               <button
                                 type="button"
                                 onClick={() => setShareGame(g)}
                                 className="gs-btn-secondary p-2"
-                                aria-label={`Bagikan ${g.title} ke murid`}
-                                title="Bagikan ke murid"
+                                aria-label={`Unduh HTML ${g.title} untuk murid`}
+                                title="Unduh HTML untuk murid"
                               >
-                                <Share2 className="w-4 h-4" />
+                                <Download className="w-4 h-4" />
                               </button>
                             )}
                             <button
@@ -978,30 +1120,6 @@ export function App() {
               )}
             </section>
 
-            <section className="space-y-4">
-              <div>
-                <h2 className="text-lg font-extrabold">Katalog Genre Game (2D &amp; 3D Opsional)</h2>
-                <p className="text-sm text-zinc-600">Pilih mekanisme permainan yang sesuai dengan tujuan belajar; semua memakai bank materi dan laporan yang sama.</p>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                {genreCatalog.map(gc => (
-                  <button
-                    key={gc.id}
-                    type="button"
-                    onClick={() => handleStartGenre(gc.id)}
-                    className="gs-card p-4 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2"
-                  >
-                    <span className="w-full h-1.5 rounded-full" style={{ background: gc.accent }} />
-                    <span className="font-extrabold text-sm text-[#080b14]">{gc.name}</span>
-                    <span className="text-xs text-zinc-700 flex-1">{gc.description}</span>
-                    <span className="text-[11px] text-zinc-500">{gc.subjects}</span>
-                    <span className="text-[11px] font-semibold text-[#0369a1] pt-1 border-t border-[#e5e0da]/70">
-                      {gc.is3d ? 'Coba Mode 3D' : `Buat ${gc.shortName}`} · {gc.controlsHint}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
 
             <section className="space-y-4">
               <div>
@@ -1018,7 +1136,7 @@ export function App() {
                       onClick={() => handleUseTemplate(t.id)}
                       className="gs-card p-4 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2"
                     >
-                      <span className="w-full h-2 rounded-full" style={{ background: t.accent }} />
+                      <GenreArt genre={t.genre} className="w-12 h-9" />
                       <span className="text-[11px] font-medium text-zinc-500">{gMeta.name}</span>
                       <span className="font-bold text-sm text-[#080b14]">{t.name}</span>
                       <span className="text-xs text-zinc-600 line-clamp-3 flex-1">{t.description}</span>
@@ -1117,6 +1235,12 @@ export function App() {
           <a href="/akun/" className="font-semibold text-[#0369a1] hover:underline">Kelola Akun & Paket</a>
         </div>
       </footer>
+
+      {linkGame && (
+        <Suspense fallback={null}>
+          <LinkPanel game={linkGame} onClose={() => setLinkGame(null)} />
+        </Suspense>
+      )}
 
       {shareGame && (
         <Suspense fallback={null}>

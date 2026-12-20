@@ -1,17 +1,21 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { bacaTautanMurid, jam, kirimKeSpreadsheet, tautanEmail, tautanWa, tautanWaPilih, teksHasil, type HasilMurid } from '../kirimNilai';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { masukLayarPenuh } from '../layarPenuh';
+import { FullscreenGuard } from './FullscreenGuard';
+import { rapikanDataMurid, bacaTautanMurid, jam, kirimKeSpreadsheet, tautanEmail, tautanWa, tautanWaPilih, teksHasil, type HasilMurid } from '../kirimNilai';
 import type { EngineSnapshot } from '../types';
 
 const QuizRacingGame = lazy(() => import('./QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
 
 interface StudentLinkViewProps {
-  hash: string;
+  hash?: string;
+  raw?: unknown;
+  offline?: boolean;
 }
 
 const clip = (v: string, n: number) => v.replace(/\s+/g, ' ').trim().slice(0, n);
 
-export function StudentLinkView({ hash }: StudentLinkViewProps) {
-  const data = useMemo(() => bacaTautanMurid(hash), [hash]);
+export function StudentLinkView({ hash = '', raw, offline = false }: StudentLinkViewProps) {
+  const data = useMemo(() => (raw !== undefined ? rapikanDataMurid(raw) : bacaTautanMurid(hash)), [hash, raw]);
   const [nama, setNama] = useState('');
   const [kelas, setKelas] = useState(() => data?.game.className || '');
   const [tahap, setTahap] = useState<'isi' | 'main' | 'hasil'>('isi');
@@ -20,13 +24,24 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
   const [muted, setMuted] = useState(false);
   const [pesan, setPesan] = useState('');
   const [kirimGs, setKirimGs] = useState<'idle' | 'proses' | 'ok' | 'gagal'>('idle');
+  const [punyaHasil, setPunyaHasil] = useState(false);
+
+  useEffect(() => {
+    if (tahap === 'main' && (window.history.state as { gs?: string } | null)?.gs !== 'play') window.history.pushState({ gs: 'play' }, '');
+  }, [tahap]);
+
+  useEffect(() => {
+    const onPop = () => setTahap(t => (t === 'main' ? (punyaHasil ? 'hasil' : 'isi') : t));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [punyaHasil]);
 
   if (!data) {
     return (
       <main className="min-h-screen bg-[#fcfbfa] flex items-center justify-center p-4">
         <div className="gs-card max-w-md w-full p-6 text-center space-y-3">
-          <h1 className="text-xl font-extrabold text-[#080b14]">Tautan game tidak bisa dibuka</h1>
-          <p className="text-sm text-zinc-700">Tautan terpotong atau rusak. Minta guru mengirim ulang tautan lengkapnya.</p>
+          <h1 className="text-xl font-extrabold text-[#080b14]">Game tidak bisa dibuka</h1>
+          <p className="text-sm text-zinc-700">Berkas atau tautan rusak. Minta guru mengirim ulang berkas game.</p>
         </div>
       </main>
     );
@@ -53,6 +68,7 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
     });
     setKirimGs('idle');
     setPesan('');
+    setPunyaHasil(true);
   }
 
   async function keSpreadsheet() {
@@ -76,8 +92,10 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
 
   if (tahap === 'main') {
     return (
+      <FullscreenGuard>{held => (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><div className="gs-skeleton h-40 w-full max-w-md" /></div>}>
         <QuizRacingGame
+          holdPause={held}
           game={game}
           playerName={clip(nama, 60)}
           mode="solo"
@@ -85,10 +103,14 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
           difficulty={game.config.difficulty}
           onToggleMute={() => setMuted(m => !m)}
           onComplete={selesai}
-          onExit={() => setTahap(hasil ? 'hasil' : 'isi')}
+          onExit={() => {
+            if ((window.history.state as { gs?: string } | null)?.gs === 'play') window.history.back();
+            else setTahap(hasil ? 'hasil' : 'isi');
+          }}
           exitLabel="Lihat hasil & kirim nilai"
         />
       </Suspense>
+      )}</FullscreenGuard>
     );
   }
 
@@ -96,7 +118,7 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
     <div className="min-h-screen bg-[#fcfbfa] text-[#080b14] flex flex-col">
       <header className="border-b border-[#e5e0da] bg-[#fcfbfa]">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-2">
-          <img src="/logo-mark.svg" width={28} height={28} alt="" className="w-7 h-7" />
+          {!offline && <img src="/logo-mark.svg" width={28} height={28} alt="" className="w-7 h-7" />}
           <span className="leading-none">
             <span className="block text-[11px] font-medium text-zinc-600">Rutusdev Edu</span>
             <span className="block text-sm font-extrabold">Game Studio</span>
@@ -124,7 +146,7 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
                 <input className="gs-input mt-1" maxLength={30} value={kelas} onChange={e => setKelas(e.target.value)} placeholder="Contoh: VII-B" />
               </label>
             </div>
-            <button type="button" disabled={!namaOk} onClick={() => setTahap('main')} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
+            <button type="button" disabled={!namaOk} onClick={() => { masukLayarPenuh(); setTahap('main'); }} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
               Mulai bermain
             </button>
             {!namaOk && <p className="text-xs text-zinc-600">Isi nama minimal 2 huruf agar nilai bisa dikenali guru.</p>}
@@ -178,13 +200,13 @@ export function StudentLinkView({ hash }: StudentLinkViewProps) {
               {pesan && <p role="status" className="text-xs font-semibold text-emerald-800">{pesan}</p>}
             </div>
 
-            <button type="button" onClick={() => setTahap('main')} className="gs-btn-secondary w-full py-2.5 text-sm">Main lagi</button>
+            <button type="button" onClick={() => { masukLayarPenuh(); setTahap('main'); }} className="gs-btn-secondary w-full py-2.5 text-sm">Main lagi</button>
             <p className="text-[11px] text-zinc-600">Nilai dihitung di perangkat ini. Ringkasan mencatat percobaan ke berapa.</p>
           </section>
         )}
       </main>
       <footer className="border-t border-[#e5e0da] py-4 px-4 text-center text-xs text-zinc-600">
-        Rutusdev Edu Game Studio · Nama dan nilai hanya dikirim ke guru lewat jalur yang kamu pilih. <a href="/privacy/" className="font-semibold text-[#0369a1] underline">Kebijakan privasi</a>
+        Rutusdev Edu Game Studio · Nama dan nilai hanya dikirim ke guru lewat jalur yang kamu pilih. <a href={offline ? 'https://edu.rutusdev.com/privacy/' : '/privacy/'} className="font-semibold text-[#0369a1] underline" target={offline ? '_blank' : undefined} rel="noopener noreferrer">Kebijakan privasi</a>
       </footer>
     </div>
   );

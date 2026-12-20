@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { normEmail, normGrup, normWa, urlExec } from '../../perangkat-ajar/materi/utils/kirimHasil';
-import { adaJalur, bacaKirimGuru, buatTautanMurid, rapikanKirim, simpanKirimGuru, skripGameAppsScript, tautanWaPilih, type KirimGame } from '../kirimNilai';
+import { adaJalur, bacaKirimGuru, buatHtmlMandiri, namaBerkas, rapikanKirim, simpanKirimGuru, skripGameAppsScript, type KirimGame } from '../kirimNilai';
 import type { GameRecord } from '../types';
 
 interface SharePanelProps {
@@ -22,7 +22,7 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
   const [isian, setIsian] = useState<Partial<KirimGame>>(() => bacaKirimGuru());
   const [pesan, setPesan] = useState('');
   const kirim = useMemo(() => rapikanKirim(isian), [isian]);
-  const tautan = useMemo(() => buatTautanMurid(game, kirim), [game, kirim]);
+  const [mengunduh, setMengunduh] = useState(false);
   const ubah = (patch: Partial<KirimGame>) => setIsian(prev => ({ ...prev, ...patch }));
 
   useEffect(() => {
@@ -46,9 +46,9 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
       <div className="gs-scroll-panel w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Bagikan ke murid</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Unduh game untuk murid</p>
             <h2 id="gs-share-title" className="text-lg font-extrabold text-[#080b14] leading-tight mt-0.5 break-words">{game.title}</h2>
-            <p className="text-xs text-zinc-600 mt-1">Game ikut di dalam tautan dan dimainkan di perangkat murid tanpa server Rutusdev Edu.</p>
+            <p className="text-xs text-zinc-600 mt-1">Satu berkas HTML mandiri. Murid membukanya di peramban, tanpa server Rutusdev Edu dan bisa tanpa internet.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="w-9 h-9 rounded-xl bg-red-600 text-white hover:bg-red-700 inline-flex items-center justify-center shrink-0">
             <X className="w-4 h-4" />
@@ -104,26 +104,41 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
           </details>
         </section>
 
-        <section className="space-y-2" aria-labelledby="gs-share-link">
-          <h3 id="gs-share-link" className="text-sm font-bold">Tautan untuk murid</h3>
+        <section className="space-y-2" aria-labelledby="gs-share-unduh">
+          <h3 id="gs-share-unduh" className="text-sm font-bold">Berkas game</h3>
           {!adaJalur(kirim) && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">Belum ada jalur kirim nilai. Murid tetap bisa bermain, tetapi nilainya tidak sampai ke Anda.</p>
           )}
-          <textarea readOnly rows={3} className="gs-input font-mono text-[11px] break-all" value={tautan} aria-label="Tautan murid" onFocus={e => e.currentTarget.select()} />
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              type="button"
-              className="gs-btn-primary flex-1 py-2.5 text-sm"
-              onClick={async () => setPesan((await salinTeks(tautan)) ? 'Tautan murid tersalin.' : 'Gagal menyalin. Salin manual dari kotak di atas.')}
-            >
-              Salin tautan
-            </button>
-            <a className="gs-btn-secondary flex-1 py-2.5 text-sm text-center" href={tautanWaPilih(`${game.title}\n${tautan}`)} target="_blank" rel="noopener noreferrer">
-              Bagikan lewat WhatsApp
-            </a>
-          </div>
+          <button
+            type="button"
+            disabled={mengunduh}
+            className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-60"
+            onClick={async () => {
+              setMengunduh(true);
+              setPesan('');
+              try {
+                const html = await buatHtmlMandiri(game, kirim);
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+                a.download = namaBerkas(game.title);
+                a.click();
+                window.setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+                setPesan('Berkas HTML terunduh. Kirim berkas itu ke murid.');
+              } catch (err) {
+                setPesan(err instanceof Error ? err.message : 'Gagal membuat berkas.');
+              } finally {
+                setMengunduh(false);
+              }
+            }}
+          >
+            {mengunduh ? 'Menyiapkan berkas...' : 'Unduh HTML game'}
+          </button>
           {pesan && <p role="status" className="text-xs font-semibold text-emerald-800">{pesan}</p>}
-          <p className="text-[11px] text-zinc-600">Kunci jawaban ikut di dalam tautan dan nilai dihitung di perangkat murid. Pakai untuk latihan, bukan ujian. Setiap kali soal diubah, bagikan tautan baru.</p>
+          <ul className="list-disc pl-4 text-[11px] text-zinc-600 space-y-0.5">
+            <li>Kirim berkas lewat grup WhatsApp, Google Drive, atau LMS sekolah. Murid membukanya di Chrome, Edge, Firefox, atau Safari.</li>
+            <li>Isi jalur kirim nilai di atas sebelum mengunduh; jalur itu ikut tersimpan di berkas.</li>
+            <li>Kunci jawaban ada di dalam berkas dan nilai dihitung di perangkat murid. Pakai untuk latihan, bukan ujian. Untuk nilai yang diperiksa server, gunakan paket PRO.</li>
+          </ul>
         </section>
       </div>
     </div>

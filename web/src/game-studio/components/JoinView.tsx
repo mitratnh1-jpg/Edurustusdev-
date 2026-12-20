@@ -5,6 +5,7 @@ import { readStoredDifficulty, saveStoredDifficulty } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { joinLocalRoom, loadStore, subscribeStore } from '../storage';
 import { fetchRoomPublicApi, joinRoomApi, readStudentSession, saveStudentSession } from '../api';
+import { masukLayarPenuh } from '../layarPenuh';
 import type { AppMode, AvatarId, DifficultyLevel, GameConfig, Participant, RoomRecord } from '../types';
 
 export interface JoinedSessionPayload {
@@ -77,6 +78,7 @@ export function JoinView({ mode, initialCode = '', onJoined, onBack }: JoinViewP
   }, [waiting, mode, onJoined]);
 
   async function handleJoin(e: React.FormEvent) {
+    masukLayarPenuh();
     e.preventDefault();
     setError('');
     if (mode === 'api') {
@@ -189,7 +191,7 @@ export function JoinView({ mode, initialCode = '', onJoined, onBack }: JoinViewP
             </p>
             <button
               type="button"
-              onClick={() => onJoined(waiting)}
+              onClick={() => { masukLayarPenuh(); onJoined(waiting); }}
               className="gs-btn-primary px-4 py-2 text-sm inline-flex items-center gap-1.5"
             >
               <Play className="w-4 h-4" />

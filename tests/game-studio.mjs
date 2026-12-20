@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON;');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket']) {
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi']) {
   db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 }
 
@@ -286,6 +286,103 @@ r = await call(`/api/game/rooms/${roomCode}/join`, {
   body: JSON.stringify({ nickname: 'Terlambat', avatar: 'teknisi' }),
 });
 ok(r.status === 410, 'murid tidak bisa masuk setelah ruang ditutup');
+
+r = await call('/api/game/links', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify({ gameId: 'x' }) });
+ok(r.status === 402, 'Paket Free tidak bisa membuat tautan tugas PRO');
+
+r = await call('/api/game/links', { method: 'POST', headers: auth(T_TRIAL), body: JSON.stringify({ gameId: trialGameId }) });
+ok(r.status === 201, 'PRO Terbatas dapat membuat 1 tautan tugas');
+r = await call('/api/game/links', { method: 'POST', headers: auth(T_TRIAL), body: JSON.stringify({ gameId: trialGameId }) });
+ok(r.status === 409, 'PRO Terbatas ditolak membuat tautan kedua');
+
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(sampleGamePayload('Pro Tautan')) });
+const proGameId = (await r.json()).id;
+r = await call('/api/game/links', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ gameId: proGameId, days: 7, max_sessions: 2, access_code: 'kelas-7a' }) });
+j = await r.json();
+const linkId = j.id;
+let linkToken = j.token;
+ok(r.status === 201 && /^[a-z0-9]{32}$/.test(linkToken) && j.max_sessions === 2 && j.has_code === true, 'Paket PRO membuat tautan dengan token 32 karakter, batas murid, dan kode akses');
+ok(db.prepare('SELECT COUNT(*) AS n FROM edu_game_links WHERE token_hash = ?').get(linkToken).n === 0, 'token tautan tidak disimpan mentah di D1');
+
+const pub = (action, body, headers = {}) => call(`/api/game/t/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+r = await pub('info', { token: linkToken });
+j = await r.json();
+ok(r.status === 200 && j.requires_code === true && j.tasks === 2 && !('config' in j), 'info tautan tidak membocorkan soal');
+r = await pub('info', { token: 'a'.repeat(32) });
+ok(r.status === 404, 'token acak yang salah ditolak');
+
+r = await pub('start', { token: linkToken, nama: 'Budi', kelas: '7A', clientKey: 'perangkat-budi-0001', code: 'SALAH' });
+ok(r.status === 403, 'kode akses kelas yang salah ditolak');
+r = await pub('start', { token: linkToken, nama: 'Budi', kelas: '7A', code: 'KELAS7A' });
+ok(r.status === 400, 'start tanpa kunci perangkat ditolak');
+r = await pub('start', { token: linkToken, nama: 'Budi', kelas: '7A', clientKey: 'perangkat-budi-0001', code: 'kelas7a' });
+j = await r.json();
+const firstToken = j.sessionToken;
+ok(r.status === 201 && /^[a-z0-9]{40}$/.test(firstToken) && !('correctIndex' in j.config.missions[0]), 'murid menerima token sesi tanpa kunci jawaban');
+
+r = await pub('start', { token: linkToken, nama: 'Budi', kelas: '7A', clientKey: 'perangkat-budi-0001', code: 'KELAS7A' });
+j = await r.json();
+const budiToken = j.sessionToken;
+ok(r.status === 200 && j.resumed === true && budiToken !== firstToken, 'klik Mulai ulang dari perangkat yang sama melanjutkan sesi, bukan membuat sesi baru');
+const prog = (tok, body) => call('/api/game/t/progress', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+r = await prog(firstToken, { type: 'answer', missionId: 'm1', answerIndex: 1 });
+ok(r.status === 401, 'token sesi lama tidak berlaku setelah sesi dilanjutkan');
+
+r = await prog(budiToken, { type: 'answer', missionId: 'm1', answerIndex: 1, score: 99999 });
+j = await r.json();
+ok(r.status === 200 && j.score === 100 && j.feedback?.correct === true, 'jawaban dinilai server dan skor kiriman peramban diabaikan');
+r = await prog(budiToken, { type: 'answer', missionId: 'm1', answerIndex: 0 });
+j = await r.json();
+ok(j.already === true && j.score === 100, 'jawaban ulang untuk soal yang sama tidak mengubah skor');
+r = await call('/api/game/t/progress', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + budiToken }, body: JSON.stringify({ type: 'answer', pad: 'x'.repeat(5000) }) });
+ok(r.status === 400, 'kiriman di atas batas ukuran ditolak');
+r = await prog(budiToken, { type: 'finish' });
+j = await r.json();
+ok(r.status === 200 && j.score === 100 && j.already === false && j.missions_done === 1, 'selesai menyimpan nilai dari server');
+r = await prog(budiToken, { type: 'finish' });
+j = await r.json();
+ok(r.status === 200 && j.already === true && j.score === 100, 'selesai dua kali tidak membuat hasil ganda');
+r = await prog(budiToken, { type: 'answer', missionId: 'm2', answerIndex: 0 });
+ok(r.status === 409, 'jawaban setelah selesai ditolak');
+r = await pub('start', { token: linkToken, nama: 'Budi', kelas: '7A', clientKey: 'perangkat-budi-0001', code: 'KELAS7A' });
+j = await r.json();
+ok(j.completed === true && j.result.score === 100, 'perangkat yang sudah selesai melihat hasilnya, tidak mengulang');
+
+r = await pub('start', { token: linkToken, nama: 'Citra', kelas: '7A', clientKey: 'perangkat-citra-0001', code: 'KELAS7A' });
+j = await r.json();
+const citraToken = j.sessionToken;
+ok(r.status === 201, 'murid kedua mendapat sesi sendiri');
+r = await pub('start', { token: linkToken, nama: 'Dodi', kelas: '7A', clientKey: 'perangkat-dodi-0001', code: 'KELAS7A' });
+ok(r.status === 409, 'batas jumlah murid per tautan ditegakkan');
+
+r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_PRO) });
+j = await r.json();
+ok(r.status === 200 && j.sessions.length === 2 && j.link.results_count === 1 && j.monitor.starts_10m === 2 && j.monitor.spike === false, 'laporan guru memuat sesi, hasil, dan pantauan lonjakan');
+r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_CLASS) });
+ok(r.status === 404, 'guru lain tidak bisa membuka laporan tautan');
+r = await call('/api/game/me', { headers: auth(T_PRO) });
+j = await r.json();
+ok(j.usage.link_sessions === 2 && j.limits.links === 10, 'sesi tautan ikut kuota sesi bulanan guru');
+
+r = await call(`/api/game/links/${linkId}/rotate`, { method: 'POST', headers: auth(T_PRO) });
+j = await r.json();
+const oldLinkToken = linkToken;
+linkToken = j.token;
+r = await pub('info', { token: oldLinkToken });
+const oldInfo = r.status;
+r = await pub('info', { token: linkToken });
+ok(oldInfo === 404 && r.status === 200, 'buat ulang token mencabut tautan lama');
+
+r = await call(`/api/game/links/${linkId}/close`, { method: 'POST', headers: auth(T_PRO) });
+ok(r.status === 200, 'guru menutup tautan');
+r = await pub('info', { token: linkToken });
+const closedInfo = r.status;
+r = await prog(citraToken, { type: 'answer', missionId: 'm1', answerIndex: 1 });
+ok(closedInfo === 410 && r.status === 410, 'tautan yang ditutup menolak murid baru dan kiriman sesi berjalan');
+
+r = await call('/api/game/links', { headers: auth(T_PRO) });
+j = await r.json();
+ok(j.links.length === 1 && j.links[0].status === 'closed' && !('token' in j.links[0]) && j.links[0].token_hint.length <= 5, 'daftar tautan hanya menampilkan petunjuk token');
 
 const oldDate = new Date(Date.now() - 200 * 864e5).toISOString();
 db.prepare("INSERT INTO edu_game_rooms (id, game_id, uid, code_hash, code_hint, title, status, max_players, duration_min, config_snapshot, created_at, ended_at, expires_at) VALUES ('rm-old', ?, ?, 'oldhash', 'OLD1••••', 'Lama', 'closed', 20, 60, '{}', ?, ?, ?)").run(classGameId, U_CLASS, oldDate, oldDate, oldDate);

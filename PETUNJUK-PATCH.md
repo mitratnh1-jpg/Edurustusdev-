@@ -2,6 +2,23 @@
 
 ## Ringkasan
 
+- **Game Studio: perbaikan teks katalog `/apps/game-studio/`.** Console D1 menghapus baris baru di teks yang ditempel, sehingga daftar fitur dan bagian "Yang bisa dilakukan" menyatu. Migrasi `0039_game_studio_katalog_rapi` menulis ulang teks dengan `char(10)` (satu baris, aman untuk console); `0037` juga diubah ke pola yang sama. Isi katalog ikut diperbarui (unduh HTML Free, tautan tugas PRO, rancang soal dengan AI).
+- **Game Studio: unduh HTML Free, Sentuh Jentik semua game, layar penuh wajib, rancang materi dengan AI.**
+  - Paket Free: guru mengunduh satu berkas HTML game mandiri (bisa offline), bukan tautan. Nilai tetap dikirim murid lewat Apps Script, WhatsApp, atau email.
+  - Semua game bisa memakai kontrol Tombol atau Sentuh Jentik (satu setelan untuk semua game).
+  - Murid wajib layar penuh saat mengerjakan; keluar layar penuh menjeda game. Bisa landscape maupun portrait di ponsel dan tablet (tata letak khusus landscape pendek).
+  - Tombol kembali (termasuk tombol kembali ponsel) kembali ke halaman sebelumnya.
+  - Halaman awal disederhanakan: Pilih Game dengan ilustrasi kecil, lalu Koleksi Permainan dan Katalog Template. Panduan bergambar 4 langkah untuk paket PRO.
+  - Editor: Rancang cepat dari materi (prompt AI + parser Markdown).
+  - Tanpa migrasi baru, tanpa beban server baru (berkas HTML dibuat di peramban guru).
+- **Game Studio: tautan tugas PRO bertoken.**
+  - Guru PRO membuat tautan tugas per game: token acak 32 karakter (hanya hash di D1, tampil sekali), masa berlaku 1–30 hari, batas murid per tautan, dan kode akses kelas opsional. Guru bisa menutup tautan, membuat ulang token (tautan lama langsung mati), melihat laporan per murid, dan mengunduh CSV.
+  - Saat murid mulai, server menerbitkan token sesi 40 karakter (3 jam, hanya untuk sesi itu). Jawaban dinilai server, kunci jawaban tidak dikirim, dan kiriman ulang atau "selesai" ganda tidak membuat hasil ganda. Satu perangkat satu sesi; membuka ulang melanjutkan sesi.
+  - Pengaman: batas ukuran payload, batas laju per IP dan per tautan (40 murid mulai/menit), kursi atomik, kuota sesi bulanan guru, cek ulang paket guru, pantauan lonjakan di laporan guru dan panel admin.
+  - Kuota: PRO Terbatas 1 tautan (30 murid), Paket PRO 10 tautan (200 murid), Paket Game Solo 5 (100), Paket Game Class 5 (200). Paket Free tidak bisa.
+  - Perbaikan privasi: hapus akun kini ikut menghapus semua data Game Studio (sebelumnya tertinggal), halaman `/privacy/` menjelaskan data Game Studio dan retensi 180 hari.
+  - **Migrasi D1:** `0038_game_studio_tautan_pro` (panduan dan rollback di `docs/migrasi/0038_game_studio_tautan_pro.md`). Jalankan sebelum guru memakai tautan tugas.
+  - **Beban server:** setiap murid pada tautan tugas = 1 baris sesi + 1 tulis D1 per jawaban, sama seperti ruang kelas, dan dibatasi kuota sesi bulanan guru. Tanpa polling dan tanpa cron baru (pembersihan ikut cron harian yang sudah ada).
 - **Game Studio: Paket Free tanpa server, kirim nilai murid, dan Quiz Racing lebih hidup.**
   - Tanpa akun PRO, Game Studio tidak memanggil `/api/game` sama sekali. Server juga menolak semua penulisan dari tingkat Free (402), jadi tidak ada data Free di D1.
   - Guru membagikan tautan game ke murid. Data game ada di bagian `#` URL yang tidak dikirim ke server. Murid bermain di perangkatnya, lalu mengirim nilai ke Spreadsheet guru (Apps Script milik guru), WhatsApp guru, grup WhatsApp, atau email.

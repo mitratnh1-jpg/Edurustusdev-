@@ -110,8 +110,8 @@ function rapikanMisi(raw: unknown, i: number): Mission | null {
   };
 }
 
-export function buatTautanMurid(game: GameRecord, kirim: KirimGame): string {
-  const data = {
+export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, unknown> {
+  return {
     v: 1,
     t: game.title,
     s: game.subject,
@@ -133,17 +133,23 @@ export function buatTautanMurid(game: GameRecord, kirim: KirimGame): string {
     })),
     c: kirim,
   };
-  return `${window.location.origin}/tools/game-studio/${HASH_MURID}${keBase64Url(JSON.stringify(data))}`;
+}
+
+export function buatTautanMurid(game: GameRecord, kirim: KirimGame): string {
+  return `${window.location.origin}/tools/game-studio/${HASH_MURID}${keBase64Url(JSON.stringify(dataMurid(game, kirim)))}`;
 }
 
 export function bacaTautanMurid(hash: string): { game: GameRecord; kirim: KirimGame } | null {
   if (!hash.startsWith(HASH_MURID) || hash.length > MAX_HASH) return null;
-  let raw: Record<string, unknown>;
   try {
-    raw = JSON.parse(dariBase64Url(hash.slice(HASH_MURID.length)));
+    return rapikanDataMurid(JSON.parse(dariBase64Url(hash.slice(HASH_MURID.length))));
   } catch {
     return null;
   }
+}
+
+export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: KirimGame } | null {
+  const raw = input as Record<string, unknown>;
   if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.m)) return null;
   const missions = (raw.m as unknown[]).slice(0, 20).map(rapikanMisi).filter((m): m is Mission => Boolean(m));
   if (!missions.length) return null;
@@ -292,4 +298,35 @@ function doPost(e) {
   }
 }
 `;
+}
+
+const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export async function buatHtmlMandiri(game: GameRecord, kirim: KirimGame): Promise<string> {
+  const res = await fetch('/tools/game-studio/pemain.js', { cache: 'no-cache' });
+  if (!res.ok) throw new Error('Mesin game belum tersedia. Muat ulang halaman lalu coba lagi.');
+  const js = (await res.text()).replace(/<\/script/gi, '<\\/script');
+  const data = JSON.stringify(dataMurid(game, kirim)).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  const judul = escHtml(game.title || 'Game');
+  return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>${judul} | Rutusdev Edu Game Studio</title>
+</head>
+<body class="bg-[#fcfbfa] text-[#080b14] antialiased">
+<noscript>Game ini membutuhkan JavaScript. Buka berkas di peramban Chrome, Edge, Firefox, atau Safari.</noscript>
+<div id="root"></div>
+<script type="application/json" id="rutus-game-data">${data}</script>
+<script>${js}</script>
+</body>
+</html>
+`;
+}
+
+export function namaBerkas(judul: string): string {
+  const dasar = judul.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'game';
+  return `game-${dasar}.html`;
 }

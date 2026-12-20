@@ -18,6 +18,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { sound } from '../audio';
+import { flickDir, useControlPrefs } from '../controls';
+import { ControlModeSwitch } from './ControlModeSwitch';
 import { buildIslandZones } from '../contentAdapter';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { AVATAR_OPTIONS } from '../templates';
@@ -67,6 +69,7 @@ interface MysteryIsland3DProps {
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
+  holdPause?: boolean;
 }
 
 const _camTarget = new THREE.Vector3();
@@ -110,6 +113,7 @@ export function MysteryIsland3D({
   onProgress,
   onComplete,
   onExit,
+  holdPause = false,
 }: MysteryIsland3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const zones = useMemo(() => buildIslandZones(game.config.missions), [game.config.missions]);
@@ -130,6 +134,13 @@ export function MysteryIsland3D({
   const [wrongCount, setWrongCount] = useState(initialProgress?.wrongCount || 0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [ctrl] = useControlPrefs();
+  const flick = ctrl.mode === 'flick';
+  const [floatJoy, setFloatJoy] = useState<{ x: number; y: number } | null>(null);
+  const orbitStartRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  useEffect(() => {
+    if (holdPause) setPaused(true);
+  }, [holdPause]);
   const [finished, setFinished] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
   const [zoneTitle, setZoneTitle] = useState(zones[0]?.zoneTitle || 'Pantai Dermaga');
@@ -945,11 +956,27 @@ export function MysteryIsland3D({
 
   function handleOrbitDown(e: React.PointerEvent<HTMLDivElement>) {
     if (activeMission || paused || finished) return;
+    if (flick) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (e.clientX - rect.left < rect.width / 2 && joyPointerId.current === null) {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        joyPointerId.current = e.pointerId;
+        joyCenterRef.current = { x: e.clientX, y: e.clientY };
+        setFloatJoy({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+        updateJoystick(e.clientX, e.clientY);
+        return;
+      }
+      orbitStartRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
+    }
     orbitPointerId.current = e.pointerId;
     orbitLastX.current = e.clientX;
   }
 
   function handleOrbitMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (flick && joyPointerId.current === e.pointerId) {
+      updateJoystick(e.clientX, e.clientY);
+      return;
+    }
     if (orbitPointerId.current !== e.pointerId) return;
     const dx = e.clientX - orbitLastX.current;
     orbitLastX.current = e.clientX;
@@ -957,7 +984,23 @@ export function MysteryIsland3D({
   }
 
   function handleOrbitUp(e: React.PointerEvent<HTMLDivElement>) {
-    if (orbitPointerId.current === e.pointerId) orbitPointerId.current = null;
+    if (flick && joyPointerId.current === e.pointerId) {
+      joyPointerId.current = null;
+      joyInputRef.current = { x: 0, y: 0 };
+      setJoyKnob({ x: 0, y: 0 });
+      setFloatJoy(null);
+      return;
+    }
+    if (orbitPointerId.current === e.pointerId) {
+      orbitPointerId.current = null;
+      const st = orbitStartRef.current;
+      orbitStartRef.current = null;
+      if (flick && st) {
+        const dx = e.clientX - st.x;
+        const dy = e.clientY - st.y;
+        if (flickDir(dx, dy, performance.now() - st.t, 36) && dy < 0 && Math.abs(dy) > Math.abs(dx) * 1.4) jumpQueuedRef.current = true;
+      }
+    }
   }
 
   function handleRestart() {
@@ -1064,7 +1107,15 @@ export function MysteryIsland3D({
 
       {!activeMission && !paused && !finished && (
         <>
-          <div className="absolute bottom-5 left-4 z-20 flex flex-col items-center gap-1.5">
+          {flick && floatJoy && (
+            <div className="pointer-events-none absolute z-20 w-24 h-24 -ml-12 -mt-12 rounded-full bg-[#080b14]/40 border-2 border-white/50 flex items-center justify-center" style={{ left: floatJoy.x, top: floatJoy.y }}>
+              <div className="w-11 h-11 rounded-full bg-white/90 border border-[#0f766e] shadow-md" style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }} />
+            </div>
+          )}
+          {flick && !floatJoy && (
+            <p className="pointer-events-none absolute bottom-5 left-4 z-20 max-w-[45vw] text-[11px] font-semibold text-[#080b14] bg-white/85 px-2 py-1 rounded-md">Sentuh kiri untuk berjalan · geser kanan memutar kamera · jentik ke atas untuk lompat</p>
+          )}
+          <div className={`absolute bottom-5 left-4 z-20 flex-col items-center gap-1.5 ${flick ? 'hidden' : 'flex'}`}>
             <div
               onPointerDown={handleJoystickDown}
               onPointerMove={handleJoystickMove}
@@ -1105,7 +1156,7 @@ export function MysteryIsland3D({
             <button
               type="button"
               onClick={() => { jumpQueuedRef.current = true; }}
-              className="w-16 h-16 rounded-full bg-[#0f766e]/90 text-white text-xs font-extrabold border-2 border-white/45 shadow-lg active:scale-95 transition-transform"
+              className={`${flick ? 'hidden' : ''} w-16 h-16 rounded-full bg-[#0f766e]/90 text-white text-xs font-extrabold border-2 border-white/45 shadow-lg active:scale-95 transition-transform`}
             >
               Lompat
             </button>
@@ -1278,6 +1329,8 @@ export function MysteryIsland3D({
                 </button>
               </div>
             </div>
+
+            <ControlModeSwitch flickHint="Sentuh di separuh kiri layar untuk joystick, geser di kanan untuk memutar kamera, jentik ke atas untuk lompat." buttonsHint="Joystick kiri bawah, tombol Lompat kanan bawah, geser layar untuk memutar kamera." />
 
             {onAvatarChange && (
               <div className="space-y-2">
