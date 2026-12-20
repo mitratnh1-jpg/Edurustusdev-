@@ -50,4 +50,7 @@
 .edc-ros{border:1px solid #e5e0da;border-radius:10px;padding:8px 12px;margin:0 0 12px;background:#faf8f6}
 .edc-ros summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
 .edc-ros-l{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+.edc-ros-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex:1 1 100%}
+.edc-ros-r .edc-ros-a{flex:1 1 9rem;min-width:8rem;max-width:16rem;min-height:36px}
+.edc-ros-r .edc-ros-a:disabled{opacity:.5}
 .edc-share label.edc-ros-k{display:inline-flex;align-items:center;gap:6px;font-weight:500;margin:0;min-height:32px}
