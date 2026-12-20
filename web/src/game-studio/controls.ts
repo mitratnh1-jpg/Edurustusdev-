@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type CtrlMode = 'buttons' | 'flick';
+export type CtrlMode = 'buttons' | 'flick' | 'joystick';
+
+export const CTRL_MODE_LABEL: Record<CtrlMode, string> = { buttons: 'Tombol', flick: 'Jentik', joystick: 'Joystick' };
+
+export function nextCtrlMode(m: CtrlMode): CtrlMode {
+  return m === 'buttons' ? 'flick' : m === 'flick' ? 'joystick' : 'buttons';
+}
 export type CtrlSize = 'sm' | 'md' | 'lg';
 
 export interface ControlPrefs {
@@ -21,7 +27,7 @@ const EVENT = 'gs-prefs';
 export function readPrefs(): ControlPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
-    const mode: CtrlMode = raw?.mode === 'flick' ? 'flick' : 'buttons';
+    const mode: CtrlMode = raw?.mode === 'flick' || raw?.mode === 'joystick' ? raw.mode : 'buttons';
     const size: CtrlSize = raw?.size === 'sm' || raw?.size === 'lg' ? raw.size : 'md';
     return { mode, size, haptic: raw?.haptic !== false };
   } catch {
@@ -75,10 +81,11 @@ export function angleDiff(a: number, b: number): number {
 
 const TUTORIAL_KEY = 'rutusdev.game-studio.tutorial.v1';
 const FLICK_TUTORIAL_KEY = 'rutusdev.game-studio.flick-tutorial.v1';
+const JOYSTICK_TUTORIAL_KEY = 'rutusdev.game-studio.joystick-tutorial.v1';
 
 export function readTutorialSeen(mode: CtrlMode): boolean {
   try {
-    return localStorage.getItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : TUTORIAL_KEY) === '1';
+    return localStorage.getItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : mode === 'joystick' ? JOYSTICK_TUTORIAL_KEY : TUTORIAL_KEY) === '1';
   } catch {
     return true;
   }
@@ -86,7 +93,7 @@ export function readTutorialSeen(mode: CtrlMode): boolean {
 
 export function markTutorialSeen(mode: CtrlMode) {
   try {
-    localStorage.setItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : TUTORIAL_KEY, '1');
+    localStorage.setItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : mode === 'joystick' ? JOYSTICK_TUTORIAL_KEY : TUTORIAL_KEY, '1');
   } catch {
     return;
   }

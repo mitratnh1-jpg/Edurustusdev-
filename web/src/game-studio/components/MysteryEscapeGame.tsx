@@ -9,6 +9,7 @@ import {
   DoorOpen,
   FlaskConical,
   Hand,
+  Joystick,
   Heart,
   KeyRound,
   Lightbulb,
@@ -30,8 +31,9 @@ import {
 } from 'lucide-react';
 import { sound } from '../audio';
 import { buzz } from '../audio';
-import { CTRL_SIZE, useControlPrefs } from '../controls';
+import { CTRL_SIZE, nextCtrlMode, useControlPrefs } from '../controls';
 import { ControlModeSwitch } from './ControlModeSwitch';
+import { FloatingJoystickSurface } from './FloatingJoystickSurface';
 import { escapeLivesForDifficulty, getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { buildEscapeRooms } from '../contentAdapter';
 import {
@@ -1921,6 +1923,20 @@ export function MysteryEscapeGame({
     <div className="gs-game-stage">
       <canvas ref={canvasRef} onPointerDown={handleCanvasTap} className="gs-game-canvas absolute inset-0 w-full h-full block" />
 
+      {prefs.mode === 'joystick' && controlsActive && (
+        <FloatingJoystickSurface
+          ariaLabel="Area joystick melayang untuk berjalan"
+          haptic={prefs.haptic}
+          onChange={vec => {
+            touchDirRef.current = { left: vec.active && vec.x < -0.25, right: vec.active && vec.x > 0.25 };
+          }}
+          onQuickTap={x => handleTapAtClientX(x)}
+          onUpPull={() => {
+            if (nearbyTarget) triggerContextAction();
+          }}
+        />
+      )}
+
       {prefs.mode === 'flick' && controlsActive && (
         <div
           className="gs-flick-surface"
@@ -2043,13 +2059,13 @@ export function MysteryEscapeGame({
             type="button"
             onClick={() => {
               vibrate(12);
-              updatePrefs({ mode: prefs.mode === 'flick' ? 'buttons' : 'flick' });
+              updatePrefs({ mode: nextCtrlMode(prefs.mode) });
             }}
-            aria-label={prefs.mode === 'flick' ? 'Ganti ke kontrol tombol' : 'Ganti ke Sentuh Jentik'}
+            aria-label="Ganti mode kontrol"
             className="pointer-events-auto gs-hud-pill rounded-full h-11 px-3 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold active:scale-95 transition-transform"
           >
-            <Hand className="w-4 h-4" />
-            <span className="hidden sm:inline">{prefs.mode === 'flick' ? 'Jentik' : 'Tombol'}</span>
+            {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
+            <span className="hidden sm:inline">{prefs.mode === 'flick' ? 'Jentik' : prefs.mode === 'joystick' ? 'Joystick' : 'Tombol'}</span>
           </button>
           <div className="gs-hud-pill rounded-full px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-mono font-bold tabular-nums">
             {formatClock(elapsedSec)}
@@ -2147,9 +2163,11 @@ export function MysteryEscapeGame({
           </div>
         ) : (
           <div className="gs-flick-hint-bar rounded-full px-3.5 py-2 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-2 max-w-[66vw]">
-            <Hand className="w-4 h-4 text-amber-300 shrink-0" />
+            {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4 text-emerald-300 shrink-0" /> : <Hand className="w-4 h-4 text-amber-300 shrink-0" />}
             <span className="truncate">
-              {nearbyTarget ? '↑ Jentik atas / ketuk tombol aksi' : '← Geser jalan → · Ketuk objek'}
+              {prefs.mode === 'joystick'
+                ? nearbyTarget ? '↑ Tarik joystick / ketuk tombol aksi' : 'Joystick melayang · Geser jalan · Ketuk objek'
+                : nearbyTarget ? '↑ Jentik atas / ketuk tombol aksi' : '← Geser jalan → · Ketuk objek'}
             </span>
           </div>
         )}

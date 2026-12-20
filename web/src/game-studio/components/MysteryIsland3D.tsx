@@ -1330,7 +1330,7 @@ export function MysteryIsland3D({
               </div>
             </div>
 
-            <ControlModeSwitch flickHint="Sentuh di separuh kiri layar untuk joystick, geser di kanan untuk memutar kamera, jentik ke atas untuk lompat." buttonsHint="Joystick kiri bawah, tombol Lompat kanan bawah, geser layar untuk memutar kamera." />
+            <ControlModeSwitch flickHint="Sentuh di separuh kiri layar untuk joystick, geser di kanan untuk memutar kamera, jentik ke atas untuk lompat." buttonsHint="Joystick kiri bawah, tombol Lompat kanan bawah, geser layar untuk memutar kamera." joystickHint="Joystick bulat di kiri bawah menggerakkan karakter, seret layar untuk memutar kamera." />
 
             {onAvatarChange && (
               <div className="space-y-2">
