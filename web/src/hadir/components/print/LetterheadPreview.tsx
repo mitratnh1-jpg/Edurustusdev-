@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintConfig, TeacherProfile } from '../../types';
-import { parseLogoEmbed, TUT_WURI_LOGO_SVG } from '../../utils/printConfig';
+import { kopKontak, parseLogoEmbed, titimangsa, TUT_WURI_LOGO_SVG } from '../../utils/printConfig';
 
 interface LetterheadPreviewProps {
   formData: PrintConfig;
@@ -62,28 +62,36 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
 
             {/* Text */}
             <div className="flex-1 min-w-0 break-words text-center px-1 sm:px-2">
-              <h3 className="text-[11px] sm:text-xs font-bold tracking-wider uppercase leading-tight font-serif text-black">
-                {formData.dinasHeader}
-              </h3>
+              {formData.dinasHeader ? (
+                <h3 className="text-[11px] sm:text-xs font-bold tracking-wider uppercase leading-tight font-serif text-black">
+                  {formData.dinasHeader}
+                </h3>
+              ) : null}
               {formData.dinasSubHeader ? (
                 <h4 className="text-[10px] font-bold tracking-wide uppercase leading-tight font-serif text-black mt-0.5">
                   {formData.dinasSubHeader}
                 </h4>
               ) : null}
-              <h1 className="text-sm sm:text-lg font-black tracking-wide uppercase leading-tight font-serif text-black mt-0.5">
-                {formData.schoolName}
-              </h1>
+              {formData.schoolName ? (
+                <h1 className="text-sm sm:text-lg font-black tracking-wide uppercase leading-tight font-serif text-black mt-0.5">
+                  {formData.schoolName}
+                </h1>
+              ) : null}
               {formData.unitSubHeader ? (
                 <p className="text-[9px] font-bold tracking-wide uppercase leading-tight font-serif text-black mt-0.5">
                   {formData.unitSubHeader}
                 </p>
               ) : null}
-              <p className="text-[9px] text-black font-normal leading-tight font-serif mt-0.5">
-                {formData.address}
-              </p>
-              <p className="text-[8.5px] text-black font-normal leading-tight font-serif">
-                {formData.phone} • {formData.emailWeb}
-              </p>
+              {formData.address ? (
+                <p className="text-[9px] text-black font-normal leading-tight font-serif mt-0.5">
+                  {formData.address}
+                </p>
+              ) : null}
+              {kopKontak(formData) ? (
+                <p className="text-[8.5px] text-black font-normal leading-tight font-serif">
+                  {kopKontak(formData)}
+                </p>
+              ) : null}
             </div>
 
             {/* Right Logo Slot */}
@@ -123,22 +131,24 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
             <p className="font-bold">Kepala Sekolah {formData.schoolName}</p>
             <div className="h-6" />
             <p className="font-bold underline uppercase">{formData.principalName}</p>
-            <p className="text-[9px] font-mono">NIP. {formData.principalNip}</p>
+            {formData.principalNip ? <p className="text-[9px] font-mono">NIP. {formData.principalNip}</p> : null}
           </div>
           <div>
             <p className="font-semibold">
-              {formData.documentCity},{' '}
-              {formData.customDateText ||
-                new Date().toLocaleDateString('id-ID', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
+              {titimangsa(
+                formData.documentCity,
+                formData.customDateText ||
+                  new Date().toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })
+              )}
             </p>
             <p className="font-bold">Guru Mata Pelajaran</p>
             <div className="h-6" />
             <p className="font-bold underline uppercase">{teacher.name}</p>
-            <p className="text-[9px] font-mono">NIP. {teacher.nip}</p>
+            {teacher.nip ? <p className="text-[9px] font-mono">NIP. {teacher.nip}</p> : null}
           </div>
         </div>
       </div>
