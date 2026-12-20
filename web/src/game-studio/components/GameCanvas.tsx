@@ -13,7 +13,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
   Star,
   Trophy,
   Vibrate,
@@ -22,12 +21,25 @@ import {
   XCircle,
 } from 'lucide-react';
 import { PlatformGameEngine } from '../engine';
-import { sound } from '../audio';
-import { type ControlPrefs, type CtrlMode, type CtrlSize, CTRL_SIZE, readPrefs, savePrefs } from '../controls';
+import { buzz, sound } from '../audio';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
+import { CTRL_SIZE as SIZE_MAP, type CtrlSize, markTutorialSeen, readTutorialSeen, useControlPrefs } from '../controls';
+import { ControlModeToggle } from './ControlModeToggle';
 import { DifficultySelector } from './DifficultySelector';
 import { AVATAR_OPTIONS } from '../templates';
 import { maxScoreOfGame } from '../storage';
+import {
+  awardXpOnce,
+  getMasteryState,
+  getProgressiveHints,
+  pickAdaptiveReviewCandidates,
+  recordHintUsed,
+  recordQuestionAttempt,
+  XP_RULES,
+} from '../masteryEngine';
+import { DualXpBadge } from './MasteryBadges';
+import { AdaptiveReviewModal } from './AdaptiveReviewModal';
+import { RecoveryChallengePanel } from './RecoveryChallengePanel';
 import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, GameTheme, Mission } from '../types';
 
 const STORY_BEATS: Record<GameTheme, { title: string; premise: string; relic: string; effect: string; portal: string }> = {
@@ -91,27 +103,7 @@ interface FlickIndicator {
   jump: boolean;
 }
 
-const TUTORIAL_KEY = 'rutusdev.game-studio.tutorial.v1';
-const FLICK_TUTORIAL_KEY = 'rutusdev.game-studio.flick-tutorial.v1';
 
-
-const SIZE_MAP = CTRL_SIZE;
-
-function readTutorialSeen(mode: CtrlMode): boolean {
-  try {
-    return localStorage.getItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : TUTORIAL_KEY) === '1';
-  } catch {
-    return true;
-  }
-}
-
-function markTutorialSeen(mode: CtrlMode) {
-  try {
-    localStorage.setItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : TUTORIAL_KEY, '1');
-  } catch {
-    return;
-  }
-}
 
 function formatClock(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -185,9 +177,9 @@ export function GameCanvas({
   useEffect(() => {
     if (holdPause) setPaused(true);
   }, [holdPause]);
-  const [prefs, setPrefs] = useState<ControlPrefs>(() => readPrefs());
+  const [prefs, updatePrefs] = useControlPrefs();
   const [showIntro, setShowIntro] = useState(() => !(initialProgress?.answeredIds?.length));
-  const [showTutorial, setShowTutorial] = useState(() => !readTutorialSeen(readPrefs().mode));
+  const [showTutorial, setShowTutorial] = useState(() => !readTutorialSeen(prefs.mode));
   const [storyBanner, setStoryBanner] = useState<{ text: string; kind: 'clue' | 'portal' | 'retry' } | null>(null);
   const [missionStates, setMissionStates] = useState<Array<{ id: string; title: string; xNorm: number; state: 'pending' | 'retry' | 'solved' }>>([]);
   const storyTimerRef = useRef<number | null>(null);
@@ -199,7 +191,11 @@ export function GameCanvas({
   const [flickVisual, setFlickVisual] = useState<FlickIndicator | null>(null);
 
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
+  const [recoveryMission, setRecoveryMission] = useState<Mission | null>(null);
+  const [reviewCandidates, setReviewCandidates] = useState<Mission[]>([]);
+  const [pendingFinalSnap, setPendingFinalSnap] = useState<EngineSnapshot | null>(null);
   const [showHint, setShowHint] = useState(false);
+  const [hintLevel, setHintLevel] = useState(0);
   const [pickedIndex, setPickedIndex] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -214,14 +210,7 @@ export function GameCanvas({
   starCbRef.current = onStarCollect;
   completeCbRef.current = onComplete;
 
-  const vibrate = (ms: number | number[]) => {
-    if (!prefs.haptic) return;
-    try {
-      navigator.vibrate?.(ms);
-    } catch {
-      return;
-    }
-  };
+  const vibrate = (ms: number | number[]) => buzz(ms);
 
   const syncTouchFromPointers = () => {
     const vals = new Set(activePointersRef.current.values());
@@ -339,21 +328,37 @@ export function GameCanvas({
         dismissTutorial();
         setActiveMission(mission);
         setShowHint(false);
+        setHintLevel(0);
         setPickedIndex(null);
         setFeedback(null);
         setSubmitError('');
       },
       onStarCollect: starsCollected => {
         vibrate(14);
+        awardXpOnce(`s:adv-star:${game.id}:${starsCollected}`, 'skill', XP_RULES.secretCollect);
         starCbRef.current?.(starsCollected);
         if (engine) progressCbRef.current?.(engine.getSnapshot());
       },
       onStoryEvent: (message, kind) => {
         showStoryBanner(message, kind);
       },
+      onSkillEvent: (kind, id, message) => {
+        vibrate(18);
+        const pts = kind === 'puzzle' ? XP_RULES.puzzleComplete : XP_RULES.secretCollect;
+        awardXpOnce(`s:adv-${kind}:${game.id}:${id}`, 'skill', pts);
+        showStoryBanner(message, 'clue');
+        if (engine) progressCbRef.current?.(engine.getSnapshot());
+      },
       onFinish: finalSnap => {
         clearAllPointers();
         vibrate([30, 40, 60]);
+        awardXpOnce(`s:adv-finish:${game.id}`, 'skill', XP_RULES.areaComplete);
+        const candidates = pickAdaptiveReviewCandidates(game.id, game.config.missions, 2);
+        if (candidates.length > 0) {
+          setPendingFinalSnap(finalSnap);
+          setReviewCandidates(candidates);
+          return;
+        }
         const maxScore = maxScoreOfGame(game.config);
         completeCbRef.current(finalSnap, maxScore);
         progressCbRef.current?.(finalSnap);
@@ -526,13 +531,6 @@ export function GameCanvas({
     syncFlickInput();
   }
 
-  function updatePrefs(patch: Partial<ControlPrefs>) {
-    setPrefs(prev => {
-      const next = { ...prev, ...patch };
-      savePrefs(next);
-      return next;
-    });
-  }
 
   async function handleChoose(idx: number) {
     if (!activeMission || feedback || submitting) return;
@@ -543,6 +541,14 @@ export function GameCanvas({
       try {
         const res = await onSubmitAnswer(activeMission.id, idx);
         setFeedback(res);
+        recordQuestionAttempt({
+          gameId: game.id,
+          questionId: activeMission.id,
+          category: activeMission.category || activeMission.title,
+          correct: res.correct,
+          hintLevel,
+        });
+        if (res.correct) awardXpOnce(`s:adv-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.puzzleComplete);
         vibrate(res.correct ? [18, 28, 30] : 40);
       } catch (err) {
         setPickedIndex(null);
@@ -560,6 +566,14 @@ export function GameCanvas({
         ? activeMission.points
         : Math.max(40, Math.round(activeMission.points * diffProfile.platform.retryMultiplier))
       : 0;
+    recordQuestionAttempt({
+      gameId: game.id,
+      questionId: activeMission.id,
+      category: activeMission.category || activeMission.title,
+      correct: ok,
+      hintLevel,
+    });
+    if (ok) awardXpOnce(`s:adv-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.puzzleComplete);
     vibrate(ok ? [18, 28, 30] : 40);
     if (!ok) {
       setRetryCounts(prev => ({ ...prev, [activeMission.id]: prevTries + 1 }));
@@ -576,6 +590,15 @@ export function GameCanvas({
 
   function retryMissionLocal() {
     if (!activeMission) return;
+    if (!getMasteryState().practiceMode) {
+      const m = activeMission;
+      setActiveMission(null);
+      setPickedIndex(null);
+      setFeedback(null);
+      setSubmitError('');
+      setRecoveryMission(m);
+      return;
+    }
     setPickedIndex(null);
     setFeedback(null);
     setSubmitError('');
@@ -589,6 +612,14 @@ export function GameCanvas({
       setPickedIndex(null);
       setFeedback(null);
       showStoryBanner(`Pos belum terbuka. Jelajahi lagi atau tekan Buka untuk mencoba kembali.`, 'retry');
+      return;
+    }
+    if (onSubmitAnswer && !feedback.correct && !getMasteryState().practiceMode) {
+      const m = activeMission;
+      setActiveMission(null);
+      setPickedIndex(null);
+      setFeedback(null);
+      setRecoveryMission(m);
       return;
     }
     engineRef.current?.resolveMission(
@@ -609,6 +640,8 @@ export function GameCanvas({
     setPaused(false);
     setShowIntro(false);
     setActiveMission(null);
+    setReviewCandidates([]);
+    setPendingFinalSnap(null);
     setPickedIndex(null);
     setFeedback(null);
     setSubmitError('');
@@ -642,6 +675,18 @@ export function GameCanvas({
         >
           {flickVisual && (
             <>
+              <svg className="fixed inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+                <line
+                  x1={flickVisual.anchorX}
+                  y1={flickVisual.anchorY}
+                  x2={flickVisual.x}
+                  y2={flickVisual.y}
+                  stroke="rgba(255,255,255,0.6)"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray="6 6"
+                />
+              </svg>
               <div
                 className="gs-flick-anchor"
                 style={{ left: flickVisual.anchorX, top: flickVisual.anchorY }}
@@ -669,7 +714,10 @@ export function GameCanvas({
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => {
+                  if (snap.status === 'finished' || showIntro) onExit();
+                  else setPaused(true);
+                }}
                 aria-label="Kembali"
                 className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-transform"
               >
@@ -685,7 +733,7 @@ export function GameCanvas({
             <div className="gs-hud-pill rounded-full px-2.5 sm:px-3 py-1 inline-flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-semibold w-fit tabular-nums">
               <span>Skor {snap.score}</span>
               <span className="inline-flex items-center gap-1 text-emerald-300">
-                <Sparkles className="w-3 h-3" />
+                <Compass className="w-3 h-3" />
                 {story.relic} {solvedCount}/{snap.missionsTotal}
               </span>
               <span className="inline-flex items-center gap-1 text-amber-300">
@@ -698,6 +746,14 @@ export function GameCanvas({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ControlModeToggle
+              compact
+              mode={prefs.mode}
+              onChange={m => {
+                vibrate(12);
+                updatePrefs({ mode: m });
+              }}
+            />
             <div className="gs-hud-pill rounded-full px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-mono font-bold tabular-nums">
               {formatClock(snap.elapsedSec)}
             </div>
@@ -768,8 +824,7 @@ export function GameCanvas({
 
       {showIntro && snap.status !== 'finished' && (
         <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-          <div className="gs-scroll-panel w-full max-w-md pendek:max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 pendek:p-3 shadow-2xl gs-pop space-y-4 pendek:space-y-0 pendek:grid pendek:grid-cols-2 pendek:gap-4 pendek:items-start">
-            <div className="space-y-4 pendek:space-y-3">
+          <div className="gs-scroll-panel w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-4 sm:p-5 shadow-2xl gs-pop space-y-4">
             <div className="space-y-1">
               <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">
                 {story.title}
@@ -786,42 +841,13 @@ export function GameCanvas({
               <span className="block text-xs font-bold text-zinc-800">
                 Pilih Mode Kontrol (bisa diubah saat Jeda)
               </span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={prefs.mode === 'buttons'}
-                  onClick={() => updatePrefs({ mode: 'buttons' })}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 min-h-[44px] ${
-                    prefs.mode === 'buttons'
-                      ? 'bg-[#0369a1] text-white border-transparent'
-                      : 'bg-white text-zinc-800 border-[#e5e0da]'
-                  }`}
-                >
-                  <Gamepad2 className="w-4 h-4 shrink-0" />
-                  <span>Tombol</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={prefs.mode === 'flick'}
-                  onClick={() => updatePrefs({ mode: 'flick' })}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 min-h-[44px] ${
-                    prefs.mode === 'flick'
-                      ? 'bg-[#0369a1] text-white border-transparent'
-                      : 'bg-white text-zinc-800 border-[#e5e0da]'
-                  }`}
-                >
-                  <Hand className="w-4 h-4 shrink-0" />
-                  <span>Sentuh Jentik</span>
-                </button>
-              </div>
+              <ControlModeToggle mode={prefs.mode} onChange={m => updatePrefs({ mode: m })} dark={false} />
               <p className="text-[11px] text-zinc-600 leading-snug">
                 {prefs.mode === 'flick'
                   ? 'Geser layar kiri/kanan untuk lari, jentik atas/ketuk untuk lompat, dan ketuk dekat pos misi (atau tekan tombol Buka) untuk membukanya.'
                   : 'Gunakan tombol arah di kiri bawah dan tombol lompat di kanan bawah. Tekan tombol Buka saat berada dekat pos misi.'}
               </p>
             </div>
-            </div>
-            <div className="space-y-4 pendek:space-y-3">
 
             {onDifficultyChange && (
               <div className="gs-sand p-3">
@@ -834,21 +860,17 @@ export function GameCanvas({
               </div>
             )}
 
-            <div className="flex gap-2">
-            <button type="button" onClick={onExit} className="gs-btn-secondary flex-1 py-3 text-sm">Kembali</button>
             <button
               type="button"
               onClick={() => {
                 setShowIntro(false);
                 dismissTutorial();
               }}
-              className="gs-btn-primary flex-[2] py-3 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+              className="gs-btn-primary w-full py-3 text-sm font-bold inline-flex items-center justify-center gap-1.5"
             >
               <Play className="w-4 h-4 fill-white" />
               <span>Mulai Petualangan</span>
             </button>
-            </div>
-            </div>
           </div>
         </div>
       )}
@@ -878,7 +900,7 @@ export function GameCanvas({
             controlsActive ? 'opacity-100' : 'opacity-25'
           }`}
         >
-          <div className={`flex items-center gap-3 ${controlsActive ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+          <div className={`gs-ctrl-rocker ${controlsActive ? 'pointer-events-auto' : 'pointer-events-none'}`}>
             <button
               type="button"
               data-active={pressed.left}
@@ -890,6 +912,7 @@ export function GameCanvas({
               className={`gs-ctrl-btn ${sz.move}`}
             >
               <ArrowLeft className="w-7 h-7" />
+              <span className="text-[9px] font-bold opacity-85 leading-none">Kiri</span>
             </button>
             <button
               type="button"
@@ -902,10 +925,11 @@ export function GameCanvas({
               className={`gs-ctrl-btn ${sz.move}`}
             >
               <ArrowRight className="w-7 h-7" />
+              <span className="text-[9px] font-bold opacity-85 leading-none">Kanan</span>
             </button>
           </div>
 
-          <div className={`flex items-end gap-3 ${controlsActive ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+          <div className={`flex items-end gap-2.5 ${controlsActive ? 'pointer-events-auto' : 'pointer-events-none'}`}>
             {snap.nearbyMissionId && (
               <button
                 type="button"
@@ -914,7 +938,7 @@ export function GameCanvas({
                   engineRef.current?.triggerInteract();
                 }}
                 aria-label="Buka pos misi"
-                className="gs-ctrl-btn gs-ctrl-action h-14 px-4 gap-1.5 text-sm font-extrabold gs-pop"
+                className="gs-ctrl-btn gs-ctrl-action h-14 px-4 gap-1 text-xs font-extrabold gs-pop flex-row"
               >
                 <DoorOpen className="w-5 h-5" />
                 <span>Buka</span>
@@ -930,16 +954,19 @@ export function GameCanvas({
               onLostPointerCapture={handlePointerEnd}
               className={`gs-ctrl-btn gs-ctrl-jump ${sz.jump}`}
             >
-              <ArrowUp className="w-8 h-8" />
+              <ArrowUp className="w-7 h-7" />
+              <span className="text-[9px] font-bold opacity-90 leading-none">Lompat</span>
             </button>
           </div>
         </div>
       ) : (
-        <div className="pointer-events-none relative z-10 mt-auto flex items-end justify-between gap-3 gs-safe-bottom">
-          <div className="gs-hud-pill rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-medium inline-flex items-center gap-1.5 opacity-90 max-w-[70vw]">
-            <Hand className="w-3.5 h-3.5 shrink-0" />
+        <div className="pointer-events-none relative z-10 mt-auto flex items-end justify-between gap-2.5 gs-safe-bottom">
+          <div className="gs-flick-hint-bar rounded-full px-3.5 py-2 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-2 max-w-[74vw]">
+            <Hand className="w-4 h-4 text-amber-300 shrink-0" />
             <span className="truncate">
-              {snap.nearbyMissionId ? 'Ketuk layar / tombol Buka untuk pos misi' : 'Geser lari · Jentik atas lompat'}
+              {snap.nearbyMissionId
+                ? 'Ketuk layar atau Buka pos'
+                : '← Geser lari → · ↑ Lompat'}
             </span>
           </div>
           {snap.nearbyMissionId && controlsActive && (
@@ -950,7 +977,7 @@ export function GameCanvas({
                 engineRef.current?.triggerInteract();
               }}
               aria-label="Buka pos misi"
-              className="pointer-events-auto gs-ctrl-btn gs-ctrl-action h-14 px-4 gap-1.5 text-sm font-extrabold gs-pop shrink-0"
+              className="pointer-events-auto gs-ctrl-btn gs-ctrl-action h-14 px-4 gap-1 text-xs font-extrabold gs-pop shrink-0 flex-row"
             >
               <DoorOpen className="w-5 h-5" />
               <span>Buka</span>
@@ -983,34 +1010,7 @@ export function GameCanvas({
             <div className="gs-sand p-3.5 space-y-3 text-sm">
               <div className="space-y-1.5">
                 <span className="block text-xs font-semibold text-zinc-700">Mode Kontrol HP</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    aria-pressed={prefs.mode === 'buttons'}
-                    onClick={() => updatePrefs({ mode: 'buttons' })}
-                    className={`py-2 px-2 rounded-lg text-xs font-semibold border inline-flex items-center justify-center gap-1.5 ${
-                      prefs.mode === 'buttons'
-                        ? 'bg-[#0369a1] text-white border-transparent'
-                        : 'bg-white text-zinc-700 border-[#e5e0da]'
-                    }`}
-                  >
-                    <Gamepad2 className="w-3.5 h-3.5" />
-                    <span>Tombol</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={prefs.mode === 'flick'}
-                    onClick={() => updatePrefs({ mode: 'flick' })}
-                    className={`py-2 px-2 rounded-lg text-xs font-semibold border inline-flex items-center justify-center gap-1.5 ${
-                      prefs.mode === 'flick'
-                        ? 'bg-[#0369a1] text-white border-transparent'
-                        : 'bg-white text-zinc-700 border-[#e5e0da]'
-                    }`}
-                  >
-                    <Hand className="w-3.5 h-3.5" />
-                    <span>Sentuh Jentik</span>
-                  </button>
-                </div>
+                <ControlModeToggle mode={prefs.mode} onChange={m => updatePrefs({ mode: m })} dark={false} />
                 <p className="text-[11px] text-zinc-600 leading-snug">
                   {prefs.mode === 'flick'
                     ? 'Geser/jentik layar kiri & kanan untuk bergerak, jentik atas atau ketuk untuk melompat.'
@@ -1115,25 +1115,48 @@ export function GameCanvas({
               <span className="text-xs font-semibold uppercase tracking-wide text-[#0369a1]">
                 {activeMission.title} · +{activeMission.points} poin
               </span>
-              {!feedback && activeMission.hint && diffProfile.platform.showHints && (
+              {!feedback && diffProfile.platform.showHints && (
                 <button
                   type="button"
-                  onClick={() => setShowHint(h => !h)}
-                  className="text-xs font-semibold text-amber-700 inline-flex items-center gap-1 hover:underline"
+                  disabled={hintLevel >= 3}
+                  onClick={() => {
+                    const next = Math.min(3, hintLevel + 1);
+                    setHintLevel(next);
+                    setShowHint(true);
+                    recordHintUsed(game.id, activeMission.id, activeMission.category || activeMission.title, next);
+                  }}
+                  className="text-xs font-semibold text-amber-700 inline-flex items-center gap-1 hover:underline disabled:opacity-60"
                 >
                   <Lightbulb className="w-3.5 h-3.5" />
-                  <span>{showHint ? 'Tutup petunjuk' : 'Petunjuk'}</span>
+                  <span>{hintLevel >= 3 ? 'Petunjuk 3/3' : `Petunjuk ${hintLevel + 1}/3`}</span>
                 </button>
               )}
             </div>
             <p className="mt-2 text-base sm:text-lg font-bold text-[#080b14] leading-snug">
               {activeMission.prompt}
             </p>
-            {showHint && !feedback && activeMission.hint && diffProfile.platform.showHints && (
-              <div className="mt-2.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950">
-                {activeMission.hint}
-              </div>
-            )}
+            {showHint && hintLevel > 0 && !feedback && diffProfile.platform.showHints && (() => {
+              const ph = getProgressiveHints(activeMission);
+              return (
+                <div className="mt-2.5 space-y-1.5">
+                  {hintLevel >= 1 && (
+                    <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-950">
+                      <b>Konteks:</b> {ph.level1}
+                    </div>
+                  )}
+                  {hintLevel >= 2 && (
+                    <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs text-indigo-950">
+                      <b>Konsep:</b> {ph.level2}
+                    </div>
+                  )}
+                  {hintLevel >= 3 && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-950">
+                      <b>Panduan:</b> {ph.level3}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {submitError && (
               <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
@@ -1147,9 +1170,9 @@ export function GameCanvas({
                 const isCorrect = feedback ? idx === feedback.correctIndex : false;
                 let style = 'bg-white border-[#e5e0da] hover:border-[#0369a1] text-[#080b14]';
                 if (feedback) {
-                  if (isCorrect) style = 'bg-emerald-50 border-emerald-600 text-emerald-950 gs-shine';
-                  else if (chosen) style = 'bg-amber-50 border-amber-600 text-amber-950';
-                  else style = 'bg-zinc-50 border-[#e5e0da] text-zinc-500';
+                  if (feedback.correct && isCorrect) style = 'bg-emerald-50 border-emerald-600 text-emerald-950';
+                  else if (chosen && !feedback.correct) style = 'bg-amber-50 border-amber-600 text-amber-950';
+                  else style = 'bg-zinc-50 border-[#e5e0da] text-zinc-600';
                 }
                 return (
                   <button
@@ -1165,13 +1188,13 @@ export function GameCanvas({
                       </span>
                       <span className="break-words">{opt}</span>
                     </span>
-                    {feedback && isCorrect && (
+                    {feedback && feedback.correct && isCorrect && (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 shrink-0">
                         <CheckCircle2 className="w-4 h-4" />
                         Benar
                       </span>
                     )}
-                    {feedback && chosen && !isCorrect && (
+                    {feedback && chosen && !feedback.correct && (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 shrink-0">
                         <XCircle className="w-4 h-4" />
                         Kurang tepat
@@ -1193,19 +1216,17 @@ export function GameCanvas({
                 <p className="font-bold">
                   {feedback.correct
                     ? `Hebat! +1 ${story.relic} (+${feedback.pointsEarned} poin)`
-                    : !onSubmitAnswer
-                      ? 'Belum tepat — pos masih terkunci!'
-                      : 'Belum tepat. Simak pembahasannya:'}
+                    : 'Belum tepat — gerbang pengetahuan masih terkunci!'}
                 </p>
                 {feedback.correct && (
                   <p className="mt-1 text-xs font-semibold text-emerald-800">{story.effect}</p>
                 )}
-                {feedback.explanation && (
+                {feedback.correct && feedback.explanation && (
                   <p className="mt-1 text-zinc-700">{feedback.explanation}</p>
                 )}
-                {!feedback.correct && !onSubmitAnswer && (
+                {!feedback.correct && (
                   <p className="mt-1 text-xs text-amber-900">
-                    Coba lagi untuk membuka pos ini (nilai percobaan ulang: +{Math.max(40, Math.round(activeMission.points * 0.6))} poin).
+                    Selesaikan tantangan pemulihan konsep untuk membuka kembali gerbang ini.
                   </p>
                 )}
               </div>
@@ -1239,7 +1260,7 @@ export function GameCanvas({
                     onClick={retryMissionLocal}
                     className="gs-btn-primary px-5 py-2 text-sm"
                   >
-                    Coba lagi
+                    {getMasteryState().practiceMode ? 'Coba lagi' : 'Mulai Pemulihan'}
                   </button>
                 </>
               )}
@@ -1249,7 +1270,7 @@ export function GameCanvas({
                   onClick={continueAfterMission}
                   className="gs-btn-primary px-5 py-2 text-sm"
                 >
-                  Lanjutkan petualangan
+                  {feedback.correct ? 'Lanjutkan petualangan' : 'Mulai Pemulihan'}
                 </button>
               )}
             </div>
@@ -1257,7 +1278,7 @@ export function GameCanvas({
         </div>
       )}
 
-      {snap.status === 'finished' && (
+      {snap.status === 'finished' && reviewCandidates.length === 0 && (
         <div className="gs-scroll-panel absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="gs-scroll-panel w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white border border-[#e5e0da] p-5 sm:p-6 text-center shadow-2xl gs-pop">
             <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
@@ -1295,6 +1316,10 @@ export function GameCanvas({
               </div>
             </div>
 
+            <div className="mt-4">
+              <DualXpBadge />
+            </div>
+
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
               {allowRestart && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 py-2.5 text-sm">
@@ -1307,6 +1332,59 @@ export function GameCanvas({
             </div>
           </div>
         </div>
+      )}
+
+      {recoveryMission && (
+        <RecoveryChallengePanel
+          gameId={game.id}
+          missedMission={recoveryMission}
+          allMissions={game.config.missions}
+          apiMode={Boolean(onSubmitAnswer)}
+          contextLabel={`Gerbang Terkunci · ${recoveryMission.title}`}
+          onRecovered={() => {
+            const m = recoveryMission;
+            setRecoveryMission(null);
+            if (onSubmitAnswer) {
+              engineRef.current?.resolveMission(m.id, false, 0);
+            } else {
+              const pts = Math.max(40, Math.round(m.points * diffProfile.platform.retryMultiplier));
+              engineRef.current?.resolveMission(m.id, true, pts);
+            }
+            const current = engineRef.current?.getSnapshot();
+            if (current) progressCbRef.current?.(current);
+            showStoryBanner('Gerbang terbuka! Pemahaman berhasil dipulihkan.', 'clue');
+          }}
+          onCancel={() => {
+            engineRef.current?.closeMissionWithoutAnswer();
+            setRecoveryMission(null);
+          }}
+        />
+      )}
+
+      {reviewCandidates.length > 0 && pendingFinalSnap && (
+        <AdaptiveReviewModal
+          gameId={game.id}
+          candidates={reviewCandidates}
+          apiMode={Boolean(onSubmitAnswer)}
+          title="Pos Review Adaptif Sebelum Gerbang Akhir"
+          subtitle="Tuntaskan review singkat soal yang pernah keliru untuk meraih +70 Knowledge XP dan status Mastered."
+          onComplete={() => {
+            const finalSnap = pendingFinalSnap;
+            setReviewCandidates([]);
+            setPendingFinalSnap(null);
+            const maxScore = maxScoreOfGame(game.config);
+            completeCbRef.current(finalSnap, maxScore);
+            progressCbRef.current?.(finalSnap);
+          }}
+          onSkip={() => {
+            const finalSnap = pendingFinalSnap;
+            setReviewCandidates([]);
+            setPendingFinalSnap(null);
+            const maxScore = maxScoreOfGame(game.config);
+            completeCbRef.current(finalSnap, maxScore);
+            progressCbRef.current?.(finalSnap);
+          }}
+        />
       )}
     </div>
   );

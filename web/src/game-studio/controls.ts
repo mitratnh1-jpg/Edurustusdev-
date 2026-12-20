@@ -72,3 +72,22 @@ export function angleDiff(a: number, b: number): number {
   if (d > Math.PI) d = Math.PI * 2 - d;
   return d;
 }
+
+const TUTORIAL_KEY = 'rutusdev.game-studio.tutorial.v1';
+const FLICK_TUTORIAL_KEY = 'rutusdev.game-studio.flick-tutorial.v1';
+
+export function readTutorialSeen(mode: CtrlMode): boolean {
+  try {
+    return localStorage.getItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : TUTORIAL_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+export function markTutorialSeen(mode: CtrlMode) {
+  try {
+    localStorage.setItem(mode === 'flick' ? FLICK_TUTORIAL_KEY : TUTORIAL_KEY, '1');
+  } catch {
+    return;
+  }
+}
