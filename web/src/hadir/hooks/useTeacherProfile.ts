@@ -11,11 +11,11 @@ import { errorMessage, settle } from './mutationUtils';
 /** Profil bawaan bila akun Supabase belum punya baris di tabel `profiles`. */
 export function buildDefaultTeacher(user: User | null): TeacherProfile {
   return {
-    name: user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Guru Pendidik',
+    name: user?.user_metadata?.full_name || '',
     email: user?.email || '',
     nip: '',
     nuptk: '',
-    school: 'Hadir',
+    school: '',
     handle: `@${(user?.email?.split('@')[0] || 'guru').toLowerCase()}`,
     phone: '',
     mapelUtama: '',
