@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON;');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d']) {
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket']) {
   db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 }
 
@@ -133,22 +133,21 @@ const racePayload = (title) => withGenre(sampleGamePayload(title, 'tpl-race-engl
 const islandPayload = (title) => withGenre(sampleGamePayload(title, 'tpl-island-3d'), 'mystery-island-3d');
 
 r = await call('/api/game/games', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify(sampleGamePayload('Free Platform')) });
-ok(r.status === 402, 'Paket Free ditolak membuat game selain Quiz Racing (402)');
+ok(r.status === 402, 'Paket Free tidak bisa menyimpan game di server (402)');
+
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify(racePayload('Free Race')) });
+ok(r.status === 402, 'Paket Free tidak memakai server walau game Quiz Racing');
+
+r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify({ gameId: 'apa-saja' }) });
+ok(r.status === 402, 'Paket Free tidak bisa memulai sesi di server');
+
+r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify({ gameId: 'apa-saja', duration_min: 30 }) });
+ok(r.status === 402, 'Free ditolak membuat ruang Class Multiplayer (402)');
 
 r = await call('/api/game/me', { headers: auth(T_FREE) });
 j = await r.json();
-ok(j.tier === 'free' && JSON.stringify(j.limits.genres) === '["quiz-racing"]', 'Paket Free hanya membuka genre Quiz Racing');
-
-r = await call('/api/game/games', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify(racePayload('Free Game 1')) });
-j = await r.json();
-ok(r.status === 201 && Boolean(j.id), 'Free dapat membuat 1 game Quiz Racing');
-const freeGameId = j.id;
-
-r = await call(`/api/game/games/${freeGameId}`, { method: 'PUT', headers: auth(T_FREE), body: JSON.stringify(sampleGamePayload('Free Ubah Genre')) });
-ok(r.status === 402, 'Paket Free tidak bisa mengubah game ke genre lain');
-
-r = await call('/api/game/games', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify(racePayload('Free Game 2')) });
-ok(r.status === 409, 'Free ditolak saat membuat game ke-2 (kuota 1 game)');
+ok(j.tier === 'free' && j.limits.games === 0 && j.limits.monthly_sessions === 0 && JSON.stringify(j.limits.genres) === '["quiz-racing"]', 'Paket Free: 0 game dan 0 sesi di server, hanya Quiz Racing di peramban');
+ok(db.prepare('SELECT COUNT(*) AS n FROM edu_games WHERE uid = ?').get(U_FREE).n === 0 && db.prepare('SELECT COUNT(*) AS n FROM edu_game_usage WHERE uid = ?').get(U_FREE).n === 0, 'tidak ada data Paket Free yang tersimpan di D1');
 
 r = await call('/api/game/me', { headers: auth(T_TRIAL) });
 j = await r.json();
@@ -177,8 +176,6 @@ j = await r.json();
 ok(r.status === 201 && j.max_players === 20, 'Paket PRO dapat membuat ruang kelas 20 murid');
 if (j.code) await call(`/api/game/rooms/${j.code}/finish`, { method: 'POST', headers: auth(T_PRO) });
 
-r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify({ gameId: freeGameId, duration_min: 30 }) });
-ok(r.status === 402, 'Free ditolak membuat ruang Class Multiplayer (402)');
 
 r = await call('/api/game/games', { method: 'POST', headers: auth(T_SOLO), body: JSON.stringify(sampleGamePayload('Solo Game 1', 'tpl-bengkel')) });
 j = await r.json();

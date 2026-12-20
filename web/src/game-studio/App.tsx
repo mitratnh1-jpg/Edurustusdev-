@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Pencil, Play, Plus, Users } from 'lucide-react';
+import { Pencil, Play, Plus, Share2, Users } from 'lucide-react';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
 import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
 import { BIOMES, GAME_TEMPLATES, GENRE_CATALOG } from './templates';
 import { resolveGenre } from './contentAdapter';
 import { genresForTier, minTierLabel, TIER_LABEL } from './access';
+import { HASH_MURID } from './kirimNilai';
 import {
   clearResults,
   createRoom,
@@ -61,6 +62,17 @@ const RoomView = lazy(() => import('./components/RoomView').then(m => ({ default
 const ResultsView = lazy(() => import('./components/ResultsView').then(m => ({ default: m.ResultsView })));
 const PlansView = lazy(() => import('./components/PlansView').then(m => ({ default: m.PlansView })));
 const JoinView = lazy(() => import('./components/JoinView').then(m => ({ default: m.JoinView })));
+const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ default: m.SharePanel })));
+const StudentLinkView = lazy(() => import('./components/StudentLinkView').then(m => ({ default: m.StudentLinkView })));
+
+function proHint(): boolean {
+  try {
+    const h = JSON.parse(localStorage.getItem('edu.ruang') || 'null') as { apps?: unknown; at?: unknown } | null;
+    return Boolean(h && Array.isArray(h.apps) && h.apps.includes('game-studio') && Date.now() - Number(h.at || 0) <= 2592e6);
+  } catch {
+    return false;
+  }
+}
 const SortMatchGame = lazy(() => import('./components/SortMatchGame').then(m => ({ default: m.SortMatchGame })));
 const MysteryEscapeGame = lazy(() => import('./components/MysteryEscapeGame').then(m => ({ default: m.MysteryEscapeGame })));
 const QuizRacingGame = lazy(() => import('./components/QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
@@ -100,7 +112,10 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
 ];
 
 export function App() {
+  const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
   const [appMode, setAppMode] = useState<AppMode>('checking');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [shareGame, setShareGame] = useState<GameRecord | null>(null);
   const [teacherAuthed, setTeacherAuthed] = useState(false);
   const [quota, setQuota] = useState<TeacherQuota | null>(null);
   const [apiGames, setApiGames] = useState<GameRecord[]>([]);
@@ -124,10 +139,14 @@ export function App() {
   const [genreFilter, setGenreFilter] = useState<'all' | GameGenre>('all');
   const [toast, setToast] = useState('');
 
-  const dataMode: AppMode = appMode === 'api' && !teacherAuthed ? 'local' : appMode;
-  const tier: GameTier = appMode === 'local' ? 'pro' : appMode === 'api' && teacherAuthed && quota ? quota.tier : 'free';
+  const dataMode: AppMode = freeOnly
+    ? 'local'
+    : appMode === 'api'
+      ? (teacherAuthed && quota?.tier !== 'free' ? 'api' : 'local')
+      : appMode;
+  const tier: GameTier = freeOnly ? 'free' : appMode === 'local' ? 'pro' : appMode === 'api' && teacherAuthed && quota ? quota.tier : 'free';
   const allowedGenres = genresForTier(tier, quota?.limits.genres);
-  const canRooms = appMode === 'local' || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
+  const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
   const navItems = NAV_ITEMS.filter(item => item.id !== 'rooms' || canRooms);
 
   const handleSelectDifficulty = useCallback((level: DifficultyLevel) => {
@@ -188,6 +207,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (studentHash) return;
+    if (!import.meta.env.DEV && !(readTeacherToken().length > 20 && proHint())) {
+      setFreeOnly(true);
+      setAppMode('local');
+      return;
+    }
     let alive = true;
     probeGameApi().then(ok => {
       if (!alive) return;
@@ -199,7 +224,7 @@ export function App() {
       }
     });
     return () => { alive = false; };
-  }, [loadApiTeacherData]);
+  }, [loadApiTeacherData, studentHash]);
 
   useEffect(() => {
     if (dataMode !== 'local') return;
@@ -589,6 +614,14 @@ export function App() {
     ? games
     : games.filter(g => resolveGenre(g.config, g.genre) === genreFilter);
 
+  if (studentHash) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+        <StudentLinkView hash={studentHash} />
+      </Suspense>
+    );
+  }
+
   if (playSession) {
     const activeGenre = resolveGenre(playSession.game.config, playSession.game.genre);
     if (activeGenre === 'sort-match') {
@@ -748,14 +781,14 @@ export function App() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            <button
+            {!freeOnly && <button
               type="button"
               onClick={() => setTab('join')}
               className="gs-btn-primary px-3.5 py-2 text-sm whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
             >
               <Users className="w-4 h-4" />
               <span>Gabung Kode</span>
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -781,7 +814,7 @@ export function App() {
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6">
-        {appMode === 'local' && (
+        {appMode === 'local' && !freeOnly && (
           <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm text-amber-950">
             <b>Mode Pratinjau Lokal</b> — API server belum aktif di alamat ini. Game, hasil, dan kode ruang disimpan di peramban ini saja (sinkron antar tab via BroadcastChannel, belum lintas HP/laptop).
           </div>
@@ -827,7 +860,7 @@ export function App() {
               <p className="min-w-0 break-words">
                 <b>{TIER_LABEL[tier]}</b>
                 {tier === 'free'
-                  ? ': versi mandiri tanpa akun dengan 1 game Quiz Racing, tersimpan di peramban ini. Masuk akun PRO untuk membuka game lain dan ruang kelas.'
+                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game Quiz Racing tersimpan di peramban ini. Bagikan ke murid lewat tautan; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
                   : tier === 'terbatas'
                     ? ': kuota coba dari PRO Gratis. Empat game 2D terbuka, tanpa mode 3D dan ruang kelas.'
                     : tier === 'pro'
@@ -913,6 +946,17 @@ export function App() {
                               <Play className="w-4 h-4" />
                               <span>Mainkan</span>
                             </button>
+                            {dataMode === 'local' && gGenre === 'quiz-racing' && (
+                              <button
+                                type="button"
+                                onClick={() => setShareGame(g)}
+                                className="gs-btn-secondary p-2"
+                                aria-label={`Bagikan ${g.title} ke murid`}
+                                title="Bagikan ke murid"
+                              >
+                                <Share2 className="w-4 h-4" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -1068,11 +1112,17 @@ export function App() {
       <footer className="border-t border-[#e5e0da] py-5 px-3 sm:px-6 text-xs text-zinc-600">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>
-            Rutusdev Edu Game Studio · {TIER_LABEL[tier]} · {dataMode === 'api' ? 'Tersimpan di server akun' : appMode === 'local' ? 'Mode pratinjau lokal' : 'Tersimpan di peramban ini'}
+            Rutusdev Edu Game Studio · {TIER_LABEL[tier]} · {dataMode === 'api' ? 'Tersimpan di server akun' : appMode === 'local' && !freeOnly ? 'Mode pratinjau lokal' : 'Tersimpan di peramban ini, tanpa server'}
           </span>
           <a href="/akun/" className="font-semibold text-[#0369a1] hover:underline">Kelola Akun & Paket</a>
         </div>
       </footer>
+
+      {shareGame && (
+        <Suspense fallback={null}>
+          <SharePanel game={shareGame} onClose={() => setShareGame(null)} />
+        </Suspense>
+      )}
 
       {pendingGame && (
         <SessionSetupModal

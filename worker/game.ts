@@ -28,7 +28,7 @@ const TIERS: GameTier[] = ['free', 'terbatas', 'pro', 'solo', 'class'];
 const TIER_NAME: Record<GameTier, string> = { free: 'Paket Free', terbatas: 'PRO Terbatas', pro: 'Paket PRO', solo: 'Paket Game Solo', class: 'Paket Game Class' };
 
 const DEFAULT_LIMITS: Record<GameTier, TierLimit> = {
-  free: { games: 1, templates: 1, monthly_sessions: 20, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: ['quiz-racing'] },
+  free: { games: 0, templates: 0, monthly_sessions: 0, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: ['quiz-racing'] },
   terbatas: { games: 2, templates: 4, monthly_sessions: 30, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: GENRES_2D },
   pro: { games: 10, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: 20, active_rooms: 1, room_minutes: 90, genres: ALL_GENRES },
   solo: { games: 5, templates: 9, monthly_sessions: 300, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, genres: ALL_GENRES },
@@ -664,6 +664,10 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
   const resolved = resolveTiers(ent);
   const tier = resolved.tier;
   const limit: TierLimit = mergeLimits(await getLimits(env), resolved.tiers, resolved.cap);
+
+  if (tier === 'free' && method !== 'GET') {
+    return json({ error: 'upgrade', detail: 'Paket Free Game Studio berjalan di peramban tanpa server. Buka Game Studio tanpa masuk akun, atau aktifkan Paket PRO untuk menyimpan game di server.' }, 402);
+  }
 
   if (seg[0] === 'me' && method === 'GET') {
     const usage = await usageOf(env, user.uid);

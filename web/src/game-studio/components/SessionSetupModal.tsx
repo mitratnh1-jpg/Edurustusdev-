@@ -58,7 +58,7 @@ export function SessionSetupModal({
             type="button"
             onClick={onCancel}
             aria-label="Tutup"
-            className="w-9 h-9 rounded-xl border border-[#e5e0da] bg-white text-zinc-700 hover:bg-[#f4f1ec] inline-flex items-center justify-center shrink-0"
+            className="w-9 h-9 rounded-xl bg-red-600 text-white hover:bg-red-700 inline-flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

@@ -8,7 +8,7 @@ Worker tetap memakai nilai bawaan di `worker/game.ts` bila baris ini tidak ada, 
 
 ```sql
 UPDATE edu_game_settings
-SET value_json = '{"free":{"games":1,"templates":1,"monthly_sessions":20,"multiplayer":false,"max_players":1,"active_rooms":0,"room_minutes":0,"genres":["quiz-racing"]},"terbatas":{"games":2,"templates":4,"monthly_sessions":30,"multiplayer":false,"max_players":1,"active_rooms":0,"room_minutes":0,"genres":["platform","sort-match","mystery-escape","quiz-racing"]},"pro":{"games":10,"templates":9,"monthly_sessions":600,"multiplayer":true,"max_players":20,"active_rooms":1,"room_minutes":90,"genres":["platform","sort-match","mystery-escape","quiz-racing","mystery-island-3d"]},"solo":{"games":5,"templates":9,"monthly_sessions":300,"multiplayer":false,"max_players":1,"active_rooms":0,"room_minutes":0,"genres":["platform","sort-match","mystery-escape","quiz-racing","mystery-island-3d"]},"class":{"games":5,"templates":9,"monthly_sessions":600,"multiplayer":true,"max_players":20,"active_rooms":1,"room_minutes":90,"genres":["platform","sort-match","mystery-escape","quiz-racing","mystery-island-3d"]}}',
+SET value_json = '{"free":{"games":0,"templates":0,"monthly_sessions":0,"multiplayer":false,"max_players":1,"active_rooms":0,"room_minutes":0,"genres":["quiz-racing"]},"terbatas":{"games":2,"templates":4,"monthly_sessions":30,"multiplayer":false,"max_players":1,"active_rooms":0,"room_minutes":0,"genres":["platform","sort-match","mystery-escape","quiz-racing"]},"pro":{"games":10,"templates":9,"monthly_sessions":600,"multiplayer":true,"max_players":20,"active_rooms":1,"room_minutes":90,"genres":["platform","sort-match","mystery-escape","quiz-racing","mystery-island-3d"]},"solo":{"games":5,"templates":9,"monthly_sessions":300,"multiplayer":false,"max_players":1,"active_rooms":0,"room_minutes":0,"genres":["platform","sort-match","mystery-escape","quiz-racing","mystery-island-3d"]},"class":{"games":5,"templates":9,"monthly_sessions":600,"multiplayer":true,"max_players":20,"active_rooms":1,"room_minutes":90,"genres":["platform","sort-match","mystery-escape","quiz-racing","mystery-island-3d"]}}',
     updated_at = '2026-12-20T00:00:00.000Z'
 WHERE key = 'tier_limits';
 
@@ -32,7 +32,7 @@ Jawaban diperiksa server pada mode akun',
  'Versi Free menyimpan data di peramban perangkat ini saja dan hanya memuat Quiz Racing. Ruang kelas hanya tersedia di Paket PRO dan Paket Game Class.',
  'Apakah perlu akun? | Tidak untuk Paket Free (1 game Quiz Racing). Game lain memerlukan akun PRO.
 Apakah murid perlu akun? | Tidak. Murid masuk dengan kode ruang dan nama panggilan.',
- 'published','available','pil-digital-learning','/tools/game-studio/','1.0.0',7,0,strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+ 'published','available',(SELECT id FROM application_categories WHERE id = 'pil-digital-learning'),'/tools/game-studio/','1.0.0',7,0,strftime('%Y-%m-%dT%H:%M:%fZ','now'),
  'Game Studio: Game Pembelajaran Interaktif untuk Guru | Rutusdev Edu','Buat game belajar lintas mata pelajaran. Paket Free tanpa akun berisi 1 game Quiz Racing; Paket PRO membuka semua game dan ruang kelas tanpa akun murid.');
 ```
 

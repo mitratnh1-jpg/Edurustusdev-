@@ -77,6 +77,12 @@
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
+/tools/game-studio*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'none'; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+
 # Hadir: logo kop sekolah boleh dari tautan gambar luar (https)
 /tools/hadir*
   ! Content-Security-Policy
