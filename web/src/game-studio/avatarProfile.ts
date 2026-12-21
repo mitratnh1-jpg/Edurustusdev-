@@ -1,3 +1,5 @@
+import { isKarakterId, karakterDariGaya, KARAKTER_BERSAMA, type KarakterId } from './karakterBersama';
+
 export type AvatarGender = 'laki' | 'perempuan';
 export type AvatarStyle = 'klasik' | 'petualang';
 export type AvatarAgeGroup = 'sd' | 'smp' | 'sma-smk';
@@ -20,6 +22,7 @@ export interface AvatarStats {
 }
 
 export interface AvatarProfile {
+  karakter: KarakterId;
   gender: AvatarGender;
   style: AvatarStyle;
   ageGroup: AvatarAgeGroup;
@@ -62,10 +65,11 @@ export const AVATAR_STYLE_OPTIONS: { id: AvatarStyle; label: string; lakiDesc: s
 const STORAGE_KEY = 'rutusdev_avatar_profile_v1';
 
 const DEFAULT_PROFILE: AvatarProfile = {
+  karakter: 'kira',
   gender: 'perempuan',
   style: 'klasik',
   ageGroup: 'sma-smk',
-  skinTone: 'sawo-matang',
+  skinTone: 'kuning-langsat',
   accessory: 'kompas',
   unlockedAccessories: ['none', 'kompas'],
   stats: {
@@ -92,9 +96,10 @@ function sanitizeProfile(raw: unknown): AvatarProfile {
   const obj = raw as Partial<AvatarProfile>;
   const gender: AvatarGender = obj.gender === 'laki' ? 'laki' : 'perempuan';
   const style: AvatarStyle = obj.style === 'petualang' ? 'petualang' : 'klasik';
+  const karakter: KarakterId = isKarakterId(obj.karakter) ? obj.karakter : karakterDariGaya(gender, style);
   const ageGroup: AvatarAgeGroup = obj.ageGroup === 'sd' || obj.ageGroup === 'smp' ? obj.ageGroup : 'sma-smk';
   const skinTone: AvatarSkinTone = ['cerah', 'kuning-langsat', 'sawo-matang', 'gelap'].includes(String(obj.skinTone))
-    ? obj.skinTone as AvatarSkinTone : 'sawo-matang';
+    ? obj.skinTone as AvatarSkinTone : 'kuning-langsat';
   const validIds = new Set<AvatarAccessoryId>(AVATAR_ACCESSORIES.map(a => a.id));
   const unlockedSet = new Set<AvatarAccessoryId>(['none', 'kompas']);
   if (Array.isArray(obj.unlockedAccessories)) {
@@ -115,8 +120,9 @@ function sanitizeProfile(raw: unknown): AvatarProfile {
       ? (obj.accessory as AvatarAccessoryId)
       : 'kompas';
   return {
-    gender,
-    style,
+    karakter,
+    gender: KARAKTER_BERSAMA[karakter].gender,
+    style: KARAKTER_BERSAMA[karakter].style,
     ageGroup,
     skinTone,
     accessory,
@@ -152,16 +158,22 @@ function persistAndNotify(next: AvatarProfile) {
   listeners.forEach(fn => fn(next));
 }
 
-export function saveAvatarProfile(patch: Partial<Pick<AvatarProfile, 'gender' | 'style' | 'ageGroup' | 'skinTone' | 'accessory'>>): AvatarProfile {
+export function saveAvatarProfile(patch: Partial<Pick<AvatarProfile, 'karakter' | 'gender' | 'style' | 'ageGroup' | 'skinTone' | 'accessory'>>): AvatarProfile {
   const current = getAvatarProfile();
+  const gender0 = patch.gender || current.gender;
+  const style0 = patch.style || current.style;
+  const karakter: KarakterId = patch.karakter && isKarakterId(patch.karakter)
+    ? patch.karakter
+    : patch.gender || patch.style ? karakterDariGaya(gender0, style0) : current.karakter;
   const nextAccessory =
     patch.accessory && current.unlockedAccessories.includes(patch.accessory)
       ? patch.accessory
       : current.accessory;
   const next: AvatarProfile = {
     ...current,
-    gender: patch.gender || current.gender,
-    style: patch.style || current.style,
+    karakter,
+    gender: KARAKTER_BERSAMA[karakter].gender,
+    style: KARAKTER_BERSAMA[karakter].style,
     ageGroup: patch.ageGroup || current.ageGroup,
     skinTone: patch.skinTone || current.skinTone,
     accessory: nextAccessory,
@@ -236,6 +248,7 @@ export function importAvatarProfileState(raw: unknown): AvatarProfile {
     worldsCleared: Math.max(current.stats.worldsCleared, incoming.stats.worldsCleared),
   };
   const next: AvatarProfile = {
+    karakter: incoming.karakter,
     gender: incoming.gender,
     style: incoming.style,
     ageGroup: incoming.ageGroup,

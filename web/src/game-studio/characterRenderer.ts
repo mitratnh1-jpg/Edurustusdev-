@@ -7,6 +7,7 @@ import {
   getAvatarProfile,
 } from './avatarProfile';
 import { AVATAR_OPTIONS, VEHICLE_OPTIONS } from './templates';
+import { KARAKTER_BERSAMA, type KarakterId } from './karakterBersama';
 import type { AvatarId, RaceVehicle } from './types';
 
 export type CharacterExpression = 'neutral' | 'happy' | 'focused' | 'surprised' | 'excited' | 'worried' | 'sad';
@@ -46,6 +47,7 @@ export interface CharacterAnimState {
 
 export interface CharacterRenderParams {
   avatarId: AvatarId;
+  karakter?: KarakterId;
   time: number;
   pose: CharacterPose;
   gender?: AvatarGender;
@@ -623,6 +625,7 @@ function drawAvatarHeadwear(ctx: CanvasRenderingContext2D, avatarId: AvatarId, h
     return;
   }
 
+  if (avatarId === 'penjelajah') return;
   ctx.fillStyle = hat;
   ctx.beginPath();
   ctx.arc(0, -5, 13.5, Math.PI, 0);
@@ -827,18 +830,17 @@ function drawFrontHairDetail(
     ctx.stroke();
 
     if (style === 'petualang') {
-      const petal = shadeHex(accentColor, 1.24);
-      ctx.fillStyle = petal;
-      for (let i = 0; i < 5; i++) {
-        const a = (Math.PI * 2 * i) / 5;
-        ctx.beginPath();
-        ctx.arc(-8.4 + Math.cos(a) * 1.9, -4.8 + Math.sin(a) * 1.9, 1.35, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = shadeHex(accentColor, 0.8);
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(-8.4, -4.8, 1.15, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(-1.8, -3.6, 11.6, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(-1.8, -3.8, 11.6, Math.PI * 1.04, Math.PI * 1.96);
+      ctx.stroke();
     } else {
       ctx.fillStyle = shadeHex(accentColor, 1.15);
       ctx.beginPath();
@@ -858,15 +860,34 @@ function drawFrontHairDetail(
   ctx.roundRect(-12.6, -4.5, 6, 8.5, 3);
   ctx.fill();
   if (style === 'petualang') {
-    ctx.fillStyle = accentColor;
-    ctx.beginPath();
-    ctx.roundRect(-12.8, -8.5, 25.6, 3.6, 1.5);
-    ctx.fill();
     ctx.fillStyle = hairColor;
+    const duri: Array<[number, number, number, number]> = [[-12, -6, -16, -13], [-7, -10, -9, -18], [-1, -12, 1, -20], [5, -11, 9, -18], [10, -7, 15, -11]];
+    for (const [x, y, tx, ty] of duri) {
+      ctx.beginPath();
+      ctx.moveTo(x - 3.2, y + 1.5);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(x + 3.2, y + 1.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = shadeHex(hairColor, 1.4);
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(6, -12.5);
-    ctx.lineTo(11, -8);
-    ctx.lineTo(4, -7.5);
+    ctx.moveTo(-6.5, -10);
+    ctx.lineTo(-8.2, -15.5);
+    ctx.moveTo(2, -11.5);
+    ctx.lineTo(1.5, -17);
+    ctx.stroke();
+    return;
+  }
+  ctx.fillStyle = hairColor;
+  const acak: Array<[number, number, number, number]> = [[-11, -7, -15, -12], [-4, -11, -6, -16.5], [3, -11.5, 6, -16], [9, -8, 13.5, -10.5]];
+  for (const [x, y, tx, ty] of acak) {
+    ctx.beginPath();
+    ctx.moveTo(x - 3.6, y + 1.8);
+    ctx.quadraticCurveTo(tx - 1, ty + 2, tx, ty);
+    ctx.quadraticCurveTo(tx + 1.5, ty + 3, x + 3.6, y + 1.4);
     ctx.closePath();
     ctx.fill();
   }
@@ -874,12 +895,13 @@ function drawFrontHairDetail(
 
 export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: CharacterRenderParams) {
   const shared = getAvatarProfile();
+  const kb = KARAKTER_BERSAMA[params.karakter || shared.karakter] || KARAKTER_BERSAMA.rutu;
   const {
     avatarId,
     time,
     pose,
-    gender = shared.gender,
-    style = shared.style,
+    gender = kb.gender,
+    style = kb.style,
     accessory = shared.accessory,
     ageGroup = shared.ageGroup,
     skinTone = shared.skinTone,
@@ -896,7 +918,8 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
     animState,
   } = params;
 
-  const av = getAvatarPalette(avatarId);
+  const av = { ...getAvatarPalette(avatarId), coat: kb.baju, scarf: kb.bajuGaris };
+  const aksen = kb.aksen;
   const coatDark = shadeHex(av.coat, 0.78);
   const coatLight = shadeHex(av.coat, 1.18);
   const scarfDark = shadeHex(av.scarf, 0.8);
@@ -916,19 +939,12 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   const isSadFace = resolvedExpression === 'sad';
   const ageHeadScale = ageGroup === 'sd' ? 1.14 : ageGroup === 'smp' ? 1.07 : 1;
   const ageBodyScale = ageGroup === 'sd' ? 0.94 : ageGroup === 'smp' ? 0.98 : 1;
-  const pantFront = isGirl ? '#fff7ed' : '#2b3950';
-  const pantBack = isGirl ? '#f1e7dc' : '#1d2738';
+  const pantFront = shadeHex(kb.baju, 0.86);
+  const pantBack = shadeHex(kb.baju, 0.66);
   const bootFront = isGirl ? (style === 'klasik' ? '#881337' : '#9a3412') : '#6b3818';
   const bootBack = isGirl ? (style === 'klasik' ? '#5e0d26' : '#6c240c') : '#4a2610';
   const sole = '#1e1b18';
-  const hairColor =
-    isGirl
-      ? style === 'klasik'
-        ? '#3d1e16'
-        : '#632b19'
-      : style === 'klasik'
-        ? '#3b2416'
-        : '#1e1b18';
+  const hairColor = kb.rambut;
 
   const isWalking = pose === 'walk' || pose === 'run';
   const isJump = pose === 'jump';
@@ -1078,7 +1094,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
 
   if (isGirl) {
     const skirtSwing = isWalking ? Math.sin(walkPhase) * 1.1 : 0;
-    const skirtMain = style === 'klasik' ? shadeHex(av.coat, 0.94) : '#334155';
+    const skirtMain = style === 'klasik' ? shadeHex(av.coat, 0.94) : shadeHex(av.coat, 0.8);
     const skirtFold = style === 'klasik' ? coatDark : '#1e293b';
 
     ctx.fillStyle = av.coat;
@@ -1263,7 +1279,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   ctx.rotate(headTilt);
   ctx.scale(ageHeadScale, ageHeadScale);
 
-  drawBackHair(ctx, gender, style, hairColor, av.scarf, time, windBoost, scarfLift);
+  drawBackHair(ctx, gender, style, hairColor, aksen, time, windBoost, scarfLift);
 
   ctx.fillStyle = skinShade;
   ctx.beginPath();
@@ -1275,7 +1291,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   ctx.ellipse(isGirl ? 0.3 : 0.5, isGirl ? 0.3 : 0, isGirl ? 12.9 : 13.2, isGirl ? 12.3 : 12.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  drawFrontHairDetail(ctx, gender, style, hairColor, av.scarf);
+  drawFrontHairDetail(ctx, gender, style, hairColor, aksen);
 
   ctx.fillStyle = isGirl ? 'rgba(244, 114, 182, 0.54)' : 'rgba(251, 113, 133, 0.36)';
   ctx.beginPath();
@@ -1574,6 +1590,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
 export interface RaceVehicleRenderParams {
   vehicle: RaceVehicle;
   avatarId: AvatarId;
+  karakter?: KarakterId;
   time: number;
   steer: number;
   boosting: boolean;
@@ -1601,15 +1618,17 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     speedNorm,
     throttle = 0,
     braking = false,
-    gender = shared.gender,
-    style = shared.style,
+    gender = KARAKTER_BERSAMA[params.karakter || shared.karakter].gender,
+    style = KARAKTER_BERSAMA[params.karakter || shared.karakter].style,
     accessory = shared.accessory,
     ageGroup = shared.ageGroup,
     skinTone = shared.skinTone,
     expression = hitFlash ? 'surprised' : boosting ? 'excited' : speedNorm > 0.82 ? 'focused' : 'happy',
   } = params;
-  const vOpt = VEHICLE_OPTIONS.find(v => v.id === vehicle) || VEHICLE_OPTIONS[0];
-  const av = getAvatarPalette(avatarId);
+  const kbr = KARAKTER_BERSAMA[params.karakter || shared.karakter] || KARAKTER_BERSAMA.rutu;
+  const vBase = VEHICLE_OPTIONS.find(v => v.id === vehicle) || VEHICLE_OPTIONS[0];
+  const vOpt = vehicle === 'mobil' ? { ...vBase, color: kbr.kart, trim: kbr.kartGaris } : vBase;
+  const av = { ...getAvatarPalette(avatarId), scarf: kbr.aksen, hat: kbr.kart };
   const bodyDark = shadeHex(vOpt.color, 0.72);
   const bodyLight = shadeHex(vOpt.color, 1.24);
   const bob = Math.sin(time * (12 + speedNorm * 14)) * (boosting ? 1.8 : 0.9);
@@ -1721,7 +1740,7 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
 
   const drawDriverHelmet = (hx: number, hy: number, r: number) => {
     if (gender === 'perempuan') {
-      const hairC = style === 'klasik' ? '#3d1e16' : '#632b19';
+      const hairC = kbr.rambut;
       const hairHi = shadeHex(hairC, 1.35);
       if (style === 'klasik') {
         ctx.fillStyle = hairC;

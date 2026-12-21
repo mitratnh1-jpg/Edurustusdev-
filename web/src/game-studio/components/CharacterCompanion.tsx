@@ -8,9 +8,11 @@ import {
 } from '../characterRenderer';
 import type { AvatarAccessoryId, AvatarAgeGroup, AvatarGender, AvatarSkinTone, AvatarStyle } from '../avatarProfile';
 import type { AvatarId } from '../types';
+import type { KarakterId } from '../karakterBersama';
 
 interface CharacterCompanionProps {
   avatarId: AvatarId;
+  karakter?: KarakterId;
   pose?: CharacterPose;
   gender?: AvatarGender;
   style?: AvatarStyle;
@@ -25,6 +27,7 @@ interface CharacterCompanionProps {
 
 export function CharacterCompanion({
   avatarId,
+  karakter,
   pose = 'idle',
   gender,
   style,
@@ -37,8 +40,8 @@ export function CharacterCompanion({
   className = '',
 }: CharacterCompanionProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const propsRef = useRef({ avatarId, pose, gender, style, accessory, ageGroup, skinTone, expression, facing });
-  propsRef.current = { avatarId, pose, gender, style, accessory, ageGroup, skinTone, expression, facing };
+  const propsRef = useRef({ avatarId, karakter, pose, gender, style, accessory, ageGroup, skinTone, expression, facing });
+  propsRef.current = { avatarId, karakter, pose, gender, style, accessory, ageGroup, skinTone, expression, facing };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -91,6 +94,7 @@ export function CharacterCompanion({
       ctx.translate(size / 2, size - 8 * charScale);
       drawCharacter2D(ctx, {
         avatarId: av,
+        karakter: propsRef.current.karakter,
         time: t,
         pose: currentPose,
         gender: gen,

@@ -1,13 +1,13 @@
-/** Letak roda berputar pada sprite sheet 192 px. Hanya pose samping (frame 0 dan 4) yang punya roda berbentuk lingkaran utuh. */
 export const RODA_FRAME_SISI = [0, 4] as const;
-export const RODA_DIAMETER = 46;
-/** [x, y] pusat roda per frame, kalibrasi manual terhadap sprite RUTU, KIRA, ARKA. */
+export const RODA_DIAMETER_PER: Record<string, number> = { rutu: 42, kira: 34, arka: 37, dina: 36 };
+export const RODA_DIAMETER = 36;
 export const RODA_ANCHOR: Record<string, Record<number, Array<[number, number]>>> = {
-  rutu: { 0: [[40, 158], [135, 161]], 4: [[57, 156], [155, 158]] },
-  kira: { 0: [[40, 158], [133, 162]], 4: [[57, 156], [153, 158]] },
-  arka: { 0: [[35, 164], [133, 166]], 4: [[58, 166], [157, 164]] },
+  rutu: { 0: [[39, 162], [145, 162]], 4: [[47, 162], [153, 162]] },
+  kira: { 0: [[54, 167], [133, 167]], 4: [[59, 167], [138, 167]] },
+  arka: { 0: [[52, 167], [124, 168]], 4: [[68, 168], [140, 167]] },
+  dina: { 0: [[52, 168], [133, 168]], 4: [[59, 168], [140, 168]] },
 };
 export const RODA_FRAMES = 8;
 export const RODA_UKURAN = 32;
-/** DINA memakai tubuh KIRA, tetapi atlas pelek sendiri. */
-export const rodaAnchorId = (sheet: string): string => (sheet === 'dina' ? 'kira' : sheet);
+export const rodaAnchorId = (sheet: string): string => sheet;
+export const rodaDiameter = (sheet: string): number => RODA_DIAMETER_PER[sheet] ?? RODA_DIAMETER;
