@@ -7,4 +7,9 @@ body{background:#0f172a;color:#fff;overflow:hidden;touch-action:none;font-family
 #status p{margin:0;color:#cbd5e1}
 #status-progress{width:min(320px,70%)}
 #status-notice{display:none;background:#5b3943;border:1px solid #9b3943;border-radius:8px;padding:12px;max-width:90%}
-#keluar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:5;background:#dc2626;color:#fff;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;font-size:14px;opacity:.9}
+#keluar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:7;background:#dc2626;color:#fff;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;font-size:14px;opacity:.9}
+#gerbang{position:absolute;inset:0;z-index:6;background:rgba(15,23,42,.92);display:none;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:16px;text-align:center}
+#gerbang h1{margin:0;font-size:1.5rem}
+#gerbang p{margin:0;color:#cbd5e1;max-width:420px}
+#gerbang-main{background:#16a34a;color:#fff;border:0;border-radius:12px;padding:14px 28px;font-size:1.15rem;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #166534}
+#gerbang-main:active{transform:translateY(2px);box-shadow:0 2px 0 #166534}

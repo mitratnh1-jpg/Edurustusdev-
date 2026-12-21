@@ -1,0 +1,60 @@
+class_name KameraJalan
+extends Camera3D
+
+const JARAK := 6.2
+const TINGGI_SASARAN := 1.55
+const SUDUT_TURUN := 0.3
+
+var sasaran: KarakterJalan
+var yaw := 0.0
+var pitch := SUDUT_TURUN
+var putar_manual := 0.0
+var tunda_ikut := 0.0
+var baur := 1.0
+var dari := Transform3D.IDENTITY
+var lama_baur := 1.2
+var fokus := Vector3.ZERO
+
+func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
+	sasaran = k
+	yaw = arah_yaw
+	dari = awal
+	baur = 0.0
+	lama_baur = maxf(durasi, 0.01)
+	fokus = k.global_position + Vector3.UP * TINGGI_SASARAN
+	global_transform = awal
+
+func putar(dx: float, dy := 0.0) -> void:
+	yaw -= dx
+	pitch = clampf(pitch + dy, 0.05, 1.1)
+	tunda_ikut = 1.6
+
+func _process(dt: float) -> void:
+	if sasaran == null:
+		return
+	tunda_ikut = maxf(tunda_ikut - dt, 0.0)
+	if putar_manual != 0.0:
+		putar(putar_manual * 2.2 * dt)
+	var v := Vector3(sasaran.velocity.x, 0, sasaran.velocity.z)
+	if tunda_ikut <= 0.0 and v.length() > 1.5:
+		var belakang := atan2(-v.x, -v.z)
+		yaw = lerp_angle(yaw, belakang, 1.0 - exp(-1.2 * dt))
+	sasaran.yaw_kamera = yaw
+	fokus = fokus.lerp(sasaran.global_position + Vector3.UP * TINGGI_SASARAN, 1.0 - exp(-10.0 * dt))
+	var arah := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var jarak := JARAK
+	var ruang := get_world_3d().direct_space_state
+	if ruang != null:
+		var q := PhysicsRayQueryParameters3D.create(fokus, fokus + arah * (JARAK + 0.4))
+		q.collision_mask = 1
+		var kena := ruang.intersect_ray(q)
+		if not kena.is_empty():
+			jarak = clampf(fokus.distance_to(kena["position"]) - 0.4, 1.4, JARAK)
+	var posisi := fokus + arah * jarak
+	var tujuan := Transform3D(Basis(), posisi).looking_at(fokus, Vector3.UP)
+	if baur < 1.0:
+		baur = minf(baur + dt / lama_baur, 1.0)
+		var f := smoothstep(0.0, 1.0, baur)
+		global_transform = dari.interpolate_with(tujuan, f)
+	else:
+		global_transform = tujuan

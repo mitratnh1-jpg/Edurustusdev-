@@ -55,6 +55,7 @@ func bangun(t: TrackBuilder) -> void:
 	add_child(vegetasi)
 	var zona: Array = [Vector3(pusat_desa.x, pusat_desa.z, 48.0), Vector3(pusat_candi.x, pusat_candi.z, 58.0), Vector3(trek.titik[0].x, trek.titik[0].z, 16.0)]
 	zona.append_array(jembatan.hindari)
+	zona.append_array(JalurCandi.zona_bebas(trek))
 	vegetasi.bangun(trek, zona)
 
 func _bahan(warna: Color, kasar := 1.0) -> StandardMaterial3D:

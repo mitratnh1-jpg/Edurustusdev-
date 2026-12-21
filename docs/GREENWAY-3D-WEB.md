@@ -1,0 +1,44 @@
+# Greenway 3D di browser: suara dan layar penuh
+
+Halaman pembungkus game web ada di `nusantara-greenway-3d/web-shell/` (`index.html`, `mulai.css`, `mulai.js`). `ekspor-web.sh` menyalinnya ke `web/public/game/greenway-3d/`.
+
+![Layar mulai, balapan, dan layar jeda](img/web-layar-penuh.jpg)
+
+## Kenapa suara dulu tidak keluar
+
+Dulu game langsung jalan begitu selesai dimuat, tanpa ketukan dari pemain. AudioContext milik Godot dibuat sebelum ada interaksi, sehingga Chrome di HP dan Safari menahannya dalam status `suspended`. Di iPhone, Web Audio juga ikut bisu kalau tombol senyap aktif.
+
+## Alur sekarang
+
+1. Setelah game selesai dimuat, muncul layar **"Siap balapan!"** dengan tombol **Main (Layar Penuh)**.
+2. Ketukan pada tombol itu melakukan tiga hal dalam satu gestur:
+   - membuka kunci audio: `resume()` semua AudioContext, `navigator.audioSession.type = 'playback'` (Safari baru), atau memutar `<audio>` senyap sebagai cadangan agar tombol senyap iPhone tidak membisukan game;
+   - meminta layar penuh;
+   - mengunci orientasi mendatar (Android).
+3. Kalau pemain keluar dari layar penuh (Esc, tombol kembali, atau gestur), layar **"Game dijeda"** menutup game. Selama jeda:
+   - AudioContext dihentikan (`suspend`);
+   - `window.gwJeda = true`.
+4. Node `JedaWeb` (`scripts/web/jeda_web.gd`, hanya dipasang di build web) membaca `window.gwJeda` tiap 200 ms. Saat jeda, ia:
+   - menyetel `Engine.time_scale = 0` sehingga timer kuis dan tween ikut berhenti;
+   - menjeda pohon scene.
+
+   Saat lanjut, keduanya dikembalikan ke nilai sebelumnya, jadi jeda yang terjadi di tengah kuis tidak membatalkan jeda kuis.
+5. Ketuk tombol lagi untuk kembali ke layar penuh dan melanjutkan game.
+
+Selain itu:
+- Setiap ketukan atau tombol keyboard saat game tidak dijeda ikut memanggil `resume()`. Ini memulihkan audio yang diputus sistem, misalnya karena telepon masuk atau pindah aplikasi.
+- Pilihan **Suara: Mati** di HUD tidak diubah oleh jeda.
+
+## Batasan
+
+- **iPhone.** Safari di iPhone tidak menyediakan layar penuh untuk elemen halaman (iPad bisa), jadi di iPhone game tidak dipaksa layar penuh. Layar mulai meminta pemain memutar HP ke posisi mendatar. Meta `apple-mobile-web-app-capable` membuat game tampil penuh bila dibuka dari ikon di layar utama.
+- **Browser yang menolak layar penuh.** Kalau browser menolak, layar mulai tetap terbuka dengan pesan "ketuk sekali lagi".
+
+## Pengujian
+
+- `tests/smoke_jeda_web.gd` menguji jeda dan lanjut, termasuk jeda di tengah kuis dan pilihan Suara: Mati.
+- Uji browser dengan Chromium `--autoplay-policy=user-gesture-required` mencatat:
+  - AudioContext `suspended` sebelum ketukan dan `running` sesudahnya;
+  - `fullscreenElement` terisi;
+  - setelah `exitFullscreen()`, layar jeda tampil, `gwJeda` bernilai true, dan AudioContext `suspended`;
+  - ketukan lagi membuat layar penuh dan suara kembali.
