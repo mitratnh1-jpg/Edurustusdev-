@@ -11,6 +11,7 @@ import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
+import { gambarWajah, type TitikWajah } from './wajahVektor';
 import { RODA_ANCHOR, RODA_DIAMETER, RODA_FRAMES, RODA_UKURAN, rodaAnchorId } from '../config/roda';
 import { SPRITE_BASE, SPRITE_FRAME, spriteBlend } from '../config/sprites';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
@@ -41,18 +42,14 @@ interface Particle {
   size: number;
 }
 
-interface WajahPeta { ekspresi: string[]; cellW: number; cellH: number; frame: number; frames: Record<string, { view: number; flip: boolean; x: number; y: number }>; }
 /** DINA memakai wajah KIRA. */
 const wajahId = (sheet: string): string => (sheet === 'dina' ? 'kira' : sheet);
-/** Indeks ekspresi di atlas; santai memakai wajah asli. */
-const EXPR_INDEX: Partial<Record<Emotion, number>> = { fokus: 1, semangat: 2, terkejut: 3, antusias: 4, tegang: 5, gembira: 6, kecewa: 7 };
-
 interface Racer {
   emotion: Emotion;
   emoAge: number;
   lean: number;
   sprite2: Phaser.GameObjects.Image | null;
-  face: Phaser.GameObjects.Image | null;
+  face: Phaser.GameObjects.Graphics | null;
   wheels: Phaser.GameObjects.Image[];
   wheelPhase: number;
   blinkIn: number;
@@ -149,10 +146,7 @@ export class RaceScene extends Phaser.Scene {
     for (const name of sheets) this.load.spritesheet(`roda-${name}`, `${SPRITE_BASE}${name}-roda.png`, { frameWidth: RODA_UKURAN, frameHeight: RODA_UKURAN });
     for (const name of sheets) {
       const w = wajahId(name);
-      if (!this.textures.exists(`wajah-${w}`)) {
-        this.load.image(`wajah-${w}`, `${SPRITE_BASE}${w}-wajah.webp`);
-        this.load.json(`wajah-${w}-peta`, `${SPRITE_BASE}${w}-wajah.json`);
-      }
+      if (!this.cache.json.exists(`wajah-${w}-peta`)) this.load.json(`wajah-${w}-peta`, `${SPRITE_BASE}${w}-wajah.json`);
     }
     this.load.image('kart-bayangan', `${SPRITE_BASE}bayangan.webp`);
   }
@@ -987,34 +981,24 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  /** Wajah ekspresi: tambalan wajah asli yang dilukis ulang, dipasang di atas sprite pada pose yang punya wajah. */
+  /** Wajah ekspresi vektor: digambar ulang tiap frame di atas sprite pada pose yang punya wajah. */
   private drawFace(r: Racer, blend: { base: number; other: number; alpha: number }, sx: number, sy: number, scale: number, rot: number, depth: number, visible: boolean, dt: number): void {
     const w = wajahId(r.sheet);
-    const peta = this.cache.json.get(`wajah-${w}-peta`) as WajahPeta | undefined;
+    const peta = this.cache.json.get(`wajah-${w}-peta`) as { frames: Record<string, TitikWajah> } | undefined;
     if (!peta) return;
-    if (!r.face) {
-      r.face = this.add.image(0, 0, `wajah-${w}`);
-      const tex = this.textures.get(`wajah-${w}`);
-      for (let v = 0; v < 3; v++) for (let e = 0; e < peta.ekspresi.length; e++) {
-        if (!tex.has(`${v}-${e}`)) tex.add(`${v}-${e}`, 0, e * peta.cellW, v * peta.cellH, peta.cellW, peta.cellH);
-      }
-    }
+    if (!r.face) r.face = this.add.graphics();
     // Kedip: sebentar menutup mata saat santai atau fokus.
     r.blinkIn -= dt;
     if (r.blinkIn <= 0) { r.blinkFor = 0.13; r.blinkIn = 2.2 + Math.random() * 3; }
     if (r.blinkFor > 0) r.blinkFor -= dt;
     const em = r.emotion;
-    let idx = EXPR_INDEX[em];
-    if (idx === undefined && r.blinkFor > 0) idx = 0;
     const f = blend.alpha > 0.25 ? blend.other : blend.base;
-    const pos = peta.frames[String(f)];
-    if (idx === undefined || !pos || !visible) { r.face.setVisible(false); return; }
-    const cs = Math.cos(rot), sn = Math.sin(rot);
-    const ox = (pos.x - peta.frame / 2) * scale;
-    const oy = (pos.y - peta.frame * 0.84) * scale;
-    r.face.setFrame(`${pos.view}-${idx}`).setFlipX(pos.flip).setScale(scale)
-      .setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot)
-      .setDepth(depth + 0.000002).setAlpha(1 - Math.min(0.5, blend.alpha)).setVisible(true);
+    const t = peta.frames[String(f)];
+    const mode: Emotion | 'kedip' | null = em === 'santai' || em === 'fokus' ? (r.blinkFor > 0 ? 'kedip' : em === 'fokus' ? 'fokus' : null) : em;
+    r.face.clear();
+    if (!t || !mode || !visible) { r.face.setVisible(false); return; }
+    r.face.setVisible(true).setPosition(sx, sy).setScale(scale).setRotation(rot).setDepth(depth + 0.000002).setAlpha(1 - Math.min(0.5, blend.alpha));
+    gambarWajah(r.face, t, mode, 96, 192 * 0.84);
   }
 
   /** The crossing zone wraps safely across the start/finish seam. */

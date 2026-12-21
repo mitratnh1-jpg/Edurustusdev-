@@ -49,12 +49,8 @@
       "keterangan": "Atlas roda berputar rutu (8 frame 32x32)"
     },
     {
-      "berkas": "web/public/assets/kart/rutu-wajah.webp",
-      "keterangan": "Atlas ekspresi wajah rutu (8 ekspresi x 3 pose)"
-    },
-    {
       "berkas": "web/public/assets/kart/rutu-wajah.json",
-      "keterangan": "Letak tambalan wajah rutu per frame"
+      "keterangan": "Titik wajah rutu per frame (wajah ekspresi digambar saat balapan)"
     },
     {
       "berkas": "web/public/assets/kart/rutu-potret.webp",
@@ -69,12 +65,8 @@
       "keterangan": "Atlas roda berputar kira (8 frame 32x32)"
     },
     {
-      "berkas": "web/public/assets/kart/kira-wajah.webp",
-      "keterangan": "Atlas ekspresi wajah kira (8 ekspresi x 3 pose)"
-    },
-    {
       "berkas": "web/public/assets/kart/kira-wajah.json",
-      "keterangan": "Letak tambalan wajah kira per frame"
+      "keterangan": "Titik wajah kira per frame (wajah ekspresi digambar saat balapan)"
     },
     {
       "berkas": "web/public/assets/kart/kira-potret.webp",
@@ -89,12 +81,8 @@
       "keterangan": "Atlas roda berputar arka (8 frame 32x32)"
     },
     {
-      "berkas": "web/public/assets/kart/arka-wajah.webp",
-      "keterangan": "Atlas ekspresi wajah arka (8 ekspresi x 3 pose)"
-    },
-    {
       "berkas": "web/public/assets/kart/arka-wajah.json",
-      "keterangan": "Letak tambalan wajah arka per frame"
+      "keterangan": "Titik wajah arka per frame (wajah ekspresi digambar saat balapan)"
     },
     {
       "berkas": "web/public/assets/kart/arka-potret.webp",
