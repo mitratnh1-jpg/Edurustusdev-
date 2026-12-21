@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal ulangi
 signal ke_menu
+signal petualangan
 
 var kart: KartController
 var race: RaceManager
@@ -20,6 +21,7 @@ var peta: Control
 var batas_min := Vector2.ZERO
 var batas_ukuran := Vector2.ONE
 var panel_hasil: PanelContainer
+var tombol_petualangan: Button
 var teks_hasil: RichTextLabel
 var waktu_mundur := 0.0
 var label_emosi: Label
@@ -276,6 +278,12 @@ func _bangun_hasil() -> void:
 	teks_hasil.fit_content = true
 	teks_hasil.custom_minimum_size = Vector2(420, 220)
 	kolom.add_child(teks_hasil)
+	tombol_petualangan = Button.new()
+	tombol_petualangan.text = "Lanjut Petualangan: ke Candi"
+	tombol_petualangan.custom_minimum_size = Vector2(0, 64)
+	tombol_petualangan.add_theme_color_override("font_color", Color("fde68a"))
+	tombol_petualangan.pressed.connect(func() -> void: petualangan.emit())
+	kolom.add_child(tombol_petualangan)
 	var ulang := Button.new()
 	ulang.text = "Main lagi"
 	ulang.custom_minimum_size = Vector2(0, 60)

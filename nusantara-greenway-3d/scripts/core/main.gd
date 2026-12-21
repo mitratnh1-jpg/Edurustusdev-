@@ -22,16 +22,28 @@ var intro_aktif := true
 var lajur: LajurTurbo
 var efek: EfekBenturan
 var dunia_siap := false
+var lingkungan: EnvironmentBuilder
+var jalur: JalurCandi
+var karakter: KarakterJalan
+var kamera_jalan: KameraJalan
+var layar: LayarJalan
+var petualangan: Petualangan
+var sheet_pemain := "rutu"
+var mode_jalan := false
 
 func _ready() -> void:
+	Huruf.pasang()
 	DriveInput.daftarkan_aksi()
 	_siapkan_lingkungan()
 	trek = TrackBuilder.new()
 	add_child(trek)
 	trek.bangun()
-	var lingkungan := EnvironmentBuilder.new()
+	lingkungan = EnvironmentBuilder.new()
 	add_child(lingkungan)
 	lingkungan.bangun(trek)
+	jalur = JalurCandi.new()
+	add_child(jalur)
+	jalur.bangun(trek, lingkungan)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -59,6 +71,7 @@ func _tampil_menu() -> void:
 
 func _bersihkan_balapan() -> void:
 	get_tree().paused = false
+	_bersihkan_jalan()
 	for n in [kamera, hud, sentuh, race, suara, kuis]:
 		if n != null:
 			n.queue_free()
@@ -95,6 +108,7 @@ func mulai_balapan(id: String) -> void:
 		menu.queue_free()
 		menu = null
 	_bersihkan_balapan()
+	sheet_pemain = id
 	race = RaceManager.new()
 	add_child(race)
 	race.siapkan(trek, 3)
@@ -120,6 +134,7 @@ func mulai_balapan(id: String) -> void:
 	hud.ke_menu.connect(func() -> void:
 		_bersihkan_balapan()
 		_tampil_menu())
+	hud.petualangan.connect(mulai_petualangan)
 	sentuh = TouchControls.new()
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
@@ -211,3 +226,145 @@ func _siapkan_lingkungan() -> void:
 	matahari.directional_shadow_split_1 = 0.25
 	matahari.add_to_group(TouchControls.GRUP_MATAHARI)
 	add_child(matahari)
+
+func _bersihkan_jalan() -> void:
+	for n in [karakter, kamera_jalan, layar]:
+		if n != null:
+			n.queue_free()
+	karakter = null
+	kamera_jalan = null
+	layar = null
+	mode_jalan = false
+	if jalur != null:
+		jalur.pemain = null
+		jalur.sudah_sampai = false
+
+func mulai_petualangan() -> void:
+	if mode_jalan or kart == null:
+		return
+	mode_jalan = true
+	petualangan = Petualangan.muat()
+	petualangan.karakter = sheet_pemain
+	petualangan.capai("candi")
+	layar = LayarJalan.new()
+	add_child(layar)
+	layar.gelap(0.0)
+	var tw := create_tween()
+	tw.tween_method(layar.gelap, 0.0, 1.0, 0.35)
+	await tw.finished
+	if not mode_jalan:
+		return
+	if hud != null:
+		hud.visible = false
+		hud.panel_hasil.visible = false
+	if sentuh != null:
+		sentuh.visible = false
+		sentuh.set_process_input(false)
+	if suara != null:
+		suara.diam = true
+	if kuis != null:
+		kuis.set_physics_process(false)
+	for k in karts:
+		k.terkunci = true
+		k.ai = null if k == kart else k.ai
+		k.kecepatan = 0.0
+		k.velocity = Vector3.ZERO
+	var r := jalur.rancangan
+	var maju: Vector3 = r["maju"]
+	var parkir: Vector3 = r["parkir"]
+	kart.tempatkan(Transform3D(Basis(), parkir + Vector3.UP * 0.6), atan2(-maju.x, -maju.z))
+	for k in karts:
+		if k != kart and k.global_position.distance_to(parkir) < 14.0:
+			k.global_position += maju * -18.0
+	var keluar: Vector3 = r["keluar"]
+	var lihat := parkir + keluar * 6.0 + Vector3.UP * 1.0
+	var pandang := parkir - keluar * 7.5 - maju * 4.0 + Vector3.UP * 4.2
+	kamera.current = false
+	karakter = KarakterJalan.new(sheet_pemain)
+	add_child(karakter)
+	karakter.lantai_y = trek.tanah_y() - 8.0
+	karakter.batas = jalur.batasi
+	var kursi := parkir + Vector3.UP * 1.0
+	karakter.tempatkan(kursi, atan2(keluar.x, keluar.z))
+	karakter.terkunci = true
+	karakter.set_physics_process(false)
+	karakter.ekspresi = "gembira"
+	kamera_jalan = KameraJalan.new()
+	add_child(kamera_jalan)
+	kamera_jalan.far = 600.0
+	kamera_jalan.current = true
+	kamera_jalan.global_transform = Transform3D(Basis(), pandang).looking_at(lihat, Vector3.UP)
+	var awal_kamera := kamera_jalan.global_transform
+	_sembunyikan_pengemudi(true)
+	layar.pasang(karakter, kamera_jalan)
+	layar.xp(petualangan.xp)
+	layar.tujuan("")
+	var tw2 := create_tween()
+	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.45)
+	await get_tree().create_timer(0.55).timeout
+	if not mode_jalan:
+		return
+	if suara != null:
+		suara.bunyi("lompat", -6.0, 1.05)
+	var turun := jalur.titik_turun()
+	var lompat := create_tween()
+	lompat.tween_method(func(f: float) -> void:
+		if karakter == null:
+			return
+		var p := kursi.lerp(turun, f)
+		p.y += sin(f * PI) * 2.4
+		karakter.global_position = p
+		karakter.animasi_manual(1.0 / 60.0, true), 0.0, 1.0, 0.95)
+	await lompat.finished
+	if not mode_jalan or karakter == null:
+		return
+	if suara != null:
+		suara.bunyi("mendarat", -6.0)
+	karakter.set_physics_process(true)
+	karakter.terkunci = false
+	karakter.tempatkan(turun, atan2(keluar.x, keluar.z))
+	karakter.ekspresi = "santai"
+	karakter.melangkah.connect(func() -> void:
+		if suara != null:
+			suara.bunyi("langkah", -14.0, randf_range(0.9, 1.12)))
+	karakter.mendarat.connect(func(kuat: float) -> void:
+		if suara != null and kuat > 0.15:
+			suara.bunyi("mendarat", lerpf(-16.0, -6.0, kuat)))
+	kamera_jalan.ikuti(karakter, awal_kamera, atan2(-keluar.x, -keluar.z), 1.4)
+	jalur.pemain = karakter
+	if not jalur.sampai_gerbang.is_connected(_saat_sampai_gerbang):
+		jalur.sampai_gerbang.connect(_saat_sampai_gerbang)
+	layar.umumkan("Perjalanan belum selesai!", "Turun dari kart dan ikuti jalan setapak menuju Candi Borobudur.", 5.0)
+	layar.lanjut_ditekan.connect(func() -> void: layar.panel_akhir.visible = false)
+	layar.ke_menu.connect(func() -> void:
+		_bersihkan_balapan()
+		_tampil_menu())
+
+func _sembunyikan_pengemudi(sembunyi: bool) -> void:
+	if kart == null:
+		return
+	var rig := kart.visual as KartRig
+	if rig != null and rig.model != null and rig.model.pengemudi != null:
+		rig.model.pengemudi.visible = not sembunyi
+
+func _saat_sampai_gerbang() -> void:
+	if karakter == null:
+		return
+	karakter.ekspresi = "gembira"
+	petualangan.tambah_xp(50)
+	layar.xp(petualangan.xp)
+	if suara != null:
+		suara.bunyi("gerbang", -4.0)
+		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
+	layar.umumkan("Gerbang Kawasan Candi", "+50 XP. Candi Borobudur dibangun pada abad ke-8 sampai ke-9 pada masa Wangsa Syailendra.", 6.0)
+	await get_tree().create_timer(2.5).timeout
+	if layar == null:
+		return
+	layar.tampil_akhir("[center][b]Babak 2: Candi Borobudur[/b][/center]\nKamu sudah sampai di gerbang kawasan candi.\nXP petualangan: %d\n\nBabak berikutnya: menjelajah candi, lalu menuju dermaga sungai. Segera hadir." % petualangan.xp)
+
+func _process(_dt: float) -> void:
+	if not mode_jalan or karakter == null or layar == null or jalur == null:
+		return
+	var g: Vector3 = jalur.rancangan["gerbang"]
+	var d := Vector2(karakter.global_position.x - g.x, karakter.global_position.z - g.z).length()
+	layar.tujuan("Tujuan: Gerbang Candi  ·  %d m" % int(d) if not jalur.sudah_sampai else "Tujuan tercapai: Gerbang Candi")

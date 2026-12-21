@@ -16,6 +16,7 @@ const BUS := {"Mesin": -3.0, "SFX": 0.0, "Suara": 1.5}
 var kart: KartController
 var race: RaceManager
 var mesin: AudioStreamPlayer
+var diam := false
 var gesekan: AudioStreamPlayer
 var angin: AudioStreamPlayer
 var api_turbo: AudioStreamPlayer
@@ -173,7 +174,7 @@ func _process(dt: float) -> void:
 		return
 	var maks := maxf(kart.stats.boost_kecepatan, 1.0)
 	var rasio := clampf(absf(kart.kecepatan) / maks, 0.0, 1.0)
-	var jalan := race != null and race.tahap != RaceManager.Tahap.MENUNGGU
+	var jalan := race != null and race.tahap != RaceManager.Tahap.MENUNGGU and not diam
 	var halus := 1.0 - exp(-8.0 * dt)
 	mesin.pitch_scale = lerpf(mesin.pitch_scale, nada_mesin(kart), halus)
 	mesin.volume_db = (lerpf(-20.0, -8.0, rasio) + kart.kontrol.throttle * 2.0) if jalan else -80.0

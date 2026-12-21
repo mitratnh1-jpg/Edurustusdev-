@@ -4,6 +4,7 @@ extends CanvasLayer
 signal dijawab(benar: bool)
 
 const WAKTU := 15.0
+const WAKTU_MAKS := 60.0
 
 var soal: Dictionary = {}
 var latar: ColorRect
@@ -19,6 +20,8 @@ var aktif := false
 var menunggu_lanjut := 0.0
 var hasil_benar := false
 var pemutar: AudioStreamPlayer
+var teks_hadiah := "Dapat BOOST."
+var teks_lanjut := "Lanjut balapan"
 
 func _ready() -> void:
 	layer = 30
@@ -78,6 +81,22 @@ func _ready() -> void:
 	pemutar.bus = "SFX"
 	add_child(pemutar)
 
+static func ukuran_tanya(teks: String) -> int:
+	var n := teks.length()
+	if n <= 90:
+		return 30
+	if n <= 180:
+		return 25
+	return 21
+
+static func waktu_soal(s: Dictionary) -> float:
+	if s.has("waktu"):
+		return clampf(float(s["waktu"]), 5.0, WAKTU_MAKS)
+	var huruf := str(s.get("tanya", "")).length()
+	for p in s.get("pilihan", []):
+		huruf += str(p).length()
+	return clampf(WAKTU + float(maxi(huruf - 120, 0)) / 12.0, WAKTU, WAKTU_MAKS)
+
 func _label(ukuran: int, warna: Color) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", ukuran)
@@ -94,17 +113,24 @@ func tampil(s: Dictionary, judul: String) -> void:
 	soal = s
 	label_judul.text = judul
 	label_tanya.text = str(s["tanya"])
+	label_tanya.add_theme_font_size_override("font_size", ukuran_tanya(label_tanya.text))
 	var pilihan: Array = s["pilihan"]
+	var terpanjang := 0
+	for p in pilihan:
+		terpanjang = maxi(terpanjang, str(p).length())
 	for i in tombol.size():
 		var b := tombol[i]
 		b.visible = i < pilihan.size()
 		b.disabled = false
 		b.modulate = Color.WHITE
+		b.add_theme_font_size_override("font_size", 24 if terpanjang <= 40 else (20 if terpanjang <= 80 else 17))
 		if b.visible:
 			b.text = "%s. %s" % [char(65 + i), pilihan[i]]
 	label_balikan.text = ""
 	tombol_lanjut.visible = false
-	sisa = WAKTU
+	tombol_lanjut.text = teks_lanjut
+	sisa = waktu_soal(s)
+	bilah_waktu.max_value = sisa
 	aktif = true
 	visible = true
 	get_tree().paused = true
@@ -125,7 +151,7 @@ func _pilih(i: int) -> void:
 	var jelas := str(soal.get("penjelasan", ""))
 	if hasil_benar:
 		label_balikan.add_theme_color_override("font_color", Color("166534"))
-		label_balikan.text = "Benar! Dapat BOOST. " + jelas
+		label_balikan.text = "Benar! %s %s" % [teks_hadiah, jelas]
 		_bunyi("benar")
 	else:
 		label_balikan.add_theme_color_override("font_color", Color("b91c1c"))
