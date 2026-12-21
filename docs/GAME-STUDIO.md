@@ -17,9 +17,9 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 | --- | --- | --- | --- | ---: | ---: | --- |
 | Paket Free | `free` | Tanpa akun, atau akun tanpa hak akses aktif | 1 game: Quiz Racing atau Petualangan Dunia (semua level balapan) | 1 (di peramban) | Tanpa server | Tidak |
 | Paket PRO | `terbatas` (PRO Terbatas) | PRO Gratis (`entitlement.trial = true`) | 4 game 2D | 2 | 30 | Tidak |
-| Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk Mystery Island 3D | 10 | 600 | 20 murid, 1 ruang, 90 menit |
+| Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk Mystery Island 3D | 10 | 600 | 40 murid, 1 ruang, 90 menit, 4 sesi kelas per bulan |
 | Paket Khusus Game | `solo` (Paket Game Solo) | Fitur `game_studio_solo` (plan `gamesolo`) | Semua | 5 | 300 | Tidak |
-| Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 20 murid (+add-on 30/40/50/100) |
+| Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 40 murid, 1 ruang, 90 menit, 20 sesi kelas per bulan (belum dijual) |
 
 - **Paket Free tidak memakai server.** Tanpa token akun dan petunjuk ruang kerja PRO (`localStorage edu.ruang` berisi `game-studio`), `App.tsx` langsung masuk mode Free dan tidak memanggil `/api/game/*` sama sekali (termasuk probe `templates`). Hanya Quiz Racing yang tampil sebagai game (ditambah kartu Petualangan Dunia yang levelnya semua Quiz Racing), maks. 1 game, tersimpan di localStorage. Game contoh (`demo-*`) tidak dihitung dan diganti saat Free menyimpan game pertamanya. Di server, tingkat `free` ditolak untuk semua permintaan tulis (402) dan batasnya 0 game, 0 sesi, jadi akun tanpa PRO pun tidak menulis ke D1.
 - **Halaman Free hanya Quiz Racing dan tanpa harga.** Pada tingkat `free` (`tier === 'free'` di `App.tsx`) tab **Paket** tidak ditampilkan dan tidak bisa dirender, sehingga tidak ada harga, perbandingan paket, atau daftar game paket lain. Kartu Pilih Game, filter, Katalog Template, pilihan Jenis Permainan, teks Editor, kolom Petunjuk dan Kategori Konsep (khusus game lain), serta prompt AI di Rancang Cepat semuanya hanya memuat Quiz Racing. Petualangan Dunia muncul di Free dengan semua level dipaksa Quiz Racing (`allowedGenres` Free hanya `quiz-racing`). Tab Paket tetap ada untuk PRO Terbatas ke atas, dan kartu Paket Free di sana tidak memuat harga.
@@ -35,7 +35,7 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - **Gabungan hak akses:** bila akun punya lebih dari satu (misalnya Paket PRO + Paket Game Class), batas diambil nilai terbesar dan daftar game digabung. Label paket mengikuti urutan Class, PRO, Solo, Terbatas, Free.
 - **Ruang kelas** hanya bisa dibuat Paket PRO dan Paket Game Class. Bila paket pemilik ruang berakhir, murid tidak bisa bergabung lagi (410).
 - **Admin** mengubah batas lewat `POST /api/admin/game/config` (`tier_limits`). Nilai divalidasi per tingkat (bilangan bulat dengan batas atas, genre dari daftar yang dikenal) sebelum disimpan.
-- Paket `gamesolo` (Rp10.000) dan `gameclass` (Rp25.000) sudah ada di Supabase tetapi `active = false`, jadi belum bisa dibeli. Add-on kapasitas juga belum dijual sampai uji beban selesai.
+- Paket `gamesolo` (Rp10.000) dan `gameclass` (Rp25.000) sudah ada di Supabase tetapi `active = false`, jadi belum bisa dibeli. Add-on kapasitas 30/50/100 murid dihapus; batas kelas sementara 40 murid untuk semua paket berkelas (`MAX_ROOM_PLAYERS`, juga batas atas `max_players` yang bisa diubah admin).
 - Di `/akun/`, kartu Game Studio terbuka untuk PRO Terbatas, Paket PRO, dan Paket Khusus Game, dengan label paket masing-masing (`gameTierLabel` di `web/src/akun/lib.ts`). Kartu tidak tampil di aplikasi Android karena host app belum melayani `/tools/game-studio/`.
 
 ## Paket Free: unduh HTML mandiri
@@ -96,9 +96,30 @@ Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polany
 - **Endpoint:** guru `GET/POST /api/game/links`, `POST /api/game/links/:id/close`, `POST /api/game/links/:id/rotate`, `GET /api/game/links/:id/report`; murid `POST /api/game/t/info`, `POST /api/game/t/start`, `POST /api/game/t/progress`.
 - **Batasan yang disadari:** tautan tetap bisa diteruskan ke orang lain dan kode kelas juga bisa dibagikan; token mencegah tebakan alamat, bukan membuktikan identitas murid. Tutup atau buat ulang token bila laporan menunjukkan lonjakan yang tidak wajar.
 
+## Jatah sesi ruang kelas dan paket sesi tambahan
+
+- **Satu sesi kelas** = satu ruang yang benar-benar dimulai (guru menekan Mulai, status `running`). Membuat ruang atau menutupnya tanpa mulai tidak memakai jatah. Menekan Mulai dua kali tidak dihitung dua kali.
+- **Jatah bulanan** ada di `tier_limits.<tingkat>.class_sessions_month` (PRO 4, Game Class 20, lainnya 0) dan bisa diubah admin lewat `POST /api/admin/game/config` tanpa deploy. Dihitung di `edu_game_usage.rooms_started` per bulan WIB (`month()`), tidak diakumulasi ke bulan berikutnya.
+- **Atomik:** `chargeClassSession` menaikkan hitungan dengan `UPDATE ... WHERE rooms_started < batas` dan memeriksa `changes`, sehingga dua klik bersamaan tidak melewati batas. Sesi tambahan dipakai setelah jatah bulanan habis, dari paket yang paling cepat kedaluwarsa.
+- **Pengembalian:** bila ruang ditutup (`finish`) dengan kurang dari 2 murid (tidak dikeluarkan), jatah dikembalikan sekali. Sumber pemakaian disimpan di `edu_game_rooms.quota_source` (`monthly:<bulan>` atau `credit:<id>`). Ruang yang kedaluwarsa tanpa ditutup guru oleh `gameCleanup` tidak mengembalikan jatah.
+- **Paket sesi tambahan:** 10 sesi kelas Rp10.000, berlaku 90 hari sejak diaktifkan (`CREDIT_PACK_SESSIONS`, `CREDIT_VALID_DAYS`, `web/src/game-studio/templates.ts` `SESSION_PACK`). Disimpan di tabel `edu_game_class_credits`. Tidak ada pembayaran otomatis: guru membeli lewat WhatsApp admin, lalu admin menambahkan lewat `POST /api/admin/game/credits` dengan isi `{ "uid": "<uid akun guru>", "sessions": 10, "note": "..." }` (admin juga bisa `GET /api/admin/game/credits?uid=...`). Belum ada layar admin; panggilan API memakai sesi admin yang sama dengan `/api/admin/game/config`.
+- Hanya ruang kelas live yang dibatasi. Tugas tautan murid (`t/`) dan sesi solo memakai kuota bulanan masing-masing seperti sebelumnya.
+- `GET /api/game/me` mengembalikan `class_quota` (`limit`, `used`, `monthly_left`, `credits_left`, `remaining`, `credit_expires_at`); tampilannya ada di tab Paket dan di tab Ruang. Membuat ruang ditolak (409) bila `remaining` 0.
+
+## Efisiensi beban server (kelas live)
+
+- **Batas laju:** `RATE_LIMITER_GAME_TOKEN` (60 per menit per token murid, rute `heartbeat` dan `progress`) dan `RATE_LIMITER_GAME_ROOM` (600 per menit per kode ruang, rute `join`, info, dan `snapshot`). Satu WiFi sekolah tidak lagi berbagi satu kunci IP. Rute guru dan tautan tidak berubah. Binding baru ada di `wrangler.jsonc` (namespace 2010 dan 2011); tanpa binding, rute kembali memakai kunci IP lama.
+- **Cache pengaturan:** `module_enabled` dan `tier_limits` disimpan 30 detik di memori isolate (`cachedSetting`). `POST /api/admin/game/config` menghapus cache isolate yang menerimanya; isolate lain menyusul dalam 30 detik, jadi perubahan admin bisa tertunda sampai 30 detik.
+- **Heartbeat:** klien mengirim paling cepat tiap 120 detik dan mereset penghitung setiap progres terkirim (progres sudah memperbarui `last_seen_at`). Server menjalankan satu `UPDATE` bersubkueri pada jalur normal; bila tidak ada baris berubah, jalur lama menentukan 404, 410, atau 401 dengan respons yang sama. Respons jalur normal hanya `{ ok: true }`.
+- **Polling:** ruang tunggu tiap 8 detik dan papan skor guru tiap 10 detik (`web/src/game-studio/polling.ts`): berhenti saat tab tersembunyi dan lanjut saat terlihat lagi, jeda acak 0-1 detik, backoff eksponensial sampai 30 detik saat error atau 429. Info publik ruang (`GET rooms/:code`) di-cache Cache API 3 detik per kode ruang.
+- **Bintang:** klien menggabung event bintang dan mengirim paling cepat tiap 15 detik, serta sebelum jawaban dikirim, saat selesai, dan saat tab disembunyikan. Server memperlakukan `starsCount` sebagai nilai absolut yang hanya naik (tidak dijumlahkan), jadi pengiriman ulang aman.
+- **Indeks:** `0043_game_studio_indeks_kinerja` menambah indeks komposit peserta dan sesi per `(room_id, token_hash)`.
+- **Belum dikerjakan (P1 dokumen efisiensi):** penggabungan SELECT dan cache konfigurasi pada handler `progress`, pengaman penulisan bersamaan `answered_json`, dan penghematan beacon kunjungan (`visit.js`, `worker/traffic.ts`).
+- **Simulasi:** `node scripts/simulasi-kelas.mjs <alamat>` memainkan satu kelas dengan 40 murid virtual terhadap server lokal (butuh ruang yang sudah dibuat guru dan dimulai; lihat kepala berkas).
+
 ## Database & Migrasi
 
-- **Cloudflare D1**: `migrations/0034_game_studio.sql` sampai `0038_game_studio_tautan_pro.sql` (catatan dan rollback di `docs/migrasi/0034` sampai `0038`). 0037 menyimpan batas lima tingkat dan menambah Game Studio ke katalog `applications` (halaman `/apps/` dan sitemap).
+- **Cloudflare D1**: `migrations/0034_game_studio.sql` sampai `0043_game_studio_indeks_kinerja.sql` (termasuk 0041 Kart Racing, 0042 jatah kelas dan kredit sesi, 0043 indeks; catatan dan rollback di `docs/migrasi/0034` sampai `0038`). 0037 menyimpan batas lima tingkat dan menambah Game Studio ke katalog `applications` (halaman `/apps/` dan sitemap).
 - **Supabase**: `supabase/migrations/20270102000000_edu_game_studio.sql` (paket `gamesolo` Rp10.000 dan `gameclass` Rp25.000 dalam status `active = false`).
 
 ## Endpoint API (`worker/game.ts`)
@@ -116,7 +137,7 @@ Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polany
 - `GET /api/game/rooms/:code/snapshot` — papan skor dan progres kelas.
 - `POST /api/game/rooms/:code/start`, `finish`, `kick`, `GET report` — kontrol ruang khusus pemilik.
 - `GET /api/game/results` — riwayat hasil guru.
-- `GET /api/admin/game/overview` dan `POST /api/admin/game/config` — kontrol admin pusat.
+- `GET /api/admin/game/overview`, `POST /api/admin/game/config`, dan `GET|POST /api/admin/game/credits` — kontrol admin pusat.
 
 ## Mode Dual (Eksplisit)
 

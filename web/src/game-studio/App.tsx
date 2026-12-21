@@ -50,6 +50,7 @@ import {
   type LinkResult,
   finishRoomApi,
   heartbeatRoomApi,
+  lastRoomActivity,
   kickParticipantApi,
   probeGameApi,
   readTeacherToken,
@@ -59,6 +60,7 @@ import {
   startSoloApi,
   updateGameApi,
 } from './api';
+import { startPolling } from './polling';
 import type { JoinedSessionPayload } from './components/JoinView';
 import type {
   CampaignWorld,
@@ -97,6 +99,8 @@ function proHint(): boolean {
 }
 const SortMatchGame = lazy(() => import('./components/SortMatchGame').then(m => ({ default: m.SortMatchGame })));
 const MysteryEscapeGame = lazy(() => import('./components/MysteryEscapeGame').then(m => ({ default: m.MysteryEscapeGame })));
+const HEARTBEAT_MS = 120_000;
+const STAR_FLUSH_MS = 15_000;
 const KartRacingGame = lazy(() => import('./games/kart-racing').then(m => ({ default: m.KartRacingGame })));
 const QuizRacingGame = lazy(() => import('./components/QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
 const MysteryIsland3D = lazy(() => import('./components/MysteryIsland3D').then(m => ({ default: m.MysteryIsland3D })));
@@ -195,6 +199,8 @@ export function App() {
   const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || tier !== 'free') && (item.id !== 'plans' || tier !== 'free'));
 
   const navRef = useRef({ play: false, map: false, tab: 'library' as TabId });
+  const starQueue = useRef({ latest: 0, sent: 0, timer: 0 });
+  const flushStarsRef = useRef<() => void>(() => undefined);
   navRef.current = { play: Boolean(playSession), map: Boolean(campaign), tab };
   const playDepth = playSession ? (campaign ? 2 : 1) : campaign ? 1 : 0;
 
@@ -348,6 +354,18 @@ export function App() {
   }, [loadApiTeacherData, studentHash, tugasToken]);
 
   useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flushStarsRef.current();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
+
+  useEffect(() => {
+    if (!playSession) starQueue.current = { latest: 0, sent: 0, timer: 0 };
+  }, [playSession]);
+
+  useEffect(() => {
     if (dataMode !== 'local') return;
     return subscribeStore(() => setStore(loadStore()));
   }, [dataMode]);
@@ -356,39 +374,30 @@ export function App() {
     if (dataMode !== 'api' || tab !== 'rooms') return;
     const target = apiRooms.find(r => /^[A-HJ-NP-Z2-9]{8}$/.test(r.code));
     if (!target) return;
-    let alive = true;
-    const pull = async () => {
-      try {
-        const snap = await fetchRoomSnapshotApi(target.code);
-        if (!alive) return;
-        setActivePlayersCount(snap.active_players);
-        setApiRooms(prev => prev.map(r => (
-          r.code === target.code
-            ? { ...r, status: snap.status, participants: snap.leaderboard }
-            : r
-        )));
-      } catch {
-        return;
-      }
-    };
-    pull();
-    const timer = window.setInterval(pull, 7000);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-    };
+    return startPolling(async () => {
+      const snap = await fetchRoomSnapshotApi(target.code);
+      setActivePlayersCount(snap.active_players);
+      setApiRooms(prev => prev.map(r => (
+        r.code === target.code
+          ? { ...r, status: snap.status, participants: snap.leaderboard }
+          : r
+      )));
+    }, 10_000, { immediate: true });
   }, [dataMode, tab, apiRooms[0]?.code]);
 
   useEffect(() => {
     if (appMode !== 'api' || playSession?.mode !== 'class' || !playSession.roomCode || !playSession.studentToken) return;
     const code = playSession.roomCode;
     const token = playSession.studentToken;
+    let lastBeat = Date.now();
     const beat = () => {
+      if (Date.now() - Math.max(lastBeat, lastRoomActivity()) < HEARTBEAT_MS) return;
+      lastBeat = Date.now();
       heartbeatRoomApi(code, token).catch(err => {
         flash(err instanceof Error ? err.message : 'Koneksi ke ruang terputus.');
       });
     };
-    const timer = window.setInterval(beat, 30_000);
+    const timer = window.setInterval(beat, 15_000);
     return () => window.clearInterval(timer);
   }, [appMode, playSession, flash]);
 
@@ -476,6 +485,7 @@ export function App() {
         if (status === 'running') await startRoomApi(code);
         else if (status === 'closed' || status === 'finished') await finishRoomApi(code);
         setApiRooms(prev => prev.map(r => (r.code === code ? { ...r, status } : r)));
+        fetchTeacherQuota().then(setQuota).catch(() => undefined);
         flash(status === 'running' ? 'Sesi kelas dimulai.' : 'Ruang kelas ditutup.');
       } catch (err) {
         flash(err instanceof Error ? err.message : 'Gagal mengubah status ruang.');
@@ -582,7 +592,10 @@ export function App() {
     setStore(next);
   }
 
+  flushStarsRef.current = flushStars;
+
   async function handleSubmitAnswer(missionId: string, answerIndex: number): Promise<AnswerFeedback> {
+    flushStars();
     if (playSession?.linkToken) {
       const res = await linkProgressApi(playSession.linkToken, { type: 'answer', missionId, answerIndex });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
@@ -613,6 +626,7 @@ export function App() {
   }
 
   async function handleSubmitSort(itemId: string, categoryIndex: number): Promise<AnswerFeedback> {
+    flushStars();
     if (playSession?.linkToken) {
       const res = await linkProgressApi(playSession.linkToken, { type: 'sort', itemId, categoryIndex });
       if (!res.feedback) throw new Error('Respon server tidak lengkap.');
@@ -642,7 +656,7 @@ export function App() {
     throw new Error('Sesi server tidak aktif.');
   }
 
-  function handleStarCollect(starsCount: number) {
+  function sendStars(starsCount: number) {
     if (playSession?.linkToken) {
       linkProgressApi(playSession.linkToken, { type: 'star', starsCount }).catch(() => undefined);
       return;
@@ -652,6 +666,25 @@ export function App() {
     } else if (playSession?.mode === 'solo' && playSession.apiSessionId) {
       sendSoloProgressApi(playSession.apiSessionId, { type: 'star', starsCount }).catch(() => undefined);
     }
+  }
+
+  function flushStars() {
+    const q = starQueue.current;
+    if (q.timer) {
+      window.clearTimeout(q.timer);
+      q.timer = 0;
+    }
+    if (q.latest > q.sent) {
+      q.sent = q.latest;
+      sendStars(q.latest);
+    }
+  }
+
+  function handleStarCollect(starsCount: number) {
+    const q = starQueue.current;
+    if (starsCount <= q.latest) return;
+    q.latest = starsCount;
+    if (!q.timer) q.timer = window.setTimeout(flushStars, STAR_FLUSH_MS);
   }
 
   function handleProgress(snap: EngineSnapshot) {
@@ -669,6 +702,7 @@ export function App() {
 
   async function handleComplete(snap: EngineSnapshot, maxScore: number) {
     if (!playSession) return;
+    flushStars();
     let total = { score: snap.score, maxScore, correct: snap.correctCount, wrong: snap.wrongCount, done: snap.missionsDone, all: snap.missionsTotal, title: playSession.game.title, gameId: playSession.game.id };
     if (playSession.campaignRef && campaign?.base.game.config.campaign) {
       const camp = campaign.base.game.config.campaign;
@@ -1391,6 +1425,7 @@ export function App() {
                 games={games}
                 rooms={rooms}
                 activePlayersCount={activePlayersCount}
+                classQuota={quota?.classQuota}
                 teacherAuthed={teacherAuthed}
                 onCreateRoom={handleCreateRoom}
                 onSetStatus={handleSetRoomStatus}

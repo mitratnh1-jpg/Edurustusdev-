@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { TIER_LABEL } from '../access';
 import { TutorialPro } from './TutorialPro';
-import { CAPACITY_ADDONS, TIER_PLANS } from '../templates';
+import { SESSION_PACK, TIER_PLANS } from '../templates';
 import type { AppMode, GameTier, TeacherQuota, TierMeta, UsageState } from '../types';
 
 interface PlansViewProps {
@@ -35,7 +35,7 @@ function PlanCard({ plan, current }: { plan: TierMeta; current: boolean }) {
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span className="break-words">{plan.genresLabel}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>Maks. {plan.gamesLimit} game tersimpan</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>{plan.monthlySessions > 0 ? `${plan.monthlySessions} sesi permainan per bulan` : 'Sesi di perangkat, tanpa kuota server'}</span></li>
-        <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>{plan.multiplayer ? `Ruang kelas: ${plan.maxPlayers} murid aktif, ${plan.activeRooms} ruang (${plan.roomMinutes} menit)` : 'Single Player saja, tanpa ruang kelas'}</span></li>
+        <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>{plan.multiplayer ? `Ruang kelas: ${plan.maxPlayers} murid, ${plan.activeRooms} ruang (${plan.roomMinutes} menit)${plan.classSessionsMonth ? `, ${plan.classSessionsMonth} sesi kelas per bulan` : ''}` : 'Single Player saja, tanpa ruang kelas'}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>Penyimpanan: {plan.storage}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span className="break-words">Tautan tugas bertoken: {plan.linksLabel}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>Laporan: {plan.reportLabel}</span></li>
@@ -71,7 +71,7 @@ export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }:
           <h3 className="text-base font-bold">Pemakaian Bulan Ini ({monthLabel})</h3>
           <span className="text-xs font-semibold text-[#0369a1]">Paket aktif: {TIER_LABEL[tier]}</span>
         </div>
-        <div className="grid sm:grid-cols-3 gap-3 tabular-nums">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
           <div className="gs-sand p-3.5">
             <span className="text-xs text-zinc-600">Game tersimpan</span>
             <span className="block text-xl font-extrabold mt-0.5">
@@ -87,6 +87,18 @@ export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }:
             </span>
             <span className="text-[11px] text-zinc-600">{soloCount} solo · {classCount} kelas</span>
           </div>
+          {showQuota && quota.classQuota && (
+            <div className="gs-sand p-3.5">
+              <span className="text-xs text-zinc-600">Sesi ruang kelas bulan ini</span>
+              <span className="block text-xl font-extrabold mt-0.5">
+                {quota.classQuota.used}
+                <span className="text-sm font-normal text-zinc-500"> / {quota.classQuota.limit}</span>
+              </span>
+              <span className="text-[11px] text-zinc-600 break-words">
+                Sisa {quota.classQuota.monthlyLeft} sesi bulanan{quota.classQuota.creditsLeft > 0 ? ` + ${quota.classQuota.creditsLeft} sesi tambahan` : ''}
+              </span>
+            </div>
+          )}
           <div className="gs-sand p-3.5">
             <span className="text-xs text-zinc-600">Ruang aktif</span>
             <span className="block text-xl font-extrabold mt-0.5">
@@ -113,35 +125,15 @@ export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }:
         );
       })}
 
-      <div className="gs-card p-5 space-y-3">
-        <div>
-          <h3 className="text-base font-bold">Add-on Kapasitas Murid (Paket Game Class)</h3>
-          <p className="text-xs text-zinc-600 mt-0.5">
-            Harga rencana kelipatan Rp1.000. Add-on dan opsi 100 murid baru dibuka setelah uji beban selesai.
-          </p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse tabular-nums">
-            <thead>
-              <tr className="border-b border-[#e5e0da] text-left text-xs text-zinc-600">
-                <th className="py-2 pr-3">Kapasitas Aktif</th>
-                <th className="py-2 pr-3">Total Harga / Bulan</th>
-                <th className="py-2 pr-3">Biaya Tambahan</th>
-                <th className="py-2">Keterangan</th>
-              </tr>
-            </thead>
-            <tbody>
-              {CAPACITY_ADDONS.map(a => (
-                <tr key={a.capacity} className="border-b border-[#e5e0da]/70 last:border-0">
-                  <td className="py-2.5 pr-3 font-semibold">{a.capacity} murid</td>
-                  <td className="py-2.5 pr-3 font-bold">{rp(a.totalMonthly)}</td>
-                  <td className="py-2.5 pr-3 text-zinc-700">{a.addonMonthly === 0 ? 'Termasuk' : `+${rp(a.addonMonthly)}`}</td>
-                  <td className="py-2.5 text-xs text-zinc-600">{a.note}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="gs-card p-5 space-y-2">
+        <h3 className="text-base font-bold">Paket Sesi Kelas Tambahan</h3>
+        <p className="text-sm text-zinc-700">
+          Satu sesi kelas dihitung saat guru menekan Mulai pada ruang yang berisi minimal 2 murid. Ruang yang ditutup tanpa dimulai atau kurang dari 2 murid mengembalikan jatah. Jatah bulanan tidak dibawa ke bulan berikutnya.
+        </p>
+        <p className="text-sm font-bold text-[#080b14]">
+          {SESSION_PACK.sessions} sesi kelas tambahan: {rp(SESSION_PACK.price)} <span className="font-normal text-zinc-600">(berlaku {SESSION_PACK.validDays} hari sejak diaktifkan)</span>
+        </p>
+        <p className="text-xs text-zinc-600">Pembelian dikonfirmasi admin lewat WhatsApp di halaman Akun. Sesi tambahan dipakai setelah jatah bulanan habis.</p>
       </div>
     </div>
   );

@@ -3,6 +3,4 @@ insert into edu.plans (code, name, kind, seats, monthly_price, features, docs_li
   ('gameclass', 'Game Studio Class', 'app', 1, 25000, array['game_studio_solo', 'game_studio_class'], 5, 200, 600, 21, false)
 on conflict (code) do nothing;
 
-insert into edu.meta (key, value) values
-  ('game_capacity_prices', '{"30":5000,"40":9000,"50":13000,"100":25000}')
-on conflict (key) do nothing;
+delete from edu.meta where k like 'game_capacity_price_%';

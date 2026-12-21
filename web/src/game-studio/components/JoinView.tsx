@@ -1,3 +1,4 @@
+import { startPolling } from '../polling';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
 import { AVATAR_OPTIONS } from '../templates';
@@ -44,22 +45,17 @@ export function JoinView({ mode, initialCode = '', onJoined, onBack }: JoinViewP
   useEffect(() => {
     if (!waiting) return;
     if (mode === 'api') {
-      const id = window.setInterval(async () => {
-        try {
-          const info = await fetchRoomPublicApi(waiting.room.code);
-          if (info.status === 'closed' || info.status === 'finished') {
-            setWaiting(null);
-            setError('Ruang sudah ditutup oleh guru.');
-            return;
-          }
-          if (info.status === 'running') {
-            onJoined({ ...waiting, room: { ...waiting.room, status: 'running' } });
-          }
-        } catch {
+      return startPolling(async () => {
+        const info = await fetchRoomPublicApi(waiting.room.code);
+        if (info.status === 'closed' || info.status === 'finished') {
+          setWaiting(null);
+          setError('Ruang sudah ditutup oleh guru.');
           return;
         }
-      }, 5000);
-      return () => window.clearInterval(id);
+        if (info.status === 'running') {
+          onJoined({ ...waiting, room: { ...waiting.room, status: 'running' } });
+        }
+      }, 8000);
     }
     const sync = () => {
       const store = loadStore();

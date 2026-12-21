@@ -1,4 +1,4 @@
-import type { AvatarId, CapacityAddon, GameRecord, GameTemplate, GameTheme, GenreMeta, Mission, RaceVehicle, StarItem, TierMeta } from './types';
+import type { AvatarId, GameRecord, GameTemplate, GameTheme, GenreMeta, Mission, RaceVehicle, StarItem, TierMeta } from './types';
 
 export interface BiomePalette {
   id: GameTheme;
@@ -230,10 +230,11 @@ export const TIER_PLANS: TierMeta[] = [
     genresLabel: 'Semua game: 4 game 2D + Mystery Island 3D',
     gamesLimit: 10,
     monthlySessions: 600,
-    maxPlayers: 20,
+    maxPlayers: 40,
     activeRooms: 1,
     roomMinutes: 90,
     multiplayer: true,
+    classSessionsMonth: 4,
     storage: 'Server, terhubung ke akun',
     linksLabel: '10 tautan aktif, maks. 200 murid per tautan',
     reportLabel: 'Per murid dan per kelas',
@@ -264,16 +265,17 @@ export const TIER_PLANS: TierMeta[] = [
     id: 'class',
     group: 'game',
     name: 'Paket Game Class',
-    tagline: 'Paket khusus Game Studio dengan ruang kelas bersama dan add-on kapasitas murid.',
+    tagline: 'Paket khusus Game Studio dengan ruang kelas bersama untuk 40 murid.',
     priceLabel: 'Rp25.000/bulan',
     access: 'Lisensi khusus Game Studio (belum dijual)',
     genresLabel: 'Semua game: 4 game 2D + Mystery Island 3D',
     gamesLimit: 5,
     monthlySessions: 600,
-    maxPlayers: 20,
+    maxPlayers: 40,
     activeRooms: 1,
     roomMinutes: 90,
     multiplayer: true,
+    classSessionsMonth: 20,
     storage: 'Server, terhubung ke akun',
     linksLabel: '5 tautan aktif, maks. 200 murid per tautan',
     reportLabel: 'Per murid dan per kelas',
@@ -282,13 +284,7 @@ export const TIER_PLANS: TierMeta[] = [
   },
 ];
 
-export const CAPACITY_ADDONS: CapacityAddon[] = [
-  { capacity: 20, totalMonthly: 25000, addonMonthly: 0, note: 'Termasuk Paket Game Class' },
-  { capacity: 30, totalMonthly: 30000, addonMonthly: 5000, note: 'Rekomendasi awal (belum aktif)' },
-  { capacity: 40, totalMonthly: 34000, addonMonthly: 9000, note: 'Rekomendasi awal (belum aktif)' },
-  { capacity: 50, totalMonthly: 38000, addonMonthly: 13000, note: 'Rekomendasi awal (belum aktif)' },
-  { capacity: 100, totalMonthly: 50000, addonMonthly: 25000, note: 'Dibuka setelah uji beban selesai' },
-];
+export const SESSION_PACK = { sessions: 10, price: 10000, validDays: 90 };
 
 export function buildAutoStars(worldWidth: number, missions: Mission[]): StarItem[] {
   const out: StarItem[] = [];
