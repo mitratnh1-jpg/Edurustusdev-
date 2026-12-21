@@ -8,7 +8,7 @@ import { ItemSystem, rollItem, type ItemKind } from '../items/ItemSystem';
 import { GateTracker } from '../learning/KnowledgeGate';
 import { LapSystem, buildTrack, type Track, type TrackDefinition } from '../track/trackPath';
 import { worldToScreen } from '../core/isoProjection';
-import { drawNusantaraBridge, drawNusantaraLandmarks, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
+import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
 import { SPRITE_BASE, SPRITE_FRAME, spriteFrame } from '../config/sprites';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
@@ -86,6 +86,7 @@ export class RaceScene extends Phaser.Scene {
   private stepper = new FixedStepper();
   private kartGfx!: Phaser.GameObjects.Graphics;
   private propGfx!: Phaser.GameObjects.Graphics;
+  private decorGfx!: Phaser.GameObjects.Graphics;
   private fxGfx!: Phaser.GameObjects.Graphics;
   private ambienceGfx!: Phaser.GameObjects.Graphics;
   private boxLabels: Phaser.GameObjects.Text[] = [];
@@ -132,9 +133,10 @@ export class RaceScene extends Phaser.Scene {
   create(): void {
     this.track = buildTrack(this.data0.track);
     this.items = new ItemSystem(this.track);
-    this.cameras.main.setBackgroundColor(0x8bd8c2);
+    this.cameras.main.setBackgroundColor(0x86c765);
     const g = this.add.graphics().setDepth(0);
     this.propGfx = this.add.graphics().setDepth(3);
+    this.decorGfx = this.add.graphics().setDepth(2.5);
     this.drawTrack(g);
     this.kartGfx = this.add.graphics().setDepth(5.9);
     this.fxGfx = this.add.graphics().setDepth(6);
@@ -262,18 +264,7 @@ export class RaceScene extends Phaser.Scene {
     const curb = 16;
     const rnd = mulberry(7);
 
-    const trees: Array<{ x: number; y: number; h: number; c: number }> = [];
-    for (let i = 0; i < 620 && trees.length < 260; i++) {
-      const p = pts[Math.floor(rnd() * m)];
-      const side = rnd() < 0.5 ? -1 : 1;
-      const off = half + 90 + rnd() * 700;
-      const x = p.x + p.nx * side * off + (rnd() - 0.5) * 120;
-      const y = p.y + p.ny * side * off + (rnd() - 0.5) * 120;
-      const q = t.query(x, y);
-      if (Math.abs(q.d) < t.limit(q.s, q.d > 0 ? 1 : -1) + 80) continue;
-      const palette = [0x247a45, 0x319b52, 0x46ad62, 0x1f6b50, 0x5ab85b];
-      trees.push({ x, y, h: 55 + rnd() * 65, c: palette[Math.floor(rnd() * palette.length)] });
-    }
+    const fields = drawNusantaraGround(g, t);
 
     for (const sc of t.def.shortcuts) {
       const steps = 40;
@@ -411,19 +402,8 @@ export class RaceScene extends Phaser.Scene {
       }
     }
 
-    trees.sort((p, q) => worldToScreen(p.x, p.y).sy - worldToScreen(q.x, q.y).sy);
-    for (const tr of trees) {
-      const s = worldToScreen(tr.x, tr.y);
-      g.fillStyle(0x000000, 0.18);
-      g.fillEllipse(s.sx, s.sy, 46, 22);
-      g.fillStyle(0x7c4a2b, 1);
-      g.fillRect(s.sx - 4, s.sy - 18, 8, 18);
-      g.fillStyle(tr.c, 1);
-      g.fillTriangle(s.sx - 26, s.sy - 14, s.sx + 26, s.sy - 14, s.sx, s.sy - 14 - tr.h * 0.8);
-      g.fillTriangle(s.sx - 20, s.sy - 14 - tr.h * 0.4, s.sx + 20, s.sy - 14 - tr.h * 0.4, s.sx, s.sy - 14 - tr.h);
-    }
-
-    drawNusantaraLandmarks(this.propGfx, t);
+    drawNusantaraProps(this.decorGfx, t, buildNusantaraProps(t, fields));
+    drawNusantaraLandmarks(this.decorGfx, t);
   }
 
   private spawn(p: Omit<Particle, 'life'>): void {
