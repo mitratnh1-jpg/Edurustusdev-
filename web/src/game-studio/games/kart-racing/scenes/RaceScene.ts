@@ -11,6 +11,7 @@ import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
+import { RODA_ANCHOR, RODA_DIAMETER, RODA_FRAMES, RODA_UKURAN, rodaAnchorId } from '../config/roda';
 import { SPRITE_BASE, SPRITE_FRAME, spriteBlend } from '../config/sprites';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
@@ -52,6 +53,8 @@ interface Racer {
   lean: number;
   sprite2: Phaser.GameObjects.Image | null;
   face: Phaser.GameObjects.Image | null;
+  wheels: Phaser.GameObjects.Image[];
+  wheelPhase: number;
   blinkIn: number;
   blinkFor: number;
   id: number;
@@ -143,6 +146,7 @@ export class RaceScene extends Phaser.Scene {
   preload(): void {
     const sheets = new Set<string>([this.data0.karakter, ...sheetRival(this.data0.karakter)]);
     for (const name of sheets) this.load.spritesheet(`kart-${name}`, `${SPRITE_BASE}${name}.webp`, { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
+    for (const name of sheets) this.load.spritesheet(`roda-${name}`, `${SPRITE_BASE}${name}-roda.png`, { frameWidth: RODA_UKURAN, frameHeight: RODA_UKURAN });
     for (const name of sheets) {
       const w = wajahId(name);
       if (!this.textures.exists(`wajah-${w}`)) {
@@ -189,7 +193,7 @@ export class RaceScene extends Phaser.Scene {
     const k = createKart(p.x + p.nx * lateral, p.y + p.ny * lateral, Math.atan2(p.ty, p.tx));
     k.s = sStart;
     return {
-      id, name, isPlayer, color, sheet, emotion: 'santai', emoAge: 0, lean: 0, sprite2: null, face: null, blinkIn: 1.5 + id * 0.9, blinkFor: 0, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
+      id, name, isPlayer, color, sheet, emotion: 'santai', emoAge: 0, lean: 0, sprite2: null, face: null, wheels: [], wheelPhase: 0, blinkIn: 1.5 + id * 0.9, blinkFor: 0, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
       lap: new LapSystem(t, sStart),
       ctl: pers ? new RivalController(pers, t, this.data0.difficulty, 1000 + id * 31) : null,
       item: null, finishTime: 0, lastInShortcut: false, obstacleCooldown: 0, wasInPuddle: false, wasNearBridge: false, wasInGust: false,
@@ -201,6 +205,7 @@ export class RaceScene extends Phaser.Scene {
       r.sprite?.destroy();
       r.sprite2?.destroy();
       r.face?.destroy();
+      r.wheels.forEach(w => w.destroy());
       r.shade?.destroy();
     }
     const t = this.track;
@@ -946,6 +951,7 @@ export class RaceScene extends Phaser.Scene {
     const visible = !(r.k.recoverTimer > 0 && Math.floor(this.clock * 10) % 2 === 0);
     r.sprite.setFrame(blend.base).setPosition(lifted.sx, lifted.sy).setScale(scale * (1 + excite * 0.03 * Math.sin(this.clock * 10))).setRotation(r.lean + sway).setDepth(depth).setVisible(visible);
     r.sprite2.setFrame(blend.other).setPosition(lifted.sx, lifted.sy).setScale(scale * (1 + excite * 0.03 * Math.sin(this.clock * 10))).setRotation(r.lean + sway).setDepth(depth + 0.000001).setAlpha(blend.alpha).setVisible(visible && blend.alpha > 0.04);
+    this.drawWheels(r, blend, lifted.sx, lifted.sy, scale * (1 + excite * 0.03 * Math.sin(this.clock * 10)), r.lean + sway, depth, visible, dt);
     this.drawFace(r, blend, lifted.sx, lifted.sy, scale * (1 + excite * 0.03 * Math.sin(this.clock * 10)), r.lean + sway, depth, visible, dt);
     const cx = lifted.sx;
     const cy = lifted.sy - 14;
@@ -961,6 +967,24 @@ export class RaceScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 1);
       g.fillTriangle(cx - 7, cy - 74, cx + 7, cy - 74, cx, cy - 64);
     }
+  }
+
+  /** Roda berputar mandiri: dipasang di atas roda gambar pada pose samping; putarannya mengikuti kecepatan di tanah. */
+  private drawWheels(r: Racer, blend: { base: number; other: number; alpha: number }, sx: number, sy: number, scale: number, rot: number, depth: number, visible: boolean, dt: number): void {
+    const anchors = RODA_ANCHOR[rodaAnchorId(r.sheet)]?.[blend.base];
+    const show = !!anchors && blend.alpha < 0.2 && visible;
+    if (!show) { r.wheels.forEach(w => w.setVisible(false)); return; }
+    while (r.wheels.length < anchors.length) r.wheels.push(this.add.image(0, 0, `roda-${r.sheet}`, 0));
+    // Frame 0 menghadap kanan (maju = searah jarum jam), frame 4 menghadap kiri (kebalikannya).
+    const arah = blend.base === 0 ? 1 : -1;
+    if (!this.data0.reducedMotion) r.wheelPhase += arah * (r.k.grounded ? r.k.forwardSpeed : 0) * dt * 0.09;
+    const fr = ((Math.floor(r.wheelPhase) % RODA_FRAMES) + RODA_FRAMES) % RODA_FRAMES;
+    const cs = Math.cos(rot), sn = Math.sin(rot);
+    anchors.forEach(([ax, ay], i) => {
+      const ox = (ax - 96) * scale, oy = (ay - 192 * 0.84) * scale;
+      r.wheels[i].setFrame(fr).setDisplaySize(RODA_DIAMETER * scale, RODA_DIAMETER * scale)
+        .setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot).setDepth(depth + 0.0000015).setVisible(true);
+    });
   }
 
   /** Wajah ekspresi: tambalan wajah asli yang dilukis ulang, dipasang di atas sprite pada pose yang punya wajah. */
