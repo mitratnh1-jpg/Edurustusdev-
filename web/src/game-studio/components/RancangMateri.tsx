@@ -27,6 +27,7 @@ export function RancangMateri({ genre, subject, className, onSubject, onClassNam
   const [pesan, setPesan] = useState('');
   const [hasil, setHasil] = useState<RancanganMateri | null>(null);
   const [promptManual, setPromptManual] = useState('');
+  const [buka, setBuka] = useState(false);
 
   async function salinPrompt() {
     const teks = buatPromptAi({ materi, subject, className, jumlah, genre });
@@ -53,10 +54,20 @@ export function RancangMateri({ genre, subject, className, onSubject, onClassNam
 
   return (
     <section className="gs-card p-5 space-y-4" aria-labelledby="gs-rancang">
-      <div>
-        <h3 id="gs-rancang" className="text-base font-bold">Rancang cepat dari materi</h3>
-        <p className="text-xs text-zinc-600">Isi mata pelajaran, kelas, dan materi. Salin prompt ke AI, tempel jawabannya, lalu terapkan. Bisa juga menulis langsung dengan format Markdown.</p>
-      </div>
+      <button
+        type="button"
+        onClick={() => setBuka(v => !v)}
+        aria-expanded={buka}
+        aria-controls="gs-rancang-isi"
+        className="flex w-full items-center justify-between gap-3 text-left"
+      >
+        <span className="min-w-0">
+          <span id="gs-rancang" className="block text-base font-bold">Rancang cepat dari materi</span>
+          <span className="block text-xs text-zinc-600">Isi mata pelajaran, kelas, dan materi. Salin prompt ke AI, tempel jawabannya, lalu terapkan.</span>
+        </span>
+        <span className="shrink-0 rounded-lg border border-[#e5e0da] px-3 py-1.5 text-xs font-semibold">{buka ? 'Tutup' : 'Buka'}</span>
+      </button>
+      {buka && <div id="gs-rancang-isi" className="space-y-4">
       <ol className="grid gap-2 sm:grid-cols-3 text-[11px] font-semibold text-zinc-700">
         <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">1.</b> Isi materi, lalu Salin prompt AI</li>
         <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">2.</b> Tempel di AI, tekan Salin pada kotak jawabannya</li>
@@ -105,6 +116,7 @@ export function RancangMateri({ genre, subject, className, onSubject, onClassNam
           {hasil.warnings.slice(0, 8).map(w => <li key={w}>{w}</li>)}
         </ul>
       )}
+      </div>}
     </section>
   );
 }

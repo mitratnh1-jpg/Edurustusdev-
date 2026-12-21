@@ -416,3 +416,12 @@ Pengujian per tahap: `npm run typecheck`, `npx vite build web`, `npm run test:qu
 - Ukuran D1 (`lib_items` kecil; tumbuh terutama bila FTS5 aktif).
 - Panjang antrean moderasi dan waktu tunggu rata-rata.
 - Jumlah laporan per karya dan per pembuat.
+
+## Tab Template (Pustaka)
+
+- Tab pertama Pustaka adalah **Template**: katalog statis di sisi klien (tanpa server/migrasi) berisi template Game Studio (`GAME_TEMPLATES`, dimuat lazy) dan 4 template LKPD (Worksheet Studio). Tab **Karya guru** menampilkan karya guru lain dari katalog server.
+- Tombol "Gunakan template" menulis `localStorage['edu.template.impor']` = `{app, id|n, at}` lalu membuka studio. Studio mengambilnya sekali (kedaluwarsa 15 menit), menghapus kuncinya, dan membuat salinan baru.
+- Header setiap studio di `/akun` punya tombol **Template** yang membuka Pustaka.
+- Di Game Studio mode akun, katalog template bawah diganti kartu tautan ke Pustaka; mode mandiri tetap memakai grid lama.
+- "Rancang cepat dari materi" tertutup secara default.
+- Belum ada template untuk Kuis, RPP, dan Slide.

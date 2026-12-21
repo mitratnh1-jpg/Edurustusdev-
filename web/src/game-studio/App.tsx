@@ -409,6 +409,15 @@ export function App() {
   const results = dataMode === 'api' ? apiResults : store.results;
   const genreCatalog = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
   const templateList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
+  useEffect(() => {
+    let d: { app?: string; id?: string; at?: number } | null = null;
+    try { d = JSON.parse(localStorage.getItem('edu.template.impor') || 'null'); } catch { d = null; }
+    if (!d || d.app !== 'game-studio' || typeof d.id !== 'string' || Date.now() - (d.at || 0) > 900_000) return;
+    const id: string = d.id;
+    if (!templateList.some(t => t.id === id)) return;
+    try { localStorage.removeItem('edu.template.impor'); } catch { return; }
+    handleUseTemplate(id);
+  }, [templateList.length]);
   const activeRoomsCount = rooms.filter(r => r.status === 'waiting' || r.status === 'running').length;
 
   async function handleSaveGame(game: GameRecord) {
@@ -1365,6 +1374,15 @@ export function App() {
             </section>
 
 
+            {appMode === 'api' ? (
+              <section className="gs-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" aria-labelledby="gs-tpl-pustaka">
+                <div className="min-w-0">
+                  <h2 id="gs-tpl-pustaka" className="text-lg font-extrabold">Template Siap Pakai</h2>
+                  <p className="text-sm text-zinc-600">Semua contoh template game ada di Pustaka, bersama template LKPD dan karya guru lain.</p>
+                </div>
+                <a href="/akun/#pustaka" target="_top" className="gs-btn-primary px-4 py-2.5 text-sm text-center shrink-0">Buka Pustaka Template</a>
+              </section>
+            ) : (
             <section className="space-y-4">
               <div>
                 <h2 className="text-lg font-extrabold">Katalog Template Siap Pakai</h2>
@@ -1392,6 +1410,7 @@ export function App() {
                 })}
               </div>
             </section>
+            )}
           </div>
         ) : (
           <Suspense fallback={<PanelSkeleton />}>
