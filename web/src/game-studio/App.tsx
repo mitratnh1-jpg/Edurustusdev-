@@ -1164,7 +1164,7 @@ export function App() {
             </section>
             <section className="space-y-3" aria-labelledby="gs-pilih-game">
               <h2 id="gs-pilih-game" className="text-lg font-extrabold">Pilih Game</h2>
-              <div className={`grid grid-cols-2 sm:grid-cols-3 ${canCampaign ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3`}>
+              <div className={`grid grid-cols-2 sm:grid-cols-3 ${canCampaign ? 'lg:grid-cols-7' : 'lg:grid-cols-6'} gap-3`}>
                 {canCampaign && (
                   <button
                     type="button"
@@ -1196,6 +1196,17 @@ export function App() {
                     <span className="text-xs text-zinc-600 line-clamp-2">{gc.description}</span>
                   </button>
                 ))}
+                <a
+                  href="/game/greenway-3d/"
+                  target="_blank"
+                  rel="noopener"
+                  className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0 relative"
+                >
+                  <span className="absolute top-2 right-2 rounded-full bg-[#fde047] border border-[#1b216a] px-1.5 py-0.5 text-[9px] font-black text-[#1b216a]">BARU 3D</span>
+                  <GenreArt genre="kart-racing" />
+                  <span className="font-extrabold text-sm text-[#080b14] break-words">Nusantara Greenway 3D</span>
+                  <span className="text-xs text-zinc-600 line-clamp-2">Balapan kart 3D di sawah terasering. Prototipe, langsung main di browser tanpa kuota sesi.</span>
+                </a>
               </div>
             </section>
 
