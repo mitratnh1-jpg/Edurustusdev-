@@ -22,6 +22,7 @@
     "test:sadira": "node tests/sadira.mjs",
     "test:pulse": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/sadira-pulse.mjs",
     "test:play": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/play.mjs",
+    "test:notif": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/admin-notif.mjs",
     "test:android": "node tests/android-wrapper.mjs",
     "test:release": "node tests/android-wrapper.mjs --rilis",
     "test:app": "node tests/android-wrapper.mjs > /dev/null && node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/app-host.mjs",

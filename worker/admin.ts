@@ -9,6 +9,7 @@ import { adUnitCheck, checkAdSetting } from './ads';
 import { trafficReport } from './traffic';
 import { handleSadiraAdmin } from './sadira-admin';
 import { handleEduAdmin } from './edu';
+import { notifInit, notifStream } from './admin-notif';
 
 export type Admin = { email: string; role: 'admin' | 'editor' };
 const PER = 20;
@@ -101,6 +102,12 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (a === 'me') return json({ email: user.email, role: user.role });
   if (a === 'meta') return json({ entities: ENTITIES.filter(e => !e.adminOnly || user.role === 'admin'), settings: SETTINGS, statuses: STATUSES, editorStatuses: EDITOR_STATUSES });
 
+  if (a === 'notif') {
+    if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
+    if (method !== 'GET') return json({ error: 'method' }, 405);
+    if (b === 'stream') return notifStream(req, env, ctx, user.email);
+    return json(await notifInit(env, user.email), 200, { 'Cache-Control': 'no-store' });
+  }
   if (a === 'sadira') {
     if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
     const d = isWrite ? await body(req, 20_000) : null;
