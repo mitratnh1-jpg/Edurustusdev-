@@ -5,15 +5,23 @@
 <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
 <title>Nusantara Greenway 3D | RUtusDev</title>
 <meta name="description" content="Balapan kart 3D bertema Nusantara: sawah terasering, desa, dan air terjun. Mainkan langsung di browser, kendali sentuh mudah di HP.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f172a">
 <link rel="icon" type="image/png" href="index.icon.png">
 <link rel="stylesheet" href="mulai.css">
 </head>
 <body>
 <canvas id="canvas">Browser Anda tidak mendukung canvas.</canvas>
 <a id="keluar" href="/">Keluar</a>
+<div id="gerbang">
+<h1 id="gerbang-judul"></h1>
+<p id="gerbang-teks"></p>
+<button id="gerbang-main" type="button">Main (Layar Penuh)</button>
+</div>
 <div id="status">
 <h1>Nusantara Greenway 3D</h1>
-<p id="status-teks">Memuat game (sekitar 8 MB, hanya sekali)...</p>
+<p id="status-teks">Memuat game (sekitar 10 MB, hanya sekali)...</p>
 <progress id="status-progress"></progress>
 <div id="status-notice"></div>
 </div>

@@ -51,7 +51,10 @@ static func urai(mentah: String) -> Dictionary:
 			opsi.append(str(p).left(120))
 		if benar >= opsi.size():
 			continue
-		bersih.append({"tanya": str(s.get("tanya", "")).left(300), "pilihan": opsi, "benar": benar, "penjelasan": str(s.get("penjelasan", "")).left(300)})
+		var butir := {"tanya": str(s.get("tanya", "")).left(300), "pilihan": opsi, "benar": benar, "penjelasan": str(s.get("penjelasan", "")).left(300)}
+		if s.has("waktu"):
+			butir["waktu"] = clampi(int(s["waktu"]), 5, 60)
+		bersih.append(butir)
 		if bersih.size() >= MAKS_SOAL:
 			break
 	if bersih.is_empty():

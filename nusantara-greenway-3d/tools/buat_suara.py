@@ -295,6 +295,31 @@ def lambat():
     return lowpass(turun * 0.9 + udara, 0.35) * selimut(n, 0.01, 0.3)
 
 
+def langkah():
+    tt = t(0.16)
+    n = len(tt)
+    gedebuk = np.sin(2 * math.pi * (95 * tt - 120 * tt ** 2)) * np.exp(-tt * 45)
+    kerikil = bandpass(rng.standard_normal(n), 2300, 2600) * np.exp(-tt * 55) * 0.55
+    gesek = lowpass(rng.standard_normal(n), 0.18) * np.exp(-tt * 30) * 0.5
+    return (gedebuk + kerikil + gesek) * selimut(n, 0.002, 0.05)
+
+
+def mendarat():
+    tt = t(0.35)
+    n = len(tt)
+    debum = np.sin(2 * math.pi * (70 * tt - 60 * tt ** 2)) * np.exp(-tt * 16)
+    debu = bandpass(rng.standard_normal(n), 1400, 2200) * np.exp(-tt * 18) * 0.6
+    return (debum + debu) * selimut(n, 0.002, 0.12)
+
+
+def lompat():
+    tt = t(0.28)
+    n = len(tt)
+    frek = 260 + 520 * (tt / tt[-1]) ** 0.8
+    fase = 2 * math.pi * np.cumsum(frek) / SR
+    return (np.sin(fase) * 0.7 + np.sin(fase * 2) * 0.2) * np.exp(-tt * 7) * selimut(n, 0.004, 0.1)
+
+
 simpan("mesin.wav", mesin(), 0.7)
 simpan("drift.wav", decit(), 0.6)
 simpan("angin.wav", angin(), 0.6)
@@ -328,3 +353,6 @@ simpan("kotak_pecah.wav", kotak_pecah(), 0.8)
 simpan("lajur_turbo.wav", lajur_turbo(), 0.75)
 simpan("api_turbo.wav", api_turbo(), 0.7)
 simpan("lambat.wav", lambat(), 0.75)
+simpan("langkah.wav", langkah(), 0.6)
+simpan("mendarat.wav", mendarat(), 0.75)
+simpan("lompat.wav", lompat(), 0.6)

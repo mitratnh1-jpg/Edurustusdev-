@@ -75,3 +75,23 @@ Perbedaan yang masih ada: ekor kuda pink lebih tinggi dan tegak dari gambar; ram
 ## Status di game
 
 Model pink, merah dan biru dipakai `KartRig` di Nusantara Greenway 3D (lihat `docs/GREENWAY-3D-TABRAKAN-SUARA-EKSPRESI.md`). Model ungu `rutu_kart.glb` belum dipakai di game.
+
+## Versi berdiri untuk petualangan jalan kaki
+
+![RUTU berdiri](img/rutu-berdiri-3d.jpg)
+
+`RUTU_KARAKTER=<biru|pink|merah> xvfb-run -a blender -b -P k8_berdiri.py` (jalankan dari `tools/blender/rutu/`) membuka `k5_<warna>.blend`, lalu:
+- menghapus kart serta lengan dan kaki posisi duduk
+- membuat ulang badan (kemeja tanpa lengan menjulur), celana, lengan lurus (lengan kemeja, kulit, tangan), dan kaki (celana, betis, kaus kaki, sepatu, sol)
+- menggeser dasi, kerah, dan lencana 8 cm ke depan supaya badan berada di bawah kepala
+
+Kepala, rambut, dan bagian wajah sama persis dengan versi kart.
+
+| Objek | Pivot | Kegunaan |
+|---|---|---|
+| `DR_Body` | pinggul | Badan, celana, dasi, kerah, lencana. Induk semua bagian lain |
+| `DR_HeadPivot` | leher | Kepala dan rambut. Anak: `DR_Eye_L/R`, `DR_Brow_L/R`, `DR_Mouth` |
+| `DR_Arm_L`, `DR_Arm_R` | bahu | Lengan dan lencana lengan |
+| `DR_Leg_L`, `DR_Leg_R` | pinggul | Kaki dan sepatu |
+
+Ekspornya `rutu_<warna>_berdiri.glb`, sekitar 17–18 ribu segitiga dan 430–470 KB. Tinggi 2,3 m di Blender, dipakai dengan skala 0,9 di Godot.
