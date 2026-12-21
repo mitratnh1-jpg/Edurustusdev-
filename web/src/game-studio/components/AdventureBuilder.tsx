@@ -340,12 +340,12 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
-          <button type="button" onClick={() => choosePath('universal')} className="gs-card p-4 sm:p-5 text-left hover:border-[#0369a1] transition-colors space-y-1.5 min-w-0">
+          <button type="button" onClick={() => choosePath('universal')} className="gs-kartu-biru p-4 sm:p-5 text-left hover:border-[#0369a1] transition-colors space-y-1.5 min-w-0">
             <span className="block text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Cepat dan praktis</span>
             <span className="block text-base font-extrabold text-[#080b14]">Gunakan Dunia Universal</span>
             <span className="block text-sm text-zinc-700 break-words">Dunia dan cerita sudah disediakan. Pilih tema mapel, isi materi lewat prompt AI, peta tersusun otomatis dari mudah ke sulit.</span>
           </button>
-          <button type="button" onClick={() => choosePath('sendiri')} className="gs-card p-4 sm:p-5 text-left hover:border-[#0369a1] transition-colors space-y-1.5 min-w-0">
+          <button type="button" onClick={() => choosePath('sendiri')} className="gs-kartu-biru p-4 sm:p-5 text-left hover:border-[#0369a1] transition-colors space-y-1.5 min-w-0">
             <span className="block text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Kreativitas penuh</span>
             <span className="block text-base font-extrabold text-[#080b14]">Buat Petualangan Sendiri</span>
             <span className="block text-sm text-zinc-700 break-words">Tentukan judul, cerita, nama dan urutan dunia, tema visual, serta game untuk tiap dunia.</span>
@@ -494,7 +494,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
         </div>
 
         {builderMode === 'auto' ? (
-          <div className="gs-sand p-3 sm:p-4 space-y-2">
+          <div className="gs-kartu-biru p-3 sm:p-4 space-y-2">
             <label htmlFor="ab-pack" className="block text-xs font-semibold text-zinc-700">Tema petualangan (Dunia Universal)</label>
             <select id="ab-pack" className="gs-input sm:max-w-xs" value={pack} onChange={e => choosePack(e.target.value)}>
               {ADVENTURE_PACKS.map(pk => (
@@ -504,7 +504,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
             <p className="text-xs text-zinc-700 break-words">{packById(pack).story}</p>
           </div>
         ) : (
-          <div className="gs-sand p-3 sm:p-4 space-y-2">
+          <div className="gs-kartu-biru p-3 sm:p-4 space-y-2">
             <label htmlFor="ab-story" className="block text-xs font-semibold text-zinc-700">Cerita petualangan</label>
             <textarea id="ab-story" className="gs-input min-h-[72px]" value={story} maxLength={300} onChange={e => setStory(e.target.value)} placeholder="Tulis latar cerita singkat yang tampil di peta, misalnya: Kerajaan Angka kehilangan rumusnya..." />
             <p className="text-xs text-zinc-600">Ubah nama dunia, tema visual, urutan, dan game tiap dunia di daftar bawah.</p>
@@ -518,7 +518,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
             const isOpen = openWorldId === world.worldId;
             const gMeta = GENRE_CATALOG.find(g => g.id === level?.genre);
             return (
-              <div key={world.worldId} className="gs-card overflow-hidden">
+              <div key={world.worldId} className="gs-kartu-biru overflow-hidden">
                 <div className="p-4 flex flex-wrap items-center gap-3 justify-between">
                   <button
                     type="button"
@@ -766,7 +766,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
         </div>
       </section>
 
-      <section className="gs-card overflow-hidden">
+      <section className="gs-kartu-biru overflow-hidden">
         <button
           type="button"
           onClick={() => setBankOpen(v => !v)}
