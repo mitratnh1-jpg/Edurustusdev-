@@ -3,8 +3,8 @@ extends Camera3D
 
 var target: KartController
 var yaw := 0.0
-var jarak := 7.4
-var tinggi := 3.5
+var jarak := 5.6
+var tinggi := 2.9
 
 func ikuti(kart: KartController) -> void:
 	target = kart

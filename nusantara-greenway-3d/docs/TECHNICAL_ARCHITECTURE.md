@@ -43,3 +43,17 @@ Game ini bisa dimainkan di browser pada `/game/greenway-3d/`. Ekspor memakai God
 - `index.wasm` mentah 35 MB melebihi batas 25 MiB berkas statis Cloudflare, jadi disimpan sebagai `index.wasm.gz` (sekitar 8 MB). `web-shell/mulai.js` mengunduh berkas gz itu dan mendekompresnya di browser dengan `DecompressionStream`, lalu menyerahkannya ke mesin Godot.
 - `web-shell/` adalah halaman pembungkus buatan sendiri (tanpa skrip inline) agar patuh CSP. `web/public/_headers` punya aturan khusus untuk path ini: CSP diganti agar mengizinkan `wasm-unsafe-eval`.
 - Template ekspor yang dipakai: `web_nothreads_release.zip` dari Godot 4.3-stable.
+
+## Suara
+
+Semua suara dibuat sendiri dengan sintesis (`tools/buat_suara.py`, hasilnya di `assets/audio/*.wav`, total sekitar 180 KB), tanpa aset pihak lain. `scripts/core/audio_manager.gd` memutar: mesin (loop, nada naik mengikuti kecepatan), desis drift (loop, volume mengikuti status drift), hitung mundur dan "mulai", boost, benturan (terdeteksi dari penurunan kecepatan mendadak), penanda putaran, dan finis. Tombol "Suara" di bilah atas menyalakan atau mematikan bus utama dan tersimpan di `user://pengaturan.cfg`. Uji: `tests/smoke_suara.gd`.
+
+## Model 3D kart (KartRig) - prototipe RUTU
+
+Visual kart adalah rig 3D dari paket "RutusDev Nusantara 3D Character & Kart Rig 01" (`scripts/vehicle/kart_rig.gd`, menggantikan sprite 2D lama `kart_sprite.gd` yang tidak lagi dipakai). Bodi kart, empat roda terpisah, steering roda depan, kemiringan bodi, lampu, dan api knalpot berasal dari rig itu. Gambar RUTU asli dari Anda (`assets/rutu/`) dipasang di atasnya: wajah pengemudi (8 ekspresi: santai, fokus, tegang, semangat, gembira, terkejut, kedip, kecewa), kepala tampak belakang (dipotong dari gambar tampak belakang), setir, cakram roda emas, dan lampu belakang yang menyala lebih terang saat rem. Ekspresi dipilih dari keadaan balap (boost: gembira, drift: semangat, rem: tegang, tabrakan: terkejut).
+
+Ini prototipe RUTU: semua pembalap memakai pengemudi RUTU. KIRA, ARKA, dan DINA hanya berbeda warna bodi kart (`PALET`); model dan wajah khusus mereka menunggu aset. Lampu sorot dan lampu titik dari paket asli tidak dipakai (terlalu berat untuk HP); lampu memakai emisi saja. Potret 2D tetap dipakai di HUD. Uji tampilan: `tests/tangkap_rig.gd`.
+
+## Dinding pembatas
+
+Bentuk tabrakan kart berupa bola berjari-jari 1,2 m (sesuai lebar model), jadi badan kart berhenti di tepi dinding, tidak masuk ke dalamnya. Saat menabrak dinding dengan kecepatan masuk di atas 1,5 m/s, kart dipantulkan: arah hadap diputar 65% ke arah pantulan, kecepatan dikurangi, kart didorong menjauh dari dinding, dan pengemudi berekspresi terkejut. Uji otomatis: `tests/smoke_pantul.gd`.

@@ -11,6 +11,7 @@ var kamera: KartCamera
 var hud: RaceHud
 var sentuh: TouchControls
 var race: RaceManager
+var suara: AudioManager
 var menu: MenuKarakter
 var karts: Array[KartController] = []
 var dunia_siap := false
@@ -33,7 +34,7 @@ func _tampil_menu() -> void:
 	menu.dipilih.connect(mulai_balapan)
 
 func _bersihkan_balapan() -> void:
-	for n in [kamera, hud, sentuh, race]:
+	for n in [kamera, hud, sentuh, race, suara]:
 		if n != null:
 			n.queue_free()
 	for k in karts:
@@ -43,6 +44,7 @@ func _bersihkan_balapan() -> void:
 	hud = null
 	sentuh = null
 	race = null
+	suara = null
 
 func _buat_kart(sheet: String, nama: String, indeks: int, sisi: float) -> KartController:
 	var k := KartController.new()
@@ -89,6 +91,9 @@ func mulai_balapan(id: String) -> void:
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
 	race.pemain_selesai.connect(func() -> void: kart.ai = RivalController.new(trek, 0.8, 0.0))
+	suara = AudioManager.new()
+	add_child(suara)
+	suara.ikat(kart, race)
 	race.mulai_hitung_mundur(3.0)
 
 func _siapkan_lingkungan() -> void:
@@ -102,8 +107,9 @@ func _siapkan_lingkungan() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.93, 0.95, 1.0)
+	env.ambient_light_energy = 0.75
 	env.fog_enabled = true
 	env.fog_light_color = Color("e0f2fe")
 	env.fog_density = 0.0007
