@@ -3,7 +3,8 @@ extends Node
 
 signal skor_berubah
 
-const POSISI_GERBANG := [0.28, 0.55, 0.82]
+const POSISI_DERET := [0.28, 0.55, 0.82]
+const GESER_KOTAK := [-4.6, 0.0, 4.6]
 const PELUANG_RIVAL := 0.55
 
 var trek: TrackBuilder
@@ -11,26 +12,30 @@ var race: RaceManager
 var kart: KartController
 var bank: Dictionary = {}
 var antrean: Array = []
-var gerbang: Array[GerbangKuis] = []
+var deret: Array = []
+var indeks_deret: Array[int] = []
 var panel: PanelKuis
 var dilewati: Dictionary = {}
-var idx_lalu: Dictionary = {}
 var benar := 0
 var salah := 0
 var nomor := 0
+var hud: RaceHud
 
 func siapkan(t: TrackBuilder, r: RaceManager, pemain: KartController, data: Dictionary) -> void:
 	trek = t
 	race = r
 	kart = pemain
 	bank = data
-	for i in POSISI_GERBANG.size():
-		var g := GerbangKuis.new()
-		g.indeks = int(trek.jumlah * POSISI_GERBANG[i])
-		add_child(g)
-		var maju := trek.teruskan(g.indeks)
-		g.bangun(trek.titik[g.indeks], Vector3(maju.x, 0, maju.z).normalized(), TrackBuilder.LEBAR, i + 1)
-		gerbang.append(g)
+	for i in POSISI_DERET.size():
+		var idx := int(trek.jumlah * POSISI_DERET[i])
+		indeks_deret.append(idx)
+		var isi: Array[KotakPertanyaan] = []
+		for g: float in GESER_KOTAK:
+			var k := KotakPertanyaan.new()
+			add_child(k)
+			k.global_position = trek.titik[idx] + trek.kanan(idx) * g
+			isi.append(k)
+		deret.append(isi)
 	panel = PanelKuis.new()
 	add_child(panel)
 	panel.dijawab.connect(_saat_dijawab)
@@ -49,12 +54,11 @@ func _ambil_soal() -> Dictionary:
 		return {}
 	return antrean.pop_back()
 
-func _melewati(lama: int, baru: int, titik: int) -> bool:
-	if lama == baru:
-		return false
-	if baru > lama:
-		return lama < titik and baru >= titik
-	return lama < titik or baru >= titik
+func jumlah_kotak() -> int:
+	var n := 0
+	for isi in deret:
+		n += (isi as Array).size()
+	return n
 
 func _physics_process(_dt: float) -> void:
 	if race == null or race.tahap != RaceManager.Tahap.BERJALAN:
@@ -62,39 +66,40 @@ func _physics_process(_dt: float) -> void:
 	for p in race.pembalap:
 		if p.selesai:
 			continue
-		var lama: int = idx_lalu.get(p, p.idx)
-		idx_lalu[p] = p.idx
-		if absf(p.idx - lama) > trek.jumlah / 3:
-			continue
-		for i in gerbang.size():
-			var g := gerbang[i]
-			if not _melewati(lama, p.idx, g.indeks):
-				continue
-			var kunci := "%d:%d:%d" % [p.kart.get_instance_id(), p.putaran, i]
-			if dilewati.has(kunci):
-				continue
-			dilewati[kunci] = true
-			if p.kart == kart:
-				g.lewati()
-				_tanya()
-			elif randf() < PELUANG_RIVAL:
-				p.kart.waktu_boost = maxf(p.kart.waktu_boost, 1.2)
+		for i in deret.size():
+			for k: KotakPertanyaan in deret[i]:
+				if not k.kena(p.kart.global_position):
+					continue
+				k.ambil()
+				if p.kart == kart:
+					var kunci := "%d:%d" % [p.putaran, i]
+					if dilewati.has(kunci):
+						continue
+					dilewati[kunci] = true
+					_tanya()
+				elif randf() < PELUANG_RIVAL:
+					p.kart.waktu_boost = maxf(p.kart.waktu_boost, 1.2)
 
 func _tanya() -> void:
 	var s := _ambil_soal()
 	if s.is_empty():
 		return
 	nomor += 1
-	panel.tampil(s, "%s  ·  Gerbang %d" % [judul(), nomor])
+	panel.tampil(s, "%s  ·  Kotak Pertanyaan %d" % [judul(), nomor])
 
 func _saat_dijawab(hasil: bool) -> void:
 	if hasil:
 		benar += 1
-		kart.waktu_boost = maxf(kart.waktu_boost, 1.8)
-		kart.kecepatan = maxf(kart.kecepatan, kart.stats.kecepatan_maks * 0.8)
+		kart.waktu_boost = maxf(kart.waktu_boost, 2.4)
+		kart.kecepatan = maxf(kart.kecepatan, kart.stats.boost_kecepatan * 0.9)
 		kart.reaksi("senang")
+		if hud != null:
+			hud.tampil_turbo("TURBO!", Color("fde047"))
 	else:
 		salah += 1
-		kart.kecepatan *= 0.55
+		kart.kecepatan *= 0.45
+		kart.waktu_boost = 0.0
 		kart.reaksi("sedih")
+		if hud != null:
+			hud.tampil_turbo("MELAMBAT...", Color("93c5fd"))
 	skor_berubah.emit()

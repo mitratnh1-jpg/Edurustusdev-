@@ -21,6 +21,7 @@ var dasar_y := 0.0
 var pusat_desa := Vector3.ZERO
 var vegetasi: Vegetasi
 var jembatan: Jembatan
+var jembatan_kabel: JembatanKabel
 var asap_gunung: CPUParticles3D
 var penanda := {}
 
@@ -39,6 +40,9 @@ func bangun(t: TrackBuilder) -> void:
 	jembatan = Jembatan.new()
 	add_child(jembatan)
 	jembatan.bangun(trek, [Vector3(pusat_desa.x, pusat_desa.z, 48.0)], self)
+	jembatan_kabel = JembatanKabel.new()
+	add_child(jembatan_kabel)
+	jembatan_kabel.bangun(trek)
 	_buat_pegunungan()
 	_buat_air_terjun()
 	_buat_candi()
@@ -241,6 +245,8 @@ func _buat_pegunungan() -> void:
 	_buat_asap(penanda["gunung_api"])
 
 func _menimpa_sungai(p: Vector3, jari: float) -> bool:
+	if Jembatan.jarak_laut(p.x, p.z) + jari * 0.75 > -20.0:
+		return true
 	if jembatan == null:
 		return false
 	var sumber: Vector3 = jembatan.penanda.get("gunung_sumber", Vector3(1e6, 0, 1e6))
@@ -258,10 +264,13 @@ func _cincin_bukit(st: SurfaceTool, rng: RandomNumberGenerator) -> void:
 	for s in sisi:
 		var a := TAU * float(s) / float(sisi)
 		var h := 22.0 + 18.0 * sin(a * 5.0 + 1.0) + 12.0 * sin(a * 11.0) + rng.randf_range(-4.0, 4.0)
+		var redam := clampf(-Jembatan.jarak_laut(cos(a) * 600.0, sin(a) * 600.0) / 160.0, 0.0, 1.0)
 		dalam.append(Vector3(cos(a) * 560.0, dasar_y - 1.0, sin(a) * 560.0))
-		luar.append(Vector3(cos(a) * 640.0, dasar_y + h, sin(a) * 640.0))
+		luar.append(Vector3(cos(a) * 640.0, dasar_y - 1.0 + (h + 1.0) * redam, sin(a) * 640.0))
 	for s in sisi:
 		var s2 := (s + 1) % sisi
+		if Jembatan.jarak_laut((dalam[s] as Vector3).x, (dalam[s] as Vector3).z) > 0.0 and Jembatan.jarak_laut((dalam[s2] as Vector3).x, (dalam[s2] as Vector3).z) > 0.0:
+			continue
 		var arah := -(dalam[s] as Vector3)
 		Rakit.segi3(st, dalam[s], dalam[s2], luar[s2], arah + Vector3.UP * 300.0, Color("3f6a34"))
 		Rakit.segi3(st, dalam[s], luar[s2], luar[s], arah + Vector3.UP * 300.0, Color("4a7440"))

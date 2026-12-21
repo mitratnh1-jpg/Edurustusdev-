@@ -21,6 +21,7 @@ func _physics_process(_dt: float) -> bool:
 	frame += 1
 	if frame == 5:
 		main.menu.kuis_aktif = false
+		main.intro_aktif = false
 		main.mulai_balapan("rutu")
 	if main.suara != null:
 		for p in main.suara.efek:

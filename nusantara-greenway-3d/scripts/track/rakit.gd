@@ -23,7 +23,7 @@ static func segi3(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, arah: Vec
 		st.set_uv(uvs[k])
 		st.add_vertex(urut[k])
 
-static func segi3_halus(st: SurfaceTool, titik_warna: Array, normal: Array) -> void:
+static func segi3_halus(st: SurfaceTool, titik_warna: Array, normal: Array, uv := []) -> void:
 	var a: Vector3 = titik_warna[0][0]
 	var b: Vector3 = titik_warna[1][0]
 	var c: Vector3 = titik_warna[2][0]
@@ -34,7 +34,7 @@ static func segi3_halus(st: SurfaceTool, titik_warna: Array, normal: Array) -> v
 	for k in urut:
 		st.set_color(titik_warna[k][1])
 		st.set_normal(normal[k])
-		st.set_uv(Vector2.ZERO)
+		st.set_uv(uv[k] if uv.size() == 3 else Vector2.ZERO)
 		st.add_vertex(titik_warna[k][0])
 
 static func segi4(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, arah: Vector3, warna: Color) -> void:
@@ -55,6 +55,14 @@ static func kotak(st: SurfaceTool, t: Transform3D, ukuran: Vector3, warna: Color
 		var d: Vector3 = p[f[3]]
 		var tengah := (a + b + c + d) / 4.0
 		segi4(st, a, b, c, d, tengah - pusat, warna)
+
+static func balok(st: SurfaceTool, a: Vector3, b: Vector3, lebar: float, tebal: float, warna: Color, samping := Vector3.RIGHT) -> void:
+	var y := b - a
+	var panjang := y.length()
+	y = y / panjang
+	var x := (samping - y * samping.dot(y)).normalized()
+	var z := x.cross(y).normalized()
+	kotak(st, Transform3D(Basis(x, y, z), (a + b) / 2.0), Vector3(lebar, panjang, tebal), warna)
 
 static func limas(st: SurfaceTool, t: Transform3D, bawah: Vector2, atas: Vector2, tinggi: float, warna: Color, alas := false) -> void:
 	var b := [Vector3(-bawah.x, 0, -bawah.y), Vector3(bawah.x, 0, -bawah.y), Vector3(bawah.x, 0, bawah.y), Vector3(-bawah.x, 0, bawah.y)]

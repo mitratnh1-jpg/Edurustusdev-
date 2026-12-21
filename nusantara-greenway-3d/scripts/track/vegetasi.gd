@@ -20,9 +20,12 @@ func bangun(t: TrackBuilder, zona_hindari: Array) -> void:
 	_tanam("pisang", pisang, 54, 0.5, 18.0, 0.9, 1.25)
 	_tanam("rindang", rindang, 120, 8.0, 300.0, 0.8, 1.3)
 	_tanam("bambu", bambu, 22, 4.0, 60.0, 0.85, 1.2)
+	_tanam_pantai(kelapa, 46)
 
 func _boleh(x: float, z: float, dekat: float, jauh: float) -> bool:
 	if Vector2(x, z).length() > 470.0:
+		return false
+	if Jembatan.jarak_laut(x, z) > -14.0:
 		return false
 	if EnvironmentBuilder.di_zona_teras(x, z):
 		return false
@@ -57,6 +60,38 @@ func _tanam(nama: String, meshes: Array, total: int, dekat: float, jauh: float, 
 		per[n % meshes.size()].append(Transform3D(b, Vector3(x, trek.tanah_y() - 0.15, z)))
 		n += 1
 	jumlah_tanam[nama] = n
+	_pasang(meshes, per)
+
+func _tanam_pantai(meshes: Array, total: int) -> void:
+	var per: Array = []
+	for m in meshes:
+		per.append([])
+	var n := 0
+	var coba := 0
+	while n < total and coba < total * 30:
+		coba += 1
+		var t := rng.randf_range(-420.0, 420.0)
+		var p := Jembatan.titik_pantai(t, trek.tanah_y() - 0.15, rng.randf_range(-30.0, -9.0))
+		if EnvironmentBuilder.di_zona_teras(p.x, p.z):
+			continue
+		var kena := false
+		for h in hindari:
+			var z3: Vector3 = h
+			if Vector2(p.x - z3.x, p.z - z3.y).length() < z3.z:
+				kena = true
+				break
+		if kena:
+			continue
+		var s := rng.randf_range(0.9, 1.2)
+		var a := Jembatan.arah_laut()
+		var condong := Basis(Vector3(-a.z, 0, a.x), rng.randf_range(0.05, 0.2))
+		var b := (condong * Basis(Vector3.UP, rng.randf() * TAU)).scaled(Vector3(s, s, s))
+		per[n % meshes.size()].append(Transform3D(b, p))
+		n += 1
+	jumlah_tanam["kelapa_pantai"] = n
+	_pasang(meshes, per)
+
+func _pasang(meshes: Array, per: Array) -> void:
 	for k in meshes.size():
 		var daftar: Array = per[k]
 		if daftar.is_empty():

@@ -38,6 +38,8 @@ var bahan_wajah: StandardMaterial3D
 var tekstur_wajah: Dictionary = {}
 var nama_wajah := ""
 var api_knalpot: Array[MeshInstance3D] = []
+var cahaya_turbo: OmniLight3D
+var fase_api := 0.0
 var lampu_rem: Array[MeshInstance3D] = []
 var bayangan: MeshInstance3D
 var asap: CPUParticles3D
@@ -130,6 +132,14 @@ func _ready() -> void:
 		_bangun_kart()
 		_bangun_pengemudi()
 	_bangun_efek()
+	cahaya_turbo = OmniLight3D.new()
+	cahaya_turbo.light_color = Color("ff8a2a")
+	cahaya_turbo.omni_range = 5.0
+	cahaya_turbo.light_energy = 0.0
+	cahaya_turbo.shadow_enabled = false
+	cahaya_turbo.position = Vector3(0, 0.6, 1.5) * SKALA
+	cahaya_turbo.visible = false
+	akar.add_child(cahaya_turbo)
 
 func _bangun_kart() -> void:
 	var utama := _warna("badan")
@@ -339,8 +349,13 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 		r.rotate_x(putar)
 	for r in roda_depan:
 		r.rotation.y = lerpf(r.rotation.y, -kemudi_visual * PUTAR_KEMUDI_MAKS, 1.0 - exp(-10.0 * dt))
+	fase_api += dt * 40.0
+	var kedip := 1.0 + 0.25 * sin(fase_api) + 0.15 * sin(fase_api * 2.7)
 	for a in api_knalpot:
 		a.visible = boost
+		a.scale = Vector3(kedip, kedip, 1.0 + 0.6 * kedip) if boost else Vector3.ONE
+	cahaya_turbo.light_energy = lerpf(cahaya_turbo.light_energy, 2.2 * kedip if boost else 0.0, 1.0 - exp(-16.0 * dt))
+	cahaya_turbo.visible = cahaya_turbo.light_energy > 0.05
 	for l in lampu_rem:
 		(l.material_override as StandardMaterial3D).albedo_color = Color(1.5, 1.2, 1.2) if rem else Color(0.72, 0.72, 0.72)
 	asap.emitting = drift
