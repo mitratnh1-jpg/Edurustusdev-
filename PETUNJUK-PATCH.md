@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Quiz Racing 2.0 fase 6: validasi, kurangi gerakan, dan regresi.** Diverifikasi di peramban: mode kurangi gerakan (jalan lurus, tanpa efek gerak), tiga kualitas grafis (resolusi kanvas turun pada Rendah), balapan penuh sampai finis, alur Free, dan menu jeda di 320 px. Seluruh uji lulus (`test:race` kini 129 uji). Daftar yang belum dibuat ada di `docs/QUIZ-RACING-2.md`.
 - **Quiz Racing 2.0 fase 5 (sebagian): rival berkarakter dan near miss.**
   - **Rival:** tiga karakter (Agresif, Defensif, Adaptif) dengan keputusan jalur, kecepatan, dan Turbo yang berbeda; rival pengejar di 80% lintasan kini berlabel BOSS. Kecepatan dibatasi dan rival tidak berbagi jalur dengan pemain pada jarak dekat, jadi tetap bisa dikalahkan.
   - **Near miss:** lolos tipis dari penghalang memberi tambahan Turbo kecil dan label NEAR MISS. Tanpa tambahan skor atau XP.

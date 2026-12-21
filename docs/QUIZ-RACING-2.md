@@ -81,6 +81,16 @@ Berkas: `racing/rivalAI.ts`, diuji `tests/racing-rival.mjs` (21 uji).
 - **Knowledge Gate:** perilaku yang sudah ada dipertahankan dan sesuai spek: penghalang, genangan, dan gerbang bergerak tidak diletakkan dalam 260 satuan dari gerbang pertanyaan, jarak ke gerbang tampil di HUD, dan jawaban dinilai server lewat `onSubmitAnswer`.
 - **Belum dibuat dari daftar spek:** Time Trial, Route Challenge, Drift Challenge, Boss Race penuh (saat ini boss = rival pengejar di 80% lintasan), XP Skill dari drift sempurna, dan Recovery Bonus baru. Alasannya antara lain menyangkut pemberian XP dan skor yang diatur server, jadi perlu keputusan tersendiri agar tidak ada pemberian ganda.
 
-## Belum dikerjakan (tahap berikutnya)
+## Fase 6: validasi dan rilis
 
-Mesin segmen jalan dan proyeksi pseudo-3D, drift, kepribadian lawan (agresif, defensif, adaptif), perbaikan Knowledge Gate, visual lingkungan per zona, near miss, time trial, route challenge, boss race, tingkat kualitas grafis, dan optimasi lanjutan.
+- **Kurangi gerakan:** tikungan, tanjakan, dorongan tikungan, kemiringan kamera, paralaks, miring badan mobil, dan partikel dimatikan (diverifikasi di peramban dengan `prefers-reduced-motion`: jalan lurus, tanpa galat).
+- **Kinerja:** satu loop `requestAnimationFrame`; `updateRoadView` memakai larik yang dipakai ulang tanpa alokasi baru; proyeksi dua arah memakai pencarian biner 16 langkah. Di peramban uji (rasterisasi perangkat lunak, 390 × 844, DPR 2) semua kualitas stabil 60 FPS; resolusi kanvas turun menjadi 488 × 1055 (Rendah), 683 × 1477 (Sedang), 780 × 1688 (Tinggi), jadi piksel yang digambar Rendah sekitar 26% dari Tinggi. Angka ini bukan pengukuran perangkat nyata.
+- **Regresi yang dijalankan:** `typecheck` (hanya 23 galat lama di `materiHtml.ts`), `vite build`, `test:race` (129 uji), `test:game`, `test:smoke`, `test:edu`, `test:quiz`, `test:worksheet`, `test:android`, balapan penuh sampai finis di peramban (lima zona, semua gerbang dijawab, hasil dan XP tampil), alur Free sampai berkas HTML mandiri, tata letak menu jeda di 320 px. Ukuran `pemain.js` Free sekitar 504 KB.
+
+## Belum dikerjakan
+
+- **Tantangan:** Time Trial, Route Challenge, Drift Challenge, Boss Race penuh (saat ini boss adalah rival pengejar di 80% lintasan), XP Skill dari drift sempurna, dan Recovery Bonus baru. XP dan skor diatur server, jadi butuh keputusan agar tidak ada pemberian ganda.
+- **HUD dan kontrol:** tombol REM dan indikator energi di HUD (indikator drift saat ini digambar di kanvas dekat mobil).
+- **Visual:** efek cuaca dan lingkungan per zona yang lebih kaya (saat ini paralaks, hujan, permukaan jalan), efek tabrakan baru, object pooling penuh untuk objek lintasan.
+- **Konfigurasi:** `RaceConfig` terpusat satu berkas (saat ini terbagi di `vehicleHandling.ts`, `roadTrack.ts`, `graphicsQuality.ts`, dan profil kesulitan yang sudah ada).
+- **Perangkat nyata:** pengujian di ponsel kelas menengah dan rendah, sentuhan ganda pada perangkat fisik, dan penyetelan angka karakter kendaraan.
