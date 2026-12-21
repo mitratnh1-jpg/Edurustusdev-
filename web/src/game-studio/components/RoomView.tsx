@@ -5,7 +5,7 @@ import { Copy, Download, Play, Plus, Square, UserX, Users } from 'lucide-react';
 import { tglPendek } from '../../lib/tanggal';
 import { GENRE_CATALOG } from '../templates';
 import { resolveGenre } from '../contentAdapter';
-import type { AppMode, GameRecord, RoomRecord } from '../types';
+import type { AppMode, ClassQuota, GameRecord, RoomRecord } from '../types';
 
 interface RoomViewProps {
   mode: AppMode;
@@ -17,6 +17,7 @@ interface RoomViewProps {
   onSetStatus: (code: string, status: RoomRecord['status']) => void;
   onKick: (code: string, participantId: string) => void;
   onOpenJoinDemo: (code: string) => void;
+  classQuota?: ClassQuota | null;
 }
 
 const STATUS_LABEL: Record<RoomRecord['status'], string> = {
@@ -36,10 +37,11 @@ export function RoomView({
   onSetStatus,
   onKick,
   onOpenJoinDemo,
+  classQuota,
 }: RoomViewProps) {
   const [selectedGameId, setSelectedGameId] = useState(games[0]?.id || '');
   const [durationMin, setDurationMin] = useState(60);
-  const [maxPlayers, setMaxPlayers] = useState(20);
+  const [maxPlayers, setMaxPlayers] = useState(40);
   const [activeCode, setActiveCode] = useState(rooms[0]?.code || '');
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState('');
@@ -152,19 +154,18 @@ export function RoomView({
               disabled={mode === 'api'}
               onChange={e => setMaxPlayers(Number(e.target.value))}
             >
-              <option value={20}>20 murid (Dasar)</option>
-              {mode === 'local' && (
-                <>
-                  <option value={30}>30 murid (Simulasi add-on)</option>
-                  <option value={40}>40 murid (Simulasi add-on)</option>
-                  <option value={50}>50 murid (Simulasi add-on)</option>
-                  <option value={100}>100 murid (Simulasi uji beban)</option>
-                </>
-              )}
+              {mode === 'local' && <option value={20}>20 murid</option>}
+              {mode === 'local' && <option value={30}>30 murid</option>}
+              <option value={40}>40 murid (maksimum)</option>
             </select>
           </div>
         </div>
 
+        {mode === 'api' && classQuota && (
+          <p className="text-xs font-semibold text-[#0369a1] break-words">
+            Sisa jatah ruang kelas: {classQuota.monthlyLeft} dari {classQuota.limit} sesi bulan ini{classQuota.creditsLeft > 0 ? `, ditambah ${classQuota.creditsLeft} sesi tambahan` : ''}. Satu sesi terpakai saat Anda menekan Mulai.
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-zinc-600">
             {mode === 'api'

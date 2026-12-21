@@ -116,8 +116,11 @@ export async function fetchTeacherQuota(): Promise<TeacherQuota> {
     limits: TeacherQuota['limits'];
     usage: TeacherQuota['usage'];
     active_games: number;
+    class_quota?: { limit: number; used: number; monthly_left: number; credits_left: number; remaining: number; credit_expires_at: string | null } | null;
   }>('me', { method: 'GET' }, token);
+  const cq = data.class_quota;
   return {
+    classQuota: cq ? { limit: cq.limit, used: cq.used, monthlyLeft: cq.monthly_left, creditsLeft: cq.credits_left, remaining: cq.remaining, creditExpiresAt: cq.credit_expires_at } : null,
     tier: data.tier,
     limits: data.limits,
     usage: data.usage,
@@ -235,6 +238,7 @@ export type ProgressPayload =
   | { type: 'answer'; missionId: string; answerIndex: number }
   | { type: 'sort'; itemId: string; categoryIndex: number }
   | { type: 'star'; starsCount: number }
+  | { type: 'race'; place: number }
   | { type: 'finish' };
 
 export async function sendSoloProgressApi(
@@ -445,7 +449,7 @@ export async function joinRoomApi(
 export async function heartbeatRoomApi(
   code: string,
   studentToken: string,
-): Promise<{ ok: boolean; status: RoomRecord['status']; participant_status: Participant['status'] }> {
+): Promise<{ ok: boolean; status?: RoomRecord['status']; participant_status?: Participant['status'] }> {
   return reqJson(
     `rooms/${encodeURIComponent(code.toUpperCase())}/heartbeat`,
     { method: 'POST' },
@@ -453,16 +457,22 @@ export async function heartbeatRoomApi(
   );
 }
 
+let lastActivityAt = 0;
+
+export const lastRoomActivity = () => lastActivityAt;
+
 export async function sendRoomProgressApi(
   code: string,
   studentToken: string,
   payload: ProgressPayload,
 ): Promise<ProgressResponse> {
-  return reqJson<ProgressResponse>(
+  const res = await reqJson<ProgressResponse>(
     `rooms/${encodeURIComponent(code.toUpperCase())}/progress`,
     { method: 'POST', body: JSON.stringify(payload) },
     studentToken,
   );
+  lastActivityAt = Date.now();
+  return res;
 }
 
 export async function fetchCatalogApi(): Promise<{ genres: { id: string; name: string; enabled: boolean }[] }> {

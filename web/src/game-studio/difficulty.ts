@@ -213,6 +213,10 @@ export function difficultySummaryForGenre(
     const density = level === 'easy' ? 'jarang' : level === 'hard' ? 'rapat' : 'sedang';
     return `Kecepatan ${pace.toLowerCase()} · rintangan ${density} · perlambatan ${p.quizRacing.slowDuration} dtk.`;
   }
+  if (genre === 'kart-racing') {
+    const rival = level === 'easy' ? 'lambat' : level === 'hard' ? 'agresif' : 'seimbang';
+    return `Rival ${rival} · 3 putaran · 3 gerbang soal per putaran.`;
+  }
   if (genre === 'mystery-island-3d') {
     const hintText = p.island3d.showHints ? 'petunjuk tersedia' : 'tanpa petunjuk';
     return `Laju penjelajahan ${p.island3d.moveSpeed.toFixed(1)} · ${hintText} · skor ulang ${Math.round(p.island3d.retryMultiplier * 100)}%.`;

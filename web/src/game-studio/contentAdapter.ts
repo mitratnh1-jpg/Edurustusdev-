@@ -24,7 +24,7 @@ export interface IslandZoneStage {
 
 export function resolveGenre(cfg?: GameConfig | null, explicit?: GameGenre): GameGenre {
   const raw = explicit || cfg?.genre;
-  if (raw === 'sort-match' || raw === 'mystery-escape' || raw === 'quiz-racing' || raw === 'mystery-island-3d') return raw;
+  if (raw === 'sort-match' || raw === 'mystery-escape' || raw === 'quiz-racing' || raw === 'mystery-island-3d' || raw === 'kart-racing') return raw;
   return 'platform';
 }
 

@@ -608,3 +608,23 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
 ## Kartu editor Game Studio seragam dengan editor slide
 
 Kartu di `EditorView.tsx` dan `AdventureBuilder.tsx` memakai kelas `gs-kartu-biru` (biru langit 15% dengan garis biru, sama dengan `KARTU_BIRU` editor slide). Panel yang dibuka tetap putih agar isian terbaca. Tidak ada perubahan database.
+
+## Rutusdev Kart Racing: fase 0 dan 1 (prototipe)
+
+Modul baru `web/src/game-studio/games/kart-racing/` dengan Phaser 4.3.0 (dependensi baru, dikunci, dimuat lazy). Dibuka lewat `?kart=prototipe`. Quiz Racing tidak diubah. Detail dan daftar yang belum dibuat ada di `docs/KART-RACING.md`. Tes: `npm run test:kart`. Tidak ada migrasi D1 dan tidak ada beban server tambahan.
+
+## Kart Racing lanjutan: ramp, shortcut, respawn, 3 rival AI, item, Knowledge Racing
+
+Menambah ramp dan lompatan, jalur pintas tanah, respawn, tiga rival AI berkarakter, tabrakan antar kart, peringkat, empat item, dan mode Knowledge Racing yang memakai kontrak soal, XP, dan Recovery yang sudah ada. Detail di `docs/KART-RACING.md`. Tes: `npm run test:kart` (83 pengujian). Tidak ada dependensi baru, tidak ada migrasi D1, tidak ada perubahan Worker dan tidak ada beban server tambahan.
+
+## Kart Racing masuk katalog dan turnamen kelas
+
+Genre `kart-racing` terdaftar di katalog, editor, dan paket PRO, Game Solo, serta Game Class. Free tetap hanya Quiz Racing; PRO Terbatas tidak mendapat Kart Racing. Di ruang kelas, solo berbayar, dan tautan, game memaksa Knowledge Racing dan jawaban dinilai server. Server menambahkan bonus podium (60, 40, 20 poin) lewat kiriman `race`, minimal 70 detik sejak sesi mulai, sekali per sesi, dan skor maksimum bertambah 60. **Jalankan migrasi D1 `0041_game_studio_kart`** (`docs/migrasi/0041_game_studio_kart.md`) agar paket berbayar menerima genre ini. Tidak ada polling, cron, atau tabel baru. Detail ada di `docs/KART-RACING.md`.
+
+## Efisiensi kelas live, batas 40 murid, dan jatah sesi kelas
+
+- Batas ruang kelas 40 murid (`MAX_ROOM_PLAYERS`) dan jatah sesi kelas per bulan (PRO 4, Game Class 20) di `tier_limits.class_sessions_month`. Satu sesi dihitung saat guru menekan Mulai, atomik, dikembalikan bila ruang ditutup dengan kurang dari 2 murid. Paket sesi tambahan 10 sesi Rp10.000 (90 hari) lewat tabel `edu_game_class_credits` dan `POST /api/admin/game/credits`. Add-on kapasitas 30/50/100 dihapus dari tampilan dan data harga.
+- Efisiensi (P0 dokumen): batas laju per token dan per kode ruang (binding `RATE_LIMITER_GAME_TOKEN` 2010 dan `RATE_LIMITER_GAME_ROOM` 2011 di `wrangler.jsonc`), cache `module_enabled` dan `tier_limits` 30 detik, heartbeat 120 detik dengan satu UPDATE, polling ruang tunggu 8 detik dan papan skor 10 detik dengan jeda tab tersembunyi, jitter, dan backoff, cache Cache API 3 detik untuk info ruang, gabung event bintang tiap 15 detik. Migrasi harga Supabase diperbaiki (baris `game_capacity_price_*` dihapus, bukan dimasukkan).
+- **Migrasi D1 wajib sebelum rilis:** `0042_game_studio_jatah_kelas` dan `0043_game_studio_indeks_kinerja` (SQL dan cara mengembalikan di `docs/migrasi/`). **Binding rate limiter baru** harus ikut terdeploy (`wrangler.jsonc`).
+- Dampak beban: heartbeat turun dari 4 pernyataan D1 menjadi 1 dan dari 180 menjadi paling banyak 45 per murid per 90 menit; polling berkurang; tidak ada cron atau polling baru. Perkiraan hitungan (belum diukur di bawah beban nyata) ada di `docs/GAME-STUDIO.md`.
+- Belum dikerjakan: P1 dokumen (gabung SELECT dan cache konfigurasi di `progress`, pengaman penulisan bersamaan, beacon kunjungan `visit.js`).

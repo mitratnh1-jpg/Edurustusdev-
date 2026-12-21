@@ -1,4 +1,4 @@
-export type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d';
+export type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d' | 'kart-racing';
 export type SortMode = 'classic' | 'timed' | 'challenge';
 export type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
 export type GameTheme = 'hutan' | 'sekolah' | 'bengkel' | 'laboratorium' | 'nusantara';
@@ -72,6 +72,7 @@ export interface TeacherQuota {
     rooms_created: number;
   };
   activeGames: number;
+  classQuota: ClassQuota | null;
 }
 
 export type AppMode = 'checking' | 'api' | 'local';
@@ -320,6 +321,7 @@ export interface TierMeta {
   activeRooms: number;
   roomMinutes: number;
   multiplayer: boolean;
+  classSessionsMonth?: number;
   storage: string;
   linksLabel: string;
   reportLabel: string;
@@ -327,11 +329,13 @@ export interface TierMeta {
   ctaHref: string;
 }
 
-export interface CapacityAddon {
-  capacity: number;
-  totalMonthly: number;
-  addonMonthly: number;
-  note: string;
+export interface ClassQuota {
+  limit: number;
+  used: number;
+  monthlyLeft: number;
+  creditsLeft: number;
+  remaining: number;
+  creditExpiresAt: string | null;
 }
 
 export interface EngineSnapshot {
@@ -350,6 +354,7 @@ export interface EngineSnapshot {
   elapsedSec: number;
   nearbyMissionId: string | null;
   status: 'playing' | 'mission' | 'finished';
+  racePlace?: number;
 }
 
 export interface StudioStore {

@@ -337,6 +337,7 @@ export function recommendGenreForSlice(missions: Mission[], fallback: GameGenre)
     'mystery-escape': 0,
     'quiz-racing': 0,
     'mystery-island-3d': 0,
+    'kart-racing': 0,
   };
   for (const m of missions) {
     tally[recommendGenreForMission(m).genre] += 1;
