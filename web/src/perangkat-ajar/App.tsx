@@ -17,6 +17,7 @@ const WelcomeModal = lazy(() => import('./workflow/WelcomeModal').then((m) => ({
 const SchoolIdentityModal = lazy(() => import('./rpp/components/SchoolIdentityModal').then((m) => ({ default: m.SchoolIdentityModal })));
 const GuidelineModal = lazy(() => import('./rpp/components/GuidelineModal').then((m) => ({ default: m.GuidelineModal })));
 const RppTableEditorModal = lazy(() => import('./rpp/components/RppTableEditorModal').then((m) => ({ default: m.RppTableEditorModal })));
+import { bacaKonteksTemplate } from './rpp/utils/templateImpor';
 const ExcelGuideAndAiPromptModal = lazy(() => import('./rpp/components/ExcelGuideAndAiPromptModal').then((m) => ({ default: m.ExcelGuideAndAiPromptModal })));
 
 /** Saat peramban menganggur, unduh potongan langkah lain agar berpindah langkah terasa instan. */
@@ -52,6 +53,12 @@ const urlFor = (v: View, depth: number): string => {
 export default function App() {
   const ws = useWorkspace();
   useToolEvents(ws.step, ws.units.length);
+  useEffect(() => {
+    if (!bacaKonteksTemplate()) return;
+    ws.dismissWelcome();
+    ws.setIsExcelGuideModalOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(prefetchSteps, { timeout: 4000 }); else setTimeout(prefetchSteps, 2500);

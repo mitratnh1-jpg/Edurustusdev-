@@ -4,7 +4,7 @@ import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kir
 import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
-import { hapusDataStudio, kosong, KIRIM_DATA_KOSONG, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
+import { ambilTemplateSlide, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
 
 const SlideEditor = lazy(() => import('../perangkat-ajar/workflow/SlideEditor').then((m) => ({ default: m.SlideEditor })));
 const KirimNilaiPanel = lazy(() => import('../perangkat-ajar/workflow/KirimNilaiPanel').then((m) => ({ default: m.KirimNilaiPanel })));
@@ -39,6 +39,12 @@ export default function App() {
     tunda.current = window.setTimeout(() => setGagalSimpan(!simpanDataStudio(data)), 400);
     return () => window.clearTimeout(tunda.current);
   }, [data]);
+  useEffect(() => {
+    const t = ambilTemplateSlide();
+    if (!t) return;
+    if (muatDataStudio() && !window.confirm('Ganti media yang sedang dikerjakan dengan template ini? Unduh HTML-nya lebih dulu bila masih diperlukan.')) return;
+    setData(dataDariTemplate(t));
+  }, []);
   useEffect(() => { if (!info) return; const t = window.setTimeout(() => setInfo(''), 6000); return () => window.clearTimeout(t); }, [info]);
 
   const unit = useMemo(() => unitDari(data?.judul ?? ''), [data?.judul]);
