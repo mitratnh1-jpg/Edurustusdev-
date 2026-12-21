@@ -10,11 +10,20 @@ const ok = (c, n) => { if (c) { pass++; console.log('PASS', n); } else { fail++;
 const dir = mkdtempSync(join(tmpdir(), 'kart-'));
 const entry = join(dir, 'in.ts');
 const root = process.cwd() + '/web/src/game-studio/games/kart-racing';
-writeFileSync(entry, ['kart/kartPhysics', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'core/isoProjection', 'config/sprites'].map(f => `export * from '${root}/${f}';`).join('\n'));
+writeFileSync(entry, ['kart/kartPhysics', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'core/isoProjection', 'config/sprites', 'core/Emotion'].map(f => `export * from '${root}/${f}';`).join('\n'));
 const out = join(dir, 'out.mjs');
 await build({ entryPoints: [entry], bundle: true, outfile: out, format: 'esm', platform: 'node', logLevel: 'error' });
 const M = await import(out);
 
+const base0 = { finished: false, place: 1, racers: 4, crashed: false, boosting: false, drifting: false, nearFinish: false, speedFrac: 0.2 };
+ok(M.pickEmotion(base0) === 'santai', 'emosi: santai saat biasa');
+ok(M.pickEmotion({ ...base0, speedFrac: 0.95 }) === 'fokus', 'emosi: fokus saat ngebut');
+ok(M.pickEmotion({ ...base0, drifting: true }) === 'semangat', 'emosi: semangat saat drift');
+ok(M.pickEmotion({ ...base0, boosting: true, drifting: true }) === 'antusias', 'emosi: antusias saat turbo');
+ok(M.pickEmotion({ ...base0, crashed: true, boosting: true }) === 'terkejut', 'emosi: terkejut saat tabrakan');
+ok(M.pickEmotion({ ...base0, nearFinish: true }) === 'tegang', 'emosi: tegang dekat finis');
+ok(M.pickEmotion({ ...base0, finished: true, place: 2 }) === 'gembira' && M.pickEmotion({ ...base0, finished: true, place: 3 }) === 'kecewa', 'emosi: gembira di separuh atas, kecewa di bawah');
+ok(M.settleEmotion('terkejut', 0.2, 'santai') === 'terkejut' && M.settleEmotion('terkejut', 2, 'santai') === 'santai' && M.settleEmotion('santai', 0, 'terkejut') === 'terkejut', 'emosi: tidak berkedip, yang penting menyela');
 const track = M.buildTrack(M.GREEN_VALLEY);
 const bal = M.KART_CLASSES.balanced;
 const open = M.buildTrack({ ...M.GREEN_VALLEY, halfWidth: 6000 });
@@ -272,6 +281,20 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
     last = cur2;
   }
   ok(turnok, 'kart yang berbelok di fisika memilih frame berurutan tanpa lompat');
+}
+{
+  let ok2 = true;
+  let prevBase = M.spriteBlend(0).base;
+  for (let a = 0; a <= Math.PI * 2; a += 0.005) {
+    const b = M.spriteBlend(a);
+    if (b.alpha < 0 || b.alpha > 0.5001 || b.base !== M.spriteFrame(a)) ok2 = false;
+    if (Math.abs(((b.other - b.base + 12) % 8) - 4) !== 3 && Math.abs(((b.other - b.base + 8) % 8)) !== 1 && Math.abs(((b.base - b.other + 8) % 8)) !== 1) ok2 = false;
+    prevBase = b.base;
+  }
+  ok(ok2, 'spriteBlend: frame dasar sama dengan spriteFrame, tetangga bersebelahan, alfa 0..0.5');
+  const bb = M.spriteBlend(0.3);
+  const at = h => M.spriteBlend(h).alpha;
+  ok(at(0.3) >= 0 && at(0.3) <= 0.5 && bb.other !== bb.base, 'spriteBlend memberi frame tetangga berbeda');
 }
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

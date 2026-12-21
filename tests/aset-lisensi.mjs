@@ -25,7 +25,7 @@ ok(manifes.aset.every(a => {
 ok(fs.readdirSync(src).length === 12, 'paket sumber lengkap: 3 karakter x 4 pose');
 ok(!fs.existsSync(path.join(root, 'aset-sumber/kenney-car-kit')) && !JSON.stringify(manifes).includes('Kenney'), 'implementasi lama (Kenney) sudah dihapus');
 const total = manifes.turunan.reduce((s, t) => s + fs.statSync(path.join(root, t.berkas)).size, 0);
-ok(manifes.turunan.length === 9 && total <= 400 * 1024, `9 berkas turunan dengan total ${(total / 1024).toFixed(1)} KB (maks 400 KB)`);
+ok(manifes.turunan.length === 15 && total <= 450 * 1024, `15 berkas turunan dengan total ${(total / 1024).toFixed(1)} KB (maks 450 KB)`);
 ok(['rutu', 'kira', 'arka', 'dina'].every(id => fs.existsSync(path.join(root, `web/public/assets/kart/${id}.webp`))) && fs.existsSync(path.join(root, 'web/public/assets/kart/bayangan.webp')), 'sheet empat pembalap dan bayangan ada');
 ok(fs.readFileSync(path.join(root, 'docs/LISENSI-ASET.md'), 'utf8').includes('Character Concept Pack'), 'dokumen lisensi menyebut paket karakter');
 process.exit(fail ? 1 : 0);

@@ -1,9 +1,35 @@
 import type { KartInput } from '../kart/kartPhysics';
 
+export type DriveMode = 'manual' | 'autogas' | 'cruise';
+export const DRIVE_LABEL: Record<DriveMode, string> = { manual: 'Manual', autogas: 'Auto Gas', cruise: 'Cruise' };
+export const DRIVE_HINT: Record<DriveMode, string> = {
+  manual: 'Kamu mengatur gas, rem, dan arah. Tantangan penuh.',
+  autogas: 'Kart melaju sendiri. Cukup atur arah, lalu pakai turbo, drift, dan item. Paling nyaman di HP.',
+  cruise: 'Kart mengikuti lintasan dengan kemudi otomatis dan kecepatan dibatasi. Kamu tetap bisa menggeser arah, memakai item, dan menjawab soal.',
+};
+const DRIVE_KEY = 'rutusdev.game-studio.kart-drive.v1';
+
+export function readDriveMode(): DriveMode {
+  try {
+    const v = localStorage.getItem(DRIVE_KEY);
+    return v === 'manual' || v === 'cruise' ? v : 'autogas';
+  } catch {
+    return 'autogas';
+  }
+}
+
+export function saveDriveMode(m: DriveMode): void {
+  try {
+    localStorage.setItem(DRIVE_KEY, m);
+  } catch {
+    void 0;
+  }
+}
+
 export class InputState {
   touchSteer = 0;
-  /** Gas otomatis: kart selalu melaju, pemain hanya menyetir dan mengerem. */
-  autoGas = true;
+  /** Cara berkendara: manual, gas otomatis (bawaan), atau cruise (kemudi otomatis). */
+  drive: DriveMode = 'autogas';
   /** Bantuan jalur 0..1: menjaga kart sejajar jalan saat tidak menyetir. */
   assist = 0.6;
   private flickDir = 0;
@@ -60,8 +86,8 @@ export class InputState {
     const btnSteer = (this.touchRight ? 1 : 0) - (this.touchLeft ? 1 : 0);
     const fl = this.flickValue();
     const steer = Math.abs(this.touchSteer) > 0.001 ? this.touchSteer : btnSteer !== 0 ? btnSteer : Math.abs(fl) > 0.001 ? fl : keySteer;
-    const gas = this.autoGas || this.touchGas || k.has('ArrowUp') || k.has('KeyW');
-    const brake = this.touchBrake || k.has('ArrowDown') || k.has('KeyS');
+    const gas = this.drive !== 'manual' || this.touchGas || k.has('ArrowUp') || k.has('KeyW');
+    const brake = (this.drive !== 'cruise' && (this.touchBrake || k.has('ArrowDown') || k.has('KeyS')));
     return {
       steer,
       throttle: gas ? 1 : 0,

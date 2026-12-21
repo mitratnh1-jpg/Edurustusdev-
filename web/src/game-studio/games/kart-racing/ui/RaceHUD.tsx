@@ -1,5 +1,7 @@
 import type { HudSnapshot } from '../core/GameEvents';
 import { ITEM_LABEL } from '../items/ItemSystem';
+import { EMOTION_COLOR, EMOTION_LABEL } from '../core/Emotion';
+import type { KarakterId } from '../config/karakter';
 
 export function fmtTime(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00.0';
@@ -15,7 +17,7 @@ function ordinal(n: number): string {
   return `${n}`;
 }
 
-export function RaceHUD({ hud }: { hud: HudSnapshot }) {
+export function RaceHUD({ hud, karakter }: { hud: HudSnapshot; karakter: KarakterId }) {
   const speedPct = Math.min(100, (hud.speed / (hud.topSpeed * 1.38)) * 100);
   const status: string[] = [];
   if (hud.onDirt) status.push('Jalur tanah, pakai turbo');
@@ -24,6 +26,10 @@ export function RaceHUD({ hud }: { hud: HudSnapshot }) {
   return (
     <div className="absolute left-2 top-2 z-20 flex flex-col gap-1.5 text-white pointer-events-none max-w-[62vw]" aria-live="off">
       <div className="rounded-xl bg-black/55 px-3 py-1.5 backdrop-blur-sm flex items-center gap-3">
+        <div className="flex flex-col items-center leading-none" aria-label={`Ekspresi pengemudi: ${EMOTION_LABEL[hud.emotion]}`}>
+          <img src={`/assets/kart/${karakter}-potret.webp`} alt="" className="h-11 w-11 rounded-full object-cover object-top bg-white/15 border-2 transition-transform duration-150" style={{ borderColor: EMOTION_COLOR[hud.emotion], transform: hud.emotion === 'terkejut' ? 'rotate(-6deg) scale(1.08)' : hud.emotion === 'antusias' || hud.emotion === 'gembira' ? 'scale(1.1)' : hud.emotion === 'kecewa' ? 'translateY(2px)' : 'none' }} />
+          <span className="mt-0.5 text-[9px] font-black" style={{ color: EMOTION_COLOR[hud.emotion] }}>{EMOTION_LABEL[hud.emotion]}</span>
+        </div>
         <div className="text-center leading-none">
           <p className="text-2xl font-black">{ordinal(hud.place)}<span className="text-xs font-bold text-white/70">/{hud.racers}</span></p>
           <p className="text-[10px] font-bold text-white/70">Posisi</p>

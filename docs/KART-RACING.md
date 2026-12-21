@@ -75,6 +75,12 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 - **Lintasan Nusantara Greenway (paket 01 sampai 04):** tema hijau-tosca, lahan sawah, gubuk, kolam, air terjun, jembatan dan sungai, rintangan batang kayu dan batu (memperlambat sebentar, selalu ada celah aman), serta ambience dinamis (daun, kilau air, kunang-kunang; mati pada kurangi gerakan dan saat jeda). Kode di `track/NusantaraEnvironment.ts`, `track/greenValley.ts`, `RaceScene`; uji `npm run test:nusantara` dan `test:nusantara:dynamic`; dokumen `docs/NUSANTARA-GREENWAY*.md`.
 - **Paket Greenway 05 sampai 09:** bahaya interaktif, event dinamis, interaksi lintasan, embusan angin, dan progres balapan (medali, XP karier, gelar, rekor lokal di `localStorage`, tanpa server; `learning/RaceProgression.ts`). Dokumen di `docs/NUSANTARA-GREENWAY-*-05..09.md`; uji `npm run test:nusantara:hazards|events|interactions|gusts|progression`. Paket 09 sudah mencakup 05 sampai 08.
 - **Lingkungan Nusantara (render ulang):** pohon cemara diganti sawah bertingkat sejajar jalan, bercak rumput, palem, pisang, semak berbunga, rumpun bambu, rumah panggung, candi, dan gapura merah-putih di garis start (`drawNusantaraGround`, `buildNusantaraProps`, `drawNusantaraProps` di `track/NusantaraEnvironment.ts`). Dekorasi statis memakai layer `decorGfx` sendiri; sebelumnya digambar di `propGfx` yang di-`clear()` tiap frame sehingga landmark paket 01 sampai 09 tidak pernah tampil. Zip Greenway hanya berisi kode prosedural (tanpa gambar atau berkas lintasan) dan geometri lintasannya tidak berubah.
+- **Stage 10-13: berkendara halus dan tiga cara berkendara.**
+  - **Cara berkendara** (`InputState.drive`, disimpan di peramban, bisa diganti di menu awal dan menu jeda): **Auto Gas** (bawaan; kart melaju sendiri, pemain mengatur arah, turbo, drift, item, dan rem opsional kecil), **Manual** (tombol GAS dan REM), **Cruise** (kemudi otomatis penuh mengikuti lintasan, kecepatan dibatasi 80% sehingga tidak otomatis menang; item, turbo, drift, dan jawaban soal tetap manual, geser arah hanya menyenggol).
+  - **Kemudi halus:** `RaceScene.smoothSteer` menghaluskan masukan (naik 11/detik, kembali 16/detik) sehingga arah berubah bertahap, bukan mengikuti posisi jari secara instan. Fisika `kartPhysics` tidak diubah.
+  - **Transisi arah:** `spriteBlend` menampilkan frame terdekat dan frame tetangga dengan alfa 0 sampai 0,5 sehingga pergantian dari 8 arah tidak melompat.
+  - **Rasa berkendara:** badan kart miring mengikuti belokan dan drift (dihaluskan, mati pada kurangi gerakan), pantulan suspensi kecil yang lebih kuat di tanah liat dan saat ngebut, bayangan dinamis (mengecil dan memudar saat melayang), kamera dan zoom lebih lembut.
+  - **Belum:** roda berputar, roda depan mengarah, dan animasi tabrakan khusus tidak bisa dibuat dari sprite yang dipanggang; butuh lapisan roda terpisah dari aset sumber.
 - Lisensi: `scripts/lib-lisensi.mjs` tetap menolak GPL, CC-BY-SA, dan NC untuk aset pihak ketiga baru. Halaman Kredit: `/tools/game-studio/?kredit=1`. `npm run test:aset` memeriksa manifes, SHA-256, dan anggaran ukuran.
 
 ## Belum dibuat
@@ -88,3 +94,19 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 
 - `npm run test:kart`: fisika, lintasan, putaran, lompat, shortcut, respawn (39), rival, tabrakan, item (28), gerbang pengetahuan, antrean soal, snapshot (16).
 - Uji browser (Playwright) memakai kait `window.__kartScene` yang hanya ada saat mode pengembangan.
+
+## Ekspresi wajah pembalap (asset enhancement)
+
+Desain dasar RUTU, KIRA, dan ARKA tidak diganti. `scripts/lib-wajah.mjs` (dipanggil oleh `olah-karakter-kart.mjs`) mengambil pose depan, depan-3/4, dan samping, lalu melukis ulang mata, alis, dan mulut secara terprogram (bukan gambar tangan) menjadi 8 ekspresi: kedip, fokus, semangat, terkejut, antusias, tegang, gembira, kecewa.
+
+- Hasil: `web/public/assets/kart/<id>-wajah.webp` (atlas 8 ekspresi x 3 pose) dan `<id>-wajah.json` (letak tambalan pada tiap frame 192 px). DINA memakai atlas KIRA.
+- Saat balapan, `RaceScene.drawFace` memasang tambalan di atas sprite mengikuti kemiringan dan pencerminan. Santai memakai wajah asli dengan kedip berkala; emosi lain dipilih oleh `core/Emotion.ts`.
+- Frame belakang (utara, barat laut, timur laut) tidak punya wajah, jadi tidak ada tambalan di sana.
+- Titik mata dan mulut ada di `TITIK` pada `lib-wajah.mjs`; ubah lalu jalankan ulang skrip bila pose sumber diganti. Anggaran aset naik ke 450 KB (total sekitar 422 KB).
+
+## Kamera look-ahead, transisi drift, potret hasil
+
+- Kamera memadukan arah gerak kart dengan titik di lintasan depan (`track.pointAt(s + speed*0.5)`, bobot 30%) sehingga tikungan terlihat lebih dulu. Nonaktif pada mode kurangi gerak.
+- Drift dimasuki bertahap (`driftCharge/0.3`), dan counter-steer melawan arah drift meluruskan kart lebih cepat.
+- Layar hasil menampilkan potret karakter bernuansa gembira (separuh atas) atau kecewa.
+- Belum ada: animasi roda berputar (roda masih menyatu di sprite; butuh sprite roda terpisah).
