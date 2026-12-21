@@ -18,6 +18,8 @@ const PUTIH := Color("f1ede2")
 
 var trek: TrackBuilder
 var dasar_y := 0.0
+var candi_mesh: MeshInstance3D
+var bukit_candi := PackedVector3Array()
 var pusat_desa := Vector3.ZERO
 var vegetasi: Vegetasi
 var jembatan: Jembatan
@@ -56,6 +58,7 @@ func bangun(t: TrackBuilder) -> void:
 	var zona: Array = [Vector3(pusat_desa.x, pusat_desa.z, 48.0), Vector3(pusat_candi.x, pusat_candi.z, 58.0), Vector3(trek.titik[0].x, trek.titik[0].z, 16.0)]
 	zona.append_array(jembatan.hindari)
 	zona.append_array(JalurCandi.zona_bebas(trek))
+	zona.append_array(JelajahCandi.zona_bebas(trek))
 	vegetasi.bangun(trek, zona)
 
 func _bahan(warna: Color, kasar := 1.0) -> StandardMaterial3D:
@@ -495,46 +498,56 @@ func _buat_desa() -> void:
 	penanda["desa"] = dasar
 
 func _buat_candi() -> void:
-	var pusat := Vector3(cos(SUDUT_CANDI), 0, sin(SUDUT_CANDI)) * RADIUS_CANDI
+	var pusat := JelajahCandi.pusat()
+	var depan := JelajahCandi.sisi_depan(trek)
 	var st := Rakit.baru()
-	_gunung(st, Vector3(pusat.x, dasar_y - 1.0, pusat.z), 90.0, 9.0, false, 1.2, 2.0)
-	var y := dasar_y + 8.6
-	var hadap := Basis(Vector3.UP, -SUDUT_CANDI + PI / 2.0)
+	var dasar_bukit := Vector3(pusat.x, dasar_y - 1.0, pusat.z)
+	_gunung(st, dasar_bukit, 90.0, 9.0, false, 1.2, 2.0)
+	var st_bukit := Rakit.baru()
+	_gunung(st_bukit, dasar_bukit, 90.0, 9.0, false, 1.2, 2.0)
+	bukit_candi = st_bukit.commit().get_faces()
+	var y := dasar_y + JelajahCandi.TINGGI_BATUR
+	var hadap := JelajahCandi.hadap()
 	var t_batur := Transform3D(hadap, Vector3(pusat.x, dasar_y - 1.0, pusat.z))
 	var tinggi_batur := y - (dasar_y - 1.0)
-	Rakit.kotak(st, t_batur * Transform3D(Basis(), Vector3(0, tinggi_batur / 2.0, 0)), Vector3(56.0, tinggi_batur, 56.0), Color("6f675d"))
-	Rakit.kotak(st, t_batur * Transform3D(Basis(), Vector3(0, tinggi_batur - 0.2, 0)), Vector3(57.0, 0.4, 57.0), Color("8a8276"))
+	var jb := JelajahCandi.JARI_BATUR
+	Rakit.kotak(st, t_batur * Transform3D(Basis(), Vector3(0, tinggi_batur / 2.0, 0)), Vector3(jb * 2.0, tinggi_batur, jb * 2.0), Color("6f675d"))
+	Rakit.kotak(st, t_batur * Transform3D(Basis(), Vector3(0, tinggi_batur - 0.2, 0)), Vector3(jb * 2.0 + 1.0, 0.4, jb * 2.0 + 1.0), Color("8a8276"))
 	for sisi in 4:
+		if sisi == depan:
+			continue
 		var arah := Basis(Vector3.UP, PI / 2.0 * float(sisi))
 		for k in 6:
 			var h := tinggi_batur * float(6 - k) / 6.0
-			Rakit.kotak(st, t_batur * Transform3D(arah, arah * Vector3(0, h / 2.0, 28.0 + 0.9 * float(k) + 0.45)), Vector3(7.0, h, 0.9), Color("7b7368"))
+			Rakit.kotak(st, t_batur * Transform3D(arah, arah * Vector3(0, h / 2.0, jb + 0.9 * float(k) + 0.45)), Vector3(7.0, h, 0.9), Color("7b7368"))
 	var batu := [Color("7b7368"), Color("6f675d")]
-	for k in 6:
-		var s := 23.0 - float(k) * 3.0
+	for k in JelajahCandi.JUMLAH_TERAS:
+		var s := JelajahCandi.setengah_teras(k)
+		var th := JelajahCandi.TINGGI_TERAS
 		var t := Transform3D(hadap, Vector3(pusat.x, y, pusat.z))
-		Rakit.kotak(st, t * Transform3D(Basis(), Vector3(0, 1.3, 0)), Vector3(s * 2.0, 2.6, s * 2.0), batu[k % 2])
-		Rakit.kotak(st, t * Transform3D(Basis(), Vector3(0, 2.45, 0)), Vector3(s * 2.0 + 0.6, 0.35, s * 2.0 + 0.6), Color("8a8276"))
+		Rakit.kotak(st, t * Transform3D(Basis(), Vector3(0, th / 2.0, 0)), Vector3(s * 2.0, th, s * 2.0), batu[k % 2])
+		Rakit.kotak(st, t * Transform3D(Basis(), Vector3(0, th - 0.15, 0)), Vector3(s * 2.0 + 0.6, 0.35, s * 2.0 + 0.6), Color("8a8276"))
 		for sisi in 4:
+			if sisi == depan:
+				continue
 			var arah := Basis(Vector3.UP, PI / 2.0 * float(sisi))
-			Rakit.kotak(st, t * Transform3D(arah, arah * Vector3(0, 1.3, s + 0.2)), Vector3(3.0, 2.6, 0.6), Color("5f574d"))
-		y += 2.6
+			Rakit.kotak(st, t * Transform3D(arah, arah * Vector3(0, th / 2.0, s + 0.2)), Vector3(3.0, th, 0.6), Color("5f574d"))
+		y += th
 	var t_atas := Transform3D(hadap, Vector3(pusat.x, y, pusat.z))
-	var bel := [Vector2(0, 0), Vector2(1.1, 0), Vector2(1.25, 0.5), Vector2(1.2, 1.2), Vector2(0.9, 1.8), Vector2(0.5, 2.1), Vector2(0.2, 2.2), Vector2(0.14, 2.9), Vector2(0, 3.1)]
-	var cincin := [[10.5, 16], [8.0, 12], [5.6, 8]]
+	var bel := JelajahCandi.PROFIL_STUPA
 	var naik := 0.0
-	for c in cincin:
+	for c in JelajahCandi.CINCIN:
 		var r: float = c[0]
 		Rakit.putar(st, t_atas * Transform3D(Basis(), Vector3(0, naik, 0)), [Vector2(r + 1.4, 0), Vector2(r + 1.4, 1.0), Vector2(0, 1.0)], 24, Color("7b7368"))
 		naik += 1.0
 		for i in int(c[1]):
-			var a := TAU * float(i) / float(c[1])
+			var a := TAU * (float(i) + 0.5) / float(c[1])
 			Rakit.putar(st, t_atas * Transform3D(Basis(), Vector3(cos(a) * r, naik, sin(a) * r)), bel, 8, Color("6f675d"), Color("8a8276"))
 	var besar := []
 	for v in bel:
 		besar.append(v * 3.0)
 	Rakit.putar(st, t_atas * Transform3D(Basis(), Vector3(0, naik, 0)), besar, 14, Color("6f675d"), Color("8a8276"))
-	Rakit.pasang(self, st, BahanAlam.tanah_warna())
+	candi_mesh = Rakit.pasang(self, st, BahanAlam.tanah_warna())
 	penanda["candi"] = t_atas.origin
 
 func _candi_bentar(st: SurfaceTool, t: Transform3D) -> void:

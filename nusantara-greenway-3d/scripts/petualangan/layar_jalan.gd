@@ -211,14 +211,14 @@ func _input(event: InputEvent) -> void:
 		elif d.index == putar_jari and kamera != null:
 			var g := d.position - putar_terakhir
 			putar_terakhir = d.position
-			kamera.putar(g.x * 0.006, g.y * 0.004)
+			kamera.putar(g.x * 0.006, g.y * 0.002)
 	elif event is InputEventMouseButton:
 		var m := event as InputEventMouseButton
 		if m.button_index == MOUSE_BUTTON_RIGHT or (m.button_index == MOUSE_BUTTON_LEFT and m.position.x > u.x * 0.5 and m.position.y > BATAS_ATAS_PX):
 			tikus_putar = m.pressed
 	elif event is InputEventMouseMotion and tikus_putar and kamera != null:
 		var mm := event as InputEventMouseMotion
-		kamera.putar(mm.relative.x * 0.006, mm.relative.y * 0.004)
+		kamera.putar(mm.relative.x * 0.006, mm.relative.y * 0.002)
 
 func _hitung_stik() -> void:
 	var r := jari_stik()

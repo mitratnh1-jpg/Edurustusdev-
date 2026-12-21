@@ -4,6 +4,8 @@ extends Camera3D
 const JARAK := 6.2
 const TINGGI_SASARAN := 1.55
 const SUDUT_TURUN := 0.3
+const PITCH_MIN := 0.12
+const PITCH_MAKS := 0.52
 
 var sasaran: KarakterJalan
 var yaw := 0.0
@@ -14,9 +16,12 @@ var baur := 1.0
 var dari := Transform3D.IDENTITY
 var lama_baur := 1.2
 var fokus := Vector3.ZERO
+var sorotan := false
+var paku := Transform3D.IDENTITY
 
 func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	sasaran = k
+	sorotan = false
 	yaw = arah_yaw
 	dari = awal
 	baur = 0.0
@@ -24,12 +29,23 @@ func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) 
 	fokus = k.global_position + Vector3.UP * TINGGI_SASARAN
 	global_transform = awal
 
+func sorot(tujuan: Transform3D, durasi := 1.2) -> void:
+	sorotan = true
+	paku = tujuan
+	dari = global_transform
+	baur = 0.0
+	lama_baur = maxf(durasi, 0.01)
+
 func putar(dx: float, dy := 0.0) -> void:
 	yaw -= dx
-	pitch = clampf(pitch + dy, 0.05, 1.1)
+	pitch = clampf(pitch + dy, PITCH_MIN, PITCH_MAKS)
 	tunda_ikut = 1.6
 
 func _process(dt: float) -> void:
+	if sorotan:
+		baur = minf(baur + dt / lama_baur, 1.0)
+		global_transform = dari.interpolate_with(paku, smoothstep(0.0, 1.0, baur))
+		return
 	if sasaran == null:
 		return
 	tunda_ikut = maxf(tunda_ikut - dt, 0.0)
@@ -39,6 +55,8 @@ func _process(dt: float) -> void:
 	if tunda_ikut <= 0.0 and v.length() > 1.5:
 		var belakang := atan2(-v.x, -v.z)
 		yaw = lerp_angle(yaw, belakang, 1.0 - exp(-1.2 * dt))
+	if tunda_ikut <= 0.0:
+		pitch = lerpf(pitch, SUDUT_TURUN, 1.0 - exp(-2.0 * dt))
 	sasaran.yaw_kamera = yaw
 	fokus = fokus.lerp(sasaran.global_position + Vector3.UP * TINGGI_SASARAN, 1.0 - exp(-10.0 * dt))
 	var arah := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
@@ -46,7 +64,7 @@ func _process(dt: float) -> void:
 	var ruang := get_world_3d().direct_space_state
 	if ruang != null:
 		var q := PhysicsRayQueryParameters3D.create(fokus, fokus + arah * (JARAK + 0.4))
-		q.collision_mask = 1
+		q.collision_mask = 1 | (1 << 5)
 		var kena := ruang.intersect_ray(q)
 		if not kena.is_empty():
 			jarak = clampf(fokus.distance_to(kena["position"]) - 0.4, 1.4, JARAK)

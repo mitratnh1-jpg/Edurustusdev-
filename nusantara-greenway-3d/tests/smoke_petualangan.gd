@@ -119,7 +119,7 @@ func _physics_process(dt: float) -> bool:
 		waktu += dt
 		if waktu > 3.2:
 			cek(Petualangan.muat().xp >= 50, "XP petualangan bertambah dan tersimpan")
-			cek(main.layar.panel_akhir.visible, "panel babak berikutnya tampil")
+			cek(main.jelajah.aktif and main.jelajah.penanda[0].visible, "penjelajahan candi dimulai setelah gerbang")
 			tahap = 9
 	if tahap == 9:
 		print("SELESAI gagal=%d" % gagal)
