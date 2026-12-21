@@ -6,6 +6,7 @@ import { ControlModeSwitch } from '../../components/ControlModeSwitch';
 import { useHideAssistant } from '../../hideAssistant';
 import { awardXpOnce, XP_RULES } from '../../masteryEngine';
 import type { AnswerFeedback, EngineSnapshot, GameRecord, Mission } from '../../types';
+import { EMOTION_COLOR, EMOTION_LABEL } from './core/Emotion';
 import { KARAKTER, KARAKTER_LIST, type KarakterId } from './config/karakter';
 import type { KartDifficulty } from './config/difficulty';
 import { DRIVE_HINT, DRIVE_LABEL, InputState, readDriveMode, saveDriveMode, type DriveMode } from './controls/inputState';
@@ -426,7 +427,13 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
       {result && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/50 p-3 overflow-y-auto">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 space-y-3 my-auto">
-            <h2 className="text-lg font-black text-[#080b14]">{result.place === 1 ? 'Juara 1!' : `Finis posisi ${result.place}`}</h2>
+            <div className="flex items-center gap-3">
+              {karakter && (() => {
+                const em = result.place <= Math.ceil(result.standings.length / 2) ? 'gembira' : 'kecewa';
+                return <div className="shrink-0 text-center"><img src={`/assets/kart/${karakter}-potret.webp`} alt={KARAKTER[karakter].nama} className="h-16 w-16 rounded-full border-4 bg-sky-50 object-contain object-top" style={{ borderColor: EMOTION_COLOR[em], transform: em === 'gembira' ? 'rotate(-4deg) scale(1.05)' : 'translateY(2px)' }} /><span className="text-[10px] font-bold" style={{ color: '#334155' }}>{EMOTION_LABEL[em]}</span></div>;
+              })()}
+              <h2 className="text-lg font-black text-[#080b14]">{result.place === 1 ? 'Juara 1!' : `Finis posisi ${result.place}`}</h2>
+            </div>
             {lastAward && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
               <div className="flex items-center justify-between gap-2"><div><p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Medali balapan</p><p className="text-base font-black text-amber-950">{lastAward.medal === 'gold' ? '🥇 Emas' : lastAward.medal === 'silver' ? '🥈 Perak' : lastAward.medal === 'bronze' ? '🥉 Perunggu' : '🏁 Finisher'}</p></div><p className="text-xl font-black text-amber-950">+{lastAward.points} XP</p></div>
               <p className="mt-1 text-xs font-semibold text-amber-900">Gelar: {lastAward.title} · Total {lastAward.record.careerPoints} XP</p>

@@ -160,7 +160,9 @@ export function stepKart(k: KartPhysicsState, input: KartInput, cfg: KartHandlin
   const dir = vF >= 0 ? 1 : -1;
   let yawTarget: number;
   if (k.drifting) {
-    yawTarget = k.driftDir * cfg.steer * authority * (0.95 + 0.45 * clamp(steerIn * k.driftDir, -1, 1)) * 0.7;
+    // Masuk drift bertahap (tidak langsung membanting); counter-steer melawan arah drift meluruskan kart.
+    const masuk = 0.4 + 0.6 * clamp(k.driftCharge / 0.3, 0, 1);
+    yawTarget = k.driftDir * cfg.steer * authority * (0.95 + 0.6 * clamp(steerIn * k.driftDir, -1, 1)) * 0.7 * masuk;
   } else {
     yawTarget = steerIn * cfg.steer * authority * dir * (k.grounded ? 1 : cfg.airControl);
   }

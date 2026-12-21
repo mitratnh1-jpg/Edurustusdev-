@@ -1039,7 +1039,14 @@ export class RaceScene extends Phaser.Scene {
     const pst = this.lerpState(this.player);
     const k = this.player.k;
     const look = this.data0.reducedMotion ? 0 : 0.28;
-    const target = worldToScreen(pst.x + k.vx * look, pst.y + k.vy * look, pst.z * 0.5);
+    // Look-ahead ganda: arah gerak kart dan titik di lintasan depan, sehingga kamera 'melihat' tikungan lebih dulu.
+    let aheadX = pst.x + k.vx * look, aheadY = pst.y + k.vy * look;
+    if (look > 0 && k.speed > 40) {
+      const pt = this.track.pointAt(k.s + Math.min(260, k.speed * 0.5));
+      aheadX += (pt.x - aheadX) * 0.3;
+      aheadY += (pt.y - aheadY) * 0.3;
+    }
+    const target = worldToScreen(aheadX, aheadY, pst.z * 0.5);
     const f = 1 - Math.exp(-4.6 * dt);
     this.camX += (target.sx - this.camX) * f;
     this.camY += (target.sy - this.camY) * f;

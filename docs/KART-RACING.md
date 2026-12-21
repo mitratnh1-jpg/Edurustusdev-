@@ -103,3 +103,10 @@ Desain dasar RUTU, KIRA, dan ARKA tidak diganti. `scripts/lib-wajah.mjs` (dipang
 - Saat balapan, `RaceScene.drawFace` memasang tambalan di atas sprite mengikuti kemiringan dan pencerminan. Santai memakai wajah asli dengan kedip berkala; emosi lain dipilih oleh `core/Emotion.ts`.
 - Frame belakang (utara, barat laut, timur laut) tidak punya wajah, jadi tidak ada tambalan di sana.
 - Titik mata dan mulut ada di `TITIK` pada `lib-wajah.mjs`; ubah lalu jalankan ulang skrip bila pose sumber diganti. Anggaran aset naik ke 450 KB (total sekitar 422 KB).
+
+## Kamera look-ahead, transisi drift, potret hasil
+
+- Kamera memadukan arah gerak kart dengan titik di lintasan depan (`track.pointAt(s + speed*0.5)`, bobot 30%) sehingga tikungan terlihat lebih dulu. Nonaktif pada mode kurangi gerak.
+- Drift dimasuki bertahap (`driftCharge/0.3`), dan counter-steer melawan arah drift meluruskan kart lebih cepat.
+- Layar hasil menampilkan potret karakter bernuansa gembira (separuh atas) atau kecewa.
+- Belum ada: animasi roda berputar (roda masih menyatu di sprite; butuh sprite roda terpisah).
