@@ -49,7 +49,7 @@ const namaKonsep = (k: string): string => {
 
 const opsiSoal = (q: { q: string; opsi: string[] }): string[] => [`[Poin] ${bersih(q.q)}`, ...q.opsi.map((o, j) => `${HURUF[j]}. ${bersih(o)}`)];
 
-export function slideTeks(t: TplKur): string {
+function slideDasar(t: TplKur): string {
   const isi = isiDari(t), ing = inggris(t);
   const en = ing ? ' | Bahasa: en-US' : '', id = ing ? ' | Bahasa: id-ID' : '';
   const tag = (s: string): string => (ing ? (EN.test(s) && !ID.test(s) ? en : id) : '');
@@ -125,7 +125,7 @@ export function slideTeks(t: TplKur): string {
   ].join('\n');
 }
 
-export function kuisMd(t: TplKur): string {
+function kuisDasar(t: TplKur): string {
   const isi = isiDari(t);
   const blok = (q: { q: string; opsi: string[]; benar: number; bahas: string }, n: number): string[] => [
     `### ${n}. ${q.q}`,
@@ -176,7 +176,7 @@ export function kuisMd(t: TplKur): string {
   ].join('\n');
 }
 
-export function lkpdSpek(t: TplKur): Record<string, unknown> {
+function lkpdDasar(t: TplKur): Record<string, unknown> {
   const l = langkahDari(t.kegiatan), isi = isiDari(t);
   const lv = t.jenj === 'MA' ? 'SMA' : t.jenj;
   const materi = isi ? [
@@ -218,6 +218,41 @@ export function lkpdSpek(t: TplKur): Record<string, unknown> {
   };
 }
 
+export type Logat = 'us' | 'gb';
+
+const EJAAN: [string, string][] = [
+  ['color', 'colour'], ['favorite', 'favourite'], ['behavior', 'behaviour'], ['neighbor', 'neighbour'], ['honor', 'honour'],
+  ['flavor', 'flavour'], ['humor', 'humour'], ['labor', 'labour'], ['harbor', 'harbour'], ['center', 'centre'], ['theater', 'theatre'],
+  ['meter', 'metre'], ['liter', 'litre'], ['kilometer', 'kilometre'], ['centimeter', 'centimetre'], ['organize', 'organise'],
+  ['organization', 'organisation'], ['realize', 'realise'], ['recognize', 'recognise'], ['apologize', 'apologise'], ['memorize', 'memorise'],
+  ['analyze', 'analyse'], ['gray', 'grey'], ['traveled', 'travelled'], ['traveling', 'travelling'], ['canceled', 'cancelled'],
+  ['jewelry', 'jewellery'], ['catalog', 'catalogue'], ['defense', 'defence'],
+];
+const KOSAKATA_GB: [string, string][] = [
+  ['vacation', 'holiday'], ['mom', 'mum'], ['math', 'maths'], ['soccer', 'football'], ['apartment', 'flat'], ['elevator', 'lift'],
+  ['cookies', 'biscuits'], ['cookie', 'biscuit'], ['candy', 'sweets'], ['movie', 'film'], ['movies', 'films'], ['trash', 'rubbish'],
+  ['garbage', 'rubbish'], ['eraser', 'rubber'], ['french fries', 'chips'], ['sneakers', 'trainers'], ['pants', 'trousers'], ['cell phone', 'mobile phone'],
+];
+const AKHIRAN = '(s|ed|ing|d|r)?';
+const ganti = (s: string, dari: string, ke: string): string => s.replace(new RegExp(`\\b${dari}${AKHIRAN}\\b`, 'gi'), (m: string, a = '') => {
+  const k = ke + a;
+  return m === m.toUpperCase() && m.length > 1 ? k.toUpperCase() : m[0] === m[0].toUpperCase() ? k[0].toUpperCase() + k.slice(1) : k;
+});
+export function logatBaris(s: string, v: Logat): string {
+  if (ID.test(s.replace(/\|\s*Bahasa:[^|]*/g, ''))) return v === 'gb' ? s.replace(/Bahasa: en-US/g, 'Bahasa: en-GB') : s;
+  let o = s;
+  for (const [us, gb] of EJAAN) o = v === 'gb' ? ganti(o, us, gb) : ganti(o, gb, us);
+  if (v === 'gb') for (const [us, gb] of KOSAKATA_GB) o = ganti(o, us, gb);
+  return v === 'gb' ? o.replace(/Bahasa: en-US/g, 'Bahasa: en-GB') : o;
+}
+const logatTeks = (s: string, v: Logat): string => s.split('\n').map(x => logatBaris(x, v)).join('\n');
+const logatObj = (x: unknown, v: Logat): unknown =>
+  typeof x === 'string' ? logatTeks(x, v) : Array.isArray(x) ? x.map(y => logatObj(y, v)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, logatObj(y, v)])) : x;
+
+export const slideTeks = (t: TplKur, v: Logat = 'us'): string => inggris(t) ? logatTeks(slideDasar(t), v) : slideDasar(t);
+export const kuisMd = (t: TplKur, v: Logat = 'us'): string => inggris(t) ? logatTeks(kuisDasar(t), v) : kuisDasar(t);
+export const lkpdSpek = (t: TplKur, v: Logat = 'us'): Record<string, unknown> => inggris(t) ? logatObj(lkpdDasar(t), v) as Record<string, unknown> : lkpdDasar(t);
+
 const arahan = (t: TplKur): Record<string, unknown> => ({ jenjang: t.jenj === 'MA' ? 'SMA' : t.jenj, kelas: t.kelas, mapel: t.mapel, jurusan: t.jurusan, topik: t.topik, kegiatan: t.kegiatan, model: t.model, dimensi: t.dimensi });
 
 function cariTeks(t: TplKur, app: Jenis): string {
@@ -230,11 +265,20 @@ export function templateTurunan(): Tpl[] {
     key: `${app}-${t.id}`, app, title: t.topik, desc, level: `${JENJ_LABEL[t.jenj]} kelas ${t.kelas}`, mapel: t.mapel, jurusan: t.jurusan, jenj: t.jenj, kelas: t.kelas, fase: FASE[t.kelas],
     model: t.model, dimensi: t.dimensi, muat, cari: cariTeks(t, app),
   });
+  const DS = (t: TplKur): string => `Slide siap tayang untuk ${t.topik}: tujuan pembelajaran, apersepsi dan pemantik, satu konsep per slide, contoh terbimbing, miskonsepsi, latihan mudah sampai menantang beserta pembahasan, tantangan penerapan, dan refleksi.`;
+  const DK = (t: TplKur): string => `Kuis siap pakai: 4 soal pilihan ganda, 1 menjodohkan, 2 soal menalar tingkat lanjut, tugas penerapan, dan soal miskonsepsi, semuanya berkunci atau berpedoman untuk ${t.topik}.`;
+  const DL = (t: TplKur): string => `LKPD siap pakai: tujuan, apersepsi, ringkasan materi, konsep kunci, contoh terbimbing, 3 soal pilihan ganda, menjodohkan, miskonsepsi, langkah kerja, tantangan penerapan, dan penilaian diri untuk ${t.topik}.`;
+  const LOGAT = { us: ' Ejaan dan suara American English (en-US).', gb: ' Ejaan, kosakata, dan suara British English (en-GB).' };
   for (const t of TEMPLATE_KURIKULUM) {
     out.push(dasar(t, 'lesson-planner', () => arahan(t), t.kegiatan));
-    out.push(dasar(t, 'learning-media-studio', () => ({ judul: t.topik, mapel: t.mapel, kelas: t.kelas, teks: slideTeks(t) }), `Slide siap tayang untuk ${t.topik}: tujuan pembelajaran, apersepsi dan pemantik, satu konsep per slide, contoh terbimbing, miskonsepsi, latihan mudah sampai menantang beserta pembahasan, tantangan penerapan, dan refleksi.`));
-    out.push(dasar(t, 'quiz-studio', () => ({ judul: `Kuis ${t.topik}`, mapel: t.mapel, kelas: t.kelas, md: kuisMd(t) }), `Kuis siap pakai: 4 soal pilihan ganda, 1 menjodohkan, 2 soal menalar tingkat lanjut, tugas penerapan, dan soal miskonsepsi, semuanya berkunci atau berpedoman untuk ${t.topik}.`));
-    out.push(dasar(t, 'worksheet-studio', () => ({ ws: lkpdSpek(t) }), `LKPD siap pakai: tujuan, apersepsi, ringkasan materi, konsep kunci, contoh terbimbing, 3 soal pilihan ganda, menjodohkan, miskonsepsi, langkah kerja, tantangan penerapan, dan penilaian diri untuk ${t.topik}.`));
+    const ing = inggris(t);
+    for (const v of (ing ? ['us', 'gb'] : ['us']) as Logat[]) {
+      const gb = v === 'gb', akhir = ing ? LOGAT[v] : '', jdl = gb ? `${t.topik} (British English)` : t.topik;
+      const pasang = (x: Tpl): Tpl => gb ? { ...x, key: `${x.key}-gb`, title: jdl, cari: `${x.cari} british english inggris britania uk en gb` } : ing ? { ...x, cari: `${x.cari} american english amerika us en us` } : x;
+      out.push(pasang(dasar(t, 'learning-media-studio', () => ({ judul: jdl, mapel: t.mapel, kelas: t.kelas, teks: slideTeks(t, v) }), DS(t) + akhir)));
+      out.push(pasang(dasar(t, 'quiz-studio', () => ({ judul: `Kuis ${jdl}`, mapel: t.mapel, kelas: t.kelas, md: kuisMd(t, v) }), DK(t) + akhir)));
+      out.push(pasang(dasar(t, 'worksheet-studio', () => ({ ws: { ...lkpdSpek(t, v), title: `LKPD ${jdl}` } }), DL(t) + akhir)));
+    }
   }
   return out;
 }

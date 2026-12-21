@@ -35,7 +35,25 @@ for (const [no, t] of K_ISI) {
 }
 
 const semua = T.templateTurunan();
-ok(semua.length === K.TEMPLATE_KURIKULUM.length * 4, `template turunan ${semua.length} = topik x 4`);
+const nIng = K.TEMPLATE_KURIKULUM.filter(k => /Bahasa Inggris/.test(k.mapel)).length;
+ok(nIng === 8 && semua.length === K.TEMPLATE_KURIKULUM.length * 4 + nIng * 3, `template turunan ${semua.length} = topik x 4 + varian British ${nIng} x 3`);
+ok(new Set(semua.map(x => x.key)).size === semua.length, 'kunci template unik');
+for (const k of K.TEMPLATE_KURIKULUM.filter(k => /Bahasa Inggris/.test(k.mapel))) {
+  const tag = `${k.id} British`;
+  const gb = T.slideTeks(k, 'gb'), us = T.slideTeks(k);
+  ok(/Bahasa: en-GB/.test(gb) && !/Bahasa: en-US/.test(gb) && /Bahasa: en-US/.test(us), `${tag}: slide en-GB terpisah dari en-US`);
+  ok(S.periksaKaya(gb.split('\n')).length === 0 && S.drafDariTeksKaya(gb).draf.length === S.drafDariTeksKaya(us).draf.length, `${tag}: slide British bersih dan sama panjang`);
+  const r = QS.parseMarkdown(T.kuisMd(k, 'gb'));
+  ok(r.questions.length === 9 && r.warnings.length === 0, `${tag}: kuis British 9 soal`);
+  const ws = T.lkpdSpek(k, 'gb');
+  ok(ws.blocks.every(b => TIPE[b.type]) && ws.blocks.filter(b => b.type === 'mc').every(b => b.opts.filter(o => o.startsWith('*')).length === 1), `${tag}: LKPD British valid`);
+  ok(semua.some(x => x.key === `learning-media-studio-${k.id}-gb` && /British English/.test(x.title)), `${tag}: kartu slide British ada`);
+}
+const k82 = K.TEMPLATE_KURIKULUM.find(k => k.id === 'kur-82');
+ok(/metres/.test(T.slideTeks(k82, 'gb')) && /meters/.test(T.slideTeks(k82)) && !/metres/.test(T.slideTeks(k82)), 'ejaan metres (GB) dan meters (US)');
+ok(T.logatBaris('[Bacaan] My favorite color is gray. Mom likes soccer. | Bahasa: en-US', 'gb') === '[Bacaan] My favourite colour is grey. Mum likes football. | Bahasa: en-GB', 'ejaan dan kosakata British');
+ok(T.logatBaris('[Bacaan] My favourite colour is grey.', 'us') === '[Bacaan] My favorite color is gray.', 'ejaan American');
+ok(T.logatBaris('[Tips] Panjang meja 2 meter dan programmer bekerja | Bahasa: id-ID', 'gb') === '[Tips] Panjang meja 2 meter dan programmer bekerja | Bahasa: id-ID', 'baris Indonesia tidak diubah');
 const posisi = [0, 0, 0, 0];
 
 for (const k of K.TEMPLATE_KURIKULUM) {

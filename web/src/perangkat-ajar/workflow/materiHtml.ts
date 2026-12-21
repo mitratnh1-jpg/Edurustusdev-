@@ -921,7 +921,7 @@ const JS_AUDIO = String.raw`
 var SPD=.7,RUN=0;
 if(window.speechSynthesis)speechSynthesis.getVoices();
 function pickV(l){var v=window.speechSynthesis?speechSynthesis.getVoices():[],k=String(l||'en-US').replace('_','-'),j;
-for(j=0;j<v.length;j++)if(String(v[j].lang).replace('_','-')===k&&/female|samantha|aria|jenny|zira|google us english/i.test(v[j].name))return v[j];
+for(j=0;j<v.length;j++)if(String(v[j].lang).replace('_','-')===k&&/female|samantha|aria|jenny|zira|google us english|serena|kate|libby|sonia|hazel|martha|google uk english female/i.test(v[j].name))return v[j];
 for(j=0;j<v.length;j++)if(String(v[j].lang).replace('_','-')===k)return v[j];
 for(j=0;j<v.length;j++)if(String(v[j].lang).slice(0,2)===k.slice(0,2))return v[j];
 return null}
