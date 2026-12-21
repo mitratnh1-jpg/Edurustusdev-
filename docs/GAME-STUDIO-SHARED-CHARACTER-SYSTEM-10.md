@@ -10,7 +10,15 @@ Semua game memakai empat karakter yang sama, mengikuti lembar karakter di `aset-
 - KIRA (perempuan, gaya klasik): baju dan kart merah muda, kuncir kuda dengan ikat rambut merah muda, huruf K.
 - DINA (perempuan, gaya petualang): baju dan kart kuning, rambut bergelombang sebahu dengan bando kuning, huruf D.
 
-Daftar dan warnanya ada di `web/src/game-studio/karakterBersama.ts`. Profil menyimpan `karakter`; gender dan gaya selalu diturunkan dari karakter. Profil lama dimigrasikan dari pasangan gender + gaya (laki/klasik = RUTU, laki/petualang = ARKA, perempuan/klasik = KIRA, perempuan/petualang = DINA). Menu "Pilih dan Atur Karakter" menampilkan empat kartu berpotret kepala.
+Daftar dan warnanya ada di `web/src/game-studio/karakterBersama.ts`.
+
+Wujud karakter seragam di semua game, kecuali Nusantara Greenway 3D (Godot):
+- Game 2D (Platform Adventure, Mystery Escape, Sort & Match, menu karakter): kepala memakai gambar asli `/assets/kart/<id>-tokoh.webp`; badan, kaki, dan tangan tetap dianimasikan secara vektor dengan warna baju karakter. Ekspresi ditandai dengan efek kecil di samping kepala (kilau, tanda seru, tetes air). Selama gambar belum termuat, kepala vektor dipakai sebagai cadangan.
+- Quiz Racing: kendaraan mobil memakai sprite kart yang sama dengan Kart Racing (frame belakang, serong saat berbelok). Motor, sepeda, dan roket tetap vektor.
+- Mystery Island 3D: wajah gambar asli dipasang sebagai bidang di depan kepala, rambut 3D tetap terlihat dari samping dan belakang.
+- Kart Racing: sprite 8 arah dari `aset-sumber/karakter-kart-02/`.
+
+Semua URL aset memakai `asetKart()` dengan versi (`ASET_KART_VERSI`) agar cache peramban dan service worker tidak menyajikan gambar lama. Profil menyimpan `karakter`; gender dan gaya selalu diturunkan dari karakter. Profil lama dimigrasikan dari pasangan gender + gaya (laki/klasik = RUTU, laki/petualang = ARKA, perempuan/klasik = KIRA, perempuan/petualang = DINA). Menu "Pilih dan Atur Karakter" menampilkan empat kartu berpotret kepala.
 
 ## Variasi profil
 - Gender: laki-laki dan perempuan.

@@ -46,4 +46,7 @@ const raceScene = read('web/src/game-studio/games/kart-racing/scenes/RaceScene.t
 assert.match(bersama, /asetKart = \(nama: string\) => `\/assets\/kart\/\$\{nama\}\?v=\$\{ASET_KART_VERSI\}`/);
 assert.doesNotMatch(raceScene + read('web/src/game-studio/games/kart-racing/KartRacingGame.tsx') + read('web/src/game-studio/games/kart-racing/ui/RaceHUD.tsx'), /['`]\/assets\/kart\//);
 assert.match(raceScene, /'kart-bayangan'\)\.setOrigin\(0\.5, 168 \/ SPRITE_FRAME\)/);
-console.log('PASS shared character system source checks (33 assertions)');
+assert.match(renderer, /gambarSiap\(tokohKarakter\(kb\.id\)\)/);
+assert.match(renderer, /vehicle === 'mobil' \? gambarSiap\(kartKarakter\(kbr\.id\)\)/);
+assert.match(island, /TextureLoader\(\)\.load\(tokohKarakter\(kb\.id\)/);
+console.log('PASS shared character system source checks (36 assertions)');

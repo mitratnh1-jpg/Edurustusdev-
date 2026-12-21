@@ -34,7 +34,22 @@ export function karakterDariGaya(gender: AvatarGender, style: AvatarStyle): Kara
   return style === 'petualang' ? 'dina' : 'kira';
 }
 
-export const ASET_KART_VERSI = '2';
+export const ASET_KART_VERSI = '3';
 export const asetKart = (nama: string) => `/assets/kart/${nama}?v=${ASET_KART_VERSI}`;
 export const kepalaKarakter = (id: KarakterId) => asetKart(`${id}-kepala.webp`);
 export const potretKarakter = (id: KarakterId) => asetKart(`${id}-potret.webp`);
+export const tokohKarakter = (id: KarakterId) => asetKart(`${id}-tokoh.webp`);
+export const kartKarakter = (id: KarakterId) => asetKart(`${id}.webp`);
+
+const gambar = new Map<string, HTMLImageElement>();
+export function gambarSiap(url: string): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  let img = gambar.get(url);
+  if (!img) {
+    img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    gambar.set(url, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
