@@ -20,18 +20,15 @@ Paket sumber: **Original Character Concept Pack 01** (Rutusdev Kart Racing). Kar
 
 - `web/public/assets/kart/rutu.webp`: Sprite sheet 8 arah RUTU, frame 192x192, 4x2
 - `web/public/assets/kart/rutu-roda.png`: Atlas roda berputar rutu (8 frame 32x32)
-- `web/public/assets/kart/rutu-wajah.webp`: Atlas ekspresi wajah rutu (8 ekspresi x 3 pose)
-- `web/public/assets/kart/rutu-wajah.json`: Letak tambalan wajah rutu per frame
+- `web/public/assets/kart/rutu-wajah.json`: Titik wajah rutu per frame (wajah ekspresi digambar saat balapan)
 - `web/public/assets/kart/rutu-potret.webp`: Potret RUTU
 - `web/public/assets/kart/kira.webp`: Sprite sheet 8 arah KIRA, frame 192x192, 4x2
 - `web/public/assets/kart/kira-roda.png`: Atlas roda berputar kira (8 frame 32x32)
-- `web/public/assets/kart/kira-wajah.webp`: Atlas ekspresi wajah kira (8 ekspresi x 3 pose)
-- `web/public/assets/kart/kira-wajah.json`: Letak tambalan wajah kira per frame
+- `web/public/assets/kart/kira-wajah.json`: Titik wajah kira per frame (wajah ekspresi digambar saat balapan)
 - `web/public/assets/kart/kira-potret.webp`: Potret KIRA
 - `web/public/assets/kart/arka.webp`: Sprite sheet 8 arah ARKA, frame 192x192, 4x2
 - `web/public/assets/kart/arka-roda.png`: Atlas roda berputar arka (8 frame 32x32)
-- `web/public/assets/kart/arka-wajah.webp`: Atlas ekspresi wajah arka (8 ekspresi x 3 pose)
-- `web/public/assets/kart/arka-wajah.json`: Letak tambalan wajah arka per frame
+- `web/public/assets/kart/arka-wajah.json`: Titik wajah arka per frame (wajah ekspresi digambar saat balapan)
 - `web/public/assets/kart/arka-potret.webp`: Potret ARKA
 - `web/public/assets/kart/dina.webp`: Sprite sheet 8 arah DINA, frame 192x192, 4x2
 - `web/public/assets/kart/dina-roda.png`: Atlas roda berputar dina (8 frame 32x32)
