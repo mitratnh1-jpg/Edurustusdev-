@@ -31,10 +31,13 @@ var layar: LayarJalan
 var petualangan: Petualangan
 var sheet_pemain := "rutu"
 var mode_jalan := false
+var rintangan: RintanganJalan
+var rintangan_aktif := true
 
 func _ready() -> void:
 	Huruf.pasang()
 	JedaWeb.pasang(self)
+	KualitasAdaptif.pasang(self)
 	DriveInput.daftarkan_aksi()
 	_siapkan_lingkungan()
 	trek = TrackBuilder.new()
@@ -46,6 +49,9 @@ func _ready() -> void:
 	jalur = JalurCandi.new()
 	add_child(jalur)
 	jalur.bangun(trek, lingkungan)
+	rintangan = RintanganJalan.new()
+	add_child(rintangan)
+	rintangan.bangun(jalur)
 	jelajah = JelajahCandi.new()
 	add_child(jelajah)
 	jelajah.bangun(trek, lingkungan, jalur)
@@ -127,6 +133,8 @@ func mulai_balapan(id: String) -> void:
 		rk.ai.idx = indeks
 		rk.ai.lawan = karts
 		race.tambah(rk, NAMA[rival[i]], rival[i], indeks)
+		for g in rk.visual.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	kamera = KartCamera.new()
 	add_child(kamera)
 	kamera.current = true
@@ -169,6 +177,7 @@ func mulai_balapan(id: String) -> void:
 	if kuis != null:
 		kuis.hud = hud
 		kuis.suara = suara
+	Pemanasan.jalankan(self, kamera, [KartRig.bahan_jet()])
 	if intro_aktif:
 		for k in karts:
 			k.terkunci = true
@@ -245,6 +254,8 @@ func _bersihkan_jalan() -> void:
 		jalur.sudah_sampai = false
 	if jelajah != null:
 		jelajah.berhenti()
+	if rintangan != null:
+		rintangan.berhenti()
 
 func mulai_petualangan() -> void:
 	if mode_jalan or kart == null:
@@ -302,6 +313,7 @@ func mulai_petualangan() -> void:
 	kamera_jalan.current = true
 	kamera_jalan.global_transform = Transform3D(Basis(), pandang).looking_at(lihat, Vector3.UP)
 	var awal_kamera := kamera_jalan.global_transform
+	Pemanasan.jalankan(self, kamera_jalan)
 	_sembunyikan_pengemudi(true)
 	layar.pasang(karakter, kamera_jalan)
 	layar.xp(petualangan.xp)
@@ -339,6 +351,9 @@ func mulai_petualangan() -> void:
 			suara.bunyi("mendarat", lerpf(-16.0, -6.0, kuat)))
 	kamera_jalan.ikuti(karakter, awal_kamera, atan2(-keluar.x, -keluar.z), 1.4)
 	jalur.pemain = karakter
+	rintangan.pakai(rintangan_aktif)
+	if rintangan_aktif:
+		rintangan.mulai(karakter, kamera_jalan, layar, petualangan, suara)
 	if not jalur.sampai_gerbang.is_connected(_saat_sampai_gerbang):
 		jalur.sampai_gerbang.connect(_saat_sampai_gerbang)
 	layar.umumkan("Perjalanan belum selesai!", "Turun dari kart dan ikuti jalan setapak menuju Candi Borobudur.", 5.0)
@@ -357,7 +372,8 @@ func _sembunyikan_pengemudi(sembunyi: bool) -> void:
 func _saat_sampai_gerbang() -> void:
 	if karakter == null:
 		return
-	karakter.ekspresi = "gembira"
+	karakter.reaksi("gembira", 2.5)
+	rintangan.berhenti()
 	petualangan.tambah_xp(50)
 	layar.xp(petualangan.xp)
 	if suara != null:

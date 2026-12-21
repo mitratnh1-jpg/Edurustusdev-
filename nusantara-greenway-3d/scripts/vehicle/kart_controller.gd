@@ -41,6 +41,8 @@ const REAKSI := {
 
 var jeda_reaksi := 0.0
 var prioritas_reaksi := 0
+var pos_lalu := Vector3.ZERO
+var pos_kini := Vector3.ZERO
 
 func _ready() -> void:
 	collision_layer = 2
@@ -63,6 +65,8 @@ func _ready() -> void:
 func tempatkan(t: Transform3D, arah: float) -> void:
 	transform_awal = t
 	global_transform = t
+	pos_lalu = t.origin
+	pos_kini = t.origin
 	heading = arah
 	rotation.y = arah
 	kecepatan = 0.0
@@ -112,6 +116,11 @@ func saat_benturan(kekuatan: float, titik: Vector3, normal: Vector3, lawan: Node
 func kecepatan_puncak() -> float:
 	return stats.boost_kecepatan if waktu_boost > 0.0 else stats.kecepatan_maks
 
+func _process(_dt: float) -> void:
+	if not is_physics_processing() or pos_lalu.distance_squared_to(pos_kini) > 64.0:
+		return
+	visual.global_position = pos_lalu.lerp(pos_kini, Engine.get_physics_interpolation_fraction())
+
 func _physics_process(dt: float) -> void:
 	if ai != null:
 		ai.perbarui(self, kontrol)
@@ -136,6 +145,8 @@ func _physics_process(dt: float) -> void:
 	_hitung_kemudi(dt, di_lantai)
 	_gerakkan(dt, di_lantai)
 	var normal := get_floor_normal() if di_lantai else Vector3.UP
+	pos_lalu = pos_kini
+	pos_kini = global_position
 	visual.global_position = global_position
 	if visual is KartRig:
 		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading, waktu_boost > 0.0, kontrol.brake > 0.3)

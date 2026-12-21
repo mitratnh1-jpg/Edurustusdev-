@@ -356,3 +356,45 @@ simpan("lambat.wav", lambat(), 0.75)
 simpan("langkah.wav", langkah(), 0.6)
 simpan("mendarat.wav", mendarat(), 0.75)
 simpan("lompat.wav", lompat(), 0.6)
+
+
+def cipratan():
+    tt = t(0.7)
+    n = len(tt)
+    gelembung = np.zeros(n)
+    for k in range(9):
+        mulai = rng.uniform(0.0, 0.35)
+        frek = rng.uniform(500, 1300)
+        tk = np.clip(tt - mulai, 0, None)
+        aktif = (tt >= mulai).astype(float)
+        gelembung += np.sin(2 * math.pi * frek * tk * (1 + tk * 6)) * np.exp(-tk * 28) * aktif * rng.uniform(0.3, 0.7)
+    desis = bandpass(rng.standard_normal(n), 2600, 3400) * np.exp(-tt * 6) * 0.8
+    tumbuk = lowpass(rng.standard_normal(n), 0.08) * np.exp(-tt * 14) * 1.4
+    return (gelembung + desis + tumbuk) * selimut(n, 0.003, 0.2)
+
+
+def desir():
+    tt = t(0.4)
+    n = len(tt)
+    pusat = 500 + 1400 * np.sin(np.pi * tt / tt[-1])
+    return bandpass(rng.standard_normal(n), pusat, 700) * np.sin(np.pi * tt / tt[-1]) ** 2
+
+
+def riak():
+    tt = t(3.0)
+    n = len(tt)
+    dasar = lowpass(rng.standard_normal(n), 0.05) * (0.6 + 0.4 * np.sin(2 * math.pi * tt / 1.5))
+    kecipak = np.zeros(n)
+    for k in range(14):
+        mulai = rng.uniform(0.0, 2.9)
+        tk = np.clip(tt - mulai, 0, None)
+        kecipak += np.sin(2 * math.pi * rng.uniform(700, 1500) * tk * (1 + tk * 4)) * np.exp(-tk * 40) * (tt >= mulai) * 0.25
+    x = dasar + kecipak
+    pudar = int(SR * 0.25)
+    x[:pudar] = x[:pudar] * np.linspace(0, 1, pudar) + x[-pudar:] * np.linspace(1, 0, pudar)
+    return x[:-pudar]
+
+
+simpan("cipratan.wav", cipratan(), 0.8)
+simpan("desir.wav", desir(), 0.6)
+simpan("riak.wav", riak(), 0.55)

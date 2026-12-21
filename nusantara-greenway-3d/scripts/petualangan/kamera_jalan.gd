@@ -18,6 +18,7 @@ var lama_baur := 1.2
 var fokus := Vector3.ZERO
 var sorotan := false
 var paku := Transform3D.IDENTITY
+var jarak_kini := JARAK
 
 func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	sasaran = k
@@ -58,7 +59,7 @@ func _process(dt: float) -> void:
 	if tunda_ikut <= 0.0:
 		pitch = lerpf(pitch, SUDUT_TURUN, 1.0 - exp(-2.0 * dt))
 	sasaran.yaw_kamera = yaw
-	fokus = fokus.lerp(sasaran.global_position + Vector3.UP * TINGGI_SASARAN, 1.0 - exp(-10.0 * dt))
+	fokus = fokus.lerp(sasaran.posisi_tampil() + Vector3.UP * TINGGI_SASARAN, 1.0 - exp(-10.0 * dt))
 	var arah := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var jarak := JARAK
 	var ruang := get_world_3d().direct_space_state
@@ -68,7 +69,8 @@ func _process(dt: float) -> void:
 		var kena := ruang.intersect_ray(q)
 		if not kena.is_empty():
 			jarak = clampf(fokus.distance_to(kena["position"]) - 0.4, 1.4, JARAK)
-	var posisi := fokus + arah * jarak
+	jarak_kini = lerpf(jarak_kini, jarak, 1.0 - exp(-(18.0 if jarak < jarak_kini else 3.0) * dt))
+	var posisi := fokus + arah * jarak_kini
 	var tujuan := Transform3D(Basis(), posisi).looking_at(fokus, Vector3.UP)
 	if baur < 1.0:
 		baur = minf(baur + dt / lama_baur, 1.0)

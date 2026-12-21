@@ -139,6 +139,41 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 - `tests/smoke_jelajah.gd` (17 pemeriksaan): pendakian dari gerbang ke puncak (±24 detik), kemiringan tangga, kuis, sorotan kamera, batas kawasan, titik relief bisa dipijak, XP, progres ke `dermaga`, dan panel akhir.
 - `tests/tangkap_jelajah.gd` mengambil foto `jl_*.png`.
 
+## Rintangan di jalan setapak menuju candi
+
+![Rintangan jalan setapak](img/petualangan-rintangan.jpg)
+
+Permintaan pemilik (21 Des 2026): jalan dari parkir ke gerbang candi harus menantang dan punya beberapa kotak pertanyaan. Modulnya `scripts/petualangan/rintangan_jalan.gd` (`RintanganJalan`). Modul dibangun sekali di `main._ready()` dan aktif saat pemain mulai berjalan. Posisi tiap rintangan diukur sebagai pecahan panjang jalan (±86 m), lewat `RintanganJalan.rencana()`.
+
+| Urutan | Rintangan | Cara melewati | Kalau gagal |
+|---|---|---|---|
+| 15% | Kotak pertanyaan 1 | Disentuh, lalu jawab kuis | Tidak ada XP |
+| 25% | Batang kayu melintang (tinggi 0,72 m, padat) | Lompat | Tertahan di depan kayu |
+| 36% | Palang berputar 1,7 rad/s (lengan 1,95 m, setinggi lutut) | Lompat saat lengan mendekat | Terpental, wajah terkejut, suara "aduh" |
+| 49% | Kotak pertanyaan 2 | | |
+| 60% | Parit air 8,2 m dengan 4 batu loncatan zig-zag | Lompat dari batu ke batu | Cipratan, suara "yah", kembali ke tepi parit |
+| 80% | Kotak pertanyaan 3 | | |
+| 90% | Batang kayu kedua | Lompat | |
+| 95% | Palang berputar −2,3 rad/s (arah dan laju beda) | Lompat | Terpental |
+
+- **Petunjuk.** Sekitar 7 m sebelum tiap rintangan muncul spanduk singkat ("Batang kayu!", "Palang berputar!", "Parit air!") dan suara "ayo".
+- **Kotak pertanyaan.** Memakai `KotakPertanyaan` dari balapan dan `PanelKuis` dengan soal dari bank soal guru (`BankSoal`). Jawaban benar memberi +15 XP. Teks tombolnya "Lanjut berjalan". Kotak tidak muncul lagi setelah dibuka.
+- **Air.** Tanah di bawah parit tetap rata. Pemain dianggap jatuh ke air kalau ia berpijak di dalam parit dan kakinya di bawah 0,32 m. Ia lalu dikembalikan ke titik periksa terakhir sebelum parit.
+- **Tabrakan.** Kayu, tiang palang, dan batu ada di layer 6, layer yang sama dengan jalan dan candi. Lengan palang tidak punya tubuh fisika; benturannya dihitung dari jarak tegak lurus ke lengan.
+- **Kelayakan.** Puncak lompatan 1,40 m. Jarak antarbatu terjauh 2,06 m, sedangkan jangkauan satu lompatan ±4,2 m.
+
+## Karakter yang hidup
+
+Wajah dan tubuh RUTU (`WajahRutu`, `KarakterJalan`) tidak lagi datar:
+
+- **Kedip.** Kelopak menutup lalu membuka dalam 0,16 detik, setiap 1,8–5 detik, kadang dua kali berturut-turut.
+- **Lirik.** Mata bergeser sedikit ke arah acak setiap 0,6–2,8 detik. Saat diam lebih dari 1,2 detik, kepala ikut menoleh dan mata mendahului.
+- **Napas.** Dada mengembang 2,8% dengan irama ±0,27 Hz. Irama napas makin cepat setelah berlari lama ("lelah"). Saat diam, berat badan bergeser pelan ke kiri dan ke kanan.
+- **Ekspresi.** Saat diam, wajah berganti antara santai, senyum, dan penasaran (alis sebelah naik, kepala miring), dan lelah setelah banyak berlari. Saat berjalan wajahnya senyum, saat berlari semangat, saat di udara gembira atau terkejut kalau jatuh cepat.
+- **Reaksi sesaat.** `KarakterJalan.reaksi(nama, lama)` dipakai untuk kejadian: mendarat (badan memampat sebentar), kena palang, jatuh ke air, dan jawaban kuis. Setelah reaksi selesai, ekspresi kembali ke pola biasa.
+
+Dua ekspresi baru juga tersedia untuk pengemudi kart, `senyum` dan `penasaran`, plus `lelah`.
+
 ## Kuis lintas mata pelajaran
 
 ![Kuis berbagai mapel](img/kuis-mapel.jpg)

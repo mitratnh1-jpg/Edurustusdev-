@@ -525,7 +525,8 @@ func _saat_dijawab(benar: bool) -> void:
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	if pemain != null:
-		pemain.ekspresi = "gembira" if benar else "kecewa"
+		pemain.ekspresi = "santai"
+		pemain.reaksi("gembira" if benar else "kecewa", 2.2)
 		pemain.terkunci = false
 	if kamera != null and pemain != null:
 		kamera.ikuti(pemain, kamera.global_transform, kamera.yaw, 1.0)
