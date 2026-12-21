@@ -48,9 +48,11 @@ Game ini bisa dimainkan di browser pada `/game/greenway-3d/`. Ekspor memakai God
 
 Semua suara dibuat sendiri dengan sintesis (`tools/buat_suara.py`, hasilnya di `assets/audio/*.wav`, total sekitar 180 KB), tanpa aset pihak lain. `scripts/core/audio_manager.gd` memutar: mesin (loop, nada naik mengikuti kecepatan), desis drift (loop, volume mengikuti status drift), hitung mundur dan "mulai", boost, benturan (terdeteksi dari penurunan kecepatan mendadak), penanda putaran, dan finis. Tombol "Suara" di bilah atas menyalakan atau mematikan bus utama dan tersimpan di `user://pengaturan.cfg`. Uji: `tests/smoke_suara.gd`.
 
-## Model 3D kart (KartRig)
+## Model 3D kart (KartRig) - prototipe RUTU
 
-Visual kart kini model 3D prosedural dari paket "RutusDev Nusantara 3D Character & Kart Rig 01" (`scripts/vehicle/kart_rig.gd`, menggantikan sprite 2D `kart_sprite.gd` yang tidak lagi dipakai). Empat roda terpisah berputar sesuai kecepatan, dua roda depan ikut mengarah, bodi miring saat belok dan drift, lampu rem menyala saat rem, api knalpot saat boost, dan sejajar dengan kemiringan jalan. Warna dan rambut per karakter ada di `PALET` (RUTU biru-kuning, KIRA merah muda-ungu, ARKA merah-putih, DINA hijau-kuning; KIRA dan DINA berkuncir). Wajah pengemudi berekspresi (santai, fokus, tegang, semangat, gembira, terkejut) lewat bentuk mulut, mata, dan alis, plus kedip. Lampu sorot dan lampu titik dari paket asli tidak dipakai (terlalu berat untuk HP); lampu memakai emisi saja. Potret 2D tetap dipakai di HUD. Uji tampilan: `tests/tangkap_rig.gd`.
+Visual kart adalah rig 3D dari paket "RutusDev Nusantara 3D Character & Kart Rig 01" (`scripts/vehicle/kart_rig.gd`, menggantikan sprite 2D lama `kart_sprite.gd` yang tidak lagi dipakai). Bodi kart, empat roda terpisah, steering roda depan, kemiringan bodi, lampu, dan api knalpot berasal dari rig itu. Gambar RUTU asli dari Anda (`assets/rutu/`) dipasang di atasnya: wajah pengemudi (8 ekspresi: santai, fokus, tegang, semangat, gembira, terkejut, kedip, kecewa), kepala tampak belakang (dipotong dari gambar tampak belakang), setir, cakram roda emas, dan lampu belakang yang menyala lebih terang saat rem. Ekspresi dipilih dari keadaan balap (boost: gembira, drift: semangat, rem: tegang, tabrakan: terkejut).
+
+Ini prototipe RUTU: semua pembalap memakai pengemudi RUTU. KIRA, ARKA, dan DINA hanya berbeda warna bodi kart (`PALET`); model dan wajah khusus mereka menunggu aset. Lampu sorot dan lampu titik dari paket asli tidak dipakai (terlalu berat untuk HP); lampu memakai emisi saja. Potret 2D tetap dipakai di HUD. Uji tampilan: `tests/tangkap_rig.gd`.
 
 ## Dinding pembatas
 
