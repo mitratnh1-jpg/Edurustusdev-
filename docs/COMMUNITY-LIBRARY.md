@@ -425,3 +425,12 @@ Pengujian per tahap: `npm run typecheck`, `npx vite build web`, `npm run test:qu
 - Di Game Studio mode akun, katalog template bawah diganti kartu tautan ke Pustaka; mode mandiri tetap memakai grid lama.
 - "Rancang cepat dari materi" tertutup secara default.
 - Belum ada template untuk Kuis, RPP, dan Slide.
+
+## Template perangkat ajar Kurikulum Merdeka
+
+- Sumber data: `web/src/akun/templateKurikulum.ts`, satu baris per template dengan format `jenjang|kelas|mapel|jurusan|topik|kegiatan|model|dimensi`. Dimuat lazy oleh tab Template; tidak memakai server, D1, atau migrasi.
+- Cakupan awal: SD/MI (fase A sampai C), SMP/MTs (VII sampai IX), SMA, MA, dan SMK/MAK dengan berbagai mata pelajaran dan program keahlian. Agama non-Islam, seluruh mapel pilihan SMA, dan sebagian program keahlian SMK belum ada; tambahkan baris baru pada berkas data.
+- Isi "kegiatan" adalah konteks guru untuk Bagian 1 prompt Lesson Planner. Sesuai kaidah prompt, ia hanya menjelaskan apa yang dilakukan murid dan tidak mengarang kondisi kelas, nama mitra, atau CP resmi. CP/ATP dibiarkan "Otomatis dicarikan AI".
+- Dimensi memakai 8 nama resmi pada prompt (Keimanan dan Ketakwaan, Kewargaan, Penalaran Kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi). Model memakai nama pada `METODE_OPSI`.
+- "Gunakan di Lesson Planner" menulis `localStorage['edu.template.impor']` = `{app:'lesson-planner', jenjang, kelas, mapel, jurusan, topik, kegiatan, model, dimensi, at}`. `perangkat-ajar/App.tsx` membaca lewat `rpp/utils/templateImpor.ts` (kedaluwarsa 15 menit, divalidasi, dipangkas panjangnya), lalu membuka Generator Prompt. Modal mengisi mapel, jenjang, fase, kelas, topik, kegiatan, pendekatan Deep Learning, model, Refleksi 3-2-1 dan Kaizen, rubrik KKTP, serta dimensi, lalu menghapus kuncinya. Identitas dan data guru tidak diubah.
+- Tombol "Template" di header studio tidak muncul untuk Hadir dan SADIRA.
