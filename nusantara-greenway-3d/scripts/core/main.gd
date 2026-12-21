@@ -107,8 +107,9 @@ func _siapkan_lingkungan() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.93, 0.95, 1.0)
+	env.ambient_light_energy = 0.75
 	env.fog_enabled = true
 	env.fog_light_color = Color("e0f2fe")
 	env.fog_density = 0.0007

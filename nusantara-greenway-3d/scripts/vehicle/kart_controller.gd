@@ -21,6 +21,9 @@ var muatan_drift := 0.0
 var waktu_boost := 0.0
 var transform_awal := Transform3D.IDENTITY
 var gravitasi := 24.0
+var waktu_pantul := 0.0
+
+signal tabrak(kekuatan: float)
 
 func _ready() -> void:
 	collision_layer = 2
@@ -32,11 +35,11 @@ func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	var bentuk := CollisionShape3D.new()
 	var bola := SphereShape3D.new()
-	bola.radius = 0.8
+	bola.radius = 1.2
 	bentuk.shape = bola
-	bentuk.position = Vector3(0, 0.8, 0)
+	bentuk.position = Vector3(0, 1.2, 0)
 	add_child(bentuk)
-	visual = KartSprite.new(sheet) if sheet != "" else KartVisual.new()
+	visual = KartRig.new(sheet) if sheet != "" else KartVisual.new()
 	visual.top_level = true
 	add_child(visual)
 
@@ -76,8 +79,8 @@ func _physics_process(dt: float) -> void:
 	_gerakkan(dt, di_lantai)
 	var normal := get_floor_normal() if di_lantai else Vector3.UP
 	visual.global_position = global_position
-	if visual is KartSprite:
-		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading, waktu_boost > 0.0)
+	if visual is KartRig:
+		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading, waktu_boost > 0.0, kontrol.brake > 0.3)
 	else:
 		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading)
 
@@ -144,14 +147,32 @@ func _gerakkan(dt: float, di_lantai: bool) -> void:
 	else:
 		velocity.y -= gravitasi * dt
 	rotation.y = heading
+	var laju_sebelum := Vector3(velocity.x, 0.0, velocity.z)
+	waktu_pantul = maxf(waktu_pantul - dt, 0.0)
 	move_and_slide()
 	for i in get_slide_collision_count():
 		var tabrakan := get_slide_collision(i)
-		if tabrakan.get_normal().y > 0.6:
+		var normal_dinding := tabrakan.get_normal()
+		if normal_dinding.y > 0.6:
 			continue
-		var searah := velocity.dot(maju)
-		if searah < kecepatan - 1.0:
-			kecepatan = lerpf(kecepatan, maxf(searah, 0.0), 0.35)
+		var n := Vector3(normal_dinding.x, 0.0, normal_dinding.z)
+		if n.length() < 0.01:
+			continue
+		n = n.normalized()
+		var masuk := laju_sebelum.dot(n)
+		global_position += n * 0.08
+		if masuk < -1.5 and waktu_pantul <= 0.0:
+			var pantul := laju_sebelum - 2.0 * masuk * n
+			var sudut_pantul := atan2(-pantul.x, -pantul.z)
+			heading = lerp_angle(heading, sudut_pantul, 0.65)
+			kecepatan = maxf(absf(masuk) * 0.55, kecepatan * 0.45)
+			velocity = pantul * 0.55 + n * 3.0
+			velocity.y = 0.0
+			waktu_pantul = 0.35
+			kemudi_halus *= 0.3
 			if drift_aktif:
 				_akhiri_drift()
+			if visual is KartRig:
+				(visual as KartRig).kejut()
+			tabrak.emit(absf(masuk))
 		break
