@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
+import { Car, Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
+import { bukaGreenway, soalGreenway } from './greenway3d';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
 import { GenreArt } from './components/GenreArt';
@@ -1214,7 +1215,7 @@ export function App() {
                   <span className="absolute top-2 right-2 rounded-full bg-[#fde047] border border-[#1b216a] px-1.5 py-0.5 text-[9px] font-black text-[#1b216a]">BARU 3D</span>
                   <GenreArt genre="kart-racing" />
                   <span className="font-extrabold text-sm text-[#080b14] break-words">Nusantara Greenway 3D</span>
-                  <span className="text-xs text-zinc-600 line-clamp-2">Balapan kart 3D di sawah terasering. Prototipe, langsung main di browser tanpa kuota sesi.</span>
+                  <span className="text-xs text-zinc-600 line-clamp-2">Balapan kart 3D di sawah terasering dengan gerbang pengetahuan. Tombol mobil di kartu game Kart Racing atau Quiz Racing mengirim soal Anda ke sini.</span>
                 </a>
               </div>
             </section>
@@ -1329,6 +1330,17 @@ export function App() {
                               <Play className="w-4 h-4" />
                               <span>Mainkan</span>
                             </button>
+                            {!isCamp && (gGenre === 'kart-racing' || gGenre === 'quiz-racing') && soalGreenway(g.config.missions).length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => bukaGreenway(g.title, g.config.missions)}
+                                className="gs-btn-secondary p-2"
+                                aria-label={`Main ${g.title} di Nusantara Greenway 3D`}
+                                title="Main versi 3D (Nusantara Greenway) dengan soal game ini"
+                              >
+                                <Car className="w-4 h-4" />
+                              </button>
+                            )}
                             {dataMode === 'api' && (quota?.limits.links || 0) > 0 && (
                               <button
                                 type="button"

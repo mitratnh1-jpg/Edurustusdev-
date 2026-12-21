@@ -5,6 +5,7 @@ signal hitung_mundur(angka: int)
 signal balapan_mulai
 signal pemain_selesai
 signal balapan_selesai
+signal posisi_berubah(p: Pembalap, lama: int, baru: int)
 
 enum Tahap { MENUNGGU, HITUNG_MUNDUR, BERJALAN, SELESAI }
 
@@ -18,6 +19,8 @@ class Pembalap:
 	var selesai := false
 	var waktu_selesai := 0.0
 	var posisi := 1
+	var posisi_stabil := 1
+	var tahan_posisi := 0.0
 	var terbaik := 0.0
 	var awal_putaran := 0.0
 	var daftar_putaran: Array[float] = []
@@ -76,6 +79,7 @@ func _physics_process(dt: float) -> void:
 		waktu += dt
 		_perbarui_kemajuan()
 		_urutkan()
+		_pantau_posisi(dt)
 		_cek_selesai()
 
 func _perbarui_kemajuan() -> void:
@@ -113,6 +117,21 @@ func _urutkan() -> void:
 		return a.skor(trek.jumlah) > b.skor(trek.jumlah))
 	for i in urut.size():
 		urut[i].posisi = i + 1
+		if tahap != Tahap.BERJALAN or waktu < 0.1:
+			urut[i].posisi_stabil = i + 1
+
+func _pantau_posisi(dt: float) -> void:
+	for p in pembalap:
+		if p.posisi == p.posisi_stabil or p.selesai:
+			p.tahan_posisi = 0.0
+			continue
+		p.tahan_posisi += dt
+		if p.tahan_posisi > 0.5:
+			var lama := p.posisi_stabil
+			p.posisi_stabil = p.posisi
+			p.tahan_posisi = 0.0
+			if waktu > 2.0:
+				posisi_berubah.emit(p, lama, p.posisi)
 
 func urutan() -> Array:
 	var urut := pembalap.duplicate()

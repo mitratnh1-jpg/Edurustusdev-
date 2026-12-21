@@ -20,6 +20,7 @@ func cek(kondisi: bool, nama: String) -> void:
 func _physics_process(_dt: float) -> bool:
 	frame += 1
 	if frame == 5:
+		main.menu.kuis_aktif = false
 		main.mulai_balapan("rutu")
 	if main.suara != null:
 		for p in main.suara.efek:
@@ -31,12 +32,38 @@ func _physics_process(_dt: float) -> bool:
 		pitch_awal = main.suara.mesin.pitch_scale
 	if frame == 200:
 		main.kart.ai = RivalController.new(main.trek, 1.0, 0.0)
+	if frame == 899:
+		cek(main.suara.mesin.pitch_scale > pitch_awal + 0.3, "nada mesin naik mengikuti kecepatan (%.2f)" % main.suara.mesin.pitch_scale)
 	if frame == 900:
+		var k: KartController = main.kart
+		var r: KartController = main.karts[1]
+		var maju := Vector3(-sin(k.heading), 0, -cos(k.heading))
+		r.ai = null
+		r.terkunci = true
+		r.global_position = k.global_position + maju * 6.0
+		k.ai = null
+		k.kecepatan = 20.0
+	if frame == 1000:
+		var jb: Dictionary = main.suara.jumlah_bunyi
+		cek(AudioServer.get_bus_index("Mesin") > 0 and AudioServer.get_bus_index("SFX") > 0 and AudioServer.get_bus_index("Suara") > 0, "bus Mesin/SFX/Suara ada")
+		cek(main.suara.mesin_rival.size() == 3, "3 mesin rival berupa suara 3D")
+		var hidup := 0
+		for p in main.suara.mesin_rival.values():
+			if p.playing:
+				hidup += 1
+		cek(hidup == 3, "mesin rival menyala (%d)" % hidup)
+		cek(int(jb.get("tabrak_kart", 0)) >= 1, "bunyi tabrakan kart terputar (%d)" % int(jb.get("tabrak_kart", 0)))
+		var vokal := 0
+		for kunci in jb.keys():
+			if str(kunci).begins_with("suara_"):
+				vokal += int(jb[kunci])
+		cek(vokal >= 1, "suara karakter bereaksi (%d) %s" % [vokal, str(jb)])
+		cek(main.suara.angin.volume_db > -60.0, "suara angin terdengar saat melaju")
 		cek(main.suara != null, "pengelola suara dibuat")
 		cek(main.suara.mesin.playing, "suara mesin menyala")
-		cek(main.suara.mesin.pitch_scale > pitch_awal + 0.3, "nada mesin naik mengikuti kecepatan")
 		cek(efek_pernah, "efek suara (hitung mundur) terputar")
 		cek(main.suara.mesin.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "mesin berulang")
+	if frame == 1000:
 		print("SELESAI gagal=%d pitch=%.2f gesek=%s" % [gagal, main.suara.mesin.pitch_scale, str(gesek_pernah)])
 		quit()
 	return false

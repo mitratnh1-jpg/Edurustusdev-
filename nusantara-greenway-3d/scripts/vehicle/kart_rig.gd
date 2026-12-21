@@ -6,6 +6,7 @@ const JARI_RODA := 0.34
 const LEBAR_RODA := 0.24
 const PUTAR_KEMUDI_MAKS := 0.48
 const MIRING_MAKS := 0.12
+const SKALA_MODEL := 1.12
 
 const WARNA_RAMBUT := "39251f"
 const WARNA_KULIT := "f2c5a5"
@@ -48,6 +49,11 @@ var basis_halus := Basis.IDENTITY
 var ekspresi := "fokus"
 var waktu_kejut := 0.0
 var kerlip := 0.0
+var goyang := 0.0
+var model: KartModel
+var ekspresi_paksa := ""
+var waktu_paksa := 0.0
+var fase_goyang := 0.0
 
 func _init(id_sheet := "rutu") -> void:
 	sheet = id_sheet
@@ -115,8 +121,14 @@ func _ready() -> void:
 	badan.rotation.y = PI
 	badan.scale = Vector3.ONE * SKALA
 	akar.add_child(badan)
-	_bangun_kart()
-	_bangun_pengemudi()
+	if KartModel.tersedia(sheet):
+		model = KartModel.new(sheet)
+		model.scale = Vector3.ONE * SKALA_MODEL
+		badan.add_child(model)
+		_bangun_api(Vector3(0.13, 0.3, -1.2) * SKALA_MODEL, -1.32 * SKALA_MODEL)
+	else:
+		_bangun_kart()
+		_bangun_pengemudi()
 	_bangun_efek()
 
 func _bangun_kart() -> void:
@@ -160,6 +172,13 @@ func _bangun_kart() -> void:
 	for x in [-0.25, 0.25]:
 		_silinder(badan, 0.11, 0.32, Vector3(x, 0.42, -1.25), Color("9aa5b1"), PI * 0.5)
 		var api := _bola(badan, 0.14, Vector3(x, 0.42, -1.55), Color("ff9b25"), Vector3(0.8, 0.8, 1.8))
+		api.material_override = _bahan("api", Color("ff9b25"), 0.0, 0.2, Color("ff6a12"))
+		api.visible = false
+		api_knalpot.append(api)
+
+func _bangun_api(pos: Vector3, z_api: float) -> void:
+	for x in [-pos.x, pos.x]:
+		var api := _bola(badan, 0.12, Vector3(x, pos.y, z_api), Color("ff9b25"), Vector3(0.8, 0.8, 1.9))
 		api.material_override = _bahan("api", Color("ff9b25"), 0.0, 0.2, Color("ff6a12"))
 		api.visible = false
 		api_knalpot.append(api)
@@ -244,10 +263,21 @@ func _partikel(warna: Color, umur: float, kecepatan: float, pos: Vector3) -> CPU
 	badan.add_child(p)
 	return p
 
-func kejut() -> void:
+func kejut(kekuatan := 6.0, _oleh_kart := false) -> void:
 	waktu_kejut = 0.9
+	goyang = clampf(kekuatan / 10.0, 0.25, 1.0)
+	if model != null:
+		model.goyang_kepala(goyang)
+
+func tunjukkan(nama: String, durasi: float) -> void:
+	ekspresi_paksa = nama
+	waktu_paksa = durasi
+	if nama == "gembira" or nama == "semangat":
+		goyang = maxf(goyang, 0.2)
 
 func _pilih_ekspresi(drift: bool, boost: bool, kecepatan: float, rem: bool) -> String:
+	if waktu_paksa > 0.0:
+		return ekspresi_paksa
 	if waktu_kejut > 0.0:
 		return "terkejut"
 	if boost:
@@ -279,21 +309,31 @@ func _terapkan_ekspresi(nama: String, dt: float) -> void:
 
 func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepatan: float, normal: Vector3, heading: float, boost := false, rem := false) -> void:
 	waktu_kejut = maxf(waktu_kejut - dt, 0.0)
+	waktu_paksa = maxf(waktu_paksa - dt, 0.0)
 	var target_yaw := 0.0
 	if drift:
 		target_yaw = arah_drift * 0.45
 	yaw_visual = lerpf(yaw_visual, target_yaw, 1.0 - exp(-8.0 * dt))
 	kemudi_visual = lerpf(kemudi_visual, kemudi, 1.0 - exp(-10.0 * dt))
 	var maju := Vector3(-sin(heading), 0, -cos(heading))
-	var atas := normal.normalized()
+	var atas := normal.normalized() if normal.length_squared() > 0.25 else Vector3.UP
 	var depan := (maju - atas * maju.dot(atas)).normalized()
 	var kanan := depan.cross(atas).normalized()
 	var target_basis := Basis(kanan, atas, -depan).orthonormalized()
-	basis_halus = basis_halus.slerp(target_basis, 1.0 - exp(-12.0 * dt))
+	basis_halus = basis_halus.orthonormalized().slerp(target_basis, 1.0 - exp(-12.0 * dt))
 	akar.global_basis = basis_halus
 	badan.rotation.y = PI - yaw_visual
 	var miring := kemudi_visual * MIRING_MAKS * (1.45 if drift else 1.0)
 	badan.rotation.z = lerpf(badan.rotation.z, miring, 1.0 - exp(-6.0 * dt))
+	if goyang > 0.0:
+		goyang = maxf(goyang - dt * 2.2, 0.0)
+		fase_goyang += dt * 38.0
+		badan.rotation.z += sin(fase_goyang) * 0.09 * goyang
+		badan.rotation.x = sin(fase_goyang * 1.3) * 0.06 * goyang
+		badan.position.y = absf(sin(fase_goyang * 0.8)) * 0.12 * goyang
+	else:
+		badan.rotation.x = 0.0
+		badan.position.y = 0.0
 	var putar := kecepatan * dt / (JARI_RODA * SKALA)
 	for r in roda:
 		r.rotate_x(putar)
@@ -307,4 +347,8 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 	percikan.emitting = boost
 	bayangan.global_position = global_position + Vector3(0, 0.06, 0)
 	bayangan.global_rotation = Vector3(-PI / 2.0, heading, 0)
-	_terapkan_ekspresi(_pilih_ekspresi(drift, boost, kecepatan, rem), dt)
+	ekspresi = _pilih_ekspresi(drift, boost, kecepatan, rem)
+	if model != null:
+		model.perbarui(dt, kemudi_visual, kecepatan / SKALA / SKALA_MODEL, ekspresi, rem, miring)
+	else:
+		_terapkan_ekspresi(ekspresi, dt)

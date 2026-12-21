@@ -1,0 +1,58 @@
+# Nusantara Greenway 3D: tabrakan, suara, ekspresi, model 3D
+
+Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-design`, `godot-audio` (lihat `docs/SKILL-GAMEDEV.md`).
+
+## Tabrakan antar kart
+
+- Sebelumnya kart bisa saling tembus karena `collision_mask` kart hanya berisi lapisan jalan/dinding.
+- `scripts/vehicle/kart_tabrakan.gd` (`KartTabrakan`) berjalan setelah semua kart bergerak (`process_physics_priority = 50`). Setiap kart diwakili dua lingkaran (depan dan belakang, jari-jari 0,92) di bidang datar. Pasangan yang tumpang tindih didorong terpisah sesuai massa, lalu diberi impuls dengan koefisien pantul 0,35.
+- Impuls searah hadap kart mengubah `kecepatan`; bagian menyamping masuk ke `dorongan` di `KartController` sehingga kart benar-benar terlempar ke samping dan meredam pelan (tidak langsung hilang oleh cengkeraman ban). Benturan di ujung kart memutar arah kart sedikit.
+- Massa ada di `data/kart_stats/*.json` (`massa`: ARKA 1,3, KIRA 0,9, lainnya 1,0).
+- Sinyal: `benturan_kart` (kekuatan > 1,2, jeda 0,3 detik per pasangan) dan `gesekan_kart` (bersinggungan menyamping).
+- AI rival (`rival_controller.gd`) menghindari kart di depan dan di samping, serta mengerem bila hampir menabrak dari belakang.
+
+## Efek tabrakan
+
+- `scripts/vfx/efek_benturan.gd`: kolam 6 ledakan berisi percikan api, asap debu (billboard lembut), serpihan, dan kilat cahaya singkat. Dipakai untuk benturan dinding dan antar kart; gesekan memunculkan percikan kecil.
+- Kamera (`kart_camera.gd`) bergetar dengan model trauma (`guncang`) saat kart pemain terlibat.
+- Bodi kart bergoyang (`KartRig.kejut`) dan kepala pengemudi menggeleng.
+
+## Suara
+
+- Generator: `tools/buat_suara.py` (numpy, 22050 Hz). Jalankan dari folder `nusantara-greenway-3d/`.
+- Diperbaiki: loop decit drift dulu putus setiap 0,6 detik; loop mesin terlalu pendek. Semua loop kini disambung dengan crossfade sehingga mulus.
+- Bunyi baru: `angin` (desau kecepatan), `tabrak_kart`, `gesek`, `gerbang`, `benar`, `salah`, serta suara karakter `suara_kaget`, `suara_aduh`, `suara_yey`, `suara_yah`, `suara_ayo`, `suara_hehe` (sintesis forman).
+- `audio_manager.gd`: bus `Mesin`, `SFX`, `Suara` plus pembatas di Master. Mesin rival memakai `AudioStreamPlayer3D` dengan efek Doppler. Bunyi benturan berasal dari sinyal kejadian (bukan tebakan dari turunnya kecepatan), volumenya mengikuti kekuatan, nadanya diacak sedikit. Benturan antar rival terdengar posisional.
+- Nada suara karakter: RUTU 1,0, ARKA 0,86, KIRA 1,2, DINA 1,13.
+
+## Ekspresi dan reaksi
+
+| Kejadian | Ekspresi | Suara |
+|---|---|---|
+| Benturan keras (> 7) | terkejut + geleng | `aduh` |
+| Benturan sedang | terkejut | `kaget` (“wah!”) |
+| Boost dari drift | semangat | `ayo` |
+| Menyalip (posisi naik, stabil 0,5 detik) | gembira | `hehe` |
+| Disalip (pemain) | tegang | tanpa suara |
+| Selesai posisi 1–2 / di bawahnya | gembira / kecewa | `yey` / `yah` |
+
+`KartController.reaksi(jenis)` mengatur prioritas dan jeda supaya tidak berisik. Kuis (`benar`/`salah`) memakai reaksi `senang` dan `sedih`.
+
+## Model 3D di game
+
+`scripts/vehicle/kart_model.gd` memuat GLB dari `assets/models/`: RUTU memakai `rutu_biru`, KIRA `rutu_pink`, ARKA `rutu_merah`, DINA `rutu_pink` yang diwarnai ulang hijau. Roda berputar sesuai kecepatan (sudut putar dan belok disimpan terpisah supaya roda depan tidak goyang), roda depan dan setir berbelok, badan pengemudi miring, kepala menoleh ke arah belokan, mata berkedip, alis dan mulut digerakkan per ekspresi (mulut dibalik untuk cemberut), lampu rem menyala. Bila GLB tidak ada, rig lama berbasis gambar 2D tetap dipakai. `rutu_kart.glb` (ungu) dikecualikan dari ekspor web.
+
+## Tes
+
+`tests/smoke_tabrak_kart.gd` (tidak saling tembus, benturan terdeteksi, roda berputar), `tests/smoke_suara.gd` (bus, mesin rival 3D, bunyi tabrakan, suara karakter), `tests/tangkap_ekspresi.gd` (tangkapan layar tujuh ekspresi, perlu `xvfb-run` dan `--rendering-driver opengl3`).
+
+## Kuis knowledge dari guru (gerbang pengetahuan)
+
+- Di Game Studio, kartu game **Kart Racing** atau **Quiz Racing** (bukan Petualangan Dunia) punya tombol mobil “Main versi 3D”. Tombol ini menyimpan soal pilihan ganda/benar-salah game tersebut ke `localStorage` kunci `edu.greenway.kuis` (`{judul, soal: [{tanya, pilihan, benar, penjelasan}], at}`, maksimal 40 soal, maksimal 4 pilihan) lalu membuka `/game/greenway-3d/` di tab baru. Kode: `web/src/game-studio/greenway3d.ts`. Tidak ada panggilan server.
+- Godot membaca kunci itu lewat `JavaScriptBridge` (`scripts/kuis/bank_soal.gd`), memvalidasi tiap soal (soal rusak dibuang). Bila tidak ada, dipakai 8 soal contoh bertema alam Nusantara. Saat uji di desktop, berkas `user://kuis.json` dipakai.
+- Menu pemilihan pembalap menampilkan judul kuis dan saklar “Gerbang pengetahuan” (aktif bawaan).
+- Tiga gerbang per putaran (`scripts/kuis/gerbang_kuis.gd`) pada 24 %, 55 % dan 82 % panjang lintasan. Saat pemain melewati gerbang, balapan dijeda dan panel soal muncul (`panel_kuis.gd`, tombol besar ramah sentuh, batas 15 detik).
+- Benar: bunyi `benar`, boost 1,8 detik, ekspresi gembira + “yey”. Salah atau waktu habis: bunyi `salah`, kecepatan dipotong 45 %, jawaban benar dan penjelasan ditampilkan, ekspresi kecewa + “yah”. Panel menutup sendiri (4,5/6 detik) atau lewat tombol “Lanjut balapan”.
+- Rival yang melewati gerbang mendapat boost dengan peluang 55 % supaya persaingan tetap seimbang.
+- HUD menampilkan “Kuis x/y benar”, layar hasil menampilkan rekap kuis.
+- Tes: `tests/smoke_kuis.gd`. Tes lama mematikan kuis (`main.menu.kuis_aktif = false`) supaya balapan tidak dijeda.
