@@ -8,6 +8,7 @@ import { ItemSystem, rollItem, type ItemKind } from '../items/ItemSystem';
 import { GateTracker } from '../learning/KnowledgeGate';
 import { LapSystem, buildTrack, type Track, type TrackDefinition } from '../track/trackPath';
 import { worldToScreen } from '../core/isoProjection';
+import { SPRITE_BASE, SPRITE_FRAME, spriteFrame, spriteSheetName } from '../config/sprites';
 import type { InputState } from '../controls/inputState';
 import type { ChallengeOutcome, HudSnapshot, KartGameCallbacks, RaceMode, RaceResult, Standing } from '../core/GameEvents';
 
@@ -39,6 +40,9 @@ interface Racer {
   name: string;
   isPlayer: boolean;
   color: number;
+  sheet: string;
+  sprite: Phaser.GameObjects.Image | null;
+  shade: Phaser.GameObjects.Image | null;
   baseCfg: KartHandling;
   cfg: KartHandling;
   k: KartPhysicsState;
@@ -110,6 +114,13 @@ export class RaceScene extends Phaser.Scene {
     this.data0 = data;
   }
 
+  preload(): void {
+    const sheets = new Set<string>([spriteSheetName(this.data0.kartClass, this.playerColor())]);
+    for (const r of RIVALS) sheets.add(spriteSheetName(r.kartClass, r.color));
+    for (const name of sheets) this.load.spritesheet(`kart-${name}`, `${SPRITE_BASE}${name}.webp`, { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
+    this.load.image('kart-bayangan', `${SPRITE_BASE}bayangan.webp`);
+  }
+
   create(): void {
     this.track = buildTrack(this.data0.track);
     this.items = new ItemSystem(this.track);
@@ -117,7 +128,7 @@ export class RaceScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(0);
     this.drawTrack(g);
     this.propGfx = this.add.graphics().setDepth(3);
-    this.kartGfx = this.add.graphics().setDepth(5);
+    this.kartGfx = this.add.graphics().setDepth(5.9);
     this.fxGfx = this.add.graphics().setDepth(6);
     for (let i = 0; i < this.items.boxes.length; i++) {
       this.boxLabels.push(this.add.text(0, 0, '?', { fontFamily: 'sans-serif', fontSize: '22px', fontStyle: 'bold', color: '#f97316' }).setOrigin(0.5).setDepth(4));
@@ -143,7 +154,7 @@ export class RaceScene extends Phaser.Scene {
     const k = createKart(p.x + p.nx * lateral, p.y + p.ny * lateral, Math.atan2(p.ty, p.tx));
     k.s = sStart;
     return {
-      id, name, isPlayer, color, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
+      id, name, isPlayer, color, sheet: spriteSheetName(kartClass, color), sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
       lap: new LapSystem(t, sStart),
       ctl: pers ? new RivalController(pers, t, this.data0.difficulty, 1000 + id * 31) : null,
       item: null, finishTime: 0, lastInShortcut: false,
@@ -151,6 +162,10 @@ export class RaceScene extends Phaser.Scene {
   }
 
   resetRace(): void {
+    for (const r of this.racers ?? []) {
+      r.sprite?.destroy();
+      r.shade?.destroy();
+    }
     const t = this.track;
     const off = t.def.startOffset;
     this.racers = [this.makeRacer(0, 'Kamu', true, this.data0.kartClass, this.playerColor(), off, 38)];
@@ -613,6 +628,11 @@ export class RaceScene extends Phaser.Scene {
     const cfg = r.baseCfg;
     const L = cfg.radius * 1.35;
     const W = cfg.radius * 0.9;
+    const textureKey = `kart-${r.sheet}`;
+    if (this.textures.exists(textureKey) && this.textures.exists('kart-bayangan')) {
+      this.drawSprite(g, r, st, textureKey);
+      return;
+    }
     const cos = Math.cos(st.h);
     const sin = Math.sin(st.h);
     const corner = (u: number, v: number, z: number) => worldToScreen(st.x + cos * u - sin * v, st.y + sin * u + cos * v, z + st.z);
@@ -662,6 +682,33 @@ export class RaceScene extends Phaser.Scene {
       const m = corner(0, 0, H + 34);
       g.fillStyle(0xffffff, 1);
       g.fillTriangle(m.sx - 7, m.sy - 8, m.sx + 7, m.sy - 8, m.sx, m.sy + 2);
+    }
+  }
+
+  private drawSprite(g: Phaser.GameObjects.Graphics, r: Racer, st: { x: number; y: number; h: number; z: number }, textureKey: string): void {
+    if (!r.sprite) {
+      r.shade = this.add.image(0, 0, 'kart-bayangan').setDepth(4.5);
+      r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.74);
+    }
+    const ground = worldToScreen(st.x, st.y);
+    const lifted = worldToScreen(st.x, st.y, st.z);
+    const scale = (r.baseCfg.radius / 16) * 1.35;
+    r.shade!.setPosition(ground.sx, ground.sy + 2).setScale(r.baseCfg.radius / 16 * 1.3).setAlpha(Math.max(0.35, 1 - st.z / 160));
+    r.sprite.setFrame(spriteFrame(st.h));
+    r.sprite.setPosition(lifted.sx, lifted.sy).setScale(scale).setDepth(5 + ground.sy * 0.00001);
+    r.sprite.setVisible(!(r.k.recoverTimer > 0 && Math.floor(this.clock * 10) % 2 === 0));
+    const cx = lifted.sx;
+    const cy = lifted.sy - 14;
+    if (r.k.shield) {
+      const w = r.baseCfg.radius * 4.3;
+      g.lineStyle(3, 0x38bdf8, 0.9);
+      g.strokeEllipse(cx, cy, w, w * 0.8);
+      g.fillStyle(0x38bdf8, 0.15);
+      g.fillEllipse(cx, cy, w, w * 0.8);
+    }
+    if (r.isPlayer) {
+      g.fillStyle(0xffffff, 1);
+      g.fillTriangle(cx - 7, cy - 52, cx + 7, cy - 52, cx, cy - 42);
     }
   }
 

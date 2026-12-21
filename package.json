@@ -29,6 +29,7 @@
     "test:edu": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/edu.mjs",
     "test:library": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/library.mjs",
     "test:notif": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/admin-notif.mjs",
+    "test:aset": "node tests/aset-lisensi.mjs",
     "test:kart": "node tests/kart-racing.mjs && node tests/kart-rivals.mjs && node tests/kart-learning.mjs",
     "test:race": "node tests/racing-physics.mjs && node tests/racing-road.mjs && node tests/racing-feel.mjs && node tests/racing-rival.mjs && node tests/racing-challenge.mjs",
     "test:game": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/game-studio.mjs"

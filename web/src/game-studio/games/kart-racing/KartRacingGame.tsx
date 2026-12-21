@@ -243,6 +243,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             </div>
           </div>
           <p className="text-[11px] text-zinc-500">Keyboard: panah atau WASD, Spasi drift, Shift turbo, E pakai item.</p>
+          <p className="text-[11px] text-zinc-500">Model kart oleh Kenney.nl (CC0). <a className="underline" href="/tools/game-studio/?kredit=1" target="_blank" rel="noopener noreferrer">Kredit aset</a></p>
         </div>
       </div>
     );

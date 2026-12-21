@@ -101,6 +101,7 @@ const SortMatchGame = lazy(() => import('./components/SortMatchGame').then(m => 
 const MysteryEscapeGame = lazy(() => import('./components/MysteryEscapeGame').then(m => ({ default: m.MysteryEscapeGame })));
 const HEARTBEAT_MS = 120_000;
 const STAR_FLUSH_MS = 15_000;
+const KreditView = lazy(() => import('./components/KreditView').then(m => ({ default: m.KreditView })));
 const KartRacingGame = lazy(() => import('./games/kart-racing').then(m => ({ default: m.KartRacingGame })));
 const QuizRacingGame = lazy(() => import('./components/QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
 const MysteryIsland3D = lazy(() => import('./components/MysteryIsland3D').then(m => ({ default: m.MysteryIsland3D })));
@@ -147,6 +148,7 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
 ];
 
 export function App() {
+  const [showKredit] = useState(() => new URLSearchParams(window.location.search).get('kredit') === '1');
   const [kartPrototype] = useState(() => new URLSearchParams(window.location.search).get('kart') === 'prototipe');
   const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
   const [tugasToken] = useState(() => {
@@ -865,6 +867,14 @@ export function App() {
             });
           }}
         />
+      </Suspense>
+    );
+  }
+
+  if (showKredit) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+        <KreditView onClose={() => { window.location.search = ''; }} />
       </Suspense>
     );
   }
