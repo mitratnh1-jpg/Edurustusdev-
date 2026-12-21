@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+- **Karakter game dirapikan: lencana huruf dihapus, roda berputar alami, rambut ARKA utuh, wajah 3D berekspresi.**
+  - **Kart:** lencana huruf R/A/K/D yang tampak ditempel dihapus dari semua pose dan diisi ulang dengan warna bodi kart. Ujung rambut ARKA di pose depan, yang terpotong di lembar asli, dilengkapi sehingga kepala di Kart Racing dan game 2D tidak lagi rata di atas.
+  - **Roda:** roda piksel pihak ketiga diganti pelek yang dipotong dari sprite sendiri. Pelek berputar sesuai kecepatan dan dipipihkan mengikuti perspektif tiap roda, jadi diam pun bentuknya sama dengan gambar. ARKA, KIRA, dan DINA memakai pelek berjari RUTU yang diwarnai ulang sesuai warna pelek aslinya, karena pelek mangkuk polos mereka tidak terlihat berputar. Ban tetap dari gambar.
+  - **Mystery Island 3D:** wajah gambar yang ditempel di kepala 3D dihapus; kepala memakai wajah 3D. Ekspresi berganti halus: gembira saat jawaban benar, sedih saat salah, kaget saat melompat, fokus saat berlari, dan berkedip.
+  - Versi aset naik ke `?v=4`. Berkas: `aset-sumber/karakter-kart-02/characters/*`, `scripts/olah-karakter-kart.mjs`, `scripts/lib-roda.mjs`, `kart-racing/config/roda.ts`, `RaceScene.ts`, `engine3d/islandAssets.ts`, `MysteryIsland3D.tsx`, `karakterBersama.ts`, `web/public/assets/kart/*`, `tests/aset-lisensi.mjs`, `tests/game-studio-characters.mjs`, `docs/KART-RACING.md`, `docs/GAME-STUDIO.md`. `aset-sumber/roda-kart/` dihapus. Tanpa migrasi, tanpa request server baru, tanpa dependensi baru.
 - **Keamanan dan skala PRO untuk 1000 guru, plus panel Kesehatan server.**
   - **Bug kehilangan data diperbaiki:** rekonsiliasi R2 harian menghapus halaman murid `/s/` (`edu/pages/`) yang berumur lebih dari 24 jam karena dianggap yatim. Kini hanya berkas datar yang diperiksa. Tautan murid yang sudah hilang: terbitkan ulang dari studio, alamatnya tetap.
   - **Gerbang kode salah per IP** (`RATE_LIMITER_MISS`, 60/menit, blokir 60 detik) di Game Studio publik, pengumpul kuis, halaman `/s/`, dan verifikasi token login. Info ruang dan halaman yang tidak ada di-cache.

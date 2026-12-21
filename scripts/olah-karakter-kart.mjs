@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
-import { buatRoda } from './lib-roda.mjs';
+import { buatRoda, bacaRoda } from './lib-roda.mjs';
 
 const root = process.cwd();
 const SRC = path.join(root, 'aset-sumber/karakter-kart-02');
@@ -26,7 +26,7 @@ const ARAH = [
 const TOKOH = [
   { id: 'rutu', dagu: 0.53, lebar: 0.62, nama: 'RUTU', jenjang: 'laki-laki, kart biru-kuning', dari: 'rutu', hue: 0, pelek: null },
   { id: 'kira', dagu: 0.485, lebar: 0.95, nama: 'KIRA', jenjang: 'perempuan, kart merah muda', dari: 'kira', hue: 0, pelek: 315 },
-  { id: 'arka', dagu: 0.495, lebar: 0.8, nama: 'ARKA', jenjang: 'laki-laki, kart merah', dari: 'arka', hue: 0, pelek: null },
+  { id: 'arka', dagu: 0.495, lebar: 0.8, rambutTambahan: 13, nama: 'ARKA', jenjang: 'laki-laki, kart merah', dari: 'arka', hue: 0, pelek: null },
   { id: 'dina', dagu: 0.505, lebar: 0.85, nama: 'DINA', jenjang: 'perempuan, kart kuning emas', dari: 'dina', hue: 0, pelek: null },
 ];
 
@@ -74,7 +74,7 @@ for (const t of TOKOH) {
   for (const v of ['front', 'front-three-quarter', 'side', 'rear']) views[v] = await muat(t.dari, v);
   for (const v of ['front-three-quarter', 'side']) if (ada(t.dari, `${v}_cermin`)) views[`${v}_cermin`] = await muat(t.dari, `${v}_cermin`);
   let maks = 0;
-  for (const v of Object.values(views)) { const k = kotak(v); maks = Math.max(maks, k.x1 - k.x0, k.y1 - k.y0); }
+  for (const [nama, v] of Object.entries(views)) { const k = kotak(v); maks = Math.max(maks, k.x1 - k.x0, k.y1 - k.y0 - (nama === 'front' ? t.rambutTambahan || 0 : 0)); }
   const skala = (FRAME - 16) / maks;
   const sheet = sharp({ create: { width: FRAME * COLS, height: FRAME * 2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } });
   const komposit = [];
@@ -101,7 +101,7 @@ for (const t of TOKOH) {
   await sheet.composite(komposit).webp({ quality: Q, alphaQuality: 90, effort: 6 }).toFile(file);
   turunan.push({ berkas: path.relative(root, file).replaceAll('\\', '/'), keterangan: `Sprite sheet 8 arah ${t.nama}, frame ${FRAME}x${FRAME}, ${COLS}x2` });
 
-  turunan.push(await buatRoda({ id: t.id, hue: t.pelek, OUT, root }));
+  turunan.push(await buatRoda({ id: t.id, sheet: file, FRAME, COLS, roda: bacaRoda(root), OUT, root }));
 
   const front = views.front;
   const kf = kotak(front);
@@ -163,7 +163,7 @@ const aset = TOKOH.map(t => ({
   tanggal_unduh: tanggal,
   berkas_asal: `aset-sumber/karakter-kart-02/characters/${t.dari}_*.png (dipotong dari source/lembar-karakter-asli.jpg)`,
   sha256_berkas_asal: sha(berkas(t.dari, 'front')),
-  modifikasi: 'Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Huruf lencana di pose samping dan depan-3/4 digambar ulang (K/A/D, sebelumnya R di lembar asli) dengan versi cermin terpisah agar huruf tidak terbalik; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya.',
+  modifikasi: 'Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Lencana huruf di kart dihapus dan diisi ulang dengan warna bodi; pose samping dan depan-3/4 punya versi cermin terpisah; ujung rambut ARKA di pose depan yang terpotong lembar asli dilengkapi; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya.',
 }));
 fs.writeFileSync(path.join(root, 'web/public/assets/lisensi-aset.json'), JSON.stringify({
   paket_asal: { nama: man.package, proyek: man.project, catatan: 'Konsep orisinal; dibuat khusus untuk Rutusdev Kart Racing. Tidak memakai karakter, logo, atau desain kendaraan pihak lain.' },

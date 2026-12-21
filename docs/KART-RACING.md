@@ -66,7 +66,7 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 ## Pembalap, sprite, dan kontrol (menggantikan implementasi Kenney)
 
 - **Karakter:** paket "Shared Character Pack 02 (RUTU, ARKA, KIRA, DINA)" di `aset-sumber/karakter-kart-02/`, dipotong dari lembar karakter milik pemilik proyek. Empat pembalap: RUTU (laki-laki, kart biru, Balanced), ARKA (laki-laki, kart merah, Heavy), KIRA (perempuan, kart merah muda, Speed), DINA (perempuan, kart kuning, Balanced). Pilihan pembalap disimpan sebagai `karakter` di profil bersama sehingga semua game memakai karakter yang sama; tiga rival adalah karakter lainnya. Sprite 8 arah (192 px), potret, potret kepala, atlas roda, dan lima ekspresi RUTU dibuat oleh `scripts/olah-karakter-kart.mjs`. Pemetaan di `config/karakter.ts` dan `config/roda.ts`.
-- **Sprite:** `node scripts/olah-karakter-kart.mjs` mengubah 4 pose per karakter (depan, depan-3/4, samping, belakang-3/4) menjadi sheet 8 arah 4x2 frame 192 px (WebP), potret menu, dan `bayangan.webp`. Pose dicerminkan untuk arah kanan; paket tidak punya pose belakang lurus, jadi arah utara memakai belakang-3/4 (huruf R pada pose cermin terbalik). Total sekitar 366 KB (anggaran 400 KB, skrip gagal bila melebihi). Manifes lisensi dan `docs/LISENSI-ASET.md` dibuat oleh skrip yang sama.
+- **Sprite:** `node scripts/olah-karakter-kart.mjs` mengubah 4 pose per karakter (depan, depan-3/4, samping, belakang-3/4) menjadi sheet 8 arah 4x2 frame 192 px (WebP), potret menu, dan `bayangan.webp`. Pose dicerminkan untuk arah kanan; paket tidak punya pose belakang lurus, jadi arah utara memakai belakang-3/4 (lencana huruf sudah dihapus dari semua pose). Total sekitar 366 KB (anggaran 400 KB, skrip gagal bila melebihi). Manifes lisensi dan `docs/LISENSI-ASET.md` dibuat oleh skrip yang sama.
 - **Pemilihan frame:** `spriteFrame(heading)` memproyeksikan arah hadap ke arah layar isometrik lalu membulatkannya ke 8 arah (0 E, 1 SE, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NE). Diuji di `tests/kart-racing.mjs`.
 - **Ketajaman:** kanvas Phaser digambar pada resolusi perangkat (maks. 2x) lalu diperkecil lewat CSS (`core/Game.ts`); zoom kamera dihitung dalam piksel CSS dikali DPR. Sebelumnya kanvas selalu 1x sehingga sprite buram di tablet.
 - **Kontrol (mudah di ponsel):** gas otomatis, pemain hanya menyetir. Tiga mode yang sama dengan game lain (`useControlPrefs`): Tombol (panah kiri/kanan besar 88 px), Joystick melayang (sentuh di mana saja, tarik ke atas untuk Turbo), dan Jentik (geser kiri/kanan berbelok, lepas jari untuk lurus, geser ke atas untuk Turbo). Di kanan bawah: REM, TURBO, ITEM, DRIFT. Mode dipilih di menu awal atau lewat tombol di pojok kanan atas. Keyboard: panah atau A/D, S rem, Spasi drift, Shift turbo, E item.
@@ -113,12 +113,12 @@ Desain dasar RUTU, KIRA, dan ARKA tidak diganti. Wajah ekspresi digambar lewat k
 
 ## Roda berputar mandiri
 
-Atlas roda 8 frame (32 px) dari paket "Independent Wheels 11" disimpan di `aset-sumber/roda-kart/wheel-spin.png`. `scripts/lib-roda.mjs` menyalinnya per pembalap dengan warna pelek sesuai kart (KIRA magenta, DINA hijau) menjadi `web/public/assets/kart/<id>-roda.png`.
+Pelek dipotong dari roda asli di sprite pose samping oleh `scripts/lib-roda.mjs` (dipanggil `scripts/olah-karakter-kart.mjs`) menjadi `web/public/assets/kart/<id>-roda.png`: 4 sel 64 px (frame 0 roda 1 dan 2, frame 4 roda 1 dan 2), resolusi 2x.
 
-- `RaceScene.drawWheels` memasang dua roda di atas roda gambar, hanya pada pose samping (frame 0 dan 4). Frame putarannya mengikuti kecepatan maju di tanah, berhenti saat kart diam atau di udara, dan diam pada mode kurangi gerak.
-- Letak roda ada di `config/roda.ts`, hasil kalibrasi manual terhadap sprite RUTU, KIRA, ARKA. Ubah bila sprite diganti.
-- Batasan: pose depan, belakang, dan 3/4 belum punya roda berputar (roda di sana berbentuk elips atau balok). Roda depan belum ikut membelok. Roda asli tetap ada di bawah overlay.
-- Paket zip itu sendiri dibuat untuk sprite 96 px lama, jadi kodenya tidak dipakai; hanya atlas rodanya.
+- Letak dan jari-jari elips tiap pelek (`[cx, cy, rx, ry]` dalam piksel frame 192) ada di `RODA_ANCHOR`, `config/roda.ts`. Skrip membaca tabel yang sama, jadi ubah di satu tempat lalu jalankan ulang skrip bila sprite diganti.
+- RUTU memakai peleknya sendiri. ARKA, KIRA, dan DINA berpelek mangkuk polos yang tidak terlihat berputar, jadi memakai pelek berjari RUTU yang diwarnai ulang mengikuti rata-rata warna pelek aslinya (emas, ungu, emas tua).
+- `RaceScene.drawWheels` menaruh tiap pelek di dalam `Container` berskala `rx/ry` sehingga putaran mengikuti perspektif elips. Kecepatan putar `RODA_PUTAR` dikali kecepatan maju di tanah; diam saat kart diam, di udara, atau mode kurangi gerak.
+- Hanya pose samping (frame 0 dan 4). Ban tetap bagian dari gambar.
 
 ## Perubahan: wajah vektor dan crossfade dihapus
 

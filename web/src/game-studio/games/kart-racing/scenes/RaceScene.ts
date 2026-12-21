@@ -11,7 +11,7 @@ import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
-import { RODA_ANCHOR, RODA_FRAMES, RODA_UKURAN, rodaAnchorId, rodaDiameter } from '../config/roda';
+import { RODA_ANCHOR, RODA_PUTAR, RODA_SEL, RODA_SKALA, rodaIndeks } from '../config/roda';
 import { SPRITE_FRAME, spriteFrame } from '../config/sprites';
 import { asetKart } from '../../../karakterBersama';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
@@ -47,7 +47,7 @@ interface Racer {
   emoAge: number;
   lean: number;
   sprite2: Phaser.GameObjects.Image | null;
-  wheels: Phaser.GameObjects.Image[];
+  wheels: Array<{ wadah: Phaser.GameObjects.Container; pelek: Phaser.GameObjects.Image }>;
   wheelPhase: number;
   id: number;
   name: string;
@@ -138,7 +138,7 @@ export class RaceScene extends Phaser.Scene {
   preload(): void {
     const sheets = new Set<string>([this.data0.karakter, ...sheetRival(this.data0.karakter)]);
     for (const name of sheets) this.load.spritesheet(`kart-${name}`, asetKart(`${name}.webp`), { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
-    for (const name of sheets) this.load.spritesheet(`roda-${name}`, asetKart(`${name}-roda.png`), { frameWidth: RODA_UKURAN, frameHeight: RODA_UKURAN });
+    for (const name of sheets) this.load.spritesheet(`roda-${name}`, asetKart(`${name}-roda.png`), { frameWidth: RODA_SEL, frameHeight: RODA_SEL });
     this.load.image('kart-bayangan', asetKart('bayangan.webp'));
   }
 
@@ -189,7 +189,7 @@ export class RaceScene extends Phaser.Scene {
     for (const r of this.racers ?? []) {
       r.sprite?.destroy();
       r.sprite2?.destroy();
-      r.wheels.forEach(w => w.destroy());
+      r.wheels.forEach(w => w.wadah.destroy());
       r.shade?.destroy();
     }
     const t = this.track;
@@ -950,21 +950,22 @@ export class RaceScene extends Phaser.Scene {
     }
   }
 
-  /** Roda berputar mandiri: dipasang di atas roda gambar pada pose samping; putarannya mengikuti kecepatan di tanah. */
   private drawWheels(r: Racer, blend: { base: number; other: number; alpha: number }, sx: number, sy: number, scale: number, rot: number, depth: number, visible: boolean, dt: number): void {
-    const anchors = RODA_ANCHOR[rodaAnchorId(r.sheet)]?.[blend.base];
+    const anchors = RODA_ANCHOR[r.sheet]?.[blend.base];
     const show = !!anchors && blend.alpha < 0.2 && visible;
-    if (!show) { r.wheels.forEach(w => w.setVisible(false)); return; }
-    while (r.wheels.length < anchors.length) r.wheels.push(this.add.image(0, 0, `roda-${r.sheet}`, 0));
-    // Frame 0 menghadap kanan (maju = searah jarum jam), frame 4 menghadap kiri (kebalikannya).
+    if (!show) { r.wheels.forEach(w => w.wadah.setVisible(false)); return; }
+    while (r.wheels.length < anchors.length) {
+      const pelek = this.add.image(0, 0, `roda-${r.sheet}`, 0).setScale(1 / RODA_SKALA);
+      r.wheels.push({ wadah: this.add.container(0, 0, [pelek]), pelek });
+    }
     const arah = blend.base === 0 ? 1 : -1;
-    if (!this.data0.reducedMotion) r.wheelPhase += arah * (r.k.grounded ? r.k.forwardSpeed : 0) * dt * 0.09;
-    const fr = ((Math.floor(r.wheelPhase) % RODA_FRAMES) + RODA_FRAMES) % RODA_FRAMES;
+    if (!this.data0.reducedMotion) r.wheelPhase += arah * (r.k.grounded ? r.k.forwardSpeed : 0) * dt * RODA_PUTAR;
     const cs = Math.cos(rot), sn = Math.sin(rot);
-    anchors.forEach(([ax, ay], i) => {
+    anchors.forEach(([ax, ay, rx, ry], i) => {
       const ox = (ax - 96) * scale, oy = (ay - 192 * 0.84) * scale;
-      r.wheels[i].setFrame(fr).setDisplaySize(rodaDiameter(r.sheet) * scale, rodaDiameter(r.sheet) * scale)
-        .setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot).setDepth(depth + 0.0000015).setVisible(true);
+      const w = r.wheels[i];
+      w.pelek.setFrame(rodaIndeks(blend.base, i)).setRotation(r.wheelPhase * (13 / ry));
+      w.wadah.setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot).setScale(scale * (rx / ry), scale).setDepth(depth + 0.0000015).setVisible(true);
     });
   }
 

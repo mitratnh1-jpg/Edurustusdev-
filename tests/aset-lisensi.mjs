@@ -29,6 +29,6 @@ ok(manifes.turunan.length === 26 && total <= 450 * 1024, `26 berkas turunan deng
 ok(['rutu', 'kira', 'arka', 'dina'].every(id => fs.existsSync(path.join(root, `web/public/assets/kart/${id}.webp`))) && fs.existsSync(path.join(root, 'web/public/assets/kart/bayangan.webp')), 'sheet empat pembalap dan bayangan ada');
 ok(['rutu', 'kira', 'arka', 'dina'].every(id => fs.existsSync(path.join(root, `web/public/assets/kart/${id}-kepala.webp`)) && fs.existsSync(path.join(root, `web/public/assets/kart/${id}-tokoh.webp`))), 'potret kepala dan kepala tokoh empat karakter bersama ada');
 ok(fs.readFileSync(path.join(root, 'docs/LISENSI-ASET.md'), 'utf8').includes('Shared Character Pack 02'), 'dokumen lisensi menyebut paket karakter');
-ok(['rutu', 'kira', 'arka', 'dina'].every(id => { const f = path.join(root, `web/public/assets/kart/${id}-roda.png`); if (!fs.existsSync(f)) return false; const b = fs.readFileSync(f); return b.readUInt32BE(16) === 256 && b.readUInt32BE(20) === 32; }), 'atlas roda berputar 256x32 ada untuk empat pembalap');
-ok(fs.existsSync(path.join(root, 'aset-sumber/roda-kart/wheel-spin.png')), 'sumber atlas roda tersimpan di aset-sumber');
+ok(['rutu', 'kira', 'arka', 'dina'].every(id => { const f = path.join(root, `web/public/assets/kart/${id}-roda.png`); if (!fs.existsSync(f)) return false; const b = fs.readFileSync(f); return b.readUInt32BE(16) === 256 && b.readUInt32BE(20) === 64; }), 'atlas pelek berputar 256x64 (4 pelek) ada untuk empat pembalap');
+ok(!fs.existsSync(path.join(root, 'aset-sumber/roda-kart')), 'roda piksel pihak ketiga tidak dipakai lagi; pelek dipotong dari sprite sendiri');
 process.exit(fail ? 1 : 0);
