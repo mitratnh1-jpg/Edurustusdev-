@@ -85,12 +85,25 @@ Berkas: `racing/rivalAI.ts`, diuji `tests/racing-rival.mjs` (21 uji).
 
 - **Kurangi gerakan:** tikungan, tanjakan, dorongan tikungan, kemiringan kamera, paralaks, miring badan mobil, dan partikel dimatikan (diverifikasi di peramban dengan `prefers-reduced-motion`: jalan lurus, tanpa galat).
 - **Kinerja:** satu loop `requestAnimationFrame`; `updateRoadView` memakai larik yang dipakai ulang tanpa alokasi baru; proyeksi dua arah memakai pencarian biner 16 langkah. Di peramban uji (rasterisasi perangkat lunak, 390 × 844, DPR 2) semua kualitas stabil 60 FPS; resolusi kanvas turun menjadi 488 × 1055 (Rendah), 683 × 1477 (Sedang), 780 × 1688 (Tinggi), jadi piksel yang digambar Rendah sekitar 26% dari Tinggi. Angka ini bukan pengukuran perangkat nyata.
-- **Regresi yang dijalankan:** `typecheck` (hanya 23 galat lama di `materiHtml.ts`), `vite build`, `test:race` (129 uji), `test:game`, `test:smoke`, `test:edu`, `test:quiz`, `test:worksheet`, `test:android`, balapan penuh sampai finis di peramban (lima zona, semua gerbang dijawab, hasil dan XP tampil), alur Free sampai berkas HTML mandiri, tata letak menu jeda di 320 px. Ukuran `pemain.js` Free sekitar 504 KB.
+- **Regresi yang dijalankan:** `typecheck` (hanya 23 galat lama di `materiHtml.ts`), `vite build`, `test:race` (140 uji), `test:game`, `test:smoke`, `test:edu`, `test:quiz`, `test:worksheet`, `test:android`, balapan penuh sampai finis di peramban (lima zona, semua gerbang dijawab, hasil dan XP tampil), alur Free sampai berkas HTML mandiri, tata letak menu jeda di 320 px. Ukuran `pemain.js` Free sekitar 504 KB.
+
+## Lanjutan: tantangan balap, REM, dan XP keterampilan
+
+Berkas: `racing/challenges.ts`, diuji `tests/racing-challenge.mjs` (11 uji).
+
+- **Time Trial (target waktu):** target dihitung dari panjang lintasan, laju jelajah, dan karakter kendaraan (sepeda dihitung lebih lama, roket lebih singkat): Emas ≤ 93%, Perak ≤ 105%, Perunggu ≤ 125% dari waktu acuan. Waktu yang dipakai adalah waktu balapan berjalan (jeda dan panel soal tidak dihitung). Medali dan target tampil di layar hasil. Dikalibrasi dengan satu balapan uji yang hanya menahan GAS (sekitar 95% waktu acuan, yaitu mendekati Emas), jadi Emas butuh jalur bersih dan Turbo, belum diuji pada murid sungguhan.
+- **Drift Challenge:** layar hasil menampilkan drift sempurna dari total drift. Drift sempurna memberi XP keterampilan `racingDriftSkill` (15) lewat `awardXpOnce` dengan kunci per game dan per zona, jadi paling banyak lima kali seumur game dan tidak bisa diulang-ulang.
+- **Boss Race:** saat mencapai 72% lintasan muncul pengumuman "Boss Race!", boss (rival adaptif) mulai melaju dari 80,5%. Menyalipnya sebelum finis memberi +50 poin dan +50% Turbo yang sudah ada serta XP keterampilan `racingBossSkill` (40) sekali per game; layar hasil menampilkan status boss.
+- **Route Challenge:** percabangan AMAN dan BONUS (tiga per lintasan) yang sudah ada tetap menjadi tantangan rute: jalur bonus berisi bintang data, panel boost, dan satu kerucut berisiko. Layar hasil kini menghitung bintang data (bintang biru yang ada di jalur bonus dan di beberapa zona lain).
+- **Medali XP:** Emas memberi `racingTimeSkill` (20) dan Perak setengahnya, sekali per game per medali.
+- **Near miss:** jumlah near miss ikut tampil di layar hasil.
+- **Tombol REM:** di atas GAS (juga tombol panah bawah atau S). Menahan REM menurunkan laju dengan cepat (laju turun ke nol dalam sekitar satu detik) dan mengalahkan GAS; berguna untuk membaca soal sebelum gerbang. Pointer dibersihkan saat dilepas, dibatalkan, kehilangan tangkapan, jendela blur, dan jeda.
+- **Tidak ada XP ganda:** semua XP baru memakai `awardXpOnce` yang sama dengan koin dan gerbang (bukan sistem XP kedua) dan tidak ada tambahan skor. Skor dan nilai Hadir tidak berubah.
 
 ## Belum dikerjakan
 
-- **Tantangan:** Time Trial, Route Challenge, Drift Challenge, Boss Race penuh (saat ini boss adalah rival pengejar di 80% lintasan), XP Skill dari drift sempurna, dan Recovery Bonus baru. XP dan skor diatur server, jadi butuh keputusan agar tidak ada pemberian ganda.
-- **HUD dan kontrol:** tombol REM dan indikator energi di HUD (indikator drift saat ini digambar di kanvas dekat mobil).
+- **Tantangan lanjutan:** mode Time Trial terpisah dengan hantu (ghost), Route Challenge dengan jalur pintas baru, dan Recovery Bonus baru.
+- **HUD:** indikator energi di HUD (indikator drift saat ini digambar di kanvas dekat mobil).
 - **Visual:** efek cuaca dan lingkungan per zona yang lebih kaya (saat ini paralaks, hujan, permukaan jalan), efek tabrakan baru, object pooling penuh untuk objek lintasan.
 - **Konfigurasi:** `RaceConfig` terpusat satu berkas (saat ini terbagi di `vehicleHandling.ts`, `roadTrack.ts`, `graphicsQuality.ts`, dan profil kesulitan yang sudah ada).
-- **Perangkat nyata:** pengujian di ponsel kelas menengah dan rendah, sentuhan ganda pada perangkat fisik, dan penyetelan angka karakter kendaraan.
+- **Perangkat nyata:** pengujian di ponsel kelas menengah dan rendah, sentuhan ganda pada perangkat fisik, penyetelan angka karakter kendaraan, dan penyetelan ambang medali.

@@ -104,6 +104,9 @@ export const XP_RULES = {
   areaComplete: 50,
   worldComplete: 150,
   racingGateSkill: 25,
+  racingDriftSkill: 15,
+  racingBossSkill: 40,
+  racingTimeSkill: 20,
 } as const;
 
 export const ACHIEVEMENTS: AchievementMeta[] = [

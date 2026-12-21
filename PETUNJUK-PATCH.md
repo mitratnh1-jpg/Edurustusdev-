@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+- **Quiz Racing 2.0 lanjutan: target waktu dan medali, tantangan drift, boss race, near miss di hasil, dan tombol REM.**
+  - **Layar hasil:** menampilkan medali Emas, Perak, atau Perunggu menurut waktu balapan (target menyesuaikan kendaraan), drift sempurna, near miss, bintang data, dan status boss.
+  - **XP keterampilan:** drift sempurna (maks. satu per zona per game), boss disalip, dan medali Emas atau Perak memberi XP lewat `awardXpOnce` yang sudah ada, jadi tidak ada pemberian ganda. Skor dan nilai Hadir tidak berubah.
+  - **Boss Race:** pengumuman saat 72% lintasan; menyalip boss memberi hadiah sekali per game.
+  - **REM:** tombol di atas GAS, panah bawah atau S di keyboard; mengalahkan GAS dan membersihkan input saat dilepas atau jeda.
+  - **Berkas:** `racing/challenges.ts` (baru), `masteryEngine.ts` (tiga aturan XP baru), `QuizRacingGame.tsx`, `tests/racing-challenge.mjs`, `docs/QUIZ-RACING-2.md`. Tanpa migrasi D1, tanpa dependensi baru.
 - **Quiz Racing 2.0 fase 6: validasi, kurangi gerakan, dan regresi.** Diverifikasi di peramban: mode kurangi gerakan (jalan lurus, tanpa efek gerak), tiga kualitas grafis (resolusi kanvas turun pada Rendah), balapan penuh sampai finis, alur Free, dan menu jeda di 320 px. Seluruh uji lulus (`test:race` kini 129 uji). Daftar yang belum dibuat ada di `docs/QUIZ-RACING-2.md`.
 - **Quiz Racing 2.0 fase 5 (sebagian): rival berkarakter dan near miss.**
   - **Rival:** tiga karakter (Agresif, Defensif, Adaptif) dengan keputusan jalur, kecepatan, dan Turbo yang berbeda; rival pengejar di 80% lintasan kini berlabel BOSS. Kecepatan dibatasi dan rival tidak berbagi jalur dengan pemain pada jarak dekat, jadi tetap bisa dikalahkan.

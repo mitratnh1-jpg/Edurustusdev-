@@ -30,6 +30,18 @@ import { analogSteer } from '../racing/analogController';
 import { handlingFor } from '../racing/vehicleHandling';
 import { createVehicleState, resetVehicleState, speedSteerFactor, stepAnalog, stepAssist } from '../racing/vehiclePhysics';
 import {
+  createRaceStats,
+  driftXpKey,
+  formatRaceClock,
+  medalFor,
+  MEDAL_LABEL,
+  medalXpFraction,
+  recordDrift,
+  recordNearMiss,
+  resetRaceStats,
+  timeTargets,
+} from '../racing/challenges';
+import {
   createDriftState,
   driftRisk,
   driftSlide,
@@ -430,6 +442,10 @@ export function QuizRacingGame({
   const roadSampleRef = useRef(createRoadSample());
   const driftRef = useRef(createDriftState());
   const nearMissRef = useRef({ count: 0, at: -10 });
+  const raceStatsRef = useRef(createRaceStats());
+  const bossAnnouncedRef = useRef(false);
+  const brakeRef = useRef(false);
+  const [brakeOn, setBrakeOn] = useState(false);
   const camTiltRef = useRef(0);
   const bgScrollRef = useRef(0);
   const smokeTimerRef = useRef(0);
@@ -995,9 +1011,11 @@ export function QuizRacingGame({
   useEffect(() => {
     if (phase !== 'racing' || paused) {
       gasRef.current = false;
+      brakeRef.current = false;
       analogXRef.current = 0;
       resetDriftState(driftRef.current);
       setGasOn(false);
+      setBrakeOn(false);
       sound.engineStop();
     }
   }, [phase, paused]);
@@ -1023,16 +1041,31 @@ export function QuizRacingGame({
       gasRef.current = on;
       setGasOn(on);
     };
+    const setBrake = (on: boolean) => {
+      if (brakeRef.current === on) return;
+      brakeRef.current = on;
+      setBrakeOn(on);
+    };
     const isGas = (e: KeyboardEvent) => e.code === 'ArrowUp' || e.code === 'KeyW';
+    const isBrake = (e: KeyboardEvent) => e.code === 'ArrowDown' || e.code === 'KeyS';
     const down = (e: KeyboardEvent) => {
-      if (!isGas(e) || phase !== 'racing' || paused) return;
-      e.preventDefault();
-      setGas(true);
+      if (phase !== 'racing' || paused) return;
+      if (isGas(e)) {
+        e.preventDefault();
+        setGas(true);
+      } else if (isBrake(e)) {
+        e.preventDefault();
+        setBrake(true);
+      }
     };
     const up = (e: KeyboardEvent) => {
       if (isGas(e)) setGas(false);
+      if (isBrake(e)) setBrake(false);
     };
-    const off = () => setGas(false);
+    const off = () => {
+      setGas(false);
+      setBrake(false);
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', off);
@@ -1162,7 +1195,8 @@ export function QuizRacingGame({
           const roadSpeedMult = slopeSpeedFactor(roadHere.slope) * surfaceTune.speed;
           const zonePaceMult =
             curZoneInfo.index === 0 ? 0.96 : curZoneInfo.index === 3 ? 1.07 : curZoneInfo.index === 4 ? 1.1 : 1.0;
-          const gasHeld = gasRef.current;
+          const gasHeld = gasRef.current && !brakeRef.current;
+          const brakeHeld = brakeRef.current;
           const nitro = boostTimerRef.current > 0;
           const targetSpeed = nitro
             ? raceTune.boostSpeed * (curZoneInfo.index === 4 ? 1.05 : 1)
@@ -1172,9 +1206,13 @@ export function QuizRacingGame({
                 ? raceTune.slowSpeed
                 : raceTune.cruiseSpeed * zonePaceMult * hv.paceMult * roadSpeedMult;
           const cur = speedRef.current;
-          const accelRate = nitro ? 3.4 : targetSpeed > cur ? (2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9) * hv.accelMult : gasHeld ? 5.2 : 1.25;
+          const accelRate = nitro ? 3.4 : brakeHeld ? 6.5 : targetSpeed > cur ? (2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9) * hv.accelMult : gasHeld ? 5.2 : 1.25;
           speedRef.current += (targetSpeed - cur) * (1 - Math.exp(-accelRate * dt));
           if (!gasHeld && !nitro && speedRef.current < 5) speedRef.current = 0;
+          if (!bossAnnouncedRef.current && distRef.current >= trackLength * 0.72) {
+            bossAnnouncedRef.current = true;
+            showDriveToast(true, 'Boss Race!', 'Salip BOSS sebelum garis finis');
+          }
           distRef.current += speedRef.current * dt;
         } else {
           speedRef.current = Math.max(0, speedRef.current * Math.exp(-6.0 * dt));
@@ -1210,6 +1248,8 @@ export function QuizRacingGame({
               dt,
             );
             if (driftEvent?.type === 'release') {
+              recordDrift(raceStatsRef.current, driftEvent.perfect);
+              if (driftEvent.perfect) awardXpOnce(driftXpKey(game.id, zoneIdxRef.current), 'skill', XP_RULES.racingDriftSkill);
               boostChargeRef.current = Math.min(3, +(boostChargeRef.current + driftEvent.charge * 0.6).toFixed(2));
               sound.boost();
               spawnTag(
@@ -1282,6 +1322,8 @@ export function QuizRacingGame({
           }
           if (isChase && !r.overtaken && distRef.current > r.z + 60 && distRef.current > trackLength * 0.8) {
             r.overtaken = true;
+            raceStatsRef.current.bossBeaten = true;
+            awardXpOnce(`s:race-boss:${game.id}`, 'skill', XP_RULES.racingBossSkill);
             const bonus = 50;
             scoreRef.current += bonus;
             setScore(scoreRef.current);
@@ -1375,6 +1417,7 @@ export function QuizRacingGame({
               const nowSec = performance.now() / 1000;
               nm.count = nowSec - nm.at < 2.5 ? nm.count + 1 : 1;
               nm.at = nowSec;
+              recordNearMiss(raceStatsRef.current, nm.count);
               boostChargeRef.current = Math.min(3, +(boostChargeRef.current + 0.12 + Math.min(2, nm.count - 1) * 0.04).toFixed(2));
               sound.snap();
               spawnParticles(vxNow, playerY - 8 * dpr, 6, '#67e8f9', 140 * dpr);
@@ -1395,6 +1438,7 @@ export function QuizRacingGame({
             awardXpOnce(`s:race-coin:${game.id}:${Math.round(star.z)}:${star.lane}`, 'skill', XP_RULES.secretCollect);
             const sx = pProj.left + (pProj.roadW / 3) * (star.lane + 0.5);
             const isData = star.kind === 'data';
+            if (isData) raceStatsRef.current.bonusRoute++;
             spawnParticles(sx, playerY - 10 * dpr, 10, isData ? '#38bdf8' : '#facc15', 160 * dpr);
             spawnTag(isData ? '+DATA TURBO' : '+25% TURBO', sx, playerY - 48 * vehScaleBase, isData ? '#7dd3fc' : '#fde047');
           }
@@ -2572,7 +2616,7 @@ export function QuizRacingGame({
         hitFlash,
         speedNorm,
         throttle: gasRef.current || boostTimerRef.current > 0 ? 1 : 0,
-        braking: !gasRef.current && boostTimerRef.current <= 0,
+        braking: (!gasRef.current || brakeRef.current) && boostTimerRef.current <= 0,
       });
       ctx.restore();
 
@@ -2769,6 +2813,11 @@ export function QuizRacingGame({
       nearbyMissionId: null,
       status: 'finished',
     };
+    const finishMedal = medalFor(elapsedSec, timeTargets(trackLength, diffProfile.quizRacing.cruiseSpeed, handlingFor(vehicle).paceMult));
+    const medalFraction = medalXpFraction(finishMedal);
+    if (medalFraction > 0) {
+      awardXpOnce(`s:race-time-${finishMedal}:${game.id}`, 'skill', Math.round(XP_RULES.racingTimeSkill * medalFraction));
+    }
     awardXpOnce(`s:race-finish:${game.id}`, 'skill', XP_RULES.areaComplete, { cleanRace: wrongCount <= 1 });
     onProgress?.(snap);
     onComplete(snap, maxScore);
@@ -2917,6 +2966,10 @@ export function QuizRacingGame({
     resetVehicleState(vehicleRef.current, 1);
     resetDriftState(driftRef.current);
     nearMissRef.current = { count: 0, at: -10 };
+    resetRaceStats(raceStatsRef.current);
+    bossAnnouncedRef.current = false;
+    brakeRef.current = false;
+    setBrakeOn(false);
     camTiltRef.current = 0;
     bgScrollRef.current = 0;
     laneCooldownUntilRef.current = 0;
@@ -2962,6 +3015,9 @@ export function QuizRacingGame({
 
   const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
   const ratingStars = accuracy >= 90 ? 3 : accuracy >= 60 ? 2 : 1;
+  const raceTargets = timeTargets(trackLength, diffProfile.quizRacing.cruiseSpeed, handlingFor(vehicle).paceMult);
+  const raceMedal = medalFor(elapsedSec, raceTargets);
+  const raceStats = raceStatsRef.current;
   const finishPlace = accuracy >= 80 ? 'Juara 1' : accuracy >= 50 ? 'Posisi 2' : 'Posisi 3';
   const fullCharges = Math.floor(boostCharge);
   const sz = CTRL_SIZE[prefs.size];
@@ -3395,6 +3451,40 @@ export function QuizRacingGame({
           <div className="flex flex-col items-end gap-2">
             <button
               type="button"
+              aria-label="Rem, tahan untuk memperlambat"
+              aria-pressed={brakeOn}
+              onPointerDown={e => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                if (paused) return;
+                brakeRef.current = true;
+                setBrakeOn(true);
+                vibrate(8);
+              }}
+              onPointerUp={() => {
+                brakeRef.current = false;
+                setBrakeOn(false);
+              }}
+              onPointerCancel={() => {
+                brakeRef.current = false;
+                setBrakeOn(false);
+              }}
+              onLostPointerCapture={() => {
+                brakeRef.current = false;
+                setBrakeOn(false);
+              }}
+              onContextMenu={e => e.preventDefault()}
+              style={{ touchAction: 'none', WebkitTouchCallout: 'none', userSelect: 'none' }}
+              className={`pointer-events-auto h-[40px] [@media(max-height:480px)]:h-[34px] min-w-[132px] px-5 rounded-2xl border-b-4 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 select-none transition-all ${
+                brakeOn
+                  ? 'translate-y-0.5 border-b-2 border-rose-900 bg-gradient-to-b from-rose-400 to-rose-600 shadow-[0_0_18px_rgba(244,63,94,0.55)]'
+                  : 'border-rose-900 bg-gradient-to-b from-rose-500 to-rose-700 shadow-lg'
+              }`}
+            >
+              <span className="tracking-wider">REM</span>
+            </button>
+            <button
+              type="button"
               aria-label="Gas, tahan untuk melaju"
               aria-pressed={gasOn}
               onPointerDown={e => {
@@ -3690,6 +3780,27 @@ export function QuizRacingGame({
               <div className="gs-sand p-2.5">
                 <span className="block text-[11px] text-zinc-600">Waktu</span>
                 <span className="block text-lg font-extrabold text-[#080b14]">{formatClock(elapsedSec)}</span>
+              </div>
+            </div>
+            <div className="mt-3 gs-sand p-3 text-left text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-zinc-800">Target waktu</span>
+                <span
+                  className={`font-extrabold ${
+                    raceMedal === 'gold' ? 'text-amber-600' : raceMedal === 'silver' ? 'text-slate-600' : raceMedal === 'bronze' ? 'text-orange-700' : 'text-zinc-500'
+                  }`}
+                >
+                  {MEDAL_LABEL[raceMedal]}
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-600">
+                Emas ≤ {formatRaceClock(raceTargets.goldSec)} · Perak ≤ {formatRaceClock(raceTargets.silverSec)} · Perunggu ≤ {formatRaceClock(raceTargets.bronzeSec)}
+              </p>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1 text-[11px] text-zinc-700 tabular-nums">
+                <span>Drift sempurna: <b>{raceStats.perfectDrifts}</b>/{raceStats.drifts}</span>
+                <span>Near miss: <b>{raceStats.nearMisses}</b></span>
+                <span>Bintang data: <b>{raceStats.bonusRoute}</b></span>
+                <span>Boss: <b>{raceStats.bossBeaten ? 'Dikalahkan' : 'Belum disalip'}</b></span>
               </div>
             </div>
             <div className="mt-4">
