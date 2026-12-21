@@ -10,7 +10,7 @@ interface Props {
   /** Tag elemen yang digeser; `ol` dipakai untuk daftar langkah. */
   tag?: 'div' | 'ol';
   /** Warna tombol panah: `biru` untuk bilah biru, `netral` untuk latar terang. */
-  varian?: 'biru' | 'netral';
+  varian?: 'biru' | 'netral' | 'lembut';
   label?: string;
   role?: string;
   ariaLabel?: string;
@@ -49,7 +49,9 @@ export const GulirPanah: React.FC<Props> = ({ children, className = '', kelasLua
   };
   const tombol = varian === 'biru'
     ? 'bg-white/20 text-white hover:bg-white/35 disabled:opacity-30 disabled:hover:bg-white/20'
-    : 'bg-white text-stone-900 border-2 border-stone-900 hover:bg-stone-100 disabled:opacity-30 disabled:hover:bg-white';
+    : varian === 'lembut'
+      ? 'bg-white text-[#0369a1] border border-[#e5e0da] shadow-sm hover:bg-[#e0f2fe] disabled:opacity-30 disabled:hover:bg-white'
+      : 'bg-white text-stone-900 border-2 border-stone-900 hover:bg-stone-100 disabled:opacity-30 disabled:hover:bg-white';
   const dasar = `shrink-0 w-8 h-9 inline-flex items-center justify-center rounded-lg transition-colors ${tombol}`;
   const Tag = tag as React.ElementType;
   return (

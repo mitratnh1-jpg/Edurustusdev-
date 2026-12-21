@@ -129,7 +129,7 @@ function Jelajah({ me, show, fav }: { me: Me; show: (id: string) => void; fav: S
   const cari = () => { if (q.trim() && q.trim().length < 3) { setErr('Kata kunci minimal 3 huruf.'); return; } setItems(null); load(1, { app, level, subject, q, sort }); };
   return (
     <div className="space-y-4">
-      <form className="rt-card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end" onSubmit={e => { e.preventDefault(); cari(); }}>
+      <form className="rt-card-biru p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end" onSubmit={e => { e.preventDefault(); cari(); }}>
         <div className="min-w-0"><label htmlFor="pf-app" className="text-sm font-medium">Aplikasi</label><select id="pf-app" className="rt-input mt-1" value={app} onChange={e => setApp(e.target.value)}>{APPS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="min-w-0"><label htmlFor="pf-lv" className="text-sm font-medium">Jenjang</label><select id="pf-lv" className="rt-input mt-1" value={level} onChange={e => setLevel(e.target.value)}>{LEVELS.map(l => <option key={l} value={l}>{l || 'Semua jenjang'}</option>)}</select></div>
         <div className="min-w-0"><label htmlFor="pf-mp" className="text-sm font-medium">Mata pelajaran</label><input id="pf-mp" className="rt-input mt-1" list="pf-mapel" maxLength={60} value={subject} onChange={e => setSubject(e.target.value)} placeholder="Semua" /><datalist id="pf-mapel">{SUBJECTS.map(s => <option key={s} value={s} />)}</datalist></div>
@@ -183,7 +183,7 @@ export function TemplateTab({ open, jelajah }: { open: (slug: string) => void; j
   const sel = 'mt-1 w-full rounded border border-[#d9d2c9] bg-white px-2 py-1.5 text-sm';
   return (
     <div className="space-y-4">
-      <section className="rt-card p-4 space-y-3">
+      <section className="rt-card-biru p-4 space-y-3">
         <p className="text-sm text-neutral-700">Template berbasis Kurikulum Merdeka dan Pembelajaran Mendalam (Mindful, Meaningful, Joyful) untuk SD/MI sampai SMK/MAK. Setiap jenis punya warna sendiri: kuning untuk RPP/ATP, biru untuk slide, hijau untuk kuis, oranye untuk LKPD, ungu untuk game. Ingin melihat karya guru lain?</p>
         <div className="flex flex-wrap gap-2 items-center" role="group" aria-label="Jenis template">
           <button type="button" aria-pressed={jenis === ''} className={`rt-btn rt-btn-sm ${jenis === '' ? 'rt-btn-primary' : ''}`} onClick={() => setJenis('')}>Semua</button>
@@ -313,7 +313,7 @@ export default function Pustaka({ ent, route, go, open }: { ent: Ent; route: str
   const fav = new Set(me.favorites);
   return (
     <div className="space-y-4">
-      <section className="rt-card p-5">
+      <section className="rt-card-biru p-5">
         <h2 className="text-lg font-semibold">Pustaka Guru</h2>
         <p className="mt-1 text-sm text-neutral-700">Template siap pakai dan karya guru lain (kuis, lembar kerja, media ajar) yang sudah ditinjau admin. Pakai ulang langsung di studio tanpa mengunduh berkas; salinan Anda terpisah dari karya asli.{me.access.trial && me.access.uses_month_max !== null ? ` PRO Gratis: ${me.access.uses_month} dari ${me.access.uses_month_max} karya dipakai bulan ini.` : ''}</p>
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Bagian Pustaka">

@@ -10,7 +10,7 @@ import { PemilihIkonMuat } from './PilihIkonField';
 import { cariIkonDariTeks } from '../materi/utils/ikonIlustrasi';
 
 const inp = 'rt-input';
-const ikon = 'w-9 h-9 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const ikon = 'w-9 h-9 flex items-center justify-center rounded-lg border border-[#d3cdc5] bg-white text-[#0369a1] hover:bg-[#e0f2fe] disabled:opacity-35 disabled:hover:bg-white';
 const ikonHapus = 'w-9 h-9 flex items-center justify-center rounded-lg border-2 border-[#9b1c12] bg-white text-[#9b1c12] hover:bg-[#fdecea] disabled:opacity-40';
 
 /** Kolom yang menyimpan ketikan sementara dan baru menyerahkan nilai saat blur (normalisasi tidak memotong spasi saat mengetik). */
