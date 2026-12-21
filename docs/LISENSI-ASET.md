@@ -19,10 +19,16 @@ Paket sumber: **Original Character Concept Pack 01** (Rutusdev Kart Racing). Kar
 ## Berkas turunan
 
 - `web/public/assets/kart/rutu.webp`: Sprite sheet 8 arah RUTU, frame 192x192, 4x2
+- `web/public/assets/kart/rutu-wajah.webp`: Atlas ekspresi wajah rutu (8 ekspresi x 3 pose)
+- `web/public/assets/kart/rutu-wajah.json`: Letak tambalan wajah rutu per frame
 - `web/public/assets/kart/rutu-potret.webp`: Potret RUTU
 - `web/public/assets/kart/kira.webp`: Sprite sheet 8 arah KIRA, frame 192x192, 4x2
+- `web/public/assets/kart/kira-wajah.webp`: Atlas ekspresi wajah kira (8 ekspresi x 3 pose)
+- `web/public/assets/kart/kira-wajah.json`: Letak tambalan wajah kira per frame
 - `web/public/assets/kart/kira-potret.webp`: Potret KIRA
 - `web/public/assets/kart/arka.webp`: Sprite sheet 8 arah ARKA, frame 192x192, 4x2
+- `web/public/assets/kart/arka-wajah.webp`: Atlas ekspresi wajah arka (8 ekspresi x 3 pose)
+- `web/public/assets/kart/arka-wajah.json`: Letak tambalan wajah arka per frame
 - `web/public/assets/kart/arka-potret.webp`: Potret ARKA
 - `web/public/assets/kart/dina.webp`: Sprite sheet 8 arah DINA, frame 192x192, 4x2
 - `web/public/assets/kart/dina-potret.webp`: Potret DINA

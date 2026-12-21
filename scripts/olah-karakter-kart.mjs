@@ -11,13 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
+import { buatWajah } from './lib-wajah.mjs';
 
 const root = process.cwd();
 const SRC = path.join(root, 'aset-sumber/karakter-kart-01');
 const OUT = path.join(root, 'web/public/assets/kart');
 const FRAME = Number(process.env.KART_FRAME || 192);
 const Q = Number(process.env.KART_Q || 82);
-const ANGGARAN_KB = Number(process.env.ANGGARAN_KB || 400);
+const ANGGARAN_KB = Number(process.env.ANGGARAN_KB || 450);
 const COLS = 4;
 
 // Urutan frame = arah layar searah jarum jam, mulai dari kanan:
@@ -108,6 +109,9 @@ for (const t of TOKOH) {
   const file = path.join(OUT, `${t.id}.webp`);
   await sheet.composite(komposit).webp({ quality: Q, alphaQuality: 90, effort: 6 }).toFile(file);
   turunan.push({ berkas: path.relative(root, file).replaceAll('\\', '/'), keterangan: `Sprite sheet 8 arah ${t.nama}, frame ${FRAME}x${FRAME}, ${COLS}x2` });
+
+  // Atlas ekspresi wajah (DINA memakai atlas KIRA karena wajahnya sama).
+  if (t.id !== 'dina') turunan.push(...await buatWajah({ id: t.id, dari: t.dari, views, kotak, skala, FRAME, COLS, ARAH, OUT, root, fs }));
 
   // Potret untuk menu pilih karakter (pose depan).
   const front = views.front;

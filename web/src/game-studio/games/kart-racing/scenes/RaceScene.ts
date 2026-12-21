@@ -8,6 +8,8 @@ import { ItemSystem, rollItem, type ItemKind } from '../items/ItemSystem';
 import { GateTracker } from '../learning/KnowledgeGate';
 import { LapSystem, buildTrack, type Track, type TrackDefinition } from '../track/trackPath';
 import { worldToScreen } from '../core/isoProjection';
+import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
+import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
 import { SPRITE_BASE, SPRITE_FRAME, spriteBlend } from '../config/sprites';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
@@ -38,9 +40,20 @@ interface Particle {
   size: number;
 }
 
+interface WajahPeta { ekspresi: string[]; cellW: number; cellH: number; frame: number; frames: Record<string, { view: number; flip: boolean; x: number; y: number }>; }
+/** DINA memakai wajah KIRA. */
+const wajahId = (sheet: string): string => (sheet === 'dina' ? 'kira' : sheet);
+/** Indeks ekspresi di atlas; santai memakai wajah asli. */
+const EXPR_INDEX: Partial<Record<Emotion, number>> = { fokus: 1, semangat: 2, terkejut: 3, antusias: 4, tegang: 5, gembira: 6, kecewa: 7 };
+
 interface Racer {
+  emotion: Emotion;
+  emoAge: number;
   lean: number;
   sprite2: Phaser.GameObjects.Image | null;
+  face: Phaser.GameObjects.Image | null;
+  blinkIn: number;
+  blinkFor: number;
   id: number;
   name: string;
   isPlayer: boolean;
@@ -130,6 +143,13 @@ export class RaceScene extends Phaser.Scene {
   preload(): void {
     const sheets = new Set<string>([this.data0.karakter, ...sheetRival(this.data0.karakter)]);
     for (const name of sheets) this.load.spritesheet(`kart-${name}`, `${SPRITE_BASE}${name}.webp`, { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
+    for (const name of sheets) {
+      const w = wajahId(name);
+      if (!this.textures.exists(`wajah-${w}`)) {
+        this.load.image(`wajah-${w}`, `${SPRITE_BASE}${w}-wajah.webp`);
+        this.load.json(`wajah-${w}-peta`, `${SPRITE_BASE}${w}-wajah.json`);
+      }
+    }
     this.load.image('kart-bayangan', `${SPRITE_BASE}bayangan.webp`);
   }
 
@@ -169,7 +189,7 @@ export class RaceScene extends Phaser.Scene {
     const k = createKart(p.x + p.nx * lateral, p.y + p.ny * lateral, Math.atan2(p.ty, p.tx));
     k.s = sStart;
     return {
-      id, name, isPlayer, color, sheet, lean: 0, sprite2: null, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
+      id, name, isPlayer, color, sheet, emotion: 'santai', emoAge: 0, lean: 0, sprite2: null, face: null, blinkIn: 1.5 + id * 0.9, blinkFor: 0, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
       lap: new LapSystem(t, sStart),
       ctl: pers ? new RivalController(pers, t, this.data0.difficulty, 1000 + id * 31) : null,
       item: null, finishTime: 0, lastInShortcut: false, obstacleCooldown: 0, wasInPuddle: false, wasNearBridge: false, wasInGust: false,
@@ -180,6 +200,7 @@ export class RaceScene extends Phaser.Scene {
     for (const r of this.racers ?? []) {
       r.sprite?.destroy();
       r.sprite2?.destroy();
+      r.face?.destroy();
       r.shade?.destroy();
     }
     const t = this.track;
@@ -210,6 +231,7 @@ export class RaceScene extends Phaser.Scene {
     this.result = null;
     this.steerSm = 0;
     this.particles.length = 0;
+    for (const r of this.racers) r.emotion = 'santai';
     const s = worldToScreen(this.player.k.x, this.player.k.y);
     this.camX = s.sx;
     this.camY = s.sy;
@@ -458,6 +480,30 @@ export class RaceScene extends Phaser.Scene {
     return { ...input, steer: Math.max(-1, Math.min(1, steer)) };
   }
 
+  /** Emosi pengemudi mengikuti situasi balapan; ditahan sebentar agar tidak berkedip. */
+  private updateEmotion(r: Racer, dt: number): void {
+    const k = r.k;
+    const t = this.track;
+    const finished = r.finishTime > 0;
+    const place = this.order().indexOf(r) + 1;
+    const next = pickEmotion({
+      finished,
+      place,
+      racers: this.racers.length,
+      crashed: k.collideTimer > 0 || k.slowTimer > 0 || k.recoverTimer > 0,
+      boosting: k.boostTimer > 0,
+      drifting: k.drifting,
+      nearFinish: !finished && r.lap.progress / t.length >= t.def.laps - 0.1,
+      speedFrac: k.speed / r.baseCfg.topSpeed,
+    });
+    r.emoAge += dt;
+    const settled = settleEmotion(r.emotion, r.emoAge, next);
+    if (settled !== r.emotion) {
+      r.emotion = settled;
+      r.emoAge = 0;
+    }
+  }
+
   /** Kemudi dihaluskan: arah berubah bertahap, tidak mengikuti posisi jari secara instan. */
   private smoothSteer(input: KartInput, dt: number): KartInput {
     const rate = Math.abs(input.steer) < Math.abs(this.steerSm) ? 16 : 11;
@@ -493,6 +539,7 @@ export class RaceScene extends Phaser.Scene {
       onDirt: k.onDirt && k.grounded,
       airborne: !k.grounded,
       recovering: k.recoverTimer > 0,
+      emotion: p.emotion,
     };
   }
 
@@ -885,11 +932,21 @@ export class RaceScene extends Phaser.Scene {
     const scale = (r.baseCfg.radius / 16) * 0.7;
     const sh = (r.baseCfg.radius / 16) * 0.72;
     r.shade!.setPosition(ground.sx, ground.sy + 2).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
-    const blend = spriteBlend(st.h);
+    this.updateEmotion(r, dt);
+    const em = r.emotion;
+    const excite = this.data0.reducedMotion ? 0 : em === 'antusias' || em === 'gembira' ? 1 : em === 'semangat' ? 0.6 : 0;
+    const shake = this.data0.reducedMotion || em !== 'terkejut' ? 0 : Math.sin(this.clock * 55) * 1.6;
+    lifted.sx += shake;
+    lifted.sy -= excite * Math.abs(Math.sin(this.clock * 9)) * 2.5;
+    const sway = excite * Math.sin(this.clock * 8 + r.id) * 0.025;
+    let blend = spriteBlend(st.h);
+    // Saat wajah ekspresi tampil, pakai satu frame saja agar tidak ada wajah ganda dari crossfade.
+    if (blend.alpha > 0 && (r.emotion !== 'santai' || r.blinkFor > 0)) blend = { base: blend.alpha > 0.25 ? blend.other : blend.base, other: blend.base, alpha: 0 };
     const depth = 5 + ground.sy * 0.00001;
     const visible = !(r.k.recoverTimer > 0 && Math.floor(this.clock * 10) % 2 === 0);
-    r.sprite.setFrame(blend.base).setPosition(lifted.sx, lifted.sy).setScale(scale).setRotation(r.lean).setDepth(depth).setVisible(visible);
-    r.sprite2.setFrame(blend.other).setPosition(lifted.sx, lifted.sy).setScale(scale).setRotation(r.lean).setDepth(depth + 0.000001).setAlpha(blend.alpha).setVisible(visible && blend.alpha > 0.04);
+    r.sprite.setFrame(blend.base).setPosition(lifted.sx, lifted.sy).setScale(scale * (1 + excite * 0.03 * Math.sin(this.clock * 10))).setRotation(r.lean + sway).setDepth(depth).setVisible(visible);
+    r.sprite2.setFrame(blend.other).setPosition(lifted.sx, lifted.sy).setScale(scale * (1 + excite * 0.03 * Math.sin(this.clock * 10))).setRotation(r.lean + sway).setDepth(depth + 0.000001).setAlpha(blend.alpha).setVisible(visible && blend.alpha > 0.04);
+    this.drawFace(r, blend, lifted.sx, lifted.sy, scale * (1 + excite * 0.03 * Math.sin(this.clock * 10)), r.lean + sway, depth, visible, dt);
     const cx = lifted.sx;
     const cy = lifted.sy - 14;
     if (r.k.shield) {
@@ -899,10 +956,41 @@ export class RaceScene extends Phaser.Scene {
       g.fillStyle(0x38bdf8, 0.15);
       g.fillEllipse(cx, cy, w, w * 0.8);
     }
+    if (visible && (r.isPlayer || em !== 'santai' && em !== 'fokus')) drawEmote(g, em, cx, cy - 92, this.clock, r.isPlayer ? 1 : 0.8);
     if (r.isPlayer) {
       g.fillStyle(0xffffff, 1);
       g.fillTriangle(cx - 7, cy - 74, cx + 7, cy - 74, cx, cy - 64);
     }
+  }
+
+  /** Wajah ekspresi: tambalan wajah asli yang dilukis ulang, dipasang di atas sprite pada pose yang punya wajah. */
+  private drawFace(r: Racer, blend: { base: number; other: number; alpha: number }, sx: number, sy: number, scale: number, rot: number, depth: number, visible: boolean, dt: number): void {
+    const w = wajahId(r.sheet);
+    const peta = this.cache.json.get(`wajah-${w}-peta`) as WajahPeta | undefined;
+    if (!peta) return;
+    if (!r.face) {
+      r.face = this.add.image(0, 0, `wajah-${w}`);
+      const tex = this.textures.get(`wajah-${w}`);
+      for (let v = 0; v < 3; v++) for (let e = 0; e < peta.ekspresi.length; e++) {
+        if (!tex.has(`${v}-${e}`)) tex.add(`${v}-${e}`, 0, e * peta.cellW, v * peta.cellH, peta.cellW, peta.cellH);
+      }
+    }
+    // Kedip: sebentar menutup mata saat santai atau fokus.
+    r.blinkIn -= dt;
+    if (r.blinkIn <= 0) { r.blinkFor = 0.13; r.blinkIn = 2.2 + Math.random() * 3; }
+    if (r.blinkFor > 0) r.blinkFor -= dt;
+    const em = r.emotion;
+    let idx = EXPR_INDEX[em];
+    if (idx === undefined && r.blinkFor > 0) idx = 0;
+    const f = blend.alpha > 0.25 ? blend.other : blend.base;
+    const pos = peta.frames[String(f)];
+    if (idx === undefined || !pos || !visible) { r.face.setVisible(false); return; }
+    const cs = Math.cos(rot), sn = Math.sin(rot);
+    const ox = (pos.x - peta.frame / 2) * scale;
+    const oy = (pos.y - peta.frame * 0.84) * scale;
+    r.face.setFrame(`${pos.view}-${idx}`).setFlipX(pos.flip).setScale(scale)
+      .setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot)
+      .setDepth(depth + 0.000002).setAlpha(1 - Math.min(0.5, blend.alpha)).setVisible(true);
   }
 
   /** The crossing zone wraps safely across the start/finish seam. */

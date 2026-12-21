@@ -36,7 +36,7 @@ const DIFF_LABEL: Record<KartDifficulty, string> = { easy: 'Mudah', medium: 'Sed
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'countdown', countdown: 3, speed: 0, topSpeed: 430, lap: 1, laps: 3, time: 0, lapTime: 0, turboEnergy: 0, boosting: false, drifting: false,
-  driftTier: 0, checkpoint: 0, checkpoints: 4, bestLap: 0, place: 4, racers: 4, item: null, shield: false, slowed: false, onDirt: false, airborne: false, recovering: false,
+  driftTier: 0, checkpoint: 0, checkpoints: 4, bestLap: 0, place: 4, racers: 4, item: null, shield: false, slowed: false, onDirt: false, airborne: false, recovering: false, emotion: 'santai',
 };
 
 const EMPTY_TALLY: LearningTally = { correct: 0, wrong: 0, asked: 0, planned: 0, score: 0, maxScore: 0, elapsedSec: 0 };
@@ -368,7 +368,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   return (
     <div className="fixed inset-0 z-50 bg-[#7cc36a] overflow-hidden touch-none select-none" style={{ touchAction: 'none' }}>
       <div ref={hostRef} className="absolute inset-0" />
-      {ready && <RaceHUD hud={hud} />}
+      {ready && <RaceHUD hud={hud} karakter={karakter} />}
       <div className="absolute right-2 top-2 z-30 flex gap-2">
         <button type="button" onClick={() => updatePrefs({ mode: nextCtrlMode(prefs.mode) })} className="gs-btn-secondary flex items-center gap-1 px-2 py-2 text-xs font-bold" aria-label={`Kontrol: ${CTRL_MODE_LABEL[prefs.mode]}. Ketuk untuk ganti`}>
           {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4" /> : <Hand className="w-4 h-4" />}

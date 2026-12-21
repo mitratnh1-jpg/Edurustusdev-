@@ -94,3 +94,12 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 
 - `npm run test:kart`: fisika, lintasan, putaran, lompat, shortcut, respawn (39), rival, tabrakan, item (28), gerbang pengetahuan, antrean soal, snapshot (16).
 - Uji browser (Playwright) memakai kait `window.__kartScene` yang hanya ada saat mode pengembangan.
+
+## Ekspresi wajah pembalap (asset enhancement)
+
+Desain dasar RUTU, KIRA, dan ARKA tidak diganti. `scripts/lib-wajah.mjs` (dipanggil oleh `olah-karakter-kart.mjs`) mengambil pose depan, depan-3/4, dan samping, lalu melukis ulang mata, alis, dan mulut secara terprogram (bukan gambar tangan) menjadi 8 ekspresi: kedip, fokus, semangat, terkejut, antusias, tegang, gembira, kecewa.
+
+- Hasil: `web/public/assets/kart/<id>-wajah.webp` (atlas 8 ekspresi x 3 pose) dan `<id>-wajah.json` (letak tambalan pada tiap frame 192 px). DINA memakai atlas KIRA.
+- Saat balapan, `RaceScene.drawFace` memasang tambalan di atas sprite mengikuti kemiringan dan pencerminan. Santai memakai wajah asli dengan kedip berkala; emosi lain dipilih oleh `core/Emotion.ts`.
+- Frame belakang (utara, barat laut, timur laut) tidak punya wajah, jadi tidak ada tambalan di sana.
+- Titik mata dan mulut ada di `TITIK` pada `lib-wajah.mjs`; ubah lalu jalankan ulang skrip bila pose sumber diganti. Anggaran aset naik ke 450 KB (total sekitar 422 KB).

@@ -1,6 +1,7 @@
 import type { KartClass } from '../config/vehicles';
 import type { KartDifficulty } from '../config/difficulty';
 import type { ItemKind } from '../items/ItemSystem';
+import type { Emotion } from './Emotion';
 
 export type RaceMode = 'free' | 'knowledge';
 export type ChallengeOutcome = 'correct' | 'wrong' | 'recovered' | 'skipped';
@@ -54,6 +55,7 @@ export interface HudSnapshot {
   onDirt: boolean;
   airborne: boolean;
   recovering: boolean;
+  emotion: Emotion;
 }
 
 export type KartGameEvent =

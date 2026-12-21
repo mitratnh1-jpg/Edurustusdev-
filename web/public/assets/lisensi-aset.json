@@ -45,6 +45,14 @@
       "keterangan": "Sprite sheet 8 arah RUTU, frame 192x192, 4x2"
     },
     {
+      "berkas": "web/public/assets/kart/rutu-wajah.webp",
+      "keterangan": "Atlas ekspresi wajah rutu (8 ekspresi x 3 pose)"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-wajah.json",
+      "keterangan": "Letak tambalan wajah rutu per frame"
+    },
+    {
       "berkas": "web/public/assets/kart/rutu-potret.webp",
       "keterangan": "Potret RUTU"
     },
@@ -53,12 +61,28 @@
       "keterangan": "Sprite sheet 8 arah KIRA, frame 192x192, 4x2"
     },
     {
+      "berkas": "web/public/assets/kart/kira-wajah.webp",
+      "keterangan": "Atlas ekspresi wajah kira (8 ekspresi x 3 pose)"
+    },
+    {
+      "berkas": "web/public/assets/kart/kira-wajah.json",
+      "keterangan": "Letak tambalan wajah kira per frame"
+    },
+    {
       "berkas": "web/public/assets/kart/kira-potret.webp",
       "keterangan": "Potret KIRA"
     },
     {
       "berkas": "web/public/assets/kart/arka.webp",
       "keterangan": "Sprite sheet 8 arah ARKA, frame 192x192, 4x2"
+    },
+    {
+      "berkas": "web/public/assets/kart/arka-wajah.webp",
+      "keterangan": "Atlas ekspresi wajah arka (8 ekspresi x 3 pose)"
+    },
+    {
+      "berkas": "web/public/assets/kart/arka-wajah.json",
+      "keterangan": "Letak tambalan wajah arka per frame"
     },
     {
       "berkas": "web/public/assets/kart/arka-potret.webp",
