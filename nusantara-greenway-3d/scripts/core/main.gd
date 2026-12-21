@@ -134,27 +134,39 @@ func mulai_balapan(id: String) -> void:
 	race.mulai_hitung_mundur(3.0)
 
 func _siapkan_lingkungan() -> void:
-	var langit := ProceduralSkyMaterial.new()
-	langit.sky_top_color = Color("38bdf8")
-	langit.sky_horizon_color = Color("e0f2fe")
-	langit.ground_horizon_color = Color("e0f2fe")
-	langit.ground_bottom_color = Color("86efac")
 	var sky := Sky.new()
-	sky.sky_material = langit
+	sky.sky_material = BahanAlam.langit()
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.93, 0.95, 1.0)
-	env.ambient_light_energy = 0.75
+	env.ambient_light_color = Color(0.7, 0.77, 0.88)
+	env.ambient_light_energy = 0.62
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.08
+	env.tonemap_white = 6.0
 	env.fog_enabled = true
-	env.fog_light_color = Color("e0f2fe")
-	env.fog_density = 0.0007
+	env.fog_light_color = Color(0.62, 0.74, 0.86)
+	env.fog_density = 0.00042
+	env.fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var matahari := DirectionalLight3D.new()
-	matahari.rotation_degrees = Vector3(-52, -35, 0)
-	matahari.light_energy = 1.1
-	matahari.shadow_enabled = false
+	matahari.rotation_degrees = Vector3(-42, -38, 0)
+	matahari.light_color = Color(1.0, 0.95, 0.86)
+	matahari.light_energy = 1.35
+	matahari.shadow_enabled = true
+	matahari.shadow_blur = 1.5
+	matahari.shadow_bias = 0.06
+	matahari.shadow_normal_bias = 1.2
+	matahari.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	matahari.directional_shadow_max_distance = 80.0
+	matahari.directional_shadow_split_1 = 0.25
+	matahari.add_to_group(TouchControls.GRUP_MATAHARI)
 	add_child(matahari)

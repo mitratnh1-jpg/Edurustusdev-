@@ -3,7 +3,7 @@ extends Node
 
 signal skor_berubah
 
-const POSISI_GERBANG := [0.24, 0.55, 0.82]
+const POSISI_GERBANG := [0.28, 0.55, 0.82]
 const PELUANG_RIVAL := 0.55
 
 var trek: TrackBuilder

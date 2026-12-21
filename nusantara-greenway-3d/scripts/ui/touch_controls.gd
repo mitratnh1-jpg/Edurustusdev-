@@ -17,6 +17,8 @@ var jari_gas := -1
 var jari_rem := -1
 var jari_drift := -1
 var tampil := true
+const GRUP_MATAHARI := "matahari"
+
 var hemat := false
 var tombol_grafik: Button
 var tombol_suara: Button
@@ -98,6 +100,14 @@ func _ganti_grafik() -> void:
 
 static func terapkan_grafik(vp: Viewport, mode_hemat: bool) -> void:
 	vp.scaling_3d_scale = 0.7 if mode_hemat else 1.0
+	var pohon := vp.get_tree()
+	if pohon == null:
+		return
+	for n in pohon.get_nodes_in_group(GRUP_MATAHARI):
+		var lampu := n as DirectionalLight3D
+		if lampu != null:
+			lampu.shadow_enabled = not mode_hemat
+	Vegetasi.terapkan_hemat(pohon, mode_hemat)
 
 func _ganti_suara() -> void:
 	suara_aktif = not suara_aktif
