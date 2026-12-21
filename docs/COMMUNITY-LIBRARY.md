@@ -425,3 +425,23 @@ Pengujian per tahap: `npm run typecheck`, `npx vite build web`, `npm run test:qu
 - Di Game Studio mode akun, katalog template bawah diganti kartu tautan ke Pustaka; mode mandiri tetap memakai grid lama.
 - "Rancang cepat dari materi" tertutup secara default.
 - Belum ada template untuk Kuis, RPP, dan Slide.
+
+## Template perangkat ajar Kurikulum Merdeka
+
+- Sumber data: `web/src/akun/templateKurikulum.ts`, satu baris per template dengan format `jenjang|kelas|mapel|jurusan|topik|kegiatan|model|dimensi`. Dimuat lazy oleh tab Template; tidak memakai server, D1, atau migrasi.
+- Cakupan awal: SD/MI (fase A sampai C), SMP/MTs (VII sampai IX), SMA, MA, dan SMK/MAK dengan berbagai mata pelajaran dan program keahlian. Agama non-Islam, seluruh mapel pilihan SMA, dan sebagian program keahlian SMK belum ada; tambahkan baris baru pada berkas data.
+- Isi "kegiatan" adalah konteks guru untuk Bagian 1 prompt Lesson Planner. Sesuai kaidah prompt, ia hanya menjelaskan apa yang dilakukan murid dan tidak mengarang kondisi kelas, nama mitra, atau CP resmi. CP/ATP dibiarkan "Otomatis dicarikan AI".
+- Dimensi memakai 8 nama resmi pada prompt (Keimanan dan Ketakwaan, Kewargaan, Penalaran Kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi). Model memakai nama pada `METODE_OPSI`.
+- "Gunakan di Lesson Planner" menulis `localStorage['edu.template.impor']` = `{app:'lesson-planner', jenjang, kelas, mapel, jurusan, topik, kegiatan, model, dimensi, at}`. `perangkat-ajar/App.tsx` membaca lewat `rpp/utils/templateImpor.ts` (kedaluwarsa 15 menit, divalidasi, dipangkas panjangnya), lalu membuka Generator Prompt. Modal mengisi mapel, jenjang, fase, kelas, topik, kegiatan, pendekatan Deep Learning, model, Refleksi 3-2-1 dan Kaizen, rubrik KKTP, serta dimensi, lalu menghapus kuncinya. Identitas dan data guru tidak diubah.
+- Tombol "Template" di header studio tidak muncul untuk Hadir dan SADIRA.
+
+## Template slide, kuis, dan LKPD turunan
+
+- `web/src/akun/templateTurunan.ts` membuat tiga template tambahan dari setiap baris `templateKurikulum.ts` (140 baris menjadi 560 template: RPP/ATP, slide, kuis, LKPD). Generator hanya memakai data baris itu (topik, kegiatan, model, dimensi, mapel, kelas), tidak mengarang isi materi.
+- Struktur mengikuti Pembelajaran Mendalam: Memahami, Mengaplikasi, Merefleksi dengan suasana Mindful, Meaningful, Joyful.
+  - Slide (Learning Media Studio): 9 slide (menenangkan diri, apersepsi dan pemantik, tujuan, konsep kunci, contoh dan latihan, tantangan dari kegiatan, penerapan, refleksi 3-2-1). Konsep kunci dan contoh adalah placeholder bertanda "Guru:" yang wajib diisi guru dari buku ajar. Tujuan pembelajaran perlu disesuaikan dengan ATP.
+  - Kuis (Quiz Studio): 6 soal uraian bertahap dengan pedoman penilaian. Soal pilihan ganda khusus materi tidak dibuat karena kuncinya bergantung pada materi; tambahkan manual atau lewat prompt AI.
+  - LKPD (Worksheet Studio): tiga bagian (Memahami, Mengaplikasi, Merefleksi) dengan checklist langkah dari kegiatan, tabel hasil, foto bukti, refleksi, dan penilaian diri berdasarkan dimensi profil.
+- Serah terima lewat `localStorage['edu.template.impor']`: `{app, ..., at}`. Quiz Studio membaca `md` (Markdown kuis), Worksheet Studio membaca `ws` (lewat `cleanWs`), Learning Media Studio membaca `teks` (format slide kaya). Semua kedaluwarsa 15 menit, divalidasi, dan kuncinya dihapus setelah dipakai. Learning Media Studio meminta konfirmasi bila sudah ada media yang sedang dikerjakan. Template baru selalu membuat salinan baru, kuis dan LKPD lama tidak ditimpa.
+- Warna per jenis ada di `templateWarna.ts` (kuning RPP/ATP, biru slide, hijau kuis, oranye LKPD, ungu game, merah muda asesmen) dan dipakai di kartu template, tombol filter, serta kartu karya guru di Pustaka. Warna teks gelap di atas latar terang atau putih di atas latar gelap agar kontras.
+- Pencarian: klien saja, tanpa server. Beberapa kata dicocokkan sekaligus (semua harus ada), tanpa memedulikan huruf besar, aksen, atau tanda baca. Kata sampai 3 huruf dicocokkan utuh (mis. "iv" tidak cocok dengan "aktivitas"), kata lebih panjang dicocokkan dari awal kata. Yang dicari: topik, kegiatan, mapel, jurusan, jenjang dan sinonimnya (SD/MI, SMP/MTs, ...), kelas, fase, model belajar, dimensi, dan jenis template. Filter jenis, jenjang, kelas, dan mapel saling menyaring, dengan jumlah per jenis dan tombol Atur ulang.
