@@ -48,6 +48,30 @@ Ekspor glTF butuh `numpy` di Python Blender (`apt-get install python3-numpy` unt
 - Rambut belum sehalus referensi; mata menghadap depan (di referensi melirik).
 - Sarung tangan tanpa jari, knalpot tanpa warna panas pada pipa.
 
+## Karakter lain: pink, merah, biru
+
+| Pink (KIRA) | Merah (ARKA) | Biru (RUTU di game) |
+|---|---|---|
+| ![pink](img/rutu-pink-3d.jpg) | ![merah](img/rutu-merah-3d.jpg) | ![biru](img/rutu-biru-3d.jpg) |
+
+Tiga karakter berbagi satu desain kart (hidung runcing berlampu, lencana R di hidung dan sidepod, splitter, sayap dengan endplate kotak, knalpot kembar di tengah). Warna, gaya rambut, ekspresi dasar dan seragam diatur di `karakter.py` (`KAR` dan `WARNA`); pilih karakter dengan variabel lingkungan `RUTU_KARAKTER=pink|merah|biru`.
+
+Tahapan di `tools/blender/rutu/` (jalankan per karakter, misalnya `RUTU_KARAKTER=pink xvfb-run -a blender -b -P k2_bentuk.py`):
+
+1. `k1_blok.py` blok dasar dan kamera empat sudut (depan, 3/4 depan, samping, belakang).
+2. `k2_bentuk.py` bentuk utama kart (permukaan keras: kotak membulat, bevel) dan volume dasar pengemudi.
+3. `k3_detail.py` detail dengan boolean dan bevel: lampu depan tertanam, lencana R, lampu belakang, knalpot berlubang, pelek, jok, setir.
+4. `k4_pengemudi.py` pengemudi organik: volume kepala, remesh voxel, lalu detail wajah (mata anime dengan ray cast), rambut dari helai kurva meruncing (ekor kuda, jambul, berantakan), seragam sekolah dan dasi.
+5. `k5_material.py` material dari palet karakter, stiker garis (`overlay` dengan pusat kotak batas), lampu studio.
+6. `k6_ekspor.py` GLB hero dan GLB game (decimate, gabung, pivot). `RUTU_TANPA_HERO=1` melewati versi hero.
+7. `k7_render.py` render akhir empat sudut dan putaran 36 bingkai.
+
+`kcmp.py` membuat gambar banding 2×2 referensi dan model setiap tahap (`out/<tahap>_<karakter>_cmp.png`).
+
+GLB game (`nusantara-greenway-3d/assets/models/rutu_pink.glb`, `rutu_merah.glb`, `rutu_biru.glb`, sekitar 43–45 ribu segitiga) berisi `SM_Kart_Body`, empat `SM_Wheel_*`, `SM_Steering`, `DR_Driver` (badan, pivot pinggul) dan `DR_HeadPivot` (kepala dan rambut, pivot leher) dengan anak `DR_Eye_L`, `DR_Eye_R`, `DR_Brow_L`, `DR_Brow_R`, `DR_Mouth` yang terpisah supaya ekspresi bisa digerakkan di game.
+
+Perbedaan yang masih ada: ekor kuda pink lebih tinggi dan tegak dari gambar; rambut belakang biru sedikit bergelombang; bodi kart lebih kotak dari ilustrasi; cipratan cat di referensi disederhanakan menjadi garis; pada kart biru garis merah tengah melintasi lencana R; huruf R samping sedikit tertutup pita sidepod.
+
 ## Status di game
 
-GLB belum dipasang ke `kart_rig.gd`; game masih memakai rig berbasis gambar 2D. Pemasangan perlu menyesuaikan skala (`SKALA` di rig) dan memutar objek roda serta setir dari skrip.
+Model pink, merah dan biru dipakai `KartRig` di Nusantara Greenway 3D (lihat `docs/GREENWAY-3D-TABRAKAN-SUARA-EKSPRESI.md`). Model ungu `rutu_kart.glb` belum dipakai di game.
