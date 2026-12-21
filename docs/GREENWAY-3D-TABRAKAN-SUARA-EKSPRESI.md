@@ -24,6 +24,13 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 - Bunyi baru: `angin` (desau kecepatan), `tabrak_kart`, `gesek`, `gerbang`, `benar`, `salah`, serta suara karakter `suara_kaget`, `suara_aduh`, `suara_yey`, `suara_yah`, `suara_ayo`, `suara_hehe` (sintesis forman).
 - `audio_manager.gd`: bus `Mesin`, `SFX`, `Suara` plus pembatas di Master. Mesin rival memakai `AudioStreamPlayer3D` dengan efek Doppler. Bunyi benturan berasal dari sinyal kejadian (bukan tebakan dari turunnya kecepatan), volumenya mengikuti kekuatan, nadanya diacak sedikit. Benturan antar rival terdengar posisional.
 - Nada suara karakter: RUTU 1,0, ARKA 0,86, KIRA 1,2, DINA 1,13.
+- Bunyi gaya balap: `kotak_pecah` (kotak pertanyaan ditabrak; 2D untuk pemain, 3D untuk rival), `lajur_turbo` (lewat lajur hijau), `lambat` (jawaban salah), dan `api_turbo` (loop raungan api knalpot, −7 dB selama turbo, pitch ikut kecepatan, diatur `AudioManager`).
+- Bunyi baru selalu disimpan di akhir `buat_suara.py` supaya urutan RNG tetap dan file lama tidak berubah.
+
+## Api turbo dari knalpot
+
+- `KartRig._buat_jet` memasang dua kerucut api aditif di ujung tiap knalpot (model (±0,13; 0,3; −1,11) × `SKALA_MODEL`), mengarah ke belakang. Shader `bahan_jet` memakai jarak dari `VERTEX.y` untuk gradasi kuning → oranye → merah dan berkedip.
+- Percikan turbo keluar dari belakang knalpot, cahaya oranye `cahaya_turbo` menyala di belakang kart.
 
 ## Ekspresi dan reaksi
 
@@ -44,7 +51,7 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 
 ## Tes
 
-`tests/smoke_tabrak_kart.gd` (tidak saling tembus, benturan terdeteksi, roda berputar), `tests/smoke_suara.gd` (bus, mesin rival 3D, bunyi tabrakan, suara karakter), `tests/tangkap_ekspresi.gd` (tangkapan layar tujuh ekspresi, perlu `xvfb-run` dan `--rendering-driver opengl3`).
+`tests/smoke_tabrak_kart.gd` (tidak saling tembus, benturan terdeteksi, roda berputar), `tests/smoke_suara.gd` (bus, mesin rival 3D, bunyi tabrakan, suara karakter); `tests/smoke_kuis.gd` dan `tests/smoke_intro.gd` juga memeriksa bunyi kotak, lajur turbo, api turbo, dan api di dua knalpot, `tests/tangkap_ekspresi.gd` (tangkapan layar tujuh ekspresi, perlu `xvfb-run` dan `--rendering-driver opengl3`).
 
 ## Kuis knowledge dari guru (gerbang pengetahuan)
 

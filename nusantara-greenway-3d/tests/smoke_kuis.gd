@@ -61,6 +61,7 @@ func _physics_process(_dt: float) -> bool:
 			if not k.aktif:
 				kosong += 1
 		cek(kosong >= 1, "kotak yang ditabrak pecah")
+		cek(int(main.suara.jumlah_bunyi.get("kotak_pecah", 0)) >= 1, "bunyi kotak pecah diputar")
 		tahap = 2
 		jeda = frame
 	if tahap == 2 and frame > jeda + 20:
@@ -74,6 +75,7 @@ func _physics_process(_dt: float) -> bool:
 		main.kuis.panel._lanjut()
 		cek(main.kuis.salah == 1, "jawaban salah dihitung")
 		cek(main.kart.kecepatan < kecepatan_sebelum, "jawaban salah memperlambat kart")
+		cek(int(main.suara.jumlah_bunyi.get("lambat", 0)) >= 1, "bunyi melambat diputar")
 		tahap = 4
 	if tahap == 4 or frame > 1500:
 		cek(tahap == 4, "alur dua kotak pertanyaan selesai")

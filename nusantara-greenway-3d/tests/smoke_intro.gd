@@ -60,6 +60,7 @@ func _physics_process(_dt: float) -> bool:
 	if tahap == 1 and turbo_pad:
 		cek(main.kart.waktu_boost > 0.0, "lajur turbo memberi boost")
 		cek(main.hud.label_turbo.text == "TURBO!", "tulisan TURBO muncul")
+		cek(int(main.suara.jumlah_bunyi.get("lajur_turbo", 0)) >= 1, "bunyi lajur turbo diputar")
 		tahap = 2
 	if tahap == 2:
 		main.kart.waktu_boost = 1.0
@@ -67,6 +68,10 @@ func _physics_process(_dt: float) -> bool:
 		frame = 2000
 	if tahap == 3 and frame > 2040:
 		cek(main.kamera.tarik_turbo > 0.5 and main.kamera.fov > 80.0, "kamera menarik mundur dan FOV melebar saat turbo")
+		cek(main.suara.api_turbo.volume_db > -20.0, "raungan api turbo terdengar")
+		var rig: KartRig = main.kart.visual
+		cek(rig.api_knalpot.size() == 2 and rig.api_knalpot[0].visible, "api keluar dari dua knalpot")
+		cek((rig.api_knalpot[0] as Node3D).position.z < -1.2, "api terpasang di ujung knalpot belakang")
 		tahap = 4
 	if tahap == 4 or (tahap == 1 and frame > 1400) or frame > 3000 and tahap < 4 or (tahap == 0 and frame > 900):
 		cek(tahap == 4, "alur intro, lampu, lajur turbo selesai")

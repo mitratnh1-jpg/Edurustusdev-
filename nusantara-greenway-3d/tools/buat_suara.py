@@ -246,6 +246,55 @@ def salah():
     return gabung(*keluar)
 
 
+def kotak_pecah():
+    tt = t(0.9)
+    n = len(tt)
+    kaca = bandpass(rng.standard_normal(n), 5200, 4200) * np.exp(-tt * 18)
+    denting = np.zeros(n)
+    for mulai, frek in ((0.0, 2637), (0.03, 3520), (0.07, 4186), (0.12, 3136), (0.18, 4699), (0.25, 3951)):
+        i = int(SR * mulai)
+        sisa = n - i
+        tl = np.arange(sisa) / SR
+        denting[i:] += np.sin(2 * math.pi * frek * tl) * np.exp(-tl * 9) * 0.5
+    debum = np.sin(2 * math.pi * (140 * tt - 90 * tt ** 2)) * np.exp(-tt * 22)
+    return (kaca * 0.9 + denting * 0.8 + debum * 0.6) * selimut(n, 0.001, 0.2)
+
+
+def lajur_turbo():
+    tt = t(0.7)
+    n = len(tt)
+    frek = 300 + 2600 * (tt / tt[-1]) ** 1.6
+    fase = 2 * math.pi * np.cumsum(frek) / SR
+    zip_ = (np.sin(fase) + 0.4 * np.sin(fase * 2.01) + 0.2 * np.sign(np.sin(fase * 0.5))) * 0.5
+    desir = bandpass(rng.standard_normal(n), frek * 1.4, 1200)
+    getar = 0.6 + 0.4 * np.sin(2 * math.pi * 28 * tt)
+    return (zip_ * getar * 0.8 + desir * 0.7) * selimut(n, 0.01, 0.25)
+
+
+def api_turbo():
+    tt = t(2.15)
+    n = int(SR * 2.0)
+    gemuruh = lowpass(rng.standard_normal(len(tt)), 0.05) * 4.0
+    desis = bandpass(rng.standard_normal(len(tt)), 1800, 2600) * 0.35
+    letik = np.zeros(len(tt))
+    for _ in range(70):
+        i = int(rng.uniform(0, len(tt) - 400))
+        k = int(rng.uniform(80, 300))
+        letik[i:i + k] += bandpass(rng.standard_normal(k), 2600, 1800) * np.exp(-np.arange(k) / SR * 120) * rng.uniform(0.3, 0.9)
+    denyut = 0.8 + 0.2 * np.sin(2 * math.pi * 17 * tt)
+    return lingkar((gemuruh * denyut + desis + letik * 0.8), n, int(SR * 0.15))
+
+
+def lambat():
+    tt = t(0.8)
+    n = len(tt)
+    frek = 520 * np.exp(-tt * 2.6) + 60
+    fase = 2 * math.pi * np.cumsum(frek) / SR
+    turun = (np.sin(fase) + 0.5 * np.sign(np.sin(fase))) * 0.5
+    udara = bandpass(rng.standard_normal(n), 900 * np.exp(-tt * 2.0) + 150, 600) * 0.5
+    return lowpass(turun * 0.9 + udara, 0.35) * selimut(n, 0.01, 0.3)
+
+
 simpan("mesin.wav", mesin(), 0.7)
 simpan("drift.wav", decit(), 0.6)
 simpan("angin.wav", angin(), 0.6)
@@ -275,3 +324,7 @@ simpan("suara_hehe.wav", gabung(
     np.zeros(int(SR * 0.05)),
     suara([(0.0, "e"), (0.14, "e")], [(0.0, 400), (0.14, 360)], 0.14, napas=0.25) * selimut(int(SR * 0.14), 0.01, 0.06),
 ))
+simpan("kotak_pecah.wav", kotak_pecah(), 0.8)
+simpan("lajur_turbo.wav", lajur_turbo(), 0.75)
+simpan("api_turbo.wav", api_turbo(), 0.7)
+simpan("lambat.wav", lambat(), 0.75)

@@ -139,10 +139,16 @@ func mulai_balapan(id: String) -> void:
 	race.add_child(lajur)
 	lajur.bangun(trek, race)
 	lajur.dilewati.connect(func(k: KartController) -> void:
-		if k == kart and hud != null:
-			hud.tampil_turbo("TURBO!", Color("4ade80")))
+		if k == kart:
+			if hud != null:
+				hud.tampil_turbo("TURBO!", Color("4ade80"))
+			if suara != null:
+				suara.bunyi("lajur_turbo", -3.0)
+		elif suara != null:
+			suara.bunyi_3d("lajur_turbo", k.global_position, -7.0))
 	if kuis != null:
 		kuis.hud = hud
+		kuis.suara = suara
 	if intro_aktif:
 		for k in karts:
 			k.terkunci = true

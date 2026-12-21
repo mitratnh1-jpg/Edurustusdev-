@@ -20,6 +20,7 @@ var benar := 0
 var salah := 0
 var nomor := 0
 var hud: RaceHud
+var suara: AudioManager
 
 func siapkan(t: TrackBuilder, r: RaceManager, pemain: KartController, data: Dictionary) -> void:
 	trek = t
@@ -71,6 +72,11 @@ func _physics_process(_dt: float) -> void:
 				if not k.kena(p.kart.global_position):
 					continue
 				k.ambil()
+				if suara != null:
+					if p.kart == kart:
+						suara.bunyi("kotak_pecah", -4.0)
+					else:
+						suara.bunyi_3d("kotak_pecah", k.global_position, -6.0)
 				if p.kart == kart:
 					var kunci := "%d:%d" % [p.putaran, i]
 					if dilewati.has(kunci):
@@ -100,6 +106,8 @@ func _saat_dijawab(hasil: bool) -> void:
 		kart.kecepatan *= 0.45
 		kart.waktu_boost = 0.0
 		kart.reaksi("sedih")
+		if suara != null:
+			suara.bunyi("lambat", -4.0)
 		if hud != null:
 			hud.tampil_turbo("MELAMBAT...", Color("93c5fd"))
 	skor_berubah.emit()
