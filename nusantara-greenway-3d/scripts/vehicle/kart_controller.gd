@@ -7,7 +7,11 @@ const BOOST_BESAR := 2.0
 
 var stats := KartStats.new()
 var kontrol := DriveInput.new()
-var visual: KartVisual
+var visual: Node3D
+var sheet := ""
+var ai: RivalController
+var terkunci := false
+var nama := "Kamu"
 var heading := 0.0
 var kecepatan := 0.0
 var kemudi_halus := 0.0
@@ -19,18 +23,20 @@ var transform_awal := Transform3D.IDENTITY
 var gravitasi := 24.0
 
 func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1
 	floor_max_angle = deg_to_rad(55.0)
 	floor_snap_length = 0.9
 	floor_stop_on_slope = false
 	floor_block_on_wall = false
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	var bentuk := CollisionShape3D.new()
-	var kotak := BoxShape3D.new()
-	kotak.size = Vector3(1.6, 0.8, 2.6)
-	bentuk.shape = kotak
-	bentuk.position = Vector3(0, 0.6, 0)
+	var bola := SphereShape3D.new()
+	bola.radius = 0.8
+	bentuk.shape = bola
+	bentuk.position = Vector3(0, 0.8, 0)
 	add_child(bentuk)
-	visual = KartVisual.new()
+	visual = KartSprite.new(sheet) if sheet != "" else KartVisual.new()
 	visual.top_level = true
 	add_child(visual)
 
@@ -50,8 +56,18 @@ func kecepatan_puncak() -> float:
 	return stats.boost_kecepatan if waktu_boost > 0.0 else stats.kecepatan_maks
 
 func _physics_process(dt: float) -> void:
-	kontrol.perbarui(kecepatan, stats.kecepatan_maks)
-	if Input.is_action_just_pressed("reset") or global_position.y < transform_awal.origin.y - 40.0:
+	if ai != null:
+		ai.perbarui(self, kontrol)
+	else:
+		kontrol.perbarui(kecepatan, stats.kecepatan_maks)
+	if terkunci:
+		kontrol.throttle = 0.0
+		kontrol.brake = 0.0
+		kontrol.steer = 0.0
+		kecepatan = 0.0
+		velocity.x = 0.0
+		velocity.z = 0.0
+	if ai == null and Input.is_action_just_pressed("reset") or global_position.y < transform_awal.origin.y - 40.0:
 		tempatkan(transform_awal, heading)
 	waktu_boost = maxf(waktu_boost - dt, 0.0)
 	var di_lantai := is_on_floor()
@@ -60,7 +76,10 @@ func _physics_process(dt: float) -> void:
 	_gerakkan(dt, di_lantai)
 	var normal := get_floor_normal() if di_lantai else Vector3.UP
 	visual.global_position = global_position
-	visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading)
+	if visual is KartSprite:
+		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading, waktu_boost > 0.0)
+	else:
+		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading)
 
 func _hitung_kecepatan(dt: float) -> void:
 	var puncak := kecepatan_puncak()

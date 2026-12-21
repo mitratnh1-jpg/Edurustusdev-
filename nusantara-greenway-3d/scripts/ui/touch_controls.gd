@@ -17,6 +17,8 @@ var jari_gas := -1
 var jari_rem := -1
 var jari_drift := -1
 var tampil := true
+var hemat := false
+var tombol_grafik: Button
 
 func pasang(drive: DriveInput) -> void:
 	kontrol = drive
@@ -38,7 +40,7 @@ func _skala() -> float:
 func _bangun_bilah_atas() -> void:
 	panel = PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -330
+	panel.offset_left = -450
 	panel.offset_top = 10
 	panel.offset_right = -10
 	var baris := HBoxContainer.new()
@@ -48,6 +50,10 @@ func _bangun_bilah_atas() -> void:
 	tombol_mode.custom_minimum_size = Vector2(120, 56)
 	tombol_mode.pressed.connect(_ganti_mode)
 	baris.add_child(tombol_mode)
+	tombol_grafik = Button.new()
+	tombol_grafik.custom_minimum_size = Vector2(110, 56)
+	tombol_grafik.pressed.connect(_ganti_grafik)
+	baris.add_child(tombol_grafik)
 	var kurang := Button.new()
 	kurang.text = "-"
 	kurang.custom_minimum_size = Vector2(56, 56)
@@ -69,12 +75,22 @@ func _bangun_bilah_atas() -> void:
 func _segarkan_teks() -> void:
 	tombol_mode.text = kontrol.nama_mode()
 	label_sensitivitas.text = "Sens %.1f" % sensitivitas
+	tombol_grafik.text = "Grafik: Hemat" if hemat else "Grafik: Tinggi"
 
 func _ganti_mode() -> void:
 	kontrol.mode = (kontrol.mode + 1) % 3
 	_segarkan_teks()
 	_simpan()
 	kanvas.queue_redraw()
+
+func _ganti_grafik() -> void:
+	hemat = not hemat
+	terapkan_grafik(get_viewport(), hemat)
+	_segarkan_teks()
+	_simpan()
+
+static func terapkan_grafik(vp: Viewport, mode_hemat: bool) -> void:
+	vp.scaling_3d_scale = 0.7 if mode_hemat else 1.0
 
 func _ubah_sensitivitas(delta: float) -> void:
 	sensitivitas = clampf(snappedf(sensitivitas + delta, 0.1), 0.5, 1.5)
@@ -87,11 +103,14 @@ func _muat() -> void:
 		return
 	sensitivitas = clampf(float(cfg.get_value("kontrol", "sensitivitas", 1.0)), 0.5, 1.5)
 	kontrol.mode = clampi(int(cfg.get_value("kontrol", "mode", DriveInput.Mode.AUTO_GAS)), 0, 2)
+	hemat = bool(cfg.get_value("grafik", "hemat", false))
+	terapkan_grafik(get_viewport(), hemat)
 
 func _simpan() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("kontrol", "sensitivitas", sensitivitas)
 	cfg.set_value("kontrol", "mode", kontrol.mode)
+	cfg.set_value("grafik", "hemat", hemat)
 	cfg.save(BERKAS_PENGATURAN)
 
 func jari_radius_stik() -> float:
@@ -137,7 +156,7 @@ func _input(event: InputEvent) -> void:
 			kanvas.queue_redraw()
 
 func _sentuh_turun(indeks: int, p: Vector2) -> void:
-	if p.y < BATAS_ATAS_PX and p.x > get_viewport().get_visible_rect().size.x - 340.0:
+	if p.y < BATAS_ATAS_PX and p.x > get_viewport().get_visible_rect().size.x - 460.0:
 		return
 	if jari_gas == -1 and _di_dalam("gas", p):
 		jari_gas = indeks

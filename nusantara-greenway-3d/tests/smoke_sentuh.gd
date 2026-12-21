@@ -29,6 +29,11 @@ func geser(indeks: int, p: Vector2) -> void:
 
 func _physics_process(_dt: float) -> bool:
 	frame += 1
+	if frame == 3:
+		main.mulai_balapan("rutu")
+		return false
+	if main.sentuh == null:
+		return false
 	var t: TouchControls = main.sentuh
 	var k: DriveInput = main.kart.kontrol
 	var u := root.get_visible_rect().size
@@ -63,7 +68,8 @@ func _physics_process(_dt: float) -> bool:
 			var p: Vector2 = t.posisi_tombol(nama)
 			cek(p.x > 0 and p.y > 0 and p.x < u.x and p.y < u.y, "tombol %s berada di dalam layar %dx%d" % [nama, u.x, u.y])
 		k.touch_steer = 1.0
-	if frame == 90:
+		main.kart.kemudi_halus = 0.0
+	if frame == 330:
 		var kart: KartController = main.kart
 		cek(kart.kemudi_halus > 0.9 and kart.kecepatan > 5.0, "kart berbelok kanan dari input sentuh")
 		k.touch_steer = 0.0

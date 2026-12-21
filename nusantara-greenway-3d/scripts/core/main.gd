@@ -1,10 +1,19 @@
 extends Node3D
 
+const SHEET_RIVAL := {"rutu": ["kira", "arka", "dina"], "kira": ["rutu", "arka", "dina"], "arka": ["rutu", "kira", "dina"]}
+const NAMA := {"rutu": "RUTU", "kira": "KIRA", "arka": "ARKA", "dina": "DINA"}
+const FAKTOR_RIVAL := [1.0, 0.95, 0.9]
+const JALUR_RIVAL := [-3.5, 3.5, 0.0]
+
 var trek: TrackBuilder
 var kart: KartController
 var kamera: KartCamera
 var hud: RaceHud
 var sentuh: TouchControls
+var race: RaceManager
+var menu: MenuKarakter
+var karts: Array[KartController] = []
+var dunia_siap := false
 
 func _ready() -> void:
 	DriveInput.daftarkan_aksi()
@@ -12,13 +21,55 @@ func _ready() -> void:
 	trek = TrackBuilder.new()
 	add_child(trek)
 	trek.bangun()
-	kart = KartController.new()
-	kart.stats = KartStats.dari_berkas("res://data/kart_stats/balanced.json")
-	add_child(kart)
-	var t := trek.teruskan(0)
-	var arah := atan2(-t.x, -t.z)
-	var awal := Transform3D(Basis(), trek.titik[0] + Vector3.UP * 1.2 + trek.teruskan(0) * -6.0)
-	kart.tempatkan(awal, arah)
+	dunia_siap = true
+	_tampil_menu()
+
+func _tampil_menu() -> void:
+	menu = MenuKarakter.new()
+	add_child(menu)
+	menu.dipilih.connect(mulai_balapan)
+
+func _bersihkan_balapan() -> void:
+	for n in [kamera, hud, sentuh, race]:
+		if n != null:
+			n.queue_free()
+	for k in karts:
+		k.queue_free()
+	karts.clear()
+	kamera = null
+	hud = null
+	sentuh = null
+	race = null
+
+func _buat_kart(sheet: String, nama: String, indeks: int, sisi: float) -> KartController:
+	var k := KartController.new()
+	k.sheet = sheet
+	k.nama = nama
+	k.stats = KartStats.dari_berkas("res://data/kart_stats/%s.json" % sheet)
+	add_child(k)
+	var maju := trek.teruskan(indeks)
+	var posisi := trek.titik[indeks] + trek.kanan(indeks) * sisi + Vector3.UP * 1.2
+	k.tempatkan(Transform3D(Basis(), posisi), atan2(-maju.x, -maju.z))
+	karts.append(k)
+	return k
+
+func mulai_balapan(id: String) -> void:
+	if menu != null:
+		menu.queue_free()
+		menu = null
+	_bersihkan_balapan()
+	race = RaceManager.new()
+	add_child(race)
+	race.siapkan(trek, 3)
+	kart = _buat_kart(id, "Kamu", 14, -3.5)
+	race.tambah(kart, "Kamu (%s)" % NAMA[id], id, 14)
+	var rival: Array = SHEET_RIVAL[id]
+	for i in rival.size():
+		var indeks := 10 - i * 4
+		var rk := _buat_kart(rival[i], NAMA[rival[i]], indeks, JALUR_RIVAL[i])
+		rk.ai = RivalController.new(trek, FAKTOR_RIVAL[i], JALUR_RIVAL[i] * 0.6)
+		rk.ai.idx = indeks
+		race.tambah(rk, NAMA[rival[i]], rival[i], indeks)
 	kamera = KartCamera.new()
 	add_child(kamera)
 	kamera.current = true
@@ -26,9 +77,16 @@ func _ready() -> void:
 	kamera.ikuti(kart)
 	hud = RaceHud.new()
 	add_child(hud)
+	hud.ikat(kart, race, trek)
+	hud.ulangi.connect(func() -> void: mulai_balapan(id))
+	hud.ke_menu.connect(func() -> void:
+		_bersihkan_balapan()
+		_tampil_menu())
 	sentuh = TouchControls.new()
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
+	race.pemain_selesai.connect(func() -> void: kart.ai = RivalController.new(trek, 0.8, 0.0))
+	race.mulai_hitung_mundur(3.0)
 
 func _siapkan_lingkungan() -> void:
 	var langit := ProceduralSkyMaterial.new()
@@ -54,7 +112,3 @@ func _siapkan_lingkungan() -> void:
 	matahari.light_energy = 1.1
 	matahari.shadow_enabled = false
 	add_child(matahari)
-
-func _process(_dt: float) -> void:
-	if hud and kart:
-		hud.perbarui(kart)

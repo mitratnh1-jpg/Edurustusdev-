@@ -12,8 +12,16 @@ Proyek Godot 4.3 yang berdiri sendiri di folder `nusantara-greenway-3d/`. Game 2
 ## Yang sudah termasuk dari Stage 02
 Akselerasi bertahap, kemudi bergantung kecepatan, grip normal dan grip drift, boost setelah drift, Auto Gas dan Cruise, pemulihan jatuh. Tabrakan dinding mengurangi kecepatan tanpa membalik kart.
 
-## Belum dikerjakan
-Checkpoint, lap, AI rival, posisi (Stage 04), karakter chibi dan ekspresi (Stage 05), optimasi dan ekspor Android (Stage 06). Tidak ada multiplayer, akun, atau sistem edukasi pada prototype ini.
+## Stage 04: balapan penuh
+Menu pilih pembalap (RUTU, KIRA, ARKA), hitung mundur 3-2-1-GO, tiga putaran, tiga rival AI (dua karakter lain ditambah DINA) yang mengikuti jalur lintasan dan memperlambat diri di tikungan, posisi balapan dari kemajuan di lintasan (putaran dan titik terdekat, bukan jarak lurus ke garis finish), daftar peringkat berpotret, peta mini, layar hasil dengan putaran tercepat, tombol Main lagi dan Pilih karakter. Setelah pemain finis, kart pemain berjalan otomatis. Kart tidak saling bertabrakan pada prototype ini.
+
+## Stage 05: karakter dan visual
+Karakter lama dipakai ulang: sprite RUTU, KIRA, ARKA, DINA 8 arah dari Kart Racing 2D (`assets/characters/`) dipasang sebagai billboard di dunia 3D. Frame dipilih dari sudut kart terhadap kamera, sehingga kart terlihat dari belakang, samping, atau depan sesuai arah. Ada bayangan, kemiringan saat belok dan drift, pantulan halus, asap saat drift, dan percikan api saat boost. Emosi pemain (santai, fokus, semangat, antusias, tegang, gembira, kecewa) tampil sebagai label berwarna di HUD.
+
+Keterbatasan: wajah di sprite tidak berubah ekspresi di dunia 3D (wajah vektor milik versi 2D belum dipindahkan), roda tidak berputar karena menyatu di sprite, dan belum ada audio.
+
+## Stage 06: optimasi
+Tombol Grafik Tinggi atau Hemat (resolusi 3D 70 persen) tersimpan di perangkat. HUD menampilkan FPS untuk pengujian perangkat. Fisika memakai bola tabrakan agar tidak tersangkut sambungan mesh. Pengujian FPS, suhu, memori, dan ekspor APK belum dilakukan; lihat `ANDROID_TESTING.md`.
 
 ## Parameter awal
 Terdapat di `data/kart_stats/balanced.json`: kecepatan maksimum 24 m/s, mundur 6 m/s, akselerasi 14, rem 30, belok maksimum 1,9 rad/s, grip 9, grip drift 2,4, kecepatan boost 32. Nilai ini untuk penyetelan, bukan final.
