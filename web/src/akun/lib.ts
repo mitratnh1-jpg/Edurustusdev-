@@ -113,7 +113,7 @@ export const APPS: AppDef[] = [
   { slug: 'quiz-studio', name: 'Quiz Studio', path: '/tools/quiz-studio/', plan: 'quiz', desc: 'Kuis daring dengan penilaian di server' },
   { slug: 'worksheet-studio', name: 'Worksheet Studio', path: '/tools/worksheet-studio/', plan: 'worksheet', desc: 'Lembar kerja interaktif untuk murid' },
   { slug: 'learning-media-studio', name: 'Learning Media Studio', path: '/tools/learning-media-studio/', plan: 'media', desc: 'Slide dan media pembelajaran dengan nilai otomatis' },
-  { slug: 'game-studio', name: 'Game Studio', path: '/tools/game-studio/', plan: 'guru', desc: 'Game belajar: PRO Terbatas 4 game 2D, Paket PRO dan Paket Game semua game' },
+  { slug: 'game-studio', name: 'Game Studio', path: '/tools/game-studio/', plan: 'guru', desc: 'Game belajar: Free semua game 2D (unduh HTML), Paket PRO menambah game 3D dan ruang kelas' },
   { slug: 'sadira', name: 'SADIRA PRO', path: '/tools/sadira/pro/', plan: '', desc: 'Antrean pengambilan rapor terkelola, bayar per sesi' },
 ];
 export const BRAND = 'Rutusdev Edu: Hadir Guru';

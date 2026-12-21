@@ -52,7 +52,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 
 ## Pembedaan paket PRO dan paket Free
 
-- **Game Studio** punya tiga jalur yang dibedakan di server: Paket Free (tanpa akun, 1 game Quiz Racing), Paket PRO (PRO Terbatas untuk PRO Gratis: 4 game 2D berkuota; Paket PRO berbayar: semua game dan ruang kelas), dan Paket Khusus Game (`gamesolo`, `gameclass`, belum dijual). Rincian di `docs/GAME-STUDIO.md`.
+- **Game Studio** punya tiga jalur yang dibedakan di server: Paket Free (tanpa akun, semua game 2D, unduh HTML), Paket PRO (PRO Terbatas untuk PRO Gratis: 4 game 2D berkuota; Paket PRO berbayar: semua game dan ruang kelas), dan Paket Khusus Game (`gamesolo`, `gameclass`, belum dijual). Rincian di `docs/GAME-STUDIO.md`.
 - Istilah tetap di semua tools: **Paket PRO** (terintegrasi di Akun Rutusdev Edu, termasuk **PRO Gratis** berkuota) dan **Paket Free** (aplikasi mandiri). Selain nama "PRO Gratis", kata "gratis" tidak dipakai di halaman PRO. Di katalog dan kartu paket dipakai "Paket PRO Terintegrasi" dan "Lisensi PRO per Aplikasi".
 - Versi Free di tingkat atas menampilkan bilah `FREE` dari `edu-ruang.js` (tidak tampil di tautan murid yang memakai hash/query, dan tidak dicetak).
 - Di ruang kerja akun, teks berkelas `edu-free` dan tombol donasi (`data-donasi`, tautan `/donasi/`) disembunyikan; teks berkelas `edu-pro` hanya tampil di sana. Bilah atas ruang kerja memberi label `PRO`.

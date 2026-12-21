@@ -27,7 +27,7 @@ assert.match(customizer, /Warna kulit/);
 assert.match(island, /options: \{ skinTone\?/);
 assert.match(island, /mouth: THREE\.Mesh/);
 assert.match(islandGame, /skinTone: avatarProfile\.skinTone, ageGroup: avatarProfile\.ageGroup/);
-assert.match(islandGame, /faceExpression = !grounded \? 'surprised'/);
+assert.match(islandGame, /hurting \? 'sedih' : !grounded \? 'surprised'/);
 assert.deepEqual(manifest.variants.ageGroup, ['sd', 'smp', 'sma-smk']);
 assert.equal(manifest.integrations.length, 6);
 assert.match(bersama, /KARAKTER_URUT: KarakterId\[\] = \['rutu', 'arka', 'kira', 'dina'\]/);
@@ -48,5 +48,6 @@ assert.doesNotMatch(raceScene + read('web/src/game-studio/games/kart-racing/Kart
 assert.match(raceScene, /'kart-bayangan'\)\.setOrigin\(0\.5, 168 \/ SPRITE_FRAME\)/);
 assert.match(renderer, /gambarSiap\(tokohKarakter\(kb\.id\)\)/);
 assert.match(renderer, /vehicle === 'mobil' \? gambarSiap\(kartKarakter\(kbr\.id\)\)/);
-assert.match(island, /TextureLoader\(\)\.load\(tokohKarakter\(kb\.id\)/);
+assert.doesNotMatch(island, /tokohKarakter/);
+assert.match(read('web/src/game-studio/components/MysteryIsland3D.tsx'), /faceExpression = cheering \? 'gembira' : hurting \? 'sedih'/);
 console.log('PASS shared character system source checks (36 assertions)');

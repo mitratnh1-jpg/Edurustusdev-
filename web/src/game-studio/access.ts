@@ -2,7 +2,8 @@ import type { GameGenre, GameTier } from './types';
 
 export const ALL_GENRES: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing'];
 export const GENRES_2D: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing'];
-export const FREE_GENRES: GameGenre[] = ['quiz-racing'];
+export const GENRES_3D: GameGenre[] = ['mystery-island-3d', 'kart-racing'];
+export const FREE_GENRES: GameGenre[] = GENRES_2D;
 
 export const TIER_GENRES: Record<GameTier, GameGenre[]> = {
   free: FREE_GENRES,
@@ -30,6 +31,5 @@ export function genresForTier(tier: GameTier, fromServer?: string[]): GameGenre[
 
 export function minTierLabel(genre: GameGenre): string {
   if (FREE_GENRES.includes(genre)) return 'Free';
-  if (GENRES_2D.includes(genre)) return 'PRO Terbatas';
-  return 'PRO / Paket Game';
+  return 'PRO';
 }

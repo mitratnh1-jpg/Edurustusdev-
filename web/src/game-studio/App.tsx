@@ -5,13 +5,13 @@ import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
 import { GenreArt } from './components/GenreArt';
 import { AppFooter } from './components/AppFooter';
-import { TutorialPro } from './components/TutorialPro';
+import { TutorialFree, TutorialPro } from './components/TutorialPro';
 import { FullscreenGuard } from './components/FullscreenGuard';
 import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
 import { BIOMES, GAME_TEMPLATES, GENRE_CATALOG } from './templates';
 import { resolveGenre } from './contentAdapter';
 import { genresForTier, minTierLabel, TIER_LABEL } from './access';
-import { HASH_MURID } from './kirimNilai';
+import { bisaMandiri, HASH_MURID } from './kirimNilai';
 import {
   buildLevelGameRecord,
   campaignGenres,
@@ -439,7 +439,7 @@ export function App() {
     const isNew = !store.games.some(g => g.id === game.id);
     const contohFree = tier === 'free' && isNew ? games.filter(g => g.id.startsWith('demo-')) : [];
     if (tier === 'free' && isNew && games.length - contohFree.length >= 1) {
-      flash('Paket Free hanya menyimpan 1 game (Quiz Racing atau Petualangan Dunia). Ubah game yang ada, atau masuk akun PRO untuk menambah game.');
+      flash('Paket Free menyimpan 1 game di peramban ini (game 2D apa saja atau Petualangan Dunia 2D). Ubah game yang ada, atau masuk akun PRO untuk menambah game dan membuka game 3D.');
       return;
     }
     if (!gameAllowed(game)) {
@@ -1224,17 +1224,18 @@ export function App() {
               <p className="min-w-0 break-words">
                 <b>{TIER_LABEL[tier]}</b>
                 {tier === 'free'
-                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game tersimpan di peramban ini: Quiz Racing atau Petualangan Dunia (semua level berupa balapan). Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
+                  ? ': versi mandiri tanpa akun dan tanpa server. Semua game 2D terbuka: Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing, juga Petualangan Dunia dengan level 2D. 1 game tersimpan di peramban ini. Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email. Game 3D (Mystery Island 3D dan Kart Racing) khusus paket PRO.'
                   : tier === 'terbatas'
-                    ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka, tanpa mode 3D dan ruang kelas.'
+                    ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka dengan tautan tugas di server, tanpa game 3D dan ruang kelas.'
                     : tier === 'pro'
-                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk Mystery Island 3D dan ruang kelas.')
+                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk game 3D Mystery Island 3D dan Kart Racing, serta ruang kelas.')
                       : tier === 'solo'
                         ? ': paket khusus game, semua game untuk permainan mandiri.'
                         : ': paket khusus game, semua game dan ruang kelas bersama.'}
               </p>
             </div>
 
+            {tier === 'free' && <TutorialFree />}
             {tier !== 'free' && appMode === 'api' && <TutorialPro />}
 
             <section className="space-y-4">
@@ -1352,7 +1353,7 @@ export function App() {
                                 <Share2 className="w-4 h-4" />
                               </button>
                             )}
-                            {dataMode === 'local' && gGenre === 'quiz-racing' && (!isCamp || campaignGenres(g).every(x => x === 'quiz-racing')) && (
+                            {dataMode === 'local' && (isCamp ? campaignGenres(g).every(bisaMandiri) : bisaMandiri(gGenre)) && (
                               <button
                                 type="button"
                                 onClick={() => setShareGame(g)}

@@ -34,7 +34,7 @@ export function karakterDariGaya(gender: AvatarGender, style: AvatarStyle): Kara
   return style === 'petualang' ? 'dina' : 'kira';
 }
 
-export const ASET_KART_VERSI = '3';
+export const ASET_KART_VERSI = '4';
 export const asetKart = (nama: string) => `/assets/kart/${nama}?v=${ASET_KART_VERSI}`;
 export const kepalaKarakter = (id: KarakterId) => asetKart(`${id}-kepala.webp`);
 export const potretKarakter = (id: KarakterId) => asetKart(`${id}-potret.webp`);

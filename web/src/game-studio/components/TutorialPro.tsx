@@ -90,12 +90,28 @@ const LANGKAH = [
   { judul: 'Nilai ke Hadir', isi: 'Di Lihat hasil, pilih kelas dan kolom nilai Hadir. Nyalakan otomatis agar nilai masuk sendiri.', Gambar: Gambar4 },
 ];
 
+const LANGKAH_FREE = [
+  { judul: 'Pilih game 2D', isi: 'Adventure Quest, Sort & Match, Mystery Escape, atau Quiz Racing. Bisa juga Petualangan Dunia dengan level 2D.', Gambar: GambarPilih },
+  { judul: 'Isi dengan AI', isi: 'Isi mapel, kelas, dan materi. Salin prompt AI, tempel jawabannya (Markdown), lalu tekan Terapkan dan Simpan.', Gambar: Gambar1 },
+  { judul: 'Coba mainkan', isi: 'Tekan Mainkan untuk mencoba sebagai murid. Ubah soal yang kurang pas sebelum dibagikan.', Gambar: GambarDunia },
+  { judul: 'Isi jalur nilai', isi: 'Tekan ikon Unduh di kartu game. Isi WhatsApp, email, grup kelas, atau URL Apps Script Google Spreadsheet.', Gambar: Gambar3 },
+  { judul: 'Bagikan HTML', isi: 'Unduh berkas HTML dan kirim ke murid. Murid bermain di peramban lalu mengirim nilai lewat jalur yang Anda isi.', Gambar: Gambar4 },
+];
+
+export function TutorialFree({ open = false }: { open?: boolean }) {
+  return <DaftarLangkah judul="Cara pakai Paket Free (5 langkah)" langkah={LANGKAH_FREE} open={open} />;
+}
+
 export function TutorialPro({ open = false }: { open?: boolean }) {
+  return <DaftarLangkah judul="Cara pakai paket PRO (5 langkah)" langkah={LANGKAH} open={open} />;
+}
+
+function DaftarLangkah({ judul: judulDaftar, langkah, open }: { judul: string; langkah: typeof LANGKAH; open: boolean }) {
   return (
     <details className="gs-card p-4" open={open}>
-      <summary className="cursor-pointer text-sm font-bold text-[#080b14]">Cara pakai paket PRO (5 langkah)</summary>
+      <summary className="cursor-pointer text-sm font-bold text-[#080b14]">{judulDaftar}</summary>
       <ol className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        {LANGKAH.map(({ judul, isi, Gambar }, i) => (
+        {langkah.map(({ judul, isi, Gambar }, i) => (
           <li key={judul} className="gs-sand p-3 flex flex-col gap-2 min-w-0">
             <Gambar />
             <span className="text-sm font-extrabold">{i + 1}. {judul}</span>
