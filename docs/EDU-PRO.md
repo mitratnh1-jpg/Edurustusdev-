@@ -383,6 +383,27 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Google Play Billing (khusus app, mati secara bawaan): `edu.play_products`, `edu.play_purchases`, `edu.play_intents` (niat beli terikat akun), `edu.subscriptions.source = 'google_play'`, RPC `server_play`, rute `/api/edu/play/*`. Hak akses tetap dari `edu.entitlement()`. Detail dan langkah menyalakan di `docs/play-store.md`.
 - Di app tidak ada versi Free mandiri: hanya PRO Gratis terbatas dan PRO berbayar lewat Google Play.
 
+## Keamanan dan skala (1000 guru bersamaan)
+
+- **Gerbang kode salah per IP** (`noteMiss`, `missBlocked` di `worker/util.ts`, binding `RATE_LIMITER_MISS` 60/menit): pengumpul tidak ditemukan, token admin salah, sesi atau token kuis salah, halaman `/s/` tidak ada, dan token login yang ditolak layanan akun dihitung per IP. Melewati batas, IP itu ditolak 60 detik sebelum menyentuh D1, R2, atau layanan akun. Halaman `/s/` yang tidak ada di-cache 60 detik.
+- **Jatah kuis tidak bisa dihabiskan dengan banjir tombol Mulai:** pengerjaan yang dimulai tetapi belum dikirim dihitung per nama + kelas unik, dan paling banyak memakan 20% jatah bulanan. Bila jumlahnya melewati jatah + 50, Mulai ditolak sementara (batas jumlah baris D1).
+- **Cadangan di R2:** isi cadangan baru disimpan di `edu/docs/<uid>/<app>/<slot>.gz`, D1 hanya menyimpan metadata (`body` kosong). Cadangan lama tetap terbaca dari D1 dan pindah ke R2 saat disimpan ulang. Hapus cadangan dan hapus akun ikut menghapus objek R2. Biaya: cadangan R2 dihitung di kartu Penyimpanan R2.
+- **Hasil kiriman dipangkas** paling besar 48 KB per jawaban (`fitResult`): teks jawaban dipendekkan bertahap, lalu baris dikurangi, dan hasil diberi tanda `trimmed`. Kiriman di atas 150 KB tetap ditolak seperti sebelumnya.
+- **Cache hak akses:** hasil `entitlement()` disimpan 30 detik di memori isolate (selain cache D1 10 menit). Perubahan dari admin langsung berlaku di isolate yang menerimanya; isolate lain menyusul paling lama 30 detik.
+- **Rekonsiliasi R2:** pembersihan objek yatim kini hanya menyentuh berkas datar `edu/<key>`. Sebelumnya halaman `/s/` (`edu/pages/`) ikut terhapus setelah 24 jam; tautan murid yang sudah hilang dipulihkan dengan menerbitkan ulang dari studio (alamatnya tetap sama).
+- **Database cloud:** migrasi `20270103000000_edu_keamanan_skala.sql` menulis ulang kebijakan RLS menjadi `(select auth.uid())` (dievaluasi sekali per kueri, makna tetap), menambah batas panjang teks Hadir (`NOT VALID`, data lama tidak diperiksa), dan aksi `health` pada `server_edu_report`. Uji: `supabase/tests/edu_keamanan_skala.sql`.
+- **Batas yang tetap ada:** nilai Worksheet dan materi dihitung di peramban murid (kunci jawaban ada di halaman), jadi murid yang paham teknis bisa mengirim nilai palsu; kuis Quiz Studio dinilai di server. D1 adalah satu database dengan batas 10 GB dan kueri berurutan; pantau di panel Kesehatan server.
+
+## Panel Kesehatan server
+
+- `GET /api/admin/edu/health` (`worker/health.ts`), tampil di bagian atas laporan Edu PRO (`web/src/admin/EduHealth.tsx`).
+- **D1:** ukuran database (dari `meta.size_after` atau analitik Cloudflare) terhadap 10 GB, jumlah jawaban, sesi game, cadangan yang masih di D1, tautan murid, dan aktivitas 24 jam.
+- **Database cloud:** ukuran database, 12 tabel terbesar, koneksi terhadap `max_connections`, kueri aktif terlama, rasio cache, jumlah akun dan pendaftar 24 jam, lewat `server_edu_report('health')` (hanya service_role).
+- **Cloudflare (opsional):** permintaan dan galat Worker, CPU p99, kueri dan baris D1, ukuran D1, serta isi R2 selama 24 jam lewat GraphQL Analytics, disimpan 5 menit per isolate. Aktifkan dengan API token berizin **Account Analytics: Read** saja: `npx wrangler secret put CF_ANALYTICS_TOKEN` dan `npx wrangler secret put CF_ACCOUNT_ID`. `D1_DATABASE_ID` dan `R2_BUCKET` ada di `vars`.
+- **Ambang:** D1 ≥ 70% peringatan, ≥ 85% kritis; koneksi database cloud ≥ 80%; galat Worker > 2%; kueri aktif ≥ 30 detik; rasio cache < 95%; ≥ 300 pendaftar per hari; > 5000 kuis dimulai belum dikirim.
+- **Peringatan harian:** cron 02.00 WIB menulis satu notifikasi `health` per hari ke lonceng admin bila status bukan Sehat.
+- **Tidak terpantau dari panel:** tagihan, egress, dan MAU database cloud butuh token akses pribadi akun penyedia yang berhak penuh atas semua proyek, jadi sengaja tidak disimpan di Worker. Pasang batas belanja dan notifikasi pemakaian di dasbor penyedia.
+
 ## Hapus akun
 
 - Footer `/akun/` punya tautan merah **Hapus akun** (juga `/akun/#hapus-akun`). Jendelanya meminta ketik `HAPUS` dan menawarkan ekspor data dulu.

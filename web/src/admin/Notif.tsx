@@ -5,8 +5,8 @@ import { Icon } from './icons';
 type Item = { id: string; kind: string; title: string; body: string; ref: string; created_at: string };
 type Feed = { items: Item[]; unread: number; last_read: string; live: boolean };
 
-const TARGET: Record<string, string> = { signup: 'edu_pro', order_new: 'edu_pro', order_submitted: 'edu_pro', order_paid: 'edu_pro', play_purchase: 'edu_pro', sub_ended: 'edu_pro', sadira_register: 'sadira_pro', sadira_payment: 'sadira_pro' };
-const LABEL: Record<string, string> = { signup: 'Pendaftar', order_new: 'Tagihan', order_submitted: 'Pembayaran', order_paid: 'Pembeli', play_purchase: 'Google Play', sub_ended: 'Langganan habis', sadira_register: 'SADIRA PRO', sadira_payment: 'SADIRA PRO' };
+const TARGET: Record<string, string> = { signup: 'edu_pro', order_new: 'edu_pro', order_submitted: 'edu_pro', order_paid: 'edu_pro', play_purchase: 'edu_pro', sub_ended: 'edu_pro', sadira_register: 'sadira_pro', sadira_payment: 'sadira_pro', health: 'edu_pro' };
+const LABEL: Record<string, string> = { signup: 'Pendaftar', order_new: 'Tagihan', order_submitted: 'Pembayaran', order_paid: 'Pembeli', play_purchase: 'Google Play', sub_ended: 'Langganan habis', sadira_register: 'SADIRA PRO', sadira_payment: 'SADIRA PRO', health: 'Kesehatan server' };
 const MAX = 40;
 const fmt = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); };
 const wsUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/admin/notif/ws';
