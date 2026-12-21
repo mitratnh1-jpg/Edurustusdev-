@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, apiJson, tgl, ukuran, type Ent } from './lib';
 import { Skeleton } from './Skel';
 import { FloatingSheet } from '../perangkat-ajar/workflow/FloatingSheet';
+import { metaJenis, JENIS, normal, urutJenis } from './templateWarna';
+import type { Tpl } from './templateTurunan';
 
 type Item = {
   id: string; app: string; app_name: string; unit: string; title: string; summary: string; subject: string; level: string; grade: string; phase: string; topic: string;
@@ -23,23 +25,23 @@ const REASONS: [string, string][] = [['hak_cipta', 'Melanggar hak cipta'], ['tid
 const IMPOR = 'edu.pustaka.impor';
 type View = 'template' | 'jelajah' | 'favorit' | 'saya' | 'profil';
 const TPL_IMPOR = 'edu.template.impor';
-type Tpl = { key: string; app: string; app_name: string; title: string; desc: string; level: string; arg: { id?: string; n?: number }; jenj?: string; mapel?: string; jurusan?: string; kelas?: string; model?: string; dimensi?: string[] };
-const LKPD_TPL: Tpl[] = [
-  { key: 'ws1', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Mengenal Ekosistem di Sekitar Kita', desc: 'Memasangkan, mengelompokkan, dan refleksi sederhana.', level: 'SD', arg: { n: 1 } },
-  { key: 'ws2', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Pengaruh Cahaya terhadap Pertumbuhan Tanaman', desc: 'Hipotesis, variabel, tabel pengamatan, kesimpulan.', level: 'SMP', arg: { n: 2 } },
-  { key: 'ws3', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Dampak Kendaraan Listrik', desc: 'Analisis sumber, argumen, dan rekomendasi berbasis bukti.', level: 'SMA', arg: { n: 3 } },
-  { key: 'ws4', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Job Sheet: Pemeriksaan Sistem Penerangan', desc: 'Langkah terkunci bertahap, checklist K3, tabel hasil, foto bukti.', level: 'SMK', arg: { n: 4 } },
+const LKPD_AWAL: [number, string, string, string][] = [
+  [1, 'Mengenal Ekosistem di Sekitar Kita', 'SD', 'Memasangkan, mengelompokkan, dan refleksi sederhana.'],
+  [2, 'Pengaruh Cahaya terhadap Pertumbuhan Tanaman', 'SMP', 'Hipotesis, variabel, tabel pengamatan, kesimpulan.'],
+  [3, 'Dampak Kendaraan Listrik', 'SMA', 'Analisis sumber, argumen, dan rekomendasi berbasis bukti.'],
+  [4, 'Job Sheet: Pemeriksaan Sistem Penerangan', 'SMK', 'Langkah terkunci bertahap, checklist K3, tabel hasil, foto bukti.'],
 ];
 
-
-function Chip({ children, cls = '' }: { children: ReactNode; cls?: string }) {
-  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${cls || 'bg-[#f4f1ee] text-neutral-800 border-[#e5e0da]'}`}>{children}</span>;
+function Chip({ children, cls = '', app }: { children: ReactNode; cls?: string; app?: string }) {
+  const m = app ? metaJenis(app) : null;
+  return <span style={m ? { background: m.bg, color: m.tx, borderColor: m.bd } : undefined} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${m ? '' : cls || 'bg-[#f4f1ee] text-neutral-800 border-[#e5e0da]'}`}>{children}</span>;
 }
+const aksen = (app: string) => ({ borderLeft: `6px solid ${metaJenis(app).bd}` });
 
 function Card({ it, fav, onOpen }: { it: Item; fav: boolean; onOpen: () => void }) {
   return (
-    <li className="rt-card p-4 flex flex-col gap-2 min-w-0">
-      <div className="flex flex-wrap gap-1.5"><Chip>{it.app_name}</Chip><Chip>{it.license_name}</Chip>{fav && <Chip cls="bg-sky-50 text-sky-900 border-sky-200">Favorit</Chip>}</div>
+    <li className="rt-card p-4 flex flex-col gap-2 min-w-0" style={aksen(it.app)}>
+      <div className="flex flex-wrap gap-1.5"><Chip app={it.app}>{it.app_name}</Chip><Chip>{it.license_name}</Chip>{fav && <Chip cls="bg-sky-50 text-sky-900 border-sky-200">Favorit</Chip>}</div>
       <h3 className="text-base font-semibold break-words">{it.title}</h3>
       <p className="text-sm text-neutral-700 break-words">{it.subject} · {it.level}{it.grade ? ` · Kelas ${it.grade}` : ''} · {it.n} {it.unit}</p>
       {it.summary && <p className="text-sm text-neutral-700 break-words line-clamp-3">{it.summary}</p>}
@@ -147,80 +149,84 @@ function Jelajah({ me, show, fav }: { me: Me; show: (id: string) => void; fav: S
   );
 }
 
-function TemplateTab({ open, jelajah }: { open: (slug: string) => void; jelajah: () => void }) {
-  const [game, setGame] = useState<Tpl[] | null>(null), [kur, setKur] = useState<Tpl[] | null>(null), [jenis, setJenis] = useState('lesson-planner'), [err, setErr] = useState('');
-  const [jenj, setJenj] = useState(''), [mapel, setMapel] = useState(''), [cari, setCari] = useState(''), [tampil, setTampil] = useState(24);
+export function TemplateTab({ open, jelajah }: { open: (slug: string) => void; jelajah: () => void }) {
+  const [semua, setSemua] = useState<Tpl[] | null>(null), [err, setErr] = useState('');
+  const [jenis, setJenis] = useState(''), [jenj, setJenj] = useState(''), [kelas, setKelas] = useState(''), [mapel, setMapel] = useState(''), [cari, setCari] = useState(''), [tampil, setTampil] = useState(24);
   useEffect(() => {
-    import('../game-studio/templates').then(m => setGame(m.GAME_TEMPLATES.map(t => ({
-      key: t.id, app: 'game-studio', app_name: `Game (${m.GENRE_CATALOG.find(g => g.id === t.genre)?.name || 'Game Studio'})`, title: t.name, desc: t.description, level: 'Semua jenjang', arg: { id: t.id },
-    })))).catch(() => setGame([]));
-    import('./templateKurikulum').then(m => setKur(m.TEMPLATE_KURIKULUM.map(t => ({
-      key: t.id, app: 'lesson-planner', app_name: 'Perangkat ajar (ATP, RPP, slide, LKPD)', title: t.topik, desc: t.kegiatan,
-      level: `${m.JENJ_LABEL[t.jenj]} kelas ${t.kelas}`, arg: { id: t.id }, jenj: t.jenj, mapel: t.mapel, jurusan: t.jurusan, kelas: t.kelas, model: t.model, dimensi: t.dimensi,
-    })))).catch(() => setKur([]));
+    Promise.all([import('../game-studio/templates'), import('./templateTurunan')]).then(([g, d]) => {
+      const lkpd: Tpl[] = LKPD_AWAL.map(([n, title, level, desc]) => ({ key: `ws-awal-${n}`, app: 'worksheet-studio', title, desc, level, jenj: level, muat: () => ({ n }), cari: normal(`${title} ${desc} ${level} lkpd lembar kerja worksheet`) }));
+      const game: Tpl[] = g.GAME_TEMPLATES.map(t => {
+        const gn = g.GENRE_CATALOG.find(x => x.id === t.genre)?.name || 'Game Studio';
+        return { key: `game-${t.id}`, app: 'game-studio', title: t.name, desc: t.description, level: 'Semua jenjang', model: gn, muat: () => ({ id: t.id }), cari: normal(`${t.name} ${t.description} ${gn} game permainan belajar`) };
+      });
+      setSemua([...d.templateTurunan(), ...lkpd, ...game]);
+    }).catch(() => setSemua([]));
   }, []);
-  useEffect(() => { setTampil(24); }, [jenis, jenj, mapel, cari]);
+  useEffect(() => { setTampil(24); }, [jenis, jenj, kelas, mapel, cari]);
   const pakai = (t: Tpl) => {
-    const muat = t.app === 'lesson-planner'
-      ? { jenjang: t.jenj === 'MA' ? 'SMA' : t.jenj, kelas: t.kelas, mapel: t.mapel, jurusan: t.jurusan, topik: t.title, kegiatan: t.desc, model: t.model, dimensi: t.dimensi }
-      : t.arg;
-    try { localStorage.setItem(TPL_IMPOR, JSON.stringify({ app: t.app, ...muat, at: Date.now() })); } catch { setErr('Penyimpanan peramban penuh atau diblokir.'); return; }
+    try { localStorage.setItem(TPL_IMPOR, JSON.stringify({ app: t.app, ...t.muat(), at: Date.now() })); } catch { setErr('Penyimpanan peramban penuh atau diblokir.'); return; }
     open(t.app);
   };
-  const semua = [...(kur || []), ...LKPD_TPL, ...(game || [])];
-  const dasar = semua.filter(t => !jenis || t.app === jenis);
-  const lp = jenis === 'lesson-planner';
-  const mapelList = [...new Set(dasar.filter(t => !jenj || t.jenj === jenj).map(t => t.mapel).filter((x): x is string => !!x))].sort((x, y) => x.localeCompare(y, 'id'));
-  const q = cari.trim().toLowerCase();
-  const daftar = dasar.filter(t => (!lp || ((!jenj || t.jenj === jenj) && (!mapel || t.mapel === mapel))) && (!q || `${t.title} ${t.desc} ${t.mapel || ''} ${t.jurusan || ''}`.toLowerCase().includes(q)));
-  const jenisList: [string, string][] = [['lesson-planner', 'Perangkat ajar'], ['worksheet-studio', 'LKPD'], ['game-studio', 'Game'], ['', 'Semua']];
-  const jenjList: [string, string][] = [['', 'Semua jenjang'], ['SD', 'SD/MI'], ['SMP', 'SMP/MTs'], ['SMA', 'SMA'], ['MA', 'MA'], ['SMK', 'SMK/MAK']];
-  const muat = !game || !kur;
+  const reset = () => { setJenis(''); setJenj(''); setKelas(''); setMapel(''); setCari(''); };
+  const tokens = useMemo(() => normal(cari).split(' ').filter(Boolean), [cari]);
+  const cocok = (t: Tpl, abaikan: 'jenis' | 'jenj' | 'kelas' | 'mapel' | '' = '') =>
+    (abaikan === 'jenis' || !jenis || t.app === jenis) && (abaikan === 'jenj' || !jenj || t.jenj === jenj) && (abaikan === 'kelas' || !kelas || t.kelas === kelas)
+    && (abaikan === 'mapel' || !mapel || t.mapel === mapel) && tokens.every(k => (k.length <= 3 ? ` ${t.cari} `.includes(` ${k} `) : ` ${t.cari}`.includes(` ${k}`)));
+  const daftar = (semua || []).filter(t => cocok(t));
+  const hitung = (a: string) => (semua || []).filter(t => cocok(t, 'jenis') && t.app === a).length;
+  const opsi = (kunci: 'jenj' | 'kelas' | 'mapel', abaikan: 'jenj' | 'kelas' | 'mapel') => [...new Set((semua || []).filter(t => cocok(t, abaikan)).map(t => t[kunci]).filter((x): x is string => !!x))];
+  const mapelList = opsi('mapel', 'mapel').sort((x, y) => x.localeCompare(y, 'id'));
+  const URUT_KELAS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  const kelasList = opsi('kelas', 'kelas').sort((x, y) => URUT_KELAS.indexOf(x) - URUT_KELAS.indexOf(y));
+  const jenjList = ['SD', 'SMP', 'SMA', 'MA', 'SMK'].filter(j => opsi('jenj', 'jenj').includes(j));
+  const aktif = !!(jenis || jenj || kelas || mapel || cari.trim());
+  const sel = 'mt-1 w-full rounded border border-[#d9d2c9] bg-white px-2 py-1.5 text-sm';
   return (
     <div className="space-y-4">
       <section className="rt-card p-4 space-y-3">
-        <p className="text-sm text-neutral-700">Contoh siap pakai berbasis Kurikulum Merdeka dan Pembelajaran Mendalam (Mindful, Meaningful, Joyful). Template perangkat ajar mengisi prompt Lesson Planner (ATP, RPP, slide, LKPD, soal), sedangkan template LKPD dan game langsung membuka studionya. Ingin melihat karya guru lain?</p>
-        <div className="flex flex-wrap gap-2 items-center">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Jenis template">
-            {jenisList.map(([k, v]) => <button key={k} type="button" aria-pressed={jenis === k} className={`rt-btn rt-btn-sm ${jenis === k ? 'rt-btn-primary' : ''}`} onClick={() => { setJenis(k); setJenj(''); setMapel(''); }}>{v}</button>)}
-          </div>
+        <p className="text-sm text-neutral-700">Template berbasis Kurikulum Merdeka dan Pembelajaran Mendalam (Mindful, Meaningful, Joyful) untuk SD/MI sampai SMK/MAK. Setiap jenis punya warna sendiri: kuning untuk RPP/ATP, biru untuk slide, hijau untuk kuis, oranye untuk LKPD, ungu untuk game. Ingin melihat karya guru lain?</p>
+        <div className="flex flex-wrap gap-2 items-center" role="group" aria-label="Jenis template">
+          <button type="button" aria-pressed={jenis === ''} className={`rt-btn rt-btn-sm ${jenis === '' ? 'rt-btn-primary' : ''}`} onClick={() => setJenis('')}>Semua</button>
+          {urutJenis.map(a => { const m = JENIS[a], on = jenis === a; return (
+            <button key={a} type="button" aria-pressed={on} onClick={() => setJenis(on ? '' : a)} className="rt-btn rt-btn-sm" style={{ background: on ? m.tx : m.bg, color: on ? '#fff' : m.tx, borderColor: m.bd }}>{m.singkat} ({semua ? hitung(a) : 0})</button>
+          ); })}
           <button type="button" className="rt-btn rt-btn-sm" onClick={jelajah}>Telusuri karya guru lain</button>
         </div>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <label className="text-sm min-w-0">Cari
-            <input type="search" value={cari} onChange={e => setCari(e.target.value)} placeholder="Topik atau mata pelajaran" className="mt-1 w-full rounded border border-[#d9d2c9] bg-white px-2 py-1.5 text-sm" />
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm min-w-0 sm:col-span-2 lg:col-span-4">Cari template
+            <input type="search" value={cari} onChange={e => setCari(e.target.value)} placeholder="Contoh: matematika kelas IV kuis, fase D, otomotif, Problem Based Learning" className={sel} />
+            <span className="text-xs text-neutral-600">Boleh beberapa kata sekaligus. Pencarian mencakup topik, mapel, jenjang, kelas, fase, jurusan, model belajar, dimensi, dan jenis template.</span>
           </label>
-          {lp && <label className="text-sm min-w-0">Jenjang
-            <select value={jenj} onChange={e => { setJenj(e.target.value); setMapel(''); }} className="mt-1 w-full rounded border border-[#d9d2c9] bg-white px-2 py-1.5 text-sm">
-              {jenjList.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>}
-          {lp && <label className="text-sm min-w-0">Mata pelajaran
-            <select value={mapel} onChange={e => setMapel(e.target.value)} className="mt-1 w-full rounded border border-[#d9d2c9] bg-white px-2 py-1.5 text-sm">
-              <option value="">Semua mata pelajaran</option>
-              {mapelList.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </label>}
+          <label className="text-sm min-w-0">Jenjang
+            <select value={jenj} onChange={e => setJenj(e.target.value)} className={sel}><option value="">Semua jenjang</option>{jenjList.map(j => <option key={j} value={j}>{j === 'SD' ? 'SD/MI' : j === 'SMP' ? 'SMP/MTs' : j === 'SMK' ? 'SMK/MAK' : j}</option>)}</select>
+          </label>
+          <label className="text-sm min-w-0">Kelas
+            <select value={kelas} onChange={e => setKelas(e.target.value)} className={sel}><option value="">Semua kelas</option>{kelasList.map(k => <option key={k} value={k}>Kelas {k}</option>)}</select>
+          </label>
+          <label className="text-sm min-w-0 sm:col-span-2">Mata pelajaran
+            <select value={mapel} onChange={e => setMapel(e.target.value)} className={sel}><option value="">Semua mata pelajaran</option>{mapelList.map(m => <option key={m} value={m}>{m}</option>)}</select>
+          </label>
         </div>
+        {aktif && <div><button type="button" className="rt-btn rt-btn-sm" onClick={reset}>Atur ulang pencarian</button></div>}
       </section>
       {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
-      {muat ? <Skeleton /> : (
+      {!semua ? <Skeleton /> : (
         <>
-          <p className="text-sm text-neutral-600" aria-live="polite">{daftar.length} template</p>
+          <p className="text-sm text-neutral-600" aria-live="polite">{daftar.length} template ditemukan</p>
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {daftar.slice(0, tampil).map(t => (
-              <li key={t.key} className="rt-card p-4 flex flex-col gap-2 min-w-0">
-                <div className="flex flex-wrap gap-1.5"><Chip>{t.app_name}</Chip><Chip>{t.level}</Chip>{t.jurusan && <Chip>{t.jurusan}</Chip>}</div>
-                {t.mapel && <p className="text-xs text-neutral-600 break-words">{t.mapel}</p>}
+            {daftar.slice(0, tampil).map(t => { const m = metaJenis(t.app); return (
+              <li key={t.key} className="rt-card p-4 flex flex-col gap-2 min-w-0" style={{ ...aksen(t.app), background: `linear-gradient(${m.bg}, #fff 3.5rem)` }}>
+                <div className="flex flex-wrap gap-1.5"><Chip app={t.app}>{m.nama}</Chip><Chip>{t.level}</Chip>{t.jurusan && <Chip>{t.jurusan}</Chip>}</div>
+                {t.mapel && <p className="text-xs text-neutral-700 break-words">{t.mapel}</p>}
                 <h3 className="text-base font-semibold break-words">{t.title}</h3>
                 <p className="text-sm text-neutral-700 break-words line-clamp-3">{t.desc}</p>
                 {t.model && <p className="text-xs text-neutral-600 break-words">{t.model}{t.dimensi?.length ? ` · ${t.dimensi.join(', ')}` : ''}</p>}
-                <div className="mt-auto pt-1"><button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => pakai(t)}>{t.app === 'lesson-planner' ? 'Gunakan di Lesson Planner' : 'Gunakan template'}</button></div>
+                <div className="mt-auto pt-1"><button type="button" className="rt-btn rt-btn-sm" style={{ background: m.tx, color: '#fff', borderColor: m.bd }} onClick={() => pakai(t)}>{m.tombol}</button></div>
               </li>
-            ))}
+            ); })}
           </ul>
           {daftar.length > tampil && <div className="text-center"><button type="button" className="rt-btn" onClick={() => setTampil(n => n + 24)}>Tampilkan lebih banyak</button></div>}
-          {!daftar.length && <p className="text-sm text-neutral-600">Tidak ada template yang cocok. Ubah kata kunci atau filter.</p>}
+          {!daftar.length && <p className="text-sm text-neutral-600">Tidak ada template yang cocok. Coba kata kunci lebih singkat atau tekan Atur ulang pencarian.</p>}
         </>
       )}
     </div>
@@ -245,8 +251,8 @@ function Saya({ me, show, reload }: { me: Me; show: (id: string) => void; reload
       {me.items.length === 0 ? <p className="text-sm text-neutral-700">Belum ada karya yang Anda terbitkan.</p> : (
         <ul className="grid sm:grid-cols-2 gap-3">
           {me.items.map(it => { const st = STATUS[it.status || ''] || [it.status || '', '']; return (
-            <li key={it.id} className="rt-card p-4 min-w-0 space-y-2">
-              <div className="flex flex-wrap gap-1.5"><Chip cls={st[1]}>{st[0]}</Chip><Chip>{it.app_name}</Chip><Chip>{it.license_name}</Chip></div>
+            <li key={it.id} className="rt-card p-4 min-w-0 space-y-2" style={aksen(it.app)}>
+              <div className="flex flex-wrap gap-1.5"><Chip cls={st[1]}>{st[0]}</Chip><Chip app={it.app}>{it.app_name}</Chip><Chip>{it.license_name}</Chip></div>
               <h3 className="font-semibold break-words">{it.title}</h3>
               <p className="text-xs text-neutral-600 break-words">Versi {it.version} · {ukuran(it.pkg_bytes || 0)} · dipakai {it.uses} kali · {it.favs} favorit · diperbarui {tgl(it.updated_at)}</p>
               {it.reason && <p className="text-sm rt-card-sand p-2 break-words">Catatan: {it.reason}</p>}

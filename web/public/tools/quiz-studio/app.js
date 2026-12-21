@@ -381,6 +381,19 @@
     drawStatus();
   }
 
+  function takeTpl() {
+    try {
+      var d = JSON.parse(localStorage.getItem('edu.template.impor') || 'null');
+      if (!d || d.app !== 'quiz-studio' || Date.now() - d.at > 900000 || typeof d.md !== 'string') return null;
+      localStorage.removeItem('edu.template.impor');
+      var x = QS.blankQuiz(), r = QS.parseMarkdown(String(d.md).slice(0, 60000)), fm = [];
+      x.quiz.title = String(d.judul || r.title || '').slice(0, 120); x.quiz.subject = String(d.mapel || '').slice(0, 80); x.quiz.class_label = String(d.kelas || '').slice(0, 60);
+      r.questions.forEach(function (q) { q.id = QS.uid('q'); x.questions.push(q); if (QS.FORMS.indexOf(q.type) > -1 && fm.indexOf(q.type) < 0) fm.push(q.type); });
+      x.quiz.forms = QS.FORMS.filter(function (t) { return fm.indexOf(t) > -1; });
+      return x.questions.length ? x : null;
+    } catch (e) { return null; }
+  }
+
   // ---------- Mulai ----------
   if (window.QSLocal.isLink()) { window.QSLocal.student(); return; }
   window.addEventListener('hashchange', function () { if (window.QSLocal.isLink()) location.reload(); });
@@ -389,7 +402,7 @@
   }).then(function (list) {
     bank = list || []; var act = K.load(ACTIVE, null), found = bank.filter(function (b) { return b.quiz.id === act; })[0];
     if (!found && !bank.length) { var old = K.load(V1, null); if (old && Array.isArray(old.questions) && old.questions.length) { found = QS.fromV1(old); } }
-    qz = found || bank[0] || QS.blankQuiz(); drawAll(); if (!found && !bank.length) persist(); else if (found) saveEl.textContent = 'Tersimpan di perangkat ini';
+    var tpl = takeTpl(); qz = tpl || found || bank[0] || QS.blankQuiz(); if (tpl) { tab = 'manual'; step = 'soal'; } drawAll(); if (tpl || (!found && !bank.length)) persist(); else if (found) saveEl.textContent = 'Tersimpan di perangkat ini';
   }).catch(function () { qz = QS.blankQuiz(); drawAll(); });
   window.addEventListener('pagehide', function () { if (qz) putQuiz(qz); });
 })();
