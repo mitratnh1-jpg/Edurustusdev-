@@ -1,4 +1,4 @@
-import { KARAKTER_BERSAMA, type KarakterId } from '../karakterBersama';
+import { KARAKTER_BERSAMA, tokohKarakter, type KarakterId } from '../karakterBersama';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -623,6 +623,26 @@ export function createExplorerModel(
     eyeGroup, browL, browR, cheekL, cheekR, mouth,
   );
   if (!kb) headGroup.add(crown, brim, brimEdge, hatBand, hatBadge);
+  if (kb && typeof document !== 'undefined') {
+    const wajahMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.12, opacity: 0 });
+    const wajah = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), wajahMat);
+    wajah.position.set(0, 0.28, 0.3);
+    wajah.renderOrder = 2;
+    headGroup.add(wajah);
+    new THREE.TextureLoader().load(tokohKarakter(kb.id), tex => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      wajahMat.map = tex;
+      wajahMat.opacity = 1;
+      wajahMat.needsUpdate = true;
+      for (const m of [eyeGroup, browL, browR, cheekL, cheekR, mouth, bangL, bangR]) m.visible = false;
+      const pusat = new THREE.Vector3(0, 0.28, 0);
+      for (const c of headGroup.children) {
+        if (c === wajah) continue;
+        c.position.sub(pusat).multiplyScalar(0.82).add(pusat);
+        c.scale.multiplyScalar(0.82);
+      }
+    });
+  }
 
   const makeArm = (xSign: number) => {
     const shoulder = new THREE.Group();

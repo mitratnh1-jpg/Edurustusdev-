@@ -45,6 +45,9 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - `web/public/edu-ruang.js` (dimuat di ketujuh aplikasi):
   - di dalam iframe akun: menandai `html.edu-ruang`, menyembunyikan tautan donasi, dan membuka tautan ke luar aplikasi di jendela atas (aplikasi lain → `/akun/#app/<slug>`);
   - di tingkat atas: bila petunjuk `localStorage edu.ruang` (ditulis `/akun/` hanya untuk akun berbayar, berlaku 30 hari) memuat aplikasi ini dan sesi ada, membuka `/akun/#app/<slug>`. Guru berbayar tidak dikembalikan ke halaman gratis. Tambahkan `?mandiri` untuk tetap membuka versi mandiri.
+- Bilah atas ruang kerja (kecuali Hadir dan SADIRA) memuat tombol **Template** (`#pustaka/template`, bagian Template di Pustaka) dan **Karya** (`#pustaka/saya`, bagian Karya saya). `Pustaka.tsx` membaca bagian dari rute. Di bawah 560 px tombol bilah turun ke baris kedua agar tidak meluap di 320 px.
+- Form di ruang kerja mulai kosong. Game Studio tidak mengisi game contoh (`demo-*`) dan menyembunyikan game contoh yang tersimpan dari jalur Free; saat menyimpan, game contoh itu dikembalikan ke penyimpanan agar jalur Free tetap utuh (`storage.ts`). Assessment Studio mulai tanpa Data Master dan Data Soal contoh; contoh lama yang belum diubah dikosongkan, dan tombol reset menjadi **Kosongkan semua data**. Jalur Free tetap memuat contoh seperti sebelumnya.
+- Footer Game Studio di ruang kerja memakai susunan yang sama dengan studio lain: logo Rutusdev Edu, `developed by @hndx07`, teks `edu-pro`, serta teks `edu-free` dan tombol donasi yang hanya tampil di Free.
 - Header: aplikasi hanya boleh dibingkai oleh domain sendiri (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); `/akun/` sendiri tidak boleh dibingkai (`frame-ancestors 'none'`).
 
 ## Pembedaan paket PRO dan paket Free

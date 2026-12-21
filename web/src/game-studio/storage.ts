@@ -30,9 +30,12 @@ export function sanitizeText(value: string, maxLen: number): string {
   return value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
 }
 
+const modeRuang = () => typeof window !== 'undefined' && Boolean((window as Window & { EDU_RUANG?: boolean }).EDU_RUANG);
+const gameContoh = (g: GameRecord) => typeof g?.id === 'string' && g.id.startsWith('demo-');
+
 function emptyStore(): StudioStore {
   return {
-    games: createStarterGames(),
+    games: modeRuang() ? [] : createStarterGames(),
     rooms: [],
     results: [],
     usage: { month: currentMonth(), soloSessions: 0, classSessions: 0, roomsCreated: 0 },
@@ -54,7 +57,9 @@ export function loadStore(): StudioStore {
       ? parsed.usage
       : { month: monthNow, soloSessions: 0, classSessions: 0, roomsCreated: 0 };
     return {
-      games: Array.isArray(parsed.games) && parsed.games.length ? parsed.games : createStarterGames(),
+      games: modeRuang()
+        ? (Array.isArray(parsed.games) ? parsed.games.filter(g => !gameContoh(g)) : [])
+        : Array.isArray(parsed.games) && parsed.games.length ? parsed.games : createStarterGames(),
       rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
       results: Array.isArray(parsed.results) ? parsed.results : [],
       usage,
@@ -72,9 +77,19 @@ function getChannel(): BroadcastChannel | null {
   return channel;
 }
 
+function contohTersimpan(): GameRecord[] {
+  try {
+    const lama = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') as Partial<StudioStore>;
+    return Array.isArray(lama.games) ? lama.games.filter(gameContoh) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function saveStore(store: StudioStore, broadcast = true): void {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(store));
+    const simpan = modeRuang() ? { ...store, games: [...store.games.filter(g => !gameContoh(g)), ...contohTersimpan()] } : store;
+    localStorage.setItem(STORE_KEY, JSON.stringify(simpan));
   } catch {
     return;
   }

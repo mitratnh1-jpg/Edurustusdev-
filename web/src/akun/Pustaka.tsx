@@ -294,7 +294,8 @@ function Profil({ me, reload }: { me: Me; reload: () => void }) {
 
 export default function Pustaka({ ent, route, go, open }: { ent: Ent; route: string; go: (r: string) => void; open: (slug: string) => void }) {
   const [me, setMe] = useState<Me | null>(null), [err, setErr] = useState('');
-  const [view, setView] = useState<View>('template');
+  const [view, setView] = useState<View>(route === 'pustaka/saya' ? 'saya' : 'template');
+  useEffect(() => { if (route === 'pustaka/saya') setView('saya'); else if (route === 'pustaka/template') setView('template'); }, [route]);
   const [favs, setFavs] = useState<Item[] | null>(null);
   const detail = /^pustaka\/[a-z0-9]{12}$/.test(route) ? route.slice(8) : '';
   const reload = useCallback(() => { apiJson<Me>('lib/me').then(setMe).catch(e => setErr(e instanceof Error ? e.message : String(e))); }, []);

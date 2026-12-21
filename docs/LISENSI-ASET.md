@@ -2,7 +2,7 @@
 
 Dibuat otomatis oleh `scripts/olah-karakter-kart.mjs`. Jangan sunting manual.
 
-Paket sumber: **Shared Character Pack 02 (RUTU, ARKA, KIRA, DINA)** (Rutusdev Game Studio). Karya orisinal milik proyek Rutusdev, disimpan di `aset-sumber/karakter-kart-01/`.
+Paket sumber: **Shared Character Pack 02 (RUTU, ARKA, KIRA, DINA)** (Rutusdev Game Studio). Karya orisinal milik proyek Rutusdev, disimpan di `aset-sumber/karakter-kart-02/`.
 
 | Aset | Penulis | Lisensi | SHA-256 berkas asal (pose depan) |
 | --- | --- | --- | --- |
@@ -23,18 +23,22 @@ Paket sumber: **Shared Character Pack 02 (RUTU, ARKA, KIRA, DINA)** (Rutusdev Ga
 - `web/public/assets/kart/rutu-roda.png`: Atlas roda berputar rutu (8 frame 32x32)
 - `web/public/assets/kart/rutu-potret.webp`: Potret RUTU
 - `web/public/assets/kart/rutu-kepala.webp`: Potret kepala RUTU untuk semua game
+- `web/public/assets/kart/rutu-tokoh.webp`: Kepala RUTU tanpa kart untuk tokoh berjalan di game 2D dan 3D
 - `web/public/assets/kart/kira.webp`: Sprite sheet 8 arah KIRA, frame 192x192, 4x2
 - `web/public/assets/kart/kira-roda.png`: Atlas roda berputar kira (8 frame 32x32)
 - `web/public/assets/kart/kira-potret.webp`: Potret KIRA
 - `web/public/assets/kart/kira-kepala.webp`: Potret kepala KIRA untuk semua game
+- `web/public/assets/kart/kira-tokoh.webp`: Kepala KIRA tanpa kart untuk tokoh berjalan di game 2D dan 3D
 - `web/public/assets/kart/arka.webp`: Sprite sheet 8 arah ARKA, frame 192x192, 4x2
 - `web/public/assets/kart/arka-roda.png`: Atlas roda berputar arka (8 frame 32x32)
 - `web/public/assets/kart/arka-potret.webp`: Potret ARKA
 - `web/public/assets/kart/arka-kepala.webp`: Potret kepala ARKA untuk semua game
+- `web/public/assets/kart/arka-tokoh.webp`: Kepala ARKA tanpa kart untuk tokoh berjalan di game 2D dan 3D
 - `web/public/assets/kart/dina.webp`: Sprite sheet 8 arah DINA, frame 192x192, 4x2
 - `web/public/assets/kart/dina-roda.png`: Atlas roda berputar dina (8 frame 32x32)
 - `web/public/assets/kart/dina-potret.webp`: Potret DINA
 - `web/public/assets/kart/dina-kepala.webp`: Potret kepala DINA untuk semua game
+- `web/public/assets/kart/dina-tokoh.webp`: Kepala DINA tanpa kart untuk tokoh berjalan di game 2D dan 3D
 - `web/public/assets/kart/rutu-ekspresi-fokus.webp`: Ekspresi RUTU: fokus
 - `web/public/assets/kart/rutu-ekspresi-senang.webp`: Ekspresi RUTU: senang
 - `web/public/assets/kart/rutu-ekspresi-kaget.webp`: Ekspresi RUTU: kaget

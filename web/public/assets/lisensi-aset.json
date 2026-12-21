@@ -14,7 +14,7 @@
       "tanggal_unduh": "2026-12-21",
       "berkas_asal": "aset-sumber/karakter-kart-02/characters/rutu_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
       "sha256_berkas_asal": "c6172935091253eab6b0b1bcdb702f7ba3b04ac4af28b0ec8b5e22314ef33c5e",
-      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP."
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Huruf lencana di pose samping dan depan-3/4 digambar ulang (K/A/D, sebelumnya R di lembar asli) dengan versi cermin terpisah agar huruf tidak terbalik; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
     },
     {
       "nama": "KIRA (perempuan, kart merah muda), karakter bersama Rutusdev Game Studio",
@@ -25,7 +25,7 @@
       "tanggal_unduh": "2026-12-21",
       "berkas_asal": "aset-sumber/karakter-kart-02/characters/kira_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
       "sha256_berkas_asal": "50decd6ee6db5885b772768e17544afcd3c661a927b6f7e9a84a070449d1b051",
-      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP."
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Huruf lencana di pose samping dan depan-3/4 digambar ulang (K/A/D, sebelumnya R di lembar asli) dengan versi cermin terpisah agar huruf tidak terbalik; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
     },
     {
       "nama": "ARKA (laki-laki, kart merah), karakter bersama Rutusdev Game Studio",
@@ -36,7 +36,7 @@
       "tanggal_unduh": "2026-12-21",
       "berkas_asal": "aset-sumber/karakter-kart-02/characters/arka_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
       "sha256_berkas_asal": "55bbd600e0ad845417f34d697ba752ff31c2d218ecb3aefebb41d38749665f4c",
-      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP."
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Huruf lencana di pose samping dan depan-3/4 digambar ulang (K/A/D, sebelumnya R di lembar asli) dengan versi cermin terpisah agar huruf tidak terbalik; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
     },
     {
       "nama": "DINA (perempuan, kart kuning emas), karakter bersama Rutusdev Game Studio",
@@ -47,7 +47,7 @@
       "tanggal_unduh": "2026-12-21",
       "berkas_asal": "aset-sumber/karakter-kart-02/characters/dina_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
       "sha256_berkas_asal": "97ecb4c24a5d9ac1237325046e08572b975d383db6dbc760aec607f5ebd2666d",
-      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP."
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Huruf lencana di pose samping dan depan-3/4 digambar ulang (K/A/D, sebelumnya R di lembar asli) dengan versi cermin terpisah agar huruf tidak terbalik; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
     }
   ],
   "turunan": [
@@ -68,6 +68,10 @@
       "keterangan": "Potret kepala RUTU untuk semua game"
     },
     {
+      "berkas": "web/public/assets/kart/rutu-tokoh.webp",
+      "keterangan": "Kepala RUTU tanpa kart untuk tokoh berjalan di game 2D dan 3D"
+    },
+    {
       "berkas": "web/public/assets/kart/kira.webp",
       "keterangan": "Sprite sheet 8 arah KIRA, frame 192x192, 4x2"
     },
@@ -82,6 +86,10 @@
     {
       "berkas": "web/public/assets/kart/kira-kepala.webp",
       "keterangan": "Potret kepala KIRA untuk semua game"
+    },
+    {
+      "berkas": "web/public/assets/kart/kira-tokoh.webp",
+      "keterangan": "Kepala KIRA tanpa kart untuk tokoh berjalan di game 2D dan 3D"
     },
     {
       "berkas": "web/public/assets/kart/arka.webp",
@@ -100,6 +108,10 @@
       "keterangan": "Potret kepala ARKA untuk semua game"
     },
     {
+      "berkas": "web/public/assets/kart/arka-tokoh.webp",
+      "keterangan": "Kepala ARKA tanpa kart untuk tokoh berjalan di game 2D dan 3D"
+    },
+    {
       "berkas": "web/public/assets/kart/dina.webp",
       "keterangan": "Sprite sheet 8 arah DINA, frame 192x192, 4x2"
     },
@@ -114,6 +126,10 @@
     {
       "berkas": "web/public/assets/kart/dina-kepala.webp",
       "keterangan": "Potret kepala DINA untuk semua game"
+    },
+    {
+      "berkas": "web/public/assets/kart/dina-tokoh.webp",
+      "keterangan": "Kepala DINA tanpa kart untuk tokoh berjalan di game 2D dan 3D"
     },
     {
       "berkas": "web/public/assets/kart/rutu-ekspresi-fokus.webp",

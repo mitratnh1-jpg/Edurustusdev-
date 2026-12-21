@@ -123,3 +123,9 @@ Atlas roda 8 frame (32 px) dari paket "Independent Wheels 11" disimpan di `aset-
 ## Perubahan: wajah vektor dan crossfade dihapus
 
 Wajah vektor di atas sprite terlihat tidak menyatu dengan gambar, dan crossfade dua frame arah menimbulkan bayangan ganda saat bergerak. Keduanya dihapus: sprite memakai satu frame terdekat dan wajah asli gambar. Emosi tetap tampil lewat potret HUD, ikon emote di atas kart, getar dan goyang. Hitung mundur kini memakai waktu nyata (batas 0,5 detik per frame) sehingga tidak tertahan saat FPS rendah. Berkas `*-wajah.json` masih ada di `web/public/assets/kart/` tetapi tidak lagi dimuat.
+
+## Cache aset kart
+Aset di `/assets/kart/` dilayani dengan `Cache-Control: immutable` dan service worker `/akun/sw.js` menyajikan `/assets/` dari cache. Semua URL aset kart dibuat lewat `asetKart()` di `web/src/game-studio/karakterBersama.ts` yang menambah `?v=<ASET_KART_VERSI>`. Saat ini `ASET_KART_VERSI = '3'`. Naikkan setiap kali sprite, roda, bayangan, atau potret diolah ulang, agar perangkat murid tidak memakai gambar lama.
+
+## Bayangan kart
+Isi `bayangan.webp` berada di baris 145-191 dari frame 192 px, jadi titik tumpunya `setOrigin(0.5, 168/192)` dan diletakkan di garis roda sprite (y 186, origin sprite 0.84). Saat melompat dari ramp, bayangan tetap di tanah dan mengecil.
