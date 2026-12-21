@@ -9,7 +9,7 @@ import { GateTracker } from '../learning/KnowledgeGate';
 import { LapSystem, buildTrack, type Track, type TrackDefinition } from '../track/trackPath';
 import { worldToScreen } from '../core/isoProjection';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
-import { SPRITE_BASE, SPRITE_FRAME, spriteFrame } from '../config/sprites';
+import { SPRITE_BASE, SPRITE_FRAME, spriteBlend } from '../config/sprites';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
 import type { ChallengeOutcome, HudSnapshot, KartGameCallbacks, RaceMode, RaceResult, Standing } from '../core/GameEvents';
@@ -39,6 +39,8 @@ interface Particle {
 }
 
 interface Racer {
+  lean: number;
+  sprite2: Phaser.GameObjects.Image | null;
   id: number;
   name: string;
   isPlayer: boolean;
@@ -97,6 +99,7 @@ export class RaceScene extends Phaser.Scene {
   private phase: HudSnapshot['phase'] = 'countdown';
   private paused = false;
   private hudAcc = 0;
+  private steerSm = 0;
   private camX = 0;
   private camY = 0;
   private topSpeed = 0;
@@ -166,7 +169,7 @@ export class RaceScene extends Phaser.Scene {
     const k = createKart(p.x + p.nx * lateral, p.y + p.ny * lateral, Math.atan2(p.ty, p.tx));
     k.s = sStart;
     return {
-      id, name, isPlayer, color, sheet, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
+      id, name, isPlayer, color, sheet, lean: 0, sprite2: null, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
       lap: new LapSystem(t, sStart),
       ctl: pers ? new RivalController(pers, t, this.data0.difficulty, 1000 + id * 31) : null,
       item: null, finishTime: 0, lastInShortcut: false, obstacleCooldown: 0, wasInPuddle: false, wasNearBridge: false, wasInGust: false,
@@ -176,6 +179,7 @@ export class RaceScene extends Phaser.Scene {
   resetRace(): void {
     for (const r of this.racers ?? []) {
       r.sprite?.destroy();
+      r.sprite2?.destroy();
       r.shade?.destroy();
     }
     const t = this.track;
@@ -204,6 +208,7 @@ export class RaceScene extends Phaser.Scene {
     this.itemHeld = false;
     this.pendingGate = '';
     this.result = null;
+    this.steerSm = 0;
     this.particles.length = 0;
     const s = worldToScreen(this.player.k.x, this.player.k.y);
     this.camX = s.sx;
@@ -437,18 +442,27 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  /** Bantuan kemudi: bila pemain tidak menyetir, kart pelan-pelan disejajarkan dengan jalan dan ditarik ke tengah. */
+  /** Bantuan kemudi: manual ringan, auto gas sedang, cruise penuh (mengikuti lintasan). */
   private assistSteer(input: KartInput, k: KartPhysicsState): KartInput {
-    const lvl = this.data0.input.assist;
+    const drive = this.data0.input.drive;
+    const lvl = drive === 'cruise' ? 1 : drive === 'autogas' ? this.data0.input.assist : this.data0.input.assist * 0.4;
     if (lvl <= 0 || !k.grounded || k.drifting) return input;
     const q = this.track.query(k.x, k.y);
     const want = Math.atan2(q.ty, q.tx) - Math.max(-1, Math.min(1, q.d / q.half)) * 0.4;
     let err = want - k.heading;
     while (err > Math.PI) err -= Math.PI * 2;
     while (err < -Math.PI) err += Math.PI * 2;
-    const help = Math.max(-1, Math.min(1, err * 1.8)) * lvl;
-    const free = 1 - Math.min(1, Math.abs(input.steer) * 1.4);
-    return { ...input, steer: Math.max(-1, Math.min(1, input.steer + help * free)) };
+    const help = Math.max(-1, Math.min(1, err * (drive === 'cruise' ? 2.4 : 1.8))) * lvl;
+    const free = drive === 'cruise' ? 0.6 : 1 - Math.min(1, Math.abs(input.steer) * 1.4);
+    const steer = drive === 'cruise' ? input.steer * 0.35 + help * free : input.steer + help * free;
+    return { ...input, steer: Math.max(-1, Math.min(1, steer)) };
+  }
+
+  /** Kemudi dihaluskan: arah berubah bertahap, tidak mengikuti posisi jari secara instan. */
+  private smoothSteer(input: KartInput, dt: number): KartInput {
+    const rate = Math.abs(input.steer) < Math.abs(this.steerSm) ? 16 : 11;
+    this.steerSm += (input.steer - this.steerSm) * (1 - Math.exp(-rate * dt));
+    return { ...input, steer: this.steerSm };
   }
 
   private snapshot(): HudSnapshot {
@@ -519,9 +533,11 @@ export class RaceScene extends Phaser.Scene {
       let input: KartInput;
       let wantsItem = false;
       if (r.isPlayer) {
-        input = this.phase === 'racing' ? this.assistSteer(this.data0.input.read(), k) : { steer: 0, throttle: 0, brake: this.phase === 'finished' ? 0.4 : 0, drift: false, turbo: false };
+        input = this.phase === 'racing' ? this.smoothSteer(this.assistSteer(this.data0.input.read(), k), step) : { steer: 0, throttle: 0, brake: this.phase === 'finished' ? 0.4 : 0, drift: false, turbo: false };
         wantsItem = this.phase === 'racing' && itemEdge && !this.itemHeld;
         this.itemHeld = itemEdge;
+        // Cruise: kecepatan dibatasi, jadi mode otomatis tidak otomatis menang.
+        r.cfg.topSpeed = r.baseCfg.topSpeed * (this.data0.input.drive === 'cruise' ? 0.8 : 1);
       } else if (this.phase === 'countdown') {
         input = { steer: 0, throttle: 0, brake: 0, drift: false, turbo: false };
       } else {
@@ -854,13 +870,26 @@ export class RaceScene extends Phaser.Scene {
       r.shade = this.add.image(0, 0, 'kart-bayangan').setDepth(4.5);
       r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
     }
+    if (!r.sprite2) r.sprite2 = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
     const ground = worldToScreen(st.x, st.y);
+    const dt = this.game.loop.delta / 1000;
+    // Badan miring mengikuti belokan, lebih miring saat drift; dihaluskan agar tidak menyentak.
+    const speedFrac = Math.min(1, r.k.speed / r.baseCfg.topSpeed);
+    const driftLean = r.k.drifting ? r.k.driftDir * 0.07 : 0;
+    const targetLean = this.data0.reducedMotion ? 0 : Math.max(-0.12, Math.min(0.12, r.k.angularVelocity * 0.045 * (0.4 + speedFrac) + driftLean));
+    r.lean += (targetLean - r.lean) * (1 - Math.exp(-9 * dt));
+    // Suspensi: pantulan halus, lebih kuat di tanah liat dan saat ngebut.
+    const bump = this.data0.reducedMotion || r.k.z > 1 ? 0 : Math.sin(this.clock * 22 + r.id * 1.7) * (0.6 + speedFrac * 1.1) * (r.k.onDirt ? 2.2 : 1);
     const lifted = worldToScreen(st.x, st.y, st.z);
+    lifted.sy += bump;
     const scale = (r.baseCfg.radius / 16) * 0.7;
-    r.shade!.setPosition(ground.sx, ground.sy + 2).setScale((r.baseCfg.radius / 16) * 0.72).setAlpha(Math.max(0.35, 1 - st.z / 160));
-    r.sprite.setFrame(spriteFrame(st.h));
-    r.sprite.setPosition(lifted.sx, lifted.sy).setScale(scale).setDepth(5 + ground.sy * 0.00001);
-    r.sprite.setVisible(!(r.k.recoverTimer > 0 && Math.floor(this.clock * 10) % 2 === 0));
+    const sh = (r.baseCfg.radius / 16) * 0.72;
+    r.shade!.setPosition(ground.sx, ground.sy + 2).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
+    const blend = spriteBlend(st.h);
+    const depth = 5 + ground.sy * 0.00001;
+    const visible = !(r.k.recoverTimer > 0 && Math.floor(this.clock * 10) % 2 === 0);
+    r.sprite.setFrame(blend.base).setPosition(lifted.sx, lifted.sy).setScale(scale).setRotation(r.lean).setDepth(depth).setVisible(visible);
+    r.sprite2.setFrame(blend.other).setPosition(lifted.sx, lifted.sy).setScale(scale).setRotation(r.lean).setDepth(depth + 0.000001).setAlpha(blend.alpha).setVisible(visible && blend.alpha > 0.04);
     const cx = lifted.sx;
     const cy = lifted.sy - 14;
     if (r.k.shield) {
@@ -923,7 +952,7 @@ export class RaceScene extends Phaser.Scene {
     const k = this.player.k;
     const look = this.data0.reducedMotion ? 0 : 0.28;
     const target = worldToScreen(pst.x + k.vx * look, pst.y + k.vy * look, pst.z * 0.5);
-    const f = 1 - Math.exp(-6 * dt);
+    const f = 1 - Math.exp(-4.6 * dt);
     this.camX += (target.sx - this.camX) * f;
     this.camY += (target.sy - this.camY) * f;
     cam.centerOn(this.camX, this.camY);
@@ -1033,6 +1062,6 @@ export class RaceScene extends Phaser.Scene {
 
     const dpr = this.data0.dpr || 1;
     const targetZoom = Math.max(0.45, Math.min(1.3, Math.min(cam.width, cam.height) / dpr / 620)) * dpr * (k.boostTimer > 0 && !this.data0.reducedMotion ? 0.93 : 1);
-    cam.setZoom(cam.zoom + (targetZoom - cam.zoom) * (1 - Math.exp(-4 * dt)));
+    cam.setZoom(cam.zoom + (targetZoom - cam.zoom) * (1 - Math.exp(-2.6 * dt)));
   }
 }

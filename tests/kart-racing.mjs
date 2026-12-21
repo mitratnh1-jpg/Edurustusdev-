@@ -273,5 +273,19 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
   }
   ok(turnok, 'kart yang berbelok di fisika memilih frame berurutan tanpa lompat');
 }
+{
+  let ok2 = true;
+  let prevBase = M.spriteBlend(0).base;
+  for (let a = 0; a <= Math.PI * 2; a += 0.005) {
+    const b = M.spriteBlend(a);
+    if (b.alpha < 0 || b.alpha > 0.5001 || b.base !== M.spriteFrame(a)) ok2 = false;
+    if (Math.abs(((b.other - b.base + 12) % 8) - 4) !== 3 && Math.abs(((b.other - b.base + 8) % 8)) !== 1 && Math.abs(((b.base - b.other + 8) % 8)) !== 1) ok2 = false;
+    prevBase = b.base;
+  }
+  ok(ok2, 'spriteBlend: frame dasar sama dengan spriteFrame, tetangga bersebelahan, alfa 0..0.5');
+  const bb = M.spriteBlend(0.3);
+  const at = h => M.spriteBlend(h).alpha;
+  ok(at(0.3) >= 0 && at(0.3) <= 0.5 && bb.other !== bb.base, 'spriteBlend memberi frame tetangga berbeda');
+}
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);
