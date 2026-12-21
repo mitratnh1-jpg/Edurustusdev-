@@ -35,3 +35,11 @@ godot --headless --path nusantara-greenway-3d --fixed-fps 60 -s res://tests/smok
 `scripts/track/environment_builder.gd` membangun pemandangan prosedural bergaya Nusantara, terinspirasi dari gambar referensi (tanpa menyalin aset apa pun): sawah terasering (7 undak dengan tepi bergelombang, warna lewat vertex color), tebing batu kerucut bertutup lumut, air terjun (shader gulir + kolam), desa dengan 10 rumah beratap pelana di atas platform setinggi lintasan, dan tiang listrik via MultiMesh. `di_zona_teras(x, z)` dipakai `track_builder.gd` agar pohon tidak tumbuh di area terasering.
 
 Pratinjau: `tests/tangkap_lingkungan.gd` (jalankan dengan xvfb, menghasilkan dua tangkapan layar).
+
+## Versi web (HTML5)
+
+Game ini bisa dimainkan di browser pada `/game/greenway-3d/`. Ekspor memakai Godot 4.3 tanpa utas (tidak butuh header COOP/COEP) dan renderer Compatibility untuk web (`renderer/rendering_method.web`). Jalankan `GODOT=/path/godot ./ekspor-web.sh` dari folder ini; hasilnya disalin ke `web/public/game/greenway-3d/`.
+
+- `index.wasm` mentah 35 MB melebihi batas 25 MiB berkas statis Cloudflare, jadi disimpan sebagai `index.wasm.gz` (sekitar 8 MB). `web-shell/mulai.js` mengunduh berkas gz itu dan mendekompresnya di browser dengan `DecompressionStream`, lalu menyerahkannya ke mesin Godot.
+- `web-shell/` adalah halaman pembungkus buatan sendiri (tanpa skrip inline) agar patuh CSP. `web/public/_headers` punya aturan khusus untuk path ini: CSP diganti agar mengizinkan `wasm-unsafe-eval`.
+- Template ekspor yang dipakai: `web_nothreads_release.zip` dari Godot 4.3-stable.
