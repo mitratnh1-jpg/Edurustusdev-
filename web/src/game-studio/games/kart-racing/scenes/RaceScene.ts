@@ -12,7 +12,8 @@ import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
 import { RODA_ANCHOR, RODA_FRAMES, RODA_UKURAN, rodaAnchorId, rodaDiameter } from '../config/roda';
-import { SPRITE_BASE, SPRITE_FRAME, spriteFrame } from '../config/sprites';
+import { SPRITE_FRAME, spriteFrame } from '../config/sprites';
+import { asetKart } from '../../../karakterBersama';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
 import type { ChallengeOutcome, HudSnapshot, KartGameCallbacks, RaceMode, RaceResult, Standing } from '../core/GameEvents';
@@ -136,9 +137,9 @@ export class RaceScene extends Phaser.Scene {
 
   preload(): void {
     const sheets = new Set<string>([this.data0.karakter, ...sheetRival(this.data0.karakter)]);
-    for (const name of sheets) this.load.spritesheet(`kart-${name}`, `${SPRITE_BASE}${name}.webp`, { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
-    for (const name of sheets) this.load.spritesheet(`roda-${name}`, `${SPRITE_BASE}${name}-roda.png`, { frameWidth: RODA_UKURAN, frameHeight: RODA_UKURAN });
-    this.load.image('kart-bayangan', `${SPRITE_BASE}bayangan.webp`);
+    for (const name of sheets) this.load.spritesheet(`kart-${name}`, asetKart(`${name}.webp`), { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
+    for (const name of sheets) this.load.spritesheet(`roda-${name}`, asetKart(`${name}-roda.png`), { frameWidth: RODA_UKURAN, frameHeight: RODA_UKURAN });
+    this.load.image('kart-bayangan', asetKart('bayangan.webp'));
   }
 
   create(): void {
@@ -902,7 +903,7 @@ export class RaceScene extends Phaser.Scene {
 
   private drawSprite(g: Phaser.GameObjects.Graphics, r: Racer, st: { x: number; y: number; h: number; z: number }, textureKey: string): void {
     if (!r.sprite) {
-      r.shade = this.add.image(0, 0, 'kart-bayangan').setDepth(4.5);
+      r.shade = this.add.image(0, 0, 'kart-bayangan').setOrigin(0.5, 168 / SPRITE_FRAME).setDepth(4.5);
       r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
     }
     if (!r.sprite2) r.sprite2 = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
@@ -919,7 +920,7 @@ export class RaceScene extends Phaser.Scene {
     lifted.sy += bump;
     const scale = (r.baseCfg.radius / 16) * 0.7;
     const sh = (r.baseCfg.radius / 16) * 0.72;
-    r.shade!.setPosition(ground.sx, ground.sy + 2).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
+    r.shade!.setPosition(ground.sx, ground.sy + (186 - SPRITE_FRAME * 0.84 - 4) * sh).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
     this.updateEmotion(r, dt);
     const em = r.emotion;
     const excite = this.data0.reducedMotion ? 0 : em === 'antusias' || em === 'gembira' ? 1 : em === 'semangat' ? 0.6 : 0;

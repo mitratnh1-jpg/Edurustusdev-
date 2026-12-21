@@ -3,7 +3,6 @@ import { ISO_X, ISO_Y } from '../core/isoProjection';
 export const SPRITE_DIRECTIONS = 8;
 export const SPRITE_FRAME = 192;
 export const SPRITE_COLS = 4;
-export const SPRITE_BASE = '/assets/kart/';
 
 export function spriteSheetName(karakter: string): string {
   return karakter;

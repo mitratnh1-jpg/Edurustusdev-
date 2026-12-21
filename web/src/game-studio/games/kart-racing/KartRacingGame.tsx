@@ -9,6 +9,7 @@ import type { AnswerFeedback, EngineSnapshot, GameRecord, Mission } from '../../
 import { getAvatarProfile, saveAvatarProfile } from '../../avatarProfile';
 import { EMOTION_COLOR, EMOTION_LABEL } from './core/Emotion';
 import { KARAKTER, KARAKTER_LIST, type KarakterId } from './config/karakter';
+import { potretKarakter } from '../../karakterBersama';
 import type { KartDifficulty } from './config/difficulty';
 import { DRIVE_HINT, DRIVE_LABEL, InputState, readDriveMode, saveDriveMode, type DriveMode } from './controls/inputState';
 import { TouchControls } from './controls/TouchControls';
@@ -356,7 +357,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
               {KARAKTER_LIST.map(c => (
                 <button key={c} type="button" onClick={() => { sound.countdown(false); try { saveAvatarProfile({ karakter: c }); } catch { void 0; } setKarakter(c); setStarted(true); }} className={`gs-kartu-biru p-2 text-center hover:brightness-95 transition ${c === profilKarakter ? 'ring-2 ring-[#0369a1]' : ''}`}>
                   {c === profilKarakter && <span className="block text-[9px] font-black uppercase text-[#0369a1]">Sesuai profilmu</span>}
-                  <img src={`/assets/kart/${c}-potret.webp`} alt={KARAKTER[c].nama} className="mx-auto h-20 w-auto object-contain" loading="lazy" />
+                  <img src={potretKarakter(c)} alt={KARAKTER[c].nama} className="mx-auto h-20 w-auto object-contain" loading="lazy" />
                   <span className="block text-sm font-black text-[#080b14]">{KARAKTER[c].nama}</span>
                   <span className="block text-[10px] font-bold text-[#0369a1]">{KARAKTER[c].label}</span>
                   <span className="block text-[10px] leading-tight text-zinc-700 mt-0.5">{KARAKTER[c].ciri}</span>
@@ -437,7 +438,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             <div className="flex items-center gap-3">
               {karakter && (() => {
                 const em = result.place <= Math.ceil(result.standings.length / 2) ? 'gembira' : 'kecewa';
-                return <div className="shrink-0 text-center"><img src={`/assets/kart/${karakter}-potret.webp`} alt={KARAKTER[karakter].nama} className="h-16 w-16 rounded-full border-4 bg-sky-50 object-contain object-top" style={{ borderColor: EMOTION_COLOR[em], transform: em === 'gembira' ? 'rotate(-4deg) scale(1.05)' : 'translateY(2px)' }} /><span className="text-[10px] font-bold" style={{ color: '#334155' }}>{EMOTION_LABEL[em]}</span></div>;
+                return <div className="shrink-0 text-center"><img src={potretKarakter(karakter)} alt={KARAKTER[karakter].nama} className="h-16 w-16 rounded-full border-4 bg-sky-50 object-contain object-top" style={{ borderColor: EMOTION_COLOR[em], transform: em === 'gembira' ? 'rotate(-4deg) scale(1.05)' : 'translateY(2px)' }} /><span className="text-[10px] font-bold" style={{ color: '#334155' }}>{EMOTION_LABEL[em]}</span></div>;
               })()}
               <h2 className="text-lg font-black text-[#080b14]">{result.place === 1 ? 'Juara 1!' : `Finis posisi ${result.place}`}</h2>
             </div>
