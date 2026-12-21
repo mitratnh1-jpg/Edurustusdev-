@@ -33,6 +33,7 @@ var mode_jalan := false
 
 func _ready() -> void:
 	Huruf.pasang()
+	JedaWeb.pasang(self)
 	DriveInput.daftarkan_aksi()
 	_siapkan_lingkungan()
 	trek = TrackBuilder.new()
