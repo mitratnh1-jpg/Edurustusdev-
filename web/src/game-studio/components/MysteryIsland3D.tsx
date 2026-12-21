@@ -24,6 +24,7 @@ import { ControlModeSwitch } from './ControlModeSwitch';
 import { buildIslandZones } from '../contentAdapter';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { AVATAR_OPTIONS } from '../templates';
+import { getAvatarProfile } from '../avatarProfile';
 import { maxScoreOfGame } from '../storage';
 import {
   buildIslandTerrain,
@@ -409,7 +410,10 @@ export function MysteryIsland3D({
     });
 
     const avMeta = AVATAR_OPTIONS.find(a => a.id === avatarRef.current) || AVATAR_OPTIONS[0];
-    const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat);
+    const avatarProfile = getAvatarProfile();
+    const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat, {
+      skinTone: avatarProfile.skinTone, ageGroup: avatarProfile.ageGroup, gender: avatarProfile.gender,
+    });
     let px = layout.spawnPos.x;
     let pz = layout.spawnPos.z;
     let py = groundHeightAt(px, pz);
@@ -650,8 +654,11 @@ export function MysteryIsland3D({
       explorer.bodyGroup.scale.z = THREE.MathUtils.damp(explorer.bodyGroup.scale.z, 1, 11, dt);
 
       const blinkMod = elapsed % 4.3;
-      const eyeTargetY = blinkMod > 4.14 ? 0.1 : 1;
+      const faceExpression = !grounded ? 'surprised' : movingSpeed > 0.2 ? 'focused' : 'happy';
+      const eyeTargetY = blinkMod > 4.14 ? 0.1 : faceExpression === 'surprised' ? 1.12 : 1;
+      const mouthTargetY = faceExpression === 'surprised' ? 1.65 : faceExpression === 'focused' ? 0.72 : 1;
       explorer.eyeGroup.scale.y = THREE.MathUtils.damp(explorer.eyeGroup.scale.y, eyeTargetY, 26, dt);
+      explorer.mouth.scale.y = THREE.MathUtils.damp(explorer.mouth.scale.y, mouthTargetY, 12, dt);
 
       const windSpeed = 4.2 + movingSpeed * 8.5 + (grounded ? 0 : 4);
       explorer.scarfTailPivot.rotation.x = 0.22 + movingSpeed * 0.55 + Math.sin(elapsed * windSpeed) * (0.14 + movingSpeed * 0.18);

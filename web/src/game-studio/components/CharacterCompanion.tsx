@@ -4,8 +4,9 @@ import {
   createCharacterAnimState,
   drawCharacter2D,
   stepCharacterAnim,
+  type CharacterExpression,
 } from '../characterRenderer';
-import type { AvatarAccessoryId, AvatarGender, AvatarStyle } from '../avatarProfile';
+import type { AvatarAccessoryId, AvatarAgeGroup, AvatarGender, AvatarSkinTone, AvatarStyle } from '../avatarProfile';
 import type { AvatarId } from '../types';
 
 interface CharacterCompanionProps {
@@ -14,6 +15,9 @@ interface CharacterCompanionProps {
   gender?: AvatarGender;
   style?: AvatarStyle;
   accessory?: AvatarAccessoryId;
+  ageGroup?: AvatarAgeGroup;
+  skinTone?: AvatarSkinTone;
+  expression?: CharacterExpression;
   size?: number;
   facing?: 1 | -1;
   className?: string;
@@ -25,13 +29,16 @@ export function CharacterCompanion({
   gender,
   style,
   accessory,
+  ageGroup,
+  skinTone,
+  expression,
   size = 76,
   facing = 1,
   className = '',
 }: CharacterCompanionProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const propsRef = useRef({ avatarId, pose, gender, style, accessory, facing });
-  propsRef.current = { avatarId, pose, gender, style, accessory, facing };
+  const propsRef = useRef({ avatarId, pose, gender, style, accessory, ageGroup, skinTone, expression, facing });
+  propsRef.current = { avatarId, pose, gender, style, accessory, ageGroup, skinTone, expression, facing };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -89,6 +96,9 @@ export function CharacterCompanion({
         gender: gen,
         style: st,
         accessory: acc,
+        ageGroup: propsRef.current.ageGroup,
+        skinTone: propsRef.current.skinTone,
+        expression: propsRef.current.expression,
         walkPhase,
         speedNorm,
         facing: face,

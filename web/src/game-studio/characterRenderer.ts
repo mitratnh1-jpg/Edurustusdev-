@@ -1,11 +1,15 @@
 import {
   type AvatarAccessoryId,
+  type AvatarAgeGroup,
+  type AvatarSkinTone,
   type AvatarGender,
   type AvatarStyle,
   getAvatarProfile,
 } from './avatarProfile';
 import { AVATAR_OPTIONS, VEHICLE_OPTIONS } from './templates';
 import type { AvatarId, RaceVehicle } from './types';
+
+export type CharacterExpression = 'neutral' | 'happy' | 'focused' | 'surprised' | 'excited' | 'worried' | 'sad';
 
 export type CharacterPose =
   | 'idle'
@@ -47,6 +51,9 @@ export interface CharacterRenderParams {
   gender?: AvatarGender;
   style?: AvatarStyle;
   accessory?: AvatarAccessoryId;
+  ageGroup?: AvatarAgeGroup;
+  skinTone?: AvatarSkinTone;
+  expression?: CharacterExpression;
   walkPhase?: number;
   speedNorm?: number;
   vyNorm?: number;
@@ -874,6 +881,9 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
     gender = shared.gender,
     style = shared.style,
     accessory = shared.accessory,
+    ageGroup = shared.ageGroup,
+    skinTone = shared.skinTone,
+    expression,
     walkPhase = 0,
     speedNorm = 0,
     vyNorm,
@@ -891,8 +901,21 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   const coatLight = shadeHex(av.coat, 1.18);
   const scarfDark = shadeHex(av.scarf, 0.8);
   const isGirl = gender === 'perempuan';
-  const skin = isGirl ? '#fde0c8' : '#f7cba2';
-  const skinShade = isGirl ? '#ecb494' : '#e6ad7d';
+  const skinPalette: Record<AvatarSkinTone, [string, string]> = {
+    cerah: ['#ffe6d2', '#edc2a5'],
+    'kuning-langsat': ['#f6d2ad', '#dcae83'],
+    'sawo-matang': ['#c98e62', '#a96d49'],
+    gelap: ['#8d5a3b', '#70432f'],
+  };
+  const [skin, skinShade] = skinPalette[skinTone];
+  const resolvedExpression: CharacterExpression = expression || (pose === 'celebrate' ? 'happy' : pose === 'hurt' ? 'surprised' : pose === 'defeat' ? 'sad' : pose === 'think' ? 'focused' : pose === 'jump' || pose === 'fall' ? 'excited' : 'neutral');
+  const isHappyFace = resolvedExpression === 'happy' || resolvedExpression === 'excited';
+  const isSurprisedFace = resolvedExpression === 'surprised';
+  const isFocusedFace = resolvedExpression === 'focused';
+  const isWorriedFace = resolvedExpression === 'worried';
+  const isSadFace = resolvedExpression === 'sad';
+  const ageHeadScale = ageGroup === 'sd' ? 1.14 : ageGroup === 'smp' ? 1.07 : 1;
+  const ageBodyScale = ageGroup === 'sd' ? 0.94 : ageGroup === 'smp' ? 0.98 : 1;
   const pantFront = isGirl ? '#fff7ed' : '#2b3950';
   const pantBack = isGirl ? '#f1e7dc' : '#1d2738';
   const bootFront = isGirl ? (style === 'klasik' ? '#881337' : '#9a3412') : '#6b3818';
@@ -1013,6 +1036,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
 
   ctx.save();
   ctx.translate(0, -18);
+  ctx.scale(1, ageBodyScale);
   ctx.rotate(bodyTilt);
   ctx.translate(0, 18);
 
@@ -1237,6 +1261,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   ctx.save();
   ctx.translate(0, -47.5 + headBob);
   ctx.rotate(headTilt);
+  ctx.scale(ageHeadScale, ageHeadScale);
 
   drawBackHair(ctx, gender, style, hairColor, av.scarf, time, windBoost, scarfLift);
 
@@ -1274,13 +1299,13 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   }
 
   const blinkCycle = time % 4.1;
-  const isBlink = pose !== 'celebrate' && pose !== 'hurt' && pose !== 'defeat' && blinkCycle > 3.94;
+  const isBlink = !isHappyFace && !isSurprisedFace && !isSadFace && !isWorriedFace && blinkCycle > 3.94;
 
   if (isGirl) {
     ctx.strokeStyle = shadeHex(hairColor, 0.85);
     ctx.lineWidth = 1.3;
     ctx.lineCap = 'round';
-    const browLift = isThink ? -0.9 : isCheer ? -0.5 : isHurt || isDefeat ? 0.8 : 0;
+    const browLift = isFocusedFace ? -0.9 : isHappyFace ? -0.5 : isWorriedFace || isSadFace ? 0.8 : isSurprisedFace ? -1.1 : 0;
     ctx.beginPath();
     ctx.moveTo(-1.6, -5.1 + browLift);
     ctx.quadraticCurveTo(0.6, -6.0 + browLift, 2.8, -5.2 + browLift);
@@ -1294,7 +1319,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   ctx.lineWidth = 1.9;
   ctx.lineCap = 'round';
 
-  if (isCheer) {
+  if (isHappyFace) {
     ctx.beginPath();
     ctx.arc(0.5, -0.3, isGirl ? 2.9 : 2.8, Math.PI * 1.06, Math.PI * 1.94);
     ctx.stroke();
@@ -1310,18 +1335,12 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
       ctx.lineTo(11.4, -2.4);
       ctx.stroke();
     }
-  } else if (isHurt) {
+  } else if (isSurprisedFace) {
     ctx.beginPath();
-    ctx.moveTo(-2.2, -2);
-    ctx.lineTo(2.4, 1);
-    ctx.moveTo(2.4, -2);
-    ctx.lineTo(-2.2, 1);
-    ctx.moveTo(5.6, -2);
-    ctx.lineTo(9.8, 1);
-    ctx.moveTo(9.8, -2);
-    ctx.lineTo(5.6, 1);
+    ctx.ellipse(0.5, -0.5, 3.2, 4.0, 0, 0, Math.PI * 2);
+    ctx.ellipse(7.8, -0.5, 3.0, 3.9, 0, 0, Math.PI * 2);
     ctx.stroke();
-  } else if (isDefeat) {
+  } else if (isSadFace || isWorriedFace) {
     ctx.beginPath();
     ctx.moveTo(-2, 0.8);
     ctx.lineTo(3, -0.4);
@@ -1358,8 +1377,8 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
     ctx.ellipse(7.7, -0.5, 2.85, 3.65, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const pxOff = isThink ? 0.5 : 0;
-    const pyOff = isThink ? -0.6 : 0;
+    const pxOff = isFocusedFace ? 0.5 : 0;
+    const pyOff = isFocusedFace ? -0.6 : 0;
     ctx.fillStyle = '#1e1b4b';
     ctx.beginPath();
     ctx.ellipse(0.9 + pxOff, -0.3 + pyOff, 2.15, 2.75, 0, 0, Math.PI * 2);
@@ -1408,8 +1427,8 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
     ctx.fill();
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.ellipse(isThink ? 1.5 : 1.1, isThink ? -1 : -0.2, 1.8, 2.4, 0, 0, Math.PI * 2);
-    ctx.ellipse(isThink ? 8.6 : 8.3, isThink ? -1 : -0.2, 1.7, 2.3, 0, 0, Math.PI * 2);
+    ctx.ellipse(isFocusedFace ? 1.5 : 1.1, isFocusedFace ? -1 : -0.2, 1.8, 2.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(isFocusedFace ? 8.6 : 8.3, isFocusedFace ? -1 : -0.2, 1.7, 2.3, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
@@ -1441,7 +1460,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
   ctx.strokeStyle = isGirl ? '#be185d' : '#7c2d12';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  if (isCheer) {
+  if (isHappyFace) {
     ctx.fillStyle = isGirl ? '#be185d' : '#991b1b';
     ctx.arc(4.8, 4.2, isGirl ? 3.3 : 3.6, 0, Math.PI);
     ctx.fill();
@@ -1451,7 +1470,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
       ctx.ellipse(4.8, 6.2, 1.9, 1.0, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (isJump || isFall) {
+  } else if (isSurprisedFace) {
     ctx.fillStyle = isGirl ? '#be185d' : '#9a3412';
     ctx.ellipse(4.9, 5, isGirl ? 1.8 : 2.2, isGirl ? 2.2 : 2.6, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1461,7 +1480,7 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
       ctx.arc(4.9, 5.6, 0.9, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (isHurt) {
+  } else if (isWorriedFace) {
     ctx.fillStyle = isGirl ? '#9d174d' : '#7f1d1d';
     ctx.ellipse(4.9, 5.6, isGirl ? 2.4 : 2.8, 3.4 + Math.sin(time * 38) * 0.35, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1475,10 +1494,10 @@ export function drawCharacter2D(ctx: CanvasRenderingContext2D, params: Character
     ctx.quadraticCurveTo(14.6, -6.2, 12.6, -4.8);
     ctx.quadraticCurveTo(10.6, -6.2, 12.6, -9.5);
     ctx.fill();
-  } else if (isDefeat) {
+  } else if (isSadFace || isWorriedFace) {
     ctx.arc(4.9, 7.5, 2.9, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
-  } else if (isThink) {
+  } else if (isFocusedFace) {
     ctx.moveTo(3.2, 5.2);
     ctx.quadraticCurveTo(5, 4.4, 6.8, 4.8);
     ctx.stroke();
@@ -1565,6 +1584,9 @@ export interface RaceVehicleRenderParams {
   gender?: AvatarGender;
   style?: AvatarStyle;
   accessory?: AvatarAccessoryId;
+  ageGroup?: AvatarAgeGroup;
+  skinTone?: AvatarSkinTone;
+  expression?: CharacterExpression;
 }
 
 export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVehicleRenderParams) {
@@ -1582,6 +1604,9 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     gender = shared.gender,
     style = shared.style,
     accessory = shared.accessory,
+    ageGroup = shared.ageGroup,
+    skinTone = shared.skinTone,
+    expression = hitFlash ? 'surprised' : boosting ? 'excited' : speedNorm > 0.82 ? 'focused' : 'happy',
   } = params;
   const vOpt = VEHICLE_OPTIONS.find(v => v.id === vehicle) || VEHICLE_OPTIONS[0];
   const av = getAvatarPalette(avatarId);
@@ -1742,6 +1767,35 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.beginPath();
     ctx.ellipse(hx - r * 0.25, hy - r * 0.35, r * 0.28, r * 0.14, -0.4, 0, Math.PI * 2);
     ctx.fill();
+    const skinTones: Record<AvatarSkinTone, string> = { cerah: '#ffe6d2', 'kuning-langsat': '#f6d2ad', 'sawo-matang': '#c98e62', gelap: '#8d5a3b' };
+    ctx.fillStyle = skinTones[skinTone];
+    ctx.beginPath();
+    ctx.ellipse(hx, hy + r * 0.48, r * 0.67, r * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#172554';
+    const eyeY = hy + r * 0.36;
+    const eyeH = expression === 'surprised' ? r * 0.18 : r * 0.11;
+    ctx.beginPath();
+    if (expression === 'happy') {
+      ctx.arc(hx - r * 0.25, eyeY, r * 0.12, Math.PI, 0);
+      ctx.arc(hx + r * 0.25, eyeY, r * 0.12, Math.PI, 0);
+      ctx.stroke();
+    } else {
+      ctx.ellipse(hx - r * 0.25, eyeY, r * 0.075, eyeH, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx + r * 0.25, eyeY, r * 0.075, eyeH, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = Math.max(0.7, r * 0.07);
+    ctx.beginPath();
+    if (expression === 'sad' || expression === 'worried') {
+      ctx.arc(hx, hy + r * 0.76, r * 0.12, Math.PI * 1.08, Math.PI * 1.92);
+    } else if (expression === 'surprised' || expression === 'excited') {
+      ctx.ellipse(hx, hy + r * 0.73, r * 0.09, r * 0.12, 0, 0, Math.PI * 2);
+    } else {
+      ctx.arc(hx, hy + r * 0.66, r * 0.15, 0.12 * Math.PI, 0.88 * Math.PI);
+    }
+    ctx.stroke();
     if (accessory === 'mahkota') {
       ctx.fillStyle = '#facc15';
       ctx.strokeStyle = '#92400e';
@@ -1834,7 +1888,7 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.fillRect(-3.5, 25.5, 7, 2.6);
 
     drawScarf(0, 2);
-    drawDriverHelmet(0, -2, 9.5);
+    drawDriverHelmet(0, -2, 9.5 * (ageGroup === 'sd' ? 1.14 : ageGroup === 'smp' ? 1.07 : 1));
   } else if (vehicle === 'roket') {
     ctx.fillStyle = bodyDark;
     ctx.beginPath();
@@ -1882,7 +1936,7 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.beginPath();
     ctx.ellipse(0, -5, 10.5, 13, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawDriverHelmet(0, -4, 7.6);
+    drawDriverHelmet(0, -4, 7.6 * (ageGroup === 'sd' ? 1.14 : ageGroup === 'smp' ? 1.07 : 1));
     ctx.fillStyle = 'rgba(125, 211, 252, 0.35)';
     ctx.beginPath();
     ctx.ellipse(-3, -9, 4.5, 6.5, -0.3, 0, Math.PI * 2);
@@ -1954,7 +2008,7 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.beginPath();
     ctx.ellipse(0, 4, 10, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawDriverHelmet(0, -1, 7.8);
+    drawDriverHelmet(0, -1, 7.8 * (ageGroup === 'sd' ? 1.14 : ageGroup === 'smp' ? 1.07 : 1));
 
     glow(-13, -41, 10, 'rgba(254, 240, 138, 0.3)');
     glow(13, -41, 10, 'rgba(254, 240, 138, 0.3)');

@@ -1,5 +1,7 @@
 export type AvatarGender = 'laki' | 'perempuan';
 export type AvatarStyle = 'klasik' | 'petualang';
+export type AvatarAgeGroup = 'sd' | 'smp' | 'sma-smk';
+export type AvatarSkinTone = 'cerah' | 'kuning-langsat' | 'sawo-matang' | 'gelap';
 export type AvatarAccessoryId = 'none' | 'kompas' | 'kacamata' | 'jubah' | 'bintang' | 'sayap' | 'mahkota';
 
 export interface AvatarAccessoryMeta {
@@ -20,6 +22,8 @@ export interface AvatarStats {
 export interface AvatarProfile {
   gender: AvatarGender;
   style: AvatarStyle;
+  ageGroup: AvatarAgeGroup;
+  skinTone: AvatarSkinTone;
   accessory: AvatarAccessoryId;
   unlockedAccessories: AvatarAccessoryId[];
   stats: AvatarStats;
@@ -60,6 +64,8 @@ const STORAGE_KEY = 'rutusdev_avatar_profile_v1';
 const DEFAULT_PROFILE: AvatarProfile = {
   gender: 'perempuan',
   style: 'klasik',
+  ageGroup: 'sma-smk',
+  skinTone: 'sawo-matang',
   accessory: 'kompas',
   unlockedAccessories: ['none', 'kompas'],
   stats: {
@@ -86,6 +92,9 @@ function sanitizeProfile(raw: unknown): AvatarProfile {
   const obj = raw as Partial<AvatarProfile>;
   const gender: AvatarGender = obj.gender === 'laki' ? 'laki' : 'perempuan';
   const style: AvatarStyle = obj.style === 'petualang' ? 'petualang' : 'klasik';
+  const ageGroup: AvatarAgeGroup = obj.ageGroup === 'sd' || obj.ageGroup === 'smp' ? obj.ageGroup : 'sma-smk';
+  const skinTone: AvatarSkinTone = ['cerah', 'kuning-langsat', 'sawo-matang', 'gelap'].includes(String(obj.skinTone))
+    ? obj.skinTone as AvatarSkinTone : 'sawo-matang';
   const validIds = new Set<AvatarAccessoryId>(AVATAR_ACCESSORIES.map(a => a.id));
   const unlockedSet = new Set<AvatarAccessoryId>(['none', 'kompas']);
   if (Array.isArray(obj.unlockedAccessories)) {
@@ -108,6 +117,8 @@ function sanitizeProfile(raw: unknown): AvatarProfile {
   return {
     gender,
     style,
+    ageGroup,
+    skinTone,
     accessory,
     unlockedAccessories: Array.from(unlockedSet),
     stats,
@@ -141,7 +152,7 @@ function persistAndNotify(next: AvatarProfile) {
   listeners.forEach(fn => fn(next));
 }
 
-export function saveAvatarProfile(patch: Partial<Pick<AvatarProfile, 'gender' | 'style' | 'accessory'>>): AvatarProfile {
+export function saveAvatarProfile(patch: Partial<Pick<AvatarProfile, 'gender' | 'style' | 'ageGroup' | 'skinTone' | 'accessory'>>): AvatarProfile {
   const current = getAvatarProfile();
   const nextAccessory =
     patch.accessory && current.unlockedAccessories.includes(patch.accessory)
@@ -151,6 +162,8 @@ export function saveAvatarProfile(patch: Partial<Pick<AvatarProfile, 'gender' | 
     ...current,
     gender: patch.gender || current.gender,
     style: patch.style || current.style,
+    ageGroup: patch.ageGroup || current.ageGroup,
+    skinTone: patch.skinTone || current.skinTone,
     accessory: nextAccessory,
   };
   persistAndNotify(next);
@@ -225,6 +238,8 @@ export function importAvatarProfileState(raw: unknown): AvatarProfile {
   const next: AvatarProfile = {
     gender: incoming.gender,
     style: incoming.style,
+    ageGroup: incoming.ageGroup,
+    skinTone: incoming.skinTone,
     accessory: unlockedSet.has(incoming.accessory) ? incoming.accessory : current.accessory,
     unlockedAccessories: Array.from(unlockedSet),
     stats,

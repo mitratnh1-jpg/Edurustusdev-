@@ -5,6 +5,8 @@ import {
   AVATAR_GENDER_OPTIONS,
   AVATAR_STYLE_OPTIONS,
   type AvatarAccessoryId,
+  type AvatarAgeGroup,
+  type AvatarSkinTone,
   type AvatarGender,
   type AvatarProfile,
   type AvatarStyle,
@@ -12,7 +14,7 @@ import {
   saveAvatarProfile,
   subscribeAvatarProfile,
 } from '../avatarProfile';
-import type { CharacterPose } from '../characterRenderer';
+import type { CharacterExpression, CharacterPose } from '../characterRenderer';
 import { AVATAR_OPTIONS } from '../templates';
 import type { AvatarId } from '../types';
 import { CharacterCompanion } from './CharacterCompanion';
@@ -23,6 +25,25 @@ interface AvatarCustomizerModalProps {
   onAvatarChange: (id: AvatarId) => void;
   onClose: () => void;
 }
+
+const EXPRESSION_PREVIEWS: { id: CharacterExpression; label: string }[] = [
+  { id: 'neutral', label: 'Santai' }, { id: 'happy', label: 'Senang' },
+  { id: 'focused', label: 'Fokus' }, { id: 'surprised', label: 'Terkejut' },
+  { id: 'excited', label: 'Antusias' }, { id: 'worried', label: 'Cemas' },
+  { id: 'sad', label: 'Sedih' },
+];
+
+const AGE_OPTIONS: { id: AvatarAgeGroup; label: string; detail: string }[] = [
+  { id: 'sd', label: 'SD', detail: 'Proporsi lebih imut' },
+  { id: 'smp', label: 'SMP', detail: 'Proporsi remaja awal' },
+  { id: 'sma-smk', label: 'SMA / SMK', detail: 'Proporsi remaja' },
+];
+const SKIN_OPTIONS: { id: AvatarSkinTone; label: string; color: string }[] = [
+  { id: 'cerah', label: 'Cerah', color: '#ffe6d2' },
+  { id: 'kuning-langsat', label: 'Langsat', color: '#f6d2ad' },
+  { id: 'sawo-matang', label: 'Sawo matang', color: '#c98e62' },
+  { id: 'gelap', label: 'Gelap', color: '#8d5a3b' },
+];
 
 const POSE_PREVIEWS: { id: CharacterPose; label: string }[] = [
   { id: 'idle', label: 'Santai' },
@@ -43,6 +64,7 @@ export function AvatarCustomizerModal({
 }: AvatarCustomizerModalProps) {
   const [profile, setProfile] = useState<AvatarProfile>(() => getAvatarProfile());
   const [pose, setPose] = useState<CharacterPose>('idle');
+  const [expression, setExpression] = useState<CharacterExpression>('neutral');
 
   useEffect(() => {
     return subscribeAvatarProfile(setProfile);
@@ -80,7 +102,7 @@ export function AvatarCustomizerModal({
               Kustomisasi Karakter Petualang
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
-              Pilihan karakter ini otomatis dipakai di Adventure, Escape, Sort &amp; Match, dan Quiz Racing.
+              Karakter yang sama digunakan di Adventure, Escape, Sort &amp; Match, Quiz Racing, Kart Racing, dan Mystery Island 3D.
             </p>
           </div>
           <button
@@ -101,6 +123,9 @@ export function AvatarCustomizerModal({
                 gender={profile.gender}
                 style={profile.style}
                 accessory={profile.accessory}
+                ageGroup={profile.ageGroup}
+                skinTone={profile.skinTone}
+                expression={expression}
                 pose={pose}
                 size={136}
               />
@@ -115,7 +140,7 @@ export function AvatarCustomizerModal({
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setPose(p.id)}
+                    onClick={() => { setPose(p.id); setExpression(p.id === 'celebrate' ? 'happy' : p.id === 'hurt' ? 'surprised' : p.id === 'defeat' ? 'sad' : p.id === 'think' ? 'focused' : p.id === 'jump' || p.id === 'fall' ? 'excited' : 'neutral'); }}
                     className={`min-h-[34px] rounded-xl text-[11px] font-bold px-1.5 border transition-all ${
                       pose === p.id
                         ? 'bg-[#0284c7] text-white border-[#0369a1]'
@@ -197,6 +222,44 @@ export function AvatarCustomizerModal({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-black text-[#0f2942]">Jenjang Karakter</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {AGE_OPTIONS.map(opt => (
+                  <button key={opt.id} type="button" aria-pressed={profile.ageGroup === opt.id}
+                    onClick={() => setProfile(saveAvatarProfile({ ageGroup: opt.id }))}
+                    className={`min-h-[48px] rounded-xl border-2 px-2 py-1.5 text-left ${profile.ageGroup === opt.id ? 'border-[#0284c7] bg-sky-50 text-[#0f2942]' : 'border-slate-200 bg-white text-slate-700'}`}>
+                    <span className="block text-xs font-black">{opt.label}</span><span className="block text-[9px] text-slate-500">{opt.detail}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-black text-[#0f2942]">Warna kulit</span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {SKIN_OPTIONS.map(opt => (
+                  <button key={opt.id} type="button" aria-pressed={profile.skinTone === opt.id}
+                    onClick={() => setProfile(saveAvatarProfile({ skinTone: opt.id }))}
+                    className={`min-h-[42px] rounded-xl border-2 px-1.5 py-1 flex flex-col items-center justify-center gap-1 ${profile.skinTone === opt.id ? 'border-[#0284c7] bg-sky-50' : 'border-slate-200 bg-white'}`}>
+                    <span className="w-4 h-4 rounded-full border border-black/10" style={{ background: opt.color }} />
+                    <span className="text-[9px] font-bold text-slate-700">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-black text-[#0f2942]">Ekspresi wajah</span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {EXPRESSION_PREVIEWS.map(opt => (
+                  <button key={opt.id} type="button" aria-pressed={expression === opt.id}
+                    onClick={() => setExpression(opt.id)}
+                    className={`min-h-[36px] rounded-xl border px-1.5 py-1 text-[10px] font-bold ${expression === opt.id ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-700'}`}>{opt.label}</button>
+                ))}
               </div>
             </div>
 
