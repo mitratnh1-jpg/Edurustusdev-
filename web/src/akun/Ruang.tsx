@@ -303,6 +303,7 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
           <div className="eh-acts">
             {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
+            {!guide && <button type="button" className="eh-btn" title="Buka Pustaka: template siap pakai dan karya guru lain" onClick={() => { window.location.hash = 'pustaka'; }}>Template</button>}
             {lib && !guide && <button type="button" className="eh-btn" aria-haspopup="dialog" title="Terbitkan karya ke Pustaka Guru" onClick={() => win()?.EDU_PUSTAKA?.open()}>Pustaka</button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
             {!isApp() && <MenuAkun app={app} apps={apps} nav={nav} home={back} go={go} />}

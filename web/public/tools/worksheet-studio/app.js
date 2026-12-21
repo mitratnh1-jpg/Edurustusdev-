@@ -234,7 +234,8 @@ var nav=$('#nav');TABS.forEach(function(t){nav.append(h('button',{type:'button',
 $('#ss').onclick=function(){if(this.dataset.s==='fail')save()};
 document.body.append(h('div',{id:'live',class:'we-sr',role:'status','aria-live':'polite'}));$('#ftr').append(W.footer());
 addEventListener('beforeunload',function(e){var s=$('#ss').dataset.s;if(s==='dirty'||s==='busy'||s==='fail'){e.preventDefault();e.returnValue=''}});
-store.keys().then(function(ks){return Promise.all(ks.filter(function(k){return/^ws:/.test(k)}).map(function(k){return store.get(k)}))}).then(function(a){S.list=a.filter(Boolean);return store.get('rekap')}).then(function(r){S.rek=Array.isArray(r)?r:[];var last;try{last=localStorage.getItem('wsr:last')}catch(e){}var w=S.list.find(function(x){return x.id===last});if(w){S.ws=w;S.base=JSON.stringify(w)}render()},function(){status('fail','Penyimpanan peramban tidak tersedia');render()});
+function takeTpl(){try{var d=JSON.parse(localStorage.getItem('edu.template.impor')||'null');if(d&&d.app==='worksheet-studio'&&Date.now()-d.at<900000&&TPL[d.n]){localStorage.removeItem('edu.template.impor');return d.n}}catch(e){}return null}
+store.keys().then(function(ks){return Promise.all(ks.filter(function(k){return/^ws:/.test(k)}).map(function(k){return store.get(k)}))}).then(function(a){S.list=a.filter(Boolean);return store.get('rekap')}).then(function(r){S.rek=Array.isArray(r)?r:[];var last;try{last=localStorage.getItem('wsr:last')}catch(e){}var w=S.list.find(function(x){return x.id===last});if(w){S.ws=w;S.base=JSON.stringify(w)}var tp=takeTpl();if(tp!==null){create(TPL[tp].mk());return}render()},function(){status('fail','Penyimpanan peramban tidak tersedia');render()});
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 render();
 })();

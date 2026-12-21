@@ -21,7 +21,16 @@ const STATUS: Record<string, [string, string]> = {
 };
 const REASONS: [string, string][] = [['hak_cipta', 'Melanggar hak cipta'], ['tidak_pantas', 'Isi tidak pantas'], ['salah_isi', 'Isi atau kunci keliru'], ['data_pribadi', 'Memuat data pribadi'], ['spam', 'Spam atau promosi'], ['lain', 'Alasan lain']];
 const IMPOR = 'edu.pustaka.impor';
-type View = 'jelajah' | 'favorit' | 'saya' | 'profil';
+type View = 'template' | 'jelajah' | 'favorit' | 'saya' | 'profil';
+const TPL_IMPOR = 'edu.template.impor';
+type Tpl = { key: string; app: string; app_name: string; title: string; desc: string; level: string; arg: { id?: string; n?: number } };
+const LKPD_TPL: Tpl[] = [
+  { key: 'ws1', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Mengenal Ekosistem di Sekitar Kita', desc: 'Memasangkan, mengelompokkan, dan refleksi sederhana.', level: 'SD', arg: { n: 1 } },
+  { key: 'ws2', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Pengaruh Cahaya terhadap Pertumbuhan Tanaman', desc: 'Hipotesis, variabel, tabel pengamatan, kesimpulan.', level: 'SMP', arg: { n: 2 } },
+  { key: 'ws3', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Dampak Kendaraan Listrik', desc: 'Analisis sumber, argumen, dan rekomendasi berbasis bukti.', level: 'SMA', arg: { n: 3 } },
+  { key: 'ws4', app: 'worksheet-studio', app_name: 'LKPD (Worksheet Studio)', title: 'Job Sheet: Pemeriksaan Sistem Penerangan', desc: 'Langkah terkunci bertahap, checklist K3, tabel hasil, foto bukti.', level: 'SMK', arg: { n: 4 } },
+];
+
 
 function Chip({ children, cls = '' }: { children: ReactNode; cls?: string }) {
   return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${cls || 'bg-[#f4f1ee] text-neutral-800 border-[#e5e0da]'}`}>{children}</span>;
@@ -138,6 +147,47 @@ function Jelajah({ me, show, fav }: { me: Me; show: (id: string) => void; fav: S
   );
 }
 
+function TemplateTab({ open, jelajah }: { open: (slug: string) => void; jelajah: () => void }) {
+  const [game, setGame] = useState<Tpl[] | null>(null), [jenis, setJenis] = useState(''), [err, setErr] = useState('');
+  useEffect(() => {
+    import('../game-studio/templates').then(m => setGame(m.GAME_TEMPLATES.map(t => ({
+      key: t.id, app: 'game-studio', app_name: `Game (${m.GENRE_CATALOG.find(g => g.id === t.genre)?.name || 'Game Studio'})`, title: t.name, desc: t.description, level: 'Semua jenjang', arg: { id: t.id },
+    })))).catch(() => setGame([]));
+  }, []);
+  const pakai = (t: Tpl) => {
+    try { localStorage.setItem(TPL_IMPOR, JSON.stringify({ app: t.app, ...t.arg, at: Date.now() })); } catch { setErr('Penyimpanan peramban penuh atau diblokir.'); return; }
+    open(t.app);
+  };
+  const daftar = [...LKPD_TPL, ...(game || [])].filter(t => !jenis || t.app === jenis);
+  const jenisList: [string, string][] = [['', 'Semua'], ['game-studio', 'Game'], ['worksheet-studio', 'LKPD']];
+  return (
+    <div className="space-y-4">
+      <section className="rt-card p-4 space-y-3">
+        <p className="text-sm text-neutral-700">Contoh siap pakai untuk game dan LKPD. Pilih template, lalu studio terbuka dengan salinan yang bisa Anda ubah. Ingin melihat karya guru lain?</p>
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Jenis template">
+            {jenisList.map(([k, v]) => <button key={k} type="button" aria-pressed={jenis === k} className={`rt-btn rt-btn-sm ${jenis === k ? 'rt-btn-primary' : ''}`} onClick={() => setJenis(k)}>{v}</button>)}
+          </div>
+          <button type="button" className="rt-btn rt-btn-sm" onClick={jelajah}>Telusuri karya guru lain</button>
+        </div>
+      </section>
+      {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
+      {!game ? <Skeleton /> : (
+        <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {daftar.map(t => (
+            <li key={t.key} className="rt-card p-4 flex flex-col gap-2 min-w-0">
+              <div className="flex flex-wrap gap-1.5"><Chip>{t.app_name}</Chip><Chip>{t.level}</Chip></div>
+              <h3 className="text-base font-semibold break-words">{t.title}</h3>
+              <p className="text-sm text-neutral-700 break-words line-clamp-3">{t.desc}</p>
+              <div className="mt-auto pt-1"><button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => pakai(t)}>Gunakan template</button></div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Saya({ me, show, reload }: { me: Me; show: (id: string) => void; reload: () => void }) {
   const [msg, setMsg] = useState<{ t: 'ok' | 'err'; s: string } | null>(null), [busy, setBusy] = useState('');
   const act = async (id: string, path: string, init: RequestInit, ok: string) => {
@@ -199,7 +249,7 @@ function Profil({ me, reload }: { me: Me; reload: () => void }) {
 
 export default function Pustaka({ ent, route, go, open }: { ent: Ent; route: string; go: (r: string) => void; open: (slug: string) => void }) {
   const [me, setMe] = useState<Me | null>(null), [err, setErr] = useState('');
-  const [view, setView] = useState<View>('jelajah');
+  const [view, setView] = useState<View>('template');
   const [favs, setFavs] = useState<Item[] | null>(null);
   const detail = /^pustaka\/[a-z0-9]{12}$/.test(route) ? route.slice(8) : '';
   const reload = useCallback(() => { apiJson<Me>('lib/me').then(setMe).catch(e => setErr(e instanceof Error ? e.message : String(e))); }, []);
@@ -213,17 +263,18 @@ export default function Pustaka({ ent, route, go, open }: { ent: Ent; route: str
   };
   if (err && !me) return <p role="alert" className="text-sm text-red-800">{err} <button type="button" className="underline" onClick={reload}>Coba lagi</button></p>;
   if (!me) return <Skeleton />;
-  const tabs: [View, string][] = [['jelajah', 'Jelajahi'], ['favorit', `Favorit${me.favorites.length ? ` (${me.favorites.length})` : ''}`], ['saya', `Karya saya${me.items.length ? ` (${me.items.length})` : ''}`], ['profil', 'Profil pembuat']];
+  const tabs: [View, string][] = [['template', 'Template'], ['jelajah', 'Karya guru'], ['favorit', `Favorit${me.favorites.length ? ` (${me.favorites.length})` : ''}`], ['saya', `Karya saya${me.items.length ? ` (${me.items.length})` : ''}`], ['profil', 'Profil pembuat']];
   const fav = new Set(me.favorites);
   return (
     <div className="space-y-4">
       <section className="rt-card p-5">
         <h2 className="text-lg font-semibold">Pustaka Guru</h2>
-        <p className="mt-1 text-sm text-neutral-700">Kuis, lembar kerja, dan media ajar karya guru yang sudah ditinjau admin. Pakai ulang langsung di studio tanpa mengunduh berkas; salinan Anda terpisah dari karya asli.{me.access.trial && me.access.uses_month_max !== null ? ` PRO Gratis: ${me.access.uses_month} dari ${me.access.uses_month_max} karya dipakai bulan ini.` : ''}</p>
+        <p className="mt-1 text-sm text-neutral-700">Template siap pakai dan karya guru lain (kuis, lembar kerja, media ajar) yang sudah ditinjau admin. Pakai ulang langsung di studio tanpa mengunduh berkas; salinan Anda terpisah dari karya asli.{me.access.trial && me.access.uses_month_max !== null ? ` PRO Gratis: ${me.access.uses_month} dari ${me.access.uses_month_max} karya dipakai bulan ini.` : ''}</p>
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Bagian Pustaka">
           {tabs.map(([k, v]) => <button key={k} type="button" aria-pressed={view === k} className={`rt-btn rt-btn-sm ${view === k ? 'rt-btn-primary' : ''}`} onClick={() => setView(k)}>{v}</button>)}
         </div>
       </section>
+      {view === 'template' && <TemplateTab open={open} jelajah={() => setView('jelajah')} />}
       {view === 'jelajah' && <Jelajah me={me} show={show} fav={fav} />}
       {view === 'favorit' && (!favs ? <Skeleton /> : favs.length === 0 ? <p className="text-sm text-neutral-700">Belum ada favorit. Simpan karya dari jendela pratinjau.</p> : <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{favs.map(it => <Card key={it.id} it={it} fav onOpen={() => show(it.id)} />)}</ul>)}
       {view === 'saya' && <Saya me={me} show={show} reload={reload} />}
