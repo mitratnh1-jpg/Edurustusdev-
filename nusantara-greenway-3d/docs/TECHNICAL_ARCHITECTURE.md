@@ -11,8 +11,10 @@ Empat bagian dipisah: kendaraan, lintasan, sistem balapan, dan antarmuka.
 | `scripts/vehicle/kart_visual.gd` | Model placeholder, roda, kemiringan bodi. Dipisah dari fisika |
 | `scripts/vehicle/kart_camera.gd` | Kamera pengikut |
 | `scripts/track/track_builder.gd` | Kurva tertutup, jalan, dinding, garis start, tanah, pohon, tabrakan trimesh |
+| `scripts/ui/touch_controls.gd` | Stik melayang, tombol gas/rem/drift, pilihan mode, sensitivitas, multi-touch |
 | `scripts/ui/race_hud.gd` | Kecepatan, mode, status drift dan boost |
 | `tests/smoke_drive.gd` | Uji otomatis headless: bot mengemudi 90 detik |
+| `tests/smoke_sentuh.gd` | Uji otomatis kontrol sentuh: stik, multi-touch, tombol, tata letak |
 | `tests/tangkap_layar.gd` | Menyimpan tangkapan layar untuk pemeriksaan visual |
 
 Prinsip: fisika kendaraan tidak bergantung pada sistem kuis; `KartVisual` tidak memengaruhi gerak; lintasan dibangun dari kode sehingga tidak butuh aset biner pada tahap ini. Fisika berjalan 60 Hz dengan physics interpolation aktif. Renderer Mobile.

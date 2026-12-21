@@ -4,6 +4,7 @@ var trek: TrackBuilder
 var kart: KartController
 var kamera: KartCamera
 var hud: RaceHud
+var sentuh: TouchControls
 
 func _ready() -> void:
 	DriveInput.daftarkan_aksi()
@@ -25,6 +26,9 @@ func _ready() -> void:
 	kamera.ikuti(kart)
 	hud = RaceHud.new()
 	add_child(hud)
+	sentuh = TouchControls.new()
+	add_child(sentuh)
+	sentuh.pasang(kart.kontrol)
 
 func _siapkan_lingkungan() -> void:
 	var langit := ProceduralSkyMaterial.new()

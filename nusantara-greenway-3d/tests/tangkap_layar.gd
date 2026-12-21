@@ -22,7 +22,23 @@ func _physics_process(_dt: float) -> bool:
 		Input.action_press("kemudi_kanan", selisih)
 	else:
 		Input.action_press("kemudi_kiri", -selisih)
-	if frame in [300, 700, 900]:
+	if frame == 200:
+		var t: TouchControls = main.sentuh
+		var e := InputEventScreenTouch.new()
+		e.index = 0
+		e.position = Vector2(190, 330)
+		e.pressed = true
+		t._input(e)
+		var d := InputEventScreenDrag.new()
+		d.index = 0
+		d.position = Vector2(190 + 40, 330)
+		t._input(d)
+		var e2 := InputEventScreenTouch.new()
+		e2.index = 1
+		e2.position = t.posisi_tombol("drift")
+		e2.pressed = true
+		t._input(e2)
+	if frame == 260:
 		var img := root.get_viewport().get_texture().get_image()
-		img.save_png("/tmp/claude-0/s/584849897831/scratchpad/gd%d.png" % frame)
-	return frame >= 910
+		img.save_png("/tmp/claude-0/s/584849897831/scratchpad/gt%d.png" % int(root.get_visible_rect().size.y))
+	return frame >= 262
