@@ -8,13 +8,16 @@ import { ItemSystem, rollItem, type ItemKind } from '../items/ItemSystem';
 import { GateTracker } from '../learning/KnowledgeGate';
 import { LapSystem, buildTrack, type Track, type TrackDefinition } from '../track/trackPath';
 import { worldToScreen } from '../core/isoProjection';
-import { SPRITE_BASE, SPRITE_FRAME, spriteFrame, spriteSheetName } from '../config/sprites';
+import { drawNusantaraBridge, drawNusantaraLandmarks, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
+import { SPRITE_BASE, SPRITE_FRAME, spriteFrame } from '../config/sprites';
+import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
 import type { ChallengeOutcome, HudSnapshot, KartGameCallbacks, RaceMode, RaceResult, Standing } from '../core/GameEvents';
 
 export interface RaceSceneData {
   track: TrackDefinition;
-  kartClass: KartClass;
+  karakter: KarakterId;
+  dpr?: number;
   input: InputState;
   callbacks: KartGameCallbacks;
   reducedMotion: boolean;
@@ -52,6 +55,7 @@ interface Racer {
   item: ItemKind | null;
   finishTime: number;
   lastInShortcut: boolean;
+  obstacleCooldown: number;
 }
 
 const COUNTDOWN = 3;
@@ -80,6 +84,7 @@ export class RaceScene extends Phaser.Scene {
   private kartGfx!: Phaser.GameObjects.Graphics;
   private propGfx!: Phaser.GameObjects.Graphics;
   private fxGfx!: Phaser.GameObjects.Graphics;
+  private ambienceGfx!: Phaser.GameObjects.Graphics;
   private boxLabels: Phaser.GameObjects.Text[] = [];
   private particles: Particle[] = [];
   private rng: () => number = Math.random;
@@ -115,8 +120,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   preload(): void {
-    const sheets = new Set<string>([spriteSheetName(this.data0.kartClass, this.playerColor())]);
-    for (const r of RIVALS) sheets.add(spriteSheetName(r.kartClass, r.color));
+    const sheets = new Set<string>([this.data0.karakter, ...sheetRival(this.data0.karakter)]);
     for (const name of sheets) this.load.spritesheet(`kart-${name}`, `${SPRITE_BASE}${name}.webp`, { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
     this.load.image('kart-bayangan', `${SPRITE_BASE}bayangan.webp`);
   }
@@ -124,12 +128,13 @@ export class RaceScene extends Phaser.Scene {
   create(): void {
     this.track = buildTrack(this.data0.track);
     this.items = new ItemSystem(this.track);
-    this.cameras.main.setBackgroundColor(0x7cc36a);
+    this.cameras.main.setBackgroundColor(0x8bd8c2);
     const g = this.add.graphics().setDepth(0);
-    this.drawTrack(g);
     this.propGfx = this.add.graphics().setDepth(3);
+    this.drawTrack(g);
     this.kartGfx = this.add.graphics().setDepth(5.9);
     this.fxGfx = this.add.graphics().setDepth(6);
+    this.ambienceGfx = this.add.graphics().setDepth(4.5);
     for (let i = 0; i < this.items.boxes.length; i++) {
       this.boxLabels.push(this.add.text(0, 0, '?', { fontFamily: 'sans-serif', fontSize: '22px', fontStyle: 'bold', color: '#f97316' }).setOrigin(0.5).setDepth(4));
     }
@@ -142,11 +147,12 @@ export class RaceScene extends Phaser.Scene {
 
   private onResize(): void {
     const cam = this.cameras.main;
-    const base = Math.min(cam.width, cam.height) / 620;
-    cam.setZoom(Math.max(0.45, Math.min(1.3, base)));
+    const dpr = this.data0.dpr || 1;
+    const base = Math.min(cam.width, cam.height) / dpr / 620;
+    cam.setZoom(Math.max(0.45, Math.min(1.3, base)) * dpr);
   }
 
-  private makeRacer(id: number, name: string, isPlayer: boolean, kartClass: KartClass, color: number, sBehind: number, lateral: number, pers?: RivalPersonality): Racer {
+  private makeRacer(id: number, name: string, isPlayer: boolean, kartClass: KartClass, color: number, sheet: string, sBehind: number, lateral: number, pers?: RivalPersonality): Racer {
     const t = this.track;
     const base = KART_CLASSES[kartClass];
     const sStart = t.length - sBehind;
@@ -154,10 +160,10 @@ export class RaceScene extends Phaser.Scene {
     const k = createKart(p.x + p.nx * lateral, p.y + p.ny * lateral, Math.atan2(p.ty, p.tx));
     k.s = sStart;
     return {
-      id, name, isPlayer, color, sheet: spriteSheetName(kartClass, color), sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
+      id, name, isPlayer, color, sheet, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
       lap: new LapSystem(t, sStart),
       ctl: pers ? new RivalController(pers, t, this.data0.difficulty, 1000 + id * 31) : null,
-      item: null, finishTime: 0, lastInShortcut: false,
+      item: null, finishTime: 0, lastInShortcut: false, obstacleCooldown: 0,
     };
   }
 
@@ -168,8 +174,9 @@ export class RaceScene extends Phaser.Scene {
     }
     const t = this.track;
     const off = t.def.startOffset;
-    this.racers = [this.makeRacer(0, 'Kamu', true, this.data0.kartClass, this.playerColor(), off, 38)];
-    RIVALS.forEach((r, i) => this.racers.push(this.makeRacer(i + 1, r.name, false, r.kartClass, r.color, off + 70 * (i + 1), i % 2 === 0 ? -38 : 38, r)));
+    this.racers = [this.makeRacer(0, 'Kamu', true, KARAKTER[this.data0.karakter].kartClass, this.playerColor(), this.data0.karakter, off, 38)];
+    const cast = sheetRival(this.data0.karakter);
+    RIVALS.forEach((r, i) => this.racers.push(this.makeRacer(i + 1, r.name, false, r.kartClass, r.color, cast[i], off + 70 * (i + 1), i % 2 === 0 ? -38 : 38, r)));
     this.player = this.racers[0];
     this.items.reset();
     this.gates.reset();
@@ -199,7 +206,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private playerColor(): number {
-    return this.data0.kartClass === 'speed' ? 0xf97316 : this.data0.kartClass === 'heavy' ? 0x22c55e : 0xf59e0b;
+    return KARAKTER[this.data0.karakter].kartClass === 'speed' ? 0xf97316 : KARAKTER[this.data0.karakter].kartClass === 'heavy' ? 0x22c55e : 0xf59e0b;
   }
 
   setPaused(p: boolean): void {
@@ -260,7 +267,8 @@ export class RaceScene extends Phaser.Scene {
       const y = p.y + p.ny * side * off + (rnd() - 0.5) * 120;
       const q = t.query(x, y);
       if (Math.abs(q.d) < t.limit(q.s, q.d > 0 ? 1 : -1) + 80) continue;
-      trees.push({ x, y, h: 50 + rnd() * 50, c: rnd() < 0.5 ? 0x2f8f46 : 0x3aa655 });
+      const palette = [0x247a45, 0x319b52, 0x46ad62, 0x1f6b50, 0x5ab85b];
+      trees.push({ x, y, h: 55 + rnd() * 65, c: palette[Math.floor(rnd() * palette.length)] });
     }
 
     for (const sc of t.def.shortcuts) {
@@ -280,6 +288,8 @@ export class RaceScene extends Phaser.Scene {
         ], i % 2 ? 0xd6b36a : 0xcfa95e);
       }
     }
+
+    const bridgeS = drawNusantaraWaterCrossing(g, t);
 
     for (let i = 0; i < m; i++) {
       const a = pts[i];
@@ -325,6 +335,29 @@ export class RaceScene extends Phaser.Scene {
         ], i % 2 ? 0xfacc15 : 0x1f2937, 0.92);
       }
     }
+
+    // Rintangan lintasan: batang kayu dan batu sungai. Dekorasi ini punya collision gameplay.
+    for (const obstacle of t.def.obstacles ?? []) {
+      const p = t.pointAt(obstacle.s);
+      const x = p.x + p.nx * obstacle.d;
+      const y = p.y + p.ny * obstacle.d;
+      const a = worldToScreen(x, y);
+      g.fillStyle(0x000000, 0.18);
+      g.fillEllipse(a.sx, a.sy + 8, obstacle.kind === 'log' ? 48 : 36, 17);
+      if (obstacle.kind === 'log') {
+        g.fillStyle(0x8b5a2b, 1);
+        g.fillRoundedRect(a.sx - 25, a.sy - 5, 50, 13, 6);
+        g.lineStyle(3, 0xd6a66b, 1);
+        g.strokeRoundedRect(a.sx - 25, a.sy - 5, 50, 13, 6);
+      } else {
+        g.fillStyle(0x64748b, 1);
+        g.fillTriangle(a.sx - 18, a.sy + 5, a.sx + 17, a.sy + 5, a.sx + 1, a.sy - 19);
+        g.fillStyle(0x94a3b8, 1);
+        g.fillTriangle(a.sx - 7, a.sy - 1, a.sx + 1, a.sy - 19, a.sx + 8, a.sy - 1);
+      }
+    }
+
+    drawNusantaraBridge(g, t, bridgeS);
 
     const s0 = t.pointAt(0);
     const cols = 10;
@@ -383,6 +416,8 @@ export class RaceScene extends Phaser.Scene {
       g.fillTriangle(s.sx - 26, s.sy - 14, s.sx + 26, s.sy - 14, s.sx, s.sy - 14 - tr.h * 0.8);
       g.fillTriangle(s.sx - 20, s.sy - 14 - tr.h * 0.4, s.sx + 20, s.sy - 14 - tr.h * 0.4, s.sx, s.sy - 14 - tr.h);
     }
+
+    drawNusantaraLandmarks(this.propGfx, t);
   }
 
   private spawn(p: Omit<Particle, 'life'>): void {
@@ -414,6 +449,20 @@ export class RaceScene extends Phaser.Scene {
       if (b.finishTime) return 1;
       return b.lap.progress - a.lap.progress;
     });
+  }
+
+  /** Bantuan kemudi: bila pemain tidak menyetir, kart pelan-pelan disejajarkan dengan jalan dan ditarik ke tengah. */
+  private assistSteer(input: KartInput, k: KartPhysicsState): KartInput {
+    const lvl = this.data0.input.assist;
+    if (lvl <= 0 || !k.grounded || k.drifting) return input;
+    const q = this.track.query(k.x, k.y);
+    const want = Math.atan2(q.ty, q.tx) - Math.max(-1, Math.min(1, q.d / q.half)) * 0.4;
+    let err = want - k.heading;
+    while (err > Math.PI) err -= Math.PI * 2;
+    while (err < -Math.PI) err += Math.PI * 2;
+    const help = Math.max(-1, Math.min(1, err * 1.8)) * lvl;
+    const free = 1 - Math.min(1, Math.abs(input.steer) * 1.4);
+    return { ...input, steer: Math.max(-1, Math.min(1, input.steer + help * free)) };
   }
 
   private snapshot(): HudSnapshot {
@@ -465,7 +514,7 @@ export class RaceScene extends Phaser.Scene {
       respawns: this.respawns,
       place: ord.indexOf(p) + 1,
       standings,
-      kartClass: this.data0.kartClass,
+      kartClass: KARAKTER[this.data0.karakter].kartClass,
       mode: this.data0.mode,
     };
   }
@@ -484,7 +533,7 @@ export class RaceScene extends Phaser.Scene {
       let input: KartInput;
       let wantsItem = false;
       if (r.isPlayer) {
-        input = this.phase === 'racing' ? this.data0.input.read() : { steer: 0, throttle: 0, brake: this.phase === 'finished' ? 0.4 : 0, drift: false, turbo: false };
+        input = this.phase === 'racing' ? this.assistSteer(this.data0.input.read(), k) : { steer: 0, throttle: 0, brake: this.phase === 'finished' ? 0.4 : 0, drift: false, turbo: false };
         wantsItem = this.phase === 'racing' && itemEdge && !this.itemHeld;
         this.itemHeld = itemEdge;
       } else if (this.phase === 'countdown') {
@@ -508,6 +557,21 @@ export class RaceScene extends Phaser.Scene {
       const beforeCollide = k.collideTimer;
       const wasAir = k.grounded;
       stepKart(k, input, r.cfg, t, step);
+      r.obstacleCooldown = Math.max(0, r.obstacleCooldown - step);
+      if (r.obstacleCooldown <= 0 && k.grounded && !k.shield) {
+        for (const obstacle of t.def.obstacles ?? []) {
+          let ds = Math.abs(k.s - obstacle.s);
+          ds = Math.min(ds, t.length - ds);
+          const dd = Math.abs(k.d - obstacle.d);
+          if (ds < obstacle.radius + 20 && dd < obstacle.radius + 22) {
+            k.slowTimer = Math.max(k.slowTimer, obstacle.kind === 'log' ? 0.85 : 0.6);
+            k.collideTimer = Math.max(k.collideTimer, 0.28);
+            k.lateralVelocity += (k.d >= obstacle.d ? 1 : -1) * 95;
+            r.obstacleCooldown = 0.65;
+            break;
+          }
+        }
+      }
       if (r.isPlayer) {
         if (k.collideTimer > beforeCollide && beforeCollide === 0) this.collisions++;
         if (wasAir && !k.grounded) this.jumps++;
@@ -609,10 +673,60 @@ export class RaceScene extends Phaser.Scene {
       }
     }
     this.render(dt);
+    this.renderAmbientWorld();
     this.hudAcc += dt;
     if (this.hudAcc >= 0.1 || this.phase === 'question') {
       this.hudAcc = 0;
       cb.onHud(this.snapshot());
+    }
+  }
+
+
+  /** Lightweight deterministic ambience; decorative only and disabled for reduced-motion users. */
+  private renderAmbientWorld(): void {
+    const g = this.ambienceGfx;
+    g.clear();
+    if (this.data0.reducedMotion || this.paused) return;
+    const t = this.track;
+    // Wind-blown leaves follow repeatable paths around the course, avoiding per-frame allocations.
+    for (let i = 0; i < 18; i++) {
+      const phase = this.clock * (0.22 + (i % 5) * 0.035) + i * 2.17;
+      const along = ((i / 18) * t.length + this.clock * (22 + (i % 4) * 8)) % t.length;
+      const p = t.pointAt(along);
+      const side = i % 2 ? 1 : -1;
+      const offset = t.def.halfWidth + 170 + (i % 4) * 65;
+      const sway = Math.sin(phase) * 34;
+      const x = p.x + p.nx * side * (offset + sway) + Math.cos(phase * 0.7) * 24;
+      const y = p.y + p.ny * side * (offset + sway) + Math.sin(phase) * 20;
+      const q = worldToScreen(x, y, 12 + Math.sin(phase * 1.4) * 5);
+      const color = [0x65a30d, 0x84cc16, 0xfacc15][i % 3];
+      g.fillStyle(color, 0.68);
+      g.fillEllipse(q.sx, q.sy, 8 + (i % 3), 4);
+      g.lineStyle(1, 0x365314, 0.35);
+      g.lineBetween(q.sx - 3, q.sy, q.sx + 3, q.sy - 1);
+    }
+    // Floating glints near the river crossing add motion without affecting gameplay.
+    const river = t.pointAt(t.length * 0.43);
+    for (let i = 0; i < 9; i++) {
+      const phase = this.clock * 1.3 + i * 1.91;
+      const x = river.x + river.tx * (Math.sin(phase) * 205) + river.nx * Math.cos(phase * 0.8) * 62;
+      const y = river.y + river.ty * (Math.sin(phase) * 205) + river.ny * Math.cos(phase * 0.8) * 62;
+      const q = worldToScreen(x, y, 4);
+      const alpha = 0.18 + (Math.sin(phase * 2) + 1) * 0.2;
+      g.fillStyle(0xd9fbff, alpha);
+      g.fillEllipse(q.sx, q.sy, 12, 3);
+    }
+    // Small fireflies around the village/waterfall area, with restrained particle count.
+    const village = t.pointAt(t.length * 0.78);
+    for (let i = 0; i < 7; i++) {
+      const phase = this.clock * 0.8 + i * 2.4;
+      const q = worldToScreen(
+        village.x + Math.cos(phase) * (180 + i * 9),
+        village.y + Math.sin(phase * 1.2) * (100 + i * 5),
+        30 + Math.sin(phase * 2) * 8,
+      );
+      g.fillStyle(0xfef08a, 0.25 + (Math.sin(phase * 2) + 1) * 0.25);
+      g.fillCircle(q.sx, q.sy, 2.2);
     }
   }
 
@@ -688,12 +802,12 @@ export class RaceScene extends Phaser.Scene {
   private drawSprite(g: Phaser.GameObjects.Graphics, r: Racer, st: { x: number; y: number; h: number; z: number }, textureKey: string): void {
     if (!r.sprite) {
       r.shade = this.add.image(0, 0, 'kart-bayangan').setDepth(4.5);
-      r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.74);
+      r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
     }
     const ground = worldToScreen(st.x, st.y);
     const lifted = worldToScreen(st.x, st.y, st.z);
-    const scale = (r.baseCfg.radius / 16) * 1.35;
-    r.shade!.setPosition(ground.sx, ground.sy + 2).setScale(r.baseCfg.radius / 16 * 1.3).setAlpha(Math.max(0.35, 1 - st.z / 160));
+    const scale = (r.baseCfg.radius / 16) * 0.7;
+    r.shade!.setPosition(ground.sx, ground.sy + 2).setScale((r.baseCfg.radius / 16) * 0.72).setAlpha(Math.max(0.35, 1 - st.z / 160));
     r.sprite.setFrame(spriteFrame(st.h));
     r.sprite.setPosition(lifted.sx, lifted.sy).setScale(scale).setDepth(5 + ground.sy * 0.00001);
     r.sprite.setVisible(!(r.k.recoverTimer > 0 && Math.floor(this.clock * 10) % 2 === 0));
@@ -708,7 +822,7 @@ export class RaceScene extends Phaser.Scene {
     }
     if (r.isPlayer) {
       g.fillStyle(0xffffff, 1);
-      g.fillTriangle(cx - 7, cy - 52, cx + 7, cy - 52, cx, cy - 42);
+      g.fillTriangle(cx - 7, cy - 74, cx + 7, cy - 74, cx, cy - 64);
     }
   }
 
@@ -765,7 +879,8 @@ export class RaceScene extends Phaser.Scene {
       fx.fillCircle(s.sx, s.sy, p.size * (1.4 - (p.life / p.max) * 0.6));
     }
 
-    const targetZoom = Math.max(0.45, Math.min(1.3, Math.min(cam.width, cam.height) / 620)) * (k.boostTimer > 0 && !this.data0.reducedMotion ? 0.93 : 1);
+    const dpr = this.data0.dpr || 1;
+    const targetZoom = Math.max(0.45, Math.min(1.3, Math.min(cam.width, cam.height) / dpr / 620)) * dpr * (k.boostTimer > 0 && !this.data0.reducedMotion ? 0.93 : 1);
     cam.setZoom(cam.zoom + (targetZoom - cam.zoom) * (1 - Math.exp(-4 * dt)));
   }
 }

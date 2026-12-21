@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const scene = readFileSync('web/src/game-studio/games/kart-racing/scenes/RaceScene.ts', 'utf8');
+assert.match(scene, /private ambienceGfx!: Phaser\.GameObjects\.Graphics;/, 'ambient layer is declared');
+assert.match(scene, /setDepth\(4\.5\)/, 'ambient layer sits below karts and above scenery');
+assert.match(scene, /private renderAmbientWorld\(\): void/, 'dynamic world renderer exists');
+assert.match(scene, /this\.data0\.reducedMotion \|\| this\.paused/, 'ambient effects respect reduced motion and pause');
+assert.match(scene, /Floating glints near the river crossing/, 'river ambience is present');
+assert.match(scene, /Small fireflies around the village/, 'village ambience is present');
+assert.match(scene, /this\.renderAmbientWorld\(\)/, 'ambient renderer is called from scene update');
+console.log('PASS Nusantara dynamic ambience source checks (7 assertions)');

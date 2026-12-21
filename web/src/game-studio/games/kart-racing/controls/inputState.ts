@@ -2,7 +2,16 @@ import type { KartInput } from '../kart/kartPhysics';
 
 export class InputState {
   touchSteer = 0;
+  /** Gas otomatis: kart selalu melaju, pemain hanya menyetir dan mengerem. */
+  autoGas = true;
+  /** Bantuan jalur 0..1: menjaga kart sejajar jalan saat tidak menyetir. */
+  assist = 0.6;
+  private flickDir = 0;
+  private flickAt = 0;
+  private flickDur = 0.5;
   touchGas = false;
+  touchLeft = false;
+  touchRight = false;
   touchBrake = false;
   touchDrift = false;
   touchTurbo = false;
@@ -14,7 +23,26 @@ export class InputState {
     else this.keys.delete(code);
   }
 
+  /** Jentikan: dorongan belok yang meluruh dalam sekitar setengah detik. */
+  flick(dir: number, strength: number): void {
+    this.flickDir = Math.sign(dir) * Math.max(0.5, Math.min(1, strength));
+    this.flickAt = performance.now();
+  }
+
+  private flickValue(): number {
+    if (!this.flickDir) return 0;
+    const t = (performance.now() - this.flickAt) / 1000 / this.flickDur;
+    if (t >= 1) {
+      this.flickDir = 0;
+      return 0;
+    }
+    return this.flickDir * (1 - t * t);
+  }
+
   releaseAll(): void {
+    this.flickDir = 0;
+    this.touchLeft = false;
+    this.touchRight = false;
     this.touchSteer = 0;
     this.touchGas = false;
     this.touchBrake = false;
@@ -29,8 +57,10 @@ export class InputState {
     const kl = k.has('ArrowLeft') || k.has('KeyA');
     const kr = k.has('ArrowRight') || k.has('KeyD');
     const keySteer = (kr ? 1 : 0) - (kl ? 1 : 0);
-    const steer = Math.abs(this.touchSteer) > 0.001 ? this.touchSteer : keySteer;
-    const gas = this.touchGas || k.has('ArrowUp') || k.has('KeyW');
+    const btnSteer = (this.touchRight ? 1 : 0) - (this.touchLeft ? 1 : 0);
+    const fl = this.flickValue();
+    const steer = Math.abs(this.touchSteer) > 0.001 ? this.touchSteer : btnSteer !== 0 ? btnSteer : Math.abs(fl) > 0.001 ? fl : keySteer;
+    const gas = this.autoGas || this.touchGas || k.has('ArrowUp') || k.has('KeyW');
     const brake = this.touchBrake || k.has('ArrowDown') || k.has('KeyS');
     return {
       steer,

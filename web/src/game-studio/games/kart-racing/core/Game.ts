@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import type { KartClass } from '../config/vehicles';
+import type { KarakterId } from '../config/karakter';
 import { InputState, attachKeyboard } from '../controls/inputState';
 import { RaceScene } from '../scenes/RaceScene';
 import type { TrackDefinition } from '../track/trackPath';
@@ -9,7 +9,7 @@ import type { ChallengeOutcome, KartGameBridge, KartGameCallbacks, RaceMode } fr
 export interface KartGameOptions {
   parent: HTMLElement;
   track: TrackDefinition;
-  kartClass: KartClass;
+  karakter: KarakterId;
   input: InputState;
   callbacks: KartGameCallbacks;
   reducedMotion: boolean;
@@ -19,20 +19,37 @@ export interface KartGameOptions {
 
 export function createKartGame(opts: KartGameOptions): KartGameBridge {
   const scene = new RaceScene();
+  // Kanvas digambar pada resolusi perangkat (maks. 2x) lalu diperkecil lewat CSS agar tajam di tablet dan ponsel.
+  const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  const cssW = () => opts.parent.clientWidth || 800;
+  const cssH = () => opts.parent.clientHeight || 600;
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: opts.parent,
     backgroundColor: '#7cc36a',
-    scale: { mode: Phaser.Scale.RESIZE, width: opts.parent.clientWidth || 800, height: opts.parent.clientHeight || 600 },
+    scale: { mode: Phaser.Scale.NONE, width: Math.round(cssW() * dpr), height: Math.round(cssH() * dpr) },
     audio: { noAudio: true },
     disableContextMenu: true,
     banner: false,
     scene: [],
   });
-  const detach = attachKeyboard(opts.input);
-  game.scene.add('RaceScene', scene, true, { track: opts.track, kartClass: opts.kartClass, input: opts.input, callbacks: opts.callbacks, reducedMotion: opts.reducedMotion, mode: opts.mode, difficulty: opts.difficulty });
-  if (import.meta.env.DEV) Object.assign(window, { __kartScene: scene });
+  const fit = () => {
+    if (destroyed) return;
+    const cv = game.canvas;
+    if (cv) {
+      cv.style.width = '100%';
+      cv.style.height = '100%';
+    }
+    game.scale.resize(Math.round(cssW() * dpr), Math.round(cssH() * dpr));
+  };
   let destroyed = false;
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+  ro?.observe(opts.parent);
+  window.addEventListener('orientationchange', fit);
+  queueMicrotask(fit);
+  const detach = attachKeyboard(opts.input);
+  game.scene.add('RaceScene', scene, true, { dpr, track: opts.track, karakter: opts.karakter, input: opts.input, callbacks: opts.callbacks, reducedMotion: opts.reducedMotion, mode: opts.mode, difficulty: opts.difficulty });
+  if (import.meta.env.DEV) Object.assign(window, { __kartScene: scene });
   return {
     start: () => scene.resetRace(),
     pause: () => {
@@ -48,6 +65,8 @@ export function createKartGame(opts: KartGameOptions): KartGameBridge {
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
+      ro?.disconnect();
+      window.removeEventListener('orientationchange', fit);
       detach();
       opts.input.releaseAll();
       game.destroy(true);

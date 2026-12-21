@@ -1,0 +1,158 @@
+{
+  "project": "Rutusdev Kart Racing",
+  "package": "Original Character Concept Pack 01",
+  "art_direction": "cartoon chibi human racers, Indonesian school-inspired styling",
+  "characters": [
+    {
+      "name": "RUTU",
+      "design_level": "SD",
+      "identity": "boy racer, blue-yellow kart"
+    },
+    {
+      "name": "KIRA",
+      "design_level": "SMP",
+      "identity": "girl racer, pink-blue kart"
+    },
+    {
+      "name": "ARKA",
+      "design_level": "SMA-SMK",
+      "identity": "boy racer, red-white-black kart"
+    }
+  ],
+  "views_per_character": 4,
+  "views": [
+    "front",
+    "front-three-quarter",
+    "side",
+    "rear-three-quarter"
+  ],
+  "important_limitations": [
+    "This pack contains four views per character, not eight directional views.",
+    "The source image was generated as RGB with a visible checkerboard; background removal is an automated approximation.",
+    "Review transparent edges, wheels, spoilers, hands, and facial details before shipping.",
+    "Do not treat the cutouts as final animation sprite sheets; no drift, turbo, jump, or collision animation is included.",
+    "For production, commission or generate missing diagonal directions and normalize pivots and frame dimensions."
+  ],
+  "assets": [
+    {
+      "id": "KR-CHAR-RUTU-FRONT",
+      "character": "RUTU",
+      "school_level_design": "SD / elementary",
+      "view": "front",
+      "file": "characters/rutu_front.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-RUTU-FRONT-THREE-QUARTER",
+      "character": "RUTU",
+      "school_level_design": "SD / elementary",
+      "view": "front-three-quarter",
+      "file": "characters/rutu_front-three-quarter.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-RUTU-SIDE",
+      "character": "RUTU",
+      "school_level_design": "SD / elementary",
+      "view": "side",
+      "file": "characters/rutu_side.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-RUTU-REAR-THREE-QUARTER",
+      "character": "RUTU",
+      "school_level_design": "SD / elementary",
+      "view": "rear-three-quarter",
+      "file": "characters/rutu_rear-three-quarter.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-KIRA-FRONT",
+      "character": "KIRA",
+      "school_level_design": "SMP / middle school",
+      "view": "front",
+      "file": "characters/kira_front.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-KIRA-FRONT-THREE-QUARTER",
+      "character": "KIRA",
+      "school_level_design": "SMP / middle school",
+      "view": "front-three-quarter",
+      "file": "characters/kira_front-three-quarter.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-KIRA-SIDE",
+      "character": "KIRA",
+      "school_level_design": "SMP / middle school",
+      "view": "side",
+      "file": "characters/kira_side.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-KIRA-REAR-THREE-QUARTER",
+      "character": "KIRA",
+      "school_level_design": "SMP / middle school",
+      "view": "rear-three-quarter",
+      "file": "characters/kira_rear-three-quarter.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-ARKA-FRONT",
+      "character": "ARKA",
+      "school_level_design": "SMA-SMK / high school",
+      "view": "front",
+      "file": "characters/arka_front.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-ARKA-FRONT-THREE-QUARTER",
+      "character": "ARKA",
+      "school_level_design": "SMA-SMK / high school",
+      "view": "front-three-quarter",
+      "file": "characters/arka_front-three-quarter.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-ARKA-SIDE",
+      "character": "ARKA",
+      "school_level_design": "SMA-SMK / high school",
+      "view": "side",
+      "file": "characters/arka_side.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    },
+    {
+      "id": "KR-CHAR-ARKA-REAR-THREE-QUARTER",
+      "character": "ARKA",
+      "school_level_design": "SMA-SMK / high school",
+      "view": "rear-three-quarter",
+      "file": "characters/arka_rear-three-quarter.png",
+      "source": "original AI-generated concept artwork",
+      "license": "Original generated artwork; retain project provenance",
+      "production_status": "concept cutout; requires visual QA before game integration"
+    }
+  ]
+}

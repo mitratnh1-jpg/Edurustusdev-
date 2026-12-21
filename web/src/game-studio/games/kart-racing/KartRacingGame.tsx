@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, X } from 'lucide-react';
+import { Hand, Joystick, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { buzz, sound } from '../../audio';
+import { CTRL_MODE_LABEL, nextCtrlMode, useControlPrefs } from '../../controls';
+import { ControlModeSwitch } from '../../components/ControlModeSwitch';
 import { useHideAssistant } from '../../hideAssistant';
 import { awardXpOnce, XP_RULES } from '../../masteryEngine';
 import type { AnswerFeedback, EngineSnapshot, GameRecord, Mission } from '../../types';
-import { KART_CLASSES, KART_CLASS_LIST, type KartClass } from './config/vehicles';
+import { KARAKTER, KARAKTER_LIST, type KarakterId } from './config/karakter';
 import type { KartDifficulty } from './config/difficulty';
 import { InputState } from './controls/inputState';
 import { TouchControls } from './controls/TouchControls';
@@ -26,11 +29,7 @@ interface Props {
   holdPause?: boolean;
 }
 
-const CLASS_TEXT: Record<KartClass, string> = {
-  speed: 'Paling cepat, tetapi cengkeraman lebih rendah.',
-  balanced: 'Seimbang dan mudah dikendalikan.',
-  heavy: 'Berat, stabil, dan tahan benturan.',
-};
+const MUTE_KEY = 'rutusdev.game-studio.kart-muted.v1';
 
 const DIFF_LABEL: Record<KartDifficulty, string> = { easy: 'Mudah', medium: 'Sedang', hard: 'Sulit' };
 
@@ -46,7 +45,16 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   useHideAssistant();
   const missions: Mission[] = useMemo(() => (game?.config.missions?.length ? game.config.missions : SAMPLE_MISSIONS), [game]);
   const gameId = game?.id || 'kart-prototype';
-  const [kartClass, setKartClass] = useState<KartClass | null>(null);
+  const [karakter, setKarakter] = useState<KarakterId | null>(null);
+  const [prefs, updatePrefs] = useControlPrefs();
+  const [muted, setMuted] = useState(() => {
+    try {
+      return localStorage.getItem(MUTE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const prevHud = useRef<HudSnapshot>(INITIAL_HUD);
   const [mode, setMode] = useState<RaceMode>(serverGraded ? 'knowledge' : 'free');
   const [level, setLevel] = useState<KartDifficulty>(difficulty);
   const [started, setStarted] = useState(false);
@@ -78,6 +86,54 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     else b.resume();
   }, []);
 
+  const toggleMute = () => {
+    const m = !muted;
+    setMuted(m);
+    sound.setMuted(m);
+    try {
+      localStorage.setItem(MUTE_KEY, m ? '1' : '0');
+    } catch {
+      void 0;
+    }
+  };
+
+  useEffect(() => {
+    sound.setMuted(muted);
+  }, [muted]);
+
+  useEffect(() => () => sound.engineStop(true), []);
+
+  useEffect(() => {
+    const p = prevHud.current;
+    prevHud.current = hud;
+    if (!started) return;
+    const live = hud.phase === 'racing' && !paused && !question && !result;
+    if (live) sound.engineUpdate('mobil', hud.speed / Math.max(1, hud.topSpeed), true, hud.boosting);
+    else sound.engineStop();
+    if (paused) return;
+    if (hud.phase === 'countdown' && hud.countdown > 0 && hud.countdown !== p.countdown) sound.countdown(false);
+    if (p.phase === 'countdown' && hud.phase === 'racing') sound.countdown(true);
+    if (hud.boosting && !p.boosting) {
+      sound.boost();
+      buzz(30);
+    }
+    if (hud.airborne && !p.airborne) sound.jump();
+    if (hud.driftTier > p.driftTier && hud.drifting) sound.combo(hud.driftTier);
+    if (hud.item && !p.item) sound.pick();
+    if (hud.shield && !p.shield) sound.collect();
+    if ((hud.slowed && !p.slowed) || (hud.recovering && !p.recovering)) {
+      sound.oops();
+      buzz([40, 30, 40]);
+    }
+    if (hud.lap > p.lap && hud.phase === 'racing') sound.checkpoint();
+  }, [hud, started, paused, question, result]);
+
+  useEffect(() => {
+    if (!result) return;
+    if (result.place <= 3) sound.win();
+    else sound.cheer();
+  }, [result]);
+
   const resetLearning = useCallback(() => {
     queueRef.current = new QuestionQueue(missions, Date.now() & 0xffff);
     tallyRef.current = { ...EMPTY_TALLY, planned: GREEN_VALLEY.knowledgeGates.length * GREEN_VALLEY.laps };
@@ -87,7 +143,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   }, [missions]);
 
   useEffect(() => {
-    if (!started || !kartClass || !hostRef.current) return;
+    if (!started || !karakter || !hostRef.current) return;
     let cancelled = false;
     setReady(false);
     setLoadError('');
@@ -101,7 +157,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
         const bridge = createKartGame({
           parent: hostRef.current,
           track: GREEN_VALLEY,
-          kartClass,
+          karakter,
           input,
           reducedMotion,
           mode,
@@ -141,7 +197,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
       bridgeRef.current = null;
       input.releaseAll();
     };
-  }, [started, kartClass, mode, level, input, reducedMotion, resetLearning, gameId]);
+  }, [started, karakter, mode, level, input, reducedMotion, resetLearning, gameId]);
 
   useEffect(() => {
     const auto = () => {
@@ -171,7 +227,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
 
   const backToMenu = () => {
     setStarted(false);
-    setKartClass(null);
+    setKarakter(null);
     setQuestion(null);
     setResult(null);
     setPaused(false);
@@ -184,6 +240,8 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     if (id) seenRef.current.add(id);
     t.asked += 1;
     t.maxScore += question?.mission.points ?? 0;
+    if (correct) sound.correct();
+    else sound.wrong();
     if (correct) {
       t.correct += 1;
       t.score += points;
@@ -196,7 +254,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     bridgeRef.current?.resolveChallenge(outcome);
   }
 
-  if (!started || !kartClass) {
+  if (!started || !karakter) {
     return (
       <div className="min-h-screen bg-[#fcfbfa] p-4 flex items-center justify-center">
         <div className="w-full max-w-md rounded-2xl border border-[#e5e0da] bg-white p-5 space-y-4">
@@ -231,19 +289,26 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
               ))}
             </div>
           </div>
+          <ControlModeSwitch
+            flickHint="Jentik kiri atau kanan di layar untuk berbelok, lepas jari untuk lurus. Jentik ke atas untuk Turbo. Gas otomatis."
+            buttonsHint="Tombol panah kiri dan kanan besar di kiri bawah. Gas otomatis; tahan REM untuk mengerem."
+            joystickHint="Sentuh dan geser kiri atau kanan di mana saja, joystick muncul di jarimu. Tarik ke atas untuk Turbo. Gas otomatis."
+          />
           <div>
-            <p className="text-xs font-bold text-zinc-700 mb-1.5">Pilih kart</p>
-            <div className="grid gap-2">
-              {KART_CLASS_LIST.map(c => (
-                <button key={c} type="button" onClick={() => { setKartClass(c); setStarted(true); }} className="gs-kartu-biru p-3 text-left hover:brightness-95 transition">
-                  <span className="block text-sm font-black text-[#080b14]">{KART_CLASSES[c].label}</span>
-                  <span className="block text-xs text-zinc-700">{CLASS_TEXT[c]}</span>
+            <p className="text-xs font-bold text-zinc-700 mb-1.5">Pilih pembalap</p>
+            <div className="grid grid-cols-3 gap-2">
+              {KARAKTER_LIST.map(c => (
+                <button key={c} type="button" onClick={() => { sound.countdown(false); setKarakter(c); setStarted(true); }} className="gs-kartu-biru p-2 text-center hover:brightness-95 transition">
+                  <img src={`/assets/kart/${c}-potret.webp`} alt={KARAKTER[c].nama} className="mx-auto h-20 w-auto object-contain" loading="lazy" />
+                  <span className="block text-sm font-black text-[#080b14]">{KARAKTER[c].nama}</span>
+                  <span className="block text-[10px] font-bold text-[#0369a1]">{KARAKTER[c].jenjang}</span>
+                  <span className="block text-[10px] leading-tight text-zinc-700 mt-0.5">{KARAKTER[c].ciri}</span>
                 </button>
               ))}
             </div>
           </div>
-          <p className="text-[11px] text-zinc-500">Keyboard: panah atau WASD, Spasi drift, Shift turbo, E pakai item.</p>
-          <p className="text-[11px] text-zinc-500">Model kart oleh Kenney.nl (CC0). <a className="underline" href="/tools/game-studio/?kredit=1" target="_blank" rel="noopener noreferrer">Kredit aset</a></p>
+          <p className="text-[11px] text-zinc-500">Keyboard: panah atau A/D untuk belok, S rem, Spasi drift, Shift turbo, E pakai item. Gas otomatis.</p>
+          <p className="text-[11px] text-zinc-500">Karakter pembalap orisinal Rutusdev. <a className="underline" href="/tools/game-studio/?kredit=1" target="_blank" rel="noopener noreferrer">Kredit aset</a></p>
         </div>
       </div>
     );
@@ -256,6 +321,13 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
       <div ref={hostRef} className="absolute inset-0" />
       {ready && <RaceHUD hud={hud} />}
       <div className="absolute right-2 top-2 z-30 flex gap-2">
+        <button type="button" onClick={() => updatePrefs({ mode: nextCtrlMode(prefs.mode) })} className="gs-btn-secondary flex items-center gap-1 px-2 py-2 text-xs font-bold" aria-label={`Kontrol: ${CTRL_MODE_LABEL[prefs.mode]}. Ketuk untuk ganti`}>
+          {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
+          <span>{CTRL_MODE_LABEL[prefs.mode]}</span>
+        </button>
+        <button type="button" onClick={toggleMute} className="gs-btn-secondary p-2" aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'} aria-pressed={muted}>
+          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+        </button>
         <button type="button" onClick={() => setPause(!paused)} className="gs-btn-secondary p-2" aria-label={paused ? 'Lanjutkan' : 'Jeda'}>
           {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
         </button>
@@ -330,7 +402,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
           </div>
         </div>
       )}
-      {ready && <TouchControls input={input} disabled={blocking} />}
+      {ready && <TouchControls input={input} disabled={blocking} mode={prefs.mode} />}
     </div>
   );
 }
