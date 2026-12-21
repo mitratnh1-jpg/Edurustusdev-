@@ -8,6 +8,9 @@ const customizer = read('web/src/game-studio/components/AvatarCustomizerModal.ts
 const island = read('web/src/game-studio/engine3d/islandAssets.ts');
 const islandGame = read('web/src/game-studio/components/MysteryIsland3D.tsx');
 const manifest = JSON.parse(read('web/public/assets/characters/character-system.json'));
+const bersama = read('web/src/game-studio/karakterBersama.ts');
+const kart = read('web/src/game-studio/games/kart-racing/config/karakter.ts');
+const quizRacing = read('web/src/game-studio/components/QuizRacingGame.tsx');
 assert.match(profile, /ageGroup: AvatarAgeGroup/);
 assert.match(profile, /skinTone: AvatarSkinTone/);
 assert.match(profile, /rutusdev_avatar_profile_v1/);
@@ -27,4 +30,16 @@ assert.match(islandGame, /skinTone: avatarProfile\.skinTone, ageGroup: avatarPro
 assert.match(islandGame, /faceExpression = !grounded \? 'surprised'/);
 assert.deepEqual(manifest.variants.ageGroup, ['sd', 'smp', 'sma-smk']);
 assert.equal(manifest.integrations.length, 6);
-console.log('PASS shared character system source checks (18 assertions)');
+assert.match(bersama, /KARAKTER_URUT: KarakterId\[\] = \['rutu', 'arka', 'kira', 'dina'\]/);
+assert.equal((bersama.match(/gender: 'laki'/g) || []).length, 2);
+assert.equal((bersama.match(/gender: 'perempuan'/g) || []).length, 2);
+assert.match(profile, /karakter: KarakterId/);
+assert.match(renderer, /KARAKTER_BERSAMA\[/);
+assert.match(island, /karakter\?: KarakterId/);
+assert.match(islandGame, /karakter: avatarProfile\.karakter/);
+assert.match(customizer, /Pilih Karakter/);
+assert.match(companion, /karakter/);
+assert.match(kart, /KARAKTER_LIST: KarakterId\[\] = KARAKTER_URUT/);
+assert.match(quizRacing, /KARAKTER_URUT\.filter/);
+assert.deepEqual(manifest.characters.map(c => c.id), ['rutu', 'arka', 'kira', 'dina']);
+console.log('PASS shared character system source checks (30 assertions)');

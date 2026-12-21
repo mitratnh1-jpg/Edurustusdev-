@@ -1,0 +1,246 @@
+{
+  "project": "Rutusdev Game Studio",
+  "package": "Shared Character Pack 02 (RUTU, ARKA, KIRA, DINA)",
+  "art_direction": "chibi 3D render, pembalap anak berbaju balap, empat kart warna berbeda",
+  "characters": [
+    {
+      "name": "RUTU",
+      "gender": "laki-laki",
+      "identity": "kart biru-kuning, huruf R, rambut cokelat acak"
+    },
+    {
+      "name": "ARKA",
+      "gender": "laki-laki",
+      "identity": "kart merah, huruf A, rambut cokelat runcing"
+    },
+    {
+      "name": "KIRA",
+      "gender": "perempuan",
+      "identity": "kart merah muda, huruf K, kuncir kuda dengan ikat rambut merah muda"
+    },
+    {
+      "name": "DINA",
+      "gender": "perempuan",
+      "identity": "kart kuning emas, huruf D, rambut ikal sebahu dengan bando kuning"
+    }
+  ],
+  "views_per_character": 4,
+  "views": [
+    "front",
+    "front-three-quarter",
+    "side",
+    "rear"
+  ],
+  "important_limitations": [
+    "Latar dihapus otomatis (u2net); periksa ulang tepi bila sumber diganti.",
+    "Pose samping dan depan-3/4 disimpan menghadap kiri; skrip mencerminkannya untuk arah kanan.",
+    "Hanya RUTU yang punya lembar ekspresi wajah di sumber."
+  ],
+  "assets": [
+    {
+      "id": "GS-CHAR-RUTU-FRONT",
+      "character": "RUTU",
+      "gender": "laki-laki",
+      "view": "front",
+      "file": "characters/rutu_front.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-RUTU-FRONT-THREE-QUARTER",
+      "character": "RUTU",
+      "gender": "laki-laki",
+      "view": "front-three-quarter",
+      "file": "characters/rutu_front-three-quarter.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-RUTU-SIDE",
+      "character": "RUTU",
+      "gender": "laki-laki",
+      "view": "side",
+      "file": "characters/rutu_side.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-RUTU-REAR",
+      "character": "RUTU",
+      "gender": "laki-laki",
+      "view": "rear",
+      "file": "characters/rutu_rear.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-ARKA-FRONT",
+      "character": "ARKA",
+      "gender": "laki-laki",
+      "view": "front",
+      "file": "characters/arka_front.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-ARKA-FRONT-THREE-QUARTER",
+      "character": "ARKA",
+      "gender": "laki-laki",
+      "view": "front-three-quarter",
+      "file": "characters/arka_front-three-quarter.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-ARKA-SIDE",
+      "character": "ARKA",
+      "gender": "laki-laki",
+      "view": "side",
+      "file": "characters/arka_side.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-ARKA-REAR",
+      "character": "ARKA",
+      "gender": "laki-laki",
+      "view": "rear",
+      "file": "characters/arka_rear.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-KIRA-FRONT",
+      "character": "KIRA",
+      "gender": "perempuan",
+      "view": "front",
+      "file": "characters/kira_front.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-KIRA-FRONT-THREE-QUARTER",
+      "character": "KIRA",
+      "gender": "perempuan",
+      "view": "front-three-quarter",
+      "file": "characters/kira_front-three-quarter.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-KIRA-SIDE",
+      "character": "KIRA",
+      "gender": "perempuan",
+      "view": "side",
+      "file": "characters/kira_side.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-KIRA-REAR",
+      "character": "KIRA",
+      "gender": "perempuan",
+      "view": "rear",
+      "file": "characters/kira_rear.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-DINA-FRONT",
+      "character": "DINA",
+      "gender": "perempuan",
+      "view": "front",
+      "file": "characters/dina_front.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-DINA-FRONT-THREE-QUARTER",
+      "character": "DINA",
+      "gender": "perempuan",
+      "view": "front-three-quarter",
+      "file": "characters/dina_front-three-quarter.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-DINA-SIDE",
+      "character": "DINA",
+      "gender": "perempuan",
+      "view": "side",
+      "file": "characters/dina_side.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-DINA-REAR",
+      "character": "DINA",
+      "gender": "perempuan",
+      "view": "rear",
+      "file": "characters/dina_rear.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg (lembar desain karakter dari pemilik proyek)",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis, diperiksa di latar gelap dan terang"
+    },
+    {
+      "id": "GS-CHAR-RUTU-EKSPRESI-FOKUS",
+      "character": "RUTU",
+      "view": "bust",
+      "file": "ekspresi/rutu_fokus.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis"
+    },
+    {
+      "id": "GS-CHAR-RUTU-EKSPRESI-SENANG",
+      "character": "RUTU",
+      "view": "bust",
+      "file": "ekspresi/rutu_senang.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis"
+    },
+    {
+      "id": "GS-CHAR-RUTU-EKSPRESI-KAGET",
+      "character": "RUTU",
+      "view": "bust",
+      "file": "ekspresi/rutu_kaget.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis"
+    },
+    {
+      "id": "GS-CHAR-RUTU-EKSPRESI-MARAH",
+      "character": "RUTU",
+      "view": "bust",
+      "file": "ekspresi/rutu_marah.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis"
+    },
+    {
+      "id": "GS-CHAR-RUTU-EKSPRESI-MENANG",
+      "character": "RUTU",
+      "view": "bust",
+      "file": "ekspresi/rutu_menang.png",
+      "source": "dipotong dari source/lembar-karakter-asli.jpg",
+      "license": "Karya milik proyek Rutusdev",
+      "production_status": "cut-out matte otomatis"
+    }
+  ]
+}

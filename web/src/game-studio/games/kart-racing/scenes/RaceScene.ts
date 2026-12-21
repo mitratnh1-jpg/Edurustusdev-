@@ -11,7 +11,7 @@ import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
-import { RODA_ANCHOR, RODA_DIAMETER, RODA_FRAMES, RODA_UKURAN, rodaAnchorId } from '../config/roda';
+import { RODA_ANCHOR, RODA_FRAMES, RODA_UKURAN, rodaAnchorId, rodaDiameter } from '../config/roda';
 import { SPRITE_BASE, SPRITE_FRAME, spriteFrame } from '../config/sprites';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
@@ -962,7 +962,7 @@ export class RaceScene extends Phaser.Scene {
     const cs = Math.cos(rot), sn = Math.sin(rot);
     anchors.forEach(([ax, ay], i) => {
       const ox = (ax - 96) * scale, oy = (ay - 192 * 0.84) * scale;
-      r.wheels[i].setFrame(fr).setDisplaySize(RODA_DIAMETER * scale, RODA_DIAMETER * scale)
+      r.wheels[i].setFrame(fr).setDisplaySize(rodaDiameter(r.sheet) * scale, rodaDiameter(r.sheet) * scale)
         .setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot).setDepth(depth + 0.0000015).setVisible(true);
     });
   }

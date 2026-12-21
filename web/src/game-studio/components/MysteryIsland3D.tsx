@@ -412,7 +412,7 @@ export function MysteryIsland3D({
     const avMeta = AVATAR_OPTIONS.find(a => a.id === avatarRef.current) || AVATAR_OPTIONS[0];
     const avatarProfile = getAvatarProfile();
     const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat, {
-      skinTone: avatarProfile.skinTone, ageGroup: avatarProfile.ageGroup, gender: avatarProfile.gender,
+      skinTone: avatarProfile.skinTone, ageGroup: avatarProfile.ageGroup, gender: avatarProfile.gender, karakter: avatarProfile.karakter,
     });
     let px = layout.spawnPos.x;
     let pz = layout.spawnPos.z;

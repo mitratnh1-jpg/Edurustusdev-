@@ -1,19 +1,94 @@
 {
   "system": "Rutusdev Edu Shared Character System",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "rendering": "procedural-2d-canvas-and-threejs",
   "profileStorage": "localStorage:rutusdev_avatar_profile_v1",
   "variants": {
-    "gender": ["laki", "perempuan"],
-    "ageGroup": ["sd", "smp", "sma-smk"],
-    "skinTone": ["cerah", "kuning-langsat", "sawo-matang", "gelap"],
-    "style": ["klasik", "petualang"],
-    "roles": ["penjelajah", "cendekia", "ilmuwan", "teknisi", "pemandu"]
+    "gender": [
+      "laki",
+      "perempuan"
+    ],
+    "ageGroup": [
+      "sd",
+      "smp",
+      "sma-smk"
+    ],
+    "skinTone": [
+      "cerah",
+      "kuning-langsat",
+      "sawo-matang",
+      "gelap"
+    ],
+    "style": [
+      "klasik",
+      "petualang"
+    ],
+    "roles": [
+      "penjelajah",
+      "cendekia",
+      "ilmuwan",
+      "teknisi",
+      "pemandu"
+    ]
   },
-  "expressions": ["neutral", "happy", "focused", "surprised", "excited", "worried", "sad"],
-  "poses": ["idle", "walk", "run", "jump", "fall", "interact", "think", "celebrate", "hurt", "defeat"],
-  "integrations": [
-    "platform-adventure", "sort-match", "mystery-escape", "quiz-racing", "kart-racing", "mystery-island-3d"
+  "expressions": [
+    "neutral",
+    "happy",
+    "focused",
+    "surprised",
+    "excited",
+    "worried",
+    "sad"
   ],
-  "notes": "Karakter 2D dirender secara prosedural oleh characterRenderer.ts; model Mystery Island 3D memakai profil yang sama. Tidak membutuhkan request aset eksternal saat bermain."
+  "poses": [
+    "idle",
+    "walk",
+    "run",
+    "jump",
+    "fall",
+    "interact",
+    "think",
+    "celebrate",
+    "hurt",
+    "defeat"
+  ],
+  "integrations": [
+    "platform-adventure",
+    "sort-match",
+    "mystery-escape",
+    "quiz-racing",
+    "kart-racing",
+    "mystery-island-3d"
+  ],
+  "notes": "Empat karakter bersama (RUTU, ARKA, KIRA, DINA) dipakai di semua game. Karakter 2D dirender prosedural oleh characterRenderer.ts dengan warna rambut, baju, dan kart dari karakterBersama.ts; Mystery Island 3D memakai model dengan ciri rambut yang sama; Kart Racing memakai sprite dari aset-sumber/karakter-kart-02.",
+  "characters": [
+    {
+      "id": "rutu",
+      "nama": "RUTU",
+      "gender": "laki",
+      "style": "klasik",
+      "kart": "biru-kuning"
+    },
+    {
+      "id": "arka",
+      "nama": "ARKA",
+      "gender": "laki",
+      "style": "petualang",
+      "kart": "merah"
+    },
+    {
+      "id": "kira",
+      "nama": "KIRA",
+      "gender": "perempuan",
+      "style": "klasik",
+      "kart": "merah muda"
+    },
+    {
+      "id": "dina",
+      "nama": "DINA",
+      "gender": "perempuan",
+      "style": "petualang",
+      "kart": "kuning"
+    }
+  ]
 }

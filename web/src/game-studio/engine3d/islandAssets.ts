@@ -1,3 +1,4 @@
+import { KARAKTER_BERSAMA, type KarakterId } from '../karakterBersama';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -404,8 +405,10 @@ export function createSparkles(count = 70): SparkleRig {
 
 export function createExplorerModel(
   coatHex: string, scarfHex: string, hatHex: string,
-  options: { skinTone?: 'cerah' | 'kuning-langsat' | 'sawo-matang' | 'gelap'; ageGroup?: 'sd' | 'smp' | 'sma-smk'; gender?: 'laki' | 'perempuan' } = {},
+  options: { skinTone?: 'cerah' | 'kuning-langsat' | 'sawo-matang' | 'gelap'; ageGroup?: 'sd' | 'smp' | 'sma-smk'; gender?: 'laki' | 'perempuan'; karakter?: KarakterId } = {},
 ): ExplorerRig {
+  const kb = options.karakter ? KARAKTER_BERSAMA[options.karakter] : null;
+  if (kb) { coatHex = kb.baju; scarfHex = kb.bajuGaris; options = { ...options, gender: kb.gender }; }
   const group = new THREE.Group();
   const bodyGroup = new THREE.Group();
   group.add(bodyGroup);
@@ -413,11 +416,12 @@ export function createExplorerModel(
 
   const skinColors = { cerah: '#ffe6d2', 'kuning-langsat': '#f6d2ad', 'sawo-matang': '#c98e62', gelap: '#8d5a3b' } as const;
   const skinMat = std(skinColors[options.skinTone || 'sawo-matang'], 0.62);
-  const hairMat = std(options.gender === 'perempuan' ? '#3d1e16' : '#2d2019', 0.88);
+  const hairMat = std(kb ? kb.rambut : options.gender === 'perempuan' ? '#3d1e16' : '#2d2019', 0.88);
+  const aksenMat = std(kb ? kb.aksen : scarfHex, 0.5);
   const coatMat = std(coatHex, 0.68, 0.02);
   const scarfMat = std(scarfHex, 0.58);
   const hatMat = std(hatHex, 0.74, 0.02);
-  const pantMat = std('#314159', 0.84);
+  const pantMat = std(kb ? kb.baju : '#314159', 0.84);
   const bootMat = std('#5c3012', 0.5, 0.05);
   const soleMat = std('#1e1b18', 0.9);
   const packMat = std('#b4541a', 0.72);
@@ -527,11 +531,48 @@ export function createExplorerModel(
   bangL.position.set(-0.14, 0.42, 0.26);
   const bangR = bangL.clone();
   bangR.position.x = 0.14;
-  if (options.gender === 'perempuan') {
+  if (options.gender === 'perempuan' && kb?.id !== 'dina') {
     const ponytail = shadowed(sphere(0.15, hairMat, 0.78, 1.55, 0.9, 12));
     ponytail.position.set(-0.2, 0.08, -0.27);
     ponytail.rotation.z = -0.22;
     headGroup.add(ponytail);
+    if (kb) {
+      const ikat = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.03, 8, 16), aksenMat);
+      ikat.position.set(-0.17, 0.27, -0.27);
+      ikat.rotation.y = Math.PI / 2;
+      headGroup.add(ikat);
+    }
+  }
+  if (kb) {
+    const atas = shadowed(sphere(0.335, hairMat, 1.03, 0.62, 1.0, 18));
+    atas.position.set(0, 0.47, -0.02);
+    headGroup.add(atas);
+    if (kb.id === 'arka') {
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const duri = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 6), hairMat));
+        duri.position.set(Math.cos(a) * 0.2, 0.62, Math.sin(a) * 0.2 - 0.02);
+        duri.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+        headGroup.add(duri);
+      }
+    } else if (kb.id === 'rutu') {
+      const tufts: Array<[number, number, number]> = [[-0.16, 0.6, 0.12], [0.02, 0.66, 0.16], [0.18, 0.6, 0.1], [0.08, 0.64, -0.14]];
+      for (const [x, y, z] of tufts) {
+        const t = shadowed(sphere(0.11, hairMat, 1, 0.7, 1, 10));
+        t.position.set(x, y, z);
+        headGroup.add(t);
+      }
+    } else if (kb.id === 'dina') {
+      for (const sx of [-1, 1]) {
+        const sisi = shadowed(sphere(0.17, hairMat, 0.85, 1.5, 0.95, 12));
+        sisi.position.set(sx * 0.3, 0.12, -0.04);
+        headGroup.add(sisi);
+      }
+      const bando = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 8, 28, Math.PI), aksenMat);
+      bando.position.set(0, 0.3, 0.02);
+      bando.rotation.x = -0.35;
+      headGroup.add(bando);
+    }
   }
 
   const eyeGroup = new THREE.Group();
@@ -580,8 +621,8 @@ export function createExplorerModel(
   headGroup.add(
     head, earL, earR, hairBack, bangL, bangR,
     eyeGroup, browL, browR, cheekL, cheekR, mouth,
-    crown, brim, brimEdge, hatBand, hatBadge,
   );
+  if (!kb) headGroup.add(crown, brim, brimEdge, hatBand, hatBadge);
 
   const makeArm = (xSign: number) => {
     const shoulder = new THREE.Group();
