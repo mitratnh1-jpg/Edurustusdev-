@@ -19,6 +19,8 @@ var jari_drift := -1
 var tampil := true
 var hemat := false
 var tombol_grafik: Button
+var tombol_suara: Button
+var suara_aktif := true
 
 func pasang(drive: DriveInput) -> void:
 	kontrol = drive
@@ -40,7 +42,7 @@ func _skala() -> float:
 func _bangun_bilah_atas() -> void:
 	panel = PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -450
+	panel.offset_left = -580
 	panel.offset_top = 10
 	panel.offset_right = -10
 	var baris := HBoxContainer.new()
@@ -54,6 +56,10 @@ func _bangun_bilah_atas() -> void:
 	tombol_grafik.custom_minimum_size = Vector2(110, 56)
 	tombol_grafik.pressed.connect(_ganti_grafik)
 	baris.add_child(tombol_grafik)
+	tombol_suara = Button.new()
+	tombol_suara.custom_minimum_size = Vector2(120, 56)
+	tombol_suara.pressed.connect(_ganti_suara)
+	baris.add_child(tombol_suara)
 	var kurang := Button.new()
 	kurang.text = "-"
 	kurang.custom_minimum_size = Vector2(56, 56)
@@ -76,6 +82,7 @@ func _segarkan_teks() -> void:
 	tombol_mode.text = kontrol.nama_mode()
 	label_sensitivitas.text = "Sens %.1f" % sensitivitas
 	tombol_grafik.text = "Grafik: Hemat" if hemat else "Grafik: Tinggi"
+	tombol_suara.text = "Suara: Hidup" if suara_aktif else "Suara: Mati"
 
 func _ganti_mode() -> void:
 	kontrol.mode = (kontrol.mode + 1) % 3
@@ -92,6 +99,12 @@ func _ganti_grafik() -> void:
 static func terapkan_grafik(vp: Viewport, mode_hemat: bool) -> void:
 	vp.scaling_3d_scale = 0.7 if mode_hemat else 1.0
 
+func _ganti_suara() -> void:
+	suara_aktif = not suara_aktif
+	AudioServer.set_bus_mute(0, not suara_aktif)
+	_segarkan_teks()
+	_simpan()
+
 func _ubah_sensitivitas(delta: float) -> void:
 	sensitivitas = clampf(snappedf(sensitivitas + delta, 0.1), 0.5, 1.5)
 	_segarkan_teks()
@@ -104,6 +117,8 @@ func _muat() -> void:
 	sensitivitas = clampf(float(cfg.get_value("kontrol", "sensitivitas", 1.0)), 0.5, 1.5)
 	kontrol.mode = clampi(int(cfg.get_value("kontrol", "mode", DriveInput.Mode.AUTO_GAS)), 0, 2)
 	hemat = bool(cfg.get_value("grafik", "hemat", false))
+	suara_aktif = bool(cfg.get_value("suara", "aktif", true))
+	AudioServer.set_bus_mute(0, not suara_aktif)
 	terapkan_grafik(get_viewport(), hemat)
 
 func _simpan() -> void:
@@ -111,6 +126,7 @@ func _simpan() -> void:
 	cfg.set_value("kontrol", "sensitivitas", sensitivitas)
 	cfg.set_value("kontrol", "mode", kontrol.mode)
 	cfg.set_value("grafik", "hemat", hemat)
+	cfg.set_value("suara", "aktif", suara_aktif)
 	cfg.save(BERKAS_PENGATURAN)
 
 func jari_radius_stik() -> float:

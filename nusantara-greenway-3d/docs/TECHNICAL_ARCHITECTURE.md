@@ -43,3 +43,7 @@ Game ini bisa dimainkan di browser pada `/game/greenway-3d/`. Ekspor memakai God
 - `index.wasm` mentah 35 MB melebihi batas 25 MiB berkas statis Cloudflare, jadi disimpan sebagai `index.wasm.gz` (sekitar 8 MB). `web-shell/mulai.js` mengunduh berkas gz itu dan mendekompresnya di browser dengan `DecompressionStream`, lalu menyerahkannya ke mesin Godot.
 - `web-shell/` adalah halaman pembungkus buatan sendiri (tanpa skrip inline) agar patuh CSP. `web/public/_headers` punya aturan khusus untuk path ini: CSP diganti agar mengizinkan `wasm-unsafe-eval`.
 - Template ekspor yang dipakai: `web_nothreads_release.zip` dari Godot 4.3-stable.
+
+## Suara
+
+Semua suara dibuat sendiri dengan sintesis (`tools/buat_suara.py`, hasilnya di `assets/audio/*.wav`, total sekitar 180 KB), tanpa aset pihak lain. `scripts/core/audio_manager.gd` memutar: mesin (loop, nada naik mengikuti kecepatan), desis drift (loop, volume mengikuti status drift), hitung mundur dan "mulai", boost, benturan (terdeteksi dari penurunan kecepatan mendadak), penanda putaran, dan finis. Tombol "Suara" di bilah atas menyalakan atau mematikan bus utama dan tersimpan di `user://pengaturan.cfg`. Uji: `tests/smoke_suara.gd`.
