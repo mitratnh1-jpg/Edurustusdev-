@@ -14,6 +14,7 @@ import type { ChallengeOutcome, HudSnapshot, KartGameBridge, KartGameEvent, Race
 import { QuestionQueue } from './learning/QuestionAdapter';
 import { buildSnapshot, type LearningTally } from './learning/ProgressAdapter';
 import { SAMPLE_MISSIONS } from './learning/sampleMissions';
+import { awardRace, loadRaceProgress, saveRaceProgress, type RaceAward, type RaceProgressRecord } from './learning/RaceProgression';
 import { GREEN_VALLEY } from './track/greenValley';
 import { KnowledgePanel } from './ui/KnowledgePanel';
 import { RaceHUD, fmtTime } from './ui/RaceHUD';
@@ -61,6 +62,8 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<RaceResult | null>(null);
+  const [career, setCareer] = useState<RaceProgressRecord>(() => loadRaceProgress(gameId));
+  const [lastAward, setLastAward] = useState<RaceAward | null>(null);
   const [loadError, setLoadError] = useState('');
   const [ready, setReady] = useState(false);
   const [question, setQuestion] = useState<{ mission: Mission; label: string } | null>(null);
@@ -73,6 +76,11 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   const completedRef = useRef(false);
   const seenRef = useRef<Set<string>>(new Set());
   const callbacksRef = useRef({ onProgress, onComplete });
+
+  useEffect(() => {
+    setCareer(loadRaceProgress(gameId));
+    setLastAward(null);
+  }, [gameId]);
   callbacksRef.current = { onProgress, onComplete };
 
   const reducedMotion = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
@@ -148,6 +156,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     setReady(false);
     setLoadError('');
     setResult(null);
+    setLastAward(null);
     setPaused(false);
     pausedRef.current = false;
     resetLearning();
@@ -174,6 +183,10 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
                 setQuestion({ mission: m, label: `Gerbang ${e.index + 1} · Putaran ${e.lap + 1}` });
               } else if (e.type === 'race:finished') {
                 setResult(e.result);
+                const award = awardRace(e.result, loadRaceProgress(gameId));
+                saveRaceProgress(gameId, award.record);
+                setCareer(award.record);
+                setLastAward(award);
                 if (mode === 'knowledge' && !completedRef.current) {
                   completedRef.current = true;
                   const t = tallyRef.current;
@@ -220,6 +233,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
 
   const restart = () => {
     setResult(null);
+    setLastAward(null);
     resetLearning();
     setPause(false);
     bridgeRef.current?.restart();
@@ -267,6 +281,16 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             <button type="button" onClick={onExit} className="gs-btn-danger p-2 shrink-0" aria-label="Tutup">
               <X className="w-4 h-4" />
             </button>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div><p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Karier lokal</p><p className="text-sm font-black text-emerald-950">{career.title}</p></div>
+              <div className="text-right"><p className="text-lg font-black text-emerald-950">{career.careerPoints} XP</p><p className="text-[10px] text-emerald-800">{career.races} balapan</p></div>
+            </div>
+            <div className="flex flex-wrap gap-3 text-[11px] font-semibold text-emerald-900">
+              <span>🥇 {career.gold}</span><span>🥈 {career.silver}</span><span>🥉 {career.bronze}</span><span>Rekor posisi #{career.bestPlace === 99 ? '—' : career.bestPlace}</span>
+            </div>
+            <p className="text-[10px] text-emerald-800">Progres tersimpan di perangkat ini, tanpa akun atau server tambahan.</p>
           </div>
           <div>
             <p className="text-xs font-bold text-zinc-700 mb-1.5">Mode balapan</p>
@@ -377,6 +401,11 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/50 p-3 overflow-y-auto">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 space-y-3 my-auto">
             <h2 className="text-lg font-black text-[#080b14]">{result.place === 1 ? 'Juara 1!' : `Finis posisi ${result.place}`}</h2>
+            {lastAward && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <div className="flex items-center justify-between gap-2"><div><p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Medali balapan</p><p className="text-base font-black text-amber-950">{lastAward.medal === 'gold' ? '🥇 Emas' : lastAward.medal === 'silver' ? '🥈 Perak' : lastAward.medal === 'bronze' ? '🥉 Perunggu' : '🏁 Finisher'}</p></div><p className="text-xl font-black text-amber-950">+{lastAward.points} XP</p></div>
+              <p className="mt-1 text-xs font-semibold text-amber-900">Gelar: {lastAward.title} · Total {lastAward.record.careerPoints} XP</p>
+              <p className="mt-1 text-[10px] text-amber-800">Bonus: +25 XP tanpa tabrakan, +10 XP jika memakai jalur pintas.</p>
+            </div>}
             <ol className="text-sm space-y-1">
               {result.standings.map(s => (
                 <li key={s.name} className={`flex justify-between rounded-lg px-2 py-1 ${s.isPlayer ? 'bg-sky-100 font-black' : 'bg-zinc-50'}`}>

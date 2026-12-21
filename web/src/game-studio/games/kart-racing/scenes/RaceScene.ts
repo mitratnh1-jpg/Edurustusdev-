@@ -56,6 +56,9 @@ interface Racer {
   finishTime: number;
   lastInShortcut: boolean;
   obstacleCooldown: number;
+  wasInPuddle: boolean;
+  wasNearBridge: boolean;
+  wasInGust: boolean;
 }
 
 const COUNTDOWN = 3;
@@ -101,6 +104,7 @@ export class RaceScene extends Phaser.Scene {
   private jumps = 0;
   private itemsUsed = 0;
   private shortcutsUsed = 0;
+  private bridgeS = 0;
   private respawns = 0;
   private wasDrifting = false;
   private lastTier = 0;
@@ -163,7 +167,7 @@ export class RaceScene extends Phaser.Scene {
       id, name, isPlayer, color, sheet, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
       lap: new LapSystem(t, sStart),
       ctl: pers ? new RivalController(pers, t, this.data0.difficulty, 1000 + id * 31) : null,
-      item: null, finishTime: 0, lastInShortcut: false, obstacleCooldown: 0,
+      item: null, finishTime: 0, lastInShortcut: false, obstacleCooldown: 0, wasInPuddle: false, wasNearBridge: false, wasInGust: false,
     };
   }
 
@@ -290,6 +294,7 @@ export class RaceScene extends Phaser.Scene {
     }
 
     const bridgeS = drawNusantaraWaterCrossing(g, t);
+    this.bridgeS = bridgeS;
 
     for (let i = 0; i < m; i++) {
       const a = pts[i];
@@ -338,6 +343,7 @@ export class RaceScene extends Phaser.Scene {
 
     // Rintangan lintasan: batang kayu dan batu sungai. Dekorasi ini punya collision gameplay.
     for (const obstacle of t.def.obstacles ?? []) {
+      if (obstacle.id === 'log-village-1') continue; // Rendered dynamically in the race loop.
       const p = t.pointAt(obstacle.s);
       const x = p.x + p.nx * obstacle.d;
       const y = p.y + p.ny * obstacle.d;
@@ -556,17 +562,51 @@ export class RaceScene extends Phaser.Scene {
 
       const beforeCollide = k.collideTimer;
       const wasAir = k.grounded;
-      stepKart(k, input, r.cfg, t, step);
+      const inPuddle = this.isPuddle(k.s, k.d);
+      const wetRoad = this.isRainActive();
+      const inGust = this.isWindGustActive() && this.isInGustZone(k.s, k.d);
+      const handling = wetRoad || inPuddle || inGust ? {
+        ...r.cfg,
+        topSpeed: r.cfg.topSpeed * (inPuddle ? 0.92 : wetRoad ? 0.98 : 1),
+        grip: r.cfg.grip * (inPuddle ? 0.66 : inGust ? 0.9 : 0.86),
+        driftGrip: r.cfg.driftGrip * (inPuddle ? 0.72 : inGust ? 0.94 : 0.88),
+        steerResponse: r.cfg.steerResponse * (inPuddle ? 0.9 : inGust ? 0.94 : 0.96),
+      } : r.cfg;
+      stepKart(k, input, handling, t, step);
+      if (inGust) {
+        // A mild lateral push makes the gust noticeable without overpowering touch steering.
+        k.lateralVelocity += Math.sin(this.clock * 2.4) * 11 * step;
+      }
+      if (inGust && !r.wasInGust) {
+        for (let leaf = 0; leaf < 4; leaf++) {
+          this.spawn({ x: k.x, y: k.y, z: 12 + this.rng() * 12, vx: 35 + this.rng() * 48, vy: (this.rng() - 0.5) * 42, vz: 8, max: 0.5, color: leaf % 2 ? 0x84cc16 : 0xfacc15, size: 4 + this.rng() * 2 });
+        }
+      }
+      r.wasInGust = inGust;
+      if (inPuddle && !r.wasInPuddle) {
+        for (let splash = 0; splash < 5; splash++) {
+          this.spawn({ x: k.x, y: k.y, z: 3, vx: (this.rng() - 0.5) * 115, vy: (this.rng() - 0.5) * 115, vz: 18 + this.rng() * 26, max: 0.34, color: 0x9be7f5, size: 3 + this.rng() * 2 });
+        }
+      }
+      r.wasInPuddle = inPuddle;
+      const nearBridge = this.isNearBridge(k.s, k.d);
+      if (nearBridge && !r.wasNearBridge) {
+        for (let spark = 0; spark < 4; spark++) {
+          this.spawn({ x: k.x, y: k.y, z: 5, vx: (this.rng() - 0.5) * 72, vy: (this.rng() - 0.5) * 72, vz: 12 + this.rng() * 18, max: 0.42, color: 0xfcd58a, size: 3 + this.rng() * 2 });
+        }
+      }
+      r.wasNearBridge = nearBridge;
       r.obstacleCooldown = Math.max(0, r.obstacleCooldown - step);
       if (r.obstacleCooldown <= 0 && k.grounded && !k.shield) {
         for (const obstacle of t.def.obstacles ?? []) {
           let ds = Math.abs(k.s - obstacle.s);
           ds = Math.min(ds, t.length - ds);
-          const dd = Math.abs(k.d - obstacle.d);
+          const obstacleD = this.obstacleLateralPosition(obstacle.id, obstacle.d);
+          const dd = Math.abs(k.d - obstacleD);
           if (ds < obstacle.radius + 20 && dd < obstacle.radius + 22) {
             k.slowTimer = Math.max(k.slowTimer, obstacle.kind === 'log' ? 0.85 : 0.6);
             k.collideTimer = Math.max(k.collideTimer, 0.28);
-            k.lateralVelocity += (k.d >= obstacle.d ? 1 : -1) * 95;
+            k.lateralVelocity += (k.d >= obstacleD ? 1 : -1) * 95;
             r.obstacleCooldown = 0.65;
             break;
           }
@@ -579,10 +619,15 @@ export class RaceScene extends Phaser.Scene {
         this.wasDrifting = k.drifting;
         this.lastTier = k.driftTier;
         this.topSpeed = Math.max(this.topSpeed, k.speed);
-        const inSc = k.onDirt && t.def.shortcuts.some(sc => ((k.s - sc.s + t.length) % t.length) < sc.length);
-        if (inSc && !r.lastInShortcut) this.shortcutsUsed++;
-        r.lastInShortcut = inSc;
       }
+      const inSc = k.onDirt && t.def.shortcuts.some(sc => ((k.s - sc.s + t.length) % t.length) < sc.length);
+      if (inSc && !r.lastInShortcut) {
+        if (r.isPlayer) this.shortcutsUsed++;
+        // A shortcut is a deliberate risk: reward entry once, not every frame.
+        k.boostTimer = Math.max(k.boostTimer, 0.42);
+        k.turboEnergy = Math.min(1, k.turboEnergy + 0.12);
+      }
+      r.lastInShortcut = inSc;
       if (k.needsRespawn) {
         respawnKart(k, t);
         if (r.isPlayer) this.respawns++;
@@ -728,6 +773,31 @@ export class RaceScene extends Phaser.Scene {
       g.fillStyle(0xfef08a, 0.25 + (Math.sin(phase * 2) + 1) * 0.25);
       g.fillCircle(q.sx, q.sy, 2.2);
     }
+    // A few directional leaves announce the active valley gust without flooding the screen.
+    if (this.isWindGustActive()) {
+      const gust = t.pointAt(t.length * 0.68);
+      for (let i = 0; i < 8; i++) {
+        const phase = this.clock * 3.2 + i * 1.7;
+        const along = Math.sin(phase) * 150;
+        const side = Math.cos(phase * 0.7) * 58;
+        const x = gust.x + gust.tx * along + gust.nx * side;
+        const y = gust.y + gust.ty * along + gust.ny * side;
+        const q = worldToScreen(x, y, 24 + (i % 3) * 7);
+        g.fillStyle(i % 2 ? 0xa3e635 : 0xfacc15, 0.72);
+        g.fillEllipse(q.sx, q.sy, 9, 4);
+      }
+    }
+    // Screen-near rain streaks keep the effect readable without filling the whole world with particles.
+    if (this.isRainActive()) {
+      const center = worldToScreen(this.player.k.x, this.player.k.y, 90);
+      for (let i = 0; i < 24; i++) {
+        const phase = this.clock * 145 + i * 73.7;
+        const x = center.sx + Math.sin(phase * 0.013) * 420 + ((i * 67) % 360) - 180;
+        const y = center.sy + Math.cos(phase * 0.009) * 260 + ((i * 43) % 260) - 130;
+        g.lineStyle(2, 0xdff7ff, 0.34);
+        g.lineBetween(x, y, x - 7, y + 15);
+      }
+    }
   }
 
   private lerpState(r: Racer): { x: number; y: number; h: number; z: number } {
@@ -826,6 +896,47 @@ export class RaceScene extends Phaser.Scene {
     }
   }
 
+  /** The crossing zone wraps safely across the start/finish seam. */
+  private isNearBridge(s: number, d: number): boolean {
+    const delta = Math.abs(s - this.bridgeS);
+    const wrapped = Math.min(delta, this.track.length - delta);
+    return wrapped < 132 && Math.abs(d) < this.track.def.halfWidth + 36;
+  }
+
+  /** Rain is a deterministic light weather cycle; no timers or network state are required. */
+  private isRainActive(): boolean {
+    const cycle = this.clock % 42;
+    return cycle >= 20 && cycle < 32;
+  }
+
+  /** A short, repeatable valley gust window; its force is deliberately mild for touch controls. */
+  private isWindGustActive(): boolean {
+    const cycle = this.clock % 56;
+    return cycle >= 34 && cycle < 42;
+  }
+
+  /** Gust corridor is placed on the open hillside section, away from the bridge and puddles. */
+  private isInGustZone(s: number, d: number): boolean {
+    const center = this.track.length * 0.68;
+    const delta = Math.abs(s - center);
+    const wrapped = Math.min(delta, this.track.length - delta);
+    return wrapped < 118 && Math.abs(d) < this.track.def.halfWidth + 8;
+  }
+
+  /** Two shallow puddles sit just beyond the river bridge, one on each side of the racing line. */
+  private isPuddle(s: number, d: number): boolean {
+    const center = (this.track.length * 0.43 + 185) % this.track.length;
+    const delta = Math.abs(s - center);
+    const wrapped = Math.min(delta, this.track.length - delta);
+    return wrapped < 74 && (Math.abs(d - 48) < 54 || Math.abs(d + 48) < 54);
+  }
+
+  /** A single village log sweeps slowly across a bounded lane; physics and visuals share this position. */
+  private obstacleLateralPosition(id: string, baseD: number): number {
+    if (id !== 'log-village-1' || this.data0.reducedMotion) return baseD;
+    return baseD + Math.sin(this.clock * 0.72) * 28;
+  }
+
   private render(dt: number): void {
     const cam = this.cameras.main;
     const pst = this.lerpState(this.player);
@@ -857,6 +968,67 @@ export class RaceScene extends Phaser.Scene {
       pg.strokeRect(c.sx - sz, c.sy - sz, sz * 2, sz * 2);
       label.setVisible(true).setPosition(c.sx, c.sy);
     });
+    for (const obstacle of this.track.def.obstacles ?? []) {
+      if (obstacle.id !== 'log-village-1') continue;
+      const p = this.track.pointAt(obstacle.s);
+      const d = this.obstacleLateralPosition(obstacle.id, obstacle.d);
+      const a = worldToScreen(p.x + p.nx * d, p.y + p.ny * d);
+      const pulse = 0.75 + (Math.sin(this.clock * 3) + 1) * 0.12;
+      pg.fillStyle(0x000000, 0.2);
+      pg.fillEllipse(a.sx, a.sy + 8, 54, 18);
+      pg.fillStyle(0x8b5a2b, 1);
+      pg.fillRoundedRect(a.sx - 27, a.sy - 6, 54, 14, 6);
+      pg.lineStyle(3, 0xd6a66b, pulse);
+      pg.strokeRoundedRect(a.sx - 27, a.sy - 6, 54, 14, 6);
+      pg.fillStyle(0xfef3c7, pulse);
+      pg.fillCircle(a.sx, a.sy - 12, 3);
+    }
+
+    // Shallow puddles are aligned to the road and remain visible in dry weather.
+    const puddleS = (this.track.length * 0.43 + 185) % this.track.length;
+    const puddlePoint = this.track.pointAt(puddleS);
+    for (const lane of [-48, 48]) {
+      const wp = worldToScreen(puddlePoint.x + puddlePoint.nx * lane, puddlePoint.y + puddlePoint.ny * lane, 1);
+      const ripple = 0.88 + Math.sin(this.clock * 2.2 + lane) * 0.08;
+      pg.fillStyle(0x38bdf8, this.isRainActive() ? 0.56 : 0.38);
+      pg.fillEllipse(wp.sx, wp.sy, 76 * ripple, 25 * ripple);
+      pg.lineStyle(2, 0xdaf8ff, this.isRainActive() ? 0.72 : 0.42);
+      pg.strokeEllipse(wp.sx, wp.sy, 76 * ripple, 25 * ripple);
+    }
+
+    // Bridge approach beacons blink in alternating rhythm to make the crossing readable.
+    for (const side of [-1, 1]) {
+      const approach = this.track.pointAt(this.bridgeS + side * 142);
+      const lateral = this.track.def.halfWidth + 28;
+      const worldX = approach.x + approach.nx * lateral;
+      const worldY = approach.y + approach.ny * lateral;
+      const beacon = worldToScreen(worldX, worldY);
+      const active = Math.sin(this.clock * 4 + (side > 0 ? Math.PI : 0)) > 0;
+      pg.fillStyle(0x70452e, 1);
+      pg.fillRect(beacon.sx - 4, beacon.sy - 34, 8, 36);
+      pg.fillStyle(active ? 0xfbbf24 : 0x64748b, active ? 1 : 0.72);
+      pg.fillCircle(beacon.sx, beacon.sy - 38, 7);
+      if (active) {
+        pg.lineStyle(2, 0xfef3c7, 0.55);
+        pg.strokeCircle(beacon.sx, beacon.sy - 38, 12);
+      }
+    }
+
+    // Valley gust markers: visible only while the event is active, with no extra scene objects.
+    if (this.isWindGustActive()) {
+      const gustCenter = this.track.pointAt(this.track.length * 0.68);
+      for (let i = 0; i < 7; i++) {
+        const along = (i - 3) * 48;
+        const x = gustCenter.x + gustCenter.tx * along;
+        const y = gustCenter.y + gustCenter.ty * along;
+        const q = worldToScreen(x, y, 3);
+        const wave = Math.sin(this.clock * 5 + i * 0.8) * 8;
+        pg.lineStyle(2, 0xd9f99d, 0.58);
+        pg.lineBetween(q.sx - 16 + wave, q.sy - 7, q.sx + 16 + wave, q.sy + 7);
+        pg.lineBetween(q.sx - 12 + wave, q.sy + 9, q.sx + 12 + wave, q.sy + 17);
+      }
+    }
+
     for (const tr of this.items.traps) {
       const s = worldToScreen(tr.x, tr.y);
       pg.fillStyle(0x22c55e, 0.85);

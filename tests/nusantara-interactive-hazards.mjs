@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const scene = readFileSync('web/src/game-studio/games/kart-racing/scenes/RaceScene.ts', 'utf8');
+assert.match(scene, /obstacleLateralPosition\(id: string, baseD: number\)/, 'dynamic obstacle position helper exists');
+assert.match(scene, /id !== 'log-village-1'/, 'only designated village log moves');
+assert.match(scene, /Math\.sin\(this\.clock \* 0\.72\) \* 28/, 'movement is bounded and deterministic');
+assert.match(scene, /const obstacleD = this\.obstacleLateralPosition\(obstacle\.id, obstacle\.d\)/, 'collision uses dynamic position');
+assert.match(scene, /if \(obstacle\.id === 'log-village-1'\) continue/, 'static renderer skips moving log');
+assert.match(scene, /obstacle\.id !== 'log-village-1'/, 'dynamic renderer draws moving log');
+assert.match(scene, /strokeRoundedRect\(a\.sx - 27, a\.sy - 6, 54, 14, 6\)/, 'moving hazard has visual highlight');
+console.log('PASS Nusantara interactive hazards source checks (7 assertions)');
