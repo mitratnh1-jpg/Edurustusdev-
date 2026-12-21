@@ -8,6 +8,8 @@ import { CONTOH_JSON_SLIDE, terapkanImporSlide, type ModeImpor } from '../materi
 import { buatPromptKaya, drafDariTeksKaya, kenaliFormatTeks, type DrafKaya } from '../materi/utils/slideKaya';
 import { PanduanKaya } from './SlideKayaTools';
 import { aiNotice } from '../../lib/aiNotice';
+import { JENIS_SOAL, type JenisSoal } from '../materi/utils/soalLatihan';
+import { batasiJumlahSoal, hitungJenisSoal, MAKS_SOAL_AI, OPSI_SOAL_AWAL, petunjukSoalAI, pisahSoalAI, terapkanSoalKeSlide, type ModeSoal } from '../materi/utils/soalAI';
 
 const URUTAN_BAGIAN: Bagian[] = ['tujuan', 'apersepsi', 'materi', 'soal'];
 const bagianDari = (s: Slide): Bagian | undefined => s.bagian ?? (s.kind === 'soal' ? 'soal' : undefined);
@@ -25,10 +27,12 @@ interface Props {
   bukaAwal?: boolean;
   /** Isi awal kolom konteks dari guru (mis. topik yang sudah diketik di layar awal). */
   permintaanAwal?: string;
+  /** Dipanggil saat soal AI diterapkan, agar soal yang sama tersimpan ke RPP (Lampiran 1) di Lesson Planner. */
+  onSimpanSoalRpp?: (baris: string[], mode: ModeSoal) => void;
 }
 
 /** Impor keluaran AI: periksa dan normalisasi dahulu; kode mentah tidak pernah dijalankan atau ditempel ke HTML. */
-export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit, bukaAwal, permintaanAwal }) => {
+export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit, bukaAwal, permintaanAwal, onSimpanSoalRpp }) => {
   const [buka, setBuka] = useState(!!bukaAwal); // tertutup bawaan; dibuka editor bila perlu
   const [teks, setTeks] = useState('');
   const [konteksGuru, setKonteksGuru] = useState(permintaanAwal ?? '');
@@ -40,18 +44,59 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
   const [kaya, setKaya] = useState<ReturnType<typeof drafDariTeksKaya> | null>(null);
   const [bagianKaya, setBagianKaya] = useState<'apersepsi' | 'materi'>('materi');
   const [modeKaya, setModeKaya] = useState<'tambah' | 'ganti'>('tambah');
+  const [soalAktif, setSoalAktif] = useState(true);
+  const [jenisSoal, setJenisSoal] = useState<JenisSoal[]>(OPSI_SOAL_AWAL.jenis);
+  const [jumlahSoal, setJumlahSoal] = useState(String(OPSI_SOAL_AWAL.jumlah));
+  const [soalAI, setSoalAI] = useState<string[]>([]);
+  const [temuanSoal, setTemuanSoal] = useState<string[]>([]);
+  const [modeSoal, setModeSoal] = useState<ModeSoal>('tambah');
   const ctx = useMemo(() => ({ objectiveIds: peta?.tujuan.map((t) => t.id) ?? [], conceptIds: peta?.konsep.map((k) => k.id) ?? [] }), [peta]);
 
   const periksa = () => {
     setPesan('');
+    const pisah = pisahSoalAI(teks, jenisSoal);
+    const temuan = [...pisah.temuan];
+    const diminta = batasiJumlahSoal(jumlahSoal);
+    if (soalAktif && pisah.sisa.trim() && pisah.soal.length === 0) {
+      temuan.unshift('Jawaban AI belum memuat baris [Soal]. Minta AI melengkapi latihan soal, atau matikan pilihan latihan soal.');
+    } else if (soalAktif && pisah.soal.length > 0 && pisah.soal.length !== diminta) {
+      temuan.push(`AI membuat ${pisah.soal.length} soal, Anda meminta ${diminta} soal.`);
+    }
+    setSoalAI(pisah.soal);
+    setTemuanSoal(temuan);
+    if (!pisah.sisa.trim()) {
+      setDiperiksa(null); setKaya(null);
+      if (pisah.soal.length === 0) setPesan('Belum ada isi yang dapat dibaca. Tempel jawaban lengkap dari AI.');
+      return;
+    }
     // Tiga bentuk diterima: JSON, teks bertag cepat ([SLIDE] [BACAAN] [VOCAB] ...), dan format teks sederhana ([Kosakata] [Dengar] [Dialog] ...).
-    if (kenaliFormatTeks(teks) === 'kaya') { setDiperiksa(null); setKaya(drafDariTeksKaya(teks)); return; }
-    setKaya(null); setDiperiksa(parseTeksCepatSlide(teks, ctx));
+    if (kenaliFormatTeks(pisah.sisa) === 'kaya') { setDiperiksa(null); setKaya(drafDariTeksKaya(pisah.sisa)); return; }
+    setKaya(null); setDiperiksa(parseTeksCepatSlide(pisah.sisa, ctx));
+  };
+  const adaSoalLama = slides.some((s) => s.kind === 'soal' || s.bagian === 'soal');
+  const konfirmasiSoal = (mode: ModeSoal): boolean =>
+    mode !== 'ganti' || !adaSoalLama || soalAI.length === 0 || window.confirm(`Ganti soal latihan yang ada dengan ${soalAI.length} soal dari AI? Titik revisi disimpan lebih dulu.`);
+  const sisipSoal = (daftar: Slide[], mode: ModeSoal): { slides: Slide[]; jumlah: number } => {
+    if (soalAI.length === 0) return { slides: daftar, jumlah: 0 };
+    const r = terapkanSoalKeSlide(daftar, soalAI, mode);
+    onSimpanSoalRpp?.(soalAI, mode);
+    return r;
+  };
+  const bersihkanSoal = () => { setSoalAI([]); setTemuanSoal([]); };
+  const terapkanSoalSaja = () => {
+    if (soalAI.length === 0 || !konfirmasiSoal(modeSoal)) return;
+    sebelumTerapkan?.('Sebelum impor soal AI');
+    const r = sisipSoal(slides, modeSoal);
+    onChange(r.slides);
+    setPesan(`Selesai: ${r.jumlah} soal latihan dimuat ke slide Quiz. Buka Pratinjau untuk mencobanya.`);
+    bersihkanSoal(); setKaya(null); setDiperiksa(null); setTeks('');
   };
   const terapkanKaya = () => {
+    if (kaya && kaya.draf.length === 0 && soalAI.length > 0) { terapkanSoalSaja(); return; }
     if (!kaya || kaya.draf.length === 0) { setPesan('Belum ada slide yang dapat dimuat. Pastikan jawaban AI memuat baris [Slide].'); return; }
     const sama = slides.filter((s) => bagianDari(s) === bagianKaya && s.kind !== 'soal');
     if (modeKaya === 'ganti' && sama.length && !window.confirm(`Ganti ${sama.length} slide bagian ${bagianKaya} dengan ${kaya.draf.length} slide dari AI? Titik revisi disimpan lebih dulu.`)) return;
+    if (!konfirmasiSoal(modeSoal)) return;
     sebelumTerapkan?.('Sebelum impor teks sederhana AI');
     const stamp = Date.now().toString(36);
     const baru: Slide[] = kaya.draf.map((d: DrafKaya, i: number) => ({ id: `k${stamp}${i}`, bagian: bagianKaya, kind: 'kartu', judul: d.judul, isi: d.isi }));
@@ -62,12 +107,13 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
     } else {
       slides.forEach((s, i) => { const b = bagianDari(s); if (b && URUTAN_BAGIAN.indexOf(b) <= URUTAN_BAGIAN.indexOf(bagianKaya)) pos = i + 1; });
     }
-    onChange([...sisa.slice(0, pos), ...baru, ...sisa.slice(pos)]);
-    setPesan(`Selesai: ${baru.length} slide dimuat. Buka Pratinjau untuk melihat dan mencoba tombol suaranya.`);
-    setKaya(null); setTeks('');
+    const hasilSoal = sisipSoal([...sisa.slice(0, pos), ...baru, ...sisa.slice(pos)], modeSoal);
+    onChange(hasilSoal.slides);
+    setPesan(`Selesai: ${baru.length} slide dimuat${hasilSoal.jumlah ? ` dan ${hasilSoal.jumlah} soal latihan` : ''}. Buka Pratinjau untuk melihat dan mencoba tombol suaranya.`);
+    bersihkanSoal(); setKaya(null); setTeks('');
   };
   const buatPrompt = async () => {
-    const prompt = bentuk === 'sederhana'
+    const dasar = bentuk === 'sederhana'
       ? buatPromptKaya({ konteksUnit, permintaan: konteksGuru, jenis: ['bacaan', 'kosakata', 'dengar', 'dialog', 'ilustrasi', 'info', 'langkah'] })
       : [
       'Buat bahan slide pembelajaran yang langsung siap dibaca dan dikerjakan murid berdasarkan konteks di bawah. Sesuaikan bahasa, contoh, tingkat kesulitan, dan jumlah materi dengan kelas serta waktu yang diberikan.',
@@ -78,6 +124,8 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
       `KONTEKS GURU:\n${konteksGuru.trim()}`,
       `ID tujuan/konsep yang tersedia (gunakan hanya jika relevan): ${JSON.stringify(ctx)}`,
     ].join('\n\n');
+    const blokSoal = soalAktif ? petunjukSoalAI({ jenis: jenisSoal, jumlah: batasiJumlahSoal(jumlahSoal) }, bentuk === 'json') : '';
+    const prompt = [dasar, blokSoal].filter(Boolean).join('\n\n');
     if (!(await aiNotice())) return;
     setPromptSiap(prompt);
     try {
@@ -97,11 +145,14 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
     const jumlah = diperiksa.hasil.slides.length;
     if (jumlah === 0) { setPesan('Belum ada slide yang dapat dimuat.'); return; }
     if (mode === 'ganti' && !window.confirm(`Ganti seluruh ${slides.length} slide dengan ${jumlah} slide dari AI? Titik revisi disimpan lebih dulu.`)) return;
+    const modeSoalPakai: ModeSoal = mode === 'ganti' ? 'ganti' : modeSoal;
+    if (!konfirmasiSoal(modeSoalPakai)) return;
     sebelumTerapkan?.('Sebelum impor JSON AI');
     const r = terapkanImporSlide(slides, diperiksa.hasil.slides, mode);
-    onChange(r.slides);
-    setPesan(`Selesai: ${r.baru} slide baru, ${r.diperbarui} diperbarui. Periksa pratinjau HTML murid sebelum membagikan.`);
-    setDiperiksa(null); setTeks('');
+    const hasilSoal = sisipSoal(r.slides, modeSoalPakai);
+    onChange(hasilSoal.slides);
+    setPesan(`Selesai: ${r.baru} slide baru, ${r.diperbarui} diperbarui${hasilSoal.jumlah ? `, ${hasilSoal.jumlah} soal latihan dimuat` : ''}. Periksa pratinjau HTML murid sebelum membagikan.`);
+    bersihkanSoal(); setDiperiksa(null); setTeks('');
   };
 
   return (
@@ -114,6 +165,35 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
         <div className="space-y-3">
           <p className="text-xs text-neutral-700">Tidak perlu menulis format kode. Ceritakan kebutuhan kelas dengan bahasa biasa. Aplikasi menyiapkan prompt; setelah AI membalas, parser memeriksa isi dan menyusun HTML. HTML/skrip mentah dari AI tidak dijalankan.</p>
           <label className="block space-y-1"><span className="text-xs font-semibold">1. Konteks dari guru</span><textarea className="rt-input" style={{ fontSize: 16 }} rows={4} maxLength={4000} value={konteksGuru} onChange={(e) => setKonteksGuru(e.target.value)} placeholder="Contoh: Bahasa Inggris kelas VII, topik perkenalan diri. Murid pemula. Buat bacaan dialog singkat, 5 vocabulary dengan audio, latihan listening pendek, dan ilustrasi dua murid berkenalan." /></label>
+          <fieldset className="space-y-2 border border-stone-300 rounded-lg p-2.5 bg-white/60 min-w-0">
+            <legend className="text-xs font-semibold px-1">Latihan soal di slide (sama dengan Lesson Planner)</legend>
+            <label className="text-xs flex items-center gap-1.5"><input type="checkbox" className="w-4 h-4" checked={soalAktif} onChange={(e) => { setSoalAktif(e.target.checked); setPromptSiap(''); }} /> Minta AI membuat latihan soal</label>
+            {soalAktif && (
+              <>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jenis soal latihan">
+                  {JENIS_SOAL.map((j) => (
+                    <button
+                      key={j.id}
+                      type="button"
+                      aria-pressed={jenisSoal.includes(j.id)}
+                      onClick={() => {
+                        setJenisSoal((cur) => (cur.includes(j.id) ? (cur.length > 1 ? cur.filter((x) => x !== j.id) : cur) : JENIS_SOAL.map((x) => x.id).filter((id) => id === j.id || cur.includes(id))));
+                        setPromptSiap('');
+                      }}
+                      className={`rt-btn rt-btn-sm ${jenisSoal.includes(j.id) ? 'rt-btn-primary' : ''}`}
+                    >
+                      {j.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="text-xs flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">Jumlah soal</span>
+                  <input type="number" min={1} max={MAKS_SOAL_AI} inputMode="numeric" className="rt-input" style={{ fontSize: 16, width: '6rem' }} value={jumlahSoal} onChange={(e) => { setJumlahSoal(e.target.value); setPromptSiap(''); }} onBlur={() => setJumlahSoal(String(batasiJumlahSoal(jumlahSoal)))} aria-label="Jumlah soal latihan" />
+                </label>
+                <p className="text-[11px] text-neutral-600">Pilih satu jenis atau lebih. Soal dari AI masuk ke slide Quiz{onSimpanSoalRpp ? ' dan ke Lampiran 1 RPP' : ''}, dengan format yang sama seperti soal latihan di Lesson Planner.</p>
+              </>
+            )}
+          </fieldset>
           <div className="flex flex-wrap items-center gap-3" role="radiogroup" aria-label="Bentuk jawaban AI">
             <span className="text-xs font-semibold">Bentuk jawaban AI</span>
             <label className="text-xs flex items-center gap-1"><input type="radio" name="bentuk-ai" checked={bentuk === 'sederhana'} onChange={() => { setBentuk('sederhana'); setPromptSiap(''); }} /> Teks sederhana (disarankan)</label>
@@ -124,7 +204,7 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
           <PanduanKaya />
           <details className="text-xs"><summary className="cursor-pointer font-semibold">Contoh format teks bertag (parser cepat)</summary><pre className="whitespace-pre-wrap bg-stone-100 p-2 rounded text-[11px]">{'[SLIDE] Sapaan sederhana | role: explanation\n[BACAAN] judul: Baca dialog\nHi, I am Rani. I am a new student.\n\nI live near the school.\n[VOCAB] kata: new | arti: baru | audio: new | bahasa: en-US\n[LISTENING] judul: Dengarkan | audio: Hello, I am Rani.\n[ILUSTRASI] scene: dialog | subjek: Dua murid berkenalan | elemen: Rani, teman'}</pre></details>
           <details className="text-xs"><summary className="cursor-pointer font-semibold">Contoh bentuk JSON yang diterima</summary><pre className="whitespace-pre-wrap break-words bg-stone-100 p-2 rounded text-[11px] max-h-60 overflow-auto">{CONTOH_JSON_SLIDE}</pre></details>
-          <label className="block space-y-1"><span className="text-xs font-semibold">3. Tempel hasil AI, lalu periksa</span><textarea className="rt-input font-mono" style={{ fontSize: 16 }} rows={7} maxLength={400000} value={teks} onChange={(e) => { setTeks(e.target.value); setDiperiksa(null); setKaya(null); }} aria-label="Keluaran JSON atau teks slide dari AI" placeholder={'Tempel jawaban AI: teks sederhana ([Slide], [Kosakata], [Dengar], [Dialog], [Ilustrasi], ...), teks bertag [SLIDE]/[BACAAN]/[VOCAB], atau JSON {"slides":[...]}.'} /></label>
+          <label className="block space-y-1"><span className="text-xs font-semibold">3. Tempel hasil AI, lalu periksa</span><textarea className="rt-input font-mono" style={{ fontSize: 16 }} rows={7} maxLength={400000} value={teks} onChange={(e) => { setTeks(e.target.value); setDiperiksa(null); setKaya(null); bersihkanSoal(); }} aria-label="Keluaran JSON atau teks slide dari AI" placeholder={'Tempel jawaban AI: teks sederhana ([Slide], [Kosakata], [Dengar], [Dialog], [Ilustrasi], ...), teks bertag [SLIDE]/[BACAAN]/[VOCAB], atau JSON {"slides":[...]}.'} /></label>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" disabled={!teks.trim()} onClick={periksa}>Periksa isi</button>
             <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-impor" checked={mode === 'tambah'} onChange={() => setMode('tambah')} /> Tambahkan / perbarui slide ber-ID sama</label>
@@ -157,6 +237,22 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
                 </ul>
               )}
               <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={terapkan}>4. Terapkan ke slide</button>
+            </div>
+          )}
+          {(soalAI.length > 0 || temuanSoal.length > 0) && (
+            <div className="space-y-1" role="status">
+              {soalAI.length > 0 && (
+                <p className="text-xs font-semibold">{soalAI.length} soal latihan siap dimuat ({hitungJenisSoal(soalAI).map((j) => `${j.label} ${j.jumlah}`).join(', ')}).</p>
+              )}
+              {temuanSoal.length > 0 && <ul className="text-[11px] list-disc pl-5 space-y-0.5 max-h-40 overflow-auto text-amber-900">{temuanSoal.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+              {soalAI.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-soal" checked={modeSoal === 'tambah'} onChange={() => setModeSoal('tambah')} /> Tambahkan ke soal yang ada</label>
+                  <label className="text-xs flex items-center gap-1"><input type="radio" name="mode-soal" checked={modeSoal === 'ganti'} onChange={() => setModeSoal('ganti')} /> Ganti soal yang ada</label>
+                  {!kaya && !diperiksa?.ok && <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={terapkanSoalSaja}>4. Terapkan soal ke slide</button>}
+                </div>
+              )}
+              {soalAI.length > 0 && (kaya || diperiksa?.ok) && <p className="text-[11px] text-neutral-600">Soal ikut dimuat saat Anda menekan 4. Terapkan ke slide.</p>}
             </div>
           )}
           {pesan && <p className="text-xs font-semibold text-emerald-800" role="status">{pesan}</p>}

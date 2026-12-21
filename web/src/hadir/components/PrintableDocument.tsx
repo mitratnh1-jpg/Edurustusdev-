@@ -14,6 +14,8 @@ import {
 } from '../types';
 import {
   getSavedPrintConfig,
+  kopKontak,
+  titimangsa,
   parseLogoEmbed,
   TUT_WURI_LOGO_SVG,
 } from '../utils/printConfig';
@@ -745,28 +747,36 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
           {/* Teks Identitas Kop Surat Resmi */}
           <div className="flex-1 text-center px-2">
-            <h3 className="text-xs sm:text-[13px] font-bold tracking-widest uppercase leading-snug font-serif text-black">
-              {cfg.dinasHeader}
-            </h3>
+            {cfg.dinasHeader ? (
+              <h3 className="text-xs sm:text-[13px] font-bold tracking-widest uppercase leading-snug font-serif text-black">
+                {cfg.dinasHeader}
+              </h3>
+            ) : null}
             {cfg.dinasSubHeader ? (
               <h4 className="text-[10.5px] sm:text-xs font-bold tracking-wider uppercase leading-snug font-serif text-black mt-0.5">
                 {cfg.dinasSubHeader}
               </h4>
             ) : null}
-            <h1 className="text-lg sm:text-2xl font-black tracking-wide uppercase leading-tight font-serif text-black mt-1">
-              {cfg.schoolName}
-            </h1>
+            {cfg.schoolName ? (
+              <h1 className="text-lg sm:text-2xl font-black tracking-wide uppercase leading-tight font-serif text-black mt-1">
+                {cfg.schoolName}
+              </h1>
+            ) : null}
             {cfg.unitSubHeader ? (
               <p className="text-[10px] sm:text-[11px] font-bold tracking-wide uppercase leading-snug font-serif text-black mt-0.5">
                 {cfg.unitSubHeader}
               </p>
             ) : null}
-            <p className="text-[10px] text-black font-normal leading-tight font-serif mt-1">
-              {cfg.address}
-            </p>
-            <p className="text-[9.5px] text-black font-normal leading-tight font-serif mt-0.5">
-              {cfg.phone} • {cfg.emailWeb}
-            </p>
+            {cfg.address ? (
+              <p className="text-[10px] text-black font-normal leading-tight font-serif mt-1">
+                {cfg.address}
+              </p>
+            ) : null}
+            {kopKontak(cfg) ? (
+              <p className="text-[9.5px] text-black font-normal leading-tight font-serif mt-0.5">
+                {kopKontak(cfg)}
+              </p>
+            ) : null}
           </div>
 
           {/* Logo Sisi Kanan */}
@@ -786,15 +796,15 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <p className="font-bold">Kepala Sekolah {cfg.schoolName}</p>
           <div className="h-16" />
           <p className="font-bold underline uppercase">{cfg.principalName}</p>
-          <p className="text-[10px] font-mono">NIP. {cfg.principalNip}</p>
+          {cfg.principalNip ? <p className="text-[10px] font-mono">NIP. {cfg.principalNip}</p> : null}
         </div>
 
         <div>
-          <p className="font-semibold">{cfg.documentCity}, {signatureDate}</p>
+          <p className="font-semibold">{titimangsa(cfg.documentCity, signatureDate)}</p>
           <p className="font-bold">Guru Mata Pelajaran / Pendidik</p>
           <div className="h-16" />
           <p className="font-bold underline uppercase">{printableTeacher.name}</p>
-          <p className="text-[10px] font-mono">NIP. {printableTeacher.nip}</p>
+          {printableTeacher.nip ? <p className="text-[10px] font-mono">NIP. {printableTeacher.nip}</p> : null}
         </div>
       </div>
 

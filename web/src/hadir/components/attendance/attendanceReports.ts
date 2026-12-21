@@ -1,5 +1,6 @@
 import { AttendanceRecord, AttendanceSession, ClassRoom, Student } from '../../types';
 import { AttendanceMetrics } from './attendanceMetrics';
+import type { SheetExcel, Sel } from '../../utils/unduhExcel';
 import { tglPanjang } from '../../../lib/tanggal';
 
 interface WhatsAppReportInput {
@@ -30,10 +31,10 @@ metrics,
   });
 
   const text = `*LAPORAN PRESENSI HARIAN MURID*
-🏫 *${schoolName}*
-📚 Kelas: ${activeClass ? `${activeClass.nama} | ${activeClass.mapel}` : '-'}
-📅 Tanggal: ${activeSession ? tglPanjang(activeSession.tanggal, true) : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
-📖 Materi: ${activeSession?.materi || 'Kurikulum Merdeka'}
+ *${schoolName}*
+ Kelas: ${activeClass ? `${activeClass.nama} | ${activeClass.mapel}` : '-'}
+ Tanggal: ${activeSession ? tglPanjang(activeSession.tanggal, true) : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
+ Materi: ${activeSession?.materi || 'Kurikulum Merdeka'}
 ━━━━━━━━━━━━━━━━━━
 📊 *Statistik Kehadiran:*
 • Total Murid: ${classStudents.length}
@@ -56,34 +57,49 @@ _Laporan resmi dibuat via Sistem Kurikulum Merdeka Hadir (Tersinkronisasi Otomat
   return text;
 }
 
-/** Unduh CSV presensi (sesuai urutan/filter yang tampil). */
-export function exportAttendanceCsv(
-filteredStudents: Student[],
-recordsMap: Map<string, AttendanceRecord>,
-className: string | undefined,
-pertemuanKe: number | undefined
-): void {
-  const headers = ['No', 'NISN', 'Nama Murid', 'L/P', 'Status', 'Keterangan'];
-  const rows = filteredStudents.map((s, idx) => {
+const NAMA_STATUS: Record<string, string> = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa', D: 'Dispen' };
+
+interface AttendanceSheetInput {
+  schoolName: string;
+  activeClass: ClassRoom;
+  session: AttendanceSession;
+  students: Student[];
+  recordsMap: Map<string, AttendanceRecord>;
+  metrics: AttendanceMetrics;
+}
+
+/** Lembar Excel presensi satu pertemuan: identitas, daftar murid, dan rekap jumlah. */
+export function buildAttendanceSheets({ schoolName, activeClass, session, students, recordsMap, metrics }: AttendanceSheetInput): SheetExcel[] {
+  const daftar = [...students].sort((a, b) => a.noUrut - b.noUrut);
+  const baris: Sel[][] = [
+    ['DAFTAR HADIR MURID'],
+    [schoolName],
+    [],
+    ['Kelas', activeClass.nama],
+    ['Tahun ajaran', `${activeClass.tahunAjaran} (${activeClass.semester})`],
+    ['Mata pelajaran', session.mapel || activeClass.mapel || '-'],
+    ['Pertemuan ke-', session.pertemuanKe],
+    ['Tanggal', tglPanjang(session.tanggal, true)],
+    ['Jam pelajaran', session.jamPelajaran || '-'],
+    ['Materi', session.materi || '-'],
+    [],
+    ['No', 'NISN', 'Nama Murid', 'L/P', 'Status', 'Keterangan Status', 'Catatan'],
+  ];
+  daftar.forEach((s, i) => {
     const rec = recordsMap.get(s.id);
-    return [
-      s.noUrut || idx + 1,
-      `"${s.nisn}"`,
-      `"${s.nama}"`,
-      s.gender,
-      rec?.status || '-',
-      `"${rec?.keterangan || ''}"`,
-    ].join(',');
+    baris.push([s.noUrut || i + 1, s.nisn || '', s.nama, s.gender, rec?.status || '-', rec?.status ? NAMA_STATUS[rec.status] : 'Belum diisi', rec?.keterangan || '']);
   });
-  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute(
-    'download',
-    `Presensi_${className || 'Kelas'}_Pertemuan_${pertemuanKe || 1}.csv`
+  baris.push(
+    [],
+    ['REKAP KEHADIRAN'],
+    ['Hadir (H)', metrics.hadir],
+    ['Sakit (S)', metrics.sakit],
+    ['Izin (I)', metrics.izin],
+    ['Alpa (A)', metrics.alpa],
+    ['Dispen (D)', metrics.dispen],
+    ['Belum diisi', metrics.belumDiisi],
+    ['Jumlah murid', metrics.total],
+    ['Persentase hadir', `${metrics.percentage}%`]
   );
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  return [{ nama: 'Presensi', baris, lebar: [16, 16, 34, 6, 8, 18, 34] }];
 }

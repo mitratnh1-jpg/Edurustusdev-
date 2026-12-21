@@ -33,7 +33,7 @@ async function pastikanKolektor(app: string): Promise<string> {
 function sisipkan(html: string, id: string, ref: string, app: string): string {
   if (!html.includes('rutus-materi-submit')) return html;
   const ep = 'https://edu.rutusdev.com/api/edu/q/' + id;
-  const pasang = `<script>window.AX_EXEC=${JSON.stringify(ep)};window.AX_REF=${JSON.stringify(ref).replace(/</g, '\\u003c')};window.AX_APP=${JSON.stringify(app)};</script>`;
+  const pasang = `<script>window.AX_PRO=1;window.AX_EXEC=${JSON.stringify(ep)};window.AX_REF=${JSON.stringify(ref).replace(/</g, '\\u003c')};window.AX_APP=${JSON.stringify(app)};</script>`;
   return html.replace(/<script/i, pasang + '<script').replace('&#128228; Kirim ke Spreadsheet Guru', '&#128228; Kirim ke guru (Rutusdev Edu)');
 }
 

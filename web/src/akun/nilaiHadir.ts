@@ -76,6 +76,58 @@ export async function simpan(sb: SupabaseClient, uid: string, classId: string, r
   if (error) throw new Error(error.code === 'P0001' ? error.message : 'Nilai belum tersimpan di Hadir. Coba lagi.');
 }
 
+export type SesiGame = { player_name: string; class_name: string; status: string; score: number; max_score: number; started_at: string; finished_at: string | null };
+
+export type KonversiXp = { min: number; target: number };
+
+export const KONVERSI_AWAL: KonversiXp = { min: 1, target: 100 };
+
+const KONV = 'edu.game.konversi.';
+
+export function muatKonversi(linkId: string): KonversiXp {
+  try {
+    const j = JSON.parse(localStorage.getItem(KONV + linkId) || '{}') as Partial<KonversiXp>;
+    return rapikanKonversi({ min: Number(j.min ?? KONVERSI_AWAL.min), target: Number(j.target ?? KONVERSI_AWAL.target) });
+  } catch { return KONVERSI_AWAL; }
+}
+
+export function simpanKonversi(linkId: string, k: KonversiXp): void {
+  try { localStorage.setItem(KONV + linkId, JSON.stringify(rapikanKonversi(k))); } catch { }
+}
+
+export function rapikanKonversi(k: KonversiXp): KonversiXp {
+  const min = Math.round(Math.max(0, Math.min(90, Number.isFinite(k.min) ? k.min : 1)));
+  const target = Math.round(Math.max(10, Math.min(100, Number.isFinite(k.target) ? k.target : 100)));
+  return { min, target };
+}
+
+export function xpKeNilai(xp: number, maxXp: number, k: KonversiXp = KONVERSI_AWAL): number {
+  const { min, target } = rapikanKonversi(k);
+  const rasio = Math.max(0, Math.min(1, (Number(xp) / Number(maxXp)) / (target / 100)));
+  return Math.max(Math.max(1, min), Math.min(100, Math.round(min + (100 - min) * rasio)));
+}
+
+export function kirimanGame(linkId: string, sesi: SesiGame[], k: KonversiXp = muatKonversi(linkId)): Kiriman[] {
+  const best = new Map<string, Kiriman>();
+  for (const s of sesi) {
+    if (s.status !== 'completed' || !(Number(s.max_score) > 0)) continue;
+    const nilai = xpKeNilai(Number(s.score), Number(s.max_score), k);
+    const key = `${norm(s.player_name)}|${norm(s.class_name)}`;
+    const cur = best.get(key);
+    if (cur && (skor(cur) ?? 0) >= nilai) continue;
+    best.set(key, { id: `${linkId}:${key}`, kind: 'game', quiz_id: linkId, title: '', name: s.player_name, cls: s.class_name, num: '', created_at: s.finished_at || s.started_at, result: { score: nilai, xp: Number(s.score), xp_max: Number(s.max_score) } });
+  }
+  return [...best.values()];
+}
+
+export async function laporanGame(sb: SupabaseClient, linkId: string): Promise<SesiGame[]> {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(`/api/game/links/${encodeURIComponent(linkId)}/report`, { headers: { Authorization: 'Bearer ' + (data.session?.access_token || '') } });
+  if (!r.ok) throw new Error('Laporan game belum bisa dibuka.');
+  const j = await r.json() as { sessions?: SesiGame[] };
+  return Array.isArray(j.sessions) ? j.sessions : [];
+}
+
 const SYNC = 'edu.nilai.sync';
 
 export async function sinkronOtomatis(sb: SupabaseClient, uid: string, api: Api, paksa = false): Promise<number> {
@@ -84,8 +136,10 @@ export async function sinkronOtomatis(sb: SupabaseClient, uid: string, api: Api,
   let total = 0;
   for (const l of links.filter(x => x.auto)) {
     try {
-      const { results } = await api<{ results: Kiriman[] }>(`collectors/${l.collector}/results?ref=${encodeURIComponent(l.ref)}`);
-      const rows = results.filter(r => r.kind === l.kind && skor(r) != null && (!r.cls || norm(r.cls) === norm(l.class_name)));
+      const results = l.kind === 'game'
+        ? kirimanGame(l.ref, await laporanGame(sb, l.ref))
+        : (await api<{ results: Kiriman[] }>(`collectors/${l.collector}/results?ref=${encodeURIComponent(l.ref)}`)).results;
+      const rows = results.filter(r => r.kind === l.kind && skor(r) != null && (l.kind === 'game' || !r.cls || norm(r.cls) === norm(l.class_name)));
       if (!rows.length) continue;
       const [murid, nilai] = await Promise.all([muridHadir(sb, l.class_id), nilaiHadir(sb, l.class_id)]);
       const m = cocokkan(rows, murid, false);

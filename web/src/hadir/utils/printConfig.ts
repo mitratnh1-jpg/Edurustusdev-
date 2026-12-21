@@ -18,23 +18,75 @@ export const SMK_BISA_LOGO_SVG = `data:image/svg+xml;utf8,<svg xmlns="http://www
 export const GARUDA_LOGO_SVG = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><circle cx="50" cy="50" r="48" fill="%23ffffff" stroke="%23b45309" stroke-width="3"/><path d="M50 15 L65 35 L85 45 L65 60 L70 85 L50 72 L30 85 L35 60 L15 45 L35 35 Z" fill="%23d97706"/><rect x="42" y="42" width="16" height="16" fill="%23dc2626" stroke="%23000000" stroke-width="1.5"/></svg>`;
 
 export const DEFAULT_PRINT_CONFIG: PrintConfig = {
-  dinasHeader: 'PEMERINTAH DAERAH PROVINSI • DINAS PENDIDIKAN',
-  dinasSubHeader: 'CABANG DINAS PENDIDIKAN WILAYAH SATUAN PENDIDIKAN',
-  schoolName: 'SEKOLAH MERDEKA INDONESIA',
-  unitSubHeader: 'SISTEM MANAJEMEN PRESENSI & ASESMEN KURIKULUM MERDEKA',
-  address: 'Jl. Merdeka Belajar No. 45, Kompleks Pendidikan Terpadu',
-  phone: 'Telp. (021) 7890123 / Fax. (021) 7890124',
-  emailWeb: 'info@sekolahmerdeka.sch.id • https://edu.rutusdev.com',
+  dinasHeader: '',
+  dinasSubHeader: '',
+  schoolName: '',
+  unitSubHeader: '',
+  address: '',
+  phone: '',
+  emailWeb: '',
   logoEmbedCode: TUT_WURI_LOGO_SVG,
   logoPosition: 'right',
   showTutWuriLogo: true,
-  principalName: 'Drs. H. Mulyadi, M.Pd.',
-  principalNip: '19680512 199403 1 004',
-  documentCity: 'Jakarta',
+  principalName: '',
+  principalNip: '',
+  documentCity: '',
   customDateText: '',
   borderStyle: 'double',
-  footerNote: 'Dokumen Sah Digital - Dicetak melalui Hadir Platform Manajemen Guru Kurikulum Merdeka',
+  footerNote: '',
 };
+
+export const KOP_TEXT_FIELDS = [
+  'dinasHeader',
+  'dinasSubHeader',
+  'schoolName',
+  'unitSubHeader',
+  'address',
+  'phone',
+  'emailWeb',
+  'principalName',
+  'principalNip',
+  'documentCity',
+  'customDateText',
+  'footerNote',
+] as const;
+
+const LEGACY_DEFAULT_TEXT: Partial<Record<(typeof KOP_TEXT_FIELDS)[number], string[]>> = {
+  dinasHeader: ['PEMERINTAH DAERAH PROVINSI • DINAS PENDIDIKAN'],
+  dinasSubHeader: ['CABANG DINAS PENDIDIKAN WILAYAH SATUAN PENDIDIKAN'],
+  schoolName: ['SEKOLAH MERDEKA INDONESIA', 'Sekolah Merdeka Indonesia'],
+  unitSubHeader: ['SISTEM MANAJEMEN PRESENSI & ASESMEN KURIKULUM MERDEKA'],
+  address: ['Jl. Merdeka Belajar No. 45, Kompleks Pendidikan Terpadu'],
+  phone: ['Telp. (021) 7890123 / Fax. (021) 7890124'],
+  emailWeb: ['info@sekolahmerdeka.sch.id • https://edu.rutusdev.com'],
+  principalName: ['Drs. H. Mulyadi, M.Pd.'],
+  principalNip: ['19680512 199403 1 004'],
+  documentCity: ['Jakarta'],
+  footerNote: ['Dokumen Sah Digital - Dicetak melalui Hadir Platform Manajemen Guru Kurikulum Merdeka'],
+};
+
+const stripLegacyDefaults = (config: PrintConfig): PrintConfig => {
+  const next: PrintConfig = { ...config };
+  KOP_TEXT_FIELDS.forEach((field) => {
+    const legacy = LEGACY_DEFAULT_TEXT[field];
+    if (legacy && legacy.includes(String(next[field] ?? '').trim())) next[field] = '';
+  });
+  return next;
+};
+
+export const clearKopText = (config: PrintConfig): PrintConfig => {
+  const next: PrintConfig = { ...config };
+  KOP_TEXT_FIELDS.forEach((field) => {
+    next[field] = '';
+  });
+  return next;
+};
+
+export const kopKontak = (cfg: Pick<PrintConfig, 'phone' | 'emailWeb'>): string =>
+  [cfg.phone, cfg.emailWeb].map((v) => (v || '').trim()).filter(Boolean).join(' • ');
+
+export const titimangsa = (city: string, date: string): string =>
+  [city, date].map((v) => (v || '').trim()).filter(Boolean).join(', ');
 
 const STORAGE_KEY = 'hadir_print_config_v2';
 
@@ -44,18 +96,20 @@ export const getSavedPrintConfig = (defaultSchoolName?: string): PrintConfig => 
     if (raw) {
       const parsed = JSON.parse(raw);
       // Nilai logo lama (HTML/SVG embed) dinormalkan menjadi URL murni saat dimuat.
-      return normalizePrintConfig({
-        ...DEFAULT_PRINT_CONFIG,
-        ...parsed,
-        schoolName: parsed.schoolName || defaultSchoolName || DEFAULT_PRINT_CONFIG.schoolName,
-      });
+      return normalizePrintConfig(
+        stripLegacyDefaults({
+          ...DEFAULT_PRINT_CONFIG,
+          ...parsed,
+          schoolName: typeof parsed.schoolName === 'string' ? parsed.schoolName : defaultSchoolName || '',
+        })
+      );
     }
   } catch (err) {
     console.warn('Failed to parse saved print config:', err);
   }
   return {
     ...DEFAULT_PRINT_CONFIG,
-    schoolName: defaultSchoolName || DEFAULT_PRINT_CONFIG.schoolName,
+    schoolName: defaultSchoolName || '',
   };
 };
 

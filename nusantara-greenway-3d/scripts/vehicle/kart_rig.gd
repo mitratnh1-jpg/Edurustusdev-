@@ -1,0 +1,310 @@
+class_name KartRig
+extends Node3D
+
+const SKALA := 0.95
+const JARI_RODA := 0.34
+const LEBAR_RODA := 0.24
+const PUTAR_KEMUDI_MAKS := 0.48
+const MIRING_MAKS := 0.12
+
+const WARNA_RAMBUT := "39251f"
+const WARNA_KULIT := "f2c5a5"
+const FOLDER_RUTU := "res://assets/rutu/"
+const WAJAH := {
+	"santai": "wajah_gembira",
+	"fokus": "wajah_fokus",
+	"tegang": "wajah_tegang",
+	"semangat": "wajah_semangat",
+	"gembira": "wajah_tawa",
+	"terkejut": "wajah_terkejut",
+	"kedip": "wajah_kedip",
+	"kecewa": "wajah_sedih",
+}
+const PALET := {
+	"rutu": {"badan": "1264c8", "aksen": "ffc928"},
+	"kira": {"badan": "d946a8", "aksen": "7c3aed"},
+	"arka": {"badan": "dc2626", "aksen": "f1f5f9"},
+	"dina": {"badan": "65a30d", "aksen": "facc15"},
+}
+
+var sheet := "rutu"
+var akar: Node3D
+var badan: Node3D
+var roda: Array[Node3D] = []
+var roda_depan: Array[Node3D] = []
+var wajah_depan: MeshInstance3D
+var bahan_wajah: StandardMaterial3D
+var tekstur_wajah: Dictionary = {}
+var nama_wajah := ""
+var api_knalpot: Array[MeshInstance3D] = []
+var lampu_rem: Array[MeshInstance3D] = []
+var bayangan: MeshInstance3D
+var asap: CPUParticles3D
+var percikan: CPUParticles3D
+var bahan: Dictionary = {}
+var yaw_visual := 0.0
+var kemudi_visual := 0.0
+var basis_halus := Basis.IDENTITY
+var ekspresi := "fokus"
+var waktu_kejut := 0.0
+var kerlip := 0.0
+
+func _init(id_sheet := "rutu") -> void:
+	sheet = id_sheet
+
+func _warna(kunci: String) -> Color:
+	var p: Dictionary = PALET.get(sheet, PALET["rutu"])
+	return Color(p[kunci])
+
+func _bahan(kunci: String, warna: Color, logam := 0.1, kasar := 0.45, pancar := Color.BLACK) -> StandardMaterial3D:
+	if bahan.has(kunci):
+		return bahan[kunci]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = warna
+	m.metallic = logam
+	m.roughness = kasar
+	if pancar != Color.BLACK:
+		m.emission_enabled = true
+		m.emission = pancar
+		m.emission_energy_multiplier = 1.6
+	bahan[kunci] = m
+	return m
+
+func _kotak(induk: Node3D, ukuran: Vector3, pos: Vector3, warna: Color) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = ukuran
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.material_override = _bahan("k%s" % warna.to_html(), warna, 0.12, 0.38)
+	induk.add_child(mi)
+	return mi
+
+func _bola(induk: Node3D, jari: float, pos: Vector3, warna: Color, skala := Vector3.ONE) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = jari
+	mesh.height = jari * 2.0
+	mesh.radial_segments = 14
+	mesh.rings = 8
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.scale = skala
+	mi.material_override = _bahan("b%s" % warna.to_html(), warna, 0.0, 0.5)
+	induk.add_child(mi)
+	return mi
+
+func _silinder(induk: Node3D, jari: float, tinggi: float, pos: Vector3, warna: Color, putar_z := 0.0) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = jari
+	mesh.bottom_radius = jari
+	mesh.height = tinggi
+	mesh.radial_segments = 16
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.rotation.z = putar_z
+	mi.material_override = _bahan("s%s" % warna.to_html(), warna, 0.18, 0.4)
+	induk.add_child(mi)
+	return mi
+
+func _ready() -> void:
+	akar = Node3D.new()
+	add_child(akar)
+	badan = Node3D.new()
+	badan.rotation.y = PI
+	badan.scale = Vector3.ONE * SKALA
+	akar.add_child(badan)
+	_bangun_kart()
+	_bangun_pengemudi()
+	_bangun_efek()
+
+func _bangun_kart() -> void:
+	var utama := _warna("badan")
+	var aksen := _warna("aksen")
+	var gelap := Color("202936")
+	var karet := Color("171b22")
+	var putih := Color("f3f5f8")
+	_kotak(badan, Vector3(1.55, 0.28, 2.05), Vector3(0, 0.48, 0), utama)
+	_kotak(badan, Vector3(1.08, 0.22, 0.72), Vector3(0, 0.53, 0.93), aksen)
+	_kotak(badan, Vector3(0.82, 0.10, 0.48), Vector3(0, 0.69, 0.93), putih)
+	_kotak(badan, Vector3(0.28, 0.25, 1.35), Vector3(-0.78, 0.47, 0.02), aksen)
+	_kotak(badan, Vector3(0.28, 0.25, 1.35), Vector3(0.78, 0.47, 0.02), aksen)
+	_kotak(badan, Vector3(1.7, 0.22, 0.25), Vector3(0, 0.42, -1.08), gelap)
+	_kotak(badan, Vector3(1.85, 0.10, 0.38), Vector3(0, 0.91, -0.93), utama)
+	_kotak(badan, Vector3(1.9, 0.045, 0.12), Vector3(0, 0.97, -0.93), aksen)
+	_kotak(badan, Vector3(0.62, 0.62, 0.55), Vector3(0, 0.86, -0.22), gelap)
+	_kotak(badan, Vector3(0.035, 0.36, 0.52), Vector3(-0.94, 0.58, 0.05), putih)
+	_kotak(badan, Vector3(0.04, 0.26, 0.22), Vector3(-0.965, 0.58, 0.05), utama)
+	_kotak(badan, Vector3(0.035, 0.36, 0.52), Vector3(0.94, 0.58, 0.05), putih)
+	_kotak(badan, Vector3(0.04, 0.26, 0.22), Vector3(0.965, 0.58, 0.05), utama)
+	for x in [-0.91, 0.91]:
+		for z in [-0.68, 0.72]:
+			var poros := Node3D.new()
+			poros.position = Vector3(x, 0.36, z)
+			badan.add_child(poros)
+			var ban := _silinder(poros, JARI_RODA, LEBAR_RODA, Vector3.ZERO, karet, PI * 0.5)
+			var sisi := 1.0 if x > 0 else -1.0
+			var cakram := _kuad_bertekstur(poros, "roda_emas", Vector2(JARI_RODA * 2.1, JARI_RODA * 2.15), Vector3(sisi * (LEBAR_RODA * 0.5 + 0.012), 0, 0), sisi * PI * 0.5, false)
+			cakram.material_override.roughness = 0.5
+			roda.append(poros)
+			if z > 0:
+				roda_depan.append(poros)
+	for x in [-0.48, 0.48]:
+		var lensa := _kotak(badan, Vector3(0.22, 0.11, 0.045), Vector3(x, 0.64, 1.30), Color("fff4bf"))
+		lensa.material_override = _bahan("lampu_depan", Color("fff4bf"), 0.0, 0.2, Color("fff0a8"))
+	for x in [-0.58, 0.58]:
+		var lensa2 := _kuad_bertekstur(badan, "lampu_belakang", Vector2(0.42, 0.27), Vector3(x, 0.6, -1.236), PI)
+		lensa2.material_override.albedo_color = Color(0.72, 0.72, 0.72)
+		lampu_rem.append(lensa2)
+	for x in [-0.25, 0.25]:
+		_silinder(badan, 0.11, 0.32, Vector3(x, 0.42, -1.25), Color("9aa5b1"), PI * 0.5)
+		var api := _bola(badan, 0.14, Vector3(x, 0.42, -1.55), Color("ff9b25"), Vector3(0.8, 0.8, 1.8))
+		api.material_override = _bahan("api", Color("ff9b25"), 0.0, 0.2, Color("ff6a12"))
+		api.visible = false
+		api_knalpot.append(api)
+
+func _kuad_bertekstur(induk: Node3D, nama_berkas: String, ukuran: Vector2, pos: Vector3, putar_y := 0.0, tanpa_bayangan := true) -> MeshInstance3D:
+	var kuad := QuadMesh.new()
+	kuad.size = ukuran
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(FOLDER_RUTU + nama_berkas + ".png")
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.4
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if tanpa_bayangan:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mi := MeshInstance3D.new()
+	mi.mesh = kuad
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation.y = putar_y
+	induk.add_child(mi)
+	return mi
+
+func _bangun_pengemudi() -> void:
+	var putih := Color("f3f5f8")
+	var rambut := Color(WARNA_RAMBUT)
+	var pengemudi := Node3D.new()
+	pengemudi.position = Vector3(0, 0.94, -0.12)
+	badan.add_child(pengemudi)
+	_kotak(pengemudi, Vector3(0.58, 0.55, 0.42), Vector3(0, 0.16, -0.02), putih)
+	_kotak(pengemudi, Vector3(0.10, 0.34, 0.045), Vector3(0, 0.12, 0.205), Color("e83c42"))
+	wajah_depan = _kuad_bertekstur(pengemudi, WAJAH["santai"], Vector2(1.12, 1.0), Vector3(0, 0.95, 0.34))
+	bahan_wajah = wajah_depan.material_override as StandardMaterial3D
+	nama_wajah = WAJAH["santai"]
+	_kuad_bertekstur(pengemudi, "kepala_belakang", Vector2(1.12, 1.02), Vector3(0, 0.95, -0.34), PI)
+	var setir := _kuad_bertekstur(pengemudi, "setir", Vector2(0.5, 0.48), Vector3(0, 0.42, 0.5))
+	setir.rotation.x = -0.5
+	var lengan_k := _kotak(pengemudi, Vector3(0.16, 0.16, 0.55), Vector3(-0.31, 0.39, 0.26), putih)
+	lengan_k.rotation.x = -0.35
+	var lengan_n := _kotak(pengemudi, Vector3(0.16, 0.16, 0.55), Vector3(0.31, 0.39, 0.26), putih)
+	lengan_n.rotation.x = -0.35
+
+func _bangun_efek() -> void:
+	asap = _partikel(Color(0.85, 0.85, 0.85, 0.55), 0.9, 1.6, Vector3(0, 0.4, 1.2))
+	percikan = _partikel(Color(1.0, 0.6, 0.15, 0.9), 0.35, 5.0, Vector3(0, 0.6, 1.5))
+	bayangan = MeshInstance3D.new()
+	var kuad := QuadMesh.new()
+	kuad.size = Vector2(2.6, 3.2)
+	bayangan.mesh = kuad
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = load("res://assets/characters/bayangan.webp")
+	bayangan.material_override = m
+	bayangan.top_level = true
+	add_child(bayangan)
+
+func _partikel(warna: Color, umur: float, kecepatan: float, pos: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = 24
+	p.lifetime = umur
+	p.local_coords = false
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 35.0
+	p.initial_velocity_min = kecepatan * 0.5
+	p.initial_velocity_max = kecepatan
+	p.gravity = Vector3(0, 0.5, 0)
+	p.scale_amount_min = 0.25
+	p.scale_amount_max = 0.5
+	var bola := SphereMesh.new()
+	bola.radius = 0.3
+	bola.height = 0.6
+	bola.radial_segments = 6
+	bola.rings = 3
+	p.mesh = bola
+	var m := StandardMaterial3D.new()
+	m.albedo_color = warna
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	p.material_override = m
+	p.position = pos * SKALA
+	badan.add_child(p)
+	return p
+
+func kejut() -> void:
+	waktu_kejut = 0.9
+
+func _pilih_ekspresi(drift: bool, boost: bool, kecepatan: float, rem: bool) -> String:
+	if waktu_kejut > 0.0:
+		return "terkejut"
+	if boost:
+		return "gembira"
+	if drift:
+		return "semangat"
+	if rem and kecepatan > 4.0:
+		return "tegang"
+	if kecepatan > 14.0:
+		return "fokus"
+	return "santai"
+
+func _terapkan_ekspresi(nama: String, dt: float) -> void:
+	if bahan_wajah == null:
+		return
+	kerlip -= dt
+	var pejam := kerlip < 0.0 and kerlip > -0.12
+	if kerlip < -0.12:
+		kerlip = 2.0 + randf() * 3.0
+	var kunci: String = WAJAH.get(nama, WAJAH["santai"])
+	if pejam and (nama == "santai" or nama == "fokus"):
+		kunci = WAJAH["kedip"]
+	if kunci == nama_wajah:
+		return
+	nama_wajah = kunci
+	if not tekstur_wajah.has(kunci):
+		tekstur_wajah[kunci] = load(FOLDER_RUTU + kunci + ".png")
+	bahan_wajah.albedo_texture = tekstur_wajah[kunci]
+
+func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepatan: float, normal: Vector3, heading: float, boost := false, rem := false) -> void:
+	waktu_kejut = maxf(waktu_kejut - dt, 0.0)
+	var target_yaw := 0.0
+	if drift:
+		target_yaw = arah_drift * 0.45
+	yaw_visual = lerpf(yaw_visual, target_yaw, 1.0 - exp(-8.0 * dt))
+	kemudi_visual = lerpf(kemudi_visual, kemudi, 1.0 - exp(-10.0 * dt))
+	var maju := Vector3(-sin(heading), 0, -cos(heading))
+	var atas := normal.normalized()
+	var depan := (maju - atas * maju.dot(atas)).normalized()
+	var kanan := depan.cross(atas).normalized()
+	var target_basis := Basis(kanan, atas, -depan).orthonormalized()
+	basis_halus = basis_halus.slerp(target_basis, 1.0 - exp(-12.0 * dt))
+	akar.global_basis = basis_halus
+	badan.rotation.y = PI - yaw_visual
+	var miring := kemudi_visual * MIRING_MAKS * (1.45 if drift else 1.0)
+	badan.rotation.z = lerpf(badan.rotation.z, miring, 1.0 - exp(-6.0 * dt))
+	var putar := kecepatan * dt / (JARI_RODA * SKALA)
+	for r in roda:
+		r.rotate_x(putar)
+	for r in roda_depan:
+		r.rotation.y = lerpf(r.rotation.y, -kemudi_visual * PUTAR_KEMUDI_MAKS, 1.0 - exp(-10.0 * dt))
+	for a in api_knalpot:
+		a.visible = boost
+	for l in lampu_rem:
+		(l.material_override as StandardMaterial3D).albedo_color = Color(1.5, 1.2, 1.2) if rem else Color(0.72, 0.72, 0.72)
+	asap.emitting = drift
+	percikan.emitting = boost
+	bayangan.global_position = global_position + Vector3(0, 0.06, 0)
+	bayangan.global_rotation = Vector3(-PI / 2.0, heading, 0)
+	_terapkan_ekspresi(_pilih_ekspresi(drift, boost, kecepatan, rem), dt)

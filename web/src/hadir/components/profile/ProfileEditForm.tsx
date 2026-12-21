@@ -145,7 +145,7 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
               </label>
               <input
                 type="text"
-                value={formData.jabatan || 'Guru Produktif Kejuruan'}
+                value={formData.jabatan || ''}
                 onChange={(e) => handleInputChange('jabatan', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />

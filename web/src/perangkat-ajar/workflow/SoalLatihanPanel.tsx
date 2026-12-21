@@ -190,7 +190,7 @@ export const SoalLatihanPanel: React.FC<Props> = ({ unit, onSave }) => {
                     key={k}
                     className="rt-input"
                     value={p[k]}
-                    placeholder={k ? `Pasangan ${i + 1}` : `Butir ${i + 1}`}
+                    placeholder={k ? `Pasangan ${i + 1} (teks atau tautan gambar https://)` : `Butir ${i + 1} (teks atau tautan gambar https://)`}
                     onChange={(e) =>
                       setPasangan(pasangan.map((x, j) => (j === i ? ((k ? [x[0], e.target.value] : [e.target.value, x[1]]) as [string, string]) : x)))
                     }

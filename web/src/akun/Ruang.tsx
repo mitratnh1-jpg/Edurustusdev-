@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addToCart, appStatus, APPS, BRAND, canOpen, db, rp, tgl, type AppDef, type Me } from './lib';
+import { addToCart, appStatus, APPS, BRAND, canOpen, db, gameTierLabel, rp, tgl, type AppDef, type Me } from './lib';
 import { PlanInfo } from './Plans';
 import { APP_NOTE, isApp } from '../lib/appMode';
 import { JadwalBeranda } from './JadwalBeranda';
@@ -77,7 +77,7 @@ function Badge({ e, a }: { e: Me['entitlement']; a: AppDef }) {
   const ok = canOpen(e, a), st = appStatus(e, a);
   return (
     <span className={`text-xs border rounded px-2 py-0.5 shrink-0 ${ok ? (st.provisional ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200') : 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
-      {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : e.trial ? 'PRO Gratis' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
+      {ok ? (a.slug === 'sadira' ? 'PRO · kuota sesi' : a.slug === 'game-studio' ? gameTierLabel(e) : e.trial ? 'PRO Gratis' : st.provisional ? 'PRO · sementara' : 'PRO aktif') : 'Terkunci'}
     </span>
   );
 }
@@ -94,7 +94,7 @@ function Angka({ n, label }: { n: number | null; label: string }) {
 export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: string) => void; toCart: () => void; toPengumpul: () => void }) {
   const e = me.entitlement;
   const [msg, setMsg] = useState('');
-  const hadir = APPS[0], sadira = APPS.find(a => a.slug === 'sadira')!, studio = APPS.filter(a => a !== hadir && a !== sadira);
+  const hadir = APPS[0], sadira = APPS.find(a => a.slug === 'sadira')!, studio = APPS.filter(a => a !== hadir && a !== sadira && !(isApp() && a.slug === 'game-studio'));
   const okHadir = canOpen(e, hadir), app = isApp();
   const st = useHadir(okHadir);
   if (e.status !== 'active' && e.trial_pending) return <Waiting me={me} toCart={toCart} />;
@@ -191,7 +191,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
   );
 }
 
-type CloudWin = Window & { EDU_CLOUD?: { open: () => void } };
+type CloudWin = Window & { EDU_CLOUD?: { open: () => void }; EDU_PUSTAKA?: { open: () => void } };
 
 const SEEN = 'edu.alur';
 const seen = (slug: string) => { try { const v = JSON.parse(localStorage.getItem(SEEN) || '[]'); return Array.isArray(v) && v.includes(slug); } catch { return false; } };
@@ -224,9 +224,54 @@ function Guide({ app, start }: { app: AppDef; start: () => void }) {
   );
 }
 
-export function Frame({ app, back, trial }: { app: AppDef; back: () => void; trial?: boolean }) {
+export type MenuNav = { email: string; pages: { id: string; label: string }[]; goPage: (id: string) => void; logout: () => void };
+
+export function MenuAkun({ app, apps, nav, home, go }: { app: AppDef | null; apps: AppDef[]; nav: MenuNav; home: () => void; go: (slug: string) => void }) {
+  const [buka, setBuka] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!buka) return;
+    const luar = (ev: MouseEvent | TouchEvent) => { if (box.current && !box.current.contains(ev.target as Node)) setBuka(false); };
+    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setBuka(false); };
+    document.addEventListener('mousedown', luar);
+    document.addEventListener('touchstart', luar);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', luar); document.removeEventListener('touchstart', luar); document.removeEventListener('keydown', esc); };
+  }, [buka]);
+  const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-neutral-900 hover:bg-[#f4f1ee]';
+  const aktif = '!bg-[#0369a1] !text-white';
+  const pilih = (fn: () => void) => { setBuka(false); fn(); };
+  const garis = <div className="my-1 h-px bg-[#e5e0da]" role="separator" />;
+  return (
+    <div ref={box} className="relative">
+      <button type="button" className="eh-btn" aria-haspopup="menu" aria-expanded={buka} aria-label="Menu aplikasi" onClick={() => setBuka(v => !v)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        <span className="eh-txt"> Menu</span>
+      </button>
+      {buka && (
+        <div role="menu" aria-label="Menu akun" className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-xl border border-[#e5e0da] bg-white p-1.5 shadow-lg">
+          <button type="button" role="menuitem" aria-current={app ? undefined : 'page'} className={`${item} ${app ? '' : aktif}`} onClick={() => pilih(() => { if (app) home(); })}>{app ? '← Beranda' : 'Beranda'}</button>
+          {apps.length > 0 && garis}
+          {apps.map(a => (
+            <button key={a.slug} type="button" role="menuitem" aria-current={app && a.slug === app.slug ? 'page' : undefined} className={`${item} ${app && a.slug === app.slug ? aktif : ''}`} onClick={() => pilih(() => { if (!app || a.slug !== app.slug) go(a.slug); })}>{a.name}</button>
+          ))}
+          {nav.pages.length > 0 && garis}
+          {nav.pages.map(pg => (
+            <button key={pg.id} type="button" role="menuitem" className={item} onClick={() => pilih(() => nav.goPage(pg.id))}>{pg.label}</button>
+          ))}
+          {garis}
+          <p className="px-3 py-1.5 text-xs text-neutral-600 break-all" title={nav.email}>{nav.email}</p>
+          <button type="button" role="menuitem" className={`${item} !text-red-700 hover:!bg-red-50`} onClick={() => pilih(nav.logout)}>Keluar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: AppDef[]; go: (slug: string) => void; back: () => void; nav: MenuNav; trial?: boolean }) {
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState(false);
+  const [lib, setLib] = useState(false);
   const [guide, setGuide] = useState(() => !seen(app.slug));
   const [started, setStarted] = useState(!guide);
   const ref = useRef<HTMLIFrameElement>(null);
@@ -243,7 +288,7 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
   const check = () => {
     setReady(true);
     let n = 0;
-    const t = setInterval(() => { const ok = !!win()?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); } }, 250);
+    const t = setInterval(() => { const w = win(), ok = !!w?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); setLib(!!w?.EDU_PUSTAKA); } }, 250);
   };
   return (
     <div className="edu-frame fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
@@ -258,15 +303,17 @@ export function Frame({ app, back, trial }: { app: AppDef; back: () => void; tri
           <div className="eh-acts">
             {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
+            {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && <button type="button" className="eh-btn" title="Buka Pustaka: template siap pakai dan karya guru lain" onClick={() => { window.location.hash = 'pustaka'; }}>Template</button>}
+            {lib && !guide && <button type="button" className="eh-btn" aria-haspopup="dialog" title="Terbitkan karya ke Pustaka Guru" onClick={() => win()?.EDU_PUSTAKA?.open()}>Pustaka</button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
-            {!isApp() && <button type="button" className="eh-btn" onClick={back} aria-label="Kembali ke beranda Hadir Guru">←<span className="eh-txt"> Beranda</span></button>}
+            {!isApp() && <MenuAkun app={app} apps={apps} nav={nav} home={back} go={go} />}
           </div>
         </div>
       </header>
       {guide && <Guide app={app} start={mulai} />}
       {started && <>
         {!ready && !guide && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
-        <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); check(); }} />
+        <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); setLib(false); check(); }} />
       </>}
     </div>
   );

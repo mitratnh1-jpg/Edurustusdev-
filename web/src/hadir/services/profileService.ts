@@ -14,15 +14,15 @@ export async function fetchProfile(userId: string): Promise<TeacherProfile | nul
   }
 
   return {
-    name: data.nama_lengkap || 'Pendidik Merdeka',
+    name: data.nama_lengkap || '',
     email: data.email,
-    nip: data.nip || '-',
-    nuptk: '-',
-    school: data.nama_sekolah || 'Sekolah Merdeka Indonesia',
+    nip: data.nip || '',
+    nuptk: '',
+    school: data.nama_sekolah || '',
     handle: '@' + (data.email?.split('@')[0] || 'guru'),
     phone: '',
-    mapelUtama: 'Kurikulum Merdeka',
-    bio: 'Pendidik Profesional Berdedikasi',
+    mapelUtama: '',
+    bio: '',
   };
 }
 

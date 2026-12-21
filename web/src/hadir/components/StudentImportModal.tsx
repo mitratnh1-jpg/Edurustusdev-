@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Student, ClassRoom } from '../types';
+import { useUnduhExcel } from '../hooks/useUnduhExcel';
+import type { Sel } from '../utils/unduhExcel';
 
 interface StudentImportModalProps {
   isOpen: boolean;
@@ -42,6 +44,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   existingCount,
   onImportStudents,
 }) => {
+  const unduh = useUnduhExcel();
   const [activeTab, setActiveTab] = useState<'paste' | 'upload'>('paste');
   const [rawText, setRawText] = useState('');
   const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
@@ -305,6 +308,27 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
     setRawText(sample);
   };
 
+  const handleDownloadTemplate = () => {
+    const data: Sel[][] = [
+      ['No', 'NISN', 'Nama Murid', 'L/P', 'Kontak Ortu', 'Catatan'],
+      [1, '0051234561', 'Ahmad Fajar Prasetyo', 'L', '081234567890', 'Hapus baris contoh ini'],
+      [2, '0051234562', 'Anisa Rahmawati', 'P', '081345678901', ''],
+      [3, '0051234563', 'Bagus Dimas Saputra', 'L', '081456789012', ''],
+    ];
+    const petunjuk: Sel[][] = [
+      ['PETUNJUK PENGISIAN'],
+      ['1. Isi data murid di lembar "Data Murid", satu murid per baris. Hapus baris contoh.'],
+      ['2. Jangan ubah nama kolom di baris pertama.'],
+      ['3. Kolom wajib: Nama Murid. NISN, L/P, Kontak Ortu, dan Catatan boleh kosong.'],
+      ['4. L/P diisi L atau P. NISN berupa 8 sampai 12 angka, format kolom sebaiknya Teks agar angka nol di depan tidak hilang.'],
+      ['5. Simpan, lalu unggah berkas ini di tab Unggah File. Hanya lembar pertama yang dibaca.'],
+    ];
+    unduh('Template_Data_Murid', [
+      { nama: 'Data Murid', baris: data, lebar: [6, 16, 34, 6, 18, 28] },
+      { nama: 'Petunjuk', baris: petunjuk, lebar: [110] },
+    ]);
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -419,6 +443,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
           )}
 
           {activeTab === 'upload' && (
+            <>
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -465,6 +490,18 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                 Pilih File dari Komputer
               </button>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e5e0da] bg-[#fcfbfa] px-3.5 py-3">
+              <p className="text-xs font-medium text-slate-600 min-w-0 break-words">Belum punya berkasnya? Unduh template, isi data murid, lalu unggah lagi di sini.</p>
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                className="px-3.5 py-2 rounded-2xl bg-white hover:bg-[#f4f1ee] border border-[#e5e0da] text-xs font-bold text-slate-900 flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                Unduh Template Excel
+              </button>
+            </div>
+            </>
           )}
 
           {/* Live Preview & Verification */}

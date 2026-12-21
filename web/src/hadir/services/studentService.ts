@@ -5,9 +5,11 @@ import { Student } from '../types';
  * Ambil murid milik guru. Jika `classId` diberikan, hanya murid rombel tersebut
  * yang dimuat (dipakai untuk lazy loading per kelas aktif).
  */
+const STUDENT_COLUMNS = 'id,nisn,no_urut,nama,gender,class_id,kontak_ortu,catatan';
+
 export async function fetchStudents(userId: string, classId?: string): Promise<Student[]> {
   const supabase = getSupabase();
-  let query = supabase.from('students').select('*').eq('user_id', userId);
+  let query = supabase.from('students').select(STUDENT_COLUMNS).eq('user_id', userId);
   if (classId) query = query.eq('class_id', classId);
   const { data, error } = await query.order('no_urut', { ascending: true });
 

@@ -3,6 +3,7 @@ import { APP_HOST, okOrigin } from './app-host';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
 import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
 import { reportPageId } from './contact';
+import { handleLib, libPublic, libExport, purgeLibrary } from './library';
 
 export const EDU_APPS = ['lesson-planner', 'assessment-studio', 'learning-media-studio', 'quiz-studio', 'worksheet-studio'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,6 +33,7 @@ export const month = (ms = Date.now()) => new Date(ms + 7 * 3600_000).toISOStrin
 const eq = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
 let jwks: { at: number; keys: Row[] } | null = null;
+let jwksTry = 0;
 const seen = new Map<string, { uid: string; email: string; until: number }>();
 
 async function verifySig(alg: string, jwk: Row, data: Uint8Array, sig: Uint8Array): Promise<boolean> {
@@ -62,7 +64,8 @@ export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
   if (pay.iss && pay.iss !== cfg.url + '/auth/v1') return null;
   const uid = String(pay.sub).toLowerCase(), email = String(pay.email || '').toLowerCase();
   if (head.alg === 'ES256' || head.alg === 'RS256') {
-    if (!jwks || Date.now() - jwks.at > 3600_000 || !jwks.keys.some(k => k.kid === head.kid)) {
+    if ((!jwks || Date.now() - jwks.at > 3600_000 || !jwks.keys.some(k => k.kid === head.kid)) && Date.now() - jwksTry > 60_000) {
+      jwksTry = Date.now();
       try {
         const r = await fetch(cfg.url + '/auth/v1/.well-known/jwks.json', { headers: { apikey: cfg.key }, signal: AbortSignal.timeout(5000) });
         if (r.ok) jwks = { at: Date.now(), keys: ((await r.json()) as Row).keys || [] };
@@ -74,6 +77,8 @@ export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
   }
   const key = await sha256(t), hit = seen.get(key);
   if (hit && hit.until > Date.now()) return { uid: hit.uid, email: hit.email };
+  const gate = env.RATE_LIMITER_COLLECT || env.RATE_LIMITER_PUBLIC;
+  if (gate && !(await gate.limit({ key: 'hs:' + clientIp(req) })).success) return null;
   try {
     const r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(5000) });
     if (!r.ok) return null;
@@ -178,6 +183,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   const m = req.method, seg = p.split('/').slice(3);
   if (seg[0] === 'q' && seg[1]) return collector(req, env, seg[1]);
   if (seg[0] === 'plans' && !seg[1] && m === 'GET') return plans(env, ctx);
+  if (seg[0] === 'lib' && m === 'GET' && seg[1] === 'items' && seg.length <= 3) { const r = await libPublic(req, env, ctx, seg.slice(1)); if (r) return r; }
   if (req.headers.get('Origin') && !okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
   if (!sadiraConfig(env)) return json({ error: 'unconfigured', detail: 'Layanan akun belum dihubungkan.' }, 503);
   const user = await eduUser(req, env);
@@ -192,6 +198,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   }
 
   if (seg[0] === 'account' && !seg[1] && m === 'DELETE') return deleteAccount(req, env, user);
+  if (seg[0] === 'lib') return handleLib(req, env, ctx, user, seg.slice(1));
 
   if (seg[0] === 'export' && m === 'GET') {
     const e = await entitlement(env, uid);
@@ -208,6 +215,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       docs: (d.results || []).map(x => ({ ...(x as Row), restore: `/api/edu/docs/${(x as Row).app}/${(x as Row).slot}` })),
       files: (f.results || []).map(x => ({ ...(x as Row), url: origin + '/media/edu/' + (x as Row).key })),
       collectors: c.results || [],
+      library: await libExport(env, uid),
     };
     return new Response(JSON.stringify(body, null, 1), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="rutusdev-edu-ekspor-${nowIso().slice(0, 10)}.json"` } });
   }
@@ -295,12 +303,15 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       return json({ links: r.results || [] });
     }
     const d = await readJson(req, 2000);
-    const kind = ['quiz', 'worksheet', 'materi'].includes(String(d?.kind)) ? String(d?.kind) : '', ref = clip(d?.ref, 100);
+    const kind = ['quiz', 'worksheet', 'materi', 'game'].includes(String(d?.kind)) ? String(d?.kind) : '', ref = clip(d?.ref, 100);
     if (!kind || !ref) return bad('Kegiatan tidak valid.');
     if (m === 'DELETE') { await env.DB.prepare('DELETE FROM edu_grade_links WHERE uid = ? AND kind = ? AND ref = ?').bind(uid, kind, ref).run(); return json({ ok: true }); }
     if (m === 'PUT') {
-      const col = clip(d?.collector, 24), cls = clip(d?.class_id, 36), kolom = /^(f([0-9]|1[0-4])|sts|sas)$/.test(String(d?.kolom)) ? String(d?.kolom) : '';
-      if (!CID_RE.test(col) || !UUID_RE.test(cls) || !kolom) return bad('Pilihan kelas atau kolom nilai tidak valid.');
+      const col = clip(d?.collector, 36), cls = clip(d?.class_id, 36), kolom = /^(f([0-9]|1[0-4])|sts|sas)$/.test(String(d?.kolom)) ? String(d?.kolom) : '';
+      const colOk = kind === 'game'
+        ? UUID_RE.test(col) && col === ref && Boolean(await env.DB.prepare('SELECT id FROM edu_game_links WHERE id = ? AND uid = ?').bind(col, uid).first<Row>())
+        : CID_RE.test(col);
+      if (!colOk || !UUID_RE.test(cls) || !kolom) return bad('Pilihan kelas atau kolom nilai tidak valid.');
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM edu_grade_links WHERE uid = ?').bind(uid).first<Row>();
       if (Number(n?.n) >= 200) return bad('Batas 200 sambungan nilai tercapai. Hapus yang lama.', 409);
       const sync = typeof d?.synced_at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(d.synced_at) ? d.synced_at : '';
@@ -364,6 +375,21 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     }
   }
   return json({ error: 'notfound' }, 404);
+}
+
+async function readText(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get('Content-Length') || 0) > max) return null;
+  if (!req.body) return '';
+  const rd = req.body.getReader(), dec = new TextDecoder();
+  let n = 0, out = '';
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { await rd.cancel().catch(() => undefined); return null; }
+    out += dec.decode(value, { stream: true });
+  }
+  return out + dec.decode();
 }
 
 async function readJson(req: Request, max: number): Promise<Row | null> {
@@ -437,15 +463,17 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
   if (req.method === 'GET' && (req.headers.get('Sec-Fetch-Dest') === 'document' || /text\/html/.test(req.headers.get('Accept') || ''))) return bukanTautan();
   if (!CID_RE.test(id)) return qfail('invalid', 'Alamat pengumpul tidak valid.');
+  if (req.method === 'GET' && await limited(env, 'qg:' + id + ':' + clientIp(req), true)) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
   const c = await env.DB.prepare('SELECT uid, admin_hash, active FROM edu_collectors WHERE id = ?').bind(id).first<Row>();
   if (!c) return qfail('inactive', 'Alamat pengumpul tidak ditemukan.');
   if (req.method === 'GET') return qok({ service: 'quiz-studio-connected', version: QUIZ_VERSION, configured: true, enabled: !!c.active });
   if (req.method !== 'POST') return qfail('invalid', 'Metode tidak didukung.');
-  const raw = await req.text(); if (!raw || raw.length > 150_000) return qfail('invalid', 'Ukuran data tidak valid.');
+  const raw = await readText(req, 200_000); if (!raw || raw.length > 150_000) return qfail('invalid', 'Ukuran data tidak valid.');
   let d: Row; try { d = JSON.parse(raw); } catch { return qfail('invalid', 'Data tidak dapat dibaca.'); }
   if (!d || typeof d !== 'object') return qfail('invalid', 'Data tidak valid.');
   const sub = d.action === 'submit' && typeof d.attempt_id === 'string' && ID_RE.test(d.attempt_id);
-  if (await limited(env, sub ? 'qa:' + d.attempt_id : 'qc:' + id + ':' + clientIp(req), !sub)) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
+  const ip = clientIp(req), over = sub ? (await limited(env, 'qa:' + d.attempt_id, false)) || (await limited(env, 'qs:' + id + ':' + ip, true)) : await limited(env, 'qc:' + id + ':' + ip, true);
+  if (over) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
   const uid = String(c.uid);
 
   const sudah = async (kind: string, ref: string, nk: string) => {
@@ -826,12 +854,32 @@ export async function purgeUser(env: Env, uid: string, origin?: string): Promise
     env.DB.prepare('DELETE FROM edu_usage WHERE uid = ?').bind(uid),
     env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid),
   ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM edu_game_link_sessions WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_links WHERE uid = ?').bind(uid),
+    ]);
+  } catch (e) {
+    if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
+  try {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM edu_game_results WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_sessions WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_participants WHERE room_id IN (SELECT id FROM edu_game_rooms WHERE uid = ?)').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_rooms WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_games WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM edu_game_usage WHERE uid = ?').bind(uid),
+    ]);
+  } catch (e) {
+    if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
 }
 
 async function deleteAccount(req: Request, env: Env, user: EduUser): Promise<Response> {
   const b = await readJson(req, 200);
   if (!b || b.confirm !== 'HAPUS') return json({ error: 'invalid', detail: 'Ketik HAPUS untuk mengonfirmasi.' }, 400);
-  try { await purgeUser(env, user.uid, new URL(req.url).origin); }
+  try { await purgeUser(env, user.uid, new URL(req.url).origin); await purgeLibrary(env, user.uid); }
   catch (e) {
     console.error('edu account purge', e instanceof Error ? e.message : e);
     return json({ error: 'purge', detail: 'Penghapusan data belum tuntas. Coba lagi.' }, 502);

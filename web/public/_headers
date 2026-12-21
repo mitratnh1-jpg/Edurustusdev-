@@ -77,6 +77,12 @@
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
+/tools/game-studio*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'none'; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+
 # Hadir: logo kop sekolah boleh dari tautan gambar luar (https)
 /tools/hadir*
   ! Content-Security-Policy
@@ -137,3 +143,7 @@
 /.well-known/assetlinks.json
   Content-Type: application/json
   Cache-Control: public, max-age=3600
+/game/greenway-3d/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

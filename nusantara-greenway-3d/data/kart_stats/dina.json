@@ -1,0 +1,12 @@
+{
+  "nama": "DINA (rival)",
+  "kecepatan_maks": 24.0,
+  "kecepatan_mundur": 6.0,
+  "akselerasi": 14.5,
+  "rem": 30.0,
+  "hambatan": 0.35,
+  "belok_maks": 1.95,
+  "grip": 8.5,
+  "grip_drift": 2.4,
+  "boost_kecepatan": 32.0
+}

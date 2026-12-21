@@ -1,168 +1,107 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { Icon } from './icons';
-import { tglPendek } from '../lib/tanggal';
 
-export type NotifItem = { id: string; at: string; kind: string; label?: string | null; email?: string | null; ref?: string | null; amount?: number | null; review?: boolean };
-type Init = { configured: boolean; items: NotifItem[]; cursor: string; poll: number };
+type Item = { id: string; kind: string; title: string; body: string; ref: string; created_at: string };
+type Feed = { items: Item[]; unread: number; last_read: string; live: boolean };
 
-const KIND: Record<string, { t: string; i: string; tab: string }> = {
-  signup: { t: 'Pendaftar baru', i: 'users', tab: 'edu_pro' },
-  order_new: { t: 'Pesanan baru', i: 'card', tab: 'edu_pro' },
-  order_submitted: { t: 'Konfirmasi transfer', i: 'wallet', tab: 'edu_pro' },
-  play_new: { t: 'Pembelian Google Play', i: 'award', tab: 'edu_pro' },
-  play_revoked: { t: 'Pembatalan Google Play', i: 'alert', tab: 'edu_pro' },
-  sadira_signup: { t: 'Pendaftar SADIRA PRO', i: 'users', tab: 'sadira_pro' },
-  sadira_order: { t: 'Pesanan SADIRA PRO', i: 'card', tab: 'sadira_pro' },
-  sadira_submitted: { t: 'Konfirmasi bayar SADIRA PRO', i: 'wallet', tab: 'sadira_pro' },
-  contact: { t: 'Pesan kontak', i: 'mail', tab: 'contact_messages' },
-  delete_request: { t: 'Permintaan hapus akun', i: 'alert', tab: 'contact_messages' },
-  report: { t: 'Laporan konten', i: 'flag', tab: 'contact_messages' },
-};
-const SEEN = 'adm_notif_seen', DESK = 'adm_notif_desk', MAX = 60;
-const kindOf = (k: string) => KIND[k] || { t: 'Aktivitas baru', i: 'bell', tab: 'dashboard' };
-const rp = (n: number) => 'Rp' + n.toLocaleString('id-ID');
-export const notifTitle = (x: NotifItem) => kindOf(x.kind).t + (x.kind === 'signup' && x.review ? ' · perlu ditinjau' : '');
-export const notifBody = (x: NotifItem) => [x.label, x.email && x.email !== x.label ? x.email : null, x.ref, typeof x.amount === 'number' && x.amount > 0 ? rp(x.amount) : null].filter(Boolean).join(' · ');
-const jam = (d: Date) => String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0');
-function kapan(at: string, now: number) {
-  const d = new Date(at), s = Math.max(0, Math.round((now - d.getTime()) / 1000));
-  if (s < 60) return 'baru saja';
-  if (s < 3600) return Math.floor(s / 60) + ' mnt lalu';
-  if (s < 86400) return Math.floor(s / 3600) + ' jam lalu';
-  return tglPendek(at) + ', ' + jam(d);
-}
-const merge = (a: NotifItem[], b: NotifItem[]) => {
-  const m = new Map<string, NotifItem>();
-  for (const x of [...a, ...b]) m.set(x.id, x);
-  return [...m.values()].sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)).slice(0, MAX);
-};
-const lsGet = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
-const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { return; } };
+const TARGET: Record<string, string> = { signup: 'edu_pro', order_new: 'edu_pro', order_submitted: 'edu_pro', order_paid: 'edu_pro', play_purchase: 'edu_pro', sub_ended: 'edu_pro', sadira_register: 'sadira_pro', sadira_payment: 'sadira_pro' };
+const LABEL: Record<string, string> = { signup: 'Pendaftar', order_new: 'Tagihan', order_submitted: 'Pembayaran', order_paid: 'Pembeli', play_purchase: 'Google Play', sub_ended: 'Langganan habis', sadira_register: 'SADIRA PRO', sadira_payment: 'SADIRA PRO' };
+const MAX = 40;
+const fmt = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); };
+const wsUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/admin/notif/ws';
 
-export function NotifBell({ go, onEvent }: { go: (k: string) => void; onEvent: () => void }) {
-  const [items, setItems] = useState<NotifItem[]>([]);
-  const [seen, setSeen] = useState(() => lsGet(SEEN));
-  const [open, setOpen] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [live, setLive] = useState(false);
-  const [err, setErr] = useState('');
-  const [toast, setToast] = useState<NotifItem | null>(null);
-  const [desk, setDesk] = useState(() => lsGet(DESK) === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted');
-  const [now, setNow] = useState(() => Date.now());
-  const cur = useRef(''), es = useRef<EventSource | null>(null), retry = useRef(0), toastT = useRef(0), deskR = useRef(desk), evR = useRef(onEvent), goR = useRef(go);
-  const box = useRef<HTMLDivElement>(null);
-  deskR.current = desk; evR.current = onEvent; goR.current = go;
+export default function Notif({ go }: { go: (k: string) => void }) {
+  const [items, setItems] = useState<Item[]>([]), [unread, setUnread] = useState(0), [lastRead, setLastRead] = useState(''), [open, setOpen] = useState(false);
+  const [state, setState] = useState<'off' | 'wait' | 'live'>('wait'), [toast, setToast] = useState<Item | null>(null), [perm, setPerm] = useState<string>(typeof Notification === 'undefined' ? 'na' : Notification.permission), [err, setErr] = useState('');
+  const base = useRef(document.title), seen = useRef(new Set<string>()), timer = useRef(0), tt = useRef(0), openRef = useRef(false), box = useRef<HTMLDivElement>(null);
+  openRef.current = open;
 
-  const unread = items.filter(x => !seen || x.at > seen).length;
+  const load = useCallback(async () => {
+    try {
+      const f = await api<Feed>('notif');
+      f.items.forEach(i => seen.current.add(i.id));
+      setItems(f.items); setUnread(f.unread); setLastRead(f.last_read); setErr('');
+      if (!f.live) setState('off');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Gagal memuat notifikasi.'); }
+  }, []);
 
-  const incoming = useCallback((fresh: NotifItem[]) => {
+  const incoming = useCallback((list: Item[]) => {
+    const fresh = list.filter(i => !seen.current.has(i.id));
     if (!fresh.length) return;
-    setItems(p => merge(p, fresh));
+    fresh.forEach(i => seen.current.add(i.id));
+    setItems(p => [...fresh, ...p].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, MAX));
+    setUnread(n => n + fresh.length);
     const last = fresh[fresh.length - 1];
-    setToast(last); window.clearTimeout(toastT.current); toastT.current = window.setTimeout(() => setToast(null), 7000);
-    evR.current();
-    if (deskR.current && document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      for (const x of fresh.slice(-3)) {
-        try { const n = new Notification(notifTitle(x), { body: notifBody(x), tag: x.id }); n.onclick = () => { window.focus(); goR.current(kindOf(x.kind).tab); n.close(); }; } catch { return; }
-      }
+    setToast(last);
+    window.clearTimeout(tt.current); tt.current = window.setTimeout(() => setToast(null), 7000);
+    if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try { new Notification(last.title, { body: last.body, tag: last.id }); } catch { }
     }
   }, []);
 
-  const stop = useCallback(() => { es.current?.close(); es.current = null; setLive(false); }, []);
-  const start = useCallback(() => {
-    if (es.current || !cur.current) return;
-    const s = new EventSource('/api/admin/notif/stream?c=' + encodeURIComponent(cur.current));
-    es.current = s;
-    s.onopen = () => { setLive(true); setErr(''); retry.current = 0; };
-    s.addEventListener('notif', e => {
-      const m = e as MessageEvent<string>;
-      if (m.lastEventId) cur.current = m.lastEventId;
-      try { incoming((JSON.parse(m.data) as { items: NotifItem[] }).items || []); } catch { return; }
-    });
-    s.onerror = () => {
-      if (s.readyState !== EventSource.CLOSED) { setLive(false); return; }
-      stop();
-      const wait = Math.min(60_000, 5000 * 2 ** retry.current++);
-      window.setTimeout(() => { api<Init>('notif').then(r => { cur.current = r.cursor; setItems(p => merge(p, r.items)); start(); }).catch(() => setErr('Notifikasi terputus. Menyambung ulang…')); }, wait);
+  useEffect(() => {
+    let ws: WebSocket | null = null, stop = false, wait = 1000, ping = 0, re = false;
+    const connect = () => {
+      if (stop) return;
+      setState(s => (s === 'off' ? s : 'wait'));
+      try { ws = new WebSocket(wsUrl()); } catch { retry(); return; }
+      ws.onopen = () => { wait = 1000; setState('live'); if (re) void load(); re = false; window.clearInterval(ping); ping = window.setInterval(() => { try { ws?.send('ping'); } catch { } }, 30000); };
+      ws.onmessage = e => { try { const m = JSON.parse(String(e.data)); if (m && m.t === 'notif' && Array.isArray(m.items)) incoming(m.items as Item[]); } catch { } };
+      ws.onclose = () => { window.clearInterval(ping); retry(); };
+      ws.onerror = () => { try { ws?.close(); } catch { } };
     };
-  }, [incoming, stop]);
+    const retry = () => {
+      if (stop) return;
+      re = true;
+      setState(s => (s === 'off' ? s : 'wait'));
+      window.clearTimeout(timer.current); timer.current = window.setTimeout(connect, wait); wait = Math.min(wait * 2, 30000);
+    };
+    const back = () => { if (!document.hidden && (!ws || ws.readyState > 1)) { window.clearTimeout(timer.current); wait = 1000; connect(); } };
+    void load(); connect();
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('online', back);
+    return () => { stop = true; window.clearTimeout(timer.current); window.clearTimeout(tt.current); window.clearInterval(ping); document.removeEventListener('visibilitychange', back); window.removeEventListener('online', back); try { ws?.close(); } catch { } };
+  }, [load, incoming]);
 
-  useEffect(() => {
-    let off = false;
-    api<Init>('notif').then(r => {
-      if (off) return;
-      cur.current = r.cursor; setItems(merge([], r.items)); setReady(true);
-      if (!lsGet(SEEN) && r.items[0]) { lsSet(SEEN, r.items[0].at); setSeen(r.items[0].at); }
-      if (!r.configured) setErr('Database cloud belum terhubung; hanya pesan kontak yang dipantau.');
-      if (!document.hidden || deskR.current) start();
-    }).catch(() => { if (!off) { setReady(true); setErr('Notifikasi belum bisa dimuat.'); } });
-    return () => { off = true; stop(); window.clearTimeout(toastT.current); };
-  }, [start, stop]);
+  useEffect(() => { document.title = unread > 0 ? `(${unread > 99 ? '99+' : unread}) ${base.current}` : base.current; }, [unread]);
 
-  useEffect(() => {
-    const f = () => { if (document.hidden) { if (!deskR.current) stop(); } else { setNow(Date.now()); start(); } };
-    document.addEventListener('visibilitychange', f);
-    return () => document.removeEventListener('visibilitychange', f);
-  }, [start, stop]);
-
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(t); }, []);
-
-  useEffect(() => {
-    const base = document.title.replace(/^\(\d+\+?\) /, '');
-    document.title = unread ? `(${unread > 9 ? '9+' : unread}) ${base}` : base;
-  }, [unread]);
+  const markRead = useCallback(async () => { try { await api('notif/read', { method: 'POST', json: {} }); setUnread(0); } catch { } }, []);
+  const show = () => { setOpen(true); setToast(null); void markRead(); };
+  const hide = useCallback(() => { setOpen(false); setLastRead(items[0]?.created_at || ''); }, [items]);
+  const pick = (i: Item) => { hide(); go(TARGET[i.kind] || 'dashboard'); };
 
   useEffect(() => {
     if (!open) return;
-    const f = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', f); document.addEventListener('keydown', k);
-    return () => { document.removeEventListener('mousedown', f); document.removeEventListener('keydown', k); };
-  }, [open]);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') hide(); };
+    const c = (e: MouseEvent) => { const t = e.target as Node; if (box.current && !box.current.contains(t) && !(t as Element).closest?.('.nt-bell')) hide(); };
+    document.addEventListener('keydown', k); document.addEventListener('mousedown', c);
+    return () => { document.removeEventListener('keydown', k); document.removeEventListener('mousedown', c); };
+  }, [open, hide]);
 
-  const markRead = () => { const t = items[0]?.at || new Date().toISOString(); lsSet(SEEN, t); setSeen(t); };
-  const toggle = () => { setNow(Date.now()); setOpen(o => !o); };
-  const pick = (x: NotifItem) => { setOpen(false); setToast(null); goR.current(kindOf(x.kind).tab); };
-  const askDesk = async () => {
-    if (typeof Notification === 'undefined') return;
-    const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-    if (p === 'granted') { lsSet(DESK, '1'); setDesk(true); } else setErr('Izin notifikasi desktop ditolak browser.');
-  };
-  const offDesk = () => { lsSet(DESK, '0'); setDesk(false); if (document.hidden) stop(); };
+  const ask = async () => { try { setPerm(await Notification.requestPermission()); } catch { } };
 
-  return (
-    <div className="nf" ref={box}>
-      <button className={'ib nf-b' + (unread ? ' on' : '')} onClick={toggle} aria-haspopup="dialog" aria-expanded={open} aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} title="Notifikasi">
-        <Icon n="bell" s={18} />{unread > 0 && <i className="nf-n">{unread > 9 ? '9+' : unread}</i>}
-      </button>
-      {open && <div className="nf-p" role="dialog" aria-label="Notifikasi">
-        <div className="nf-h">
-          <b>Notifikasi</b>
-          <span className={'nf-live' + (live ? ' ok' : '')} title={live ? 'Tersambung, diperbarui otomatis' : 'Tidak tersambung'}>{live ? 'Langsung' : 'Jeda'}</span>
-          <button className="nf-x" onClick={() => setOpen(false)} aria-label="Tutup"><Icon n="x" s={16} /></button>
-        </div>
-        {err && <p className="nf-e">{err}</p>}
-        <div className="nf-l">
-          {!ready ? <><i className="sk nf-sk" /><i className="sk nf-sk" /><i className="sk nf-sk" /></>
-            : !items.length ? <p className="nf-0">Belum ada aktivitas baru.</p>
-            : items.map(x => {
-              const k = kindOf(x.kind), b = notifBody(x), nw = !seen || x.at > seen;
-              return <button key={x.id} className={'nf-i' + (nw ? ' new' : '') + (x.kind === 'play_revoked' || x.kind === 'delete_request' || x.kind === 'report' ? ' warn' : '')} onClick={() => pick(x)}>
-                <span className="nf-ic"><Icon n={k.i} s={15} /></span>
-                <span className="nf-t"><b>{notifTitle(x)}</b>{b && <small>{b}</small>}<em>{kapan(x.at, now)}</em></span>
-              </button>;
-            })}
-        </div>
-        <div className="nf-f">
-          <button className="btn soft" onClick={markRead} disabled={!unread}>Tandai dibaca</button>
-          {typeof Notification !== 'undefined' && (desk ? <button className="btn soft" onClick={offDesk}>Matikan notifikasi desktop</button> : <button className="btn soft" onClick={askDesk}>Notifikasi desktop</button>)}
-        </div>
-      </div>}
-      {toast && !open && <div className="nf-toast" role="status" aria-live="polite">
-        <button className="nf-tb" onClick={() => pick(toast)}><span className="nf-ic"><Icon n={kindOf(toast.kind).i} s={15} /></span><span className="nf-t"><b>{notifTitle(toast)}</b>{notifBody(toast) && <small>{notifBody(toast)}</small>}</span></button>
-        <button className="nf-x" onClick={() => setToast(null)} aria-label="Tutup"><Icon n="x" s={16} /></button>
-      </div>}
-    </div>
-  );
+  return (<>
+    <button type="button" className="ib nt-bell" onClick={show} aria-haspopup="dialog" aria-expanded={open} aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'}>
+      <Icon n="bell" s={20} />{unread > 0 && <b className="nt-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}
+    </button>
+    {toast && !open && <div className="nt-toast" role="status" aria-live="polite">
+      <button type="button" className="nt-toast-main" onClick={() => { setToast(null); show(); }}><b>{toast.title}</b><span>{toast.body}</span></button>
+      <button type="button" className="ib nt-x" onClick={() => setToast(null)} aria-label="Tutup kabar"><Icon n="x" s={16} /></button>
+    </div>}
+    {open && <div className="nt-panel" ref={box} role="dialog" aria-label="Notifikasi admin">
+      <div className="nt-hd">
+        <div><h2>Notifikasi</h2><p className={'nt-st ' + state}>{state === 'live' ? 'Realtime aktif' : state === 'off' ? 'Realtime belum aktif' : 'Menyambungkan ulang…'}</p></div>
+        <button type="button" className="ib nt-x" onClick={hide} aria-label="Tutup notifikasi"><Icon n="x" s={18} /></button>
+      </div>
+      {perm === 'default' && <button type="button" className="btn nt-perm" onClick={ask}>Aktifkan pemberitahuan di perangkat ini</button>}
+      {err && <p className="err">{err}</p>}
+      {!items.length && !err && <p className="nt-empty">Belum ada kabar. Pendaftar, tagihan, pembayaran, pembelian, dan langganan yang habis akan muncul di sini.</p>}
+      <ul className="nt-list">
+        {items.map(i => <li key={i.id}><button type="button" className={'nt-item' + (lastRead && i.created_at > lastRead ? ' new' : '')} onClick={() => pick(i)}>
+          <span className="nt-k">{LABEL[i.kind] || 'Kabar'}</span><b>{i.title}</b>{i.body && <span className="nt-b">{i.body}</span>}<time dateTime={i.created_at}>{fmt(i.created_at)}</time>
+        </button></li>)}
+      </ul>
+    </div>}
+  </>);
 }

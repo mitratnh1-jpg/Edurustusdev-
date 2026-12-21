@@ -317,7 +317,7 @@
     return h('div', { class: 'qs-pick-card' + (soon ? ' soon' : '') + (cur ? ' cur' : '') },
       h('h3', {}, ({ basic: '1', connected: '2', pro: '3' })[id] + '. ' + name + (soon ? ' (segera hadir)' : '')), h('p', { class: 'qs-pick-sub' }, sub),
       h('ul', {}, lines.map(function (t) { return h('li', {}, t); })), h('p', { class: 'qs-pick-net' }, net),
-      h('button', { type: 'button', class: 'btn ' + (soon ? 'btn-line' : 'btn-sky') + ' qs-pick-btn', 'data-mode': id, 'aria-disabled': soon ? 'true' : false, onclick: function () { if (soon) { note.textContent = 'Pro Cloud belum tersedia. Untuk sekarang pilih Basic atau Connected; jenis bisa diganti kapan saja lewat tombol Ganti jenis.'; return; } if (id === 'pro') { K.save('edu.quizstudio.procloud', true); return chooseMode('connected'); } chooseMode(id); } }, soon ? 'Segera hadir' : 'Pilih ' + name));
+      h('button', { type: 'button', class: 'btn ' + (soon ? 'btn-line' : 'btn-sky') + ' qs-pick-btn', 'data-mode': id, 'aria-disabled': soon ? 'true' : false, onclick: function () { if (soon) { note.textContent = 'Pro Cloud belum tersedia. Untuk sekarang pilih Basic atau Connected; jenis bisa diganti kapan saja lewat tombol Ganti jenis.'; return; } if (id === 'pro') { window.location.assign('/akun/?next=' + encodeURIComponent('/tools/quiz-studio/') + '&pilih=quiz'); return; } chooseMode(id); } }, soon ? 'Segera hadir' : id === 'pro' ? 'Masuk untuk Pro Cloud' : 'Pilih ' + name));
   }
   function chooser() {
     var note = h('p', { class: 'muted', 'aria-live': 'polite' }), back = K.load(modeKey(), false) ? K.btn('Kembali ke editor', function () { picking = false; drawAll(); }) : null;
@@ -342,7 +342,12 @@
   function promptBox(excel) {
     var m = qz.quiz, n = 10;
     var out = h('textarea', { rows: 8, readonly: 'readonly', 'aria-label': 'Prompt AI' }), num = h('input', { type: 'number', min: 1, max: 50, value: n });
-    function make() { out.value = 'Anda penyusun soal berbahasa Indonesia. Buat ' + n + ' soal untuk kuis "' + (m.title || '(isi judul)') + '", mata pelajaran ' + (m.subject || '-') + ', kelas ' + (m.class_label || '-') + ', fase ' + (m.fase || '-') + ', ' + (m.school || 'sekolah -') + '.\nCP/ATP:\n' + (m.cp || '- (sesuaikan dengan fase dan mapel)') + '\n' + (excel ? 'Saya melampirkan template CSV/Excel. Isi dengan kolom yang sama: question, type (multiple_choice, multiple_select, matching, short_answer, essay), option_a sampai option_d, answer (huruf, mis. B atau A;C), explanation, points, pairs (mis. Kucing=Cat; Anjing=Dog). Hapus baris contoh, lalu kembalikan sebagai file .xlsx atau .csv.' : 'Balas HANYA Markdown dengan format:\n# Judul\n1. Pertanyaan\nA. ...\nB. ...\nC. ...\nD. ...\nANSWER: B\nEXPLANATION: ...\nPilihan ganda kompleks: ANSWER: A, C. Menjodohkan: baris PAIR: kiri = kanan. Isian: ANSWER: jawaban. Uraian: TYPE: essay.'); }
+    function make() {
+      var kepala = 'Anda penyusun soal kuis berbahasa Indonesia. Kerjakan langsung tanpa bertanya balik; bila data kurang, buat asumsi yang wajar.\n\nTUGAS\nBuat tepat ' + n + ' soal untuk kuis "' + (m.title || '(isi judul)') + '", mata pelajaran ' + (m.subject || '-') + ', kelas ' + (m.class_label || '-') + ', fase ' + (m.fase || '-') + ', ' + (m.school || 'sekolah -') + '.\nCP/ATP:\n' + (m.cp || '- (sesuaikan dengan fase dan mapel)');
+      var isi = '\n\nATURAN ISI\n- Bahasa baku sesuai jenjang. Urutkan dari mudah ke sulit.\n- Pilihan ganda: tepat 4 pilihan (A sampai D) dan tepat satu benar. Pengecoh harus masuk akal (miskonsepsi umum). Jangan pakai pilihan "semua benar", "semua salah", atau "A dan B".\n- Sebarkan kunci jawaban agar tidak menumpuk di satu huruf.\n- Setiap soal wajib punya EXPLANATION (pembahasan) tepat satu kalimat.\n- Jangan membuat gambar atau tautan gambar; guru menambahkannya sendiri.';
+      if (excel) { out.value = kepala + isi + '\n\nFORMAT KELUARAN\nSaya melampirkan template CSV/Excel. Isi dengan kolom yang sama: question, type (multiple_choice, multiple_select, matching, short_answer, essay), option_a sampai option_d, answer (huruf, mis. B atau A;C), explanation, points, pairs (mis. Kucing=Cat; Anjing=Dog). Hapus baris contoh, lalu kembalikan sebagai file .xlsx atau .csv yang bisa saya unduh. Jangan menulis penjelasan tambahan.'; return; }
+      out.value = kepala + isi + '\n\nATURAN KELUARAN (WAJIB, GURU AKAN MENYALIN JAWABANMU APA ADANYA)\n- Balas dengan SATU blok kode saja: baris pertama ```markdown, isi sesuai FORMAT, baris terakhir ```. Seluruh jawabanmu adalah blok kode itu.\n- Jangan menulis apa pun sebelum atau sesudah blok kode: tanpa salam, pengantar, penutup, catatan, saran, atau pertanyaan balik.\n- Di dalam blok kode hanya struktur FORMAT. Tanpa huruf tebal, miring, emoji, tabel, HTML, atau LaTeX.\n- Baris pertama di dalam blok kode harus diawali "# " lalu judul kuis.\n- Pisahkan setiap soal dengan satu baris kosong. Pilihan ganda memakai A. B. C. D. dan baris ANSWER: berisi satu huruf.\n- Pilihan ganda kompleks: ANSWER: A, C. Menjodohkan: satu baris PAIR: kiri = kanan per pasangan (2 sampai 6 pasang). Isian singkat: tanpa pilihan, ANSWER: jawaban. Uraian: tambah baris TYPE: essay dan ANSWER: kunci singkat.\n- Pakai jenis selain pilihan ganda hanya bila cocok dengan materi.\n\nPERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan)\n- Hanya satu blok kode, tanpa teks di luarnya.\n- Jumlah soal tepat ' + n + ', bernomor 1 sampai ' + n + '.\n- Setiap soal punya ANSWER dan EXPLANATION.\n- Setiap pilihan ganda punya tepat 4 pilihan dan satu huruf kunci.\n\nFORMAT (salin strukturnya, ganti isinya)\n```markdown\n# ' + (m.title || 'Judul Kuis') + '\n1. Pertanyaan pilihan ganda?\nA. Pilihan pertama\nB. Pilihan kedua\nC. Pilihan ketiga\nD. Pilihan keempat\nANSWER: B\nEXPLANATION: Satu kalimat pembahasan.\n\n2. Pertanyaan pilihan ganda kompleks (lebih dari satu benar)?\nA. Pilihan pertama\nB. Pilihan kedua\nC. Pilihan ketiga\nD. Pilihan keempat\nANSWER: A, C\nEXPLANATION: Satu kalimat pembahasan.\n\n3. Jodohkan pasangan yang tepat.\nPAIR: Kucing = Cat\nPAIR: Anjing = Dog\nEXPLANATION: Satu kalimat pembahasan.\n\n4. Ibu kota Indonesia adalah ...\nANSWER: Jakarta\nEXPLANATION: Satu kalimat pembahasan.\n\n5. Jelaskan pengertian fotosintesis.\nTYPE: essay\nANSWER: Kunci jawaban singkat.\nEXPLANATION: Satu kalimat pembahasan.\n```';
+    }
     num.addEventListener('input', function () { n = Number(num.value) || 10; make(); }); make();
     var cp = K.btn('Salin prompt', function () { window.ALUR.copy(out.value, cp); }, 'btn-sky');
     return [field('Jumlah soal', num), field('Prompt untuk AI', out), h('div', { class: 'acts' }, cp)];
@@ -376,6 +381,19 @@
     drawStatus();
   }
 
+  function takeTpl() {
+    try {
+      var d = JSON.parse(localStorage.getItem('edu.template.impor') || 'null');
+      if (!d || d.app !== 'quiz-studio' || Date.now() - d.at > 900000 || typeof d.md !== 'string') return null;
+      localStorage.removeItem('edu.template.impor');
+      var x = QS.blankQuiz(), r = QS.parseMarkdown(String(d.md).slice(0, 60000)), fm = [];
+      x.quiz.title = String(d.judul || r.title || '').slice(0, 120); x.quiz.subject = String(d.mapel || '').slice(0, 80); x.quiz.class_label = String(d.kelas || '').slice(0, 60);
+      r.questions.forEach(function (q) { q.id = QS.uid('q'); x.questions.push(q); if (QS.FORMS.indexOf(q.type) > -1 && fm.indexOf(q.type) < 0) fm.push(q.type); });
+      x.quiz.forms = QS.FORMS.filter(function (t) { return fm.indexOf(t) > -1; });
+      return x.questions.length ? x : null;
+    } catch (e) { return null; }
+  }
+
   // ---------- Mulai ----------
   if (window.QSLocal.isLink()) { window.QSLocal.student(); return; }
   window.addEventListener('hashchange', function () { if (window.QSLocal.isLink()) location.reload(); });
@@ -384,7 +402,7 @@
   }).then(function (list) {
     bank = list || []; var act = K.load(ACTIVE, null), found = bank.filter(function (b) { return b.quiz.id === act; })[0];
     if (!found && !bank.length) { var old = K.load(V1, null); if (old && Array.isArray(old.questions) && old.questions.length) { found = QS.fromV1(old); } }
-    qz = found || bank[0] || QS.blankQuiz(); drawAll(); if (!found && !bank.length) persist(); else if (found) saveEl.textContent = 'Tersimpan di perangkat ini';
+    var tpl = takeTpl(); qz = tpl || found || bank[0] || QS.blankQuiz(); if (tpl) { tab = 'manual'; step = 'soal'; } drawAll(); if (tpl || (!found && !bank.length)) persist(); else if (found) saveEl.textContent = 'Tersimpan di perangkat ini';
   }).catch(function () { qz = QS.blankQuiz(); drawAll(); });
   window.addEventListener('pagehide', function () { if (qz) putQuiz(qz); });
 })();

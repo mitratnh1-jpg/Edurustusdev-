@@ -8,12 +8,12 @@ interface AttendanceHeaderCardProps {
   schoolName: string;
   onSaveToCloud?: () => void;
   onCreateSession: () => void;
-  onExportCsv: () => void;
+  onExportExcel: () => void;
   onPrint: () => void;
   children?: React.ReactNode;
 }
 
-export const AttendanceHeaderCard: React.FC<AttendanceHeaderCardProps> = ({ activeClass, schoolName, onCreateSession, onExportCsv, onPrint, children }) => (
+export const AttendanceHeaderCard: React.FC<AttendanceHeaderCardProps> = ({ activeClass, schoolName, onCreateSession, onExportExcel, onPrint, children }) => (
   <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#e5e0da] shadow-sm relative overflow-visible z-20">
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="min-w-0">
@@ -23,7 +23,7 @@ export const AttendanceHeaderCard: React.FC<AttendanceHeaderCardProps> = ({ acti
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={onCreateSession} className={PRI}><Plus className="w-4 h-4" aria-hidden="true" />Pertemuan baru</button>
-        <button type="button" onClick={onExportCsv} className={SEC}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" />Excel</button>
+        <button type="button" onClick={onExportExcel} className={SEC}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" />Excel</button>
         <button type="button" onClick={() => onPrint()} className={SEC}><Printer className="w-4 h-4" aria-hidden="true" />Cetak</button>
       </div>
     </div>

@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const scene = readFileSync('web/src/game-studio/games/kart-racing/scenes/RaceScene.ts', 'utf8');
+assert.match(scene, /wasInGust: boolean/, 'racer tracks gust-zone entry');
+assert.match(scene, /private isWindGustActive\(\): boolean/, 'gust event has a deterministic cycle');
+assert.match(scene, /cycle >= 34 && cycle < 42/, 'gust duration is bounded');
+assert.match(scene, /private isInGustZone\(s: number, d: number\): boolean/, 'gust affects a localized corridor');
+assert.match(scene, /const inGust = this\.isWindGustActive\(\) && this\.isInGustZone\(k\.s, k\.d\)/, 'all racers query the same gust event');
+assert.match(scene, /k\.lateralVelocity \+= Math\.sin\(this\.clock \* 2\.4\) \* 11 \* step/, 'gust force remains deliberately mild');
+assert.match(scene, /if \(inGust && !r\.wasInGust\)/, 'gust entry particles trigger once');
+assert.match(scene, /Valley gust markers/, 'active event has track-side visual markers');
+assert.match(scene, /directional leaves announce the active valley gust/, 'active event has lightweight ambient feedback');
+console.log('PASS Nusantara track events source checks (9 assertions)');

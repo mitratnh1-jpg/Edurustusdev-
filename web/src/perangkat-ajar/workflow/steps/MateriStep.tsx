@@ -32,6 +32,7 @@ import type { Workspace } from '../useWorkspace';
 import type { WorkflowUnit } from '../types';
 import { loadStored, saveStored } from '../../rpp/utils/persistence';
 import { aiNotice } from '../../../lib/aiNotice';
+import { barisSoal } from '../../materi/utils/soalLatihan';
 
 /** Ringkasan ATP unit aktif. Tertutup: hanya keterangan yang tampak. */
 const AtpSummary: React.FC<{ unit: WorkflowUnit; onReset: () => void }> = ({ unit, onReset }) => {
@@ -233,6 +234,12 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const htmlUnit = useMemo(
     () => (activeUnit ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep) : ''),
     [activeUnit, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep]
+  );
+
+  // Pratinjau guru: navigasi bebas (tanpa kunci), nilai tidak dikirim; hanya dibangun saat panel slide terbuka.
+  const htmlGuru = useMemo(
+    () => (activeUnit && slideOpen ? buildMateriHtml(activeUnit, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep, false, true) : ''),
+    [activeUnit, slideOpen, ws.identity, slidesAktif, kirim, deckOpsi, judulKonsep]
   );
 
   if (!activeUnit || !materiForm) {
@@ -511,7 +518,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           opsi={deckOpsi}
           onOpsi={simpanDeckOpsi}
           logoIdentitas={/^https:\/\//.test(ws.identity.logoSekolah || '')}
-          htmlPratinjau={slideOpen ? htmlUnit : undefined}
+          htmlPratinjau={slideOpen ? htmlGuru : undefined}
           bangunHtmlSlide={(s) => buildMateriHtml(activeUnit, ws.identity, [s], kirim, deckOpsi, judulKonsep, true)}
           onCopyBlogger={() => salin(blogger(htmlUnit, activeUnit.judul), 'HTML untuk Blogger tersalin. Tempel di Tampilan HTML, lalu Terbitkan.')}
           onDownloadHtml={() => unduh(`materi-u${activeUnit.nomor}-${namaBerkas}.html`, 'text/html', htmlUnit)}
@@ -519,6 +526,9 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           appBagikan="lesson-planner"
           kunciUnit={activeUnit.key}
           judulUnit={activeUnit.judul}
+          onSimpanSoalRpp={(baris, mode) =>
+            ws.saveSoalLatihan(activeUnit.index, (mode === 'ganti' ? baris : [...barisSoal(activeUnit.modul.rppFormat.soalLatihan), ...baris]).join('\n'))
+          }
           konteksAI={[
             `Topik/unit: ${activeUnit.judul}`,
             ws.identity.mataPelajaran && `Mata pelajaran: ${ws.identity.mataPelajaran}`,

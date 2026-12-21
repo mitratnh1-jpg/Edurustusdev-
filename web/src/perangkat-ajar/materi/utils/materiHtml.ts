@@ -7,7 +7,7 @@ import { mediaSoal, ringkasJudul } from './soalLatihan';
  */
 import type { WorkflowUnit } from '../../workflow/types';
 import { halaman } from './bloggerWrap';
-import { barisSoal, parseSoalBaris } from './soalLatihan';
+import { barisSoal, parseSoalBaris, urlGambar } from './soalLatihan';
 import { jadikanPoin, kelompokPoin, pisahAudio, ukuranPoin, type BarisAudio, type OpsiPoin } from './poinSlide';
 import { parseLkpd } from './lkpd';
 import { parseRefleksi } from './rubrikRefleksi';
@@ -51,6 +51,8 @@ export interface Slide {
   /** Teks kaya (tebal, miring, garis bawah, poin, rata teks) dari editor tulisan; HTML tersaring. Bila terisi, menggantikan isi/blok saat dirender. */
   rich?: string;
   ikonJudul?: string;
+  /** Gembok untuk murid. Slide soal otomatis terkunci (kosong = terkunci): murid tidak bisa lanjut sebelum semua isian terisi. `false` = gembok dibuka guru. Slide lain hanya terkunci bila `true`. Guru di pratinjau tidak terkena kunci. */
+  kunci?: boolean;
   /** Foto dan video bertautan dengan rata dan bingkai pilihan guru. */
   media?: SlideMedia[];
   /** Id konsep pada peta konsep yang diwakili slide ini. Kosong pada data lama atau slide yang belum dikaitkan. */
@@ -124,9 +126,14 @@ export interface DeckOpsi {
   logo?: string;
   /** Preset desain opsional (Academic Clean, Expressive Learning, Technical/Vocational). Hanya mengubah design token. */
   preset?: PresetDeck;
+  /** Slide Refleksi otomatis terkunci untuk murid sampai semua refleksi terisi (kosong = terkunci). `false` = gembok dibuka guru. */
+  kunciRefleksi?: boolean;
 }
 
 export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '', efek: 'geser' };
+
+/** Status gembok slide untuk murid. Slide soal otomatis terkunci kecuali guru membukanya (kunci === false). */
+export const slideTerkunci = (s: Slide): boolean => (s.kind === 'soal' ? s.kunci !== false : !!s.kunci);
 
 export const WARNA_KARTU: { kode: string; nama: string; hex: string }[] = [
   { kode: 'p', nama: 'Merah muda', hex: '#ff8fab' },
@@ -389,11 +396,16 @@ function isiSoal(s: Slide): string {
         );
       }
       if (q.tipe === 'jodoh') {
+        // Sisi kiri atau kanan yang hanya berisi tautan https:// ditampilkan sebagai gambar (bisa ditarik seperti teks).
+        const gbr = (t: string) => /^https:\/\/\S+$/.test(t.trim());
+        const isiSisi = (t: string) => (gbr(t) ? `<img src="${esc(urlGambar(t.trim()))}" alt="Gambar" loading="lazy" referrerpolicy="no-referrer">` : esc(t));
         const kanan = q.pasangan.map(([, b], j) => ({ b, j })).sort((x, y) => x.b.localeCompare(y.b));
-        const pilihan = `<option value="">Pilih pasangan</option>` + kanan.map((k) => `<option value="${k.j}">${esc(k.b)}</option>`).join('');
+        const pilihan =
+          `<option value="">Pilih pasangan</option>` +
+          kanan.map((k) => `<option value="${k.j}"${gbr(k.b) ? ` data-img="${esc(urlGambar(k.b.trim()))}"` : ''}>${gbr(k.b) ? `Gambar ${k.j + 1}` : esc(k.b)}</option>`).join('');
         return (
           buka('jodoh') +
-          q.pasangan.map(([a], j) => `<label class="jd"><span>${esc(a)}</span><select class="in" data-k="${j}">${pilihan}</select></label>`).join('') +
+          q.pasangan.map(([a], j) => `<label class="jd"><span>${isiSisi(a)}</span><select class="in" data-k="${j}">${pilihan}</select></label>`).join('') +
           cek
         );
       }
@@ -579,6 +591,13 @@ body{margin:0;background:#fcfbfa}
 #ax .vid{position:relative;padding-top:56.25%;margin:10px auto;border:3px solid var(--k);border-radius:20px;overflow:hidden;box-shadow:4px 4px 0 var(--k);background:#000}
 #ax .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 @media(prefers-reduced-motion:reduce){#ax *{animation:none!important;transition:none!important}}
+#ax .dn{font-size:.85em;margin:6px 0}#ax .jd img{display:block;max-width:100%;max-height:90px;margin:4px 0}
+#ax .dk{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;min-height:56px;padding:10px;border:3px dashed var(--k);border-radius:14px;background:rgba(255,255,255,.6)}#ax .dg{display:grid;gap:8px;margin:8px 0}
+#ax .dr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch}#ax .dl{display:flex;align-items:center;justify-content:center;padding:8px 12px;font-weight:800;background:#fff;border:3px solid var(--k);border-radius:14px;overflow-wrap:anywhere;text-align:center}
+#ax .dz{display:flex;align-items:center;justify-content:center;min-height:60px;padding:6px;border:3px dashed var(--k);border-radius:14px;background:#fff}#ax .dz .dc{width:100%}
+#ax .dl img,#ax .dz img,#ax .dk img{display:block;max-width:100%;max-height:110px;object-fit:contain;margin:0 auto;pointer-events:none;-webkit-user-drag:none}
+#ax .dk.dh,#ax .dz.dh{outline:4px solid var(--y);outline-offset:2px}#ax .dz.ok{border-style:solid;background:#d9f7be}#ax .dz.no{border-style:solid;background:#ffd6d6}
+#ax .dc{margin:0;padding:8px 14px;background:var(--y);touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab;transition:none}#ax .dc.sl{outline:4px solid var(--k);outline-offset:2px}#ax .dc.dg2{position:relative;z-index:50;cursor:grabbing;box-shadow:5px 5px 0 var(--k)}
 `;
 
 /** Gaya "modern minimalis": latar terang, garis tipis, bayangan lembut, warna pastel, tanpa hiasan. */
@@ -758,12 +777,15 @@ const JS = String.raw`
 (function(){
 var R=document.getElementById('ax'),S=R.querySelectorAll('.s'),n=S.length,i=0,sx=0,sy=0,ST=function(){};
 function ed(t){var g=t&&t.tagName;return g==='INPUT'||g==='TEXTAREA'}
-var siap=false,asli=false,ov=document.getElementById('axo');
+var siap=!!CFG.p,asli=false,ov=document.getElementById('axo');
+function terisi(s){var Q=s.querySelectorAll('.qq'),F=s.querySelectorAll('.rf'),j,t;for(j=0;j<Q.length;j++){if(Q[j].getAttribute('data-t')==='u'){t=Q[j].querySelector('.ua');if(!t||!t.value.trim())return false}else if(!Q[j].hasAttribute('data-f'))return false}for(j=0;j<F.length;j++)if(!F[j].value.trim())return false;return true}
+function toast(t){var e=document.getElementById('axlk');if(!e){e=document.createElement('div');e.id='axlk';e.setAttribute('role','status');R.appendChild(e)}e.textContent=t;e.className='show';clearTimeout(e._t);e._t=setTimeout(function(){e.className=''},3200)}
 function go(k){ST();if(!siap&&k>0)document.getElementById('axgm').textContent='Isi nama dan kelas, lalu tekan Mulai.';
 k=siap?Math.max(0,Math.min(n-1,k)):0;
+if(siap&&!CFG.p&&k>i){for(var m=i;m<k;m++)if(S[m].hasAttribute('data-kunci')&&!terisi(S[m])){k=m;toast('Slide ini dikunci. Jawab semua soal di slide ini dulu (tekan Periksa bila ada), lalu lanjut.');break}}
 S.forEach(function(s,j){s.classList.remove('on','l');if(j===k)s.classList.add('on');else if(j<k)s.classList.add('l')});
 i=k;document.getElementById('axc').textContent=(k+1)+' / '+n;
-document.getElementById('axp').style.width=((k+1)/n*100)+'%';S[k].scrollTop=0}
+document.getElementById('axp').style.width=((k+1)/n*100)+'%';S[k].scrollTop=0;if(CFG.p){try{parent.postMessage({rutusPos:k},'*')}catch(x){}}}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
 function fs(){R.classList.add('fs');document.body.style.overflow='hidden';ov.classList.remove('show');
 var f=R.requestFullscreen||R.webkitRequestFullscreen;if(!f||fsEl())return;
@@ -772,20 +794,20 @@ function ubah(){if(fsEl()){asli=true;ov.classList.remove('show')}else if(asli&&s
 document.addEventListener('fullscreenchange',ubah);document.addEventListener('webkitfullscreenchange',ubah);
 function val(id){var e=document.getElementById(id);return e?e.value.trim():''}
 function mulai(){var a=val('axgn'),b=val('axgk');
-if(!a||!b){document.getElementById('axgm').textContent='Isi nama lengkap dan kelas dahulu.';return}
+if(!CFG.p&&(!a||!b)){document.getElementById('axgm').textContent='Isi nama lengkap dan kelas dahulu.';return}
 var gm=document.getElementById('axgm'),ep=window.AX_EXEC;
 function lanjut(){var x=document.getElementById('axnm'),y=document.getElementById('axkl');if(x){x.value=a;x.readOnly=true}if(y){y.value=b;y.readOnly=true}gm.textContent='';siap=true;go(1)}
 function keluar(t){if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});gm.textContent=t}
-fs();if(!ep)return lanjut();gm.textContent='Memeriksa...';
+fs();if(!ep||CFG.p)return lanjut();gm.textContent='Memeriksa...';
 fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({format:'rutus-materi-check',ref:window.AX_REF||'',app:window.AX_APP||'',nama:a,kelas:b})}).then(function(r){return r.json()}).then(function(d){if(d&&d.already)return keluar('Kamu sudah mengirim materi ini. Nilai yang tercatat: '+(d.result&&d.result.score!=null?d.result.score:'menunggu guru')+'. Jawaban tidak bisa diubah lagi.');if(d&&d.ok===false&&(d.code==='inactive'||d.code==='disabled'))return keluar(d.message||'Pengumpulan belum bisa menerima jawaban.');lanjut()},function(){lanjut()})}
 function nil(q,ok){if(!q.hasAttribute('data-f'))q.setAttribute('data-f',ok?'b':'s');
 q.querySelector('.f').textContent=ok?'\u2705 Tepat!':'\u274C Belum tepat, coba lagi'}
 function rapi(t){return String(t).toLowerCase().replace(/\s+/g,' ').trim()}
 function periksa(q){var t=q.getAttribute('data-t'),ok=true,e,j;
 if(t==='pgk'){e=q.querySelectorAll('.mo');for(j=0;j<e.length;j++)if((e[j].getAttribute('aria-pressed')==='true')!==e[j].hasAttribute('data-c'))ok=false}
-else if(t==='jodoh'){e=q.querySelectorAll('select');for(j=0;j<e.length;j++){if(e[j].value==='')return;if(e[j].value!==e[j].getAttribute('data-k'))ok=false}}
+else if(t==='jodoh'){e=q.querySelectorAll('select');for(j=0;j<e.length;j++){if(e[j].value===''){q.querySelector('.f').textContent='Tempatkan semua kartu ke kotak jawaban dulu';return}if(e[j].value!==e[j].getAttribute('data-k'))ok=false}}
 else{e=q.querySelector('input');if(!rapi(e.value))return;var a=e.getAttribute('data-a').split(';');ok=false;for(j=0;j<a.length;j++)if(rapi(a[j])===rapi(e.value))ok=true}
-nil(q,ok)}
+if(t==='jodoh')tandai(q);nil(q,ok)}
 function msg(t){var m=document.getElementById('axm');if(m)m.textContent=t}
 function laporan(){
 var nm=val('axgn'),kl=val('axgk');
@@ -812,6 +834,53 @@ if(k==='g')a.href='https://wa.me/?text='+b;
 else if(k==='w')a.href='https://wa.me/'+CFG.w+'?text='+b;
 else if(k==='e')a.href='mailto:'+CFG.e+'?subject='+encodeURIComponent('[MATERI] ['+(r.kelas||'-').toUpperCase()+'] ['+CFG.t.slice(0,60).toUpperCase()+'] '+r.nama)+'&body='+encodeURIComponent('Yth. Bapak/Ibu Guru,\n\nBerikut hasil latihan materi saya:\n\n'+r.teks);
 msg(k==='g'?'WhatsApp dibuka. Pilih grup kelas, lalu tekan kirim.':'Aplikasi dibuka. Selesaikan pengiriman di sana. Jika tidak terbuka, pakai Salin ringkasan.')}
+function tandai(q){var z=q.querySelectorAll('.dz'),m,c;for(m=0;m<z.length;m++){c=z[m].querySelector('.dc');z[m].className='dz'+(c?(c.getAttribute('data-j')===z[m].getAttribute('data-k')?' ok':' no'):'')}}
+function dnd(q){
+var ls=q.querySelectorAll('label.jd'),sl=[],j,k,b,w,s,cur=null,d=null,op,tray,grid,nt,ck,r,l,x,m;
+if(!ls.length||q.getAttribute('data-d'))return;
+q.setAttribute('data-d','1');
+for(j=0;j<ls.length;j++){sl[j]=ls[j].querySelector('select');ls[j].style.display='none'}
+op=sl[0].options;ck=q.querySelector('.cek');
+nt=document.createElement('p');nt.className='dn';nt.textContent='Tarik jawaban ke kotak kosong di samping soal yang cocok. Di HP bisa juga ketuk jawaban, lalu ketuk kotaknya.';
+tray=document.createElement('div');tray.className='dk';grid=document.createElement('div');grid.className='dg';
+for(k=1;k<op.length;k++){b=document.createElement('button');b.type='button';b.className='dc';b.setAttribute('data-j',op[k].value);
+if(op[k].getAttribute('data-img')){x=document.createElement('img');x.src=op[k].getAttribute('data-img');x.alt=op[k].text;x.draggable=false;x.referrerPolicy='no-referrer';b.appendChild(x)}else b.textContent=op[k].text;
+tray.appendChild(b)}
+for(j=0;j<ls.length;j++){r=document.createElement('div');r.className='dr';l=document.createElement('div');l.className='dl';x=ls[j].querySelector('span').childNodes;for(m=0;m<x.length;m++)l.appendChild(x[m].cloneNode(true));
+w=document.createElement('div');w.className='dz';w.setAttribute('data-k',String(j));w.setAttribute('aria-label','Kotak jawaban '+(j+1));r.appendChild(l);r.appendChild(w);grid.appendChild(r)}
+q.insertBefore(nt,ck);q.insertBefore(tray,ck);q.insertBefore(grid,ck);
+function bersih(){var h=q.querySelectorAll('.dh'),m;for(m=0;m<h.length;m++)h[m].classList.remove('dh')}
+function sinkron(){var z=grid.querySelectorAll('.dz'),m,c,f=q.querySelector('.f');
+for(m=0;m<sl.length;m++)sl[m].value='';
+for(m=0;m<z.length;m++){z[m].className='dz';c=z[m].querySelector('.dc');if(c)sl[+z[m].getAttribute('data-k')].value=c.getAttribute('data-j')}
+if(f)f.textContent=''}
+function taruh(c,t){var x;
+if(t.classList.contains('dz')){x=t.querySelector('.dc');if(x&&x!==c)tray.appendChild(x);t.appendChild(c)}else tray.appendChild(c);
+c.classList.remove('sl');cur=null;sinkron()}
+function pilih(c){var p;
+if(cur&&cur!==c){p=c.parentNode;if(p.classList.contains('dz')){taruh(cur,p);return}}
+if(cur===c){c.classList.remove('sl');cur=null}else{if(cur)cur.classList.remove('sl');cur=c;c.classList.add('sl')}}
+function sasaran(x,y){var a=document.elementsFromPoint(x,y),m;
+for(m=0;m<a.length;m++)if(a[m].classList&&(a[m].classList.contains('dz')||a[m].classList.contains('dk'))&&q.contains(a[m]))return a[m];
+return null}
+q.addEventListener('pointerdown',function(e){var c=e.target.closest('.dc');if(!c||e.button>0)return;
+d={c:c,x:e.clientX,y:e.clientY,g:false,id:e.pointerId};try{c.setPointerCapture(e.pointerId)}catch(x){}});
+q.addEventListener('pointermove',function(e){if(!d||e.pointerId!==d.id)return;
+var dx=e.clientX-d.x,dy=e.clientY-d.y,t;
+if(!d.g&&Math.abs(dx)+Math.abs(dy)<8)return;
+d.g=true;d.c.classList.add('dg2');d.c.style.transform='translate('+dx+'px,'+dy+'px)';
+bersih();t=sasaran(e.clientX,e.clientY);if(t)t.classList.add('dh')});
+function akhir(e,jatuh){if(!d||e.pointerId!==d.id)return;
+var c=d.c,g=d.g,t;
+c.classList.remove('dg2');c.style.transform='';bersih();d=null;
+if(g){if(jatuh){t=sasaran(e.clientX,e.clientY);if(t)taruh(c,t)}}else if(jatuh)pilih(c)}
+q.addEventListener('pointerup',function(e){akhir(e,true)});
+q.addEventListener('pointercancel',function(e){akhir(e,false)});
+q.addEventListener('click',function(e){var c=e.target.closest('.dc'),z;
+if(c){if(e.detail===0)pilih(c);return}
+z=e.target.closest('.dz,.dk');if(z&&cur)taruh(cur,z)});
+['touchstart','touchend'].forEach(function(n){q.addEventListener(n,function(e){if(e.target.closest('.dc'))e.stopPropagation()},{passive:true})})}
+{var Dq=R.querySelectorAll('.qq'),Dn;for(Dn=0;Dn<Dq.length;Dn++)if(Dq[Dn].getAttribute('data-t')==='jodoh')dnd(Dq[Dn])}
 R.addEventListener('click',function(e){
 var m=e.target.closest('.mo');if(m)m.setAttribute('aria-pressed',m.getAttribute('aria-pressed')==='true'?'false':'true');
 var c=e.target.closest('.cek');if(c)periksa(c.closest('.qq'));
@@ -827,10 +896,10 @@ var cb=document.getElementById('axy');if(cb)cb.onclick=function(){var r=tampil()
 function ok(){msg('Ringkasan tersalin. Tempel ke WhatsApp atau email.')}
 function cad(){ta.value=r.teks;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(x){msg('Gagal menyalin. Salin teks ringkasan secara manual.')}document.body.removeChild(ta)}
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(r.teks).then(ok,cad);else cad()};
-var sp=document.getElementById('axsp'),ep=window.AX_EXEC||CFG.s;
-if(sp&&ep){sp.style.display='';var ai=document.getElementById('axinfo');if(ai)ai.style.display='none';
-if(window.AX_EXEC){var jl=document.getElementById('axjl');if(jl)jl.style.display='none';for(z=0;z<bs.length;z++)bs[z].style.display='none'}
-if(window.AX_EXEC&&hb){sp.style.display='none';hb.textContent='Kirim nilai';hb.onclick=function(){sp.onclick()};
+var sp=document.getElementById('axsp'),ep=window.AX_EXEC||CFG.s,auto=!!(ep||CFG.p);
+if(sp&&auto){sp.style.display='';var ai=document.getElementById('axinfo');if(ai)ai.style.display='none';
+if(auto){var jl=document.getElementById('axjl');if(jl)jl.style.display='none';for(z=0;z<bs.length;z++)bs[z].style.display='none'}
+if(auto&&hb){sp.style.display='none';hb.textContent='Kirim nilai';hb.onclick=function(){sp.onclick()};
 ['axnm','axkl','axs','axt','axy'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='none'});
 var pv=document.createElement('div');pv.id='axpv';pv.className='pv';hb.parentNode.insertBefore(pv,hb);
 var ke=document.createElement('button');ke.type='button';ke.id='axke';ke.textContent='Ke soal yang belum dijawab';hb.parentNode.insertBefore(ke,hb.nextSibling);
@@ -842,20 +911,21 @@ if(!Q.length){pv.textContent='Tekan Kirim nilai untuk menyelesaikan materi ini.'
 if(sisa.length){pv.textContent='Kamu sudah menjawab '+(Q.length-sisa.length)+' dari '+Q.length+' soal. Selesaikan '+sisa.length+' soal lagi agar tombol Kirim nilai muncul.';hb.style.display='none';ke.style.display=''}
 else{pv.textContent='Semua '+Q.length+' soal sudah dijawab. Tekan Kirim nilai untuk melihat hasilmu.';hb.style.display='';ke.style.display='none'}};
 ke.onclick=function(){var q=(window.AXsisa||[])[0];if(!q)return;var sl=q.closest('.s');for(var j=0;j<S.length;j++)if(S[j]===sl){go(j);q.scrollIntoView({block:'center'});return}};
-window.AXdone=function(sc,ul,old,bn,pg,pend){beres=true;var c=hb.parentNode;
+window.AXdone=function(sc,ul,old,bn,pg,pend,lok){if(!lok)beres=true;var c=hb.parentNode;
 var e=sc==null?['\ud83d\udcdd','Jawabanmu sudah diterima','Nilai akhir menunggu penilaian guru.']:sc>=90?['\ud83c\udfc6','Luar biasa!','Pertahankan semangat belajarmu.']:sc>=75?['\ud83c\udf89','Hebat!','Kamu sudah memahami sebagian besar materi.']:sc>=60?['\ud83d\udc4d','Bagus!','Sedikit lagi menuju sempurna.']:['\ud83d\udcaa','Tetap semangat!','Pelajari lagi materinya. Kamu pasti bisa.'];
-c.textContent='';var h=function(tg,cl,tx){var x=document.createElement(tg);if(cl)x.className=cl;if(tx!=null)x.textContent=tx;c.appendChild(x);return x};
+if(lok){var ol=document.getElementById('axhz');if(ol)ol.parentNode.removeChild(ol)}else c.textContent='';var h=function(tg,cl,tx){var x=document.createElement(tg);if(cl)x.className=cl;if(tx!=null)x.textContent=tx;c.appendChild(x);return x};
 var w=h('div','hz');var a=function(tg,cl,tx){var x=document.createElement(tg);if(cl)x.className=cl;x.textContent=tx;w.appendChild(x);return x};
 a('div','hz-e',e[0]);a('p','hz-t',e[1]);if(sc!=null){var nn=a('p','hz-n','');var bb=document.createElement('b');bb.textContent=String(sc);nn.appendChild(bb);nn.appendChild(document.createTextNode(' / 100'))}
 a('p','hz-s',e[2]);if(pg)a('p','hz-s','Benar '+bn+' dari '+pg+' soal pilihan'+(pend?' \u00b7 '+pend+' uraian dinilai guru':''));
-a('p','hz-k',(old?'Kamu sudah mengirim materi ini sebelumnya. ':'Nilai sudah diterima guru. ')+'Jawaban tidak bisa diubah lagi.');
-var q=R.querySelectorAll('input,textarea,select,button:not(#axb):not(#axn):not(#axf):not(.rv)'),j;for(j=0;j<q.length;j++)q[j].disabled=true;R.scrollLeft=0;setTimeout(function(){R.scrollLeft=0},50)};
+a('p','hz-k',lok?'Pratinjau guru: nilai ini tidak dikirim ke siapa pun dan jawaban masih bisa diubah.':(old?'Kamu sudah mengirim materi ini sebelumnya. ':'Nilai sudah diterima guru. ')+'Jawaban tidak bisa diubah lagi.');
+if(lok){w.id='axhz';c.insertBefore(w,pv);return}var q=R.querySelectorAll('input,textarea,select,button:not(#axb):not(#axn):not(#axf):not(.rv)'),j;for(j=0;j<q.length;j++)q[j].disabled=true;R.scrollLeft=0;setTimeout(function(){R.scrollLeft=0},50)};
 R.addEventListener('input',function(){window.AXupd()});R.addEventListener('click',function(){setTimeout(window.AXupd,0)});window.AXupd()}
-sp.onclick=function(){var r=tampil();if(!r.nama||!r.kelas){msg('Isi nama dan kelas dahulu, lalu tekan '+(window.AX_EXEC?'Selesai dan kirim nilai':'kirim')+' lagi.');return}
-sp.disabled=true;if(hb&&window.AX_EXEC)hb.disabled=true;msg('Mengirim...');
+sp.onclick=function(){var r=tampil();if(!CFG.p&&(!r.nama||!r.kelas)){msg('Isi nama dan kelas dahulu, lalu tekan Kirim nilai lagi.');return}
+if(CFG.p||!ep){if(window.AXdone)window.AXdone(r.skor,0,false,r.benar,r.pg,R.querySelectorAll('.qq[data-t=u]').length,true);return}
+sp.disabled=true;if(hb)hb.disabled=true;msg('Mengirim...');
 fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({format:'rutus-materi-submit',ref:window.AX_REF||'',app:window.AX_APP||'',materi:CFG.t,nama:r.nama,kelas:r.kelas,nilai:r.skor,benar:r.benar,soal:r.pg,uraian:r.uraian,refleksi:r.refleksi})})
 .then(function(x){return x.json()}).then(function(x){if(!x.ok)throw 0;var v=x.already&&x.result?x.result.score:r.skor;var sc=v==null||v===''?null:Number(v),e=sc==null?'\ud83d\udcdd Jawabanmu sudah diterima guru.':sc>=90?'\ud83c\udfc6 Luar biasa!':sc>=75?'\ud83c\udf89 Hebat!':sc>=60?'\ud83d\udc4d Bagus!':'\ud83d\udcaa Tetap semangat!';if(window.AXdone){var xr=x.already&&x.result;window.AXdone(sc,0,!!x.already,xr?x.result.correct:r.benar,xr?(Number(x.result.correct)||0)+(Number(x.result.wrong)||0):r.pg,xr?x.result.pending:R.querySelectorAll('.qq[data-t=u]').length);return}var sb=document.getElementById('axs');if(sb&&sc!=null)sb.textContent=String(sc);msg(e+' '+(x.already?'Kamu sudah mengirim sebelumnya. Nilai yang tercatat '+(sc==null?'menunggu guru':sc)+'. ':sc==null?'':'Nilai sudah diterima guru. ')+'Jawaban tidak bisa diubah lagi.');var q=R.querySelectorAll('input,textarea,select,button:not(#axb):not(#axn):not(#axf):not(.rv)'),j;for(j=0;j<q.length;j++){q[j].disabled=true}if(hb)hb.style.display='none';if(cb)cb.style.display='none'})
-.catch(function(){sp.disabled=false;if(hb)hb.disabled=false;msg('Pengiriman belum terkonfirmasi. Periksa internet lalu coba lagi, atau pakai Salin ringkasan.')})}}
+.catch(function(){sp.disabled=false;if(hb)hb.disabled=false;msg('Pengiriman belum terkonfirmasi. Periksa internet lalu tekan Kirim nilai lagi.')})}}
 document.getElementById('axb').onclick=function(){go(i-1)};
 document.getElementById('axn').onclick=function(){go(i+1)};
 document.getElementById('axf').onclick=fs;
@@ -865,7 +935,7 @@ document.getElementById('axgo').onclick=mulai;
 document.addEventListener('keydown',function(e){if(ed(e.target))return;if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft')go(i-1)});
 R.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 R.addEventListener('touchend',function(e){if(ed(e.target))return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<60)go(i+(dx<0?1:-1))},{passive:true});
-go(0)})();
+go(CFG.p&&CFG.m?CFG.m:0)})();
 `;
 
 
@@ -914,10 +984,10 @@ export function refleksiUnit(unit: UnitMateri): { pertanyaan: string[]; petunjuk
   return { pertanyaan, petunjuk };
 }
 
-function slideRefleksi(unit: UnitMateri): string {
+function slideRefleksi(unit: UnitMateri, kunci = false): string {
   const { pertanyaan, petunjuk } = refleksiUnit(unit);
   return (
-    `<section class="s"><h2>&#129694; Refleksi Belajar</h2>` +
+    `<section class="s"${kunci ? ' data-kunci="1"' : ''}><h2>&#129694; Refleksi Belajar</h2>` +
     petunjuk.map((p) => `<div class="c cy">${esc(p)}</div>`).join('') +
     pertanyaan
       .map((q, i) => `<div class="c cg"><p><b>${i + 1}. ${esc(q)}</b></p><textarea class="ua rf" rows="3" maxlength="500" data-q="${esc(q)}" aria-label="${esc(q)}" placeholder="Tulis refleksimu (ikut dikirim ke guru)"></textarea></div>`)
@@ -947,6 +1017,11 @@ function slideKirim(kirim: KirimOpsi): string {
   );
 }
 
+/** Penanda kunci slide (hanya terlihat di pratinjau guru) dan pesan singkat saat murid mencoba lanjut. */
+const CSS_GURU = String.raw`#ax #axlk{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:88%;z-index:70;background:var(--k,#111);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:.9rem;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}#ax #axlk.show{opacity:1}
+#ax.gu .s[data-kunci]:before{content:"\1F512 Dikunci untuk murid";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px solid var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}
+#ax.gu .s[data-buka]:before{content:"\1F513 Gembok dibuka guru";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px dashed var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}`;
+
 const CSS_KONSEP = '#ax .kn{margin:0 0 8px;font-size:12px;font-weight:700;opacity:.75;letter-spacing:.02em}';
 
 export function buildMateriHtml(
@@ -958,7 +1033,9 @@ export function buildMateriHtml(
   /** Peta id konsep ke judul konsep. Bila diisi, slide yang terkait konsep menampilkan label konsep kecil. */
   konsep: Record<string, string> = {},
   /** True = pratinjau satu halaman: hanya slide pertama pada `slides` yang tampil (tanpa sampul, Refleksi, dan Kirim Hasil). */
-  halamanTunggal = false
+  halamanTunggal = false,
+  /** True = pratinjau untuk guru: navigasi tidak dikunci, kunci slide hanya diberi tanda, nilai tidak dikirim ke siapa pun. */
+  pratinjauGuru = false
 ): string {
   const daftar = slides ?? buildSlides(unit as WorkflowUnit);
   const kelas = [identity.kelas && `Kelas ${identity.kelas}`, identity.fase && `Fase ${identity.fase}`].filter(Boolean).join(' · ');
@@ -1006,14 +1083,14 @@ export function buildMateriHtml(
       // Diagram proses yang memuat persis semua butir menggantikan kartu, agar tidak tampil dua kali.
       const kembar = !!vis && visualMenggantikanIsi(s.isi, s.visualIntent);
       const badan = kembar ? '' : isiSlide(s);
-      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}><h2>${htmlIkonJudul(ikonJudulSlide(s, i, opsi))}${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${renderMediaPosisi(s.media, 'atas')}${vis}${badan}${renderMediaPosisi(s.media, 'bawah')}</section>`;
+      return `<section class="s${slidePoin(s) || badan.startsWith('<ul class="tm"') ? ' sk' : ''}${vis ? ' sv' : ''}"${atribut}${atributStruktur}${slideTerkunci(s) ? ' data-kunci="1"' : s.kind === 'soal' ? ' data-buka="1"' : ''}><h2>${htmlIkonJudul(ikonJudulSlide(s, i, opsi))}${esc(s.judul)}</h2>${slideAdaAudio(s) ? BAR_KECEPATAN : ''}${label}${pesan}${mediaSlide(s)}${renderMediaPosisi(s.media, 'atas')}${vis}${badan}${renderMediaPosisi(s.media, 'bawah')}</section>`;
     })
     .join('');
 
   // Halaman tunggal: tandai slide yang diedit; skrip deck hanya memakai slide bertanda ini (sampul dan penutup tetap ada di DOM tetapi tersembunyi).
   const isiTampil = halamanTunggal ? isi.replace('<section class="s', '<section class="s pt') : isi;
   const tunggal = (j: string): string => (halamanTunggal ? j.replace("R.querySelectorAll('.s')", "R.querySelectorAll('.s.pt')") : j);
-  const akhir = slideRefleksi(unit) + slideKirim(kirim);
+  const akhir = slideRefleksi(unit, opsi.kunciRefleksi !== false) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
   const adaKaya = daftar.some((x) => x.kind !== 'soal' && adaPenandaKaya(x.isi));
   const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading' || b.type === 'text'));
@@ -1022,8 +1099,8 @@ export function buildMateriHtml(
   const adaIkonSvgDeck = daftar.some((x, i) => adaIkonSvg(ikonJudulSlide(x, i, opsi))) || adaIkonSvg(sampul.ikon);
   const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
   const preset = adalahPreset(opsi.preset) ? opsi.preset : undefined;
-  const kelasDeck = [KELAS_GAYA[opsi.gaya], preset ? KELAS_PRESET[preset] : '', opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : ''].filter(Boolean).join(' ');
-  const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email, s: kirim.skrip || '' });
+  const kelasDeck = [KELAS_GAYA[opsi.gaya], preset ? KELAS_PRESET[preset] : '', opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : '', pratinjauGuru ? 'gu' : ''].filter(Boolean).join(' ');
+  const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email, s: kirim.skrip || '', p: pratinjauGuru ? 1 : 0 });
 
   const body =
     `<noscript><style>#ax{height:auto}#ax .s{position:static;opacity:1;visibility:visible;transform:none}#ax .n{display:none}</style></noscript>` +
@@ -1036,6 +1113,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual || adaIkonSvgDeck ? CSS_IKON : ''}${CSS_IKON_JUDUL}${adaKaya ? CSS_KAYA : ''}${adaRichCss ? CSS_RICH : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(0)})();`) : JS)}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_GURU}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual || adaIkonSvgDeck ? CSS_IKON : ''}${CSS_IKON_JUDUL}${adaKaya ? CSS_KAYA : ''}${adaRichCss ? CSS_RICH : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(CFG\.p&&CFG\.m\?CFG\.m:0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(CFG.p&&CFG.m?CFG.m:0)})();`) : JS)}</script></body></html>`
   );
 }

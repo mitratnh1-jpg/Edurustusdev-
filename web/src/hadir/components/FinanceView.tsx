@@ -36,7 +36,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   students,
   finances,
   teacher,
-  schoolName = 'Sekolah Merdeka Indonesia',
+  schoolName = '',
   printConfig,
   onAddTransaction,
   onDeleteTransaction,

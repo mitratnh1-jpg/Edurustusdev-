@@ -27,7 +27,8 @@ async function catalog(env: Env, ctx: ExecutionContext): Promise<{ v: number; te
 const system = (prices: string) => `Kamu Asisten Rutusdev Edu (edu.rutusdev.com), situs alat bantu mengajar untuk guru Indonesia.
 Aturan: jawab dalam bahasa Indonesia yang ramah dan ringkas (paling banyak 5 kalimat atau 5 poin), teks biasa tanpa markdown, tanpa tabel. Bahas hanya Rutusdev Edu, cara memakai aplikasinya, dan kiat mengajar. Pakai hanya fakta di bawah; jangan mengarang harga, fitur, atau tautan. Bila tidak tahu, atau pertanyaan menyangkut tagihan, akun, atau masalah teknis pribadi, sarankan menekan tombol WhatsApp admin di kartu ini. Jangan meminta kata sandi, nomor rekening, atau data pribadi murid.
 Fakta:
-- Paket Free: aplikasi mandiri tanpa akun, data tersimpan di perangkat: Lesson Planner (/tools/lesson-planner/), Quiz Studio (/tools/quiz-studio/), Worksheet Studio (/tools/worksheet-studio/), Assessment Studio (/tools/assessment-studio/), Learning Media Studio (/tools/learning-media-studio/), dan SADIRA MANDIRI untuk rapor (/tools/sadira/). Daftar lengkap di /apps/.
+- Paket Free: aplikasi mandiri tanpa akun, data tersimpan di perangkat: Lesson Planner (/tools/lesson-planner/), Quiz Studio (/tools/quiz-studio/), Worksheet Studio (/tools/worksheet-studio/), Assessment Studio (/tools/assessment-studio/), Learning Media Studio (/tools/learning-media-studio/), Game Studio dengan 1 game Quiz Racing (/tools/game-studio/), dan SADIRA MANDIRI untuk rapor (/tools/sadira/). Daftar lengkap di /apps/.
+- Game Studio: Paket Free tanpa akun hanya 1 game Quiz Racing. PRO Terbatas (PRO Gratis) membuka 4 game 2D dengan kuota coba, tanpa ruang kelas. Paket PRO berbayar membuka semua game termasuk Mystery Island 3D dan ruang kelas dengan kode tanpa akun murid. Paket Khusus Game (Solo dan Class) belum dijual.
 - Paket PRO terintegrasi di Akun Rutusdev Edu (/akun/): satu akun untuk semua aplikasi yang dibeli, cadangan cloud, ruang kerja, dan pengumpul jawaban murid. Hadir (absensi kelas) hanya tersedia di paket PRO.
 - PRO Gratis: akun baru di /akun/ yang belum pernah berlangganan mendapat ruang kerja PRO terintegrasi (lima studio dan Hadir) tanpa bayar setelah disetujui admin, dengan batas: kuota 30 murid untuk seluruh akun (sekali pakai, murid yang dihapus tidak mengembalikan kuota), 1 kelas Hadir, 20 sesi presensi, 10 jurnal, dan 30 catatan kas per bulan, 60 kiriman jawaban murid per bulan, 2 cadangan cloud, dan penyimpanan 20 MB. PRO Guru mencakup semua aplikasi dengan maksimal 200 murid terdaftar dan 1 GB; PRO Sekolah 20 untuk 20 guru. Bila batas penuh, data lama tetap bisa dibuka dan diekspor, tetapi menambah data baru dikunci sampai guru membeli paket berbayar. Harga dan checkout ada di dasbor setelah masuk.
 - Harga: ${prices}. Paket dibeli untuk 3, 6, atau 12 bulan; harga 12 bulan lebih hemat seperti tertera.
@@ -55,9 +56,14 @@ export async function handleBot(req: Request, env: Env, ctx: ExecutionContext): 
   if (hit) return json({ a: (await hit.json() as { a: string }).a, c: 1 });
 
   const day = new Date().toISOString().slice(0, 10), cap = Math.max(0, Number(env.BOT_DAILY) || 400);
-  const row = await env.DB.prepare("INSERT INTO edu_kv (k, v, updated_at) VALUES (?, '1', ?) ON CONFLICT(k) DO UPDATE SET v = CAST(edu_kv.v AS INTEGER) + 1, updated_at = excluded.updated_at RETURNING v")
-    .bind('bot:' + day, new Date().toISOString()).first<{ v: string | number }>();
-  if (Number(row?.v) > cap) return json({ error: 'quota', detail: 'Kuota asisten hari ini sudah habis. Silakan tanya admin lewat WhatsApp.' }, 429);
+  const stamp = new Date().toISOString(), kk = 'bot:' + day;
+  const step = () => env.DB.prepare('UPDATE edu_kv SET v = CAST(v AS INTEGER) + 1, updated_at = ? WHERE k = ? AND CAST(v AS INTEGER) < ? RETURNING v').bind(stamp, kk, cap).first<{ v: string | number }>();
+  let counted = await step();
+  if (!counted) {
+    counted = await env.DB.prepare("INSERT OR IGNORE INTO edu_kv (k, v, updated_at) VALUES (?, '1', ?) RETURNING v").bind(kk, stamp).first<{ v: string | number }>();
+    if (!counted) counted = await step();
+  }
+  if (!counted) return json({ error: 'quota', detail: 'Kuota asisten hari ini sudah habis. Silakan tanya admin lewat WhatsApp.' }, 429);
 
   const messages = [{ role: 'system', content: system(cat.text) }, ...h.map(x => ({ role: x.r === 'a' ? 'assistant' : 'user', content: x.t })), { role: 'user', content: q }];
   let a = '';

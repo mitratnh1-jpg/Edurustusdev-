@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { PrintConfig, TeacherProfile, ClassRoom } from '../types';
 import {
-  DEFAULT_PRINT_CONFIG,
+  clearKopText,
   normalizePrintConfig,
   parseLogoEmbed,
   savePrintConfig,
@@ -77,16 +77,13 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
     setTimeout(() => setIsSaved(false), 3000);
   };
 
-  const handleResetToDefault = () => {
-    if (!window.confirm('Kembalikan kop, logo, dan kepala sekolah ke bawaan? Isian Anda akan hilang.')) return;
-    const resetCfg = {
-      ...DEFAULT_PRINT_CONFIG,
-      schoolName: schoolName || DEFAULT_PRINT_CONFIG.schoolName,
-    };
-    setFormData(resetCfg);
-    savePrintConfig(resetCfg);
-    onUpdatePrintConfig(resetCfg);
-    onShowToast('Pengaturan Direset', 'Kop surat dan tanda tangan dikembalikan ke format standar dinas.');
+  const handleClearKop = () => {
+    if (!window.confirm('Kosongkan semua isian kop, kepala sekolah, dan catatan kaki? Isian Anda akan hilang.')) return;
+    const clearedCfg = clearKopText(formData);
+    setFormData(clearedCfg);
+    savePrintConfig(clearedCfg);
+    onUpdatePrintConfig(clearedCfg);
+    onShowToast('Data kop dikosongkan', 'Semua isian kop dan tanda tangan sudah kosong. Silakan isi data sekolah Anda.');
   };
 
   const handlePresetLogo = (type: LogoPreset) => {
@@ -227,11 +224,11 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
       <div className="pt-6 mt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={handleResetToDefault}
+          onClick={handleClearKop}
           className="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white cursor-pointer flex items-center gap-1.5"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Kembalikan bawaan</span>
+          <span>Kosongkan data kop</span>
         </button>
 
         <div className="flex items-center gap-3">

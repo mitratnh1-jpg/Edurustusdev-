@@ -19,10 +19,10 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
   const [newTanggal, setNewTanggal] = useState(hariIniIso());
   const { jadwal } = useJadwal();
   const [newClassId, setNewClassId] = useState(() => { const b = berikutnya(jadwal); return (b?.classId && classes.some((c) => c.id === b.classId) ? b.classId : classes[0]?.id) || 'class-1'; });
-  const [newMapel, setNewMapel] = useState(classes[0]?.mapel || 'Bahasa Inggris & Kejuruan');
+  const [newMapel, setNewMapel] = useState(classes[0]?.mapel || '');
   const [newPertemuan, setNewPertemuan] = useState<number>(1);
   const [newJam, setNewJam] = useState(
-    () => (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || '07:15 - 09:15 WIB'
+    () => (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || ''
   );
   const [newMateri, setNewMateri] = useState('');
   const [newKegiatan, setNewKegiatan] = useState('');

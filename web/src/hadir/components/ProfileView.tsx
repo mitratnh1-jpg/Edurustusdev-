@@ -5,8 +5,6 @@ import { getSavedPrintConfig } from '../utils/printConfig';
 import { PrintConfigManualEditor } from './PrintConfigManualEditor';
 import { ProfileSummaryColumn } from './profile/ProfileSummaryColumn';
 import { ProfileEditForm } from './profile/ProfileEditForm';
-import { PasswordCard } from './profile/PasswordCard';
-import { usePasswordChange } from '../hooks/usePasswordChange';
 
 interface ProfileViewProps {
   teacher: TeacherProfile;
@@ -50,8 +48,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setFormData({ ...teacher });
   }, [teacher]);
 
-  const passwordForm = usePasswordChange(teacher.email, onShowToast);
-
   const handleInputChange = (field: keyof TeacherProfile, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -90,7 +86,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               Profil dan kop cetak
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl font-medium">
-              Data guru, kop dokumen cetak, dan kata sandi.
+              Data guru dan kop dokumen cetak.
             </p>
           </div>
 
@@ -122,8 +118,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               onShowToast={onShowToast}
             />
           )}
-
-          <PasswordCard form={passwordForm} />
         </div>
       </div>
 

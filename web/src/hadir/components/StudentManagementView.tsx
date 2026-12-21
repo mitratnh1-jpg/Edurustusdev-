@@ -16,6 +16,8 @@ import {
 import { PRI, SEC } from './common/btn';
 import { Student, ClassRoom } from '../types';
 import { StudentImportModal } from './StudentImportModal';
+import { useUnduhExcel } from '../hooks/useUnduhExcel';
+import { lebarKolom, type Sel } from '../utils/unduhExcel';
 
 interface StudentManagementViewProps {
   activeClass?: ClassRoom | null;
@@ -42,6 +44,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
   schoolName,
   onAddStudentsBatch,
 }) => {
+  const unduh = useUnduhExcel();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<'no' | 'az' | 'za'>('no');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -136,25 +139,12 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
     setIsModalOpen(false);
   };
 
-  const handleExportCSV = () => {
-    const headers = ['NO', 'NISN', 'NAMA LENGKAP', 'L/P', 'KONTAK ORTU', 'CATATAN'];
-    const rows = filteredStudents.map((s, idx) => [
-      idx + 1,
-      `"${s.nisn}"`,
-      `"${s.nama}"`,
-      s.gender,
-      `"${s.kontakOrtu}"`,
-      `"${(s.catatan || '').replace(/"/g, '""')}"`,
-    ].join(','));
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Data_Murid_${activeClass?.nama || 'Kelas'}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExportExcel = () => {
+    const baris: Sel[][] = [
+      ['NO', 'NISN', 'NAMA LENGKAP', 'L/P', 'KONTAK ORTU', 'CATATAN'],
+      ...filteredStudents.map((s, idx): Sel[] => [idx + 1, s.nisn || '', s.nama, s.gender, s.kontakOrtu || '', s.catatan || '']),
+    ];
+    unduh(`Data_Murid_${activeClass?.nama || 'Kelas'}`, [{ nama: 'Data Murid', baris, lebar: lebarKolom(baris) }]);
   };
 
   if (!activeClass) {
@@ -192,7 +182,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={handleOpenAdd} className={PRI}><UserPlus className="w-4 h-4" aria-hidden="true" />Tambah murid</button>
             <button type="button" onClick={() => setIsImportModalOpen(true)} className={SEC} title="Impor dari Excel atau tempel tabel"><ClipboardPaste className="w-4 h-4" aria-hidden="true" />Impor</button>
-            <button type="button" onClick={handleExportCSV} className={SEC}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" />Excel</button>
+            <button type="button" onClick={handleExportExcel} className={SEC}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" />Excel</button>
           </div>
         </div>
       </div>

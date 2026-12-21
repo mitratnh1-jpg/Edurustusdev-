@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { PrintConfig } from '../types';
 import { getSavedPrintConfig, normalizePrintConfig, savePrintConfig } from '../utils/printConfig';
 
-const DEFAULT_SCHOOL = 'Sekolah Merdeka Indonesia';
+const DEFAULT_SCHOOL = '';
 
 /** Konfigurasi kop dokumen cetak (localStorage) + nama sekolah aktif. */
 export function usePrintSettings(remoteSchool: string | null) {

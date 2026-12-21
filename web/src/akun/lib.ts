@@ -88,7 +88,7 @@ export async function copy(text: string): Promise<boolean> {
 
 export const APP_NAMES: Record<string, string> = {
   'lesson-planner': 'Lesson Planner', 'assessment-studio': 'Assessment Studio', 'learning-media-studio': 'Learning Media Studio',
-  'quiz-studio': 'Quiz Studio', 'worksheet-studio': 'Worksheet Studio',
+  'quiz-studio': 'Quiz Studio', 'worksheet-studio': 'Worksheet Studio', 'game-studio': 'Game Studio',
 };
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
@@ -113,6 +113,7 @@ export const APPS: AppDef[] = [
   { slug: 'quiz-studio', name: 'Quiz Studio', path: '/tools/quiz-studio/', plan: 'quiz', desc: 'Kuis daring dengan penilaian di server' },
   { slug: 'worksheet-studio', name: 'Worksheet Studio', path: '/tools/worksheet-studio/', plan: 'worksheet', desc: 'Lembar kerja interaktif untuk murid' },
   { slug: 'learning-media-studio', name: 'Learning Media Studio', path: '/tools/learning-media-studio/', plan: 'media', desc: 'Slide dan media pembelajaran dengan nilai otomatis' },
+  { slug: 'game-studio', name: 'Game Studio', path: '/tools/game-studio/', plan: 'guru', desc: 'Game belajar: PRO Terbatas 4 game 2D, Paket PRO dan Paket Game semua game' },
   { slug: 'sadira', name: 'SADIRA PRO', path: '/tools/sadira/pro/', plan: '', desc: 'Antrean pengambilan rapor terkelola, bayar per sesi' },
 ];
 export const BRAND = 'Rutusdev Edu: Hadir Guru';
@@ -121,9 +122,19 @@ export const SERVICES: Record<string, string> = Object.fromEntries(APPS.map(a =>
 export const appByPath = (p: string) => APPS.find(a => a.path === p);
 export const isPro = (e: Ent | undefined) => e?.status === 'active';
 export const isTrial = (e: Ent | undefined) => isPro(e) && !!e?.trial;
-export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && (a.slug === 'sadira' || !!e?.features.includes(a.slug));
+const gameFeat = (f: string[]) => f.some(x => x === 'studio' || x.startsWith('game_studio_'));
+const hasApp = (f: string[], slug: string) => slug === 'game-studio' ? gameFeat(f) : f.includes(slug);
+export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && (a.slug === 'sadira' || hasApp(e?.features || [], a.slug));
+export function gameTierLabel(e: Ent | undefined): string {
+  const f = isPro(e) ? e?.features || [] : [];
+  if (f.includes('game_studio_class')) return 'Paket Game Class';
+  if (f.includes('game_studio_solo')) return 'Paket Game Solo';
+  if (e?.trial) return 'PRO Terbatas';
+  if (f.includes('studio')) return 'Paket PRO';
+  return 'Paket Free';
+}
 export function appStatus(e: Ent | undefined, a: AppDef): { on: boolean; until?: string; provisional?: boolean } {
-  const it = (e?.items || []).filter(i => i.features.includes(a.slug) && new Date(i.ends_at).getTime() > Date.now()).sort((x, y) => +new Date(y.ends_at) - +new Date(x.ends_at))[0];
+  const it = (e?.items || []).filter(i => hasApp(i.features, a.slug) && new Date(i.ends_at).getTime() > Date.now()).sort((x, y) => +new Date(y.ends_at) - +new Date(x.ends_at))[0];
   return it ? { on: true, until: it.ends_at, provisional: it.provisional } : { on: false };
 }
 export function saveHint(e: Ent | undefined) {

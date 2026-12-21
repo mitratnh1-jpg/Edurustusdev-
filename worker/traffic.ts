@@ -15,6 +15,16 @@ export function sourceName(raw: string): string {
 }
 const wibDay = (ago = 0) => new Date(Date.now() + 7 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
 
+const VISIT_ROWS_PER_DAY = 20000;
+
+async function countVisit(env: Env, day: string, country: string, region: string, city: string, source: string, path: string): Promise<void> {
+  const up = await env.DB.prepare('UPDATE visit_counts SET n = n + 1 WHERE day = ? AND country = ? AND region = ? AND city = ? AND source = ? AND path = ?')
+    .bind(day, country, region, city, source, path).run();
+  if (up.meta.changes) return;
+  await env.DB.prepare('INSERT INTO visit_counts (day, country, region, city, source, path, n) SELECT ?,?,?,?,?,?,1 WHERE (SELECT COUNT(*) FROM visit_counts WHERE day = ?) < ? ON CONFLICT(day, country, region, city, source, path) DO UPDATE SET n = n + 1')
+    .bind(day, country, region, city, source, path, day, VISIT_ROWS_PER_DAY).run();
+}
+
 export async function handleVisit(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
   if (env.RATE_LIMITER_EVENT && !(await env.RATE_LIMITER_EVENT.limit({ key: 'v:' + clientIp(req) })).success) return json({ error: 'rate' }, 429);
@@ -26,8 +36,7 @@ export async function handleVisit(req: Request, env: Env, ctx: ExecutionContext)
   if (BOT.test(req.headers.get('User-Agent') || '')) return done;
   const cf = (req as Request & { cf?: { country?: string; region?: string; city?: string } }).cf || {};
   const source = d.u ? sourceName(String(d.u)) : d.i === true ? '' : sourceName(String(d.r || ''));
-  ctx.waitUntil(env.DB.prepare('INSERT INTO visit_counts (day, country, region, city, source, path, n) VALUES (?,?,?,?,?,?,1) ON CONFLICT(day, country, region, city, source, path) DO UPDATE SET n = n + 1')
-    .bind(wibDay(), clip(cf.country, 2).toUpperCase(), clip(cf.region, 80), clip(cf.city, 80), source, path).run().catch(e => console.error('visit', e instanceof Error ? e.message : e)));
+  ctx.waitUntil(countVisit(env, wibDay(), clip(cf.country, 2).toUpperCase(), clip(cf.region, 80), clip(cf.city, 80), source, path).catch(e => console.error('visit', e instanceof Error ? e.message : e)));
   return done;
 }
 

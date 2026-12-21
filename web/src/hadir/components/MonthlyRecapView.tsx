@@ -11,6 +11,8 @@ import {
   Plus,
 } from 'lucide-react';
 import { SEC } from './common/btn';
+import { useUnduhExcel } from '../hooks/useUnduhExcel';
+import { lebarKolom, type Sel } from '../utils/unduhExcel';
 import {
   Student,
   AttendanceSession,
@@ -42,6 +44,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
   onOpenClassManagement,
   printConfig,
 }) => {
+  const unduh = useUnduhExcel();
   const [selectedPeriod, setSelectedPeriod] = useState<string>('Bulan Ini');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortMode, setSortMode] = useState<'no' | 'az' | 'za'>('no');
@@ -159,30 +162,11 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
   }, [studentRecaps, searchQuery, sortMode]);
 
   const handleExportExcel = () => {
-    const headers = ['NO', 'NISN', 'NAMA MURID', 'L/P', 'KELAS', 'HADIR', 'SAKIT', 'IZIN', 'ALPA', 'DISPEN', 'PERSENTASE', 'KETERANGAN'];
-    const rows = filteredRecaps.map((r, idx) => [
-      idx + 1,
-      `"${r.student.nisn}"`,
-      `"${r.student.nama}"`,
-      r.student.gender,
-      `"${activeClass?.nama || 'Kelas'}"`,
-      r.h,
-      r.s,
-      r.i,
-      r.a,
-      r.d,
-      `${r.percentage}%`,
-      `"${r.keterangan}"`,
-    ].join(','));
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Rekap_Presensi_${activeClass?.nama || 'Kelas'}_${selectedPeriod}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const baris: Sel[][] = [
+      ['NO', 'NISN', 'NAMA MURID', 'L/P', 'KELAS', 'HADIR', 'SAKIT', 'IZIN', 'ALPA', 'DISPEN', 'PERSENTASE', 'KETERANGAN'],
+      ...filteredRecaps.map((r, idx): Sel[] => [idx + 1, r.student.nisn || '', r.student.nama, r.student.gender, activeClass?.nama || 'Kelas', r.h, r.s, r.i, r.a, r.d, `${r.percentage}%`, r.keterangan || '']),
+    ];
+    unduh(`Rekap_Presensi_${activeClass?.nama || 'Kelas'}_${selectedPeriod}`, [{ nama: 'Rekap Presensi', baris, lebar: lebarKolom(baris) }]);
   };
 
   if (!activeClass) {

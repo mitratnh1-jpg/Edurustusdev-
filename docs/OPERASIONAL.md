@@ -31,3 +31,10 @@ HTML publik: `max-age=60, s-maxage=300` + Cache API. Simpan di admin membuang UR
 
 ## Batas yang disengaja
 Alat guru memakai templat, bukan AI (tidak ada kunci API, biaya, atau data keluar). Kuis unduhan tidak mengirim skor. Tidak ada gambar OG bawaan: setiap artikel/aplikasi memakai sampulnya sendiri; tambahkan gambar OG default jika diinginkan.
+
+## Game Studio: kelas live
+
+- Batas kelas sementara 40 murid dan jatah sesi ruang kelas per bulan (PRO 4). Paket sesi tambahan (10 sesi, Rp10.000) ditambahkan admin setelah pembayaran dikonfirmasi lewat `POST /api/admin/game/credits` dengan `{ "uid": "...", "sessions": 10, "note": "..." }`.
+- Perubahan batas dari admin (`POST /api/admin/game/config`) bisa tertunda sampai 30 detik karena cache pengaturan di isolate.
+- Sebelum menaikkan batas atau membuka paket Game Class, jalankan `node scripts/simulasi-kelas.mjs <alamat> <kode ruang> 40` pada server lokal atau staging dan catat jumlah request, p95, dan jumlah 429. Target per kelas 20 murid: sekitar 2.500 request dan 1.800 tulis D1; kelas 40 murid sekitar 3.600 request.
+- Migrasi D1 `0042_game_studio_jatah_kelas` dan `0043_game_studio_indeks_kinerja` perlu dijalankan sebelum kode baru dirilis. Tanpa 0042, mulai ruang kelas gagal karena kolom `rooms_started` dan tabel kredit belum ada.

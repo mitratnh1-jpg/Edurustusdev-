@@ -7,7 +7,8 @@ import { JournalFilters } from './journal/JournalFilters';
 import { JournalTable } from './journal/JournalTable';
 import { NewJournalModal } from './journal/NewJournalModal';
 import { EditJournalModal } from './journal/EditJournalModal';
-import { exportJournalsCsv } from './journal/journalExport';
+import { buildJournalSheets } from './journal/journalExport';
+import { useUnduhExcel } from '../hooks/useUnduhExcel';
 
 interface JournalViewProps {
   journals: JournalEntry[];
@@ -34,6 +35,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
   onSyncAttendance,
   printConfig,
 }) => {
+  const unduh = useUnduhExcel();
   const [filterClass, setFilterClass] = useState('Semua');
   const [filterMonth, setFilterMonth] = useState('Semua');
   const [filterSemester, setFilterSemester] = useState('Semua');
@@ -67,7 +69,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
         onSaveToCloud={onSaveToCloud}
         onSyncAttendance={onSyncAttendance}
         onCreate={() => setIsModalOpen(true)}
-        onExportCsv={() => exportJournalsCsv(filteredJournals, teacher.handle)}
+        onExportCsv={() => unduh(`Agenda_Mengajar_${teacher.handle || 'Guru'}`, buildJournalSheets(filteredJournals))}
         onPrint={() => setShowPrintModal(true)}
       >
         <JournalSummaryCards filteredJournals={filteredJournals} classes={classes} />

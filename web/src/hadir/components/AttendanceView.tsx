@@ -19,7 +19,8 @@ import { StudentAttendanceTable, SortMode } from './attendance/StudentAttendance
 import { CreateSessionModal } from './attendance/CreateSessionModal';
 import { EditSessionModal } from './attendance/EditSessionModal';
 import { computeAttendanceMetrics } from './attendance/attendanceMetrics';
-import { buildWhatsAppReport, exportAttendanceCsv } from './attendance/attendanceReports';
+import { buildAttendanceSheets, buildWhatsAppReport } from './attendance/attendanceReports';
+import { useUnduhExcel } from '../hooks/useUnduhExcel';
 
 interface AttendanceViewProps {
   activeClass?: ClassRoom | null;
@@ -66,6 +67,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   awalSesi,
   onAwalDipakai,
 }) => {
+  const unduh = useUnduhExcel();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('no');
   const [showPrintModal, setShowPrintModal] = useState(false);
@@ -145,8 +147,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
-  const handleExportCSV = () =>
-    exportAttendanceCsv(filteredStudents, recordsMap, activeClass?.nama, activeSession?.pertemuanKe);
+  const handleExportExcel = () => {
+    if (!activeClass || !activeSession) return;
+    unduh(
+      `Presensi_${activeClass.nama}_Pertemuan_${activeSession.pertemuanKe}`,
+      buildAttendanceSheets({ schoolName, activeClass, session: activeSession, students: classStudents, recordsMap, metrics })
+    );
+  };
 
   const handleTriggerConfetti = () => {
     onSetAllHadir(activeSession || undefined);
@@ -231,7 +238,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         schoolName={schoolName}
         onSaveToCloud={onSaveToCloud}
         onCreateSession={() => setIsCreateModalOpen(true)}
-        onExportCsv={handleExportCSV}
+        onExportExcel={handleExportExcel}
         onPrint={() => setShowPrintModal(true)}
       >
         <SessionSelector

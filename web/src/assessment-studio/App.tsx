@@ -235,7 +235,7 @@ export function App() {
         </div>
 
         {/* Navigasi desktop/tablet */}
-        <nav aria-label="Menu utama" className="hidden md:block mt-2">
+        <nav aria-label="Menu utama" className="edu-desk-nav hidden md:block mt-2">
           <div className="flex items-center gap-2 overflow-x-auto">
             {NAV.map((item) => {
               const Icon = item.icon;

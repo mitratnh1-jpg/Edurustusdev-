@@ -1,4 +1,5 @@
 import { GradeRecord, Student } from '../../types';
+import { lebarKolom, type Sel, type SheetExcel } from '../../utils/unduhExcel';
 
 /** Predikat Kurikulum Merdeka berdasarkan nilai akhir & KKM. */
 export function getPredikat(score: number, kkm: number) {
@@ -47,15 +48,14 @@ kkm: number
   return { classAverage, tuntasCount, studentsWithScores, tuntasPercent };
 }
 
-/** Unduh CSV buku nilai (sesuai urutan/filter yang tampil). */
-export function exportGradesCsv(
-filteredStudents: Student[],
-gradesMap: Map<string, GradeRecord>,
-formatifColumns: number,
-kkm: number,
-className: string | undefined
-): void {
-  const headers = [
+/** Lembar Excel buku nilai (sesuai urutan/filter yang tampil). */
+export function buildGradesSheets(
+  filteredStudents: Student[],
+  gradesMap: Map<string, GradeRecord>,
+  formatifColumns: number,
+  kkm: number
+): SheetExcel[] {
+  const baris: Sel[][] = [[
     'No',
     'NISN',
     'Nama Murid',
@@ -65,36 +65,21 @@ className: string | undefined
     'Nilai Akhir',
     'Predikat',
     'Catatan Capaian Kompetensi',
-  ];
+  ]];
 
-  const rows = filteredStudents.map((s, idx) => {
+  filteredStudents.forEach((s, idx) => {
     const g = gradesMap.get(s.id);
     const validFormatif = (g?.formatif || []).slice(0, formatifColumns).map(v => v ?? '');
-    const fAvg = validFormatif.filter(v => typeof v === 'number').reduce((a, b) => (a as number) + (b as number), 0) / (validFormatif.filter(v => typeof v === 'number').length || 1);
+    const angka = validFormatif.filter(v => typeof v === 'number') as number[];
+    const fAvg = angka.reduce((a, b) => a + b, 0) / (angka.length || 1);
     const sts = g?.sts ?? fAvg;
     const sas = g?.sas ?? fAvg;
-    const finalScore = Math.round(((fAvg as number) * 0.5) + (sts * 0.25) + (sas * 0.25));
+    const finalScore = Math.round((fAvg * 0.5) + (sts * 0.25) + (sas * 0.25));
     const pred = getPredikat(finalScore, kkm);
+    const kolomTp: Sel[] = Array.from({ length: formatifColumns }, (_, i) => validFormatif[i] ?? '');
 
-    return [
-      idx + 1,
-      `"${s.nisn}"`,
-      `"${s.nama}"`,
-      ...validFormatif,
-      g?.sts ?? '',
-      g?.sas ?? '',
-      finalScore,
-      pred.letter,
-      `"${g?.deskripsi || ''}"`,
-    ].join(',');
+    baris.push([idx + 1, s.nisn || '', s.nama, ...kolomTp, g?.sts ?? '', g?.sas ?? '', finalScore, pred.letter, g?.deskripsi || '']);
   });
 
-  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute('download', `Penilaian_Merdeka_${className || 'Kelas'}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  return [{ nama: 'Nilai', baris, lebar: lebarKolom(baris) }];
 }

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AttendanceRecord, AttendanceSession, ClassRoom } from '../types';
 import { queryKeys } from '../lib/queryKeys';
@@ -8,6 +8,14 @@ import { errorMessage, settle } from './mutationUtils';
 
 const EMPTY_SESSIONS: AttendanceSession[] = [];
 const EMPTY_RECORDS: AttendanceRecord[] = [];
+
+const FLUSH_DELAY_MS = 800;
+const FLUSH_MAX_WAIT_MS = 3000;
+
+interface PendingWrite {
+  classId: string;
+  record: AttendanceRecord;
+}
 
 /** Sisipkan/ganti catatan berdasarkan pasangan (sesi, murid). */
 export function upsertRecordInList(
@@ -173,43 +181,99 @@ export function useAttendanceRecords({
     [queryClient, s]
   );
 
-  // Ketukan status presensi: optimistic. Bila gagal, cache dimuat ulang dari sumber data.
-  const saveMutation = useMutation({
-    mutationFn: (input: { classId: string; record: AttendanceRecord }) =>
-      repo!.records.upsert(input.record),
-    onMutate: async ({ classId: cid, record }) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.sessionRecords(s, record.sessionId) });
-      patchCaches(cid, record.sessionId, (list) => upsertRecordInList(list, record));
-    },
-    onError: (err, { classId: cid, record }) => {
-      invalidateRecords(cid, record.sessionId);
-      showToast('Gagal Menyimpan Presensi', errorMessage(err, 'Perubahan presensi tidak tersimpan ke database cloud.'));
-    },
-  });
+  const pending = useRef(new Map<string, PendingWrite>());
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firstPendingAt = useRef<number | null>(null);
+  const writeChain = useRef<Promise<unknown>>(Promise.resolve());
 
   const saveBatchMutation = useMutation({
-    mutationFn: (input: { classId: string; sessionId: string; records: AttendanceRecord[] }) =>
-      repo!.records.upsertBatch(input.records),
-    onMutate: ({ classId: cid, sessionId: sid, records }) => {
+    mutationFn: (input: {
+      classId: string;
+      sessionId: string;
+      records: AttendanceRecord[];
+      alreadyPatched?: boolean;
+    }) => {
+      const run = () => repo!.records.upsertBatch(input.records);
+      const next = writeChain.current.then(run, run);
+      writeChain.current = next.catch(() => undefined);
+      return next;
+    },
+    onMutate: ({ classId: cid, sessionId: sid, records, alreadyPatched }) => {
+      if (alreadyPatched) return;
       patchCaches(cid, sid, (list) => records.reduce(upsertRecordInList, list));
     },
     onError: (err, { classId: cid, sessionId: sid }) => {
       invalidateRecords(cid, sid);
-      showToast('Gagal Menyimpan Presensi', errorMessage(err, 'Presensi massal tidak tersimpan ke database cloud.'));
+      showToast('Gagal Menyimpan Presensi', errorMessage(err, 'Perubahan presensi tidak tersimpan ke database cloud.'));
     },
   });
 
+  const flushPending = useCallback(() => {
+    if (flushTimer.current !== null) {
+      clearTimeout(flushTimer.current);
+      flushTimer.current = null;
+    }
+    firstPendingAt.current = null;
+    if (pending.current.size === 0) return;
+
+    const groups = new Map<string, { classId: string; sessionId: string; records: AttendanceRecord[] }>();
+    pending.current.forEach(({ classId: cid, record }) => {
+      const group = groups.get(record.sessionId);
+      if (group) group.records.push(record);
+      else groups.set(record.sessionId, { classId: cid, sessionId: record.sessionId, records: [record] });
+    });
+    pending.current.clear();
+
+    groups.forEach((group) => {
+      void settle(saveBatchMutation.mutateAsync({ ...group, alreadyPatched: true }));
+    });
+  }, [saveBatchMutation.mutateAsync]);
+
+  const flushRef = useRef(flushPending);
+  useEffect(() => {
+    flushRef.current = flushPending;
+  }, [flushPending]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushRef.current();
+    };
+    const onPageHide = () => flushRef.current();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      flushRef.current();
+    };
+  }, []);
+
   const saveRecord = useCallback(
-    (targetClassId: string, record: AttendanceRecord) =>
-      settle(saveMutation.mutateAsync({ classId: targetClassId, record })),
-    [saveMutation.mutateAsync]
+    async (targetClassId: string, record: AttendanceRecord): Promise<void> => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.sessionRecords(s, record.sessionId) });
+      patchCaches(targetClassId, record.sessionId, (list) => upsertRecordInList(list, record));
+      pending.current.set(`${record.sessionId}:${record.studentId}`, {
+        classId: targetClassId,
+        record,
+      });
+
+      const now = Date.now();
+      if (firstPendingAt.current === null) firstPendingAt.current = now;
+      const remaining = FLUSH_MAX_WAIT_MS - (now - firstPendingAt.current);
+      const delay = Math.max(0, Math.min(FLUSH_DELAY_MS, remaining));
+      if (flushTimer.current !== null) clearTimeout(flushTimer.current);
+      flushTimer.current = setTimeout(() => flushRef.current(), delay);
+    },
+    [queryClient, s, patchCaches]
   );
 
   const saveRecordsBatch = useCallback(
-    (targetClassId: string, targetSessionId: string, records: AttendanceRecord[]) =>
-      settle(
+    (targetClassId: string, targetSessionId: string, records: AttendanceRecord[]) => {
+      records.forEach((rec) => pending.current.delete(`${rec.sessionId}:${rec.studentId}`));
+      return settle(
         saveBatchMutation.mutateAsync({ classId: targetClassId, sessionId: targetSessionId, records })
-      ),
+      );
+    },
     [saveBatchMutation.mutateAsync]
   );
 

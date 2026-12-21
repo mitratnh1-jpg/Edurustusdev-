@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { api, appByPath, APPS, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
 import { FreeList, Hub } from './Hub';
 import { CartView, useCart } from './Cart';
-import { Frame, Ruang } from './Ruang';
+import { Frame, MenuAkun, Ruang, type MenuNav } from './Ruang';
 import { Skeleton } from './Skel';
 import { Footer } from './Footer';
 import { APP_NOTE, isApp } from '../lib/appMode';
@@ -16,11 +16,13 @@ const Sekolah = lazy(() => import('./Sekolah'));
 const Cadangan = lazy(() => import('./Cadangan'));
 const Pengumpul = lazy(() => import('./Pengumpul'));
 const Berkas = lazy(() => import('./Berkas'));
+const Pustaka = lazy(() => import('./Pustaka'));
 const HapusAkun = lazy(() => import('./HapusAkun'));
 const AkunTerhapus = lazy(() => import('./HapusAkun').then(m => ({ default: m.AkunTerhapus })));
 
 const TABS = [
   { id: 'ruang', label: 'Beranda', pro: true },
+  { id: 'pustaka', label: 'Pustaka', pro: true },
   { id: 'paket', label: 'Paket & tagihan', pro: false },
   { id: 'keranjang', label: 'Keranjang', pro: false },
   { id: 'sekolah', label: 'Sekolah', pro: true },
@@ -116,13 +118,15 @@ export default function App() {
   if (!session) return <Hub flow={flow} notice={urlErr ? friendly(urlErr) : undefined} info={route === 'hapus-akun' ? 'Masuk dengan akun yang ingin dihapus. Jendela Hapus akun terbuka setelah masuk.' : undefined} />;
 
   const e = me?.entitlement, pro = isPro(e);
+  const menuPages = TABS.filter(t => t.id === 'pengumpul' || t.id === 'cadangan' || t.id === 'berkas');
+  const nav: MenuNav = { email: session.user.email || '', pages: pro ? menuPages.map(t => ({ id: t.id, label: t.label })) : [], goPage: id => go(id), logout: () => { clearHint(); db().auth.signOut(); } };
   const frameApp = route.startsWith('app/') && me ? APPS.find(a => 'app/' + a.slug === route && canOpen(e, a)) : undefined;
-  if (frameApp) return <Frame app={frameApp} back={() => go('ruang')} trial={!!e?.trial} />;
+  if (frameApp) return <Frame key={frameApp.slug} app={frameApp} apps={APPS.filter(a => canOpen(e, a))} go={s => go('app/' + s)} back={() => go('ruang')} nav={nav} trial={!!e?.trial} />;
 
   const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
   const wait = !pro && !!e?.trial_pending, app = isApp();
   const tabs = TABS.filter(t => !(app && (t.id === 'paket' || t.id === 'keranjang' || (t.id === 'sekolah' && !me?.schools.length && !me?.memberships.length)))).filter(t => (app && t.id === 'ruang') || !t.pro || pro || (wait && t.id === 'ruang') || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
-  const tab: Tab = (tabs.find(t => t.id === route)?.id) || (app ? 'ruang' : route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
+  const tab: Tab = (tabs.find(t => t.id === route.split('/')[0])?.id) || (app ? 'ruang' : route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
 
   const heroTxt = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan lima modul mengajar aktif tanpa biaya dalam satu alur: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Modul berbayar Anda terbuka di beranda Hadir Guru. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.';
   const appHero = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan modul mengajar aktif tanpa biaya dengan kuota terbatas. Pantau sisa kuota di bawah; data lama tetap aman bila kuota penuh.' : pro ? `Hak akses aktif sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Masa aktif berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}. ${APP_NOTE}` : e?.delete_at ? `Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor. ${APP_NOTE}` : `Akun ini belum memiliki akses Hadir Guru. ${APP_NOTE}`;
@@ -138,7 +142,9 @@ export default function App() {
         <span className="eh-sp" aria-hidden="true" />
         <div className="eh-acts">
           {!app && <button type="button" className="eh-btn" onClick={() => go('keranjang')}>Keranjang{cart.length ? ` (${cart.length})` : ''}</button>}
-          <button type="button" className="eh-btn eh-danger" onClick={() => { clearHint(); db().auth.signOut(); }}>Keluar</button>
+          {app
+            ? <button type="button" className="eh-btn eh-danger" onClick={nav.logout}>Keluar</button>
+            : <MenuAkun app={null} apps={APPS.filter(a => canOpen(e, a))} nav={nav} home={() => go('ruang')} go={s => go('app/' + s)} />}
         </div>
       </div>
     </header>
@@ -168,7 +174,7 @@ export default function App() {
       {recovery && <div className="mt-4"><NewPassword done={() => setRecovery(false)} /></div>}
       {err && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{err} <button type="button" className="underline" onClick={() => reload()}>Coba lagi</button></p>}
 
-      <TabNav items={tabs.map(t => ({ id: t.id, label: `${t.label}${t.id === 'keranjang' && cart.length ? ` (${cart.length})` : ''}` }))} active={tab} onPick={id => go(id)} />
+      <TabNav items={tabs.filter(t => app || !menuPages.some(m => m.id === t.id)).map(t => ({ id: t.id, label: `${t.label}${t.id === 'keranjang' && cart.length ? ` (${cart.length})` : ''}` }))} active={tab} onPick={id => go(id)} />
       <main className="mt-4" role="tabpanel">
         {!me ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
@@ -179,6 +185,7 @@ export default function App() {
             {tab === 'sekolah' && <Sekolah me={me} reload={reload} goPaket={app ? undefined : () => go('paket')} />}
             {tab === 'pengumpul' && <Pengumpul ent={me.entitlement} />}
             {tab === 'cadangan' && <Cadangan ent={me.entitlement} />}
+            {tab === 'pustaka' && <Pustaka ent={me.entitlement} route={route} go={r => go(r)} open={s => go('app/' + s)} />}
             {tab === 'berkas' && <Berkas ent={me.entitlement} cloud={cloud} reload={reload} />}
           </Suspense>
         )}

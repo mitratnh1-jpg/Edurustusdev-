@@ -14,7 +14,7 @@ import { SetupWizard } from './components/SetupWizard';
 import { useStudents } from './hooks/useStudents';
 import { useJadwal } from './hooks/useJadwal';
 import { JadwalHariIni } from './components/jadwal/JadwalHariIni';
-import { jamTeks, type Jadwal } from '../lib/jadwal';
+import { jamTeks, untukKelas, type Jadwal } from '../lib/jadwal';
 import { getJamPresets } from './utils/jamPresets';
 
 import { ActiveTab, ClassRoom, Student } from './types';
@@ -136,7 +136,15 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const setupStudents = useStudents(activeClass, !workspace.isInitialLoading && !!activeClass);
   const [setupOn, setSetupOn] = useState(false);
   const [setupAdd, setSetupAdd] = useState(false);
-  const needSetup = !workspace.isInitialLoading && (classes.length === 0 || (!!activeClass && !setupStudents.isLoading && setupStudents.students.length === 0));
+  const needStudents = !!activeClass && !setupStudents.isLoading && setupStudents.students.length === 0;
+  const needJadwal =
+    !!activeClass &&
+    !setupStudents.isLoading &&
+    setupStudents.students.length > 0 &&
+    jadwalApi.termuat &&
+    !jadwalApi.error &&
+    untukKelas(jadwalApi.jadwal, { id: activeClass.id, nama: activeClass.nama, mapel: activeClass.mapel }).length === 0;
+  const needSetup = !workspace.isInitialLoading && (classes.length === 0 || needStudents || needJadwal);
   useEffect(() => { if (needSetup) setSetupOn(true); }, [needSetup]);
   const inSetup = needSetup || setupOn;
   const openWhatsApp = useCallback((target?: Student) => {
@@ -207,11 +215,19 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 pb-12">
         {inSetup ? (
           <SetupWizard
+            key={classes.length ? activeClass?.id : 'tanpa-kelas'}
             activeClass={classes.length ? activeClass : null}
             students={setupStudents.students}
             onCreateClass={() => { setSetupAdd(true); setIsClassModalOpen(true); }}
             onImport={setupStudents.importStudents}
             onDone={() => setSetupOn(false)}
+            classes={classes}
+            jadwal={jadwalApi.jadwal}
+            jadwalError={jadwalApi.error}
+            mapelBawaan={teacher.mapelUtama || ''}
+            sibuk={jadwalApi.sibuk}
+            onSimpanJadwal={jadwalApi.simpan}
+            onTambahBanyakJadwal={jadwalApi.tambahBanyak}
           />
         ) : <>
         {activeTab === 'presensi' && <JadwalHariIni jadwal={jadwalApi.jadwal} classes={classes} onMulai={mulaiJadwal} onLihat={() => setActiveTab('jadwal')} />}

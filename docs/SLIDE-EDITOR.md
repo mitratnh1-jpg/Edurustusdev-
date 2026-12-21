@@ -34,3 +34,11 @@
 ## Learning Media Studio (aplikasi mandiri)
 
 Pembuat slide materi yang sama dengan Lesson Planner, berdiri sendiri di `/tools/learning-media-studio/` (kode: `web/src/learning-media-studio/`). Tidak ada kode slide yang disalin: aplikasi ini memakai `SlideEditor`, `buildMateriHtml`, dan parser yang sama. Layar awal menawarkan tiga jalur: prompt AI, tulis dan edit langsung, atau contoh. Data tersimpan di `localStorage` dengan kunci `edu.lms.v1` (terpisah dari Lesson Planner). Tombol "Salin kode Apps Script" memakai `buildMateriAppsScript`, sehingga halaman media dapat dipasang sebagai Aplikasi Web dan nilai murid masuk ke Spreadsheet. Uji: `node tests/learning-media-studio.mjs`. Migrasi D1 `0017` mengaktifkan kartu aplikasi.
+
+## Soal Menjodohkan tarik-tempel (khusus tautan murid PRO)
+
+- Pada tautan murid dari ruang kerja PRO (`TautanMurid.sisipkan` memasang `window.AX_PRO=1` bersama `AX_EXEC`), soal **Menjodohkan** di slide tampil sebagai kartu istilah (kiri) yang ditarik ke kotak jawaban (kanan), mis. kartu "True" ke kotak "Benar". HTML unduhan dan salinan Blogger tetap memakai dropdown.
+- Format soal tidak berubah: `Instruksi | True = Benar | False = Salah`.
+- Dropdown asli tetap ada di DOM (disembunyikan) sebagai sumber nilai, jadi `periksa()`, penilaian percobaan pertama, dan pengiriman ke guru tidak berubah. Menarik kartu hanya mengisi nilai dropdown itu.
+- Satu kotak memuat satu kartu; menaruh kartu ke kotak terisi mengembalikan kartu lama ke baki. Tombol **Periksa** menandai kotak benar (hijau) dan salah (merah); bila belum semua kartu ditempatkan muncul pesan, bukan penilaian.
+- Input: Pointer Events (mouse, sentuh, pena), cadangan ketuk kartu lalu ketuk kotak, dan Enter/Spasi pada kartu. Geser slide dinonaktifkan hanya saat jari mulai dari kartu.

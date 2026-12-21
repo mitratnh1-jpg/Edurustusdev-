@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   FileSpreadsheet,
@@ -35,6 +35,7 @@ import {
 } from '../../materi/utils/opsiPembelajaran';
 import { PilihBanyak, PilihTunggal } from './PilihanDropdown';
 import { aiNotice } from '../../../lib/aiNotice';
+import { bacaKonteksTemplate, hapusKonteksTemplate } from '../utils/templateImpor';
 
 const CP_OTOMATIS = 'Otomatis dicarikan AI';
 
@@ -53,22 +54,25 @@ export const ExcelGuideAndAiPromptModal: React.FC<ExcelGuideAndAiPromptModalProp
   identity,
   initialTab = 'alur',
 }) => {
-  const [activeTab, setActiveTab] = useState<'alur' | 'prompt' | 'skema'>(initialTab);
+  const [kt] = useState(bacaKonteksTemplate);
+  useEffect(() => { if (kt) hapusKonteksTemplate(); }, [kt]);
+  const [activeTab, setActiveTab] = useState<'alur' | 'prompt' | 'skema'>(kt ? 'prompt' : initialTab);
   // Diisi dari Identitas (Langkah 1) bila sudah ada; yang kosong tampil sebagai [ ] di prompt dan boleh diisi di chat AI
   const dariIdentitas = (v?: string): string => (v && v.trim() !== '-' ? v.trim() : '');
-  const [selectedJurusan, setSelectedJurusan] = useState<string>(dariIdentitas(identity?.konsentrasiKeahlian) || dariIdentitas(identity?.programKeahlian));
-  const [selectedMapel, setSelectedMapel] = useState<string>(dariIdentitas(identity?.mataPelajaran));
-  const [selectedFase, setSelectedFase] = useState<string>(dariIdentitas(identity?.fase));
-  const [selectedKelas, setSelectedKelas] = useState<string>(dariIdentitas(identity?.kelas));
+  const [selectedJurusan, setSelectedJurusan] = useState<string>(kt?.jurusan || dariIdentitas(identity?.konsentrasiKeahlian) || dariIdentitas(identity?.programKeahlian));
+  const [selectedMapel, setSelectedMapel] = useState<string>(kt?.mapel || dariIdentitas(identity?.mataPelajaran));
+  const [selectedFase, setSelectedFase] = useState<string>((kt?.kelas && faseDariKelasPilihan(kt.kelas)) || dariIdentitas(identity?.fase));
+  const [selectedKelas, setSelectedKelas] = useState<string>(kt?.kelas || dariIdentitas(identity?.kelas));
   const [selectedSemester, setSelectedSemester] = useState<string>(dariIdentitas(identity?.semester));
-  const [topikMateri, setTopikMateri] = useState<string>('');
-  const [jenjang, setJenjang] = useState<Jenjang | ''>(identity?.jenjang ?? '');
-  const [pendekatanBelajar, setPendekatanBelajar] = useState<string[]>([]);
-  const [metodeBelajar, setMetodeBelajar] = useState<string[]>([]);
+  const [topikMateri, setTopikMateri] = useState<string>(kt?.topik || '');
+  const [jenjang, setJenjang] = useState<Jenjang | ''>(kt?.jenjang ?? identity?.jenjang ?? '');
+  const [pendekatanBelajar, setPendekatanBelajar] = useState<string[]>(kt ? ['Deep Learning (Mindful, Meaningful, Joyful)'] : []);
+  const [metodeBelajar, setMetodeBelajar] = useState<string[]>(kt?.model ? [kt.model] : []);
   const [pendekatanBahasa, setPendekatanBahasa] = useState<string[]>([]);
-  const [bentukRefleksi, setBentukRefleksi] = useState<string[]>([]);
-  const [rubrikPilihan, setRubrikPilihan] = useState<string[]>([]);
-  const [deskripsiBelajar, setDeskripsiBelajar] = useState<string>('');
+  const [bentukRefleksi, setBentukRefleksi] = useState<string[]>(kt ? ['Refleksi 3-2-1', 'Kaizen'] : []);
+  const [rubrikPilihan, setRubrikPilihan] = useState<string[]>(kt ? ['Rubrik KKTP (Berkembang, Cakap, Mahir)'] : []);
+  const [dimensiProfil] = useState<string>(kt ? kt.dimensi.join('; ') : '');
+  const [deskripsiBelajar, setDeskripsiBelajar] = useState<string>(kt?.kegiatan || '');
   const [kondisiKelas, setKondisiKelas] = useState<string>('');
   const [saranaSekolah, setSaranaSekolah] = useState<string>('');
   const [cpAtp, setCpAtp] = useState<string>('');
@@ -149,7 +153,7 @@ Jumlah unit (1 unit = 1 baris ATP dan RPP): [1]
 
 Opsional (kosongkan bila tidak ada, nanti disusun otomatis):
 CP / ATP resmi: [${cpAtp.trim() || CP_OTOMATIS}]
-Dimensi Profil Lulusan: [ ]
+Dimensi Profil Lulusan: [${isi(dimensiProfil)}]
 Pendekatan belajar: [${isi(pendekatanBelajar.join('; '))}]
 Model / metode belajar: [${isi(metodeBelajar.join('; '))}]
 Pendekatan bahasa (untuk mapel bahasa): [${isi(daftar(pendekatanBahasa, PENDEKATAN_BAHASA_OPSI))}]

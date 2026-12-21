@@ -1,8 +1,8 @@
 import React from 'react';
 import { UnggahGambarPro } from './UnggahGambarPro';
 import { gambarPro } from './TautanMurid';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Link2, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Video, Wand2 } from 'lucide-react';
-import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Link2, Lock, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Unlock, Video, Wand2 } from 'lucide-react';
+import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, slideTerkunci, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
 import { ringkasJudul } from '../materi/utils/soalLatihan';
 import { IkonPratinjau } from './IkonPratinjau';
 import { PilihIkonField } from './PilihIkonField';
@@ -18,6 +18,7 @@ import { GulirPanah } from './GulirPanah';
 import { KARTU_BIRU } from './slideKartu';
 import { SlideHalamanPratinjau, SlidePratinjauPanel } from './SlidePratinjauPanel';
 import { ImporSlideAIPanel } from './ImporSlideAIPanel';
+import type { ModeSoal } from '../materi/utils/soalAI';
 import { PenyisipKaya } from './SlideKayaTools';
 import { EditorIlustrasiKaya } from './EditorIlustrasiKaya';
 import { SlideRevisiPanel } from './SlideRevisiPanel';
@@ -54,6 +55,7 @@ interface SlideEditorProps {
   /** Panel "Buat slide dengan AI" langsung terbuka dan kolom konteksnya terisi (Learning Media Studio). */
   bukaAI?: boolean;
   permintaanAwal?: string;
+  onSimpanSoalRpp?: (baris: string[], mode: ModeSoal) => void;
   mandiri?: boolean;
   labelReset?: string;
 }
@@ -86,7 +88,7 @@ const kontras = (a: string, b: string): number => {
 const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
-export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, appBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, mandiri, labelReset }) => {
+export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, appBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, onSimpanSoalRpp, mandiri, labelReset }) => {
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const pro = !!htmlBagikan && modePro();
   const [terbuka, setTerbuka] = React.useState<string | null>(null);
@@ -158,7 +160,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       </div>
       {infoSusun && <p role="status" className="text-[11px] text-neutral-700">{infoSusun}</p>}
 
-      {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka />}
+      {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka slides={slides} onSlides={onChange} kunciRefleksi={opsi.kunciRefleksi !== false} onKunciRefleksi={(v) => onOpsi({ ...opsi, kunciRefleksi: v ? undefined : false })} />}
 
       {panel === 'ekspor' && pro && htmlBagikan && <TautanMurid kunci={kunciBagikan || kunciUnit || 'materi'} judul={judulUnit || 'Materi'} html={htmlBagikan} app={appBagikan} rekap />}
 
@@ -316,7 +318,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             <p className="text-[11px] text-neutral-700 leading-relaxed">Satu tempat untuk menyusun slide: rapikan fungsi instruksional tiap slide secara otomatis, atau tempel hasil AI di bawah untuk membuat dan merevisi slide.</p>
             <button type="button" className="rt-btn rt-btn-primary" onClick={susun}>Susun fungsi instruksional</button>
           </section>
-          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} bukaAwal={bukaAI} permintaanAwal={permintaanAwal} />
+          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} bukaAwal={bukaAI} permintaanAwal={permintaanAwal} onSimpanSoalRpp={onSimpanSoalRpp} />
         </div>
       )}
       {panel === 'periksa' && <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />}
@@ -370,6 +372,12 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                 <p className="text-[11px] text-neutral-700">{ringkas}</p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                {s.kind === 'soal' && (
+                  <button type="button" className={icon} aria-pressed={!slideTerkunci(s)} title={slideTerkunci(s) ? 'Bergembok untuk murid. Ketuk untuk membuka gembok.' : 'Gembok dibuka guru. Ketuk untuk menggembok lagi.'}
+                    aria-label={slideTerkunci(s) ? `Buka gembok slide ${i + 2}` : `Gembok kembali slide ${i + 2}`} onClick={() => set(i, { kunci: slideTerkunci(s) ? false : undefined })}>
+                    {slideTerkunci(s) ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4 text-amber-700" />}
+                  </button>
+                )}
                 <button type="button" className={icon} onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Naikkan slide ${i + 2}`}><ArrowUp className="w-4 h-4" /></button>
                 <button type="button" className={icon} onClick={() => move(i, 1)} disabled={i === slides.length - 1} aria-label={`Turunkan slide ${i + 2}`}><ArrowDown className="w-4 h-4" /></button>
                 <button type="button" className="rt-btn rt-btn-sm" aria-expanded={buka} aria-controls={`kartu-slide-${i}`} onClick={() => alihKartu(s.id)}>

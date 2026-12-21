@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Menu,
   ChevronDown,
   CheckCircle2,
   GraduationCap,
@@ -117,8 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="eh-btn eh-menu"
             aria-label="Buka menu"
           >
-            <Menu aria-hidden="true" />
-            <span className="eh-txt">Menu</span>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M5 8h14M5 16h9" /></svg>
           </button>
         </div>
       </div>

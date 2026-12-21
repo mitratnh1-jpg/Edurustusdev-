@@ -9,6 +9,7 @@ Jawaban umum untuk formulir:
 - Semua data **dienkripsi saat transit** (HTTPS; HSTS dari `worker/security.ts`).
 - Pengguna **bisa meminta penghapusan**: menu Hapus akun di aplikasi, `https://edu.rutusdev.com/akun/#hapus-akun`, dan formulir publik `https://edu.rutusdev.com/hapus-akun/`.
 - Tidak ada SDK iklan atau analitik di paket Android. Tidak ada iklan di host app.
+- Game Studio tidak tersedia di aplikasi Android (kartunya disembunyikan dan host app tidak melayani `/tools/game-studio/`), jadi datanya tidak masuk matriks ini. Rincian data Game Studio di web ada di `docs/GAME-STUDIO.md` dan halaman `/privacy/`.
 
 ## Pemroses
 

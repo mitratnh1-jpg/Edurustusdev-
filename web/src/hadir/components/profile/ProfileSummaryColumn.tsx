@@ -22,7 +22,7 @@ export const ProfileSummaryColumn: React.FC<ProfileSummaryColumnProps> = ({
           {/* Eclectic Rounded Avatar Badge */}
           <div className="relative mb-4">
             <div className="w-24 h-24 rounded-2xl bg-[#dcfce7] border border-[#e5e0da] shadow-sm flex items-center justify-center text-3xl font-bold text-slate-900">
-              {teacher.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+              {(teacher.name || '').split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('') || '?'}
             </div>
             <div className="absolute -bottom-2 -right-2 bg-[#fef9c3] border border-[#e5e0da] p-1.5 rounded-xl shadow-sm">
               <GraduationCap className="w-4 h-4 text-amber-900" />
@@ -31,20 +31,24 @@ export const ProfileSummaryColumn: React.FC<ProfileSummaryColumnProps> = ({
 
           {/* Name & Official Titles */}
           <h2 className="text-xl font-bold text-slate-900 tracking-tight leading-tight">
-            {teacher.name}
+            {teacher.name || 'Nama belum diisi'}
           </h2>
-          <p className="text-xs font-bold text-emerald-800 bg-[#dcfce7] border border-[#e5e0da] px-3 py-0.5 rounded-full mt-1.5 shadow-sm">
-            {teacher.jabatan || 'Guru Produktif Kejuruan'}
-          </p>
+          {teacher.jabatan ? (
+            <p className="text-xs font-bold text-emerald-800 bg-[#dcfce7] border border-[#e5e0da] px-3 py-0.5 rounded-full mt-1.5 shadow-sm">
+              {teacher.jabatan}
+            </p>
+          ) : null}
           <p className="text-xs text-slate-600 mt-2 font-mono">
             {teacher.email}
           </p>
 
           {/* Badges strip */}
           <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
-            <span className="text-[10px] font-bold font-mono bg-[#ede9fe] text-indigo-950 border border-[#e5e0da] px-2 py-0.5 rounded-lg shadow-sm">
-              NIP: {teacher.nip}
-            </span>
+            {teacher.nip ? (
+              <span className="text-[10px] font-bold font-mono bg-[#ede9fe] text-indigo-950 border border-[#e5e0da] px-2 py-0.5 rounded-lg shadow-sm">
+                NIP: {teacher.nip}
+              </span>
+            ) : null}
             {teacher.nuptk && (
               <span className="text-[10px] font-bold font-mono bg-[#e0f2fe] text-sky-950 border border-[#e5e0da] px-2 py-0.5 rounded-lg shadow-sm">
                 NUPTK: {teacher.nuptk}
@@ -53,14 +57,16 @@ export const ProfileSummaryColumn: React.FC<ProfileSummaryColumnProps> = ({
           </div>
 
           {/* Bio snippet */}
-          <div className="mt-4 p-3 bg-[#f4f1ee] border border-[#e5e0da] rounded-2xl text-left shadow-sm w-full">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block mb-1">
-              Catatan Pendidik / Visi:
-            </span>
-            <p className="text-xs text-slate-700 italic leading-relaxed">
-              "{teacher.bio || 'Mendidik dengan hati, mengajar dengan bukti, menginspirasi dengan inovasi Kurikulum Merdeka.'}"
-            </p>
-          </div>
+          {teacher.bio ? (
+            <div className="mt-4 p-3 bg-[#f4f1ee] border border-[#e5e0da] rounded-2xl text-left shadow-sm w-full">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block mb-1">
+                Catatan Pendidik / Visi:
+              </span>
+              <p className="text-xs text-slate-700 italic leading-relaxed">
+                "{teacher.bio}"
+              </p>
+            </div>
+          ) : null}
         </div>
 
         {/* Verification and Status Pill */}
@@ -123,28 +129,6 @@ export const ProfileSummaryColumn: React.FC<ProfileSummaryColumnProps> = ({
           </div>
           <div className="text-xl font-bold text-slate-900">Aman</div>
           <p className="text-[11px] font-medium text-emerald-900 mt-0.5">Data per guru terpisah</p>
-        </div>
-      </div>
-
-      {/* Developer Credit Postmodern Card */}
-      <div className="bg-[#f4f1ee] border border-[#e5e0da] rounded-2xl p-4 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-mono font-bold text-sm shrink-0">
-            <Flame className="w-5 h-5 text-orange-400" />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-slate-900">
-              Pengembang Aplikasi Sistem:
-            </p>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="bg-slate-900 text-[#38bdf8] text-xs font-mono font-bold px-2 py-0.5 rounded-lg">
-                {teacher.handle}
-              </span>
-              <span className="text-[11px] text-slate-600 font-medium">
-                Kurikulum Merdeka 2026/2027
-              </span>
-            </div>
-          </div>
         </div>
       </div>
   </>
