@@ -119,3 +119,7 @@ Atlas roda 8 frame (32 px) dari paket "Independent Wheels 11" disimpan di `aset-
 - Letak roda ada di `config/roda.ts`, hasil kalibrasi manual terhadap sprite RUTU, KIRA, ARKA. Ubah bila sprite diganti.
 - Batasan: pose depan, belakang, dan 3/4 belum punya roda berputar (roda di sana berbentuk elips atau balok). Roda depan belum ikut membelok. Roda asli tetap ada di bawah overlay.
 - Paket zip itu sendiri dibuat untuk sprite 96 px lama, jadi kodenya tidak dipakai; hanya atlas rodanya.
+
+## Perubahan: wajah vektor dan crossfade dihapus
+
+Wajah vektor di atas sprite terlihat tidak menyatu dengan gambar, dan crossfade dua frame arah menimbulkan bayangan ganda saat bergerak. Keduanya dihapus: sprite memakai satu frame terdekat dan wajah asli gambar. Emosi tetap tampil lewat potret HUD, ikon emote di atas kart, getar dan goyang. Hitung mundur kini memakai waktu nyata (batas 0,5 detik per frame) sehingga tidak tertahan saat FPS rendah. Berkas `*-wajah.json` masih ada di `web/public/assets/kart/` tetapi tidak lagi dimuat.
