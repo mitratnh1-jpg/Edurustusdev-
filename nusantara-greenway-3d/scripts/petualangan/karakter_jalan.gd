@@ -46,6 +46,10 @@ var gaya_diam := "santai"
 var sela := ""
 var sisa_sela := 0.0
 var tekan := 0.0
+var tumpangan: Node3D
+var dayung_gas := 0.0
+var fase_dayung := 0.0
+var dayung: Node3D
 
 func _init(id := "rutu") -> void:
 	sheet = id
@@ -127,6 +131,10 @@ func _saat_mendarat(kuat: float) -> void:
 func _process(dt: float) -> void:
 	if visual == null:
 		return
+	if tumpangan != null:
+		visual.global_transform = tumpangan.global_transform
+		_animasi_dayung(dt)
+		return
 	visual.global_transform = Transform3D(Basis(Vector3.UP, hadap), posisi_tampil())
 	if is_physics_processing():
 		_animasi(dt)
@@ -182,6 +190,53 @@ func _physics_process(dt: float) -> void:
 		hadap = lerp_angle(hadap, sasaran, 1.0 - exp(-12.0 * dt))
 	pos_lalu = pos_kini
 	pos_kini = global_position
+
+func naik_ke(kursi: Node3D) -> void:
+	tumpangan = kursi
+	set_physics_process(false)
+	terkunci = true
+	velocity = Vector3.ZERO
+	if dayung == null:
+		dayung = Node3D.new()
+		var st := Rakit.baru()
+		Rakit.balok(st, Vector3(0, 0.75, 0), Vector3(0, -0.85, 0), 0.06, 0.06, Color("8a6239"))
+		Rakit.kotak(st, Transform3D(Basis(), Vector3(0, -1.05, 0)), Vector3(0.2, 0.5, 0.05), Color("b8863f"))
+		Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 0.78, 0)), Vector3(0.16, 0.06, 0.08), Color("5e3f22"))
+		Rakit.pasang(dayung, st, Rakit.bahan_warna(0.8))
+		visual.add_child(dayung)
+	if dayung != null:
+		dayung.visible = true
+
+func turun_dari(pos: Vector3, arah: float) -> void:
+	tumpangan = null
+	if dayung != null:
+		dayung.visible = false
+	set_physics_process(true)
+	terkunci = false
+	tempatkan(pos, arah)
+
+func _animasi_dayung(dt: float) -> void:
+	fase_dayung += dt * lerpf(1.6, 5.5, dayung_gas)
+	var ayun := sin(fase_dayung) * lerpf(0.25, 0.85, dayung_gas)
+	lelah = clampf(lelah + (dayung_gas * 0.06 - 0.04) * dt, 0.0, 1.0)
+	napas_fase += dt * TAU * lerpf(0.27, 0.55, lelah)
+	var napas := sin(napas_fase)
+	if badan != null:
+		var tb: Transform3D = dasar[badan]
+		var condong := 0.1 + ayun * 0.12
+		badan.transform = Transform3D(Basis(Vector3.UP, ayun * 0.25) * Basis(Vector3.RIGHT, condong) * tb.basis * Basis.from_scale(Vector3(1.0 + 0.012 * napas, 1.0 + 0.024 * napas, 1.0 + 0.012 * napas)), tb.origin + Vector3(0, -0.12, 0))
+	for i in kaki.size():
+		var tk: Transform3D = dasar[kaki[i]]
+		kaki[i].transform = Transform3D(Basis(Vector3.RIGHT, -1.25) * tk.basis, tk.origin)
+	for i in lengan.size():
+		var tl: Transform3D = dasar[lengan[i]]
+		var sudut := -1.0 + ayun * (1.0 if i == 1 else -0.6)
+		var buka := (0.25 if i == 1 else -0.35)
+		lengan[i].transform = Transform3D(Basis(Vector3.FORWARD, buka) * Basis(Vector3.RIGHT, sudut) * tl.basis, tl.origin)
+	if dayung != null:
+		dayung.transform = Transform3D(Basis(Vector3.UP, ayun * 0.35) * Basis(Vector3(0, 0, 1), -0.5) * Basis(Vector3.RIGHT, ayun * 0.9), Vector3(-0.32, 0.62 + absf(ayun) * 0.06, 0.15))
+	wajah.bebas_toleh = dayung_gas < 0.1
+	wajah.perbarui(dt, _pilih_ekspresi(dt, dayung_gas * 0.7, false), 0.0, 0.0)
 
 func animasi_manual(dt: float, udara: bool) -> void:
 	paksa_udara = udara

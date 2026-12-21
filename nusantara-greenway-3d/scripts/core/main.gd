@@ -33,6 +33,7 @@ var sheet_pemain := "rutu"
 var mode_jalan := false
 var rintangan: RintanganJalan
 var rintangan_aktif := true
+var babak_sungai: BabakSungai
 
 func _ready() -> void:
 	Huruf.pasang()
@@ -55,6 +56,9 @@ func _ready() -> void:
 	jelajah = JelajahCandi.new()
 	add_child(jelajah)
 	jelajah.bangun(trek, lingkungan, jalur)
+	babak_sungai = BabakSungai.new()
+	add_child(babak_sungai)
+	babak_sungai.bangun(trek, lingkungan.jembatan)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -256,6 +260,8 @@ func _bersihkan_jalan() -> void:
 		jelajah.berhenti()
 	if rintangan != null:
 		rintangan.berhenti()
+	if babak_sungai != null:
+		babak_sungai.berhenti()
 
 func mulai_petualangan() -> void:
 	if mode_jalan or kart == null:
@@ -307,7 +313,7 @@ func mulai_petualangan() -> void:
 	karakter.terkunci = true
 	karakter.set_physics_process(false)
 	karakter.ekspresi = "gembira"
-	kamera_jalan = KameraJalan.new()
+	kamera_jalan = KameraPerahu.new()
 	add_child(kamera_jalan)
 	kamera_jalan.far = 600.0
 	kamera_jalan.current = true
@@ -389,13 +395,33 @@ func _saat_candi_selesai() -> void:
 	await get_tree().create_timer(4.0).timeout
 	if layar == null or petualangan == null:
 		return
-	layar.tampil_akhir("[center][b]Babak 2 selesai: Candi Borobudur[/b][/center]\nKamu sudah menjelajahi relief, lorong teras, stupa berterawang, dan stupa induk.\nXP petualangan: %d\n\nBabak berikutnya: turun ke dermaga hulu dan naik perahu menyusuri sungai di bawah dua jembatan. Segera hadir." % petualangan.xp)
+	layar.tampil_akhir("[center][b]Babak 2 selesai: Candi Borobudur[/b][/center]\nKamu sudah menjelajahi relief, lorong teras, stupa berterawang, dan stupa induk.\nXP petualangan: %d\n\nBabak berikutnya: ikuti sinar emas ke Dermaga Hulu, naik perahu, dan lewati pelampung di sungai." % petualangan.xp)
+	if not layar.lanjut_ditekan.is_connected(_mulai_babak_sungai):
+		layar.lanjut_ditekan.connect(_mulai_babak_sungai, CONNECT_ONE_SHOT)
+
+func _mulai_babak_sungai() -> void:
+	if karakter == null or layar == null or babak_sungai.tahap != "mati":
+		return
+	jelajah.berhenti()
+	Pemanasan.jalankan(self, kamera_jalan)
+	babak_sungai.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, jelajah.batasi)
+	layar.umumkan("Babak 3: Dermaga Hulu", "Ikuti sinar emas ke dermaga di tepi sungai, lalu tekan NAIK PERAHU.", 5.5)
+	if not babak_sungai.selesai.is_connected(_saat_sungai_selesai):
+		babak_sungai.selesai.connect(_saat_sungai_selesai)
+
+func _saat_sungai_selesai() -> void:
+	await get_tree().create_timer(5.0).timeout
+	if layar == null or petualangan == null:
+		return
+	layar.tampil_akhir("[center][b]Babak 3 selesai: Dermaga Hulu[/b][/center]\nKamu sudah mendayung perahu dan melewati semua pelampung.\nXP petualangan: %d\n\nBabak berikutnya: River Adventure, menyusuri sungai di bawah dua jembatan menuju laut. Segera hadir." % petualangan.xp)
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
 		return
 	var g: Vector3 = jalur.rancangan["gerbang"]
 	var d := Vector2(karakter.global_position.x - g.x, karakter.global_position.z - g.z).length()
+	if babak_sungai != null and babak_sungai.tahap != "mati":
+		return
 	if jalur.sudah_sampai and jelajah != null:
 		layar.tujuan(jelajah.teks_tujuan(karakter.global_position))
 	else:

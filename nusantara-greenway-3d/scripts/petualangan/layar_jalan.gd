@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal lanjut_ditekan
 signal ke_menu
+signal aksi_ditekan
 
 const BATAS_ATAS_PX := 96.0
 
@@ -27,6 +28,13 @@ var putar_jari := -1
 var putar_terakhir := Vector2.ZERO
 var lompat_jari := -1
 var tikus_putar := false
+var aksi_teks := ""
+var aksi_jari := -1
+var tanpa_lompat := false:
+	set(nilai):
+		tanpa_lompat = nilai
+		if kanvas != null:
+			kanvas.queue_redraw()
 
 static func daftarkan_aksi() -> void:
 	var peta := {
@@ -35,6 +43,7 @@ static func daftarkan_aksi() -> void:
 		"jalan_kiri": [KEY_A, KEY_LEFT],
 		"jalan_kanan": [KEY_D, KEY_RIGHT],
 		"jalan_lompat": [KEY_SPACE],
+		"jalan_aksi": [KEY_F, KEY_ENTER],
 		"kamera_kiri": [KEY_Q],
 		"kamera_kanan": [KEY_E],
 	}
@@ -167,6 +176,24 @@ func posisi_lompat() -> Vector2:
 	var s := _skala()
 	return Vector2(u.x - 140.0 * s, u.y - 150.0 * s)
 
+func atur_aksi(teks: String) -> void:
+	if teks == aksi_teks:
+		return
+	aksi_teks = teks
+	kanvas.queue_redraw()
+
+func kotak_aksi() -> Rect2:
+	var s := _skala()
+	var ukuran := Vector2(230.0, 70.0) * s
+	var pl := posisi_lompat()
+	var pusat := pl if tanpa_lompat else pl - Vector2(0, radius_lompat() + 70.0 * s)
+	pusat.x = minf(pusat.x, get_viewport().get_visible_rect().size.x - ukuran.x / 2.0 - 16.0 * s)
+	return Rect2(pusat - ukuran / 2.0, ukuran)
+
+func _tekan_aksi() -> void:
+	if aksi_teks != "":
+		aksi_ditekan.emit()
+
 func radius_lompat() -> float:
 	return 78.0 * _skala()
 
@@ -182,7 +209,10 @@ func _input(event: InputEvent) -> void:
 		if e.pressed:
 			if e.position.y < BATAS_ATAS_PX and e.position.x > u.x - 460.0:
 				return
-			if lompat_jari == -1 and e.position.distance_to(posisi_lompat()) <= radius_lompat() * 1.2:
+			if aksi_teks != "" and aksi_jari == -1 and kotak_aksi().grow(14.0).has_point(e.position):
+				aksi_jari = e.index
+				_tekan_aksi()
+			elif not tanpa_lompat and lompat_jari == -1 and e.position.distance_to(posisi_lompat()) <= radius_lompat() * 1.2:
 				lompat_jari = e.index
 				karakter.minta_lompat = true
 			elif stik_jari == -1 and e.position.x < u.x * 0.5:
@@ -201,6 +231,8 @@ func _input(event: InputEvent) -> void:
 				putar_jari = -1
 			if e.index == lompat_jari:
 				lompat_jari = -1
+			if e.index == aksi_jari:
+				aksi_jari = -1
 		kanvas.queue_redraw()
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
@@ -214,6 +246,9 @@ func _input(event: InputEvent) -> void:
 			kamera.putar(g.x * 0.006, g.y * 0.002)
 	elif event is InputEventMouseButton:
 		var m := event as InputEventMouseButton
+		if m.pressed and m.button_index == MOUSE_BUTTON_LEFT and aksi_teks != "" and kotak_aksi().has_point(m.position):
+			_tekan_aksi()
+			return
 		if m.button_index == MOUSE_BUTTON_RIGHT or (m.button_index == MOUSE_BUTTON_LEFT and m.position.x > u.x * 0.5 and m.position.y > BATAS_ATAS_PX):
 			tikus_putar = m.pressed
 	elif event is InputEventMouseMotion and tikus_putar and kamera != null:
@@ -231,8 +266,10 @@ func _process(dt: float) -> void:
 		return
 	var papan := Vector2(Input.get_action_strength("jalan_kanan") - Input.get_action_strength("jalan_kiri"), Input.get_action_strength("jalan_mundur") - Input.get_action_strength("jalan_maju"))
 	karakter.arah_masuk = (papan + stik_arah).limit_length(1.0) if not panel_akhir.visible else Vector2.ZERO
-	if Input.is_action_just_pressed("jalan_lompat"):
+	if Input.is_action_just_pressed("jalan_lompat") and not tanpa_lompat:
 		karakter.minta_lompat = true
+	if Input.is_action_just_pressed("jalan_aksi") and not panel_akhir.visible:
+		_tekan_aksi()
 	if kamera != null:
 		kamera.putar_manual = Input.get_action_strength("kamera_kanan") - Input.get_action_strength("kamera_kiri")
 	if waktu_spanduk > 0.0:
@@ -255,12 +292,25 @@ func _gambar() -> void:
 		var p := Vector2(150.0 * s, u.y - 130.0 * s)
 		kanvas.draw_arc(p, r, 0.0, TAU, 48, Color(1, 1, 1, 0.25), 3.0)
 		kanvas.draw_circle(p, 34.0 * s, Color(1, 1, 1, 0.25))
+	var font := ThemeDB.fallback_font
+	if aksi_teks != "":
+		var ka := kotak_aksi()
+		var warna_aksi := Color("f59e0b")
+		warna_aksi.a = 0.95 if aksi_jari != -1 else 0.82
+		var jari_sudut := ka.size.y / 2.0
+		kanvas.draw_circle(ka.position + Vector2(jari_sudut, jari_sudut), jari_sudut, warna_aksi)
+		kanvas.draw_circle(ka.end - Vector2(jari_sudut, jari_sudut), jari_sudut, warna_aksi)
+		kanvas.draw_rect(Rect2(ka.position + Vector2(jari_sudut, 0), ka.size - Vector2(jari_sudut * 2.0, 0)), warna_aksi)
+		var ua := int(24.0 * s)
+		var la := font.get_string_size(aksi_teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ua).x
+		kanvas.draw_string(font, ka.get_center() + Vector2(-la / 2.0, ua * 0.35), aksi_teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ua, Color.WHITE)
+	if tanpa_lompat:
+		return
 	var pl := posisi_lompat()
 	var isi := Color("38bdf8")
 	isi.a = 0.75 if lompat_jari != -1 else 0.4
 	kanvas.draw_circle(pl, radius_lompat(), isi)
 	kanvas.draw_arc(pl, radius_lompat(), 0.0, TAU, 40, Color(1, 1, 1, 0.8), 4.0)
-	var font := ThemeDB.fallback_font
 	var ukuran := int(24.0 * s)
 	var lebar := font.get_string_size("LOMPAT", HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x
 	kanvas.draw_string(font, pl + Vector2(-lebar / 2.0, ukuran * 0.35), "LOMPAT", HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran, Color.WHITE)

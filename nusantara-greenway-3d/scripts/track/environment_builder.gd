@@ -59,6 +59,7 @@ func bangun(t: TrackBuilder) -> void:
 	zona.append_array(jembatan.hindari)
 	zona.append_array(JalurCandi.zona_bebas(trek))
 	zona.append_array(JelajahCandi.zona_bebas(trek))
+	zona.append_array(DermagaHulu.zona_bebas(trek, jembatan))
 	vegetasi.bangun(trek, zona)
 
 func _bahan(warna: Color, kasar := 1.0) -> StandardMaterial3D:

@@ -21,6 +21,7 @@ var paku := Transform3D.IDENTITY
 var jarak_kini := JARAK
 
 func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
+	lepas_kendaraan()
 	sasaran = k
 	sorotan = false
 	yaw = arah_yaw
@@ -29,6 +30,9 @@ func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) 
 	lama_baur = maxf(durasi, 0.01)
 	fokus = k.global_position + Vector3.UP * TINGGI_SASARAN
 	global_transform = awal
+
+func lepas_kendaraan() -> void:
+	pass
 
 func sorot(tujuan: Transform3D, durasi := 1.2) -> void:
 	sorotan = true

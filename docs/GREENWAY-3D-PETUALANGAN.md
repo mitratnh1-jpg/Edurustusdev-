@@ -46,7 +46,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 |---|---|---|
 | M1 | Model RUTU berdiri; `Petualangan` (status dan simpan); urutan finis → kart menepi → turun; kontrol dan kamera jalan kaki; jalan setapak dari parkir ke gerbang candi | selesai |
 | M2 | Eksplorasi candi: tangga dan teras bisa dinaiki, titik relief/stupa dengan sorotan kamera, kuis dari bank soal guru, petunjuk ke sungai | selesai |
-| M3 | Jalan setapak candi → dermaga hulu, dermaga dan perahu: naik dan turun, fisika air (apung, oleng, belok), percikan dan jejak air | rencana |
+| M3 | Jalan setapak candi → dermaga hulu, dermaga dan perahu: naik dan turun, fisika air (apung, oleng, belok), percikan dan jejak air | selesai |
 | M4 | River Adventure: lewat di bawah Jembatan Nusantara lalu Jembatan Samudra (sorotan kamera dan kuis di tiap jembatan), batu, batang kayu, koin, jeram kecil | rencana |
 | M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan | rencana |
 | M6 | Mystery Island: pendaratan, misi artefak, gua, reruntuhan, area rahasia, kuis | rencana |
@@ -138,6 +138,47 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 **Pengujian.**
 - `tests/smoke_jelajah.gd` (17 pemeriksaan): pendakian dari gerbang ke puncak (±24 detik), kemiringan tangga, kuis, sorotan kamera, batas kawasan, titik relief bisa dipijak, XP, progres ke `dermaga`, dan panel akhir.
 - `tests/tangkap_jelajah.gd` mengambil foto `jl_*.png`.
+
+## M3: Dermaga Hulu dan perahu
+
+![Perahu jukung melewati pelampung](img/petualangan-perahu.jpg)
+
+Setelah panel "Babak 2 selesai" ditutup dengan tombol Lanjut, `main._mulai_babak_sungai()` menjalankan `BabakSungai` (`scripts/petualangan/babak_sungai.gd`). Babak ini terdiri atas tiga bagian:
+
+- **Dermaga Hulu** (`dermaga_hulu.gd`). `DermagaHulu.rancang()` memilih titik sungai terdekat dari gerbang candi. Titik itu harus berada di separuh hulu, minimal 70 m dari jembatan lengkung, dan minimal 45 m dari sirkuit. Hasilnya: jalan setapak berlampu bambu dari gerbang, dermaga papan dengan tanjakan, pendopo, papan "DERMAGA HULU", dan sinar emas penanda. Tanjakan dan dek punya tabrakan di layer 6. Ujung atas tanjakan dibuat rata dengan dek, karena bibir setinggi 7 cm saja sudah terbaca sebagai dinding oleh kapsul karakter. Zona dermaga juga dikosongkan dari vegetasi.
+- **Perahu** (`perahu.gd`, `Perahu`). Jukung prosedural dengan cadik bambu. Simulasinya buatan sendiri, bukan RigidBody:
+  - gaya dorong ke arah kamera;
+  - hambatan linear dan kuadratik;
+  - cengkram samping supaya perahu tidak "selip";
+  - arus sungai 0,9 m/s ke hilir.
+
+  Apung dihitung dengan pegas-peredam dari empat sampel gelombang (naik, angguk, oleng). Haluan sedikit terangkat saat melaju, dan perahu miring ke luar tikungan. Tepi sungai, batas hulu/hilir, dan tiang dermaga ditangani `_jepit()`, dengan pantulan, cipratan, dan sinyal `menabrak`. Tampilan diinterpolasi antar-langkah fisika supaya halus. Efeknya: buih jejak (tekstur radial lembut), semprotan haluan di atas 3,5 m/s, dan suara riak yang mengeras sesuai laju. Selama balapan perahu dimatikan (`PROCESS_MODE_DISABLED`), jadi tidak membebani apa pun.
+- **Alur main**:
+  1. Berjalan ke ujung dermaga.
+  2. Tekan tombol jingga **NAIK PERAHU** (F/Enter di papan ketik). Karakter melompat ke kursi.
+  3. Kamera berganti ke `KameraPerahu`, tombol LOMPAT disembunyikan, dan pemain mendapat +20 XP.
+  4. Dayung ke tiga pelampung bernomor di hilir; cincin emas menandai yang berikutnya. Tiap pelampung +10 XP. Selesai semuanya +30 XP, `petualangan.capai("dermaga")`, lalu panel "Babak 3 selesai".
+  5. Dekat dermaga muncul tombol **TURUN** untuk kembali ke darat.
+
+Saat di perahu, karakter tetap hidup: `KarakterJalan.naik_ke()` menempelkan model ke kursi. Animasi dayung mengayunkan badan dan lengan, dan dayung terlihat di sisi kanan. Napas dan wajah tetap jalan, dan pemain kaget ketika perahu menabrak.
+
+![Dermaga Hulu](img/petualangan-dermaga.jpg)
+
+Tes: `tests/smoke_perahu.gd` (25 cek):
+
+- posisi dermaga;
+- jalan kaki sampai tombol naik;
+- duduk di kursi;
+- kamera ikut perahu;
+- laju maksimum wajar (±8,5 m/s);
+- oleng saat belok;
+- jejak air muncul;
+- tidak pernah keluar sungai;
+- mengapung;
+- hanyut oleh arus;
+- turun kembali ke dek.
+
+Gambar: `tests/tangkap_perahu.gd`.
 
 ## Rintangan di jalan setapak menuju candi
 
