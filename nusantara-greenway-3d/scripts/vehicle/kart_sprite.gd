@@ -3,12 +3,13 @@ extends Node3D
 
 const UKURAN_FRAME := 192.0
 const PIXEL := 0.026
-const TITIK_TANAH := 186.0
+const TITIK_TANAH := 174.0
 
 var sprite: Sprite3D
 var bayangan: MeshInstance3D
 var sheet := "rutu"
 var roll_halus := 0.0
+var yaw_visual := 0.0
 var kerlip := 0.0
 var asap: CPUParticles3D
 var api: CPUParticles3D
@@ -33,8 +34,7 @@ func _ready() -> void:
 	api = _buat_partikel(Color(1.0, 0.6, 0.15, 0.9), 0.35, 5.0)
 	bayangan = MeshInstance3D.new()
 	var kuad := QuadMesh.new()
-	kuad.size = Vector2(3.6, 3.6)
-	kuad.size = Vector2(4.4, 4.4)
+	kuad.size = Vector2(3.2, 2.0)
 	bayangan.mesh = kuad
 	bayangan.rotation_degrees = Vector3(-90, 0, 0)
 	bayangan.position = Vector3(0, 0.06, 0)
@@ -90,7 +90,11 @@ func frame_untuk(heading: float) -> int:
 	return posmod(6 + langkah, 8)
 
 func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepatan: float, normal: Vector3, heading: float, boost := false) -> void:
-	sprite.frame = frame_untuk(heading)
+	var target_yaw := kemudi * 0.5 * clampf(kecepatan / 10.0, 0.0, 1.0)
+	if drift:
+		target_yaw = arah_drift * 0.8
+	yaw_visual = lerpf(yaw_visual, target_yaw, 1.0 - exp(-8.0 * dt))
+	sprite.frame = frame_untuk(heading - yaw_visual)
 	var target := -kemudi * 0.06 * clampf(kecepatan / 12.0, 0.0, 1.0)
 	if drift:
 		target = -arah_drift * 0.1
@@ -101,4 +105,4 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 	asap.emitting = drift
 	api.emitting = boost
 	bayangan.global_position = global_position + Vector3(0, 0.06, 0)
-	bayangan.global_rotation = Vector3(-PI / 2.0, 0, 0)
+	bayangan.global_rotation = Vector3(-PI / 2.0, heading, 0)
