@@ -2,7 +2,7 @@ import { type Env, type Row, json, clip, clientIp, nowIso, uuid } from './util';
 import { eduUser, entitlement, month, rid, sha256, type Ent } from './edu';
 
 type GameTier = 'free' | 'terbatas' | 'pro' | 'solo' | 'class';
-type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d';
+type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d' | 'kart-racing';
 type SortMode = 'classic' | 'timed' | 'challenge';
 type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
 type TierLimit = { games: number; templates: number; monthly_sessions: number; multiplayer: boolean; max_players: number; active_rooms: number; room_minutes: number; links: number; link_sessions: number; genres: GameGenre[] };
@@ -14,7 +14,7 @@ type CampaignWorldRaw = { worldId: string; order: number; title: string; descrip
 type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; pack?: string; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
 type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang'; campaign?: CampaignRaw };
 
-const GENRES = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
+const GENRES = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing']);
 const SORT_MODES = new Set(['classic', 'timed', 'challenge']);
 const VEHICLES = new Set(['mobil', 'motor', 'roket', 'sepeda']);
 const THEMES = new Set(['hutan', 'sekolah', 'bengkel', 'laboratorium', 'nusantara']);
@@ -30,7 +30,9 @@ const MAX_CONFIG_BYTES = 100_000;
 const MAX_RETENTION_DAYS = 180;
 const ACTIVE_WINDOW_MS = 10 * 60_000;
 
-const ALL_GENRES: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d'];
+const ALL_GENRES: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing'];
+const KART_PODIUM = [60, 40, 20];
+const KART_MIN_RACE_SEC = 70;
 const GENRES_2D: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing'];
 const TIERS: GameTier[] = ['free', 'terbatas', 'pro', 'solo', 'class'];
 const TIER_NAME: Record<GameTier, string> = { free: 'Paket Free', terbatas: 'PRO Terbatas', pro: 'Paket PRO', solo: 'Paket Game Solo', class: 'Paket Game Class' };
@@ -241,6 +243,8 @@ const genreDenied = (limit: TierLimit, tier: GameTier, genre: GameGenre) => limi
   ? null
   : json({ error: 'upgrade', detail: genre === 'mystery-island-3d'
     ? `Mystery Island 3D hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
+    : genre === 'kart-racing'
+    ? `Kart Racing hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
     : `Jenis game ini tidak termasuk ${TIER_NAME[tier]}. Paket Free hanya Quiz Racing; PRO Terbatas membuka 4 game 2D.` }, 402);
 
 async function moduleEnabled(env: Env): Promise<boolean> {
@@ -460,7 +464,16 @@ function maxScoreOf(cfg: GameConfig): number {
   if (cfg.genre === 'sort-match' && Array.isArray(cfg.sortItems) && cfg.sortItems.length > 0) {
     return cfg.sortItems.reduce((sum, it) => sum + (it.points || 100), 0);
   }
-  return cfg.missions.reduce((sum, m) => sum + m.points, 0) + cfg.stars.reduce((sum, s) => sum + s.value, 0);
+  return cfg.missions.reduce((sum, m) => sum + m.points, 0) + cfg.stars.reduce((sum, s) => sum + s.value, 0) + (cfg.genre === 'kart-racing' ? KART_PODIUM[0] : 0);
+}
+
+function racePodiumBonus(cfg: GameConfig, b: Row, startedAt: string, alreadyAwarded: number): number {
+  if (cfg.genre !== 'kart-racing' || alreadyAwarded > 0) return 0;
+  const place = Number(b.place);
+  if (!Number.isInteger(place) || place < 1 || place > KART_PODIUM.length) return 0;
+  const elapsed = (Date.now() - Date.parse(startedAt)) / 1000;
+  if (!Number.isFinite(elapsed) || elapsed < KART_MIN_RACE_SEC) return 0;
+  return KART_PODIUM[place - 1];
 }
 
 const monthStartIso = () => new Date(`${month()}-01T00:00:00+07:00`).toISOString();
@@ -505,7 +518,7 @@ const LINK_BURST_PER_MIN = 40;
 type Answered = Record<string, { answerIndex: number; correct: boolean }>;
 type GradeState = { score: number; correct: number; wrong: number; stars: number };
 
-function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row): { err?: string; already?: Row; feedback?: Row } {
+function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row, startedAt = ''): { err?: string; already?: Row; feedback?: Row } {
   if (b.type === 'answer') {
     const mid = clip(b.missionId, 32);
     const ans = Number(b.answerIndex);
@@ -538,6 +551,14 @@ function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row):
     if (starCount > st.stars) {
       st.score += (starCount - st.stars) * 10;
       st.stars = starCount;
+    }
+    return {};
+  }
+  if (b.type === 'race') {
+    const bonus = racePodiumBonus(cfg, b, startedAt, st.stars);
+    if (bonus > 0) {
+      st.score += bonus;
+      st.stars = 1;
     }
     return {};
   }
@@ -681,7 +702,7 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     const cfg = JSON.parse(String(link.config_snapshot)) as GameConfig;
     const answered = JSON.parse(String(sess.answered_json || '{}')) as Answered;
     const st: GradeState = { score: Number(sess.score), correct: Number(sess.correct_count), wrong: Number(sess.wrong_count), stars: Number(sess.stars_collected) };
-    const step = gradeStep(cfg, answered, st, b);
+    const step = gradeStep(cfg, answered, st, b, String(sess.started_at));
     if (step.err) return bad(step.err);
     const maxAllowed = maxScoreOf(cfg);
     const totalTasks = totalTasksOf(cfg);
@@ -723,13 +744,13 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
 
   if (seg[0] === 'catalog' && method === 'GET') {
     const setting = await env.DB.prepare('SELECT value_json FROM edu_game_settings WHERE key = ?').bind('enabled_genres').first<Row>().catch(() => null);
-    let enabledSet = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
+    let enabledSet = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing']);
     if (setting?.value_json) {
       try {
         const parsed = JSON.parse(String(setting.value_json));
         if (Array.isArray(parsed)) enabledSet = new Set(parsed.map(String));
       } catch {
-        enabledSet = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
+        enabledSet = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing']);
       }
     }
     const genres = [
@@ -738,6 +759,7 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
       { id: 'mystery-escape', name: 'Mystery Escape', enabled: enabledSet.has('mystery-escape'), is3d: false },
       { id: 'quiz-racing', name: 'Quiz Racing', enabled: enabledSet.has('quiz-racing'), is3d: false },
       { id: 'mystery-island-3d', name: 'Mystery Island 3D', enabled: enabledSet.has('mystery-island-3d'), is3d: true },
+      { id: 'kart-racing', name: 'Rutusdev Kart Racing', enabled: enabledSet.has('kart-racing'), is3d: false },
     ];
     return json({ genres });
   }
@@ -952,6 +974,12 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
         score += (starCount - starsCollected) * 10;
         starsCollected = starCount;
       }
+    } else if (b.type === 'race') {
+      const bonus = racePodiumBonus(cfg, b, String(sess.started_at), starsCollected);
+      if (bonus > 0) {
+        score += bonus;
+        starsCollected = 1;
+      }
     }
     const maxAllowed = maxScoreOf(cfg);
     score = Math.max(0, Math.min(maxAllowed, score));
@@ -1135,6 +1163,12 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
       if (starCount > starsCollected) {
         score += (starCount - starsCollected) * 10;
         starsCollected = starCount;
+      }
+    } else if (b.type === 'race') {
+      const bonus = racePodiumBonus(cfg, b, String(sess.started_at), starsCollected);
+      if (bonus > 0) {
+        score += bonus;
+        starsCollected = 1;
       }
     }
     const maxAllowed = maxScoreOf(cfg);

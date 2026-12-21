@@ -107,7 +107,7 @@ export function maxScoreOfGame(config: GameRecord['config']): number {
   }
   const m = config.missions.reduce((sum, x) => sum + x.points, 0);
   const s = config.stars.reduce((sum, x) => sum + x.value, 0);
-  return m + s;
+  return m + s + (config.genre === 'kart-racing' ? 60 : 0);
 }
 
 export function upsertGame(store: StudioStore, game: GameRecord): StudioStore {

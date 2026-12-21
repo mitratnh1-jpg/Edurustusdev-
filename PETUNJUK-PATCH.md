@@ -616,3 +616,7 @@ Modul baru `web/src/game-studio/games/kart-racing/` dengan Phaser 4.3.0 (depende
 ## Kart Racing lanjutan: ramp, shortcut, respawn, 3 rival AI, item, Knowledge Racing
 
 Menambah ramp dan lompatan, jalur pintas tanah, respawn, tiga rival AI berkarakter, tabrakan antar kart, peringkat, empat item, dan mode Knowledge Racing yang memakai kontrak soal, XP, dan Recovery yang sudah ada. Detail di `docs/KART-RACING.md`. Tes: `npm run test:kart` (83 pengujian). Tidak ada dependensi baru, tidak ada migrasi D1, tidak ada perubahan Worker dan tidak ada beban server tambahan.
+
+## Kart Racing masuk katalog dan turnamen kelas
+
+Genre `kart-racing` terdaftar di katalog, editor, dan paket PRO, Game Solo, serta Game Class. Free tetap hanya Quiz Racing; PRO Terbatas tidak mendapat Kart Racing. Di ruang kelas, solo berbayar, dan tautan, game memaksa Knowledge Racing dan jawaban dinilai server. Server menambahkan bonus podium (60, 40, 20 poin) lewat kiriman `race`, minimal 70 detik sejak sesi mulai, sekali per sesi, dan skor maksimum bertambah 60. **Jalankan migrasi D1 `0041_game_studio_kart`** (`docs/migrasi/0041_game_studio_kart.md`) agar paket berbayar menerima genre ini. Tidak ada polling, cron, atau tabel baru. Detail ada di `docs/KART-RACING.md`.

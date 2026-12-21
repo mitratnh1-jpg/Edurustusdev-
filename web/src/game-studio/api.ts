@@ -235,6 +235,7 @@ export type ProgressPayload =
   | { type: 'answer'; missionId: string; answerIndex: number }
   | { type: 'sort'; itemId: string; categoryIndex: number }
   | { type: 'star'; starsCount: number }
+  | { type: 'race'; place: number }
   | { type: 'finish' };
 
 export async function sendSoloProgressApi(

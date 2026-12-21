@@ -168,6 +168,15 @@ export const GENRE_CATALOG: GenreMeta[] = [
     accent: '#0f766e',
     is3d: true,
   },
+  {
+    id: 'kart-racing',
+    name: 'Rutusdev Kart Racing',
+    shortName: 'Kart Racing',
+    description: 'Balapan kart isometrik 2D dengan drift, turbo, item, dan gerbang pengetahuan. Cocok untuk turnamen kelas.',
+    subjects: 'Semua mapel · Mode Balap Bebas & Balap Pengetahuan',
+    controlsHint: 'Joystick / WASD + Gas, Rem, Drift, Turbo, Item',
+    accent: '#0369a1',
+  },
 ];
 
 export const TIER_PLANS: TierMeta[] = [

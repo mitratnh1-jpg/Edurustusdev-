@@ -62,6 +62,21 @@ export function GenreArt({ genre, className = 'w-16 h-12' }: { genre: GameGenre 
       </svg>
     );
   }
+  if (genre === 'kart-racing') {
+    return (
+      <svg {...common}>
+        <rect width="64" height="48" rx="10" fill="#7bd88f" />
+        <path d="M-4 30 L32 10 L68 30 L32 50z" fill="#4b5563" />
+        <path d="M6 30 L32 15.5 L58 30 L32 44.5z" fill="#6b7280" />
+        <path d="M14 30 L32 20 L50 30" stroke="#fff" strokeWidth="1.4" strokeDasharray="3 3" fill="none" />
+        <path d="M24 33 l10 -5.5 l8 4.5 l-10 5.5z" fill="#0ea5e9" />
+        <path d="M28 32 l6 -3.3 l4 2.3 l-6 3.3z" fill="#e0f2fe" />
+        <circle cx="26" cy="35" r="2" fill="#111827" />
+        <circle cx="40" cy="33.5" r="2" fill="#111827" />
+        <path d="M50 8 v10 M50 8 h7 v4 h-7" stroke="#fff" strokeWidth="1.2" fill="#e5484d" />
+      </svg>
+    );
+  }
   if (genre === 'mystery-island-3d') {
     return (
       <svg {...common}>

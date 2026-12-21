@@ -1,4 +1,4 @@
-export type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d';
+export type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d' | 'kart-racing';
 export type SortMode = 'classic' | 'timed' | 'challenge';
 export type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
 export type GameTheme = 'hutan' | 'sekolah' | 'bengkel' | 'laboratorium' | 'nusantara';
@@ -350,6 +350,7 @@ export interface EngineSnapshot {
   elapsedSec: number;
   nearbyMissionId: string | null;
   status: 'playing' | 'mission' | 'finished';
+  racePlace?: number;
 }
 
 export interface StudioStore {

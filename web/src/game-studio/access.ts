@@ -1,6 +1,6 @@
 import type { GameGenre, GameTier } from './types';
 
-export const ALL_GENRES: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d'];
+export const ALL_GENRES: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing'];
 export const GENRES_2D: GameGenre[] = ['platform', 'sort-match', 'mystery-escape', 'quiz-racing'];
 export const FREE_GENRES: GameGenre[] = ['quiz-racing'];
 

@@ -1,4 +1,4 @@
-# Rutusdev Kart Racing (prototipe fase 0 dan 1)
+# Rutusdev Kart Racing
 
 Game baru yang berdiri sendiri di samping Quiz Racing Classic. Engine, fisika, render, dan aset terpisah. Quiz Racing tidak diubah.
 
@@ -47,10 +47,25 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 - `onProgress` dipanggil setiap jawaban dan `onComplete` sekali saat finis, dengan `EngineSnapshot` lewat `learning/ProgressAdapter.ts`.
 - Tanpa prop `game`, prototipe memakai 6 soal contoh umum (`learning/sampleMissions.ts`).
 
+## Katalog dan paket akses (fase 7)
+
+- Genre `kart-racing` terdaftar di `types.ts`, `templates.ts`, `access.ts`, `contentAdapter.ts`, `campaign.ts`, `materiMarkdown.ts` (prompt AI), `difficulty.ts`, `GenreArt.tsx`, dan `worker/game.ts`.
+- Paket: PRO, Game Solo, dan Game Class (`ALL_GENRES`). Free tetap hanya Quiz Racing. PRO Terbatas tidak mendapat Kart Racing (`GENRES_2D` tidak berubah).
+- Migrasi D1 `0041_game_studio_kart` (lihat `docs/migrasi/0041_game_studio_kart.md`) menambahkan genre ke batas paket dan daftar genre aktif yang tersimpan di D1. Tanpa migrasi, nilai lama di D1 menolak Kart Racing.
+- Bila `edu_game_settings.enabled_genres` tidak memuat `kart-racing`, katalog menandainya nonaktif.
+
+## Turnamen kelas
+
+- Memakai alur ruang kelas yang sudah ada: kode ruang, nama panggilan, guru menekan mulai, papan skor berdasarkan skor. Tidak ada WebSocket dan tidak ada sinkronisasi posisi: tiap murid membalap di perangkatnya sendiri.
+- Di mode server (ruang kelas, solo berbayar, tautan), Kart Racing memaksa mode Knowledge Racing dan jawaban dinilai server lewat `onSubmitAnswer`. Soal yang sama tidak dihitung dua kali di sisi murid (server sudah menolak hitung ganda).
+- Bonus podium dinilai server: kiriman `{ type: 'race', place }` dari klien. Peringkat 1, 2, 3 mendapat 60, 40, 20 poin. Syarat: genre `kart-racing`, `place` bilangan bulat 1 sampai 3, waktu sejak sesi dimulai minimal 70 detik, dan hanya sekali per sesi (ditandai kolom `stars_collected`, tanpa kolom baru). Skor maksimum game Kart Racing bertambah 60.
+- Batasan jujur: peringkat balapan dihitung di perangkat murid, jadi murid yang memanipulasi klien bisa mengaku juara 1 dan mendapat paling banyak 60 poin tambahan. Jawaban soal tetap tidak bisa dipalsukan. Bonus ini kecil dan dibatasi waktu minimum; validasi penuh membutuhkan simulasi di server dan tidak dikerjakan.
+- Beban server: tidak ada polling, cron, atau tabel baru. Tambahan hanya satu kiriman `race` per murid per balapan.
+- Murid menutup layar penuh: `holdPause` menjeda balapan.
+
 ## Belum dibuat
 
-- Pendaftaran genre `kart-racing` ke katalog, editor, paket akses, dan `worker/game.ts` (fase 7). Perlu keputusan pemilik: paket mana yang boleh memakai dan apakah Free tetap hanya Quiz Racing.
-- Class Tournament, room code, dasbor guru.
+- Dasbor guru khusus turnamen (papan skor ruang kelas yang ada tetap dipakai).
 - Sprite dan aset orisinal (kart masih bentuk geometris, belum ada manifes lisensi aset), audio.
 - Dua lintasan lain (Neon City Rush, Jungle Temple Run), Garage dan unlockable.
 - Pengujian di perangkat Android, tablet, dan PWA nyata.

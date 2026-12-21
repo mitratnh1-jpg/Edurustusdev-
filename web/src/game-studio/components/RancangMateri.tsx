@@ -7,6 +7,7 @@ const NAMA_ALUR: Record<JenisPrompt, string> = {
   'mystery-escape': 'Mystery Escape',
   'sort-match': 'Sort & Match',
   'mystery-island-3d': 'Mystery Island 3D',
+  'kart-racing': 'Kart Racing',
   petualangan: 'Petualangan Dunia',
 };
 

@@ -23,6 +23,7 @@ interface Props {
   onSubmitAnswer?: (missionId: string, answerIndex: number) => Promise<AnswerFeedback>;
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete?: (snap: EngineSnapshot, maxScore: number) => void;
+  holdPause?: boolean;
 }
 
 const CLASS_TEXT: Record<KartClass, string> = {
@@ -40,12 +41,13 @@ const INITIAL_HUD: HudSnapshot = {
 
 const EMPTY_TALLY: LearningTally = { correct: 0, wrong: 0, asked: 0, planned: 0, score: 0, maxScore: 0, elapsedSec: 0 };
 
-export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty = 'medium', onSubmitAnswer, onProgress, onComplete }: Props) {
+export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty = 'medium', onSubmitAnswer, onProgress, onComplete, holdPause = false }: Props) {
+  const serverGraded = Boolean(onSubmitAnswer);
   useHideAssistant();
   const missions: Mission[] = useMemo(() => (game?.config.missions?.length ? game.config.missions : SAMPLE_MISSIONS), [game]);
   const gameId = game?.id || 'kart-prototype';
   const [kartClass, setKartClass] = useState<KartClass | null>(null);
-  const [mode, setMode] = useState<RaceMode>('free');
+  const [mode, setMode] = useState<RaceMode>(serverGraded ? 'knowledge' : 'free');
   const [level, setLevel] = useState<KartDifficulty>(difficulty);
   const [started, setStarted] = useState(false);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
@@ -61,6 +63,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   const queueRef = useRef<QuestionQueue | null>(null);
   const tallyRef = useRef<LearningTally>({ ...EMPTY_TALLY });
   const completedRef = useRef(false);
+  const seenRef = useRef<Set<string>>(new Set());
   const callbacksRef = useRef({ onProgress, onComplete });
   callbacksRef.current = { onProgress, onComplete };
 
@@ -79,6 +82,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     queueRef.current = new QuestionQueue(missions, Date.now() & 0xffff);
     tallyRef.current = { ...EMPTY_TALLY, planned: GREEN_VALLEY.knowledgeGates.length * GREEN_VALLEY.laps };
     completedRef.current = false;
+    seenRef.current = new Set();
     setQuestion(null);
   }, [missions]);
 
@@ -119,7 +123,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
                   const t = tallyRef.current;
                   t.elapsedSec = e.result.totalTime;
                   awardXpOnce(`s:kart-finish:${gameId}`, 'skill', XP_RULES.areaComplete, { cleanRace: t.wrong <= 1 });
-                  callbacksRef.current.onComplete?.(buildSnapshot(t, 'finished'), t.maxScore);
+                  callbacksRef.current.onComplete?.({ ...buildSnapshot(t, 'finished'), racePlace: e.result.place }, t.maxScore);
                 }
               }
             },
@@ -154,6 +158,10 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     };
   }, [setPause]);
 
+  useEffect(() => {
+    if (holdPause && bridgeRef.current && !pausedRef.current) setPause(true);
+  }, [holdPause, setPause]);
+
   const restart = () => {
     setResult(null);
     resetLearning();
@@ -171,6 +179,9 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
 
   function answered(correct: boolean, points: number) {
     const t = tallyRef.current;
+    const id = question?.mission.id || '';
+    if (id && seenRef.current.has(id)) return;
+    if (id) seenRef.current.add(id);
     t.asked += 1;
     t.maxScore += question?.mission.points ?? 0;
     if (correct) {
@@ -191,7 +202,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
         <div className="w-full max-w-md rounded-2xl border border-[#e5e0da] bg-white p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wide text-[#0369a1]">Prototipe</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-[#0369a1]">{game ? 'Kart Racing' : 'Prototipe'}</p>
               <h1 className="text-xl font-black text-[#080b14] break-words">Rutusdev Kart Racing</h1>
               <p className="text-sm text-zinc-600 mt-1">{GREEN_VALLEY.name}, {GREEN_VALLEY.laps} putaran, 3 rival.</p>
             </div>
@@ -202,7 +213,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
           <div>
             <p className="text-xs font-bold text-zinc-700 mb-1.5">Mode balapan</p>
             <div className="grid grid-cols-2 gap-2">
-              {(['free', 'knowledge'] as RaceMode[]).map(m => (
+              {((serverGraded ? ['knowledge'] : ['free', 'knowledge']) as RaceMode[]).map(m => (
                 <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className={`rounded-xl border-2 px-3 py-2 text-left text-sm font-bold ${mode === m ? 'border-[#0369a1] bg-sky-50' : 'border-[#e5e0da] bg-white'}`}>
                   {m === 'free' ? 'Free Racing' : 'Knowledge Racing'}
                   <span className="block text-[11px] font-medium text-zinc-600">{m === 'free' ? 'Balapan tanpa soal.' : '3 gerbang soal per putaran.'}</span>

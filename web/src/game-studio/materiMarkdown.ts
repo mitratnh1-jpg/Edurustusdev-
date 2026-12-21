@@ -23,6 +23,7 @@ const LABEL: Record<JenisPrompt, Label[]> = {
   'mystery-escape': ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan'],
   'sort-match': ['Kategori', 'Pembahasan'],
   'mystery-island-3d': ['Istilah', 'Pembahasan'],
+  'kart-racing': ['Istilah', 'Pembahasan'],
   petualangan: ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan'],
 };
 
@@ -90,6 +91,12 @@ const ALUR: Record<JenisPrompt, string[]> = {
     'Game: Sort & Match (murid memasukkan kartu istilah ke kelompok yang benar).',
     'Bagian Kelompok WAJIB: 2 sampai 4 kelompok, masing-masing 3 sampai 6 istilah singkat (paling banyak 4 kata), total paling banyak 24 istilah.',
     'Setiap istilah hanya boleh muncul di satu kelompok.',
+  ],
+  'kart-racing': [
+    'Game: Kart Racing (balapan kart, murid menjawab soal di gerbang pengetahuan sepanjang lintasan).',
+    'Soal pendek, paling banyak 20 kata. Pilihan jawaban paling banyak 5 kata.',
+    'Istilah adalah label topik singkat (1 sampai 3 kata) dan tidak boleh berisi jawaban.',
+    'Urutkan dari mudah ke sulit.',
   ],
   'mystery-island-3d': [
     'Game: Mystery Island 3D (murid menjelajah pulau dan membuka gerbang dengan menjawab soal).',

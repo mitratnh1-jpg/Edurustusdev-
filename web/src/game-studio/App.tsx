@@ -696,8 +696,10 @@ export function App() {
         gameId: campaign.base.game.id,
       };
     }
+    const racePayload = snap.racePlace && playSession.game.config.genre === 'kart-racing' ? { type: 'race' as const, place: snap.racePlace } : null;
     if (playSession.linkToken) {
       try {
+        if (racePayload) await linkProgressApi(playSession.linkToken, racePayload);
         const res = await linkProgressApi(playSession.linkToken, { type: 'finish' });
         setTugasHasil({
           score: res.score,
@@ -719,8 +721,10 @@ export function App() {
     if (playSession.apiSessionId || playSession.studentToken) {
       try {
         if (playSession.mode === 'class' && playSession.roomCode && playSession.studentToken) {
+          if (racePayload) await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, racePayload);
           await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, { type: 'finish' });
         } else if (playSession.mode === 'solo' && playSession.apiSessionId) {
+          if (racePayload) await sendSoloProgressApi(playSession.apiSessionId, racePayload);
           await sendSoloProgressApi(playSession.apiSessionId, { type: 'finish' });
           await loadApiTeacherData();
         }
@@ -923,6 +927,21 @@ export function App() {
                 setAvatarPref(a);
                 setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
               }}
+              onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
+              onProgress={handleProgress}
+              onComplete={handleComplete}
+              onExit={closePlay}
+              holdPause={held}
+            />
+          </Suspense>
+        );
+      }
+      if (activeGenre === 'kart-racing') {
+        return (
+          <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+            <KartRacingGame
+              game={ps.game}
+              difficulty={ps.difficulty}
               onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
               onProgress={handleProgress}
               onComplete={handleComplete}
