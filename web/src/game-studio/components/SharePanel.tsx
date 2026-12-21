@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { normEmail, normGrup, normWa, urlExec } from '../../perangkat-ajar/materi/utils/kirimHasil';
-import { adaJalur, bacaKirimGuru, buatHtmlMandiri, namaBerkas, rapikanKirim, simpanKirimGuru, skripGameAppsScript, type KirimGame } from '../kirimNilai';
+import { NAMA_GENRE_2D, adaJalur, bacaKirimGuru, buatHtmlMandiri, namaBerkas, rapikanKirim, simpanKirimGuru, skripGameAppsScript, type KirimGame } from '../kirimNilai';
+import { resolveGenre } from '../contentAdapter';
 import type { GameRecord } from '../types';
 
 interface SharePanelProps {
@@ -46,7 +47,7 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
       <div className="gs-scroll-panel w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Unduh game untuk murid</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Unduh game untuk murid · {game.config.campaign ? 'Petualangan Dunia' : NAMA_GENRE_2D[resolveGenre(game.config, game.genre)] || 'Game'}</p>
             <h2 id="gs-share-title" className="text-lg font-extrabold text-[#080b14] leading-tight mt-0.5 break-words">{game.title}</h2>
             <p className="text-xs text-zinc-600 mt-1">Satu berkas HTML mandiri. Murid membukanya di peramban, tanpa server Rutusdev Edu dan bisa tanpa internet.</p>
           </div>

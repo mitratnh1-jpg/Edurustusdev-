@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+- **Game Studio: semua game 2D gratis, game 3D khusus PRO, dan Kart Racing lebih ringan.**
+  - **Akses:** Paket Free kini membuka Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing (juga Petualangan Dunia dengan level 2D). Mystery Island 3D dan Kart Racing hanya PRO. Server ikut: `DEFAULT_LIMITS.free.genres = GENRES_2D` dan migrasi D1 `0044_game_studio_free_2d.sql` (idempotent) memperbarui `tier_limits` serta deskripsi katalog.
+  - **HTML mandiri untuk semua game 2D:** tombol Unduh di kartu game Free muncul untuk keempat game 2D. Berkas HTML membawa genre dan konfigurasinya; murid bermain lalu mengirim nilai lewat WhatsApp, grup WhatsApp, email, atau Google Spreadsheet (kode Apps Script tetap sama). Data HTML lama (Quiz Racing) tetap terbaca. Ukuran `pemain.js` naik dari sekitar 524 KB ke 737 KB.
+  - **Teks dan tutorial:** deskripsi paket, katalog, meta halaman, Hub akun, chatbot, pesan server, dan panduan baru "Cara pakai Paket Free (5 langkah)" diperbarui. Label "Pratinjau lokal" di game diganti "Nilai di perangkat ini".
+  - **Kart Racing:** lapisan statis dipanggang per potongan (lihat `docs/KART-RACING.md`); kerja per frame turun sekitar 4x. Quiz Racing diukur sudah ringan (sekitar 0,8 ms JS per frame), jadi tidak diubah.
+  - Berkas: `access.ts`, `kirimNilai.ts`, `StudentLinkView.tsx`, `SharePanel.tsx`, `App.tsx`, `TutorialPro.tsx`, `templates.ts`, `GameCanvas.tsx`, `SortMatchGame.tsx`, `kart-racing/track/lapisanStatis.ts` (baru), `RaceScene.ts`, `worker/game.ts`, `worker/bot.ts`, `akun/Hub.tsx`, `akun/lib.ts`, `tools/game-studio/index.html`, `migrations/0044_game_studio_free_2d.sql`, `tests/game-studio.mjs`, dokumen. **Deploy:** `npx wrangler d1 migrations apply` lalu deploy Worker. Tanpa dependensi baru.
 - **Karakter game dirapikan: lencana huruf dihapus, roda berputar alami, rambut ARKA utuh, wajah 3D berekspresi.**
   - **Kart:** lencana huruf R/A/K/D yang tampak ditempel dihapus dari semua pose dan diisi ulang dengan warna bodi kart. Ujung rambut ARKA di pose depan, yang terpotong di lembar asli, dilengkapi sehingga kepala di Kart Racing dan game 2D tidak lagi rata di atas.
   - **Roda:** roda piksel pihak ketiga diganti pelek yang dipotong dari sprite sendiri. Pelek berputar sesuai kecepatan dan dipipihkan mengikuti perspektif tiap roda, jadi diam pun bentuknya sama dengan gambar. ARKA, KIRA, dan DINA memakai pelek berjari RUTU yang diwarnai ulang sesuai warna pelek aslinya, karena pelek mangkuk polos mereka tidak terlihat berputar. Ban tetap dari gambar.

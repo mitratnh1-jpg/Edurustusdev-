@@ -42,7 +42,7 @@ const TIERS: GameTier[] = ['free', 'terbatas', 'pro', 'solo', 'class'];
 const TIER_NAME: Record<GameTier, string> = { free: 'Paket Free', terbatas: 'PRO Terbatas', pro: 'Paket PRO', solo: 'Paket Game Solo', class: 'Paket Game Class' };
 
 const DEFAULT_LIMITS: Record<GameTier, TierLimit> = {
-  free: { games: 0, templates: 0, monthly_sessions: 0, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, links: 0, link_sessions: 0, class_sessions_month: 0, genres: ['quiz-racing'] },
+  free: { games: 0, templates: 0, monthly_sessions: 0, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, links: 0, link_sessions: 0, class_sessions_month: 0, genres: GENRES_2D },
   terbatas: { games: 2, templates: 4, monthly_sessions: 30, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, links: 1, link_sessions: 30, class_sessions_month: 0, genres: GENRES_2D },
   pro: { games: 10, templates: 9, monthly_sessions: 600, multiplayer: true, max_players: MAX_ROOM_PLAYERS, active_rooms: 1, room_minutes: 90, links: 10, link_sessions: 200, class_sessions_month: 4, genres: ALL_GENRES },
   solo: { games: 5, templates: 9, monthly_sessions: 300, multiplayer: false, max_players: 1, active_rooms: 0, room_minutes: 0, links: 5, link_sessions: 100, class_sessions_month: 0, genres: ALL_GENRES },
@@ -244,7 +244,7 @@ const genreDenied = (limit: TierLimit, tier: GameTier, genre: GameGenre) => limi
     ? `Mystery Island 3D hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
     : genre === 'kart-racing'
     ? `Kart Racing hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
-    : `Jenis game ini tidak termasuk ${TIER_NAME[tier]}. Paket Free hanya Quiz Racing; PRO Terbatas membuka 4 game 2D.` }, 402);
+    : `Jenis game ini tidak termasuk ${TIER_NAME[tier]}. Game 3D (Mystery Island 3D, Kart Racing) khusus Paket PRO.` }, 402);
 
 const SETTING_TTL_MS = 30_000;
 const settingCache = new Map<string, { exp: number; value: unknown }>();

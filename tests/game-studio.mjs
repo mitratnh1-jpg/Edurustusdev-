@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON;');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0031_edu_nilai_hadir', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi', '0041_game_studio_kart', '0042_game_studio_jatah_kelas', '0043_game_studio_indeks_kinerja']) {
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0031_edu_nilai_hadir', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi', '0041_game_studio_kart', '0042_game_studio_jatah_kelas', '0043_game_studio_indeks_kinerja', '0044_game_studio_free_2d']) {
   db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 }
 
@@ -146,7 +146,7 @@ ok(r.status === 402, 'Free ditolak membuat ruang Class Multiplayer (402)');
 
 r = await call('/api/game/me', { headers: auth(T_FREE) });
 j = await r.json();
-ok(j.tier === 'free' && j.limits.games === 0 && j.limits.monthly_sessions === 0 && JSON.stringify(j.limits.genres) === '["quiz-racing"]', 'Paket Free: 0 game dan 0 sesi di server, hanya Quiz Racing di peramban');
+ok(j.tier === 'free' && j.limits.games === 0 && j.limits.monthly_sessions === 0 && JSON.stringify(j.limits.genres) === '["platform","sort-match","mystery-escape","quiz-racing"]', 'Paket Free: 0 game dan 0 sesi di server, semua game 2D di peramban, tanpa game 3D');
 ok(db.prepare('SELECT COUNT(*) AS n FROM edu_games WHERE uid = ?').get(U_FREE).n === 0 && db.prepare('SELECT COUNT(*) AS n FROM edu_game_usage WHERE uid = ?').get(U_FREE).n === 0, 'tidak ada data Paket Free yang tersimpan di D1');
 
 r = await call('/api/game/me', { headers: auth(T_TRIAL) });

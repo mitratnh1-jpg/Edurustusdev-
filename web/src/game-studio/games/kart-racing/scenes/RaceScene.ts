@@ -11,6 +11,7 @@ import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
+import { LapisanStatis } from '../track/lapisanStatis';
 import { RODA_ANCHOR, RODA_PUTAR, RODA_SEL, RODA_SKALA, rodaIndeks } from '../config/roda';
 import { SPRITE_FRAME, spriteFrame } from '../config/sprites';
 import { asetKart } from '../../../karakterBersama';
@@ -97,6 +98,7 @@ export class RaceScene extends Phaser.Scene {
   private kartGfx!: Phaser.GameObjects.Graphics;
   private propGfx!: Phaser.GameObjects.Graphics;
   private decorGfx!: Phaser.GameObjects.Graphics;
+  private lapisan!: LapisanStatis;
   private fxGfx!: Phaser.GameObjects.Graphics;
   private ambienceGfx!: Phaser.GameObjects.Graphics;
   private boxLabels: Phaser.GameObjects.Text[] = [];
@@ -146,9 +148,10 @@ export class RaceScene extends Phaser.Scene {
     this.track = buildTrack(this.data0.track);
     this.items = new ItemSystem(this.track);
     this.cameras.main.setBackgroundColor(0x86c765);
-    const g = this.add.graphics().setDepth(0);
+    this.lapisan = new LapisanStatis(this, 0, 0x86c765);
+    const g = this.lapisan.grafis;
     this.propGfx = this.add.graphics().setDepth(3);
-    this.decorGfx = this.add.graphics().setDepth(2.5);
+    this.decorGfx = g;
     this.drawTrack(g);
     this.kartGfx = this.add.graphics().setDepth(5.9);
     this.fxGfx = this.add.graphics().setDepth(6);
@@ -160,7 +163,10 @@ export class RaceScene extends Phaser.Scene {
     this.resetRace();
     this.scale.on('resize', this.onResize, this);
     this.onResize();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', this.onResize, this));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('resize', this.onResize, this);
+      this.lapisan.hancurkan();
+    });
   }
 
   private onResize(): void {
@@ -1027,6 +1033,7 @@ export class RaceScene extends Phaser.Scene {
     this.camX += (target.sx - this.camX) * f;
     this.camY += (target.sy - this.camY) * f;
     cam.centerOn(this.camX, this.camY);
+    this.lapisan.perbarui(cam, this.camX, this.camY);
 
     const pg = this.propGfx;
     pg.clear();

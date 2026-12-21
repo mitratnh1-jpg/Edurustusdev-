@@ -50,7 +50,7 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 ## Katalog dan paket akses (fase 7)
 
 - Genre `kart-racing` terdaftar di `types.ts`, `templates.ts`, `access.ts`, `contentAdapter.ts`, `campaign.ts`, `materiMarkdown.ts` (prompt AI), `difficulty.ts`, `GenreArt.tsx`, dan `worker/game.ts`.
-- Paket: PRO, Game Solo, dan Game Class (`ALL_GENRES`). Free tetap hanya Quiz Racing. PRO Terbatas tidak mendapat Kart Racing (`GENRES_2D` tidak berubah).
+- Paket: PRO, Game Solo, dan Game Class (`ALL_GENRES`). Kart Racing termasuk game 3D, jadi tidak tersedia di Free. PRO Terbatas tidak mendapat Kart Racing (`GENRES_2D` tidak berubah).
 - Migrasi D1 `0041_game_studio_kart` (lihat `docs/migrasi/0041_game_studio_kart.md`) menambahkan genre ke batas paket dan daftar genre aktif yang tersimpan di D1. Tanpa migrasi, nilai lama di D1 menolak Kart Racing.
 - Bila `edu_game_settings.enabled_genres` tidak memuat `kart-racing`, katalog menandainya nonaktif.
 
@@ -129,3 +129,7 @@ Aset di `/assets/kart/` dilayani dengan `Cache-Control: immutable` dan service w
 
 ## Bayangan kart
 Isi `bayangan.webp` berada di baris 145-191 dari frame 192 px, jadi titik tumpunya `setOrigin(0.5, 168/192)` dan diletakkan di garis roda sprite (y 186, origin sprite 0.84). Saat melompat dari ramp, bayangan tetap di tanah dan mengecil.
+
+## Lapisan statis berpotongan (kinerja)
+
+Tanah, jalan, dan dekorasi yang tidak bergerak tidak lagi berupa satu `Graphics` besar yang ditessellasi ulang Phaser setiap frame. `track/lapisanStatis.ts` merekam perintah gambar dari `drawTrack` ke potongan 512 px layar-dunia, lalu memanggang potongan di sekitar kamera ke `DynamicTexture` kecil (resolusi = zoom kamera, 0,5-1,25), satu potongan pra-panggang per frame di depan kamera, dan melepas potongan lama ke kolam tekstur (aktif + 6). Ukuran di mesin uji (build produksi, 844x390 @2x): kerja JS per frame median 5,5 ms menjadi 1,3 ms, p95 9,5 ms menjadi 3,6 ms. Tampilan sama; tiap tekstur diisi warna latar dulu sehingga tepi potongan tidak terlihat.

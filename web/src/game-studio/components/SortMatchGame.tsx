@@ -1377,7 +1377,7 @@ export function SortMatchGame({
               <h3 className="text-xl font-black text-[#0f2942] mt-0.5 truncate">{game.title}</h3>
               <p className="text-xs font-semibold text-slate-600 mt-0.5">
                 {mode === 'class' ? `Ruang ${roomCode || ''}` : 'Single Player'} · {playerName}
-                {onSubmitSort ? ' · Penilaian server' : ' · Pratinjau lokal'}
+                {onSubmitSort ? ' · Penilaian server' : ' · Nilai di perangkat ini'}
               </p>
             </div>
             <button
