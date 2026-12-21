@@ -63,10 +63,21 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 - Beban server: tidak ada polling, cron, atau tabel baru. Tambahan hanya satu kiriman `race` per murid per balapan.
 - Murid menutup layar penuh: `holdPause` menjeda balapan.
 
+## Sprite kart (Kenney Car Kit, CC0)
+
+- Sumber: `aset-sumber/kenney-car-kit/` (model GLB, pratinjau, License.txt; zip asli tidak disimpan di repo, SHA-256-nya ada di manifes).
+- `node scripts/render-kart-sprites.mjs` merender model dengan Three.js lewat Playwright (Blender tidak dipakai): 16 arah tiap 22,5 derajat, kamera ortografik elevasi 20 derajat, lampu menempel pada kamera sehingga pencahayaan sama di semua arah, latar transparan, render 256 x 256 lalu diperkecil ke 96 x 96, sheet 4 x 4 WebP. Hasil di `web/public/assets/kart/`: 3 model (kelas Speed, Balanced, Heavy) x 6 warna (merah, oranye, kuning, hijau, biru, ungu) dan `bayangan.webp` terpisah. Total sekitar 378 KB dari anggaran 400 KB; skrip gagal bila melebihi.
+- Varian warna: piksel tekstur `colormap` yang berwarna ungu/biru digeser hue-nya sebelum render (satu material per model, jadi penggantian dilakukan pada teksturnya). Helm putih dan roda tidak berubah.
+- Pemilihan frame: `spriteFrame(heading)` di `config/sprites.ts` memproyeksikan arah hadap dunia ke arah layar isometrik lalu membulatkannya ke 16 arah, jadi frame mengikuti arah kart yang berbelok. Diuji di `tests/kart-racing.mjs` (4 arah dunia, putaran penuh tanpa lompat, dan kart yang dibelokkan lewat fisika). Frame 0 menghadap kanan layar dan bertambah searah jarum jam.
+- `RaceScene.drawSprite` memakai sprite dan bayangan terpisah; bila sheet gagal dimuat, kart geometris lama dipakai sebagai cadangan.
+- Warna: pemain mengikuti `playerColor()` (Speed oranye, Balanced kuning, Heavy hijau), rival merah (Speedster, kelas Speed), ungu (Drifter, Balanced), dan biru (Tactician, Heavy).
+- Lisensi: `docs/LISENSI-ASET.md` dan `web/public/assets/lisensi-aset.json` dibuat oleh skrip yang sama; skrip menolak paket selain CC0 atau CC-BY beratribusi (GPL, CC-BY-SA, dan NC ditolak di `scripts/lib-lisensi.mjs`). Halaman Kredit: `/tools/game-studio/?kredit=1` (tautan di menu Kart Racing). `npm run test:aset` memeriksa manifes, SHA-256, dan anggaran ukuran.
+- Catatan: permintaan menyebut Quiz Racing; yang bergambar kart geometris adalah Kart Racing, jadi sprite dipasang di sana. Quiz Racing klasik tidak diubah.
+
 ## Belum dibuat
 
 - Dasbor guru khusus turnamen (papan skor ruang kelas yang ada tetap dipakai).
-- Sprite dan aset orisinal (kart masih bentuk geometris, belum ada manifes lisensi aset), audio.
+- Audio. Sprite dan manifes lisensi sudah ada (bagian Sprite kart); hanya kart yang bersprite, lintasan, item, dan jebakan masih digambar dengan bentuk geometris.
 - Dua lintasan lain (Neon City Rush, Jungle Temple Run), Garage dan unlockable.
 - Pengujian di perangkat Android, tablet, dan PWA nyata.
 

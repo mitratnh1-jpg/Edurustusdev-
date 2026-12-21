@@ -1,0 +1,148 @@
+{
+  "diperbarui": "2026-12-21",
+  "kebijakan": "Hanya CC0, atau CC-BY dengan atribusi tercatat. GPL, CC-BY-SA, dan NC ditolak.",
+  "paket_asal": {
+    "nama": "Kenney Car Kit 3.1",
+    "sha256_zip": "fac7dacac5c7874348cf19729af3ef205f3d366493edaf0a827d93f4fdf3d0c4",
+    "salinan_di_repo": "aset-sumber/kenney-car-kit/"
+  },
+  "aset": [
+    {
+      "nama": "kart-oopi",
+      "penulis": "Kenney",
+      "sumber": "https://kenney.nl/assets/car-kit",
+      "lisensi": "CC0 1.0",
+      "url_lisensi": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "tanggal_unduh": "2026-12-21",
+      "berkas_asal": "Car Kit 3.1: Models/GLB format/kart-oopi.glb",
+      "sha256_berkas_asal": "09c1a7522345761dec9d0d1efbf6093aa1611a5ccbd825e1e3260b1607a2d8ab",
+      "modifikasi": "Dirender menjadi sprite 16 arah (tiap 22,5 derajat, elevasi kamera 20 derajat, latar transparan) dengan Three.js; tidak ada perubahan pada model."
+    },
+    {
+      "nama": "kart-oobi",
+      "penulis": "Kenney",
+      "sumber": "https://kenney.nl/assets/car-kit",
+      "lisensi": "CC0 1.0",
+      "url_lisensi": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "tanggal_unduh": "2026-12-21",
+      "berkas_asal": "Car Kit 3.1: Models/GLB format/kart-oobi.glb",
+      "sha256_berkas_asal": "035c80531d201f050fb38c3edb348833fd0f6be0b2a132fe8d804f52a15e5756",
+      "modifikasi": "Dirender menjadi sprite 16 arah (tiap 22,5 derajat, elevasi kamera 20 derajat, latar transparan) dengan Three.js; tidak ada perubahan pada model."
+    },
+    {
+      "nama": "kart-oozi",
+      "penulis": "Kenney",
+      "sumber": "https://kenney.nl/assets/car-kit",
+      "lisensi": "CC0 1.0",
+      "url_lisensi": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "tanggal_unduh": "2026-12-21",
+      "berkas_asal": "Car Kit 3.1: Models/GLB format/kart-oozi.glb",
+      "sha256_berkas_asal": "116afde6ab8e4b94ff8f2d79ea0ef8cca15bab3a3aad2c5d73c0dc0fed5da654",
+      "modifikasi": "Dirender menjadi sprite 16 arah (tiap 22,5 derajat, elevasi kamera 20 derajat, latar transparan) dengan Three.js; tidak ada perubahan pada model."
+    },
+    {
+      "nama": "colormap",
+      "penulis": "Kenney",
+      "sumber": "https://kenney.nl/assets/car-kit",
+      "lisensi": "CC0 1.0",
+      "url_lisensi": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "tanggal_unduh": "2026-12-21",
+      "berkas_asal": "Car Kit 3.1: Models/GLB format/Textures/colormap.png",
+      "sha256_berkas_asal": "f3622a03a20c6696065cae9cbe391351be873508af190c2ebd1d420c055787a5",
+      "modifikasi": "Warna ungu pada tekstur digeser (hue) untuk 6 varian warna kart saat dirender; tekstur asli tidak diubah di repo."
+    }
+  ],
+  "turunan": [
+    {
+      "berkas": "web/public/assets/kart/speed-merah.webp",
+      "dari": "kart-oopi.glb",
+      "ukuran_byte": 21240
+    },
+    {
+      "berkas": "web/public/assets/kart/speed-oranye.webp",
+      "dari": "kart-oopi.glb",
+      "ukuran_byte": 21614
+    },
+    {
+      "berkas": "web/public/assets/kart/speed-kuning.webp",
+      "dari": "kart-oopi.glb",
+      "ukuran_byte": 21846
+    },
+    {
+      "berkas": "web/public/assets/kart/speed-hijau.webp",
+      "dari": "kart-oopi.glb",
+      "ukuran_byte": 21542
+    },
+    {
+      "berkas": "web/public/assets/kart/speed-biru.webp",
+      "dari": "kart-oopi.glb",
+      "ukuran_byte": 21266
+    },
+    {
+      "berkas": "web/public/assets/kart/speed-ungu.webp",
+      "dari": "kart-oopi.glb",
+      "ukuran_byte": 21246
+    },
+    {
+      "berkas": "web/public/assets/kart/balanced-merah.webp",
+      "dari": "kart-oobi.glb",
+      "ukuran_byte": 21262
+    },
+    {
+      "berkas": "web/public/assets/kart/balanced-oranye.webp",
+      "dari": "kart-oobi.glb",
+      "ukuran_byte": 21594
+    },
+    {
+      "berkas": "web/public/assets/kart/balanced-kuning.webp",
+      "dari": "kart-oobi.glb",
+      "ukuran_byte": 21896
+    },
+    {
+      "berkas": "web/public/assets/kart/balanced-hijau.webp",
+      "dari": "kart-oobi.glb",
+      "ukuran_byte": 21744
+    },
+    {
+      "berkas": "web/public/assets/kart/balanced-biru.webp",
+      "dari": "kart-oobi.glb",
+      "ukuran_byte": 21400
+    },
+    {
+      "berkas": "web/public/assets/kart/balanced-ungu.webp",
+      "dari": "kart-oobi.glb",
+      "ukuran_byte": 21112
+    },
+    {
+      "berkas": "web/public/assets/kart/heavy-merah.webp",
+      "dari": "kart-oozi.glb",
+      "ukuran_byte": 21240
+    },
+    {
+      "berkas": "web/public/assets/kart/heavy-oranye.webp",
+      "dari": "kart-oozi.glb",
+      "ukuran_byte": 21172
+    },
+    {
+      "berkas": "web/public/assets/kart/heavy-kuning.webp",
+      "dari": "kart-oozi.glb",
+      "ukuran_byte": 21294
+    },
+    {
+      "berkas": "web/public/assets/kart/heavy-hijau.webp",
+      "dari": "kart-oozi.glb",
+      "ukuran_byte": 21490
+    },
+    {
+      "berkas": "web/public/assets/kart/heavy-biru.webp",
+      "dari": "kart-oozi.glb",
+      "ukuran_byte": 21564
+    },
+    {
+      "berkas": "web/public/assets/kart/heavy-ungu.webp",
+      "dari": "kart-oozi.glb",
+      "ukuran_byte": 21298
+    }
+  ],
+  "halaman_kredit": "/tools/game-studio/?kredit=1"
+}

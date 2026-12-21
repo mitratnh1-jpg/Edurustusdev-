@@ -628,3 +628,7 @@ Genre `kart-racing` terdaftar di katalog, editor, dan paket PRO, Game Solo, sert
 - **Migrasi D1 wajib sebelum rilis:** `0042_game_studio_jatah_kelas` dan `0043_game_studio_indeks_kinerja` (SQL dan cara mengembalikan di `docs/migrasi/`). **Binding rate limiter baru** harus ikut terdeploy (`wrangler.jsonc`).
 - Dampak beban: heartbeat turun dari 4 pernyataan D1 menjadi 1 dan dari 180 menjadi paling banyak 45 per murid per 90 menit; polling berkurang; tidak ada cron atau polling baru. Perkiraan hitungan (belum diukur di bawah beban nyata) ada di `docs/GAME-STUDIO.md`.
 - Belum dikerjakan: P1 dokumen (gabung SELECT dan cache konfigurasi di `progress`, pengaman penulisan bersamaan, beacon kunjungan `visit.js`).
+
+## Sprite kart Kenney (CC0) untuk Kart Racing
+
+Kart geometris diganti sprite 16 arah dari Kenney Car Kit (CC0): 3 model x 6 warna, sheet 4 x 4 WebP 96 px, total sekitar 378 KB (`web/public/assets/kart/`), dibuat oleh `scripts/render-kart-sprites.mjs` (Three.js lewat Playwright). Model sumber disalin ke `aset-sumber/kenney-car-kit/` (5,8 MB, tidak ikut bundel web). Manifes lisensi: `docs/LISENSI-ASET.md` dan `web/public/assets/lisensi-aset.json`; halaman Kredit `?kredit=1`. Tidak ada migrasi D1 dan tidak ada beban server baru (aset statis, dimuat saat balapan dimulai, sekitar 3 x 21 KB per balapan). `npm run test:aset` menjaga kebijakan lisensi dan anggaran ukuran.

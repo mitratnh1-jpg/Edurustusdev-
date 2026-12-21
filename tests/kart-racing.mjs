@@ -10,7 +10,7 @@ const ok = (c, n) => { if (c) { pass++; console.log('PASS', n); } else { fail++;
 const dir = mkdtempSync(join(tmpdir(), 'kart-'));
 const entry = join(dir, 'in.ts');
 const root = process.cwd() + '/web/src/game-studio/games/kart-racing';
-writeFileSync(entry, ['kart/kartPhysics', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'core/isoProjection'].map(f => `export * from '${root}/${f}';`).join('\n'));
+writeFileSync(entry, ['kart/kartPhysics', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'core/isoProjection', 'config/sprites'].map(f => `export * from '${root}/${f}';`).join('\n'));
 const out = join(dir, 'out.mjs');
 await build({ entryPoints: [entry], bundle: true, outfile: out, format: 'esm', platform: 'node', logLevel: 'error' });
 const M = await import(out);
@@ -244,6 +244,34 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
   M.respawnKart(stuck, track);
   const tg = track.pointAt(stuck.s);
   ok(Math.abs(Math.cos(stuck.heading) * tg.ty - Math.sin(stuck.heading) * tg.tx) < 1e-6 && Math.cos(stuck.heading) * tg.tx + Math.sin(stuck.heading) * tg.ty > 0.99 && stuck.speed === 0 && !stuck.needsRespawn && stuck.recoverTimer > 1, 'respawn mengembalikan kart ke tengah jalan menghadap arah lintasan');
+}
+{
+  const f = h => M.spriteFrame(h);
+  ok(f(0) === 1 && f(Math.PI / 2) === 7 && f(Math.PI) === 9 && f(-Math.PI / 2) === 15, 'frame sprite sesuai arah layar untuk 4 arah dunia');
+  let naik = 0;
+  let prev = f(0);
+  let valid = true;
+  for (let a = 0; a <= Math.PI * 2 + 0.001; a += 0.01) {
+    const fr = f(a);
+    if (fr < 0 || fr > 15 || !Number.isInteger(fr)) valid = false;
+    const d = (fr - prev + 16) % 16;
+    if (d > 1 && d < 15) valid = false;
+    if (d === 1) naik++;
+    if (d === 15) valid = false;
+    prev = fr;
+  }
+  ok(valid && naik >= 15, 'belok searah jarum jam menaikkan frame satu per satu dan melingkar 16 arah');
+  let turnok = true;
+  const kt = M.createKart(0, 0, 0);
+  let last = f(kt.heading);
+  for (let i = 0; i < 60 * 3; i++) {
+    M.stepKart(kt, { steer: 1, throttle: 1, brake: 0, drift: false, turbo: false }, bal, M.buildTrack({ ...M.GREEN_VALLEY, halfWidth: 6000 }), M.FIXED_DT);
+    const cur2 = f(kt.heading);
+    const d = (cur2 - last + 16) % 16;
+    if (d > 1 && d < 15) turnok = false;
+    last = cur2;
+  }
+  ok(turnok, 'kart yang berbelok di fisika memilih frame berurutan tanpa lompat');
 }
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);
