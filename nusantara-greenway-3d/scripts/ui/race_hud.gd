@@ -23,6 +23,7 @@ var panel_hasil: PanelContainer
 var teks_hasil: RichTextLabel
 var waktu_mundur := 0.0
 var label_emosi: Label
+var kuis: KuisBalap
 
 func _label(ukuran: int, posisi: Vector2) -> Label:
 	var l := Label.new()
@@ -171,6 +172,8 @@ func _tampil_hasil() -> void:
 		var sisa := format_waktu(p.waktu_selesai) if p.selesai else "belum finis"
 		t += "%d. %s%s  %s\n" % [p.posisi, p.nama, tanda, sisa]
 	t += "\nPutaran tercepat kamu: %s" % (format_waktu(race.pemain().terbaik) if race.pemain().terbaik > 0.0 else "-")
+	if kuis != null:
+		t += "\nGerbang pengetahuan: %d benar dari %d soal (%s)" % [kuis.benar, kuis.total(), kuis.judul()]
 	teks_hasil.text = t
 	panel_hasil.visible = true
 
@@ -201,6 +204,8 @@ func _process(dt: float) -> void:
 		status += "  |  DRIFT %.1f" % kart.muatan_drift
 	if kart.waktu_boost > 0.0:
 		status += "  |  BOOST"
+	if kuis != null:
+		status += "  |  Kuis %d/%d benar" % [kuis.benar, kuis.total()]
 	label_info.text = status
 	var e := emosi()
 	label_emosi.text = e[0]

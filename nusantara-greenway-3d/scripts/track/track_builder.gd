@@ -4,19 +4,24 @@ extends Node3D
 const LEBAR := 15.0
 const TINGGI_DINDING := 1.4
 const JUMLAH_TITIK := 16
+const JEMBATAN_MULAI := 0.2
+const JEMBATAN_RUAS := 34
 
 var kurva := Curve3D.new()
 var titik: PackedVector3Array = PackedVector3Array()
 var jumlah := 0
 var batas_bawah := 0.0
+var jarak: PackedFloat32Array = PackedFloat32Array()
+var jembatan_awal := 0
+var jembatan_akhir := 0
 
 func bangun() -> void:
 	_buat_kurva()
 	_buat_jalan()
 	_buat_dinding()
 	_buat_garis_start()
+	_buat_lereng()
 	_buat_tanah()
-	_buat_pepohonan()
 
 func _buat_kurva() -> void:
 	var kontrol: Array[Vector3] = []
@@ -39,6 +44,29 @@ func _buat_kurva() -> void:
 	batas_bawah = 1000.0
 	for p in titik:
 		batas_bawah = minf(batas_bawah, p.y)
+	jembatan_awal = int(jumlah * JEMBATAN_MULAI)
+	jembatan_akhir = jembatan_awal + JEMBATAN_RUAS
+	jarak.resize(jumlah + 1)
+	jarak[0] = 0.0
+	for i in jumlah:
+		jarak[i + 1] = jarak[i] + titik[i].distance_to(titik[(i + 1) % jumlah])
+
+func di_jembatan(i: int, sela := 1) -> bool:
+	var k := posmod(i, jumlah)
+	return k >= jembatan_awal - sela and k <= jembatan_akhir + sela
+
+func tanah_y() -> float:
+	return batas_bawah - 2.5
+
+func lebar_lereng(i: int) -> float:
+	return minf(1.1 * (titik[i % jumlah].y - tanah_y()) + 2.0, 15.0)
+
+func jarak_bebas(x: float, z: float) -> float:
+	var terbaik := INF
+	for k in range(0, jumlah, 2):
+		var d := Vector2(x - titik[k].x, z - titik[k].z).length() - (LEBAR / 2.0 + 0.7 + lebar_lereng(k))
+		terbaik = minf(terbaik, d)
+	return terbaik
 
 func teruskan(i: int) -> Vector3:
 	var maju := titik[(i + 1) % jumlah]
@@ -83,21 +111,27 @@ func _pita(offset_a: float, offset_b: float, naik_a: float, naik_b: float, warna
 		var b1 := titik[i] + ki * offset_b + Vector3.UP * naik_b
 		var a2 := titik[j] + kj * offset_a + Vector3.UP * naik_a
 		var b2 := titik[j] + kj * offset_b + Vector3.UP * naik_b
+		var v1 := jarak[i]
+		var v2 := jarak[i + 1]
 		var warna: Color = warna_fn.call(i)
 		var normal := (b1 - a1).cross(a2 - a1)
-		var susun := [a1, b1, a2, b1, b2, a2]
+		var susun := [[a1, Vector2(0, v1)], [b1, Vector2(1, v1)], [a2, Vector2(0, v2)], [b1, Vector2(1, v1)], [b2, Vector2(1, v2)], [a2, Vector2(0, v2)]]
 		if absf(offset_a - offset_b) > 0.001 and normal.y > 0.0:
-			susun = [a1, a2, b1, b1, a2, b2]
+			susun = [susun[0], susun[2], susun[1], susun[3], susun[5], susun[4]]
 		for v in susun:
 			st.set_color(warna)
-			st.add_vertex(v)
+			st.set_uv(v[1])
+			st.add_vertex(v[0])
+	st.index()
 	st.generate_normals()
 	return st.commit()
 
-func _tambah_mesh(mesh: ArrayMesh, bahan: Material, tabrakan: bool, dua_sisi := false) -> void:
+func _tambah_mesh(mesh: ArrayMesh, bahan: Material, tabrakan: bool, dua_sisi := false, bayang := true) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = bahan
+	if not bayang:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	if tabrakan:
 		var body := StaticBody3D.new()
@@ -110,23 +144,53 @@ func _tambah_mesh(mesh: ArrayMesh, bahan: Material, tabrakan: bool, dua_sisi := 
 		add_child(body)
 
 func _buat_jalan() -> void:
-	var mesh := _pita(-LEBAR / 2.0, LEBAR / 2.0, 0.0, 0.0, func(_i): return Color(1, 1, 1))
-	var m := _bahan(Color("3f4654"))
-	m.vertex_color_use_as_albedo = true
-	_tambah_mesh(mesh, m, true, true)
-	var garis := _pita(-0.18, 0.18, 0.03, 0.03, func(_i): return Color("f8fafc"), 4)
-	var mg := _bahan(Color("f8fafc"), 0.6)
-	mg.vertex_color_use_as_albedo = true
-	_tambah_mesh(garis, mg, false)
+	var mesh := _pita(-LEBAR / 2.0 - 0.6, LEBAR / 2.0 + 0.6, 0.0, 0.0, func(_i): return Color(1, 1, 1))
+	_tambah_mesh(mesh, BahanAlam.aspal(), true, true, false)
 
 func _buat_dinding() -> void:
-	var warna_fn := func(i): return Color("ef4444") if (i / 3) % 2 == 0 else Color("f8fafc")
-	for sisi in [-1.0, 1.0]:
+	var warna_fn := func(i):
+		if di_jembatan(i, 0):
+			return Color("c9c6bd")
+		return Color("d6453b") if (i / 3) % 2 == 0 else Color("eeeeea")
+	for sisi: float in [-1.0, 1.0]:
 		var dasar: float = sisi * (LEBAR / 2.0 + 0.5)
 		var mesh := _pita(dasar, dasar, 0.0, TINGGI_DINDING, warna_fn)
-		var m := _bahan(Color(1, 1, 1), 0.7, true)
+		_tambah_mesh(mesh, BahanAlam.dinding(), true, true)
+		var atas := _pita(dasar - 0.18, dasar + 0.18, TINGGI_DINDING, TINGGI_DINDING, func(_i): return Color("9a9a96"))
+		var m := _bahan(Color(1, 1, 1), 0.8, true)
 		m.vertex_color_use_as_albedo = true
-		_tambah_mesh(mesh, m, true, true)
+		m.vertex_color_is_srgb = true
+		_tambah_mesh(atas, m, false)
+
+func _buat_lereng() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dasar := tanah_y() - 0.3
+	for sisi: float in [-1.0, 1.0]:
+		for i in jumlah:
+			if i >= jembatan_awal and i < jembatan_akhir:
+				continue
+			var j := (i + 1) % jumlah
+			var ki := kanan(i) * sisi
+			var kj := kanan(j) * sisi
+			var tepi := LEBAR / 2.0 + 0.45
+			var a1 := titik[i] + ki * tepi + Vector3.DOWN * 0.05
+			var a2 := titik[j] + kj * tepi + Vector3.DOWN * 0.05
+			var b1 := titik[i] + ki * (tepi + lebar_lereng(i))
+			var b2 := titik[j] + kj * (tepi + lebar_lereng(j))
+			b1.y = dasar
+			b2.y = dasar
+			var gelap := Color(0.92, 0.9, 0.85)
+			var terang := Color(1, 1, 1)
+			for v in [[a1, gelap], [a2, gelap], [b1, terang], [b1, terang], [a2, gelap], [b2, terang]]:
+				st.set_color(v[1])
+				st.add_vertex(v[0])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = BahanAlam.rumput()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func _buat_garis_start() -> void:
 	var st := SurfaceTool.new()
@@ -152,75 +216,15 @@ func _buat_garis_start() -> void:
 	var mesh := st.commit()
 	var m := _bahan(Color(1, 1, 1), 0.6, true)
 	m.vertex_color_use_as_albedo = true
-	_tambah_mesh(mesh, m, false)
-	for sisi in [-1.0, 1.0]:
-		var tiang := MeshInstance3D.new()
-		var tm := BoxMesh.new()
-		tm.size = Vector3(0.6, 7.0, 0.6)
-		tiang.mesh = tm
-		tiang.position = titik[0] + k * sisi * (LEBAR / 2.0 + 1.2) + Vector3.UP * 3.5
-		tiang.material_override = _bahan(Color("b45309"))
-		add_child(tiang)
-	var palang := MeshInstance3D.new()
-	var pm := BoxMesh.new()
-	pm.size = Vector3(LEBAR + 3.0, 1.2, 0.6)
-	palang.mesh = pm
-	palang.position = titik[0] + Vector3.UP * 7.0
-	palang.look_at_from_position(palang.position, palang.position + t, Vector3.UP)
-	palang.material_override = _bahan(Color("16a34a"))
-	add_child(palang)
+	m.vertex_color_is_srgb = true
+	_tambah_mesh(mesh, m, false, false, false)
 
 func _buat_tanah() -> void:
 	var tanah := MeshInstance3D.new()
 	var bidang := PlaneMesh.new()
-	bidang.size = Vector2(1000, 1000)
+	bidang.size = Vector2(1400, 1400)
 	tanah.mesh = bidang
-	tanah.position = Vector3(0, batas_bawah - 2.5, 0)
-	tanah.material_override = _bahan(Color("4d9a3a"), 1.0)
+	tanah.position = Vector3(0, tanah_y(), 0)
+	tanah.material_override = BahanAlam.rumput()
+	tanah.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tanah)
-
-func _buat_pepohonan() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261221
-	var posisi: Array[Vector3] = []
-	var coba := 0
-	while posisi.size() < 160 and coba < 2000:
-		coba += 1
-		var p := Vector3(rng.randf_range(-260, 260), 0, rng.randf_range(-260, 260))
-		var terdekat := INF
-		for k in range(0, jumlah, 3):
-			var d := Vector2(p.x - titik[k].x, p.z - titik[k].z).length()
-			if d < terdekat:
-				terdekat = d
-				p.y = titik[k].y
-		if terdekat > LEBAR / 2.0 + 6.0 and not EnvironmentBuilder.di_zona_teras(p.x, p.z):
-			p.y = batas_bawah - 2.5
-			posisi.append(p)
-	var batang := MultiMesh.new()
-	batang.transform_format = MultiMesh.TRANSFORM_3D
-	var bm := CylinderMesh.new()
-	bm.top_radius = 0.35
-	bm.bottom_radius = 0.5
-	bm.height = 4.0
-	batang.mesh = bm
-	batang.instance_count = posisi.size()
-	var daun := MultiMesh.new()
-	daun.transform_format = MultiMesh.TRANSFORM_3D
-	var dm := SphereMesh.new()
-	dm.radius = 2.6
-	dm.height = 4.6
-	daun.mesh = dm
-	daun.instance_count = posisi.size()
-	for i in posisi.size():
-		var s := rng.randf_range(0.8, 1.5)
-		var basis_pohon := Basis().scaled(Vector3(s, s, s))
-		batang.set_instance_transform(i, Transform3D(basis_pohon, posisi[i] + Vector3.UP * 2.0 * s))
-		daun.set_instance_transform(i, Transform3D(basis_pohon, posisi[i] + Vector3.UP * 5.2 * s))
-	var mb := MultiMeshInstance3D.new()
-	mb.multimesh = batang
-	mb.material_override = _bahan(Color("78350f"))
-	add_child(mb)
-	var md := MultiMeshInstance3D.new()
-	md.multimesh = daun
-	md.material_override = _bahan(Color("15803d"))
-	add_child(md)

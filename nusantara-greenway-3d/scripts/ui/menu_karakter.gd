@@ -3,6 +3,8 @@ extends CanvasLayer
 
 signal dipilih(id: String)
 
+var kuis_aktif := true
+
 const DAFTAR := [
 	{"id": "rutu", "nama": "RUTU", "jenjang": "SD", "ciri": "Seimbang, mudah dikendalikan"},
 	{"id": "kira", "nama": "KIRA", "jenjang": "SMP", "ciri": "Paling cepat dan lincah"},
@@ -57,3 +59,19 @@ func _ready() -> void:
 			isi.add_child(l)
 		tombol.add_child(isi)
 		baris.add_child(tombol)
+	var data := BankSoal.muat()
+	var info := Label.new()
+	var jumlah: int = (data["soal"] as Array).size()
+	info.text = ("Kuis dari guru: %s (%d soal)" if data.get("dari_guru", false) else "%s (%d soal). Guru bisa mengirim kuis dari Game Studio.") % [data["judul"], jumlah]
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size = Vector2(600, 0)
+	kolom.add_child(info)
+	var saklar := CheckButton.new()
+	saklar.text = "Gerbang pengetahuan (3 soal tiap putaran)"
+	saklar.button_pressed = kuis_aktif
+	saklar.custom_minimum_size = Vector2(0, 56)
+	saklar.toggled.connect(func(v: bool) -> void: kuis_aktif = v)
+	var tengah_saklar := CenterContainer.new()
+	tengah_saklar.add_child(saklar)
+	kolom.add_child(tengah_saklar)

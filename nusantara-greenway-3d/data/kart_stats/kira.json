@@ -8,5 +8,6 @@
   "belok_maks": 2.05,
   "grip": 8.0,
   "grip_drift": 2.4,
-  "boost_kecepatan": 33.0
+  "boost_kecepatan": 33.0,
+  "massa": 0.9
 }

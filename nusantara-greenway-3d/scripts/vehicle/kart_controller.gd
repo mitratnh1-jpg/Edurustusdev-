@@ -22,8 +22,25 @@ var waktu_boost := 0.0
 var transform_awal := Transform3D.IDENTITY
 var gravitasi := 24.0
 var waktu_pantul := 0.0
+var dorongan := Vector3.ZERO
+var waktu_benturan := 0.0
 
 signal tabrak(kekuatan: float)
+signal benturan(kekuatan: float, titik: Vector3, normal: Vector3, lawan: Node)
+signal bereaksi(jenis: String)
+
+const REAKSI := {
+	"aduh": ["terkejut", 1.1, 3],
+	"kaget": ["terkejut", 0.9, 2],
+	"senang": ["gembira", 1.6, 2],
+	"semangat": ["semangat", 1.2, 1],
+	"tertawa": ["gembira", 1.3, 1],
+	"sedih": ["kecewa", 1.8, 2],
+	"tegang": ["tegang", 1.0, 0],
+}
+
+var jeda_reaksi := 0.0
+var prioritas_reaksi := 0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -54,6 +71,43 @@ func tempatkan(t: Transform3D, arah: float) -> void:
 	drift_aktif = false
 	muatan_drift = 0.0
 	waktu_boost = 0.0
+	dorongan = Vector3.ZERO
+
+func terima_benturan(dv: Vector3, titik: Vector3) -> void:
+	var maju := Vector3(-sin(heading), 0.0, -cos(heading))
+	var sejajar := dv.dot(maju)
+	kecepatan = clampf(kecepatan + sejajar, -stats.kecepatan_mundur, stats.boost_kecepatan)
+	velocity += maju * sejajar
+	dorongan += (dv - maju * sejajar) * 1.15
+	var lengan := Vector3(titik.x - global_position.x, 0.0, titik.z - global_position.z)
+	var putar := lengan.cross(dv).y
+	heading += clampf(putar * 0.05, -0.28, 0.28)
+	kemudi_halus *= 0.6
+
+func reaksi(jenis: String) -> void:
+	if not REAKSI.has(jenis):
+		return
+	var data: Array = REAKSI[jenis]
+	var prioritas: int = data[2]
+	if jeda_reaksi > 0.0 and prioritas <= prioritas_reaksi:
+		return
+	jeda_reaksi = maxf(float(data[1]), 1.0)
+	prioritas_reaksi = prioritas
+	if visual is KartRig:
+		(visual as KartRig).tunjukkan(data[0], data[1])
+	bereaksi.emit(jenis)
+
+func saat_benturan(kekuatan: float, titik: Vector3, normal: Vector3, lawan: Node) -> void:
+	waktu_benturan = 0.4
+	if drift_aktif and kekuatan > 4.0:
+		_akhiri_drift()
+	if visual is KartRig:
+		(visual as KartRig).kejut(kekuatan, lawan != null)
+	if kekuatan > 7.0:
+		reaksi("aduh")
+	elif kekuatan > 2.5:
+		reaksi("kaget")
+	benturan.emit(kekuatan, titik, normal, lawan)
 
 func kecepatan_puncak() -> float:
 	return stats.boost_kecepatan if waktu_boost > 0.0 else stats.kecepatan_maks
@@ -73,6 +127,10 @@ func _physics_process(dt: float) -> void:
 	if ai == null and Input.is_action_just_pressed("reset") or global_position.y < transform_awal.origin.y - 40.0:
 		tempatkan(transform_awal, heading)
 	waktu_boost = maxf(waktu_boost - dt, 0.0)
+	waktu_benturan = maxf(waktu_benturan - dt, 0.0)
+	jeda_reaksi = maxf(jeda_reaksi - dt, 0.0)
+	if jeda_reaksi <= 0.0:
+		prioritas_reaksi = 0
 	var di_lantai := is_on_floor()
 	_hitung_kecepatan(dt)
 	_hitung_kemudi(dt, di_lantai)
@@ -129,8 +187,10 @@ func _hitung_kemudi(dt: float, di_lantai: bool) -> void:
 func _akhiri_drift() -> void:
 	if muatan_drift > BOOST_BESAR:
 		waktu_boost = 1.6
+		reaksi("semangat")
 	elif muatan_drift > BOOST_KECIL:
 		waktu_boost = 1.0
+		reaksi("semangat")
 	drift_aktif = false
 	arah_drift = 0.0
 	muatan_drift = 0.0
@@ -149,7 +209,13 @@ func _gerakkan(dt: float, di_lantai: bool) -> void:
 	rotation.y = heading
 	var laju_sebelum := Vector3(velocity.x, 0.0, velocity.z)
 	waktu_pantul = maxf(waktu_pantul - dt, 0.0)
+	var dorong := dorongan
+	velocity += dorong
 	move_and_slide()
+	velocity -= dorong
+	dorongan *= exp(-4.5 * dt)
+	if dorongan.length() < 0.05:
+		dorongan = Vector3.ZERO
 	for i in get_slide_collision_count():
 		var tabrakan := get_slide_collision(i)
 		var normal_dinding := tabrakan.get_normal()
@@ -159,6 +225,9 @@ func _gerakkan(dt: float, di_lantai: bool) -> void:
 		if n.length() < 0.01:
 			continue
 		n = n.normalized()
+		var ke_dinding := dorongan.dot(n)
+		if ke_dinding < 0.0:
+			dorongan -= n * ke_dinding
 		var masuk := laju_sebelum.dot(n)
 		global_position += n * 0.08
 		if masuk < -1.5 and waktu_pantul <= 0.0:
@@ -170,9 +239,6 @@ func _gerakkan(dt: float, di_lantai: bool) -> void:
 			velocity.y = 0.0
 			waktu_pantul = 0.35
 			kemudi_halus *= 0.3
-			if drift_aktif:
-				_akhiri_drift()
-			if visual is KartRig:
-				(visual as KartRig).kejut()
 			tabrak.emit(absf(masuk))
+			saat_benturan(absf(masuk), tabrakan.get_position(), n, null)
 		break

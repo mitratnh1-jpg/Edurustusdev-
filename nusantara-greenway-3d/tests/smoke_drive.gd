@@ -16,6 +16,7 @@ func _initialize() -> void:
 func _physics_process(_dt: float) -> bool:
 	frame += 1
 	if frame == 3:
+		main.menu.kuis_aktif = false
 		main.mulai_balapan("rutu")
 		main.race.hitung_mundur.connect(func(a: int) -> void: angka_mundur.append(a))
 		return false

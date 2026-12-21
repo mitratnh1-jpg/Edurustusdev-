@@ -30,6 +30,7 @@ func geser(indeks: int, p: Vector2) -> void:
 func _physics_process(_dt: float) -> bool:
 	frame += 1
 	if frame == 3:
+		main.menu.kuis_aktif = false
 		main.mulai_balapan("rutu")
 		return false
 	if main.sentuh == null:

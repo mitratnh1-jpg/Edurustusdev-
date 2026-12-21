@@ -132,3 +132,66 @@ def shoot(name, az, el=12, dist=5.2, target=(0, 0.1, 0.75), lens=55, res=(627, 5
     s.camera = cam
     s.render.filepath = OUT + name + '.png'
     bpy.ops.render.render(write_still=True)
+
+def shape_verts(o, fn):
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for v in bm.verts:
+        v.co = Vector(fn(v.co.copy()))
+    bm.to_mesh(o.data); bm.free()
+
+def sub(o, lv=2):
+    m = o.modifiers.new('Sub', 'SUBSURF'); m.levels = lv; m.render_levels = lv
+    for p in o.data.polygons: p.use_smooth = True
+
+def rbox(name, size, loc, m, fn=None, w=0.07, cname='COL_Kart', lv=2, rot=(0, 0, 0), cuts=3):
+    o = box(name, size, loc, m, cname, rot)
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
+    bm.to_mesh(o.data); bm.free()
+    if fn:
+        mw = o.matrix_world.copy(); inv = mw.inverted()
+        shape_verts(o, lambda c: inv @ Vector(fn(mw @ c)))
+    if w: bevel(o, w, 3, 30)
+    if lv: sub(o, lv)
+    return o
+
+def tubev(name, pts, r, m, cname='COL_Kart', radii=None, res=10):
+    cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'
+    sp = cu.splines.new('BEZIER'); sp.bezier_points.add(len(pts) - 1)
+    for i, (bp, p) in enumerate(zip(sp.bezier_points, pts)):
+        bp.co = p; bp.handle_left_type = bp.handle_right_type = 'AUTO'
+        if radii: bp.radius = radii[i]
+    cu.bevel_depth = r; cu.bevel_resolution = 4; cu.resolution_u = res; cu.use_fill_caps = True
+    o = bpy.data.objects.new(name, cu); bpy.context.scene.collection.objects.link(o)
+    bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = o; o.select_set(True)
+    bpy.ops.object.convert(target='MESH')
+    o = bpy.context.active_object; o.name = name; o.data.materials.append(m); link(o, cname)
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
+def join(objs, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        bpy.context.view_layer.objects.active = o
+        for md in list(o.modifiers):
+            try: bpy.ops.object.modifier_apply(modifier=md.name)
+            except Exception: o.modifiers.remove(md)
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    o = bpy.context.active_object; o.name = name; o.data.name = name
+    return o
+
+def remesh(o, vs, smooth_iter=8, fac=0.6):
+    md = o.modifiers.new('R', 'REMESH'); md.mode = 'VOXEL'; md.voxel_size = vs
+    md2 = o.modifiers.new('S', 'CORRECTIVE_SMOOTH'); md2.iterations = smooth_iter; md2.factor = fac; md2.use_only_smooth = True
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier='R'); bpy.ops.object.modifier_apply(modifier='S')
+    for p in o.data.polygons: p.use_smooth = True
+
+def boolean(o, cutter, op='DIFFERENCE'):
+    md = o.modifiers.new('Bool', 'BOOLEAN'); md.operation = op; md.object = cutter; md.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_move_to_index(modifier='Bool', index=0)
+    bpy.ops.object.modifier_apply(modifier='Bool')
+    bpy.data.objects.remove(cutter, do_unlink=True)

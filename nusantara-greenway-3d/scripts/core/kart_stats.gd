@@ -10,6 +10,7 @@ var belok_maks := 1.9
 var grip := 9.0
 var grip_drift := 2.4
 var boost_kecepatan := 32.0
+var massa := 1.0
 
 static func dari_berkas(path: String) -> KartStats:
 	var stats := KartStats.new()

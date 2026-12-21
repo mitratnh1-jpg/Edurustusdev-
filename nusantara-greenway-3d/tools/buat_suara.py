@@ -1,4 +1,6 @@
+import math
 import wave
+
 import numpy as np
 
 SR = 22050
@@ -6,9 +8,12 @@ rng = np.random.default_rng(7)
 KELUAR = "assets/audio/"
 
 
-def simpan(nama, x):
-    x = np.clip(x, -1.0, 1.0)
-    data = (x * 32767 * 0.9).astype("<i2")
+def simpan(nama, x, puncak=0.89):
+    x = np.asarray(x, dtype=float)
+    m = np.max(np.abs(x))
+    if m > 0:
+        x = x / m * puncak
+    data = (np.clip(x, -1.0, 1.0) * 32767).astype("<i2")
     with wave.open(KELUAR + nama, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -33,56 +38,240 @@ def selimut(n, naik, turun):
 
 def lowpass(x, k):
     y = np.zeros_like(x)
-    a = k
     s = 0.0
     for i, v in enumerate(x):
-        s += a * (v - s)
+        s += k * (v - s)
         y[i] = s
     return y
 
 
-periode = 441
-n = periode * 6
-x = np.arange(n)
-mesin = np.zeros(n)
-for h in range(1, 9):
-    mesin += np.sin(2 * np.pi * h * x / periode + h) / (h ** 1.3)
-mesin += 0.35 * np.sin(2 * np.pi * 0.5 * x / periode * 2)
-mesin *= 1.0 + 0.18 * np.sin(2 * np.pi * x / (periode * 3))
-mesin /= np.max(np.abs(mesin))
-simpan("mesin.wav", mesin * 0.55)
-
-n = int(SR * 0.6)
-desis = rng.standard_normal(n)
-desis = lowpass(desis, 0.5) - lowpass(desis, 0.06)
-desis /= np.max(np.abs(desis))
-f = int(SR * 0.05)
-desis[:f] = desis[:f] * np.linspace(0, 1, f) + desis[-f:] * np.linspace(1, 0, f) * 0
-desis[-f:] *= np.linspace(1, 0, f)
-desis[-f:] += desis[:f] * 0
-simpan("drift.wav", desis * 0.5)
-
-tt = t(0.18)
-simpan("hitung.wav", np.sin(2 * np.pi * 880 * tt) * selimut(len(tt), 0.005, 0.08) * 0.8)
-tt = t(0.55)
-simpan("mulai.wav", (np.sin(2 * np.pi * 1320 * tt) + 0.3 * np.sin(2 * np.pi * 2640 * tt)) * selimut(len(tt), 0.005, 0.3) * 0.7)
-
-tt = t(0.9)
-sapuan = rng.standard_normal(len(tt))
-sapuan = lowpass(sapuan, 0.35)
-naik = np.sin(2 * np.pi * (200 * tt + 500 * tt ** 2))
-simpan("boost.wav", (sapuan * 0.8 + naik * 0.5) * selimut(len(tt), 0.05, 0.5) * 0.7)
-
-tt = t(0.3)
-jatuh = np.sin(2 * np.pi * (140 * tt - 200 * tt ** 2))
-ledak = lowpass(rng.standard_normal(len(tt)), 0.25) * np.exp(-tt * 22)
-simpan("benturan.wav", (jatuh * np.exp(-tt * 12) + ledak * 0.8) * selimut(len(tt), 0.002, 0.05))
+def highpass(x, k):
+    return x - lowpass(x, k)
 
 
-def nada(freq, dur):
+def bandpass(x, frek, lebar):
+    n = len(x)
+    frek = np.broadcast_to(np.asarray(frek, dtype=float), (n,))
+    lebar = np.broadcast_to(np.asarray(lebar, dtype=float), (n,))
+    y = np.zeros(n)
+    x1 = x2 = y1 = y2 = 0.0
+    for i in range(n):
+        w0 = 2 * math.pi * min(frek[i], SR * 0.45) / SR
+        q = max(frek[i] / max(lebar[i], 1.0), 0.3)
+        alfa = math.sin(w0) / (2 * q)
+        a0 = 1 + alfa
+        b0 = alfa / a0
+        b2 = -alfa / a0
+        a1 = -2 * math.cos(w0) / a0
+        a2 = (1 - alfa) / a0
+        v = b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2
+        x2 = x1
+        x1 = x[i]
+        y2 = y1
+        y1 = v
+        y[i] = v
+    return y
+
+
+def lingkar(x, n, silang):
+    keluar = x[:n].copy()
+    f = np.linspace(0, 1, silang)
+    keluar[:silang] = x[:silang] * f + x[n:n + silang] * (1 - f)
+    return keluar
+
+
+def kurva(titik, n):
+    waktu = [p[0] for p in titik]
+    nilai = [p[1] for p in titik]
+    return np.interp(np.arange(n) / SR, waktu, nilai)
+
+
+def gergaji(nada_hz):
+    fase = np.cumsum(2 * math.pi * nada_hz / SR)
+    x = np.zeros(len(nada_hz))
+    for k in range(1, 28):
+        batas = (k * nada_hz) < 5200
+        x += np.sin(k * fase) / (k ** 1.15) * batas
+    return x
+
+
+FORMAN = {
+    "a": (1000, 1650, 3300),
+    "e": (620, 2500, 3500),
+    "i": (420, 3000, 3900),
+    "o": (650, 1100, 3200),
+    "u": (460, 1150, 3000),
+}
+
+
+def suara(rencana_vokal, rencana_nada, durasi, napas=0.04, akhir_h=0.0):
+    n = int(SR * durasi)
+    nada = kurva(rencana_nada, n)
+    getar = 1.0 + 0.012 * np.sin(2 * math.pi * 5.5 * np.arange(n) / SR)
+    sumber = gergaji(nada * getar)
+    sumber += rng.standard_normal(n) * napas
+    keluar = np.zeros(n)
+    for indeks, bobot in enumerate((1.0, 0.7, 0.35)):
+        f = kurva([(w, FORMAN[v][indeks]) for w, v in rencana_vokal], n)
+        keluar += bandpass(sumber, f, 110 + indeks * 60) * bobot
+    if akhir_h > 0:
+        h = bandpass(rng.standard_normal(n), 1800, 1600) * 0.25
+        mulai = int(SR * (durasi - akhir_h))
+        e = np.zeros(n)
+        e[mulai:] = np.linspace(1, 0, n - mulai)
+        keluar += h * e
+    return keluar
+
+
+def mesin():
+    dasar = 55.0
+    n = int(SR * 1.0)
+    silang = int(SR * 0.08)
+    total = n + silang
+    tt = np.arange(total) / SR
+    fase = (tt * dasar) % 1.0
+    siklus = np.floor(tt * dasar).astype(int)
+    acak = rng.uniform(0.86, 1.0, siklus.max() + 2)
+    c = int(math.ceil(silang / SR * dasar)) + 1
+    acak[int(dasar):int(dasar) + c] = acak[:c]
+    letup = np.exp(-fase * 9.0) * acak[siklus]
+    bising = lowpass(rng.standard_normal(total), 0.35)
+    gemuruh = letup * (0.6 + 0.4 * bising)
+    harmoni = sum(np.sin(2 * math.pi * k * dasar * tt) / k for k in range(1, 7))
+    x = gemuruh * 1.0 + harmoni * 0.22
+    x = lowpass(x, 0.32)
+    x += highpass(lowpass(rng.standard_normal(total), 0.6), 0.25) * letup * 0.08
+    return lingkar(x, n, silang)
+
+
+def decit():
+    n = int(SR * 1.2)
+    silang = int(SR * 0.12)
+    total = n + silang
+    tt = np.arange(total) / SR
+    vibrato = 1.0 + 0.03 * np.sin(2 * math.pi * 7.0 * tt) + 0.02 * np.sin(2 * math.pi * 11.3 * tt + 1)
+    fase = np.cumsum(2 * math.pi * 1050 * vibrato / SR)
+    nada = np.sin(fase) + 0.45 * np.sin(2 * fase + 0.3) + 0.2 * np.sin(3 * fase)
+    am = 0.75 + 0.25 * np.sin(2 * math.pi * 3.3 * tt) * np.sin(2 * math.pi * 1.7 * tt)
+    desis = bandpass(rng.standard_normal(total), 2600, 2400)
+    x = nada * am * 0.6 + desis * 0.5
+    return lingkar(x, n, silang)
+
+
+def angin():
+    n = int(SR * 2.0)
+    silang = int(SR * 0.25)
+    total = n + silang
+    coklat = np.cumsum(rng.standard_normal(total))
+    coklat = highpass(coklat, 0.002)
+    gemuruh = lowpass(coklat, 0.05)
+    desau = bandpass(rng.standard_normal(total), 900, 1400) * 0.06
+    tt = np.arange(total) / SR
+    x = gemuruh / np.max(np.abs(gemuruh)) + desau * (1.0 + 0.4 * np.sin(2 * math.pi * 0.5 * tt))
+    return lingkar(x, n, silang)
+
+
+def benturan_dinding():
+    tt = t(0.5)
+    n = len(tt)
+    debum = np.sin(2 * math.pi * (75 * tt - 40 * tt ** 2)) * np.exp(-tt * 14)
+    remuk = bandpass(rng.standard_normal(n), 1500, 2200) * np.exp(-tt * 26)
+    getar = np.zeros(n)
+    for mulai in (0.03, 0.07, 0.12, 0.19):
+        i = int(SR * mulai)
+        panjang = int(SR * 0.03)
+        getar[i:i + panjang] += bandpass(rng.standard_normal(panjang), 2400, 900) * np.exp(-np.arange(panjang) / SR * 90) * (1.0 - mulai * 3)
+    return (debum * 1.0 + remuk * 0.55 + getar * 0.3) * selimut(n, 0.001, 0.05)
+
+
+def tabrak_kart():
+    tt = t(0.65)
+    n = len(tt)
+    logam = np.zeros(n)
+    for frek, luruh, amp in ((310, 9, 0.6), (787, 12, 0.5), (1243, 15, 0.4), (1990, 20, 0.3), (2870, 26, 0.2), (3610, 30, 0.12)):
+        logam += np.sin(2 * math.pi * frek * tt + rng.uniform(0, 6)) * np.exp(-tt * luruh) * amp
+    debum = np.sin(2 * math.pi * (95 * tt - 60 * tt ** 2)) * np.exp(-tt * 16)
+    hantam = bandpass(rng.standard_normal(n), 1200, 2400) * np.exp(-tt * 35)
+    return (logam * 0.7 + debum * 0.9 + hantam * 0.6) * selimut(n, 0.001, 0.08)
+
+
+def gesek():
+    tt = t(0.32)
+    n = len(tt)
+    kasar = np.repeat(rng.uniform(0.3, 1.0, n // 40 + 1), 40)[:n]
+    x = bandpass(rng.standard_normal(n), 3200, 2600) * kasar
+    x += np.sin(2 * math.pi * 2300 * tt + 3 * np.sin(2 * math.pi * 31 * tt)) * 0.15
+    return x * selimut(n, 0.01, 0.14)
+
+
+def boost():
+    tt = t(1.0)
+    n = len(tt)
+    sapu = bandpass(rng.standard_normal(n), 400 + 2400 * (tt / tt[-1]) ** 0.7, 900)
+    nyala = lowpass(rng.standard_normal(n), 0.08) * 3.0
+    letup = np.zeros(n)
+    k = int(SR * 0.06)
+    letup[:k] = bandpass(rng.standard_normal(k), 300, 500) * np.exp(-np.arange(k) / SR * 50) * 3
+    naik = np.sin(2 * math.pi * (180 * tt + 260 * tt ** 2)) * 0.25
+    return (sapu * 1.0 + nyala * 0.6 + letup + naik) * selimut(n, 0.01, 0.55)
+
+
+def lonceng(frek, dur, luruh=6.0):
     tt = t(dur)
-    return (np.sin(2 * np.pi * freq * tt) + 0.25 * np.sin(2 * np.pi * freq * 2 * tt)) * selimut(len(tt), 0.004, dur * 0.7)
+    x = np.zeros(len(tt))
+    for rasio, amp in ((1.0, 1.0), (2.0, 0.35), (2.76, 0.2), (5.4, 0.08)):
+        x += np.sin(2 * math.pi * frek * rasio * tt) * amp * np.exp(-tt * luruh * rasio ** 0.5)
+    return x * selimut(len(tt), 0.003, 0.02)
 
 
-simpan("putaran.wav", np.concatenate([nada(784, 0.14), nada(1175, 0.34)]) * 0.7)
-simpan("selesai.wav", np.concatenate([nada(523, 0.14), nada(659, 0.14), nada(784, 0.14), nada(1047, 0.6)]) * 0.7)
+def gabung(*bagian):
+    return np.concatenate(bagian)
+
+
+def campur(panjang, *potongan):
+    x = np.zeros(int(SR * panjang))
+    for mulai, sinyal in potongan:
+        i = int(SR * mulai)
+        j = min(len(x), i + len(sinyal))
+        x[i:j] += sinyal[: j - i]
+    return x
+
+
+def salah():
+    keluar = []
+    for frek in (220, 165):
+        tt = t(0.22)
+        kotak = np.sign(np.sin(2 * math.pi * frek * tt)) * 0.6 + np.sin(2 * math.pi * frek * tt)
+        keluar.append(lowpass(kotak, 0.25) * selimut(len(tt), 0.005, 0.08))
+    return gabung(*keluar)
+
+
+simpan("mesin.wav", mesin(), 0.7)
+simpan("drift.wav", decit(), 0.6)
+simpan("angin.wav", angin(), 0.6)
+simpan("benturan.wav", benturan_dinding())
+simpan("tabrak_kart.wav", tabrak_kart())
+simpan("gesek.wav", gesek(), 0.6)
+simpan("boost.wav", boost(), 0.8)
+simpan("hitung.wav", lonceng(880, 0.35, 9.0), 0.8)
+simpan("mulai.wav", lonceng(1320, 0.9, 4.0) + lonceng(660, 0.9, 5.0) * 0.5, 0.85)
+simpan("putaran.wav", gabung(lonceng(784, 0.14, 12), lonceng(1175, 0.5, 6)), 0.8)
+simpan("selesai.wav", gabung(lonceng(523, 0.14, 10), lonceng(659, 0.14, 10), lonceng(784, 0.14, 10), lonceng(1047, 0.9, 4)), 0.8)
+simpan("gerbang.wav", campur(0.8, (0.0, lonceng(1568, 0.6, 7)), (0.07, lonceng(2093, 0.6, 7)), (0.14, lonceng(2637, 0.6, 7))), 0.7)
+simpan("benar.wav", campur(0.7, (0.0, lonceng(1047, 0.5, 6)), (0.12, lonceng(1568, 0.58, 5))), 0.8)
+simpan("salah.wav", salah(), 0.7)
+
+simpan("suara_kaget.wav", suara([(0.0, "u"), (0.09, "a"), (0.42, "a")], [(0.0, 330), (0.12, 440), (0.42, 300)], 0.42, akhir_h=0.12) * selimut(int(SR * 0.42), 0.02, 0.08))
+simpan("suara_aduh.wav", gabung(
+    suara([(0.0, "a"), (0.16, "a")], [(0.0, 400), (0.16, 340)], 0.16) * selimut(int(SR * 0.16), 0.015, 0.02),
+    np.zeros(int(SR * 0.035)),
+    suara([(0.0, "u"), (0.26, "u")], [(0.0, 330), (0.26, 240)], 0.26, akhir_h=0.1) * selimut(int(SR * 0.26), 0.004, 0.06),
+))
+simpan("suara_yey.wav", suara([(0.0, "i"), (0.08, "e"), (0.3, "e"), (0.42, "i")], [(0.0, 360), (0.3, 470), (0.42, 520)], 0.42) * selimut(int(SR * 0.42), 0.02, 0.07))
+simpan("suara_yah.wav", suara([(0.0, "i"), (0.1, "a"), (0.6, "a")], [(0.0, 380), (0.2, 330), (0.6, 220)], 0.6, akhir_h=0.15) * selimut(int(SR * 0.6), 0.02, 0.12))
+simpan("suara_ayo.wav", suara([(0.0, "a"), (0.12, "a"), (0.17, "i"), (0.22, "o"), (0.38, "o")], [(0.0, 340), (0.15, 420), (0.38, 380)], 0.38) * selimut(int(SR * 0.38), 0.01, 0.06))
+simpan("suara_hehe.wav", gabung(
+    suara([(0.0, "e"), (0.12, "e")], [(0.0, 420), (0.12, 400)], 0.12, napas=0.25) * selimut(int(SR * 0.12), 0.01, 0.04),
+    np.zeros(int(SR * 0.05)),
+    suara([(0.0, "e"), (0.14, "e")], [(0.0, 400), (0.14, 360)], 0.14, napas=0.25) * selimut(int(SR * 0.14), 0.01, 0.06),
+))

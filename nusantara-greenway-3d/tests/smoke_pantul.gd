@@ -21,6 +21,7 @@ func cek(kondisi: bool, nama: String) -> void:
 func _physics_process(_dt: float) -> bool:
 	frame += 1
 	if frame == 5:
+		main.menu.kuis_aktif = false
 		main.mulai_balapan("rutu")
 	if frame == 6:
 		main.kart.tabrak.connect(func(_k: float) -> void: jumlah_tabrak += 1)
