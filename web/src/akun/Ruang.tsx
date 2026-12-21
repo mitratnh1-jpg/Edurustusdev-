@@ -293,17 +293,18 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
   return (
     <div className="edu-frame fixed inset-0 z-40 flex flex-col bg-[#FCFBFA]">
       <header className="eh-top !static shrink-0 !pb-2">
-        <div className="eh-nav">
+        <div className="eh-nav max-[560px]:flex-wrap">
           <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
             <img className="eh-logo" src="/logo-rutusdev-edu.png" width={641} height={104} alt="Rutusdev Edu" />
             <img className="eh-mark" src="/logo-mark.svg" width={28} height={28} alt="" />
           </a>
           <span className="eh-app"><h1>{app.name}</h1><small>{trial ? 'Hadir Guru · PRO Gratis' : 'Hadir Guru · PRO'}</small></span>
           <span className="eh-sp" aria-hidden="true" />
-          <div className="eh-acts">
+          <div className="eh-acts max-[560px]:basis-full max-[560px]:flex-wrap max-[560px]:justify-end">
             {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
-            {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && <button type="button" className="eh-btn" title="Buka Pustaka: template siap pakai dan karya guru lain" onClick={() => { window.location.hash = 'pustaka'; }}>Template</button>}
+            {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && <button type="button" className="eh-btn" title="Buka Pustaka: template siap pakai dan karya guru lain" onClick={() => { window.location.hash = 'pustaka/template'; }}>Template</button>}
+            {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && <button type="button" className="eh-btn" title="Buka Karya saya di Pustaka" onClick={() => { window.location.hash = 'pustaka/saya'; }}>Karya</button>}
             {lib && !guide && <button type="button" className="eh-btn" aria-haspopup="dialog" title="Terbitkan karya ke Pustaka Guru" onClick={() => win()?.EDU_PUSTAKA?.open()}>Pustaka</button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
             {!isApp() && <MenuAkun app={app} apps={apps} nav={nav} home={back} go={go} />}

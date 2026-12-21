@@ -51,13 +51,22 @@ function muatIdentitas(): IdentitasSekolahGuru {
 }
 
 // Media soal hanya berupa foto unggahan; audio, video, embed, dan tautan gambar lama dibuang saat memuat.
+const modeRuang = () => typeof window !== 'undefined' && Boolean((window as Window & { EDU_RUANG?: boolean }).EDU_RUANG);
+const samaContoh = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 function muatSoal(): DataSoalItem[] {
-  return bersihkanDaftarMedia(muatLokal<DataSoalItem[]>('kumer_soalList', defaultSoalList));
+  const soal = bersihkanDaftarMedia(muatLokal<DataSoalItem[]>('kumer_soalList', modeRuang() ? [] : defaultSoalList));
+  return modeRuang() && samaContoh(soal, bersihkanDaftarMedia(defaultSoalList)) ? [] : soal;
+}
+
+function muatMaster(): DataMasterItem[] {
+  const master = muatLokal<DataMasterItem[]>('kumer_masterList', modeRuang() ? [] : defaultMasterList);
+  return modeRuang() && samaContoh(master, defaultMasterList) ? [] : master;
 }
 
 export function App() {
   const [identitas, setIdentitas] = useState<IdentitasSekolahGuru>(muatIdentitas);
-  const [masterList, setMasterList] = useState<DataMasterItem[]>(() => muatLokal('kumer_masterList', defaultMasterList));
+  const [masterList, setMasterList] = useState<DataMasterItem[]>(muatMaster);
   const [soalList, setSoalList] = useState<DataSoalItem[]>(muatSoal);
   const [validationData, setValidationData] = useState<KartuSoalValidation>(() => muatLokal('kumer_validationData', {}));
 
@@ -197,12 +206,14 @@ export function App() {
   };
 
   const handleReset = () => {
-    if (window.confirm('Kosongkan identitas dan kembalikan Data Master & Data Soal ke contoh? Data yang Anda isi akan hilang.')) {
+    const kosong = modeRuang();
+    if (window.confirm(kosong ? 'Kosongkan identitas, Data Master, dan Data Soal? Data yang Anda isi akan hilang.' : 'Kosongkan identitas dan kembalikan Data Master & Data Soal ke contoh? Data yang Anda isi akan hilang.')) {
       setIdentitas(defaultIdentitas);
-      setMasterList(defaultMasterList);
-      setSoalList(defaultSoalList);
+      setMasterList(kosong ? [] : defaultMasterList);
+      setSoalList(kosong ? [] : defaultSoalList);
       setValidationData({});
-      showNotification('Identitas dikosongkan, soal dikembalikan ke contoh.');
+      setCurrentSoalNo(1);
+      showNotification(kosong ? 'Semua data dikosongkan.' : 'Identitas dikosongkan, soal dikembalikan ke contoh.');
     }
   };
 
