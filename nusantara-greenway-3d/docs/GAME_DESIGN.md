@@ -1,0 +1,18 @@
+# Nusantara Greenway 3D: rancangan prototype
+
+Proyek Godot 4.3 yang berdiri sendiri di folder `nusantara-greenway-3d/`. Game 2D (Kart Racing dan Quiz Racing di `web/`) tidak diubah.
+
+## Target Stage 01 (3D Foundation)
+- Satu kart 3D chibi placeholder dengan empat roda terpisah, roda depan berbelok, bodi miring mengikuti belokan dan permukaan.
+- Satu lintasan Greenway Jungle dibuat prosedural dari kurva tertutup: tanjakan, turunan, tikungan lebar dan sempit, dinding pembatas merah putih, garis start, pohon.
+- Kamera third-person di belakang dan sedikit di atas kart, mengikuti dengan interpolasi, tertinggal saat belok, FOV melebar saat cepat dan boost.
+- Kontrol keyboard untuk uji: panah atau WASD, Spasi drift, 1 Manual, 2 Auto Gas (bawaan), 3 Cruise, R reset.
+
+## Yang sudah termasuk dari Stage 02
+Akselerasi bertahap, kemudi bergantung kecepatan, grip normal dan grip drift, boost setelah drift, Auto Gas dan Cruise, pemulihan jatuh. Tabrakan dinding mengurangi kecepatan tanpa membalik kart.
+
+## Belum dikerjakan
+Kontrol sentuh (Stage 03), checkpoint, lap, AI rival, posisi (Stage 04), karakter chibi dan ekspresi (Stage 05), optimasi dan ekspor Android (Stage 06). Tidak ada multiplayer, akun, atau sistem edukasi pada prototype ini.
+
+## Parameter awal
+Terdapat di `data/kart_stats/balanced.json`: kecepatan maksimum 24 m/s, mundur 6 m/s, akselerasi 14, rem 30, belok maksimum 1,9 rad/s, grip 9, grip drift 2,4, kecepatan boost 32. Nilai ini untuk penyetelan, bukan final.

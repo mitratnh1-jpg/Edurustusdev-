@@ -1,0 +1,25 @@
+# Arsitektur teknis
+
+Empat bagian dipisah: kendaraan, lintasan, sistem balapan, dan antarmuka.
+
+| Berkas | Tugas |
+| --- | --- |
+| `scripts/core/main.gd` | Menyusun lingkungan, lintasan, kart, kamera, dan HUD |
+| `scripts/core/drive_input.gd` | Input keyboard, mode Manual, Auto Gas, Cruise, dan slot untuk kontrol sentuh |
+| `scripts/core/kart_stats.gd` | Membaca parameter kart dari JSON |
+| `scripts/vehicle/kart_controller.gd` | `CharacterBody3D` arcade: kecepatan, kemudi, grip, drift, boost, pemulihan |
+| `scripts/vehicle/kart_visual.gd` | Model placeholder, roda, kemiringan bodi. Dipisah dari fisika |
+| `scripts/vehicle/kart_camera.gd` | Kamera pengikut |
+| `scripts/track/track_builder.gd` | Kurva tertutup, jalan, dinding, garis start, tanah, pohon, tabrakan trimesh |
+| `scripts/ui/race_hud.gd` | Kecepatan, mode, status drift dan boost |
+| `tests/smoke_drive.gd` | Uji otomatis headless: bot mengemudi 90 detik |
+| `tests/tangkap_layar.gd` | Menyimpan tangkapan layar untuk pemeriksaan visual |
+
+Prinsip: fisika kendaraan tidak bergantung pada sistem kuis; `KartVisual` tidak memengaruhi gerak; lintasan dibangun dari kode sehingga tidak butuh aset biner pada tahap ini. Fisika berjalan 60 Hz dengan physics interpolation aktif. Renderer Mobile.
+
+## Menjalankan
+```
+godot --path nusantara-greenway-3d
+godot --headless --path nusantara-greenway-3d --fixed-fps 60 -s res://tests/smoke_drive.gd
+```
+Uji headless mencetak satu baris `HASIL` berisi kecepatan maksimum, jumlah putaran, apakah kart jatuh, serta apakah drift dan boost terpicu. Pesan `mesh_get_surface_count` pada mode headless berasal dari renderer dummy dan bisa diabaikan.

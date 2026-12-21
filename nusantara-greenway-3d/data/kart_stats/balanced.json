@@ -1,0 +1,12 @@
+{
+  "nama": "Seimbang",
+  "kecepatan_maks": 24.0,
+  "kecepatan_mundur": 6.0,
+  "akselerasi": 14.0,
+  "rem": 30.0,
+  "hambatan": 0.35,
+  "belok_maks": 1.9,
+  "grip": 9.0,
+  "grip_drift": 2.4,
+  "boost_kecepatan": 32.0
+}
