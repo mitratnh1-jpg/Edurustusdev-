@@ -37,7 +37,9 @@ var wajah_depan: MeshInstance3D
 var bahan_wajah: StandardMaterial3D
 var tekstur_wajah: Dictionary = {}
 var nama_wajah := ""
-var api_knalpot: Array[MeshInstance3D] = []
+var api_knalpot: Array[Node3D] = []
+var cahaya_turbo: OmniLight3D
+var fase_api := 0.0
 var lampu_rem: Array[MeshInstance3D] = []
 var bayangan: MeshInstance3D
 var asap: CPUParticles3D
@@ -125,11 +127,19 @@ func _ready() -> void:
 		model = KartModel.new(sheet)
 		model.scale = Vector3.ONE * SKALA_MODEL
 		badan.add_child(model)
-		_bangun_api(Vector3(0.13, 0.3, -1.2) * SKALA_MODEL, -1.32 * SKALA_MODEL)
+		_bangun_api(Vector3(0.13, 0.3, -1.11) * SKALA_MODEL)
 	else:
 		_bangun_kart()
 		_bangun_pengemudi()
 	_bangun_efek()
+	cahaya_turbo = OmniLight3D.new()
+	cahaya_turbo.light_color = Color("ff8a2a")
+	cahaya_turbo.omni_range = 5.0
+	cahaya_turbo.light_energy = 0.0
+	cahaya_turbo.shadow_enabled = false
+	cahaya_turbo.position = Vector3(0, 0.45, 1.75) * SKALA
+	cahaya_turbo.visible = false
+	akar.add_child(cahaya_turbo)
 
 func _bangun_kart() -> void:
 	var utama := _warna("badan")
@@ -171,17 +181,65 @@ func _bangun_kart() -> void:
 		lampu_rem.append(lensa2)
 	for x in [-0.25, 0.25]:
 		_silinder(badan, 0.11, 0.32, Vector3(x, 0.42, -1.25), Color("9aa5b1"), PI * 0.5)
-		var api := _bola(badan, 0.14, Vector3(x, 0.42, -1.55), Color("ff9b25"), Vector3(0.8, 0.8, 1.8))
-		api.material_override = _bahan("api", Color("ff9b25"), 0.0, 0.2, Color("ff6a12"))
-		api.visible = false
-		api_knalpot.append(api)
+		api_knalpot.append(_buat_jet(Vector3(x, 0.42, -1.41), 0.1))
 
-func _bangun_api(pos: Vector3, z_api: float) -> void:
-	for x in [-pos.x, pos.x]:
-		var api := _bola(badan, 0.12, Vector3(x, pos.y, z_api), Color("ff9b25"), Vector3(0.8, 0.8, 1.9))
-		api.material_override = _bahan("api", Color("ff9b25"), 0.0, 0.2, Color("ff6a12"))
-		api.visible = false
-		api_knalpot.append(api)
+func _bangun_api(ujung: Vector3) -> void:
+	for x in [-ujung.x, ujung.x]:
+		api_knalpot.append(_buat_jet(Vector3(x, ujung.y, ujung.z), 0.085 * SKALA_MODEL))
+
+static var _bahan_jet: ShaderMaterial
+
+static func bahan_jet() -> ShaderMaterial:
+	if _bahan_jet != null:
+		return _bahan_jet
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float inti = 0.0;
+uniform float panjang = 0.5;
+varying float jarak;
+void vertex() { jarak = clamp(0.5 - VERTEX.y / panjang, 0.0, 1.0); }
+void fragment() {
+	float v = jarak;
+	float kedip = 0.8 + 0.2 * sin(TIME * 53.0 + v * 18.0) * sin(TIME * 31.0 - v * 9.0);
+	vec3 panas = mix(vec3(1.0, 0.85, 0.45), vec3(1.0, 0.42, 0.06), smoothstep(0.0, 0.35, v));
+	vec3 warna = mix(panas, vec3(0.8, 0.1, 0.02), smoothstep(0.35, 0.9, v));
+	warna = mix(warna, vec3(0.6, 0.85, 1.0), inti * (1.0 - smoothstep(0.0, 0.25, v)));
+	float tepi = pow(clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.2);
+	float a = (1.0 - smoothstep(0.2, 0.95, v)) * tepi * kedip * 1.3;
+	ALBEDO = warna * mix(1.1, 1.4, inti);
+	ALPHA = clamp(a * mix(0.85, 1.0, inti), 0.0, 1.0);
+}
+"
+	_bahan_jet = ShaderMaterial.new()
+	_bahan_jet.shader = sh
+	return _bahan_jet
+
+func _buat_jet(ujung: Vector3, jari: float) -> Node3D:
+	var jet := Node3D.new()
+	jet.position = ujung
+	badan.add_child(jet)
+	for lapis in [[1.3, 0.0, 0.85], [0.65, 1.0, 0.4]]:
+		var c := CylinderMesh.new()
+		c.top_radius = jari * float(lapis[0])
+		c.bottom_radius = jari * float(lapis[0]) * 0.45
+		c.height = float(lapis[2])
+		c.radial_segments = 12
+		c.rings = 3
+		c.cap_top = false
+		c.cap_bottom = false
+		var mi := MeshInstance3D.new()
+		mi.mesh = c
+		mi.basis = Basis(Vector3.RIGHT, PI / 2.0)
+		mi.position = Vector3(0, 0, -float(lapis[2]) / 2.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := KartRig.bahan_jet().duplicate() as ShaderMaterial
+		m.set_shader_parameter("inti", float(lapis[1]))
+		m.set_shader_parameter("panjang", float(lapis[2]))
+		mi.material_override = m
+		jet.add_child(mi)
+	jet.visible = false
+	return jet
 
 func _kuad_bertekstur(induk: Node3D, nama_berkas: String, ukuran: Vector2, pos: Vector3, putar_y := 0.0, tanpa_bayangan := true) -> MeshInstance3D:
 	var kuad := QuadMesh.new()
@@ -222,7 +280,13 @@ func _bangun_pengemudi() -> void:
 
 func _bangun_efek() -> void:
 	asap = _partikel(Color(0.85, 0.85, 0.85, 0.55), 0.9, 1.6, Vector3(0, 0.4, 1.2))
-	percikan = _partikel(Color(1.0, 0.6, 0.15, 0.9), 0.35, 5.0, Vector3(0, 0.6, 1.5))
+	percikan = _partikel(Color(1.0, 0.6, 0.15, 0.9), 0.35, 5.0, Vector3(0, 0.36, -1.4))
+	percikan.direction = Vector3(0, 0.3, -1.0)
+	percikan.spread = 16.0
+	percikan.amount = 18
+	percikan.scale_amount_min = 0.04
+	percikan.scale_amount_max = 0.09
+	percikan.gravity = Vector3(0, -3.0, 0)
 	bayangan = MeshInstance3D.new()
 	var kuad := QuadMesh.new()
 	kuad.size = Vector2(2.6, 3.2)
@@ -339,8 +403,13 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 		r.rotate_x(putar)
 	for r in roda_depan:
 		r.rotation.y = lerpf(r.rotation.y, -kemudi_visual * PUTAR_KEMUDI_MAKS, 1.0 - exp(-10.0 * dt))
+	fase_api += dt * 40.0
+	var kedip := 1.0 + 0.25 * sin(fase_api) + 0.15 * sin(fase_api * 2.7)
 	for a in api_knalpot:
 		a.visible = boost
+		a.scale = Vector3(0.9 + 0.2 * kedip, 0.9 + 0.2 * kedip, 0.8 + 0.9 * kedip) if boost else Vector3.ONE
+	cahaya_turbo.light_energy = lerpf(cahaya_turbo.light_energy, 2.2 * kedip if boost else 0.0, 1.0 - exp(-16.0 * dt))
+	cahaya_turbo.visible = cahaya_turbo.light_energy > 0.05
 	for l in lampu_rem:
 		(l.material_override as StandardMaterial3D).albedo_color = Color(1.5, 1.2, 1.2) if rem else Color(0.72, 0.72, 0.72)
 	asap.emitting = drift

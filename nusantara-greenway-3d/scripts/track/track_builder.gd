@@ -6,6 +6,8 @@ const TINGGI_DINDING := 1.4
 const JUMLAH_TITIK := 16
 const JEMBATAN_MULAI := 0.2
 const JEMBATAN_RUAS := 34
+const KABEL_AWAL := 40
+const KABEL_RUAS := 64
 
 var kurva := Curve3D.new()
 var titik: PackedVector3Array = PackedVector3Array()
@@ -14,6 +16,8 @@ var batas_bawah := 0.0
 var jarak: PackedFloat32Array = PackedFloat32Array()
 var jembatan_awal := 0
 var jembatan_akhir := 0
+var kabel_awal := 0
+var kabel_akhir := 0
 
 func bangun() -> void:
 	_buat_kurva()
@@ -46,6 +50,8 @@ func _buat_kurva() -> void:
 		batas_bawah = minf(batas_bawah, p.y)
 	jembatan_awal = int(jumlah * JEMBATAN_MULAI)
 	jembatan_akhir = jembatan_awal + JEMBATAN_RUAS
+	kabel_awal = KABEL_AWAL
+	kabel_akhir = KABEL_AWAL + KABEL_RUAS
 	jarak.resize(jumlah + 1)
 	jarak[0] = 0.0
 	for i in jumlah:
@@ -53,6 +59,8 @@ func _buat_kurva() -> void:
 
 func di_jembatan(i: int, sela := 1) -> bool:
 	var k := posmod(i, jumlah)
+	if k >= kabel_awal - sela and k <= kabel_akhir + sela:
+		return true
 	return k >= jembatan_awal - sela and k <= jembatan_akhir + sela
 
 func tanah_y() -> float:
@@ -168,7 +176,7 @@ func _buat_lereng() -> void:
 	var dasar := tanah_y() - 0.3
 	for sisi: float in [-1.0, 1.0]:
 		for i in jumlah:
-			if i >= jembatan_awal and i < jembatan_akhir:
+			if di_jembatan(i, 0) and di_jembatan(i + 1, 0):
 				continue
 			var j := (i + 1) % jumlah
 			var ki := kanan(i) * sisi

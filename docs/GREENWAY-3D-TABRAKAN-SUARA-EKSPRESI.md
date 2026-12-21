@@ -24,6 +24,13 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 - Bunyi baru: `angin` (desau kecepatan), `tabrak_kart`, `gesek`, `gerbang`, `benar`, `salah`, serta suara karakter `suara_kaget`, `suara_aduh`, `suara_yey`, `suara_yah`, `suara_ayo`, `suara_hehe` (sintesis forman).
 - `audio_manager.gd`: bus `Mesin`, `SFX`, `Suara` plus pembatas di Master. Mesin rival memakai `AudioStreamPlayer3D` dengan efek Doppler. Bunyi benturan berasal dari sinyal kejadian (bukan tebakan dari turunnya kecepatan), volumenya mengikuti kekuatan, nadanya diacak sedikit. Benturan antar rival terdengar posisional.
 - Nada suara karakter: RUTU 1,0, ARKA 0,86, KIRA 1,2, DINA 1,13.
+- Bunyi gaya balap: `kotak_pecah` (kotak pertanyaan ditabrak; 2D untuk pemain, 3D untuk rival), `lajur_turbo` (lewat lajur hijau), `lambat` (jawaban salah), dan `api_turbo` (loop raungan api knalpot, −7 dB selama turbo, pitch ikut kecepatan, diatur `AudioManager`).
+- Bunyi baru selalu disimpan di akhir `buat_suara.py` supaya urutan RNG tetap dan file lama tidak berubah.
+
+## Api turbo dari knalpot
+
+- `KartRig._buat_jet` memasang dua kerucut api aditif di ujung tiap knalpot (model (±0,13; 0,3; −1,11) × `SKALA_MODEL`), mengarah ke belakang. Shader `bahan_jet` memakai jarak dari `VERTEX.y` untuk gradasi kuning → oranye → merah dan berkedip.
+- Percikan turbo keluar dari belakang knalpot, cahaya oranye `cahaya_turbo` menyala di belakang kart.
 
 ## Ekspresi dan reaksi
 
@@ -44,15 +51,15 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 
 ## Tes
 
-`tests/smoke_tabrak_kart.gd` (tidak saling tembus, benturan terdeteksi, roda berputar), `tests/smoke_suara.gd` (bus, mesin rival 3D, bunyi tabrakan, suara karakter), `tests/tangkap_ekspresi.gd` (tangkapan layar tujuh ekspresi, perlu `xvfb-run` dan `--rendering-driver opengl3`).
+`tests/smoke_tabrak_kart.gd` (tidak saling tembus, benturan terdeteksi, roda berputar), `tests/smoke_suara.gd` (bus, mesin rival 3D, bunyi tabrakan, suara karakter); `tests/smoke_kuis.gd` dan `tests/smoke_intro.gd` juga memeriksa bunyi kotak, lajur turbo, api turbo, dan api di dua knalpot, `tests/tangkap_ekspresi.gd` (tangkapan layar tujuh ekspresi, perlu `xvfb-run` dan `--rendering-driver opengl3`).
 
 ## Kuis knowledge dari guru (gerbang pengetahuan)
 
 - Di Game Studio, kartu game **Kart Racing** atau **Quiz Racing** (bukan Petualangan Dunia) punya tombol mobil “Main versi 3D”. Tombol ini menyimpan soal pilihan ganda/benar-salah game tersebut ke `localStorage` kunci `edu.greenway.kuis` (`{judul, soal: [{tanya, pilihan, benar, penjelasan}], at}`, maksimal 40 soal, maksimal 4 pilihan) lalu membuka `/game/greenway-3d/` di tab baru. Kode: `web/src/game-studio/greenway3d.ts`. Tidak ada panggilan server.
 - Godot membaca kunci itu lewat `JavaScriptBridge` (`scripts/kuis/bank_soal.gd`), memvalidasi tiap soal (soal rusak dibuang). Bila tidak ada, dipakai 8 soal contoh bertema alam Nusantara. Saat uji di desktop, berkas `user://kuis.json` dipakai.
 - Menu pemilihan pembalap menampilkan judul kuis dan saklar “Gerbang pengetahuan” (aktif bawaan).
-- Tiga gerbang per putaran (`scripts/kuis/gerbang_kuis.gd`) pada 24 %, 55 % dan 82 % panjang lintasan. Saat pemain melewati gerbang, balapan dijeda dan panel soal muncul (`panel_kuis.gd`, tombol besar ramah sentuh, batas 15 detik).
-- Benar: bunyi `benar`, boost 1,8 detik, ekspresi gembira + “yey”. Salah atau waktu habis: bunyi `salah`, kecepatan dipotong 45 %, jawaban benar dan penjelasan ditampilkan, ekspresi kecewa + “yah”. Panel menutup sendiri (4,5/6 detik) atau lewat tombol “Lanjut balapan”.
-- Rival yang melewati gerbang mendapat boost dengan peluang 55 % supaya persaingan tetap seimbang.
+- Gerbang diganti **kotak pertanyaan** (`scripts/kuis/kotak_pertanyaan.gd`, lihat `GREENWAY-3D-PEMANDANGAN.md`): 3 deret di 28 %, 55 %, dan 82 % lintasan. Saat pemain menabrak kotak, balapan dijeda dan panel soal muncul (`panel_kuis.gd`, tombol besar ramah sentuh, batas 15 detik).
+- Benar: bunyi `benar`, turbo 2,4 detik, ekspresi gembira + “yey”. Salah atau waktu habis: bunyi `salah`, kecepatan dipotong 55 % dan turbo batal, jawaban benar dan penjelasan ditampilkan, ekspresi kecewa + “yah”. Panel menutup sendiri (4,5/6 detik) atau lewat tombol “Lanjut balapan”.
+- Rival yang menabrak kotak mendapat boost dengan peluang 55 % supaya persaingan tetap seimbang.
 - HUD menampilkan “Kuis x/y benar”, layar hasil menampilkan rekap kuis.
 - Tes: `tests/smoke_kuis.gd`. Tes lama mematikan kuis (`main.menu.kuis_aktif = false`) supaya balapan tidak dijeda.

@@ -18,6 +18,7 @@ var race: RaceManager
 var mesin: AudioStreamPlayer
 var gesekan: AudioStreamPlayer
 var angin: AudioStreamPlayer
+var api_turbo: AudioStreamPlayer
 var efek: Array[AudioStreamPlayer] = []
 var efek_3d: Array[AudioStreamPlayer3D] = []
 var giliran_3d := 0
@@ -69,6 +70,7 @@ func _ready() -> void:
 	mesin = _pemutar("mesin", "Mesin")
 	gesekan = _pemutar("drift", "SFX")
 	angin = _pemutar("angin", "SFX")
+	api_turbo = _pemutar("api_turbo", "SFX")
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -177,6 +179,9 @@ func _process(dt: float) -> void:
 	mesin.volume_db = (lerpf(-20.0, -8.0, rasio) + kart.kontrol.throttle * 2.0) if jalan else -80.0
 	angin.volume_db = lerpf(angin.volume_db, lerpf(-42.0, -13.0, pow(rasio, 1.4)) if jalan else -80.0, halus)
 	angin.pitch_scale = 0.8 + rasio * 0.5
+	var turbo_nyala := jalan and kart.waktu_boost > 0.0
+	api_turbo.volume_db = lerpf(api_turbo.volume_db, -7.0 if turbo_nyala else -80.0, 1.0 - exp(-(12.0 if turbo_nyala else 5.0) * dt))
+	api_turbo.pitch_scale = 0.9 + rasio * 0.25
 	var target_gesek := -80.0
 	if kart.drift_aktif and kart.kecepatan > 4.0:
 		target_gesek = -11.0

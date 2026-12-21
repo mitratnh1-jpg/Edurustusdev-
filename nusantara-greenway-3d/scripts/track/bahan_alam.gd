@@ -238,9 +238,53 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	vec3 coklat = vec3(0.23, 0.16, 0.085) * (0.9 + 0.2 * derau(p * 0.05));
+	vec3 laut = vec3(0.02, 0.15, 0.16);
+	float r = clamp(COLOR.r, 0.0, 1.0);
+	float tepi = smoothstep(0.0, 0.45, min(UV.x, 1.0 - UV.x));
+	coklat = mix(laut, coklat, r * mix(tepi, 1.0, smoothstep(0.6, 1.0, r)));
 	ALBEDO = mix(coklat, vec3(0.3, 0.4, 0.55), fres * 0.3);
 	ROUGHNESS = 0.32;
 	SPECULAR = 0.22;
+}
+")
+
+static func laut() -> ShaderMaterial:
+	return _buat("laut", "shader_type spatial;
+varying vec3 dunia;
+" + DERAU + "
+float gelombang(vec2 p, float t) {
+	return derau(p * 0.06 + vec2(t * 0.05, t * 0.03)) * 1.0 + derau(p * 0.21 - vec2(t * 0.11, -t * 0.07)) * 0.45 + derau(p * 0.8 + vec2(t * 0.3, t * 0.2)) * 0.15;
+}
+void vertex() { dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = dunia.xz;
+	float h0 = gelombang(p, TIME);
+	float hx = gelombang(p + vec2(0.6, 0.0), TIME);
+	float hz = gelombang(p + vec2(0.0, 0.6), TIME);
+	vec3 n = normalize(vec3((h0 - hx) * 0.9, 1.0, (h0 - hz) * 0.9));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	vec3 dasar = linier(COLOR.rgb) * (0.92 + 0.16 * derau(p * 0.02));
+	ALBEDO = mix(dasar, vec3(0.36, 0.5, 0.64), fres * 0.35);
+	ROUGHNESS = 0.18;
+	SPECULAR = 0.42;
+}
+")
+
+static func ombak() -> ShaderMaterial:
+	return _buat("ombak", "shader_type spatial;
+render_mode unshaded, cull_disabled;
+varying vec3 dunia;
+" + DERAU + "
+void vertex() { dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float v = UV.y;
+	float gerak = fract(v * 2.2 + TIME * 0.16 + derau(dunia.xz * 0.05) * 0.6);
+	float garis = smoothstep(0.0, 0.08, gerak) * smoothstep(0.32, 0.1, gerak);
+	float pecah = smoothstep(0.35, 0.65, derau(dunia.xz * 0.35 + vec2(TIME * 0.2, 0.0)));
+	float tepi = smoothstep(0.0, 0.12, v) * smoothstep(1.0, 0.55, v);
+	ALBEDO = vec3(0.93, 0.95, 0.94);
+	ALPHA = clamp(garis * (0.55 + 0.45 * pecah) + smoothstep(0.18, 0.0, v) * 0.55, 0.0, 1.0) * tepi * 0.85;
 }
 ")
 

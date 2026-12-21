@@ -28,6 +28,7 @@ func _physics_process(_dt: float) -> bool:
 	frame += 1
 	if frame == 5:
 		main.menu.kuis_aktif = false
+		main.intro_aktif = false
 		main.mulai_balapan("rutu")
 		main.tabrakan.benturan_kart.connect(func(_a, _b, _k, _t, _n) -> void: jumlah_benturan += 1)
 	if frame > 5 and frame < 1400:

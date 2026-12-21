@@ -55,8 +55,28 @@ Terinspirasi dari jembatan pelengkung baja merah di jalan tol Jawa (foto rujukan
 - **Pelengkung.** Dua pelengkung (`TINGGI_PELENGKUNG` 22 m, profil `sin^0,75`) yang condong dari jarak 10 m di kaki ke 6,2 m di puncak. Lima balok lintang dan bresing silang menghubungkan keduanya di bagian atas. Bahan merah sedikit metalik.
 - **Kabel penggantung.** Kabel putih dari pelengkung ke tepi dek setiap 2 titik lintasan, kira-kira 60 kabel.
 - **Papan nama.** "JEMBATAN NUSANTARA" berdiri di depan jembatan.
-- **Sungai.** Air cokelat selebar 20 m dengan tepian tanah 29 m. Shader `sungai` membuat riak bergerak dengan normal dari derau dan sedikit fresnel. Hulu sungai ada di gunung sumber (`JARI_SUMBER` 85 m, tinggi 85 m) sekitar 300 m dari jembatan. `_gunung(..., lembah)` memotong lembah berbentuk V ke arah sungai: kolom titik gunung disejajarkan dengan arah lembah, derau dimatikan di dasar lembah, dan tinggi dasar mengikuti `EnvironmentBuilder.tinggi_dasar_lembah`, jadi aliran bisa diletakkan tepat di dasarnya. Dari kepala lembah ada air terjun kecil (shader `air_terjun`) di dinding curam, lalu alur air selebar 3 sampai 5 m turun ke kaki gunung. Dari situ sungai berliuk dan melebar halus dari 5 m ke 20 m di jembatan. Gunung lain yang akan menimpa sungai atau gunung sumber tidak dibuat (`_menimpa_sungai`). Di dalam lingkaran, sungai berakhir di danau kecil yang dicari otomatis: jauh dari jalan (`jarak_bebas` > 30 m) dan dari desa. Pohon tidak ditanam di sungai maupun danau (`Jembatan.hindari`).
-- **Gerbang kuis 1** dipindah dari 0,24 ke 0,28 panjang lintasan karena posisi lamanya jatuh di jembatan.
+- **Sungai.** Air cokelat selebar 20 m dengan tepian tanah 29 m. Shader `sungai` membuat riak bergerak dengan normal dari derau dan sedikit fresnel. Hulu sungai ada di gunung sumber (`JARI_SUMBER` 85 m, tinggi 85 m) sekitar 300 m dari jembatan. `_gunung(..., lembah)` memotong lembah berbentuk V ke arah sungai: kolom titik gunung disejajarkan dengan arah lembah, derau dimatikan di dasar lembah, dan tinggi dasar mengikuti `EnvironmentBuilder.tinggi_dasar_lembah`, jadi aliran bisa diletakkan tepat di dasarnya. Dari kepala lembah ada air terjun kecil (shader `air_terjun`) di dinding curam, lalu alur air selebar 3 sampai 5 m turun ke kaki gunung. Dari situ sungai berliuk dan melebar halus dari 5 m ke 20 m di jembatan. Gunung lain yang akan menimpa sungai atau gunung sumber tidak dibuat (`_menimpa_sungai`). Setelah jembatan merah, sungai berbelok di dalam lingkaran lintasan (kurva Catmull-Rom `_hilir`, menjauhi jalan) lalu keluar lagi di bawah jembatan kabel dan bermuara ke laut. Lebarnya 20 m di jembatan merah, 34 m di jembatan kabel, lalu melebar sampai 84 m di mulut muara. Pohon tidak ditanam di sungai (`Jembatan.hindari`).
+- **Deret kotak pertanyaan 1** ada di 0,28 panjang lintasan supaya tidak jatuh di jembatan.
+
+## Jembatan kabel (gaya jembatan selat)
+
+Terinspirasi dari foto jembatan kabel dengan pylon beton berbentuk H dan kabel merah dari pengguna. Bentuknya dibuat sendiri (`scripts/track/jembatan_kabel.gd`, kelas `JembatanKabel`), dengan papan nama "JEMBATAN SAMUDRA".
+
+- **Letak.** `TrackBuilder.kabel_awal` = 40 sampai `kabel_akhir` = 104 (sekitar 128 m). `di_jembatan` kini mencakup kedua jembatan, jadi lereng, tiang listrik, dan bendera otomatis dilewati.
+- **Dek.** Memakai `Jembatan.dek(...)` yang sama dengan jembatan merah, tanpa kaki pelengkung.
+- **Dua pylon** di ±16 titik dari tengah. Kaki pylon menyempit di bawah dek (8,4 m), melebar di dek (11,8 m), lalu menyempit lagi ke puncak (8,6 m) setinggi 40 m. Ada tiga balok lintang (di bawah dek, +17 m, dan puncak), kaki limas di atas pondasi, penangkal petir, serta lampu suar merah yang menyala.
+- **Kabel merah.** 72 kabel bentuk kipas-harpa: 9 kabel per sisi, per arah, per pylon, dari kaki pylon ke tepi dek.
+- **Jembatan pendekat** dengan pilar dinding dan lengkung elips di bawah dek (`_lengkung`), seperti deretan lengkung di foto.
+- **Lampu jalan** setiap 5 titik di kedua sisi (22 tiang).
+
+## Laut, pantai, dan muara
+
+- Garis pantai ditentukan oleh `Jembatan.jarak_laut(x, z)`: arah laut `SUDUT_LAUT` 0,5 rad (tenggara), jarak `PANTAI` 330 m dengan liukan dua sinus. Nilai positif berarti di laut.
+- **Laut** (shader `laut`): warna dari warna verteks, toska dangkal ke biru tua sampai 2,6 km, dengan gelombang tiga lapis derau dan fresnel. **Pantai pasir** selebar sekitar 33 m dengan pasir basah di garis air. **Ombak** (shader `ombak`) berupa garis buih yang bergerak ke darat, dan tidak dibuat di mulut sungai.
+- **Muara.** Warna air sungai memudar ke warna laut (warna verteks R) dan memudar juga dari tepi ke tengah (UV.x), jadi aliran cokelat menyatu ke laut tanpa garis tajam.
+- **Perahu jukung** dengan cadik bambu, sebagian berlayar segitiga: 7 di laut dan 2 di muara.
+- **Kelapa pantai** (46 batang, sedikit condong ke laut) di `Vegetasi._tanam_pantai`. Pohon biasa tidak ditanam di dalam 14 m dari laut.
+- Gunung latar yang akan menimpa laut tidak dibuat, dan cincin bukit cakrawala diturunkan mendekati pantai lalu dihilangkan di atas laut. Dari laut, cakrawala terlihat sebagai laut lepas.
 
 ## Cahaya dan langit
 
@@ -77,6 +97,22 @@ Terinspirasi dari jembatan pelengkung baja merah di jalan tol Jawa (foto rujukan
 ## Anggaran
 
 Sekitar 280 pohon (84 kelapa, 54 pisang, 120 pohon rindang, 22 rumpun bambu) dalam 10 `MultiMesh`. Desa, candi, gunung, dan sawah masing-masing satu mesh gabungan berbahan warna titik. Total panggilan gambar untuk pemandangan sekitar 30. Di desktop, jalan selesai dibangun dalam sekitar 40 ms dan seluruh pemandangan dalam sekitar 120 ms.
+
+## Gaya balap: intro, lampu start, kotak pertanyaan, lajur turbo
+
+Terinspirasi dari mekanik umum game balap kart. Visual, nama, dan asetnya buatan sendiri.
+
+- **Intro.** `KartCamera.mulai_intro` mengorbit grid start selama 4,2 detik (kamera turun dan mendekat), lalu menyatu ke kamera kejar. HUD menampilkan pita sinema hitam, judul "NUSANTARA GREENWAY", dan teks "Sirkuit Sawah & Samudra · 3 Putaran". Ketuk layar atau tekan tombol apa saja untuk melewati (`main._input`). Kart terkunci selama intro, dan hitung mundur baru mulai setelah intro (`main._saat_intro_selesai`). Tes memakai `main.intro_aktif = false`.
+- **Lampu start.** Papan empat lampu di atas layar: merah 1/2/3 saat hitung mundur 3/2/1, lalu keempatnya hijau saat GO, dan hilang 1,4 detik kemudian.
+- **Grid start** dibuat berselang-seling (`GRID_RIVAL` 12/9/5, lajur kanan/tengah/kiri) supaya kamera tidak menempel ke kepala rival di belakang pemain.
+- **Kotak pertanyaan** (`scripts/kuis/kotak_pertanyaan.gd`) menggantikan gerbang kuis. Ada 3 deret di 28 %, 55 %, dan 82 % lintasan, masing-masing 3 kotak di lajur −4,6/0/+4,6 m. Kotaknya kaca hijau dengan rangka kuning dan tanda "?" di empat sisi, berputar dan melayang. Kotak pecah jadi serpihan saat ditabrak, lalu muncul lagi setelah 4 detik.
+  - Pemain yang menabrak kotak mendapat soal, paling banyak satu soal per deret per putaran.
+  - **Jawaban benar:** turbo 2,4 detik, kecepatan langsung mendekati kecepatan boost, dan tulisan "TURBO!".
+  - **Jawaban salah:** kecepatan dipotong 55 %, turbo dibatalkan, dan tulisan "MELAMBAT...".
+  - Rival yang menabrak kotak mendapat boost dengan peluang 55 %.
+- **Lajur turbo hijau** (`scripts/track/lajur_turbo.gd`): 5 bantalan di 38/47/66/74/92 % lintasan, berukuran 4,6 × 10 m, dengan panah chevron yang bergerak (shader unshaded). Kart apa pun yang lewat mendapat boost 1,3 detik dan kecepatan minimal 105 %. Suara boost diputar otomatis oleh `AudioManager`.
+- **Efek turbo.** Kamera mundur 1,3 m dan sedikit turun, FOV melebar sampai +12°. Api knalpot berkedip dan memanjang, ditambah lampu `OmniLight3D` oranye di belakang kart.
+- Tes: `tests/smoke_intro.gd` (intro, lewati intro, lampu merah/hijau, lajur turbo, kamera turbo) dan `tests/smoke_kuis.gd` (kotak pertanyaan). Tangkapan layar: `tests/tangkap_fitur.gd`.
 
 ## Cara memeriksa
 

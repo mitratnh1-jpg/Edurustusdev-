@@ -24,6 +24,22 @@ var teks_hasil: RichTextLabel
 var waktu_mundur := 0.0
 var label_emosi: Label
 var kuis: KuisBalap
+var papan_lampu: PanelContainer
+var lampu: Array[Panel] = []
+var waktu_lampu := 0.0
+var lapis_intro: Control
+var pita_atas: ColorRect
+var pita_bawah: ColorRect
+var judul_intro: Label
+var sub_intro: Label
+var petunjuk_intro: Label
+var waktu_intro := 0.0
+var label_turbo: Label
+var waktu_turbo := 0.0
+
+const MERAH_LAMPU := Color("ff2a2a")
+const HIJAU_LAMPU := Color("27e36a")
+const MATI_LAMPU := Color("2a2a2e")
 
 func _label(ukuran: int, posisi: Vector2) -> Label:
 	var l := Label.new()
@@ -54,6 +70,17 @@ func ikat(k: KartController, r: RaceManager, t: TrackBuilder) -> void:
 	label_mundur.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(label_mundur)
 	label_emosi = _label(24, Vector2(24, 0))
+	label_turbo = Label.new()
+	label_turbo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	label_turbo.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label_turbo.position.y = 190
+	label_turbo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_turbo.add_theme_font_size_override("font_size", 46)
+	label_turbo.add_theme_color_override("font_outline_color", Color.BLACK)
+	label_turbo.add_theme_constant_override("outline_size", 10)
+	add_child(label_turbo)
+	_bangun_lampu()
+	_bangun_intro()
 	_bangun_daftar()
 	_bangun_peta()
 	_bangun_hasil()
@@ -72,6 +99,115 @@ func _tata() -> void:
 		daftar.position = Vector2(24, 226)
 	if peta:
 		peta.position = Vector2(u.x - 190, 84)
+	if papan_lampu:
+		papan_lampu.position = Vector2((u.x - papan_lampu.size.x) / 2.0, 84)
+	if pita_atas:
+		var t := u.y * 0.12
+		pita_atas.size = Vector2(u.x, t)
+		pita_bawah.size = Vector2(u.x, t)
+		pita_bawah.position = Vector2(0, u.y - t)
+		judul_intro.position = Vector2(0, u.y - t - 150)
+		judul_intro.size = Vector2(u.x, 80)
+		sub_intro.position = Vector2(0, u.y - t - 72)
+		sub_intro.size = Vector2(u.x, 40)
+		petunjuk_intro.position = Vector2(0, u.y - t + (t - 30) / 2.0)
+		petunjuk_intro.size = Vector2(u.x, 30)
+
+func _bangun_lampu() -> void:
+	papan_lampu = PanelContainer.new()
+	var gaya := StyleBoxFlat.new()
+	gaya.bg_color = Color(0.06, 0.06, 0.08, 0.92)
+	gaya.set_corner_radius_all(18)
+	gaya.set_content_margin_all(12)
+	gaya.border_color = Color("fde047")
+	gaya.set_border_width_all(3)
+	papan_lampu.add_theme_stylebox_override("panel", gaya)
+	var baris := HBoxContainer.new()
+	baris.add_theme_constant_override("separation", 14)
+	papan_lampu.add_child(baris)
+	for i in 4:
+		var p := Panel.new()
+		p.custom_minimum_size = Vector2(54, 54)
+		var g := StyleBoxFlat.new()
+		g.bg_color = MATI_LAMPU
+		g.set_corner_radius_all(27)
+		g.border_color = Color(0, 0, 0)
+		g.set_border_width_all(3)
+		p.add_theme_stylebox_override("panel", g)
+		baris.add_child(p)
+		lampu.append(p)
+	papan_lampu.visible = false
+	add_child(papan_lampu)
+
+func _nyalakan_lampu(jumlah: int, warna: Color) -> void:
+	for i in lampu.size():
+		var g := lampu[i].get_theme_stylebox("panel") as StyleBoxFlat
+		var nyala := i < jumlah
+		g.bg_color = warna if nyala else MATI_LAMPU
+		g.shadow_color = Color(warna, 0.7) if nyala else Color(0, 0, 0, 0)
+		g.shadow_size = 14 if nyala else 0
+	papan_lampu.visible = true
+	papan_lampu.reset_size()
+	_tata()
+
+func warna_lampu() -> Array:
+	var hasil := []
+	for p in lampu:
+		hasil.append((p.get_theme_stylebox("panel") as StyleBoxFlat).bg_color)
+	return hasil
+
+func _bangun_intro() -> void:
+	lapis_intro = Control.new()
+	lapis_intro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lapis_intro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pita_atas = ColorRect.new()
+	pita_atas.color = Color.BLACK
+	pita_bawah = ColorRect.new()
+	pita_bawah.color = Color.BLACK
+	lapis_intro.add_child(pita_atas)
+	lapis_intro.add_child(pita_bawah)
+	judul_intro = Label.new()
+	judul_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	judul_intro.add_theme_font_size_override("font_size", 64)
+	judul_intro.add_theme_color_override("font_color", Color("fde047"))
+	judul_intro.add_theme_color_override("font_outline_color", Color("7a1010"))
+	judul_intro.add_theme_constant_override("outline_size", 16)
+	lapis_intro.add_child(judul_intro)
+	sub_intro = Label.new()
+	sub_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_intro.add_theme_font_size_override("font_size", 28)
+	sub_intro.add_theme_color_override("font_outline_color", Color.BLACK)
+	sub_intro.add_theme_constant_override("outline_size", 8)
+	lapis_intro.add_child(sub_intro)
+	petunjuk_intro = Label.new()
+	petunjuk_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	petunjuk_intro.add_theme_font_size_override("font_size", 18)
+	petunjuk_intro.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	petunjuk_intro.text = "Ketuk layar atau tekan tombol apa saja untuk lewati"
+	lapis_intro.add_child(petunjuk_intro)
+	lapis_intro.visible = false
+	add_child(lapis_intro)
+
+func mode_intro(aktif: bool, judul := "", sub := "") -> void:
+	for n in [label_kecepatan, label_putaran, label_posisi, label_waktu, label_info, label_fps, label_emosi, daftar, peta]:
+		if n != null:
+			n.visible = not aktif
+	if aktif:
+		judul_intro.text = judul
+		sub_intro.text = sub
+		lapis_intro.visible = true
+		lapis_intro.modulate.a = 1.0
+		waktu_intro = 0.0
+		_tata()
+	else:
+		waktu_intro = 0.45
+
+func tampil_turbo(teks: String, warna: Color) -> void:
+	label_turbo.text = teks
+	label_turbo.add_theme_color_override("font_color", warna)
+	label_turbo.modulate.a = 1.0
+	label_turbo.scale = Vector2.ONE * 1.3
+	waktu_turbo = 1.1
 
 func _bangun_daftar() -> void:
 	daftar = VBoxContainer.new()
@@ -155,11 +291,17 @@ func _bangun_hasil() -> void:
 
 func _saat_hitung(angka: int) -> void:
 	label_mundur.text = str(angka)
+	label_mundur.add_theme_color_override("font_color", Color("ffd9d9"))
 	waktu_mundur = 0.9
+	_nyalakan_lampu(clampi(4 - angka, 1, 3), MERAH_LAMPU)
+	waktu_lampu = 0.0
 
 func _saat_mulai() -> void:
 	label_mundur.text = "GO!"
+	label_mundur.add_theme_color_override("font_color", HIJAU_LAMPU)
 	waktu_mundur = 0.8
+	_nyalakan_lampu(4, HIJAU_LAMPU)
+	waktu_lampu = 1.4
 
 func format_waktu(d: float) -> String:
 	var menit := int(d / 60.0)
@@ -211,6 +353,20 @@ func _process(dt: float) -> void:
 	label_emosi.text = e[0]
 	label_emosi.add_theme_color_override("font_color", e[1])
 	label_fps.text = "%d FPS" % Engine.get_frames_per_second()
+	if waktu_lampu > 0.0:
+		waktu_lampu -= dt
+		if waktu_lampu <= 0.0:
+			papan_lampu.visible = false
+	if waktu_intro > 0.0:
+		waktu_intro -= dt
+		lapis_intro.modulate.a = clampf(waktu_intro / 0.45, 0.0, 1.0)
+		if waktu_intro <= 0.0:
+			lapis_intro.visible = false
+	if waktu_turbo > 0.0:
+		waktu_turbo -= dt
+		label_turbo.modulate.a = clampf(waktu_turbo / 0.4, 0.0, 1.0)
+		label_turbo.pivot_offset = label_turbo.size / 2.0
+		label_turbo.scale = label_turbo.scale.lerp(Vector2.ONE, 1.0 - exp(-10.0 * dt))
 	if waktu_mundur > 0.0:
 		waktu_mundur -= dt
 		if waktu_mundur <= 0.0:

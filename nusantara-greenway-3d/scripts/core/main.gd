@@ -3,7 +3,8 @@ extends Node3D
 const SHEET_RIVAL := {"rutu": ["kira", "arka", "dina"], "kira": ["rutu", "arka", "dina"], "arka": ["rutu", "kira", "dina"]}
 const NAMA := {"rutu": "RUTU", "kira": "KIRA", "arka": "ARKA", "dina": "DINA"}
 const FAKTOR_RIVAL := [1.0, 0.95, 0.9]
-const JALUR_RIVAL := [-3.5, 3.5, 0.0]
+const JALUR_RIVAL := [3.5, 0.0, -3.5]
+const GRID_RIVAL := [12, 9, 5]
 
 var trek: TrackBuilder
 var kart: KartController
@@ -17,6 +18,8 @@ var karts: Array[KartController] = []
 var tabrakan: KartTabrakan
 var kuis: KuisBalap
 var kuis_aktif := true
+var intro_aktif := true
+var lajur: LajurTurbo
 var efek: EfekBenturan
 var dunia_siap := false
 
@@ -70,6 +73,7 @@ func _bersihkan_balapan() -> void:
 	race = null
 	suara = null
 	kuis = null
+	lajur = null
 
 func _buat_kart(sheet: String, nama: String, indeks: int, sisi: float) -> KartController:
 	var k := KartController.new()
@@ -98,7 +102,7 @@ func mulai_balapan(id: String) -> void:
 	race.tambah(kart, "Kamu (%s)" % NAMA[id], id, 14)
 	var rival: Array = SHEET_RIVAL[id]
 	for i in rival.size():
-		var indeks := 10 - i * 4
+		var indeks: int = GRID_RIVAL[i]
 		var rk := _buat_kart(rival[i], NAMA[rival[i]], indeks, JALUR_RIVAL[i])
 		rk.ai = RivalController.new(trek, FAKTOR_RIVAL[i], JALUR_RIVAL[i] * 0.6)
 		rk.ai.idx = indeks
@@ -131,7 +135,44 @@ func mulai_balapan(id: String) -> void:
 	kamera.doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP
 	race.posisi_berubah.connect(_saat_posisi_berubah)
 	race.pemain_selesai.connect(func() -> void: kart.reaksi("senang" if race.pemain().posisi <= 2 else "sedih"))
-	race.mulai_hitung_mundur(3.0)
+	lajur = LajurTurbo.new()
+	race.add_child(lajur)
+	lajur.bangun(trek, race)
+	lajur.dilewati.connect(func(k: KartController) -> void:
+		if k == kart:
+			if hud != null:
+				hud.tampil_turbo("TURBO!", Color("4ade80"))
+			if suara != null:
+				suara.bunyi("lajur_turbo", -3.0)
+		elif suara != null:
+			suara.bunyi_3d("lajur_turbo", k.global_position, -7.0))
+	if kuis != null:
+		kuis.hud = hud
+		kuis.suara = suara
+	if intro_aktif:
+		for k in karts:
+			k.terkunci = true
+		var pusat := trek.titik[8]
+		var maju := trek.teruskan(8)
+		kamera.mulai_intro(4.2, pusat, atan2(maju.z, maju.x))
+		hud.mode_intro(true, "NUSANTARA GREENWAY", "Sirkuit Sawah & Samudra  ·  %d Putaran" % race.jumlah_putaran)
+		kamera.intro_selesai.connect(_saat_intro_selesai, CONNECT_ONE_SHOT)
+	else:
+		race.mulai_hitung_mundur(3.0)
+
+func _saat_intro_selesai() -> void:
+	if hud != null:
+		hud.mode_intro(false)
+	if race != null:
+		race.mulai_hitung_mundur(3.0)
+
+func _input(event: InputEvent) -> void:
+	if kamera == null or not kamera.intro_berjalan():
+		return
+	var tekan: bool = (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)
+	if tekan:
+		kamera.lewati_intro()
+		get_viewport().set_input_as_handled()
 
 func _siapkan_lingkungan() -> void:
 	var sky := Sky.new()
