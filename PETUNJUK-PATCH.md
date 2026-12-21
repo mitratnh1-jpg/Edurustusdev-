@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+- **Quiz Racing 2.0 fase 5 (sebagian): rival berkarakter dan near miss.**
+  - **Rival:** tiga karakter (Agresif, Defensif, Adaptif) dengan keputusan jalur, kecepatan, dan Turbo yang berbeda; rival pengejar di 80% lintasan kini berlabel BOSS. Kecepatan dibatasi dan rival tidak berbagi jalur dengan pemain pada jarak dekat, jadi tetap bisa dikalahkan.
+  - **Near miss:** lolos tipis dari penghalang memberi tambahan Turbo kecil dan label NEAR MISS. Tanpa tambahan skor atau XP.
+  - **Belum dibuat:** Time Trial, Route Challenge, Drift Challenge, Boss Race penuh, XP Skill dari drift (perlu keputusan soal pemberian XP agar tidak ganda).
+  - **Berkas:** `racing/rivalAI.ts` (baru), `QuizRacingGame.tsx`, `tests/racing-rival.mjs`, `docs/QUIZ-RACING-2.md`. Tanpa migrasi D1 dan tanpa dependensi baru.
 - **Quiz Racing 2.0 fase 4: drift, kemiringan kamera, paralaks, asap ban, dan kualitas grafis.**
   - **Drift:** belok tajam dengan joystick memulai drift (kendaraan meluncur terkendali, badan miring, asap ban, bar muatan). Dilepas tepat waktu mengisi Turbo, terlalu lama membuat kehilangan kendali. Tanpa tambahan skor atau XP.
   - **Game feel:** kamera sedikit miring mengikuti kemudi dan tikungan, latar bergeser mengikuti tikungan. Dimatikan oleh mode kurangi gerakan.

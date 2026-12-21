@@ -49,6 +49,15 @@ import {
   type GfxPref,
 } from '../racing/graphicsQuality';
 import { buildRoadTrack, createRoadSample, curveLateralForce, sampleRoad, slopeSpeedFactor, SURFACE_TUNE } from '../racing/roadTrack';
+import {
+  decisionInterval,
+  isNearMiss,
+  pickTargetLane,
+  rivalStance,
+  speedAdjust,
+  wantsBoost,
+  type RivalPersonality,
+} from '../racing/rivalAI';
 import { createRoadView, curveOffsetAt, flatDepth, normFromDepth, screenDepth, updateRoadView } from '../racing/roadProjection';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
@@ -88,6 +97,7 @@ interface Obstacle {
   lane: number;
   z: number;
   hit: boolean;
+  near?: boolean;
   kind: 'cone' | 'barrier';
 }
 
@@ -166,6 +176,7 @@ interface RivalCar {
   gender?: 'laki' | 'perempuan';
   style?: 'klasik' | 'petualang';
   kind: 'traffic' | 'chase';
+  personality: RivalPersonality;
   overtaken?: boolean;
 }
 
@@ -418,6 +429,7 @@ export function QuizRacingGame({
   const roadViewRef = useRef(createRoadView());
   const roadSampleRef = useRef(createRoadSample());
   const driftRef = useRef(createDriftState());
+  const nearMissRef = useRef({ count: 0, at: -10 });
   const camTiltRef = useRef(0);
   const bgScrollRef = useRef(0);
   const smokeTimerRef = useRef(0);
@@ -843,6 +855,7 @@ export function QuizRacingGame({
         gender: 'perempuan',
         style: 'klasik',
         kind: 'traffic',
+        personality: 'aggressive',
       },
       {
         lane: 2,
@@ -857,6 +870,7 @@ export function QuizRacingGame({
         gender: 'laki',
         style: 'petualang',
         kind: 'traffic',
+        personality: 'defensive',
       },
       {
         lane: 1,
@@ -871,6 +885,7 @@ export function QuizRacingGame({
         gender: 'perempuan',
         style: 'petualang',
         kind: 'chase',
+        personality: 'adaptive',
         overtaken: false,
       },
     ];
@@ -1242,24 +1257,25 @@ export function QuizRacingGame({
             r.z = Math.round(trackLength * 0.805);
             continue;
           }
+          const gapToPlayer = r.z - distRef.current;
+          const stance = rivalStance(r.personality, gapToPlayer);
           if (animTime >= r.decisionAt) {
-            r.decisionAt = animTime + (isChase ? 1.45 : 2.1) + Math.random() * 1.4;
-            const candidates = [0, 1, 2].filter(cand => {
-              const playerClose = Math.abs(r.z - distRef.current) < 190 && cand === laneRef.current;
-              const peerClose = rivalsRef.current.some(
-                (other, oi) => oi !== ri && Math.abs(other.z - r.z) < 220 && Math.round(other.targetLane) === cand,
-              );
-              return !playerClose && !peerClose;
-            });
-            if (candidates.length > 0) {
-              r.targetLane = candidates[Math.floor(Math.random() * candidates.length)];
-            }
+            r.decisionAt = animTime + decisionInterval(r.personality, isChase, Math.random);
+            r.targetLane = pickTargetLane(
+              r.personality,
+              { z: r.z, lane: r.lane, targetLane: r.targetLane, chase: isChase },
+              { z: distRef.current, lane: laneVisualRef.current },
+              rivalsRef.current.filter((_, oi) => oi !== ri).map(o => ({ z: o.z, targetLane: o.targetLane })),
+              Math.random,
+            );
           }
           r.lane += (r.targetLane - r.lane) * (1 - Math.exp(-(isChase ? 4.8 : 3.9) * dt));
           const surgeWave = Math.sin(animTime * (isChase ? 1.3 : 0.92) + r.phase);
-          r.boosting = surgeWave > 0.64;
+          r.boosting = wantsBoost(r.personality, stance, gapToPlayer, surgeWave);
           const densityBonus = curZoneInfo.index === 1 ? 0.04 : curZoneInfo.index === 4 ? 0.03 : 0;
-          const rivalSpeed = raceTune.cruiseSpeed * (r.speedMult + densityBonus + surgeWave * 0.07 + (r.boosting ? 0.09 : 0));
+          const rivalSpeed =
+            raceTune.cruiseSpeed *
+            (r.speedMult + densityBonus + surgeWave * 0.05 + (r.boosting ? 0.09 : 0) + speedAdjust(r.personality, stance, gapToPlayer));
           r.z += rivalSpeed * dt;
           if (!isChase && r.z < distRef.current - 340) {
             r.z = distRef.current + visibleAhead * 0.88 + ri * 160;
@@ -1273,8 +1289,8 @@ export function QuizRacingGame({
             sound.boost();
             const rp = projectZ(distRef.current);
             spawnCheckpointBurst(rp.centerX, playerY - 40 * vehScaleBase, dpr * 0.8, false);
-            spawnTag('SALIP RIVAL +50', rp.centerX, playerY - 76 * vehScaleBase, '#fde047');
-            showDriveToast(true, 'Rival Tersalip!', '+50 poin & +50% Turbo');
+            spawnTag('SALIP BOSS +50', rp.centerX, playerY - 76 * vehScaleBase, '#fde047');
+            showDriveToast(true, 'Boss Tersalip!', '+50 poin & +50% Turbo');
           }
           if (r.z > trackLength - 85) r.z = trackLength - 85;
         }
@@ -1352,6 +1368,18 @@ export function QuizRacingGame({
             vibrate([32, 24, 32]);
             spawnParticles(pProj.left + (pProj.roadW / 3) * (ob.lane + 0.5), playerY, 10, '#fb923c', 180 * dpr);
             spawnTag('MELAMBAT', vxNow, playerY - 46 * vehScaleBase, '#fca5a5');
+          } else if (!ob.near && rel < 0 && rel > -70) {
+            ob.near = true;
+            if (isNearMiss(laneVisualRef.current - ob.lane)) {
+              const nm = nearMissRef.current;
+              const nowSec = performance.now() / 1000;
+              nm.count = nowSec - nm.at < 2.5 ? nm.count + 1 : 1;
+              nm.at = nowSec;
+              boostChargeRef.current = Math.min(3, +(boostChargeRef.current + 0.12 + Math.min(2, nm.count - 1) * 0.04).toFixed(2));
+              sound.snap();
+              spawnParticles(vxNow, playerY - 8 * dpr, 6, '#67e8f9', 140 * dpr);
+              spawnTag(nm.count > 1 ? `NEAR MISS x${nm.count}` : 'NEAR MISS', vxNow, playerY - 58 * vehScaleBase, '#67e8f9');
+            }
           }
         }
 
@@ -2427,7 +2455,7 @@ export function QuizRacingGame({
               ctx.font = `900 ${Math.max(8 * dpr, Math.round(10 * dpr * rp.scale))}px "Plus Jakarta Sans", sans-serif`;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText('RIVAL', rx, badgeY);
+              ctx.fillText('BOSS', rx, badgeY);
             }
           },
         });
@@ -2888,6 +2916,7 @@ export function QuizRacingGame({
     analogXRef.current = 0;
     resetVehicleState(vehicleRef.current, 1);
     resetDriftState(driftRef.current);
+    nearMissRef.current = { count: 0, at: -10 };
     camTiltRef.current = 0;
     bgScrollRef.current = 0;
     laneCooldownUntilRef.current = 0;

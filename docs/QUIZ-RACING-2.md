@@ -71,6 +71,16 @@ Berkas: `racing/driftController.ts`, `racing/graphicsQuality.ts`, diuji `tests/r
 - **Visual:** badan mobil miring mengikuti arah drift dan kecepatan samping, asap ban di roda belakang, bar muatan (biru, kuning saat sempurna, merah berkedip saat hampir lepas). Kamera sedikit miring mengikuti kemudi dan tikungan (maks sekitar 1°, ujung kanvas tetap tertutup), latar langit dan perbukitan bergeser sesuai tikungan (paralaks). Mode kurangi gerakan mematikan semua ini.
 - **Kualitas grafis:** Otomatis, Rendah, Sedang, Tinggi di menu jeda, disimpan di `localStorage rutusdev.game-studio.gfx.v1`. Otomatis memakai rekomendasi perangkat (inti CPU, memori, mode hemat data) lalu mengukur frame rata-rata tiap 120 frame: bila di bawah 38 FPS, turun satu tingkat (tidak pernah naik sendiri agar tidak bolak-balik). Profil mengatur batas DPR, jumlah partikel, kemiringan kamera, dekorasi permukaan, hujan, garis kecepatan, vinyet, asap ban, dan kerapatan dekorasi tepi jalan.
 
+## Fase 5 selesai sebagian: rival berkarakter dan near miss
+
+Berkas: `racing/rivalAI.ts`, diuji `tests/racing-rival.mjs` (21 uji).
+
+- **Tiga karakter rival:** Agresif (sering menyalip, memilih jalur di samping pemain, memutuskan paling sering, memakai Turbo saat menyerang dekat), Defensif (menutup jalur pemain bila pemain tepat di belakang, jarang memakai Turbo, sedikit lebih lambat), Adaptif (menyerang bila tertinggal, bertahan bila unggul dekat, santai bila jauh, kecepatan mengikuti selisih jarak secara halus). Dua rival lalu lintas bertipe agresif dan defensif; rival pengejar di 80% lintasan bertipe adaptif dan diberi label **BOSS**.
+- **Tetap bisa dikalahkan:** penyesuaian kecepatan dibatasi antara -6% dan +8%, rival tidak pernah berbagi jalur dengan pemain pada jarak dekat dan tidak memilih jalur yang sedang diambil rival lain. Keputusan memakai pengacak, tidak mengikuti pemain dengan sempurna.
+- **Near miss:** melewati penghalang dengan celah samping 0,44 sampai 0,82 jalur memberi Turbo +0,12 (naik sampai +0,08 untuk beruntun dalam 2,5 detik) dan label NEAR MISS. Tidak ada tambahan skor atau XP. Dengan bantuan jalur (jarak selalu 0 atau 1 jalur) near miss hanya mungkin saat berpindah jalur, jadi fitur ini terutama untuk kemudi analog.
+- **Knowledge Gate:** perilaku yang sudah ada dipertahankan dan sesuai spek: penghalang, genangan, dan gerbang bergerak tidak diletakkan dalam 260 satuan dari gerbang pertanyaan, jarak ke gerbang tampil di HUD, dan jawaban dinilai server lewat `onSubmitAnswer`.
+- **Belum dibuat dari daftar spek:** Time Trial, Route Challenge, Drift Challenge, Boss Race penuh (saat ini boss = rival pengejar di 80% lintasan), XP Skill dari drift sempurna, dan Recovery Bonus baru. Alasannya antara lain menyangkut pemberian XP dan skor yang diatur server, jadi perlu keputusan tersendiri agar tidak ada pemberian ganda.
+
 ## Belum dikerjakan (tahap berikutnya)
 
 Mesin segmen jalan dan proyeksi pseudo-3D, drift, kepribadian lawan (agresif, defensif, adaptif), perbaikan Knowledge Gate, visual lingkungan per zona, near miss, time trial, route challenge, boss race, tingkat kualitas grafis, dan optimasi lanjutan.
