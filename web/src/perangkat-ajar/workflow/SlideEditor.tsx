@@ -85,7 +85,7 @@ const kontras = (a: string, b: string): number => {
   const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
   return (x + 0.05) / (y + 0.05);
 };
-const icon = 'w-10 h-10 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const icon = 'w-9 h-9 flex items-center justify-center rounded-lg border border-[#d3cdc5] bg-white text-[#0369a1] hover:bg-[#e0f2fe] disabled:opacity-35 disabled:hover:bg-white';
 
 /** Penyunting slide manual: gaya deck, logo, warna kartu, gambar, video, judul/isi, urutan, hapus, tambah. */
 export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onReset, opsi, onOpsi, logoIdentitas, peta, htmlPratinjau, bangunHtmlSlide, onCopyBlogger, onDownloadHtml, htmlBagikan, kunciBagikan, appBagikan, kunciUnit, konteksAI, judulUnit, bukaAI, permintaanAwal, onSimpanSoalRpp, mandiri, labelReset }) => {

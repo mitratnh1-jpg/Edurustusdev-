@@ -36,6 +36,8 @@ r = await call('/apps/quiz-studio/'); t = await r.text(); ok(r.status===200 && t
 r = await call('/apps/tidak-ada/'); ok(r.status===404, 'slug hilang → 404');
 r = await call('/teacher-tools/'); t = await r.text(); ok(r.status===200 && t.includes('Lesson Planner') && t.includes('Assessment Studio'), 'pilar teacher-tools');
 r = await call('/development/'); ok(r.status===200, 'pilar development');
+for (const p of ['/teacher-tools/','/development/','/digital-learning/','/ai-for-educators/']) { r = await call(p); t = await r.text(); const ttl = (t.match(/<title>([^<]*)<\/title>/) || [])[1] || ''; ok(ttl.length > 0 && ttl.length <= 70 && !/ (dan|tanpa|yang)$/.test(ttl), 'judul pilar ringkas: '+p+' ('+ttl.length+')'); }
+r = await call('/privacy/'); t = await r.text(); ok(t.includes('id="cookie"') && t.includes('g_state') && t.includes('__cf_bm') && !t.includes('Jaringan iklan</strong>') && !t.includes('id="iklan"'), 'privasi: bagian cookie, tanpa klaim iklan saat iklan mati');
 for (const p of ['/learn/','/articles/','/guides/','/about/','/contact/','/privacy/','/category/asesmen/','/search/?q=kuis']) { r = await call(p); ok(r.status===200, 'GET '+p+' → '+r.status); }
 r = await call('/search/?q=kuis'); t = await r.text(); ok(t.includes('Quiz Studio') && t.includes('noindex'), 'pencarian menemukan + noindex');
 r = await call('/hapus-akun/'); t = await r.text(); { const csp = r.headers.get('Content-Security-Policy') || ''; ok(r.status===200 && !t.includes('noindex') && t.includes('/akun/#hapus-akun') && t.includes('value="hapus-akun"') && t.includes('Data yang tersisa') && csp.includes('challenges.cloudflare.com'), 'halaman publik hapus akun: diindeks, dua jalur, formulir, CSP Turnstile'); }

@@ -6,6 +6,7 @@ import { SessionSetupModal } from './components/SessionSetupModal';
 import { GenreArt } from './components/GenreArt';
 import { AppFooter } from './components/AppFooter';
 import { TutorialFree, TutorialPro } from './components/TutorialPro';
+import { GulirPanah } from '../perangkat-ajar/workflow/GulirPanah';
 import { FullscreenGuard } from './components/FullscreenGuard';
 import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
 import { BIOMES, GAME_TEMPLATES, GENRE_CATALOG } from './templates';
@@ -1110,7 +1111,7 @@ export function App() {
       </header>
 
       <nav className="max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3" aria-label="Navigasi Game Studio">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className={`grid ${navItems.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 pb-1 sm:flex sm:items-center sm:gap-2`}>
           {navItems.map(item => (
             <button
               key={item.id}
@@ -1123,7 +1124,7 @@ export function App() {
                 }
                 setTab(item.id);
               }}
-              className={`px-4 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-w-0 truncate text-center px-2 sm:px-4 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap sm:shrink-0 transition-colors ${
                 tab === item.id ? 'bg-[#080b14] border-[#080b14] text-white' : 'bg-white border-[#d3cdc5] text-neutral-800 hover:bg-[#f4f1ee]'
               }`}
             >
@@ -1239,19 +1240,19 @@ export function App() {
             {tier !== 'free' && appMode === 'api' && <TutorialPro />}
 
             <section className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="flex flex-col gap-3 min-w-0">
                 <div>
                   <h2 className="text-lg font-extrabold">Koleksi Permainan Anda</h2>
                   <p className="text-xs text-zinc-600 tabular-nums">{filteredGames.length} dari {games.length} game ditampilkan</p>
                 </div>
-                <div className="flex items-center gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label="Filter jenis permainan">
+                <GulirPanah varian="lembut" label="filter game" role="tablist" ariaLabel="Filter jenis permainan" className="flex items-center gap-1.5 py-0.5">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={genreFilter === 'all'}
                     onClick={() => setGenreFilter('all')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                      genreFilter === 'all' ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                      genreFilter === 'all' ? 'bg-[#0369a1] text-white border border-[#0369a1]' : 'bg-white border border-[#e5e0da] text-zinc-700 hover:bg-[#e0f2fe]'
                     }`}
                   >
                     Semua
@@ -1263,7 +1264,7 @@ export function App() {
                       aria-selected={genreFilter === 'petualangan'}
                       onClick={() => setGenreFilter('petualangan')}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                        genreFilter === 'petualangan' ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                        genreFilter === 'petualangan' ? 'bg-[#0369a1] text-white border border-[#0369a1]' : 'bg-white border border-[#e5e0da] text-zinc-700 hover:bg-[#e0f2fe]'
                       }`}
                     >
                       Petualangan
@@ -1277,13 +1278,13 @@ export function App() {
                       aria-selected={genreFilter === gc.id}
                       onClick={() => setGenreFilter(gc.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                        genreFilter === gc.id ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                        genreFilter === gc.id ? 'bg-[#0369a1] text-white border border-[#0369a1]' : 'bg-white border border-[#e5e0da] text-zinc-700 hover:bg-[#e0f2fe]'
                       }`}
                     >
                       {gc.shortName}
                     </button>
                   ))}
-                </div>
+                </GulirPanah>
               </div>
               {filteredGames.length === 0 ? (
                 <div className="gs-card p-8 text-center text-sm text-zinc-600">

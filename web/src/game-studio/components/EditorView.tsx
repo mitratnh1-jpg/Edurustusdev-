@@ -75,7 +75,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
       ? structuredClone(initialGame.config.missions)
       : structuredClone(baseTpl.config.missions.slice(0, 2)),
   );
-  const [expandedId, setExpandedId] = useState<string | null>(missions[0]?.id || null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -111,7 +111,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
     if (tpl.config.raceVehicle) setRaceVehicle(tpl.config.raceVehicle);
     if (tpl.config.islandQuality) setIslandQuality(tpl.config.islandQuality);
     setMissions(structuredClone(tpl.config.missions));
-    setExpandedId(tpl.config.missions[0]?.id || null);
+    setExpandedId(null);
   }
 
   function buildRecord(): GameRecord | null {
@@ -289,7 +289,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
           if (r.className) setClassName(r.className);
           if (r.missions.length) {
             setMissions(r.missions);
-            setExpandedId(r.missions[0].id);
+            setExpandedId(null);
           }
           if (r.categories.length >= 2 && r.items.length >= 2) {
             setSortCategories(r.categories);

@@ -69,9 +69,9 @@ export function RancangMateri({ genre, subject, className, onSubject, onClassNam
       </button>
       {buka && <div id="gs-rancang-isi" className="space-y-4">
       <ol className="grid gap-2 sm:grid-cols-3 text-[11px] font-semibold text-zinc-700">
-        <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">1.</b> Isi materi, lalu Salin prompt AI</li>
-        <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">2.</b> Tempel di AI, tekan Salin pada kotak jawabannya</li>
-        <li className="rounded-xl border border-[#e5e0da] bg-[#fcfbfa] px-3 py-2"><b className="text-[#2e49d9]">3.</b> Tempel di kotak jawaban, Terapkan</li>
+        <li className="rounded-xl border border-[#bae6fd] bg-[#e0f2fe] px-3 py-2 text-[#0c2a4a]"><b className="text-[#1b216a]">1.</b> Isi materi, lalu Salin prompt AI</li>
+        <li className="rounded-xl border border-[#bae6fd] bg-[#e0f2fe] px-3 py-2 text-[#0c2a4a]"><b className="text-[#1b216a]">2.</b> Tempel di AI, tekan Salin pada kotak jawabannya</li>
+        <li className="rounded-xl border border-[#bae6fd] bg-[#e0f2fe] px-3 py-2 text-[#0c2a4a]"><b className="text-[#1b216a]">3.</b> Tempel di kotak jawaban, Terapkan</li>
       </ol>
       <p className="text-[11px] text-zinc-600">Prompt disusun khusus untuk alur <b>{NAMA_ALUR[genre]}</b>: AI diminta membalas satu kotak kode berisi Markdown saja, tanpa pengantar atau penutup. Tekan tombol Salin pada kotak itu agar teks tidak rusak.</p>
       <div className="grid sm:grid-cols-3 gap-3">

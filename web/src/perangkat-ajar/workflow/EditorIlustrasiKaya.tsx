@@ -9,7 +9,7 @@ import { KARTU_BIRU } from './slideKartu';
 interface Props { isi: string; nomor: number; onUbah: (isi: string) => void }
 
 const inp = 'rt-input';
-const ikonBtn = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const ikonBtn = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border border-[#d3cdc5] bg-white text-[#0369a1] hover:bg-[#e0f2fe] disabled:opacity-35 disabled:hover:bg-white';
 const ikonBtnHapus = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-[#9b1c12] bg-white text-[#9b1c12] hover:bg-[#fdecea] disabled:opacity-40';
 const NAMA_GERAK: Record<string, string> = { melayang: 'Melayang', berdenyut: 'Berdenyut', goyang: 'Goyang', putar: 'Berputar', lompat: 'Melompat', gelombang: 'Gelombang', tanpa: 'Diam' };
 

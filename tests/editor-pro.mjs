@@ -12,7 +12,7 @@ let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 ok(ruang.includes("window.location.hash = 'pustaka/template'"), 'tombol Template membuka Pustaka bagian Template');
 ok(ruang.includes("window.location.hash = 'pustaka/saya'") && ruang.includes('>Karya</button>'), 'tombol Karya membuka Karya saya');
-ok(/eh-nav max-\[560px\]:flex-wrap/.test(ruang) && /eh-acts max-\[560px\]:basis-full/.test(ruang), 'bilah tombol ruang kerja turun baris di layar sempit');
+ok(/eh-nav flex-wrap/.test(ruang) && /eh-acts flex-wrap[^"]*max-\[1023px\]:basis-full/.test(ruang), 'bilah tombol ruang kerja turun baris di layar sempit dan tablet');
 ok(pustaka.includes("route === 'pustaka/saya' ? 'saya' : 'template'") && pustaka.includes("else if (route === 'pustaka/template') setView('template')"), 'Pustaka membaca bagian dari rute');
 ok(gameStore.includes("games: modeRuang() ? [] : createStarterGames()"), 'Game Studio PRO tidak mengisi game contoh');
 ok(gameStore.includes('parsed.games.filter(g => !gameContoh(g))'), 'Game Studio PRO menyembunyikan game contoh tersimpan');
