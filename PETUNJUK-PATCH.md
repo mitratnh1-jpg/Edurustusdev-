@@ -604,3 +604,7 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
 ## Tambahan: evaluasi harga diperbarui
 
 - `docs/EVALUASI-HARGA.md` ditulis ulang untuk paket aktif (lisensi Rp20.000, Hadir Rp25.000, PRO Guru Rp29.000 atau Rp249.000/tahun, PRO Sekolah 20 Rp249.000, SADIRA PRO Rp20.000/sesi, PRO Gratis), biaya variabel termasuk tautan murid, titik impas, dan risiko kapasitas D1 10 GB. Tidak ada perubahan kode.
+
+## Kartu editor Game Studio seragam dengan editor slide
+
+Kartu di `EditorView.tsx` dan `AdventureBuilder.tsx` memakai kelas `gs-kartu-biru` (biru langit 15% dengan garis biru, sama dengan `KARTU_BIRU` editor slide). Panel yang dibuka tetap putih agar isian terbaca. Tidak ada perubahan database.

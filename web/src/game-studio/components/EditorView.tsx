@@ -302,7 +302,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
         }}
       />
 
-      <div className="gs-card p-5 space-y-3">
+      <div className="gs-kartu-biru p-5 space-y-3">
         <div>
           <h3 className="text-base font-bold">Jenis Permainan</h3>
           <p className="text-xs text-zinc-600">Pilih genre permainan. Mengganti genre tidak menghapus bank soal yang sudah Anda tulis.</p>
@@ -332,7 +332,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
         </div>
       </div>
 
-      <div className="gs-card p-5 space-y-4">
+      <div className="gs-kartu-biru p-5 space-y-4">
         <h3 className="text-base font-bold">Informasi Permainan</h3>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="sm:col-span-2">
@@ -460,7 +460,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
       </div>
 
       {genre === 'sort-match' && (
-        <div className="gs-card p-5 space-y-4">
+        <div className="gs-kartu-biru p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-bold">Pengaturan Sort &amp; Match</h3>
@@ -565,7 +565,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
             ) : (
               <div className="space-y-2">
                 {sortItems.map((it, idx) => (
-                  <div key={it.id} className="gs-sand p-3 grid sm:grid-cols-12 gap-2 items-center">
+                  <div key={it.id} className="gs-kartu-biru p-3 grid sm:grid-cols-12 gap-2 items-center">
                     <input
                       className="gs-input !py-1.5 text-sm sm:col-span-4"
                       placeholder={`Label kartu ${idx + 1}`}
@@ -615,7 +615,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
         </div>
       )}
 
-      <div className="gs-card p-5 space-y-4">
+      <div className="gs-kartu-biru p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-bold">Bank Materi / Pos Misi ({missions.length})</h3>
@@ -644,7 +644,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
           {missions.map((m, idx) => {
             const isOpen = expandedId === m.id;
             return (
-              <div key={m.id} className="gs-sand overflow-hidden">
+              <div key={m.id} className="gs-kartu-biru overflow-hidden">
                 <div className="flex items-center justify-between gap-2 px-4 py-3">
                   <button
                     type="button"
@@ -690,7 +690,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
                 </div>
 
                 {isOpen && (
-                  <div className="border-t border-[#e5e0da] bg-white p-4 space-y-3">
+                  <div className="border-t border-[#38BDF8]/55 bg-white p-4 space-y-3">
                     <div className="grid sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-zinc-700 mb-1">Nama Pos</label>
