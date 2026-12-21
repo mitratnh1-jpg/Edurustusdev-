@@ -1,0 +1,12 @@
+{
+  "nama": "ARKA (berat)",
+  "kecepatan_maks": 23.0,
+  "kecepatan_mundur": 6.0,
+  "akselerasi": 12.5,
+  "rem": 30.0,
+  "hambatan": 0.3,
+  "belok_maks": 1.75,
+  "grip": 10.5,
+  "grip_drift": 2.4,
+  "boost_kecepatan": 31.0
+}

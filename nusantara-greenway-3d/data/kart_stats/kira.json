@@ -1,0 +1,12 @@
+{
+  "nama": "KIRA (cepat)",
+  "kecepatan_maks": 25.0,
+  "kecepatan_mundur": 6.0,
+  "akselerasi": 15.5,
+  "rem": 30.0,
+  "hambatan": 0.35,
+  "belok_maks": 2.05,
+  "grip": 8.0,
+  "grip_drift": 2.4,
+  "boost_kecepatan": 33.0
+}
