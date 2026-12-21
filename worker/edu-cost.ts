@@ -24,18 +24,19 @@ export async function costCfg(env: Env): Promise<CostCfg> {
 }
 
 export async function snapshotNow(env: Env) {
-  const [f, d, u, c, a, s, t] = await env.DB.batch([
+  const [f, d, u, c, a, s, t, r] = await env.DB.batch([
     env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_files'),
-    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS b FROM edu_docs'),
+    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN LENGTH(body) > 0 THEN bytes ELSE 0 END), 0) AS b FROM edu_docs'),
     env.DB.prepare('SELECT COUNT(*) AS n FROM (SELECT uid FROM edu_files UNION SELECT uid FROM edu_docs UNION SELECT uid FROM edu_collectors)'),
     env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors'),
     env.DB.prepare('SELECT COUNT(*) AS n FROM edu_attempts WHERE created_at >= ?').bind(new Date(Date.now() - 30 * DAY).toISOString()),
     env.DB.prepare('SELECT COALESCE(SUM(submissions), 0) AS n FROM edu_usage WHERE month = ?').bind(jkMonth()),
     env.DB.prepare('SELECT COALESCE(SUM(LENGTH(result)), 0) + COUNT(*) * 300 AS b FROM edu_attempts'),
+    env.DB.prepare('SELECT COALESCE(SUM(bytes), 0) AS b FROM edu_docs WHERE LENGTH(body) = 0'),
   ]);
   const one = (r: D1Result) => (r.results?.[0] || {}) as Row;
   return {
-    day: jkDay(), r2_bytes: Number(one(f).b) || 0, files: Number(one(f).n) || 0, doc_bytes: Number(one(d).b) || 0, docs: Number(one(d).n) || 0,
+    day: jkDay(), r2_bytes: (Number(one(f).b) || 0) + (Number(one(r).b) || 0), files: Number(one(f).n) || 0, doc_bytes: Number(one(d).b) || 0, docs: Number(one(d).n) || 0,
     users: Number(one(u).n) || 0, collectors: Number(one(c).n) || 0, attempts_30d: Number(one(a).n) || 0, submissions_month: Number(one(s).n) || 0,
     attempt_bytes: Number(one(t).b) || 0,
   };
@@ -62,7 +63,7 @@ export async function reconcile(env: Env, o: { apply: boolean; pages: number; re
     const top = objs.length ? objs[objs.length - 1].name : last, end = !l.truncated;
     const rows = await env.DB.prepare(`SELECT key FROM edu_files WHERE key > ?${end ? '' : ' AND key <= ?'} ORDER BY key LIMIT 5000`).bind(...(end ? [last] : [last, top])).all<Row>();
     const have = new Set((rows.results || []).map(r => String(r.key))), seen = new Set(objs.map(x => x.name));
-    const orphan = objs.filter(x => !have.has(x.name) || !FILE_RE.test(x.name));
+    const orphan = objs.filter(x => !x.name.includes('/') && (!have.has(x.name) || !FILE_RE.test(x.name)));
     out.scanned += objs.length;
     for (const k of have) if (!seen.has(k) && out.missing.length < 500) out.missing.push(k);
     for (const x of orphan) if (out.orphans.length < 500) out.orphans.push(x.name);

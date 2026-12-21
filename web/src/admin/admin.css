@@ -208,3 +208,5 @@ details.box.sp-add>summary{margin-top:0;font:500 18px var(--head);color:var(--tx
 @keyframes nt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.nt-toast{animation:none}}
 @media (max-width:520px){.nt-panel{top:76px;right:8px;left:8px;width:auto}}
+
+.health-alerts{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}.health-alerts li{overflow-wrap:anywhere}.banner.health-ok{background:#f0fdf4;color:#166534;border-color:#bbf7d0}.banner.health-crit{background:#fef2f2;color:#b91c1c;border-color:#fecaca}

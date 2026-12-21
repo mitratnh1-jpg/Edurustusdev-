@@ -4,6 +4,7 @@ import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
 import { EduCosts, EduReports } from './EduCost';
+import { EduHealth } from './EduHealth';
 import { EduTrial, TrialUser } from './EduTrial';
 import { EduLapor } from './EduLapor';
 
@@ -314,6 +315,7 @@ export default function EduPro({ onChange }: { onChange: () => void }) {
       <Plans plans={data.plans || []} onDone={done} />
       <EduTrial onDone={done} />
       <EduLapor onDone={done} />
+      <EduHealth />
       <EduReports />
       <EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={setWho} />
       {who && <Customer key={who} id={who} plans={data.plans || []} onDone={done} close={() => setWho('')} />}

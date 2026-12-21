@@ -32,7 +32,8 @@
     { "name": "RATE_LIMITER_COLLECT_ALL", "namespace_id": "2008", "simple": { "limit": 3000, "period": 60 } },
     { "name": "RATE_LIMITER_PULSE", "namespace_id": "2009", "simple": { "limit": 300, "period": 60 } },
     { "name": "RATE_LIMITER_GAME_TOKEN", "namespace_id": "2010", "simple": { "limit": 60, "period": 60 } },
-    { "name": "RATE_LIMITER_GAME_ROOM", "namespace_id": "2011", "simple": { "limit": 600, "period": 60 } }
+    { "name": "RATE_LIMITER_GAME_ROOM", "namespace_id": "2011", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RATE_LIMITER_MISS", "namespace_id": "2012", "simple": { "limit": 60, "period": 60 } }
   ],
   // Setiap 10 menit: konten berstatus "scheduled" yang waktunya tiba dipublikasikan, lalu cache dibuang.
   "triggers": { "crons": ["*/10 * * * *"] },
@@ -49,6 +50,9 @@
     // Formulir kontak: site key Turnstile (publik). Secret-nya JANGAN di sini: npx wrangler secret put TURNSTILE_SECRET
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGR8i6pjPxBBiU6O",
     // Kunci publik (publishable) database cloud SADIRA, sama dengan web/public/tools/sadira/pro/config.js. Dipakai /api/sadira/pulse (baca-saja). Kunci rahasia tetap Secret SADIRA_DB_SECRET.
-    "SADIRA_PUBLIC_KEY": "sb_publishable_FUdb2cn8VW2qkq9ECMN5MQ_83_qF5Sh"
+    "SADIRA_PUBLIC_KEY": "sb_publishable_FUdb2cn8VW2qkq9ECMN5MQ_83_qF5Sh",
+    // Panel Kesehatan Server: penyaring analitik Cloudflare. CF_ACCOUNT_ID dan CF_ANALYTICS_TOKEN (izin Account Analytics: Read) diatur sebagai Secret: npx wrangler secret put CF_ANALYTICS_TOKEN
+    "D1_DATABASE_ID": "819aa97b-4d5c-48d0-b62f-c549ae92c63c",
+    "R2_BUCKET": "rutusdev-edu-media"
   }
 }

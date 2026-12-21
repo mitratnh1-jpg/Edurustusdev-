@@ -1,7 +1,7 @@
 import { type Env, type Row, json, nowIso, originOf, isLocal } from './util';
 import { sadiraCall, sadiraConfig } from './sadira-admin';
 
-export const NOTIF_KINDS = ['signup', 'order_new', 'order_submitted', 'order_paid', 'play_purchase', 'sadira_register', 'sadira_payment', 'sub_ended'] as const;
+export const NOTIF_KINDS = ['signup', 'order_new', 'order_submitted', 'order_paid', 'play_purchase', 'sadira_register', 'sadira_payment', 'sub_ended', 'health'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SYSTEM = 'system@edu.rutusdev.com';
 const MAX_HOOK = 4000;
@@ -38,6 +38,16 @@ async function push(env: Env, items: NotifItem[]): Promise<void> {
   const h = hub(env);
   if (!h || !items.length) return;
   try { await h.fetch('https://hub/push', { method: 'POST', body: JSON.stringify({ t: 'notif', items }) }); } catch (e) { console.error('notif push', e instanceof Error ? e.message : 'x'); }
+}
+
+export async function notifyHealth(env: Env, level: string, text: string): Promise<void> {
+  if (level === 'ok') return;
+  const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const seen = await env.DB.prepare("SELECT 1 FROM admin_notif WHERE kind = 'health' AND ref = ?").bind('kesehatan-' + day).first().catch(() => null);
+  if (seen) return;
+  const item: NotifItem = { id: crypto.randomUUID(), kind: 'health', title: level === 'crit' ? 'Server perlu tindakan segera' : 'Peringatan kesehatan server', body: text.slice(0, 300), ref: 'kesehatan-' + day, created_at: nowIso() };
+  const fresh = await store(env, [item]);
+  await push(env, fresh);
 }
 
 export async function handleNotifyHook(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

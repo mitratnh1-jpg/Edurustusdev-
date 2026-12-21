@@ -1,4 +1,4 @@
-import { type Env, type Row, json, clip, clientIp, nowIso, uuid } from './util';
+import { type Env, type Row, json, clip, clientIp, nowIso, uuid, missBlocked, noteMiss, missResponse } from './util';
 import { eduUser, entitlement, month, rid, sha256, type Ent } from './edu';
 
 type GameTier = 'free' | 'terbatas' | 'pro' | 'solo' | 'class';
@@ -251,6 +251,7 @@ const settingCache = new Map<string, { exp: number; value: unknown }>();
 
 export function resetGameCache(): void {
   settingCache.clear();
+  roomCache.clear();
 }
 
 async function cachedSetting<T>(env: Env, key: string, parse: (raw: string | null) => T): Promise<T> {
@@ -677,7 +678,7 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     if (link.access_code_hash) {
       const code = clip(b.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (!ACCESS_CODE_RE.test(code) || (await sha256(`${link.id}:${code}`)) !== String(link.access_code_hash)) {
-        return json({ error: 'code', detail: 'Kode akses kelas salah.' }, 403);
+        return json({ error: 'code', detail: 'Kode akses kelas salah.' }, 403, { 'X-Miss': '1' });
       }
     }
     const cfg = JSON.parse(String(link.config_snapshot)) as GameConfig;
@@ -780,15 +781,41 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
       const fresh = await env.DB.prepare('SELECT * FROM edu_game_link_sessions WHERE id = ?').bind(String(sess.id)).first<Row>();
       return json({ ok: true, already: !done.meta.changes, ...linkResult(fresh || sess) });
     }
-    await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ? WHERE id = ? AND status = 'running'")
-      .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, String(sess.id)).run();
+    const upd = await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ? WHERE id = ? AND status = 'running' AND answered_json = ? AND score = ? AND stars_collected = ?")
+      .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, String(sess.id), String(sess.answered_json || '{}'), Number(sess.score), Number(sess.stars_collected)).run();
+    if (!upd.meta.changes) return BUSY();
     return json({ ok: true, score: st.score, max_score: maxAllowed, correct_count: st.correct, wrong_count: st.wrong, missions_done: Object.keys(answered).length, missions_total: totalTasks, stars_collected: st.stars, feedback: step.feedback || null });
   }
 
   return json({ error: 'notfound' }, 404);
 }
 
+const ROOM_TTL_MS = 5_000;
+const roomCache = new Map<string, { at: number; room: Row | null; cfg: GameConfig | null }>();
+async function roomForProgress(env: Env, codeHash: string): Promise<{ room: Row | null; cfg: GameConfig } | null> {
+  const hit = roomCache.get(codeHash);
+  if (hit && Date.now() - hit.at < ROOM_TTL_MS) return hit.room && hit.cfg ? { room: hit.room, cfg: hit.cfg } : null;
+  const room = await env.DB.prepare('SELECT id, game_id, uid, status, expires_at, config_snapshot FROM edu_game_rooms WHERE code_hash = ?').bind(codeHash).first<Row>();
+  let cfg: GameConfig | null = null;
+  if (room) { cfg = JSON.parse(String(room.config_snapshot)) as GameConfig; delete room.config_snapshot; }
+  if (roomCache.size > 500) roomCache.clear();
+  roomCache.set(codeHash, { at: Date.now(), room, cfg });
+  return room && cfg ? { room, cfg } : null;
+}
+
+const PUBLIC_ROOM_PARTS = new Set(['', 'join', 'heartbeat', 'progress', 'snapshot']);
+const BUSY = () => json({ error: 'busy', detail: 'Jawaban sedang diproses. Coba lagi.' }, 409);
+
 export async function handleGame(req: Request, env: Env, path: string): Promise<Response> {
+  const seg = path.replace(/^\/api\/game\/?/, '').split('/').filter(Boolean);
+  const isPublic = seg[0] === 't' || (seg[0] === 'rooms' && !!seg[1] && ROOM_CODE_RE.test(seg[1].toUpperCase()) && PUBLIC_ROOM_PARTS.has(seg[2] || '') && seg.length <= 3);
+  if (isPublic && missBlocked(req)) return missResponse();
+  const res = await routeGame(req, env, path);
+  if (isPublic && (res.status === 404 || res.status === 401 || res.headers.get('X-Miss') === '1')) await noteMiss(env, req);
+  return res;
+}
+
+async function routeGame(req: Request, env: Env, path: string): Promise<Response> {
   if (!(await moduleEnabled(env))) return json({ error: 'disabled', detail: 'Modul Game Studio sedang dinonaktifkan sementara.' }, 503);
   const method = req.method;
   const seg = path.replace(/^\/api\/game\/?/, '').split('/').filter(Boolean);
@@ -960,7 +987,11 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const edgeHit = edge ? await edge.match(edgeKey).catch(() => undefined) : undefined;
     if (edgeHit) return edgeHit;
     const room = await env.DB.prepare('SELECT id, title, status, max_players, duration_min, expires_at, started_at, ended_at FROM edu_game_rooms WHERE code_hash = ?').bind(await sha256(code)).first<Row>();
-    if (!room) return json({ error: 'notfound', detail: 'Kode ruang tidak ditemukan.' }, 404);
+    if (!room) {
+      const miss = json({ error: 'notfound', detail: 'Kode ruang tidak ditemukan.' }, 404, { 'Cache-Control': 'public, max-age=0, s-maxage=20' });
+      if (edge) await edge.put(edgeKey, miss.clone()).catch(() => undefined);
+      return miss;
+    }
     const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
     const [cntAll, cntActive] = await env.DB.batch([
       env.DB.prepare("SELECT COUNT(*) AS n FROM edu_game_participants WHERE room_id = ? AND status != 'kicked'").bind(String(room.id)),
@@ -989,15 +1020,17 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const tokenHash = await sha256(token);
     const b = await readJson(req, 4096);
     if (!b) return bad('Payload tidak valid.');
-    const room = await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE code_hash = ?').bind(await sha256(code)).first<Row>();
-    if (!room || String(room.status) === 'closed' || Date.parse(String(room.expires_at)) < Date.now()) {
-      return json({ error: 'closed', detail: 'Ruang sudah ditutup atau kedaluwarsa.' }, 410);
+    const cached = await roomForProgress(env, await sha256(code));
+    const room = cached?.room;
+    if (!cached || !room || String(room.status) === 'closed' || Date.parse(String(room.expires_at)) < Date.now()) {
+      return json({ error: 'closed', detail: 'Ruang sudah ditutup atau kedaluwarsa.' }, 410, room ? {} : { 'X-Miss': '1' });
     }
-    const p = await env.DB.prepare('SELECT * FROM edu_game_participants WHERE room_id = ? AND token_hash = ?').bind(String(room.id), tokenHash).first<Row>();
-    if (!p || String(p.status) === 'kicked') return json({ error: 'unauthorized', detail: 'Peserta tidak terdaftar di ruang ini.' }, 401);
-    const sess = await env.DB.prepare('SELECT * FROM edu_game_sessions WHERE room_id = ? AND token_hash = ?').bind(String(room.id), tokenHash).first<Row>();
-    if (!sess) return json({ error: 'notfound', detail: 'Sesi tidak ditemukan.' }, 404);
-    const cfg = JSON.parse(String(room.config_snapshot)) as GameConfig;
+    const both = await env.DB.prepare('SELECT p.id AS p_id, p.status AS p_status, p.nickname AS p_nickname, s.id, s.answered_json, s.score, s.correct_count, s.wrong_count, s.stars_collected, s.status, s.started_at, s.finished_at FROM edu_game_participants p LEFT JOIN edu_game_sessions s ON s.room_id = p.room_id AND s.token_hash = p.token_hash WHERE p.room_id = ? AND p.token_hash = ?').bind(String(room.id), tokenHash).first<Row>();
+    if (!both || String(both.p_status) === 'kicked') return json({ error: 'unauthorized', detail: 'Peserta tidak terdaftar di ruang ini.' }, 401);
+    const p: Row = { id: both.p_id, status: both.p_status, nickname: both.p_nickname };
+    if (!both.id) return json({ error: 'notfound', detail: 'Sesi tidak ditemukan.' }, 404);
+    const sess: Row = both;
+    const cfg = cached.cfg;
     const answered = JSON.parse(String(sess.answered_json || '{}')) as Record<string, { answerIndex: number; correct: boolean }>;
     let score = Number(sess.score || 0);
     let correctCount = Number(sess.correct_count || 0);
@@ -1068,12 +1101,14 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const now = nowIso();
     const missionsDone = Object.keys(answered).length;
     const isFinish = b.type === 'finish';
-    await env.DB.batch([
-      env.DB.prepare('UPDATE edu_game_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = ?, finished_at = ? WHERE id = ?')
-        .bind(JSON.stringify(answered), score, correctCount, wrongCount, starsCollected, isFinish ? 'completed' : String(sess.status), isFinish ? now : sess.finished_at, String(sess.id)),
-      env.DB.prepare('UPDATE edu_game_participants SET score = ?, missions_done = ?, correct_count = ?, wrong_count = ?, status = ?, last_seen_at = ? WHERE id = ?')
-        .bind(score, missionsDone, correctCount, wrongCount, isFinish ? 'finished' : String(p.status), now, String(p.id)),
+    const nextJson = JSON.stringify(answered);
+    const [sessUpd] = await env.DB.batch([
+      env.DB.prepare('UPDATE edu_game_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = ?, finished_at = ? WHERE id = ? AND answered_json = ? AND score = ? AND stars_collected = ?')
+        .bind(nextJson, score, correctCount, wrongCount, starsCollected, isFinish ? 'completed' : String(sess.status), isFinish ? now : sess.finished_at, String(sess.id), String(sess.answered_json || '{}'), Number(sess.score || 0), Number(sess.stars_collected || 0)),
+      env.DB.prepare('UPDATE edu_game_participants SET score = ?, missions_done = ?, correct_count = ?, wrong_count = ?, status = ?, last_seen_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM edu_game_sessions WHERE id = ? AND answered_json = ? AND score = ?)')
+        .bind(score, missionsDone, correctCount, wrongCount, isFinish ? 'finished' : String(p.status), now, String(p.id), String(sess.id), nextJson, score),
     ]);
+    if (!sessUpd.meta.changes) return BUSY();
     if (isFinish) {
       const sec = Math.max(1, Math.min(7200, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000)));
       await env.DB.prepare('INSERT INTO edu_game_results (id, game_id, room_id, session_id, uid, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET score = excluded.score, correct_count = excluded.correct_count, wrong_count = excluded.wrong_count, missions_done = excluded.missions_done, duration_sec = excluded.duration_sec, completed_at = excluded.completed_at')
@@ -1259,8 +1294,9 @@ export async function handleGame(req: Request, env: Env, path: string): Promise<
     const now = nowIso();
     const missionsDone = Object.keys(answered).length;
     const isFinish = b.type === 'finish';
-    await env.DB.prepare('UPDATE edu_game_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = ?, finished_at = ? WHERE id = ?')
-      .bind(JSON.stringify(answered), score, correctCount, wrongCount, starsCollected, isFinish ? 'completed' : 'running', isFinish ? now : sess.finished_at, String(sess.id)).run();
+    const soloUpd = await env.DB.prepare('UPDATE edu_game_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = ?, finished_at = ? WHERE id = ? AND answered_json = ? AND score = ? AND stars_collected = ?')
+      .bind(JSON.stringify(answered), score, correctCount, wrongCount, starsCollected, isFinish ? 'completed' : 'running', isFinish ? now : sess.finished_at, String(sess.id), String(sess.answered_json || '{}'), Number(sess.score || 0), Number(sess.stars_collected || 0)).run();
+    if (!soloUpd.meta.changes) return BUSY();
     if (isFinish) {
       const sec = Math.max(1, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000));
       await env.DB.prepare('INSERT INTO edu_game_results (id, game_id, room_id, session_id, uid, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET score = excluded.score, correct_count = excluded.correct_count, wrong_count = excluded.wrong_count, missions_done = excluded.missions_done, duration_sec = excluded.duration_sec, completed_at = excluded.completed_at')
