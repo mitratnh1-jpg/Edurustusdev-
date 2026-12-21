@@ -608,3 +608,7 @@ Tidak ada secret baru. Worker memakai `SADIRA_DB_URL` dan `SADIRA_DB_SECRET` yan
 ## Kartu editor Game Studio seragam dengan editor slide
 
 Kartu di `EditorView.tsx` dan `AdventureBuilder.tsx` memakai kelas `gs-kartu-biru` (biru langit 15% dengan garis biru, sama dengan `KARTU_BIRU` editor slide). Panel yang dibuka tetap putih agar isian terbaca. Tidak ada perubahan database.
+
+## Rutusdev Kart Racing: fase 0 dan 1 (prototipe)
+
+Modul baru `web/src/game-studio/games/kart-racing/` dengan Phaser 4.3.0 (dependensi baru, dikunci, dimuat lazy). Dibuka lewat `?kart=prototipe`. Quiz Racing tidak diubah. Detail dan daftar yang belum dibuat ada di `docs/KART-RACING.md`. Tes: `npm run test:kart`. Tidak ada migrasi D1 dan tidak ada beban server tambahan.

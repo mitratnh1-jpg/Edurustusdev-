@@ -1,0 +1,15 @@
+import type { TrackDefinition } from './trackPath';
+
+export const GREEN_VALLEY: TrackDefinition = {
+  id: 'green-valley',
+  name: 'Green Valley Circuit',
+  laps: 3,
+  halfWidth: 95,
+  samplesPerSegment: 22,
+  startOffset: 140,
+  checkpoints: [0.2, 0.4, 0.6, 0.8],
+  control: [
+    [0, 0], [1200, -120], [2400, 0], [3150, 520], [3050, 1350], [2250, 1750], [1750, 1250],
+    [1150, 1550], [950, 2350], [100, 2550], [-650, 1950], [-550, 1100], [-950, 500], [-520, -250],
+  ],
+};

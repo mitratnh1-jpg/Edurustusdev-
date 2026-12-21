@@ -97,6 +97,7 @@ function proHint(): boolean {
 }
 const SortMatchGame = lazy(() => import('./components/SortMatchGame').then(m => ({ default: m.SortMatchGame })));
 const MysteryEscapeGame = lazy(() => import('./components/MysteryEscapeGame').then(m => ({ default: m.MysteryEscapeGame })));
+const KartRacingGame = lazy(() => import('./games/kart-racing').then(m => ({ default: m.KartRacingGame })));
 const QuizRacingGame = lazy(() => import('./components/QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
 const MysteryIsland3D = lazy(() => import('./components/MysteryIsland3D').then(m => ({ default: m.MysteryIsland3D })));
 
@@ -142,6 +143,7 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
 ];
 
 export function App() {
+  const [kartPrototype] = useState(() => new URLSearchParams(window.location.search).get('kart') === 'prototipe');
   const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
   const [tugasToken] = useState(() => {
     const m = /^#tugas=([a-z0-9]{32})$/.exec(window.location.hash);
@@ -825,6 +827,14 @@ export function App() {
             });
           }}
         />
+      </Suspense>
+    );
+  }
+
+  if (kartPrototype) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
+        <KartRacingGame onExit={() => { window.location.search = ''; }} />
       </Suspense>
     );
   }
