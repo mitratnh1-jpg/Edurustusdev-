@@ -24,6 +24,7 @@ var efek: EfekBenturan
 var dunia_siap := false
 var lingkungan: EnvironmentBuilder
 var jalur: JalurCandi
+var jelajah: JelajahCandi
 var karakter: KarakterJalan
 var kamera_jalan: KameraJalan
 var layar: LayarJalan
@@ -45,6 +46,9 @@ func _ready() -> void:
 	jalur = JalurCandi.new()
 	add_child(jalur)
 	jalur.bangun(trek, lingkungan)
+	jelajah = JelajahCandi.new()
+	add_child(jelajah)
+	jelajah.bangun(trek, lingkungan, jalur)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -239,6 +243,8 @@ func _bersihkan_jalan() -> void:
 	if jalur != null:
 		jalur.pemain = null
 		jalur.sudah_sampai = false
+	if jelajah != null:
+		jelajah.berhenti()
 
 func mulai_petualangan() -> void:
 	if mode_jalan or kart == null:
@@ -357,15 +363,24 @@ func _saat_sampai_gerbang() -> void:
 	if suara != null:
 		suara.bunyi("gerbang", -4.0)
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
-	layar.umumkan("Gerbang Kawasan Candi", "+50 XP. Candi Borobudur dibangun pada abad ke-8 sampai ke-9 pada masa Wangsa Syailendra.", 6.0)
-	await get_tree().create_timer(2.5).timeout
-	if layar == null:
+	layar.umumkan("Gerbang Kawasan Candi", "+50 XP. Candi Borobudur dibangun pada abad ke-8 sampai ke-9 pada masa Wangsa Syailendra. Ikuti sinar emas untuk menjelajah candi.", 6.5)
+	karakter.batas = jelajah.batasi
+	jelajah.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	if not jelajah.selesai.is_connected(_saat_candi_selesai):
+		jelajah.selesai.connect(_saat_candi_selesai)
+
+func _saat_candi_selesai() -> void:
+	await get_tree().create_timer(4.0).timeout
+	if layar == null or petualangan == null:
 		return
-	layar.tampil_akhir("[center][b]Babak 2: Candi Borobudur[/b][/center]\nKamu sudah sampai di gerbang kawasan candi.\nXP petualangan: %d\n\nBabak berikutnya: menjelajah candi, lalu menuju dermaga sungai. Segera hadir." % petualangan.xp)
+	layar.tampil_akhir("[center][b]Babak 2 selesai: Candi Borobudur[/b][/center]\nKamu sudah menjelajahi relief, lorong teras, stupa berterawang, dan stupa induk.\nXP petualangan: %d\n\nBabak berikutnya: turun ke dermaga hulu dan naik perahu menyusuri sungai di bawah dua jembatan. Segera hadir." % petualangan.xp)
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
 		return
 	var g: Vector3 = jalur.rancangan["gerbang"]
 	var d := Vector2(karakter.global_position.x - g.x, karakter.global_position.z - g.z).length()
-	layar.tujuan("Tujuan: Gerbang Candi  ·  %d m" % int(d) if not jalur.sudah_sampai else "Tujuan tercapai: Gerbang Candi")
+	if jalur.sudah_sampai and jelajah != null:
+		layar.tujuan(jelajah.teks_tujuan(karakter.global_position))
+	else:
+		layar.tujuan("Tujuan: Gerbang Candi  ·  %d m" % int(d))

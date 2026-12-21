@@ -45,7 +45,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 | # | Isi | Status |
 |---|---|---|
 | M1 | Model RUTU berdiri; `Petualangan` (status dan simpan); urutan finis → kart menepi → turun; kontrol dan kamera jalan kaki; jalan setapak dari parkir ke gerbang candi | selesai |
-| M2 | Eksplorasi candi: tangga dan teras bisa dinaiki, titik relief/stupa dengan sorotan kamera, kuis sejarah, petunjuk ke sungai | rencana |
+| M2 | Eksplorasi candi: tangga dan teras bisa dinaiki, titik relief/stupa dengan sorotan kamera, kuis dari bank soal guru, petunjuk ke sungai | selesai |
 | M3 | Jalan setapak candi → dermaga hulu, dermaga dan perahu: naik dan turun, fisika air (apung, oleng, belok), percikan dan jejak air | rencana |
 | M4 | River Adventure: lewat di bawah Jembatan Nusantara lalu Jembatan Samudra (sorotan kamera dan kuis di tiap jembatan), batu, batang kayu, koin, jeram kecil | rencana |
 | M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan | rencana |
@@ -89,9 +89,55 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 - bunyi lompat, mendarat, dan langkah
 - pemain tidak bisa keluar koridor saat didorong ke samping
 - lompat
-- sampai di gerbang, XP tersimpan, dan panel babak berikutnya tampil
+- sampai di gerbang, XP tersimpan, dan penjelajahan candi dimulai
 
 `tests/tangkap_petualangan.gd` mengambil 8 foto `pt_*.png` (perlu `xvfb-run` dan `--rendering-driver opengl3`).
+
+## M2: menjelajah Candi Borobudur
+
+![Petualangan M2](img/petualangan-m2.jpg)
+
+**Alur.** Begitu pemain sampai di gerbang kawasan candi, `JelajahCandi` (`scripts/petualangan/jelajah_candi.gd`) mengambil alih:
+
+1. Batas gerak berpindah ke kawasan candi.
+2. Empat titik jelajah ditandai lingkaran dan sinar emas bernomor.
+3. Pemain berjalan di jalan setapak dari gerbang ke kaki tangga, lalu naik tangga lurus di sisi depan candi sampai teras puncak.
+4. Tiap titik yang dimasuki menjalankan urutan ini:
+   - karakter berhenti dan kamera menyorot obyeknya (`KameraJalan.sorot`);
+   - spanduk menampilkan info wisata, yang tidak dinilai;
+   - kuis dari bank soal guru muncul (judul "Kuis Candi · Titik n dari 4"). Jawaban benar memberi +20 XP, jawaban salah menampilkan jawaban yang benar;
+   - kamera kembali mengikuti pemain.
+5. Setelah keempat titik diperiksa, pemain mendapat +30 XP, progres maju ke babak `dermaga`, dan panel "Babak 2 selesai" tampil dengan petunjuk ke dermaga dan sungai.
+
+| Titik | Tempat | Info wisata |
+|---|---|---|
+| 1. Relief Cerita | Lorong batur, dinding teras 1 | 2.672 panel relief (1.460 cerita, 1.212 hiasan), dibaca searah jarum jam |
+| 2. Lorong Teras Bertingkat | Lantai teras 3, dinding teras 4 | Kamadhatu, Rupadhatu, Arupadhatu |
+| 3. Stupa Berterawang | Tangga di antara stupa cincin pertama | 72 stupa berterawang berisi arca Buddha |
+| 4. Stupa Induk | Teras melingkar paling atas | Candi Buddha terbesar, Warisan Dunia UNESCO sejak 1991 |
+
+**Perubahan bentuk candi** (`EnvironmentBuilder._buat_candi`). Ukurannya kini diambil dari konstanta `JelajahCandi` supaya tangga dan tabrakan selalu cocok.
+- **Teras persegi.** Setengah lebar teras `30 − 2,9k` (dulu `23 − 3k`) dan batur 66 m, sehingga teras melingkar teratas tidak lagi menjorok melewati teras persegi di bawahnya.
+- **Sisi depan.** Sisi yang menghadap gerbang (`sisi_depan`) tidak lagi diberi tangga batu besar dan pilaster, karena sisi itu diisi tangga yang bisa didaki.
+- **Stupa.** Cincin stupa digeser setengah langkah supaya tidak ada stupa tepat di sumbu tangga.
+
+**Tangga dan tabrakan.**
+- **Profil tangga.** Profil (r, tinggi) dihitung sekali:
+  - dari kaki bukit dengan kemiringan 32°;
+  - tiap teras naik 2,6 m dalam 2,9 m (41,9°, di bawah batas lantai karakter 50°);
+  - dari teras persegi teratas ke teras melingkar teratas, melintas di atas ketiga piringan.
+- **Bentuk visual.** Anak tangga setinggi ±0,26 m dengan pipi tangga di kiri dan kanan.
+- **Tabrakan tangga.** Bidang miring berdinding samping di layer 6.
+- **Tabrakan candi.** Seluruh mesh candi plus bukitnya dijadikan `ConcavePolygonShape3D` di layer 6. Teras, piringan, stupa, dan lereng bukit bisa dipijak dan menghalangi, sedangkan kart (mask 1) tidak terpengaruh.
+- **Tinggi lereng bukit** untuk kaki tangga dan jalan setapak diambil dengan menembakkan sinar ke salinan segitiga bukit (`bukit_candi`).
+
+**Kamera.**
+- Sinar kamera kini juga memperhitungkan layer 6, supaya kamera tidak menembus dinding teras.
+- Permintaan pemilik (21 Des 2026): kamera jalan kaki harus tetap di belakang karakter, bukan dari atas. Karena itu geseran vertikal di layar kanan dibatasi ke 7°–30°, kepekaannya dikurangi, dan kamera kembali ke 17° setelah layar dilepas.
+
+**Pengujian.**
+- `tests/smoke_jelajah.gd` (17 pemeriksaan): pendakian dari gerbang ke puncak (±24 detik), kemiringan tangga, kuis, sorotan kamera, batas kawasan, titik relief bisa dipijak, XP, progres ke `dermaga`, dan panel akhir.
+- `tests/tangkap_jelajah.gd` mengambil foto `jl_*.png`.
 
 ## Kuis lintas mata pelajaran
 

@@ -6,6 +6,24 @@ Halaman pembungkus game web ada di `nusantara-greenway-3d/web-shell/` (`index.ht
 
 ## Kenapa suara dulu tidak keluar
 
+Ada dua penyebab. Yang kedua adalah penyebab utama.
+
+1. **Autoplay.** Game langsung jalan tanpa ketukan pemain (lihat penjelasan di bawah).
+2. **Bus audio dibuat saat game berjalan (penyebab utama).** Di web, Godot 4.3 memutar bunyi dalam mode *sample*: tiap bunyi menjadi `AudioBufferSourceNode` milik browser. Bus `Mesin`, `SFX`, dan `Suara` dulu dibuat lewat `AudioServer.add_bus()` saat game berjalan, dan jalur bus itu tidak pernah tersambung ke speaker di browser. Pengukuran dengan `AnalyserNode` menunjukkan:
+   - bunyi diputar (buffer berisi data);
+   - nilai gain wajar;
+   - sinyal di speaker selalu nol, di build lama maupun build pertama perbaikan ini.
+
+   Hitungan "bunyi diputar" di tes lama tidak bisa menangkap ini.
+
+   **Perbaikan:** `nusantara-greenway-3d/default_bus_layout.tres` mendaftarkan ketiga bus, limiter Master, dan Master −2 dB sejak engine mulai. Mode sample web tidak menjalankan efek limiter, jadi Master diturunkan sedikit supaya tidak pecah. `AudioManager.siapkan_bus()` tetap ada sebagai cadangan.
+
+   **Hasil ukur** di emulasi Android (Pixel 7, hanya ketukan): level keluaran selama balapan ±0,95 dan puncak 0,98. `tests/smoke_jeda_web.gd` memeriksa bahwa ketiga bus sudah ada sejak awal.
+
+**Catatan JavaScriptBridge.** Di build web, `JavaScriptBridge.eval` mengembalikan angka, bukan bool. Membandingkan hasilnya dengan `== true` memicu error yang tidak terlihat di build rilis, dan dulu membuat `JedaWeb` tidak pernah menjeda. Sekarang hasilnya dibandingkan sebagai teks `"1"`.
+
+### Autoplay
+
 Dulu game langsung jalan begitu selesai dimuat, tanpa ketukan dari pemain. AudioContext milik Godot dibuat sebelum ada interaksi, sehingga Chrome di HP dan Safari menahannya dalam status `suspended`. Di iPhone, Web Audio juga ikut bisu kalau tombol senyap aktif.
 
 ## Alur sekarang

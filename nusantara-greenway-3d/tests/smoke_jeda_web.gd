@@ -8,6 +8,8 @@ func cek(kondisi: bool, nama: String) -> void:
 		gagal += 1
 
 func _initialize() -> void:
+	for nama in ["Mesin", "SFX", "Suara"]:
+		cek(AudioServer.get_bus_index(nama) != -1, "bus %s sudah ada sejak engine mulai (wajib untuk suara di web)" % nama)
 	cek(JedaWeb.pasang(root) == null, "di luar web tidak dipasang")
 	var j := JedaWeb.new()
 	root.add_child(j)
