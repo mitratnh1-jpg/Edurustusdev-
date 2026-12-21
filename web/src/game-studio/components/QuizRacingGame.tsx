@@ -26,6 +26,39 @@ import { buzz, sound } from '../audio';
 import { CTRL_SIZE, nextCtrlMode, useControlPrefs } from '../controls';
 import { ControlModeSwitch } from './ControlModeSwitch';
 import { FloatingJoystickSurface } from './FloatingJoystickSurface';
+import { analogSteer } from '../racing/analogController';
+import { handlingFor } from '../racing/vehicleHandling';
+import { createVehicleState, resetVehicleState, speedSteerFactor, stepAnalog, stepAssist } from '../racing/vehiclePhysics';
+import {
+  createDriftState,
+  driftRisk,
+  driftSlide,
+  resetDriftState,
+  stepDrift,
+} from '../racing/driftController';
+import {
+  createFrameMeter,
+  deviceRecommendation,
+  GFX_LABEL,
+  GFX_PROFILES,
+  lowerLevel,
+  pushFrame,
+  readGfxPref,
+  saveGfxPref,
+  type GfxLevel,
+  type GfxPref,
+} from '../racing/graphicsQuality';
+import { buildRoadTrack, createRoadSample, curveLateralForce, sampleRoad, slopeSpeedFactor, SURFACE_TUNE } from '../racing/roadTrack';
+import {
+  decisionInterval,
+  isNearMiss,
+  pickTargetLane,
+  rivalStance,
+  speedAdjust,
+  wantsBoost,
+  type RivalPersonality,
+} from '../racing/rivalAI';
+import { createRoadView, curveOffsetAt, flatDepth, normFromDepth, screenDepth, updateRoadView } from '../racing/roadProjection';
 import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { BIOMES, VEHICLE_OPTIONS } from '../templates';
@@ -64,6 +97,7 @@ interface Obstacle {
   lane: number;
   z: number;
   hit: boolean;
+  near?: boolean;
   kind: 'cone' | 'barrier';
 }
 
@@ -142,6 +176,7 @@ interface RivalCar {
   gender?: 'laki' | 'perempuan';
   style?: 'klasik' | 'petualang';
   kind: 'traffic' | 'chase';
+  personality: RivalPersonality;
   overtaken?: boolean;
 }
 
@@ -192,8 +227,6 @@ const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const CONFETTI_COLORS = ['#facc15', '#38bdf8', '#34d399', '#fb7185', '#a78bfa', '#f97316'];
 
 const LANE_INPUT_COOLDOWN_MS = 70;
-const LANE_SPRING_K = 150;
-const LANE_SPRING_C = 2 * Math.sqrt(150) * 0.88;
 const FLICK_DEAD_ZONE_PX = 38;
 const TURBO_FLICK_MIN_PX = 48;
 const DIAGONAL_RATIO = 1.35;
@@ -392,6 +425,22 @@ export function QuizRacingGame({
     () => Math.round(Math.min(1850, Math.max(1260, diffProfile.quizRacing.cruiseSpeed * 6.2))),
     [diffProfile.quizRacing.cruiseSpeed],
   );
+  const roadTrack = useMemo(() => buildRoadTrack(trackLength, visibleAhead), [trackLength, visibleAhead]);
+  const roadViewRef = useRef(createRoadView());
+  const roadSampleRef = useRef(createRoadSample());
+  const driftRef = useRef(createDriftState());
+  const nearMissRef = useRef({ count: 0, at: -10 });
+  const camTiltRef = useRef(0);
+  const bgScrollRef = useRef(0);
+  const smokeTimerRef = useRef(0);
+  const frameMeterRef = useRef(createFrameMeter());
+  const [gfxPref, setGfxPref] = useState<GfxPref>(() => readGfxPref());
+  const [autoGfxLevel, setAutoGfxLevel] = useState<GfxLevel>(() => deviceRecommendation());
+  const gfxLevel: GfxLevel = gfxPref === 'auto' ? autoGfxLevel : gfxPref;
+  const gfxLevelRef = useRef<GfxLevel>(gfxLevel);
+  gfxLevelRef.current = gfxLevel;
+  const gfxPrefRef = useRef<GfxPref>(gfxPref);
+  gfxPrefRef.current = gfxPref;
   const checkpointZs = useMemo(() => {
     const step = trackLength / Math.max(1, missions.length + 1);
     return missions.map((_, i) => Math.round(step * (i + 1)));
@@ -499,7 +548,9 @@ export function QuizRacingGame({
   const [prefs, updatePrefs] = useControlPrefs();
   const [volume, setVolume] = useState(() => Math.round(sound.getVolume() * 100));
   const [swipeBadge, setSwipeBadge] = useState<'left' | 'right' | 'turbo' | null>(null);
-  const joyLaneLockRef = useRef<-1 | 0 | 1>(0);
+  const analogXRef = useRef(0);
+  const steerModeRef = useRef<'assist' | 'analog'>('assist');
+  const vehicleRef = useRef(createVehicleState(1));
   const swipeRef = useRef<{ id: number; startX: number; startY: number; handled: boolean } | null>(null);
   const swipeBadgeTimerRef = useRef<number | null>(null);
 
@@ -571,7 +622,7 @@ export function QuizRacingGame({
     if (reducedMotion) return;
     const pool = particlesRef.current;
     for (let i = 0; i < count; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = 55 + Math.random() * speedMax;
       pool.push({
@@ -595,7 +646,7 @@ export function QuizRacingGame({
       : ['#34d399', '#6ee7b7', '#a7f3d0', '#facc15', '#ffffff'];
 
     for (let i = 0; i < 16; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const t = i / 15;
       const ang = -Math.PI * (0.1 + 0.8 * t) + (Math.random() - 0.5) * 0.2;
       const spd = (150 + Math.random() * 195) * scaleUnit;
@@ -616,7 +667,7 @@ export function QuizRacingGame({
     }
 
     for (let i = 0; i < 10; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = (65 + Math.random() * 155) * scaleUnit;
       pool.push({
@@ -638,7 +689,7 @@ export function QuizRacingGame({
     }
 
     for (let i = 0; i < 8; i++) {
-      if (pool.length >= 76) pool.shift();
+      if (pool.length >= GFX_PROFILES[gfxLevelRef.current].particleCap) pool.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = (40 + Math.random() * 115) * scaleUnit;
       pool.push({
@@ -804,6 +855,7 @@ export function QuizRacingGame({
         gender: 'perempuan',
         style: 'klasik',
         kind: 'traffic',
+        personality: 'aggressive',
       },
       {
         lane: 2,
@@ -818,6 +870,7 @@ export function QuizRacingGame({
         gender: 'laki',
         style: 'petualang',
         kind: 'traffic',
+        personality: 'defensive',
       },
       {
         lane: 1,
@@ -832,6 +885,7 @@ export function QuizRacingGame({
         gender: 'perempuan',
         style: 'petualang',
         kind: 'chase',
+        personality: 'adaptive',
         overtaken: false,
       },
     ];
@@ -840,6 +894,10 @@ export function QuizRacingGame({
   useEffect(() => {
     seedTrack(diffProfile.quizRacing.obstacleStep);
   }, [game.id, diffProfile.quizRacing.obstacleStep, vehicle, trackLength]);
+
+  useEffect(() => {
+    window.dispatchEvent(new Event('resize'));
+  }, [gfxLevel]);
 
   useEffect(() => {
     sound.setMuted(muted);
@@ -937,10 +995,27 @@ export function QuizRacingGame({
   useEffect(() => {
     if (phase !== 'racing' || paused) {
       gasRef.current = false;
+      analogXRef.current = 0;
+      resetDriftState(driftRef.current);
       setGasOn(false);
       sound.engineStop();
     }
   }, [phase, paused]);
+
+  useEffect(() => {
+    const release = () => {
+      analogXRef.current = 0;
+    };
+    const onVisibility = () => {
+      if (document.hidden) release();
+    };
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     const setGas = (on: boolean) => {
@@ -984,11 +1059,12 @@ export function QuizRacingGame({
     let animTime = 0;
     let exhaustTimer = 0;
     let prevLaneVisual = laneVisualRef.current;
+    let wallCooldown = 0;
 
     const resize = () => {
       const r = canvas.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, GFX_PROFILES[gfxLevelRef.current].dprCap);
       canvas.width = Math.round(r.width * dpr);
       canvas.height = Math.round(r.height * dpr);
     };
@@ -1000,8 +1076,17 @@ export function QuizRacingGame({
       last = ts;
       animTime += dt;
       const st = stateRef.current;
+      if (st.phase === 'racing' && !st.paused && !document.hidden && gfxPrefRef.current === 'auto') {
+        const verdict = pushFrame(frameMeterRef.current, dt);
+        if (verdict === 'slow' && gfxLevelRef.current !== 'low') {
+          const lowered = lowerLevel(gfxLevelRef.current);
+          gfxLevelRef.current = lowered;
+          setAutoGfxLevel(lowered);
+        }
+      }
+      const gfx = GFX_PROFILES[gfxLevelRef.current];
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, GFX_PROFILES[gfxLevelRef.current].dprCap);
       const w = canvas.width || 1280;
       const h = canvas.height || 720;
       const horizonY = Math.round(Math.min(116 * dpr, h * 0.175));
@@ -1009,30 +1094,21 @@ export function QuizRacingGame({
       const roadSpanY = Math.max(120 * dpr, playerY - horizonY);
       const roadBaseW = Math.min(w * 0.88, Math.max(310 * dpr, h * 0.96));
       const vehScaleBase = Math.max(0.95 * dpr, Math.min(1.58 * dpr, ((roadBaseW / 3) * 0.6) / 48));
-      const swayAmp = reducedMotion ? 0 : Math.min(48 * dpr, w * 0.068);
-
-      const curveAtNorm = (normDist: number) => {
-        if (swayAmp <= 0) return 0;
-        const clamped = Math.max(0, Math.min(1.1, normDist));
-        const worldProgress = (distRef.current + clamped * visibleAhead) / Math.max(1, trackLength);
-        const turnSignal = Math.sin(worldProgress * Math.PI * 4.5) * 0.85 + Math.sin(worldProgress * Math.PI * 9) * 0.15;
-        return turnSignal * swayAmp * Math.pow(clamped, 1.3);
-      };
+      const curveAmp = reducedMotion ? 0 : w * 0.17;
+      const hillScale = reducedMotion ? 0 : 1;
+      const roadView = roadViewRef.current;
+      const refreshRoadView = () => updateRoadView(roadView, roadTrack, distRef.current, visibleAhead);
+      refreshRoadView();
 
       const projectZ = (worldZ: number): ProjectedPoint => {
         const relZ = worldZ - distRef.current;
         const norm = relZ / Math.max(1, visibleAhead);
-        let depth: number;
-        if (norm >= 0) {
-          depth = Math.pow(Math.min(1.3, norm), 0.62);
-        } else {
-          depth = norm * 1.18;
-        }
-        const y = playerY - depth * roadSpanY;
-        const tY = Math.max(0.28, Math.min(1.32, (y - horizonY) / roadSpanY));
+        const y = playerY - screenDepth(roadView, norm, hillScale) * roadSpanY;
+        const yFlat = playerY - flatDepth(norm) * roadSpanY;
+        const tY = Math.max(0.28, Math.min(1.32, (yFlat - horizonY) / roadSpanY));
         const scale = 0.4 + 0.6 * tY;
         const roadW = roadBaseW * scale;
-        const centerX = w * 0.5 + curveAtNorm(Math.max(0, norm));
+        const centerX = w * 0.5 + curveOffsetAt(roadView, Math.max(0, norm)) * 2 * curveAmp;
         return {
           y,
           scale,
@@ -1044,14 +1120,16 @@ export function QuizRacingGame({
       };
 
       const projectFromY = (yPos: number): ProjectedPoint => {
-        const depth = (playerY - yPos) / roadSpanY;
-        const norm = depth > 0 ? Math.pow(depth, 1 / 0.62) : depth / 1.18;
-        const tY = Math.max(0.28, Math.min(1.32, (yPos - horizonY) / roadSpanY));
+        const norm = normFromDepth(roadView, (playerY - yPos) / roadSpanY, hillScale);
+        const yFlat = playerY - flatDepth(norm) * roadSpanY;
+        const tY = Math.max(0.28, Math.min(1.32, (yFlat - horizonY) / roadSpanY));
         const scale = 0.4 + 0.6 * tY;
         const roadW = roadBaseW * scale;
-        const centerX = w * 0.5 + curveAtNorm(Math.max(0, norm));
+        const centerX = w * 0.5 + curveOffsetAt(roadView, Math.max(0, norm)) * 2 * curveAmp;
         return { y: yPos, scale, centerX, roadW, left: centerX - roadW * 0.5, norm };
       };
+
+      const pProjDrift = () => projectZ(distRef.current);
 
       const getZoneNow = (worldZ: number) => getZoneAtProgress(worldZ / Math.max(1, trackLength));
       const curZoneInfo = getZoneNow(distRef.current + visibleAhead * 0.12);
@@ -1062,6 +1140,7 @@ export function QuizRacingGame({
 
       if (st.phase === 'racing' && !st.paused) {
         const raceTune = st.diffProfile.quizRacing;
+        const hv = handlingFor(st.vehicle);
         sound.engineUpdate(st.vehicle, speedRef.current / Math.max(1, raceTune.cruiseSpeed), gasRef.current, boostTimerRef.current > 0);
         if (recoveryTargetDistRef.current !== null) {
           const targetZ = recoveryTargetDistRef.current;
@@ -1078,6 +1157,9 @@ export function QuizRacingGame({
           if (boostTimerRef.current > 0) boostTimerRef.current = Math.max(0, boostTimerRef.current - dt);
           if (slowTimerRef.current > 0) slowTimerRef.current = Math.max(0, slowTimerRef.current - dt);
 
+          const roadHere = sampleRoad(roadTrack, distRef.current, roadSampleRef.current);
+          const surfaceTune = SURFACE_TUNE[roadHere.surface];
+          const roadSpeedMult = slopeSpeedFactor(roadHere.slope) * surfaceTune.speed;
           const zonePaceMult =
             curZoneInfo.index === 0 ? 0.96 : curZoneInfo.index === 3 ? 1.07 : curZoneInfo.index === 4 ? 1.1 : 1.0;
           const gasHeld = gasRef.current;
@@ -1088,9 +1170,9 @@ export function QuizRacingGame({
               ? 0
               : slowTimerRef.current > 0
                 ? raceTune.slowSpeed
-                : raceTune.cruiseSpeed * zonePaceMult;
+                : raceTune.cruiseSpeed * zonePaceMult * hv.paceMult * roadSpeedMult;
           const cur = speedRef.current;
-          const accelRate = nitro ? 3.4 : targetSpeed > cur ? 2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9 : gasHeld ? 5.2 : 1.25;
+          const accelRate = nitro ? 3.4 : targetSpeed > cur ? (2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9) * hv.accelMult : gasHeld ? 5.2 : 1.25;
           speedRef.current += (targetSpeed - cur) * (1 - Math.exp(-accelRate * dt));
           if (!gasHeld && !nitro && speedRef.current < 5) speedRef.current = 0;
           distRef.current += speedRef.current * dt;
@@ -1099,17 +1181,64 @@ export function QuizRacingGame({
         }
 
         {
-          const h = Math.min(dt, 0.032);
-          const steps = 2;
-          for (let i = 0; i < steps; i++) {
-            const dh = h / steps;
-            const acc = LANE_SPRING_K * (laneRef.current - laneVisualRef.current) - LANE_SPRING_C * laneVelRef.current;
-            laneVelRef.current += acc * dh;
-            laneVisualRef.current += laneVelRef.current * dh;
+          const phys = vehicleRef.current;
+          phys.x = laneVisualRef.current;
+          phys.v = laneVelRef.current;
+          const roadGrip = SURFACE_TUNE[roadSampleRef.current.surface].grip;
+          const drive = {
+            handling: hv,
+            surfaceGrip: (1 - 0.55 * puddleSlipRef.current) * roadGrip,
+            speedFactor: speedSteerFactor(speedRef.current, raceTune.cruiseSpeed, hv),
+            lateralForce:
+              steerModeRef.current === 'analog' && !reducedMotion
+                ? curveLateralForce(roadSampleRef.current.curve, speedRef.current / Math.max(1, raceTune.cruiseSpeed))
+                : 0,
+            slide: driftSlide(driftRef.current),
+          };
+          if (steerModeRef.current === 'analog') {
+            stepAnalog(phys, analogXRef.current, drive, dt);
+            laneRef.current = Math.max(0, Math.min(2, Math.round(phys.x)));
+            const driftEvent = stepDrift(
+              driftRef.current,
+              {
+                steer: phys.steer,
+                lateralVelocity: phys.v,
+                maxLateral: hv.maxLateralSpeed,
+                speedRatio: speedRef.current / Math.max(1, raceTune.cruiseSpeed),
+                wall: phys.wall !== 0,
+              },
+              dt,
+            );
+            if (driftEvent?.type === 'release') {
+              boostChargeRef.current = Math.min(3, +(boostChargeRef.current + driftEvent.charge * 0.6).toFixed(2));
+              sound.boost();
+              spawnTag(
+                driftEvent.perfect ? 'DRIFT SEMPURNA!' : 'DRIFT +TURBO',
+                pProjDrift().centerX,
+                playerY - 72 * vehScaleBase,
+                driftEvent.perfect ? '#fde047' : '#7dd3fc',
+              );
+            } else if (driftEvent?.type === 'spin') {
+              speedRef.current *= 0.74;
+              slowTimerRef.current = Math.max(slowTimerRef.current, 0.9);
+              shakeRef.current = Math.max(shakeRef.current, 0.5);
+              phys.v -= driftEvent.dir * 1.6;
+              sound.oops();
+              spawnTag('KEHILANGAN KENDALI', pProjDrift().centerX, playerY - 72 * vehScaleBase, '#fca5a5');
+            }
+          } else {
+            if (driftRef.current.active || driftRef.current.angle !== 0) resetDriftState(driftRef.current);
+            stepAssist(phys, laneRef.current, drive, dt);
           }
-          if (Math.abs(laneRef.current - laneVisualRef.current) < 0.002 && Math.abs(laneVelRef.current) < 0.02) {
-            laneVisualRef.current = laneRef.current;
-            laneVelRef.current = 0;
+          laneVisualRef.current = phys.x;
+          laneVelRef.current = phys.v;
+          wallCooldown = Math.max(0, wallCooldown - dt);
+          if (phys.wall !== 0 && speedRef.current > 0) {
+            speedRef.current *= Math.exp(-1.8 * dt);
+            if (phys.wallImpact > 1.2 && wallCooldown <= 0) {
+              wallCooldown = 0.5;
+              shakeRef.current = Math.max(shakeRef.current, 0.3);
+            }
           }
         }
 
@@ -1128,24 +1257,25 @@ export function QuizRacingGame({
             r.z = Math.round(trackLength * 0.805);
             continue;
           }
+          const gapToPlayer = r.z - distRef.current;
+          const stance = rivalStance(r.personality, gapToPlayer);
           if (animTime >= r.decisionAt) {
-            r.decisionAt = animTime + (isChase ? 1.45 : 2.1) + Math.random() * 1.4;
-            const candidates = [0, 1, 2].filter(cand => {
-              const playerClose = Math.abs(r.z - distRef.current) < 190 && cand === laneRef.current;
-              const peerClose = rivalsRef.current.some(
-                (other, oi) => oi !== ri && Math.abs(other.z - r.z) < 220 && Math.round(other.targetLane) === cand,
-              );
-              return !playerClose && !peerClose;
-            });
-            if (candidates.length > 0) {
-              r.targetLane = candidates[Math.floor(Math.random() * candidates.length)];
-            }
+            r.decisionAt = animTime + decisionInterval(r.personality, isChase, Math.random);
+            r.targetLane = pickTargetLane(
+              r.personality,
+              { z: r.z, lane: r.lane, targetLane: r.targetLane, chase: isChase },
+              { z: distRef.current, lane: laneVisualRef.current },
+              rivalsRef.current.filter((_, oi) => oi !== ri).map(o => ({ z: o.z, targetLane: o.targetLane })),
+              Math.random,
+            );
           }
           r.lane += (r.targetLane - r.lane) * (1 - Math.exp(-(isChase ? 4.8 : 3.9) * dt));
           const surgeWave = Math.sin(animTime * (isChase ? 1.3 : 0.92) + r.phase);
-          r.boosting = surgeWave > 0.64;
+          r.boosting = wantsBoost(r.personality, stance, gapToPlayer, surgeWave);
           const densityBonus = curZoneInfo.index === 1 ? 0.04 : curZoneInfo.index === 4 ? 0.03 : 0;
-          const rivalSpeed = raceTune.cruiseSpeed * (r.speedMult + densityBonus + surgeWave * 0.07 + (r.boosting ? 0.09 : 0));
+          const rivalSpeed =
+            raceTune.cruiseSpeed *
+            (r.speedMult + densityBonus + surgeWave * 0.05 + (r.boosting ? 0.09 : 0) + speedAdjust(r.personality, stance, gapToPlayer));
           r.z += rivalSpeed * dt;
           if (!isChase && r.z < distRef.current - 340) {
             r.z = distRef.current + visibleAhead * 0.88 + ri * 160;
@@ -1159,8 +1289,8 @@ export function QuizRacingGame({
             sound.boost();
             const rp = projectZ(distRef.current);
             spawnCheckpointBurst(rp.centerX, playerY - 40 * vehScaleBase, dpr * 0.8, false);
-            spawnTag('SALIP RIVAL +50', rp.centerX, playerY - 76 * vehScaleBase, '#fde047');
-            showDriveToast(true, 'Rival Tersalip!', '+50 poin & +50% Turbo');
+            spawnTag('SALIP BOSS +50', rp.centerX, playerY - 76 * vehScaleBase, '#fde047');
+            showDriveToast(true, 'Boss Tersalip!', '+50 poin & +50% Turbo');
           }
           if (r.z > trackLength - 85) r.z = trackLength - 85;
         }
@@ -1204,6 +1334,7 @@ export function QuizRacingGame({
           if (Math.abs(rel) < 44 && Math.abs(laneVisualRef.current - pud.lane) < 0.52) {
             pud.splashed = true;
             puddleSlipRef.current = 1;
+            laneVelRef.current += (Math.random() < 0.5 ? -1 : 1) * 0.9;
             const px = pProj.left + (pProj.roadW / 3) * (pud.lane + 0.5);
             spawnParticles(px, playerY + 14 * dpr, 8, '#bae6fd', 140 * dpr, 0.7);
             spawnTag('LICIN', px, playerY - 40 * vehScaleBase, '#bae6fd');
@@ -1214,7 +1345,7 @@ export function QuizRacingGame({
           mg.gapLane = getMovingGateGapLane(mg, animTime);
           if (mg.hit) continue;
           const rel = mg.z - distRef.current;
-          if (Math.abs(rel) < 34 && Math.round(laneVisualRef.current) !== mg.gapLane) {
+          if (Math.abs(rel) < 34 && Math.abs(laneVisualRef.current - mg.gapLane) > 0.46) {
             mg.hit = true;
             slowTimerRef.current = Math.max(slowTimerRef.current, raceTune.slowDuration * 0.9);
             shakeRef.current = 1;
@@ -1237,6 +1368,18 @@ export function QuizRacingGame({
             vibrate([32, 24, 32]);
             spawnParticles(pProj.left + (pProj.roadW / 3) * (ob.lane + 0.5), playerY, 10, '#fb923c', 180 * dpr);
             spawnTag('MELAMBAT', vxNow, playerY - 46 * vehScaleBase, '#fca5a5');
+          } else if (!ob.near && rel < 0 && rel > -70) {
+            ob.near = true;
+            if (isNearMiss(laneVisualRef.current - ob.lane)) {
+              const nm = nearMissRef.current;
+              const nowSec = performance.now() / 1000;
+              nm.count = nowSec - nm.at < 2.5 ? nm.count + 1 : 1;
+              nm.at = nowSec;
+              boostChargeRef.current = Math.min(3, +(boostChargeRef.current + 0.12 + Math.min(2, nm.count - 1) * 0.04).toFixed(2));
+              sound.snap();
+              spawnParticles(vxNow, playerY - 8 * dpr, 6, '#67e8f9', 140 * dpr);
+              spawnTag(nm.count > 1 ? `NEAR MISS x${nm.count}` : 'NEAR MISS', vxNow, playerY - 58 * vehScaleBase, '#67e8f9');
+            }
           }
         }
 
@@ -1441,6 +1584,27 @@ export function QuizRacingGame({
       }
 
       ctx.save();
+      refreshRoadView();
+
+      {
+        const speedRatioNow = speedRef.current / Math.max(1, st.diffProfile.quizRacing.cruiseSpeed);
+        const curveNow = reducedMotion ? 0 : roadSampleRef.current.curve;
+        if (!reducedMotion && st.phase === 'racing' && !st.paused) {
+          bgScrollRef.current += curveNow * speedRatioNow * dt * 34 * dpr;
+        }
+        const maxLat = handlingFor(st.vehicle).maxLateralSpeed;
+        const tiltTarget =
+          reducedMotion || !gfx.cameraTilt || st.phase !== 'racing' || st.paused
+            ? 0
+            : Math.max(-1, Math.min(1, laneVelRef.current / maxLat)) * -0.009 - curveNow * Math.min(1.2, speedRatioNow) * 0.008;
+        camTiltRef.current += (tiltTarget - camTiltRef.current) * (1 - Math.exp(-6 * dt));
+      }
+      if (Math.abs(camTiltRef.current) > 0.0004) {
+        ctx.translate(w / 2, h);
+        ctx.rotate(camTiltRef.current);
+        ctx.translate(-w / 2, -h);
+      }
+
       if (shakeRef.current > 0 && !reducedMotion) {
         const mag = shakeRef.current * 6 * dpr;
         ctx.translate(
@@ -1532,6 +1696,59 @@ export function QuizRacingGame({
       }
       ctx.closePath();
       ctx.fill();
+
+      {
+        const surfZ0 = distRef.current - 120;
+        const surfZ1 = distRef.current + visibleAhead;
+        const scroll = (animTime * 90) % 120;
+        for (const seg of roadTrack.segments) {
+          if (seg.surface === 'normal' || seg.end < surfZ0 || seg.start > surfZ1) continue;
+          const zA = Math.max(seg.start, surfZ0);
+          const zB = Math.min(seg.end, surfZ1);
+          for (let z = zA; z < zB; z += 70) {
+            const zn = Math.min(zB, z + 70);
+            const q0 = projectZ(z);
+            const q1 = projectZ(zn);
+            if (q1.y > h + 40 || q0.y < horizonY - 4) continue;
+            ctx.fillStyle =
+              seg.surface === 'wet'
+                ? 'rgba(186, 230, 253, 0.13)'
+                : seg.surface === 'mud'
+                  ? 'rgba(120, 72, 24, 0.5)'
+                  : 'rgba(250, 204, 21, 0.2)';
+            ctx.beginPath();
+            ctx.moveTo(q0.left, q0.y);
+            ctx.lineTo(q0.left + q0.roadW, q0.y);
+            ctx.lineTo(q1.left + q1.roadW, q1.y);
+            ctx.lineTo(q1.left, q1.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+          for (let z = Math.floor((zA - scroll) / 120) * 120 + scroll; gfx.surfaceDecor && z < zB; z += 120) {
+            if (z < zA) continue;
+            const q = projectZ(z);
+            if (q.y > h + 20 || q.y < horizonY) continue;
+            if (seg.surface === 'wet') {
+              ctx.fillStyle = 'rgba(224, 242, 254, 0.22)';
+              ctx.fillRect(q.left + q.roadW * 0.08, q.y, q.roadW * 0.84, Math.max(1, 2.4 * dpr * q.scale));
+            } else if (seg.surface === 'mud') {
+              ctx.fillStyle = 'rgba(66, 32, 6, 0.42)';
+              ctx.fillRect(q.left + q.roadW * (0.12 + ((z / 120) % 3) * 0.22), q.y, q.roadW * 0.2, Math.max(1.5, 4 * dpr * q.scale));
+            } else {
+              const cx = q.left + q.roadW * 0.5;
+              const cw = q.roadW * 0.3;
+              const ch = Math.max(2, 9 * dpr * q.scale);
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.8)';
+              ctx.lineWidth = Math.max(1.5, 3 * dpr * q.scale);
+              ctx.beginPath();
+              ctx.moveTo(cx - cw, q.y);
+              ctx.lineTo(cx, q.y - ch);
+              ctx.lineTo(cx + cw, q.y);
+              ctx.stroke();
+            }
+          }
+        }
+      }
       ctx.restore();
 
       for (const sp of branchSplitsRef.current) {
@@ -1649,7 +1866,7 @@ export function QuizRacingGame({
         }
       }
 
-      const propStep = 230;
+      const propStep = gfx.propStep;
       const maxPropZ = distRef.current + visibleAhead;
       const firstProp = Math.floor((distRef.current - 160) / propStep) * propStep;
       for (let z = Math.floor(maxPropZ / propStep) * propStep; z >= firstProp; z -= propStep) {
@@ -2238,7 +2455,7 @@ export function QuizRacingGame({
               ctx.font = `900 ${Math.max(8 * dpr, Math.round(10 * dpr * rp.scale))}px "Plus Jakarta Sans", sans-serif`;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText('RIVAL', rx, badgeY);
+              ctx.fillText('BOSS', rx, badgeY);
             }
           },
         });
@@ -2301,7 +2518,7 @@ export function QuizRacingGame({
         ctx.save();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.44)';
         ctx.lineWidth = 3 * dpr;
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < gfx.speedLines; i++) {
           const lx = ((i * 107 + 41) % Math.max(60, w - 30)) + 15;
           const ly = horizonY + ((animTime * 1350 * dpr + i * 160 * dpr) % Math.max(140, h - horizonY + 80)) - 40;
           ctx.beginPath();
@@ -2309,11 +2526,13 @@ export function QuizRacingGame({
           ctx.lineTo(lx, ly + 66 * dpr);
           ctx.stroke();
         }
-        const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, w * 0.72);
-        vig.addColorStop(0, 'rgba(250, 204, 21, 0)');
-        vig.addColorStop(1, 'rgba(245, 158, 11, 0.22)');
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, horizonY, w, h - horizonY);
+        if (gfx.vignette) {
+          const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, w * 0.72);
+          vig.addColorStop(0, 'rgba(250, 204, 21, 0)');
+          vig.addColorStop(1, 'rgba(245, 158, 11, 0.22)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, horizonY, w, h - horizonY);
+        }
         ctx.restore();
       }
 
@@ -2324,8 +2543,22 @@ export function QuizRacingGame({
         ctx.fillRect(vx + treadOff - 3 * dpr, playerY + 24 * vehScaleBase, 6 * dpr, 48 * dpr);
       }
 
+      const driftNow = driftRef.current;
+      if (driftNow.active && gfx.tireSmoke && !reducedMotion) {
+        smokeTimerRef.current -= dt;
+        if (smokeTimerRef.current <= 0) {
+          smokeTimerRef.current = 0.05;
+          spawnParticles(vx - 16 * vehScaleBase, playerY + 34 * vehScaleBase, 1, 'rgba(226, 232, 240, 0.7)', 36 * dpr, 0.35);
+          spawnParticles(vx + 16 * vehScaleBase, playerY + 34 * vehScaleBase, 1, 'rgba(226, 232, 240, 0.7)', 36 * dpr, 0.35);
+        }
+      }
+
       ctx.save();
       ctx.translate(vx + (hitFlash ? Math.sin(animTime * 55) * 6 * dpr : 0), playerY + suspBob);
+      if (!reducedMotion && st.phase === 'racing') {
+        const rollLimit = handlingFor(st.vehicle).maxLateralSpeed;
+        ctx.rotate(driftNow.angle + Math.max(-1, Math.min(1, laneVelRef.current / rollLimit)) * 0.05);
+      }
       if (st.phase === 'finished') {
         ctx.translate(0, Math.sin(animTime * 10) * -8 * dpr);
       }
@@ -2342,6 +2575,26 @@ export function QuizRacingGame({
         braking: !gasRef.current && boostTimerRef.current <= 0,
       });
       ctx.restore();
+
+      if (driftNow.active) {
+        const risk = driftRisk(driftNow);
+        const bw = 88 * dpr;
+        const bh = 9 * dpr;
+        const bx = vx - bw / 2;
+        const by = playerY + 58 * vehScaleBase;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+        ctx.beginPath();
+        ctx.roundRect(bx - 2 * dpr, by - 2 * dpr, bw + 4 * dpr, bh + 4 * dpr, 6 * dpr);
+        ctx.fill();
+        ctx.fillStyle = risk > 0.78 ? (Math.floor(animTime * 10) % 2 === 0 ? '#ef4444' : '#fca5a5') : driftNow.charge >= 0.7 ? '#facc15' : '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, Math.max(bh, bw * driftNow.charge), bh, 5 * dpr);
+        ctx.fill();
+        ctx.font = `900 ${10 * dpr}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(risk > 0.78 ? 'LEPAS!' : 'DRIFT', vx, by - 5 * dpr);
+      }
 
       for (const pt of pool) {
         const lifeRatio = Math.max(0, 1 - pt.life / pt.maxLife);
@@ -2426,7 +2679,7 @@ export function QuizRacingGame({
         ctx.save();
         ctx.strokeStyle = 'rgba(203, 213, 225, 0.34)';
         ctx.lineWidth = Math.max(1, 1.5 * dpr);
-        for (let r = 0; r < 26; r++) {
+        for (let r = 0; r < gfx.rainDrops; r++) {
           const rx = ((r * 137 + animTime * 120 * dpr) % (w + 40)) - 20;
           const ry = horizonY + ((animTime * 960 * dpr + r * 95 * dpr) % Math.max(160, h - horizonY + 40)) - 20;
           ctx.beginPath();
@@ -2450,7 +2703,7 @@ export function QuizRacingGame({
       ctx.fill();
       ctx.globalAlpha = 1;
 
-      const cloudShift = (distRef.current * 0.04) % (w + 180 * dpr);
+      const cloudShift = (((distRef.current * 0.04 + bgScrollRef.current * 0.6) % (w + 180 * dpr)) + (w + 180 * dpr)) % (w + 180 * dpr);
       ctx.fillStyle = curZone.cloud;
       for (let c = 0; c < 4; c++) {
         const cx = ((c * w * 0.32 - cloudShift) % (w + 180 * dpr) + (w + 180 * dpr)) % (w + 180 * dpr) - 90 * dpr;
@@ -2460,7 +2713,7 @@ export function QuizRacingGame({
         ctx.fill();
       }
 
-      const hillShift = (distRef.current * 0.1) % w;
+      const hillShift = (((distRef.current * 0.1 + bgScrollRef.current * 1.5) % w) + w) % w;
       if (curZone.id === 'neon') {
         ctx.fillStyle = curZone.farHill;
         const colW = 34 * dpr;
@@ -2525,8 +2778,11 @@ export function QuizRacingGame({
     if (phase !== 'racing' || paused) return;
     const now = performance.now();
     if (now < laneCooldownUntilRef.current) return;
-    const next = Math.max(0, Math.min(2, laneRef.current + delta));
-    if (next === laneRef.current) return;
+    const base = steerModeRef.current === 'analog' ? Math.max(0, Math.min(2, Math.round(laneVisualRef.current))) : laneRef.current;
+    const next = Math.max(0, Math.min(2, base + delta));
+    if (next === laneRef.current && steerModeRef.current === 'assist') return;
+    steerModeRef.current = 'assist';
+    analogXRef.current = 0;
     laneRef.current = next;
     laneCooldownUntilRef.current = now + LANE_INPUT_COOLDOWN_MS;
     sound.pick();
@@ -2656,6 +2912,13 @@ export function QuizRacingGame({
     laneRef.current = 1;
     laneVisualRef.current = 1;
     laneVelRef.current = 0;
+    steerModeRef.current = 'assist';
+    analogXRef.current = 0;
+    resetVehicleState(vehicleRef.current, 1);
+    resetDriftState(driftRef.current);
+    nearMissRef.current = { count: 0, at: -10 };
+    camTiltRef.current = 0;
+    bgScrollRef.current = 0;
     laneCooldownUntilRef.current = 0;
     speedRef.current = 0;
     boostTimerRef.current = 0;
@@ -2768,21 +3031,12 @@ export function QuizRacingGame({
           ariaLabel="Area joystick melayang Quiz Racing"
           haptic={prefs.haptic}
           onChange={vec => {
-            if (!vec.active || Math.abs(vec.x) < 0.22) {
-              joyLaneLockRef.current = 0;
+            if (!vec.active) {
+              analogXRef.current = 0;
               return;
             }
-            if (vec.x < -0.45 && joyLaneLockRef.current !== -1) {
-              joyLaneLockRef.current = -1;
-              shiftLane(-1);
-              vibrate(8);
-              flashSwipe('left');
-            } else if (vec.x > 0.45 && joyLaneLockRef.current !== 1) {
-              joyLaneLockRef.current = 1;
-              shiftLane(1);
-              vibrate(8);
-              flashSwipe('right');
-            }
+            steerModeRef.current = 'analog';
+            analogXRef.current = analogSteer(vec.x);
           }}
           onUpPull={() => {
             activateTurbo();
@@ -3134,7 +3388,7 @@ export function QuizRacingGame({
           ) : (
             <div className="gs-flick-hint-bar rounded-2xl px-3.5 py-2 text-[11px] sm:text-xs font-bold inline-flex items-center gap-2 max-w-[60vw]">
               {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4 text-emerald-300 shrink-0" /> : <Hand className="w-4 h-4 text-amber-300 shrink-0" />}
-              <span className="truncate">{prefs.mode === 'joystick' ? 'Tahan GAS · Joystick geser jalur · ↑ Turbo' : 'Tahan GAS · ← Geser jalur → · ↑ Turbo'}</span>
+              <span className="truncate">{prefs.mode === 'joystick' ? 'Tahan GAS · Joystick bebas · Belok tajam = Drift' : 'Tahan GAS · ← Geser jalur → · ↑ Turbo'}</span>
             </div>
           )}
 
@@ -3315,7 +3569,28 @@ export function QuizRacingGame({
             </button>
             <div className="gs-sand p-3.5 space-y-3 text-sm">
               <div className="space-y-1.5">
-                <ControlModeSwitch flickHint="Tahan tombol GAS agar melaju. Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tahan GAS agar melaju. Tombol panah kiri/kanan dan tombol Turbo di bawah layar." />
+                <ControlModeSwitch flickHint="Tahan tombol GAS agar melaju. Geser kiri/kanan untuk pindah jalur, geser ke atas untuk Turbo, atau ketuk sisi layar." buttonsHint="Tahan GAS agar melaju. Tombol panah kiri/kanan dan tombol Turbo di bawah layar." joystickHint="Sentuh dan geser kiri/kanan di mana saja untuk mengemudi bebas, tarik ke atas untuk Turbo. Lepas jari: kendaraan meluncur dan berhenti di tempat. Belok tajam sambil melaju untuk drift, lepas sebelum terlalu lama agar Turbo terisi." />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-semibold text-zinc-700">
+                  Kualitas Grafis{gfxPref === 'auto' ? ` · otomatis: ${GFX_LABEL[gfxLevel]}` : ''}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Kualitas grafis">
+                  {(['auto', 'low', 'medium', 'high'] as GfxPref[]).map(opt => (
+                    <button
+                      key={opt}
+                      type="button"
+                      aria-pressed={gfxPref === opt}
+                      onClick={() => {
+                        setGfxPref(opt);
+                        saveGfxPref(opt);
+                      }}
+                      className={`${gfxPref === opt ? 'gs-btn-primary' : 'gs-btn-secondary'} px-1 py-1.5 text-[11px] min-h-[38px]`}
+                    >
+                      {GFX_LABEL[opt]}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 font-medium text-zinc-800">

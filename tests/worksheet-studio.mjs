@@ -44,7 +44,7 @@ ok(await X.readXlsx(buf(Buffer.from('bukan zip sama sekali, hanya teks'))).then(
 
 // ---------- Markdown (hasil AI) ----------
 const p = X.prompt({ mode: 'md', level: 'SMP', topic: 'Ekosistem', goal: 'Memahami komponen', count: 5, kinds: ['mc', 'match'] });
-const fence = p.match(/```\n([\s\S]*?)\n```/); ok(!!fence, 'Prompt Markdown: memuat contoh format');
+const fence = p.match(/FORMAT[^\n]*\n```markdown\n([\s\S]*?)\n```/); ok(!!fence, 'Prompt Markdown: memuat contoh format');
 const rm = X.parseText('Berikut hasilnya:\n```markdown\n' + fence[1] + '\n```');
 ok(rm.format === 'Markdown' && rm.ws.title === 'Judul lembar kerja' && rm.ws.level === 'SMP' && rm.ws.subject === 'IPA' && rm.ws.idMode === 'nama', 'Markdown: judul dan data lembar dari contoh prompt');
 ok(rm.ws.blocks.length === 14 && rm.warnings.length === 0, 'Markdown: contoh prompt terbaca 14 blok tanpa peringatan: ' + rm.ws.blocks.length + ' ' + JSON.stringify(rm.warnings));

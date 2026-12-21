@@ -374,7 +374,7 @@
   // Grammar: "# Judul" | "## Bagian" | pertanyaan "N." / "N)" / "### N." | opsi "A." / "A)" | ANSWER:/JAWABAN:/KUNCI: ("A, C" = pilihan ganda kompleks) | PAIR: kiri = kanan (menjodohkan) | EXPLANATION:/PEMBAHASAN: | TYPE: | POINTS:
   QS.parseMarkdown = function (text) {
     var res = { title: '', questions: [], warnings: [], parser_version: QS.PARSER_VERSION };
-    var lines = String(text).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n'), section = '', cur = null, field = 'prompt';
+    var lines = String(text).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n').filter(function (l) { return !/^\s*```/.test(l); }), section = '', cur = null, field = 'prompt';
     var RQ = /^(?:#{1,4}\s*)?(\d{1,3})\s*[.)]\s+(.*)$/, RO = /^\s*(?:[-*]\s*)?\(?([A-Ha-h])[.)]\s+(.*)$/, RA = /^\s*(?:ANSWER|JAWABAN|KUNCI)\s*[:=]\s*(.*)$/i, RE = /^\s*(?:EXPLANATION|PEMBAHASAN)\s*[:=]\s*(.*)$/i, RT = /^\s*TYPE\s*:\s*(.*)$/i, RP = /^\s*(?:POINTS|SKOR|POIN)\s*:\s*(\d+(?:\.\d+)?)/i, RV = /^\s*(?:VIDEO|TAUTAN_VIDEO)\s*[:=]\s*(\S.*)$/i, RPR = /^\s*(?:PAIR|PASANGAN|JODOH)\s*[:=]\s*(\S.*)$/i;
     function multiAns(a) { a = String(a || '').trim(); return /^[A-H]([\s,;&]+(?:(?:dan|and)\s+)?[A-H])+$/i.test(a) || /^[A-H]{2,8}$/i.test(a); }
     function splitInline(t) {

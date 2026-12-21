@@ -51,7 +51,8 @@ export function buatPromptSoalAI(o: OpsiPromptSoal): string {
 
   let format = '';
   if (o.format === 'markdown') {
-    format = `Tulis SELURUH hasil di dalam SATU blok kode Markdown (diawali \`\`\`markdown dan diakhiri \`\`\`) agar mudah disalin. Jangan menaruh penjelasan di dalam blok kode.
+    format = `Balas dengan SATU blok kode Markdown saja: baris pertama \`\`\`markdown, lalu isi sesuai struktur di bawah, baris terakhir \`\`\`. Seluruh jawabanmu adalah blok kode itu, agar guru bisa menyalinnya utuh dengan tombol Salin.
+Jangan menulis apa pun sebelum atau sesudah blok kode (tanpa salam, pengantar, penutup, catatan, saran, atau pertanyaan balik) dan jangan menaruh penjelasan di dalam blok kode. Langsung mulai dengan "# IDENTITAS".
 Urutan: bagian "# IDENTITAS" lebih dulu, lalu "# DATA SOAL" berisi semua soal. Tiap soal memuat isian soal DAN isian kisi-kisinya (Elemen sampai Kesukaran).
 
 Struktur (ikuti persis, satu soal dipisah baris kosong dan garis ---):`;
@@ -119,7 +120,13 @@ ATURAN ISIAN
 - Kunci: PG satu huruf (contoh B). MCMA beberapa huruf (contoh A, C, E). KATEGORI urut per pernyataan (contoh Benar, Salah, Benar).
 - Skor: PG = 2, MCMA dan KATEGORI = 3.
 - Soal KATEGORI: hanya pernyataan A, B, C dan tambahkan baris "Label: Benar / Salah".
-- Nomor soal berurutan mulai dari 1.`;
+- Nomor soal berurutan mulai dari 1.${o.format === 'markdown' ? `
+
+PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan)
+- Jawabanmu hanya satu blok kode Markdown, tanpa teks lain di luarnya.
+- Jumlah soal tepat ${total}, bernomor 1 sampai ${total}, dan setiap soal punya Pembahasan serta semua isian kisi-kisi.
+- Kunci PG tersebar, jawaban MCMA minimal 2 huruf, KATEGORI punya 3 pernyataan.
+- Tidak ada huruf tebal (**), emoji, tabel, atau tautan gambar.` : ''}`;
 }
 
 export const URL_CLAUDE_AI = 'https://claude.ai/new';

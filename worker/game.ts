@@ -11,7 +11,7 @@ type SortItemRaw = { id: string; label: string; categoryIndex: number; points: n
 type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; x: number; y: number };
 type CampaignLevelRaw = { levelId: string; title: string; missionBrief: string; genre: GameGenre; questionIds: string[]; difficulty?: string; rewardStars: number; sortMode?: SortMode; raceVehicle?: RaceVehicle; escapeLives?: number; isFinalMission?: boolean };
 type CampaignWorldRaw = { worldId: string; order: number; title: string; description: string; themeId: string; gameTheme: string; accent: string; missionGoal: string; unlockRule: { type: string; minPct?: number }; reward: { badgeTitle: string; bonusStars: number; icon: string }; levels: CampaignLevelRaw[] };
-type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
+type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; pack?: string; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
 type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang'; campaign?: CampaignRaw };
 
 const GENRES = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d']);
@@ -230,6 +230,7 @@ function sanitizeCampaign(raw: unknown, missions: MissionRaw[]): CampaignRaw | u
     campaignId: /^[a-zA-Z0-9_-]{1,48}$/.test(String(rc.campaignId || '')) ? String(rc.campaignId) : `cmp-${uuid().slice(0, 8)}`,
     version: 1,
     mode: rc.mode === 'custom' ? 'custom' : 'auto',
+    ...(/^[a-z-]{1,24}$/.test(String(rc.pack || '')) ? { pack: String(rc.pack) } : {}),
     allowQuestionReuse: false,
     includeFinalMission: Boolean(rc.includeFinalMission),
     worlds,

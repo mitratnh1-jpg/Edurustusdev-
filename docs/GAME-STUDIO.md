@@ -15,14 +15,14 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 
 | Jalur | Tingkat | Siapa | Game | Game tersimpan | Sesi/bulan | Ruang kelas |
 | --- | --- | --- | --- | ---: | ---: | --- |
-| Paket Free | `free` | Tanpa akun, atau akun tanpa hak akses aktif | 1 game: Quiz Racing | 1 (di peramban) | Tanpa server | Tidak |
+| Paket Free | `free` | Tanpa akun, atau akun tanpa hak akses aktif | 1 game: Quiz Racing atau Petualangan Dunia (semua level balapan) | 1 (di peramban) | Tanpa server | Tidak |
 | Paket PRO | `terbatas` (PRO Terbatas) | PRO Gratis (`entitlement.trial = true`) | 4 game 2D | 2 | 30 | Tidak |
 | Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk Mystery Island 3D | 10 | 600 | 20 murid, 1 ruang, 90 menit |
 | Paket Khusus Game | `solo` (Paket Game Solo) | Fitur `game_studio_solo` (plan `gamesolo`) | Semua | 5 | 300 | Tidak |
 | Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 20 murid (+add-on 30/40/50/100) |
 
-- **Paket Free tidak memakai server.** Tanpa token akun dan petunjuk ruang kerja PRO (`localStorage edu.ruang` berisi `game-studio`), `App.tsx` langsung masuk mode Free dan tidak memanggil `/api/game/*` sama sekali (termasuk probe `templates`). Hanya Quiz Racing yang tampil, maks. 1 game, tersimpan di localStorage. Di server, tingkat `free` ditolak untuk semua permintaan tulis (402) dan batasnya 0 game, 0 sesi, jadi akun tanpa PRO pun tidak menulis ke D1.
-- **Halaman Free hanya Quiz Racing dan tanpa harga.** Pada tingkat `free` (`tier === 'free'` di `App.tsx`) tab **Paket** tidak ditampilkan dan tidak bisa dirender, sehingga tidak ada harga, perbandingan paket, atau daftar game paket lain. Kartu Pilih Game, filter, Katalog Template, pilihan Jenis Permainan, teks Editor, kolom Petunjuk dan Kategori Konsep (khusus game lain), serta prompt AI di Rancang Cepat semuanya hanya memuat Quiz Racing. Petualangan Dunia tidak muncul (`canCampaign` mensyaratkan bukan Free). Tab Paket tetap ada untuk PRO Terbatas ke atas, dan kartu Paket Free di sana tidak memuat harga.
+- **Paket Free tidak memakai server.** Tanpa token akun dan petunjuk ruang kerja PRO (`localStorage edu.ruang` berisi `game-studio`), `App.tsx` langsung masuk mode Free dan tidak memanggil `/api/game/*` sama sekali (termasuk probe `templates`). Hanya Quiz Racing yang tampil sebagai game (ditambah kartu Petualangan Dunia yang levelnya semua Quiz Racing), maks. 1 game, tersimpan di localStorage. Game contoh (`demo-*`) tidak dihitung dan diganti saat Free menyimpan game pertamanya. Di server, tingkat `free` ditolak untuk semua permintaan tulis (402) dan batasnya 0 game, 0 sesi, jadi akun tanpa PRO pun tidak menulis ke D1.
+- **Halaman Free hanya Quiz Racing dan tanpa harga.** Pada tingkat `free` (`tier === 'free'` di `App.tsx`) tab **Paket** tidak ditampilkan dan tidak bisa dirender, sehingga tidak ada harga, perbandingan paket, atau daftar game paket lain. Kartu Pilih Game, filter, Katalog Template, pilihan Jenis Permainan, teks Editor, kolom Petunjuk dan Kategori Konsep (khusus game lain), serta prompt AI di Rancang Cepat semuanya hanya memuat Quiz Racing. Petualangan Dunia muncul di Free dengan semua level dipaksa Quiz Racing (`allowedGenres` Free hanya `quiz-racing`). Tab Paket tetap ada untuk PRO Terbatas ke atas, dan kartu Paket Free di sana tidak memuat harga.
 - **Kirim nilai Paket Free** (`web/src/game-studio/kirimNilai.ts`, `components/SharePanel.tsx`, `components/StudentLinkView.tsx`):
   - Guru menekan ikon Bagikan di kartu game, mengisi jalur kirim (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menyalin tautan murid. Jalur kirim disimpan di `localStorage rutusdev.game-studio.kirim.v1`.
   - Tautan berbentuk `/tools/game-studio/#main=<base64url JSON>`. Bagian `#` tidak pernah dikirim ke server. Isi tautan disanitasi ulang saat dibuka (hanya Quiz Racing, maks. 20 soal, teks dipotong, jalur kirim divalidasi dengan `normWa`, `normEmail`, `normGrup`, `urlExec` dari `perangkat-ajar/materi/utils/kirimHasil.ts`).
@@ -41,13 +41,14 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 ## Paket Free: unduh HTML mandiri
 
 - Guru Free menekan ikon unduh di kartu game, mengisi jalur kirim nilai (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menekan **Unduh HTML game**. Tautan `#main=` tidak lagi ditawarkan di tampilan (tautan lama tetap bisa dibuka).
-- Berkas dibuat di peramban guru (`buatHtmlMandiri` di `kirimNilai.ts`): `pemain.js` (bundel IIFE React + Quiz Racing + CSS, sekitar 380 KB) disisipkan bersama data game dalam satu berkas `.html`. Bisa dibuka murid langsung dari berkas, tanpa server dan tanpa internet; internet hanya dipakai saat murid mengirim nilai.
+- Berkas dibuat di peramban guru (`buatHtmlMandiri` di `kirimNilai.ts`): `pemain.js` (bundel IIFE React + Quiz Racing + CSS, sekitar 500 KB) disisipkan bersama data game dalam satu berkas `.html`. Bisa dibuka murid langsung dari berkas, tanpa server dan tanpa internet; internet hanya dipakai saat murid mengirim nilai.
 - `pemain.js` dibangun otomatis oleh plugin `pemainGame` di `web/vite.config.ts` setelah build utama (`dist/tools/game-studio/pemain.js`), jadi perintah build tidak berubah.
 - Data di berkas disanitasi ulang saat dibuka (`rapikanDataMurid`). Kunci jawaban ada di dalam berkas, jadi untuk latihan, bukan ujian.
 
 ## Kontrol, layar penuh, orientasi
 
 - **Tombol atau Sentuh Jentik** untuk semua game, disimpan bersama di `localStorage rutusdev.game-studio.prefs.v1` (`controls.ts`, `ControlModeSwitch.tsx`): Adventure (sudah ada), Quiz Racing (geser pindah jalur, geser atas Turbo, ketuk sisi layar), Mystery Escape (jentik ke objek berikutnya, jentik atas memeriksa), Sort & Match (jentik kartu ke arah kotak kelompok), Pulau 3D (separuh kiri joystick mengambang, separuh kanan putar kamera, jentik atas lompat). Getar mengikuti setelan getar.
+- **Joystick Quiz Racing memakai kemudi analog** (posisi lateral kontinu dengan momentum, zona mati, batas jalan, dan karakter per kendaraan). Detail dan angka ada di `docs/QUIZ-RACING-2.md`; Tombol dan Jentik tetap memakai pindah jalur.
 - **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, berkas HTML Free). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
 - **Orientasi bebas:** tidak dikunci. Varian Tailwind `pendek` (landscape dengan tinggi maksimal 560 px) membuat panel mulai dua kolom dan Sort & Match berdampingan (kartu dan kotak kelompok).
 - **Tombol kembali:** game, editor, dan tab masuk riwayat peramban; tombol kembali ponsel menutup game atau editor dan kembali ke halaman sebelumnya. Tombol Kembali di dalam game langsung keluar.
@@ -59,7 +60,7 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 
 ## Petualangan Dunia dan Mystery Escape baru
 
-- Kartu **Petualangan Dunia** di Pilih Game (PRO Terbatas ke atas) menggabungkan beberapa game 2D menjadi peta dunia: dunia, level, bintang, lencana, dan Misi Terakhir. Konfigurasinya disimpan di `config.campaign` pada `edu_games.config_json`, jadi tanpa migrasi D1. Tiap level memakai ulang game yang sudah ada (`buildLevelGameRecord`), dan progres tampilan murid ada di `localStorage`.
+- Kartu **Petualangan Dunia** di Pilih Game (Free, PRO Terbatas, dan PRO; level mengikuti genre paket) menggabungkan beberapa game menjadi peta dunia: dunia, level, bintang, lencana, dan Misi Terakhir. Konfigurasinya disimpan di `config.campaign` pada `edu_games.config_json`, jadi tanpa migrasi D1. Tiap level memakai ulang game yang sudah ada (`buildLevelGameRecord`), dan progres tampilan murid ada di `localStorage`.
 - Mystery Escape kini punya lima ruang bertema, inventaris, benda tersembunyi, teka-teki, Pemulihan Konsep (jawaban salah tidak membuka kunci), XP Pengetahuan dan XP Keterampilan, karakter laki-laki atau perempuan dengan kemampuan sama, serta progres yang bertahan setelah muat ulang.
 - Prompt AI di Rancang Cepat kini per alur game dan tegas: AI diminta membalas Markdown saja, tanpa pengantar atau penutup, dan ditutup `## Selesai`, sehingga siap salin tempel. Penguraian tetap menerima jawaban AI yang kurang patuh.
 - Nilai tautan tugas bisa dimasukkan ke kolom nilai Hadir (lihat bagian berikut).

@@ -51,7 +51,7 @@ export const WORLD_THEMES: Record<WorldThemeId, WorldThemeDef> = {
   },
   'kota-digital': {
     id: 'kota-digital',
-    label: 'Kota Digital',
+    label: 'Kota Modern',
     shortLabel: 'Kota',
     gameTheme: 'sekolah',
     defaultGenre: 'platform',
@@ -83,7 +83,7 @@ export const WORLD_THEMES: Record<WorldThemeId, WorldThemeDef> = {
   },
   'jalur-data': {
     id: 'jalur-data',
-    label: 'Jalur Data',
+    label: 'Jalur Balap',
     shortLabel: 'Balap',
     gameTheme: 'bengkel',
     defaultGenre: 'quiz-racing',
@@ -99,7 +99,7 @@ export const WORLD_THEMES: Record<WorldThemeId, WorldThemeDef> = {
   },
   'menara-server': {
     id: 'menara-server',
-    label: 'Menara Server',
+    label: 'Menara Misteri',
     shortLabel: 'Menara',
     gameTheme: 'laboratorium',
     defaultGenre: 'mystery-escape',
@@ -211,23 +211,40 @@ const DEFAULT_WORLD_SEQUENCE: {
 }[] = [
   {
     themeId: 'kamp-pelatihan',
-    title: 'Kamp Pelatihan',
-    description: 'Kenali konsep dasar dan kelompokkan materi awal dengan cermat.',
-    missionGoal: 'Selesaikan misi pengelompokan konsep dasar',
-    badgeTitle: 'Lencana Rekrut',
-    genre: 'sort-match',
+    title: 'Gerbang Pengetahuan',
+    description: 'Pemanasan, pengenalan konsep, dan pemahaman dasar materi.',
+    missionGoal: 'Kenali konsep dasar dari materi',
+    badgeTitle: 'Lencana Pemula',
+    genre: 'quiz-racing',
+    raceVehicle: 'mobil',
   },
   {
     themeId: 'kota-digital',
-    title: 'Kota Koneksi',
-    description: 'Jelajahi distrik penghubung dan pecahkan tantangan penerapan.',
-    missionGoal: 'Lalui seluruh pos di kota penghubung',
-    badgeTitle: 'Lencana Navigator',
+    title: 'Kota Tantangan',
+    description: 'Uji pemahaman, hubungkan konsep, dan kelompokkan informasi.',
+    missionGoal: 'Kelompokkan konsep dengan tepat',
+    badgeTitle: 'Lencana Penjelajah',
+    genre: 'sort-match',
+  },
+  {
+    themeId: 'laboratorium-sains',
+    title: 'Zona Eksperimen',
+    description: 'Terapkan pengetahuan lewat simulasi, analisis kasus, dan eksperimen.',
+    missionGoal: 'Lalui seluruh pos eksperimen',
+    badgeTitle: 'Lencana Peneliti',
     genre: 'platform',
   },
   {
+    themeId: 'menara-server',
+    title: 'Menara Pemecahan Masalah',
+    description: 'Gabungkan beberapa kompetensi untuk memecahkan teka-teki di setiap lantai.',
+    missionGoal: 'Buka seluruh pintu menuju puncak menara',
+    badgeTitle: 'Lencana Pemecah Masalah',
+    genre: 'mystery-escape',
+  },
+  {
     themeId: 'jalur-data',
-    title: 'Jalur Data',
+    title: 'Jalur Cepat',
     description: 'Pacu kendaraanmu melewati checkpoint dan aktifkan turbo dengan jawaban tepat.',
     missionGoal: 'Capai garis finis dengan akurasi tinggi',
     badgeTitle: 'Lencana Pembalap',
@@ -235,47 +252,59 @@ const DEFAULT_WORLD_SEQUENCE: {
     raceVehicle: 'mobil',
   },
   {
-    themeId: 'menara-server',
-    title: 'Menara Server',
-    description: 'Pecahkan petunjuk terakhir untuk membuka semua ruangan menuju puncak menara.',
-    missionGoal: 'Buka seluruh pintu rahasia menara',
-    badgeTitle: 'Lencana Penjaga Menara',
-    genre: 'mystery-escape',
-  },
-  {
-    themeId: 'laboratorium-sains',
-    title: 'Laboratorium Sains',
-    description: 'Analisis setiap petunjuk eksperimen dan temukan jawaban yang akurat.',
-    missionGoal: 'Pecahkan seluruh teka-teki laboratorium',
-    badgeTitle: 'Lencana Peneliti',
-    genre: 'mystery-escape',
-  },
-  {
     themeId: 'pulau-tropis',
     title: 'Pulau Eksplorasi',
-    description: 'Lintasi pos-pos pulau tropis untuk menuntaskan misi lapangan.',
+    description: 'Lintasi pos-pos pulau untuk menuntaskan misi lapangan.',
     missionGoal: 'Kumpulkan seluruh bukti di setiap zona pulau',
-    badgeTitle: 'Lencana Penjelajah',
+    badgeTitle: 'Lencana Penjelajah Pulau',
     genre: 'platform',
   },
   {
     themeId: 'kerajaan-kuno',
-    title: 'Kerajaan Kuno',
-    description: 'Susun ulang pengetahuan klasik untuk membuka gerbang istana.',
-    missionGoal: 'Klasifikasikan artefak konsep dengan tepat',
-    badgeTitle: 'Lencana Sejarawan',
+    title: 'Kerajaan Pengetahuan',
+    description: 'Susun ulang pengetahuan untuk membuka gerbang istana.',
+    missionGoal: 'Klasifikasikan konsep dengan tepat',
+    badgeTitle: 'Lencana Cendekia',
     genre: 'sort-match',
   },
   {
     themeId: 'luar-angkasa',
     title: 'Stasiun Orbit',
-    description: 'Melaju kencang di lintasan orbit sambil menuntaskan tantangan akhir.',
+    description: 'Melaju kencang di lintasan orbit sambil menuntaskan tantangan lanjutan.',
     missionGoal: 'Tuntaskan checkpoint orbit menuju stasiun utama',
     badgeTitle: 'Lencana Komandan',
     genre: 'quiz-racing',
     raceVehicle: 'roket',
   },
 ];
+
+export interface AdventurePack {
+  id: string;
+  label: string;
+  adventure: string;
+  story: string;
+  worlds: [string, string, string, string];
+  final: string;
+}
+
+export const ADVENTURE_PACKS: AdventurePack[] = [
+  { id: 'umum', label: 'Universal (semua mapel)', adventure: 'Petualangan Belajar', story: 'Jelajahi dunia demi dunia, kumpulkan bintang dan lencana, lalu taklukkan Arena Mastery.', worlds: ['Gerbang Pengetahuan', 'Kota Tantangan', 'Zona Eksperimen', 'Menara Pemecahan Masalah'], final: 'Arena Mastery' },
+  { id: 'matematika', label: 'Matematika', adventure: 'Kerajaan Angka', story: 'Kerajaan Angka kehilangan rumusnya. Pecahkan pola dan hitungan untuk memulihkannya.', worlds: ['Gerbang Angka', 'Kota Angka', 'Laboratorium Pola', 'Menara Logika'], final: 'Arena Hitung' },
+  { id: 'bahasa-indonesia', label: 'Bahasa Indonesia', adventure: 'Labirin Literasi', story: 'Temukan kata, susun kalimat, dan baca petunjuk cerita untuk keluar dari labirin.', worlds: ['Gerbang Kata', 'Labirin Literasi', 'Taman Kalimat', 'Menara Cerita'], final: 'Arena Bahasa' },
+  { id: 'bahasa-inggris', label: 'Bahasa Inggris', adventure: 'Global Mission', story: 'Selesaikan misi di berbagai kota dunia dengan kosakata, kalimat, dan percakapan.', worlds: ['Gateway Vocabulary', 'Global City', 'Grammar Lab', 'Dialogue Tower'], final: 'Mastery Arena' },
+  { id: 'ipa', label: 'IPA', adventure: 'Ekspedisi Sains', story: 'Ikuti ekspedisi para ilmuwan, uji hipotesis, dan temukan jawaban lewat eksperimen.', worlds: ['Gerbang Sains', 'Kota Ilmuwan', 'Laboratorium Eksperimen', 'Menara Hipotesis'], final: 'Arena Penemu' },
+  { id: 'ips', label: 'IPS', adventure: 'Ekspedisi Peradaban', story: 'Telusuri jejak peradaban, pahami sebab dan akibat, lalu simpulkan perubahannya.', worlds: ['Gerbang Nusantara', 'Kota Peradaban', 'Jalur Rempah', 'Menara Perubahan'], final: 'Arena Dunia' },
+  { id: 'informatika', label: 'Informatika', adventure: 'Cyber Challenge', story: 'Amankan sistem, telusuri data, dan pecahkan tantangan siber di setiap lapisan.', worlds: ['Gerbang Digital', 'Kota Siber', 'Jalur Data', 'Menara Server'], final: 'Arena Cyber' },
+  { id: 'sejarah', label: 'Sejarah', adventure: 'Mesin Waktu', story: 'Naiki mesin waktu, kenali tokoh, susun kronologi, dan pecahkan misteri peristiwa.', worlds: ['Gerbang Waktu', 'Kota Kuno', 'Lorong Peristiwa', 'Menara Kronologi'], final: 'Arena Sejarawan' },
+  { id: 'pjok', label: 'PJOK', adventure: 'Arena Strategi', story: 'Latih pengetahuan olahraga, atur strategi, dan raih gelar juara.', worlds: ['Gerbang Latihan', 'Kota Atlet', 'Lapangan Strategi', 'Menara Kebugaran'], final: 'Arena Juara' },
+  { id: 'produktif-smk', label: 'Produktif SMK', adventure: 'Workshop Simulator', story: 'Kenali komponen, pilih alat, diagnosis masalah, lalu selesaikan kasus pekerjaan.', worlds: ['Gerbang Keselamatan', 'Kota Komponen', 'Bengkel Diagnosis', 'Menara Prosedur'], final: 'Arena Uji Kompetensi' },
+];
+
+export const DEFAULT_PACK_ID = 'umum';
+
+export function packById(id?: string): AdventurePack {
+  return ADVENTURE_PACKS.find(p => p.id === id) || ADVENTURE_PACKS[0];
+}
 
 export function recommendWorldCount(questionCount: number): { min: number; max: number; recommended: number } {
   if (questionCount <= 10) return { min: 1, max: 2, recommended: questionCount >= 6 ? 2 : 1 };
@@ -344,6 +373,7 @@ export function buildAutoCampaign(params: {
   includeFinalMission?: boolean;
   allowQuestionReuse?: boolean;
   allowedGenres?: GameGenre[];
+  pack?: string;
 }): CampaignConfig {
   const all = params.missions.filter(Boolean);
   const includeFinal = Boolean(params.includeFinalMission && all.length >= 6);
@@ -353,6 +383,7 @@ export function buildAutoCampaign(params: {
   const rec = recommendWorldCount(missions.length);
   const count = Math.max(1, Math.min(includeFinal ? 7 : 8, Math.min(Math.max(1, missions.length), params.worldCount || rec.recommended)));
   const allowReuse = false;
+  const pack = packById(params.pack);
 
   const base = Math.floor(missions.length / count);
   const rem = missions.length % count;
@@ -363,14 +394,15 @@ export function buildAutoCampaign(params: {
     const take = base + (i < rem ? 1 : 0);
     const slice = missions.slice(cursor, cursor + take);
     cursor += take;
-    const preset = DEFAULT_WORLD_SEQUENCE[i % DEFAULT_WORLD_SEQUENCE.length];
+    const base0 = DEFAULT_WORLD_SEQUENCE[i % DEFAULT_WORLD_SEQUENCE.length];
+    const preset = i < pack.worlds.length ? { ...base0, title: pack.worlds[i] } : base0;
     const themeDef = WORLD_THEMES[preset.themeId];
     const suggestedGenre = fitGenre(i < 4 ? preset.genre : recommendGenreForSlice(slice, preset.genre), slice, params.allowedGenres);
     const worldId = `w${i + 1}`;
     const levels: CampaignLevel[] = [
       {
         levelId: `${worldId}-l1`,
-        title: `Misi ${preset.title}`,
+        title: `Misi Dunia ${i + 1}`,
         missionBrief: preset.missionGoal,
         genre: suggestedGenre,
         questionIds: slice.map(m => m.id),
@@ -408,8 +440,8 @@ export function buildAutoCampaign(params: {
     worlds.push({
       worldId: finalWorldId,
       order: worlds.length + 1,
-      title: 'Misi Terakhir',
-      description: 'Tantangan pamungkas dengan soal baru dari materi yang sama.',
+      title: pack.final,
+      description: 'Ujian akhir dengan soal pamungkas dari materi yang sama.',
       themeId: 'kerajaan-kuno',
       gameTheme: finalTheme.gameTheme,
       accent: finalTheme.accent,
@@ -441,6 +473,7 @@ export function buildAutoCampaign(params: {
     campaignId: params.campaignId || `cmp-${Date.now().toString(36)}`,
     version: 1,
     mode: 'auto',
+    pack: pack.id,
     allowQuestionReuse: allowReuse,
     includeFinalMission: includeFinal,
     worlds,
@@ -780,6 +813,32 @@ export function buildLevelGameRecord(
     config: cfg,
   };
 }
+
+const contohSoal = (id: string, kategori: string, prompt: string, options: string[], correctIndex: number, explanation: string, hint: string): Mission => ({
+  id,
+  title: prompt.replace(/\s*\.{3}$/, '').slice(0, 40),
+  kind: 'mcq',
+  category: kategori,
+  prompt,
+  options,
+  correctIndex,
+  points: 100,
+  explanation,
+  hint,
+  x: 460,
+  y: 520,
+});
+
+export const UMUM_STARTER_MISSIONS: Mission[] = [
+  contohSoal('u1', 'Matematika', 'Hasil dari 7 x 8 adalah ...', ['54', '56', '58', '64'], 1, '7 x 8 = 56.', 'Ingat tabel perkalian 7.'),
+  contohSoal('u2', 'IPA', 'Planet terbesar di tata surya adalah ...', ['Mars', 'Bumi', 'Jupiter', 'Venus'], 2, 'Jupiter adalah planet terbesar di tata surya.', 'Planet gas raksasa.'),
+  contohSoal('u3', 'Bahasa', 'Sinonim kata "cerdas" adalah ...', ['Pandai', 'Malas', 'Lambat', 'Takut'], 0, 'Cerdas dan pandai memiliki arti yang sama.', 'Kata dengan makna sama.'),
+  contohSoal('u4', 'Sejarah', 'Proklamasi kemerdekaan Indonesia dibacakan pada tanggal ...', ['17 Agustus 1945', '1 Juni 1945', '28 Oktober 1928', '10 November 1945'], 0, 'Proklamasi dibacakan pada 17 Agustus 1945.', 'Hari kemerdekaan.'),
+  contohSoal('u5', 'Matematika', 'Keliling persegi dengan sisi 6 cm adalah ...', ['12 cm', '24 cm', '36 cm', '18 cm'], 1, 'Keliling = 4 x sisi = 4 x 6 = 24 cm.', 'Empat sisi sama panjang.'),
+  contohSoal('u6', 'IPA', 'Gas yang paling dibutuhkan manusia untuk bernapas adalah ...', ['Nitrogen', 'Karbon dioksida', 'Oksigen', 'Helium'], 2, 'Manusia menghirup oksigen untuk respirasi.', 'Dihasilkan tumbuhan.'),
+  contohSoal('u7', 'Bahasa', 'Kalimat yang menggunakan huruf kapital dengan benar adalah ...', ['saya tinggal di jakarta.', 'Saya tinggal di Jakarta.', 'saya Tinggal di jakarta.', 'Saya tinggal di jakarta.'], 1, 'Huruf kapital dipakai di awal kalimat dan nama kota.', 'Awal kalimat dan nama tempat.'),
+  contohSoal('u8', 'Sejarah', 'Candi Borobudur adalah peninggalan kerajaan bercorak ...', ['Islam', 'Buddha', 'Kristen', 'Konghucu'], 1, 'Borobudur dibangun pada masa Wangsa Syailendra yang bercorak Buddha.', 'Bangunan stupa.'),
+];
 
 export const NETWORK_CAMPAIGN_MISSIONS: Mission[] = [
   { id: 'n1', title: 'Router', kind: 'mcq', category: 'Koneksi & Jaringan', prompt: 'Perangkat yang menghubungkan dua atau lebih jaringan berbeda adalah ...', options: ['Router', 'Monitor', 'Printer', 'Scanner'], correctIndex: 0, points: 100, explanation: 'Router meneruskan paket data antar jaringan yang berbeda alamat IP.', hint: 'Gerbang utama antarjaringan.', x: 460, y: 520 },

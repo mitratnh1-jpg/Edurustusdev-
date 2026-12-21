@@ -571,6 +571,16 @@ ok(
   'kampanye disanitasi: id asing dibuang, soal ganda lintas dunia dibuang, dunia kosong dihapus',
 );
 
+const packPayload = (title, pack) => { const x = campaignPayload(title, ['quiz-racing', 'sort-match']); x.config.campaign.pack = pack; return x; };
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(packPayload('Kerajaan Angka', 'matematika')) });
+j = await r.json();
+ok(r.status === 201 && JSON.parse(db.prepare('SELECT config_json FROM edu_games WHERE id = ?').get(j.id).config_json).campaign.pack === 'matematika', 'tema petualangan (pack) valid tersimpan di kampanye');
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(packPayload('Pack liar', '<b>x</b>')) });
+j = await r.json();
+ok(r.status === 201 && !('pack' in JSON.parse(db.prepare('SELECT config_json FROM edu_games WHERE id = ?').get(j.id).config_json).campaign), 'tema petualangan tidak valid dibuang saat disanitasi');
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_TRIAL), body: JSON.stringify(packPayload('Petualangan Terbatas', 'umum')) });
+ok(r.status === 201, 'PRO Terbatas dapat menyimpan Petualangan Dunia yang memuat level 2D');
+
 r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ gameId: campGameId }) });
 j = await r.json();
 const campSessionId = j.sessionId;

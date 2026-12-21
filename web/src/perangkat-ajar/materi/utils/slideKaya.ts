@@ -630,7 +630,7 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
   ];
   const baris = kamus.filter(([j]) => pakai.has(j)).map(([, t]) => t);
   return [
-    'Kamu adalah asisten guru yang menyusun isi slide pembelajaran. Tulis HANYA teks slide dalam FORMAT di bawah. Jangan memakai JSON, tabel markdown, kode, pembuka, atau penutup.',
+    'Kamu adalah asisten guru yang menyusun isi slide pembelajaran. Kerjakan langsung tanpa bertanya balik; bila data kurang, buat asumsi yang wajar. Hasilnya hanya teks slide dalam FORMAT di bawah (bukan JSON, bukan tabel, bukan HTML).',
     '',
     o.konteksUnit ? `KONTEKS PEMBELAJARAN:\n${o.konteksUnit.trim()}` : '',
     `PERMINTAAN GURU:\n${o.permintaan.trim() || '(guru belum menulis permintaan; susun slide yang sesuai konteks di atas)'}`,
@@ -647,8 +647,18 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     '- Pilihan gerak ilustrasi: ' + DAFTAR_GERAK.join(', ') + '.',
     '- Garis tegak "|" hanya pemisah bagian; jangan dipakai di dalam kalimat. Setiap elemen harus muat dalam SATU baris (tanpa enter di tengah).',
     '',
-    'CONTOH KELUARAN:',
+    '',
+    'ATURAN KELUARAN (WAJIB, GURU AKAN MENYALIN JAWABANMU APA ADANYA):',
+    '- Balas dengan SATU blok kode saja: baris pertama ```text, isi slide sesuai FORMAT, baris terakhir ```. Seluruh jawabanmu adalah blok kode itu.',
+    '- Jangan menulis apa pun sebelum atau sesudah blok kode: tanpa salam, pengantar, penutup, catatan, saran, atau pertanyaan balik.',
+    '- Baris pertama di dalam blok kode harus [Slide]. Jangan memakai tabel, HTML, atau emoji di luar elemen [Ilustrasi].',
+    '',
+    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan): hanya satu blok kode tanpa teks di luarnya; setiap slide diawali [Slide]; setiap elemen satu baris; nama ikon [Ilustrasi] dari daftar.',
+    '',
+    'CONTOH KELUARAN (salin strukturnya, ganti isinya):',
+    '```text',
     CONTOH_KAYA,
+    '```',
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
 }
 

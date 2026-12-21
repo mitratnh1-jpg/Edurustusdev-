@@ -18,11 +18,25 @@ GameRecord (config.campaign berisi dunia dan level)
 - `components/AdventureBuilder.tsx`: editor Petualangan Dunia (Otomatis atau Atur Sendiri), bank soal tertutup bawaan, panel Isi Soal dari Materi (prompt AI), pratinjau peta.
 - `components/GenreArt.tsx`: ilustrasi kartu Petualangan Dunia (`genre="petualangan"`) di Pilih Game.
 
+## 1a. Dua jalur: Dunia Universal dan Petualangan Sendiri
+
+- Mesin satu, jalur dua. Saat guru menekan kartu Petualangan Dunia, `AdventureBuilder` menampilkan pilihan: **Gunakan Dunia Universal** atau **Buat Petualangan Sendiri**. Keduanya menghasilkan `config.campaign` yang sama; bedanya hanya `mode` (`auto` atau `custom`), jadi bug dan XP berlaku sama dan tidak ada engine kedua.
+- **Dunia Universal** (`mode: auto`): dunia tidak terikat mapel. Urutan bawaan di `campaign.ts` (`DEFAULT_WORLD_SEQUENCE`): Gerbang Pengetahuan, Kota Tantangan, Zona Eksperimen, Menara Pemecahan Masalah, lalu dunia lanjutan, ditutup dunia ujian akhir (Arena Mastery). Guru memilih **tema petualangan** (`ADVENTURE_PACKS`: Universal, Matematika, Bahasa Indonesia, Bahasa Inggris, IPA, IPS, Informatika, Sejarah, PJOK, Produktif SMK) yang hanya mengganti nama dunia, nama petualangan, dan cerita pembuka. Isi soal tetap dari materi guru lewat prompt AI. Contoh awal (`UMUM_STARTER_MISSIONS`) lintas mapel, bukan lagi soal jaringan.
+- **Petualangan Sendiri** (`mode: custom`): guru menulis cerita (maks. 300 karakter, disimpan di `GameRecord.instructions` dan tampil di peta), lalu mengubah nama dunia, tema visual, urutan, aturan buka, lencana, dan game tiap dunia. Mengubah nama atau urutan dunia pada jalur Universal otomatis berpindah ke mode `custom`.
+- `config.campaign.pack` (opsional, `^[a-z-]{1,24}$`, disanitasi di `worker/game.ts`) menyimpan tema yang dipilih agar Susun Ulang Otomatis konsisten saat editor dibuka lagi. Tanpa migrasi D1 karena disimpan dalam JSON konfigurasi yang sudah ada.
+- Nama tema visual dunia dibuat netral (`Kota Modern`, `Jalur Balap`, `Menara Misteri`); id tema tetap agar data lama aman.
+
+## 1b. Petualangan Dunia di Paket Free (berkas HTML mandiri)
+
+- Free tidak memakai server, jadi kampanye dibawa ke murid lewat berkas HTML mandiri. `dataMurid` menambah `cp` (kampanye) dan `rapikanDataMurid` mensanitasinya di sisi murid (`rapikanKampanye`): maks. 8 dunia, 4 level, id soal harus ada, tidak boleh dipakai dua kali, semua level dipaksa Quiz Racing.
+- `StudentLinkView` mendapat tahap `peta`: peta dunia (`WorldMapView`), level dimainkan dengan Quiz Racing lewat `buildLevelGameRecord`, progres murid di `localStorage` perangkat. Setelah semua level selesai, hasil gabungan (skor, benar, salah, waktu) muncul di layar hasil dengan jalur kirim yang sama seperti Quiz Racing biasa (Spreadsheet, WhatsApp, email).
+- Batas Free tetap 1 game. Game contoh (`demo-*`) tidak dihitung dan diganti saat Free menyimpan game pertamanya.
+
 ## 2. Aturan yang menjaga nilai tetap adil
 
 - Setiap soal hanya boleh ada di satu level. `buildAutoCampaign` membagi soal tanpa pengulangan dan Misi Terakhir memakai soal pamungkas tersendiri (sekitar 20 persen, minimal 6 soal di bank). Server membuang `questionIds` ganda lintas dunia (`sanitizeCampaign`), jadi skor tidak bisa dihitung dua kali.
 - Level Sort & Match hanya dipakai bila level itu punya minimal 2 kategori nyata dan judul konsep. Selain itu genre otomatis menjadi Mystery Escape (`fitGenre`, `canSortSlice`). Penilaian kartu level Sort & Match dilakukan server dari kategori soal (`campaignSortItem`), jadi mode API tidak pernah mendapat 400.
-- Paket menentukan genre: Free tidak melihat Petualangan Dunia. PRO Terbatas hanya level 2D. Level 3D hanya Paket PRO ke atas. Server memeriksa semua genre level (`anyGenreDenied`) saat simpan, mulai solo, buat ruang, buat tautan, dan putar token.
+- Paket menentukan genre, bukan akses fitur: Free memakai Petualangan Dunia dengan semua level Quiz Racing, PRO Terbatas hanya level 2D. Level 3D hanya Paket PRO ke atas. Server memeriksa semua genre level (`anyGenreDenied`) saat simpan, mulai solo, buat ruang, buat tautan, dan putar token.
 - Kunci jawaban tetap tidak keluar ke murid: `publicConfig` meneruskan `campaign` tanpa `correctIndex` atau pembahasan.
 - Progres level di perangkat murid hanya tampilan. Yang dinilai server tetap jawaban per soal. Bila murid membuka ulang tautan tugas atau ruang kelas, level yang semua soalnya sudah dijawab ditandai selesai dari `answered_ids` server.
 - Hasil gabungan dikirim sekali saat semua level selesai: ke server (`finish`) pada tautan tugas, ruang kelas, dan solo API, atau ke Laporan lokal pada mode lokal. Level yang belum semua selesai tidak membuat hasil sendiri.

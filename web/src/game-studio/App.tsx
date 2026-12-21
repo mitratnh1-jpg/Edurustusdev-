@@ -186,9 +186,9 @@ export function App() {
   const allowedGenres = genresForTier(tier, quota?.limits.genres);
   const gameAllowed = (g: GameRecord) => {
     if (!allowedGenres.includes(resolveGenre(g.config, g.genre))) return false;
-    return !isCampaignGame(g) || (tier !== 'free' && campaignGenres(g).every(x => allowedGenres.includes(x)));
+    return !isCampaignGame(g) || campaignGenres(g).every(x => allowedGenres.includes(x));
   };
-  const canCampaign = tier !== 'free' && allowedGenres.filter(x => x !== 'mystery-island-3d').length >= 2;
+  const canCampaign = allowedGenres.length > 0;
   const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
   const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || tier !== 'free') && (item.id !== 'plans' || tier !== 'free'));
 
@@ -414,15 +414,17 @@ export function App() {
       return;
     }
     const isNew = !store.games.some(g => g.id === game.id);
-    if (tier === 'free' && isNew && games.length >= 1) {
-      flash('Paket Free hanya menyimpan 1 game Quiz Racing. Ubah game yang ada, atau masuk akun PRO untuk menambah game.');
+    const contohFree = tier === 'free' && isNew ? games.filter(g => g.id.startsWith('demo-')) : [];
+    if (tier === 'free' && isNew && games.length - contohFree.length >= 1) {
+      flash('Paket Free hanya menyimpan 1 game (Quiz Racing atau Petualangan Dunia). Ubah game yang ada, atau masuk akun PRO untuk menambah game.');
       return;
     }
     if (!gameAllowed(game)) {
       flash(`Jenis game ini tidak termasuk ${TIER_LABEL[tier]}.`);
       return;
     }
-    const next = upsertGame(store, game);
+    const dasar = contohFree.reduce((acc, g) => removeGame(acc, g.id), store);
+    const next = upsertGame(dasar, game);
     setStore(next);
     setEditingGame(null);
     setTab('library');
@@ -1103,7 +1105,7 @@ export function App() {
                     <span className="absolute top-2 right-2 rounded-full bg-[#fde047] border border-[#1b216a] px-1.5 py-0.5 text-[9px] font-black text-[#1b216a]">BARU</span>
                     <GenreArt genre="petualangan" />
                     <span className="font-extrabold text-sm text-[#080b14] break-words">Petualangan Dunia</span>
-                    <span className="text-xs text-zinc-600 line-clamp-2">Rangkai beberapa game jadi peta dunia berurutan dengan lencana dan Misi Terakhir.</span>
+                    <span className="text-xs text-zinc-600 line-clamp-2">Satu petualangan untuk semua mapel: dunia universal atau buatan sendiri, dengan lencana dan ujian akhir.</span>
                   </button>
                 )}
                 {genreCatalog.map(gc => (
@@ -1128,9 +1130,9 @@ export function App() {
               <p className="min-w-0 break-words">
                 <b>{TIER_LABEL[tier]}</b>
                 {tier === 'free'
-                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game Quiz Racing tersimpan di peramban ini. Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
+                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game tersimpan di peramban ini: Quiz Racing atau Petualangan Dunia (semua level berupa balapan). Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
                   : tier === 'terbatas'
-                    ? ': kuota coba dari PRO Gratis. Empat game 2D terbuka, tanpa mode 3D dan ruang kelas.'
+                    ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka, tanpa mode 3D dan ruang kelas.'
                     : tier === 'pro'
                       ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk Mystery Island 3D dan ruang kelas.')
                       : tier === 'solo'
@@ -1245,7 +1247,7 @@ export function App() {
                                 <Share2 className="w-4 h-4" />
                               </button>
                             )}
-                            {dataMode === 'local' && gGenre === 'quiz-racing' && !isCamp && (
+                            {dataMode === 'local' && gGenre === 'quiz-racing' && (!isCamp || campaignGenres(g).every(x => x === 'quiz-racing')) && (
                               <button
                                 type="button"
                                 onClick={() => setShareGame(g)}
