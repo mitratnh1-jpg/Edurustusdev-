@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **SEO, privasi cookie, dan meta halaman publik.** Judul halaman pilar dipendekkan tanpa kata menggantung (`judulPilar` di `worker/public.ts`). Kebijakan Privasi diberi bagian Cookie dan penyimpanan peramban, dan baris jaringan iklan hanya tampil bila iklan aktif. Deskripsi meta Game Studio, Quiz Studio, dan SADIRA dipangkas ke ≤160 karakter, dan judul `/tools/game-studio/` dibedakan dari `/apps/game-studio/`. Migrasi D1 `0045_seo_deskripsi_rapi.sql` (idempotent) memperbarui deskripsi SEO Game Studio (sebelumnya masih "1 game Quiz Racing") dan Lesson Planner. Uji baru di `tests/smoke.mjs`. Rekomendasi dasbor Cloudflare dan konten ada di `docs/ADSENSE.md`. **Deploy:** `npx wrangler d1 migrations apply` lalu deploy Worker. Tanpa dependensi baru.
 - **Library Template siap pakai dan perapian UI PRO.**
   - **Template kurikulum (560):** 140 topik SD sampai SMK kini berisi materi sungguhan di `web/src/akun/isi/` (ringkasan, 3 konsep kunci, contoh, 4 soal pilihan ganda berpembahasan, 3 pasangan menjodohkan). Slide mendapat halaman Materi, Konsep Kunci, Contoh, Cek Pemahaman, dan Pembahasan; kuis menjadi 7 soal (4 PG, 1 menjodohkan, 2 uraian); LKPD mendapat bacaan, 3 PG, dan 1 menjodohkan. Kunci A–D seimbang (140 per huruf). Empat contoh LKPD bawaan Worksheet Studio juga diberi bacaan dan soal.
   - **Template game (9):** masing-masing 8 pos misi bermateri dengan pembahasan (`templateMisi.ts`); Sort & Match 10 item. Posisi dan lebar dunia tetap dalam batas klem server.

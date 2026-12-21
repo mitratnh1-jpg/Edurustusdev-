@@ -37,3 +37,12 @@ Berkas `deploy/ads.txt.root-rutusdev.com` adalah isi untuk `https://rutusdev.com
 
 ## Mode persetujuan `otomatis`
 Pengunjung EEA/Inggris/Swiss (dari negara yang dilihat Cloudflare lewat `/api/public/region`, tanpa disimpan) memakai pesan privasi Google; pengunjung lain memakai spanduk situs. Aktifkan **Privasi & pesan** di AdSense dan publikasikan pesan GDPR agar jalur EEA bekerja. Spanduk situs bukan CMP TCF.
+
+## Pemeriksaan sebelum mendaftar (Desember 2026)
+- Kebijakan Privasi kini punya bagian `#cookie` (penyimpanan lokal, cookie keamanan Cloudflare `__cf_bm`/`cf_clearance`, cookie Masuk dengan Google `g_state`). Baris jaringan iklan di "Pihak ketiga" dan bagian `#iklan` hanya tampil bila iklan aktif, agar privasi tidak mengklaim iklan yang belum tayang.
+- Pengaturan di dasbor Cloudflare yang perlu ditinjau manusia:
+  - **Browser Cache TTL** menimpa `Cache-Control` HTML menjadi `max-age=14400` (4 jam) pada respons dari cache. Ubah ke *Respect Existing Headers* agar artikel baru dan saklar iklan cepat terlihat pengunjung lama.
+  - **JavaScript Detections / Bot Fight Mode** menyisipkan skrip inline yang diblok CSP sehingga setiap halaman mencatat galat konsol. Matikan bila tidak dibutuhkan, atau terima galat itu.
+  - **AI Crawl Control** memblok agen AI (ChatGPT-User, Claude-User, Perplexity-User, Google-Agent). Ini mengurangi peluang situs dikutip mesin jawaban AI; buka blok agen pengguna bila ingin terlihat di sana. Googlebot dan Mediapartners-Google tidak terblok.
+- Konten: AdSense menilai situs dari isinya. Per 21 Desember 2026 baru ada 5 artikel dan 1 panduan; halaman Tentang (sekitar 190 kata) dan Kontak masih tipis. Tambah artikel orisinal lebih dulu sebelum mendaftar.
+- `/ads.txt` masih 404 sampai ID penerbit diisi; itu normal.
