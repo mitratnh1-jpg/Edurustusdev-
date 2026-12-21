@@ -3,7 +3,8 @@ import type { KartClass } from '../config/vehicles';
 import { InputState, attachKeyboard } from '../controls/inputState';
 import { RaceScene } from '../scenes/RaceScene';
 import type { TrackDefinition } from '../track/trackPath';
-import type { KartGameBridge, KartGameCallbacks } from './GameEvents';
+import type { KartDifficulty } from '../config/difficulty';
+import type { ChallengeOutcome, KartGameBridge, KartGameCallbacks, RaceMode } from './GameEvents';
 
 export interface KartGameOptions {
   parent: HTMLElement;
@@ -12,6 +13,8 @@ export interface KartGameOptions {
   input: InputState;
   callbacks: KartGameCallbacks;
   reducedMotion: boolean;
+  mode: RaceMode;
+  difficulty: KartDifficulty;
 }
 
 export function createKartGame(opts: KartGameOptions): KartGameBridge {
@@ -27,7 +30,8 @@ export function createKartGame(opts: KartGameOptions): KartGameBridge {
     scene: [],
   });
   const detach = attachKeyboard(opts.input);
-  game.scene.add('RaceScene', scene, true, { track: opts.track, kartClass: opts.kartClass, input: opts.input, callbacks: opts.callbacks, reducedMotion: opts.reducedMotion });
+  game.scene.add('RaceScene', scene, true, { track: opts.track, kartClass: opts.kartClass, input: opts.input, callbacks: opts.callbacks, reducedMotion: opts.reducedMotion, mode: opts.mode, difficulty: opts.difficulty });
+  if (import.meta.env.DEV) Object.assign(window, { __kartScene: scene });
   let destroyed = false;
   return {
     start: () => scene.resetRace(),
@@ -40,6 +44,7 @@ export function createKartGame(opts: KartGameOptions): KartGameBridge {
       opts.callbacks.onEvent({ type: 'race:resumed' });
     },
     restart: () => scene.resetRace(),
+    resolveChallenge: (o: ChallengeOutcome) => scene.resolveChallenge(o),
     destroy: () => {
       if (destroyed) return;
       destroyed = true;

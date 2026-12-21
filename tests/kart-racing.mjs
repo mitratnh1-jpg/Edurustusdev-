@@ -170,6 +170,9 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
     let t = 0;
     const events = [];
     let maxOff = 0;
+    let air = 0;
+    let wasAir = false;
+    let jumps = 0;
     while (t < 400 && !lap.finished) {
       const q = track.query(k.x, k.y);
       const tgt = track.pointAt(q.s + 160 + k.speed * 0.25);
@@ -180,15 +183,19 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
       M.stepKart(k, { steer: Math.max(-1, Math.min(1, ang * 2.4)), throttle: sharp ? 0.55 : 1, brake: 0, drift: withDrift && Math.abs(ang) > 0.5, turbo: k.turboEnergy > 0.4 }, cfg, track, M.FIXED_DT);
       t += M.FIXED_DT;
       maxOff = Math.max(maxOff, Math.abs(track.query(k.x, k.y).d));
+      if (!k.grounded) air++;
+      if (!k.grounded && !wasAir) jumps++;
+      wasAir = !k.grounded;
       for (const e of lap.update(track.query(k.x, k.y).s, t)) events.push(e);
     }
-    return { lap, events, t, maxOff };
+    return { lap, events, t, maxOff, air, jumps, k };
   };
   const r = drive(bal, false);
   ok(r.lap.finished && r.lap.lapTimes.length === 3, `pengemudi uji menyelesaikan 3 putaran (${r.t.toFixed(1)} dtk)`);
   ok(r.events.filter(e => e.type === 'checkpoint').length === 12 && r.events.filter(e => e.type === 'lap').length === 2 && r.events.filter(e => e.type === 'finish').length === 1, 'checkpoint dan putaran tercatat berurutan, finish satu kali');
   const lapT = r.lap.lapTimes[1];
   ok(lapT > 22 && lapT < 70, `waktu satu putaran wajar (${lapT.toFixed(1)} dtk)`);
+  ok(r.jumps >= 6 && r.air > 60 && r.k.z === 0, `ramp membuat kart melompat dan mendarat (${r.jumps} lompatan dalam 3 putaran)`);
   const rd = drive(bal, true);
   ok(rd.lap.finished, 'pengemudi uji dengan drift dan turbo tetap menyelesaikan balapan');
 }
@@ -207,6 +214,36 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
   const l3 = new M.LapSystem(track, 100);
   l3.update(track.length * 0.9, 1);
   ok(l3.progress < 0 && l3.nextCheckpoint === 0, 'balik arah tidak menghitung checkpoint');
+}
+{
+  cur = track;
+  const half = track.def.halfWidth;
+  const sc = track.def.shortcuts[0];
+  const mid = sc.s + sc.length / 2;
+  ok(track.limit(mid, 1) > half + sc.depth * 0.9 && track.limit(mid, -1) === half && track.limit(sc.s - 300, 1) === half, 'shortcut membuka dinding hanya di sisi dan ruas yang ditentukan');
+  const p = track.pointAt(mid);
+  const k = M.createKart(p.x + p.nx * (half + 120), p.y + p.ny * (half + 120), Math.atan2(p.ty, p.tx));
+  M.stepKart(k, GAS, bal, track, M.FIXED_DT);
+  ok(k.onDirt && Math.abs(k.d) > half + 100, 'kart boleh masuk jalur shortcut dan ditandai berada di tanah');
+  const k2 = M.createKart(p.x + p.nx * (half + 120), p.y + p.ny * (half + 120), Math.atan2(p.ty, p.tx));
+  Object.assign(k2, { vx: p.tx * 400, vy: p.ty * 400 });
+  for (let i = 0; i < 20; i++) M.stepKart(k2, GAS, bal, track, M.FIXED_DT);
+  ok(k2.speed < bal.topSpeed * 0.8, 'tanah memperlambat kart tanpa turbo');
+  k2.boostTimer = 1; k2.speed = 0;
+  Object.assign(k2, { vx: p.tx * 400, vy: p.ty * 400 });
+  for (let i = 0; i < 20; i++) M.stepKart(k2, GAS, bal, track, M.FIXED_DT);
+  ok(k2.speed > bal.topSpeed * 0.95, 'turbo menembus perlambatan tanah');
+  const wallk = M.createKart(p.x - p.nx * (half - 20), p.y - p.ny * (half - 20), Math.atan2(p.ty, p.tx) - 1.2);
+  M.stepKart(wallk, GAS, bal, track, M.FIXED_DT);
+  for (let i = 0; i < 60 * 4; i++) M.stepKart(wallk, { steer: 0, throttle: 1, brake: 0, drift: false, turbo: false }, bal, track, M.FIXED_DT);
+  ok(wallk.stuckTimer > 2.4 || wallk.needsRespawn || wallk.speed > 30, 'kart yang tersangkut terdeteksi untuk respawn');
+  const stuck = M.createKart(p.x, p.y, Math.atan2(p.ty, p.tx) + 2.9);
+  stuck.s = mid;
+  for (let i = 0; i < 60 * 4 && !stuck.needsRespawn; i++) M.stepKart(stuck, { steer: 0, throttle: 1, brake: 0, drift: false, turbo: false }, { ...bal, topSpeed: 1 }, track, M.FIXED_DT);
+  ok(stuck.needsRespawn, 'menghadap arah salah terlalu lama meminta respawn');
+  M.respawnKart(stuck, track);
+  const tg = track.pointAt(stuck.s);
+  ok(Math.abs(Math.cos(stuck.heading) * tg.ty - Math.sin(stuck.heading) * tg.tx) < 1e-6 && Math.cos(stuck.heading) * tg.tx + Math.sin(stuck.heading) * tg.ty > 0.99 && stuck.speed === 0 && !stuck.needsRespawn && stuck.recoverTimer > 1, 'respawn mengembalikan kart ke tengah jalan menghadap arah lintasan');
 }
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

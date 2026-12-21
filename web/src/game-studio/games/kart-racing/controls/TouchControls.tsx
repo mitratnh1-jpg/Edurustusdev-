@@ -89,7 +89,7 @@ export function TouchControls({ input, disabled }: Props) {
       <div
         ref={zoneRef}
         className="relative pointer-events-auto touch-none select-none rounded-3xl bg-white/10 border border-white/30"
-        style={{ width: 'min(46vw, 220px)', height: 'min(34vh, 170px)' }}
+        style={{ width: 'min(40vw, 210px)', height: 'min(34vh, 170px)' }}
         aria-label="Joystick kemudi"
         role="group"
         onPointerDown={e => {
@@ -134,12 +134,13 @@ export function TouchControls({ input, disabled }: Props) {
       </div>
       <div className="pointer-events-auto flex items-end gap-2">
         <div className="flex flex-col gap-2 items-center">
-          <HoldButton label="TURBO" ariaLabel="Turbo" tone="bg-orange-500" size="w-[62px] h-[62px] text-[11px]" disabled={disabled} onChange={d => { input.touchTurbo = d; }} />
-          <HoldButton label="DRIFT" ariaLabel="Drift" tone="bg-violet-600" size="w-[62px] h-[62px] text-[11px]" disabled={disabled} onChange={d => { input.touchDrift = d; }} />
+          <HoldButton label="ITEM" ariaLabel="Pakai item" tone="bg-sky-600" size="w-[56px] h-[56px] text-[11px]" disabled={disabled} onChange={d => { input.touchItem = d; }} />
+          <HoldButton label="TURBO" ariaLabel="Turbo" tone="bg-orange-500" size="w-[56px] h-[56px] text-[11px]" disabled={disabled} onChange={d => { input.touchTurbo = d; }} />
+          <HoldButton label="DRIFT" ariaLabel="Drift" tone="bg-violet-600" size="w-[56px] h-[56px] text-[11px]" disabled={disabled} onChange={d => { input.touchDrift = d; }} />
         </div>
         <div className="flex flex-col gap-2 items-center">
-          <HoldButton label="GAS" ariaLabel="Gas" tone="bg-emerald-600" size="w-[84px] h-[84px] text-sm" disabled={disabled} onChange={d => { input.touchGas = d; }} />
-          <HoldButton label="REM" ariaLabel="Rem" tone="bg-red-600" size="w-[62px] h-[62px] text-[11px]" disabled={disabled} onChange={d => { input.touchBrake = d; }} />
+          <HoldButton label="GAS" ariaLabel="Gas" tone="bg-emerald-600" size="w-[80px] h-[80px] text-sm" disabled={disabled} onChange={d => { input.touchGas = d; }} />
+          <HoldButton label="REM" ariaLabel="Rem" tone="bg-red-600" size="w-[56px] h-[56px] text-[11px]" disabled={disabled} onChange={d => { input.touchBrake = d; }} />
         </div>
       </div>
     </div>

@@ -6,6 +6,7 @@ export class InputState {
   touchBrake = false;
   touchDrift = false;
   touchTurbo = false;
+  touchItem = false;
   private keys = new Set<string>();
 
   setKey(code: string, down: boolean): void {
@@ -19,6 +20,7 @@ export class InputState {
     this.touchBrake = false;
     this.touchDrift = false;
     this.touchTurbo = false;
+    this.touchItem = false;
     this.keys.clear();
   }
 
@@ -36,11 +38,12 @@ export class InputState {
       brake: brake ? 1 : 0,
       drift: this.touchDrift || k.has('Space'),
       turbo: this.touchTurbo || k.has('ShiftLeft') || k.has('ShiftRight'),
+      item: this.touchItem || k.has('KeyE') || k.has('KeyF'),
     };
   }
 }
 
-const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'ShiftRight']);
+const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyF']);
 
 export function attachKeyboard(input: InputState): () => void {
   const down = (e: KeyboardEvent) => {

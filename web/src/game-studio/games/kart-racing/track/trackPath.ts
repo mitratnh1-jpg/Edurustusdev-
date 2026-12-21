@@ -18,6 +18,27 @@ export interface TrackDefinition {
   checkpoints: number[];
   startOffset: number;
   samplesPerSegment: number;
+  ramps: RampDefinition[];
+  shortcuts: ShortcutDefinition[];
+  itemBoxes: ItemBoxDefinition[];
+  knowledgeGates: number[];
+}
+
+export interface RampDefinition {
+  s: number;
+  length: number;
+}
+
+export interface ShortcutDefinition {
+  s: number;
+  length: number;
+  side: 1 | -1;
+  depth: number;
+}
+
+export interface ItemBoxDefinition {
+  s: number;
+  offsets: number[];
 }
 
 export interface TrackQuery {
@@ -38,6 +59,8 @@ export interface Track {
   length: number;
   query(x: number, y: number): TrackQuery;
   pointAt(s: number): TrackPoint;
+  limit(s: number, side: number): number;
+  rampAt(s: number): boolean;
 }
 
 function catmull(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -134,7 +157,31 @@ export function buildTrack(def: TrackDefinition): Track {
     return { s, d: (x - cx) * nx + (y - cy) * ny, half: a.half, cx, cy, tx, ty, nx, ny };
   };
 
-  return { def, points, length, query, pointAt };
+  const wrapS = (s: number) => ((s % length) + length) % length;
+
+  const limit = (sIn: number, side: number): number => {
+    let ext = 0;
+    const s = wrapS(sIn);
+    for (const sc of def.shortcuts) {
+      if (sc.side !== side) continue;
+      let u = (s - sc.s) / sc.length;
+      if (u < 0) u += length / sc.length;
+      if (u >= 0 && u <= 1) ext = Math.max(ext, sc.depth * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)));
+    }
+    return def.halfWidth + ext;
+  };
+
+  const rampAt = (sIn: number): boolean => {
+    const s = wrapS(sIn);
+    for (const r of def.ramps) {
+      let u = s - r.s;
+      if (u < 0) u += length;
+      if (u >= 0 && u <= r.length) return true;
+    }
+    return false;
+  };
+
+  return { def, points, length, query, pointAt, limit, rampAt };
 }
 
 export interface LapEvent {

@@ -19,21 +19,43 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 
 `phaser` 4.3.0 (versi dikunci, tanpa tanda `^`). Dipilih sesuai spesifikasi produk. Hanya dimuat lazy.
 
-## Fase 1: yang ada
+## Yang ada sekarang
 
+### Fisika dan kontrol
 - Fisika kart kustom (`kart/kartPhysics.ts`): langkah waktu tetap 1/60 dtk dengan interpolasi render, akselerasi bertahap, rem dan mundur terbatas, kemudi tergantung kecepatan dengan momentum, cengkeraman lateral, tabrakan dinding dengan pantulan dan kehilangan kecepatan menurut bobot.
-- Drift dan turbo dasar: drift mengisi tiga tingkat, energi tersimpan, tombol turbo menghabiskan energi.
-- Tiga kelas kart (`config/vehicles.ts`): Speed, Balanced, Heavy dengan angka handling berbeda.
-- Lintasan (`track/trackPath.ts`, `track/greenValley.ts`): garis tengah spline tertutup, batas kiri dan kanan, 4 checkpoint berurutan, 3 putaran, validasi bahwa checkpoint tidak bisa dilompati dan balik arah tidak dihitung.
+- Drift tiga tingkat, energi tersimpan, turbo menghabiskan energi (tidak bisa ditekan berulang tanpa energi), kombo drift.
+- Lompatan: ramp menerbangkan kart yang cukup cepat. Di udara tidak ada cengkeraman, kemudi dikali `airControl` kelas kart, tabrakan antar kart diabaikan.
+- Tanah: area shortcut memperlambat kart sampai 62 persen kecepatan maksimum kecuali sedang turbo.
+- Respawn otomatis: kart yang macet lebih dari 2,5 detik atau menghadap arah salah dikembalikan ke tengah lintasan menghadap arah balap, berkedip 1,2 detik.
+- Kontrol: joystick analog melayang, GAS, REM, DRIFT, TURBO, ITEM dengan multitouch. Semua input dilepas saat `pointerup`, `pointercancel`, `lostpointercapture`, `blur`, `visibilitychange`, dan `orientationchange`. Keyboard: panah atau WASD, Spasi drift, Shift turbo, E atau F item.
+
+### Lintasan
+- `track/trackPath.ts`: garis tengah spline tertutup, batas, 4 checkpoint berurutan, 3 putaran. Checkpoint tidak bisa dilompati dan balik arah tidak dihitung.
+- `track/greenValley.ts`: 2 ramp, 1 shortcut tanah di sisi dalam tikungan (hemat sekitar 12 persen jarak, hanya menguntungkan bila memakai turbo), 15 kotak item, 3 gerbang pengetahuan per putaran.
 - Proyeksi isometrik diagonal (`core/isoProjection.ts`). Fisika memakai koordinat dunia 2D, layar hanya hasil proyeksi.
-- Scene Phaser (`scenes/RaceScene.ts`): kamera mengikuti dengan peredaman, look-ahead, zoom turbo, guncangan terbatas saat tabrakan, partikel asap dan api dengan batas 70, lintasan digambar sekali.
-- Kontrol: joystick analog melayang, GAS, REM, DRIFT, TURBO dengan multitouch. Semua input dilepas saat `pointerup`, `pointercancel`, `lostpointercapture`, `blur`, `visibilitychange`, dan `orientationchange`. Keyboard: panah atau WASD, Spasi drift, Shift turbo.
-- Jeda otomatis saat tab disembunyikan, hitung mundur, layar hasil, ulangi, ganti kart.
 
-## Belum dibuat (fase berikutnya)
+### Rival, item, peringkat
+- `ai/RivalController.ts`: tiga rival (Speedster, Drifter, Tactician) mengikuti garis balap dengan lookahead, mengatur kecepatan menurut tikungan, drift, turbo, menyalip dengan memilih sisi bebas, memakai item. AI hanya melihat kart di sekitarnya (posisi dan kecepatan), bukan masukan pemain. Ada jeda reaksi, derau kemudi, dan kesalahan acak menurut tingkat (Mudah, Sedang, Sulit). Rubber banding dibatasi plus minus 5 persen.
+- `kart/kartCollision.ts`: tabrakan antar kart menjaga momentum, kart berat mendorong kart ringan.
+- `items/ItemSystem.ts`: empat item. Energy Shield menahan satu gangguan, Turbo Orb boost 1,3 dtk, Sticky Trap dipasang di belakang (aktif 0,5 dtk, hilang setelah mengenai kart), Recovery Star memulihkan hambatan dan menambah energi turbo. Peluang item menyesuaikan peringkat, kotak muncul lagi setelah 6 dtk, cooldown pakai 0,8 dtk. Visual item original (kubus kaca, gelembung perisai, genangan hijau).
 
-Lompatan dan ramp, shortcut, zona respawn, tiga rival AI, item box, sprite dan aset orisinal, dua lintasan lain, Knowledge Gate dan integrasi XP, launcher dan Class Tournament, pengujian di perangkat nyata. Visual kart saat ini bentuk geometris sementara, bukan sprite final.
+### Knowledge Racing
+- Dua mode: Free Racing (tanpa soal) dan Knowledge Racing (3 gerbang per putaran, 9 soal per balapan).
+- Mesin balap tidak tahu isi soal. Saat melewati gerbang, scene membekukan seluruh simulasi (waktu balap berhenti) dan mengirim event `learning:challenge`. React menampilkan `KnowledgePanel`, lalu memanggil `resolveChallenge`.
+- Jawaban memakai kontrak yang sama dengan Quiz Racing: `onSubmitAnswer` bila ada (validasi server), kalau tidak dinilai lokal. `recordQuestionAttempt` dan `awardXpOnce` (kunci `s:kart-gate:<gameId>:<soal>` dan `s:kart-finish:<gameId>`) memastikan XP tidak dobel. Tidak ada sistem XP baru.
+- Benar: energi turbo plus boost. Salah: `RecoveryChallengePanel` yang sudah ada (kecuali mode latihan), berhasil pulih memberi boost pemulihan, gagal atau dilewati memperlambat 1,2 dtk.
+- `onProgress` dipanggil setiap jawaban dan `onComplete` sekali saat finis, dengan `EngineSnapshot` lewat `learning/ProgressAdapter.ts`.
+- Tanpa prop `game`, prototipe memakai 6 soal contoh umum (`learning/sampleMissions.ts`).
+
+## Belum dibuat
+
+- Pendaftaran genre `kart-racing` ke katalog, editor, paket akses, dan `worker/game.ts` (fase 7). Perlu keputusan pemilik: paket mana yang boleh memakai dan apakah Free tetap hanya Quiz Racing.
+- Class Tournament, room code, dasbor guru.
+- Sprite dan aset orisinal (kart masih bentuk geometris, belum ada manifes lisensi aset), audio.
+- Dua lintasan lain (Neon City Rush, Jungle Temple Run), Garage dan unlockable.
+- Pengujian di perangkat Android, tablet, dan PWA nyata.
 
 ## Pengujian
 
-`npm run test:kart` menjalankan 31 pengujian: fisika, drift, turbo, tabrakan, lintasan, putaran, penyetir uji yang menyelesaikan 3 putaran dengan dan tanpa drift.
+- `npm run test:kart`: fisika, lintasan, putaran, lompat, shortcut, respawn (39), rival, tabrakan, item (28), gerbang pengetahuan, antrean soal, snapshot (16).
+- Uji browser (Playwright) memakai kait `window.__kartScene` yang hanya ada saat mode pengembangan.

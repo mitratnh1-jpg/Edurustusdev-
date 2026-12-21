@@ -612,3 +612,7 @@ Kartu di `EditorView.tsx` dan `AdventureBuilder.tsx` memakai kelas `gs-kartu-bir
 ## Rutusdev Kart Racing: fase 0 dan 1 (prototipe)
 
 Modul baru `web/src/game-studio/games/kart-racing/` dengan Phaser 4.3.0 (dependensi baru, dikunci, dimuat lazy). Dibuka lewat `?kart=prototipe`. Quiz Racing tidak diubah. Detail dan daftar yang belum dibuat ada di `docs/KART-RACING.md`. Tes: `npm run test:kart`. Tidak ada migrasi D1 dan tidak ada beban server tambahan.
+
+## Kart Racing lanjutan: ramp, shortcut, respawn, 3 rival AI, item, Knowledge Racing
+
+Menambah ramp dan lompatan, jalur pintas tanah, respawn, tiga rival AI berkarakter, tabrakan antar kart, peringkat, empat item, dan mode Knowledge Racing yang memakai kontrak soal, XP, dan Recovery yang sudah ada. Detail di `docs/KART-RACING.md`. Tes: `npm run test:kart` (83 pengujian). Tidak ada dependensi baru, tidak ada migrasi D1, tidak ada perubahan Worker dan tidak ada beban server tambahan.
