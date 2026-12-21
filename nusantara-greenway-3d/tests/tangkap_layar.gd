@@ -43,6 +43,9 @@ func _physics_process(_dt: float) -> bool:
 		e2.position = t.posisi_tombol("drift")
 		e2.pressed = true
 		t._input(e2)
+	if frame == 700:
+		var cam: Camera3D = main.kamera
+		cam.top_level = true
 	if frame == 1500:
 		main.race.pemain().putaran = 3
 		main.race.pemain().selesai = true

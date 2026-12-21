@@ -29,3 +29,9 @@ godot --path nusantara-greenway-3d
 godot --headless --path nusantara-greenway-3d --fixed-fps 60 -s res://tests/smoke_drive.gd
 ```
 `tests/smoke_drive.gd` menjalankan satu balapan penuh (menu dilewati): hitung mundur, tiga putaran, rival, finis. Ia mencetak satu baris `HASIL` berisi kecepatan maksimum, jumlah putaran, apakah kart jatuh, serta apakah drift dan boost terpicu. Pesan `mesh_get_surface_count` pada mode headless berasal dari renderer dummy dan bisa diabaikan.
+
+## Lingkungan (environment_builder.gd)
+
+`scripts/track/environment_builder.gd` membangun pemandangan prosedural bergaya Nusantara, terinspirasi dari gambar referensi (tanpa menyalin aset apa pun): sawah terasering (7 undak dengan tepi bergelombang, warna lewat vertex color), tebing batu kerucut bertutup lumut, air terjun (shader gulir + kolam), desa dengan 10 rumah beratap pelana di atas platform setinggi lintasan, dan tiang listrik via MultiMesh. `di_zona_teras(x, z)` dipakai `track_builder.gd` agar pohon tidak tumbuh di area terasering.
+
+Pratinjau: `tests/tangkap_lingkungan.gd` (jalankan dengan xvfb, menghasilkan dua tangkapan layar).

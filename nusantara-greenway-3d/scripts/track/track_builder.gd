@@ -176,7 +176,7 @@ func _buat_tanah() -> void:
 	bidang.size = Vector2(1000, 1000)
 	tanah.mesh = bidang
 	tanah.position = Vector3(0, batas_bawah - 2.5, 0)
-	tanah.material_override = _bahan(Color("4ade80"), 1.0)
+	tanah.material_override = _bahan(Color("4d9a3a"), 1.0)
 	add_child(tanah)
 
 func _buat_pepohonan() -> void:
@@ -193,7 +193,7 @@ func _buat_pepohonan() -> void:
 			if d < terdekat:
 				terdekat = d
 				p.y = titik[k].y
-		if terdekat > LEBAR / 2.0 + 6.0:
+		if terdekat > LEBAR / 2.0 + 6.0 and not EnvironmentBuilder.di_zona_teras(p.x, p.z):
 			p.y = batas_bawah - 2.5
 			posisi.append(p)
 	var batang := MultiMesh.new()

@@ -21,6 +21,9 @@ func _ready() -> void:
 	trek = TrackBuilder.new()
 	add_child(trek)
 	trek.bangun()
+	var lingkungan := EnvironmentBuilder.new()
+	add_child(lingkungan)
+	lingkungan.bangun(trek)
 	dunia_siap = true
 	_tampil_menu()
 
@@ -103,7 +106,7 @@ func _siapkan_lingkungan() -> void:
 	env.ambient_light_energy = 0.9
 	env.fog_enabled = true
 	env.fog_light_color = Color("e0f2fe")
-	env.fog_density = 0.0016
+	env.fog_density = 0.0007
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
