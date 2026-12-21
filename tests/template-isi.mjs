@@ -14,6 +14,8 @@ const bangun = (src, nama) => {
 const T = await bangun('../web/src/akun/templateTurunan.ts', 'tt.mjs');
 const K = await bangun('../web/src/akun/templateKurikulum.ts', 'tk.mjs');
 const S = await bangun('../web/src/perangkat-ajar/materi/utils/slideKaya.ts', 'sk.mjs');
+const I = await bangun('../web/src/akun/isi/index.ts', 'is.mjs');
+const K_ISI = I.semuaIsi();
 await import(fileURLToPath(new URL('../web/public/tools/quiz-studio/core.js', import.meta.url)));
 const QS = globalThis.QS;
 const wsSrc = fs.readFileSync(new URL('../web/public/tools/worksheet-studio/app.js', import.meta.url), 'utf8');
@@ -22,6 +24,15 @@ const TIPE = vm.runInNewContext(wsSrc.slice(awalT, akhirT) + ';T');
 
 let fail = 0, pass = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+
+for (const [no, t] of K_ISI) {
+  const tag = `isi ${no} ${t.topik}`;
+  ok(t.tujuan.length >= 2 && t.tujuan.length <= 4, `${tag}: 2-4 tujuan`);
+  ok(t.apersepsi && t.pemantik.length >= 2 && t.mengapa, `${tag}: apersepsi, pemantik, mengapa penting`);
+  ok(t.terbimbing && t.terbimbing.langkah.length >= 3, `${tag}: contoh terbimbing minimal 3 langkah`);
+  ok(t.miskonsepsi.length >= 1 && t.tugas, `${tag}: miskonsepsi dan tugas penerapan`);
+  ok(t.soalSulit.length === 2 && t.soalSulit.every(q => q.opsi.length === 4 && new Set(q.opsi).size === 4 && q.bahas), `${tag}: 2 soal menantang lengkap`);
+}
 
 const semua = T.templateTurunan();
 ok(semua.length === K.TEMPLATE_KURIKULUM.length * 4, `template turunan ${semua.length} = topik x 4`);
@@ -32,11 +43,12 @@ for (const k of K.TEMPLATE_KURIKULUM) {
   const md = T.kuisMd(k);
   const r = QS.parseMarkdown(md);
   const pg = r.questions.filter(q => q.type === 'multiple_choice');
-  ok(r.questions.length === 7, `${tag}: kuis 7 soal (dapat ${r.questions.length})`);
-  ok(pg.length === 4 && pg.every(q => q.options.length === 4 && q.answer_key.length === 1 && q.explanation), `${tag}: 4 PG lengkap berkunci dan berpembahasan`);
+  ok(r.questions.length === 9, `${tag}: kuis 9 soal (dapat ${r.questions.length})`);
+  ok(pg.length === 6 && pg.every(q => q.options.length === 4 && q.answer_key.length === 1 && q.explanation), `${tag}: 6 PG lengkap berkunci dan berpembahasan`);
   pg.forEach(q => posisi['ABCD'.indexOf(q.answer_key[0])]++);
   ok(r.questions.some(q => q.type === 'matching' && q.pairs.length === 3), `${tag}: soal menjodohkan 3 pasang`);
   ok(r.questions.filter(q => q.type === 'essay').length === 2, `${tag}: 2 soal uraian`);
+  ok(/## Menalar/.test(md) && /Temanmu berpendapat/.test(md), `${tag}: kuis memuat soal menalar dan miskonsepsi`);
   ok(!r.questions.some(q => q.review) && r.warnings.length === 0, `${tag}: tidak ada soal perlu ditinjau (${r.warnings.join(' / ')})`);
   ok(!/…|Konsep 1:|Guru: tuliskan/.test(md), `${tag}: kuis tanpa isian kosong`);
 
@@ -45,13 +57,23 @@ for (const k of K.TEMPLATE_KURIKULUM) {
   const temuan = S.periksaKaya(baris);
   ok(temuan.length === 0, `${tag}: slide bersih dari temuan (${temuan.slice(0, 2).join(' / ')})`);
   const draf = S.drafDariTeksKaya(sl).draf;
-  ok(draf.length >= 12, `${tag}: slide ${draf.length} halaman`);
+  ok(draf.length >= 14, `${tag}: slide ${draf.length} halaman`);
+  const judul = baris.filter(x => x.startsWith('[Slide]')).map(x => x.slice(8).split(' | ')[0]);
+  const urut = ['Tujuan Pembelajaran', 'Apersepsi dan Pemantik', 'Materi: Gambaran Umum', 'Contoh Terbimbing', 'Hindari Miskonsepsi', 'Tantangan Penerapan', 'Refleksi'].map(n => judul.findIndex(j => j.startsWith(n)));
+  ok(urut.every((v, i) => v > 0 && (i === 0 || v > urut[i - 1])), `${tag}: urutan slide sesuai standar (${urut.join(',')})`);
+  ok(judul.filter(j => /^(Latihan|Practice) \d/.test(j)).length === 3, `${tag}: 3 slide latihan berjenjang`);
+  ok(!/Menenangkan Diri|Tantangan Seru|Mindful, Meaningful|^Guru:/m.test(sl), `${tag}: slide tanpa bagian generik`);
+  const iM = judul.findIndex(j => j.startsWith('Materi: Gambaran Umum')), iC = judul.findIndex(j => j.startsWith('Contoh dalam Kehidupan'));
+  ok(iC - iM - 1 === K_ISI.get(Number(k.id.replace('kur-', ''))).konsep.length, `${tag}: satu konsep per slide`);
+  const blok = sl.split('[Slide]').slice(1).map(b => b.split('\n').filter(Boolean).length - 1);
+  ok(blok.every(n => n >= 1 && n <= 7), `${tag}: isi per slide wajar (${blok.join(',')})`);
   ok(!/…|Konsep 1:|Guru: tuliskan/.test(sl), `${tag}: slide tanpa isian kosong`);
 
   const ws = T.lkpdSpek(k);
   ok(ws.blocks.every(b => TIPE[b.type]), `${tag}: semua blok LKPD dikenal Worksheet Studio`);
   const mc = ws.blocks.filter(b => b.type === 'mc');
   ok(mc.length === 3 && mc.every(b => b.opts.length === 4 && b.opts.filter(o => o.startsWith('*')).length === 1), `${tag}: LKPD 3 PG dengan satu kunci`);
+  ok(ws.blocks.some(b => b.type === 'essay' && /^Tantangan penerapan/.test(b.q)) && !/kamu mampu memahami, mengaplikasikan/.test(JSON.stringify(ws)), `${tag}: LKPD bertujuan spesifik dan bertugas penerapan`);
   ok(ws.blocks.some(b => b.type === 'match' && b.pairs.length === 3 && b.pairs.every(p => p.split(' = ').length === 2)), `${tag}: LKPD menjodohkan`);
 }
 
