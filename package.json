@@ -32,6 +32,13 @@
     "test:aset": "node tests/aset-lisensi.mjs",
     "test:kart": "node tests/kart-racing.mjs && node tests/kart-rivals.mjs && node tests/kart-learning.mjs",
     "test:race": "node tests/racing-physics.mjs && node tests/racing-road.mjs && node tests/racing-feel.mjs && node tests/racing-rival.mjs && node tests/racing-challenge.mjs",
+    "test:nusantara": "node tests/nusantara-greenway.mjs",
+    "test:nusantara:dynamic": "node tests/nusantara-dynamic-world.mjs",
+    "test:nusantara:hazards": "node tests/nusantara-interactive-hazards.mjs",
+    "test:nusantara:events": "node tests/nusantara-dynamic-events.mjs",
+    "test:nusantara:interactions": "node tests/nusantara-track-interactions.mjs",
+    "test:nusantara:gusts": "node tests/nusantara-track-events.mjs",
+    "test:nusantara:progression": "node tests/nusantara-race-progression.mjs",
     "test:game": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/game-studio.mjs"
   },
   "dependencies": {

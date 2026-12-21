@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const scene = readFileSync('web/src/game-studio/games/kart-racing/scenes/RaceScene.ts', 'utf8');
+assert.match(scene, /private isRainActive\(\): boolean/, 'deterministic rain cycle exists');
+assert.match(scene, /cycle >= 20 && cycle < 32/, 'rain has bounded active window');
+assert.match(scene, /private isPuddle\(s: number, d: number\): boolean/, 'localized puddle query exists');
+assert.match(scene, /const inPuddle = this\.isPuddle\(k\.s, k\.d\)/, 'kart checks puddle occupancy');
+assert.match(scene, /grip: r\.cfg\.grip \* \(inPuddle \? 0\.66 : inGust \? 0\.9 : 0\.86\)/, 'wet handling reduces grip without mutating base config');
+assert.match(scene, /driftGrip: r\.cfg\.driftGrip \* \(inPuddle \? 0\.72 : inGust \? 0\.94 : 0\.88\)/, 'wet handling adjusts drift grip');
+assert.match(scene, /if \(inPuddle && !r\.wasInPuddle\)/, 'puddle entry emits splash once');
+assert.match(scene, /Shallow puddles are aligned to the road/, 'puddles are rendered');
+assert.match(scene, /Screen-near rain streaks/, 'rain visual effect exists');
+console.log('PASS Nusantara dynamic events source checks (9 assertions)');

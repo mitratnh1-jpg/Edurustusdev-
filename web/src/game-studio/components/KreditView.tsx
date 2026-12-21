@@ -40,9 +40,9 @@ export function KreditView({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <section className="gs-card p-4 space-y-2">
-          <h2 className="text-base font-extrabold text-[#080b14]">Kenney.nl</h2>
+          <h2 className="text-base font-extrabold text-[#080b14]">Rutusdev Kart Racing</h2>
           <p className="text-sm text-zinc-700 break-words">
-            Model kart pada Kart Racing berasal dari <a className="underline text-[#0369a1]" href="https://kenney.nl/assets/car-kit" target="_blank" rel="noopener noreferrer">Car Kit</a> karya Kenney (kenney.nl), lisensi CC0 1.0. Model dirender menjadi sprite 16 arah. Terima kasih, Kenney.
+            Karakter pembalap RUTU, KIRA, dan ARKA adalah karya orisinal proyek Rutusdev, dibuat khusus untuk Kart Racing.
           </p>
         </section>
         {gagal && <p className="text-sm text-zinc-600">Daftar rinci aset belum bisa dimuat. Coba lagi nanti.</p>}

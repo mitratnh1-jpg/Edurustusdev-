@@ -22,6 +22,7 @@ export interface TrackDefinition {
   shortcuts: ShortcutDefinition[];
   itemBoxes: ItemBoxDefinition[];
   knowledgeGates: number[];
+  obstacles?: TrackObstacleDefinition[];
 }
 
 export interface RampDefinition {
@@ -39,6 +40,14 @@ export interface ShortcutDefinition {
 export interface ItemBoxDefinition {
   s: number;
   offsets: number[];
+}
+
+export interface TrackObstacleDefinition {
+  id: string;
+  kind: 'log' | 'rock';
+  s: number;
+  d: number;
+  radius: number;
 }
 
 export interface TrackQuery {

@@ -1,0 +1,17 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const progression = readFileSync('web/src/game-studio/games/kart-racing/learning/RaceProgression.ts', 'utf8');
+const game = readFileSync('web/src/game-studio/games/kart-racing/KartRacingGame.tsx', 'utf8');
+assert.match(progression, /export function awardRace\(/, 'race results produce a progression award');
+assert.match(progression, /result\.place === 1 \? 'gold' : result\.place === 2 \? 'silver' : result\.place === 3 \? 'bronze'/, 'podium places map to medals');
+assert.match(progression, /result\.collisions === 0 \? 25 : 0/, 'clean races earn a bonus');
+assert.match(progression, /result\.shortcutsUsed > 0 \? 10 : 0/, 'shortcut use earns a bonus');
+assert.match(progression, /points >= 800/, 'career title has a top mastery tier');
+assert.match(progression, /localStorage\.getItem/, 'career progress loads from local storage');
+assert.match(progression, /localStorage\.setItem/, 'career progress saves locally');
+assert.match(progression, /catch \{[\s\S]*return \{ \.\.\.EMPTY \}/, 'unavailable or invalid storage safely falls back');
+assert.match(game, /const award = awardRace\(e\.result, loadRaceProgress\(gameId\)\)/, 'race completion awards progression');
+assert.match(game, /Karier lokal/, 'menu shows the player career');
+assert.match(game, /Medali balapan/, 'result screen shows the race medal');
+assert.match(game, /Progres tersimpan di perangkat ini/, 'UI explains local-only persistence');
+console.log('PASS Nusantara race progression source checks (12 assertions)');

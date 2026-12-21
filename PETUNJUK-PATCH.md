@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Kart Racing: pembalap RUTU/KIRA/ARKA, kendali ponsel, suara, dan lintasan Nusantara Greenway.** Menggantikan sprite Kenney (dihapus). Gas otomatis; mode Tombol (panah kiri/kanan besar), Joystick melayang, dan Jentik; bantuan jalur; kanvas tajam pada resolusi perangkat; suara sintetis dengan tombol bisu; lintasan Nusantara Greenway lengkap dengan rintangan dan ambience. Berkas: `scripts/olah-karakter-kart.mjs`, `aset-sumber/karakter-kart-01/`, `config/karakter.ts`, `controls/*`, `KartRacingGame.tsx`, `RaceScene.ts`, `track/NusantaraEnvironment.ts`. Detail di `docs/KART-RACING.md`. Tanpa migrasi D1 baru.
 - **Quiz Racing 2.0 lanjutan: target waktu dan medali, tantangan drift, boss race, near miss di hasil, dan tombol REM.**
   - **Layar hasil:** menampilkan medali Emas, Perak, atau Perunggu menurut waktu balapan (target menyesuaikan kendaraan), drift sempurna, near miss, bintang data, dan status boss.
   - **XP keterampilan:** drift sempurna (maks. satu per zona per game), boss disalip, dan medali Emas atau Perak memberi XP lewat `awardXpOnce` yang sudah ada, jadi tidak ada pemberian ganda. Skor dan nilai Hadir tidak berubah.

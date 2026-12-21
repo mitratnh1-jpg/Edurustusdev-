@@ -16,17 +16,16 @@ ok(!cekLisensi('All rights reserved').ok, 'lisensi tidak dikenali ditolak');
 
 const manifes = JSON.parse(fs.readFileSync(path.join(root, 'web/public/assets/lisensi-aset.json'), 'utf8'));
 const wajib = ['nama', 'penulis', 'sumber', 'lisensi', 'tanggal_unduh', 'berkas_asal', 'sha256_berkas_asal', 'modifikasi'];
-ok(manifes.aset.length > 0 && manifes.aset.every(a => wajib.every(k => String(a[k] || '').length > 0)), 'setiap aset punya nama, penulis, URL, lisensi, tanggal, berkas asal, SHA-256, dan catatan modifikasi');
-ok(manifes.aset.every(a => a.lisensi === 'CC0 1.0' || (a.lisensi === 'CC BY' && a.atribusi)), 'semua aset CC0 atau CC-BY beratribusi');
-ok(manifes.aset.every(a => a.penulis === 'Kenney' && a.sumber.startsWith('https://kenney.nl/')), 'sumber dan penulis tercatat (Kenney)');
-const glb = path.join(root, 'aset-sumber/kenney-car-kit/Models/GLB format');
+ok(manifes.aset.length === 3 && manifes.aset.every(a => wajib.every(k => String(a[k] || '').length > 0)), 'tiga karakter punya nama, penulis, lisensi, tanggal, berkas asal, SHA-256, dan catatan modifikasi');
+const src = path.join(root, 'aset-sumber/karakter-kart-01/characters');
 ok(manifes.aset.every(a => {
-  const f = a.berkas_asal.split(': ')[1];
-  const p = path.join(root, 'aset-sumber/kenney-car-kit', f);
-  return fs.existsSync(p) && crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex') === a.sha256_berkas_asal;
+  const id = a.nama.split(' ')[0].toLowerCase();
+  return crypto.createHash('sha256').update(fs.readFileSync(path.join(src, `${id}_front.png`))).digest('hex') === a.sha256_berkas_asal;
 }), 'SHA-256 berkas asal cocok dengan salinan di aset-sumber');
-ok(fs.existsSync(glb), 'model sumber ada di aset-sumber/kenney-car-kit');
-const total = manifes.turunan.reduce((s, t) => s + fs.statSync(path.join(root, t.berkas)).size, 0) + fs.statSync(path.join(root, 'web/public/assets/kart/bayangan.webp')).size;
-ok(manifes.turunan.length === 18 && total <= 400 * 1024, `18 sprite sheet dengan total ${(total / 1024).toFixed(1)} KB (maks 400 KB)`);
-ok(fs.readFileSync(path.join(root, 'docs/LISENSI-ASET.md'), 'utf8').includes('Kenney') && fs.readFileSync(path.join(root, 'web/src/game-studio/components/KreditView.tsx'), 'utf8').includes('Kenney.nl'), 'dokumen lisensi dan halaman Kredit menyebut Kenney');
+ok(fs.readdirSync(src).length === 12, 'paket sumber lengkap: 3 karakter x 4 pose');
+ok(!fs.existsSync(path.join(root, 'aset-sumber/kenney-car-kit')) && !JSON.stringify(manifes).includes('Kenney'), 'implementasi lama (Kenney) sudah dihapus');
+const total = manifes.turunan.reduce((s, t) => s + fs.statSync(path.join(root, t.berkas)).size, 0);
+ok(manifes.turunan.length === 9 && total <= 400 * 1024, `9 berkas turunan dengan total ${(total / 1024).toFixed(1)} KB (maks 400 KB)`);
+ok(['rutu', 'kira', 'arka', 'dina'].every(id => fs.existsSync(path.join(root, `web/public/assets/kart/${id}.webp`))) && fs.existsSync(path.join(root, 'web/public/assets/kart/bayangan.webp')), 'sheet empat pembalap dan bayangan ada');
+ok(fs.readFileSync(path.join(root, 'docs/LISENSI-ASET.md'), 'utf8').includes('Character Concept Pack'), 'dokumen lisensi menyebut paket karakter');
 process.exit(fail ? 1 : 0);

@@ -247,28 +247,28 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
 }
 {
   const f = h => M.spriteFrame(h);
-  ok(f(0) === 1 && f(Math.PI / 2) === 7 && f(Math.PI) === 9 && f(-Math.PI / 2) === 15, 'frame sprite sesuai arah layar untuk 4 arah dunia');
+  ok(f(0) === 1 && f(Math.PI / 2) === 3 && f(Math.PI) === 5 && f(-Math.PI / 2) === 7, 'frame sprite sesuai arah layar untuk 4 arah dunia');
   let naik = 0;
   let prev = f(0);
   let valid = true;
   for (let a = 0; a <= Math.PI * 2 + 0.001; a += 0.01) {
     const fr = f(a);
-    if (fr < 0 || fr > 15 || !Number.isInteger(fr)) valid = false;
-    const d = (fr - prev + 16) % 16;
-    if (d > 1 && d < 15) valid = false;
+    if (fr < 0 || fr > 7 || !Number.isInteger(fr)) valid = false;
+    const d = (fr - prev + 8) % 8;
+    if (d > 1 && d < 7) valid = false;
     if (d === 1) naik++;
-    if (d === 15) valid = false;
+    if (d === 7) valid = false;
     prev = fr;
   }
-  ok(valid && naik >= 15, 'belok searah jarum jam menaikkan frame satu per satu dan melingkar 16 arah');
+  ok(valid && naik >= 7, 'belok searah jarum jam menaikkan frame satu per satu dan melingkar 8 arah');
   let turnok = true;
   const kt = M.createKart(0, 0, 0);
   let last = f(kt.heading);
   for (let i = 0; i < 60 * 3; i++) {
     M.stepKart(kt, { steer: 1, throttle: 1, brake: 0, drift: false, turbo: false }, bal, M.buildTrack({ ...M.GREEN_VALLEY, halfWidth: 6000 }), M.FIXED_DT);
     const cur2 = f(kt.heading);
-    const d = (cur2 - last + 16) % 16;
-    if (d > 1 && d < 15) turnok = false;
+    const d = (cur2 - last + 8) % 8;
+    if (d > 1 && d < 7) turnok = false;
     last = cur2;
   }
   ok(turnok, 'kart yang berbelok di fisika memilih frame berurutan tanpa lompat');
