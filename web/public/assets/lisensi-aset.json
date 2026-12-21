@@ -45,6 +45,10 @@
       "keterangan": "Sprite sheet 8 arah RUTU, frame 192x192, 4x2"
     },
     {
+      "berkas": "web/public/assets/kart/rutu-roda.png",
+      "keterangan": "Atlas roda berputar rutu (8 frame 32x32)"
+    },
+    {
       "berkas": "web/public/assets/kart/rutu-wajah.webp",
       "keterangan": "Atlas ekspresi wajah rutu (8 ekspresi x 3 pose)"
     },
@@ -59,6 +63,10 @@
     {
       "berkas": "web/public/assets/kart/kira.webp",
       "keterangan": "Sprite sheet 8 arah KIRA, frame 192x192, 4x2"
+    },
+    {
+      "berkas": "web/public/assets/kart/kira-roda.png",
+      "keterangan": "Atlas roda berputar kira (8 frame 32x32)"
     },
     {
       "berkas": "web/public/assets/kart/kira-wajah.webp",
@@ -77,6 +85,10 @@
       "keterangan": "Sprite sheet 8 arah ARKA, frame 192x192, 4x2"
     },
     {
+      "berkas": "web/public/assets/kart/arka-roda.png",
+      "keterangan": "Atlas roda berputar arka (8 frame 32x32)"
+    },
+    {
       "berkas": "web/public/assets/kart/arka-wajah.webp",
       "keterangan": "Atlas ekspresi wajah arka (8 ekspresi x 3 pose)"
     },
@@ -91,6 +103,10 @@
     {
       "berkas": "web/public/assets/kart/dina.webp",
       "keterangan": "Sprite sheet 8 arah DINA, frame 192x192, 4x2"
+    },
+    {
+      "berkas": "web/public/assets/kart/dina-roda.png",
+      "keterangan": "Atlas roda berputar dina (8 frame 32x32)"
     },
     {
       "berkas": "web/public/assets/kart/dina-potret.webp",

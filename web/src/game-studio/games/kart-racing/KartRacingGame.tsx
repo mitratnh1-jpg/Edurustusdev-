@@ -6,6 +6,7 @@ import { ControlModeSwitch } from '../../components/ControlModeSwitch';
 import { useHideAssistant } from '../../hideAssistant';
 import { awardXpOnce, XP_RULES } from '../../masteryEngine';
 import type { AnswerFeedback, EngineSnapshot, GameRecord, Mission } from '../../types';
+import { getAvatarProfile, saveAvatarProfile, type AvatarAgeGroup } from '../../avatarProfile';
 import { EMOTION_COLOR, EMOTION_LABEL } from './core/Emotion';
 import { KARAKTER, KARAKTER_LIST, type KarakterId } from './config/karakter';
 import type { KartDifficulty } from './config/difficulty';
@@ -57,6 +58,15 @@ function DriveSwitch({ value, onChange }: { value: DriveMode; onChange: (m: Driv
   );
 }
 
+/** Jenjang di profil karakter bersama dipetakan ke pembalap Kart Racing agar identitasnya konsisten antar game. */
+const JENJANG_PROFIL: Record<KarakterId, AvatarAgeGroup> = { rutu: 'sd', kira: 'smp', arka: 'sma-smk' };
+function bacaProfilKarakter(): KarakterId {
+  try {
+    const g = getAvatarProfile().ageGroup;
+    return (Object.keys(JENJANG_PROFIL) as KarakterId[]).find(k => JENJANG_PROFIL[k] === g) ?? 'arka';
+  } catch { return 'arka'; }
+}
+
 export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty = 'medium', onSubmitAnswer, onProgress, onComplete, holdPause = false }: Props) {
   const serverGraded = Boolean(onSubmitAnswer);
   useHideAssistant();
@@ -75,6 +85,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   const [drive, setDrive] = useState<DriveMode>(() => readDriveMode());
   const [mode, setMode] = useState<RaceMode>(serverGraded ? 'knowledge' : 'free');
   const [level, setLevel] = useState<KartDifficulty>(difficulty);
+  const profilKarakter = useMemo(bacaProfilKarakter, []);
   const [started, setStarted] = useState(false);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [paused, setPaused] = useState(false);
@@ -348,7 +359,8 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             <p className="text-xs font-bold text-zinc-700 mb-1.5">Pilih pembalap</p>
             <div className="grid grid-cols-3 gap-2">
               {KARAKTER_LIST.map(c => (
-                <button key={c} type="button" onClick={() => { sound.countdown(false); setKarakter(c); setStarted(true); }} className="gs-kartu-biru p-2 text-center hover:brightness-95 transition">
+                <button key={c} type="button" onClick={() => { sound.countdown(false); try { saveAvatarProfile({ ageGroup: JENJANG_PROFIL[c] }); } catch { /* profil lokal opsional */ } setKarakter(c); setStarted(true); }} className={`gs-kartu-biru p-2 text-center hover:brightness-95 transition ${c === profilKarakter ? 'ring-2 ring-[#0369a1]' : ''}`}>
+                  {c === profilKarakter && <span className="block text-[9px] font-black uppercase text-[#0369a1]">Sesuai profilmu</span>}
                   <img src={`/assets/kart/${c}-potret.webp`} alt={KARAKTER[c].nama} className="mx-auto h-20 w-auto object-contain" loading="lazy" />
                   <span className="block text-sm font-black text-[#080b14]">{KARAKTER[c].nama}</span>
                   <span className="block text-[10px] font-bold text-[#0369a1]">{KARAKTER[c].jenjang}</span>

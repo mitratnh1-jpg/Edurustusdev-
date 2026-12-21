@@ -12,6 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { buatWajah } from './lib-wajah.mjs';
+import { buatRoda } from './lib-roda.mjs';
 
 const root = process.cwd();
 const SRC = path.join(root, 'aset-sumber/karakter-kart-01');
@@ -35,10 +36,10 @@ const ARAH = [
 ];
 
 const TOKOH = [
-  { id: 'rutu', nama: 'RUTU', jenjang: 'SD', dari: 'rutu', hue: 0 },
-  { id: 'kira', nama: 'KIRA', jenjang: 'SMP', dari: 'kira', hue: 0 },
-  { id: 'arka', nama: 'ARKA', jenjang: 'SMA/SMK', dari: 'arka', hue: 0 },
-  { id: 'dina', nama: 'DINA', jenjang: 'Rival tambahan (varian warna KIRA)', dari: 'kira', hue: 120 },
+  { id: 'rutu', nama: 'RUTU', jenjang: 'SD', dari: 'rutu', hue: 0, pelek: null },
+  { id: 'kira', nama: 'KIRA', jenjang: 'SMP', dari: 'kira', hue: 0, pelek: 315 },
+  { id: 'arka', nama: 'ARKA', jenjang: 'SMA/SMK', dari: 'arka', hue: 0, pelek: null },
+  { id: 'dina', nama: 'DINA', jenjang: 'Rival tambahan (varian warna KIRA)', dari: 'kira', hue: 120, pelek: 75 },
 ];
 
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -109,6 +110,8 @@ for (const t of TOKOH) {
   const file = path.join(OUT, `${t.id}.webp`);
   await sheet.composite(komposit).webp({ quality: Q, alphaQuality: 90, effort: 6 }).toFile(file);
   turunan.push({ berkas: path.relative(root, file).replaceAll('\\', '/'), keterangan: `Sprite sheet 8 arah ${t.nama}, frame ${FRAME}x${FRAME}, ${COLS}x2` });
+
+  turunan.push(await buatRoda({ id: t.id, hue: t.pelek, OUT, root }));
 
   // Atlas ekspresi wajah (DINA memakai atlas KIRA karena wajahnya sama).
   if (t.id !== 'dina') turunan.push(...await buatWajah({ id: t.id, dari: t.dari, views, kotak, skala, FRAME, COLS, ARAH, OUT, root, fs }));

@@ -32,6 +32,7 @@
     "test:aset": "node tests/aset-lisensi.mjs",
     "test:kart": "node tests/kart-racing.mjs && node tests/kart-rivals.mjs && node tests/kart-learning.mjs",
     "test:race": "node tests/racing-physics.mjs && node tests/racing-road.mjs && node tests/racing-feel.mjs && node tests/racing-rival.mjs && node tests/racing-challenge.mjs",
+    "test:characters": "node tests/game-studio-characters.mjs",
     "test:nusantara": "node tests/nusantara-greenway.mjs",
     "test:nusantara:dynamic": "node tests/nusantara-dynamic-world.mjs",
     "test:nusantara:hazards": "node tests/nusantara-interactive-hazards.mjs",

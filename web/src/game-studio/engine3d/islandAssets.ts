@@ -16,6 +16,7 @@ export interface ExplorerRig {
   bodyGroup: THREE.Group;
   headGroup: THREE.Group;
   eyeGroup: THREE.Group;
+  mouth: THREE.Mesh;
   scarfTailPivot: THREE.Group;
   scarfTipPivot: THREE.Group;
   leftArm: THREE.Object3D;
@@ -27,6 +28,7 @@ export interface ExplorerRig {
   leftKnee: THREE.Object3D;
   rightKnee: THREE.Object3D;
   coatMat: THREE.MeshStandardMaterial;
+  skinMat: THREE.MeshStandardMaterial;
   scarfMat: THREE.MeshStandardMaterial;
   hatMat: THREE.MeshStandardMaterial;
 }
@@ -400,14 +402,18 @@ export function createSparkles(count = 70): SparkleRig {
   return { points, update };
 }
 
-export function createExplorerModel(coatHex: string, scarfHex: string, hatHex: string): ExplorerRig {
+export function createExplorerModel(
+  coatHex: string, scarfHex: string, hatHex: string,
+  options: { skinTone?: 'cerah' | 'kuning-langsat' | 'sawo-matang' | 'gelap'; ageGroup?: 'sd' | 'smp' | 'sma-smk'; gender?: 'laki' | 'perempuan' } = {},
+): ExplorerRig {
   const group = new THREE.Group();
   const bodyGroup = new THREE.Group();
   group.add(bodyGroup);
   group.add(createContactShadow(0.74, 0.4));
 
-  const skinMat = std('#f6cba6', 0.62);
-  const hairMat = std('#432818', 0.88);
+  const skinColors = { cerah: '#ffe6d2', 'kuning-langsat': '#f6d2ad', 'sawo-matang': '#c98e62', gelap: '#8d5a3b' } as const;
+  const skinMat = std(skinColors[options.skinTone || 'sawo-matang'], 0.62);
+  const hairMat = std(options.gender === 'perempuan' ? '#3d1e16' : '#2d2019', 0.88);
   const coatMat = std(coatHex, 0.68, 0.02);
   const scarfMat = std(scarfHex, 0.58);
   const hatMat = std(hatHex, 0.74, 0.02);
@@ -503,6 +509,8 @@ export function createExplorerModel(coatHex: string, scarfHex: string, hatHex: s
 
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 1.28, 0);
+  headGroup.scale.setScalar(options.ageGroup === 'sd' ? 1.13 : options.ageGroup === 'smp' ? 1.07 : 1);
+  group.scale.setScalar(options.ageGroup === 'sd' ? 0.93 : options.ageGroup === 'smp' ? 0.97 : 1);
 
   const head = shadowed(sphere(0.34, skinMat, 1, 0.94, 1, 24));
   head.position.y = 0.26;
@@ -519,6 +527,12 @@ export function createExplorerModel(coatHex: string, scarfHex: string, hatHex: s
   bangL.position.set(-0.14, 0.42, 0.26);
   const bangR = bangL.clone();
   bangR.position.x = 0.14;
+  if (options.gender === 'perempuan') {
+    const ponytail = shadowed(sphere(0.15, hairMat, 0.78, 1.55, 0.9, 12));
+    ponytail.position.set(-0.2, 0.08, -0.27);
+    ponytail.rotation.z = -0.22;
+    headGroup.add(ponytail);
+  }
 
   const eyeGroup = new THREE.Group();
   eyeGroup.position.set(0, 0.27, 0.3);
@@ -602,6 +616,7 @@ export function createExplorerModel(coatHex: string, scarfHex: string, hatHex: s
     bodyGroup,
     headGroup,
     eyeGroup,
+    mouth,
     scarfTailPivot,
     scarfTipPivot,
     leftArm: armLeft.shoulder,
@@ -613,6 +628,7 @@ export function createExplorerModel(coatHex: string, scarfHex: string, hatHex: s
     leftKnee: legLeft.knee,
     rightKnee: legRight.knee,
     coatMat,
+    skinMat,
     scarfMat,
     hatMat,
   };

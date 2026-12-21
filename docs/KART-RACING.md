@@ -110,3 +110,12 @@ Desain dasar RUTU, KIRA, dan ARKA tidak diganti. `scripts/lib-wajah.mjs` (dipang
 - Drift dimasuki bertahap (`driftCharge/0.3`), dan counter-steer melawan arah drift meluruskan kart lebih cepat.
 - Layar hasil menampilkan potret karakter bernuansa gembira (separuh atas) atau kecewa.
 - Belum ada: animasi roda berputar (roda masih menyatu di sprite; butuh sprite roda terpisah).
+
+## Roda berputar mandiri
+
+Atlas roda 8 frame (32 px) dari paket "Independent Wheels 11" disimpan di `aset-sumber/roda-kart/wheel-spin.png`. `scripts/lib-roda.mjs` menyalinnya per pembalap dengan warna pelek sesuai kart (KIRA magenta, DINA hijau) menjadi `web/public/assets/kart/<id>-roda.png`.
+
+- `RaceScene.drawWheels` memasang dua roda di atas roda gambar, hanya pada pose samping (frame 0 dan 4). Frame putarannya mengikuti kecepatan maju di tanah, berhenti saat kart diam atau di udara, dan diam pada mode kurangi gerak.
+- Letak roda ada di `config/roda.ts`, hasil kalibrasi manual terhadap sprite RUTU, KIRA, ARKA. Ubah bila sprite diganti.
+- Batasan: pose depan, belakang, dan 3/4 belum punya roda berputar (roda di sana berbentuk elips atau balok). Roda depan belum ikut membelok. Roda asli tetap ada di bawah overlay.
+- Paket zip itu sendiri dibuat untuk sprite 96 px lama, jadi kodenya tidak dipakai; hanya atlas rodanya.
