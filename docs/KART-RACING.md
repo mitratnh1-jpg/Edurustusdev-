@@ -65,28 +65,31 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 
 ## Pembalap, sprite, dan kontrol (menggantikan implementasi Kenney)
 
-- **Karakter:** paket "Shared Character Pack 02 (RUTU, ARKA, KIRA, DINA)" di `aset-sumber/karakter-kart-02/`, dipotong dari lembar karakter milik pemilik proyek. Empat pembalap: RUTU (laki-laki, kart biru, Balanced), ARKA (laki-laki, kart merah, Heavy), KIRA (perempuan, kart merah muda, Speed), DINA (perempuan, kart kuning, Balanced). Pilihan pembalap disimpan sebagai `karakter` di profil bersama sehingga semua game memakai karakter yang sama; tiga rival adalah karakter lainnya. Sprite 8 arah (192 px), potret, potret kepala, atlas roda, dan lima ekspresi RUTU dibuat oleh `scripts/olah-karakter-kart.mjs`. Pemetaan di `config/karakter.ts` dan `config/roda.ts`.
-- **Sprite:** `node scripts/olah-karakter-kart.mjs` mengubah 4 pose per karakter (depan, depan-3/4, samping, belakang-3/4) menjadi sheet 8 arah 4x2 frame 192 px (WebP), potret menu, dan `bayangan.webp`. Pose dicerminkan untuk arah kanan; paket tidak punya pose belakang lurus, jadi arah utara memakai belakang-3/4 (lencana huruf sudah dihapus dari semua pose). Total sekitar 366 KB (anggaran 400 KB, skrip gagal bila melebihi). Manifes lisensi dan `docs/LISENSI-ASET.md` dibuat oleh skrip yang sama.
-- **Pemilihan frame:** `spriteFrame(heading)` memproyeksikan arah hadap ke arah layar isometrik lalu membulatkannya ke 8 arah (0 E, 1 SE, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NE). Diuji di `tests/kart-racing.mjs`.
+- **Karakter:** paket "Shared Character Pack 03" di `aset-sumber/karakter-kart-03/`, dimodelkan 3D lewat kode milik proyek tanpa gambar lama atau aset pihak ketiga. Empat pembalap: RUTU (laki-laki, kart biru, Balanced), ARKA (laki-laki, kart merah, Heavy), KIRA (perempuan, kart merah muda, Speed), DINA (perempuan, kart kuning, Balanced). Pilihan pembalap disimpan sebagai `karakter` di profil bersama sehingga semua game memakai karakter yang sama; tiga rival adalah karakter lainnya. Paket 01 dan 02 tetap disimpan sebagai arsip.
+- **Sprite:** `render.py` membuat gambar, lalu `node scripts/olah-karakter-kart.mjs` mengemasnya: sheet 16 arah (4x4, bingkai 192 px), atlas putaran ban, atlas wajah, kepala enam ekspresi, potret, dan bayangan. Pengemas gagal bila ada gambar yang menyentuh tepi bingkai (terpotong) atau total melebihi 900 KB. Manifes lisensi dan `docs/LISENSI-ASET.md` dibuat oleh skrip yang sama.
+- **Pemilihan frame:** `spriteFrame(heading)` memproyeksikan arah hadap ke arah layar isometrik lalu membulatkannya ke 16 arah (0 kanan, 4 depan, 8 kiri, 12 belakang). Titik pijak kart ada di piksel (96, 142) pada setiap bingkai.
+- **Ban berputar:** `roda.webp` berisi tiga fase putaran tambahan untuk 16 arah, dipakai bersama oleh semua kart karena bentuk rodanya sama. `RaceScene` menumpuknya tepat di atas sprite. Laju putar mengikuti kecepatan dan arah maju atau mundur (`rodaLaju`), dibatasi 22 langkah per detik supaya mata tidak melihat ban seolah diam atau mundur. Ban diam saat kart berhenti, melayang, atau mode kurangi gerak.
+- **Wajah saat balapan:** `<id>-muka.webp` berisi lima wajah untuk sembilan arah yang memperlihatkan wajah. `mukaFrame(arah, emosi)` memilihnya: gembira dan antusias = senang, semangat, fokus dan tegang = fokus, terkejut = kaget, kecewa = sedih. Papan balapan dan hasil akhir memakai `KepalaEkspresi`.
 - **Ketajaman:** kanvas Phaser digambar pada resolusi perangkat (maks. 2x) lalu diperkecil lewat CSS (`core/Game.ts`); zoom kamera dihitung dalam piksel CSS dikali DPR. Sebelumnya kanvas selalu 1x sehingga sprite buram di tablet.
-- **Kontrol (mudah di ponsel):** gas manual: kart hanya maju saat tombol GAS, W, atau panah atas ditahan. Tiga mode yang sama dengan game lain (`useControlPrefs`): Tombol (panah kiri/kanan besar 88 px), Joystick melayang (sentuh di mana saja, tarik ke atas untuk Turbo), dan Jentik (geser kiri/kanan berbelok, lepas jari untuk lurus, geser ke atas untuk Turbo). Di kanan bawah: GAS, REM, TURBO, ITEM, DRIFT. Mode dipilih di menu awal atau lewat tombol di pojok kanan atas. Keyboard: W atau panah atas untuk gas, panah kiri/kanan atau A/D untuk belok, S rem, Spasi drift, Shift turbo, E item.
-- **Bantuan jalur:** `InputState.assist` (0,6): bila pemain tidak menyetir, kart pelan-pelan disejajarkan dengan arah jalan dan ditarik ke tengah (`RaceScene.assistSteer`); menyetir penuh mengalahkan bantuan, dan bantuan mati saat drift atau melayang.
+- **Kontrol (mudah di ponsel):** gas otomatis. Pemain cukup membelok. Tiga mode yang sama dengan game lain (`useControlPrefs`): Tombol (panah kiri/kanan 88 px, 76 px di layar di bawah 380 px), Joystick melayang (tarik ke atas untuk Turbo), dan Jentik (geser ke atas untuk Turbo). Di kanan bawah: REM, ITEM, TURBO, DRIFT. Keyboard: panah kiri/kanan atau A/D belok, panah bawah atau S rem, panah atas, W, atau Shift turbo, Spasi drift, E item.
+- **Bantuan kemudi:** `controls/bantuKemudi.ts`, fungsi murni yang diuji lewat simulasi balapan. Saat pemain tidak membelok, kart mengikuti titik jalan di depannya. Sebelum tikungan tajam gas mengendur dan kart mengerem halus sesuai kelengkungan jalan (`lajuTikungan`). Belokan pemain tetap berlaku, tetapi dikurangi bila kart sudah terlalu miring terhadap jalan atau hampir menyentuh tepi. Bantuan mati saat drift dan melayang, dan jalur pintas tetap bisa dimasuki.
+- **Rival:** memakai batas laju tikungan yang sama (`lajuTikungan`), sehingga tidak lagi membentur dinding di tikungan tajam. Tanpa menyetir sama sekali, pemain tidak menang di tingkat Sedang dan Sulit.
 - **Suara:** sintetis lewat `audio.ts` (tanpa berkas): mesin mengikuti kecepatan, hitung mundur dan GO, turbo, lompat, tingkat drift, item, perisai, tabrakan, putaran baru, jawaban benar atau salah, finis. Tombol bisu di pojok kanan atas (tersimpan di peramban).
 - **Lintasan Nusantara Greenway (paket 01 sampai 04):** tema hijau-tosca, lahan sawah, gubuk, kolam, air terjun, jembatan dan sungai, rintangan batang kayu dan batu (memperlambat sebentar, selalu ada celah aman), serta ambience dinamis (daun, kilau air, kunang-kunang; mati pada kurangi gerakan dan saat jeda). Kode di `track/NusantaraEnvironment.ts`, `track/greenValley.ts`, `RaceScene`; uji `npm run test:nusantara` dan `test:nusantara:dynamic`; dokumen `docs/NUSANTARA-GREENWAY*.md`.
 - **Paket Greenway 05 sampai 09:** bahaya interaktif, event dinamis, interaksi lintasan, embusan angin, dan progres balapan (medali, XP karier, gelar, rekor lokal di `localStorage`, tanpa server; `learning/RaceProgression.ts`). Dokumen di `docs/NUSANTARA-GREENWAY-*-05..09.md`; uji `npm run test:nusantara:hazards|events|interactions|gusts|progression`. Paket 09 sudah mencakup 05 sampai 08.
 - **Lingkungan Nusantara (render ulang):** pohon cemara diganti sawah bertingkat sejajar jalan, bercak rumput, palem, pisang, semak berbunga, rumpun bambu, rumah panggung, candi, dan gapura merah-putih di garis start (`drawNusantaraGround`, `buildNusantaraProps`, `drawNusantaraProps` di `track/NusantaraEnvironment.ts`). Dekorasi statis memakai layer `decorGfx` sendiri; sebelumnya digambar di `propGfx` yang di-`clear()` tiap frame sehingga landmark paket 01 sampai 09 tidak pernah tampil. Zip Greenway hanya berisi kode prosedural (tanpa gambar atau berkas lintasan) dan geometri lintasannya tidak berubah.
-- **Stage 10-13: berkendara halus dan tiga cara berkendara.**
-  - **Cara berkendara:** semua pembalap memakai gas manual. Pilihan Auto Gas dan Cruise sudah dihapus. Bantuan kemudi ringan (`InputState.assist`) tetap menjaga kart sejajar jalan saat pemain tidak menyetir.
+- **Stage 10-13: berkendara halus.**
+  - **Cara berkendara:** gas otomatis untuk semua pembalap; tidak ada tombol GAS dan tidak ada pilihan cara berkendara.
   - **Kemudi halus:** `RaceScene.smoothSteer` menghaluskan masukan (naik 11/detik, kembali 16/detik) sehingga arah berubah bertahap, bukan mengikuti posisi jari secara instan. Fisika `kartPhysics` tidak diubah.
-  - **Transisi arah:** `spriteBlend` menampilkan frame terdekat dan frame tetangga dengan alfa 0 sampai 0,5 sehingga pergantian dari 8 arah tidak melompat.
+  - **Transisi arah:** 16 arah (22,5 derajat per bingkai) menggantikan 8 arah, sehingga pergantian gambar saat berbelok lebih halus.
   - **Rasa berkendara:** badan kart miring mengikuti belokan dan drift (dihaluskan, mati pada kurangi gerakan), pantulan suspensi kecil yang lebih kuat di tanah liat dan saat ngebut, bayangan dinamis (mengecil dan memudar saat melayang), kamera dan zoom lebih lembut.
-  - **Belum:** roda berputar, roda depan mengarah, dan animasi tabrakan khusus tidak bisa dibuat dari sprite yang dipanggang; butuh lapisan roda terpisah dari aset sumber.
+  - **Belum:** roda depan yang ikut membelok dan animasi tabrakan khusus.
 - Lisensi: `scripts/lib-lisensi.mjs` tetap menolak GPL, CC-BY-SA, dan NC untuk aset pihak ketiga baru. Halaman Kredit: `/tools/game-studio/?kredit=1`. `npm run test:aset` memeriksa manifes, SHA-256, dan anggaran ukuran.
 
 ## Belum dibuat
 
 - Dasbor guru khusus turnamen (papan skor ruang kelas yang ada tetap dipakai).
-- Pose belakang lurus dan animasi (drift, turbo, lompat, tabrakan) untuk karakter; item dan jebakan masih digambar geometris.
+- Animasi badan khusus (drift, turbo, lompat, tabrakan) untuk karakter; item dan jebakan masih digambar geometris.
 - Dua lintasan lain (Neon City Rush, Jungle Temple Run), Garage dan unlockable.
 - Pengujian di perangkat Android, tablet, dan PWA nyata.
 
@@ -95,40 +98,18 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 - `npm run test:kart`: fisika, lintasan, putaran, lompat, shortcut, respawn (39), rival, tabrakan, item (28), gerbang pengetahuan, antrean soal, snapshot (16).
 - Uji browser (Playwright) memakai kait `window.__kartScene` yang hanya ada saat mode pengembangan.
 
-## Ekspresi wajah pembalap (vektor, digambar saat balapan)
-
-Desain dasar RUTU, KIRA, dan ARKA tidak diganti. Wajah ekspresi digambar lewat kode (Phaser Graphics) di atas sprite, bukan dibakar ke gambar, jadi garisnya tajam di ukuran apa pun. 8 ekspresi: kedip, fokus, semangat, terkejut, antusias, tegang, gembira, kecewa.
-
-- `scripts/lib-wajah.mjs` (dipanggil `olah-karakter-kart.mjs`) menghitung titik mata, mulut, dan warna kulit tiap frame 192 px (sudah memperhitungkan pencerminan) menjadi `web/public/assets/kart/<id>-wajah.json`. DINA memakai data KIRA.
-- `scenes/wajahVektor.ts` (`gambarWajah`) menutup mata dan mulut asli dengan warna kulit lalu menggambar mata, alis, mulut, rona pipi, dan keringat/air mata. `RaceScene.drawFace` memasangnya mengikuti kemiringan kart. Saat santai wajah asli tampil dan berkedip berkala.
-- Frame belakang (utara, barat laut, timur laut) tidak punya wajah.
-- Titik mata dan mulut ada di `TITIK` pada `lib-wajah.mjs`; ubah lalu jalankan ulang skrip bila pose sumber diganti.
-
 ## Kamera look-ahead, transisi drift, potret hasil
 
 - Kamera memadukan arah gerak kart dengan titik di lintasan depan (`track.pointAt(s + speed*0.5)`, bobot 30%) sehingga tikungan terlihat lebih dulu. Nonaktif pada mode kurangi gerak.
 - Drift dimasuki bertahap (`driftCharge/0.3`), dan counter-steer melawan arah drift meluruskan kart lebih cepat.
-- Layar hasil menampilkan potret karakter bernuansa gembira (separuh atas) atau kecewa.
-- Belum ada: animasi roda berputar (roda masih menyatu di sprite; butuh sprite roda terpisah).
-
-## Roda berputar mandiri
-
-Pelek dipotong dari roda asli di sprite pose samping oleh `scripts/lib-roda.mjs` (dipanggil `scripts/olah-karakter-kart.mjs`) menjadi `web/public/assets/kart/<id>-roda.png`: 4 sel 64 px (frame 0 roda 1 dan 2, frame 4 roda 1 dan 2), resolusi 2x.
-
-- Letak dan jari-jari elips tiap pelek (`[cx, cy, rx, ry]` dalam piksel frame 192) ada di `RODA_ANCHOR`, `config/roda.ts`. Skrip membaca tabel yang sama, jadi ubah di satu tempat lalu jalankan ulang skrip bila sprite diganti.
-- RUTU memakai peleknya sendiri. ARKA, KIRA, dan DINA berpelek mangkuk polos yang tidak terlihat berputar, jadi memakai pelek berjari RUTU yang diwarnai ulang mengikuti rata-rata warna pelek aslinya (emas, ungu, emas tua).
-- `RaceScene.drawWheels` menaruh tiap pelek di dalam `Container` berskala `rx/ry` sehingga putaran mengikuti perspektif elips. Kecepatan putar `RODA_PUTAR` dikali kecepatan maju di tanah; diam saat kart diam, di udara, atau mode kurangi gerak.
-- Hanya pose samping (frame 0 dan 4). Ban tetap bagian dari gambar.
-
-## Perubahan: wajah vektor dan crossfade dihapus
-
-Wajah vektor di atas sprite terlihat tidak menyatu dengan gambar, dan crossfade dua frame arah menimbulkan bayangan ganda saat bergerak. Keduanya dihapus: sprite memakai satu frame terdekat dan wajah asli gambar. Emosi tetap tampil lewat potret HUD, ikon emote di atas kart, getar dan goyang. Hitung mundur kini memakai waktu nyata (batas 0,5 detik per frame) sehingga tidak tertahan saat FPS rendah. Berkas `*-wajah.json` masih ada di `web/public/assets/kart/` tetapi tidak lagi dimuat.
+- Layar hasil menampilkan kepala karakter dengan wajah senang (separuh atas) atau sedih.
+- Hitung mundur memakai waktu nyata (batas 0,5 detik per frame) sehingga tidak tertahan saat FPS rendah.
 
 ## Cache aset kart
-Aset di `/assets/kart/` dilayani dengan `Cache-Control: immutable` dan service worker `/akun/sw.js` menyajikan `/assets/` dari cache. Semua URL aset kart dibuat lewat `asetKart()` di `web/src/game-studio/karakterBersama.ts` yang menambah `?v=<ASET_KART_VERSI>`. Saat ini `ASET_KART_VERSI = '3'`. Naikkan setiap kali sprite, roda, bayangan, atau potret diolah ulang, agar perangkat murid tidak memakai gambar lama.
+Aset di `/assets/kart/` dilayani dengan `Cache-Control: immutable` dan service worker `/akun/sw.js` menyajikan `/assets/` dari cache. Semua URL aset kart dibuat lewat `asetKart()` di `web/src/game-studio/karakterBersama.ts` yang menambah `?v=<ASET_KART_VERSI>`. Saat ini `ASET_KART_VERSI = '5'`. Naikkan setiap kali sprite, roda, bayangan, atau potret diolah ulang, agar perangkat murid tidak memakai gambar lama.
 
 ## Bayangan kart
-Isi `bayangan.webp` berada di baris 145-191 dari frame 192 px, jadi titik tumpunya `setOrigin(0.5, 168/192)` dan diletakkan di garis roda sprite (y 186, origin sprite 0.84). Saat melompat dari ramp, bayangan tetap di tanah dan mengecil.
+Pusat bayangan di `bayangan.webp` ada di baris 160 dari frame 192 px, jadi titik tumpunya `setOrigin(0.5, 160/192)` dan diletakkan tepat di titik pijak kart. Saat melompat dari ramp, bayangan tetap di tanah dan mengecil.
 
 ## Lapisan statis berpotongan (kinerja)
 

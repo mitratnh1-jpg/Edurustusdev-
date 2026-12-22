@@ -4,7 +4,7 @@
 Satu sistem identitas karakter yang konsisten untuk seluruh genre Game Studio. Sistem memperluas avatar lama tanpa mengganti engine, menghapus kostum, atau merusak progres yang tersimpan.
 
 ## Empat karakter bersama
-Semua game memakai empat karakter yang sama, mengikuti lembar karakter di `aset-sumber/karakter-kart-02/source/`:
+Semua game memakai empat karakter yang sama, dari model buatan sendiri di `aset-sumber/karakter-kart-03/`:
 - RUTU (laki-laki, gaya klasik): baju dan kart biru-kuning, rambut cokelat acak.
 - ARKA (laki-laki, gaya petualang): baju dan kart merah, rambut runcing.
 - KIRA (perempuan, gaya klasik): baju dan kart merah muda, kuncir kuda dengan ikat rambut merah muda.
@@ -13,10 +13,10 @@ Semua game memakai empat karakter yang sama, mengikuti lembar karakter di `aset-
 Daftar dan warnanya ada di `web/src/game-studio/karakterBersama.ts`.
 
 Wujud karakter seragam di semua game, kecuali Nusantara Greenway 3D (Godot):
-- Game 2D (Platform Adventure, Mystery Escape, Sort & Match, menu karakter): kepala memakai gambar asli `/assets/kart/<id>-tokoh.webp`; badan, kaki, dan tangan tetap dianimasikan secara vektor dengan warna baju karakter. Ekspresi ditandai dengan efek kecil di samping kepala (kilau, tanda seru, tetes air). Selama gambar belum termuat, kepala vektor dipakai sebagai cadangan.
+- Game 2D (Platform Adventure, Mystery Escape, Sort & Match, menu karakter): kepala memakai gambar asli `/assets/kart/<id>-tokoh.webp`; badan, kaki, dan tangan tetap dianimasikan secara vektor dengan warna baju karakter. Gambar itu berisi enam wajah (santai, senang, semangat, fokus, kaget, sedih), jadi mata, alis, dan mulut benar-benar berubah mengikuti `expression`. Selama gambar belum termuat, kepala vektor dipakai sebagai cadangan.
 - Quiz Racing: kendaraan mobil memakai sprite kart yang sama dengan Kart Racing (frame belakang, serong saat berbelok). Motor, sepeda, dan roket tetap vektor.
 - Mystery Island 3D: kepala sepenuhnya 3D (rambut, kuncir, bando, warna baju per karakter) tanpa tempelan gambar. Wajah berekspresi halus: gembira saat jawaban benar, sedih saat salah, kaget saat melompat, fokus saat berlari, dan berkedip (`MysteryIsland3D.tsx`, mata, mulut, alis, dan pipi di `ExplorerRig`).
-- Kart Racing: sprite 8 arah dari `aset-sumber/karakter-kart-02/`, tanpa lencana huruf; pelek berputar di pose samping.
+- Kart Racing: sprite 16 arah, empat ban berputar di semua arah, dan wajah yang berubah saat balapan.
 
 Semua URL aset memakai `asetKart()` dengan versi (`ASET_KART_VERSI`) agar cache peramban dan service worker tidak menyajikan gambar lama. Profil menyimpan `karakter`; gender dan gaya selalu diturunkan dari karakter. Profil lama dimigrasikan dari pasangan gender + gaya (laki/klasik = RUTU, laki/petualang = ARKA, perempuan/klasik = KIRA, perempuan/petualang = DINA). Menu "Pilih dan Atur Karakter" menampilkan empat kartu berpotret kepala.
 
@@ -61,4 +61,4 @@ Karakter 2D digambar melalui Canvas 2D secara lokal; model 3D dibuat melalui Thr
 Jalankan `npm run test:characters`. Lakukan `npm run typecheck` dan `npm run build` pada lingkungan yang sudah memasang dependensi proyek sebelum deployment.
 
 ## Integrasi Kart Racing (catatan penerapan)
-Kart Racing memakai sprite pembalap dari `aset-sumber/karakter-kart-02/` (diolah oleh `scripts/olah-karakter-kart.mjs`). Pilihan pembalap sama dengan `karakter` di profil bersama: memilih pembalap di Kart Racing mengganti karakter di semua game, dan sebaliknya. Menu menandai "Sesuai profilmu". Tiga rival adalah tiga karakter lain.
+Kart Racing memakai sprite pembalap dari `aset-sumber/karakter-kart-03/` (diolah oleh `scripts/olah-karakter-kart.mjs`). Pilihan pembalap sama dengan `karakter` di profil bersama: memilih pembalap di Kart Racing mengganti karakter di semua game, dan sebaliknya. Menu menandai "Sesuai profilmu". Tiga rival adalah tiga karakter lain.

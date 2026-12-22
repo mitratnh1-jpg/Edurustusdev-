@@ -10,7 +10,7 @@ const ok = (c, n) => { if (c) { pass++; console.log('PASS', n); } else { fail++;
 const dir = mkdtempSync(join(tmpdir(), 'kart-ai-'));
 const entry = join(dir, 'in.ts');
 const root = process.cwd() + '/web/src/game-studio/games/kart-racing';
-writeFileSync(entry, ['kart/kartPhysics', 'kart/kartCollision', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'ai/RivalController', 'items/ItemSystem'].map(f => `export * from '${root}/${f}';`).join('\n'));
+writeFileSync(entry, ['kart/kartPhysics', 'kart/kartCollision', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'ai/RivalController', 'items/ItemSystem', 'controls/bantuKemudi', 'config/difficulty'].map(f => `export * from '${root}/${f}';`).join('\n'));
 const out = join(dir, 'out.mjs');
 await build({ entryPoints: [entry], bundle: true, outfile: out, format: 'esm', platform: 'node', logLevel: 'error' });
 const M = await import(out);
@@ -86,6 +86,36 @@ function race(level, seed, maxT = 260) {
   ok(a.racers.every((x, i) => x.k.x === b.racers[i].k.x), 'balapan AI dengan seed sama deterministik');
   const c = race('medium', 4, 40);
   ok(a.racers.some((x, i) => x.k.x !== c.racers[i].k.x), 'seed berbeda memberi variasi perilaku');
+}
+{
+  const tanpaMenyetir = (level, benih) => {
+    const off = M.GREEN_VALLEY.startOffset;
+    const rival = M.RIVALS.map((p, i) => mkRacer(i + 1, p, level, benih + i * 31, off + 70 * (i + 1), i % 2 ? 38 : -38));
+    const pemain = mkRacer(0, { kartClass: 'balanced' }, level, 1, off, 38);
+    const semua = [pemain, ...rival];
+    for (const r of semua) { r.asli = r.cfg; r.cfg = { ...r.cfg }; }
+    for (let t = 0; t < 200 && !pemain.finishT; t += M.FIXED_DT) {
+      for (const r of semua) {
+        let input = M.bantuKemudi({ steer: 0, throttle: 1, brake: 0, drift: false, turbo: false }, r.k, r.cfg, track, 1);
+        if (r !== pemain) {
+          input = r.ctl.update(r.k, r.cfg, semua.filter(o => o !== r).map(o => ({ s: o.k.s, d: o.k.d, speed: o.k.speed })), null, M.FIXED_DT).input;
+          const karet = M.karetRival(pemain.lap.progress - r.lap.progress);
+          r.cfg.topSpeed = r.asli.topSpeed * M.DIFFICULTY_PROFILES[level].speed * (1 + karet);
+          r.cfg.accel = r.asli.accel * (1 + karet);
+        }
+        M.stepKart(r.k, r.finishT ? { steer: 0, throttle: 0, brake: 0.3, drift: false, turbo: false } : input, r.cfg, track, M.FIXED_DT);
+        if (r.k.needsRespawn) M.respawnKart(r.k, track);
+        r.lap.update(r.k.s, t);
+        if (r.lap.finished && !r.finishT) r.finishT = t;
+      }
+      for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) M.resolveKartCollision({ k: semua[a].k, radius: semua[a].cfg.radius, weight: semua[a].cfg.weight }, { k: semua[b].k, radius: semua[b].cfg.radius, weight: semua[b].cfg.weight });
+    }
+    return { finis: pemain.finishT > 0, posisi: 1 + rival.filter(r => r.finishT && r.finishT <= pemain.finishT).length };
+  };
+  const sedang = [7, 14, 21].map(b => tanpaMenyetir('medium', b));
+  const sulit = [7, 14, 21].map(b => tanpaMenyetir('hard', b));
+  ok([...sedang, ...sulit].every(r => r.finis), 'gas otomatis tanpa menyetir selalu sampai finis bersama tiga rival');
+  ok(sedang.every(r => r.posisi > 1) && sulit.every(r => r.posisi >= 3), `tanpa menyetir tidak menjadi juara (Sedang posisi ${sedang.map(r => r.posisi).join('/')}, Sulit posisi ${sulit.map(r => r.posisi).join('/')})`);
 }
 {
   const cfg = M.KART_CLASSES.balanced;

@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+- **Rutusdev Kart Racing (2D): gas otomatis, karakter baru, ban berputar, gambar tidak terpotong.**
+  - **Kendali:** kart melaju sendiri. Murid cukup belok, mengerem, drift, dan memakai turbo atau item. Bantuan kemudi menahan kart di jalur saat tombol dilepas. Tombol GAS dihapus.
+  - **Karakter:** paket gambar 03 dibuat sendiri dari model 3D (RUTU, ARKA, KIRA, DINA), 16 arah hadap, proporsi seragam. Tidak ada bagian yang menyentuh tepi bingkai; pengemas gambar menolak bila terpotong.
+  - **Ban:** keempat ban berputar 4 fase di semua arah, secepat laju kart.
+  - **Ekspresi:** santai, senang, semangat, fokus, kaget, dan sedih, tampil di wajah saat balapan, di papan posisi, dan di hasil akhir.
+  - Karakter baru juga dipakai Quiz Racing, Mystery Escape, dan Sort & Match. Quiz Racing tetap gas manual.
+  - Berkas: `games/kart-racing/*`, `karakterBersama.ts`, `characterRenderer.ts`, `web/public/assets/kart/*`, `scripts/olah-karakter-kart.mjs`, `aset-sumber/karakter-kart-03/` (sumber model). Uji: `npm run test:kart`, `npm run test:aset`.
+  - Tanpa migrasi. **Deploy:** web saja.
 - **Logo sparkles dihapus dan dilarang.** Tiga ikon terakhir diganti: "Isi prompt" (Game Studio), "Susun Ulang Otomatis" (petualangan), dan "Susun Slide" (editor slide). Tanda bintang pada "Sorotan guru" di `/ikut` juga dihapus. Larangan ada di `docs/ATURAN-AI.md` nomor 7, `CLAUDE.md`, dan `AGENTS.md`. `npm run check:ikon` (baru) menggagalkan `typecheck` dan `deploy` bila sparkles muncul lagi. Bintang nilai di game tetap ada. Tanpa migrasi. **Deploy:** web saja.
 - **Listening bersuara di Quiz Studio dan Worksheet Studio.**
   - **Kuis:** tiap soal punya panel "Tambah listening" (tertutup): teks yang dibacakan, bahasa, izin membuka teks, dan tombol coba. Format tempel: `AUDIO: teks | Bahasa: en-GB`. Kolom Excel/CSV: `audio`.
