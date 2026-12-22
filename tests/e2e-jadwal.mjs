@@ -167,7 +167,7 @@ for (const [app, ME] of [[false, PRO], [true, PRO], [true, ME0]]) {
 }
 
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
-for (const [nama, app, userAgent, rujuk, tampil] of [['aplikasi Android', 1, UA, true, true], ['host app tanpa TWA', 1, UA, false, true], ['peramban web Android', 0, UA, false, false], ['host app di desktop', 1, undefined, false, false]]) {
+for (const [nama, app, userAgent, rujuk, tampil] of [['aplikasi Android', 1, UA, true, true], ['host app tanpa TWA', 1, UA, false, false], ['peramban web Android', 0, UA, false, false], ['host app di desktop', 1, undefined, true, false], ['iPhone', 1, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', true, false]]) {
   const ctx = await b.newContext({ viewport: { width: 320, height: 720 }, serviceWorkers: 'block', ...(userAgent ? { userAgent } : {}) });
   await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); localStorage.setItem('edu.alur', '["hadir"]'); }, [`sb-${REF}-auth-token`, JSON.stringify(session)]);
   if (rujuk) await ctx.addInitScript(() => { if (window === window.top) Object.defineProperty(document, 'referrer', { get: () => 'android-app://com.rutusdev.edu.hadir/' }); });
@@ -188,13 +188,13 @@ for (const [nama, app, userAgent, rujuk, tampil] of [['aplikasi Android', 1, UA,
   await h.getByRole('button', { name: 'Buka menu' }).click();
   await h.getByRole('button', { name: /Jadwal mengajar/ }).click();
   await h.getByText('2/100 baris').waitFor({ timeout: 15000 });
-  const uji = h.getByRole('link', { name: 'Uji kirim jadwal ke aplikasi' });
-  ok((await uji.count() === 1) === tampil, `pengingat, ${nama}: tombol uji ${tampil ? 'tampil' : 'tidak tampil'}`);
+  const pasang = h.getByRole('link', { name: 'Pasang pengingat mengajar' }), mati = h.getByRole('link', { name: 'Matikan pengingat' });
+  ok((await pasang.count() === 1) === tampil && (await mati.count() === 1) === tampil, `pengingat, ${nama}: tombol ${tampil ? 'tampil' : 'tidak tampil'}`);
   if (tampil) {
-    ok(/^intent:\/\/reminder\?d=/.test(await uji.getAttribute('href')) && await uji.getAttribute('target') === '_top', `pengingat, ${nama}: tautan intent dibuka dari jendela utama`);
-    ok(await h.getByText('Dibuka dari aplikasi Hadir Guru: ' + (rujuk ? 'ya' : 'tidak terdeteksi')).isVisible(), `pengingat, ${nama}: status aplikasi tepat`);
-    ok(await uji.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0, `pengingat, ${nama} 320 px: tanpa geser samping`);
-    if (rujuk && process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    ok(/^intent:\/\/reminder\?d=/.test(await pasang.getAttribute('href')) && /^intent:\/\/reminder\?a=mati#/.test(await mati.getAttribute('href')) && await pasang.getAttribute('target') === '_top' && await mati.getAttribute('target') === '_top', `pengingat, ${nama}: tautan intent dibuka dari jendela utama`);
+    ok((await pasang.boundingBox()).height >= 44 && (await mati.boundingBox()).height >= 44, `pengingat, ${nama}: tombol cukup besar untuk disentuh`);
+    ok(await pasang.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0, `pengingat, ${nama} 320 px: tanpa geser samping`);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   }
   await ctx.close();
 }

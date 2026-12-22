@@ -14,15 +14,24 @@ ok(ver(bill) >= ver('1.2.0'), 'wrapper: billing ABH 1.2.0 atau lebih (Play Billi
 ok(twa.features?.playBilling?.enabled === true && /playbilling\.provider\.PaymentActivity/.test(man) && /org\.chromium\.intent\.action\.PAY/.test(man) && /DigitalGoodsRequestHandler/.test(dl), 'wrapper: Play Billing terpasang (PaymentActivity, Digital Goods)');
 ok(!/firebase|play-services-ads|gms:play-services-analytics|appsflyer|facebook|adjust|amplitude|mixpanel|crashlytics|sentry/i.test(g + man), 'wrapper: tanpa SDK iklan atau analitik');
 ok(!/localhost|127\.0\.0\.1|http:\/\//.test(g.replace(/http:\/\/(schemas\.android\.com|www\.apache\.org)[^'"\s]*/g, '')), 'wrapper: tanpa URL lokal atau http');
-ok(twa.enableNotifications === false && !/POST_NOTIFICATIONS/.test(man), 'wrapper: tanpa izin notifikasi');
+ok(twa.enableNotifications === false && /enableNotifications: false/.test(g), 'wrapper: delegasi notifikasi web tetap mati');
+const IZIN = ['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM'].map(x => 'android.permission.' + x);
+const izin = [...man.matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)].map(m => m[1]).sort();
+ok(JSON.stringify(izin) === JSON.stringify(IZIN) && !/USE_EXACT_ALARM/.test(man), 'wrapper: izin manifest hanya yang ada di daftar (' + IZIN.join(', ') + ')');
 const rem = (man.match(/<activity\s+android:name="\.ReminderActivity"[\s\S]*?<\/activity>/) || [])[0] || '';
 ok(/android:scheme="hadirguru" android:host="reminder"/.test(rem) && /category\.BROWSABLE/.test(rem) && /category\.DEFAULT/.test(rem) && /android:exported="true"/.test(rem), 'pengingat: ReminderActivity menerima hadirguru://reminder dari peramban');
-ok(!/<uses-permission/.test(man), 'pengingat tahap uji: tanpa izin baru di manifest');
+const rec = (man.match(/<receiver\s+android:name="\.ReminderReceiver"[\s\S]*?<\/receiver>/) || [])[0] || '';
+ok(/android:exported="false"/.test(rec) && ['intent.action.BOOT_COMPLETED', 'intent.action.MY_PACKAGE_REPLACED', 'intent.action.TIMEZONE_CHANGED', 'intent.action.TIME_SET', 'app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED'].every(a => rec.includes('android.' + a)), 'pengingat: receiver tertutup dan memasang ulang alarm setelah restart, pembaruan, waktu, zona, dan izin berubah');
+const jv = ['ReminderActivity', 'ReminderData', 'ReminderReceiver', 'ReminderScheduler'].map(n => rd('android/app/src/main/java/com/rutusdev/edu/hadir/' + n + '.java')).join('\n');
+ok((jv.match(/PendingIntent\.get(Broadcast|Activity)\(/g) || []).length === (jv.match(/PendingIntent\.FLAG_IMMUTABLE/g) || []).length, 'pengingat: semua PendingIntent FLAG_IMMUTABLE');
+ok(!/java\.net|HttpURLConnection|android\.webkit/.test(jv), 'pengingat: tanpa koneksi jaringan');
+ok(['backup_rules', 'data_extraction_rules'].every(f => man.includes('@xml/' + f) && rd('android/app/src/main/res/xml/' + f + '.xml').includes('pengingat.xml')), 'pengingat: jadwal di HP tidak ikut cadangan Google');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
 ok(!walk(new URL('android', R).pathname).some(f => /\.(keystore|jks|aab|apk)$|keystore\.properties$/.test(f)), 'wrapper: tidak ada kunci tanda tangan atau AAB di repo');
 ok(/System\.getenv\('ANDROID_KEYSTORE'\)/.test(g), 'wrapper: kunci unggah hanya dari variabel lingkungan');
 const FP = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/, fps = al[0].target.sha256_cert_fingerprints;
 ok(Array.isArray(fps) && fps.every(f => FP.test(f)), 'assetlinks: format fingerprint SHA-256 valid');
+ok(Number(twa.appVersionCode) === num(/versionCode (\d+)/) && g.includes(`versionName "${twa.appVersionName}"`), 'wrapper: versi build.gradle sama dengan twa-manifest.json');
 if (process.argv.includes('--rilis')) {
   ok(fps.length > 0, 'rilis: assetlinks.json berisi fingerprint Play App Signing');
   ok(Number(twa.appVersionCode) >= 1 && new RegExp('versionCode ' + twa.appVersionCode + '\\b').test(g), 'rilis: versionCode build.gradle sama dengan twa-manifest.json');
