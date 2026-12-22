@@ -37,7 +37,10 @@ import {
   createLighthouse,
   createPalmTree,
   createPierAndBoat,
-  createRock,
+  createRocks,
+  createCrate,
+  geometriBatu,
+  petaTinggiBatu,
   createRuinPillar,
   createSkyDome,
   createKunangKunang,
@@ -51,9 +54,19 @@ import {
   buildIslandLayout,
   groundHeightAt,
   type IslandCheckpoint,
-  resolvePlayerMove,
   WATER_LEVEL,
 } from '../engine3d/islandWorld';
+import {
+  LANGKAH_FISIKA,
+  buatDunia,
+  buatPenjelajah,
+  jarakKamera,
+  keluarkanKamera,
+  langkahPenjelajah,
+  mintaLompat,
+} from '../engine3d/fisikaPulau';
+import { buatAnimator } from '../engine3d/animasiPenjelajah';
+import { SENSITIVITAS, bacaPengaturanKamera, simpanPengaturanKamera, type PengaturanKamera } from '../engine3d/pengaturanKamera';
 import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, Mission } from '../types';
 
 interface MysteryIsland3DProps {
@@ -76,6 +89,9 @@ interface MysteryIsland3DProps {
 
 const _camTarget = new THREE.Vector3();
 const _camDesired = new THREE.Vector3();
+const _fokus = new THREE.Vector3();
+const _garis = new THREE.Line3();
+const _dekat = new THREE.Vector3();
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _move = new THREE.Vector3();
@@ -168,6 +184,14 @@ export function MysteryIsland3D({
   const orbitLastX = useRef(0);
   const yawTargetRef = useRef(0);
   const jumpQueuedRef = useRef(false);
+  const [kamera, setKamera] = useState<PengaturanKamera>(bacaPengaturanKamera);
+  const kameraRef = useRef(kamera);
+  kameraRef.current = kamera;
+  const ubahKamera = (p: Partial<PengaturanKamera>) => {
+    const baru = { ...kamera, ...p };
+    setKamera(baru);
+    simpanPengaturanKamera(baru);
+  };
 
   const keysRef = useRef<Record<string, boolean>>({});
   const solvedRef = useRef(solvedMap);
@@ -371,15 +395,20 @@ export function MysteryIsland3D({
     const { pier, boat } = createPierAndBoat();
     scene.add(pier, boat);
 
-    layout.trees.forEach(t => {
+    const palem = layout.trees.map(t => {
       const tree = createPalmTree(t.scale, t.rot);
-      tree.position.set(t.x, groundHeightAt(t.x, t.z), t.z);
-      scene.add(tree);
+      tree.group.position.set(t.x, groundHeightAt(t.x, t.z), t.z);
+      tree.pucuk.add(tree.group.position);
+      scene.add(tree.group);
+      return tree;
     });
-    layout.rocks.forEach(rk => {
-      const rock = createRock(rk.scale, rk.rot);
-      rock.position.set(rk.x, groundHeightAt(rk.x, rk.z) - 0.08, rk.z);
-      scene.add(rock);
+    const batuGeo = geometriBatu();
+    scene.add(createRocks(layout.rocks, batuGeo));
+    const dunia = buatDunia(layout, petaTinggiBatu(batuGeo));
+    const petiMesh = dunia.peti.map(p => {
+      const m = createCrate(p.sisi);
+      scene.add(m);
+      return m;
     });
     layout.pillars.forEach(p => {
       const pillar = createRuinPillar(p.scale, p.rot);
@@ -414,20 +443,28 @@ export function MysteryIsland3D({
     const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat, {
       skinTone: avatarProfile.skinTone, ageGroup: avatarProfile.ageGroup, gender: avatarProfile.gender, karakter: avatarProfile.karakter,
     });
-    let px = layout.spawnPos.x;
-    let pz = layout.spawnPos.z;
-    let py = groundHeightAt(px, pz);
-    let vy = 0;
-    let grounded = true;
+    const tubuh = buatPenjelajah(dunia, layout.spawnPos.x, layout.spawnPos.z);
+    const kendali = { x: 0, z: 0, laju: 0, tenagaLompat: 7 };
+    let px = tubuh.x;
+    let py = tubuh.y;
+    let pz = tubuh.z;
+    let lamaX = px;
+    let lamaY = py;
+    let lamaZ = pz;
+    let sisaWaktu = 0;
+    const animasikan = buatAnimator(explorer, dunia, (bahan, laju) => sound.langkah(bahan, 0.5 + laju / 10));
     let facingYaw = Math.PI;
-    let walkPhase = 0;
     explorer.group.position.set(px, py, pz);
     explorer.group.rotation.y = facingYaw;
     scene.add(explorer.group);
 
     let camYaw = 0;
-    camera.position.set(px, py + 7.2, pz + 11.2);
-    camera.lookAt(px, py + 1.4, pz);
+    _fokus.set(px, py + 1.45, pz);
+    const panjangLengan = Math.hypot(11.4, 5.45);
+    let rentang = panjangLengan;
+    camera.position.set(px, py + 6.9, pz + 11.4);
+    camera.lookAt(_fokus);
+    if (import.meta.env.DEV) (window as unknown as { __pulau?: unknown }).__pulau = { dunia, tubuh, explorer, camera, renderer, THREE };
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -482,7 +519,8 @@ export function MysteryIsland3D({
 
     const tick = () => {
       if (disposed) return;
-      const dt = Math.min(0.05, clock.getDelta());
+      const jeda = clock.getDelta();
+      const dt = Math.min(0.05, jeda);
       const elapsed = clock.elapsedTime;
 
       const wantShadow = !isSoftwareGl && qualityRef.current === 'seimbang';
@@ -505,153 +543,64 @@ export function MysteryIsland3D({
       if (keysRef.current['w'] || keysRef.current['arrowup']) moveInputZ -= 1;
       if (keysRef.current['s'] || keysRef.current['arrowdown']) moveInputZ += 1;
 
+      const setelan = kameraRef.current;
       if (keysRef.current['q']) yawTargetRef.current += dt * 1.6;
       if (keysRef.current['r']) yawTargetRef.current -= dt * 1.6;
+      const besarInput = Math.hypot(moveInputX, moveInputZ);
+      if (canMove && setelan.ikut && besarInput > 0.25 && orbitPointerId.current === null) {
+        yawTargetRef.current -= (moveInputX / Math.max(1, besarInput)) * 0.85 * dt;
+      }
       camYaw = THREE.MathUtils.damp(camYaw, yawTargetRef.current, 6, dt);
 
-      let movingSpeed = 0;
-      if (canMove) {
-        const len = Math.hypot(moveInputX, moveInputZ);
-        if (len > 0.08) {
-          const mag = Math.min(1, len);
-          const nx = moveInputX / len;
-          const nz = moveInputZ / len;
-          _forward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-          _right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
-          _move.copy(_forward).multiplyScalar(-nz).addScaledVector(_right, nx).normalize();
-          const speed = diffProfileRef.current.moveSpeed * mag;
-          const resolved = resolvePlayerMove(
-            px,
-            pz,
-            px + _move.x * speed * dt,
-            pz + _move.z * speed * dt,
-            0.52,
-            layout,
-            unlockedZonesRef.current,
-          );
-          px = resolved.x;
-          pz = resolved.z;
-          movingSpeed = mag;
-          const targetYaw = Math.atan2(_move.x, _move.z);
-          let diff = targetYaw - facingYaw;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          facingYaw += diff * (1 - Math.exp(-12 * dt));
-        }
-
-        if (jumpQueuedRef.current && grounded) {
-          vy = diffProfileRef.current.jumpVel;
-          grounded = false;
-          sound.jump();
-        }
-        jumpQueuedRef.current = false;
-      } else {
-        jumpQueuedRef.current = false;
+      kendali.laju = 0;
+      kendali.tenagaLompat = diffProfileRef.current.jumpVel;
+      if (canMove && besarInput > 0.12) {
+        const mag = Math.min(1, besarInput) * (keysRef.current['shift'] ? 0.4 : 1);
+        _forward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+        _right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
+        _move.copy(_forward).multiplyScalar(-moveInputZ / besarInput).addScaledVector(_right, moveInputX / besarInput).normalize();
+        kendali.x = _move.x;
+        kendali.z = _move.z;
+        kendali.laju = diffProfileRef.current.moveSpeed * mag;
+        const targetYaw = Math.atan2(_move.x, _move.z);
+        let diff = targetYaw - facingYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        facingYaw += diff * (1 - Math.exp(-12 * dt));
       }
+      if (jumpQueuedRef.current && canMove) mintaLompat(tubuh);
+      jumpQueuedRef.current = false;
 
-      const groundY = groundHeightAt(px, pz);
-      const wasGrounded = grounded;
-      if (!grounded) {
-        vy -= 19.5 * dt;
-        py += vy * dt;
-        if (py <= groundY) {
-          py = groundY;
-          vy = 0;
-          grounded = true;
-          explorer.bodyGroup.scale.set(1.16, 0.84, 1.16);
-        }
-      } else {
-        py = THREE.MathUtils.damp(py, groundY, 18, dt);
+      sisaWaktu += Math.min(0.1, jeda);
+      while (sisaWaktu >= LANGKAH_FISIKA) {
+        const faseLama = tubuh.fase;
+        lamaX = tubuh.x;
+        lamaY = tubuh.y;
+        lamaZ = tubuh.z;
+        langkahPenjelajah(dunia, tubuh, kendali, unlockedZonesRef.current);
+        if (tubuh.fase === 'naik' && faseLama !== 'naik') sound.jump();
+        if (tubuh.fase === 'mendarat' && faseLama !== 'mendarat') sound.mendarat(tubuh.permukaan, tubuh.hentakan);
+        sisaWaktu -= LANGKAH_FISIKA;
       }
+      const alfa = sisaWaktu / LANGKAH_FISIKA;
+      px = lamaX + (tubuh.x - lamaX) * alfa;
+      py = lamaY + (tubuh.y - lamaY) * alfa;
+      pz = lamaZ + (tubuh.z - lamaZ) * alfa;
+      const grounded = tubuh.pijak;
+      const lajuNyata = Math.hypot(tubuh.vx, tubuh.vz);
+      const movingSpeed = Math.min(1, lajuNyata / 7);
+      dunia.peti.forEach((p, i) => petiMesh[i].position.set(p.x, p.y, p.z));
 
       const nowMs = performance.now();
       const cheering = finishedRef.current || (reactionRef.current.kind === 'celebrate' && reactionRef.current.until > nowMs);
       const hurting = reactionRef.current.kind === 'hurt' && reactionRef.current.until > nowMs;
 
-      if (cheering) {
-        const wave = Math.sin(elapsed * 12) * 0.25;
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, -0.14, 10, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, 0.14, 10, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0.18, 10, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0.18, 10, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, -2.55 + wave, 14, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, -2.55 - wave, 14, dt);
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.28, 10, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.28, 10, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.28, 10, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.28, 10, dt);
-        explorer.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 9.5)) * 0.22;
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, -0.06, 8, dt);
-        explorer.bodyGroup.rotation.y = Math.sin(elapsed * 4.8) * 0.12;
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, -0.1, 8, dt);
-        explorer.headGroup.rotation.y = Math.sin(elapsed * 4.8) * -0.14;
-      } else if (hurting) {
-        const shake = Math.sin(elapsed * 34) * 0.18;
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, -0.6, 12, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, -0.6, 12, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.85, 12, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.85, 12, dt);
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, -0.12, 10, dt);
-        explorer.headGroup.rotation.y = shake;
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, 0.1, 10, dt);
-      } else if (!grounded) {
-        if (wasGrounded) explorer.bodyGroup.scale.set(0.88, 1.16, 0.88);
-        const rising = vy > 0;
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, rising ? -0.48 : 0.25, 12, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, rising ? 0.36 : -0.22, 12, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0.55, 12, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0.4, 12, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, rising ? -2.0 : -1.1, 12, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, rising ? -1.8 : -0.9, 12, dt);
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.22, 10, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.22, 10, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.45, 10, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.45, 10, dt);
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, rising ? 0.1 : -0.06, 8, dt);
-        explorer.bodyGroup.rotation.y = THREE.MathUtils.damp(explorer.bodyGroup.rotation.y, 0, 8, dt);
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, rising ? -0.1 : 0.08, 8, dt);
-        explorer.headGroup.rotation.y = THREE.MathUtils.damp(explorer.headGroup.rotation.y, 0, 8, dt);
-      } else if (movingSpeed > 0.08) {
-        walkPhase += dt * (8 + movingSpeed * 5.2);
-        const swing = Math.sin(walkPhase) * 0.72 * movingSpeed;
-        const liftL = Math.max(0, Math.cos(walkPhase)) * 0.65 * movingSpeed;
-        const liftR = Math.max(0, -Math.cos(walkPhase)) * 0.65 * movingSpeed;
-        explorer.leftLeg.rotation.x = swing;
-        explorer.rightLeg.rotation.x = -swing;
-        explorer.leftKnee.rotation.x = liftL;
-        explorer.rightKnee.rotation.x = liftR;
-        explorer.leftArm.rotation.x = -swing * 0.85;
-        explorer.rightArm.rotation.x = swing * 0.85;
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.08, 10, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.08, 10, dt);
-        explorer.leftElbow.rotation.x = -0.35 - Math.max(0, -swing) * 0.45;
-        explorer.rightElbow.rotation.x = -0.35 - Math.max(0, swing) * 0.45;
-        explorer.bodyGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.095;
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, 0.14 * movingSpeed, 10, dt);
-        explorer.bodyGroup.rotation.y = Math.sin(walkPhase) * 0.11 * movingSpeed;
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, -0.06, 8, dt);
-        explorer.headGroup.rotation.y = -explorer.bodyGroup.rotation.y * 0.55;
-      } else {
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, 0, 10, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, 0, 10, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0, 10, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0, 10, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, Math.sin(elapsed * 2.1) * 0.07, 8, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, -Math.sin(elapsed * 2.1) * 0.07, 8, dt);
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.06, 8, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.06, 8, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.18, 8, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.18, 8, dt);
-        explorer.bodyGroup.position.y = THREE.MathUtils.damp(explorer.bodyGroup.position.y, Math.sin(elapsed * 2.4) * 0.032, 8, dt);
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, 0, 8, dt);
-        explorer.bodyGroup.rotation.y = THREE.MathUtils.damp(explorer.bodyGroup.rotation.y, Math.sin(elapsed * 0.85) * 0.06, 5, dt);
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, Math.sin(elapsed * 1.3) * 0.04, 5, dt);
-        explorer.headGroup.rotation.y = THREE.MathUtils.damp(explorer.headGroup.rotation.y, Math.sin(elapsed * 0.65) * 0.24, 4, dt);
-      }
-
-      explorer.bodyGroup.scale.x = THREE.MathUtils.damp(explorer.bodyGroup.scale.x, 1, 11, dt);
-      explorer.bodyGroup.scale.y = THREE.MathUtils.damp(explorer.bodyGroup.scale.y, 1, 11, dt);
-      explorer.bodyGroup.scale.z = THREE.MathUtils.damp(explorer.bodyGroup.scale.z, 1, 11, dt);
+      explorer.group.position.set(px, THREE.MathUtils.damp(explorer.group.position.y, py, grounded ? 28 : 400, dt), pz);
+      explorer.group.rotation.y = facingYaw;
+      animasikan({
+        x: px, y: explorer.group.position.y, z: pz, yaw: facingYaw, laju: lajuNyata, fase: tubuh.fase, vy: tubuh.vy,
+        pulih: tubuh.pulih, hentakan: tubuh.hentakan, dorong: tubuh.dorong, sorak: cheering && grounded, sakit: hurting && grounded,
+      }, elapsed, dt);
 
       const blinkMod = elapsed % 4.3;
       const faceExpression = cheering ? 'gembira' : hurting ? 'sedih' : !grounded ? 'surprised' : movingSpeed > 0.2 ? 'focused' : 'happy';
@@ -680,21 +629,31 @@ export function MysteryIsland3D({
       explorer.scarfTailPivot.rotation.z = Math.cos(elapsed * windSpeed * 0.8) * (0.1 + movingSpeed * 0.12);
       explorer.scarfTipPivot.rotation.x = 0.2 + movingSpeed * 0.35 + Math.sin(elapsed * windSpeed - 1.1) * (0.2 + movingSpeed * 0.2);
 
-      explorer.group.position.set(px, py, pz);
-      explorer.group.rotation.y = facingYaw;
-
-      const camDist = 11.4;
-      const camHeight = 6.9;
-      _camDesired.set(
-        px + Math.sin(camYaw) * camDist,
-        py + camHeight,
-        pz + Math.cos(camYaw) * camDist,
-      );
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, _camDesired.x, 5.5, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, _camDesired.y, 4.8, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, _camDesired.z, 5.5, dt);
-      _camTarget.set(px, py + 1.45, pz);
-      camera.lookAt(_camTarget);
+      _fokus.x = THREE.MathUtils.damp(_fokus.x, px, 11, dt);
+      _fokus.z = THREE.MathUtils.damp(_fokus.z, pz, 11, dt);
+      _fokus.y = THREE.MathUtils.damp(_fokus.y, py + 1.45, 6, dt);
+      _camDesired.set(_fokus.x + Math.sin(camYaw) * 11.4, _fokus.y + 5.45, _fokus.z + Math.cos(camYaw) * 11.4);
+      const bebas = jarakKamera(dunia, _fokus.x, _fokus.y, _fokus.z, _camDesired.x, _camDesired.y, _camDesired.z);
+      if (bebas < 3.6 && orbitPointerId.current === null) {
+        for (const geser of [0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+          const arah = camYaw + geser;
+          const lega = jarakKamera(dunia, _fokus.x, _fokus.y, _fokus.z, _fokus.x + Math.sin(arah) * 11.4, _camDesired.y, _fokus.z + Math.cos(arah) * 11.4);
+          if (lega < 6) continue;
+          yawTargetRef.current = camYaw + Math.sign(geser) * 0.35;
+          break;
+        }
+      }
+      rentang = Math.min(bebas + 0.2, THREE.MathUtils.damp(rentang, bebas, bebas < rentang ? 20 : 2.6, dt));
+      camera.position.lerpVectors(_fokus, _camDesired, Math.max(0.02, rentang / panjangLengan));
+      explorer.group.visible = rentang > 1.3;
+      keluarkanKamera(dunia, camera.position);
+      camera.lookAt(_fokus);
+      _camTarget.set(px, py + 0.9, pz);
+      _garis.set(camera.position, _camTarget);
+      for (const t of palem) {
+        const halang = _garis.closestPointToPoint(t.pucuk, true, _dekat).distanceTo(t.pucuk) < t.jari * 0.72;
+        for (const m of t.daun) m.opacity = THREE.MathUtils.damp(m.opacity, halang ? 0.25 : 1, 7, dt);
+      }
 
       lighthouse.beamPivot.rotation.y = elapsed * 0.72;
       boat.position.y = -0.12 + Math.sin(elapsed * 1.4) * 0.14;
@@ -714,10 +673,12 @@ export function MysteryIsland3D({
       }
       wPos.needsUpdate = true;
 
-      for (const gate of gateRigs) {
-        const shouldOpen = gate.def.zoneIndex < unlockedZonesRef.current;
+      for (let gi = 0; gi < gateRigs.length; gi++) {
+        const gate = gateRigs[gi];
+        const shouldOpen = gate.def.zoneIndex + 1 < unlockedZonesRef.current;
         const target = shouldOpen ? 1 : 0;
         gate.openProgress = THREE.MathUtils.damp(gate.openProgress, target, 3.2, dt);
+        dunia.pintu[gi].buka = gate.openProgress;
         const slide = gate.openProgress * (gate.def.halfWidth + 0.3);
         const doorW = gate.def.halfWidth - 0.1;
         gate.leftDoor.position.x = -doorW / 2 - slide;
@@ -1004,7 +965,7 @@ export function MysteryIsland3D({
     if (orbitPointerId.current !== e.pointerId) return;
     const dx = e.clientX - orbitLastX.current;
     orbitLastX.current = e.clientX;
-    yawTargetRef.current -= dx * 0.008;
+    yawTargetRef.current -= dx * 0.008 * SENSITIVITAS[kamera.sensitivitas].nilai;
   }
 
   function handleOrbitUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -1043,6 +1004,7 @@ export function MysteryIsland3D({
     setRestartKey(k => k + 1);
   }
 
+  const bolehUlang = Boolean(feedback && !feedback.correct && !onSubmitAnswer);
   const totalAttempts = correctCount + wrongCount;
   const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 0;
 
@@ -1197,7 +1159,7 @@ export function MysteryIsland3D({
             </button>
             {dockOpen && (
               <div className="px-4 py-2 rounded-xl bg-[#080b14]/82 text-white text-xs flex items-center gap-3 border border-white/15">
-                <span>Gerak: WASD / Panah</span>
+                <span>Gerak: WASD / Panah (Shift pelan)</span>
                 <span className="text-white/35">·</span>
                 <span>Lompat: Spasi</span>
                 <span className="text-white/35">·</span>
@@ -1253,7 +1215,7 @@ export function MysteryIsland3D({
             <div className="grid gap-2">
               {activeMission.options.map((opt, idx) => {
                 const isPicked = pickedIndex === idx;
-                const isRight = feedback && idx === feedback.correctIndex;
+                const isRight = feedback && !bolehUlang && idx === feedback.correctIndex;
                 const isWrong = feedback && isPicked && !feedback.correct;
                 const cls = isRight
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-950 gs-shine'
@@ -1287,10 +1249,10 @@ export function MysteryIsland3D({
                       ? 'Belum tepat — checkpoint masih terkunci! Coba lagi.'
                       : 'Belum tepat. Simak pembahasannya:'}
                 </p>
-                {feedback.explanation && (
-                  <p className="text-xs sm:text-sm text-zinc-700">{feedback.explanation}</p>
+                {(bolehUlang ? activeMission.hint : feedback.explanation) && (
+                  <p className="text-xs sm:text-sm text-zinc-700">{bolehUlang ? `Petunjuk: ${activeMission.hint}` : feedback.explanation}</p>
                 )}
-                {!feedback.correct && !onSubmitAnswer ? (
+                {bolehUlang ? (
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -1355,6 +1317,29 @@ export function MysteryIsland3D({
             </div>
 
             <ControlModeSwitch flickHint="Sentuh di separuh kiri layar untuk joystick, geser di kanan untuk memutar kamera, jentik ke atas untuk lompat." buttonsHint="Joystick kiri bawah, tombol Lompat kanan bawah, geser layar untuk memutar kamera." joystickHint="Joystick bulat di kiri bawah menggerakkan karakter, seret layar untuk memutar kamera." />
+
+            <div className="space-y-2">
+              <span className="block text-xs font-bold text-zinc-700">Kecepatan putar kamera</span>
+              <div className="grid grid-cols-3 gap-2">
+                {(['pelan', 'sedang', 'cepat'] as const).map(k => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={kamera.sensitivitas === k}
+                    onClick={() => ubahKamera({ sensitivitas: k })}
+                    className={`min-h-[44px] px-2 rounded-xl border text-xs font-bold ${
+                      kamera.sensitivitas === k ? 'bg-[#080b14] text-white border-[#080b14]' : 'bg-white text-zinc-700 border-[#e5e0da]'
+                    }`}
+                  >
+                    {SENSITIVITAS[k].label}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2.5 min-h-[44px] text-xs font-semibold text-zinc-700">
+                <input type="checkbox" checked={kamera.ikut} onChange={e => ubahKamera({ ikut: e.target.checked })} className="w-5 h-5 shrink-0 accent-[#0f766e]" />
+                <span className="min-w-0">Bantuan gerak: kamera ikut berputar saat berbelok</span>
+              </label>
+            </div>
 
             {onAvatarChange && (
               <div className="space-y-2">

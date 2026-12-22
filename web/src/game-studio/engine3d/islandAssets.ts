@@ -2,7 +2,9 @@ import { KARAKTER_BERSAMA, type KarakterId } from '../karakterBersama';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { petaTinggiDariSegitiga, type PetaTinggi } from './fisikaPulau';
+import { TINGGI_ANKEL, BETIS, PAHA } from './gaitPulau';
 import {
   groundHeightAt,
   type IslandGate,
@@ -14,6 +16,7 @@ import {
 
 export interface ExplorerRig {
   group: THREE.Group;
+  bayangan: THREE.Mesh;
   bodyGroup: THREE.Group;
   headGroup: THREE.Group;
   eyeGroup: THREE.Group;
@@ -32,6 +35,8 @@ export interface ExplorerRig {
   rightLeg: THREE.Object3D;
   leftKnee: THREE.Object3D;
   rightKnee: THREE.Object3D;
+  leftAnkle: THREE.Object3D;
+  rightAnkle: THREE.Object3D;
   coatMat: THREE.MeshStandardMaterial;
   skinMat: THREE.MeshStandardMaterial;
   scarfMat: THREE.MeshStandardMaterial;
@@ -416,7 +421,8 @@ export function createExplorerModel(
   const group = new THREE.Group();
   const bodyGroup = new THREE.Group();
   group.add(bodyGroup);
-  group.add(createContactShadow(0.74, 0.4));
+  const bayangan = createContactShadow(0.74, 0.4);
+  group.add(bayangan);
 
   const skinColors = { cerah: '#ffe6d2', 'kuning-langsat': '#f6d2ad', 'sawo-matang': '#c98e62', gelap: '#8d5a3b' } as const;
   const skinMat = std(skinColors[options.skinTone || 'sawo-matang'], 0.62);
@@ -443,16 +449,19 @@ export function createExplorerModel(
     const thigh = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.092, 0.13, 4, 10), pantMat));
     thigh.position.y = -0.12;
     const knee = new THREE.Group();
-    knee.position.set(0, -0.22, 0);
+    knee.position.set(0, -PAHA, 0);
     const shin = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.12, 4, 10), pantMat));
     shin.position.y = -0.11;
+    const ankle = new THREE.Group();
+    ankle.position.set(0, -BETIS, 0);
     const boot = shadowed(sphere(0.122, bootMat, 1, 0.68, 1.38, 14));
-    boot.position.set(0, -0.24, 0.05);
-    const sole = new THREE.Mesh(new RoundedBoxGeometry(0.21, 0.04, 0.3, 2, 0.015), soleMat);
-    sole.position.set(0, -0.31, 0.05);
-    knee.add(shin, boot, sole);
+    boot.position.set(0, 0, 0.05);
+    const sole = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.04, 0.29, 2, 0.015), soleMat);
+    sole.position.set(0, 0.02 - TINGGI_ANKEL, 0.05);
+    ankle.add(boot, sole);
+    knee.add(shin, ankle);
     hip.add(thigh, knee);
-    return { hip, knee };
+    return { hip, knee, ankle };
   };
 
   const legLeft = makeLeg(-1);
@@ -650,14 +659,16 @@ export function createExplorerModel(
   const armLeft = makeArm(-1);
   const armRight = makeArm(1);
 
+  group.add(legLeft.hip, legRight.hip);
   bodyGroup.add(
-    legLeft.hip, legRight.hip, torso, chestButtons1, chestButtons2, badge,
+    torso, chestButtons1, chestButtons2, badge,
     belt, beltBuckle, strapL, strapR, scarf, scarfTailPivot,
     backpack, packFlap, packBuckle, bedroll,
     headGroup, armLeft.shoulder, armRight.shoulder,
   );
   return {
     group,
+    bayangan,
     bodyGroup,
     headGroup,
     eyeGroup,
@@ -676,6 +687,8 @@ export function createExplorerModel(
     rightLeg: legRight.hip,
     leftKnee: legLeft.knee,
     rightKnee: legRight.knee,
+    leftAnkle: legLeft.ankle,
+    rightAnkle: legRight.ankle,
     coatMat,
     skinMat,
     scarfMat,
@@ -735,15 +748,22 @@ function getPalmGeometries(): { trunk: THREE.TubeGeometry; frond: THREE.PlaneGeo
   return { trunk: palmTrunkGeo, frond: palmFrondGeo };
 }
 
-export function createPalmTree(scale: number, rot: number): THREE.Group {
+export interface PalmRig {
+  group: THREE.Group;
+  daun: THREE.MeshStandardMaterial[];
+  pucuk: THREE.Vector3;
+  jari: number;
+}
+
+export function createPalmTree(scale: number, rot: number): PalmRig {
   const g = new THREE.Group();
   g.rotation.y = rot;
   g.scale.setScalar(scale);
   const { trunk, frond } = getPalmGeometries();
 
   const trunkMat = std('#a9713f', 0.9);
-  const leafMatA = std('#2fae5e', 0.6, 0, { side: THREE.DoubleSide });
-  const leafMatB = std('#52cf7a', 0.55, 0, { side: THREE.DoubleSide });
+  const leafMatA = std('#2fae5e', 0.6, 0, { side: THREE.DoubleSide, transparent: true });
+  const leafMatB = std('#52cf7a', 0.55, 0, { side: THREE.DoubleSide, transparent: true });
   const nutMat = std('#6b3f1d', 0.55, 0.05);
 
   g.add(shadowed(new THREE.Mesh(trunk, trunkMat)));
@@ -754,60 +774,104 @@ export function createPalmTree(scale: number, rot: number): THREE.Group {
   g.add(crown);
 
   const count = 8;
+  const helai: [THREE.BufferGeometry[], THREE.BufferGeometry[]] = [[], []];
+  const d = new THREE.Object3D();
+  d.rotation.order = 'XYZ';
   for (let f = 0; f < count; f++) {
-    const pivot = new THREE.Group();
-    pivot.rotation.y = f * ((Math.PI * 2) / count) + hash(f + rot * 7) * 0.25;
-    pivot.rotation.z = (hash(f * 3 + 1) - 0.5) * 0.25 + 0.1;
-    const blade = shadowed(new THREE.Mesh(frond, f % 2 === 0 ? leafMatA : leafMatB));
-    blade.scale.setScalar(0.85 + hash(f + 11) * 0.3);
-    pivot.add(blade);
-    crown.add(pivot);
+    d.position.set(0, 0, 0);
+    d.rotation.set(0, f * ((Math.PI * 2) / count) + hash(f + rot * 7) * 0.25, (hash(f * 3 + 1) - 0.5) * 0.25 + 0.1);
+    d.scale.setScalar(0.85 + hash(f + 11) * 0.3);
+    d.updateMatrix();
+    helai[f % 2].push(frond.clone().applyMatrix4(d.matrix));
   }
+  helai.forEach((isi, i) => {
+    crown.add(shadowed(new THREE.Mesh(mergeGeometries(isi), i === 0 ? leafMatA : leafMatB)));
+    isi.forEach(x => x.dispose());
+  });
 
+  const buah: THREE.BufferGeometry[] = [];
   for (let c = 0; c < 3; c++) {
-    const nut = shadowed(sphere(0.17, nutMat, 1, 1, 1, 10));
     const a = c * ((Math.PI * 2) / 3) + 0.5;
-    nut.position.set(Math.cos(a) * 0.2, -0.22, Math.sin(a) * 0.2);
-    crown.add(nut);
+    buah.push(new THREE.SphereGeometry(0.17, 10, 8).translate(Math.cos(a) * 0.2, -0.22, Math.sin(a) * 0.2));
   }
-  return g;
+  crown.add(shadowed(new THREE.Mesh(mergeGeometries(buah), nutMat)));
+  buah.forEach(x => x.dispose());
+  const pucuk = new THREE.Vector3(PALM_CROWN.x, PALM_CROWN.y, 0).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+  return { group: g, daun: [leafMatA, leafMatB], pucuk, jari: 2.6 * scale };
 }
 
-export function createRock(scale: number, rot: number): THREE.Group {
+function gumpalanBatu(radius: number, seed: number, warna: string, s: [number, number, number], p: [number, number, number]): THREE.BufferGeometry {
+  let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(radius, 2);
+  geo.deleteAttribute('normal');
+  geo.deleteAttribute('uv');
+  geo = mergeVertices(geo, 1e-4);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = Math.sin(v.x * 3.1 + seed) * Math.cos(v.z * 2.7 + v.x * 1.3) * 0.14 + Math.sin(v.y * 4.3 + seed * 2) * 0.06;
+    v.multiplyScalar(1 + n);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.scale(...s).translate(...p);
+  geo.computeVertexNormals();
+  const c = new THREE.Color(warna);
+  const warnaTitik = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) c.toArray(warnaTitik, i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(warnaTitik, 3));
+  return geo;
+}
+
+export function geometriBatu(): THREE.BufferGeometry {
+  const bagian = [
+    gumpalanBatu(1.05, 1.3, '#8b95a3', [1.2, 0.74, 1], [0, 0.42, 0]),
+    gumpalanBatu(0.6, 4.1, '#a3adb8', [1, 1, 1], [0.7, 0.27, 0.42]),
+    gumpalanBatu(0.5, 2.2, '#4fa35c', [1.2, 0.4, 1], [-0.25, 0.92, -0.1]),
+  ];
+  const geo = mergeGeometries(bagian);
+  bagian.forEach(b => b.dispose());
+  return geo;
+}
+
+export function petaTinggiBatu(geo: THREE.BufferGeometry): PetaTinggi {
+  return petaTinggiDariSegitiga(geo.attributes.position.array, geo.index!.array, 1.55);
+}
+
+export function createRocks(rocks: IslandLayout['rocks'], geo: THREE.BufferGeometry): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geo, std('#ffffff', 0.9, 0.02, { vertexColors: true }), Math.max(1, rocks.length));
+  const d = new THREE.Object3D();
+  rocks.forEach((r, i) => {
+    d.position.set(r.x, groundHeightAt(r.x, r.z) - 0.08, r.z);
+    d.rotation.y = r.rot;
+    d.scale.setScalar(r.scale);
+    d.updateMatrix();
+    mesh.setMatrixAt(i, d.matrix);
+  });
+  mesh.count = rocks.length;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+export function createCrate(sisi: number): THREE.Group {
   const g = new THREE.Group();
-  g.rotation.y = rot;
-  g.scale.setScalar(scale);
-
-  const makeBlob = (radius: number, seed: number): THREE.BufferGeometry => {
-    let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(radius, 2);
-    geo.deleteAttribute('normal');
-    geo.deleteAttribute('uv');
-    geo = mergeVertices(geo, 1e-4);
-    const pos = geo.attributes.position;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i);
-      const n = Math.sin(v.x * 3.1 + seed) * Math.cos(v.z * 2.7 + v.x * 1.3) * 0.14 + Math.sin(v.y * 4.3 + seed * 2) * 0.06;
-      v.multiplyScalar(1 + n);
-      pos.setXYZ(i, v.x, v.y, v.z);
-    }
-    geo.computeVertexNormals();
-    return geo;
-  };
-
-  const matA = std('#8b95a3', 0.92, 0.02);
-  const matB = std('#a3adb8', 0.88, 0.02);
-  const mossMat = std('#4fa35c', 0.9);
-
-  const base = shadowed(new THREE.Mesh(makeBlob(1.05, 1.3), matA), true, true);
-  base.scale.set(1.2, 0.74, 1.0);
-  base.position.y = 0.42;
-  const side = shadowed(new THREE.Mesh(makeBlob(0.6, 4.1), matB), true, true);
-  side.position.set(0.7, 0.27, 0.42);
-  const moss = new THREE.Mesh(makeBlob(0.5, 2.2), mossMat);
-  moss.scale.set(1.2, 0.4, 1.0);
-  moss.position.set(-0.25, 0.92, -0.1);
-  g.add(base, side, moss);
+  const kayu = std('#b9803f', 0.78, 0.02);
+  const rangka = std('#7a4a20', 0.8, 0.02);
+  const isi = shadowed(new THREE.Mesh(new RoundedBoxGeometry(sisi * 0.94, sisi * 0.94, sisi * 0.94, 2, 0.03), kayu), true, true);
+  isi.position.y = sisi / 2;
+  const bilah: THREE.BufferGeometry[] = [];
+  const t = sisi * 0.13;
+  const e = sisi / 2 - t / 2;
+  for (const a of [-e, e]) for (const b of [-e, e]) {
+    bilah.push(new THREE.BoxGeometry(sisi, t, t).translate(0, a, b));
+    bilah.push(new THREE.BoxGeometry(t, sisi, t).translate(a, 0, b));
+    bilah.push(new THREE.BoxGeometry(t, t, sisi).translate(a, b, 0));
+  }
+  const kerangka = shadowed(new THREE.Mesh(mergeGeometries(bilah), rangka), true, true);
+  bilah.forEach(x => x.dispose());
+  kerangka.position.y = sisi / 2;
+  g.add(isi, kerangka);
   return g;
 }
 

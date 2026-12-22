@@ -18,12 +18,6 @@ export interface IslandGate {
   label: string;
 }
 
-export interface CircleObstacle {
-  x: number;
-  z: number;
-  r: number;
-}
-
 export interface IslandLayout {
   checkpoints: IslandCheckpoint[];
   gates: IslandGate[];
@@ -31,7 +25,6 @@ export interface IslandLayout {
   rocks: { x: number; z: number; scale: number; rot: number }[];
   bushes: { x: number; z: number; scale: number; tint: number }[];
   pillars: { x: number; z: number; scale: number; rot: number }[];
-  obstacles: CircleObstacle[];
   chestPos: { x: number; z: number };
   lighthousePos: { x: number; z: number };
   spawnPos: { x: number; z: number };
@@ -39,7 +32,7 @@ export interface IslandLayout {
 
 export const WATER_LEVEL = -0.35;
 export const ISLAND_PLAY_HALF_X = 16.5;
-export const ISLAND_PLAY_MIN_Z = -26;
+export const ISLAND_PLAY_MIN_Z = -28;
 export const ISLAND_PLAY_MAX_Z = 27.5;
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -177,13 +170,6 @@ export function buildIslandLayout(zones: IslandZoneStage[]): IslandLayout {
     bushes.push({ x, z, scale: 0.72 + (i % 5) * 0.12, tint: (i % 3) * 0.04 });
   }
 
-  const obstacles: CircleObstacle[] = [
-    ...trees.map(t => ({ x: t.x, z: t.z, r: 0.55 * t.scale })),
-    ...rocks.map(rk => ({ x: rk.x, z: rk.z, r: 1.15 * rk.scale })),
-    ...pillars.map(p => ({ x: p.x, z: p.z, r: 0.72 * p.scale })),
-    { x: 0, z: -24.2, r: 2.6 },
-  ];
-
   return {
     checkpoints,
     gates,
@@ -191,71 +177,8 @@ export function buildIslandLayout(zones: IslandZoneStage[]): IslandLayout {
     rocks,
     bushes,
     pillars,
-    obstacles,
     chestPos: { x: 0, z: -19.8 },
     lighthousePos: { x: 0, z: -24.2 },
     spawnPos: { x: 0, z: 25.0 },
   };
-}
-
-export function resolvePlayerMove(
-  curX: number,
-  curZ: number,
-  nextX: number,
-  nextZ: number,
-  playerRadius: number,
-  layout: IslandLayout,
-  unlockedZoneCount: number,
-): { x: number; z: number } {
-  let x = nextX;
-  let z = nextZ;
-
-  for (const gate of layout.gates) {
-    const locked = gate.zoneIndex >= unlockedZoneCount;
-    if (locked) {
-      const barrierZ = gate.z + 0.85;
-      if (z < barrierZ && curZ >= barrierZ - 0.5) {
-        z = barrierZ;
-      }
-      continue;
-    }
-    const pillarLeftX = -gate.halfWidth - 0.55;
-    const pillarRightX = gate.halfWidth + 0.55;
-    for (const px of [pillarLeftX, pillarRightX]) {
-      const dx = x - px;
-      const dz = z - gate.z;
-      const minD = playerRadius + 0.65;
-      const dSq = dx * dx + dz * dz;
-      if (dSq < minD * minD && dSq > 0.0001) {
-        const d = Math.sqrt(dSq);
-        x = px + (dx / d) * minD;
-        z = gate.z + (dz / d) * minD;
-      }
-    }
-  }
-
-  for (const gate of layout.gates) {
-    if (Math.abs(z - gate.z) < 1.35 && Math.abs(x) > gate.halfWidth - 0.25) {
-      if (curZ >= gate.z) z = gate.z + 1.35;
-      else z = gate.z - 1.35;
-    }
-  }
-
-  for (const obs of layout.obstacles) {
-    const dx = x - obs.x;
-    const dz = z - obs.z;
-    const minD = playerRadius + obs.r;
-    const dSq = dx * dx + dz * dz;
-    if (dSq < minD * minD && dSq > 0.00001) {
-      const d = Math.sqrt(dSq);
-      x = obs.x + (dx / d) * minD;
-      z = obs.z + (dz / d) * minD;
-    }
-  }
-
-  z = Math.max(ISLAND_PLAY_MIN_Z, Math.min(ISLAND_PLAY_MAX_Z, z));
-  const hw = Math.min(ISLAND_PLAY_HALF_X, islandHalfWidthAtZ(z) - 0.6);
-  x = Math.max(-hw, Math.min(hw, x));
-
-  return { x, z };
 }

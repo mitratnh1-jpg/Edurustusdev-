@@ -479,6 +479,34 @@ class SoundEngine {
     this.tone(96 * k, 52, 0.08, 'sine', 0.05, 0, 0.04);
   }
 
+  langkah(bahan: 'pasir' | 'rumput' | 'tanah' | 'batu' | 'kayu', kuat = 1) {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastStep < 110) return;
+    this.lastStep = now;
+    this.stepSide = !this.stepSide;
+    const k = this.stepSide ? 1 : 0.9;
+    const v = Math.max(0.3, Math.min(1.6, kuat));
+    if (bahan === 'pasir') this.noiseBurst(0.12, 1500 * k, 420, 0.8, 0.05 * v, 0, 'bandpass', 0.03);
+    else if (bahan === 'rumput') this.noiseBurst(0.1, 2600 * k, 900, 0.9, 0.045 * v, 0, 'bandpass', 0.04);
+    else if (bahan === 'batu') {
+      this.noiseBurst(0.045, 2900 * k, 1100, 1.6, 0.06 * v, 0, 'bandpass', 0.14);
+      this.tone(190 * k, 120, 0.05, 'triangle', 0.05 * v, 0, 0.1);
+    } else if (bahan === 'kayu') {
+      this.tone(150 * k, 92, 0.1, 'triangle', 0.1 * v, 0, 0.12);
+      this.noiseBurst(0.05, 900 * k, 300, 1.4, 0.05 * v, 0, 'bandpass', 0.08);
+    } else {
+      this.noiseBurst(0.07, 520 * k, 170, 1.1, 0.07 * v, 0, 'lowpass', 0.06);
+      this.tone(96 * k, 52, 0.08, 'sine', 0.05 * v, 0, 0.04);
+    }
+  }
+
+  mendarat(bahan: 'pasir' | 'rumput' | 'tanah' | 'batu' | 'kayu', hentakan: number) {
+    this.lastStep = 0;
+    this.langkah(bahan, 1 + hentakan * 0.6);
+    this.tone(88, 44, 0.12 + hentakan * 0.08, 'sine', 0.06 + hentakan * 0.1, 0, 0.05);
+    if (hentakan > 0.35) buzz(18);
+  }
+
   scream(pitch = 1) {
     buzz([60, 30, 90]);
     this.voice(430 * pitch, 880 * pitch, 0.22, 0.34, 0, [850, 1300], 14);
