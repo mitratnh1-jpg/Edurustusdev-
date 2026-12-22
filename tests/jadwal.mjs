@@ -87,5 +87,7 @@ ok(isiTautan(P.tautanPengingat(Array.from({ length: 130 }, () => jw({})))).j.len
 ok(isiTautan(P.tautanPengingat([jw({ hari: 9 }), jw({ mulai: '' }), jw({})])).j.length === 1, 'pengingat: baris tidak sah tidak dikirim');
 const penuh = P.tautanPengingat(Array.from({ length: 100 }, () => jw({ kelas: '日'.repeat(60), mapel: '日'.repeat(120), ruang: '日'.repeat(60) })));
 ok(new URL(penuh.replace(/^intent:/, 'https:')).searchParams.get('d').length <= 120000, 'pengingat: data terpanjang masih di bawah batas aplikasi Android');
+ok(isiTautan(P.tautanPengingat([jw({ kelas: ' ' })])).j[0][2] === 'Tanpa nama kelas', 'pengingat: kelas kosong tetap terkirim dengan nama pengganti');
+ok(P.TAUTAN_MATIKAN === 'intent://reminder?a=mati#Intent;scheme=hadirguru;package=com.rutusdev.edu.hadir;end', 'pengingat: tautan matikan tanpa data jadwal');
 console.log(`JADWAL: ${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

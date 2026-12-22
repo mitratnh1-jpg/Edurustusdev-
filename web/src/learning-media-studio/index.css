@@ -1,3 +1,5 @@
 /* Gaya sama dengan Lesson Planner (kelas rt-*, kartu, tombol). Tailwind dipindai juga untuk folder ini. */
 @import "../perangkat-ajar/index.css";
 @source "./";
+
+.lms-app :is(h1, h2, h3, h4):not(.rt-paper *) { font-family: 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em; }

@@ -85,7 +85,7 @@ function Badge({ e, a }: { e: Me['entitlement']; a: AppDef }) {
 
 function Angka({ n, label }: { n: number | null; label: string }) {
   return (
-    <div className="rounded-lg bg-white/10 px-3 py-2 min-w-0">
+    <div className="rounded-lg bg-black/15 px-3 py-2 min-w-0">
       {n === null ? <span className="block h-6 w-10 rounded bg-white/20 animate-pulse" aria-hidden="true" /> : <b className="block text-xl text-white">{n < 0 ? '–' : n}</b>}
       <span className="block text-xs text-sky-100">{label}</span>
     </div>
@@ -112,7 +112,7 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
       <section aria-labelledby="hadir-judul" className="rounded-2xl bg-[#0369A1] text-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-sky-100">{app ? 'Modul utama' : 'Modul utama · 1'}</p>
-          <span className="text-xs rounded px-2 py-0.5 bg-white/15 text-white">{okHadir ? (e.trial ? 'PRO Gratis' : 'PRO aktif') : 'Terkunci'}</span>
+          <span className="text-xs rounded px-2 py-0.5 bg-black/20 text-white">{okHadir ? (e.trial ? 'PRO Gratis' : 'PRO aktif') : 'Terkunci'}</span>
         </div>
         <h2 id="hadir-judul" className="mt-1 text-2xl font-semibold !text-white">Hadir</h2>
         <p className="mt-1 text-sm text-sky-50">{hadir.desc}. Kelas dan murid di sini menjadi dasar semua modul lain.</p>
@@ -303,7 +303,7 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
           <span className="eh-app"><h1>{app.name}</h1><small>{trial ? 'Hadir Guru · PRO Gratis' : 'Hadir Guru · PRO'}</small></span>
           <span className="eh-sp" aria-hidden="true" />
           <div className="eh-acts flex-wrap justify-end max-[1023px]:basis-full max-[1023px]:!flex-auto min-w-0">
-            {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
+            {!isApp() && <span className="eh-pill eh-hide-xs">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
             {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && !punyaTemplateEditor(app.slug) && <button type="button" className="eh-btn" title="Buka Pustaka: template siap pakai dan karya guru lain" onClick={() => { window.location.hash = 'pustaka/template'; }}>Template</button>}
             {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && <button type="button" className="eh-btn" title="Buka Karya saya di Pustaka" onClick={() => { window.location.hash = 'pustaka/saya'; }}>Karya</button>}

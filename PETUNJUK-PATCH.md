@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Pengingat mengajar di aplikasi Android, tahap 2, dan perapian halaman PRO.**
+  - Aplikasi Hadir Guru: tombol **Pasang pengingat mengajar** dan **Matikan pengingat** di halaman Jadwal mengajar. Pilihan 5, 10, atau 15 menit, notifikasi lokal tiap minggu, tetap jalan saat luring dan setelah HP dinyalakan ulang. Versi 1.1.0 (`versionCode` 2).
+  - Tombolnya hanya tampil di aplikasi Android. Web dan peramban biasa tidak berubah. Tanpa tabel, migrasi, endpoint, atau dependensi baru.
+  - Halaman PRO: halaman Berkas tidak lagi melebar di HP, panel kuota diringkas di luar Beranda, tab aktif selalu terlihat, bilah atas studio tidak lagi tiga baris di HP, email dan status undangan sekolah tidak terpotong, dan bagian yang gagal dimuat menampilkan tombol Muat ulang, bukan halaman kosong.
+  - Aksesibilitas: kontras kartu Hadir dan jadwal, label isian Quiz Studio, tabel hasil murid bisa digeser dengan papan ketik. Judul Learning Media Studio memakai huruf yang sama dengan studio lain.
+  - Kebijakan privasi, `docs/data-safety.md`, `docs/play-store.md`, dan `docs/PENGINGAT-MENGAJAR.md` diperbarui.
+  - Setelah dipasang: deploy web lebih dulu, baru unggah AAB baru dari workflow **Android AAB**. Pengingat belum diuji di HP sungguhan; langkahnya ada di `docs/PENGINGAT-MENGAJAR.md`.
 - **43 skill 3D, web interaktif, dan animasi untuk agen AI.** Dipasang di `.claude/skills/` dan `.claude/kit/`. Daftar, lisensi, dan persiapan: `docs/SKILL-3D-ANIMASI.md`. Perhatikan `parametric-3d-printing` yang lisensinya hanya untuk keperluan nonkomersial. Tidak memengaruhi situs. Tanpa migrasi, tanpa deploy.
 - **Pulau Misteri 3D, fase 2 sampai 4: lima kawasan Nusantara, teka-teki, dan jurnal.**
   - Lima bab: Pantai dan Desa Nelayan, Hutan Tropis, Sungai dan Gua Karst, Pelataran Candi, Puncak Mercusuar. Isinya antara lain rumah panggung, bambu, beringin, rotan, mangrove, gua, air terjun, candi, warga, dan satwa.

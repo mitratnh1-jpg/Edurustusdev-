@@ -47,7 +47,7 @@ export default function Berkas({ ent, cloud, reload }: { ent: Ent; cloud: Cloud 
       {!files ? <Skeleton /> : files.length === 0 ? <p className="text-sm text-neutral-700">Belum ada berkas.</p> : (
         <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {files.map(f => (
-            <li key={f.key} className="rt-card p-3 flex gap-3 items-start">
+            <li key={f.key} className="rt-card p-3 flex gap-3 items-start min-w-0">
               {f.type.startsWith('image/') ? <img src={f.url} alt="" loading="lazy" width={64} height={64} className="w-16 h-16 object-cover rounded-md border border-[#e5e0da] shrink-0" /> : <span className="w-16 h-16 rounded-md bg-[#f4f1ee] grid place-items-center rt-label shrink-0">{f.type.endsWith('pdf') ? 'PDF' : 'MP3'}</span>}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate" title={f.name}>{f.name}</p>
@@ -67,7 +67,7 @@ export default function Berkas({ ent, cloud, reload }: { ent: Ent; cloud: Cloud 
       <section className="rt-card p-5">
         <h2 className="text-lg font-semibold">Tautan murid</h2>
         <p className="mt-1 text-sm text-neutral-700">Lembar, kuis, dan materi yang Anda bagikan lewat tombol Buat tautan murid di studio. Ukurannya ikut dihitung dalam kuota penyimpanan. Maksimal 50 tautan.</p>
-        {!pages ? <Skeleton /> : pages.length === 0 ? <p className="mt-2 text-sm text-neutral-700">Belum ada tautan murid.</p> : (
+        {!pages ? <div className="mt-3"><Skeleton /></div> : pages.length === 0 ? <p className="mt-2 text-sm text-neutral-700">Belum ada tautan murid.</p> : (
           <ul className="mt-3 grid sm:grid-cols-2 gap-3">
             {pages.map(p => (
               <li key={p.id} className="rounded-lg border border-[#e5e0da] p-3 min-w-0">

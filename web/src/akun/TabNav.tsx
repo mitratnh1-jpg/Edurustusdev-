@@ -6,6 +6,8 @@ export function TabNav({ items, active, onPick }: { items: TabItem[]; active: st
   const box = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ left: false, right: false });
 
+  const geser = edge.left || edge.right;
+
   const measure = useCallback(() => {
     const el = box.current;
     if (!el) return;
@@ -29,7 +31,7 @@ export function TabNav({ items, active, onPick }: { items: TabItem[]; active: st
     const a = t.offsetLeft - el.offsetLeft;
     if (a < el.scrollLeft) el.scrollTo({ left: a - 8 });
     else if (a + t.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollTo({ left: a + t.offsetWidth - el.clientWidth + 8 });
-  }, [active]);
+  }, [active, items.length, geser]);
 
   const shift = (dir: number) => {
     const el = box.current;
@@ -49,7 +51,7 @@ export function TabNav({ items, active, onPick }: { items: TabItem[]; active: st
   };
 
   return (
-    <div className={`rt-tabnav mt-5${edge.left || edge.right ? "" : " rt-tabnav-fit"}`}>
+    <div className={`rt-tabnav mt-5${geser ? "" : " rt-tabnav-fit"}`}>
       <button type="button" className="rt-tabnav-arrow" aria-label="Geser tab ke kiri" disabled={!edge.left} onClick={() => shift(-1)}>‹</button>
       <div ref={box} role="tablist" aria-label="Bagian akun" className="rt-tabnav-list" onScroll={measure} onKeyDown={onKey}>
         {items.map(t => (
