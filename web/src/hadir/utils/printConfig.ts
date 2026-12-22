@@ -5,17 +5,15 @@ export const APP_LOGO_URL = '/logo-mark.svg';
 /** Logo untuk header aplikasi (Navbar) — tampil polos, tanpa frame. */
 export const HEADER_LOGO_URL = '/logo-mark.svg';
 
-/**
- * Preset lambang Tut Wuri Handayani (logo resmi Kemendikbud) — berkas SVG dari Wikipedia.
- * Sumber: https://id.wikipedia.org/wiki/Lambang_Tut_Wuri_Handayani
- * Dimuat lewat Special:FilePath agar selalu mengarah ke berkas aslinya.
- */
-export const TUT_WURI_LOGO_SVG =
-  'https://id.wikipedia.org/wiki/Special:FilePath/Logo_of_Ministry_of_Education_and_Culture_of_Republic_of_Indonesia.svg';
+export const TUT_WURI_LOGO_URL = '/brand/kop/tut-wuri-handayani.png';
 
-export const SMK_BISA_LOGO_SVG = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><rect width="120" height="120" rx="24" fill="%231e3a8a"/><circle cx="60" cy="60" r="45" fill="%23f59e0b"/><polygon points="60,25 70,50 95,50 75,65 83,90 60,75 37,90 45,65 25,50 50,50" fill="%23ffffff"/><text x="60" y="112" font-family="Arial,sans-serif" font-size="12" font-weight="900" fill="%23ffffff" text-anchor="middle">SMK BISA!</text></svg>`;
+export const GARUDA_LOGO_URL = '/brand/kop/garuda.png';
 
-export const GARUDA_LOGO_SVG = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><circle cx="50" cy="50" r="48" fill="%23ffffff" stroke="%23b45309" stroke-width="3"/><path d="M50 15 L65 35 L85 45 L65 60 L70 85 L50 72 L30 85 L35 60 L15 45 L35 35 Z" fill="%23d97706"/><rect x="42" y="42" width="16" height="16" fill="%23dc2626" stroke="%23000000" stroke-width="1.5"/></svg>`;
+const logoLama = (v: string): string | null => {
+  if (/wiki(pedia|media)\.org\/.*Logo_of_Ministry_of_Education_and_Culture/i.test(v)) return TUT_WURI_LOGO_URL;
+  if (v.startsWith('data:image/svg+xml')) return v.includes('M50 15 L65 35') ? GARUDA_LOGO_URL : '';
+  return null;
+};
 
 export const DEFAULT_PRINT_CONFIG: PrintConfig = {
   dinasHeader: '',
@@ -25,7 +23,7 @@ export const DEFAULT_PRINT_CONFIG: PrintConfig = {
   address: '',
   phone: '',
   emailWeb: '',
-  logoEmbedCode: TUT_WURI_LOGO_SVG,
+  logoEmbedCode: TUT_WURI_LOGO_URL,
   logoPosition: 'right',
   showTutWuriLogo: true,
   principalName: '',
@@ -150,14 +148,11 @@ export const cleanImageUrl = (url: string): string => {
  * string URL yang selalu ditampilkan lewat <img src={content} />.
  *
  * Diterima  : https://..., http://..., path relatif berawalan "/" (bukan "//"),
- *             dan data:image/* HANYA bila identik dengan preset bawaan aplikasi.
+ *             dan data:image raster hasil unggah.
  * Ditolak   : <svg>...</svg>, <iframe>, <embed>, markup lain, javascript:, data:
  *             buatan pengguna.
  * Kompatibel: HTML lama berisi <img src="https://..."> diambil URL-nya saja.
  */
-
-/** Satu-satunya data URI yang diterima: preset yang dikontrol kode, bukan input bebas. */
-const TRUSTED_DATA_URIS: ReadonlySet<string> = new Set([SMK_BISA_LOGO_SVG, GARUDA_LOGO_SVG]);
 
 const NO_LOGO = { type: 'none' as const, content: '' };
 const RASTER_DATA_URI = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
@@ -187,9 +182,8 @@ export const parseLogoEmbed = (
 ): { type: 'img' | 'none'; content: string } => {
   const input = (embedCode ?? '').trim();
   if (!input) return NO_LOGO;
-
-  // 1. Preset bawaan (data URI tepercaya) — hanya bila sama persis.
-  if (TRUSTED_DATA_URIS.has(input)) return toImageResult(input);
+  const lama = logoLama(input);
+  if (lama !== null) return lama ? toImageResult(lama) : NO_LOGO;
   if (RASTER_DATA_URI.test(input) && input.length <= 60000) return toImageResult(input);
 
   // 2. Ada markup: ambil URL dari <img src="..."> saja; selain itu ditolak.
