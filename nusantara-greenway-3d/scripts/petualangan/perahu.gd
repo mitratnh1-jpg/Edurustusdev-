@@ -77,6 +77,9 @@ var cipratan: CPUParticles3D
 var riak: AudioStreamPlayer3D
 var suara_mesin: AudioStreamPlayer3D
 var jeda_tabrak := 0.0
+var laut := false
+var ombak := 0.0
+var batas_laut: Callable
 
 static func gelombang(x: float, z: float, t: float) -> float:
 	return 0.05 * sin(0.55 * x + 1.2 * t) + 0.04 * sin(0.8 * z - 0.9 * t + 1.3) + 0.025 * sin(1.7 * (x + z) + 2.1 * t)
@@ -527,9 +530,11 @@ func _physics_process(dt: float) -> void:
 		_proses_tenggelam(dt)
 		return
 	var pos := global_position
-	var bs := bingkai_sungai(pos)
-	var hulu: Vector2 = bs["hulu"]
-	var arus := Vector3(-hulu.x, 0, -hulu.y) * ARUS
+	var arus := Vector3.ZERO
+	if not laut:
+		var bs := bingkai_sungai(pos)
+		var hulu: Vector2 = bs["hulu"]
+		arus = Vector3(-hulu.x, 0, -hulu.y) * ARUS
 	var fwd := maju()
 	var kanan := fwd.cross(Vector3.UP)
 	var kendali := dikemudi and not kunci
@@ -608,6 +613,8 @@ func _proses_tenggelam(dt: float) -> void:
 		karam.emit()
 
 func _jepit(pos: Vector3) -> Vector3:
+	if laut:
+		return _jepit_laut(pos)
 	var bs := bingkai_sungai(pos)
 	var i: int = bs["i"]
 	var w: float = bs["lebar"]
@@ -643,6 +650,37 @@ func _jepit(pos: Vector3) -> Vector3:
 			pos -= n * lewat
 			kecepatan -= n * keluar * 1.35
 			kuat = maxf(kuat, keluar)
+	var hasil := _jepit_rintang(pos)
+	pos = hasil[0]
+	kuat = maxf(kuat, float(hasil[1]))
+	rusak_n = maxf(rusak_n, float(hasil[2]))
+	_benturan(pos, kuat, rusak_n)
+	return pos
+
+func _jepit_laut(pos: Vector3) -> Vector3:
+	var kuat := 0.0
+	var rusak_n := 0.0
+	if batas_laut.is_valid():
+		var tepat: Vector3 = batas_laut.call(pos)
+		var geser := Vector3(tepat.x - pos.x, 0, tepat.z - pos.z)
+		if geser.length() > 0.0001:
+			var n := geser.normalized()
+			var masuk_v := maxf(-kecepatan.dot(n), 0.0)
+			pos = Vector3(tepat.x, pos.y, tepat.z)
+			kecepatan += n * masuk_v * 1.35
+			kecepatan *= 0.97
+			kuat = masuk_v
+			rusak_n = (masuk_v - 3.0) * 2.0
+	var hasil := _jepit_rintang(pos)
+	pos = hasil[0]
+	kuat = maxf(kuat, float(hasil[1]))
+	rusak_n = maxf(rusak_n, float(hasil[2]))
+	_benturan(pos, kuat, rusak_n)
+	return pos
+
+func _jepit_rintang(pos: Vector3) -> Array:
+	var kuat := 0.0
+	var rusak_n := 0.0
 	for r in rintang:
 		var a: Vector3 = r["a"]
 		var b: Vector3 = r["b"]
@@ -660,6 +698,9 @@ func _jepit(pos: Vector3) -> Vector3:
 			kecepatan *= 0.9
 			kuat = maxf(kuat, masuk_v)
 			rusak_n = maxf(rusak_n, (masuk_v - 2.0) * 3.6 * float(r.get("keras", 1.0)))
+	return [pos, kuat, rusak_n]
+
+func _benturan(pos: Vector3, kuat: float, rusak_n: float) -> void:
 	if kuat > 0.6 and jeda_tabrak <= 0.0:
 		jeda_tabrak = 0.5
 		oleng_v += clampf(kuat, 0.0, 8.0) * 0.32 * (1.0 if randf() < 0.5 else -1.0)
@@ -667,7 +708,6 @@ func _jepit(pos: Vector3) -> Vector3:
 		percik(clampf(kuat / 5.0, 0.2, 1.0), pos + maju() * 1.5)
 		menabrak.emit(clampf(kuat / 6.0, 0.0, 1.0))
 		_rusak(rusak_n)
-	return pos
 
 static func tabrak_antar(a: Perahu, b: Perahu) -> float:
 	if a.tenggelam or b.tenggelam:
@@ -704,10 +744,10 @@ func _apung(dt: float, v_f: float) -> void:
 	var p := global_position
 	var fwd := maju()
 	var kanan := fwd.cross(Vector3.UP)
-	var h_depan := gelombang(p.x + fwd.x * 2.0, p.z + fwd.z * 2.0, waktu)
-	var h_belakang := gelombang(p.x - fwd.x * 2.0, p.z - fwd.z * 2.0, waktu)
-	var h_kanan := gelombang(p.x + kanan.x * 1.0, p.z + kanan.z * 1.0, waktu)
-	var h_kiri := gelombang(p.x - kanan.x * 1.0, p.z - kanan.z * 1.0, waktu)
+	var h_depan := tinggi_air(p.x + fwd.x * 2.0, p.z + fwd.z * 2.0)
+	var h_belakang := tinggi_air(p.x - fwd.x * 2.0, p.z - fwd.z * 2.0)
+	var h_kanan := tinggi_air(p.x + kanan.x * 1.0, p.z + kanan.z * 1.0)
+	var h_kiri := tinggi_air(p.x - kanan.x * 1.0, p.z - kanan.z * 1.0)
 	var rasio := clampf(absf(v_f) / 11.0, 0.0, 1.0)
 	var getar := sin(waktu * 31.0) * 0.006 * rpm
 	var sasaran_naik := (h_depan + h_belakang + h_kanan + h_kiri) / 4.0 + rasio * 0.08 + getar
@@ -720,6 +760,12 @@ func _apung(dt: float, v_f: float) -> void:
 	oleng_v += (PEGAS * 0.7 * (sasaran_oleng - oleng) - REDAM * 0.8 * oleng_v) * dt
 	oleng += oleng_v * dt
 	oleng = clampf(oleng, -1.1, 1.1)
+
+func tinggi_air(x: float, z: float) -> float:
+	var h := gelombang(x, z, waktu)
+	if ombak > 0.0:
+		h += OmbakLaut.tinggi(x, z, waktu, ombak)
+	return h
 
 func _terapkan_transform() -> void:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, angguk) * Basis(Vector3(0, 0, 1), oleng)

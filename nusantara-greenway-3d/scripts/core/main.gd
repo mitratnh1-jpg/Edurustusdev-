@@ -35,6 +35,8 @@ var rintangan: RintanganJalan
 var rintangan_aktif := true
 var babak_sungai: BabakSungai
 var balap_sungai: BalapSungai
+var babak_laut: BabakLaut
+var jelajah_pulau: JelajahPulau
 
 func _ready() -> void:
 	Huruf.pasang()
@@ -63,6 +65,12 @@ func _ready() -> void:
 	balap_sungai = BalapSungai.new()
 	add_child(balap_sungai)
 	balap_sungai.bangun(trek, lingkungan.jembatan)
+	babak_laut = BabakLaut.new()
+	add_child(babak_laut)
+	babak_laut.bangun(trek, lingkungan.jembatan, lingkungan.pulau)
+	jelajah_pulau = JelajahPulau.new()
+	add_child(jelajah_pulau)
+	jelajah_pulau.bangun(lingkungan.pulau)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -269,6 +277,10 @@ func _bersihkan_jalan() -> void:
 		babak_sungai.perahu.visible = true
 	if balap_sungai != null:
 		balap_sungai.berhenti()
+	if babak_laut != null:
+		babak_laut.berhenti()
+	if jelajah_pulau != null:
+		jelajah_pulau.berhenti()
 
 func mulai_petualangan() -> void:
 	if mode_jalan or kart == null:
@@ -454,7 +466,41 @@ func _saat_balap_sungai_selesai(peringkat: int) -> void:
 		var i := balap_sungai.perahu.find(urut[n])
 		var nama := "Kamu" if urut[n] == balap_sungai.pemain else String(BalapSungai.NAMA.get(balap_sungai.sheet[i], balap_sungai.sheet[i]))
 		baris += "%d. %s\n" % [n + 1, nama]
-	layar.tampil_akhir("[center][b]Babak 4 selesai: River Adventure[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban benar: %d  ·  +%d XP\nXP petualangan: %d\n\nBabak berikutnya: menyeberangi laut menuju Pulau Misteri. Segera hadir." % [peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.xp_hasil(), petualangan.xp])
+	layar.tampil_akhir("[center][b]Babak 4 selesai: River Adventure[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban benar: %d  ·  +%d XP\nXP petualangan: %d\n\nBabak berikutnya: Menuju Laut. Keluar dari muara dan seberangi laut sejauh 600 m ke Pulau Misteri. Ombak makin besar di tengah laut." % [peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.xp_hasil(), petualangan.xp])
+	if not layar.lanjut_ditekan.is_connected(_mulai_babak_laut):
+		layar.lanjut_ditekan.connect(_mulai_babak_laut, CONNECT_ONE_SHOT)
+
+func _mulai_babak_laut() -> void:
+	if karakter == null or layar == null or babak_laut.tahap != "mati":
+		return
+	layar.panel_akhir.visible = false
+	balap_sungai.berhenti()
+	Pemanasan.jalankan(self, kamera_jalan)
+	babak_laut.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, balap_sungai.pemain, balap_sungai.perahu)
+	if not babak_laut.selesai.is_connected(_saat_laut_selesai):
+		babak_laut.selesai.connect(_saat_laut_selesai)
+	layar.umumkan("Babak 5: Menuju Laut", "Pulau Misteri terlihat di kejauhan. Kemudikan perahu keluar dari muara menuju menara suar.", 5.5)
+
+func _saat_laut_selesai() -> void:
+	if karakter == null or layar == null:
+		return
+	babak_laut.berhenti()
+	jelajah_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	if not jelajah_pulau.selesai.is_connected(_saat_pulau_selesai):
+		jelajah_pulau.selesai.connect(_saat_pulau_selesai)
+	layar.umumkan("Babak 6: Mystery Island", "Selamat datang di Pulau Misteri! Kumpulkan 3 keping pengetahuan di prasasti, air terjun, dan reruntuhan untuk membuka Gua Misteri.", 6.5)
+
+func _saat_pulau_selesai() -> void:
+	await get_tree().create_timer(4.0).timeout
+	if layar == null or petualangan == null:
+		return
+	layar.tampil_akhir("[center][b]Babak 6: Mystery Island[/b][/center]\nKamu menyeberangi laut, merapat di dermaga Pulau Misteri, mengumpulkan 3 keping pengetahuan, dan membuka Gua Misteri.\nKeping terkumpul: %d  ·  XP petualangan: %d\n\nTekan Lanjut untuk terus menjelajah pulau. Isi gua dan area rahasia menunggu di petualangan berikutnya." % [jelajah_pulau.jumlah_keping(), petualangan.xp])
+	if not layar.lanjut_ditekan.is_connected(_tutup_panel_akhir):
+		layar.lanjut_ditekan.connect(_tutup_panel_akhir, CONNECT_ONE_SHOT)
+
+func _tutup_panel_akhir() -> void:
+	if layar != null:
+		layar.panel_akhir.visible = false
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
@@ -464,6 +510,11 @@ func _process(_dt: float) -> void:
 	if babak_sungai != null and babak_sungai.tahap != "mati":
 		return
 	if balap_sungai != null and balap_sungai.tahap != "mati":
+		return
+	if babak_laut != null and babak_laut.tahap != "mati":
+		return
+	if jelajah_pulau != null and (jelajah_pulau.aktif or jelajah_pulau.tamat):
+		layar.tujuan(jelajah_pulau.teks_tujuan(karakter.global_position))
 		return
 	if jalur.sudah_sampai and jelajah != null:
 		layar.tujuan(jelajah.teks_tujuan(karakter.global_position))

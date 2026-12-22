@@ -9,6 +9,8 @@ var perahu: Perahu
 var guncang_kuat := 0.0
 var fov_dasar := 70.0
 var siap_fov := false
+var tambah_jarak := 0.0
+var tambah_sudut := 0.0
 
 func guncang(kuat: float) -> void:
 	guncang_kuat = maxf(guncang_kuat, clampf(kuat, 0.0, 1.0))
@@ -30,6 +32,8 @@ func ikuti_perahu(p: Perahu, awal: Transform3D, arah_yaw: float, durasi := 1.2) 
 
 func lepas_kendaraan() -> void:
 	perahu = null
+	tambah_jarak = 0.0
+	tambah_sudut = 0.0
 	guncang_kuat = 0.0
 	if siap_fov:
 		fov = fov_dasar
@@ -48,11 +52,11 @@ func _process(dt: float) -> void:
 	var fov_mau := fov_dasar + clampf(laju / 16.0, 0.0, 1.0) * 6.0 + (7.0 if perahu.waktu_turbo > 0.0 else 0.0)
 	fov = lerpf(fov, fov_mau, 1.0 - exp(-4.0 * dt))
 	if tunda_ikut <= 0.0:
-		pitch = lerpf(pitch, SUDUT_PERAHU, 1.0 - exp(-2.0 * dt))
+		pitch = lerpf(pitch, SUDUT_PERAHU + tambah_sudut, 1.0 - exp(-2.0 * dt))
 	perahu.yaw_kamera = yaw
 	var depan := perahu.maju() * clampf(laju / 10.0, 0.0, 1.0) * 3.0
 	fokus = fokus.lerp(perahu.posisi_tampil() + Vector3.UP * TINGGI_FOKUS + depan, 1.0 - exp(-6.0 * dt))
-	var jarak := JARAK_PERAHU + clampf(laju / 12.0, 0.0, 1.0) * 2.2
+	var jarak := JARAK_PERAHU + tambah_jarak + clampf(laju / 12.0, 0.0, 1.0) * 2.2
 	if perahu.tenggelam:
 		jarak += 2.5
 	var arah := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))

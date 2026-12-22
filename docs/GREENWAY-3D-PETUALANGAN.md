@@ -48,8 +48,8 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 | M2 | Eksplorasi candi: tangga dan teras bisa dinaiki, titik relief/stupa dengan sorotan kamera, kuis dari bank soal guru, petunjuk ke sungai | selesai |
 | M3 | Jalan setapak candi → dermaga hulu, dermaga dan perahu: naik dan turun, fisika air (apung, oleng, belok), percikan dan jejak air | selesai |
 | M4 | River Adventure: balap perahu ketinting melawan 3 bot dari Dermaga Hulu ke muara, di bawah jembatan lengkung dan jembatan kabel; kotak pertanyaan memberi turbo; batu, kayu hanyut, buaya, ikan toman; perahu bisa rusak dan tenggelam (etape diulang); tepian sungai berliku dan berhias | selesai |
-| M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan | rencana |
-| M6 | Mystery Island: pendaratan, misi artefak, gua, reruntuhan, area rahasia, kuis | rencana |
+| M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan, kotak pertanyaan turbo, lumba-lumba, karang, merapat di dermaga pulau | selesai |
+| M6 | Mystery Island: pendaratan, 3 keping pengetahuan (prasasti, air terjun, reruntuhan) dengan kuis, pintu Gua Misteri terbuka | selesai (tahap masuk); isi gua dan area rahasia masih rencana |
 
 Catatan teknis tiap milestone ditambahkan ke dokumen ini saat dikerjakan.
 
@@ -285,6 +285,73 @@ Tes: `tests/smoke_sungai.gd` (32 cek):
 - tabrakan antarperahu.
 
 Gambar: `tests/tangkap_sungai.gd`. `tests/smoke_perahu.gd` tetap lulus dengan kendali baru.
+
+## M5: Menuju Laut
+
+Setelah panel hasil balap sungai ditutup dengan Lanjut, `main._mulai_babak_laut()` menjalankan `BabakLaut` (`scripts/petualangan/babak_laut.gd`). Perahu balap disembunyikan dan dihentikan. Sebagai gantinya dibuat perahu laut dengan warna, posisi, laju, dan lambung yang sama (lambung minimal 70). Karakter langsung duduk di perahu ini.
+
+![Tengah laut](img/laut-ombak.jpg)
+
+Alur babak:
+
+1. **Pembukaan.** Kamera menyorot Pulau Misteri dari belakang perahu selama ±3,6 detik. Jarak pandang kamera dinaikkan ke 1.500 m agar pulau terlihat dari muara.
+2. **Keluar muara.** Saat perahu sudah 6 m melewati garis pantai, `perahu.laut` menyala. Arus sungai berhenti, batas sungai diganti batas laut (`BabakLaut._batas`): perahu tidak bisa kembali ke sungai, tidak bisa keluar lebih dari 230 m dari jalur, dan tidak bisa naik ke pulau (`PulauMisteri.batas_perahu`).
+3. **Ombak.** `OmbakLaut` (`scripts/petualangan/ombak_laut.gd`) adalah petak air 192 m yang mengikuti perahu. Isinya tiga gelombang sinus dengan arah dan panjang berbeda (24, 13, dan 7 m). Petak ini selalu sedikit di atas laut utama, sehingga lembah ombak tidak memperlihatkan laut datar di bawahnya, dan tingginya memudar ke nol di tepi petak. Perahu memakai rumus yang sama (`OmbakLaut.tinggi`) untuk apung, angguk, dan oleng, sehingga gerak perahu cocok dengan air yang terlihat. Tinggi ombak naik dari ±0,1 m di muara ke ±1 m di tengah laut, lalu turun lagi dekat pulau. Kamera ikut menjauh sampai 3,2 m dan sedikit lebih tinggi saat ombak besar.
+4. **Kotak pertanyaan.** Ada tiga deret kotak (di 24%, 48%, dan 72% jarak). Jawaban benar memberi TURBO 3 detik dan +10 XP. Jawaban salah memperlambat perahu.
+5. **Pelampung merah putih** menandai jalur tiap 55 m. Pelampung ikut naik-turun dengan ombak dan bisa ditabrak tanpa merusak lambung.
+6. **Lumba-lumba.** Saat ombak sudah besar dan perahu melaju, lumba-lumba melompat di samping perahu dengan cipratan dan suara. Pertama kali muncul, tampil info singkat tentang lumba-lumba.
+7. **Setengah jalan** menjadi titik ulang: lambung +25. Jika perahu tenggelam (lambung habis atau terbalik), layar meredup dan perahu kembali ke titik ulang terakhir.
+8. **Karang.** 16 gugus karang mengelilingi pulau, kecuali di depan dermaga. Menabrak karang merusak lambung dan memunculkan peringatan untuk masuk lewat jalur pelampung.
+9. **Merapat.** Di dekat ujung dermaga dengan laju di bawah 5,5 m/s, tombol MERAPAT muncul. Perahu ditambatkan, karakter turun ke dek dermaga, +50 XP, dan progres maju ke babak `laut`.
+
+HUD memakai `HudSungai` dalam mode satu pemain (`judul_solo`): judul "Pulau Misteri", sisa jarak, lambung, dan turbo.
+
+## M6: Mystery Island
+
+`PulauMisteri` (`scripts/track/pulau_misteri.gd`) dibangun sekali di `EnvironmentBuilder`. Letaknya 640 m dari garis pantai, searah muara. Penyeberangannya ±55 detik pada laju penuh, lebih cepat dengan turbo.
+
+![Pulau dari udara](img/pulau-udara.jpg)
+
+Isi pulau:
+
+- **Medan.** Medan berbentuk kisi kutub dengan pantai berpasir, pasir basah, rumput, dan gunung batu setinggi ±44 m. Medan ini juga menjadi tabrakan, jadi bisa diinjak. Di sekitar titik penting, tanah diratakan dengan zona datar (`_zona`).
+- **Laguna.** Warna laut di sekitar pulau berubah menjadi toska dan dangkal berpasir. Efek ini ada di shader laut bersama (`BahanAlam.LAGUNA`), jadi tidak ada lapisan air kedua yang berkedip.
+- **Bangunan.** Dermaga kayu berpagar dengan papan "PULAU MISTERI", menara suar merah putih yang lampunya menyala, prasasti batu, kolam dan air terjun berkabut, reruntuhan (lantai batu, enam tiang, gerbang, altar, kristal berputar, kunang-kunang), dan mulut Gua Misteri dengan pintu batu.
+- **Tanaman.** Kelapa, pohon rindang, pisang, semak, dan batu ditanam dengan MultiMesh, dengan tabrakan pada batang. Area di sekitar jalan, zona datar, dermaga, dan titik pandang kamera dibiarkan kosong.
+- **Jalan setapak.** Jalan menyambung dermaga → prasasti → tepi kolam → tengah pulau → reruntuhan → depan gua. Tanjakan paling curam ±35°, masih di bawah batas daki karakter (50°).
+
+![Dermaga pulau](img/pulau-dermaga.jpg)
+
+Penjelajahan diatur oleh `JelajahPulau` (`scripts/petualangan/jelajah_pulau.gd`):
+
+1. Tiga cincin emas bernomor menandai keping pengetahuan: **Prasasti Pantai**, **Air Terjun Tersembunyi**, dan **Reruntuhan Kuno**. Teks tujuan di atas layar menunjuk keping terdekat beserta jaraknya.
+2. Setiap cincin memicu sorotan kamera dan info singkat, lalu kuis dari bank soal guru. Jawaban benar memberi +15 XP. Benar atau salah, keping tetap tercatat sebagai artefak (`keping_prasasti`, `keping_air`, `keping_kristal`).
+3. Setelah tiga keping terkumpul, kamera menyorot gua dan pintu batu turun perlahan. Cahaya toska keluar, dan cincin "?" muncul di mulut gua.
+4. Masuk ke cincin gua memberi +60 XP, progres maju ke babak `pulau`, dan menampilkan panel "Babak 6: Mystery Island". Pemain tetap bisa menjelajah pulau setelahnya.
+
+![Reruntuhan](img/pulau-reruntuhan.jpg)
+![Air terjun](img/pulau-air-terjun.jpg)
+![Gua terbuka](img/pulau-gua.jpg)
+
+Saat berjalan, `KarakterJalan.batas` memakai `PulauMisteri.batasi`. Karakter bisa berjalan di dermaga, tetapi tidak bisa masuk ke laut. Jika jatuh di bawah permukaan laut −4 m, karakter dikembalikan ke posisi aman terakhir.
+
+Isi gua (lorong dalam, teka-teki, area rahasia) belum dikerjakan dan menjadi milestone berikutnya.
+
+### Uji M5 dan M6
+
+`tests/smoke_laut.gd` (38 cek). Yang diperiksa:
+
+- **Pulau:** jarak dari pantai, gunung, tanaman, karang, semua bangunan, tabrakan medan, dan titik tambat.
+- **Babak laut:**
+  - perahu berganti ke perahu laut, dan kamera melihat jauh;
+  - mode laut menyala, ombak membesar, dan perahu mengangguk karena ombak;
+  - kuis memberi turbo dan lumba-lumba muncul;
+  - setelah tenggelam, perahu kembali ke titik ulang;
+  - perahu tidak naik ke darat;
+  - perahu merapat, lalu karakter turun dan berdiri di dek.
+- **Jelajah pulau:** karakter berjalan mengikuti jalan setapak ke tiga titik dan gua, tidak tembus medan, mengumpulkan 3 artefak, membuka pintu gua, babak tercatat `pulau`, dan panel akhir tampil.
+
+Gambar dibuat dengan `tests/tangkap_laut.gd`.
 
 ## Rintangan di jalan setapak menuju candi
 

@@ -23,6 +23,7 @@ var bukit_candi := PackedVector3Array()
 var pusat_desa := Vector3.ZERO
 var vegetasi: Vegetasi
 var tepian: TepianSungai
+var pulau: PulauMisteri
 var jembatan: Jembatan
 var jembatan_kabel: JembatanKabel
 var asap_gunung: CPUParticles3D
@@ -73,6 +74,9 @@ func bangun(t: TrackBuilder) -> void:
 	tepian = TepianSungai.new()
 	add_child(tepian)
 	tepian.bangun(trek, jembatan, vegetasi, zona_tepi)
+	pulau = PulauMisteri.new()
+	add_child(pulau)
+	pulau.bangun(trek, jembatan, vegetasi, tepian)
 
 func _bahan(warna: Color, kasar := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
