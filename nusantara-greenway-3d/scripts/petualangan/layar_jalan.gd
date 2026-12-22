@@ -87,7 +87,7 @@ func _ready() -> void:
 	kotak_xp.add_theme_stylebox_override("panel", Tema.gaya(Color(0.6, 0.38, 0.02, 0.88), 18, Color(1, 1, 1, 0.25), 1, 6, 16, 4))
 	kotak_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(kotak_xp)
-	label_xp = Tema.judul("XP 0", 18)
+	label_xp = Tema.judul("%s 0" % Istilah.PENGALAMAN_PENDEK, 18)
 	kotak_xp.add_child(label_xp)
 	get_viewport().size_changed.connect(_tata)
 	_tata()
@@ -231,7 +231,7 @@ func _gambar_penunjuk() -> void:
 	kanvas.draw_polyline(titik, Tema.EMAS, 2.0, true)
 
 func xp(nilai: int) -> void:
-	label_xp.text = "XP %d" % nilai
+	label_xp.text = "%s %d" % [Istilah.PENGALAMAN_PENDEK, nilai]
 	kotak_xp.reset_size()
 
 func umumkan(judul: String, isi: String, lama := 4.5) -> void:

@@ -323,7 +323,6 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	umum_tunggu = false
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.coba_lagi = true
 		panel.teks_lanjut = "Lanjut berlayar"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -582,7 +581,7 @@ func _saat_aksi() -> void:
 	if kode.begins_with("bicara_"):
 		_bicara(kode.trim_prefix("bicara_"))
 	elif kode == "navigasi":
-		_tanya("navigasi", "Ruang Kapten · Jawab benar untuk membuka peta")
+		_tanya("navigasi", "Ruang Kapten · Jawab tepat untuk membuka peta")
 	elif kode.begins_with("tali_"):
 		_tanya(kode, "Misi Awak Kapal · Tarik tali layar %d dari 3" % (int(kode.trim_prefix("tali_")) + 1))
 	elif kode.begins_with("angkat_"):
@@ -590,7 +589,7 @@ func _saat_aksi() -> void:
 	elif kode == "letakkan":
 		_letakkan()
 	elif kode.begins_with("tanda_"):
-		_tanya(kode, "Ruang Rahasia · Jawab benar untuk membaca angka")
+		_tanya(kode, "Ruang Rahasia · Jawab tepat untuk membaca angka")
 	elif kode == "rahasia":
 		_buka_sandi()
 	elif kode == "palka":
@@ -606,13 +605,13 @@ func _bicara(kunci: String) -> void:
 	match kunci:
 		"kapten":
 			if not tugas["navigasi"]:
-				isi = "Selamat datang di Kapal Ekspedisi Nusantara! Sebelum angkat sauh, kita perlu arah. Buka peta di meja ini dan tentukan arah Pulau Misteri."
+				isi = "Selamat datang di Kapal Ekspedisi Nusantara! Sebelum angkat sauh, kita perlu arah. Buka peta di meja ini dan tentukan arah Pulau Rahasia."
 			elif tahap == "badai":
 				isi = "Badai datang! Tutup palka bersama Bima, gulung layar bersama Sari, lalu pegang kemudi di samping kabin."
 			elif not _tugas_awak_beres():
 				isi = "Kita sudah berlayar. Bantu Sari menaikkan layar di dek dan Bima merapikan muatan di palka, supaya kapal bisa melaju."
 			else:
-				isi = "Kerja bagus, awak muda! Terus awasi cakrawala. Pulau Misteri sudah dekat."
+				isi = "Kerja bagus, awak muda! Terus awasi cakrawala. Pulau Rahasia sudah dekat."
 		"sari":
 			if tahap == "badai" and not tugas["gulung"]:
 				isi = "Angin terlalu kencang! Bantu aku menggulung layar atas. Tekan GULUNG LAYAR di dekatku."
@@ -648,7 +647,12 @@ func _tanya(kode: String, judul: String) -> void:
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	pemain.ekspresi = "fokus"
-	panel.teks_hadiah = "+%d XP." % (XP_NAVIGASI if kode == "navigasi" else XP_TUGAS)
+	var hadiah := XP_TUGAS
+	if kode == "navigasi":
+		hadiah = XP_NAVIGASI / 2
+	elif kode.begins_with("tanda_"):
+		hadiah = XP_TUGAS / 3
+	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(hadiah, "kapal." + kode) if petualangan != null else hadiah)
 	panel.tampil(s, judul)
 
 func _saat_dijawab(_hasil: bool) -> void:
@@ -658,15 +662,17 @@ func _saat_dijawab(_hasil: bool) -> void:
 	pemain.ekspresi = "santai"
 	if kode == "":
 		return
+	if panel.salah_kali == 0:
+		benar += 1
+	if petualangan != null:
+		petualangan.catat_jawaban(panel.salah_kali == 0)
 	_saat_dijawab_kode(kode, true, panel.salah_kali)
 
-func _beri_xp(n: int, salah_kali: int) -> void:
-	var nilai := n if salah_kali == 0 else maxi(n / (1 + salah_kali), 3)
-	if salah_kali == 0:
-		benar += 1
+func _beri_xp(n: int, salah_kali: int, sumber: String) -> void:
+	var nilai := Petualangan.bagian(n, salah_kali)
 	xp_dapat += nilai
 	if petualangan != null:
-		petualangan.tambah_xp(nilai)
+		petualangan.tambah_xp(nilai, "kapal." + sumber)
 		layar.xp(petualangan.xp)
 
 func _saat_dijawab_kode(kode: String, _hasil: bool, salah_kali: int) -> void:
@@ -674,14 +680,14 @@ func _saat_dijawab_kode(kode: String, _hasil: bool, salah_kali: int) -> void:
 	if suara != null:
 		suara.bunyi("suara_yey", -7.0, 1.0, "Suara")
 	if kode == "navigasi":
-		_beri_xp(XP_NAVIGASI / 2, salah_kali)
+		_beri_xp(XP_NAVIGASI / 2, salah_kali, kode)
 		_buka_arah()
 	elif kode.begins_with("tali_"):
 		var i := int(kode.trim_prefix("tali_"))
 		tugas["layar"][i] = true
 		for s: int in TALI_LAYAR[i]:
 			kapal.atur_layar(s, 1.0)
-		_beri_xp(XP_TUGAS, salah_kali)
+		_beri_xp(XP_TUGAS, salah_kali, kode)
 		if suara != null:
 			suara.bunyi("desir", -6.0)
 		if _jumlah_layar() == 3:
@@ -693,7 +699,7 @@ func _saat_dijawab_kode(kode: String, _hasil: bool, salah_kali: int) -> void:
 		var i := int(kode.trim_prefix("tanda_"))
 		tugas["tanda"][i] = true
 		(tanda_node[i].get_node("Label") as Label3D).text = "%d" % sandi[i]
-		_beri_xp(XP_TUGAS / 3, salah_kali)
+		_beri_xp(XP_TUGAS / 3, salah_kali, kode)
 		var urut := ["pertama", "kedua", "ketiga"]
 		layar.umumkan("Angka %s: %d" % [urut[i], sandi[i]], "Ingat angka ini. Peti bersandi ada di kabin kapten.", 4.5)
 	elif kode == "palka":
@@ -702,14 +708,14 @@ func _saat_dijawab_kode(kode: String, _hasil: bool, salah_kali: int) -> void:
 		tutup_tabrak.disabled = false
 		if kapal.lokal(pemain.global_position).y < KapalPinisi.DEK_Y - 0.3:
 			pemain.tempatkan(kapal.titik(Vector3(0, KapalPinisi.DEK_Y + 0.15, 2.6)), pemain.hadap)
-		_beri_xp(XP_TUGAS, salah_kali)
+		_beri_xp(XP_TUGAS, salah_kali, kode)
 		layar.umumkan("Palka tertutup", "Muatan aman dari air. Sekarang gulung layar bersama Sari.", 3.5)
 		_cek_badai()
 	elif kode == "gulung":
 		tugas["gulung"] = true
 		for s in [0, 1]:
 			kapal.atur_layar(s, 0.45)
-		_beri_xp(XP_TUGAS, salah_kali)
+		_beri_xp(XP_TUGAS, salah_kali, kode)
 		layar.umumkan("Layar digulung", "Kapal lebih stabil. Sekarang cepat ke kemudi di samping kabin!", 3.5)
 		_cek_badai()
 	_segarkan_misi()
@@ -815,7 +821,7 @@ func _bangun_panel_arah(s: float) -> Control:
 	kotak.add_child(v)
 	var judul := Label.new()
 	judul.name = "Judul"
-	judul.text = "Peta Kapten: ke arah mana Pulau Misteri dari kapal kita?"
+	judul.text = "Peta Kapten: ke arah mana Pulau Rahasia dari kapal kita?"
 	judul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	judul.add_theme_color_override("font_color", Color("3b2412"))
@@ -931,10 +937,10 @@ func _pilih_arah(i: int) -> void:
 	pemain.terkunci = false
 	tugas["navigasi"] = true
 	_simpan_artefak("kapal_navigasi")
-	_beri_xp(XP_NAVIGASI / 2, salah_arah)
+	_beri_xp(XP_NAVIGASI / 2, salah_arah, "arah")
 	if suara != null:
 		suara.bunyi("benar", -5.0)
-	layar.umumkan("Angkat sauh!", "Benar, Pulau Misteri ada di arah %s. Kapten Daeng memutar kemudi, Kapal Ekspedisi Nusantara mulai berlayar!" % ARAH[benar_i], 6.0)
+	layar.umumkan("Angkat sauh!", "Tepat, Pulau Rahasia ada di arah %s. Kapten Daeng memutar kemudi, Kapal Ekspedisi Nusantara mulai berlayar!" % ARAH[benar_i], 6.0)
 	_segarkan_misi()
 
 func _siapkan_soal_muatan() -> void:
@@ -971,7 +977,11 @@ func _letakkan() -> void:
 	if i == int(soal_muatan.get("benar", -1)):
 		tugas["muatan"] = int(tugas["muatan"]) + 1
 		tumpukan = int(tugas["muatan"])
-		_beri_xp(XP_TUGAS, _jumlah_salah_peti())
+		_beri_xp(XP_TUGAS, _jumlah_salah_peti(), "peti%d" % tumpukan)
+		if _jumlah_salah_peti() == 0:
+			benar += 1
+		if petualangan != null:
+			petualangan.catat_jawaban(_jumlah_salah_peti() == 0)
 		_atur_tumpukan()
 		if suara != null:
 			suara.bunyi("benar", -5.0)
@@ -979,7 +989,7 @@ func _letakkan() -> void:
 			_simpan_artefak("kapal_muatan")
 			layar.umumkan("Muatan rapi!", "Semua peti tersusun di rak. Kapal lebih seimbang. Penjelasan: %s" % str(soal_muatan.get("penjelasan", "")), 5.5)
 		else:
-			layar.umumkan("Benar!", "%s Peti berikutnya: baca soal baru di papan tugas." % str(soal_muatan.get("penjelasan", "")), 5.0)
+			layar.umumkan(Istilah.JAWABAN_TEPAT, "%s Peti berikutnya: baca soal baru di papan tugas." % str(soal_muatan.get("penjelasan", "")), 5.0)
 		_siapkan_soal_muatan()
 	else:
 		peti_salah[i] = true
@@ -1141,11 +1151,12 @@ func _coba_sandi() -> void:
 	peti_rahasia.visible = false
 	for t in tanda_node:
 		t.visible = false
-	_beri_xp(XP_RAHASIA, 0)
+	var dapat := petualangan.sisa_xp(XP_RAHASIA, "kapal.rahasia") if petualangan != null else XP_RAHASIA
+	_beri_xp(XP_RAHASIA, 0, "rahasia")
 	_simpan_artefak("petunjuk_pulau")
 	if suara != null:
 		suara.bunyi("selesai", -4.0)
-	layar.umumkan("Petunjuk Pulau ditemukan!", "Di dalam peti ada gulungan tua: \"Gua Misteri terbuka bagi yang membawa tiga keping pengetahuan.\" Bonus +%d XP." % XP_RAHASIA, 7.0)
+	layar.umumkan("Petunjuk Pulau ditemukan!", "Di dalam peti ada gulungan tua: \"Gua Terlarang terbuka bagi yang membawa tiga keping pengetahuan.\" %s" % Istilah.pengalaman(dapat), 7.0)
 	_segarkan_misi()
 
 func _buat_hujan() -> void:
@@ -1346,21 +1357,21 @@ func _selesai_kemudi() -> void:
 	for s in [0, 1]:
 		kapal.atur_layar(s, 1.0)
 	var lolos := int(lambung / 25.0)
-	_beri_xp(XP_KEMUDI, 0 if lolos >= 4 else 1)
+	_beri_xp(XP_KEMUDI, 0 if lolos >= 4 else 1, "kemudi")
 	if kamera != null:
 		kamera.ikuti(pemain, kamera.global_transform, kapal.yaw(), 1.2)
-	layar.umumkan("Badai berlalu!", "Kamu berhasil membawa kapal melewati karang. Lihat, Pulau Misteri sudah dekat!", 6.0)
+	layar.umumkan("Badai berlalu!", "Kamu berhasil membawa kapal melewati karang. Lihat, Pulau Rahasia sudah dekat!", 6.0)
 	_segarkan_misi()
 
 func _tiba() -> void:
 	tahap = "tiba"
 	laju = 0.0
 	layar.atur_aksi("")
-	_beri_xp(XP_TIBA, 0)
+	_beri_xp(XP_TIBA, 0, "tiba")
 	petualangan.capai("laut")
-	var lencana := "Voyage Badge" if _tugas_awak_beres() and tugas["navigasi"] and tugas["kemudi"] else "-"
+	var lencana := "Lencana Pelayaran" if _tugas_awak_beres() and tugas["navigasi"] and tugas["kemudi"] else "-"
 	var petunjuk := "ditemukan" if tugas["rahasia"] else "belum ditemukan"
-	layar.tampil_akhir("[center][b]Babak 5 selesai: The Great Voyage[/b][/center]\nKapal Ekspedisi Nusantara berlabuh di Pulau Misteri.\nTantangan selesai: navigasi, layar, muatan, badai.\nJawaban benar langsung: %d  ·  XP pelayaran: +%d\nLencana: %s  ·  Petunjuk Pulau (peti bersandi): %s\nXP petualangan: %d\n\nBabak berikutnya: Mystery Island. Turun dari kapal dan jelajahi pulau." % [benar, xp_dapat, lencana, petunjuk, petualangan.xp])
+	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKapal Ekspedisi Nusantara berlabuh di Pulau Rahasia.\nTantangan selesai: navigasi, layar, muatan, badai.\nJawaban tepat langsung: %d  ·  Poin Pengalaman pelayaran: %d\nLencana: %s  ·  Petunjuk Pulau (peti bersandi): %s\n%s\n\nBerikutnya: %s. Turun dari kapal dan jelajahi pulau." % [Istilah.bab("laut"), benar, xp_dapat, lencana, petunjuk, petualangan.ringkasan(), Istilah.bab("pulau")])
 	if not layar.lanjut_ditekan.is_connected(_turun):
 		layar.lanjut_ditekan.connect(_turun, CONNECT_ONE_SHOT)
 
@@ -1398,7 +1409,7 @@ func _segarkan_tujuan() -> void:
 				teks = "Rapikan muatan di palka (%d/3)" % int(tugas["muatan"])
 				ke = LUBANG if kapal.lokal(pemain.global_position).y > KapalPinisi.DEK_Y - 0.8 else (RAK if bawaan >= 0 else PETI[0])
 			else:
-				teks = "Berlayar ke Pulau Misteri  ·  %d m" % sisa
+				teks = "Berlayar ke Pulau Rahasia  ·  %d m" % sisa
 			if int(tugas["muatan"]) < 3 and kapal.lokal(pemain.global_position).y < KapalPinisi.DEK_Y - 0.8 and not soal_muatan.is_empty():
 				kartu.visible = true
 				_isi_kartu()
@@ -1420,7 +1431,7 @@ func _segarkan_tujuan() -> void:
 		"kemudi":
 			teks = "Lewati celah di antara pelampung!  ·  %d m lagi sampai badai reda" % int(maxf(PANJANG_KEMUDI - (jarak - kemudi_mulai), 0.0))
 		"tiba":
-			teks = "Kapal berlabuh di Pulau Misteri"
+			teks = "Kapal berlabuh di Pulau Rahasia"
 	if tahap == "jelajah" and teks.begins_with("Berlayar") and not tugas["rahasia"]:
 		teks += "  ·  Rahasia: cari 3 kerang bercahaya"
 	layar.tujuan("Tujuan: " + teks)

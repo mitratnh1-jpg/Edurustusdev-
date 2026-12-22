@@ -430,7 +430,7 @@ func _bangun_dermaga() -> void:
 	_tabrak_kotak(Transform3D(b, Vector3(dermaga_ujung.x, y_dek + 0.6, dermaga_ujung.z)), Vector3(LEBAR_DERMAGA, 1.2, 0.2))
 	Rakit.pasang(self, st, BahanAlam.kayu(0.85, true)).name = "DermagaPulau"
 	_tabrak_cekung(faces)
-	Jembatan.papan_nama(self, dermaga_awal + arah_dermaga * 2.0 + samping_dermaga * 3.4 + Vector3.UP * (tinggi(dermaga_awal.x, dermaga_awal.z) - dermaga_awal.y), samping_dermaga, "PULAU MISTERI")
+	Jembatan.papan_nama(self, dermaga_awal + arah_dermaga * 2.0 + samping_dermaga * 3.4 + Vector3.UP * (tinggi(dermaga_awal.x, dermaga_awal.z) - dermaga_awal.y), samping_dermaga, Istilah.PULAU.to_upper())
 
 func _bangun_menara() -> void:
 	var st := Rakit.baru()

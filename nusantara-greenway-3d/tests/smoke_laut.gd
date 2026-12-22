@@ -267,7 +267,7 @@ func _physics_process(dt: float) -> bool:
 			cek(main.layar.panel_akhir.visible, "panel Pulau Misteri selesai tampil")
 			var teks: String = main.layar.teks_akhir.text
 			cek(teks.contains("Kerang emas: 5/5") and teks.contains("Peti kuno: ditemukan"), "rekap pulau mencatat kerang dan peti")
-			cek(teks.contains("Gua Misteri menyusul"), "rekap menyebut petualangan gua berikutnya")
+			cek(teks.contains("Gua Terlarang menyusul"), "rekap menyebut petualangan gua berikutnya")
 			main.layar.lanjut_ditekan.emit()
 		if waktu > 3.0:
 			var k: KarakterJalan = main.karakter

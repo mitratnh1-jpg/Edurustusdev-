@@ -232,23 +232,24 @@ func _ambil_kerang(d: Dictionary) -> void:
 	ledak.emitting = true
 	get_tree().create_timer(2.0).timeout.connect(ledak.queue_free)
 	var n := kerang_terkumpul()
+	var dapat := XP_KERANG
 	if petualangan != null:
-		petualangan.tambah_xp(XP_KERANG)
+		dapat = petualangan.tambah_xp(XP_KERANG, "pulau.kerang%d" % n)
 	if suara != null:
 		suara.bunyi("benar", -5.0, 1.0 + float(n) * 0.06)
 	pemain.reaksi("gembira", 0.8)
 	if n >= JUMLAH_KERANG:
 		if petualangan != null:
-			petualangan.tambah_xp(XP_KALUNG)
+			dapat = petualangan.tambah_xp(XP_KALUNG, "pulau.kalung")
 			if not petualangan.artefak.has("kalung_kerang"):
 				petualangan.artefak.append("kalung_kerang")
 				petualangan.simpan()
 		if layar != null:
-			layar.umumkan("Kalung Kerang Emas!", "Kelima kerang emas terkumpul (+%d XP). Kerang dan siput laut membentuk cangkang dari kalsium karbonat yang mereka ambil dari air laut." % XP_KALUNG, 5.5)
+			layar.umumkan("Kalung Kerang Emas!", "%s Kerang dan siput laut membentuk cangkang dari kalsium karbonat yang mereka ambil dari air laut." % Istilah.pengalaman(dapat), 5.5)
 		if suara != null:
 			suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
 	elif layar != null:
-		layar.umumkan("Kerang emas %d/%d" % [n, JUMLAH_KERANG], "+%d XP. Kerang lain tersebar di pantai pulau." % XP_KERANG, 2.2)
+		layar.umumkan("Kerang emas %d/%d" % [n, JUMLAH_KERANG], "%s Kerang lain tersebar di pantai pulau." % Istilah.pengalaman(dapat), 2.2)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 
@@ -276,13 +277,14 @@ func buka_peti() -> void:
 	tw.tween_property(kompas, "position:y", 1.6, 0.6).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	kilau.emitting = false
+	var dapat := XP_PETI
 	if petualangan != null:
-		petualangan.tambah_xp(XP_PETI)
+		dapat = petualangan.tambah_xp(XP_PETI, "pulau.peti")
 		if not petualangan.artefak.has("kompas_kuno"):
 			petualangan.artefak.append("kompas_kuno")
 			petualangan.simpan()
 	if layar != null:
-		layar.umumkan("Rahasia ditemukan: Kompas Kuno!", "+%d XP. Pelaut Nusantara dahulu membaca arah dari bintang, angin, dan arus laut. Kompas memakai jarum magnet yang selalu menunjuk ke arah utara-selatan bumi." % XP_PETI, 6.5)
+		layar.umumkan("Rahasia ditemukan: Kompas Kuno!", "%s Pelaut Nusantara dahulu membaca arah dari bintang, angin, dan arus laut. Kompas memakai jarum magnet yang selalu menunjuk ke arah utara-selatan bumi." % Istilah.pengalaman(dapat), 6.5)
 		if petualangan != null:
 			layar.xp(petualangan.xp)
 	if suara != null:

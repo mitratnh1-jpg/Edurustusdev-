@@ -270,7 +270,6 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	antrean.clear()
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.teks_hadiah = "+%d XP." % XP_KOTAK
 		panel.teks_lanjut = "Lanjut berjalan"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -408,19 +407,21 @@ func _buka_kotak(kp: KotakPertanyaan) -> void:
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	pemain.ekspresi = "fokus"
+	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_KOTAK, "jalan.kotak%d" % kotak_dibuka) if petualangan != null else XP_KOTAK)
 	panel.tampil(s, "Kotak Pertanyaan %d dari %d" % [kotak_dibuka, kotak.size()])
 
 func _saat_dijawab(benar: bool) -> void:
 	if not sibuk or pemain == null:
 		sibuk = false
 		return
-	if benar and petualangan != null:
-		petualangan.tambah_xp(XP_KOTAK)
+	if petualangan != null:
+		petualangan.catat_jawaban(benar)
+		petualangan.tambah_xp(Petualangan.bagian(XP_KOTAK, panel.salah_kali), "jalan.kotak%d" % kotak_dibuka)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	pemain.ekspresi = "santai"
-	pemain.reaksi("gembira" if benar else "kecewa", 2.0)
+	pemain.reaksi("gembira", 2.0)
 	if suara != null:
-		suara.bunyi("suara_yey" if benar else "suara_yah", -5.0, 1.0, "Suara")
+		suara.bunyi("suara_yey", -5.0, 1.0, "Suara")
 	pemain.terkunci = false
 	sibuk = false

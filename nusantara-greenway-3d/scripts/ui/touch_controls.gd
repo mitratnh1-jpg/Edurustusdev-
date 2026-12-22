@@ -300,9 +300,9 @@ func _gambar() -> void:
 		Tema.stik(kanvas, stik_pusat, r, Vector2(clampf(stik_posisi.x - stik_pusat.x, -r, r), 0.0), 36.0 * s, true)
 	else:
 		Tema.stik(kanvas, Vector2(150.0 * s + Tema.aman().x, get_viewport().get_visible_rect().size.y - 130.0 * s), r, Vector2.ZERO, 36.0 * s, false)
-	_tombol("gas", "GAS", Color("16a34a"), jari_gas != -1)
-	_tombol("rem", "REM", Color("dc2626"), jari_rem != -1)
-	_tombol("drift", "DRIFT", Color("d97706"), jari_drift != -1)
+	_tombol("gas", Istilah.GAS, Color("16a34a"), jari_gas != -1)
+	_tombol("rem", Istilah.REM, Color("dc2626"), jari_rem != -1)
+	_tombol("drift", Istilah.SELIP, Color("d97706"), jari_drift != -1)
 
 func _tombol(nama: String, teks: String, warna: Color, ditekan: bool) -> void:
 	var p := posisi_tombol(nama)

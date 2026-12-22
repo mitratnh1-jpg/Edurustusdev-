@@ -56,7 +56,7 @@ func _salah_dulu(v: Pelayaran) -> void:
 	cek(v.panel.visible and v.panel.aktif and v.panel.salah_kali == 1, "jawaban salah tidak membuka jawaban, murid boleh mencoba lagi")
 	cek(v.panel.tombol[(b + 1) % n].disabled and not v.panel.label_balikan.text.contains(str(v.panel.soal["pilihan"][b])), "pilihan salah dicoret dan jawaban benar tidak dibocorkan")
 	v.panel._pilih((b + 2) % n)
-	cek(v.panel.label_balikan.text.begins_with("Belum tepat") and v.panel.label_balikan.text.contains("Petunjuk"), "salah kedua kali memberi petunjuk")
+	cek(v.panel.label_balikan.text.begins_with(Istilah.BELUM_TEPAT) and v.panel.label_balikan.text.contains("Petunjuk"), "salah kedua kali memberi petunjuk")
 
 func _physics_process(dt: float) -> bool:
 	frame += 1
@@ -127,7 +127,7 @@ func _physics_process(dt: float) -> bool:
 		cek(v._pilihan_aksi()[1] == "navigasi", "tombol BUKA PETA muncul di meja kapten")
 		_paksa_soal(v, 4)
 		_aksi()
-		cek(v.panel.visible and v.panel.coba_lagi, "soal guru muncul dengan mode coba lagi")
+		cek(v.panel.visible and v.panel.aktif, "soal guru muncul")
 		_salah_dulu(v)
 		_jawab_benar(v)
 		cek(v.panel_arah.visible, "peta kompas 8 arah terbuka")

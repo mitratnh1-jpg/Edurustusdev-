@@ -96,7 +96,7 @@ Terinspirasi dari mekanik umum game balap kart. Visual, nama, dan asetnya buatan
 - **Kotak pertanyaan** (`scripts/kuis/kotak_pertanyaan.gd`) menggantikan gerbang kuis. Ada 3 deret di 28 %, 55 %, dan 82 % lintasan, masing-masing 3 kotak di lajur −4,6/0/+4,6 m. Kotaknya kaca hijau dengan rangka kuning dan tanda "?" di empat sisi, berputar dan melayang. Kotak pecah jadi serpihan saat ditabrak, lalu muncul lagi setelah 4 detik.
   - Pemain yang menabrak kotak mendapat soal, paling banyak satu soal per deret per putaran.
   - **Jawaban benar:** turbo 2,4 detik, kecepatan langsung mendekati kecepatan boost, dan tulisan "TURBO!".
-  - **Jawaban salah:** kecepatan dipotong 55 %, turbo dibatalkan, dan tulisan "MELAMBAT...".
+  - **Belum tepat:** petunjuk dan kesempatan mencoba lagi, tanpa potongan laju (lihat [GREENWAY-3D-EKSPEDISI.md](GREENWAY-3D-EKSPEDISI.md)).
   - Rival yang menabrak kotak mendapat boost dengan peluang 55 %.
 - **Lajur turbo hijau** (`scripts/track/lajur_turbo.gd`): 5 bantalan di 38/47/66/74/92 % lintasan, berukuran 4,6 × 10 m, dengan panah chevron yang bergerak (shader unshaded). Kart apa pun yang lewat mendapat boost 1,3 detik dan kecepatan minimal 105 %. Suara boost diputar otomatis oleh `AudioManager`.
 - **Efek turbo.** Kamera mundur 1,3 m dan sedikit turun, FOV melebar sampai +12°. Api knalpot berkedip dan memanjang, ditambah lampu `OmniLight3D` oranye di belakang kart.

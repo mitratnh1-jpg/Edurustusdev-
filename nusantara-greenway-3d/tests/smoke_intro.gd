@@ -24,7 +24,7 @@ func _physics_process(_dt: float) -> bool:
 		main.menu.kuis_aktif = false
 		main.mulai_balapan("rutu")
 		cek(main.kamera.intro_berjalan(), "intro kamera berjalan")
-		cek(main.hud.lapis_intro.visible and main.hud.judul_intro.text == "NUSANTARA GREENWAY", "kartu judul dan pita sinema tampil")
+		cek(main.hud.lapis_intro.visible and main.hud.judul_intro.text.to_lower().contains(Istilah.nama_bab("balap").to_lower()), "kartu judul dan pita sinema tampil")
 		cek(main.race.tahap == RaceManager.Tahap.MENUNGGU, "hitung mundur menunggu intro")
 		cek(main.lajur != null and main.lajur.pad.size() == 5, "5 lajur turbo dibangun")
 	if frame == 60:
@@ -65,7 +65,7 @@ func _physics_process(_dt: float) -> bool:
 		frame = 1000
 	if tahap == 1 and turbo_pad:
 		cek(main.kart.waktu_boost > 0.0, "lajur turbo memberi boost")
-		cek(main.hud.label_turbo.text == "TURBO!", "tulisan TURBO muncul")
+		cek(main.hud.label_turbo.text == Istilah.TENAGA_SERU, "tulisan TURBO muncul")
 		cek(int(main.suara.jumlah_bunyi.get("lajur_turbo", 0)) >= 1, "bunyi lajur turbo diputar")
 		tahap = 2
 	if tahap == 2:

@@ -165,7 +165,7 @@ func _physics_process(dt: float) -> bool:
 			cek(kuis_dijawab >= 1, "kotak pertanyaan dilewati dan dijawab (%d)" % kuis_dijawab)
 			cek(laju_turbo > Perahu.laju_maks() * 1.05, "TURBO membuat perahu lebih cepat (%.1f > %.1f m/s)" % [laju_turbo, Perahu.laju_maks()])
 		if waktu > 5.0 and waktu - dt <= 5.0:
-			cek(main.layar.panel_akhir.visible and main.layar.teks_akhir.text.contains("River Adventure"), "panel hasil River Adventure tampil")
+			cek(main.layar.panel_akhir.visible and main.layar.teks_akhir.text.contains(Istilah.nama_bab("sungai")), "panel hasil balap sungai tampil")
 			_uji_batu(b)
 			tahap = 6
 			waktu = 0.0

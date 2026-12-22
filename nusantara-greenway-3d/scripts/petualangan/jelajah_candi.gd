@@ -423,7 +423,6 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	antrean.clear()
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.teks_hadiah = "+%d XP." % XP_TITIK
 		panel.teks_lanjut = "Lanjut jelajah"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -521,6 +520,7 @@ func periksa(i: int) -> void:
 	if s.is_empty():
 		_saat_dijawab(false)
 		return
+	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_TITIK, "candi.titik%d" % i) if petualangan != null else XP_TITIK)
 	panel.tampil(s, "Kuis Candi · Titik %d dari %d" % [i + 1, titik.size()])
 
 func _saat_dijawab(benar: bool) -> void:
@@ -530,13 +530,15 @@ func _saat_dijawab(benar: bool) -> void:
 	titik_aktif = -1
 	titik[i]["selesai"] = true
 	penanda[i].visible = false
-	if benar and petualangan != null:
-		petualangan.tambah_xp(XP_TITIK)
+	if petualangan != null:
+		if not panel.soal.is_empty():
+			petualangan.catat_jawaban(benar)
+		petualangan.tambah_xp(Petualangan.bagian(XP_TITIK, panel.salah_kali), "candi.titik%d" % i)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	if pemain != null:
 		pemain.ekspresi = "santai"
-		pemain.reaksi("gembira" if benar else "kecewa", 2.2)
+		pemain.reaksi("gembira", 2.2)
 		pemain.terkunci = false
 	if kamera != null and pemain != null:
 		kamera.ikuti(pemain, kamera.global_transform, kamera.yaw, 1.0)
@@ -547,12 +549,13 @@ func _saat_dijawab(benar: bool) -> void:
 func _tamatkan() -> void:
 	tamat = true
 	aktif = false
+	var dapat := XP_SELESAI
 	if petualangan != null:
-		petualangan.tambah_xp(XP_SELESAI)
+		dapat = petualangan.tambah_xp(XP_SELESAI, "candi.selesai")
 		petualangan.capai("dermaga")
 	if suara != null:
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
-		layar.umumkan("Candi selesai dijelajahi!", "+%d XP. Dari puncak terlihat sungai di kejauhan. Perjalanan berikutnya: turun ke dermaga hulu." % XP_SELESAI, 6.0)
+		layar.umumkan("Candi selesai dijelajahi!", "%s Dari puncak terlihat sungai di kejauhan. Perjalanan berikutnya: turun ke dermaga hulu." % Istilah.pengalaman(dapat), 6.0)
 	selesai.emit()

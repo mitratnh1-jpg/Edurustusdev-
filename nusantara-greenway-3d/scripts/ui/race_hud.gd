@@ -22,7 +22,6 @@ var label_putaran: Label
 var label_posisi: Label
 var label_waktu: Label
 var label_mundur: Label
-var label_fps: Label
 var daftar: VBoxContainer
 var baris_potret: Dictionary = {}
 var peta: Control
@@ -91,7 +90,7 @@ func _bangun_gerigi() -> void:
 	label_kecepatan.position = Vector2(0, 44)
 	label_kecepatan.size = Vector2(170, 50)
 	var satuan := _label(15, gerigi, Color("bfdbfe"))
-	satuan.text = "km/j"
+	satuan.text = Istilah.KECEPATAN
 	satuan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	satuan.position = Vector2(0, 94)
 	satuan.size = Vector2(170, 20)
@@ -117,8 +116,6 @@ func ikat(k: KartController, r: RaceManager, t: TrackBuilder) -> void:
 	trek = t
 	_bangun_kartu()
 	_bangun_gerigi()
-	label_fps = _label(13, self, Color(1, 1, 1, 0.6))
-	_garis(label_fps, 3)
 	label_mundur = Label.new()
 	label_mundur.set_anchors_preset(Control.PRESET_CENTER)
 	label_mundur.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -154,7 +151,6 @@ func _tata() -> void:
 	kartu.position = Vector2(16 + aman.x, 14 + aman.y)
 	gerigi.position = Vector2((u.x - 170.0) / 2.0, u.y - 158.0 - aman.w)
 	label_emosi.position = Vector2((u.x - 170.0) / 2.0 + 172.0, u.y - 62.0 - aman.w)
-	label_fps.position = Vector2((u.x - 170.0) / 2.0 + 172.0, u.y - 30.0 - aman.w)
 	if daftar:
 		daftar.position = Vector2(16 + aman.x, kartu.position.y + kartu.get_combined_minimum_size().y + 8.0)
 	if peta:
@@ -243,11 +239,13 @@ func _bangun_intro() -> void:
 	add_child(lapis_intro)
 
 func mode_intro(aktif: bool, judul := "", sub := "") -> void:
-	for n in [kartu, gerigi, label_fps, label_emosi, daftar, peta]:
+	for n in [kartu, gerigi, label_emosi, daftar, peta]:
 		if n != null:
 			n.visible = not aktif
 	if aktif:
 		judul_intro.text = judul
+		var lebar := judul_intro.get_theme_font("font").get_string_size(judul, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x + 32.0
+		judul_intro.add_theme_font_size_override("font_size", int(minf(64.0, 64.0 * get_viewport().get_visible_rect().size.x * 0.92 / lebar)))
 		sub_intro.text = sub
 		lapis_intro.visible = true
 		lapis_intro.modulate.a = 1.0
@@ -347,17 +345,17 @@ func _bangun_hasil() -> void:
 	teks_hasil.custom_minimum_size = Vector2(420, 220)
 	kolom.add_child(teks_hasil)
 	tombol_petualangan = Button.new()
-	tombol_petualangan.text = "Lanjut Petualangan: ke Candi"
+	tombol_petualangan.text = "%s: %s" % [Istilah.LANJUTKAN, Istilah.nama_bab("candi")]
 	tombol_petualangan.theme_type_variation = "TombolEmas"
 	tombol_petualangan.pressed.connect(func() -> void: petualangan.emit())
 	kolom.add_child(tombol_petualangan)
 	var ulang := Button.new()
-	ulang.text = "Main lagi"
+	ulang.text = "Ulangi balapan"
 	ulang.theme_type_variation = "TombolUtama"
 	ulang.pressed.connect(func() -> void: ulangi.emit())
 	kolom.add_child(ulang)
 	var menu := Button.new()
-	menu.text = "Pilih karakter"
+	menu.text = Istilah.PILIH_PEMBALAP
 	menu.pressed.connect(func() -> void: ke_menu.emit())
 	kolom.add_child(menu)
 	for b: Button in [tombol_petualangan, ulang, menu]:
@@ -376,7 +374,7 @@ func _saat_hitung(angka: int) -> void:
 	waktu_lampu = 0.0
 
 func _saat_mulai() -> void:
-	label_mundur.text = "GO!"
+	label_mundur.text = Istilah.MULAI_SERU
 	_letupkan()
 	label_mundur.add_theme_color_override("font_color", HIJAU_LAMPU)
 	waktu_mundur = 0.8
@@ -402,9 +400,9 @@ func _tampil_hasil() -> void:
 		t += "%d. %s%s  %s\n" % [p.posisi, p.nama, tanda, sisa]
 	t += "\nPutaran tercepat kamu: %s" % (format_waktu(race.pemain().terbaik) if race.pemain().terbaik > 0.0 else "-")
 	if kuis != null:
-		t += "\nGerbang pengetahuan: %d benar dari %d soal (%s)" % [kuis.benar, kuis.total(), kuis.judul()]
+		t += "\nJawaban tepat langsung: %d dari %d  ·  setelah petunjuk: %d (%s)" % [kuis.benar, kuis.total(), kuis.salah, kuis.judul()]
 	teks_hasil.text = t
-	for n: Control in [gerigi, label_fps, label_emosi]:
+	for n: Control in [gerigi, label_emosi]:
 		n.visible = false
 	panel_hasil.visible = true
 	panel_hasil.reset_size()
@@ -436,18 +434,17 @@ func _process(dt: float) -> void:
 		laju_tampil = lerpf(laju_tampil, f, 1.0 - exp(-12.0 * dt))
 		gerigi.queue_redraw()
 	var p := race.pemain()
-	label_putaran.text = "Putaran %d/%d" % [mini(p.putaran + 1, race.jumlah_putaran), race.jumlah_putaran]
+	label_putaran.text = "%s %d/%d" % [Istilah.PUTARAN, mini(p.putaran + 1, race.jumlah_putaran), race.jumlah_putaran]
 	label_posisi.text = "%d/%d" % [p.posisi, race.pembalap.size()]
 	label_waktu.text = format_waktu(race.waktu)
 	if kuis != null:
 		label_kuis.visible = kuis.total() > 0
-		label_kuis.text = "Kuis %d/%d benar" % [kuis.benar, kuis.total()]
+		label_kuis.text = "Soal terjawab %d/%d" % [kuis.benar + kuis.salah, kuis.total()]
 	var e := emosi()
 	if e[0] != emosi_lalu:
 		emosi_lalu = e[0]
 		label_emosi.text = e[0]
 		label_emosi.add_theme_color_override("font_color", e[1])
-	label_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	if waktu_lampu > 0.0:
 		waktu_lampu -= dt
 		if waktu_lampu <= 0.0:

@@ -24,7 +24,7 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 - Bunyi baru: `angin` (desau kecepatan), `tabrak_kart`, `gesek`, `gerbang`, `benar`, `salah`, serta suara karakter `suara_kaget`, `suara_aduh`, `suara_yey`, `suara_yah`, `suara_ayo`, `suara_hehe` (sintesis forman).
 - `audio_manager.gd`: bus `Mesin`, `SFX`, `Suara` plus pembatas di Master. Mesin rival memakai `AudioStreamPlayer3D` dengan efek Doppler. Bunyi benturan berasal dari sinyal kejadian (bukan tebakan dari turunnya kecepatan), volumenya mengikuti kekuatan, nadanya diacak sedikit. Benturan antar rival terdengar posisional.
 - Nada suara karakter: RUTU 1,0, ARKA 0,86, KIRA 1,2, DINA 1,13.
-- Bunyi gaya balap: `kotak_pecah` (kotak pertanyaan ditabrak; 2D untuk pemain, 3D untuk rival), `lajur_turbo` (lewat lajur hijau), `lambat` (jawaban salah), dan `api_turbo` (loop raungan api knalpot, −7 dB selama turbo, pitch ikut kecepatan, diatur `AudioManager`).
+- Bunyi gaya balap: `kotak_pecah` (kotak pertanyaan ditabrak; 2D untuk pemain, 3D untuk rival), `lajur_turbo` (lewat lajur hijau), `lambat` (tidak lagi dipakai sejak laju tidak dipotong), dan `api_turbo` (loop raungan api knalpot, −7 dB selama turbo, pitch ikut kecepatan, diatur `AudioManager`).
 - Bunyi baru selalu disimpan di akhir `buat_suara.py` supaya urutan RNG tetap dan file lama tidak berubah.
 
 ## Api turbo dari knalpot
@@ -43,7 +43,7 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 | Disalip (pemain) | tegang | tanpa suara |
 | Selesai posisi 1–2 / di bawahnya | gembira / kecewa | `yey` / `yah` |
 
-`KartController.reaksi(jenis)` mengatur prioritas dan jeda supaya tidak berisik. Kuis (`benar`/`salah`) memakai reaksi `senang` dan `sedih`.
+`KartController.reaksi(jenis)` mengatur prioritas dan jeda supaya tidak berisik. Kuis memakai reaksi `senang`.
 
 ## Model 3D di game
 
@@ -59,7 +59,7 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 - Godot membaca kunci itu lewat `JavaScriptBridge` (`scripts/kuis/bank_soal.gd`), memvalidasi tiap soal (soal rusak dibuang). Bila tidak ada, dipakai 8 soal contoh bertema alam Nusantara. Saat uji di desktop, berkas `user://kuis.json` dipakai.
 - Menu pemilihan pembalap menampilkan judul kuis dan saklar “Gerbang pengetahuan” (aktif bawaan).
 - Gerbang diganti **kotak pertanyaan** (`scripts/kuis/kotak_pertanyaan.gd`, lihat `GREENWAY-3D-PEMANDANGAN.md`): 3 deret di 28 %, 55 %, dan 82 % lintasan. Saat pemain menabrak kotak, balapan dijeda dan panel soal muncul (`panel_kuis.gd`, tombol besar ramah sentuh, batas 15 detik).
-- Benar: bunyi `benar`, turbo 2,4 detik, ekspresi gembira + “yey”. Salah atau waktu habis: bunyi `salah`, kecepatan dipotong 55 % dan turbo batal, jawaban benar dan penjelasan ditampilkan, ekspresi kecewa + “yah”. Panel menutup sendiri (4,5/6 detik) atau lewat tombol “Lanjut balapan”.
+- Tepat pada percobaan pertama: bunyi `benar`, turbo 2,4 detik, ekspresi gembira + “yey”. Belum tepat atau waktu habis: pilihan dicoret, murid diberi petunjuk dan mencoba lagi tanpa potongan laju (lihat [GREENWAY-3D-EKSPEDISI.md](GREENWAY-3D-EKSPEDISI.md)).
 - Rival yang menabrak kotak mendapat boost dengan peluang 55 % supaya persaingan tetap seimbang.
 - HUD menampilkan “Kuis x/y benar”, layar hasil menampilkan rekap kuis.
 - Tes: `tests/smoke_kuis.gd`. Tes lama mematikan kuis (`main.menu.kuis_aktif = false`) supaya balapan tidak dijeda.

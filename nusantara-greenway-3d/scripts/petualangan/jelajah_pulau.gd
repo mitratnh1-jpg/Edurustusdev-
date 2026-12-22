@@ -70,7 +70,7 @@ func _rancang_titik() -> void:
 		"lihat": r + Vector3.UP * 2.0,
 		"kamera": r + masuk * 9.0 + masuk.cross(Vector3.UP) * 3.0 + Vector3.UP * 4.5,
 		"judul": "Reruntuhan Kuno",
-		"fakta": "Ukiran pada tiang-tiang ini menyala saat didekati. Kumpulkan tiga keping pengetahuan untuk membuka pintu batu Gua Misteri.",
+		"fakta": "Ukiran pada tiang-tiang ini menyala saat didekati. Kumpulkan tiga keping pengetahuan untuk membuka pintu batu Gua Terlarang.",
 		"keping": "keping_kristal",
 	})
 	var gd: Vector3 = pulau.titik["gua_depan"]
@@ -80,7 +80,7 @@ func _rancang_titik() -> void:
 		"pos": gd,
 		"lihat": g + Vector3.UP * 2.0,
 		"kamera": gd - ke_gua * 4.5 + ke_gua.cross(Vector3.UP) * 3.5 + Vector3.UP * 2.6,
-		"judul": "Gua Misteri",
+		"judul": "Gua Terlarang",
 		"fakta": "",
 		"keping": "",
 	})
@@ -118,7 +118,6 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	kristal = pulau.get_node_or_null("Kristal") as Node3D
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.teks_hadiah = "+%d XP." % XP_TITIK
 		panel.teks_lanjut = "Lanjut jelajah"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -166,10 +165,10 @@ func jumlah_keping() -> int:
 
 func teks_tujuan(pos: Vector3) -> String:
 	if tamat:
-		return "Pulau Misteri selesai. Petualangan di dalam gua menyusul."
+		return "Pulau Rahasia selesai. Petualangan di dalam gua menyusul."
 	if gua_terbuka:
 		var g: Vector3 = titik[3]["pos"]
-		return "Masuki Gua Misteri  ·  %d m" % int(pos.distance_to(g))
+		return "Masuki Gua Terlarang  ·  %d m" % int(pos.distance_to(g))
 	var terdekat := -1
 	var jarak := INF
 	for i in 3:
@@ -241,6 +240,7 @@ func periksa(i: int) -> void:
 	if s.is_empty():
 		_saat_dijawab(false)
 		return
+	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_TITIK, "pulau.keping%d" % i) if petualangan != null else XP_TITIK)
 	panel.tampil(s, "Kuis Pulau · Keping %d dari 3" % (i + 1))
 
 func _saat_dijawab(benar: bool) -> void:
@@ -251,8 +251,9 @@ func _saat_dijawab(benar: bool) -> void:
 	titik[i]["selesai"] = true
 	penanda[i].visible = false
 	if petualangan != null:
-		if benar:
-			petualangan.tambah_xp(XP_TITIK)
+		if not panel.soal.is_empty():
+			petualangan.catat_jawaban(benar)
+		petualangan.tambah_xp(Petualangan.bagian(XP_TITIK, panel.salah_kali), "pulau.keping%d" % i)
 		var keping: String = titik[i]["keping"]
 		if not petualangan.artefak.has(keping):
 			petualangan.artefak.append(keping)
@@ -261,7 +262,7 @@ func _saat_dijawab(benar: bool) -> void:
 		layar.xp(petualangan.xp)
 	if pemain != null:
 		pemain.ekspresi = "santai"
-		pemain.reaksi("gembira" if benar else "kecewa", 2.2)
+		pemain.reaksi("gembira", 2.2)
 		pemain.terkunci = false
 	if kamera != null and pemain != null:
 		kamera.ikuti(pemain, kamera.global_transform, kamera.yaw, 1.0)
@@ -280,7 +281,7 @@ func _buka_gua() -> void:
 	if kamera != null:
 		kamera.sorot(Transform3D(Basis(), d["kamera"]).looking_at(d["lihat"], Vector3.UP), 1.6)
 	if layar != null:
-		layar.umumkan("Pintu batu bergetar...", "Tiga keping pengetahuan sudah terkumpul. Gua Misteri terbuka!", 5.0)
+		layar.umumkan("Pintu batu bergetar...", "Tiga keping pengetahuan sudah terkumpul. Gua Terlarang terbuka!", 5.0)
 	if suara != null:
 		suara.bunyi("gerbang", -2.0, 0.7)
 	await get_tree().create_timer(1.4).timeout
@@ -319,7 +320,7 @@ func _tamatkan() -> void:
 		suara.bunyi("angin", -6.0, 0.6)
 	if layar != null:
 		layar.tujuan("")
-		layar.umumkan("Masuk ke Gua Misteri...", "Udara di dalam gua terasa dingin dan lembap.", 3.0)
+		layar.umumkan("Masuk ke Gua Terlarang...", "Udara di dalam gua terasa dingin dan lembap.", 3.0)
 	await get_tree().create_timer(1.5).timeout
 	if not aktif:
 		return
@@ -333,7 +334,7 @@ func _tamatkan() -> void:
 		pemain.arah_paksa = Vector3.ZERO
 		pemain.velocity = Vector3.ZERO
 	if petualangan != null:
-		petualangan.tambah_xp(XP_SELESAI)
+		petualangan.tambah_xp(XP_SELESAI, "pulau.selesai")
 		petualangan.capai("pulau")
 	if suara != null:
 		suara.bunyi("selesai", -4.0)

@@ -208,7 +208,7 @@ func _periksa_pelampung() -> void:
 		return
 	diambil[k] = true
 	jumlah_diambil += 1
-	petualangan.tambah_xp(XP_PELAMPUNG)
+	var dapat := petualangan.tambah_xp(XP_PELAMPUNG, "dermaga.pelampung%d" % jumlah_diambil)
 	layar.xp(petualangan.xp)
 	perahu.percik(0.5, p)
 	if suara != null:
@@ -217,18 +217,18 @@ func _periksa_pelampung() -> void:
 		_selesai()
 	else:
 		pemain.reaksi("gembira", 1.6)
-		layar.umumkan("Pelampung %d/%d" % [jumlah_diambil, JUMLAH_PELAMPUNG], "+%d XP. Lanjut ke pelampung berikutnya di hilir." % XP_PELAMPUNG, 2.6)
+		layar.umumkan("Pelampung %d/%d" % [jumlah_diambil, JUMLAH_PELAMPUNG], "%s Lanjut ke pelampung berikutnya di hilir." % Istilah.pengalaman(dapat), 2.6)
 
 func _selesai() -> void:
 	tamat = true
 	pemain.reaksi("gembira", 3.0)
-	petualangan.tambah_xp(XP_SELESAI)
+	var dapat := petualangan.tambah_xp(XP_SELESAI, "dermaga.selesai")
 	petualangan.capai("dermaga")
 	layar.xp(petualangan.xp)
 	if suara != null:
 		suara.bunyi("selesai", -4.0)
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
-	layar.umumkan("Semua pelampung terlewati!", "+%d XP. Sungai ini mengalir ke laut, airnya membawa lumpur subur untuk sawah di hilir." % XP_SELESAI, 5.0)
+	layar.umumkan("Semua pelampung terlewati!", "%s Sungai ini mengalir ke laut, airnya membawa lumpur subur untuk sawah di hilir." % Istilah.pengalaman(dapat), 5.0)
 	selesai.emit()
 
 func _saat_aksi() -> void:
@@ -279,9 +279,9 @@ func _naik() -> void:
 	tahap = "dayung"
 	if not pernah_naik:
 		pernah_naik = true
-		petualangan.tambah_xp(XP_NAIK)
+		var dapat := petualangan.tambah_xp(XP_NAIK, "dermaga.naik")
 		layar.xp(petualangan.xp)
-		layar.umumkan("Naik perahu!", "+%d XP. Stik/WASD: atas untuk gas, kiri-kanan untuk berbelok. Lewati %d pelampung di hilir." % [XP_NAIK, JUMLAH_PELAMPUNG], 6.0)
+		layar.umumkan("Naik perahu!", "%s Stik/WASD: atas untuk gas, kiri-kanan untuk berbelok. Lewati %d pelampung di hilir." % [Istilah.pengalaman(dapat), JUMLAH_PELAMPUNG], 6.0)
 
 func _turun() -> void:
 	tahap = "turun"
