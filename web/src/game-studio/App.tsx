@@ -3,6 +3,7 @@ import { Car, Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
 import { bukaGreenway, soalGreenway } from './greenway3d';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
+import { MulaiEditor, type JalurEditor } from './components/MulaiEditor';
 import { GenreArt } from './components/GenreArt';
 import { AppFooter } from './components/AppFooter';
 import { TutorialFree, TutorialPro } from './components/TutorialPro';
@@ -32,6 +33,7 @@ import {
   loadStore,
   makeId,
   recordResult,
+  sanitizeText,
   removeGame,
   saveStore,
   setRoomStatus,
@@ -75,6 +77,7 @@ import type {
   GameGenre,
   GameRecord,
   GameResult,
+  GameTemplate,
   RoomRecord,
   StudioStore,
   TeacherQuota,
@@ -180,6 +183,8 @@ export function App() {
   const [playSession, setPlaySession] = useState<PlaySession | null>(null);
   const [campaign, setCampaign] = useState<CampaignSession | null>(null);
   const [editorKind, setEditorKind] = useState<'game' | 'campaign'>('game');
+  const [editorMode, setEditorMode] = useState<'manual' | 'prompt'>('manual');
+  const [mulai, setMulai] = useState<{ genre: GameGenre | null } | null>(null);
   const [pendingGame, setPendingGame] = useState<GameRecord | null>(null);
   const [startingSession, setStartingSession] = useState(false);
   const [difficultyPref, setDifficultyPref] = useState<DifficultyLevel>(() => readStoredDifficulty());
@@ -412,13 +417,16 @@ export function App() {
   const genreCatalog = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
   const templateList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
   useEffect(() => {
-    let d: { app?: string; id?: string; at?: number } | null = null;
+    let d: { app?: string; id?: string; at?: number; tpl?: GameTemplate; subject?: string; kelas?: string } | null = null;
     try { d = JSON.parse(localStorage.getItem('edu.template.impor') || 'null'); } catch { d = null; }
     if (!d || d.app !== 'game-studio' || typeof d.id !== 'string' || Date.now() - (d.at || 0) > 900_000) return;
-    const id: string = d.id;
-    if (!templateList.some(t => t.id === id)) return;
+    const id: string = d.id, tpl = d.tpl;
+    const kur = /^tpl-sort-kur-\d{1,4}$/.test(id) && tpl && tpl.id === id && tpl.genre === 'sort-match' && allowedGenres.includes('sort-match')
+      && Array.isArray(tpl.config?.missions) && Array.isArray(tpl.config?.sortItems) && Array.isArray(tpl.config?.sortCategories);
+    if (!kur && !templateList.some(t => t.id === id)) return;
     try { localStorage.removeItem('edu.template.impor'); } catch { return; }
-    handleUseTemplate(id);
+    if (kur && tpl) pakaiTemplate({ ...tpl, name: sanitizeText(tpl.name, 80) }, sanitizeText(d.subject || '', 60) || 'Umum', sanitizeText(d.kelas || '', 20));
+    else handleUseTemplate(id);
   }, [templateList.length]);
   const activeRoomsCount = rooms.filter(r => r.status === 'waiting' || r.status === 'running').length;
 
@@ -823,7 +831,10 @@ export function App() {
 
   function handleUseTemplate(tplId: string) {
     const tpl = GAME_TEMPLATES.find(t => t.id === tplId);
-    if (!tpl) return;
+    if (tpl) pakaiTemplate(tpl, defaultSubjectForTemplate(tpl.id));
+  }
+
+  function pakaiTemplate(tpl: GameTemplate, subject: string, className = '') {
     const now = new Date().toISOString();
     const cloned = structuredClone(tpl.config);
     cloned.genre = tpl.genre;
@@ -832,8 +843,8 @@ export function App() {
       templateId: tpl.id,
       genre: tpl.genre,
       title: `${tpl.name}`,
-      subject: defaultSubjectForTemplate(tpl.id),
-      className: '',
+      subject,
+      className,
       instructions: defaultInstructionsForGenre(tpl.genre),
       theme: tpl.theme,
       durationMin: 20,
@@ -842,7 +853,27 @@ export function App() {
       createdAt: now,
       updatedAt: now,
     });
+    setEditorKind('game');
+    setEditorMode('manual');
     setTab('editor');
+  }
+
+  function pilihJalur(jalur: JalurEditor) {
+    const g = mulai?.genre || null;
+    setMulai(null);
+    if (jalur === 'template') {
+      if (appMode === 'api') { window.top!.location.href = '/akun/#pustaka'; return; }
+      setTab('library');
+      window.setTimeout(() => document.getElementById('gs-katalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      return;
+    }
+    if (g) handleStartGenre(g);
+    else {
+      setEditingGame(null);
+      setEditorKind('game');
+      setTab('editor');
+    }
+    setEditorMode(jalur);
   }
 
   function handleStartGenre(genreId: GameGenre) {
@@ -1119,8 +1150,8 @@ export function App() {
               aria-current={tab === item.id ? 'page' : undefined}
               onClick={() => {
                 if (item.id === 'editor') {
-                  setEditingGame(null);
-                  setEditorKind('game');
+                  if (tab !== 'editor') setMulai({ genre: null });
+                  return;
                 }
                 setTab(item.id);
               }}
@@ -1145,6 +1176,16 @@ export function App() {
             {apiError}
           </div>
         )}
+        {mulai && (
+          <MulaiEditor
+            judul={mulai.genre ? `Buat ${GENRE_CATALOG.find(x => x.id === mulai.genre)?.name || 'game'}` : 'Buat Game Baru'}
+            templateKeterangan={appMode === 'api'
+              ? 'Buka Library Template di Akun: template per mapel dan kelas, termasuk Sort & Match untuk semua mapel.'
+              : 'Pilih dari katalog template siap pakai di halaman Permainan.'}
+            onPilih={pilihJalur}
+            onTutup={() => setMulai(null)}
+          />
+        )}
         {toast && (
           <div role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-medium text-sky-950">
             {toast}
@@ -1162,11 +1203,7 @@ export function App() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingGame(null);
-                  setEditorKind('game');
-                  setTab('editor');
-                }}
+                onClick={() => setMulai({ genre: null })}
                 className="gs-btn-primary px-4 py-2.5 text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" />
@@ -1196,10 +1233,7 @@ export function App() {
                   <button
                     key={gc.id}
                     type="button"
-                    onClick={() => {
-                      setEditorKind('game');
-                      handleStartGenre(gc.id);
-                    }}
+                    onClick={() => setMulai({ genre: gc.id })}
                     className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0"
                   >
                     <GenreArt genre={gc.id} />
@@ -1370,6 +1404,7 @@ export function App() {
                               onClick={() => {
                                 setEditingGame(g);
                                 setEditorKind(isCamp ? 'campaign' : 'game');
+                                setEditorMode('manual');
                                 setTab('editor');
                               }}
                               className="gs-btn-secondary p-2"
@@ -1397,7 +1432,7 @@ export function App() {
                 <a href="/akun/#pustaka" target="_top" className="gs-btn-primary px-4 py-2.5 text-sm text-center shrink-0">Buka Pustaka Template</a>
               </section>
             ) : (
-            <section className="space-y-4">
+            <section id="gs-katalog" className="space-y-4 scroll-mt-4">
               <div>
                 <h2 className="text-lg font-extrabold">Katalog Template Siap Pakai</h2>
                 <p className="text-sm text-zinc-600">Pilih template lintas genre dan latar tematik lalu sesuaikan soal dengan mata pelajaran Anda.</p>
@@ -1443,6 +1478,8 @@ export function App() {
             )}
             {tab === 'editor' && editorKind !== 'campaign' && (
               <EditorView
+                key={`${editingGame?.id || 'baru'}-${editorMode}`}
+                mode={editorMode}
                 initialGame={editingGame}
                 onSave={handleSaveGame}
                 onPreview={rec => {

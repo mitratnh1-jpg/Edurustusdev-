@@ -36,7 +36,29 @@ for (const [no, t] of K_ISI) {
 
 const semua = T.templateTurunan();
 const nIng = K.TEMPLATE_KURIKULUM.filter(k => /Bahasa Inggris/.test(k.mapel)).length;
-ok(nIng === 8 && semua.length === K.TEMPLATE_KURIKULUM.length * 4 + nIng * 3, `template turunan ${semua.length} = topik x 4 + varian British ${nIng} x 3`);
+ok(nIng === 8 && semua.length === K.TEMPLATE_KURIKULUM.length * 5 + nIng * 3, `template turunan ${semua.length} = topik x 5 + varian British ${nIng} x 3`);
+const CA = await bangun('../web/src/game-studio/contentAdapter.ts', 'ca.mjs');
+const mapelSort = new Set();
+for (const k of K.TEMPLATE_KURIKULUM) {
+  const tag = `${k.id} Sort & Match`;
+  const c = semua.find(x => x.key === `game-sort-${k.id}`);
+  ok(c && c.app === 'game-studio' && c.mapel === k.mapel && c.kelas === k.kelas && c.jenj === k.jenj, `${tag}: kartu Library dengan mapel, kelas, jenjang`);
+  if (!c) continue;
+  mapelSort.add(k.mapel);
+  const d = c.muat(), tpl = d.tpl;
+  ok(d.id === `tpl-sort-${k.id}` && /^tpl-sort-kur-\d{1,4}$/.test(d.id) && tpl.id === d.id && tpl.genre === 'sort-match' && d.subject === k.mapel, `${tag}: muatan impor cocok dengan Game Studio`);
+  const it = tpl.config.sortItems;
+  ok(tpl.config.sortCategories.length === 2 && it.length >= 8 && it.length <= 24, `${tag}: 2 kategori, 8 sampai 24 kartu`);
+  ok(it.filter(x => x.categoryIndex === 0).length >= 4 && it.filter(x => x.categoryIndex === 1).length >= 3, `${tag}: kartu tepat dan keliru seimbang`);
+  ok(it.every(x => x.label.length >= 2 && x.label.length <= 80 && x.explanation.length <= 240 && x.explanation.length > 5 && !x.label.includes('|')), `${tag}: label <= 80 dan pembahasan terisi`);
+  ok(new Set(it.map(x => x.label)).size === it.length && new Set(it.map(x => x.id)).size === it.length, `${tag}: kartu unik`);
+  ok(tpl.config.missions.length === 4 && tpl.config.missions.every(m => m.options.length === 4 && m.correctIndex >= 0 && m.correctIndex < 4 && m.explanation), `${tag}: 4 soal konsep berkunci`);
+  const ms = tpl.config.missions, w = tpl.config.worldWidth;
+  ok(w >= 1600 && w <= 3600 && ms.every(m => m.x >= 240 && m.x <= w - 260 && m.prompt.length <= 320 && m.options.every(o => o.length <= 120) && new Set(m.options).size === 4), `${tag}: misi dalam batas server`);
+  const deck = CA.deriveSortDeck(tpl.config);
+  ok(deck.categories.length === 2 && deck.items.length === it.length, `${tag}: dek terbaca oleh mesin Sort & Match`);
+}
+ok(mapelSort.size === new Set(K.TEMPLATE_KURIKULUM.map(k => k.mapel)).size, `Sort & Match mencakup semua mapel (${mapelSort.size})`);
 ok(new Set(semua.map(x => x.key)).size === semua.length, 'kunci template unik');
 for (const k of K.TEMPLATE_KURIKULUM.filter(k => /Bahasa Inggris/.test(k.mapel))) {
   const tag = `${k.id} British`;

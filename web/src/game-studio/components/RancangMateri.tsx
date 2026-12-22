@@ -18,16 +18,17 @@ interface RancangMateriProps {
   onSubject: (v: string) => void;
   onClassName: (v: string) => void;
   onApply: (r: RancanganMateri) => void;
+  terbuka?: boolean;
 }
 
-export function RancangMateri({ genre, subject, className, onSubject, onClassName, onApply }: RancangMateriProps) {
+export function RancangMateri({ genre, subject, className, onSubject, onClassName, onApply, terbuka = false }: RancangMateriProps) {
   const [materi, setMateri] = useState('');
   const [jumlah, setJumlah] = useState(8);
   const [md, setMd] = useState('');
   const [pesan, setPesan] = useState('');
   const [hasil, setHasil] = useState<RancanganMateri | null>(null);
   const [promptManual, setPromptManual] = useState('');
-  const [buka, setBuka] = useState(false);
+  const [buka, setBuka] = useState(terbuka);
 
   async function salinPrompt() {
     const teks = buatPromptAi({ materi, subject, className, jumlah, genre });

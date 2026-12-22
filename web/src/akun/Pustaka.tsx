@@ -4,6 +4,7 @@ import { Skeleton } from './Skel';
 import { FloatingSheet } from '../perangkat-ajar/workflow/FloatingSheet';
 import { metaJenis, JENIS, normal, urutJenis } from './templateWarna';
 import type { Tpl } from './templateTurunan';
+import { isApp } from '../lib/appMode';
 
 type Item = {
   id: string; app: string; app_name: string; unit: string; title: string; summary: string; subject: string; level: string; grade: string; phase: string; topic: string;
@@ -159,7 +160,8 @@ export function TemplateTab({ open, jelajah }: { open: (slug: string) => void; j
         const gn = g.GENRE_CATALOG.find(x => x.id === t.genre)?.name || 'Game Studio';
         return { key: `game-${t.id}`, app: 'game-studio', title: t.name, desc: t.description, level: 'Semua jenjang', model: gn, muat: () => ({ id: t.id }), cari: normal(`${t.name} ${t.description} ${gn} game permainan belajar`) };
       });
-      setSemua([...d.templateTurunan(), ...lkpd, ...game]);
+      const app = isApp();
+      setSemua([...d.templateTurunan().filter(t => !(app && t.app === 'game-studio')), ...lkpd, ...(app ? [] : game)]);
     }).catch(() => setSemua([]));
   }, []);
   useEffect(() => { setTampil(24); }, [jenis, jenj, kelas, mapel, cari]);

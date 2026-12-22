@@ -2,6 +2,8 @@ import { JENJ_LABEL, TEMPLATE_KURIKULUM, type TplKur } from './templateKurikulum
 
 import { JENIS, normal, type Jenis } from './templateWarna';
 import { isiTopik, type IsiTopik } from './isi';
+import { susunMisi } from '../game-studio/templateMisi';
+import type { GameTemplate, GameTheme, SortItem } from '../game-studio/types';
 
 export type Tpl = {
   key: string;
@@ -249,6 +251,43 @@ const logatTeks = (s: string, v: Logat): string => s.split('\n').map(x => logatB
 const logatObj = (x: unknown, v: Logat): unknown =>
   typeof x === 'string' ? logatTeks(x, v) : Array.isArray(x) ? x.map(y => logatObj(y, v)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, logatObj(y, v)])) : x;
 
+export const SORT_KATEGORI = ['Pernyataan tepat', 'Pernyataan keliru'];
+const pendek = (s: string, n = 80): string => {
+  const x = s.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+  if (x.length <= n) return x;
+  const potong = x.slice(0, n - 1), i = Math.max(potong.lastIndexOf(', '), potong.lastIndexOf('; '), potong.lastIndexOf(' ('));
+  return (i > n * 0.55 ? potong.slice(0, i) : potong.slice(0, potong.lastIndexOf(' '))) + '…';
+};
+const potong = (s: string, n: number): string => s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n - 1)) + '…';
+const temaSort = (t: TplKur): GameTheme => t.jenj === 'SMK' && t.jurusan ? 'bengkel'
+  : /IPA|Fisika|Kimia|Biologi|Alam/.test(t.mapel) ? 'laboratorium'
+  : /Sejarah|IPS|Pancasila|Seni|Budaya|Agama|Geografi|Sosiologi|Ekonomi|Daerah/.test(t.mapel) ? 'nusantara' : 'sekolah';
+const awal = (s: string): string => /^[a-z][a-z]/.test(s) ? huruf(s) : s;
+const acak = (n: number, a: SortItem[]): SortItem[] => a.map((x, i) => ({ x, k: (i * 7 + n * 3) % 11 })).sort((p, q) => p.k - q.k).map(p => p.x);
+
+export function sortSpek(t: TplKur): GameTemplate | null {
+  const isi = isiDari(t);
+  if (!isi || isi.konsep.length < 2 || isi.pasang.length < 2 || !isi.miskonsepsi.length || isi.soal.length < 2) return null;
+  const n = Number(t.id.replace(/\D/g, '')) || 0, items: SortItem[] = [];
+  const add = (label: string, cat: number, explanation: string) => items.push({ id: `si${items.length + 1}`, label: bersih(pendek(label)), categoryIndex: cat, points: 100, explanation: potong(bersih(explanation), 240) });
+  isi.konsep.slice(0, 4).forEach(k => add(awal(k), 0, `Tepat. ${awal(k).replace(/\.?$/, '.')}`));
+  isi.pasang.forEach(([a, b]) => add(`${a} → ${b}`, 0, `Tepat. ${a} berpasangan dengan ${b}.`));
+  isi.pasang.forEach(([a, b], i) => {
+    const salah = isi.pasang[(i + 1) % isi.pasang.length][1];
+    if (salah !== b) add(`${a} → ${salah}`, 1, `Keliru. Pasangan yang tepat: ${a} → ${b}.`);
+  });
+  isi.miskonsepsi.forEach(m => add(awal(m.keliru), 1, `Keliru. ${awal(m.benar).replace(/\.?$/, '.')}`));
+  const missions = susunMisi(isi.soal.slice(0, 4).map((q, i) => ({
+    id: `m${i + 1}`, title: `Soal Konsep ${i + 1}`, kind: 'mcq' as const, prompt: potong(q.q, 300), options: q.opsi.map(o => potong(o, 120)),
+    correctIndex: q.benar, points: 100, explanation: potong(q.bahas, 240),
+  })));
+  return {
+    id: `tpl-sort-${t.id}`, name: `Sortir: ${t.topik}`, genre: 'sort-match', theme: temaSort(t), tier: 'free', accent: '#7c3aed',
+    description: `Sort & Match ${t.mapel} kelas ${t.kelas}: ${items.length} kartu dipilah ke pernyataan tepat atau keliru (konsep, pasangan, dan miskonsepsi) ditambah ${missions.length} soal konsep tentang ${t.topik}.`,
+    config: { genre: 'sort-match', theme: temaSort(t), worldWidth: 1950, sortMode: 'classic', sortCategories: [...SORT_KATEGORI], sortItems: acak(n, items), missions, stars: [] },
+  };
+}
+
 export const slideTeks = (t: TplKur, v: Logat = 'us'): string => inggris(t) ? logatTeks(slideDasar(t), v) : slideDasar(t);
 export const kuisMd = (t: TplKur, v: Logat = 'us'): string => inggris(t) ? logatTeks(kuisDasar(t), v) : kuisDasar(t);
 export const lkpdSpek = (t: TplKur, v: Logat = 'us'): Record<string, unknown> => inggris(t) ? logatObj(lkpdDasar(t), v) as Record<string, unknown> : lkpdDasar(t);
@@ -271,6 +310,8 @@ export function templateTurunan(): Tpl[] {
   const LOGAT = { us: ' Ejaan dan suara American English (en-US).', gb: ' Ejaan, kosakata, dan suara British English (en-GB).' };
   for (const t of TEMPLATE_KURIKULUM) {
     out.push(dasar(t, 'lesson-planner', () => arahan(t), t.kegiatan));
+    const sm = sortSpek(t);
+    if (sm) out.push({ ...dasar(t, 'game-studio', () => ({ id: sm.id, tpl: sm, subject: t.mapel, kelas: t.kelas }), sm.description), key: `game-sort-${t.id}`, title: sm.name, model: 'Sort & Match', cari: `${cariTeks(t, 'game-studio')} sort match sortir pilah kartu` });
     const ing = inggris(t);
     for (const v of (ing ? ['us', 'gb'] : ['us']) as Logat[]) {
       const gb = v === 'gb', akhir = ing ? LOGAT[v] : '', jdl = gb ? `${t.topik} (British English)` : t.topik;

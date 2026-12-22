@@ -18,6 +18,7 @@
     "test:worksheet": "node tests/worksheet-studio.mjs",
     "test:lesson": "node tests/lesson-planner.mjs",
     "test:jadwal": "node tests/jadwal.mjs",
+    "test:logo": "node tests/hadir-logo.mjs",
     "test:media": "node tests/learning-media-studio.mjs",
     "test:gaya": "node tests/gaya-tulis.mjs",
     "test:sadira": "node tests/sadira.mjs",

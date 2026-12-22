@@ -106,7 +106,7 @@ fs.rmSync(dir, { recursive: true, force: true });
   const hd = fs.readFileSync(new URL('_headers', PUB), 'utf8');
   ok(/\/\.well-known\/assetlinks\.json\n  Content-Type: application\/json/.test(hd), 'PWA: assetlinks.json disajikan application/json');
   const akunCsp = hd.split('\n/akun*\n')[1].split('\n')[1];
-  ok(/worker-src 'self'/.test(akunCsp) && hd.split('\n').filter(l => /^  Content-Security-Policy:.*worker-src 'self'/.test(l)).length === 2, 'PWA: worker-src self hanya untuk /akun* (dan Worksheet Studio yang sudah ada)');
+  ok(/worker-src 'self'/.test(akunCsp) && hd.split('\n').filter(l => /^  Content-Security-Policy:.*worker-src 'self'/.test(l)).length === 3 && /\n\/game\/greenway-3d\/\*\n  ! Content-Security-Policy\n  Content-Security-Policy:[^\n]*worker-src 'self' blob:/.test(hd), 'PWA: worker-src self hanya untuk /akun*, Worksheet Studio, dan game Godot Greenway 3D');
   const sw = fs.readFileSync(new URL('akun/sw.js', PUB), 'utf8');
   const NEVER = new RegExp(sw.match(/const NEVER = \/(.+)\/;/)[1]), STATIC = new RegExp(sw.match(/const STATIC = \/(.+)\/;/)[1]);
   ok(['/api/edu/me', '/media/edu/x.webp', '/s/abc', '/admin/', '/donasi/'].every(x => NEVER.test(x)), 'PWA: service worker tidak menyimpan /api, /media, /s, admin, donasi');
@@ -129,5 +129,17 @@ fs.rmSync(dir, { recursive: true, force: true });
   ok(/^\d{4}-\d{2}-\d{2}$/.test(T.hariIniIso()), 'Tanggal: hari ini untuk isian disimpan dalam format data');
 }
 
+{
+  const src = f => fs.readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
+  ok(/canOpen = [^\n]*!\(a\.slug === 'game-studio' && isApp\(\)\)/.test(src('akun/lib.ts')), 'Game Studio: ruang kerja app tidak membuka Game Studio');
+  ok(/app && t\.app === 'game-studio'/.test(src('akun/Pustaka.tsx')) && /\(app \? \[\] : game\)/.test(src('akun/Pustaka.tsx')), 'Game Studio: Library Template di app tanpa kartu game');
+  ok(/if \(isApp\(\)\) \{\s*try \{ window\.top!\.location\.replace\('\/akun\/#ruang'\)/.test(src('game-studio/main.tsx')), 'Game Studio: /tools/game-studio/ di host app dialihkan ke ruang kerja');
+}
+{
+  const ec = fs.readFileSync(new URL('../web/public/edu-cloud.js', import.meta.url), 'utf8'), cc = fs.readFileSync(new URL('../web/public/edu-cloud.css', import.meta.url), 'utf8');
+  const n = (ec.match(/^    \['[^']+', '[^']+', SV \+ '<rect/gm) || []).length;
+  ok(n === 5 && /h\('summary', \{ text: 'Cara murid mengerjakan \(5 langkah\)' \}\)/.test(ec), 'Tautan murid: panduan lipat 5 langkah bergambar');
+  ok(/alurMurid\(\), rbox, make/.test(ec) && /edu\.alur\.murid/.test(ec) && /\.edc-alur\{/.test(cc), 'Tautan murid: panduan di atas kartu, status buka/tutup tersimpan');
+}
 console.log(fail ? `\n${fail} GAGAL` : '\nAPP: SEMUA LULUS');
 process.exit(fail ? 1 : 0);
