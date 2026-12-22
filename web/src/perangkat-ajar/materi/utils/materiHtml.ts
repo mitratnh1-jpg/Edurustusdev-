@@ -967,7 +967,7 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)ST()}
 
 /** Jumlah slide pada HTML akhir: sampul + isi + slide "Kirim Hasil" (hanya bila ada soal). */
 export const adaSoal = (slides: Slide[]): boolean => slides.some((x) => x.kind === 'soal');
-export const jumlahSlideHtml = (slides: Slide[]): number => slides.length + 3; // sampul + isi + Refleksi + Kirim Hasil
+export const jumlahSlideHtml = (slides: Slide[]): number => slides.length + (slides.some(refleksiSendiri) ? 2 : 3);
 
 const REFLEKSI_BAWAAN = [
   'Apa konsep terpenting yang kamu pahami hari ini? Jelaskan dengan bahasamu sendiri dan beri satu contoh.',
@@ -986,6 +986,8 @@ export function refleksiUnit(unit: UnitMateri): { pertanyaan: string[]; petunjuk
     .map((x) => (x.cara ? `${x.nama}: ${x.cara}` : x.nama));
   return { pertanyaan, petunjuk };
 }
+
+export const refleksiSendiri = (s: Slide): boolean => s.kind !== 'soal' && /^\s*(refleksi|reflection)\b/i.test(s.judul) && /^\s*\[(terbuka|jawaban terbuka)\]/im.test(s.isi);
 
 function slideRefleksi(unit: UnitMateri, kunci = false): string {
   const { pertanyaan, petunjuk } = refleksiUnit(unit);
@@ -1093,7 +1095,7 @@ export function buildMateriHtml(
   // Halaman tunggal: tandai slide yang diedit; skrip deck hanya memakai slide bertanda ini (sampul dan penutup tetap ada di DOM tetapi tersembunyi).
   const isiTampil = halamanTunggal ? isi.replace('<section class="s', '<section class="s pt') : isi;
   const tunggal = (j: string): string => (halamanTunggal ? j.replace("R.querySelectorAll('.s')", "R.querySelectorAll('.s.pt')") : j);
-  const akhir = slideRefleksi(unit, opsi.kunciRefleksi !== false) + slideKirim(kirim);
+  const akhir = (daftar.some(refleksiSendiri) ? '' : slideRefleksi(unit, opsi.kunciRefleksi !== false)) + slideKirim(kirim);
   const adaAudio = daftar.some(slideAdaAudio);
   const adaKaya = daftar.some((x) => x.kind !== 'soal' && adaPenandaKaya(x.isi));
   const adaBacaan = daftar.some((s) => slideBacaan(s) || s.content?.some((b) => b.type === 'reading' || b.type === 'text'));

@@ -80,7 +80,7 @@ export function ambilTemplateSlide(): TemplateSlide | null {
     const d = JSON.parse(localStorage.getItem('edu.template.impor') || 'null');
     if (!d || d.app !== 'learning-media-studio' || Date.now() - (Number(d.at) || 0) > 900_000 || typeof d.teks !== 'string') return null;
     localStorage.removeItem('edu.template.impor');
-    return { judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), teks: teks(d.teks, 20000) };
+    return { judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), teks: teks(d.teks, 40000) };
   } catch { return null; }
 }
 
@@ -102,7 +102,7 @@ export function dataDariBaris(baris: unknown[][], m: Identitas): DataStudio | nu
 }
 
 export function dataDariTeks(teks: string, m: Identitas): DataStudio | null {
-  return keData(drafDariTeksKaya(String(teks).slice(0, 20000)).draf.slice(0, 60).map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi })), m);
+  return keData(drafDariTeksKaya(String(teks).slice(0, 40000)).draf.slice(0, 60).map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi })), m);
 }
 
 export const CSV_SLIDE = '\uFEFFjudul,isi\n"Tujuan pembelajaran","Murid mampu menjelaskan ..."\n"Konsep utama","Satu gagasan per slide. Tulis poin-poin singkat."\n"Latihan","1. Soal pertama\n2. Soal kedua"\n"Refleksi","Apa yang paling kamu pahami hari ini?"\n';

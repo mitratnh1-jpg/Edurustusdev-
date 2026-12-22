@@ -550,7 +550,7 @@ export function hitungJenis(baris: string[]): Record<string, number> {
 
 export const CSS_KAYA = String.raw`
 #ax mark{background:var(--y);color:inherit;padding:0 .2em;border-radius:.25em}
-#ax .kb{max-width:66ch;margin:12px auto;padding:clamp(16px,3vw,26px);line-height:1.85;font-size:clamp(17px,1.8vw,21px);text-align:left;overflow-wrap:anywhere}
+#ax .kb{max-width:66ch;margin:12px auto;padding:clamp(16px,3vw,26px);line-height:1.7;font-size:clamp(17px,2.6vw,1em);text-align:left;overflow-wrap:anywhere}
 #ax .kb .rj{font-weight:800;font-size:1.1em;line-height:1.3;margin:0 0 .6em}
 #ax .kb p{margin:0 0 .85em}
 #ax .kb p:last-of-type{margin-bottom:0}

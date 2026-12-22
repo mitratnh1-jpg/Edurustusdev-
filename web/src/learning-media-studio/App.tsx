@@ -172,7 +172,7 @@ export default function App() {
             <div role="tabpanel" className="rt-card p-3 space-y-2">
               {cara === 'template' && adaTpl ? (<>
                 <p className="text-xs text-neutral-700">Template slide dari Pustaka sesuai Kurikulum Merdeka. Judul mengikuti template; mata pelajaran dan kelas memakai Identitas bila sudah diisi.</p>
-                <PanelTemplate pakai={(d) => setData(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: mapel.trim() || String(d.mapel || '').slice(0, 80), kelas: kelas.trim() || String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 20000) }))} />
+                <PanelTemplate pakai={(d) => setData(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: mapel.trim() || String(d.mapel || '').slice(0, 80), kelas: kelas.trim() || String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 40000) }))} />
               </>) : cara === 'file' ? (<>
                 <ol className="list-decimal pl-5 space-y-3 text-sm">
                   <li><b>Unduh template.</b> Satu baris satu slide: kolom <b>judul</b> dan <b>isi</b>. Buka di Excel atau Google Sheets, lalu simpan sebagai .xlsx atau .csv.
