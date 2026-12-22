@@ -276,7 +276,10 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         school: schoolName,
         ...snapshot,
       });
-      showToast('Backup JSON Berhasil Diunduh', 'Seluruh database berhasil diekspor secara aman.');
+      showToast(
+        'Cadangan JSON berhasil diunduh',
+        `${snapshot.classes.length} kelas, ${snapshot.students.length} murid, ${snapshot.sessions.length} sesi, ${snapshot.attendanceRecords.length} presensi, ${snapshot.journals.length} agenda, ${snapshot.finances.length} transaksi.`
+      );
     } catch (err) {
       showToast(
         'Gagal Membuat Backup',

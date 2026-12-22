@@ -1,20 +1,15 @@
 import { getSupabase } from '../lib/supabase';
+import { ambilSemua } from './semuaBaris';
 import { JournalEntry } from '../types';
 
 export async function fetchJournals(userId: string): Promise<JournalEntry[]> {
   const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('journals')
-    .select('*, classes(nama_kelas)')
-    .eq('user_id', userId)
-    .order('tanggal', { ascending: false });
+  const data = await ambilSemua((dari, sampai) => {
+    const query = supabase.from('journals').select('*, classes(nama_kelas)').eq('user_id', userId);
+    return query.order('tanggal', { ascending: false }).order('id').range(dari, sampai);
+  }, 'Gagal memuat agenda mengajar.');
 
-  if (error) {
-    console.error('[journalService] fetchJournals error:', error);
-    throw new Error(error.message || 'Gagal memuat agenda mengajar.');
-  }
-
-  return (data || []).map((row: any) => ({
+  return data.map((row: any) => ({
     id: row.id,
     tanggal: row.tanggal,
     pendidik: row.pendidik || 'Pendidik',

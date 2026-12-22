@@ -1,4 +1,5 @@
 import { getSupabase } from '../lib/supabase';
+import { ambilSemua } from './semuaBaris';
 import { Student } from '../types';
 
 /**
@@ -9,16 +10,13 @@ const STUDENT_COLUMNS = 'id,nisn,no_urut,nama,gender,class_id,kontak_ortu,catata
 
 export async function fetchStudents(userId: string, classId?: string): Promise<Student[]> {
   const supabase = getSupabase();
-  let query = supabase.from('students').select(STUDENT_COLUMNS).eq('user_id', userId);
-  if (classId) query = query.eq('class_id', classId);
-  const { data, error } = await query.order('no_urut', { ascending: true });
+  const data = await ambilSemua((dari, sampai) => {
+    let query = supabase.from('students').select(STUDENT_COLUMNS).eq('user_id', userId);
+    if (classId) query = query.eq('class_id', classId);
+    return query.order('no_urut', { ascending: true }).order('id').range(dari, sampai);
+  }, 'Gagal memuat data murid.');
 
-  if (error) {
-    console.error('[studentService] fetchStudents error:', error);
-    throw new Error(error.message || 'Gagal memuat data murid.');
-  }
-
-  return (data || []).map((row) => ({
+  return data.map((row) => ({
     id: row.id,
     nisn: row.nisn,
     noUrut: Number(row.no_urut) || 1,

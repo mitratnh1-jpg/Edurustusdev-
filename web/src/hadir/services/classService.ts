@@ -1,22 +1,17 @@
 import { getSupabase } from '../lib/supabase';
+import { ambilSemua } from './semuaBaris';
 import { ClassRoom } from '../types';
 
 const CLASS_COLUMNS = 'id,nama_kelas,tingkat,jurusan,tahun_ajaran,semester,mapel,kkm,formatif_count,tp_titles';
 
 export async function fetchClasses(userId: string): Promise<ClassRoom[]> {
   const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('classes')
-    .select(CLASS_COLUMNS)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: true });
+  const data = await ambilSemua((dari, sampai) => {
+    const query = supabase.from('classes').select(CLASS_COLUMNS).eq('user_id', userId);
+    return query.order('created_at', { ascending: true }).order('id').range(dari, sampai);
+  }, 'Gagal memuat data kelas.');
 
-  if (error) {
-    console.error('[classService] fetchClasses error:', error);
-    throw new Error(error.message || 'Gagal memuat data kelas.');
-  }
-
-  return (data || []).map((row) => ({
+  return data.map((row) => ({
     id: row.id,
     nama: row.nama_kelas,
     tingkat: row.tingkat,

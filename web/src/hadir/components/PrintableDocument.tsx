@@ -1,3 +1,4 @@
+import { hitungNilai } from '../utils/nilaiAkhir';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
@@ -432,24 +433,15 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
       case 'gradebook': {
         const gradeList = students.map((std) => {
           const g = grades.find((gr) => gr.studentId === std.id);
-          const validFormatif = (g?.formatif || []).filter(
-            (v): v is number => v !== null && !isNaN(v)
-          );
-          const formatifAvg =
-            validFormatif.length > 0
-              ? validFormatif.reduce((a, b) => a + b, 0) / validFormatif.length
-              : 0;
-          const sts = g?.sts ?? (formatifAvg ? Math.round(formatifAvg) : null);
-          const sas = g?.sas ?? (formatifAvg ? Math.round(formatifAvg) : null);
-          const finalScore = Math.round(formatifAvg * 0.5 + (sts || 0) * 0.25 + (sas || 0) * 0.25);
+          const hasil = hitungNilai(g, printableClass.formatifCount);
           return {
             student: std,
             formatif: g?.formatif || [],
-            formatifAvg: Math.round(formatifAvg),
-            sts,
-            sas,
-            finalScore,
-            deskripsi: g?.deskripsi || 'Mencapai tujuan pembelajaran dengan kriteria baik.',
+            formatifAvg: hasil?.rataFormatif == null ? '-' : Math.round(hasil.rataFormatif),
+            sts: g?.sts ?? (hasil ? Math.round(hasil.sts) : '-'),
+            sas: g?.sas ?? (hasil ? Math.round(hasil.sas) : '-'),
+            finalScore: hasil ? hasil.akhir : '-',
+            deskripsi: g?.deskripsi || (hasil ? 'Mencapai tujuan pembelajaran dengan kriteria baik.' : '-'),
           };
         });
 
@@ -521,10 +513,10 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     <td className="border border-black py-1 px-1 font-mono">{item.formatif[3] ?? '-'}</td>
                     <td className="border border-black py-1 px-1 font-mono">{item.formatif[4] ?? '-'}</td>
                     <td className="border border-black py-1 px-1 font-mono font-semibold">
-                      {item.formatifAvg || '-'}
+                      {item.formatifAvg}
                     </td>
-                    <td className="border border-black py-1 px-1 font-mono">{item.sts ?? '-'}</td>
-                    <td className="border border-black py-1 px-1 font-mono">{item.sas ?? '-'}</td>
+                    <td className="border border-black py-1 px-1 font-mono">{item.sts}</td>
+                    <td className="border border-black py-1 px-1 font-mono">{item.sas}</td>
                     <td className="border border-black py-1 px-1 font-mono font-bold text-black">
                       {item.finalScore}
                     </td>

@@ -127,6 +127,22 @@ function ensureOk(ok: boolean, message: string): void {
 /* Supabase                                                            */
 /* ------------------------------------------------------------------ */
 
+async function pastikanLengkap(userId: string, isi: Record<string, unknown[]>): Promise<void> {
+  const kurang = await Promise.all(
+    Object.entries(isi).map(async ([tabel, baris]) => {
+      const { count, error } = await getSupabase()
+        .from(tabel)
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId);
+      if (error) throw new Error('Jumlah data belum bisa diperiksa. Coba lagi sebentar.');
+      return (count ?? 0) > baris.length;
+    })
+  );
+  if (kurang.some(Boolean)) {
+    throw new Error('Data yang terunduh belum lengkap, jadi berkas cadangan tidak dibuat. Coba lagi sebentar.');
+  }
+}
+
 function createSupabaseRepository(userId: string): Repository {
   return {
     profile: {
@@ -235,6 +251,7 @@ function createSupabaseRepository(userId: string): Repository {
         muatJadwal(getSupabase()).catch(() => [] as Jadwal[]),
       ]);
       const attendanceRecords = await fetchAttendanceRecords(sessions.map((s) => s.id));
+      await pastikanLengkap(userId, { classes, students, attendance_sessions: sessions, grades, journals, finances });
       return { classes, students, sessions, attendanceRecords, grades, journals, finances, schedules };
     },
   };

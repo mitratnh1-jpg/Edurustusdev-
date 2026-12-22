@@ -189,7 +189,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
         nama,
         nisn: cleanNisn(nisn, rowIdx + 1),
         gender,
-        kontakOrtu: kontak || '0812-3456-7890',
+        kontakOrtu: kontak || '',
         catatan,
         originalRowNumber: rowIdx + (isHeader ? 2 : 1),
       });

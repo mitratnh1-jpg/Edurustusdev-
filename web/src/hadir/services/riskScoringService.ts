@@ -1,4 +1,5 @@
 import { Student, AttendanceRecord, GradeRecord, RiskPrediction, ClassRoom } from '../types';
+import { hitungNilai } from '../utils/nilaiAkhir';
 
 /**
  * Risk Scoring / Analisis Prediktif murid.
@@ -101,9 +102,7 @@ export function computeRiskScore(
     : Math.min(45, Math.max(5, Math.round((kkm - meanGrade) * 1.2 + 20)));
 
   // Predicted Final Grade
-  const sts = gradeRecord?.sts ?? meanGrade;
-  const sas = gradeRecord?.sas ?? meanGrade;
-  const weightedEstimate = (meanGrade * 0.5) + (sts * 0.25) + (sas * 0.25);
+  const weightedEstimate = hitungNilai(gradeRecord, classroom.formatifCount)?.akhirMentah ?? meanGrade;
   const predictedFinalGrade = Math.round(weightedEstimate * (0.95 + (attendanceRate * 0.05)));
 
   // Identifying key risk/strength factors

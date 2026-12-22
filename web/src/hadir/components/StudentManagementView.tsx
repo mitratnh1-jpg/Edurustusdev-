@@ -97,7 +97,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
     setFormNisn(`00${Math.floor(10000000 + Math.random() * 90000000)}`);
     setFormNama('');
     setFormGender('L');
-    setFormKontak('0812-3456-7890');
+    setFormKontak('');
     setFormCatatan('');
     setIsModalOpen(true);
   };

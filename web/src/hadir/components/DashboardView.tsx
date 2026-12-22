@@ -1,3 +1,4 @@
+import { hitungNilai } from '../utils/nilaiAkhir';
 import React, { useMemo } from 'react';
 import {
   Users,
@@ -71,15 +72,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     classStudents.forEach((s) => {
       const g = gradesMap.get(s.id);
-      const validFormatif = (g?.formatif || []).filter((v): v is number => v !== null && !isNaN(v));
-      if (validFormatif.length > 0 || g?.sts !== null || g?.sas !== null) {
+      const hasil = hitungNilai(g, activeClass?.formatifCount);
+      if (hasil) {
         evaluatedCount++;
-        const fAvg = validFormatif.length > 0
-          ? validFormatif.reduce((a, b) => a + b, 0) / validFormatif.length
-          : 0;
-        const sts = g?.sts ?? fAvg;
-        const sas = g?.sas ?? fAvg;
-        const finalScore = Math.round((fAvg * 0.5) + (sts * 0.25) + (sas * 0.25));
+        const finalScore = hasil.akhir;
 
         sumScore += finalScore;
 
