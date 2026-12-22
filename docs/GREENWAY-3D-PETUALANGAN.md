@@ -81,7 +81,7 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 
 **Suara.** `AudioManager.diam` mematikan mesin, angin, dan api turbo selama jalan kaki. Bunyi baru (disintesis di akhir `tools/buat_suara.py`): `langkah`, `lompat`, `mendarat`.
 
-**Model.** `tools/blender/rutu/k8_berdiri.py` membuka `k5_<warna>.blend`, menghapus kart dan anggota tubuh posisi duduk, lalu membuat badan berdiri. Hasilnya `assets/models/rutu_<biru|pink|merah>_berdiri.glb` (17–18 ribu segitiga). Lihat `docs/BLENDER-RUTU-KART.md`.
+**Model.** `tools/blender/rutu/k8_berdiri.py` membuka `k5_<warna>.blend`, menghapus kart dan anggota tubuh posisi duduk, lalu membuat badan berdiri. Hasilnya `assets/models/rutu_<biru|pink|merah>_berdiri.glb` (17–18 ribu segitiga). Setelah GLB berubah, jalankan `tools/rapatkan_model.gd`; game memakai hasilnya di `assets/models/rapat/`. Lihat `docs/BLENDER-RUTU-KART.md`.
 
 **Tes.** `tests/smoke_petualangan.gd` memeriksa:
 - jalur dibangun, dan parkir tidak di jembatan
@@ -263,7 +263,7 @@ Pengumuman di layar menjelaskan buaya dan toman sebagai satwa sungai Indonesia.
 
 `TepianSungai` (`scripts/track/tepian_sungai.gd`), dipasang oleh `EnvironmentBuilder` setelah vegetasi.
 
-- **Garis tepi berliku**: lumpur basah (warna `tanah_warna` dengan kilap air) menjorok 0–1,2 m ke air. Batas rumput (shader `rumput` yang sama dengan medan) maju-mundur 0,9–4,3 m dari tepi. Dengan begitu tepian tidak lagi berupa garis lurus.
+- **Garis tepi berliku**: tanggul satu mesh halus (`TanggulSungai`) dengan lumpur basah yang menjorok 0,15–1,2 m ke air dan rumput yang batasnya maju-mundur 0,9–4,3 m dari tepi. `tinggi_tepi(luar, masuk)` memberi tinggi tanahnya.
 - **Tanaman dan benda**, dipasang dengan MultiMesh per petak 60 m dan jarak tampak 230 m:
   - batu kali;
   - semak (sebagian berbunga);

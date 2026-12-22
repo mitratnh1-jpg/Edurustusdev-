@@ -7,6 +7,7 @@ const IDX_START := 87
 const IDX_TAHAP := [72, 40]
 const IDX_FINIS := 14
 const LAJUR_START := [-4.8, -1.6, 1.6, 4.8]
+const SELANG_START := 4.2
 const WARNA := {"rutu": Color("1d6fa5"), "kira": Color("d9468f"), "arka": Color("c0392b"), "dina": Color("8b5cf6")}
 const NAMA := {"rutu": "Rutu", "kira": "Kira", "arka": "Arka", "dina": "Dina"}
 const NAMA_TAHAP := ["Hulu ke Jembatan Lengkung", "Jembatan Lengkung ke Jembatan Kabel", "Jembatan Kabel ke Muara"]
@@ -74,7 +75,12 @@ func bangun(t: TrackBuilder, j: Jembatan) -> void:
 	add_child(rintangan)
 	rintangan.bangun(alur, s_awal_rintang, s_finis, s_kotak, s_sepi)
 	_bangun_gerbang()
+	_tampilkan(false)
 	set_physics_process(false)
+
+func _tampilkan(ya: bool) -> void:
+	rintangan.visible = ya
+	gerbang.visible = ya
 
 func _bangun_gerbang() -> void:
 	gerbang = Node3D.new()
@@ -103,7 +109,7 @@ func _bangun_gerbang() -> void:
 			var f := float(b) / float(n)
 			var p := alur.posisi(s, lerpf(-lebar_gerbang, lebar_gerbang, f))
 			Rakit.gumpal(st, p + Vector3.UP * 0.05, Vector3(0.28, 0.24, 0.28), g[1] if b % 2 == 0 else g[2], rng, 3, 6)
-	Rakit.pasang(gerbang, st, Rakit.bahan_warna(0.7))
+	Rakit.pasang(gerbang, st, BahanAlam.kayu(0.7))
 	var papan := alur.posisi(s_finis, 0.0) + Vector3.UP * 0.6
 	Jembatan.papan_nama(gerbang, papan + alur.kanan(s_finis) * (alur.lebar_di(s_finis) * 0.42 + 2.0), alur.kanan(s_finis), "FINIS")
 
@@ -154,7 +160,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	var yaw := atan2(hilir.x, hilir.z)
 	for n in perahu.size():
 		var p := perahu[n]
-		p.tempatkan(alur.posisi(s_start - (1.5 if n % 2 == 1 else 0.0), float(lajur[urut[n]])), yaw)
+		p.tempatkan(alur.posisi(s_start - (SELANG_START if urut[n] % 2 == 1 else 0.0), float(lajur[urut[n]])), yaw)
 		p.dikemudi = true
 		p.kunci = true
 		if n > 0:
@@ -167,6 +173,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 			pengemudi.append(d)
 	karakter.naik_ke(pemain.kursi)
 	karakter.ekspresi = "fokus"
+	_tampilkan(true)
 	rintangan.pakai(perahu, suara)
 	rintangan.pulihkan()
 	if panel == null:
@@ -197,6 +204,7 @@ func berhenti() -> void:
 	tahap = "mati"
 	set_physics_process(false)
 	rintangan.aktif = false
+	_tampilkan(false)
 	if hud != null:
 		hud.visible = false
 	if panel != null and panel.visible:

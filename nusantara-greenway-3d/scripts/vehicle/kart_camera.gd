@@ -16,6 +16,9 @@ var intro_sudut := 0.0
 
 signal intro_selesai
 
+func _init() -> void:
+	process_priority = 10
+
 const JARAK_INTRO := 8.5
 const TINGGI_INTRO := 1.3
 const LENGKUNG_INTRO := 2.2
@@ -26,7 +29,7 @@ func mulai_intro(durasi: float, pusat: Vector3, sudut_awal: float) -> void:
 	intro_pusat = pusat
 	intro_sudut = sudut_awal
 	if target != null:
-		yaw = target.heading
+		yaw = target.arah_tampil()
 		_pasang_intro(0.0)
 
 func lewati_intro() -> void:
@@ -84,14 +87,14 @@ func _process(dt: float) -> void:
 		return
 	if intro_sisa > 0.0:
 		intro_sisa = maxf(intro_sisa - dt, 0.0)
-		yaw = target.heading
+		yaw = target.arah_tampil()
 		_pasang_intro(1.0 - intro_sisa / intro_total)
 		if intro_sisa <= 0.0:
 			global_position = _posisi_ideal()
 			_arahkan()
 			intro_selesai.emit()
 		return
-	yaw = lerp_angle(yaw, target.heading, 1.0 - exp(-4.2 * dt))
+	yaw = lerp_angle(yaw, target.arah_tampil(), 1.0 - exp(-4.2 * dt))
 	global_position = global_position.lerp(_posisi_ideal(), 1.0 - exp(-11.0 * dt))
 	_arahkan()
 	_terapkan_guncang(dt)

@@ -13,6 +13,8 @@ var pecahan: CPUParticles3D
 
 static var _bahan_kaca: StandardMaterial3D
 static var _bahan_rangka: StandardMaterial3D
+static var _mesh_kotak: ArrayMesh
+static var _kilau: QuadMesh
 
 static func _bahan() -> void:
 	if _bahan_kaca != null:
@@ -30,47 +32,67 @@ static func _bahan() -> void:
 	_bahan_rangka.emission_enabled = true
 	_bahan_rangka.emission = Color("f5b81a")
 	_bahan_rangka.emission_energy_multiplier = 0.7
-	_bahan_rangka.roughness = 0.4
+	_bahan_rangka.roughness = 0.28
+	_mesh_kotak = _bangun_mesh()
+	_kilau = EfekBenturan.butiran(0.55, Color("ffdf6b"), true)
+
+static func _bangun_mesh() -> ArrayMesh:
+	var h := UKURAN / 2.0
+	var kaca := Rakit.baru()
+	Rakit.kotak_halus(kaca, Transform3D.IDENTITY, Vector3.ONE * UKURAN, Color.WHITE, 0.26, 3)
+	var rangka := Rakit.baru()
+	var d := h - 0.1
+	for a in 3:
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var ukuran := Vector3.ONE * 0.15
+				ukuran[a] = d * 2.0
+				var pos := Vector3.ZERO
+				pos[(a + 1) % 3] = sx * d
+				pos[(a + 2) % 3] = sy * d
+				Rakit.kotak_halus(rangka, Transform3D(Basis(), pos), ukuran, Color.WHITE, 0.06)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				Rakit.kotak_halus(rangka, Transform3D(Basis(), Vector3(sx, sy, sz) * d), Vector3.ONE * 0.27, Color.WHITE, 0.12, 2)
+	var tanda := SurfaceTool.new()
+	var teks := TextMesh.new()
+	teks.text = "?"
+	teks.font = Huruf.tebal()
+	teks.font_size = 96
+	teks.pixel_size = 0.0125
+	teks.depth = 0.1
+	teks.curve_step = 3.0
+	for sisi in 4:
+		var b := Basis(Vector3.UP, PI / 2.0 * float(sisi))
+		for sf in teks.get_surface_count():
+			tanda.append_from(teks, sf, Transform3D(b, b * Vector3(0, 0, h + 0.03)))
+	var bahan_tanda := StandardMaterial3D.new()
+	bahan_tanda.albedo_color = Color("fff7c2")
+	bahan_tanda.emission_enabled = true
+	bahan_tanda.emission = Color("ffe58a")
+	bahan_tanda.emission_energy_multiplier = 0.8
+	var mesh := ArrayMesh.new()
+	Rakit.selesai(rangka, mesh)
+	mesh.surface_set_material(0, _bahan_rangka)
+	Rakit.selesai(tanda, mesh)
+	mesh.surface_set_material(1, bahan_tanda)
+	Rakit.selesai(kaca, mesh)
+	mesh.surface_set_material(2, _bahan_kaca)
+	return mesh
+
+func _notification(apa: int) -> void:
+	if apa == NOTIFICATION_VISIBILITY_CHANGED:
+		set_process(is_visible_in_tree())
 
 func _ready() -> void:
 	KotakPertanyaan._bahan()
 	inti = Node3D.new()
 	add_child(inti)
-	var kaca := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * UKURAN
-	kaca.mesh = bm
-	kaca.material_override = _bahan_kaca
-	kaca.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	inti.add_child(kaca)
-	var h := UKURAN / 2.0
-	for a in 3:
-		for sx: float in [-1.0, 1.0]:
-			for sy: float in [-1.0, 1.0]:
-				var rusuk := MeshInstance3D.new()
-				var rm := BoxMesh.new()
-				var ukuran := Vector3.ONE * 0.12
-				ukuran[a] = UKURAN + 0.12
-				rm.size = ukuran
-				rusuk.mesh = rm
-				var pos := Vector3.ZERO
-				pos[(a + 1) % 3] = sx * h
-				pos[(a + 2) % 3] = sy * h
-				rusuk.position = pos
-				rusuk.material_override = _bahan_rangka
-				inti.add_child(rusuk)
-	for sisi in 4:
-		var l := Label3D.new()
-		l.text = "?"
-		l.font_size = 160
-		l.pixel_size = 0.008
-		l.outline_size = 28
-		l.modulate = Color("fff7c2")
-		l.outline_modulate = Color("7a3b00")
-		l.double_sided = false
-		var b := Basis(Vector3.UP, PI / 2.0 * float(sisi))
-		l.transform = Transform3D(b, b * Vector3(0, 0, h + 0.02))
-		inti.add_child(l)
+	var tubuh := MeshInstance3D.new()
+	tubuh.mesh = _mesh_kotak
+	tubuh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inti.add_child(tubuh)
 	pecahan = CPUParticles3D.new()
 	pecahan.emitting = false
 	pecahan.one_shot = true
@@ -82,12 +104,14 @@ func _ready() -> void:
 	pecahan.initial_velocity_min = 4.0
 	pecahan.initial_velocity_max = 8.0
 	pecahan.gravity = Vector3(0, -14, 0)
-	pecahan.scale_amount_min = 0.15
-	pecahan.scale_amount_max = 0.3
-	var q := BoxMesh.new()
-	q.size = Vector3.ONE
-	pecahan.mesh = q
-	pecahan.material_override = _bahan_rangka
+	pecahan.scale_amount_min = 0.35
+	pecahan.scale_amount_max = 1.0
+	var susut := Curve.new()
+	susut.add_point(Vector2(0, 1.0))
+	susut.add_point(Vector2(0.55, 0.8))
+	susut.add_point(Vector2(1.0, 0.0))
+	pecahan.scale_amount_curve = susut
+	pecahan.mesh = _kilau
 	add_child(pecahan)
 	fase = randf() * TAU
 

@@ -4,6 +4,7 @@ extends Node3D
 signal sampai_gerbang
 
 const JARAK_GERBANG := 96.0
+const TEBAL_JALAN := 0.02
 const LEBAR_JALAN := 3.4
 const LEBAR_TANGGA := 2.8
 const TINGGI_ANAK := 0.24
@@ -66,7 +67,7 @@ static func rancang(t: TrackBuilder) -> Dictionary:
 		var f := float(k) / float(ruas)
 		var q := awal_jalan.lerp(gerbang, f)
 		q += samping * sin(f * TAU) * 7.0 * sin(f * PI)
-		q.y = y_tanah + 0.06
+		q.y = y_tanah + TEBAL_JALAN
 		jalan.append(q)
 	return {
 		"idx": terbaik,
@@ -118,7 +119,7 @@ func bangun(t: TrackBuilder, lingkungan: EnvironmentBuilder) -> void:
 	_bangun_jalan(st)
 	_bangun_pagar(st)
 	_bangun_gerbang(st, lingkungan)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.92, true))
+	Rakit.pasang(self, st, BahanAlam.batu(0.92, true))
 	_bangun_lentera()
 	_bangun_papan()
 	_bangun_tabrakan()
@@ -166,45 +167,42 @@ func _bangun_tangga(st: SurfaceTool) -> void:
 func _bangun_jalan(st: SurfaceTool) -> void:
 	var jalan: PackedVector3Array = rancangan["jalan"]
 	var bawah: Vector3 = rancangan["bawah"]
-	var titik := PackedVector3Array([bawah + Vector3.UP * 0.06])
+	var titik := PackedVector3Array([bawah + Vector3.UP * TEBAL_JALAN])
 	titik.append_array(jalan)
+	var w := LEBAR_JALAN / 2.0
 	for k in titik.size() - 1:
 		var a := titik[k]
 		var c := titik[k + 1]
-		var arah := (c - a)
-		arah.y = 0.0
-		arah = arah.normalized()
-		var sm := arah.cross(Vector3.UP)
-		var w := LEBAR_JALAN / 2.0
+		var sa := Rakit.samping_jalan(titik, k)
+		var sc := Rakit.samping_jalan(titik, k + 1)
 		var warna := Color("8a8274") if k % 2 == 0 else Color("837b6e")
-		Rakit.segi4(st, a - sm * w, a + sm * w, c + sm * w, c - sm * w, Vector3.UP, warna)
+		Rakit.segi4(st, a - sa * w, a + sa * w, c + sc * w, c - sc * w, Vector3.UP, warna)
 		for s: float in [-1.0, 1.0]:
-			Rakit.balok(st, a + sm * s * (w + 0.1) + Vector3.UP * 0.05, c + sm * s * (w + 0.1) + Vector3.UP * 0.05, 0.22, 0.16, BATU_GELAP)
+			Rakit.balok(st, a + sa * s * (w + 0.1) + Vector3.UP * 0.05, c + sc * s * (w + 0.1) + Vector3.UP * 0.05, 0.22, 0.16, BATU_GELAP)
 
 func _bangun_pagar(st: SurfaceTool) -> void:
 	var jalan: PackedVector3Array = rancangan["jalan"]
 	var jarak_tiang := 2.6
-	var sisa := 0.0
-	for k in jalan.size() - 2:
-		var a := jalan[k]
-		var c := jalan[k + 1]
-		var arah := c - a
-		arah.y = 0.0
-		var pj := arah.length()
-		arah = arah.normalized()
-		var sm := arah.cross(Vector3.UP)
-		for s: float in [-1.0, 1.0]:
-			var ofs := sm * s * (LEBAR_JALAN / 2.0 + 0.55)
+	var ofs := LEBAR_JALAN / 2.0 + 0.55
+	var ruas := jalan.size() - 2
+	for s: float in [-1.0, 1.0]:
+		var sisa := 0.0
+		for k in ruas:
+			var a := jalan[k] + Rakit.samping_jalan(jalan, k) * s * ofs
+			var c := jalan[k + 1] + Rakit.samping_jalan(jalan, k + 1) * s * ofs
+			var arah := c - a
+			arah.y = 0.0
+			var pj := arah.length()
+			arah = arah.normalized()
+			var ujung := arah * 0.035
 			for tinggi_palang: float in [0.45, 0.85]:
-				Rakit.balok(st, a + ofs + Vector3.UP * tinggi_palang, c + ofs + Vector3.UP * tinggi_palang, 0.07, 0.07, BAMBU)
-		var d := sisa
-		while d < pj:
-			var q := a + arah * d
-			for s: float in [-1.0, 1.0]:
-				var ofs := sm * s * (LEBAR_JALAN / 2.0 + 0.55)
-				Rakit.balok(st, q + ofs, q + ofs + Vector3.UP * 1.05, 0.1, 0.1, BAMBU_GELAP)
-			d += jarak_tiang
-		sisa = d - pj
+				Rakit.balok(st, a - ujung + Vector3.UP * tinggi_palang, c + ujung + Vector3.UP * tinggi_palang, 0.07, 0.07, BAMBU)
+			var d := sisa
+			while d < pj:
+				var q := a + arah * d
+				Rakit.balok(st, q, q + Vector3.UP * 1.05, 0.1, 0.1, BAMBU_GELAP)
+				d += jarak_tiang
+			sisa = d - pj
 
 func _bangun_gerbang(st: SurfaceTool, lingkungan: EnvironmentBuilder) -> void:
 	var g: Vector3 = rancangan["gerbang"]
@@ -243,7 +241,7 @@ func _bangun_lentera() -> void:
 		Rakit.limas(st, Transform3D(b, q + Vector3.UP * 1.45), Vector2(0.42, 0.42), Vector2(0.05, 0.05), 0.4, BATU_GELAP, true)
 		Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 1.25), Vector3(0.5, 0.06, 0.5), BATU)
 		Rakit.kotak(cahaya, Transform3D(b, q + Vector3.UP * 1.36), Vector3(0.34, 0.16, 0.34), Color.WHITE)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.9))
+	Rakit.pasang(self, st, BahanAlam.batu(0.9))
 	var mi := Rakit.pasang(self, cahaya, bahan)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -263,7 +261,7 @@ func _bangun_papan() -> void:
 		Rakit.balok(st, tiang, tiang + Vector3.UP * 2.5, 0.12, 0.12, Color("6b4a2b"))
 	Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 2.05), Vector3(lebar_papan, 0.66, 0.1), Color("6e4a2b"))
 	Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 2.42), Vector3(lebar_papan + 0.16, 0.08, 0.16), Color("4a3220"))
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.9))
+	Rakit.pasang(self, st, BahanAlam.kayu(0.9))
 	_label_dua_muka("CANDI BOROBUDUR", 34, Color("fff3d6"), 0, b, q + Vector3.UP * 2.05, 0.065)
 	var g: Vector3 = rancangan["gerbang"]
 	var arah: Vector3 = rancangan.get("arah_gerbang", Vector3.FORWARD)
@@ -279,7 +277,7 @@ func _bangun_papan() -> void:
 	Rakit.kotak(pg, Transform3D(bg, g + Vector3.UP * (tinggi + 0.34)), Vector3(lebar_gapura + 0.1, 0.07, 0.14), Color("c9a24a"))
 	Rakit.kotak(pg, Transform3D(bg, g + Vector3.UP * (tinggi - 0.34)), Vector3(lebar_gapura + 0.1, 0.07, 0.14), Color("c9a24a"))
 	Rakit.balok(pg, g + bg.x * (-celah / 2.0) + Vector3.UP * (tinggi + 1.4), g + bg.x * (celah / 2.0) + Vector3.UP * (tinggi + 1.4), 0.07, 0.07, Color("3b2a1a"), Vector3.UP)
-	Rakit.pasang(self, pg, Rakit.bahan_warna(0.9))
+	Rakit.pasang(self, pg, BahanAlam.kayu(0.9))
 	_label_dua_muka("KAWASAN CANDI", 40, Color("fde68a"), 6, bg, g + Vector3.UP * tinggi, 0.065)
 
 static func lebar_teks(teks: String, ukuran: int, piksel: float) -> float:
@@ -333,10 +331,13 @@ func _bangun_tabrakan() -> void:
 	badan.add_child(cs)
 	var lantai := CollisionShape3D.new()
 	var bidang := WorldBoundaryShape3D.new()
-	bidang.plane = Plane(Vector3.UP, y_tanah + 0.06)
+	bidang.plane = Plane(Vector3.UP, y_tanah + 0.01)
 	lantai.shape = bidang
 	badan.add_child(lantai)
 	add_child(badan)
+	var basis_tangga := Basis(Vector3.UP.cross(keluar), Vector3.UP, keluar)
+	var anak: int = rancangan["anak"]
+	KarakterJalan.tandai_tangga(badan, Transform3D(basis_tangga, a1), w * 2.0, PIJAK, (y_jalan - y_tanah) / float(anak), anak, 0.045)
 
 func batasi(pos: Vector3) -> Vector3:
 	var terdekat := Vector3.ZERO

@@ -94,6 +94,8 @@ var badai_f := 0.0
 var ui: CanvasLayer
 var kartu: PanelContainer
 var label_kartu: Label
+var label_pilihan: Array[Label] = []
+var label_petunjuk: Label
 var label_misi: Label
 var kotak_misi: PanelContainer
 var panel_arah: Control
@@ -153,7 +155,7 @@ func _buat_awak(kunci: String) -> Dictionary:
 	akar.name = "Awak_" + kunci
 	kapal.visual.add_child(akar)
 	akar.position = d["pos"]
-	var berkas := KarakterJalan.FOLDER + String(d["model"]) + ".glb"
+	var berkas := KarakterJalan.FOLDER + String(d["model"]) + ".scn"
 	if ResourceLoader.exists(berkas):
 		var model: Node3D = (load(berkas) as PackedScene).instantiate()
 		model.scale = Vector3.ONE * KarakterJalan.SKALA * (1.08 if kunci == "kapten" else 1.0)
@@ -170,11 +172,14 @@ func _buat_awak(kunci: String) -> Dictionary:
 		"caping":
 			Rakit.tabung(st, [Vector3(0, 1.84, -0.05), Vector3(0, 1.9, -0.05), Vector3(0, 2.42, -0.05)], [0.92, 0.9, 0.04], 16, Color("d6b26a"))
 	Rakit.pasang(akar, st, Rakit.bahan_warna(0.8))
+	var rapat := Gabung.rapatkan(akar)
+	if rapat != null and akar.find_child("Bayang", true, false) != null:
+		rapat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var nama := Label3D.new()
 	nama.text = String(d["nama"])
 	nama.font_size = 30
-	nama.pixel_size = 0.008
-	nama.position = Vector3(0, 2.65, 0)
+	nama.pixel_size = 0.0066 if kunci == "kapten" else 0.008
+	nama.position = Vector3(0, 2.57 if kunci == "kapten" else 2.65, 0)
 	nama.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	nama.outline_size = 8
 	nama.no_depth_test = false
@@ -186,9 +191,12 @@ func _buat_awak(kunci: String) -> Dictionary:
 	tanda.modulate = Color("facc15")
 	tanda.outline_size = 12
 	tanda.position = Vector3(0, 3.15, 0)
+	if kunci == "kapten":
+		tanda.pixel_size = 0.0065
+		tanda.offset = Vector2(165, 0)
 	tanda.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	akar.add_child(tanda)
-	return {"node": akar, "tanda": tanda, "papan": nama, "pos": d["pos"], "nama": d["nama"]}
+	return {"node": akar, "tanda": tanda, "papan": nama, "pos": d["pos"], "nama": d["nama"], "tinggi_tanda": 2.55 if kunci == "kapten" else 3.15}
 
 func _mesh_peti(warna: Color) -> ArrayMesh:
 	var st := Rakit.baru()
@@ -198,8 +206,8 @@ func _mesh_peti(warna: Color) -> ArrayMesh:
 	for s: float in [-1.0, 1.0]:
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(s * 0.43, 0.4, 0)), Vector3(0.05, 0.8, 0.12), warna.darkened(0.35))
 	var mesh := ArrayMesh.new()
-	st.commit(mesh)
-	mesh.surface_set_material(0, Rakit.bahan_warna(0.85))
+	Rakit.selesai(st, mesh)
+	mesh.surface_set_material(0, BahanAlam.kayu(0.85))
 	return mesh
 
 func _buat_peti() -> void:
@@ -227,7 +235,7 @@ func _buat_peti() -> void:
 	for s: float in [-1.0, 1.0]:
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(s * 0.8, 0.02, 0)), Vector3(0.06, 0.04, 1.3), Color("facc15"))
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 0.02, s * 0.62)), Vector3(1.7, 0.04, 0.06), Color("facc15"))
-	Rakit.pasang(rak_node, st, Rakit.bahan_warna(0.8))
+	Rakit.pasang(rak_node, st, BahanAlam.kayu(0.8))
 	var papan := Label3D.new()
 	papan.text = "RAK MUATAN"
 	papan.font_size = 28
@@ -271,7 +279,7 @@ func _buat_tanda() -> void:
 	for s: float in [-0.35, 0.35]:
 		Rakit.kotak(sp, Transform3D(Basis(), Vector3(s, 0.35, 0)), Vector3(0.08, 0.72, 0.72), Color("c9a227"))
 	Rakit.kotak(sp, Transform3D(Basis(), Vector3(0, 0.45, 0.34)), Vector3(0.22, 0.24, 0.06), Color("c9a227"))
-	Rakit.pasang(peti_rahasia, sp, Rakit.bahan_warna(0.6))
+	Rakit.pasang(peti_rahasia, sp, BahanAlam.kayu(0.6))
 	var lp := Label3D.new()
 	lp.text = "PETI BERSANDI"
 	lp.font_size = 24
@@ -293,7 +301,7 @@ func _buat_tutup_palka() -> void:
 	while z < KapalPinisi.LUBANG_Z1:
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(0, KapalPinisi.DEK_Y + 0.93, z)), Vector3(KapalPinisi.LUBANG_X * 2.0 + 0.32, 0.05, 0.08), Color("2f3b25"))
 		z += 1.0
-	Rakit.pasang(tutup_palka, st, Rakit.bahan_warna(0.9))
+	Rakit.pasang(tutup_palka, st, BahanAlam.kayu(0.9))
 	kapal.visual.add_child(tutup_palka)
 	tutup_palka.visible = false
 	tutup_tabrak = CollisionShape3D.new()
@@ -364,6 +372,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	kapal.visible = true
 	ombak.visible = true
 	pemain.batas = kapal.batasi
+	pemain.ubah_tampil = func(t: Transform3D) -> Transform3D: return kapal.ikut_goyang(t) if kapal.di_atas_kapal(t.origin) else t
 	pemain.lantai_y = -1000.0
 	pemain.tempatkan(kapal.titik(Vector3(1.0, KapalPinisi.DEK_Y + 0.15, 9.5)), kapal.yaw() + PI)
 	pemain.terkunci = false
@@ -409,6 +418,7 @@ func berhenti() -> void:
 		_kembalikan_peti(bawaan)
 	if pemain != null:
 		pemain.batas = Callable()
+		pemain.ubah_tampil = Callable()
 		pemain.terkunci = false
 
 func _physics_process(dt: float) -> void:
@@ -483,7 +493,7 @@ func _process(dt: float) -> void:
 		var cukup_jauh := kamera == null or kamera.global_position.distance_to(node.global_position + Vector3.UP * 1.8) > 2.6
 		(a["papan"] as Label3D).visible = selantai and cukup_jauh
 		(a["tanda"] as Label3D).visible = selantai and cukup_jauh and _awak_punya_tugas(kunci)
-		(a["tanda"] as Label3D).position.y = 3.15 + sin(waktu * 3.0) * 0.08
+		(a["tanda"] as Label3D).position.y = float(a["tinggi_tanda"]) + sin(waktu * 3.0) * (0.03 if kunci == "kapten" else 0.08)
 	for i in tanda_node.size():
 		tanda_node[i].rotation.y += dt * 1.5
 	if bawaan >= 0:
@@ -717,21 +727,40 @@ func _bangun_ui() -> void:
 	ui = CanvasLayer.new()
 	ui.layer = 12
 	add_child(ui)
-	var s := layar._skala() if layar != null else 1.0
+	var s := Tema.skala(get_viewport())
 	kartu = PanelContainer.new()
-	kartu.add_theme_stylebox_override("panel", _gaya(Color(0.06, 0.09, 0.16, 0.86), Color("facc15")))
+	kartu.add_theme_stylebox_override("panel", Tema.gaya(Color(0.055, 0.09, 0.19, 0.9), 20, Color(0.99, 0.83, 0.3, 0.55), 2, 8, 14, 9))
 	kartu.anchor_left = 0.5
 	kartu.anchor_right = 0.5
 	kartu.offset_left = -330.0 * s
 	kartu.offset_right = 330.0 * s
-	kartu.offset_top = 92.0 * s
+	kartu.offset_top = 66.0 * s
 	ui.add_child(kartu)
-	label_kartu = Label.new()
+	var isi_kartu := VBoxContainer.new()
+	isi_kartu.add_theme_constant_override("separation", int(5 * s))
+	kartu.add_child(isi_kartu)
+	label_kartu = Tema.judul("", int(18 * s))
 	label_kartu.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label_kartu.add_theme_font_size_override("font_size", int(18 * s))
-	kartu.add_child(label_kartu)
+	label_kartu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	isi_kartu.add_child(label_kartu)
+	var kisi := GridContainer.new()
+	kisi.columns = 2
+	kisi.add_theme_constant_override("h_separation", int(8 * s))
+	kisi.add_theme_constant_override("v_separation", int(5 * s))
+	isi_kartu.add_child(kisi)
+	for i in 4:
+		var l := Label.new()
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", int(17 * s))
+		l.add_theme_stylebox_override("normal", Tema.gaya(Color(1, 1, 1, 0.1), 12, Color(0, 0, 0, 0), 0, 0, 12, 3))
+		kisi.add_child(l)
+		label_pilihan.append(l)
+	label_petunjuk = Tema.judul("", int(16 * s), Tema.EMAS)
+	label_petunjuk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	isi_kartu.add_child(label_petunjuk)
 	kotak_misi = PanelContainer.new()
-	kotak_misi.add_theme_stylebox_override("panel", _gaya(Color(0.06, 0.09, 0.16, 0.7), Color(1, 1, 1, 0.25)))
+	kotak_misi.add_theme_stylebox_override("panel", Tema.kaca())
 	kotak_misi.anchor_left = 1.0
 	kotak_misi.anchor_right = 1.0
 	kotak_misi.offset_left = -300.0 * s
@@ -739,6 +768,7 @@ func _bangun_ui() -> void:
 	kotak_misi.offset_top = 120.0 * s
 	ui.add_child(kotak_misi)
 	label_misi = Label.new()
+	label_misi.add_theme_font_override("font", Huruf.biasa())
 	label_misi.add_theme_font_size_override("font_size", int(16 * s))
 	kotak_misi.add_child(label_misi)
 	var wadah_bilah := VBoxContainer.new()
@@ -760,25 +790,12 @@ func _bangun_ui() -> void:
 	bilah_lambung.max_value = LAMBUNG_PENUH
 	bilah_lambung.show_percentage = false
 	bilah_lambung.custom_minimum_size = Vector2(400.0 * s, 18.0 * s)
-	bilah_lambung.add_theme_stylebox_override("fill", _gaya(Color("22c55e"), Color("15803d")))
-	bilah_lambung.add_theme_stylebox_override("background", _gaya(Color(0.06, 0.09, 0.16, 0.8), Color(1, 1, 1, 0.4)))
+	bilah_lambung.add_theme_stylebox_override("background", Tema.gaya(Color(0.04, 0.07, 0.16, 0.75), 10, Color(1, 1, 1, 0.35), 1, 4, 0, 0))
 	wadah_bilah.add_child(bilah_lambung)
 	panel_arah = _bangun_panel_arah(s)
 	ui.add_child(panel_arah)
 	panel_sandi = _bangun_panel_sandi(s)
 	ui.add_child(panel_sandi)
-
-func _gaya(isi: Color, tepi: Color) -> StyleBoxFlat:
-	var g := StyleBoxFlat.new()
-	g.bg_color = isi
-	g.border_color = tepi
-	g.set_border_width_all(2)
-	g.set_corner_radius_all(12)
-	g.content_margin_left = 14
-	g.content_margin_right = 14
-	g.content_margin_top = 10
-	g.content_margin_bottom = 10
-	return g
 
 func _bangun_panel_arah(s: float) -> Control:
 	var akar := ColorRect.new()
@@ -786,11 +803,13 @@ func _bangun_panel_arah(s: float) -> Control:
 	akar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	akar.mouse_filter = Control.MOUSE_FILTER_STOP
 	var kotak := PanelContainer.new()
-	kotak.add_theme_stylebox_override("panel", _gaya(Color("f5ecd4"), Color("7a4e2a")))
-	kotak.set_anchors_preset(Control.PRESET_CENTER)
-	kotak.custom_minimum_size = Vector2(620.0 * s, 0)
-	kotak.position = Vector2(-310.0 * s, -215.0 * s)
-	akar.add_child(kotak)
+	kotak.name = "Kotak"
+	kotak.add_theme_stylebox_override("panel", Tema.gaya(Color("fbf3dd"), 28, Color("b98a55"), 3, 22, 24, 18))
+	kotak.custom_minimum_size = Vector2(640.0 * s, 0)
+	var tengahkan := CenterContainer.new()
+	tengahkan.set_anchors_preset(Control.PRESET_FULL_RECT)
+	akar.add_child(tengahkan)
+	tengahkan.add_child(kotak)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", int(8 * s))
 	kotak.add_child(v)
@@ -828,12 +847,14 @@ func _bangun_panel_arah(s: float) -> Control:
 			continue
 		var b := Button.new()
 		b.name = "Arah%d" % i
-		b.add_theme_stylebox_override("normal", _gaya(Color("7a4e2a"), Color("5b3a22")))
-		b.add_theme_stylebox_override("hover", _gaya(Color("94633a"), Color("facc15")))
-		b.add_theme_stylebox_override("pressed", _gaya(Color("5b3a22"), Color("facc15")))
+		for g: Array in [["normal", "7a4e2a"], ["hover", "8a5a33"], ["pressed", "5b3a22"], ["disabled", "a08770"]]:
+			var gb := Tema.gaya(Color(g[1]), 18, Color("5b3a22"), 0, 4, 8, 6)
+			gb.border_width_bottom = 0 if g[0] == "pressed" else 4
+			b.add_theme_stylebox_override(g[0], gb)
+		Tema.hidupkan(b)
 		b.text = ARAH[i]
 		b.custom_minimum_size = Vector2(106.0 * s, 74.0 * s)
-		b.add_theme_font_size_override("font_size", int(15 * s))
+		b.add_theme_font_size_override("font_size", int(16 * s))
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.pressed.connect(_pilih_arah.bind(i))
 		grid.add_child(b)
@@ -855,14 +876,14 @@ func _gambar_peta(peta: Control) -> void:
 	var u := peta.size
 	var c := u / 2.0
 	var r := minf(u.x, u.y) / 2.0 - 4.0
-	peta.draw_rect(Rect2(Vector2.ZERO, u), Color("e8d6a4"))
-	peta.draw_circle(c, r, Color("8cc6d9"))
-	peta.draw_arc(c, r, 0, TAU, 48, Color("7a4e2a"), 2.0)
+	peta.draw_style_box(Tema.gaya(Color("efdfb4"), 22, Color("cda873"), 1, 3, 0, 0), Rect2(Vector2.ZERO, u))
+	peta.draw_circle(c, r, Color("8cc6d9"), true, -1.0, true)
+	peta.draw_arc(c, r, 0, TAU, 64, Color("7a4e2a"), 2.5, true)
 	var f := peta.get_theme_default_font()
 	for i in 8:
 		var a := float(i) * TAU / 8.0
 		var arah := Vector2(sin(a), -cos(a))
-		peta.draw_line(c + arah * (r - 10.0), c + arah * r, Color("3b2412"), 2.0)
+		peta.draw_line(c + arah * (r - 10.0), c + arah * r, Color("3b2412"), 2.0, true)
 		var teks: String = SINGKAT[i]
 		var fs := 18 if i % 2 == 0 else 13
 		var pos := c + arah * (r - 24.0) - Vector2(fs * 0.35 * teks.length(), -fs * 0.35)
@@ -870,8 +891,9 @@ func _gambar_peta(peta: Control) -> void:
 	var d := pulau.pusat - kapal.titik(Vector3.ZERO)
 	var arah_p := Vector2(d.x, d.z).normalized()
 	var tp := c + arah_p * r * 0.62
-	peta.draw_circle(tp, 16.0, Color("4d7c3a"))
-	peta.draw_circle(tp + Vector2(4, -3), 7.0, Color("6b9e4d"))
+	peta.draw_circle(tp, 17.0, Color("ead9a0"), true, -1.0, true)
+	peta.draw_circle(tp, 13.5, Color("4d7c3a"), true, -1.0, true)
+	peta.draw_circle(tp + Vector2(4, -3), 6.0, Color("6b9e4d"), true, -1.0, true)
 	peta.draw_string(f, tp + Vector2(-17, -20), "Pulau", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("1f3b14"))
 	var kd := kapal.maju()
 	var arah_k := Vector2(kd.x, kd.z).normalized()
@@ -880,6 +902,7 @@ func _gambar_peta(peta: Control) -> void:
 
 func _buka_arah() -> void:
 	panel_arah.visible = true
+	Tema.muncul.call_deferred(panel_arah.find_child("Kotak", true, false) as Control)
 	(panel_arah.find_child("Balikan", true, false) as Label).text = "Utara (U) ada di atas peta. Lihat letak pulau dari kapal (segitiga merah di tengah)."
 	for i in 8:
 		var b := panel_arah.find_child("Arah%d" % i, true, false) as Button
@@ -970,14 +993,16 @@ func _letakkan() -> void:
 		layar.umumkan("Belum tepat", petunjuk, 5.0)
 	_segarkan_misi()
 
-func _teks_papan() -> String:
-	var teks := str(soal_muatan["tanya"]) + "\n"
+func _isi_kartu() -> void:
+	label_kartu.text = str(soal_muatan["tanya"])
 	var pilihan: Array = soal_muatan["pilihan"]
-	for i in pilihan.size():
-		if peti_salah[i]:
+	for i in label_pilihan.size():
+		label_pilihan[i].visible = i < pilihan.size()
+		if i >= pilihan.size():
 			continue
-		teks += "%s. %s\n" % [char(65 + i), pilihan[i]]
-	return teks + ("Letakkan peti di RAK MUATAN." if bawaan >= 0 else "Angkat peti jawaban yang benar.")
+		label_pilihan[i].text = "%s. %s" % [char(65 + i), pilihan[i]]
+		label_pilihan[i].modulate.a = 0.35 if peti_salah[i] else 1.0
+	label_petunjuk.text = "Letakkan peti di RAK MUATAN" if bawaan >= 0 else "Angkat peti jawaban yang benar"
 
 func _jumlah_salah_peti() -> int:
 	var n := 0
@@ -1007,11 +1032,13 @@ func _bangun_panel_sandi(s: float) -> Control:
 	akar.color = Color(0, 0, 0, 0.55)
 	akar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var kotak := PanelContainer.new()
-	kotak.add_theme_stylebox_override("panel", _gaya(Color("3b2412"), Color("c9a227")))
-	kotak.set_anchors_preset(Control.PRESET_CENTER)
+	kotak.name = "Kotak"
+	kotak.add_theme_stylebox_override("panel", Tema.gaya(Color("3b2412"), 28, Color("c9a227"), 3, 22, 26, 18))
 	kotak.custom_minimum_size = Vector2(460.0 * s, 0)
-	kotak.position = Vector2(-230.0 * s, -200.0 * s)
-	akar.add_child(kotak)
+	var tengahkan := CenterContainer.new()
+	tengahkan.set_anchors_preset(Control.PRESET_FULL_RECT)
+	akar.add_child(tengahkan)
+	tengahkan.add_child(kotak)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", int(10 * s))
 	kotak.add_child(v)
@@ -1031,6 +1058,9 @@ func _bangun_panel_sandi(s: float) -> Control:
 		var kol := VBoxContainer.new()
 		var naik := Button.new()
 		naik.text = "▲"
+		naik.add_theme_font_override("font", Huruf.tebal_lengkap())
+		naik.add_theme_font_size_override("font_size", int(22 * s))
+		Tema.hidupkan(naik)
 		naik.custom_minimum_size = Vector2(80.0 * s, 56.0 * s)
 		naik.pressed.connect(_ubah_sandi.bind(i, 1))
 		kol.add_child(naik)
@@ -1043,6 +1073,9 @@ func _bangun_panel_sandi(s: float) -> Control:
 		label_sandi.append(l)
 		var turun := Button.new()
 		turun.text = "▼"
+		turun.add_theme_font_override("font", Huruf.tebal_lengkap())
+		turun.add_theme_font_size_override("font_size", int(22 * s))
+		Tema.hidupkan(turun)
 		turun.custom_minimum_size = Vector2(80.0 * s, 56.0 * s)
 		turun.pressed.connect(_ubah_sandi.bind(i, -1))
 		kol.add_child(turun)
@@ -1053,11 +1086,17 @@ func _bangun_panel_sandi(s: float) -> Control:
 	v.add_child(bawah)
 	var buka := Button.new()
 	buka.text = "Buka"
+	buka.theme_type_variation = "TombolUtama"
+	buka.add_theme_font_size_override("font_size", int(20 * s))
+	Tema.hidupkan(buka)
 	buka.custom_minimum_size = Vector2(150.0 * s, 56.0 * s)
 	buka.pressed.connect(_coba_sandi)
 	bawah.add_child(buka)
 	var tutup := Button.new()
 	tutup.text = "Nanti saja"
+	tutup.theme_type_variation = "TombolMerah"
+	tutup.add_theme_font_size_override("font_size", int(20 * s))
+	Tema.hidupkan(tutup)
 	tutup.custom_minimum_size = Vector2(150.0 * s, 56.0 * s)
 	tutup.pressed.connect(func() -> void:
 		panel_sandi.visible = false
@@ -1219,17 +1258,18 @@ func _buat_karang() -> void:
 	_hapus_karang()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	var bahan := Rakit.bahan_warna(0.95)
+	var bahan := BahanAlam.batu(0.95)
+	var bahan_pelampung := Rakit.bahan_warna(0.5)
 	var bentuk: Array[ArrayMesh] = []
 	for i in 3:
 		var st := Rakit.baru()
 		for k in 4:
 			Rakit.gumpal(st, Vector3(rng.randf_range(-2.4, 2.4), rng.randf_range(-1.0, 1.5), rng.randf_range(-3, 3)), Vector3(rng.randf_range(2.5, 4.0), rng.randf_range(2.0, 4.0), rng.randf_range(2.5, 4.2)), Color("4b4f55").lightened(rng.randf() * 0.15), rng)
-		bentuk.append(st.commit())
+		bentuk.append(Rakit.selesai(st))
 	var pelampung := Rakit.baru()
 	Rakit.tabung(pelampung, [Vector3(0, -0.6, 0), Vector3(0, 1.6, 0)], [1.0, 0.8], 10, Color("dc2626"))
 	Rakit.tabung(pelampung, [Vector3(0, 1.6, 0), Vector3(0, 3.6, 0)], [0.8, 0.25], 10, Color.WHITE)
-	var bentuk_pelampung := pelampung.commit()
+	var bentuk_pelampung := Rakit.selesai(pelampung)
 	var d := 80.0
 	var deret := 0
 	var celah := 0.0
@@ -1243,8 +1283,8 @@ func _buat_karang() -> void:
 			if absf(g) > BATAS_GESER + JARI_TABRAK:
 				continue
 			_taruh_laut(bentuk[rng.randi() % 3], bahan, d, g, rng.randf() * TAU)
-		_taruh_laut(bentuk_pelampung, bahan, d - 9.0, celah - 6.5, 0.0)
-		_taruh_laut(bentuk_pelampung, bahan, d - 9.0, celah + 6.5, 0.0)
+		_taruh_laut(bentuk_pelampung, bahan_pelampung, d - 9.0, celah - 6.5, 0.0)
+		_taruh_laut(bentuk_pelampung, bahan_pelampung, d - 9.0, celah + 6.5, 0.0)
 		karang.append({"d": kemudi_mulai + d, "g": celah, "kena": false})
 		d += JARAK_DERET
 		deret += 1
@@ -1361,7 +1401,7 @@ func _segarkan_tujuan() -> void:
 				teks = "Berlayar ke Pulau Misteri  ·  %d m" % sisa
 			if int(tugas["muatan"]) < 3 and kapal.lokal(pemain.global_position).y < KapalPinisi.DEK_Y - 0.8 and not soal_muatan.is_empty():
 				kartu.visible = true
-				label_kartu.text = _teks_papan()
+				_isi_kartu()
 			if tugas["navigasi"] and kemajuan() >= BATAS_TUNGGU - 0.01 and not _tugas_awak_beres():
 				teks = "Kapal menunggu: " + teks
 				if not umum_tunggu:

@@ -43,6 +43,11 @@ var jeda_reaksi := 0.0
 var prioritas_reaksi := 0
 var pos_lalu := Vector3.ZERO
 var pos_kini := Vector3.ZERO
+var arah_lalu := 0.0
+var arah_kini := 0.0
+var normal_kini := Vector3.UP
+var lama_udara := 0.0
+var jatuh := 0.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -67,6 +72,8 @@ func tempatkan(t: Transform3D, arah: float) -> void:
 	global_transform = t
 	pos_lalu = t.origin
 	pos_kini = t.origin
+	arah_lalu = arah
+	arah_kini = arah
 	heading = arah
 	rotation.y = arah
 	kecepatan = 0.0
@@ -116,10 +123,32 @@ func saat_benturan(kekuatan: float, titik: Vector3, normal: Vector3, lawan: Node
 func kecepatan_puncak() -> float:
 	return stats.boost_kecepatan if waktu_boost > 0.0 else stats.kecepatan_maks
 
-func _process(_dt: float) -> void:
-	if not is_physics_processing() or pos_lalu.distance_squared_to(pos_kini) > 64.0:
-		return
-	visual.global_position = pos_lalu.lerp(pos_kini, Engine.get_physics_interpolation_fraction())
+func arah_tampil() -> float:
+	if not is_physics_processing():
+		return heading
+	return lerp_angle(arah_lalu, arah_kini, Engine.get_physics_interpolation_fraction())
+
+func _process(dt: float) -> void:
+	if is_physics_processing() and pos_lalu.distance_squared_to(pos_kini) <= 64.0:
+		visual.global_position = pos_lalu.lerp(pos_kini, Engine.get_physics_interpolation_fraction())
+	else:
+		visual.global_position = global_position
+	if visual is KartRig:
+		(visual as KartRig).perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal_kini, arah_tampil(), waktu_boost > 0.0, kontrol.brake > 0.3)
+
+func _ukur_visual(di_lantai: bool, dt: float) -> void:
+	if di_lantai:
+		if lama_udara > 0.12 and visual is KartRig:
+			(visual as KartRig).hentak(clampf(-jatuh / 14.0, 0.15, 1.0))
+		lama_udara = 0.0
+		jatuh = 0.0
+	else:
+		lama_udara += dt
+		jatuh = minf(jatuh, velocity.y)
+	if visual is KartRig:
+		var kam := get_viewport().get_camera_3d()
+		var dekat := ai == null or (kam != null and kam.global_position.distance_squared_to(global_position) < 1600.0)
+		(visual as KartRig).ukur_tanah(get_world_3d().direct_space_state, global_position, lama_udara > 0.05, dekat)
 
 func _physics_process(dt: float) -> void:
 	if ai != null:
@@ -144,14 +173,15 @@ func _physics_process(dt: float) -> void:
 	_hitung_kecepatan(dt)
 	_hitung_kemudi(dt, di_lantai)
 	_gerakkan(dt, di_lantai)
-	var normal := get_floor_normal() if di_lantai else Vector3.UP
+	normal_kini = get_floor_normal() if di_lantai else normal_kini.lerp(Vector3.UP, 1.0 - exp(-2.5 * dt)).normalized()
 	pos_lalu = pos_kini
 	pos_kini = global_position
-	visual.global_position = global_position
-	if visual is KartRig:
-		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading, waktu_boost > 0.0, kontrol.brake > 0.3)
-	else:
-		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal, heading)
+	arah_lalu = arah_kini
+	arah_kini = heading
+	_ukur_visual(di_lantai, dt)
+	if visual is KartVisual:
+		visual.global_position = global_position
+		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal_kini, heading)
 
 func _hitung_kecepatan(dt: float) -> void:
 	var puncak := kecepatan_puncak()

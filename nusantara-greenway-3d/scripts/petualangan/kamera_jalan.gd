@@ -6,6 +6,8 @@ const TINGGI_SASARAN := 1.55
 const SUDUT_TURUN := 0.3
 const PITCH_MIN := 0.12
 const PITCH_MAKS := 0.52
+const PITCH_INTIP := 0.5
+const JARAK_INTIP := 8.0
 
 var sasaran: KarakterJalan
 var yaw := 0.0
@@ -19,17 +21,31 @@ var fokus := Vector3.ZERO
 var sorotan := false
 var paku := Transform3D.IDENTITY
 var jarak_kini := JARAK
+var titik_intip := Vector3.INF
 
 func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	lepas_kendaraan()
 	sasaran = k
 	sorotan = false
+	titik_intip = Vector3.INF
 	yaw = arah_yaw
 	dari = awal
 	baur = 0.0
 	lama_baur = maxf(durasi, 0.01)
 	fokus = k.global_position + Vector3.UP * TINGGI_SASARAN
 	global_transform = awal
+
+func intip_pagar() -> void:
+	titik_intip = sasaran.global_position
+	pitch = PITCH_INTIP
+
+func _pitch_santai() -> float:
+	if not titik_intip.is_finite():
+		return SUDUT_TURUN
+	var jauh := sasaran.global_position.distance_to(titik_intip)
+	if jauh > JARAK_INTIP:
+		titik_intip = Vector3.INF
+	return lerpf(PITCH_INTIP, SUDUT_TURUN, smoothstep(1.5, JARAK_INTIP, jauh))
 
 func lepas_kendaraan() -> void:
 	pass
@@ -61,7 +77,7 @@ func _process(dt: float) -> void:
 		var belakang := atan2(-v.x, -v.z)
 		yaw = lerp_angle(yaw, belakang, 1.0 - exp(-1.2 * dt))
 	if tunda_ikut <= 0.0:
-		pitch = lerpf(pitch, SUDUT_TURUN, 1.0 - exp(-2.0 * dt))
+		pitch = lerpf(pitch, _pitch_santai(), 1.0 - exp(-2.0 * dt))
 	sasaran.yaw_kamera = yaw
 	fokus = fokus.lerp(sasaran.posisi_tampil() + Vector3.UP * TINGGI_SASARAN, 1.0 - exp(-10.0 * dt))
 	var arah := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))

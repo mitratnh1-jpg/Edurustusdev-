@@ -19,9 +19,7 @@ const CONTOH := [
 static func muat() -> Dictionary:
 	var mentah := ""
 	if OS.has_feature("web"):
-		var hasil = JavaScriptBridge.eval("(function(){try{return localStorage.getItem('%s')||''}catch(e){return ''}})()" % KUNCI_WEB, true)
-		if typeof(hasil) == TYPE_STRING:
-			mentah = hasil
+		mentah = JedaWeb.simpanan(KUNCI_WEB)
 	elif FileAccess.file_exists(BERKAS_UJI):
 		mentah = FileAccess.get_file_as_string(BERKAS_UJI)
 	var data := urai(mentah)

@@ -5,12 +5,15 @@ signal lanjut_ditekan
 signal ke_menu
 signal aksi_ditekan
 
-const BATAS_ATAS_PX := 96.0
+const RUANG_KELUAR := 194.0
 
 var karakter: KarakterJalan
 var kamera: KameraJalan
 var kanvas: Control
 var label_tujuan: Label
+var kotak_tujuan: PanelContainer
+var isi_tujuan := ""
+var kotak_xp: PanelContainer
 var label_xp: Label
 var spanduk: PanelContainer
 var teks_spanduk: Label
@@ -33,6 +36,7 @@ var lompat_jari := -1
 var tikus_putar := false
 var aksi_teks := ""
 var aksi_jari := -1
+var gaya_aksi := Tema.gaya(Color("d97706"), 30, Color(1, 1, 1, 0.55), 2, 8, 0, 0)
 var tanpa_lompat := false:
 	set(nilai):
 		tanpa_lompat = nilai
@@ -72,19 +76,21 @@ func _ready() -> void:
 	kanvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kanvas.draw.connect(_gambar)
 	add_child(kanvas)
-	label_tujuan = Label.new()
-	label_tujuan.position = Vector2(24, 20)
-	label_tujuan.add_theme_font_size_override("font_size", 26)
-	label_tujuan.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	label_tujuan.add_theme_constant_override("outline_size", 8)
-	add_child(label_tujuan)
-	label_xp = Label.new()
-	label_xp.position = Vector2(24, 58)
-	label_xp.add_theme_font_size_override("font_size", 22)
-	label_xp.add_theme_color_override("font_color", Color("fde68a"))
-	label_xp.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	label_xp.add_theme_constant_override("outline_size", 6)
-	add_child(label_xp)
+	kotak_tujuan = PanelContainer.new()
+	kotak_tujuan.add_theme_stylebox_override("panel", Tema.gaya(Tema.MALAM, 22, Tema.GARIS, 1, 8, 18, 7))
+	kotak_tujuan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(kotak_tujuan)
+	label_tujuan = Tema.judul("", 21)
+	kotak_tujuan.add_child(label_tujuan)
+	kotak_tujuan.visible = false
+	kotak_xp = PanelContainer.new()
+	kotak_xp.add_theme_stylebox_override("panel", Tema.gaya(Color(0.6, 0.38, 0.02, 0.88), 18, Color(1, 1, 1, 0.25), 1, 6, 16, 4))
+	kotak_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(kotak_xp)
+	label_xp = Tema.judul("XP 0", 18)
+	kotak_xp.add_child(label_xp)
+	get_viewport().size_changed.connect(_tata)
+	_tata()
 	layar_hitam = ColorRect.new()
 	layar_hitam.color = Color(0, 0, 0, 0)
 	layar_hitam.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -93,32 +99,31 @@ func _ready() -> void:
 	_bangun_spanduk()
 	_bangun_akhir()
 
+func _tata() -> void:
+	var aman := Tema.aman()
+	kotak_tujuan.position = Vector2(16 + aman.x, 14 + aman.y)
+	_susun_tujuan()
+	kanvas.queue_redraw()
+
 func _bangun_spanduk() -> void:
 	spanduk = PanelContainer.new()
 	spanduk.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	spanduk.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	spanduk.offset_top = 110
-	var gaya := StyleBoxFlat.new()
-	gaya.bg_color = Color(0.08, 0.1, 0.16, 0.82)
-	gaya.border_color = Color("fbbf24")
-	gaya.set_border_width_all(3)
-	gaya.set_corner_radius_all(14)
-	gaya.content_margin_left = 28
-	gaya.content_margin_right = 28
-	gaya.content_margin_top = 14
-	gaya.content_margin_bottom = 14
-	spanduk.add_theme_stylebox_override("panel", gaya)
+	spanduk.offset_top = 74
+	spanduk.add_theme_stylebox_override("panel", Tema.gaya(Color(0.055, 0.09, 0.19, 0.9), 26, Color(0.99, 0.83, 0.3, 0.55), 2, 16, 28, 11))
+	spanduk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var kolom := VBoxContainer.new()
 	teks_spanduk = Label.new()
 	teks_spanduk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	teks_spanduk.add_theme_font_size_override("font_size", 34)
+	teks_spanduk.add_theme_font_override("font", Huruf.tebal())
+	teks_spanduk.add_theme_font_size_override("font_size", 28)
 	teks_spanduk.add_theme_color_override("font_color", Color("fde68a"))
 	kolom.add_child(teks_spanduk)
 	sub_spanduk = Label.new()
 	sub_spanduk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub_spanduk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub_spanduk.custom_minimum_size = Vector2(560, 0)
-	sub_spanduk.add_theme_font_size_override("font_size", 22)
+	sub_spanduk.add_theme_font_size_override("font_size", 20)
 	kolom.add_child(sub_spanduk)
 	spanduk.add_child(kolom)
 	spanduk.visible = false
@@ -135,23 +140,53 @@ func _bangun_akhir() -> void:
 	teks_akhir = RichTextLabel.new()
 	teks_akhir.bbcode_enabled = true
 	teks_akhir.fit_content = true
-	teks_akhir.custom_minimum_size = Vector2(460, 160)
 	kolom.add_child(teks_akhir)
+	var baris := HBoxContainer.new()
+	baris.add_theme_constant_override("separation", 14)
+	kolom.add_child(baris)
 	tombol_lanjut = Button.new()
 	tombol_lanjut.text = "Jelajahi lagi"
-	tombol_lanjut.custom_minimum_size = Vector2(0, 60)
+	tombol_lanjut.theme_type_variation = "TombolUtama"
 	tombol_lanjut.pressed.connect(func() -> void: lanjut_ditekan.emit())
-	kolom.add_child(tombol_lanjut)
+	baris.add_child(tombol_lanjut)
 	var menu := Button.new()
 	menu.text = "Pilih karakter"
-	menu.custom_minimum_size = Vector2(0, 60)
 	menu.pressed.connect(func() -> void: ke_menu.emit())
-	kolom.add_child(menu)
+	baris.add_child(menu)
+	for b: Button in [tombol_lanjut, menu]:
+		b.custom_minimum_size = Vector2(0, 58)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 21)
+		Tema.hidupkan(b)
 	panel_akhir.add_child(kolom)
 	add_child(panel_akhir)
 
 func tujuan(teks: String) -> void:
-	label_tujuan.text = teks
+	if isi_tujuan == teks:
+		return
+	isi_tujuan = teks
+	_susun_tujuan()
+	kanvas.queue_redraw()
+
+func _susun_tujuan() -> void:
+	var huruf := label_tujuan.get_theme_font("font")
+	var ukuran := label_tujuan.get_theme_font_size("font_size")
+	var muat := get_viewport().get_visible_rect().size.x * 0.5 - kotak_tujuan.position.x - RUANG_KELUAR
+	var baris := PackedStringArray([""])
+	for kata in isi_tujuan.split(" "):
+		var akhir := baris.size() - 1
+		var coba := kata if baris[akhir] == "" else baris[akhir] + " " + kata
+		if baris[akhir] != "" and huruf.get_string_size(coba, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x > muat:
+			baris.append(kata)
+		else:
+			baris[akhir] = coba
+	label_tujuan.text = "\n".join(baris)
+	kotak_tujuan.visible = isi_tujuan != ""
+	kotak_tujuan.reset_size()
+	var tinggi := kotak_tujuan.get_combined_minimum_size().y if isi_tujuan != "" else 44.0
+	kotak_xp.position = kotak_tujuan.position + Vector2(0, maxf(tinggi, 44.0) + 8.0)
+	if spanduk != null:
+		spanduk.offset_top = maxf(74.0, kotak_tujuan.position.y + tinggi + 10.0)
 
 func penunjuk(ke: Vector3) -> void:
 	penunjuk_aktif = true
@@ -175,15 +210,15 @@ func arah_penunjuk() -> Vector2:
 	var kanan := Vector3(cos(kamera.yaw), 0.0, -sin(kamera.yaw))
 	return Vector2(d.dot(kanan), -d.dot(depan)).normalized()
 
-func _gambar_penunjuk(s: float) -> void:
+func _gambar_penunjuk() -> void:
 	var arah := arah_penunjuk()
 	if arah == Vector2.ZERO:
 		return
-	var ukuran := label_tujuan.get_minimum_size()
-	var pusat := label_tujuan.position + Vector2(ukuran.x + 40.0 * s, ukuran.y * 0.5)
-	var r := 26.0 * s
-	kanvas.draw_circle(pusat, r, Color(0, 0, 0, 0.45))
-	kanvas.draw_arc(pusat, r, 0.0, TAU, 32, Color("f2c230"), 2.5 * s)
+	var r := 25.0
+	var ukuran := kotak_tujuan.get_combined_minimum_size()
+	var pusat := kotak_tujuan.position + Vector2(ukuran.x + r + 12.0, ukuran.y * 0.5)
+	kanvas.draw_circle(pusat, r, Tema.MALAM, true, -1.0, true)
+	kanvas.draw_arc(pusat, r, 0.0, TAU, 40, Tema.EMAS, 2.5, true)
 	var tegak := Vector2(-arah.y, arah.x)
 	var titik := PackedVector2Array([
 		pusat + arah * r * 0.78,
@@ -191,21 +226,31 @@ func _gambar_penunjuk(s: float) -> void:
 		pusat - arah * r * 0.15,
 		pusat - arah * r * 0.45 - tegak * r * 0.55,
 	])
-	kanvas.draw_colored_polygon(titik, Color("f2c230"))
+	kanvas.draw_colored_polygon(titik, Tema.EMAS)
+	titik.append(titik[0])
+	kanvas.draw_polyline(titik, Tema.EMAS, 2.0, true)
 
 func xp(nilai: int) -> void:
 	label_xp.text = "XP %d" % nilai
+	kotak_xp.reset_size()
 
 func umumkan(judul: String, isi: String, lama := 4.5) -> void:
 	teks_spanduk.text = judul
 	sub_spanduk.text = isi
 	spanduk.visible = true
+	spanduk.reset_size()
 	spanduk.modulate.a = 1.0
+	spanduk.pivot_offset = Vector2(spanduk.size.x / 2.0, 0.0)
+	spanduk.scale = Vector2(0.92, 0.92)
+	create_tween().tween_property(spanduk, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	waktu_spanduk = lama
 
 func tampil_akhir(teks: String) -> void:
 	teks_akhir.text = teks
+	teks_akhir.custom_minimum_size = Vector2(clampf(get_viewport().get_visible_rect().size.x - 120.0, 300.0, 780.0), 0)
 	panel_akhir.visible = true
+	panel_akhir.reset_size()
+	Tema.muncul(panel_akhir)
 
 func gelap(nilai: float) -> void:
 	layar_hitam.color.a = clampf(nilai, 0.0, 1.0)
@@ -217,7 +262,7 @@ func _skala() -> float:
 func posisi_lompat() -> Vector2:
 	var u := get_viewport().get_visible_rect().size
 	var s := _skala()
-	return Vector2(u.x - 140.0 * s, u.y - 150.0 * s)
+	return Vector2(u.x - Tema.aman().z - 140.0 * s, u.y - 150.0 * s)
 
 func atur_aksi(teks: String) -> void:
 	if teks == aksi_teks:
@@ -256,7 +301,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
-			if e.position.y < BATAS_ATAS_PX and e.position.x > u.x - 460.0:
+			if TouchControls.di_pengaturan(e.position):
 				return
 			if aksi_teks != "" and aksi_jari == -1 and kotak_aksi().grow(14.0).has_point(e.position):
 				aksi_jari = e.index
@@ -295,10 +340,12 @@ func _input(event: InputEvent) -> void:
 			kamera.putar(g.x * 0.006, g.y * 0.002)
 	elif event is InputEventMouseButton:
 		var m := event as InputEventMouseButton
+		if m.pressed and TouchControls.di_pengaturan(m.position):
+			return
 		if m.pressed and m.button_index == MOUSE_BUTTON_LEFT and aksi_teks != "" and kotak_aksi().has_point(m.position):
 			_tekan_aksi()
 			return
-		if m.button_index == MOUSE_BUTTON_RIGHT or (m.button_index == MOUSE_BUTTON_LEFT and m.position.x > u.x * 0.5 and m.position.y > BATAS_ATAS_PX):
+		if m.button_index == MOUSE_BUTTON_RIGHT or (m.button_index == MOUSE_BUTTON_LEFT and m.position.x > u.x * 0.5):
 			tikus_putar = m.pressed
 	elif event is InputEventMouseMotion and tikus_putar and kamera != null:
 		var mm := event as InputEventMouseMotion
@@ -332,36 +379,25 @@ func _gambar() -> void:
 	if karakter == null:
 		return
 	var s := _skala()
-	_gambar_penunjuk(s)
+	_gambar_penunjuk()
 	var r := jari_stik()
 	if stik_jari != -1:
-		kanvas.draw_circle(stik_pusat, r, Color(1, 1, 1, 0.16))
-		kanvas.draw_arc(stik_pusat, r, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 3.0)
-		kanvas.draw_circle(stik_pusat + stik_arah * r, 34.0 * s, Color(1, 1, 1, 0.65))
+		Tema.stik(kanvas, stik_pusat, r, stik_arah * r, 36.0 * s, true)
 	else:
-		var u := get_viewport().get_visible_rect().size
-		var p := Vector2(150.0 * s, u.y - 130.0 * s)
-		kanvas.draw_arc(p, r, 0.0, TAU, 48, Color(1, 1, 1, 0.25), 3.0)
-		kanvas.draw_circle(p, 34.0 * s, Color(1, 1, 1, 0.25))
-	var font := ThemeDB.fallback_font
+		Tema.stik(kanvas, Vector2(150.0 * s + Tema.aman().x, get_viewport().get_visible_rect().size.y - 130.0 * s), r, Vector2.ZERO, 36.0 * s, false)
 	if aksi_teks != "":
 		var ka := kotak_aksi()
-		var warna_aksi := Color("f59e0b")
-		warna_aksi.a = 0.95 if aksi_jari != -1 else 0.82
-		var jari_sudut := ka.size.y / 2.0
-		kanvas.draw_circle(ka.position + Vector2(jari_sudut, jari_sudut), jari_sudut, warna_aksi)
-		kanvas.draw_circle(ka.end - Vector2(jari_sudut, jari_sudut), jari_sudut, warna_aksi)
-		kanvas.draw_rect(Rect2(ka.position + Vector2(jari_sudut, 0), ka.size - Vector2(jari_sudut * 2.0, 0)), warna_aksi)
+		if aksi_jari != -1:
+			ka = ka.grow(-3.0 * s)
+		gaya_aksi.set_corner_radius_all(int(ka.size.y / 2.0))
+		gaya_aksi.bg_color = Color("b45309") if aksi_jari != -1 else Color("d97706")
+		kanvas.draw_style_box(gaya_aksi, ka)
 		var ua := int(24.0 * s)
-		var la := font.get_string_size(aksi_teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ua).x
-		kanvas.draw_string(font, ka.get_center() + Vector2(-la / 2.0, ua * 0.35), aksi_teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ua, Color.WHITE)
+		var lebar := Huruf.tebal().get_string_size(aksi_teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ua).x
+		if lebar > ka.size.x - 24.0 * s:
+			ua = maxi(int(float(ua) * (ka.size.x - 24.0 * s) / lebar), 12)
+		Tema.teks_tengah(kanvas, ka.get_center(), aksi_teks, ua)
 	if tanpa_lompat:
 		return
-	var pl := posisi_lompat()
-	var isi := Color("38bdf8")
-	isi.a = 0.75 if lompat_jari != -1 else 0.4
-	kanvas.draw_circle(pl, radius_lompat(), isi)
-	kanvas.draw_arc(pl, radius_lompat(), 0.0, TAU, 40, Color(1, 1, 1, 0.8), 4.0)
-	var ukuran := int(24.0 * s)
-	var lebar := font.get_string_size("LOMPAT", HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x
-	kanvas.draw_string(font, pl + Vector2(-lebar / 2.0, ukuran * 0.35), "LOMPAT", HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran, Color.WHITE)
+	Tema.bulatan(kanvas, posisi_lompat(), radius_lompat(), Color("0284c7"), lompat_jari != -1)
+	Tema.teks_tengah(kanvas, posisi_lompat(), "LOMPAT", int(24.0 * s))

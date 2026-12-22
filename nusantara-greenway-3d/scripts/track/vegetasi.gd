@@ -4,20 +4,27 @@ extends Node3D
 const GRUP_HEMAT := "kurangi_hemat"
 const PETAK := 110.0
 const JARAK_TAMPAK := 360.0
+const JARAK_RINCI := 135.0
+const SELA_RINCI := 6.0
 
 var trek: TrackBuilder
 var hindari: Array = []
 var rng := RandomNumberGenerator.new()
 var jumlah_tanam := {}
+var kampung: KampungNusantara
+var tanaman_kampung := {}
 
-func bangun(t: TrackBuilder, zona_hindari: Array) -> void:
+func bangun(t: TrackBuilder, zona_hindari: Array, desa: KampungNusantara) -> void:
 	trek = t
 	hindari = zona_hindari
+	kampung = desa
+	tanaman_kampung = desa.tanaman()
 	rng.seed = 20261221
-	var kelapa := [_mesh_kelapa(9.5, 0.9), _mesh_kelapa(11.5, 1.6), _mesh_kelapa(8.0, 0.4)]
-	var pisang := [_mesh_pisang(2.4), _mesh_pisang(1.9)]
-	var rindang := [_mesh_rindang(false), _mesh_rindang(false), _mesh_rindang(true)]
-	var bambu := [_mesh_bambu(10), _mesh_bambu(8)]
+	var benih := [rng.randi(), rng.randi()]
+	var kelapa := Rakit.dua_rinci(func() -> Array: return [_mesh_kelapa(9.5, 0.9), _mesh_kelapa(11.5, 1.6), _mesh_kelapa(8.0, 0.4)])
+	var pisang := Rakit.dua_rinci(func() -> Array: return [_mesh_pisang(2.4), _mesh_pisang(1.9)])
+	var rindang := Rakit.dua_rinci(func() -> Array: return [_mesh_rindang(false, benih[0]), _mesh_rindang(false, benih[1]), _mesh_rindang(true)])
+	var bambu := Rakit.dua_rinci(func() -> Array: return [_mesh_bambu(10), _mesh_bambu(8)])
 	_tanam("kelapa", kelapa, 84, 0.5, 22.0, 0.85, 1.15)
 	_tanam("pisang", pisang, 54, 0.5, 18.0, 0.9, 1.25)
 	_tanam("rindang", rindang, 120, 8.0, 300.0, 0.8, 1.3)
@@ -39,9 +46,13 @@ func _boleh(x: float, z: float, dekat: float, jauh: float) -> bool:
 	return d > dekat and d < jauh
 
 func _tanam(nama: String, meshes: Array, total: int, dekat: float, jauh: float, s_min: float, s_maks: float) -> void:
+	var ragam: int = meshes[0].size()
 	var per: Array = []
-	for m in meshes:
+	for m in ragam:
 		per.append([])
+	var titipan: Array = tanaman_kampung.get(nama, [])
+	for i in titipan.size():
+		per[i % ragam].append(titipan[i])
 	var coba := 0
 	var n := 0
 	while n < total and coba < total * 60:
@@ -59,14 +70,16 @@ func _tanam(nama: String, meshes: Array, total: int, dekat: float, jauh: float, 
 			continue
 		var s := rng.randf_range(s_min, s_maks)
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.92, 1.08), s))
-		per[n % meshes.size()].append(Transform3D(b, Vector3(x, trek.tanah_y() - 0.15, z)))
+		if not kampung.memuat(x, z):
+			per[n % ragam].append(Transform3D(b, Vector3(x, trek.tanah_y() - 0.15, z)))
 		n += 1
 	jumlah_tanam[nama] = n
 	_pasang(meshes, per)
 
 func _tanam_pantai(meshes: Array, total: int) -> void:
+	var ragam: int = meshes[0].size()
 	var per: Array = []
-	for m in meshes:
+	for m in ragam:
 		per.append([])
 	var n := 0
 	var coba := 0
@@ -88,36 +101,54 @@ func _tanam_pantai(meshes: Array, total: int) -> void:
 		var a := Jembatan.arah_laut()
 		var condong := Basis(Vector3(-a.z, 0, a.x), rng.randf_range(0.05, 0.2))
 		var b := (condong * Basis(Vector3.UP, rng.randf() * TAU)).scaled(Vector3(s, s, s))
-		per[n % meshes.size()].append(Transform3D(b, p))
+		per[n % ragam].append(Transform3D(b, p))
 		n += 1
 	jumlah_tanam["kelapa_pantai"] = n
 	_pasang(meshes, per)
 
 func _pasang(meshes: Array, per: Array) -> void:
-	for k in meshes.size():
+	for k in per.size():
 		var petak := {}
 		for t: Transform3D in per[k]:
 			var kunci := Vector2i(floori(t.origin.x / PETAK), floori(t.origin.z / PETAK))
 			if not petak.has(kunci):
 				petak[kunci] = []
 			petak[kunci].append(t)
-		for kunci in petak:
-			var daftar: Array = petak[kunci]
+		for kunci: Vector2i in petak:
 			var pusat := Vector3((kunci.x + 0.5) * PETAK, trek.tanah_y(), (kunci.y + 0.5) * PETAK)
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = meshes[k]
-			mm.instance_count = daftar.size()
-			for i in daftar.size():
-				var t: Transform3D = daftar[i]
-				mm.set_instance_transform(i, Transform3D(t.basis, t.origin - pusat))
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.position = pusat
-			mmi.visibility_range_end = JARAK_TAMPAK
-			mmi.visibility_range_end_margin = 20.0
-			mmi.add_to_group(GRUP_HEMAT)
-			add_child(mmi)
+			pasang_petak(self, [meshes[0][k], meshes[1][k]], petak[kunci], pusat, JARAK_RINCI, JARAK_TAMPAK, true)
+
+static func pasang_kelompok(induk: Node3D, mesh: Mesh, isi: Array, pusat: Vector3, bayangan: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = isi.size()
+	for i in isi.size():
+		var t: Transform3D = isi[i]
+		mm.set_instance_transform(i, Transform3D(t.basis, t.origin - pusat))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.position = pusat
+	if not bayangan:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.add_to_group(GRUP_HEMAT)
+	induk.add_child(mmi)
+	return mmi
+
+static func pasang_petak(induk: Node3D, meshes: Array, isi: Array, pusat: Vector3, batas: float, tampak: float, bayangan: bool, utuh: GeometryInstance3D = null) -> void:
+	var rinci := pasang_kelompok(induk, meshes[0], isi, pusat, bayangan)
+	rinci.visibility_range_end = batas
+	rinci.visibility_range_end_margin = SELA_RINCI
+	var jauh := pasang_kelompok(induk, meshes[1], isi, pusat, bayangan)
+	jauh.visibility_range_begin = batas
+	jauh.visibility_range_begin_margin = SELA_RINCI
+	jauh.visibility_range_end = tampak
+	jauh.visibility_range_end_margin = 15.0
+	var kotak := rinci.multimesh.get_aabb()
+	for mmi: MultiMeshInstance3D in [rinci, jauh]:
+		mmi.custom_aabb = kotak
+		if utuh != null:
+			mmi.visibility_parent = mmi.get_path_to(utuh)
 
 static func terapkan_hemat(pohon: SceneTree, hemat: bool) -> void:
 	for n in pohon.get_nodes_in_group(GRUP_HEMAT):
@@ -131,7 +162,7 @@ func _gabung(permukaan: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for p in permukaan:
 		var st: SurfaceTool = p[0]
-		st.commit(mesh)
+		Rakit.selesai(st, mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, p[1])
 	return mesh
 
@@ -141,14 +172,15 @@ func _mesh_kelapa(tinggi: float, condong: float) -> ArrayMesh:
 	var batang := Rakit.baru()
 	var jalur := []
 	var jari := []
-	for i in 11:
-		var t := float(i) / 10.0
+	var ruas := 4 if Rakit.ringan else 10
+	for i in ruas + 1:
+		var t := float(i) / float(ruas)
 		jalur.append(Vector3(condong * t * t * 1.6, tinggi * t, condong * sin(t * 2.0) * 0.3))
 		jari.append(lerpf(0.3, 0.19, t) + (0.14 if i == 0 else 0.0))
-	for i in 10:
+	for i in ruas:
 		var w := Color("7d6c57") if i % 2 == 0 else Color("6c5c49")
-		Rakit.tabung(batang, [jalur[i], jalur[i + 1]], [jari[i], jari[i + 1]], 7, w.lightened(0.04 * float(i)))
-	var puncak: Vector3 = jalur[10]
+		Rakit.tabung(batang, [jalur[i], jalur[i + 1]], [jari[i], jari[i + 1]], 7, w.lightened(0.4 * float(i) / float(ruas)))
+	var puncak: Vector3 = jalur[ruas]
 	Rakit.gumpal(batang, puncak + Vector3(0, 0.1, 0), Vector3(0.38, 0.32, 0.38), Color("5c6b24"), r, 3, 6)
 	for k in 5:
 		var a := TAU * float(k) / 5.0 + 0.4
@@ -183,25 +215,26 @@ func _mesh_pisang(tinggi: float) -> ArrayMesh:
 		Rakit.daun(daun, Vector3(0, tinggi * 0.7, 0), Vector3(cos(a), -0.6, sin(a)), 1.5, 0.35, 0.4, Color("8a7a3a"), 6, 0.05)
 	return _gabung([[batang, BahanAlam.vegetasi()], [daun, BahanAlam.daun_tropis(9.0, 0.0, 0.35)]])
 
-func _mesh_rindang(lebar: bool) -> ArrayMesh:
+func _mesh_rindang(lebar: bool, benih := 4242) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
-	r.seed = 4242 if lebar else rng.randi()
+	r.seed = benih
 	var st := Rakit.baru()
 	var tinggi := 6.5 if lebar else r.randf_range(5.0, 7.0)
-	Rakit.tabung(st, [Vector3.ZERO, Vector3(0.1, tinggi * 0.5, 0), Vector3(0, tinggi, 0.1)], [0.55, 0.42, 0.32], 7, Color("5b4632"), Color("6b5440"))
+	Rakit.tabung(st, [Vector3.ZERO, Vector3(0.1, tinggi * 0.5, 0), Vector3(0, tinggi, 0.1)], [0.55, 0.42, 0.32], 9, Color("8a745a"), Color("97826a"))
 	for k in 3:
 		var a := TAU * float(k) / 3.0 + r.randf()
 		var ujung := Vector3(cos(a) * (3.5 if lebar else 1.8), tinggi + r.randf_range(0.5, 1.5), sin(a) * (3.5 if lebar else 1.8))
-		Rakit.tabung(st, [Vector3(0, tinggi * 0.75, 0), ujung], [0.25, 0.12], 5, Color("5b4632"))
-	var hijau := [Color("2f6522"), Color("3b7628"), Color("4a8530"), Color("356d24")]
-	var gumpalan := 11 if lebar else 7
+		Rakit.tabung(st, [Vector3(0, tinggi * 0.75, 0), ujung], [0.25, 0.12], 6, Color("8a745a"))
+	var hijau := [Color("4a8433"), Color("569439"), Color("649f42"), Color("4f8b36")]
+	var gumpalan := 11 if lebar else 8
 	for k in gumpalan:
-		var a := r.randf() * TAU
-		var jarak := r.randf_range(0.0, 5.0 if lebar else 2.2)
-		var tengah := Vector3(cos(a) * jarak, tinggi + r.randf_range(0.8, 2.6) - (jarak * 0.15 if lebar else 0.0), sin(a) * jarak)
-		var j := r.randf_range(2.0, 3.0) if lebar else r.randf_range(1.8, 2.8)
-		Rakit.gumpal(st, tengah, Vector3(j, j * (0.55 if lebar else 0.8), j), hijau[k % hijau.size()], r, 5, 9)
-	return _gabung([[st, BahanAlam.vegetasi()]])
+		var a := TAU * float(k) / float(gumpalan) * 1.9 + r.randf_range(-0.3, 0.3)
+		var jarak := (r.randf_range(2.4, 5.0) if lebar else r.randf_range(1.2, 2.3)) if k > 1 else r.randf_range(0.0, 0.7)
+		var naik := r.randf_range(2.0, 2.9) if k < 2 else r.randf_range(0.7, 1.9)
+		var tengah := Vector3(cos(a) * jarak, tinggi + naik - (jarak * 0.15 if lebar else 0.0), sin(a) * jarak)
+		var j := r.randf_range(2.0, 2.9) if lebar else r.randf_range(1.8, 2.6)
+		Rakit.rimbun(st, tengah, Vector3(j, j * (0.62 if lebar else 0.86), j), hijau[k % hijau.size()], r, 3.0)
+	return _gabung([[st, BahanAlam.vegetasi(false)]])
 
 func _mesh_bambu(batang_n: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
@@ -224,5 +257,9 @@ func _mesh_bambu(batang_n: int) -> ArrayMesh:
 			var p: Vector3 = jalur[i]
 			for m in 2:
 				var b := a + r.randf_range(-1.2, 1.2)
-				Rakit.daun(daun, p, Vector3(cos(b), -0.05, sin(b)), r.randf_range(1.0, 1.5), 0.16, 0.25, Color("6f9a2a").lerp(Color("8fae3a"), r.randf()), 4, 0.0)
+				var panjang := r.randf_range(1.0, 1.5)
+				var hijau := Color("6f9a2a").lerp(Color("8fae3a"), r.randf())
+				if Rakit.ringan and (i + m) % 2 == 1:
+					continue
+				Rakit.daun(daun, p, Vector3(cos(b), -0.05, sin(b)), panjang, 0.27 if Rakit.ringan else 0.16, 0.25, hijau, 4, 0.0)
 	return _gabung([[st, BahanAlam.vegetasi()], [daun, BahanAlam.daun_tropis(1.0, 0.0, 0.0)]])

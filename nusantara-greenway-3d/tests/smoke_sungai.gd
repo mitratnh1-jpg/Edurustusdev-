@@ -41,7 +41,7 @@ func _cek_hiasan() -> void:
 	for p in tp.posisi_tanam:
 		dekat = minf(dekat, main.trek.jarak_bebas(p.x, p.z))
 	cek(dekat > TepianSungai.SEPI_TREK - 0.05, "hiasan tepian tidak menutupi sirkuit (%d benda, terdekat %.1f m)" % [n, dekat])
-	cek(tp.get_node_or_null("LumpurTepi") != null and tp.get_node_or_null("RumputTepi") != null, "garis tepi berliku dari lumpur basah dan rumput")
+	cek(tp.get_node_or_null("TanggulSungai") != null, "garis tepi berliku dari lumpur basah dan rumput")
 	var r: RintanganSungai = main.balap_sungai.rintangan
 	cek(r.batu.size() >= 8 and r.kayu.size() >= 2 and r.buaya.size() >= 2 and r.toman.size() >= 1, "rintangan sungai: batu %d, kayu hanyut %d, buaya %d, toman %d" % [r.batu.size(), r.kayu.size(), r.buaya.size(), r.toman.size()])
 	cek(r.kotak.size() == 9, "tiga deret kotak pertanyaan di sungai (%d kotak)" % r.kotak.size())

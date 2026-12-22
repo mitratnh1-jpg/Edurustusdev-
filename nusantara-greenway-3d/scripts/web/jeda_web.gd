@@ -3,6 +3,8 @@ extends Node
 
 const SELANG := 200
 
+static var _halaman: JavaScriptObject
+
 var jeda := false
 var skala_awal := 1.0
 var beku_awal := false
@@ -16,6 +18,25 @@ static func pasang(induk: Node) -> JedaWeb:
 	induk.add_child(j)
 	return j
 
+static func halaman() -> JavaScriptObject:
+	if _halaman == null and OS.has_feature("web"):
+		_halaman = JavaScriptBridge.get_interface("gw")
+	return _halaman
+
+static func kabari_siap() -> void:
+	if halaman() != null:
+		halaman().siap()
+
+static func kabari_menu(ya: bool) -> void:
+	if halaman() != null:
+		halaman().menu(ya)
+
+static func simpanan(kunci: String) -> String:
+	return str(halaman().simpanan(kunci)) if halaman() != null else ""
+
+static func tepi_aman() -> PackedFloat64Array:
+	return str(halaman().aman()).split_floats(",") if halaman() != null else PackedFloat64Array()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -24,7 +45,8 @@ func _process(_dt: float) -> void:
 	if t < cek_berikut:
 		return
 	cek_berikut = t + SELANG
-	atur(str(JavaScriptBridge.eval("window.gwJeda === true ? 1 : 0", true)) == "1")
+	if halaman() != null:
+		atur(int(halaman().jeda) == 1)
 
 func atur(ya: bool) -> void:
 	if ya == jeda:

@@ -12,8 +12,9 @@ func ada_foto(n: String) -> bool:
 	return foto.has(n)
 
 func _initialize() -> void:
-	if FileAccess.file_exists(Petualangan.BERKAS):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Petualangan.BERKAS))
+	var f := FileAccess.open(Petualangan.BERKAS, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"babak": "laut", "xp": 10, "koin": 0, "artefak": [], "karakter": "rutu"}))
+	f.close()
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 
@@ -40,84 +41,22 @@ func _jawab(panel: PanelKuis) -> void:
 		panel._pilih(int(panel.soal["benar"]))
 		panel._lanjut()
 
-func _taruh(f: float) -> void:
-	var l: BabakLaut = main.babak_laut
-	var p: PulauMisteri = main.lingkungan.pulau
-	var q := l.awal_laut.lerp(p.tambat, f)
-	var arah := (p.tambat - l.awal_laut).normalized()
-	l.perahu.tempatkan(Vector3(q.x, l.perahu.global_position.y, q.z), atan2(arah.x, arah.z))
-	l.perahu.kecepatan = arah * 9.0
-
 func _process(_dt: float) -> bool:
 	frame += 1
-	if frame == 3:
-		main.intro_aktif = false
-		main.menu.kuis_aktif = false
-		main.rintangan_aktif = false
-		main.mulai_balapan("rutu")
-	if frame == 12:
-		main.mulai_petualangan()
+	if frame == 4:
+		main.lanjutkan_petualangan()
 	var k: KarakterJalan = main.karakter
-	if k == null or frame < 60:
+	if k == null or frame < 60 or not main.jelajah_pulau.aktif:
 		return false
-	var b: BalapSungai = main.balap_sungai
-	var l: BabakLaut = main.babak_laut
 	var p: PulauMisteri = main.lingkungan.pulau
-	if tahap == 0:
-		if not k.is_physics_processing():
-			return false
-		main.jalur.pemain = null
-		main.jalur.sudah_sampai = true
-		main._mulai_balap_sungai()
-		tahap = 1
-		return false
-	if tahap == 1:
-		if b.tahap == "hitung" or b.tahap == "balap":
-			var h := b.alur.hilir(b.s_finis + 6.0)
-			b.pemain.tempatkan(b.alur.posisi(b.s_finis + 6.0, 0.0), atan2(h.x, h.z))
-			main._mulai_babak_laut()
-			tahap = 2
-			tunggu = 0
-		return false
-	_jawab(l.panel)
 	_jawab(main.jelajah_pulau.panel)
 	_jawab(main.rintangan_pulau.panel)
-	if l.perahu != null and (l.tahap == "muara" or l.tahap == "laut"):
-		main.layar.stik_arah = l.perahu.arah_ke(l.awal_laut if l.tahap == "muara" else p.tambat, 10.0)
-	else:
-		main.layar.stik_arah = Vector2.ZERO
+	main.layar.stik_arah = Vector2.ZERO
 	tunggu += 1
 	match tahap:
-		2:
-			if tunggu == 150:
-				_simpan("intro")
-			if tunggu == 420:
-				_simpan("muara")
-				_taruh(0.45)
-				tahap = 3
-				tunggu = 0
-		3:
-			if tunggu == 200:
-				_simpan("ombak")
-			if tunggu == 330:
-				_simpan("ombak2")
-				_taruh(0.88)
-				tahap = 4
-				tunggu = 0
-		4:
-			if tunggu == 150:
-				_simpan("dekat")
-				var pos := l.perahu.global_position
-				_lihat(pos + Vector3(-20, 9, 18), pos + Vector3(0, 1.5, 0), 55.0)
-			if tunggu == 160:
-				_simpan("ombak_samping")
-				_lepas()
-				tahap = 5
-				tunggu = 0
-		5:
+		0:
 			if tunggu == 2:
-				var a := (p.pusat - l.awal_laut).normalized()
-				_lihat(p.pusat - a * 230.0 + Vector3.UP * 70.0, p.pusat + Vector3.UP * 5.0, 50.0)
+				_lihat(p.pusat + p.arah_dermaga * 230.0 + Vector3.UP * 70.0, p.pusat + Vector3.UP * 5.0, 50.0)
 			if tunggu == 12:
 				_simpan("pulau_udara")
 				_lihat(p.dermaga_ujung + p.arah_dermaga * 14.0 + p.samping_dermaga * 16.0 + Vector3.UP * 10.0, p.dermaga_awal + Vector3.UP * 4.0, 60.0)
@@ -148,20 +87,9 @@ func _process(_dt: float) -> bool:
 				_simpan("gua_buka")
 				p.buka_gua(0.0)
 				_lepas()
-				_taruh(0.985)
-				l.perahu.kecepatan = Vector3.ZERO
-				tahap = 6
+				tahap = 1
 				tunggu = 0
-		6:
-			if l.bisa_merapat:
-				main.layar.aksi_ditekan.emit()
-			if main.jelajah_pulau.aktif and tunggu > 30:
-				tahap = 7
-				tunggu = 0
-			if tunggu > 900:
-				print("GAGAL merapat ", l.tahap, " ", l.sisa_jarak())
-				quit()
-		7:
+		1:
 			if tunggu == 120:
 				_simpan("turun")
 				var j: JelajahPulau = main.jelajah_pulau
@@ -238,7 +166,7 @@ func _process(_dt: float) -> bool:
 			if main.layar.panel_akhir.visible and not ada_foto("rekap"):
 				foto["rekap"] = true
 				tunggu = 900
-			if tunggu == 906:
+			if tunggu == 940:
 				_simpan("rekap")
 				quit()
 	return false

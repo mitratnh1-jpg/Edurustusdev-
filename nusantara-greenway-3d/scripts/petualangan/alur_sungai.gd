@@ -33,14 +33,16 @@ func _segmen(jarak: float) -> Array:
 		else:
 			hi = m
 	var rentang := maxf(s[lo] - s[hi], 0.0001)
-	return [hi, (jarak - s[hi]) / rentang]
+	return [hi, lo, (jarak - s[hi]) / rentang]
+
+func _singgung(i: int) -> Vector3:
+	var a := titik[mini(i + 1, titik.size() - 1)]
+	var b := titik[maxi(i - 1, 0)]
+	return Vector3(b.x - a.x, 0, b.z - a.z).normalized()
 
 func hilir(jarak: float) -> Vector3:
 	var g := _segmen(jarak)
-	var i: int = g[0]
-	var a := titik[mini(i + 1, titik.size() - 1)]
-	var b := titik[maxi(i - 1, 0)]
-	var d := Vector3(b.x - a.x, 0, b.z - a.z)
+	var d := _singgung(g[0]).lerp(_singgung(g[1]), g[2])
 	return d.normalized() if d.length() > 0.001 else Vector3.FORWARD
 
 func kanan(jarak: float) -> Vector3:
@@ -48,18 +50,25 @@ func kanan(jarak: float) -> Vector3:
 
 func pusat(jarak: float) -> Vector3:
 	var g := _segmen(jarak)
-	var i: int = g[0]
-	var f: float = g[1]
-	var a := titik[i]
-	var b := titik[mini(i + 1, titik.size() - 1)]
-	var p := a.lerp(b, f)
+	var hulu: int = g[0]
+	var muara: int = g[1]
+	var p := titik[hulu].lerp(titik[muara], g[2])
 	return Vector3(p.x, y_air, p.z)
 
 func lebar_di(jarak: float) -> float:
 	var g := _segmen(jarak)
-	var i: int = g[0]
-	var f: float = g[1]
-	return lerpf(lebar[i], lebar[mini(i + 1, lebar.size() - 1)], f)
+	var hulu: int = g[0]
+	var muara: int = g[1]
+	return lerpf(lebar[hulu], lebar[muara], g[2])
+
+func tepi_air(jarak: float, sisi: float, luar := 0.0) -> Vector3:
+	var g := _segmen(jarak)
+	var hulu: int = g[0]
+	var muara: int = g[1]
+	var a := titik[hulu] + _singgung(hulu).cross(Vector3.UP) * sisi * (lebar[hulu] / 2.0 + luar)
+	var b := titik[muara] + _singgung(muara).cross(Vector3.UP) * sisi * (lebar[muara] / 2.0 + luar)
+	var p := a.lerp(b, g[2])
+	return Vector3(p.x, y_air, p.z)
 
 func posisi(jarak: float, lintang: float) -> Vector3:
 	return pusat(jarak) + kanan(jarak) * lintang

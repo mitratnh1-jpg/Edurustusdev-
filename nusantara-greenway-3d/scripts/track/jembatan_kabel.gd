@@ -30,7 +30,7 @@ func bangun(t: TrackBuilder) -> void:
 	for i in pylon:
 		_buat_pylon(st, lampu, i)
 	_buat_lampu_jalan(st)
-	var mi := Rakit.pasang(self, st, Rakit.bahan_warna(0.85, true))
+	var mi := Rakit.pasang(self, st, BahanAlam.batu(0.85, true, 0.0))
 	mi.name = "JembatanKabel"
 	var m_lampu := StandardMaterial3D.new()
 	m_lampu.albedo_color = Color("ff3020")

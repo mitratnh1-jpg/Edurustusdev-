@@ -64,22 +64,24 @@ func bangun(jal: JalurCandi) -> void:
 		panjang[k] = total
 	var r := rencana()
 	var st := Rakit.baru()
+	var kayu := Rakit.baru()
 	badan = StaticBody3D.new()
 	badan.collision_layer = 0
 	badan.set_collision_layer_value(6, true)
 	badan.collision_mask = 0
 	add_child(badan)
 	for f: float in r["kayu"]:
-		_bangun_kayu(st, badan, f * total)
+		_bangun_kayu(kayu, badan, f * total)
 		_cek(f * total - 3.0, "Batang kayu!", "Tekan LOMPAT untuk melompatinya.")
 	for p: Array in r["palang"]:
-		_bangun_palang(st, badan, p[0] * total, p[1])
+		_bangun_palang(st, kayu, badan, p[0] * total, p[1])
 		_cek(p[0] * total - 4.0, "Palang berputar!", "Lompat saat palang mendekat supaya tidak terpental.")
 	var s_parit: float = r["parit"] * total
 	parit = Vector2(s_parit, s_parit + PANJANG_PARIT)
 	_bangun_parit(st, badan, s_parit)
 	_cek(s_parit - 2.0, "Parit air!", "Melompatlah dari batu ke batu. Jatuh ke air berarti mengulang dari tepi parit.")
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.85))
+	Rakit.pasang(self, st, BahanAlam.batu(0.92))
+	Rakit.pasang(self, kayu, BahanAlam.kayu(0.92))
 	for f: float in r["kotak"]:
 		var kp := KotakPertanyaan.new()
 		add_child(kp)
@@ -132,25 +134,33 @@ func _bangun_kayu(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 	p.y = y_tanah
 	var ujung := b.x * (LEBAR / 2.0 + 0.45)
 	var pusat := p + Vector3.UP * JARI_KAYU
-	var seg := 10
-	for i in seg:
-		var a0 := TAU * float(i) / float(seg)
-		var a1 := TAU * float(i + 1) / float(seg)
-		var o0 := (b.y * cos(a0) + b.z * sin(a0)) * JARI_KAYU
-		var o1 := (b.y * cos(a1) + b.z * sin(a1)) * JARI_KAYU
-		var w := KAYU if i % 2 == 0 else KAYU_GELAP
-		Rakit.segi4(st, pusat - ujung + o0, pusat + ujung + o0, pusat + ujung + o1, pusat - ujung + o1, (o0 + o1).normalized(), w)
+	var acak := RandomNumberGenerator.new()
+	acak.seed = int(s * 10.0)
+	var jalur := []
+	var jari := []
+	for i in 8:
+		var f := float(i) / 7.0
+		jalur.append(pusat + ujung * (f * 2.0 - 1.0) + b.y * sin(f * 7.0) * 0.012)
+		jari.append(JARI_KAYU * (1.03 - 0.1 * f + 0.03 * sin(f * 11.0)))
+	Rakit.tabung(st, jalur, jari, 16, KAYU, KAYU.darkened(0.12))
 	for sisi: float in [-1.0, 1.0]:
-		var c := pusat + ujung * sisi
-		for i in seg:
-			var a0 := TAU * float(i) / float(seg)
-			var a1 := TAU * float(i + 1) / float(seg)
-			var o0 := (b.y * cos(a0) + b.z * sin(a0)) * JARI_KAYU
-			var o1 := (b.y * cos(a1) + b.z * sin(a1)) * JARI_KAYU
-			Rakit.segi4(st, c, c, c + o1, c + o0, b.x * sisi, Color("c9a06a"))
+		var i := 0 if sisi < 0.0 else 7
+		Rakit.tutup_tabung(st, jalur[i], b.x * sisi, jari[i], 16, Color("d2ab74"))
+		Rakit.tabung(st, [jalur[i] - b.x * sisi * 0.16, jalur[i] - b.x * sisi * 0.02], [float(jari[i]) + 0.012, float(jari[i]) + 0.004], 16, KAYU_GELAP)
+	for k in 3:
+		var f := 0.22 + 0.29 * float(k)
+		var q := pusat + ujung * (f * 2.0 - 1.0)
+		var a := acak.randf_range(-0.7, 0.7) + (PI if k == 1 else 0.0)
+		var arah_ranting := (b.y * 0.55 + b.z * cos(a) + b.x * sin(a) * 0.4).normalized()
+		var luar := q + arah_ranting * (JARI_KAYU + 0.13)
+		Rakit.tabung(st, [q + arah_ranting * JARI_KAYU * 0.7, luar], [0.085, 0.06], 8, KAYU_GELAP)
+		Rakit.tutup_tabung(st, luar, arah_ranting, 0.06, 8, Color("c49a62"))
+	for k in 4:
+		var f := acak.randf_range(0.12, 0.88)
+		Rakit.gumpal(st, pusat + ujung * (f * 2.0 - 1.0) + b.y * JARI_KAYU * 0.86 + b.z * acak.randf_range(-0.12, 0.12), Vector3(acak.randf_range(0.14, 0.26), 0.06, acak.randf_range(0.1, 0.16)), Color(Color("5f8a34"), 1.0), acak, 4, 8)
 	for sisi: float in [-1.0, 1.0]:
-		var q := pusat + b.z * sisi * 0.42 - Vector3.UP * JARI_KAYU
-		Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 0.12), Vector3(0.18, 0.24, 0.12), KAYU_GELAP)
+		var q := pusat + b.z * sisi * (JARI_KAYU + 0.02) + b.x * sisi * 0.7 - Vector3.UP * JARI_KAYU
+		Rakit.gumpal(st, q + Vector3.UP * 0.06, Vector3(0.2, 0.13, 0.15), Color("8b8478"), acak, 4, 8)
 	var bentuk := CollisionShape3D.new()
 	var kotak_b := BoxShape3D.new()
 	kotak_b.size = Vector3(LEBAR + 1.2, TINGGI_KAYU, JARI_KAYU * 2.0)
@@ -158,11 +168,11 @@ func _bangun_kayu(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 	bentuk.transform = Transform3D(b, p + Vector3.UP * TINGGI_KAYU / 2.0)
 	badan.add_child(bentuk)
 
-func _bangun_palang(st: SurfaceTool, badan: StaticBody3D, s: float, laju: float) -> void:
+func _bangun_palang(st: SurfaceTool, kayu: SurfaceTool, badan: StaticBody3D, s: float, laju: float) -> void:
 	var p := titik(s)
 	p.y = y_tanah
-	Rakit.kotak(st, Transform3D(Basis(), p + Vector3.UP * 0.1), Vector3(0.7, 0.2, 0.7), BATU)
-	Rakit.balok(st, p, p + Vector3.UP * (TINGGI_PALANG + 0.32), 0.24, 0.24, Color("a3402e"))
+	Rakit.putar(st, Transform3D(Basis(), p), [Vector2(0.44, 0.0), Vector2(0.42, 0.14), Vector2(0.36, 0.2), Vector2(0.0, 0.2)], 16, BATU)
+	Rakit.putar(kayu, Transform3D(Basis(), p), [Vector2(0.13, 0.1), Vector2(0.12, TINGGI_PALANG + 0.26), Vector2(0.09, TINGGI_PALANG + 0.33), Vector2(0.0, TINGGI_PALANG + 0.35)], 12, Color(Color("a3402e"), 0.2))
 	var bentuk := CollisionShape3D.new()
 	var tabung := CylinderShape3D.new()
 	tabung.radius = 0.2
@@ -174,14 +184,18 @@ func _bangun_palang(st: SurfaceTool, badan: StaticBody3D, s: float, laju: float)
 	add_child(poros)
 	poros.global_position = p + Vector3.UP * TINGGI_PALANG
 	var lengan := Rakit.baru()
-	Rakit.kotak(lengan, Transform3D(Basis(), Vector3.ZERO), Vector3(PANJANG_PALANG * 2.0, 0.26, 0.26), Color("f2c14e"))
+	var kuning := Color(Color("f2c14e"), 0.2)
+	var hitam := Color(Color("1f2937"), 0.2)
+	var merah := Color(Color("dc2626"), 0.2)
 	for sisi: float in [-1.0, 1.0]:
-		for k in 3:
-			var x := sisi * (0.45 + float(k) * 0.55)
-			Rakit.kotak(lengan, Transform3D(Basis(), Vector3(x, 0, 0)), Vector3(0.24, 0.28, 0.28), Color("1f2937"))
-		Rakit.kotak(lengan, Transform3D(Basis(), Vector3(sisi * PANJANG_PALANG, 0, 0)), Vector3(0.22, 0.4, 0.4), Color("dc2626"))
-	Rakit.kotak(lengan, Transform3D(Basis(), Vector3(0, 0.12, 0)), Vector3(0.36, 0.14, 0.36), Color("a3402e"))
-	Rakit.pasang(poros, lengan, Rakit.bahan_warna(0.6))
+		var batas := [0.0, 0.33, 0.57, 0.88, 1.12, 1.43, 1.67, PANJANG_PALANG - 0.12]
+		for k in batas.size() - 1:
+			Rakit.tabung(lengan, [Vector3(sisi * float(batas[k]), 0, 0), Vector3(sisi * float(batas[k + 1]), 0, 0)], [0.13, 0.13], 14, hitam if k % 2 == 1 else kuning)
+		var pangkal := Vector3(sisi * (PANJANG_PALANG - 0.16), 0, 0)
+		var x := Vector3(0, 0, -sisi)
+		Rakit.putar(lengan, Transform3D(Basis(x, Vector3(sisi, 0, 0), x.cross(Vector3(sisi, 0, 0))), pangkal), [Vector2(0.0, 0.0), Vector2(0.17, 0.0), Vector2(0.21, 0.05), Vector2(0.21, 0.2), Vector2(0.16, 0.27), Vector2(0.0, 0.29)], 14, merah)
+	Rakit.putar(lengan, Transform3D.IDENTITY, [Vector2(0.0, -0.17), Vector2(0.2, -0.17), Vector2(0.23, -0.12), Vector2(0.23, 0.12), Vector2(0.18, 0.18), Vector2(0.0, 0.2)], 16, Color(Color("a3402e"), 0.2))
+	Rakit.pasang(poros, lengan, BahanAlam.kayu(0.6))
 	palang.append({"poros": poros, "pusat": p, "laju": laju, "sudut": randf() * TAU, "desir": 0.0})
 
 func _bangun_parit(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
@@ -197,17 +211,9 @@ func _bangun_parit(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 		var sc := arah(s + u1).cross(Vector3.UP)
 		a.y = y_tanah + 0.2
 		c.y = y_tanah + 0.2
-		Rakit.segi4(air, a - sa * lebar_air / 2.0, a + sa * lebar_air / 2.0, c + sc * lebar_air / 2.0, c - sc * lebar_air / 2.0, Vector3.UP, Color.WHITE)
+		Rakit.segi4(air, a - sa * lebar_air / 2.0, a + sa * lebar_air / 2.0, c + sc * lebar_air / 2.0, c - sc * lebar_air / 2.0, Vector3.UP, Color(0.3, 0, 0), [Vector2(0, u), Vector2(1, u), Vector2(1, u1), Vector2(0, u1)])
 		u = u1
-	var bahan := StandardMaterial3D.new()
-	bahan.albedo_color = Color(0.16, 0.45, 0.62, 0.9)
-	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bahan.roughness = 0.08
-	bahan.metallic_specular = 0.9
-	bahan.emission_enabled = true
-	bahan.emission = Color("0b3b52")
-	bahan.emission_energy_multiplier = 0.4
-	var mi := Rakit.pasang(self, air, bahan)
+	var mi := Rakit.pasang(self, air, BahanAlam.sungai())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for sisi: float in [0.0, PANJANG_PARIT]:
 		var b := _basis(s + sisi)
@@ -220,8 +226,9 @@ func _bangun_parit(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 		var q := titik(s + u_batu) + b.x * float(GESER_BATU[i])
 		q.y = y_tanah
 		var ukuran := Vector3(UKURAN_BATU, TINGGI_BATU, UKURAN_BATU)
-		Rakit.kotak(st, Transform3D(b * Basis(Vector3.UP, 0.25 * float(i % 2) - 0.1), q + Vector3.UP * TINGGI_BATU / 2.0), ukuran, BATU if i % 2 == 0 else Color("7d766a"))
-		Rakit.kotak(st, Transform3D(b, q + Vector3.UP * (TINGGI_BATU + 0.02)), Vector3(UKURAN_BATU * 0.8, 0.05, UKURAN_BATU * 0.8), Color("6f8f4e"))
+		var putaran := b * Basis(Vector3.UP, 0.25 * float(i % 2) - 0.1)
+		Rakit.kotak_halus(st, Transform3D(putaran, q + Vector3.UP * TINGGI_BATU / 2.0), ukuran + Vector3(0.08, 0, 0.08), BATU if i % 2 == 0 else Color("7d766a"), 0.17, 3)
+		Rakit.kotak_halus(st, Transform3D(putaran, q + Vector3(0, TINGGI_BATU - 0.045, 0)), Vector3(UKURAN_BATU * 0.78, 0.1, UKURAN_BATU * 0.72), Color("6f8f4e"), 0.05, 2)
 		var bentuk := CollisionShape3D.new()
 		var kb := BoxShape3D.new()
 		kb.size = ukuran
@@ -243,17 +250,7 @@ func _bangun_cipratan() -> void:
 	cipratan.gravity = Vector3(0, -14, 0)
 	cipratan.scale_amount_min = 0.08
 	cipratan.scale_amount_max = 0.18
-	var bola := SphereMesh.new()
-	bola.radius = 0.5
-	bola.height = 1.0
-	bola.radial_segments = 6
-	bola.rings = 3
-	var bahan := StandardMaterial3D.new()
-	bahan.albedo_color = Color(0.82, 0.94, 1.0, 0.85)
-	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bola.material = bahan
-	cipratan.mesh = bola
+	cipratan.mesh = EfekBenturan.butiran(1.5, Color(0.9, 0.97, 1.0, 0.95))
 	add_child(cipratan)
 
 func pakai(ya: bool) -> void:

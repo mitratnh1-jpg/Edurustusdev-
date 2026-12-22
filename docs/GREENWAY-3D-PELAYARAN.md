@@ -35,6 +35,8 @@ Kapal menggerakkan dua bagian:
 
 Karakter berdiri di atas `badan`. `Pelayaran` memindahkan karakter bersama kapal setiap langkah fisika (posisi lokal dipertahankan), dan `platform_floor_layers` karakter dimatikan selama pelayaran supaya kecepatan kapal tidak terhitung dua kali. Setelah turun, nilainya dipulihkan.
 
+`badan` tidak ikut bergoyang. Karena itu karakter digambar lewat `kapal.ikut_goyang(t)`, supaya kakinya tetap menempel di dek yang terlihat. Tangga palka ditandai `KarakterJalan.tandai_tangga` supaya kaki pas di anak tangga.
+
 `batasi(pos)` menahan karakter di dalam kapal (dan di dalam palka bila berada di bawah dek). Bila karakter tetap jatuh keluar, ia dikembalikan ke dek dengan pesan "Hati-hati!".
 
 ## Awak kapal

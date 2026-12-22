@@ -11,6 +11,7 @@ const CINCIN := [[10.5, 16], [8.0, 12], [5.6, 8]]
 const PROFIL_STUPA := [Vector2(0, 0), Vector2(1.1, 0), Vector2(1.25, 0.5), Vector2(1.2, 1.2), Vector2(0.9, 1.8), Vector2(0.5, 2.1), Vector2(0.2, 2.2), Vector2(0.14, 2.9), Vector2(0, 3.1)]
 const JARI_AREA := 44.0
 const LEBAR_JALAN := 3.0
+const TEBAL_JALAN := Vector2(0.04, 0.08)
 const TINGGI_ANAK := 0.26
 const SUDUT_TANGGA_BAWAH := 32.0
 const RADIUS_TITIK := 1.6
@@ -32,6 +33,8 @@ var y0 := 0.0
 var y_atas := 0.0
 var profil: Array[Vector2] = []
 var jalan := PackedVector3Array()
+var muka_dekat := PackedVector3Array()
+var muka_jalan := PackedVector3Array()
 var titik: Array[Dictionary] = []
 var penanda: Array[Node3D] = []
 var pemain: KarakterJalan
@@ -98,7 +101,7 @@ func titik_sumbu(r: float, h: float, geser := 0.0) -> Vector3:
 	return c + depan * r + samping * geser + Vector3.UP * h
 
 func tinggi_bukit(x: float, z: float) -> float:
-	var f := lingkungan.bukit_candi
+	var f := muka_dekat
 	var asal := Vector3(x, 500.0, z)
 	var terbaik := tanah
 	var i := 0
@@ -115,6 +118,19 @@ func tinggi_bukit(x: float, z: float) -> float:
 		if kena != null:
 			terbaik = maxf(terbaik, (kena as Vector3).y)
 	return terbaik
+
+func _saring_bukit() -> void:
+	var kotak := Rect2(c.x, c.z, 0.0, 0.0)
+	for q in jalur_datar(trek):
+		kotak = kotak.expand(Vector2(q.x, q.z))
+	kotak = kotak.grow(LEBAR_JALAN + 2.0)
+	var f := lingkungan.bukit_candi
+	muka_dekat.clear()
+	for i in range(0, f.size() - 2, 3):
+		var a := Vector2(f[i].x, f[i].z)
+		var segi := Rect2(a, Vector2.ZERO).expand(Vector2(f[i + 1].x, f[i + 1].z)).expand(Vector2(f[i + 2].x, f[i + 2].z))
+		if kotak.intersects(segi, true):
+			muka_dekat.append_array([f[i], f[i + 1], f[i + 2]])
 
 func tinggi_tangga(r: float) -> float:
 	for k in profil.size() - 1:
@@ -134,13 +150,14 @@ func bangun(t: TrackBuilder, ling: EnvironmentBuilder, jal: JalurCandi) -> void:
 	tanah = t.tanah_y()
 	y0 = tanah + TINGGI_BATUR
 	y_atas = y0 + TINGGI_TERAS * float(JUMLAH_TERAS)
+	_saring_bukit()
 	_rancang_profil()
 	_rancang_jalan()
 	var st := Rakit.baru()
 	_bangun_jalan(st)
 	_bangun_tangga(st)
 	_bangun_relief(st)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.92, true))
+	Rakit.pasang(self, st, BahanAlam.batu(0.92, true))
 	_bangun_tabrakan()
 	_rancang_titik()
 	_bangun_penanda()
@@ -166,21 +183,38 @@ func _rancang_jalan() -> void:
 	var kaki := titik_sumbu(profil[0].x + 0.5, 0.0)
 	datar.set(datar.size() - 1, Vector3(kaki.x, 0, kaki.z))
 	for q in datar:
-		jalan.append(Vector3(q.x, tinggi_bukit(q.x, q.z) + 0.08, q.z))
+		jalan.append(Vector3(q.x, tinggi_bukit(q.x, q.z) + _tebal_jalan(float(jalan.size())), q.z))
+
+func _tebal_jalan(ruas: float) -> float:
+	return lerpf(TEBAL_JALAN.x, TEBAL_JALAN.y, smoothstep(0.0, 3.0, ruas))
 
 func _bangun_jalan(st: SurfaceTool) -> void:
+	var w := LEBAR_JALAN / 2.0
+	var lintang := [-w - 0.1, -w, 0.0, w, w + 0.1]
+	var baris := []
 	for k in jalan.size() - 1:
-		var a := jalan[k]
-		var b := jalan[k + 1]
-		var arah := b - a
-		arah.y = 0.0
-		arah = arah.normalized()
-		var sm := arah.cross(Vector3.UP)
-		var w := LEBAR_JALAN / 2.0
-		var warna := Color("8a8274") if k % 2 == 0 else Color("837b6e")
-		Rakit.segi4(st, a - sm * w, a + sm * w, b + sm * w, b - sm * w, Vector3.UP, warna)
-		for s: float in [-1.0, 1.0]:
-			Rakit.balok(st, a + sm * s * (w + 0.1) + Vector3.UP * 0.05, b + sm * s * (w + 0.1) + Vector3.UP * 0.05, 0.22, 0.16, BATU_GELAP)
+		var sa := Rakit.samping_jalan(jalan, k)
+		var sb := Rakit.samping_jalan(jalan, k + 1)
+		var pecah := 3 if k < jalan.size() - 2 else 4
+		for u in pecah:
+			var f := float(u) / float(pecah if k < jalan.size() - 2 else pecah - 1)
+			var p := jalan[k].lerp(jalan[k + 1], f)
+			var sm := sa.lerp(sb, f)
+			var isi := PackedVector3Array()
+			for g: float in lintang:
+				var q := p + sm * g
+				isi.append(Vector3(q.x, tinggi_bukit(q.x, q.z) + _tebal_jalan(float(k) + f), q.z))
+			isi.append(Vector3(k, 0, 0))
+			baris.append(isi)
+	for i in baris.size() - 1:
+		var a: PackedVector3Array = baris[i]
+		var b: PackedVector3Array = baris[i + 1]
+		var warna := Color("8a8274") if int(a[5].x) % 2 == 0 else Color("837b6e")
+		for j in [1, 2]:
+			Rakit.segi4(st, a[j], a[j + 1], b[j + 1], b[j], Vector3.UP, warna)
+			muka_jalan.append_array([a[j], a[j + 1], b[j + 1], a[j], b[j + 1], b[j]])
+		for j: int in [0, 4]:
+			Rakit.balok(st, a[j] + Vector3.UP * 0.05, b[j] + Vector3.UP * 0.05, 0.22, 0.16, BATU_GELAP)
 
 func _lebar_ruas(k: int) -> float:
 	return 2.2 if k == profil.size() - 2 else 3.0
@@ -249,15 +283,22 @@ func _bangun_tabrakan() -> void:
 	bentuk.backface_collision = true
 	cs.shape = bentuk
 	badan.add_child(cs)
-	if lingkungan.candi_mesh != null:
+	for muka: PackedVector3Array in [lingkungan.candi_muka, muka_jalan]:
+		if muka.is_empty():
+			continue
 		var cs2 := CollisionShape3D.new()
 		var bentuk2 := ConcavePolygonShape3D.new()
-		bentuk2.set_faces(lingkungan.candi_mesh.mesh.get_faces())
+		bentuk2.set_faces(muka)
 		bentuk2.backface_collision = true
 		cs2.shape = bentuk2
-		cs2.transform = lingkungan.candi_mesh.transform
 		badan.add_child(cs2)
 	add_child(badan)
+	for k in profil.size() - 1:
+		var a := profil[k]
+		var b := profil[k + 1]
+		var n := maxi(int(ceil((b.y - a.y) / TINGGI_ANAK)), 1)
+		var turun := (b.y - a.y) / float(n)
+		KarakterJalan.tandai_tangga(badan, Transform3D(Basis(Vector3.UP.cross(depan), Vector3.UP, depan), titik_sumbu(b.x, b.y)), _lebar_ruas(k), (a.x - b.x) / float(n), turun, n, turun - 0.03)
 
 func _stupa_terdekat(cincin: int) -> Vector3:
 	var data: Array = CINCIN[cincin]
@@ -312,41 +353,10 @@ func _rancang_titik() -> void:
 		d["selesai"] = false
 
 func _bangun_penanda() -> void:
-	var cincin := StandardMaterial3D.new()
-	cincin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cincin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cincin.albedo_color = Color(EMAS, 0.42)
-	cincin.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var sinar := StandardMaterial3D.new()
-	sinar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sinar.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sinar.albedo_color = Color(EMAS, 0.22)
-	sinar.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in titik.size():
 		var akar := Node3D.new()
 		akar.position = titik[i]["pos"]
-		var alas := MeshInstance3D.new()
-		var tabung := CylinderMesh.new()
-		tabung.top_radius = RADIUS_TITIK
-		tabung.bottom_radius = RADIUS_TITIK
-		tabung.height = 0.06
-		tabung.radial_segments = 24
-		alas.mesh = tabung
-		alas.material_override = cincin
-		alas.position.y = 0.06
-		akar.add_child(alas)
-		var tiang := MeshInstance3D.new()
-		var t2 := CylinderMesh.new()
-		t2.top_radius = 0.35
-		t2.bottom_radius = 0.6
-		t2.height = 7.0
-		t2.radial_segments = 12
-		t2.cap_top = false
-		t2.cap_bottom = false
-		tiang.mesh = t2
-		tiang.material_override = sinar
-		tiang.position.y = 3.5
-		akar.add_child(tiang)
+		Rakit.suar_tuju(akar, RADIUS_TITIK, 7.0, 0.06, EMAS)
 		var tanda := Label3D.new()
 		tanda.text = str(i + 1)
 		tanda.font_size = 96

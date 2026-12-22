@@ -20,7 +20,21 @@ Ada dua penyebab. Yang kedua adalah penyebab utama.
 
    **Hasil ukur** di emulasi Android (Pixel 7, hanya ketukan): level keluaran selama balapan ±0,95 dan puncak 0,98. `tests/smoke_jeda_web.gd` memeriksa bahwa ketiga bus sudah ada sejak awal.
 
-**Catatan JavaScriptBridge.** Di build web, `JavaScriptBridge.eval` mengembalikan angka, bukan bool. Membandingkan hasilnya dengan `== true` memicu error yang tidak terlihat di build rilis, dan dulu membuat `JedaWeb` tidak pernah menjeda. Sekarang hasilnya dibandingkan sebagai teks `"1"`.
+## Bicara dengan halaman tanpa eval
+
+CSP halaman game (`web/public/_headers`) tidak mengizinkan `eval`, dan itu tidak boleh dilonggarkan. `JavaScriptBridge.eval` karena itu **selalu gagal di situs asli**, walau berjalan di server uji tanpa CSP. Akibatnya dulu: kuis kiriman guru tidak pernah masuk ke game 3D, game tidak ikut terjeda saat murid keluar dari layar penuh, dan jarak aman dari poni layar tidak terbaca.
+
+Sekarang `mulai.js` menyediakan satu objek `window.gw`, dan game mengambilnya dengan `JavaScriptBridge.get_interface("gw")`, yang tidak memakai `eval`. Semua pemanggilan lewat `JedaWeb`:
+
+| `window.gw` | Pemanggil | Guna |
+|---|---|---|
+| `jeda` (0/1) | `JedaWeb._process` | halaman meminta game berhenti |
+| `siap()` | `JedaWeb.kabari_siap()` | dunia dan shader sudah siap |
+| `menu(ya)` | `JedaWeb.kabari_menu()` | tombol Keluar pindah ke pojok kiri saat menu tampil |
+| `simpanan(kunci)` | `JedaWeb.simpanan()` | membaca `localStorage` (kuis dari guru) |
+| `aman()` | `JedaWeb.tepi_aman()` | jarak aman dari poni layar |
+
+`tests/smoke_jeda_web.gd` gagal bila ada skrip yang memakai `JavaScriptBridge.eval` lagi. **Uji browser harus memakai header CSP yang sama dengan `_headers`**, supaya masalah seperti ini terlihat sebelum tayang.
 
 ### Autoplay
 
@@ -28,20 +42,21 @@ Dulu game langsung jalan begitu selesai dimuat, tanpa ketukan dari pemain. Audio
 
 ## Alur sekarang
 
-1. Setelah game selesai dimuat, muncul layar **"Siap balapan!"** dengan tombol **Main (Layar Penuh)**.
-2. Ketukan pada tombol itu melakukan tiga hal dalam satu gestur:
+1. Layar muat menampilkan tiga tahap: unduhan (dengan bilah kemajuan), "Membangun dunia Nusantara...", lalu "Menyiapkan pemandangan..." (dengan putaran). Tahap terakhir menunggu `gw.siap()`, yang dipanggil `JedaWeb.kabari_siap()` setelah semua shader dipanaskan, paling lama 15 detik.
+2. Setelah itu muncul layar **"Siap balapan!"** dengan tombol **Main (Layar Penuh)**.
+3. Ketukan pada tombol itu melakukan tiga hal dalam satu gestur:
    - membuka kunci audio: `resume()` semua AudioContext, `navigator.audioSession.type = 'playback'` (Safari baru), atau memutar `<audio>` senyap sebagai cadangan agar tombol senyap iPhone tidak membisukan game;
    - meminta layar penuh;
    - mengunci orientasi mendatar (Android).
-3. Kalau pemain keluar dari layar penuh (Esc, tombol kembali, atau gestur), layar **"Game dijeda"** menutup game. Selama jeda:
+4. Kalau pemain keluar dari layar penuh (Esc, tombol kembali, atau gestur), layar **"Game dijeda"** menutup game. Selama jeda:
    - AudioContext dihentikan (`suspend`);
-   - `window.gwJeda = true`.
-4. Node `JedaWeb` (`scripts/web/jeda_web.gd`, hanya dipasang di build web) membaca `window.gwJeda` tiap 200 ms. Saat jeda, ia:
+   - `gw.jeda = 1`.
+5. Node `JedaWeb` (`scripts/web/jeda_web.gd`, hanya dipasang di build web) membaca `gw.jeda` tiap 200 ms. Saat jeda, ia:
    - menyetel `Engine.time_scale = 0` sehingga timer kuis dan tween ikut berhenti;
    - menjeda pohon scene.
 
    Saat lanjut, keduanya dikembalikan ke nilai sebelumnya, jadi jeda yang terjadi di tengah kuis tidak membatalkan jeda kuis.
-5. Ketuk tombol lagi untuk kembali ke layar penuh dan melanjutkan game.
+6. Ketuk tombol lagi untuk kembali ke layar penuh dan melanjutkan game.
 
 Selain itu:
 - Setiap ketukan atau tombol keyboard saat game tidak dijeda ikut memanggil `resume()`. Ini memulihkan audio yang diputus sistem, misalnya karena telepon masuk atau pindah aplikasi.
@@ -52,6 +67,10 @@ Selain itu:
 Ekspor web memakai mode *sample*: setiap bunyi diserahkan ke Web Audio di peramban. Bunyi yang belum pernah didaftarkan baru diunggah ke peramban saat pertama kali dimainkan. Di HP yang lambat, bunyi pertama itu bisa hilang atau datang terlambat, sehingga suara terasa kadang ada kadang tidak. `AudioManager.daftarkan_sampel()` sekarang mendaftarkan semua berkas `.wav` di `res://assets/audio/` dengan `AudioServer.register_stream_as_sample()` begitu AudioManager dibuat, dan salinan bunyi berulang (mesin, drift, angin, api turbo) didaftarkan saat dibuat. Di desktop fungsi ini tidak melakukan apa pun.
 
 Game web lain (Kart Racing, Quiz Racing 2.0) memakai mesin suara bersama `web/src/game-studio/audio.ts`. `SoundEngine` kini memasang pembangun suara di tingkat dokumen (pointerdown, pointerup, touchend, keydown, click, visibilitychange, pageshow). Setiap sentuhan atau kembali ke tab membangunkan AudioContext yang tertidur (state `suspended` atau `interrupted` di iOS). Di iPhone juga diputar `<audio>` senyap berulang supaya bunyi tidak ikut dibisukan oleh tombol senyap HP.
+
+## Nama GPU
+
+Godot mematikan satu lintasan gambar tambahan (depth prepass) bila nama GPU mengandung Adreno, Mali, PowerVR, atau Apple, karena lintasan itu merugikan GPU HP. Chrome dan Safari hanya melaporkan "WebKit WebGL", sehingga pengecualian itu tidak pernah berlaku di browser. `mulai.js` meneruskan nama asli dari `WEBGL_debug_renderer_info` bila tersedia. Bila tidak tersedia, perilakunya sama seperti dulu.
 
 ## Batasan
 
@@ -64,5 +83,5 @@ Game web lain (Kart Racing, Quiz Racing 2.0) memakai mesin suara bersama `web/sr
 - Uji browser dengan Chromium `--autoplay-policy=user-gesture-required` mencatat:
   - AudioContext `suspended` sebelum ketukan dan `running` sesudahnya;
   - `fullscreenElement` terisi;
-  - setelah `exitFullscreen()`, layar jeda tampil, `gwJeda` bernilai true, dan AudioContext `suspended`;
+  - setelah `exitFullscreen()`, layar jeda tampil, `gw.jeda` bernilai 1, dan AudioContext `suspended`;
   - ketukan lagi membuat layar penuh dan suara kembali.

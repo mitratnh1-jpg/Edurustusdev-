@@ -7,7 +7,22 @@ func cek(kondisi: bool, nama: String) -> void:
 	if not kondisi:
 		gagal += 1
 
+func _skrip(folder: String) -> PackedStringArray:
+	var hasil := PackedStringArray()
+	for f in DirAccess.get_files_at(folder):
+		if f.ends_with(".gd"):
+			hasil.append(folder + "/" + f)
+	for d in DirAccess.get_directories_at(folder):
+		hasil.append_array(_skrip(folder + "/" + d))
+	return hasil
+
 func _initialize() -> void:
+	var pelanggar := PackedStringArray()
+	for f in _skrip("res://scripts"):
+		if FileAccess.get_file_as_string(f).contains("JavaScriptBridge.eval"):
+			pelanggar.append(f)
+	cek(pelanggar.is_empty(), "tidak ada eval di web (diblokir CSP) %s" % ", ".join(pelanggar))
+	cek(JedaWeb.simpanan("x") == "" and JedaWeb.tepi_aman().is_empty(), "di luar web, halaman tidak dipanggil")
 	for nama in ["Mesin", "SFX", "Suara"]:
 		cek(AudioServer.get_bus_index(nama) != -1, "bus %s sudah ada sejak engine mulai (wajib untuk suara di web)" % nama)
 	cek(JedaWeb.pasang(root) == null, "di luar web tidak dipasang")

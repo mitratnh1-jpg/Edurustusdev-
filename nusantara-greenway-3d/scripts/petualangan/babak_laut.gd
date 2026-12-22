@@ -98,7 +98,7 @@ func _mesh_pelampung(warna: Color) -> ArrayMesh:
 	Rakit.tabung(st, [Vector3(0, 0.5, 0), Vector3(0, 1.4, 0)], [0.42, 0.05], 10, warna.darkened(0.08))
 	Rakit.tabung(st, [Vector3(0, 0.15, 0), Vector3(0, 0.32, 0)], [0.58, 0.58], 10, Color("facc15"))
 	var mesh := ArrayMesh.new()
-	st.commit(mesh)
+	Rakit.selesai(st, mesh)
 	mesh.surface_set_material(0, Rakit.bahan_warna(0.6))
 	return mesh
 
@@ -129,15 +129,7 @@ func _cipratan() -> CPUParticles3D:
 	c.gravity = Vector3(0, -12, 0)
 	c.scale_amount_min = 0.15
 	c.scale_amount_max = 0.35
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.6, 0.6)
-	var b := StandardMaterial3D.new()
-	b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	b.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	b.albedo_texture = Perahu.tekstur_buih()
-	qm.material = b
-	c.mesh = qm
+	c.mesh = EfekBenturan.butiran(1.6, Color(1, 1, 1, 0.95))
 	return c
 
 func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan, sr: AudioManager, asal: Perahu, lain: Array = []) -> void:

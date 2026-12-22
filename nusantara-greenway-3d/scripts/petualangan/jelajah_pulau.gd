@@ -90,40 +90,9 @@ func _rancang_titik() -> void:
 func _bangun_penanda() -> void:
 	for i in titik.size():
 		var warna := EMAS if i < 3 else SIAN
-		var cincin := StandardMaterial3D.new()
-		cincin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		cincin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		cincin.albedo_color = Color(warna, 0.45)
-		cincin.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var sinar := StandardMaterial3D.new()
-		sinar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		sinar.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sinar.albedo_color = Color(warna, 0.22)
-		sinar.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var akar := Node3D.new()
 		akar.position = titik[i]["pos"]
-		var alas := MeshInstance3D.new()
-		var tabung := CylinderMesh.new()
-		tabung.top_radius = RADIUS_TITIK
-		tabung.bottom_radius = RADIUS_TITIK
-		tabung.height = 0.06
-		tabung.radial_segments = 24
-		alas.mesh = tabung
-		alas.material_override = cincin
-		alas.position.y = 0.08
-		akar.add_child(alas)
-		var tiang := MeshInstance3D.new()
-		var t2 := CylinderMesh.new()
-		t2.top_radius = 0.35
-		t2.bottom_radius = 0.6
-		t2.height = 9.0
-		t2.radial_segments = 12
-		t2.cap_top = false
-		t2.cap_bottom = false
-		tiang.mesh = t2
-		tiang.material_override = sinar
-		tiang.position.y = 4.5
-		akar.add_child(tiang)
+		Rakit.suar_tuju(akar, RADIUS_TITIK, 9.0, 0.16, warna)
 		var tanda := Label3D.new()
 		tanda.text = str(i + 1) if i < 3 else "?"
 		tanda.font_size = 96

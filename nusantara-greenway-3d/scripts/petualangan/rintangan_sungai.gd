@@ -61,7 +61,7 @@ func bangun(a: AlurSungai, s_awal: float, s_akhir: float, s_kotak: Array[float],
 					_tanam_toman(s)
 			k += 1
 		s += rng.randf_range(17.0, 24.0)
-	var mi := Rakit.pasang(self, st_batu, Rakit.bahan_warna(0.95))
+	var mi := Rakit.pasang(self, st_batu, BahanAlam.batu(0.95))
 	mi.name = "BatuSungai"
 	for sk in s_kotak:
 		var w := alur.lebar_di(sk)
@@ -132,7 +132,7 @@ func _tanam_kayu(s: float) -> void:
 	Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 0, panjang / 2.0 + 0.01)), Vector3(0.5, 0.5, 0.02), Color("b88a55"))
 	Rakit.tabung(st, [Vector3(0, 0.1, 0.6), Vector3(0.45, 0.5, 0.9), Vector3(0.7, 0.75, 1.0)], [0.09, 0.06, 0.03], 5, Color("5d4128"))
 	Rakit.daun(st, Vector3(0.7, 0.75, 1.0), Vector3(0.4, 0.2, 0.3), 0.8, 0.22, 0.2, Color("587a2c"), 4, 0.0)
-	Rakit.pasang(node, st, Rakit.bahan_warna(0.9, true))
+	Rakit.pasang(node, st, BahanAlam.kayu(0.9, true))
 	var buih := _buih(node, panjang + 1.2)
 	buih.position = Vector3(0, 0.12, 0)
 	buih.scale = Vector3(0.45, 1.0, 1.0)
@@ -232,17 +232,7 @@ func _tanam_toman(s: float) -> void:
 	semprot.initial_velocity_max = 6.0
 	semprot.scale_amount_min = 0.1
 	semprot.scale_amount_max = 0.22
-	var bola := SphereMesh.new()
-	bola.radius = 0.5
-	bola.height = 1.0
-	bola.radial_segments = 6
-	bola.rings = 3
-	var bahan := StandardMaterial3D.new()
-	bahan.albedo_color = Color(0.88, 0.96, 1.0, 0.85)
-	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bola.material = bahan
-	semprot.mesh = bola
+	semprot.mesh = EfekBenturan.butiran(1.5, Color(0.9, 0.97, 1.0, 0.95))
 	add_child(semprot)
 	toman.append({"node": node, "tanda": tanda, "semprot": semprot, "s": s, "dari": -arah * w * 0.38, "ke": arah * w * 0.38, "tahap": "tunggu", "waktu": 0.0, "jeda": 0.0, "kena": []})
 

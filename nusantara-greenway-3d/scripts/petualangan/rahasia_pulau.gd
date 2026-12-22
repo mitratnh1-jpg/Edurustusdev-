@@ -60,7 +60,7 @@ func _mesh_kerang() -> ArrayMesh:
 		Rakit.segi3(st, pangkal, b, c, Vector3.FORWARD, EMAS.darkened(0.15))
 	Rakit.kotak(st, Transform3D(Basis(), Vector3(0, -0.02, 0)), Vector3(0.14, 0.08, 0.06), EMAS.darkened(0.1))
 	var mesh := ArrayMesh.new()
-	st.commit(mesh)
+	Rakit.selesai(st, mesh)
 	mesh.surface_set_material(0, _bahan_emas())
 	return mesh
 
@@ -77,17 +77,7 @@ func _partikel_kilau(jumlah: int, luas: float) -> CPUParticles3D:
 	c.gravity = Vector3.ZERO
 	c.scale_amount_min = 0.4
 	c.scale_amount_max = 1.0
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.12, 0.12)
-	var b := StandardMaterial3D.new()
-	b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	b.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	b.albedo_texture = Perahu.tekstur_buih()
-	b.albedo_color = Color("ffe9a8")
-	b.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	qm.material = b
-	c.mesh = qm
+	c.mesh = EfekBenturan.butiran(0.2, Color("ffe9a8"), true)
 	return c
 
 func _bangun_kerang() -> void:
@@ -120,7 +110,7 @@ func _bangun_peti() -> void:
 	for x: float in [-0.42, 0.42]:
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(x, 0.3, 0)), Vector3(0.09, 0.62, 0.72), EMAS.darkened(0.2))
 	Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 0.45, 0.36)), Vector3(0.18, 0.2, 0.04), EMAS)
-	Rakit.pasang(peti, st, Rakit.bahan_warna(0.7))
+	Rakit.pasang(peti, st, BahanAlam.kayu(0.7))
 	tutup = Node3D.new()
 	tutup.position = Vector3(0, 0.6, -0.35)
 	peti.add_child(tutup)
@@ -128,7 +118,7 @@ func _bangun_peti() -> void:
 	Rakit.kotak(tst, Transform3D(Basis(), Vector3(0, 0.12, 0.35)), Vector3(1.14, 0.24, 0.74), KAYU.lightened(0.08))
 	for x: float in [-0.42, 0.42]:
 		Rakit.kotak(tst, Transform3D(Basis(), Vector3(x, 0.12, 0.35)), Vector3(0.09, 0.26, 0.76), EMAS.darkened(0.2))
-	Rakit.pasang(tutup, tst, Rakit.bahan_warna(0.7))
+	Rakit.pasang(tutup, tst, BahanAlam.kayu(0.7))
 	var isi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.2

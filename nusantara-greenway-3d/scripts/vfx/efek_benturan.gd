@@ -7,8 +7,9 @@ var percikan: Array[CPUParticles3D] = []
 var debu: Array[CPUParticles3D] = []
 var serpih: Array[CPUParticles3D] = []
 var giliran := 0
-var kilat: OmniLight3D
+var kilat: MeshInstance3D
 var umur_kilat := 0.0
+var kuat_kilat := 0.0
 var hemat := false
 
 func _ready() -> void:
@@ -16,12 +17,42 @@ func _ready() -> void:
 		percikan.append(_buat_percikan())
 		debu.append(_buat_debu())
 		serpih.append(_buat_serpih())
-	kilat = OmniLight3D.new()
-	kilat.light_color = Color(1.0, 0.72, 0.35)
-	kilat.omni_range = 6.0
-	kilat.light_energy = 0.0
-	kilat.visible = false
+	kilat = kilau(4.2, Color(1.0, 0.72, 0.35), true)
 	add_child(kilat)
+
+static var _kilau_jalan: StandardMaterial3D
+
+static func bahan_kilau(warna: Color, menghadap: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = tekstur_bulat()
+	m.albedo_color = Color(warna, 0.0)
+	m.disable_receive_shadows = true
+	if menghadap:
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	return m
+
+static func contoh_kilau_jalan() -> StandardMaterial3D:
+	if _kilau_jalan == null:
+		_kilau_jalan = bahan_kilau(Color.WHITE, false)
+	return _kilau_jalan
+
+static func kilau(ukuran: float, warna: Color, menghadap: bool) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * ukuran
+	q.material = bahan_kilau(warna, menghadap)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	return mi
+
+static func terangkan(mi: MeshInstance3D, kuat: float) -> void:
+	var m := (mi.mesh as QuadMesh).material as StandardMaterial3D
+	m.albedo_color.a = clampf(kuat, 0.0, 1.0)
+	mi.visible = kuat > 0.02
 
 func _bahan(warna: Color, pancar: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -44,7 +75,21 @@ static func bahan_asap() -> StandardMaterial3D:
 	m.disable_receive_shadows = true
 	return m
 
+static func butiran(ukuran: float, warna: Color, tambah := false) -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * ukuran
+	var m := bahan_asap()
+	m.albedo_color = warna
+	if tambah:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = m
+	return q
+
+static var _bulat: GradientTexture2D
+
 static func tekstur_bulat() -> GradientTexture2D:
+	if _bulat != null:
+		return _bulat
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
 	g.set_color(1, Color(1, 1, 1, 0))
@@ -56,6 +101,7 @@ static func tekstur_bulat() -> GradientTexture2D:
 	t.fill_to = Vector2(1.0, 0.5)
 	t.width = 64
 	t.height = 64
+	_bulat = t
 	return t
 
 func _dasar(jumlah: int, umur: float) -> CPUParticles3D:
@@ -154,11 +200,11 @@ func ledak(titik: Vector3, normal: Vector3, kekuatan: float, warna_serpih := Col
 		s.direction = arah
 		s.color = warna_serpih
 		s.restart()
-	if tingkat > 0.3 and not hemat:
+	if tingkat > 0.3:
 		kilat.global_position = titik + normal * 0.4
-		kilat.visible = true
 		umur_kilat = 0.14
-		kilat.light_energy = 2.5 * tingkat
+		kuat_kilat = 0.75 * tingkat
+		terangkan(kilat, kuat_kilat)
 
 func gesek(titik: Vector3) -> void:
 	var i := giliran
@@ -172,7 +218,5 @@ func gesek(titik: Vector3) -> void:
 
 func _process(dt: float) -> void:
 	if umur_kilat > 0.0:
-		umur_kilat -= dt
-		kilat.light_energy = maxf(kilat.light_energy - dt * 18.0, 0.0)
-		if umur_kilat <= 0.0:
-			kilat.visible = false
+		umur_kilat = maxf(umur_kilat - dt, 0.0)
+		terangkan(kilat, kuat_kilat * umur_kilat / 0.14)

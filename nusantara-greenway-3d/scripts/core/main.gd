@@ -14,6 +14,7 @@ var sentuh: TouchControls
 var race: RaceManager
 var suara: AudioManager
 var menu: MenuKarakter
+var kamera_menu: Camera3D
 var karts: Array[KartController] = []
 var tabrakan: KartTabrakan
 var kuis: KuisBalap
@@ -43,6 +44,9 @@ var rahasia_pulau: RahasiaPulau
 
 func _ready() -> void:
 	Huruf.pasang()
+	Tema.pasang()
+	Tema.sesuaikan_layar(get_window())
+	get_window().size_changed.connect(func() -> void: Tema.sesuaikan_layar(get_window()))
 	JedaWeb.pasang(self)
 	KualitasAdaptif.pasang(self)
 	DriveInput.daftarkan_aksi()
@@ -89,7 +93,32 @@ func _ready() -> void:
 	efek = EfekBenturan.new()
 	add_child(efek)
 	dunia_siap = true
+	_atur_tampak("balap")
 	_tampil_menu()
+	KualitasAdaptif.terapkan(get_viewport())
+	_panaskan().selesai.connect(_dunia_hangat)
+
+func _panaskan() -> Pemanasan:
+	return Pemanasan.jalankan(self, get_viewport().get_camera_3d(), [KartRig.bahan_jet(), LajurTurbo.bahan(), EfekBenturan.contoh_kilau_jalan(), Gabung.bahan(), Gabung.bahan(true)])
+
+func _dunia_hangat() -> void:
+	KualitasAdaptif.aktif.bayangan_diganti.connect(_panaskan)
+	KualitasAdaptif.uji(get_viewport())
+	JedaWeb.kabari_siap()
+
+func _atur_tampak(babak: String) -> void:
+	var jalan := babak != "balap"
+	var pulau := babak == "laut"
+	KualitasAdaptif.atur_bayangan_dekat(jalan, get_viewport())
+	rintangan.visible = jalan and not pulau
+	for n: Node3D in [pelayaran.kapal, pelayaran.kapal.visual]:
+		n.visible = jalan
+	for n: Node3D in [jelajah_pulau, rintangan_pulau, rahasia_pulau]:
+		n.visible = pulau
+	for k in karts:
+		if k != kart:
+			k.visible = not jalan
+			k.process_mode = Node.PROCESS_MODE_DISABLED if jalan else Node.PROCESS_MODE_INHERIT
 
 func _saat_posisi_berubah(p: RaceManager.Pembalap, lama: int, baru: int) -> void:
 	if baru < lama:
@@ -108,6 +137,23 @@ func _tampil_menu() -> void:
 	add_child(menu)
 	menu.dipilih.connect(mulai_balapan)
 	menu.lanjutkan.connect(lanjutkan_petualangan)
+	_kamera_menu(true)
+
+func _kamera_menu(ya: bool) -> void:
+	if not ya:
+		if kamera_menu != null:
+			kamera_menu.queue_free()
+			kamera_menu = null
+		return
+	if kamera_menu == null:
+		kamera_menu = Camera3D.new()
+		kamera_menu.far = 900.0
+		kamera_menu.fov = 58.0
+		add_child(kamera_menu)
+	var maju := trek.teruskan(14)
+	var titik := trek.titik[14]
+	kamera_menu.look_at_from_position(titik - maju * 13.0 + trek.kanan(14) * 5.0 + Vector3.UP * 5.5, titik + maju * 40.0 + Vector3.UP * 4.0)
+	kamera_menu.current = true
 
 func lanjutkan_petualangan() -> void:
 	var simpanan := Petualangan.muat()
@@ -157,12 +203,13 @@ func mulai_balapan(id: String) -> void:
 		menu.queue_free()
 		menu = null
 	_bersihkan_balapan()
+	_kamera_menu(false)
 	sheet_pemain = id
-	KualitasAdaptif.tunda(KualitasAdaptif.TAHAN)
+	KualitasAdaptif.ke_balapan(get_viewport())
 	race = RaceManager.new()
 	add_child(race)
 	race.siapkan(trek, 3)
-	race.balapan_mulai.connect(func() -> void: KualitasAdaptif.tunda(2.5))
+	race.balapan_mulai.connect(func() -> void: KualitasAdaptif.mulai_jaga())
 	kart = _buat_kart(id, "Kamu", 14, -3.5)
 	race.tambah(kart, "Kamu (%s)" % NAMA[id], id, 14)
 	var rival: Array = SHEET_RIVAL[id]
@@ -173,6 +220,9 @@ func mulai_balapan(id: String) -> void:
 		rk.ai.idx = indeks
 		rk.ai.lawan = karts
 		race.tambah(rk, NAMA[rival[i]], rival[i], indeks)
+		var rig_rival := rk.visual as KartRig
+		if rig_rival != null and rig_rival.model != null:
+			rig_rival.model.tanpa_bayangan()
 		for g in rk.visual.find_children("*", "GeometryInstance3D", true, false):
 			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	kamera = KartCamera.new()
@@ -191,7 +241,9 @@ func mulai_balapan(id: String) -> void:
 	sentuh = TouchControls.new()
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
-	race.pemain_selesai.connect(func() -> void: kart.ai = RivalController.new(trek, 0.8, 0.0))
+	race.pemain_selesai.connect(func() -> void:
+		kart.ai = RivalController.new(trek, 0.8, 0.0)
+		sentuh.kemudi(false))
 	if kuis_aktif:
 		kuis = KuisBalap.new()
 		add_child(kuis)
@@ -217,8 +269,9 @@ func mulai_balapan(id: String) -> void:
 	if kuis != null:
 		kuis.hud = hud
 		kuis.suara = suara
-	Pemanasan.jalankan(self, kamera, [KartRig.bahan_jet()])
+	_panaskan()
 	if intro_aktif:
+		sentuh.kemudi(false)
 		for k in karts:
 			k.terkunci = true
 		var pusat := trek.titik[8]
@@ -232,6 +285,8 @@ func mulai_balapan(id: String) -> void:
 func _saat_intro_selesai() -> void:
 	if hud != null:
 		hud.mode_intro(false)
+	if sentuh != null:
+		sentuh.kemudi(true)
 	if race != null:
 		race.mulai_hitung_mundur(3.0)
 
@@ -252,7 +307,7 @@ func _siapkan_lingkungan() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.7, 0.77, 0.88)
-	env.ambient_light_energy = 0.62
+	env.ambient_light_energy = 0.8
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.08
@@ -270,11 +325,11 @@ func _siapkan_lingkungan() -> void:
 	var matahari := DirectionalLight3D.new()
 	matahari.rotation_degrees = Vector3(-42, -38, 0)
 	matahari.light_color = Color(1.0, 0.95, 0.86)
-	matahari.light_energy = 1.35
+	matahari.light_energy = 1.3
 	matahari.shadow_enabled = true
 	matahari.shadow_blur = 1.5
 	matahari.shadow_bias = 0.06
-	matahari.shadow_normal_bias = 1.2
+	matahari.shadow_normal_bias = 2.0
 	matahari.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	matahari.directional_shadow_max_distance = 80.0
 	matahari.directional_shadow_split_1 = 0.25
@@ -289,6 +344,8 @@ func _bersihkan_jalan() -> void:
 	kamera_jalan = null
 	layar = null
 	mode_jalan = false
+	if dunia_siap:
+		_atur_tampak("balap")
 	if jalur != null:
 		jalur.pemain = null
 		jalur.sudah_sampai = false
@@ -317,7 +374,7 @@ func mulai_petualangan(loncat := "") -> void:
 	if mode_jalan or kart == null:
 		return
 	mode_jalan = true
-	KualitasAdaptif.tunda(4.0)
+	KualitasAdaptif.mulai_jaga(4.0)
 	petualangan = Petualangan.muat()
 	petualangan.karakter = sheet_pemain
 	petualangan.capai("candi")
@@ -355,6 +412,7 @@ func mulai_petualangan(loncat := "") -> void:
 	var lihat := parkir + keluar * 6.0 + Vector3.UP * 1.0
 	var pandang := parkir - keluar * 7.5 - maju * 4.0 + Vector3.UP * 4.2
 	kamera.current = false
+	_atur_tampak("candi")
 	karakter = KarakterJalan.new(sheet_pemain)
 	add_child(karakter)
 	karakter.lantai_y = trek.tanah_y() - 8.0
@@ -411,6 +469,7 @@ func mulai_petualangan(loncat := "") -> void:
 	karakter.ekspresi = "santai"
 	_sambung_suara_karakter()
 	kamera_jalan.ikuti(karakter, awal_kamera, atan2(-keluar.x, -keluar.z), 1.4)
+	kamera_jalan.intip_pagar()
 	jalur.pemain = karakter
 	rintangan.pakai(rintangan_aktif)
 	if rintangan_aktif:
@@ -443,6 +502,7 @@ func _loncat_ke(babak: String) -> void:
 			karakter.batas = jalur.batasi
 			karakter.tempatkan(jalur.titik_turun(), atan2(keluar.x, keluar.z))
 			kamera_jalan.ikuti(karakter, kamera_jalan.global_transform, atan2(-keluar.x, -keluar.z), 0.1)
+			kamera_jalan.intip_pagar()
 			jalur.sudah_sampai = false
 			jalur.pemain = karakter
 			rintangan.pakai(rintangan_aktif)
@@ -479,7 +539,7 @@ func _sembunyikan_pengemudi(sembunyi: bool) -> void:
 		return
 	var rig := kart.visual as KartRig
 	if rig != null and rig.model != null and rig.model.pengemudi != null:
-		rig.model.pengemudi.visible = not sembunyi
+		rig.model.tampilkan_pengemudi(not sembunyi)
 
 func _saat_sampai_gerbang() -> void:
 	if karakter == null:
@@ -534,6 +594,7 @@ func _mulai_balap_sungai() -> void:
 		return
 	babak_sungai.berhenti()
 	babak_sungai.perahu.visible = false
+	KualitasAdaptif.atur_bayangan_dekat(false, get_viewport())
 	Pemanasan.jalankan(self, kamera_jalan)
 	var rival: Array = SHEET_RIVAL.get(sheet_pemain, ["kira", "arka", "dina"])
 	balap_sungai.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, sheet_pemain, rival)
@@ -579,6 +640,7 @@ func _mulai_pelayaran_dari_simpanan() -> void:
 func _naik_kapal() -> void:
 	karakter.set_physics_process(true)
 	karakter.visible = true
+	_atur_tampak("laut")
 	karakter_platform(false)
 	Pemanasan.jalankan(self, kamera_jalan)
 	pelayaran.mulai(karakter, kamera_jalan, layar, petualangan, suara)
@@ -599,6 +661,7 @@ func _saat_laut_selesai() -> void:
 	if karakter == null or layar == null:
 		return
 	babak_laut.berhenti()
+	_atur_tampak("laut")
 	jelajah_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
 	rintangan_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
 	rahasia_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)

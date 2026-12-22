@@ -19,6 +19,7 @@ func cek(kondisi: bool, nama: String) -> void:
 
 func _initialize() -> void:
 	Huruf.pasang()
+	Tema.pasang()
 	var f := ThemeDB.fallback_font
 	for c in ["√", "∠", "→", "ب", "ꦲ"]:
 		var ada := f.has_char(c.unicode_at(0))
@@ -38,7 +39,7 @@ func _process(_dt: float) -> bool:
 	frame += 1
 	if frame == 2:
 		panel.tampil(SAMPEL[indeks][1], "Kuis contoh · %s" % SAMPEL[indeks][0])
-	if frame == 6:
+	if frame == 40:
 		if not DisplayServer.get_name().contains("headless"):
 			root.get_viewport().get_texture().get_image().save_png("/tmp/claude-0/s/584849897831/scratchpad/km_%s.png" % SAMPEL[indeks][0])
 		var tinggi := panel.kotak.size.y
