@@ -85,6 +85,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (m !== 'GET' && m !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
 
+  if (/\.(css|js|mjs|json|map|wasm|woff2?|png|jpe?g|webp|svg|mp3|glb)$/i.test(p)) return new Response('Tidak ditemukan', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+
   // Halaman publik: cache edge untuk HTML yang bisa diindeks (kecuali pencarian). Kunci = path + ?page=N yang valid;
   // parameter lain (utm_*, fbclid, dll.) tidak memengaruhi isi sehingga tidak boleh menembus cache ke D1.
   const pg = url.searchParams.get('page'), cacheable = !p.startsWith('/search') && (pg === null || PAGE_RE.test(pg));

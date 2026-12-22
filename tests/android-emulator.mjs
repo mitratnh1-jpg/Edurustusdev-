@@ -154,8 +154,9 @@ ok(!!(await tunggu(() => pesan().includes('Mengajar pukul 13.30: X B'), 60)), 'a
 ok(await jumlahAlarm(2), 'alarm terpasang lagi setelah aplikasi dibuka');
 sh(`am force-stop ${PKG}`);
 if (!ok(!!(await tunggu(() => alarm() === 0 && !pesan().includes('Mengajar pukul 13.30: X B'), 30)), 'dihentikan paksa lagi: alarm dan notifikasi bersih')) rincian();
+sh('am force-stop com.android.chrome');
 await jeda(3000);
-sh(`am start -W -n ${PKG}/.LauncherActivity`);
+console.log(sh(`am start -W -n ${PKG}/.LauncherActivity`).trim());
 await jeda(15000);
 if (!ok(!pesan().includes('Mengajar pukul 13.30: X B'), 'aplikasi dibuka lagi: pengingat yang sama tidak diulang')) rincian();
 if (!ok(await jumlahAlarm(2), `alarm minggu depan terpasang setelah dibuka lagi (${alarm()})`)) rincian();

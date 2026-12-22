@@ -49,7 +49,8 @@
     "test:nusantara:interactions": "node tests/nusantara-track-interactions.mjs",
     "test:nusantara:gusts": "node tests/nusantara-track-events.mjs",
     "test:nusantara:progression": "node tests/nusantara-race-progression.mjs",
-    "test:game": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/game-studio.mjs"
+    "test:game": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/game-studio.mjs",
+    "test:pulih": "node tests/e2e-pulih.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
