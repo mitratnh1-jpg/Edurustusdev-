@@ -22,6 +22,8 @@ var hasil_benar := false
 var pemutar: AudioStreamPlayer
 var teks_hadiah := "Dapat BOOST."
 var teks_lanjut := "Lanjut balapan"
+var coba_lagi := false
+var salah_kali := 0
 
 func _ready() -> void:
 	layer = 30
@@ -127,6 +129,7 @@ func tampil(s: Dictionary, judul: String) -> void:
 		if b.visible:
 			b.text = "%s. %s" % [char(65 + i), pilihan[i]]
 	label_balikan.text = ""
+	salah_kali = 0
 	tombol_lanjut.visible = false
 	tombol_lanjut.text = teks_lanjut
 	sisa = waktu_soal(s)
@@ -139,8 +142,11 @@ func tampil(s: Dictionary, judul: String) -> void:
 func _pilih(i: int) -> void:
 	if not aktif:
 		return
-	aktif = false
 	var benar_i := int(soal["benar"])
+	if coba_lagi and i != benar_i:
+		_beri_petunjuk(i)
+		return
+	aktif = false
 	hasil_benar = i == benar_i
 	for j in tombol.size():
 		tombol[j].disabled = true
@@ -161,6 +167,21 @@ func _pilih(i: int) -> void:
 		_bunyi("salah")
 	tombol_lanjut.visible = true
 	menunggu_lanjut = 4.5 if hasil_benar else 6.0
+
+func _beri_petunjuk(i: int) -> void:
+	salah_kali += 1
+	if i >= 0:
+		tombol[i].disabled = true
+		tombol[i].modulate = Color(1.0, 0.65, 0.65)
+	var jelas := str(soal.get("penjelasan", ""))
+	label_balikan.add_theme_color_override("font_color", Color("b45309"))
+	var awal := "Waktu habis. " if i < 0 else "Belum tepat, pilihan itu sudah dicoret. "
+	if salah_kali >= 2 and jelas != "":
+		label_balikan.text = awal + "Petunjuk: %s Coba lagi!" % jelas
+	else:
+		label_balikan.text = awal + "Baca lagi soalnya pelan-pelan, lalu coba lagi!"
+	sisa = waktu_soal(soal)
+	_bunyi("salah")
 
 func _lanjut() -> void:
 	if aktif or not visible:

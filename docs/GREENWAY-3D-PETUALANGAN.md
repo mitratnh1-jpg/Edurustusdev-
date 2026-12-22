@@ -294,15 +294,17 @@ Tes: `tests/smoke_sungai.gd` (32 cek):
 
 Gambar: `tests/tangkap_sungai.gd`. `tests/smoke_perahu.gd` tetap lulus dengan kendali baru.
 
-## M5: Menuju Laut
+## M5 lama: Menuju Laut dengan perahu kecil (tidak dipakai di alur utama)
 
-Setelah panel hasil balap sungai ditutup dengan Lanjut, `main._mulai_babak_laut()` menjalankan `BabakLaut` (`scripts/petualangan/babak_laut.gd`). Perahu balap disembunyikan dan dihentikan. Sebagai gantinya dibuat perahu laut dengan warna, posisi, laju, dan lambung yang sama (lambung minimal 70). Karakter langsung duduk di perahu ini.
+Sejak The Great Voyage, babak 5 di alur utama memakai kapal pinisi (lihat [GREENWAY-3D-PELAYARAN.md](GREENWAY-3D-PELAYARAN.md)). `BabakLaut` masih dibangun di `main.gd` dan diuji `smoke_laut` dengan memanggilnya langsung, sehingga bisa dipakai lagi, misalnya untuk mode balap laut. Uraian di bawah menjelaskan perilakunya.
+
+Dulu, setelah panel hasil balap sungai ditutup dengan Lanjut, `main._mulai_babak_laut()` menjalankan `BabakLaut` (`scripts/petualangan/babak_laut.gd`). Perahu balap disembunyikan dan dihentikan. Sebagai gantinya dibuat perahu laut dengan warna, posisi, laju, dan lambung yang sama (lambung minimal 70). Karakter langsung duduk di perahu ini.
 
 ![Tengah laut](img/laut-ombak.jpg)
 
 Alur babak:
 
-1. **Pembukaan.** Kamera menyorot Pulau Misteri dari belakang perahu selama ±3,6 detik. Jarak pandang kamera dinaikkan ke 1.500 m agar pulau terlihat dari muara.
+1. **Pembukaan.** Kamera menyorot Pulau Misteri dari belakang perahu selama ±3,6 detik. Jarak pandang kamera dinaikkan ke 2.400 m agar pulau terlihat dari muara.
 2. **Keluar muara.** Saat perahu sudah 6 m melewati garis pantai, `perahu.laut` menyala. Arus sungai berhenti, batas sungai diganti batas laut (`BabakLaut._batas`): perahu tidak bisa kembali ke sungai, tidak bisa keluar lebih dari 230 m dari jalur, dan tidak bisa naik ke pulau (`PulauMisteri.batas_perahu`).
 3. **Ombak.** `OmbakLaut` (`scripts/petualangan/ombak_laut.gd`) adalah petak air 192 m yang mengikuti perahu. Isinya tiga gelombang sinus dengan arah dan panjang berbeda (24, 13, dan 7 m). Petak ini selalu sedikit di atas laut utama, sehingga lembah ombak tidak memperlihatkan laut datar di bawahnya, dan tingginya memudar ke nol di tepi petak. Perahu memakai rumus yang sama (`OmbakLaut.tinggi`) untuk apung, angguk, dan oleng, sehingga gerak perahu cocok dengan air yang terlihat. Tinggi ombak naik dari ±0,1 m di muara ke ±1 m di tengah laut, lalu turun lagi dekat pulau. Kamera ikut menjauh sampai 3,2 m dan sedikit lebih tinggi saat ombak besar.
 4. **Kotak pertanyaan.** Ada tiga deret kotak (di 24%, 48%, dan 72% jarak). Jawaban benar memberi TURBO 3 detik dan +10 XP. Jawaban salah memperlambat perahu.
@@ -316,7 +318,7 @@ HUD memakai `HudSungai` dalam mode satu pemain (`judul_solo`): judul "Pulau Mist
 
 ## M6: Mystery Island
 
-`PulauMisteri` (`scripts/track/pulau_misteri.gd`) dibangun sekali di `EnvironmentBuilder`. Letaknya 640 m dari garis pantai, searah muara. Penyeberangannya ±55 detik pada laju penuh, lebih cepat dengan turbo.
+`PulauMisteri` (`scripts/track/pulau_misteri.gd`) dibangun sekali di `EnvironmentBuilder`. Letaknya 1.800 m dari garis pantai, searah muara (`JARAK_PANTAI`). Laut di peta membentang 2,6 km dari pantai, jadi pulau masih berada di dalam laut. Dengan kapal pinisi penyeberangannya sekitar 6–8 menit termasuk tantangan di kapal.
 
 ![Pulau dari udara](img/pulau-udara.jpg)
 
@@ -467,8 +469,8 @@ Yang disimpan: babak terjauh (`babak`), XP, koin, artefak (keping pengetahuan, k
 | --- | --- | --- | --- |
 | `candi` | Petualangan dimulai setelah balapan | Lanjutkan Petualangan: Candi Borobudur | Turun dari kart di parkir, jalan setapak ke gerbang |
 | `dermaga` | Candi selesai dijelajahi | Lanjutkan Petualangan: Dermaga Hulu | Halaman candi, 14 m di dalam gerbang, babak Dermaga Hulu aktif |
-| `sungai` | River Adventure finis | Lanjutkan Petualangan: Menuju Laut | Perahu di muara, babak laut dimulai |
-| `laut` / `pulau` | Merapat di pulau / pulau selesai | Lanjutkan Petualangan: Mystery Island | Ujung dermaga pulau, keping yang sudah didapat dipulihkan (`JelajahPulau.pulihkan()`) |
+| `sungai` | River Adventure finis | Lanjutkan Petualangan: The Great Voyage | Di dek kapal pinisi yang berlabuh di muara. Tantangan kapal yang sudah selesai (artefak `kapal_*`) tidak diulang |
+| `laut` / `pulau` | Kapal tiba di pulau / pulau selesai | Lanjutkan Petualangan: Mystery Island | Ujung dermaga pulau, keping yang sudah didapat dipulihkan (`JelajahPulau.pulihkan()`) |
 
 Menu pembalap (`MenuKarakter`) menampilkan tombol **Lanjutkan Petualangan** bila ada simpanan. `main.lanjutkan_petualangan()` menyiapkan dunia dengan pembalap tersimpan, lalu `mulai_petualangan(babak)` melompat langsung ke titik di atas tanpa balapan ulang (`_loncat_ke`). Diuji di `smoke_lanjut` (empat titik lanjut; pembalap, XP, dan keping dipulihkan; pemain bisa langsung bergerak).
 
@@ -481,4 +483,10 @@ Di menu yang sama, saklar untuk mematikan gerbang pengetahuan sudah dihapus: soa
   - di sungai, perahu (pemain maupun bot) dipindah ke tengah sungai di posisinya (`lepas_macet()`);
   - di laut, `BabakLaut._saat_tersangkut()` menggelapkan layar lalu memindah perahu ke garis rute muara–pulau pada kemajuan yang sama, menghadap pulau. Lambung tidak berubah dan titik ulang setengah jalan tetap.
 
-  `smoke_lanjut` menahan perahu di tempat sambil gas ditekan, lalu memeriksa bahwa perahu terdeteksi tersangkut dan dipindah ke jalur aman.
+  Penjaga ini tetap ada di kode `BabakLaut`, tetapi ujinya di `smoke_lanjut` dilepas karena titik lanjut `sungai` kini membuka kapal pinisi.
+
+## Karakter tersangkut di sudut
+
+Bila kapsul karakter menyentuh tepat ujung sebuah kotak tabrakan (misalnya kusen pintu), `move_and_slide()` kadang mengunci posisi: laju tetap ada, tetapi karakter tidak berpindah dan `is_on_wall()` bernilai salah. Dalam uji pintu ruang kapten, ini terjadi 3–4 kali dari 240 percobaan.
+
+`KarakterJalan._lepas_sudut()` mendeteksi keadaan itu (stik ditekan, laju di atas 1 m/s, perpindahan di bawah 10% dari seharusnya, tidak sedang menabrak dinding) selama 0,1 detik, lalu menggeser karakter 5–12 cm ke samping atau 8 cm mundur ke tempat yang kosong (`test_move`). Berlaku di semua babak jalan kaki. Berjalan lurus ke dinding biasa tidak memicu geseran ini. Uji: `tests/smoke_pintu.gd`.

@@ -8,14 +8,14 @@ const NAMA_BABAK := {
 	"candi": "Candi Borobudur",
 	"dermaga": "Dermaga Hulu",
 	"sungai": "River Adventure",
-	"laut": "Menuju Laut",
+	"laut": "The Great Voyage",
 	"pulau": "Mystery Island",
 }
 
 const LANJUTAN := {
 	"candi": "Candi Borobudur",
 	"dermaga": "Dermaga Hulu",
-	"sungai": "Menuju Laut",
+	"sungai": "The Great Voyage",
 	"laut": "Mystery Island",
 	"pulau": "Mystery Island",
 }

@@ -221,7 +221,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	layar.tujuan("")
 	if not layar.aksi_ditekan.is_connected(_saat_aksi):
 		layar.aksi_ditekan.connect(_saat_aksi)
-	kamera.far = 1500.0
+	kamera.far = 2400.0
 	var ke_pulau := (pulau.pusat - perahu.global_position)
 	ke_pulau.y = 0.0
 	ke_pulau = ke_pulau.normalized()

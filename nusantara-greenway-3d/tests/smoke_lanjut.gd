@@ -7,8 +7,6 @@ var frame := 0
 var gagal := 0
 var ke := 0
 var awal := Vector3.ZERO
-var macet := 0
-var pin := Vector3.ZERO
 
 func cek(kondisi: bool, nama: String) -> void:
 	print(("LULUS " if kondisi else "GAGAL ") + nama)
@@ -48,32 +46,17 @@ func _physics_process(_dt: float) -> bool:
 			"dermaga":
 				cek(main.babak_sungai.tahap == "jalan", "[dermaga] babak dermaga aktif (%s)" % main.babak_sungai.tahap)
 			"sungai":
-				cek(main.babak_laut.tahap in ["intro", "muara", "laut"], "[sungai] lanjut ke babak laut (%s)" % main.babak_laut.tahap)
+				cek(main.pelayaran.tahap == "jelajah" and main.pelayaran.kapal.di_atas_kapal(k.global_position), "[sungai] lanjut ke The Great Voyage di atas kapal (%s)" % main.pelayaran.tahap)
 			"pulau":
 				cek(main.jelajah_pulau.aktif and main.jelajah_pulau.jumlah_keping() == 2, "[pulau] keping tersimpan dipulihkan (%d/3)" % main.jelajah_pulau.jumlah_keping())
-		awal = main.babak_laut.perahu.global_position if babak == "sungai" else k.global_position
+		awal = main.pelayaran.kapal.lokal(k.global_position) if babak == "sungai" else k.global_position
 	if frame > 200 and frame < 420:
 		main.layar.stik_arah = Vector2(0, -1)
-	if babak == "sungai" and frame == 430:
-		var l: BabakLaut = main.babak_laut
-		l.perahu.tersangkut.connect(func() -> void: macet += 1)
-		pin = l.perahu.global_position
-		l.perahu.batas_laut = func(_p: Vector3) -> Vector3: return pin
-	if babak == "sungai" and frame > 430 and frame < 900:
-		main.layar.stik_arah = Vector2(0, -1)
-		if macet > 0 and frame < 899:
-			var l2: BabakLaut = main.babak_laut
-			l2.perahu.batas_laut = l2._batas
-	if babak == "sungai" and frame == 900:
-		var l3: BabakLaut = main.babak_laut
-		cek(macet >= 1, "[sungai] perahu yang tertahan saat gas ditekan terdeteksi tersangkut (%d)" % macet)
-		var d := Vector2(l3.perahu.global_position.x - pin.x, l3.perahu.global_position.z - pin.z).length()
-		cek(d > 2.0 and l3.tahap in ["muara", "laut"], "[sungai] perahu dipindah ke jalur aman dan bisa lanjut (%.1f m, %s)" % [d, l3.tahap])
-	if frame == 420 and babak == "sungai":
-		var kini0: Vector3 = main.babak_laut.perahu.global_position
-		cek(Vector2(kini0.x - awal.x, kini0.z - awal.z).length() > 4.0, "[sungai] perahu bisa bergerak setelah dilanjutkan")
-	if frame == (900 if babak == "sungai" else 420):
-		if babak != "sungai":
+	if frame == 420:
+		if babak == "sungai":
+			var lk: Vector3 = main.pelayaran.kapal.lokal(main.karakter.global_position)
+			cek(Vector2(lk.x - awal.x, lk.z - awal.z).length() > 4.0, "[sungai] murid bisa berjalan di dek kapal (%.1f m)" % Vector2(lk.x - awal.x, lk.z - awal.z).length())
+		else:
 			var kini: Vector3 = main.karakter.global_position
 			cek(Vector2(kini.x - awal.x, kini.z - awal.z).length() > 4.0, "[%s] pemain bisa bergerak setelah dilanjutkan (%.1f m)" % [babak, Vector2(kini.x - awal.x, kini.z - awal.z).length()])
 		main.queue_free()

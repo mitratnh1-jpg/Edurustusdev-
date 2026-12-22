@@ -2,7 +2,7 @@ class_name PulauMisteri
 extends Node3D
 
 const JARI := 95.0
-const JARAK_PANTAI := 640.0
+const JARAK_PANTAI := 1800.0
 const TINGGI_GUNUNG := 38.0
 const CINCIN := 46
 const SEKTOR := 128

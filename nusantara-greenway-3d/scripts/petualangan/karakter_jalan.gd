@@ -52,6 +52,7 @@ var tumpangan: Node3D
 var dayung_gas := 0.0
 var fase_dayung := 0.0
 var kemudi_perahu := 0.0
+var terkunci_sudut := 0.0
 
 func _init(id := "rutu") -> void:
 	sheet = id
@@ -169,7 +170,9 @@ func _physics_process(dt: float) -> void:
 		velocity.y -= GRAVITASI * dt
 	minta_lompat = false
 	laju_jatuh = minf(laju_jatuh, velocity.y)
+	var sebelum := global_position
 	move_and_slide()
+	_lepas_sudut(mau, sebelum, dt)
 	if batas.is_valid():
 		var tepat: Vector3 = batas.call(global_position)
 		if not tepat.is_equal_approx(global_position):
@@ -194,6 +197,27 @@ func _physics_process(dt: float) -> void:
 		hadap = lerp_angle(hadap, sasaran, 1.0 - exp(-12.0 * dt))
 	pos_lalu = pos_kini
 	pos_kini = global_position
+
+func _lepas_sudut(mau: Vector3, sebelum: Vector3, dt: float) -> void:
+	var pindah := Vector2(global_position.x - sebelum.x, global_position.z - sebelum.z).length()
+	if mau.length() < 1.0 or kecepatan_datar() < 1.0 or is_on_wall() or pindah > kecepatan_datar() * dt * 0.1:
+		terkunci_sudut = 0.0
+		return
+	terkunci_sudut += dt
+	if terkunci_sudut < 0.1:
+		return
+	terkunci_sudut = 0.0
+	var samping := mau.normalized().cross(Vector3.UP)
+	var t := global_transform.translated(Vector3.UP * 0.04)
+	for jauh: float in [0.05, 0.12]:
+		for sisi: float in [-1.0, 1.0]:
+			var geser := samping * sisi * jauh
+			if not test_move(t, geser):
+				global_position += geser
+				return
+	var mundur := -mau.normalized() * 0.08
+	if not test_move(t, mundur):
+		global_position += mundur
 
 func naik_ke(kursi: Node3D) -> void:
 	tumpangan = kursi

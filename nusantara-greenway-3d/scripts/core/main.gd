@@ -36,6 +36,7 @@ var rintangan_aktif := true
 var babak_sungai: BabakSungai
 var balap_sungai: BalapSungai
 var babak_laut: BabakLaut
+var pelayaran: Pelayaran
 var jelajah_pulau: JelajahPulau
 var rintangan_pulau: RintanganPulau
 var rahasia_pulau: RahasiaPulau
@@ -70,6 +71,9 @@ func _ready() -> void:
 	babak_laut = BabakLaut.new()
 	add_child(babak_laut)
 	babak_laut.bangun(trek, lingkungan.jembatan, lingkungan.pulau)
+	pelayaran = Pelayaran.new()
+	add_child(pelayaran)
+	pelayaran.bangun(lingkungan.jembatan, lingkungan.pulau)
 	jelajah_pulau = JelajahPulau.new()
 	add_child(jelajah_pulau)
 	jelajah_pulau.bangun(lingkungan.pulau)
@@ -299,6 +303,9 @@ func _bersihkan_jalan() -> void:
 		balap_sungai.berhenti()
 	if babak_laut != null:
 		babak_laut.berhenti()
+	if pelayaran != null:
+		pelayaran.berhenti()
+		karakter_platform(true)
 	if jelajah_pulau != null:
 		jelajah_pulau.berhenti()
 	if rintangan_pulau != null:
@@ -455,16 +462,13 @@ func _loncat_ke(babak: String) -> void:
 			_mulai_babak_sungai()
 			layar.umumkan("Petualangan dilanjutkan", "Candi sudah dijelajahi. Ikuti papan dan panah kuning ke Dermaga Hulu, lalu tekan NAIK PERAHU.", 5.5)
 		"sungai":
-			babak_laut.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, null, [])
-			if not babak_laut.selesai.is_connected(_saat_laut_selesai):
-				babak_laut.selesai.connect(_saat_laut_selesai)
-			layar.umumkan("Petualangan dilanjutkan: Menuju Laut", "River Adventure sudah selesai. Kemudikan perahu keluar dari muara menuju menara suar Pulau Misteri.", 5.5)
+			_mulai_pelayaran_dari_simpanan()
 		_:
 			var hadap := atan2(-pulau.arah_dermaga.x, -pulau.arah_dermaga.z)
 			karakter.batas = pulau.batasi
 			karakter.lantai_y = pulau.y_laut - 4.0
 			karakter.tempatkan(pulau.turun + Vector3.UP * 0.3, hadap)
-			kamera_jalan.far = 1500.0
+			kamera_jalan.far = 2400.0
 			kamera_jalan.ikuti(karakter, kamera_jalan.global_transform, atan2(pulau.arah_dermaga.x, pulau.arah_dermaga.z), 0.1)
 			_saat_laut_selesai()
 			jelajah_pulau.pulihkan()
@@ -549,20 +553,47 @@ func _saat_balap_sungai_selesai(peringkat: int) -> void:
 		var i := balap_sungai.perahu.find(urut[n])
 		var nama := "Kamu" if urut[n] == balap_sungai.pemain else String(BalapSungai.NAMA.get(balap_sungai.sheet[i], balap_sungai.sheet[i]))
 		baris += "%d. %s\n" % [n + 1, nama]
-	layar.tampil_akhir("[center][b]Babak 4 selesai: River Adventure[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban benar: %d  ·  +%d XP\nXP petualangan: %d\n\nBabak berikutnya: Menuju Laut. Keluar dari muara dan seberangi laut sejauh 600 m ke Pulau Misteri. Ombak makin besar di tengah laut." % [peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.xp_hasil(), petualangan.xp])
+	layar.tampil_akhir("[center][b]Babak 4 selesai: River Adventure[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban benar: %d  ·  +%d XP\nXP petualangan: %d\n\nBabak berikutnya: The Great Voyage. Naik Kapal Ekspedisi Nusantara, bantu kapten dan awak kapal, hadapi badai, dan seberangi laut sejauh hampir 2 km ke Pulau Misteri." % [peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.xp_hasil(), petualangan.xp])
 	if not layar.lanjut_ditekan.is_connected(_mulai_babak_laut):
 		layar.lanjut_ditekan.connect(_mulai_babak_laut, CONNECT_ONE_SHOT)
 
 func _mulai_babak_laut() -> void:
-	if karakter == null or layar == null or babak_laut.tahap != "mati":
+	if karakter == null or layar == null or pelayaran.tahap != "mati":
 		return
 	layar.panel_akhir.visible = false
+	var tw := create_tween()
+	tw.tween_method(layar.gelap, 0.0, 1.0, 0.45)
+	await tw.finished
+	if karakter == null or layar == null or pelayaran.tahap != "mati":
+		return
 	balap_sungai.berhenti()
+	_naik_kapal()
+	layar.umumkan("Babak 5: The Great Voyage", "Kamu naik Kapal Ekspedisi Nusantara! Temui Kapten Daeng di ruang kapten untuk menentukan arah ke Pulau Misteri.", 6.5)
+	var tw2 := create_tween()
+	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.6)
+
+func _mulai_pelayaran_dari_simpanan() -> void:
+	_naik_kapal()
+	layar.umumkan("Petualangan dilanjutkan: The Great Voyage", "Tantangan kapal yang sudah selesai tetap tersimpan. Temui awak kapal yang punya tanda seru.", 5.5)
+
+func _naik_kapal() -> void:
+	karakter.set_physics_process(true)
+	karakter.visible = true
+	karakter_platform(false)
 	Pemanasan.jalankan(self, kamera_jalan)
-	babak_laut.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, balap_sungai.pemain, balap_sungai.perahu)
-	if not babak_laut.selesai.is_connected(_saat_laut_selesai):
-		babak_laut.selesai.connect(_saat_laut_selesai)
-	layar.umumkan("Babak 5: Menuju Laut", "Pulau Misteri terlihat di kejauhan. Kemudikan perahu keluar dari muara menuju menara suar.", 5.5)
+	pelayaran.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	if not pelayaran.selesai.is_connected(_saat_pelayaran_selesai):
+		pelayaran.selesai.connect(_saat_pelayaran_selesai)
+
+func karakter_platform(nyala: bool) -> void:
+	if karakter != null:
+		karakter.platform_floor_layers = 0xFFFFFFFF if nyala else 0
+
+func _saat_pelayaran_selesai() -> void:
+	karakter_platform(true)
+	karakter.batas = lingkungan.pulau.batasi
+	kamera_jalan.ikuti(karakter, kamera_jalan.global_transform, atan2(lingkungan.pulau.arah_dermaga.x, lingkungan.pulau.arah_dermaga.z), 0.6)
+	_saat_laut_selesai()
 
 func _saat_laut_selesai() -> void:
 	if karakter == null or layar == null:
@@ -599,6 +630,8 @@ func _process(_dt: float) -> void:
 	if balap_sungai != null and balap_sungai.tahap != "mati":
 		return
 	if babak_laut != null and babak_laut.tahap != "mati":
+		return
+	if pelayaran != null and pelayaran.tahap != "mati":
 		return
 	if jelajah_pulau != null and (jelajah_pulau.aktif or jelajah_pulau.tamat):
 		if not jelajah_pulau.sibuk:

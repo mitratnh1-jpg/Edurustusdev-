@@ -37,7 +37,7 @@ func _cek_pulau() -> void:
 	var p: PulauMisteri = main.lingkungan.pulau
 	print("PULAU ", p.jumlah)
 	var jarak := Jembatan.jarak_laut(p.pusat.x, p.pusat.z) - PulauMisteri.JARI
-	cek(jarak > 500.0, "pulau berada jauh di seberang pantai (%.0f m dari garis pantai)" % jarak)
+	cek(jarak > 1500.0, "pulau berada jauh di seberang pantai (%.0f m dari garis pantai)" % jarak)
 	cek(int(p.jumlah.get("kelapa", 0)) >= 30 and int(p.jumlah.get("rindang", 0)) >= 40 and int(p.jumlah.get("semak", 0)) >= 40, "pulau punya kelapa, hutan, dan semak (%d/%d/%d)" % [p.jumlah.get("kelapa", 0), p.jumlah.get("rindang", 0), p.jumlah.get("semak", 0)])
 	cek(p.karang.size() >= 10, "terumbu karang mengelilingi pulau (%d batu)" % p.karang.size())
 	var h := p.tinggi(p.puncak.x, p.puncak.z) - p.y_laut
@@ -119,7 +119,9 @@ func _physics_process(dt: float) -> bool:
 		if b.tahap == "hitung" and waktu > 1.0:
 			var h := b.alur.hilir(b.s_finis + 6.0)
 			b.pemain.tempatkan(b.alur.posisi(b.s_finis + 6.0, 0.0), atan2(h.x, h.z))
-			main._mulai_babak_laut()
+			main.balap_sungai.berhenti()
+			l.mulai(main.karakter, main.kamera_jalan as KameraPerahu, main.layar, main.petualangan, main.suara, b.pemain, b.perahu)
+			l.selesai.connect(main._saat_laut_selesai)
 			tahap = 2
 			waktu = 0.0
 			cek(l.tahap == "intro", "babak laut dimulai dengan sorotan ke pulau")
@@ -163,7 +165,7 @@ func _physics_process(dt: float) -> bool:
 			main.layar.stik_arah = Vector2.ZERO
 			main.layar.aksi_ditekan.emit()
 		if main.jelajah_pulau.aktif:
-			cek(waktu < 150.0, "sampai di dermaga pulau dalam %.1f s" % waktu)
+			cek(waktu < 260.0, "sampai di dermaga pulau dalam %.1f s" % waktu)
 			cek(amp_maks > 0.8, "ombak di tengah laut lebih besar (amplitudo %.2f m)" % amp_maks)
 			cek(angguk_maks - angguk_min > 0.08, "perahu naik-turun dihantam ombak (angguk %.2f rad)" % (angguk_maks - angguk_min))
 			cek(turbo_tercatat and kuis_dijawab >= 1, "kotak pertanyaan di laut memberi TURBO (%d kuis)" % kuis_dijawab)
@@ -171,7 +173,7 @@ func _physics_process(dt: float) -> bool:
 			cek(not di_darat, "perahu tidak pernah naik ke darat")
 			tahap = 3
 			waktu = 0.0
-		if waktu > 170.0:
+		if waktu > 280.0:
 			cek(false, "perahu sampai di pulau (tahap %s, sisa %.0f m)" % [l.tahap, sisa])
 			_selesai()
 		return false
