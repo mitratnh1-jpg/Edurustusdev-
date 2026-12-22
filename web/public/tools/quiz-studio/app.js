@@ -400,7 +400,7 @@
       var cls = field('Kelas', inp(m, 'class_label', { max: 60 }));
       body = [h('h2', {}, 'Identitas'), field('Judul kuis', inp(m, 'title', { max: 120 })), field('Sekolah (satuan pendidikan)', inp(m, 'school', { max: 120 })), field('Fase', sel(m, 'fase', ['', 'A', 'B', 'C', 'D', 'E', 'F'].map(function (f) { return [f, f ? 'Fase ' + f : 'Belum dipilih']; }))), cls, field('Mata pelajaran', inp(m, 'subject', { max: 80 })), A.cpList(m.cp, function (v) { m.cp = v; persist(); }), A.kopCard()];
     } else if (step === 'soal') {
-      var adaTpl = !!(window.EDU_TPL && window.EDU_TPL.ada()), src = [['manual', 'Manual']].concat(adaTpl ? [['template', 'Template']] : [], [['import', 'Excel / File'], ['markdown', 'Markdown / AI'], ['bank', 'Bank Soal']]);
+      var adaTpl = !!(window.EDU_TPL && window.EDU_TPL.ada()), src = [['manual', 'Manual']].concat(adaTpl ? [['template', 'Template']] : [], [['import', 'Excel / File'], ['markdown', 'Dibantu AI'], ['bank', 'Bank Soal']]);
       if (tab === 'template' && !adaTpl) tab = 'manual';
       body = [h('h2', {}, 'Susun soal'), tab === 'bank' ? null : aturSoal(), h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Cara mengisi soal' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? excelTab() : tab === 'markdown' ? mdTab() : tab === 'bank' ? bankTab() : tab === 'template' ? templateTab() : manualTab());
     } else if (step === 'atur') body = [settingsPanel()];
