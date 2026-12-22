@@ -84,7 +84,7 @@ function Gambar4() {
 
 const LANGKAH = [
   { judul: 'Pilih game', isi: 'Pilih jenis game, atau Petualangan Dunia untuk merangkai beberapa game dalam satu peta.', Gambar: GambarPilih },
-  { judul: 'Isi dengan AI', isi: 'Isi mapel, kelas, dan materi. Salin prompt AI, tempel jawabannya (Markdown), lalu tekan Terapkan.', Gambar: Gambar1 },
+  { judul: 'Pilih cara mengisi', isi: 'Edit manual, Isi prompt (salin prompt AI, tempel jawabannya, tekan Terapkan), atau Pakai template dari Library.', Gambar: Gambar1 },
   { judul: 'Susun dunia', isi: 'Peta tersusun otomatis dari mudah ke sulit. Atur urutan dunia, game, dan lencana, lalu Simpan.', Gambar: GambarDunia },
   { judul: 'Bagikan ke murid', isi: 'Buat tautan tugas bertoken untuk dikerjakan kapan saja, atau buka Ruang Kelas untuk main bersama.', Gambar: Gambar3 },
   { judul: 'Nilai ke Hadir', isi: 'Di Lihat hasil, pilih kelas dan kolom nilai Hadir. Nyalakan otomatis agar nilai masuk sendiri.', Gambar: Gambar4 },
@@ -92,7 +92,7 @@ const LANGKAH = [
 
 const LANGKAH_FREE = [
   { judul: 'Pilih game 2D', isi: 'Adventure Quest, Sort & Match, Mystery Escape, atau Quiz Racing. Bisa juga Petualangan Dunia dengan level 2D.', Gambar: GambarPilih },
-  { judul: 'Isi dengan AI', isi: 'Isi mapel, kelas, dan materi. Salin prompt AI, tempel jawabannya (Markdown), lalu tekan Terapkan dan Simpan.', Gambar: Gambar1 },
+  { judul: 'Pilih cara mengisi', isi: 'Edit manual, Isi prompt (salin prompt AI, tempel jawabannya, tekan Terapkan), atau Pakai template. Lalu Simpan.', Gambar: Gambar1 },
   { judul: 'Coba mainkan', isi: 'Tekan Mainkan untuk mencoba sebagai murid. Ubah soal yang kurang pas sebelum dibagikan.', Gambar: GambarDunia },
   { judul: 'Isi jalur nilai', isi: 'Tekan ikon Unduh di kartu game. Isi WhatsApp, email, grup kelas, atau URL Apps Script Google Spreadsheet.', Gambar: Gambar3 },
   { judul: 'Bagikan HTML', isi: 'Unduh berkas HTML dan kirim ke murid. Murid bermain di peramban lalu mengirim nilai lewat jalur yang Anda isi.', Gambar: Gambar4 },

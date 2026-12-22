@@ -54,9 +54,16 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - **Orientasi bebas:** tidak dikunci. Varian Tailwind `pendek` (landscape dengan tinggi maksimal 560 px) membuat panel mulai dua kolom dan Sort & Match berdampingan (kartu dan kotak kelompok).
 - **Tombol kembali:** game, editor, dan tab masuk riwayat peramban; tombol kembali ponsel menutup game atau editor dan kembali ke halaman sebelumnya. Tombol Kembali di dalam game langsung keluar.
 
+## Membuka editor: tiga jalur
+
+- Editor game hanya terbuka lewat dialog `MulaiEditor.tsx` dengan tiga pilihan: **Edit manual**, **Isi prompt**, dan **Pakai template**. Dialog muncul dari tombol Buat Game Baru, tab Editor, dan kartu Pilih Game (genre ikut terpilih). Tombol ubah (pensil) pada game tersimpan tetap langsung membuka editor manual.
+- Edit manual membuka `EditorView` tanpa panel prompt. Isi prompt membuka `EditorView` dengan panel `RancangMateri` sudah terbuka. Pakai template membuka Library Template di `/akun/#pustaka` (mode server) atau menggulir ke Katalog Template Siap Pakai (mode lokal dan Free).
+- Pilihan **Muat dari Template** di dalam editor dihapus karena template kini dipilih sebelum editor terbuka.
+- Library Template di Akun memuat kartu Sort & Match untuk setiap topik kurikulum (140 kartu, semua mapel). Muatan impor `edu.template.impor` membawa `{ id: 'tpl-sort-kur-N', tpl, subject, kelas }`; `App.tsx` hanya menerima id berpola itu dengan genre `sort-match` dan bentuk config yang sah, lalu judul, mapel, dan kelas disaring `sanitizeText`. Isi kartu tetap disaring lagi oleh `buildRecord` di editor dan `worker/game.ts` saat disimpan.
+
 ## Rancang cepat dari materi
 
-- Di Editor (`RancangMateri.tsx`, `materiMarkdown.ts`): guru mengisi mata pelajaran, kelas, materi, dan jumlah soal, menyalin prompt AI, lalu menempel jawaban AI atau menulis Markdown sendiri dan menekan **Terapkan ke game**.
+- Di Editor jalur Isi prompt (`RancangMateri.tsx`, `materiMarkdown.ts`): guru mengisi mata pelajaran, kelas, materi, dan jumlah soal, menyalin prompt AI, lalu menempel jawaban AI atau menulis Markdown sendiri dan menekan **Terapkan ke game**.
 - Format: `# Judul`, `Mapel:`, `Kelas:`, `## Soal` dengan `1. pertanyaan`, `- [x] benar`, `- [ ] pilihan`, `> Pembahasan:`, `> Petunjuk:`, serta `## Kelompok` dengan `### Nama kelompok` dan `- item` untuk Sort & Match. Parser hanya membaca teks (tag HTML dibuang, panjang dipotong, maks. 20 soal, 6 kelompok, 30 kartu) dan memberi peringatan bila format kurang tepat.
 
 ## Petualangan Dunia dan Mystery Escape baru
