@@ -3,6 +3,7 @@ import { addToCart, appStatus, APPS, BRAND, canOpen, db, gameTierLabel, rp, tgl,
 import { PlanInfo } from './Plans';
 import { APP_NOTE, isApp } from '../lib/appMode';
 import { JadwalBeranda } from './JadwalBeranda';
+import { pasangJembatanTemplate, punyaTemplateEditor } from './templateJembatan';
 
 function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
   const [msg, setMsg] = useState('');
@@ -277,6 +278,7 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
   const ref = useRef<HTMLIFrameElement>(null);
   const first = useRef(guide);
   const win = () => ref.current?.contentWindow as CloudWin | null | undefined;
+  useEffect(() => { pasangJembatanTemplate(); }, []);
   useEffect(() => {
     const f = () => { const st = history.state as { step?: string } | null; const k = st?.step || (first.current ? 'guide' : 'studio'); if (k === 'studio') { setStarted(true); setGuide(false); } else setGuide(true); };
     window.addEventListener('popstate', f);
@@ -303,7 +305,7 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
           <div className="eh-acts flex-wrap justify-end max-[1023px]:basis-full max-[1023px]:!flex-auto min-w-0">
             {!isApp() && <span className="eh-pill">{trial ? 'PRO Gratis' : 'PRO'}</span>}
             {!guide && <button type="button" className="eh-btn" onClick={tutor} aria-label={`Tutorial ${app.name}`}><span aria-hidden="true">?</span><span className="eh-txt"> Tutorial</span></button>}
-            {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && <button type="button" className="eh-btn" title="Buka Pustaka: template siap pakai dan karya guru lain" onClick={() => { window.location.hash = 'pustaka/template'; }}>Template</button>}
+            {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && !punyaTemplateEditor(app.slug) && <button type="button" className="eh-btn" title="Buka Pustaka: template siap pakai dan karya guru lain" onClick={() => { window.location.hash = 'pustaka/template'; }}>Template</button>}
             {!guide && app.slug !== 'hadir' && app.slug !== 'sadira' && <button type="button" className="eh-btn" title="Buka Karya saya di Pustaka" onClick={() => { window.location.hash = 'pustaka/saya'; }}>Karya</button>}
             {lib && !guide && <button type="button" className="eh-btn" aria-haspopup="dialog" title="Terbitkan karya ke Pustaka Guru" onClick={() => win()?.EDU_PUSTAKA?.open()}>Pustaka</button>}
             {cloud && !guide && <button type="button" className="eh-btn eh-pri" aria-haspopup="dialog" title="Simpan atau pulihkan data lewat cadangan cloud" onClick={() => win()?.EDU_CLOUD?.open()}><span aria-hidden="true">☁</span> Cloud</button>}
