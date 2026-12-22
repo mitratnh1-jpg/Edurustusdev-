@@ -71,7 +71,7 @@ export interface LighthouseRig {
   beamPivot: THREE.Group;
 }
 
-export interface SparkleRig {
+export interface KunangRig {
   points: THREE.Points;
   update: (dt: number, elapsed: number, cx: number, cy: number, cz: number) => void;
 }
@@ -361,7 +361,7 @@ export function createCloud(seed: number): THREE.Group {
   return g;
 }
 
-export function createSparkles(count = 70): SparkleRig {
+export function createKunangKunang(count = 70): KunangRig {
   const geo = new THREE.BufferGeometry();
   const positions = new Float32Array(count * 3);
   const seeds = new Float32Array(count * 4);

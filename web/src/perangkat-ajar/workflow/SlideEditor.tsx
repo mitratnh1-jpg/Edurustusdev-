@@ -1,7 +1,7 @@
 import React from 'react';
 import { UnggahGambarPro } from './UnggahGambarPro';
 import { gambarPro } from './TautanMurid';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Link2, Lock, Maximize2, Palette, Plus, Radio, RotateCcw, ShieldCheck, Trash2, Unlock, Video, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Layers, Link2, Lock, Maximize2, Palette, Plus, Radio, RotateCcw, ShieldCheck, Trash2, Unlock, Video } from 'lucide-react';
 import { InteraksiKelasPanel } from './InteraksiKelasPanel';
 import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, slideTerkunci, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
 import { ringkasJudul } from '../materi/utils/soalLatihan';
@@ -145,7 +145,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           <button type="button" className={panel === 'gaya' ? navAktif : navMati} aria-pressed={panel === 'gaya'} onClick={() => bukaPanel('gaya')}><Palette className="w-4 h-4" aria-hidden />Gaya</button>
           {htmlPratinjau && <button type="button" className={panel === 'pratinjau' ? navAktif : navMati} aria-pressed={panel === 'pratinjau'} onClick={() => bukaPanel('pratinjau')}><Eye className="w-4 h-4" aria-hidden />Pratinjau</button>}
           {navGaris}
-          <button type="button" className={panel === 'susun' ? navAktif : navMati} aria-pressed={panel === 'susun'} onClick={() => bukaPanel('susun')}><Wand2 className="w-4 h-4" aria-hidden />Susun Slide</button>
+          <button type="button" className={panel === 'susun' ? navAktif : navMati} aria-pressed={panel === 'susun'} onClick={() => bukaPanel('susun')}><Layers className="w-4 h-4" aria-hidden />Susun Slide</button>
           {adaKonsep && <button type="button" className={panel === 'konsep' ? navAktif : navMati} aria-pressed={panel === 'konsep'} onClick={() => bukaPanel('konsep')}><Link2 className="w-4 h-4" aria-hidden />Konsep{belumTerkait > 0 ? ` (${belumTerkait})` : ''}</button>}
           {navGaris}
           <button type="button" className={panel === 'periksa' ? navAktif : navMati} aria-pressed={panel === 'periksa'} onClick={() => bukaPanel('periksa')}><ShieldCheck className="w-4 h-4" aria-hidden />Periksa</button>

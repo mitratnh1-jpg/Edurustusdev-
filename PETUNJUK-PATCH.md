@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Logo sparkles dihapus dan dilarang.** Tiga ikon terakhir diganti: "Isi prompt" (Game Studio), "Susun Ulang Otomatis" (petualangan), dan "Susun Slide" (editor slide). Tanda bintang pada "Sorotan guru" di `/ikut` juga dihapus. Larangan ada di `docs/ATURAN-AI.md` nomor 7, `CLAUDE.md`, dan `AGENTS.md`. `npm run check:ikon` (baru) menggagalkan `typecheck` dan `deploy` bila sparkles muncul lagi. Bintang nilai di game tetap ada. Tanpa migrasi. **Deploy:** web saja.
 - **Listening bersuara di Quiz Studio dan Worksheet Studio.**
   - **Kuis:** tiap soal punya panel "Tambah listening" (tertutup): teks yang dibacakan, bahasa, izin membuka teks, dan tombol coba. Format tempel: `AUDIO: teks | Bahasa: en-GB`. Kolom Excel/CSV: `audio`.
   - **LKPD:** blok baru **Listening** (`@dengar` dengan `teks:` dan `bahasa:`), juga di Excel dan cetakan. Kunci cetak guru memuat teks audionya.

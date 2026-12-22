@@ -40,7 +40,7 @@ import {
   createRock,
   createRuinPillar,
   createSkyDome,
-  createSparkles,
+  createKunangKunang,
   createTreasureChest,
   createWaterDepthTexture,
   createZoneGate,
@@ -388,8 +388,8 @@ export function MysteryIsland3D({
     });
     scene.add(createBushInstanced(layout.bushes));
     scene.add(createGrassAndFlowers(layout.bushes));
-    const sparkles = createSparkles(70);
-    scene.add(sparkles.points);
+    const kunang = createKunangKunang(70);
+    scene.add(kunang.points);
 
     const lighthouse = createLighthouse(layout.lighthousePos.x, layout.lighthousePos.z);
     scene.add(lighthouse.group);
@@ -704,7 +704,7 @@ export function MysteryIsland3D({
         if (c.position.x > 46) c.position.x = -46;
       });
 
-      sparkles.update(dt, elapsed, px, py, pz);
+      kunang.update(dt, elapsed, px, py, pz);
 
       const wPos = waterGeo.attributes.position;
       for (let i = 0; i < wPos.count; i++) {

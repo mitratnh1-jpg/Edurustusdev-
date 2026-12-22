@@ -119,7 +119,7 @@
     var m = milik[q.id] || {}, sudah = (m.a || []).length, sisa = Math.max(0, (q.batas || 1) - sudah), tutup = !q.buka || (batasWaktu[q.id] && batasWaktu[q.id] <= Date.now());
     if (st.lihat) {
       box.appendChild(el('p', 'ik-pesan ik-tunggu', 'Mode hanya lihat: guru menampilkan jawaban pilihan di layar.'));
-      if (q.pin && q.pin.length) { var pl = el('div', 'ik-pin'); pl.appendChild(el('h3', null, '★ Sorotan guru')); q.pin.forEach(function (y) { pl.appendChild(el('p', null, y.x + (y.n ? ' (' + y.n + ')' : ''))); }); box.appendChild(pl); }
+      if (q.pin && q.pin.length) { var pl = el('div', 'ik-pin'); pl.appendChild(el('h3', null, 'Sorotan guru')); q.pin.forEach(function (y) { pl.appendChild(el('p', null, y.x + (y.n ? ' (' + y.n + ')' : ''))); }); box.appendChild(pl); }
       return;
     }
     var lb = el('label', null, q.t === 'c' ? 'Tulis satu ide singkat' : 'Tulis jawabanmu'); lb.htmlFor = 'ikT' + q.id;
@@ -138,7 +138,7 @@
     if (m.h) box.appendChild(el('p', 'ik-tunggu', 'Guru memeriksa jawaban dulu sebelum tampil di layar.'));
     if (sudah) { var ul = el('ul', 'ik-milik'); ul.setAttribute('aria-label', 'Jawaban yang sudah kamu kirim'); m.a.forEach(function (x) { ul.appendChild(el('li', null, x)); }); box.appendChild(ul); }
     if (q.pin && q.pin.length) {
-      var pn = el('div', 'ik-pin'); pn.appendChild(el('h3', null, '★ Sorotan guru'));
+      var pn = el('div', 'ik-pin'); pn.appendChild(el('h3', null, 'Sorotan guru'));
       q.pin.forEach(function (y) { pn.appendChild(el('p', null, y.x + (y.n ? ' (' + y.n + ')' : ''))); });
       box.appendChild(pn);
     }
