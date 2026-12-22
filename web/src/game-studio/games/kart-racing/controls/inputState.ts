@@ -1,17 +1,12 @@
 import type { KartInput } from '../kart/kartPhysics';
 
-/** Semua pembalap menginjak gas sendiri: kart hanya maju saat tombol GAS, W, atau panah atas ditahan. */
-export type DriveMode = 'manual';
-
 export class InputState {
   touchSteer = 0;
-  drive: DriveMode = 'manual';
   /** Bantuan jalur 0..1: menjaga kart sejajar jalan saat tidak menyetir. */
-  assist = 0.6;
+  assist = 1;
   private flickDir = 0;
   private flickAt = 0;
   private flickDur = 0.5;
-  touchGas = false;
   touchLeft = false;
   touchRight = false;
   touchBrake = false;
@@ -46,7 +41,6 @@ export class InputState {
     this.touchLeft = false;
     this.touchRight = false;
     this.touchSteer = 0;
-    this.touchGas = false;
     this.touchBrake = false;
     this.touchDrift = false;
     this.touchTurbo = false;
@@ -62,14 +56,13 @@ export class InputState {
     const btnSteer = (this.touchRight ? 1 : 0) - (this.touchLeft ? 1 : 0);
     const fl = this.flickValue();
     const steer = Math.abs(this.touchSteer) > 0.001 ? this.touchSteer : btnSteer !== 0 ? btnSteer : Math.abs(fl) > 0.001 ? fl : keySteer;
-    const gas = this.touchGas || k.has('ArrowUp') || k.has('KeyW');
     const brake = this.touchBrake || k.has('ArrowDown') || k.has('KeyS');
     return {
       steer,
-      throttle: gas ? 1 : 0,
+      throttle: brake ? 0 : 1,
       brake: brake ? 1 : 0,
       drift: this.touchDrift || k.has('Space'),
-      turbo: this.touchTurbo || k.has('ShiftLeft') || k.has('ShiftRight'),
+      turbo: this.touchTurbo || k.has('ArrowUp') || k.has('KeyW') || k.has('ShiftLeft') || k.has('ShiftRight'),
       item: this.touchItem || k.has('KeyE') || k.has('KeyF'),
     };
   }

@@ -45,9 +45,13 @@ assert.deepEqual(manifest.characters.map(c => c.id), ['rutu', 'arka', 'kira', 'd
 const raceScene = read('web/src/game-studio/games/kart-racing/scenes/RaceScene.ts');
 assert.match(bersama, /asetKart = \(nama: string\) => `\/assets\/kart\/\$\{nama\}\?v=\$\{ASET_KART_VERSI\}`/);
 assert.doesNotMatch(raceScene + read('web/src/game-studio/games/kart-racing/KartRacingGame.tsx') + read('web/src/game-studio/games/kart-racing/ui/RaceHUD.tsx'), /['`]\/assets\/kart\//);
-assert.match(raceScene, /'kart-bayangan'\)\.setOrigin\(0\.5, 168 \/ SPRITE_FRAME\)/);
+assert.match(raceScene, /'kart-bayangan'\)\.setOrigin\(0\.5, 160 \/ SPRITE_FRAME\)/);
 assert.match(renderer, /gambarSiap\(tokohKarakter\(kb\.id\)\)/);
 assert.match(renderer, /vehicle === 'mobil' \? gambarSiap\(kartKarakter\(kbr\.id\)\)/);
 assert.doesNotMatch(island, /tokohKarakter/);
 assert.match(read('web/src/game-studio/components/MysteryIsland3D.tsx'), /faceExpression = cheering \? 'gembira' : hurting \? 'sedih'/);
-console.log('PASS shared character system source checks (36 assertions)');
+assert.match(renderer, /KEPALA_EKSPRESI: Record<CharacterExpression, EkspresiKepala>/);
+assert.match(read('web/src/game-studio/games/kart-racing/ui/RaceHUD.tsx'), /<KepalaEkspresi karakter=\{karakter\} emosi=\{hud\.emotion\}/);
+assert.match(raceScene, /mukaFrame\(arah, em\)/);
+assert.doesNotMatch(read('web/src/game-studio/games/kart-racing/controls/TouchControls.tsx') + read('web/src/game-studio/games/kart-racing/KartRacingGame.tsx'), /label="GAS"|[Tt]ahan GAS/);
+console.log('PASS shared character system source checks');

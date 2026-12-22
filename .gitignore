@@ -4,3 +4,5 @@ web/dist
 .wrangler
 web/.env
 backup/
+aset-sumber/karakter-kart-03/render/
+__pycache__/

@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { RivalController, RIVALS, type RivalPersonality } from '../ai/RivalController';
 import { KART_CLASSES, type KartClass, type KartHandling } from '../config/vehicles';
-import { DIFFICULTY_PROFILES, type KartDifficulty } from '../config/difficulty';
+import { DIFFICULTY_PROFILES, karetRival, type KartDifficulty } from '../config/difficulty';
 import { FixedStepper, createKart, respawnKart, stepKart, type KartInput, type KartPhysicsState } from '../kart/kartPhysics';
 import { resolveKartCollision } from '../kart/kartCollision';
 import { ItemSystem, rollItem, type ItemKind } from '../items/ItemSystem';
@@ -10,10 +10,10 @@ import { LapSystem, buildTrack, type Track, type TrackDefinition } from '../trac
 import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
+import { bantuKemudi } from '../controls/bantuKemudi';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
 import { LapisanStatis } from '../track/lapisanStatis';
-import { RODA_ANCHOR, RODA_PUTAR, RODA_SEL, RODA_SKALA, rodaIndeks } from '../config/roda';
-import { SPRITE_FRAME, spriteFrame } from '../config/sprites';
+import { MUKA_KOTAK, RODA_FASE, RODA_KOTAK, SPRITE_FRAME, SPRITE_POROS_Y, mukaFrame, rodaFrame, rodaLaju, spriteFrame, spriteSheetName } from '../config/sprites';
 import { asetKart } from '../../../karakterBersama';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
@@ -47,8 +47,8 @@ interface Racer {
   emotion: Emotion;
   emoAge: number;
   lean: number;
-  sprite2: Phaser.GameObjects.Image | null;
-  wheels: Array<{ wadah: Phaser.GameObjects.Container; pelek: Phaser.GameObjects.Image }>;
+  roda: Phaser.GameObjects.Image | null;
+  muka: Phaser.GameObjects.Image | null;
   wheelPhase: number;
   id: number;
   name: string;
@@ -140,7 +140,8 @@ export class RaceScene extends Phaser.Scene {
   preload(): void {
     const sheets = new Set<string>([this.data0.karakter, ...sheetRival(this.data0.karakter)]);
     for (const name of sheets) this.load.spritesheet(`kart-${name}`, asetKart(`${name}.webp`), { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
-    for (const name of sheets) this.load.spritesheet(`roda-${name}`, asetKart(`${name}-roda.png`), { frameWidth: RODA_SEL, frameHeight: RODA_SEL });
+    for (const name of sheets) this.load.spritesheet(`muka-${name}`, asetKart(`${name}-muka.webp`), { frameWidth: MUKA_KOTAK.w, frameHeight: MUKA_KOTAK.h });
+    this.load.spritesheet('kart-roda', asetKart('roda.webp'), { frameWidth: RODA_KOTAK.w, frameHeight: RODA_KOTAK.h });
     this.load.image('kart-bayangan', asetKart('bayangan.webp'));
   }
 
@@ -184,7 +185,7 @@ export class RaceScene extends Phaser.Scene {
     const k = createKart(p.x + p.nx * lateral, p.y + p.ny * lateral, Math.atan2(p.ty, p.tx));
     k.s = sStart;
     return {
-      id, name, isPlayer, color, sheet, emotion: 'santai', emoAge: 0, lean: 0, sprite2: null, wheels: [], wheelPhase: 0, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
+      id, name, isPlayer, color, sheet, emotion: 'santai', emoAge: 0, lean: 0, roda: null, muka: null, wheelPhase: 0, sprite: null, shade: null, baseCfg: base, cfg: { ...base }, k, prev: { ...k },
       lap: new LapSystem(t, sStart),
       ctl: pers ? new RivalController(pers, t, this.data0.difficulty, 1000 + id * 31) : null,
       item: null, finishTime: 0, lastInShortcut: false, obstacleCooldown: 0, wasInPuddle: false, wasNearBridge: false, wasInGust: false,
@@ -194,8 +195,8 @@ export class RaceScene extends Phaser.Scene {
   resetRace(): void {
     for (const r of this.racers ?? []) {
       r.sprite?.destroy();
-      r.sprite2?.destroy();
-      r.wheels.forEach(w => w.wadah.destroy());
+      r.roda?.destroy();
+      r.muka?.destroy();
       r.shade?.destroy();
     }
     const t = this.track;
@@ -459,21 +460,6 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  /** Bantuan kemudi ringan: menjaga kart sejajar jalan saat tidak menyetir. */
-  private assistSteer(input: KartInput, k: KartPhysicsState): KartInput {
-    const lvl = this.data0.input.assist * 0.4;
-    if (lvl <= 0 || !k.grounded || k.drifting) return input;
-    const q = this.track.query(k.x, k.y);
-    const want = Math.atan2(q.ty, q.tx) - Math.max(-1, Math.min(1, q.d / q.half)) * 0.4;
-    let err = want - k.heading;
-    while (err > Math.PI) err -= Math.PI * 2;
-    while (err < -Math.PI) err += Math.PI * 2;
-    const help = Math.max(-1, Math.min(1, err * 1.8)) * lvl;
-    const free = 1 - Math.min(1, Math.abs(input.steer) * 1.4);
-    const steer = input.steer + help * free;
-    return { ...input, steer: Math.max(-1, Math.min(1, steer)) };
-  }
-
   /** Emosi pengemudi mengikuti situasi balapan; ditahan sebentar agar tidak berkedip. */
   private updateEmotion(r: Racer, dt: number): void {
     const k = r.k;
@@ -574,7 +560,7 @@ export class RaceScene extends Phaser.Scene {
       let input: KartInput;
       let wantsItem = false;
       if (r.isPlayer) {
-        input = this.phase === 'racing' ? this.smoothSteer(this.assistSteer(this.data0.input.read(), k), step) : { steer: 0, throttle: 0, brake: this.phase === 'finished' ? 0.4 : 0, drift: false, turbo: false };
+        input = this.phase === 'racing' ? this.smoothSteer(bantuKemudi(this.data0.input.read(), k, this.player.cfg, this.track, this.data0.input.assist), step) : { steer: 0, throttle: 0, brake: this.phase === 'finished' ? 0.4 : 0, drift: false, turbo: false };
         wantsItem = this.phase === 'racing' && itemEdge && !this.itemHeld;
         this.itemHeld = itemEdge;
       } else if (this.phase === 'countdown') {
@@ -584,7 +570,7 @@ export class RaceScene extends Phaser.Scene {
         const out = r.ctl!.update(k, r.cfg, neigh, r.item, step);
         input = r.finishTime ? { steer: out.input.steer, throttle: 0.4, brake: 0, drift: false, turbo: false } : out.input;
         wantsItem = out.useItem;
-        const rubber = Math.max(-0.05, Math.min(0.05, (playerProg - r.lap.progress) / 6000));
+        const rubber = karetRival(playerProg - r.lap.progress);
         r.cfg.topSpeed = r.baseCfg.topSpeed * DIFFICULTY_PROFILES[this.data0.difficulty].speed * (1 + rubber);
         r.cfg.accel = r.baseCfg.accel * (1 + rubber);
       }
@@ -906,10 +892,11 @@ export class RaceScene extends Phaser.Scene {
 
   private drawSprite(g: Phaser.GameObjects.Graphics, r: Racer, st: { x: number; y: number; h: number; z: number }, textureKey: string): void {
     if (!r.sprite) {
-      r.shade = this.add.image(0, 0, 'kart-bayangan').setOrigin(0.5, 168 / SPRITE_FRAME).setDepth(4.5);
-      r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
+      r.shade = this.add.image(0, 0, 'kart-bayangan').setOrigin(0.5, 160 / SPRITE_FRAME).setDepth(4.5);
+      r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, SPRITE_POROS_Y / SPRITE_FRAME);
+      r.roda = this.add.image(0, 0, 'kart-roda', 0).setOrigin((SPRITE_FRAME / 2 - RODA_KOTAK.x) / RODA_KOTAK.w, (SPRITE_POROS_Y - RODA_KOTAK.y) / RODA_KOTAK.h);
+      r.muka = this.add.image(0, 0, `muka-${r.sheet}`, 0).setOrigin((SPRITE_FRAME / 2 - MUKA_KOTAK.x) / MUKA_KOTAK.w, (SPRITE_POROS_Y - MUKA_KOTAK.y) / MUKA_KOTAK.h);
     }
-    if (!r.sprite2) r.sprite2 = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
     const ground = worldToScreen(st.x, st.y);
     const dt = this.game.loop.delta / 1000;
     // Badan miring mengikuti belokan, lebih miring saat drift; dihaluskan agar tidak menyentak.
@@ -923,7 +910,7 @@ export class RaceScene extends Phaser.Scene {
     lifted.sy += bump;
     const scale = (r.baseCfg.radius / 16) * 0.7;
     const sh = (r.baseCfg.radius / 16) * 0.72;
-    r.shade!.setPosition(ground.sx, ground.sy + (186 - SPRITE_FRAME * 0.84 - 4) * sh).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
+    r.shade!.setPosition(ground.sx, ground.sy).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
     this.updateEmotion(r, dt);
     const em = r.emotion;
     const excite = this.data0.reducedMotion ? 0 : em === 'antusias' || em === 'gembira' ? 1 : em === 'semangat' ? 0.6 : 0;
@@ -931,45 +918,32 @@ export class RaceScene extends Phaser.Scene {
     lifted.sx += shake;
     lifted.sy -= excite * Math.abs(Math.sin(this.clock * 9)) * 2.5;
     const sway = excite * Math.sin(this.clock * 8 + r.id) * 0.025;
-    const blend = { base: spriteFrame(st.h), other: spriteFrame(st.h), alpha: 0 };
+    const arah = spriteFrame(st.h);
     const depth = 5 + ground.sy * 0.00001;
     const visible = !(r.k.recoverTimer > 0 && Math.floor(this.clock * 10) % 2 === 0);
-    r.sprite.setFrame(blend.base).setPosition(lifted.sx, lifted.sy).setScale(scale * (1 + excite * 0.03 * Math.sin(this.clock * 10))).setRotation(r.lean + sway).setDepth(depth).setVisible(visible);
-    r.sprite2.setFrame(blend.other).setPosition(lifted.sx, lifted.sy).setScale(scale * (1 + excite * 0.03 * Math.sin(this.clock * 10))).setRotation(r.lean + sway).setDepth(depth + 0.000001).setAlpha(blend.alpha).setVisible(visible && blend.alpha > 0.04);
-    this.drawWheels(r, blend, lifted.sx, lifted.sy, scale * (1 + excite * 0.03 * Math.sin(this.clock * 10)), r.lean + sway, depth, visible, dt);
+    const besar = scale * (1 + excite * 0.03 * Math.sin(this.clock * 10));
+    const putar = r.lean + sway;
+    if (!this.data0.reducedMotion && r.k.grounded) r.wheelPhase = (r.wheelPhase + rodaLaju(r.k.forwardSpeed, r.baseCfg.topSpeed) * Math.min(dt, 0.05) + RODA_FASE) % RODA_FASE;
+    const rf = rodaFrame(arah, r.wheelPhase);
+    const mf = mukaFrame(arah, em);
+    r.sprite.setFrame(arah).setPosition(lifted.sx, lifted.sy).setScale(besar).setRotation(putar).setDepth(depth).setVisible(visible);
+    r.roda!.setFrame(Math.max(0, rf)).setPosition(lifted.sx, lifted.sy).setScale(besar).setRotation(putar).setDepth(depth + 0.000001).setVisible(visible && rf >= 0);
+    r.muka!.setFrame(Math.max(0, mf)).setPosition(lifted.sx, lifted.sy).setScale(besar).setRotation(putar).setDepth(depth + 0.000002).setVisible(visible && mf >= 0);
     const cx = lifted.sx;
-    const cy = lifted.sy - 14;
+    const atas = lifted.sy - SPRITE_POROS_Y * scale;
     if (r.k.shield) {
-      const w = r.baseCfg.radius * 4.3;
+      const w = SPRITE_FRAME * scale * 1.06;
+      const cy = lifted.sy - 50 * scale;
       g.lineStyle(3, 0x38bdf8, 0.9);
-      g.strokeEllipse(cx, cy, w, w * 0.8);
+      g.strokeEllipse(cx, cy, w, w * 0.96);
       g.fillStyle(0x38bdf8, 0.15);
-      g.fillEllipse(cx, cy, w, w * 0.8);
+      g.fillEllipse(cx, cy, w, w * 0.96);
     }
-    if (visible && (r.isPlayer || em !== 'santai' && em !== 'fokus')) drawEmote(g, em, cx, cy - 92, this.clock, r.isPlayer ? 1 : 0.8);
+    if (visible && (r.isPlayer || em !== 'santai' && em !== 'fokus')) drawEmote(g, em, cx, atas - 14, this.clock, r.isPlayer ? 1 : 0.8);
     if (r.isPlayer) {
       g.fillStyle(0xffffff, 1);
-      g.fillTriangle(cx - 7, cy - 74, cx + 7, cy - 74, cx, cy - 64);
+      g.fillTriangle(cx - 7, atas - 13, cx + 7, atas - 13, cx, atas - 3);
     }
-  }
-
-  private drawWheels(r: Racer, blend: { base: number; other: number; alpha: number }, sx: number, sy: number, scale: number, rot: number, depth: number, visible: boolean, dt: number): void {
-    const anchors = RODA_ANCHOR[r.sheet]?.[blend.base];
-    const show = !!anchors && blend.alpha < 0.2 && visible;
-    if (!show) { r.wheels.forEach(w => w.wadah.setVisible(false)); return; }
-    while (r.wheels.length < anchors.length) {
-      const pelek = this.add.image(0, 0, `roda-${r.sheet}`, 0).setScale(1 / RODA_SKALA);
-      r.wheels.push({ wadah: this.add.container(0, 0, [pelek]), pelek });
-    }
-    const arah = blend.base === 0 ? 1 : -1;
-    if (!this.data0.reducedMotion) r.wheelPhase += arah * (r.k.grounded ? r.k.forwardSpeed : 0) * dt * RODA_PUTAR;
-    const cs = Math.cos(rot), sn = Math.sin(rot);
-    anchors.forEach(([ax, ay, rx, ry], i) => {
-      const ox = (ax - 96) * scale, oy = (ay - 192 * 0.84) * scale;
-      const w = r.wheels[i];
-      w.pelek.setFrame(rodaIndeks(blend.base, i)).setRotation(r.wheelPhase * (13 / ry));
-      w.wadah.setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot).setScale(scale * (rx / ry), scale).setDepth(depth + 0.0000015).setVisible(true);
-    });
   }
 
   /** The crossing zone wraps safely across the start/finish seam. */

@@ -4,6 +4,9 @@ import type { InputState } from './inputState';
 
 const RADIUS = 56;
 const TURBO_PULL = 70;
+const BELOK = 'w-[76px] h-[76px] text-2xl min-[380px]:w-[88px] min-[380px]:h-[88px] min-[380px]:text-3xl';
+const AKSI = 'w-[54px] h-[54px] text-[12px]';
+const UTAMA = 'w-[60px] h-[60px] text-[12px] min-[380px]:w-[68px] min-[380px]:h-[68px]';
 
 interface Props {
   input: InputState;
@@ -181,30 +184,30 @@ export function TouchControls({ input, disabled, mode }: Props) {
     input.releaseAll();
   }, [mode, input]);
 
+  const setKiri = useCallback((d: boolean) => { input.touchLeft = d; }, [input]);
+  const setKanan = useCallback((d: boolean) => { input.touchRight = d; }, [input]);
+  const setRem = useCallback((d: boolean) => { input.touchBrake = d; }, [input]);
+  const setItem = useCallback((d: boolean) => { input.touchItem = d; }, [input]);
+  const setTurbo = useCallback((d: boolean) => { input.touchTurbo = d; }, [input]);
+  const setDrift = useCallback((d: boolean) => { input.touchDrift = d; }, [input]);
+
   return (
     <>
       {mode !== 'buttons' && <SteerSurface input={input} disabled={disabled} mode={mode} />}
-      <div className="absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 px-3 pb-4 pointer-events-none" style={{ touchAction: 'none' }}>
+      <div className="absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 px-3 pb-4 pointer-events-none" style={{ touchAction: 'none', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
         {mode === 'buttons' ? (
-          <div className="pointer-events-auto flex items-end gap-3">
-            <HoldButton label="◀" ariaLabel="Belok kiri" tone="bg-sky-600/90" size="w-[88px] h-[88px] text-3xl" disabled={disabled} onChange={d => { input.touchLeft = d; }} />
-            <HoldButton label="▶" ariaLabel="Belok kanan" tone="bg-sky-600/90" size="w-[88px] h-[88px] text-3xl" disabled={disabled} onChange={d => { input.touchRight = d; }} />
+          <div className="pointer-events-auto flex items-end gap-2 min-[380px]:gap-3">
+            <HoldButton label="◀" ariaLabel="Belok kiri" tone="bg-sky-600/90" size={BELOK} disabled={disabled} onChange={setKiri} />
+            <HoldButton label="▶" ariaLabel="Belok kanan" tone="bg-sky-600/90" size={BELOK} disabled={disabled} onChange={setKanan} />
           </div>
         ) : (
           <span />
         )}
-        <div className="pointer-events-auto flex items-end gap-2">
-          <div className="flex flex-col gap-2 items-center">
-            <HoldButton label="REM" ariaLabel="Rem" tone="bg-red-600/90" size="w-[52px] h-[52px] text-[11px]" disabled={disabled} onChange={d => { input.touchBrake = d; }} />
-            <HoldButton label="GAS" ariaLabel="Gas" tone="bg-emerald-600/95" size="w-[78px] h-[78px] text-sm" disabled={disabled} onChange={d => { input.touchGas = d; }} />
-          </div>
-          <div className="flex flex-col gap-2 items-center">
-            <HoldButton label="ITEM" ariaLabel="Pakai item" tone="bg-sky-600/95" size="w-[56px] h-[56px] text-[11px]" disabled={disabled} onChange={d => { input.touchItem = d; }} />
-            <div className="flex items-end gap-2">
-              <HoldButton label="TURBO" ariaLabel="Turbo" tone="bg-orange-500/95" size="w-[60px] h-[60px] text-[10px]" disabled={disabled} onChange={d => { input.touchTurbo = d; }} />
-            </div>
-            <HoldButton label="DRIFT" ariaLabel="Drift" tone="bg-violet-600/95" size="w-[72px] h-[72px] text-sm" disabled={disabled} onChange={d => { input.touchDrift = d; }} />
-          </div>
+        <div className="pointer-events-auto grid grid-cols-2 items-end justify-items-center gap-2">
+          <HoldButton label="REM" ariaLabel="Rem" tone="bg-red-600/90" size={AKSI} disabled={disabled} onChange={setRem} />
+          <HoldButton label="ITEM" ariaLabel="Pakai item" tone="bg-sky-600/95" size={AKSI} disabled={disabled} onChange={setItem} />
+          <HoldButton label="TURBO" ariaLabel="Turbo" tone="bg-orange-500/95" size={UTAMA} disabled={disabled} onChange={setTurbo} />
+          <HoldButton label="DRIFT" ariaLabel="Drift" tone="bg-violet-600/95" size={UTAMA} disabled={disabled} onChange={setDrift} />
         </div>
       </div>
     </>

@@ -2,6 +2,63 @@
 
 ## Ringkasan
 
+- **43 skill 3D, web interaktif, dan animasi untuk agen AI.** Dipasang di `.claude/skills/` dan `.claude/kit/`. Daftar, lisensi, dan persiapan: `docs/SKILL-3D-ANIMASI.md`. Perhatikan `parametric-3d-printing` yang lisensinya hanya untuk keperluan nonkomersial. Tidak memengaruhi situs. Tanpa migrasi, tanpa deploy.
+- **Pulau Misteri 3D, fase 2 sampai 4: lima kawasan Nusantara, teka-teki, dan jurnal.**
+  - Lima bab: Pantai dan Desa Nelayan, Hutan Tropis, Sungai dan Gua Karst, Pelataran Candi, Puncak Mercusuar. Isinya antara lain rumah panggung, bambu, beringin, rotan, mangrove, gua, air terjun, candi, warga, dan satwa.
+  - Teka-teki: pecahan peta, peti ke batu pijak, urutan tuas, arah arca, dan cermin cahaya. Gerbang terbuka setelah teka-teki dan pos misi di bab itu selesai.
+  - Kompas, penunjuk tujuan, tombol aksi, jurnal (peta, bab, koleksi, lencana), dan pergi cepat ke kawasan yang sudah terbuka.
+  - Soal yang pernah salah muncul lagi di Batu Ulasan pada bab berikutnya. Jawabannya tidak mengubah nilai.
+  - XP jelajah, lencana, dan koleksi tersimpan di perangkat. Skor, soal guru, avatar, dan hasil yang dikirim ke guru tidak diubah.
+  - Musik dan suara berbeda per kawasan. Bagian yang jauh tidak digambar agar ringan.
+  - Tanpa dependensi baru. Catatan: `docs/PULAU-MISTERI-3D.md`. Uji: `npm run test:pulau`. Belum diuji di ponsel sungguhan.
+  - Berkas: `web/src/game-studio/engine3d/`, `components/MysteryIsland3D.tsx`, `components/JurnalPulau.tsx`, `components/EditorView.tsx`, `App.tsx`, `templates.ts`, `contentAdapter.ts`, `audio.ts`, `tests/pulau-fisika.mjs`.
+  - Tanpa migrasi. **Deploy:** web saja.
+- **Pengingat mengajar Android, Tahap 1 (uji jalur saja).** Tombol "Uji kirim jadwal ke aplikasi" di halaman Jadwal mengajar, hanya di host aplikasi pada HP Android. Tombol membuka `ReminderActivity`, yang menampilkan jumlah baris yang diterima. Belum ada pengingat, penyimpanan, notifikasi, atau izin baru. Workflow Android AAB kini juga membuat `hadir-guru-apk-uji` untuk dipasang di HP. Cara menguji: `docs/PENGINGAT-MENGAJAR.md`. Tanpa migrasi, tanpa dependensi baru, tanpa beban server. **Deploy:** web, lalu pasang APK uji.
+- **Pulau Misteri 3D, fase 1: fisika, kaki, kamera.**
+  - Karakter tidak lagi menembus pohon, batu, pilar, gerbang, mercusuar, atau peti harta. Bentuk tabrakan mengikuti bentuk bendanya.
+  - Kaki menapak di permukaan yang digambar, saat berjalan maupun diam, dan miring mengikuti lereng. Lompat punya tahap naik, turun, mendarat, dan pulih.
+  - Kamera mendekat atau bergeser saat terhalang. Daun palem yang menutupi menjadi tembus pandang.
+  - Peti kayu bisa didorong dan dinaiki. Suara langkah berbeda di pasir, rumput, tanah, batu, dan kayu.
+  - Menu jeda: kecepatan putar kamera dan bantuan gerak.
+  - **Perbaikan gerbang:** gerbang dulu terbuka satu zona lebih awal; kini terbuka setelah semua pos di zona sebelumnya selesai.
+  - **Jawaban salah** di mode latihan menampilkan petunjuk, bukan kunci.
+  - Kecepatan jalan diturunkan sekitar 15% agar langkahnya wajar.
+  - Tanpa dependensi baru. Skor, XP, soal guru, avatar, dan penyimpanan tidak diubah. Catatan: `docs/PULAU-MISTERI-3D.md`. Uji: `npm run test:pulau`.
+  - Tanpa migrasi. **Deploy:** web saja.
+- **Rutusdev Kart Racing (2D): gas otomatis, karakter baru, ban berputar, gambar tidak terpotong.**
+  - **Kendali:** kart melaju sendiri. Murid cukup belok, mengerem, drift, dan memakai turbo atau item. Bantuan kemudi menahan kart di jalur saat tombol dilepas. Tombol GAS dihapus.
+  - **Karakter:** paket gambar 03 dibuat sendiri dari model 3D (RUTU, ARKA, KIRA, DINA), 16 arah hadap, proporsi seragam. Tidak ada bagian yang menyentuh tepi bingkai; pengemas gambar menolak bila terpotong.
+  - **Ban:** keempat ban berputar 4 fase di semua arah, secepat laju kart.
+  - **Ekspresi:** santai, senang, semangat, fokus, kaget, dan sedih, tampil di wajah saat balapan, di papan posisi, dan di hasil akhir.
+  - Karakter baru juga dipakai Quiz Racing, Mystery Escape, dan Sort & Match. Quiz Racing tetap gas manual.
+  - Berkas: `games/kart-racing/*`, `karakterBersama.ts`, `characterRenderer.ts`, `web/public/assets/kart/*`, `scripts/olah-karakter-kart.mjs`, `aset-sumber/karakter-kart-03/` (sumber model). Uji: `npm run test:kart`, `npm run test:aset`.
+  - Tanpa migrasi. **Deploy:** web saja.
+- **Logo sparkles dihapus dan dilarang.** Tiga ikon terakhir diganti: "Isi prompt" (Game Studio), "Susun Ulang Otomatis" (petualangan), dan "Susun Slide" (editor slide). Tanda bintang pada "Sorotan guru" di `/ikut` juga dihapus. Larangan ada di `docs/ATURAN-AI.md` nomor 7, `CLAUDE.md`, dan `AGENTS.md`. `npm run check:ikon` (baru) menggagalkan `typecheck` dan `deploy` bila sparkles muncul lagi. Bintang nilai di game tetap ada. Tanpa migrasi. **Deploy:** web saja.
+- **Listening bersuara di Quiz Studio dan Worksheet Studio.**
+  - **Kuis:** tiap soal punya panel "Tambah listening" (tertutup): teks yang dibacakan, bahasa, izin membuka teks, dan tombol coba. Format tempel: `AUDIO: teks | Bahasa: en-GB`. Kolom Excel/CSV: `audio`.
+  - **LKPD:** blok baru **Listening** (`@dengar` dengan `teks:` dan `bahasa:`), juga di Excel dan cetakan. Kunci cetak guru memuat teks audionya.
+  - **Murid:** Putar audio, Putar pelan, Berhenti. Teks tersembunyi; ditampilkan bila peramban tidak punya suara. Berjalan juga di berkas HTML yang diunduh.
+  - **Prompt AI** kuis dan LKPD kini meminta listening bersuara bila mapelnya bahasa atau guru memintanya.
+  - **Batas:** mutu dan ketersediaan suara mengikuti perangkat murid. Teks audio ada di berkas murid, jadi jangan diandalkan untuk ujian berisiko tinggi.
+  - Berkas: `web/public/tools/suara.js` (baru), `quiz-studio/{core,engine,app}.js`, `worksheet-studio/{app,engine,excel,print,sw}.js`, `jalur-prompt.js`, kedua `engine.css` dan `index.html`, tutorial kuis dan LKPD. `workflow/materiHtml.ts` yang tidak terpakai dihapus, sehingga `npm run typecheck` kembali bersih. Uji: `npm run test:listening`. Tanpa migrasi dan dependensi baru. **Deploy:** web dan Worker (tutorial).
+- **Prompt "Dibantu AI" lebih kaya di slide, kuis, dan LKPD.**
+  - **Guru cukup bercerita:** kegiatan apa dan cara belajar yang diinginkan. Aplikasi membaca mapel, jenjang, model belajar, waktu, jumlah, dan larangan ("tanpa listening"), lalu menampilkan "Yang akan disusun" sebelum prompt disalin.
+  - **Jalur otomatis:** 10 model belajar dengan tahap berurutan, ditambah alur khusus mapel bahasa dan Pembelajaran Mendalam sebagai pilihan bawaan. Tiap tahap dipetakan ke elemen yang benar-benar dikenal editor.
+  - **Slide:** listening dan dialog bersuara, ilustrasi bergerak, `[Jajak]`, `[Terbuka]`, `[Curah]`, dan soal latihan bersuara (`| Audio:`). Contoh di prompt dibedakan untuk mapel bahasa (en-GB) dan mapel umum.
+  - **Keluaran:** satu blok kode Markdown tanpa komentar. Bila AI tetap menambah kalimat pembuka atau penutup, kuis dan LKPD membuangnya saat ditempel.
+  - Berkas: `web/public/tools/jalur-prompt.js` (baru), `workflow/jalurPrompt.ts` (baru), `ImporSlideAIPanel.tsx`, `slideKaya.ts`, `soalAI.ts`, `quiz-studio/app.js`, `worksheet-studio/{app,excel,sw}.js`, `learning-media-studio/App.tsx`. Uji: `npm run test:prompt`. Dokumen: `docs/PROMPT-AI.md`. Tanpa migrasi, tanpa request server, tanpa dependensi baru. **Deploy:** web saja.
+- **Interaksi Kelas: Jajak Pendapat, Jawaban Terbuka, dan Curah Pendapat langsung di slide presentasi.**
+  - **Format baris:** `[Jajak]`, `[Terbuka]`, dan `[Curah]` (beserta alias Polling dan Open-ended). Tombol tambahnya ada di tab baru **Interaksi Kelas** (PRO) dan di "Sisipkan elemen" pada kartu slide.
+  - **Dua cara pakai.**
+    - **Langsung di kelas** (PRO): murid bergabung di `edu.rutusdev.com/ikut` dengan kode atau QR tanpa akun. Hasil tampil seketika di layar presentasi: batang/lingkaran dengan jumlah dan %, kartu jawaban, awan kata, timer, tutup/buka, sorot jawaban pilihan guru, moderasi, anonim, hasil ke ponsel murid, kunci, dan akhiri sesi. Ringkasan masuk Riwayat, dengan ekspor CSV.
+    - **Cara standar** (semua paket, tanpa sesi langsung): murid menjawab di slide yang dibagikan, dan jawabannya ikut di laporan Kirim nilai.
+    - Kedua cara punya opsi **Murid hanya melihat**.
+  - **Server:** Durable Object `LiveRoom` dengan WebSocket Hibernation (`worker/live.ts`), satu ruang per sesi, siaran digabung ≤1/detik. D1 hanya ditulis saat mulai dan saat selesai (migrasi `0047`), lalu penyimpanan ruang dihapus.
+  - **Jatah:** PRO Gratis 8 sesi/bulan dengan 40 murid; PRO berbayar 100 sesi/bulan dengan 150 murid.
+  - **Deploy:** binding DO `LIVE_ROOM` + migrasi `v2-live-room` dan ratelimit `RATE_LIMITER_LIVE` sudah ada di `wrangler.jsonc`. Jalankan `npm run d1:migrate`. Tidak ada secret baru.
+  - **Uji:** `npm run test:interaksi`, `npm run test:live` (beban 20/40/100 murid di workerd lokal).
+  - **Dokumen:** `docs/INTERAKSI-KELAS.md`, termasuk laporan efisiensi pada harga saat ini.
+- **Beranda: jarak huruf judul dan subjudul hero lebih lega di PC dan tablet landscape.** Mulai lebar 600 px, judul "Aplikasi Digital untuk Guru Indonesia" memakai bobot 700, letter-spacing -0,02em (sebelumnya -0,055em), dan word-spacing 0,06em. Subjudul memakai bobot 600 dan -0,01em. Tampilan ponsel tidak berubah (`web/public/edu.css`).
 - **Template slide siap pakai: ilustrasi bergerak, istilah bersuara, listening, dan latihan interaktif beragam.** Semua 148 template slide (`slideDasar` di `web/src/akun/templateTurunan.ts`) kini memakai fitur yang sudah ada di slide: `[Ilustrasi]` dengan gerak beragam di sampul, Tujuan, peta alur materi, konsep, Miskonsepsi, Tantangan, dan Refleksi; slide Istilah Kunci dengan kartu `[Kosakata]` bersuara; slide Listening/Menyimak (`[Dengar]` atau `[Dialog]`) untuk Bahasa Indonesia, Inggris (en-US/en-GB), dan Arab. Tiga slide Latihan kini menjadi slide soal interaktif dengan PG, Benar/Salah, Menjodohkan, Isian, Uraian menalar, dan PG listening (`Audio:`) untuk mapel bahasa. Penanda baru `[Soal]` di `slideKaya.ts` (format baris `soalLatihan.ts`) menjadikan slide itu `kind: 'soal'` di Learning Media Studio dan panel Impor slide AI. Tanpa request server baru dan tanpa dependensi baru. Uji: `npm run test:template` (5305 lulus), `npm run test:media` (34 lulus).
 - **Notifikasi admin lebih cepat dari email pendaftaran.** Penyebab lambat: jalur instan database cloud ke Worker butuh `edu.notify_cfg` dan `NOTIFY_SECRET` yang diisi manual dan tidak terdokumentasi, sehingga kabar hanya masuk lewat cron 10 menit. Sekarang Worker memasang alamat dan kunci webhook sendiri setiap sapuan (kunci dari `NOTIFY_SECRET` atau diturunkan dari `SADIRA_DB_SECRET`), panel admin menarik kabar terbaru saat dibuka atau saat tab kembali aktif (paling sering sekali per menit), dan lonceng menampilkan peringatan bila `pg_net` belum aktif. Langkah deploy: jalankan migrasi database cloud `20270104000000_edu_notif_otomatis.sql` dan migrasi D1 `0046_admin_notif_meta.sql`, lalu deploy Worker. Jalur instan aktif paling lambat 10 menit setelah deploy (sapuan cron pertama) atau saat panel admin dibuka. Berkas: `worker/notif.ts`, `web/src/admin/Notif.tsx`, `web/src/admin/admin.css`, `tests/admin-notif.mjs`, `supabase/tests/edu_notif_otomatis.sql`, `docs/EDU-PRO.md`. Tanpa dependensi baru.
 - **Web PRO: pill langkah editor masuk header kedua.** Di ruang kerja PRO web, bilah langkah Worksheet Studio (Lembar, Susun, Pratinjau, Cetak, Kirim, Rekap), Quiz Studio (Identitas, Soal, Atur, Terbit), dan Assessment Studio pindah dari pill bawah ke header kedua studio, sejajar dengan status Tersimpan, seperti di app.edu. Berlaku di semua lebar layar untuk Quiz dan Worksheet; Assessment Studio di layar lebar tetap memakai navigasi desktopnya. Versi Free mandiri dan app tidak berubah. Berkas: `web/public/edu-app.js`, `web/public/edu-head.css`, `tests/template-editor.mjs`, `docs/play-store.md`. Tanpa migrasi dan tanpa request server baru.

@@ -21,6 +21,7 @@ import { CSS_VISUAL, renderVisual, visualMenggantikanIsi, type VisualInstruction
 import { adalahPreset, CSS_LAYOUT, CSS_PRESET, KELAS_PRESET, type PresetDeck } from './slideStyles';
 import type { ContentBlock, SlideLayout, SlideRole } from './slideModel';
 import { adaPenandaKaya, CSS_KAYA, kayaAdaAudio, renderKaya, segmenKaya } from './slideKaya';
+import { CSS_LIVE, JS_LIVE } from './interaksiKelasDeck';
 import { CSS_ISTILAH, rapikanHtml } from './rapikanTeks';
 import { CSS_IKON, cariIkon, htmlIkon } from './ikonIlustrasi';
 
@@ -128,6 +129,7 @@ export interface DeckOpsi {
   preset?: PresetDeck;
   /** Slide Refleksi otomatis terkunci untuk murid sampai semua refleksi terisi (kosong = terkunci). `false` = gembok dibuka guru. */
   kunciRefleksi?: boolean;
+  lihatLive?: boolean;
 }
 
 export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '', efek: 'geser' };
@@ -783,7 +785,7 @@ function toast(t){var e=document.getElementById('axlk');if(!e){e=document.create
 function go(k){ST();if(!siap&&k>0)document.getElementById('axgm').textContent='Isi nama dan kelas, lalu tekan Mulai.';
 k=siap?Math.max(0,Math.min(n-1,k)):0;
 if(siap&&!CFG.p&&k>i){for(var m=i;m<k;m++)if(S[m].hasAttribute('data-kunci')&&!terisi(S[m])){k=m;toast('Slide ini dikunci. Jawab semua soal di slide ini dulu (tekan Periksa bila ada), lalu lanjut.');break}}
-S.forEach(function(s,j){s.classList.remove('on','l');if(j===k)s.classList.add('on');else if(j<k)s.classList.add('l')});
+S.forEach(function(s,j){s.classList.remove('on','l');if(j===k)s.classList.add('on');else if(j<k)s.classList.add('l')});if(window.AXL)window.AXL();
 i=k;document.getElementById('axc').textContent=(k+1)+' / '+n;
 document.getElementById('axp').style.width=((k+1)/n*100)+'%';S[k].scrollTop=0;if(CFG.p){try{parent.postMessage({rutusPos:k},'*')}catch(x){}}}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
@@ -822,6 +824,7 @@ var L=['HASIL LATIHAN MATERI','Materi: '+CFG.t,'Nama: '+(nm||'-'),'Kelas: '+(kl|
 if(ur.length){L.push('Jawaban uraian (dinilai guru):');L=L.concat(ur)}
 var F=R.querySelectorAll('.rf'),rf=[];for(j=0;j<F.length;j++)rf.push((j+1)+'. '+F[j].getAttribute('data-q').slice(0,90)+' - '+(F[j].value.trim()?F[j].value.trim().slice(0,250):'(belum diisi)'));
 if(rf.length){L.push('Refleksi murid:');L=L.concat(rf)}
+var lv=window.AXlv?window.AXlv():[];if(lv.length){L.push('Interaksi Kelas:');L=L.concat(lv)}
 L.push('Dihitung di peramban murid.');
 return{nama:nm,kelas:kl,skor:sk,benar:bn,pg:pg,uraian:ur.join('\n'),refleksi:rf.join('\n'),teks:L.join('\n')}}
 function tampil(){var r=laporan();
@@ -1099,8 +1102,9 @@ export function buildMateriHtml(
   const adaIkonSvgDeck = daftar.some((x, i) => adaIkonSvg(ikonJudulSlide(x, i, opsi))) || adaIkonSvg(sampul.ikon);
   const adaStruktur = adaVisual || daftar.some((x) => !!(x.role || x.layout || x.keyMessage));
   const preset = adalahPreset(opsi.preset) ? opsi.preset : undefined;
+  const adaLive = isiTampil.includes(' data-lq="');
   const kelasDeck = [KELAS_GAYA[opsi.gaya], preset ? KELAS_PRESET[preset] : '', opsi.efek && opsi.efek !== 'geser' && EFEK_DECK.some((e) => e.kode === opsi.efek) ? `fx-${opsi.efek}` : '', pratinjauGuru ? 'gu' : ''].filter(Boolean).join(' ');
-  const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email, s: kirim.skrip || '', p: pratinjauGuru ? 1 : 0 });
+  const cfg = jsLit({ t: unit.judul, w: kirim.wa, e: kirim.email, s: kirim.skrip || '', p: pratinjauGuru ? 1 : 0, lv: opsi.lihatLive ? 1 : 0 });
 
   const body =
     `<noscript><style>#ax{height:auto}#ax .s{position:static;opacity:1;visibility:visible;transform:none}#ax .n{display:none}</style></noscript>` +
@@ -1113,6 +1117,6 @@ export function buildMateriHtml(
 
   return halaman(
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_GURU}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual || adaIkonSvgDeck ? CSS_IKON : ''}${CSS_IKON_JUDUL}${adaKaya ? CSS_KAYA : ''}${adaRichCss ? CSS_RICH : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(CFG\.p&&CFG\.m\?CFG\.m:0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(CFG.p&&CFG.m?CFG.m:0)})();`) : JS)}</script></body></html>`
+      `<title>${esc(unit.judul)}</title>${FONT_GAYA[opsi.gaya] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONT_GAYA[opsi.gaya]}&display=swap">` : ''}<style>${CSS}${CSS_MINIMALIS}${CSS_PERSEGI}${CSS_EDU}${CSS_RUTUSDEV}${CSS_EFEK}${CSS_KONSEP}${CSS_GURU}${CSS_POIN}${CSS_ISTILAH}${adaAudio ? CSS_AUDIO : ''}${adaBacaan ? CSS_READING : ''}${adaKaya || adaVisual || adaIkonSvgDeck ? CSS_IKON : ''}${CSS_IKON_JUDUL}${adaKaya ? CSS_KAYA : ''}${adaRichCss ? CSS_RICH : ''}${adaStruktur ? CSS_STRUKTUR + CSS_LAYOUT : ''}${adaVisual ? CSS_VISUAL : ''}${preset ? CSS_PRESET[preset] : ''}${cssWarna(opsi)}${adaLive ? CSS_LIVE : ''}</style></head><body>${body}<script>var CFG=${cfg};${tunggal(adaAudio ? JS.replace(/go\(CFG\.p&&CFG\.m\?CFG\.m:0\)\}\)\(\);\s*$/, `${JS_AUDIO}go(CFG.p&&CFG.m?CFG.m:0)})();`) : JS)}${adaLive ? JS_LIVE : ''}</script></body></html>`
   );
 }

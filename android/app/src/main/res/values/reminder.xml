@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminderTitle">Uji pengingat mengajar</string>
+    <string name="reminderCount">Diterima %1$d baris jadwal.</string>
+    <string name="reminderInvalid">Data jadwal tidak bisa dibaca.</string>
+    <string name="reminderNote">Ini uji coba. Jadwal tidak disimpan dan belum ada pengingat yang dipasang.</string>
+    <string name="reminderClose">Tutup</string>
+</resources>

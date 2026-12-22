@@ -18,7 +18,7 @@ const unitDari = (judul: string): UnitMateri => ({ key: KUNCI_REVISI_LMS, judul:
 const namaBerkas = (judul: string): string => (judul || 'media').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'media';
 
 const PILIHAN: { jalur: JalurAwal; judul: string; isi: string; tombol: string }[] = [
-  { jalur: 'ai', judul: 'Buat dengan prompt AI', isi: 'Tulis topik, salin prompt ke AI pilihan Anda, tempel jawabannya. Slide bacaan, kosakata bersuara, dialog, dan ilustrasi bergerak langsung tersusun.', tombol: 'Mulai dengan AI' },
+  { jalur: 'ai', judul: 'Buat dengan prompt AI', isi: 'Ceritakan kegiatan dan cara belajar yang Anda mau, salin prompt ke AI pilihan Anda, lalu tempel jawabannya. Listening, dialog bersuara, ilustrasi bergerak, jajak pendapat, dan soal langsung tersusun.', tombol: 'Mulai dengan AI' },
   { jalur: 'tulis', judul: 'Tulis dan edit langsung', isi: 'Mulai dari slide kosong. Sisipkan bacaan, kosakata, listening, dialog, dan ilustrasi dengan satu klik, lalu ubah teksnya sendiri.', tombol: 'Mulai dari slide kosong' },
   { jalur: 'contoh', judul: 'Lihat contoh dulu', isi: 'Muat contoh lengkap (kosakata, bacaan, listening, dialog). Ubah seperlunya atau hapus slidenya.', tombol: 'Buka contoh' },
 ];
@@ -270,7 +270,7 @@ export default function App() {
               kunciUnit={KUNCI_REVISI_LMS}
               konteksAI={[`Topik/judul media: ${data.judul}`, data.mapel && `Mata pelajaran: ${data.mapel}`, data.kelas && `Kelas: ${data.kelas}`].filter(Boolean).join('\n')}
               bukaAI={data.jalur === 'ai'}
-              permintaanAwal={data.jalur === 'ai' ? `Buat slide media pembelajaran tentang "${data.judul}"${data.mapel ? ` untuk mata pelajaran ${data.mapel}` : ''}${data.kelas ? ` kelas ${data.kelas}` : ''}. Sertakan bacaan, kosakata atau istilah penting, ilustrasi bergerak, dan latihan singkat.` : undefined}
+              permintaanAwal={data.jalur === 'ai' ? `Buat slide media pembelajaran tentang "${data.judul}"${data.mapel ? ` untuk mata pelajaran ${data.mapel}` : ''}${data.kelas ? ` kelas ${data.kelas}` : ''}.` : undefined}
             />
             </Suspense>
           </section>

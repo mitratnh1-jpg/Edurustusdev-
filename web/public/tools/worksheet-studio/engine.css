@@ -57,3 +57,5 @@ iframe.we-vid.we-vert{display:block;width:100%;max-width:340px;height:600px;aspe
 .we-done-t{font-size:1.4rem;font-weight:800;margin:.2rem 0}
 .we-done-n{font-size:1.1rem;margin:.3rem 0}
 .we-done-n b{font-size:2.6rem;color:#1d4ed8}
+.es-suara{border:1.5px solid #7DD3FC;border-radius:12px;padding:.6rem .7rem;margin:.7rem 0;background:#F0F9FF;color:#0A0F1C}.es-alat{display:flex;flex-wrap:wrap;gap:.4rem}.es-alat button{margin:0}@media(max-width:520px){.es-alat button{flex:1 1 auto;padding-inline:.6rem}}.es-status{margin:.4rem 0 0;font-size:.88rem;color:#334155}.es-status:empty{display:none}.es-teks{margin:.5rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.es-teks[hidden]{display:none}
+@media print{.es-suara{display:none!important}}

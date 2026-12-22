@@ -101,7 +101,7 @@ export const DIFFICULTY_PROFILES: Record<DifficultyLevel, DifficultyProfile> = {
       obstacleStep: 340,
     },
     island3d: {
-      moveSpeed: 8.2,
+      moveSpeed: 7.0,
       jumpVel: 7.4,
       interactDist: 3.7,
       showHints: true,
@@ -135,7 +135,7 @@ export const DIFFICULTY_PROFILES: Record<DifficultyLevel, DifficultyProfile> = {
       obstacleStep: 260,
     },
     island3d: {
-      moveSpeed: 7.4,
+      moveSpeed: 6.4,
       jumpVel: 7.1,
       interactDist: 3.25,
       showHints: true,
@@ -169,7 +169,7 @@ export const DIFFICULTY_PROFILES: Record<DifficultyLevel, DifficultyProfile> = {
       obstacleStep: 195,
     },
     island3d: {
-      moveSpeed: 6.8,
+      moveSpeed: 5.9,
       jumpVel: 6.9,
       interactDist: 2.9,
       showHints: false,

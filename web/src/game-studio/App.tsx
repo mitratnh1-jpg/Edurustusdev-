@@ -814,7 +814,7 @@ export function App() {
     if (g === 'sort-match') return 'Seret atau ketuk setiap kartu konsep ke kategori yang paling tepat.';
     if (g === 'mystery-escape') return 'Jelajahi ruangan, temukan petunjuk, dan pecahkan kode untuk mengambil kunci keluar.';
     if (g === 'quiz-racing') return 'Pindah jalur untuk menghindari rintangan dan jawab kuis checkpoint agar mendapat turbo boost.';
-    if (g === 'mystery-island-3d') return 'Jelajahi 3 zona pulau tropis 3D, selesaikan checkpoint untuk membuka gerbang, dan capai peti harta di puncak mercusuar.';
+    if (g === 'mystery-island-3d') return 'Jelajahi lima kawasan pulau Nusantara 3D, selesaikan pos misi dan teka-teki untuk membuka gerbang, lalu capai peti harta di puncak mercusuar.';
     return 'Gerakkan karakter, kumpulkan bintang, dan jawab semua pos misi.';
   }
 

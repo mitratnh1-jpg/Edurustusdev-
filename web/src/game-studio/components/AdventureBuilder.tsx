@@ -10,7 +10,7 @@ import {
   Plus,
   Save,
   Trash2,
-  Wand2,
+  RefreshCw,
 } from 'lucide-react';
 import {
   ADVENTURE_PACKS,
@@ -479,7 +479,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
             <label htmlFor="ab-title" className="sr-only">Judul kampanye</label>
             <input id="ab-title" className="gs-input flex-1 min-w-[10rem] sm:w-56" value={title} onChange={e => setTitle(e.target.value)} maxLength={80} placeholder="Judul kampanye" />
             <button type="button" onClick={handleGenerateAuto} className="gs-btn-secondary min-h-[44px] px-3 text-xs inline-flex items-center gap-1.5">
-              <Wand2 className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" />
               <span>Susun Ulang Otomatis</span>
             </button>
           </div>

@@ -19,8 +19,9 @@
 import { rapikanHtml } from './rapikanTeks';
 import { cariIkon, htmlIkon, NAMA_IKON_SVG } from './ikonIlustrasi';
 import { parseSoalBaris } from './soalLatihan';
+import { bacaLive, htmlLive, NAMA_LIVE, type JenisLive } from './interaksiKelas';
 
-export type JenisKaya = 'slide' | 'bacaan' | 'kosakata' | 'dengar' | 'dialog' | 'ilustrasi' | 'info' | 'langkah' | 'poin' | 'bahasa' | 'soal';
+export type JenisKaya = 'slide' | 'bacaan' | 'kosakata' | 'dengar' | 'dialog' | 'ilustrasi' | 'info' | 'langkah' | 'poin' | 'bahasa' | 'soal' | 'jajak' | 'terbuka' | 'curah';
 export type NadaInfo = 'info' | 'tips' | 'penting' | 'k3';
 
 export interface BarisKaya { jenis: JenisKaya; nada: NadaInfo; isi: string }
@@ -40,7 +41,12 @@ const PETA: Record<string, [JenisKaya, NadaInfo?]> = {
   poin: ['poin'], daftar: ['poin'], bullet: ['poin'], bullets: ['poin'],
   bahasa: ['bahasa'], lang: ['bahasa'], language: ['bahasa'],
   soal: ['soal'], kuis: ['soal'], question: ['soal'], quiz: ['soal'],
+  jajak: ['jajak'], jajakpendapat: ['jajak'], polling: ['jajak'], poll: ['jajak'], voting: ['jajak'], survei: ['jajak'],
+  terbuka: ['terbuka'], jawabanterbuka: ['terbuka'], pertanyaanterbuka: ['terbuka'], open: ['terbuka'], openended: ['terbuka'],
+  curah: ['curah'], curahpendapat: ['curah'], brainstorm: ['curah'], brainstorming: ['curah'], awankata: ['curah'],
 };
+
+const KODE_LIVE: Record<string, JenisLive> = { jajak: 'j', terbuka: 'b', curah: 'c' };
 
 const kunciNama = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -304,7 +310,7 @@ const sajiLangkah: Penyaji = (grup) => {
   return li.length ? `<ol class="kg-ol">${li.join('')}</ol>` : '';
 };
 
-const SAJI: Record<Exclude<JenisKaya, 'slide' | 'poin' | 'bahasa' | 'soal'>, Penyaji> = {
+const SAJI: Record<Exclude<JenisKaya, 'slide' | 'poin' | 'bahasa' | 'soal' | 'jajak' | 'terbuka' | 'curah'>, Penyaji> = {
   bacaan: sajiBacaan, kosakata: sajiKosakata, dengar: sajiDengar, dialog: sajiDialog, ilustrasi: sajiIlustrasi, info: sajiInfo, langkah: sajiLangkah,
 };
 
@@ -332,6 +338,7 @@ export function renderKaya(isi: string, o: OpsiRenderKaya): string {
     }
     if (p.jenis === 'poin') { const h = o.renderBiasa(grup.map((g) => g.isi).join('\n')); if (h) out.push(h); continue; }
     if (p.jenis === 'soal') { const h = o.renderBiasa(grup.map((g) => parseSoalBaris(g.isi).q).join('\n')); if (h) out.push(h); continue; }
+    if (p.jenis in KODE_LIVE) { for (const g of grup) { const q = bacaLive(KODE_LIVE[p.jenis], g.isi); if (q) out.push(htmlLive(q)); } continue; }
     const h = SAJI[p.jenis as keyof typeof SAJI](grup, o, n, bhs);
     if (h) out.push(h);
     n += grup.length;
@@ -443,6 +450,7 @@ export function untukCetak(butir: string[]): string[] {
       case 'info': if (t) item.push(`${NADA[p.nada]?.label ?? 'Catatan'}: ${polos(t)}`); break;
       case 'langkah': case 'poin': if (t) item.push(polos(t)); break;
       case 'soal': { const q = parseSoalBaris(p.isi).q; if (q) item.push(`Soal: ${polos(q)}`); break; }
+      case 'jajak': case 'terbuka': case 'curah': { const q = bacaLive(KODE_LIVE[p.jenis], p.isi); if (q) item.push(`${NAMA_LIVE[q.t]}: ${polos(q.x)}${q.o.length ? ` (${q.o.join(' / ')})` : ''}`); break; }
     }
   }
   tutup();
@@ -493,7 +501,7 @@ export function periksaKaya(baris: string[]): string[] {
     const p = bacaBaris(l);
     if (!p) {
       const m = /^\s*\*{0,2}\[\s*([^\]:|]{2,20}?)\s*(?::[^\]]*)?\]/.exec(bersihkanAwalan(l));
-      if (m) t.push(`${no}: penanda [${m[1]}] tidak dikenal, baris tampil sebagai poin biasa. Penanda yang dikenal: Slide, Bacaan, Kosakata, Dengar, Dialog, Ilustrasi, Info, Tips, Penting, K3, Langkah, Poin, Bahasa, Soal.`);
+      if (m) t.push(`${no}: penanda [${m[1]}] tidak dikenal, baris tampil sebagai poin biasa. Penanda yang dikenal: Slide, Bacaan, Kosakata, Dengar, Dialog, Ilustrasi, Info, Tips, Penting, K3, Langkah, Poin, Bahasa, Soal, Jajak, Terbuka, Curah.`);
       return;
     }
     const u = urai(p.isi);
@@ -506,6 +514,12 @@ export function periksaKaya(baris: string[]): string[] {
         const q = parseSoalBaris(p.isi);
         if (!q.q) t.push(`${no}: [Soal] belum berisi pertanyaan.`);
         else if (q.tipe === 'uraian' && /\|\s*(?:kunci|isian)\s*[:=]/i.test(p.isi)) t.push(`${no}: [Soal] tidak terbaca sebagai pilihan ganda, benar/salah, menjodohkan, atau isian; tampil sebagai uraian. Periksa "Kunci:" atau "Isian:".`);
+        break;
+      }
+      case 'jajak': case 'terbuka': case 'curah': {
+        const q = bacaLive(KODE_LIVE[p.jenis], p.isi);
+        if (!q) t.push(`${no}: [${NAMA_LIVE[KODE_LIVE[p.jenis]]}] belum berisi pertanyaan.`);
+        else if (q.t === 'j' && p.isi.split('|').slice(1).map((x) => x.trim()).filter((x) => x && !/^(pilih|kunci|grafik|jenis|tipe|chart|key|answer|jawaban)\s*:/i.test(x)).length === 1) t.push(`${no}: [Jajak] hanya punya satu pilihan; dipakai pilihan bawaan Setuju / Ragu-ragu / Tidak setuju. Tulis minimal dua pilihan dipisah "|".`);
         break;
       }
       case 'ilustrasi': {
@@ -607,6 +621,9 @@ export const TEMPLAT_SISIP: TemplatSisip[] = [
   { kode: 'ilustrasi', nama: 'Ilustrasi', ket: 'Ikon bergerak', baris: ['[Ilustrasi] matahari:Cahaya > tumbuhan:Fotosintesis > apel:Hasil | gerak: melayang | teks: Alur sederhana fotosintesis'] },
   { kode: 'info', nama: 'Catatan', ket: 'Kotak info/tips', baris: ['[Tips] Tulis catatan atau tips untuk murid di sini.'] },
   { kode: 'langkah', nama: 'Langkah', ket: 'Daftar bernomor', baris: ['[Langkah] Langkah pertama', '[Langkah] Langkah kedua'] },
+  { kode: 'jajak', nama: 'Jajak Pendapat', ket: 'Interaksi Kelas: murid memilih lewat ponsel', baris: ['[Jajak] Tulis pertanyaanmu di sini? | Pilihan A | Pilihan B | Pilihan C'] },
+  { kode: 'terbuka', nama: 'Jawaban Terbuka', ket: 'Interaksi Kelas: murid menulis jawaban singkat', baris: ['[Terbuka] Tulis pertanyaan pemantik diskusi di sini?'] },
+  { kode: 'curah', nama: 'Curah Pendapat', ket: 'Interaksi Kelas: ide murid menjadi awan kata', baris: ['[Curah] Tulis satu kata tentang materi hari ini.'] },
 ];
 
 export const CONTOH_KAYA = [
@@ -623,6 +640,36 @@ export const CONTOH_KAYA = [
   '[Penting] Dengarkan dua kali sebelum menjawab.',
 ].join('\n');
 
+export const CONTOH_PROMPT_BAHASA = [
+  '[Slide] Meet Ana | Bahasa: en-GB',
+  '[Ilustrasi] matahari:Morning > buku:School > bulan:Night | gerak: lompat | teks: Satu hari bersama Ana',
+  '[Jajak] Jam berapa kamu biasanya bangun? | Sebelum jam 5 | Jam 5 sampai 6 | Setelah jam 6',
+  '[Slide] Words for the Morning | Bahasa: en-GB',
+  '[Kosakata] wake up | bangun tidur | I wake up at five. | /weɪk ʌp/ | Ikon: jam',
+  '[Kosakata] have breakfast | sarapan | She has breakfast with her family. | /hæv ˈbrekfəst/ | Ikon: apel',
+  '[Slide] Listen to Ana | Bahasa: en-GB',
+  '[Dengar] Hello, my name is Ana. I wake up at five and I go to school at half past six. | Judul: Listening 1 | Tugas: Jam berapa Ana berangkat ke sekolah? | Teks: sembunyi',
+  '[Dialog] Budi: What time do you wake up, Ana? | Arti: Jam berapa kamu bangun, Ana?',
+  '[Dialog] Ana: I wake up at five. | Arti: Aku bangun jam lima.',
+  '[Slide] Your Turn | Bahasa: en-GB',
+  '[Terbuka] Write one sentence about your morning.',
+  '[Penting] Gunakan **I wake up at** untuk menyebut jam bangunmu. | Bahasa: id-ID',
+].join('\n');
+
+export const CONTOH_PROMPT_UMUM = [
+  '[Slide] Ke Mana Air Hujan Pergi? | Bahasa: id-ID',
+  '[Ilustrasi] awan:Awan > hujan:Hujan > air:Sungai | gerak: gelombang | teks: Perjalanan air di sekitar kita',
+  '[Jajak] Menurutmu, ke mana air hujan paling banyak mengalir? | Meresap ke tanah | Mengalir ke sungai | Menguap kembali',
+  '[Slide] Tiga Tahap Penting | Bahasa: id-ID',
+  '[Bacaan] Panas matahari membuat air laut ==menguap==. Uap air naik, mendingin, lalu membentuk awan. | Suara: ya',
+  '[Kosakata] penguapan | perubahan air menjadi uap | Baju basah kering karena penguapan. | Ikon: matahari',
+  '[Langkah] Amati baju basah yang dijemur pagi hari.',
+  '[Langkah] Catat berapa lama baju itu menjadi kering.',
+  '[Slide] Apa yang Kamu Temukan? | Bahasa: id-ID',
+  '[Terbuka] Apa yang terjadi bila matahari tertutup awan seharian?',
+  '[Penting] Jumlah air di bumi tetap, hanya bentuk dan tempatnya yang berubah.',
+].join('\n');
+
 const kumpulIkon = (): string => NAMA_IKON_SVG.join(', ');
 
 export interface OpsiPromptKaya {
@@ -632,6 +679,8 @@ export interface OpsiPromptKaya {
   permintaan: string;
   /** Jenis elemen yang boleh dipakai AI. */
   jenis: JenisKaya[];
+  arah?: string;
+  bahasa?: string;
 }
 
 /** Prompt siap tempel ke AI mana pun. AI menjawab dengan format teks di atas, yang kemudian dibaca parser di aplikasi. */
@@ -642,16 +691,21 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     ['kosakata', '[Kosakata] kata | arti | contoh kalimat | /pelafalan/ | Ikon: nama-ikon   (satu kata per baris, 4-8 kata per slide; bagian setelah "arti" boleh dihilangkan)'],
     ['dengar', '[Dengar] teks yang dibacakan suara | Judul: Listening 1 | Tugas: pertanyaan untuk murid | Teks: sembunyi   (teks yang dibacakan tidak tampil sampai murid menekan "Lihat teks audio")'],
     ['dialog', '[Dialog] Nama: ucapan   (satu ujaran per baris, 4-8 ujaran; tambah "| Arti: terjemahan" bila perlu)'],
-    ['ilustrasi', '[Ilustrasi] ikon:label > ikon:label > ikon:label | gerak: melayang | teks: keterangan gambar   (tanda > = urutan/alur dengan panah; koma = kumpulan tanpa panah; maks. 6 ikon)'],
-    ['info', '[Info] / [Tips] / [Penting] / [K3] isi catatan singkat'],
+    ['ilustrasi', '[Ilustrasi] ikon:label > ikon:label > ikon:label | gerak: melayang | ukuran: sedang | teks: keterangan gambar   (tanda > = urutan/alur dengan panah; koma = kumpulan tanpa panah; maks. 6 ikon; ukuran: kecil, sedang, besar)'],
+    ['info', '[Info] isi catatan   (ganti penandanya dengan [Tips], [Penting], atau [K3] sesuai isinya)'],
     ['langkah', '[Langkah] langkah singkat   (satu langkah per baris, otomatis bernomor)'],
+    ['jajak', '[Jajak] pertanyaan | pilihan 1 | pilihan 2 | pilihan 3   (2-6 pilihan; tambah "| Kunci: B" bila ada jawaban benar, "| Pilih: banyak" bila boleh lebih dari satu; tanpa pilihan, pakai "| Jenis: setuju", "ya-tidak", "skala", atau "paham")'],
+    ['terbuka', '[Terbuka] pertanyaan yang dijawab murid dengan 1-2 kalimat'],
+    ['curah', '[Curah] ajakan menulis satu kata atau ide singkat (menjadi awan kata)'],
   ];
   const baris = kamus.filter(([j]) => pakai.has(j)).map(([, t]) => t);
   return [
-    'Kamu adalah asisten guru yang menyusun isi slide pembelajaran. Kerjakan langsung tanpa bertanya balik; bila data kurang, buat asumsi yang wajar. Hasilnya hanya teks slide dalam FORMAT di bawah (bukan JSON, bukan tabel, bukan HTML).',
+    'Kamu adalah asisten guru yang menyusun isi slide pembelajaran. Kerjakan langsung tanpa bertanya balik; bila data kurang, buat asumsi yang wajar. Hasilnya hanya teks slide dalam FORMAT di bawah (bukan JSON, bukan tabel, bukan HTML), siap dipakai murid tanpa disunting.',
     '',
     o.konteksUnit ? `KONTEKS PEMBELAJARAN:\n${o.konteksUnit.trim()}` : '',
     `PERMINTAAN GURU:\n${o.permintaan.trim() || '(guru belum menulis permintaan; susun slide yang sesuai konteks di atas)'}`,
+    '',
+    o.arah ?? '',
     '',
     'FORMAT (satu baris = satu elemen; setiap slide diawali baris [Slide]):',
     '[Slide] Judul slide singkat | Bahasa: id-ID',
@@ -659,23 +713,24 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     '',
     'ATURAN:',
     '- Satu slide = satu pesan utama; 3-6 elemen per slide. Urutkan dari pengantar sampai latihan.',
-    '- Bahasa suara ditulis di baris [Slide] ("| Bahasa: en-US" untuk bahasa Inggris, "| Bahasa: id-ID" untuk Indonesia). Bila satu baris berbeda bahasa, tambahkan "| Bahasa: kode" di baris itu.',
+    `- Kode bahasa suara WAJIB ditulis di setiap baris [Slide] ("| Bahasa: ${o.bahasa && !o.bahasa.startsWith('id') ? o.bahasa : 'en-GB'}" untuk teks ${o.bahasa && !o.bahasa.startsWith('id') && !o.bahasa.startsWith('en') ? 'bahasa asing yang dipelajari' : 'bahasa Inggris'}, "| Bahasa: id-ID" untuk Indonesia). Bila satu baris berbeda bahasa, tambahkan "| Bahasa: kode" di baris itu.`,
     '- Cari sendiri kosakata, teks bacaan, dan skrip listening yang sesuai jenjang, kelas, dan tujuan di atas. Jangan mengarang fakta, angka, atau istilah teknis; bila ragu, pakai penjelasan umum.',
     '- Untuk [Ilustrasi], pakai nama ikon dari daftar ini: ' + kumpulIkon() + '. Di luar daftar, tulis satu emoji yang cocok (mis. 🚲) atau nama benda umum (sepeda, kucing, nasi, mikroskop, ...).',
     '- Pilihan gerak ilustrasi: ' + DAFTAR_GERAK.join(', ') + '.',
     '- Garis tegak "|" hanya pemisah bagian; jangan dipakai di dalam kalimat. Setiap elemen harus muat dalam SATU baris (tanpa enter di tengah).',
     '',
-    '',
     'ATURAN KELUARAN (WAJIB, GURU AKAN MENYALIN JAWABANMU APA ADANYA):',
-    '- Balas dengan SATU blok kode saja: baris pertama ```text, isi slide sesuai FORMAT, baris terakhir ```. Seluruh jawabanmu adalah blok kode itu.',
+    '- Balas dengan SATU blok kode saja: baris pertama ```markdown, isi slide sesuai FORMAT, baris terakhir ```. Seluruh jawabanmu adalah blok kode itu.',
     '- Jangan menulis apa pun sebelum atau sesudah blok kode: tanpa salam, pengantar, penutup, catatan, saran, atau pertanyaan balik.',
+    '- Di dalam blok kode dilarang ada komentar, catatan untuk guru, alasan pilihanmu, atau teks isian seperti "[isi di sini]", "(opsional)", dan "dan seterusnya". Keterangan dalam tanda kurung pada FORMAT adalah petunjuk untukmu, jangan ikut disalin.',
+    '- Selesaikan sampai baris terakhir. Bila terlalu panjang, pendekkan kalimat, bukan mengurangi jumlah atau berhenti di tengah.',
     '- Baris pertama di dalam blok kode harus [Slide]. Jangan memakai tabel, HTML, atau emoji di luar elemen [Ilustrasi].',
     '',
-    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan): hanya satu blok kode tanpa teks di luarnya; setiap slide diawali [Slide]; setiap elemen satu baris; nama ikon [Ilustrasi] dari daftar.',
+    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan): hanya satu blok kode tanpa teks di luarnya; setiap slide diawali [Slide]; setiap elemen satu baris; setiap [Slide] punya kode Bahasa; nama ikon [Ilustrasi] dari daftar; semua tahap pada ARAH PEMBELAJARAN sudah ada.',
     '',
     'CONTOH KELUARAN (salin strukturnya, ganti isinya):',
-    '```text',
-    CONTOH_KAYA,
+    '```markdown',
+    o.bahasa && !o.bahasa.startsWith('id') ? CONTOH_PROMPT_BAHASA : CONTOH_PROMPT_UMUM,
     '```',
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
 }

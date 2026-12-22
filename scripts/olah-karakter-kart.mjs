@@ -2,171 +2,122 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
-import { buatRoda, bacaRoda } from './lib-roda.mjs';
 
 const root = process.cwd();
-const SRC = path.join(root, 'aset-sumber/karakter-kart-02');
+const SRC = path.join(root, 'aset-sumber/karakter-kart-03');
+const RENDER = path.resolve(process.argv[2] || path.join(SRC, 'render'));
 const OUT = path.join(root, 'web/public/assets/kart');
-const FRAME = Number(process.env.KART_FRAME || 192);
-const Q = Number(process.env.KART_Q || 82);
-const ANGGARAN_KB = Number(process.env.ANGGARAN_KB || 450);
-const COLS = 4;
-
-const ARAH = [
-  { view: 'side', flip: true },
-  { view: 'front-three-quarter', flip: true },
-  { view: 'front', flip: false },
-  { view: 'front-three-quarter', flip: false },
-  { view: 'side', flip: false },
-  { view: 'rear', flip: false, miring: -1 },
-  { view: 'rear', flip: false },
-  { view: 'rear', flip: true, miring: 1 },
-];
-
+const ANGGARAN_KB = 900;
+const FRAME = 192;
+const ARAH = 16;
+const KOLOM = 4;
+const FASE = 4;
+const RODA = { x: 0, y: 56, w: 192, h: 128, kolom: 8 };
+const MUKA = { x: 48, y: 32, w: 96, h: 64, kolom: 9, arah: 9 };
+const RAUT = ['senang', 'semangat', 'fokus', 'kaget', 'sedih'];
+const KEPALA = ['santai', ...RAUT];
 const TOKOH = [
-  { id: 'rutu', dagu: 0.53, lebar: 0.62, nama: 'RUTU', jenjang: 'laki-laki, kart biru-kuning', dari: 'rutu', hue: 0, pelek: null },
-  { id: 'kira', dagu: 0.485, lebar: 0.95, nama: 'KIRA', jenjang: 'perempuan, kart merah muda', dari: 'kira', hue: 0, pelek: 315 },
-  { id: 'arka', dagu: 0.495, lebar: 0.8, rambutTambahan: 13, nama: 'ARKA', jenjang: 'laki-laki, kart merah', dari: 'arka', hue: 0, pelek: null },
-  { id: 'dina', dagu: 0.505, lebar: 0.85, nama: 'DINA', jenjang: 'perempuan, kart kuning emas', dari: 'dina', hue: 0, pelek: null },
+  { id: 'rutu', nama: 'RUTU', jenjang: 'laki-laki, kart biru-kuning' },
+  { id: 'arka', nama: 'ARKA', jenjang: 'laki-laki, kart merah' },
+  { id: 'kira', nama: 'KIRA', jenjang: 'perempuan, kart merah muda' },
+  { id: 'dina', nama: 'DINA', jenjang: 'perempuan, kart kuning emas' },
 ];
 
-const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-const berkas = (dari, view) => path.join(SRC, 'characters', `${dari}_${view}.png`);
-const ada = (dari, view) => fs.existsSync(berkas(dari, view));
-
-async function muat(dari, view) {
-  const { data, info } = await sharp(berkas(dari, view)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  return { data, w: info.width, h: info.height };
+if (!fs.existsSync(RENDER)) {
+  console.error(`Folder render tidak ada: ${RENDER}\nBuat dulu dengan aset-sumber/karakter-kart-03/render.py (lihat README di folder itu).`);
+  process.exit(2);
 }
 
-function kotak(img) {
-  let x0 = img.w, y0 = img.h, x1 = 0, y1 = 0;
-  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
-    if (img.data[(y * img.w + x) * 4 + 3] > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  }
-  return { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+const nol = n => String(n).padStart(2, '0');
+const kosong = (width, height) => sharp({ create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } });
+
+async function piksel(nama) {
+  return sharp(path.join(RENDER, nama)).resize(FRAME, FRAME, { kernel: 'lanczos3' }).ensureAlpha().raw().toBuffer();
 }
 
-async function geserWarna(png, derajat) {
-  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (data[i + 3] < 8 || d < 0.2 || mx < 0.25) continue;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    if (h < 195 || h > 345) continue;
-    const nh = ((h + derajat) % 360) / 60;
-    const l = (mx + mn) / 2, sat = d / (1 - Math.abs(2 * l - 1));
-    const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs((nh % 2) - 1)), m = l - c / 2;
-    const [rr, gg, bb] = nh < 1 ? [c, x, 0] : nh < 2 ? [x, c, 0] : nh < 3 ? [0, c, x] : nh < 4 ? [0, x, c] : nh < 5 ? [x, 0, c] : [c, 0, x];
-    data[i] = Math.round((rr + m) * 255); data[i + 1] = Math.round((gg + m) * 255); data[i + 2] = Math.round((bb + m) * 255);
+function periksa(data, nama, k) {
+  let isi = 0;
+  for (let y = 0; y < FRAME; y++) for (let x = 0; x < FRAME; x++) {
+    if (data[(y * FRAME + x) * 4 + 3] < 12) continue;
+    isi++;
+    const tepi = x < k.x + 1 || y < k.y + 1 || x >= k.x + k.w - 1 || y >= k.y + k.h - 1;
+    if (tepi) throw new Error(`${nama} terpotong di (${x}, ${y})`);
   }
-  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+  if (isi < 40) throw new Error(`${nama} kosong`);
+}
+
+const potong = (data, k) => sharp(data, { raw: { width: FRAME, height: FRAME, channels: 4 } }).extract({ left: k.x, top: k.y, width: k.w, height: k.h }).png().toBuffer();
+
+const turunan = [];
+async function simpan(gambar, nama, keterangan, opsi) {
+  const f = path.join(OUT, nama);
+  await gambar.webp({ effort: 6, smartSubsample: true, ...opsi }).toFile(f);
+  turunan.push({ berkas: `web/public/assets/kart/${nama}`, keterangan });
 }
 
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) fs.unlinkSync(path.join(OUT, f));
 
-const turunan = [];
+const penuh = { x: 0, y: 0, w: FRAME, h: FRAME };
 for (const t of TOKOH) {
-  const views = {};
-  for (const v of ['front', 'front-three-quarter', 'side', 'rear']) views[v] = await muat(t.dari, v);
-  for (const v of ['front-three-quarter', 'side']) if (ada(t.dari, `${v}_cermin`)) views[`${v}_cermin`] = await muat(t.dari, `${v}_cermin`);
-  let maks = 0;
-  for (const [nama, v] of Object.entries(views)) { const k = kotak(v); maks = Math.max(maks, k.x1 - k.x0, k.y1 - k.y0 - (nama === 'front' ? t.rambutTambahan || 0 : 0)); }
-  const skala = (FRAME - 16) / maks;
-  const sheet = sharp({ create: { width: FRAME * COLS, height: FRAME * 2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } });
-  const komposit = [];
-  for (let i = 0; i < ARAH.length; i++) {
-    const cermin = ARAH[i].flip ? views[`${ARAH[i].view}_cermin`] : null;
-    const v = cermin || views[ARAH[i].view];
-    const k = kotak(v);
-    const cw = k.x1 - k.x0;
-    const ch = k.y1 - k.y0;
-    let img = sharp(v.data, { raw: { width: v.w, height: v.h, channels: 4 } }).extract({ left: k.x0, top: k.y0, width: cw, height: ch });
-    if (ARAH[i].flip && !cermin) img = img.flop();
-    const w = Math.max(1, Math.round(cw * skala * (ARAH[i].miring ? 0.9 : 1)));
-    const h = Math.max(1, Math.round(ch * skala));
-    let buf = await img.resize(w, h, { kernel: 'lanczos3' }).png().toBuffer();
-    const meta = await sharp(buf).metadata();
-    const bw = meta.width, bh = meta.height;
-    if (t.hue) buf = await geserWarna(buf, t.hue);
-    const cx = (i % COLS) * FRAME + Math.round((FRAME - Math.min(bw, FRAME)) / 2);
-    const cy = Math.floor(i / COLS) * FRAME + FRAME - 6 - Math.min(bh, FRAME - 6);
-    if (bw > FRAME || bh > FRAME - 6) buf = await sharp(buf).resize(Math.min(bw, FRAME), Math.min(bh, FRAME - 6), { fit: 'inside' }).png().toBuffer();
-    komposit.push({ input: buf, left: cx, top: cy });
+  const lembar = [];
+  for (let i = 0; i < ARAH; i++) {
+    const d = await piksel(`${t.id}-${nol(i)}.png`);
+    periksa(d, `${t.id} arah ${i}`, penuh);
+    lembar.push({ input: await potong(d, penuh), left: (i % KOLOM) * FRAME, top: Math.floor(i / KOLOM) * FRAME });
   }
-  const file = path.join(OUT, `${t.id}.webp`);
-  await sheet.composite(komposit).webp({ quality: Q, alphaQuality: 90, effort: 6 }).toFile(file);
-  turunan.push({ berkas: path.relative(root, file).replaceAll('\\', '/'), keterangan: `Sprite sheet 8 arah ${t.nama}, frame ${FRAME}x${FRAME}, ${COLS}x2` });
+  await simpan(kosong(FRAME * KOLOM, FRAME * (ARAH / KOLOM)).composite(lembar), `${t.id}.webp`, `Sprite ${t.nama} 16 arah, bingkai 192x192, 4x4`, { quality: 72, alphaQuality: 60 });
 
-  turunan.push(await buatRoda({ id: t.id, sheet: file, FRAME, COLS, roda: bacaRoda(root), OUT, root }));
+  const muka = [];
+  for (const [b, r] of RAUT.entries()) for (let i = 0; i < MUKA.arah; i++) {
+    const d = await piksel(`${t.id}-muka-${r}-${i}.png`);
+    periksa(d, `${t.id} muka ${r} ${i}`, MUKA);
+    muka.push({ input: await potong(d, MUKA), left: i * MUKA.w, top: b * MUKA.h });
+  }
+  await simpan(kosong(MUKA.w * MUKA.kolom, MUKA.h * RAUT.length).composite(muka), `${t.id}-muka.webp`, `Wajah ${t.nama} saat balapan: ${RAUT.join(', ')}, masing-masing ${MUKA.arah} arah`, { quality: 66, alphaQuality: 50 });
 
-  const front = views.front;
-  const kf = kotak(front);
-  let por = sharp(front.data, { raw: { width: front.w, height: front.h, channels: 4 } }).extract({ left: kf.x0, top: kf.y0, width: kf.x1 - kf.x0, height: kf.y1 - kf.y0 }).resize({ height: 168 });
-  let pb = await por.png().toBuffer();
-  if (t.hue) pb = await geserWarna(pb, t.hue);
-  const pf = path.join(OUT, `${t.id}-potret.webp`);
-  await sharp(pb).webp({ quality: 80, effort: 6 }).toFile(pf);
-  turunan.push({ berkas: path.relative(root, pf).replaceAll('\\', '/'), keterangan: `Potret ${t.nama}` });
-
-  const kp = kotak(front);
-  const tinggiKepala = Math.round((kp.y1 - kp.y0) * 0.6);
-  const lebar = Math.min(kp.x1 - kp.x0, Math.round(tinggiKepala * 1.05));
-  const kiri = kp.x0 + Math.round((kp.x1 - kp.x0 - lebar) / 2);
-  const kepala = await sharp(front.data, { raw: { width: front.w, height: front.h, channels: 4 } })
-    .extract({ left: kiri, top: kp.y0, width: lebar, height: tinggiKepala })
-    .resize(128, 128, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-  const kf2 = path.join(OUT, `${t.id}-kepala.webp`);
-  await sharp(kepala).webp({ quality: 82, effort: 6 }).toFile(kf2);
-  turunan.push({ berkas: path.relative(root, kf2).replaceAll('\\', '/'), keterangan: `Potret kepala ${t.nama} untuk semua game` });
-
-  const tinggiDagu = Math.round((kp.y1 - kp.y0) * t.dagu);
-  const lebarSaja = Math.round((kp.x1 - kp.x0) * t.lebar);
-  const kiriSaja = kp.x0 + Math.round((kp.x1 - kp.x0 - lebarSaja) / 2);
-  const potong = await sharp(front.data, { raw: { width: front.w, height: front.h, channels: 4 } })
-    .extract({ left: kiriSaja, top: kp.y0, width: lebarSaja, height: tinggiDagu }).png().toBuffer();
-  const masker = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${lebarSaja}" height="${tinggiDagu}"><ellipse cx="${lebarSaja / 2}" cy="${tinggiDagu * 0.46}" rx="${lebarSaja * 0.54}" ry="${tinggiDagu * 0.62}" fill="#fff"/></svg>`)).resize(lebarSaja, tinggiDagu, { fit: 'fill' }).blur(Math.max(1, lebarSaja * 0.025)).png().toBuffer();
-  const bertopeng = await sharp(potong).composite([{ input: masker, blend: 'dest-in' }]).png().toBuffer();
-  const saja = await sharp(bertopeng)
-    .resize(160, 160, { fit: 'contain', position: 'bottom', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-  const kf3 = path.join(OUT, `${t.id}-tokoh.webp`);
-  await sharp(saja).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(kf3);
-  turunan.push({ berkas: path.relative(root, kf3).replaceAll('\\', '/'), keterangan: `Kepala ${t.nama} tanpa kart untuk tokoh berjalan di game 2D dan 3D` });
+  const kepala = [];
+  for (const [n, r] of KEPALA.entries()) {
+    kepala.push({ input: await sharp(path.join(RENDER, `${t.id}-tokoh-${r}.png`)).extract({ left: 60, top: 16, width: 480, height: 480 }).resize(160, 160).png().toBuffer(), left: n * 160, top: 0 });
+  }
+  const strip = await kosong(160 * KEPALA.length, 160).composite(kepala).png().toBuffer();
+  await simpan(sharp(strip), `${t.id}-tokoh.webp`, `Kepala ${t.nama} dengan enam ekspresi (${KEPALA.join(', ')}) untuk game 2D, papan balapan, dan hasil akhir`, { quality: 76, alphaQuality: 70 });
+  await simpan(sharp(path.join(RENDER, `${t.id}-tokoh-senang.png`)).extract({ left: 60, top: 16, width: 480, height: 480 }).resize(128, 128), `${t.id}-kepala.webp`, `Potret kepala ${t.nama} untuk pilihan karakter`, { quality: 82 });
+  await simpan(sharp(path.join(RENDER, `${t.id}-potret.png`)).resize(192, 192), `${t.id}-potret.webp`, `Potret ${t.nama} bersama kart`, { quality: 82 });
 }
 
-for (const e of ['fokus', 'senang', 'kaget', 'marah', 'menang']) {
-  const f = path.join(SRC, 'ekspresi', `rutu_${e}.png`);
-  if (!fs.existsSync(f)) continue;
-  const ef = path.join(OUT, `rutu-ekspresi-${e}.webp`);
-  await sharp(f).resize({ height: 128 }).webp({ quality: 80, effort: 6 }).toFile(ef);
-  turunan.push({ berkas: path.relative(root, ef).replaceAll('\\', '/'), keterangan: `Ekspresi RUTU: ${e}` });
+const roda = [];
+for (let f = 1; f < FASE; f++) for (let i = 0; i < ARAH; i++) {
+  const d = await piksel(`roda-${f}-${nol(i)}.png`);
+  periksa(d, `roda ${f} arah ${i}`, RODA);
+  const n = (f - 1) * ARAH + i;
+  roda.push({ input: await potong(d, RODA), left: (n % RODA.kolom) * RODA.w, top: Math.floor(n / RODA.kolom) * RODA.h });
 }
+await simpan(kosong(RODA.w * RODA.kolom, RODA.h * ((ARAH * (FASE - 1)) / RODA.kolom)).composite(roda), 'roda.webp', 'Putaran keempat ban, 3 fase tambahan untuk 16 arah, dipakai bersama semua kart', { quality: 60, alphaQuality: 45 });
 
-const bay = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME}" height="${FRAME}"><defs><radialGradient id="g"><stop offset="0" stop-color="#000" stop-opacity="0.55"/><stop offset="0.7" stop-color="#000" stop-opacity="0.25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="${FRAME / 2}" cy="${FRAME - 24}" rx="${FRAME * 0.34}" ry="${FRAME * 0.13}" fill="url(#g)"/></svg>`);
-await sharp(bay).webp({ quality: 80 }).toFile(path.join(OUT, 'bayangan.webp'));
-turunan.push({ berkas: 'web/public/assets/kart/bayangan.webp', keterangan: 'Bayangan kart (digambar oleh skrip)' });
+const bay = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME}" height="${FRAME}"><defs><radialGradient id="g"><stop offset="0" stop-color="#000" stop-opacity="0.55"/><stop offset="0.7" stop-color="#000" stop-opacity="0.25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="96" cy="160" rx="82" ry="31" fill="url(#g)"/></svg>`);
+await simpan(sharp(bay), 'bayangan.webp', 'Bayangan kart (digambar oleh skrip)', { quality: 80 });
 
-const total = turunan.reduce((s, t) => s + fs.statSync(path.join(root, t.berkas)).size, 0);
+const ukuran = t => fs.statSync(path.join(root, t.berkas)).size;
+const total = turunan.reduce((s, t) => s + ukuran(t), 0);
+for (const t of turunan) console.log(`${(ukuran(t) / 1024).toFixed(1).padStart(7)} KB  ${t.berkas}`);
 console.log(`Total ${(total / 1024).toFixed(1)} KB dalam ${turunan.length} berkas (anggaran ${ANGGARAN_KB} KB)`);
 
-const man = JSON.parse(fs.readFileSync(path.join(SRC, 'asset-manifest.json'), 'utf8'));
-const tanggal = new Date().toISOString().slice(0, 10);
+const PAKET = 'Shared Character Pack 03 (RUTU, ARKA, KIRA, DINA)';
+const sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(SRC, 'model.py'))).digest('hex');
 const aset = TOKOH.map(t => ({
   nama: `${t.nama} (${t.jenjang}), karakter bersama Rutusdev Game Studio`,
   penulis: 'Rutusdev (karya orisinal milik proyek)',
   sumber: 'https://edu.rutusdev.com/',
   lisensi: 'Karya orisinal proyek, hak milik Rutusdev',
   url_lisensi: 'https://edu.rutusdev.com/',
-  tanggal_unduh: tanggal,
-  berkas_asal: `aset-sumber/karakter-kart-02/characters/${t.dari}_*.png (dipotong dari source/lembar-karakter-asli.jpg)`,
-  sha256_berkas_asal: sha(berkas(t.dari, 'front')),
-  modifikasi: 'Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Lencana huruf di kart dihapus dan diisi ulang dengan warna bodi; pose samping dan depan-3/4 punya versi cermin terpisah; ujung rambut ARKA di pose depan yang terpotong lembar asli dilengkapi; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya.',
+  tanggal_unduh: new Date().toISOString().slice(0, 10),
+  berkas_asal: 'aset-sumber/karakter-kart-03/model.py',
+  sha256_berkas_asal: sha,
+  modifikasi: 'Dimodelkan 3D lewat kode milik proyek dan dirender menjadi gambar. Tidak memakai gambar lama, tekstur, model, atau aset pihak ketiga.',
 }));
 fs.writeFileSync(path.join(root, 'web/public/assets/lisensi-aset.json'), JSON.stringify({
-  paket_asal: { nama: man.package, proyek: man.project, catatan: 'Konsep orisinal; dibuat khusus untuk Rutusdev Kart Racing. Tidak memakai karakter, logo, atau desain kendaraan pihak lain.' },
+  paket_asal: { nama: PAKET, proyek: 'Rutusdev Game Studio', catatan: 'Model dibuat sendiri lewat kode. Tidak memakai karakter, logo, atau desain kendaraan pihak lain.' },
   aset,
   turunan,
 }, null, 2) + '\n');
@@ -175,16 +126,18 @@ fs.writeFileSync(path.join(root, 'docs/LISENSI-ASET.md'), [
   '',
   'Dibuat otomatis oleh `scripts/olah-karakter-kart.mjs`. Jangan sunting manual.',
   '',
-  `Paket sumber: **${man.package}** (${man.project}). Karya orisinal milik proyek Rutusdev, disimpan di \`aset-sumber/karakter-kart-02/\`.`,
+  `Paket sumber: **${PAKET}**. Karya orisinal proyek Rutusdev, dimodelkan lewat kode di \`aset-sumber/karakter-kart-03/model.py\` tanpa gambar, tekstur, atau model pihak ketiga.`,
   '',
-  '| Aset | Penulis | Lisensi | SHA-256 berkas asal (pose depan) |',
-  '| --- | --- | --- | --- |',
-  ...aset.map(a => `| ${a.nama} | ${a.penulis} | ${a.lisensi} | \`${a.sha256_berkas_asal}\` |`),
+  '| Aset | Penulis | Lisensi |',
+  '| --- | --- | --- |',
+  ...aset.map(a => `| ${a.nama} | ${a.penulis} | ${a.lisensi} |`),
+  '',
+  `SHA-256 \`model.py\`: \`${sha}\``,
   '',
   '## Catatan',
   '',
-  '- Gambar sumber dibuat sebagai konsep dan potongan latarnya otomatis; tepi transparan sudah diperiksa pada latar gelap.',
-  '- Setiap karakter punya 4 pose. Delapan arah dibuat dengan mencerminkan pose; arah serong belakang memakai pose belakang yang dipersempit.',
+  '- Keempat karakter memakai kart, sudut kamera, cahaya, dan titik pijak yang sama sehingga ukurannya seragam.',
+  '- Pengemas menolak bingkai yang menyentuh tepi, jadi gambar terpotong tidak bisa lolos.',
   '- Menambah aset pihak ketiga: hanya CC0 atau CC-BY dengan atribusi tercatat (`scripts/lib-lisensi.mjs`). GPL, CC-BY-SA, dan NC ditolak.',
   '',
   '## Berkas turunan',

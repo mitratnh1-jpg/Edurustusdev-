@@ -36,6 +36,8 @@ export const PanduanKaya: React.FC = () => (
         <li><code>[Dialog] Ana: Hello!</code>: gelembung percakapan, tiap ujaran bisa didengar</li>
         <li><code>[Ilustrasi] matahari:Cahaya &gt; tumbuhan:Tumbuh | gerak: melayang | teks: keterangan</code>: tanda <code>&gt;</code> = alur berpanah, koma = kumpulan</li>
         <li><code>[Info]</code>, <code>[Tips]</code>, <code>[Penting]</code>, <code>[K3]</code>: kotak catatan. <code>[Langkah]</code>: daftar bernomor</li>
+        <li><code>[Jajak] Pertanyaan | pilihan | pilihan | Pilih: banyak | Kunci: B | Grafik: lingkaran</code>: Jajak Pendapat. Tanpa pilihan, tulis <code>| Jenis: setuju</code>, <code>benar-salah</code>, <code>ya-tidak</code>, <code>skala</code>, atau <code>paham</code></li>
+        <li><code>[Terbuka] Pertanyaan</code>: Jawaban Terbuka (maks. 280 karakter, 2 jawaban per murid). <code>[Curah] Pertanyaan</code>: Curah Pendapat, ide murid tampil sebagai awan kata. Hasil langsung tampil saat guru PRO memulai sesi Interaksi Kelas</li>
         <li><code>| Bahasa: id-ID</code> pada baris atau pada <code>[Slide]</code> mengubah bahasa suara (bawaan en-US)</li>
       </ul>
       <p><b>Gerak ilustrasi:</b> {DAFTAR_GERAK.join(', ')}. <b>Ukuran:</b> <code>| ukuran: besar</code> (kecil, sedang, besar).</p>
