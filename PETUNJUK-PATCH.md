@@ -2,6 +2,10 @@
 
 ## Ringkasan
 
+- **Tampilan studio tidak lagi berantakan setelah situs diperbarui.**
+  - Sebabnya: saat situs sedang diperbarui, halaman baru bisa meminta berkas gaya yang belum sampai di server terdekat. Server menjawab dengan pengalihan `301`, dan peramban menyimpan jawaban itu terus, sehingga gaya tetap hilang walau berkasnya sudah ada.
+  - `worker/index.ts`: berkas yang tidak ada dijawab 404 tanpa disimpan. `web/public/pulih.js` (dimuat di halaman Akun, Hadir, dan semua studio React): gaya atau skrip yang gagal dimuat diambil ulang; bila perlu halaman dimuat ulang, paling banyak sekali per menit.
+  - Uji: `npm run test:pulih` setelah `npx vite build web`.
 - **Pengingat mengajar di aplikasi Android, tahap 2, dan perapian halaman PRO.**
   - Aplikasi Hadir Guru: tombol **Pasang pengingat mengajar** dan **Matikan pengingat** di halaman Jadwal mengajar. Pilihan 5, 10, atau 15 menit, notifikasi lokal tiap minggu, tetap jalan saat luring dan setelah HP dinyalakan ulang. Versi 1.1.0 (`versionCode` 2).
   - Tombolnya hanya tampil di aplikasi Android. Web dan peramban biasa tidak berubah. Tanpa tabel, migrasi, endpoint, atau dependensi baru.

@@ -47,7 +47,7 @@ Situs atau aplikasi lain bisa memanggil skema ini. Karena itu:
 - Alarm disusun ulang setelah HP dinyalakan ulang, aplikasi diperbarui, jam atau zona waktu berubah, izin alarm tepat berubah, dan setiap aplikasi dibuka.
 - Bila saat disusun ulang waktu pengingat sudah lewat tetapi jam mengajar belum mulai, notifikasinya langsung ditampilkan. Waktu bunyi terakhir tiap baris dicatat agar pengingat yang sama tidak muncul dua kali.
 - Alarm yang telat lebih dari 15 menit setelah jam mengajar mulai tidak ditampilkan.
-- Android menghapus alarm bila aplikasi dihentikan paksa. Pengingat kembali setelah aplikasi dibuka. Beberapa merek HP juga menghentikan aplikasi latar untuk menghemat baterai; bila pengingat tidak muncul, keluarkan Hadir Guru dari penghematan baterai.
+- Android menghapus alarm bila aplikasi dihentikan paksa. Pengingat kembali setelah aplikasi dibuka dari awal: tutup dulu Hadir Guru dari daftar aplikasi terakhir, lalu ketuk ikonnya. Bila jendela lamanya masih ada, Android hanya memunculkan jendela Chrome itu dan kode pengingat tidak berjalan. Beberapa merek HP juga menghentikan aplikasi latar untuk menghemat baterai; bila pengingat tidak muncul, keluarkan Hadir Guru dari penghematan baterai.
 
 Jadwal dan pilihan menit disimpan di `SharedPreferences` `pengingat` dan dikecualikan dari cadangan Google (`res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`).
 
