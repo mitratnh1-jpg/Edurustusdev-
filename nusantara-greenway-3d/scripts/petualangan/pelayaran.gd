@@ -970,7 +970,7 @@ func _siapkan_soal_muatan() -> void:
 	if int(tugas["muatan"]) >= 3:
 		soal_muatan = {}
 		return
-	soal_muatan = _ambil_soal()
+	soal_muatan = TugasGuru.terbuka() if TugasGuru.aktif() else _ambil_soal()
 	if soal_muatan.is_empty():
 		soal_muatan = {"tanya": "Peti mana yang berisi bekal makanan?", "pilihan": ["Bekal makanan", "Tali", "Jangkar", "Ember"], "benar": 0, "penjelasan": "Bekal makanan disimpan di peti kering."}
 	var pilihan: Array = soal_muatan["pilihan"]

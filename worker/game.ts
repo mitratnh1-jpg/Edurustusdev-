@@ -252,6 +252,7 @@ const settingCache = new Map<string, { exp: number; value: unknown }>();
 export function resetGameCache(): void {
   settingCache.clear();
   roomCache.clear();
+  linkCache.clear();
 }
 
 async function cachedSetting<T>(env: Env, key: string, parse: (raw: string | null) => T): Promise<T> {
@@ -639,6 +640,18 @@ const linkResult = (sess: Row) => ({
   finished_at: sess.finished_at ? String(sess.finished_at) : null,
 });
 
+const LINK_TTL_MS = 5_000;
+const linkCache = new Map<string, { at: number; cfg: GameConfig | null }>();
+async function linkForProgress(env: Env, linkId: string): Promise<GameConfig | null> {
+  const hit = linkCache.get(linkId);
+  if (hit && Date.now() - hit.at < LINK_TTL_MS) return hit.cfg;
+  const link = await env.DB.prepare('SELECT status, config_snapshot FROM edu_game_links WHERE id = ?').bind(linkId).first<Row>();
+  const cfg = link && String(link.status) === 'active' ? JSON.parse(String(link.config_snapshot)) as GameConfig : null;
+  if (linkCache.size > 200) linkCache.clear();
+  linkCache.set(linkId, { at: Date.now(), cfg });
+  return cfg;
+}
+
 async function findLink(env: Env, token: string): Promise<{ link?: Row; res?: Response }> {
   if (!LINK_TOKEN_RE.test(token)) return { res: json({ error: 'notfound', detail: 'Tautan tugas tidak valid.' }, 404) };
   const link = await env.DB.prepare('SELECT * FROM edu_game_links WHERE token_hash = ?').bind(await sha256(token)).first<Row>();
@@ -756,12 +769,17 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     if (!sess) return json({ error: 'unauthorized', detail: 'Sesi tidak ditemukan. Buka ulang tautan dari guru.' }, 401);
     if (String(sess.status) === 'completed') {
       if (b.type === 'finish') return json({ ok: true, already: true, ...linkResult(sess) });
+      const sent = JSON.parse(String(sess.answered_json || '{}')) as Answered;
+      const doneCfg = b.type === 'answer' && sent[clip(b.missionId, 32)] ? await linkForProgress(env, String(sess.link_id)) : null;
+      if (doneCfg) {
+        const again = gradeStep(doneCfg, sent, { score: 0, correct: 0, wrong: 0, stars: 0 }, b);
+        if (again.already) return json({ ok: true, already: true, ...linkResult(sess), feedback: again.already });
+      }
       return json({ error: 'done', detail: 'Permainan ini sudah selesai dan nilainya tersimpan.' }, 409);
     }
     if (String(sess.status) !== 'running' || Date.parse(String(sess.expires_at)) < Date.now()) return json({ error: 'closed', detail: 'Waktu sesi sudah habis.' }, 410);
-    const link = await env.DB.prepare('SELECT status, expires_at, config_snapshot FROM edu_game_links WHERE id = ?').bind(String(sess.link_id)).first<Row>();
-    if (!link || String(link.status) !== 'active') return json({ error: 'closed', detail: 'Guru sudah menutup tautan ini.' }, 410);
-    const cfg = JSON.parse(String(link.config_snapshot)) as GameConfig;
+    const cfg = await linkForProgress(env, String(sess.link_id));
+    if (!cfg) return json({ error: 'closed', detail: 'Guru sudah menutup tautan ini.' }, 410);
     const answered = JSON.parse(String(sess.answered_json || '{}')) as Answered;
     const st: GradeState = { score: Number(sess.score), correct: Number(sess.correct_count), wrong: Number(sess.wrong_count), stars: Number(sess.stars_collected) };
     const step = gradeStep(cfg, answered, st, b, String(sess.started_at));
@@ -771,15 +789,16 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     if (step.already) {
       return json({ already: true, correct: step.already.correct, score: st.score, max_score: maxAllowed, correct_count: st.correct, wrong_count: st.wrong, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: step.already });
     }
+    if (b.type !== 'race' && b.place !== undefined) gradeStep(cfg, answered, st, { type: 'race', place: b.place }, String(sess.started_at));
     st.score = Math.max(0, Math.min(maxAllowed, st.score));
     const now = nowIso();
-    if (b.type === 'finish') {
+    if (b.type === 'finish' || (b.type === 'answer' && b.finish === true && Object.keys(answered).length >= totalTasks)) {
       const sec = Math.max(1, Math.min(10_800, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000)));
       const done = await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = 'completed', finished_at = ?, duration_sec = ? WHERE id = ? AND status = 'running'")
         .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, now, sec, String(sess.id)).run();
       if (done.meta.changes) await env.DB.prepare('UPDATE edu_game_links SET results_count = results_count + 1 WHERE id = ?').bind(String(sess.link_id)).run();
       const fresh = await env.DB.prepare('SELECT * FROM edu_game_link_sessions WHERE id = ?').bind(String(sess.id)).first<Row>();
-      return json({ ok: true, already: !done.meta.changes, ...linkResult(fresh || sess) });
+      return json({ ok: true, already: !done.meta.changes, ...linkResult(fresh || sess), ...(step.feedback ? { feedback: step.feedback } : {}) });
     }
     const upd = await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ? WHERE id = ? AND status = 'running' AND answered_json = ? AND score = ? AND stars_collected = ?")
       .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, String(sess.id), String(sess.answered_json || '{}'), Number(sess.score), Number(sess.stars_collected)).run();
@@ -1419,6 +1438,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
     if (!link) return json({ error: 'notfound', detail: 'Tautan tidak ditemukan.' }, 404);
     if (seg[2] === 'close' && method === 'POST') {
       await env.DB.prepare("UPDATE edu_game_links SET status = 'closed', closed_at = COALESCE(closed_at, ?) WHERE id = ?").bind(nowIso(), String(link.id)).run();
+      linkCache.delete(String(link.id));
       return json({ ok: true, status: 'closed' });
     }
     if (seg[2] === 'rotate' && method === 'POST') {
@@ -1429,6 +1449,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const token = rid(32);
       await env.DB.prepare('UPDATE edu_game_links SET token_hash = ?, token_hint = ?, rotated_at = ?, config_snapshot = ?, title = ? WHERE id = ?')
         .bind(await sha256(token), token.slice(0, 4) + '…', nowIso(), snapshot, game ? String(game.title) : String(link.title), String(link.id)).run();
+      linkCache.delete(String(link.id));
       return json({ ok: true, token, expires_at: String(link.expires_at) });
     }
     if (seg[2] === 'report' && method === 'GET') {

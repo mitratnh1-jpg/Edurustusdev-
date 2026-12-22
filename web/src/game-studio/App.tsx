@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Car, Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
-import { bukaGreenway, soalGreenway } from './greenway3d';
+import { bukaGreenway, mulaiTugasGreenway, POLA_TUGAS, riwayatTugasGreenway, soalGreenway } from './greenway3d';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
 import { MulaiEditor, type JalurEditor } from './components/MulaiEditor';
@@ -156,11 +156,12 @@ export function App() {
   const [showKredit] = useState(() => new URLSearchParams(window.location.search).get('kredit') === '1');
   const [kartPrototype] = useState(() => new URLSearchParams(window.location.search).get('kart') === 'prototipe');
   const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
-  const [tugasToken] = useState(() => {
-    const m = /^#tugas=([a-z0-9]{32})$/.exec(window.location.hash);
-    return m ? m[1] : '';
+  const [{ tugasToken, tugas3d }] = useState(() => {
+    const m = POLA_TUGAS.exec(window.location.hash);
+    return { tugasToken: m ? m[1] : '', tugas3d: Boolean(m?.[2]) };
   });
-  const [tugasHasil, setTugasHasil] = useState<(LinkResult & { nama: string }) | null>(null);
+  const [riwayat3d] = useState(() => riwayatTugasGreenway(tugasToken));
+  const [tugasHasil, setTugasHasil] = useState<(LinkResult & { nama: string }) | null>(riwayat3d.hasil ? { ...riwayat3d.hasil, nama: riwayat3d.nama } : null);
   const [linkGame, setLinkGame] = useState<GameRecord | null>(null);
   const [appMode, setAppMode] = useState<AppMode>('checking');
   const [freeOnly, setFreeOnly] = useState(false);
@@ -895,7 +896,11 @@ export function App() {
         <TugasView
           token={tugasToken}
           hasil={tugasHasil}
+          tawarkan3d={tugas3d}
+          namaAwal={riwayat3d.nama}
+          kelasAwal={riwayat3d.kelas}
           onStart={t => {
+            if (t.versi3d && mulaiTugasGreenway({ linkToken: tugasToken, sessionToken: t.sessionToken, title: t.title, nama: t.nama, kelas: t.kelas, missions: t.config.missions, answeredIds: t.progress.answered_ids })) return;
             const now = new Date().toISOString();
             const genre = resolveGenre(t.config, t.config.genre);
             startPlay({

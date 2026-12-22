@@ -22,8 +22,9 @@ const stmt = (sql, args = []) => ({
   },
 });
 
+const hitung = { baca: 0, tulis: 0 };
 const DB = {
-  prepare: (s) => stmt(s),
+  prepare: (s) => { if (/^\s*select/i.test(s)) hitung.baca++; else hitung.tulis++; return stmt(s); },
   async batch(list) {
     db.exec('BEGIN');
     try {
@@ -360,6 +361,39 @@ j = await r.json();
 ok(r.status === 200 && j.sessions.length === 2 && j.link.results_count === 1 && j.monitor.starts_10m === 2 && j.monitor.spike === false, 'laporan guru memuat sesi, hasil, dan pantauan lonjakan');
 r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_CLASS) });
 ok(r.status === 404, 'guru lain tidak bisa membuka laporan tautan');
+
+const tugasMisi = Array.from({ length: 20 }, (_, i) => ({ id: `k${i + 1}`, title: `Soal ${i + 1}`, kind: 'mcq', prompt: `Soal nomor ${i + 1}?`, options: ['A', 'B', 'C', 'D'], correctIndex: i % 4, points: 100, explanation: `Pembahasan ${i + 1}`, x: 400, y: 520 }));
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_SOLO), body: JSON.stringify({ template_id: 'tpl-hutan', title: 'Kart Tugas', subject: 'IPA', duration_min: 20, config: { genre: 'kart-racing', theme: 'hutan', worldWidth: 2200, missions: tugasMisi, stars: [] } }) });
+const tugasGameId = (await r.json()).id;
+r = await call('/api/game/links', { method: 'POST', headers: auth(T_SOLO), body: JSON.stringify({ gameId: tugasGameId, days: 7, max_sessions: 5 }) });
+const tugasLink = await r.json();
+r = await pub('start', { token: tugasLink.token, nama: 'Eka', kelas: '7A', clientKey: 'perangkat-eka-000001' });
+j = await r.json();
+const ekaToken = j.sessionToken;
+ok(r.status === 201 && j.config.missions.every(m => !('correctIndex' in m) && !('explanation' in m)), 'tugas versi 3D menerima soal tanpa kunci dan pembahasan');
+r = await prog(ekaToken, { type: 'answer', missionId: 'k1', answerIndex: 0, finish: true });
+j = await r.json();
+ok(j.ok === true && !j.finished_at && j.missions_done === 1, 'finish pada jawaban diabaikan bila soal belum habis');
+hitung.baca = 0; hitung.tulis = 0;
+for (let i = 1; i < 19; i++) r = await prog(ekaToken, { type: 'answer', missionId: `k${i + 1}`, answerIndex: i === 5 ? (i + 1) % 4 : i % 4 });
+j = await r.json();
+console.log(`     beban 18 jawaban: ${hitung.baca} kueri baca, ${hitung.tulis} kueri tulis`);
+ok(j.missions_done === 19 && j.wrong_count === 1 && hitung.baca <= 20 && hitung.tulis === 18, 'jawaban memakai satu baca dan satu tulis, isi tautan diambil dari cache');
+db.prepare("UPDATE edu_game_link_sessions SET started_at = ? WHERE player_name = 'Eka'").run(new Date(Date.now() - 200_000).toISOString());
+r = await prog(ekaToken, { type: 'answer', missionId: 'k20', answerIndex: 3, place: 1, finish: true });
+j = await r.json();
+ok(r.status === 200 && Boolean(j.finished_at) && j.feedback?.correct === true && j.score === 1960 && j.max_score === 2060, 'jawaban terakhir sekaligus mencatat podium dan menyelesaikan tugas');
+r = await prog(ekaToken, { type: 'answer', missionId: 'k20', answerIndex: 0, place: 1, finish: true });
+j = await r.json();
+ok(r.status === 200 && j.already === true && j.feedback?.correct === true && j.score === 1960 && Boolean(j.finished_at), 'kirim ulang jawaban terakhir setelah koneksi putus tidak mengubah nilai');
+r = await prog(ekaToken, { type: 'answer', missionId: 'tidak-ada', answerIndex: 0 });
+ok(r.status === 409, 'soal yang tidak dijawab tetap ditolak setelah selesai');
+ok(db.prepare('SELECT results_count AS n FROM edu_game_links WHERE id = ?').get(tugasLink.id).n === 1, 'hasil tugas dihitung sekali');
+r = await pub('start', { token: tugasLink.token, nama: 'Fajar', kelas: '7A', clientKey: 'perangkat-fajar-00001' });
+const fajarToken = (await r.json()).sessionToken;
+for (let i = 0; i < 20; i++) r = await prog(fajarToken, { type: 'answer', missionId: `k${i + 1}`, answerIndex: i % 4, place: 1, finish: true });
+j = await r.json();
+ok(Boolean(j.finished_at) && j.score === 2000, 'podium yang datang terlalu cepat ditolak server');
 
 const eduLink = (t, m, b) => call('/api/edu/links', { method: m, headers: auth(t), body: b ? JSON.stringify(b) : undefined });
 const GL = { kind: 'game', ref: linkId, collector: linkId, title: 'Pro Tautan', class_id: '11111111-1111-4111-8111-111111111111', class_name: '7A', kolom: 'f1', auto: true };

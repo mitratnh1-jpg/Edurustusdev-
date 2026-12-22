@@ -17,6 +17,8 @@ const CONTOH := [
 ]
 
 static func muat() -> Dictionary:
+	if TugasGuru.aktif():
+		return TugasGuru.data
 	var mentah := ""
 	if OS.has_feature("web"):
 		mentah = JedaWeb.simpanan(KUNCI_WEB)

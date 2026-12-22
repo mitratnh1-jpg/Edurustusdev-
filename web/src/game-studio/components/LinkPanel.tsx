@@ -2,6 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { tglAngka, tglPendek } from '../../lib/tanggal';
 import { closeLinkApi, createLinkApi, linkReportApi, listLinksApi, rotateLinkApi, type LinkReport, type LinkRow } from '../api';
+import { isCampaignGame } from '../campaign';
+import { resolveGenre } from '../contentAdapter';
+import { genreGreenway } from '../greenway3d';
 import type { GameRecord } from '../types';
 
 const KeHadirGame = lazy(() => import('./KeHadirGame').then(m => ({ default: m.KeHadirGame })));
@@ -32,6 +35,7 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
   const [hari, setHari] = useState(7);
   const [maks, setMaks] = useState(0);
   const [kode, setKode] = useState('');
+  const [versi3d, setVersi3d] = useState(false);
   const [baru, setBaru] = useState<{ url: string; title: string } | null>(null);
   const [laporan, setLaporan] = useState<LinkReport | null>(null);
   const [sibuk, setSibuk] = useState(false);
@@ -62,7 +66,8 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const urlDari = (token: string) => `${window.location.origin}/tools/game-studio/#tugas=${token}`;
+  const bisa3d = !isCampaignGame(game) && genreGreenway(resolveGenre(game.config, game.genre)) && game.config.missions.length > 0;
+  const urlDari = (token: string) => `${window.location.origin}/tools/game-studio/#tugas=${token}${bisa3d && versi3d ? '&versi=3d' : ''}`;
 
   async function jalankan(fn: () => Promise<void>) {
     if (sibuk) return;
@@ -181,6 +186,15 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
               <input className="gs-input mt-1 uppercase" maxLength={12} value={kode} onChange={e => setKode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="Contoh: 7A2026" />
             </label>
           </div>
+          {bisa3d && (
+            <label className="flex items-start gap-2 rounded-xl border border-[#e5e0da] bg-white p-3 text-xs min-w-0 cursor-pointer">
+              <input type="checkbox" className="mt-0.5 shrink-0" checked={versi3d} onChange={e => setVersi3d(e.target.checked)} />
+              <span className="min-w-0">
+                <span className="block font-semibold text-zinc-800">Buka di Ekspedisi Nusantara 3D</span>
+                <span className="block text-zinc-600 mt-0.5">Murid tetap bisa memilih versi 2D ringan bila HP-nya tidak kuat. Berlaku juga saat membuat ulang token.</span>
+              </span>
+            </label>
+          )}
           {kode && kode.length < 4 && <p className="text-[11px] font-semibold text-red-700">Kode akses minimal 4 huruf atau angka.</p>}
           <button type="button" disabled={sibuk || memuat || batas.links <= 0 || (kode.length > 0 && kode.length < 4)} onClick={buat} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
             Buat tautan tugas

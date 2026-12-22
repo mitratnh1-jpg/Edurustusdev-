@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { linkInfoApi, linkStartApi, type LinkResult } from '../api';
+import { genreGreenway } from '../greenway3d';
 import { masukLayarPenuh } from '../layarPenuh';
 import type { GameConfig } from '../types';
 
@@ -9,12 +10,16 @@ export interface TugasMulai {
   nama: string;
   kelas: string;
   config: GameConfig;
+  versi3d: boolean;
   progress: { score: number; correct_count: number; wrong_count: number; stars_collected: number; answered_ids: string[] };
 }
 
 interface TugasViewProps {
   token: string;
   hasil: (LinkResult & { nama: string }) | null;
+  tawarkan3d: boolean;
+  namaAwal: string;
+  kelasAwal: string;
   onStart: (s: TugasMulai) => void;
 }
 
@@ -33,11 +38,12 @@ function kunciPerangkat(token: string): string {
   }
 }
 
-export function TugasView({ token, hasil, onStart }: TugasViewProps) {
+export function TugasView({ token, hasil, tawarkan3d, namaAwal, kelasAwal, onStart }: TugasViewProps) {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof linkInfoApi>> | null>(null);
   const [galat, setGalat] = useState('');
-  const [nama, setNama] = useState('');
-  const [kelas, setKelas] = useState('');
+  const [nama, setNama] = useState(namaAwal);
+  const [kelas, setKelas] = useState(kelasAwal);
+  const [ringan, setRingan] = useState(false);
   const [kode, setKode] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [selesai, setSelesai] = useState<(LinkResult & { nama: string }) | null>(hasil);
@@ -54,9 +60,12 @@ export function TugasView({ token, hasil, onStart }: TugasViewProps) {
     return () => { hidup = false; };
   }, [token]);
 
+  const bisa3d = tawarkan3d && Boolean(info) && genreGreenway(info?.genre || '');
+  const versi3d = bisa3d && !ringan;
+
   async function mulai() {
     if (sibuk) return;
-    masukLayarPenuh();
+    if (!versi3d) masukLayarPenuh();
     setSibuk(true);
     setGalat('');
     try {
@@ -66,7 +75,7 @@ export function TugasView({ token, hasil, onStart }: TugasViewProps) {
         return;
       }
       if (r.completed !== false && !('sessionToken' in r)) return;
-      onStart({ sessionToken: r.sessionToken, title: r.title, nama: r.player_name, kelas: kelas.trim(), config: r.config, progress: r.progress });
+      onStart({ sessionToken: r.sessionToken, title: r.title, nama: r.player_name, kelas: kelas.trim(), config: r.config, versi3d, progress: r.progress });
     } catch (err) {
       setGalat(err instanceof Error ? err.message : 'Gagal memulai.');
     } finally {
@@ -151,6 +160,25 @@ export function TugasView({ token, hasil, onStart }: TugasViewProps) {
                 </label>
               )}
             </div>
+            {bisa3d && (
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-zinc-700">Versi game</legend>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {[
+                    { nilai: false, judul: 'Ekspedisi Nusantara 3D', isi: 'Unduhan sekitar 20 MB. Paling lancar di HP atau tablet baru.' },
+                    { nilai: true, judul: 'Versi 2D ringan', isi: 'Untuk HP lama atau internet lambat. Soalnya sama.' },
+                  ].map(v => (
+                    <label key={v.judul} className={`flex items-start gap-2 rounded-xl border p-3 min-w-0 cursor-pointer ${ringan === v.nilai ? 'border-[#0369a1] bg-sky-50' : 'border-[#e5e0da] bg-white'}`}>
+                      <input type="radio" name="gs-versi" className="mt-0.5 shrink-0" checked={ringan === v.nilai} onChange={() => setRingan(v.nilai)} />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold break-words">{v.judul}</span>
+                        <span className="block text-xs text-zinc-600 break-words">{v.isi}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             {galat && <p role="alert" className="text-xs font-semibold text-red-700">{galat}</p>}
             <button type="button" disabled={!namaOk || !kodeOk || sibuk} onClick={mulai} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
               {sibuk ? 'Menyiapkan...' : 'Mulai mengerjakan'}

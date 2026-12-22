@@ -84,6 +84,8 @@ func _ready() -> void:
 	var data := BankSoal.muat()
 	var jumlah: int = (data["soal"] as Array).size()
 	var info := _teks(("Kuis dari guru: %s (%d soal)" if data.get("dari_guru", false) else "%s (%d soal). Guru bisa mengirim kuis dari Game Studio.") % [data["judul"], jumlah], 18, Color(0.86, 0.91, 1.0))
+	if TugasGuru.aktif():
+		info.text = TugasGuru.ringkasan()
 	info.add_theme_font_override("font", ThemeDB.fallback_font)
 	info.custom_minimum_size = Vector2(600, 0)
 	kolom.add_child(info)

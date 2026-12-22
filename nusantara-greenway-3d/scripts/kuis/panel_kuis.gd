@@ -35,6 +35,8 @@ var kisi: GridContainer
 var gulir_ke_balikan := 0
 var rapikan := 0
 var salah_kali := 0
+var menunggu_server := -1
+var gagal_kirim := 0
 var sisa_gulir := 0.0
 var gaya_tombol: Dictionary = {}
 var gaya_waktu: StyleBoxFlat
@@ -227,7 +229,10 @@ func _bunyi(nama: String) -> void:
 	pemutar.play()
 
 func tampil(s: Dictionary, judul: String) -> void:
+	s = TugasGuru.pilih(s)
 	soal = s
+	menunggu_server = -1
+	gagal_kirim = 0
 	label_judul.text = judul
 	label_tanya.text = str(s["tanya"])
 	label_tanya.add_theme_font_size_override("font_size", ukuran_tanya(label_tanya.text))
@@ -262,10 +267,67 @@ func tampil(s: Dictionary, judul: String) -> void:
 	get_tree().paused = true
 	_bunyi("gerbang")
 
-func _pilih(i: int) -> void:
-	if not aktif:
+func _kirim(i: int) -> void:
+	menunggu_server = i
+	for b in tombol:
+		b.disabled = true
+	tombol_lanjut.visible = false
+	label_balikan.add_theme_color_override("font_color", Color("0369a1"))
+	label_balikan.text = "Memeriksa jawaban..."
+	_atur_tinggi()
+	_pindah_fokus()
+	_tunjukkan_balikan()
+	TugasGuru.jawab(str(soal["id"]), i)
+
+func _cek_kiriman() -> void:
+	var h := TugasGuru.kiriman(soal)
+	if h.is_empty():
 		return
-	var benar_i := int(soal["benar"])
+	var i := menunggu_server
+	menunggu_server = -1
+	if not h.get("gagal", false):
+		for j in tombol.size():
+			tombol[j].disabled = false
+		_pilih(i)
+		if not aktif and not TugasGuru.hasil.is_empty() and typeof(h.get("hasil")) == TYPE_DICTIONARY:
+			label_balikan.text += "\nSemua soal tugas sudah terjawab. " + TugasGuru.nilai()
+			menunggu_lanjut = waktu_baca(label_balikan.text, 4.5)
+			bilah_waktu.max_value = menunggu_lanjut
+			_atur_tinggi()
+		return
+	label_balikan.add_theme_color_override("font_color", Color("b45309"))
+	var pesan := str(h.get("pesan", ""))
+	if h.get("mati", false):
+		label_balikan.text = (pesan if pesan != "" else "Tugas ini sudah ditutup.") + " Kamu tetap bisa melanjutkan permainan."
+		_lewati()
+		menunggu_lanjut = waktu_baca(label_balikan.text, 6.0)
+		bilah_waktu.max_value = menunggu_lanjut
+	else:
+		gagal_kirim += 1
+		label_balikan.text = (pesan if pesan != "" else "Internet terputus, jawabanmu belum terkirim.") + " Pilih lagi jawabanmu untuk mengirim ulang."
+		for b in tombol:
+			b.disabled = false
+		sisa = waktu_soal(soal)
+		bilah_waktu.max_value = sisa
+		tombol_lanjut.visible = gagal_kirim >= 2
+		tombol_lanjut.text = "Lewati dulu"
+	_atur_tinggi()
+	_pindah_fokus()
+	_tunjukkan_balikan()
+
+func _lewati() -> void:
+	aktif = false
+	hasil_benar = false
+	salah_kali = maxi(salah_kali, 1)
+	tombol_lanjut.visible = true
+
+func _pilih(i: int) -> void:
+	if not aktif or menunggu_server >= 0:
+		return
+	if not soal.has("benar") and i >= 0:
+		_kirim(i)
+		return
+	var benar_i := int(soal.get("benar", -2))
 	if i != benar_i:
 		_beri_petunjuk(i)
 		return
@@ -307,6 +369,8 @@ func _beri_petunjuk(i: int) -> void:
 	_tunjukkan_balikan()
 
 func _lanjut() -> void:
+	if aktif and visible and menunggu_server < 0 and gagal_kirim >= 2 and tombol_lanjut.visible:
+		_lewati()
 	if aktif or not visible:
 		return
 	visible = false
@@ -328,7 +392,9 @@ func _process(dt: float) -> void:
 		sisa_gulir += geser * LAJU_GULIR * dt
 		gulir.scroll_vertical += int(sisa_gulir)
 		sisa_gulir -= int(sisa_gulir)
-	if aktif:
+	if aktif and menunggu_server >= 0:
+		_cek_kiriman()
+	elif aktif:
 		sisa -= dt
 		bilah_waktu.value = maxf(sisa, 0.0)
 		gaya_waktu.bg_color = Color("16a34a").lerp(Color("dc2626"), smoothstep(0.55, 0.9, 1.0 - sisa / maxf(bilah_waktu.max_value, 0.1)))

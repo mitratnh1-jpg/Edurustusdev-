@@ -33,6 +33,10 @@ Sekarang `mulai.js` menyediakan satu objek `window.gw`, dan game mengambilnya de
 | `menu(ya)` | `JedaWeb.kabari_menu()` | tombol Keluar pindah ke pojok kiri saat menu tampil |
 | `simpanan(kunci)` | `JedaWeb.simpanan()` | membaca `localStorage` (kuis dari guru) |
 | `aman()` | `JedaWeb.tepi_aman()` | jarak aman dari poni layar |
+| `tugas()` | `TugasGuru.aktif()` | soal tugas dari tautan guru, tanpa token sesi |
+| `jawabTugas(id, pilihan)` | `TugasGuru.jawab()` | mengirim satu jawaban ke server |
+| `hasilTugas` | `TugasGuru.kiriman()` | balasan server untuk jawaban terakhir (JSON) |
+| `balapTugas(mulai, tempat)` | `TugasGuru.balap()` | menahan penutupan tugas selama balapan agar bonus podium ikut dihitung |
 
 `tests/smoke_jeda_web.gd` gagal bila ada skrip yang memakai `JavaScriptBridge.eval` lagi. **Uji browser harus memakai header CSP yang sama dengan `_headers`**, supaya masalah seperti ini terlihat sebelum tayang.
 
@@ -77,7 +81,24 @@ Godot mematikan satu lintasan gambar tambahan (depth prepass) bila nama GPU meng
 - **iPhone.** Safari di iPhone tidak menyediakan layar penuh untuk elemen halaman (iPad bisa), jadi di iPhone game tidak dipaksa layar penuh. Layar mulai meminta pemain memutar HP ke posisi mendatar. Meta `apple-mobile-web-app-capable` membuat game tampil penuh bila dibuka dari ikon di layar utama.
 - **Browser yang menolak layar penuh.** Kalau browser menolak, layar mulai tetap terbuka dengan pesan "ketuk sekali lagi".
 
+## Tugas dari tautan guru
+
+`scripts/kuis/tugas_guru.gd` (`TugasGuru`) memasok soal guru ke semua bab lewat `BankSoal.muat()`, dan `PanelKuis` menjadi satu-satunya tempat jawaban dikirim.
+
+1. Panel menampilkan soal yang belum dijawab. Kunci jawabannya tidak ada di perangkat.
+2. Pilihan pertama dikirim ke server. Tombol dikunci, waktu berhenti, dan tertulis "Memeriksa jawaban...".
+3. Balasan server berisi kunci dan pembahasan soal itu. Petunjuk dan coba lagi sesudahnya berjalan di perangkat.
+4. Bila sambungan putus, `mulai.js` mengirim ulang satu kali. Bila tetap gagal, murid bisa memilih lagi; setelah dua kali gagal muncul "Lewati dulu" supaya murid tidak tersangkut. Soal yang dilewati muncul lagi nanti.
+5. Setelah semua soal terjawab, soal diulang dari yang kuncinya sudah diketahui tanpa menyentuh server. Bila tautan ditutup guru (401, 404, 409, 410), game memakai soal contoh.
+
+Peti muatan di bab pelayaran perlu kunci sejak awal, jadi hanya memakai soal yang sudah terjawab atau soal contoh. Token sesi hanya dipegang `mulai.js`; tidak pernah diberikan ke game. Tombol Keluar kembali ke halaman tugas, dan hasil akhir tampil di sana.
+
+Bonus podium hanya berlaku untuk game Kart Racing dan balapan pertama yang selesai sebelum tugas ditutup; server tetap menolak podium di bawah 70 detik.
+
 ## Pengujian
+
+- `tests/smoke_tugas.gd` menguji alur tugas dari sisi game: satu permintaan per soal, coba lagi tanpa permintaan, sambungan putus, soal dilewati, tugas selesai, dan tautan ditutup.
+- `tests/game-studio.mjs` menguji sisi server, termasuk jumlah kueri per jawaban.
 
 - `tests/smoke_jeda_web.gd` menguji jeda dan lanjut, termasuk jeda di tengah kuis dan pilihan Suara: Mati.
 - Uji browser dengan Chromium `--autoplay-policy=user-gesture-required` mencatat:

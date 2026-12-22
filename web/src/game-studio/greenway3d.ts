@@ -1,7 +1,12 @@
-import type { Mission } from './types';
+import type { LinkResult } from './api';
+import type { GameGenre, Mission } from './types';
 
 export const KUNCI_GREENWAY = 'edu.greenway.kuis';
+export const KUNCI_TUGAS_GREENWAY = 'edu.greenway.tugas';
 export const MAKS_SOAL_GREENWAY = 40;
+export const POLA_TUGAS = /^#tugas=([a-z0-9]{32})(&versi=3d)?$/;
+
+export const genreGreenway = (genre: GameGenre | string) => genre === 'kart-racing' || genre === 'quiz-racing';
 
 export interface SoalGreenway {
   tanya: string;
@@ -32,4 +37,66 @@ export function bukaGreenway(judul: string, missions: Mission[]): boolean {
   }
   window.open('/game/greenway-3d/', '_blank', 'noopener');
   return true;
+}
+
+interface TugasGreenway {
+  judul: string;
+  nama: string;
+  kelas: string;
+  token: string;
+  kembali: string;
+  soal: { id: string; tanya: string; pilihan: string[] }[];
+  dijawab: Record<string, { benar?: number; penjelasan?: string }>;
+  hasil: LinkResult | null;
+}
+
+export interface MulaiTugasGreenway {
+  linkToken: string;
+  sessionToken: string;
+  title: string;
+  nama: string;
+  kelas: string;
+  missions: { id: string; prompt: string; title: string; options: string[] }[];
+  answeredIds: string[];
+}
+
+const alamatTugas = (linkToken: string) => `/tools/game-studio/#tugas=${linkToken}&versi=3d`;
+
+function catatanTugas(linkToken: string): TugasGreenway | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(KUNCI_TUGAS_GREENWAY) || 'null') as TugasGreenway | null;
+    return d && d.kembali === alamatTugas(linkToken) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+export function mulaiTugasGreenway(t: MulaiTugasGreenway): boolean {
+  const lama = catatanTugas(t.linkToken)?.dijawab || {};
+  const isi: TugasGreenway = {
+    judul: t.title.slice(0, 80),
+    nama: t.nama,
+    kelas: t.kelas,
+    token: t.sessionToken,
+    kembali: alamatTugas(t.linkToken),
+    soal: t.missions.slice(0, MAKS_SOAL_GREENWAY).map(m => ({
+      id: m.id,
+      tanya: (m.prompt || m.title || '').slice(0, 320),
+      pilihan: m.options.slice(0, 4).map(o => String(o).slice(0, 120)),
+    })),
+    dijawab: Object.fromEntries(t.answeredIds.map(id => [id, lama[id] || {}])),
+    hasil: null,
+  };
+  try {
+    sessionStorage.setItem(KUNCI_TUGAS_GREENWAY, JSON.stringify(isi));
+  } catch {
+    return false;
+  }
+  window.location.assign('/game/greenway-3d/');
+  return true;
+}
+
+export function riwayatTugasGreenway(linkToken: string): { nama: string; kelas: string; hasil: LinkResult | null } {
+  const d = catatanTugas(linkToken);
+  return { nama: String(d?.nama || ''), kelas: String(d?.kelas || ''), hasil: d?.hasil || null };
 }

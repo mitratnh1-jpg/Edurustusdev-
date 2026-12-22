@@ -199,6 +199,7 @@ func _bersihkan_balapan() -> void:
 	_tutup_adegan_intro()
 	get_tree().paused = false
 	_bersihkan_jalan()
+	TugasGuru.balap(false)
 	for n in [kamera, hud, sentuh, race, suara, kuis]:
 		if n != null:
 			n.queue_free()
@@ -290,6 +291,8 @@ func mulai_balapan(id: String) -> void:
 		add_child(kuis)
 		kuis.siapkan(trek, race, kart, BankSoal.muat())
 		hud.kuis = kuis
+		TugasGuru.balap(true)
+		race.pemain_selesai.connect(func() -> void: TugasGuru.balap(false, race.pemain().posisi))
 	suara = AudioManager.new()
 	add_child(suara)
 	suara.ikat(kart, race, karts, tabrakan)
