@@ -88,7 +88,7 @@ const ikonMapel = (m: string): string[] => IKON_MAPEL.find(([r]) => r.test(m))?.
 
 const label = (s: string, n = 22): string => {
   const x = s.replace(/[,>|:]/g, ' ').replace(/\s+/g, ' ').trim();
-  return x.length <= n ? x : x.slice(0, n).replace(/\s+\S*$/, '');
+  return x.length <= n ? x : x.slice(0, n).replace(/\s+\S*$/, '').replace(/\s+(dan|atau|and|or|of|the|dengan|di|untuk|pada|yang|sebagai)$/i, '');
 };
 
 const ikonDari = (s: string): string => {
@@ -102,7 +102,7 @@ const tanpaKutip = (s: string): string => s.trim().replace(/^["“]([\s\S]*)["�
 
 const dialogDari = (s: string): string[] => {
   const d = [...s.matchAll(/(?:^|\s)([A-Z][\w-]{0,15}):\s*["“]([^"”]+)["”]/g)].map(m => `[Dialog] ${m[1]}: ${bersih(m[2])}`);
-  return d.length >= 2 ? d.slice(0, 5) : [];
+  return d.length >= 2 && !/\b(Thesis|Argument|Reiteration):/.test(s) ? d.slice(0, 5) : [];
 };
 
 const akhiri = (s: string): string => bersih(s).replace(/[.?!]*$/, '.');
@@ -114,11 +114,14 @@ function barisInteraksi(i: Interaksi, geser: number): string {
   return `[Jajak] ${bersih(i.tanya)} | ${opsi.join(' | ')}${i.kunci >= 0 ? ` | Kunci: ${HURUF[(i.kunci - g + n) % n]}` : ''}`;
 }
 
-function cekPemahaman(isi: IsiTopik, dipakai: string, ing: boolean): string[] {
+function cekPemahaman(isi: IsiTopik, dipakai: string, ing: boolean, no: number): string[] {
   const sisa = [isi.soal[3], isi.soal[2], isi.soalSulit[1]].find(q => q && q.q !== dipakai);
   return [
     ...(sisa ? [`[Jajak] ${bersih(sisa.q)} | ${sisa.opsi.map(bersih).join(' | ')} | Kunci: ${HURUF[sisa.benar]}`] : []),
-    ...isi.miskonsepsi.slice(0, 2).map(m => `[Jajak] ${ing ? 'True or false?' : 'Benar atau keliru?'} ${akhiri(m.keliru)} | ${ing ? 'True | False' : 'Benar | Keliru'} | Kunci: B`),
+    ...isi.miskonsepsi.slice(0, 2).map((m, i) => {
+      const benar = (no + i) % 2 === 0 && m.benar.length >= 20 && m.benar.length <= 160;
+      return `[Jajak] ${ing ? 'True or false?' : 'Benar atau keliru?'} ${akhiri(benar ? m.benar : m.keliru)} | ${ing ? 'True | False' : 'Benar | Keliru'} | Kunci: ${benar ? 'A' : 'B'}`;
+    }),
   ];
 }
 
@@ -173,6 +176,8 @@ function slideDasar(t: TplKur): string {
     ? `[Soal] ${ing ? 'Listen to the word. What does it mean?' : 'Dengarkan kata yang dibacakan. Apa artinya?'} | ${ps.map(([, v], j) => `${HURUF[j]}. ${bersih(v)}`).join(' | ')} | Kunci: ${HURUF[ps.indexOf(ip)]} | Audio: ${bersih(ip[0])} | Bahasa: ${suara}`
     : '';
   const ks = isi.kasus;
+  const ksIng = !!ks && tag(ks.situasi) === en && ing;
+  const lama = ing && ['VII', 'VIII', 'IX', 'X', 'XI', 'XII'].includes(t.kelas);
   const mis = isi.miskonsepsi[0];
   const nalar = mis ? `[Soal] Temanmu berpendapat: ${bersih(mis.keliru).replace(/[.?!]*$/, '')}. Setujukah kamu? Jelaskan alasanmu. => ${bersih(mis.benar)}` : '';
   const latihan = [
@@ -226,7 +231,8 @@ function slideDasar(t: TplKur): string {
     ] : []),
     `[Slide] ${MOTS}${ing ? 'Example in Real Life' : 'Contoh dalam Kehidupan'}${en}`,
     `[Bacaan] ${bersih(isi.contoh)}`,
-    '[Terbuka] Bagian mana dari contoh ini yang pernah kamu alami atau lihat sendiri? Ceritakan singkat.',
+    ...(isi.kaya.length > 1 ? [`[Jajak] ${lama ? 'Which ideas from the lesson can you find in this example?' : 'Konsep mana yang terlihat pada contoh ini?'} | ${isi.kaya.map(x => bersih(x.judul)).join(' | ')} | Pilih: banyak`] : []),
+    `[Terbuka] ${lama ? 'Explain your choice. Then write one similar example from your own life.' : 'Jelaskan pilihanmu, lalu tulis satu contoh serupa yang pernah kamu lihat atau alami.'}`,
     ...(bhs ? [
       ing ? `[Slide] ${MOTS}Listening Practice${en}` : `[Slide] ${MOTS}${arab ? 'Menyimak dan Menirukan' : 'Menyimak'} | Bahasa: id-ID`,
       ...(dialog.length ? dialog : [`[Dengar] ${bersih(tanpaKutip(isi.contoh))} | Judul: ${ing ? 'Listening' : 'Simak'} | Tugas: ${ing ? 'Listen twice. What is the text about?' : 'Dengarkan dua kali. Apa inti yang kamu dengar?'} | Teks: sembunyi`]),
@@ -235,11 +241,11 @@ function slideDasar(t: TplKur): string {
     ...(lb ? [
       `[Slide] ${MOTS}${ing ? 'Guided Example' : 'Contoh Terbimbing'}: ${bersih(lb.judul)}${tag(lb.langkah.join(' '))}`,
       ...lb.langkah.slice(0, 6).map(x => `[Langkah] ${bersih(x)}`),
-      `[Jajak] Langkah mana yang perlu dijelaskan ulang? | ${lb.langkah.slice(0, 6).map((_, i) => `Langkah ${i + 1}`).join(' | ')} | Semua sudah jelas | Pilih: banyak`,
+      `[Jajak] ${lama ? 'Which step should we discuss again?' : 'Langkah mana yang perlu dijelaskan ulang?'} | ${lb.langkah.slice(0, 5).map((_, i) => `${lama ? 'Step' : 'Langkah'} ${i + 1}`).join(' | ')} | ${lama ? 'Everything is clear' : 'Semua sudah jelas'} | Pilih: banyak`,
     ] : []),
     `[Slide] ${MOTS}${ing ? 'Quick Check' : 'Cek Pemahaman'}${id}`,
     `[Tips] Pilih jawabanmu dulu, baru tekan Lihat kunci. Siapkan satu alasan untuk dibagikan.${id}`,
-    ...cekPemahaman(isi, bs?.asal || '', ing),
+    ...cekPemahaman(isi, bs?.asal || '', ing, no),
     ...(isi.miskonsepsi.length ? [
       `[Slide] ${MOTS}Hindari Miskonsepsi`,
       '[Ilustrasi] silang:Keliru > centang:Benar | gerak: goyang',
@@ -247,16 +253,16 @@ function slideDasar(t: TplKur): string {
     ] : []),
     ...latihan.slice(0, 2).flatMap(x => [`[Slide] ${MOTS}${x.judul}${en}`, soalPg(x.q), ...x.tambah.filter(Boolean)]),
     ...(ks ? [
-      `[Slide] ${HOTS}${ing ? 'Case Study' : 'Studi Kasus'}${en}`,
-      `[Ilustrasi] mikroskop:${ing ? 'Analyse' : 'Analisis'} > centang:${ing ? 'Evaluate' : 'Nilai'} > lampu:${ing ? 'Create' : 'Cipta'} | gerak: berdenyut`,
+      `[Slide] ${HOTS}${ksIng ? 'Case Study' : 'Studi Kasus'}${ksIng ? en : id}`,
+      `[Ilustrasi] mikroskop:${ksIng ? 'Analyse' : 'Analisis'} > centang:${ksIng ? 'Evaluate' : 'Nilai'} > lampu:${ksIng ? 'Create' : 'Cipta'} | gerak: berdenyut`,
       `[Bacaan] ${bersih(ks.situasi)} | Judul: ${bersih(ks.judul)}`,
       `[Tips] ${bersih(ks.petunjuk)}`,
       `[Terbuka] ${bersih(ks.tanya)}`,
-      `[Slide] ${HOTS}${ing ? 'Weigh the Opinions' : 'Adu Pendapat'}${en}`,
-      `[Info] ${ing ? 'Two friends discuss the case. Check the reasons, not the person.' : 'Dua teman membahas kasus tadi. Nilailah alasannya, bukan orangnya.'}`,
+      `[Slide] ${HOTS}${ksIng ? 'Weigh the Opinions' : 'Adu Pendapat'}${ksIng ? en : id}`,
+      `[Info] ${ksIng ? 'Two friends discuss the case. Check the reasons, not the person.' : 'Dua teman membahas kasus tadi. Nilailah alasannya, bukan orangnya.'}`,
       ...ks.pendapat.map(([n, x]) => `[Dialog] ${bersih(n)}: ${bersih(x)}`),
-      `[Jajak] ${ing ? 'Whose reason is stronger?' : 'Pendapat siapa yang alasannya lebih kuat?'} | ${ks.pendapat.map(([n]) => bersih(n)).join(' | ')} | ${ing ? 'Both are partly right | Both need fixing' : 'Keduanya ada benarnya | Keduanya perlu diperbaiki'}`,
-      `[Terbuka] ${ing ? 'Explain your choice. Use one idea from this lesson as evidence.' : `Jelaskan pilihanmu. Pakai satu konsep dari materi ${bersih(t.topik)} sebagai bukti.`}`,
+      `[Jajak] ${ksIng ? 'Whose reason is stronger?' : 'Pendapat siapa yang alasannya lebih kuat?'} | ${ks.pendapat.map(([n]) => bersih(n)).join(' | ')} | ${ksIng ? 'Both are partly right | Both need fixing' : 'Keduanya ada benarnya | Keduanya perlu diperbaiki'}`,
+      `[Terbuka] ${ksIng ? 'Explain your choice. Use one idea from this lesson as evidence.' : `Jelaskan pilihanmu. Pakai satu konsep dari materi ${bersih(t.topik)} sebagai bukti.`}`,
     ] : []),
     ...latihan.slice(2).flatMap(x => [`[Slide] ${HOTS}${x.judul}${en}`, soalPg(x.q), ...x.tambah.filter(Boolean)]),
     ...(isi.tugas ? [
@@ -264,7 +270,7 @@ function slideDasar(t: TplKur): string {
       `[Ilustrasi] roket:Coba > centang:Periksa > trofi:Bagikan | gerak: lompat`,
       `[Bacaan] ${bersih(isi.tugas.q)}`,
       `[Tips] Kriteria berhasil: ${bersih(isi.tugas.pedoman)}${tag(isi.tugas.pedoman)}`,
-      '[Terbuka] Tuliskan rencana atau hasil tugasmu. Apa yang kamu kerjakan lebih dulu?',
+      `[Terbuka] ${lama ? 'Write your plan or your result here. What will you do first?' : 'Tuliskan rencana atau hasil tugasmu. Apa yang kamu kerjakan lebih dulu?'}`,
     ] : []),
     `[Slide] ${ing ? 'Discussion' : 'Pembahasan'}${en}`,
     `[Info] Cocokkan jawabanmu, lalu baca alasannya.${id}`,
@@ -457,7 +463,7 @@ export function templateTurunan(): Tpl[] {
     key: `${app}-${t.id}`, app, title: t.topik, desc, level: `${JENJ_LABEL[t.jenj]} kelas ${t.kelas}`, mapel: t.mapel, jurusan: t.jurusan, jenj: t.jenj, kelas: t.kelas, fase: FASE[t.kelas],
     model: t.model, dimensi: t.dimensi, muat, cari: cariTeks(t, app),
   });
-  const DS = (t: TplKur): string => `Slide siap tayang untuk ${t.topik}: tujuan pembelajaran, apersepsi dan pemantik, satu konsep per slide, contoh terbimbing, miskonsepsi, latihan mudah sampai menantang beserta pembahasan, tantangan penerapan, dan refleksi.`;
+  const DS = (t: TplKur): string => `Slide siap tayang untuk ${t.topik}: bagian MOTS berisi materi tiap konsep, contoh kontekstual, kegiatan mencocokkan, dan latihan menerapkan; bagian HOTS berisi studi kasus, adu pendapat, soal menalar, dan tantangan mencipta. Dilengkapi jajak pendapat, jawaban terbuka, pembahasan, dan refleksi yang bisa diisi murid.`;
   const DK = (t: TplKur): string => `Kuis siap pakai: 4 soal pilihan ganda, 1 menjodohkan, 2 soal menalar tingkat lanjut, tugas penerapan, dan soal miskonsepsi, semuanya berkunci atau berpedoman untuk ${t.topik}.`;
   const DL = (t: TplKur): string => `LKPD siap pakai: tujuan, apersepsi, ringkasan materi, konsep kunci, contoh terbimbing, 3 soal pilihan ganda, menjodohkan, miskonsepsi, langkah kerja, tantangan penerapan, dan penilaian diri untuk ${t.topik}.`;
   const LOGAT = { us: ' Ejaan dan suara American English (en-US).', gb: ' Ejaan, kosakata, dan suara British English (en-GB).' };

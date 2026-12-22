@@ -61,6 +61,7 @@ export const CSS_LIVE = String.raw`
 #ax.lvh .lv-sd{display:none}
 #ax .lv-sel{background:#dcfce7;border:2px solid #047857;border-radius:12px;padding:8px 10px;font-weight:700;color:#14532d}
 @keyframes lvIn{from{opacity:0;transform:scale(.92)}}
+@media (min-width:1000px) and (min-aspect-ratio:5/4){#ax .s:not(.sv).on:has(>.lv):has(>.kb,>.kg-sc,>.kg-ol,>.kg-info){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px;align-items:start;align-content:start;font-size:.86em;padding-left:max(26px,calc((100% - 1320px)/2));padding-right:max(26px,calc((100% - 1320px)/2))}#ax .s:not(.sv).on:has(>.lv):has(>.kb,>.kg-sc,>.kg-ol,>.kg-info)>*{max-width:none;width:100%;margin-left:0;margin-right:0}#ax .s:not(.sv).on:has(>.lv):has(>.kb,>.kg-sc,>.kg-ol,>.kg-info)>h2{grid-column:1/-1;width:auto;justify-self:start}#ax .s:not(.sv).on:has(>.lv):has(>.kb,>.kg-sc,>.kg-ol,>.kg-info):not(:has(>.lv~.lv)){grid-template-rows:auto repeat(10,auto) 1fr}#ax .s:not(.sv).on:has(>.lv):has(>.kb,>.kg-sc,>.kg-ol,>.kg-info):not(:has(>.lv~.lv))>:not(h2,.lv){grid-column:1}#ax .s:not(.sv).on:has(>.lv):has(>.kb,>.kg-sc,>.kg-ol,>.kg-info):not(:has(>.lv~.lv))>.lv{grid-column:2;grid-row:2/-1;position:sticky;top:0}#ax .s:not(.sv).on:has(>.lv):has(>.kb,>.kg-sc,>.kg-ol,>.kg-info):has(>.lv~.lv)>:not(h2,.lv){grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){#ax .lv-br i,#ax .lv-x,#ax .lv-cl span,#ax .lv-pi{transition:none;animation:none}}
 `;
 

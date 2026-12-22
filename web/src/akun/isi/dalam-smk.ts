@@ -90,8 +90,8 @@ U Jalankan projek pengurangan satu jenis limbah selama dua minggu: data awal, ak
 
 @121 Keselamatan Kerja dan Alat Ukur Bengkel
 T Memilih dan memakai APD sesuai jenis pekerjaan bengkel | Membaca hasil ukur jangka sorong dan mikrometer | Menerapkan budaya 5R di area kerja
-A Seorang siswa mengukur diameter piston tanpa membersihkan alat ukur dan hasilnya berbeda dengan temannya. Di sudut bengkel, kunci-kunci berserakan di lantai.
-Q Mengapa hasil ukur dua siswa bisa berbeda? | Apa bahaya alat yang berserakan di lantai bengkel?
+A Seorang murid mengukur diameter piston tanpa membersihkan alat ukur dan hasilnya berbeda dengan temannya. Di sudut bengkel, kunci-kunci berserakan di lantai.
+Q Mengapa hasil ukur dua murid bisa berbeda? | Apa bahaya alat yang berserakan di lantai bengkel?
 W Pengukuran yang akurat menentukan kualitas servis kendaraan, dan K3 mencegah kecelakaan kerja yang bisa berakibat fatal.
 L Membaca mikrometer :: Bersihkan landasan dan kalibrasi nol | Jepit benda dan putar ratchet sampai berbunyi klik | Baca skala utama, misalnya 8,5 mm | Baca skala putar, misalnya garis ke-23 × 0,01 = 0,23 mm | Hasil = 8,5 + 0,23 = 8,73 mm
 M Mikrometer lebih teliti karena ukurannya lebih besar dari jangka sorong ~ Mikrometer lebih teliti karena ketelitiannya 0,01 mm, sedangkan jangka sorong umumnya 0,05 mm.
@@ -211,7 +211,7 @@ U Bermain peran check-in dan check-out dengan dua skenario (tamu domestik dan ta
 
 @132 Teknik Dasar Pemotongan dan K3 Dapur
 T Mempraktikkan potongan julienne, brunoise, dice, dan chiffonade | Menerapkan teknik claw grip dan cara memegang pisau yang aman | Menerapkan K3 dan kebersihan dapur
-A Dalam lomba memasak, juri menilai potongan sayur yang seragam. Di dapur praktik, seorang siswa hampir teriris karena memotong dengan jari lurus.
+A Dalam lomba memasak, juri menilai potongan sayur yang seragam. Di dapur praktik, seorang murid hampir teriris karena memotong dengan jari lurus.
 Q Mengapa ukuran potongan perlu seragam? | Bagaimana posisi tangan yang aman saat memotong?
 W Teknik pemotongan menentukan kematangan merata, penampilan hidangan, dan efisiensi kerja. K3 dapur mencegah luka, kebakaran, dan keracunan makanan.
 L Memotong wortel julienne :: Cuci dan kupas wortel, potong sepanjang 5 cm | Iris memanjang setebal 3 mm menjadi lembaran | Tumpuk lembaran | Potong memanjang selebar 3 mm hingga berbentuk batang korek api | Gunakan claw grip, ujung jari ditekuk ke dalam
@@ -233,7 +233,7 @@ U Semai 50 benih sayuran pilihan, catat daya kecambah dan pertumbuhan setiap tig
 
 @134 Hukum Ohm dan K3 Kelistrikan
 T Menghitung tegangan, arus, hambatan, dan daya | Menggunakan multimeter untuk mengukur besaran listrik dengan benar | Menerapkan prosedur K3 sebelum bekerja pada instalasi listrik
-A Seorang siswa mengukur arus dengan multimeter yang dipasang paralel dan sekring multimeternya putus.
+A Seorang murid mengukur arus dengan multimeter yang dipasang paralel dan sekring multimeternya putus.
 Q Mengapa amperemeter harus dipasang seri? | Apa yang harus dilakukan sebelum menyentuh instalasi listrik?
 W Hukum Ohm adalah dasar semua pekerjaan kelistrikan. K3 mencegah sengatan listrik, kebakaran, dan kerusakan alat.
 L Menghitung arus dan pemilihan MCB :: Pemanas air 1.100 W pada tegangan 220 V | I = P ÷ V = 1.100 ÷ 220 = 5 A | Hambatan R = V ÷ I = 220 ÷ 5 = 44 Ω | Pilih MCB sedikit di atas arus kerja, misalnya 6 A

@@ -1025,7 +1025,8 @@ function slideKirim(kirim: KirimOpsi): string {
 /** Penanda kunci slide (hanya terlihat di pratinjau guru) dan pesan singkat saat murid mencoba lanjut. */
 const CSS_GURU = String.raw`#ax #axlk{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:88%;z-index:70;background:var(--k,#111);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:.9rem;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}#ax #axlk.show{opacity:1}
 #ax.gu .s[data-kunci]:before{content:"\1F512 Dikunci untuk murid";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px solid var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}
-#ax.gu .s[data-buka]:before{content:"\1F513 Gembok dibuka guru";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px dashed var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}`;
+#ax.gu .s[data-buka]:before{content:"\1F513 Gembok dibuka guru";position:absolute;top:8px;right:10px;z-index:5;background:#fff;color:var(--k,#111);border:2px dashed var(--k,#111);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.75rem}
+@media(max-width:699px){#ax.gu .s[data-kunci]:before,#ax.gu .s[data-buka]:before{position:static;display:table;margin:0 0 8px auto}}`;
 
 const CSS_KONSEP = '#ax .kn{margin:0 0 8px;font-size:12px;font-weight:700;opacity:.75;letter-spacing:.02em}';
 

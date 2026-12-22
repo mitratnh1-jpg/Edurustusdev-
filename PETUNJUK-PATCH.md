@@ -2,6 +2,15 @@
 
 ## Ringkasan
 
+- **Materi slide template ditulis ulang: lebih dalam, kontekstual, dan interaktif, dikelompokkan MOTS dan HOTS.**
+  - Semua 140 topik SD, SMP, SMA, dan SMK (termasuk varian British) kini punya penjelasan utuh, empat kartu isi, dan contoh nyata untuk setiap konsep.
+  - Kelompok MOTS: materi, Ayo Cocokkan (seret dan lepas), Contoh Terbimbing, Cek Pemahaman, Latihan 1 dan 2. Kelompok HOTS: Studi Kasus, Adu Pendapat, Latihan 3, Tantangan Mencipta.
+  - Semua pertanyaan punya tempat menjawab: 18 sampai 19 jajak pendapat, jawaban terbuka, dan curah pendapat per materi.
+  - Layar lebar: materi di kiri dan pertanyaan di kanan, sehingga hampir tidak perlu menggulir.
+  - Batas teks template di Learning Media Studio naik dari 20.000 menjadi 40.000 karakter.
+  - Materi yang sudah dibuka atau disimpan sebelumnya tidak berubah. Pilih ulang template untuk memakai isi baru.
+  - Berkas: `web/src/akun/isi/kaya-*.ts`, `isi/index.ts`, `templateTurunan.ts`, `perangkat-ajar/materi/utils/`, `learning-media-studio/`, `tests/template-isi.mjs`. Uji: `npm run test:template`.
+  - Tanpa migrasi dan tanpa dependensi baru. **Deploy:** web saja.
 - **Tampilan studio tidak lagi berantakan setelah situs diperbarui.**
   - Sebabnya: saat situs sedang diperbarui, halaman baru bisa meminta berkas gaya yang belum sampai di server terdekat. Server menjawab dengan pengalihan `301`, dan peramban menyimpan jawaban itu terus, sehingga gaya tetap hilang walau berkasnya sudah ada.
   - `worker/index.ts`: berkas yang tidak ada dijawab 404 tanpa disimpan. `web/public/pulih.js` (dimuat di halaman Akun, Hadir, dan semua studio React): gaya atau skrip yang gagal dimuat diambil ulang; bila perlu halaman dimuat ulang, paling banyak sekali per menit.
