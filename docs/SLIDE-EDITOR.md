@@ -42,3 +42,7 @@ Pembuat slide materi yang sama dengan Lesson Planner, berdiri sendiri di `/tools
 - Dropdown asli tetap ada di DOM (disembunyikan) sebagai sumber nilai, jadi `periksa()`, penilaian percobaan pertama, dan pengiriman ke guru tidak berubah. Menarik kartu hanya mengisi nilai dropdown itu.
 - Satu kotak memuat satu kartu; menaruh kartu ke kotak terisi mengembalikan kartu lama ke baki. Tombol **Periksa** menandai kotak benar (hijau) dan salah (merah); bila belum semua kartu ditempatkan muncul pesan, bukan penilaian.
 - Input: Pointer Events (mouse, sentuh, pena), cadangan ketuk kartu lalu ketuk kotak, dan Enter/Spasi pada kartu. Geser slide dinonaktifkan hanya saat jari mulai dari kartu.
+
+## Interaksi Kelas
+
+Baris `[Jajak]`, `[Terbuka]`, dan `[Curah]` menjadi slide Jajak Pendapat, Jawaban Terbuka, dan Curah Pendapat. Panelnya ada di tab **Interaksi Kelas** (PRO): pilih cara langsung di kelas atau cara standar, dengan opsi murid hanya melihat. Rincian format, arsitektur, uji, dan laporan biaya ada di `docs/INTERAKSI-KELAS.md`.

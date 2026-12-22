@@ -318,3 +318,8 @@ a,button,.tile,.post,.card,.pcard{touch-action:manipulation}
 .facts{display:grid;gap:0;margin:0 0 1rem;border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}.facts div{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:.75rem;padding:.65rem 1rem;border-top:1px solid var(--line)}.facts div:first-child{border-top:0}.facts dt{font-weight:700;color:var(--ink)}.facts dd{margin:0;color:var(--muted);overflow-wrap:anywhere}
 .lib-prev{padding-left:1.25rem}.lib-prev li{margin:.45rem 0;overflow-wrap:anywhere}.lib-prev ul{margin:.3rem 0 0;padding-left:1.1rem;color:var(--muted)}
 @media(max-width:520px){.facts div{grid-template-columns:minmax(0,1fr);gap:.15rem}}
+
+@media(min-width:600px){
+  .hslide-intro .h0,.welcome .h0{font-weight:700;letter-spacing:-.02em;word-spacing:.06em;line-height:1.1}
+  .welcome small{font-weight:600;letter-spacing:-.01em;word-spacing:.04em;line-height:1.25}
+}

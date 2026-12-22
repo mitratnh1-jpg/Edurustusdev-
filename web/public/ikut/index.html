@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0369a1">
+<title>Gabung Interaksi Kelas · Rutusdev Edu</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ikut/ikut.css">
+<script src="/ikut/ikut.js" defer></script>
+</head>
+<body>
+<header class="ik-top">
+  <a href="/" class="ik-brand" aria-label="Rutusdev Edu, beranda"><img src="/logo-mark.svg" width="28" height="28" alt=""><span>Rutusdev Edu</span></a>
+  <span class="ik-app">Interaksi Kelas</span>
+  <span class="ik-con" id="ikCon" role="status" aria-live="polite"></span>
+</header>
+<main class="ik-main">
+  <section id="ikMasuk" class="ik-card" aria-labelledby="ikJudulMasuk">
+    <h1 id="ikJudulMasuk">Gabung ke kelas</h1>
+    <p class="ik-sub">Masukkan kode yang tampil di layar guru. Tidak perlu akun.</p>
+    <form id="ikForm" novalidate>
+      <label for="ikKode">Kode dari guru</label>
+      <input id="ikKode" name="kode" class="ik-kode" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="ABC123" required>
+      <label for="ikNama">Nama <span class="ik-opsi">(boleh dikosongkan)</span></label>
+      <input id="ikNama" name="nama" maxlength="40" autocomplete="name" placeholder="Contoh: Rina, kelas VII-A">
+      <p id="ikGalat" class="ik-galat" role="alert"></p>
+      <button type="submit" class="ik-btn ik-utama">Gabung</button>
+    </form>
+    <p class="ik-kecil">Jawabanmu dikirim langsung ke layar guru. Jangan menulis data pribadi seperti nomor HP atau alamat.</p>
+  </section>
+  <section id="ikRuang" class="ik-ruang" hidden>
+    <div class="ik-bar"><div><p class="ik-lbl">Kelas</p><h1 id="ikJudul">Interaksi Kelas</h1></div><button type="button" id="ikKeluar" class="ik-btn ik-merah">Keluar</button></div>
+    <p id="ikLihat" class="ik-info" hidden>Mode hanya lihat: kamu bisa melihat pertanyaan dan hasil kelas, tetapi belum bisa menjawab.</p>
+    <p id="ikAnon" class="ik-info" hidden>Mode anonim: namamu tidak dicatat dan tidak tampil di layar.</p>
+    <div id="ikSoal" aria-live="polite"></div>
+  </section>
+</main>
+</body>
+</html>

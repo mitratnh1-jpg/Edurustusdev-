@@ -19,8 +19,9 @@
 import { rapikanHtml } from './rapikanTeks';
 import { cariIkon, htmlIkon, NAMA_IKON_SVG } from './ikonIlustrasi';
 import { parseSoalBaris } from './soalLatihan';
+import { bacaLive, htmlLive, NAMA_LIVE, type JenisLive } from './interaksiKelas';
 
-export type JenisKaya = 'slide' | 'bacaan' | 'kosakata' | 'dengar' | 'dialog' | 'ilustrasi' | 'info' | 'langkah' | 'poin' | 'bahasa' | 'soal';
+export type JenisKaya = 'slide' | 'bacaan' | 'kosakata' | 'dengar' | 'dialog' | 'ilustrasi' | 'info' | 'langkah' | 'poin' | 'bahasa' | 'soal' | 'jajak' | 'terbuka' | 'curah';
 export type NadaInfo = 'info' | 'tips' | 'penting' | 'k3';
 
 export interface BarisKaya { jenis: JenisKaya; nada: NadaInfo; isi: string }
@@ -40,7 +41,12 @@ const PETA: Record<string, [JenisKaya, NadaInfo?]> = {
   poin: ['poin'], daftar: ['poin'], bullet: ['poin'], bullets: ['poin'],
   bahasa: ['bahasa'], lang: ['bahasa'], language: ['bahasa'],
   soal: ['soal'], kuis: ['soal'], question: ['soal'], quiz: ['soal'],
+  jajak: ['jajak'], jajakpendapat: ['jajak'], polling: ['jajak'], poll: ['jajak'], voting: ['jajak'], survei: ['jajak'],
+  terbuka: ['terbuka'], jawabanterbuka: ['terbuka'], pertanyaanterbuka: ['terbuka'], open: ['terbuka'], openended: ['terbuka'],
+  curah: ['curah'], curahpendapat: ['curah'], brainstorm: ['curah'], brainstorming: ['curah'], awankata: ['curah'],
 };
+
+const KODE_LIVE: Record<string, JenisLive> = { jajak: 'j', terbuka: 'b', curah: 'c' };
 
 const kunciNama = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -304,7 +310,7 @@ const sajiLangkah: Penyaji = (grup) => {
   return li.length ? `<ol class="kg-ol">${li.join('')}</ol>` : '';
 };
 
-const SAJI: Record<Exclude<JenisKaya, 'slide' | 'poin' | 'bahasa' | 'soal'>, Penyaji> = {
+const SAJI: Record<Exclude<JenisKaya, 'slide' | 'poin' | 'bahasa' | 'soal' | 'jajak' | 'terbuka' | 'curah'>, Penyaji> = {
   bacaan: sajiBacaan, kosakata: sajiKosakata, dengar: sajiDengar, dialog: sajiDialog, ilustrasi: sajiIlustrasi, info: sajiInfo, langkah: sajiLangkah,
 };
 
@@ -332,6 +338,7 @@ export function renderKaya(isi: string, o: OpsiRenderKaya): string {
     }
     if (p.jenis === 'poin') { const h = o.renderBiasa(grup.map((g) => g.isi).join('\n')); if (h) out.push(h); continue; }
     if (p.jenis === 'soal') { const h = o.renderBiasa(grup.map((g) => parseSoalBaris(g.isi).q).join('\n')); if (h) out.push(h); continue; }
+    if (p.jenis in KODE_LIVE) { for (const g of grup) { const q = bacaLive(KODE_LIVE[p.jenis], g.isi); if (q) out.push(htmlLive(q)); } continue; }
     const h = SAJI[p.jenis as keyof typeof SAJI](grup, o, n, bhs);
     if (h) out.push(h);
     n += grup.length;
@@ -443,6 +450,7 @@ export function untukCetak(butir: string[]): string[] {
       case 'info': if (t) item.push(`${NADA[p.nada]?.label ?? 'Catatan'}: ${polos(t)}`); break;
       case 'langkah': case 'poin': if (t) item.push(polos(t)); break;
       case 'soal': { const q = parseSoalBaris(p.isi).q; if (q) item.push(`Soal: ${polos(q)}`); break; }
+      case 'jajak': case 'terbuka': case 'curah': { const q = bacaLive(KODE_LIVE[p.jenis], p.isi); if (q) item.push(`${NAMA_LIVE[q.t]}: ${polos(q.x)}${q.o.length ? ` (${q.o.join(' / ')})` : ''}`); break; }
     }
   }
   tutup();
@@ -493,7 +501,7 @@ export function periksaKaya(baris: string[]): string[] {
     const p = bacaBaris(l);
     if (!p) {
       const m = /^\s*\*{0,2}\[\s*([^\]:|]{2,20}?)\s*(?::[^\]]*)?\]/.exec(bersihkanAwalan(l));
-      if (m) t.push(`${no}: penanda [${m[1]}] tidak dikenal, baris tampil sebagai poin biasa. Penanda yang dikenal: Slide, Bacaan, Kosakata, Dengar, Dialog, Ilustrasi, Info, Tips, Penting, K3, Langkah, Poin, Bahasa, Soal.`);
+      if (m) t.push(`${no}: penanda [${m[1]}] tidak dikenal, baris tampil sebagai poin biasa. Penanda yang dikenal: Slide, Bacaan, Kosakata, Dengar, Dialog, Ilustrasi, Info, Tips, Penting, K3, Langkah, Poin, Bahasa, Soal, Jajak, Terbuka, Curah.`);
       return;
     }
     const u = urai(p.isi);
@@ -506,6 +514,12 @@ export function periksaKaya(baris: string[]): string[] {
         const q = parseSoalBaris(p.isi);
         if (!q.q) t.push(`${no}: [Soal] belum berisi pertanyaan.`);
         else if (q.tipe === 'uraian' && /\|\s*(?:kunci|isian)\s*[:=]/i.test(p.isi)) t.push(`${no}: [Soal] tidak terbaca sebagai pilihan ganda, benar/salah, menjodohkan, atau isian; tampil sebagai uraian. Periksa "Kunci:" atau "Isian:".`);
+        break;
+      }
+      case 'jajak': case 'terbuka': case 'curah': {
+        const q = bacaLive(KODE_LIVE[p.jenis], p.isi);
+        if (!q) t.push(`${no}: [${NAMA_LIVE[KODE_LIVE[p.jenis]]}] belum berisi pertanyaan.`);
+        else if (q.t === 'j' && p.isi.split('|').slice(1).map((x) => x.trim()).filter((x) => x && !/^(pilih|kunci|grafik|jenis|tipe|chart|key|answer|jawaban)\s*:/i.test(x)).length === 1) t.push(`${no}: [Jajak] hanya punya satu pilihan; dipakai pilihan bawaan Setuju / Ragu-ragu / Tidak setuju. Tulis minimal dua pilihan dipisah "|".`);
         break;
       }
       case 'ilustrasi': {
@@ -607,6 +621,9 @@ export const TEMPLAT_SISIP: TemplatSisip[] = [
   { kode: 'ilustrasi', nama: 'Ilustrasi', ket: 'Ikon bergerak', baris: ['[Ilustrasi] matahari:Cahaya > tumbuhan:Fotosintesis > apel:Hasil | gerak: melayang | teks: Alur sederhana fotosintesis'] },
   { kode: 'info', nama: 'Catatan', ket: 'Kotak info/tips', baris: ['[Tips] Tulis catatan atau tips untuk murid di sini.'] },
   { kode: 'langkah', nama: 'Langkah', ket: 'Daftar bernomor', baris: ['[Langkah] Langkah pertama', '[Langkah] Langkah kedua'] },
+  { kode: 'jajak', nama: 'Jajak Pendapat', ket: 'Interaksi Kelas: murid memilih lewat ponsel', baris: ['[Jajak] Tulis pertanyaanmu di sini? | Pilihan A | Pilihan B | Pilihan C'] },
+  { kode: 'terbuka', nama: 'Jawaban Terbuka', ket: 'Interaksi Kelas: murid menulis jawaban singkat', baris: ['[Terbuka] Tulis pertanyaan pemantik diskusi di sini?'] },
+  { kode: 'curah', nama: 'Curah Pendapat', ket: 'Interaksi Kelas: ide murid menjadi awan kata', baris: ['[Curah] Tulis satu kata tentang materi hari ini.'] },
 ];
 
 export const CONTOH_KAYA = [
