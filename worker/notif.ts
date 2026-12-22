@@ -8,6 +8,8 @@ const MAX_HOOK = 4000;
 const LIST = 40;
 const KEEP_DAYS = 60;
 const MAX_SOCKETS = 20;
+const PULL_MS = 60_000;
+const HOOK_PATH = '/api/edu/notify';
 
 export type NotifItem = { id: string; kind: string; title: string; body: string; ref: string; created_at: string };
 
@@ -29,6 +31,26 @@ async function store(env: Env, items: NotifItem[]): Promise<NotifItem[]> {
   const res = await env.DB.batch(items.map(i => env.DB.prepare('INSERT OR IGNORE INTO admin_notif (id, kind, title, body, ref, created_at) VALUES (?,?,?,?,?,?)').bind(i.id, i.kind, i.title, i.body, i.ref, i.created_at)));
   return items.filter((_, k) => (res[k]?.meta?.changes || 0) > 0);
 }
+
+let derived: { k: string; v: string } | null = null;
+
+export async function hookKey(env: Env): Promise<string> {
+  const own = String(env.NOTIFY_SECRET || '');
+  if (own.length >= 16) return own;
+  const base = String(env.SADIRA_DB_SECRET || '').trim();
+  if (base.length < 20) return '';
+  if (derived?.k === base) return derived.v;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(base), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('edu-admin-notify-v1')));
+  const v = Array.from(sig, b => b.toString(16).padStart(2, '0')).join('');
+  derived = { k: base, v };
+  return v;
+}
+
+const hookUrl = (env: Env) => { const o = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+$/i.test(o) ? o + HOOK_PATH : ''; };
+
+const meta = async (env: Env, k: string) => String((await env.DB.prepare('SELECT v FROM admin_notif_meta WHERE k = ?').bind(k).first<Row>().catch(() => null))?.v || '');
+const setMeta = (env: Env, k: string, v: string) => env.DB.prepare('INSERT INTO admin_notif_meta (k, v, updated_at) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at').bind(k, v, nowIso()).run().catch(() => null);
 
 function hub(env: Env) {
   return env.NOTIF_HUB ? env.NOTIF_HUB.get(env.NOTIF_HUB.idFromName('admin')) : null;
@@ -52,7 +74,7 @@ export async function notifyHealth(env: Env, level: string, text: string): Promi
 
 export async function handleNotifyHook(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (req.method !== 'POST') return json({ error: 'method' }, 405, { Allow: 'POST' });
-  const secret = String(env.NOTIFY_SECRET || '');
+  const secret = await hookKey(env);
   if (secret.length < 16) return json({ error: 'off' }, 503);
   if (!eq(String(req.headers.get('X-Notify-Key') || ''), secret)) return json({ error: 'unauthorized' }, 401);
   if (env.RATE_LIMITER_PULSE && !(await env.RATE_LIMITER_PULSE.limit({ key: 'notify' })).success) return json({ error: 'rate' }, 429, { 'Retry-After': '60' });
@@ -64,19 +86,25 @@ export async function handleNotifyHook(req: Request, env: Env, ctx: ExecutionCon
   if (!item) return json({ error: 'invalid' }, 400);
   const fresh = await store(env, [item]);
   if (fresh.length) ctx.waitUntil(push(env, fresh));
+  ctx.waitUntil(setMeta(env, 'hook_at', nowIso()));
   return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function handleNotifAdmin(req: Request, env: Env, email: string, sub: string | undefined): Promise<Response> {
   const method = req.method;
   if (method === 'GET' && sub === undefined) {
+    const at = Date.parse(await meta(env, 'sweep_at')) || 0;
+    if (Date.now() - at > PULL_MS) await Promise.race([notifSweep(env).catch(e => console.error('notif pull', e instanceof Error ? e.message : 'x')), new Promise(r => setTimeout(r, 3000))]);
+    let hook: Row = {};
+    try { hook = JSON.parse(await meta(env, 'hook') || '{}') as Row; } catch { hook = {}; }
+    const hookAt = await meta(env, 'hook_at');
     const st = await env.DB.prepare('SELECT last_read FROM admin_notif_state WHERE email = ?').bind(email).first<Row>();
     const last = String(st?.last_read || '1970-01-01T00:00:00.000Z');
     const [rows, cnt] = await env.DB.batch([
       env.DB.prepare('SELECT id, kind, title, body, ref, created_at FROM admin_notif ORDER BY created_at DESC LIMIT ?').bind(LIST),
       env.DB.prepare('SELECT COUNT(*) AS n FROM admin_notif WHERE created_at > ?').bind(last),
     ]);
-    return json({ items: rows.results || [], unread: Number((cnt.results?.[0] as Row | undefined)?.n) || 0, last_read: last, live: !!env.NOTIF_HUB });
+    return json({ items: rows.results || [], unread: Number((cnt.results?.[0] as Row | undefined)?.n) || 0, last_read: last, live: !!env.NOTIF_HUB, hook: { pg_net: hook.pg_net === true, cfg: hook.cfg === true, last: hookAt || null, checked: hook.at || null } });
   }
   if (method === 'POST' && sub === 'read') {
     await env.DB.prepare('INSERT INTO admin_notif_state (email, last_read) VALUES (?, COALESCE((SELECT MAX(created_at) FROM admin_notif), ?)) ON CONFLICT(email) DO UPDATE SET last_read = excluded.last_read').bind(email, nowIso()).run();
@@ -95,8 +123,12 @@ export async function handleNotifAdmin(req: Request, env: Env, email: string, su
 
 export async function notifSweep(env: Env): Promise<void> {
   if (!sadiraConfig(env)) return;
-  const r = await sadiraCall(env, SYSTEM, 'sweep', {}, 'server_edu_notify');
+  await setMeta(env, 'sweep_at', nowIso());
+  const url = hookUrl(env), secret = url ? await hookKey(env) : '';
+  const r = await sadiraCall(env, SYSTEM, 'sweep', url && secret ? { url, secret } : {}, 'server_edu_notify');
   if (!r.ok) return;
+  const h = (r.data.hook || {}) as Row;
+  await setMeta(env, 'hook', JSON.stringify({ pg_net: h.pg_net === true, cfg: h.cfg === true, at: nowIso() }));
   const raw = Array.isArray(r.data.events) ? (r.data.events as unknown[]) : [];
   const items = raw.map(cleanItem).filter((x): x is NotifItem => !!x);
   const fresh = await store(env, items);
