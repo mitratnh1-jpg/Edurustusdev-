@@ -9,6 +9,30 @@ export function buzz(pattern: number | number[]): void {
   }
 }
 
+function silentWavUrl(): string {
+  const n = 800;
+  const b = new ArrayBuffer(44 + n);
+  const v = new DataView(b);
+  const put = (o: number, t: string) => {
+    for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i));
+  };
+  put(0, 'RIFF');
+  v.setUint32(4, 36 + n, true);
+  put(8, 'WAVE');
+  put(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true);
+  v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  put(36, 'data');
+  v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+
 const VOLUME_KEY = 'rutusdev.game-studio.volume.v1';
 
 function readStoredVolume(): number {
@@ -46,6 +70,45 @@ class SoundEngine {
     rpm: number;
   } | null = null;
   private volume = readStoredVolume();
+  private wakeInstalled = false;
+  private keepAlive: HTMLAudioElement | null = null;
+
+  /** Browser hanya mengizinkan suara setelah sentuhan atau tombol. Setiap interaksi menghidupkan lagi konteks yang tertidur. */
+  private installWake() {
+    if (this.wakeInstalled || typeof window === 'undefined') return;
+    this.wakeInstalled = true;
+    const wake = () => this.wake();
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
+      window.addEventListener(ev, wake, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) wake();
+    });
+    window.addEventListener('pageshow', wake);
+  }
+
+  private wake() {
+    if (this.muted || this.volume <= 0.001) return;
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = 'playback';
+      else if (!this.keepAlive && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+        const a = new Audio(silentWavUrl());
+        a.loop = true;
+        a.setAttribute('playsinline', '');
+        this.keepAlive = a;
+      }
+      if (this.keepAlive && this.keepAlive.paused) this.keepAlive.play().catch(() => undefined);
+    } catch {
+      void 0;
+    }
+    const ctx = this.ensure();
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => undefined);
+  }
+
+  constructor() {
+    this.installWake();
+  }
 
   setMuted(m: boolean) {
     this.muted = m;
@@ -100,7 +163,7 @@ class SoundEngine {
       verb.connect(wet);
       wet.connect(this.master);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
       this.ctx.resume().catch(() => undefined);
     }
     return this.ctx;

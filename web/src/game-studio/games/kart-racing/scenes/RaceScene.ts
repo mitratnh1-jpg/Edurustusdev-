@@ -459,19 +459,18 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  /** Bantuan kemudi: manual ringan, auto gas sedang, cruise penuh (mengikuti lintasan). */
+  /** Bantuan kemudi ringan: menjaga kart sejajar jalan saat tidak menyetir. */
   private assistSteer(input: KartInput, k: KartPhysicsState): KartInput {
-    const drive = this.data0.input.drive;
-    const lvl = drive === 'cruise' ? 1 : drive === 'autogas' ? this.data0.input.assist : this.data0.input.assist * 0.4;
+    const lvl = this.data0.input.assist * 0.4;
     if (lvl <= 0 || !k.grounded || k.drifting) return input;
     const q = this.track.query(k.x, k.y);
     const want = Math.atan2(q.ty, q.tx) - Math.max(-1, Math.min(1, q.d / q.half)) * 0.4;
     let err = want - k.heading;
     while (err > Math.PI) err -= Math.PI * 2;
     while (err < -Math.PI) err += Math.PI * 2;
-    const help = Math.max(-1, Math.min(1, err * (drive === 'cruise' ? 2.4 : 1.8))) * lvl;
-    const free = drive === 'cruise' ? 0.6 : 1 - Math.min(1, Math.abs(input.steer) * 1.4);
-    const steer = drive === 'cruise' ? input.steer * 0.35 + help * free : input.steer + help * free;
+    const help = Math.max(-1, Math.min(1, err * 1.8)) * lvl;
+    const free = 1 - Math.min(1, Math.abs(input.steer) * 1.4);
+    const steer = input.steer + help * free;
     return { ...input, steer: Math.max(-1, Math.min(1, steer)) };
   }
 
@@ -578,8 +577,6 @@ export class RaceScene extends Phaser.Scene {
         input = this.phase === 'racing' ? this.smoothSteer(this.assistSteer(this.data0.input.read(), k), step) : { steer: 0, throttle: 0, brake: this.phase === 'finished' ? 0.4 : 0, drift: false, turbo: false };
         wantsItem = this.phase === 'racing' && itemEdge && !this.itemHeld;
         this.itemHeld = itemEdge;
-        // Cruise: kecepatan dibatasi, jadi mode otomatis tidak otomatis menang.
-        r.cfg.topSpeed = r.baseCfg.topSpeed * (this.data0.input.drive === 'cruise' ? 0.8 : 1);
       } else if (this.phase === 'countdown') {
         input = { steer: 0, throttle: 0, brake: 0, drift: false, turbo: false };
       } else {
