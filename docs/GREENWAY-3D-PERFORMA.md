@@ -39,9 +39,24 @@ Dalam mode Otomatis, FPS diukur tiap 2 detik setelah jeda awal 3 detik. Saat gam
 | Tingkat | Isi |
 |---|---|
 | 0 | Resolusi penuh, bayangan 2 irisan sejauh 80 m |
-| 1 | Bayangan 1 irisan sejauh 50 m |
-| 2 | Tingkat 1 + resolusi 3D 82% |
-| 3 (Hemat) | Resolusi 70%, bayangan mati, vegetasi 55% |
+| 1 | Resolusi 3D 85%, bayangan sejauh 55 m |
+| 2 | Resolusi 72%, bayangan 40 m, vegetasi 55% |
+| 3 (Hemat) | Resolusi 62%, bayangan mati, vegetasi 55% |
+
+### Tersendat saat akan start dan sesudah start (22 Des 2026)
+
+Penyebabnya grafik otomatis sendiri:
+
+- Pengukuran FPS dulu sudah berjalan sejak menu. Intro dan hitung mundur adalah bagian terberat (bahan baru dikompilasi), jadi FPS terbaca rendah dan tingkat grafik turun tepat sekitar start.
+- Turun tingkat mengganti mode bayangan (2 irisan ke 1 irisan, atau mati). Di renderer Compatibility/WebGL, mode bayangan adalah varian shader, jadi semua shader di layar dikompilasi ulang di tengah balapan dan layar tertahan. Ini bisa terjadi dua kali dalam satu sesi.
+
+Perbaikannya:
+
+- Pengukuran ditahan selama menu, intro, dan hitung mundur (`KualitasAdaptif.tunda()`), dan baru dimulai 2,5 detik setelah lampu hijau. Di petualangan, pengukuran dimulai 4 detik setelah layar terbuka.
+- Penurunan tingkat di tengah sesi hanya mengubah hal yang tidak memicu kompilasi ulang: resolusi 3D, jarak bayangan, dan jumlah vegetasi. Mode bayangan dan bayangan hidup/mati hanya diatur saat balapan dimuat, atau saat murid mengganti tombol grafik sendiri.
+- Tingkat yang tercapai disimpan di `user://kualitas.cfg`. Balapan berikutnya langsung memakai tingkat itu sejak awal, jadi tidak perlu turun lagi di tengah jalan.
+- `Pemanasan` sekarang juga menggambar bahan ke peta bayangan (kotak kecilnya ikut berbayangan), jadi varian shader bayangan ikut dikompilasi sebelum start.
+- Lintasan kamera intro sekarang dekat kart pemain (lihat dokumen pemandangan). Selama intro tidak ada lagi bagian peta jauh yang mendadak masuk layar.
 
 ## Tersendat saat efek pertama kali muncul
 

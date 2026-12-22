@@ -154,9 +154,11 @@ func mulai_balapan(id: String) -> void:
 		menu = null
 	_bersihkan_balapan()
 	sheet_pemain = id
+	KualitasAdaptif.tunda(KualitasAdaptif.TAHAN)
 	race = RaceManager.new()
 	add_child(race)
 	race.siapkan(trek, 3)
+	race.balapan_mulai.connect(func() -> void: KualitasAdaptif.tunda(2.5))
 	kart = _buat_kart(id, "Kamu", 14, -3.5)
 	race.tambah(kart, "Kamu (%s)" % NAMA[id], id, 14)
 	var rival: Array = SHEET_RIVAL[id]
@@ -308,6 +310,7 @@ func mulai_petualangan(loncat := "") -> void:
 	if mode_jalan or kart == null:
 		return
 	mode_jalan = true
+	KualitasAdaptif.tunda(4.0)
 	petualangan = Petualangan.muat()
 	petualangan.karakter = sheet_pemain
 	petualangan.capai("candi")

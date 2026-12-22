@@ -25,7 +25,7 @@ static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = []) -> Pema
 		var mi := MeshInstance3D.new()
 		mi.mesh = kuad
 		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mi.position = Vector3(float(i % 16) * 0.005 - 0.04, float(i / 16) * 0.005 - 0.04, 0)
 		p.add_child(mi)
 		var mm := MultiMesh.new()
