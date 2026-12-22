@@ -6,12 +6,19 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { petaTinggiDariSegitiga, type PetaTinggi } from './fisikaPulau';
 import { TINGGI_ANKEL, BETIS, PAHA } from './gaitPulau';
 import {
-  groundHeightAt,
+  GUA,
   type IslandGate,
   type IslandLayout,
+  KAWASAN,
+  LEBAR_MEDAN,
+  PANJANG_MEDAN,
+  SEGMEN_X,
+  SEGMEN_Z,
+  WATER_LEVEL,
+  groundHeightAt,
   isOnPathway,
   islandHalfWidthAtZ,
-  WATER_LEVEL,
+  jarakSungai,
 } from './islandWorld';
 
 export interface ExplorerRig {
@@ -193,10 +200,8 @@ export function createContactShadow(radius: number, opacity = 0.34): THREE.Mesh 
   return mesh;
 }
 
-export function buildIslandTerrain(maxAniso: number): { mesh: THREE.Mesh; texture: THREE.CanvasTexture } {
-  const segX = 92;
-  const segZ = 128;
-  const geo = new THREE.PlaneGeometry(46, 66, segX, segZ);
+export function buildIslandTerrain(maxAniso: number): { grup: THREE.Group; texture: THREE.CanvasTexture } {
+  const geo = new THREE.PlaneGeometry(LEBAR_MEDAN, PANJANG_MEDAN, SEGMEN_X, SEGMEN_Z);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -205,11 +210,14 @@ export function buildIslandTerrain(maxAniso: number): { mesh: THREE.Mesh; textur
   const cWetSand = new THREE.Color('#d9bc86');
   const cShallow = new THREE.Color('#8fd3c2');
   const cPath = new THREE.Color('#e3c98f');
-  const cGrass = new THREE.Color('#58c06a');
-  const cLush = new THREE.Color('#2f9a56');
-  const cRock = new THREE.Color('#8e9aa3');
+  const cStone = new THREE.Color('#c9c1ab');
+  const cForest = new THREE.Color('#3f9c50');
+  const cGrass = new THREE.Color('#6cc46a');
+  const cCave = new THREE.Color('#6d7679');
+  const cPeak = new THREE.Color('#7fbf6f');
+  const cRock = new THREE.Color('#9aa39f');
+  const cMud = new THREE.Color('#a98f63');
   const col = new THREE.Color();
-  const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -217,25 +225,27 @@ export function buildIslandTerrain(maxAniso: number): { mesh: THREE.Mesh; textur
     const y = groundHeightAt(x, z);
     pos.setY(i, y);
 
-    const noise = Math.sin(x * 0.9 + z * 0.4) * 0.02 + Math.sin(z * 0.7 - x * 0.3) * 0.02;
-    col.copy(cGrass).lerp(cLush, sstep(0.45, 1.3, y));
+    const bercak = Math.sin(x * 0.55 + z * 0.23) * Math.cos(z * 0.41 - x * 0.17);
+    col.copy(cGrass).lerp(cForest, sstep(39, 34, z) * sstep(12, 17, z) * (0.75 + bercak * 0.25));
+    col.lerp(cPeak, sstep(-37, -42, z));
+    col.lerp(cRock, sstep(-46, -56, z) * (0.35 + 0.35 * bercak));
+    const gua = sstep(GUA.zMax + 0.6, GUA.zMax - 0.8, z) * sstep(GUA.zMin - 0.8, GUA.zMin + 0.6, z) * sstep(GUA.dalam + 1.4, GUA.dalam, Math.abs(x));
+    col.lerp(cCave, gua);
+    const pelataran = sstep(-15, -17, z) * sstep(-37, -35, z) * sstep(9.5, 7.8, Math.abs(x));
+    col.lerp(cStone, pelataran * (0.72 + 0.12 * bercak));
 
-    const rockW = sstep(-12, -15, z) * (0.45 + 0.35 * Math.sin(x * 0.8) * Math.cos(z * 0.6));
-    if (rockW > 0) col.lerp(cRock, Math.max(0, Math.min(0.85, rockW)));
-
-    const beachW = Math.max(sstep(12, 15, z) * sstep(1.0, 0.35, y), sstep(0.5, 0.0, y) * 0.9);
+    const beachW = Math.max(sstep(39.5, 43, z), sstep(0.32, -0.05, y) * 0.9);
     col.lerp(cSand, Math.min(1, beachW));
-    col.lerp(cWetSand, sstep(0.08, -0.3, y));
+    const sungai = jarakSungai(x, z);
+    col.lerp(cMud, sstep(5, 3.2, sungai) * 0.8);
+    col.lerp(cWetSand, sstep(0.02, -0.3, y));
     col.lerp(cShallow, sstep(-0.35, -1.1, y));
 
     const sway = Math.sin(z * 0.15) * 0.9;
-    const pathW = (1 - sstep(1.5, 2.5, Math.abs(x - sway))) * sstep(-24.5, -23, z) * sstep(26.5, 25, z);
-    if (pathW > 0 && y > -0.1) {
-      tmp.copy(cPath);
-      col.lerp(tmp, pathW * 0.9);
-    }
+    const pathW = (1 - sstep(1.5, 2.5, Math.abs(x - sway))) * sstep(-59, -57, z) * sstep(62, 60, z) * sstep(3.3, 4.4, sungai) * (1 - gua * 0.5);
+    if (pathW > 0) col.lerp(cPath, pathW * 0.85);
 
-    col.offsetHSL(0, 0, noise);
+    col.offsetHSL(0, 0, Math.sin(x * 0.9 + z * 0.4) * 0.018 + Math.sin(z * 0.7 - x * 0.3) * 0.018 + bercak * 0.012);
     colors[i * 3] = col.r;
     colors[i * 3 + 1] = col.g;
     colors[i * 3 + 2] = col.b;
@@ -244,16 +254,24 @@ export function buildIslandTerrain(maxAniso: number): { mesh: THREE.Mesh; textur
   geo.computeVertexNormals();
 
   const texture = createGrainTexture('#ffffff', '#3d3324', maxAniso);
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    map: texture,
-    roughness: 1,
-    metalness: 0,
-    flatShading: false,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  return { mesh, texture };
+  texture.repeat.set(texture.repeat.x, texture.repeat.y * (PANJANG_MEDAN / 66));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: texture, roughness: 1, metalness: 0 });
+  const grup = new THREE.Group();
+  const potong = 12;
+  const indeks = geo.index as THREE.BufferAttribute;
+  for (let k = 0; k < potong; k++) {
+    const dari = Math.round((k * SEGMEN_Z) / potong);
+    const ke = Math.round(((k + 1) * SEGMEN_Z) / potong);
+    const bagian = new THREE.BufferGeometry();
+    for (const nama of ['position', 'normal', 'uv', 'color']) bagian.setAttribute(nama, geo.attributes[nama]);
+    bagian.setIndex(new THREE.BufferAttribute(indeks.array.slice(dari * SEGMEN_X * 6, ke * SEGMEN_X * 6), 1));
+    const zTengah = ((dari + ke) / 2 / SEGMEN_Z - 0.5) * PANJANG_MEDAN;
+    bagian.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, zTengah), Math.hypot(LEBAR_MEDAN / 2, PANJANG_MEDAN / potong / 2 + 1, 3));
+    const mesh = new THREE.Mesh(bagian, mat);
+    mesh.receiveShadow = true;
+    grup.add(mesh);
+  }
+  return { grup, texture };
 }
 
 export function createWaterDepthTexture(size = 384, extent = 240): THREE.CanvasTexture {
@@ -274,7 +292,7 @@ export function createWaterDepthTexture(size = 384, extent = 240): THREE.CanvasT
       for (let px = 0; px < size; px++) {
         const x = -extent / 2 + (px / size) * extent;
         const d = WATER_LEVEL - groundHeightAt(x, z);
-        const rad = Math.hypot(x / 22, z / 34);
+        const rad = Math.hypot(x / 22, z / 74);
         c.copy(lagoon).lerp(mid, sstep(0.25, 1.1, d));
         c.lerp(foam, sstep(0.22, -0.05, d) * 0.95);
         c.lerp(deepC, sstep(1.05, 2.3, rad));
@@ -748,56 +766,64 @@ function getPalmGeometries(): { trunk: THREE.TubeGeometry; frond: THREE.PlaneGeo
   return { trunk: palmTrunkGeo, frond: palmFrondGeo };
 }
 
-export interface PalmRig {
-  group: THREE.Group;
-  daun: THREE.MeshStandardMaterial[];
-  pucuk: THREE.Vector3;
-  jari: number;
-}
-
-export function createPalmTree(scale: number, rot: number): PalmRig {
-  const g = new THREE.Group();
-  g.rotation.y = rot;
-  g.scale.setScalar(scale);
+export function createPalms(trees: IslandLayout['trees'], bahan: THREE.Material): THREE.InstancedMesh {
   const { trunk, frond } = getPalmGeometries();
-
-  const trunkMat = std('#a9713f', 0.9);
-  const leafMatA = std('#2fae5e', 0.6, 0, { side: THREE.DoubleSide, transparent: true });
-  const leafMatB = std('#52cf7a', 0.55, 0, { side: THREE.DoubleSide, transparent: true });
-  const nutMat = std('#6b3f1d', 0.55, 0.05);
-
-  g.add(shadowed(new THREE.Mesh(trunk, trunkMat)));
-  g.add(createContactShadow(0.9, 0.22));
-
-  const crown = new THREE.Group();
-  crown.position.copy(PALM_CROWN).add(new THREE.Vector3(0, 0.08, 0));
-  g.add(crown);
-
-  const count = 8;
-  const helai: [THREE.BufferGeometry[], THREE.BufferGeometry[]] = [[], []];
+  const bagian: THREE.BufferGeometry[] = [];
+  const isi = (asal: THREE.BufferGeometry, warna: string) => {
+    const geo = asal.index ? asal.toNonIndexed() : asal.clone();
+    geo.deleteAttribute('uv');
+    const c = new THREE.Color(warna);
+    const n = geo.attributes.position.count;
+    const w = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(w, i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(w, 3));
+    bagian.push(geo);
+    return geo;
+  };
+  isi(trunk, '#a9713f');
   const d = new THREE.Object3D();
-  d.rotation.order = 'XYZ';
-  for (let f = 0; f < count; f++) {
-    d.position.set(0, 0, 0);
-    d.rotation.set(0, f * ((Math.PI * 2) / count) + hash(f + rot * 7) * 0.25, (hash(f * 3 + 1) - 0.5) * 0.25 + 0.1);
+  for (let f = 0; f < 8; f++) {
+    d.position.copy(PALM_CROWN).y += 0.08;
+    d.rotation.set(0, f * (Math.PI / 4) + hash(f + 3) * 0.25, (hash(f * 3 + 1) - 0.5) * 0.25 + 0.1);
     d.scale.setScalar(0.85 + hash(f + 11) * 0.3);
     d.updateMatrix();
-    helai[f % 2].push(frond.clone().applyMatrix4(d.matrix));
+    isi(frond, f % 2 ? '#52cf7a' : '#2fae5e').applyMatrix4(d.matrix);
   }
-  helai.forEach((isi, i) => {
-    crown.add(shadowed(new THREE.Mesh(mergeGeometries(isi), i === 0 ? leafMatA : leafMatB)));
-    isi.forEach(x => x.dispose());
-  });
-
-  const buah: THREE.BufferGeometry[] = [];
   for (let c = 0; c < 3; c++) {
     const a = c * ((Math.PI * 2) / 3) + 0.5;
-    buah.push(new THREE.SphereGeometry(0.17, 10, 8).translate(Math.cos(a) * 0.2, -0.22, Math.sin(a) * 0.2));
+    isi(new THREE.SphereGeometry(0.17, 8, 6), '#6b3f1d').translate(PALM_CROWN.x + Math.cos(a) * 0.2, PALM_CROWN.y - 0.14, Math.sin(a) * 0.2);
   }
-  crown.add(shadowed(new THREE.Mesh(mergeGeometries(buah), nutMat)));
-  buah.forEach(x => x.dispose());
-  const pucuk = new THREE.Vector3(PALM_CROWN.x, PALM_CROWN.y, 0).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
-  return { group: g, daun: [leafMatA, leafMatB], pucuk, jari: 2.6 * scale };
+  const geo = mergeGeometries(bagian);
+  bagian.forEach(b => b.dispose());
+  const mesh = new THREE.InstancedMesh(geo, bahan, Math.max(1, trees.length));
+  trees.forEach((t, i) => {
+    d.position.set(t.x, groundHeightAt(t.x, t.z), t.z);
+    d.rotation.set(0, t.rot, 0);
+    d.scale.setScalar(t.scale);
+    d.updateMatrix();
+    mesh.setMatrixAt(i, d.matrix);
+  });
+  mesh.count = trees.length;
+  mesh.castShadow = true;
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+export function createBayangan(titik: { x: number; z: number; r: number }[]): THREE.InstancedMesh {
+  const contoh = createContactShadow(1, 0.24);
+  const mesh = new THREE.InstancedMesh(contoh.geometry, contoh.material, Math.max(1, titik.length));
+  const d = new THREE.Object3D();
+  titik.forEach((t, i) => {
+    d.position.set(t.x, groundHeightAt(t.x, t.z) + 0.04, t.z);
+    d.rotation.copy(contoh.rotation);
+    d.scale.setScalar(t.r);
+    d.updateMatrix();
+    mesh.setMatrixAt(i, d.matrix);
+  });
+  mesh.count = titik.length;
+  mesh.renderOrder = contoh.renderOrder;
+  mesh.computeBoundingSphere();
+  return mesh;
 }
 
 function gumpalanBatu(radius: number, seed: number, warna: string, s: [number, number, number], p: [number, number, number]): THREE.BufferGeometry {
@@ -895,7 +921,7 @@ export function createRuinPillar(scale: number, rot: number): THREE.Group {
   ringHigh.position.y = 2.62;
   const cap = shadowed(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.34, 1.1, 4, 0.14), stoneDark));
   cap.position.y = 2.88;
-  const mossTop = sphere(0.5, moss, 1.1, 0.42, 1.0, 14);
+  const mossTop = sphere(0.5, moss, 1.1, 0.42, 1.0, 10);
   mossTop.position.set(0.08, 3.05, 0);
   const mossLow = sphere(0.3, moss, 1, 0.6, 1, 12);
   mossLow.position.set(0.3, 0.55, 0.28);
@@ -939,23 +965,24 @@ export function createBushInstanced(bushes: IslandLayout['bushes']): THREE.Insta
   return mesh;
 }
 
-export function createGrassAndFlowers(bushes: IslandLayout['bushes']): THREE.Group {
+export function createGrassAndFlowers(bushes: IslandLayout['bushes'], bab: number): THREE.Group {
+  const { awal, akhir } = KAWASAN[bab];
   const group = new THREE.Group();
 
   const tuftGeo = new THREE.ConeGeometry(0.09, 0.55, 5);
   tuftGeo.translate(0, 0.27, 0);
   const tuftMat = std('#ffffff', 0.85);
-  const TUFTS = 260;
+  const TUFTS = bab === 1 ? 170 : 110;
   const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS * 3);
   const d = new THREE.Object3D();
   const c = new THREE.Color();
   let n = 0;
   for (let i = 0; i < TUFTS && n < TUFTS * 3; i++) {
-    const z = -23 + hash(i + 7) * 47;
+    const z = akhir + hash(i + 7 + bab * 997) * (Math.min(awal, 60) - akhir);
     const hw = islandHalfWidthAtZ(z) - 1.2;
-    const x = (hash(i + 501) * 2 - 1) * hw;
+    const x = (hash(i + 501 + bab * 991) * 2 - 1) * hw;
     const y = groundHeightAt(x, z);
-    if (y < 0.18 || isOnPathway(x, z) || (z > 13.5 && y < 0.9) || z < -21) continue;
+    if (y < 0.12 || isOnPathway(x, z) || (z > 41 && Math.abs(x) < 8) || jarakSungai(x, z) < 3.9 || (z < GUA.zMax + 0.6 && z > GUA.zMin - 0.6) || (Math.abs(x) < 8.4 && z < -14 && z > -37)) continue;
     for (let k = 0; k < 3; k++) {
       const ox = (k - 1) * 0.1;
       d.position.set(x + ox, y - 0.02, z + (k % 2) * 0.06);
@@ -972,7 +999,7 @@ export function createGrassAndFlowers(bushes: IslandLayout['bushes']): THREE.Gro
   tufts.count = n;
   tufts.instanceMatrix.needsUpdate = true;
   if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
-  tufts.frustumCulled = false;
+  tufts.computeBoundingSphere();
   group.add(tufts);
 
   const palette = ['#ff7eb6', '#ffd23f', '#ffffff', '#ff9f5a', '#b794f6'];
@@ -1000,7 +1027,7 @@ export function createGrassAndFlowers(bushes: IslandLayout['bushes']): THREE.Gro
   flowers.count = f;
   flowers.instanceMatrix.needsUpdate = true;
   if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
-  flowers.frustumCulled = false;
+  flowers.computeBoundingSphere();
   group.add(flowers);
   return group;
 }
@@ -1221,21 +1248,21 @@ export function createPierAndBoat(): { pier: THREE.Group; boat: THREE.Group } {
   const postGeo = new THREE.CylinderGeometry(0.16, 0.18, 2.2, 12);
   for (let i = 0; i < 6; i++) {
     const plank = shadowed(new THREE.Mesh(plankGeo, woodMat), true, true);
-    plank.position.set(0, 0.22, 27.2 + i * 1.25);
+    plank.position.set(0, 0.22, 63.2 + i * 1.25);
     pier.add(plank);
     if (i % 2 === 0 || i === 5) {
       for (const sx of [-1.35, 1.35]) {
         const post = shadowed(new THREE.Mesh(postGeo, postMat));
-        post.position.set(sx, -0.35, 27.2 + i * 1.25);
+        post.position.set(sx, -0.35, 63.2 + i * 1.25);
         const cap = sphere(0.18, postMat, 1, 0.6, 1, 10);
-        cap.position.set(sx, 0.78, 27.2 + i * 1.25);
+        cap.position.set(sx, 0.78, 63.2 + i * 1.25);
         pier.add(post, cap);
       }
     }
   }
 
   const boat = new THREE.Group();
-  boat.position.set(4.5, -0.1, 32.5);
+  boat.position.set(4.5, -0.1, 68.5);
   const hullMat = std('#d0652b', 0.6, 0.04, { side: THREE.DoubleSide });
   const innerMat = std('#f2d6a8', 0.8);
   const sailMat = std('#ffffff', 0.55, 0, { side: THREE.DoubleSide });

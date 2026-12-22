@@ -1,10 +1,34 @@
 import {
+  AKAR_BERINGIN,
+  ARCA,
+  BERINGIN,
+  CANDI,
+  CERMIN,
+  GUA,
   ISLAND_PLAY_HALF_X,
   ISLAND_PLAY_MAX_Z,
   ISLAND_PLAY_MIN_Z,
+  JEMBATAN,
+  LAMPU,
+  LEBAR_MEDAN,
+  PANJANG_MEDAN,
+  PRASASTI,
+  RUMAH,
+  SEGMEN_X,
+  SEGMEN_Z,
+  STALAGMIT,
+  STUPA,
+  SUMUR,
+  TEBING,
+  TUAS,
+  ULASAN,
+  DINDING_CERUK,
+  UNDAK_TEBING,
+  WARGA,
   groundHeightAt,
   islandHalfWidthAtZ,
   type IslandLayout,
+  type JenisTanaman,
 } from './islandWorld';
 
 export const LANGKAH_FISIKA = 1 / 60;
@@ -43,6 +67,7 @@ export interface Balok {
   bawah: number;
   atas: number;
   bahan: Permukaan;
+  tipis?: boolean;
 }
 
 export interface PetaTinggi {
@@ -93,6 +118,7 @@ export interface DuniaFisik {
   sel: Map<number, Benda[]>;
   peti: Peti[];
   pintu: PintuFisik[];
+  jembatan: Balok;
 }
 
 export type FaseLompat = 'pijak' | 'naik' | 'turun' | 'mendarat';
@@ -115,10 +141,6 @@ export interface Penjelajah {
 }
 
 const UKURAN_SEL = 3;
-const SEGMEN_X = 92;
-const SEGMEN_Z = 128;
-const LEBAR_MEDAN = 46;
-const PANJANG_MEDAN = 66;
 const kunciSel = (cx: number, cz: number) => (cx + 64) * 256 + (cz + 64);
 
 let petakMedan: Float32Array | null = null;
@@ -256,15 +278,99 @@ export function lengkungBatang(t: number): { x: number; y: number } {
 }
 
 export const PETI_AWAL = [
-  { x: -2.2, z: 20.4, sisi: 0.86 },
-  { x: 2.2, z: 1.2, sisi: 0.92 },
-  { x: -2.2, z: -12.4, sisi: 0.86 },
+  { x: -2.6, z: 55.6, sisi: 0.86 },
+  { x: -4, z: 30.4, sisi: 0.92 },
+  { x: 4.6, z: 29, sisi: 0.92 },
 ];
 
-export const DERMAGA = { hx: 1.6, awal: 26.62, akhir: 34.05, atas: 0.3 };
+export const DERMAGA = { hx: 1.6, awal: 62.62, akhir: 70.05, atas: 0.3 };
+
+const BATANG: Partial<Record<JenisTanaman, { r: number; t: number }>> = {
+  pohon: { r: 0.46, t: 5.2 },
+  bambu: { r: 0.78, t: 5.4 },
+  pisang: { r: 0.26, t: 2.4 },
+  kamboja: { r: 0.27, t: 1.9 },
+  mangrove: { r: 0.62, t: 2.2 },
+};
+
+export const RUMAH_BENTUK = { dekHx: 2.4, dekHz: 2.6, dek: 0.8, badanHx: 2.05, badanHz: 1.65, badanZ: -0.7, atap: 3.2 };
+export function titikRumah(r: { x: number; z: number; rot: number }, lx: number, lz: number): { x: number; z: number } {
+  const c = Math.cos(r.rot);
+  const s = Math.sin(r.rot);
+  return { x: r.x + lx * c + lz * s, z: r.z - lx * s + lz * c };
+}
+
+function daftarkanLingkungan(d: DuniaFisik, layout: IslandLayout): void {
+  const tabung = (p: { x: number; z: number }, r: number, tinggi: number, bahan: Permukaan, tipis = true, dalam = 0.5) => {
+    const dasar = groundHeightAt(p.x, p.z);
+    daftarkan(d, { bentuk: 'tabung', x: p.x, z: p.z, r, bawah: dasar - dalam, atas: dasar + tinggi, bahan, tipis });
+  };
+  for (const t of layout.tanaman) {
+    const b = BATANG[t.jenis];
+    if (b) tabung(t, b.r * t.skala, b.t * t.skala, 'kayu');
+  }
+  for (const r of RUMAH) {
+    const dasar = groundHeightAt(r.x, r.z);
+    const b = RUMAH_BENTUK;
+    const balok = (lz: number, hx: number, hz: number, bawah: number, atas: number) => {
+      const p = titikRumah(r, 0, lz);
+      daftarkan(d, { bentuk: 'balok', x: p.x, z: p.z, hx, hz, sudut: r.rot, bawah: dasar + bawah, atas: dasar + atas, bahan: 'kayu' });
+    };
+    balok(0, b.dekHx, b.dekHz, -0.4, b.dek);
+    balok(b.dekHz + 0.28, 0.7, 0.28, -0.4, 0.4);
+    balok(b.badanZ, b.badanHx, b.badanHz, b.dek, b.atap);
+    balok(-0.35, b.dekHx + 0.2, b.dekHz - 0.2, b.atap, b.atap + 1.5);
+  }
+  tabung(SUMUR, 0.95, 3.1, 'batu', false);
+  tabung(BERINGIN, 1.5, 7, 'kayu', false);
+  for (const a of AKAR_BERINGIN) tabung(a, 0.24, 5, 'kayu');
+  for (const s of STALAGMIT) tabung(s, s.r, s.t * 0.8, 'batu');
+  for (const a of ARCA) {
+    tabung(a, 0.82, 0.5, 'batu', false);
+    tabung(a, 0.5, 2.4, 'batu');
+  }
+  for (const c of [...CERMIN, LAMPU]) tabung(c, 0.55, 2.6, 'batu');
+  for (const t of TUAS) tabung(t, 0.42, 0.9, 'kayu');
+  for (const w of WARGA) tabung(w, 0.42, 1.8, 'tanah');
+  for (const u of ULASAN) if (u) tabung(u, 0.6, 1.5, 'batu');
+  for (const p of PRASASTI) {
+    const dasar = groundHeightAt(p.x, p.z);
+    daftarkan(d, { bentuk: 'balok', x: p.x, z: p.z, hx: 0.62, hz: 0.3, sudut: p.rot, bawah: dasar - 0.4, atas: dasar + 1.7, bahan: 'batu' });
+  }
+
+  const gz = (GUA.zMin + GUA.zMax) / 2;
+  const ghz = (GUA.zMax - GUA.zMin) / 2;
+  const lebar = (GUA.luar - GUA.dalam) / 2;
+  for (const sx of [-1, 1]) daftarkan(d, { bentuk: 'balok', x: sx * (GUA.dalam + lebar), z: gz, hx: lebar, hz: ghz, sudut: 0, bawah: -1, atas: GUA.atas, bahan: 'batu' });
+  daftarkan(d, { bentuk: 'balok', x: 0, z: gz, hx: GUA.dalam, hz: ghz, sudut: 0, bawah: GUA.atap, atas: GUA.atas, bahan: 'batu' });
+  daftarkan(d, { bentuk: 'balok', x: TEBING.x, z: TEBING.z, hx: TEBING.hx, hz: TEBING.hz, sudut: 0, bawah: -2, atas: TEBING.atas, bahan: 'batu' });
+  daftarkan(d, { bentuk: 'balok', x: UNDAK_TEBING.x, z: UNDAK_TEBING.z, hx: UNDAK_TEBING.hx, hz: UNDAK_TEBING.hz, sudut: 0, bawah: -2, atas: UNDAK_TEBING.atas, bahan: 'batu' });
+  for (const t of DINDING_CERUK) daftarkan(d, { bentuk: 'balok', x: t.x, z: t.z, hx: t.hx, hz: t.hz, sudut: 0, bawah: -2, atas: t.atas, bahan: 'batu' });
+  daftarkan(d, d.jembatan);
+
+  const dc = groundHeightAt(CANDI.x, CANDI.z);
+  for (const t of CANDI.teras) daftarkan(d, { bentuk: 'balok', x: CANDI.x, z: CANDI.z, hx: t.hx, hz: t.hz, sudut: 0, bawah: dc - 1, atas: dc + t.atas, bahan: 'batu' });
+  for (const u of STUPA) daftarkan(d, { bentuk: 'tabung', x: u.x, z: u.z, r: 0.36, bawah: dc + u.y - 0.2, atas: dc + u.y + 1, bahan: 'batu', tipis: true });
+  const b = CANDI.bilik;
+  daftarkan(d, { bentuk: 'balok', x: CANDI.x, z: b.z, hx: b.hx, hz: b.hz, sudut: 0, bawah: dc, atas: dc + b.atas + 1.6, bahan: 'batu' });
+  const g = CANDI.tangga;
+  for (let i = 0; i < g.jumlah; i++) {
+    daftarkan(d, { bentuk: 'balok', x: CANDI.x, z: g.awal - (i + 0.5) * g.dalam, hx: g.hx, hz: g.dalam / 2 + 0.01, sudut: 0, bawah: dc - 1, atas: dc + (i + 1) * g.tinggi, bahan: 'batu' });
+  }
+}
+
+export function aturJembatan(d: DuniaFisik, naik: number): void {
+  d.jembatan.atas = JEMBATAN.atas - (1 - naik) * JEMBATAN.turun;
+  d.jembatan.bawah = d.jembatan.atas - 0.3;
+}
 
 export function buatDunia(layout: IslandLayout, petaBatu: PetaTinggi): DuniaFisik {
-  const d: DuniaFisik = { benda: [], sel: new Map(), peti: [], pintu: [] };
+  const d: DuniaFisik = {
+    benda: [], sel: new Map(), peti: [], pintu: [],
+    jembatan: { bentuk: 'balok', x: JEMBATAN.x, z: JEMBATAN.z, hx: JEMBATAN.hx, hz: JEMBATAN.hz, sudut: 0, bawah: 0, atas: 0, bahan: 'kayu' },
+  };
+  aturJembatan(d, 0);
+  daftarkanLingkungan(d, layout);
   for (const t of layout.trees) {
     const dasar = groundHeightAt(t.x, t.z);
     for (let i = 0; i < 5; i++) {
@@ -299,7 +405,7 @@ export function buatDunia(layout: IslandLayout, petaBatu: PetaTinggi): DuniaFisi
       daftarkan(d, { bentuk: 'tabung', x: sx * sisi, z: g.z, r: 0.98, bawah: dasar - 0.6, atas: dasar + 0.6, bahan: 'batu' });
       daftarkan(d, { bentuk: 'tabung', x: sx * sisi, z: g.z, r: 0.72, bawah: dasar, atas: dasar + 5.3, bahan: 'batu' });
     }
-    daftarkan(d, { bentuk: 'balok', x: 0, z: g.z, hx: g.halfWidth + 1.4, hz: 0.7, sudut: 0, bawah: dasar + 3.98, atas: dasar + 5.02, bahan: 'batu' });
+    daftarkan(d, { bentuk: 'balok', x: 0, z: g.z, hx: g.halfWidth + 1.4, hz: 0.7, sudut: 0, bawah: dasar + 3.98, atas: dasar + 5.02, bahan: 'batu', tipis: true });
     d.pintu.push({ zona: g.zoneIndex + 1, z: g.z, dasar, lebar: g.halfWidth - 0.1, setengah: g.halfWidth, buka: 0 });
   }
   for (const c of layout.checkpoints) {
@@ -319,10 +425,9 @@ export function buatDunia(layout: IslandLayout, petaBatu: PetaTinggi): DuniaFisi
     sudut: 0, bawah: -0.2, atas: DERMAGA.atas, bahan: 'kayu',
   });
   for (const i of [0, 2, 4, 5]) for (const sx of [-1.35, 1.35]) {
-    daftarkan(d, { bentuk: 'tabung', x: sx, z: 27.2 + i * 1.25, r: 0.19, bawah: -1.4, atas: 0.88, bahan: 'kayu', tipis: true });
+    daftarkan(d, { bentuk: 'tabung', x: sx, z: 63.2 + i * 1.25, r: 0.19, bawah: -1.4, atas: 0.88, bahan: 'kayu', tipis: true });
   }
   for (const p of PETI_AWAL) {
-    if (layout.checkpoints.some(c => Math.hypot(c.x - p.x, c.z - p.z) < 1.9)) continue;
     d.peti.push({ x: p.x, y: tinggiMedan(p.x, p.z), z: p.z, vx: 0, vy: 0, vz: 0, sisi: p.sisi, awal: { x: p.x, z: p.z } });
   }
   return d;
@@ -336,9 +441,10 @@ export function buatPenjelajah(d: DuniaFisik, x: number, z: number): Penjelajah 
 }
 
 function permukaanMedan(x: number, z: number, y: number): Permukaan {
-  if (Math.abs(x - Math.sin(z * 0.15) * 0.9) < 2 && z > -24 && z < 26) return z > 13 ? 'pasir' : 'tanah';
-  if (z > 13 || y < 0.3) return 'pasir';
-  return z < -13.5 ? 'batu' : 'rumput';
+  if (z > 42 || y < 0.15) return 'pasir';
+  if (z < GUA.zMax && z > -36) return 'batu';
+  if (Math.abs(x - Math.sin(z * 0.15) * 0.9) < 2) return 'tanah';
+  return z < -52 ? 'batu' : 'rumput';
 }
 
 const hasilPijak = { y: 0, bahan: 'pasir' as Permukaan };
@@ -610,8 +716,9 @@ export function mintaLompat(k: Penjelajah): void {
   k.mintaLompat = SIMPAN_LOMPAT;
 }
 
-export function pulihkanPeti(d: DuniaFisik): void {
-  for (const q of d.peti) {
+export function pulihkanPeti(d: DuniaFisik, hanya?: number[]): void {
+  for (const [i, q] of d.peti.entries()) {
+    if (hanya && !hanya.includes(i)) continue;
     q.x = q.awal.x;
     q.z = q.awal.z;
     q.y = tinggiMedan(q.x, q.z);
@@ -668,8 +775,9 @@ export function jarakKamera(d: DuniaFisik, ax: number, ay: number, az: number, b
     if (t0 < t1 && t0 < t) t = Math.max(0, t0);
   };
   for (const b of d.benda) {
+    if (b.bentuk === 'balok' && b.tipis) continue;
     if (b.bentuk === 'balok') potong(b.x, b.z, b.hx, b.hz, b.sudut, 0, b.bawah, b.atas);
-    else if (b.bentuk === 'batu') potong(b.x, b.z, 0, 0, 0, b.r * 0.72, b.bawah, b.atas);
+    else if (b.bentuk === 'batu') potong(b.x, b.z, 0, 0, 0, b.r * 0.62, b.bawah, b.atas);
     else if (!b.tipis) potong(b.x, b.z, 0, 0, 0, b.r, b.bawah, b.atas);
   }
   for (const g of d.pintu) for (const x of daunPintu(g)) potong(x, g.z, g.lebar / 2, 0.16, 0, 0, g.dasar, g.dasar + 3.9);
@@ -684,6 +792,7 @@ export function jarakKamera(d: DuniaFisik, ax: number, ay: number, az: number, b
 export function keluarkanKamera(d: DuniaFisik, p: { x: number; y: number; z: number }, jari = 0.3): void {
   for (const b of bendaDekat(d, p.x, p.z)) {
     if (b.bentuk === 'tabung' && b.tipis && p.y > b.bawah - jari && p.y < b.atas + jari) keluarBenda(p, jari, b, p.y, p.y + 0.01);
+    if (b.bentuk === 'balok' && b.tipis && p.y > b.bawah - jari && p.y < b.atas + jari && Math.abs(p.x - b.x) < b.hx + jari && Math.abs(p.z - b.z) < b.hz + jari) p.y = b.atas + jari;
   }
   p.y = Math.max(p.y, tinggiMedan(p.x, p.z) + 0.6, 0.35);
 }

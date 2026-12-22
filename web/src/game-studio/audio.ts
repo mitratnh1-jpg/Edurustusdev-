@@ -514,6 +514,72 @@ class SoundEngine {
     this.noiseBurst(0.5, 3200, 1400, 1.2, 0.05, 0.1, 'bandpass', 0.3);
   }
 
+  private musik: { bab: number; langkah: number; timer: number } | null = null;
+
+  private petik(freq: number, dur: number, puncak: number, type: OscillatorType) {
+    const ctx = this.ensure();
+    if (!ctx || !this.master || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.02;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(puncak, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    for (const [kali, bagian] of [[1, 1], [2.01, 0.22]]) {
+      const o = ctx.createOscillator();
+      const b = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq * kali;
+      b.gain.value = bagian;
+      o.connect(b);
+      b.connect(g);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    }
+    this.route(g, ctx, 0.8);
+  }
+
+  musikPulau(bab: number | null) {
+    if (typeof window === 'undefined') return;
+    if (bab === null) {
+      if (this.musik) window.clearInterval(this.musik.timer);
+      this.musik = null;
+      return;
+    }
+    if (this.musik) {
+      this.musik.bab = bab;
+      return;
+    }
+    const dasar = [293.66, 261.63, 220, 246.94, 329.63];
+    const tangga = [
+      [1, 1.122, 1.26, 1.498, 1.682, 2],
+      [1, 1.189, 1.335, 1.498, 1.782, 2],
+      [1, 1.067, 1.26, 1.498, 1.587, 2],
+      [1, 1.067, 1.189, 1.498, 1.587, 2],
+      [1, 1.122, 1.335, 1.498, 1.682, 2],
+    ];
+    const pola = [
+      [0, -1, 2, -1, 4, 3, -1, 2, 5, -1, 3, -1, 2, 0, -1, -1],
+      [0, -1, -1, 3, -1, 2, -1, -1, 4, -1, 3, -1, 1, -1, -1, -1],
+      [0, -1, 3, -1, -1, 4, -1, -1, 5, -1, -1, 3, -1, 1, -1, -1],
+      [0, 1, -1, 3, 4, -1, 3, -1, 5, 4, -1, 3, 1, -1, 0, -1],
+      [0, -1, 2, 3, -1, 5, -1, 4, 3, -1, 5, 4, -1, 2, -1, -1],
+    ];
+    const keadaan = { bab, langkah: 0, timer: 0 };
+    keadaan.timer = window.setInterval(() => {
+      if (this.muted || document.hidden) return;
+      const b = keadaan.bab;
+      const n = keadaan.langkah++;
+      const nada = pola[b][n % 16];
+      if (nada >= 0) this.petik(dasar[b] * tangga[b][nada] * (Math.floor(n / 16) % 2 && n % 4 === 0 ? 2 : 1), b === 2 ? 1.9 : 1.2, 0.034, b === 3 ? 'triangle' : 'sine');
+      if (n % 8 === 0) this.petik(dasar[b] / 2, 2.6, 0.03, 'sine');
+      if (b === 0 && n % 10 === 0) this.noiseBurst(0.42, 500, 1300, 0.7, 0.02, 0, 'bandpass', 0.6);
+      if (b === 1 && (n * 7) % 13 === 0) { this.petik(2100, 0.09, 0.012, 'sine'); }
+      if (b === 1 && (n * 7) % 13 === 1) this.petik(2600, 0.12, 0.012, 'sine');
+      if (b === 2 && n % 3 === 0) this.noiseBurst(0.42, 1500, 900, 0.6, 0.011, 0, 'bandpass', 0.7);
+    }, 430);
+    this.musik = keadaan;
+  }
+
   oops() {
     buzz([30, 30, 50]);
     this.voice(430, 320, 0.16, 0.26, 0, [650, 1050]);

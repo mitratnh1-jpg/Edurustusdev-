@@ -2,6 +2,17 @@
 
 ## Ringkasan
 
+- **43 skill 3D, web interaktif, dan animasi untuk agen AI.** Dipasang di `.claude/skills/` dan `.claude/kit/`. Daftar, lisensi, dan persiapan: `docs/SKILL-3D-ANIMASI.md`. Perhatikan `parametric-3d-printing` yang lisensinya hanya untuk keperluan nonkomersial. Tidak memengaruhi situs. Tanpa migrasi, tanpa deploy.
+- **Pulau Misteri 3D, fase 2 sampai 4: lima kawasan Nusantara, teka-teki, dan jurnal.**
+  - Lima bab: Pantai dan Desa Nelayan, Hutan Tropis, Sungai dan Gua Karst, Pelataran Candi, Puncak Mercusuar. Isinya antara lain rumah panggung, bambu, beringin, rotan, mangrove, gua, air terjun, candi, warga, dan satwa.
+  - Teka-teki: pecahan peta, peti ke batu pijak, urutan tuas, arah arca, dan cermin cahaya. Gerbang terbuka setelah teka-teki dan pos misi di bab itu selesai.
+  - Kompas, penunjuk tujuan, tombol aksi, jurnal (peta, bab, koleksi, lencana), dan pergi cepat ke kawasan yang sudah terbuka.
+  - Soal yang pernah salah muncul lagi di Batu Ulasan pada bab berikutnya. Jawabannya tidak mengubah nilai.
+  - XP jelajah, lencana, dan koleksi tersimpan di perangkat. Skor, soal guru, avatar, dan hasil yang dikirim ke guru tidak diubah.
+  - Musik dan suara berbeda per kawasan. Bagian yang jauh tidak digambar agar ringan.
+  - Tanpa dependensi baru. Catatan: `docs/PULAU-MISTERI-3D.md`. Uji: `npm run test:pulau`. Belum diuji di ponsel sungguhan.
+  - Berkas: `web/src/game-studio/engine3d/`, `components/MysteryIsland3D.tsx`, `components/JurnalPulau.tsx`, `components/EditorView.tsx`, `App.tsx`, `templates.ts`, `contentAdapter.ts`, `audio.ts`, `tests/pulau-fisika.mjs`.
+  - Tanpa migrasi. **Deploy:** web saja.
 - **Pengingat mengajar Android, Tahap 1 (uji jalur saja).** Tombol "Uji kirim jadwal ke aplikasi" di halaman Jadwal mengajar, hanya di host aplikasi pada HP Android. Tombol membuka `ReminderActivity`, yang menampilkan jumlah baris yang diterima. Belum ada pengingat, penyimpanan, notifikasi, atau izin baru. Workflow Android AAB kini juga membuat `hadir-guru-apk-uji` untuk dipasang di HP. Cara menguji: `docs/PENGINGAT-MENGAJAR.md`. Tanpa migrasi, tanpa dependensi baru, tanpa beban server. **Deploy:** web, lalu pasang APK uji.
 - **Pulau Misteri 3D, fase 1: fisika, kaki, kamera.**
   - Karakter tidak lagi menembus pohon, batu, pilar, gerbang, mercusuar, atau peti harta. Bentuk tabrakan mengikuti bentuk bendanya.

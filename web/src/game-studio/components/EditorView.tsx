@@ -93,7 +93,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
     } else if (nextGenre === 'quiz-racing' && instructions.startsWith('Gerakkan karakter')) {
       setInstructions('Pindah jalur untuk menghindari rintangan dan jawab kuis checkpoint agar mendapat turbo boost.');
     } else if (nextGenre === 'mystery-island-3d' && instructions.startsWith('Gerakkan karakter')) {
-      setInstructions('Jelajahi 3 zona pulau tropis 3D, selesaikan checkpoint untuk membuka gerbang, dan capai peti harta di puncak mercusuar.');
+      setInstructions('Jelajahi lima kawasan pulau Nusantara 3D, selesaikan pos misi dan teka-teki untuk membuka gerbang, lalu capai peti harta di puncak mercusuar.');
     }
   }
 
