@@ -98,7 +98,7 @@ func _mesh_pelampung(warna: Color) -> ArrayMesh:
 	Rakit.tabung(st, [Vector3(0, 0.5, 0), Vector3(0, 1.4, 0)], [0.42, 0.05], 10, warna.darkened(0.08))
 	Rakit.tabung(st, [Vector3(0, 0.15, 0), Vector3(0, 0.32, 0)], [0.58, 0.58], 10, Color("facc15"))
 	var mesh := ArrayMesh.new()
-	st.commit(mesh)
+	Rakit.selesai(st, mesh)
 	mesh.surface_set_material(0, Rakit.bahan_warna(0.6))
 	return mesh
 
@@ -129,15 +129,7 @@ func _cipratan() -> CPUParticles3D:
 	c.gravity = Vector3(0, -12, 0)
 	c.scale_amount_min = 0.15
 	c.scale_amount_max = 0.35
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.6, 0.6)
-	var b := StandardMaterial3D.new()
-	b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	b.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	b.albedo_texture = Perahu.tekstur_buih()
-	qm.material = b
-	c.mesh = qm
+	c.mesh = EfekBenturan.butiran(1.6, Color(1, 1, 1, 0.95))
 	return c
 
 func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan, sr: AudioManager, asal: Perahu, lain: Array = []) -> void:
@@ -199,7 +191,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	cadangan = {"pos": perahu.global_position, "yaw": perahu.yaw}
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.teks_hadiah = "Dapat TURBO %d detik." % int(LAMA_TURBO)
+		panel.teks_hadiah = Istilah.tenaga(LAMA_TURBO)
 		panel.teks_lanjut = "Lanjut berlayar"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -207,7 +199,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 		hud = HudSungai.new()
 		add_child(hud)
 	hud.visible = true
-	hud.judul_solo = "Pulau Misteri"
+	hud.judul_solo = "Pulau Rahasia"
 	hud.daftar = []
 	for kp in kotak:
 		kp.visible = true
@@ -221,7 +213,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	layar.tujuan("")
 	if not layar.aksi_ditekan.is_connected(_saat_aksi):
 		layar.aksi_ditekan.connect(_saat_aksi)
-	kamera.far = 1500.0
+	kamera.far = 2400.0
 	var ke_pulau := (pulau.pusat - perahu.global_position)
 	ke_pulau.y = 0.0
 	ke_pulau = ke_pulau.normalized()
@@ -318,7 +310,7 @@ func _physics_process(dt: float) -> void:
 		if suara != null:
 			suara.bunyi("gerbang", -6.0, 0.9)
 		if layar != null:
-			layar.umumkan("Laut lepas!", "Ombak makin besar di tengah laut. Ikuti pelampung merah putih menuju menara suar Pulau Misteri.", 5.0)
+			layar.umumkan("Laut lepas!", "Ombak makin besar di tengah laut. Ikuti pelampung merah putih menuju menara suar Pulau Rahasia.", 5.0)
 	amp = lerpf(amp, _amp_sasaran(), 1.0 - exp(-0.8 * dt))
 	perahu.ombak = amp
 	if tahap == "laut" or tahap == "muara":
@@ -356,7 +348,7 @@ func _process(_dt: float) -> void:
 	for kp in kotak:
 		kp.position.y = pulau.y_laut + _tinggi_tampak(kp.position.x, kp.position.z, pb)
 	if tahap == "muara" or tahap == "laut":
-		layar.tujuan("Tujuan: menara suar Pulau Misteri  ·  %d m" % int(sisa_jarak()))
+		layar.tujuan("Tujuan: menara suar Pulau Rahasia  ·  %d m" % int(sisa_jarak()))
 
 func _tinggi_tampak(x: float, z: float, pb: Vector3) -> float:
 	var jarak := Vector2(x - pb.x, z - pb.z).length()
@@ -376,29 +368,27 @@ func _periksa_kotak(pos: Vector3) -> void:
 				perahu.beri_turbo(LAMA_TURBO)
 				return
 			menunggu_kuis = true
-			panel.tampil(s, "Kuis Laut · Jawab benar untuk TURBO")
+			panel.tampil(s, "Kuis Laut · Jawab tepat untuk %s" % Istilah.TENAGA)
 			return
 
 func _saat_dijawab(hasil: bool) -> void:
 	if not menunggu_kuis:
 		return
 	menunggu_kuis = false
+	if petualangan != null:
+		petualangan.catat_jawaban(hasil)
+		petualangan.tambah_xp(Petualangan.bagian(XP_BENAR, panel.salah_kali), "laut.kotak%d" % (benar + salah + 1))
+		layar.xp(petualangan.xp)
 	if hasil:
 		benar += 1
 		perahu.beri_turbo(LAMA_TURBO)
 		karakter.reaksi("gembira", 1.5)
-		if petualangan != null:
-			petualangan.tambah_xp(XP_BENAR)
-			layar.xp(petualangan.xp)
 		if suara != null:
 			suara.bunyi("boost", -3.0)
 			suara.bunyi("suara_yey", -6.0, 1.0, "Suara")
 	else:
 		salah += 1
-		perahu.kecepatan *= 0.45
-		karakter.reaksi("kecewa", 1.5)
-		if suara != null:
-			suara.bunyi("lambat", -5.0)
+		karakter.reaksi("gembira", 1.0)
 
 func _saat_menabrak(kuat: float) -> void:
 	if kamera != null:
@@ -490,7 +480,7 @@ func _merapat() -> void:
 	layar.tanpa_lompat = false
 	var xp := XP_SAMPAI
 	if petualangan != null:
-		petualangan.tambah_xp(xp)
+		petualangan.tambah_xp(xp, "laut.sampai")
 		petualangan.capai("laut")
 		layar.xp(petualangan.xp)
 	if suara != null:

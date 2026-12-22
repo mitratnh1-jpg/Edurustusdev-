@@ -8,6 +8,7 @@ const JEMBATAN_MULAI := 0.2
 const JEMBATAN_RUAS := 34
 const KABEL_AWAL := 40
 const KABEL_RUAS := 64
+const ISI_PETAK := 12
 
 var kurva := Curve3D.new()
 var titik: PackedVector3Array = PackedVector3Array()
@@ -18,6 +19,8 @@ var jembatan_awal := 0
 var jembatan_akhir := 0
 var kabel_awal := 0
 var kabel_akhir := 0
+var _titik_bebas := PackedVector3Array()
+var _petak_bebas := PackedVector3Array()
 
 func bangun() -> void:
 	_buat_kurva()
@@ -70,11 +73,31 @@ func lebar_lereng(i: int) -> float:
 	return minf(1.1 * (titik[i % jumlah].y - tanah_y()) + 2.0, 15.0)
 
 func jarak_bebas(x: float, z: float) -> float:
+	if _petak_bebas.is_empty():
+		_siapkan_bebas()
+	var p := Vector2(x, z)
 	var terbaik := INF
-	for k in range(0, jumlah, 2):
-		var d := Vector2(x - titik[k].x, z - titik[k].z).length() - (LEBAR / 2.0 + 0.7 + lebar_lereng(k))
-		terbaik = minf(terbaik, d)
+	for b in _petak_bebas.size():
+		var petak := _petak_bebas[b]
+		if p.distance_to(Vector2(petak.x, petak.y)) - petak.z >= terbaik:
+			continue
+		for k in range(b * ISI_PETAK, mini((b + 1) * ISI_PETAK, _titik_bebas.size())):
+			var t := _titik_bebas[k]
+			terbaik = minf(terbaik, Vector2(x - t.x, z - t.y).length() - t.z)
 	return terbaik
+
+func _siapkan_bebas() -> void:
+	for k in range(0, jumlah, 2):
+		_titik_bebas.append(Vector3(titik[k].x, titik[k].z, LEBAR / 2.0 + 0.7 + lebar_lereng(k)))
+	for awal in range(0, _titik_bebas.size(), ISI_PETAK):
+		var akhir := mini(awal + ISI_PETAK, _titik_bebas.size())
+		var tengah := Vector2.ZERO
+		for k in range(awal, akhir):
+			tengah += Vector2(_titik_bebas[k].x, _titik_bebas[k].y) / float(akhir - awal)
+		var jari := 0.0
+		for k in range(awal, akhir):
+			jari = maxf(jari, tengah.distance_to(Vector2(_titik_bebas[k].x, _titik_bebas[k].y)) + _titik_bebas[k].z)
+		_petak_bebas.append(Vector3(tengah.x, tengah.y, jari + 0.001))
 
 func teruskan(i: int) -> Vector3:
 	var maju := titik[(i + 1) % jumlah]
@@ -132,7 +155,7 @@ func _pita(offset_a: float, offset_b: float, naik_a: float, naik_b: float, warna
 			st.add_vertex(v[0])
 	st.index()
 	st.generate_normals()
-	return st.commit()
+	return Rakit.selesai(st)
 
 func _tambah_mesh(mesh: ArrayMesh, bahan: Material, tabrakan: bool, dua_sisi := false, bayang := true) -> void:
 	var mi := MeshInstance3D.new()
@@ -168,7 +191,7 @@ func _buat_dinding() -> void:
 		var m := _bahan(Color(1, 1, 1), 0.8, true)
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
-		_tambah_mesh(atas, m, false)
+		_tambah_mesh(atas, m, false, false, false)
 
 func _buat_lereng() -> void:
 	var st := SurfaceTool.new()
@@ -195,7 +218,7 @@ func _buat_lereng() -> void:
 				st.add_vertex(v[0])
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = Rakit.selesai(st)
 	mi.material_override = BahanAlam.rumput()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -221,7 +244,7 @@ func _buat_garis_start() -> void:
 				st.set_color(warna)
 				st.add_vertex(v)
 	st.generate_normals()
-	var mesh := st.commit()
+	var mesh := Rakit.selesai(st)
 	var m := _bahan(Color(1, 1, 1), 0.6, true)
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true

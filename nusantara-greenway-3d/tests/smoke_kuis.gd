@@ -69,13 +69,19 @@ func _physics_process(_dt: float) -> bool:
 		tahap = 3
 	if tahap == 3 and main.kuis.panel.visible:
 		var s2: Dictionary = main.kuis.panel.soal
+		var n := (s2["pilihan"] as Array).size()
+		var salah_i := (int(s2["benar"]) + 1) % n
 		kecepatan_sebelum = main.kart.kecepatan
-		main.kuis.panel._pilih((int(s2["benar"]) + 1) % (s2["pilihan"] as Array).size())
-		cek(main.kuis.panel.tombol_lanjut.visible, "jawaban benar ditunjukkan dan tombol lanjut muncul")
+		main.kuis.panel._pilih(salah_i)
+		cek(main.kuis.panel.aktif and not main.kuis.panel.tombol_lanjut.visible, "jawaban belum tepat tidak menutup soal")
+		cek(main.kuis.panel.tombol[salah_i].disabled and not main.kuis.panel.label_balikan.text.contains(str(s2["pilihan"][int(s2["benar"])])), "pilihan salah dicoret, jawaban tepat tidak dibuka")
+		main.kuis.panel._pilih(int(s2["benar"]))
+		cek(main.kuis.panel.tombol_lanjut.visible, "setelah petunjuk murid bisa menjawab dan lanjut")
 		main.kuis.panel._lanjut()
-		cek(main.kuis.salah == 1, "jawaban salah dihitung")
-		cek(main.kart.kecepatan < kecepatan_sebelum, "jawaban salah memperlambat kart")
-		cek(int(main.suara.jumlah_bunyi.get("lambat", 0)) >= 1, "bunyi melambat diputar")
+		cek(main.kuis.salah == 1 and main.kuis.benar == 1, "jawaban setelah petunjuk dicatat terpisah")
+		cek(is_equal_approx(main.kart.kecepatan, kecepatan_sebelum), "laju kart tidak dipotong")
+		var catatan := Petualangan.muat()
+		cek(catatan.tepat >= 1 and catatan.dibantu >= 1, "Poin Pengetahuan tersimpan (%d)" % catatan.pengetahuan())
 		tahap = 4
 	if tahap == 4 or frame > 1500:
 		cek(tahap == 4, "alur dua kotak pertanyaan selesai")

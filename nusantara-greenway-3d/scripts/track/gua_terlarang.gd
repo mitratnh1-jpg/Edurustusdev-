@@ -1,0 +1,367 @@
+class_name GuaTerlarang
+extends RuangGua
+
+const PUSAT := Vector3(0, 600, 0)
+const KENDALI := [
+	[Vector3(0, 0, 8), 5.0, 5.5],
+	[Vector3(0, 0, -5), 7.0, 7.5],
+	[Vector3(1, -0.2, -17), 5.0, 6.0],
+	[Vector3(5, -0.6, -28), 3.4, 4.6],
+	[Vector3(13, -1.2, -38), 3.2, 4.4],
+	[Vector3(16, -1.6, -50), 7.2, 6.4],
+	[Vector3(11, -2.0, -63), 3.6, 4.8],
+	[Vector3(2, -2.4, -72), 3.2, 4.6],
+	[Vector3(-5, -2.6, -83), 5.0, 6.5],
+	[Vector3(-7, -2.8, -98), 11.0, 14.0],
+	[Vector3(-4, -3.0, -114), 11.5, 15.0],
+	[Vector3(2, -3.0, -129), 6.5, 9.0],
+	[Vector3(6, -3.0, -141), 8.0, 11.0],
+	[Vector3(6, -3.0, -156), 15.0, 17.0],
+	[Vector3(6, -3.0, -174), 16.0, 18.0],
+	[Vector3(6, -3.0, -190), 10.0, 13.0],
+	[Vector3(4, -3.0, -203), 8.5, 9.5],
+	[Vector3(0, -2.8, -215), 6.5, 7.5],
+	[Vector3(-7, -1.8, -226), 3.8, 5.4],
+	[Vector3(-17, 0.6, -236), 3.6, 5.2],
+	[Vector3(-29, 3.2, -242), 3.8, 5.4],
+	[Vector3(-43, 5.8, -245), 3.6, 5.2],
+	[Vector3(-57, 8.4, -251), 3.8, 5.6],
+	[Vector3(-67, 10.8, -263), 4.4, 6.4],
+	[Vector3(-71, 12.0, -277), 9.0, 11.0],
+	[Vector3(-71, 12.0, -292), 17.0, 22.0],
+]
+const KEDALAMAN := 15.0
+const AIR_DANAU := 12.4
+const SIMBOL := ["Gunung", "Air", "Daun", "Rumah"]
+const CERITA := "Hujan turun di puncaknya, mengalir ke bawah, menghijaukan ladang, menghidupi penghuninya."
+const LETAK_SIMBOL := [Vector2(-3.0, 1.2), Vector2(3.1, 3.4), Vector2(1.6, -0.6), Vector2(-1.5, 4.0)]
+const JARI_BATU := 0.95
+const LANDASAN := [[4.1, 2.4, 3.6, 0.0], [9.5, -2.4, 4.2, 1.9], [14.9, 2.2, 3.8, 3.6]]
+const REMANG_OBOR := Color("ffae5c")
+
+var obor: Array[Dictionary] = []
+var batu_simbol: Array[Dictionary] = []
+var danau: MeshInstance3D
+var bah: MeshInstance3D
+var mulut: Node3D
+var badan_runtuh: StaticBody3D
+var dunia_bawah: LorongGua
+
+func bangun() -> void:
+	rng.seed = 606
+	lorong = LorongGua.new()
+	add_child(lorong)
+	lorong.rancang(KENDALI.map(func(d: Array) -> Array: return [(d[0] as Vector3) + PUSAT, d[1], d[2]]), 606)
+	var k := lorong.s_kendali
+	s = {"masuk": k[0] + 9.0, "gelap": k[2], "obor1": k[3] + 3.0, "obor2": k[5] + 0.5, "obor3": k[7] + 4.0, "gerbang1": k[8], "runtuh_a": k[8] + 7.0, "runtuh_b": k[11] - 2.0, "tepi_a": k[12] + 1.0, "tepi_b": k[15] - 3.0, "sandi": k[16], "gerbang2": k[17] + 1.5, "bah_a": k[18], "bah_b": k[24] - 4.0, "akhir": k[25] - 8.0}
+	lorong.gali(float(s["tepi_a"]), float(s["tepi_b"]), KEDALAMAN)
+	_kristal()
+	_berkas()
+	_lampu_obor()
+	lorong.bangun_dinding(false)
+	_tumbuhan_batu()
+	_obor()
+	for n in 2:
+		_pintu(float(s["gerbang%d" % (n + 1)]))
+	s["jembatan_b"] = _papan_rapuh(float(s["tepi_a"]), 15.0, AIR_DANAU)
+	_landasan()
+	_danau()
+	_sandi()
+	_runtuhan_mulut()
+	_bongkah()
+	_rintangan_bah()
+	_rongga_akhir()
+	lorong.pasang_pendar()
+	_cahaya_dasar()
+
+func _kristal() -> void:
+	var k := lorong.s_kendali
+	_gugus(k[1] + 2.0, 1.0, 1.5, BahanGua.SIAN, 13.0, 1.1)
+	_gugus(k[1] - 5.0, -1.0, 1.0, BahanGua.UNGU, 10.0, 0.9)
+	_gugus(k[2] + 3.0, -1.0, 0.8, BahanGua.SIAN, 7.0, 0.6)
+	_gugus(k[4] + 2.0, 1.0, 0.7, BahanGua.UNGU, 6.0, 0.6)
+	_gugus(k[6] - 2.0, -1.0, 0.7, BahanGua.HIJAU, 6.0, 0.6)
+	_gugus(k[8] + 5.0, 1.0, 1.4, BahanGua.HIJAU, 13.0, 0.9)
+	_gugus(k[9] + 1.0, -1.0, 2.6, BahanGua.SIAN, 20.0, 1.2)
+	_gugus(k[9] + 9.0, 1.0, 2.2, BahanGua.UNGU, 18.0, 1.1)
+	_gugus(k[10] + 5.0, -1.0, 1.9, BahanGua.HIJAU, 17.0, 1.0)
+	_gugus(k[11] + 3.0, 1.0, 1.1, BahanGua.SIAN, 11.0, 0.9)
+	_gugus(k[12] - 1.0, -1.0, 1.6, BahanGua.SIAN, 15.0, 1.0)
+	for i in 6:
+		var sj := lerpf(float(s["tepi_a"]) + 4.0, float(s["tepi_b"]) - 3.0, float(i) / 5.0)
+		var sisi := -1.0 if i % 2 == 0 else 1.0
+		_gugus(sj, sisi, 2.4 + 0.5 * float(i % 3), [BahanGua.SIAN, BahanGua.UNGU, BahanGua.HIJAU][i % 3], 22.0, 1.2, 2.0 + float(i % 3) * 1.6)
+		lorong.kristal(lorong.titik(sj + 2.0, sisi * lorong.lebar_di(sj) * 0.72, -AIR_DANAU - 0.5), Vector3.UP, 2.2, BahanGua.SIAN, 15.0, 1.0)
+	_gugus(k[15] + 1.0, 1.0, 1.8, BahanGua.UNGU, 16.0, 1.0)
+	_gugus(k[16] - 2.0, -1.0, 1.5, BahanGua.JINGGA, 14.0, 1.0)
+	_gugus(k[16] + 5.0, 1.0, 1.3, BahanGua.JINGGA, 13.0, 1.0)
+	for i in 6:
+		var sj := lerpf(float(s["bah_a"]) + 3.0, float(s["bah_b"]), float(i) / 5.0)
+		_gugus(sj, -1.0 if i % 2 == 0 else 1.0, 0.8, [BahanGua.SIAN, BahanGua.HIJAU, BahanGua.UNGU][i % 3], 9.5, 1.0, 0.4)
+	_gugus(k[24], 1.0, 2.2, BahanGua.HIJAU, 18.0, 1.2)
+	_gugus(k[24] + 3.0, -1.0, 2.4, BahanGua.SIAN, 20.0, 1.2)
+
+func _berkas() -> void:
+	var k := lorong.s_kendali
+	for d: Array in [[k[9] + 3.0, -2.5, 3.2], [k[10] + 1.0, 4.0, 2.6], [k[13] + 4.0, -5.0, 3.0], [k[14] + 3.0, 6.0, 2.6], [k[16] + 1.0, 0.0, 2.6]]:
+		var sj: float = d[0]
+		var turun := AIR_DANAU if sj > float(s["tepi_a"]) and sj < float(s["tepi_b"]) else 0.0
+		lorong.berkas_cahaya(lorong.titik(sj, d[1], -turun), lorong.tinggi_di(sj) * 0.98 + turun, d[2], BahanGua.SIANG, 0.42 if turun > 0.0 else 0.75)
+
+func _lampu_obor() -> void:
+	for n in ["gerbang1", "gerbang2"]:
+		for sisi: float in [-1.0, 1.0]:
+			lorong.tambah_lampu(lorong.titik(float(s[n]) - 1.6, sisi * 2.9, 2.6), REMANG_OBOR, 8.0, 0.8)
+
+func _tumbuhan_batu() -> void:
+	var k := lorong.s_kendali
+	lorong.tumbuhkan(k[0] + 3.0, k[8], 2.4)
+	lorong.tumbuhkan(k[8], k[12], 2.6)
+	lorong.tumbuhkan(k[12], k[15], 2.8, true, false)
+	lorong.tumbuhkan(k[15], k[18], 2.6)
+	lorong.tumbuhkan(k[18], k[25] - 3.0, 2.8)
+	var st := Rakit.baru()
+	var tengah := lorong.titik(k[5] + 0.5)
+	lorong.gundukan(st, tengah + Vector3.UP * 1.1, Vector3(1.9, 2.6, 2.4), true)
+	lorong.runcing(st, tengah + Vector3.UP * 2.6, 1.5, 4.4, false)
+	lorong.runcing(st, tengah + Vector3.UP * 6.8, 1.6, 4.0, true)
+	for d: Array in [[k[9] - 2.0, 5.0, 1.5], [k[10] - 4.0, -6.2, 1.7], [k[10] + 7.0, 5.6, 1.3]]:
+		lorong.gundukan(st, lorong.titik(d[0], d[1], 0.35), Vector3(d[2], float(d[2]) * 0.8, float(d[2]) * 1.1), true)
+	lorong.pasang_batu(st)
+
+func _obor() -> void:
+	for d: Array in [["obor1", -1.0], ["obor2", 1.0], ["obor3", -1.0]]:
+		var sj: float = s[d[0]]
+		var sisi: float = d[1]
+		var p := lorong.titik(sj, sisi * (lorong.lebar_di(sj) * 0.72 - 0.1))
+		obor.append(_satu_obor(p, false))
+	for n in ["gerbang1", "gerbang2"]:
+		for sisi: float in [-1.0, 1.0]:
+			_satu_obor(lorong.titik(float(s[n]) - 1.0, sisi * 3.1), true, false)
+
+func _satu_obor(p: Vector3, menyala: bool, lampu := true) -> Dictionary:
+	var akar := Node3D.new()
+	akar.position = p
+	add_child(akar)
+	var st := Rakit.baru()
+	Rakit.tabung(st, [Vector3(0, -0.1, 0), Vector3(0, 1.55, 0)], [0.09, 0.075], 8, KAYU, KAYU.lightened(0.1))
+	for y: float in [0.5, 1.2]:
+		Rakit.tabung(st, [Vector3(0, y, 0), Vector3(0, y + 0.1, 0)], [0.1, 0.1], 8, Color("c2a66b"))
+	Rakit.putar(st, Transform3D(Basis(), Vector3(0, 1.5, 0)), [Vector2(0.07, 0.0), Vector2(0.2, 0.16), Vector2(0.23, 0.3), Vector2(0.19, 0.32), Vector2(0.0, 0.26)], 12, Color("6b5138"))
+	Rakit.pasang(akar, st, BahanAlam.kayu(0.9)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var api := MeshInstance3D.new()
+	var fs := Rakit.baru()
+	Rakit.putar(fs, Transform3D.IDENTITY, [Vector2(0.0, 0.0), Vector2(0.15, 0.08), Vector2(0.18, 0.2), Vector2(0.13, 0.38), Vector2(0.06, 0.56), Vector2(0.0, 0.72)], 10, Color.WHITE)
+	api.mesh = Rakit.selesai(fs)
+	api.material_override = BahanGua.api()
+	api.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	api.position.y = 1.74
+	api.visible = menyala
+	akar.add_child(api)
+	var hasil := {"akar": akar, "api": api, "pos": p, "nyala": menyala}
+	if lampu:
+		var cahaya := OmniLight3D.new()
+		cahaya.light_color = REMANG_OBOR
+		cahaya.light_energy = 0.0
+		cahaya.omni_range = 11.0
+		cahaya.shadow_enabled = false
+		cahaya.position.y = 2.2
+		cahaya.visible = false
+		akar.add_child(cahaya)
+		hasil["cahaya"] = cahaya
+	else:
+		lorong.tambah_pendar(p + Vector3.UP * 2.05, REMANG_OBOR, 2.2)
+	return hasil
+
+func nyalakan(i: int, ya := true, langsung := false) -> void:
+	var o := obor[i]
+	o["nyala"] = ya
+	(o["api"] as Node3D).visible = ya
+	var l := o["cahaya"] as OmniLight3D
+	l.visible = ya
+	if not ya or langsung:
+		l.light_energy = 2.4 if ya else 0.0
+		return
+	(o["api"] as Node3D).scale = Vector3.ONE * 0.2
+	var tw := create_tween().set_parallel()
+	tw.tween_property(l, "light_energy", 2.4, 0.7)
+	tw.tween_property(o["api"], "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _landasan() -> void:
+	var tengah := float(s["jembatan_b"]) + 2.7
+	s["tiang"] = tengah
+	_tiang_batu(tengah, 0.0, 3.0, KEDALAMAN)
+	var a := tengah + 2.6
+	for d: Array in LANDASAN:
+		_landasan_di(a + float(d[0]), d[1], d[2], d[3])
+	var tengah2 := a + 21.2
+	s["tiang2"] = tengah2
+	_tiang_batu(tengah2, 0.0, 2.6, KEDALAMAN)
+
+func _danau() -> void:
+	var a := float(s["tepi_a"]) - 1.0
+	var b := float(s["tepi_b"]) + 1.0
+	var p := lorong.titik((a + b) * 0.5, 0.0, -AIR_DANAU)
+	danau = _bidang(Vector2(44, b - a + 12.0), BahanGua.air())
+	danau.position = p
+	var atas := lorong.titik(float(s["tepi_a"]) + 24.0, 15.4, 9.5)
+	var luar := lorong.kanan(float(s["tepi_a"]) + 24.0)
+	s["terjun"] = _terjun(atas, luar, lorong.maju(float(s["tepi_a"]) + 24.0), 9.5 + AIR_DANAU, 1.5)
+
+func _gambar_simbol(st: SurfaceTool, jenis: int, t: Transform3D, warna: Color) -> void:
+	var isi: Array = []
+	match jenis:
+		0:
+			isi = [[Vector2(-0.62, 0.42), Vector2(-0.14, -0.4), Vector2(0.28, 0.42)], [Vector2(-0.02, 0.42), Vector2(0.32, -0.12), Vector2(0.66, 0.42)]]
+		1:
+			for baris in 3:
+				for i in 8:
+					var x0 := -0.6 + 0.15 * float(i)
+					var x1 := x0 + 0.15
+					var y0 := -0.32 + 0.32 * float(baris) + sin(x0 * 10.5) * 0.08
+					var y1 := -0.32 + 0.32 * float(baris) + sin(x1 * 10.5) * 0.08
+					isi.append([Vector2(x0, y0 - 0.055), Vector2(x1, y1 - 0.055), Vector2(x1, y1 + 0.055), Vector2(x0, y0 + 0.055)])
+		2:
+			var kiri: Array = []
+			var kn: Array = []
+			for i in 9:
+				var f := float(i) / 8.0
+				var w := 0.34 * pow(sin(PI * pow(f, 0.8)), 0.8)
+				kiri.append(Vector2(-w - 0.035, lerpf(0.36, -0.6, f)))
+				kn.append(Vector2(w + 0.035, lerpf(0.36, -0.6, f)))
+			for i in 8:
+				isi.append([kiri[i], kiri[i + 1], Vector2(-0.03, (kiri[i + 1] as Vector2).y), Vector2(-0.03, (kiri[i] as Vector2).y)])
+				isi.append([Vector2(0.03, (kn[i] as Vector2).y), Vector2(0.03, (kn[i + 1] as Vector2).y), kn[i + 1], kn[i]])
+			isi.append([Vector2(-0.04, 0.36), Vector2(0.04, 0.36), Vector2(0.04, 0.62), Vector2(-0.04, 0.62)])
+		3:
+			isi = [[Vector2(-0.66, 0.02), Vector2(0.0, -0.52), Vector2(0.66, 0.02)], [Vector2(-0.46, 0.08), Vector2(-0.14, 0.08), Vector2(-0.14, 0.5), Vector2(-0.46, 0.5)], [Vector2(0.14, 0.08), Vector2(0.46, 0.08), Vector2(0.46, 0.5), Vector2(0.14, 0.5)], [Vector2(-0.14, 0.08), Vector2(0.14, 0.08), Vector2(0.14, 0.2), Vector2(-0.14, 0.2)]]
+	for segi: Array in isi:
+		var q: Array = segi.map(func(v: Vector2) -> Vector3: return t * Vector3(v.x, 0, v.y))
+		if q.size() == 3:
+			Rakit.segi3(st, q[0], q[1], q[2], t.basis.y, warna)
+		else:
+			Rakit.segi4(st, q[0], q[1], q[2], q[3], t.basis.y, warna)
+
+func _sandi() -> void:
+	var sj := float(s["sandi"])
+	for i in 4:
+		var l: Vector2 = LETAK_SIMBOL[i]
+		var p := lorong.titik(sj + l.y, l.x)
+		var b := Basis(lorong.kanan(sj), Vector3.UP, -lorong.maju(sj))
+		var badan := AnimatableBody3D.new()
+		badan.sync_to_physics = false
+		badan.collision_layer = 0
+		badan.set_collision_layer_value(6, true)
+		badan.collision_mask = 0
+		badan.transform = Transform3D(b, p)
+		add_child(badan)
+		var cs := CollisionShape3D.new()
+		var c := ConvexPolygonShape3D.new()
+		var sudut := PackedVector3Array()
+		for k in 20:
+			var arah_k := Vector3(cos(TAU * float(k) / 20.0), 0, sin(TAU * float(k) / 20.0))
+			sudut.append(arah_k * (JARI_BATU + 0.5) + Vector3.DOWN * 0.05)
+			sudut.append(arah_k * JARI_BATU + Vector3.UP * 0.18)
+		c.points = sudut
+		cs.shape = c
+		badan.add_child(cs)
+		var st := Rakit.baru()
+		Rakit.putar(st, Transform3D.IDENTITY, [Vector2(JARI_BATU + 0.55, -0.08), Vector2(JARI_BATU + 0.04, 0.15), Vector2(JARI_BATU - 0.02, 0.18), Vector2(0.0, 0.18)], 26, Color("a89b8b"))
+		Rakit.pasang(badan, st, BahanAlam.batu(0.9, false, 0.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var gs := Rakit.baru()
+		_gambar_simbol(gs, i, Transform3D(Basis(), Vector3(0, 0.195, 0)), Color.WHITE)
+		var bahan := _bahan_nyala(Color("d8c9a8"))
+		var mi := Rakit.pasang(badan, gs, bahan)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var nama := Label3D.new()
+		nama.text = SIMBOL[i]
+		nama.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nama.font_size = 72
+		nama.pixel_size = 0.0052
+		nama.outline_size = 16
+		nama.modulate = Color("fff3d0")
+		nama.outline_modulate = Color("23170d")
+		nama.position.y = 0.72
+		badan.add_child(nama)
+		batu_simbol.append({"badan": badan, "bahan": bahan, "pos": p, "nyala": false})
+	var sg := float(s["gerbang2"]) - 0.95
+	var bt := Basis(lorong.kanan(sg), Vector3.UP, -lorong.maju(sg))
+	var papan_batu := Rakit.baru()
+	Rakit.kotak_halus(papan_batu, Transform3D(bt, lorong.titik(sg, 0.0, 5.05)), Vector3(6.2, 1.5, 0.3), Color("8f8375"), 0.08, 1)
+	Rakit.pasang(self, papan_batu, BahanAlam.batu(0.9, false, 0.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := Label3D.new()
+	l.text = CERITA.replace(", menghijaukan", ",\nmenghijaukan")
+	l.font_size = 64
+	l.pixel_size = 0.0046
+	l.outline_size = 12
+	l.modulate = Color("fff3d0")
+	l.outline_modulate = Color("23170d")
+	l.transform = Transform3D(bt, lorong.titik(sg, 0.0, 5.05) + bt.z * 0.18)
+	add_child(l)
+
+func simbol_nyala(i: int, ya: bool) -> void:
+	batu_simbol[i]["nyala"] = ya
+	(batu_simbol[i]["bahan"] as StandardMaterial3D).albedo_color = Color("ffc83d") if ya else Color("d8c9a8")
+
+func _runtuhan_mulut() -> void:
+	mulut = Node3D.new()
+	add_child(mulut)
+	var sj := float(s["masuk"]) - 4.6
+	var st := Rakit.baru()
+	for i in 24:
+		var x := rng.randf_range(-1.0, 1.0)
+		var y := rng.randf()
+		var r := lerpf(1.25, 0.6, y) * rng.randf_range(0.8, 1.25)
+		lorong.gundukan(st, lorong.titik(sj - 1.6 * (1.0 - y) * rng.randf(), x * lorong.lebar_di(sj) * (0.95 - 0.3 * y), y * lorong.tinggi_di(sj) * 0.86), Vector3(r, r * 0.85, r))
+	lorong.pasang_batu(st, false, mulut)
+	badan_runtuh = StaticBody3D.new()
+	badan_runtuh.collision_layer = 0
+	badan_runtuh.collision_mask = 0
+	add_child(badan_runtuh)
+
+func _rintangan_bah() -> void:
+	var st := Rakit.baru()
+	var a := float(s["bah_a"])
+	var b := float(s["bah_b"])
+	for d: Array in [[0.2, -1.0, 0.9], [0.36, 1.1, 0.95], [0.52, -0.9, 0.9], [0.68, 1.0, 1.0], [0.84, -0.6, 0.85]]:
+		var sj := lerpf(a, b, d[0])
+		lorong.gundukan(st, lorong.titik(sj, d[1], 0.05), Vector3(d[2], 0.62, 0.8), true)
+	lorong.pasang_batu(st)
+	bah = _bidang(Vector2(84, 66), BahanGua.air(Color("8fe9ea"), Color("0a4a5c")))
+	bah.position = lorong.titik((a + b) * 0.5) + Vector3(0, -8, 0)
+	bah.visible = false
+
+func _rongga_akhir() -> void:
+	var sj := float(s["akhir"]) + 4.0
+	var st := Rakit.baru()
+	var p := lorong.titik(sj)
+	for i in 9:
+		var x := lerpf(-9.0, 9.0, float(i) / 8.0)
+		lorong.gundukan(st, lorong.titik(sj + absf(x) * 0.1, x, 0.05), Vector3(1.1, 0.55 + 0.35 * absf(x) / 9.0, 0.9))
+	lorong.pasang_batu(st)
+	s["pandang"] = p
+	var maju := lorong.maju(sj)
+	dunia_bawah = LorongGua.new()
+	add_child(dunia_bawah)
+	var ujung := lorong.pos[lorong.pos.size() - 1]
+	dunia_bawah.rancang([[ujung - maju * 1.0, 19.0, 24.0], [ujung + maju * 14.0, 34.0, 34.0], [ujung + maju * 45.0, 52.0, 46.0], [ujung + maju * 85.0, 56.0, 50.0], [ujung + maju * 120.0, 34.0, 36.0]], 71)
+	dunia_bawah.gali(1.0, dunia_bawah.total + 1.0, 17.0)
+	var warna := [BahanGua.SIAN, BahanGua.UNGU, BahanGua.HIJAU]
+	for i in 13:
+		var sd := lerpf(8.0, dunia_bawah.total - 14.0, float(i) / 12.0)
+		var sisi := -1.0 if i % 2 == 0 else 1.0
+		var x := sisi * dunia_bawah.lebar_di(sd) * rng.randf_range(0.55, 0.86)
+		dunia_bawah.kristal(dunia_bawah.titik(sd, x, -16.0), Vector3(-sisi * 0.3, 1, 0), rng.randf_range(5.0, 9.0), warna[i % 3], 42.0, 1.1)
+	var topi := Rakit.baru()
+	var tangkai := Rakit.baru()
+	for i in 16:
+		var sd := lerpf(10.0, dunia_bawah.total - 20.0, rng.randf())
+		var x := dunia_bawah.lebar_di(sd) * rng.randf_range(-0.7, 0.7)
+		_jamur(dunia_bawah, topi, tangkai, dunia_bawah.titik(sd, x, -17.0), rng.randf_range(6.0, 13.0))
+	dunia_bawah.bangun_dinding(true, false)
+	dunia_bawah.pasang_batu(tangkai)
+	Rakit.pasang(self, topi, BahanGua.kristal(Color("ff8fc4"))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dunia_bawah.pasang_pendar()
+	var air := _bidang(Vector2(130, 130), BahanGua.air())
+	air.position = ujung + maju * 64.0 + Vector3.DOWN * 15.6
+

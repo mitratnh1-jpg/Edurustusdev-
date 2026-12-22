@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/bahan/rutu.gdshader" id="1_qvg2o"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qvg2o")
+shader_parameter/tekuk = 0.0
+shader_parameter/sendi_y = -100.0
+shader_parameter/sendi_z = 0.0
+shader_parameter/lebar_sendi = 0.09

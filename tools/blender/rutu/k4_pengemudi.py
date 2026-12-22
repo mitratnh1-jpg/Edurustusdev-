@@ -37,21 +37,21 @@ for s in (-1, 1):
     nm = 'L' if s < 0 else 'R'
     p, n = ray(s * 0.155, HC.z - 0.08)
     rot = n.to_track_quat('-Y', 'Z').to_euler()
-    ez = 0.82 if C == 'merah' else 1.0
+    ez = K.get('sipit', 1.0)
     for name, r, sc, mm, off in ((f'DR_Eye_White_{nm}', 0.1, (0.75, 0.3, 1.0 * ez), eyew, 0.0), (f'DR_Eye_Iris_{nm}', 0.094, (0.73, 0.3, 0.95 * ez), iris, 0.008), (f'DR_Eye_Pupil_{nm}', 0.05, (0.62, 0.3, 0.75 * ez), pupil, 0.014)):
         e = sphere(name, r, (0, 0, 0), sc, mm, 24); e.rotation_euler = rot; e.location = p + n * off + Vector((0, 0, -0.008 if 'Iris' in name else 0))
     for i, (dx, dz, rr) in enumerate(((0.025, 0.04, 0.024), (-0.02, -0.035, 0.012))):
         hl = sphere(f'DR_Eye_Hi{i}_{nm}', rr, (0, 0, 0), (1, 0.4, 1), eyew, 10); hl.rotation_euler = rot; hl.location = p + n * 0.02 + Vector((-abs(dx), 0, dz))
-    lw = 0.016 if C == 'pink' else 0.013
+    lw = 0.016 if K.get('lentik') else 0.013
     tubev(f'DR_Lash_{nm}', [p + Vector((-s * 0.08, 0.01, 0.04)), p + Vector((-s * 0.02, -0.015, 0.095 * ez)), p + Vector((s * 0.06, -0.005, 0.085 * ez)), p + Vector((s * 0.085, 0.01, 0.06))], lw, lash, CD)
-    if C == 'pink':
+    if K.get('lentik'):
         tubev(f'DR_Lash_Flick_{nm}', [p + Vector((s * 0.08, 0.0, 0.07)), p + Vector((s * 0.11, 0.01, 0.1))], 0.01, lash, CD, radii=[1, 0.2])
     bz = 0.17
     if K['brow'] == 'thick':
         tubev(f'DR_Brow_{nm}', [p + Vector((-s * 0.07, -0.0, bz - 0.04)), p + Vector((s * 0.0, -0.02, bz - 0.005)), p + Vector((s * 0.08, -0.005, bz + 0.01))], 0.022, hairm, CD, radii=[1.0, 1.0, 0.5])
     else:
         tubev(f'DR_Brow_{nm}', [p + Vector((-s * 0.06, -0.005, bz - 0.01)), p + Vector((0, -0.015, bz + 0.01)), p + Vector((s * 0.06, -0.005, bz))], 0.011, hairm, CD)
-    if C != 'merah':
+    if not K.get('tanpa_rona'):
         pb, nb = ray(s * 0.24, HC.z - 0.2)
         b = sphere(f'DR_Blush_{nm}', 0.05, (0, 0, 0), (1.2, 0.15, 0.7), blush, 16); b.rotation_euler = nb.to_track_quat('-Y', 'Z').to_euler(); b.location = pb + nb * 0.002
 
@@ -94,6 +94,47 @@ if hs == 'ponytail':
     bpy.ops.mesh.primitive_torus_add(major_radius=0.09, minor_radius=0.045, location=HC + Vector((0.08, 0.34, 0.39)), rotation=(math.radians(55), math.radians(-35), 0))
     sc_ = finish(bpy.context.active_object, 'DR_Scrunchie', mat('MAT_Scrunchie', hexc(K['scrunchie']), 0.4), CD)
     for p in sc_.data.polygons: p.use_smooth = True
+elif hs == 'kuncir':
+    for x0, x1, ln in ((-0.3, -0.36, 0.08), (-0.16, -0.17, 0.03), (0.0, 0.0, 0.06), (0.16, 0.17, 0.03), (0.3, 0.36, 0.08)):
+        lock([(x0, -0.26, 0.34), (x0 * 1.1, -0.42, 0.2), (x1, -0.42, ln)], 0.12)
+    for s_ in (-1, 1):
+        lock([(s_ * 0.37, -0.12, 0.2), (s_ * 0.44, -0.18, 0.0), (s_ * 0.41, -0.2, -0.2)], 0.075)
+        lock([(s_ * 0.34, 0.12, 0.3), (s_ * 0.56, 0.14, 0.4), (s_ * 0.72, 0.15, 0.2), (s_ * 0.74, 0.14, -0.08), (s_ * 0.62, 0.12, -0.32), (s_ * 0.7, 0.1, -0.44)], 0.17, [0.7, 0.95, 1, 0.85, 0.5, 0.05])
+        lock([(s_ * 0.36, 0.16, 0.26), (s_ * 0.56, 0.2, 0.28), (s_ * 0.63, 0.22, 0.05), (s_ * 0.56, 0.2, -0.2), (s_ * 0.5, 0.16, -0.36)], 0.13, [0.8, 1, 0.9, 0.5, 0.05])
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.1, minor_radius=0.045, location=HC + Vector((s_ * 0.45, 0.13, 0.36)), rotation=(0, math.radians(s_ * 68), 0))
+        sc_ = finish(bpy.context.active_object, 'DR_Scrunchie_' + ('L' if s_ < 0 else 'R'), mat('MAT_Scrunchie', hexc(K['scrunchie']), 0.4), CD)
+        for p in sc_.data.polygons: p.use_smooth = True
+    for x in (-0.22, 0.0, 0.22):
+        lock([(x, 0.32, 0.05), (x, 0.43, -0.14), (x * 0.9, 0.38, -0.33)], 0.14)
+elif hs == 'panjang':
+    lock([(0.16, -0.2, 0.42), (-0.06, -0.38, 0.32), (-0.3, -0.38, 0.12), (-0.42, -0.27, -0.06)], 0.14, [0.7, 1, 0.8, 0.1])
+    lock([(0.18, -0.2, 0.42), (0.04, -0.41, 0.27), (-0.12, -0.44, 0.1)], 0.12, [0.7, 1, 0.1])
+    lock([(0.18, -0.2, 0.42), (0.32, -0.34, 0.26), (0.42, -0.26, 0.02)], 0.13, [0.7, 1, 0.15])
+    for s_ in (-1, 1):
+        lock([(s_ * 0.24, -0.06, 0.34), (s_ * 0.42, -0.1, 0.12), (s_ * 0.47, -0.1, -0.16), (s_ * 0.43, -0.1, -0.4), (s_ * 0.36, -0.14, -0.56)], 0.12, [0.5, 1, 1, 0.75, 0.05])
+        lock([(s_ * 0.22, 0.1, 0.34), (s_ * 0.42, 0.13, 0.1), (s_ * 0.46, 0.18, -0.2), (s_ * 0.41, 0.2, -0.48), (s_ * 0.33, 0.18, -0.66)], 0.16, [0.5, 1, 1, 0.8, 0.05])
+    for x in (-0.26, -0.09, 0.09, 0.26):
+        lock([(x, 0.28, 0.12), (x * 1.15, 0.44, -0.14), (x * 1.1, 0.42, -0.46), (x * 0.95, 0.38, -0.72)], 0.16, [0.9, 1, 0.9, 0.1])
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.465, minor_radius=0.034, major_segments=64, location=HC + Vector((0, 0.04, 0.02)), rotation=(math.radians(78), 0, 0))
+    bd_ = finish(bpy.context.active_object, 'DR_Bando', mat('MAT_Scrunchie', hexc(K['scrunchie']), 0.4), CD)
+    bm_ = bmesh.new(); bm_.from_mesh(bd_.data)
+    bmesh.ops.delete(bm_, geom=[v for v in bm_.verts if v.co.y < -0.05], context='VERTS')
+    bm_.to_mesh(bd_.data); bm_.free()
+    bd_.scale = (1.07, 1.05, 1.5)
+    for p in bd_.data.polygons: p.use_smooth = True
+elif hs == 'samping':
+    cap.scale = (1.06, 1.06, 1.06)
+    lock([(0.26, -0.16, 0.42), (0.08, -0.4, 0.38), (-0.18, -0.44, 0.26), (-0.4, -0.3, 0.14)], 0.15, [0.7, 1, 0.85, 0.1])
+    lock([(0.24, -0.1, 0.46), (0.0, -0.28, 0.5), (-0.26, -0.28, 0.42), (-0.46, -0.16, 0.26)], 0.16, [0.7, 1, 0.8, 0.1])
+    lock([(0.2, 0.05, 0.47), (-0.04, 0.02, 0.55), (-0.3, 0.02, 0.46), (-0.48, 0.02, 0.28)], 0.15, [0.7, 1, 0.8, 0.1])
+    lock([(0.24, -0.24, 0.38), (0.1, -0.44, 0.24), (-0.04, -0.45, 0.08)], 0.09, [0.8, 1, 0.1])
+    lock([(0.28, -0.14, 0.4), (0.4, -0.24, 0.28), (0.44, -0.2, 0.1)], 0.12, [0.8, 1, 0.1])
+    lock([(0.2, 0.14, 0.45), (0.36, 0.12, 0.4), (0.47, 0.08, 0.22)], 0.13, [0.8, 1, 0.1])
+    for x in (-0.24, 0.0, 0.24):
+        lock([(x, 0.2, 0.4), (x * 1.1, 0.42, 0.26), (x * 1.1, 0.47, 0.04)], 0.15, [1, 0.8, 0.15])
+        lock([(x, 0.32, 0.03), (x, 0.42, -0.13), (x * 1.1, 0.38, -0.3)], 0.12)
+    for s_ in (-1, 1):
+        lock([(s_ * 0.38, -0.1, 0.14), (s_ * 0.42, -0.14, 0.02), (s_ * 0.41, -0.15, -0.08)], 0.065)
 elif hs == 'quiff':
     cap.scale = (1.08, 1.08, 1.1)
     lock([(0.3, -0.28, 0.3), (0.1, -0.42, 0.45), (-0.15, -0.42, 0.5), (-0.36, -0.3, 0.4), (-0.42, -0.2, 0.3)], 0.15, [0.6, 1, 0.9, 0.6, 0.1])
@@ -150,7 +191,7 @@ for s in (-1, 1):
     bd = sphere(f'DR_Sleeve_Badge_{"L" if s < 0 else "R"}', 0.04, (s * 0.37, 0.2, 0.9), (0.3, 1, 1), badge, 12)
 tubev('DR_Tie', [(0, 0.12, 0.98), (0, 0.13, 0.85), (0, 0.15, 0.72)], 0.04, tie, CD, radii=[0.6, 1.0, 0.8])
 sphere('DR_Tie_Knot', 0.035, (0, 0.1, 0.98), (1, 0.8, 1), tie, 12)
-if C != 'pink':
+if not K.get('lentik'):
     rbox('DR_Pocket_Badge', (0.07, 0.01, 0.08), (-0.13, 0.145, 0.86), badge, None, w=0.01, cname=CD, lv=0)
 for o in O:
     if o.name.startswith('DR_') and o.type == 'MESH':

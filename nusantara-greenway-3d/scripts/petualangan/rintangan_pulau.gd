@@ -21,7 +21,6 @@ const JARI_KEPITING := 0.8
 const LAMA_TENGGELAM := 1.8
 const PASIR := Color("e0c48a")
 const KEPITING_WARNA := Color("e0532c")
-const LUMPUR_WARNA := Color("4a3826")
 const BATU := Color("7d7468")
 
 var pulau: PulauMisteri
@@ -184,21 +183,15 @@ func _bangun_kepiting() -> void:
 func _bangun_kelapa(veg: Vegetasi) -> void:
 	var condong := 2.1
 	var mesh: ArrayMesh = veg._mesh_kelapa(TINGGI_KELAPA, condong) if veg != null else null
-	var bayang := StandardMaterial3D.new()
-	bayang.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bayang.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bayang.albedo_color = Color(0.05, 0.04, 0.02, 0.55)
-	var cakram := CylinderMesh.new()
-	cakram.top_radius = 0.9
-	cakram.bottom_radius = 0.9
-	cakram.height = 0.02
-	cakram.radial_segments = 20
+	var bayang := Rakit.bahan_bayangan(0.85)
+	var cakram := PlaneMesh.new()
+	cakram.size = Vector2.ONE * 2.6
 	var bola := Rakit.baru()
 	var r := RandomNumberGenerator.new()
 	r.seed = 31
 	Rakit.gumpal(bola, Vector3.ZERO, Vector3(0.24, 0.27, 0.24), Color("6b5a24"), r, 3, 7)
 	var mesh_bola := ArrayMesh.new()
-	bola.commit(mesh_bola)
+	Rakit.selesai(bola, mesh_bola)
 	mesh_bola.surface_set_material(0, Rakit.bahan_warna(0.6))
 	var puncak_lokal := Vector3(condong * 1.6, TINGGI_KELAPA, condong * sin(2.0) * 0.3)
 	for d: Array in KELAPA:
@@ -223,7 +216,8 @@ func _bangun_kelapa(veg: Vegetasi) -> void:
 		var bg := MeshInstance3D.new()
 		bg.mesh = cakram
 		bg.material_override = bayang
-		bg.position = jatuh + Vector3.UP * 0.04
+		bg.position = jatuh + Vector3.UP * (PulauMisteri.TEBAL_JALAN + 0.03)
+		bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bg.visible = false
 		add_child(bg)
 		kelapa.append({"s": s, "atas": mahkota, "bawah": jatuh, "buah": buah, "bayang": bg, "tahap": "tunggu", "t": rng.randf_range(0.5, 2.5), "vy": 0.0, "guling": Vector3.ZERO})
@@ -231,26 +225,25 @@ func _bangun_kelapa(veg: Vegetasi) -> void:
 func _bangun_lumpur() -> void:
 	var st := Rakit.baru()
 	var langkah := 24
-	var lebar_ruas := 10
+	var ruas := 10
+	var ukuran := Vector2(LEBAR_LUMPUR + 0.6, (LUMPUR.y - LUMPUR.x) / 2.0 + 0.6)
 	for i in langkah:
-		for j in lebar_ruas:
-			var s0 := lerpf(LUMPUR.x, LUMPUR.y, float(i) / float(langkah))
-			var s1 := lerpf(LUMPUR.x, LUMPUR.y, float(i + 1) / float(langkah))
-			var l0 := lerpf(-LEBAR_LUMPUR, LEBAR_LUMPUR, float(j) / float(lebar_ruas))
-			var l1 := lerpf(-LEBAR_LUMPUR, LEBAR_LUMPUR, float(j + 1) / float(lebar_ruas))
-			var a := _titik_lumpur(s0, l0)
-			var b := _titik_lumpur(s1, l0)
-			var c := _titik_lumpur(s1, l1)
-			var d := _titik_lumpur(s0, l1)
-			var w := LUMPUR_WARNA.lerp(Color("2f2418"), rng.randf() * 0.5)
-			Rakit.segi4(st, a, b, c, d, Vector3.UP, w)
-	var bahan := Rakit.bahan_warna(0.8)
-	bahan.metallic_specular = 0.15
-	Rakit.pasang(self, st, bahan).name = "RawaLumpur"
+		for j in ruas:
+			var uv: Array[Vector2] = []
+			for k: Vector2 in [Vector2(j, i), Vector2(j, i + 1), Vector2(j + 1, i + 1), Vector2(j + 1, i)]:
+				uv.append(Vector2(k.x / float(ruas), k.y / float(langkah)) * 2.0 - Vector2.ONE)
+			var t: Array[Vector3] = []
+			for u in uv:
+				t.append(_titik_lumpur((LUMPUR.x + LUMPUR.y) / 2.0 + u.y * ukuran.y, u.x * ukuran.x))
+			Rakit.segi4(st, t[0], t[1], t[2], t[3], Vector3.UP, Color.WHITE, uv)
+	var genangan := Rakit.pasang(self, st, BahanAlam.lumpur(ukuran))
+	genangan.name = "RawaLumpur"
+	genangan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var kayu := Rakit.baru()
 	for d: Array in TUNGGUL:
 		var q := di_tanah(titik(float(d[0])) + samping(float(d[0])) * float(d[1]))
-		Rakit.tabung(kayu, [q + Vector3.DOWN * 0.2, q + Vector3.UP * TINGGI_TUNGGUL], [0.5, 0.46], 9, Color("6b4a2c"), Color("b08a5a"))
+		Rakit.tabung(kayu, [q + Vector3.DOWN * 0.2, q + Vector3.UP * TINGGI_TUNGGUL], [0.52, 0.48], 14, Color("6b4a2c"))
+		Rakit.tutup_tabung(kayu, q + Vector3.UP * TINGGI_TUNGGUL, Vector3.UP, 0.48, 14, Color("c49a66"))
 		_tabrak_tabung(q + Vector3.DOWN * 0.2, 0.48, TINGGI_TUNGGUL + 0.2)
 	var dinding := Rakit.baru()
 	var n := int((LUMPUR.y - LUMPUR.x + 4.0) / 1.3)
@@ -261,8 +254,8 @@ func _bangun_lumpur() -> void:
 			var j := rng.randf_range(0.9, 1.2)
 			Rakit.gumpal(dinding, q + Vector3.UP * 0.9, Vector3(j, 1.15, j), BATU.lerp(Color("4f6b2a"), rng.randf() * 0.4), rng, 3, 6)
 			_tabrak_tabung(q, 0.9, 2.4)
-	Rakit.pasang(self, kayu, Rakit.bahan_warna(0.9))
-	Rakit.pasang(self, dinding, Rakit.bahan_warna(0.95))
+	Rakit.pasang(self, kayu, BahanAlam.kayu(0.9))
+	Rakit.pasang(self, dinding, BahanAlam.batu(0.95))
 	gelembung = CPUParticles3D.new()
 	gelembung.amount = 14
 	gelembung.lifetime = 1.4
@@ -301,8 +294,8 @@ func _bangun_batu() -> void:
 	Rakit.gumpal(st, Vector3.ZERO, Vector3.ONE * JARI_BATU, BATU, r, 4, 8)
 	Rakit.gumpal(st, Vector3(0.3, 0.45, 0.2), Vector3(0.35, 0.18, 0.3), Color("587a35"), r, 2, 6)
 	var mesh := ArrayMesh.new()
-	st.commit(mesh)
-	mesh.surface_set_material(0, Rakit.bahan_warna(0.95))
+	Rakit.selesai(st, mesh)
+	mesh.surface_set_material(0, BahanAlam.batu(0.95))
 	debu = CPUParticles3D.new()
 	debu.emitting = false
 	debu.one_shot = true
@@ -316,16 +309,7 @@ func _bangun_batu() -> void:
 	debu.gravity = Vector3(0, -2, 0)
 	debu.scale_amount_min = 0.4
 	debu.scale_amount_max = 0.9
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.8, 0.8)
-	var bd := StandardMaterial3D.new()
-	bd.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bd.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bd.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	bd.albedo_texture = Perahu.tekstur_buih()
-	bd.albedo_color = Color("c9b48a")
-	qm.material = bd
-	debu.mesh = qm
+	debu.mesh = EfekBenturan.butiran(1.3, Color("c9b48a"))
 	add_child(debu)
 	for d: Array in BATU_GULIR:
 		var s: float = d[0]
@@ -351,7 +335,6 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	antrean.clear()
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.teks_hadiah = "+%d XP." % XP_KOTAK
 		panel.teks_lanjut = "Lanjut menjelajah"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -393,7 +376,8 @@ func _process(dt: float) -> void:
 		var s: float = c["s"]
 		var l := sin(waktu * float(c["laju"]) * 0.55 + float(c["fase"])) * 2.6
 		c["lintang"] = l
-		var q := di_tanah(titik(s) + samping(s) * l)
+		var q := titik(s) + samping(s) * l
+		q.y = pulau.tinggi_jalan(q.x, q.z, l)
 		var maju := arah(s)
 		node.global_transform = Transform3D(Basis(maju.cross(Vector3.UP), Vector3.UP, -maju).rotated(Vector3.UP, PI), q)
 		node.position.y += absf(sin(waktu * 14.0 + float(c["fase"]))) * 0.04
@@ -537,6 +521,7 @@ func _terpental(jenis: String, arah_keluar: Vector3, kuat: float, naik: float, w
 		arah_keluar = Vector3.FORWARD
 	pemain.velocity = arah_keluar.normalized() * kuat + Vector3.UP * naik
 	pemain.reaksi(wajah, 1.2)
+	pemain.lakukan("tersandung")
 	pemain.wajah.goyang(0.8)
 	jeda_kena = 1.0
 	kena[jenis] = int(kena[jenis]) + 1
@@ -607,6 +592,7 @@ func _buka_kotak(kp: KotakPertanyaan) -> void:
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	pemain.ekspresi = "fokus"
+	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_KOTAK, "pulau.kotak%d" % kotak_dibuka) if petualangan != null else XP_KOTAK)
 	panel.tampil(s, "Kotak Pertanyaan %d dari %d" % [kotak_dibuka, kotak.size()])
 
 func _saat_dijawab(benar: bool) -> void:
@@ -615,13 +601,14 @@ func _saat_dijawab(benar: bool) -> void:
 		return
 	if benar:
 		kotak_benar += 1
-	if benar and petualangan != null:
-		petualangan.tambah_xp(XP_KOTAK)
+	if petualangan != null:
+		petualangan.catat_jawaban(benar)
+		petualangan.tambah_xp(Petualangan.bagian(XP_KOTAK, panel.salah_kali), "pulau.kotak%d" % kotak_dibuka)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	pemain.ekspresi = "santai"
-	pemain.reaksi("gembira" if benar else "kecewa", 2.0)
+	pemain.reaksi("gembira", 2.0)
 	if suara != null:
-		suara.bunyi("suara_yey" if benar else "suara_yah", -5.0, 1.0, "Suara")
+		suara.bunyi("suara_yey", -5.0, 1.0, "Suara")
 	pemain.terkunci = false
 	sibuk = false

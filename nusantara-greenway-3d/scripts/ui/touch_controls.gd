@@ -1,12 +1,15 @@
 class_name TouchControls
 extends CanvasLayer
 
+signal pulih
+
 const BERKAS_PENGATURAN := "user://pengaturan.cfg"
-const BATAS_ATAS_PX := 96.0
 
 var kontrol: DriveInput
 var kanvas: Control
+var lapis_atur: CanvasLayer
 var panel: PanelContainer
+var tombol_atur: Button
 var tombol_mode: Button
 var label_sensitivitas: Label
 var sensitivitas := 1.0
@@ -22,10 +25,19 @@ const GRUP_MATAHARI := "matahari"
 var hemat := false
 var tombol_grafik: Button
 var tombol_suara: Button
+var tombol_pulih: Button
 var suara_aktif := true
+var lingkup_atur: Dictionary = {}
+static var pemilik: TouchControls
+static var daerah_tombol := Rect2()
+static var daerah_panel := Rect2()
+
+static func di_pengaturan(p: Vector2) -> bool:
+	return daerah_tombol.has_point(p) or daerah_panel.has_point(p)
 
 func pasang(drive: DriveInput) -> void:
 	kontrol = drive
+	pemilik = self
 	_muat()
 	layer = 10
 	kanvas = Control.new()
@@ -35,6 +47,8 @@ func pasang(drive: DriveInput) -> void:
 	add_child(kanvas)
 	_bangun_bilah_atas()
 	get_viewport().size_changed.connect(_tata)
+	if is_instance_valid(PengawasInput.aktif):
+		PengawasInput.aktif.alat_ganti.connect(kanvas.queue_redraw)
 	_tata()
 
 func _skala() -> float:
@@ -42,48 +56,117 @@ func _skala() -> float:
 	return clampf(minf(ukuran.x, ukuran.y) / 720.0, 0.6, 1.6)
 
 func _bangun_bilah_atas() -> void:
+	lapis_atur = CanvasLayer.new()
+	lapis_atur.layer = 25
+	lapis_atur.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(lapis_atur)
+	tombol_atur = Button.new()
+	tombol_atur.custom_minimum_size = Vector2(60, 60)
+	tombol_atur.focus_mode = Control.FOCUS_NONE
+	tombol_atur.tooltip_text = "Pengaturan"
+	var bulat := Tema.gaya(Tema.MALAM, 30, Color(1, 1, 1, 0.35), 2, 6, 0, 0)
+	for keadaan in ["normal", "hover", "pressed"]:
+		tombol_atur.add_theme_stylebox_override(keadaan, bulat)
+	tombol_atur.draw.connect(_gambar_atur)
+	tombol_atur.pressed.connect(_buka_atur)
+	Tema.hidupkan(tombol_atur)
+	lapis_atur.add_child(tombol_atur)
 	panel = PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -580
-	panel.offset_top = 10
-	panel.offset_right = -10
-	var baris := HBoxContainer.new()
-	baris.add_theme_constant_override("separation", 6)
-	panel.add_child(baris)
+	panel.visible = false
+	lapis_atur.add_child(panel)
+	var kolom := VBoxContainer.new()
+	kolom.add_theme_constant_override("separation", 12)
+	panel.add_child(kolom)
+	kolom.add_child(Tema.judul("Pengaturan", 24))
 	tombol_mode = Button.new()
-	tombol_mode.custom_minimum_size = Vector2(120, 56)
-	tombol_mode.disabled = true
 	tombol_mode.visible = false
-	baris.add_child(tombol_mode)
+	kolom.add_child(tombol_mode)
 	tombol_grafik = Button.new()
-	tombol_grafik.custom_minimum_size = Vector2(110, 56)
 	tombol_grafik.pressed.connect(_ganti_grafik)
-	baris.add_child(tombol_grafik)
 	tombol_suara = Button.new()
-	tombol_suara.custom_minimum_size = Vector2(120, 56)
 	tombol_suara.pressed.connect(_ganti_suara)
-	baris.add_child(tombol_suara)
+	tombol_pulih = Button.new()
+	tombol_pulih.text = Istilah.PULIH
+	tombol_pulih.pressed.connect(_pulihkan)
+	for b: Button in [tombol_pulih, tombol_grafik, tombol_suara]:
+		b.custom_minimum_size = Vector2(300, 58)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 20)
+		Tema.hidupkan(b)
+		kolom.add_child(b)
+	var baris := HBoxContainer.new()
+	baris.add_theme_constant_override("separation", 10)
+	kolom.add_child(baris)
 	var kurang := Button.new()
 	kurang.text = "-"
-	kurang.custom_minimum_size = Vector2(56, 56)
 	kurang.pressed.connect(_ubah_sensitivitas.bind(-0.1))
 	baris.add_child(kurang)
 	label_sensitivitas = Label.new()
-	label_sensitivitas.custom_minimum_size = Vector2(60, 56)
+	label_sensitivitas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label_sensitivitas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label_sensitivitas.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label_sensitivitas.add_theme_font_size_override("font_size", 19)
 	baris.add_child(label_sensitivitas)
 	var tambah := Button.new()
 	tambah.text = "+"
-	tambah.custom_minimum_size = Vector2(56, 56)
 	tambah.pressed.connect(_ubah_sensitivitas.bind(0.1))
 	baris.add_child(tambah)
-	add_child(panel)
+	for b: Button in [kurang, tambah]:
+		b.custom_minimum_size = Vector2(58, 58)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 26)
+		Tema.hidupkan(b)
+	lingkup_atur = PengawasInput.daftar(panel, func() -> Control: return tombol_pulih if tombol_pulih.visible else tombol_grafik, _buka_atur, false)
 	_segarkan_teks()
+
+func _pulihkan() -> void:
+	_buka_atur()
+	pulih.emit()
+
+func buka_lewat_tombol() -> void:
+	if not panel.visible:
+		_fokus_atur(true)
+	_buka_atur()
+
+func _fokus_atur(ya: bool) -> void:
+	lingkup_atur["wajib"] = ya
+	for b: Button in panel.find_children("*", "Button", true, false):
+		b.focus_mode = Control.FOCUS_ALL if ya else Control.FOCUS_NONE
+
+func _gambar_atur() -> void:
+	var c := tombol_atur.size / 2.0
+	if panel.visible:
+		tombol_atur.draw_circle(c, 27.0, Color("dc2626"), true, -1.0, true)
+		for t: float in [-1.0, 1.0]:
+			tombol_atur.draw_line(c + Vector2(-9, -9 * t), c + Vector2(9, 9 * t), Color.WHITE, 4.0, true)
+		return
+	for i in 3:
+		var y := c.y + float(i - 1) * 10.0
+		var x: float = c.x + [5.0, -5.0, 3.0][i]
+		tombol_atur.draw_line(Vector2(c.x - 13.0, y), Vector2(c.x + 13.0, y), Color(1, 1, 1, 0.85), 2.5, true)
+		tombol_atur.draw_circle(Vector2(x, y), 4.5, Tema.EMAS, true, -1.0, true)
+
+func _buka_atur() -> void:
+	panel.visible = not panel.visible
+	tombol_atur.queue_redraw()
+	if panel.visible:
+		tombol_pulih.visible = tampil
+		panel.reset_size()
+		_tata()
+		Tema.muncul(panel, 0.92, 0.2)
+	else:
+		daerah_panel = Rect2()
+		_fokus_atur(false)
+
+func _exit_tree() -> void:
+	if pemilik != self:
+		return
+	daerah_tombol = Rect2()
+	daerah_panel = Rect2()
 
 func _segarkan_teks() -> void:
 	tombol_mode.text = kontrol.nama_mode()
-	label_sensitivitas.text = "Sens %.1f" % sensitivitas
+	kontrol.kepekaan = sensitivitas
+	label_sensitivitas.text = "Setir %.1f" % sensitivitas
 	tombol_grafik.text = KualitasAdaptif.nama_mode()
 	tombol_suara.text = "Suara: Hidup" if suara_aktif else "Suara: Mati"
 
@@ -138,13 +221,14 @@ func jari_radius_stik() -> float:
 func posisi_tombol(nama: String) -> Vector2:
 	var u := get_viewport().get_visible_rect().size
 	var s := _skala()
+	var kanan := u.x - Tema.aman().z
 	match nama:
 		"gas":
-			return Vector2(u.x - 130.0 * s, u.y - 150.0 * s)
+			return Vector2(kanan - 130.0 * s, u.y - 150.0 * s)
 		"rem":
-			return Vector2(u.x - 300.0 * s, u.y - 100.0 * s)
+			return Vector2(kanan - 300.0 * s, u.y - 100.0 * s)
 		"drift":
-			return Vector2(u.x - 300.0 * s, u.y - 235.0 * s)
+			return Vector2(kanan - 300.0 * s, u.y - 245.0 * s)
 	return Vector2.ZERO
 
 func radius_tombol(nama: String) -> float:
@@ -154,6 +238,16 @@ func radius_tombol(nama: String) -> float:
 func _tata() -> void:
 	if kanvas:
 		kanvas.queue_redraw()
+	if tombol_atur == null:
+		return
+	var u := get_viewport().get_visible_rect().size
+	var aman := Tema.aman()
+	tombol_atur.position = Vector2(u.x - 74.0 - aman.z, 12.0 + aman.y)
+	tombol_atur.size = Vector2(60, 60)
+	daerah_tombol = Rect2(tombol_atur.position, tombol_atur.size).grow(10.0)
+	if panel.visible:
+		panel.position = Vector2(u.x - panel.size.x - 14.0 - aman.z, 84.0 + aman.y)
+		daerah_panel = Rect2(panel.position, panel.size).grow(8.0)
 
 func _di_dalam(nama: String, p: Vector2) -> bool:
 	return p.distance_to(posisi_tombol(nama)) <= radius_tombol(nama) * 1.25
@@ -174,8 +268,16 @@ func _input(event: InputEvent) -> void:
 			_hitung_stik()
 			kanvas.queue_redraw()
 
+func kemudi(ya: bool) -> void:
+	tampil = ya
+	if not ya:
+		for jari: int in [stik_jari, jari_gas, jari_rem, jari_drift]:
+			if jari != -1:
+				_sentuh_naik(jari)
+	kanvas.queue_redraw()
+
 func _sentuh_turun(indeks: int, p: Vector2) -> void:
-	if p.y < BATAS_ATAS_PX and p.x > get_viewport().get_visible_rect().size.x - 460.0:
+	if not tampil or di_pengaturan(p):
 		return
 	if jari_gas == -1 and _di_dalam("gas", p):
 		jari_gas = indeks
@@ -220,30 +322,17 @@ func _gambar() -> void:
 	if not tampil or kontrol == null:
 		return
 	var s := _skala()
+	var r := jari_radius_stik()
 	if stik_jari != -1:
-		var r := jari_radius_stik()
-		kanvas.draw_circle(stik_pusat, r, Color(1, 1, 1, 0.16))
-		kanvas.draw_arc(stik_pusat, r, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 3.0)
-		var knob := stik_pusat + Vector2(clampf(stik_posisi.x - stik_pusat.x, -r, r), 0.0)
-		kanvas.draw_circle(knob, 34.0 * s, Color(1, 1, 1, 0.65))
+		Tema.stik(kanvas, stik_pusat, r, Vector2(clampf(stik_posisi.x - stik_pusat.x, -r, r), 0.0), 36.0 * s, true)
 	else:
-		var u := get_viewport().get_visible_rect().size
-		var p := Vector2(150.0 * s, u.y - 130.0 * s)
-		kanvas.draw_arc(p, jari_radius_stik(), 0.0, TAU, 48, Color(1, 1, 1, 0.25), 3.0)
-		kanvas.draw_circle(p, 34.0 * s, Color(1, 1, 1, 0.25))
-	_tombol("gas", "GAS", Color("22c55e"), jari_gas != -1, 1.0)
-	_tombol("rem", "REM", Color("ef4444"), jari_rem != -1, 1.0)
-	_tombol("drift", "DRIFT", Color("f59e0b"), jari_drift != -1, 1.0)
+		Tema.stik(kanvas, Vector2(150.0 * s + Tema.aman().x, get_viewport().get_visible_rect().size.y - 130.0 * s), r, Vector2.ZERO, 36.0 * s, false)
+	_tombol("gas", Istilah.GAS, Color("16a34a"), jari_gas != -1)
+	_tombol("rem", Istilah.REM, Color("dc2626"), jari_rem != -1)
+	_tombol("drift", Istilah.SELIP, Color("d97706"), jari_drift != -1)
 
-func _tombol(nama: String, teks: String, warna: Color, ditekan: bool, tembus: float) -> void:
+func _tombol(nama: String, teks: String, warna: Color, ditekan: bool) -> void:
 	var p := posisi_tombol(nama)
-	var r := radius_tombol(nama)
-	var isi := warna
-	isi.a = (0.75 if ditekan else 0.4) * tembus
-	kanvas.draw_circle(p, r, isi)
-	var garis := Color(1, 1, 1, 0.8 * tembus)
-	kanvas.draw_arc(p, r, 0.0, TAU, 40, garis, 4.0)
-	var font := ThemeDB.fallback_font
-	var ukuran := int(26.0 * _skala())
-	var lebar := font.get_string_size(teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x
-	kanvas.draw_string(font, p + Vector2(-lebar / 2.0, ukuran * 0.35), teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran, Color(1, 1, 1, tembus))
+	Tema.bulatan(kanvas, p, radius_tombol(nama), warna, ditekan)
+	Tema.teks_tengah(kanvas, p, teks, int((30.0 if nama == "gas" else 23.0) * _skala()))
+	Tema.lencana_tombol(kanvas, p + Vector2(0, radius_tombol(nama) * 0.6), PengawasInput.petunjuk(nama), int(18.0 * _skala()))

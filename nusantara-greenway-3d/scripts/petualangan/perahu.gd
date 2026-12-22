@@ -20,6 +20,7 @@ const PUTAR := 1.45
 const ARUS := 0.9
 const JARI_TABRAK := 2.2
 const JARI_ANTAR := 1.55
+const JARI_CADIK := 1.95
 const LEBAR_MIN_ALUR := 9.0
 const PEGAS := 45.0
 const REDAM := 8.0
@@ -88,18 +89,7 @@ static func gelombang(x: float, z: float, t: float) -> float:
 	return 0.05 * sin(0.55 * x + 1.2 * t) + 0.04 * sin(0.8 * z - 0.9 * t + 1.3) + 0.025 * sin(1.7 * (x + z) + 2.1 * t)
 
 static func tekstur_buih() -> GradientTexture2D:
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.add_point(0.45, Color(1, 1, 1, 0.55))
-	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(1.0, 0.5)
-	t.width = 64
-	t.height = 64
-	return t
+	return EfekBenturan.tekstur_bulat()
 
 static func laju_maks(turbo := false) -> float:
 	var d := DORONG * (KALI_TURBO if turbo else 1.0)
@@ -231,24 +221,26 @@ func _bangun_model() -> void:
 	for z: float in [-PANJANG / 2.0 + 1.25, 0.2, 1.35]:
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 0.14, z)), Vector3(LEBAR * 0.8, 0.07, 0.32), Color("6b4a2b"))
 	var haluan := Vector3(0, kanan[stasiun].y, PANJANG / 2.0)
-	Rakit.tabung(st, [haluan + Vector3(0, -0.05, -0.15), haluan + Vector3(0, 0.25, 0.12), haluan + Vector3(0, 0.62, 0.18)], [0.08, 0.07, 0.04], 5, merah, Color("e0a526"))
+	Rakit.tabung(st, [haluan + Vector3(0, -0.05, -0.15), haluan + Vector3(0, 0.25, 0.12), haluan + Vector3(0, 0.62, 0.18)], [0.08, 0.07, 0.04], 10, merah, Color("e0a526"))
 	var belakang := Vector3(0, kanan[0].y, -PANJANG / 2.0)
-	Rakit.tabung(st, [belakang + Vector3(0, -0.05, 0.12), belakang + Vector3(0, 0.22, -0.08), belakang + Vector3(0, 0.45, -0.1)], [0.08, 0.07, 0.04], 5, merah, Color("e0a526"))
+	Rakit.tabung(st, [belakang + Vector3(0, -0.05, 0.12), belakang + Vector3(0, 0.22, -0.08), belakang + Vector3(0, 0.45, -0.1)], [0.08, 0.07, 0.04], 10, merah, Color("e0a526"))
 	for s: float in [-1.0, 1.0]:
 		var p := Vector3(s * 0.33, 0.42, PANJANG / 2.0 - 0.75)
 		var luar := Vector3(s, 0.1, 0.15).normalized()
 		var b := Basis(luar.cross(Vector3.UP).normalized(), Vector3.UP, luar)
 		if b.determinant() < 0.0:
 			b.x = -b.x
-		Rakit.kotak(st, Transform3D(b, p + luar * 0.02), Vector3(0.3, 0.17, 0.02), Color.WHITE)
-		Rakit.kotak(st, Transform3D(b, p + luar * 0.035), Vector3(0.12, 0.13, 0.02), Color("111111"))
+		for lapis: Array in [[0.17, 0.0, Color("f8f8f4")], [0.088, 0.012, Color("15181d")], [0.03, 0.022, Color("ffffff")]]:
+			var geser := (b.x * 0.028 + b.y * 0.03) if float(lapis[0]) < 0.05 else Vector3.ZERO
+			var t_mata := Transform3D(Basis(b.x * (1.0 if float(lapis[0]) > 0.1 else 0.85), luar, b.y * (0.62 if float(lapis[0]) > 0.1 else 0.9)), p + luar * (0.012 + float(lapis[1])) + geser)
+			Rakit.putar(st, t_mata, [Vector2(float(lapis[0]), -0.02), Vector2(float(lapis[0]), 0.004), Vector2(float(lapis[0]) * 0.8, 0.014), Vector2(0.0, 0.018)], 18, Color(lapis[2], 0.2))
 	var bambu := Color("c9b26a")
 	for s: float in [-1.0, 1.0]:
 		var x := s * 1.95
-		Rakit.tabung(st, [Vector3(x, 0.16, -1.85), Vector3(x, 0.03, -1.4), Vector3(x, 0.03, 1.4), Vector3(x, 0.18, 1.9)], [0.07, 0.08, 0.08, 0.06], 6, bambu)
+		Rakit.tabung(st, [Vector3(x, 0.16, -1.85), Vector3(x, 0.03, -1.4), Vector3(x, 0.03, 1.4), Vector3(x, 0.18, 1.9)], [0.07, 0.08, 0.08, 0.06], 10, bambu)
 		for z: float in [-0.95, 0.95]:
-			Rakit.tabung(st, [Vector3(0, 0.42, z), Vector3(x * 0.55, 0.36, z), Vector3(x, 0.12, z)], [0.045, 0.045, 0.04], 5, Color("a38a4c"))
-	var mi := Rakit.pasang(badan, st, Rakit.bahan_warna(0.72, true))
+			Rakit.tabung(st, [Vector3(0, 0.42, z), Vector3(x * 0.55, 0.36, z), Vector3(x, 0.12, z)], [0.045, 0.045, 0.04], 8, Color("a38a4c"))
+	var mi := Rakit.pasang(badan, st, BahanAlam.kayu(0.72, true))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	bendera = Node3D.new()
 	bendera.position = haluan + Vector3(0, 0.6, 0.18)
@@ -288,18 +280,7 @@ func _partikel_air(jumlah: int, umur: float) -> CPUParticles3D:
 	p.lifetime = umur
 	p.local_coords = false
 	p.emitting = false
-	var bola := SphereMesh.new()
-	bola.radius = 0.5
-	bola.height = 1.0
-	bola.radial_segments = 6
-	bola.rings = 3
-	var bahan := StandardMaterial3D.new()
-	bahan.albedo_color = Color(0.86, 0.95, 1.0, 0.8)
-	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bahan.vertex_color_use_as_albedo = true
-	bola.material = bahan
-	p.mesh = bola
+	p.mesh = EfekBenturan.butiran(1.5, Color(0.9, 0.97, 1.0, 0.95))
 	var pudar := Gradient.new()
 	pudar.set_color(0, Color(1, 1, 1, 0.9))
 	pudar.set_color(1, Color(1, 1, 1, 0.0))
@@ -365,11 +346,7 @@ func _bangun_efek() -> void:
 	ekor.scale_amount_max = 0.2
 	add_child(ekor)
 	asap = _partikel_air(18, 1.4)
-	var bahan_asap := ((asap.mesh as SphereMesh).material as StandardMaterial3D).duplicate() as StandardMaterial3D
-	bahan_asap.albedo_color = Color(0.55, 0.55, 0.58, 0.5)
-	var bola_asap := (asap.mesh as SphereMesh).duplicate() as SphereMesh
-	bola_asap.material = bahan_asap
-	asap.mesh = bola_asap
+	asap.mesh = EfekBenturan.butiran(1.9, Color(0.6, 0.6, 0.63, 0.55))
 	asap.direction = Vector3(0, 1, -0.3)
 	asap.spread = 12.0
 	asap.gravity = Vector3(0, 0.6, 0)
@@ -733,11 +710,14 @@ static func tabrak_antar(a: Perahu, b: Perahu) -> float:
 		return 0.0
 	var d := Vector2(b.global_position.x - a.global_position.x, b.global_position.z - a.global_position.z)
 	var jarak := d.length()
-	var batas := JARI_ANTAR * 2.0
-	if jarak >= batas or jarak < 0.001:
+	if jarak >= JARI_CADIK * 2.0 or jarak < 0.001:
 		return 0.0
 	var n2 := d / jarak
 	var n := Vector3(n2.x, 0, n2.y)
+	var sejajar := n.dot(a.maju())
+	var batas := lerpf(JARI_CADIK, JARI_ANTAR, minf(absf(sejajar) * 1.6, 1.0)) * 2.0
+	if jarak >= batas:
+		return 0.0
 	var geser := (batas - jarak) / 2.0
 	a.global_position -= n * geser
 	b.global_position += n * geser

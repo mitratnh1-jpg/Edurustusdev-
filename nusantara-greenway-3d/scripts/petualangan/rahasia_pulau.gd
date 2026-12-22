@@ -60,7 +60,7 @@ func _mesh_kerang() -> ArrayMesh:
 		Rakit.segi3(st, pangkal, b, c, Vector3.FORWARD, EMAS.darkened(0.15))
 	Rakit.kotak(st, Transform3D(Basis(), Vector3(0, -0.02, 0)), Vector3(0.14, 0.08, 0.06), EMAS.darkened(0.1))
 	var mesh := ArrayMesh.new()
-	st.commit(mesh)
+	Rakit.selesai(st, mesh)
 	mesh.surface_set_material(0, _bahan_emas())
 	return mesh
 
@@ -77,17 +77,7 @@ func _partikel_kilau(jumlah: int, luas: float) -> CPUParticles3D:
 	c.gravity = Vector3.ZERO
 	c.scale_amount_min = 0.4
 	c.scale_amount_max = 1.0
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.12, 0.12)
-	var b := StandardMaterial3D.new()
-	b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	b.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	b.albedo_texture = Perahu.tekstur_buih()
-	b.albedo_color = Color("ffe9a8")
-	b.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	qm.material = b
-	c.mesh = qm
+	c.mesh = EfekBenturan.butiran(0.2, Color("ffe9a8"), true)
 	return c
 
 func _bangun_kerang() -> void:
@@ -120,7 +110,7 @@ func _bangun_peti() -> void:
 	for x: float in [-0.42, 0.42]:
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(x, 0.3, 0)), Vector3(0.09, 0.62, 0.72), EMAS.darkened(0.2))
 	Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 0.45, 0.36)), Vector3(0.18, 0.2, 0.04), EMAS)
-	Rakit.pasang(peti, st, Rakit.bahan_warna(0.7))
+	Rakit.pasang(peti, st, BahanAlam.kayu(0.7))
 	tutup = Node3D.new()
 	tutup.position = Vector3(0, 0.6, -0.35)
 	peti.add_child(tutup)
@@ -128,7 +118,7 @@ func _bangun_peti() -> void:
 	Rakit.kotak(tst, Transform3D(Basis(), Vector3(0, 0.12, 0.35)), Vector3(1.14, 0.24, 0.74), KAYU.lightened(0.08))
 	for x: float in [-0.42, 0.42]:
 		Rakit.kotak(tst, Transform3D(Basis(), Vector3(x, 0.12, 0.35)), Vector3(0.09, 0.26, 0.76), EMAS.darkened(0.2))
-	Rakit.pasang(tutup, tst, Rakit.bahan_warna(0.7))
+	Rakit.pasang(tutup, tst, BahanAlam.kayu(0.7))
 	var isi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.2
@@ -242,23 +232,24 @@ func _ambil_kerang(d: Dictionary) -> void:
 	ledak.emitting = true
 	get_tree().create_timer(2.0).timeout.connect(ledak.queue_free)
 	var n := kerang_terkumpul()
+	var dapat := XP_KERANG
 	if petualangan != null:
-		petualangan.tambah_xp(XP_KERANG)
+		dapat = petualangan.tambah_xp(XP_KERANG, "pulau.kerang%d" % n)
 	if suara != null:
 		suara.bunyi("benar", -5.0, 1.0 + float(n) * 0.06)
 	pemain.reaksi("gembira", 0.8)
 	if n >= JUMLAH_KERANG:
 		if petualangan != null:
-			petualangan.tambah_xp(XP_KALUNG)
+			dapat = petualangan.tambah_xp(XP_KALUNG, "pulau.kalung")
 			if not petualangan.artefak.has("kalung_kerang"):
 				petualangan.artefak.append("kalung_kerang")
 				petualangan.simpan()
 		if layar != null:
-			layar.umumkan("Kalung Kerang Emas!", "Kelima kerang emas terkumpul (+%d XP). Kerang dan siput laut membentuk cangkang dari kalsium karbonat yang mereka ambil dari air laut." % XP_KALUNG, 5.5)
+			layar.umumkan("Kalung Kerang Emas!", "%s Kerang dan siput laut membentuk cangkang dari kalsium karbonat yang mereka ambil dari air laut." % Istilah.pengalaman(dapat), 5.5)
 		if suara != null:
 			suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
 	elif layar != null:
-		layar.umumkan("Kerang emas %d/%d" % [n, JUMLAH_KERANG], "+%d XP. Kerang lain tersebar di pantai pulau." % XP_KERANG, 2.2)
+		layar.umumkan("Kerang emas %d/%d" % [n, JUMLAH_KERANG], "%s Kerang lain tersebar di pantai pulau." % Istilah.pengalaman(dapat), 2.2)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 
@@ -284,26 +275,30 @@ func buka_peti() -> void:
 	tw.tween_property(tutup, "rotation:x", -1.9, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var kompas := peti.get_node("Kompas") as Node3D
 	tw.tween_property(kompas, "position:y", 1.6, 0.6).set_trans(Tween.TRANS_SINE)
-	await tw.finished
+	var adegan := Adegan.mulai(self, "pulau.peti", petualangan, kamera)
+	await adegan.tuntas(tw)
 	kilau.emitting = false
+	var dapat := XP_PETI
 	if petualangan != null:
-		petualangan.tambah_xp(XP_PETI)
+		dapat = petualangan.tambah_xp(XP_PETI, "pulau.peti")
 		if not petualangan.artefak.has("kompas_kuno"):
 			petualangan.artefak.append("kompas_kuno")
 			petualangan.simpan()
 	if layar != null:
-		layar.umumkan("Rahasia ditemukan: Kompas Kuno!", "+%d XP. Pelaut Nusantara dahulu membaca arah dari bintang, angin, dan arus laut. Kompas memakai jarum magnet yang selalu menunjuk ke arah utara-selatan bumi." % XP_PETI, 6.5)
+		layar.umumkan("Rahasia ditemukan: Kompas Kuno!", "%s Pelaut Nusantara dahulu membaca arah dari bintang, angin, dan arus laut. Kompas memakai jarum magnet yang selalu menunjuk ke arah utara-selatan bumi." % Istilah.pengalaman(dapat), 6.5)
 		if petualangan != null:
 			layar.xp(petualangan.xp)
 	if suara != null:
 		suara.bunyi("selesai", -5.0)
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
-	await get_tree().create_timer(2.2).timeout
+	await adegan.tunggu(2.2)
 	kompas.visible = false
 	kompas.position.y = 0.55
 	if not aktif or pemain == null:
+		adegan.batal()
 		sibuk = false
 		return
+	adegan.selesai()
 	pemain.terkunci = false
 	pemain.ekspresi = "santai"
 	pemain.reaksi("gembira", 2.0)

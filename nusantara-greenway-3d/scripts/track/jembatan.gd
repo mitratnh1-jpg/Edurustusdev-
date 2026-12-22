@@ -73,7 +73,7 @@ static func titik_pantai(t: float, y: float, geser := 0.0) -> Vector3:
 func _buat_dek() -> void:
 	var st := Rakit.baru()
 	Jembatan.dek(st, trek, trek.jembatan_awal, trek.jembatan_akhir, true)
-	var mi := Rakit.pasang(self, st, Rakit.bahan_warna(0.85, true))
+	var mi := Rakit.pasang(self, st, BahanAlam.batu(0.85, true, 0.0))
 	mi.name = "Dek"
 
 static func dek(st: SurfaceTool, trek: TrackBuilder, a0: int, a1: int, kaki_lengkung: bool) -> void:
@@ -88,8 +88,8 @@ static func dek(st: SurfaceTool, trek: TrackBuilder, a0: int, a1: int, kaki_leng
 			var tj := pj + kj * s * TEPI_DEK
 			Rakit.segi4(st, ti + Vector3.UP * 0.25, tj + Vector3.UP * 0.25, tj + Vector3.DOWN * 0.6, ti + Vector3.DOWN * 0.6, ki * s, BETON)
 			Rakit.segi4(st, ti + Vector3.DOWN * 0.6, tj + Vector3.DOWN * 0.6, tj + Vector3.DOWN * TEBAL_DEK, ti + Vector3.DOWN * TEBAL_DEK, ki * s, Color("e2e1dc"))
-			var dalam_i := pi + ki * s * (TrackBuilder.LEBAR / 2.0 + 0.45)
-			var dalam_j := pj + kj * s * (TrackBuilder.LEBAR / 2.0 + 0.45)
+			var dalam_i := pi + ki * s * (TrackBuilder.LEBAR / 2.0 + 0.55)
+			var dalam_j := pj + kj * s * (TrackBuilder.LEBAR / 2.0 + 0.55)
 			Rakit.segi4(st, dalam_i + Vector3.UP * 0.25, dalam_j + Vector3.UP * 0.25, tj + Vector3.UP * 0.25, ti + Vector3.UP * 0.25, Vector3.UP, Color("d8d5cd"))
 		Rakit.segi4(st, pi - ki * TEPI_DEK + Vector3.DOWN * TEBAL_DEK, pj - kj * TEPI_DEK + Vector3.DOWN * TEBAL_DEK, pj + kj * TEPI_DEK + Vector3.DOWN * TEBAL_DEK, pi + ki * TEPI_DEK + Vector3.DOWN * TEBAL_DEK, Vector3.DOWN, BETON_GELAP)
 		if (i - a0) % 2 == 0:
@@ -165,7 +165,7 @@ static func papan_nama(induk: Node3D, papan: Vector3, k: Vector3, teks: String) 
 	for x in [-1.5, 1.5]:
 		Rakit.kotak(st, Transform3D(b, papan + b * Vector3(x, 1.3, 0)), Vector3(0.12, 2.6, 0.12), Color("6b7280"))
 	Rakit.kotak(st, Transform3D(b, papan + Vector3.UP * 2.9), Vector3(3.8, 1.1, 0.1), Color("1f5f3a"))
-	Rakit.pasang(induk, st, Rakit.bahan_warna(0.6, true))
+	Rakit.pasang(induk, st, BahanAlam.kayu(0.6, true))
 	for balik in [false, true]:
 		var l := Label3D.new()
 		l.text = teks
@@ -276,8 +276,8 @@ func _buat_sungai() -> void:
 			samping2 = (jalur[i + 2] - a).normalized().cross(Vector3.UP).normalized()
 		var lw := lebar[i] / 2.0
 		var lw2 := lebar[i + 1] / 2.0
-		var lt := lw + 4.5
-		var lt2 := lw2 + 4.5
+		var lt := lw + 3.5
+		var lt2 := lw2 + 3.5
 		var wa := Color(warna[i], 1, 1)
 		var wb := Color(warna[i + 1], 1, 1)
 		var p0 := a - samping * lw + naik
@@ -290,7 +290,7 @@ func _buat_sungai() -> void:
 		if Jembatan.jarak_laut(a.x, a.z) < -8.0:
 			Rakit.segi4(tepian, a - samping * lt + Vector3.UP * 0.18, b - samping2 * lt2 + Vector3.UP * 0.18, b + samping2 * lt2 + Vector3.UP * 0.18, a + samping * lt + Vector3.UP * 0.18, Vector3.UP, Color("6e5636"))
 		if i % 2 == 0:
-			hindari.append(Vector3(a.x, a.z, lt + 4.0))
+			hindari.append(Vector3(a.x, a.z, lw + 8.5))
 	var m_air := Rakit.pasang(self, air, BahanAlam.sungai())
 	m_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m_air.name = "Sungai"
@@ -332,30 +332,20 @@ func _buat_hulu() -> void:
 		Rakit.segi4(anak, a - samping * wa, b - samping * wb, b + samping * wb, a + samping * wa, Vector3.UP, Color.WHITE)
 	var m_anak := Rakit.pasang(self, anak, BahanAlam.sungai())
 	m_anak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var terjun := SurfaceTool.new()
-	terjun.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tingkat := [6, 5, 4, 3]
-	var jalur_terjun: Array[Vector3] = []
-	for j in tingkat:
+	var jalur_terjun := []
+	var lebar_terjun := []
+	for j in [2, 3, 4, 5, 6]:
 		var t := float(j) / float(cincin)
-		jalur_terjun.append(pusat + keluar * JARI_SUMBER * t + Vector3.UP * (EnvironmentBuilder.tinggi_dasar_lembah(TINGGI_SUMBER, t) + 0.7))
-	for i in jalur_terjun.size() - 1:
-		var a := jalur_terjun[i]
-		var b := jalur_terjun[i + 1]
-		var va := float(i) / float(jalur_terjun.size() - 1)
-		var vb := float(i + 1) / float(jalur_terjun.size() - 1)
-		var w := 1.6
-		var susun := [[a - samping * w, Vector2(0, va)], [b - samping * w, Vector2(0, vb)], [b + samping * w, Vector2(1, vb)], [a - samping * w, Vector2(0, va)], [b + samping * w, Vector2(1, vb)], [a + samping * w, Vector2(1, va)]]
-		for v in susun:
-			terjun.set_uv(v[1])
-			terjun.add_vertex(v[0])
+		var dalam := smoothstep(0.18, 0.5, t)
+		jalur_terjun.append(pusat + keluar * JARI_SUMBER * t + Vector3.UP * (EnvironmentBuilder.tinggi_dasar_lembah(TINGGI_SUMBER, t) + lerpf(0.7, 2.6, dalam)))
+		lebar_terjun.append(lerpf(1.2, 3.4, dalam))
 	var m_terjun := MeshInstance3D.new()
-	m_terjun.mesh = terjun.commit()
+	m_terjun.mesh = Rakit.pita_air(jalur_terjun, lebar_terjun, samping)
 	m_terjun.material_override = BahanAlam.air_terjun()
 	m_terjun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m_terjun.name = "AirTerjunHulu"
 	add_child(m_terjun)
-	penanda["mata_air"] = jalur_terjun[jalur_terjun.size() - 1]
+	penanda["mata_air"] = jalur_terjun[1]
 
 func _buat_laut() -> void:
 	var y := trek.tanah_y()
@@ -408,7 +398,7 @@ func _buat_laut() -> void:
 	m_pasir.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m_pasir.name = "Pantai"
 	var m_ombak := MeshInstance3D.new()
-	m_ombak.mesh = ombak.commit()
+	m_ombak.mesh = Rakit.selesai(ombak)
 	m_ombak.material_override = BahanAlam.ombak()
 	m_ombak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m_ombak.name = "Ombak"
@@ -451,7 +441,7 @@ func _buat_perahu(air_y: float) -> void:
 		letak.append(Transform3D(Basis(Vector3.UP, atan2(-arah.x, -arah.z) + PI / 2.0), Vector3(q.x, air_y + 0.04, q.z) + samping * lw * (1.0 if f < 0.1 else -1.0)))
 	for k in letak.size():
 		_perahu(st, layar, letak[k], warna[k % warna.size()], k % 2 == 0)
-	var m := Rakit.pasang(self, st, Rakit.bahan_warna(0.7, true))
+	var m := Rakit.pasang(self, st, BahanAlam.kayu(0.7, true))
 	m.name = "Perahu"
 	Rakit.pasang(self, layar, Rakit.bahan_warna(0.9, true))
 	penanda["perahu"] = letak.size()

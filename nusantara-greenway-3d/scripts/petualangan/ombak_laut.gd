@@ -47,6 +47,8 @@ func siapkan(y: float) -> void:
 	sh.code = _kode()
 	bahan = ShaderMaterial.new()
 	bahan.shader = sh
+	bahan.set_shader_parameter("tekstur_derau", BahanAlam.tekstur_derau())
+	bahan.set_shader_parameter("tekstur_riak", BahanAlam.tekstur_riak())
 	var a := Jembatan.arah_laut()
 	bahan.set_shader_parameter("d1", _d1)
 	bahan.set_shader_parameter("d2", _d2)
@@ -84,12 +86,10 @@ uniform float pantai = 330.0;
 varying vec3 dunia;
 varying vec3 n_dunia;
 varying float puncak;
-" + BahanAlam.DERAU + BahanAlam.LAGUNA + "
+varying vec3 warna_air;
+" + BahanAlam.DERAU + BahanAlam.RIAK + BahanAlam.LAGUNA + BahanAlam.RIAK_LAUT + "
 float gel(vec2 p, float t) {
 	return 0.55 * sin(%f * dot(p, d1) - 1.1 * t) + 0.3 * sin(%f * dot(p, d2) - 1.6 * t + 1.7) + 0.15 * sin(%f * dot(p, d3) - 2.3 * t + 0.6);
-}
-float riak(vec2 p, float t) {
-	return derau(p * 0.06 + vec2(t * 0.05, t * 0.03)) * 1.0 + derau(p * 0.21 - vec2(t * 0.11, -t * 0.07)) * 0.45 + derau(p * 0.8 + vec2(t * 0.3, t * 0.2)) * 0.15;
 }
 vec3 warna_baris(vec2 p) {
 	float t = -p.x * arah_laut.y + p.y * arah_laut.x;
@@ -113,16 +113,15 @@ void vertex() {
 	NORMAL = n_dunia;
 	puncak = g * smoothstep(0.15, 0.6, a);
 	dunia = w;
+	warna_air = warna_laguna(linier(warna_baris(w.xz)), w.xz);
 }
 void fragment() {
 	vec2 p = dunia.xz;
-	float h0 = riak(p, TIME);
-	float hx = riak(p + vec2(0.6, 0.0), TIME);
-	float hz = riak(p + vec2(0.0, 0.6), TIME);
-	vec3 n = normalize(n_dunia + vec3((h0 - hx) * 0.9, 0.0, (h0 - hz) * 0.9));
+	vec2 l = lereng_laut(p, TIME);
+	vec3 n = normalize(n_dunia + vec3(l.x, 0.0, l.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 dasar = warna_laguna(linier(warna_baris(p)) * (0.92 + 0.16 * derau(p * 0.02)), p);
+	vec3 dasar = warna_air * (0.92 + 0.16 * derau(p * 0.02));
 	float buih = smoothstep(0.72, 0.95, puncak) * smoothstep(0.35, 0.75, derau(p * 0.45 + vec2(waktu * 0.4, 0.0)));
 	dasar = mix(dasar, mix(dasar, vec3(0.5, 0.62, 0.66), 0.5), smoothstep(0.3, 1.0, puncak) * 0.35);
 	ALBEDO = mix(mix(dasar, vec3(0.36, 0.5, 0.64), fres * 0.35), vec3(0.9, 0.94, 0.95), buih * 0.85);

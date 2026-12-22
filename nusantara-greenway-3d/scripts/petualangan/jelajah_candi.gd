@@ -11,6 +11,7 @@ const CINCIN := [[10.5, 16], [8.0, 12], [5.6, 8]]
 const PROFIL_STUPA := [Vector2(0, 0), Vector2(1.1, 0), Vector2(1.25, 0.5), Vector2(1.2, 1.2), Vector2(0.9, 1.8), Vector2(0.5, 2.1), Vector2(0.2, 2.2), Vector2(0.14, 2.9), Vector2(0, 3.1)]
 const JARI_AREA := 44.0
 const LEBAR_JALAN := 3.0
+const TEBAL_JALAN := Vector2(0.04, 0.08)
 const TINGGI_ANAK := 0.26
 const SUDUT_TANGGA_BAWAH := 32.0
 const RADIUS_TITIK := 1.6
@@ -18,7 +19,6 @@ const XP_TITIK := 20
 const XP_SELESAI := 30
 const BATU := Color("8e8679")
 const BATU_GELAP := Color("5c564d")
-const RELIEF := Color("9a917f")
 const EMAS := Color("fbbf24")
 
 var trek: TrackBuilder
@@ -32,6 +32,8 @@ var y0 := 0.0
 var y_atas := 0.0
 var profil: Array[Vector2] = []
 var jalan := PackedVector3Array()
+var muka_dekat := PackedVector3Array()
+var muka_jalan := PackedVector3Array()
 var titik: Array[Dictionary] = []
 var penanda: Array[Node3D] = []
 var pemain: KarakterJalan
@@ -98,7 +100,7 @@ func titik_sumbu(r: float, h: float, geser := 0.0) -> Vector3:
 	return c + depan * r + samping * geser + Vector3.UP * h
 
 func tinggi_bukit(x: float, z: float) -> float:
-	var f := lingkungan.bukit_candi
+	var f := muka_dekat
 	var asal := Vector3(x, 500.0, z)
 	var terbaik := tanah
 	var i := 0
@@ -115,6 +117,19 @@ func tinggi_bukit(x: float, z: float) -> float:
 		if kena != null:
 			terbaik = maxf(terbaik, (kena as Vector3).y)
 	return terbaik
+
+func _saring_bukit() -> void:
+	var kotak := Rect2(c.x, c.z, 0.0, 0.0)
+	for q in jalur_datar(trek):
+		kotak = kotak.expand(Vector2(q.x, q.z))
+	kotak = kotak.grow(LEBAR_JALAN + 2.0)
+	var f := lingkungan.bukit_candi
+	muka_dekat.clear()
+	for i in range(0, f.size() - 2, 3):
+		var a := Vector2(f[i].x, f[i].z)
+		var segi := Rect2(a, Vector2.ZERO).expand(Vector2(f[i + 1].x, f[i + 1].z)).expand(Vector2(f[i + 2].x, f[i + 2].z))
+		if kotak.intersects(segi, true):
+			muka_dekat.append_array([f[i], f[i + 1], f[i + 2]])
 
 func tinggi_tangga(r: float) -> float:
 	for k in profil.size() - 1:
@@ -134,13 +149,13 @@ func bangun(t: TrackBuilder, ling: EnvironmentBuilder, jal: JalurCandi) -> void:
 	tanah = t.tanah_y()
 	y0 = tanah + TINGGI_BATUR
 	y_atas = y0 + TINGGI_TERAS * float(JUMLAH_TERAS)
+	_saring_bukit()
 	_rancang_profil()
 	_rancang_jalan()
 	var st := Rakit.baru()
 	_bangun_jalan(st)
 	_bangun_tangga(st)
-	_bangun_relief(st)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.92, true))
+	Rakit.pasang(self, st, BahanAlam.batu(0.92, true))
 	_bangun_tabrakan()
 	_rancang_titik()
 	_bangun_penanda()
@@ -166,21 +181,38 @@ func _rancang_jalan() -> void:
 	var kaki := titik_sumbu(profil[0].x + 0.5, 0.0)
 	datar.set(datar.size() - 1, Vector3(kaki.x, 0, kaki.z))
 	for q in datar:
-		jalan.append(Vector3(q.x, tinggi_bukit(q.x, q.z) + 0.08, q.z))
+		jalan.append(Vector3(q.x, tinggi_bukit(q.x, q.z) + _tebal_jalan(float(jalan.size())), q.z))
+
+func _tebal_jalan(ruas: float) -> float:
+	return lerpf(TEBAL_JALAN.x, TEBAL_JALAN.y, smoothstep(0.0, 3.0, ruas))
 
 func _bangun_jalan(st: SurfaceTool) -> void:
+	var w := LEBAR_JALAN / 2.0
+	var lintang := [-w - 0.1, -w, 0.0, w, w + 0.1]
+	var baris := []
 	for k in jalan.size() - 1:
-		var a := jalan[k]
-		var b := jalan[k + 1]
-		var arah := b - a
-		arah.y = 0.0
-		arah = arah.normalized()
-		var sm := arah.cross(Vector3.UP)
-		var w := LEBAR_JALAN / 2.0
-		var warna := Color("8a8274") if k % 2 == 0 else Color("837b6e")
-		Rakit.segi4(st, a - sm * w, a + sm * w, b + sm * w, b - sm * w, Vector3.UP, warna)
-		for s: float in [-1.0, 1.0]:
-			Rakit.balok(st, a + sm * s * (w + 0.1) + Vector3.UP * 0.05, b + sm * s * (w + 0.1) + Vector3.UP * 0.05, 0.22, 0.16, BATU_GELAP)
+		var sa := Rakit.samping_jalan(jalan, k)
+		var sb := Rakit.samping_jalan(jalan, k + 1)
+		var pecah := 3 if k < jalan.size() - 2 else 4
+		for u in pecah:
+			var f := float(u) / float(pecah if k < jalan.size() - 2 else pecah - 1)
+			var p := jalan[k].lerp(jalan[k + 1], f)
+			var sm := sa.lerp(sb, f)
+			var isi := PackedVector3Array()
+			for g: float in lintang:
+				var q := p + sm * g
+				isi.append(Vector3(q.x, tinggi_bukit(q.x, q.z) + _tebal_jalan(float(k) + f), q.z))
+			isi.append(Vector3(k, 0, 0))
+			baris.append(isi)
+	for i in baris.size() - 1:
+		var a: PackedVector3Array = baris[i]
+		var b: PackedVector3Array = baris[i + 1]
+		var warna := Color("8a8274") if int(a[5].x) % 2 == 0 else Color("837b6e")
+		for j in [1, 2]:
+			Rakit.segi4(st, a[j], a[j + 1], b[j + 1], b[j], Vector3.UP, warna)
+			muka_jalan.append_array([a[j], a[j + 1], b[j + 1], a[j], b[j + 1], b[j]])
+		for j: int in [0, 4]:
+			Rakit.balok(st, a[j] + Vector3.UP * 0.05, b[j] + Vector3.UP * 0.05, 0.22, 0.16, BATU_GELAP)
 
 func _lebar_ruas(k: int) -> float:
 	return 2.2 if k == profil.size() - 2 else 3.0
@@ -205,21 +237,6 @@ func _bangun_tangga(st: SurfaceTool) -> void:
 			Rakit.kotak(st, Transform3D(basis, titik_sumbu(tengah_r, dasar + tinggi / 2.0)), Vector3(w, tinggi, pijak + 0.02), warna)
 			for s: float in [-1.0, 1.0]:
 				Rakit.kotak(st, Transform3D(basis, titik_sumbu(tengah_r, dasar + (tinggi + 0.3) / 2.0, s * (w / 2.0 + 0.17))), Vector3(0.34, tinggi + 0.3, pijak + 0.02), BATU_GELAP)
-
-func _bangun_relief(st: SurfaceTool) -> void:
-	for data in [[setengah_teras(0) + 0.06, y0 + 1.3, 8.0], [setengah_teras(3) + 0.06, y0 + TINGGI_TERAS * 3.0 + 1.3, -8.0]]:
-		var r: float = data[0]
-		var h: float = data[1]
-		var g: float = data[2]
-		var basis := Basis(samping, Vector3.UP, depan)
-		Rakit.kotak(st, Transform3D(basis, titik_sumbu(r, h, g)), Vector3(4.4, 1.7, 0.12), BATU_GELAP)
-		Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.06, h, g)), Vector3(4.1, 1.45, 0.08), RELIEF)
-		for i in 6:
-			var x := g + (float(i) - 2.5) * 0.66
-			var tinggi := 0.85 if i % 2 == 0 else 0.7
-			Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.12, h - 0.25 + tinggi / 2.0 - 0.3, x)), Vector3(0.26, tinggi, 0.08), RELIEF.darkened(0.25))
-			Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.12, h - 0.25 + tinggi - 0.22, x)), Vector3(0.2, 0.2, 0.08), RELIEF.darkened(0.25))
-		Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.12, h + 0.55, g)), Vector3(3.9, 0.08, 0.08), RELIEF.darkened(0.3))
 
 func _bangun_tabrakan() -> void:
 	var segi := PackedVector3Array()
@@ -249,15 +266,22 @@ func _bangun_tabrakan() -> void:
 	bentuk.backface_collision = true
 	cs.shape = bentuk
 	badan.add_child(cs)
-	if lingkungan.candi_mesh != null:
+	for muka: PackedVector3Array in [lingkungan.candi_muka, muka_jalan]:
+		if muka.is_empty():
+			continue
 		var cs2 := CollisionShape3D.new()
 		var bentuk2 := ConcavePolygonShape3D.new()
-		bentuk2.set_faces(lingkungan.candi_mesh.mesh.get_faces())
+		bentuk2.set_faces(muka)
 		bentuk2.backface_collision = true
 		cs2.shape = bentuk2
-		cs2.transform = lingkungan.candi_mesh.transform
 		badan.add_child(cs2)
 	add_child(badan)
+	for k in profil.size() - 1:
+		var a := profil[k]
+		var b := profil[k + 1]
+		var n := maxi(int(ceil((b.y - a.y) / TINGGI_ANAK)), 1)
+		var turun := (b.y - a.y) / float(n)
+		KarakterJalan.tandai_tangga(badan, Transform3D(Basis(Vector3.UP.cross(depan), Vector3.UP, depan), titik_sumbu(b.x, b.y)), _lebar_ruas(k), (a.x - b.x) / float(n), turun, n, turun - 0.03)
 
 func _stupa_terdekat(cincin: int) -> Vector3:
 	var data: Array = CINCIN[cincin]
@@ -277,20 +301,22 @@ func _stupa_terdekat(cincin: int) -> Vector3:
 func _rancang_titik() -> void:
 	titik.clear()
 	var stupa := _stupa_terdekat(0)
+	var g1 := HiasanCandi.panel_terdekat(0, 8.0)
+	var g2 := HiasanCandi.panel_terdekat(3, -8.0)
 	var r3 := 10.5
 	var h3 := tinggi_tangga(r3)
 	titik.append({
-		"pos": titik_sumbu(31.9, y0, 8.0),
-		"lihat": titik_sumbu(setengah_teras(0), y0 + 1.2, 8.0),
-		"kamera": titik_sumbu(34.6, y0 + 2.1, 5.2),
+		"pos": titik_sumbu(31.9, y0, g1),
+		"lihat": titik_sumbu(setengah_teras(0), y0 + 1.2, g1),
+		"kamera": titik_sumbu(34.6, y0 + 1.9, g1 - 2.2),
 		"judul": "Relief Cerita",
 		"fakta": "Borobudur punya 2.672 panel relief: 1.460 panel cerita dan 1.212 panel hiasan. Relief cerita dibaca searah jarum jam.",
 	})
 	var h2 := y0 + TINGGI_TERAS * 3.0
 	titik.append({
-		"pos": titik_sumbu(22.8, h2, -8.0),
-		"lihat": titik_sumbu(setengah_teras(3), h2 + 1.2, -8.0),
-		"kamera": titik_sumbu(25.6, h2 + 2.1, -5.2),
+		"pos": titik_sumbu(22.8, h2, g2),
+		"lihat": titik_sumbu(setengah_teras(3), h2 + 1.2, g2),
+		"kamera": titik_sumbu(25.6, h2 + 1.9, g2 + 2.2),
 		"judul": "Lorong Teras Bertingkat",
 		"fakta": "Tingkatan candi melambangkan tiga ranah: Kamadhatu di kaki, Rupadhatu di teras persegi, dan Arupadhatu di teras melingkar.",
 	})
@@ -312,41 +338,10 @@ func _rancang_titik() -> void:
 		d["selesai"] = false
 
 func _bangun_penanda() -> void:
-	var cincin := StandardMaterial3D.new()
-	cincin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cincin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cincin.albedo_color = Color(EMAS, 0.42)
-	cincin.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var sinar := StandardMaterial3D.new()
-	sinar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sinar.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sinar.albedo_color = Color(EMAS, 0.22)
-	sinar.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in titik.size():
 		var akar := Node3D.new()
 		akar.position = titik[i]["pos"]
-		var alas := MeshInstance3D.new()
-		var tabung := CylinderMesh.new()
-		tabung.top_radius = RADIUS_TITIK
-		tabung.bottom_radius = RADIUS_TITIK
-		tabung.height = 0.06
-		tabung.radial_segments = 24
-		alas.mesh = tabung
-		alas.material_override = cincin
-		alas.position.y = 0.06
-		akar.add_child(alas)
-		var tiang := MeshInstance3D.new()
-		var t2 := CylinderMesh.new()
-		t2.top_radius = 0.35
-		t2.bottom_radius = 0.6
-		t2.height = 7.0
-		t2.radial_segments = 12
-		t2.cap_top = false
-		t2.cap_bottom = false
-		tiang.mesh = t2
-		tiang.material_override = sinar
-		tiang.position.y = 3.5
-		akar.add_child(tiang)
+		Rakit.suar_tuju(akar, RADIUS_TITIK, 7.0, 0.06, EMAS)
 		var tanda := Label3D.new()
 		tanda.text = str(i + 1)
 		tanda.font_size = 96
@@ -413,7 +408,6 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	antrean.clear()
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.teks_hadiah = "+%d XP." % XP_TITIK
 		panel.teks_lanjut = "Lanjut jelajah"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -498,19 +492,26 @@ func periksa(i: int) -> void:
 	if kamera != null:
 		var tujuan := Transform3D(Basis(), d["kamera"]).looking_at(d["lihat"], Vector3.UP)
 		kamera.sorot(tujuan, 1.3)
+	pemain.lakukan("tunjuk", d["lihat"])
 	if suara != null:
 		suara.bunyi("gerbang", -6.0, 1.1)
 	if layar != null:
 		layar.umumkan("%d. %s" % [i + 1, d["judul"]], d["fakta"], 6.5)
-	await get_tree().create_timer(3.2).timeout
+	var adegan := Adegan.mulai(self, "candi.titik%d" % i, petualangan, kamera)
+	await adegan.tunggu(3.2)
 	if not aktif or titik_aktif != i:
+		adegan.batal()
 		return
+	adegan.selesai()
+	if adegan.dilewati and layar != null:
+		layar.waktu_spanduk = 0.0
 	if pemain != null:
 		pemain.ekspresi = "fokus"
 	var s := _ambil_soal()
 	if s.is_empty():
 		_saat_dijawab(false)
 		return
+	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_TITIK, "candi.titik%d" % i) if petualangan != null else XP_TITIK)
 	panel.tampil(s, "Kuis Candi · Titik %d dari %d" % [i + 1, titik.size()])
 
 func _saat_dijawab(benar: bool) -> void:
@@ -520,13 +521,15 @@ func _saat_dijawab(benar: bool) -> void:
 	titik_aktif = -1
 	titik[i]["selesai"] = true
 	penanda[i].visible = false
-	if benar and petualangan != null:
-		petualangan.tambah_xp(XP_TITIK)
+	if petualangan != null:
+		if not panel.soal.is_empty():
+			petualangan.catat_jawaban(benar)
+		petualangan.tambah_xp(Petualangan.bagian(XP_TITIK, panel.salah_kali), "candi.titik%d" % i)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	if pemain != null:
 		pemain.ekspresi = "santai"
-		pemain.reaksi("gembira" if benar else "kecewa", 2.2)
+		pemain.reaksi("gembira", 2.2)
 		pemain.terkunci = false
 	if kamera != null and pemain != null:
 		kamera.ikuti(pemain, kamera.global_transform, kamera.yaw, 1.0)
@@ -537,12 +540,13 @@ func _saat_dijawab(benar: bool) -> void:
 func _tamatkan() -> void:
 	tamat = true
 	aktif = false
+	var dapat := XP_SELESAI
 	if petualangan != null:
-		petualangan.tambah_xp(XP_SELESAI)
+		dapat = petualangan.tambah_xp(XP_SELESAI, "candi.selesai")
 		petualangan.capai("dermaga")
 	if suara != null:
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
-		layar.umumkan("Candi selesai dijelajahi!", "+%d XP. Dari puncak terlihat sungai di kejauhan. Perjalanan berikutnya: turun ke dermaga hulu." % XP_SELESAI, 6.0)
+		layar.umumkan("Candi selesai dijelajahi!", "%s Dari puncak terlihat sungai di kejauhan. Perjalanan berikutnya: turun ke dermaga hulu." % Istilah.pengalaman(dapat), 6.0)
 	selesai.emit()

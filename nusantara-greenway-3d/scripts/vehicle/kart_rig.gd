@@ -7,6 +7,7 @@ const LEBAR_RODA := 0.24
 const PUTAR_KEMUDI_MAKS := 0.48
 const MIRING_MAKS := 0.12
 const SKALA_MODEL := 1.12
+const PEKAT_BAYANGAN := 0.7
 
 const WARNA_RAMBUT := "39251f"
 const WARNA_KULIT := "f2c5a5"
@@ -38,7 +39,8 @@ var bahan_wajah: StandardMaterial3D
 var tekstur_wajah: Dictionary = {}
 var nama_wajah := ""
 var api_knalpot: Array[Node3D] = []
-var cahaya_turbo: OmniLight3D
+var cahaya_turbo: MeshInstance3D
+var kuat_turbo := 0.0
 var fase_api := 0.0
 var lampu_rem: Array[MeshInstance3D] = []
 var bayangan: MeshInstance3D
@@ -56,12 +58,22 @@ var model: KartModel
 var ekspresi_paksa := ""
 var waktu_paksa := 0.0
 var fase_goyang := 0.0
+var miring_badan := 0.0
+var fase_getar := 0.0
+var angguk_badan := 0.0
+var laju_lalu := 0.0
+var percepatan := 0.0
+var turun_badan := 0.0
+var laju_turun := 0.0
+var tinggi_tanah := 0.0
+var normal_tanah := Vector3.UP
+var di_tanah := true
 
 func _init(id_sheet := "rutu") -> void:
 	sheet = id_sheet
 
 func _warna(kunci: String) -> Color:
-	var p: Dictionary = PALET.get(sheet, PALET["rutu"])
+	var p: Dictionary = PALET[DaftarKarakter.dasar(sheet)]
 	return Color(p[kunci])
 
 func _bahan(kunci: String, warna: Color, logam := 0.1, kasar := 0.45, pancar := Color.BLACK) -> StandardMaterial3D:
@@ -132,14 +144,9 @@ func _ready() -> void:
 		_bangun_kart()
 		_bangun_pengemudi()
 	_bangun_efek()
-	cahaya_turbo = OmniLight3D.new()
-	cahaya_turbo.light_color = Color("ff8a2a")
-	cahaya_turbo.omni_range = 5.0
-	cahaya_turbo.light_energy = 0.0
-	cahaya_turbo.shadow_enabled = false
-	cahaya_turbo.position = Vector3(0, 0.45, 1.75) * SKALA
-	cahaya_turbo.visible = false
-	akar.add_child(cahaya_turbo)
+	cahaya_turbo = EfekBenturan.kilau(5.6, Color("ff8a2a"), false)
+	cahaya_turbo.top_level = true
+	add_child(cahaya_turbo)
 
 func _bangun_kart() -> void:
 	var utama := _warna("badan")
@@ -289,13 +296,10 @@ func _bangun_efek() -> void:
 	percikan.gravity = Vector3(0, -3.0, 0)
 	bayangan = MeshInstance3D.new()
 	var kuad := QuadMesh.new()
-	kuad.size = Vector2(2.6, 3.2)
+	kuad.size = Vector2(2.7, 3.5)
 	bayangan.mesh = kuad
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = load("res://assets/characters/bayangan.webp")
-	bayangan.material_override = m
+	bayangan.material_override = Rakit.bahan_bayangan(PEKAT_BAYANGAN)
+	bayangan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bayangan.top_level = true
 	add_child(bayangan)
 
@@ -312,17 +316,7 @@ func _partikel(warna: Color, umur: float, kecepatan: float, pos: Vector3) -> CPU
 	p.gravity = Vector3(0, 0.5, 0)
 	p.scale_amount_min = 0.25
 	p.scale_amount_max = 0.5
-	var bola := SphereMesh.new()
-	bola.radius = 0.3
-	bola.height = 0.6
-	bola.radial_segments = 6
-	bola.rings = 3
-	p.mesh = bola
-	var m := StandardMaterial3D.new()
-	m.albedo_color = warna
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	p.material_override = m
+	p.mesh = EfekBenturan.butiran(1.05, warna)
 	p.position = pos * SKALA
 	badan.add_child(p)
 	return p
@@ -388,16 +382,28 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 	akar.global_basis = basis_halus
 	badan.rotation.y = PI - yaw_visual
 	var miring := kemudi_visual * MIRING_MAKS * (1.45 if drift else 1.0)
-	badan.rotation.z = lerpf(badan.rotation.z, miring, 1.0 - exp(-6.0 * dt))
+	miring_badan = lerpf(miring_badan, miring, 1.0 - exp(-6.0 * dt))
+	if dt > 0.0:
+		percepatan = lerpf(percepatan, clampf((kecepatan - laju_lalu) / dt, -30.0, 30.0), 1.0 - exp(-8.0 * dt))
+	laju_lalu = kecepatan
+	angguk_badan = lerpf(angguk_badan, clampf(-percepatan * 0.0035, -0.05, 0.07), 1.0 - exp(-7.0 * dt))
+	var tarik := -turun_badan * 260.0 - laju_turun * 18.0
+	laju_turun += tarik * dt
+	turun_badan = clampf(turun_badan + laju_turun * dt, -0.09, 0.07)
+	var ayun_posisi := Vector3(0, turun_badan + 0.004 * sin(fase_getar) * clampf(absf(kecepatan) / 10.0, 0.0, 1.0), 0)
+	var ayun_putar := Vector3(angguk_badan, 0, miring_badan)
+	fase_getar = fposmod(fase_getar + dt * 47.0, TAU)
 	if goyang > 0.0:
 		goyang = maxf(goyang - dt * 2.2, 0.0)
 		fase_goyang += dt * 38.0
-		badan.rotation.z += sin(fase_goyang) * 0.09 * goyang
-		badan.rotation.x = sin(fase_goyang * 1.3) * 0.06 * goyang
-		badan.position.y = absf(sin(fase_goyang * 0.8)) * 0.12 * goyang
+		ayun_putar.z += sin(fase_goyang) * 0.09 * goyang
+		ayun_putar.x += sin(fase_goyang * 1.3) * 0.06 * goyang
+		ayun_posisi.y += absf(sin(fase_goyang * 0.8)) * 0.1 * goyang
+	if model != null:
+		model.badan_ayun(ayun_posisi, ayun_putar)
 	else:
-		badan.rotation.x = 0.0
-		badan.position.y = 0.0
+		badan.position = ayun_posisi
+		badan.rotation = Vector3(ayun_putar.x, badan.rotation.y, ayun_putar.z)
 	var putar := kecepatan * dt / (JARI_RODA * SKALA)
 	for r in roda:
 		r.rotate_x(putar)
@@ -408,16 +414,55 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 	for a in api_knalpot:
 		a.visible = boost
 		a.scale = Vector3(0.9 + 0.2 * kedip, 0.9 + 0.2 * kedip, 0.8 + 0.9 * kedip) if boost else Vector3.ONE
-	cahaya_turbo.light_energy = lerpf(cahaya_turbo.light_energy, 2.2 * kedip if boost else 0.0, 1.0 - exp(-16.0 * dt))
-	cahaya_turbo.visible = cahaya_turbo.light_energy > 0.05
 	for l in lampu_rem:
 		(l.material_override as StandardMaterial3D).albedo_color = Color(1.5, 1.2, 1.2) if rem else Color(0.72, 0.72, 0.72)
 	asap.emitting = drift
 	percikan.emitting = boost
-	bayangan.global_position = global_position + Vector3(0, 0.06, 0)
-	bayangan.global_rotation = Vector3(-PI / 2.0, heading, 0)
+	var jauh := clampf(global_position.y - tinggi_tanah, 0.0, 6.0)
+	var nb := normal_tanah
+	var db := (maju - nb * maju.dot(nb)).normalized()
+	bayangan.global_transform = Transform3D(Basis(db.cross(nb).normalized(), db, nb).scaled(Vector3.ONE * (1.0 - jauh * 0.09)), Vector3(global_position.x, global_position.y - jauh, global_position.z) + nb * 0.045)
+	(bayangan.material_override as StandardMaterial3D).albedo_color.a = PEKAT_BAYANGAN * (1.0 - jauh * 0.14)
+	kuat_turbo = lerpf(kuat_turbo, 0.5 * kedip if boost else 0.0, 1.0 - exp(-16.0 * dt))
+	EfekBenturan.terangkan(cahaya_turbo, kuat_turbo * (1.0 - jauh * 0.16))
+	if cahaya_turbo.visible:
+		cahaya_turbo.global_transform = Transform3D(bayangan.global_basis.orthonormalized(), bayangan.global_position - db * 1.9 * SKALA + nb * 0.03)
 	ekspresi = _pilih_ekspresi(drift, boost, kecepatan, rem)
 	if model != null:
 		model.perbarui(dt, kemudi_visual, kecepatan / SKALA / SKALA_MODEL, ekspresi, rem, miring)
 	else:
 		_terapkan_ekspresi(ekspresi, dt)
+
+func hentak(kuat: float) -> void:
+	laju_turun -= clampf(kuat, 0.0, 1.0) * 2.4
+
+func ukur_tanah(ruang: PhysicsDirectSpaceState3D, posisi: Vector3, melayang: bool, roda_teliti: bool) -> void:
+	di_tanah = not melayang
+	var q := PhysicsRayQueryParameters3D.create(posisi + Vector3.UP * 0.8, posisi + Vector3.DOWN * 6.0, 1)
+	var kena := ruang.intersect_ray(q)
+	if kena.is_empty():
+		tinggi_tanah = posisi.y - 6.0
+		normal_tanah = Vector3.UP
+	else:
+		tinggi_tanah = (kena["position"] as Vector3).y
+		normal_tanah = kena["normal"]
+	if model == null or not model.siap:
+		return
+	var atas := model.global_basis.y.normalized()
+	var geser := posisi - global_position
+	var skala := model.global_basis.y.length()
+	for i in model.roda.size():
+		if melayang:
+			model.target_pegas[i] = -0.07
+			continue
+		if not roda_teliti:
+			model.target_pegas[i] = 0.0
+			continue
+		var pusat := model.akar.to_global(model.dasar_posisi[i]) + geser
+		q.from = pusat + atas * 0.5
+		q.to = pusat - atas * 0.9
+		var k := ruang.intersect_ray(q)
+		if k.is_empty():
+			model.target_pegas[i] = -0.05
+		else:
+			model.target_pegas[i] = (model.jari_roda[i] * skala - (pusat - (k["position"] as Vector3)).dot(atas)) / skala

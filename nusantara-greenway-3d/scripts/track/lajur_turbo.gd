@@ -14,7 +14,11 @@ var race: RaceManager
 var pad: Array[Transform3D] = []
 var jeda: Dictionary = {}
 
+static var _bahan: ShaderMaterial
+
 static func bahan() -> ShaderMaterial:
+	if _bahan != null:
+		return _bahan
 	var s := Shader.new()
 	s.code = "shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
@@ -30,9 +34,9 @@ void fragment() {
 	ALPHA = 0.92;
 }
 "
-	var m := ShaderMaterial.new()
-	m.shader = s
-	return m
+	_bahan = ShaderMaterial.new()
+	_bahan.shader = s
+	return _bahan
 
 func bangun(t: TrackBuilder, r: RaceManager) -> void:
 	trek = t
@@ -58,7 +62,7 @@ func bangun(t: TrackBuilder, r: RaceManager) -> void:
 			st.set_uv(sudut[k][1])
 			st.add_vertex(tr * (sudut[k][0] as Vector3))
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = Rakit.selesai(st)
 	mi.material_override = LajurTurbo.bahan()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "LajurTurbo"

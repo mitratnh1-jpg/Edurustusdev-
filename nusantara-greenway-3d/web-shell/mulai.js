@@ -1,5 +1,16 @@
 (function () {
 	const UKURAN = { 'index.pck': __PCK__, 'index.wasm': __WASM__ };
+	const gw = window.gw = {
+		jeda: 1,
+		sudahSiap: false,
+		siap: function () { gw.sudahSiap = true; },
+		menu: function (ya) { document.body.classList.toggle('menu', !!ya); },
+		simpanan: function (kunci) { try { return localStorage.getItem(kunci) || ''; } catch (e) { return ''; } },
+		aman: function () {
+			const g = getComputedStyle(document.documentElement);
+			return ['--sal', '--sat', '--sar', '--sab'].map(function (n) { return parseFloat(g.getPropertyValue(n)) || 0; }).join(',');
+		}
+	};
 	const asli = window.fetch.bind(window);
 	window.fetch = function (input, init) {
 		const url = typeof input === 'string' ? input : input.url;
@@ -12,6 +23,15 @@
 		}
 		return asli(input, init);
 	};
+	const GL = window.WebGL2RenderingContext && window.WebGL2RenderingContext.prototype;
+	if (GL) {
+		const ambil = GL.getParameter;
+		GL.getParameter = function (nama) {
+			const isi = ambil.call(this, nama);
+			if (nama !== 0x1F01 || !/^webkit/i.test(isi)) return isi;
+			return (this.getExtension('WEBGL_debug_renderer_info') && ambil.call(this, 0x9246)) || isi;
+		};
+	}
 	const KONTEKS = [];
 	const AC = window.AudioContext || window.webkitAudioContext;
 	if (AC) {
@@ -44,7 +64,7 @@
 	function hidupkanKonteks() {
 		KONTEKS.forEach(function (c) { if (c.state !== 'running' && c.state !== 'closed') c.resume().catch(function () {}); });
 	}
-	function bukaJikaMain() { if (!window.gwJeda) bukaSuara(); }
+	function bukaJikaMain() { if (!gw.jeda) bukaSuara(); }
 	['pointerup', 'touchend', 'keydown', 'click'].forEach(function (n) { window.addEventListener(n, bukaJikaMain, true); });
 	document.addEventListener('visibilitychange', function () { if (!document.hidden) bukaJikaMain(); });
 	const akar = document.documentElement;
@@ -61,17 +81,16 @@
 	const gerbangJudul = document.getElementById('gerbang-judul');
 	const gerbangTeks = document.getElementById('gerbang-teks');
 	let sudahMain = false;
-	window.gwJeda = true;
 	function tampilGerbang(judul, teks) {
 		gerbangJudul.textContent = judul;
 		gerbangTeks.textContent = teks;
 		gerbang.style.display = 'flex';
-		window.gwJeda = true;
+		gw.jeda = 1;
 		KONTEKS.forEach(function (c) { if (c.state === 'running') c.suspend().catch(function () {}); });
 	}
 	function tutupGerbang() {
 		gerbang.style.display = 'none';
-		window.gwJeda = false;
+		gw.jeda = 0;
 		hidupkanKonteks();
 		const kanvas = document.getElementById('canvas');
 		if (kanvas) kanvas.focus();
@@ -102,6 +121,7 @@
 	function gagal(pesan) {
 		teks.style.display = 'none';
 		progres.style.display = 'none';
+		document.getElementById('status-putar').style.display = 'none';
 		notis.style.display = 'block';
 		notis.textContent = pesan;
 	}
@@ -115,9 +135,28 @@
 		return;
 	}
 	const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, fileSizes: UKURAN, focusCanvas: true, gdextensionLibs: [] });
+	function tahap(pesan) {
+		teks.textContent = pesan;
+		progres.style.display = 'none';
+		document.getElementById('status-putar').style.display = 'block';
+	}
+	function tungguSiap(lanjut) {
+		const batas = performance.now() + 15000;
+		(function cek() {
+			if (gw.sudahSiap || performance.now() > batas) lanjut();
+			else setTimeout(cek, 50);
+		})();
+	}
 	engine.startGame({
 		onProgress: function (sekarang, total) {
-			if (sekarang > 0 && total > 0) { progres.value = sekarang; progres.max = total; }
+			if (sekarang > 0 && total > 0) {
+				progres.value = sekarang;
+				progres.max = total;
+				if (sekarang >= total) tahap('Membangun dunia Nusantara...');
+			}
 		}
-	}).then(function () { status.remove(); siapMain(); }, function (e) { console.error(e); gagal('Game gagal dimuat: ' + (e && e.message ? e.message : e)); });
+	}).then(function () {
+		tahap('Menyiapkan pemandangan...');
+		tungguSiap(function () { status.remove(); siapMain(); });
+	}, function (e) { console.error(e); gagal('Game gagal dimuat: ' + (e && e.message ? e.message : e)); });
 })();

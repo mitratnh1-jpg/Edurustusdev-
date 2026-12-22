@@ -30,37 +30,113 @@ Penyebab dan perbaikannya:
 - **Vegetasi satu kotak raksasa.** Tiap jenis pohon dulu satu `MultiMeshInstance3D` yang meliputi seluruh peta, jadi semua pohon selalu digambar, termasuk di dua irisan bayangan. Sekarang vegetasi dipecah per petak 110 m. Petak di luar layar tidak digambar, dan petak lebih jauh dari 360 m disembunyikan (`visibility_range_end`).
 - **Bayangan kart rival.** Satu kart terdiri dari ±59 permukaan. Kart rival tidak lagi menghasilkan bayangan dinamis (mereka sudah punya bayangan bulat di tanah). Kart pemain tetap berbayangan.
 
+## Pemangkasan beban (22 Des 2026)
+
+Permintaan pemilik: tidak ada lag, terutama di tablet dan HP. Diukur di komputer pada 844×390 dengan grafik tingkat tertinggi, sebelum dan sesudah:
+
+| Babak | Gambar (draw call) sebelum | sesudah | Segitiga sebelum | sesudah |
+|---|---|---|---|---|
+| Balap, dekat start | 967 | 393 | 469 ribu | 393 ribu |
+| Balap, tengah | 1.008 | 494 | 455 ribu | 501 ribu |
+| Balap, akhir | 687 | 419 | 353 ribu | 488 ribu |
+| Jalan ke candi | 531 | 281 | 285 ribu | 372 ribu |
+| Dermaga hulu | 1.261 | 464 | 531 ribu | 487 ribu |
+| Kapal pinisi | 1.367 | 417 | 413 ribu | 424 ribu |
+| Pulau | 358 | 281 | 426 ribu | 224 ribu |
+
+Segitiga di sebagian babak naik karena ada delapan rumah adat, tepi sungai baru, dan bentuk yang lebih bulat. Pengiriman gambar ke GPU (draw call) turun 21–69%, dan itu yang paling membebani browser di HP.
+
+### Kawasan candi yang lebih rinci (22 Des 2026)
+
+Tahap 6 menambah medan, tanaman, jembatan, dan relief. Diukur dengan cara yang sama (844×390, grafik tertinggi, karakter di jalan) di sepuluh titik sepanjang jalan ke gerbang:
+
+| Versi | Draw call | Segitiga |
+|---|---|---|
+| Sebelum tahap 6 | 212–232 | 197–207 ribu |
+| Sesudah, sebelum dirapikan | 259–346 | 444–556 ribu |
+| Sesudah dirapikan | 282–343 | 352–487 ribu |
+
+Bebannya naik, tetapi masih di bawah babak balap (494 draw call dan 501 ribu segitiga). Yang dirapikan: bilah pagar dan tiang tipis memakai balok 12 segitiga (alfa warna 0,95 mematikan sudut tumpul di `Rakit.kotak`), stupa kecil disembunyikan di atas 105 m, bayangan stupa berterawang dimatikan, dan tanaman beralih ke bentuk ringan lebih dekat. Belum diukur di HP atau tablet sungguhan.
+
+Waktu skrip dan fisika per bingkai (tanpa grafis, versi `eb9c33e` dibanding sekarang, dua kali ukur):
+
+| Babak | Sebelum | Sesudah |
+|---|---|---|
+| Balap | 1,9 ms | 1,5 ms |
+| Sungai | 1,9 ms | 1,1 ms |
+| Jalan ke candi | 1,8 ms | 0,8 ms |
+| Laut | 2,0 ms | 1,0 ms |
+
+Yang dikerjakan:
+
+- **Kart dan karakter satu mesh.** `tools/rapatkan_model.gd` menggabungkan ±59 permukaan tiap kart menjadi beberapa mesh di `assets/models/rapat/*.scn`, dengan satu bahan bersama (`assets/bahan/rutu.tres`). Bayangannya memakai mesh sederhana terpisah (`Bayang`). Jalankan alat ini lagi setiap kali GLB di `assets/models/` berubah; game tidak lagi membaca GLB itu.
+- **Benda diam digabung.** `Gabung.rapatkan(akar, kecuali)` menyatukan mesh berbahan polos menjadi satu. Dipakai di perahu, kapal, dan rintangan.
+- **Titik tidak ditulis berulang.** `Rakit.selesai()` mengindeks mesh. Dari 2,7 juta titik (termasuk salinan pohon) menjadi 1,7 juta setelah kampung dan pohon versi ringan ditambahkan.
+- **Tanaman jauh memakai versi ringan.** `Rakit.dua_rinci(buat)` memanggil pembuat mesh dua kali: penuh, lalu dengan `Rakit.ringan = true` (45–86% lebih sedikit segitiga). Pergantiannya di 135 m untuk pohon lintasan, 100 m untuk tepi sungai dan pulau. Kedua versi memakai `custom_aabb` yang sama supaya berganti pada saat yang sama. Di gambar uji hanya 0,02–0,21% piksel yang berbeda jelas.
+- **Yang tidak terlihat tidak digambar.** Babak yang sedang tidak dimainkan disembunyikan (`main._atur_tampak`), dan prosesnya ikut berhenti.
+- **Jarak ke lintasan** (`TrackBuilder.jarak_bebas`) dulu memeriksa 331 titik satu per satu untuk tiap tanaman. Sekarang titik dikelompokkan per 12 dan kelompok yang jelas lebih jauh dilewati: 14 kali lebih cepat dengan hasil sama.
+
+**Waktu muat.** Membaca berkas 0,54 → 0,75 detik dan membangun dunia 0,94 → 1,15 detik di komputer uji. Ini lebih lama daripada sebelumnya karena isi dunianya bertambah, dan seluruhnya terjadi di balik layar muat. Di HP angkanya beberapa kali lebih besar.
+
 ## Grafik otomatis
 
-`scripts/core/kualitas_adaptif.gd` (`KualitasAdaptif`). Tombol grafik di balapan sekarang punya tiga pilihan: **Otomatis** (bawaan), **Tinggi**, **Hemat**. Pilihan disimpan di `user://pengaturan.cfg`; pengaturan lama "Hemat" dibawa.
+`scripts/core/kualitas_adaptif.gd` (`KualitasAdaptif`). Tombol grafik punya tiga pilihan: **Otomatis** (bawaan), **Tinggi**, **Hemat**. Pilihan disimpan di `user://pengaturan.cfg`.
 
-Dalam mode Otomatis, FPS diukur tiap 2 detik setelah jeda awal 3 detik. Saat game dijeda atau jendela tidak aktif, pengukuran dihentikan. Jika rata-rata di bawah 48 FPS, kualitas turun satu tingkat, dan tidak pernah naik lagi dalam satu sesi supaya tidak bolak-balik.
+Dalam mode Otomatis, kemampuan HP diuji **sekali di menu**, dengan dunia 3D sungguhan di belakangnya dan beban gambar dinaikkan 1,2 kali. Bila lebih lambat dari 51 bingkai per detik, tingkat turun lalu diuji lagi. Hasilnya disimpan di `user://kualitas.cfg`, jadi balapan langsung mulai dengan tingkat yang benar. Pada pembukaan berikutnya pengujian mulai satu tingkat lebih tinggi, sehingga HP yang tadinya panas bisa kembali ke grafik lebih baik.
 
-| Tingkat | Isi |
-|---|---|
-| 0 | Resolusi penuh, bayangan 2 irisan sejauh 80 m |
-| 1 | Resolusi 3D 85%, bayangan sejauh 55 m |
-| 2 | Resolusi 72%, bayangan 40 m, vegetasi 55% |
-| 3 (Hemat) | Resolusi 62%, bayangan mati, vegetasi 55% |
+Bila browser membatasi laju gambar (misalnya 30 bingkai per detik saat mode hemat baterai), menurunkan grafik tidak menolong. Keadaan ini dikenali karena laju tidak membaik walau tingkat sudah turun; tingkatnya lalu dikembalikan ke 2.
+
+Selama bermain, laju dijaga tiap 2 detik. Tingkat turun setelah dua pengukuran lambat berturut-turut, atau langsung bila sangat lambat. Tidak ada pengukuran selama intro, hitung mundur, dan jeda.
+
+| Tingkat | Piksel 3D paling banyak (sentuh / komputer) | Bayangan balap / jalan kaki | Lainnya |
+|---|---|---|---|
+| 0 | 1,6 juta / 3,0 juta | 80 m / 40 m (sentuh 50 m / 30 m) | tepi dihaluskan 2× |
+| 1 | 1,3 juta / 2,1 juta | 55 m / 32 m | tepi dihaluskan 2× hanya di komputer |
+| 2 | 0,95 juta / 1,5 juta | 40 m / 26 m | tanaman 55% |
+| 3 (Hemat) | 0,65 juta / 1,0 juta | mati | tanaman 55% |
+
+Peta bayangan 2048 di layar sentuh, 4096 di komputer. Layar sentuh selalu memakai satu irisan bayangan. `shadow_normal_bias` 2,0 supaya tiang yang disinari miring tidak bergaris.
 
 ### Tersendat saat akan start dan sesudah start (22 Des 2026)
 
-Penyebabnya grafik otomatis sendiri:
+Dulu pengukuran berjalan sejak menu sampai start, sehingga tingkat grafik turun tepat saat start. Turun tingkat juga mengganti mode bayangan, dan di WebGL itu membuat semua shader dikompilasi ulang di tengah balapan.
 
-- Pengukuran FPS dulu sudah berjalan sejak menu. Intro dan hitung mundur adalah bagian terberat (bahan baru dikompilasi), jadi FPS terbaca rendah dan tingkat grafik turun tepat sekitar start.
-- Turun tingkat mengganti mode bayangan (2 irisan ke 1 irisan, atau mati). Di renderer Compatibility/WebGL, mode bayangan adalah varian shader, jadi semua shader di layar dikompilasi ulang di tengah balapan dan layar tertahan. Ini bisa terjadi dua kali dalam satu sesi.
+Sekarang:
 
-Perbaikannya:
-
-- Pengukuran ditahan selama menu, intro, dan hitung mundur (`KualitasAdaptif.tunda()`), dan baru dimulai 2,5 detik setelah lampu hijau. Di petualangan, pengukuran dimulai 4 detik setelah layar terbuka.
-- Penurunan tingkat di tengah sesi hanya mengubah hal yang tidak memicu kompilasi ulang: resolusi 3D, jarak bayangan, dan jumlah vegetasi. Mode bayangan dan bayangan hidup/mati hanya diatur saat balapan dimuat, atau saat murid mengganti tombol grafik sendiri.
-- Tingkat yang tercapai disimpan di `user://kualitas.cfg`. Balapan berikutnya langsung memakai tingkat itu sejak awal, jadi tidak perlu turun lagi di tengah jalan.
-- `Pemanasan` sekarang juga menggambar bahan ke peta bayangan (kotak kecilnya ikut berbayangan), jadi varian shader bayangan ikut dikompilasi sebelum start.
-- Lintasan kamera intro sekarang dekat kart pemain (lihat dokumen pemandangan). Selama intro tidak ada lagi bagian peta jauh yang mendadak masuk layar.
+- Pengujian selesai di menu. Mode bayangan hanya berubah di sana, atau saat murid mengganti tombol grafik sendiri.
+- Penurunan tingkat saat bermain hanya mengubah hal yang tidak memicu kompilasi: resolusi 3D, jarak bayangan, dan jumlah tanaman.
+- Setelah mode bayangan berubah, `Pemanasan` dijalankan lagi (`bayangan_diganti`).
+- Lintasan kamera intro dekat kart pemain (lihat dokumen pemandangan), jadi tidak ada bagian peta jauh yang mendadak masuk layar.
 
 ## Tersendat saat efek pertama kali muncul
 
-Di WebGL, shader dikompilasi saat sebuah bahan pertama kali digambar. Api turbo, percikan, dan pecahan kotak yang baru muncul di tengah balapan bisa membuat satu frame tertahan cukup lama. `Pemanasan.jalankan()` (`scripts/core/pemanasan.gd`) mengumpulkan semua bahan di adegan, termasuk yang masih tersembunyi, lalu menggambarnya sekali sebagai kotak sangat kecil di depan kamera selama 3 frame. Pemanasan dijalankan saat balapan dimulai (selama intro kamera) dan saat petualangan dimulai (layar masih gelap).
+Di WebGL, shader dikompilasi saat sebuah bahan pertama kali digambar. `Pemanasan.jalankan()` (`scripts/core/pemanasan.gd`) mengumpulkan semua bahan di adegan, termasuk yang masih tersembunyi, lalu menggambarnya sekali sebagai kotak sangat kecil di depan kamera selama 3 bingkai. Mesh biasa, `MultiMesh` (termasuk partikel), dan bayangan memakai varian shader berbeda; tiap bahan hanya dipanaskan untuk varian yang benar-benar dipakainya. Tulisan 3D (`Label3D`) ikut dipanaskan menurut jenisnya.
+
+Pemanasan terjadi **di balik layar muat**, sebelum tombol Main muncul. Bahan yang sudah pernah dipanaskan untuk mode bayangan yang sama dilewati. Bahan baru otomatis ikut selama sudah terpasang di sebuah node saat dunia dibangun; bahan yang baru dibuat di tengah permainan harus dititipkan di daftar `main._panaskan()` (contohnya `LajurTurbo.bahan()` dan `EfekBenturan.contoh_kilau_jalan()`).
+
+Jumlah program shader yang dikompilasi, dihitung di komputer dengan grafik tingkat tertinggi:
+
+| Saat | Sebelum | Sesudah |
+|---|---|---|
+| Layar muat | 431 | 336 |
+| Tabrakan pertama | 54 | 0 |
+| Balapan dibuka | 100 | 0 |
+| Turbo pertama | 17 | 0 |
+| Berpindah babak petualangan | tidak diukur | 1 |
+
+Di browser jumlahnya juga tetap (489) sejak menu selesai diuji sampai semua babak dimainkan.
+
+**Jangan memakai lampu titik (`OmniLight3D`) yang menyala di tengah permainan.** Begitu lampu seperti itu menyala, setiap bahan di sekitarnya butuh varian shader baru. Dulu kilat tabrakan dan cahaya turbo memakainya, sehingga tabrakan pertama, yang biasanya terjadi tepat setelah start, membuat laju jatuh ke 2 bingkai per detik di browser uji. Sekarang keduanya gambar cahaya tambahan (`EfekBenturan.kilau`).
+
+## Layar kosong di browser (22 Des 2026)
+
+Laporan pemilik: setelah dari dermaga, layar kosong; hanya langit dan tombol yang tampil.
+
+Penyebabnya ada di Godot 4.3. Bila benda di dunia lebih dari 1.000 (`threaded_cull_minimum_instances`), pemilihan benda yang tampak dibagi ke beberapa thread. Ekspor web kita tidak memakai thread, jadi pembagian itu menghasilkan daftar kosong dan **tidak ada satu pun benda 3D yang digambar**. Di komputer gejala ini tidak pernah muncul. Jumlah benda di versi lama: 959 saat balap, 1.096 di laut, 1.019 di pulau.
+
+Perbaikannya satu baris di `project.godot`: batas itu dinaikkan menjadi 1.000.000, sehingga pembagian ke thread tidak pernah dipakai. `tests/smoke_kualitas.gd` memeriksa bahwa pengaturan ini tidak hilang.
+
+Pemanasan shader juga pernah gagal diam-diam karena batas yang sama: benda pemanasan membuat jumlahnya melewati 1.000, jadi tidak ada yang digambar dan shadernya baru dikompilasi saat bermain.
 
 ## Lonjakan beban: batas langkah fisika
 
@@ -70,5 +146,7 @@ Hasil pengukuran saat balapan (desktop, tanpa grafis): biaya per kart lawan seki
 
 ## Pengujian
 
-- Semua smoke test tetap lulus (`smoke_drive`, `smoke_tabrak_kart`, `smoke_intro`, `smoke_petualangan`, `smoke_jelajah`, `smoke_rintangan`, dan lainnya).
-- Profil dibuat dengan skrip sementara yang mencatat `Performance.TIME_PROCESS`, `TIME_PHYSICS_PROCESS`, dan `RENDER_TOTAL_*` selama balapan di `xvfb-run` dengan `--rendering-driver opengl3`.
+- Semua smoke test lulus. Dua tes baru: `smoke_kualitas` (HP cepat, sedang, lambat, sangat lambat, dan browser yang dibatasi 30 bingkai per detik) dan `smoke_menapak` (ban, kaki, lompatan; jalankan dengan `--fixed-fps 60`).
+- Beban gambar dan CPU diukur dengan skrip sementara di `xvfb-run` dengan `--rendering-driver opengl3`.
+- Uji browser (Chromium dengan GPU perangkat lunak, 844×390, CSP yang sama dengan situs): draw call per bingkai saat balapan 1.424–1.790 → 277–321, segitiga 742–856 ribu → 168–195 ribu. Versi baru di sana sudah turun sendiri ke tingkat grafik terendah, jadi angka ini bukan perbandingan pada mutu yang sama. Tombol mulai muncul lebih lambat (5 → 19 detik di browser uji) karena dunia dan shader disiapkan di depan, bukan di tengah permainan.
+- **Belum diuji di HP atau tablet sungguhan.** Laju bingkai di perangkat nyata harus diperiksa pemilik.

@@ -2,7 +2,7 @@ class_name PulauMisteri
 extends Node3D
 
 const JARI := 95.0
-const JARAK_PANTAI := 640.0
+const JARAK_PANTAI := 1800.0
 const TINGGI_GUNUNG := 38.0
 const CINCIN := 46
 const SEKTOR := 128
@@ -14,6 +14,13 @@ const TINGGI_DEK := 1.0
 const BATU := Color("8a8478")
 const LUMUT := Color("5f6f45")
 const SIAN := Color("5ee6e0")
+const JALAN_TANAH := Color(0.62, 0.54, 0.41)
+const JALAN_PASIR := Color(0.83, 0.77, 0.62)
+const PETAK_TANAM := 80.0
+const JARAK_RINCI := 100.0
+const JARAK_UTUH := 320.0
+const LINTANG_JALAN := [-1.55, -0.85, 0.0, 0.85, 1.55]
+const TEBAL_JALAN := 0.06
 
 var trek: TrackBuilder
 var y_laut := 0.0
@@ -38,6 +45,8 @@ var cahaya_gua: Node3D
 var badan_tabrak: StaticBody3D
 var jumlah := {}
 var rng := RandomNumberGenerator.new()
+var medan := PackedFloat32Array()
+var sinar_medan := PackedVector3Array()
 
 static func jari_pantai_dari(r: float, th: float) -> float:
 	return r * (1.0 + 0.12 * sin(3.0 * th + 1.0) + 0.07 * sin(5.0 * th + 2.0))
@@ -76,12 +85,53 @@ func tinggi_dasar(x: float, z: float) -> float:
 	return h + g * smoothstep(1.02, 0.8, d)
 
 func tinggi(x: float, z: float) -> float:
+	if not medan.is_empty():
+		var y := _tinggi_medan(x, z)
+		if y > -INF:
+			return y
+	return _tinggi_rancangan(x, z)
+
+func tinggi_jalan(x: float, z: float, lintang: float) -> float:
+	return tinggi(x, z) + TEBAL_JALAN * smoothstep(LINTANG_JALAN[4], LINTANG_JALAN[3], absf(lintang))
+
+func _tinggi_medan(x: float, z: float) -> float:
+	var dx := x - pusat.x
+	var dz := z - pusat.z
+	var s := int(fposmod(atan2(dz, dx), TAU) / TAU * float(SEKTOR)) % SEKTOR
+	var s2 := (s + 1) % SEKTOR
+	var a := sinar_medan[s]
+	var b := sinar_medan[s2]
+	var det := a.x * b.z - a.z * b.x
+	var fa := (dx * b.z - dz * b.x) / det
+	var fb := (a.x * dz - a.z * dx) / det
+	var langkah := RUAS_BATAS / float(CINCIN)
+	var j := int((fa + fb) / langkah)
+	if j >= CINCIN:
+		return -INF
+	var u0 := langkah * float(j)
+	var u1 := langkah * float(j + 1)
+	var luar_a := medan[1 + j * SEKTOR + s]
+	var luar_b := medan[1 + j * SEKTOR + s2]
+	if j == 0:
+		return medan[0] * (1.0 - (fa + fb) / u1) + (luar_a * fa + luar_b * fb) / u1
+	var dalam_a := medan[1 + (j - 1) * SEKTOR + s]
+	var dalam_b := medan[1 + (j - 1) * SEKTOR + s2]
+	if fa / u0 + fb / u1 > 1.0:
+		var wb := fb / u1
+		var wa := (fa - (1.0 - wb) * u0) / langkah
+		return dalam_a * (1.0 - wa - wb) + luar_a * wa + luar_b * wb
+	var va := fa / u0
+	var vb := (fb - (1.0 - va) * u0) / langkah
+	return dalam_a * va + luar_b * vb + dalam_b * (1.0 - va - vb)
+
+func _tinggi_rancangan(x: float, z: float) -> float:
 	var h := tinggi_dasar(x, z)
 	for zn in zona:
 		var c: Vector2 = zn["p"]
-		var f := smoothstep(float(zn["luar"]), float(zn["dalam"]), Vector2(x - c.x, z - c.y).length())
-		if f > 0.0:
-			h = lerpf(h, float(zn["h"]), f)
+		var luar: float = zn["luar"]
+		var j2 := (x - c.x) * (x - c.x) + (z - c.y) * (z - c.y)
+		if j2 < luar * luar:
+			h = lerpf(h, float(zn["h"]), smoothstep(luar, float(zn["dalam"]), sqrt(j2)))
 	return y_laut + h
 
 func _zona(p: Vector3, dalam: float, luar: float, geser: float) -> float:
@@ -198,9 +248,9 @@ func jarak_jalan(p: Vector3) -> float:
 	return terbaik
 
 func _warna(x: float, z: float, h: float, d: float, miring: float) -> Color:
-	var pasir := Color(0.93, 0.89, 0.76)
+	var pasir := Color(0.88, 0.82, 0.67)
 	var basah := Color(0.78, 0.72, 0.58, 0.55)
-	var rumput := Color(0.36, 0.58, 0.24).lerp(Color(0.25, 0.45, 0.17), 0.5 + 0.5 * sin(x * 0.13 + z * 0.07))
+	var rumput := Color(0.47, 0.6, 0.3).lerp(Color(0.37, 0.505, 0.235), 0.5 + 0.5 * sin(x * 0.13 + z * 0.07))
 	var batu := Color(0.5, 0.49, 0.45)
 	if d > 0.97:
 		return basah.lerp(Color(0.62, 0.58, 0.48, 0.3), smoothstep(0.99, 1.06, d))
@@ -224,23 +274,23 @@ func _bangun_medan() -> void:
 			var r := jari_pantai(th) * u
 			var x := pusat.x + cos(th) * r
 			var z := pusat.z + sin(th) * r
-			var y := tinggi(x, z)
+			var y := _tinggi_rancangan(x, z)
 			var e := 0.8
-			var hx := tinggi(x + e, z) - tinggi(x - e, z)
-			var hz := tinggi(x, z + e) - tinggi(x, z - e)
-			var n := Vector3(-hx / (2.0 * e), 1.0, -hz / (2.0 * e))
+			var hx := (_tinggi_rancangan(x + e, z) - y) / e
+			var hz := (_tinggi_rancangan(x, z + e) - y) / e
+			var n := Vector3(-hx, 1.0, -hz)
 			pos.append(Vector3(x, y, z))
 			nor.append(n.normalized())
-			war.append(_warna(x, z, y - y_laut, u, Vector2(hx, hz).length() / (2.0 * e)))
+			war.append(_warna(x, z, y - y_laut, u, Vector2(hx, hz).length()))
 	for s in SEKTOR:
 		var s2 := (s + 1) % SEKTOR
-		idx.append_array([0, 1 + s2, 1 + s])
+		idx.append_array([0, 1 + s, 1 + s2])
 	for jj in range(1, CINCIN):
 		var b0 := 1 + (jj - 1) * SEKTOR
 		var b1 := 1 + jj * SEKTOR
 		for s in SEKTOR:
 			var s2 := (s + 1) % SEKTOR
-			idx.append_array([b0 + s, b0 + s2, b1 + s2, b0 + s, b1 + s2, b1 + s])
+			idx.append_array([b0 + s, b1 + s2, b0 + s2, b0 + s, b1 + s, b1 + s2])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pos
@@ -254,6 +304,12 @@ func _bangun_medan() -> void:
 	mi.material_override = BahanAlam.tanah_warna()
 	mi.name = "MedanPulau"
 	add_child(mi)
+	for s in SEKTOR:
+		var th := TAU * float(s) / float(SEKTOR)
+		sinar_medan.append(arah_sudut(th) * jari_pantai(th))
+	medan.resize(pos.size())
+	for i in pos.size():
+		medan[i] = pos[i].y
 	var faces := PackedVector3Array()
 	var batas_cincin := int(float(CINCIN) * 1.08 / RUAS_BATAS)
 	for k in range(0, idx.size(), 3):
@@ -292,23 +348,38 @@ func _tabrak_tabung(p: Vector3, jari: float, tinggi_t: float) -> void:
 
 func _bangun_jalan() -> void:
 	var st := Rakit.baru()
-	var n := jalan_setapak.size()
-	for i in n - 1:
-		var a := jalan_setapak[i]
-		var b := jalan_setapak[i + 1]
-		var maju := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
-		var kn := maju.cross(Vector3.UP).normalized()
-		var w := 1.1
-		var pa := [a - kn * w, a + kn * w]
-		var pb := [b - kn * w, b + kn * w]
-		var q := []
-		for p: Vector3 in [pa[0], pb[0], pb[1], pa[1]]:
-			q.append(Vector3(p.x, tinggi(p.x, p.z) + 0.07, p.z))
-		var c := Color(0.69, 0.56, 0.38) if kutub(a.x, a.z).z < 0.82 else Color(0.84, 0.77, 0.6)
-		Rakit.segi4(st, q[0], q[1], q[2], q[3], Vector3.UP, c)
+	var jalur := PackedVector3Array()
+	for i in jalan_setapak.size() - 1:
+		jalur.append(jalan_setapak[i])
+		jalur.append((jalan_setapak[i] + jalan_setapak[i + 1]) / 2.0)
+	jalur.append(jalan_setapak[jalan_setapak.size() - 1])
+	var baris := []
+	for i in jalur.size():
+		var kn := Rakit.samping_jalan(jalur, i)
+		var isi := []
+		var tanah := JALAN_TANAH if kutub(jalur[i].x, jalur[i].z).z < 0.82 else JALAN_PASIR
+		for j in LINTANG_JALAN.size():
+			var geser: float = LINTANG_JALAN[j] * (1.0 + 0.13 * sin(float(i) * 0.31 + float(j) * 2.1))
+			var x := jalur[i].x + kn.x * geser
+			var z := jalur[i].z + kn.z * geser
+			var tepi := j == 0 or j == LINTANG_JALAN.size() - 1
+			var y := tinggi(x, z)
+			var c := _warna(x, z, y - y_laut, kutub(x, z).z, 0.0) if tepi else tanah.lightened(0.06 if j == 2 else 0.0)
+			isi.append([Vector3(x, y + (0.02 if tepi else TEBAL_JALAN), z), Color(c.r, c.g, c.b, 1.0)])
+		baris.append(isi)
+	var atas := [Vector3.UP, Vector3.UP, Vector3.UP]
+	var faces := PackedVector3Array()
+	for i in jalur.size() - 1:
+		var a: Array = baris[i]
+		var b: Array = baris[i + 1]
+		for j in LINTANG_JALAN.size() - 1:
+			for segi in [[a[j], b[j], b[j + 1]], [a[j], b[j + 1], a[j + 1]]]:
+				Rakit.segi3_halus(st, segi, atas)
+				faces.append_array([segi[0][0], segi[1][0], segi[2][0]])
 	var mi := Rakit.pasang(self, st, BahanAlam.tanah_warna())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "JalanSetapak"
+	_tabrak_cekung(faces)
 
 func _bangun_dermaga() -> void:
 	var st := Rakit.baru()
@@ -333,12 +404,11 @@ func _bangun_dermaga() -> void:
 		var a1 := Vector3(p1.x, y1, p1.z) - samping_dermaga * w
 		var b1 := Vector3(p1.x, y1, p1.z) + samping_dermaga * w
 		var b0 := Vector3(p0.x, y0, p0.z) + samping_dermaga * w
-		var warna := kayu if int(lewat) % 2 == 0 else kayu.darkened(0.1)
-		Rakit.segi4(st, a0, a1, b1, b0, Vector3.UP, warna)
+		Rakit.segi4(st, a0, a1, b1, b0, Vector3.UP, Color(kayu, 0.5), [Vector2(-w, lewat), Vector2(-w, l1), Vector2(w, l1), Vector2(w, lewat)])
 		for s: float in [-1.0, 1.0]:
 			var t0 := Vector3(p0.x, y0, p0.z) + samping_dermaga * s * w
 			var t1 := Vector3(p1.x, y1, p1.z) + samping_dermaga * s * w
-			Rakit.segi4(st, t0, t1, t1 + Vector3.DOWN * 0.25, t0 + Vector3.DOWN * 0.25, samping_dermaga * s, kayu_tua)
+			Rakit.segi4(st, t0, t1, t1 + Vector3.DOWN * 0.25, t0 + Vector3.DOWN * 0.25, samping_dermaga * s, kayu_tua, [Vector2(lewat, 0), Vector2(l1, 0), Vector2(l1, 0.25), Vector2(lewat, 0.25)])
 		faces.append_array([a0, a1, b1, a0, b1, b0])
 		lewat = l1
 	var tiang := 4.0
@@ -358,9 +428,9 @@ func _bangun_dermaga() -> void:
 	var ujung := dermaga_ujung - samping_dermaga * (LEBAR_DERMAGA / 2.0 - 0.1)
 	Rakit.balok(st, Vector3(ujung.x, y_dek + 0.95, ujung.z), Vector3(ujung.x, y_dek + 0.95, ujung.z) + samping_dermaga * (LEBAR_DERMAGA - 0.2), 0.12, 0.1, kayu, Vector3.UP)
 	_tabrak_kotak(Transform3D(b, Vector3(dermaga_ujung.x, y_dek + 0.6, dermaga_ujung.z)), Vector3(LEBAR_DERMAGA, 1.2, 0.2))
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.85, true)).name = "DermagaPulau"
+	Rakit.pasang(self, st, BahanAlam.kayu(0.85, true)).name = "DermagaPulau"
 	_tabrak_cekung(faces)
-	Jembatan.papan_nama(self, dermaga_awal + arah_dermaga * 2.0 + samping_dermaga * 3.4 + Vector3.UP * (tinggi(dermaga_awal.x, dermaga_awal.z) - dermaga_awal.y), samping_dermaga, "PULAU MISTERI")
+	Jembatan.papan_nama(self, dermaga_awal + arah_dermaga * 2.0 + samping_dermaga * 3.4 + Vector3.UP * (tinggi(dermaga_awal.x, dermaga_awal.z) - dermaga_awal.y), samping_dermaga, Istilah.PULAU.to_upper())
 
 func _bangun_menara() -> void:
 	var st := Rakit.baru()
@@ -368,21 +438,47 @@ func _bangun_menara() -> void:
 	var dasar := tinggi(p.x, p.z) - 0.3
 	var ruas := 6
 	var tinggi_m := 11.0
+	var kaki := Transform3D(Basis(), Vector3(p.x, dasar, p.z))
+	Rakit.putar(st, kaki, [Vector2(0.0, 0.0), Vector2(1.95, 0.0), Vector2(1.95, 0.7), Vector2(1.72, 0.85), Vector2(1.5, 0.9)], 28, BATU)
 	for i in ruas:
 		var t0 := float(i) / float(ruas)
 		var t1 := float(i + 1) / float(ruas)
-		var r0 := lerpf(1.5, 0.95, t0)
-		var r1 := lerpf(1.5, 0.95, t1)
-		Rakit.tabung(st, [Vector3(p.x, dasar + t0 * tinggi_m, p.z), Vector3(p.x, dasar + t1 * tinggi_m, p.z)], [r0, r1], 12, Color("d32f2f") if i % 2 == 0 else Color("f5f5f0"))
-	Rakit.tabung(st, [Vector3(p.x, dasar + tinggi_m, p.z), Vector3(p.x, dasar + tinggi_m + 0.25, p.z)], [1.35, 1.35], 12, Color("374151"))
-	Rakit.tabung(st, [Vector3(p.x, dasar + tinggi_m + 2.2, p.z), Vector3(p.x, dasar + tinggi_m + 3.1, p.z)], [0.95, 0.05], 10, Color("b91c1c"))
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.6)).name = "MenaraSuar"
+		var profil: Array = []
+		for k in 3:
+			var t := lerpf(t0, t1, float(k) / 2.0)
+			profil.append(Vector2(lerpf(1.5, 0.95, t), t * tinggi_m))
+		Rakit.putar(st, kaki, profil, 28, Color("c93434") if i % 2 == 0 else Color("efece2"))
+	var besi := Color("374151")
+	Rakit.putar(st, kaki, [Vector2(0.95, tinggi_m - 0.35), Vector2(1.45, tinggi_m), Vector2(1.45, tinggi_m + 0.2), Vector2(0.0, tinggi_m + 0.22)], 28, besi)
+	for i in 12:
+		var a := TAU * float(i) / 12.0
+		var a2 := TAU * float(i + 1) / 12.0
+		var q := Vector3(p.x + cos(a) * 1.36, dasar + tinggi_m + 0.2, p.z + sin(a) * 1.36)
+		var q2 := Vector3(p.x + cos(a2) * 1.36, dasar + tinggi_m + 0.2, p.z + sin(a2) * 1.36)
+		Rakit.balok(st, q, q + Vector3.UP * 0.75, 0.05, 0.05, besi)
+		for h: float in [0.4, 0.75]:
+			Rakit.balok(st, q + Vector3.UP * h, q2 + Vector3.UP * h, 0.045, 0.045, besi, Vector3.UP)
+		if i % 2 == 0:
+			var d := Vector3(cos(a), 0, sin(a)) * 0.8 + Vector3(p.x, dasar + tinggi_m + 0.2, p.z)
+			Rakit.balok(st, d, d + Vector3.UP * 2.0, 0.07, 0.07, besi)
+	Rakit.putar(st, kaki, [Vector2(0.0, tinggi_m + 2.1), Vector2(1.08, tinggi_m + 2.1), Vector2(1.08, tinggi_m + 2.22), Vector2(0.86, tinggi_m + 2.6), Vector2(0.45, tinggi_m + 2.95), Vector2(0.1, tinggi_m + 3.1), Vector2(0.05, tinggi_m + 3.7), Vector2(0.0, tinggi_m + 3.75)], 24, Color("a82323"))
+	var hadap := arah_dermaga
+	var b_pintu := Basis(hadap.cross(Vector3.UP).normalized(), Vector3.UP, -hadap)
+	Rakit.kotak(st, Transform3D(b_pintu, Vector3(p.x, dasar + 1.75, p.z) + hadap * 1.42), Vector3(1.05, 1.9, 0.24), BATU.darkened(0.15))
+	Rakit.kotak(st, Transform3D(b_pintu, Vector3(p.x, dasar + 1.68, p.z) + hadap * 1.5), Vector3(0.8, 1.7, 0.2), Color("4a3524"))
+	for i in 3:
+		var t := 0.4 + 0.2 * float(i)
+		var r := lerpf(1.5, 0.95, t)
+		var q := Vector3(p.x, dasar + t * tinggi_m, p.z) + hadap * r
+		Rakit.kotak(st, Transform3D(b_pintu, q), Vector3(0.5, 0.75, 0.16), BATU.darkened(0.1))
+		Rakit.kotak(st, Transform3D(b_pintu, q + hadap * 0.03), Vector3(0.34, 0.58, 0.14), Color("22384a"))
+	Rakit.pasang(self, st, BahanAlam.batu(0.6, false, 0.0)).name = "MenaraSuar"
 	var lampu := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.75
 	cm.bottom_radius = 0.75
 	cm.height = 1.9
-	cm.radial_segments = 12
+	cm.radial_segments = 20
 	lampu.mesh = cm
 	var bl := StandardMaterial3D.new()
 	bl.albedo_color = Color("fff3b0")
@@ -413,13 +509,14 @@ func _bangun_prasasti() -> void:
 	Rakit.kotak(st, Transform3D(b * Basis(Vector3.RIGHT, -0.08), p + Vector3.UP * 1.6), Vector3(1.6, 2.6, 0.45), BATU)
 	for k in 5:
 		Rakit.gumpal(st, p + b * Vector3(rng.randf_range(-2.6, 2.6), 0.2, rng.randf_range(-2.0, 1.4)), Vector3.ONE * rng.randf_range(0.35, 0.6), LUMUT.lerp(BATU, 0.5), rng)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.95))
+	Rakit.pasang(self, st, BahanAlam.batu(0.95))
 	var ukir := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(1.1, 1.7)
 	ukir.mesh = qm
-	ukir.material_override = _bahan_sian()
-	ukir.transform = Transform3D(b * Basis(Vector3.RIGHT, -0.08), p + Vector3.UP * 1.65 + hadap * 0.24)
+	ukir.material_override = BahanAlam.aksara(SIAN, 3.0, 5.0)
+	ukir.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ukir.transform = Transform3D(b * Basis(Vector3.RIGHT, -0.08), p + Vector3.UP * 1.65 + hadap * 0.245)
 	add_child(ukir)
 	_tabrak_kotak(Transform3D(b, p + Vector3.UP * 1.3), Vector3(1.6, 2.6, 0.5))
 
@@ -439,25 +536,17 @@ func _bangun_air_terjun() -> void:
 	var mi := Rakit.pasang(self, air, BahanAlam.laut())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "KolamAirTerjun"
-	var terjun := SurfaceTool.new()
-	terjun.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var kn := ke.cross(Vector3.UP).normalized()
 	var langkah := 12
 	var jalur: Array[Vector3] = []
 	for i in langkah + 1:
 		var q := atas.lerp(kolam + ke * 4.5, float(i) / float(langkah))
 		jalur.append(Vector3(q.x, maxf(tinggi(q.x, q.z) + 0.5, y_air + 0.05), q.z))
-	for i in langkah:
-		var a := jalur[i]
-		var b := jalur[i + 1]
-		var w := lerpf(1.3, 2.1, float(i) / float(langkah))
-		var va := float(i) / float(langkah)
-		var vb := float(i + 1) / float(langkah)
-		for v in [[a - kn * w, Vector2(0, va)], [b - kn * w, Vector2(0, vb)], [b + kn * w, Vector2(1, vb)], [a - kn * w, Vector2(0, va)], [b + kn * w, Vector2(1, vb)], [a + kn * w, Vector2(1, va)]]:
-			terjun.set_uv(v[1])
-			terjun.add_vertex(v[0])
+	var lebar := []
+	for i in langkah + 1:
+		lebar.append(lerpf(1.3, 2.1, float(i) / float(langkah)))
 	var mt := MeshInstance3D.new()
-	mt.mesh = terjun.commit()
+	mt.mesh = Rakit.pita_air(jalur, lebar, kn)
 	mt.material_override = BahanAlam.air_terjun()
 	mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mt.name = "AirTerjunPulau"
@@ -473,7 +562,7 @@ func _bangun_air_terjun() -> void:
 		for s: float in [-1.0, 1.0]:
 			var q := jalur[i] + kn * s * rng.randf_range(2.4, 3.2)
 			Rakit.gumpal(st, Vector3(q.x, tinggi(q.x, q.z) + 0.3, q.z), Vector3.ONE * rng.randf_range(0.9, 1.6), BATU.darkened(0.1).lerp(LUMUT, 0.3), rng)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.95))
+	Rakit.pasang(self, st, BahanAlam.batu(0.95))
 	var kabut := CPUParticles3D.new()
 	kabut.amount = 18
 	kabut.lifetime = 1.6
@@ -487,16 +576,7 @@ func _bangun_air_terjun() -> void:
 	kabut.initial_velocity_max = 1.1
 	kabut.scale_amount_min = 0.8
 	kabut.scale_amount_max = 1.6
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.4, 1.4)
-	var bk := StandardMaterial3D.new()
-	bk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bk.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	bk.albedo_texture = Perahu.tekstur_buih()
-	bk.albedo_color = Color(1, 1, 1, 0.45)
-	qm.material = bk
-	kabut.mesh = qm
+	kabut.mesh = EfekBenturan.butiran(1.4, Color(1, 1, 1, 0.45))
 	kabut.visibility_aabb = AABB(Vector3(-6, -2, -6), Vector3(12, 8, 12))
 	add_child(kabut)
 	titik["air_terjun_atas"] = jalur[0]
@@ -507,19 +587,32 @@ func _bangun_reruntuhan() -> void:
 	var masuk := Vector3(pusat.x - p.x, 0, pusat.z - p.z).normalized()
 	var b := Basis(masuk.cross(Vector3.UP).normalized(), Vector3.UP, masuk)
 	titik["arah_reruntuhan"] = masuk
+	var lantai := PackedVector3Array()
 	for gx in range(-4, 5):
 		for gz in range(-4, 5):
 			if rng.randf() < 0.22 or Vector2(gx, gz).length() > 4.6:
 				continue
-			var q := p + b * Vector3(gx * 2.1, 0.08, gz * 2.1)
+			var q := p + b * Vector3(gx * 2.1, 0.0, gz * 2.1)
 			var w := BATU.lerp(LUMUT, rng.randf() * 0.5)
-			Rakit.kotak(st, Transform3D(b * Basis(Vector3.UP, rng.randf_range(-0.06, 0.06)), q), Vector3(1.95, 0.16 + rng.randf() * 0.08, 1.95), w)
+			var ubin := Transform3D(b * Basis(Vector3.UP, rng.randf_range(-0.06, 0.06)), q)
+			var tebal := 0.1 + rng.randf() * 0.025
+			Rakit.kotak(st, ubin.translated(Vector3.UP * (tebal - 0.15)), Vector3(1.95, 0.3, 1.95), w)
+			var atas: Array[Vector3] = []
+			var kaki: Array[Vector3] = []
+			for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				atas.append(ubin * Vector3(k.x * 0.975, tebal, k.y * 0.975))
+				kaki.append(ubin * Vector3(k.x * 1.12, -0.03, k.y * 1.12))
+			lantai.append_array([atas[0], atas[1], atas[2], atas[0], atas[2], atas[3]])
+			for k in 4:
+				var k2 := (k + 1) % 4
+				lantai.append_array([atas[k], atas[k2], kaki[k2], atas[k], kaki[k2], kaki[k]])
+	_tabrak_cekung(lantai)
 	var tinggi_tiang := [5.2, 3.1, 4.6, 1.8, 5.0, 2.4]
 	for i in 6:
 		var sudut := TAU * float(i) / 6.0 + 0.5
 		var q := p + b * Vector3(cos(sudut) * 8.2, 0, sin(sudut) * 8.2)
 		var ht: float = tinggi_tiang[i]
-		Rakit.tabung(st, [q, q + Vector3.UP * ht], [0.62, 0.55], 8, BATU.lerp(LUMUT, 0.25))
+		Rakit.putar(st, Transform3D(Basis(), q), [Vector2(0.78, 0.4), Vector2(0.78, 0.52), Vector2(0.62, 0.66), Vector2(0.6, ht * 0.5), Vector2(0.54, ht - 0.12), Vector2(0.6, ht), Vector2(0.0, ht + 0.04)], 16, BATU.lerp(LUMUT, 0.25))
 		Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 0.2), Vector3(1.5, 0.4, 1.5), BATU.darkened(0.15))
 		if ht > 4.0:
 			Rakit.kotak(st, Transform3D(b, q + Vector3.UP * (ht + 0.2)), Vector3(1.4, 0.4, 1.4), BATU)
@@ -540,8 +633,8 @@ func _bangun_reruntuhan() -> void:
 			continue
 		var r := Basis(Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(0.2, 1.2))
 		Rakit.kotak(st, Transform3D(r, Vector3(q.x, tinggi(q.x, q.z) + 0.35, q.z)), Vector3(1.6, 0.7, 0.9), BATU.lerp(LUMUT, 0.4))
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.95)).name = "Reruntuhan"
-	var sian := _bahan_sian()
+	Rakit.pasang(self, st, BahanAlam.batu(0.95)).name = "Reruntuhan"
+	var aksara := BahanAlam.aksara(SIAN, 1.0, 2.0)
 	for i in 6:
 		var sudut := TAU * float(i) / 6.0 + 0.5
 		var q := p + b * Vector3(cos(sudut) * 8.2, 0, sin(sudut) * 8.2)
@@ -550,14 +643,13 @@ func _bangun_reruntuhan() -> void:
 		var qm := QuadMesh.new()
 		qm.size = Vector2(0.55, 0.9)
 		tanda.mesh = qm
-		tanda.material_override = sian
+		tanda.material_override = aksara
+		tanda.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tanda.transform = Transform3D(Basis(ke.cross(Vector3.UP).normalized(), Vector3.UP, ke), q + Vector3.UP * 1.3 + ke * 0.64)
 		add_child(tanda)
 	var kristal := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(0.7, 1.2, 0.7)
-	kristal.mesh = pm
-	kristal.material_override = sian
+	kristal.mesh = _mesh_kristal()
+	kristal.material_override = BahanAlam.kristal()
 	kristal.position = p + Vector3.UP * 2.15
 	kristal.name = "Kristal"
 	add_child(kristal)
@@ -574,15 +666,35 @@ func _bangun_reruntuhan() -> void:
 	kunang.spread = 180.0
 	kunang.scale_amount_min = 0.08
 	kunang.scale_amount_max = 0.16
-	var sm := SphereMesh.new()
-	sm.radius = 0.5
-	sm.height = 1.0
-	sm.radial_segments = 6
-	sm.rings = 3
-	sm.material = sian
-	kunang.mesh = sm
+	kunang.mesh = EfekBenturan.butiran(1.8, Color(0.55, 1.0, 0.92, 0.9), true)
 	kunang.visibility_aabb = AABB(Vector3(-9, -3, -9), Vector3(18, 10, 18))
 	add_child(kunang)
+
+func _mesh_kristal() -> ArrayMesh:
+	var st := Rakit.baru()
+	var pecahan := [[Vector3.ZERO, 0.34, 0.95, 0.0, 0.0], [Vector3(0.26, -0.3, 0.08), 0.15, 0.5, 0.5, 0.45], [Vector3(-0.24, -0.34, -0.1), 0.13, 0.42, 2.6, 0.5], [Vector3(0.02, -0.38, 0.26), 0.11, 0.36, 4.4, 0.55]]
+	for k in pecahan:
+		var miring := Basis(Vector3(cos(k[3]), 0, sin(k[3])).cross(Vector3.UP).normalized(), -float(k[4]))
+		var t := Transform3D(miring, k[0])
+		var r: float = k[1]
+		var h: float = k[2]
+		var cincin := [[0.0, -h * 0.75], [r * 0.8, -h * 0.35], [r, h * 0.3], [0.0, h]]
+		for i in 6:
+			var a0 := TAU * float(i) / 6.0
+			var a1 := TAU * float(i + 1) / 6.0
+			for j in 3:
+				var p00: Vector3 = t * Vector3(cos(a0) * cincin[j][0], cincin[j][1], sin(a0) * cincin[j][0])
+				var p01: Vector3 = t * Vector3(cos(a1) * cincin[j][0], cincin[j][1], sin(a1) * cincin[j][0])
+				var p10: Vector3 = t * Vector3(cos(a0) * cincin[j + 1][0], cincin[j + 1][1], sin(a0) * cincin[j + 1][0])
+				var p11: Vector3 = t * Vector3(cos(a1) * cincin[j + 1][0], cincin[j + 1][1], sin(a1) * cincin[j + 1][0])
+				var keluar := t.basis * Vector3(cos((a0 + a1) / 2.0), 0, sin((a0 + a1) / 2.0))
+				var v0 := Vector2(0, float(j) / 3.0)
+				var v1 := Vector2(0, float(j + 1) / 3.0)
+				if j > 0:
+					Rakit.segi3(st, p00, p01, p11, keluar, Color.WHITE, [v0, v0, v1])
+				if j < 2:
+					Rakit.segi3(st, p00, p11, p10, keluar, Color.WHITE, [v0, v1, v1])
+	return Rakit.selesai(st)
 
 func _bangun_gua() -> void:
 	var st := Rakit.baru()
@@ -598,7 +710,7 @@ func _bangun_gua() -> void:
 	for i in 8:
 		var q := mulut + ke * rng.randf_range(1.0, 4.0) + kn * rng.randf_range(-4.5, 4.5) + Vector3.UP * rng.randf_range(3.0, 5.5)
 		Rakit.gumpal(st, q, Vector3.ONE * rng.randf_range(1.3, 2.2), BATU.darkened(0.15), rng)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.95)).name = "MulutGua"
+	Rakit.pasang(self, st, BahanAlam.batu(0.95)).name = "MulutGua"
 	var gelap := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 2.7
@@ -610,14 +722,14 @@ func _bangun_gua() -> void:
 	bg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bg.albedo_color = Color(0.02, 0.025, 0.03)
 	gelap.material_override = bg
-	gelap.transform = Transform3D(Basis(kn, Vector3.UP, keluar).scaled(Vector3(1.0, 1.0, 0.25)), mulut + Vector3.UP * 1.6 + ke * 0.3)
+	gelap.transform = Transform3D(Basis(kn, Vector3.UP, keluar * 0.25), mulut + Vector3.UP * 1.6 + ke * 0.3)
 	add_child(gelap)
 	pintu_gua = Node3D.new()
 	pintu_gua.transform = Transform3D(Basis(kn, Vector3.UP, keluar), mulut + keluar * 0.25)
 	add_child(pintu_gua)
 	var pst := Rakit.baru()
 	Rakit.kotak(pst, Transform3D(Basis(), Vector3.UP * 1.7), Vector3(4.6, 3.6, 0.5), BATU)
-	Rakit.pasang(pintu_gua, pst, Rakit.bahan_warna(0.95))
+	Rakit.pasang(pintu_gua, pst, BahanAlam.batu(0.95))
 	var cincin := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.75
@@ -648,12 +760,8 @@ func _bangun_gua() -> void:
 	cm.cap_top = false
 	cm.cap_bottom = false
 	(cahaya_gua as MeshInstance3D).mesh = cm
-	var bc := StandardMaterial3D.new()
-	bc.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bc.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bc.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bc.albedo_color = Color(SIAN, 0.18)
-	(cahaya_gua as MeshInstance3D).material_override = bc
+	(cahaya_gua as MeshInstance3D).material_override = BahanAlam.sinar(Color(SIAN, 0.42))
+	(cahaya_gua as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cahaya_gua.position = mulut + keluar * 1.5 + Vector3.UP * 4.5
 	cahaya_gua.visible = false
 	add_child(cahaya_gua)
@@ -701,9 +809,9 @@ func _bangun_karang() -> void:
 				Rakit.segi4(buih, o + Vector3(cos(a0) * ri, 0, sin(a0) * ri) + Vector3.UP * 0.08, o + Vector3(cos(a0) * ro, 0, sin(a0) * ro) + Vector3.UP * 0.08, o + Vector3(cos(a1) * ro, 0, sin(a1) * ro) + Vector3.UP * 0.08, o + Vector3(cos(a1) * ri, 0, sin(a1) * ri) + Vector3.UP * 0.08, Vector3.UP, Color(1, 1, 1))
 			karang.append({"p": o, "r": r})
 		n += 1
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.9)).name = "Karang"
+	Rakit.pasang(self, st, BahanAlam.batu(0.9)).name = "Karang"
 	var mb := MeshInstance3D.new()
-	mb.mesh = buih.commit()
+	mb.mesh = Rakit.selesai(buih)
 	var bb := StandardMaterial3D.new()
 	bb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bb.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -738,16 +846,17 @@ func _bebas(p: Vector3, jarak_jalan_min: float) -> bool:
 func _tanam(veg: Vegetasi, tepi: TepianSungai) -> void:
 	var meshes := {}
 	if veg != null:
-		meshes["kelapa"] = [veg._mesh_kelapa(9.5, 0.9), veg._mesh_kelapa(11.0, 1.5)]
-		meshes["rindang"] = [veg._mesh_rindang(false), veg._mesh_rindang(true)]
-		meshes["pisang"] = [veg._mesh_pisang(2.2)]
+		var benih := veg.rng.randi()
+		meshes["kelapa"] = Rakit.dua_rinci(func() -> Array: return [veg._mesh_kelapa(9.5, 0.9), veg._mesh_kelapa(11.0, 1.5)])
+		meshes["rindang"] = Rakit.dua_rinci(func() -> Array: return [veg._mesh_rindang(false, benih), veg._mesh_rindang(true)])
+		meshes["pisang"] = Rakit.dua_rinci(func() -> Array: return [veg._mesh_pisang(2.2)])
 	if tepi != null:
-		meshes["semak"] = [tepi._mesh_semak(0), tepi._mesh_semak(1)]
-		meshes["batu"] = [tepi._mesh_batu(0), tepi._mesh_batu(1)]
+		meshes["semak"] = Rakit.dua_rinci(func() -> Array: return [tepi._mesh_semak(0), tepi._mesh_semak(1)])
+		meshes["batu"] = Rakit.dua_rinci(func() -> Array: return [tepi._mesh_batu(0), tepi._mesh_batu(1)])
 	var per := {}
 	for k in meshes:
 		per[k] = []
-		for m in meshes[k]:
+		for m in meshes[k][0]:
 			per[k].append([])
 	var target := {"kelapa": 46, "rindang": 70, "pisang": 24, "semak": 90, "batu": 30}
 	for k in meshes:
@@ -783,24 +892,26 @@ func _tanam(veg: Vegetasi, tepi: TepianSungai) -> void:
 			n += 1
 		jumlah[k] = n
 	for k in meshes:
-		var daftar: Array = per[k]
-		for v in daftar.size():
-			var isi: Array = daftar[v]
+		var pohon: bool = k == "kelapa" or k == "rindang"
+		for v in per[k].size():
+			var isi: Array = per[k][v]
 			if isi.is_empty():
 				continue
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = meshes[k][v]
-			mm.instance_count = isi.size()
-			for i in isi.size():
-				var t: Transform3D = isi[i]
-				mm.set_instance_transform(i, Transform3D(t.basis, t.origin - pusat))
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.position = pusat
-			mmi.visibility_range_end = 1400.0 if k == "kelapa" or k == "rindang" else 220.0
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k == "kelapa" or k == "rindang" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mmi)
+			var utuh: GeometryInstance3D = null
+			if pohon:
+				utuh = Vegetasi.pasang_kelompok(self, meshes[k][1][v], isi, pusat, true)
+				utuh.visibility_range_begin = JARAK_UTUH
+				utuh.visibility_range_begin_margin = Vegetasi.SELA_RINCI
+				utuh.visibility_range_end = 1400.0
+			var petak := {}
+			for t: Transform3D in isi:
+				var kunci := Vector2i(roundi((t.origin.x - pusat.x) / PETAK_TANAM), roundi((t.origin.z - pusat.z) / PETAK_TANAM))
+				if not petak.has(kunci):
+					petak[kunci] = []
+				petak[kunci].append(t)
+			for kunci: Vector2i in petak:
+				var tengah := pusat + Vector3(kunci.x * PETAK_TANAM, 0.0, kunci.y * PETAK_TANAM)
+				Vegetasi.pasang_petak(self, [meshes[k][0][v], meshes[k][1][v]], petak[kunci], tengah, JARAK_RINCI, 1400.0 if pohon else 190.0, pohon, utuh)
 
 func batasi(pos: Vector3) -> Vector3:
 	var ke := Vector3(pos.x - dermaga_awal.x, 0, pos.z - dermaga_awal.z)

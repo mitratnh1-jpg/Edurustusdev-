@@ -17,6 +17,13 @@ Sumber: enam berkas yang diunggah pemilik pada 22 Desember 2026. Dipasang di `.c
 - Emoji bintang berkilau di beberapa README dan skrip dihapus sesuai aturan nomor 7.
 - Salah ketik f-string di `react-three-fiber/scripts/component_generator.py` diperbaiki; skrip aslinya tidak bisa dijalankan.
 
+## Batas pemakaian
+
+- `parametric-3d-printing` jangan dipakai untuk benda yang dijual atau untuk bagian produk berbayar.
+- Kode GPL dari `3d-engineering-video` jangan disalin ke kode aplikasi atau game. Video hasilnya tidak terkena lisensi itu.
+- Skill bergaya merek (`minecraft`, `roblox`, `sims`, `ps2`, `kurzgesagt`, `vox`, `anthropic`, dan sejenisnya) hanya untuk klip video. Game di repo ini tetap memakai tampilan, aset, dan nama buatan sendiri.
+- Untuk tugas game, `router` tetap dimuat lebih dulu (lihat `docs/SKILL-GAMEDEV.md`).
+
 ## Yang perlu disiapkan sebelum dipakai
 
 - Skill video: jalankan `bash .claude/kit/setup.sh` sekali. Pasang ffmpeg dan Node.js lebih dulu; skrip ini mengunduh three.js, Playwright, dan Chromium.

@@ -1,7 +1,16 @@
 class_name Pemanasan
 extends Node3D
 
+signal selesai
+
 const UMUR := 3
+const SATUAN := 1
+const BANYAK := 2
+const BAYANG := 4
+const BAYANG_BANYAK := 8
+
+static var hangat := {}
+static var pola := -2
 
 var sisa := UMUR
 
@@ -10,8 +19,7 @@ static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = []) -> Pema
 		return null
 	var bahan := {}
 	for m in tambahan:
-		if m is Material:
-			bahan[m] = true
+		_catat(m, SATUAN, bahan)
 	for n in akar.find_children("*", "", true, false):
 		_kumpulkan(n, bahan)
 	var p := Pemanasan.new()
@@ -20,58 +28,92 @@ static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = []) -> Pema
 	p.position = Vector3(0, 0, -max(kamera.near * 4.0, 0.4))
 	var kuad := QuadMesh.new()
 	kuad.size = Vector2.ONE * 0.004
+	if pola != KualitasAdaptif.pola_bayangan:
+		pola = KualitasAdaptif.pola_bayangan
+		hangat.clear()
 	var i := 0
-	for m: Material in bahan.keys():
-		var mi := MeshInstance3D.new()
-		mi.mesh = kuad
-		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		mi.position = Vector3(float(i % 16) * 0.005 - 0.04, float(i / 16) * 0.005 - 0.04, 0)
-		p.add_child(mi)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = kuad
-		mm.instance_count = 1
-		mm.set_instance_transform(0, Transform3D.IDENTITY)
-		mm.set_instance_color(0, Color.WHITE)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = m
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.position = mi.position + Vector3(0.0025, 0, 0)
-		p.add_child(mmi)
+	for m: Material in bahan:
+		var perlu: int = bahan[m] & ~int(hangat.get(m.get_instance_id(), 0))
+		if perlu == 0:
+			continue
+		hangat[m.get_instance_id()] = int(hangat.get(m.get_instance_id(), 0)) | perlu
+		var letak := Vector3(float(i % 16) * 0.005 - 0.04, float(i / 16) * 0.005 - 0.04, 0)
+		if perlu & (SATUAN | BAYANG):
+			var mi := MeshInstance3D.new()
+			mi.mesh = kuad
+			mi.material_override = m
+			mi.cast_shadow = _bayangan(perlu & BAYANG)
+			mi.position = letak
+			p.add_child(mi)
+		if perlu & (BANYAK | BAYANG_BANYAK):
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = kuad
+			mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D.IDENTITY)
+			mm.set_instance_color(0, Color.WHITE)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = m
+			mmi.cast_shadow = _bayangan(perlu & BAYANG_BANYAK)
+			mmi.position = letak + Vector3(0.0025, 0, 0)
+			p.add_child(mmi)
 		i += 1
+	_tulisan(akar, p)
 	return p
 
+static func _tulisan(akar: Node, p: Pemanasan) -> void:
+	for l: Label3D in akar.find_children("*", "Label3D", true, false):
+		var jenis := "tulisan %d %s %s %d" % [l.billboard, l.double_sided, l.no_depth_test, l.alpha_cut]
+		if hangat.has(jenis):
+			continue
+		hangat[jenis] = 1
+		var c := Label3D.new()
+		c.text = "a"
+		c.font_size = 8
+		c.outline_size = 2
+		c.pixel_size = 0.0004
+		c.billboard = l.billboard
+		c.double_sided = l.double_sided
+		c.no_depth_test = l.no_depth_test
+		c.alpha_cut = l.alpha_cut
+		c.position = Vector3(0.0, 0.045, 0.0)
+		p.add_child(c)
+
+static func _bayangan(ada: int) -> GeometryInstance3D.ShadowCastingSetting:
+	return GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ada else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+static func _catat(m: Variant, cara: int, bahan: Dictionary) -> void:
+	if m is Material:
+		bahan[m] = int(bahan.get(m, 0)) | cara
+
+static func _catat_mesh(mesh: Mesh, cara: int, bahan: Dictionary) -> void:
+	if mesh != null:
+		for s in mesh.get_surface_count():
+			_catat(mesh.surface_get_material(s), cara, bahan)
+
 static func _kumpulkan(n: Node, bahan: Dictionary) -> void:
-	if n is GeometryInstance3D:
-		var g := n as GeometryInstance3D
-		if g.material_override != null:
-			bahan[g.material_override] = true
-		if g.material_overlay != null:
-			bahan[g.material_overlay] = true
+	if not n is GeometryInstance3D or n is Label3D:
+		return
+	var g := n as GeometryInstance3D
+	var banyak := n is MultiMeshInstance3D or n is CPUParticles3D
+	var cara := BANYAK if banyak else SATUAN
+	if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		cara |= BAYANG_BANYAK if banyak else BAYANG
+	_catat(g.material_override, cara, bahan)
+	_catat(g.material_overlay, cara, bahan)
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		if mi.mesh != null:
 			for s in mi.mesh.get_surface_count():
-				var m := mi.get_active_material(s)
-				if m != null:
-					bahan[m] = true
+				_catat(mi.get_active_material(s), cara, bahan)
 	elif n is CPUParticles3D:
-		var c := n as CPUParticles3D
-		if c.mesh != null:
-			for s in c.mesh.get_surface_count():
-				var m := c.mesh.surface_get_material(s)
-				if m != null:
-					bahan[m] = true
+		_catat_mesh((n as CPUParticles3D).mesh, cara, bahan)
 	elif n is MultiMeshInstance3D:
 		var mm := (n as MultiMeshInstance3D).multimesh
-		if mm != null and mm.mesh != null:
-			for s in mm.mesh.get_surface_count():
-				var m := mm.mesh.surface_get_material(s)
-				if m != null:
-					bahan[m] = true
+		if mm != null:
+			_catat_mesh(mm.mesh, cara, bahan)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -79,4 +121,6 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	sisa -= 1
 	if sisa <= 0:
+		set_process(false)
+		selesai.emit()
 		queue_free()

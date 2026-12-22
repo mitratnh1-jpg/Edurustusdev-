@@ -7,6 +7,33 @@ const CADANGAN := [
 	"res://assets/huruf/NotoSansJavanese.ttf",
 ]
 
+static var _dasar: Font
+static var _tebal: FontVariation
+static var _tebal_lengkap: FontVariation
+
+static func biasa() -> Font:
+	if _dasar == null:
+		_dasar = ThemeDB.fallback_font.duplicate()
+		var kosong: Array[Font] = []
+		_dasar.fallbacks = kosong
+	return _dasar
+
+static func tebal() -> Font:
+	if _tebal == null:
+		_tebal = _varian(biasa())
+	return _tebal
+
+static func tebal_lengkap() -> Font:
+	if _tebal_lengkap == null:
+		_tebal_lengkap = _varian(ThemeDB.fallback_font)
+	return _tebal_lengkap
+
+static func _varian(dasar: Font) -> FontVariation:
+	var f := FontVariation.new()
+	f.base_font = dasar
+	f.variation_embolden = 0.55
+	return f
+
 static func pasang() -> void:
 	var utama := ThemeDB.fallback_font
 	if utama == null:

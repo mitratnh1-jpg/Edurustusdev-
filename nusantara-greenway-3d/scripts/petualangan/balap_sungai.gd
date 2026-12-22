@@ -7,8 +7,8 @@ const IDX_START := 87
 const IDX_TAHAP := [72, 40]
 const IDX_FINIS := 14
 const LAJUR_START := [-4.8, -1.6, 1.6, 4.8]
+const SELANG_START := 4.2
 const WARNA := {"rutu": Color("1d6fa5"), "kira": Color("d9468f"), "arka": Color("c0392b"), "dina": Color("8b5cf6")}
-const NAMA := {"rutu": "Rutu", "kira": "Kira", "arka": "Arka", "dina": "Dina"}
 const NAMA_TAHAP := ["Hulu ke Jembatan Lengkung", "Jembatan Lengkung ke Jembatan Kabel", "Jembatan Kabel ke Muara"]
 const XP_PERINGKAT := [60, 40, 30, 20]
 const XP_BENAR := 10
@@ -74,7 +74,12 @@ func bangun(t: TrackBuilder, j: Jembatan) -> void:
 	add_child(rintangan)
 	rintangan.bangun(alur, s_awal_rintang, s_finis, s_kotak, s_sepi)
 	_bangun_gerbang()
+	_tampilkan(false)
 	set_physics_process(false)
+
+func _tampilkan(ya: bool) -> void:
+	rintangan.visible = ya
+	gerbang.visible = ya
 
 func _bangun_gerbang() -> void:
 	gerbang = Node3D.new()
@@ -103,9 +108,9 @@ func _bangun_gerbang() -> void:
 			var f := float(b) / float(n)
 			var p := alur.posisi(s, lerpf(-lebar_gerbang, lebar_gerbang, f))
 			Rakit.gumpal(st, p + Vector3.UP * 0.05, Vector3(0.28, 0.24, 0.28), g[1] if b % 2 == 0 else g[2], rng, 3, 6)
-	Rakit.pasang(gerbang, st, Rakit.bahan_warna(0.7))
+	Rakit.pasang(gerbang, st, BahanAlam.kayu(0.7))
 	var papan := alur.posisi(s_finis, 0.0) + Vector3.UP * 0.6
-	Jembatan.papan_nama(gerbang, papan + alur.kanan(s_finis) * (alur.lebar_di(s_finis) * 0.42 + 2.0), alur.kanan(s_finis), "FINIS")
+	Jembatan.papan_nama(gerbang, papan + alur.kanan(s_finis) * (alur.lebar_di(s_finis) * 0.42 + 2.0), alur.kanan(s_finis), Istilah.GARIS_AKHIR)
 
 func _buat_perahu(id: String) -> Perahu:
 	var p := Perahu.new()
@@ -154,11 +159,11 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	var yaw := atan2(hilir.x, hilir.z)
 	for n in perahu.size():
 		var p := perahu[n]
-		p.tempatkan(alur.posisi(s_start - (1.5 if n % 2 == 1 else 0.0), float(lajur[urut[n]])), yaw)
+		p.tempatkan(alur.posisi(s_start - (SELANG_START if urut[n] % 2 == 1 else 0.0), float(lajur[urut[n]])), yaw)
 		p.dikemudi = true
 		p.kunci = true
 		if n > 0:
-			var b := BotPerahu.new(p, alur, NAMA.get(ids[n], ids[n]), float(lajur[urut[n]]) / 9.0, [0.93, 0.89, 0.85][(n - 1) % 3], [0.7, 0.45, 0.25][(n - 1) % 3])
+			var b := BotPerahu.new(p, alur, DaftarKarakter.nama(ids[n]).capitalize(), float(lajur[urut[n]]) / 9.0, [0.93, 0.89, 0.85][(n - 1) % 3], [0.7, 0.45, 0.25][(n - 1) % 3])
 			bot.append(b)
 			var d := KarakterJalan.new(ids[n])
 			add_child(d)
@@ -167,11 +172,12 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 			pengemudi.append(d)
 	karakter.naik_ke(pemain.kursi)
 	karakter.ekspresi = "fokus"
+	_tampilkan(true)
 	rintangan.pakai(perahu, suara)
 	rintangan.pulihkan()
 	if panel == null:
 		panel = PanelKuis.new()
-		panel.teks_hadiah = "Dapat TURBO %d detik." % int(LAMA_TURBO)
+		panel.teks_hadiah = Istilah.tenaga(LAMA_TURBO)
 		panel.teks_lanjut = "Lanjut balapan"
 		add_child(panel)
 		panel.dijawab.connect(_saat_dijawab)
@@ -197,6 +203,7 @@ func berhenti() -> void:
 	tahap = "mati"
 	set_physics_process(false)
 	rintangan.aktif = false
+	_tampilkan(false)
 	if hud != null:
 		hud.visible = false
 	if panel != null and panel.visible:
@@ -231,7 +238,7 @@ func _physics_process(dt: float) -> void:
 				suara.bunyi("hitung", -6.0)
 		if waktu_hitung <= 0.6 and hitung_terakhir != 0:
 			hitung_terakhir = 0
-			hud.tampil_hitung("MULAI!")
+			hud.tampil_hitung(Istilah.MULAI_SERU)
 			if suara != null:
 				suara.bunyi("mulai", -4.0)
 			tahap = "balap"
@@ -276,7 +283,7 @@ func _periksa_etape(s_pemain: float) -> void:
 		if suara != null:
 			suara.bunyi("gerbang", -5.0)
 		if layar != null:
-			layar.umumkan("Etape %d: %s" % [etape + 1, NAMA_TAHAP[etape]], "Titik ulang tersimpan. Lambung diperbaiki +%d." % int(PERBAIKAN_ETAPE), 3.5)
+			layar.umumkan("%s %d: %s" % [Istilah.TAHAP, etape + 1, NAMA_TAHAP[etape]], "Titik ulang tersimpan. Lambung diperbaiki +%d." % int(PERBAIKAN_ETAPE), 3.5)
 
 func _periksa_finis() -> void:
 	for p in perahu:
@@ -311,7 +318,7 @@ func _perbarui_hud(s_pemain: float) -> void:
 	for n in urut.size():
 		var p := urut[n]
 		var i := perahu.find(p)
-		daftar.append({"urut": n + 1, "nama": "Kamu" if p == pemain else String(NAMA.get(sheet[i], sheet[i])), "pemain": p == pemain})
+		daftar.append({"urut": n + 1, "nama": "Kamu" if p == pemain else DaftarKarakter.nama(sheet[i]).capitalize(), "pemain": p == pemain})
 	hud.daftar = daftar
 
 func _pemain_finis() -> void:
@@ -319,9 +326,9 @@ func _pemain_finis() -> void:
 	pemain.kunci = true
 	var urut := peringkat()
 	peringkat_pemain = urut.find(pemain) + 1
-	var xp: int = XP_PERINGKAT[clampi(peringkat_pemain - 1, 0, 3)] + benar * XP_BENAR
+	var xp := xp_hasil()
 	if petualangan != null:
-		petualangan.tambah_xp(xp)
+		petualangan.tambah_xp(xp, "sungai.balap")
 		petualangan.capai("sungai")
 		if layar != null:
 			layar.xp(petualangan.xp)
@@ -332,7 +339,7 @@ func _pemain_finis() -> void:
 	selesai.emit(peringkat_pemain)
 
 func xp_hasil() -> int:
-	return XP_PERINGKAT[clampi(peringkat_pemain - 1, 0, 3)] + benar * XP_BENAR
+	return XP_PERINGKAT[clampi(peringkat_pemain - 1, 0, 3)] + benar * XP_BENAR + salah * (XP_BENAR / 2)
 
 func _saat_menabrak(kuat: float, p: Perahu) -> void:
 	if p != pemain:
@@ -370,7 +377,7 @@ func _saat_mulai_tenggelam(p: Perahu) -> void:
 		tahap = "karam"
 		karakter.reaksi("kecewa", 3.0)
 		if layar != null:
-			layar.umumkan("Perahu tenggelam!", "Kamu harus mengulang Etape %d dari awal." % (etape + 1), 3.0)
+			layar.umumkan("Perahu tenggelam!", "Kamu harus mengulang Tahap %d dari awal." % (etape + 1), 3.0)
 
 func _saat_karam(p: Perahu) -> void:
 	if p != pemain:
@@ -430,6 +437,8 @@ func _saat_dijawab(hasil: bool) -> void:
 	if not menunggu_kuis:
 		return
 	menunggu_kuis = false
+	if petualangan != null:
+		petualangan.catat_jawaban(hasil)
 	if hasil:
 		benar += 1
 		pemain.beri_turbo(LAMA_TURBO)
@@ -439,7 +448,4 @@ func _saat_dijawab(hasil: bool) -> void:
 			suara.bunyi("suara_yey", -6.0, 1.0, "Suara")
 	else:
 		salah += 1
-		pemain.kecepatan *= 0.4
-		karakter.reaksi("kecewa", 1.5)
-		if suara != null:
-			suara.bunyi("lambat", -4.0)
+		karakter.reaksi("gembira", 1.0)

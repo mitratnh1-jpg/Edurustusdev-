@@ -117,6 +117,9 @@ def world_light(strength=1.0):
     sun('LGT_Rim', 1.5, (120, 0, 180), (1, 1, 1))
 
 def shoot(name, az, el=12, dist=5.2, target=(0, 0.1, 0.75), lens=55, res=(627, 587)):
+    pilih = os.environ.get('RUTU_LIHAT')
+    if pilih is not None and not name.endswith(tuple(pilih.split(','))):
+        return
     s = bpy.context.scene
     s.render.resolution_x, s.render.resolution_y = res
     s.render.film_transparent = TRANSPARENT[0]

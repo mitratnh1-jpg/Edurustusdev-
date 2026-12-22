@@ -33,11 +33,7 @@ Catatan teknis untuk perombakan tampilan lintasan `nusantara-greenway-3d`. Semua
 | Penjor | 8 pasang di lurusan start | Bambu melengkung ke arah jalan, janur menggantung, sampian di ujung, sanggah kecil di kaki. |
 | Bendera merah putih | Tiap 36 titik lintasan, berselang kiri-kanan | Shader `bendera` mengibarkan kain. Fasenya diambil dari posisi tiang supaya tidak seragam. |
 | Bendera Rutusdev | 2,8 m di depan setiap bendera merah putih | Kain biru tua bergambar logo Rutusdev Edu dan pita kuning (`assets/bendera/bendera_rutusdev.png`, dibuat dari `web/public/logo-rutusdev-edu-dark.png`). Shader `bendera_logo` berkibar dengan fase sedikit berbeda dan membalik UV di sisi belakang, jadi logo tidak terbaca terbalik. Tiangnya 90% tinggi tiang merah putih, karena bendera negara tidak boleh lebih rendah. Impor tekstur tanpa kompresi VRAM, dengan mipmap. Berkas `.import`-nya sengaja ikut di-commit (`git add -f`), walaupun `*.import` diabaikan, supaya pengaturan ini tidak hilang. |
-| Rumah joglo | Desa | Atap dua susun: penanggap landai dan brunjung curam. |
-| Rumah limasan | Desa | Dinding plester berwarna, jendela berbingkai, atap perisai. |
-| Masjid tajug tumpang tiga | Desa | Atap limas bersusun tiga dengan mustaka emas, gaya masjid Jawa lama. |
-| Rumah gadang | Desa | Rumah panggung dengan atap gonjong melengkung. Satu atap memanjang dan dua atap melintang, total enam ujung runcing. |
-| Warung kopi dan warung makan | Ujung desa, dekat jalan | Atap terpal, etalase jajanan, renteng jajanan bergantung, papan nama. |
+| Kampung Nusantara | Di dalam lintasan, dekat jembatan merah | Delapan rumah adat dari Sumatra sampai Papua, masjid tajug, dua warung, dan gapura. Lihat [GREENWAY-3D-KAMPUNG-NUSANTARA.md](GREENWAY-3D-KAMPUNG-NUSANTARA.md). |
 | Candi bertingkat dengan stupa | Bukit di sisi utara (sudut 1,75 rad, radius 300 m) | Berdiri di atas batur batu 56 × 56 m yang tertanam ke dalam bukit, dengan tangga di keempat sisi, jadi tidak tampak melayang. Di atasnya enam teras persegi, tiga teras bundar dengan stupa terawang kecil, dan stupa induk. |
 | Sawah terasering | Sisi selatan | Bergantian antara padi hijau, padi muda, dan petak tergenang (alfa warna titik < 1 berarti air, yang lebih licin dan memantulkan langit). Ada gubuk dan orang-orangan sawah bercaping. |
 | Gunung api berasap | Di belakang sawah | Kerucut cekung dengan kawah dan puncak gundul. Asapnya `CPUParticles3D` (26 partikel) yang hanyut kena angin. |
@@ -83,20 +79,12 @@ Terinspirasi dari foto jembatan kabel dengan pylon beton berbentuk H dan kabel m
 - Shader langit `langit`: gradasi zenit ke cakrawala, piringan dan halo matahari, serta awan kumulus dari fbm empat oktaf. Shader ini tidak memakai `TIME`, jadi peta radiance hanya dihitung sekali.
 - Tonemap Filmic (exposure 1,08), saturasi 1,12, kontras 1,05.
 - Kabut 0,00042 berwarna biru keabu-abuan. Nilai yang lebih tinggi membuat gunung tampak pucat.
-- Matahari hangat (`1.0, 0.95, 0.86`) dengan bayangan dua split sejauh 80 m.
+- Matahari hangat (`1.0, 0.95, 0.86`), cahaya sekitar 0,8. Jarak bayangan mengikuti tingkat grafik.
 - Warna titik memakai `vertex_color_is_srgb`, dan shader mengubahnya dengan `linier()`. Tanpa ini, warna tampak pudar dan pastel.
 
-## Mode Grafik Hemat
+## Mode Grafik Hemat dan anggaran
 
-`TouchControls.terapkan_grafik` sekarang:
-
-- mematikan bayangan matahari (grup `matahari`);
-- menampilkan 55% pohon saja (`Vegetasi.terapkan_hemat` mengatur `visible_instance_count`);
-- tetap menurunkan skala render 3D ke 0,7.
-
-## Anggaran
-
-Sekitar 280 pohon (84 kelapa, 54 pisang, 120 pohon rindang, 22 rumpun bambu) dalam 10 `MultiMesh`. Desa, candi, gunung, dan sawah masing-masing satu mesh gabungan berbahan warna titik. Total panggilan gambar untuk pemandangan sekitar 30. Di desktop, jalan selesai dibangun dalam sekitar 40 ms dan seluruh pemandangan dalam sekitar 120 ms.
+Pengaturan grafik, jarak bayangan, jumlah tanaman, dan angka beban gambar ada di [GREENWAY-3D-PERFORMA.md](GREENWAY-3D-PERFORMA.md). Aturan bahan, bentuk, dan permukaan ada di [GREENWAY-3D-TAMPILAN.md](GREENWAY-3D-TAMPILAN.md).
 
 ## Gaya balap: intro, lampu start, kotak pertanyaan, lajur turbo
 
@@ -108,7 +96,7 @@ Terinspirasi dari mekanik umum game balap kart. Visual, nama, dan asetnya buatan
 - **Kotak pertanyaan** (`scripts/kuis/kotak_pertanyaan.gd`) menggantikan gerbang kuis. Ada 3 deret di 28 %, 55 %, dan 82 % lintasan, masing-masing 3 kotak di lajur −4,6/0/+4,6 m. Kotaknya kaca hijau dengan rangka kuning dan tanda "?" di empat sisi, berputar dan melayang. Kotak pecah jadi serpihan saat ditabrak, lalu muncul lagi setelah 4 detik.
   - Pemain yang menabrak kotak mendapat soal, paling banyak satu soal per deret per putaran.
   - **Jawaban benar:** turbo 2,4 detik, kecepatan langsung mendekati kecepatan boost, dan tulisan "TURBO!".
-  - **Jawaban salah:** kecepatan dipotong 55 %, turbo dibatalkan, dan tulisan "MELAMBAT...".
+  - **Belum tepat:** petunjuk dan kesempatan mencoba lagi, tanpa potongan laju (lihat [GREENWAY-3D-EKSPEDISI.md](GREENWAY-3D-EKSPEDISI.md)).
   - Rival yang menabrak kotak mendapat boost dengan peluang 55 %.
 - **Lajur turbo hijau** (`scripts/track/lajur_turbo.gd`): 5 bantalan di 38/47/66/74/92 % lintasan, berukuran 4,6 × 10 m, dengan panah chevron yang bergerak (shader unshaded). Kart apa pun yang lewat mendapat boost 1,3 detik dan kecepatan minimal 105 %. Suara boost diputar otomatis oleh `AudioManager`.
 - **Efek turbo.** Kamera mundur 1,3 m dan sedikit turun, FOV melebar sampai +12°. Api knalpot berkedip dan memanjang, ditambah lampu `OmniLight3D` oranye di belakang kart.

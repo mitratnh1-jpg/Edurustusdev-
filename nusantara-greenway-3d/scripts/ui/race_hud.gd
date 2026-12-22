@@ -9,12 +9,19 @@ var kart: KartController
 var race: RaceManager
 var trek: TrackBuilder
 var label_kecepatan: Label
-var label_info: Label
+var label_kuis: Label
+var kartu: PanelContainer
+var gerigi: Control
+var laju_tampil := 0.0
+var turbo_tampil := 0.0
+var emosi_lalu := ""
+var urutan_lalu: Array = []
+var hitung_urut := 0
+var titik_peta: Control
 var label_putaran: Label
 var label_posisi: Label
 var label_waktu: Label
 var label_mundur: Label
-var label_fps: Label
 var daftar: VBoxContainer
 var baris_potret: Dictionary = {}
 var peta: Control
@@ -34,7 +41,6 @@ var pita_atas: ColorRect
 var pita_bawah: ColorRect
 var judul_intro: Label
 var sub_intro: Label
-var petunjuk_intro: Label
 var waktu_intro := 0.0
 var label_turbo: Label
 var waktu_turbo := 0.0
@@ -43,43 +49,89 @@ const MERAH_LAMPU := Color("ff2a2a")
 const HIJAU_LAMPU := Color("27e36a")
 const MATI_LAMPU := Color("2a2a2e")
 
-func _label(ukuran: int, posisi: Vector2) -> Label:
-	var l := Label.new()
-	l.position = posisi
-	l.add_theme_font_size_override("font_size", ukuran)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", maxi(4, ukuran / 5))
-	add_child(l)
+func _label(ukuran: int, induk: Node, warna := Color.WHITE) -> Label:
+	var l := Tema.judul("", ukuran, warna)
+	induk.add_child(l)
 	return l
+
+func _garis(l: Label, ukuran: int, warna := Color(0.02, 0.05, 0.16, 0.85)) -> void:
+	l.add_theme_font_override("font", Huruf.tebal())
+	l.add_theme_color_override("font_outline_color", warna)
+	l.add_theme_constant_override("outline_size", ukuran)
+
+func _bangun_kartu() -> void:
+	kartu = PanelContainer.new()
+	kartu.theme_type_variation = "PanelKaca"
+	kartu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(kartu)
+	var baris := HBoxContainer.new()
+	baris.add_theme_constant_override("separation", 18)
+	kartu.add_child(baris)
+	label_posisi = _label(50, baris, Tema.EMAS)
+	var kolom := VBoxContainer.new()
+	kolom.alignment = BoxContainer.ALIGNMENT_CENTER
+	kolom.add_theme_constant_override("separation", 0)
+	baris.add_child(kolom)
+	label_putaran = _label(21, kolom)
+	label_waktu = _label(19, kolom, Color("bfdbfe"))
+	label_kuis = _label(17, kolom, Color("bbf7d0"))
+	label_kuis.visible = false
+	kartu.minimum_size_changed.connect(_tata)
+
+func _bangun_gerigi() -> void:
+	gerigi = Control.new()
+	gerigi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gerigi.size = Vector2(170, 150)
+	gerigi.draw.connect(_gambar_gerigi)
+	add_child(gerigi)
+	label_kecepatan = _label(42, gerigi)
+	label_kecepatan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_kecepatan.position = Vector2(0, 44)
+	label_kecepatan.size = Vector2(170, 50)
+	var satuan := _label(15, gerigi, Color("bfdbfe"))
+	satuan.text = Istilah.KECEPATAN
+	satuan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	satuan.position = Vector2(0, 94)
+	satuan.size = Vector2(170, 20)
+
+func _gambar_gerigi() -> void:
+	var c := Vector2(85, 80)
+	gerigi.draw_circle(c, 68.0, Color(0.04, 0.07, 0.17, 0.62), true, -1.0, true)
+	var a := PI * 0.8
+	var b := PI * 2.2
+	gerigi.draw_arc(c, 60.0, a, b, 48, Color(1, 1, 1, 0.16), 9.0, true)
+	var f := clampf(laju_tampil, 0.0, 1.0)
+	if f > 0.01:
+		var warna := Color("38bdf8").lerp(Color("fbbf24"), smoothstep(0.55, 1.0, f))
+		if turbo_tampil > 0.0:
+			warna = Color("fb923c")
+		gerigi.draw_arc(c, 60.0, a, lerpf(a, b, f), 48, warna, 9.0, true)
+		for sudut: float in [a, lerpf(a, b, f)]:
+			gerigi.draw_circle(c + Vector2(cos(sudut), sin(sudut)) * 60.0, 4.5, warna, true, -1.0, true)
 
 func ikat(k: KartController, r: RaceManager, t: TrackBuilder) -> void:
 	kart = k
 	race = r
 	trek = t
-	label_kecepatan = _label(40, Vector2(24, 16))
-	label_putaran = _label(30, Vector2(24, 70))
-	label_posisi = _label(52, Vector2(24, 108))
-	label_waktu = _label(26, Vector2(24, 180))
-	label_info = _label(16, Vector2(24, 0))
-	label_fps = _label(14, Vector2(24, 0))
+	_bangun_kartu()
+	_bangun_gerigi()
 	label_mundur = Label.new()
 	label_mundur.set_anchors_preset(Control.PRESET_CENTER)
 	label_mundur.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	label_mundur.grow_vertical = Control.GROW_DIRECTION_BOTH
 	label_mundur.add_theme_font_size_override("font_size", 140)
-	label_mundur.add_theme_color_override("font_outline_color", Color.BLACK)
-	label_mundur.add_theme_constant_override("outline_size", 24)
+	_garis(label_mundur, 26)
 	label_mundur.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(label_mundur)
-	label_emosi = _label(24, Vector2(24, 0))
+	label_emosi = _label(19, self)
+	_garis(label_emosi, 5)
 	label_turbo = Label.new()
 	label_turbo.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	label_turbo.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	label_turbo.position.y = 190
 	label_turbo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label_turbo.add_theme_font_size_override("font_size", 46)
-	label_turbo.add_theme_color_override("font_outline_color", Color.BLACK)
-	label_turbo.add_theme_constant_override("outline_size", 10)
+	_garis(label_turbo, 12)
 	add_child(label_turbo)
 	_bangun_lampu()
 	_bangun_intro()
@@ -94,13 +146,14 @@ func ikat(k: KartController, r: RaceManager, t: TrackBuilder) -> void:
 
 func _tata() -> void:
 	var u := get_viewport().get_visible_rect().size
-	label_emosi.position = Vector2(24, u.y - 90)
-	label_info.position = Vector2(24, u.y - 30)
-	label_fps.position = Vector2(24, u.y - 52)
+	var aman := Tema.aman()
+	kartu.position = Vector2(16 + aman.x, 14 + aman.y)
+	gerigi.position = Vector2((u.x - 170.0) / 2.0, u.y - 158.0 - aman.w)
+	label_emosi.position = Vector2((u.x - 170.0) / 2.0 + 172.0, u.y - 62.0 - aman.w)
 	if daftar:
-		daftar.position = Vector2(24, 226)
+		daftar.position = Vector2(16 + aman.x, kartu.position.y + kartu.get_combined_minimum_size().y + 8.0)
 	if peta:
-		peta.position = Vector2(u.x - 190, 84)
+		peta.position = Vector2(u.x - 176 - aman.z, 86 + aman.y)
 	if papan_lampu:
 		papan_lampu.position = Vector2((u.x - papan_lampu.size.x) / 2.0, 84)
 	if pita_atas:
@@ -112,17 +165,10 @@ func _tata() -> void:
 		judul_intro.size = Vector2(u.x, 80)
 		sub_intro.position = Vector2(0, u.y - t - 72)
 		sub_intro.size = Vector2(u.x, 40)
-		petunjuk_intro.position = Vector2(0, u.y - t + (t - 30) / 2.0)
-		petunjuk_intro.size = Vector2(u.x, 30)
 
 func _bangun_lampu() -> void:
 	papan_lampu = PanelContainer.new()
-	var gaya := StyleBoxFlat.new()
-	gaya.bg_color = Color(0.06, 0.06, 0.08, 0.92)
-	gaya.set_corner_radius_all(18)
-	gaya.set_content_margin_all(12)
-	gaya.border_color = Color("fde047")
-	gaya.set_border_width_all(3)
+	var gaya := Tema.gaya(Color(0.05, 0.07, 0.14, 0.9), 38, Color(1, 1, 1, 0.22), 2, 12, 16, 11)
 	papan_lampu.add_theme_stylebox_override("panel", gaya)
 	var baris := HBoxContainer.new()
 	baris.add_theme_constant_override("separation", 14)
@@ -133,8 +179,9 @@ func _bangun_lampu() -> void:
 		var g := StyleBoxFlat.new()
 		g.bg_color = MATI_LAMPU
 		g.set_corner_radius_all(27)
-		g.border_color = Color(0, 0, 0)
-		g.set_border_width_all(3)
+		g.corner_detail = 14
+		g.border_color = Color(1, 1, 1, 0.14)
+		g.set_border_width_all(2)
 		p.add_theme_stylebox_override("panel", g)
 		baris.add_child(p)
 		lampu.append(p)
@@ -172,30 +219,24 @@ func _bangun_intro() -> void:
 	judul_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	judul_intro.add_theme_font_size_override("font_size", 64)
 	judul_intro.add_theme_color_override("font_color", Color("fde047"))
-	judul_intro.add_theme_color_override("font_outline_color", Color("7a1010"))
-	judul_intro.add_theme_constant_override("outline_size", 16)
+	_garis(judul_intro, 16, Color(0.03, 0.1, 0.28, 0.9))
 	lapis_intro.add_child(judul_intro)
 	sub_intro = Label.new()
 	sub_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub_intro.add_theme_font_size_override("font_size", 28)
-	sub_intro.add_theme_color_override("font_outline_color", Color.BLACK)
-	sub_intro.add_theme_constant_override("outline_size", 8)
+	_garis(sub_intro, 8)
 	lapis_intro.add_child(sub_intro)
-	petunjuk_intro = Label.new()
-	petunjuk_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	petunjuk_intro.add_theme_font_size_override("font_size", 18)
-	petunjuk_intro.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	petunjuk_intro.text = "Ketuk layar atau tekan tombol apa saja untuk lewati"
-	lapis_intro.add_child(petunjuk_intro)
 	lapis_intro.visible = false
 	add_child(lapis_intro)
 
 func mode_intro(aktif: bool, judul := "", sub := "") -> void:
-	for n in [label_kecepatan, label_putaran, label_posisi, label_waktu, label_info, label_fps, label_emosi, daftar, peta]:
+	for n in [kartu, gerigi, label_emosi, daftar, peta]:
 		if n != null:
 			n.visible = not aktif
 	if aktif:
 		judul_intro.text = judul
+		var lebar := judul_intro.get_theme_font("font").get_string_size(judul, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x + 32.0
+		judul_intro.add_theme_font_size_override("font_size", int(minf(64.0, 64.0 * get_viewport().get_visible_rect().size.x * 0.92 / lebar)))
 		sub_intro.text = sub
 		lapis_intro.visible = true
 		lapis_intro.modulate.a = 1.0
@@ -216,22 +257,28 @@ func _bangun_daftar() -> void:
 	daftar.add_theme_constant_override("separation", 4)
 	add_child(daftar)
 	for p in race.pembalap:
+		var pemain := p == race.pemain()
+		var bungkus := PanelContainer.new()
+		bungkus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bungkus.add_theme_stylebox_override("panel", Tema.gaya(Color(0.75, 0.5, 0.05, 0.72) if pemain else Color(0.055, 0.09, 0.19, 0.6), 20, Color(1, 1, 1, 0.14), 1, 0, 7, 1))
 		var baris := HBoxContainer.new()
-		baris.add_theme_constant_override("separation", 6)
+		baris.add_theme_constant_override("separation", 7)
+		bungkus.add_child(baris)
+		var nomor := _label(18, baris, Tema.EMAS if not pemain else Color.WHITE)
+		nomor.name = "Nomor"
+		nomor.custom_minimum_size = Vector2(16, 0)
+		nomor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var gambar := TextureRect.new()
 		gambar.texture = load("res://assets/characters/%s-potret.webp" % p.sheet)
-		gambar.custom_minimum_size = Vector2(44, 44)
+		gambar.custom_minimum_size = Vector2(36, 36)
 		gambar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		gambar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		baris.add_child(gambar)
-		var nama := Label.new()
+		var nama := _label(17, baris)
 		nama.text = p.nama
-		nama.add_theme_font_size_override("font_size", 18)
-		nama.add_theme_color_override("font_outline_color", Color.BLACK)
-		nama.add_theme_constant_override("outline_size", 5)
-		baris.add_child(nama)
-		daftar.add_child(baris)
-		baris_potret[p] = baris
+		nama.custom_minimum_size = Vector2(64, 0)
+		daftar.add_child(bungkus)
+		baris_potret[p] = bungkus
 
 func _bangun_peta() -> void:
 	var minimum := Vector2(INF, INF)
@@ -244,26 +291,36 @@ func _bangun_peta() -> void:
 	batas_min = minimum
 	batas_ukuran = maksimum - minimum
 	peta = Control.new()
-	peta.custom_minimum_size = Vector2(170, 170)
-	peta.size = Vector2(170, 170)
+	peta.custom_minimum_size = Vector2(160, 160)
+	peta.size = Vector2(160, 160)
 	peta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	peta.draw.connect(_gambar_peta)
 	add_child(peta)
+	titik_peta = Control.new()
+	titik_peta.set_anchors_preset(Control.PRESET_FULL_RECT)
+	titik_peta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	titik_peta.draw.connect(_gambar_titik)
+	peta.add_child(titik_peta)
 
 func _ke_peta(v: Vector3) -> Vector2:
-	var skala := 150.0 / maxf(batas_ukuran.x, batas_ukuran.y)
-	return Vector2(10.0 + (v.x - batas_min.x) * skala, 10.0 + (v.z - batas_min.y) * skala)
+	var skala := 126.0 / maxf(batas_ukuran.x, batas_ukuran.y)
+	return Vector2(80, 80) + (Vector2(v.x, v.z) - batas_min - batas_ukuran / 2.0) * skala
 
 func _gambar_peta() -> void:
-	peta.draw_rect(Rect2(Vector2.ZERO, Vector2(170, 170)), Color(0, 0, 0, 0.35))
+	Tema.kotak_kaca(peta, Rect2(Vector2.ZERO, Vector2(160, 160)), 30)
 	var garis := PackedVector2Array()
 	for i in range(0, trek.titik.size(), 3):
 		garis.append(_ke_peta(trek.titik[i]))
 	garis.append(garis[0])
-	peta.draw_polyline(garis, Color(1, 1, 1, 0.85), 4.0)
+	peta.draw_polyline(garis, Color(0.02, 0.04, 0.12, 0.6), 9.0, true)
+	peta.draw_polyline(garis, Color(1, 1, 1, 0.9), 4.5, true)
+
+func _gambar_titik() -> void:
 	for p in race.pembalap:
-		var warna := Color("facc15") if p == race.pemain() else Color("f87171")
-		peta.draw_circle(_ke_peta(p.kart.global_position), 6.0 if p == race.pemain() else 4.5, warna)
+		var kamu := p == race.pemain()
+		var c := _ke_peta(p.kart.global_position)
+		titik_peta.draw_circle(c, 8.0 if kamu else 5.5, Color.WHITE, true, -1.0, true)
+		titik_peta.draw_circle(c, 6.0 if kamu else 4.0, Color("f59e0b") if kamu else Color("ef4444"), true, -1.0, true)
 
 func _bangun_hasil() -> void:
 	panel_hasil = PanelContainer.new()
@@ -279,37 +336,49 @@ func _bangun_hasil() -> void:
 	teks_hasil.custom_minimum_size = Vector2(420, 220)
 	kolom.add_child(teks_hasil)
 	tombol_petualangan = Button.new()
-	tombol_petualangan.text = "Lanjut Petualangan: ke Candi"
-	tombol_petualangan.custom_minimum_size = Vector2(0, 64)
-	tombol_petualangan.add_theme_color_override("font_color", Color("fde68a"))
+	tombol_petualangan.text = "%s: %s" % [Istilah.LANJUTKAN, Istilah.nama_bab("candi")]
+	tombol_petualangan.theme_type_variation = "TombolEmas"
 	tombol_petualangan.pressed.connect(func() -> void: petualangan.emit())
 	kolom.add_child(tombol_petualangan)
 	var ulang := Button.new()
-	ulang.text = "Main lagi"
-	ulang.custom_minimum_size = Vector2(0, 60)
+	ulang.text = "Ulangi balapan"
+	ulang.theme_type_variation = "TombolUtama"
 	ulang.pressed.connect(func() -> void: ulangi.emit())
 	kolom.add_child(ulang)
 	var menu := Button.new()
-	menu.text = "Pilih karakter"
-	menu.custom_minimum_size = Vector2(0, 60)
+	menu.text = Istilah.PILIH_PEMBALAP
 	menu.pressed.connect(func() -> void: ke_menu.emit())
 	kolom.add_child(menu)
+	for b: Button in [tombol_petualangan, ulang, menu]:
+		b.custom_minimum_size = Vector2(0, 58)
+		b.add_theme_font_size_override("font_size", 21)
+		Tema.hidupkan(b)
 	panel_hasil.add_child(kolom)
 	add_child(panel_hasil)
+	PengawasInput.daftar(panel_hasil, func() -> Control: return tombol_petualangan)
 
 func _saat_hitung(angka: int) -> void:
 	label_mundur.text = str(angka)
+	_letupkan()
 	label_mundur.add_theme_color_override("font_color", Color("ffd9d9"))
 	waktu_mundur = 0.9
 	_nyalakan_lampu(clampi(4 - angka, 1, 3), MERAH_LAMPU)
 	waktu_lampu = 0.0
 
 func _saat_mulai() -> void:
-	label_mundur.text = "GO!"
+	label_mundur.text = Istilah.MULAI_SERU
+	_letupkan()
 	label_mundur.add_theme_color_override("font_color", HIJAU_LAMPU)
 	waktu_mundur = 0.8
 	_nyalakan_lampu(4, HIJAU_LAMPU)
 	waktu_lampu = 1.4
+
+func _letupkan() -> void:
+	label_mundur.reset_size()
+	label_mundur.pivot_offset = label_mundur.size / 2.0
+	label_mundur.modulate.a = 1.0
+	label_mundur.scale = Vector2.ONE * 1.5
+	create_tween().tween_property(label_mundur, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func format_waktu(d: float) -> String:
 	var menit := int(d / 60.0)
@@ -323,9 +392,13 @@ func _tampil_hasil() -> void:
 		t += "%d. %s%s  %s\n" % [p.posisi, p.nama, tanda, sisa]
 	t += "\nPutaran tercepat kamu: %s" % (format_waktu(race.pemain().terbaik) if race.pemain().terbaik > 0.0 else "-")
 	if kuis != null:
-		t += "\nGerbang pengetahuan: %d benar dari %d soal (%s)" % [kuis.benar, kuis.total(), kuis.judul()]
+		t += "\nJawaban tepat langsung: %d dari %d  ·  setelah petunjuk: %d (%s)" % [kuis.benar, kuis.total(), kuis.salah, kuis.judul()]
 	teks_hasil.text = t
+	for n: Control in [gerigi, label_emosi]:
+		n.visible = false
 	panel_hasil.visible = true
+	panel_hasil.reset_size()
+	Tema.muncul(panel_hasil)
 
 func emosi() -> Array:
 	var p := race.pemain()
@@ -344,23 +417,26 @@ func emosi() -> Array:
 func _process(dt: float) -> void:
 	if kart == null or race == null:
 		return
-	label_kecepatan.text = "%d km/j" % int(absf(kart.kecepatan) * 4.0)
+	if not gerigi.is_visible_in_tree() and waktu_intro <= 0.0:
+		return
+	label_kecepatan.text = str(int(absf(kart.kecepatan) * 4.0))
+	var f := absf(kart.kecepatan) / maxf(kart.stats.kecepatan_maks * 1.25, 1.0)
+	turbo_tampil = kart.waktu_boost
+	if absf(f - laju_tampil) > 0.003:
+		laju_tampil = lerpf(laju_tampil, f, 1.0 - exp(-12.0 * dt))
+		gerigi.queue_redraw()
 	var p := race.pemain()
-	label_putaran.text = "Putaran %d/%d" % [mini(p.putaran + 1, race.jumlah_putaran), race.jumlah_putaran]
-	label_posisi.text = "%d / %d" % [p.posisi, race.pembalap.size()]
+	label_putaran.text = "%s %d/%d" % [Istilah.PUTARAN, mini(p.putaran + 1, race.jumlah_putaran), race.jumlah_putaran]
+	label_posisi.text = "%d/%d" % [p.posisi, race.pembalap.size()]
 	label_waktu.text = format_waktu(race.waktu)
-	var status := "Mode: %s" % kart.kontrol.nama_mode()
-	if kart.drift_aktif:
-		status += "  |  DRIFT %.1f" % kart.muatan_drift
-	if kart.waktu_boost > 0.0:
-		status += "  |  BOOST"
 	if kuis != null:
-		status += "  |  Kuis %d/%d benar" % [kuis.benar, kuis.total()]
-	label_info.text = status
+		label_kuis.visible = kuis.total() > 0
+		label_kuis.text = "Soal terjawab %d/%d" % [kuis.benar + kuis.salah, kuis.total()]
 	var e := emosi()
-	label_emosi.text = e[0]
-	label_emosi.add_theme_color_override("font_color", e[1])
-	label_fps.text = "%d FPS" % Engine.get_frames_per_second()
+	if e[0] != emosi_lalu:
+		emosi_lalu = e[0]
+		label_emosi.text = e[0]
+		label_emosi.add_theme_color_override("font_color", e[1])
 	if waktu_lampu > 0.0:
 		waktu_lampu -= dt
 		if waktu_lampu <= 0.0:
@@ -377,11 +453,18 @@ func _process(dt: float) -> void:
 		label_turbo.scale = label_turbo.scale.lerp(Vector2.ONE, 1.0 - exp(-10.0 * dt))
 	if waktu_mundur > 0.0:
 		waktu_mundur -= dt
+		label_mundur.modulate.a = clampf(waktu_mundur / 0.25, 0.0, 1.0)
 		if waktu_mundur <= 0.0:
 			label_mundur.text = ""
+	titik_peta.queue_redraw()
+	hitung_urut += 1
+	if hitung_urut % 8 != 0 and not urutan_lalu.is_empty():
+		return
 	var urut := race.urutan()
+	if urut == urutan_lalu:
+		return
+	urutan_lalu = urut.duplicate()
 	for i in urut.size():
 		var baris: Control = baris_potret[urut[i]]
 		daftar.move_child(baris, i)
-		baris.modulate = Color(1, 1, 1, 1) if urut[i] == p else Color(1, 1, 1, 0.8)
-	peta.queue_redraw()
+		(baris.find_child("Nomor", true, false) as Label).text = str(i + 1)

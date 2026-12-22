@@ -94,20 +94,17 @@ func _tanya() -> void:
 	panel.tampil(s, "%s  ·  Kotak Pertanyaan %d" % [judul(), nomor])
 
 func _saat_dijawab(hasil: bool) -> void:
+	Petualangan.catat_lepas(hasil)
 	if hasil:
 		benar += 1
 		kart.waktu_boost = maxf(kart.waktu_boost, 2.4)
 		kart.kecepatan = maxf(kart.kecepatan, kart.stats.boost_kecepatan * 0.9)
 		kart.reaksi("senang")
 		if hud != null:
-			hud.tampil_turbo("TURBO!", Color("fde047"))
+			hud.tampil_turbo(Istilah.TENAGA_SERU, Color("fde047"))
 	else:
 		salah += 1
-		kart.kecepatan *= 0.45
-		kart.waktu_boost = 0.0
-		kart.reaksi("sedih")
-		if suara != null:
-			suara.bunyi("lambat", -4.0)
+		kart.reaksi("senang")
 		if hud != null:
-			hud.tampil_turbo("MELAMBAT...", Color("93c5fd"))
+			hud.tampil_turbo(Istilah.JAWABAN_TEPAT, Color("bbf7d0"))
 	skor_berubah.emit()
