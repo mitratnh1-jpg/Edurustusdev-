@@ -7,6 +7,7 @@ const TINGGI_GUNUNG := 38.0
 const CINCIN := 46
 const SEKTOR := 128
 const RUAS_BATAS := 1.25
+const RUAS_KOSONG := [[10.0, 32.0, 4.0], [54.0, 74.0, 5.5], [170.0, 186.0, 7.0], [190.0, 220.0, 10.5]]
 const LEBAR_DERMAGA := 3.2
 const PANJANG_LAUT_DERMAGA := 26.0
 const TINGGI_DEK := 1.0
@@ -32,6 +33,7 @@ var tambat_yaw := 0.0
 var turun := Vector3.ZERO
 var pintu_gua: Node3D
 var pandang: Array[Vector3] = []
+var kosong: Array[Vector4] = []
 var cahaya_gua: Node3D
 var badan_tabrak: StaticBody3D
 var jumlah := {}
@@ -143,8 +145,14 @@ func _rancang() -> void:
 	titik["gua"] = Vector3(gua.x, y_gua, gua.z)
 	titik["gua_depan"] = Vector3(depan_gua.x, y_gua, depan_gua.z)
 	titik["arah_gua"] = ke_puncak
+	var ke_air := Vector3(puncak.x - kolam.x, 0, puncak.z - kolam.z).normalized()
+	var sisi_air := ke_air.cross(Vector3.UP).normalized()
+	var peti := kolam + (ke_air * 0.35 + sisi_air).normalized() * 10.5
+	var y_peti := _zona(peti, 1.8, 4.0, 0.0)
+	titik["peti"] = Vector3(peti.x, y_peti, peti.z)
+	titik["arah_peti"] = (Vector3(kolam.x, 0, kolam.z) - Vector3(peti.x, 0, peti.z)).normalized()
 	var ke_dermaga_pr := Vector3(dermaga_awal.x - pr.x, 0, dermaga_awal.z - pr.z).normalized()
-	pandang = [tepi_kolam + arah_kolam * 5.0, pr + ke_dermaga_pr * 6.0, depan_gua - ke_puncak * 7.0]
+	pandang = [tepi_kolam + arah_kolam * 5.0, pr + ke_dermaga_pr * 6.0, depan_gua - ke_puncak * 7.0, titik["peti"] + titik["arah_peti"] * 3.0]
 	var tengah := pusat + (arah_dermaga + arah_sudut(sudut_dermaga - 0.8)).normalized() * JARI * 0.35
 	var akar := dermaga_awal + arah_dermaga * 1.0
 	var jalur: Array[Vector3] = [akar, pr + (pr - akar).normalized() * -2.0, tepi_kolam, pusat + arah_sudut(sudut_dermaga + 1.3) * jari_pantai(sudut_dermaga + 1.3) * 0.55, pusat + arah_dermaga * JARI * 0.2, tengah, runtuh + (tengah - runtuh).normalized() * 10.0, runtuh, depan_gua]
@@ -167,6 +175,14 @@ func _rancang() -> void:
 			w += 1.0
 		halus.append(s / w if i > 2 and i < jalan_setapak.size() - 3 else jalan_setapak[i])
 	jalan_setapak = halus
+	kosong.clear()
+	var s_jalan := 0.0
+	for i in jalan_setapak.size():
+		if i > 0:
+			s_jalan += Vector2(jalan_setapak[i].x - jalan_setapak[i - 1].x, jalan_setapak[i].z - jalan_setapak[i - 1].z).length()
+		for r: Array in RUAS_KOSONG:
+			if s_jalan >= float(r[0]) and s_jalan <= float(r[1]):
+				kosong.append(Vector4(jalan_setapak[i].x, 0, jalan_setapak[i].z, float(r[2])))
 	var r0b := jari_pantai(sudut_dermaga)
 	tambat = pusat + arah_dermaga * (r0b + PANJANG_LAUT_DERMAGA - 4.0) + samping_dermaga * 3.3
 	tambat.y = y_laut
@@ -712,6 +728,9 @@ func _bebas(p: Vector3, jarak_jalan_min: float) -> bool:
 		return false
 	for q in pandang:
 		if Vector2(p.x - q.x, p.z - q.z).length() < 7.0:
+			return false
+	for q in kosong:
+		if Vector2(p.x - q.x, p.z - q.z).length() < q.w:
 			return false
 	var g: Vector3 = titik["gua"]
 	return Vector2(p.x - g.x, p.z - g.z).length() > 8.0

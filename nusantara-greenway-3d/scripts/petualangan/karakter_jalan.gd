@@ -18,6 +18,8 @@ var arah_masuk := Vector2.ZERO
 var minta_lompat := false
 var yaw_kamera := 0.0
 var terkunci := false
+var pengali_laju := 1.0
+var arah_paksa := Vector3.ZERO
 var batas: Callable
 var visual: Node3D
 var model: Node3D
@@ -149,7 +151,9 @@ func _physics_process(dt: float) -> void:
 	var masuk := arah_masuk.limit_length(1.0) if not terkunci else Vector2.ZERO
 	var depan := Vector3(-sin(yaw_kamera), 0, -cos(yaw_kamera))
 	var kanan := Vector3(cos(yaw_kamera), 0, -sin(yaw_kamera))
-	var mau := (kanan * masuk.x + depan * -masuk.y) * LARI
+	var mau := (kanan * masuk.x + depan * -masuk.y) * LARI * pengali_laju
+	if arah_paksa != Vector3.ZERO:
+		mau = arah_paksa * LARI * 0.45
 	var datar := Vector3(velocity.x, 0, velocity.z)
 	var laju := PERCEPATAN if mau.length() > 0.1 else PENGEREMAN
 	if not is_on_floor():

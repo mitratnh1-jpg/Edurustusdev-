@@ -59,7 +59,7 @@ func _rancang_titik() -> void:
 		"lihat": kolam.lerp(atas, 0.45) + Vector3.UP * 1.0,
 		"kamera": _di_tanah(tepi + luar * 5.0) + Vector3.UP * 3.2,
 		"judul": "Air Terjun Tersembunyi",
-		"fakta": "Air terjun terbentuk saat aliran sungai melewati tebing batuan keras. Pulau kecil sangat bergantung pada sumber air tawar seperti ini.",
+		"fakta": "Air terjun terbentuk saat aliran sungai melewati tebing batuan keras. Pulau kecil sangat bergantung pada sumber air tawar seperti ini. Ada sesuatu yang berkilau di samping air terjun...",
 		"keping": "keping_air",
 	})
 	var r: Vector3 = pulau.titik["reruntuhan"]
@@ -186,7 +186,7 @@ func jumlah_keping() -> int:
 
 func teks_tujuan(pos: Vector3) -> String:
 	if tamat:
-		return "Gua Misteri terbuka. Kamu boleh terus menjelajah pulau."
+		return "Pulau Misteri selesai. Petualangan di dalam gua menyusul."
 	if gua_terbuka:
 		var g: Vector3 = titik[3]["pos"]
 		return "Masuki Gua Misteri  ·  %d m" % int(pos.distance_to(g))
@@ -322,8 +322,36 @@ func _buka_gua() -> void:
 
 func _tamatkan() -> void:
 	tamat = true
+	sibuk = true
 	titik[3]["selesai"] = true
 	penanda[3].visible = false
+	var ke: Vector3 = pulau.titik["arah_gua"]
+	var g: Vector3 = pulau.titik["gua"]
+	if pemain != null:
+		pemain.terkunci = true
+		pemain.velocity = Vector3.ZERO
+		pemain.ekspresi = "terkejut"
+		pemain.arah_paksa = ke
+	if kamera != null:
+		var mata := (titik[3]["pos"] as Vector3) - ke * 5.0 + ke.cross(Vector3.UP) * 3.2 + Vector3.UP * 2.4
+		kamera.sorot(Transform3D(Basis(), mata).looking_at(g + Vector3.UP * 1.4, Vector3.UP), 1.2)
+	if suara != null:
+		suara.bunyi("angin", -6.0, 0.6)
+	if layar != null:
+		layar.tujuan("")
+		layar.umumkan("Masuk ke Gua Misteri...", "Udara di dalam gua terasa dingin dan lembap.", 3.0)
+	await get_tree().create_timer(1.5).timeout
+	if not aktif:
+		return
+	if layar != null:
+		var tw := create_tween()
+		tw.tween_method(layar.gelap, 0.0, 1.0, 1.0)
+		await tw.finished
+	if not aktif:
+		return
+	if pemain != null:
+		pemain.arah_paksa = Vector3.ZERO
+		pemain.velocity = Vector3.ZERO
 	if petualangan != null:
 		petualangan.tambah_xp(XP_SELESAI)
 		petualangan.capai("pulau")
@@ -331,5 +359,21 @@ func _tamatkan() -> void:
 		suara.bunyi("selesai", -4.0)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
-		layar.umumkan("Mystery Island!", "+%d XP. Kamu sudah sampai di mulut Gua Misteri." % XP_SELESAI, 5.0)
+	sibuk = false
 	selesai.emit()
+
+func kembali_dari_gua() -> void:
+	if pemain == null:
+		return
+	var ke: Vector3 = pulau.titik["arah_gua"]
+	var pos: Vector3 = titik[3]["pos"]
+	var keluar := pos - ke * 1.2
+	pemain.arah_paksa = Vector3.ZERO
+	pemain.tempatkan(Vector3(keluar.x, pulau.tinggi(keluar.x, keluar.z) + 0.2, keluar.z), atan2(-ke.x, -ke.z))
+	pemain.terkunci = false
+	pemain.ekspresi = "santai"
+	if kamera != null:
+		kamera.ikuti(pemain, kamera.global_transform, atan2(ke.x, ke.z), 0.1)
+	if layar != null:
+		var tw := create_tween()
+		tw.tween_method(layar.gelap, 1.0, 0.0, 0.8)

@@ -49,7 +49,8 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 | M3 | Jalan setapak candi → dermaga hulu, dermaga dan perahu: naik dan turun, fisika air (apung, oleng, belok), percikan dan jejak air | selesai |
 | M4 | River Adventure: balap perahu ketinting melawan 3 bot dari Dermaga Hulu ke muara, di bawah jembatan lengkung dan jembatan kabel; kotak pertanyaan memberi turbo; batu, kayu hanyut, buaya, ikan toman; perahu bisa rusak dan tenggelam (etape diulang); tepian sungai berliku dan berhias | selesai |
 | M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan, kotak pertanyaan turbo, lumba-lumba, karang, merapat di dermaga pulau | selesai |
-| M6 | Mystery Island: pendaratan, 3 keping pengetahuan (prasasti, air terjun, reruntuhan) dengan kuis, pintu Gua Misteri terbuka | selesai (tahap masuk); isi gua dan area rahasia masih rencana |
+| M6 | Mystery Island: pendaratan, rintangan pulau (kepiting, kelapa jatuh, rawa lumpur, batu bergulir), 4 kotak pertanyaan, 3 keping pengetahuan dengan kuis, rahasia (peti kuno, 5 kerang emas), masuk Gua Misteri dan rekap | selesai |
+| M7 | Gua Misteri: lorong dalam gua, teka-teki, area rahasia | rencana |
 
 Catatan teknis tiap milestone ditambahkan ke dokumen ini saat dikerjakan.
 
@@ -327,7 +328,9 @@ Penjelajahan diatur oleh `JelajahPulau` (`scripts/petualangan/jelajah_pulau.gd`)
 1. Tiga cincin emas bernomor menandai keping pengetahuan: **Prasasti Pantai**, **Air Terjun Tersembunyi**, dan **Reruntuhan Kuno**. Teks tujuan di atas layar menunjuk keping terdekat beserta jaraknya.
 2. Setiap cincin memicu sorotan kamera dan info singkat, lalu kuis dari bank soal guru. Jawaban benar memberi +15 XP. Benar atau salah, keping tetap tercatat sebagai artefak (`keping_prasasti`, `keping_air`, `keping_kristal`).
 3. Setelah tiga keping terkumpul, kamera menyorot gua dan pintu batu turun perlahan. Cahaya toska keluar, dan cincin "?" muncul di mulut gua.
-4. Masuk ke cincin gua memberi +60 XP, progres maju ke babak `pulau`, dan menampilkan panel "Babak 6: Mystery Island". Pemain tetap bisa menjelajah pulau setelahnya.
+4. Masuk ke cincin gua memulai adegan akhir. Kamera berpindah ke belakang-samping, dan karakter berjalan sendiri masuk ke mulut gua (`KarakterJalan.arah_paksa`). Layar menggelap, lalu pemain mendapat +60 XP dan progres maju ke babak `pulau`.
+5. Di atas layar hitam muncul rekap **Pulau Misteri selesai!** berisi keping pengetahuan, kotak pertanyaan yang dijawab benar, kerang emas, peti kuno, dan XP. Rekap juga menyebut bahwa petualangan di dalam Gua Misteri menyusul.
+6. Tombol **Jelajahi lagi** menutup rekap. Layar kembali terang, dan karakter berdiri di depan gua menghadap keluar (`JelajahPulau.kembali_dari_gua`), jadi pemain bisa mencari rahasia yang tersisa.
 
 ![Reruntuhan](img/pulau-reruntuhan.jpg)
 ![Air terjun](img/pulau-air-terjun.jpg)
@@ -335,11 +338,45 @@ Penjelajahan diatur oleh `JelajahPulau` (`scripts/petualangan/jelajah_pulau.gd`)
 
 Saat berjalan, `KarakterJalan.batas` memakai `PulauMisteri.batasi`. Karakter bisa berjalan di dermaga, tetapi tidak bisa masuk ke laut. Jika jatuh di bawah permukaan laut −4 m, karakter dikembalikan ke posisi aman terakhir.
 
-Isi gua (lorong dalam, teka-teki, area rahasia) belum dikerjakan dan menjadi milestone berikutnya.
+![Masuk gua](img/pulau-masuk-gua.jpg)
+
+Isi gua (lorong dalam, teka-teki, area rahasia) belum dikerjakan dan menjadi M7.
+
+### Rintangan pulau
+
+`RintanganPulau` (`scripts/petualangan/rintangan_pulau.gd`) memasang rintangan menurut jarak di sepanjang jalan setapak (s, dalam meter dari dermaga). Ruas rintangan dikosongkan dari pohon (`PulauMisteri.RUAS_KOSONG`). Semuanya diletakkan di ruas yang jauhnya minimal 15 m dari ruas jalan lain, karena jalan setapak pulau menyilang dirinya sendiri di s ±92 dan ±144.
+
+Sekitar 4 m sebelum setiap rintangan muncul spanduk peringatan. Rintangan yang mengenai pemain memantulkannya ke belakang, membuat karakter berteriak "aduh", dan menggoyang kamera.
+
+| Rintangan | Letak (s) | Cara kerja |
+|---|---|---|
+| Kepiting pantai | 15, 21, 27 | Tiga kepiting berjalan menyamping ±2,6 m melintasi jalan. Lompati atau tunggu ia lewat. |
+| Kelapa jatuh | 58, 63,5, 69 | Pohon kelapa condong di atas jalan. Buahnya bergoyang ±1,1 detik dengan bayangan yang membesar di tanah, lalu jatuh dan menggelinding. |
+| Rawa lumpur | 173–183 | Rawa lumpur selebar 7 m, dipagari batu berlumut. Di dalam lumpur laju turun ke 30%. Jika lebih dari 1,8 detik di lumpur, karakter tenggelam dan dikembalikan ke tepi rawa. Empat tunggul kayu (tinggi 0,5 m) bisa dipakai melompat menyeberang. |
+| Batu bergulir | 196, 205, 214 | Batu (jari-jari 0,85 m) menggelinding melintasi jalan tiap 4,6 detik dengan jeda berbeda. |
+
+Empat kotak pertanyaan berada di s 45, 74, 162, dan 228. Jawaban benar memberi +15 XP. Kuisnya diambil dari bank soal guru, sama seperti di candi.
+
+![Kepiting](img/pulau-kepiting.jpg)
+![Kelapa jatuh](img/pulau-kelapa.jpg)
+![Rawa lumpur](img/pulau-lumpur.jpg)
+![Batu bergulir](img/pulau-batu.jpg)
+
+### Rahasia pulau
+
+`RahasiaPulau` (`scripts/petualangan/rahasia_pulau.gd`) berisi dua rahasia di luar jalan utama:
+
+- **Peti kuno** berada di samping kolam air terjun (`PulauMisteri.titik["peti"]`). Info keping Air Terjun memberi petunjuk ("ada sesuatu yang berkilau…"). Di dekat peti muncul tombol **BUKA PETI**. Saat dibuka, kamera menyorot, tutup peti terangkat, dan Kompas Kuno melayang keluar. Pemain mendapat +40 XP, artefak `kompas_kuno`, dan fakta tentang navigasi pelaut Nusantara.
+- **Lima kerang emas** tersebar di pantai di sekeliling pulau. Setiap kerang berputar, mengambang, dan berkilau. Mengambil satu kerang memberi +5 XP. Jika kelimanya terkumpul, pemain mendapat +25 XP, artefak `kalung_kerang`, dan fakta tentang cangkang kerang.
+
+Jumlah kerang tampil di teks tujuan. Rahasia yang sudah didapat tersimpan dan tidak muncul lagi saat babak diulang.
+
+![Peti kuno](img/pulau-peti.jpg)
+![Kerang emas](img/pulau-kerang.jpg)
 
 ### Uji M5 dan M6
 
-`tests/smoke_laut.gd` (38 cek). Yang diperiksa:
+`tests/smoke_laut.gd` (60 cek). Yang diperiksa:
 
 - **Pulau:** jarak dari pantai, gunung, tanaman, karang, semua bangunan, tabrakan medan, dan titik tambat.
 - **Babak laut:**
@@ -349,7 +386,21 @@ Isi gua (lorong dalam, teka-teki, area rahasia) belum dikerjakan dan menjadi mil
   - setelah tenggelam, perahu kembali ke titik ulang;
   - perahu tidak naik ke darat;
   - perahu merapat, lalu karakter turun dan berdiri di dek.
-- **Jelajah pulau:** karakter berjalan mengikuti jalan setapak ke tiga titik dan gua, tidak tembus medan, mengumpulkan 3 artefak, membuka pintu gua, babak tercatat `pulau`, dan panel akhir tampil.
+- **Rintangan dan rahasia:**
+  - jumlah rintangan, dan ruas rintangan bebas pohon;
+  - lumpur memperlambat lalu mengembalikan karakter ke tepi rawa;
+  - karakter bisa melompat antar tunggul;
+  - kepiting, batu bergulir, dan kelapa jatuh mengenai karakter (bayangan kelapa muncul lebih dulu);
+  - 5 kerang emas menjadi Kalung Kerang;
+  - tombol BUKA PETI muncul, dan peti memberi Kompas Kuno.
+- **Jelajah pulau:**
+  - karakter berjalan mengikuti jalan setapak ke tiga titik dan gua, tanpa tembus medan;
+  - kotak pertanyaan dibuka di jalan, dan artefak tersimpan;
+  - pintu gua terbuka, dan babak tercatat `pulau`.
+- **Akhir pulau:**
+  - karakter berjalan masuk ke mulut gua dan layar menggelap;
+  - rekap mencatat kerang dan peti serta menyebut petualangan gua berikutnya;
+  - setelah "Jelajahi lagi", karakter kembali di depan gua dan bisa berjalan.
 
 Gambar dibuat dengan `tests/tangkap_laut.gd`.
 

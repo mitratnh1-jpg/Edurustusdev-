@@ -82,13 +82,13 @@ func _ready() -> void:
 	label_xp.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	label_xp.add_theme_constant_override("outline_size", 6)
 	add_child(label_xp)
-	_bangun_spanduk()
-	_bangun_akhir()
 	layar_hitam = ColorRect.new()
 	layar_hitam.color = Color(0, 0, 0, 0)
 	layar_hitam.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layar_hitam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(layar_hitam)
+	_bangun_spanduk()
+	_bangun_akhir()
 
 func _bangun_spanduk() -> void:
 	spanduk = PanelContainer.new()
