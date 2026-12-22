@@ -12,7 +12,7 @@ vm.runInThisContext(fs.readFileSync(join(P, 'tools/jalur-prompt.js'), 'utf8'));
 vm.runInThisContext(fs.readFileSync(join(P, 'tools/worksheet-studio/excel.js'), 'utf8'));
 await import(join(P, 'tools/quiz-studio/core.js'));
 const J = globalThis.JALUR_PROMPT, X = globalThis.WSX, QS = globalThis.QS;
-await build({ stdin: { contents: `export * from '${R}/web/src/perangkat-ajar/materi/utils/slideKaya'; export * from '${R}/web/src/perangkat-ajar/materi/utils/soalAI'; export { parseSoalBaris, JENIS_SOAL } from '${R}/web/src/perangkat-ajar/materi/utils/soalLatihan';`, resolveDir: R, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'k.mjs'), logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.svg': 'dataurl' } });
+await build({ stdin: { contents: `export * from '${R}/web/src/perangkat-ajar/materi/utils/slideKaya'; export * from '${R}/web/src/perangkat-ajar/materi/utils/soalAI'; export { laporanOtomatis } from '${R}/web/src/perangkat-ajar/materi/utils/qualityInspector'; export { BATAS_INSPEKSI, panjangTampil, rapikanSlide } from '${R}/web/src/perangkat-ajar/materi/utils/aturanSlide'; export { barisSlideVisualPrompt } from '${R}/web/src/perangkat-ajar/materi/utils/slideModel'; export { parseSoalBaris, JENIS_SOAL } from '${R}/web/src/perangkat-ajar/materi/utils/soalLatihan';`, resolveDir: R, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'k.mjs'), logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.svg': 'dataurl' } });
 const K = await import(join(dir, 'k.mjs'));
 
 const en = J.baca({ teks: 'Perkenalan diri, murid pemula, 40 menit', mapel: 'Bahasa Inggris', kelas: 'VII' });
@@ -43,6 +43,27 @@ for (const [nama, h, kode] of [['bahasa', en, 'en-GB'], ['umum', lms, 'id-ID']])
   const contoh = /```markdown\n(\[Slide\][\s\S]*?)\n```/.exec(p)[1], d = K.drafDariTeksKaya('Tentu, berikut slidenya:\n```markdown\n' + contoh + '\n```\nSemoga membantu!');
   ok(d.temuan.length === 0 && d.draf.length >= 3 && d.jenis.jajak && d.jenis.terbuka && d.jenis.ilustrasi && d.jenis.kosakata, `contoh prompt slide ${nama} terbaca tanpa catatan: ${JSON.stringify(d.temuan)}`);
   ok(/ARAH PEMBELAJARAN/.test(p) && /dilarang ada komentar/.test(p) && p.includes(`Bahasa: ${kode}`), `prompt slide ${nama}: arah, larangan komentar, kode suara`);
+  const lapor = K.laporanOtomatis(d.draf.map((x, i) => ({ id: `s${i}`, bagian: 'materi', ...x })));
+  ok(lapor.length === 0 && /contoh/i.test(contoh) === (nama === 'umum') && /Refle/.test(contoh), `contoh prompt slide ${nama} lolos pemeriksa otomatis: ${lapor}`);
+  ok(p.includes(`${K.BATAS_INSPEKSI.teksSlide} karakter`) && p.includes(`${K.BATAS_INSPEKSI.judul} karakter`) && p.includes(`${K.BATAS_INSPEKSI.baris} baris`), `prompt slide ${nama} menyebut batas pemeriksa otomatis`);
+}
+{
+  const j = K.barisSlideVisualPrompt().join('\n');
+  ok(['keyMessage', 'altText', 'purpose', 'accuracyNotes', 'worked-example', 'reflection', `${K.BATAS_INSPEKSI.teksSlide} karakter`, `${K.BATAS_INSPEKSI.labelPanjang} karakter`].every((x) => j.includes(x)), 'prompt JSON menyebut aturan pemeriksa otomatis');
+  const kalimat = 'Air mengalir dari tempat tinggi ke tempat rendah. ';
+  const padat = [
+    { judul: 'Bacaan panjang', isi: `[Bahasa] id-ID\n[Bacaan] ${kalimat.repeat(40).trim()} | Suara: ya` },
+    { judul: 'Banyak poin', isi: Array.from({ length: 21 }, (_, i) => `[Poin] Butir nomor ${i + 1}`).join('\n') },
+    { judul: `Judul: ${'kata panjang '.repeat(9)}`, isi: 'Isi singkat.' },
+    { judul: 'Polos', isi: kalimat.repeat(30).trim() },
+  ];
+  const rapi = padat.flatMap((x) => K.rapikanSlide(x)), hasil = K.laporanOtomatis(rapi.map((x, i) => ({ id: `r${i}`, bagian: 'materi', ...x })), { refleksiOtomatis: true }).filter((x) => !/latihan/.test(x));
+  ok(hasil.length === 0, `slide AI yang padat dipecah sampai lolos: ${hasil}`);
+  const kata = (l) => l.map((x) => x.isi).join(' ').match(/mengalir/g)?.length;
+  ok(kata(rapi) === kata(padat) && [...Array(21)].every((_, i) => rapi.some((x) => x.isi.includes(`Butir nomor ${i + 1}`))), 'pemecahan tidak menghilangkan isi');
+  ok(rapi.filter((x) => /^Bacaan panjang/.test(x.judul)).every((x) => x.isi.startsWith('[Bahasa] id-ID\n') && /Suara: ya/.test(x.isi)), 'bahasa dan suara ikut ke slide lanjutan');
+  const bersih = { judul: 'Rapi', isi: 'Satu baris.' };
+  ok(K.rapikanSlide(bersih)[0] === bersih && K.rapikanSlide({ judul: 'Q', isi: 'x'.repeat(900), kind: 'soal' }).length === 1, 'slide yang sudah rapi dan slide soal tidak disentuh');
 }
 for (const j of K.JENIS_SOAL) for (const kode of ['en-GB', 'id-ID']) {
   const t = K.petunjukSoalAI({ jenis: [j.id], jumlah: 6, dengar: kode }), c = /Contoh: \[Soal\] (.*)/.exec(t)[1], s = K.parseSoalBaris(c);
@@ -118,7 +139,7 @@ if (chromium && fs.existsSync(DIST)) {
     ok(await luber(g) <= 0 && !g.salah.length, `Slide ${lebar}: tidak meluber, tanpa galat ${g.salah}`);
     await g.screenshot({ path: join(dir, `slide-${lebar}.png`), fullPage: true });
     await g.getByLabel('Keluaran JSON atau teks slide dari AI').fill('Tentu!\n```markdown\n' + K.CONTOH_PROMPT_BAHASA + '\n[Soal] Simak audio. Di mana Ana tinggal? | A. Sekolah | B. Pasar | C. Stasiun | D. Pantai | Kunci: B | Audio: I live near the market. | Bahasa: en-GB\n```\nSemoga membantu!');
-    await g.getByRole('button', { name: 'Periksa isi' }).click(); ok(/4 slide siap dimuat.*0 catatan/.test(await g.textContent('body')), `Slide ${lebar}: jawaban AI contoh siap dimuat tanpa catatan`);
+    await g.getByRole('button', { name: 'Periksa isi' }).click(); ok(/5 slide siap dimuat.*0 catatan/.test(await g.textContent('body')) && /Pemeriksaan otomatis: lolos/.test(await g.textContent('body')), `Slide ${lebar}: jawaban AI contoh siap dimuat tanpa catatan`);
     await g.context().close();
   }
   await br.close(); srv.close(); console.log('Tangkapan layar: ' + dir);

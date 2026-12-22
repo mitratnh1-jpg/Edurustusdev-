@@ -3,6 +3,7 @@ import { JENJ_LABEL, TEMPLATE_KURIKULUM, type TplKur } from './templateKurikulum
 import { JENIS, normal, type Jenis } from './templateWarna';
 import { isiTopik, type Interaksi, type IsiTopik } from './isi';
 import { susunMisi } from '../game-studio/templateMisi';
+import { BATAS_INSPEKSI, panjangTampil } from '../perangkat-ajar/materi/utils/aturanSlide';
 import { cariIkonDariTeks } from '../perangkat-ajar/materi/utils/ikonIlustrasi';
 import type { GameTemplate, GameTheme, SortItem } from '../game-studio/types';
 
@@ -95,6 +96,23 @@ const ikonDari = (s: string): string => {
   const i = cariIkonDariTeks(s);
   return i.jenis === 'svg' ? i.nama : i.jenis === 'emoji' ? i.emoji : '';
 };
+
+const panjangBaris = (baris: string[]): number =>
+  panjangTampil({ judul: baris[0].replace(/^\[Slide\]\s*/, '').split(' | ')[0], isi: baris.slice(1).join('\n') });
+
+const denganGambar = (baris: string[], gambar: string): string[] =>
+  panjangBaris(baris) > BATAS_INSPEKSI.perluVisual ? [baris[0], gambar, ...baris.slice(1)] : baris;
+
+const gambarKonsep = (judul: string, poin: string[], cadangan: string[], gerak: string): string => {
+  const item = poin.map(x => {
+    const nama = x.includes(':') ? x.slice(0, x.indexOf(':')).trim() : '';
+    return { ikon: ikonDari(nama) || ikonDari(x), nama: nama.length <= 22 ? label(nama) : '' };
+  }).filter((x, i, a) => x.ikon && x.nama && x.ikon !== 'silang' && a.findIndex(y => y.ikon === x.ikon) === i).slice(0, 3);
+  const pakai = item.length >= 2 ? item.map(x => `${x.ikon}:${x.nama}`) : cadangan;
+  return `[Ilustrasi] ${pakai.join(', ')} | gerak: ${gerak} | ukuran: kecil | teks: ${bersih(judul)}`;
+};
+
+const GERAK_KONSEP = ['melayang', 'berdenyut', 'gelombang', 'lompat'];
 
 const bahasaMapel = (t: TplKur): boolean => /^Bahasa (Indonesia|Inggris|Arab)/.test(t.mapel);
 
@@ -217,13 +235,13 @@ function slideDasar(t: TplKur): string {
       if (!d) return nama[i]
         ? [`[Slide] ${MOTS}${bersih(nama[i])}${en}`, `[Bacaan] ${huruf(bersih(k.slice(k.indexOf(':') + 1).trim()))}`]
         : [`[Slide] ${MOTS}${ing ? 'Key Idea' : 'Konsep Kunci'} ${i + 1}${en}`, `[Bacaan] ${bersih(k)}`];
-      return [
-        `[Slide] ${MOTS}${bersih(d.judul)}${en}`,
-        `[Bacaan] ${bersih(d.jelas)}`,
-        ...d.poin.map(x => `[Poin] ${bersih(x)}`),
-        `[Bacaan] ${bersih(d.contoh)} | Judul: ${ing ? 'Example' : 'Contoh di sekitarmu'}`,
-        barisInteraksi(d.interaksi, no + i),
-      ];
+      const gambar = gambarKonsep(d.judul, d.poin, ikm, GERAK_KONSEP[i % GERAK_KONSEP.length]);
+      const inti = [`[Slide] ${MOTS}${bersih(d.judul)}${en}`, `[Bacaan] ${bersih(d.jelas)}`, ...d.poin.map(x => `[Poin] ${bersih(x)}`)];
+      const contoh = [`[Bacaan] ${bersih(d.contoh)} | Judul: ${ing ? 'Example' : 'Contoh di sekitarmu'}`, barisInteraksi(d.interaksi, no + i)];
+      const utuh = denganGambar([...inti, ...contoh], gambar);
+      return panjangBaris(utuh) <= BATAS_INSPEKSI.teksSlide
+        ? utuh
+        : [inti[0], gambar, ...inti.slice(1), ...denganGambar([`[Slide] ${MOTS}${ing ? 'Example' : 'Contoh'}: ${bersih(d.judul.split(':')[0])}${en}`, ...contoh], `[Ilustrasi] ${ikm.join(', ')} | gerak: melayang | ukuran: kecil`)];
     }),
     ...(isi.kegiatan ? [
       `[Slide] ${MOTS}${ing ? 'Match It' : 'Ayo Cocokkan'}${en}`,
@@ -238,11 +256,11 @@ function slideDasar(t: TplKur): string {
       ...(dialog.length ? dialog : [`[Dengar] ${bersih(tanpaKutip(isi.contoh))} | Judul: ${ing ? 'Listening' : 'Simak'} | Tugas: ${ing ? 'Listen twice. What is the text about?' : 'Dengarkan dua kali. Apa inti yang kamu dengar?'} | Teks: sembunyi`]),
       `[Tips] Dengarkan dua kali: pertama untuk inti, kedua untuk rincian. Lalu tirukan dengan suara pelan.${id}`,
     ] : []),
-    ...(lb ? [
+    ...(lb ? denganGambar([
       `[Slide] ${MOTS}${ing ? 'Guided Example' : 'Contoh Terbimbing'}: ${bersih(lb.judul)}${tag(lb.langkah.join(' '))}`,
       ...lb.langkah.slice(0, 6).map(x => `[Langkah] ${bersih(x)}`),
       `[Jajak] ${lama ? 'Which step should we discuss again?' : 'Langkah mana yang perlu dijelaskan ulang?'} | ${lb.langkah.slice(0, 5).map((_, i) => `${lama ? 'Step' : 'Langkah'} ${i + 1}`).join(' | ')} | ${lama ? 'Everything is clear' : 'Semua sudah jelas'} | Pilih: banyak`,
-    ] : []),
+    ], `[Ilustrasi] buku:${ing ? 'Read' : 'Baca'} > pensil:${ing ? 'Work' : 'Kerjakan'} > centang:${ing ? 'Check' : 'Periksa'} | gerak: gelombang | ukuran: kecil`) : []),
     `[Slide] ${MOTS}${ing ? 'Quick Check' : 'Cek Pemahaman'}${id}`,
     `[Tips] Pilih jawabanmu dulu, baru tekan Lihat kunci. Siapkan satu alasan untuk dibagikan.${id}`,
     ...cekPemahaman(isi, bs?.asal || '', ing, no),

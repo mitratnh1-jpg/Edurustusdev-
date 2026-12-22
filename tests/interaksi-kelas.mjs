@@ -38,7 +38,7 @@ ok(M.periksaKaya(['[Jajak] Hanya satu pilihan | Ya']).some(p => /satu pilihan/.t
 ok(M.bersihQ(q) && M.bersihQ(q).length === 3, 'server menerima pertanyaan dari editor');
 ok(M.bersihQ([{ id: 'q1', t: 'j', x: 'x', o: ['a'] }]) === null, 'server menolak jajak dengan satu pilihan');
 ok(M.bersihQ([{ id: 'Q!', t: 'b', x: 'x' }]) === null && M.bersihQ([{ id: 'q1', t: 'z', x: 'x' }]) === null, 'server menolak id/jenis asing');
-ok(M.bersihQ(Array.from({ length: 21 }, (_, i) => ({ id: 'q' + i, t: 'b', x: 'x' }))) === null, 'server menolak lebih dari 20 pertanyaan');
+ok(M.bersihQ(Array.from({ length: 61 }, (_, i) => ({ id: 'q' + i, t: 'b', x: 'x' }))) === null, 'server menolak lebih dari 60 pertanyaan');
 const k = M.bersihQ([{ id: 'q1', t: 'j', x: 'x'.repeat(900), o: ['a', 'b', 'c'], k: [9, 1, 1, -1] }]);
 ok(k[0].x.length === 300 && k[0].k.join() === '1', 'server memotong teks dan membuang kunci tidak sah');
 ok(M.LIVE_CODE_RE.test('ABC234') && !M.LIVE_CODE_RE.test('ABC10O') && !M.LIVE_CODE_RE.test('abc234'), 'kode 6 karakter tanpa huruf/angka mirip');

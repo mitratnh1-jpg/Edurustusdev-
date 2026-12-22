@@ -1,3 +1,5 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layar presentasi Interaksi Kelas</title></head><body><script>
-addEventListener('message',function(e){if(e.source!==parent||e.origin!==location.protocol+'//'+location.host||!e.data||typeof e.data.html!=='string')return;document.open();document.write(e.data.html);document.close()});
+var P=parent===window?opener:parent;
+addEventListener('message',function(e){if(!P||e.source!==P||e.origin!==location.protocol+'//'+location.host||!e.data||typeof e.data.html!=='string')return;document.open();document.write(e.data.html);document.close()});
+if(P&&P!==parent)P.postMessage({rutusSiap:1},'*');
 </script></body></html>

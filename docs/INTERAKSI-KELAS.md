@@ -26,17 +26,21 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
 
 | | **Langsung di kelas** (PRO) | **Cara standar** (semua paket) |
 |---|---|---|
-| Murid | Membuka `edu.rutusdev.com/ikut`, lalu memasukkan kode 6 karakter atau memindai QR. Tidak perlu akun. | Membuka slide yang dibagikan (tab Bagikan/Ekspor) |
+| Murid | Membuka `edu.rutusdev.com/ikut`, lalu memasukkan kode 6 karakter atau memindai QR. Tidak perlu akun. Slide guru tampil di ponsel dan berpindah mengikuti guru. | Membuka slide yang dibagikan (tab Bagikan/Ekspor) |
 | Hasil | Tampil seketika di slide guru: batang atau lingkaran berisi jumlah dan %, kartu jawaban, dan awan kata | Jawaban ikut terkirim bersama hasil latihan saat murid menekan Kirim nilai (WhatsApp/email/Apps Script/Rekap PRO) |
 | Server | Satu ruang sesi selama paling lama 90 menit | Tidak ada; tidak memakai jatah |
 | Murid hanya melihat | Tombol **Murid hanya melihat** di layar presentasi, atau dicentang sebelum sesi dimulai. Murid melihat pertanyaan dan hasil tanpa bisa menjawab; server juga menolak jawaban | Centang **Murid hanya melihat**. Slide tampil tanpa kolom jawaban, sebagai bahan diskusi |
 
-3. Kendali di layar presentasi (setiap slide interaktif):
-   - Tutup/Buka jawaban, timer 30 dtk/60 dtk/2 mnt dengan hitung mundur.
-   - Hasil di layar (sembunyikan dulu agar murid tidak ikut-ikutan), Hasil ke ponsel murid, Grafik batang/lingkaran, Tampilkan kunci.
-   - Layar sorotan: hanya jawaban pilihan guru (⭐ Sorot) yang tampil. Ini fitur "Tampilkan Jawaban Pilihan Guru"; jawaban yang disorot juga muncul di ponsel murid.
-   - Sembunyikan per jawaban, Moderasi (jawaban baru tersembunyi sampai guru menampilkannya), Sembunyikan nama, Murid hanya melihat, Perbesar QR.
-   - Akhiri sesi (merah, tekan dua kali). Menutup layar presentasi tidak mengakhiri sesi.
+3. **Panel kontrol guru** (hanya cara Langsung di kelas; cara standar tidak punya kendali guru):
+   - Pindah slide dengan tombol, daftar slide, atau tombol panah. Ponsel semua murid dan layar kelas ikut berpindah.
+   - **Buka layar kelas** membuka jendela bersih untuk proyektor. Nama dan jawaban murid tidak tampil di sana kecuali guru menampilkannya. **Tampilkan di sini** dipakai bila hanya ada satu layar.
+   - Tab **Slide ini** dan **Semua soal**: jumlah penjawab, jumlah tepat, siapa memilih apa, isi jawaban, dan siapa yang belum menjawab. Tab **Per murid**: seluruh jawaban tiap murid beserta jumlah tepat.
+   - Per soal: Tutup/Buka jawaban, timer 30 detik/60 detik/2 menit, Hasil di layar kelas, Hasil di ponsel murid, Tampilkan kunci, Hanya yang disorot, serta Sorot dan Sembunyikan per jawaban.
+   - Ponsel murid: Jeda layar murid, Boleh buka slide sebelumnya, Murid hanya melihat.
+   - Layar kelas: Tampilkan QR dan kode, Sembunyikan nama, Periksa jawaban dulu.
+   - Akhiri sesi (merah, tekan dua kali). Menutup panel tidak mengakhiri sesi.
+   - Soal yang ikut: `[Jajak]`, `[Terbuka]`, `[Curah]`, serta latihan pilihan ganda, isian, uraian, menjodohkan, dan refleksi. Kunci jawaban tidak dikirim ke ponsel murid sebelum guru menampilkannya.
+   - Slide dikunci saat sesi dimulai. Bila guru mengedit slide sesudahnya, panel memberi tahu bahwa sesi baru diperlukan.
 
 4. **Riwayat sesi langsung**: daftar 30 sesi terakhir. Tiap sesi bisa dibuka ringkasannya, diekspor sebagai CSV (UTF-8, aman dari injeksi rumus spreadsheet), atau dihapus. Riwayat terhapus otomatis setelah 365 hari.
 
@@ -54,15 +58,16 @@ Free tanpa akun tetap bisa memakai **Cara standar**. Sesi langsung butuh akun gu
 - `worker/live.ts`
   - Durable Object `LiveRoom` (SQLite, binding `LIVE_ROOM`, tag migrasi `v2-live-room`). Satu DO per ruang melalui `idFromName('live:'+KODE)`.
   - WebSocket Hibernation: `ctx.acceptWebSocket` dengan tag `g` (guru) atau `m` (murid), `setWebSocketAutoResponse('ping','pong')` sehingga ping tidak membangunkan DO, dan `serializeAttachment` sehingga identitas soket bertahan saat DO hibernasi. Tidak ada HTTP polling.
-  - Siaran digabung: paling banyak 1 kali per detik, lewat `setTimeout`. Guru menerima snapshot penuh sekali, lalu hanya **tambahan** jawaban yang berubah. Murid hanya menerima paket kecil berisi pertanyaan aktif (paling banyak 3).
+  - Slide untuk ponsel murid (tanpa kunci, dibuat `deckMurid` di `deckLangsung.ts`) disimpan di DO sekali saat sesi dimulai, paling besar 1,8 MB. Tiap ponsel mengambilnya sekali lewat `GET /api/live/KODE/deck`. Setelah itu perpindahan slide hanya mengirim nomor slide.
+  - Siaran digabung: jawaban murid paling banyak 1 kali per detik, perintah guru setelah 150 milidetik, lewat `setTimeout`. Guru menerima snapshot penuh sekali, lalu hanya **tambahan** jawaban yang berubah. Murid hanya menerima paket kecil berisi pertanyaan aktif (paling banyak 20).
   - Alarm hanya dipakai untuk batas 90 menit. Saat sesi berakhir, ringkasan ditulis ke D1 **sekali** (`UPDATE … WHERE ended_at IS NULL`, dicoba ulang 1×), semua soket ditutup, lalu `deleteAll()`.
-- Rute WebSocket: `GET /api/live/KODE` dengan Upgrade. Dibatasi `RATE_LIMITER_LIVE` (240/menit per IP) dan oleh pencatat salah-kode. Kunci guru (32 karakter) disimpan di DO hanya dalam bentuk hash SHA-256. Kunci dikirim di pesan pertama, bukan di URL, lalu dibandingkan dengan waktu konstan.
+- Rute WebSocket: `GET /api/live/KODE` dengan Upgrade. Dibatasi `RATE_LIMITER_LIVE` (600/menit per IP, agar satu sekolah dengan satu jaringan tidak tertahan) dan oleh pencatat salah-kode. Kunci guru (32 karakter) disimpan di DO hanya dalam bentuk hash SHA-256. Kunci dikirim di pesan pertama, bukan di URL, lalu dibandingkan dengan waktu konstan.
 - API guru: `/api/edu/live` (daftar, mulai, ringkasan, akhiri, hapus) di `handleLive`. Sesi aktif tidak bisa dihapus. `purgeUser` mengakhiri ruang dan menghapus riwayat saat akun dihapus.
 - Batas dan validasi di server:
-  - Maksimal 20 pertanyaan; jajak 2–8 pilihan; teks soal 300 karakter.
-  - Jawaban 280 karakter; karakter kontrol dan bidi dibuang.
-  - 600 jawaban per pertanyaan; pesan maksimal 1.500 byte; 25 pesan per 10 detik per soket.
-  - Kapasitas murid sesuai paket; guru paling banyak 4 tab.
+  - Maksimal 60 pertanyaan; jajak 2–8 pilihan; teks soal 300 karakter.
+  - Jawaban 280 karakter, atau 600 untuk uraian latihan; karakter kontrol dan bidi dibuang.
+  - 600 jawaban per pertanyaan; pesan maksimal 1.500 byte; 25 pesan per 10 detik per soket murid, 80 untuk guru.
+  - Kapasitas murid sesuai paket; guru paling banyak 8 sambungan (panel dan layar kelas dihitung terpisah).
   - Id perangkat murid (`p`) tidak pernah dikirim ke guru.
 - Halaman murid `web/public/ikut/` adalah HTML, CSS, dan JS statis tanpa skrip inline (CSP situs), bertanda `noindex`. Id perangkat disimpan di `localStorage` agar murid bisa menyambung ulang ke jawabannya sendiri. Tersambung ulang otomatis dengan backoff sampai 15 detik.
 - Layar presentasi: iframe `/tools/presentasi-live/` dengan sandbox `allow-scripts allow-forms`, tanpa akses data situs. CSP-nya sama dengan `/tools/pratinjau/`, ditambah `connect-src wss://edu.rutusdev.com`. Pesan dari iframe hanya diterima bila `e.source` adalah iframe itu.
@@ -75,6 +80,8 @@ Free tanpa akun tetap bisa memakai **Cara standar**. Sesi langsung butuh akun gu
   - Beban 20, 40, dan 100 murid; batas jawaban; kunci guru salah; tutup jawaban; mode hanya lihat; moderasi; sorot; banjir pesan; kapasitas.
   - Sambung ulang setelah soket ditutup; ringkasan ke D1; kode mati setelah selesai.
   - Alur peramban: layar guru dan 3 ponsel murid (320/390/360 px).
+
+- `npm run test:kendali`: panel kontrol guru, layar kelas, dan 3 ponsel murid di workerd lokal. Slide berpindah bersama, jawaban latihan masuk ke panel, kunci tidak bocor ke ponsel, jeda, hanya melihat, dan ringkasan per murid.
 
 ## Laporan efisiensi pada harga saat ini
 
@@ -120,6 +127,8 @@ Totalnya ±3.300 pesan, setara ±165 request. Ditambah ±60 request sambungan, m
 | Terburuk sesi 45 menit (tidak pernah tidur) | 45 mnt | 337,5 | $0,0042 | Rp70 |
 | Realistis (aktif saat menjawab, tidur di sela penjelasan) | ±20 mnt | ±150 | $0,0019 | Rp31 |
 | Cara standar | 0 | 0 | $0 | Rp0 |
+
+Tambahan dari slide di ponsel murid: 1 request ambil slide per murid (±40 per sesi) dan 1 kali tulis ke DO. Database cloud tidak dipakai selama sesi, kecuali untuk memeriksa hak akses guru saat memakai API.
 
 Kuota termasuk:
 

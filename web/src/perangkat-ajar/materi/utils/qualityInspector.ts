@@ -8,6 +8,10 @@
 import type { Slide } from './materiHtml';
 import { SLIDE_ROLES, SLIDE_LAYOUTS, layoutSah, pilihLayout, roleDariLegacy, type SlideRole } from './slideModel';
 import { renderVisual } from './visualRegistry';
+import { periksaSlide } from './wave3';
+import { BATAS_INSPEKSI, adaLatihanSlide, barisTampil, panjangTampil, peranDariJudul } from './aturanSlide';
+
+export { BATAS_INSPEKSI } from './aturanSlide';
 
 export interface QualityFinding {
   id: string;
@@ -26,11 +30,11 @@ export interface KonteksInspeksi {
   conceptIds?: string[];
   /** Kata kunci konteks kelas (mis. "bengkel sekolah", "SMK Otomotif") untuk memeriksa konteks muncul di rangkaian. */
   kataKonteks?: string[];
+  refleksiOtomatis?: boolean;
 }
 
-export const BATAS_INSPEKSI = { teksSlide: 700, baris: 8, elemenVisual: 8, judul: 80, labelPanjang: 40 } as const;
-
 const teksSlide = (s: Slide) => `${s.judul} ${s.isi} ${s.keyMessage || ''}`;
+const peranSlide = (s: Slide): SlideRole => s.role ?? (s.kind !== 'soal' && s.bagian !== 'soal' ? peranDariJudul(s.judul) : null) ?? roleDariLegacy(s);
 const barisIsi = (s: Slide) => String(s.isi || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 const adaVisual = (s: Slide) => !!s.visualIntent && s.visualIntent.type !== 'none';
 const ringkas = (t: string, n = 60) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
@@ -49,8 +53,8 @@ export function inspeksiSlide(slides: Slide[], ctx: KonteksInspeksi = {}): Quali
   slides.forEach((s, i) => {
     const lok = { slideId: s.id };
     const nama = `Slide ${i + 1} "${ringkas(s.judul || 'tanpa judul')}"`;
-    const baris = barisIsi(s);
-    const panjang = teksSlide(s).length;
+    const baris = barisTampil(s.isi);
+    const panjang = panjangTampil(s);
 
     // --- Teknis ---
     if (!s.judul?.trim()) add({ ...lok, kode: 'judul-kosong', category: 'technical', severity: 'critical', title: 'Judul slide kosong', evidence: nama, impact: 'Murid dan pembaca layar tidak tahu isi slide.', recommendation: 'Tulis judul yang menyatakan pesan slide.', autoFixAvailable: false });
@@ -68,7 +72,7 @@ export function inspeksiSlide(slides: Slide[], ctx: KonteksInspeksi = {}): Quali
     }
 
     // --- Pedagogis ---
-    const role = s.role ?? roleDariLegacy(s);
+    const role = peranSlide(s);
     const orientasiAtauRefleksi = role === 'hook' || role === 'context' || role === 'reflection' || role === 'summary';
     if (!orientasiAtauRefleksi && ctx.objectiveIds?.length && !(s.objectiveIds || []).length && !idsKonsep.length) {
       add({ ...lok, kode: 'tanpa-tujuan-konsep', category: 'pedagogical', severity: 'warning', title: 'Slide tidak terhubung ke tujuan atau konsep', evidence: `${nama} (role ${role}) tanpa objectiveIds/conceptIds.`, impact: 'Slide dapat menjadi isi tambahan yang tidak mendukung tujuan.', recommendation: 'Hubungkan ke tujuan/konsep, atau tandai sebagai orientasi/refleksi.', autoFixAvailable: false });
@@ -115,12 +119,12 @@ export function inspeksiSlide(slides: Slide[], ctx: KonteksInspeksi = {}): Quali
     if (!idKonsepTerhubung.has(id) && slides.some((s) => s.conceptId || s.conceptIds?.length)) add({ kode: `konsep-tanpa-slide:${id}`, category: 'pedagogical', severity: 'suggestion', title: 'Konsep belum punya slide', evidence: `ID konsep ${id}.`, impact: 'Konsep ada di peta tetapi tidak dijelaskan di deck.', recommendation: 'Tambahkan slide untuk konsep ini atau keluarkan dari peta.', autoFixAvailable: false });
   });
 
-  const roles = slides.map((s) => s.role ?? roleDariLegacy(s));
-  const adaLatihan = roles.some((r) => r === 'practice' || r === 'assessment');
+  const roles = slides.map(peranSlide);
+  const adaLatihan = roles.some((r) => r === 'practice' || r === 'assessment') || slides.some(adaLatihanSlide);
   const adaContoh = roles.some((r) => r === 'worked-example' || r === 'case-study');
   if (slides.length >= 6 && !adaLatihan) add({ kode: 'tanpa-latihan', category: 'pedagogical', severity: 'warning', title: 'Tidak ada latihan atau retrieval practice', evidence: `${slides.length} slide tanpa role practice/assessment.`, impact: 'Murid tidak mendapat kesempatan memeriksa pemahaman dan umpan balik.', recommendation: 'Tambahkan latihan singkat atau pertanyaan cek pemahaman.', autoFixAvailable: false });
   if (slides.length >= 6 && adaLatihan && !adaContoh && terstruktur > 0) add({ kode: 'latihan-tanpa-contoh', category: 'pedagogical', severity: 'suggestion', title: 'Latihan tanpa contoh terselesaikan', evidence: 'Ada latihan, tetapi tidak ada slide worked-example atau case-study.', impact: 'Tidak ada transisi terbimbing → mandiri.', recommendation: 'Tambahkan satu contoh terselesaikan sebelum latihan.', autoFixAvailable: false });
-  if (!roles.includes('reflection') && !roles.includes('summary') && slides.length >= 6) add({ kode: 'tanpa-refleksi', category: 'pedagogical', severity: 'suggestion', title: 'Belum ada refleksi atau rangkuman', evidence: 'Tidak ada slide reflection/summary.', impact: 'Konsep tidak diikat dan tidak ada transfer.', recommendation: 'Tambahkan rangkuman dan pertanyaan penerapan.', autoFixAvailable: false });
+  if (!ctx.refleksiOtomatis && !roles.includes('reflection') && !roles.includes('summary') && slides.length >= 6) add({ kode: 'tanpa-refleksi', category: 'pedagogical', severity: 'suggestion', title: 'Belum ada refleksi atau rangkuman', evidence: 'Tidak ada slide reflection/summary.', impact: 'Konsep tidak diikat dan tidak ada transfer.', recommendation: 'Tambahkan rangkuman dan pertanyaan penerapan.', autoFixAvailable: false });
 
   // Variasi layout bermakna: layout sama berturut-turut padahal role berbeda.
   for (let i = 3; i < slides.length; i++) {
@@ -138,6 +142,15 @@ export function inspeksiSlide(slides: Slide[], ctx: KonteksInspeksi = {}): Quali
     if (memuat <= 1) add({ kode: 'konteks-hanya-awal', category: 'pedagogical', severity: 'suggestion', title: 'Konteks kelas jarang muncul', evidence: `Kata konteks muncul pada ${memuat} dari ${slides.length} slide.`, impact: 'Konteks hanya pembuka, tidak membentuk contoh, tugas, dan asesmen.', recommendation: 'Gunakan konteks kelas pada contoh, kasus, dan latihan.', autoFixAvailable: false });
   }
   return out;
+}
+
+export function laporanOtomatis(slides: Slide[], ctx: KonteksInspeksi = {}): string[] {
+  const nomor = new Map(slides.map((s, i) => [s.id, i + 1]));
+  const awal = (id?: string) => (id && nomor.has(id) ? `Slide ${nomor.get(id)}: ` : '');
+  return [...new Set([
+    ...urutkanInspeksi(inspeksiSlide(slides, ctx)).map((f) => `${awal(f.slideId)}${f.title}. ${f.recommendation}`),
+    ...periksaSlide(slides).map((f) => `${awal(f.slideId)}${f.message}`),
+  ])];
 }
 
 const URUT = { critical: 0, warning: 1, suggestion: 2 } as const;

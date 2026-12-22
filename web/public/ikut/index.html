@@ -15,11 +15,12 @@
   <a href="/" class="ik-brand" aria-label="Rutusdev Edu, beranda"><img src="/logo-mark.svg" width="28" height="28" alt=""><span>Rutusdev Edu</span></a>
   <span class="ik-app">Interaksi Kelas</span>
   <span class="ik-con" id="ikCon" role="status" aria-live="polite"></span>
+  <button type="button" id="ikKeluarDek" class="ik-btn ik-merah" hidden>Keluar</button>
 </header>
 <main class="ik-main">
   <section id="ikMasuk" class="ik-card" aria-labelledby="ikJudulMasuk">
     <h1 id="ikJudulMasuk">Gabung ke kelas</h1>
-    <p class="ik-sub">Masukkan kode yang tampil di layar guru. Tidak perlu akun.</p>
+    <p class="ik-sub">Masukkan kode yang tampil di layar guru. Tidak perlu akun. Slide guru akan tampil di sini dan berpindah mengikuti guru.</p>
     <form id="ikForm" novalidate>
       <label for="ikKode">Kode dari guru</label>
       <input id="ikKode" name="kode" class="ik-kode" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="ABC123" required>
@@ -31,8 +32,9 @@
     <p class="ik-kecil">Jawabanmu dikirim langsung ke layar guru. Jangan menulis data pribadi seperti nomor HP atau alamat.</p>
   </section>
   <section id="ikRuang" class="ik-ruang" hidden>
+    <div id="ikDekWadah" class="ik-dekWadah" hidden></div>
     <div class="ik-bar"><div><p class="ik-lbl">Kelas</p><h1 id="ikJudul">Interaksi Kelas</h1></div><button type="button" id="ikKeluar" class="ik-btn ik-merah">Keluar</button></div>
-    <p id="ikLihat" class="ik-info" hidden>Mode hanya lihat: kamu bisa melihat pertanyaan dan hasil kelas, tetapi belum bisa menjawab.</p>
+    <p id="ikLihat" class="ik-info" hidden>Mode hanya lihat: kamu bisa melihat slide, pertanyaan, dan hasil kelas, tetapi belum bisa menjawab.</p>
     <p id="ikAnon" class="ik-info" hidden>Mode anonim: namamu tidak dicatat dan tidak tampil di layar.</p>
     <div id="ikSoal" aria-live="polite"></div>
   </section>

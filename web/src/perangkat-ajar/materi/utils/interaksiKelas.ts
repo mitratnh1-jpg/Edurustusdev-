@@ -1,9 +1,13 @@
+import { parseSoalBaris, type Soal } from './soalLatihan';
+
 export type JenisLive = 'j' | 'b' | 'c';
 export interface PertanyaanLive { id: string; t: JenisLive; x: string; o: string[]; m: 0 | 1; k: number[]; g: 'b' | 'l' }
+export interface PertanyaanKelas { id: string; t: JenisLive | 'p'; x: string; o: string[]; m: 0 | 1; k: number[]; g: 'b' | 'l'; s?: 0 | 1; l?: string[]; kj?: string; ni?: 0 | 1 }
 
 export const NAMA_LIVE: Record<JenisLive, string> = { j: 'Jajak Pendapat', b: 'Jawaban Terbuka', c: 'Curah Pendapat' };
 export const IKON_LIVE: Record<JenisLive, string> = { j: '&#128202;', b: '&#128172;', c: '&#128161;' };
 export const MAKS_LIVE = 20;
+export const MAKS_KELAS = 60;
 
 export const CONTOH_LIVE: Record<JenisLive, { judul: string; isi: string }> = {
   j: { judul: 'Jajak Pendapat', isi: '[Jajak] Menurutmu, cara belajar mana yang paling membantu? | Membaca ringkasan | Menonton video | Diskusi kelompok | Mencoba langsung' },
@@ -97,3 +101,43 @@ export function ambilLive(slides: { isi?: string; kind?: string }[]): Pertanyaan
   }
   return out;
 }
+
+export function namaKelas(q: { t: PertanyaanKelas['t']; s?: 0 | 1; ni?: 0 | 1; m?: 0 | 1 }): string {
+  if (!q.s) return q.t === 'p' ? 'Ayo Cocokkan' : NAMA_LIVE[q.t];
+  return q.t === 'p' ? 'Ayo Cocokkan' : q.t === 'j' ? (q.m ? 'Pilihan ganda kompleks' : 'Pilihan ganda') : q.ni ? 'Isian singkat' : 'Uraian';
+}
+
+export function kananJodoh(q: Extract<Soal, { tipe: 'jodoh' }>): { b: string; j: number }[] {
+  return q.pasangan.map(([, b], j) => ({ b, j })).sort((x, y) => x.b.localeCompare(y.b));
+}
+
+export function idSoal(q: Soal): string {
+  return 'q' + fnv(`s|${JSON.stringify(q)}`);
+}
+
+export function soalKelas(q: Soal, no: number): PertanyaanKelas | null {
+  const dasar = { id: idSoal(q), x: bersih(q.q, 300) || `Soal ${no}`, g: 'b' as const, s: 1 as const, m: 0 as const, o: [], k: [] };
+  if (q.tipe === 'pg') return q.opsi.length < 2 || q.opsi.length > 8 || q.kunci < 0 ? null : { ...dasar, t: 'j', o: q.opsi.map((o) => bersih(o, 200) || '-'), k: [q.kunci] };
+  if (q.tipe === 'bs') return { ...dasar, t: 'j', o: ['Benar', 'Salah'], k: [q.benar ? 0 : 1] };
+  if (q.tipe === 'pgk') return q.opsi.length < 2 || q.opsi.length > 8 ? null : { ...dasar, t: 'j', m: 1, o: q.opsi.map((o) => bersih(o, 200) || '-'), k: q.kunci };
+  if (q.tipe === 'jodoh') {
+    if (q.pasangan.length < 2 || q.pasangan.length > 12) return null;
+    const kanan = kananJodoh(q);
+    return { ...dasar, t: 'p', l: q.pasangan.map(([a]) => bersih(a, 300) || '-'), o: kanan.map((v) => bersih(v.b, 300) || '-'), k: q.pasangan.map((_, j) => kanan.findIndex((v) => v.j === j)) };
+  }
+  const kj = bersih(q.tipe === 'isian' ? q.jawab.join(';') : q.jawab || '', 400);
+  return { ...dasar, t: 'b', ...(kj ? { kj, ...(q.tipe === 'isian' ? { ni: 1 as const } : {}) } : {}) };
+}
+
+export function ambilKelas(slides: { isi?: string; kind?: string }[], refleksi: string[] = []): PertanyaanKelas[] {
+  const out: PertanyaanKelas[] = [], ada = new Set<string>();
+  const tambah = (q: PertanyaanKelas | null) => { if (q && !ada.has(q.id) && out.length < MAKS_KELAS) { ada.add(q.id); out.push(q); } };
+  for (const s of slides) {
+    if (s.kind === 'soal') String(s.isi ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l, i) => tambah(soalKelas(parseSoalBaris(l), i + 1)));
+    else ambilLive([s]).forEach(tambah);
+  }
+  refleksi.forEach((x) => { const t = bersih(x, 300); if (t) tambah({ id: idRefleksi(x), t: 'b', x: t, o: [], m: 0, k: [], g: 'b', s: 1 }); });
+  return out;
+}
+
+export const idRefleksi = (x: string): string => idLive('b', `refleksi|${x}`, []);

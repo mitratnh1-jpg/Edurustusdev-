@@ -34,7 +34,7 @@
     { "name": "RATE_LIMITER_GAME_TOKEN", "namespace_id": "2010", "simple": { "limit": 60, "period": 60 } },
     { "name": "RATE_LIMITER_GAME_ROOM", "namespace_id": "2011", "simple": { "limit": 600, "period": 60 } },
     { "name": "RATE_LIMITER_MISS", "namespace_id": "2012", "simple": { "limit": 60, "period": 60 } },
-    { "name": "RATE_LIMITER_LIVE", "namespace_id": "2013", "simple": { "limit": 240, "period": 60 } }
+    { "name": "RATE_LIMITER_LIVE", "namespace_id": "2013", "simple": { "limit": 600, "period": 60 } }
   ],
   // Setiap 10 menit: konten berstatus "scheduled" yang waktunya tiba dipublikasikan, lalu cache dibuang.
   "triggers": { "crons": ["*/10 * * * *"] },

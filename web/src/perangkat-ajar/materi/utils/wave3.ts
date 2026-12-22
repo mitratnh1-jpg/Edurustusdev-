@@ -1,3 +1,4 @@
+import { BATAS_INSPEKSI, adaVisualSlide, panjangTampil } from './aturanSlide';
 import type { ButirAsesmen, PromptFormData } from '../types';
 import type { Slide } from './materiHtml';
 
@@ -37,11 +38,11 @@ export function periksaSlide(slides: Slide[]): SlideIssue[] {
     if (!title) issues.push({ slideId: s.id, slideTitle: 'Tanpa judul', severity: 'error', message: 'Judul slide kosong.' });
     if (!body) issues.push({ slideId: s.id, slideTitle: title || 'Tanpa judul', severity: 'error', message: 'Isi slide kosong.' });
     if (title.length > 90) issues.push({ slideId: s.id, slideTitle: title, severity: 'warning', message: 'Judul terlalu panjang; ringkas agar mudah dipindai.' });
-    if (body.length > 1400) issues.push({ slideId: s.id, slideTitle: title, severity: 'warning', message: 'Teks sangat panjang; pecah menjadi beberapa slide atau gunakan visual.' });
+    if (panjangTampil(s) > 1400) issues.push({ slideId: s.id, slideTitle: title, severity: 'warning', message: 'Teks sangat panjang; pecah menjadi beberapa slide atau gunakan visual.' });
     if (s.gambar && !s.gambarAlt?.trim()) issues.push({ slideId: s.id, slideTitle: title, severity: 'warning', message: 'Gambar belum memiliki deskripsi alternatif (alt text).' });
     if (s.gambar && !/^https:\/\//i.test(s.gambar)) issues.push({ slideId: s.id, slideTitle: title, severity: 'warning', message: 'Tautan gambar sebaiknya HTTPS agar aman dan dapat dimuat.' });
     if (s.video && !/^https:\/\//i.test(s.video)) issues.push({ slideId: s.id, slideTitle: title, severity: 'warning', message: 'Tautan video sebaiknya HTTPS.' });
-    if (s.kind !== 'soal' && body && !s.gambar && !s.video && body.length > 500) issues.push({ slideId: s.id, slideTitle: title, severity: 'info', message: 'Pertimbangkan visual, diagram, atau contoh untuk mendukung teks.' });
+    if (s.kind !== 'soal' && body && !adaVisualSlide(s) && panjangTampil(s) > BATAS_INSPEKSI.perluVisual) issues.push({ slideId: s.id, slideTitle: title, severity: 'info', message: 'Pertimbangkan visual, diagram, atau contoh untuk mendukung teks.' });
   });
   if (slides.length === 0) issues.push({ slideId: '', slideTitle: 'Deck kosong', severity: 'error', message: 'Belum ada slide untuk diperiksa.' });
   return issues;

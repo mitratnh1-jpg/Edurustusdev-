@@ -1,4 +1,4 @@
-import { LiveRoom, handleLiveWs } from '__LIVE__';
+import { LiveRoom, handleLive, handleLiveWs } from '__LIVE__';
 export { LiveRoom };
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(x => x.toString(16).padStart(2, '0')).join('');
 export default {
@@ -13,6 +13,7 @@ export default {
     }
     if (u.pathname === '/t/row') return Response.json(await env.DB.prepare('SELECT * FROM edu_live WHERE id = ?').bind(u.searchParams.get('id')).first());
     if (u.pathname === '/t/end') { const st = env.LIVE_ROOM.get(env.LIVE_ROOM.idFromName('live:' + u.searchParams.get('code'))); return st.fetch('https://live/end', { method: 'POST' }); }
+    if (u.pathname.startsWith('/t/api/live')) return handleLive(req, env, 'guru-uji', { status: 'active', trial: false, features: ['learning-media-studio', 'lesson-planner'] } as never, u.pathname.slice(11).split('/').filter(Boolean));
     if (u.pathname.startsWith('/api/live/')) return handleLiveWs(req, env, u.pathname.slice(10).toUpperCase());
     return new Response('nf', { status: 404 });
   },

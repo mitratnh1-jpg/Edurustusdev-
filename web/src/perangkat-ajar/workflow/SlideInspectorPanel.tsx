@@ -21,7 +21,7 @@ export const SlideInspectorPanel: React.FC<PanelProps> = ({ slides, onChange, pe
   const [riwayat, setRiwayat] = useState<Slide[][]>([]);
   const [buka, setBuka] = useState(false);
   const temuan = useMemo(
-    () => urutkanInspeksi(inspeksiSlide(slides, { objectiveIds: peta?.tujuan.map((t) => t.id), conceptIds: peta?.konsep.map((k) => k.id), kataKonteks })),
+    () => urutkanInspeksi(inspeksiSlide(slides, { objectiveIds: peta?.tujuan.map((t) => t.id), conceptIds: peta?.konsep.map((k) => k.id), kataKonteks, refleksiOtomatis: true })),
     [slides, peta, kataKonteks]
   );
   const r = ringkasInspeksi(temuan);
