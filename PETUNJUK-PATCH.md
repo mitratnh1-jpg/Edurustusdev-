@@ -2,9 +2,7 @@
 
 ## Ringkasan
 
-<<<<<<< Updated upstream
 - **Pengingat mengajar Android, Tahap 1 (uji jalur saja).** Tombol "Uji kirim jadwal ke aplikasi" di halaman Jadwal mengajar, hanya di host aplikasi pada HP Android. Tombol membuka `ReminderActivity`, yang menampilkan jumlah baris yang diterima. Belum ada pengingat, penyimpanan, notifikasi, atau izin baru. Workflow Android AAB kini juga membuat `hadir-guru-apk-uji` untuk dipasang di HP. Cara menguji: `docs/PENGINGAT-MENGAJAR.md`. Tanpa migrasi, tanpa dependensi baru, tanpa beban server. **Deploy:** web, lalu pasang APK uji.
-=======
 - **Pulau Misteri 3D, fase 1: fisika, kaki, kamera.**
   - Karakter tidak lagi menembus pohon, batu, pilar, gerbang, mercusuar, atau peti harta. Bentuk tabrakan mengikuti bentuk bendanya.
   - Kaki menapak di permukaan yang digambar, saat berjalan maupun diam, dan miring mengikuti lereng. Lompat punya tahap naik, turun, mendarat, dan pulih.
@@ -16,7 +14,6 @@
   - Kecepatan jalan diturunkan sekitar 15% agar langkahnya wajar.
   - Tanpa dependensi baru. Skor, XP, soal guru, avatar, dan penyimpanan tidak diubah. Catatan: `docs/PULAU-MISTERI-3D.md`. Uji: `npm run test:pulau`.
   - Tanpa migrasi. **Deploy:** web saja.
->>>>>>> Stashed changes
 - **Rutusdev Kart Racing (2D): gas otomatis, karakter baru, ban berputar, gambar tidak terpotong.**
   - **Kendali:** kart melaju sendiri. Murid cukup belok, mengerem, drift, dan memakai turbo atau item. Bantuan kemudi menahan kart di jalur saat tombol dilepas. Tombol GAS dihapus.
   - **Karakter:** paket gambar 03 dibuat sendiri dari model 3D (RUTU, ARKA, KIRA, DINA), 16 arah hadap, proporsi seragam. Tidak ada bagian yang menyentuh tepi bingkai; pengemas gambar menolak bila terpotong.
