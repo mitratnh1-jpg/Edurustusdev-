@@ -180,7 +180,7 @@ var KR={SD:[1,6],SMP:[7,9],SMA:[10,12],SMK:[10,12]};
 function fillKelas(){kl.textContent='';kl.append(h('option',{value:''},'Belum dipilih'));var r=KR[lv.value];if(r)for(var k=r[0];k<=r[1];k++)kl.append(h('option',{value:String(k)},'Kelas '+k));kl.disabled=!r}
 [['','Belum dipilih'],['A','Fase A (kelas 1-2)'],['B','Fase B (kelas 3-4)'],['C','Fase C (kelas 5-6)'],['D','Fase D (kelas 7-9)'],['E','Fase E (kelas 10)'],['F','Fase F (kelas 11-12)']].forEach(function(x){fs.append(h('option',{value:x[0]},x[1]))});
 fillKelas();tp.value=ID.topic||'';sj.value=ID.subject||'';kl.value=ID.kelas||'';fs.value=ID.fase||'';cp_.value=ID.cp||'';tj.value=ID.goal||'';
-function simpan(){ID={topic:tp.value,subject:sj.value,level:lv.value,kelas:kl.value,fase:fs.value,cp:cp_.value,goal:tj.value};try{localStorage.setItem('edu.ws.ident',JSON.stringify(ID));localStorage.setItem('edu.school',sc.value)}catch(e){}}
+function simpan(){ID={topic:tp.value,subject:sj.value,level:lv.value,kelas:kl.value,fase:fs.value,cp:cp_.value,goal:tj.value,context:cx?cx.value:ID.context||''};try{localStorage.setItem('edu.ws.ident',JSON.stringify(ID));localStorage.setItem('edu.school',sc.value)}catch(e){}}
 lv.onchange=function(){fillKelas();kl.onchange()};kl.onchange=function(){var f=WSX.faseOf(kl.value);if(f)fs.value=f;simpan()};
 [tp,sj,fs,cp_,tj,sc].forEach(function(x){x.addEventListener('input',simpan);x.addEventListener('change',simpan)});
 [5,8,12,15].forEach(function(x){nn.append(h('option',{value:x},x+' aktivitas'))});
@@ -188,11 +188,14 @@ lv.onchange=function(){fillKelas();kl.onchange()};kl.onchange=function(){var f=W
 KS.forEach(function(k,i){var cb=h('input',{type:'checkbox',value:k[0],id:'st-k'+i});cb.checked=i<3;ks.append(h('label',{class:'we-chk',for:'st-k'+i},cb,k[1]))});
 function isi(w){var t=tp.value.trim();if(t&&/^Lembar kerja baru$/.test(w.title))w.title=t;if(!w.subject)w.subject=sj.value.trim();if(!w.level||w.level==='Umum')w.level=lv.value;if(!w.kelas)w.kelas=kl.value;if(!w.fase)w.fase=fs.value;if(!w.cp)w.cp=cp_.value.trim();if(!w.school)w.school=sc.value.trim();return w}
 function perluTopik(){if(tp.value.trim())return false;tp.focus();tp.scrollIntoView({block:'center'});return true}
+var cx=h('textarea',{class:'we-in',id:'st-x',rows:4,maxlength:2000,placeholder:'Contoh: Praktik mengamati ekosistem kebun sekolah, kerja kelompok, 80 menit. Murid belum terbiasa membuat tabel.'}),jr=h('p',{class:'we-help',role:'status'});cx.value=ID.context||'';
+function jalur(){var J=window.JALUR_PROMPT,b=J.baca({teks:cx.value,mapel:sj.value,kelas:kl.value,jenjang:lv.value,topik:tp.value,tujuan:tj.value});jr.textContent='Yang akan disusun: '+J.ringkas(b,'lkpd').join(' · ')+'.'+(b.minta.dengar>0&&!b.tautan.length?' Untuk menyimak, tempel tautan audio di sini atau bacakan teksnya.':'')}
+cx.addEventListener('input',function(){simpan();jalur()});[tp,sj,lv,kl,tj].forEach(function(x){x.addEventListener('input',jalur);x.addEventListener('change',jalur)});
 var cp=h('button',{type:'button',class:'we-btn',hidden:true,onclick:function(){out.select();(navigator.clipboard?navigator.clipboard.writeText(out.value):Promise.reject()).then(function(){pm.className='we-ok';pm.textContent='Prompt tersalin.'},function(){pm.className='we-help';pm.textContent='Salin manual dari kolom prompt.'})}},'Salin prompt');
-function gen(){if(perluTopik()){pm.className='we-bad';pm.textContent='Isi topik di bagian Identitas dahulu.';return}pm.textContent='';out.value=WSX.prompt({mode:md.value,level:lv.value,kelas:kl.value,fase:fs.value,subject:sj.value.trim(),cp:cp_.value.trim(),topic:tp.value.trim(),goal:tj.value.trim(),count:nn.value,kinds:[].slice.call(ks.querySelectorAll('input:checked')).map(function(x){return x.value})});out.hidden=false;cp.hidden=false;out.focus()}
+function gen(){if(perluTopik()){pm.className='we-bad';pm.textContent='Isi topik di bagian Identitas dahulu.';return}pm.textContent='';out.value=WSX.prompt({mode:md.value,level:lv.value,kelas:kl.value,fase:fs.value,subject:sj.value.trim(),cp:cp_.value.trim(),topic:tp.value.trim(),goal:tj.value.trim(),context:cx.value.trim(),count:nn.value,kinds:[].slice.call(ks.querySelectorAll('input:checked')).map(function(x){return x.value})});out.hidden=false;cp.hidden=false;out.focus()}
 var pd=h('div',{class:'ws-pdx'},
 h('p',{class:'we-help'},'Prompt memakai Identitas di atas. Salin, lalu tempel ke asisten AI pilihan Anda. Bila memilih Berkas Excel, lampirkan template dari tab Excel / File dan unggah hasilnya di tab itu.'),
-h('div',{class:'we-fld'},h('label',{for:'st-n'},'Jumlah'),nn),h('div',{class:'we-fld'},h('span',{class:'we-lab'},'Jenis aktivitas'),ks),h('div',{class:'we-fld'},h('label',{for:'st-m'},'Hasil dari AI berupa'),md),
+h('div',{class:'we-fld'},h('label',{for:'st-x'},'Ceritakan kegiatan dan cara belajarnya (opsional)'),cx),jr,h('div',{class:'we-fld'},h('label',{for:'st-n'},'Jumlah'),nn),h('div',{class:'we-fld'},h('span',{class:'we-lab'},'Jenis aktivitas'),ks),h('div',{class:'we-fld'},h('label',{for:'st-m'},'Hasil dari AI berupa'),md),
 h('button',{type:'button',class:'we-btn we-y',onclick:gen},'Buat prompt'),cp,pm,out);
 function bad(m){rs.textContent='';rs.append(h('p',{class:'we-bad',role:'alert'},m))}
 function show(r){rs.textContent='';var w=cleanWs(r.ws);if(!w||!w.blocks.length)return bad('Tidak ada blok yang bisa dibaca dari '+r.format+'.'+(r.warnings.length?' '+r.warnings[0]:''));
@@ -218,7 +221,7 @@ var idg=h('div',{class:'ws-idg'},h('div',{class:'we-fld ws-id-w'},h('label',{for
 h('div',{class:'we-fld ws-id-w',hidden:true},h('label',{for:'st-c'},'Capaian Pembelajaran (CP)'),cp_),h('div',{class:'ws-id-w'},ALUR.cpList(cp_.value,function(v){cp_.value=v;simpan()})),h('div',{class:'we-fld ws-id-w'},h('label',{for:'st-j'},'Tujuan pembelajaran (opsional)'),tj));
 c.append(h('h2',{id:'st-h'},'Mulai lembar baru'),h('p',{class:'we-help'},'Tanpa akun dan tanpa kunci API; berkas dibaca di perangkat Anda dan tidak dikirim ke mana pun.'),
 h('h3',{class:'ws-sth'},'1. Identitas'),idg,h('h3',{class:'ws-sth'},'2. Pilih cara mengisi'),bar,panes.manual,panes.template,panes.excel,panes.ai,rs);
-pilih(cur);
+pilih(cur);jalur();
 return c}
 function proRekap(){var ws=S.ws,C=window.EDU_CLOUD,m=h('div');m.append(h('h1',{},'Rekap kelas'));if(!ws){m.append(h('p',{class:'we-help'},'Pilih lembar dahulu di tab Lembar.'));return m}if(!C||!C.recap){m.append(h('p',{class:'we-bad'},'Layanan cloud belum siap. Muat ulang ruang kerja.'));return m}
 m.append(h('p',{class:'we-help'},'Lembar: '+ws.title),C.recap({title:function(){return ws.title||'lembar'},ref:function(){return ws.id},collector:function(){var x=/\/api\/edu\/q\/([a-z0-9]{24})$/.exec((ws.delivery||{}).endpoint||'');return x?x[1]:''},

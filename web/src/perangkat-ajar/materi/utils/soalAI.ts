@@ -11,6 +11,7 @@ export type ModeSoal = 'tambah' | 'ganti';
 export interface OpsiSoalAI {
   jenis: JenisSoal[];
   jumlah: number;
+  dengar?: string;
 }
 
 export const OPSI_SOAL_AWAL: OpsiSoalAI = { jenis: ['pg'], jumlah: 5 };
@@ -32,6 +33,15 @@ const PETUNJUK_JENIS: Record<JenisSoal, string> = {
   uraian: 'Uraian: pertanyaan terbuka diikuti "=>" dan pedoman jawaban singkat.',
 };
 
+const CONTOH_AUDIO: Record<JenisSoal, string> = {
+  pg: 'Simak audio. Di mana Ana tinggal? | A. Dekat sekolah | B. Dekat pasar | C. Dekat stasiun | D. Dekat pantai | Kunci: B',
+  pgk: 'Simak audio. Pilih semua informasi yang disebut. | A. Nama Ana | B. Tempat tinggal Ana | C. Umur Ana | D. Hobi Ana | Kunci: A, B',
+  bs: 'Simak audio. Ana tinggal dekat pasar. | Kunci: Benar',
+  jodoh: 'Simak audio, lalu pasangkan. | Nama = Ana | Tempat tinggal = dekat pasar',
+  isian: 'Simak audio. Ana tinggal dekat ... | Isian: pasar; market',
+  uraian: 'Simak audio, lalu ceritakan kembali isinya dengan kalimatmu. => Menyebut nama dan tempat tinggal Ana',
+};
+
 export function petunjukSoalAI(opsi: OpsiSoalAI, luarJson = false): string {
   const jenis = JENIS_SOAL.filter((j) => opsi.jenis.includes(j.id));
   if (jenis.length === 0) return '';
@@ -47,6 +57,13 @@ export function petunjukSoalAI(opsi: OpsiSoalAI, luarJson = false): string {
     'Aturan soal:',
     '- Soal harus dapat dijawab dari materi pada slide di atas dan sesuai jenjang serta kelas; kunci jawaban harus benar.',
     '- Setiap soal wajib muat dalam SATU baris tanpa enter. Garis tegak "|" hanya sebagai pemisah bagian, jangan dipakai di dalam kalimat.',
+    ...(opsi.dengar
+      ? [
+          `- Soal listening: buat ${Math.max(1, Math.round(jumlah / 3))} dari ${jumlah} soal bersuara. Tambahkan di akhir baris itu "| Audio: teks yang dibacakan | Bahasa: ${opsi.dengar}". Contoh: [Soal] ${CONTOH_AUDIO[jenis[0].id]} | Audio: ${opsi.dengar.startsWith('en') ? 'Hello, my name is Ana. I live near the market.' : opsi.dengar.startsWith('id') ? 'Halo, namaku Ana. Aku tinggal dekat pasar.' : 'teks simakan 1 sampai 4 kalimat dalam bahasa yang dipelajari'} | Bahasa: ${opsi.dengar}`,
+          '- Teks Audio tidak tampil ke murid, jadi pertanyaan harus meminta murid menyimak dan tidak boleh membocorkan isi audio.',
+        ]
+      : []),
+    '- Pengecoh harus masuk akal dan berasal dari kesalahan yang umum dilakukan murid; sebarkan letak kunci. Dilarang memakai pilihan "semua benar" atau "semua salah".',
     '- Jangan menaruh soal di dalam baris slide lain, dan jangan menulis soal tanpa penanda [Soal].',
   ].join('\n');
 }

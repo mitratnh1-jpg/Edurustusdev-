@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Prompt "Dibantu AI" lebih kaya di slide, kuis, dan LKPD.**
+  - **Guru cukup bercerita:** kegiatan apa dan cara belajar yang diinginkan. Aplikasi membaca mapel, jenjang, model belajar, waktu, jumlah, dan larangan ("tanpa listening"), lalu menampilkan "Yang akan disusun" sebelum prompt disalin.
+  - **Jalur otomatis:** 10 model belajar dengan tahap berurutan, ditambah alur khusus mapel bahasa dan Pembelajaran Mendalam sebagai pilihan bawaan. Tiap tahap dipetakan ke elemen yang benar-benar dikenal editor.
+  - **Slide:** listening dan dialog bersuara, ilustrasi bergerak, `[Jajak]`, `[Terbuka]`, `[Curah]`, dan soal latihan bersuara (`| Audio:`). Contoh di prompt dibedakan untuk mapel bahasa (en-GB) dan mapel umum.
+  - **Keluaran:** satu blok kode Markdown tanpa komentar. Bila AI tetap menambah kalimat pembuka atau penutup, kuis dan LKPD membuangnya saat ditempel.
+  - **Batas:** kuis dan LKPD tidak punya pembaca suara bawaan. Kuis memakai transkrip; LKPD memakai tautan audio dari guru atau teks yang dibacakan guru.
+  - Berkas: `web/public/tools/jalur-prompt.js` (baru), `workflow/jalurPrompt.ts` (baru), `ImporSlideAIPanel.tsx`, `slideKaya.ts`, `soalAI.ts`, `quiz-studio/app.js`, `worksheet-studio/{app,excel,sw}.js`, `learning-media-studio/App.tsx`. Uji: `npm run test:prompt`. Dokumen: `docs/PROMPT-AI.md`. Tanpa migrasi, tanpa request server, tanpa dependensi baru. **Deploy:** web saja.
 - **Interaksi Kelas: Jajak Pendapat, Jawaban Terbuka, dan Curah Pendapat langsung di slide presentasi.**
   - **Format baris:** `[Jajak]`, `[Terbuka]`, dan `[Curah]` (beserta alias Polling dan Open-ended). Tombol tambahnya ada di tab baru **Interaksi Kelas** (PRO) dan di "Sisipkan elemen" pada kartu slide.
   - **Dua cara pakai.**
