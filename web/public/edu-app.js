@@ -29,7 +29,7 @@
     if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', mulai); else mulai();
   }
   if (!app) {
-    if (inFrame && H.classList.contains('edu-ruang') && /^\/tools\/assessment-studio\//.test(location.pathname)) topNav(false);
+    if (inFrame && H.classList.contains('edu-ruang') && !/^\/tools\/sadira\//.test(location.pathname)) { H.classList.add('edu-web-top'); topNav(false); }
     return;
   }
   try { sessionStorage.setItem('edu.app', '1'); } catch (e) { }

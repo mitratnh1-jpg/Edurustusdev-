@@ -44,5 +44,8 @@ const dB = S.dataDariBaris([['judul', 'isi'], ['Tujuan', 'Murid mampu menjelaska
 ok(dB && dB.slides.length === 2 && dB.slides[0].judul === 'Tujuan' && dB.judul === 'Siklus Air' && dB.mapel === 'IPA', 'Slide: Excel/CSV satu baris satu slide, baris judul dan baris kosong dilewati');
 ok(S.dataDariBaris([['judul', 'isi']], id) === null, 'Slide: berkas tanpa isi ditolak');
 ok(S.CSV_SLIDE.startsWith('\uFEFFjudul,isi'), 'Slide: template CSV berkolom judul dan isi');
+const eaj = fs.readFileSync(new URL('../web/public/edu-app.js', import.meta.url), 'utf8'), ehc = fs.readFileSync(new URL('../web/public/edu-head.css', import.meta.url), 'utf8');
+ok(eaj.includes("if (inFrame && H.classList.contains('edu-ruang') && !/^\\/tools\\/sadira\\//.test(location.pathname)) { H.classList.add('edu-web-top'); topNav(false); }"), 'Web PRO: tab langkah editor masuk header kedua, hanya di dalam ruang kerja');
+ok(/@media \(min-width:900px\)\{\n\.edu-web-top\.edu-ruang:has\(\.ws-nav,\.al-nav\)/.test(ehc) && !/\.edu-web-top[^{]*edu-sub-nav/.test(ehc), 'Web PRO layar lebar: pill Quiz dan Worksheet di header, navigasi desktop Assessment tidak diubah');
 console.log(fail ? `\n${fail} GAGAL` : '\nTEMPLATE EDITOR: SEMUA LULUS');
 process.exit(fail ? 1 : 0);
