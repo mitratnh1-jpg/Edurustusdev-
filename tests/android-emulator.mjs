@@ -26,10 +26,11 @@ const buka = (q) => sh(`am start -W -a android.intent.action.VIEW -c android.int
 const alarm = () => new Set([...sh('dumpsys alarm').matchAll(/Alarm\{(\w+) [^}]*com\.rutusdev\.edu\.hadir\}/g)].map((m) => m[1])).size;
 const jumlahAlarm = async (n) => (await tunggu(() => alarm() === n, 20)) !== null;
 const pesan = () => sh('dumpsys notification --noredact');
-const waktu = (ms) => sh(`date @${Math.floor(ms / 1000)}`);
-const zona = (z) => API >= 31 ? sh(`cmd alarm set-timezone ${z}`) : sh(`service call alarm 3 s16 ${z}`);
+const waktu = (ms) => { const d = new Date(ms).toISOString(); sh(`date -u ${d.slice(5, 7)}${d.slice(8, 10)}${d.slice(11, 13)}${d.slice(14, 16)}${d.slice(0, 4)}.${d.slice(17, 19)}`); console.log('jam HP:', sh("date '+%F %T %z'").trim()); };
+const zona = (z) => { if (API >= 31) sh(`cmd alarm set-timezone ${z}`); else sh(`service call alarm 3 s16 ${z}`); ok(sh('getprop persist.sys.timezone').trim() === z, `zona waktu HP: ${z}`); };
 const siap = async () => { adb('wait-for-device'); await tunggu(() => sh('getprop sys.boot_completed').trim() === '1', 240); await jeda(8000); adb('root'); await jeda(3000); adb('wait-for-device'); sh('wm dismiss-keyguard; input keyevent 82; settings put system screen_off_timeout 1800000'); };
-const tutup = () => { sh('input keyevent 3'); return jeda(1500).then(() => sh(`am kill ${PKG}`)); };
+const mati = () => !sh(`ps ${API >= 26 ? '-A ' : ''}| grep ${PKG}`).trim();
+const tutup = async () => { sh('input keyevent 3'); await jeda(1500); return !!(await tunggu(() => { sh(`am kill ${PKG}`); return mati(); }, 20)); };
 const wib = (...t) => Date.UTC(...t) - 7 * 3600000;
 
 await siap();
@@ -101,8 +102,7 @@ await jeda(1500);
 ok(alarm() === 2, `pemasangan dua kali tidak menggandakan alarm (${alarm()})`);
 await ketuk('reminderClose');
 
-await tutup();
-ok(!sh(`pidof ${PKG}`).trim(), 'aplikasi tertutup');
+ok(await tutup(), 'aplikasi tertutup');
 waktu(wib(2026, 11, 21, 6, 49, 45));
 ok(!!(await tunggu(() => pesan().includes('Mengajar pukul 07.00: X A'), 60)), 'notifikasi muncul saat aplikasi tertutup, tanpa izin alarm tepat');
 ok((pesan().match(/NotificationRecord\([^\n]*com\.rutusdev\.edu\.hadir/g) || []).length === 1, 'notifikasi tidak dobel');
@@ -131,10 +131,24 @@ adb('reboot');
 await jeda(15000);
 await siap();
 ok(await jumlahAlarm(2), `alarm terpasang lagi setelah HP dinyalakan ulang (${alarm()})`);
+sh('settings put global auto_time 0; settings put global auto_time_zone 0');
+zona('Asia/Makassar');
+await jeda(3000);
 await tutup();
-sh('settings put global auto_time 0');
 waktu(Date.UTC(2026, 11, 25, 13, 19, 45) - 8 * 3600000);
 ok(!!(await tunggu(() => pesan().includes('Mengajar pukul 13.30: X B'), 60)), 'setelah restart dan pindah zona, notifikasi muncul pada jam setempat');
+
+sh(`am force-stop ${PKG}`);
+waktu(Date.UTC(2027, 0, 1, 13, 24, 0) - 8 * 3600000);
+await jeda(2000);
+ok(alarm() === 0 && !pesan().includes('Mengajar pukul 13.30: X B'), 'aplikasi dihentikan paksa: alarm hilang');
+sh(`am start -W -n ${PKG}/.LauncherActivity`);
+ok(!!(await tunggu(() => pesan().includes('Mengajar pukul 13.30: X B'), 60)), 'aplikasi dibuka setelah waktu pengingat lewat, sebelum jam mengajar: notifikasi menyusul');
+ok(await jumlahAlarm(2), 'alarm terpasang lagi setelah aplikasi dibuka');
+sh(`am force-stop ${PKG}`);
+sh(`am start -W -n ${PKG}/.LauncherActivity`);
+await jeda(15000);
+ok(!pesan().includes('Mengajar pukul 13.30: X B') && await jumlahAlarm(2), 'aplikasi dibuka lagi: pengingat yang sama tidak diulang');
 
 buka('a=mati');
 ok(!!(await cari('reminderHead', 'Matikan pengingat mengajar?')), 'konfirmasi matikan tampil');
@@ -147,14 +161,14 @@ await ketuk('reminderClose');
 if (API >= 33) {
   sh(`pm clear ${PKG}`);
   sh(`pm revoke ${PKG} android.permission.POST_NOTIFICATIONS; pm clear-permission-flags ${PKG} android.permission.POST_NOTIFICATIONS user-set user-fixed`);
-  waktu(Date.UTC(2026, 11, 28, 6, 0, 0) - 8 * 3600000);
+  waktu(Date.UTC(2027, 0, 4, 6, 0, 0) - 8 * 3600000);
   buka(`d=${sandi(JADWAL)}`);
   await ketuk('reminderConfirm');
   await ketuk('permission_deny_button');
   ok(!!(await cari('', 'Notifikasi aplikasi ini mati')), 'izin notifikasi ditolak: penjelasan tampil');
   foto('izin-ditolak');
   await ketuk('reminderClose');
-  waktu(Date.UTC(2026, 11, 28, 6, 49, 45) - 8 * 3600000);
+  waktu(Date.UTC(2027, 0, 4, 6, 49, 45) - 8 * 3600000);
   await jeda(35000);
   ok(!pesan().includes('Mengajar pukul 07.00') && await jumlahAlarm(2), 'izin ditolak: alarm berbunyi tanpa notifikasi dan tanpa galat');
 }

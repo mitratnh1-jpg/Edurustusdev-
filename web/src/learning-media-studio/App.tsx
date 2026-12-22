@@ -123,7 +123,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="lms-app min-h-screen">
       <header className="eh-top no-print">
         <div className="eh-nav">
           <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">

@@ -21,7 +21,8 @@
   function flush() { clearTimeout(timer); return putQuiz(qz).then(function () { K.save(ACTIVE, qz.quiz.id); }); }
 
   // ---------- Helper UI ----------
-  function field(label, input, help) { return h('div', { class: 'fld' }, h('label', {}, label), input, help ? h('small', { class: 'muted' }, help) : null); }
+  var nomorIsian = 0;
+  function field(label, input, help) { var id = input && /^(INPUT|SELECT|TEXTAREA)$/.test(input.tagName) ? (input.id || (input.id = 'isian-' + (++nomorIsian))) : ''; return h('div', { class: 'fld' }, h('label', id ? { for: id } : {}, label), input, help ? h('small', { class: 'muted' }, help) : null); }
   function inp(obj, key, o) { o = o || {}; var i = h(o.rows ? 'textarea' : 'input', o.rows ? { rows: o.rows } : { type: o.type || 'text', maxlength: o.max || 200, min: o.min, max: o.maxv, placeholder: o.ph || '' }); i.value = obj[key] == null ? '' : obj[key]; i.addEventListener('input', function () { obj[key] = o.num ? (Number(i.value) || 0) : i.value; if (o.after) o.after(); persist(); }); return i; }
   function sel(obj, key, opts, after) { var s = h('select', {}, opts.map(function (o) { return h('option', { value: o[0] }, o[1]); })); s.value = String(obj[key]); s.addEventListener('change', function () { var v = s.value; obj[key] = v === 'true' ? true : v === 'false' ? false : v; if (after) after(); persist(); }); return s; }
   function chk(obj, key, label, after) { var c = h('input', { type: 'checkbox' }); c.checked = !!obj[key]; c.addEventListener('change', function () { obj[key] = c.checked; if (after) after(); persist(); }); return h('label', { class: 'qs-chk' }, c, ' ' + label); }

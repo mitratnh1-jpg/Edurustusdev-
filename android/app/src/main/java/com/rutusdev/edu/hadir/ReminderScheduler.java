@@ -19,6 +19,8 @@ final class ReminderScheduler {
     private static final String BERKAS = "pengingat";
     private static final String JADWAL = "jadwal";
     private static final String MENIT = "menit";
+    private static final String SEJAK = "sejak";
+    private static final String BUNYI = "bunyi.";
 
     private ReminderScheduler() {}
 
@@ -42,7 +44,7 @@ final class ReminderScheduler {
     }
 
     static synchronized void pasang(Context c, List<ReminderData.Baris> semua, int menit) {
-        simpanan(c).edit().putString(JADWAL, ReminderData.keJson(semua)).putInt(MENIT, menit).commit();
+        simpanan(c).edit().clear().putLong(SEJAK, System.currentTimeMillis()).putString(JADWAL, ReminderData.keJson(semua)).putInt(MENIT, menit).commit();
         susunUlang(c);
     }
 
@@ -56,9 +58,20 @@ final class ReminderScheduler {
         List<ReminderData.Baris> semua = daftar(c);
         long sekarang = System.currentTimeMillis();
         for (int i = 0; i < ReminderData.MAKS_BARIS; i++) {
-            if (i < semua.size()) jadwalkan(c, i, semua.get(i), sekarang);
+            if (i < semua.size()) jadwalkan(c, i, terlewat(c, i, semua.get(i), sekarang));
             else batalkan(c, i);
         }
+    }
+
+    private static long terlewat(Context c, int nomor, ReminderData.Baris b, long sekarang) {
+        SharedPreferences s = simpanan(c);
+        long waktu = berikutnya(b, 0, sekarang) - menit(c) * 60000L;
+        long batas = Math.max(s.getLong(SEJAK, 0), s.getLong(BUNYI + nomor, 0));
+        return waktu > sekarang || waktu > batas ? waktu : berikutnya(b, menit(c), sekarang);
+    }
+
+    static synchronized void catatBunyi(Context c, int nomor, long waktu) {
+        simpanan(c).edit().putLong(BUNYI + nomor, waktu).commit();
     }
 
     static void segarkan(Context c) {
@@ -67,7 +80,7 @@ final class ReminderScheduler {
 
     static synchronized void jadwalkanSetelah(Context c, int nomor, long waktu) {
         List<ReminderData.Baris> semua = daftar(c);
-        if (nomor >= 0 && nomor < semua.size()) jadwalkan(c, nomor, semua.get(nomor), Math.max(waktu, System.currentTimeMillis()));
+        if (nomor >= 0 && nomor < semua.size()) jadwalkan(c, nomor, berikutnya(semua.get(nomor), menit(c), Math.max(waktu, System.currentTimeMillis())));
     }
 
     static long berikutnya(ReminderData.Baris b, int menit, long setelah) {
@@ -103,8 +116,7 @@ final class ReminderScheduler {
         return new Intent(c, ReminderReceiver.class).setAction(AKSI);
     }
 
-    private static void jadwalkan(Context c, int nomor, ReminderData.Baris b, long setelah) {
-        long waktu = berikutnya(b, menit(c), setelah);
+    private static void jadwalkan(Context c, int nomor, long waktu) {
         PendingIntent p = PendingIntent.getBroadcast(c, nomor, niat(c).putExtra(NOMOR, nomor).putExtra(WAKTU, waktu),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         AlarmManager a = pengatur(c);
