@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { isApp } from '../lib/appMode';
 
 type Cfg = { apiUrl?: string; publishableKey?: string; anonKey?: string; turnstileSiteKey?: string; googleClientId?: string };
 declare global { interface Window { SADIRA_PRO_CONFIG?: Cfg } }
@@ -113,7 +114,7 @@ export const APPS: AppDef[] = [
   { slug: 'quiz-studio', name: 'Quiz Studio', path: '/tools/quiz-studio/', plan: 'quiz', desc: 'Kuis daring dengan penilaian di server' },
   { slug: 'worksheet-studio', name: 'Worksheet Studio', path: '/tools/worksheet-studio/', plan: 'worksheet', desc: 'Lembar kerja interaktif untuk murid' },
   { slug: 'learning-media-studio', name: 'Learning Media Studio', path: '/tools/learning-media-studio/', plan: 'media', desc: 'Slide dan media pembelajaran dengan nilai otomatis' },
-  { slug: 'game-studio', name: 'Game Studio', path: '/tools/game-studio/', plan: 'guru', desc: 'Game belajar: PRO Terbatas 4 game 2D, Paket PRO dan Paket Game semua game' },
+  { slug: 'game-studio', name: 'Game Studio', path: '/tools/game-studio/', plan: 'guru', desc: 'Game belajar: Free semua game 2D (unduh HTML), Paket PRO menambah game 3D dan ruang kelas' },
   { slug: 'sadira', name: 'SADIRA PRO', path: '/tools/sadira/pro/', plan: '', desc: 'Antrean pengambilan rapor terkelola, bayar per sesi' },
 ];
 export const BRAND = 'Rutusdev Edu: Hadir Guru';
@@ -124,7 +125,7 @@ export const isPro = (e: Ent | undefined) => e?.status === 'active';
 export const isTrial = (e: Ent | undefined) => isPro(e) && !!e?.trial;
 const gameFeat = (f: string[]) => f.some(x => x === 'studio' || x.startsWith('game_studio_'));
 const hasApp = (f: string[], slug: string) => slug === 'game-studio' ? gameFeat(f) : f.includes(slug);
-export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && (a.slug === 'sadira' || hasApp(e?.features || [], a.slug));
+export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && !(a.slug === 'game-studio' && isApp()) && (a.slug === 'sadira' || hasApp(e?.features || [], a.slug));
 export function gameTierLabel(e: Ent | undefined): string {
   const f = isPro(e) ? e?.features || [] : [];
   if (f.includes('game_studio_class')) return 'Paket Game Class';

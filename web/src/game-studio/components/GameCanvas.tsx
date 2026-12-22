@@ -1023,7 +1023,7 @@ export function GameCanvas({
               <h3 className="text-xl font-extrabold text-[#080b14] mt-0.5 truncate">{game.title}</h3>
               <p className="text-xs text-zinc-600 mt-0.5">
                 {mode === 'class' ? `Ruang ${roomCode || ''}` : 'Single Player'} · {playerName}
-                {onSubmitAnswer ? ' · Penilaian server' : ' · Pratinjau lokal'}
+                {onSubmitAnswer ? ' · Penilaian server' : ' · Nilai di perangkat ini'}
               </p>
             </div>
 

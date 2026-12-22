@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintConfig, TeacherProfile } from '../../types';
-import { kopKontak, parseLogoEmbed, titimangsa, TUT_WURI_LOGO_SVG } from '../../utils/printConfig';
+import { kopKontak, parseLogoEmbed, titimangsa, TUT_WURI_LOGO_URL } from '../../utils/printConfig';
 
 interface LetterheadPreviewProps {
   formData: PrintConfig;
@@ -44,14 +44,14 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
                   />
                 ) : (
                   <img
-                    src={TUT_WURI_LOGO_SVG}
+                    src={TUT_WURI_LOGO_URL}
                     alt="Logo Tut Wuri"
                     className="max-w-[44px] max-h-[44px] object-contain"
                   />
                 )
               ) : formData.showTutWuriLogo ? (
                 <img
-                  src={TUT_WURI_LOGO_SVG}
+                  src={TUT_WURI_LOGO_URL}
                   alt="Tut Wuri"
                   className="max-w-full max-h-full object-contain"
                 />
@@ -106,14 +106,14 @@ export const LetterheadPreview: React.FC<LetterheadPreviewProps> = ({ formData, 
                   />
                 ) : (
                   <img
-                    src={TUT_WURI_LOGO_SVG}
+                    src={TUT_WURI_LOGO_URL}
                     alt="Logo Tut Wuri"
                     className="max-w-[44px] max-h-[44px] object-contain"
                   />
                 )
               ) : formData.logoPosition === 'left' && formData.showTutWuriLogo ? (
                 <img
-                  src={TUT_WURI_LOGO_SVG}
+                  src={TUT_WURI_LOGO_URL}
                   alt="Logo Tut Wuri"
                   className="max-w-[44px] max-h-[44px] object-contain"
                 />

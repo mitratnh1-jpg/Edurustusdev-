@@ -1,13 +1,16 @@
-import { type Env, type Row, json, clip, clientIp, nowIso } from './util';
+import { type Env, type Row, json, clip, clientIp, nowIso, missBlocked, noteMiss } from './util';
 import { APP_HOST, okOrigin } from './app-host';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
 import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
+import { handleHealth, healthReport } from './health';
+import { notifyHealth } from './notif';
 import { reportPageId } from './contact';
 import { handleLib, libPublic, libExport, purgeLibrary } from './library';
 
 export const EDU_APPS = ['lesson-planner', 'assessment-studio', 'learning-media-studio', 'quiz-studio', 'worksheet-studio'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLOT_RE = /^[a-z0-9-]{1,40}$/;
+const docKey = (uid: string, app: string, slot: string) => `edu/docs/${uid}/${app}/${slot}.gz`;
 const CID_RE = /^[a-z0-9]{24}$/;
 const FILE_RE = /^[a-z0-9]{24}\.(png|jpg|webp|gif|pdf|mp3)$/;
 const KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
@@ -77,28 +80,39 @@ export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
   }
   const key = await sha256(t), hit = seen.get(key);
   if (hit && hit.until > Date.now()) return { uid: hit.uid, email: hit.email };
+  if (missBlocked(req)) return null;
   const gate = env.RATE_LIMITER_COLLECT || env.RATE_LIMITER_PUBLIC;
   if (gate && !(await gate.limit({ key: 'hs:' + clientIp(req) })).success) return null;
   try {
     const r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(5000) });
-    if (!r.ok) return null;
+    if (!r.ok) { if (r.status === 401 || r.status === 403) await noteMiss(env, req); return null; }
     const u = (await r.json()) as Row;
-    if (String(u.id || '').toLowerCase() !== uid) return null;
+    if (String(u.id || '').toLowerCase() !== uid) { await noteMiss(env, req); return null; }
     if (seen.size > 500) seen.clear();
     seen.set(key, { uid, email: String(u.email || email).toLowerCase(), until: Math.min(pay.exp * 1000, Date.now() + 300_000) });
     return { uid, email: String(u.email || email).toLowerCase() };
   } catch { return null; }
 }
 
+const entMem = new Map<string, { at: number; e: Ent }>();
+const ENT_MEM_MS = 30_000;
+export const forgetEnt = () => entMem.clear();
 export async function entitlement(env: Env, uid: string, fresh = false): Promise<Ent> {
+  const mem = entMem.get(uid);
+  if (!fresh && mem && Date.now() - mem.at < ENT_MEM_MS) return mem.e;
   const row = await env.DB.prepare('SELECT data, checked_at FROM edu_ent WHERE uid = ?').bind(uid).first<Row>();
   const age = row ? Date.now() - Number(row.checked_at) : Infinity;
-  if (row && !fresh && age < ENT_TTL) return JSON.parse(row.data);
+  if (row && !fresh && age < ENT_TTL) { const e = JSON.parse(row.data) as Ent; remember(uid, e); return e; }
   const r = await sadiraCall(env, SYSTEM, 'entitlement', { user_id: uid }, 'server_edu');
   if (!r.ok) return row && age < 6 * ENT_TTL ? JSON.parse(row.data) : NONE;
   const e = { ...NONE, ...(r.data as Ent) };
   await env.DB.prepare('INSERT INTO edu_ent (uid, data, checked_at) VALUES (?,?,?) ON CONFLICT(uid) DO UPDATE SET data = excluded.data, checked_at = excluded.checked_at').bind(uid, JSON.stringify(e), Date.now()).run();
+  remember(uid, e);
   return e;
+}
+function remember(uid: string, e: Ent): void {
+  if (entMem.size > 2000) entMem.clear();
+  entMem.set(uid, { at: Date.now(), e });
 }
 const STUDIOS: readonly string[] = EDU_APPS;
 const canApp = (e: Ent, app: string) => e.status === 'active' && e.features.includes(app);
@@ -233,10 +247,18 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (!canRead(e)) return need(e);
       const r = await env.DB.prepare('SELECT body, title, version, updated_at FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).first<Row>();
       if (!r) return json({ error: 'notfound', detail: 'Cadangan tidak ditemukan.' }, 404);
-      return new Response(r.body as ArrayBuffer, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Version': String(r.version), 'X-Title': encodeURIComponent(String(r.title)), 'X-Updated': String(r.updated_at) } });
+      const inline = r.body as ArrayBuffer | Uint8Array | null;
+      let payload: BodyInit | null = inline && inline.byteLength ? inline : null;
+      if (!payload) {
+        const o = await env.MEDIA.get(docKey(uid, app, slot));
+        if (!o) return json({ error: 'notfound', detail: 'Isi cadangan tidak ditemukan di penyimpanan. Simpan ulang dari studio.' }, 404);
+        payload = o.body;
+      }
+      return new Response(payload, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Version': String(r.version), 'X-Title': encodeURIComponent(String(r.title)), 'X-Updated': String(r.updated_at) } });
     }
     if (m === 'DELETE') {
       await env.DB.prepare('DELETE FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).run();
+      await env.MEDIA.delete(docKey(uid, app, slot));
       return json({ ok: true });
     }
     if (m === 'PUT') {
@@ -255,8 +277,9 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (u.doc_bytes + u.file_bytes - (Number(cur?.bytes) || 0) + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas atau cadangan lama.' + (e.trial ? BUY : ''), 409);
       if (cur && !force && base !== Number(cur.version)) return json({ error: 'conflict', detail: 'Cadangan di cloud lebih baru dari yang Anda buka (disimpan dari perangkat lain). Pulihkan dulu atau timpa dengan sengaja.', version: cur.version }, 409);
       const v = (Number(cur?.version) || 0) + 1, at = nowIso();
+      await env.MEDIA.put(docKey(uid, app, slot), body, { httpMetadata: { contentType: 'application/octet-stream' } });
       await env.DB.prepare('INSERT INTO edu_docs (uid, app, slot, title, body, bytes, version, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(uid, app, slot) DO UPDATE SET title = excluded.title, body = excluded.body, bytes = excluded.bytes, version = excluded.version, updated_at = excluded.updated_at')
-        .bind(uid, app, slot, title || slot, body, body.byteLength, v, at).run();
+        .bind(uid, app, slot, title || slot, new Uint8Array(0), body.byteLength, v, at).run();
       return json({ ok: true, version: v, updated_at: at, bytes: body.byteLength });
     }
   }
@@ -439,14 +462,34 @@ function cleanAnswers(raw: unknown, keyList: KeyItem[]): Record<string, string[]
   return out;
 }
 
+const RESULT_MAX = 48_000;
+export function fitResult(result: Row): string {
+  let out = JSON.stringify(result);
+  if (out.length <= RESULT_MAX) return out;
+  const r: Row = { ...result, trimmed: true };
+  const cut = (v: unknown, n: number) => { const t = String(v ?? ''); return t.length > n ? t.slice(0, n) + '…' : t; };
+  for (const lim of [600, 200, 60]) {
+    if (Array.isArray(r.rows)) r.rows = (r.rows as Row[]).map(x => ({ ...x, q: cut(x.q, Math.min(lim, 150)), a: cut(x.a, lim) }));
+    if (r.answers && typeof r.answers === 'object') { const a: Row = {}; for (const [k, v] of Object.entries(r.answers as Row)) a[k] = (Array.isArray(v) ? v : [v]).map(x => cut(x, lim)); r.answers = a; }
+    out = JSON.stringify(r);
+    if (out.length <= RESULT_MAX) return out;
+  }
+  while (Array.isArray(r.rows) && r.rows.length && out.length > RESULT_MAX) { r.rows = (r.rows as Row[]).slice(0, Math.floor((r.rows as Row[]).length * 0.7)); out = JSON.stringify(r); }
+  if (out.length > RESULT_MAX) { delete r.answers; delete r.rows; out = JSON.stringify(r); }
+  return out;
+}
+const RESERVE_SHARE = 0.2;
+const OPEN_EXTRA = 50;
 async function ownerOk(env: Env, uid: string, app: string, slack = 1, reserve = false): Promise<string | null> {
   const e = await entitlement(env, uid);
   if (!canApp(e, app)) return 'Pengumpulan hasil dinonaktifkan: paket PRO guru tidak aktif.';
   const r = await env.DB.prepare('SELECT submissions FROM edu_usage WHERE uid = ? AND month = ?').bind(uid, month()).first<Row>();
   let used = Number(r?.submissions) || 0;
   if (reserve && used < e.submissions_month) {
-    const f = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts a JOIN edu_collectors c ON c.id = a.collector WHERE c.uid = ? AND a.created_at > ? AND a.status = 'issued' AND a.expires_ms > ?").bind(uid, new Date(Date.now() - 2 * 864e5).toISOString(), Date.now()).first<Row>();
-    used += Number(f?.n) || 0;
+    const f = await env.DB.prepare("SELECT COUNT(DISTINCT a.collector || '|' || a.quiz_id || '|' || a.name_key) AS n FROM edu_attempts a JOIN edu_collectors c ON c.id = a.collector WHERE c.uid = ? AND a.created_at > ? AND a.status = 'issued' AND a.expires_ms > ?").bind(uid, new Date(Date.now() - 2 * 864e5).toISOString(), Date.now()).first<Row>();
+    const open = Number(f?.n) || 0;
+    if (open >= e.submissions_month + OPEN_EXTRA) return 'Terlalu banyak pengerjaan yang dimulai tetapi belum dikirim. Coba lagi beberapa menit lagi.';
+    used += Math.min(open, Math.ceil(e.submissions_month * RESERVE_SHARE));
   }
   if (used >= Math.ceil(e.submissions_month * slack)) return e.trial ? 'Jatah kiriman PRO Gratis guru bulan ini sudah habis. Hubungi guru.' : 'Kuota pengumpulan bulan ini sudah habis. Hubungi guru.';
   return null;
@@ -462,10 +505,11 @@ const bukanTautan = () => new Response('<!doctype html><html lang="id"><meta cha
 export async function collector(req: Request, env: Env, id: string): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
   if (req.method === 'GET' && (req.headers.get('Sec-Fetch-Dest') === 'document' || /text\/html/.test(req.headers.get('Accept') || ''))) return bukanTautan();
+  if (missBlocked(req)) return qfail('busy', 'Terlalu banyak alamat yang salah dari jaringan ini. Tunggu satu menit lalu coba lagi.');
   if (!CID_RE.test(id)) return qfail('invalid', 'Alamat pengumpul tidak valid.');
   if (req.method === 'GET' && await limited(env, 'qg:' + id + ':' + clientIp(req), true)) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
   const c = await env.DB.prepare('SELECT uid, admin_hash, active FROM edu_collectors WHERE id = ?').bind(id).first<Row>();
-  if (!c) return qfail('inactive', 'Alamat pengumpul tidak ditemukan.');
+  if (!c) { await noteMiss(env, req); return qfail('inactive', 'Alamat pengumpul tidak ditemukan.'); }
   if (req.method === 'GET') return qok({ service: 'quiz-studio-connected', version: QUIZ_VERSION, configured: true, enabled: !!c.active });
   if (req.method !== 'POST') return qfail('invalid', 'Metode tidak didukung.');
   const raw = await readText(req, 200_000); if (!raw || raw.length > 150_000) return qfail('invalid', 'Ukuran data tidak valid.');
@@ -511,7 +555,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const result = { score: r.score == null ? null : Number(r.score), correct: Number(r.correct) || 0, wrong: Number(r.wrong) || 0, pending: Number(r.pending) || 0, answered: s(r.answered + '/' + r.questions, 20), duration_seconds: Number(d.duration_sec) || 0, finished_at: s(d.finished_at, 40), warnings: Math.min(9999, Math.max(0, Number(d.guard?.violations) || 0)), rows: (d.rows as Row[]).slice(0, 200).map(x => ({ n: s(x?.n, 10), q: s(x?.q, 300), a: s(x?.a, 1000), g: s(x?.g, 40) })) };
     await env.DB.batch([
       env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'worksheet',?,?,?,?,?,?,'',?,?,'submitted',?,?)")
-        .bind(aid, id, s(d.worksheet.id || 'lembar', 80), Number(d.worksheet.version) || 1, s(d.worksheet.title, 120), norm(name) + '|' + norm(cls), name || 'Tanpa nama', cls, now, now, JSON.stringify(result), nowIso()),
+        .bind(aid, id, s(d.worksheet.id || 'lembar', 80), Number(d.worksheet.version) || 1, s(d.worksheet.title, 120), norm(name) + '|' + norm(cls), name || 'Tanpa nama', cls, now, now, fitResult(result), nowIso()),
       ...bump(env, uid),
     ]);
     return qok({});
@@ -533,7 +577,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const result = { score: d.nilai == null || d.nilai === '' ? null : Math.max(0, Math.min(100, Number(d.nilai) || 0)), correct: bn, wrong: pg - bn, pending: ur.length, answered: s(bn + '/' + pg, 20), duration_seconds: 0, rows };
     await env.DB.batch([
       env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'materi',?,1,?,?,?,?,'',?,?,'submitted',?,?)")
-        .bind(aid, id, s(d.ref, 80) || 'materi', s(d.materi, 120) || 'Materi', norm(name) + '|' + norm(cls), name, cls, now, now, JSON.stringify(result), nowIso()),
+        .bind(aid, id, s(d.ref, 80) || 'materi', s(d.materi, 120) || 'Materi', norm(name) + '|' + norm(cls), name, cls, now, now, fitResult(result), nowIso()),
       ...bump(env, uid),
     ]);
     return qok({});
@@ -542,7 +586,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   const a = d.action;
   if (a === 'ping') return qok({ version: QUIZ_VERSION, configured: true });
   if (a === 'adminPing' || a === 'registerQuiz' || a === 'deactivateQuiz') {
-    if (!eq(await sha256(s(d.admin_token, 200)), String(c.admin_hash))) return qfail('unauthorized', 'Token admin salah.');
+    if (!eq(await sha256(s(d.admin_token, 200)), String(c.admin_hash))) { await noteMiss(env, req); return qfail('unauthorized', 'Token admin salah.'); }
     if (a === 'adminPing') return qok({ version: QUIZ_VERSION, sheet: 'Rutusdev Edu Cloud' });
     const q = d.config as Row;
     if (!q || !ID_RE.test(s(q.quiz_id, 100)) || !(Number(q.quiz_version) >= 1) || !Array.isArray(q.answer_key) || q.answer_key.length > 200) return qfail('invalid', 'Konfigurasi kuis tidak valid.');
@@ -585,8 +629,8 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const aid = s(d.attempt_id, 100), token = s(d.token, 200);
     if (!ID_RE.test(aid) || token.length < 32 || token.length > 128) return qfail('invalid', 'Data pengiriman tidak valid.');
     const row = await env.DB.prepare('SELECT * FROM edu_attempts WHERE id = ? AND collector = ?').bind(aid, id).first<Row>();
-    if (!row) return qfail('invalid', 'Sesi pengerjaan tidak ditemukan.');
-    if (!eq(String(row.token_hash), await sha256(token)) || row.quiz_id !== qid || Number(row.version) !== ver) return qfail('invalid', 'Token pengerjaan tidak cocok.');
+    if (!row) { await noteMiss(env, req); return qfail('invalid', 'Sesi pengerjaan tidak ditemukan.'); }
+    if (!eq(String(row.token_hash), await sha256(token)) || row.quiz_id !== qid || Number(row.version) !== ver) { await noteMiss(env, req); return qfail('invalid', 'Token pengerjaan tidak cocok.'); }
     if (row.status !== 'issued') { const pr = JSON.parse(row.result || '{}'); delete pr.answers; delete pr.events; return qok({ duplicate: true, result: pr }); }
     const now = Date.now(); if (now > Number(row.expires_ms)) return qfail('expired', 'Waktu pengiriman sudah lewat. Hubungi guru untuk pengumpulan manual.');
     const answers = cleanAnswers(d.answers, keyList), g = scoreAnswers(keyList, answers), answered = keyList.length - g.unanswered;
@@ -597,7 +641,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const fmt = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 19) + '+07:00';
     const saved: Row = {}; for (const q of keyList) if (answers[q.id] && (settings.include_answers || q.type === 'essay')) saved[q.id] = answers[q.id];
     const result = { score: g.score, correct: g.correct, wrong: g.wrong, unanswered: g.unanswered, manual_pending: g.manual, answered, status, started_at: fmt(started), finished_at: fmt(now), finished_ms: now, duration_seconds: dur, active_seconds: Math.max(0, dur - hidden), warnings: summary.warning_shown || 0, events: summary, answers: Object.keys(saved).length ? saved : undefined };
-    const upd = await env.DB.prepare("UPDATE edu_attempts SET status = ?, result = ? WHERE id = ? AND status = 'issued'").bind(status, JSON.stringify(result), aid).run();
+    const upd = await env.DB.prepare("UPDATE edu_attempts SET status = ?, result = ? WHERE id = ? AND status = 'issued'").bind(status, fitResult(result), aid).run();
     if (upd.meta.changes) await env.DB.batch(bump(env, uid));
     const out: Row = { ...result }; delete out.answers; delete out.events; delete out.active_seconds; delete out.warnings;
     if (settings.show_explanation) out.review = g.review;
@@ -717,6 +761,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
       if (reason.length < 5) return json({ error: 'invalid', detail: 'Isi alasan minimal 5 karakter.' }, 400);
       const r = await sadiraCall(env, actor, 'cfg_set', { key: g.key, value: Number(g.value), reason }, 'server_edu_trial');
       if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+      forgetEnt();
       await env.DB.prepare("DELETE FROM edu_ent WHERE data LIKE '%\"trial\":true%' OR data LIKE '%\"status\":\"none\"%'").run();
       return json(r.data);
     }
@@ -729,6 +774,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
       if (act === 'reject' && reason.length < 5) return json({ error: 'invalid', detail: 'Isi alasan penolakan minimal 5 karakter.' }, 400);
       const r = await sadiraCall(env, actor, act, { user_id: uid, reason }, 'server_edu_trial');
       if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+      forgetEnt();
       await env.DB.prepare('DELETE FROM edu_ent WHERE uid = ?').bind(uid).run();
       return json(r.data);
     }
@@ -767,6 +813,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     if (c) { const p = c.delete(new Request(web + '/s/' + id)).catch(() => false); if (ctx) ctx.waitUntil(p); else await p; }
     return json({ ok: true, result: { id, uid: row.uid, title: row.title } });
   }
+  if (method === 'GET' && sub === 'health') return handleHealth(env, actor);
   if (method === 'GET' && (sub === 'costs' || sub === 'costs-fresh')) {
     try { return await costsReport(env, sub === 'costs-fresh'); } catch { return json({ ready: false }); }
   }
@@ -782,6 +829,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     const r = await sadiraCall(env, actor, action, c.args, 'server_edu');
     if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
     const users = Array.isArray(r.data.users) ? (r.data.users as unknown[]).map(String).filter(x => UUID_RE.test(x)).slice(0, 100) : [];
+    forgetEnt();
     if (users.length) await env.DB.prepare(`DELETE FROM edu_ent WHERE uid IN (${users.map(() => '?').join(',')})`).bind(...users).run();
     if (action === 'plan_update') await env.DB.prepare('DELETE FROM edu_ent WHERE data LIKE ?').bind('%"' + String(c.args.code) + '"%').run();
     if (action === 'plan_update' && typeof caches !== 'undefined') {
@@ -800,6 +848,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
 export async function eduCleanup(env: Env): Promise<void> {
   await ensurePages(env).catch(e => console.error('edu pages', e instanceof Error ? e.message : e));
   await eduDaily(env).catch(e => console.error('edu daily', e instanceof Error ? e.message : e));
+  await healthReport(env, SYSTEM).then(h => notifyHealth(env, String(h.level), (h.alerts as { text: string }[]).map(a => a.text).join(' '))).catch(e => console.error('edu health', e instanceof Error ? e.message : e));
   const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM edu_attempts WHERE id IN (SELECT id FROM edu_attempts WHERE created_at < ? LIMIT 5000)').bind(ago(Math.min(180, Math.max(30, Number(env.ATTEMPT_RETENTION_DAYS) || 180)))),
@@ -825,6 +874,7 @@ export async function eduCleanup(env: Env): Promise<void> {
 const hosts = (env: Env, origin?: string) => [...new Set([origin, env.ALLOWED_ORIGIN || 'https://edu.rutusdev.com', 'https://' + APP_HOST].filter((x): x is string => !!x).map(x => x.replace(/\/$/, '')))];
 
 export async function purgeUser(env: Env, uid: string, origin?: string): Promise<void> {
+  forgetEnt();
   const c = edgeCache(), all = hosts(env, origin);
   for (let round = 0; round < 50; round++) {
     const f = await env.DB.prepare('SELECT rowid AS r, key FROM edu_files WHERE uid = ? ORDER BY rowid LIMIT 1000').bind(uid).all<Row>();
@@ -845,6 +895,9 @@ export async function purgeUser(env: Env, uid: string, origin?: string): Promise
   }
   const left = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM edu_files WHERE uid = ?) + (SELECT COUNT(*) FROM edu_pages WHERE uid = ?) AS n').bind(uid, uid).first<Row>();
   if (Number(left?.n || 0) > 0) throw new Error('purge incomplete');
+  const dk = await env.DB.prepare('SELECT app, slot FROM edu_docs WHERE uid = ? LIMIT 5000').bind(uid).all<Row>();
+  const docKeys = (dk.results || []).map(x => docKey(uid, String(x.app), String(x.slot)));
+  for (let i = 0; i < docKeys.length; i += 1000) await env.MEDIA.delete(docKeys.slice(i, i + 1000));
   await env.DB.batch([
     env.DB.prepare('DELETE FROM edu_docs WHERE uid = ?').bind(uid),
     env.DB.prepare('DELETE FROM edu_grade_links WHERE uid = ?').bind(uid),
@@ -960,15 +1013,21 @@ const PAGE_CSP = [
   "form-action 'none'", "base-uri 'none'", "frame-ancestors 'none'", "object-src 'none'",
 ].join('; ');
 
-const gone = () => new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tautan tidak tersedia</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#171717"><h1 style="font-size:1.4rem">Tautan tidak tersedia</h1><p>Lembar ini sudah dihapus atau alamatnya salah. Minta tautan terbaru kepada guru Anda.</p></body></html>', { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Rd-Csp': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", 'X-Robots-Tag': 'noindex, nofollow' } });
+const gone = (cache = false) => new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tautan tidak tersedia</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#171717"><h1 style="font-size:1.4rem">Tautan tidak tersedia</h1><p>Lembar ini sudah dihapus atau alamatnya salah. Minta tautan terbaru kepada guru Anda.</p></body></html>', { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': cache ? 'public, max-age=0, s-maxage=60' : 'no-store', 'X-Rd-Csp': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", 'X-Robots-Tag': 'noindex, nofollow' } });
 
 export async function servePage(req: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
   if (!PAGE_RE.test(id)) return gone();
   const c = edgeCache(), key = pageCache(req, id);
   const hit = c ? await c.match(key) : null;
   if (hit) return req.method === 'HEAD' ? new Response(null, hit) : hit;
+  if (missBlocked(req)) return gone();
   const o = await env.MEDIA.get(pageKey(id));
-  if (!o) return gone();
+  if (!o) {
+    await noteMiss(env, req);
+    const miss = gone(true);
+    if (c) ctx.waitUntil(c.put(key, miss.clone()));
+    return req.method === 'HEAD' ? new Response(null, miss) : miss;
+  }
   const web = (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '');
   const tail = new TextEncoder().encode(`<p style="all:initial;display:block;margin:24px auto 12px;padding:4px 8px;text-align:center;font:13px/1.4 system-ui,sans-serif;color:#525252"><a href="${web}/lapor/?h=${id}" target="_blank" rel="noopener noreferrer" style="all:initial;font:inherit;color:#525252;text-decoration:underline;cursor:pointer">Laporkan halaman ini</a></p>`);
   const body = (new Response(o.body).body as ReadableStream<Uint8Array>).pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ flush(c) { c.enqueue(tail); } }));

@@ -9,9 +9,9 @@ import { gambarPro, unggahGambarPro } from './TautanMurid';
 
 interface Props { slide: Slide; nomor: number; onPatch: (patch: Partial<Slide>) => void }
 
-const tomb = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-white hover:bg-stone-100 disabled:opacity-40';
+const tomb = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border border-[#d3cdc5] bg-white text-[#0369a1] hover:bg-[#e0f2fe] disabled:opacity-35 disabled:hover:bg-white';
 const tombHapus = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-[#9b1c12] bg-white text-[#9b1c12] hover:bg-[#fdecea] disabled:opacity-40';
-const tombAktif = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-stone-900 bg-[#FEF08A]';
+const tombAktif = 'w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border border-[#0369a1] bg-[#e0f2fe] text-[#0369a1]';
 const inp = 'rt-input';
 const tahan = (e: React.SyntheticEvent) => e.preventDefault();
 

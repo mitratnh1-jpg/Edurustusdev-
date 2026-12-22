@@ -28,7 +28,7 @@ GameRecord (config.campaign berisi dunia dan level)
 
 ## 1b. Petualangan Dunia di Paket Free (berkas HTML mandiri)
 
-- Free tidak memakai server, jadi kampanye dibawa ke murid lewat berkas HTML mandiri. `dataMurid` menambah `cp` (kampanye) dan `rapikanDataMurid` mensanitasinya di sisi murid (`rapikanKampanye`): maks. 8 dunia, 4 level, id soal harus ada, tidak boleh dipakai dua kali, semua level dipaksa Quiz Racing.
+- Free tidak memakai server, jadi kampanye dibawa ke murid lewat berkas HTML mandiri. `dataMurid` menambah `cp` (kampanye) dan `rapikanDataMurid` mensanitasinya di sisi murid (`rapikanKampanye`): maks. 8 dunia, 4 level, id soal harus ada, tidak boleh dipakai dua kali, genre level 2D dipertahankan, genre lain dibaca sebagai Quiz Racing.
 - `StudentLinkView` mendapat tahap `peta`: peta dunia (`WorldMapView`), level dimainkan dengan Quiz Racing lewat `buildLevelGameRecord`, progres murid di `localStorage` perangkat. Setelah semua level selesai, hasil gabungan (skor, benar, salah, waktu) muncul di layar hasil dengan jalur kirim yang sama seperti Quiz Racing biasa (Spreadsheet, WhatsApp, email).
 - Batas Free tetap 1 game. Game contoh (`demo-*`) tidak dihitung dan diganti saat Free menyimpan game pertamanya.
 
@@ -36,7 +36,7 @@ GameRecord (config.campaign berisi dunia dan level)
 
 - Setiap soal hanya boleh ada di satu level. `buildAutoCampaign` membagi soal tanpa pengulangan dan Misi Terakhir memakai soal pamungkas tersendiri (sekitar 20 persen, minimal 6 soal di bank). Server membuang `questionIds` ganda lintas dunia (`sanitizeCampaign`), jadi skor tidak bisa dihitung dua kali.
 - Level Sort & Match hanya dipakai bila level itu punya minimal 2 kategori nyata dan judul konsep. Selain itu genre otomatis menjadi Mystery Escape (`fitGenre`, `canSortSlice`). Penilaian kartu level Sort & Match dilakukan server dari kategori soal (`campaignSortItem`), jadi mode API tidak pernah mendapat 400.
-- Paket menentukan genre, bukan akses fitur: Free memakai Petualangan Dunia dengan semua level Quiz Racing, PRO Terbatas hanya level 2D. Level 3D hanya Paket PRO ke atas. Server memeriksa semua genre level (`anyGenreDenied`) saat simpan, mulai solo, buat ruang, buat tautan, dan putar token.
+- Paket menentukan genre, bukan akses fitur: Free memakai Petualangan Dunia dengan level 2D apa saja, PRO Terbatas hanya level 2D. Level 3D hanya Paket PRO ke atas. Server memeriksa semua genre level (`anyGenreDenied`) saat simpan, mulai solo, buat ruang, buat tautan, dan putar token.
 - Kunci jawaban tetap tidak keluar ke murid: `publicConfig` meneruskan `campaign` tanpa `correctIndex` atau pembahasan.
 - Progres level di perangkat murid hanya tampilan. Yang dinilai server tetap jawaban per soal. Bila murid membuka ulang tautan tugas atau ruang kelas, level yang semua soalnya sudah dijawab ditandai selesai dari `answered_ids` server.
 - Hasil gabungan dikirim sekali saat semua level selesai: ke server (`finish`) pada tautan tugas, ruang kelas, dan solo API, atau ke Laporan lokal pada mode lokal. Level yang belum semua selesai tidak membuat hasil sendiri.

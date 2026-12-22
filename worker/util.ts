@@ -6,7 +6,8 @@ export interface Env {
   CSP_REPORT_ONLY?: string; CF_BEACON_TOKEN?: string; DEV_ADMIN_EMAIL?: string;
   CF_ZONE_ID?: string; CF_API_TOKEN?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string;
   SADIRA_DB_URL?: string; SADIRA_DB_SECRET?: string; SADIRA_PUBLIC_KEY?: string;
-  RATE_LIMITER_PUBLIC?: RL; RATE_LIMITER_ADMIN?: RL; RATE_LIMITER_UPLOAD?: RL; RATE_LIMITER_EVENT?: RL; RATE_LIMITER_CONTACT?: RL; RATE_LIMITER_COLLECT?: RL; RATE_LIMITER_BOT?: RL; RATE_LIMITER_COLLECT_ALL?: RL; RATE_LIMITER_PULSE?: RL; RATE_LIMITER_GAME_TOKEN?: RL; RATE_LIMITER_GAME_ROOM?: RL; ATTEMPT_RETENTION_DAYS?: string;
+  RATE_LIMITER_PUBLIC?: RL; RATE_LIMITER_ADMIN?: RL; RATE_LIMITER_UPLOAD?: RL; RATE_LIMITER_EVENT?: RL; RATE_LIMITER_CONTACT?: RL; RATE_LIMITER_COLLECT?: RL; RATE_LIMITER_BOT?: RL; RATE_LIMITER_COLLECT_ALL?: RL; RATE_LIMITER_PULSE?: RL; RATE_LIMITER_GAME_TOKEN?: RL; RATE_LIMITER_GAME_ROOM?: RL; RATE_LIMITER_MISS?: RL; ATTEMPT_RETENTION_DAYS?: string;
+  CF_ACCOUNT_ID?: string; CF_ANALYTICS_TOKEN?: string; D1_DATABASE_ID?: string; R2_BUCKET?: string;
   AI?: { run(model: string, input: unknown): Promise<unknown> }; BOT_MODEL?: string; BOT_DAILY?: string;
   PLAY_PACKAGE?: string; PLAY_SA_JSON?: string; PLAY_RTDN_TOKEN?: string;
   NOTIF_HUB?: DurableObjectNamespace; NOTIFY_SECRET?: string;
@@ -31,3 +32,22 @@ export const fmtDate = (iso: string | null | undefined): string => {
 
 export const PAGE_RE = /^(?:[1-9]\d{0,2}|1000)$/;
 export const pageNum = (v: string | null): number | null => (v === null ? 1 : PAGE_RE.test(v) ? Number(v) : null);
+
+const blocked = new Map<string, number>();
+const MISS_BLOCK_MS = 60_000;
+export const missBlocked = (req: Request): boolean => {
+  const ip = clientIp(req), until = blocked.get(ip);
+  if (!until) return false;
+  if (until > Date.now()) return true;
+  blocked.delete(ip);
+  return false;
+};
+export async function noteMiss(env: Env, req: Request): Promise<void> {
+  const rl = env.RATE_LIMITER_MISS;
+  if (!rl) return;
+  const ip = clientIp(req);
+  if ((await rl.limit({ key: 'miss:' + ip })).success) return;
+  if (blocked.size > 5000) blocked.clear();
+  blocked.set(ip, Date.now() + MISS_BLOCK_MS);
+}
+export const missResponse = () => json({ error: 'rate', detail: 'Terlalu banyak kode atau tautan yang salah dari jaringan ini. Tunggu satu menit lalu periksa kembali kode atau tautan dari guru.' }, 429, { 'Retry-After': '60' });

@@ -75,6 +75,8 @@ import { getDifficultyOption, getDifficultyProfile } from '../difficulty';
 import { DifficultySelector } from './DifficultySelector';
 import { BIOMES, VEHICLE_OPTIONS } from '../templates';
 import { drawRaceVehicle2D } from '../characterRenderer';
+import { KARAKTER_BERSAMA, KARAKTER_URUT, karakterDariGaya } from '../karakterBersama';
+import { getAvatarProfile } from '../avatarProfile';
 import { maxScoreOfGame } from '../storage';
 import {
   awardXpOnce,
@@ -857,6 +859,7 @@ export function QuizRacingGame({
     finishConfettiRef.current = false;
 
     const rivalPool: RaceVehicle[] = (['mobil', 'motor', 'roket', 'sepeda'] as RaceVehicle[]).filter(v => v !== vehicle);
+    const rivalKarakter = KARAKTER_URUT.filter(k => k !== getAvatarProfile().karakter);
     rivalsRef.current = [
       {
         lane: 0,
@@ -868,8 +871,8 @@ export function QuizRacingGame({
         boosting: false,
         vehicle: rivalPool[0] || 'motor',
         avatarId: 'cendekia',
-        gender: 'perempuan',
-        style: 'klasik',
+        gender: KARAKTER_BERSAMA[rivalKarakter[0]].gender,
+        style: KARAKTER_BERSAMA[rivalKarakter[0]].style,
         kind: 'traffic',
         personality: 'aggressive',
       },
@@ -883,8 +886,8 @@ export function QuizRacingGame({
         boosting: false,
         vehicle: rivalPool[1] || 'sepeda',
         avatarId: 'ilmuwan',
-        gender: 'laki',
-        style: 'petualang',
+        gender: KARAKTER_BERSAMA[rivalKarakter[1]].gender,
+        style: KARAKTER_BERSAMA[rivalKarakter[1]].style,
         kind: 'traffic',
         personality: 'defensive',
       },
@@ -898,8 +901,8 @@ export function QuizRacingGame({
         boosting: true,
         vehicle: rivalPool[2] || 'roket',
         avatarId: 'teknisi',
-        gender: 'perempuan',
-        style: 'petualang',
+        gender: KARAKTER_BERSAMA[rivalKarakter[2]].gender,
+        style: KARAKTER_BERSAMA[rivalKarakter[2]].style,
         kind: 'chase',
         personality: 'adaptive',
         overtaken: false,
@@ -2479,6 +2482,7 @@ export function QuizRacingGame({
             drawRaceVehicle2D(ctx, {
               vehicle: r.vehicle,
               avatarId: r.avatarId,
+              karakter: karakterDariGaya(r.gender || 'laki', r.style || 'klasik'),
               gender: r.gender,
               style: r.style,
               accessory: 'none',

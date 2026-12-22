@@ -109,7 +109,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
   });
 
   const [bankOpen, setBankOpen] = useState(false);
-  const [openWorldId, setOpenWorldId] = useState<string | null>(campaign.worlds[0]?.worldId || null);
+  const [openWorldId, setOpenWorldId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [error, setError] = useState('');
 

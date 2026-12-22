@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Play, Plus, Save, Trash2 } from 'lucide-react';
-import { minTierLabel } from '../access';
 import { RancangMateri } from './RancangMateri';
 import { BIOMES, buildAutoStars, GAME_TEMPLATES, GENRE_CATALOG, VEHICLE_OPTIONS } from '../templates';
 import { missionsToSortDraft, resolveGenre } from '../contentAdapter';
@@ -14,6 +13,7 @@ interface EditorViewProps {
   onDelete?: (gameId: string) => void;
   onCancel: () => void;
   allowedGenres: GameGenre[];
+  mode?: 'manual' | 'prompt';
 }
 
 function daftarNama(names: string[]): string {
@@ -37,13 +37,13 @@ function makeBlankMission(index: number, worldWidth: number): Mission {
   };
 }
 
-export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel, allowedGenres }: EditorViewProps) {
+export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel, allowedGenres, mode = 'manual' }: EditorViewProps) {
   const genreList = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
   const hanyaBalap = allowedGenres.every(g => g === 'quiz-racing');
   const tplList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
   const baseTpl = tplList[0] || GAME_TEMPLATES[0];
   const [id] = useState(initialGame?.id || makeId('g'));
-  const [templateId, setTemplateId] = useState(initialGame?.templateId || baseTpl.id);
+  const [templateId] = useState(initialGame?.templateId || baseTpl.id);
   const [genre, setGenre] = useState<GameGenre>(() => {
     const g = resolveGenre(initialGame?.config, initialGame?.genre);
     return allowedGenres.includes(g) ? g : (allowedGenres[0] || g);
@@ -75,7 +75,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
       ? structuredClone(initialGame.config.missions)
       : structuredClone(baseTpl.config.missions.slice(0, 2)),
   );
-  const [expandedId, setExpandedId] = useState<string | null>(missions[0]?.id || null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -95,23 +95,6 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
     } else if (nextGenre === 'mystery-island-3d' && instructions.startsWith('Gerakkan karakter')) {
       setInstructions('Jelajahi 3 zona pulau tropis 3D, selesaikan checkpoint untuk membuka gerbang, dan capai peti harta di puncak mercusuar.');
     }
-  }
-
-  function applyTemplate(tplId: string) {
-    const tpl = GAME_TEMPLATES.find(t => t.id === tplId);
-    if (!tpl) return;
-    setTemplateId(tpl.id);
-    setGenre(tpl.genre);
-    setTheme(tpl.theme);
-    if (!title.trim()) setTitle(tpl.name);
-    if (tpl.config.sortMode) setSortMode(tpl.config.sortMode);
-    if (tpl.config.sortCategories?.length) setSortCategories([...tpl.config.sortCategories]);
-    setSortItems(tpl.config.sortItems?.length ? structuredClone(tpl.config.sortItems) : []);
-    if (tpl.config.escapeLives) setEscapeLives(tpl.config.escapeLives);
-    if (tpl.config.raceVehicle) setRaceVehicle(tpl.config.raceVehicle);
-    if (tpl.config.islandQuality) setIslandQuality(tpl.config.islandQuality);
-    setMissions(structuredClone(tpl.config.missions));
-    setExpandedId(tpl.config.missions[0]?.id || null);
   }
 
   function buildRecord(): GameRecord | null {
@@ -277,7 +260,8 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
         </div>
       )}
 
-      <RancangMateri
+      {mode === 'prompt' && <RancangMateri
+        terbuka
         genre={genre}
         subject={subject}
         className={className}
@@ -289,7 +273,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
           if (r.className) setClassName(r.className);
           if (r.missions.length) {
             setMissions(r.missions);
-            setExpandedId(r.missions[0].id);
+            setExpandedId(null);
           }
           if (r.categories.length >= 2 && r.items.length >= 2) {
             setSortCategories(r.categories);
@@ -300,7 +284,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
             setSortItems(draft.items);
           }
         }}
-      />
+      />}
 
       <div className="gs-kartu-biru p-5 space-y-3">
         <div>
@@ -388,21 +372,6 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
               value={durationMin}
               onChange={e => setDurationMin(Number(e.target.value))}
             />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-zinc-700 mb-1" htmlFor="gs-tpl">Muat dari Template</label>
-            <select
-              id="gs-tpl"
-              className="gs-input"
-              value={templateId}
-              onChange={e => applyTemplate(e.target.value)}
-            >
-              {tplList.map(t => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({minTierLabel(t.genre)})
-                </option>
-              ))}
-            </select>
           </div>
           <div className="sm:col-span-2 lg:col-span-4">
             <label className="block text-xs font-semibold text-zinc-700 mb-1" htmlFor="gs-inst">Petunjuk untuk Murid</label>

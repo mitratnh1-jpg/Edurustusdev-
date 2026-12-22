@@ -3,15 +3,17 @@ import { Car, Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
 import { bukaGreenway, soalGreenway } from './greenway3d';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
+import { MulaiEditor, type JalurEditor } from './components/MulaiEditor';
 import { GenreArt } from './components/GenreArt';
 import { AppFooter } from './components/AppFooter';
-import { TutorialPro } from './components/TutorialPro';
+import { TutorialFree, TutorialPro } from './components/TutorialPro';
+import { GulirPanah } from '../perangkat-ajar/workflow/GulirPanah';
 import { FullscreenGuard } from './components/FullscreenGuard';
 import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
 import { BIOMES, GAME_TEMPLATES, GENRE_CATALOG } from './templates';
 import { resolveGenre } from './contentAdapter';
 import { genresForTier, minTierLabel, TIER_LABEL } from './access';
-import { HASH_MURID } from './kirimNilai';
+import { bisaMandiri, HASH_MURID } from './kirimNilai';
 import {
   buildLevelGameRecord,
   campaignGenres,
@@ -31,6 +33,7 @@ import {
   loadStore,
   makeId,
   recordResult,
+  sanitizeText,
   removeGame,
   saveStore,
   setRoomStatus,
@@ -74,6 +77,7 @@ import type {
   GameGenre,
   GameRecord,
   GameResult,
+  GameTemplate,
   RoomRecord,
   StudioStore,
   TeacherQuota,
@@ -179,6 +183,8 @@ export function App() {
   const [playSession, setPlaySession] = useState<PlaySession | null>(null);
   const [campaign, setCampaign] = useState<CampaignSession | null>(null);
   const [editorKind, setEditorKind] = useState<'game' | 'campaign'>('game');
+  const [editorMode, setEditorMode] = useState<'manual' | 'prompt'>('manual');
+  const [mulai, setMulai] = useState<{ genre: GameGenre | null } | null>(null);
   const [pendingGame, setPendingGame] = useState<GameRecord | null>(null);
   const [startingSession, setStartingSession] = useState(false);
   const [difficultyPref, setDifficultyPref] = useState<DifficultyLevel>(() => readStoredDifficulty());
@@ -411,13 +417,16 @@ export function App() {
   const genreCatalog = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
   const templateList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
   useEffect(() => {
-    let d: { app?: string; id?: string; at?: number } | null = null;
+    let d: { app?: string; id?: string; at?: number; tpl?: GameTemplate; subject?: string; kelas?: string } | null = null;
     try { d = JSON.parse(localStorage.getItem('edu.template.impor') || 'null'); } catch { d = null; }
     if (!d || d.app !== 'game-studio' || typeof d.id !== 'string' || Date.now() - (d.at || 0) > 900_000) return;
-    const id: string = d.id;
-    if (!templateList.some(t => t.id === id)) return;
+    const id: string = d.id, tpl = d.tpl;
+    const kur = /^tpl-sort-kur-\d{1,4}$/.test(id) && tpl && tpl.id === id && tpl.genre === 'sort-match' && allowedGenres.includes('sort-match')
+      && Array.isArray(tpl.config?.missions) && Array.isArray(tpl.config?.sortItems) && Array.isArray(tpl.config?.sortCategories);
+    if (!kur && !templateList.some(t => t.id === id)) return;
     try { localStorage.removeItem('edu.template.impor'); } catch { return; }
-    handleUseTemplate(id);
+    if (kur && tpl) pakaiTemplate({ ...tpl, name: sanitizeText(tpl.name, 80) }, sanitizeText(d.subject || '', 60) || 'Umum', sanitizeText(d.kelas || '', 20));
+    else handleUseTemplate(id);
   }, [templateList.length]);
   const activeRoomsCount = rooms.filter(r => r.status === 'waiting' || r.status === 'running').length;
 
@@ -439,7 +448,7 @@ export function App() {
     const isNew = !store.games.some(g => g.id === game.id);
     const contohFree = tier === 'free' && isNew ? games.filter(g => g.id.startsWith('demo-')) : [];
     if (tier === 'free' && isNew && games.length - contohFree.length >= 1) {
-      flash('Paket Free hanya menyimpan 1 game (Quiz Racing atau Petualangan Dunia). Ubah game yang ada, atau masuk akun PRO untuk menambah game.');
+      flash('Paket Free menyimpan 1 game di peramban ini (game 2D apa saja atau Petualangan Dunia 2D). Ubah game yang ada, atau masuk akun PRO untuk menambah game dan membuka game 3D.');
       return;
     }
     if (!gameAllowed(game)) {
@@ -822,7 +831,10 @@ export function App() {
 
   function handleUseTemplate(tplId: string) {
     const tpl = GAME_TEMPLATES.find(t => t.id === tplId);
-    if (!tpl) return;
+    if (tpl) pakaiTemplate(tpl, defaultSubjectForTemplate(tpl.id));
+  }
+
+  function pakaiTemplate(tpl: GameTemplate, subject: string, className = '') {
     const now = new Date().toISOString();
     const cloned = structuredClone(tpl.config);
     cloned.genre = tpl.genre;
@@ -831,8 +843,8 @@ export function App() {
       templateId: tpl.id,
       genre: tpl.genre,
       title: `${tpl.name}`,
-      subject: defaultSubjectForTemplate(tpl.id),
-      className: '',
+      subject,
+      className,
       instructions: defaultInstructionsForGenre(tpl.genre),
       theme: tpl.theme,
       durationMin: 20,
@@ -841,7 +853,27 @@ export function App() {
       createdAt: now,
       updatedAt: now,
     });
+    setEditorKind('game');
+    setEditorMode('manual');
     setTab('editor');
+  }
+
+  function pilihJalur(jalur: JalurEditor) {
+    const g = mulai?.genre || null;
+    setMulai(null);
+    if (jalur === 'template') {
+      if (appMode === 'api') { window.top!.location.href = '/akun/#pustaka'; return; }
+      setTab('library');
+      window.setTimeout(() => document.getElementById('gs-katalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      return;
+    }
+    if (g) handleStartGenre(g);
+    else {
+      setEditingGame(null);
+      setEditorKind('game');
+      setTab('editor');
+    }
+    setEditorMode(jalur);
   }
 
   function handleStartGenre(genreId: GameGenre) {
@@ -1110,7 +1142,7 @@ export function App() {
       </header>
 
       <nav className="max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3" aria-label="Navigasi Game Studio">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className={`grid ${navItems.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 pb-1 sm:flex sm:items-center sm:gap-2`}>
           {navItems.map(item => (
             <button
               key={item.id}
@@ -1118,12 +1150,12 @@ export function App() {
               aria-current={tab === item.id ? 'page' : undefined}
               onClick={() => {
                 if (item.id === 'editor') {
-                  setEditingGame(null);
-                  setEditorKind('game');
+                  if (tab !== 'editor') setMulai({ genre: null });
+                  return;
                 }
                 setTab(item.id);
               }}
-              className={`px-4 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-w-0 truncate text-center px-2 sm:px-4 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap sm:shrink-0 transition-colors ${
                 tab === item.id ? 'bg-[#080b14] border-[#080b14] text-white' : 'bg-white border-[#d3cdc5] text-neutral-800 hover:bg-[#f4f1ee]'
               }`}
             >
@@ -1144,6 +1176,16 @@ export function App() {
             {apiError}
           </div>
         )}
+        {mulai && (
+          <MulaiEditor
+            judul={mulai.genre ? `Buat ${GENRE_CATALOG.find(x => x.id === mulai.genre)?.name || 'game'}` : 'Buat Game Baru'}
+            templateKeterangan={appMode === 'api'
+              ? 'Buka Library Template di Akun: template per mapel dan kelas, termasuk Sort & Match untuk semua mapel.'
+              : 'Pilih dari katalog template siap pakai di halaman Permainan.'}
+            onPilih={pilihJalur}
+            onTutup={() => setMulai(null)}
+          />
+        )}
         {toast && (
           <div role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-medium text-sky-950">
             {toast}
@@ -1161,11 +1203,7 @@ export function App() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingGame(null);
-                  setEditorKind('game');
-                  setTab('editor');
-                }}
+                onClick={() => setMulai({ genre: null })}
                 className="gs-btn-primary px-4 py-2.5 text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" />
@@ -1195,10 +1233,7 @@ export function App() {
                   <button
                     key={gc.id}
                     type="button"
-                    onClick={() => {
-                      setEditorKind('game');
-                      handleStartGenre(gc.id);
-                    }}
+                    onClick={() => setMulai({ genre: gc.id })}
                     className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0"
                   >
                     <GenreArt genre={gc.id} />
@@ -1224,33 +1259,34 @@ export function App() {
               <p className="min-w-0 break-words">
                 <b>{TIER_LABEL[tier]}</b>
                 {tier === 'free'
-                  ? ': versi mandiri tanpa akun dan tanpa server. 1 game tersimpan di peramban ini: Quiz Racing atau Petualangan Dunia (semua level berupa balapan). Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email.'
+                  ? ': versi mandiri tanpa akun dan tanpa server. Semua game 2D terbuka: Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing, juga Petualangan Dunia dengan level 2D. 1 game tersimpan di peramban ini. Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email. Game 3D (Mystery Island 3D dan Kart Racing) khusus paket PRO.'
                   : tier === 'terbatas'
-                    ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka, tanpa mode 3D dan ruang kelas.'
+                    ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka dengan tautan tugas di server, tanpa game 3D dan ruang kelas.'
                     : tier === 'pro'
-                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk Mystery Island 3D dan ruang kelas.')
+                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk game 3D Mystery Island 3D dan Kart Racing, serta ruang kelas.')
                       : tier === 'solo'
                         ? ': paket khusus game, semua game untuk permainan mandiri.'
                         : ': paket khusus game, semua game dan ruang kelas bersama.'}
               </p>
             </div>
 
+            {tier === 'free' && <TutorialFree />}
             {tier !== 'free' && appMode === 'api' && <TutorialPro />}
 
             <section className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="flex flex-col gap-3 min-w-0">
                 <div>
                   <h2 className="text-lg font-extrabold">Koleksi Permainan Anda</h2>
                   <p className="text-xs text-zinc-600 tabular-nums">{filteredGames.length} dari {games.length} game ditampilkan</p>
                 </div>
-                <div className="flex items-center gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label="Filter jenis permainan">
+                <GulirPanah varian="lembut" label="filter game" role="tablist" ariaLabel="Filter jenis permainan" className="flex items-center gap-1.5 py-0.5">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={genreFilter === 'all'}
                     onClick={() => setGenreFilter('all')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                      genreFilter === 'all' ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                      genreFilter === 'all' ? 'bg-[#0369a1] text-white border border-[#0369a1]' : 'bg-white border border-[#e5e0da] text-zinc-700 hover:bg-[#e0f2fe]'
                     }`}
                   >
                     Semua
@@ -1262,7 +1298,7 @@ export function App() {
                       aria-selected={genreFilter === 'petualangan'}
                       onClick={() => setGenreFilter('petualangan')}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                        genreFilter === 'petualangan' ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                        genreFilter === 'petualangan' ? 'bg-[#0369a1] text-white border border-[#0369a1]' : 'bg-white border border-[#e5e0da] text-zinc-700 hover:bg-[#e0f2fe]'
                       }`}
                     >
                       Petualangan
@@ -1276,13 +1312,13 @@ export function App() {
                       aria-selected={genreFilter === gc.id}
                       onClick={() => setGenreFilter(gc.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                        genreFilter === gc.id ? 'bg-[#080b14] text-white' : 'text-zinc-700 hover:bg-[#f4f1ec]'
+                        genreFilter === gc.id ? 'bg-[#0369a1] text-white border border-[#0369a1]' : 'bg-white border border-[#e5e0da] text-zinc-700 hover:bg-[#e0f2fe]'
                       }`}
                     >
                       {gc.shortName}
                     </button>
                   ))}
-                </div>
+                </GulirPanah>
               </div>
               {filteredGames.length === 0 ? (
                 <div className="gs-card p-8 text-center text-sm text-zinc-600">
@@ -1352,7 +1388,7 @@ export function App() {
                                 <Share2 className="w-4 h-4" />
                               </button>
                             )}
-                            {dataMode === 'local' && gGenre === 'quiz-racing' && (!isCamp || campaignGenres(g).every(x => x === 'quiz-racing')) && (
+                            {dataMode === 'local' && (isCamp ? campaignGenres(g).every(bisaMandiri) : bisaMandiri(gGenre)) && (
                               <button
                                 type="button"
                                 onClick={() => setShareGame(g)}
@@ -1368,6 +1404,7 @@ export function App() {
                               onClick={() => {
                                 setEditingGame(g);
                                 setEditorKind(isCamp ? 'campaign' : 'game');
+                                setEditorMode('manual');
                                 setTab('editor');
                               }}
                               className="gs-btn-secondary p-2"
@@ -1395,7 +1432,7 @@ export function App() {
                 <a href="/akun/#pustaka" target="_top" className="gs-btn-primary px-4 py-2.5 text-sm text-center shrink-0">Buka Pustaka Template</a>
               </section>
             ) : (
-            <section className="space-y-4">
+            <section id="gs-katalog" className="space-y-4 scroll-mt-4">
               <div>
                 <h2 className="text-lg font-extrabold">Katalog Template Siap Pakai</h2>
                 <p className="text-sm text-zinc-600">Pilih template lintas genre dan latar tematik lalu sesuaikan soal dengan mata pelajaran Anda.</p>
@@ -1441,6 +1478,8 @@ export function App() {
             )}
             {tab === 'editor' && editorKind !== 'campaign' && (
               <EditorView
+                key={`${editingGame?.id || 'baru'}-${editorMode}`}
+                mode={editorMode}
                 initialGame={editingGame}
                 onSave={handleSaveGame}
                 onPreview={rec => {

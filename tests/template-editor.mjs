@@ -1,0 +1,39 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { buildSync } from 'esbuild';
+
+let fail = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+const baca = f => fs.readFileSync(fileURLToPath(new URL('../' + f, import.meta.url)), 'utf8');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tpl-')), out = path.join(tmp, 'j.mjs');
+buildSync({ entryPoints: [fileURLToPath(new URL('../web/src/akun/templateJembatan.ts', import.meta.url))], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent' });
+globalThis.window = globalThis;
+const J = await import(pathToFileURL(out).href);
+J.pasangJembatanTemplate();
+const E = globalThis.EDU_TEMPLATE;
+
+for (const app of ['quiz-studio', 'worksheet-studio', 'learning-media-studio']) {
+  const l = await E.daftar(app);
+  ok(l.length > 50 && l.every(t => t.key && t.title && typeof t.cari === 'string'), `${app}: ${l.length} template dari Pustaka`);
+  const d = await E.muat(l[0].key);
+  ok(d && d.app === app, `${app}: template termuat untuk aplikasi yang sama`);
+  if (app === 'quiz-studio') ok(typeof d.md === 'string' && /ANSWER:/.test(d.md), 'kuis: template berisi Markdown berkunci');
+  if (app === 'worksheet-studio') ok(d.ws && d.ws.schemaVersion === 1 && d.ws.blocks.length > 3, 'LKPD: template berisi lembar lengkap');
+  if (app === 'learning-media-studio') ok(typeof d.teks === 'string' && d.teks.length > 200, 'slide: template berisi teks slide');
+}
+ok((await E.daftar('game-studio')).length === 0 && (await E.daftar('lesson-planner')).length === 0, 'jembatan hanya untuk editor kuis, LKPD, dan slide');
+ok((await E.muat('lesson-planner-kur-1')) === null && (await E.muat('tidak-ada')) === null, 'template aplikasi lain tidak bisa dimuat lewat jembatan');
+ok(J.punyaTemplateEditor('quiz-studio') && J.punyaTemplateEditor('worksheet-studio') && J.punyaTemplateEditor('learning-media-studio') && !J.punyaTemplateEditor('lesson-planner'), 'daftar editor bertemplate');
+
+const ruang = baca('web/src/akun/Ruang.tsx'), qz = baca('web/public/tools/quiz-studio/app.js'), ws = baca('web/public/tools/worksheet-studio/app.js'), lms = baca('web/src/learning-media-studio/App.tsx'), pil = baca('web/public/edu-template.js');
+ok(ruang.includes('pasangJembatanTemplate()') && ruang.includes('!punyaTemplateEditor(app.slug) && <button'), 'Ruang: jembatan terpasang, tombol Template atas disembunyikan untuk editor bertemplate');
+ok(/\[\['template', 'Template'\]\]/.test(qz) && qz.includes("tab === 'bank' ? null : aturSoal()"), 'Quiz: tab Template sejajar, pengaturan soal di atas semua tab kecuali Bank Soal');
+ok(qz.includes("Bentuk soal: ' + nama.join(', ')") && qz.includes('fm.map(function (t, k)'), 'Quiz: prompt AI mengikuti Bentuk Tes yang dicentang');
+ok(ws.includes("[['template','Template'],['excel','Excel / File'],['ai','Dibantu AI']]") && !ws.includes("'Atau pilih template'"), 'Worksheet: tiga cara mulai dalam satu kartu bertab');
+ok(lms.includes("['ai', 'Dibantu AI'], ...(adaTpl ? [['template', 'Template']] : [])") && lms.includes("api.panel('learning-media-studio'"), 'Slide: tab cara membuat dengan Template');
+ok(pil.includes("href = '/edu-template.css'") && !/createElement\('style'\)/.test(pil) && fs.existsSync(fileURLToPath(new URL('../web/public/edu-template.css', import.meta.url))), 'pemilih template memakai CSS berkas (aman untuk CSP)');
+for (const f of ['web/public/tools/quiz-studio/index.html', 'web/public/tools/worksheet-studio/index.html', 'web/tools/learning-media-studio/index.html']) ok(baca(f).includes('/edu-template.js'), `${f.split('/').slice(-2, -1)[0]} memuat pemilih template`);
+console.log(fail ? `\n${fail} GAGAL` : '\nTEMPLATE EDITOR: SEMUA LULUS');
+process.exit(fail ? 1 : 0);

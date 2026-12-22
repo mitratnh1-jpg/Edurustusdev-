@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON;');
-for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0031_edu_nilai_hadir', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi', '0041_game_studio_kart', '0042_game_studio_jatah_kelas', '0043_game_studio_indeks_kinerja']) {
+for (const f of ['0001_init', '0025_edu_pro_cloud', '0028_edu_biaya', '0029_edu_biaya_jawaban', '0031_edu_nilai_hadir', '0034_game_studio', '0035_game_studio_genres', '0036_game_studio_3d', '0037_game_studio_paket', '0038_game_studio_tautan_pro', '0039_game_studio_katalog_rapi', '0041_game_studio_kart', '0042_game_studio_jatah_kelas', '0043_game_studio_indeks_kinerja', '0044_game_studio_free_2d']) {
   db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 }
 
@@ -146,7 +146,7 @@ ok(r.status === 402, 'Free ditolak membuat ruang Class Multiplayer (402)');
 
 r = await call('/api/game/me', { headers: auth(T_FREE) });
 j = await r.json();
-ok(j.tier === 'free' && j.limits.games === 0 && j.limits.monthly_sessions === 0 && JSON.stringify(j.limits.genres) === '["quiz-racing"]', 'Paket Free: 0 game dan 0 sesi di server, hanya Quiz Racing di peramban');
+ok(j.tier === 'free' && j.limits.games === 0 && j.limits.monthly_sessions === 0 && JSON.stringify(j.limits.genres) === '["platform","sort-match","mystery-escape","quiz-racing"]', 'Paket Free: 0 game dan 0 sesi di server, semua game 2D di peramban, tanpa game 3D');
 ok(db.prepare('SELECT COUNT(*) AS n FROM edu_games WHERE uid = ?').get(U_FREE).n === 0 && db.prepare('SELECT COUNT(*) AS n FROM edu_game_usage WHERE uid = ?').get(U_FREE).n === 0, 'tidak ada data Paket Free yang tersimpan di D1');
 
 r = await call('/api/game/me', { headers: auth(T_TRIAL) });
@@ -746,6 +746,34 @@ for (let i = 0; i < 70; i++) {
   if (hb.status === 429) tokenBlocked++;
 }
 ok(tokenBlocked > 0, 'satu token yang membanjiri tetap kena batas laju');
+{
+  const roomRow = db.prepare('SELECT id, config_snapshot FROM edu_game_rooms ORDER BY created_at DESC LIMIT 1').get();
+  const ms = (JSON.parse(roomRow.config_snapshot).missions || []).slice(0, 2);
+  const tok = crowd[1];
+  const send = (m) => call(`/api/game/rooms/${rm.j.code}/progress`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', 'CF-Connecting-IP': '10.9.9.8' }, body: JSON.stringify({ type: 'answer', missionId: m.id, answerIndex: 0 }) });
+  const realPrepare = env.DB.prepare.bind(env.DB);
+  let arrivals = 0, release;
+  const barrier = new Promise(res => { release = res; });
+  env.DB.prepare = (sql) => {
+    const st = realPrepare(sql);
+    if (!sql.startsWith('SELECT p.id AS p_id')) return st;
+    return { bind: (...a) => { const b = st.bind(...a); return { first: async () => { const v = await b.first(); arrivals++; if (arrivals >= 2) release(); else await barrier; return v; } }; } };
+  };
+  const res = await Promise.all(ms.map(send));
+  env.DB.prepare = realPrepare;
+  const accepted = res.filter(x => x.status === 200).length, busy = res.filter(x => x.status === 409).length;
+  const th = (await import('node:crypto')).createHash('sha256').update(tok).digest('hex');
+  const row = db.prepare('SELECT answered_json FROM edu_game_sessions WHERE room_id = ? AND token_hash = ?').get(roomRow.id, th);
+  ok(ms.length === 2 && accepted === 1 && busy === 1 && Object.keys(JSON.parse(row.answered_json)).length === accepted, 'dua jawaban serentak tidak saling menimpa: yang ditolak diminta kirim ulang');
+  const missIp = '10.7.7.7', missHits = new Map();
+  env.RATE_LIMITER_MISS = { async limit({ key }) { const n = (missHits.get(key) || 0) + 1; missHits.set(key, n); return { success: n <= 5 }; } };
+  for (let i = 0; i < 7; i++) await call('/api/game/rooms/' + 'ABCDEFGH'.slice(0, 7) + '23456789'[i] + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': missIp }, body: JSON.stringify({ nickname: 'Tebak', avatar: 'penjelajah' }) });
+  r = await call(`/api/game/rooms/${rm.j.code}`, { headers: { 'CF-Connecting-IP': missIp } });
+  ok(r.status === 429, 'IP yang menebak banyak kode ruang diblokir sementara');
+  r = await call(`/api/game/rooms/${rm.j.code}`, { headers: { 'CF-Connecting-IP': '10.7.7.8' } });
+  ok(r.status === 200, 'murid di IP lain tetap bisa masuk ruang');
+  delete env.RATE_LIMITER_MISS;
+}
 env.RATE_LIMITER_PUBLIC = savedPublic;
 delete env.RATE_LIMITER_GAME_TOKEN;
 delete env.RATE_LIMITER_GAME_ROOM;

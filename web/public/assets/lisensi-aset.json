@@ -1,42 +1,53 @@
 {
   "paket_asal": {
-    "nama": "Original Character Concept Pack 01",
-    "proyek": "Rutusdev Kart Racing",
+    "nama": "Shared Character Pack 02 (RUTU, ARKA, KIRA, DINA)",
+    "proyek": "Rutusdev Game Studio",
     "catatan": "Konsep orisinal; dibuat khusus untuk Rutusdev Kart Racing. Tidak memakai karakter, logo, atau desain kendaraan pihak lain."
   },
   "aset": [
     {
-      "nama": "RUTU (SD), karakter pembalap Rutusdev Kart Racing",
+      "nama": "RUTU (laki-laki, kart biru-kuning), karakter bersama Rutusdev Game Studio",
       "penulis": "Rutusdev (karya orisinal milik proyek)",
       "sumber": "https://edu.rutusdev.com/",
       "lisensi": "Karya orisinal proyek, hak milik Rutusdev",
       "url_lisensi": "https://edu.rutusdev.com/",
       "tanggal_unduh": "2026-12-21",
-      "berkas_asal": "rutusdev_kart_racing_character_pack_01.zip: characters/rutu_*.png",
-      "sha256_berkas_asal": "8fb48c9022e32915209ea95a637481179054f80ae9a7665e6907bdf5a6a6b5db",
-      "modifikasi": "Potongan 4 pose dipangkas, diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, dikemas WebP. Tidak ada pose belakang lurus: arah utara memakai belakang-3/4."
+      "berkas_asal": "aset-sumber/karakter-kart-02/characters/rutu_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
+      "sha256_berkas_asal": "ff1b8290bcafe6c278691a2b78f4ae272365bc70b699ae43edafba94e06edd7b",
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Lencana huruf di kart dihapus dan diisi ulang dengan warna bodi; pose samping dan depan-3/4 punya versi cermin terpisah; ujung rambut ARKA di pose depan yang terpotong lembar asli dilengkapi; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
     },
     {
-      "nama": "KIRA (SMP), karakter pembalap Rutusdev Kart Racing",
+      "nama": "KIRA (perempuan, kart merah muda), karakter bersama Rutusdev Game Studio",
       "penulis": "Rutusdev (karya orisinal milik proyek)",
       "sumber": "https://edu.rutusdev.com/",
       "lisensi": "Karya orisinal proyek, hak milik Rutusdev",
       "url_lisensi": "https://edu.rutusdev.com/",
       "tanggal_unduh": "2026-12-21",
-      "berkas_asal": "rutusdev_kart_racing_character_pack_01.zip: characters/kira_*.png",
-      "sha256_berkas_asal": "0a55888cfd91d713289d98fb91e473a5cd676dedc3117f4654dc71c92a42758e",
-      "modifikasi": "Potongan 4 pose dipangkas, diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, dikemas WebP. Tidak ada pose belakang lurus: arah utara memakai belakang-3/4."
+      "berkas_asal": "aset-sumber/karakter-kart-02/characters/kira_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
+      "sha256_berkas_asal": "fa83ac402138bc922bbec1b8d5d8d5b9748429f4c2ebf3947200c65d6bbc2759",
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Lencana huruf di kart dihapus dan diisi ulang dengan warna bodi; pose samping dan depan-3/4 punya versi cermin terpisah; ujung rambut ARKA di pose depan yang terpotong lembar asli dilengkapi; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
     },
     {
-      "nama": "ARKA (SMA/SMK), karakter pembalap Rutusdev Kart Racing",
+      "nama": "ARKA (laki-laki, kart merah), karakter bersama Rutusdev Game Studio",
       "penulis": "Rutusdev (karya orisinal milik proyek)",
       "sumber": "https://edu.rutusdev.com/",
       "lisensi": "Karya orisinal proyek, hak milik Rutusdev",
       "url_lisensi": "https://edu.rutusdev.com/",
       "tanggal_unduh": "2026-12-21",
-      "berkas_asal": "rutusdev_kart_racing_character_pack_01.zip: characters/arka_*.png",
-      "sha256_berkas_asal": "b4dafd81d46ec8088310fb27342445ad4ed4bcc10f8ac65e489e6f2f04502ed5",
-      "modifikasi": "Potongan 4 pose dipangkas, diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, dikemas WebP. Tidak ada pose belakang lurus: arah utara memakai belakang-3/4."
+      "berkas_asal": "aset-sumber/karakter-kart-02/characters/arka_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
+      "sha256_berkas_asal": "b53628bc74020c2b666a666c4206ccda6cf304ba8e4d5506d57950f0187aa9eb",
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Lencana huruf di kart dihapus dan diisi ulang dengan warna bodi; pose samping dan depan-3/4 punya versi cermin terpisah; ujung rambut ARKA di pose depan yang terpotong lembar asli dilengkapi; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
+    },
+    {
+      "nama": "DINA (perempuan, kart kuning emas), karakter bersama Rutusdev Game Studio",
+      "penulis": "Rutusdev (karya orisinal milik proyek)",
+      "sumber": "https://edu.rutusdev.com/",
+      "lisensi": "Karya orisinal proyek, hak milik Rutusdev",
+      "url_lisensi": "https://edu.rutusdev.com/",
+      "tanggal_unduh": "2026-12-21",
+      "berkas_asal": "aset-sumber/karakter-kart-02/characters/dina_*.png (dipotong dari source/lembar-karakter-asli.jpg)",
+      "sha256_berkas_asal": "4b8587b1bda7f087820484130ff00ed28d3ff0b6d2007597321d4a11320eac12",
+      "modifikasi": "Latar dihapus dengan matte otomatis, 4 pose (depan, depan-3/4, samping, belakang) diseragamkan skala dan pivot, dicerminkan menjadi 8 arah, arah serong belakang memakai pose belakang yang dipersempit, dikemas WebP. Lencana huruf di kart dihapus dan diisi ulang dengan warna bodi; pose samping dan depan-3/4 punya versi cermin terpisah; ujung rambut ARKA di pose depan yang terpotong lembar asli dilengkapi; kuncir KIRA ditambahkan ke pose belakang dari pose sampingnya."
     }
   ],
   "turunan": [
@@ -46,15 +57,19 @@
     },
     {
       "berkas": "web/public/assets/kart/rutu-roda.png",
-      "keterangan": "Atlas roda berputar rutu (8 frame 32x32)"
-    },
-    {
-      "berkas": "web/public/assets/kart/rutu-wajah.json",
-      "keterangan": "Titik wajah rutu per frame (wajah ekspresi digambar saat balapan)"
+      "keterangan": "Pelek rutu dipotong dari roda asli di sprite pose samping, diputar di dalam game"
     },
     {
       "berkas": "web/public/assets/kart/rutu-potret.webp",
       "keterangan": "Potret RUTU"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-kepala.webp",
+      "keterangan": "Potret kepala RUTU untuk semua game"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-tokoh.webp",
+      "keterangan": "Kepala RUTU tanpa kart untuk tokoh berjalan di game 2D dan 3D"
     },
     {
       "berkas": "web/public/assets/kart/kira.webp",
@@ -62,15 +77,19 @@
     },
     {
       "berkas": "web/public/assets/kart/kira-roda.png",
-      "keterangan": "Atlas roda berputar kira (8 frame 32x32)"
-    },
-    {
-      "berkas": "web/public/assets/kart/kira-wajah.json",
-      "keterangan": "Titik wajah kira per frame (wajah ekspresi digambar saat balapan)"
+      "keterangan": "Pelek kira: pelek berjari RUTU diwarnai ulang mengikuti warna pelek asli kira, dipipihkan sesuai perspektif, diputar di dalam game"
     },
     {
       "berkas": "web/public/assets/kart/kira-potret.webp",
       "keterangan": "Potret KIRA"
+    },
+    {
+      "berkas": "web/public/assets/kart/kira-kepala.webp",
+      "keterangan": "Potret kepala KIRA untuk semua game"
+    },
+    {
+      "berkas": "web/public/assets/kart/kira-tokoh.webp",
+      "keterangan": "Kepala KIRA tanpa kart untuk tokoh berjalan di game 2D dan 3D"
     },
     {
       "berkas": "web/public/assets/kart/arka.webp",
@@ -78,15 +97,19 @@
     },
     {
       "berkas": "web/public/assets/kart/arka-roda.png",
-      "keterangan": "Atlas roda berputar arka (8 frame 32x32)"
-    },
-    {
-      "berkas": "web/public/assets/kart/arka-wajah.json",
-      "keterangan": "Titik wajah arka per frame (wajah ekspresi digambar saat balapan)"
+      "keterangan": "Pelek arka: pelek berjari RUTU diwarnai ulang mengikuti warna pelek asli arka, dipipihkan sesuai perspektif, diputar di dalam game"
     },
     {
       "berkas": "web/public/assets/kart/arka-potret.webp",
       "keterangan": "Potret ARKA"
+    },
+    {
+      "berkas": "web/public/assets/kart/arka-kepala.webp",
+      "keterangan": "Potret kepala ARKA untuk semua game"
+    },
+    {
+      "berkas": "web/public/assets/kart/arka-tokoh.webp",
+      "keterangan": "Kepala ARKA tanpa kart untuk tokoh berjalan di game 2D dan 3D"
     },
     {
       "berkas": "web/public/assets/kart/dina.webp",
@@ -94,11 +117,39 @@
     },
     {
       "berkas": "web/public/assets/kart/dina-roda.png",
-      "keterangan": "Atlas roda berputar dina (8 frame 32x32)"
+      "keterangan": "Pelek dina: pelek berjari RUTU diwarnai ulang mengikuti warna pelek asli dina, dipipihkan sesuai perspektif, diputar di dalam game"
     },
     {
       "berkas": "web/public/assets/kart/dina-potret.webp",
       "keterangan": "Potret DINA"
+    },
+    {
+      "berkas": "web/public/assets/kart/dina-kepala.webp",
+      "keterangan": "Potret kepala DINA untuk semua game"
+    },
+    {
+      "berkas": "web/public/assets/kart/dina-tokoh.webp",
+      "keterangan": "Kepala DINA tanpa kart untuk tokoh berjalan di game 2D dan 3D"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-ekspresi-fokus.webp",
+      "keterangan": "Ekspresi RUTU: fokus"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-ekspresi-senang.webp",
+      "keterangan": "Ekspresi RUTU: senang"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-ekspresi-kaget.webp",
+      "keterangan": "Ekspresi RUTU: kaget"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-ekspresi-marah.webp",
+      "keterangan": "Ekspresi RUTU: marah"
+    },
+    {
+      "berkas": "web/public/assets/kart/rutu-ekspresi-menang.webp",
+      "keterangan": "Ekspresi RUTU: menang"
     },
     {
       "berkas": "web/public/assets/kart/bayangan.webp",

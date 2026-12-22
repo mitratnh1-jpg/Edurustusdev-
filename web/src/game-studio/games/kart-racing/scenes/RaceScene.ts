@@ -11,8 +11,10 @@ import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
-import { RODA_ANCHOR, RODA_DIAMETER, RODA_FRAMES, RODA_UKURAN, rodaAnchorId } from '../config/roda';
-import { SPRITE_BASE, SPRITE_FRAME, spriteFrame } from '../config/sprites';
+import { LapisanStatis } from '../track/lapisanStatis';
+import { RODA_ANCHOR, RODA_PUTAR, RODA_SEL, RODA_SKALA, rodaIndeks } from '../config/roda';
+import { SPRITE_FRAME, spriteFrame } from '../config/sprites';
+import { asetKart } from '../../../karakterBersama';
 import { KARAKTER, sheetRival, type KarakterId } from '../config/karakter';
 import type { InputState } from '../controls/inputState';
 import type { ChallengeOutcome, HudSnapshot, KartGameCallbacks, RaceMode, RaceResult, Standing } from '../core/GameEvents';
@@ -46,7 +48,7 @@ interface Racer {
   emoAge: number;
   lean: number;
   sprite2: Phaser.GameObjects.Image | null;
-  wheels: Phaser.GameObjects.Image[];
+  wheels: Array<{ wadah: Phaser.GameObjects.Container; pelek: Phaser.GameObjects.Image }>;
   wheelPhase: number;
   id: number;
   name: string;
@@ -96,6 +98,7 @@ export class RaceScene extends Phaser.Scene {
   private kartGfx!: Phaser.GameObjects.Graphics;
   private propGfx!: Phaser.GameObjects.Graphics;
   private decorGfx!: Phaser.GameObjects.Graphics;
+  private lapisan!: LapisanStatis;
   private fxGfx!: Phaser.GameObjects.Graphics;
   private ambienceGfx!: Phaser.GameObjects.Graphics;
   private boxLabels: Phaser.GameObjects.Text[] = [];
@@ -136,18 +139,19 @@ export class RaceScene extends Phaser.Scene {
 
   preload(): void {
     const sheets = new Set<string>([this.data0.karakter, ...sheetRival(this.data0.karakter)]);
-    for (const name of sheets) this.load.spritesheet(`kart-${name}`, `${SPRITE_BASE}${name}.webp`, { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
-    for (const name of sheets) this.load.spritesheet(`roda-${name}`, `${SPRITE_BASE}${name}-roda.png`, { frameWidth: RODA_UKURAN, frameHeight: RODA_UKURAN });
-    this.load.image('kart-bayangan', `${SPRITE_BASE}bayangan.webp`);
+    for (const name of sheets) this.load.spritesheet(`kart-${name}`, asetKart(`${name}.webp`), { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
+    for (const name of sheets) this.load.spritesheet(`roda-${name}`, asetKart(`${name}-roda.png`), { frameWidth: RODA_SEL, frameHeight: RODA_SEL });
+    this.load.image('kart-bayangan', asetKart('bayangan.webp'));
   }
 
   create(): void {
     this.track = buildTrack(this.data0.track);
     this.items = new ItemSystem(this.track);
     this.cameras.main.setBackgroundColor(0x86c765);
-    const g = this.add.graphics().setDepth(0);
+    this.lapisan = new LapisanStatis(this, 0, 0x86c765);
+    const g = this.lapisan.grafis;
     this.propGfx = this.add.graphics().setDepth(3);
-    this.decorGfx = this.add.graphics().setDepth(2.5);
+    this.decorGfx = g;
     this.drawTrack(g);
     this.kartGfx = this.add.graphics().setDepth(5.9);
     this.fxGfx = this.add.graphics().setDepth(6);
@@ -159,7 +163,10 @@ export class RaceScene extends Phaser.Scene {
     this.resetRace();
     this.scale.on('resize', this.onResize, this);
     this.onResize();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', this.onResize, this));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('resize', this.onResize, this);
+      this.lapisan.hancurkan();
+    });
   }
 
   private onResize(): void {
@@ -188,7 +195,7 @@ export class RaceScene extends Phaser.Scene {
     for (const r of this.racers ?? []) {
       r.sprite?.destroy();
       r.sprite2?.destroy();
-      r.wheels.forEach(w => w.destroy());
+      r.wheels.forEach(w => w.wadah.destroy());
       r.shade?.destroy();
     }
     const t = this.track;
@@ -899,7 +906,7 @@ export class RaceScene extends Phaser.Scene {
 
   private drawSprite(g: Phaser.GameObjects.Graphics, r: Racer, st: { x: number; y: number; h: number; z: number }, textureKey: string): void {
     if (!r.sprite) {
-      r.shade = this.add.image(0, 0, 'kart-bayangan').setDepth(4.5);
+      r.shade = this.add.image(0, 0, 'kart-bayangan').setOrigin(0.5, 168 / SPRITE_FRAME).setDepth(4.5);
       r.sprite = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
     }
     if (!r.sprite2) r.sprite2 = this.add.image(0, 0, textureKey, 0).setOrigin(0.5, 0.84);
@@ -916,7 +923,7 @@ export class RaceScene extends Phaser.Scene {
     lifted.sy += bump;
     const scale = (r.baseCfg.radius / 16) * 0.7;
     const sh = (r.baseCfg.radius / 16) * 0.72;
-    r.shade!.setPosition(ground.sx, ground.sy + 2).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
+    r.shade!.setPosition(ground.sx, ground.sy + (186 - SPRITE_FRAME * 0.84 - 4) * sh).setScale(sh * (1 - Math.min(0.35, st.z / 260)), sh * (1 - Math.min(0.35, st.z / 260))).setAlpha(Math.max(0.3, 0.95 - st.z / 140)).setRotation(r.lean * 0.6);
     this.updateEmotion(r, dt);
     const em = r.emotion;
     const excite = this.data0.reducedMotion ? 0 : em === 'antusias' || em === 'gembira' ? 1 : em === 'semangat' ? 0.6 : 0;
@@ -946,21 +953,22 @@ export class RaceScene extends Phaser.Scene {
     }
   }
 
-  /** Roda berputar mandiri: dipasang di atas roda gambar pada pose samping; putarannya mengikuti kecepatan di tanah. */
   private drawWheels(r: Racer, blend: { base: number; other: number; alpha: number }, sx: number, sy: number, scale: number, rot: number, depth: number, visible: boolean, dt: number): void {
-    const anchors = RODA_ANCHOR[rodaAnchorId(r.sheet)]?.[blend.base];
+    const anchors = RODA_ANCHOR[r.sheet]?.[blend.base];
     const show = !!anchors && blend.alpha < 0.2 && visible;
-    if (!show) { r.wheels.forEach(w => w.setVisible(false)); return; }
-    while (r.wheels.length < anchors.length) r.wheels.push(this.add.image(0, 0, `roda-${r.sheet}`, 0));
-    // Frame 0 menghadap kanan (maju = searah jarum jam), frame 4 menghadap kiri (kebalikannya).
+    if (!show) { r.wheels.forEach(w => w.wadah.setVisible(false)); return; }
+    while (r.wheels.length < anchors.length) {
+      const pelek = this.add.image(0, 0, `roda-${r.sheet}`, 0).setScale(1 / RODA_SKALA);
+      r.wheels.push({ wadah: this.add.container(0, 0, [pelek]), pelek });
+    }
     const arah = blend.base === 0 ? 1 : -1;
-    if (!this.data0.reducedMotion) r.wheelPhase += arah * (r.k.grounded ? r.k.forwardSpeed : 0) * dt * 0.09;
-    const fr = ((Math.floor(r.wheelPhase) % RODA_FRAMES) + RODA_FRAMES) % RODA_FRAMES;
+    if (!this.data0.reducedMotion) r.wheelPhase += arah * (r.k.grounded ? r.k.forwardSpeed : 0) * dt * RODA_PUTAR;
     const cs = Math.cos(rot), sn = Math.sin(rot);
-    anchors.forEach(([ax, ay], i) => {
+    anchors.forEach(([ax, ay, rx, ry], i) => {
       const ox = (ax - 96) * scale, oy = (ay - 192 * 0.84) * scale;
-      r.wheels[i].setFrame(fr).setDisplaySize(RODA_DIAMETER * scale, RODA_DIAMETER * scale)
-        .setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot).setDepth(depth + 0.0000015).setVisible(true);
+      const w = r.wheels[i];
+      w.pelek.setFrame(rodaIndeks(blend.base, i)).setRotation(r.wheelPhase * (13 / ry));
+      w.wadah.setPosition(sx + ox * cs - oy * sn, sy + ox * sn + oy * cs).setRotation(rot).setScale(scale * (rx / ry), scale).setDepth(depth + 0.0000015).setVisible(true);
     });
   }
 
@@ -1022,6 +1030,7 @@ export class RaceScene extends Phaser.Scene {
     this.camX += (target.sx - this.camX) * f;
     this.camY += (target.sy - this.camY) * f;
     cam.centerOn(this.camX, this.camY);
+    this.lapisan.perbarui(cam, this.camX, this.camY);
 
     const pg = this.propGfx;
     pg.clear();

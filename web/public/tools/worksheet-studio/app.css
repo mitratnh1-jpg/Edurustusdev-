@@ -30,3 +30,5 @@
 @media(max-width:360px){.ws-nav button{padding:.55rem .34rem;font-size:.7rem}}
 .ws-tpl summary .ws-chip{flex:none;white-space:nowrap;margin:0}.ws-tpl summary::after,.ws-pd summary::after{content:"＋";margin-left:auto;flex:none;font-weight:800;color:var(--mut)}.ws-tpl[open] summary::after,.ws-pd[open] summary::after{content:"−"}
 
+.ws-src{display:flex;flex-wrap:wrap;gap:4px;margin:.7rem 0;padding:4px;background:#f4f1ec;border-radius:12px}.ws-src button{flex:1 1 auto;min-height:44px;padding:.45rem .9rem;border:0;border-radius:9px;background:transparent;font:inherit;font-weight:700;color:var(--ink,#1c1917);cursor:pointer}.ws-src button[aria-selected=true]{background:#111;color:#fff}.ws-src button:focus-visible{outline:3px solid var(--y,#f5c542);outline-offset:2px}
+.ws-pane[hidden]{display:none}.ws-pane>.ws-flow{margin-top:0}.ws-pane h3{margin:1.1rem 0 .3rem}.ws-pdx{display:grid;gap:.2rem;margin-top:.4rem}

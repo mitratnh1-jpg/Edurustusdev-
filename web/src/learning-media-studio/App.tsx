@@ -23,7 +23,27 @@ const PILIHAN: { jalur: JalurAwal; judul: string; isi: string; tombol: string }[
   { jalur: 'contoh', judul: 'Lihat contoh dulu', isi: 'Muat contoh lengkap (kosakata, bacaan, listening, dialog). Ubah seperlunya atau hapus slidenya.', tombol: 'Buka contoh' },
 ];
 
+type PanelTpl = { ada: () => boolean; panel: (app: string, pakai: (d: Record<string, unknown>) => void) => HTMLElement };
+const tplApi = (): PanelTpl | undefined => (window as unknown as { EDU_TPL?: PanelTpl }).EDU_TPL;
+
+const PanelTemplate: React.FC<{ pakai: (d: Record<string, unknown>) => void }> = ({ pakai }) => {
+  const ref = useRef<HTMLDivElement>(null), fn = useRef(pakai);
+  fn.current = pakai;
+  useEffect(() => {
+    const api = tplApi(), el = ref.current;
+    if (!api || !el) return;
+    const p = api.panel('learning-media-studio', (d) => fn.current(d));
+    el.append(p);
+    return () => { p.remove(); };
+  }, []);
+  return <div ref={ref} />;
+};
+
+type Cara = JalurAwal | 'template';
+
 export default function App() {
+  const [cara, setCara] = useState<Cara>('ai');
+  const adaTpl = !!tplApi()?.ada();
   const [data, setData] = useState<DataStudio | null>(() => muatDataStudio());
   const [judul, setJudul] = useState('');
   const [mapel, setMapel] = useState('');
@@ -108,8 +128,19 @@ export default function App() {
           <section aria-label="Mulai media baru" className="space-y-4">
             <div>
               <h2 className="text-xl font-bold">Mau membuat media apa hari ini?</h2>
-              <p className="text-sm text-neutral-700">Isi tiga kolom singkat, lalu pilih cara membuatnya.</p>
+              <p className="text-sm text-neutral-700">Pilih satu cara membuat, lalu isi kolom singkatnya.</p>
             </div>
+            <div className="flex flex-wrap gap-1 rounded-xl bg-[#f4f1ec] p-1" role="tablist" aria-label="Pilih cara membuat">
+              {([['ai', 'Dibantu AI'], ...(adaTpl ? [['template', 'Template']] : []), ['tulis', 'Tulis sendiri'], ['contoh', 'Contoh']] as [Cara, string][]).map(([k, l]) => (
+                <button key={k} type="button" role="tab" aria-selected={cara === k} className={`flex-auto min-h-[44px] rounded-lg px-3 text-sm font-bold ${cara === k ? 'bg-neutral-900 text-white' : 'text-neutral-800'}`} onClick={() => setCara(k)}>{l}</button>
+              ))}
+            </div>
+            {cara === 'template' && adaTpl ? (
+              <div className="rt-card p-3 space-y-2">
+                <p className="text-xs text-neutral-700">Template slide dari Pustaka sesuai Kurikulum Merdeka. Judul, mata pelajaran, dan kelas ikut terisi dari template.</p>
+                <PanelTemplate pakai={(d) => setData(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: String(d.mapel || '').slice(0, 80), kelas: String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 20000) }))} />
+              </div>
+            ) : <>
             <div className="rt-card p-3 grid gap-2 sm:grid-cols-3">
               <label className="block sm:col-span-3 space-y-1"><span className="text-xs font-semibold">Judul atau topik (wajib)</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={120} value={judul} onChange={(e) => setJudul(e.target.value)} placeholder="Contoh: Introducing Yourself, Siklus Air, Prosedur K3 Bengkel" /></label>
@@ -118,15 +149,14 @@ export default function App() {
               <label className="block space-y-1"><span className="text-xs font-semibold">Kelas</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={30} value={kelas} onChange={(e) => setKelas(e.target.value)} placeholder="Contoh: VII" /></label>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Pilih cara membuat">
-              {PILIHAN.map((p) => (
-                <article key={p.jalur} className="rt-card p-3 flex flex-col gap-2">
-                  <h3 className="font-bold text-sm">{p.judul}</h3>
-                  <p className="text-xs text-neutral-700 flex-1">{p.isi}</p>
-                  <button type="button" className={`rt-btn ${p.jalur === 'ai' ? 'rt-btn-primary' : ''}`} onClick={() => mulai(p.jalur)}>{p.tombol}</button>
-                </article>
-              ))}
-            </div>
+            {PILIHAN.filter((p) => p.jalur === cara).map((p) => (
+              <article key={p.jalur} role="tabpanel" className="rt-card p-3 flex flex-col gap-2">
+                <h3 className="font-bold text-sm">{p.judul}</h3>
+                <p className="text-xs text-neutral-700">{p.isi}</p>
+                <button type="button" className="rt-btn rt-btn-primary self-start" onClick={() => mulai(p.jalur)}>{p.tombol}</button>
+              </article>
+            ))}
+            </>}
             <p className="text-[11px] text-neutral-600">AI hanya menyusun teks. Aplikasi memeriksa jawabannya dan membuat HTML yang aman; kode dari AI tidak pernah dijalankan.</p>
           </section>
         ) : (

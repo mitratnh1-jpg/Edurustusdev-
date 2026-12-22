@@ -1,12 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { Image as ImageIcon, Upload } from 'lucide-react';
 import { PrintConfig } from '../../types';
-import { APP_LOGO_URL, parseLogoEmbed } from '../../utils/printConfig';
+import { APP_LOGO_URL, GARUDA_LOGO_URL, parseLogoEmbed, SMK_LOGO_URL, TUT_WURI_LOGO_URL } from '../../utils/printConfig';
 import { modePro, unggahLogo } from '../../utils/logoUpload';
 
 type FieldChange = (field: keyof PrintConfig, value: PrintConfig[keyof PrintConfig]) => void;
 
-export type LogoPreset = 'tutwuri' | 'smkbisa' | 'garuda' | 'applogo' | 'empty';
+export type LogoPreset = 'tutwuri' | 'garuda' | 'smk' | 'applogo' | 'empty';
 
 interface LogoEmbedTabProps {
   formData: PrintConfig;
@@ -28,14 +28,14 @@ const LogoPreviewBox: React.FC<{ url: string }> = ({ url }) => {
   return <img src={url} alt="Pratinjau logo sekolah" className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 };
 
-const PRESETS: [LogoPreset, string][] = [['tutwuri', 'Tut Wuri Handayani'], ['garuda', 'Garuda Pancasila'], ['smkbisa', 'SMK BISA'], ['applogo', 'Logo Hadir']];
+const PRESETS: [LogoPreset, string, string][] = [['tutwuri', 'Tut Wuri Handayani', TUT_WURI_LOGO_URL], ['garuda', 'Garuda Pancasila', GARUDA_LOGO_URL], ['smk', 'SMK Bermutu', SMK_LOGO_URL], ['applogo', 'Logo Hadir', APP_LOGO_URL]];
 
 export const LogoEmbedTab: React.FC<LogoEmbedTabProps> = ({ formData, parsedLogo, onChange, onPreset }) => {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const url = parsedLogo.type === 'img' ? parsedLogo.content : '';
-  const lama = /^https?:\/\//i.test(url) && !url.startsWith(location.origin + '/media/edu/') && !url.includes('wikimedia') && !url.includes('wikipedia');
+  const lama = /^https?:\/\//i.test(url) && !url.startsWith(location.origin + '/media/edu/');
   const pilih = async (f?: File) => {
     if (!f) return;
     setBusy(true); setMsg('');
@@ -66,9 +66,9 @@ export const LogoEmbedTab: React.FC<LogoEmbedTabProps> = ({ formData, parsedLogo
         <div>
           <span className="text-[11px] font-bold text-slate-700 block mb-1.5">Atau pakai lambang bawaan</span>
           <div className="flex flex-wrap gap-2">
-            {PRESETS.map(([k, t]) => (
+            {PRESETS.map(([k, t, src]) => (
               <button key={k} type="button" onClick={() => onPreset(k)} className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-[#e5e0da] text-[11px] font-bold text-slate-900 flex items-center gap-1.5">
-                {k === 'applogo' && <img src={APP_LOGO_URL} alt="" className="w-4 h-4 object-contain" />}{t}
+                <img src={src} alt="" className="h-4 w-auto max-w-[2rem] object-contain" />{t}
               </button>
             ))}
           </div>

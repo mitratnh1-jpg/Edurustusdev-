@@ -412,7 +412,7 @@ export function MysteryIsland3D({
     const avMeta = AVATAR_OPTIONS.find(a => a.id === avatarRef.current) || AVATAR_OPTIONS[0];
     const avatarProfile = getAvatarProfile();
     const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat, {
-      skinTone: avatarProfile.skinTone, ageGroup: avatarProfile.ageGroup, gender: avatarProfile.gender,
+      skinTone: avatarProfile.skinTone, ageGroup: avatarProfile.ageGroup, gender: avatarProfile.gender, karakter: avatarProfile.karakter,
     });
     let px = layout.spawnPos.x;
     let pz = layout.spawnPos.z;
@@ -654,11 +654,26 @@ export function MysteryIsland3D({
       explorer.bodyGroup.scale.z = THREE.MathUtils.damp(explorer.bodyGroup.scale.z, 1, 11, dt);
 
       const blinkMod = elapsed % 4.3;
-      const faceExpression = !grounded ? 'surprised' : movingSpeed > 0.2 ? 'focused' : 'happy';
-      const eyeTargetY = blinkMod > 4.14 ? 0.1 : faceExpression === 'surprised' ? 1.12 : 1;
-      const mouthTargetY = faceExpression === 'surprised' ? 1.65 : faceExpression === 'focused' ? 0.72 : 1;
-      explorer.eyeGroup.scale.y = THREE.MathUtils.damp(explorer.eyeGroup.scale.y, eyeTargetY, 26, dt);
-      explorer.mouth.scale.y = THREE.MathUtils.damp(explorer.mouth.scale.y, mouthTargetY, 12, dt);
+      const faceExpression = cheering ? 'gembira' : hurting ? 'sedih' : !grounded ? 'surprised' : movingSpeed > 0.2 ? 'focused' : 'happy';
+      const blink = blinkMod > 4.14 && faceExpression !== 'gembira';
+      const eyeTargetY = blink ? 0.1 : faceExpression === 'surprised' ? 1.15 : faceExpression === 'gembira' ? 0.7 : faceExpression === 'sedih' ? 0.82 : 1;
+      const mouthTargetY = faceExpression === 'surprised' ? 1.65 : faceExpression === 'gembira' ? 1.35 : faceExpression === 'sedih' ? -0.8 : faceExpression === 'focused' ? 0.72 : 1;
+      const mouthTargetX = faceExpression === 'gembira' ? 1.3 : faceExpression === 'sedih' ? 0.8 : faceExpression === 'surprised' ? 0.95 : 1;
+      const mouthLift = faceExpression === 'sedih' ? 0.15 : 0.18;
+      const browLift = faceExpression === 'surprised' ? 0.045 : faceExpression === 'gembira' ? 0.025 : faceExpression === 'sedih' ? 0.012 : faceExpression === 'focused' ? -0.012 : 0;
+      const browTilt = faceExpression === 'sedih' ? 0.32 : faceExpression === 'focused' ? -0.18 : 0.08;
+      const cheekTarget = faceExpression === 'gembira' ? 1.35 : faceExpression === 'sedih' ? 0.8 : 1;
+      explorer.eyeGroup.scale.y = THREE.MathUtils.damp(explorer.eyeGroup.scale.y, eyeTargetY, blink ? 26 : 10, dt);
+      explorer.mouth.scale.y = THREE.MathUtils.damp(explorer.mouth.scale.y, mouthTargetY, 9, dt);
+      explorer.mouth.scale.x = THREE.MathUtils.damp(explorer.mouth.scale.x, mouthTargetX, 9, dt);
+      explorer.mouth.position.y = THREE.MathUtils.damp(explorer.mouth.position.y, mouthLift, 10, dt);
+      explorer.browL.position.y = THREE.MathUtils.damp(explorer.browL.position.y, 0.375 + browLift, 8, dt);
+      explorer.browR.position.y = explorer.browL.position.y;
+      explorer.browL.rotation.z = THREE.MathUtils.damp(explorer.browL.rotation.z, -browTilt, 8, dt);
+      explorer.browR.rotation.z = -explorer.browL.rotation.z;
+      const pipi = THREE.MathUtils.damp(explorer.cheekL.scale.x, cheekTarget, 6, dt);
+      explorer.cheekL.scale.setScalar(pipi);
+      explorer.cheekR.scale.setScalar(pipi);
 
       const windSpeed = 4.2 + movingSpeed * 8.5 + (grounded ? 0 : 4);
       explorer.scarfTailPivot.rotation.x = 0.22 + movingSpeed * 0.55 + Math.sin(elapsed * windSpeed) * (0.14 + movingSpeed * 0.18);

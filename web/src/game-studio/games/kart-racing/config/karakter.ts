@@ -1,25 +1,29 @@
 import type { KartClass } from './vehicles';
+import { KARAKTER_BERSAMA, KARAKTER_URUT, type KarakterId } from '../../../karakterBersama';
 
-export type KarakterId = 'rutu' | 'kira' | 'arka';
+export type { KarakterId };
 
 export interface Karakter {
   id: KarakterId;
   nama: string;
-  jenjang: string;
+  label: string;
   kartClass: KartClass;
   ciri: string;
 }
 
-export const KARAKTER: Record<KarakterId, Karakter> = {
-  rutu: { id: 'rutu', nama: 'RUTU', jenjang: 'SD', kartClass: 'balanced', ciri: 'Seimbang dan mudah dikendalikan. Cocok untuk pemula.' },
-  kira: { id: 'kira', nama: 'KIRA', jenjang: 'SMP', kartClass: 'speed', ciri: 'Paling cepat dan lincah, tetapi lebih mudah terpental.' },
-  arka: { id: 'arka', nama: 'ARKA', jenjang: 'SMA/SMK', kartClass: 'heavy', ciri: 'Berat dan stabil, kuat saat bersenggolan.' },
+const KELAS: Record<KarakterId, { kartClass: KartClass; ciri: string }> = {
+  rutu: { kartClass: 'balanced', ciri: 'Seimbang dan mudah dikendalikan. Cocok untuk pemula.' },
+  arka: { kartClass: 'heavy', ciri: 'Berat dan stabil, kuat saat bersenggolan.' },
+  kira: { kartClass: 'speed', ciri: 'Paling cepat dan lincah, tetapi lebih mudah terpental.' },
+  dina: { kartClass: 'balanced', ciri: 'Seimbang dengan belok halus. Cocok untuk lintasan berliku.' },
 };
 
-export const KARAKTER_LIST: KarakterId[] = ['rutu', 'kira', 'arka'];
-export const KARAKTER_TAMBAHAN = 'dina';
+export const KARAKTER: Record<KarakterId, Karakter> = Object.fromEntries(
+  KARAKTER_URUT.map(id => [id, { id, nama: KARAKTER_BERSAMA[id].nama, label: KARAKTER_BERSAMA[id].label, ...KELAS[id] }]),
+) as Record<KarakterId, Karakter>;
 
-/** Sheet untuk tiga rival: dua karakter yang tidak dipilih pemain, lalu satu varian warna. */
+export const KARAKTER_LIST: KarakterId[] = KARAKTER_URUT;
+
 export function sheetRival(pemain: KarakterId): string[] {
-  return [...KARAKTER_LIST.filter(k => k !== pemain), KARAKTER_TAMBAHAN];
+  return KARAKTER_LIST.filter(k => k !== pemain);
 }

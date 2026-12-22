@@ -45,11 +45,14 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - `web/public/edu-ruang.js` (dimuat di ketujuh aplikasi):
   - di dalam iframe akun: menandai `html.edu-ruang`, menyembunyikan tautan donasi, dan membuka tautan ke luar aplikasi di jendela atas (aplikasi lain → `/akun/#app/<slug>`);
   - di tingkat atas: bila petunjuk `localStorage edu.ruang` (ditulis `/akun/` hanya untuk akun berbayar, berlaku 30 hari) memuat aplikasi ini dan sesi ada, membuka `/akun/#app/<slug>`. Guru berbayar tidak dikembalikan ke halaman gratis. Tambahkan `?mandiri` untuk tetap membuka versi mandiri.
+- Bilah atas ruang kerja (kecuali Hadir dan SADIRA) memuat tombol **Template** (`#pustaka/template`, bagian Template di Pustaka) dan **Karya** (`#pustaka/saya`, bagian Karya saya). `Pustaka.tsx` membaca bagian dari rute. Di bawah 560 px tombol bilah turun ke baris kedua agar tidak meluap di 320 px.
+- Form di ruang kerja mulai kosong. Game Studio tidak mengisi game contoh (`demo-*`) dan menyembunyikan game contoh yang tersimpan dari jalur Free; saat menyimpan, game contoh itu dikembalikan ke penyimpanan agar jalur Free tetap utuh (`storage.ts`). Assessment Studio mulai tanpa Data Master dan Data Soal contoh; contoh lama yang belum diubah dikosongkan, dan tombol reset menjadi **Kosongkan semua data**. Jalur Free tetap memuat contoh seperti sebelumnya.
+- Footer Game Studio di ruang kerja memakai susunan yang sama dengan studio lain: logo Rutusdev Edu, `developed by @hndx07`, teks `edu-pro`, serta teks `edu-free` dan tombol donasi yang hanya tampil di Free.
 - Header: aplikasi hanya boleh dibingkai oleh domain sendiri (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); `/akun/` sendiri tidak boleh dibingkai (`frame-ancestors 'none'`).
 
 ## Pembedaan paket PRO dan paket Free
 
-- **Game Studio** punya tiga jalur yang dibedakan di server: Paket Free (tanpa akun, 1 game Quiz Racing), Paket PRO (PRO Terbatas untuk PRO Gratis: 4 game 2D berkuota; Paket PRO berbayar: semua game dan ruang kelas), dan Paket Khusus Game (`gamesolo`, `gameclass`, belum dijual). Rincian di `docs/GAME-STUDIO.md`.
+- **Game Studio** punya tiga jalur yang dibedakan di server: Paket Free (tanpa akun, semua game 2D, unduh HTML), Paket PRO (PRO Terbatas untuk PRO Gratis: 4 game 2D berkuota; Paket PRO berbayar: semua game dan ruang kelas), dan Paket Khusus Game (`gamesolo`, `gameclass`, belum dijual). Rincian di `docs/GAME-STUDIO.md`.
 - Istilah tetap di semua tools: **Paket PRO** (terintegrasi di Akun Rutusdev Edu, termasuk **PRO Gratis** berkuota) dan **Paket Free** (aplikasi mandiri). Selain nama "PRO Gratis", kata "gratis" tidak dipakai di halaman PRO. Di katalog dan kartu paket dipakai "Paket PRO Terintegrasi" dan "Lisensi PRO per Aplikasi".
 - Versi Free di tingkat atas menampilkan bilah `FREE` dari `edu-ruang.js` (tidak tampil di tautan murid yang memakai hash/query, dan tidak dicetak).
 - Di ruang kerja akun, teks berkelas `edu-free` dan tombol donasi (`data-donasi`, tautan `/donasi/`) disembunyikan; teks berkelas `edu-pro` hanya tampil di sana. Bilah atas ruang kerja memberi label `PRO`.
@@ -305,6 +308,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 ## Tautan murid (`/s/:id`)
 
 - Semua studio PRO memakai kartu bersama `EDU_CLOUD.share()` dari `web/public/edu-cloud.js`; studio React memakai pembungkus `web/src/perangkat-ajar/workflow/TautanMurid.tsx`.
+- Panduan lipat **Cara murid mengerjakan (5 langkah)** dengan gambar kecil (Buat tautan, Bagikan, Murid membuka, Kerjakan dan kirim, Lihat nilai) tampil di atas kartu, gaya sama dengan tutorial Game Studio. Terbuka pertama kali; status buka/tutup disimpan di `localStorage['edu.alur.murid']`. Karena kartu ini dipakai bersama, panduan muncul di LKPD (Worksheet Studio), Quiz Studio, dan slide materi (`alurMurid` di `web/public/edu-cloud.js`).
 - Kartu: Buat/Perbarui tautan murid, Salin tautan, Bagikan ke WhatsApp, Bagikan lainnya (`navigator.share`), QR otomatis + Unduh QR, Hapus tautan.
 - Worksheet: id tautan disimpan di lembar (`ws.page`). Quiz: `localStorage` `edu.quizstudio.pages` per id kuis. Slide materi: `localStorage` `edu.pages.slide` per kunci unit.
 - Pengumpul dibuat otomatis lalu dipakai ulang (`edu.ws.procol`, `edu.quizstudio.procol`). Quiz mendaftarkan kunci jawaban sebelum unggah; bila token admin tidak cocok, token baru diminta lewat `POST /api/edu/collectors/:id/token` lalu dicoba sekali lagi.
@@ -363,7 +367,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 ## Penyederhanaan tombol Hadir
 
-- Logo kop cetak tidak lagi memakai URL. Guru menekan **Unggah logo**; gambar dikompres otomatis (WebP, sisi maksimal 512 px dan di bawah 40 KB di PRO, diunggah ke R2 lewat `/api/edu/files`; di luar PRO sisi maksimal 256 px dan di bawah 20 KB, disimpan sebagai data URL di peramban). Lambang bawaan (Tut Wuri, Garuda, SMK BISA, Logo Hadir) tetap ada. Tombol **Lepas logo** merah dan meminta konfirmasi. `parseLogoEmbed` kini menerima data URL raster (webp/jpeg/png base64, maks. 60.000 karakter); SVG dan HTML tetap ditolak. Logo lama berupa tautan tetap tampil dengan catatan agar diganti.
+- Logo kop cetak tidak lagi memakai URL. Guru menekan **Unggah logo**; gambar dikompres otomatis (WebP, sisi maksimal 512 px dan di bawah 40 KB di PRO, diunggah ke R2 lewat `/api/edu/files`; di luar PRO sisi maksimal 256 px dan di bawah 20 KB, disimpan sebagai data URL di peramban). Lambang bawaan: Tut Wuri Handayani, Garuda Pancasila, SMK Bermutu untuk Indonesia, dan Logo Hadir. Tiga lambang pertama adalah berkas lokal `web/public/brand/kop/*.png` (PNG 320–480 px, dari gambar yang diberikan pemilik), tanpa tautan luar; preset SMK BISA buatan sendiri diganti logo SMK Bermutu. Kop lama yang masih menyimpan tautan Wikipedia Tut Wuri atau SVG Garuda lama otomatis diganti berkas lokal saat dimuat (`logoLama` di `hadir/utils/printConfig.ts`), SVG SMK BISA lama dilepas. Uji: `npm run test:logo`. Tombol **Lepas logo** merah dan meminta konfirmasi. `parseLogoEmbed` kini menerima data URL raster (webp/jpeg/png base64, maks. 60.000 karakter); SVG dan HTML tetap ditolak. Logo lama berupa tautan tetap tampil dengan catatan agar diganti.
 - Tombol **Simpan Cloud** di Presensi, Nilai, Jurnal, Murid, dan Kas dihapus karena data sudah tersimpan otomatis (tombol itu hanya memunculkan notifikasi).
 - **Link Publik** di tiga tab digabung menjadi satu menu **Tautan wali murid** di menu samping. Fitur ini kemudian dihapus seluruhnya (lihat `docs/HADIR.md`, bagian Penghapusan tautan wali murid).
 - Pengaturan kelas hanya lewat pemilih kelas di bilah atas (tombol Ganti/Kelola di menu samping dihapus).
@@ -379,6 +383,27 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Detail host, blokir Worker, dan langkah manual di `docs/play-store.md`.
 - Google Play Billing (khusus app, mati secara bawaan): `edu.play_products`, `edu.play_purchases`, `edu.play_intents` (niat beli terikat akun), `edu.subscriptions.source = 'google_play'`, RPC `server_play`, rute `/api/edu/play/*`. Hak akses tetap dari `edu.entitlement()`. Detail dan langkah menyalakan di `docs/play-store.md`.
 - Di app tidak ada versi Free mandiri: hanya PRO Gratis terbatas dan PRO berbayar lewat Google Play.
+
+## Keamanan dan skala (1000 guru bersamaan)
+
+- **Gerbang kode salah per IP** (`noteMiss`, `missBlocked` di `worker/util.ts`, binding `RATE_LIMITER_MISS` 60/menit): pengumpul tidak ditemukan, token admin salah, sesi atau token kuis salah, halaman `/s/` tidak ada, dan token login yang ditolak layanan akun dihitung per IP. Melewati batas, IP itu ditolak 60 detik sebelum menyentuh D1, R2, atau layanan akun. Halaman `/s/` yang tidak ada di-cache 60 detik.
+- **Jatah kuis tidak bisa dihabiskan dengan banjir tombol Mulai:** pengerjaan yang dimulai tetapi belum dikirim dihitung per nama + kelas unik, dan paling banyak memakan 20% jatah bulanan. Bila jumlahnya melewati jatah + 50, Mulai ditolak sementara (batas jumlah baris D1).
+- **Cadangan di R2:** isi cadangan baru disimpan di `edu/docs/<uid>/<app>/<slot>.gz`, D1 hanya menyimpan metadata (`body` kosong). Cadangan lama tetap terbaca dari D1 dan pindah ke R2 saat disimpan ulang. Hapus cadangan dan hapus akun ikut menghapus objek R2. Biaya: cadangan R2 dihitung di kartu Penyimpanan R2.
+- **Hasil kiriman dipangkas** paling besar 48 KB per jawaban (`fitResult`): teks jawaban dipendekkan bertahap, lalu baris dikurangi, dan hasil diberi tanda `trimmed`. Kiriman di atas 150 KB tetap ditolak seperti sebelumnya.
+- **Cache hak akses:** hasil `entitlement()` disimpan 30 detik di memori isolate (selain cache D1 10 menit). Perubahan dari admin langsung berlaku di isolate yang menerimanya; isolate lain menyusul paling lama 30 detik.
+- **Rekonsiliasi R2:** pembersihan objek yatim kini hanya menyentuh berkas datar `edu/<key>`. Sebelumnya halaman `/s/` (`edu/pages/`) ikut terhapus setelah 24 jam; tautan murid yang sudah hilang dipulihkan dengan menerbitkan ulang dari studio (alamatnya tetap sama).
+- **Database cloud:** migrasi `20270103000000_edu_keamanan_skala.sql` menulis ulang kebijakan RLS menjadi `(select auth.uid())` (dievaluasi sekali per kueri, makna tetap), menambah batas panjang teks Hadir (`NOT VALID`, data lama tidak diperiksa), dan aksi `health` pada `server_edu_report`. Uji: `supabase/tests/edu_keamanan_skala.sql`.
+- **Batas yang tetap ada:** nilai Worksheet dan materi dihitung di peramban murid (kunci jawaban ada di halaman), jadi murid yang paham teknis bisa mengirim nilai palsu; kuis Quiz Studio dinilai di server. D1 adalah satu database dengan batas 10 GB dan kueri berurutan; pantau di panel Kesehatan server.
+
+## Panel Kesehatan server
+
+- `GET /api/admin/edu/health` (`worker/health.ts`), tampil di bagian atas laporan Edu PRO (`web/src/admin/EduHealth.tsx`).
+- **D1:** ukuran database (dari `meta.size_after` atau analitik Cloudflare) terhadap 10 GB, jumlah jawaban, sesi game, cadangan yang masih di D1, tautan murid, dan aktivitas 24 jam.
+- **Database cloud:** ukuran database, 12 tabel terbesar, koneksi terhadap `max_connections`, kueri aktif terlama, rasio cache, jumlah akun dan pendaftar 24 jam, lewat `server_edu_report('health')` (hanya service_role).
+- **Cloudflare (opsional):** permintaan dan galat Worker, CPU p99, kueri dan baris D1, ukuran D1, serta isi R2 selama 24 jam lewat GraphQL Analytics, disimpan 5 menit per isolate. Aktifkan dengan API token berizin **Account Analytics: Read** saja: `npx wrangler secret put CF_ANALYTICS_TOKEN` dan `npx wrangler secret put CF_ACCOUNT_ID`. `D1_DATABASE_ID` dan `R2_BUCKET` ada di `vars`.
+- **Ambang:** D1 ≥ 70% peringatan, ≥ 85% kritis; koneksi database cloud ≥ 80%; galat Worker > 2%; kueri aktif ≥ 30 detik; rasio cache < 95%; ≥ 300 pendaftar per hari; > 5000 kuis dimulai belum dikirim.
+- **Peringatan harian:** cron 02.00 WIB menulis satu notifikasi `health` per hari ke lonceng admin bila status bukan Sehat.
+- **Tidak terpantau dari panel:** tagihan, egress, dan MAU database cloud butuh token akses pribadi akun penyedia yang berhak penuh atas semua proyek, jadi sengaja tidak disimpan di Worker. Pasang batas belanja dan notifikasi pemakaian di dasbor penyedia.
 
 ## Hapus akun
 

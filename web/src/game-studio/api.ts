@@ -81,12 +81,17 @@ async function reqJson<T>(
     ...((init.headers as Record<string, string>) || {}),
   };
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
-  const res = await fetch(`/api/game/${path}`, { ...init, headers });
+  let res: Response;
   let data: Record<string, unknown> | null = null;
-  try {
-    data = (await res.json()) as Record<string, unknown>;
-  } catch {
-    data = null;
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(`/api/game/${path}`, { ...init, headers });
+    try {
+      data = (await res.json()) as Record<string, unknown>;
+    } catch {
+      data = null;
+    }
+    if (res.status !== 409 || data?.error !== 'busy' || attempt >= 2) break;
+    await new Promise(r => setTimeout(r, 200 + Math.random() * 300));
   }
   if (!res.ok) {
     const code = String(data?.error || 'error');

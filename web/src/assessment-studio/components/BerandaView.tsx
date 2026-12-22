@@ -176,7 +176,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           className="text-sm font-bold text-rose-700 hover:text-rose-900 flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-rose-50 min-h-10"
         >
           <RotateCcw className="w-4 h-4" />
-          <span>Kembalikan ke data contoh</span>
+          <span>{(window as Window & { EDU_RUANG?: boolean }).EDU_RUANG ? 'Kosongkan semua data' : 'Kembalikan ke data contoh'}</span>
         </button>
       </section>
     </div>

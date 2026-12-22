@@ -40,6 +40,7 @@
   /* ---------- Komponen baru ---------- */
   .rt-card { background: #fff; border: 1px solid var(--rt-line); border-radius: 12px; }
   .rt-card-sand { background: var(--rt-sand); border: 1px solid var(--rt-line); border-radius: 12px; }
+  .rt-card-biru { background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 12px; }
 
   .rt-pill {
     display: inline-flex; align-items: center; gap: 6px;

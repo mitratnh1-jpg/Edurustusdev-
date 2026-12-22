@@ -17,7 +17,7 @@ import {
   kopKontak,
   titimangsa,
   parseLogoEmbed,
-  TUT_WURI_LOGO_SVG,
+  TUT_WURI_LOGO_URL,
 } from '../utils/printConfig';
 import { tglAngka, tglPanjang } from '../../lib/tanggal';
 
@@ -145,7 +145,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
     }
     return (
       <img
-        src={TUT_WURI_LOGO_SVG}
+        src={TUT_WURI_LOGO_URL}
         alt="Logo Tut Wuri"
         className="max-w-[70px] max-h-[70px] sm:max-w-[78px] sm:max-h-[78px] object-contain mx-auto"
       />
@@ -154,7 +154,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
 
   const renderTutWuriLogo = () => (
     <img
-      src={TUT_WURI_LOGO_SVG}
+      src={TUT_WURI_LOGO_URL}
       alt="Lambang Tut Wuri Handayani"
       className="max-w-[70px] max-h-[70px] sm:max-w-[78px] sm:max-h-[78px] object-contain mx-auto"
     />

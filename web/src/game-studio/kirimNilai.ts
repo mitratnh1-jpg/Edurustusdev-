@@ -1,7 +1,25 @@
 import { normEmail, normGrup, normWa, urlExec } from '../perangkat-ajar/materi/utils/kirimHasil';
 import { WORLD_THEMES } from './campaign';
-import { BIOMES, VEHICLE_OPTIONS } from './templates';
-import type { CampaignConfig, CampaignLevel, CampaignReward, CampaignWorld, DifficultyLevel, GameRecord, GameTheme, Mission, RaceVehicle, WorldThemeId } from './types';
+import { GENRES_2D } from './access';
+import { BIOMES, buildAutoStars, VEHICLE_OPTIONS } from './templates';
+import type { CampaignConfig, CampaignLevel, CampaignReward, CampaignWorld, DifficultyLevel, GameGenre, GameRecord, GameTheme, Mission, RaceVehicle, SortItem, SortMode, StarItem, WorldThemeId } from './types';
+
+export const NAMA_GENRE_2D: Record<string, string> = {
+  platform: 'Adventure Quest',
+  'sort-match': 'Sort & Match',
+  'mystery-escape': 'Mystery Escape',
+  'quiz-racing': 'Quiz Racing',
+};
+
+export const bisaMandiri = (genre: GameGenre | undefined) => GENRES_2D.includes(genre || 'platform');
+const genre2d = (v: unknown, d: GameGenre = 'quiz-racing'): GameGenre => (GENRES_2D as unknown[]).includes(v) ? v as GameGenre : d;
+const TEMPLATE_GENRE: Record<string, string> = {
+  platform: 'tpl-hutan',
+  'sort-match': 'tpl-sort-jaringan',
+  'mystery-escape': 'tpl-escape-lab',
+  'quiz-racing': 'tpl-race-english',
+};
+const SORT_MODES: SortMode[] = ['classic', 'timed', 'challenge'];
 
 export interface KirimGame {
   namaGuru: string;
@@ -106,7 +124,8 @@ function rapikanMisi(raw: unknown, i: number): Mission | null {
     points: intIn(m.points, 10, 1000, 100),
     explanation: clip(m.explanation, 280),
     hint: clip(m.hint, 200) || undefined,
-    x: intIn(m.x, 0, 4000, 500 + i * 400),
+    category: clip(m.category, 60) || undefined,
+    x: intIn(m.x, 0, 12000, 500 + i * 400),
     y: intIn(m.y, 0, 2000, 520),
   };
 }
@@ -144,10 +163,13 @@ function rapikanKampanye(raw: unknown, missions: Mission[]): CampaignConfig | un
         levelId: SAFE_ID.test(String(l.levelId)) ? String(l.levelId) : `${worldId}-l${li + 1}`,
         title: clip(l.title, 60) || `Level ${li + 1}`,
         missionBrief: clip(l.missionBrief, 200),
-        genre: 'quiz-racing',
+        genre: genre2d(l.genre),
         questionIds: ids,
         rewardStars: intIn(l.rewardStars, 1, 5, 3),
         raceVehicle: VEHICLE_OPTIONS.some(v => v.id === l.raceVehicle) ? l.raceVehicle as RaceVehicle : 'mobil',
+        ...(l.difficulty === 'easy' || l.difficulty === 'medium' || l.difficulty === 'hard' ? { difficulty: l.difficulty } : {}),
+        ...(SORT_MODES.includes(l.sortMode as SortMode) ? { sortMode: l.sortMode as SortMode } : {}),
+        ...(l.escapeLives !== undefined ? { escapeLives: intIn(l.escapeLives, 1, 9, 3) } : {}),
         ...(l.isFinalMission ? { isFinalMission: true } : {}),
       });
     });
@@ -185,8 +207,15 @@ function rapikanKampanye(raw: unknown, missions: Mission[]): CampaignConfig | un
 }
 
 export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, unknown> {
+  const cfg = game.config;
+  const g = genre2d(cfg.genre || game.genre, 'platform');
   return {
     v: 1,
+    g,
+    ww: cfg.worldWidth,
+    ...(g === 'platform' && cfg.stars?.length ? { st: cfg.stars.map(x => ({ id: x.id, x: x.x, y: x.y, value: x.value })) } : {}),
+    ...(g === 'sort-match' ? { sm: cfg.sortMode || 'classic', sc: cfg.sortCategories || [], si: (cfg.sortItems || []).map(it => ({ id: it.id, label: it.label, categoryIndex: it.categoryIndex ?? 0, points: it.points, explanation: it.explanation || '' })) } : {}),
+    ...(g === 'mystery-escape' && cfg.escapeLives ? { el: cfg.escapeLives } : {}),
     t: game.title,
     s: game.subject,
     k: game.className,
@@ -205,6 +234,9 @@ export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, un
       points: m.points,
       explanation: m.explanation || '',
       hint: m.hint || '',
+      ...(m.category ? { category: m.category } : {}),
+      x: m.x,
+      y: m.y,
     })),
     c: kirim,
   };
@@ -233,19 +265,45 @@ export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: Kir
   const difficulty: DifficultyLevel = raw.d === 'easy' || raw.d === 'hard' ? raw.d : 'medium';
   const now = new Date().toISOString();
   const campaign = rapikanKampanye(raw.cp, missions);
+  const genre = genre2d(raw.g);
+  const worldWidth = intIn(raw.ww, 1200, 12000, Math.max(1950, 600 + missions.length * 420));
+  const stars: StarItem[] = genre !== 'platform' ? [] : Array.isArray(raw.st) && raw.st.length
+    ? (raw.st as unknown[]).slice(0, 80).map((x, i) => {
+        const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+        return { id: SAFE_ID.test(String(o.id)) ? String(o.id) : `s${i + 1}`, x: intIn(o.x, 0, 12000, 300 + i * 200), y: intIn(o.y, 0, 2000, 420), value: intIn(o.value, 1, 100, 10) };
+      })
+    : buildAutoStars(worldWidth, missions);
+  const sortCategories = genre === 'sort-match' && Array.isArray(raw.sc) ? (raw.sc as unknown[]).map(c => clip(c, 40)).filter(Boolean).slice(0, 4) : [];
+  const sortItems: SortItem[] = genre === 'sort-match' && Array.isArray(raw.si)
+    ? (raw.si as unknown[]).slice(0, 40).map((x, i) => {
+        const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+        return { id: SAFE_ID.test(String(o.id)) ? String(o.id) : `it${i + 1}`, label: clip(o.label, 80), categoryIndex: intIn(o.categoryIndex, 0, Math.max(0, sortCategories.length - 1), 0), points: intIn(o.points, 10, 1000, 100), explanation: clip(o.explanation, 280) };
+      }).filter(it => it.label)
+    : [];
   return {
     game: {
       id: 'tautan-murid',
-      templateId: 'tpl-race-english',
-      genre: 'quiz-racing',
-      title: clip(raw.t, 80) || 'Quiz Racing',
+      templateId: TEMPLATE_GENRE[genre],
+      genre,
+      title: clip(raw.t, 80) || NAMA_GENRE_2D[genre],
       subject: clip(raw.s, 50),
       className: clip(raw.k, 30),
       instructions: clip(raw.i, 300),
       theme,
       durationMin: 15,
       status: 'published',
-      config: { genre: 'quiz-racing', theme, worldWidth: 1950, missions, stars: [], raceVehicle: vehicle, difficulty, ...(campaign ? { campaign } : {}) },
+      config: {
+        genre,
+        theme,
+        worldWidth,
+        missions,
+        stars,
+        raceVehicle: vehicle,
+        difficulty,
+        ...(genre === 'sort-match' ? { sortMode: SORT_MODES.includes(raw.sm as SortMode) ? raw.sm as SortMode : 'classic', ...(sortCategories.length >= 2 && sortItems.length ? { sortCategories, sortItems } : {}) } : {}),
+        ...(genre === 'mystery-escape' ? { escapeLives: intIn(raw.el, 1, 9, 3) } : {}),
+        ...(campaign ? { campaign } : {}),
+      },
       createdAt: now,
       updatedAt: now,
     },

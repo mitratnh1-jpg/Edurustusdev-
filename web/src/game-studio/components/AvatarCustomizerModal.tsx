@@ -2,14 +2,10 @@ import { useEffect, useState } from 'react';
 import { Check, Lock, X } from 'lucide-react';
 import {
   AVATAR_ACCESSORIES,
-  AVATAR_GENDER_OPTIONS,
-  AVATAR_STYLE_OPTIONS,
   type AvatarAccessoryId,
   type AvatarAgeGroup,
   type AvatarSkinTone,
-  type AvatarGender,
   type AvatarProfile,
-  type AvatarStyle,
   getAvatarProfile,
   saveAvatarProfile,
   subscribeAvatarProfile,
@@ -19,6 +15,7 @@ import { AVATAR_OPTIONS } from '../templates';
 import type { AvatarId } from '../types';
 import { CharacterCompanion } from './CharacterCompanion';
 import { MasteryProgressPanel } from './MasteryBadges';
+import { KARAKTER_BERSAMA, KARAKTER_URUT, kepalaKarakter } from '../karakterBersama';
 
 interface AvatarCustomizerModalProps {
   avatarId: AvatarId;
@@ -70,14 +67,6 @@ export function AvatarCustomizerModal({
     return subscribeAvatarProfile(setProfile);
   }, []);
 
-  function updateGender(gender: AvatarGender) {
-    setProfile(saveAvatarProfile({ gender }));
-  }
-
-  function updateStyle(style: AvatarStyle) {
-    setProfile(saveAvatarProfile({ style }));
-  }
-
   function updateAccessory(accessory: AvatarAccessoryId) {
     if (!profile.unlockedAccessories.includes(accessory)) return;
     setProfile(saveAvatarProfile({ accessory }));
@@ -99,7 +88,7 @@ export function AvatarCustomizerModal({
               Sistem Avatar Bersama
             </p>
             <h2 id="gs-avatar-title" className="text-lg sm:text-xl font-black text-[#0f2942] mt-0.5">
-              Kustomisasi Karakter Petualang
+              Pilih dan Atur Karakter
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               Karakter yang sama digunakan di Adventure, Escape, Sort &amp; Match, Quiz Racing, Kart Racing, dan Mystery Island 3D.
@@ -120,6 +109,7 @@ export function AvatarCustomizerModal({
             <div className="rounded-2xl bg-white/80 border border-sky-200 p-2 shadow-sm">
               <CharacterCompanion
                 avatarId={avatarId}
+                karakter={profile.karakter}
                 gender={profile.gender}
                 style={profile.style}
                 accessory={profile.accessory}
@@ -171,58 +161,31 @@ export function AvatarCustomizerModal({
 
           <div className="space-y-4 min-w-0">
             <div className="space-y-1.5">
-              <span className="block text-xs font-black text-[#0f2942]">Karakter Utama</span>
-              <div className="grid grid-cols-2 gap-2">
-                {AVATAR_GENDER_OPTIONS.map(opt => {
-                  const active = profile.gender === opt.id;
+              <span className="block text-xs font-black text-[#0f2942]">Pilih Karakter</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {KARAKTER_URUT.map(id => {
+                  const k = KARAKTER_BERSAMA[id];
+                  const active = profile.karakter === id;
                   return (
                     <button
-                      key={opt.id}
+                      key={id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => updateGender(opt.id)}
-                      className={`min-h-[54px] rounded-2xl border-2 px-3 py-2 text-left transition-all flex items-center justify-between gap-2 ${
+                      onClick={() => setProfile(saveAvatarProfile({ karakter: id }))}
+                      className={`min-w-0 rounded-2xl border-2 p-2 text-center transition-all ${
                         active
                           ? 'border-[#0284c7] bg-sky-50 text-[#0f2942] shadow-xs'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-black">{opt.label}</span>
-                        <span className="block text-[11px] text-slate-600 truncate">{opt.tagline}</span>
-                      </span>
-                      {active && <Check className="w-4 h-4 text-[#0284c7] shrink-0" />}
+                      <img src={kepalaKarakter(id)} alt="" width={64} height={64} loading="lazy" className="mx-auto h-16 w-16 object-contain" />
+                      <span className="flex items-center justify-center gap-1 text-sm font-black">{k.nama}{active && <Check className="w-4 h-4 text-[#0284c7] shrink-0" />}</span>
+                      <span className="block text-[11px] text-slate-600 leading-tight break-words">{k.label}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-xs font-black text-[#0f2942]">Desain Karakter</span>
-              <div className="grid grid-cols-2 gap-2">
-                {AVATAR_STYLE_OPTIONS.map(st => {
-                  const active = profile.style === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => updateStyle(st.id)}
-                      className={`min-h-[52px] rounded-2xl border-2 px-3 py-2 text-left transition-all ${
-                        active
-                          ? 'border-emerald-600 bg-emerald-50 text-[#0f2942]'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className="block text-sm font-black">{st.label}</span>
-                      <span className="block text-[11px] text-slate-600 line-clamp-1">
-                        {profile.gender === 'perempuan' ? st.perempuanDesc : st.lakiDesc}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="text-[11px] text-slate-600">{KARAKTER_BERSAMA[profile.karakter].ciri}</p>
             </div>
 
             <div className="space-y-1.5">
