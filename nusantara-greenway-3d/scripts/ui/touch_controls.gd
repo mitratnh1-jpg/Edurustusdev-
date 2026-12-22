@@ -83,7 +83,7 @@ func _bangun_bilah_atas() -> void:
 func _segarkan_teks() -> void:
 	tombol_mode.text = kontrol.nama_mode()
 	label_sensitivitas.text = "Sens %.1f" % sensitivitas
-	tombol_grafik.text = "Grafik: Hemat" if hemat else "Grafik: Tinggi"
+	tombol_grafik.text = KualitasAdaptif.nama_mode()
 	tombol_suara.text = "Suara: Hidup" if suara_aktif else "Suara: Mati"
 
 func _ganti_mode() -> void:
@@ -93,21 +93,10 @@ func _ganti_mode() -> void:
 	kanvas.queue_redraw()
 
 func _ganti_grafik() -> void:
-	hemat = not hemat
-	terapkan_grafik(get_viewport(), hemat)
+	KualitasAdaptif.atur_mode((KualitasAdaptif.mode + 1) % 3, get_viewport())
+	hemat = KualitasAdaptif.mode == KualitasAdaptif.Mode.HEMAT
 	_segarkan_teks()
 	_simpan()
-
-static func terapkan_grafik(vp: Viewport, mode_hemat: bool) -> void:
-	vp.scaling_3d_scale = 0.7 if mode_hemat else 1.0
-	var pohon := vp.get_tree()
-	if pohon == null:
-		return
-	for n in pohon.get_nodes_in_group(GRUP_MATAHARI):
-		var lampu := n as DirectionalLight3D
-		if lampu != null:
-			lampu.shadow_enabled = not mode_hemat
-	Vegetasi.terapkan_hemat(pohon, mode_hemat)
 
 func _ganti_suara() -> void:
 	suara_aktif = not suara_aktif
@@ -127,15 +116,18 @@ func _muat() -> void:
 	sensitivitas = clampf(float(cfg.get_value("kontrol", "sensitivitas", 1.0)), 0.5, 1.5)
 	kontrol.mode = clampi(int(cfg.get_value("kontrol", "mode", DriveInput.Mode.AUTO_GAS)), 0, 2)
 	hemat = bool(cfg.get_value("grafik", "hemat", false))
+	var cadangan := KualitasAdaptif.Mode.HEMAT if hemat else KualitasAdaptif.Mode.OTOMATIS
+	KualitasAdaptif.mode = clampi(int(cfg.get_value("grafik", "mode", cadangan)), 0, 2) as KualitasAdaptif.Mode
 	suara_aktif = bool(cfg.get_value("suara", "aktif", true))
 	AudioServer.set_bus_mute(0, not suara_aktif)
-	terapkan_grafik(get_viewport(), hemat)
+	KualitasAdaptif.terapkan(get_viewport())
 
 func _simpan() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("kontrol", "sensitivitas", sensitivitas)
 	cfg.set_value("kontrol", "mode", kontrol.mode)
-	cfg.set_value("grafik", "hemat", hemat)
+	cfg.set_value("grafik", "hemat", KualitasAdaptif.mode == KualitasAdaptif.Mode.HEMAT)
+	cfg.set_value("grafik", "mode", KualitasAdaptif.mode)
 	cfg.set_value("suara", "aktif", suara_aktif)
 	cfg.save(BERKAS_PENGATURAN)
 

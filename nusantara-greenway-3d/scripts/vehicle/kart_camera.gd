@@ -63,7 +63,7 @@ func _arahkan() -> void:
 	var pusat := _pusat_kart()
 	look_at(pusat + maju * 3.0 + Vector3.UP * 1.4, Vector3.UP)
 
-func _physics_process(dt: float) -> void:
+func _process(dt: float) -> void:
 	if target == null:
 		return
 	if intro_sisa > 0.0:

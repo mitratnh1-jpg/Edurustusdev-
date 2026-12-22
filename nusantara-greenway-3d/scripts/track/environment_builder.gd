@@ -22,6 +22,8 @@ var candi_mesh: MeshInstance3D
 var bukit_candi := PackedVector3Array()
 var pusat_desa := Vector3.ZERO
 var vegetasi: Vegetasi
+var tepian: TepianSungai
+var pulau: PulauMisteri
 var jembatan: Jembatan
 var jembatan_kabel: JembatanKabel
 var asap_gunung: CPUParticles3D
@@ -59,7 +61,22 @@ func bangun(t: TrackBuilder) -> void:
 	zona.append_array(jembatan.hindari)
 	zona.append_array(JalurCandi.zona_bebas(trek))
 	zona.append_array(JelajahCandi.zona_bebas(trek))
+	zona.append_array(DermagaHulu.zona_bebas(trek, jembatan))
 	vegetasi.bangun(trek, zona)
+	var zona_tepi: Array = [Vector3(pusat_desa.x, pusat_desa.z, 48.0), Vector3(pusat_candi.x, pusat_candi.z, 58.0)]
+	zona_tepi.append_array(JalurCandi.zona_bebas(trek))
+	zona_tepi.append_array(JelajahCandi.zona_bebas(trek))
+	zona_tepi.append_array(DermagaHulu.zona_bebas(trek, jembatan))
+	var dermaga := DermagaHulu.rancang(trek, jembatan)
+	for kunci in ["tepi", "ujung", "tambat"]:
+		var q: Vector3 = dermaga[kunci]
+		zona_tepi.append(Vector3(q.x, q.z, 10.0))
+	tepian = TepianSungai.new()
+	add_child(tepian)
+	tepian.bangun(trek, jembatan, vegetasi, zona_tepi)
+	pulau = PulauMisteri.new()
+	add_child(pulau)
+	pulau.bangun(trek, jembatan, vegetasi, tepian)
 
 func _bahan(warna: Color, kasar := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

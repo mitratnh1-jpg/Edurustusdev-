@@ -251,40 +251,57 @@ func _bangun_papan() -> void:
 	var bawah: Vector3 = rancangan["bawah"]
 	var keluar: Vector3 = rancangan["keluar"]
 	var maju: Vector3 = rancangan["maju"]
-	var q := bawah + keluar * 1.4 + maju * 2.6
-	var st := Rakit.baru()
-	Rakit.balok(st, q, q + Vector3.UP * 2.6, 0.14, 0.14, Color("6b4a2b"))
 	var z := -keluar
 	var b := Basis(Vector3.UP.cross(z), Vector3.UP, z)
-	Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 2.25), Vector3(2.9, 0.7, 0.08), Color("7a5230"))
+	var lebar_papan := lebar_teks("CANDI BOROBUDUR", 34, 0.01) + 0.5
+	var sisi := maju * (LEBAR_TANGGA / 2.0 + 0.9 + lebar_papan / 2.0)
+	var q := bawah + keluar * 2.2 + sisi
+	q.y = rancangan["tanah_y"]
+	var st := Rakit.baru()
+	for s: float in [-1.0, 1.0]:
+		var tiang := q + b.x * s * (lebar_papan / 2.0 - 0.2)
+		Rakit.balok(st, tiang, tiang + Vector3.UP * 2.5, 0.12, 0.12, Color("6b4a2b"))
+	Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 2.05), Vector3(lebar_papan, 0.66, 0.1), Color("6e4a2b"))
+	Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 2.42), Vector3(lebar_papan + 0.16, 0.08, 0.16), Color("4a3220"))
 	Rakit.pasang(self, st, Rakit.bahan_warna(0.9))
-	for balik in [false, true]:
-		var l := Label3D.new()
-		l.text = "CANDI BOROBUDUR"
-		l.font_size = 44
-		l.pixel_size = 0.01
-		l.modulate = Color("fff3d6")
-		l.outline_size = 0
-		l.shaded = false
-		l.double_sided = false
-		var bb := b if not balik else b * Basis(Vector3.UP, PI)
-		l.transform = Transform3D(bb, q + Vector3.UP * 2.25 + bb.z * 0.06)
-		add_child(l)
+	_label_dua_muka("CANDI BOROBUDUR", 34, Color("fff3d6"), 0, b, q + Vector3.UP * 2.05, 0.065)
 	var g: Vector3 = rancangan["gerbang"]
 	var arah: Vector3 = rancangan.get("arah_gerbang", Vector3.FORWARD)
 	var bg := Basis(arah.cross(Vector3.UP), Vector3.UP, -arah)
+	var celah := (LEBAR_JALAN / 2.0 + 0.4) * 2.0
+	var lebar_gapura := minf(lebar_teks("KAWASAN CANDI", 40, 0.01) + 0.4, celah - 0.3)
+	var pg := Rakit.baru()
+	var tinggi := 4.3
+	for s: float in [-1.0, 1.0]:
+		var ujung := g + bg.x * s * (lebar_gapura / 2.0 - 0.15)
+		Rakit.balok(pg, ujung + Vector3.UP * (tinggi + 0.3), ujung + Vector3.UP * (tinggi + 1.4), 0.04, 0.04, Color("3b2a1a"))
+	Rakit.kotak(pg, Transform3D(bg, g + Vector3.UP * tinggi), Vector3(lebar_gapura, 0.74, 0.1), Color("5a2e1c"))
+	Rakit.kotak(pg, Transform3D(bg, g + Vector3.UP * (tinggi + 0.34)), Vector3(lebar_gapura + 0.1, 0.07, 0.14), Color("c9a24a"))
+	Rakit.kotak(pg, Transform3D(bg, g + Vector3.UP * (tinggi - 0.34)), Vector3(lebar_gapura + 0.1, 0.07, 0.14), Color("c9a24a"))
+	Rakit.balok(pg, g + bg.x * (-celah / 2.0) + Vector3.UP * (tinggi + 1.4), g + bg.x * (celah / 2.0) + Vector3.UP * (tinggi + 1.4), 0.07, 0.07, Color("3b2a1a"), Vector3.UP)
+	Rakit.pasang(self, pg, Rakit.bahan_warna(0.9))
+	_label_dua_muka("KAWASAN CANDI", 40, Color("fde68a"), 6, bg, g + Vector3.UP * tinggi, 0.065)
+
+static func lebar_teks(teks: String, ukuran: int, piksel: float) -> float:
+	var f := ThemeDB.fallback_font
+	if f == null:
+		return teks.length() * ukuran * 0.62 * piksel
+	return f.get_string_size(teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x * piksel
+
+func _label_dua_muka(teks: String, ukuran: int, warna: Color, garis: int, b: Basis, pos: Vector3, maju_teks: float) -> void:
 	for balik in [false, true]:
 		var l := Label3D.new()
-		l.text = "KAWASAN CANDI"
-		l.font_size = 64
+		l.text = teks
+		l.font_size = ukuran
 		l.pixel_size = 0.01
-		l.modulate = Color("fde68a")
-		l.outline_size = 10
-		l.outline_modulate = Color("3b2a1a")
+		l.modulate = warna
+		l.outline_size = garis
+		l.outline_modulate = Color("2a1a10")
 		l.shaded = false
 		l.double_sided = false
-		var bb := bg if not balik else bg * Basis(Vector3.UP, PI)
-		l.transform = Transform3D(bb, g + Vector3.UP * 6.4 + bb.z * 0.1)
+		l.name = "Papan" + ("B" if balik else "A")
+		var bb := b if not balik else b * Basis(Vector3.UP, PI)
+		l.transform = Transform3D(bb, pos + bb.z * maju_teks)
 		add_child(l)
 
 func _bangun_tabrakan() -> void:
