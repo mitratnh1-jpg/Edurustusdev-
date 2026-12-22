@@ -52,7 +52,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 | M4 | River Adventure: balap perahu ketinting melawan 3 bot dari Dermaga Hulu ke muara, di bawah jembatan lengkung dan jembatan kabel; kotak pertanyaan memberi turbo; batu, kayu hanyut, buaya, ikan toman; perahu bisa rusak dan tenggelam (etape diulang); tepian sungai berliku dan berhias | selesai |
 | M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan, kotak pertanyaan turbo, lumba-lumba, karang, merapat di dermaga pulau | selesai |
 | M6 | Mystery Island: pendaratan, rintangan pulau (kepiting, kelapa jatuh, rawa lumpur, batu bergulir), 4 kotak pertanyaan, 3 keping pengetahuan dengan kuis, rahasia (peti kuno, 5 kerang emas), masuk Gua Misteri dan rekap | selesai |
-| M7 | Gua Misteri: lorong dalam gua, teka-teki, area rahasia | rencana |
+| M7 | Bab 6, Gua Terlarang: lima misi dalam gua ([catatan](GREENWAY-3D-GUA.md)) | selesai |
 
 Catatan teknis tiap milestone ditambahkan ke dokumen ini saat dikerjakan.
 
@@ -349,8 +349,8 @@ Penjelajahan diatur oleh `JelajahPulau` (`scripts/petualangan/jelajah_pulau.gd`)
 2. Setiap cincin memicu sorotan kamera dan info singkat, lalu kuis dari bank soal guru. Jawaban benar memberi +15 XP. Setelah dijawab, keping tercatat sebagai artefak (`keping_prasasti`, `keping_air`, `keping_kristal`).
 3. Setelah tiga keping terkumpul, kamera menyorot gua dan pintu batu turun perlahan. Cahaya toska keluar, dan cincin "?" muncul di mulut gua.
 4. Masuk ke cincin gua memulai adegan akhir. Kamera berpindah ke belakang-samping, dan karakter berjalan sendiri masuk ke mulut gua (`KarakterJalan.arah_paksa`). Layar menggelap, lalu pemain mendapat +60 XP dan progres maju ke babak `pulau`.
-5. Di atas layar hitam muncul rekap **Pulau Misteri selesai!** berisi keping pengetahuan, kotak pertanyaan yang dijawab benar, kerang emas, peti kuno, dan XP. Rekap juga menyebut bahwa petualangan di dalam Gua Misteri menyusul.
-6. Tombol **Jelajahi lagi** menutup rekap. Layar kembali terang, dan karakter berdiri di depan gua menghadap keluar (`JelajahPulau.kembali_dari_gua`), jadi pemain bisa mencari rahasia yang tersisa.
+5. Di atas layar hitam muncul rekap **Pulau Misteri selesai!** berisi keping pengetahuan, kotak pertanyaan yang dijawab benar, kerang emas, peti kuno, dan XP. Rekap juga menawarkan **Masuki gua** untuk memulai Bab 6.
+6. Tombol **Jelajahi pulau** menutup rekap. Layar kembali terang, dan karakter berdiri di depan gua menghadap keluar (`JelajahPulau.kembali_dari_gua`), jadi pemain bisa mencari rahasia yang tersisa.
 
 ![Reruntuhan](img/pulau-reruntuhan.jpg)
 ![Air terjun](img/pulau-air-terjun.jpg)
@@ -360,7 +360,7 @@ Saat berjalan, `KarakterJalan.batas` memakai `PulauMisteri.batasi`. Karakter bis
 
 ![Masuk gua](img/pulau-masuk-gua.jpg)
 
-Isi gua (lorong dalam, teka-teki, area rahasia) belum dikerjakan dan menjadi M7.
+Isi gua adalah Bab 6 dan dijelaskan di [GREENWAY-3D-GUA.md](GREENWAY-3D-GUA.md).
 
 ### Rintangan pulau
 
@@ -420,7 +420,7 @@ Jumlah kerang tampil di teks tujuan. Rahasia yang sudah didapat tersimpan dan ti
 - **Akhir pulau:**
   - karakter berjalan masuk ke mulut gua dan layar menggelap;
   - rekap mencatat kerang dan peti serta menyebut petualangan gua berikutnya;
-  - setelah "Jelajahi lagi", karakter kembali di depan gua dan bisa berjalan.
+  - setelah "Jelajahi pulau", karakter kembali di depan gua dan bisa berjalan.
 
 Gambar dibuat dengan `tests/tangkap_laut.gd`.
 

@@ -41,6 +41,7 @@ func lepas_kendaraan() -> void:
 func _process(dt: float) -> void:
 	if sorotan or perahu == null:
 		super._process(dt)
+		_goyangkan(dt)
 		return
 	tunda_ikut = maxf(tunda_ikut - dt, 0.0)
 	if putar_manual != 0.0:
@@ -63,13 +64,21 @@ func _process(dt: float) -> void:
 		jarak += 2.5
 	var arah := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var tujuan := Transform3D(Basis(), fokus + arah * jarak).looking_at(fokus, Vector3.UP)
-	if guncang_kuat > 0.001:
-		var t := Time.get_ticks_msec() * 0.001
-		var g := guncang_kuat * guncang_kuat
-		tujuan.origin += tujuan.basis * Vector3(sin(t * 47.0) * 0.35 * g, sin(t * 59.0 + 1.3) * 0.28 * g, 0.0)
-		guncang_kuat = maxf(guncang_kuat - dt * 2.2, 0.0)
+	tujuan.origin += tujuan.basis * _getar(dt)
 	if baur < 1.0:
 		baur = minf(baur + dt / lama_baur, 1.0)
 		global_transform = dari.interpolate_with(tujuan, smoothstep(0.0, 1.0, baur))
 	else:
 		global_transform = tujuan
+
+func _getar(dt: float) -> Vector3:
+	if guncang_kuat <= 0.001:
+		return Vector3.ZERO
+	var t := Time.get_ticks_msec() * 0.001
+	var g := guncang_kuat * guncang_kuat
+	guncang_kuat = maxf(guncang_kuat - dt * 2.2, 0.0)
+	return Vector3(sin(t * 47.0) * 0.35 * g, sin(t * 59.0 + 1.3) * 0.28 * g, 0.0)
+
+func _goyangkan(dt: float) -> void:
+	if guncang_kuat > 0.001:
+		global_position += global_basis * _getar(dt)

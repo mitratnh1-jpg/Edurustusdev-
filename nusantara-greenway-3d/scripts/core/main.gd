@@ -41,6 +41,11 @@ var pelayaran: Pelayaran
 var jelajah_pulau: JelajahPulau
 var rintangan_pulau: RintanganPulau
 var rahasia_pulau: RahasiaPulau
+var bab_gua: BabGua
+var udara: WorldEnvironment
+var udara_luar: Environment
+var matahari: DirectionalLight3D
+var tersembunyi: Array[Node3D] = []
 
 func _ready() -> void:
 	Huruf.pasang()
@@ -90,6 +95,8 @@ func _ready() -> void:
 	rahasia_pulau = RahasiaPulau.new()
 	add_child(rahasia_pulau)
 	rahasia_pulau.bangun(lingkungan.pulau)
+	bab_gua = BabGua.new()
+	add_child(bab_gua)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -341,10 +348,11 @@ func _siapkan_lingkungan() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.05
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var matahari := DirectionalLight3D.new()
+	udara_luar = env
+	udara = WorldEnvironment.new()
+	udara.environment = env
+	add_child(udara)
+	matahari = DirectionalLight3D.new()
 	matahari.rotation_degrees = Vector3(-42, -38, 0)
 	matahari.light_color = Color(1.0, 0.95, 0.86)
 	matahari.light_energy = 1.3
@@ -366,6 +374,9 @@ func _bersihkan_jalan() -> void:
 	kamera_jalan = null
 	layar = null
 	mode_jalan = false
+	if bab_gua != null:
+		bab_gua.berhenti()
+		_bawah_tanah(false)
 	if dunia_siap:
 		_atur_tampak("balap")
 	if jalur != null:
@@ -545,6 +556,17 @@ func _loncat_ke(babak: String) -> void:
 			layar.umumkan("Perjalanan dilanjutkan", "Candi sudah dijelajahi. Ikuti papan dan panah kuning ke Dermaga Hulu, lalu tekan NAIK PERAHU.", 5.5)
 		"sungai":
 			_mulai_pelayaran_dari_simpanan()
+		"pulau", "gua":
+			if babak == "pulau" and BabGua.misi_tersimpan(petualangan) in range(1, BabGua.MISI.size()):
+				_mulai_gua()
+				return
+			karakter.batas = pulau.batasi
+			karakter.lantai_y = pulau.y_laut - 4.0
+			kamera_jalan.far = 2400.0
+			_saat_laut_selesai()
+			jelajah_pulau.kembali_dari_gua()
+			jelajah_pulau.pulihkan()
+			_sambut_di_pulau()
 		_:
 			var hadap := atan2(-pulau.arah_dermaga.x, -pulau.arah_dermaga.z)
 			karakter.batas = pulau.batasi
@@ -695,15 +717,98 @@ func _saat_pulau_selesai() -> void:
 	if layar == null or petualangan == null:
 		return
 	var peti := "ditemukan" if petualangan.artefak.has("kompas_kuno") else "belum ditemukan"
-	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKamu melewati kepiting, kelapa jatuh, rawa lumpur, dan batu bergulir, mengumpulkan 3 keping pengetahuan, lalu masuk ke Gua Terlarang.\nKeping pengetahuan: %d/3  ·  Kotak pertanyaan tepat langsung: %d/%d\nKerang emas: %d/%d  ·  Peti kuno: %s\n%s\n\nPetualangan di dalam Gua Terlarang menyusul. Tekan Jelajahi lagi untuk kembali ke pulau dan mencari rahasia yang tersisa." % [Istilah.bab("pulau"), jelajah_pulau.jumlah_keping(), rintangan_pulau.kotak_benar, rintangan_pulau.kotak.size(), rahasia_pulau.kerang_terkumpul(), RahasiaPulau.JUMLAH_KERANG, peti, petualangan.ringkasan()])
-	if not layar.lanjut_ditekan.is_connected(_tutup_panel_akhir):
-		layar.lanjut_ditekan.connect(_tutup_panel_akhir, CONNECT_ONE_SHOT)
+	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKamu melewati kepiting, kelapa jatuh, rawa lumpur, dan batu bergulir, mengumpulkan 3 keping pengetahuan, lalu menemukan Gua Terlarang.\nKeping pengetahuan: %d/3  ·  Kotak pertanyaan tepat langsung: %d/%d\nKerang emas: %d/%d  ·  Peti kuno: %s\n%s\n\nBerikutnya: %s. Lewati lorong gelap, batu runtuh, jurang, dan banjir untuk lolos dari gua." % [Istilah.bab("pulau"), jelajah_pulau.jumlah_keping(), rintangan_pulau.kotak_benar, rintangan_pulau.kotak.size(), rahasia_pulau.kerang_terkumpul(), RahasiaPulau.JUMLAH_KERANG, peti, petualangan.ringkasan(), Istilah.bab("gua")], "Masuki gua", "Jelajahi pulau")
+	_pilihan_akhir(_mulai_gua, _kembali_ke_pulau)
 
-func _tutup_panel_akhir() -> void:
-	if layar != null:
-		layar.panel_akhir.visible = false
-	if jelajah_pulau != null and jelajah_pulau.tamat:
+func _pilihan_akhir(lanjut: Callable, kedua := Callable()) -> void:
+	for s: Signal in [layar.lanjut_ditekan, layar.kedua_ditekan]:
+		for c: Dictionary in s.get_connections():
+			if (c["callable"] as Callable).get_object() == self and int(c["flags"]) & CONNECT_ONE_SHOT:
+				s.disconnect(c["callable"])
+	layar.lanjut_ditekan.connect(func() -> void: _pilih_akhir(lanjut), CONNECT_ONE_SHOT)
+	if kedua.is_valid():
+		layar.kedua_ditekan.connect(func() -> void: _pilih_akhir(kedua), CONNECT_ONE_SHOT)
+
+func _pilih_akhir(pilihan: Callable) -> void:
+	if layar == null:
+		return
+	layar.panel_akhir.visible = false
+	pilihan.call()
+
+func _kembali_ke_pulau() -> void:
+	if bab_gua.aktif or bab_gua.tamat:
+		await _gelapkan()
+		if karakter == null:
+			return
+		bab_gua.berhenti()
+		_bawah_tanah(false)
+		karakter.batas = lingkungan.pulau.batasi
+		karakter.lantai_y = lingkungan.pulau.y_laut - 4.0
+		_saat_laut_selesai()
 		jelajah_pulau.kembali_dari_gua()
+		jelajah_pulau.pulihkan()
+		_sambut_di_pulau()
+		return
+	if jelajah_pulau.tamat:
+		jelajah_pulau.kembali_dari_gua()
+
+func _sambut_di_pulau() -> void:
+	var n := jelajah_pulau.jumlah_keping()
+	layar.umumkan(Istilah.bab("pulau"), "Gua Terlarang sudah terbuka. Masuk ke gua, atau cari rahasia pulau yang tersisa." if n == 3 else "Keping pengetahuan yang sudah dikumpulkan tetap tersimpan (%d/3)." % n, 5.5)
+
+func _gelapkan(detik := 0.35) -> void:
+	var tw := create_tween()
+	tw.tween_method(layar.gelap, layar.layar_hitam.color.a, 1.0, detik)
+	await tw.finished
+
+func _bawah_tanah(ya: bool, env: Environment = null) -> void:
+	for n in tersembunyi:
+		if is_instance_valid(n):
+			n.visible = true
+	tersembunyi.clear()
+	matahari.visible = not ya
+	udara.environment = env if ya else udara_luar
+	if kamera_jalan != null:
+		kamera_jalan.far = 260.0 if ya else 2400.0
+	if not ya:
+		return
+	var luar: Array[Node3D] = [trek, lingkungan, jalur, taman, rintangan, jelajah, babak_sungai, balap_sungai, babak_laut, pelayaran, pelayaran.kapal, pelayaran.kapal.visual, jelajah_pulau, rintangan_pulau, rahasia_pulau]
+	for k in karts:
+		luar.append(k)
+	for n in luar:
+		if n.visible:
+			n.visible = false
+			tersembunyi.append(n)
+
+func _mulai_gua() -> void:
+	if karakter == null or layar == null:
+		return
+	await _gelapkan(0.05 if layar.layar_hitam.color.a > 0.9 else 0.35)
+	if karakter == null or layar == null:
+		return
+	jelajah_pulau.berhenti()
+	rintangan_pulau.berhenti()
+	rahasia_pulau.berhenti()
+	layar.tujuan("")
+	bab_gua.bangun()
+	_bawah_tanah(true, BahanGua.udara())
+	karakter.arah_paksa = Vector3.ZERO
+	karakter.set_physics_process(true)
+	bab_gua.gua.visible = true
+	Pemanasan.jalankan(bab_gua, kamera_jalan)
+	bab_gua.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara)
+	if not bab_gua.selesai.is_connected(_saat_gua_selesai):
+		bab_gua.selesai.connect(_saat_gua_selesai)
+	var tw := create_tween()
+	tw.tween_interval(0.1)
+	tw.tween_method(layar.gelap, 1.0, 0.0, 0.7)
+
+func _saat_gua_selesai() -> void:
+	if layar == null or petualangan == null:
+		return
+	layar.tujuan("")
+	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKamu menyalakan tiga obor, menghindari bebatuan runtuh, menyeberangi jurang, memecahkan sandi daur air, dan lolos dari banjir.\nPertanyaan tepat langsung: %d/%d  ·  Mengulang: %d kali\n%s\n\n%s menyusul." % [Istilah.bab("gua"), bab_gua.jawab_benar, bab_gua.jawab_soal, int(bab_gua.ulang["jatuh"]) + int(bab_gua.ulang["banjir"]), petualangan.ringkasan(), Istilah.bab("perut")], "Kembali ke pulau")
+	_pilihan_akhir(_kembali_ke_pulau)
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
@@ -717,6 +822,10 @@ func _process(_dt: float) -> void:
 	if babak_laut != null and babak_laut.tahap != "mati":
 		return
 	if pelayaran != null and pelayaran.tahap != "mati":
+		return
+	if bab_gua != null and (bab_gua.aktif or bab_gua.tamat):
+		if not bab_gua.sibuk:
+			layar.tujuan(bab_gua.teks_tujuan())
 		return
 	if jelajah_pulau != null and (jelajah_pulau.aktif or jelajah_pulau.tamat):
 		if not jelajah_pulau.sibuk:

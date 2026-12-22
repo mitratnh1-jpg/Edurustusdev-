@@ -165,7 +165,7 @@ func jumlah_keping() -> int:
 
 func teks_tujuan(pos: Vector3) -> String:
 	if tamat:
-		return "Pulau Rahasia selesai. Petualangan di dalam gua menyusul."
+		return "Pulau Rahasia selesai. Gua Terlarang sudah terbuka."
 	if gua_terbuka:
 		var g: Vector3 = titik[3]["pos"]
 		return "Masuki Gua Terlarang  ·  %d m" % int(pos.distance_to(g))
@@ -358,7 +358,11 @@ func kembali_dari_gua() -> void:
 		return
 	var ke: Vector3 = pulau.titik["arah_gua"]
 	var pos: Vector3 = titik[3]["pos"]
-	var keluar := pos - ke * 1.2
+	var keluar := pos - ke * 3.4
+	if tamat:
+		tamat = false
+		titik[3]["selesai"] = false
+		penanda[3].visible = true
 	pemain.arah_paksa = Vector3.ZERO
 	pemain.tempatkan(Vector3(keluar.x, pulau.tinggi(keluar.x, keluar.z) + 0.2, keluar.z), atan2(-ke.x, -ke.z))
 	pemain.terkunci = false

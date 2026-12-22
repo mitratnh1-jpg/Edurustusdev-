@@ -2,6 +2,7 @@ class_name LayarJalan
 extends CanvasLayer
 
 signal lanjut_ditekan
+signal kedua_ditekan
 signal ke_menu
 signal aksi_ditekan
 
@@ -22,6 +23,7 @@ var waktu_spanduk := 0.0
 var panel_akhir: PanelContainer
 var teks_akhir: RichTextLabel
 var tombol_lanjut: Button
+var tombol_kedua: Button
 var layar_hitam: ColorRect
 var stik_jari := -1
 var stik_pusat := Vector2.ZERO
@@ -135,11 +137,15 @@ func _bangun_akhir() -> void:
 	tombol_lanjut.theme_type_variation = "TombolUtama"
 	tombol_lanjut.pressed.connect(func() -> void: lanjut_ditekan.emit())
 	baris.add_child(tombol_lanjut)
+	tombol_kedua = Button.new()
+	tombol_kedua.visible = false
+	tombol_kedua.pressed.connect(func() -> void: kedua_ditekan.emit())
+	baris.add_child(tombol_kedua)
 	var menu := Button.new()
 	menu.text = "Pilih karakter"
 	menu.pressed.connect(func() -> void: ke_menu.emit())
 	baris.add_child(menu)
-	for b: Button in [tombol_lanjut, menu]:
+	for b: Button in [tombol_lanjut, tombol_kedua, menu]:
 		b.custom_minimum_size = Vector2(0, 58)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 21)
@@ -231,8 +237,11 @@ func umumkan(judul: String, isi: String, lama := 4.5) -> void:
 	create_tween().tween_property(spanduk, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	waktu_spanduk = lama
 
-func tampil_akhir(teks: String) -> void:
+func tampil_akhir(teks: String, lanjut := "Jelajahi lagi", kedua := "") -> void:
 	teks_akhir.text = teks
+	tombol_lanjut.text = lanjut
+	tombol_kedua.text = kedua
+	tombol_kedua.visible = kedua != ""
 	teks_akhir.custom_minimum_size = Vector2(clampf(get_viewport().get_visible_rect().size.x - 120.0, 300.0, 780.0), 0)
 	panel_akhir.visible = true
 	panel_akhir.reset_size()

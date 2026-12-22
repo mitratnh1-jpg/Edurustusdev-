@@ -23,6 +23,7 @@ var sorotan := false
 var paku := Transform3D.IDENTITY
 var jarak_kini := JARAK
 var titik_intip := Vector3.INF
+var masker := 1 | (1 << 5)
 
 func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	lepas_kendaraan()
@@ -93,7 +94,7 @@ func _process(dt: float) -> void:
 	var ruang := get_world_3d().direct_space_state
 	if ruang != null:
 		var q := PhysicsRayQueryParameters3D.create(fokus, fokus + arah * (JARAK + 0.4))
-		q.collision_mask = 1 | (1 << 5)
+		q.collision_mask = masker
 		var kena := ruang.intersect_ray(q)
 		if not kena.is_empty():
 			jarak = clampf(fokus.distance_to(kena["position"]) - 0.4, 1.4, JARAK)

@@ -267,12 +267,12 @@ func _physics_process(dt: float) -> bool:
 			cek(main.layar.panel_akhir.visible, "panel Pulau Misteri selesai tampil")
 			var teks: String = main.layar.teks_akhir.text
 			cek(teks.contains("Kerang emas: 5/5") and teks.contains("Peti kuno: ditemukan"), "rekap pulau mencatat kerang dan peti")
-			cek(teks.contains("Gua Terlarang menyusul"), "rekap menyebut petualangan gua berikutnya")
-			main.layar.lanjut_ditekan.emit()
+			cek(teks.contains("Berikutnya: " + Istilah.bab("gua")), "rekap menyebut petualangan gua berikutnya")
+			main.layar.tombol_kedua.pressed.emit()
 		if waktu > 3.0:
 			var k: KarakterJalan = main.karakter
 			var g: Vector3 = p.titik["gua_depan"]
-			cek(not main.layar.panel_akhir.visible and main.layar.layar_hitam.color.a < 0.1, "setelah Lanjut, layar terang dan panel tertutup")
+			cek(not main.layar.panel_akhir.visible and main.layar.layar_hitam.color.a < 0.1, "setelah Jelajahi pulau, layar terang dan panel tertutup")
 			cek(not k.terkunci and k.global_position.distance_to(g) < 3.5, "karakter kembali di depan gua dan bisa berjalan")
 			_selesai()
 	return false
