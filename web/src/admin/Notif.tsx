@@ -3,7 +3,8 @@ import { api } from './api';
 import { Icon } from './icons';
 
 type Item = { id: string; kind: string; title: string; body: string; ref: string; created_at: string };
-type Feed = { items: Item[]; unread: number; last_read: string; live: boolean };
+type Hook = { pg_net: boolean; cfg: boolean; last: string | null; checked: string | null };
+type Feed = { items: Item[]; unread: number; last_read: string; live: boolean; hook?: Hook };
 
 const TARGET: Record<string, string> = { signup: 'edu_pro', order_new: 'edu_pro', order_submitted: 'edu_pro', order_paid: 'edu_pro', play_purchase: 'edu_pro', sub_ended: 'edu_pro', sadira_register: 'sadira_pro', sadira_payment: 'sadira_pro', health: 'edu_pro' };
 const LABEL: Record<string, string> = { signup: 'Pendaftar', order_new: 'Tagihan', order_submitted: 'Pembayaran', order_paid: 'Pembeli', play_purchase: 'Google Play', sub_ended: 'Langganan habis', sadira_register: 'SADIRA PRO', sadira_payment: 'SADIRA PRO', health: 'Kesehatan server' };
@@ -13,14 +14,18 @@ const wsUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + loca
 
 export default function Notif({ go }: { go: (k: string) => void }) {
   const [items, setItems] = useState<Item[]>([]), [unread, setUnread] = useState(0), [lastRead, setLastRead] = useState(''), [open, setOpen] = useState(false);
-  const [state, setState] = useState<'off' | 'wait' | 'live'>('wait'), [toast, setToast] = useState<Item | null>(null), [perm, setPerm] = useState<string>(typeof Notification === 'undefined' ? 'na' : Notification.permission), [err, setErr] = useState('');
+  const [state, setState] = useState<'off' | 'wait' | 'live'>('wait'), [toast, setToast] = useState<Item | null>(null), [hook, setHook] = useState<Hook | null>(null), [perm, setPerm] = useState<string>(typeof Notification === 'undefined' ? 'na' : Notification.permission), [err, setErr] = useState('');
   const base = useRef(document.title), seen = useRef(new Set<string>()), timer = useRef(0), tt = useRef(0), openRef = useRef(false), box = useRef<HTMLDivElement>(null);
   openRef.current = open;
 
   const load = useCallback(async () => {
     try {
       const f = await api<Feed>('notif');
+      const fresh = f.items.filter(i => !seen.current.has(i.id));
+      const first = seen.current.size === 0;
       f.items.forEach(i => seen.current.add(i.id));
+      if (!first && fresh.length) { setToast(fresh[0]); window.clearTimeout(tt.current); tt.current = window.setTimeout(() => setToast(null), 7000); }
+      setHook(f.hook || null);
       setItems(f.items); setUnread(f.unread); setLastRead(f.last_read); setErr('');
       if (!f.live) setState('off');
     } catch (e) { setErr(e instanceof Error ? e.message : 'Gagal memuat notifikasi.'); }
@@ -57,7 +62,7 @@ export default function Notif({ go }: { go: (k: string) => void }) {
       setState(s => (s === 'off' ? s : 'wait'));
       window.clearTimeout(timer.current); timer.current = window.setTimeout(connect, wait); wait = Math.min(wait * 2, 30000);
     };
-    const back = () => { if (!document.hidden && (!ws || ws.readyState > 1)) { window.clearTimeout(timer.current); wait = 1000; connect(); } };
+    const back = () => { if (document.hidden) return; void load(); if (!ws || ws.readyState > 1) { window.clearTimeout(timer.current); wait = 1000; connect(); } };
     void load(); connect();
     document.addEventListener('visibilitychange', back);
     window.addEventListener('online', back);
@@ -67,7 +72,7 @@ export default function Notif({ go }: { go: (k: string) => void }) {
   useEffect(() => { document.title = unread > 0 ? `(${unread > 99 ? '99+' : unread}) ${base.current}` : base.current; }, [unread]);
 
   const markRead = useCallback(async () => { try { await api('notif/read', { method: 'POST', json: {} }); setUnread(0); } catch { } }, []);
-  const show = () => { setOpen(true); setToast(null); void markRead(); };
+  const show = () => { setOpen(true); setToast(null); void load().then(markRead); };
   const hide = useCallback(() => { setOpen(false); setLastRead(items[0]?.created_at || ''); }, [items]);
   const pick = (i: Item) => { hide(); go(TARGET[i.kind] || 'dashboard'); };
 
@@ -91,7 +96,8 @@ export default function Notif({ go }: { go: (k: string) => void }) {
     </div>}
     {open && <div className="nt-panel" ref={box} role="dialog" aria-label="Notifikasi admin">
       <div className="nt-hd">
-        <div><h2>Notifikasi</h2><p className={'nt-st ' + state}>{state === 'live' ? 'Realtime aktif' : state === 'off' ? 'Realtime belum aktif' : 'Menyambungkan ulang…'}</p></div>
+        <div><h2>Notifikasi</h2><p className={'nt-st ' + state}>{state === 'live' ? 'Realtime aktif' : state === 'off' ? 'Realtime belum aktif' : 'Menyambungkan ulang…'}</p>
+          {hook && hook.checked && !(hook.pg_net && hook.cfg) && <p className="nt-warn">Kabar instan dari database cloud belum tersambung{!hook.pg_net ? ' (ekstensi pg_net belum aktif)' : ''}. Kabar tetap masuk paling lambat 10 menit, atau saat panel ini dibuka.</p>}</div>
         <button type="button" className="ib nt-x" onClick={hide} aria-label="Tutup notifikasi"><Icon n="x" s={18} /></button>
       </div>
       {perm === 'default' && <button type="button" className="btn nt-perm" onClick={ask}>Aktifkan pemberitahuan di perangkat ini</button>}

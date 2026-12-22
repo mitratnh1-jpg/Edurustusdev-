@@ -395,6 +395,24 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - **Database cloud:** migrasi `20270103000000_edu_keamanan_skala.sql` menulis ulang kebijakan RLS menjadi `(select auth.uid())` (dievaluasi sekali per kueri, makna tetap), menambah batas panjang teks Hadir (`NOT VALID`, data lama tidak diperiksa), dan aksi `health` pada `server_edu_report`. Uji: `supabase/tests/edu_keamanan_skala.sql`.
 - **Batas yang tetap ada:** nilai Worksheet dan materi dihitung di peramban murid (kunci jawaban ada di halaman), jadi murid yang paham teknis bisa mengirim nilai palsu; kuis Quiz Studio dinilai di server. D1 adalah satu database dengan batas 10 GB dan kueri berurutan; pantau di panel Kesehatan server.
 
+## Notifikasi admin (lonceng di panel admin)
+
+Kabar admin: pendaftar baru, tagihan, pembayaran menunggu verifikasi, paket aktif, pembelian Google Play, pendaftar dan pembayaran SADIRA PRO, langganan habis, kesehatan server.
+
+Alur:
+
+1. Trigger di database cloud (`edu.emit_event`, migrasi `20270101000007_edu_admin_notif.sql`) mencatat kabar di `edu.admin_events`.
+2. Jalur instan: trigger yang sama memanggil `POST /api/edu/notify` lewat `pg_net` dengan header `X-Notify-Key`. Worker menyimpan kabar di D1 `admin_notif` lalu menyiarkannya ke lonceng lewat WebSocket Durable Object `NotifHub`. Biasanya tiba dalam satu sampai dua detik.
+3. Jalur cadangan: cron 10 menit (`notifSweep`) menarik kabar dua jam terakhir. Membuka panel admin, membuka lonceng, atau kembali ke tab admin juga menarik kabar, paling sering sekali per menit (D1 `admin_notif_meta.sweep_at`, migrasi D1 `0046_admin_notif_meta.sql`).
+
+Jalur instan terpasang sendiri (migrasi `20270104000000_edu_notif_otomatis.sql`):
+
+- Setiap sapuan, Worker mengirim alamat `https://<ALLOWED_ORIGIN>/api/edu/notify` dan kunci webhook ke `server_edu_notify`. Fungsi itu mengisi `edu.notify_cfg` bila berbeda. Hanya https dan hanya jalur `/api/edu/notify` yang diterima. Hanya `service_role` yang boleh memanggil.
+- Kunci webhook: secret `NOTIFY_SECRET` bila diatur, minimal 16 karakter. Bila tidak, Worker menurunkannya dari `SADIRA_DB_SECRET` dengan HMAC-SHA256, sehingga tidak perlu secret baru. Kunci tidak ditulis di repo.
+- Status jalur instan tampil di panel lonceng. Bila ekstensi `pg_net` belum aktif, aktifkan di Dashboard database cloud: Database, Extensions, pg_net. Sampai saat itu kabar tetap masuk paling lambat 10 menit atau saat panel dibuka.
+
+Uji: `npm run test:notif` (Worker) dan `supabase/tests/edu_notif_otomatis.sql` (setelah `stub_auth.sql` dan semua migrasi; hasil `NOTIF OTOMATIS: semua uji lulus`).
+
 ## Panel Kesehatan server
 
 - `GET /api/admin/edu/health` (`worker/health.ts`), tampil di bagian atas laporan Edu PRO (`web/src/admin/EduHealth.tsx`).
