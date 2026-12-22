@@ -487,4 +487,4 @@ For PixiJS questions:
 
 ---
 
-**Happy Coding!** 🎨✨
+**Happy Coding!** 🎨

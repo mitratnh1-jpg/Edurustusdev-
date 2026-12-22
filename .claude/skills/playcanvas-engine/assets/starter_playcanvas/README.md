@@ -6,7 +6,7 @@ Production-ready PlayCanvas starter project with best practices, utilities, and 
 
 ## Features
 
-✨ **Complete Setup**
+**Complete Setup**
 - PlayCanvas engine integration
 - Camera orbit controls
 - Input management system

@@ -74,5 +74,20 @@ ok(sr?.jadwal.id === 'q' && sr.mapel === 'Geometri' && sr.jam === '10.00 - 10.40
 sr = J.saranUntuk(S, KELAS[0], '2026-12-25', PRESET, new Date(2026, 11, 18, 9, 0));
 ok(sr?.jadwal.id === 'p' && sr.mapel === 'Matematika' && sr.jam === 'Jam ke-1 (07.00 - 07.40 WIB)', 'saran tanggal lain memakai jadwal pertama dan mapel kelas');
 ok(J.saranUntuk(S, KELAS[1], '2026-12-18', PRESET) === null, 'kelas tanpa jadwal tidak diberi saran');
+
+const outP = path.join(path.dirname(out), 'pg.mjs');
+buildSync({ entryPoints: [new URL('../web/src/lib/pengingat.ts', import.meta.url).pathname], bundle: true, format: 'esm', platform: 'node', outfile: outP, external: ['@supabase/supabase-js'], logLevel: 'silent' });
+const P = await import(pathToFileURL(outP).href);
+const isiTautan = (u) => JSON.parse(Buffer.from(new URL(u.replace(/^intent:/, 'https:')).searchParams.get('d'), 'base64url').toString('utf8'));
+const jw = (x) => ({ id: 'rahasia', classId: 'kelas-rahasia', hari: 1, mulai: '07:00', selesai: '07:40', kelas: 'X A', mapel: 'Fisika', ruang: 'R.1', catatan: 'catatan pribadi', ...x });
+const tp = P.tautanPengingat([jw({ hari: 5, mapel: 'Bahasa Jepang 日本語 é ✓' }), jw({})]), ip = isiTautan(tp);
+ok(/^intent:\/\/reminder\?d=[A-Za-z0-9_-]+#Intent;scheme=hadirguru;package=com\.rutusdev\.edu\.hadir;end$/.test(tp), 'pengingat: bentuk tautan intent dan base64url tepat');
+ok(ip.v === 1 && JSON.stringify(ip.j) === JSON.stringify([[1, '07:00', 'X A', 'Fisika', 'R.1'], [5, '07:00', 'X A', 'Bahasa Jepang 日本語 é ✓', 'R.1']]), 'pengingat: hanya hari, jam mulai, kelas, mapel, ruang; UTF-8 utuh');
+ok(isiTautan(P.tautanPengingat(Array.from({ length: 130 }, () => jw({})))).j.length === 100, 'pengingat: paling banyak 100 baris');
+ok(isiTautan(P.tautanPengingat([jw({ hari: 9 }), jw({ mulai: '' }), jw({})])).j.length === 1, 'pengingat: baris tidak sah tidak dikirim');
+const penuh = P.tautanPengingat(Array.from({ length: 100 }, () => jw({ kelas: '日'.repeat(60), mapel: '日'.repeat(120), ruang: '日'.repeat(60) })));
+ok(new URL(penuh.replace(/^intent:/, 'https:')).searchParams.get('d').length <= 120000, 'pengingat: data terpanjang masih di bawah batas aplikasi Android');
+ok(isiTautan(P.tautanPengingat([jw({ kelas: ' ' })])).j[0][2] === 'Tanpa nama kelas', 'pengingat: kelas kosong tetap terkirim dengan nama pengganti');
+ok(P.TAUTAN_MATIKAN === 'intent://reminder?a=mati#Intent;scheme=hadirguru;package=com.rutusdev.edu.hadir;end', 'pengingat: tautan matikan tanpa data jadwal');
 console.log(`JADWAL: ${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

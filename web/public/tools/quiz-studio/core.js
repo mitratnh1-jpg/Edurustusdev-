@@ -173,6 +173,15 @@
   QS.images = function (qz) { var a = []; qz.questions.forEach(function (q) { if (q.image) a.push(q.image); (q.options || []).forEach(function (o) { if (o.image) a.push(o.image); }); }); return a; };
   QS.imageTotal = function (qz) { return QS.images(qz).reduce(function (n, i) { return n + QS.imageBytes(i.src); }, 0); };
 
+  QS.audioInfo = function (v) {
+    var o = v && typeof v === 'object' ? { text: v.text, lang: v.lang, show: !!v.show } : { text: v, lang: '', show: false }, t = str(o.text, 2000), m = /^([\s\S]*?)\s*\|\s*(?:bahasa|lang)\s*[:=]\s*([A-Za-z]{2}(?:[-_][A-Za-z]{2})?)\s*$/i.exec(t);
+    if (m) { t = m[1]; o.lang = m[2]; }
+    t = t.trim().slice(0, 1500); if (!t) return null;
+    var k = /^([a-z]{2})(?:[-_]([a-z]{2}))?$/i.exec(String(o.lang || '').trim()), r = { text: t, lang: k ? k[1].toLowerCase() + (k[2] ? '-' + k[2].toUpperCase() : '') : 'id-ID' };
+    if (o.show) r.show = true;
+    return r;
+  };
+
   function cleanQuestion(q, i) {
     var type = TYPES[q.type] ? q.type : 'short_answer', out = QS.blankQuestion(type, str(q.section, 120));
     out.id = str(q.id, 60) || ('q' + (i + 1)); out.prompt = str(q.prompt, 2000); out.explanation = str(q.explanation, 2000);
@@ -195,6 +204,7 @@
     else { out.answer_key = (Array.isArray(q.answer_key) ? q.answer_key : []).slice(0, 20).map(function (x) { return str(x, 200); }).filter(function (x) { return x.trim(); }); }
     var img = cleanImage(q.image); if (img) out.image = img;
     var vid = q.video ? QS.videoInfo(q.video) : null; if (vid) out.video = vid;
+    var aud = q.audio ? QS.audioInfo(q.audio) : null; if (aud) out.audio = aud;
     return out;
   }
 
@@ -255,7 +265,7 @@
   };
 
   QS.hash = function (qz) {
-    var s = JSON.stringify({ q: qz.questions.map(function (q) { var r = [q.id, q.type, q.prompt, q.options, q.answer_key, q.points, q.image]; if (q.video) r.push(q.video); if (q.pairs) r.push(q.pairs); return r; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
+    var s = JSON.stringify({ q: qz.questions.map(function (q) { var r = [q.id, q.type, q.prompt, q.options, q.answer_key, q.points, q.image]; if (q.video) r.push(q.video); if (q.audio) r.push(q.audio); if (q.pairs) r.push(q.pairs); return r; }), d: qz.quiz.duration_seconds, l: qz.quiz.attempt_limit }), h = 2166136261;
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h.toString(36);
   };
@@ -332,7 +342,7 @@
     return rows;
   };
 
-  var HEAD_ALIAS = { question: 'question', pertanyaan: 'question', soal: 'question', type: 'type', tipe: 'type', jenis: 'type', answer: 'answer', jawaban: 'answer', kunci: 'answer', pairs: 'pairs', pasangan: 'pairs', explanation: 'explanation', pembahasan: 'explanation', points: 'points', skor: 'points', poin: 'points', section: 'section', bagian: 'section', video: 'video', tautan_video: 'video', link_video: 'video' };
+  var HEAD_ALIAS = { question: 'question', pertanyaan: 'question', soal: 'question', type: 'type', tipe: 'type', jenis: 'type', answer: 'answer', jawaban: 'answer', kunci: 'answer', pairs: 'pairs', pasangan: 'pairs', explanation: 'explanation', pembahasan: 'explanation', points: 'points', skor: 'points', poin: 'points', section: 'section', bagian: 'section', video: 'video', tautan_video: 'video', link_video: 'video', audio: 'audio', teks_audio: 'audio', listening: 'audio' };
   QS.rowsToQuestions = function (rows) {
     var res = { questions: [], warnings: [] };
     if (rows.length < 2) { res.warnings.push('Berkas tidak memiliki baris data.'); return res; }
@@ -354,6 +364,7 @@
       } else if (type === 'true_false') { var a = norm(ans); if (/^(true|benar|b|ya)$/.test(a)) q.answer_key = ['true']; else if (/^(false|salah|s|tidak)$/.test(a)) q.answer_key = ['false']; else { q.answer_key = ['true']; q.review = true; q.notes.push('Kunci benar/salah tidak jelas.'); } }
       else if (type === 'essay') { q.answer_key = ans.trim() ? [ans.trim()] : []; }
       else { q.answer_key = ans.split(/[;|]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!q.answer_key.length) { q.review = true; q.notes.push('Jawaban yang diterima kosong.'); } }
+      var au = QS.audioInfo(g(r, 'audio')); if (au) q.audio = au;
       var vurl = g(r, 'video'); if (vurl) { var vr = QS.videoParse(vurl); if (vr.ok) q.video = vr.video; else { q.review = true; q.notes.push('Video: ' + vr.msg); } }
       if (q.review) res.warnings.push(label + ': ' + q.notes[0]);
       res.questions.push(q);
@@ -362,11 +373,12 @@
   };
 
   QS.csvTemplate = function () {
-    return '\uFEFFquestion,type,option_a,option_b,option_c,option_d,answer,explanation,points,section,video,pairs\r\n' +
+    return '\uFEFFquestion,type,option_a,option_b,option_c,option_d,answer,explanation,points,section,video,pairs,audio\r\n' +
       '"What is the purpose of descriptive text?",multiple_choice,To entertain readers,To describe a person or place,To explain a process,To retell past events,B,Descriptive text describes a particular subject.,1,Descriptive Text,,\r\n' +
       '"Which sentences use simple present tense?",multiple_select,She reads a book,He is running,They play football,I went home,A;C,,2,Descriptive Text,,\r\n' +
       '"Match the word with its meaning.",matching,,,,,,,3,Vocabulary,,Big=Besar; Small=Kecil; Fast=Cepat\r\n' +
       '"The opposite of ""big"" is ...",short_answer,,,,,small;little,,1,Vocabulary,,\r\n' +
+      '"Listen. Where does Ana live?",multiple_choice,Near the school,Near the market,Near the station,Near the beach,B,Ana says that she lives near the market.,1,Listening,,,"Hello, my name is Ana. I live near the market. | Bahasa: en-GB"\r\n' +
       '"Describe your best friend in one paragraph.",essay,,,,,"Pedoman: ada ciri fisik, sifat, dan simple present tense",,5,Writing,,\r\n';
   };
 
@@ -375,7 +387,7 @@
   QS.parseMarkdown = function (text) {
     var res = { title: '', questions: [], warnings: [], parser_version: QS.PARSER_VERSION };
     var lines = String(text).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n').filter(function (l) { return !/^\s*```/.test(l); }), section = '', cur = null, field = 'prompt';
-    var RQ = /^(?:#{1,4}\s*)?(\d{1,3})\s*[.)]\s+(.*)$/, RO = /^\s*(?:[-*]\s*)?\(?([A-Ha-h])[.)]\s+(.*)$/, RA = /^\s*(?:ANSWER|JAWABAN|KUNCI)\s*[:=]\s*(.*)$/i, RE = /^\s*(?:EXPLANATION|PEMBAHASAN)\s*[:=]\s*(.*)$/i, RT = /^\s*TYPE\s*:\s*(.*)$/i, RP = /^\s*(?:POINTS|SKOR|POIN)\s*:\s*(\d+(?:\.\d+)?)/i, RV = /^\s*(?:VIDEO|TAUTAN_VIDEO)\s*[:=]\s*(\S.*)$/i, RPR = /^\s*(?:PAIR|PASANGAN|JODOH)\s*[:=]\s*(\S.*)$/i;
+    var RQ = /^(?:#{1,4}\s*)?(\d{1,3})\s*[.)]\s+(.*)$/, RO = /^\s*(?:[-*]\s*)?\(?([A-Ha-h])[.)]\s+(.*)$/, RA = /^\s*(?:ANSWER|JAWABAN|KUNCI)\s*[:=]\s*(.*)$/i, RE = /^\s*(?:EXPLANATION|PEMBAHASAN)\s*[:=]\s*(.*)$/i, RT = /^\s*TYPE\s*:\s*(.*)$/i, RP = /^\s*(?:POINTS|SKOR|POIN)\s*:\s*(\d+(?:\.\d+)?)/i, RV = /^\s*(?:VIDEO|TAUTAN_VIDEO)\s*[:=]\s*(\S.*)$/i, RAU = /^\s*(?:AUDIO|TEKS_AUDIO|LISTENING)\s*[:=]\s*(\S.*)$/i, RPR = /^\s*(?:PAIR|PASANGAN|JODOH)\s*[:=]\s*(\S.*)$/i;
     function multiAns(a) { a = String(a || '').trim(); return /^[A-H]([\s,;&]+(?:(?:dan|and)\s+)?[A-H])+$/i.test(a) || /^[A-H]{2,8}$/i.test(a); }
     function splitInline(t) {
       var m = /(^|\s)\(?A[.)]\s+/.exec(t); if (!m) return null;
@@ -394,6 +406,7 @@
       var out = QS.blankQuestion(type, q.section); out.prompt = q.prompt; out.explanation = q.explanation; out.points = q.points || 1; var label = 'Soal ' + q.n;
       function flag(m) { out.review = true; out.notes.push(m); res.warnings.push(label + ': ' + m); }
       if (!out.prompt) flag('pertanyaan kosong');
+      var aud = QS.audioInfo(q._audio); if (aud) out.audio = aud;
       if (q._video) { var vp = QS.videoParse(q._video); if (vp.ok) out.video = vp.video; else flag('VIDEO: ' + vp.msg); }
       if (type === 'multiple_choice' || type === 'multiple_select') {
         out.options = q.options.map(function (o, i) { return { id: LETTERS[i], text: o.replace(/\s+/g, ' ').trim() }; });
@@ -435,13 +448,15 @@
       if ((m = RPR.exec(line))) { QS.parsePairs(m[1]).forEach(function (pp) { cur.pairs.push(pp); }); field = 'pair'; return; }
       if ((m = RP.exec(line))) { cur.points = Number(m[1]); return; }
       if ((m = RV.exec(line))) { cur._video = m[1].trim(); return; }
+      if ((m = RAU.exec(line))) { cur._audio = m[1].trim(); field = 'audio'; return; }
       if (field !== 'explanation') {
-        var inl = splitInline(line); if (inl && field === 'prompt' && !cur.options.length) { if (inl.head) cur.prompt += ' ' + inl.head; cur.options = inl.parts; field = 'option'; return; }
+        var inl = splitInline(line); if (inl && (field === 'prompt' || field === 'audio') && !cur.options.length) { if (inl.head) cur.prompt += ' ' + inl.head; cur.options = inl.parts; field = 'option'; return; }
         if ((m = RO.exec(line))) { cur.options.push(m[2]); field = 'option'; return; }
       }
       if (field === 'prompt') cur.prompt += ' ' + line.trim();
       else if (field === 'option') cur.options[cur.options.length - 1] += ' ' + line.trim();
       else if (field === 'explanation') cur.explanation += (cur.explanation && !/\n$/.test(cur.explanation) ? ' ' : '') + line.trim();
+      else if (field === 'audio') cur._audio += '\n' + line.trim();
       else if (field === 'answer') cur._ans += ' ' + line.trim();
     });
     finish();

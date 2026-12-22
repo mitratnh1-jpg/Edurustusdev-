@@ -20,13 +20,13 @@ function Kelola({ s, reload }: { s: School; reload: () => Promise<void> }) {
       <ul className="mt-3 divide-y divide-[#e5e0da]">
         {s.seats.map(x => (
           <li key={x.email} className="py-2 flex items-center justify-between gap-2 text-sm">
-            <span className="truncate">{x.email}{x.owner && <span className="rt-pill ml-2">Pemilik</span>}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{x.email}{x.owner && <span className="rt-pill ml-2">Pemilik</span>}</span>
             {!x.owner && <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={() => remove(x.email)}>Lepas</button>}
           </li>
         ))}
         {s.invites.map(em => (
           <li key={em} className="py-2 flex items-center justify-between gap-2 text-sm">
-            <span className="truncate">{em} <span className="text-neutral-600">· menunggu guru masuk pertama kali</span></span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{em} <span className="text-neutral-600">· menunggu guru masuk pertama kali</span></span>
             <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={() => remove(em)}>Batalkan</button>
           </li>
         ))}

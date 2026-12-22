@@ -5,7 +5,7 @@ Production-ready A-Frame starter template with interactive objects, animations, 
 ## Features
 
 - 🎮 **Interactive Objects** - Click and hover interactions
-- ✨ **Animations** - Rotation, position, and scale animations
+- **Animations** - Rotation, position, and scale animations
 - 🎯 **Cursor Controls** - Mouse and gaze-based interaction
 - 🌐 **VR Ready** - Works with all WebXR headsets
 - 💡 **Lighting & Shadows** - Ambient + directional lights

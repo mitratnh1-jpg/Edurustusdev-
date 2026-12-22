@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
-import { CalendarClock, ClipboardPaste, Plus } from 'lucide-react';
+import { BellOff, BellRing, CalendarClock, ClipboardPaste, Plus } from 'lucide-react';
 import type { ClassRoom } from '../../types';
 import { HARI, MAKS_JADWAL, hariDari, rentang, status, urut, type Jadwal } from '../../../lib/jadwal';
+import { TAUTAN_MATIKAN, bisaPengingat, tautanPengingat } from '../../../lib/pengingat';
 import { DANGER, PRI, SEC } from '../common/btn';
 
 const JadwalForm = lazy(() => import('./JadwalForm').then((m) => ({ default: m.JadwalForm })));
@@ -60,6 +61,15 @@ export const JadwalView: React.FC<Props> = ({ jadwal, isLoading, error, classes,
           <button type="button" className={PRI} onClick={() => setForm('baru')} disabled={jadwal.length >= MAKS_JADWAL}><Plus className="w-4 h-4" aria-hidden="true" />Tambah jadwal</button>
           <button type="button" className={SEC} onClick={() => setTempel(true)}><ClipboardPaste className="w-4 h-4" aria-hidden="true" />Tempel jadwal</button>
         </div>
+        {bisaPengingat() && (
+          <div className="mt-4 rounded-2xl border border-[#e5e0da] bg-[#fcfbfa] p-3">
+            <p className="text-xs text-slate-600 break-words">HP ini memberi notifikasi sebelum jam mengajar, juga saat luring. Tekan Pasang lagi setelah jadwal diubah.</p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {jadwal.length > 0 && <a href={tautanPengingat(jadwal)} target="_top" className={`${SEC} w-fit min-h-[44px]`}><BellRing className="w-4 h-4 shrink-0" aria-hidden="true" />Pasang pengingat mengajar</a>}
+              <a href={TAUTAN_MATIKAN} target="_top" className={`${SEC} w-fit min-h-[44px]`}><BellOff className="w-4 h-4 shrink-0" aria-hidden="true" />Matikan pengingat</a>
+            </div>
+          </div>
+        )}
         {error && <p role="alert" className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{error}</p>}
       </section>
 

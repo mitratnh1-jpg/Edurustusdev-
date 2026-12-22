@@ -15,3 +15,5 @@ export const DIFFICULTY_PROFILES = {
 } satisfies Record<string, DifficultyProfile>;
 
 export type KartDifficulty = keyof typeof DIFFICULTY_PROFILES;
+
+export const karetRival = (selisih: number): number => Math.max(-0.05, Math.min(0.05, selisih / 6000));

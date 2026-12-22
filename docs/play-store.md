@@ -127,7 +127,8 @@ Proyek TWA ada di `android/`, dibuat dengan Bubblewrap 1.28.1 (`@bubblewrap/core
 
 - `compileSdkVersion 36`, `targetSdkVersion 36` (wajib untuk aplikasi baru sejak 31 Agustus 2026), `minSdkVersion 24`.
 - `com.google.androidbrowserhelper:androidbrowserhelper:2.8.0` dan `com.google.androidbrowserhelper:billing:1.2.0` (Play Billing Library 8). `PaymentActivity`, `PaymentService`, dan `DigitalGoodsRequestHandler` sudah terpasang.
-- Host `app.edu.rutusdev.com`, `startUrl` `/akun/`, paket `com.rutusdev.edu.hadir`, notifikasi mati, fallback Custom Tabs.
+- Host `app.edu.rutusdev.com`, `startUrl` `/akun/`, paket `com.rutusdev.edu.hadir`, notifikasi web mati (`enableNotifications: false`), fallback Custom Tabs.
+- Pengingat mengajar lokal (`docs/PENGINGAT-MENGAJAR.md`), sejak versi 1.1.0 (`versionCode` 2). Izinnya: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`. `USE_EXACT_ALARM`, yang dibatasi kebijakan Google Play, tidak dipakai.
 - Tanpa SDK iklan atau analitik. Tidak ada keystore, AAB, atau kata sandi di repo (`android/.gitignore`). Kunci unggah dibaca dari variabel lingkungan `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 Membuat AAB:
@@ -135,7 +136,7 @@ Membuat AAB:
 1. GitHub Actions → **Android AAB** (`.github/workflows/android-aab.yml`) → Run workflow. Workflow menjalankan `tests/android-wrapper.mjs`, lalu `./gradlew bundleRelease`, mencetak SHA-256 AAB, dan mengunggah AAB sebagai artefak (30 hari) untuk diaudit.
 2. Agar AAB bisa diunggah ke Play, simpan kunci unggah (upload key, bukan kunci Play App Signing) sebagai **GitHub Secrets** repo: `ANDROID_UPLOAD_KEYSTORE_B64` (keystore dalam base64), `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`. Tanpa secret itu AAB dibuat tanpa tanda tangan (hanya untuk audit).
 3. Alternatif lokal: JDK 17 + Android SDK, lalu `cd android && ./gradlew bundleRelease`, atau `bubblewrap build`.
-4. Ubah versi: naikkan `appVersionCode` dan `appVersionName` di `android/twa-manifest.json`, lalu `bubblewrap update` (atau samakan `versionCode`/`versionName` di `android/app/build.gradle`). `bubblewrap update` menimpa `app/build.gradle`; pasang kembali blok `signingConfigs` yang membaca variabel lingkungan, lalu jalankan `npm run test:android`.
+4. Ubah versi: naikkan `appVersionCode` dan `appVersionName` di `android/twa-manifest.json`, lalu `bubblewrap update` (atau samakan `versionCode`/`versionName` di `android/app/build.gradle`). `bubblewrap update` menimpa `app/build.gradle`, `AndroidManifest.xml`, `LauncherActivity.java`, dan `res/`; pasang kembali blok `signingConfigs` yang membaca variabel lingkungan dan bagian pengingat mengajar, lalu jalankan `npm run test:android`.
 
 Digital Asset Links:
 
@@ -158,7 +159,7 @@ Di host app, `web/public/edu-app.js` memasang bilah navigasi bawah berisi lima t
 
 Warna mengikuti tema web: latar putih dan `#fcfbfa`, garis `#e5e0da`, teks `#0d0d0e`, biru utama `#0369A1` untuk tombol aktif dan bulatan Hadir.
 
-Di dalam studio (iframe ruang kerja) di app, `edu-app.js` memberi kelas `edu-app-top` pada `<html>`. Bilah langkah yang tadinya di bawah layar (`.edu-sub-nav` Assessment Studio, `.ws-nav` Worksheet Studio, `.al-nav` Quiz Studio, dan `.edu-top-steps` Lesson Planner/Learning Media Studio) dipindah ke ruang kosong di header atas studio, di kiri tombol header. Lebar tombol header diukur dan disimpan di variabel CSS `--eh-r`; bilah bisa digeser ke samping, dan langkah aktif digulir ke tengah. Di Lesson Planner app tombol Kembali dan Lanjut dihapus (pindah langkah lewat bilah atas); tombol Cetak dan jalan pintas "Lewati Materi" tetap ada sebagai tombol biasa di akhir halaman. Hanya berlaku di layar di bawah 900 px dan hanya di app; web tidak berubah. Bilah langkah baru di studio perlu memakai salah satu kelas itu.
+Di dalam studio (iframe ruang kerja) di app, `edu-app.js` memberi kelas `edu-app-top` pada `<html>`. Bilah langkah yang tadinya di bawah layar (`.edu-sub-nav` Assessment Studio, `.ws-nav` Worksheet Studio, `.al-nav` Quiz Studio, dan `.edu-top-steps` Lesson Planner/Learning Media Studio) dipindah ke ruang kosong di header atas studio, di kiri tombol header. Lebar tombol header diukur dan disimpan di variabel CSS `--eh-r`; bilah bisa digeser ke samping, dan langkah aktif digulir ke tengah. Di Lesson Planner app tombol Kembali dan Lanjut dihapus (pindah langkah lewat bilah atas); tombol Cetak dan jalan pintas "Lewati Materi" tetap ada sebagai tombol biasa di akhir halaman. Di app hanya berlaku di layar di bawah 900 px. Di web, perilaku yang sama berlaku untuk studio yang dibuka di ruang kerja PRO (iframe di `/akun/`, kelas `edu-ruang`, kecuali SADIRA): `edu-app.js` memberi kelas `edu-web-top` lalu memanggil `topNav(false)`, jadi pill langkah masuk ke header kedua studio. Di layar 900 px ke atas, aturan tambahan di `edu-head.css` (`@media (min-width:900px)`, selektor `.edu-web-top`) juga memindah pill `.ws-nav` Worksheet Studio dan `.al-nav` Quiz Studio; navigasi desktop Assessment Studio tidak diubah. Versi Free mandiri (bukan di dalam ruang kerja) tetap memakai pill bawah. Bilah langkah baru di studio perlu memakai salah satu kelas itu.
 
 Tutorial ruang kerja tidak lagi memakai kotak centang: tampil sekali saat modul pertama kali dibuka, lalu tidak muncul lagi setelah "Mulai"; bisa dibuka lagi lewat tombol ?.
 

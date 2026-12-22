@@ -36,6 +36,7 @@ import {
 import { PilihBanyak, PilihTunggal } from './PilihanDropdown';
 import { aiNotice } from '../../../lib/aiNotice';
 import { bacaKonteksTemplate, hapusKonteksTemplate } from '../utils/templateImpor';
+import { aturanPemeriksa } from '../../materi/utils/aturanSlide';
 
 const CP_OTOMATIS = 'Otomatis dicarikan AI';
 
@@ -237,6 +238,8 @@ ${JENIS_SOAL.map((j) => `  ${j.label}: ${j.format}`).join('\n')}
 - Materi Lampiran (INTI SLIDE PRESENTASI): tulis sebagai rangkaian slide yang langsung tampil sebagai presentasi di HTML materi, dan tercetak rapi sebagai Lampiran 1 RPP. Satu baris = satu elemen. Tiap slide diawali baris "[Slide] Judul slide". Jangan memberi nomor atau tanda "-" di depan baris, dan jangan mengganti baris di tengah sebuah elemen.
   Jumlah dan alur: 8–12 slide bertahap (scaffolding) yang mengikuti KEGIATAN PEMBELAJARAN di Bagian 1: (1) fenomena atau masalah nyata, (2) pengetahuan prasyarat, (3) konsep dan prinsip, (4) cara kerja atau sebab-akibat (MENGAPA dan BAGAIMANA), (5) contoh dikerjakan langkah demi langkah, (6) contoh pembanding atau bukan contoh, (7) miskonsepsi dan koreksinya, (8) latihan terbimbing, (9) penerapan di kehidupan atau dunia kerja sesuai jurusan, (10) rangkuman keterkaitan. Boleh menggabung atau melewati urutan yang tidak relevan. Dilarang berhenti pada definisi dan dilarang mengulang isi antarslide.
   Ukuran slide: satu pesan utama per slide, 3–5 baris pendek (maksimal 15 kata per baris). Pengecualian: [Bacaan] boleh satu paragraf 40–80 kata. Slide harus nyaman dibaca dari belakang kelas, bukan seperti halaman buku.
+  Aturan pemeriksa otomatis (wajib lolos):
+${aturanPemeriksa('teks').map((x) => `  ${x}`).join('\n')}
   Penanda yang tersedia. Pilih sendiri sesuai isi materi, guru tidak perlu menentukan:
   [Slide] Judul slide: membuka slide baru (wajib di awal tiap slide)
   Baris tanpa penanda: poin biasa

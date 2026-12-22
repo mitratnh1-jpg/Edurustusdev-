@@ -9,7 +9,7 @@ type PlanRep = { plan: string; name: string; kind: string; seats: number; monthl
 type Reports = { configured: boolean; months?: Month[]; by_plan?: PlanRep[]; mrr?: number; paying?: number };
 type Cfg = { usd_idr: number; workers_usd: number; db_usd: number; r2_free_gb: number; r2_gb_usd: number; d1_free_gb: number; d1_gb_usd: number };
 type Snap = { day: string; r2_bytes: number; files: number; doc_bytes: number; docs: number; users: number; collectors: number; attempts_30d: number; submissions_month: number; attempt_bytes?: number; orphans?: number; missing?: number };
-type Costs = { ready: boolean; cached?: boolean; cfg?: Cfg; now?: Snap; estimate?: { d1_pct?: number; r2_usd: number; d1_usd: number; fixed_usd: number; total_usd: number; total_idr: number; per_gb_idr: number }; history?: Snap[]; top?: { uid: string; bytes: number; items: number }[]; per_user_bytes?: number };
+type Costs = { ready: boolean; cached?: boolean; cfg?: Cfg; now?: Snap; estimate?: { d1_pct?: number; r2_usd: number; d1_usd: number; fixed_usd: number; total_usd: number; total_idr: number; per_gb_idr: number }; history?: Snap[]; top?: { uid: string; bytes: number; items: number }[]; per_user_bytes?: number; live?: { sesi: number; murid: number; respons: number; gbs: number; req: number } | null };
 type Recon = { apply: boolean; scanned: number; orphans: string[]; deleted: number; missing: string[]; done: boolean };
 
 const rp = (n: number) => 'Rp' + Math.round(Number(n || 0)).toLocaleString('id-ID');
@@ -69,6 +69,7 @@ export function EduCosts({ plans, teachers, openUser }: { plans: { code: string;
     ['Data di D1', size(n.doc_bytes + (n.attempt_bytes || 0)), `${num(n.docs)} cadangan ${size(n.doc_bytes)} · jawaban murid ${size(n.attempt_bytes || 0)} · ${e.d1_usd ? '$' + e.d1_usd.toFixed(2) : 'dalam kuota gratis'}`],
     ['Kapasitas D1', `${d1p.toLocaleString('id-ID')}%`, d1p >= 60 ? 'Mendekati batas 10 GB per database. Turunkan masa simpan jawaban atau pindahkan data lama.' : 'dari batas 10 GB per database (cadangan + jawaban murid)'],
     ['Guru dengan data', num(n.users), `rata-rata ${size(perUser)} per guru`],
+    ...(c.live ? [['Interaksi Kelas (30 hari)', num(c.live.sesi) + ' sesi', `${num(c.live.murid)} murid · ${num(c.live.respons)} respons · ±${num(Math.round(c.live.gbs))} GB-s · $${(c.live.gbs / 1e6 * 12.5 + c.live.req / 1e6 * 0.15).toFixed(4)} di atas kuota`] as [string, string, string]] : []),
     ['Kiriman murid', num(n.submissions_month), `bulan ini · ${num(n.attempts_30d)} jawaban 30 hari · ${num(n.collectors)} pengumpul`],
   ];
   const bundles = plans.filter(p => p.kind !== 'app' || p.code === 'hadir' || p.code === 'lesson');

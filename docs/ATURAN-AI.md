@@ -10,7 +10,7 @@ Baca seluruh file ini sebelum mengubah apa pun. Aturan berlaku untuk setiap edit
 4. Warna harus kontras agar teks mudah dibaca (rasio minimal 4,5:1 untuk teks biasa).
 5. Hanya pakai warna yang sesuai tema situs. Warna di luar tema hanya jika diminta.
 6. Animasi CSS mengikuti tema utama, kecuali diminta lain.
-7. Hindari ikon berlebihan, terutama sparkles. Pakai ikon hanya bila dibutuhkan konteks.
+7. **DILARANG membuat atau memakai logo sparkles** di mana pun: ikon, emoji, SVG, gambar, teks tombol, dan keluaran AI. Termasuk ikon `Sparkles`, `Sparkle`, `WandSparkles`, `Wand2`, `auto_awesome`, emoji bintang berkilau, dan tongkat sihir. Fitur AI dan tombol otomatis memakai ikon yang menjelaskan fungsinya, misalnya `ClipboardPaste` untuk salin-tempel prompt, `RefreshCw` untuk susun ulang, dan `Layers` untuk slide. Pengecualian hanya bintang nilai lima sudut (`Star`) sebagai skor di game. Pakai ikon lain hanya bila dibutuhkan konteks. Pemeriksaan: `npm run check:ikon`, ikut berjalan di `npm run typecheck` dan `npm run deploy`.
 8. Layout rapi: jarak atas-bawah antar huruf, kartu, dan bagian tidak boleh terlalu rapat.
 9. Dilarang membuat dua tombol dengan fungsi sama dalam satu halaman.
 10. Wajib lazy loading dengan skeleton agar pemuatan halaman efisien: komponen berat dimuat dengan `React.lazy` dan `Suspense` yang fallback-nya skeleton (lihat `web/src/perangkat-ajar/Skeleton.tsx` dan `web/src/admin/Skel.tsx`).

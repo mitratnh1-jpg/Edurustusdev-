@@ -3,7 +3,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
-for (const f of ['0001_init', '0006_kontak', '0010_traffic', '0033_admin_notif']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
+for (const f of ['0001_init', '0006_kontak', '0010_traffic', '0033_admin_notif', '0046_admin_notif_meta']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`, 'utf8'));
 const stmt = (sql, args = []) => ({ sql, args, bind(...a) { return stmt(sql, a); },
   async all() { return { results: db.prepare(sql).all(...args), meta: {} }; },
   async first() { return db.prepare(sql).get(...args) ?? null; },
@@ -30,7 +30,7 @@ const ev = (id, kind = 'signup', at = '2026-12-19T10:00:00.123456+00:00') => ({ 
 ok((await call('/api/edu/notify')).status === 405, 'GET ke webhook ditolak');
 ok((await hook(ev(E1), 'salah-salah-salah-salah')).status === 401, 'kunci salah ditolak');
 ok((await hook(ev(E1), '')).status === 401, 'tanpa kunci ditolak');
-ok((await call('/api/edu/notify', { method: 'POST', headers: { 'X-Notify-Key': SECRET }, body: ev(E1) }, { ...env, NOTIFY_SECRET: '' })).status === 503, 'rahasia belum diatur: webhook mati');
+ok((await call('/api/edu/notify', { method: 'POST', headers: { 'X-Notify-Key': SECRET }, body: ev(E1) }, { ...env, NOTIFY_SECRET: '', SADIRA_DB_SECRET: '' })).status === 503, 'tanpa rahasia dan tanpa kunci database: webhook mati');
 ok((await hook('bukan json')).status === 400, 'JSON rusak ditolak');
 ok((await hook({ ...ev(E1), kind: 'lain' })).status === 400, 'jenis tidak dikenal ditolak');
 ok((await hook({ ...ev(E1), id: 'x' })).status === 400, 'id bukan uuid ditolak');
@@ -71,12 +71,31 @@ const rpc = [];
 const E4 = '44444444-4444-4444-8444-444444444444';
 globalThis.fetch = async (u, init = {}) => {
   u = String(u);
-  if (u === URLDB + '/rest/v1/rpc/server_edu_notify') { rpc.push(JSON.parse(init.body)); return Response.json({ ended: 1, events: [{ id: E3, kind: 'sub_ended', title: 'Masa langganan habis', body: 'x', ref: 'sub:1', at: '2026-12-19T12:00:00Z' }, { id: E4, kind: 'sub_ended', title: 'Masa langganan habis', body: 'b@x.id · guru', ref: 'sub:2', at: '2026-12-19T12:30:00Z' }, { id: 'rusak', kind: 'x' }] }); }
+  if (u === URLDB + '/rest/v1/rpc/server_edu_notify') { rpc.push(JSON.parse(init.body)); return Response.json({ ended: 1, hook: { pg_net: true, cfg: true }, events: [{ id: E3, kind: 'sub_ended', title: 'Masa langganan habis', body: 'x', ref: 'sub:1', at: '2026-12-19T12:00:00Z' }, { id: E4, kind: 'sub_ended', title: 'Masa langganan habis', body: 'b@x.id · guru', ref: 'sub:2', at: '2026-12-19T12:30:00Z' }, { id: 'rusak', kind: 'x' }] }); }
   return new Response('{}', { status: 404 });
 };
 pushed.length = 0;
+const { hookKey } = await import(process.env.SMOKE_BUILD + '/worker/notif.js');
+const envD = { ...env, NOTIFY_SECRET: '', ALLOWED_ORIGIN: 'https://edu.contoh.id' };
+const dk = await hookKey(envD);
+ok(/^[0-9a-f]{64}$/.test(dk) && dk === await hookKey(envD) && dk !== await hookKey({ ...envD, SADIRA_DB_SECRET: 'kunci-lain-0123456789-abcdef' }), 'kunci webhook turunan: stabil, berbeda per kunci database');
+const E9 = '99999999-9999-4999-8999-999999999999';
+ok((await call('/api/edu/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Notify-Key': dk }, body: JSON.stringify(ev(E9)) }, envD)).status === 204, 'webhook menerima kunci turunan tanpa NOTIFY_SECRET');
+ok((await call('/api/edu/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Notify-Key': SECRET }, body: JSON.stringify(ev(E9)) }, envD)).status === 401, 'kunci lama ditolak saat memakai kunci turunan');
+await settle(); db.prepare('DELETE FROM admin_notif WHERE id = ?').run(E9); pushed.length = 0;
+await w.scheduled({}, envD, ctx); await settle();
+ok(rpc.length === 1 && rpc[0].p_args.url === 'https://edu.contoh.id/api/edu/notify' && rpc[0].p_args.secret === dk, 'sapuan memasang alamat dan kunci webhook ke database cloud');
+const mh = JSON.parse(db.prepare("SELECT v FROM admin_notif_meta WHERE k = 'hook'").get().v);
+ok(mh.pg_net === true && mh.cfg === true, 'status jalur instan dari database cloud tersimpan');
+rpc.length = 0; db.prepare('DELETE FROM admin_notif WHERE id = ?').run(E4); pushed.length = 0;
+db.prepare("UPDATE admin_notif_meta SET v = '2020-01-01T00:00:00.000Z' WHERE k = 'sweep_at'").run();
+d = await (await adm('notif')).json();
+ok(rpc.length === 1 && d.items.some(i => i.id === E4) && d.hook.pg_net === true && d.hook.cfg === true, 'membuka panel menarik kabar terbaru dari database cloud');
+d = await (await adm('notif')).json();
+ok(rpc.length === 1, 'tarikan saat membuka panel dibatasi sekali per menit');
+rpc.length = 0; db.prepare('DELETE FROM admin_notif WHERE id = ?').run(E4); pushed.length = 0;
 await w.scheduled({}, env, ctx); await settle();
-ok(rpc.length === 1 && rpc[0].p_action === 'sweep' && rpc[0].p_actor_email === 'system@edu.rutusdev.com', 'cron memanggil sapuan langganan habis');
+ok(rpc.length === 1 && rpc[0].p_action === 'sweep' && rpc[0].p_actor_email === 'system@edu.rutusdev.com' && !rpc[0].p_args.url, 'cron memanggil sapuan; origin bukan https tidak dipasang sebagai webhook');
 ok(db.prepare('SELECT COUNT(*) AS n FROM admin_notif').get().n === 4, 'sapuan menyimpan kabar yang belum ada, mengabaikan yang rusak');
 ok(pushed.length === 1 && pushed[0].items.length === 1 && pushed[0].items[0].id === E4, 'sapuan hanya menyiarkan kabar yang benar-benar baru');
 db.prepare("UPDATE admin_notif SET created_at = '2020-01-01T00:00:00.000Z' WHERE id = ?").run(E1);

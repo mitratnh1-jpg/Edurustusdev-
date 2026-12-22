@@ -32,3 +32,4 @@
 
 .ws-src{display:flex;flex-wrap:wrap;gap:4px;margin:.7rem 0;padding:4px;background:#f4f1ec;border-radius:12px}.ws-src button{flex:1 1 auto;min-height:44px;padding:.45rem .9rem;border:0;border-radius:9px;background:transparent;font:inherit;font-weight:700;color:var(--ink,#1c1917);cursor:pointer}.ws-src button[aria-selected=true]{background:#111;color:#fff}.ws-src button:focus-visible{outline:3px solid var(--y,#f5c542);outline-offset:2px}
 .ws-pane[hidden]{display:none}.ws-pane>.ws-flow{margin-top:0}.ws-pane h3{margin:1.1rem 0 .3rem}.ws-pdx{display:grid;gap:.2rem;margin-top:.4rem}
+.ws-sth{margin:1rem 0 .4rem;font-size:1rem}.ws-idg{display:grid;gap:0 .8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}.ws-idg>*{min-width:0}.ws-id-w{grid-column:1/-1}

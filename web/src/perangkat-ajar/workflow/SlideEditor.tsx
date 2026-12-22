@@ -1,7 +1,9 @@
 import React from 'react';
 import { UnggahGambarPro } from './UnggahGambarPro';
 import { gambarPro } from './TautanMurid';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Link2, Lock, Maximize2, Palette, Plus, RotateCcw, ShieldCheck, Trash2, Unlock, Video, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Layers, Link2, Lock, Maximize2, Palette, Plus, Radio, RotateCcw, ShieldCheck, Trash2, Unlock, Video } from 'lucide-react';
+import { InteraksiKelasPanel } from './InteraksiKelasPanel';
+import { GAYA_TAMBAHAN, type DefinisiGaya } from '../materi/utils/gayaDeck';
 import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, slideTerkunci, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
 import { ringkasJudul } from '../materi/utils/soalLatihan';
 import { IkonPratinjau } from './IkonPratinjau';
@@ -60,17 +62,18 @@ interface SlideEditorProps {
   labelReset?: string;
 }
 
-const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
+const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string; contoh?: DefinisiGaya }[] = [
   { kode: 'saat-ini', nama: 'Saat ini', ket: 'Ceria, garis tebal, warna cerah', kelas: 'bg-[#FEF08A] rounded-xl' },
   { kode: 'minimalis', nama: 'Modern minimalis', ket: 'Bersih, garis tipis, pastel', kelas: 'bg-stone-100 rounded-md' },
   { kode: 'persegi', nama: 'Persegi modern', ket: 'Siku, datar, ala WordPress', kelas: 'bg-white border-l-4 border-[#3858e9]' },
   { kode: 'rutusdev-edu', nama: 'Rutusdev Edu', ket: 'Gaya situs edu.rutusdev.com: navy, biru, kuning, pastel', kelas: 'bg-[#C5DDFB] rounded-2xl border-b-4 border-b-[#FFC400]' },
   { kode: 'rutusdev', nama: 'Rutusdev', ket: 'Gaya Lesson Planner: krem, obsidian, biru langit', kelas: 'bg-[#fcfbfa] rounded-sm border-t-4 border-t-[#080B14]' },
+  ...GAYA_TAMBAHAN.map((g) => ({ kode: g.kode, nama: g.nama, ket: g.ket, kelas: 'grid place-items-center relative overflow-hidden rounded-md', contoh: g })),
 ];
 
 const inputKelas = 'rt-input';
 
-type PanelKode = 'gaya' | 'pratinjau' | 'susun' | 'konsep' | 'periksa' | 'riwayat' | 'ekspor';
+type PanelKode = 'gaya' | 'pratinjau' | 'susun' | 'konsep' | 'periksa' | 'riwayat' | 'ekspor' | 'interaksi';
 const navTombol = 'h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 const navMati = `${navTombol} bg-white/15 text-white hover:bg-white/25`;
 const navAktif = `${navTombol} bg-white text-[#0369A1]`;
@@ -144,11 +147,12 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           <button type="button" className={panel === 'gaya' ? navAktif : navMati} aria-pressed={panel === 'gaya'} onClick={() => bukaPanel('gaya')}><Palette className="w-4 h-4" aria-hidden />Gaya</button>
           {htmlPratinjau && <button type="button" className={panel === 'pratinjau' ? navAktif : navMati} aria-pressed={panel === 'pratinjau'} onClick={() => bukaPanel('pratinjau')}><Eye className="w-4 h-4" aria-hidden />Pratinjau</button>}
           {navGaris}
-          <button type="button" className={panel === 'susun' ? navAktif : navMati} aria-pressed={panel === 'susun'} onClick={() => bukaPanel('susun')}><Wand2 className="w-4 h-4" aria-hidden />Susun Slide</button>
+          <button type="button" className={panel === 'susun' ? navAktif : navMati} aria-pressed={panel === 'susun'} onClick={() => bukaPanel('susun')}><Layers className="w-4 h-4" aria-hidden />Susun Slide</button>
           {adaKonsep && <button type="button" className={panel === 'konsep' ? navAktif : navMati} aria-pressed={panel === 'konsep'} onClick={() => bukaPanel('konsep')}><Link2 className="w-4 h-4" aria-hidden />Konsep{belumTerkait > 0 ? ` (${belumTerkait})` : ''}</button>}
           {navGaris}
           <button type="button" className={panel === 'periksa' ? navAktif : navMati} aria-pressed={panel === 'periksa'} onClick={() => bukaPanel('periksa')}><ShieldCheck className="w-4 h-4" aria-hidden />Periksa</button>
           {kunciUnit && <button type="button" className={panel === 'riwayat' ? navAktif : navMati} aria-pressed={panel === 'riwayat'} onClick={() => bukaPanel('riwayat')}><History className="w-4 h-4" aria-hidden />Riwayat</button>}
+          {pro && htmlPratinjau && <button type="button" className={panel === 'interaksi' ? navAktif : navMati} aria-pressed={panel === 'interaksi'} onClick={() => bukaPanel('interaksi')}><Radio className="w-4 h-4" aria-hidden />Interaksi Kelas</button>}
           {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />{pro ? 'Bagikan' : 'Ekspor'}</button>}
           {navGaris}
           <button type="button" className={`${navMati} !text-[#fecaca] ring-1 ring-[#fca5a5]/60`} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />{labelReset || 'Otomatis'}</button>
@@ -161,6 +165,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
       {infoSusun && <p role="status" className="text-[11px] text-neutral-700">{infoSusun}</p>}
 
       {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka slides={slides} onSlides={onChange} kunciRefleksi={opsi.kunciRefleksi !== false} onKunciRefleksi={(v) => onOpsi({ ...opsi, kunciRefleksi: v ? undefined : false })} />}
+
+      {panel === 'interaksi' && pro && htmlPratinjau && <InteraksiKelasPanel slides={slides} judul={judulUnit || 'Materi'} htmlGuru={htmlPratinjau} onTambah={(x) => onChange([...slides, x])} lihatSaja={!!opsi.lihatLive} onLihatSaja={(v) => onOpsi({ ...opsi, lihatLive: v || undefined })} />}
 
       {panel === 'ekspor' && pro && htmlBagikan && <TautanMurid kunci={kunciBagikan || kunciUnit || 'materi'} judul={judulUnit || 'Materi'} html={htmlBagikan} app={appBagikan} rekap />}
 
@@ -195,7 +201,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                 onClick={() => onOpsi({ ...opsi, gaya: g.kode })}
                 className={`text-left p-3 border-2 border-stone-900 min-h-14 flex items-center gap-3 ${aktif ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'} rounded-lg`}
               >
-                <span className={`w-9 h-9 shrink-0 border-2 border-stone-900 ${g.kelas}`} aria-hidden />
+                <span className={`w-9 h-9 shrink-0 border-2 border-stone-900 ${g.kelas}`} style={g.contoh && { background: g.contoh.bg, color: g.contoh.huruf }} aria-hidden>
+                  {g.contoh && <><b className="text-xs leading-none pb-1.5">Aa</b><i className="absolute inset-x-0 bottom-0 h-1.5" style={{ background: g.contoh.aksen }} /></>}
+                </span>
                 <span className="flex-1 min-w-0">
                   <span className="block font-semibold text-sm">{g.nama}</span>
                   <span className="block text-[11px] text-neutral-600">{g.ket}</span>

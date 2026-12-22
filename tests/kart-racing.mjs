@@ -10,7 +10,7 @@ const ok = (c, n) => { if (c) { pass++; console.log('PASS', n); } else { fail++;
 const dir = mkdtempSync(join(tmpdir(), 'kart-'));
 const entry = join(dir, 'in.ts');
 const root = process.cwd() + '/web/src/game-studio/games/kart-racing';
-writeFileSync(entry, ['kart/kartPhysics', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'core/isoProjection', 'config/sprites', 'core/Emotion'].map(f => `export * from '${root}/${f}';`).join('\n'));
+writeFileSync(entry, ['kart/kartPhysics', 'track/trackPath', 'track/greenValley', 'config/vehicles', 'core/isoProjection', 'config/sprites', 'core/Emotion', 'controls/bantuKemudi', 'controls/inputState', 'kart/kartCollision', 'ai/RivalController', 'config/difficulty'].map(f => `export * from '${root}/${f}';`).join('\n'));
 const out = join(dir, 'out.mjs');
 await build({ entryPoints: [entry], bundle: true, outfile: out, format: 'esm', platform: 'node', logLevel: 'error' });
 const M = await import(out);
@@ -256,45 +256,108 @@ ok(track.length > 9000 && track.length < 16000, `panjang lintasan wajar (${Math.
 }
 {
   const f = h => M.spriteFrame(h);
-  ok(f(0) === 1 && f(Math.PI / 2) === 3 && f(Math.PI) === 5 && f(-Math.PI / 2) === 7, 'frame sprite sesuai arah layar untuk 4 arah dunia');
+  const n = M.SPRITE_DIRECTIONS;
+  ok(n === 16 && f(-Math.PI / 4) === 0 && f(Math.PI / 4) === 4 && f(Math.PI * 0.75) === 8 && f(-Math.PI * 0.75) === 12, 'frame sprite sesuai arah layar: kanan, depan, kiri, belakang');
   let naik = 0;
   let prev = f(0);
   let valid = true;
   for (let a = 0; a <= Math.PI * 2 + 0.001; a += 0.01) {
     const fr = f(a);
-    if (fr < 0 || fr > 7 || !Number.isInteger(fr)) valid = false;
-    const d = (fr - prev + 8) % 8;
-    if (d > 1 && d < 7) valid = false;
-    if (d === 1) naik++;
-    if (d === 7) valid = false;
+    if (fr < 0 || fr >= n || !Number.isInteger(fr)) valid = false;
+    const d = (fr - prev + n) % n;
+    if (d > 1) valid = false;
+    naik += d;
     prev = fr;
   }
-  ok(valid && naik >= 7, 'belok searah jarum jam menaikkan frame satu per satu dan melingkar 8 arah');
+  ok(valid && naik >= n - 1, 'belok searah jarum jam menaikkan frame satu per satu dan melingkar 16 arah');
   let turnok = true;
+  const lebar = M.buildTrack({ ...M.GREEN_VALLEY, halfWidth: 6000 });
   const kt = M.createKart(0, 0, 0);
   let last = f(kt.heading);
   for (let i = 0; i < 60 * 3; i++) {
-    M.stepKart(kt, { steer: 1, throttle: 1, brake: 0, drift: false, turbo: false }, bal, M.buildTrack({ ...M.GREEN_VALLEY, halfWidth: 6000 }), M.FIXED_DT);
+    M.stepKart(kt, { steer: 1, throttle: 1, brake: 0, drift: false, turbo: false }, bal, lebar, M.FIXED_DT);
     const cur2 = f(kt.heading);
-    const d = (cur2 - last + 8) % 8;
-    if (d > 1 && d < 7) turnok = false;
+    const d = (cur2 - last + n) % n;
+    if (d > 1 && d < n - 1) turnok = false;
     last = cur2;
   }
   ok(turnok, 'kart yang berbelok di fisika memilih frame berurutan tanpa lompat');
 }
 {
-  let ok2 = true;
-  let prevBase = M.spriteBlend(0).base;
-  for (let a = 0; a <= Math.PI * 2; a += 0.005) {
-    const b = M.spriteBlend(a);
-    if (b.alpha < 0 || b.alpha > 0.5001 || b.base !== M.spriteFrame(a)) ok2 = false;
-    if (Math.abs(((b.other - b.base + 12) % 8) - 4) !== 3 && Math.abs(((b.other - b.base + 8) % 8)) !== 1 && Math.abs(((b.base - b.other + 8) % 8)) !== 1) ok2 = false;
-    prevBase = b.base;
+  const n = M.SPRITE_DIRECTIONS;
+  let semua = true;
+  for (let arah = 0; arah < n; arah++) {
+    const set = new Set([0, 1, 2, 3].map(q => M.rodaFrame(arah, q)));
+    if (set.size !== 4 || M.rodaFrame(arah, 0) !== -1 || [1, 2, 3].some(q => M.rodaFrame(arah, q) % n !== arah)) semua = false;
   }
-  ok(ok2, 'spriteBlend: frame dasar sama dengan spriteFrame, tetangga bersebelahan, alfa 0..0.5');
-  const bb = M.spriteBlend(0.3);
-  const at = h => M.spriteBlend(h).alpha;
-  ok(at(0.3) >= 0 && at(0.3) <= 0.5 && bb.other !== bb.base, 'spriteBlend memberi frame tetangga berbeda');
+  ok(semua, 'ban punya empat fase putaran berbeda di semua 16 arah');
+  ok(M.rodaLaju(0, 430) === 0 && M.rodaLaju(430, 430) > M.rodaLaju(60, 430) && M.rodaLaju(60, 430) > 0 && M.rodaLaju(-60, 430) < 0 && M.rodaLaju(2000, 430) <= 30, 'ban diam saat berhenti, makin cepat saat ngebut, mundur saat mundur, dan tidak melebihi laju layar');
+  const muka = ['gembira', 'antusias', 'semangat', 'fokus', 'tegang', 'terkejut', 'kecewa'];
+  ok(muka.every(e => M.mukaFrame(4, e) >= 0 && M.mukaFrame(12, e) === -1) && M.mukaFrame(4, 'santai') === -1 && new Set(muka.map(e => M.mukaFrame(4, e))).size === 5, 'lima wajah berbeda dipasang saat wajah terlihat dan tidak di sisi belakang');
+}
+{
+  const i = new M.InputState();
+  ok(i.read().throttle === 1 && i.read().brake === 0, 'gas otomatis: kart melaju tanpa menekan apa pun');
+  i.touchBrake = true;
+  ok(i.read().throttle === 0 && i.read().brake === 1, 'REM memutus gas otomatis');
+  i.releaseAll();
+  i.setKey('ArrowUp', true);
+  ok(i.read().turbo && i.read().throttle === 1, 'panah atas menjadi turbo');
+}
+{
+  const nyetir = (cfg, pemain, bantu = 1) => {
+    const k = start();
+    k.s = track.length - M.GREEN_VALLEY.startOffset;
+    const lap = new M.LapSystem(track, k.s);
+    let sm = 0, tabrak = 0, prev = 0, t = 0, respawn = 0, maks = 0;
+    while (t < 260 && !lap.finished) {
+      const mentah = { steer: 0, throttle: 1, brake: 0, drift: false, turbo: false, ...pemain(t, k) };
+      const o = M.bantuKemudi(mentah, k, cfg, track, bantu);
+      sm += (o.steer - sm) * (1 - Math.exp(-(Math.abs(o.steer) < Math.abs(sm) ? 16 : 11) * M.FIXED_DT));
+      M.stepKart(k, { ...o, steer: sm }, cfg, track, M.FIXED_DT);
+      if (k.collideTimer > prev) tabrak++;
+      prev = k.collideTimer;
+      maks = Math.max(maks, Math.abs(k.d));
+      if (k.needsRespawn) { M.respawnKart(k, track); respawn++; }
+      lap.update(k.s, t);
+      t += M.FIXED_DT;
+    }
+    return { t, selesai: lap.finished, tabrak, respawn, maks };
+  };
+  for (const kelas of ['balanced', 'heavy', 'speed']) {
+    const r = nyetir(M.KART_CLASSES[kelas], () => ({}));
+    ok(r.selesai && r.respawn === 0 && r.tabrak <= 6, `tanpa menyentuh kemudi, ${kelas} tetap di jalan dan menyelesaikan 3 putaran (${r.t.toFixed(0)} dtk, tabrakan ${r.tabrak}, simpangan ${r.maks.toFixed(0)})`);
+  }
+  const zigzag = t => ({ steer: [1, 0, -1, 0][Math.floor(t / 0.45) % 4] });
+  const acak = nyetir(bal, zigzag);
+  ok(acak.selesai && acak.respawn === 0, `tombol kiri dan kanan ditekan asal-asalan tetap finis tanpa tersangkut (${acak.t.toFixed(0)} dtk, tabrakan ${acak.tabrak})`);
+  const pemula = () => {
+    const ingat = [];
+    return (t, k) => {
+      const d = track.pointAt(k.s + 130);
+      const e = Math.atan2(d.y - k.y, d.x - k.x) - k.heading;
+      ingat.push(Math.atan2(Math.sin(e), Math.cos(e)));
+      const lalu = ingat[Math.max(0, ingat.length - 21)];
+      return { steer: Math.abs(lalu) > 0.22 ? Math.sign(lalu) : 0 };
+    };
+  };
+  const baru = nyetir(bal, pemula());
+  const lama = nyetir(bal, pemula(), 0);
+  ok(baru.selesai && baru.respawn === 0 && baru.tabrak <= 12 && baru.tabrak < lama.tabrak, `pemula dengan reaksi 0,35 detik: tabrakan ${baru.tabrak} (tanpa bantuan ${lama.tabrak}), ${baru.t.toFixed(0)} dtk (tanpa bantuan ${lama.t.toFixed(0)} dtk)`);
+  const tahan = (dari, arah, dtk) => {
+    const p = track.pointAt(dari);
+    const k = M.createKart(p.x, p.y, Math.atan2(p.ty, p.tx));
+    k.s = dari;
+    k.vx = p.tx * 380; k.vy = p.ty * 380; k.speed = 380; k.forwardSpeed = 380;
+    let ujung = 0;
+    for (let t = 0; t < dtk; t += M.FIXED_DT) {
+      M.stepKart(k, M.bantuKemudi({ steer: arah, throttle: 1, brake: 0, drift: false, turbo: false }, k, bal, track, 1), bal, track, M.FIXED_DT);
+      if (k.d * arah > ujung) ujung = k.d * arah;
+    }
+    return ujung;
+  };
+  ok(tahan(600, 1, 1) > 40 && tahan(600, -1, 1) > 40, `bantuan tidak merebut kemudi: menahan belok 1 detik memindahkan kart ke tepi (kanan ${tahan(600, 1, 1).toFixed(0)}, kiri ${tahan(600, -1, 1).toFixed(0)})`);
+  ok(tahan(7120, 1, 1.6) > 100, `jalur pintas tetap bisa dimasuki dengan menahan belok (${tahan(7120, 1, 1.6).toFixed(0)})`);
 }
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

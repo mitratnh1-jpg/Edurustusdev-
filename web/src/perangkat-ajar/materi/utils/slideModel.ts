@@ -5,6 +5,7 @@
  * bersifat opsional dan diberi `schemaVersion: 2`. Adapter dua arah menjaga ekspor dan editor lama tetap bekerja;
  * `isi` selalu terisi sebagai cadangan (fallback) untuk renderer yang belum dimigrasikan.
  */
+import { aturanPemeriksa } from './aturanSlide';
 import type { Slide } from './materiHtml';
 import { normalisasiVisual, type TemuanVisual, type VisualInstruction } from './visualRegistry';
 
@@ -396,6 +397,8 @@ export function barisSlideVisualPrompt(): string[] {
     '- Untuk vocabulary gunakan audio dengan kind vocabulary, label, text, language, phonetic, meaning. Untuk listening gunakan kind listening, text berupa naskah audio, language, hideTranscript true.',
     '- Semua teks pada slide harus langsung dipahami/dikerjakan murid dengan bahasa sederhana dan contoh kontekstual. Jangan menampilkan catatan guru, instruksi mengajar, arahan membuat slide, placeholder, atau ungkapan "guru menjelaskan/meminta" sebagai isi murid.',
     '- Jika memakai pencarian web, gunakan sumber yang benar-benar dibuka dan tepercaya; cantumkan atribusi singkat pada source bacaan. Jangan mengarang fakta atau URL. Jika pencarian tidak tersedia, nyatakan keterbatasan pada catatan verifikasi guru, bukan sebagai klaim kepada murid.',
+    '*ATURAN PEMERIKSA OTOMATIS (hasilmu diperiksa aplikasi; semua butir wajib lolos)*',
+    ...aturanPemeriksa('json'),
     '*ILUSTRASI IKON & MOTION WEB*',
     '- Bila membantu, gunakan visualIntent type icon-motion, motionScene flow/cycle/wave/dialog/compare/eco/science/growth, keyElements 2–5 elemen dan altText. Jangan menulis HTML, CSS, script, atau SVG mentah.',
     '- Hasil wajib JSON valid berisi slides. Utamakan variasi bentuk slide, keterbacaan murid, dan konten yang siap digunakan; jangan memaksakan semua materi menjadi poin.',

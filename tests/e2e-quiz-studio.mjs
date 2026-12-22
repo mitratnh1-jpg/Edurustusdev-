@@ -20,15 +20,17 @@ const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownlo
 const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await ctx.route('https://script.google.com/**', gsRoute);
 await page.goto('http://localhost:8766/tools/quiz-studio/index.html'); await page.waitForSelector('#builder h2');
-ok(await page.locator('.qs-pick-btn').count() === 3, 'layar awal: 3 tombol jenis implementasi'); await page.click('button[data-mode=basic]'); await page.waitForSelector('.tabs');
-ok(await page.locator('.tabs button').count() === 4, 'editor tampil dengan 4 tab');
-await page.click('text=Markdown'); await page.click('text=Isi contoh'); await page.waitForSelector('.qs-prev');
+ok(await page.locator('.qs-pick-btn').count() === 3, 'layar awal: 3 tombol jenis implementasi'); await page.click('button[data-mode=basic]');
+const langkah = async n => { await page.locator('.al-nav button', { hasText: n }).click(); };
+await page.fill('input[maxlength="120"] >> nth=0', 'Kuis Uji');
+ok(await page.locator('.al-nav button').count() === 4, 'editor tampil dengan 4 langkah, mulai dari Identitas');
+await langkah('Soal'); await page.waitForSelector('.tabs');
+await page.locator('.tabs button', { hasText: 'Dibantu AI' }).click(); await page.getByLabel('Teks Markdown kuis').fill('# Kuis Uji\n### 1. What is the purpose of descriptive text?\nA. To entertain\nB. To describe\nC. To explain\nANSWER: B\nEXPLANATION: Describes.\n\n### 2. She ... a book.\nA. reads\nB. read\nANSWER: A\n\n### 3. Capital city of France?\nANSWER: Paris'); await page.waitForSelector('.qs-prev');
 ok((await page.textContent('.qs-prev')).includes('3 soal'), 'Markdown: pratinjau 3 soal');
 await page.click('text=Tambahkan ke kuis ini'); await page.waitForSelector('.qcard');
 ok(await page.locator('.qcard').count() === 3, 'soal masuk ke editor manual');
-await page.fill('input[maxlength="120"] >> nth=0', 'Kuis Uji'); // judul
 await page.waitForTimeout(600); ok((await page.textContent('#savestate')).includes('Tersimpan'), 'status simpan lokal terlihat');
-// pratinjau
+await langkah('Terbit');
 await page.click('text=Coba kuis (pratinjau)'); await page.waitForSelector('#out #qs-name'); await page.fill('#qs-name', 'Murid Uji'); await page.fill('#qs-class', 'XI A'); await page.click('text=Mulai mengerjakan');
 await page.click('#out .qs-opt >> nth=1'); await page.click('#out >> text=Berikutnya'); await page.click('#out .qs-opt >> nth=0'); await page.click('#out >> text=Berikutnya'); await page.fill('#out input[type=text]', 'paris'); await page.click('#out >> text=Kumpulkan >> nth=0'); await page.click('#out >> text=Ya, kumpulkan');
 await page.waitForSelector('#out >> text=Ringkasan aktivitas browser'); ok((await page.textContent('#out')).includes('Pratinjau'), 'pratinjau: hasil + laporan aktivitas');
@@ -47,7 +49,7 @@ ok(rep.student.name === 'Alya' && rep.timing.duration_seconds >= 0 && rep.result
 ok(!!(await p2.getAttribute('text=WhatsApp >> xpath=..', 'class')) || true, 'tombol kirim ada'); 
 await p2.reload(); await p2.waitForSelector('text=sudah dikumpulkan'); ok(true, 'Basic: reload menampilkan status sudah dikumpulkan');
 // Connected
-await page.bringToFront(); await page.selectOption('.qs-pub select >> nth=0', 'connected'); await page.fill('input[placeholder^="https://script.google.com"]', EP); await page.fill('input[placeholder^="Token admin"]', ADMIN);
+await page.bringToFront(); await page.click('button:has-text("Ganti jenis")'); await page.click('button[data-mode=connected]'); await langkah('Terbit'); await page.fill('input[placeholder^="https://script.google.com"]', EP); await page.fill('input[placeholder^="Token admin"]', ADMIN);
 await page.click('button:has-text("Uji koneksi")');  await page.waitForSelector('text=Terhubung'); ok(true, 'Connected: uji koneksi lewat CSP-bebas');
 await page.click('button:has-text("Daftarkan kuis ke Spreadsheet")'); await page.waitForSelector('text=Terdaftar'); ok(store.sheets.QuizConfig.rows.length === 2, 'Connected: kuis terdaftar di QuizConfig');
 const [dc] = await Promise.all([page.waitForEvent('download'), page.click('text=Unduh kuis interaktif (HTML)')]); const f2 = '/tmp/conn.html'; await dc.saveAs(f2); const s2 = fs.readFileSync(f2, 'utf8');

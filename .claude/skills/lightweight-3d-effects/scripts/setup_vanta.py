@@ -619,7 +619,7 @@ VANTA_EFFECTS = {
 
 def list_effects():
     """List all available Vanta effects"""
-    print("\n✨ Available Vanta.js Effects:\n")
+    print("\nAvailable Vanta.js Effects:\n")
     for key, info in VANTA_EFFECTS.items():
         print(f"  {key:12} - {info['name']}")
         print(f"               {info['description']}")
@@ -635,7 +635,7 @@ def generate_effect(effect_key, output_path):
 
     info = VANTA_EFFECTS[effect_key]
 
-    print(f"\n✨ Generating {info['name']} effect...")
+    print(f"\nGenerating {info['name']} effect...")
 
     # Generate effect code
     effect_code = info['generator']()
@@ -663,7 +663,7 @@ def generate_effect(effect_key, output_path):
 def interactive_mode():
     """Interactive CLI mode"""
     print("\n" + "="*60)
-    print("  ✨ Vanta.js Background Setup")
+    print("  Vanta.js Background Setup")
     print("="*60)
 
     print("\nSelect Vanta effect:\n")

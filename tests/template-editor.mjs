@@ -29,11 +29,23 @@ ok(J.punyaTemplateEditor('quiz-studio') && J.punyaTemplateEditor('worksheet-stud
 
 const ruang = baca('web/src/akun/Ruang.tsx'), qz = baca('web/public/tools/quiz-studio/app.js'), ws = baca('web/public/tools/worksheet-studio/app.js'), lms = baca('web/src/learning-media-studio/App.tsx'), pil = baca('web/public/edu-template.js');
 ok(ruang.includes('pasangJembatanTemplate()') && ruang.includes('!punyaTemplateEditor(app.slug) && <button'), 'Ruang: jembatan terpasang, tombol Template atas disembunyikan untuk editor bertemplate');
-ok(/\[\['template', 'Template'\]\]/.test(qz) && qz.includes("tab === 'bank' ? null : aturSoal()"), 'Quiz: tab Template sejajar, pengaturan soal di atas semua tab kecuali Bank Soal');
+ok(qz.includes("[['manual', 'Manual']].concat(adaTpl ? [['template', 'Template']] : [], [['import', 'Excel / File'], ['markdown', 'Dibantu AI'], ['bank', 'Bank Soal']])") && /\[\['template', 'Template'\]\]/.test(qz) && qz.includes("tab === 'bank' ? null : aturSoal()"), 'Quiz: tab Template sejajar, pengaturan soal di atas semua tab kecuali Bank Soal');
 ok(qz.includes("Bentuk soal: ' + nama.join(', ')") && qz.includes('fm.map(function (t, k)'), 'Quiz: prompt AI mengikuti Bentuk Tes yang dicentang');
-ok(ws.includes("[['template','Template'],['excel','Excel / File'],['ai','Dibantu AI']]") && !ws.includes("'Atau pilih template'"), 'Worksheet: tiga cara mulai dalam satu kartu bertab');
-ok(lms.includes("['ai', 'Dibantu AI'], ...(adaTpl ? [['template', 'Template']] : [])") && lms.includes("api.panel('learning-media-studio'"), 'Slide: tab cara membuat dengan Template');
+ok(ws.includes("[['manual','Manual'],['template','Template'],['excel','Excel / File'],['ai','Dibantu AI']]") && !ws.includes("'Atau pilih template'") && ws.indexOf("'1. Identitas'") < ws.indexOf("'2. Pilih cara mengisi'"), 'Worksheet: Identitas dulu, lalu Manual, Template, Excel / File, Dibantu AI');
+ok(lms.includes("[['tulis', 'Manual'], ...(adaTpl ? [['template', 'Template']] : []), ['file', 'Excel / File'], ['ai', 'Dibantu AI']]") && lms.includes("api.panel('learning-media-studio'") && lms.indexOf('1. Identitas') < lms.indexOf('2. Pilih cara mengisi'), 'Slide: Identitas dulu, lalu Manual, Template, Excel / File, Dibantu AI');
 ok(pil.includes("href = '/edu-template.css'") && !/createElement\('style'\)/.test(pil) && fs.existsSync(fileURLToPath(new URL('../web/public/edu-template.css', import.meta.url))), 'pemilih template memakai CSS berkas (aman untuk CSP)');
 for (const f of ['web/public/tools/quiz-studio/index.html', 'web/public/tools/worksheet-studio/index.html', 'web/tools/learning-media-studio/index.html']) ok(baca(f).includes('/edu-template.js'), `${f.split('/').slice(-2, -1)[0]} memuat pemilih template`);
+
+const sOut = path.join(tmp, 's.mjs');
+buildSync({ entryPoints: [fileURLToPath(new URL('../web/src/learning-media-studio/simpanan.ts', import.meta.url))], bundle: true, format: 'esm', platform: 'node', outfile: sOut, logLevel: 'silent' });
+const S = await import(pathToFileURL(sOut).href);
+const id = { judul: 'Siklus Air', mapel: 'IPA', kelas: 'V' };
+const dB = S.dataDariBaris([['judul', 'isi'], ['Tujuan', 'Murid mampu menjelaskan siklus air'], ['', ''], ['Penguapan', 'Air laut menguap']], id);
+ok(dB && dB.slides.length === 2 && dB.slides[0].judul === 'Tujuan' && dB.judul === 'Siklus Air' && dB.mapel === 'IPA', 'Slide: Excel/CSV satu baris satu slide, baris judul dan baris kosong dilewati');
+ok(S.dataDariBaris([['judul', 'isi']], id) === null, 'Slide: berkas tanpa isi ditolak');
+ok(S.CSV_SLIDE.startsWith('\uFEFFjudul,isi'), 'Slide: template CSV berkolom judul dan isi');
+const eaj = fs.readFileSync(new URL('../web/public/edu-app.js', import.meta.url), 'utf8'), ehc = fs.readFileSync(new URL('../web/public/edu-head.css', import.meta.url), 'utf8');
+ok(eaj.includes("if (inFrame && H.classList.contains('edu-ruang') && !/^\\/tools\\/sadira\\//.test(location.pathname)) { H.classList.add('edu-web-top'); topNav(false); }"), 'Web PRO: tab langkah editor masuk header kedua, hanya di dalam ruang kerja');
+ok(/@media \(min-width:900px\)\{\n\.edu-web-top\.edu-ruang:has\(\.ws-nav,\.al-nav\)/.test(ehc) && !/\.edu-web-top[^{]*edu-sub-nav/.test(ehc), 'Web PRO layar lebar: pill Quiz dan Worksheet di header, navigasi desktop Assessment tidak diubah');
 console.log(fail ? `\n${fail} GAGAL` : '\nTEMPLATE EDITOR: SEMUA LULUS');
 process.exit(fail ? 1 : 0);

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { LayoutTemplate, PencilLine, Sparkles, X } from 'lucide-react';
+import { ClipboardPaste, LayoutTemplate, PencilLine, X } from 'lucide-react';
 
 export type JalurEditor = 'manual' | 'prompt' | 'template';
 
@@ -12,7 +12,7 @@ interface MulaiEditorProps {
 
 const JALUR: { id: JalurEditor; nama: string; ket: string; Ikon: typeof PencilLine }[] = [
   { id: 'manual', nama: 'Edit manual', ket: 'Tulis sendiri soal, kategori, dan kartu di editor.', Ikon: PencilLine },
-  { id: 'prompt', nama: 'Isi prompt', ket: 'Salin prompt ke AI pilihan Anda, tempel jawabannya, lalu editor terisi otomatis.', Ikon: Sparkles },
+  { id: 'prompt', nama: 'Isi prompt', ket: 'Salin prompt ke AI pilihan Anda, tempel jawabannya, lalu editor terisi otomatis.', Ikon: ClipboardPaste },
   { id: 'template', nama: 'Pakai template', ket: '', Ikon: LayoutTemplate },
 ];
 

@@ -74,7 +74,7 @@ P Reduce = mengurangi | Reuse = memakai ulang | Recycle = mendaur ulang
 @121 Keselamatan Kerja dan Alat Ukur Bengkel
 R Keselamatan dan kesehatan kerja (K3) di bengkel otomotif mencegah kecelakaan. Alat ukur presisi memastikan komponen sesuai spesifikasi.
 K APD bengkel: wearpack, sepatu safety, kacamata, sarung tangan | Alat ukur: jangka sorong (ketelitian 0,05 mm), mikrometer (0,01 mm), feeler gauge, dial indicator | Budaya 5R: ringkas, rapi, resik, rawat, rajin
-C Siswa mengukur diameter pin piston dengan mikrometer: skala utama 18,5 mm dan thimble 0,27 mm. Hasilnya 18,77 mm.
+C Murid mengukur diameter pin piston dengan mikrometer: skala utama 18,5 mm dan thimble 0,27 mm. Hasilnya 18,77 mm.
 S Alat ukur dengan ketelitian 0,01 mm adalah ... ~ mistar ~ jangka sorong ~ mikrometer ~ meteran ~ c ~ Mikrometer sekrup.
 S Alat untuk mengukur celah katup adalah ... ~ feeler gauge ~ tachometer ~ multimeter ~ kunci torsi ~ a ~ Feeler gauge.
 S APD untuk melindungi mata dari serpihan logam adalah ... ~ masker ~ kacamata safety ~ helm ~ sarung tangan ~ b ~ Kacamata safety.
@@ -155,7 +155,7 @@ P RGB = layar | CMYK = cetak | Sans serif = huruf tanpa kait
 @130 Merancang Logo untuk Usaha Mikro
 R Logo adalah identitas visual usaha. Logo yang baik sederhana, mudah diingat, relevan, dan tetap terbaca dalam ukuran kecil.
 K Jenis logo: logotype (huruf), logogram (simbol), kombinasi | Proses: wawancara klien (brief), riset, sketsa, digitalisasi vektor, presentasi | File akhir vektor (SVG, AI, PDF) dan versi warna, hitam putih
-C Siswa merancang logo "Keripik Bu Sri" dengan ikon daun singkong dan huruf tebal berwarna oranye. Logo diuji pada stiker kemasan ukuran 3 cm.
+C Murid merancang logo "Keripik Bu Sri" dengan ikon daun singkong dan huruf tebal berwarna oranye. Logo diuji pada stiker kemasan ukuran 3 cm.
 S Logo yang hanya berupa tulisan nama disebut ... ~ logogram ~ logotype ~ maskot ~ ikon ~ b ~ Logotype.
 S Format file logo yang tidak pecah saat diperbesar adalah ... ~ JPG ~ vektor (SVG) ~ GIF ~ BMP ~ b ~ Grafis vektor.
 S Dokumen berisi kebutuhan klien untuk desain disebut ... ~ design brief ~ invoice ~ mockup ~ portofolio ~ a ~ Design brief.
@@ -173,7 +173,7 @@ P Check-in = pendaftaran tamu | Check-out = penyelesaian tagihan | Front office 
 @132 Teknik Dasar Pemotongan dan K3 Dapur
 R Teknik memotong yang benar menghasilkan bentuk seragam sehingga matang merata. K3 dapur mencegah luka, luka bakar, dan kontaminasi makanan.
 K Potongan dasar: julienne (korek api, 3 mm), brunoise (dadu kecil 3 mm), dice (dadu), chiffonade (daun diiris halus) | Teknik pisau: posisi jari cakar (claw grip), talenan beralas kain lembap agar tidak bergeser | Higiene: cuci tangan, pisahkan talenan bahan mentah dan matang, suhu aman penyimpanan
-C Siswa memotong wortel julienne untuk capcay dengan claw grip dan memakai talenan merah khusus daging mentah agar tidak terjadi kontaminasi silang.
+C Murid memotong wortel julienne untuk capcay dengan claw grip dan memakai talenan merah khusus daging mentah agar tidak terjadi kontaminasi silang.
 S Potongan sayuran berbentuk batang korek api disebut ... ~ brunoise ~ julienne ~ chiffonade ~ macedoine ~ b ~ Julienne.
 S Posisi tangan penahan bahan yang aman saat memotong adalah ... ~ jari lurus ~ claw grip (cakar) ~ telapak terbuka ~ jari di bawah pisau ~ b ~ Ujung jari ditekuk ke dalam.
 S Memakai talenan berbeda untuk daging mentah dan sayur bertujuan mencegah ... ~ kontaminasi silang ~ makanan cepat matang ~ pisau tumpul ~ rasa hambar ~ a ~ Kontaminasi silang.
@@ -182,7 +182,7 @@ P Julienne = batang korek api | Brunoise = dadu sangat kecil | Chiffonade = iris
 @133 Persiapan Media Tanam dan Pembibitan Sayuran
 R Media tanam yang baik gembur, porous, dan kaya hara. Pembibitan yang benar menghasilkan bibit sehat sebelum dipindah ke lahan.
 K Komposisi media semai umum: tanah, pupuk kandang, sekam bakar dengan perbandingan 1 : 1 : 1 | Tahapan: seleksi benih (rendam, buang yang mengapung), semai di tray, penyiraman, aklimatisasi | Pindah tanam saat bibit berdaun 3–4 helai, sore hari
-C Siswa merendam benih cabai 6 jam, membuang benih yang mengapung, menyemai di tray berisi media 1 : 1 : 1, dan memindahkan bibit setelah berumur sekitar 30 hari.
+C Murid merendam benih cabai 6 jam, membuang benih yang mengapung, menyemai di tray berisi media 1 : 1 : 1, dan memindahkan bibit setelah berumur sekitar 30 hari.
 S Benih yang baik ditandai dengan ... ~ mengapung saat direndam ~ tenggelam saat direndam ~ berwarna hitam berjamur ~ keriput ~ b ~ Benih bernas tenggelam.
 S Fungsi sekam bakar dalam media tanam adalah ... ~ menambah porositas dan drainase ~ membunuh tanaman ~ membuat tanah padat ~ menggantikan air ~ a ~ Menggemburkan media.
 S Waktu yang baik untuk pindah tanam adalah ... ~ siang terik ~ sore hari ~ tengah malam ~ saat hujan deras ~ b ~ Mengurangi stres bibit.
@@ -200,7 +200,7 @@ P Voltmeter = paralel | Amperemeter = seri | MCB = pengaman arus lebih
 @135 Merancang dan Memasang Instalasi Penerangan Sederhana
 R Instalasi penerangan rumah mengikuti PUIL. Rancangan meliputi gambar instalasi, daftar bahan, dan perhitungan beban.
 K Komponen: MCB, kabel NYA/NYM, saklar tunggal, saklar seri, stop kontak, fitting | Warna kabel PUIL: fasa (cokelat, hitam, abu), netral biru, pembumian hijau-kuning | Saklar dipasang pada kabel fasa; uji tahanan isolasi dengan megger
-C Siswa memasang dua lampu dengan satu saklar seri, kabel fasa melewati saklar, netral langsung ke fitting, lalu menguji dengan testpen dan megger.
+C Murid memasang dua lampu dengan satu saklar seri, kabel fasa melewati saklar, netral langsung ke fitting, lalu menguji dengan testpen dan megger.
 S Warna kabel netral menurut PUIL adalah ... ~ hitam ~ biru ~ hijau-kuning ~ merah ~ b ~ Biru.
 S Saklar harus memutus kabel ... ~ netral ~ fasa ~ pembumian ~ data ~ b ~ Agar lampu tidak bertegangan saat mati.
 S Saklar untuk mengontrol dua lampu secara terpisah dalam satu kotak adalah saklar ... ~ tunggal ~ seri ~ tukar ~ silang ~ b ~ Saklar seri (double).
@@ -227,7 +227,7 @@ P Hand wash = sabun dan air | Hand rub = cairan alkohol | APD = sarung tangan da
 @138 Mengambil Ukuran Tubuh dan Dasar Pola
 R Ukuran tubuh yang tepat menjadi dasar pola busana yang pas. Pengukuran dilakukan dengan pita ukur pada posisi tubuh tegak.
 K Ukuran pokok: lingkar badan, lingkar pinggang, lingkar panggul, panjang punggung, lebar bahu | Teknik: pita ukur tidak terlalu kencang atau longgar, ikatkan peter ban di pinggang sebagai patokan | Pola dasar badan digambar dengan skala 1 : 4 untuk latihan, 1 : 1 untuk produksi
-C Siswa mengukur lingkar badan 84 cm, lingkar pinggang 68 cm, dan panjang punggung 37 cm, lalu menggambar pola dasar badan skala 1 : 4.
+C Murid mengukur lingkar badan 84 cm, lingkar pinggang 68 cm, dan panjang punggung 37 cm, lalu menggambar pola dasar badan skala 1 : 4.
 S Alat untuk mengambil ukuran tubuh adalah ... ~ penggaris besi ~ pita ukur ~ jangka sorong ~ busur ~ b ~ Pita ukur (meteran kain).
 S Ukuran dari tulang leher belakang sampai garis pinggang disebut ... ~ lebar bahu ~ panjang punggung ~ lingkar badan ~ tinggi puncak ~ b ~ Panjang punggung.
 S Peter ban diikatkan saat mengukur untuk menandai ... ~ garis leher ~ garis pinggang ~ garis lutut ~ ujung lengan ~ b ~ Patokan garis pinggang.

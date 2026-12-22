@@ -1,12 +1,9 @@
 import type * as Phaser from 'phaser';
 import type { Emotion } from '../core/Emotion';
 
-function star(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, color: number): void {
+function serpih(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, color: number): void {
   g.fillStyle(color, 1);
-  g.fillTriangle(x, y - r, x - r * 0.28, y, x + r * 0.28, y);
-  g.fillTriangle(x, y + r, x - r * 0.28, y, x + r * 0.28, y);
-  g.fillTriangle(x - r, y, x, y - r * 0.28, x, y + r * 0.28);
-  g.fillTriangle(x + r, y, x, y - r * 0.28, x, y + r * 0.28);
+  g.fillCircle(x, y, r * 0.55);
 }
 
 function drop(g: Phaser.GameObjects.Graphics, x: number, y: number, s: number): void {
@@ -29,13 +26,14 @@ export function drawEmote(g: Phaser.GameObjects.Graphics, emotion: Emotion, cx: 
     g.fillCircle(cx, cy - 1 * sc + bob, 2.8 * sc);
     drop(g, cx + 17 * sc, cy + 2 * sc + bob, sc);
   } else if (emotion === 'antusias') {
-    star(g, cx - 12 * sc, cy + bob, 8 * sc, 0xfde047);
-    star(g, cx + 10 * sc, cy - 8 * sc - bob, 6 * sc, 0xfb923c);
-    star(g, cx + 2 * sc, cy - 18 * sc + bob, 5 * sc, 0xffffff);
+    g.fillStyle(0xfb923c, 1);
+    for (let i = 0; i < 2; i++) {
+      const y = cy - i * 10 * sc + bob;
+      g.fillTriangle(cx - 11 * sc, y, cx + 11 * sc, y, cx, y - 9 * sc);
+    }
   } else if (emotion === 'semangat') {
     g.lineStyle(3 * sc, 0xc4b5fd, 0.95);
     for (let i = 0; i < 3; i++) g.lineBetween(cx - 14 * sc, cy - i * 6 * sc + bob, cx - 4 * sc, cy - i * 6 * sc + bob);
-    star(g, cx + 10 * sc, cy - 6 * sc, 6 * sc, 0xa78bfa);
   } else if (emotion === 'fokus') {
     g.lineStyle(3 * sc, 0x7dd3fc, 0.95);
     g.lineBetween(cx - 12 * sc, cy - 4 * sc, cx - 2 * sc, cy - 1 * sc);
@@ -46,7 +44,7 @@ export function drawEmote(g: Phaser.GameObjects.Graphics, emotion: Emotion, cx: 
   } else if (emotion === 'gembira') {
     for (let i = 0; i < 5; i++) {
       const a = t * 3 + i * 1.256;
-      star(g, cx + Math.cos(a) * 20 * sc, cy - 8 * sc + Math.sin(a) * 11 * sc, 5 * sc, [0xfde047, 0xf472b6, 0x38bdf8, 0x86efac, 0xfb923c][i]);
+      serpih(g, cx + Math.cos(a) * 20 * sc, cy - 8 * sc + Math.sin(a) * 11 * sc, 5 * sc, [0xfde047, 0xf472b6, 0x38bdf8, 0x86efac, 0xfb923c][i]);
     }
   } else if (emotion === 'kecewa') {
     g.fillStyle(0x94a3b8, 1);

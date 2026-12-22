@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminderTitle">Pengingat mengajar</string>
+    <string name="reminderOnTitle">Pasang pengingat mengajar?</string>
+    <string name="reminderOnBody">%1$d jadwal akan diingatkan setiap minggu di HP ini.</string>
+    <string name="reminderOnReplace">Pengingat lama (%1$d jadwal) akan diganti.</string>
+    <string name="reminderChoose">Ingatkan sebelum mengajar</string>
+    <string name="reminder5">5 menit</string>
+    <string name="reminder10">10 menit</string>
+    <string name="reminder15">15 menit</string>
+    <string name="reminderOnYes">Pasang</string>
+    <string name="reminderCancel">Batal</string>
+    <string name="reminderClose">Tutup</string>
+    <string name="reminderDoneTitle">Pengingat terpasang</string>
+    <string name="reminderDoneBody">%1$d jadwal, %2$d menit sebelum mengajar. Pengingat berikutnya: %3$s.</string>
+    <string name="reminderNotifOff">Notifikasi aplikasi ini mati, jadi pengingat belum bisa tampil. Nyalakan notifikasi Hadir Guru di Pengaturan.</string>
+    <string name="reminderNotifButton">Buka pengaturan notifikasi</string>
+    <string name="reminderExactOff">Pengingat tetap jalan, tetapi bisa telat saat HP lama tidak dipakai. Agar tepat waktu, izinkan Hadir Guru memasang alarm di Pengaturan.</string>
+    <string name="reminderExactButton">Izinkan alarm tepat waktu</string>
+    <string name="reminderOffTitle">Matikan pengingat mengajar?</string>
+    <string name="reminderOffBody">Pengingat untuk %1$d jadwal akan dihapus dari HP ini. Jadwal di Hadir tidak ikut terhapus.</string>
+    <string name="reminderOffYes">Matikan</string>
+    <string name="reminderOffDone">Pengingat dimatikan</string>
+    <string name="reminderOffDoneBody">Tidak ada lagi pengingat mengajar di HP ini. Jadwal di Hadir tetap ada.</string>
+    <string name="reminderNoneTitle">Belum ada pengingat</string>
+    <string name="reminderNoneBody">Tidak ada pengingat mengajar yang terpasang di HP ini.</string>
+    <string name="reminderBadTitle">Jadwal tidak bisa dibaca</string>
+    <string name="reminderBadBody">Tidak ada yang diubah. Buka Jadwal mengajar di Hadir, lalu tekan Pasang pengingat mengajar lagi.</string>
+    <string name="reminderChannel">Pengingat mengajar</string>
+    <string name="reminderChannelNote">Muncul beberapa menit sebelum jam mengajar.</string>
+    <string name="reminderNotifTitle">Mengajar pukul %1$s: %2$s</string>
+    <style name="ReminderButton" parent="android:Widget.DeviceDefault.Button.Borderless">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">88dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <string-array name="reminderDays">
+        <item>Senin</item>
+        <item>Selasa</item>
+        <item>Rabu</item>
+        <item>Kamis</item>
+        <item>Jumat</item>
+        <item>Sabtu</item>
+        <item>Minggu</item>
+    </string-array>
+</resources>

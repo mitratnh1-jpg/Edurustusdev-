@@ -42,7 +42,7 @@ export function KreditView({ onClose }: { onClose: () => void }) {
         <section className="gs-card p-4 space-y-2">
           <h2 className="text-base font-extrabold text-[#080b14]">Rutusdev Kart Racing</h2>
           <p className="text-sm text-zinc-700 break-words">
-            Karakter pembalap RUTU, KIRA, dan ARKA adalah karya orisinal proyek Rutusdev, dibuat khusus untuk Kart Racing.
+            Karakter RUTU, ARKA, KIRA, dan DINA beserta kart-nya adalah karya orisinal proyek Rutusdev.
           </p>
         </section>
         {gagal && <p className="text-sm text-zinc-600">Daftar rinci aset belum bisa dimuat. Coba lagi nanti.</p>}

@@ -7,8 +7,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronUp,
+  BookOpen,
   Compass,
   Lightbulb,
+  Navigation,
   Pause,
   Play,
   RotateCcw,
@@ -29,18 +31,16 @@ import { maxScoreOfGame } from '../storage';
 import {
   buildIslandTerrain,
   type CheckpointRig,
-  createBushInstanced,
   createCheckpointBeacon,
   createCloud,
   createExplorerModel,
-  createGrassAndFlowers,
   createLighthouse,
-  createPalmTree,
   createPierAndBoat,
-  createRock,
-  createRuinPillar,
+  createCrate,
+  geometriBatu,
+  petaTinggiBatu,
   createSkyDome,
-  createSparkles,
+  createKunangKunang,
   createTreasureChest,
   createWaterDepthTexture,
   createZoneGate,
@@ -48,12 +48,61 @@ import {
   resetPalmGeometryCache,
 } from '../engine3d/islandAssets';
 import {
-  buildIslandLayout,
-  groundHeightAt,
-  type IslandCheckpoint,
-  resolvePlayerMove,
+  CERMIN,
+  GUA,
+  KAWASAN,
+  PECAHAN_PETA,
+  PELAT,
+  PRASASTI,
+  ARCA,
+  TUAS,
+  WARGA,
   WATER_LEVEL,
+  babPadaZ,
+  buildIslandLayout,
+  type IslandCheckpoint,
 } from '../engine3d/islandWorld';
+import { buatAdegan, type AdeganPulau, type Aksi, type Peristiwa } from '../engine3d/adeganPulau';
+import {
+  ARTEFAK,
+  HARTA_RAHASIA,
+  JUDUL_TEKA,
+  LENCANA,
+  SATWA,
+  URUTAN_ARAH,
+  acakPilihan,
+  arcaTepat,
+  babTerbuka,
+  bacaKoleksi,
+  catatKeliru,
+  dialogWarga,
+  isiPrasasti,
+  jejakCahaya,
+  keadaanAwal,
+  kemajuanTeka,
+  levelDari,
+  pulihkanTeka,
+  putarArca,
+  putarCermin,
+  simpanKoleksi,
+  tarikTuas,
+  tuntaskanTeka,
+  ulasanUntukBab,
+  type KeadaanPetualangan,
+  type KoleksiPulau,
+} from '../engine3d/petualanganPulau';
+import { JurnalPulau } from './JurnalPulau';
+import {
+  LANGKAH_FISIKA,
+  buatDunia,
+  buatPenjelajah,
+  jarakKamera,
+  keluarkanKamera,
+  langkahPenjelajah,
+  mintaLompat,
+} from '../engine3d/fisikaPulau';
+import { buatAnimator } from '../engine3d/animasiPenjelajah';
+import { SENSITIVITAS, bacaPengaturanKamera, simpanPengaturanKamera, type PengaturanKamera } from '../engine3d/pengaturanKamera';
 import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, Mission } from '../types';
 
 interface MysteryIsland3DProps {
@@ -74,8 +123,8 @@ interface MysteryIsland3DProps {
   holdPause?: boolean;
 }
 
-const _camTarget = new THREE.Vector3();
 const _camDesired = new THREE.Vector3();
+const _fokus = new THREE.Vector3();
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _move = new THREE.Vector3();
@@ -93,6 +142,19 @@ function detectSoftwareGl(): boolean {
   } catch {
     return true;
   }
+}
+
+interface Dialog { judul: string; sub: string; isi: string[]; halaman: number; }
+interface Ulasan { mission: Mission; urut: number[]; pilih: number | null; benar: boolean; }
+interface Tujuan { teks: string; x: number; z: number; }
+
+function keadaanMasuk(idGame: string, zones: ReturnType<typeof buildIslandZones>, selesai: Record<string, boolean>, koleksi: KoleksiPulau): KeadaanPetualangan {
+  const k = keadaanAwal(idGame);
+  if (Object.keys(selesai).length === 0) return k;
+  pulihkanTeka(zones, selesai, koleksi.sesi?.game === idGame ? koleksi.sesi.teka : []).forEach((sudah, i) => { if (sudah) tuntaskanTeka(k, i); });
+  const buka = babTerbuka(zones, selesai, k.teka);
+  k.masuk = k.masuk.map((_, i) => i < buka - 1);
+  return k;
 }
 
 function formatClock(sec: number): string {
@@ -146,7 +208,28 @@ export function MysteryIsland3D({
   }, [holdPause]);
   const [finished, setFinished] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
-  const [zoneTitle, setZoneTitle] = useState(zones[0]?.zoneTitle || 'Pantai Dermaga');
+  const [babKini, setBabKini] = useState(0);
+  const [koleksi, setKoleksi] = useState<KoleksiPulau>(bacaKoleksi);
+  const koleksiRef = useRef(koleksi);
+  const [versi, setVersi] = useState(0);
+  const petRef = useRef<KeadaanPetualangan | null>(null);
+  if (!petRef.current) petRef.current = keadaanMasuk(game.id, zones, solvedMap, koleksi);
+  const pet = petRef.current;
+  const adeganRef = useRef<AdeganPulau | null>(null);
+  const pindahRef = useRef<(bab: number) => void>(() => undefined);
+  const pemainRef = useRef({ x: 0, z: 0, arah: Math.PI });
+  const peristiwaRef = useRef<(p: Peristiwa) => void>(() => undefined);
+  const bacaPrasastiRef = useRef([false, false]);
+  const kunciUlasRef = useRef<Record<string, number>>({});
+  const [aksi, setAksi] = useState<Aksi | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [jurnal, setJurnal] = useState(false);
+  const [ulasan, setUlasan] = useState<Ulasan | null>(null);
+  const [intro, setIntro] = useState<number | null>(null);
+  const jarumRef = useRef<HTMLSpanElement | null>(null);
+  const panahRef = useRef<HTMLSpanElement | null>(null);
+  const tujuanTeksRef = useRef<HTMLSpanElement | null>(null);
+  const jarakRef = useRef<HTMLSpanElement | null>(null);
   const [nearbyCp, setNearbyCp] = useState<IslandCheckpoint | null>(null);
   const [nearChest, setNearChest] = useState(false);
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
@@ -168,6 +251,14 @@ export function MysteryIsland3D({
   const orbitLastX = useRef(0);
   const yawTargetRef = useRef(0);
   const jumpQueuedRef = useRef(false);
+  const [kamera, setKamera] = useState<PengaturanKamera>(bacaPengaturanKamera);
+  const kameraRef = useRef(kamera);
+  kameraRef.current = kamera;
+  const ubahKamera = (p: Partial<PengaturanKamera>) => {
+    const baru = { ...kamera, ...p };
+    setKamera(baru);
+    simpanPengaturanKamera(baru);
+  };
 
   const keysRef = useRef<Record<string, boolean>>({});
   const solvedRef = useRef(solvedMap);
@@ -190,7 +281,8 @@ export function MysteryIsland3D({
   solvedRef.current = solvedMap;
   pausedRef.current = paused;
   finishedRef.current = finished;
-  modalOpenRef.current = Boolean(activeMission);
+  const tertutup = Boolean(activeMission || dialog || jurnal || ulasan);
+  modalOpenRef.current = tertutup;
   qualityRef.current = quality;
   avatarRef.current = avatarId;
   diffProfileRef.current = diffProfile;
@@ -202,61 +294,270 @@ export function MysteryIsland3D({
 
   const missionsTotal = game.config.missions.length;
   const missionsDone = Object.keys(solvedMap).length;
-  const allSolved = missionsTotal === 0 || missionsDone >= missionsTotal;
 
-  const unlockedZones = useMemo(() => {
-    let unlocked = 1;
-    for (let i = 0; i < zones.length - 1; i++) {
-      const doneAll = zones[i].missions.every(m => solvedMap[m.id]);
-      if (doneAll) unlocked = i + 2;
-      else break;
-    }
-    return unlocked;
-  }, [zones, solvedMap]);
+  const unlockedZones = useMemo(() => babTerbuka(zones, solvedMap, pet.teka), [zones, solvedMap, pet, versi]);
   const unlockedZonesRef = useRef(unlockedZones);
   unlockedZonesRef.current = unlockedZones;
 
   function showBanner(msg: string) {
     setBannerMsg(msg);
     if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
-    bannerTimerRef.current = window.setTimeout(() => setBannerMsg(''), 2800);
+    bannerTimerRef.current = window.setTimeout(() => setBannerMsg(''), 1800 + msg.length * 32);
   }
+
+  function catat(xp: number, pesan: string, ubah?: (k: KoleksiPulau) => void) {
+    const k = petRef.current as KeadaanPetualangan;
+    const lama = koleksiRef.current;
+    const baru: KoleksiPulau = { ...lama, xp: lama.xp + xp, lencana: [...lama.lencana], satwa: [...lama.satwa], rahasia: [...lama.rahasia], artefak: [...lama.artefak], sesi: { game: game.id, teka: [...k.teka] } };
+    k.xp += xp;
+    ubah?.(baru);
+    const punya: Record<string, boolean> = {
+      peta: k.teka[0], mekanik: k.teka.every(Boolean), satwa: baru.satwa.every(Boolean), rahasia: baru.rahasia.every(Boolean), ulas: k.ulasan.some(u => u.tuntas), tuntas: completedSentRef.current,
+    };
+    const lencanaBaru = LENCANA.filter(l => punya[l.id] && !baru.lencana.includes(l.id));
+    baru.lencana.push(...lencanaBaru.map(l => l.id));
+    koleksiRef.current = baru;
+    setKoleksi(baru);
+    simpanKoleksi(baru);
+    setVersi(v => v + 1);
+    const naik = levelDari(baru.xp);
+    const teks = [
+      pesan,
+      xp > 0 ? `+${xp} XP jelajah` : '',
+      naik.level > levelDari(lama.xp).level ? `Naik ke level ${naik.level}: ${naik.gelar}` : '',
+      lencanaBaru.length ? `Lencana ${lencanaBaru.map(l => l.nama).join(', ')}` : '',
+    ].filter(Boolean).join(' · ');
+    if (teks) showBanner(teks);
+  }
+
+  function bukaDialog(judul: string, sub: string, isi: string[]) {
+    setDialog({ judul, sub, isi, halaman: 0 });
+  }
+
+  function lanjutDialog() {
+    setDialog(d => (d && d.halaman < d.isi.length - 1 ? { ...d, halaman: d.halaman + 1 } : null));
+  }
+
+  function selesaikanTeka(bab: number) {
+    const k = petRef.current as KeadaanPetualangan;
+    if (k.teka[bab]) return;
+    tuntaskanTeka(k, bab);
+    sound.unlock();
+    reactionRef.current = { kind: 'celebrate', until: performance.now() + 1650 };
+    const sisa = zones[bab].missions.filter(m => !solvedRef.current[m.id]).length;
+    const berikut = KAWASAN[bab + 1];
+    catat(60, `${JUDUL_TEKA[bab]}: berhasil`, b => { b.artefak[bab] = true; });
+    bukaDialog(ARTEFAK[bab].nama, 'Artefak ditemukan', [
+      ARTEFAK[bab].cerita,
+      sisa > 0
+        ? `Masih ada ${sisa} pos misi di kawasan ini. Selesaikan untuk melanjutkan.`
+        : berikut
+          ? `Gerbang menuju ${berikut.tempat} terbuka.`
+          : 'Mercusuar menyala. Buka peti harta di depannya.',
+    ]);
+  }
+
+  peristiwaRef.current = p => {
+    const k = petRef.current as KeadaanPetualangan;
+    if (p.jenis === 'pecahan') {
+      if (k.pecahan[p.indeks]) return;
+      k.pecahan = k.pecahan.map((v, i) => v || i === p.indeks);
+      sound.collect();
+      if (k.pecahan.every(Boolean)) selesaikanTeka(0);
+      else catat(10, `Pecahan peta ${k.pecahan.filter(Boolean).length} dari 3`);
+    } else if (p.jenis === 'pelat') {
+      if (p.indeks < 0) {
+        showBanner('Batu pijak naik lagi. Petinya bergeser.');
+      } else if (k.pelat.every(Boolean)) selesaikanTeka(1);
+      else {
+        sound.checkpoint();
+        showBanner(`Batu pijak tertekan: ${k.pelat.filter(Boolean).length} dari 2`);
+      }
+      setVersi(v => v + 1);
+    } else {
+      sound.mendarat('pasir', 9);
+      showBanner('Sungainya dalam. Kamu kembali ke tepian.');
+    }
+  };
+
+  function jalankanAksi(a: Aksi) {
+    const k = petRef.current as KeadaanPetualangan;
+    const { jenis, indeks: i } = a;
+    if (jenis === 'bicara') {
+      sound.pick();
+      bukaDialog(WARGA[i].nama, `Warga ${KAWASAN[i].tempat}`, dialogWarga(k, i));
+      if (!k.bicara[i]) {
+        k.bicara[i] = true;
+        catat(10, '');
+      }
+    } else if (jenis === 'prasasti') {
+      sound.pick();
+      bacaPrasastiRef.current[i] = true;
+      const [sub, ...isi] = isiPrasasti(k, i);
+      bukaDialog('Prasasti Batu', sub.replace(':', ''), isi);
+    } else if (jenis === 'tuas') {
+      const hasil = tarikTuas(k, i);
+      if (hasil === 'terbuka') selesaikanTeka(2);
+      else if (hasil === 'salah') {
+        sound.oops();
+        showBanner('Urutannya belum tepat. Semua tuas kembali ke awal.');
+      } else if (hasil === 'maju') {
+        sound.checkpoint();
+        showBanner(`Tuas terkunci: ${k.tarikan.length} dari 3`);
+      }
+      setVersi(v => v + 1);
+    } else if (jenis === 'arca') {
+      sound.flip();
+      if (putarArca(k, i)) selesaikanTeka(3);
+      else showBanner(`Arca menghadap ${URUTAN_ARAH[k.arca[i]]}`);
+      setVersi(v => v + 1);
+    } else if (jenis === 'cermin') {
+      sound.flip();
+      if (putarCermin(k, i, layout.lighthousePos)) selesaikanTeka(4);
+      else showBanner(`Cahaya mengenai ${kemajuanTeka(k, 4).replace(' tersinari', '')}`);
+      setVersi(v => v + 1);
+    } else if (jenis === 'rahasia') {
+      k.rahasia = k.rahasia.map((v, n) => v || n === i);
+      sound.star();
+      catat(40, 'Tempat rahasia ditemukan', b => { b.rahasia[i] = true; });
+      bukaDialog(HARTA_RAHASIA[i].nama, 'Tempat rahasia', [HARTA_RAHASIA[i].cerita]);
+    } else if (jenis === 'amati') {
+      k.satwa = k.satwa.map((v, n) => v || n === i);
+      sound.collect();
+      catat(20, `${SATWA[i].nama} tercatat di jurnal`, b => { b.satwa[i] = true; });
+      bukaDialog(SATWA[i].nama, 'Satwa Nusantara', [SATWA[i].cerita]);
+    } else if (jenis === 'peti') {
+      adeganRef.current?.kembalikanPeti();
+      sound.pick();
+      showBanner('Peti kembali ke tempat semula.');
+    } else {
+      const id = ulasanUntukBab(k, i);
+      const mission = game.config.missions.find(m => m.id === id);
+      if (!mission) return;
+      sound.pick();
+      setUlasan({ mission, urut: acakPilihan(mission.options.length, k.benih + i * 97 + mission.id.length), pilih: null, benar: false });
+    }
+  }
+
+  function jawabUlasan(idx: number) {
+    if (!ulasan || ulasan.benar) return;
+    const kunci = kunciUlasRef.current[ulasan.mission.id] ?? ulasan.mission.correctIndex;
+    const benar = idx === kunci;
+    setUlasan({ ...ulasan, pilih: idx, benar });
+    if (!benar) {
+      sound.wrong();
+      return;
+    }
+    const k = petRef.current as KeadaanPetualangan;
+    k.ulasan = k.ulasan.map(u => (u.id === ulasan.mission.id ? { ...u, tuntas: true } : u));
+    sound.correct();
+    catat(30, 'Materi berhasil dikuasai lagi');
+  }
+
+  function cariTujuan(px: number, pz: number): Tujuan | null {
+    const k = petRef.current as KeadaanPetualangan;
+    const bab = unlockedZonesRef.current - 1;
+    const calon: Tujuan[] = layout.checkpoints
+      .filter(c => c.zoneIndex <= bab && !solvedRef.current[c.mission.id])
+      .map(c => ({ teks: 'Pos misi', x: c.x, z: c.z }));
+    if (!k.teka[bab]) {
+      if (bab === 0) PECAHAN_PETA.forEach((p, i) => { if (!k.pecahan[i]) calon.push({ teks: 'Pecahan peta', x: p.x, z: p.z }); });
+      if (bab === 1) PELAT.forEach((p, i) => { if (!k.pelat[i]) calon.push({ teks: 'Dorong peti ke batu pijak', x: p.x, z: p.z }); });
+      if (bab === 2) calon.push(bacaPrasastiRef.current[0] ? { teks: 'Tarik tiga tuas', x: TUAS[1].x, z: TUAS[1].z } : { teks: 'Baca prasasti', x: PRASASTI[0].x, z: PRASASTI[0].z });
+      if (bab === 3) {
+        if (!bacaPrasastiRef.current[1]) calon.push({ teks: 'Baca prasasti', x: PRASASTI[1].x, z: PRASASTI[1].z });
+        else ARCA.forEach((p, i) => { if (!arcaTepat(k, i)) calon.push({ teks: 'Putar arca', x: p.x, z: p.z }); });
+      }
+      if (bab === 4) {
+        const c = CERMIN[Math.max(0, Math.min(CERMIN.length - 1, jejakCahaya(k.cermin, layout.lighthousePos).titik.length - 3))];
+        calon.push({ teks: 'Belokkan cahaya', x: c.x, z: c.z });
+      }
+    }
+    if (!calon.length) return finishedRef.current ? null : { teks: 'Peti harta', ...layout.chestPos };
+    return calon.reduce((a, b) => (Math.hypot(b.x - px, b.z - pz) < Math.hypot(a.x - px, a.z - pz) ? b : a));
+  }
+  const tujuanRef = useRef(cariTujuan);
+  tujuanRef.current = cariTujuan;
 
   useEffect(() => {
     sound.setMuted(muted);
   }, [muted]);
 
   useEffect(() => {
-    if (paused || finished || activeMission) return;
+    sound.musikPulau(paused || finished || muted ? null : babKini);
+  }, [paused, finished, muted, babKini]);
+  useEffect(() => () => sound.musikPulau(null), []);
+
+  useEffect(() => {
+    if (!tertutup && !paused && !finished) return;
+    joyInputRef.current = { x: 0, y: 0 };
+    joyPointerId.current = null;
+    orbitPointerId.current = null;
+    keysRef.current = {};
+    setJoyKnob({ x: 0, y: 0 });
+    setFloatJoy(null);
+  }, [tertutup, paused, finished]);
+
+  useEffect(() => {
+    const k = petRef.current as KeadaanPetualangan;
+    if (k.masuk[babKini]) return;
+    k.masuk[babKini] = true;
+    setIntro(babKini);
+  }, [babKini, restartKey]);
+  useEffect(() => {
+    if (intro === null || tertutup || paused || bannerMsg) return;
+    const id = window.setTimeout(() => setIntro(null), 5200);
+    return () => window.clearTimeout(id);
+  }, [intro, tertutup, paused, bannerMsg]);
+
+  useEffect(() => {
+    if (paused || finished || tertutup) return;
     const id = window.setInterval(() => {
       elapsedRef.current += 1;
       setElapsedSec(elapsedRef.current);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [paused, finished, activeMission]);
+  }, [paused, finished, tertutup]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const kunci = e.key.toLowerCase();
+      if (dialog) {
+        if ([' ', 'Enter', 'Escape'].includes(e.key) || kunci === 'e') {
+          e.preventDefault();
+          if (!e.repeat) lanjutDialog();
+        }
+        return;
+      }
+      if (jurnal || ulasan) {
+        if (e.key === 'Escape' || (jurnal && kunci === 'j')) {
+          setJurnal(false);
+          setUlasan(null);
+        }
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
         if (!activeMission) e.preventDefault();
       }
-      if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+      if (e.key === 'Escape' || kunci === 'p') {
         if (!activeMission && !finished) setPaused(p => !p);
         return;
       }
-      if (e.key.toLowerCase() === 'h' && !activeMission) {
+      if (kunci === 'h' && !activeMission) {
         setDockOpen(v => !v);
         return;
       }
-      if (e.key === ' ' && !activeMission && !paused && !finished) {
-        jumpQueuedRef.current = true;
+      if (activeMission || paused || finished) return;
+      if (kunci === 'j') {
+        setJurnal(true);
+        return;
       }
-      if ((e.key.toLowerCase() === 'e' || e.key === 'Enter') && !activeMission && !paused && !finished) {
-        if (nearbyCp && !solvedRef.current[nearbyCp.mission.id]) {
-          openCheckpoint(nearbyCp.mission);
-        } else if (nearChest && allSolved) {
-          finishIsland();
-        }
+      if (e.key === ' ' && !e.repeat) jumpQueuedRef.current = true;
+      if ((kunci === 'e' || e.key === 'Enter') && !e.repeat) {
+        e.preventDefault();
+        if (nearbyCp && !solvedRef.current[nearbyCp.mission.id]) openCheckpoint(nearbyCp.mission);
+        else if (nearChest) finishIsland();
+        else if (aksi) jalankanAksi(aksi);
       }
       keysRef.current[e.key.toLowerCase()] = true;
     };
@@ -269,7 +570,7 @@ export function MysteryIsland3D({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [activeMission, paused, finished, nearbyCp, nearChest, allSolved]);
+  }, [activeMission, paused, finished, nearbyCp, nearChest, aksi, dialog, jurnal, ulasan]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -287,13 +588,15 @@ export function MysteryIsland3D({
       return;
     }
 
+    let skalaGambar = 1;
+    let berat = false;
     const applyPixelRatio = () => {
-      const cap = isSoftwareGl ? 1 : qualityRef.current === 'ringan' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-      renderer.setPixelRatio(cap);
+      const cap = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, qualityRef.current === 'ringan' ? 1 : 1.75);
+      renderer.setPixelRatio(Math.max(0.7, cap * skalaGambar));
     };
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = !isSoftwareGl && qualityRef.current === 'seimbang';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     applyPixelRatio();
@@ -303,11 +606,13 @@ export function MysteryIsland3D({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#bfe8f8');
-    scene.fog = new THREE.FogExp2('#d3f0fb', 0.0098);
+    const kabut = new THREE.FogExp2('#d3f0fb', 0.0175);
+    scene.fog = kabut;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.42;
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(
@@ -322,15 +627,16 @@ export function MysteryIsland3D({
 
     const sun = new THREE.DirectionalLight('#ffe8bd', 2.0);
     sun.position.set(22, 34, 24);
-    scene.add(createSkyDome(sun.position));
-    sun.castShadow = !isSoftwareGl;
+    const langit = createSkyDome(sun.position);
+    scene.add(langit, sun.target);
+    sun.castShadow = renderer.shadowMap.enabled;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 6;
     sun.shadow.camera.far = 96;
-    sun.shadow.camera.left = -28;
-    sun.shadow.camera.right = 28;
-    sun.shadow.camera.top = 34;
-    sun.shadow.camera.bottom = -34;
+    sun.shadow.camera.left = -24;
+    sun.shadow.camera.right = 24;
+    sun.shadow.camera.top = 26;
+    sun.shadow.camera.bottom = -24;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
     scene.add(sun);
@@ -341,11 +647,11 @@ export function MysteryIsland3D({
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const terrain = buildIslandTerrain(maxAniso);
-    scene.add(terrain.mesh);
+    scene.add(terrain.grup);
 
-    const waterGeo = new THREE.PlaneGeometry(240, 240, 40, 40);
+    const waterGeo = new THREE.PlaneGeometry(340, 340, 48, 48);
     waterGeo.rotateX(-Math.PI / 2);
-    const waterDepthTex = createWaterDepthTexture();
+    const waterDepthTex = createWaterDepthTexture(512, 340);
     const waterMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       map: waterDepthTex,
@@ -361,35 +667,29 @@ export function MysteryIsland3D({
     scene.add(water);
 
     const clouds: THREE.Group[] = [];
+    const awan = new THREE.Group();
+    scene.add(awan);
     for (let i = 0; i < 7; i++) {
       const cg = createCloud(i * 3 + 1);
       cg.position.set(-40 + i * 13, 15 + (i % 3) * 2.5, -30 + (i % 2) * 26);
-      scene.add(cg);
+      awan.add(cg);
       clouds.push(cg);
     }
 
     const { pier, boat } = createPierAndBoat();
     scene.add(pier, boat);
 
-    layout.trees.forEach(t => {
-      const tree = createPalmTree(t.scale, t.rot);
-      tree.position.set(t.x, groundHeightAt(t.x, t.z), t.z);
-      scene.add(tree);
+    const batuGeo = geometriBatu();
+    const dunia = buatDunia(layout, petaTinggiBatu(batuGeo));
+    const petiMesh = dunia.peti.map(p => {
+      const m = createCrate(p.sisi);
+      scene.add(m);
+      return m;
     });
-    layout.rocks.forEach(rk => {
-      const rock = createRock(rk.scale, rk.rot);
-      rock.position.set(rk.x, groundHeightAt(rk.x, rk.z) - 0.08, rk.z);
-      scene.add(rock);
-    });
-    layout.pillars.forEach(p => {
-      const pillar = createRuinPillar(p.scale, p.rot);
-      pillar.position.set(p.x, groundHeightAt(p.x, p.z), p.z);
-      scene.add(pillar);
-    });
-    scene.add(createBushInstanced(layout.bushes));
-    scene.add(createGrassAndFlowers(layout.bushes));
-    const sparkles = createSparkles(70);
-    scene.add(sparkles.points);
+    const adegan = buatAdegan(scene, layout, dunia, batuGeo, () => petRef.current as KeadaanPetualangan);
+    adeganRef.current = adegan;
+    const kunang = createKunangKunang(70);
+    scene.add(kunang.points);
 
     const lighthouse = createLighthouse(layout.lighthousePos.x, layout.lighthousePos.z);
     scene.add(lighthouse.group);
@@ -399,6 +699,7 @@ export function MysteryIsland3D({
 
     const gateRigs: GateRig[] = layout.gates.map(def => {
       const rig = createZoneGate(def);
+      rig.openProgress = def.zoneIndex + 1 < unlockedZonesRef.current ? 1 : 0;
       scene.add(rig.group);
       return rig;
     });
@@ -414,26 +715,56 @@ export function MysteryIsland3D({
     const explorer = createExplorerModel(avMeta.coat, avMeta.scarf, avMeta.hat, {
       skinTone: avatarProfile.skinTone, ageGroup: avatarProfile.ageGroup, gender: avatarProfile.gender, karakter: avatarProfile.karakter,
     });
-    let px = layout.spawnPos.x;
-    let pz = layout.spawnPos.z;
-    let py = groundHeightAt(px, pz);
-    let vy = 0;
-    let grounded = true;
+    const mulai = KAWASAN[Math.min(KAWASAN.length, unlockedZonesRef.current) - 1].mulai;
+    const tubuh = buatPenjelajah(dunia, mulai.x, mulai.z);
+    const kendali = { x: 0, z: 0, laju: 0, tenagaLompat: 7 };
+    let px = tubuh.x;
+    let py = tubuh.y;
+    let pz = tubuh.z;
+    let lamaX = px;
+    let lamaY = py;
+    let lamaZ = pz;
+    let sisaWaktu = 0;
+    const animasikan = buatAnimator(explorer, dunia, (bahan, laju) => sound.langkah(bahan, 0.5 + laju / 10));
     let facingYaw = Math.PI;
-    let walkPhase = 0;
     explorer.group.position.set(px, py, pz);
     explorer.group.rotation.y = facingYaw;
     scene.add(explorer.group);
 
     let camYaw = 0;
-    camera.position.set(px, py + 7.2, pz + 11.2);
-    camera.lookAt(px, py + 1.4, pz);
+    _fokus.set(px, py + 1.45, pz);
+    let panjangLengan = Math.hypot(11.4, 5.45);
+    let rentang = panjangLengan;
+    let teduh = 0;
+    let angkat = 0;
+    let perluAngkat = 0;
+    const warnaKabut = new THREE.Color('#d3f0fb');
+    const warnaGua = new THREE.Color('#40545e');
+    camera.position.set(px, py + 6.9, pz + 11.4);
+    camera.lookAt(_fokus);
+    pindahRef.current = bab => {
+      const tuju = KAWASAN[bab].mulai;
+      Object.assign(tubuh, buatPenjelajah(dunia, tuju.x, tuju.z));
+      lamaX = tubuh.x;
+      lamaY = tubuh.y;
+      lamaZ = tubuh.z;
+      facingYaw = Math.PI;
+      camYaw = 0;
+      yawTargetRef.current = 0;
+      _fokus.set(tubuh.x, tubuh.y + 1.45, tubuh.z);
+      explorer.group.position.y = tubuh.y;
+    };
+    if (import.meta.env.DEV) (window as unknown as { __pulau?: unknown }).__pulau = { dunia, tubuh, explorer, camera, renderer, scene, THREE, layout, pet: () => petRef.current, yaw: yawTargetRef };
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
 
-    let lastZoneName = '';
+    let babLama = -1;
+    let aksiLama = '';
+    let jedaHud = 0;
+    let rataBingkai = 16;
+    let jumlahBingkai = 0;
     let lastNearId = '';
     let lastNearChest = false;
     let frameId = 0;
@@ -482,11 +813,24 @@ export function MysteryIsland3D({
 
     const tick = () => {
       if (disposed) return;
-      const dt = Math.min(0.05, clock.getDelta());
+      const jeda = clock.getDelta();
+      const dt = Math.min(0.05, jeda);
       const elapsed = clock.elapsedTime;
 
-      const wantShadow = !isSoftwareGl && qualityRef.current === 'seimbang';
+      if (!isSoftwareGl && jeda < 0.2 && !document.hidden) {
+        rataBingkai += (jeda * 1000 - rataBingkai) * 0.03;
+        if (++jumlahBingkai > 150 && rataBingkai > 26 && (skalaGambar > 0.6 || !berat)) {
+          if (skalaGambar < 0.9 && !berat) berat = true;
+          else skalaGambar *= 0.85;
+          jumlahBingkai = 0;
+          applyPixelRatio();
+          renderer.setSize(mount.clientWidth || 800, mount.clientHeight || 500);
+        }
+      }
+
+      const wantShadow = !isSoftwareGl && !berat && qualityRef.current === 'seimbang';
       if (renderer.shadowMap.enabled !== wantShadow) {
+        sun.castShadow = wantShadow;
         renderer.shadowMap.enabled = wantShadow;
         applyPixelRatio();
         renderer.setSize(mount.clientWidth || 800, mount.clientHeight || 500);
@@ -505,153 +849,68 @@ export function MysteryIsland3D({
       if (keysRef.current['w'] || keysRef.current['arrowup']) moveInputZ -= 1;
       if (keysRef.current['s'] || keysRef.current['arrowdown']) moveInputZ += 1;
 
+      const setelan = kameraRef.current;
       if (keysRef.current['q']) yawTargetRef.current += dt * 1.6;
       if (keysRef.current['r']) yawTargetRef.current -= dt * 1.6;
+      const besarInput = Math.hypot(moveInputX, moveInputZ);
+      if (canMove && setelan.ikut && besarInput > 0.25 && orbitPointerId.current === null) {
+        yawTargetRef.current -= (moveInputX / Math.max(1, besarInput)) * 0.85 * dt;
+      }
       camYaw = THREE.MathUtils.damp(camYaw, yawTargetRef.current, 6, dt);
 
-      let movingSpeed = 0;
-      if (canMove) {
-        const len = Math.hypot(moveInputX, moveInputZ);
-        if (len > 0.08) {
-          const mag = Math.min(1, len);
-          const nx = moveInputX / len;
-          const nz = moveInputZ / len;
-          _forward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-          _right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
-          _move.copy(_forward).multiplyScalar(-nz).addScaledVector(_right, nx).normalize();
-          const speed = diffProfileRef.current.moveSpeed * mag;
-          const resolved = resolvePlayerMove(
-            px,
-            pz,
-            px + _move.x * speed * dt,
-            pz + _move.z * speed * dt,
-            0.52,
-            layout,
-            unlockedZonesRef.current,
-          );
-          px = resolved.x;
-          pz = resolved.z;
-          movingSpeed = mag;
-          const targetYaw = Math.atan2(_move.x, _move.z);
-          let diff = targetYaw - facingYaw;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          facingYaw += diff * (1 - Math.exp(-12 * dt));
-        }
-
-        if (jumpQueuedRef.current && grounded) {
-          vy = diffProfileRef.current.jumpVel;
-          grounded = false;
-          sound.jump();
-        }
-        jumpQueuedRef.current = false;
-      } else {
-        jumpQueuedRef.current = false;
+      kendali.laju = 0;
+      kendali.tenagaLompat = diffProfileRef.current.jumpVel;
+      if (canMove && besarInput > 0.12) {
+        const mag = Math.min(1, besarInput) * (keysRef.current['shift'] ? 0.4 : 1);
+        _forward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+        _right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
+        _move.copy(_forward).multiplyScalar(-moveInputZ / besarInput).addScaledVector(_right, moveInputX / besarInput).normalize();
+        kendali.x = _move.x;
+        kendali.z = _move.z;
+        kendali.laju = diffProfileRef.current.moveSpeed * mag;
+        const targetYaw = Math.atan2(_move.x, _move.z);
+        let diff = targetYaw - facingYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        facingYaw += diff * (1 - Math.exp(-12 * dt));
       }
+      if (jumpQueuedRef.current && canMove) mintaLompat(tubuh);
+      jumpQueuedRef.current = false;
 
-      const groundY = groundHeightAt(px, pz);
-      const wasGrounded = grounded;
-      if (!grounded) {
-        vy -= 19.5 * dt;
-        py += vy * dt;
-        if (py <= groundY) {
-          py = groundY;
-          vy = 0;
-          grounded = true;
-          explorer.bodyGroup.scale.set(1.16, 0.84, 1.16);
-        }
-      } else {
-        py = THREE.MathUtils.damp(py, groundY, 18, dt);
+      sisaWaktu += Math.min(0.1, jeda);
+      while (sisaWaktu >= LANGKAH_FISIKA) {
+        const faseLama = tubuh.fase;
+        lamaX = tubuh.x;
+        lamaY = tubuh.y;
+        lamaZ = tubuh.z;
+        langkahPenjelajah(dunia, tubuh, kendali, unlockedZonesRef.current);
+        if (tubuh.fase === 'naik' && faseLama !== 'naik') sound.jump();
+        if (tubuh.fase === 'mendarat' && faseLama !== 'mendarat') sound.mendarat(tubuh.permukaan, tubuh.hentakan);
+        sisaWaktu -= LANGKAH_FISIKA;
       }
+      const alfa = sisaWaktu / LANGKAH_FISIKA;
+      px = lamaX + (tubuh.x - lamaX) * alfa;
+      py = lamaY + (tubuh.y - lamaY) * alfa;
+      pz = lamaZ + (tubuh.z - lamaZ) * alfa;
+      const grounded = tubuh.pijak;
+      const lajuNyata = Math.hypot(tubuh.vx, tubuh.vz);
+      const movingSpeed = Math.min(1, lajuNyata / 7);
+      dunia.peti.forEach((p, i) => petiMesh[i].position.set(p.x, p.y, p.z));
+      for (const p of adegan.perbarui(dt, elapsed, tubuh, unlockedZonesRef.current, canMove)) peristiwaRef.current(p);
+      pemainRef.current.x = px;
+      pemainRef.current.z = pz;
+      pemainRef.current.arah = facingYaw;
 
       const nowMs = performance.now();
       const cheering = finishedRef.current || (reactionRef.current.kind === 'celebrate' && reactionRef.current.until > nowMs);
       const hurting = reactionRef.current.kind === 'hurt' && reactionRef.current.until > nowMs;
 
-      if (cheering) {
-        const wave = Math.sin(elapsed * 12) * 0.25;
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, -0.14, 10, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, 0.14, 10, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0.18, 10, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0.18, 10, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, -2.55 + wave, 14, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, -2.55 - wave, 14, dt);
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.28, 10, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.28, 10, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.28, 10, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.28, 10, dt);
-        explorer.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 9.5)) * 0.22;
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, -0.06, 8, dt);
-        explorer.bodyGroup.rotation.y = Math.sin(elapsed * 4.8) * 0.12;
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, -0.1, 8, dt);
-        explorer.headGroup.rotation.y = Math.sin(elapsed * 4.8) * -0.14;
-      } else if (hurting) {
-        const shake = Math.sin(elapsed * 34) * 0.18;
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, -0.6, 12, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, -0.6, 12, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.85, 12, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.85, 12, dt);
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, -0.12, 10, dt);
-        explorer.headGroup.rotation.y = shake;
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, 0.1, 10, dt);
-      } else if (!grounded) {
-        if (wasGrounded) explorer.bodyGroup.scale.set(0.88, 1.16, 0.88);
-        const rising = vy > 0;
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, rising ? -0.48 : 0.25, 12, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, rising ? 0.36 : -0.22, 12, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0.55, 12, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0.4, 12, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, rising ? -2.0 : -1.1, 12, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, rising ? -1.8 : -0.9, 12, dt);
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.22, 10, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.22, 10, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.45, 10, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.45, 10, dt);
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, rising ? 0.1 : -0.06, 8, dt);
-        explorer.bodyGroup.rotation.y = THREE.MathUtils.damp(explorer.bodyGroup.rotation.y, 0, 8, dt);
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, rising ? -0.1 : 0.08, 8, dt);
-        explorer.headGroup.rotation.y = THREE.MathUtils.damp(explorer.headGroup.rotation.y, 0, 8, dt);
-      } else if (movingSpeed > 0.08) {
-        walkPhase += dt * (8 + movingSpeed * 5.2);
-        const swing = Math.sin(walkPhase) * 0.72 * movingSpeed;
-        const liftL = Math.max(0, Math.cos(walkPhase)) * 0.65 * movingSpeed;
-        const liftR = Math.max(0, -Math.cos(walkPhase)) * 0.65 * movingSpeed;
-        explorer.leftLeg.rotation.x = swing;
-        explorer.rightLeg.rotation.x = -swing;
-        explorer.leftKnee.rotation.x = liftL;
-        explorer.rightKnee.rotation.x = liftR;
-        explorer.leftArm.rotation.x = -swing * 0.85;
-        explorer.rightArm.rotation.x = swing * 0.85;
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.08, 10, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.08, 10, dt);
-        explorer.leftElbow.rotation.x = -0.35 - Math.max(0, -swing) * 0.45;
-        explorer.rightElbow.rotation.x = -0.35 - Math.max(0, swing) * 0.45;
-        explorer.bodyGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.095;
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, 0.14 * movingSpeed, 10, dt);
-        explorer.bodyGroup.rotation.y = Math.sin(walkPhase) * 0.11 * movingSpeed;
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, -0.06, 8, dt);
-        explorer.headGroup.rotation.y = -explorer.bodyGroup.rotation.y * 0.55;
-      } else {
-        explorer.leftLeg.rotation.x = THREE.MathUtils.damp(explorer.leftLeg.rotation.x, 0, 10, dt);
-        explorer.rightLeg.rotation.x = THREE.MathUtils.damp(explorer.rightLeg.rotation.x, 0, 10, dt);
-        explorer.leftKnee.rotation.x = THREE.MathUtils.damp(explorer.leftKnee.rotation.x, 0, 10, dt);
-        explorer.rightKnee.rotation.x = THREE.MathUtils.damp(explorer.rightKnee.rotation.x, 0, 10, dt);
-        explorer.leftArm.rotation.x = THREE.MathUtils.damp(explorer.leftArm.rotation.x, Math.sin(elapsed * 2.1) * 0.07, 8, dt);
-        explorer.rightArm.rotation.x = THREE.MathUtils.damp(explorer.rightArm.rotation.x, -Math.sin(elapsed * 2.1) * 0.07, 8, dt);
-        explorer.leftArm.rotation.z = THREE.MathUtils.damp(explorer.leftArm.rotation.z, 0.06, 8, dt);
-        explorer.rightArm.rotation.z = THREE.MathUtils.damp(explorer.rightArm.rotation.z, -0.06, 8, dt);
-        explorer.leftElbow.rotation.x = THREE.MathUtils.damp(explorer.leftElbow.rotation.x, -0.18, 8, dt);
-        explorer.rightElbow.rotation.x = THREE.MathUtils.damp(explorer.rightElbow.rotation.x, -0.18, 8, dt);
-        explorer.bodyGroup.position.y = THREE.MathUtils.damp(explorer.bodyGroup.position.y, Math.sin(elapsed * 2.4) * 0.032, 8, dt);
-        explorer.bodyGroup.rotation.x = THREE.MathUtils.damp(explorer.bodyGroup.rotation.x, 0, 8, dt);
-        explorer.bodyGroup.rotation.y = THREE.MathUtils.damp(explorer.bodyGroup.rotation.y, Math.sin(elapsed * 0.85) * 0.06, 5, dt);
-        explorer.headGroup.rotation.x = THREE.MathUtils.damp(explorer.headGroup.rotation.x, Math.sin(elapsed * 1.3) * 0.04, 5, dt);
-        explorer.headGroup.rotation.y = THREE.MathUtils.damp(explorer.headGroup.rotation.y, Math.sin(elapsed * 0.65) * 0.24, 4, dt);
-      }
-
-      explorer.bodyGroup.scale.x = THREE.MathUtils.damp(explorer.bodyGroup.scale.x, 1, 11, dt);
-      explorer.bodyGroup.scale.y = THREE.MathUtils.damp(explorer.bodyGroup.scale.y, 1, 11, dt);
-      explorer.bodyGroup.scale.z = THREE.MathUtils.damp(explorer.bodyGroup.scale.z, 1, 11, dt);
+      explorer.group.position.set(px, THREE.MathUtils.damp(explorer.group.position.y, py, grounded ? 28 : 400, dt), pz);
+      explorer.group.rotation.y = facingYaw;
+      animasikan({
+        x: px, y: explorer.group.position.y, z: pz, yaw: facingYaw, laju: lajuNyata, fase: tubuh.fase, vy: tubuh.vy,
+        pulih: tubuh.pulih, hentakan: tubuh.hentakan, dorong: tubuh.dorong, sorak: cheering && grounded, sakit: hurting && grounded,
+      }, elapsed, dt);
 
       const blinkMod = elapsed % 4.3;
       const faceExpression = cheering ? 'gembira' : hurting ? 'sedih' : !grounded ? 'surprised' : movingSpeed > 0.2 ? 'focused' : 'happy';
@@ -680,22 +939,58 @@ export function MysteryIsland3D({
       explorer.scarfTailPivot.rotation.z = Math.cos(elapsed * windSpeed * 0.8) * (0.1 + movingSpeed * 0.12);
       explorer.scarfTipPivot.rotation.x = 0.2 + movingSpeed * 0.35 + Math.sin(elapsed * windSpeed - 1.1) * (0.2 + movingSpeed * 0.2);
 
-      explorer.group.position.set(px, py, pz);
-      explorer.group.rotation.y = facingYaw;
+      _fokus.x = THREE.MathUtils.damp(_fokus.x, px, 11, dt);
+      _fokus.z = THREE.MathUtils.damp(_fokus.z, pz, 11, dt);
+      _fokus.y = THREE.MathUtils.damp(_fokus.y, py + 1.45, 6, dt);
+      const diGua = pz < GUA.zMax + 1 && pz > GUA.zMin - 0.4 && Math.abs(px) < GUA.dalam + 1;
+      teduh = THREE.MathUtils.damp(teduh, diGua ? 1 : 0, 2.2, dt);
+      const biasa = jarakKamera(dunia, _fokus.x, _fokus.y, _fokus.z, _fokus.x + Math.sin(camYaw) * 11.4, _fokus.y + 5.45, _fokus.z + Math.cos(camYaw) * 11.4);
+      if (diGua || biasa > 6.2) perluAngkat = 0;
+      else if (biasa < 4.6) {
+        perluAngkat = 0;
+        for (const a of [1, 1.6, 1.72]) {
+          const datar = 11.4 - a * 6.4;
+          if (jarakKamera(dunia, _fokus.x, _fokus.y, _fokus.z, _fokus.x + Math.sin(camYaw) * datar, _fokus.y + 5.45 + a * 3.95, _fokus.z + Math.cos(camYaw) * datar) < Math.max(5, biasa + 1.5)) continue;
+          perluAngkat = a;
+          break;
+        }
+      }
+      angkat = THREE.MathUtils.damp(angkat, perluAngkat, perluAngkat > angkat ? 9 : 3.5, dt);
+      const datarKamera = 11.4 - angkat * 6.4;
+      const naikKamera = 5.45 - teduh * 3.1 + angkat * 3.95;
+      panjangLengan = Math.hypot(datarKamera, naikKamera);
+      kabut.color.lerpColors(warnaKabut, warnaGua, teduh * 0.55);
+      hemi.intensity = 0.95 - teduh * 0.5;
+      sun.intensity = 2.3 - teduh * 1.5;
+      _camDesired.set(_fokus.x + Math.sin(camYaw) * datarKamera, _fokus.y + naikKamera, _fokus.z + Math.cos(camYaw) * datarKamera);
+      const bebas = jarakKamera(dunia, _fokus.x, _fokus.y, _fokus.z, _camDesired.x, _camDesired.y, _camDesired.z);
+      if (bebas < 3.6 && perluAngkat !== 1 && orbitPointerId.current === null) {
+        for (const geser of [0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+          const arah = camYaw + geser;
+          const lega = jarakKamera(dunia, _fokus.x, _fokus.y, _fokus.z, _fokus.x + Math.sin(arah) * 11.4, _camDesired.y, _fokus.z + Math.cos(arah) * 11.4);
+          if (lega < 6) continue;
+          yawTargetRef.current = camYaw + Math.sign(geser) * 0.35;
+          break;
+        }
+      }
+      rentang = Math.min(bebas + 0.2, THREE.MathUtils.damp(rentang, bebas, bebas < rentang ? 20 : 2.6, dt));
+      camera.position.lerpVectors(_fokus, _camDesired, Math.max(0.02, rentang / panjangLengan));
+      explorer.group.visible = rentang > 1.3;
+      keluarkanKamera(dunia, camera.position);
+      camera.lookAt(_fokus);
 
-      const camDist = 11.4;
-      const camHeight = 6.9;
-      _camDesired.set(
-        px + Math.sin(camYaw) * camDist,
-        py + camHeight,
-        pz + Math.cos(camYaw) * camDist,
-      );
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, _camDesired.x, 5.5, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, _camDesired.y, 4.8, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, _camDesired.z, 5.5, dt);
-      _camTarget.set(px, py + 1.45, pz);
-      camera.lookAt(_camTarget);
+      const hemat = berat || qualityRef.current === 'ringan';
+      kabut.density = hemat ? 0.023 : 0.0175;
+      const pandang = hemat ? 46 : 58;
+      adegan.aturPandang(camera.position.z, pandang, hemat ? 22 : 34);
+      langit.position.set(camera.position.x, 0, camera.position.z);
+      awan.position.z = pz;
+      const petak = 1.5;
+      sun.target.position.set(Math.round(px / petak) * petak, 0, Math.round((pz - 6) / petak) * petak);
+      sun.position.set(sun.target.position.x + 22, 34, sun.target.position.z + 24);
 
+      lighthouse.beamPivot.visible = adegan.mercusuarNyala > 0.02;
+      lighthouse.beamPivot.scale.setScalar(Math.max(0.01, adegan.mercusuarNyala));
       lighthouse.beamPivot.rotation.y = elapsed * 0.72;
       boat.position.y = -0.12 + Math.sin(elapsed * 1.4) * 0.14;
       boat.rotation.z = Math.sin(elapsed * 1.1) * 0.045;
@@ -704,7 +999,7 @@ export function MysteryIsland3D({
         if (c.position.x > 46) c.position.x = -46;
       });
 
-      sparkles.update(dt, elapsed, px, py, pz);
+      kunang.update(dt, elapsed, px, py, pz);
 
       const wPos = waterGeo.attributes.position;
       for (let i = 0; i < wPos.count; i++) {
@@ -714,16 +1009,19 @@ export function MysteryIsland3D({
       }
       wPos.needsUpdate = true;
 
-      for (const gate of gateRigs) {
-        const shouldOpen = gate.def.zoneIndex < unlockedZonesRef.current;
+      for (let gi = 0; gi < gateRigs.length; gi++) {
+        const gate = gateRigs[gi];
+        const shouldOpen = gate.def.zoneIndex + 1 < unlockedZonesRef.current;
         const target = shouldOpen ? 1 : 0;
         gate.openProgress = THREE.MathUtils.damp(gate.openProgress, target, 3.2, dt);
+        dunia.pintu[gi].buka = gate.openProgress;
         const slide = gate.openProgress * (gate.def.halfWidth + 0.3);
         const doorW = gate.def.halfWidth - 0.1;
         gate.leftDoor.position.x = -doorW / 2 - slide;
         gate.rightDoor.position.x = doorW / 2 + slide;
         gate.runeMat.color.set(shouldOpen ? '#10b981' : '#f59e0b');
         gate.runeMat.emissive.set(shouldOpen ? '#10b981' : '#f59e0b');
+        gate.group.visible = Math.abs(gate.def.z - camera.position.z) < pandang;
       }
 
       let foundNear: IslandCheckpoint | null = null;
@@ -731,6 +1029,7 @@ export function MysteryIsland3D({
       for (let i = 0; i < checkpointRigs.length; i++) {
         const rig = checkpointRigs[i];
         const cp = layout.checkpoints[i];
+        rig.group.visible = Math.abs(cp.z - camera.position.z) < pandang;
         const isSolved = Boolean(solvedRef.current[rig.missionId]);
         rig.solved = isSolved;
         rig.gem.rotation.y = elapsed * (isSolved ? 0.6 : 1.6);
@@ -751,27 +1050,41 @@ export function MysteryIsland3D({
           rig.glowMat.color.set(cp.accent);
           rig.glowMat.opacity = 0.5 + Math.sin(elapsed * 2.4 + i) * 0.15;
           const d = Math.hypot(px - cp.x, pz - cp.z);
-          if (d < bestDist) {
+          if (d < bestDist && cp.zoneIndex < unlockedZonesRef.current) {
             bestDist = d;
             foundNear = cp;
           }
         }
       }
 
-      const chestReady = Object.keys(solvedRef.current).length >= game.config.missions.length;
+      const chestReady = Object.keys(solvedRef.current).length >= game.config.missions.length && (petRef.current as KeadaanPetualangan).teka[4];
       const chestDist = Math.hypot(px - layout.chestPos.x, pz - layout.chestPos.z);
       chest.openProgress = THREE.MathUtils.damp(chest.openProgress, chestReady && finishedRef.current ? 1 : chestReady ? 0.28 : 0, 4, dt);
       chest.lidPivot.rotation.x = -chest.openProgress * 1.65;
       chest.glowLight.intensity = chestReady ? 3.5 + Math.sin(elapsed * 3.2) * 0.8 : 0;
 
-      const curZone = pz > 11.2
-        ? (zones[0]?.zoneTitle || 'Pantai Dermaga')
-        : pz > -9.2
-          ? (zones[1]?.zoneTitle || 'Hutan Reruntuhan')
-          : (zones[2]?.zoneTitle || 'Puncak Mercusuar');
-      if (curZone !== lastZoneName) {
-        lastZoneName = curZone;
-        setZoneTitle(curZone);
+      const babIni = babPadaZ(pz);
+      if (babIni !== babLama) {
+        babLama = babIni;
+        setBabKini(babIni);
+      }
+      const aksiBaru = adegan.cariAksi(px, py, pz, unlockedZonesRef.current);
+      if ((aksiBaru?.id || '') !== aksiLama) {
+        aksiLama = aksiBaru?.id || '';
+        setAksi(aksiBaru);
+      }
+      if (jarumRef.current) jarumRef.current.style.transform = `rotate(${THREE.MathUtils.radToDeg(camYaw).toFixed(1)}deg)`;
+      jedaHud -= dt;
+      if (jedaHud <= 0) {
+        jedaHud = 0.12;
+        const tuju = tujuanRef.current(px, pz);
+        if (tujuanTeksRef.current) tujuanTeksRef.current.textContent = tuju ? tuju.teks : 'Ekspedisi selesai';
+        if (jarakRef.current) jarakRef.current.textContent = tuju ? `${Math.max(1, Math.round(Math.hypot(tuju.x - px, tuju.z - pz)))} m` : '';
+        if (panahRef.current && tuju) {
+          const kanan = (tuju.x - px) * Math.cos(camYaw) - (tuju.z - pz) * Math.sin(camYaw);
+          const depan = -(tuju.x - px) * Math.sin(camYaw) - (tuju.z - pz) * Math.cos(camYaw);
+          panahRef.current.style.transform = `rotate(${THREE.MathUtils.radToDeg(Math.atan2(kanan, depan)).toFixed(0)}deg)`;
+        }
       }
       const nId = foundNear ? foundNear.mission.id : '';
       if (nId !== lastNearId) {
@@ -794,6 +1107,8 @@ export function MysteryIsland3D({
 
     return () => {
       disposed = true;
+      adeganRef.current = null;
+      pindahRef.current = () => undefined;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       window.removeEventListener('resize', onResize);
@@ -856,6 +1171,7 @@ export function MysteryIsland3D({
     setFinished(true);
     setActiveMission(null);
     sound.win();
+    catat(120, 'Ekspedisi tuntas');
     onCompleteRef.current(makeSnap('finished'), maxScore);
   }
 
@@ -886,6 +1202,11 @@ export function MysteryIsland3D({
         };
       }
       setFeedback(fb);
+      if (!fb.correct) {
+        const cp = layout.checkpoints.find(c => c.mission.id === activeMission.id);
+        if (fb.correctIndex >= 0) kunciUlasRef.current[activeMission.id] = fb.correctIndex;
+        if (cp && fb.correctIndex >= 0) catatKeliru(pet, activeMission.id, cp.z);
+      }
 
       if (!onSubmitAnswer && !fb.correct) {
         const nextWrong = wrongRef.current + 1;
@@ -902,11 +1223,7 @@ export function MysteryIsland3D({
       const nextWrong = fb.correct ? wrongRef.current : wrongRef.current + 1;
       const nextSolved = { ...solvedRef.current, [activeMission.id]: true };
       const prevUnlocked = unlockedZones;
-      let nextUnlocked = 1;
-      for (let i = 0; i < zones.length - 1; i++) {
-        if (zones[i].missions.every(m => nextSolved[m.id])) nextUnlocked = i + 2;
-        else break;
-      }
+      const nextUnlocked = babTerbuka(zones, nextSolved, pet.teka);
 
       setScore(nextScore);
       setCorrectCount(nextCorrect);
@@ -918,9 +1235,10 @@ export function MysteryIsland3D({
 
       if (nextUnlocked > prevUnlocked) {
         sound.unlock();
-        showBanner(`Gerbang menuju ${zones[nextUnlocked - 1]?.zoneTitle || 'zona berikutnya'} terbuka!`);
+        showBanner(`Gerbang menuju ${KAWASAN[nextUnlocked - 1].tempat} terbuka!`);
       }
       onProgressRef.current?.(makeSnap('mission', nextScore, nextCorrect, nextWrong, Object.keys(nextSolved).length));
+      if (fb.correct) catat(15, nextUnlocked > prevUnlocked ? `Gerbang menuju ${KAWASAN[nextUnlocked - 1].tempat} terbuka` : '');
     } catch (err) {
       setSubmitErr(err instanceof Error ? err.message : 'Gagal memeriksa jawaban.');
       setPickedIndex(null);
@@ -939,9 +1257,8 @@ export function MysteryIsland3D({
     setActiveMission(null);
     setFeedback(null);
     setPickedIndex(null);
-    const totalNow = Object.keys(solvedRef.current).length;
-    if (missionsTotal > 0 && totalNow >= missionsTotal) {
-      showBanner('Semua checkpoint selesai! Buka peti harta di puncak mercusuar.');
+    if (missionsTotal > 0 && Object.keys(solvedRef.current).length >= missionsTotal) {
+      showBanner(pet.teka[4] ? 'Semua pos misi selesai! Buka peti harta di depan mercusuar.' : 'Semua pos misi selesai! Lanjutkan teka-teki pulau sampai mercusuar menyala.');
     }
   }
 
@@ -979,7 +1296,7 @@ export function MysteryIsland3D({
   }
 
   function handleOrbitDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (activeMission || paused || finished) return;
+    if (tertutup || paused || finished) return;
     if (flick) {
       const rect = e.currentTarget.getBoundingClientRect();
       if (e.clientX - rect.left < rect.width / 2 && joyPointerId.current === null) {
@@ -1004,7 +1321,7 @@ export function MysteryIsland3D({
     if (orbitPointerId.current !== e.pointerId) return;
     const dx = e.clientX - orbitLastX.current;
     orbitLastX.current = e.clientX;
-    yawTargetRef.current -= dx * 0.008;
+    yawTargetRef.current -= dx * 0.008 * SENSITIVITAS[kamera.sensitivitas].nilai;
   }
 
   function handleOrbitUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -1030,6 +1347,18 @@ export function MysteryIsland3D({
   function handleRestart() {
     completedSentRef.current = false;
     elapsedRef.current = 0;
+    petRef.current = keadaanAwal(game.id);
+    bacaPrasastiRef.current = [false, false];
+    kunciUlasRef.current = {};
+    unlockedZonesRef.current = 1;
+    solvedRef.current = {};
+    yawTargetRef.current = 0;
+    setBabKini(0);
+    setNearChest(false);
+    setNearbyCp(null);
+    setAksi(null);
+    setDialog(null);
+    setUlasan(null);
     setSolvedMap({});
     setScore(0);
     setCorrectCount(0);
@@ -1043,7 +1372,9 @@ export function MysteryIsland3D({
     setRestartKey(k => k + 1);
   }
 
+  const bolehUlang = Boolean(feedback && !feedback.correct && !onSubmitAnswer);
   const totalAttempts = correctCount + wrongCount;
+  const perluDipelajari = game.config.missions.filter(m => pet.ulasan.some(u => u.id === m.id && !u.tuntas)).slice(0, 5);
   const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 0;
 
   if (webglError) {
@@ -1084,7 +1415,7 @@ export function MysteryIsland3D({
           </button>
           <div className="h-11 px-3 rounded-xl bg-[#080b14]/82 text-white text-xs font-semibold inline-flex items-center gap-1.5 border border-white/15 min-w-0">
             <Compass className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-            <span className="truncate max-w-[32vw] sm:max-w-none">{zoneTitle}</span>
+            <span className="truncate max-w-[26vw] sm:max-w-none">{KAWASAN[babKini].tempat}</span>
             {mode === 'class' && roomCode && (
               <span className="text-zinc-300 font-mono hidden sm:inline">· {roomCode}</span>
             )}
@@ -1123,13 +1454,49 @@ export function MysteryIsland3D({
         </div>
       </div>
 
-      {bannerMsg && !activeMission && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-xl bg-[#0f766e] text-white text-xs sm:text-sm font-bold shadow-lg border border-white/20 max-w-[92vw] text-center pointer-events-none">
+      {!paused && !finished && !activeMission && (
+        <div className="absolute top-[4.1rem] sm:top-[4.6rem] inset-x-0 z-20 px-2.5 sm:px-3.5 flex items-center gap-2 pointer-events-none">
+          <div className="relative w-11 h-11 rounded-full bg-[#080b14]/82 border border-white/15 shrink-0" role="img" aria-label="Kompas">
+            <span ref={jarumRef} className="absolute inset-0">
+              <span className="absolute top-0.5 inset-x-0 text-center text-[11px] leading-none font-black text-rose-300">U</span>
+              <span className="absolute left-1/2 top-3.5 -ml-[3px] border-x-[3px] border-x-transparent border-b-[9px] border-b-rose-400" />
+              <span className="absolute left-1/2 top-[23px] -ml-[3px] border-x-[3px] border-x-transparent border-t-[9px] border-t-white" />
+            </span>
+          </div>
+          <div className="h-11 px-3 rounded-xl bg-[#080b14]/82 text-white text-xs font-bold inline-flex items-center gap-2 border border-white/15 min-w-0">
+            <span ref={panahRef} className="inline-flex shrink-0"><Navigation className="w-4 h-4 -rotate-45 text-amber-300" /></span>
+            <span ref={tujuanTeksRef} className="truncate" />
+            <span ref={jarakRef} className="font-mono text-zinc-300 shrink-0" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setJurnal(true)}
+            aria-label="Buka jurnal dan peta"
+            className="ml-auto h-11 min-w-[44px] px-3 rounded-xl bg-[#080b14]/82 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 border border-white/15 hover:bg-[#080b14] pointer-events-auto shrink-0"
+          >
+            <BookOpen className="w-4 h-4" />
+            <span className="hidden min-[400px]:inline">Jurnal</span>
+          </button>
+        </div>
+      )}
+
+      {intro !== null && !bannerMsg && !tertutup && !paused && !finished && (
+        <div className="absolute top-[7.6rem] md:top-[4.6rem] inset-x-0 z-10 px-4 text-center pointer-events-none">
+          <div className="inline-block max-w-md md:max-w-[min(28rem,calc(100vw-30rem))] rounded-2xl bg-[#080b14]/82 text-white px-4 py-2.5 border border-white/15">
+            <p className="text-xs font-bold text-amber-300">Bab {intro + 1}</p>
+            <p className="text-base sm:text-lg font-extrabold leading-tight">{KAWASAN[intro].judul}</p>
+            <p className="text-xs text-zinc-200 mt-0.5">{KAWASAN[intro].cerita}</p>
+          </div>
+        </div>
+      )}
+
+      {bannerMsg && !activeMission && !jurnal && (
+        <div role="status" className="absolute top-[7.6rem] sm:top-[8.2rem] sm:[@media(max-height:480px)]:top-[4.4rem] sm:[@media(max-height:480px)]:max-w-[22rem] left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-xl bg-[#0f766e] text-white text-xs sm:text-sm font-bold shadow-lg border border-white/20 max-w-[92vw] text-center pointer-events-none">
           {bannerMsg}
         </div>
       )}
 
-      {!activeMission && !paused && !finished && (
+      {!tertutup && !paused && !finished && (
         <>
           {flick && floatJoy && (
             <div className="pointer-events-none absolute z-20 w-24 h-24 -ml-12 -mt-12 rounded-full bg-[#080b14]/40 border-2 border-white/50 flex items-center justify-center" style={{ left: floatJoy.x, top: floatJoy.y }}>
@@ -1163,7 +1530,7 @@ export function MysteryIsland3D({
               <button
                 type="button"
                 onClick={() => openCheckpoint(nearbyCp.mission)}
-                className="px-4 py-3 rounded-2xl bg-[#0369a1] text-white text-sm font-extrabold border-2 border-white/50 shadow-lg hover:bg-[#075985] active:scale-95 transition-transform"
+                className="max-w-[60vw] px-4 py-3 rounded-2xl bg-[#0369a1] text-white text-sm font-extrabold border-2 border-white/50 shadow-lg hover:bg-[#075985] active:scale-95 transition-transform"
               >
                 Periksa Pos: {nearbyCp.mission.title}
               </button>
@@ -1177,6 +1544,15 @@ export function MysteryIsland3D({
                 Buka Peti Harta
               </button>
             )}
+            {!nearbyCp && !nearChest && aksi && (
+              <button
+                type="button"
+                onClick={() => jalankanAksi(aksi)}
+                className="max-w-[60vw] min-h-[48px] px-4 py-2.5 rounded-2xl bg-[#6d28d9] text-white text-sm font-extrabold border-2 border-white/50 shadow-lg hover:bg-[#5b21b6] active:scale-95 transition-transform"
+              >
+                {aksi.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { jumpQueuedRef.current = true; }}
@@ -1186,7 +1562,7 @@ export function MysteryIsland3D({
             </button>
           </div>
 
-          <div className="hidden sm:flex flex-col items-center absolute bottom-3 left-1/2 -translate-x-1/2 z-20">
+          <div className="hidden min-[900px]:flex [@media(pointer:coarse)]:hidden flex-col items-center absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-max">
             <button
               type="button"
               onClick={() => setDockOpen(v => !v)}
@@ -1196,18 +1572,84 @@ export function MysteryIsland3D({
               <span>{dockOpen ? 'Sembunyikan' : 'Panduan'}</span>
             </button>
             {dockOpen && (
-              <div className="px-4 py-2 rounded-xl bg-[#080b14]/82 text-white text-xs flex items-center gap-3 border border-white/15">
-                <span>Gerak: WASD / Panah</span>
+              <div className="px-4 py-2 rounded-xl bg-[#080b14]/82 text-white text-xs flex items-center gap-2 min-[1100px]:gap-3 border border-white/15 whitespace-nowrap">
+                <span>Gerak: WASD<span className="hidden min-[1100px]:inline"> / Panah (Shift pelan)</span></span>
                 <span className="text-white/35">·</span>
                 <span>Lompat: Spasi</span>
                 <span className="text-white/35">·</span>
-                <span>Periksa: E</span>
+                <span>Aksi: E</span>
                 <span className="text-white/35">·</span>
-                <span>Putar kamera: Seret layar / Q·R</span>
+                <span>Jurnal: J</span>
+                <span className="text-white/35">·</span>
+                <span>Kamera: seret / Q·R</span>
               </div>
             )}
           </div>
         </>
+      )}
+
+      {dialog && (
+        <div className="fixed inset-x-0 bottom-0 z-30 p-3 sm:p-5 flex justify-center" role="dialog" aria-modal="true" aria-label={dialog.judul}>
+          <div className="w-full max-w-xl rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] shadow-xl p-4 sm:p-5">
+            <p className="text-xs font-bold text-[#6d28d9]">{dialog.sub}</p>
+            <h3 className="text-base sm:text-lg font-extrabold text-[#080b14]">{dialog.judul}</h3>
+            <p className="mt-1.5 text-sm sm:text-base text-[#080b14] leading-relaxed min-h-[3.2rem]" aria-live="polite">{dialog.isi[dialog.halaman]}</p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-zinc-600 tabular-nums">{dialog.isi.length > 1 ? `${dialog.halaman + 1} dari ${dialog.isi.length}` : ''}</span>
+              <button type="button" onClick={lanjutDialog} className="gs-btn-primary min-h-[44px] px-6 py-2.5 text-sm">
+                {dialog.halaman < dialog.isi.length - 1 ? 'Lanjut' : 'Kembali menjelajah'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {jurnal && (
+        <JurnalPulau
+          keadaan={pet}
+          koleksi={koleksi}
+          zona={zones}
+          pos={layout.checkpoints}
+          selesai={solvedMap}
+          babBuka={unlockedZones}
+          pemain={pemainRef.current}
+          onPergi={bab => { pindahRef.current(bab); setJurnal(false); }}
+          onTutup={() => setJurnal(false)}
+        />
+      )}
+
+      {ulasan && (
+        <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/70 flex items-center justify-center p-3 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Batu Ulasan">
+          <div className="gs-scroll-panel w-full max-w-lg rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 space-y-3 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-xl">
+            <div>
+              <p className="text-xs font-bold text-[#6d28d9]">Batu Ulasan · tidak mengubah nilai</p>
+              <h3 className="text-lg font-extrabold text-[#080b14] mt-0.5">{ulasan.mission.title}</h3>
+            </div>
+            <p className="text-sm sm:text-base font-medium text-[#080b14] leading-relaxed">{ulasan.mission.prompt}</p>
+            <div className="grid gap-2">
+              {ulasan.urut.map(idx => {
+                const dipilih = ulasan.pilih === idx;
+                const cls = dipilih ? (ulasan.benar ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-red-500 bg-red-50 text-red-950') : 'border-[#e5e0da] bg-white text-[#080b14] hover:border-[#6d28d9]';
+                return (
+                  <button key={idx} type="button" disabled={ulasan.benar} onClick={() => jawabUlasan(idx)} className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between gap-2 ${cls}`}>
+                    <span>{ulasan.mission.options[idx]}</span>
+                    {dipilih && (ulasan.benar ? <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" /> : <XCircle className="w-4 h-4 text-red-600 shrink-0" />)}
+                  </button>
+                );
+              })}
+            </div>
+            {ulasan.pilih !== null && (
+              <p className={`text-sm font-semibold ${ulasan.benar ? 'text-emerald-800' : 'text-amber-800'}`} aria-live="polite">
+                {ulasan.benar
+                  ? ['Benar, materi ini sudah kamu kuasai.', ulasan.mission.explanation].filter(Boolean).join(' ')
+                  : ulasan.mission.hint ? `Belum tepat. Petunjuk: ${ulasan.mission.hint}` : 'Belum tepat. Baca lagi soalnya, lalu coba pilihan lain.'}
+              </p>
+            )}
+            <button type="button" onClick={() => setUlasan(null)} className={`${ulasan.benar ? 'gs-btn-primary' : 'gs-btn-secondary'} w-full min-h-[44px] py-2.5 text-sm`}>
+              {ulasan.benar ? 'Kembali menjelajah' : 'Nanti saja'}
+            </button>
+          </div>
+        </div>
       )}
 
       {activeMission && (
@@ -1253,7 +1695,7 @@ export function MysteryIsland3D({
             <div className="grid gap-2">
               {activeMission.options.map((opt, idx) => {
                 const isPicked = pickedIndex === idx;
-                const isRight = feedback && idx === feedback.correctIndex;
+                const isRight = feedback && !bolehUlang && idx === feedback.correctIndex;
                 const isWrong = feedback && isPicked && !feedback.correct;
                 const cls = isRight
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-950 gs-shine'
@@ -1287,10 +1729,10 @@ export function MysteryIsland3D({
                       ? 'Belum tepat — checkpoint masih terkunci! Coba lagi.'
                       : 'Belum tepat. Simak pembahasannya:'}
                 </p>
-                {feedback.explanation && (
-                  <p className="text-xs sm:text-sm text-zinc-700">{feedback.explanation}</p>
+                {(bolehUlang ? activeMission.hint : feedback.explanation) && (
+                  <p className="text-xs sm:text-sm text-zinc-700">{bolehUlang ? `Petunjuk: ${activeMission.hint}` : feedback.explanation}</p>
                 )}
-                {!feedback.correct && !onSubmitAnswer ? (
+                {bolehUlang ? (
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -1355,6 +1797,29 @@ export function MysteryIsland3D({
             </div>
 
             <ControlModeSwitch flickHint="Sentuh di separuh kiri layar untuk joystick, geser di kanan untuk memutar kamera, jentik ke atas untuk lompat." buttonsHint="Joystick kiri bawah, tombol Lompat kanan bawah, geser layar untuk memutar kamera." joystickHint="Joystick bulat di kiri bawah menggerakkan karakter, seret layar untuk memutar kamera." />
+
+            <div className="space-y-2">
+              <span className="block text-xs font-bold text-zinc-700">Kecepatan putar kamera</span>
+              <div className="grid grid-cols-3 gap-2">
+                {(['pelan', 'sedang', 'cepat'] as const).map(k => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={kamera.sensitivitas === k}
+                    onClick={() => ubahKamera({ sensitivitas: k })}
+                    className={`min-h-[44px] px-2 rounded-xl border text-xs font-bold ${
+                      kamera.sensitivitas === k ? 'bg-[#080b14] text-white border-[#080b14]' : 'bg-white text-zinc-700 border-[#e5e0da]'
+                    }`}
+                  >
+                    {SENSITIVITAS[k].label}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2.5 min-h-[44px] text-xs font-semibold text-zinc-700">
+                <input type="checkbox" checked={kamera.ikut} onChange={e => ubahKamera({ ikut: e.target.checked })} className="w-5 h-5 shrink-0 accent-[#0f766e]" />
+                <span className="min-w-0">Bantuan gerak: kamera ikut berputar saat berbelok</span>
+              </label>
+            </div>
 
             {onAvatarChange && (
               <div className="space-y-2">
@@ -1422,6 +1887,20 @@ export function MysteryIsland3D({
             <p className="text-xs text-zinc-600">
               {correctCount} benar · {wrongCount} perlu latihan · {missionsDone}/{missionsTotal} checkpoint
             </p>
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-left text-xs text-amber-950">
+              <p className="font-extrabold">Level {levelDari(koleksi.xp).level} · {levelDari(koleksi.xp).gelar}</p>
+              <p className="mt-0.5">
+                {pet.xp} XP jelajah · {pet.satwa.filter(Boolean).length} dari {SATWA.length} satwa · {pet.rahasia.filter(Boolean).length} dari {HARTA_RAHASIA.length} tempat rahasia · {koleksi.lencana.length} dari {LENCANA.length} lencana
+              </p>
+            </div>
+            {perluDipelajari.length > 0 && (
+              <div className="rounded-xl bg-white border border-[#e5e0da] px-3 py-2.5 text-left text-xs text-[#080b14]">
+                <p className="font-extrabold">Pelajari lagi</p>
+                <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                  {perluDipelajari.map(m => <li key={m.id}>{m.title}</li>)}
+                </ul>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2 pt-2">
               {allowRestart && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 py-2.5 text-sm">

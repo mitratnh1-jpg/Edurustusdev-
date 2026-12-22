@@ -2,7 +2,7 @@
 
 A production-ready, scroll-driven website template featuring modern GSAP & ScrollTrigger animations.
 
-## ✨ Features
+## Features
 
 ### Animations Included
 

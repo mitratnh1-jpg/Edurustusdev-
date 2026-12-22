@@ -18,10 +18,21 @@ export function isApp(): boolean {
   return cached;
 }
 
+const TANDA = 'edu.twa';
+const RUJUKAN = /^android-app:\/\/com\.rutusdev\.edu\.hadir(?:\/|$)/;
+
+export function dibukaDariTwa(): boolean {
+  try {
+    if (RUJUKAN.test(document.referrer)) sessionStorage.setItem(TANDA, '1');
+    return sessionStorage.getItem(TANDA) === '1';
+  } catch { return RUJUKAN.test(document.referrer); }
+}
+
 export const APP_NOTE = 'Akses mengikuti paket akun Anda.';
 
 export function installApp(): void {
   if (!isApp()) return;
+  dibukaDariTwa();
   const h = document.head;
   if (!h.querySelector('link[rel="manifest"]')) {
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = '/manifest.webmanifest'; h.append(l);

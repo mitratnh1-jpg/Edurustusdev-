@@ -96,3 +96,5 @@ html.edu-app .au-auth.swap .au-side, html.edu-app .au-auth.swap .au-form { anima
 .rt-tabnav-arrow:focus-visible { outline: 2px solid var(--rt-blue, #2563eb); outline-offset: 2px; }
 .rt-tabnav-list .rt-tab:focus-visible { outline: 2px solid var(--rt-blue, #2563eb); outline-offset: -3px; }
 .rt-tabnav-fit .rt-tabnav-arrow { display: none; }
+
+@media (pointer: coarse) { .rt-btn.rt-btn-sm { min-height: 40px; } }

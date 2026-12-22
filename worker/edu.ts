@@ -6,6 +6,7 @@ import { handleHealth, healthReport } from './health';
 import { notifyHealth } from './notif';
 import { reportPageId } from './contact';
 import { handleLib, libPublic, libExport, purgeLibrary } from './library';
+import { handleLive, liveCleanup, purgeLive } from './live';
 
 export const EDU_APPS = ['lesson-planner', 'assessment-studio', 'learning-media-studio', 'quiz-studio', 'worksheet-studio'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -320,6 +321,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   }
 
   if (seg[0] === 'pages') return pages(req, env, ctx, uid, seg[1] || '');
+  if (seg[0] === 'live') return handleLive(req, env, uid, await entitlement(env, uid), seg.slice(1));
   if (seg[0] === 'links') {
     if (m === 'GET') {
       const r = await env.DB.prepare('SELECT kind, ref, collector, title, class_id, class_name, kolom, auto, synced_at, updated_at FROM edu_grade_links WHERE uid = ? ORDER BY updated_at DESC LIMIT 200').bind(uid).all<Row>();
@@ -847,6 +849,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
 
 export async function eduCleanup(env: Env): Promise<void> {
   await ensurePages(env).catch(e => console.error('edu pages', e instanceof Error ? e.message : e));
+  await liveCleanup(env).catch(e => console.error('live cleanup', e instanceof Error ? e.message : e));
   await eduDaily(env).catch(e => console.error('edu daily', e instanceof Error ? e.message : e));
   await healthReport(env, SYSTEM).then(h => notifyHealth(env, String(h.level), (h.alerts as { text: string }[]).map(a => a.text).join(' '))).catch(e => console.error('edu health', e instanceof Error ? e.message : e));
   const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
@@ -875,6 +878,7 @@ const hosts = (env: Env, origin?: string) => [...new Set([origin, env.ALLOWED_OR
 
 export async function purgeUser(env: Env, uid: string, origin?: string): Promise<void> {
   forgetEnt();
+  await purgeLive(env, uid);
   const c = edgeCache(), all = hosts(env, origin);
   for (let round = 0; round < 50; round++) {
     const f = await env.DB.prepare('SELECT rowid AS r, key FROM edu_files WHERE uid = ? ORDER BY rowid LIMIT 1000').bind(uid).all<Row>();
@@ -1008,7 +1012,7 @@ const PAGE_CSP = [
   'font-src data: https:',
   'img-src data: blob: https:',
   'media-src data: blob: https:',
-  'connect-src https://edu.rutusdev.com https://script.google.com https://script.googleusercontent.com',
+  'connect-src https://edu.rutusdev.com wss://edu.rutusdev.com https://script.google.com https://script.googleusercontent.com',
   'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.tiktok.com https://www.instagram.com https://drive.google.com',
   "form-action 'none'", "base-uri 'none'", "frame-ancestors 'none'", "object-src 'none'",
 ].join('; ');

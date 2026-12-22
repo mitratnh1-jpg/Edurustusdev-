@@ -23,6 +23,7 @@ if(t==='heading'){return h('div',{class:'pp-h'},b.text||'')}
 if(t==='text'){return h('p',{class:'pp-p'},b.text||'')}
 if(t==='image'){return okSrc(b.src)?h('figure',{class:'pp-fig pp-b'},h('img',{src:WSE.drive(b.src),alt:b.alt||''}),b.alt?h('figcaption',{},b.alt):null):h('span')}
 if(t==='media'){w.append(h('div',{class:'pp-media'},h('b',{},'Media: '+(q||'Audio atau video')),h('div',{class:'pp-url'},String(b.src||'')),b.alt?h('div',{class:'pp-nt'},'Transkrip atau deskripsi: '+b.alt):null));return w}
+if(t==='dengar'){w.append(h('div',{class:'pp-media'},h('b',{},q||'Listening'),h('div',{class:'pp-nt'},'Simak teks yang dibacakan guru.')));return w}
 if(t==='timer'){w.append(h('div',{class:'pp-time'},(q||'Waktu kerja')+':  mulai ................  selesai ................  lama ............ menit'));return w}
 if(t==='mc'){head();o=lines(b.opts).map(strip);o.forEach(function(x,k){w.append(opt('c',x,k))})}
 else if(t==='multi'){head('(pilih semua yang benar)');o=lines(b.opts).map(strip);o.forEach(function(x,k){w.append(opt('s',x,k))})}
@@ -59,7 +60,7 @@ lv=[ws.level,ws.kelas?'Kelas '+ws.kelas:'',ws.fase?'Fase '+ws.fase:''].filter(Bo
 if(ws.subject)meta.push(['Mata pelajaran',ws.subject]);if(lv)meta.push(['Jenjang / kelas / fase',lv]);if(o.cp!==false&&ws.cp)meta.push(['Capaian Pembelajaran',ws.cp]);if(ws.desc)meta.push(['Petunjuk',ws.desc]);
 if(meta.length)doc.append(h('table',{class:'pp-meta'},h('tbody',{},meta.map(function(m){return h('tr',{},h('th',{},m[0]),h('td',{},m[1]))}))));
 var keys=[];
-ws.blocks.forEach(function(b){var n=ANS[b.type]?++qn:0,e=block(b,n),k;doc.append(e);if(o.key&&ANS[b.type]){k=keyOf(b,n);if(k)keys.push(k)}});
+ws.blocks.forEach(function(b){var n=ANS[b.type]?++qn:0,e=block(b,n),k;doc.append(e);if(o.key&&ANS[b.type]){k=keyOf(b,n);if(k)keys.push(k)}if(o.key&&b.type==='dengar'&&b.text)keys.push(h('div',{class:'pp-kr'},h('b',{},'Teks audio '+(b.q||'Listening')+':'),' ',b.text))});
 if(!ws.blocks.length)doc.append(h('p',{class:'pp-p pp-nt'},'Lembar ini belum memiliki blok.'));
 if(o.key)doc.append(h('section',{class:'pp-key'},h('h2',{},'Kunci jawaban (untuk guru)'),h('p',{class:'pp-nt'},ws.title||''),keys.length?keys:h('p',{class:'pp-nt'},'Tidak ada soal yang memiliki kunci.')));
 return doc}

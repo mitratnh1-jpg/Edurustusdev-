@@ -10,6 +10,7 @@ import { getAvatarProfile, saveAvatarProfile } from '../../avatarProfile';
 import { EMOTION_COLOR, EMOTION_LABEL } from './core/Emotion';
 import { KARAKTER, KARAKTER_LIST, type KarakterId } from './config/karakter';
 import { potretKarakter } from '../../karakterBersama';
+import { KepalaEkspresi } from './ui/KepalaEkspresi';
 import type { KartDifficulty } from './config/difficulty';
 import { InputState } from './controls/inputState';
 import { TouchControls } from './controls/TouchControls';
@@ -314,9 +315,9 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             </div>
           </div>
           <ControlModeSwitch
-            flickHint="Jentik kiri atau kanan di layar untuk berbelok, lepas jari untuk lurus. Jentik ke atas untuk Turbo. Tahan GAS untuk melaju."
-            buttonsHint="Tombol panah kiri dan kanan besar di kiri bawah. Tahan GAS untuk melaju dan REM untuk mengerem."
-            joystickHint="Sentuh dan geser kiri atau kanan di mana saja, joystick muncul di jarimu. Tarik ke atas untuk Turbo. Tahan GAS untuk melaju."
+            flickHint="Jentik kiri atau kanan di layar untuk berbelok, lepas jari untuk lurus. Jentik ke atas untuk Turbo. Gas otomatis."
+            buttonsHint="Tombol panah kiri dan kanan besar di kiri bawah. Gas otomatis, tahan REM untuk mengerem."
+            joystickHint="Sentuh dan geser kiri atau kanan di mana saja, joystick muncul di jarimu. Tarik ke atas untuk Turbo. Gas otomatis."
           />
           <div>
             <p className="text-xs font-bold text-zinc-700 mb-1.5">Pilih pembalap</p>
@@ -324,7 +325,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
               {KARAKTER_LIST.map(c => (
                 <button key={c} type="button" onClick={() => { sound.countdown(false); try { saveAvatarProfile({ karakter: c }); } catch { void 0; } setKarakter(c); setStarted(true); }} className={`gs-kartu-biru p-2 text-center hover:brightness-95 transition ${c === profilKarakter ? 'ring-2 ring-[#0369a1]' : ''}`}>
                   {c === profilKarakter && <span className="block text-[9px] font-black uppercase text-[#0369a1]">Sesuai profilmu</span>}
-                  <img src={potretKarakter(c)} alt={KARAKTER[c].nama} className="mx-auto h-20 w-auto object-contain" loading="lazy" />
+                  <img src={potretKarakter(c)} alt={KARAKTER[c].nama} className="mx-auto h-24 w-24 object-contain" width={96} height={96} loading="lazy" />
                   <span className="block text-sm font-black text-[#080b14]">{KARAKTER[c].nama}</span>
                   <span className="block text-[10px] font-bold text-[#0369a1]">{KARAKTER[c].label}</span>
                   <span className="block text-[10px] leading-tight text-zinc-700 mt-0.5">{KARAKTER[c].ciri}</span>
@@ -332,7 +333,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
               ))}
             </div>
           </div>
-          <p className="text-[11px] text-zinc-500">Keyboard: W atau panah atas untuk gas, A/D untuk belok, S rem, Spasi drift, Shift turbo, E pakai item.</p>
+          <p className="text-[11px] text-zinc-500">Gas otomatis. Keyboard: panah kiri/kanan atau A/D untuk belok, panah bawah atau S rem, panah atas atau W turbo, Spasi drift, E pakai item.</p>
           <p className="text-[11px] text-zinc-500">Karakter pembalap orisinal Rutusdev. <a className="underline" href="/tools/game-studio/?kredit=1" target="_blank" rel="noopener noreferrer">Kredit aset</a></p>
         </div>
       </div>
@@ -345,10 +346,10 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     <div className="fixed inset-0 z-50 bg-[#7cc36a] overflow-hidden touch-none select-none" style={{ touchAction: 'none' }}>
       <div ref={hostRef} className="absolute inset-0" />
       {ready && <RaceHUD hud={hud} karakter={karakter} />}
-      <div className="absolute right-2 top-2 z-30 flex gap-2">
-        <button type="button" onClick={() => updatePrefs({ mode: nextCtrlMode(prefs.mode) })} className="gs-btn-secondary flex items-center gap-1 px-2 py-2 text-xs font-bold" aria-label={`Kontrol: ${CTRL_MODE_LABEL[prefs.mode]}. Ketuk untuk ganti`}>
+      <div className="absolute right-2 top-2 z-30 flex flex-col items-end gap-2 sm:flex-row">
+        <button type="button" onClick={() => updatePrefs({ mode: nextCtrlMode(prefs.mode) })} className="gs-btn-secondary flex items-center gap-1 p-2 text-xs font-bold" aria-label={`Kontrol: ${CTRL_MODE_LABEL[prefs.mode]}. Ketuk untuk ganti`}>
           {prefs.mode === 'joystick' ? <Joystick className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
-          <span>{CTRL_MODE_LABEL[prefs.mode]}</span>
+          <span className="hidden sm:inline">{CTRL_MODE_LABEL[prefs.mode]}</span>
         </button>
         <button type="button" onClick={toggleMute} className="gs-btn-secondary p-2" aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'} aria-pressed={muted}>
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -356,7 +357,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
         <button type="button" onClick={() => setPause(!paused)} className="gs-btn-secondary p-2" aria-label={paused ? 'Lanjutkan' : 'Jeda'}>
           {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
         </button>
-        <button type="button" onClick={onExit} className="gs-btn-danger p-2" aria-label={exitLabel}>
+        <button type="button" onClick={onExit} className="gs-btn-danger order-first p-2 sm:order-none" aria-label={exitLabel}>
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -404,7 +405,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             <div className="flex items-center gap-3">
               {karakter && (() => {
                 const em = result.place <= Math.ceil(result.standings.length / 2) ? 'gembira' : 'kecewa';
-                return <div className="shrink-0 text-center"><img src={potretKarakter(karakter)} alt={KARAKTER[karakter].nama} className="h-16 w-16 rounded-full border-4 bg-sky-50 object-contain object-top" style={{ borderColor: EMOTION_COLOR[em], transform: em === 'gembira' ? 'rotate(-4deg) scale(1.05)' : 'translateY(2px)' }} /><span className="text-[10px] font-bold" style={{ color: '#334155' }}>{EMOTION_LABEL[em]}</span></div>;
+                return <div className="shrink-0 text-center"><div className="h-20 w-20 overflow-hidden rounded-full border-4 bg-sky-50 p-1" style={{ borderColor: EMOTION_COLOR[em] }}><KepalaEkspresi karakter={karakter} emosi={em} label={`${KARAKTER[karakter].nama}, ${EMOTION_LABEL[em]}`} className="h-full w-full" /></div><span className="text-[10px] font-bold" style={{ color: '#334155' }}>{EMOTION_LABEL[em]}</span></div>;
               })()}
               <h2 className="text-lg font-black text-[#080b14]">{result.place === 1 ? 'Juara 1!' : `Finis posisi ${result.place}`}</h2>
             </div>

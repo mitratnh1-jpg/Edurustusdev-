@@ -1,4 +1,5 @@
 import { DIFFICULTY_PROFILES } from '../config/difficulty';
+import { lajuTikungan } from '../controls/bantuKemudi';
 import type { KartClass, KartHandling } from '../config/vehicles';
 import type { KartInput, KartPhysicsState } from '../kart/kartPhysics';
 import type { ItemKind } from '../items/ItemSystem';
@@ -119,10 +120,9 @@ export class RivalController {
     const ang = wrapAngle(Math.atan2(ty - k.y, tx - k.x) - k.heading);
     let steer = clamp(ang * 2.4 + this.noise + (this.slip > 0 ? Math.sin(this.slip * 18) * 0.7 : 0), -1, 1);
 
-    const cornerSpeed = clamp(1 - 0.5 * curve * (2 - per.cornerSkill), 0.5, 1);
-    const targetSpeed = cfg.topSpeed * cornerSpeed * prof.speed;
+    const targetSpeed = Math.min(cfg.topSpeed * prof.speed, lajuTikungan(t, s, k.speed, cfg.steer) * (0.86 + 0.16 * per.cornerSkill));
     const throttle = k.speed < targetSpeed || k.boostTimer > 0 ? 1 : 0;
-    const brake = k.speed > targetSpeed * 1.18 && !k.boostTimer ? 0.6 : 0;
+    const brake = k.speed > targetSpeed * 1.12 && !k.boostTimer ? 0.6 : 0;
 
     const driftWanted = per.driftBias * prof.drift > 0.2 && curve > 0.45 && Math.abs(ang) > 0.35 && k.speed > cfg.topSpeed * 0.55 && k.grounded;
     if (driftWanted && this.rnd() < 0.3 * per.driftBias) this.drifting = true;

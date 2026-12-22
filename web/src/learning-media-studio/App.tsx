@@ -4,7 +4,7 @@ import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kir
 import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
-import { ambilTemplateSlide, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
+import { ambilTemplateSlide, CSV_SLIDE, dataDariBaris, dataDariTeks, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
 
 const SlideEditor = lazy(() => import('../perangkat-ajar/workflow/SlideEditor').then((m) => ({ default: m.SlideEditor })));
 const KirimNilaiPanel = lazy(() => import('../perangkat-ajar/workflow/KirimNilaiPanel').then((m) => ({ default: m.KirimNilaiPanel })));
@@ -18,7 +18,7 @@ const unitDari = (judul: string): UnitMateri => ({ key: KUNCI_REVISI_LMS, judul:
 const namaBerkas = (judul: string): string => (judul || 'media').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'media';
 
 const PILIHAN: { jalur: JalurAwal; judul: string; isi: string; tombol: string }[] = [
-  { jalur: 'ai', judul: 'Buat dengan prompt AI', isi: 'Tulis topik, salin prompt ke AI pilihan Anda, tempel jawabannya. Slide bacaan, kosakata bersuara, dialog, dan ilustrasi bergerak langsung tersusun.', tombol: 'Mulai dengan AI' },
+  { jalur: 'ai', judul: 'Buat dengan prompt AI', isi: 'Ceritakan kegiatan dan cara belajar yang Anda mau, salin prompt ke AI pilihan Anda, lalu tempel jawabannya. Listening, dialog bersuara, ilustrasi bergerak, jajak pendapat, dan soal langsung tersusun.', tombol: 'Mulai dengan AI' },
   { jalur: 'tulis', judul: 'Tulis dan edit langsung', isi: 'Mulai dari slide kosong. Sisipkan bacaan, kosakata, listening, dialog, dan ilustrasi dengan satu klik, lalu ubah teksnya sendiri.', tombol: 'Mulai dari slide kosong' },
   { jalur: 'contoh', judul: 'Lihat contoh dulu', isi: 'Muat contoh lengkap (kosakata, bacaan, listening, dialog). Ubah seperlunya atau hapus slidenya.', tombol: 'Buka contoh' },
 ];
@@ -39,10 +39,21 @@ const PanelTemplate: React.FC<{ pakai: (d: Record<string, unknown>) => void }> =
   return <div ref={ref} />;
 };
 
-type Cara = JalurAwal | 'template';
+type Cara = JalurAwal | 'template' | 'file';
+
+type Wsx = { readXlsx: (b: ArrayBuffer) => Promise<Record<string, unknown[][]>>; parseCsv: (t: string) => unknown[][] };
+let wsx: Promise<Wsx> | null = null;
+const muatWsx = (): Promise<Wsx> => (wsx ||= new Promise<Wsx>((ok, no) => {
+  const w = window as unknown as { WSX?: Wsx };
+  if (w.WSX) { ok(w.WSX); return; }
+  const sc = document.createElement('script'); sc.src = '/tools/worksheet-studio/excel.js';
+  sc.onload = () => (w.WSX ? ok(w.WSX) : no(new Error('x')));
+  sc.onerror = () => { wsx = null; no(new Error('x')); };
+  document.head.append(sc);
+}));
 
 export default function App() {
-  const [cara, setCara] = useState<Cara>('ai');
+  const [cara, setCara] = useState<Cara>('tulis');
   const adaTpl = !!tplApi()?.ada();
   const [data, setData] = useState<DataStudio | null>(() => muatDataStudio());
   const [judul, setJudul] = useState('');
@@ -80,6 +91,19 @@ export default function App() {
     if (!j) { setInfo('Isi dulu judul atau topik media Anda.'); return; }
     setData({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur, kirim: KIRIM_DATA_KOSONG });
   };
+  const bacaBerkas = async (f: File) => {
+    const id = { judul: judul.trim() || f.name.replace(/\.[^.]+$/, ''), mapel, kelas };
+    if (f.size > 5 * 1024 * 1024) { setInfo('Berkas terlalu besar. Maksimal 5 MB.'); return; }
+    try {
+      const ext = (f.name.split('.').pop() || '').toLowerCase();
+      let d: DataStudio | null;
+      if (ext === 'xlsx') { const w = await muatWsx(); const lembar = Object.values(await w.readXlsx(await f.arrayBuffer())); d = dataDariBaris(lembar[0] || [], id); }
+      else if (ext === 'csv') { const w = await muatWsx(); d = dataDariBaris(w.parseCsv(await f.text()), id); }
+      else d = dataDariTeks(await f.text(), id);
+      if (!d) { setInfo('Tidak ada slide yang terbaca. Pastikan kolom judul dan isi terisi, satu baris satu slide.'); return; }
+      setData(d); setInfo(`${d.slides.length} slide terbaca dari ${f.name}.`);
+    } catch { setInfo('Berkas tidak dapat dibaca. Simpan ulang sebagai .xlsx atau .csv lalu coba lagi.'); }
+  };
   const mulaiBaru = () => {
     if (!window.confirm('Mulai media baru? Slide yang sekarang akan dihapus dari peramban ini. Unduh HTML-nya lebih dulu bila masih diperlukan.')) return;
     hapusDataStudio(); setData(null); setJudul(''); setMapel(''); setKelas('');
@@ -99,7 +123,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="lms-app min-h-screen">
       <header className="eh-top no-print">
         <div className="eh-nav">
           <a className="eh-brand" href="/" aria-label="Rutusdev Edu, beranda">
@@ -128,35 +152,45 @@ export default function App() {
           <section aria-label="Mulai media baru" className="space-y-4">
             <div>
               <h2 className="text-xl font-bold">Mau membuat media apa hari ini?</h2>
-              <p className="text-sm text-neutral-700">Pilih satu cara membuat, lalu isi kolom singkatnya.</p>
+              <p className="text-sm text-neutral-700">Isi identitas media, lalu pilih satu cara mengisi slide.</p>
             </div>
-            <div className="flex flex-wrap gap-1 rounded-xl bg-[#f4f1ec] p-1" role="tablist" aria-label="Pilih cara membuat">
-              {([['ai', 'Dibantu AI'], ...(adaTpl ? [['template', 'Template']] : []), ['tulis', 'Tulis sendiri'], ['contoh', 'Contoh']] as [Cara, string][]).map(([k, l]) => (
-                <button key={k} type="button" role="tab" aria-selected={cara === k} className={`flex-auto min-h-[44px] rounded-lg px-3 text-sm font-bold ${cara === k ? 'bg-neutral-900 text-white' : 'text-neutral-800'}`} onClick={() => setCara(k)}>{l}</button>
-              ))}
-            </div>
-            {cara === 'template' && adaTpl ? (
-              <div className="rt-card p-3 space-y-2">
-                <p className="text-xs text-neutral-700">Template slide dari Pustaka sesuai Kurikulum Merdeka. Judul, mata pelajaran, dan kelas ikut terisi dari template.</p>
-                <PanelTemplate pakai={(d) => setData(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: String(d.mapel || '').slice(0, 80), kelas: String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 20000) }))} />
-              </div>
-            ) : <>
+            <h3 className="font-bold text-sm">1. Identitas</h3>
             <div className="rt-card p-3 grid gap-2 sm:grid-cols-3">
-              <label className="block sm:col-span-3 space-y-1"><span className="text-xs font-semibold">Judul atau topik (wajib)</span>
+              <label className="block sm:col-span-3 space-y-1"><span className="text-xs font-semibold">Judul atau topik (wajib untuk Manual dan Dibantu AI)</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={120} value={judul} onChange={(e) => setJudul(e.target.value)} placeholder="Contoh: Introducing Yourself, Siklus Air, Prosedur K3 Bengkel" /></label>
               <label className="block sm:col-span-2 space-y-1"><span className="text-xs font-semibold">Mata pelajaran</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={mapel} onChange={(e) => setMapel(e.target.value)} placeholder="Contoh: Bahasa Inggris" /></label>
               <label className="block space-y-1"><span className="text-xs font-semibold">Kelas</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={30} value={kelas} onChange={(e) => setKelas(e.target.value)} placeholder="Contoh: VII" /></label>
             </div>
-            {PILIHAN.filter((p) => p.jalur === cara).map((p) => (
-              <article key={p.jalur} role="tabpanel" className="rt-card p-3 flex flex-col gap-2">
-                <h3 className="font-bold text-sm">{p.judul}</h3>
-                <p className="text-xs text-neutral-700">{p.isi}</p>
-                <button type="button" className="rt-btn rt-btn-primary self-start" onClick={() => mulai(p.jalur)}>{p.tombol}</button>
-              </article>
-            ))}
-            </>}
+            <h3 className="font-bold text-sm">2. Pilih cara mengisi</h3>
+            <div className="flex flex-wrap gap-1 rounded-xl bg-[#f4f1ec] p-1" role="tablist" aria-label="Pilih cara membuat">
+              {([['tulis', 'Manual'], ...(adaTpl ? [['template', 'Template']] : []), ['file', 'Excel / File'], ['ai', 'Dibantu AI']] as [Cara, string][]).map(([k, l]) => (
+                <button key={k} type="button" role="tab" aria-selected={cara === k} className={`flex-auto min-h-[44px] rounded-lg px-3 text-sm font-bold ${cara === k ? 'bg-neutral-900 text-white' : 'text-neutral-800'}`} onClick={() => setCara(k)}>{l}</button>
+              ))}
+            </div>
+            <div role="tabpanel" className="rt-card p-3 space-y-2">
+              {cara === 'template' && adaTpl ? (<>
+                <p className="text-xs text-neutral-700">Template slide dari Pustaka sesuai Kurikulum Merdeka. Judul mengikuti template; mata pelajaran dan kelas memakai Identitas bila sudah diisi.</p>
+                <PanelTemplate pakai={(d) => setData(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: mapel.trim() || String(d.mapel || '').slice(0, 80), kelas: kelas.trim() || String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 40000) }))} />
+              </>) : cara === 'file' ? (<>
+                <ol className="list-decimal pl-5 space-y-3 text-sm">
+                  <li><b>Unduh template.</b> Satu baris satu slide: kolom <b>judul</b> dan <b>isi</b>. Buka di Excel atau Google Sheets, lalu simpan sebagai .xlsx atau .csv.
+                    <div className="mt-1"><button type="button" className="rt-btn rt-btn-sm" onClick={() => unduh('template-slide.csv', CSV_SLIDE, 'text/csv;charset=utf-8')}>Unduh template Excel (CSV)</button></div></li>
+                  <li><b>Unggah hasilnya.</b> Berkas .xlsx, .csv, atau teks .md/.txt (misalnya jawaban AI yang disimpan).
+                    <label className="block mt-1"><span className="sr-only">Pilih berkas slide</span><input type="file" accept=".xlsx,.csv,.md,.markdown,.txt" className="text-sm max-w-full" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) bacaBerkas(f); }} /></label></li>
+                </ol>
+              </>) : PILIHAN.filter((p) => p.jalur === cara).map((p) => (
+                <div key={p.jalur} className="flex flex-col gap-2">
+                  <h3 className="font-bold text-sm">{p.judul}</h3>
+                  <p className="text-xs text-neutral-700">{p.isi}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="rt-btn rt-btn-primary" onClick={() => mulai(p.jalur)}>{p.tombol}</button>
+                    {p.jalur === 'tulis' && <button type="button" className="rt-btn" onClick={() => mulai('contoh')}>Buka contoh dulu</button>}
+                  </div>
+                </div>
+              ))}
+            </div>
             <p className="text-[11px] text-neutral-600">AI hanya menyusun teks. Aplikasi memeriksa jawabannya dan membuat HTML yang aman; kode dari AI tidak pernah dijalankan.</p>
           </section>
         ) : (
@@ -236,7 +270,7 @@ export default function App() {
               kunciUnit={KUNCI_REVISI_LMS}
               konteksAI={[`Topik/judul media: ${data.judul}`, data.mapel && `Mata pelajaran: ${data.mapel}`, data.kelas && `Kelas: ${data.kelas}`].filter(Boolean).join('\n')}
               bukaAI={data.jalur === 'ai'}
-              permintaanAwal={data.jalur === 'ai' ? `Buat slide media pembelajaran tentang "${data.judul}"${data.mapel ? ` untuk mata pelajaran ${data.mapel}` : ''}${data.kelas ? ` kelas ${data.kelas}` : ''}. Sertakan bacaan, kosakata atau istilah penting, ilustrasi bergerak, dan latihan singkat.` : undefined}
+              permintaanAwal={data.jalur === 'ai' ? `Buat slide media pembelajaran tentang "${data.judul}"${data.mapel ? ` untuk mata pelajaran ${data.mapel}` : ''}${data.kelas ? ` kelas ${data.kelas}` : ''}.` : undefined}
             />
             </Suspense>
           </section>

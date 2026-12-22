@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#FFFFFF"
+    android:filterTouchesWhenObscured="true"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:id="@+id/reminderHead"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textStyle="bold"
+                android:textColor="#0F172A"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/reminderBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="#475569"
+                android:textSize="16sp" />
+
+            <LinearLayout
+                android:id="@+id/reminderChoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/reminderChoose"
+                    android:textColor="#0F172A"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <RadioGroup
+                    android:id="@+id/reminderMinutes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                <RadioButton
+                    android:id="@+id/reminder5"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/reminder5"
+                    android:textColor="#0F172A"
+                    android:textSize="16sp" />
+                <RadioButton
+                    android:id="@+id/reminder10"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/reminder10"
+                    android:textColor="#0F172A"
+                    android:textSize="16sp" />
+                <RadioButton
+                    android:id="@+id/reminder15"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/reminder15"
+                    android:textColor="#0F172A"
+                    android:textSize="16sp" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/reminderList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:lineSpacingExtra="4dp"
+                android:textColor="#475569"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/reminderNotif"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="#FFFBEB"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/reminderNotifOff"
+                    android:textColor="#78350F"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/reminderNotifButton"
+                    style="@style/ReminderButton"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/reminder_button_plain"
+                    android:text="@string/reminderNotifButton"
+                    android:textColor="#0F172A" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/reminderExact"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="#FFFBEB"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/reminderExactOff"
+                    android:textColor="#78350F"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/reminderExactButton"
+                    style="@style/ReminderButton"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/reminder_button_plain"
+                    android:text="@string/reminderExactButton"
+                    android:textColor="#0F172A" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:orientation="horizontal"
+        android:padding="16dp">
+
+        <Button
+            android:id="@+id/reminderClose"
+            style="@style/ReminderButton"
+            android:background="@drawable/reminder_button_plain"
+            android:textColor="#0F172A" />
+
+        <Button
+            android:id="@+id/reminderConfirm"
+            style="@style/ReminderButton"
+            android:layout_marginStart="12dp"
+            android:filterTouchesWhenObscured="true"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+</LinearLayout>

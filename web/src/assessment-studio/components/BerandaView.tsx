@@ -90,7 +90,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             siap cetak untuk guru SD/MI sampai SMK/MAK (Kurikulum Merdeka).
           </p>
           <p className="text-sm text-slate-300 mt-2">
-            <strong className="text-white">Cara termudah:</strong> tekan <em>Impor / Ekspor</em>, unduh template, isi, lalu unggah. Atau ikuti 4 langkah di bawah.
+            <strong className="text-white">Cara termudah:</strong> tekan <em>Impor / Ekspor</em>, unduh template, isi, lalu unggah. Atau ikuti 4 langkah di bawah.{' '}
             <span className="edu-free">Versi Free: tanpa akun; data tersimpan di browser ini.</span>
             <span className="edu-pro">Versi PRO: cadangan cloud lewat tombol Cloud di bilah atas ruang kerja.</span>
           </p>
@@ -116,7 +116,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           return (
             <div
               key={l.no}
-              className="bg-white border border-line rounded-2xl p-4 flex items-center gap-3 sm:gap-4"
+              className="bg-white border border-line rounded-2xl p-4 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4"
             >
               <div
                 className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
@@ -143,7 +143,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               </div>
               <button
                 onClick={() => onNavigate(l.tab)}
-                className="shrink-0 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-3 sm:px-4 py-2.5 rounded-xl flex items-center gap-1.5 min-h-11"
+                className="shrink-0 max-sm:w-full justify-center bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-3 sm:px-4 py-2.5 rounded-xl flex items-center gap-1.5 min-h-11"
               >
                 <span>{l.tombol}</span>
                 <ArrowRight className="w-4 h-4" />

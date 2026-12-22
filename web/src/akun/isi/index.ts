@@ -6,9 +6,17 @@ import { DALAM_SD } from './dalam-sd';
 import { DALAM_SMP } from './dalam-smp';
 import { DALAM_SMA } from './dalam-sma';
 import { DALAM_SMK } from './dalam-smk';
+import { KAYA_SD } from './kaya-sd';
+import { KAYA_SMP } from './kaya-smp';
+import { KAYA_SMA } from './kaya-sma';
+import { KAYA_SMK } from './kaya-smk';
 
 export type SoalPg = { q: string; opsi: string[]; benar: number; bahas: string };
 export type Miskonsepsi = { keliru: string; benar: string };
+export type Interaksi = { jenis: 'j' | 't' | 'c'; tanya: string; opsi: string[]; kunci: number };
+export type KonsepKaya = { judul: string; jelas: string; poin: string[]; contoh: string; interaksi: Interaksi };
+export type Kasus = { judul: string; situasi: string; tanya: string; petunjuk: string; pendapat: [string, string][] };
+export type Kegiatan = { instruksi: string; pasang: [string, string][] };
 export type IsiTopik = {
   no: number;
   topik: string;
@@ -25,13 +33,16 @@ export type IsiTopik = {
   miskonsepsi: Miskonsepsi[];
   soalSulit: SoalPg[];
   tugas: { q: string; pedoman: string } | null;
+  kaya: KonsepKaya[];
+  kegiatan: Kegiatan | null;
+  kasus: Kasus | null;
 };
 
 const HURUF = 'abcd';
 
 const kosong = (no: number, topik: string): IsiTopik => ({
   no, topik, ringkas: '', konsep: [], contoh: '', soal: [], pasang: [],
-  tujuan: [], apersepsi: '', pemantik: [], mengapa: '', terbimbing: null, miskonsepsi: [], soalSulit: [], tugas: null,
+  tujuan: [], apersepsi: '', pemantik: [], mengapa: '', terbimbing: null, miskonsepsi: [], soalSulit: [], tugas: null, kaya: [], kegiatan: null, kasus: null,
 });
 
 const pisah = (s: string): string[] => s.split(' | ').map(x => x.trim()).filter(Boolean);
@@ -85,6 +96,41 @@ export function uraiIsi(teks: string): IsiTopik[] {
   return out;
 }
 
+function uraiInteraksi(s: string): Interaksi | null {
+  const jenis = s.charAt(0).toLowerCase();
+  if (!/^[JTC]\s/.test(s) || (jenis !== 'j' && jenis !== 't' && jenis !== 'c')) return null;
+  const p = s.slice(2).split(' ~ ').map(x => x.trim()).filter(Boolean);
+  let kunci = -1;
+  const akhir = p[p.length - 1] || '';
+  if (/^#[a-e]$/.test(akhir)) { kunci = akhir.charCodeAt(1) - 97; p.pop(); }
+  const [tanya = '', ...opsi] = p;
+  if (!tanya || (jenis === 'j' ? opsi.length < 2 || kunci >= opsi.length : opsi.length > 0)) return null;
+  return { jenis, tanya, opsi, kunci };
+}
+
+export function uraiKaya(teks: string): Map<number, { kaya: KonsepKaya[]; kegiatan: Kegiatan | null; kasus: Kasus | null }> {
+  const out = new Map<number, { kaya: KonsepKaya[]; kegiatan: Kegiatan | null; kasus: Kasus | null }>();
+  let cur: { kaya: KonsepKaya[]; kegiatan: Kegiatan | null; kasus: Kasus | null } | null = null;
+  for (const mentah of teks.split('\n')) {
+    const baris = mentah.trim();
+    const m = /^@(\d+)/.exec(baris);
+    if (m) { cur = { kaya: [], kegiatan: null, kasus: null }; out.set(Number(m[1]), cur); continue; }
+    if (!cur || !baris) continue;
+    const isi = baris.slice(2).split(' :: ').map(x => x.trim());
+    if (baris.startsWith('D ')) {
+      const interaksi = uraiInteraksi(isi[4] || '');
+      if (isi.length === 5 && interaksi) cur.kaya.push({ judul: isi[0], jelas: isi[1], poin: pisah(isi[2]), contoh: isi[3], interaksi });
+    } else if (baris.startsWith('G ') && isi.length === 2) {
+      const pasang = pisah(isi[1]).map(x => x.split(' = ').map(y => y.trim())).filter(x => x.length === 2 && x[0] && x[1]) as [string, string][];
+      cur.kegiatan = { instruksi: isi[0], pasang };
+    } else if (baris.startsWith('H ') && isi.length === 6) {
+      const pendapat = isi.slice(4).map(x => /^([^:]{1,24}):\s*(.+)$/.exec(x)).filter(Boolean).map(x => [x![1], x![2]] as [string, string]);
+      if (pendapat.length === 2) cur.kasus = { judul: isi[0], situasi: isi[1], tanya: isi[2], petunjuk: isi[3], pendapat };
+    }
+  }
+  return out;
+}
+
 function gabung(a: IsiTopik, b: IsiTopik): IsiTopik {
   return {
     ...a,
@@ -108,6 +154,10 @@ export function semuaIsi(): Map<number, IsiTopik> {
     for (const t of uraiIsi([DALAM_SD, DALAM_SMP, DALAM_SMA, DALAM_SMK].join('\n'))) {
       const a = cache.get(t.no);
       if (a && a.topik === t.topik) cache.set(t.no, gabung(a, t));
+    }
+    for (const [no, k] of uraiKaya([KAYA_SD, KAYA_SMP, KAYA_SMA, KAYA_SMK].join('\n'))) {
+      const a = cache.get(no);
+      if (a) cache.set(no, { ...a, ...k });
     }
   }
   return cache;

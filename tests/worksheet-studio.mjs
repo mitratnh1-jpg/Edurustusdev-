@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 const D = fileURLToPath(new URL('../web/public/tools/worksheet-studio/', import.meta.url));
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS' : 'FAIL') + ' ' + m); if (!c) fail++; };
-vm.runInThisContext(fs.readFileSync(D + 'excel.js', 'utf8')); const X = globalThis.WSX;
+vm.runInThisContext(fs.readFileSync(D + '../jalur-prompt.js', 'utf8')); vm.runInThisContext(fs.readFileSync(D + 'excel.js', 'utf8')); const X = globalThis.WSX;
 const buf = u => u.buffer.slice(u.byteOffset, u.byteOffset + u.length);
 
 // ---------- Template Excel ----------

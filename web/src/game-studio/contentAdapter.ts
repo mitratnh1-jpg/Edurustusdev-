@@ -1,3 +1,4 @@
+import { KAWASAN } from './engine3d/islandWorld';
 import type { GameConfig, GameGenre, Mission, SortItem } from './types';
 
 export type EscapeRoomThemeKind = 'lab' | 'experiment' | 'archive' | 'control' | 'core';
@@ -174,37 +175,16 @@ export function buildEscapeRooms(missions: Mission[]): EscapeRoomStage[] {
 }
 
 export function buildIslandZones(missions: Mission[]): IslandZoneStage[] {
-  const zoneNames = ['Pantai Dermaga', 'Hutan Reruntuhan', 'Puncak Mercusuar'];
-  if (missions.length === 0) return [];
-  if (missions.length === 1) {
-    return [{ zoneIndex: 0, zoneTitle: zoneNames[0], missions: [missions[0]] }];
-  }
-  if (missions.length === 2) {
-    return [
-      { zoneIndex: 0, zoneTitle: zoneNames[0], missions: [missions[0]] },
-      { zoneIndex: 1, zoneTitle: zoneNames[1], missions: [missions[1]] },
-    ];
-  }
-  if (missions.length === 5) {
-    return [
-      { zoneIndex: 0, zoneTitle: zoneNames[0], missions: missions.slice(0, 2) },
-      { zoneIndex: 1, zoneTitle: zoneNames[1], missions: missions.slice(2, 4) },
-      { zoneIndex: 2, zoneTitle: zoneNames[2], missions: missions.slice(4, 5) },
-    ];
-  }
-  const perZone = Math.ceil(missions.length / 3);
-  const zones: IslandZoneStage[] = [];
-  for (let i = 0; i < 3; i++) {
-    const slice = missions.slice(i * perZone, (i + 1) * perZone);
-    if (slice.length > 0) {
-      zones.push({
-        zoneIndex: i,
-        zoneTitle: zoneNames[i],
-        missions: slice,
-      });
-    }
-  }
-  return zones;
+  const jumlahBab = KAWASAN.length;
+  const dasar = Math.floor(missions.length / jumlahBab);
+  const sisa = missions.length % jumlahBab;
+  let mulai = 0;
+  return KAWASAN.map((k, i) => {
+    const banyak = dasar + (i < sisa ? 1 : 0);
+    const isi = missions.slice(mulai, mulai + banyak);
+    mulai += banyak;
+    return { zoneIndex: i, zoneTitle: k.tempat, missions: isi };
+  });
 }
 
 export function missionsToSortDraft(missions: Mission[]): { categories: string[]; items: SortItem[] } {

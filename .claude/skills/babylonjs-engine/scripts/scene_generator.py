@@ -470,7 +470,7 @@ def interactive_mode():
     output_file = input(f"\nOutput file (default: {default_output}): ").strip() or default_output
 
     # Generate
-    print(f"\n✨ Generating {scene_type} scene...")
+    print(f"\nGenerating {scene_type} scene...")
     code = generate_scene_file(scene_type, camera_type, use_typescript, scene_name)
 
     Path(output_file).write_text(code)
@@ -556,7 +556,7 @@ def main():
     ext = 'ts' if args.typescript else 'js'
     output_file = args.output or f"{args.name.lower().replace(' ', '_')}.{ext}"
 
-    print(f"✨ Generating {args.type} scene...")
+    print(f"Generating {args.type} scene...")
     code = generate_scene_file(args.type, args.camera, args.typescript, args.name)
 
     Path(output_file).write_text(code)
