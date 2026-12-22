@@ -1,7 +1,7 @@
 import { JENJ_LABEL, TEMPLATE_KURIKULUM, type TplKur } from './templateKurikulum';
 
 import { JENIS, normal, type Jenis } from './templateWarna';
-import { isiTopik, type IsiTopik } from './isi';
+import { isiTopik, type Interaksi, type IsiTopik } from './isi';
 import { susunMisi } from '../game-studio/templateMisi';
 import { cariIkonDariTeks } from '../perangkat-ajar/materi/utils/ikonIlustrasi';
 import type { GameTemplate, GameTheme, SortItem } from '../game-studio/types';
@@ -35,7 +35,8 @@ export function langkahDari(kegiatan: string): string[] {
 
 const huruf1 = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
-const HURUF = 'ABCD';
+const HURUF = 'ABCDE';
+const MOTS = 'MOTS · ', HOTS = 'HOTS · ';
 
 const isiDari = (t: TplKur): IsiTopik | undefined => isiTopik(Number(t.id.replace('kur-', '')), t.topik);
 
@@ -87,7 +88,7 @@ const ikonMapel = (m: string): string[] => IKON_MAPEL.find(([r]) => r.test(m))?.
 
 const label = (s: string, n = 22): string => {
   const x = s.replace(/[,>|:]/g, ' ').replace(/\s+/g, ' ').trim();
-  return x.length <= n ? x : x.slice(0, n).replace(/\s+\S*$/, '');
+  return x.length <= n ? x : x.slice(0, n).replace(/\s+\S*$/, '').replace(/\s+(dan|atau|and|or|of|the|dengan|di|untuk|pada|yang|sebagai)$/i, '');
 };
 
 const ikonDari = (s: string): string => {
@@ -101,19 +102,39 @@ const tanpaKutip = (s: string): string => s.trim().replace(/^["“]([\s\S]*)["�
 
 const dialogDari = (s: string): string[] => {
   const d = [...s.matchAll(/(?:^|\s)([A-Z][\w-]{0,15}):\s*["“]([^"”]+)["”]/g)].map(m => `[Dialog] ${m[1]}: ${bersih(m[2])}`);
-  return d.length >= 2 ? d.slice(0, 5) : [];
+  return d.length >= 2 && !/\b(Thesis|Argument|Reiteration):/.test(s) ? d.slice(0, 5) : [];
 };
 
-function soalBs(isi: IsiTopik, no: number): { baris: string; benar: boolean; bahas: string } | null {
+const akhiri = (s: string): string => bersih(s).replace(/[.?!]*$/, '.');
+
+function barisInteraksi(i: Interaksi, geser: number): string {
+  if (i.jenis !== 'j') return `[${i.jenis === 't' ? 'Terbuka' : 'Curah'}] ${bersih(i.tanya)}`;
+  const n = i.opsi.length, g = i.kunci >= 0 ? geser % n : 0;
+  const opsi = i.opsi.map((_, j) => bersih(i.opsi[(j + g) % n]));
+  return `[Jajak] ${bersih(i.tanya)} | ${opsi.join(' | ')}${i.kunci >= 0 ? ` | Kunci: ${HURUF[(i.kunci - g + n) % n]}` : ''}`;
+}
+
+function cekPemahaman(isi: IsiTopik, dipakai: string, ing: boolean, no: number): string[] {
+  const sisa = [isi.soal[3], isi.soal[2], isi.soalSulit[1]].find(q => q && q.q !== dipakai);
+  return [
+    ...(sisa ? [`[Jajak] ${bersih(sisa.q)} | ${sisa.opsi.map(bersih).join(' | ')} | Kunci: ${HURUF[sisa.benar]}`] : []),
+    ...isi.miskonsepsi.slice(0, 2).map((m, i) => {
+      const benar = (no + i) % 2 === 0 && m.benar.length >= 20 && m.benar.length <= 160;
+      return `[Jajak] ${ing ? 'True or false?' : 'Benar atau keliru?'} ${akhiri(benar ? m.benar : m.keliru)} | ${ing ? 'True | False' : 'Benar | Keliru'} | Kunci: ${benar ? 'A' : 'B'}`;
+    }),
+  ];
+}
+
+function soalBs(isi: IsiTopik, no: number): { baris: string; benar: boolean; bahas: string; asal: string } | null {
   const cand = [isi.soal[2], isi.soal[3], isi.soalSulit[1]].filter(Boolean).find(q => /(?:\.\.\.|…)\s*$/.test(q.q) && !/(?:\.\.\.|…).*(?:\.\.\.|…)\s*$/.test(q.q));
   if (cand) {
     const benar = no % 2 === 0;
     const o = cand.opsi[benar ? cand.benar : (cand.benar + 1) % cand.opsi.length];
-    const k = `${cand.q.replace(/\s*(?:\.\.\.|…)\s*$/, '')} ${o}`.replace(/\s+/g, ' ').trim().replace(/[.?!]*$/, '.');
-    return { baris: `[Soal] ${bersih(k)} | Kunci: ${benar ? 'Benar' : 'Salah'}`, benar, bahas: cand.bahas };
+    const k = `${cand.q.replace(/\s*(?:\.\.\.|…)\s*$/, '')} ${o}`.replace(/ke-\s+/g, 'ke-').replace(/\s+/g, ' ').trim().replace(/[.?!]*$/, '.');
+    return { baris: `[Soal] ${bersih(k)} | Kunci: ${benar ? 'Benar' : 'Salah'}`, benar, bahas: cand.bahas, asal: cand.q };
   }
   const m = isi.miskonsepsi[1] || isi.miskonsepsi[0];
-  return m ? { baris: `[Soal] ${bersih(m.keliru).replace(/[.?!]*$/, '.')} | Kunci: Salah`, benar: false, bahas: m.benar } : null;
+  return m ? { baris: `[Soal] ${bersih(m.keliru).replace(/[.?!]*$/, '.')} | Kunci: Salah`, benar: false, bahas: m.benar, asal: '' } : null;
 }
 
 function slideDasar(t: TplKur): string {
@@ -140,7 +161,7 @@ function slideDasar(t: TplKur): string {
   const jw = ing ? 'Answer' : 'Jawaban';
   const no = Number(t.id.replace('kur-', '')) || 0;
   const nama = isi.konsep.map(namaKonsep);
-  const kunci = nama.filter(Boolean).slice(0, 2);
+  const kunci = (isi.kaya.length ? isi.kaya.map(x => x.judul) : nama.filter(Boolean)).slice(0, 2);
   const lb = isi.terbimbing;
   const ikm = ikonMapel(t.mapel);
   const bhs = bahasaMapel(t);
@@ -154,77 +175,114 @@ function slideDasar(t: TplKur): string {
   const dengarSoal = bhs && ps.length >= 3 && ip
     ? `[Soal] ${ing ? 'Listen to the word. What does it mean?' : 'Dengarkan kata yang dibacakan. Apa artinya?'} | ${ps.map(([, v], j) => `${HURUF[j]}. ${bersih(v)}`).join(' | ')} | Kunci: ${HURUF[ps.indexOf(ip)]} | Audio: ${bersih(ip[0])} | Bahasa: ${suara}`
     : '';
+  const ks = isi.kasus;
+  const ksIng = !!ks && tag(ks.situasi) === en && ing;
+  const lama = ing && ['VII', 'VIII', 'IX', 'X', 'XI', 'XII'].includes(t.kelas);
   const mis = isi.miskonsepsi[0];
   const nalar = mis ? `[Soal] Temanmu berpendapat: ${bersih(mis.keliru).replace(/[.?!]*$/, '')}. Setujukah kamu? Jelaskan alasanmu. => ${bersih(mis.benar)}` : '';
   const latihan = [
-    { judul: ing ? 'Practice 1: Easy' : 'Latihan 1: Mudah', q: isi.soal[0], tambah: [bs?.baris || '', dengarSoal] },
-    { judul: ing ? 'Practice 2: Medium' : 'Latihan 2: Sedang', q: isi.soal[1], tambah: [jodoh] },
-    { judul: ing ? 'Practice 3: Challenging' : 'Latihan 3: Menantang', q: isi.soalSulit[0], tambah: [isian, nalar] },
+    { judul: ing ? 'Practice 1: Understand' : 'Latihan 1: Memahami', q: isi.soal[0], tambah: [bs?.baris || '', dengarSoal] },
+    { judul: ing ? 'Practice 2: Apply' : 'Latihan 2: Menerapkan', q: isi.soal[1], tambah: [jodoh] },
+    { judul: ing ? 'Practice 3: Reason' : 'Latihan 3: Menalar', q: isi.soalSulit[0], tambah: [isian, nalar] },
   ].filter(x => x.q);
-  const peta = (nama.filter(Boolean).length >= 2 ? nama.filter(Boolean) : ps.map(p => p[0])).slice(0, 4);
+  const peta = (isi.kaya.length >= 2 ? isi.kaya.map(x => x.judul) : nama.filter(Boolean).length >= 2 ? nama.filter(Boolean) : ps.map(p => p[0])).slice(0, 4);
   const dialog = bhs ? dialogDari(isi.contoh) : [];
   return [
     ...pembuka,
     `[Ilustrasi] ${ikm.join(', ')} | gerak: melayang | teks: ${bersih(t.mapel)}`,
-    `[Info] Pertanyaan besar hari ini: ${bersih(isi.pemantik[0] || t.topik)}${tag(isi.pemantik[0] || '')}`,
+    `[Bacaan] ${bersih(isi.apersepsi)}${tag(isi.apersepsi)}`,
+    `[Curah] Tulis satu kata atau hal yang terlintas di pikiranmu saat mendengar "${bersih(t.topik)}".`,
     '[Slide] Tujuan Pembelajaran',
     '[Ilustrasi] lampu:Paham > roda-gigi:Terapkan > trofi:Berhasil | gerak: lompat',
     '[Info] Setelah pelajaran ini, kamu mampu:',
     ...isi.tujuan.slice(0, 4).map(x => `[Poin] ${bersih(x)}.`),
-    `[Slide] Apersepsi dan Pemantik${tag(isi.apersepsi)}`,
-    `[Bacaan] ${bersih(isi.apersepsi)}`,
-    ...isi.pemantik.slice(0, 3).map(x => `[Poin] ${bersih(x)}`),
-    `[Tips] Diskusikan dengan teman sebangku selama dua menit, lalu bagikan satu jawaban.${id}`,
+    ...(isi.kasus ? [
+      `[Langkah] MOTS: memahami konsep, lalu menerapkannya pada contoh dan latihan.${id}`,
+      `[Langkah] HOTS: menganalisis kasus nyata, menilai pendapat, lalu mencipta karya sendiri.${id}`,
+    ] : []),
+    `[Slide] Apersepsi dan Pemantik${id}`,
+    `[Tips] Pikirkan sendiri dulu, diskusikan dengan teman sebangku selama dua menit, lalu tulis jawabanmu.${id}`,
+    ...isi.pemantik.slice(0, 2).map(x => `[Terbuka] ${bersih(x)}`),
     ...(ps.length ? [
       ing ? `[Slide] Key Vocabulary${en}` : `[Slide] ${bhs ? 'Kosakata Kunci' : 'Istilah Kunci'} | Bahasa: id-ID`,
       ...ps.map(([k, v]) => { const ik = ikonDari(ing || arab ? v : k); return `[Kosakata] ${bersih(k)} | ${bersih(v)}${ik ? ` | Ikon: ${ik}` : ''}`; }),
       `[Tips] Tekan tombol suara, tirukan pengucapannya, lalu pakai satu istilah dalam kalimatmu sendiri.${id}`,
     ] : []),
-    `[Slide] Materi: Gambaran Umum${en}`,
+    `[Slide] ${MOTS}${ing ? 'Overview' : 'Gambaran Umum'}${en}`,
     ...(peta.length >= 2 ? [`[Ilustrasi] ${peta.map((x, i) => `${ikonDari(x) || ikm[i % ikm.length]}:${label(x) || 'Ide'}`).join(' > ')} | gerak: gelombang | teks: Alur materi hari ini`] : []),
-    `[Bacaan] ${bersih(isi.ringkas)}`,
+    `[Bacaan] ${bersih(isi.ringkas)} | Suara: ya`,
     `[Penting] Mengapa penting? ${bersih(isi.mengapa)}${tag(isi.mengapa)}`,
     ...isi.konsep.flatMap((k, i) => {
-      const ik = nama[i] ? ikonDari(nama[i]) : '';
-      return nama[i]
-        ? [`[Slide] ${bersih(nama[i])}${en}`, ...(ik ? [`[Ilustrasi] ${ik}:${label(nama[i]) || 'Ide'} | gerak: berdenyut | ukuran: sedang`] : []), `[Bacaan] ${huruf(bersih(k.slice(k.indexOf(':') + 1).trim()))}`]
-        : [`[Slide] ${ing ? 'Key Idea' : 'Konsep Kunci'} ${i + 1}${en}`, `[Bacaan] ${bersih(k)}`];
+      const d = isi.kaya[i];
+      if (!d) return nama[i]
+        ? [`[Slide] ${MOTS}${bersih(nama[i])}${en}`, `[Bacaan] ${huruf(bersih(k.slice(k.indexOf(':') + 1).trim()))}`]
+        : [`[Slide] ${MOTS}${ing ? 'Key Idea' : 'Konsep Kunci'} ${i + 1}${en}`, `[Bacaan] ${bersih(k)}`];
+      return [
+        `[Slide] ${MOTS}${bersih(d.judul)}${en}`,
+        `[Bacaan] ${bersih(d.jelas)}`,
+        ...d.poin.map(x => `[Poin] ${bersih(x)}`),
+        `[Bacaan] ${bersih(d.contoh)} | Judul: ${ing ? 'Example' : 'Contoh di sekitarmu'}`,
+        barisInteraksi(d.interaksi, no + i),
+      ];
     }),
-    `[Slide] Contoh dalam Kehidupan${en}`,
+    ...(isi.kegiatan ? [
+      `[Slide] ${MOTS}${ing ? 'Match It' : 'Ayo Cocokkan'}${en}`,
+      `[Soal] ${bersih(isi.kegiatan.instruksi)} | ${isi.kegiatan.pasang.map(([x, y]) => `${bersih(x)} = ${bersih(y)}`).join(' | ')}`,
+    ] : []),
+    `[Slide] ${MOTS}${ing ? 'Example in Real Life' : 'Contoh dalam Kehidupan'}${en}`,
     `[Bacaan] ${bersih(isi.contoh)}`,
-    `[Tips] Bagian mana dari contoh ini yang pernah kamu alami atau lihat sendiri?${id}`,
+    ...(isi.kaya.length > 1 ? [`[Jajak] ${lama ? 'Which ideas from the lesson can you find in this example?' : 'Konsep mana yang terlihat pada contoh ini?'} | ${isi.kaya.map(x => bersih(x.judul)).join(' | ')} | Pilih: banyak`] : []),
+    `[Terbuka] ${lama ? 'Explain your choice. Then write one similar example from your own life.' : 'Jelaskan pilihanmu, lalu tulis satu contoh serupa yang pernah kamu lihat atau alami.'}`,
     ...(bhs ? [
-      ing ? `[Slide] Listening Practice${en}` : `[Slide] ${arab ? 'Menyimak dan Menirukan' : 'Menyimak'} | Bahasa: id-ID`,
+      ing ? `[Slide] ${MOTS}Listening Practice${en}` : `[Slide] ${MOTS}${arab ? 'Menyimak dan Menirukan' : 'Menyimak'} | Bahasa: id-ID`,
       ...(dialog.length ? dialog : [`[Dengar] ${bersih(tanpaKutip(isi.contoh))} | Judul: ${ing ? 'Listening' : 'Simak'} | Tugas: ${ing ? 'Listen twice. What is the text about?' : 'Dengarkan dua kali. Apa inti yang kamu dengar?'} | Teks: sembunyi`]),
       `[Tips] Dengarkan dua kali: pertama untuk inti, kedua untuk rincian. Lalu tirukan dengan suara pelan.${id}`,
     ] : []),
     ...(lb ? [
-      `[Slide] Contoh Terbimbing: ${bersih(lb.judul)}${tag(lb.langkah.join(' '))}`,
+      `[Slide] ${MOTS}${ing ? 'Guided Example' : 'Contoh Terbimbing'}: ${bersih(lb.judul)}${tag(lb.langkah.join(' '))}`,
       ...lb.langkah.slice(0, 6).map(x => `[Langkah] ${bersih(x)}`),
+      `[Jajak] ${lama ? 'Which step should we discuss again?' : 'Langkah mana yang perlu dijelaskan ulang?'} | ${lb.langkah.slice(0, 5).map((_, i) => `${lama ? 'Step' : 'Langkah'} ${i + 1}`).join(' | ')} | ${lama ? 'Everything is clear' : 'Semua sudah jelas'} | Pilih: banyak`,
     ] : []),
+    `[Slide] ${MOTS}${ing ? 'Quick Check' : 'Cek Pemahaman'}${id}`,
+    `[Tips] Pilih jawabanmu dulu, baru tekan Lihat kunci. Siapkan satu alasan untuk dibagikan.${id}`,
+    ...cekPemahaman(isi, bs?.asal || '', ing, no),
     ...(isi.miskonsepsi.length ? [
-      '[Slide] Hindari Miskonsepsi',
+      `[Slide] ${MOTS}Hindari Miskonsepsi`,
       '[Ilustrasi] silang:Keliru > centang:Benar | gerak: goyang',
       ...isi.miskonsepsi.slice(0, 2).flatMap(m => [`[Penting] Keliru: ${bersih(m.keliru)}`, `[Tips] Yang benar: ${bersih(m.benar)}`]),
     ] : []),
-    ...latihan.flatMap(x => [`[Slide] ${x.judul}${en}`, soalPg(x.q), ...x.tambah.filter(Boolean)]),
+    ...latihan.slice(0, 2).flatMap(x => [`[Slide] ${MOTS}${x.judul}${en}`, soalPg(x.q), ...x.tambah.filter(Boolean)]),
+    ...(ks ? [
+      `[Slide] ${HOTS}${ksIng ? 'Case Study' : 'Studi Kasus'}${ksIng ? en : id}`,
+      `[Ilustrasi] mikroskop:${ksIng ? 'Analyse' : 'Analisis'} > centang:${ksIng ? 'Evaluate' : 'Nilai'} > lampu:${ksIng ? 'Create' : 'Cipta'} | gerak: berdenyut`,
+      `[Bacaan] ${bersih(ks.situasi)} | Judul: ${bersih(ks.judul)}`,
+      `[Tips] ${bersih(ks.petunjuk)}`,
+      `[Terbuka] ${bersih(ks.tanya)}`,
+      `[Slide] ${HOTS}${ksIng ? 'Weigh the Opinions' : 'Adu Pendapat'}${ksIng ? en : id}`,
+      `[Info] ${ksIng ? 'Two friends discuss the case. Check the reasons, not the person.' : 'Dua teman membahas kasus tadi. Nilailah alasannya, bukan orangnya.'}`,
+      ...ks.pendapat.map(([n, x]) => `[Dialog] ${bersih(n)}: ${bersih(x)}`),
+      `[Jajak] ${ksIng ? 'Whose reason is stronger?' : 'Pendapat siapa yang alasannya lebih kuat?'} | ${ks.pendapat.map(([n]) => bersih(n)).join(' | ')} | ${ksIng ? 'Both are partly right | Both need fixing' : 'Keduanya ada benarnya | Keduanya perlu diperbaiki'}`,
+      `[Terbuka] ${ksIng ? 'Explain your choice. Use one idea from this lesson as evidence.' : `Jelaskan pilihanmu. Pakai satu konsep dari materi ${bersih(t.topik)} sebagai bukti.`}`,
+    ] : []),
+    ...latihan.slice(2).flatMap(x => [`[Slide] ${HOTS}${x.judul}${en}`, soalPg(x.q), ...x.tambah.filter(Boolean)]),
+    ...(isi.tugas ? [
+      `[Slide] ${HOTS}${ing ? 'Create Your Own' : 'Tantangan Mencipta'}${tag(isi.tugas.q)}`,
+      `[Ilustrasi] roket:Coba > centang:Periksa > trofi:Bagikan | gerak: lompat`,
+      `[Bacaan] ${bersih(isi.tugas.q)}`,
+      `[Tips] Kriteria berhasil: ${bersih(isi.tugas.pedoman)}${tag(isi.tugas.pedoman)}`,
+      `[Terbuka] ${lama ? 'Write your plan or your result here. What will you do first?' : 'Tuliskan rencana atau hasil tugasmu. Apa yang kamu kerjakan lebih dulu?'}`,
+    ] : []),
     `[Slide] ${ing ? 'Discussion' : 'Pembahasan'}${en}`,
     `[Info] Cocokkan jawabanmu, lalu baca alasannya.${id}`,
     ...latihan.flatMap((x, i) => [
       `[Poin] ${x.judul.split(':')[0]}, ${ing ? 'no.' : 'soal'} 1: ${jw} ${HURUF[x.q.benar]}. ${bersih(x.q.bahas)}`,
       ...(i === 0 && bs ? [`[Poin] ${x.judul.split(':')[0]}, ${ing ? 'no.' : 'soal'} 2: ${bs.benar ? (ing ? 'True' : 'Benar') : (ing ? 'False' : 'Salah')}. ${bersih(bs.bahas)}${tag(bs.bahas)}`] : []),
     ]),
-    ...(isi.tugas ? [
-      `[Slide] Tantangan Penerapan${tag(isi.tugas.q)}`,
-      `[Ilustrasi] roket:Coba > centang:Periksa > trofi:Bagikan | gerak: lompat`,
-      `[Bacaan] ${bersih(isi.tugas.q)}`,
-      `[Tips] Kriteria berhasil: ${bersih(isi.tugas.pedoman)}${tag(isi.tugas.pedoman)}`,
-    ] : []),
-    `[Slide] Refleksi${id}`,
+    `[Slide] ${ing ? 'Reflection' : 'Refleksi'}${id}`,
     '[Ilustrasi] otak:Paham, hati:Rasa, roket:Langkah | gerak: berdenyut',
-    kunci.length ? `[Poin] Jelaskan dengan kata-katamu sendiri: ${kunci.map(bersih).join(' dan ')}.` : `[Poin] Jelaskan inti ${t.topik} dengan kata-katamu sendiri dalam dua kalimat.`,
-    lb ? `[Poin] Langkah mana pada "${bersih(lb.judul)}" yang paling sulit bagimu, dan bagaimana kamu mengatasinya?` : '[Poin] Bagian mana yang paling sulit bagimu, dan bagaimana kamu mengatasinya?',
-    `[Poin] Kapan kamu akan memakai ${t.topik} minggu ini? Sebutkan satu situasi nyata.`,
+    '[Jajak] Seberapa paham kamu dengan materi hari ini? | Jenis: paham',
+    kunci.length ? `[Terbuka] Jelaskan dengan kata-katamu sendiri: ${kunci.map(bersih).join(' dan ')}.` : `[Terbuka] Jelaskan inti ${bersih(t.topik)} dengan kata-katamu sendiri dalam dua kalimat.`,
+    '[Terbuka] Bagian mana yang paling sulit bagimu, dan apa rencanamu minggu ini untuk menguasainya?',
   ].join('\n');
 }
 
@@ -405,7 +463,7 @@ export function templateTurunan(): Tpl[] {
     key: `${app}-${t.id}`, app, title: t.topik, desc, level: `${JENJ_LABEL[t.jenj]} kelas ${t.kelas}`, mapel: t.mapel, jurusan: t.jurusan, jenj: t.jenj, kelas: t.kelas, fase: FASE[t.kelas],
     model: t.model, dimensi: t.dimensi, muat, cari: cariTeks(t, app),
   });
-  const DS = (t: TplKur): string => `Slide siap tayang untuk ${t.topik}: tujuan pembelajaran, apersepsi dan pemantik, satu konsep per slide, contoh terbimbing, miskonsepsi, latihan mudah sampai menantang beserta pembahasan, tantangan penerapan, dan refleksi.`;
+  const DS = (t: TplKur): string => `Slide siap tayang untuk ${t.topik}: bagian MOTS berisi materi tiap konsep, contoh kontekstual, kegiatan mencocokkan, dan latihan menerapkan; bagian HOTS berisi studi kasus, adu pendapat, soal menalar, dan tantangan mencipta. Dilengkapi jajak pendapat, jawaban terbuka, pembahasan, dan refleksi yang bisa diisi murid.`;
   const DK = (t: TplKur): string => `Kuis siap pakai: 4 soal pilihan ganda, 1 menjodohkan, 2 soal menalar tingkat lanjut, tugas penerapan, dan soal miskonsepsi, semuanya berkunci atau berpedoman untuk ${t.topik}.`;
   const DL = (t: TplKur): string => `LKPD siap pakai: tujuan, apersepsi, ringkasan materi, konsep kunci, contoh terbimbing, 3 soal pilihan ganda, menjodohkan, miskonsepsi, langkah kerja, tantangan penerapan, dan penilaian diri untuk ${t.topik}.`;
   const LOGAT = { us: ' Ejaan dan suara American English (en-US).', gb: ' Ejaan, kosakata, dan suara British English (en-GB).' };

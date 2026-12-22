@@ -1,7 +1,7 @@
 export const DALAM_SMA = `
 @73 Akhlak Terpuji dan Etika Bermedia Digital
 T Menjelaskan perintah tabayyun dalam QS. Al-Hujurat ayat 6 dan larangan ghibah dalam ayat 12 | Menganalisis unggahan media sosial dari sudut akhlak Islam | Menyusun panduan bermedia digital yang Islami untuk kelas
-A Sebuah tangkapan layar percakapan tentang seorang guru viral di grup siswa. Belum jelas siapa yang membuatnya dan apakah isinya utuh.
+A Sebuah tangkapan layar percakapan tentang seorang guru viral di grup murid. Belum jelas siapa yang membuatnya dan apakah isinya utuh.
 Q Apa yang perlu kamu periksa sebelum meneruskan tangkapan layar itu? | Apakah membicarakan aib orang di kolom komentar termasuk ghibah?
 W Satu klik bagikan dapat merusak nama baik seseorang dalam hitungan menit. Tabayyun dan menjaga lisan, termasuk jari, adalah akhlak yang melindungi diri dan orang lain dari fitnah.
 L Menerapkan tabayyun pada berita viral :: Periksa sumber: siapa pembuat dan media apa yang pertama memuatnya | Periksa keutuhan: cari versi lengkap, bukan potongan | Periksa kepentingan: apakah ada maksud mengadu domba | Putuskan: jika belum jelas, jangan bagikan; jika merugikan orang, laporkan dan nasihati secara pribadi
@@ -20,7 +20,7 @@ L Menilai transaksi barang misteri :: Periksa rukun: penjual, pembeli, harga, da
 M Jual beli daring tidak sah karena tidak bertemu langsung ~ Jual beli daring sah bila rukun dan syarat terpenuhi. Ijab kabul dapat dilakukan lewat tulisan atau klik persetujuan yang jelas.
 H Pedagang yang menimbun beras saat harga naik agar bisa menjual lebih mahal melakukan ... ~ ihtikar (penimbunan) ~ khiyar ~ salam ~ ijarah ~ a ~ Menimbun barang kebutuhan pokok dilarang karena merugikan masyarakat.
 H Hak memilih untuk melanjutkan atau membatalkan jual beli karena ada cacat pada barang disebut ... ~ riba ~ khiyar 'aib ~ gharar ~ najsy ~ b ~ Khiyar 'aib melindungi pembeli dari barang cacat yang disembunyikan.
-U Rancang satu ide usaha kecil siswa: produk, cara menentukan harga, akad yang dipakai, dan tiga aturan etika bisnis Islam yang kamu terapkan agar bebas riba dan gharar. ~ Akad jelas, harga dan barang transparan, aturan etika spesifik dengan dalil atau kaidah yang tepat.
+U Rancang satu ide usaha kecil murid: produk, cara menentukan harga, akad yang dipakai, dan tiga aturan etika bisnis Islam yang kamu terapkan agar bebas riba dan gharar. ~ Akad jelas, harga dan barang transparan, aturan etika spesifik dengan dalil atau kaidah yang tepat.
 
 @75 Pancasila dalam Kehidupan Berbangsa
 T Menganalisis kedudukan Pancasila sebagai dasar negara dan ideologi terbuka | Menjelaskan proses perumusan Pancasila dari BPUPKI sampai PPKI | Mengevaluasi tantangan penerapan Pancasila di era digital
@@ -35,7 +35,7 @@ U Pilih satu tantangan penerapan Pancasila di era digital (misalnya hoaks SARA a
 
 @76 Hak Asasi Manusia dan Kasus di Sekitar Kita
 T Menjelaskan ciri HAM dan dasar hukumnya di Indonesia | Menganalisis kasus pelanggaran HAM di lingkungan sekolah dan masyarakat | Menentukan lembaga dan langkah penyelesaian yang tepat
-A Seorang siswa dirundung terus-menerus karena latar belakang keluarganya hingga tidak mau sekolah. Di daerah lain, warga kehilangan akses air bersih karena limbah pabrik.
+A Seorang murid dirundung terus-menerus karena latar belakang keluarganya hingga tidak mau sekolah. Di daerah lain, warga kehilangan akses air bersih karena limbah pabrik.
 Q Apakah perundungan termasuk pelanggaran HAM? | Ke mana warga bisa mengadu jika hak mereka dilanggar?
 W HAM melindungi martabat setiap orang. Memahami HAM membuat kita berani membela korban sekaligus sadar bahwa hak kita dibatasi oleh hak orang lain.
 L Menganalisis kasus perundungan :: Identifikasi hak yang dilanggar: hak atas rasa aman dan hak memperoleh pendidikan | Dasar hukum: UUD 1945 Pasal 28B ayat 2 dan Pasal 28G, serta UU Perlindungan Anak | Pihak yang bertanggung jawab: pelaku, sekolah, dan orang tua | Langkah penyelesaian: lapor ke guru BK, mediasi sekolah, bila berat melapor ke KPAI atau polisi
@@ -49,7 +49,7 @@ T Membedakan struktur LHO dan teks eksposisi | Menggunakan istilah teknis dan ka
 A Kelasmu mengamati bank sampah sekolah. Satu kelompok menulis deskripsi apa adanya, kelompok lain menulis pendapat bahwa bank sampah harus diwajibkan.
 Q Tulisan mana yang termasuk LHO dan mana yang eksposisi? | Mengapa pendapat pribadi tidak masuk dalam LHO?
 W LHO melatih menulis berdasarkan data pengamatan yang objektif, sedangkan eksposisi melatih meyakinkan pembaca dengan argumen. Keduanya dasar penulisan ilmiah dan laporan kerja.
-L Menulis LHO bank sampah :: Pernyataan umum: Bank sampah adalah tempat mengumpulkan dan memilah sampah yang memiliki nilai jual | Deskripsi bagian: terdiri atas meja penimbangan, rak plastik, rak kertas, dan buku tabungan | Deskripsi manfaat: mengurangi sampah ke TPA dan memberi tabungan bagi siswa | Periksa: tidak ada kata "saya rasa" atau pendapat pribadi
+L Menulis LHO bank sampah :: Pernyataan umum: Bank sampah adalah tempat mengumpulkan dan memilah sampah yang memiliki nilai jual | Deskripsi bagian: terdiri atas meja penimbangan, rak plastik, rak kertas, dan buku tabungan | Deskripsi manfaat: mengurangi sampah ke TPA dan memberi tabungan bagi murid | Periksa: tidak ada kata "saya rasa" atau pendapat pribadi
 M LHO boleh memakai pendapat pribadi agar menarik ~ LHO bersifat objektif dan faktual. Pendapat pribadi digunakan pada teks eksposisi.
 H Kalimat yang sesuai kaidah LHO adalah ... ~ Menurut saya bank sampah sangat keren. ~ Bank sampah merupakan unit pengelolaan sampah berbasis tabungan. ~ Seharusnya semua sekolah punya bank sampah. ~ Saya kemarin pergi ke bank sampah. ~ b ~ Kalimat definisi dengan kata kerja relasional "merupakan".
 H Bagian penegasan ulang terdapat pada struktur teks ... ~ LHO ~ eksposisi ~ prosedur ~ narasi ~ b ~ Eksposisi diakhiri penegasan ulang terhadap tesis.
@@ -95,7 +95,7 @@ A Your school is discussing whether students should learn from home one day a we
 Q Do you agree with the idea? Why? | What evidence could make your opinion stronger?
 W Analytical exposition trains you to defend an opinion with logical reasons and facts, a skill needed for essays, debates, and scholarship applications.
 L Writing an analytical exposition :: Thesis: "I believe schools should provide healthy canteens." | Argument 1: "Firstly, nutritious food improves concentration, as reported by the health ministry." | Argument 2: "Moreover, students spend most of their day at school." | Reiteration: "Therefore, healthy canteens are an investment in students' future."
-M Analytical exposition presents both sides equally ~ Analytical exposition supports one side only. A text that presents both sides is a hortatory or discussion text.
+M Analytical exposition presents both sides equally ~ Analytical exposition supports one side only. A text that presents both sides is a discussion text.
 H The function of "Moreover" in an exposition is to ... ~ show contrast ~ add another argument ~ give a conclusion ~ introduce the thesis ~ b ~ "Moreover" adds a supporting point.
 H Which sentence is a reiteration? ~ Firstly, sport keeps us healthy. ~ In conclusion, sport should be part of every student's routine. ~ A survey shows 70% of teenagers rarely exercise. ~ Many people like football. ~ b ~ Reiteration restates the thesis at the end.
 U Write a 200-word analytical exposition on a teenage issue with a clear thesis, two arguments supported by facts, and a reiteration. Underline the connectives you use. ~ Complete structure, simple present tense, relevant facts, at least three connectives.
@@ -201,8 +201,8 @@ U Wawancarai satu pelaku usaha kecil di sekitarmu (atau gunakan data koperasi se
 
 @91 Interaksi Sosial dan Kelompok Sosial
 T Menjelaskan faktor pendorong interaksi sosial | Membedakan jenis kelompok sosial dengan contoh | Menganalisis dinamika kelompok di lingkungan remaja
-A Seorang siswa baru meniru gaya bicara dan pakaian kelompok populer di sekolah agar diterima. Lama-lama ia merasa bukan dirinya sendiri.
-Q Faktor apa yang membuat siswa itu meniru kelompok populer? | Apakah semua kelompok memberi pengaruh positif?
+A Seorang murid baru meniru gaya bicara dan pakaian kelompok populer di sekolah agar diterima. Lama-lama ia merasa bukan dirinya sendiri.
+Q Faktor apa yang membuat murid itu meniru kelompok populer? | Apakah semua kelompok memberi pengaruh positif?
 W Interaksi dan kelompok sosial membentuk identitas remaja. Memahami dinamika ini membantu kita memilih lingkungan yang sehat dan menolak tekanan teman sebaya.
 L Menganalisis kelompok ekstrakurikuler :: Identifikasi jenis: kelompok sekunder karena formal dan berorganisasi | Lihat ikatannya: patembayan, berdasar tujuan bersama | Lihat faktor interaksi: identifikasi pada senior, motivasi dari pelatih | Nilai dampak: disiplin dan kerja tim meningkat
 M Imitasi selalu berdampak negatif ~ Imitasi bisa positif, misalnya meniru kedisiplinan atlet, atau negatif, misalnya meniru perilaku merokok.
@@ -223,7 +223,7 @@ U Analisis satu konflik nyata di sekolah atau daerahmu (tanpa menyebut nama prib
 
 @93 Mitigasi Bencana Alam
 T Membedakan mitigasi struktural dan nonstruktural | Menjelaskan tindakan pada tahap prabencana, saat bencana, dan pascabencana | Menyusun rencana evakuasi sekolah berdasarkan peta risiko
-A Indonesia terletak di pertemuan tiga lempeng besar. Di sekolahmu, belum semua siswa tahu jalur evakuasi dan titik kumpul.
+A Indonesia terletak di pertemuan tiga lempeng besar. Di sekolahmu, belum semua murid tahu jalur evakuasi dan titik kumpul.
 Q Apa yang kamu lakukan pertama kali saat gempa terjadi di kelas? | Mengapa simulasi bencana perlu dilakukan berkala?
 W Mitigasi mengurangi korban dan kerugian. Kesiapsiagaan sekolah dapat menyelamatkan ratusan jiwa dalam hitungan menit.
 L Tindakan saat gempa di kelas :: Berlindung di bawah meja kokoh dan lindungi kepala | Berpegangan pada kaki meja sampai guncangan berhenti | Keluar tertib lewat jalur evakuasi tanpa berlari dan tanpa lift | Berkumpul di titik kumpul terbuka dan lakukan pengecekan kehadiran
@@ -274,7 +274,7 @@ L Algoritma diskon kantin :: Mulai, total = 0 | Ulangi untuk setiap barang: baca
 M Perulangan while selalu berhenti sendiri ~ While berhenti hanya jika kondisinya menjadi salah. Lupa mengubah variabel kondisi membuat perulangan tak berhenti.
 H Potongan program: x = 1; selama x < 20 lakukan x = x × 2. Nilai x setelah perulangan selesai adalah ... ~ 16 ~ 20 ~ 32 ~ 64 ~ c ~ x menjadi 2, 4, 8, 16, 32; berhenti saat 32 karena tidak kurang dari 20.
 H Simbol flowchart berbentuk belah ketupat digunakan untuk ... ~ input dan output ~ proses ~ keputusan atau percabangan ~ awal dan akhir ~ c ~ Belah ketupat menandai kondisi ya atau tidak.
-U Tulis program (di Python atau pseudocode) yang membaca nilai 10 siswa, menghitung rata-rata, dan menampilkan jumlah siswa yang tuntas (≥ 75). Sertakan flowchart dan tabel tracing. ~ Logika benar, perulangan dan percabangan tepat, tracing sesuai, hasil diuji dengan data contoh.
+U Tulis program (di Python atau pseudocode) yang membaca nilai 10 murid, menghitung rata-rata, dan menampilkan jumlah murid yang tuntas (≥ 75). Sertakan flowchart dan tabel tracing. ~ Logika benar, perulangan dan percabangan tepat, tracing sesuai, hasil diuji dengan data contoh.
 
 @98 Analisis Data dan Kecerdasan Artifisial yang Bertanggung Jawab
 T Menjelaskan alur analisis data dan cara kerja pembelajaran mesin | Mengidentifikasi bias data dan dampaknya pada keputusan AI | Menyusun pedoman penggunaan AI generatif yang etis untuk tugas sekolah
@@ -314,7 +314,7 @@ T Menganalisis unsur dan prinsip desain poster | Menyusun pesan kampanye yang si
 A Di dinding sekolah ada poster "Jagalah Kebersihan" yang tulisannya kecil dan penuh paragraf. Hampir tidak ada yang membacanya.
 Q Mengapa poster itu tidak efektif? | Apa yang membuat poster langsung menarik perhatian?
 W Poster yang efektif mampu mengubah perilaku orang dalam beberapa detik. Kemampuan desain komunikasi visual dipakai dalam kampanye kesehatan, lingkungan, dan bisnis.
-L Merancang poster anti-perundungan :: Tentukan sasaran dan pesan: siswa SMA, "Diam = Ikut Merundung" | Pilih gambar utama: siluet siswa sendirian dikelilingi bayangan | Atur hierarki: headline besar, ajakan singkat, kontak pengaduan | Pakai kontras warna: latar gelap, teks putih, aksen merah | Uji keterbacaan dari jarak 3 meter
+L Merancang poster anti-perundungan :: Tentukan sasaran dan pesan: murid SMA, "Diam = Ikut Merundung" | Pilih gambar utama: siluet murid sendirian dikelilingi bayangan | Atur hierarki: headline besar, ajakan singkat, kontak pengaduan | Pakai kontras warna: latar gelap, teks putih, aksen merah | Uji keterbacaan dari jarak 3 meter
 M Poster yang baik memuat informasi selengkap mungkin ~ Poster yang baik memiliki satu pesan utama yang singkat. Informasi rinci cukup diberikan lewat tautan atau kode QR.
 H Prinsip desain yang mengatur urutan elemen yang dilihat lebih dulu disebut ... ~ irama ~ hierarki visual ~ kesatuan ~ proporsi ~ b ~ Hierarki menentukan elemen yang paling menonjol.
 H Headline poster yang paling efektif adalah ... ~ Marilah kita bersama-sama menjaga kebersihan lingkungan sekolah demi kenyamanan ~ Sampahmu, Tanggung Jawabmu ~ Kebersihan ~ Poster ini dibuat oleh kelas X ~ b ~ Singkat, personal, dan mudah diingat.
@@ -333,7 +333,7 @@ U Susun dokumen produksi pementasan kelas: struktur organisasi, jadwal tiga ming
 
 @103 Keutamaan Menuntut Ilmu dalam Ayat dan Hadis
 T Menjelaskan kandungan QS. Al-Mujadalah ayat 11 tentang derajat orang berilmu | Menganalisis hadis kewajiban menuntut ilmu dan adabnya | Menyusun rencana belajar yang mencerminkan adab penuntut ilmu
-A Banyak siswa belajar hanya menjelang ujian dan menganggap ilmu sekadar untuk nilai.
+A Banyak murid belajar hanya menjelang ujian dan menganggap ilmu sekadar untuk nilai.
 Q Mengapa Allah meninggikan derajat orang berilmu? | Apakah belajar matematika dan sains juga bernilai ibadah?
 W Islam menjadikan menuntut ilmu sebagai kewajiban dan ibadah. Niat dan adab yang benar membuat ilmu bermanfaat bagi diri dan masyarakat.
 L Memahami QS. Al-Mujadalah ayat 11 :: Baca ayat dan terjemahannya | Temukan perintah: memberi kelapangan dalam majelis dan berdiri bila diminta | Temukan janji: Allah mengangkat derajat orang beriman dan berilmu | Hubungkan: ilmu disertai iman dan adab, bukan untuk sombong | Terapkan: datang tepat waktu, mendengarkan guru, berbagi ilmu
@@ -355,8 +355,8 @@ U Rancang aksi sosial kelas untuk anak yatim, lansia, atau warga miskin di sekit
 
 @105 Akhlak Terpuji dalam Pergaulan Sehari-hari
 T Menjelaskan akhlak tawaduk, husnuzan, sabar, dan syaja'ah | Menganalisis situasi pergaulan dan memilih respons berakhlak | Menyusun komitmen pergaulan Islami yang terukur
-A Temanmu memenangkan lomba lalu mulai meremehkan teman lain. Di kelas lain, seorang siswa berani menegur temannya yang menyontek walau dijauhi.
-Q Akhlak apa yang hilang dari siswa yang meremehkan teman? | Mengapa menegur kebenaran membutuhkan keberanian?
+A Temanmu memenangkan lomba lalu mulai meremehkan teman lain. Di kelas lain, seorang murid berani menegur temannya yang menyontek walau dijauhi.
+Q Akhlak apa yang hilang dari murid yang meremehkan teman? | Mengapa menegur kebenaran membutuhkan keberanian?
 W Akhlak terpuji membuat pergaulan sehat dan saling menghormati. Rasulullah diutus untuk menyempurnakan akhlak, dan akhlak menjadi ukuran kualitas iman.
 L Menghadapi fitnah di grup kelas :: Tahan diri dan bersabar, jangan membalas dengan emosi | Berhusnuzan: mungkin ada salah paham | Tabayyun: tanyakan langsung secara pribadi | Bila perlu, sampaikan kebenaran dengan berani dan santun (syaja'ah)
 M Tawaduk berarti merendahkan diri sampai tidak percaya diri ~ Tawaduk berarti tidak sombong dan menghargai orang lain, tetap percaya diri atas kemampuan yang dimiliki.
@@ -435,7 +435,7 @@ T Menggunakan kosakata tempat dan benda di madrasah dalam bahasa Arab | Bertanya
 A Tamu dari luar negeri ingin berkeliling madrasah dan bertanya letak perpustakaan dan musala.
 Q Bagaimana menanyakan "di mana perpustakaan?" dalam bahasa Arab? | Kosakata apa yang perlu kamu kuasai untuk menjadi pemandu?
 W Percakapan sehari-hari membuat bahasa Arab hidup dan bermanfaat. Kosakata lingkungan madrasah adalah bekal awal berkomunikasi aktif.
-L Dialog menunjukkan arah :: Tamu: Aina al-maktabah? | Siswa: Al-maktabah hunaaka, bijaanibil mushalla. | Tamu: Maa haadza? | Siswa: Haadza fashlun. | Tamu: Syukran. Siswa: 'Afwan.
+L Dialog menunjukkan arah :: Tamu: Aina al-maktabah? | Murid: Al-maktabah hunaaka, bijaanibil mushalla. | Tamu: Maa haadza? | Murid: Haadza fashlun. | Tamu: Syukran. Murid: 'Afwan.
 M "Haadza" dipakai untuk semua benda ~ "Haadza" untuk benda mudzakkar (laki-laki), "haadzihi" untuk muannats (perempuan), misalnya haadzihi maktabah.
 H "Aina al-maqshaf?" artinya ... ~ Apa ini kantin? ~ Di mana kantin? ~ Bagaimana kantin? ~ Siapa di kantin? ~ b ~ "Aina" berarti di mana.
 H Kata tunjuk yang tepat untuk "maktabah" adalah ... ~ haadza ~ haadzihi ~ dzaalika ~ huwa ~ b ~ Maktabah berakhiran ta marbutah, termasuk muannats.

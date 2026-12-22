@@ -37,7 +37,7 @@ Pembuat slide materi yang sama dengan Lesson Planner, berdiri sendiri di `/tools
 
 ## Soal Menjodohkan tarik-tempel (khusus tautan murid PRO)
 
-- Pada tautan murid dari ruang kerja PRO (`TautanMurid.sisipkan` memasang `window.AX_PRO=1` bersama `AX_EXEC`), soal **Menjodohkan** di slide tampil sebagai kartu istilah (kiri) yang ditarik ke kotak jawaban (kanan), mis. kartu "True" ke kotak "Benar". HTML unduhan dan salinan Blogger tetap memakai dropdown.
+- Soal **Menjodohkan** di semua slide tampil sebagai kartu jawaban yang ditarik ke kotak di samping soal. Di HP bisa juga ketuk jawaban, lalu ketuk kotaknya.
 - Format soal tidak berubah: `Instruksi | True = Benar | False = Salah`.
 - Dropdown asli tetap ada di DOM (disembunyikan) sebagai sumber nilai, jadi `periksa()`, penilaian percobaan pertama, dan pengiriman ke guru tidak berubah. Menarik kartu hanya mengisi nilai dropdown itu.
 - Satu kotak memuat satu kartu; menaruh kartu ke kotak terisi mengembalikan kartu lama ke baki. Tombol **Periksa** menandai kotak benar (hijau) dan salah (merah); bila belum semua kartu ditempatkan muncul pesan, bukan penilaian.

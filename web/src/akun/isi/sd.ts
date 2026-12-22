@@ -69,16 +69,16 @@ C Warga RT bergotong royong membersihkan selokan sehingga saat hujan lingkungan 
 S Bekerja bersama untuk kepentingan bersama disebut ... ~ gotong royong ~ bermain ~ berlomba ~ berdagang ~ a ~ Gotong royong adalah kerja bersama.
 S Contoh gotong royong di sekolah adalah ... ~ piket membersihkan kelas ~ jajan di kantin ~ pulang sekolah ~ tidur siang ~ a ~ Piket dilakukan bersama-sama.
 S Manfaat gotong royong adalah ... ~ pekerjaan menjadi berat ~ pekerjaan cepat selesai ~ warga bertengkar ~ lingkungan kotor ~ b ~ Kerja bersama membuat pekerjaan ringan.
-S Gotong royong sesuai dengan sila ke- ... ~ 1 ~ 2 ~ 3 ~ 5 ~ c ~ Persatuan Indonesia mendorong kebersamaan.
+S Gotong royong sesuai dengan sila ke-... ~ 1 ~ 2 ~ 3 ~ 5 ~ c ~ Persatuan Indonesia mendorong kebersamaan.
 P Kerja bakti = membersihkan lingkungan | Piket = menjaga kelas bersih | Ronda = menjaga keamanan kampung
 @9 Pancasila dalam Perilaku Sehari-hari
 R Pancasila adalah dasar negara Indonesia yang terdiri atas lima sila. Setiap sila dapat kita amalkan dalam perilaku sehari-hari.
 K Sila 1 Ketuhanan: beribadah dan menghormati agama lain | Sila 2 dan 3: menyayangi sesama dan bersatu | Sila 4 dan 5: musyawarah dan bersikap adil
 C Saat memilih ketua kelas, murid bermusyawarah dan menerima hasil dengan lapang dada. Itu pengamalan sila keempat.
-S Beribadah sesuai agama adalah pengamalan sila ke- ... ~ 1 ~ 2 ~ 4 ~ 5 ~ a ~ Sila pertama Ketuhanan Yang Maha Esa.
-S Berteman tanpa membedakan suku adalah pengamalan sila ke- ... ~ 1 ~ 3 ~ 4 ~ 5 ~ b ~ Sila ketiga Persatuan Indonesia.
-S Memilih ketua kelas dengan musyawarah adalah pengamalan sila ke- ... ~ 2 ~ 3 ~ 4 ~ 5 ~ c ~ Sila keempat tentang musyawarah.
-S Membagi kue sama rata dengan adik adalah pengamalan sila ke- ... ~ 1 ~ 2 ~ 3 ~ 5 ~ d ~ Sila kelima Keadilan sosial.
+S Beribadah sesuai agama adalah pengamalan sila ke-... ~ 1 ~ 2 ~ 4 ~ 5 ~ a ~ Sila pertama Ketuhanan Yang Maha Esa.
+S Berteman tanpa membedakan suku adalah pengamalan sila ke-... ~ 1 ~ 3 ~ 4 ~ 5 ~ b ~ Sila ketiga Persatuan Indonesia.
+S Memilih ketua kelas dengan musyawarah adalah pengamalan sila ke-... ~ 2 ~ 3 ~ 4 ~ 5 ~ c ~ Sila keempat tentang musyawarah.
+S Membagi kue sama rata dengan adik adalah pengamalan sila ke-... ~ 1 ~ 2 ~ 3 ~ 5 ~ d ~ Sila kelima Keadilan sosial.
 P Sila 1 = bintang | Sila 3 = pohon beringin | Sila 5 = padi dan kapas
 @10 Hak dan Kewajiban sebagai Warga Sekolah
 R Hak adalah sesuatu yang patut kita terima, kewajiban adalah sesuatu yang harus kita lakukan. Hak dan kewajiban harus seimbang.
@@ -103,7 +103,7 @@ R Musyawarah adalah berunding bersama untuk mengambil keputusan. Hasilnya disebu
 K Musyawarah sesuai sila keempat Pancasila | Sikap saat musyawarah: mendengar, menyampaikan pendapat dengan sopan, menghargai perbedaan | Hasil mufakat dijalankan dengan tanggung jawab walau berbeda dengan usulan kita
 C Kelas VI bermusyawarah menentukan tujuan karyawisata. Pilihan museum disepakati, dan murid yang mengusulkan kebun binatang tetap ikut dengan gembira.
 S Berunding bersama untuk mengambil keputusan disebut ... ~ voting ~ musyawarah ~ perintah ~ debat ~ b ~ Musyawarah adalah berunding bersama.
-S Musyawarah sesuai dengan sila ke- ... ~ 2 ~ 3 ~ 4 ~ 5 ~ c ~ Sila keempat tentang permusyawaratan.
+S Musyawarah sesuai dengan sila ke-... ~ 2 ~ 3 ~ 4 ~ 5 ~ c ~ Sila keempat tentang permusyawaratan.
 S Jika usulan kita tidak diterima, sikap kita ... ~ marah dan pergi ~ menerima hasil mufakat ~ memaksa teman ~ tidak mau ikut ~ b ~ Hasil musyawarah wajib dihormati.
 S Jika musyawarah tidak mencapai mufakat, cara lain adalah ... ~ undian paksa ~ pemungutan suara ~ dibatalkan ~ ketua memutuskan sendiri ~ b ~ Pemungutan suara (voting) adalah cara alternatif.
 P Musyawarah = berunding bersama | Mufakat = kesepakatan | Voting = pemungutan suara
