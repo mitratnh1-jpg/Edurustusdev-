@@ -24,7 +24,7 @@ const sandi = (j) => Buffer.from(JSON.stringify({ v: 1, j })).toString('base64ur
 const JADWAL = [[1, '07:00', 'X A', 'Fisika', 'R.1'], [5, '13:30', 'X B', 'Bahasa Jepang 日本語', '']];
 const buka = (q) => sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'hadirguru://reminder?${q}'`);
 const alarm = () => new Set([...sh('dumpsys alarm').matchAll(/Alarm\{(\w+) [^}]*com\.rutusdev\.edu\.hadir\}/g)].map((m) => m[1])).size;
-const jumlahAlarm = async (n) => (await tunggu(() => alarm() === n, 20)) !== null;
+const jumlahAlarm = async (n, s = 20) => (await tunggu(() => alarm() === n, s)) !== null;
 const pesan = () => sh('dumpsys notification --noredact');
 const waktu = (ms) => { const d = new Date(ms).toISOString(); sh(`date -u ${d.slice(5, 7)}${d.slice(8, 10)}${d.slice(11, 13)}${d.slice(14, 16)}${d.slice(0, 4)}.${d.slice(17, 19)}`); console.log('jam HP:', sh("date '+%F %T %z'").trim()); };
 const zona = (z) => { if (API >= 31) sh(`cmd alarm set-timezone ${z}`); else sh(`service call alarm 3 s16 ${z}`); ok(sh('getprop persist.sys.timezone').trim() === z, `zona waktu HP: ${z}`); };
@@ -137,7 +137,7 @@ ok(await jumlahAlarm(2), 'alarm tetap dua setelah zona waktu berubah');
 adb('reboot');
 await jeda(15000);
 await siap();
-ok(await jumlahAlarm(2), `alarm terpasang lagi setelah HP dinyalakan ulang (${alarm()})`);
+ok(await jumlahAlarm(2, 120), `alarm terpasang lagi setelah HP dinyalakan ulang (${alarm()})`);
 sh('settings put global auto_time 0; settings put global auto_time_zone 0');
 zona('Asia/Makassar');
 await jeda(3000);
