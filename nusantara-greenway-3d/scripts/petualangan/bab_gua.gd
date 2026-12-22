@@ -14,10 +14,6 @@ const FAKTA := [
 	"Banyak gua terbentuk karena air hujan yang sedikit asam melarutkan batu kapur sangat pelan, selama ribuan tahun.",
 ]
 const JARAK_OBOR := 2.7
-const TAHAN_PAPAN := 1.1
-const PAPAN_KEMBALI := 6.0
-const LAMA_AWAS := 1.25
-const JARI_AWAS := 1.15
 const LAJU_AIR := 0.55
 const LAJU_AIR_MIN := 0.34
 const JARAK_AIR := 3.8
@@ -26,8 +22,6 @@ const DALAM_TERSUSUL := 0.8
 const NAIK_PANGGUL := 0.25
 
 var gua: GuaTerlarang
-var jeda_kena := 0.0
-var jeda_batu := 1.0
 var langkah_sandi := 0
 var salah_sandi := 0
 var injak_sandi := -1
@@ -258,143 +252,6 @@ func _nyalakan_obor(i: int) -> void:
 	layar.umumkan("Obor %d dari 3 menyala" % n, FAKTA[i], 6.0)
 	if n == gua.obor.size():
 		_buka_gerbang(0)
-
-func _jatuhkan_batu(dt: float, a: float, b: float, jeda: float) -> void:
-	if letak.x < a or letak.x > b:
-		return
-	jeda_batu -= dt
-	if jeda_batu > 0.0:
-		return
-	jeda_batu = jeda * rng.randf_range(0.8, 1.25)
-	for d in gua.bongkah:
-		if String(d["tahap"]) != "diam":
-			continue
-		var v := Vector3(pemain.velocity.x, 0, pemain.velocity.z)
-		var ke := pemain.global_position + v * rng.randf_range(0.25, 1.15)
-		var p := lorong.proyeksi(ke)
-		var maks := lorong.lebar_di(p.x) * 0.66
-		var x := clampf(p.y + rng.randf_range(-1.4, 1.4), -maks, maks)
-		_awasi(d, clampf(p.x, a, b), x)
-		return
-
-func _awasi(d: Dictionary, s: float, x: float) -> void:
-	var bawah := lorong.titik(s, x)
-	var q := PhysicsRayQueryParameters3D.create(bawah + Vector3.UP * 2.0, bawah + Vector3.DOWN * 3.0, 1 << 5)
-	var kena := get_world_3d().direct_space_state.intersect_ray(q)
-	if not kena.is_empty():
-		bawah = kena["position"]
-	d["bawah"] = bawah
-	d["tahap"] = "awas"
-	d["t"] = LAMA_AWAS
-	d["vy"] = 0.0
-	var miring := lorong.titik(minf(s + 0.6, lorong.total), x) - lorong.titik(maxf(s - 0.6, 0.0), x)
-	var n := miring.cross(lorong.kanan(s)).normalized()
-	if n.y < 0.0:
-		n = -n
-	var b := Basis(lorong.kanan(s), n, lorong.kanan(s).cross(n))
-	for k: String in ["tanda", "bayang"]:
-		var t := d[k] as Node3D
-		t.transform = Transform3D(b, bawah + n * (0.12 if k == "tanda" else 0.09))
-		t.visible = true
-	var batu := d["batu"] as Node3D
-	batu.position = bawah + Vector3.UP * minf(lorong.tinggi_di(s) * 0.9, 11.0)
-	batu.visible = false
-
-func _simpan_bongkah(d: Dictionary) -> void:
-	d["tahap"] = "diam"
-	for k: String in ["batu", "tanda", "bayang"]:
-		(d[k] as Node3D).visible = false
-
-func _gerakkan_bongkah(dt: float) -> void:
-	for d in gua.bongkah:
-		var batu := d["batu"] as Node3D
-		match String(d["tahap"]):
-			"awas":
-				d["t"] = float(d["t"]) - dt
-				if float(d["t"]) < 0.5:
-					batu.visible = true
-					d["vy"] = float(d["vy"]) - 88.0 * dt
-					batu.position.y = maxf(batu.position.y + float(d["vy"]) * dt, (d["bawah"] as Vector3).y + 0.5)
-					batu.rotate_x(dt * 5.0)
-				if float(d["t"]) <= 0.0:
-					_batu_mendarat(d)
-			"diam_di_lantai":
-				d["t"] = float(d["t"]) - dt
-				batu.position.y -= dt * 0.55 if float(d["t"]) < 1.4 else 0.0
-				if float(d["t"]) <= 0.0:
-					_simpan_bongkah(d)
-
-func _batu_mendarat(d: Dictionary) -> void:
-	var bawah: Vector3 = d["bawah"]
-	(d["batu"] as Node3D).position = bawah + Vector3.UP * 0.5
-	(d["tanda"] as Node3D).visible = false
-	d["tahap"] = "diam_di_lantai"
-	d["t"] = 2.0
-	gua.debu.position = bawah + Vector3.UP * 0.3
-	gua.debu.restart()
-	gua.debu.emitting = true
-	if suara != null:
-		suara.bunyi_3d("benturan", bawah, -3.0, rng.randf_range(0.55, 0.75))
-	if not aktif or pemain == null or sibuk or pemain.terkunci:
-		return
-	var beda := pemain.global_position - bawah
-	var jauh := Vector2(beda.x, beda.z).length()
-	if jauh < 9.0 and kamera != null:
-		kamera.guncang(0.4 * (1.0 - jauh / 9.0) + 0.15)
-	if jauh < JARI_AWAS and beda.y < 2.0 and jeda_kena <= 0.0:
-		var ke := Vector3(beda.x, 0, beda.z).normalized() if jauh > 0.05 else lorong.maju(letak.x)
-		_terpental(ke)
-
-func _terpental(ke: Vector3) -> void:
-	ulang["batu"] = int(ulang.get("batu", 0)) + 1
-	pemain.velocity = ke * 4.0 + Vector3.UP * 3.4
-	pemain.reaksi("terkejut", 1.2)
-	pemain.lakukan("tersandung")
-	jeda_kena = 1.2
-	if suara != null:
-		suara.bunyi("suara_aduh", -4.0, rng.randf_range(0.95, 1.08), "Suara")
-	if int(ulang["batu"]) == 2:
-		layar.umumkan("Perhatikan lantai", "Lingkaran merah menandai tempat batu jatuh. Belok ke samping, jangan lurus.", 3.5)
-
-func _gerakkan_papan(dt: float) -> void:
-	var di := -1.0
-	if aktif and pemain != null and pemain.is_on_floor() and letak.x > float(gua.s["tepi_a"]) - 1.0 and letak.x < float(gua.s["jembatan_b"]) + 1.0:
-		di = letak.x
-	for i in gua.papan.size():
-		var p := gua.papan[i]
-		var t := float(p["injak"])
-		if t < 0.0:
-			if di > 0.0 and absf(float(p["s"]) - di) < 0.4 and i > 0 and i < gua.papan.size() - 1:
-				p["injak"] = 0.0
-				if suara != null and i % 3 == 0:
-					suara.bunyi("benturan", -18.0, 2.2)
-			continue
-		t += dt
-		p["injak"] = t
-		var badan := p["badan"] as Node3D
-		var asal: Transform3D = p["t"]
-		if t < TAHAN_PAPAN:
-			badan.transform = asal.translated(Vector3(0, -0.03 * minf(t * 6.0, 1.0), 0))
-			(p["rupa"] as Node3D).rotation.z = sin(t * 55.0) * 0.05 * t
-		elif t < PAPAN_KEMBALI:
-			(p["bentuk"] as CollisionShape3D).disabled = true
-			p["vy"] = float(p["vy"]) - 18.0 * dt
-			badan.position.y += float(p["vy"]) * dt
-			(p["rupa"] as Node3D).rotation.x += dt * 2.6
-			if badan.position.y < asal.origin.y - GuaTerlarang.AIR_DANAU:
-				(p["rupa"] as Node3D).visible = false
-		else:
-			_pulihkan_papan(i)
-
-func _pulihkan_papan(i: int) -> void:
-	var p := gua.papan[i]
-	p["injak"] = -1.0
-	p["vy"] = 0.0
-	(p["badan"] as Node3D).transform = p["t"]
-	(p["bentuk"] as CollisionShape3D).disabled = false
-	var rupa := p["rupa"] as Node3D
-	rupa.visible = true
-	rupa.rotation = Vector3.ZERO
 
 func _reset_sandi(nyala: bool) -> void:
 	langkah_sandi = 4 if nyala else 0

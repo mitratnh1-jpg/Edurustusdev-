@@ -43,6 +43,7 @@ var rintangan_pulau: RintanganPulau
 var rahasia_pulau: RahasiaPulau
 var bab_gua: BabGua
 var bab_perut: BabPerut
+var bab_jantung: BabJantung
 var bab_bawah: BabBawah
 var udara: WorldEnvironment
 var udara_luar: Environment
@@ -99,7 +100,8 @@ func _ready() -> void:
 	rahasia_pulau.bangun(lingkungan.pulau)
 	bab_gua = BabGua.new()
 	bab_perut = BabPerut.new()
-	for b: BabBawah in [bab_gua, bab_perut]:
+	bab_jantung = BabJantung.new()
+	for b: BabBawah in [bab_gua, bab_perut, bab_jantung]:
 		add_child(b)
 		b.selesai.connect(_saat_bab_bawah_selesai)
 	tabrakan = KartTabrakan.new()
@@ -562,9 +564,9 @@ func _loncat_ke(babak: String) -> void:
 			layar.umumkan("Perjalanan dilanjutkan", "Candi sudah dijelajahi. Ikuti papan dan panah kuning ke Dermaga Hulu, lalu tekan NAIK PERAHU.", 5.5)
 		"sungai":
 			_mulai_pelayaran_dari_simpanan()
-		"pulau", "gua", "perut":
-			var lanjutan: BabBawah = bab_gua if babak == "pulau" else bab_perut
-			if babak == "gua" or babak == "pulau" and BabBawah.misi_tersimpan(petualangan, lanjutan.kunci()) in range(1, 5):
+		"pulau", "gua", "perut", "jantung":
+			var lanjutan: BabBawah = {"pulau": bab_gua, "gua": bab_perut, "perut": bab_jantung}.get(babak)
+			if lanjutan != null and (babak != "pulau" or BabBawah.misi_tersimpan(petualangan, lanjutan.kunci()) in range(1, 5)):
 				_mulai_bawah(lanjutan)
 				return
 			karakter.batas = pulau.batasi
@@ -801,7 +803,7 @@ func _mulai_bawah(bab: BabBawah) -> void:
 		bab_bawah.berhenti()
 		_bawah_tanah(false)
 	bab_bawah = bab
-	for lain: BabBawah in [bab_gua, bab_perut]:
+	for lain: BabBawah in [bab_gua, bab_perut, bab_jantung]:
 		if lain != bab:
 			lain.buang()
 	layar.tujuan("")
@@ -820,7 +822,7 @@ func _saat_bab_bawah_selesai() -> void:
 	if layar == null or petualangan == null or bab_bawah == null:
 		return
 	layar.tujuan("")
-	var lanjut: BabBawah = bab_perut if bab_bawah == bab_gua else null
+	var lanjut: BabBawah = {"gua": bab_perut, "perut": bab_jantung}.get(bab_bawah.kunci())
 	var berikut: String = Istilah.bab(Petualangan.LANJUTAN.get(bab_bawah.kunci(), "jantung"))
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\n%s\nPertanyaan tepat langsung: %d/%d  ·  Mengulang: %d kali\n%s\n\n%s" % [Istilah.bab(bab_bawah.kunci()), bab_bawah.rekap(), bab_bawah.jawab_benar, bab_bawah.jawab_soal, bab_bawah.jumlah_ulang(), petualangan.ringkasan(), ("Berikutnya: %s." if lanjut != null else "%s menyusul.") % berikut], "Lanjutkan" if lanjut != null else "Kembali ke pulau", "Kembali ke pulau" if lanjut != null else "")
 	if lanjut != null:

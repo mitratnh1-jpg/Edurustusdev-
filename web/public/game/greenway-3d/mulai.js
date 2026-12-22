@@ -1,5 +1,5 @@
 (function () {
-	const UKURAN = { 'index.pck': 12525536, 'index.wasm': 35376909 };
+	const UKURAN = { 'index.pck': 12622288, 'index.wasm': 35376909 };
 	const gw = window.gw = {
 		jeda: 1,
 		sudahSiap: false,

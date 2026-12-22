@@ -266,35 +266,9 @@ func _satu_teratai(p: Vector3) -> Dictionary:
 				var b := Basis(Vector3.UP, arah) * Basis(Vector3.RIGHT, condong)
 				Rakit.putar(g, Transform3D(b * Basis.from_scale(Vector3(1.0, 1.0, 0.4)), b * Vector3(0, 0, 0.12) + Vector3.UP * 0.08), [Vector2(0.05, 0.0), Vector2(0.27, 0.42), Vector2(0.24, 0.8), Vector2(0.0, 1.25)], 7, Color.WHITE)
 		_pasang(bunga if buka == 1 else kuncup, g, BahanGua.kristal(MERAH_JAMBU if buka == 1 else Color("c07fb0")))
-	var cahaya := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * 4.6
-	cahaya.mesh = q
-	cahaya.material_override = _bahan_halo(MERAH_JAMBU)
-	cahaya.position.y = 1.2
-	cahaya.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bunga.add_child(cahaya)
+	_halo(bunga, MERAH_JAMBU, 4.6, Vector3.UP * 1.2)
 	bunga.visible = false
 	return {"pos": p, "kuncup": kuncup, "bunga": bunga, "nyala": false}
-
-func _bahan_halo(warna: Color) -> StandardMaterial3D:
-	var m := _bahan_nyala(Color(warna, 0.5))
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.disable_fog = true
-	var g := Gradient.new()
-	g.set_color(0, Color.WHITE)
-	g.set_color(1, Color(1, 1, 1, 0))
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.width = 64
-	t.height = 64
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(1.0, 0.5)
-	m.albedo_texture = t
-	return m
 
 func nyalakan_teratai(i: int, ya := true) -> void:
 	var d := teratai[i]
@@ -420,13 +394,7 @@ func _kota() -> void:
 		n.position = p + Vector3.UP * 1.1
 		add_child(n)
 		_satu_peninggalan(n, i, warna[i])
-		var halo := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * 3.4
-		halo.mesh = q
-		halo.material_override = _bahan_halo(warna[i])
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(halo)
+		_halo(n, warna[i], 3.4)
 		peninggalan.append({"rupa": n, "pos": p, "ambil": false})
 	for i in JALUR_PENJAGA.size():
 		var d: Array = JALUR_PENJAGA[i]
@@ -556,14 +524,7 @@ func _jembatan() -> void:
 		var g := Rakit.baru()
 		Rakit.putar(g, Transform3D(Basis(), Vector3(0, -TINGGI_BANDUL, 0)), [Vector2(0.0, -1.0), Vector2(0.68, 0.1), Vector2(0.5, 0.55), Vector2(0.0, 1.0)], 6, Color.WHITE)
 		_pasang(n, g, BahanGua.kristal(Color("ff7f6b")))
-		var halo := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * 4.2
-		halo.mesh = q
-		halo.material_override = _bahan_halo(Color("ff7f6b"))
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		halo.position.y = -TINGGI_BANDUL
-		n.add_child(halo)
+		_halo(n, Color("ff7f6b"), 4.2, Vector3.DOWN * TINGGI_BANDUL)
 		bandul.append({"rupa": n, "s": sj, "fase": d.y, "x": 0.0})
 
 func ayun_bandul(t: float) -> void:
