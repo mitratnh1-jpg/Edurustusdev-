@@ -30,7 +30,14 @@ const waktu = (ms) => { const d = new Date(ms).toISOString(); sh(`date -u ${d.sl
 const zona = (z) => { if (API >= 31) sh(`cmd alarm set-timezone ${z}`); else sh(`service call alarm 3 s16 ${z}`); ok(sh('getprop persist.sys.timezone').trim() === z, `zona waktu HP: ${z}`); };
 const siap = async () => { adb('wait-for-device'); await tunggu(() => sh('getprop sys.boot_completed').trim() === '1', 240); await jeda(8000); adb('root'); await jeda(3000); adb('wait-for-device'); sh('wm dismiss-keyguard; input keyevent 82; settings put system screen_off_timeout 1800000'); };
 const mati = () => !sh(`ps ${API >= 26 ? '-A ' : ''}| grep ${PKG}`).trim();
-const tutup = async () => { sh('input keyevent 3'); await jeda(1500); return !!(await tunggu(() => { sh(`am kill ${PKG}`); return mati(); }, 20)); };
+const tutup = async () => {
+  sh('input keyevent 3');
+  await jeda(1500);
+  if (await tunggu(() => { sh(`am kill ${PKG}`); return mati(); }, 20)) return true;
+  console.log('am kill belum menutup proses:', sh(`ps ${API >= 26 ? '-A ' : ''}| grep ${PKG}`).trim());
+  return !!(await tunggu(() => { for (const b of sh(`ps ${API >= 26 ? '-A ' : ''}| grep ${PKG}`).trim().split('\n')) { const pid = b.trim().split(/\s+/)[1]; if (/^\d+$/.test(pid)) sh(`kill -9 ${pid}`); } return mati(); }, 10));
+};
+const rincian = () => console.log([...sh('dumpsys alarm').matchAll(/[^\n]*com\.rutusdev\.edu\.hadir[^\n]*/g)].slice(0, 20).map((m) => m[0].trim().slice(0, 200)).join('\n'), '\n---\n', pesan().split('\n').filter((b) => /rutusdev|Mengajar pukul/.test(b)).slice(0, 20).map((b) => b.trim().slice(0, 200)).join('\n'));
 const wib = (...t) => Date.UTC(...t) - 7 * 3600000;
 
 await siap();
@@ -146,9 +153,12 @@ sh(`am start -W -n ${PKG}/.LauncherActivity`);
 ok(!!(await tunggu(() => pesan().includes('Mengajar pukul 13.30: X B'), 60)), 'aplikasi dibuka setelah waktu pengingat lewat, sebelum jam mengajar: notifikasi menyusul');
 ok(await jumlahAlarm(2), 'alarm terpasang lagi setelah aplikasi dibuka');
 sh(`am force-stop ${PKG}`);
+if (!ok(!!(await tunggu(() => alarm() === 0 && !pesan().includes('Mengajar pukul 13.30: X B'), 30)), 'dihentikan paksa lagi: alarm dan notifikasi bersih')) rincian();
+await jeda(3000);
 sh(`am start -W -n ${PKG}/.LauncherActivity`);
 await jeda(15000);
-ok(!pesan().includes('Mengajar pukul 13.30: X B') && await jumlahAlarm(2), 'aplikasi dibuka lagi: pengingat yang sama tidak diulang');
+if (!ok(!pesan().includes('Mengajar pukul 13.30: X B'), 'aplikasi dibuka lagi: pengingat yang sama tidak diulang')) rincian();
+if (!ok(await jumlahAlarm(2), `alarm minggu depan terpasang setelah dibuka lagi (${alarm()})`)) rincian();
 
 buka('a=mati');
 ok(!!(await cari('reminderHead', 'Matikan pengingat mengajar?')), 'konfirmasi matikan tampil');

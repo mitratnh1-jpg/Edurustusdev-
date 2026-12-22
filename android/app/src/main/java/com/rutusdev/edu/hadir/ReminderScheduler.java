@@ -70,8 +70,11 @@ final class ReminderScheduler {
         return waktu > sekarang || waktu > batas ? waktu : berikutnya(b, menit(c), sekarang);
     }
 
-    static synchronized void catatBunyi(Context c, int nomor, long waktu) {
-        simpanan(c).edit().putLong(BUNYI + nomor, waktu).commit();
+    static synchronized boolean catatBunyi(Context c, int nomor, long waktu) {
+        SharedPreferences s = simpanan(c);
+        if (s.getLong(BUNYI + nomor, 0) == waktu) return false;
+        s.edit().putLong(BUNYI + nomor, waktu).commit();
+        return true;
     }
 
     static void segarkan(Context c) {

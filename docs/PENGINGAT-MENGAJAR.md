@@ -1,14 +1,22 @@
 # Pengingat mengajar di aplikasi Android "Hadir Guru"
 
-Tujuan akhir: guru menerima notifikasi lokal sebelum jam mengajar, tanpa server, tanpa push, dan tetap jalan saat luring.
+Guru menerima notifikasi lokal sebelum jam mengajar, tanpa server dan tanpa push. Setelah terpasang, pengingat tetap jalan saat luring dan saat aplikasi ditutup.
 
-Status: **Tahap 1 (uji jalur web ke aplikasi)**. Belum ada pengingat, penyimpanan, izin baru, atau notifikasi. Tahap 2 menunggu konfirmasi hasil uji di HP.
+Status: **Tahap 2 selesai di kode** (versi aplikasi 1.1.0, `versionCode` 2). Hasil uji ada di bagian "Yang sudah dan belum diuji".
+
+## Alur untuk guru
+
+1. Buka aplikasi Hadir Guru → **Hadir → menu → Jadwal mengajar** → **Pasang pengingat mengajar**.
+2. Aplikasi menampilkan daftar jadwal, pilihan 5, 10, atau 15 menit (bawaan 10), dan peringatan bila pengingat lama akan diganti. Belum ada yang disimpan sebelum **Pasang** ditekan.
+3. Android 13 ke atas meminta izin notifikasi. Android 12 ke atas menampilkan tombol **Izinkan alarm tepat waktu** bila izinnya belum ada.
+4. Jadwal berubah? Tekan **Pasang pengingat mengajar** lagi. Pengingat lama diganti, tidak digandakan.
+5. **Matikan pengingat** menghapus semua alarm dan jadwal dari HP. Jadwal di Hadir tetap ada.
 
 ## Jalur data
 
-1. Halaman **Jadwal mengajar** di Hadir membuat tautan `intent://reminder?d=<data>#Intent;scheme=hadirguru;package=com.rutusdev.edu.hadir;end` (`web/src/lib/pengingat.ts`).
-2. Chrome mengubahnya menjadi `hadirguru://reminder?d=<data>` dan membuka `ReminderActivity`.
-3. `ReminderData` memeriksa lalu menghitung baris. Layar menampilkan jumlahnya saja.
+1. `web/src/lib/pengingat.ts` membuat tautan `intent://reminder?d=<data>#Intent;scheme=hadirguru;package=com.rutusdev.edu.hadir;end`. Untuk mematikan: `intent://reminder?a=mati#Intent;…`.
+2. Chrome mengubahnya menjadi `hadirguru://reminder?…` dan membuka `ReminderActivity`.
+3. `ReminderData` memeriksa isi, `ReminderActivity` meminta persetujuan, `ReminderScheduler` menyimpan dan memasang alarm, `ReminderReceiver` menampilkan notifikasi.
 
 `<data>` adalah JSON UTF-8 dalam base64url tanpa tanda `=`:
 
@@ -16,52 +24,75 @@ Status: **Tahap 1 (uji jalur web ke aplikasi)**. Belum ada pengingat, penyimpana
 {"v":1,"j":[[1,"07:00","X A","Fisika","R.1"]]}
 ```
 
-Urutan kolom: hari (1 = Senin), jam mulai, kelas, mapel, ruang. Id, catatan, jam selesai, dan nama murid tidak dikirim. Paling banyak 100 baris (`MAKS_JADWAL`).
+Urutan kolom: hari (1 = Senin), jam mulai, kelas, mapel, ruang. Id, catatan, jam selesai, dan nama murid tidak dikirim. Paling banyak 100 baris (`MAKS_JADWAL`). Kelas kosong dikirim sebagai "Tanpa nama kelas" karena aplikasi menolak kelas kosong.
 
 Tautan memakai `target="_top"` karena Hadir berjalan di dalam iframe `/akun/`. Tanpa itu, iframe yang mencoba membuka skema `intent:` dan bisa ditolak CSP.
 
-## Kapan tombol uji tampil
+## Kapan tombol tampil
 
-`isApp()` dan user agent Android. Di `edu.rutusdev.com` dan desktop tombol tidak tampil.
-
-Di Tahap 1 deteksi TWA **sengaja belum dijadikan syarat**, hanya ditampilkan sebagai "Dibuka dari aplikasi Hadir Guru: ya/tidak terdeteksi". Bila dijadikan syarat sekarang dan deteksinya gagal di HP, tombolnya hilang dan penyebabnya sulit diketahui. Di Tahap 2 deteksi ini menjadi syarat.
-
-Deteksi: `dibukaDariTwa()` di `web/src/lib/appMode.ts` membaca `document.referrer` `android-app://com.rutusdev.edu.hadir` saat `/akun/` dibuka, lalu menyimpannya di `sessionStorage` (`edu.twa`) agar terbaca juga di iframe Hadir.
+`bisaPengingat()`: `isApp()`, user agent Android, dan halaman dibuka dari TWA. `dibukaDariTwa()` di `web/src/lib/appMode.ts` membaca `document.referrer` yang berawalan `android-app://com.rutusdev.edu.hadir`, lalu menyimpannya di `sessionStorage` (`edu.twa`) agar terbaca juga di iframe Hadir. Di peramban biasa, desktop, dan iPhone tombol tidak tampil.
 
 ## Data dari luar tidak dipercaya
 
-Situs atau aplikasi lain bisa memanggil skema ini. `ReminderData` menolak skema atau host lain, data lebih dari 120.000 karakter, base64 atau JSON rusak, versi selain 1, lebih dari 100 baris, dan baris yang tidak berisi 5 kolom. Tahap 2 menambah pemeriksaan isi tiap kolom dan layar konfirmasi.
+Situs atau aplikasi lain bisa memanggil skema ini. Karena itu:
+
+- `ReminderData` menolak skema atau host lain, data lebih dari 120.000 karakter, base64 atau JSON rusak, versi selain 1, lebih dari 100 baris, baris yang tidak berisi 5 kolom, hari di luar 1 sampai 7, jam tidak sah, dan teks yang terlalu panjang. Karakter kendali diganti spasi. Satu baris salah berarti semuanya ditolak.
+- Tidak ada yang disimpan atau dihapus sebelum guru menekan tombol di layar aplikasi.
+- `ReminderReceiver` tidak diekspor. Semua `PendingIntent` memakai `FLAG_IMMUTABLE`.
+
+## Alarm
+
+- Satu alarm per baris jadwal untuk waktu terdekat. Saat berbunyi, alarm minggu berikutnya dipasang.
+- Dengan izin alarm tepat: `setExactAndAllowWhileIdle`. Tanpa izin: `setAndAllowWhileIdle`, yang bisa telat saat HP lama tidak dipakai. Layar aplikasi menjelaskan hal ini.
+- Alarm disusun ulang setelah HP dinyalakan ulang, aplikasi diperbarui, jam atau zona waktu berubah, izin alarm tepat berubah, dan setiap aplikasi dibuka.
+- Bila saat disusun ulang waktu pengingat sudah lewat tetapi jam mengajar belum mulai, notifikasinya langsung ditampilkan. Waktu bunyi terakhir tiap baris dicatat agar pengingat yang sama tidak muncul dua kali.
+- Alarm yang telat lebih dari 15 menit setelah jam mengajar mulai tidak ditampilkan.
+- Android menghapus alarm bila aplikasi dihentikan paksa. Pengingat kembali setelah aplikasi dibuka. Beberapa merek HP juga menghentikan aplikasi latar untuk menghemat baterai; bila pengingat tidak muncul, keluarkan Hadir Guru dari penghematan baterai.
+
+Jadwal dan pilihan menit disimpan di `SharedPreferences` `pengingat` dan dikecualikan dari cadangan Google (`res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`).
+
+## Izin
+
+| Izin | Untuk |
+|---|---|
+| `POST_NOTIFICATIONS` | Menampilkan notifikasi di Android 13 ke atas. |
+| `SCHEDULE_EXACT_ALARM` | Alarm tepat waktu, hanya bila guru mengizinkan di Pengaturan. |
+| `RECEIVE_BOOT_COMPLETED` | Memasang ulang alarm setelah HP dinyalakan. |
+
+`USE_EXACT_ALARM` tidak dipakai. `enableNotifications` di `twa-manifest.json` tetap `false`; itu untuk notifikasi web, bukan fitur ini.
+
+## Yang sudah dan belum diuji
+
+Otomatis:
+
+- `npm run test:jadwal`: bentuk tautan, isi data, UTF-8, batas 100 baris.
+- `npm run test:android`: daftar izin, receiver tidak diekspor, `FLAG_IMMUTABLE`, tanpa jaringan, cadangan, kesamaan versi.
+- `node tests/e2e-jadwal.mjs`: kapan tombol tampil dan disembunyikan, lebar 320 px.
+- `tests/android-emulator.mjs` di workflow **Android AAB**, emulator Android 7, 14, dan 16: data rusak ditolak, konfirmasi, izin diberikan dan ditolak, pasang dua kali, notifikasi saat aplikasi tertutup, ketuk notifikasi, pembaruan aplikasi, pindah zona waktu, restart, pengingat yang menyusul, dan mematikan pengingat. Di Android 14 dan 16 jalur TWA dari Chrome ikut diuji.
+
+Belum diuji: HP sungguhan. Emulator tidak meniru penghematan baterai merek seperti Xiaomi, Oppo, Vivo, dan Samsung.
 
 ## Menguji di HP
 
 Syarat: perubahan web sudah di-deploy, karena aplikasi memuat `https://app.edu.rutusdev.com`.
 
-1. GitHub → **Actions** → **Android AAB** → jalankan terbaru di branch ini → **Artifacts** → unduh `hadir-guru-apk-uji`, lalu ekstrak `app-debug.apk`.
-2. Di HP, hapus aplikasi Hadir Guru yang sudah terpasang. Tanda tangan APK uji berbeda, dan berubah setiap kali dibuat.
-3. Kirim APK ke HP, buka, dan izinkan pemasangan dari sumber tersebut.
-4. Buka **Hadir Guru** dari ikonnya, masuk, lalu buka **Hadir → menu → Jadwal mengajar**. Akun perlu punya minimal satu kelas, satu murid, dan satu jadwal.
-5. Catat tulisan "Dibuka dari aplikasi Hadir Guru".
-6. Tekan **Uji kirim jadwal ke aplikasi**.
+1. GitHub → **Actions** → **Android AAB** → jalankan terbaru → **Artifacts** → unduh `hadir-guru-apk-uji`, lalu ekstrak `app-debug.apk`.
+2. Hapus aplikasi Hadir Guru yang terpasang di HP. Tanda tangan APK uji berbeda, dan berubah setiap kali dibuat.
+3. Pasang APK, buka **Hadir Guru**, masuk, lalu buka **Hadir → menu → Jadwal mengajar**.
+4. Tambah satu jadwal untuk hari ini, sekitar 15 menit dari sekarang.
+5. Tekan **Pasang pengingat mengajar**, pilih 5 menit, izinkan notifikasi dan alarm tepat waktu.
+6. Tutup aplikasi dari daftar aplikasi terakhir dan kunci HP. Notifikasi harus muncul 5 menit sebelum jam mengajar.
+7. Ulangi dengan HP dinyalakan ulang setelah pengingat terpasang.
 
-Berhasil bila muncul jendela "Uji pengingat mengajar" dengan "Diterima N baris jadwal." dan N sama dengan angka di halaman. Setelah **Tutup**, halaman jadwal tampil lagi.
-
-APK uji menampilkan bilah alamat di atas karena sidik jarinya tidak ada di `assetlinks.json`. Itu wajar dan tidak menggagalkan uji.
+APK uji menampilkan bilah alamat di atas karena sidik jarinya tidak ada di `assetlinks.json`. Itu wajar.
 
 | Yang terlihat | Kemungkinan sebab |
 |---|---|
-| Tombol tidak ada | Web belum di-deploy, atau halaman masih memakai salinan lama. Tutup aplikasi dari daftar aplikasi terakhir, lalu buka lagi. |
+| Tombol tidak ada | Web belum di-deploy, salinan lama masih dipakai, atau peramban bawaan HP bukan Chrome. Tutup aplikasi, lalu buka lagi. |
 | Tombol ditekan tetapi tidak terjadi apa-apa | Chrome menahan tautan `intent:`. Catat versi Chrome dan Android. |
-| Play Store terbuka | APK yang terpasang adalah versi lama tanpa `ReminderActivity`. |
-| "Data jadwal tidak bisa dibaca." | Data rusak di jalan. Catat jumlah barisnya. |
-| "tidak terdeteksi" | Rujukan TWA tidak sampai. Tahap 2 perlu cara deteksi lain. |
+| Play Store terbuka | Aplikasi yang terpasang adalah versi lama. |
+| Notifikasi telat atau tidak muncul | Izin alarm tepat belum diberikan, atau penghematan baterai menghentikan aplikasi. |
 
 ## Catatan Bubblewrap
 
-`bubblewrap update` membuat ulang isi `android/` dan dapat menimpa perubahan manual: `ReminderActivity` di `AndroidManifest.xml`, blok tanda tangan di `app/build.gradle`, dan berkas di `res/`. Setelah menjalankannya, periksa `git diff android/` dan jalankan `npm run test:android`.
-
-## Uji otomatis
-
-- `npm run test:jadwal`: bentuk tautan, isi data, UTF-8, batas 100 baris.
-- `npm run test:android`: `ReminderActivity` terdaftar dan belum ada izin baru.
-- `node tests/e2e-jadwal.mjs`: tombol tampil hanya di mode aplikasi Android, termasuk di dalam iframe `/akun/` pada lebar 320 px.
-- Workflow **Android AAB** membuat AAB dan APK uji.
+`bubblewrap update` membuat ulang isi `android/` dan dapat menimpa perubahan manual: berkas `Reminder*.java`, `LauncherActivity.java`, izin serta komponen pengingat di `AndroidManifest.xml`, `res/`, dan blok tanda tangan di `app/build.gradle`. Setelah menjalankannya, periksa `git diff android/`, kembalikan yang hilang, lalu jalankan `npm run test:android`.

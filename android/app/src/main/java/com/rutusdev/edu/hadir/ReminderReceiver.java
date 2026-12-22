@@ -40,9 +40,9 @@ public class ReminderReceiver extends BroadcastReceiver {
     private static void berbunyi(Context c, int nomor, long waktu) {
         List<ReminderData.Baris> semua = ReminderScheduler.daftar(c);
         if (nomor < 0 || nomor >= semua.size() || waktu <= 0) return;
-        ReminderScheduler.catatBunyi(c, nomor, waktu);
+        boolean baru = ReminderScheduler.catatBunyi(c, nomor, waktu);
         long telat = System.currentTimeMillis() - waktu;
-        if (telat <= ReminderScheduler.menit(c) * 60000L + BATAS_TELAT) tampilkan(c, nomor, semua.get(nomor));
+        if (baru && telat <= ReminderScheduler.menit(c) * 60000L + BATAS_TELAT) tampilkan(c, nomor, semua.get(nomor));
         ReminderScheduler.jadwalkanSetelah(c, nomor, waktu);
     }
 
