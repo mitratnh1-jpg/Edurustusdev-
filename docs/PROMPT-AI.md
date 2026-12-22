@@ -23,7 +23,7 @@ Slide (Learning Media Studio dan Lesson Planner), Quiz Studio, dan Worksheet Stu
 
 | Permintaan | Slide | Kuis | LKPD |
 |---|---|---|---|
-| Listening | `[Dengar]`, `[Dialog]`, `[Soal] ... \| Audio:` dengan suara peramban | Transkrip di pertanyaan | `@media` bila guru memberi tautan; bila tidak, teks rumpang yang dibacakan guru |
+| Listening | `[Dengar]`, `[Dialog]`, `[Soal] ... \| Audio:` dengan suara peramban | Baris `AUDIO: teks \| Bahasa: en-GB` di bawah pertanyaan | Blok `@dengar` (`teks:` dan `bahasa:`); `@media` bila guru memberi tautan |
 | Ilustrasi | `[Ilustrasi]` dengan gerak | Gambar diunggah guru | `@draw`, `@photo`, `@image` bila ada tautan |
 | Interaksi | `[Jajak]`, `[Terbuka]`, `[Curah]` | Bentuk Tes yang dicentang | Semua jenis blok |
 

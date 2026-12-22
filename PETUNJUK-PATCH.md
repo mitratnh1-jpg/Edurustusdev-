@@ -2,12 +2,18 @@
 
 ## Ringkasan
 
+- **Listening bersuara di Quiz Studio dan Worksheet Studio.**
+  - **Kuis:** tiap soal punya panel "Tambah listening" (tertutup): teks yang dibacakan, bahasa, izin membuka teks, dan tombol coba. Format tempel: `AUDIO: teks | Bahasa: en-GB`. Kolom Excel/CSV: `audio`.
+  - **LKPD:** blok baru **Listening** (`@dengar` dengan `teks:` dan `bahasa:`), juga di Excel dan cetakan. Kunci cetak guru memuat teks audionya.
+  - **Murid:** Putar audio, Putar pelan, Berhenti. Teks tersembunyi; ditampilkan bila peramban tidak punya suara. Berjalan juga di berkas HTML yang diunduh.
+  - **Prompt AI** kuis dan LKPD kini meminta listening bersuara bila mapelnya bahasa atau guru memintanya.
+  - **Batas:** mutu dan ketersediaan suara mengikuti perangkat murid. Teks audio ada di berkas murid, jadi jangan diandalkan untuk ujian berisiko tinggi.
+  - Berkas: `web/public/tools/suara.js` (baru), `quiz-studio/{core,engine,app}.js`, `worksheet-studio/{app,engine,excel,print,sw}.js`, `jalur-prompt.js`, kedua `engine.css` dan `index.html`, tutorial kuis dan LKPD. `workflow/materiHtml.ts` yang tidak terpakai dihapus, sehingga `npm run typecheck` kembali bersih. Uji: `npm run test:listening`. Tanpa migrasi dan dependensi baru. **Deploy:** web dan Worker (tutorial).
 - **Prompt "Dibantu AI" lebih kaya di slide, kuis, dan LKPD.**
   - **Guru cukup bercerita:** kegiatan apa dan cara belajar yang diinginkan. Aplikasi membaca mapel, jenjang, model belajar, waktu, jumlah, dan larangan ("tanpa listening"), lalu menampilkan "Yang akan disusun" sebelum prompt disalin.
   - **Jalur otomatis:** 10 model belajar dengan tahap berurutan, ditambah alur khusus mapel bahasa dan Pembelajaran Mendalam sebagai pilihan bawaan. Tiap tahap dipetakan ke elemen yang benar-benar dikenal editor.
   - **Slide:** listening dan dialog bersuara, ilustrasi bergerak, `[Jajak]`, `[Terbuka]`, `[Curah]`, dan soal latihan bersuara (`| Audio:`). Contoh di prompt dibedakan untuk mapel bahasa (en-GB) dan mapel umum.
   - **Keluaran:** satu blok kode Markdown tanpa komentar. Bila AI tetap menambah kalimat pembuka atau penutup, kuis dan LKPD membuangnya saat ditempel.
-  - **Batas:** kuis dan LKPD tidak punya pembaca suara bawaan. Kuis memakai transkrip; LKPD memakai tautan audio dari guru atau teks yang dibacakan guru.
   - Berkas: `web/public/tools/jalur-prompt.js` (baru), `workflow/jalurPrompt.ts` (baru), `ImporSlideAIPanel.tsx`, `slideKaya.ts`, `soalAI.ts`, `quiz-studio/app.js`, `worksheet-studio/{app,excel,sw}.js`, `learning-media-studio/App.tsx`. Uji: `npm run test:prompt`. Dokumen: `docs/PROMPT-AI.md`. Tanpa migrasi, tanpa request server, tanpa dependensi baru. **Deploy:** web saja.
 - **Interaksi Kelas: Jajak Pendapat, Jawaban Terbuka, dan Curah Pendapat langsung di slide presentasi.**
   - **Format baris:** `[Jajak]`, `[Terbuka]`, dan `[Curah]` (beserta alias Polling dan Open-ended). Tombol tambahnya ada di tab baru **Interaksi Kelas** (PRO) dan di "Sisipkan elemen" pada kartu slide.

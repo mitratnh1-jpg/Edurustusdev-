@@ -52,7 +52,7 @@
   };
   var LKPD = {
     pantik: '@text cerita pemantik 3 sampai 5 kalimat, lalu @short untuk dugaan awal murid',
-    amati: '@text data, kasus, atau bacaan lengkap, lalu @table untuk mencatat pengamatan',
+    amati: '{simak}@text data, kasus, atau bacaan lengkap, lalu @table untuk mencatat pengamatan',
     konsep: '@match istilah dengan artinya, atau @blank kalimat konsep kunci',
     latih: '@mc, @sort, atau @order dari mudah ke sulit',
     praktik: '@checklist persiapan (kunci langkah: ya), @order urutan kerja, @table hasil, dan @photo bukti kerja',
@@ -139,8 +139,8 @@
     var r = [h.model[1] + (h.dipilihGuru ? '' : ' (pilihan otomatis)')];
     if (h.jenjang || h.kelas) r.push([h.jenjang, h.kelas ? 'kelas ' + h.kelas : ''].filter(Boolean).join(' '));
     if (h.bahasa) r.push('Bahasa ' + h.bahasa.nama);
+    if (h.dengar) r.push('listening bersuara');
     if (alat === 'slide') {
-      if (h.dengar) r.push('listening bersuara');
       if (h.dialog) r.push('dialog bersuara');
       if (h.ilustrasi) r.push('ilustrasi bergerak');
       if (h.interaktif) r.push('jajak pendapat dan jawaban terbuka');
@@ -167,13 +167,15 @@
     return t;
   }
 
+  function kode(h) { return h.bahasa ? h.bahasa.kode : 'id-ID'; }
+
   function arah(h, alat) {
     var b = ['ARAH PEMBELAJARAN (sudah ditetapkan aplikasi dari cerita guru; ikuti, jangan ditanyakan lagi):'], dipakai = {}, maks = kalimatMaks(h);
     b.push('- Permintaan guru selalu menang. Bila guru menyebut jumlah, urutan, tema, atau larangan, ikuti persis walau berbeda dari arah di bawah.');
     b.push('- Model: ' + h.model[1] + (h.pendukung.length ? ', dipadukan dengan ' + h.pendukung.join(' dan ') : '') + '.');
     if (alat === 'slide' || alat === 'lkpd' || alat === 'json') {
       b.push('- Alur wajib, berurutan. ' + (alat === 'lkpd' ? 'Tiap tahap diawali @heading berisi judul yang ramah murid (jangan menulis nama tahap teknis):' : 'Tiap tahap menjadi 1 sampai 2 slide berjudul ramah murid (jangan menulis nama tahap teknis):'));
-      h.model[3].forEach(function (t, i) { b.push('  ' + (i + 1) + '. ' + t[0] + (alat === 'json' ? '' : ' -> ' + (alat === 'slide' ? isiSlide(t[1], h, dipakai) : LKPD[t[1]])) + '.'); });
+      h.model[3].forEach(function (t, i) { b.push('  ' + (i + 1) + '. ' + t[0] + (alat === 'json' ? '' : ' -> ' + (alat === 'slide' ? isiSlide(t[1], h, dipakai) : LKPD[t[1]].replace('{simak}', h.dengar ? '@dengar teks simakan, lalu soal tentang isinya, ' : ''))) + '.'); });
     }
     b.push('- Murid: ' + ([h.jenjang, h.kelas ? 'kelas ' + h.kelas : ''].filter(Boolean).join(' ') || 'sesuaikan dengan konteks') + '. Tulis langsung kepada murid ("kamu"), paling panjang ' + maks + ' kata per kalimat, satu gagasan per kalimat.');
     b.push('- Contoh, nama orang, tempat, dan benda diambil dari keseharian murid di Indonesia dan saling terhubung dalam satu cerita atau tema dari awal sampai akhir.');
@@ -193,7 +195,7 @@
       b.push('- Sebaran tingkat berpikir: sekitar ' + berat + '. Jangan menulis label tingkatnya.');
       b.push('- Minimal setengah soal memakai stimulus singkat di dalam pertanyaan (kasus, data, kutipan teks, atau ' + (h.asing ? 'dialog pendek' : 'situasi sehari-hari') + ') sebanyak 1 sampai 4 kalimat. Jawabannya harus ditemukan dengan memahami stimulus, bukan menebak.');
       b.push('- Setiap soal berdiri sendiri: jangan menulis "teks di atas", "gambar berikut", atau merujuk soal lain.');
-      if (h.minta.dengar > 0) b.push('- Kuis ini tidak memutar suara. Ubah permintaan listening menjadi soal berbasis transkrip dialog atau pengumuman yang ditulis di pertanyaan.');
+      if (h.dengar) b.push('- Listening: sekitar sepertiga soal memakai audio yang dibacakan otomatis. Tulis tepat di bawah pertanyaan satu baris "AUDIO: teks yang dibacakan | Bahasa: ' + kode(h) + '" berisi 2 sampai 5 kalimat dari satu pembicara (perkenalan, pengumuman, cerita, atau pesan suara). Pertanyaannya meminta murid menyimak dan tidak membocorkan isi audio. Soal listening tidak memerlukan stimulus tertulis.');
       if (h.tautan.length) b.push('- Tautan YouTube, TikTok, atau Instagram dari guru boleh dipakai dengan baris "VIDEO: tautan" tepat di bawah pertanyaan terkait. Salin tautannya persis: ' + h.tautan.join(' , '));
     }
     if (alat === 'lkpd') {
@@ -201,7 +203,7 @@
       if (h.minta.kelompok > 0) b.push('- Tulis pembagian peran kelompok di @text sebelum tugas kelompok.');
       if (h.k3) b.push('- Awali praktik dengan @checklist K3 (kunci langkah: ya). Ikuti prosedur umum dan arahkan murid mengikuti instruksi guru serta manual alat.');
       if (h.tautan.length) b.push('- Tautan dari guru boleh dipakai: audio atau video dengan @media Judul, gambar dengan @image, masing-masing diikuti baris "tautan: https://..." dan "deskripsi: ...". Salin tautannya persis, jangan membuat tautan lain: ' + h.tautan.join(' , '));
-      else if (h.minta.dengar > 0) b.push('- Guru meminta menyimak tetapi belum memberi tautan audio. Tulis @text "Dengarkan guru membacakan teks, lalu lengkapi.", kemudian @blank berisi seluruh teks simakan yang rumpang di 5 sampai 8 kata kunci (guru membacakan teks itu lengkap dengan kuncinya), lalu @mc tentang isinya.');
+      if (h.dengar) b.push('- Listening: pakai 1 sampai 2 blok @dengar yang dibacakan otomatis. Isinya baris "teks:" (2 sampai 5 kalimat dalam satu baris, satu pembicara) dan baris "bahasa: ' + kode(h) + '". Teksnya tidak tampil ke murid, jadi jangan diulang di @text. Lanjutkan dengan @mc, @short, atau @blank tentang isi audio.');
     }
     b.push('- Fakta, angka, dan istilah harus benar. Bila tidak yakin, pakai pernyataan umum yang pasti benar; jangan mengarang data, kutipan, atau sumber.');
     return b.join('\n');
@@ -226,5 +228,5 @@
     return b.slice(awal + 1, akhir > awal ? akhir : b.length).join('\n').trim();
   }
 
-  root.JALUR_PROMPT = { baca: baca, ringkas: ringkas, arah: arah, keluaran: keluaran, bersih: bersih };
+  root.JALUR_PROMPT = { kode: kode, baca: baca, ringkas: ringkas, arah: arah, keluaran: keluaran, bersih: bersih };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

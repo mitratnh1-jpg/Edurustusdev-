@@ -114,6 +114,7 @@
       if (Q.shuffle) rules.push('Urutan soal diacak, bisa berbeda dengan teman.');
       if (!opts.preview) rules.push('Jawaban tersimpan otomatis. Bila halaman tertutup, buka lagi tautan yang sama di perangkat dan peramban yang sama, lalu pilih Lanjutkan.');
       if (connected) rules.push('Perlu internet saat mulai dan saat mengumpulkan. Jangan tutup halaman ketika hasil sedang dikirim.');
+      var nAud = questions.filter(function (q) { return q.audio; }).length; if (nAud) rules.push(nAud + ' soal listening. Siapkan pengeras suara atau earphone, lalu tekan Putar audio. Audio boleh diulang.');
       if (nVid) rules.push(nVid + ' soal berisi video dan perlu internet. Tekan Putar video, video diputar di dalam kuis.');
       var box = el('div', { class: 'qs-card' }, el('h2', {}, 'Aturan kuis'), ul('qs-rules', rules));
       if (guardOn) {
@@ -166,10 +167,12 @@
     function paintNav() { var sl = ui.nav.scrollLeft; ui.nav.textContent = ''; st.order.forEach(function (id, i) { var b = el('button', { type: 'button', class: (answered(id) ? 'done ' : '') + (i === st.cur ? 'cur' : ''), 'aria-label': 'Soal ' + (i + 1) + (answered(id) ? ' sudah dijawab' : ''), onclick: function () { if (frozen) return; st.cur = i; render(); } }, String(i + 1)); ui.nav.append(b); }); ui.nav.scrollLeft = sl; }
     function centerNav() { var c = ui.nav.querySelector('.cur'); if (!c || ui.nav.scrollWidth <= ui.nav.clientWidth) return; var n = ui.nav.getBoundingClientRect(), r = c.getBoundingClientRect(); ui.nav.scrollLeft += r.left - n.left - (n.width - r.width) / 2; }
     function render() {
+      if (root.EDU_SUARA) root.EDU_SUARA.henti();
       var id = st.order[st.cur], q = qById(id), cur = (st.answers[id] || [])[0]; ui.body.textContent = ''; ui.prog.textContent = prog();
       var card = el('div', { class: 'qs-card' }, q.section ? el('div', { class: 'qs-muted' }, q.section) : null, el('h2', {}, (st.cur + 1) + '. ' + q.prompt));
       if (q.image) { var f = fig(q.image); if (q.image.pos === 'before') card.insertBefore(f, card.querySelector('h2')); else card.append(f); }
       if (q.video) card.append(videoBlock(q.video, { locked: function () { return frozen; }, opened: function (v) { log('video_opened', 'soal ' + (st.cur + 1) + ' ' + v.provider); } }));
+      if (q.audio && root.EDU_SUARA) card.append(root.EDU_SUARA.blok(q.audio, { btn: 'qs-btn', label: 'Audio soal ' + (st.cur + 1), locked: function () { return frozen; } }));
       if (q.type === 'short_answer') {
         var inp = el('input', { type: 'text', 'aria-label': 'Jawaban soal ' + (st.cur + 1), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); inp.value = cur || '';
         inp.addEventListener('input', function () { setAns(q, inp.value); }); if (guardOn && G.block_clipboard) inp.addEventListener('paste', function (e) { e.preventDefault(); log('paste_blocked'); }); card.append(inp);
@@ -244,7 +247,7 @@
       st.warnings++; log('warning_shown', 'kejadian ke-' + st.violations);
       var msg = 'Halaman sempat tidak aktif atau layar penuh berakhir. Kejadian ini dicatat dalam laporan aktivitas.', ov = el('div', { class: 'qs-overlay', role: 'alertdialog', 'aria-modal': 'true' }), box = el('div', {}, el('h2', {}, 'Pemberitahuan'), el('p', {}, msg));
       if (strict && G.action === 'freeze') {
-        frozen = true; log('freeze_applied'); var s = 30, p = el('p', { class: 'qs-timer' }, 'Dijeda ' + s + ' detik'), iv = setInterval(function () { s--; p.textContent = 'Dijeda ' + s + ' detik'; if (s <= 0) { clearInterval(iv); frozen = false; ov.remove(); } }, 1000); box.append(p);
+        frozen = true; if (root.EDU_SUARA) root.EDU_SUARA.henti(); log('freeze_applied'); var s = 30, p = el('p', { class: 'qs-timer' }, 'Dijeda ' + s + ' detik'), iv = setInterval(function () { s--; p.textContent = 'Dijeda ' + s + ' detik'; if (s <= 0) { clearInterval(iv); frozen = false; ov.remove(); } }, 1000); box.append(p);
       } else {
         box.append(el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { ov.remove(); if (guardOn && shell.requestFullscreen && !document.fullscreenElement) shell.requestFullscreen().catch(function () { }); } }, 'Mengerti'));
       }
@@ -265,7 +268,7 @@
       return rep;
     }
     function submit(reason) {
-      if (finished) return; finished = true; clearInterval(timerId); clearInterval(saveId); removeGuard(); if (document.fullscreenElement) document.exitFullscreen().catch(function () { });
+      if (finished) return; finished = true; if (root.EDU_SUARA) root.EDU_SUARA.henti(); clearInterval(timerId); clearInterval(saveId); removeGuard(); if (document.fullscreenElement) document.exitFullscreen().catch(function () { });
       log(reason === 'auto' ? 'attempt_auto_submitted' : 'attempt_submitted', reason); st.status = 'submitted'; st.reason = reason;
       if (opts.preview) { var rp = buildReport(null, reason); st.status = 'preview'; return showResult(rp, null); }
       if (!connected) { var r = buildReport(null, reason); st.report = r; save(); return showResult(r, null); }
@@ -322,7 +325,7 @@
           if (q.type === 'essay' || g.manual) verdict = el('span', { class: 'qs-muted' }, 'Dinilai guru. ' + (keyArr.length ? 'Pedoman: ' + keyArr.join(' ') + ' ' : ''));
           else if (g.correct) verdict = el('span', { class: 'qs-ok' }, 'Benar. ');
           else verdict = el('span', { class: 'qs-bad' }, (q.type === 'matching' && g.of && g.hits ? 'Sebagian benar (' + g.hits + ' dari ' + g.of + '). ' : 'Belum tepat. ') + 'Kunci: ' + QS.keyText(q, keyArr) + '. ');
-          box.append(el('p', {}, el('b', {}, (i + 1) + '. '), q.prompt, el('br'), verdict, exp || ''));
+          box.append(el('p', {}, el('b', {}, (i + 1) + '. '), q.prompt, el('br'), verdict, exp || '', q.audio ? [el('br'), el('span', { class: 'qs-muted' }, 'Teks audio: ' + q.audio.text)] : null));
         }); rootEl.append(box);
       }
       var fname = (rep.quiz_title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + (rep.student.name || 'murid').toLowerCase().replace(/[^a-z0-9]+/g, '-'), text = QS.reportText(rep), json = JSON.stringify(rep, null, 2);

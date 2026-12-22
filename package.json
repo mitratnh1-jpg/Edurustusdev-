@@ -21,6 +21,7 @@
     "test:logo": "node tests/hadir-logo.mjs",
     "test:media": "node tests/learning-media-studio.mjs",
     "test:prompt": "node tests/jalur-prompt.mjs",
+    "test:listening": "node tests/listening.mjs",
     "test:interaksi": "node tests/interaksi-kelas.mjs",
     "test:live": "node tests/live-room.mjs",
     "test:gaya": "node tests/gaya-tulis.mjs",

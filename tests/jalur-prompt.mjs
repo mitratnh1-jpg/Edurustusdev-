@@ -63,6 +63,11 @@ ok(q.warnings.length === 0 && q.questions.length === 1 && q.questions[0].explana
 ok(X.parseText('Baik:\n```markdown\n# L\n@essay Jelaskan.\n```\nAda lagi?').ws.blocks[0].q === 'Jelaskan.', 'obrolan AI tidak ikut ke LKPD');
 ok(J.bersih('```markdown\n# K\n1. a') === '# K\n1. a', 'jawaban AI yang terpotong tetap terbaca');
 
+const lk = X.prompt({ mode: 'md', level: 'SMP', kelas: '7', subject: 'Bahasa Inggris', topic: 'Introducing Yourself', count: 8, kinds: [] });
+ok(/dengar \(Listening\)/.test(lk) && /bahasa: en-GB/.test(lk) && !/dengar \(Listening\)/.test(w), 'prompt LKPD: blok listening hanya muncul bila diperlukan');
+const lc = X.parseText('```markdown\n' + /```markdown\n([\s\S]*?)\n```/.exec(lk)[1] + '\n```'), ld = lc.ws.blocks.find((x) => x.type === 'dengar');
+ok(ld && ld.lang === 'en-GB' && !lc.warnings.length, 'contoh LKPD listening terbaca tanpa peringatan ' + lc.warnings);
+
 let chromium = null;
 try { ({ chromium } = await import('playwright')); } catch { console.log('LEWATI uji peramban: Playwright tidak ada'); }
 const DIST = join(R, 'web/dist');
@@ -94,7 +99,7 @@ if (chromium && fs.existsSync(DIST)) {
     await g.getByRole('navigation', { name: 'Langkah' }).getByRole('button', { name: 'Soal' }).click(); await g.getByRole('tab', { name: 'Dibantu AI' }).click();
     const ct = g.getByPlaceholder(/Ulangan siklus air/); await ct.fill('15 soal HOTS tentang siklus air dengan listening');
     const p = await g.getByLabel('Prompt AI').first().inputValue(), t = await g.textContent('body');
-    ok(!/\(isi judul\)/.test(p) && /tepat 15 soal/.test(p) && /50% menalar/.test(p) && /## Pemahaman/.test(p) && /soal penalaran/.test(t) && /tidak memutar suara/.test(t), `Kuis ${lebar}: jumlah, HOTS, bagian, dan pesan listening`);
+    ok(!/\(isi judul\)/.test(p) && /tepat 15 soal/.test(p) && /50% menalar/.test(p) && /## Pemahaman/.test(p) && /soal penalaran/.test(t) && /listening bersuara/.test(t) && !/tidak memutar suara/.test(t) && /AUDIO: /.test(p), `Kuis ${lebar}: jumlah, HOTS, bagian, dan permintaan audio`);
     const c = /FORMAT \(salin strukturnya[^\n]*\n```markdown\n([\s\S]*?)\n```/.exec(p)[1], r = QS.parseMarkdown(c); ok(r.warnings.length === 0 && r.questions.length > 0, `Kuis ${lebar}: contoh prompt terbaca tanpa peringatan ${r.warnings}`);
     ok(await luber(g) <= 0 && !g.salah.length, `Kuis ${lebar}: tidak meluber, tanpa galat ${g.salah}`);
     await g.screenshot({ path: join(dir, `kuis-${lebar}.png`), fullPage: true }); await g.context().close();

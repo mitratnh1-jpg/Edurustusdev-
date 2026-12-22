@@ -40,6 +40,14 @@ Keterbatasan: kunci jawaban dapat diekstrak, tautan tidak bisa dicabut, checksum
 Arsip publikasi ada di IndexedDB; cadangkan secara berkala.
 
 ## Video soal (YouTube, TikTok, Instagram)
+Listening: setiap soal dapat memuat `question.audio` = `{text, lang, show?}` (teks maksimal 1.500 huruf). `QS.audioInfo` menyaringnya. Suara dibacakan peramban murid lewat `web/public/tools/suara.js`, jadi tidak ada berkas audio, unggahan, atau request server.
+
+- Markdown: `AUDIO: teks | Bahasa: en-GB` di bawah pertanyaan. CSV/Excel: kolom `audio` dengan isi yang sama.
+- Teks disembunyikan dari layar murid, kecuali guru mencentang "Murid boleh membuka teks audio". Teks tampil bila peramban tidak punya suara, dan di pembahasan setelah kuis dikumpulkan. Teks tetap ada di berkas kuis.
+- Suara berhenti saat pindah soal, dijeda, dikumpulkan, atau halaman tersembunyi.
+- `QS.hash` memasukkan audio hanya bila ada, sehingga kuis lama tidak perlu didaftarkan ulang.
+- Ekspor HTML menyisipkan `suara.js` hanya bila ada soal bersuara. LKPD memakai modul yang sama lewat blok `dengar`. Uji: `npm run test:listening`.
+
 Setiap soal dapat memuat satu video (`question.video`). Yang disimpan hanya `{provider, id, kind?, start?, caption?}`; URL embed **selalu dibangun ulang** dari pola tetap di `core.js` (`QS.videoEmbed`) dan ID divalidasi ketat, sehingga berkas kuis/tautan tidak bisa menyuntikkan alamat lain ke iframe.
 
 | Penyedia | Tautan yang diterima | Embed |
