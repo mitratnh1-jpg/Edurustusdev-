@@ -308,6 +308,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 ## Tautan murid (`/s/:id`)
 
 - Semua studio PRO memakai kartu bersama `EDU_CLOUD.share()` dari `web/public/edu-cloud.js`; studio React memakai pembungkus `web/src/perangkat-ajar/workflow/TautanMurid.tsx`.
+- Panduan lipat **Cara murid mengerjakan (5 langkah)** dengan gambar kecil (Buat tautan, Bagikan, Murid membuka, Kerjakan dan kirim, Lihat nilai) tampil di atas kartu, gaya sama dengan tutorial Game Studio. Terbuka pertama kali; status buka/tutup disimpan di `localStorage['edu.alur.murid']`. Karena kartu ini dipakai bersama, panduan muncul di LKPD (Worksheet Studio), Quiz Studio, dan slide materi (`alurMurid` di `web/public/edu-cloud.js`).
 - Kartu: Buat/Perbarui tautan murid, Salin tautan, Bagikan ke WhatsApp, Bagikan lainnya (`navigator.share`), QR otomatis + Unduh QR, Hapus tautan.
 - Worksheet: id tautan disimpan di lembar (`ws.page`). Quiz: `localStorage` `edu.quizstudio.pages` per id kuis. Slide materi: `localStorage` `edu.pages.slide` per kunci unit.
 - Pengumpul dibuat otomatis lalu dipakai ulang (`edu.ws.procol`, `edu.quizstudio.procol`). Quiz mendaftarkan kunci jawaban sebelum unggah; bila token admin tidak cocok, token baru diminta lewat `POST /api/edu/collectors/:id/token` lalu dicoba sekali lagi.

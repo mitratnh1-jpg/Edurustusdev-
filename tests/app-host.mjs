@@ -135,5 +135,11 @@ fs.rmSync(dir, { recursive: true, force: true });
   ok(/app && t\.app === 'game-studio'/.test(src('akun/Pustaka.tsx')) && /\(app \? \[\] : game\)/.test(src('akun/Pustaka.tsx')), 'Game Studio: Library Template di app tanpa kartu game');
   ok(/if \(isApp\(\)\) \{\s*try \{ window\.top!\.location\.replace\('\/akun\/#ruang'\)/.test(src('game-studio/main.tsx')), 'Game Studio: /tools/game-studio/ di host app dialihkan ke ruang kerja');
 }
+{
+  const ec = fs.readFileSync(new URL('../web/public/edu-cloud.js', import.meta.url), 'utf8'), cc = fs.readFileSync(new URL('../web/public/edu-cloud.css', import.meta.url), 'utf8');
+  const n = (ec.match(/^    \['[^']+', '[^']+', SV \+ '<rect/gm) || []).length;
+  ok(n === 5 && /h\('summary', \{ text: 'Cara murid mengerjakan \(5 langkah\)' \}\)/.test(ec), 'Tautan murid: panduan lipat 5 langkah bergambar');
+  ok(/alurMurid\(\), rbox, make/.test(ec) && /edu\.alur\.murid/.test(ec) && /\.edc-alur\{/.test(cc), 'Tautan murid: panduan di atas kartu, status buka/tutup tersimpan');
+}
 console.log(fail ? `\n${fail} GAGAL` : '\nAPP: SEMUA LULUS');
 process.exit(fail ? 1 : 0);

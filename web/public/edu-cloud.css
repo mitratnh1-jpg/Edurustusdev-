@@ -63,3 +63,11 @@
 .edp-chk span{min-width:0;overflow-wrap:anywhere}
 .edp-note p{margin:0 0 8px;overflow-wrap:anywhere}
 .edc-b:disabled{opacity:.55;cursor:not-allowed}
+.edc-alur{border:1px solid #e5e0da;border-radius:10px;padding:8px 12px;margin:0 0 12px;background:#fff}
+.edc-alur summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+.edc-alur-l{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+.edc-alur-l li{background:#f4f1ec;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.edc-alur-l b{font-size:13px}
+.edc-alur-l li>span:last-child{font-size:12px;color:#44403c;overflow-wrap:anywhere}
+.edc-alur-g svg{display:block;width:100%;max-width:120px;height:auto}
+.edc-alur .edc-help{margin:8px 0 0}
