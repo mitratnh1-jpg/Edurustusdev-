@@ -47,6 +47,12 @@ Dalam mode Otomatis, FPS diukur tiap 2 detik setelah jeda awal 3 detik. Saat gam
 
 Di WebGL, shader dikompilasi saat sebuah bahan pertama kali digambar. Api turbo, percikan, dan pecahan kotak yang baru muncul di tengah balapan bisa membuat satu frame tertahan cukup lama. `Pemanasan.jalankan()` (`scripts/core/pemanasan.gd`) mengumpulkan semua bahan di adegan, termasuk yang masih tersembunyi, lalu menggambarnya sekali sebagai kotak sangat kecil di depan kamera selama 3 frame. Pemanasan dijalankan saat balapan dimulai (selama intro kamera) dan saat petualangan dimulai (layar masih gelap).
 
+## Lonjakan beban: batas langkah fisika
+
+Fisika berjalan 60 kali per detik dengan interpolasi visual. Kalau satu frame tertahan (misalnya saat tab pindah atau shader baru dikompilasi), Godot mengejar ketinggalan dengan menjalankan beberapa langkah fisika sekaligus di frame berikutnya. Dulu batasnya 8 langkah, jadi satu frame lambat bisa diikuti frame yang lebih lambat lagi (berantai). Sekarang `physics/common/max_physics_steps_per_frame=3` di `project.godot`. Gerakan tetap halus karena posisi yang digambar diinterpolasi, dan kualitas grafik tidak diturunkan.
+
+Hasil pengukuran saat balapan (desktop, tanpa grafis): biaya per kart lawan sekitar 0,4 ms per langkah fisika, hampir seluruhnya di mesin fisika (bola kart terhadap bentuk trek), sedangkan skrip kart, AI, dan visualnya di bawah 0,15 ms. Node petualangan yang menunggu di peta hanya menjalankan animasi kecil atau langsung berhenti di awal fungsinya, jadi mematikannya tidak memberi penghematan berarti.
+
 ## Pengujian
 
 - Semua smoke test tetap lulus (`smoke_drive`, `smoke_tabrak_kart`, `smoke_intro`, `smoke_petualangan`, `smoke_jelajah`, `smoke_rintangan`, dan lainnya).

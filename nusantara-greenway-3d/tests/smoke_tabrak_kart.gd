@@ -26,6 +26,7 @@ func _jarak_datar(a: Node3D, b: Node3D) -> float:
 
 func _physics_process(_dt: float) -> bool:
 	frame += 1
+	Input.action_press("gas")
 	if frame == 5:
 		main.menu.kuis_aktif = false
 		main.intro_aktif = false

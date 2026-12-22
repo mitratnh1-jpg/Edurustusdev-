@@ -10,6 +10,9 @@ const KAYU := Color("8a6239")
 const KAYU_GELAP := Color("5e3f22")
 const KAYU_TERANG := Color("a77c4c")
 const BATU := Color("7d766a")
+const JARAK_CABANG := 6.0
+const GESER_CABANG := 7.0
+const KUNING := Color("f2c230")
 
 var rancangan: Dictionary = {}
 var tengah := PackedVector3Array()
@@ -49,20 +52,33 @@ static func rancang(t: TrackBuilder, j: Jembatan) -> Dictionary:
 	var ujung := tepi - samping * PANJANG_DERMAGA
 	var tambat := ujung - samping * 2.7
 	tambat.y = air_y
+	var rj := JalurCandi.rancang(t)
+	var jalan_candi: PackedVector3Array = rj["jalan"]
+	var masuk := g - jalan_candi[jalan_candi.size() - 3]
+	masuk.y = 0.0
+	masuk = masuk.normalized()
+	var sisi_g := masuk.cross(Vector3.UP)
+	var ke_darat := darat - g
+	var tanda := -1.0 if ke_darat.dot(sisi_g) < 0.0 else 1.0
+	var cabang := g + masuk * JARAK_CABANG
+	var lewat := cabang + sisi_g * tanda * GESER_CABANG
+	var kendali := lewat + sisi_g * tanda * 10.0 - masuk * 2.0
 	var jalan := PackedVector3Array()
-	var arah := darat - g
-	arah.y = 0.0
-	var panjang := arah.length()
-	var ruas := maxi(int(panjang / 3.0), 6)
-	var sisi := arah.normalized().cross(Vector3.UP)
+	jalan.append(Vector3(cabang.x, y + 0.06, cabang.z))
+	var pj := lewat.distance_to(darat) + 10.0
+	var ruas := maxi(int(pj / 3.0), 6)
 	for k in ruas + 1:
 		var f := float(k) / float(ruas)
-		var p := g.lerp(darat, f) + sisi * sin(f * PI) * 6.0
+		var u := 1.0 - f
+		var p := lewat * u * u + kendali * 2.0 * u * f + darat * f * f
 		p.y = y + 0.06
 		jalan.append(p)
 	return {
 		"idx": terbaik,
 		"gerbang": g,
+		"cabang": Vector3(cabang.x, y, cabang.z),
+		"masuk": masuk,
+		"sisi": sisi_g * tanda,
 		"tepi": tepi,
 		"darat": darat,
 		"ujung": ujung,
@@ -103,6 +119,7 @@ func bangun(t: TrackBuilder, j: Jembatan) -> void:
 	Rakit.pasang(self, st, Rakit.bahan_warna(0.9))
 	_bangun_tabrakan()
 	_bangun_papan()
+	_bangun_petunjuk()
 	_bangun_suar()
 
 func _bangun_jalan(st: SurfaceTool) -> void:
@@ -247,6 +264,86 @@ func _bangun_papan() -> void:
 		var bb := b if not balik else b * Basis(Vector3.UP, PI)
 		l.transform = Transform3D(bb, q + Vector3.UP * 1.95 + bb.z * 0.065)
 		add_child(l)
+
+func _bangun_petunjuk() -> void:
+	var masuk: Vector3 = rancangan["masuk"]
+	var sisi: Vector3 = rancangan["sisi"]
+	var cabang: Vector3 = rancangan["cabang"]
+	var y: float = rancangan["tanah_y"]
+	var st := Rakit.baru()
+	var tiang := cabang + masuk * 2.2 - sisi * 2.7
+	tiang.y = y
+	Rakit.balok(st, tiang, tiang + Vector3.UP * 2.7, 0.14, 0.14, KAYU_GELAP)
+	var tulisan := "DERMAGA HULU"
+	var lebar := JalurCandi.lebar_teks(tulisan, 30, 0.01) + 0.5
+	var b := Basis(Vector3.UP.cross(masuk), Vector3.UP, masuk)
+	var pusat := tiang + Vector3.UP * 2.15 + sisi * (lebar / 2.0 - 0.1)
+	Rakit.kotak(st, Transform3D(b, pusat), Vector3(lebar, 0.55, 0.08), KUNING)
+	var ujung := pusat + sisi * (lebar / 2.0)
+	for k: float in [-1.0, 1.0]:
+		var dpn := b.z * 0.041 * k
+		Rakit.segi3(st, ujung + Vector3.UP * 0.42 + dpn, ujung + Vector3.DOWN * 0.42 + dpn, ujung + sisi * 0.5 + dpn, b.z * k, KUNING)
+	Rakit.kotak(st, Transform3D(b, pusat + Vector3.UP * 0.34), Vector3(lebar + 0.06, 0.06, 0.12), KAYU_GELAP)
+	Rakit.kotak(st, Transform3D(b, pusat + Vector3.DOWN * 0.34), Vector3(lebar + 0.06, 0.06, 0.12), KAYU_GELAP)
+	var jalan: PackedVector3Array = rancangan["jalan"]
+	var d := 0.0
+	var berikut := 4.0
+	for k in jalan.size() - 1:
+		var a := jalan[k]
+		var c := jalan[k + 1]
+		var arah := c - a
+		arah.y = 0.0
+		var pj := arah.length()
+		arah = arah.normalized()
+		var sm := arah.cross(Vector3.UP)
+		while berikut <= d + pj:
+			var q := a + arah * (berikut - d)
+			q.y = jalan[0].y + 0.03
+			_panah_tanah(st, q, arah, sm)
+			berikut += 6.0
+		d += pj
+	Rakit.pasang(self, st, Rakit.bahan_warna(0.85, true))
+	for balik in [false, true]:
+		var l := Label3D.new()
+		l.text = tulisan
+		l.font_size = 30
+		l.pixel_size = 0.01
+		l.modulate = Color("3a2412")
+		l.outline_size = 0
+		l.shaded = false
+		l.double_sided = false
+		var bb := b if not balik else b * Basis(Vector3.UP, PI)
+		l.transform = Transform3D(bb, pusat - sisi * 0.05 + bb.z * 0.05)
+		add_child(l)
+
+func _panah_tanah(st: SurfaceTool, q: Vector3, arah: Vector3, sm: Vector3) -> void:
+	for s: float in [-1.0, 1.0]:
+		var luar := q - arah * 0.75 + sm * s * 0.95
+		var dalam := q - arah * 0.3 + sm * s * 0.95
+		var puncak := q + arah * 0.45
+		var puncak_dalam := q
+		if s > 0.0:
+			Rakit.segi4(st, luar, dalam, puncak_dalam, puncak, Vector3.UP, KUNING)
+		else:
+			Rakit.segi4(st, luar, puncak, puncak_dalam, dalam, Vector3.UP, KUNING)
+
+func titik_penunjuk(pos: Vector3) -> Vector3:
+	var jalan: PackedVector3Array = rancangan["jalan"]
+	var datar := Vector2(pos.x, pos.z)
+	var terbaik := -1
+	var jarak_min := INF
+	for k in jalan.size():
+		var d := datar.distance_to(Vector2(jalan[k].x, jalan[k].z))
+		if d < jarak_min:
+			jarak_min = d
+			terbaik = k
+	if jarak_min > LEBAR_JALAN * 1.5 and terbaik <= 1:
+		return jalan[0]
+	if jarak_min > 8.0:
+		return jalan[terbaik]
+	if terbaik + 2 < jalan.size():
+		return jalan[terbaik + 2]
+	return titik_naik()
 
 func _bangun_suar() -> void:
 	suar = Node3D.new()

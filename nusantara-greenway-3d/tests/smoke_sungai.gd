@@ -103,6 +103,8 @@ func _physics_process(dt: float) -> bool:
 		_pantau(b)
 		if b.tahap == "balap":
 			main.layar.stik_arah = supir.kendali(dt, b.bahaya_kini, supir.s, b.s_finis + 80.0)
+			if b.pemain.waktu_turbo > 0.0:
+				main.layar.stik_arah = Vector2(main.layar.stik_arah.x, -1.0)
 		else:
 			main.layar.stik_arah = Vector2.ZERO
 		if not turbo_tercatat and b.pemain.waktu_turbo > 0.0 and kuis_dijawab > 0:

@@ -124,6 +124,7 @@ func berhenti() -> void:
 	if layar != null:
 		layar.atur_aksi("")
 		layar.tanpa_lompat = false
+		layar.tanpa_penunjuk()
 		if layar.aksi_ditekan.is_connected(_saat_aksi):
 			layar.aksi_ditekan.disconnect(_saat_aksi)
 	if perahu != null:
@@ -193,6 +194,10 @@ func _process(dt: float) -> void:
 		_:
 			layar.atur_aksi("")
 	layar.tujuan(teks_tujuan())
+	if tahap == "jalan" and pemain != null:
+		layar.penunjuk(dermaga.titik_penunjuk(pemain.global_position))
+	else:
+		layar.tanpa_penunjuk()
 
 func _periksa_pelampung() -> void:
 	if tamat:

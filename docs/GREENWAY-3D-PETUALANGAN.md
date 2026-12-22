@@ -74,6 +74,7 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 | `scripts/petualangan/wajah_rutu.gd` (`WajahRutu`) | Ekspresi wajah (alis, mata berkedip, mulut, angguk, geleng) yang dulu ada di `KartModel`, sekarang dipakai bersama oleh kart dan karakter jalan kaki. |
 | `scripts/petualangan/kamera_jalan.gd` (`KameraJalan`) | Orbit orang ketiga dengan jarak 6,2 m dan sasaran 1,55 m di atas kaki. Geser layar atau tetikus memutar kamera (`putar`). Setelah 1,6 detik tanpa sentuhan, kamera kembali pelan ke belakang arah lari. Sinar ke lapisan 1 memendekkan jarak supaya kamera tidak menembus dinding. |
 | `scripts/petualangan/layar_jalan.gd` (`LayarJalan`) | Stik 2D di separuh kiri layar, geser separuh kanan untuk kamera, tombol LOMPAT. Keyboard: WASD/panah, Spasi, Q/E untuk kamera. Juga berisi teks tujuan dan jarak, XP, spanduk pengumuman, panel akhir babak, dan layar gelap untuk transisi. |
+| Kamera tiba-tiba dari atas saat melompat | Di HP, peramban juga mengirim klik tetikus tiruan untuk setiap sentuhan. Ketukan pada tombol LOMPAT (yang ada di separuh kanan layar) dulu ikut dibaca sebagai tetikus kiri yang ditahan di separuh kanan, sehingga gerakan jari berikutnya memutar kamera, sering ke atas. `LayarJalan._input` kini mengabaikan semua event tetikus dari sentuhan (`DEVICE_ID_EMULATION`) dan semua event tetikus dalam 1 detik setelah ada sentuhan. Lonjakan geser kamera per event juga dibatasi 60 px supaya satu sentakan jari tidak membalik kamera. Diuji di `smoke_rintangan` (sentuh LOMPAT plus tetikus tiruan tidak mengubah yaw atau pitch). |
 | `scripts/petualangan/jalur_candi.gd` (`JalurCandi`) | `rancang(trek)` memilih titik lintasan terdekat ke arah candi (bukan di jembatan) dan sisi luar lintasan. Isinya: pelataran di balik dinding, tangga (anak tangga 0,24 m, pijakan 0,42 m) sampai tanah, jalan setapak berliuk ke gerbang 96 m dari pusat candi. Juga dibangun pagar bambu, lentera batu, papan "CANDI BOROBUDUR", dan gerbang memakai `EnvironmentBuilder._candi_bentar`. Tabrakan berupa bidang miring di pelataran dan tangga (lapisan 6) ditambah lantai tak berhingga di permukaan tanah. `batasi()` menjepit posisi ke koridor garis tengah (lebar pelataran 3,4 m, tangga 2,8 m, jalan 3,4 m), jadi tidak ada jalan pintas. `zona_bebas()` mencegah pohon tumbuh di jalur. |
 
 **Lapisan tabrakan.** Kart memakai lapisan 2 dan mask 1. Karakter jalan kaki memakai lapisan 5 dan mask 1 + 6. Tabrakan jalur ada di lapisan 6, jadi kart tidak terpengaruh.
@@ -147,6 +148,12 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 Setelah panel "Babak 2 selesai" ditutup dengan tombol Lanjut, `main._mulai_babak_sungai()` menjalankan `BabakSungai` (`scripts/petualangan/babak_sungai.gd`). Babak ini terdiri atas tiga bagian:
 
 - **Dermaga Hulu** (`dermaga_hulu.gd`). `DermagaHulu.rancang()` memilih titik sungai terdekat dari gerbang candi. Titik itu harus berada di separuh hulu, minimal 70 m dari jembatan lengkung, dan minimal 45 m dari sirkuit. Hasilnya: jalan setapak berlampu bambu dari gerbang, dermaga papan dengan tanjakan, pendopo, papan "DERMAGA HULU", dan sinar emas penanda. Tanjakan dan dek punya tabrakan di layer 6. Ujung atas tanjakan dibuat rata dengan dek, karena bibir setinggi 7 cm saja sudah terbaca sebagai dinding oleh kapsul karakter. Zona dermaga juga dikosongkan dari vegetasi.
+- **Jalan dari candi ke dermaga dan petunjuk arah.** Dulu jalan dermaga dimulai tepat di titik gerbang lalu langsung berbelok ke samping, sehingga menembus salah satu tugu candi bentar dan tertutup. Sekarang jalan bercabang dari jalan candi 6 m di dalam halaman (`JARAK_CABANG`), bergeser 7 m ke samping (`GESER_CABANG`) supaya lewat di sebelah tugu, lalu melengkung (kurva Bezier) ke tepi sungai. Petunjuk arahnya:
+  - papan kuning berbentuk panah "DERMAGA HULU" di pertigaan, menghadap pemain yang datang dari candi;
+  - panah kuning di permukaan jalan setiap 6 m, menunjuk ke dermaga;
+  - panah kompas kuning di layar, di sebelah teks "Tujuan: Dermaga Hulu". `DermagaHulu.titik_penunjuk()` memilih sasarannya: pertigaan bila pemain masih di halaman candi, lalu titik jalan dua ruas di depan, lalu ujung dermaga. Arahnya dihitung relatif terhadap yaw kamera (`LayarJalan.arah_penunjuk()`).
+
+  `smoke_perahu` memeriksa bahwa jalan berjarak lebih dari 4,5 m dari kedua tugu, bercabang di dalam halaman, dan panah layar menunjuk ke pertigaan lalu ke depan.
 - **Perahu** (`perahu.gd`, `Perahu`). Jukung prosedural dengan cadik bambu. Simulasinya buatan sendiri, bukan RigidBody:
   - gaya dorong mesin (sejak M4 perahu ini bermesin dan berkendali gaya tangki, lihat bagian M4);
   - hambatan linear dan kuadratik;
@@ -196,7 +203,7 @@ Setelah panel "Babak 3 selesai" ditutup dengan Lanjut, `main._mulai_balap_sungai
 - **Air**: semburan "ekor ayam" di belakang baling-baling saat melaju (lebih besar saat turbo), semprotan haluan di atas 5 m/s, dan buih jejak.
 - **Suara**: `mesin_perahu.wav` (dibuat oleh `tools/buat_suara.py`). Nadanya naik sesuai rpm dan turbo; perahu bot sedikit lebih pelan.
 - **Kendali gaya tangki**: stik atas = gas, bawah = mundur atau rem, kiri/kanan = belok. Tidak lagi bergantung arah kamera.
-- **Fisika**: gas dan rpm naik-turun bertahap, jadi tidak kaku. Laju maksimum sekitar 11 m/s, dan turbo (×1,9 dorongan) sekitar 16 m/s. Cengkram samping melemah di laju tinggi, jadi perahu sedikit melayang saat berbelok. Kecepatan putar bergantung laju dan punya kelembaman. Saat gas dilepas, hambatan air bertambah, jadi perahu cepat melambat.
+- **Fisika**: gas dan rpm naik-turun bertahap, jadi tidak kaku. Laju maksimum sekitar 11 m/s, dan turbo (×1,9 dorongan) sekitar 16 m/s. Cengkram samping melemah di laju tinggi, jadi perahu sedikit melayang saat berbelok. Kecepatan putar bergantung laju dan punya kelembaman. Saat gas dilepas, hambatan air bertambah, jadi perahu cepat melambat. Gas selalu manual: turbo hanya melipatgandakan dorongan selama tombol GAS ditahan dan tidak lagi menekan gas sendiri.
 - **Kerusakan**: lambung 100 poin.
   - Menabrak batu atau tepi: kerusakan sesuai laju tabrakan.
   - Tabrakan antarperahu: saling dorong.
@@ -449,3 +456,29 @@ Dua ekspresi baru juga tersedia untuk pengemudi kart, `senyum` dan `penasaran`, 
 - **Teks konteks.** `PanelKuis.teks_hadiah` dan `teks_lanjut` bisa diganti per babak. Di balapan teksnya "Dapat BOOST." dan "Lanjut balapan". Di babak jalan kaki dan perahu nanti teksnya XP dan "Lanjut".
 - **Belum didukung:** soal bergambar (diagram IPA, bangun datar) dan huruf Jepang/Mandarin. Keduanya perlu perubahan di Game Studio dan ukuran unduhan bertambah besar. Kalau dibutuhkan, dicatat untuk milestone berikutnya.
 - **Tes.** `tests/tangkap_kuis_mapel.gd` (dengan `xvfb-run`) memeriksa ketersediaan huruf, waktu adaptif, batas waktu dari guru, dan bahwa panel muat di layar. Tes ini juga memotret contoh soal Matematika, PAI, Bahasa Jawa, dan bacaan IPS.
+
+## Simpan dan lanjutkan petualangan
+
+Kemajuan disimpan di `user://petualangan.json` (`Petualangan.simpan()`). Di versi web, Godot menyimpan `user://` di IndexedDB peramban, jadi simpanan tetap ada setelah tab ditutup atau tombol Keluar ditekan (hilang hanya bila data situs dihapus). File ditutup langsung setelah ditulis supaya segera disinkronkan ke penyimpanan peramban.
+
+Yang disimpan: babak terjauh (`babak`), XP, koin, artefak (keping pengetahuan, kalung kerang, kompas kuno), dan pembalap yang dipakai. Titik simpan per babak:
+
+| `babak` tersimpan | Kapan tercatat | Tombol menu | Dilanjutkan dari |
+| --- | --- | --- | --- |
+| `candi` | Petualangan dimulai setelah balapan | Lanjutkan Petualangan: Candi Borobudur | Turun dari kart di parkir, jalan setapak ke gerbang |
+| `dermaga` | Candi selesai dijelajahi | Lanjutkan Petualangan: Dermaga Hulu | Halaman candi, 14 m di dalam gerbang, babak Dermaga Hulu aktif |
+| `sungai` | River Adventure finis | Lanjutkan Petualangan: Menuju Laut | Perahu di muara, babak laut dimulai |
+| `laut` / `pulau` | Merapat di pulau / pulau selesai | Lanjutkan Petualangan: Mystery Island | Ujung dermaga pulau, keping yang sudah didapat dipulihkan (`JelajahPulau.pulihkan()`) |
+
+Menu pembalap (`MenuKarakter`) menampilkan tombol **Lanjutkan Petualangan** bila ada simpanan. `main.lanjutkan_petualangan()` menyiapkan dunia dengan pembalap tersimpan, lalu `mulai_petualangan(babak)` melompat langsung ke titik di atas tanpa balapan ulang (`_loncat_ke`). Diuji di `smoke_lanjut` (empat titik lanjut; pembalap, XP, dan keping dipulihkan; pemain bisa langsung bergerak).
+
+Di menu yang sama, saklar untuk mematikan gerbang pengetahuan sudah dihapus: soal edukasi selalu wajib.
+
+## Perahu tersangkut
+
+- **Awal babak laut.** Dulu perahu laut muncul tepat di posisi terakhir perahu balap. Setelah finis, perahu balap terkunci dan terus hanyut terbawa arus selama panel hasil terbuka, sehingga perahu laut bisa muncul di tepi, di dermaga muara, atau di luar air, lalu tidak bisa bergerak. Sekarang perahu laut selalu muncul di titik tetap di tengah muara (50 m sebelum `awal_laut`, menghadap laut). Dari perahu balap hanya warna dan lambungnya yang dibawa.
+- **Penjaga macet.** `Perahu` menghitung lama perahu hampir diam (kurang dari 0,6 m/s) sementara gas ditekan. Setelah 3,5 detik (`BATAS_MACET`):
+  - di sungai, perahu (pemain maupun bot) dipindah ke tengah sungai di posisinya (`lepas_macet()`);
+  - di laut, `BabakLaut._saat_tersangkut()` menggelapkan layar lalu memindah perahu ke garis rute muara–pulau pada kemajuan yang sama, menghadap pulau. Lambung tidak berubah dan titik ulang setengah jalan tetap.
+
+  `smoke_lanjut` menahan perahu di tempat sambil gas ditekan, lalu memeriksa bahwa perahu terdeteksi tersangkut dan dipindah ke jalur aman.

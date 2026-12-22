@@ -99,6 +99,57 @@ func _pandu(r: RintanganJalan, dt: float) -> void:
 			k.minta_lompat = true
 			lompat_jeda = 0.05
 
+func _uji_sentuh_lompat() -> void:
+	var ly: LayarJalan = main.layar
+	var kam: KameraJalan = main.kamera_jalan
+	var yaw0 := kam.yaw
+	var pitch0 := kam.pitch
+	var tombol := ly.posisi_lompat()
+	var t := InputEventScreenTouch.new()
+	t.index = 0
+	t.position = tombol
+	t.pressed = true
+	ly._input(t)
+	var mb := InputEventMouseButton.new()
+	mb.device = InputEvent.DEVICE_ID_EMULATION
+	mb.button_index = MOUSE_BUTTON_LEFT
+	mb.position = tombol
+	mb.pressed = true
+	ly._input(mb)
+	var mm := InputEventMouseMotion.new()
+	mm.device = InputEvent.DEVICE_ID_EMULATION
+	mm.position = tombol
+	mm.relative = Vector2(900, 420)
+	ly._input(mm)
+	var mb2 := InputEventMouseButton.new()
+	mb2.button_index = MOUSE_BUTTON_LEFT
+	mb2.position = tombol
+	mb2.pressed = true
+	ly._input(mb2)
+	var mm2 := InputEventMouseMotion.new()
+	mm2.relative = Vector2(900, 420)
+	ly._input(mm2)
+	cek(main.karakter.minta_lompat, "sentuhan tombol LOMPAT memicu lompat")
+	cek(absf(kam.yaw - yaw0) < 0.001 and absf(kam.pitch - pitch0) < 0.001, "tombol LOMPAT tidak memutar kamera lewat mouse tiruan (yaw %.2f→%.2f, pitch %.2f→%.2f)" % [yaw0, kam.yaw, pitch0, kam.pitch])
+	t.pressed = false
+	ly._input(t)
+	main.karakter.minta_lompat = false
+	var g := InputEventScreenTouch.new()
+	g.index = 1
+	g.position = Vector2(ly.get_viewport().get_visible_rect().size.x * 0.7, 300)
+	g.pressed = true
+	ly._input(g)
+	var gd := InputEventScreenDrag.new()
+	gd.index = 1
+	gd.position = g.position + Vector2(0, 600)
+	ly._input(gd)
+	cek(kam.pitch - pitch0 < 0.15, "geser kamera yang terlalu cepat dibatasi (pitch %.2f→%.2f)" % [pitch0, kam.pitch])
+	g.pressed = false
+	ly._input(g)
+	kam.yaw = yaw0
+	kam.pitch = pitch0
+	kam.tunda_ikut = 0.0
+
 func _physics_process(dt: float) -> bool:
 	frame += 1
 	if frame == 3:
@@ -165,6 +216,7 @@ func _physics_process(dt: float) -> bool:
 				r.jatuh_air = 0
 				r.kena_palang = 0
 				xp_awal = main.petualangan.xp
+				_uji_sentuh_lompat()
 				tahap = 3
 				waktu = 0.0
 				batu_ke = 0

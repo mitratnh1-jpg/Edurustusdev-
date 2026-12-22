@@ -12,6 +12,15 @@ const NAMA_BABAK := {
 	"pulau": "Mystery Island",
 }
 
+const LANJUTAN := {
+	"candi": "Candi Borobudur",
+	"dermaga": "Dermaga Hulu",
+	"sungai": "Menuju Laut",
+	"laut": "Mystery Island",
+	"pulau": "Mystery Island",
+}
+const NAMA_KARAKTER := {"rutu": "RUTU", "kira": "KIRA", "arka": "ARKA", "dina": "DINA"}
+
 var babak := "balap"
 var xp := 0
 var koin := 0
@@ -41,6 +50,7 @@ func simpan() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter}))
+	f.close()
 
 func capai(b: String) -> bool:
 	if BABAK.find(b) <= BABAK.find(babak):
@@ -52,3 +62,9 @@ func capai(b: String) -> bool:
 func tambah_xp(n: int) -> void:
 	xp += n
 	simpan()
+
+func bisa_dilanjutkan() -> bool:
+	return LANJUTAN.has(babak)
+
+func nama_lanjutan() -> String:
+	return String(LANJUTAN.get(babak, NAMA_BABAK.get(babak, babak)))

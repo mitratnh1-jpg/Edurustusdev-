@@ -2,6 +2,7 @@ class_name MenuKarakter
 extends CanvasLayer
 
 signal dipilih(id: String)
+signal lanjutkan
 
 var kuis_aktif := true
 
@@ -67,11 +68,18 @@ func _ready() -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size = Vector2(600, 0)
 	kolom.add_child(info)
-	var saklar := CheckButton.new()
-	saklar.text = "Gerbang pengetahuan (3 soal tiap putaran)"
-	saklar.button_pressed = kuis_aktif
-	saklar.custom_minimum_size = Vector2(0, 56)
-	saklar.toggled.connect(func(v: bool) -> void: kuis_aktif = v)
-	var tengah_saklar := CenterContainer.new()
-	tengah_saklar.add_child(saklar)
-	kolom.add_child(tengah_saklar)
+	var wajib := Label.new()
+	wajib.text = "Gerbang pengetahuan wajib: 3 soal tiap putaran"
+	wajib.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wajib.add_theme_color_override("font_color", Color("fde68a"))
+	kolom.add_child(wajib)
+	var simpanan := Petualangan.muat()
+	if simpanan.bisa_dilanjutkan():
+		var lanjut := Button.new()
+		lanjut.text = "Lanjutkan Petualangan: %s (%s)" % [simpanan.nama_lanjutan(), Petualangan.NAMA_KARAKTER.get(simpanan.karakter, simpanan.karakter)]
+		lanjut.custom_minimum_size = Vector2(0, 64)
+		lanjut.add_theme_color_override("font_color", Color("fde68a"))
+		lanjut.pressed.connect(func() -> void: lanjutkan.emit())
+		var tengah_lanjut := CenterContainer.new()
+		tengah_lanjut.add_child(lanjut)
+		kolom.add_child(tengah_lanjut)

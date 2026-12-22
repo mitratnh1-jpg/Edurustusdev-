@@ -164,6 +164,17 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	titik_aktif = -1
 	set_physics_process(true)
 
+func pulihkan() -> void:
+	if petualangan == null:
+		return
+	for i in mini(3, titik.size()):
+		var keping: String = titik[i]["keping"]
+		if keping != "" and petualangan.artefak.has(keping):
+			titik[i]["selesai"] = true
+			penanda[i].visible = false
+	if jumlah_keping() == 3:
+		_buka_gua()
+
 func berhenti() -> void:
 	aktif = false
 	tamat = false

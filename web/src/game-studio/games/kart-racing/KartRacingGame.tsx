@@ -10,7 +10,7 @@ import { getAvatarProfile, saveAvatarProfile, type AvatarAgeGroup } from '../../
 import { EMOTION_COLOR, EMOTION_LABEL } from './core/Emotion';
 import { KARAKTER, KARAKTER_LIST, type KarakterId } from './config/karakter';
 import type { KartDifficulty } from './config/difficulty';
-import { DRIVE_HINT, DRIVE_LABEL, InputState, readDriveMode, saveDriveMode, type DriveMode } from './controls/inputState';
+import { InputState } from './controls/inputState';
 import { TouchControls } from './controls/TouchControls';
 import type { ChallengeOutcome, HudSnapshot, KartGameBridge, KartGameEvent, RaceMode, RaceResult } from './core/GameEvents';
 import { QuestionQueue } from './learning/QuestionAdapter';
@@ -43,21 +43,6 @@ const INITIAL_HUD: HudSnapshot = {
 
 const EMPTY_TALLY: LearningTally = { correct: 0, wrong: 0, asked: 0, planned: 0, score: 0, maxScore: 0, elapsedSec: 0 };
 
-function DriveSwitch({ value, onChange }: { value: DriveMode; onChange: (m: DriveMode) => void }) {
-  const btn = (a: boolean) => `rounded-xl border-2 px-2 py-2 text-xs font-bold ${a ? 'border-[#0369a1] bg-sky-50 text-[#080b14]' : 'border-[#e5e0da] bg-white text-zinc-700'}`;
-  return (
-    <div className="space-y-1.5 text-left">
-      <span className="block text-xs font-bold text-zinc-700">Cara berkendara</span>
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Pilih cara berkendara">
-        {(['autogas', 'manual', 'cruise'] as DriveMode[]).map(m => (
-          <button key={m} type="button" aria-pressed={value === m} onClick={() => onChange(m)} className={btn(value === m)}>{DRIVE_LABEL[m]}</button>
-        ))}
-      </div>
-      <p className="text-[11px] text-zinc-600">{DRIVE_HINT[value]}</p>
-    </div>
-  );
-}
-
 /** Jenjang di profil karakter bersama dipetakan ke pembalap Kart Racing agar identitasnya konsisten antar game. */
 const JENJANG_PROFIL: Record<KarakterId, AvatarAgeGroup> = { rutu: 'sd', kira: 'smp', arka: 'sma-smk' };
 function bacaProfilKarakter(): KarakterId {
@@ -68,7 +53,6 @@ function bacaProfilKarakter(): KarakterId {
 }
 
 export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty = 'medium', onSubmitAnswer, onProgress, onComplete, holdPause = false }: Props) {
-  const serverGraded = Boolean(onSubmitAnswer);
   useHideAssistant();
   const missions: Mission[] = useMemo(() => (game?.config.missions?.length ? game.config.missions : SAMPLE_MISSIONS), [game]);
   const gameId = game?.id || 'kart-prototype';
@@ -82,8 +66,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     }
   });
   const prevHud = useRef<HudSnapshot>(INITIAL_HUD);
-  const [drive, setDrive] = useState<DriveMode>(() => readDriveMode());
-  const [mode, setMode] = useState<RaceMode>(serverGraded ? 'knowledge' : 'free');
+  const mode: RaceMode = 'knowledge';
   const [level, setLevel] = useState<KartDifficulty>(difficulty);
   const profilKarakter = useMemo(bacaProfilKarakter, []);
   const [started, setStarted] = useState(false);
@@ -96,7 +79,6 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   const [ready, setReady] = useState(false);
   const [question, setQuestion] = useState<{ mission: Mission; label: string } | null>(null);
   const input = useMemo(() => new InputState(), []);
-  input.drive = drive;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const bridgeRef = useRef<KartGameBridge | null>(null);
   const pausedRef = useRef(false);
@@ -122,13 +104,6 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
     if (p) b.pause();
     else b.resume();
   }, []);
-
-  const changeDrive = (m: DriveMode) => {
-    setDrive(m);
-    saveDriveMode(m);
-    input.drive = m;
-    input.releaseAll();
-  };
 
   const toggleMute = () => {
     const m = !muted;
@@ -328,16 +303,9 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             </div>
             <p className="text-[10px] text-emerald-800">Progres tersimpan di perangkat ini, tanpa akun atau server tambahan.</p>
           </div>
-          <div>
-            <p className="text-xs font-bold text-zinc-700 mb-1.5">Mode balapan</p>
-            <div className="grid grid-cols-2 gap-2">
-              {((serverGraded ? ['knowledge'] : ['free', 'knowledge']) as RaceMode[]).map(m => (
-                <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className={`rounded-xl border-2 px-3 py-2 text-left text-sm font-bold ${mode === m ? 'border-[#0369a1] bg-sky-50' : 'border-[#e5e0da] bg-white'}`}>
-                  {m === 'free' ? 'Free Racing' : 'Knowledge Racing'}
-                  <span className="block text-[11px] font-medium text-zinc-600">{m === 'free' ? 'Balapan tanpa soal.' : '3 gerbang soal per putaran.'}</span>
-                </button>
-              ))}
-            </div>
+          <div className="rounded-xl border-2 border-[#0369a1] bg-sky-50 px-3 py-2 text-left">
+            <p className="text-sm font-bold text-[#080b14]">Knowledge Racing</p>
+            <p className="text-[11px] font-medium text-zinc-600">3 gerbang soal edukasi wajib di setiap putaran. Jawaban benar memberi turbo.</p>
           </div>
           <div>
             <p className="text-xs font-bold text-zinc-700 mb-1.5">Tingkat rival</p>
@@ -349,11 +317,10 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
               ))}
             </div>
           </div>
-          <DriveSwitch value={drive} onChange={changeDrive} />
           <ControlModeSwitch
-            flickHint="Jentik kiri atau kanan di layar untuk berbelok, lepas jari untuk lurus. Jentik ke atas untuk Turbo. Gas otomatis."
-            buttonsHint="Tombol panah kiri dan kanan besar di kiri bawah. Gas otomatis; tahan REM untuk mengerem."
-            joystickHint="Sentuh dan geser kiri atau kanan di mana saja, joystick muncul di jarimu. Tarik ke atas untuk Turbo. Gas otomatis."
+            flickHint="Jentik kiri atau kanan di layar untuk berbelok, lepas jari untuk lurus. Jentik ke atas untuk Turbo. Tahan GAS untuk melaju."
+            buttonsHint="Tombol panah kiri dan kanan besar di kiri bawah. Tahan GAS untuk melaju dan REM untuk mengerem."
+            joystickHint="Sentuh dan geser kiri atau kanan di mana saja, joystick muncul di jarimu. Tarik ke atas untuk Turbo. Tahan GAS untuk melaju."
           />
           <div>
             <p className="text-xs font-bold text-zinc-700 mb-1.5">Pilih pembalap</p>
@@ -369,7 +336,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
               ))}
             </div>
           </div>
-          <p className="text-[11px] text-zinc-500">Keyboard: panah atau A/D untuk belok, S rem, Spasi drift, Shift turbo, E pakai item. Gas otomatis pada mode Auto Gas dan Cruise.</p>
+          <p className="text-[11px] text-zinc-500">Keyboard: W atau panah atas untuk gas, A/D untuk belok, S rem, Spasi drift, Shift turbo, E pakai item.</p>
           <p className="text-[11px] text-zinc-500">Karakter pembalap orisinal Rutusdev. <a className="underline" href="/tools/game-studio/?kredit=1" target="_blank" rel="noopener noreferrer">Kredit aset</a></p>
         </div>
       </div>
@@ -426,7 +393,6 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-xs rounded-2xl bg-white p-5 space-y-3">
             <h2 className="text-lg font-black text-[#080b14]">Jeda</h2>
-            <DriveSwitch value={drive} onChange={changeDrive} />
             <button type="button" className="gs-btn-primary w-full px-4 py-2.5 text-sm" onClick={() => setPause(false)}>Lanjutkan</button>
             <button type="button" className="gs-btn-secondary w-full px-4 py-2.5 text-sm" onClick={restart}>
               <RotateCcw className="inline w-4 h-4 mr-1" />Ulangi balapan
@@ -476,7 +442,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
           </div>
         </div>
       )}
-      {ready && <TouchControls input={input} disabled={blocking} mode={prefs.mode} drive={drive} />}
+      {ready && <TouchControls input={input} disabled={blocking} mode={prefs.mode} />}
     </div>
   );
 }

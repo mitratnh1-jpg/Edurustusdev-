@@ -1198,17 +1198,17 @@ export function QuizRacingGame({
           const gasHeld = gasRef.current && !brakeRef.current;
           const brakeHeld = brakeRef.current;
           const nitro = boostTimerRef.current > 0;
-          const targetSpeed = nitro
-            ? raceTune.boostSpeed * (curZoneInfo.index === 4 ? 1.05 : 1)
-            : !gasHeld
-              ? 0
+          const targetSpeed = !gasHeld
+            ? 0
+            : nitro
+              ? raceTune.boostSpeed * (curZoneInfo.index === 4 ? 1.05 : 1)
               : slowTimerRef.current > 0
                 ? raceTune.slowSpeed
                 : raceTune.cruiseSpeed * zonePaceMult * hv.paceMult * roadSpeedMult;
           const cur = speedRef.current;
-          const accelRate = nitro ? 3.4 : brakeHeld ? 6.5 : targetSpeed > cur ? (2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9) * hv.accelMult : gasHeld ? 5.2 : 1.25;
+          const accelRate = nitro && gasHeld ? 3.4 : brakeHeld ? 6.5 : targetSpeed > cur ? (2.15 + (1 - Math.min(1, cur / Math.max(1, raceTune.cruiseSpeed))) * 0.9) * hv.accelMult : gasHeld ? 5.2 : 1.25;
           speedRef.current += (targetSpeed - cur) * (1 - Math.exp(-accelRate * dt));
-          if (!gasHeld && !nitro && speedRef.current < 5) speedRef.current = 0;
+          if (!gasHeld && speedRef.current < 5) speedRef.current = 0;
           if (!bossAnnouncedRef.current && distRef.current >= trackLength * 0.72) {
             bossAnnouncedRef.current = true;
             showDriveToast(true, 'Boss Race!', 'Salip BOSS sebelum garis finis');
@@ -2615,8 +2615,8 @@ export function QuizRacingGame({
         boosting: boostTimerRef.current > 0,
         hitFlash,
         speedNorm,
-        throttle: gasRef.current || boostTimerRef.current > 0 ? 1 : 0,
-        braking: (!gasRef.current || brakeRef.current) && boostTimerRef.current <= 0,
+        throttle: gasRef.current ? 1 : 0,
+        braking: !gasRef.current || brakeRef.current,
       });
       ctx.restore();
 
