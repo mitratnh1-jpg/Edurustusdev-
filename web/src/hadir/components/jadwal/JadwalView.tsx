@@ -1,7 +1,9 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
-import { CalendarClock, ClipboardPaste, Plus } from 'lucide-react';
+import { CalendarClock, ClipboardPaste, Plus, Smartphone } from 'lucide-react';
 import type { ClassRoom } from '../../types';
 import { HARI, MAKS_JADWAL, hariDari, rentang, status, urut, type Jadwal } from '../../../lib/jadwal';
+import { dibukaDariTwa } from '../../../lib/appMode';
+import { barisPengingat, diAndroidApp, tautanPengingat } from '../../../lib/pengingat';
 import { DANGER, PRI, SEC } from '../common/btn';
 
 const JadwalForm = lazy(() => import('./JadwalForm').then((m) => ({ default: m.JadwalForm })));
@@ -60,6 +62,13 @@ export const JadwalView: React.FC<Props> = ({ jadwal, isLoading, error, classes,
           <button type="button" className={PRI} onClick={() => setForm('baru')} disabled={jadwal.length >= MAKS_JADWAL}><Plus className="w-4 h-4" aria-hidden="true" />Tambah jadwal</button>
           <button type="button" className={SEC} onClick={() => setTempel(true)}><ClipboardPaste className="w-4 h-4" aria-hidden="true" />Tempel jadwal</button>
         </div>
+        {diAndroidApp() && jadwal.length > 0 && (
+          <div className="mt-4 rounded-2xl border border-[#e5e0da] bg-[#fcfbfa] p-3">
+            <a href={tautanPengingat(jadwal)} target="_top" className={`${SEC} w-fit min-h-[44px]`}><Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />Uji kirim jadwal ke aplikasi</a>
+            <p className="text-xs text-slate-600 mt-2 break-words">Uji coba pengingat mengajar: {barisPengingat(jadwal).length} baris akan dikirim ke aplikasi Hadir Guru. Belum ada pengingat yang dipasang.</p>
+            <p className="text-xs text-slate-600 mt-1 break-words">Dibuka dari aplikasi Hadir Guru: <b>{dibukaDariTwa() ? 'ya' : 'tidak terdeteksi'}</b></p>
+          </div>
+        )}
         {error && <p role="alert" className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{error}</p>}
       </section>
 

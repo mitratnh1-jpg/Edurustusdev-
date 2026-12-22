@@ -15,6 +15,9 @@ ok(twa.features?.playBilling?.enabled === true && /playbilling\.provider\.Paymen
 ok(!/firebase|play-services-ads|gms:play-services-analytics|appsflyer|facebook|adjust|amplitude|mixpanel|crashlytics|sentry/i.test(g + man), 'wrapper: tanpa SDK iklan atau analitik');
 ok(!/localhost|127\.0\.0\.1|http:\/\//.test(g.replace(/http:\/\/(schemas\.android\.com|www\.apache\.org)[^'"\s]*/g, '')), 'wrapper: tanpa URL lokal atau http');
 ok(twa.enableNotifications === false && !/POST_NOTIFICATIONS/.test(man), 'wrapper: tanpa izin notifikasi');
+const rem = (man.match(/<activity\s+android:name="\.ReminderActivity"[\s\S]*?<\/activity>/) || [])[0] || '';
+ok(/android:scheme="hadirguru" android:host="reminder"/.test(rem) && /category\.BROWSABLE/.test(rem) && /category\.DEFAULT/.test(rem) && /android:exported="true"/.test(rem), 'pengingat: ReminderActivity menerima hadirguru://reminder dari peramban');
+ok(!/<uses-permission/.test(man), 'pengingat tahap uji: tanpa izin baru di manifest');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
 ok(!walk(new URL('android', R).pathname).some(f => /\.(keystore|jks|aab|apk)$|keystore\.properties$/.test(f)), 'wrapper: tidak ada kunci tanda tangan atau AAB di repo');
 ok(/System\.getenv\('ANDROID_KEYSTORE'\)/.test(g), 'wrapper: kunci unggah hanya dari variabel lingkungan');

@@ -25,6 +25,9 @@ jobs:
           ANDROID_KEY_ALIAS: '${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}'
           ANDROID_KEY_PASSWORD: '${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}'
         run: chmod +x gradlew && ./gradlew --no-daemon bundleRelease
+      - name: Build APK uji
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
       - name: Periksa AAB
         run: |
           f=android/app/build/outputs/bundle/release/app-release.aab
@@ -39,3 +42,8 @@ jobs:
           path: |
             android/app/build/outputs/bundle/release/app-release.aab
             aab.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadir-guru-apk-uji
+          retention-days: 14
+          path: android/app/build/outputs/apk/debug/app-debug.apk

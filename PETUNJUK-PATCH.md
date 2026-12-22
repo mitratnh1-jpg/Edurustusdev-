@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Pengingat mengajar Android, Tahap 1 (uji jalur saja).** Tombol "Uji kirim jadwal ke aplikasi" di halaman Jadwal mengajar, hanya di host aplikasi pada HP Android. Tombol membuka `ReminderActivity`, yang menampilkan jumlah baris yang diterima. Belum ada pengingat, penyimpanan, notifikasi, atau izin baru. Workflow Android AAB kini juga membuat `hadir-guru-apk-uji` untuk dipasang di HP. Cara menguji: `docs/PENGINGAT-MENGAJAR.md`. Tanpa migrasi, tanpa dependensi baru, tanpa beban server. **Deploy:** web, lalu pasang APK uji.
 - **Logo sparkles dihapus dan dilarang.** Tiga ikon terakhir diganti: "Isi prompt" (Game Studio), "Susun Ulang Otomatis" (petualangan), dan "Susun Slide" (editor slide). Tanda bintang pada "Sorotan guru" di `/ikut` juga dihapus. Larangan ada di `docs/ATURAN-AI.md` nomor 7, `CLAUDE.md`, dan `AGENTS.md`. `npm run check:ikon` (baru) menggagalkan `typecheck` dan `deploy` bila sparkles muncul lagi. Bintang nilai di game tetap ada. Tanpa migrasi. **Deploy:** web saja.
 - **Listening bersuara di Quiz Studio dan Worksheet Studio.**
   - **Kuis:** tiap soal punya panel "Tambah listening" (tertutup): teks yang dibacakan, bahasa, izin membuka teks, dan tombol coba. Format tempel: `AUDIO: teks | Bahasa: en-GB`. Kolom Excel/CSV: `audio`.
