@@ -8,8 +8,8 @@ const HIJAU := Color("6df0a0")
 const JINGGA := Color("ffa24a")
 const SIANG := Color("fff0cf")
 
-static func batu() -> ShaderMaterial:
-	return BahanAlam._buat("gua_batu", "shader_type spatial;
+static func batu(pahat := false) -> ShaderMaterial:
+	var kode := "shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, shadows_disabled, cull_disabled;
 varying vec3 letak;
 varying vec3 muka;
@@ -55,7 +55,10 @@ void fragment() {
 	EMISSION = dasar * COLOR.rgb * 2.5;
 	ROUGHNESS = 0.95;
 }
-")
+"
+	if pahat:
+		kode = kode.replace("halus, 2.2)", "halus, 0.8)").replace("halus, 3.4)", "halus, 1.1)").replace("vec3(0.27, 0.235, 0.25), vec3(0.47, 0.40, 0.35)", "vec3(0.52, 0.45, 0.36), vec3(0.74, 0.65, 0.5)")
+	return BahanAlam._buat("gua_batu_pahat" if pahat else "gua_batu", kode)
 
 static func kristal(warna: Color) -> ShaderMaterial:
 	var m := BahanAlam._buat("gua_kristal_" + warna.to_html(), "shader_type spatial;

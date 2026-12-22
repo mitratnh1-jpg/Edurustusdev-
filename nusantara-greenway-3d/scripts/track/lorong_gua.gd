@@ -293,7 +293,7 @@ func _tutup(k: int) -> void:
 		Rakit.segi3(st, kisi[k][j], kisi[k][(j + 1) % KELING], tengah - ke * 1.5, ke, gelap)
 	Rakit.pasang(self, st, BahanGua.batu()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func pasang_batu(st: SurfaceTool, induk: Node3D = null) -> MeshInstance3D:
+func pasang_batu(st: SurfaceTool, pahat := false, induk: Node3D = null) -> MeshInstance3D:
 	var mesh := Rakit.selesai(st)
 	if mesh.get_surface_count() == 0:
 		return null
@@ -312,7 +312,7 @@ func pasang_batu(st: SurfaceTool, induk: Node3D = null) -> MeshInstance3D:
 	arr[Mesh.ARRAY_TEX_UV] = null
 	var baru := ArrayMesh.new()
 	baru.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	baru.surface_set_material(0, BahanGua.batu())
+	baru.surface_set_material(0, BahanGua.batu(pahat))
 	var mi := MeshInstance3D.new()
 	mi.mesh = baru
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

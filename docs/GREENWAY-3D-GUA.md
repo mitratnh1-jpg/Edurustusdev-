@@ -18,11 +18,13 @@ Adegan gempa, dinding jebol, dan akhir memakai `Adegan`, jadi bisa dilewati sete
 
 ## Berkas
 
+- `scripts/petualangan/bab_bawah.gd` (`BabBawah`): aturan bersama semua bab bawah tanah: misi, titik ulang, pertanyaan, simpanan, dan penutup bab.
+- `scripts/track/ruang_gua.gd` (`RuangGua`): benda bersama semua ruang bawah tanah, misalnya pintu, tiang batu, dan gugus kristal.
 - `scripts/petualangan/bab_gua.gd` (`BabGua`): aturan misi, titik ulang, pertanyaan, adegan. Angka penyetelan ada di konstanta paling atas.
 - `scripts/track/gua_terlarang.gd` (`GuaTerlarang`): isi gua. Letak benda ditulis sebagai jarak di sepanjang lorong pada kamus `s`.
 - `scripts/track/lorong_gua.gd` (`LorongGua`): pembuat lorong umum. Urutannya: `rancang`, `gali`, kristal dan lampu, `bangun_dinding`, benda, lalu `pasang_pendar`.
 - `scripts/track/bahan_gua.gd` (`BahanGua`): bahan batu, kristal, air, api, dan udara gua.
-- `main.gd`: `_mulai_gua`, `_bawah_tanah`, `_kembali_ke_pulau`.
+- `main.gd`: `_mulai_bawah`, `_bawah_tanah`, `_kembali_ke_pulau`.
 
 ## Simpanan
 

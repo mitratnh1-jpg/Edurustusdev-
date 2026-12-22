@@ -53,6 +53,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 | M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan, kotak pertanyaan turbo, lumba-lumba, karang, merapat di dermaga pulau | selesai |
 | M6 | Mystery Island: pendaratan, rintangan pulau (kepiting, kelapa jatuh, rawa lumpur, batu bergulir), 4 kotak pertanyaan, 3 keping pengetahuan dengan kuis, rahasia (peti kuno, 5 kerang emas), masuk Gua Misteri dan rekap | selesai |
 | M7 | Bab 6, Gua Terlarang: lima misi dalam gua ([catatan](GREENWAY-3D-GUA.md)) | selesai |
+| M8 | Bab 7, Dunia di Perut Bumi: sungai, danau, hutan kristal, kota yang hilang, dan gerbang ([catatan](GREENWAY-3D-PERUT-BUMI.md)) | selesai |
 
 Catatan teknis tiap milestone ditambahkan ke dokumen ini saat dikerjakan.
 

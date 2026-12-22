@@ -4,8 +4,8 @@ extends RefCounted
 const BERKAS := "user://petualangan.json"
 const BERKAS_TULIS := "user://petualangan.tulis.json"
 const BERKAS_CADANGAN := "user://petualangan.cadangan.json"
-const BABAK := ["balap", "candi", "dermaga", "sungai", "laut", "pulau", "gua"]
-const LANJUTAN := {"sungai": "laut", "laut": "pulau", "pulau": "gua"}
+const BABAK := ["balap", "candi", "dermaga", "sungai", "laut", "pulau", "gua", "perut"]
+const LANJUTAN := {"sungai": "laut", "laut": "pulau", "pulau": "gua", "gua": "perut"}
 const BATAS_ANGKA := 1000000
 const BATAS_SUMBER := 200
 const PENGETAHUAN_TEPAT := 10

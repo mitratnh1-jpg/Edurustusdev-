@@ -42,6 +42,8 @@ var jelajah_pulau: JelajahPulau
 var rintangan_pulau: RintanganPulau
 var rahasia_pulau: RahasiaPulau
 var bab_gua: BabGua
+var bab_perut: BabPerut
+var bab_bawah: BabBawah
 var udara: WorldEnvironment
 var udara_luar: Environment
 var matahari: DirectionalLight3D
@@ -96,7 +98,10 @@ func _ready() -> void:
 	add_child(rahasia_pulau)
 	rahasia_pulau.bangun(lingkungan.pulau)
 	bab_gua = BabGua.new()
-	add_child(bab_gua)
+	bab_perut = BabPerut.new()
+	for b: BabBawah in [bab_gua, bab_perut]:
+		add_child(b)
+		b.selesai.connect(_saat_bab_bawah_selesai)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -374,8 +379,9 @@ func _bersihkan_jalan() -> void:
 	kamera_jalan = null
 	layar = null
 	mode_jalan = false
-	if bab_gua != null:
-		bab_gua.berhenti()
+	if bab_bawah != null:
+		bab_bawah.berhenti()
+		bab_bawah = null
 		_bawah_tanah(false)
 	if dunia_siap:
 		_atur_tampak("balap")
@@ -556,9 +562,10 @@ func _loncat_ke(babak: String) -> void:
 			layar.umumkan("Perjalanan dilanjutkan", "Candi sudah dijelajahi. Ikuti papan dan panah kuning ke Dermaga Hulu, lalu tekan NAIK PERAHU.", 5.5)
 		"sungai":
 			_mulai_pelayaran_dari_simpanan()
-		"pulau", "gua":
-			if babak == "pulau" and BabGua.misi_tersimpan(petualangan) in range(1, BabGua.MISI.size()):
-				_mulai_gua()
+		"pulau", "gua", "perut":
+			var lanjutan: BabBawah = bab_gua if babak == "pulau" else bab_perut
+			if babak == "gua" or babak == "pulau" and BabBawah.misi_tersimpan(petualangan, lanjutan.kunci()) in range(1, 5):
+				_mulai_bawah(lanjutan)
 				return
 			karakter.batas = pulau.batasi
 			karakter.lantai_y = pulau.y_laut - 4.0
@@ -718,7 +725,7 @@ func _saat_pulau_selesai() -> void:
 		return
 	var peti := "ditemukan" if petualangan.artefak.has("kompas_kuno") else "belum ditemukan"
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKamu melewati kepiting, kelapa jatuh, rawa lumpur, dan batu bergulir, mengumpulkan 3 keping pengetahuan, lalu menemukan Gua Terlarang.\nKeping pengetahuan: %d/3  ·  Kotak pertanyaan tepat langsung: %d/%d\nKerang emas: %d/%d  ·  Peti kuno: %s\n%s\n\nBerikutnya: %s. Lewati lorong gelap, batu runtuh, jurang, dan banjir untuk lolos dari gua." % [Istilah.bab("pulau"), jelajah_pulau.jumlah_keping(), rintangan_pulau.kotak_benar, rintangan_pulau.kotak.size(), rahasia_pulau.kerang_terkumpul(), RahasiaPulau.JUMLAH_KERANG, peti, petualangan.ringkasan(), Istilah.bab("gua")], "Masuki gua", "Jelajahi pulau")
-	_pilihan_akhir(_mulai_gua, _kembali_ke_pulau)
+	_pilihan_akhir(_mulai_bawah.bind(bab_gua), _kembali_ke_pulau)
 
 func _pilihan_akhir(lanjut: Callable, kedua := Callable()) -> void:
 	for s: Signal in [layar.lanjut_ditekan, layar.kedua_ditekan]:
@@ -736,11 +743,12 @@ func _pilih_akhir(pilihan: Callable) -> void:
 	pilihan.call()
 
 func _kembali_ke_pulau() -> void:
-	if bab_gua.aktif or bab_gua.tamat:
+	if bab_bawah != null:
 		await _gelapkan()
 		if karakter == null:
 			return
-		bab_gua.berhenti()
+		bab_bawah.berhenti()
+		bab_bawah = null
 		_bawah_tanah(false)
 		karakter.batas = lingkungan.pulau.batasi
 		karakter.lantai_y = lingkungan.pulau.y_laut - 4.0
@@ -780,7 +788,7 @@ func _bawah_tanah(ya: bool, env: Environment = null) -> void:
 			n.visible = false
 			tersembunyi.append(n)
 
-func _mulai_gua() -> void:
+func _mulai_bawah(bab: BabBawah) -> void:
 	if karakter == null or layar == null:
 		return
 	await _gelapkan(0.05 if layar.layar_hitam.color.a > 0.9 else 0.35)
@@ -789,26 +797,36 @@ func _mulai_gua() -> void:
 	jelajah_pulau.berhenti()
 	rintangan_pulau.berhenti()
 	rahasia_pulau.berhenti()
+	if bab_bawah != null:
+		bab_bawah.berhenti()
+		_bawah_tanah(false)
+	bab_bawah = bab
+	for lain: BabBawah in [bab_gua, bab_perut]:
+		if lain != bab:
+			lain.buang()
 	layar.tujuan("")
-	bab_gua.bangun()
-	_bawah_tanah(true, BahanGua.udara())
+	bab.bangun()
+	_bawah_tanah(true, bab.udara())
 	karakter.arah_paksa = Vector3.ZERO
 	karakter.set_physics_process(true)
-	bab_gua.gua.visible = true
-	Pemanasan.jalankan(bab_gua, kamera_jalan)
-	bab_gua.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara)
-	if not bab_gua.selesai.is_connected(_saat_gua_selesai):
-		bab_gua.selesai.connect(_saat_gua_selesai)
+	bab.ruang.visible = true
+	Pemanasan.jalankan(bab, kamera_jalan)
+	bab.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara)
 	var tw := create_tween()
 	tw.tween_interval(0.1)
 	tw.tween_method(layar.gelap, 1.0, 0.0, 0.7)
 
-func _saat_gua_selesai() -> void:
-	if layar == null or petualangan == null:
+func _saat_bab_bawah_selesai() -> void:
+	if layar == null or petualangan == null or bab_bawah == null:
 		return
 	layar.tujuan("")
-	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKamu menyalakan tiga obor, menghindari bebatuan runtuh, menyeberangi jurang, memecahkan sandi daur air, dan lolos dari banjir.\nPertanyaan tepat langsung: %d/%d  ·  Mengulang: %d kali\n%s\n\n%s menyusul." % [Istilah.bab("gua"), bab_gua.jawab_benar, bab_gua.jawab_soal, int(bab_gua.ulang["jatuh"]) + int(bab_gua.ulang["banjir"]), petualangan.ringkasan(), Istilah.bab("perut")], "Kembali ke pulau")
-	_pilihan_akhir(_kembali_ke_pulau)
+	var lanjut: BabBawah = bab_perut if bab_bawah == bab_gua else null
+	var berikut: String = Istilah.bab(Petualangan.LANJUTAN.get(bab_bawah.kunci(), "jantung"))
+	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\n%s\nPertanyaan tepat langsung: %d/%d  ·  Mengulang: %d kali\n%s\n\n%s" % [Istilah.bab(bab_bawah.kunci()), bab_bawah.rekap(), bab_bawah.jawab_benar, bab_bawah.jawab_soal, bab_bawah.jumlah_ulang(), petualangan.ringkasan(), ("Berikutnya: %s." if lanjut != null else "%s menyusul.") % berikut], "Lanjutkan" if lanjut != null else "Kembali ke pulau", "Kembali ke pulau" if lanjut != null else "")
+	if lanjut != null:
+		_pilihan_akhir(_mulai_bawah.bind(lanjut), _kembali_ke_pulau)
+	else:
+		_pilihan_akhir(_kembali_ke_pulau)
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
@@ -823,9 +841,9 @@ func _process(_dt: float) -> void:
 		return
 	if pelayaran != null and pelayaran.tahap != "mati":
 		return
-	if bab_gua != null and (bab_gua.aktif or bab_gua.tamat):
-		if not bab_gua.sibuk:
-			layar.tujuan(bab_gua.teks_tujuan())
+	if bab_bawah != null:
+		if not bab_bawah.sibuk:
+			layar.tujuan(bab_bawah.teks_tujuan())
 		return
 	if jelajah_pulau != null and (jelajah_pulau.aktif or jelajah_pulau.tamat):
 		if not jelajah_pulau.sibuk:

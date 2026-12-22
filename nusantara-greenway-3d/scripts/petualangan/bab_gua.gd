@@ -1,7 +1,5 @@
 class_name BabGua
-extends Node3D
-
-signal selesai
+extends BabBawah
 
 const MISI := [
 	["Masuki Lorong Gelap", "Nyalakan 3 obor untuk membuka pintu batu."],
@@ -15,15 +13,11 @@ const FAKTA := [
 	"Kelelawar mengenali jalan dalam gelap dengan mendengar pantulan suaranya sendiri. Kemampuan ini disebut ekolokasi.",
 	"Banyak gua terbentuk karena air hujan yang sedikit asam melarutkan batu kapur sangat pelan, selama ribuan tahun.",
 ]
-const XP_MISI := 20
-const XP_SOAL := 15
-const XP_SELESAI := 60
 const JARAK_OBOR := 2.7
 const TAHAN_PAPAN := 1.1
 const PAPAN_KEMBALI := 6.0
 const LAMA_AWAS := 1.25
 const JARI_AWAS := 1.15
-const JATUH_DALAM := 4.5
 const LAJU_AIR := 0.55
 const LAJU_AIR_MIN := 0.34
 const JARAK_AIR := 3.8
@@ -32,23 +26,6 @@ const DALAM_TERSUSUL := 0.8
 const NAIK_PANGGUL := 0.25
 
 var gua: GuaTerlarang
-var lorong: LorongGua
-var pemain: KarakterJalan
-var kamera: KameraPerahu
-var layar: LayarJalan
-var petualangan: Petualangan
-var suara: AudioManager
-var panel: PanelKuis
-var bank: Dictionary = {}
-var antrean: Array = []
-var kotak: Array[KotakPertanyaan] = []
-var aktif := false
-var sibuk := false
-var tamat := false
-var misi := 0
-var letak := Vector2.ZERO
-var titik_cek := 0.0
-var waktu := 0.0
 var jeda_kena := 0.0
 var jeda_batu := 1.0
 var langkah_sandi := 0
@@ -58,73 +35,29 @@ var sandi_pecah := false
 var air := 0.0
 var air_naik := false
 var laju_air := LAJU_AIR
-var jawab_benar := 0
-var jawab_soal := 0
-var ulang := {"jatuh": 0, "batu": 0, "banjir": 0}
-var setelah_soal: Callable
-var kunci_soal := ""
-var rng := RandomNumberGenerator.new()
 
-func _ready() -> void:
-	set_physics_process(false)
-	set_process(false)
+func kunci() -> String:
+	return "gua"
 
-func bangun() -> void:
-	if gua != null:
-		return
-	rng.seed = 88
+func daftar_misi() -> Array:
+	return MISI
+
+func rekap() -> String:
+	return "Kamu menyalakan tiga obor, menghindari bebatuan runtuh, menyeberangi jurang, memecahkan sandi daur air, dan lolos dari banjir."
+
+func _buat_ruang() -> void:
 	gua = GuaTerlarang.new()
+	ruang = gua
 	add_child(gua)
 	gua.bangun()
-	lorong = gua.lorong
-	var s := gua.s
-	for sj: float in [float(s["obor2"]) + 11.0, float(s["tepi_a"]) - 3.0, float(s["tiang"])]:
-		var kp := KotakPertanyaan.new()
-		gua.add_child(kp)
-		kp.position = lorong.titik(sj, 0.0, 0.1)
-		kotak.append(kp)
-	gua.visible = false
+	for sj: float in [float(gua.s["obor2"]) + 11.0, float(gua.s["tepi_a"]) - 3.0, float(gua.s["tiang"])]:
+		_kotak_di(sj)
 
-static func kunci_misi(i: int) -> String:
-	return "gua.misi%d" % (i + 1)
-
-static func misi_tersimpan(p: Petualangan) -> int:
-	for i in MISI.size():
-		if not p.xp_sumber.has(kunci_misi(i)):
-			return i
-	return MISI.size()
-
-func _awal_misi(i: int) -> float:
-	var s := gua.s
-	return [float(s["masuk"]) + 1.0, float(s["gerbang1"]) + 3.0, float(s["tepi_a"]) - 7.0, float(s["tepi_b"]) + 3.0, float(s["bah_a"]) - 5.0][i]
-
-func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
-	bangun()
-	pemain = k
-	kamera = kam
-	layar = ly
-	petualangan = pt
-	suara = sr
-	bank = BankSoal.muat()
-	antrean.clear()
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_lanjut = "Lanjut jelajah"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
-	misi = misi_tersimpan(pt)
-	if misi >= MISI.size():
-		misi = 0
-	gua.visible = true
-	aktif = true
-	sibuk = false
-	tamat = false
+func _siapkan() -> void:
 	air_naik = false
 	laju_air = LAJU_AIR
-	jawab_benar = 0
-	jawab_soal = 0
-	ulang = {"jatuh": 0, "batu": 0, "banjir": 0}
 	salah_sandi = 0
+	injak_sandi = -1
 	gua.bah.visible = false
 	gua.mulut.position.y = 0.0
 	gua.mulut.visible = true
@@ -134,81 +67,35 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	gua.buka_pintu(1, 1.0 if misi > 3 else 0.0)
 	_reset_sandi(misi > 3)
 	sandi_pecah = misi > 3
+	_bersihkan_bahaya()
+	lorong.s_min = float(gua.s["masuk"]) - 1.5
+
+func _bersihkan_bahaya() -> void:
 	for i in gua.papan.size():
 		_pulihkan_papan(i)
 	for b in gua.bongkah:
 		_simpan_bongkah(b)
-	for kp in kotak:
-		kp.aktif = true
-		kp.inti.visible = true
-	lorong.s_min = float(gua.s["masuk"]) - 1.5
-	_atur_batas()
-	pemain.lantai_y = GuaTerlarang.PUSAT.y - 60.0
-	pemain.batas = lorong.batasi
-	pemain.pengali_laju = 1.0
-	kamera.masker |= BahanGua.LAPIS_DINDING
-	if not layar.aksi_ditekan.is_connected(_saat_aksi):
-		layar.aksi_ditekan.connect(_saat_aksi)
-	titik_cek = _awal_misi(misi)
-	_letakkan(titik_cek, 0.05)
-	set_physics_process(true)
-	set_process(true)
-	if misi == 0:
-		_adegan_gempa()
-	else:
-		_umumkan_misi()
 
-func berhenti() -> void:
-	aktif = false
-	tamat = false
-	sibuk = false
+func _lepas() -> void:
 	air_naik = false
-	if pemain != null:
-		pemain.pengali_laju = 1.0
-	if kamera != null:
-		kamera.masker = 1 | (1 << 5)
-	if layar != null:
-		layar.atur_aksi("")
-		layar.tanpa_penunjuk()
-		if layar.aksi_ditekan.is_connected(_saat_aksi):
-			layar.aksi_ditekan.disconnect(_saat_aksi)
-	pemain = null
-	kamera = null
-	layar = null
-	if gua != null:
-		gua.visible = false
-	set_physics_process(false)
-	set_process(false)
-	if panel != null and panel.visible:
-		panel.visible = false
+
+func _awal_misi(i: int) -> float:
+	var s := gua.s
+	return [float(s["masuk"]) + 1.0, float(s["gerbang1"]) + 3.0, float(s["tepi_a"]) - 7.0, float(s["tepi_b"]) + 3.0, float(s["bah_a"]) - 5.0][i]
 
 func _atur_batas() -> void:
 	var s := gua.s
 	lorong.s_maks = lorong.total - 6.0
 	if float(gua.pintu[0]["buka"]) < 0.9:
 		lorong.s_maks = float(s["gerbang1"]) - 1.1
-	elif float(gua.pintu[1]["buka"]) < 0.9:
+	elif misi < 4 and float(gua.pintu[1]["buka"]) < 0.9:
 		lorong.s_maks = float(s["gerbang2"]) - 1.1
-
-func _letakkan(s: float, durasi := 0.4) -> void:
-	var m := lorong.maju(s)
-	lorong.terakhir = lorong._indeks(s)
-	pemain.tempatkan(lorong.titik(s) + Vector3.UP * 0.25, atan2(m.x, m.z))
-	pemain.terkunci = false
-	var yaw := atan2(-m.x, -m.z)
-	var arah := Vector3(sin(yaw) * cos(KameraJalan.SUDUT_TURUN), sin(KameraJalan.SUDUT_TURUN), cos(yaw) * cos(KameraJalan.SUDUT_TURUN))
-	var fokus := pemain.global_position + Vector3.UP * KameraJalan.TINGGI_SASARAN
-	kamera.ikuti(pemain, Transform3D(Basis(), fokus + arah * 4.0).looking_at(fokus, Vector3.UP), yaw, durasi)
-
-func _umumkan_misi() -> void:
-	if layar != null:
-		layar.umumkan("Misi %d dari %d: %s" % [misi + 1, MISI.size(), MISI[misi][0]], MISI[misi][1], 5.0)
 
 func teks_tujuan() -> String:
 	if tamat or not aktif:
 		return ""
 	var s := gua.s
-	var awal := "%d/%d %s" % [misi + 1, MISI.size(), MISI[misi][0]]
+	var awal := _awalan()
 	match misi:
 		0:
 			var n := _obor_menyala()
@@ -227,91 +114,10 @@ func teks_tujuan() -> String:
 		return "Lari! %d m  ·  Air: %s m" % [_jauh(float(s["bah_b"])), ("%.1f" % maxf(pemain.global_position.y - air, 0.0)).replace(".", ",")]
 	return "%s  ·  %d m" % [awal, _jauh(float(s["bah_b"]))]
 
-func _jauh(s: float) -> int:
-	return maxi(int(s - letak.x), 0)
-
 func _obor_menyala() -> int:
 	return gua.obor.filter(func(o: Dictionary) -> bool: return o["nyala"]).size()
 
-func _process(dt: float) -> void:
-	gua.tampilkan_landasan()
-	if pemain != null:
-		gua.lentera.position = gua.lentera.position.lerp(pemain.posisi_tampil() + Vector3.UP * 2.3 + pemain.arah_maju() * 0.8, 1.0 - exp(-12.0 * dt))
-	for b in gua.bongkah:
-		if String(b["tahap"]) == "awas":
-			var f := 1.0 - float(b["t"]) / LAMA_AWAS
-			(b["tanda"] as Node3D).scale = Vector3.ONE * lerpf(0.55, 1.0, f)
-			(b["bayang"] as Node3D).scale = Vector3.ONE * lerpf(0.25, 1.0, f * f)
-
-func _physics_process(dt: float) -> void:
-	waktu += dt
-	gua.gerakkan_landasan(waktu)
-	_gerakkan_papan(dt)
-	_gerakkan_bongkah(dt)
-	_gerakkan_sandi(dt)
-	if not aktif or pemain == null:
-		return
-	jeda_kena = maxf(jeda_kena - dt, 0.0)
-	var pos := pemain.global_position
-	letak = lorong.proyeksi(pos)
-	if air_naik:
-		if not sibuk:
-			air += laju_air * dt
-			air = maxf(air, minf(pos.y - JARAK_AIR - LONGGAR_AIR * float(ulang["banjir"]), air + 2.0 * dt))
-		gua.bah.position.y = air
-	if sibuk:
-		return
-	if pos.y < lorong.titik(letak.x).y - JATUH_DALAM:
-		_ulang("jatuh")
-		return
-	for i in kotak.size():
-		if kotak[i].kena(pos):
-			_buka_kotak(i)
-			return
-	var s := gua.s
-	match misi:
-		0:
-			_misi_obor(pos)
-			if letak.x > float(s["gerbang1"]) + 2.0:
-				_selesaikan_misi()
-		1:
-			_jatuhkan_batu(dt, float(s["runtuh_a"]), float(s["runtuh_b"]), 0.95)
-			if letak.x > float(s["runtuh_b"]) + 2.0:
-				_selesaikan_misi()
-		2:
-			if absf(letak.x - float(s["tiang"])) < 2.0 and pemain.is_on_floor() and titik_cek < float(s["tiang"]) - 1.0:
-				titik_cek = float(s["tiang"])
-			if letak.x > float(s["tepi_b"]) + 1.5 and pemain.is_on_floor():
-				_selesaikan_misi()
-		3:
-			_misi_sandi(pos)
-			if sandi_pecah and letak.x > float(s["gerbang2"]) + 2.5:
-				_selesaikan_misi()
-		4:
-			_misi_banjir(dt, pos)
-
-func _selesaikan_misi() -> void:
-	var dapat := petualangan.tambah_xp(XP_MISI, kunci_misi(misi))
-	petualangan.simpan()
-	layar.xp(petualangan.xp)
-	layar.tanpa_penunjuk()
-	pemain.reaksi("gembira", 1.6)
-	if suara != null:
-		suara.bunyi("benar", -5.0)
-	misi += 1
-	titik_cek = _awal_misi(misi)
-	if misi == 4:
-		gua.buka_pintu(1, 0.0)
-		lorong.s_min = float(gua.s["gerbang2"]) + 1.6
-		_atur_batas_bah()
-		if suara != null:
-			suara.bunyi("gerbang", -4.0, 0.8)
-	layar.umumkan("Misi %d dari %d: %s" % [misi + 1, MISI.size(), MISI[misi][0]], "%s %s" % [Istilah.pengalaman(dapat), MISI[misi][1]], 9.0 if misi == 3 else 5.0)
-
-func _atur_batas_bah() -> void:
-	lorong.s_maks = lorong.total - 6.0
-
-func _adegan_gempa() -> void:
+func _adegan_awal() -> void:
 	sibuk = true
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
@@ -350,6 +156,69 @@ func _adegan_gempa() -> void:
 	sibuk = false
 	layar.umumkan("Pintu masuk tertutup!", "Cari jalan keluar lain. Misi 1 dari %d: %s. %s" % [MISI.size(), MISI[0][0], MISI[0][1]], 6.0)
 
+func _tampilkan(_dt: float) -> void:
+	gua.tampilkan_landasan()
+	for b in gua.bongkah:
+		if String(b["tahap"]) == "awas":
+			var f := 1.0 - float(b["t"]) / LAMA_AWAS
+			(b["tanda"] as Node3D).scale = Vector3.ONE * lerpf(0.55, 1.0, f)
+			(b["bayang"] as Node3D).scale = Vector3.ONE * lerpf(0.25, 1.0, f * f)
+
+func _gerakkan(dt: float) -> void:
+	gua.gerakkan_landasan(waktu)
+	_gerakkan_papan(dt)
+	_gerakkan_bongkah(dt)
+	_gerakkan_sandi(dt)
+	jeda_kena = maxf(jeda_kena - dt, 0.0)
+	if air_naik and pemain != null:
+		if not sibuk:
+			air += laju_air * dt
+			air = maxf(air, minf(pemain.global_position.y - JARAK_AIR - LONGGAR_AIR * float(ulang.get("banjir", 0)), air + 2.0 * dt))
+		gua.bah.position.y = air
+
+func _jalankan(dt: float, pos: Vector3) -> void:
+	var s := gua.s
+	match misi:
+		0:
+			_misi_obor(pos)
+			if letak.x > float(s["gerbang1"]) + 2.0:
+				_selesaikan_misi()
+		1:
+			_jatuhkan_batu(dt, float(s["runtuh_a"]), float(s["runtuh_b"]), 0.95)
+			if letak.x > float(s["runtuh_b"]) + 2.0:
+				_selesaikan_misi()
+		2:
+			if absf(letak.x - float(s["tiang"])) < 2.0 and pemain.is_on_floor() and titik_cek < float(s["tiang"]) - 1.0:
+				titik_cek = float(s["tiang"])
+			if letak.x > float(s["tepi_b"]) + 1.5 and pemain.is_on_floor():
+				_selesaikan_misi()
+		3:
+			_misi_sandi(pos)
+			if sandi_pecah and letak.x > float(s["gerbang2"]) + 2.5:
+				_selesaikan_misi()
+		4:
+			_misi_banjir(dt, pos)
+
+func _saat_misi_baru() -> void:
+	if misi == 4:
+		gua.buka_pintu(1, 0.0)
+		lorong.s_min = float(gua.s["gerbang2"]) + 1.6
+		_atur_batas()
+		if suara != null:
+			suara.bunyi("gerbang", -4.0, 0.8)
+
+func _saat_ulang(sebab: String) -> void:
+	_bersihkan_bahaya()
+	if sebab == "banjir":
+		air_naik = false
+		gua.bah.visible = false
+		laju_air = maxf(laju_air * 0.85, LAJU_AIR_MIN)
+		layar.umumkan("Ayo coba lagi", "Air kini naik lebih pelan. Terus maju dan lompati batu yang menghalangi.", 4.0)
+	elif titik_cek > float(gua.s["tepi_a"]):
+		layar.umumkan("Ayo coba lagi", "Tunggu batu mendekat ke tengah, lalu lompat sambil berlari.", 4.0)
+	else:
+		layar.umumkan("Ayo coba lagi", "Papan runtuh sesaat setelah diinjak. Lari lurus tanpa berhenti sampai tiang batu.", 4.0)
+
 func _misi_obor(pos: Vector3) -> void:
 	var dekat := -1
 	var jauh := INF
@@ -371,7 +240,7 @@ func _misi_obor(pos: Vector3) -> void:
 		layar.tanpa_penunjuk()
 
 func _saat_aksi() -> void:
-	if not aktif or sibuk or misi != 0 or pemain == null:
+	if misi != 0:
 		return
 	for i in gua.obor.size():
 		var o := gua.obor[i]
@@ -389,16 +258,6 @@ func _nyalakan_obor(i: int) -> void:
 	layar.umumkan("Obor %d dari 3 menyala" % n, FAKTA[i], 6.0)
 	if n == gua.obor.size():
 		_buka_gerbang(0)
-
-func _buka_gerbang(i: int) -> void:
-	if suara != null:
-		suara.bunyi("gerbang", -2.0, 0.8)
-	kamera.guncang(0.45)
-	var tw := create_tween()
-	tw.tween_method(func(f: float) -> void: gua.buka_pintu(i, f), 0.0, 1.0, 1.8).set_trans(Tween.TRANS_SINE)
-	await tw.finished
-	if aktif:
-		_atur_batas()
 
 func _jatuhkan_batu(dt: float, a: float, b: float, jeda: float) -> void:
 	if letak.x < a or letak.x > b:
@@ -487,7 +346,7 @@ func _batu_mendarat(d: Dictionary) -> void:
 		_terpental(ke)
 
 func _terpental(ke: Vector3) -> void:
-	ulang["batu"] = int(ulang["batu"]) + 1
+	ulang["batu"] = int(ulang.get("batu", 0)) + 1
 	pemain.velocity = ke * 4.0 + Vector3.UP * 3.4
 	pemain.reaksi("terkejut", 1.2)
 	pemain.lakukan("tersandung")
@@ -598,7 +457,7 @@ func _misi_banjir(dt: float, pos: Vector3) -> void:
 	if letak.x > float(s["bah_b"]):
 		_tamatkan()
 	elif air > pos.y + DALAM_TERSUSUL:
-		_ulang("banjir")
+		_ulangi("banjir")
 
 func _mulai_banjir() -> void:
 	air_naik = true
@@ -612,7 +471,7 @@ func _mulai_banjir() -> void:
 		suara.bunyi("gerbang", -2.0, 0.6)
 		suara.bunyi("suara_kaget", -4.0, 1.0, "Suara")
 	layar.umumkan("Dinding jebol, air masuk!", "Lari ke atas menuju cahaya. Lompati batu di jalan.", 3.5)
-	if int(ulang["banjir"]) == 0:
+	if int(ulang.get("banjir", 0)) == 0:
 		_adegan_banjir()
 
 func _adegan_banjir() -> void:
@@ -639,89 +498,10 @@ func _adegan_banjir() -> void:
 	kamera.ikuti(pemain, kamera.global_transform, atan2(-m.x, -m.z), 0.5)
 	sibuk = false
 
-func _ulang(sebab: String) -> void:
-	sibuk = true
-	ulang[sebab] = int(ulang[sebab]) + 1
-	pemain.terkunci = true
-	pemain.pengali_laju = 1.0
-	if suara != null:
-		suara.bunyi("cipratan", -3.0, 0.8)
-		suara.bunyi("suara_yah", -5.0, 1.0, "Suara")
-	var tw := create_tween()
-	tw.tween_method(layar.gelap, 0.0, 1.0, 0.4)
-	await tw.finished
-	if not aktif:
-		return
-	for i in gua.papan.size():
-		_pulihkan_papan(i)
-	for b in gua.bongkah:
-		_simpan_bongkah(b)
-	if sebab == "banjir":
-		air_naik = false
-		gua.bah.visible = false
-		laju_air = maxf(laju_air * 0.85, LAJU_AIR_MIN)
-	_letakkan(titik_cek, 0.05)
-	pemain.reaksi("kecewa", 1.2)
-	sibuk = false
-	var tw2 := create_tween()
-	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.5)
-	if sebab == "banjir":
-		layar.umumkan("Ayo coba lagi", "Air kini naik lebih pelan. Terus maju dan lompati batu yang menghalangi.", 4.0)
-	elif titik_cek > float(gua.s["tepi_a"]):
-		layar.umumkan("Ayo coba lagi", "Tunggu batu mendekat ke tengah, lalu lompat sambil berlari.", 4.0)
-	else:
-		layar.umumkan("Ayo coba lagi", "Papan runtuh sesaat setelah diinjak. Lari lurus tanpa berhenti sampai tiang batu.", 4.0)
-
-func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	return {} if antrean.is_empty() else antrean.pop_back()
-
-func _buka_kotak(i: int) -> void:
-	kotak[i].ambil()
-	kotak[i].sisa_muncul = INF
-	if suara != null:
-		suara.bunyi("kotak_pecah", -4.0)
-	_tanya("Kotak Pertanyaan %d dari %d" % [i + 1, kotak.size()], "gua.kotak%d" % (i + 1), Callable())
-
-func _tanya(judul: String, kunci: String, lanjut: Callable) -> void:
-	setelah_soal = lanjut
-	kunci_soal = kunci
-	var s := _ambil_soal()
-	if s.is_empty():
-		if lanjut.is_valid():
-			lanjut.call()
-		return
-	sibuk = true
-	pemain.terkunci = true
-	pemain.velocity = Vector3.ZERO
-	pemain.ekspresi = "fokus"
-	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_SOAL, kunci))
-	panel.tampil(s, judul)
-
-func _saat_dijawab(benar: bool) -> void:
-	if not aktif or not sibuk or pemain == null:
-		return
-	jawab_soal += 1
-	if benar:
-		jawab_benar += 1
-	petualangan.catat_jawaban(benar)
-	petualangan.tambah_xp(Petualangan.bagian(XP_SOAL, panel.salah_kali), kunci_soal)
-	layar.xp(petualangan.xp)
-	pemain.ekspresi = "santai"
-	pemain.reaksi("gembira", 1.8)
-	pemain.terkunci = false
-	sibuk = false
-	if suara != null:
-		suara.bunyi("suara_yey", -5.0, 1.0, "Suara")
-	if setelah_soal.is_valid():
-		setelah_soal.call()
-
 func _tamatkan() -> void:
 	sibuk = true
 	air_naik = false
-	petualangan.tambah_xp(XP_MISI, kunci_misi(4))
+	petualangan.tambah_xp(XP_MISI, kunci_misi("gua", 4))
 	pemain.pengali_laju = 1.0
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
@@ -756,19 +536,5 @@ func _tamatkan() -> void:
 		adegan.batal()
 		return
 	adegan.selesai()
-	petualangan.tambah_xp(XP_SELESAI, "gua.selesai")
-	petualangan.capai("gua")
-	layar.xp(petualangan.xp)
-	pemain.reaksi("gembira", 3.0)
-	tamat = true
-	sibuk = false
-	selesai.emit()
+	_catat_tamat()
 
-func _kabut(pekat: float) -> void:
-	var w := get_viewport().get_camera_3d()
-	if w == null:
-		return
-	for n in get_tree().root.find_children("*", "WorldEnvironment", true, false):
-		var env := (n as WorldEnvironment).environment
-		if env != null and env.background_mode == Environment.BG_COLOR:
-			env.fog_density = pekat

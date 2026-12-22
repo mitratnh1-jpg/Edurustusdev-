@@ -98,12 +98,13 @@ func _physics_process(dt: float) -> bool:
 				var p := Petualangan.muat()
 				cek(p.babak == "gua", "babak gua tersimpan")
 				cek(p.xp >= 100 + 5 * BabGua.XP_MISI + BabGua.XP_SELESAI, "pengalaman gua tersimpan (%d)" % p.xp)
-				cek(BabGua.misi_tersimpan(p) == 5, "kelima misi tercatat")
+				cek(BabGua.misi_tersimpan(p, "gua") == 5, "kelima misi tercatat")
 				cek(soal >= 4, "empat pertanyaan dijawab (%d)" % soal)
 				cek(luar_maks < 0.4, "pemain tidak menembus dinding (%.2f m)" % luar_maks)
 				cek(uji_banjir and b.laju_air < BabGua.LAJU_AIR, "tersusul air mengulang misi dengan air lebih pelan")
 				cek(uji_jatuh, "jatuh ke jurang mengulang dari titik lanjut")
-				main.layar.tombol_lanjut.pressed.emit()
+				cek(main.layar.tombol_lanjut.text == "Lanjutkan" and main.layar.tombol_kedua.visible, "akhir gua menawarkan Bab 7 atau kembali ke pulau")
+				main.layar.tombol_kedua.pressed.emit()
 				tahap = 4
 				waktu = 0.0
 			elif waktu > 10.0:
@@ -182,7 +183,7 @@ func _main(_dt: float) -> void:
 				return
 			if not uji_banjir:
 				main.layar.stik_arah = Vector2.ZERO
-				if int(b.ulang["banjir"]) > 0:
+				if int(b.ulang.get("banjir", 0)) > 0:
 					uji_banjir = true
 				return
 			_tuju(l.titik(sx + 2.5))
@@ -201,7 +202,7 @@ func _jurang(k: KarakterJalan, sx: float, s: Dictionary) -> void:
 			_tuju(l.titik(sx + 2.0))
 		else:
 			main.layar.stik_arah = Vector2.ZERO
-		if int(b.ulang["jatuh"]) > 0:
+		if int(b.ulang.get("jatuh", 0)) > 0:
 			cek(l.proyeksi(k.global_position).x < float(s["tepi_a"]), "papan jembatan runtuh kalau diam")
 			uji_jatuh = true
 		return
