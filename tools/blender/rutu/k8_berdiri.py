@@ -22,6 +22,7 @@ BAHU = 0.27
 PINGGUL = 0.12
 Z_BAHU = 0.95
 Z_PINGGUL = 0.56
+BATAS_LENGAN = 0.765
 
 tor = rbox('t', (0.46, 0.3, 0.4), (0, Y, 0.8), shirt, None, w=0.12, cname=CD, lv=0)
 sh = [sphere(f'sh{s}', 0.11, (s * 0.24, Y - 0.02, Z_BAHU), (1, 1, 1), shirt, 16) for s in (-1, 1)]
@@ -38,6 +39,8 @@ for s, nm in ((-1, 'L'), (1, 'R')):
         sphere(f'th{nm}', 0.028, (s * 0.28, Y - 0.12, 0.55), (1, 1.3, 1), skin, 12),
     ]
     a = join(lengan, f'DR_Arm_{nm}'); remesh(a, 0.01)
+    a.data.materials.clear(); a.data.materials.append(shirt); a.data.materials.append(skin)
+    for p in a.data.polygons: p.material_index = 1 if (a.matrix_world @ p.center).z < BATAS_LENGAN else 0
     lb = sphere(f'DR_Arm_Badge_{nm}', 0.04, (s * 0.395, Y - 0.02, 0.88), (0.3, 1, 1), badge, 12)
     xk = s * PINGGUL
     kaki_celana = tubev(f'kc{nm}', [(xk, Y, Z_PINGGUL + 0.04), (xk, Y, 0.47), (xk, Y, 0.4)], 0.105, bottom, CD)

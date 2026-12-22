@@ -33,7 +33,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
   - Jawaban benar memberi XP. Jawaban yang belum tepat memberi petunjuk dan kesempatan mencoba lagi.
   - Detail teknis ada di bagian "Kuis lintas mata pelajaran" di bawah.
 - **Progres.** `Petualangan` menyimpan babak, XP, koin, dan artefak di `user://petualangan.json`. Pemain melanjutkan dari babak terakhir.
-- **Kontrol.** Satu stik kiri untuk bergerak, tombol aksi kontekstual ("Lompat", "Naik Perahu", "Periksa"), keyboard WASD atau panah plus Spasi dan E.
+- **Kontrol.** Satu stik kiri untuk bergerak, tombol aksi kontekstual ("Lompat", "Naik Perahu", "Periksa"), keyboard WASD atau panah plus Spasi dan F. Gamepad dan daftar lengkap ada di `docs/GREENWAY-3D-KONTROL.md`.
 
 ## Dampak ke server dan database
 

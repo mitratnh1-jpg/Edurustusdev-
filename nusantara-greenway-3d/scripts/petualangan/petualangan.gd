@@ -5,7 +5,6 @@ const BERKAS := "user://petualangan.json"
 const BERKAS_TULIS := "user://petualangan.tulis.json"
 const BERKAS_CADANGAN := "user://petualangan.cadangan.json"
 const BABAK := ["balap", "candi", "dermaga", "sungai", "laut", "pulau"]
-const NAMA_KARAKTER := {"rutu": "RUTU", "kira": "KIRA", "arka": "ARKA", "dina": "DINA"}
 const BATAS_ANGKA := 1000000
 const BATAS_SUMBER := 200
 const PENGETAHUAN_TEPAT := 10
@@ -20,6 +19,7 @@ var xp_dasar := 0
 var xp_sumber: Dictionary = {}
 var tepat := 0
 var dibantu := 0
+var adegan: Array[String] = []
 
 static func _angka(v: Variant) -> int:
 	if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
@@ -47,8 +47,7 @@ static func muat() -> Petualangan:
 	var b := _teks(d.get("babak"), "balap")
 	p.babak = b if BABAK.has(b) else "balap"
 	p.koin = _angka(d.get("koin"))
-	var k := _teks(d.get("karakter"), "rutu")
-	p.karakter = k if NAMA_KARAKTER.has(k) else "rutu"
+	p.karakter = DaftarKarakter.sah(_teks(d.get("karakter"), DaftarKarakter.BAWAAN))
 	if typeof(d.get("artefak")) == TYPE_ARRAY:
 		for a: Variant in d["artefak"]:
 			if typeof(a) == TYPE_STRING and not p.artefak.has(a):
@@ -60,6 +59,10 @@ static func muat() -> Petualangan:
 				p.xp_sumber[kunci] = _angka(d["xp_sumber"][kunci])
 	else:
 		p.xp_dasar = _angka(d.get("xp"))
+	if typeof(d.get("adegan")) == TYPE_ARRAY:
+		for a: Variant in d["adegan"]:
+			if typeof(a) == TYPE_STRING and not p.adegan.has(a) and p.adegan.size() < BATAS_SUMBER:
+				p.adegan.append(a)
 	p.tepat = _angka(d.get("tepat"))
 	p.dibantu = _angka(d.get("dibantu"))
 	p._jumlahkan()
@@ -75,7 +78,7 @@ func simpan() -> void:
 	var f := FileAccess.open(BERKAS_TULIS, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "tepat": tepat, "dibantu": dibantu}))
+	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "tepat": tepat, "dibantu": dibantu, "adegan": adegan}))
 	f.close()
 	var arah := DirAccess.open("user://")
 	if arah == null:
@@ -90,6 +93,14 @@ func capai(b: String) -> bool:
 	babak = b
 	simpan()
 	return true
+
+func pernah(id: String) -> bool:
+	return adegan.has(id)
+
+func catat_adegan(id: String) -> void:
+	if not adegan.has(id):
+		adegan.append(id)
+		simpan()
 
 func _jumlahkan() -> void:
 	xp = xp_dasar

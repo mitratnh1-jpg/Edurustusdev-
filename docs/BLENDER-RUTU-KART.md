@@ -94,4 +94,22 @@ Kepala, rambut, dan bagian wajah sama persis dengan versi kart.
 | `DR_Arm_L`, `DR_Arm_R` | bahu | Lengan dan lencana lengan |
 | `DR_Leg_L`, `DR_Leg_R` | pinggul | Kaki dan sepatu |
 
+Batas lengan kemeja ada di `BATAS_LENGAN`. Wajah lengan di bawah batas itu memakai bahan kulit, karena remesh pernah membuat seluruh lengan ikut putih seperti kemeja.
+
 Ekspornya `rutu_<warna>_berdiri.glb`, sekitar 17–18 ribu segitiga dan 430–470 KB. Tinggi 2,3 m di Blender, dipakai dengan skala 0,9 di Godot.
+
+## Pasangan karakter: TARI, BAYU, LARAS
+
+Tiap jenjang punya dua karakter. Yang baru memakai palet dan badan pasangannya, hanya kepala, rambut, alis, dan bulu mata yang dibuat sendiri di `k4_pengemudi.py`.
+
+| Kode | Nama | Jenjang | Dasar | Rambut |
+|---|---|---|---|---|
+| `biru_p` | TARI | SD | `biru` (RUTU) | dua kuncir, ikat kuning |
+| `pink_l` | BAYU | SMP | `pink` (KIRA) | belah samping |
+| `merah_p` | LARAS | SMA/SMK | `merah` (ARKA) | panjang, bando merah |
+
+Pakai kode itu di `RUTU_KARAKTER`. `RUTU_LIHAT=face,f34` membatasi sudut yang dirender. `pemilih.py keluaran.png <tahap> <sudut,...> <karakter ...>` menyusun hasil render beberapa karakter berdampingan.
+
+Game hanya menyimpan versi berdiri dari ketiganya. Saat naik kart, `KartModel` mengambil kart pasangannya lalu menukar `DR_HeadPivot` dengan kepala dari versi berdiri. Cara ini menghemat unduhan karena badan dan kart sama persis.
+
+`potret.py` merender potret menu dan papan peringkat dari `k5_<kode>.blend` (320 px, lalu diperkecil ke 256 px WebP). `RUTU_HIJAU=1` dengan `RUTU_KARAKTER=pink` membuat potret DINA.

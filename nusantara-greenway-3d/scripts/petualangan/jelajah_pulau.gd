@@ -227,13 +227,19 @@ func periksa(i: int) -> void:
 	pemain.ekspresi = "terkejut"
 	if kamera != null:
 		kamera.sorot(Transform3D(Basis(), d["kamera"]).looking_at(d["lihat"], Vector3.UP), 1.3)
+	pemain.lakukan("tunjuk", d["lihat"])
 	if suara != null:
 		suara.bunyi("gerbang", -6.0, 1.15)
 	if layar != null:
 		layar.umumkan("%d. %s" % [i + 1, d["judul"]], d["fakta"], 6.5)
-	await get_tree().create_timer(3.2).timeout
+	var adegan := Adegan.mulai(self, "pulau.keping%d" % i, petualangan, kamera)
+	await adegan.tunggu(3.2)
 	if not aktif or titik_aktif != i:
+		adegan.batal()
 		return
+	adegan.selesai()
+	if adegan.dilewati and layar != null:
+		layar.waktu_spanduk = 0.0
 	if pemain != null:
 		pemain.ekspresi = "fokus"
 	var s := _ambil_soal()
@@ -284,12 +290,15 @@ func _buka_gua() -> void:
 		layar.umumkan("Pintu batu bergetar...", "Tiga keping pengetahuan sudah terkumpul. Gua Terlarang terbuka!", 5.0)
 	if suara != null:
 		suara.bunyi("gerbang", -2.0, 0.7)
-	await get_tree().create_timer(1.4).timeout
+	var adegan := Adegan.mulai(self, "pulau.buka_gua", petualangan, kamera)
+	await adegan.tunggu(1.4)
 	var tw := create_tween()
 	tw.tween_method(pulau.buka_gua, 0.0, 1.0, 2.4).set_trans(Tween.TRANS_SINE)
-	await tw.finished
+	await adegan.tuntas(tw)
 	if not aktif:
+		adegan.batal()
 		return
+	adegan.selesai()
 	gua_terbuka = true
 	penanda[3].visible = true
 	if suara != null:
@@ -321,15 +330,16 @@ func _tamatkan() -> void:
 	if layar != null:
 		layar.tujuan("")
 		layar.umumkan("Masuk ke Gua Terlarang...", "Udara di dalam gua terasa dingin dan lembap.", 3.0)
-	await get_tree().create_timer(1.5).timeout
-	if not aktif:
-		return
-	if layar != null:
+	var adegan := Adegan.mulai(self, "pulau.masuk_gua", petualangan, kamera)
+	await adegan.tunggu(1.5)
+	if aktif and layar != null:
 		var tw := create_tween()
 		tw.tween_method(layar.gelap, 0.0, 1.0, 1.0)
-		await tw.finished
+		await adegan.tuntas(tw)
 	if not aktif:
+		adegan.batal()
 		return
+	adegan.selesai()
 	if pemain != null:
 		pemain.arah_paksa = Vector3.ZERO
 		pemain.velocity = Vector3.ZERO

@@ -2,7 +2,6 @@ class_name KartModel
 extends Node3D
 
 const FOLDER := "res://assets/models/rapat/"
-const BERKAS := {"rutu": "rutu_biru", "kira": "rutu_pink", "arka": "rutu_merah", "dina": "rutu_hijau"}
 const JARI_BELAKANG := 0.3
 const JARI_DEPAN := 0.28
 const SUMBU_SETIR := Vector3(0.0, 0.766, 0.643)
@@ -30,17 +29,36 @@ var target_pegas: Array[float] = []
 var wajah := WajahRutu.new()
 
 static func tersedia(id: String) -> bool:
-	return BERKAS.has(id) and ResourceLoader.exists(FOLDER + BERKAS[id] + ".scn")
+	return DaftarKarakter.ada(id) and ResourceLoader.exists(_jalur(id, "kart"))
+
+static func _jalur(id: String, bagian: String) -> String:
+	return FOLDER + str(DaftarKarakter.ambil(id, bagian)) + ".scn"
+
+func _ganti_kepala() -> void:
+	if not DaftarKarakter.ambil(sheet, "kepala") or not ResourceLoader.exists(_jalur(sheet, "berdiri")):
+		return
+	var lama := akar.find_child("DR_HeadPivot", true, false) as Node3D
+	var sumber := (load(_jalur(sheet, "berdiri")) as PackedScene).instantiate()
+	var baru := sumber.find_child("DR_HeadPivot", true, false) as Node3D
+	var induk := lama.get_parent()
+	baru.get_parent().remove_child(baru)
+	baru.owner = null
+	baru.transform = lama.transform
+	induk.remove_child(lama)
+	lama.free()
+	sumber.free()
+	induk.add_child(baru)
 
 func _init(id := "rutu") -> void:
 	sheet = id
 
 func _ready() -> void:
-	var paket: PackedScene = load(FOLDER + BERKAS[sheet] + ".scn")
+	var paket: PackedScene = load(_jalur(sheet, "kart"))
 	if paket == null:
 		return
 	akar = paket.instantiate()
 	add_child(akar)
+	_ganti_kepala()
 	for n in ["SM_Wheel_FL", "SM_Wheel_FR", "SM_Wheel_RL", "SM_Wheel_RR"]:
 		var r := akar.find_child(n, true, false) as Node3D
 		if r == null:

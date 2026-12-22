@@ -13,6 +13,7 @@ var sasaran: KarakterJalan
 var yaw := 0.0
 var pitch := SUDUT_TURUN
 var putar_manual := 0.0
+var angguk_manual := 0.0
 var tunda_ikut := 0.0
 var baur := 1.0
 var dari := Transform3D.IDENTITY
@@ -57,6 +58,11 @@ func sorot(tujuan: Transform3D, durasi := 1.2) -> void:
 	baur = 0.0
 	lama_baur = maxf(durasi, 0.01)
 
+func tuntaskan() -> void:
+	baur = 1.0
+	if sorotan:
+		global_transform = paku
+
 func putar(dx: float, dy := 0.0) -> void:
 	yaw -= dx
 	pitch = clampf(pitch + dy, PITCH_MIN, PITCH_MAKS)
@@ -72,6 +78,8 @@ func _process(dt: float) -> void:
 	tunda_ikut = maxf(tunda_ikut - dt, 0.0)
 	if putar_manual != 0.0:
 		putar(putar_manual * 2.2 * dt)
+	if angguk_manual != 0.0:
+		putar(0.0, angguk_manual * 0.8 * dt)
 	var v := Vector3(sasaran.velocity.x, 0, sasaran.velocity.z)
 	if tunda_ikut <= 0.0 and v.length() > 1.5:
 		var belakang := atan2(-v.x, -v.z)

@@ -521,6 +521,7 @@ func _terpental(jenis: String, arah_keluar: Vector3, kuat: float, naik: float, w
 		arah_keluar = Vector3.FORWARD
 	pemain.velocity = arah_keluar.normalized() * kuat + Vector3.UP * naik
 	pemain.reaksi(wajah, 1.2)
+	pemain.lakukan("tersandung")
 	pemain.wajah.goyang(0.8)
 	jeda_kena = 1.0
 	kena[jenis] = int(kena[jenis]) + 1

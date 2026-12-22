@@ -2,7 +2,6 @@ class_name AudioManager
 extends Node
 
 const FOLDER := "res://assets/audio/"
-const NADA_SUARA := {"rutu": 1.0, "arka": 0.86, "kira": 1.2, "dina": 1.13}
 const SUARA_REAKSI := {
 	"aduh": "suara_aduh",
 	"kaget": "suara_kaget",
@@ -175,7 +174,7 @@ func _saat_reaksi(jenis: String, k: KartController) -> void:
 	var nama: String = SUARA_REAKSI.get(jenis, "")
 	if nama == "":
 		return
-	var nada: float = float(NADA_SUARA.get(k.sheet, 1.0)) * randf_range(0.96, 1.04)
+	var nada: float = float(DaftarKarakter.ambil(k.sheet, "nada")) * randf_range(0.96, 1.04)
 	if k == kart:
 		bunyi(nama, -3.0, nada, "Suara")
 	elif kart != null and k.global_position.distance_to(kart.global_position) < 28.0:

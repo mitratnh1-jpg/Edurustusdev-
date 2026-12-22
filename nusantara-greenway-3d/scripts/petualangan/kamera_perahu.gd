@@ -45,6 +45,8 @@ func _process(dt: float) -> void:
 	tunda_ikut = maxf(tunda_ikut - dt, 0.0)
 	if putar_manual != 0.0:
 		putar(putar_manual * 2.2 * dt)
+	if angguk_manual != 0.0:
+		putar(0.0, angguk_manual * 0.8 * dt)
 	var laju := perahu.kecepatan.length()
 	if tunda_ikut <= 0.0:
 		var belakang := perahu.yaw + PI

@@ -4,12 +4,15 @@ extends CharacterBody3D
 const AMBANG_DRIFT := 0.5
 const BOOST_KECIL := 1.1
 const BOOST_BESAR := 2.0
+const JEDA_PULIH := 1.0
 
 var stats := KartStats.new()
 var kontrol := DriveInput.new()
 var visual: Node3D
 var sheet := ""
 var ai: RivalController
+var cari_pulih := Callable()
+var jeda_pulih := 0.0
 var terkunci := false
 var nama := "Kamu"
 var heading := 0.0
@@ -83,6 +86,16 @@ func tempatkan(t: Transform3D, arah: float) -> void:
 	muatan_drift = 0.0
 	waktu_boost = 0.0
 	dorongan = Vector3.ZERO
+
+func pulihkan() -> void:
+	if terkunci or jeda_pulih > 0.0:
+		return
+	jeda_pulih = JEDA_PULIH
+	if cari_pulih.is_valid():
+		var titik: Array = cari_pulih.call()
+		tempatkan(titik[0], titik[1])
+	else:
+		tempatkan(transform_awal, heading)
 
 func terima_benturan(dv: Vector3, titik: Vector3) -> void:
 	var maju := Vector3(-sin(heading), 0.0, -cos(heading))
@@ -162,8 +175,9 @@ func _physics_process(dt: float) -> void:
 		kecepatan = 0.0
 		velocity.x = 0.0
 		velocity.z = 0.0
-	if ai == null and Input.is_action_just_pressed("reset") or global_position.y < transform_awal.origin.y - 40.0:
-		tempatkan(transform_awal, heading)
+	jeda_pulih = maxf(jeda_pulih - dt, 0.0)
+	if ai == null and not PengawasInput.sibuk() and Input.is_action_just_pressed("reset") or global_position.y < transform_awal.origin.y - 40.0:
+		pulihkan()
 	waktu_boost = maxf(waktu_boost - dt, 0.0)
 	waktu_benturan = maxf(waktu_benturan - dt, 0.0)
 	jeda_reaksi = maxf(jeda_reaksi - dt, 0.0)

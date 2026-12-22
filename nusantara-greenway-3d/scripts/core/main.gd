@@ -1,7 +1,5 @@
 extends Node3D
 
-const SHEET_RIVAL := {"rutu": ["kira", "arka", "dina"], "kira": ["rutu", "arka", "dina"], "arka": ["rutu", "kira", "dina"]}
-const NAMA := {"rutu": "RUTU", "kira": "KIRA", "arka": "ARKA", "dina": "DINA"}
 const FAKTOR_RIVAL := [1.0, 0.95, 0.9]
 const JALUR_RIVAL := [3.5, 0.0, -3.5]
 const GRID_RIVAL := [12, 9, 5]
@@ -20,6 +18,7 @@ var tabrakan: KartTabrakan
 var kuis: KuisBalap
 var kuis_aktif := true
 var intro_aktif := true
+var adegan_intro: Adegan
 var lajur: LajurTurbo
 var efek: EfekBenturan
 var dunia_siap := false
@@ -50,7 +49,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(func() -> void: Tema.sesuaikan_layar(get_window()))
 	JedaWeb.pasang(self)
 	KualitasAdaptif.pasang(self)
-	DriveInput.daftarkan_aksi()
+	PengawasInput.pasang(self)
 	_siapkan_lingkungan()
 	trek = TrackBuilder.new()
 	add_child(trek)
@@ -167,11 +166,12 @@ func lanjutkan_petualangan() -> void:
 	if not simpanan.bisa_dilanjutkan():
 		return
 	intro_aktif = false
-	var id := simpanan.karakter if NAMA.has(simpanan.karakter) else "rutu"
+	var id := DaftarKarakter.sah(simpanan.karakter)
 	mulai_balapan(id)
 	mulai_petualangan(simpanan.babak)
 
 func _bersihkan_balapan() -> void:
+	_tutup_adegan_intro()
 	get_tree().paused = false
 	_bersihkan_jalan()
 	for n in [kamera, hud, sentuh, race, suara, kuis]:
@@ -194,15 +194,19 @@ func _buat_kart(sheet: String, nama: String, indeks: int, sisi: float) -> KartCo
 	var k := KartController.new()
 	k.sheet = sheet
 	k.nama = nama
-	k.stats = KartStats.dari_berkas("res://data/kart_stats/%s.json" % sheet)
+	k.stats = KartStats.dari_berkas("res://data/kart_stats/%s.json" % DaftarKarakter.dasar(sheet))
 	add_child(k)
-	var maju := trek.teruskan(indeks)
-	var posisi := trek.titik[indeks] + trek.kanan(indeks) * sisi + Vector3.UP * 1.2
-	k.tempatkan(Transform3D(Basis(), posisi), atan2(-maju.x, -maju.z))
+	var awal := _titik_lintasan(indeks, sisi, 1.2)
+	k.tempatkan(awal[0], awal[1])
 	karts.append(k)
 	tabrakan.daftarkan(k)
 	k.benturan.connect(_saat_benturan.bind(k))
 	return k
+
+func _titik_lintasan(indeks: int, sisi: float, naik: float) -> Array:
+	var maju := trek.teruskan(indeks)
+	var posisi := trek.titik[indeks] + trek.kanan(indeks) * sisi + Vector3.UP * naik
+	return [Transform3D(Basis(), posisi), atan2(-maju.x, -maju.z)]
 
 func mulai_balapan(id: String) -> void:
 	if menu != null:
@@ -218,15 +222,16 @@ func mulai_balapan(id: String) -> void:
 	race.siapkan(trek, 3)
 	race.balapan_mulai.connect(func() -> void: KualitasAdaptif.mulai_jaga())
 	kart = _buat_kart(id, "Kamu", 14, -3.5)
-	race.tambah(kart, "Kamu (%s)" % NAMA[id], id, 14)
-	var rival: Array = SHEET_RIVAL[id]
+	race.tambah(kart, "Kamu (%s)" % DaftarKarakter.nama(id), id, 14)
+	kart.cari_pulih = func() -> Array: return _titik_lintasan(race.pemain().idx, 0.0, 0.6)
+	var rival: Array = DaftarKarakter.rival(id)
 	for i in rival.size():
 		var indeks: int = GRID_RIVAL[i]
-		var rk := _buat_kart(rival[i], NAMA[rival[i]], indeks, JALUR_RIVAL[i])
+		var rk := _buat_kart(rival[i], DaftarKarakter.nama(rival[i]), indeks, JALUR_RIVAL[i])
 		rk.ai = RivalController.new(trek, FAKTOR_RIVAL[i], JALUR_RIVAL[i] * 0.6)
 		rk.ai.idx = indeks
 		rk.ai.lawan = karts
-		race.tambah(rk, NAMA[rival[i]], rival[i], indeks)
+		race.tambah(rk, DaftarKarakter.nama(rival[i]), rival[i], indeks)
 		var rig_rival := rk.visual as KartRig
 		if rig_rival != null and rig_rival.model != null:
 			rig_rival.model.tanpa_bayangan()
@@ -248,6 +253,7 @@ func mulai_balapan(id: String) -> void:
 	sentuh = TouchControls.new()
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
+	sentuh.pulih.connect(func() -> void: kart.pulihkan())
 	race.pemain_selesai.connect(func() -> void:
 		kart.ai = RivalController.new(trek, 0.8, 0.0)
 		sentuh.kemudi(false))
@@ -286,10 +292,14 @@ func mulai_balapan(id: String) -> void:
 		kamera.mulai_intro(4.2, pusat, atan2(maju.z, maju.x))
 		hud.mode_intro(true, Istilah.bab("balap"), "Sirkuit Sawah & Samudra  ·  %d %s" % [race.jumlah_putaran, Istilah.PUTARAN])
 		kamera.intro_selesai.connect(_saat_intro_selesai, CONNECT_ONE_SHOT)
+		adegan_intro = Adegan.mulai(self, "balap.pembuka", null)
+		adegan_intro.tampilkan_tombol()
+		adegan_intro.lewat.connect(kamera.lewati_intro)
 	else:
 		race.mulai_hitung_mundur(3.0)
 
 func _saat_intro_selesai() -> void:
+	_tutup_adegan_intro()
 	if hud != null:
 		hud.mode_intro(false)
 	if sentuh != null:
@@ -297,10 +307,15 @@ func _saat_intro_selesai() -> void:
 	if race != null:
 		race.mulai_hitung_mundur(3.0)
 
+func _tutup_adegan_intro() -> void:
+	if is_instance_valid(adegan_intro):
+		adegan_intro.batal()
+	adegan_intro = null
+
 func _input(event: InputEvent) -> void:
 	if kamera == null or not kamera.intro_berjalan():
 		return
-	var tekan: bool = (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)
+	var tekan: bool = (event is InputEventJoypadButton and event.pressed) or (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)
 	if tekan:
 		kamera.lewati_intro()
 		get_viewport().set_input_as_handled()
@@ -603,13 +618,13 @@ func _mulai_balap_sungai() -> void:
 	babak_sungai.perahu.visible = false
 	KualitasAdaptif.atur_bayangan_dekat(false, get_viewport())
 	Pemanasan.jalankan(self, kamera_jalan)
-	var rival: Array = SHEET_RIVAL.get(sheet_pemain, ["kira", "arka", "dina"])
+	var rival: Array = DaftarKarakter.rival(sheet_pemain)
 	balap_sungai.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, sheet_pemain, rival)
 	if not balap_sungai.selesai.is_connected(_saat_balap_sungai_selesai):
 		balap_sungai.selesai.connect(_saat_balap_sungai_selesai)
 	var tw2 := create_tween()
 	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.5)
-	layar.umumkan(Istilah.bab("sungai"), "Stik atas = gas, kiri/kanan = belok. Kotak pertanyaan memberi %s. Kalau perahu tenggelam, tahap diulang." % Istilah.TENAGA, 6.0)
+	layar.umumkan(Istilah.bab("sungai"), "%s Kotak pertanyaan memberi %s. Kalau perahu tenggelam, tahap diulang." % [PengawasInput.cara_perahu(), Istilah.TENAGA], 6.0)
 
 func _saat_balap_sungai_selesai(peringkat: int) -> void:
 	await get_tree().create_timer(4.0).timeout
@@ -619,7 +634,7 @@ func _saat_balap_sungai_selesai(peringkat: int) -> void:
 	var baris := ""
 	for n in urut.size():
 		var i := balap_sungai.perahu.find(urut[n])
-		var nama := "Kamu" if urut[n] == balap_sungai.pemain else String(BalapSungai.NAMA.get(balap_sungai.sheet[i], balap_sungai.sheet[i]))
+		var nama := "Kamu" if urut[n] == balap_sungai.pemain else DaftarKarakter.nama(balap_sungai.sheet[i]).capitalize()
 		baris += "%d. %s\n" % [n + 1, nama]
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban tepat langsung: %d  ·  setelah petunjuk: %d\n%s\n\nBerikutnya: %s. Naik Kapal Ekspedisi Nusantara, bantu kapten dan awak kapal, hadapi badai, dan seberangi laut sejauh hampir 2 km ke Pulau Rahasia." % [Istilah.bab("sungai"), peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.salah, petualangan.ringkasan(), Istilah.bab("laut")])
 	if not layar.lanjut_ditekan.is_connected(_mulai_babak_laut):

@@ -5,15 +5,14 @@ signal dipilih(id: String)
 signal lanjutkan
 signal baru
 
+const LEBAR_KARTU := 152.0
+
 var kuis_aktif := true
 var konfirmasi: Control
 var ringkas := false
-
-const DAFTAR := [
-	{"id": "rutu", "nama": "RUTU", "jenjang": "SD", "ciri": "Seimbang, mudah dikendalikan", "warna": Color("38bdf8")},
-	{"id": "kira", "nama": "KIRA", "jenjang": "SMP", "ciri": "Paling cepat dan lincah", "warna": Color("f472b6")},
-	{"id": "arka", "nama": "ARKA", "jenjang": "SMA/SMK", "ciri": "Berat dan stabil", "warna": Color("f87171")},
-]
+var kartu: Array[Button] = []
+var tombol_lanjut: Button
+var tombol_batal: Button
 
 func _enter_tree() -> void:
 	JedaWeb.kabari_menu(true)
@@ -54,19 +53,20 @@ func _ready() -> void:
 		kolom.add_child(_teks(Istilah.PILIH_PEMBALAP, 19, Color(0.86, 0.91, 1.0)))
 	var baris := HBoxContainer.new()
 	baris.alignment = BoxContainer.ALIGNMENT_CENTER
-	baris.add_theme_constant_override("separation", 22)
+	baris.add_theme_constant_override("separation", 20)
 	kolom.add_child(baris)
-	for d in DAFTAR:
-		baris.add_child(_kartu(d))
+	for j: Dictionary in DaftarKarakter.JENJANG:
+		baris.add_child(_kelompok(j))
 	var simpanan := Petualangan.muat()
 	if simpanan.bisa_dilanjutkan():
 		var lanjut := Button.new()
 		lanjut.theme_type_variation = "TombolEmas"
-		lanjut.text = "%s: %s (%s)" % [Istilah.LANJUTKAN, simpanan.nama_lanjutan(), Petualangan.NAMA_KARAKTER.get(simpanan.karakter, simpanan.karakter)]
+		lanjut.text = "%s: %s (%s)" % [Istilah.LANJUTKAN, simpanan.nama_lanjutan(), DaftarKarakter.nama(simpanan.karakter)]
 		lanjut.custom_minimum_size = Vector2(0, 58)
 		lanjut.add_theme_font_size_override("font_size", 21)
 		lanjut.pressed.connect(func() -> void: lanjutkan.emit())
 		Tema.hidupkan(lanjut)
+		tombol_lanjut = lanjut
 		var ulang := Button.new()
 		ulang.theme_type_variation = "TombolMerah"
 		ulang.text = Istilah.PERJALANAN_BARU
@@ -88,6 +88,7 @@ func _ready() -> void:
 	info.custom_minimum_size = Vector2(600, 0)
 	kolom.add_child(info)
 	kolom.add_child(_teks("Gerbang pengetahuan wajib: 3 soal tiap putaran", 18, Color("fde68a")))
+	PengawasInput.daftar(tengah, func() -> Control: return tombol_lanjut if tombol_lanjut != null else kartu[0])
 
 func _tanya_baru() -> void:
 	if konfirmasi != null:
@@ -130,7 +131,8 @@ func _tanya_baru() -> void:
 		b.add_theme_font_size_override("font_size", 20)
 		deret.add_child(b)
 	Tema.muncul.call_deferred(kotak)
-	batal.grab_focus()
+	tombol_batal = batal
+	PengawasInput.daftar(konfirmasi, func() -> Control: return tombol_batal, _tutup_konfirmasi)
 
 func _tutup_konfirmasi() -> void:
 	if konfirmasi != null:
@@ -148,26 +150,45 @@ func _teks(isi: String, ukuran: int, warna: Color) -> Label:
 	l.add_theme_color_override("font_color", warna)
 	return l
 
-func _kartu(d: Dictionary) -> Button:
-	var warna: Color = d["warna"]
+func _kelompok(j: Dictionary) -> VBoxContainer:
+	var warna: Color = j["warna"]
+	var kolom := VBoxContainer.new()
+	kolom.add_theme_constant_override("separation", 4 if ringkas else 8)
+	var lencana := PanelContainer.new()
+	lencana.add_theme_stylebox_override("panel", Tema.gaya(Color(warna, 0.95), 13, Color(0, 0, 0, 0), 0, 0, 16, 2))
+	lencana.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lencana.add_child(Tema.judul(j["nama"], 19, Tema.TINTA))
+	kolom.add_child(lencana)
+	var pasangan := HBoxContainer.new()
+	pasangan.add_theme_constant_override("separation", 8)
+	kolom.add_child(pasangan)
+	for id: String in j["isi"]:
+		var k := _kartu(id, warna)
+		kartu.append(k)
+		pasangan.add_child(k)
+	kolom.add_child(_teks(j["ciri"], 18, Color(0.88, 0.93, 1.0)))
+	return kolom
+
+func _kartu(id: String, warna: Color) -> Button:
 	var tombol := Button.new()
+	tombol.name = id.capitalize()
 	tombol.theme_type_variation = "TombolKartu"
-	tombol.custom_minimum_size = Vector2(230, 252 if ringkas else 312)
-	tombol.pressed.connect(func() -> void: dipilih.emit(d["id"]))
+	tombol.custom_minimum_size = Vector2(LEBAR_KARTU, 184 if ringkas else 236)
+	tombol.pressed.connect(func() -> void: dipilih.emit(id))
 	Tema.hidupkan(tombol)
 	var isi := VBoxContainer.new()
 	isi.set_anchors_preset(Control.PRESET_FULL_RECT)
-	isi.offset_left = 14
-	isi.offset_right = -14
+	isi.offset_left = 8
+	isi.offset_right = -8
 	isi.offset_top = 6 if ringkas else 12
 	isi.offset_bottom = -8 if ringkas else -14
 	isi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	isi.alignment = BoxContainer.ALIGNMENT_CENTER
-	isi.add_theme_constant_override("separation", 2 if ringkas else 5)
+	isi.add_theme_constant_override("separation", 0 if ringkas else 4)
 	tombol.add_child(isi)
 	var gambar := TextureRect.new()
-	gambar.texture = load("res://assets/characters/%s-potret.webp" % d["id"])
-	gambar.custom_minimum_size = Vector2.ONE * (108.0 if ringkas else 160.0)
+	gambar.texture = load("res://assets/characters/%s-potret.webp" % id)
+	gambar.custom_minimum_size = Vector2.ONE * (104.0 if ringkas else 136.0)
 	gambar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gambar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gambar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -175,19 +196,12 @@ func _kartu(d: Dictionary) -> Button:
 	cahaya.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cahaya.show_behind_parent = true
 	cahaya.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cahaya.draw.connect(func() -> void: cahaya.draw_texture_rect(Tema.sorot(), Rect2(cahaya.size / 2.0 - Vector2(105, 100), Vector2(210, 200)), false, Color(warna, 0.6)))
+	cahaya.draw.connect(func() -> void: cahaya.draw_texture_rect(Tema.sorot(), Rect2(cahaya.size / 2.0 - Vector2(75, 75), Vector2(150, 150)), false, Color(warna, 0.6)))
 	gambar.add_child(cahaya)
 	isi.add_child(gambar)
-	var nama := Tema.judul(d["nama"], 28)
+	var nama := Tema.judul(DaftarKarakter.nama(id), 24)
 	nama.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nama.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	isi.add_child(nama)
-	var lencana := PanelContainer.new()
-	lencana.add_theme_stylebox_override("panel", Tema.gaya(Color(warna, 0.95), 13, Color(0, 0, 0, 0), 0, 0, 14, 2))
-	lencana.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lencana.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var jenjang := Tema.judul(d["jenjang"], 16, Tema.TINTA)
-	lencana.add_child(jenjang)
-	isi.add_child(lencana)
-	isi.add_child(_teks(d["ciri"], 17, Color(0.88, 0.93, 1.0)))
+	isi.add_child(_teks(DaftarKarakter.ambil(id, "jenis"), 16, Color(0.88, 0.93, 1.0)))
 	return tombol

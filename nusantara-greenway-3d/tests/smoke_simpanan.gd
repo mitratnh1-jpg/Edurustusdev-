@@ -18,7 +18,7 @@ func _initialize() -> void:
 	for teks: String in ["", "{", "null", "[]", "12", "{\"babak\":null,\"xp\":null,\"koin\":\"x\",\"artefak\":null,\"karakter\":null}", "{\"babak\":\"candi\",\"xp\":-5,\"artefak\":[null,3,\"a\",\"a\"],\"karakter\":\"zz\",\"xp_sumber\":{\"a\":null}}"]:
 		_tulis(Petualangan.BERKAS, teks)
 		var r := Petualangan.muat()
-		cek(r != null and r.xp == 0 and Petualangan.NAMA_KARAKTER.has(r.karakter) and Petualangan.BABAK.has(r.babak), "simpanan rusak tetap aman: %s" % teks.left(24))
+		cek(r != null and r.xp == 0 and DaftarKarakter.ada(r.karakter) and Petualangan.BABAK.has(r.babak), "simpanan rusak tetap aman: %s" % teks.left(24))
 	Petualangan.mulai_baru()
 	_tulis(Petualangan.BERKAS, "{\"babak\":\"laut\",\"xp\":321,\"koin\":2,\"artefak\":[\"keping_air\"],\"karakter\":\"kira\"}")
 	var p := Petualangan.muat()

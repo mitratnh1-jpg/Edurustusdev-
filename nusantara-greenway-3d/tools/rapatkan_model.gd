@@ -11,6 +11,7 @@ const HIJAU := {
 const LEMBUT := ["MAT_Skin", "MAT_Shirt", "MAT_Bottom", "MAT_Hair", "MAT_Sock", "MAT_Blush", "MAT_Tie"]
 const DAFTAR := [
 	["rutu_biru", "rutu_biru", {}], ["rutu_merah", "rutu_merah", {}], ["rutu_pink", "rutu_pink", {}], ["rutu_pink", "rutu_hijau", HIJAU],
+	["rutu_biru_p_berdiri", "rutu_biru_p_berdiri", {}], ["rutu_pink_l_berdiri", "rutu_pink_l_berdiri", {}], ["rutu_merah_p_berdiri", "rutu_merah_p_berdiri", {}],
 	["rutu_biru_berdiri", "rutu_biru_berdiri", {}], ["rutu_merah_berdiri", "rutu_merah_berdiri", {}], ["rutu_pink_berdiri", "rutu_pink_berdiri", {}],
 ]
 

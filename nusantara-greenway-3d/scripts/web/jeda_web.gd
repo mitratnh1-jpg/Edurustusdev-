@@ -4,6 +4,7 @@ extends Node
 const SELANG := 200
 
 static var _halaman: JavaScriptObject
+static var dijeda := false
 
 var jeda := false
 var skala_awal := 1.0
@@ -37,6 +38,9 @@ static func simpanan(kunci: String) -> String:
 static func tepi_aman() -> PackedFloat64Array:
 	return str(halaman().aman()).split_floats(",") if halaman() != null else PackedFloat64Array()
 
+func _exit_tree() -> void:
+	dijeda = false
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -52,6 +56,7 @@ func atur(ya: bool) -> void:
 	if ya == jeda:
 		return
 	jeda = ya
+	dijeda = ya
 	var pohon := Engine.get_main_loop() as SceneTree
 	if ya:
 		skala_awal = Engine.time_scale

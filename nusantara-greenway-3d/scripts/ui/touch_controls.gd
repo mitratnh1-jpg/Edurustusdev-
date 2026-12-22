@@ -1,6 +1,8 @@
 class_name TouchControls
 extends CanvasLayer
 
+signal pulih
+
 const BERKAS_PENGATURAN := "user://pengaturan.cfg"
 
 var kontrol: DriveInput
@@ -23,7 +25,9 @@ const GRUP_MATAHARI := "matahari"
 var hemat := false
 var tombol_grafik: Button
 var tombol_suara: Button
+var tombol_pulih: Button
 var suara_aktif := true
+var lingkup_atur: Dictionary = {}
 static var pemilik: TouchControls
 static var daerah_tombol := Rect2()
 static var daerah_panel := Rect2()
@@ -43,6 +47,8 @@ func pasang(drive: DriveInput) -> void:
 	add_child(kanvas)
 	_bangun_bilah_atas()
 	get_viewport().size_changed.connect(_tata)
+	if is_instance_valid(PengawasInput.aktif):
+		PengawasInput.aktif.alat_ganti.connect(kanvas.queue_redraw)
 	_tata()
 
 func _skala() -> float:
@@ -79,7 +85,10 @@ func _bangun_bilah_atas() -> void:
 	tombol_grafik.pressed.connect(_ganti_grafik)
 	tombol_suara = Button.new()
 	tombol_suara.pressed.connect(_ganti_suara)
-	for b: Button in [tombol_grafik, tombol_suara]:
+	tombol_pulih = Button.new()
+	tombol_pulih.text = Istilah.PULIH
+	tombol_pulih.pressed.connect(_pulihkan)
+	for b: Button in [tombol_pulih, tombol_grafik, tombol_suara]:
 		b.custom_minimum_size = Vector2(300, 58)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 20)
@@ -106,7 +115,22 @@ func _bangun_bilah_atas() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 26)
 		Tema.hidupkan(b)
+	lingkup_atur = PengawasInput.daftar(panel, func() -> Control: return tombol_pulih if tombol_pulih.visible else tombol_grafik, _buka_atur, false)
 	_segarkan_teks()
+
+func _pulihkan() -> void:
+	_buka_atur()
+	pulih.emit()
+
+func buka_lewat_tombol() -> void:
+	if not panel.visible:
+		_fokus_atur(true)
+	_buka_atur()
+
+func _fokus_atur(ya: bool) -> void:
+	lingkup_atur["wajib"] = ya
+	for b: Button in panel.find_children("*", "Button", true, false):
+		b.focus_mode = Control.FOCUS_ALL if ya else Control.FOCUS_NONE
 
 func _gambar_atur() -> void:
 	var c := tombol_atur.size / 2.0
@@ -125,11 +149,13 @@ func _buka_atur() -> void:
 	panel.visible = not panel.visible
 	tombol_atur.queue_redraw()
 	if panel.visible:
+		tombol_pulih.visible = tampil
 		panel.reset_size()
 		_tata()
 		Tema.muncul(panel, 0.92, 0.2)
 	else:
 		daerah_panel = Rect2()
+		_fokus_atur(false)
 
 func _exit_tree() -> void:
 	if pemilik != self:
@@ -139,6 +165,7 @@ func _exit_tree() -> void:
 
 func _segarkan_teks() -> void:
 	tombol_mode.text = kontrol.nama_mode()
+	kontrol.kepekaan = sensitivitas
 	label_sensitivitas.text = "Setir %.1f" % sensitivitas
 	tombol_grafik.text = KualitasAdaptif.nama_mode()
 	tombol_suara.text = "Suara: Hidup" if suara_aktif else "Suara: Mati"
@@ -308,3 +335,4 @@ func _tombol(nama: String, teks: String, warna: Color, ditekan: bool) -> void:
 	var p := posisi_tombol(nama)
 	Tema.bulatan(kanvas, p, radius_tombol(nama), warna, ditekan)
 	Tema.teks_tengah(kanvas, p, teks, int((30.0 if nama == "gas" else 23.0) * _skala()))
+	Tema.lencana_tombol(kanvas, p + Vector2(0, radius_tombol(nama) * 0.6), PengawasInput.petunjuk(nama), int(18.0 * _skala()))

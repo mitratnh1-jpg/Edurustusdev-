@@ -275,7 +275,8 @@ func buka_peti() -> void:
 	tw.tween_property(tutup, "rotation:x", -1.9, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var kompas := peti.get_node("Kompas") as Node3D
 	tw.tween_property(kompas, "position:y", 1.6, 0.6).set_trans(Tween.TRANS_SINE)
-	await tw.finished
+	var adegan := Adegan.mulai(self, "pulau.peti", petualangan, kamera)
+	await adegan.tuntas(tw)
 	kilau.emitting = false
 	var dapat := XP_PETI
 	if petualangan != null:
@@ -290,12 +291,14 @@ func buka_peti() -> void:
 	if suara != null:
 		suara.bunyi("selesai", -5.0)
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
-	await get_tree().create_timer(2.2).timeout
+	await adegan.tunggu(2.2)
 	kompas.visible = false
 	kompas.position.y = 0.55
 	if not aktif or pemain == null:
+		adegan.batal()
 		sibuk = false
 		return
+	adegan.selesai()
 	pemain.terkunci = false
 	pemain.ekspresi = "santai"
 	pemain.reaksi("gembira", 2.0)

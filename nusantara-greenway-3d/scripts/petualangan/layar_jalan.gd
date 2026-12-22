@@ -44,24 +44,7 @@ var tanpa_lompat := false:
 			kanvas.queue_redraw()
 
 static func daftarkan_aksi() -> void:
-	var peta := {
-		"jalan_maju": [KEY_W, KEY_UP],
-		"jalan_mundur": [KEY_S, KEY_DOWN],
-		"jalan_kiri": [KEY_A, KEY_LEFT],
-		"jalan_kanan": [KEY_D, KEY_RIGHT],
-		"jalan_lompat": [KEY_SPACE],
-		"jalan_aksi": [KEY_F, KEY_ENTER],
-		"kamera_kiri": [KEY_Q],
-		"kamera_kanan": [KEY_E],
-	}
-	for nama in peta.keys():
-		if not InputMap.has_action(nama):
-			InputMap.add_action(nama)
-		for kode in peta[nama]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = kode
-			if not InputMap.action_has_event(nama, ev):
-				InputMap.action_add_event(nama, ev)
+	PetaTombol.daftarkan()
 
 func pasang(k: KarakterJalan, kam: KameraJalan) -> void:
 	karakter = k
@@ -98,6 +81,9 @@ func _ready() -> void:
 	add_child(layar_hitam)
 	_bangun_spanduk()
 	_bangun_akhir()
+	PengawasInput.daftar(panel_akhir, func() -> Control: return tombol_lanjut)
+	if is_instance_valid(PengawasInput.aktif):
+		PengawasInput.aktif.alat_ganti.connect(kanvas.queue_redraw)
 
 func _tata() -> void:
 	var aman := Tema.aman()
@@ -358,17 +344,28 @@ func _hitung_stik() -> void:
 	if stik_arah.length() < 0.12:
 		stik_arah = Vector2.ZERO
 
+func arah_tombol() -> Vector2:
+	if PengawasInput.sibuk():
+		return Vector2.ZERO
+	var arah := Input.get_vector("jalan_kiri", "jalan_kanan", "jalan_maju", "jalan_mundur")
+	if tanpa_lompat:
+		var dorong := Input.get_axis("perahu_gas", "perahu_rem")
+		if absf(dorong) > absf(arah.y):
+			arah.y = dorong
+	return arah.limit_length(1.0)
+
 func _process(dt: float) -> void:
 	if karakter == null:
 		return
-	var papan := Vector2(Input.get_action_strength("jalan_kanan") - Input.get_action_strength("jalan_kiri"), Input.get_action_strength("jalan_mundur") - Input.get_action_strength("jalan_maju"))
-	karakter.arah_masuk = (papan + stik_arah).limit_length(1.0) if not panel_akhir.visible else Vector2.ZERO
-	if Input.is_action_just_pressed("jalan_lompat") and not tanpa_lompat:
+	var bebas := not PengawasInput.sibuk()
+	karakter.arah_masuk = (arah_tombol() + stik_arah).limit_length(1.0) if not panel_akhir.visible else Vector2.ZERO
+	if bebas and Input.is_action_just_pressed("jalan_lompat") and not tanpa_lompat:
 		karakter.minta_lompat = true
-	if Input.is_action_just_pressed("jalan_aksi") and not panel_akhir.visible:
+	if bebas and Input.is_action_just_pressed("jalan_aksi"):
 		_tekan_aksi()
 	if kamera != null:
-		kamera.putar_manual = Input.get_action_strength("kamera_kanan") - Input.get_action_strength("kamera_kiri")
+		kamera.putar_manual = Input.get_axis("kamera_kiri", "kamera_kanan") if bebas else 0.0
+		kamera.angguk_manual = Input.get_axis("kamera_atas", "kamera_bawah") if bebas else 0.0
 	if waktu_spanduk > 0.0:
 		waktu_spanduk -= dt
 		spanduk.modulate.a = clampf(waktu_spanduk / 0.6, 0.0, 1.0)
@@ -397,7 +394,9 @@ func _gambar() -> void:
 		if lebar > ka.size.x - 24.0 * s:
 			ua = maxi(int(float(ua) * (ka.size.x - 24.0 * s) / lebar), 12)
 		Tema.teks_tengah(kanvas, ka.get_center(), aksi_teks, ua)
+		Tema.lencana_tombol(kanvas, Vector2(ka.position.x + 6.0 * s, ka.position.y + 4.0 * s), PengawasInput.petunjuk("jalan_aksi"), int(19.0 * s))
 	if tanpa_lompat:
 		return
 	Tema.bulatan(kanvas, posisi_lompat(), radius_lompat(), Color("0284c7"), lompat_jari != -1)
 	Tema.teks_tengah(kanvas, posisi_lompat(), "LOMPAT", int(24.0 * s))
+	Tema.lencana_tombol(kanvas, posisi_lompat() + Vector2(0, radius_lompat() * 0.62), PengawasInput.petunjuk("jalan_lompat"), int(19.0 * s))

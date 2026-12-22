@@ -41,7 +41,6 @@ var pita_atas: ColorRect
 var pita_bawah: ColorRect
 var judul_intro: Label
 var sub_intro: Label
-var petunjuk_intro: Label
 var waktu_intro := 0.0
 var label_turbo: Label
 var waktu_turbo := 0.0
@@ -166,8 +165,6 @@ func _tata() -> void:
 		judul_intro.size = Vector2(u.x, 80)
 		sub_intro.position = Vector2(0, u.y - t - 72)
 		sub_intro.size = Vector2(u.x, 40)
-		petunjuk_intro.position = Vector2(0, u.y - t + (t - 30) / 2.0)
-		petunjuk_intro.size = Vector2(u.x, 30)
 
 func _bangun_lampu() -> void:
 	papan_lampu = PanelContainer.new()
@@ -229,12 +226,6 @@ func _bangun_intro() -> void:
 	sub_intro.add_theme_font_size_override("font_size", 28)
 	_garis(sub_intro, 8)
 	lapis_intro.add_child(sub_intro)
-	petunjuk_intro = Label.new()
-	petunjuk_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	petunjuk_intro.add_theme_font_size_override("font_size", 18)
-	petunjuk_intro.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	petunjuk_intro.text = "Ketuk layar atau tekan tombol apa saja untuk lewati"
-	lapis_intro.add_child(petunjuk_intro)
 	lapis_intro.visible = false
 	add_child(lapis_intro)
 
@@ -364,6 +355,7 @@ func _bangun_hasil() -> void:
 		Tema.hidupkan(b)
 	panel_hasil.add_child(kolom)
 	add_child(panel_hasil)
+	PengawasInput.daftar(panel_hasil, func() -> Control: return tombol_petualangan)
 
 func _saat_hitung(angka: int) -> void:
 	label_mundur.text = str(angka)

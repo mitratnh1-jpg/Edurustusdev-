@@ -10,6 +10,7 @@ const LEBAR_PANJANG := 1080.0
 const TEPI_LAYAR := 14.0
 const BACA_PER_DETIK := 13.0
 const BACA_MAKS := 45.0
+const LAJU_GULIR := 620.0
 
 var soal: Dictionary = {}
 var latar: ColorRect
@@ -34,6 +35,7 @@ var kisi: GridContainer
 var gulir_ke_balikan := 0
 var rapikan := 0
 var salah_kali := 0
+var sisa_gulir := 0.0
 var gaya_tombol: Dictionary = {}
 var gaya_waktu: StyleBoxFlat
 
@@ -111,9 +113,24 @@ func _ready() -> void:
 	tombol_lanjut.pressed.connect(_lanjut)
 	kolom.add_child(tombol_lanjut)
 	get_viewport().size_changed.connect(_atur_tinggi)
+	PengawasInput.daftar(kotak, _fokus_awal)
 	pemutar = AudioStreamPlayer.new()
 	pemutar.bus = "SFX"
 	add_child(pemutar)
+
+func _fokus_awal() -> Control:
+	if not aktif:
+		return tombol_lanjut
+	for b in tombol:
+		if b.visible and not b.disabled:
+			return b
+	return null
+
+func _pindah_fokus() -> void:
+	for b in tombol:
+		b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
+	if PengawasInput.pakai_tombol() and is_instance_valid(PengawasInput.aktif):
+		PengawasInput.aktif.fokuskan()
 
 func _beri_lencana(b: Button, i: int) -> void:
 	for keadaan in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
@@ -222,6 +239,7 @@ func tampil(s: Dictionary, judul: String) -> void:
 		var b := tombol[i]
 		b.visible = i < pilihan.size()
 		b.disabled = false
+		b.focus_mode = Control.FOCUS_ALL
 		_rupa(b, "TombolJawab")
 		b.add_theme_font_size_override("font_size", 24 if terpanjang <= 40 else (20 if terpanjang <= 80 else 17))
 		if b.visible:
@@ -266,6 +284,7 @@ func _pilih(i: int) -> void:
 	bilah_waktu.max_value = menunggu_lanjut
 	gaya_waktu.bg_color = Color("0284c7")
 	_atur_tinggi()
+	_pindah_fokus()
 	_tunjukkan_balikan()
 
 func _beri_petunjuk(i: int) -> void:
@@ -284,6 +303,7 @@ func _beri_petunjuk(i: int) -> void:
 	bilah_waktu.max_value = sisa
 	_bunyi("salah")
 	_atur_tinggi()
+	_pindah_fokus()
 	_tunjukkan_balikan()
 
 func _lanjut() -> void:
@@ -303,6 +323,11 @@ func _process(dt: float) -> void:
 		gulir_ke_balikan -= 1
 		if gulir_ke_balikan == 0:
 			gulir.ensure_control_visible(label_balikan)
+	var geser := Input.get_axis("kamera_atas", "kamera_bawah")
+	if geser != 0.0:
+		sisa_gulir += geser * LAJU_GULIR * dt
+		gulir.scroll_vertical += int(sisa_gulir)
+		sisa_gulir -= int(sisa_gulir)
 	if aktif:
 		sisa -= dt
 		bilah_waktu.value = maxf(sisa, 0.0)

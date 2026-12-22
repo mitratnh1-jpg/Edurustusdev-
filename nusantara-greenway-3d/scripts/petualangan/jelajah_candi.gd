@@ -492,13 +492,19 @@ func periksa(i: int) -> void:
 	if kamera != null:
 		var tujuan := Transform3D(Basis(), d["kamera"]).looking_at(d["lihat"], Vector3.UP)
 		kamera.sorot(tujuan, 1.3)
+	pemain.lakukan("tunjuk", d["lihat"])
 	if suara != null:
 		suara.bunyi("gerbang", -6.0, 1.1)
 	if layar != null:
 		layar.umumkan("%d. %s" % [i + 1, d["judul"]], d["fakta"], 6.5)
-	await get_tree().create_timer(3.2).timeout
+	var adegan := Adegan.mulai(self, "candi.titik%d" % i, petualangan, kamera)
+	await adegan.tunggu(3.2)
 	if not aktif or titik_aktif != i:
+		adegan.batal()
 		return
+	adegan.selesai()
+	if adegan.dilewati and layar != null:
+		layar.waktu_spanduk = 0.0
 	if pemain != null:
 		pemain.ekspresi = "fokus"
 	var s := _ambil_soal()

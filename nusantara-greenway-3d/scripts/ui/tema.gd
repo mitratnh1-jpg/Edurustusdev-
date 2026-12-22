@@ -17,6 +17,7 @@ static var _aman := Vector4.ZERO
 static var _alas: StyleBoxFlat
 static var _isi: StyleBoxFlat
 static var _kaca: StyleBoxFlat
+static var _lencana: StyleBoxFlat
 
 static func gaya(isi: Color, jari := 18, tepi := Color(0, 0, 0, 0), tebal := 0, bayang := 8, isi_x := 18.0, isi_y := 12.0) -> StyleBoxFlat:
 	var g := StyleBoxFlat.new()
@@ -190,6 +191,18 @@ static func teks_tengah(k: CanvasItem, pusat: Vector2, teks: String, ukuran: int
 	var p := pusat + Vector2(-lebar / 2.0, float(ukuran) * 0.36)
 	k.draw_string_outline(f, p, teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran, maxi(3, ukuran / 6), Color(0, 0.02, 0.1, 0.45))
 	k.draw_string(f, p, teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran, warna)
+
+static func lencana_tombol(k: CanvasItem, pusat: Vector2, teks: String, ukuran: int) -> void:
+	if teks == "":
+		return
+	if _lencana == null:
+		_lencana = gaya(KERTAS, 8, Color(0, 0.02, 0.1, 0.35), 1, 3, 0, 0)
+	var f := Huruf.tebal_lengkap()
+	var lebar := f.get_string_size(teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x
+	var u := Vector2(maxf(lebar + ukuran * 0.8, ukuran * 1.55), ukuran * 1.55)
+	_lencana.set_corner_radius_all(int(u.y * 0.36))
+	k.draw_style_box(_lencana, Rect2(pusat - u * 0.5, u))
+	k.draw_string(f, pusat + Vector2(-lebar * 0.5, ukuran * 0.36), teks, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran, TINTA)
 
 static func bilah(k: CanvasItem, kotak: Rect2, f: float, warna: Color) -> void:
 	if _alas == null:

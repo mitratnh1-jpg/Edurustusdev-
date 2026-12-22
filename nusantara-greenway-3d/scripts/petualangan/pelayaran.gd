@@ -428,7 +428,7 @@ func _physics_process(dt: float) -> void:
 	laju = move_toward(laju, sasaran, (0.8 if sasaran > laju else 1.6) * dt)
 	jarak = minf(jarak + laju * dt, panjang)
 	if tahap == "kemudi":
-		var stik := layar.stik_arah.x + Input.get_axis("jalan_kiri", "jalan_kanan")
+		var stik := layar.stik_arah.x + layar.arah_tombol().x
 		laju_geser = move_toward(laju_geser, clampf(stik, -1.0, 1.0) * 9.0, 14.0 * dt)
 		geser = clampf(geser + laju_geser * dt, -BATAS_GESER, BATAS_GESER)
 		if absf(geser) >= BATAS_GESER:
@@ -600,6 +600,9 @@ func _saat_aksi() -> void:
 		_mulai_kemudi()
 
 func _bicara(kunci: String) -> void:
+	if not disapa.has(kunci):
+		disapa.append(kunci)
+		pemain.lakukan("salam", (awak[kunci]["node"] as Node3D).global_position)
 	var nama: String = awak[kunci]["nama"]
 	var isi := ""
 	match kunci:
@@ -800,8 +803,17 @@ func _bangun_ui() -> void:
 	wadah_bilah.add_child(bilah_lambung)
 	panel_arah = _bangun_panel_arah(s)
 	ui.add_child(panel_arah)
+	PengawasInput.daftar(panel_arah, _arah_awal)
 	panel_sandi = _bangun_panel_sandi(s)
 	ui.add_child(panel_sandi)
+	PengawasInput.daftar(panel_sandi, func() -> Control: return panel_sandi.find_children("*", "Button", true, false)[0], _tutup_sandi)
+
+func _arah_awal() -> Control:
+	for i: int in [0, 1, 7, 2, 6, 3, 5, 4]:
+		var b := panel_arah.find_child("Arah%d" % i, true, false) as Button
+		if not b.disabled:
+			return b
+	return null
 
 func _bangun_panel_arah(s: float) -> Control:
 	var akar := ColorRect.new()
@@ -914,12 +926,14 @@ func _buka_arah() -> void:
 		var b := panel_arah.find_child("Arah%d" % i, true, false) as Button
 		b.disabled = false
 		b.modulate = Color.WHITE
+		b.focus_mode = Control.FOCUS_ALL
 	(panel_arah.find_child("Peta", true, false) as Control).queue_redraw()
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	salah_arah = 0
 
 var salah_arah := 0
+var disapa: Array[String] = []
 
 func _pilih_arah(i: int) -> void:
 	var benar_i := arah_pulau()
@@ -929,6 +943,9 @@ func _pilih_arah(i: int) -> void:
 		salah_arah += 1
 		b.disabled = true
 		b.modulate = Color(1, 0.6, 0.6)
+		b.focus_mode = Control.FOCUS_NONE
+		if PengawasInput.pakai_tombol() and is_instance_valid(PengawasInput.aktif):
+			PengawasInput.aktif.fokuskan()
 		if suara != null:
 			suara.bunyi("salah", -6.0)
 		balikan.text = "Belum tepat. Ingat: Timur di kanan peta, Barat di kiri, Selatan di bawah. Arah di antaranya digabung, misalnya Tenggara = antara Timur dan Selatan."
@@ -1108,9 +1125,7 @@ func _bangun_panel_sandi(s: float) -> Control:
 	tutup.add_theme_font_size_override("font_size", int(20 * s))
 	Tema.hidupkan(tutup)
 	tutup.custom_minimum_size = Vector2(150.0 * s, 56.0 * s)
-	tutup.pressed.connect(func() -> void:
-		panel_sandi.visible = false
-		pemain.terkunci = false)
+	tutup.pressed.connect(_tutup_sandi)
 	bawah.add_child(tutup)
 	var bal := Label.new()
 	bal.name = "Balikan"
@@ -1120,6 +1135,10 @@ func _bangun_panel_sandi(s: float) -> Control:
 	bal.add_theme_color_override("font_color", Color("fca5a5"))
 	v.add_child(bal)
 	return akar
+
+func _tutup_sandi() -> void:
+	panel_sandi.visible = false
+	pemain.terkunci = false
 
 func _buka_sandi() -> void:
 	panel_sandi.visible = true
@@ -1448,7 +1467,7 @@ func _segarkan_misi() -> void:
 	for b: bool in tugas["tanda"]:
 		if b:
 			n_tanda += 1
-	var baris := "THE GREAT VOYAGE\n"
+	var baris := Istilah.nama_bab("laut").to_upper() + "\n"
 	baris += "%s Navigasi bersama kapten\n" % c.call(tugas["navigasi"])
 	baris += "%s Layar terkembang %d/3\n" % [c.call(_jumlah_layar() == 3), _jumlah_layar()]
 	baris += "%s Muatan rapi %d/3\n" % [c.call(int(tugas["muatan"]) >= 3), mini(int(tugas["muatan"]), 3)]

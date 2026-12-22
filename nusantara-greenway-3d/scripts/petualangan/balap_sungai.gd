@@ -9,7 +9,6 @@ const IDX_FINIS := 14
 const LAJUR_START := [-4.8, -1.6, 1.6, 4.8]
 const SELANG_START := 4.2
 const WARNA := {"rutu": Color("1d6fa5"), "kira": Color("d9468f"), "arka": Color("c0392b"), "dina": Color("8b5cf6")}
-const NAMA := {"rutu": "Rutu", "kira": "Kira", "arka": "Arka", "dina": "Dina"}
 const NAMA_TAHAP := ["Hulu ke Jembatan Lengkung", "Jembatan Lengkung ke Jembatan Kabel", "Jembatan Kabel ke Muara"]
 const XP_PERINGKAT := [60, 40, 30, 20]
 const XP_BENAR := 10
@@ -164,7 +163,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 		p.dikemudi = true
 		p.kunci = true
 		if n > 0:
-			var b := BotPerahu.new(p, alur, NAMA.get(ids[n], ids[n]), float(lajur[urut[n]]) / 9.0, [0.93, 0.89, 0.85][(n - 1) % 3], [0.7, 0.45, 0.25][(n - 1) % 3])
+			var b := BotPerahu.new(p, alur, DaftarKarakter.nama(ids[n]).capitalize(), float(lajur[urut[n]]) / 9.0, [0.93, 0.89, 0.85][(n - 1) % 3], [0.7, 0.45, 0.25][(n - 1) % 3])
 			bot.append(b)
 			var d := KarakterJalan.new(ids[n])
 			add_child(d)
@@ -319,7 +318,7 @@ func _perbarui_hud(s_pemain: float) -> void:
 	for n in urut.size():
 		var p := urut[n]
 		var i := perahu.find(p)
-		daftar.append({"urut": n + 1, "nama": "Kamu" if p == pemain else String(NAMA.get(sheet[i], sheet[i])), "pemain": p == pemain})
+		daftar.append({"urut": n + 1, "nama": "Kamu" if p == pemain else DaftarKarakter.nama(sheet[i]).capitalize(), "pemain": p == pemain})
 	hud.daftar = daftar
 
 func _pemain_finis() -> void:

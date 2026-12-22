@@ -281,7 +281,7 @@ func _naik() -> void:
 		pernah_naik = true
 		var dapat := petualangan.tambah_xp(XP_NAIK, "dermaga.naik")
 		layar.xp(petualangan.xp)
-		layar.umumkan("Naik perahu!", "%s Stik/WASD: atas untuk gas, kiri-kanan untuk berbelok. Lewati %d pelampung di hilir." % [Istilah.pengalaman(dapat), JUMLAH_PELAMPUNG], 6.0)
+		layar.umumkan("Naik perahu!", "%s %s Lewati %d pelampung di hilir." % [Istilah.pengalaman(dapat), PengawasInput.cara_perahu(), JUMLAH_PELAMPUNG], 6.0)
 
 func _turun() -> void:
 	tahap = "turun"

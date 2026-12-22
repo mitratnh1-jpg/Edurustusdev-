@@ -370,6 +370,7 @@ func _cek_guling(d: Dictionary, pos: Vector3, posisi: Vector2) -> void:
 	var mundur := (d["maju"] as Vector3) * (-1.0 if posisi.x < float(d["s"]) + 0.3 else 1.0)
 	pemain.velocity = sm * 3.2 + mundur * 4.4 + Vector3.UP * 4.8
 	pemain.reaksi("terkejut", 1.2)
+	pemain.lakukan("tersandung")
 	pemain.wajah.goyang(0.8)
 	jeda_kena = 0.9
 	kena_guling += 1
@@ -498,6 +499,7 @@ func _cek_palang(p: Dictionary, pos: Vector3, dt: float) -> void:
 	var keluar := Vector3(d.x, 0, d.y).normalized()
 	pemain.velocity = (tangen * 6.5 + keluar * 2.0) + Vector3.UP * 5.5
 	pemain.reaksi("terkejut", 1.2)
+	pemain.lakukan("tersandung")
 	pemain.wajah.goyang(0.8)
 	jeda_kena = 0.9
 	kena_palang += 1

@@ -73,7 +73,7 @@ func _init(id_sheet := "rutu") -> void:
 	sheet = id_sheet
 
 func _warna(kunci: String) -> Color:
-	var p: Dictionary = PALET.get(sheet, PALET["rutu"])
+	var p: Dictionary = PALET[DaftarKarakter.dasar(sheet)]
 	return Color(p[kunci])
 
 func _bahan(kunci: String, warna: Color, logam := 0.1, kasar := 0.45, pancar := Color.BLACK) -> StandardMaterial3D:

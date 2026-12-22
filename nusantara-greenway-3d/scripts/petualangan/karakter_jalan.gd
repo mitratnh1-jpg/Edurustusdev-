@@ -5,7 +5,6 @@ signal mendarat(kuat: float)
 signal melangkah
 
 const FOLDER := "res://assets/models/rapat/"
-const BERKAS := {"rutu": "rutu_biru_berdiri", "kira": "rutu_pink_berdiri", "arka": "rutu_merah_berdiri", "dina": "rutu_pink_berdiri"}
 const SKALA := 0.9
 const LARI := 6.2
 const PERCEPATAN := 26.0
@@ -22,6 +21,8 @@ const TUMIT := Vector3(0, -0.56, -0.09)
 const JARI_KAKI := Vector3(0, -0.56, 0.17)
 const JARAK_KAKI := 0.12
 const PEKAT_BAYANGAN := 0.6
+const TANGAN_KANAN := 0
+const LAMA_GERAK := {"salam": 1.9, "tunjuk": 2.6, "tersandung": 0.85}
 
 var sheet := "rutu"
 var arah_masuk := Vector2.ZERO
@@ -85,12 +86,18 @@ var dayung_gas := 0.0
 var fase_dayung := 0.0
 var kemudi_perahu := 0.0
 var terkunci_sudut := 0.0
+var gerak := ""
+var waktu_gerak := 0.0
+var arah_gerak := Vector3.ZERO
 
 func _init(id := "rutu") -> void:
 	sheet = id
 
 static func tersedia(id: String) -> bool:
-	return BERKAS.has(id) and ResourceLoader.exists(FOLDER + BERKAS[id] + ".scn")
+	return DaftarKarakter.ada(id) and ResourceLoader.exists(_jalur(id))
+
+static func _jalur(id: String) -> String:
+	return FOLDER + str(DaftarKarakter.ambil(id, "berdiri")) + ".scn"
 
 func _ready() -> void:
 	collision_layer = 0
@@ -112,7 +119,7 @@ func _ready() -> void:
 	add_child(visual)
 	mendarat.connect(_saat_mendarat)
 	if tersedia(sheet):
-		var paket: PackedScene = load(FOLDER + BERKAS[sheet] + ".scn")
+		var paket: PackedScene = load(_jalur(sheet))
 		model = paket.instantiate()
 		var bayang := model.get_node_or_null("Bayang")
 		if bayang != null:
@@ -195,6 +202,56 @@ func hadap_tampil() -> float:
 func reaksi(nama: String, lama := 1.0) -> void:
 	sela = nama
 	sisa_sela = lama
+
+func lakukan(nama: String, ke := Vector3.INF) -> void:
+	if not LAMA_GERAK.has(nama):
+		return
+	gerak = nama
+	waktu_gerak = 0.0
+	arah_gerak = Vector3.ZERO
+	if ke != Vector3.INF:
+		var d := ke - global_position
+		arah_gerak = Vector3(d.x, 0, d.z).normalized()
+
+func kuat_gerak() -> float:
+	if gerak == "":
+		return 0.0
+	var lama: float = LAMA_GERAK[gerak]
+	var masuk := 0.09 if gerak == "tersandung" else 0.28
+	return smoothstep(0.0, masuk, waktu_gerak) * (1.0 - smoothstep(lama - (0.5 if gerak == "tersandung" else 0.35), lama, waktu_gerak))
+
+func _majukan_gerak(dt: float) -> void:
+	if gerak == "":
+		return
+	waktu_gerak += dt
+	if waktu_gerak >= float(LAMA_GERAK[gerak]):
+		gerak = ""
+
+func _gerak_lengan(i: int, kuat: float) -> void:
+	var tanda := 1.0 if i == TANGAN_KANAN else -1.0
+	var sudut := sudut_lengan[i]
+	var siku := sudut_siku[i]
+	var buka := buka_lengan[i]
+	match gerak:
+		"salam":
+			if i == TANGAN_KANAN:
+				sudut = -0.55
+				siku = -0.15
+				buka = 2.5 + sin(waktu_gerak * 11.0) * 0.26
+		"tunjuk":
+			if i == TANGAN_KANAN:
+				sudut = -1.5
+				siku = 0.0
+				buka = 0.12
+			else:
+				siku = -0.5
+		"tersandung":
+			sudut = -1.35 + sin(waktu_gerak * 17.0 + float(i) * 2.2) * 0.5
+			siku = -0.35
+			buka = 0.8 * tanda
+	sudut_lengan[i] = lerpf(sudut_lengan[i], sudut, kuat)
+	sudut_siku[i] = lerpf(sudut_siku[i], siku, kuat)
+	buka_lengan[i] = lerpf(buka_lengan[i], buka, kuat)
 
 func _saat_mendarat(kuat: float) -> void:
 	laju_pegas -= lerpf(1.0, 3.4, kuat)
@@ -342,7 +399,9 @@ func _physics_process(dt: float) -> void:
 		posisi_aman = global_position
 	if global_position.y < lantai_y:
 		tempatkan(posisi_aman + Vector3.UP * 0.5, hadap)
-	if datar.length() > 0.4:
+	if gerak != "" and arah_gerak != Vector3.ZERO:
+		hadap = lerp_angle(hadap, atan2(arah_gerak.x, arah_gerak.z), 1.0 - exp(-9.0 * dt))
+	elif datar.length() > 0.4:
 		var sasaran := atan2(datar.x, datar.z)
 		hadap = lerp_angle(hadap, sasaran, 1.0 - exp(-12.0 * dt))
 	pos_lalu = pos_kini
@@ -489,6 +548,8 @@ func _pijakkan(dt: float, r: float, lari: float, udara: bool) -> void:
 			angkat_kaki[i] += masih
 
 func _animasi(dt: float) -> void:
+	_majukan_gerak(dt)
+	var kuat := kuat_gerak()
 	var v := kecepatan_datar()
 	var r := clampf(v / LARI, 0.0, 1.0)
 	var lari := smoothstep(0.5, 0.95, r)
@@ -540,6 +601,10 @@ func _animasi(dt: float) -> void:
 	if badan != null:
 		var tb: Transform3D = dasar[badan]
 		var condong := lerpf(0.17 * r, 0.1 * naik_turun, baur_udara) + jongkok * 1.1
+		if gerak == "tersandung":
+			condong += kuat * (0.5 + sin(waktu_gerak * 14.0) * 0.12)
+		elif gerak == "salam":
+			condong += kuat * 0.06
 		var goyang := sin(napas_fase * 0.37) * 0.035 if tetap else 0.0
 		var pinggang := sin(fase) * 0.09 * r * (1.0 - baur_udara)
 		var ulur := pegas_lompat * 0.35
@@ -554,7 +619,7 @@ func _animasi(dt: float) -> void:
 		_tekuk(bahan_kaki, i, sudut_lutut[i])
 	for i in lengan.size():
 		var f := fase + (PI if i == 0 else 0.0)
-		var tanda := 1.0 if i == 1 else -1.0
+		var tanda := 1.0 if i == TANGAN_KANAN else -1.0
 		var sudut := sin(f) * ayunan * 0.85 + napas * 0.04 * (1.0 - r) - 0.12 * r
 		var siku := -lerpf(0.12, 1.25, r) - maxf(-sin(f), 0.0) * 0.35 * r
 		var buka := (0.09 + napas * 0.025 * (1.0 - r) + 0.05 * r) * tanda
@@ -563,6 +628,8 @@ func _animasi(dt: float) -> void:
 		sudut_lengan[i] = lerpf(sudut, us, baur_udara)
 		sudut_siku[i] = lerpf(siku, -0.6, baur_udara)
 		buka_lengan[i] = lerpf(buka, ub, baur_udara)
+		if kuat > 0.0:
+			_gerak_lengan(i, kuat)
 		var tl: Transform3D = dasar[lengan[i]]
 		var asal := tl.origin + Vector3(0, napas * 0.008, 0)
 		lengan[i].transform = Transform3D(Basis(Vector3.FORWARD, buka_lengan[i]) * Basis(Vector3.RIGHT, sudut_lengan[i]) * tl.basis, asal)
