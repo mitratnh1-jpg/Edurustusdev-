@@ -15,6 +15,8 @@ const T = await bangun('../web/src/akun/templateTurunan.ts', 'tt.mjs');
 const K = await bangun('../web/src/akun/templateKurikulum.ts', 'tk.mjs');
 const S = await bangun('../web/src/perangkat-ajar/materi/utils/slideKaya.ts', 'sk.mjs');
 const I = await bangun('../web/src/akun/isi/index.ts', 'is.mjs');
+const P = await bangun('../web/src/perangkat-ajar/materi/utils/qualityInspector.ts', 'qi.mjs');
+const M = await bangun('../web/src/learning-media-studio/simpanan.ts', 'sp.mjs');
 const SL = await bangun('../web/src/perangkat-ajar/materi/utils/soalLatihan.ts', 'sl.mjs');
 const K_ISI = I.semuaIsi();
 await import(fileURLToPath(new URL('../web/public/tools/quiz-studio/core.js', import.meta.url)));
@@ -70,6 +72,7 @@ for (const k of K.TEMPLATE_KURIKULUM.filter(k => /Bahasa Inggris/.test(k.mapel))
   const tag = `${k.id} British`;
   const gb = T.slideTeks(k, 'gb'), us = T.slideTeks(k);
   ok(/Bahasa: en-GB/.test(gb) && !/Bahasa: en-US/.test(gb) && /Bahasa: en-US/.test(us), `${tag}: slide en-GB terpisah dari en-US`);
+  ok(P.laporanOtomatis(M.dataDariTemplate({ judul: k.topik, mapel: k.mapel, kelas: k.kelas, teks: gb }).slides.map((x, n) => ({ ...x, id: `s${n}` }))).length === 0, `${tag}: slide British lolos pemeriksa otomatis`);
   ok(S.periksaKaya(gb.split('\n')).length === 0 && S.drafDariTeksKaya(gb).draf.length === S.drafDariTeksKaya(us).draf.length, `${tag}: slide British bersih dan sama panjang`);
   const r = QS.parseMarkdown(T.kuisMd(k, 'gb'));
   ok(r.questions.length === 9 && r.warnings.length === 0, `${tag}: kuis British 9 soal`);
@@ -101,6 +104,9 @@ for (const k of K.TEMPLATE_KURIKULUM) {
 
   const sl = T.slideTeks(k);
   const baris = sl.split('\n');
+  const deck = M.dataDariTemplate({ judul: k.topik, mapel: k.mapel, kelas: k.kelas, teks: sl }).slides.map((x, n) => ({ ...x, id: `s${n}` }));
+  const lapor = P.laporanOtomatis(deck);
+  ok(lapor.length === 0, `${tag}: lolos pemeriksa otomatis editor slide: ${lapor.slice(0, 2).join(' / ')}`);
   const temuan = S.periksaKaya(baris);
   ok(temuan.length === 0, `${tag}: slide bersih dari temuan (${temuan.slice(0, 2).join(' / ')})`);
   const draf = S.drafDariTeksKaya(sl).draf;
@@ -127,7 +133,7 @@ for (const k of K.TEMPLATE_KURIKULUM) {
   for (const m of sl.matchAll(/^\[Jajak\].*\| Kunci: ([A-E])$/gm)) kunciJajak[m[1]] = (kunciJajak[m[1]] || 0) + 1;
   ok(!/Menenangkan Diri|Tantangan Seru|Mindful, Meaningful|^Guru:/m.test(sl), `${tag}: slide tanpa bagian generik`);
   const iM = judul.findIndex(j => /^MOTS · (Gambaran Umum|Overview)/.test(j)), iC = judul.findIndex(j => /^MOTS · (Ayo Cocokkan|Match It)/.test(j));
-  ok(iC - iM - 1 === K_ISI.get(Number(k.id.replace('kur-', ''))).konsep.length, `${tag}: satu konsep per slide`);
+  ok(judul.slice(iM + 1, iC).filter(j => !/^MOTS · (Contoh|Example): /.test(j)).length === K_ISI.get(Number(k.id.replace('kur-', ''))).konsep.length, `${tag}: satu konsep per slide`);
   const blok = sl.split('[Slide]').slice(1).map(b => b.split('\n').filter(Boolean).length - 1);
   ok(blok.every(n => n >= 1 && n <= 9), `${tag}: isi per slide wajar (${blok.join(',')})`);
   ok(!/…|Konsep 1:|Guru: tuliskan/.test(sl), `${tag}: slide tanpa isian kosong`);

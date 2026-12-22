@@ -25,6 +25,8 @@
     "test:listening": "node tests/listening.mjs",
     "test:interaksi": "node tests/interaksi-kelas.mjs",
     "test:live": "node tests/live-room.mjs",
+    "test:kendali": "node tests/kelas-kendali.mjs",
+    "test:gaya-slide": "node tests/gaya-slide.mjs",
     "test:gaya": "node tests/gaya-tulis.mjs",
     "test:sadira": "node tests/sadira.mjs",
     "test:pulse": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/sadira-pulse.mjs",

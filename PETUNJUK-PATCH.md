@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Slide dikendalikan guru, 12 gaya slide baru, dan slide yang selalu lolos pemeriksa.**
+  - Cara **Langsung di kelas**: slide tampil di ponsel murid dan berpindah mengikuti guru. Panel kontrol guru menampilkan jawaban murid seketika, per slide, per soal, dan per murid. Layar kelas untuk proyektor terpisah dari panel. Cara standar tidak berubah dan tidak punya kendali guru.
+  - Gaya baru: Neobrutalis, Papan tulis, Buku catatan, Komik, Retro 70-an, Majalah, Neon malam, Pastel lembut, Cetak biru, Alam, Batik Nusantara, Piksel.
+  - Pemeriksa otomatis, prompt AI, dan template memakai aturan yang sama. Hasil AI yang terlalu padat dipecah otomatis tanpa membuang isi, dan hasil pemeriksaan tampil sebelum slide dimuat.
+  - Slide yang sudah disimpan tidak berubah. Pilih ulang template untuk memakai isi yang sudah dirapikan.
+  - Catatan: `docs/INTERAKSI-KELAS.md`, `docs/GAYA-SLIDE.md`, `docs/PEMERIKSA-SLIDE.md`. Uji: `npm run test:kendali`, `test:gaya-slide`, `test:live`, `test:template`, `test:prompt`.
+  - Tanpa migrasi dan tanpa dependensi baru. **Deploy:** Worker dan web bersamaan. Akhiri sesi langsung yang sedang berjalan sebelum deploy. Belum diuji di ponsel sungguhan.
 - **Materi slide template ditulis ulang: lebih dalam, kontekstual, dan interaktif, dikelompokkan MOTS dan HOTS.**
   - Semua 140 topik SD, SMP, SMA, dan SMK (termasuk varian British) kini punya penjelasan utuh, empat kartu isi, dan contoh nyata untuk setiap konsep.
   - Kelompok MOTS: materi, Ayo Cocokkan (seret dan lepas), Contoh Terbimbing, Cek Pemahaman, Latihan 1 dan 2. Kelompok HOTS: Studi Kasus, Adu Pendapat, Latihan 3, Tantangan Mencipta.

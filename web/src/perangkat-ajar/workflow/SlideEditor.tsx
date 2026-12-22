@@ -3,6 +3,7 @@ import { UnggahGambarPro } from './UnggahGambarPro';
 import { gambarPro } from './TautanMurid';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Layers, Link2, Lock, Maximize2, Palette, Plus, Radio, RotateCcw, ShieldCheck, Trash2, Unlock, Video } from 'lucide-react';
 import { InteraksiKelasPanel } from './InteraksiKelasPanel';
+import { GAYA_TAMBAHAN, type DefinisiGaya } from '../materi/utils/gayaDeck';
 import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, slideTerkunci, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
 import { ringkasJudul } from '../materi/utils/soalLatihan';
 import { IkonPratinjau } from './IkonPratinjau';
@@ -61,12 +62,13 @@ interface SlideEditorProps {
   labelReset?: string;
 }
 
-const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string }[] = [
+const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string; contoh?: DefinisiGaya }[] = [
   { kode: 'saat-ini', nama: 'Saat ini', ket: 'Ceria, garis tebal, warna cerah', kelas: 'bg-[#FEF08A] rounded-xl' },
   { kode: 'minimalis', nama: 'Modern minimalis', ket: 'Bersih, garis tipis, pastel', kelas: 'bg-stone-100 rounded-md' },
   { kode: 'persegi', nama: 'Persegi modern', ket: 'Siku, datar, ala WordPress', kelas: 'bg-white border-l-4 border-[#3858e9]' },
   { kode: 'rutusdev-edu', nama: 'Rutusdev Edu', ket: 'Gaya situs edu.rutusdev.com: navy, biru, kuning, pastel', kelas: 'bg-[#C5DDFB] rounded-2xl border-b-4 border-b-[#FFC400]' },
   { kode: 'rutusdev', nama: 'Rutusdev', ket: 'Gaya Lesson Planner: krem, obsidian, biru langit', kelas: 'bg-[#fcfbfa] rounded-sm border-t-4 border-t-[#080B14]' },
+  ...GAYA_TAMBAHAN.map((g) => ({ kode: g.kode, nama: g.nama, ket: g.ket, kelas: 'grid place-items-center relative overflow-hidden rounded-md', contoh: g })),
 ];
 
 const inputKelas = 'rt-input';
@@ -199,7 +201,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
                 onClick={() => onOpsi({ ...opsi, gaya: g.kode })}
                 className={`text-left p-3 border-2 border-stone-900 min-h-14 flex items-center gap-3 ${aktif ? 'bg-[#FEF08A]' : 'bg-white hover:bg-stone-50'} rounded-lg`}
               >
-                <span className={`w-9 h-9 shrink-0 border-2 border-stone-900 ${g.kelas}`} aria-hidden />
+                <span className={`w-9 h-9 shrink-0 border-2 border-stone-900 ${g.kelas}`} style={g.contoh && { background: g.contoh.bg, color: g.contoh.huruf }} aria-hidden>
+                  {g.contoh && <><b className="text-xs leading-none pb-1.5">Aa</b><i className="absolute inset-x-0 bottom-0 h-1.5" style={{ background: g.contoh.aksen }} /></>}
+                </span>
                 <span className="flex-1 min-w-0">
                   <span className="block font-semibold text-sm">{g.nama}</span>
                   <span className="block text-[11px] text-neutral-600">{g.ket}</span>

@@ -66,14 +66,14 @@
 # Lesson planner: boleh memuat halaman pratinjau milik sendiri
 /tools/lesson-planner*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss://edu.rutusdev.com https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
 # Learning Media Studio: sama dengan Lesson Planner (memuat halaman pratinjau milik sendiri)
 /tools/learning-media-studio*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss://edu.rutusdev.com https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
@@ -95,6 +95,10 @@
   ! Content-Security-Policy
   ! X-Frame-Options
   Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src https: data:; font-src https: data:; media-src https: data:; frame-src https:; connect-src 'none'; frame-ancestors 'self'
+# Halaman murid Interaksi Kelas: menampilkan slide guru di bingkai terisolasi milik sendiri (/tools/pratinjau/).
+/ikut*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://edu.rutusdev.com https://cloudflareinsights.com; frame-src 'self'; worker-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
 /tools/presentasi-live*
   ! Content-Security-Policy
   ! X-Frame-Options

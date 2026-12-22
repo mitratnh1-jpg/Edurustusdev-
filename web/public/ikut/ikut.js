@@ -3,8 +3,10 @@
   var KODE = /^[A-HJ-NP-Z2-9]{6}$/;
   var $ = function (id) { return document.getElementById(id); };
   var ws = null, kode = '', nama = '', pid = '', hidup = false, tunda = 1000, gagal = 0, pernah = false, ping = 0;
-  var st = null, milik = {}, pilih = {}, draf = {}, batasWaktu = {}, timer = 0;
-  var NAMA = { j: 'Jajak Pendapat', b: 'Jawaban Terbuka', c: 'Curah Pendapat' };
+  var st = null, milik = {}, pilih = {}, draf = {}, batasWaktu = {}, pesan = {}, timer = 0;
+  var dek = '', bingkai = null, dekSiap = false, dekGagal = false, dekMuat = false;
+  var WARNA_SOAL = { j: 'Pilihan ganda', b: 'Jawab singkat', p: 'Ayo Cocokkan' };
+  var NAMA = { p: 'Ayo Cocokkan', j: 'Jajak Pendapat', b: 'Jawaban Terbuka', c: 'Curah Pendapat' };
 
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function simpan(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { } }
@@ -25,7 +27,7 @@
 
   function tampilMasuk(pesan) {
     hidup = false; if (ws) { try { ws.close(); } catch (e) { } } ws = null; clearInterval(ping);
-    $('ikRuang').hidden = true; $('ikMasuk').hidden = false; kon('');
+    tutupDek(); $('ikRuang').hidden = true; $('ikMasuk').hidden = false; kon('');
     galat(pesan || ''); simpan('ik.kode', '');
   }
 
@@ -41,10 +43,10 @@
     ws.onmessage = function (e) {
       if (e.data === 'pong') return;
       var d; try { d = JSON.parse(e.data); } catch (x) { return; }
-      if (d.t === 'st') { st = d; gambar(); }
+      if (d.t === 'st') { st = d; var w = Date.now(); (d.akt || []).forEach(function (q) { batasWaktu[q.id] = q.sisa ? w + q.sisa : 0; }); siapkanDek(); gambar(); }
       else if (d.t === 'me') { milik = d.v || {}; gambar(); }
       else if (d.t === 'ok') terima(d);
-      else if (d.t === 'tolak') { var q = document.querySelector('[data-q="' + d.q + '"] .ik-pesan'); if (q) { q.className = 'ik-pesan ik-tunggu'; q.textContent = d.s; } }
+      else if (d.t === 'tolak') { pesan[d.q] = d.s; keDek(); var q = document.querySelector('[data-q="' + d.q + '"] .ik-pesan'); if (q) { q.className = 'ik-pesan ik-tunggu'; q.textContent = d.s; } }
       else if (d.t === 'penuh') { hidup = false; tampilMasuk('Kelas sudah penuh (maksimal ' + d.cap + ' murid). Beri tahu guru.'); }
       else if (d.t === 'end') selesai();
     };
@@ -63,11 +65,12 @@
     var m = milik[d.q] || (milik[d.q] = {});
     if (d.c) m.c = d.c;
     if (d.a) { m.a = (m.a || []).concat([d.a]); if (d.h) m.h = (m.h || 0) + 1; draf[d.q] = ''; }
+    delete pesan[d.q];
     gambar();
   }
 
   function selesai() {
-    hidup = false; clearInterval(ping); kon('Selesai'); simpan('ik.kode', '');
+    hidup = false; tutupDek(); clearInterval(ping); kon('Selesai'); simpan('ik.kode', '');
     var box = $('ikSoal'); box.innerHTML = '';
     var c = el('div', 'ik-q ik-kosong');
     c.appendChild(el('h2', null, 'Sesi selesai'));
@@ -123,12 +126,12 @@
       return;
     }
     var lb = el('label', null, q.t === 'c' ? 'Tulis satu ide singkat' : 'Tulis jawabanmu'); lb.htmlFor = 'ikT' + q.id;
-    var ta = el('textarea'); ta.id = 'ikT' + q.id; ta.maxLength = 280; ta.rows = q.t === 'c' ? 2 : 4; ta.value = draf[q.id] || '';
-    ta.placeholder = q.t === 'c' ? 'Contoh: satu kata atau frasa' : 'Maksimal 280 karakter';
+    var ta = el('textarea'); ta.id = 'ikT' + q.id; ta.maxLength = q.s ? 600 : 280; ta.rows = q.t === 'c' ? 2 : 4; ta.value = draf[q.id] || '';
+    ta.placeholder = q.t === 'c' ? 'Contoh: satu kata atau frasa' : 'Maksimal ' + ta.maxLength + ' karakter';
     ta.disabled = tutup || !sisa;
-    var hit = el('p', 'ik-hit', (ta.value.length) + '/280');
+    var hit = el('p', 'ik-hit', ta.value.length + '/' + ta.maxLength);
     var kb = el('button', 'ik-btn ik-utama', 'Kirim'); kb.type = 'button'; kb.disabled = ta.disabled || !ta.value.trim();
-    ta.oninput = function () { draf[q.id] = ta.value; hit.textContent = ta.value.length + '/280'; kb.disabled = !ta.value.trim(); };
+    ta.oninput = function () { draf[q.id] = ta.value; hit.textContent = ta.value.length + '/' + ta.maxLength; kb.disabled = !ta.value.trim(); };
     kb.onclick = function () { var x = ta.value.trim(); if (!x) return; if (!kirim({ t: 'a', q: q.id, x: x })) kon('Belum tersambung', true); kb.disabled = true; };
     box.appendChild(lb); box.appendChild(ta); box.appendChild(hit);
     var aksi = el('div', 'ik-aksi'); aksi.appendChild(kb); box.appendChild(aksi);
@@ -144,15 +147,73 @@
     }
   }
 
+  function kartuPasang(q, box) {
+    var m = milik[q.id] || {}, sel = pilih[q.id] || (m.c ? m.c.slice() : q.l.map(function () { return -1; })), tutup = !!st.lihat || !q.buka || (batasWaktu[q.id] && batasWaktu[q.id] <= Date.now());
+    pilih[q.id] = sel;
+    function nama(x, i) { return x.indexOf('https://') === 0 ? 'Gambar ' + (i + 1) : x; }
+    q.l.forEach(function (x, i) {
+      var l = el('label', 'ik-psg', nama(x, i)), s = el('select'), o = el('option', null, 'Pilih pasangan'); s.id = 'ikP' + q.id + i; o.value = '-1'; s.appendChild(o); s.disabled = tutup;
+      q.o.forEach(function (y, j) { var p = el('option', null, nama(y, j)); p.value = String(j); if (sel[i] !== j && sel.indexOf(j) >= 0) p.disabled = true; s.appendChild(p); });
+      s.value = String(sel[i]); s.onchange = function () { sel[i] = +s.value; gambar(); };
+      l.appendChild(s); if (q.k) l.appendChild(el('span', 'ik-ok', 'Jawaban: ' + nama(q.o[q.k[i]], q.k[i]))); box.appendChild(l);
+    });
+    var kb = el('button', 'ik-btn ik-utama', m.c ? 'Ubah jawaban' : 'Kirim jawaban'); kb.type = 'button';
+    kb.disabled = tutup || sel.indexOf(-1) >= 0 || !!(m.c && m.c.join() === sel.join());
+    kb.onclick = function () { if (!kirim({ t: 'v', q: q.id, c: sel })) kon('Belum tersambung', true); };
+    if (!st.lihat) box.appendChild(kb);
+    box.appendChild(el('p', 'ik-pesan ' + (tutup ? 'ik-tunggu' : 'ik-ok'), tutup ? 'Jawaban sudah ditutup guru.' : m.c ? 'Jawabanmu terkirim.' : ''));
+  }
+
+  function keDek() {
+    if (!bingkai || !dekSiap || !st) return;
+    bingkai.contentWindow.postMessage({ rutusKelas: { st: st, me: milik, ps: pesan, w: batasWaktu } }, '*');
+  }
+
+  function tutupDek() {
+    if (bingkai) bingkai.remove();
+    bingkai = null; dekSiap = false; $('ikDekWadah').hidden = true; $('ikKeluarDek').hidden = true; document.body.classList.remove('ik-dek');
+  }
+
+  function bukaDek() {
+    bingkai = el('iframe'); bingkai.title = 'Slide dari guru'; bingkai.setAttribute('sandbox', 'allow-scripts'); bingkai.src = '/tools/pratinjau/';
+    var sudah = false;
+    bingkai.onload = function () { if (sudah || !bingkai) return; sudah = true; bingkai.contentWindow.postMessage({ html: dek }, '*'); };
+    $('ikDekWadah').appendChild(bingkai); $('ikDekWadah').hidden = false; $('ikKeluarDek').hidden = false; document.body.classList.add('ik-dek');
+    $('ikLihat').hidden = !st.lihat; $('ikAnon').hidden = !st.anon;
+  }
+
+  function siapkanDek() {
+    if (bingkai) { $('ikLihat').hidden = !st.lihat; $('ikAnon').hidden = !st.anon; return; }
+    if (!st.dk || dekGagal || dekMuat) return;
+    if (dek) { bukaDek(); return; }
+    dekMuat = true; $('ikSoal').textContent = ''; $('ikSoal').appendChild(el('div', 'ik-q ik-kosong', 'Memuat slide guru…'));
+    var k = kode;
+    fetch('/api/live/' + k + '/deck').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+      dekMuat = false; if (k !== kode || !hidup) return; dek = t; bukaDek();
+    }).catch(function () { dekMuat = false; dekGagal = true; if (hidup) gambar(); });
+  }
+
+  window.addEventListener('message', function (e) {
+    if (!bingkai || e.source !== bingkai.contentWindow || !e.data) return;
+    if (e.data.rutusSiapMurid) { dekSiap = true; keDek(); return; }
+    var j = e.data.rutusJawab;
+    if (!j || typeof j !== 'object' || !/^q[a-z0-9]{1,12}$/.test(j.q)) return;
+    var o = j.t === 'v' && Array.isArray(j.c) ? { t: 'v', q: j.q, c: j.c.slice(0, 12).map(Number) } : j.t === 'a' && typeof j.x === 'string' ? { t: 'a', q: j.q, x: j.x.slice(0, 600) } : null;
+    if (!o) return;
+    delete pesan[j.q];
+    if (!kirim(o)) { pesan[j.q] = 'Belum tersambung. Tunggu sebentar lalu kirim lagi.'; keDek(); }
+  });
+
   function gambar() {
     if (!st) return;
     $('ikJudul').textContent = st.judul || 'Interaksi Kelas';
     $('ikAnon').hidden = !st.anon;
     $('ikLihat').hidden = !st.lihat;
+    if (bingkai) { keDek(); return; }
+    if (dekMuat) return;
     var box = $('ikSoal'), fokus = document.activeElement && document.activeElement.id, posisi = fokus && document.activeElement.selectionStart;
     box.innerHTML = '';
     var now = Date.now();
-    (st.akt || []).forEach(function (q) { batasWaktu[q.id] = q.sisa ? now + q.sisa : 0; });
     if (!st.akt || !st.akt.length) {
       var w = el('div', 'ik-q ik-kosong');
       w.appendChild(el('h2', null, 'Tunggu sebentar'));
@@ -162,10 +223,10 @@
     }
     st.akt.forEach(function (q) {
       var c = el('section', 'ik-q'); c.setAttribute('data-q', q.id); c.setAttribute('aria-label', NAMA[q.t] || 'Pertanyaan');
-      var tag = el('span', 'ik-tag', NAMA[q.t] || 'Pertanyaan'); c.appendChild(tag);
+      var tag = el('span', 'ik-tag', (q.s ? WARNA_SOAL[q.t] : NAMA[q.t]) || 'Pertanyaan'); c.appendChild(tag);
       if (batasWaktu[q.id] > now) { var wk = el('span', 'ik-waktu', ''); wk.setAttribute('data-w', q.id); tag.after(wk); }
       c.appendChild(el('h2', 'ik-tanya', q.x));
-      if (q.t === 'j') kartuJajak(q, c); else kartuTeks(q, c);
+      if (q.t === 'j') kartuJajak(q, c); else if (q.t === 'p') kartuPasang(q, c); else kartuTeks(q, c);
       box.appendChild(c);
     });
     if (fokus) { var f = $(fokus); if (f) { f.focus(); try { if (posisi != null) f.setSelectionRange(posisi, posisi); } catch (e) { } } }
@@ -182,7 +243,7 @@
   }
 
   function mulai(k, n) {
-    kode = k; nama = n; pid = idPerangkat(); hidup = true; pernah = false; gagal = 0; tunda = 1000; st = null; milik = {}; pilih = {}; draf = {}; batasWaktu = {};
+    kode = k; nama = n; pid = idPerangkat(); hidup = true; pernah = false; gagal = 0; tunda = 1000; st = null; milik = {}; pilih = {}; draf = {}; batasWaktu = {}; pesan = {}; dek = ''; dekGagal = false; dekMuat = false; tutupDek();
     simpan('ik.kode', k); simpan('ik.nama', n);
     $('ikMasuk').hidden = true; $('ikRuang').hidden = false; $('ikSoal').innerHTML = '';
     kon('Menyambung…', true);
@@ -202,6 +263,7 @@
       mulai(k, n);
     });
     $('ikKeluar').addEventListener('click', function () { tampilMasuk(''); });
+    $('ikKeluarDek').addEventListener('click', function () { tampilMasuk(''); });
     timer = setInterval(detik, 1000);
     if (KODE.test(ik.value) && ambil('ik.kode') === ik.value) mulai(ik.value, nm.value.trim());
     else if (KODE.test(ik.value)) nm.focus();

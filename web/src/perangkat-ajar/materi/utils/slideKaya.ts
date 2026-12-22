@@ -16,6 +16,7 @@
  *
  * Semua teks di-escape; isi SVG berasal dari pustaka tetap (ikonIlustrasi.ts). Murni (tanpa DOM).
  */
+import { aturanPemeriksa } from './aturanSlide';
 import { rapikanHtml } from './rapikanTeks';
 import { cariIkon, htmlIkon, NAMA_IKON_SVG } from './ikonIlustrasi';
 import { parseSoalBaris } from './soalLatihan';
@@ -654,6 +655,9 @@ export const CONTOH_PROMPT_BAHASA = [
   '[Slide] Your Turn | Bahasa: en-GB',
   '[Terbuka] Write one sentence about your morning.',
   '[Penting] Gunakan **I wake up at** untuk menyebut jam bangunmu. | Bahasa: id-ID',
+  '[Slide] Reflection | Bahasa: id-ID',
+  '[Jajak] Seberapa paham kamu menyebutkan kegiatan pagimu seperti Ana? | Jenis: paham',
+  '[Terbuka] Kata mana yang masih sulit kamu ucapkan, dan bagaimana kamu akan melatihnya?',
 ].join('\n');
 
 export const CONTOH_PROMPT_UMUM = [
@@ -665,9 +669,15 @@ export const CONTOH_PROMPT_UMUM = [
   '[Kosakata] penguapan | perubahan air menjadi uap | Baju basah kering karena penguapan. | Ikon: matahari',
   '[Langkah] Amati baju basah yang dijemur pagi hari.',
   '[Langkah] Catat berapa lama baju itu menjadi kering.',
+  '[Slide] Contoh: Air di Halaman Rumah | Bahasa: id-ID',
+  '[Bacaan] Sepulang sekolah, Rutu melihat genangan air di halaman. Sore harinya genangan itu mengecil karena sebagian air meresap dan sebagian menguap.',
+  '[Jajak] Mengapa genangan air itu mengecil? | Meresap dan menguap | Berubah menjadi tanah | Diminum tumbuhan semuanya | Kunci: A',
   '[Slide] Apa yang Kamu Temukan? | Bahasa: id-ID',
   '[Terbuka] Apa yang terjadi bila matahari tertutup awan seharian?',
   '[Penting] Jumlah air di bumi tetap, hanya bentuk dan tempatnya yang berubah.',
+  '[Slide] Refleksi | Bahasa: id-ID',
+  '[Jajak] Seberapa paham kamu dengan perjalanan air hujan? | Jenis: paham',
+  '[Terbuka] Jelaskan perjalanan air hujan di sekitar rumahmu dengan kata-katamu sendiri.',
 ].join('\n');
 
 const kumpulIkon = (): string => NAMA_IKON_SVG.join(', ');
@@ -713,6 +723,7 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     '',
     'ATURAN:',
     '- Satu slide = satu pesan utama; 3-6 elemen per slide. Urutkan dari pengantar sampai latihan.',
+    ...aturanPemeriksa('teks'),
     `- Kode bahasa suara WAJIB ditulis di setiap baris [Slide] ("| Bahasa: ${o.bahasa && !o.bahasa.startsWith('id') ? o.bahasa : 'en-GB'}" untuk teks ${o.bahasa && !o.bahasa.startsWith('id') && !o.bahasa.startsWith('en') ? 'bahasa asing yang dipelajari' : 'bahasa Inggris'}, "| Bahasa: id-ID" untuk Indonesia). Bila satu baris berbeda bahasa, tambahkan "| Bahasa: kode" di baris itu.`,
     '- Cari sendiri kosakata, teks bacaan, dan skrip listening yang sesuai jenjang, kelas, dan tujuan di atas. Jangan mengarang fakta, angka, atau istilah teknis; bila ragu, pakai penjelasan umum.',
     '- Untuk [Ilustrasi], pakai nama ikon dari daftar ini: ' + kumpulIkon() + '. Di luar daftar, tulis satu emoji yang cocok (mis. 🚲) atau nama benda umum (sepeda, kucing, nasi, mikroskop, ...).',
@@ -726,7 +737,7 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     '- Selesaikan sampai baris terakhir. Bila terlalu panjang, pendekkan kalimat, bukan mengurangi jumlah atau berhenti di tengah.',
     '- Baris pertama di dalam blok kode harus [Slide]. Jangan memakai tabel, HTML, atau emoji di luar elemen [Ilustrasi].',
     '',
-    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan): hanya satu blok kode tanpa teks di luarnya; setiap slide diawali [Slide]; setiap elemen satu baris; setiap [Slide] punya kode Bahasa; nama ikon [Ilustrasi] dari daftar; semua tahap pada ARAH PEMBELAJARAN sudah ada.',
+    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan): hanya satu blok kode tanpa teks di luarnya; setiap slide diawali [Slide]; setiap elemen satu baris; setiap [Slide] punya kode Bahasa; nama ikon [Ilustrasi] dari daftar; judul, panjang teks, dan jumlah baris tidak melewati batas; ada slide contoh, latihan, dan refleksi; semua tahap pada ARAH PEMBELAJARAN sudah ada.',
     '',
     'CONTOH KELUARAN (salin strukturnya, ganti isinya):',
     '```markdown',
