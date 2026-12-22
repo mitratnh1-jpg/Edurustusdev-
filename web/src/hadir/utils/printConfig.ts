@@ -9,6 +9,8 @@ export const TUT_WURI_LOGO_URL = '/brand/kop/tut-wuri-handayani.png';
 
 export const GARUDA_LOGO_URL = '/brand/kop/garuda.png';
 
+export const SMK_LOGO_URL = '/brand/kop/smk-bermutu.png';
+
 const logoLama = (v: string): string | null => {
   if (/wiki(pedia|media)\.org\/.*Logo_of_Ministry_of_Education_and_Culture/i.test(v)) return TUT_WURI_LOGO_URL;
   if (v.startsWith('data:image/svg+xml')) return v.includes('M50 15 L65 35') ? GARUDA_LOGO_URL : '';

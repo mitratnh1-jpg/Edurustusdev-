@@ -16,6 +16,7 @@ import {
   savePrintConfig,
   TUT_WURI_LOGO_URL,
   GARUDA_LOGO_URL,
+  SMK_LOGO_URL,
   APP_LOGO_URL,
 } from '../utils/printConfig';
 import { PrintableDocumentType } from './PrintableDocument';
@@ -92,6 +93,9 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
     } else if (type === 'tutwuri') {
       handleInputChange('logoEmbedCode', TUT_WURI_LOGO_URL);
       onShowToast('Preset Logo Dimuat', 'Logo Tut Wuri Handayani berhasil disematkan.');
+    } else if (type === 'smk') {
+      handleInputChange('logoEmbedCode', SMK_LOGO_URL);
+      onShowToast('Preset Logo Dimuat', 'Logo SMK Bermutu untuk Indonesia berhasil disematkan.');
     } else if (type === 'garuda') {
       handleInputChange('logoEmbedCode', GARUDA_LOGO_URL);
       onShowToast('Preset Logo Dimuat', 'Lambang Garuda Pancasila berhasil disematkan.');

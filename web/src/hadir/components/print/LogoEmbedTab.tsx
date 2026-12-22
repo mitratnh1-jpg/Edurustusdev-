@@ -1,12 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { Image as ImageIcon, Upload } from 'lucide-react';
 import { PrintConfig } from '../../types';
-import { APP_LOGO_URL, GARUDA_LOGO_URL, parseLogoEmbed, TUT_WURI_LOGO_URL } from '../../utils/printConfig';
+import { APP_LOGO_URL, GARUDA_LOGO_URL, parseLogoEmbed, SMK_LOGO_URL, TUT_WURI_LOGO_URL } from '../../utils/printConfig';
 import { modePro, unggahLogo } from '../../utils/logoUpload';
 
 type FieldChange = (field: keyof PrintConfig, value: PrintConfig[keyof PrintConfig]) => void;
 
-export type LogoPreset = 'tutwuri' | 'garuda' | 'applogo' | 'empty';
+export type LogoPreset = 'tutwuri' | 'garuda' | 'smk' | 'applogo' | 'empty';
 
 interface LogoEmbedTabProps {
   formData: PrintConfig;
@@ -28,7 +28,7 @@ const LogoPreviewBox: React.FC<{ url: string }> = ({ url }) => {
   return <img src={url} alt="Pratinjau logo sekolah" className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 };
 
-const PRESETS: [LogoPreset, string, string][] = [['tutwuri', 'Tut Wuri Handayani', TUT_WURI_LOGO_URL], ['garuda', 'Garuda Pancasila', GARUDA_LOGO_URL], ['applogo', 'Logo Hadir', APP_LOGO_URL]];
+const PRESETS: [LogoPreset, string, string][] = [['tutwuri', 'Tut Wuri Handayani', TUT_WURI_LOGO_URL], ['garuda', 'Garuda Pancasila', GARUDA_LOGO_URL], ['smk', 'SMK Bermutu', SMK_LOGO_URL], ['applogo', 'Logo Hadir', APP_LOGO_URL]];
 
 export const LogoEmbedTab: React.FC<LogoEmbedTabProps> = ({ formData, parsedLogo, onChange, onPreset }) => {
   const ref = useRef<HTMLInputElement>(null);
@@ -68,7 +68,7 @@ export const LogoEmbedTab: React.FC<LogoEmbedTabProps> = ({ formData, parsedLogo
           <div className="flex flex-wrap gap-2">
             {PRESETS.map(([k, t, src]) => (
               <button key={k} type="button" onClick={() => onPreset(k)} className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-[#e5e0da] text-[11px] font-bold text-slate-900 flex items-center gap-1.5">
-                <img src={src} alt="" className="w-4 h-4 object-contain" />{t}
+                <img src={src} alt="" className="h-4 w-auto max-w-[2rem] object-contain" />{t}
               </button>
             ))}
           </div>
