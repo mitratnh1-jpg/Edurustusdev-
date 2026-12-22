@@ -13,7 +13,7 @@ import { batasiJumlahSoal, hitungJenisSoal, MAKS_SOAL_AI, OPSI_SOAL_AWAL, petunj
 
 const URUTAN_BAGIAN: Bagian[] = ['tujuan', 'apersepsi', 'materi', 'soal'];
 const bagianDari = (s: Slide): Bagian | undefined => s.bagian ?? (s.kind === 'soal' ? 'soal' : undefined);
-const NAMA_JENIS: Record<string, string> = { ilustrasi: 'ilustrasi', bacaan: 'bacaan', kosakata: 'kosakata', dengar: 'listening', dialog: 'dialog', info: 'catatan', langkah: 'langkah', poin: 'poin' };
+const NAMA_JENIS: Record<string, string> = { ilustrasi: 'ilustrasi', bacaan: 'bacaan', kosakata: 'kosakata', dengar: 'listening', dialog: 'dialog', info: 'catatan', langkah: 'langkah', poin: 'poin', soal: 'soal' };
 
 interface Props {
   slides: Slide[];
@@ -99,7 +99,7 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
     if (!konfirmasiSoal(modeSoal)) return;
     sebelumTerapkan?.('Sebelum impor teks sederhana AI');
     const stamp = Date.now().toString(36);
-    const baru: Slide[] = kaya.draf.map((d: DrafKaya, i: number) => ({ id: `k${stamp}${i}`, bagian: bagianKaya, kind: 'kartu', judul: d.judul, isi: d.isi }));
+    const baru: Slide[] = kaya.draf.map((d: DrafKaya, i: number) => ({ id: `k${stamp}${i}`, bagian: bagianKaya, kind: d.kind ?? 'kartu', judul: d.judul, isi: d.isi }));
     let sisa = slides; let pos = 0;
     if (modeKaya === 'ganti' && sama.length) {
       pos = slides.findIndex((s) => bagianDari(s) === bagianKaya && s.kind !== 'soal');

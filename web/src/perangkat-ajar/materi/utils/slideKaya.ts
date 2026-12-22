@@ -18,8 +18,9 @@
  */
 import { rapikanHtml } from './rapikanTeks';
 import { cariIkon, htmlIkon, NAMA_IKON_SVG } from './ikonIlustrasi';
+import { parseSoalBaris } from './soalLatihan';
 
-export type JenisKaya = 'slide' | 'bacaan' | 'kosakata' | 'dengar' | 'dialog' | 'ilustrasi' | 'info' | 'langkah' | 'poin' | 'bahasa';
+export type JenisKaya = 'slide' | 'bacaan' | 'kosakata' | 'dengar' | 'dialog' | 'ilustrasi' | 'info' | 'langkah' | 'poin' | 'bahasa' | 'soal';
 export type NadaInfo = 'info' | 'tips' | 'penting' | 'k3';
 
 export interface BarisKaya { jenis: JenisKaya; nada: NadaInfo; isi: string }
@@ -38,6 +39,7 @@ const PETA: Record<string, [JenisKaya, NadaInfo?]> = {
   langkah: ['langkah'], urutan: ['langkah'], steps: ['langkah'], step: ['langkah'],
   poin: ['poin'], daftar: ['poin'], bullet: ['poin'], bullets: ['poin'],
   bahasa: ['bahasa'], lang: ['bahasa'], language: ['bahasa'],
+  soal: ['soal'], kuis: ['soal'], question: ['soal'], quiz: ['soal'],
 };
 
 const kunciNama = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -302,7 +304,7 @@ const sajiLangkah: Penyaji = (grup) => {
   return li.length ? `<ol class="kg-ol">${li.join('')}</ol>` : '';
 };
 
-const SAJI: Record<Exclude<JenisKaya, 'slide' | 'poin' | 'bahasa'>, Penyaji> = {
+const SAJI: Record<Exclude<JenisKaya, 'slide' | 'poin' | 'bahasa' | 'soal'>, Penyaji> = {
   bacaan: sajiBacaan, kosakata: sajiKosakata, dengar: sajiDengar, dialog: sajiDialog, ilustrasi: sajiIlustrasi, info: sajiInfo, langkah: sajiLangkah,
 };
 
@@ -329,6 +331,7 @@ export function renderKaya(isi: string, o: OpsiRenderKaya): string {
       grup.push(q); i++;
     }
     if (p.jenis === 'poin') { const h = o.renderBiasa(grup.map((g) => g.isi).join('\n')); if (h) out.push(h); continue; }
+    if (p.jenis === 'soal') { const h = o.renderBiasa(grup.map((g) => parseSoalBaris(g.isi).q).join('\n')); if (h) out.push(h); continue; }
     const h = SAJI[p.jenis as keyof typeof SAJI](grup, o, n, bhs);
     if (h) out.push(h);
     n += grup.length;
@@ -439,6 +442,7 @@ export function untukCetak(butir: string[]): string[] {
       case 'ilustrasi': { const k = u.lab.teks || u.lab.text; if (k) item.push(`Ilustrasi: ${polos(k)}`); break; }
       case 'info': if (t) item.push(`${NADA[p.nada]?.label ?? 'Catatan'}: ${polos(t)}`); break;
       case 'langkah': case 'poin': if (t) item.push(polos(t)); break;
+      case 'soal': { const q = parseSoalBaris(p.isi).q; if (q) item.push(`Soal: ${polos(q)}`); break; }
     }
   }
   tutup();
@@ -461,12 +465,20 @@ export function kenaliFormatTeks(teks: string): 'json' | 'cepat' | 'kaya' {
   return b.some((l) => { const p = bacaBaris(l); return !!p && p.jenis !== 'slide'; }) ? 'kaya' : 'cepat';
 }
 
-export interface DrafKaya { judul: string; isi: string }
+export interface DrafKaya { judul: string; isi: string; kind?: 'soal' }
 
 /** Teks berformat kaya -> draf slide (judul + isi baris), beserta catatan pemeriksaan untuk guru. */
 export function drafDariTeksKaya(teks: string): { draf: DrafKaya[]; temuan: string[]; jenis: Record<string, number> } {
   const baris = barisDariTeksAI(buangObrolanAI(teks));
-  const draf = segmenKaya(baris, 'Slide baru').map((s) => (s.kaya ? { judul: s.judul, isi: s.isi } : { judul: 'Slide baru', isi: s.butir.join('\n') }));
+  const draf = segmenKaya(baris, 'Slide baru').flatMap((s): DrafKaya[] => {
+    if (!s.kaya) return [{ judul: 'Slide baru', isi: s.butir.join('\n') }];
+    const ls = barisDari(s.isi), jenis = ls.map((l) => bacaBaris(l)?.jenis);
+    const soal = ls.filter((_, i) => jenis[i] === 'soal').map((l) => (bacaBaris(l) as BarisKaya).isi).filter(Boolean);
+    if (!soal.length) return [{ judul: s.judul, isi: s.isi }];
+    const lain = ls.filter((_, i) => jenis[i] !== 'soal');
+    const kartu = lain.some((l) => bacaBaris(l)?.jenis !== 'bahasa') ? [{ judul: s.judul, isi: lain.join('\n') }] : [];
+    return [...kartu, { judul: s.judul, isi: soal.join('\n'), kind: 'soal' }];
+  });
   return { draf, temuan: periksaKaya(baris), jenis: hitungJenis(baris) };
 }
 
@@ -481,7 +493,7 @@ export function periksaKaya(baris: string[]): string[] {
     const p = bacaBaris(l);
     if (!p) {
       const m = /^\s*\*{0,2}\[\s*([^\]:|]{2,20}?)\s*(?::[^\]]*)?\]/.exec(bersihkanAwalan(l));
-      if (m) t.push(`${no}: penanda [${m[1]}] tidak dikenal, baris tampil sebagai poin biasa. Penanda yang dikenal: Slide, Bacaan, Kosakata, Dengar, Dialog, Ilustrasi, Info, Tips, Penting, K3, Langkah, Poin, Bahasa.`);
+      if (m) t.push(`${no}: penanda [${m[1]}] tidak dikenal, baris tampil sebagai poin biasa. Penanda yang dikenal: Slide, Bacaan, Kosakata, Dengar, Dialog, Ilustrasi, Info, Tips, Penting, K3, Langkah, Poin, Bahasa, Soal.`);
       return;
     }
     const u = urai(p.isi);
@@ -490,6 +502,12 @@ export function periksaKaya(baris: string[]): string[] {
       case 'dengar': if (!u.pos.length) t.push(`${no}: [Dengar] belum berisi teks yang dibacakan.`); break;
       case 'dialog': if (!/^[^:]{1,24}:\s*\S/.test(u.pos.join(' | '))) t.push(`${no}: [Dialog] sebaiknya berbentuk "Nama: ucapan".`); break;
       case 'bacaan': if (!u.pos.length) t.push(`${no}: [Bacaan] kosong.`); break;
+      case 'soal': {
+        const q = parseSoalBaris(p.isi);
+        if (!q.q) t.push(`${no}: [Soal] belum berisi pertanyaan.`);
+        else if (q.tipe === 'uraian' && /\|\s*(?:kunci|isian)\s*[:=]/i.test(p.isi)) t.push(`${no}: [Soal] tidak terbaca sebagai pilihan ganda, benar/salah, menjodohkan, atau isian; tampil sebagai uraian. Periksa "Kunci:" atau "Isian:".`);
+        break;
+      }
       case 'ilustrasi': {
         const { item } = uraiAdegan(u.pos.join(', '));
         if (!item.length) t.push(`${no}: [Ilustrasi] belum berisi nama ikon.`);

@@ -70,7 +70,7 @@ export const kosong = (): Slide => ({ id: idSlideBaru(), bagian: 'materi', kind:
 export function slideAwal(jalur: JalurAwal): Slide[] {
   if (jalur === 'ai') return [];
   if (jalur === 'tulis') return [kosong()];
-  return drafDariTeksKaya(CONTOH_KAYA).draf.map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: 'kartu' as const, judul: d.judul, isi: d.isi }));
+  return drafDariTeksKaya(CONTOH_KAYA).draf.map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi }));
 }
 
 export type TemplateSlide = { judul: string; mapel: string; kelas: string; teks: string };
@@ -85,7 +85,7 @@ export function ambilTemplateSlide(): TemplateSlide | null {
 }
 
 export function dataDariTemplate(t: TemplateSlide): DataStudio {
-  const slides = drafDariTeksKaya(t.teks).draf.map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: 'kartu' as const, judul: d.judul, isi: d.isi }));
+  const slides = drafDariTeksKaya(t.teks).draf.map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi }));
   return { v: 1, judul: t.judul || 'Media pembelajaran', mapel: t.mapel, kelas: t.kelas, slides, opsi: DECK_AWAL, jalur: 'tulis', kirim: KIRIM_DATA_KOSONG };
 }
 
@@ -102,7 +102,7 @@ export function dataDariBaris(baris: unknown[][], m: Identitas): DataStudio | nu
 }
 
 export function dataDariTeks(teks: string, m: Identitas): DataStudio | null {
-  return keData(drafDariTeksKaya(String(teks).slice(0, 20000)).draf.slice(0, 60).map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: 'kartu' as const, judul: d.judul, isi: d.isi })), m);
+  return keData(drafDariTeksKaya(String(teks).slice(0, 20000)).draf.slice(0, 60).map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi })), m);
 }
 
 export const CSV_SLIDE = '\uFEFFjudul,isi\n"Tujuan pembelajaran","Murid mampu menjelaskan ..."\n"Konsep utama","Satu gagasan per slide. Tulis poin-poin singkat."\n"Latihan","1. Soal pertama\n2. Soal kedua"\n"Refleksi","Apa yang paling kamu pahami hari ini?"\n';
