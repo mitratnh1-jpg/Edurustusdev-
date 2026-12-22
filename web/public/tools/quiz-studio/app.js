@@ -132,14 +132,34 @@
     if (!f.length) return h('p', { class: 'muted' }, 'Centang minimal satu Bentuk Tes di atas untuk menambah soal.');
     return h('div', { class: 'qs-addbar' }, h('b', {}, 'Tambah soal:'), f.map(function (t) { return K.btn('+ ' + QS.TYPES[t], function () { addQuestion(t); }, 'btn-sky'); }));
   }
-  function manualTab() {
-    var m = qz.quiz, dur = { get v() { return Math.round(m.duration_seconds / 60); } }, durI = h('input', { type: 'number', min: 0, max: 240 }); durI.value = dur.v; durI.addEventListener('input', function () { m.duration_seconds = Math.min(240, Math.max(0, Number(durI.value) || 0)) * 60; persist(); });
+  function aturSoal() {
+    var m = qz.quiz, durI = h('input', { type: 'number', min: 0, max: 240 }); durI.value = Math.round(m.duration_seconds / 60); durI.addEventListener('input', function () { m.duration_seconds = Math.min(240, Math.max(0, Number(durI.value) || 0)) * 60; persist(); });
     return [
       h('div', { class: 'acts' }, field('Durasi (menit, 0 = tanpa batas)', durI), field('Batas percobaan (0 = tidak dibatasi)', inp(m, 'attempt_limit', { type: 'number', num: true, min: 0, maxv: 99 }))),
       h('div', { class: 'acts' }, chk(m, 'shuffle', 'Acak urutan soal'), chk(m, 'show_explanation', 'Tampilkan pembahasan setelah dikumpulkan')),
-      formPicker(), qz.questions.length ? null : addBar(),
-      qz.questions.length ? qz.questions.map(card) : h('p', { class: 'muted' }, 'Belum ada soal. Tambahkan dengan tombol di atas, atau gunakan tab Import File / Markdown.'),
+      formPicker()];
+  }
+  function manualTab() {
+    return [qz.questions.length ? null : addBar(),
+      qz.questions.length ? qz.questions.map(card) : h('p', { class: 'muted' }, 'Belum ada soal. Tambahkan dengan tombol di atas, atau pilih tab Template, Excel / File, atau Markdown.'),
       qz.questions.length ? addBar() : null];
+  }
+  var tplEl = null, tplOut = null;
+  function templateTab() {
+    if (!tplEl) {
+      tplOut = h('div', { class: 'qs-tplout', tabindex: '-1' });
+      tplEl = window.EDU_TPL.panel('quiz-studio', function (d) {
+        var r = QS.parseMarkdown(String(d.md || '').slice(0, 60000));
+        tplOut.textContent = '';
+        if (!r.questions.length) { tplOut.append(msg('Template ini tidak berisi soal yang bisa dibaca.', 'bad')); return; }
+        tplOut.append(h('p', {}, h('b', {}, 'Template dipilih: '), String(d.judul || r.title || '')), previewBox(r, function (rep) {
+          var m = qz.quiz; if (!m.title) m.title = String(d.judul || r.title || '').slice(0, 120); if (!m.subject) m.subject = String(d.mapel || '').slice(0, 80); if (!m.class_label) m.class_label = String(d.kelas || '').slice(0, 60);
+          tplOut.textContent = ''; applyImport(r, rep);
+        }));
+        tplOut.scrollIntoView({ behavior: 'smooth', block: 'center' }); tplOut.focus({ preventScroll: true });
+      });
+    }
+    return [h('p', { class: 'muted' }, 'Template kuis dari Pustaka sesuai Kurikulum Merdeka. Pilih satu, periksa ringkasannya, lalu tambahkan ke kuis ini atau ganti semua soal.'), tplOut, tplEl];
   }
 
   // ---------- Tab: Import / Markdown ----------
@@ -343,14 +363,23 @@
     var m = qz.quiz, n = 10;
     var out = h('textarea', { rows: 8, readonly: 'readonly', 'aria-label': 'Prompt AI' }), num = h('input', { type: 'number', min: 1, max: 50, value: n });
     function make() {
-      var kepala = 'Anda penyusun soal kuis berbahasa Indonesia. Kerjakan langsung tanpa bertanya balik; bila data kurang, buat asumsi yang wajar.\n\nTUGAS\nBuat tepat ' + n + ' soal untuk kuis "' + (m.title || '(isi judul)') + '", mata pelajaran ' + (m.subject || '-') + ', kelas ' + (m.class_label || '-') + ', fase ' + (m.fase || '-') + ', ' + (m.school || 'sekolah -') + '.\nCP/ATP:\n' + (m.cp || '- (sesuaikan dengan fase dan mapel)');
-      var isi = '\n\nATURAN ISI\n- Bahasa baku sesuai jenjang. Urutkan dari mudah ke sulit.\n- Pilihan ganda: tepat 4 pilihan (A sampai D) dan tepat satu benar. Pengecoh harus masuk akal (miskonsepsi umum). Jangan pakai pilihan "semua benar", "semua salah", atau "A dan B".\n- Sebarkan kunci jawaban agar tidak menumpuk di satu huruf.\n- Setiap soal wajib punya EXPLANATION (pembahasan) tepat satu kalimat.\n- Jangan membuat gambar atau tautan gambar; guru menambahkannya sendiri.';
-      if (excel) { out.value = kepala + isi + '\n\nFORMAT KELUARAN\nSaya melampirkan template CSV/Excel. Isi dengan kolom yang sama: question, type (multiple_choice, multiple_select, matching, short_answer, essay), option_a sampai option_d, answer (huruf, mis. B atau A;C), explanation, points, pairs (mis. Kucing=Cat; Anjing=Dog). Hapus baris contoh, lalu kembalikan sebagai file .xlsx atau .csv yang bisa saya unduh. Jangan menulis penjelasan tambahan.'; return; }
-      out.value = kepala + isi + '\n\nATURAN KELUARAN (WAJIB, GURU AKAN MENYALIN JAWABANMU APA ADANYA)\n- Balas dengan SATU blok kode saja: baris pertama ```markdown, isi sesuai FORMAT, baris terakhir ```. Seluruh jawabanmu adalah blok kode itu.\n- Jangan menulis apa pun sebelum atau sesudah blok kode: tanpa salam, pengantar, penutup, catatan, saran, atau pertanyaan balik.\n- Di dalam blok kode hanya struktur FORMAT. Tanpa huruf tebal, miring, emoji, tabel, HTML, atau LaTeX.\n- Baris pertama di dalam blok kode harus diawali "# " lalu judul kuis.\n- Pisahkan setiap soal dengan satu baris kosong. Pilihan ganda memakai A. B. C. D. dan baris ANSWER: berisi satu huruf.\n- Pilihan ganda kompleks: ANSWER: A, C. Menjodohkan: satu baris PAIR: kiri = kanan per pasangan (2 sampai 6 pasang). Isian singkat: tanpa pilihan, ANSWER: jawaban. Uraian: tambah baris TYPE: essay dan ANSWER: kunci singkat.\n- Pakai jenis selain pilihan ganda hanya bila cocok dengan materi.\n\nPERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan)\n- Hanya satu blok kode, tanpa teks di luarnya.\n- Jumlah soal tepat ' + n + ', bernomor 1 sampai ' + n + '.\n- Setiap soal punya ANSWER dan EXPLANATION.\n- Setiap pilihan ganda punya tepat 4 pilihan dan satu huruf kunci.\n\nFORMAT (salin strukturnya, ganti isinya)\n```markdown\n# ' + (m.title || 'Judul Kuis') + '\n1. Pertanyaan pilihan ganda?\nA. Pilihan pertama\nB. Pilihan kedua\nC. Pilihan ketiga\nD. Pilihan keempat\nANSWER: B\nEXPLANATION: Satu kalimat pembahasan.\n\n2. Pertanyaan pilihan ganda kompleks (lebih dari satu benar)?\nA. Pilihan pertama\nB. Pilihan kedua\nC. Pilihan ketiga\nD. Pilihan keempat\nANSWER: A, C\nEXPLANATION: Satu kalimat pembahasan.\n\n3. Jodohkan pasangan yang tepat.\nPAIR: Kucing = Cat\nPAIR: Anjing = Dog\nEXPLANATION: Satu kalimat pembahasan.\n\n4. Ibu kota Indonesia adalah ...\nANSWER: Jakarta\nEXPLANATION: Satu kalimat pembahasan.\n\n5. Jelaskan pengertian fotosintesis.\nTYPE: essay\nANSWER: Kunci jawaban singkat.\nEXPLANATION: Satu kalimat pembahasan.\n```';
+      var fm = QS.formsOf(qz), nama = fm.map(function (t) { return QS.TYPES[t]; }), pg = fm.indexOf('multiple_choice') > -1, pk = fm.indexOf('multiple_select') > -1;
+      var kepala = 'Anda penyusun soal kuis berbahasa Indonesia. Kerjakan langsung tanpa bertanya balik; bila data kurang, buat asumsi yang wajar.\n\nTUGAS\nBuat tepat ' + n + ' soal untuk kuis "' + (m.title || '(isi judul)') + '", mata pelajaran ' + (m.subject || '-') + ', kelas ' + (m.class_label || '-') + ', fase ' + (m.fase || '-') + ', ' + (m.school || 'sekolah -') + '.\nBentuk soal: ' + nama.join(', ') + '.\nCP/ATP:\n' + (m.cp || '- (sesuaikan dengan fase dan mapel)');
+      var isi = '\n\nATURAN ISI\n- Pakai HANYA bentuk soal ini: ' + nama.join(', ') + '. Jangan memakai bentuk lain.' + (fm.length > 1 ? '\n- Bagi jumlah soal kira-kira rata di antara bentuk tersebut.' : '') + '\n- Bahasa baku sesuai jenjang. Urutkan dari mudah ke sulit.' + (pg ? '\n- Pilihan ganda: tepat 4 pilihan (A sampai D) dan tepat satu benar. Pengecoh harus masuk akal (miskonsepsi umum). Jangan pakai pilihan "semua benar", "semua salah", atau "A dan B".\n- Sebarkan kunci jawaban agar tidak menumpuk di satu huruf.' : '') + (pk ? '\n- Pilihan ganda kompleks: tepat 4 pilihan (A sampai D) dengan dua atau tiga jawaban benar.' : '') + '\n- Setiap soal wajib punya EXPLANATION (pembahasan) tepat satu kalimat.\n- Jangan membuat gambar atau tautan gambar; guru menambahkannya sendiri.';
+      if (excel) { out.value = kepala + isi + '\n\nFORMAT KELUARAN\nSaya melampirkan template CSV/Excel. Isi dengan kolom yang sama: question, type (' + fm.join(', ') + '), option_a sampai option_d, answer (huruf, mis. B atau A;C), explanation, points, pairs (mis. Kucing=Cat; Anjing=Dog). Hapus baris contoh, lalu kembalikan sebagai file .xlsx atau .csv yang bisa saya unduh. Jangan menulis penjelasan tambahan.'; return; }
+      var CONTOH = {
+        multiple_choice: ['Pertanyaan pilihan ganda?\nA. Pilihan pertama\nB. Pilihan kedua\nC. Pilihan ketiga\nD. Pilihan keempat\nANSWER: B', 'Pilihan ganda memakai A. B. C. D. dan baris ANSWER: berisi satu huruf.'],
+        multiple_select: ['Pertanyaan pilihan ganda kompleks (lebih dari satu benar)?\nA. Pilihan pertama\nB. Pilihan kedua\nC. Pilihan ketiga\nD. Pilihan keempat\nANSWER: A, C', 'Pilihan ganda kompleks: ANSWER: A, C.'],
+        matching: ['Jodohkan pasangan yang tepat.\nPAIR: Kucing = Cat\nPAIR: Anjing = Dog', 'Menjodohkan: satu baris PAIR: kiri = kanan per pasangan (2 sampai 6 pasang).'],
+        short_answer: ['Ibu kota Indonesia adalah ...\nANSWER: Jakarta', 'Isian singkat: tanpa pilihan, ANSWER: jawaban.'],
+        essay: ['Jelaskan pengertian fotosintesis.\nTYPE: essay\nANSWER: Kunci jawaban singkat.', 'Uraian: tambah baris TYPE: essay dan ANSWER: kunci singkat.']
+      };
+      var contoh = fm.map(function (t, k) { return (k + 1) + '. ' + CONTOH[t][0] + '\nEXPLANATION: Satu kalimat pembahasan.'; }).join('\n\n');
+      out.value = kepala + isi + '\n\nATURAN KELUARAN (WAJIB, GURU AKAN MENYALIN JAWABANMU APA ADANYA)\n- Balas dengan SATU blok kode saja: baris pertama ```markdown, isi sesuai FORMAT, baris terakhir ```. Seluruh jawabanmu adalah blok kode itu.\n- Jangan menulis apa pun sebelum atau sesudah blok kode: tanpa salam, pengantar, penutup, catatan, saran, atau pertanyaan balik.\n- Di dalam blok kode hanya struktur FORMAT. Tanpa huruf tebal, miring, emoji, tabel, HTML, atau LaTeX.\n- Baris pertama di dalam blok kode harus diawali "# " lalu judul kuis.\n- Pisahkan setiap soal dengan satu baris kosong.\n' + fm.map(function (t) { return '- ' + CONTOH[t][1]; }).join('\n') + '\n\nPERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan)\n- Hanya satu blok kode, tanpa teks di luarnya.\n- Jumlah soal tepat ' + n + ', bernomor 1 sampai ' + n + '.\n- Hanya bentuk soal: ' + nama.join(', ') + '.\n- Setiap soal punya ANSWER (kecuali menjodohkan yang memakai PAIR) dan EXPLANATION.' + (pg ? '\n- Setiap pilihan ganda punya tepat 4 pilihan dan satu huruf kunci.' : '') + '\n\nFORMAT (salin strukturnya, ganti isinya)\n```markdown\n# ' + (m.title || 'Judul Kuis') + '\n' + contoh + '\n```';
     }
     num.addEventListener('input', function () { n = Number(num.value) || 10; make(); }); make();
     var cp = K.btn('Salin prompt', function () { window.ALUR.copy(out.value, cp); }, 'btn-sky');
-    return [field('Jumlah soal', num), field('Prompt untuk AI', out), h('div', { class: 'acts' }, cp)];
+    return [h('p', { class: 'muted' }, 'Prompt mengikuti Bentuk Tes yang dicentang di atas: ' + QS.formsOf(qz).map(function (t) { return QS.TYPES[t]; }).join(', ') + '.'), field('Jumlah soal', num), field('Prompt untuk AI', out), h('div', { class: 'acts' }, cp)];
   }
   function excelTab() {
     var p = importTab();
@@ -371,8 +400,9 @@
       var cls = field('Kelas', inp(m, 'class_label', { max: 60 }));
       body = [h('h2', {}, 'Identitas'), field('Judul kuis', inp(m, 'title', { max: 120 })), field('Sekolah (satuan pendidikan)', inp(m, 'school', { max: 120 })), field('Fase', sel(m, 'fase', ['', 'A', 'B', 'C', 'D', 'E', 'F'].map(function (f) { return [f, f ? 'Fase ' + f : 'Belum dipilih']; }))), cls, field('Mata pelajaran', inp(m, 'subject', { max: 80 })), A.cpList(m.cp, function (v) { m.cp = v; persist(); }), A.kopCard()];
     } else if (step === 'soal') {
-      var src = [['manual', 'Manual'], ['import', 'Excel / File'], ['markdown', 'Markdown'], ['bank', 'Bank Soal']];
-      body = [h('h2', {}, 'Susun soal'), h('div', { class: 'tabs', role: 'tablist' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? excelTab() : tab === 'markdown' ? mdTab() : tab === 'bank' ? bankTab() : manualTab());
+      var adaTpl = !!(window.EDU_TPL && window.EDU_TPL.ada()), src = [['manual', 'Manual']].concat(adaTpl ? [['template', 'Template']] : [], [['import', 'Excel / File'], ['markdown', 'Markdown / AI'], ['bank', 'Bank Soal']]);
+      if (tab === 'template' && !adaTpl) tab = 'manual';
+      body = [h('h2', {}, 'Susun soal'), tab === 'bank' ? null : aturSoal(), h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Cara mengisi soal' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? excelTab() : tab === 'markdown' ? mdTab() : tab === 'bank' ? bankTab() : tab === 'template' ? templateTab() : manualTab());
     } else if (step === 'atur') body = [settingsPanel()];
     else body = [publishPanel(), window.EDU_RUANG ? proShare() : A.hostCard(exportHtml, true), window.EDU_RUANG ? proRecap() : null, K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
     bd.append(modeBar());
