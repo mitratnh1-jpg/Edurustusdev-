@@ -125,6 +125,15 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 - **Sisi depan.** Sisi yang menghadap gerbang (`sisi_depan`) tidak lagi diberi tangga batu besar dan pilaster, karena sisi itu diisi tangga yang bisa didaki.
 - **Stupa.** Cincin stupa digeser setengah langkah supaya tidak ada stupa tepat di sumbu tangga.
 
+**Hiasan candi** (`scripts/track/hiasan_candi.gd`, `HiasanCandi`, 22 Des 2026).
+
+![Relief dan stupa](img/petualangan-relief.jpg)
+
+- **Relief.** Setiap dinding teras diisi panel relief: Buddha di relung berbingkai tiang, deretan tokoh, dan sulur bunga. Komposisinya mengikuti foto acuan pemilik. Foto itu hanya acuan; bentuk dan warnanya dibuat sendiri dengan Blender (`tools/blender/relief/`, dijalankan berurutan dari `r1_dasar.py` sampai `r7_ringan.py`), lalu dipanggang menjadi `assets/candi/relief_warna.png` dan `relief_normal.png`.
+- **Tiga tingkat rincian.** Dua panel di titik jelajah memakai mesh 2.599 segitiga, panel dalam jarak 62 m memakai 359 segitiga, dan panel yang lebih jauh memakai bidang datar. Mesh dibuat ulang dengan `godot --headless --path . -s tools/buat_relief.gd`.
+- **Stupa.** 36 stupa berterawang mengelilingi stupa induk. Lubang belah ketupat digambar oleh bahan `BahanAlam.stupa()`, bukan geometri. Stupa kecil berjajar di tepi teras.
+- **Tabrakan.** Bentuk tabrakan stupa terpisah dan lebih sederhana daripada bentuk yang terlihat.
+
 **Tangga dan tabrakan.**
 - **Profil tangga.** Profil (r, tinggi) dihitung sekali:
   - dari kaki bukit dengan kemiringan 32°;
@@ -419,24 +428,37 @@ Gambar dibuat dengan `tests/tangkap_laut.gd`.
 
 ![Rintangan jalan setapak](img/petualangan-rintangan.jpg)
 
-Permintaan pemilik (21 Des 2026): jalan dari parkir ke gerbang candi harus menantang dan punya beberapa kotak pertanyaan. Modulnya `scripts/petualangan/rintangan_jalan.gd` (`RintanganJalan`). Modul dibangun sekali di `main._ready()` dan aktif saat pemain mulai berjalan. Posisi tiap rintangan diukur sebagai pecahan panjang jalan (±86 m), lewat `RintanganJalan.rencana()`.
+Permintaan pemilik (21 Des 2026): jalan dari parkir ke gerbang candi harus menantang dan punya beberapa kotak pertanyaan. Modulnya `scripts/petualangan/rintangan_jalan.gd` (`RintanganJalan`). Modul dibangun sekali di `main._ready()` dan aktif saat pemain mulai berjalan. Posisi tiap rintangan diukur sebagai pecahan panjang jalan (±92 m), lewat `RintanganJalan.rencana()`.
 
 | Urutan | Rintangan | Cara melewati | Kalau gagal |
 |---|---|---|---|
-| 15% | Kotak pertanyaan 1 | Disentuh, lalu jawab kuis | Tidak ada XP |
-| 25% | Batang kayu melintang (tinggi 0,72 m, padat) | Lompat | Tertahan di depan kayu |
-| 36% | Palang berputar 1,7 rad/s (lengan 1,95 m, setinggi lutut) | Lompat saat lengan mendekat | Terpental, wajah terkejut, suara "aduh" |
-| 49% | Kotak pertanyaan 2 | | |
-| 60% | Parit air 8,2 m dengan 4 batu loncatan zig-zag | Lompat dari batu ke batu | Cipratan, suara "yah", kembali ke tepi parit |
-| 80% | Kotak pertanyaan 3 | | |
-| 90% | Batang kayu kedua | Lompat | |
-| 95% | Palang berputar −2,3 rad/s (arah dan laju beda) | Lompat | Terpental |
+| 8% | Batang kayu melintang (tinggi 0,72 m, padat) | Lompat | Tertahan di depan kayu |
+| 13% | Kotak pertanyaan 1 | Disentuh, lalu jawab kuis | Tidak ada XP |
+| 22,5% dan 28,5% | Kayu bergulir dari lereng bukit, menyeberang jalan | Tunggu sampai lewat, atau lompat | Terdorong ke belakang, kontrol tetap di tangan pemain |
+| 37,5% | Palang berputar 1,7 rad/s (lengan 1,95 m, setinggi lutut) | Lompat saat lengan mendekat | Terpental, wajah terkejut, suara "aduh" |
+| 47,5% | Kotak pertanyaan 2 | | |
+| 60% | Parit air dengan 4 batu loncatan zig-zag, atau cabang ke kanan lewat jembatan gantung | Lompat dari batu ke batu, atau menyeberang jembatan | Cipratan, suara "yah", kembali ke tepi parit |
+| 75% | Kotak pertanyaan 3 | | |
+| 79,5% | Palang berputar −2,3 rad/s (arah dan laju beda) | Lompat | Terpental |
+| 84% | Batang kayu kedua | Lompat | |
+| 88–97% | Halaman gerbang: tiga batu injak | Injak berurutan dari kaki ke puncak candi | Urutan diulang, petunjuk muncul |
 
 - **Petunjuk.** Sekitar 7 m sebelum tiap rintangan muncul spanduk singkat ("Batang kayu!", "Palang berputar!", "Parit air!") dan suara "ayo".
 - **Kotak pertanyaan.** Memakai `KotakPertanyaan` dari balapan dan `PanelKuis` dengan soal dari bank soal guru (`BankSoal`). Jawaban benar memberi +15 XP. Teks tombolnya "Lanjut berjalan". Kotak tidak muncul lagi setelah dibuka.
 - **Air.** Tanah di bawah parit tetap rata. Pemain dianggap jatuh ke air kalau ia berpijak di dalam parit dan kakinya di bawah 0,32 m. Ia lalu dikembalikan ke titik periksa terakhir sebelum parit.
 - **Tabrakan.** Kayu, tiang palang, dan batu ada di layer 6, layer yang sama dengan jalan dan candi. Lengan palang tidak punya tubuh fisika; benturannya dihitung dari jarak tegak lurus ke lengan.
 - **Kelayakan.** Puncak lompatan 1,40 m. Jarak antarbatu terjauh 2,06 m, sedangkan jangkauan satu lompatan ±4,2 m.
+
+### Kawasan jalan candi (tahap 6, 22 Des 2026)
+
+Permintaan pemilik: kawasan candi lebih rinci, dengan ketinggian tanah yang berbeda, jalan bercabang, jembatan, tanaman beragam, dan benda yang bergerak masuk akal.
+
+- **Tanah.** `TamanCandi` (`scripts/petualangan/taman_candi.gd`) membuat medan di sekitar jalan: bukit setinggi 2,7 m yang didaki jalan, gundukan di kiri, lereng di kanan, dan tepi kolam. Tanjakan paling curam 32%.
+- **Tanaman.** Rumpun rumput, pakis, keladi, bunga, semak, batu, gelagah, eceng, kamboja, pisang, bambu, dan trembesi disebar acak. Tidak ada yang boleh tumbuh dalam koridor jalan. Kalau koridor diubah, uji `smoke_kawasan` memeriksa ulang.
+- **Cabang dan jembatan.** Jalan bercabang di 54,5% dan bertemu lagi di 73%. Cabangnya melewati `JembatanGoyang` (`jembatan_goyang.gd`), jembatan gantung sepanjang bagian tengah cabang, 1,15 m di atas air. Papan dan tali bergoyang makin kuat saat diinjak, sedangkan bidang pijakan fisiknya diam, sehingga karakter tidak terlempar.
+- **Teka-teki gerbang.** `TekaTekiGerbang` (`teka_teki_gerbang.gd`). Daun pintu tertutup sampai tiga batu diinjak dalam urutan Kamadhatu, Rupadhatu, Arupadhatu. Salah sekali memberi petunjuk, salah dua kali menyebut urutannya. Tidak ada XP yang dikurangi.
+- **Pintu.** `JalurCandi.atur_pintu()` membuka dan menutup daun pintu. `batasi()` menahan pemain di depan pintu yang tertutup. Saat `rintangan_aktif = false` (dipakai sebagian uji), pintu langsung terbuka.
+- **Uji.** `tests/smoke_kawasan.gd` memeriksa bentuk tanah, tanaman di luar jalur, kayu bergulir, penyeberangan jembatan, pintu yang tidak bisa ditembus, urutan salah, dan urutan benar. `tests/smoke_rintangan.gd` menjalankan perjalanan penuh dari parkir sampai masuk gerbang.
 
 ## Karakter yang hidup
 

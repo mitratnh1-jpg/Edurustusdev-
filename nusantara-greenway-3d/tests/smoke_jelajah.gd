@@ -63,6 +63,7 @@ func _physics_process(dt: float) -> bool:
 			curam = maxf(curam, rad_to_deg(atan2(b.y - a.y, a.x - b.x)))
 		cek(curam < 45.0, "kemiringan tangga paling curam %.1f derajat bisa didaki" % curam)
 	if frame == 30:
+		main.rintangan_aktif = false
 		main.mulai_petualangan()
 	if tahap == 0 and main.karakter != null and main.karakter.is_physics_processing() and not main.karakter.terkunci:
 		var g: Vector3 = main.jalur.rancangan["gerbang"]

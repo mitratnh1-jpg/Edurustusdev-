@@ -19,7 +19,6 @@ const XP_TITIK := 20
 const XP_SELESAI := 30
 const BATU := Color("8e8679")
 const BATU_GELAP := Color("5c564d")
-const RELIEF := Color("9a917f")
 const EMAS := Color("fbbf24")
 
 var trek: TrackBuilder
@@ -156,7 +155,6 @@ func bangun(t: TrackBuilder, ling: EnvironmentBuilder, jal: JalurCandi) -> void:
 	var st := Rakit.baru()
 	_bangun_jalan(st)
 	_bangun_tangga(st)
-	_bangun_relief(st)
 	Rakit.pasang(self, st, BahanAlam.batu(0.92, true))
 	_bangun_tabrakan()
 	_rancang_titik()
@@ -240,21 +238,6 @@ func _bangun_tangga(st: SurfaceTool) -> void:
 			for s: float in [-1.0, 1.0]:
 				Rakit.kotak(st, Transform3D(basis, titik_sumbu(tengah_r, dasar + (tinggi + 0.3) / 2.0, s * (w / 2.0 + 0.17))), Vector3(0.34, tinggi + 0.3, pijak + 0.02), BATU_GELAP)
 
-func _bangun_relief(st: SurfaceTool) -> void:
-	for data in [[setengah_teras(0) + 0.06, y0 + 1.3, 8.0], [setengah_teras(3) + 0.06, y0 + TINGGI_TERAS * 3.0 + 1.3, -8.0]]:
-		var r: float = data[0]
-		var h: float = data[1]
-		var g: float = data[2]
-		var basis := Basis(samping, Vector3.UP, depan)
-		Rakit.kotak(st, Transform3D(basis, titik_sumbu(r, h, g)), Vector3(4.4, 1.7, 0.12), BATU_GELAP)
-		Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.06, h, g)), Vector3(4.1, 1.45, 0.08), RELIEF)
-		for i in 6:
-			var x := g + (float(i) - 2.5) * 0.66
-			var tinggi := 0.85 if i % 2 == 0 else 0.7
-			Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.12, h - 0.25 + tinggi / 2.0 - 0.3, x)), Vector3(0.26, tinggi, 0.08), RELIEF.darkened(0.25))
-			Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.12, h - 0.25 + tinggi - 0.22, x)), Vector3(0.2, 0.2, 0.08), RELIEF.darkened(0.25))
-		Rakit.kotak(st, Transform3D(basis, titik_sumbu(r + 0.12, h + 0.55, g)), Vector3(3.9, 0.08, 0.08), RELIEF.darkened(0.3))
-
 func _bangun_tabrakan() -> void:
 	var segi := PackedVector3Array()
 	for k in profil.size() - 1:
@@ -318,20 +301,22 @@ func _stupa_terdekat(cincin: int) -> Vector3:
 func _rancang_titik() -> void:
 	titik.clear()
 	var stupa := _stupa_terdekat(0)
+	var g1 := HiasanCandi.panel_terdekat(0, 8.0)
+	var g2 := HiasanCandi.panel_terdekat(3, -8.0)
 	var r3 := 10.5
 	var h3 := tinggi_tangga(r3)
 	titik.append({
-		"pos": titik_sumbu(31.9, y0, 8.0),
-		"lihat": titik_sumbu(setengah_teras(0), y0 + 1.2, 8.0),
-		"kamera": titik_sumbu(34.6, y0 + 2.1, 5.2),
+		"pos": titik_sumbu(31.9, y0, g1),
+		"lihat": titik_sumbu(setengah_teras(0), y0 + 1.2, g1),
+		"kamera": titik_sumbu(34.6, y0 + 1.9, g1 - 2.2),
 		"judul": "Relief Cerita",
 		"fakta": "Borobudur punya 2.672 panel relief: 1.460 panel cerita dan 1.212 panel hiasan. Relief cerita dibaca searah jarum jam.",
 	})
 	var h2 := y0 + TINGGI_TERAS * 3.0
 	titik.append({
-		"pos": titik_sumbu(22.8, h2, -8.0),
-		"lihat": titik_sumbu(setengah_teras(3), h2 + 1.2, -8.0),
-		"kamera": titik_sumbu(25.6, h2 + 2.1, -5.2),
+		"pos": titik_sumbu(22.8, h2, g2),
+		"lihat": titik_sumbu(setengah_teras(3), h2 + 1.2, g2),
+		"kamera": titik_sumbu(25.6, h2 + 1.9, g2 + 2.2),
 		"judul": "Lorong Teras Bertingkat",
 		"fakta": "Tingkatan candi melambangkan tiga ranah: Kamadhatu di kaki, Rupadhatu di teras persegi, dan Arupadhatu di teras melingkar.",
 	})

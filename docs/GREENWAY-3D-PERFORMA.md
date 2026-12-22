@@ -46,6 +46,18 @@ Permintaan pemilik: tidak ada lag, terutama di tablet dan HP. Diukur di komputer
 
 Segitiga di sebagian babak naik karena ada delapan rumah adat, tepi sungai baru, dan bentuk yang lebih bulat. Pengiriman gambar ke GPU (draw call) turun 21–69%, dan itu yang paling membebani browser di HP.
 
+### Kawasan candi yang lebih rinci (22 Des 2026)
+
+Tahap 6 menambah medan, tanaman, jembatan, dan relief. Diukur dengan cara yang sama (844×390, grafik tertinggi, karakter di jalan) di sepuluh titik sepanjang jalan ke gerbang:
+
+| Versi | Draw call | Segitiga |
+|---|---|---|
+| Sebelum tahap 6 | 212–232 | 197–207 ribu |
+| Sesudah, sebelum dirapikan | 259–346 | 444–556 ribu |
+| Sesudah dirapikan | 282–343 | 352–487 ribu |
+
+Bebannya naik, tetapi masih di bawah babak balap (494 draw call dan 501 ribu segitiga). Yang dirapikan: bilah pagar dan tiang tipis memakai balok 12 segitiga (alfa warna 0,95 mematikan sudut tumpul di `Rakit.kotak`), stupa kecil disembunyikan di atas 105 m, bayangan stupa berterawang dimatikan, dan tanaman beralih ke bentuk ringan lebih dekat. Belum diukur di HP atau tablet sungguhan.
+
 Waktu skrip dan fisika per bingkai (tanpa grafis, versi `eb9c33e` dibanding sekarang, dua kali ukur):
 
 | Babak | Sebelum | Sesudah |

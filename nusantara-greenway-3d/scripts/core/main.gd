@@ -32,6 +32,7 @@ var layar: LayarJalan
 var petualangan: Petualangan
 var sheet_pemain := "rutu"
 var mode_jalan := false
+var taman: TamanCandi
 var rintangan: RintanganJalan
 var rintangan_aktif := true
 var babak_sungai: BabakSungai
@@ -60,9 +61,12 @@ func _ready() -> void:
 	jalur = JalurCandi.new()
 	add_child(jalur)
 	jalur.bangun(trek, lingkungan)
+	taman = TamanCandi.new()
+	add_child(taman)
+	taman.bangun(trek, lingkungan, jalur)
 	rintangan = RintanganJalan.new()
 	add_child(rintangan)
-	rintangan.bangun(jalur)
+	rintangan.bangun(jalur, taman)
 	jelajah = JelajahCandi.new()
 	add_child(jelajah)
 	jelajah.bangun(trek, lingkungan, jalur)
@@ -706,4 +710,4 @@ func _process(_dt: float) -> void:
 	if jalur.sudah_sampai and jelajah != null:
 		layar.tujuan(jelajah.teks_tujuan(karakter.global_position))
 	else:
-		layar.tujuan("Tujuan: Gerbang Candi  ·  %d m" % int(d))
+		layar.tujuan(rintangan.teka.teks_tujuan() if rintangan.teka.aktif and rintangan.teka.di_halaman(karakter.global_position) else "Tujuan: Gerbang Candi  ·  %d m" % int(d))

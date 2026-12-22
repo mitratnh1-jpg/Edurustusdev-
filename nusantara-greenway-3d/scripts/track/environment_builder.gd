@@ -387,6 +387,7 @@ func _buat_candi() -> void:
 	var depan := JelajahCandi.sisi_depan(trek)
 	var st := Rakit.baru()
 	var st_bukit := Rakit.baru()
+	var st_badan := Rakit.baru()
 	_gunung(st_bukit, Vector3(pusat.x, dasar_y - 1.0, pusat.z), 90.0, 9.0, false, 1.2, 2.0, -100.0, true)
 	var bukit := Rakit.pasang(self, st_bukit, BahanAlam.rumput())
 	bukit.name = "BukitCandi"
@@ -427,14 +428,19 @@ func _buat_candi() -> void:
 		naik += 1.0
 		for i in int(c[1]):
 			var a := TAU * (float(i) + 0.5) / float(c[1])
-			Rakit.putar(st, t_atas * Transform3D(Basis(), Vector3(cos(a) * r, naik, sin(a) * r)), bel, 8, Color("7d7468"), Color("9c9385"))
+			Rakit.putar(st_badan, t_atas * Transform3D(Basis(), Vector3(cos(a) * r, naik, sin(a) * r)), bel, 8, Color("7d7468"))
 	var besar := []
 	for v in bel:
 		besar.append(v * 3.0)
-	Rakit.putar(st, t_atas * Transform3D(Basis(), Vector3(0, naik, 0)), besar, 14, Color("7d7468"), Color("9c9385"))
+	Rakit.putar(st_badan, t_atas * Transform3D(Basis(), Vector3(0, naik, 0)), besar, 14, Color("7d7468"))
 	var badan := Rakit.pasang(self, st, BahanAlam.batu(0.94))
 	badan.name = "BadanCandi"
 	candi_muka = badan.mesh.get_faces()
+	candi_muka.append_array(Rakit.selesai(st_badan).get_faces())
+	var hiasan := HiasanCandi.new()
+	hiasan.name = "HiasanCandi"
+	add_child(hiasan)
+	candi_muka.append_array(hiasan.bangun(Vector3(pusat.x, dasar_y + JelajahCandi.TINGGI_BATUR, pusat.z), depan))
 	candi_muka.append_array(bukit_candi)
 	penanda["candi"] = t_atas.origin
 

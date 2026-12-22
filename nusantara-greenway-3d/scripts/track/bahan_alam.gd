@@ -241,6 +241,62 @@ void fragment() {
 	m.set_shader_parameter("kasar", kasar)
 	return m
 
+static func relief() -> ShaderMaterial:
+	var m := _buat("relief", "shader_type spatial;
+uniform sampler2D gambar : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D lekuk : hint_normal, filter_linear_mipmap_anisotropic;
+varying vec3 sumbu_x;
+varying vec3 sumbu_y;
+void vertex() {
+	sumbu_x = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+	sumbu_y = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+}
+void fragment() {
+	vec2 n = texture(lekuk, UV).rg * 2.0 - 1.0;
+	float z = sqrt(max(1.0 - dot(n, n), 0.05));
+	NORMAL = normalize(sumbu_x * n.x * 1.15 + sumbu_y * n.y * 1.15 + NORMAL * z);
+	vec3 warna = texture(gambar, UV).rgb;
+	float sorot = dot(normalize(vec3(n * 1.6, z)), vec3(-0.51, 0.6, 0.616));
+	float jauh = smoothstep(0.02, 0.0, max(fwidth(UV.x), fwidth(UV.y)));
+	warna = mix(warna, warna * warna * 2.6, 0.45);
+	ALBEDO = warna * COLOR.rgb * mix(1.0, clamp(0.36 + sorot * 1.12, 0.25, 1.55), 0.4 + 0.6 * jauh);
+	ROUGHNESS = 0.93;
+	SPECULAR = 0.2;
+}
+")
+	m.set_shader_parameter("gambar", load("res://assets/candi/relief_warna.png"))
+	m.set_shader_parameter("lekuk", load("res://assets/candi/relief_normal.png"))
+	return m
+
+static func stupa() -> ShaderMaterial:
+	return _buat("stupa", "shader_type spatial;
+varying vec3 letak;
+" + DERAU + WARNA_BENDA.replace("kontras", "1.15") + "
+void vertex() {
+	letak = VERTEX;
+	COLOR.rgb = warna_benda(COLOR.rgb, OUTPUT_IS_SRGB);
+}
+void fragment() {
+	vec2 g = vec2(UV.x * 20.0, UV.y * 6.4 - 0.35);
+	float baris = floor(g.y);
+	g.x += 0.5 * mod(baris, 2.0);
+	vec2 f = fract(g) - 0.5;
+	float piksel = max(fwidth(g.x), fwidth(g.y));
+	float d = abs(f.x) * 1.35 + abs(f.y) * 1.2;
+	float ada = step(0.0, baris) * step(baris, 4.5);
+	float lubang = ada * (1.0 - smoothstep(0.4 - piksel, 0.4 + piksel, d));
+	float bibir = ada * smoothstep(0.52, 0.42, d) * (1.0 - lubang);
+	float n = derau(letak.xy * 2.2 + letak.z * 1.7) * 0.6 + derau(letak.zy * 7.0 + letak.x * 3.1) * 0.4;
+	vec3 warna = COLOR.rgb * (0.74 + 0.5 * n);
+	warna = mix(warna, warna * vec3(0.72, 0.92, 0.55), smoothstep(0.6, 0.85, derau(letak.xz * 0.9 + 3.0)) * 0.5);
+	warna *= 1.0 + 0.16 * bibir;
+	vec3 dalam = warna * mix(0.1, 0.42, smoothstep(0.15, -0.4, f.y) * smoothstep(0.42, 0.2, d));
+	ALBEDO = mix(warna, dalam, lubang);
+	ROUGHNESS = 0.94;
+	SPECULAR = 0.2 * (1.0 - lubang);
+}
+")
+
 static func batu(kasar := 0.94, dua_sisi := false, lumut := 0.55) -> ShaderMaterial:
 	var m := _buat("batu_%.2f_%s_%.2f" % [kasar, dua_sisi, lumut], "shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx" + (", cull_disabled" if dua_sisi else "") + ";

@@ -29,7 +29,7 @@ func _lihat(dari: Vector3, ke: Vector3, fov := 60.0) -> void:
 func _taruh(r: RintanganJalan, s: float, menghadap_kamera := false) -> void:
 	var k: KarakterJalan = main.karakter
 	var p := r.titik(s)
-	p.y = r.y_tanah + 0.2
+	p.y += 0.2
 	var maju := r.arah(s)
 	var a := atan2(maju.x, maju.z)
 	k.tempatkan(p, a + (PI if menghadap_kamera else 0.0))

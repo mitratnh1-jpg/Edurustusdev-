@@ -79,6 +79,14 @@ func _pandu(r: RintanganJalan, dt: float) -> void:
 			lompat_jeda = 0.4
 		_stik(t - pos, clampf(d / 2.0, 0.3, 0.75))
 		return
+	for g: Dictionary in r.guling:
+		var sela: float = float(g["s"]) - s
+		if sela > 1.5 and sela < 2.6 and g.get("bergulir", false) and float(g["l"]) > -6.5 and float(g["l"]) < 2.4:
+			_stik(Vector3.ZERO, 0.0)
+			return
+	if r.teka.aktif and s > JalurCandi.HALAMAN.x * r.total:
+		_stik((r.teka.batu[r.teka.langkah]["pos"] as Vector3) - pos, 0.7)
+		return
 	var tujuan := r.titik(s + 3.0)
 	if s > r.parit.x - 2.5 and s < r.parit.y + 0.5 and batu_ke >= RintanganJalan.BATU_PARIT.size():
 		tujuan = r.titik(r.parit.y + 2.0)
@@ -185,7 +193,7 @@ func _physics_process(dt: float) -> bool:
 			cek(r.aktif, "rintangan aktif saat berjalan ke gerbang")
 			var s_kayu: float = RintanganJalan.rencana()["kayu"][0] * r.total
 			var p := r.titik(s_kayu - 3.0)
-			p.y = r.y_tanah + 0.3
+			p.y += 0.3
 			var maju := r.arah(s_kayu)
 			k.tempatkan(p, atan2(maju.x, maju.z))
 			catatan_s = s_kayu
@@ -210,7 +218,7 @@ func _physics_process(dt: float) -> bool:
 				cek(not k.terkunci, "kontrol kembali setelah jatuh ke air")
 				var awal: Vector3 = main.jalur.titik_turun()
 				var p := r.titik(0.5)
-				p.y = r.y_tanah + 0.3
+				p.y += 0.3
 				var maju := r.arah(0.5)
 				k.tempatkan(p, atan2(maju.x, maju.z))
 				r.jatuh_air = 0
@@ -230,6 +238,8 @@ func _physics_process(dt: float) -> bool:
 				print("INFO waktu=%.1f jatuh_air=%d kena_palang=%d kotak=%d" % [waktu, r.jatuh_air, r.kena_palang, r.kotak_dibuka])
 				cek(main.jalur.sudah_sampai, "pemain melewati semua rintangan sampai gerbang (%.1f s)" % waktu)
 				cek(r.kotak_dibuka == r.kotak.size(), "semua kotak pertanyaan terbuka (%d)" % r.kotak_dibuka)
+				cek(r.kena_guling == 0, "kayu bergulir bisa dilewati dengan menunggu")
+				cek(main.jalur.terbuka and r.teka.langkah == 3, "gerbang terbuka setelah tiga batu diinjak berurutan")
 				cek(r.jatuh_air <= 1, "batu loncatan bisa dilalui tanpa jatuh berulang")
 				cek(main.petualangan.xp >= xp_awal + RintanganJalan.XP_KOTAK * r.kotak.size(), "XP kotak pertanyaan bertambah")
 				cek(not r.aktif, "rintangan berhenti setelah gerbang")

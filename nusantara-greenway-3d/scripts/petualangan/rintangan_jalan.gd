@@ -14,6 +14,12 @@ const UKURAN_BATU := 0.95
 const PANJANG_PARIT := 8.2
 const BATU_PARIT := [1.45, 3.2, 4.95, 6.7]
 const GESER_BATU := [0.55, -0.55, 0.5, -0.45]
+const LINTAS_GULING := 9.6
+const PANJANG_GULING := 2.3
+const PERIODE_GULING := 7.4
+const DIAM_GULING := 0.9
+const PERCEPATAN_GULING := 1.0
+const LAJU_AWAL_GULING := 1.0
 const KAYU := Color("7a5230")
 const KAYU_GELAP := Color("5b3a1f")
 const BATU := Color("8b8478")
@@ -44,16 +50,25 @@ var kena_palang := 0
 var kotak_dibuka := 0
 var cipratan: CPUParticles3D
 var badan: StaticBody3D
+var guling: Array[Dictionary] = []
+var kena_guling := 0
+var debu: CPUParticles3D
+var taman: TamanCandi
+var teka: TekaTekiGerbang
+var jalur: JalurCandi
 
 static func rencana() -> Dictionary:
 	return {
-		"kotak": [0.15, 0.49, 0.8],
-		"kayu": [0.25, 0.9],
-		"palang": [[0.36, 1.7], [0.95, -2.3]],
-		"parit": 0.6,
+		"kotak": [0.13, 0.475, 0.75],
+		"kayu": [0.08, 0.84],
+		"guling": JalurCandi.GULING,
+		"palang": [[0.375, 1.7], [0.795, -2.3]],
+		"parit": 0.597,
 	}
 
-func bangun(jal: JalurCandi) -> void:
+func bangun(jal: JalurCandi, tmn: TamanCandi) -> void:
+	jalur = jal
+	taman = tmn
 	jalan = jal.rancangan["jalan"]
 	y_tanah = jal.rancangan["tanah_y"]
 	panjang.resize(jalan.size())
@@ -73,13 +88,15 @@ func bangun(jal: JalurCandi) -> void:
 	for f: float in r["kayu"]:
 		_bangun_kayu(kayu, badan, f * total)
 		_cek(f * total - 3.0, "Batang kayu!", "Tekan LOMPAT untuk melompatinya.")
+	_bangun_guling(r["guling"])
+	_cek(float(r["guling"][0]) * total - 4.0, "Awas kayu bergulir!", "Tunggu sampai kayu lewat, atau lompati saat kayu mendekat.")
 	for p: Array in r["palang"]:
 		_bangun_palang(st, kayu, badan, p[0] * total, p[1])
 		_cek(p[0] * total - 4.0, "Palang berputar!", "Lompat saat palang mendekat supaya tidak terpental.")
 	var s_parit: float = r["parit"] * total
 	parit = Vector2(s_parit, s_parit + PANJANG_PARIT)
 	_bangun_parit(st, badan, s_parit)
-	_cek(s_parit - 2.0, "Parit air!", "Melompatlah dari batu ke batu. Jatuh ke air berarti mengulang dari tepi parit.")
+	_cek(s_parit - 2.0, "Parit air!", "Lompat dari batu ke batu, atau ambil jalan ke kanan lewat jembatan gantung.")
 	Rakit.pasang(self, st, BahanAlam.batu(0.92))
 	Rakit.pasang(self, kayu, BahanAlam.kayu(0.92))
 	for f: float in r["kotak"]:
@@ -89,6 +106,9 @@ func bangun(jal: JalurCandi) -> void:
 		kotak.append(kp)
 	titik_cek.sort()
 	_bangun_cipratan()
+	teka = TekaTekiGerbang.new()
+	add_child(teka)
+	teka.bangun(jal)
 
 func _datar(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0, v.z)
@@ -131,7 +151,6 @@ func _cek(s: float, judul: String, isi: String) -> void:
 func _bangun_kayu(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 	var b := _basis(s)
 	var p := titik(s)
-	p.y = y_tanah
 	var ujung := b.x * (LEBAR / 2.0 + 0.45)
 	var pusat := p + Vector3.UP * JARI_KAYU
 	var acak := RandomNumberGenerator.new()
@@ -170,7 +189,6 @@ func _bangun_kayu(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 
 func _bangun_palang(st: SurfaceTool, kayu: SurfaceTool, badan: StaticBody3D, s: float, laju: float) -> void:
 	var p := titik(s)
-	p.y = y_tanah
 	Rakit.putar(st, Transform3D(Basis(), p), [Vector2(0.44, 0.0), Vector2(0.42, 0.14), Vector2(0.36, 0.2), Vector2(0.0, 0.2)], 16, BATU)
 	Rakit.putar(kayu, Transform3D(Basis(), p), [Vector2(0.13, 0.1), Vector2(0.12, TINGGI_PALANG + 0.26), Vector2(0.09, TINGGI_PALANG + 0.33), Vector2(0.0, TINGGI_PALANG + 0.35)], 12, Color(Color("a3402e"), 0.2))
 	var bentuk := CollisionShape3D.new()
@@ -201,18 +219,28 @@ func _bangun_palang(st: SurfaceTool, kayu: SurfaceTool, badan: StaticBody3D, s: 
 func _bangun_parit(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 	var lebar_air := LEBAR + 0.5
 	var air := Rakit.baru()
-	var langkah := 0.5
-	var u := 0.0
-	while u < PANJANG_PARIT:
-		var u1 := minf(u + langkah, PANJANG_PARIT)
-		var a := titik(s + u)
-		var c := titik(s + u1)
-		var sa := arah(s + u).cross(Vector3.UP)
-		var sc := arah(s + u1).cross(Vector3.UP)
-		a.y = y_tanah + 0.2
-		c.y = y_tanah + 0.2
-		Rakit.segi4(air, a - sa * lebar_air / 2.0, a + sa * lebar_air / 2.0, c + sc * lebar_air / 2.0, c - sc * lebar_air / 2.0, Vector3.UP, Color(0.3, 0, 0), [Vector2(0, u), Vector2(1, u), Vector2(1, u1), Vector2(0, u1)])
-		u = u1
+	var tengah_l := (TamanCandi.PARIT_KIRI + TamanCandi.PARIT_KANAN) / 2.0
+	var setengah_l := (TamanCandi.PARIT_KANAN - TamanCandi.PARIT_KIRI) / 2.0
+	var ruas := 20
+	var kolom := 12
+	var baris := []
+	for i in ruas + 1:
+		var u := float(i) / float(ruas)
+		var isi := PackedVector3Array()
+		var lebar_l := pow(maxf(1.0 - pow(absf(u * 2.0 - 1.0), 3.0), 0.0), 1.0 / 3.0)
+		for j in kolom + 1:
+			var l := lerpf(minf(tengah_l - setengah_l * lebar_l * 1.05, -lebar_air / 2.0), maxf(tengah_l + setengah_l * lebar_l * 1.05, lebar_air / 2.0), float(j) / float(kolom))
+			var q := taman.dunia(s + PANJANG_PARIT * u, l)
+			q.y = y_tanah + 0.2
+			isi.append(q)
+		baris.append(isi)
+	for i in ruas:
+		var u0 := float(i) / float(ruas)
+		var u1 := float(i + 1) / float(ruas)
+		for j in kolom:
+			var v0 := float(j) / float(kolom)
+			var v1 := float(j + 1) / float(kolom)
+			Rakit.segi4(air, baris[i][j], baris[i][j + 1], baris[i + 1][j + 1], baris[i + 1][j], Vector3.UP, Color(0.3, 0, 0), [Vector2(u0, v0), Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0)])
 	var mi := Rakit.pasang(self, air, BahanAlam.sungai())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for sisi: float in [0.0, PANJANG_PARIT]:
@@ -236,6 +264,120 @@ func _bangun_parit(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 		bentuk.transform = Transform3D(b, q + Vector3.UP * TINGGI_BATU / 2.0)
 		badan.add_child(bentuk)
 
+func _bangun_guling(letak: Array) -> void:
+	var acak := RandomNumberGenerator.new()
+	acak.seed = 517
+	var st := Rakit.baru()
+	var setengah := PANJANG_GULING / 2.0
+	var jalur_kayu := []
+	var jari := []
+	for i in 7:
+		var f := float(i) / 6.0
+		jalur_kayu.append(Vector3(0, 0, lerpf(-setengah, setengah, f)))
+		jari.append(JARI_KAYU * (1.02 - 0.06 * f + 0.025 * sin(f * 9.0)))
+	Rakit.tabung(st, jalur_kayu, jari, 16, KAYU, KAYU.darkened(0.14))
+	for sisi: float in [-1.0, 1.0]:
+		var i := 0 if sisi < 0.0 else 6
+		Rakit.tutup_tabung(st, jalur_kayu[i], Vector3(0, 0, sisi), jari[i], 16, Color("d2ab74"))
+		Rakit.tutup_tabung(st, (jalur_kayu[i] as Vector3) + Vector3(0, 0, sisi * 0.004), Vector3(0, 0, sisi), float(jari[i]) * 0.45, 12, Color("b98d55"))
+	for k in 5:
+		var a := TAU * float(k) / 5.0 + acak.randf_range(-0.4, 0.4)
+		var luar := Vector3(cos(a), sin(a), 0)
+		var p := Vector3(0, 0, acak.randf_range(-0.8, 0.8) * setengah)
+		Rakit.gumpal(st, p + luar * JARI_KAYU * 0.96, Vector3(0.07 + 0.09 * absf(luar.y), 0.07 + 0.09 * absf(luar.x), 0.16), Color("5f8a34") if k % 2 == 0 else KAYU_GELAP, acak, 3, 7)
+	var mesh := ArrayMesh.new()
+	Rakit.selesai(st, mesh)
+	mesh.surface_set_material(0, BahanAlam.kayu(0.92))
+	debu = CPUParticles3D.new()
+	debu.emitting = false
+	debu.one_shot = true
+	debu.amount = 14
+	debu.lifetime = 0.8
+	debu.explosiveness = 0.85
+	debu.direction = Vector3.UP
+	debu.spread = 70.0
+	debu.initial_velocity_min = 0.8
+	debu.initial_velocity_max = 2.2
+	debu.gravity = Vector3(0, -2, 0)
+	debu.scale_amount_min = 0.3
+	debu.scale_amount_max = 0.7
+	debu.mesh = EfekBenturan.butiran(1.3, Color("b39a74"))
+	add_child(debu)
+	for i in letak.size():
+		var s: float = letak[i] * total
+		var maju := arah(s)
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.visibility_range_end = 120.0
+		add_child(node)
+		var lintasan := PackedVector3Array()
+		var n := 48
+		for k in n + 1:
+			var l := lerpf(-LINTAS_GULING, LINTAS_GULING, float(k) / float(n))
+			var q := taman.dunia(s, l)
+			q.y = maxf(y_tanah + maxf(taman.tinggi(q.x, q.z), 0.0), titik(s).y if absf(l) < LEBAR / 2.0 + 0.3 else -INF) + JARI_KAYU * 0.96
+			lintasan.append(q)
+		guling.append({"s": s, "maju": maju, "samping": maju.cross(Vector3.UP), "node": node, "lintasan": lintasan, "fase": PERIODE_GULING * 0.5 * float(i), "l": -LINTAS_GULING, "y": lintasan[0].y, "putar": 0.0, "bunyi": false, "debu": false})
+
+func _gulingkan(d: Dictionary) -> void:
+	var t := fmod(waktu + float(d["fase"]), PERIODE_GULING)
+	var jalan_t := maxf(t - DIAM_GULING, 0.0)
+	var jarak := LAJU_AWAL_GULING * jalan_t + 0.5 * PERCEPATAN_GULING * jalan_t * jalan_t
+	var penuh := LINTAS_GULING * 2.0
+	var tempuh := minf(jarak, penuh)
+	var lintasan: PackedVector3Array = d["lintasan"]
+	var k := clampf(tempuh / penuh, 0.0, 1.0) * float(lintasan.size() - 1)
+	var i := mini(int(k), lintasan.size() - 2)
+	var p := lintasan[i].lerp(lintasan[i + 1], k - float(i))
+	if t < DIAM_GULING:
+		p += (d["samping"] as Vector3) * sin(t * 26.0) * 0.035 * smoothstep(0.2, DIAM_GULING, t)
+	var node: Node3D = d["node"]
+	var lama_penuh := (-LAJU_AWAL_GULING + sqrt(LAJU_AWAL_GULING * LAJU_AWAL_GULING + 2.0 * PERCEPATAN_GULING * penuh)) / PERCEPATAN_GULING
+	var hilang := clampf((jalan_t - lama_penuh) / 0.5, 0.0, 1.0)
+	p.y -= hilang * 1.0
+	node.visible = hilang < 1.0
+	d["l"] = tempuh - LINTAS_GULING
+	d["y"] = p.y
+	d["bergulir"] = jalan_t > 0.0 and hilang <= 0.0
+	var maju: Vector3 = d["maju"]
+	var sm: Vector3 = d["samping"]
+	node.global_transform = Transform3D(Basis(sm, Vector3.UP, -maju) * Basis(Vector3.BACK, -tempuh / JARI_KAYU), p)
+	if t < DIAM_GULING:
+		d["bunyi"] = false
+		d["debu"] = false
+		return
+	if not aktif or pemain == null or pemain.global_position.distance_to(p) > 26.0:
+		return
+	if not d["bunyi"]:
+		d["bunyi"] = true
+		if suara != null:
+			suara.bunyi_3d("gesek", p, -9.0, 0.55)
+	if not d["debu"] and float(d["l"]) > -LEBAR / 2.0 - 0.3:
+		d["debu"] = true
+		debu.global_position = p + Vector3.DOWN * JARI_KAYU
+		debu.restart()
+		debu.emitting = true
+		if suara != null:
+			suara.bunyi_3d("benturan", p, -14.0, 0.7)
+
+func _cek_guling(d: Dictionary, pos: Vector3, posisi: Vector2) -> void:
+	if jeda_kena > 0.0 or not d.get("bergulir", false) or absf(posisi.x - float(d["s"])) > PANJANG_GULING / 2.0 + 0.32:
+		return
+	var sm: Vector3 = d["samping"]
+	var lintang := (pos - titik(d["s"])).dot(sm) - float(d["l"])
+	if absf(lintang) > JARI_KAYU + 0.33 or pos.y > float(d["y"]) + JARI_KAYU - 0.08:
+		return
+	var mundur := (d["maju"] as Vector3) * (-1.0 if posisi.x < float(d["s"]) + 0.3 else 1.0)
+	pemain.velocity = sm * 3.2 + mundur * 4.4 + Vector3.UP * 4.8
+	pemain.reaksi("terkejut", 1.2)
+	pemain.wajah.goyang(0.8)
+	jeda_kena = 0.9
+	kena_guling += 1
+	kena_rintangan.emit("guling")
+	if suara != null:
+		suara.bunyi("benturan", -8.0, 0.9)
+		suara.bunyi("suara_aduh", -4.0, randf_range(0.95, 1.08), "Suara")
+
 func _bangun_cipratan() -> void:
 	cipratan = CPUParticles3D.new()
 	cipratan.emitting = false
@@ -257,8 +399,11 @@ func pakai(ya: bool) -> void:
 	visible = ya
 	badan.collision_layer = 0
 	badan.set_collision_layer_value(6, ya)
+	for d in guling:
+		(d["node"] as Node3D).visible = ya
 	if not ya:
 		berhenti()
+		jalur.atur_pintu(true, 0.0)
 
 func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
 	pemain = k
@@ -282,8 +427,10 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	jatuh_air = 0
 	kena_palang = 0
 	kotak_dibuka = 0
+	kena_guling = 0
 	aktif = true
 	sibuk = false
+	teka.mulai(k, ly, sr)
 
 func berhenti() -> void:
 	aktif = false
@@ -291,6 +438,7 @@ func berhenti() -> void:
 	pemain = null
 	kamera = null
 	layar = null
+	teka.berhenti()
 	if panel != null and panel.visible:
 		panel.visible = false
 
@@ -299,6 +447,9 @@ func _process(dt: float) -> void:
 	for p in palang:
 		p["sudut"] = fmod(float(p["sudut"]) + float(p["laju"]) * dt, TAU)
 		(p["poros"] as Node3D).rotation.y = p["sudut"]
+	if is_visible_in_tree():
+		for d in guling:
+			_gulingkan(d)
 
 func _physics_process(dt: float) -> void:
 	if not aktif or sibuk or pemain == null or pemain.terkunci:
@@ -313,6 +464,8 @@ func _physics_process(dt: float) -> void:
 			return
 	for p in palang:
 		_cek_palang(p, pos, dt)
+	for d in guling:
+		_cek_guling(d, pos, posisi)
 	if posisi.x > parit.x + 0.2 and posisi.x < parit.y - 0.2 and pemain.is_on_floor() and pos.y < y_tanah + 0.32:
 		_jatuh_ke_air(posisi.x)
 
@@ -338,7 +491,7 @@ func _cek_palang(p: Dictionary, pos: Vector3, dt: float) -> void:
 	if lintang < 1.2 and float(p["desir"]) <= 0.0 and suara != null:
 		suara.bunyi_3d("desir", pusat + Vector3.UP, -10.0, randf_range(0.9, 1.1))
 		p["desir"] = PI / absf(float(p["laju"])) * 0.9
-	var kaki := pos.y - y_tanah
+	var kaki := pos.y - pusat.y
 	if jeda_kena > 0.0 or r < 0.3 or lintang > 0.42 or kaki > TINGGI_PALANG + 0.16:
 		return
 	var tangen := Vector3(-d.y, 0, d.x).normalized() * signf(float(p["laju"])) * -1.0
@@ -378,7 +531,7 @@ func _jatuh_ke_air(s: float) -> void:
 		return
 	var s_aman := minf(titik_aman(s), parit.x - 1.0)
 	var p := titik(s_aman)
-	p.y = y_tanah + 0.3
+	p.y += 0.3
 	var maju := arah(s_aman)
 	pemain.tempatkan(p, atan2(maju.x, maju.z))
 	pemain.terkunci = false
