@@ -107,6 +107,20 @@ Halaman `/s/*`, kuis, dan lembar kerja dibuat guru di dalam app lalu dibuka muri
 - Analitik mati di host app: `/visit.js` dan skrip Web Analytics dibuang dari `/akun/`, CSP `/akun/` tanpa `cloudflareinsights.com`, klien (`visit.js`, `kit.js`, `events.ts`) tidak mengirim, dan Worker menjawab `/api/public/visit` serta `/api/public/event` dari host app dengan 204 tanpa menulis D1. Uji: `tests/app-host.mjs`.
 - Langkah manual: di Cloudflare → Web Analytics, pastikan situs hanya `edu.rutusdev.com` (atau aturan penyuntikan otomatis mengecualikan `app.edu.rutusdev.com`), karena halaman studio statis di host app tidak melewati Worker.
 
+## Game Studio di aplikasi
+
+Rilis pertama **tanpa Game Studio**. Penutupnya ada di tiga tempat dan diuji `tests/app-host.mjs`: `canOpen` menolak `game-studio` di host app (menu akun dan rute `#app/game-studio`), Library Template di app tanpa kartu game, dan halaman `/tools/game-studio/` di host app mengalihkan ke `/akun/#ruang`. Sebelum penutup ini, akun PRO berfitur game bisa membuka Game Studio dari menu akun atau kartu game Library, dan tab Paket Game Studio menampilkan harga Rp serta pembelian lewat WhatsApp.
+
+Syarat bila kelak Game Studio dimasukkan ke app:
+
+1. **Pembayaran.** Tab Paket (`PlansView.tsx`), harga `TIER_PLANS` dan `SESSION_PACK`, teks "dikonfirmasi admin lewat WhatsApp", dan tautan "Lihat paket di Akun" disembunyikan saat `isApp()`; paket sesi tambahan hanya lewat Google Play Billing atau tidak dijual di app. Perluas `tests/app-no-purchase.mjs` ke Game Studio.
+2. **Tautan murid.** `LinkPanel.tsx`, `RoomView.tsx`, dan `kirimNilai.ts` memakai `window.location.origin`; di app ganti dengan `https://edu.rutusdev.com` agar murid bermain di web (Custom Tab), bukan di host app. Tombol Mainkan di app hanya untuk pratinjau guru.
+3. **Audiens anak.** Game bergaya kartun dengan karakter dan balapan dapat dinilai Play "menarik bagi anak". Listing tetap untuk guru dewasa, screenshot memperlihatkan editor guru, dan murid tidak diarahkan memasang app. Isi ulang kuesioner Target audience dan content rating; jangan masuk program Designed for Families.
+4. **Data safety.** Tambahkan data Game Studio (nama atau nama panggilan murid, kelas, jawaban, nilai, retensi 180 hari) ke `docs/data-safety.md` dan formulir Play.
+5. **Free mandiri.** Unduh HTML, Apps Script, WhatsApp, dan email (jalur Free) tetap tidak tampil di app, sama seperti studio lain.
+6. **Kinerja dan tampilan.** Uji di perangkat kelas menengah: game 3D dan Kart Racing di WebView, layar penuh dan orientasi lanskap, tombol kembali Android, bilah navigasi bawah tidak menutupi kontrol game, dan Greenway 3D (Godot, berat) cukup ditautkan ke web.
+7. **Footer dan donasi.** `AppFooter` sudah kosong di app; periksa ulang tidak ada `/donasi/` atau tautan `rutusdev.com` lain.
+
 ## Wrapper Android dan AAB
 
 Proyek TWA ada di `android/`, dibuat dengan Bubblewrap 1.28.1 (`@bubblewrap/core`) dari `android/twa-manifest.json`. Isinya:

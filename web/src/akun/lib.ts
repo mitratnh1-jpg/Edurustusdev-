@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { isApp } from '../lib/appMode';
 
 type Cfg = { apiUrl?: string; publishableKey?: string; anonKey?: string; turnstileSiteKey?: string; googleClientId?: string };
 declare global { interface Window { SADIRA_PRO_CONFIG?: Cfg } }
@@ -124,7 +125,7 @@ export const isPro = (e: Ent | undefined) => e?.status === 'active';
 export const isTrial = (e: Ent | undefined) => isPro(e) && !!e?.trial;
 const gameFeat = (f: string[]) => f.some(x => x === 'studio' || x.startsWith('game_studio_'));
 const hasApp = (f: string[], slug: string) => slug === 'game-studio' ? gameFeat(f) : f.includes(slug);
-export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && (a.slug === 'sadira' || hasApp(e?.features || [], a.slug));
+export const canOpen = (e: Ent | undefined, a: AppDef) => isPro(e) && !(a.slug === 'game-studio' && isApp()) && (a.slug === 'sadira' || hasApp(e?.features || [], a.slug));
 export function gameTierLabel(e: Ent | undefined): string {
   const f = isPro(e) ? e?.features || [] : [];
   if (f.includes('game_studio_class')) return 'Paket Game Class';
