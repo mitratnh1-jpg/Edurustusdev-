@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CtrlMode } from '../../../controls';
-import type { DriveMode, InputState } from './inputState';
+import type { InputState } from './inputState';
 
 const RADIUS = 56;
 const TURBO_PULL = 70;
@@ -9,7 +9,6 @@ interface Props {
   input: InputState;
   disabled?: boolean;
   mode: CtrlMode;
-  drive: DriveMode;
 }
 
 function HoldButton({ label, tone, size, onChange, disabled, ariaLabel, className = '' }: { label: string; tone: string; size: string; onChange: (down: boolean) => void; disabled?: boolean; ariaLabel: string; className?: string }) {
@@ -165,7 +164,7 @@ function SteerSurface({ input, disabled, mode }: { input: InputState; disabled?:
   );
 }
 
-export function TouchControls({ input, disabled, mode, drive }: Props) {
+export function TouchControls({ input, disabled, mode }: Props) {
   useEffect(() => {
     const reset = () => input.releaseAll();
     window.addEventListener('blur', reset);
@@ -195,16 +194,13 @@ export function TouchControls({ input, disabled, mode, drive }: Props) {
           <span />
         )}
         <div className="pointer-events-auto flex items-end gap-2">
-          {drive === 'manual' && (
-            <div className="flex flex-col gap-2 items-center">
-              <HoldButton label="REM" ariaLabel="Rem" tone="bg-red-600/90" size="w-[52px] h-[52px] text-[11px]" disabled={disabled} onChange={d => { input.touchBrake = d; }} />
-              <HoldButton label="GAS" ariaLabel="Gas" tone="bg-emerald-600/95" size="w-[78px] h-[78px] text-sm" disabled={disabled} onChange={d => { input.touchGas = d; }} />
-            </div>
-          )}
+          <div className="flex flex-col gap-2 items-center">
+            <HoldButton label="REM" ariaLabel="Rem" tone="bg-red-600/90" size="w-[52px] h-[52px] text-[11px]" disabled={disabled} onChange={d => { input.touchBrake = d; }} />
+            <HoldButton label="GAS" ariaLabel="Gas" tone="bg-emerald-600/95" size="w-[78px] h-[78px] text-sm" disabled={disabled} onChange={d => { input.touchGas = d; }} />
+          </div>
           <div className="flex flex-col gap-2 items-center">
             <HoldButton label="ITEM" ariaLabel="Pakai item" tone="bg-sky-600/95" size="w-[56px] h-[56px] text-[11px]" disabled={disabled} onChange={d => { input.touchItem = d; }} />
             <div className="flex items-end gap-2">
-              {drive === 'autogas' && <HoldButton label="REM" ariaLabel="Rem" tone="bg-red-600/80" size="w-[44px] h-[44px] text-[10px]" disabled={disabled} onChange={d => { input.touchBrake = d; }} />}
               <HoldButton label="TURBO" ariaLabel="Turbo" tone="bg-orange-500/95" size="w-[60px] h-[60px] text-[10px]" disabled={disabled} onChange={d => { input.touchTurbo = d; }} />
             </div>
             <HoldButton label="DRIFT" ariaLabel="Drift" tone="bg-violet-600/95" size="w-[72px] h-[72px] text-sm" disabled={disabled} onChange={d => { input.touchDrift = d; }} />

@@ -20,6 +20,7 @@ func cek(kondisi: bool, nama: String) -> void:
 
 func _physics_process(_dt: float) -> bool:
 	frame += 1
+	Input.action_press("gas")
 	if frame == 5:
 		main.menu.kuis_aktif = false
 		main.intro_aktif = false

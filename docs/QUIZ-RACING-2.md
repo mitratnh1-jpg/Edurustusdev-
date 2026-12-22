@@ -100,6 +100,10 @@ Berkas: `racing/challenges.ts`, diuji `tests/racing-challenge.mjs` (11 uji).
 - **Tombol REM:** di atas GAS (juga tombol panah bawah atau S). Menahan REM menurunkan laju dengan cepat (laju turun ke nol dalam sekitar satu detik) dan mengalahkan GAS; berguna untuk membaca soal sebelum gerbang. Pointer dibersihkan saat dilepas, dibatalkan, kehilangan tangkapan, jendela blur, dan jeda.
 - **Tidak ada XP ganda:** semua XP baru memakai `awardXpOnce` yang sama dengan koin dan gerbang (bukan sistem XP kedua) dan tidak ada tambahan skor. Skor dan nilai Hadir tidak berubah.
 
+## Gas manual wajib
+
+Mobil hanya melaju saat GAS ditahan (tombol GAS, W, atau panah atas). NITRO tidak lagi mendorong mobil tanpa gas: kecepatan sasaran saat gas dilepas selalu 0, dan percepatan nitro hanya berlaku selama gas ditahan. Gerbang pengetahuan tetap wajib di setiap balapan.
+
 ## Belum dikerjakan
 
 - **Tantangan lanjutan:** mode Time Trial terpisah dengan hantu (ghost), Route Challenge dengan jalur pintas baru, dan Recovery Bonus baru.

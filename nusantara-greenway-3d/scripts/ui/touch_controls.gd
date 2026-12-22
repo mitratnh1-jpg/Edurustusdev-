@@ -52,7 +52,8 @@ func _bangun_bilah_atas() -> void:
 	panel.add_child(baris)
 	tombol_mode = Button.new()
 	tombol_mode.custom_minimum_size = Vector2(120, 56)
-	tombol_mode.pressed.connect(_ganti_mode)
+	tombol_mode.disabled = true
+	tombol_mode.visible = false
 	baris.add_child(tombol_mode)
 	tombol_grafik = Button.new()
 	tombol_grafik.custom_minimum_size = Vector2(110, 56)
@@ -87,7 +88,7 @@ func _segarkan_teks() -> void:
 	tombol_suara.text = "Suara: Hidup" if suara_aktif else "Suara: Mati"
 
 func _ganti_mode() -> void:
-	kontrol.mode = (kontrol.mode + 1) % 3
+	kontrol.mode = DriveInput.Mode.MANUAL
 	_segarkan_teks()
 	_simpan()
 	kanvas.queue_redraw()
@@ -114,7 +115,7 @@ func _muat() -> void:
 	if cfg.load(BERKAS_PENGATURAN) != OK:
 		return
 	sensitivitas = clampf(float(cfg.get_value("kontrol", "sensitivitas", 1.0)), 0.5, 1.5)
-	kontrol.mode = clampi(int(cfg.get_value("kontrol", "mode", DriveInput.Mode.AUTO_GAS)), 0, 2)
+	kontrol.mode = DriveInput.Mode.MANUAL
 	hemat = bool(cfg.get_value("grafik", "hemat", false))
 	var cadangan := KualitasAdaptif.Mode.HEMAT if hemat else KualitasAdaptif.Mode.OTOMATIS
 	KualitasAdaptif.mode = clampi(int(cfg.get_value("grafik", "mode", cadangan)), 0, 2) as KualitasAdaptif.Mode
@@ -230,8 +231,7 @@ func _gambar() -> void:
 		var p := Vector2(150.0 * s, u.y - 130.0 * s)
 		kanvas.draw_arc(p, jari_radius_stik(), 0.0, TAU, 48, Color(1, 1, 1, 0.25), 3.0)
 		kanvas.draw_circle(p, 34.0 * s, Color(1, 1, 1, 0.25))
-	var manual := kontrol.mode == DriveInput.Mode.MANUAL
-	_tombol("gas", "GAS", Color("22c55e"), jari_gas != -1, 1.0 if manual else 0.25)
+	_tombol("gas", "GAS", Color("22c55e"), jari_gas != -1, 1.0)
 	_tombol("rem", "REM", Color("ef4444"), jari_rem != -1, 1.0)
 	_tombol("drift", "DRIFT", Color("f59e0b"), jari_drift != -1, 1.0)
 

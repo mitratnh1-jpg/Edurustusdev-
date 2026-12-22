@@ -5,6 +5,7 @@ signal menabrak(kuat: float)
 signal rusak(jumlah: float)
 signal mulai_tenggelam
 signal karam
+signal tersangkut
 
 const PANJANG := 5.2
 const LEBAR := 1.3
@@ -26,6 +27,7 @@ const LAMBUNG_PENUH := 100.0
 const OLENG_TERBALIK := 0.62
 const LAMA_TENGGELAM := 2.4
 
+const BATAS_MACET := 3.5
 var sungai: Jembatan
 var air_y := 0.0
 var idx_min := 0
@@ -49,6 +51,7 @@ var waktu_turbo := 0.0
 var lambung := LAMBUNG_PENUH
 var kebal := 0.0
 var tenggelam := false
+var waktu_macet := 0.0
 var waktu_tenggelam := 0.0
 var waktu_miring := 0.0
 var tambat := Vector3.ZERO
@@ -150,6 +153,15 @@ func tempatkan(pos: Vector3, arah: float) -> void:
 	t_lalu = t_kini
 	if badan != null:
 		badan.global_transform = t_kini
+
+func lepas_macet() -> void:
+	if laut or sungai == null:
+		return
+	var bs := bingkai_sungai(global_position)
+	var c: Vector2 = bs["pusat"]
+	tempatkan(Vector3(c.x, air_y, c.y), yaw)
+	kecepatan = Vector3.ZERO
+	kebal = 1.5
 
 func pulihkan(pos: Vector3, arah: float) -> void:
 	tenggelam = false
@@ -543,8 +555,6 @@ func _physics_process(dt: float) -> void:
 	if kendali and masuk.length() > 0.08:
 		gas_mau = clampf(-masuk.y, -1.0, 1.0)
 		kemudi_mau = clampf(masuk.x, -1.0, 1.0)
-	if waktu_turbo > 0.0 and kendali:
-		gas_mau = 1.0
 	gas = move_toward(gas, gas_mau, dt * (2.6 if absf(gas_mau) > absf(gas) else 4.0))
 	kemudi = lerpf(kemudi, kemudi_mau, 1.0 - exp(-7.0 * dt))
 	var rpm_mau := (0.16 + 0.84 * absf(gas) + (0.18 if waktu_turbo > 0.0 else 0.0)) if mesin_aktif else 0.0
@@ -577,7 +587,16 @@ func _physics_process(dt: float) -> void:
 	pos += kecepatan * dt
 	pos = _jepit(pos)
 	pos.y = air_y
+	var gerak := Vector2(pos.x - global_position.x, pos.z - global_position.z).length() / maxf(dt, 0.0001)
 	global_position = pos
+	if kendali and absf(gas) > 0.5 and gerak < 0.6:
+		waktu_macet += dt
+		if waktu_macet > BATAS_MACET:
+			waktu_macet = 0.0
+			lepas_macet()
+			tersangkut.emit()
+	else:
+		waktu_macet = maxf(waktu_macet - dt * 2.0, 0.0)
 	_apung(dt, v_f)
 	if absf(oleng) > OLENG_TERBALIK:
 		waktu_miring += dt

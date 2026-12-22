@@ -71,6 +71,23 @@ func _physics_process(dt: float) -> bool:
 		for q: Vector3 in r["jalan"]:
 			jarak_trek = minf(jarak_trek, main.trek.jarak_bebas(q.x, q.z))
 		cek(jarak_trek > 6.0, "jalan ke dermaga tidak memotong sirkuit (jarak terdekat %.1f m)" % jarak_trek)
+		var g: Vector3 = r["gerbang"]
+		var masuk: Vector3 = r["masuk"]
+		var sm := masuk.cross(Vector3.UP)
+		var jarak_tugu := INF
+		var jl: PackedVector3Array = r["jalan"]
+		for i in jl.size() - 1:
+			for f in 8:
+				var q := jl[i].lerp(jl[i + 1], f / 8.0)
+				for s_: float in [-1.0, 1.0]:
+					var tugu := g + sm * s_ * (JalurCandi.LEBAR_JALAN / 2.0 + 0.4)
+					jarak_tugu = minf(jarak_tugu, Vector2(q.x - tugu.x, q.z - tugu.z).length())
+		cek(jarak_tugu > 4.5, "jalan ke dermaga tidak menembus tugu gerbang candi (jarak terdekat %.1f m)" % jarak_tugu)
+		cek((jl[0] - g).dot(masuk) > 4.0, "jalan ke dermaga bercabang di dalam halaman candi, setelah gerbang")
+		var dalam := g + masuk * 20.0
+		var tunjuk := b.dermaga.titik_penunjuk(dalam)
+		cek(tunjuk.distance_to(jl[0]) < 0.5, "dari halaman candi, panah layar menunjuk ke pertigaan jalan dermaga")
+		cek(b.dermaga.titik_penunjuk(jl[jl.size() / 2]).distance_to(jl[jl.size() / 2 + 2]) < 0.5, "di jalan dermaga, panah layar menunjuk ke depan")
 		cek(b.perahu.process_mode == Node.PROCESS_MODE_DISABLED, "perahu tidur selama balapan")
 		cek(not b.pelampung[0].visible, "pelampung tersembunyi selama balapan")
 	if frame == 30:

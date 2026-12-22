@@ -47,6 +47,12 @@ Selain itu:
 - Setiap ketukan atau tombol keyboard saat game tidak dijeda ikut memanggil `resume()`. Ini memulihkan audio yang diputus sistem, misalnya karena telepon masuk atau pindah aplikasi.
 - Pilihan **Suara: Mati** di HUD tidak diubah oleh jeda.
 
+## Suara yang kadang muncul, kadang tidak
+
+Ekspor web memakai mode *sample*: setiap bunyi diserahkan ke Web Audio di peramban. Bunyi yang belum pernah didaftarkan baru diunggah ke peramban saat pertama kali dimainkan. Di HP yang lambat, bunyi pertama itu bisa hilang atau datang terlambat, sehingga suara terasa kadang ada kadang tidak. `AudioManager.daftarkan_sampel()` sekarang mendaftarkan semua berkas `.wav` di `res://assets/audio/` dengan `AudioServer.register_stream_as_sample()` begitu AudioManager dibuat, dan salinan bunyi berulang (mesin, drift, angin, api turbo) didaftarkan saat dibuat. Di desktop fungsi ini tidak melakukan apa pun.
+
+Game web lain (Kart Racing, Quiz Racing 2.0) memakai mesin suara bersama `web/src/game-studio/audio.ts`. `SoundEngine` kini memasang pembangun suara di tingkat dokumen (pointerdown, pointerup, touchend, keydown, click, visibilitychange, pageshow). Setiap sentuhan atau kembali ke tab membangunkan AudioContext yang tertidur (state `suspended` atau `interrupted` di iOS). Di iPhone juga diputar `<audio>` senyap berulang supaya bunyi tidak ikut dibisukan oleh tombol senyap HP.
+
 ## Batasan
 
 - **iPhone.** Safari di iPhone tidak menyediakan layar penuh untuk elemen halaman (iPad bisa), jadi di iPhone game tidak dipaksa layar penuh. Layar mulai meminta pemain memutar HP ke posisi mendatar. Meta `apple-mobile-web-app-capable` membuat game tampil penuh bila dibuka dari ikon di layar utama.

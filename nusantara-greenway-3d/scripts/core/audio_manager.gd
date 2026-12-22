@@ -54,6 +54,8 @@ func _stream(nama: String, loop := false) -> AudioStream:
 		w.loop_begin = 0
 		w.loop_end = w.data.size() / 2
 		s = w
+		if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(s):
+			AudioServer.register_stream_as_sample(s)
 	simpanan[kunci] = s
 	return s
 
@@ -66,8 +68,23 @@ func _pemutar(nama: String, bus: String) -> AudioStreamPlayer:
 	p.play()
 	return p
 
+static func daftarkan_sampel() -> int:
+	if not OS.has_feature("web"):
+		return 0
+	var n := 0
+	for berkas in DirAccess.get_files_at(FOLDER):
+		var nama := berkas.trim_suffix(".remap").trim_suffix(".import")
+		if not nama.ends_with(".wav"):
+			continue
+		var s := load(FOLDER + nama) as AudioStream
+		if s != null and not AudioServer.is_stream_registered_as_sample(s):
+			AudioServer.register_stream_as_sample(s)
+			n += 1
+	return n
+
 func _ready() -> void:
 	siapkan_bus()
+	daftarkan_sampel()
 	mesin = _pemutar("mesin", "Mesin")
 	gesekan = _pemutar("drift", "SFX")
 	angin = _pemutar("angin", "SFX")

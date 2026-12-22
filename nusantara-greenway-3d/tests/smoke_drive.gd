@@ -30,6 +30,7 @@ func _physics_process(_dt: float) -> bool:
 	var target := trek.titik[(idx + 12) % trek.jumlah]
 	var maju := Vector3(-sin(kart.heading), 0, -cos(kart.heading))
 	var selisih := clampf((target - kart.global_position).normalized().dot(maju.cross(Vector3.UP)) * 2.5, -1.0, 1.0)
+	Input.action_press("gas")
 	Input.action_release("kemudi_kiri")
 	Input.action_release("kemudi_kanan")
 	if selisih > 0.0:

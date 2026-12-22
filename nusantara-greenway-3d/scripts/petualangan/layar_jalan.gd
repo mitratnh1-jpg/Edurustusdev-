@@ -25,6 +25,9 @@ var stik_pusat := Vector2.ZERO
 var stik_posisi := Vector2.ZERO
 var stik_arah := Vector2.ZERO
 var putar_jari := -1
+var sentuh_terakhir := -100000
+var penunjuk_aktif := false
+var penunjuk_ke := Vector3.ZERO
 var putar_terakhir := Vector2.ZERO
 var lompat_jari := -1
 var tikus_putar := false
@@ -150,6 +153,46 @@ func _bangun_akhir() -> void:
 func tujuan(teks: String) -> void:
 	label_tujuan.text = teks
 
+func penunjuk(ke: Vector3) -> void:
+	penunjuk_aktif = true
+	penunjuk_ke = ke
+	kanvas.queue_redraw()
+
+func tanpa_penunjuk() -> void:
+	if penunjuk_aktif:
+		penunjuk_aktif = false
+		kanvas.queue_redraw()
+
+func arah_penunjuk() -> Vector2:
+	if not penunjuk_aktif or kamera == null or karakter == null:
+		return Vector2.ZERO
+	var d := penunjuk_ke - karakter.global_position
+	d.y = 0.0
+	if d.length() < 0.5:
+		return Vector2.ZERO
+	d = d.normalized()
+	var depan := Vector3(-sin(kamera.yaw), 0.0, -cos(kamera.yaw))
+	var kanan := Vector3(cos(kamera.yaw), 0.0, -sin(kamera.yaw))
+	return Vector2(d.dot(kanan), -d.dot(depan)).normalized()
+
+func _gambar_penunjuk(s: float) -> void:
+	var arah := arah_penunjuk()
+	if arah == Vector2.ZERO:
+		return
+	var ukuran := label_tujuan.get_minimum_size()
+	var pusat := label_tujuan.position + Vector2(ukuran.x + 40.0 * s, ukuran.y * 0.5)
+	var r := 26.0 * s
+	kanvas.draw_circle(pusat, r, Color(0, 0, 0, 0.45))
+	kanvas.draw_arc(pusat, r, 0.0, TAU, 32, Color("f2c230"), 2.5 * s)
+	var tegak := Vector2(-arah.y, arah.x)
+	var titik := PackedVector2Array([
+		pusat + arah * r * 0.78,
+		pusat - arah * r * 0.45 + tegak * r * 0.55,
+		pusat - arah * r * 0.15,
+		pusat - arah * r * 0.45 - tegak * r * 0.55,
+	])
+	kanvas.draw_colored_polygon(titik, Color("f2c230"))
+
 func xp(nilai: int) -> void:
 	label_xp.text = "XP %d" % nilai
 
@@ -203,6 +246,12 @@ func jari_stik() -> float:
 func _input(event: InputEvent) -> void:
 	if karakter == null or panel_akhir.visible:
 		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		sentuh_terakhir = Time.get_ticks_msec()
+	elif event is InputEventMouse:
+		if (event as InputEventMouse).device == InputEvent.DEVICE_ID_EMULATION or Time.get_ticks_msec() - sentuh_terakhir < 1000:
+			tikus_putar = false
+			return
 	var u := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
@@ -241,7 +290,7 @@ func _input(event: InputEvent) -> void:
 			_hitung_stik()
 			kanvas.queue_redraw()
 		elif d.index == putar_jari and kamera != null:
-			var g := d.position - putar_terakhir
+			var g := (d.position - putar_terakhir).limit_length(60.0)
 			putar_terakhir = d.position
 			kamera.putar(g.x * 0.006, g.y * 0.002)
 	elif event is InputEventMouseButton:
@@ -253,7 +302,8 @@ func _input(event: InputEvent) -> void:
 			tikus_putar = m.pressed
 	elif event is InputEventMouseMotion and tikus_putar and kamera != null:
 		var mm := event as InputEventMouseMotion
-		kamera.putar(mm.relative.x * 0.006, mm.relative.y * 0.002)
+		var gm := mm.relative.limit_length(60.0)
+		kamera.putar(gm.x * 0.006, gm.y * 0.002)
 
 func _hitung_stik() -> void:
 	var r := jari_stik()
@@ -282,6 +332,7 @@ func _gambar() -> void:
 	if karakter == null:
 		return
 	var s := _skala()
+	_gambar_penunjuk(s)
 	var r := jari_stik()
 	if stik_jari != -1:
 		kanvas.draw_circle(stik_pusat, r, Color(1, 1, 1, 0.16))

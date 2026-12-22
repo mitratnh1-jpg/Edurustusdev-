@@ -172,9 +172,9 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	perahu.tambah_rintangan(pulau.dermaga_awal, pulau.dermaga_ujung, PulauMisteri.LEBAR_DERMAGA / 2.0 + 0.3, 0.4)
 	for b in pelampung:
 		perahu.tambah_rintangan(b.position, b.position, 0.7, 0.0)
+	var keluar := awal_laut - Jembatan.arah_laut() * 50.0
+	perahu.tempatkan(keluar, atan2(Jembatan.arah_laut().x, Jembatan.arah_laut().z))
 	if asal != null:
-		perahu.tempatkan(asal.global_position, asal.yaw)
-		perahu.kecepatan = asal.kecepatan
 		perahu.lambung = maxf(asal.lambung, 70.0)
 		asal.mesin_aktif = false
 		asal.visible = false
@@ -183,9 +183,6 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 		if asal.suara_mesin != null:
 			asal.suara_mesin.stop()
 		asal.process_mode = Node.PROCESS_MODE_DISABLED
-	else:
-		var keluar := awal_laut - Jembatan.arah_laut() * 50.0
-		perahu.tempatkan(keluar, atan2(Jembatan.arah_laut().x, Jembatan.arah_laut().z))
 	for p in lain:
 		var pp := p as Perahu
 		if pp != null and pp != asal:
@@ -196,6 +193,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	perahu.rusak.connect(_saat_rusak)
 	perahu.mulai_tenggelam.connect(_saat_mulai_tenggelam)
 	perahu.karam.connect(_saat_karam)
+	perahu.tersangkut.connect(_saat_tersangkut)
 	karakter.naik_ke(perahu.kursi)
 	karakter.ekspresi = "semangat"
 	cadangan = {"pos": perahu.global_position, "yaw": perahu.yaw}
@@ -428,6 +426,23 @@ func _saat_mulai_tenggelam() -> void:
 		suara.bunyi("suara_yah", -4.0, 1.0, "Suara")
 	if layar != null:
 		layar.umumkan("Perahu tenggelam!", "Kamu kembali ke titik ulang terakhir.", 3.0)
+
+func _saat_tersangkut() -> void:
+	if tahap != "muara" and tahap != "laut":
+		return
+	if layar != null:
+		layar.umumkan("Perahu tersangkut", "Perahu dikembalikan ke jalur aman. Lanjutkan berlayar ke menara suar.", 3.0)
+	var f := clampf(kemajuan(), 0.0, 0.97)
+	var q := awal_laut.lerp(pulau.tambat, f)
+	q.y = perahu.air_y
+	var arah := pulau.tambat - q
+	var lama := cadangan
+	cadangan = {"pos": q, "yaw": atan2(arah.x, arah.z)}
+	var lambung := perahu.lambung
+	await _saat_karam()
+	cadangan = lama
+	if perahu != null:
+		perahu.lambung = lambung
 
 func _saat_karam() -> void:
 	var tw := create_tween()
