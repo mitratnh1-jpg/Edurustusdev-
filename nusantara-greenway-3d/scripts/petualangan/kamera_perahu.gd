@@ -6,9 +6,18 @@ const TINGGI_FOKUS := 1.4
 const SUDUT_PERAHU := 0.34
 
 var perahu: Perahu
+var guncang_kuat := 0.0
+var fov_dasar := 70.0
+var siap_fov := false
+
+func guncang(kuat: float) -> void:
+	guncang_kuat = maxf(guncang_kuat, clampf(kuat, 0.0, 1.0))
 
 func ikuti_perahu(p: Perahu, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	perahu = p
+	if not siap_fov:
+		fov_dasar = fov
+		siap_fov = true
 	sasaran = null
 	sorotan = false
 	yaw = arah_yaw
@@ -21,6 +30,9 @@ func ikuti_perahu(p: Perahu, awal: Transform3D, arah_yaw: float, durasi := 1.2) 
 
 func lepas_kendaraan() -> void:
 	perahu = null
+	guncang_kuat = 0.0
+	if siap_fov:
+		fov = fov_dasar
 
 func _process(dt: float) -> void:
 	if sorotan or perahu == null:
@@ -30,17 +42,26 @@ func _process(dt: float) -> void:
 	if putar_manual != 0.0:
 		putar(putar_manual * 2.2 * dt)
 	var laju := perahu.kecepatan.length()
-	if tunda_ikut <= 0.0 and laju > 0.6:
+	if tunda_ikut <= 0.0:
 		var belakang := perahu.yaw + PI
-		yaw = lerp_angle(yaw, belakang, 1.0 - exp(-1.6 * dt))
+		yaw = lerp_angle(yaw, belakang, 1.0 - exp(-(2.6 if laju > 0.6 else 1.0) * dt))
+	var fov_mau := fov_dasar + clampf(laju / 16.0, 0.0, 1.0) * 6.0 + (7.0 if perahu.waktu_turbo > 0.0 else 0.0)
+	fov = lerpf(fov, fov_mau, 1.0 - exp(-4.0 * dt))
 	if tunda_ikut <= 0.0:
 		pitch = lerpf(pitch, SUDUT_PERAHU, 1.0 - exp(-2.0 * dt))
 	perahu.yaw_kamera = yaw
-	var depan := perahu.maju() * clampf(laju / 7.0, 0.0, 1.0) * 2.5
+	var depan := perahu.maju() * clampf(laju / 10.0, 0.0, 1.0) * 3.0
 	fokus = fokus.lerp(perahu.posisi_tampil() + Vector3.UP * TINGGI_FOKUS + depan, 1.0 - exp(-6.0 * dt))
-	var jarak := JARAK_PERAHU + clampf(laju / 7.0, 0.0, 1.0) * 1.6
+	var jarak := JARAK_PERAHU + clampf(laju / 12.0, 0.0, 1.0) * 2.2
+	if perahu.tenggelam:
+		jarak += 2.5
 	var arah := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var tujuan := Transform3D(Basis(), fokus + arah * jarak).looking_at(fokus, Vector3.UP)
+	if guncang_kuat > 0.001:
+		var t := Time.get_ticks_msec() * 0.001
+		var g := guncang_kuat * guncang_kuat
+		tujuan.origin += tujuan.basis * Vector3(sin(t * 47.0) * 0.35 * g, sin(t * 59.0 + 1.3) * 0.28 * g, 0.0)
+		guncang_kuat = maxf(guncang_kuat - dt * 2.2, 0.0)
 	if baur < 1.0:
 		baur = minf(baur + dt / lama_baur, 1.0)
 		global_transform = dari.interpolate_with(tujuan, smoothstep(0.0, 1.0, baur))

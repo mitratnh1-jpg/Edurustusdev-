@@ -398,3 +398,53 @@ def riak():
 simpan("cipratan.wav", cipratan(), 0.8)
 simpan("desir.wav", desir(), 0.6)
 simpan("riak.wav", riak(), 0.55)
+
+
+def mesin_perahu():
+    tt = t(1.0)
+    n = len(tt)
+    x = np.zeros(n)
+    letup = 36
+    for k in range(letup):
+        i = int(n * k / letup)
+        panjang = int(SR * 0.022)
+        tk = np.arange(panjang) / SR
+        kuat = 1.0 + 0.18 * math.sin(k * 1.7)
+        denyut = (np.sin(2 * math.pi * 95 * tk) * 0.9 + np.sin(2 * math.pi * 190 * tk) * 0.35) * np.exp(-tk * 160) * kuat
+        akhir = min(i + panjang, n)
+        x[i:akhir] += denyut[:akhir - i]
+    bising = bandpass(rng.standard_normal(n), 900, 700) * 0.12
+    gemuruh = lowpass(rng.standard_normal(n), 0.02) * 0.5
+    y = x + bising + gemuruh
+    pudar = int(SR * 0.02)
+    y[:pudar] = y[:pudar] * np.linspace(0, 1, pudar) + y[-pudar:] * np.linspace(1, 0, pudar)
+    return y[:-pudar]
+
+
+def gigit():
+    tt = t(0.45)
+    n = len(tt)
+    x = np.zeros(n)
+    for mulai, nada in [(0.0, 420), (0.07, 300)]:
+        tk = np.clip(tt - mulai, 0, None)
+        x += bandpass(rng.standard_normal(n), nada * 4, 1200) * np.exp(-tk * 70) * (tt >= mulai)
+        x += np.sin(2 * math.pi * nada * tk) * np.exp(-tk * 45) * (tt >= mulai) * 0.8
+    geram = gergaji(80 + 30 * np.sin(2 * math.pi * 9 * tt)) * np.exp(-tt * 7) * 0.35
+    return lowpass(x + geram, 0.5) * selimut(n, 0.002, 0.15)
+
+
+def tenggelam():
+    tt = t(2.2)
+    n = len(tt)
+    x = lowpass(rng.standard_normal(n), 0.03) * np.exp(-tt * 1.2) * 1.2
+    for k in range(26):
+        mulai = rng.uniform(0.0, 2.0)
+        tk = np.clip(tt - mulai, 0, None)
+        frek = rng.uniform(250, 700) * (1 + tk * 6)
+        x += np.sin(2 * math.pi * frek * tk) * np.exp(-tk * 30) * (tt >= mulai) * rng.uniform(0.2, 0.5)
+    return x * selimut(n, 0.01, 0.5)
+
+
+simpan("mesin_perahu.wav", mesin_perahu(), 0.7)
+simpan("gigit.wav", gigit(), 0.85)
+simpan("tenggelam.wav", tenggelam(), 0.75)

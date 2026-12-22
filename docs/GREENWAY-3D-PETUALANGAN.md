@@ -47,7 +47,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 | M1 | Model RUTU berdiri; `Petualangan` (status dan simpan); urutan finis → kart menepi → turun; kontrol dan kamera jalan kaki; jalan setapak dari parkir ke gerbang candi | selesai |
 | M2 | Eksplorasi candi: tangga dan teras bisa dinaiki, titik relief/stupa dengan sorotan kamera, kuis dari bank soal guru, petunjuk ke sungai | selesai |
 | M3 | Jalan setapak candi → dermaga hulu, dermaga dan perahu: naik dan turun, fisika air (apung, oleng, belok), percikan dan jejak air | selesai |
-| M4 | River Adventure: lewat di bawah Jembatan Nusantara lalu Jembatan Samudra (sorotan kamera dan kuis di tiap jembatan), batu, batang kayu, koin, jeram kecil | rencana |
+| M4 | River Adventure: balap perahu ketinting melawan 3 bot dari Dermaga Hulu ke muara, di bawah jembatan lengkung dan jembatan kabel; kotak pertanyaan memberi turbo; batu, kayu hanyut, buaya, ikan toman; perahu bisa rusak dan tenggelam (etape diulang); tepian sungai berliku dan berhias | selesai |
 | M5 | Muara ke laut: kamera menjauh, ombak lebih besar, pulau terlihat di kejauhan | rencana |
 | M6 | Mystery Island: pendaratan, misi artefak, gua, reruntuhan, area rahasia, kuis | rencana |
 
@@ -147,7 +147,7 @@ Setelah panel "Babak 2 selesai" ditutup dengan tombol Lanjut, `main._mulai_babak
 
 - **Dermaga Hulu** (`dermaga_hulu.gd`). `DermagaHulu.rancang()` memilih titik sungai terdekat dari gerbang candi. Titik itu harus berada di separuh hulu, minimal 70 m dari jembatan lengkung, dan minimal 45 m dari sirkuit. Hasilnya: jalan setapak berlampu bambu dari gerbang, dermaga papan dengan tanjakan, pendopo, papan "DERMAGA HULU", dan sinar emas penanda. Tanjakan dan dek punya tabrakan di layer 6. Ujung atas tanjakan dibuat rata dengan dek, karena bibir setinggi 7 cm saja sudah terbaca sebagai dinding oleh kapsul karakter. Zona dermaga juga dikosongkan dari vegetasi.
 - **Perahu** (`perahu.gd`, `Perahu`). Jukung prosedural dengan cadik bambu. Simulasinya buatan sendiri, bukan RigidBody:
-  - gaya dorong ke arah kamera;
+  - gaya dorong mesin (sejak M4 perahu ini bermesin dan berkendali gaya tangki, lihat bagian M4);
   - hambatan linear dan kuadratik;
   - cengkram samping supaya perahu tidak "selip";
   - arus sungai 0,9 m/s ke hilir.
@@ -157,10 +157,10 @@ Setelah panel "Babak 2 selesai" ditutup dengan tombol Lanjut, `main._mulai_babak
   1. Berjalan ke ujung dermaga.
   2. Tekan tombol jingga **NAIK PERAHU** (F/Enter di papan ketik). Karakter melompat ke kursi.
   3. Kamera berganti ke `KameraPerahu`, tombol LOMPAT disembunyikan, dan pemain mendapat +20 XP.
-  4. Dayung ke tiga pelampung bernomor di hilir; cincin emas menandai yang berikutnya. Tiap pelampung +10 XP. Selesai semuanya +30 XP, `petualangan.capai("dermaga")`, lalu panel "Babak 3 selesai".
+  4. Kemudikan perahu ke tiga pelampung bernomor di hilir; cincin emas menandai yang berikutnya. Tiap pelampung +10 XP. Selesai semuanya +30 XP, `petualangan.capai("dermaga")`, lalu panel "Babak 3 selesai".
   5. Dekat dermaga muncul tombol **TURUN** untuk kembali ke darat.
 
-Saat di perahu, karakter tetap hidup: `KarakterJalan.naik_ke()` menempelkan model ke kursi. Animasi dayung mengayunkan badan dan lengan, dan dayung terlihat di sisi kanan. Napas dan wajah tetap jalan, dan pemain kaget ketika perahu menabrak.
+Saat di perahu, karakter tetap hidup: `KarakterJalan.naik_ke()` menempelkan model ke kursi. Sejak M4 karakter memegang gagang mesin dan badannya miring mengikuti belokan. Napas dan wajah tetap jalan, dan pemain kaget ketika perahu menabrak.
 
 ![Dermaga Hulu](img/petualangan-dermaga.jpg)
 
@@ -179,6 +179,112 @@ Tes: `tests/smoke_perahu.gd` (25 cek):
 - turun kembali ke dek.
 
 Gambar: `tests/tangkap_perahu.gd`.
+
+## M4: River Adventure (balap perahu sungai)
+
+![Balap perahu ketinting di sungai](img/sungai-balap.jpg)
+
+Setelah panel "Babak 3 selesai" ditutup dengan Lanjut, `main._mulai_balap_sungai()` menyembunyikan perahu M3 dan menjalankan `BalapSungai` (`scripts/petualangan/balap_sungai.gd`).
+
+### Perahu ketinting bermesin
+
+`Perahu` sekarang perahu motor tempel bergagang panjang (ketinting) yang umum di sungai Indonesia. Perahu M3 dan M4 memakai kelas yang sama.
+
+- **Model**: lambung 16 stasiun dengan haluan dan buritan yang naik, garis cat emas dan putih, "mata" di haluan, bendera merah putih, dan cadik bambu.
+- **Mesin**: mesin di buritan dengan poros panjang dan baling-baling. Baling-baling berputar sesuai rpm, dan mesin ikut berbelok mengikuti kemudi. Mesin bergetar dan mengeluarkan asap knalpot.
+- **Air**: semburan "ekor ayam" di belakang baling-baling saat melaju (lebih besar saat turbo), semprotan haluan di atas 5 m/s, dan buih jejak.
+- **Suara**: `mesin_perahu.wav` (dibuat oleh `tools/buat_suara.py`). Nadanya naik sesuai rpm dan turbo; perahu bot sedikit lebih pelan.
+- **Kendali gaya tangki**: stik atas = gas, bawah = mundur atau rem, kiri/kanan = belok. Tidak lagi bergantung arah kamera.
+- **Fisika**: gas dan rpm naik-turun bertahap, jadi tidak kaku. Laju maksimum sekitar 11 m/s, dan turbo (×1,9 dorongan) sekitar 16 m/s. Cengkram samping melemah di laju tinggi, jadi perahu sedikit melayang saat berbelok. Kecepatan putar bergantung laju dan punya kelembaman. Saat gas dilepas, hambatan air bertambah, jadi perahu cepat melambat.
+- **Kerusakan**: lambung 100 poin.
+  - Menabrak batu atau tepi: kerusakan sesuai laju tabrakan.
+  - Tabrakan antarperahu: saling dorong.
+  - Kayu hanyut: maksimum 18.
+  - Buaya: 30.
+  - Toman: 25.
+
+  Setiap benturan memicu cipratan, guncangan kamera, layar merah sekilas, dan suara.
+- **Tenggelam**: lambung habis, atau perahu miring lebih dari 0,62 rad selama 0,3 detik (terbalik). Perahu lalu tenggelam pelan dengan gelembung dan suara `tenggelam.wav`, kemudian sinyal `karam`.
+- Karakter duduk di buritan memegang gagang mesin. Badannya miring mengikuti belokan.
+
+![Perahu ketinting dari dekat](img/sungai-ketinting.jpg)
+
+### Balapan
+
+- **Peserta**: 4 perahu, yaitu pemain dan 3 pesaing (`SHEET_RIVAL`). Pesaing memakai model RUTU berwarna lain dan duduk di perahu sendiri.
+- **Start**: hitung mundur 3-2-1-MULAI di idx 87 (hilir dermaga).
+- **Etape**:
+  1. Hulu ke jembatan lengkung (garis kuning di idx 72).
+  2. Jembatan lengkung ke jembatan kabel (idx 40).
+  3. Jembatan kabel ke gerbang FINIS di muara (idx 14).
+
+  Panjang total sekitar 450 m.
+- **Titik ulang**: tiap garis etape menyimpan posisi semua perahu dan memperbaiki lambung pemain +25.
+- **Tenggelam**: kalau perahu pemain tenggelam, layar menggelap dan semua perahu kembali ke posisi awal etape itu. Lalu hitung mundur lagi. Bot yang tenggelam muncul lagi sedikit di belakang posisinya, tanpa mengulang etape.
+- **Kuis**: satu deret 3 kotak pertanyaan di tiap etape. Jawaban benar memberi TURBO 3 detik dan +10 XP; jawaban salah memperlambat perahu. Bot yang mengambil kotak mendapat turbo dengan peluang 55%.
+- **Hasil**: XP posisi 60/40/30/20 ditambah XP jawaban benar, lalu `petualangan.capai("sungai")`. Panel hasil menampilkan urutan finis.
+- **HUD** (`hud_sungai.gd`): posisi, etape, sisa jarak, daftar urutan, bar lambung, bar turbo, dan angka hitung mundur.
+- **Koordinat sungai**: `AlurSungai` (`alur_sungai.gd`) memberi jarak sepanjang sungai dari hulu (`s`) dan posisi melintang (`lintang`). Koordinat ini dipakai untuk urutan, etape, bot, dan rintangan.
+
+### Bot pesaing
+
+`BotPerahu` (`bot_perahu.gd`):
+
+- mengikuti alur dengan titik bidik 14 m plus jarak sesuai laju;
+- tiap bot punya lajur, faktor kecepatan (0,93/0,89/0,85), dan keberanian;
+- menghindari batu, kayu, buaya, dan jalur lompatan toman dengan menggeser lajur;
+- punya karet ringan: sedikit lebih cepat kalau tertinggal jauh, dan sedikit menahan diri kalau jauh di depan;
+- melambat kalau lambungnya tinggal sedikit.
+
+Daftar bahaya dihitung sekali per langkah fisika dan dibagi ke semua bot.
+
+### Rintangan
+
+`RintanganSungai` (`rintangan_sungai.gd`). Rintangan ditaruh berselang 17–24 m, kecuali di dekat jembatan, garis etape, deret kotak, dan finis.
+
+- **Batu**: kelompok 2–3 batu berlumut dengan buih, selalu menyisakan celah.
+- **Kayu hanyut**: berputar pelan terbawa arus.
+- **Buaya muara**: mengintai di tepi dengan mata di atas air. Kalau ada perahu dalam 13 m, buaya menyerbu (6,8 m/s, rahang terbuka) dan menggigit, lalu kembali ke tepi.
+- **Ikan toman**: riak dan buih muncul lebih dulu sebagai tanda, lalu ikan melompat melintasi sungai. Toman menghantam perahu yang ada di dekat titik lompat atau titik jatuhnya.
+
+Pengumuman di layar menjelaskan buaya dan toman sebagai satwa sungai Indonesia.
+
+![Buaya mengintai di tepi](img/sungai-buaya.jpg)
+
+### Tepian sungai
+
+`TepianSungai` (`scripts/track/tepian_sungai.gd`), dipasang oleh `EnvironmentBuilder` setelah vegetasi.
+
+- **Garis tepi berliku**: lumpur basah (warna `tanah_warna` dengan kilap air) menjorok 0–1,2 m ke air. Batas rumput (shader `rumput` yang sama dengan medan) maju-mundur 0,9–4,3 m dari tepi. Dengan begitu tepian tidak lagi berupa garis lurus.
+- **Tanaman dan benda**, dipasang dengan MultiMesh per petak 60 m dan jarak tampak 230 m:
+  - batu kali;
+  - semak (sebagian berbunga);
+  - gelagah dan rumput air (ekor kucing dan malai putih);
+  - rumpun bambu dan pisang di darat;
+  - eceng gondok mengapung di tepi;
+  - kayu tumbang.
+- **Dekat muara**: nipah dan bakau dengan akar tunjang.
+- **Pengecualian**: hiasan tidak ditaruh dalam 5 m dari sirkuit, termasuk di kolong jembatan, juga tidak di zona dermaga dan zona candi.
+
+![Tepian sungai berhias](img/sungai-tepian.jpg)
+
+Tes: `tests/smoke_sungai.gd` (32 cek):
+
+- jumlah hiasan dan rintangan;
+- hiasan menjauhi sirkuit;
+- grid start terkunci saat hitung mundur;
+- pengemudi pesaing dan kamera;
+- bot melaju;
+- mesin berbunyi;
+- kuis memberi turbo dan turbo lebih cepat;
+- tenggelam lalu kembali ke awal etape;
+- finis, peringkat, dan babak tercatat `sungai`;
+- semua perahu tetap di air;
+- panel hasil tampil;
+- kerusakan karena batu, buaya, dan toman;
+- tabrakan antarperahu.
+
+Gambar: `tests/tangkap_sungai.gd`. `tests/smoke_perahu.gd` tetap lulus dengan kendali baru.
 
 ## Rintangan di jalan setapak menuju candi
 

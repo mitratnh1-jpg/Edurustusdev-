@@ -34,6 +34,7 @@ var mode_jalan := false
 var rintangan: RintanganJalan
 var rintangan_aktif := true
 var babak_sungai: BabakSungai
+var balap_sungai: BalapSungai
 
 func _ready() -> void:
 	Huruf.pasang()
@@ -59,6 +60,9 @@ func _ready() -> void:
 	babak_sungai = BabakSungai.new()
 	add_child(babak_sungai)
 	babak_sungai.bangun(trek, lingkungan.jembatan)
+	balap_sungai = BalapSungai.new()
+	add_child(balap_sungai)
+	balap_sungai.bangun(trek, lingkungan.jembatan)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -262,6 +266,9 @@ func _bersihkan_jalan() -> void:
 		rintangan.berhenti()
 	if babak_sungai != null:
 		babak_sungai.berhenti()
+		babak_sungai.perahu.visible = true
+	if balap_sungai != null:
+		balap_sungai.berhenti()
 
 func mulai_petualangan() -> void:
 	if mode_jalan or kart == null:
@@ -413,7 +420,41 @@ func _saat_sungai_selesai() -> void:
 	await get_tree().create_timer(5.0).timeout
 	if layar == null or petualangan == null:
 		return
-	layar.tampil_akhir("[center][b]Babak 3 selesai: Dermaga Hulu[/b][/center]\nKamu sudah mendayung perahu dan melewati semua pelampung.\nXP petualangan: %d\n\nBabak berikutnya: River Adventure, menyusuri sungai di bawah dua jembatan menuju laut. Segera hadir." % petualangan.xp)
+	layar.tampil_akhir("[center][b]Babak 3 selesai: Dermaga Hulu[/b][/center]\nKamu sudah mengemudikan perahu ketinting dan melewati semua pelampung.\nXP petualangan: %d\n\nBabak berikutnya: River Adventure. Balap perahu melawan 3 pesaing menyusuri sungai di bawah dua jembatan menuju muara. Jawab kotak pertanyaan untuk TURBO, hindari batu, kayu hanyut, buaya, dan ikan toman." % petualangan.xp)
+	if not layar.lanjut_ditekan.is_connected(_mulai_balap_sungai):
+		layar.lanjut_ditekan.connect(_mulai_balap_sungai, CONNECT_ONE_SHOT)
+
+func _mulai_balap_sungai() -> void:
+	if karakter == null or layar == null or balap_sungai.tahap != "mati":
+		return
+	layar.panel_akhir.visible = false
+	var tw := create_tween()
+	tw.tween_method(layar.gelap, 0.0, 1.0, 0.4)
+	await tw.finished
+	if karakter == null or layar == null:
+		return
+	babak_sungai.berhenti()
+	babak_sungai.perahu.visible = false
+	Pemanasan.jalankan(self, kamera_jalan)
+	var rival: Array = SHEET_RIVAL.get(sheet_pemain, ["kira", "arka", "dina"])
+	balap_sungai.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, sheet_pemain, rival)
+	if not balap_sungai.selesai.is_connected(_saat_balap_sungai_selesai):
+		balap_sungai.selesai.connect(_saat_balap_sungai_selesai)
+	var tw2 := create_tween()
+	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.5)
+	layar.umumkan("Babak 4: River Adventure", "Stik atas = gas, kiri/kanan = belok. Kotak pertanyaan memberi TURBO. Kalau perahu tenggelam, etape diulang.", 6.0)
+
+func _saat_balap_sungai_selesai(peringkat: int) -> void:
+	await get_tree().create_timer(4.0).timeout
+	if layar == null or petualangan == null:
+		return
+	var urut := balap_sungai.peringkat()
+	var baris := ""
+	for n in urut.size():
+		var i := balap_sungai.perahu.find(urut[n])
+		var nama := "Kamu" if urut[n] == balap_sungai.pemain else String(BalapSungai.NAMA.get(balap_sungai.sheet[i], balap_sungai.sheet[i]))
+		baris += "%d. %s\n" % [n + 1, nama]
+	layar.tampil_akhir("[center][b]Babak 4 selesai: River Adventure[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban benar: %d  ·  +%d XP\nXP petualangan: %d\n\nBabak berikutnya: menyeberangi laut menuju Pulau Misteri. Segera hadir." % [peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.xp_hasil(), petualangan.xp])
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
@@ -421,6 +462,8 @@ func _process(_dt: float) -> void:
 	var g: Vector3 = jalur.rancangan["gerbang"]
 	var d := Vector2(karakter.global_position.x - g.x, karakter.global_position.z - g.z).length()
 	if babak_sungai != null and babak_sungai.tahap != "mati":
+		return
+	if balap_sungai != null and balap_sungai.tahap != "mati":
 		return
 	if jalur.sudah_sampai and jelajah != null:
 		layar.tujuan(jelajah.teks_tujuan(karakter.global_position))

@@ -1,5 +1,5 @@
 (function () {
-	const UKURAN = { 'index.pck': 10613536, 'index.wasm': 35376909 };
+	const UKURAN = { 'index.pck': 10844816, 'index.wasm': 35376909 };
 	const asli = window.fetch.bind(window);
 	window.fetch = function (input, init) {
 		const url = typeof input === 'string' ? input : input.url;

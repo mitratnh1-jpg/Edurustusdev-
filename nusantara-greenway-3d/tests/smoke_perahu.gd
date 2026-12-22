@@ -38,14 +38,9 @@ func _arahkan_jalan(sasaran: Vector3) -> void:
 	k.yaw_kamera = main.kamera_jalan.yaw
 	main.layar.stik_arah = Vector2(0, -1)
 
-func _arahkan_perahu(sasaran: Vector3, gas := 1.0) -> void:
+func _arahkan_perahu(sasaran: Vector3, laju := 7.5) -> void:
 	var p: Perahu = main.babak_sungai.perahu
-	var d := sasaran - p.global_position
-	d.y = 0.0
-	d = d.normalized()
-	main.kamera_jalan.yaw = atan2(-d.x, -d.z)
-	main.kamera_jalan.tunda_ikut = 1.0
-	main.layar.stik_arah = Vector2(0, -gas)
+	main.layar.stik_arah = p.arah_ke(sasaran, laju)
 
 func _pantau() -> void:
 	var b: BabakSungai = main.babak_sungai
@@ -150,7 +145,7 @@ func _physics_process(dt: float) -> bool:
 		if b.tamat:
 			cek(true, "%d pelampung dilewati dalam %.1f s" % [BabakSungai.JUMLAH_PELAMPUNG, waktu])
 			cek(main.petualangan.babak == "dermaga", "babak petualangan tercatat dermaga")
-			cek(laju_maks > 4.5 and laju_maks < 9.5, "laju perahu wajar (maks %.2f m/s)" % laju_maks)
+			cek(laju_maks > 4.5 and laju_maks < 12.5, "laju perahu wajar (maks %.2f m/s)" % laju_maks)
 			cek(oleng_maks > 0.02, "perahu miring saat berbelok/bergelombang (maks %.3f rad)" % oleng_maks)
 			cek(jejak_pernah, "jejak air muncul saat melaju")
 			cek(keluar_sungai < 0.0, "perahu tidak pernah naik ke tepi sungai (paling dekat %.2f m dari tepi)" % -keluar_sungai)
@@ -191,7 +186,7 @@ func _physics_process(dt: float) -> bool:
 				tahap = 6
 				waktu = 0.0
 		else:
-			_arahkan_perahu(p.tambat, clampf(dt_tambat / 8.0, 0.35, 1.0))
+			_arahkan_perahu(p.tambat, clampf(dt_tambat * 0.5, 1.0, 7.5))
 		if waktu > 90.0:
 			cek(false, "kembali ke dermaga dalam 90 s (jarak %.1f m)" % dt_tambat)
 			return _akhiri()

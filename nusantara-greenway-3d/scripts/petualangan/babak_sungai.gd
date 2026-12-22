@@ -186,7 +186,8 @@ func _process(dt: float) -> void:
 			layar.atur_aksi("NAIK PERAHU" if dermaga.dekat_naik(pemain.global_position) else "")
 		"dayung":
 			perahu.masuk = pemain.arah_masuk
-			pemain.dayung_gas = lerpf(pemain.dayung_gas, clampf(perahu.masuk.length(), 0.0, 1.0), 1.0 - exp(-6.0 * dt))
+			pemain.dayung_gas = perahu.rpm
+			pemain.kemudi_perahu = perahu.kemudi
 			layar.atur_aksi("TURUN" if dekat_tambat() else "")
 			_periksa_pelampung()
 		_:
@@ -275,7 +276,7 @@ func _naik() -> void:
 		pernah_naik = true
 		petualangan.tambah_xp(XP_NAIK)
 		layar.xp(petualangan.xp)
-		layar.umumkan("Naik perahu!", "+%d XP. Stik/WASD untuk mendayung ke arah kamera, geser layar untuk melihat. Lewati %d pelampung di hilir." % [XP_NAIK, JUMLAH_PELAMPUNG], 6.0)
+		layar.umumkan("Naik perahu!", "+%d XP. Stik/WASD: atas untuk gas, kiri-kanan untuk berbelok. Lewati %d pelampung di hilir." % [XP_NAIK, JUMLAH_PELAMPUNG], 6.0)
 
 func _turun() -> void:
 	tahap = "turun"
@@ -288,8 +289,6 @@ func _turun() -> void:
 	var tujuan := dermaga.titik_naik()
 	var dari := perahu.kursi.global_position
 	pemain.tumpangan = null
-	if pemain.dayung != null:
-		pemain.dayung.visible = false
 	if suara != null:
 		suara.bunyi("lompat", -6.0, 1.05)
 	perahu.dorong_masuk(-0.6)
