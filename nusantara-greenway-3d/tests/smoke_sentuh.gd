@@ -62,7 +62,6 @@ func _physics_process(_dt: float) -> bool:
 		sentuh(3, t.posisi_tombol("rem"), true)
 		cek(k.touch_brake == 1.0, "tombol rem aktif")
 		sentuh(3, t.posisi_tombol("rem"), false)
-		k.mode = DriveInput.Mode.AUTO_GAS
 		sentuh(4, Vector2(u.x - 20, 20), true)
 		cek(t.stik_jari == -1 and t.jari_gas == -1, "bilah atas tidak memicu kontrol")
 		sentuh(4, Vector2(u.x - 20, 20), false)
@@ -70,6 +69,7 @@ func _physics_process(_dt: float) -> bool:
 			var p: Vector2 = t.posisi_tombol(nama)
 			cek(p.x > 0 and p.y > 0 and p.x < u.x and p.y < u.y, "tombol %s berada di dalam layar %dx%d" % [nama, u.x, u.y])
 		k.touch_steer = 1.0
+		k.touch_throttle = 1.0
 		main.kart.kemudi_halus = 0.0
 	if frame == 330:
 		var kart: KartController = main.kart

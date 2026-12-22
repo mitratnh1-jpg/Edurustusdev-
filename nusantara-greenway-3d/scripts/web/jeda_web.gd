@@ -24,17 +24,18 @@ func _process(_dt: float) -> void:
 	if t < cek_berikut:
 		return
 	cek_berikut = t + SELANG
-	atur(JavaScriptBridge.eval("window.gwJeda === true", true) == true)
+	atur(str(JavaScriptBridge.eval("window.gwJeda === true ? 1 : 0", true)) == "1")
 
 func atur(ya: bool) -> void:
 	if ya == jeda:
 		return
 	jeda = ya
+	var pohon := Engine.get_main_loop() as SceneTree
 	if ya:
 		skala_awal = Engine.time_scale
-		beku_awal = (Engine.get_main_loop() as SceneTree).paused
+		beku_awal = pohon.paused
 		Engine.time_scale = 0.0
-		(Engine.get_main_loop() as SceneTree).paused = true
+		pohon.paused = true
 	else:
 		Engine.time_scale = skala_awal
-		(Engine.get_main_loop() as SceneTree).paused = beku_awal
+		pohon.paused = beku_awal

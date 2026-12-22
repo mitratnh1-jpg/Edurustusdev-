@@ -68,6 +68,7 @@ func _physics_process(dt: float) -> bool:
 		cek(not main.trek.di_jembatan(r["idx"], 3), "tempat parkir tidak di jembatan")
 		cek(main.hud.tombol_petualangan != null, "tombol lanjut petualangan ada di panel hasil")
 	if frame == 40:
+		main.rintangan_aktif = false
 		main.mulai_petualangan()
 	if tahap == 0 and main.karakter != null and main.karakter.is_physics_processing():
 		var k: KarakterJalan = main.karakter
@@ -119,7 +120,7 @@ func _physics_process(dt: float) -> bool:
 		waktu += dt
 		if waktu > 3.2:
 			cek(Petualangan.muat().xp >= 50, "XP petualangan bertambah dan tersimpan")
-			cek(main.layar.panel_akhir.visible, "panel babak berikutnya tampil")
+			cek(main.jelajah.aktif and main.jelajah.penanda[0].visible, "penjelajahan candi dimulai setelah gerbang")
 			tahap = 9
 	if tahap == 9:
 		print("SELESAI gagal=%d" % gagal)

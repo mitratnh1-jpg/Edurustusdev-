@@ -24,16 +24,26 @@ var efek: EfekBenturan
 var dunia_siap := false
 var lingkungan: EnvironmentBuilder
 var jalur: JalurCandi
+var jelajah: JelajahCandi
 var karakter: KarakterJalan
 var kamera_jalan: KameraJalan
 var layar: LayarJalan
 var petualangan: Petualangan
 var sheet_pemain := "rutu"
 var mode_jalan := false
+var rintangan: RintanganJalan
+var rintangan_aktif := true
+var babak_sungai: BabakSungai
+var balap_sungai: BalapSungai
+var babak_laut: BabakLaut
+var jelajah_pulau: JelajahPulau
+var rintangan_pulau: RintanganPulau
+var rahasia_pulau: RahasiaPulau
 
 func _ready() -> void:
 	Huruf.pasang()
 	JedaWeb.pasang(self)
+	KualitasAdaptif.pasang(self)
 	DriveInput.daftarkan_aksi()
 	_siapkan_lingkungan()
 	trek = TrackBuilder.new()
@@ -45,6 +55,30 @@ func _ready() -> void:
 	jalur = JalurCandi.new()
 	add_child(jalur)
 	jalur.bangun(trek, lingkungan)
+	rintangan = RintanganJalan.new()
+	add_child(rintangan)
+	rintangan.bangun(jalur)
+	jelajah = JelajahCandi.new()
+	add_child(jelajah)
+	jelajah.bangun(trek, lingkungan, jalur)
+	babak_sungai = BabakSungai.new()
+	add_child(babak_sungai)
+	babak_sungai.bangun(trek, lingkungan.jembatan)
+	balap_sungai = BalapSungai.new()
+	add_child(balap_sungai)
+	balap_sungai.bangun(trek, lingkungan.jembatan)
+	babak_laut = BabakLaut.new()
+	add_child(babak_laut)
+	babak_laut.bangun(trek, lingkungan.jembatan, lingkungan.pulau)
+	jelajah_pulau = JelajahPulau.new()
+	add_child(jelajah_pulau)
+	jelajah_pulau.bangun(lingkungan.pulau)
+	rintangan_pulau = RintanganPulau.new()
+	add_child(rintangan_pulau)
+	rintangan_pulau.bangun(lingkungan.pulau, lingkungan.vegetasi)
+	rahasia_pulau = RahasiaPulau.new()
+	add_child(rahasia_pulau)
+	rahasia_pulau.bangun(lingkungan.pulau)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -69,6 +103,16 @@ func _tampil_menu() -> void:
 	menu = MenuKarakter.new()
 	add_child(menu)
 	menu.dipilih.connect(mulai_balapan)
+	menu.lanjutkan.connect(lanjutkan_petualangan)
+
+func lanjutkan_petualangan() -> void:
+	var simpanan := Petualangan.muat()
+	if not simpanan.bisa_dilanjutkan():
+		return
+	intro_aktif = false
+	var id := simpanan.karakter if NAMA.has(simpanan.karakter) else "rutu"
+	mulai_balapan(id)
+	mulai_petualangan(simpanan.babak)
 
 func _bersihkan_balapan() -> void:
 	get_tree().paused = false
@@ -110,9 +154,11 @@ func mulai_balapan(id: String) -> void:
 		menu = null
 	_bersihkan_balapan()
 	sheet_pemain = id
+	KualitasAdaptif.tunda(KualitasAdaptif.TAHAN)
 	race = RaceManager.new()
 	add_child(race)
 	race.siapkan(trek, 3)
+	race.balapan_mulai.connect(func() -> void: KualitasAdaptif.tunda(2.5))
 	kart = _buat_kart(id, "Kamu", 14, -3.5)
 	race.tambah(kart, "Kamu (%s)" % NAMA[id], id, 14)
 	var rival: Array = SHEET_RIVAL[id]
@@ -123,6 +169,8 @@ func mulai_balapan(id: String) -> void:
 		rk.ai.idx = indeks
 		rk.ai.lawan = karts
 		race.tambah(rk, NAMA[rival[i]], rival[i], indeks)
+		for g in rk.visual.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	kamera = KartCamera.new()
 	add_child(kamera)
 	kamera.current = true
@@ -165,6 +213,7 @@ func mulai_balapan(id: String) -> void:
 	if kuis != null:
 		kuis.hud = hud
 		kuis.suara = suara
+	Pemanasan.jalankan(self, kamera, [KartRig.bahan_jet()])
 	if intro_aktif:
 		for k in karts:
 			k.terkunci = true
@@ -239,11 +288,29 @@ func _bersihkan_jalan() -> void:
 	if jalur != null:
 		jalur.pemain = null
 		jalur.sudah_sampai = false
+	if jelajah != null:
+		jelajah.berhenti()
+	if rintangan != null:
+		rintangan.berhenti()
+	if babak_sungai != null:
+		babak_sungai.berhenti()
+		babak_sungai.perahu.visible = true
+	if balap_sungai != null:
+		balap_sungai.berhenti()
+	if babak_laut != null:
+		babak_laut.berhenti()
+	if jelajah_pulau != null:
+		jelajah_pulau.berhenti()
+	if rintangan_pulau != null:
+		rintangan_pulau.berhenti()
+	if rahasia_pulau != null:
+		rahasia_pulau.berhenti()
 
-func mulai_petualangan() -> void:
+func mulai_petualangan(loncat := "") -> void:
 	if mode_jalan or kart == null:
 		return
 	mode_jalan = true
+	KualitasAdaptif.tunda(4.0)
 	petualangan = Petualangan.muat()
 	petualangan.karakter = sheet_pemain
 	petualangan.capai("candi")
@@ -290,16 +357,26 @@ func mulai_petualangan() -> void:
 	karakter.terkunci = true
 	karakter.set_physics_process(false)
 	karakter.ekspresi = "gembira"
-	kamera_jalan = KameraJalan.new()
+	kamera_jalan = KameraPerahu.new()
 	add_child(kamera_jalan)
 	kamera_jalan.far = 600.0
 	kamera_jalan.current = true
 	kamera_jalan.global_transform = Transform3D(Basis(), pandang).looking_at(lihat, Vector3.UP)
 	var awal_kamera := kamera_jalan.global_transform
+	Pemanasan.jalankan(self, kamera_jalan)
 	_sembunyikan_pengemudi(true)
 	layar.pasang(karakter, kamera_jalan)
 	layar.xp(petualangan.xp)
 	layar.tujuan("")
+	layar.lanjut_ditekan.connect(func() -> void: layar.panel_akhir.visible = false)
+	layar.ke_menu.connect(func() -> void:
+		_bersihkan_balapan()
+		_tampil_menu())
+	if loncat != "":
+		_loncat_ke(loncat)
+		var tw3 := create_tween()
+		tw3.tween_method(layar.gelap, 1.0, 0.0, 0.6)
+		return
 	var tw2 := create_tween()
 	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.45)
 	await get_tree().create_timer(0.55).timeout
@@ -325,21 +402,73 @@ func mulai_petualangan() -> void:
 	karakter.terkunci = false
 	karakter.tempatkan(turun, atan2(keluar.x, keluar.z))
 	karakter.ekspresi = "santai"
+	_sambung_suara_karakter()
+	kamera_jalan.ikuti(karakter, awal_kamera, atan2(-keluar.x, -keluar.z), 1.4)
+	jalur.pemain = karakter
+	rintangan.pakai(rintangan_aktif)
+	if rintangan_aktif:
+		rintangan.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	if not jalur.sampai_gerbang.is_connected(_saat_sampai_gerbang):
+		jalur.sampai_gerbang.connect(_saat_sampai_gerbang)
+	layar.umumkan("Perjalanan belum selesai!", "Turun dari kart dan ikuti jalan setapak menuju Candi Borobudur.", 5.0)
+
+func _sambung_suara_karakter() -> void:
 	karakter.melangkah.connect(func() -> void:
 		if suara != null:
 			suara.bunyi("langkah", -14.0, randf_range(0.9, 1.12)))
 	karakter.mendarat.connect(func(kuat: float) -> void:
 		if suara != null and kuat > 0.15:
 			suara.bunyi("mendarat", lerpf(-16.0, -6.0, kuat)))
-	kamera_jalan.ikuti(karakter, awal_kamera, atan2(-keluar.x, -keluar.z), 1.4)
-	jalur.pemain = karakter
-	if not jalur.sampai_gerbang.is_connected(_saat_sampai_gerbang):
-		jalur.sampai_gerbang.connect(_saat_sampai_gerbang)
-	layar.umumkan("Perjalanan belum selesai!", "Turun dari kart dan ikuti jalan setapak menuju Candi Borobudur.", 5.0)
-	layar.lanjut_ditekan.connect(func() -> void: layar.panel_akhir.visible = false)
-	layar.ke_menu.connect(func() -> void:
-		_bersihkan_balapan()
-		_tampil_menu())
+
+func _loncat_ke(babak: String) -> void:
+	jalur.pemain = null
+	jalur.sudah_sampai = true
+	rintangan.pakai(false)
+	karakter.set_physics_process(true)
+	karakter.terkunci = false
+	karakter.ekspresi = "santai"
+	_sambung_suara_karakter()
+	var pulau: PulauMisteri = lingkungan.pulau
+	match babak:
+		"candi":
+			var r := jalur.rancangan
+			var keluar: Vector3 = r["keluar"]
+			karakter.batas = jalur.batasi
+			karakter.tempatkan(jalur.titik_turun(), atan2(keluar.x, keluar.z))
+			kamera_jalan.ikuti(karakter, kamera_jalan.global_transform, atan2(-keluar.x, -keluar.z), 0.1)
+			jalur.sudah_sampai = false
+			jalur.pemain = karakter
+			rintangan.pakai(rintangan_aktif)
+			if rintangan_aktif:
+				rintangan.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+			if not jalur.sampai_gerbang.is_connected(_saat_sampai_gerbang):
+				jalur.sampai_gerbang.connect(_saat_sampai_gerbang)
+			layar.umumkan("Petualangan dilanjutkan", "Ikuti jalan setapak menuju Gerbang Candi Borobudur.", 5.0)
+		"dermaga":
+			var r: Dictionary = babak_sungai.dermaga.rancangan
+			var masuk: Vector3 = r["masuk"]
+			var p: Vector3 = (r["gerbang"] as Vector3) + masuk * 14.0
+			p.y = float(r["tanah_y"]) + 0.3
+			karakter.batas = jelajah.batasi
+			karakter.tempatkan(p, atan2(-masuk.x, -masuk.z))
+			kamera_jalan.ikuti(karakter, kamera_jalan.global_transform, atan2(masuk.x, masuk.z), 0.1)
+			_mulai_babak_sungai()
+			layar.umumkan("Petualangan dilanjutkan", "Candi sudah dijelajahi. Ikuti papan dan panah kuning ke Dermaga Hulu, lalu tekan NAIK PERAHU.", 5.5)
+		"sungai":
+			babak_laut.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, null, [])
+			if not babak_laut.selesai.is_connected(_saat_laut_selesai):
+				babak_laut.selesai.connect(_saat_laut_selesai)
+			layar.umumkan("Petualangan dilanjutkan: Menuju Laut", "River Adventure sudah selesai. Kemudikan perahu keluar dari muara menuju menara suar Pulau Misteri.", 5.5)
+		_:
+			var hadap := atan2(-pulau.arah_dermaga.x, -pulau.arah_dermaga.z)
+			karakter.batas = pulau.batasi
+			karakter.lantai_y = pulau.y_laut - 4.0
+			karakter.tempatkan(pulau.turun + Vector3.UP * 0.3, hadap)
+			kamera_jalan.far = 1500.0
+			kamera_jalan.ikuti(karakter, kamera_jalan.global_transform, atan2(pulau.arah_dermaga.x, pulau.arah_dermaga.z), 0.1)
+			_saat_laut_selesai()
+			jelajah_pulau.pulihkan()
+			layar.umumkan("Petualangan dilanjutkan: Mystery Island", "Keping pengetahuan yang sudah dikumpulkan tetap tersimpan (%d/3)." % jelajah_pulau.jumlah_keping(), 5.5)
 
 func _sembunyikan_pengemudi(sembunyi: bool) -> void:
 	if kart == null:
@@ -351,21 +480,131 @@ func _sembunyikan_pengemudi(sembunyi: bool) -> void:
 func _saat_sampai_gerbang() -> void:
 	if karakter == null:
 		return
-	karakter.ekspresi = "gembira"
+	karakter.reaksi("gembira", 2.5)
+	rintangan.berhenti()
 	petualangan.tambah_xp(50)
 	layar.xp(petualangan.xp)
 	if suara != null:
 		suara.bunyi("gerbang", -4.0)
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
-	layar.umumkan("Gerbang Kawasan Candi", "+50 XP. Candi Borobudur dibangun pada abad ke-8 sampai ke-9 pada masa Wangsa Syailendra.", 6.0)
-	await get_tree().create_timer(2.5).timeout
-	if layar == null:
+	layar.umumkan("Gerbang Kawasan Candi", "+50 XP. Candi Borobudur dibangun pada abad ke-8 sampai ke-9 pada masa Wangsa Syailendra. Ikuti sinar emas untuk menjelajah candi.", 6.5)
+	karakter.batas = jelajah.batasi
+	jelajah.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	if not jelajah.selesai.is_connected(_saat_candi_selesai):
+		jelajah.selesai.connect(_saat_candi_selesai)
+
+func _saat_candi_selesai() -> void:
+	await get_tree().create_timer(4.0).timeout
+	if layar == null or petualangan == null:
 		return
-	layar.tampil_akhir("[center][b]Babak 2: Candi Borobudur[/b][/center]\nKamu sudah sampai di gerbang kawasan candi.\nXP petualangan: %d\n\nBabak berikutnya: menjelajah candi, lalu menuju dermaga sungai. Segera hadir." % petualangan.xp)
+	layar.tampil_akhir("[center][b]Babak 2 selesai: Candi Borobudur[/b][/center]\nKamu sudah menjelajahi relief, lorong teras, stupa berterawang, dan stupa induk.\nXP petualangan: %d\n\nBabak berikutnya: ikuti sinar emas ke Dermaga Hulu, naik perahu, dan lewati pelampung di sungai." % petualangan.xp)
+	if not layar.lanjut_ditekan.is_connected(_mulai_babak_sungai):
+		layar.lanjut_ditekan.connect(_mulai_babak_sungai, CONNECT_ONE_SHOT)
+
+func _mulai_babak_sungai() -> void:
+	if karakter == null or layar == null or babak_sungai.tahap != "mati":
+		return
+	jelajah.berhenti()
+	Pemanasan.jalankan(self, kamera_jalan)
+	babak_sungai.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, jelajah.batasi)
+	layar.umumkan("Babak 3: Dermaga Hulu", "Ikuti sinar emas ke dermaga di tepi sungai, lalu tekan NAIK PERAHU.", 5.5)
+	if not babak_sungai.selesai.is_connected(_saat_sungai_selesai):
+		babak_sungai.selesai.connect(_saat_sungai_selesai)
+
+func _saat_sungai_selesai() -> void:
+	await get_tree().create_timer(5.0).timeout
+	if layar == null or petualangan == null:
+		return
+	layar.tampil_akhir("[center][b]Babak 3 selesai: Dermaga Hulu[/b][/center]\nKamu sudah mengemudikan perahu ketinting dan melewati semua pelampung.\nXP petualangan: %d\n\nBabak berikutnya: River Adventure. Balap perahu melawan 3 pesaing menyusuri sungai di bawah dua jembatan menuju muara. Jawab kotak pertanyaan untuk TURBO, hindari batu, kayu hanyut, buaya, dan ikan toman." % petualangan.xp)
+	if not layar.lanjut_ditekan.is_connected(_mulai_balap_sungai):
+		layar.lanjut_ditekan.connect(_mulai_balap_sungai, CONNECT_ONE_SHOT)
+
+func _mulai_balap_sungai() -> void:
+	if karakter == null or layar == null or balap_sungai.tahap != "mati":
+		return
+	layar.panel_akhir.visible = false
+	var tw := create_tween()
+	tw.tween_method(layar.gelap, 0.0, 1.0, 0.4)
+	await tw.finished
+	if karakter == null or layar == null:
+		return
+	babak_sungai.berhenti()
+	babak_sungai.perahu.visible = false
+	Pemanasan.jalankan(self, kamera_jalan)
+	var rival: Array = SHEET_RIVAL.get(sheet_pemain, ["kira", "arka", "dina"])
+	balap_sungai.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, sheet_pemain, rival)
+	if not balap_sungai.selesai.is_connected(_saat_balap_sungai_selesai):
+		balap_sungai.selesai.connect(_saat_balap_sungai_selesai)
+	var tw2 := create_tween()
+	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.5)
+	layar.umumkan("Babak 4: River Adventure", "Stik atas = gas, kiri/kanan = belok. Kotak pertanyaan memberi TURBO. Kalau perahu tenggelam, etape diulang.", 6.0)
+
+func _saat_balap_sungai_selesai(peringkat: int) -> void:
+	await get_tree().create_timer(4.0).timeout
+	if layar == null or petualangan == null:
+		return
+	var urut := balap_sungai.peringkat()
+	var baris := ""
+	for n in urut.size():
+		var i := balap_sungai.perahu.find(urut[n])
+		var nama := "Kamu" if urut[n] == balap_sungai.pemain else String(BalapSungai.NAMA.get(balap_sungai.sheet[i], balap_sungai.sheet[i]))
+		baris += "%d. %s\n" % [n + 1, nama]
+	layar.tampil_akhir("[center][b]Babak 4 selesai: River Adventure[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban benar: %d  ·  +%d XP\nXP petualangan: %d\n\nBabak berikutnya: Menuju Laut. Keluar dari muara dan seberangi laut sejauh 600 m ke Pulau Misteri. Ombak makin besar di tengah laut." % [peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.xp_hasil(), petualangan.xp])
+	if not layar.lanjut_ditekan.is_connected(_mulai_babak_laut):
+		layar.lanjut_ditekan.connect(_mulai_babak_laut, CONNECT_ONE_SHOT)
+
+func _mulai_babak_laut() -> void:
+	if karakter == null or layar == null or babak_laut.tahap != "mati":
+		return
+	layar.panel_akhir.visible = false
+	balap_sungai.berhenti()
+	Pemanasan.jalankan(self, kamera_jalan)
+	babak_laut.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, balap_sungai.pemain, balap_sungai.perahu)
+	if not babak_laut.selesai.is_connected(_saat_laut_selesai):
+		babak_laut.selesai.connect(_saat_laut_selesai)
+	layar.umumkan("Babak 5: Menuju Laut", "Pulau Misteri terlihat di kejauhan. Kemudikan perahu keluar dari muara menuju menara suar.", 5.5)
+
+func _saat_laut_selesai() -> void:
+	if karakter == null or layar == null:
+		return
+	babak_laut.berhenti()
+	jelajah_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	rintangan_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	rahasia_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	if not jelajah_pulau.selesai.is_connected(_saat_pulau_selesai):
+		jelajah_pulau.selesai.connect(_saat_pulau_selesai)
+	layar.umumkan("Babak 6: Mystery Island", "Selamat datang di Pulau Misteri! Kumpulkan 3 keping pengetahuan di prasasti, air terjun, dan reruntuhan untuk membuka Gua Misteri.", 6.5)
+
+func _saat_pulau_selesai() -> void:
+	if layar == null or petualangan == null:
+		return
+	var peti := "ditemukan" if petualangan.artefak.has("kompas_kuno") else "belum ditemukan"
+	layar.tampil_akhir("[center][b]Pulau Misteri selesai![/b][/center]\nKamu melewati kepiting, kelapa jatuh, rawa lumpur, dan batu bergulir, mengumpulkan 3 keping pengetahuan, lalu masuk ke Gua Misteri.\nKeping pengetahuan: %d/3  ·  Kotak pertanyaan benar: %d/%d\nKerang emas: %d/%d  ·  Peti kuno: %s\nXP petualangan: %d\n\nPetualangan di dalam Gua Misteri menyusul. Tekan Jelajahi lagi untuk kembali ke pulau dan mencari rahasia yang tersisa." % [jelajah_pulau.jumlah_keping(), rintangan_pulau.kotak_benar, rintangan_pulau.kotak.size(), rahasia_pulau.kerang_terkumpul(), RahasiaPulau.JUMLAH_KERANG, peti, petualangan.xp])
+	if not layar.lanjut_ditekan.is_connected(_tutup_panel_akhir):
+		layar.lanjut_ditekan.connect(_tutup_panel_akhir, CONNECT_ONE_SHOT)
+
+func _tutup_panel_akhir() -> void:
+	if layar != null:
+		layar.panel_akhir.visible = false
+	if jelajah_pulau != null and jelajah_pulau.tamat:
+		jelajah_pulau.kembali_dari_gua()
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
 		return
 	var g: Vector3 = jalur.rancangan["gerbang"]
 	var d := Vector2(karakter.global_position.x - g.x, karakter.global_position.z - g.z).length()
-	layar.tujuan("Tujuan: Gerbang Candi  ·  %d m" % int(d) if not jalur.sudah_sampai else "Tujuan tercapai: Gerbang Candi")
+	if babak_sungai != null and babak_sungai.tahap != "mati":
+		return
+	if balap_sungai != null and balap_sungai.tahap != "mati":
+		return
+	if babak_laut != null and babak_laut.tahap != "mati":
+		return
+	if jelajah_pulau != null and (jelajah_pulau.aktif or jelajah_pulau.tamat):
+		if not jelajah_pulau.sibuk:
+			layar.tujuan(jelajah_pulau.teks_tujuan(karakter.global_position) + "  ·  " + rahasia_pulau.teks())
+		return
+	if jalur.sudah_sampai and jelajah != null:
+		layar.tujuan(jelajah.teks_tujuan(karakter.global_position))
+	else:
+		layar.tujuan("Tujuan: Gerbang Candi  ·  %d m" % int(d))

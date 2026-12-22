@@ -2,6 +2,8 @@ class_name Vegetasi
 extends Node3D
 
 const GRUP_HEMAT := "kurangi_hemat"
+const PETAK := 110.0
+const JARAK_TAMPAK := 360.0
 
 var trek: TrackBuilder
 var hindari: Array = []
@@ -93,19 +95,29 @@ func _tanam_pantai(meshes: Array, total: int) -> void:
 
 func _pasang(meshes: Array, per: Array) -> void:
 	for k in meshes.size():
-		var daftar: Array = per[k]
-		if daftar.is_empty():
-			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = meshes[k]
-		mm.instance_count = daftar.size()
-		for i in daftar.size():
-			mm.set_instance_transform(i, daftar[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.add_to_group(GRUP_HEMAT)
-		add_child(mmi)
+		var petak := {}
+		for t: Transform3D in per[k]:
+			var kunci := Vector2i(floori(t.origin.x / PETAK), floori(t.origin.z / PETAK))
+			if not petak.has(kunci):
+				petak[kunci] = []
+			petak[kunci].append(t)
+		for kunci in petak:
+			var daftar: Array = petak[kunci]
+			var pusat := Vector3((kunci.x + 0.5) * PETAK, trek.tanah_y(), (kunci.y + 0.5) * PETAK)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = meshes[k]
+			mm.instance_count = daftar.size()
+			for i in daftar.size():
+				var t: Transform3D = daftar[i]
+				mm.set_instance_transform(i, Transform3D(t.basis, t.origin - pusat))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.position = pusat
+			mmi.visibility_range_end = JARAK_TAMPAK
+			mmi.visibility_range_end_margin = 20.0
+			mmi.add_to_group(GRUP_HEMAT)
+			add_child(mmi)
 
 static func terapkan_hemat(pohon: SceneTree, hemat: bool) -> void:
 	for n in pohon.get_nodes_in_group(GRUP_HEMAT):

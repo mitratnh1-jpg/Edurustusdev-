@@ -16,13 +16,18 @@ var intro_sudut := 0.0
 
 signal intro_selesai
 
+const JARAK_INTRO := 8.5
+const TINGGI_INTRO := 1.3
+const LENGKUNG_INTRO := 2.2
+
 func mulai_intro(durasi: float, pusat: Vector3, sudut_awal: float) -> void:
 	intro_total = durasi
 	intro_sisa = durasi
 	intro_pusat = pusat
 	intro_sudut = sudut_awal
-	global_position = _posisi_intro(0.0)
-	look_at(intro_pusat + Vector3.UP * 1.0, Vector3.UP)
+	if target != null:
+		yaw = target.heading
+		_pasang_intro(0.0)
 
 func lewati_intro() -> void:
 	if intro_sisa > 0.0:
@@ -34,10 +39,21 @@ func lewati_intro() -> void:
 func intro_berjalan() -> bool:
 	return intro_sisa > 0.0
 
-func _posisi_intro(u: float) -> Vector3:
-	var a := intro_sudut + u * PI * 1.15
-	var r := lerpf(26.0, 15.0, u)
-	return intro_pusat + Vector3(cos(a) * r, lerpf(14.0, 5.0, u), sin(a) * r)
+func _kurva_intro(u: float) -> float:
+	var v := clampf((u - 0.12) / 0.88, 0.0, 1.0)
+	return v * v * v * (v * (v * 6.0 - 15.0) + 10.0)
+
+func _pasang_intro(u: float) -> void:
+	var e := _kurva_intro(u)
+	var pusat := _pusat_kart()
+	var sudut := yaw + PI * (1.0 - e)
+	var r := lerpf(JARAK_INTRO, jarak, e)
+	var h := lerpf(TINGGI_INTRO, tinggi, e) + LENGKUNG_INTRO * sin(PI * e)
+	global_position = pusat + Vector3(sin(sudut), 0, cos(sudut)) * r + Vector3.UP * h
+	var maju := Vector3(-sin(yaw), 0, -cos(yaw))
+	var lihat := (pusat + Vector3.UP * 0.9).lerp(pusat + maju * 3.0 + Vector3.UP * 1.4, e)
+	look_at(lihat, Vector3.UP)
+	fov = lerpf(52.0, 68.0, e)
 
 func guncang(jumlah: float) -> void:
 	trauma = minf(trauma + maxf(jumlah, 0.0), 1.0)
@@ -63,21 +79,16 @@ func _arahkan() -> void:
 	var pusat := _pusat_kart()
 	look_at(pusat + maju * 3.0 + Vector3.UP * 1.4, Vector3.UP)
 
-func _physics_process(dt: float) -> void:
+func _process(dt: float) -> void:
 	if target == null:
 		return
 	if intro_sisa > 0.0:
 		intro_sisa = maxf(intro_sisa - dt, 0.0)
-		var u := 1.0 - intro_sisa / intro_total
-		var orbit := _posisi_intro(minf(u / 0.75, 1.0))
-		var campur := smoothstep(0.7, 1.0, u)
 		yaw = target.heading
-		global_position = orbit.lerp(_posisi_ideal(), campur)
-		var lihat_orbit := intro_pusat + Vector3.UP * 1.0
-		var maju := Vector3(-sin(yaw), 0, -cos(yaw))
-		look_at(lihat_orbit.lerp(_pusat_kart() + maju * 3.0 + Vector3.UP * 1.4, campur), Vector3.UP)
-		fov = 58.0 + 10.0 * campur
+		_pasang_intro(1.0 - intro_sisa / intro_total)
 		if intro_sisa <= 0.0:
+			global_position = _posisi_ideal()
+			_arahkan()
 			intro_selesai.emit()
 		return
 	yaw = lerp_angle(yaw, target.heading, 1.0 - exp(-4.2 * dt))

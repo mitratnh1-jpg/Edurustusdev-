@@ -30,7 +30,13 @@ func _physics_process(_dt: float) -> bool:
 	if frame == 60:
 		cek(main.kart.terkunci, "kart terkunci selama intro")
 		var awal: Vector3 = main.kamera.global_position
-		cek(awal.distance_to(main.kart.global_position) > 8.0, "kamera mengorbit jauh dari kart")
+		var maju_kart := Vector3(-sin(main.kart.heading), 0, -cos(main.kart.heading))
+		cek((awal - main.kart.global_position).dot(maju_kart) > 4.0, "intro kamera dimulai dari depan kart")
+		main.kamera.yaw = main.kart.heading
+		main.kamera._pasang_intro(1.0)
+		var ujung: Vector3 = main.kamera.global_position
+		cek(ujung.distance_to(main.kamera._posisi_ideal()) < 0.05, "akhir intro tepat di posisi kamera kejar (tanpa lompatan)")
+		main.kamera._pasang_intro(0.0)
 		var e := InputEventKey.new()
 		e.keycode = KEY_SPACE
 		e.pressed = true

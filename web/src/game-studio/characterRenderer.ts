@@ -7,7 +7,7 @@ import {
   getAvatarProfile,
 } from './avatarProfile';
 import { AVATAR_OPTIONS, VEHICLE_OPTIONS } from './templates';
-import { KARAKTER_BERSAMA, gambarSiap, kartKarakter, tokohKarakter, type KarakterId } from './karakterBersama';
+import { EKSPRESI_KEPALA, KARAKTER_BERSAMA, gambarSiap, kartKarakter, tokohKarakter, type EkspresiKepala, type KarakterId } from './karakterBersama';
 import type { AvatarId, RaceVehicle } from './types';
 
 export type CharacterExpression = 'neutral' | 'happy' | 'focused' | 'surprised' | 'excited' | 'worried' | 'sad';
@@ -893,30 +893,14 @@ function drawFrontHairDetail(
   }
 }
 
+const KEPALA_EKSPRESI: Record<CharacterExpression, EkspresiKepala> = { neutral: 'santai', happy: 'senang', excited: 'semangat', focused: 'fokus', surprised: 'kaget', worried: 'sedih', sad: 'sedih' };
+
 function drawKepalaGambar(ctx: CanvasRenderingContext2D, img: HTMLImageElement, ekspresi: CharacterExpression, time: number) {
-  const sw = img.naturalWidth;
-  const sh = img.naturalHeight;
-  const w = 42;
-  const h = (w * sh) / sw;
-  ctx.drawImage(img, 0, 0, sw, sh, -w / 2 + 1, 14 - h, w, h);
+  const sel = img.naturalHeight;
+  const w = 46;
+  ctx.drawImage(img, EKSPRESI_KEPALA.indexOf(KEPALA_EKSPRESI[ekspresi]) * sel, 0, sel, sel, -w / 2, 17 - w, w, w);
   ctx.save();
-  if (ekspresi === 'happy' || ekspresi === 'excited') {
-    ctx.fillStyle = '#facc15';
-    for (const [x, y, r] of [[19, -24, 2.6], [23, -15, 1.7]] as const) {
-      const k = r * (1 + 0.25 * Math.sin(time * 6 + x));
-      ctx.beginPath();
-      ctx.moveTo(x, y - k * 1.8);
-      ctx.lineTo(x + k * 0.5, y - k * 0.5);
-      ctx.lineTo(x + k * 1.8, y);
-      ctx.lineTo(x + k * 0.5, y + k * 0.5);
-      ctx.lineTo(x, y + k * 1.8);
-      ctx.lineTo(x - k * 0.5, y + k * 0.5);
-      ctx.lineTo(x - k * 1.8, y);
-      ctx.lineTo(x - k * 0.5, y - k * 0.5);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (ekspresi === 'surprised') {
+  if (ekspresi === 'surprised') {
     ctx.fillStyle = '#facc15';
     ctx.strokeStyle = '#92400e';
     ctx.lineWidth = 1;
@@ -928,9 +912,9 @@ function drawKepalaGambar(ctx: CanvasRenderingContext2D, img: HTMLImageElement, 
     ctx.arc(20, -16.5, 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-  } else if (ekspresi === 'sad' || ekspresi === 'worried') {
-    const x = ekspresi === 'sad' ? 9 : 17;
-    const y = (ekspresi === 'sad' ? 2 : -14) + ((time * 8) % 4);
+  } else if (ekspresi === 'worried') {
+    const x = 19;
+    const y = -14 + ((time * 8) % 4);
     ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
     ctx.beginPath();
     ctx.moveTo(x, y - 4);
@@ -1781,12 +1765,12 @@ export function drawRaceVehicle2D(ctx: CanvasRenderingContext2D, params: RaceVeh
     ctx.beginPath();
     ctx.ellipse(0, 34, 30, 9, 0, 0, Math.PI * 2);
     ctx.fill();
-    const frame = steer < -0.28 ? 5 : steer > 0.28 ? 7 : 6;
+    const frame = steer < -0.28 ? 11 : steer > 0.28 ? 13 : 12;
     const f = kartImg.naturalWidth / 4;
-    const ukuran = 76;
+    const ukuran = 96;
     ctx.save();
     if (hitFlash && Math.floor(time * 18) % 2 === 0) ctx.globalAlpha = 0.55;
-    ctx.drawImage(kartImg, (frame % 4) * f, Math.floor(frame / 4) * f, f, f, -ukuran / 2, 40 - ukuran * (186 / 192), ukuran, ukuran);
+    ctx.drawImage(kartImg, (frame % 4) * f, Math.floor(frame / 4) * f, f, f, -ukuran / 2, 40 - ukuran * (172 / 192), ukuran, ukuran);
     ctx.restore();
     if (braking) tailGlow([[-12, 20], [12, 20]]);
     exhaustFlame(-6, 34, 3);

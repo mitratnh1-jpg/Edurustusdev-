@@ -248,10 +248,25 @@ void fragment() {
 }
 ")
 
+const LAGUNA := "
+uniform vec2 pulau = vec2(100000.0, 100000.0);
+uniform float jari_pulau = 1.0;
+float jarak_pulau(vec2 p) {
+	vec2 d = p - pulau;
+	float th = atan(d.y, d.x);
+	return length(d) - jari_pulau * (1.0 + 0.12 * sin(3.0 * th + 1.0) + 0.07 * sin(5.0 * th + 2.0));
+}
+vec3 warna_laguna(vec3 dasar, vec2 p) {
+	float dd = jarak_pulau(p);
+	vec3 c = mix(dasar, linier(vec3(0.16, 0.6, 0.6)), smoothstep(48.0, 4.0, dd) * 0.85);
+	return mix(c, linier(vec3(0.5, 0.82, 0.76)), smoothstep(9.0, 0.0, dd) * 0.75);
+}
+"
+
 static func laut() -> ShaderMaterial:
 	return _buat("laut", "shader_type spatial;
 varying vec3 dunia;
-" + DERAU + "
+" + DERAU + LAGUNA + "
 float gelombang(vec2 p, float t) {
 	return derau(p * 0.06 + vec2(t * 0.05, t * 0.03)) * 1.0 + derau(p * 0.21 - vec2(t * 0.11, -t * 0.07)) * 0.45 + derau(p * 0.8 + vec2(t * 0.3, t * 0.2)) * 0.15;
 }
@@ -264,7 +279,7 @@ void fragment() {
 	vec3 n = normalize(vec3((h0 - hx) * 0.9, 1.0, (h0 - hz) * 0.9));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 dasar = linier(COLOR.rgb) * (0.92 + 0.16 * derau(p * 0.02));
+	vec3 dasar = warna_laguna(linier(COLOR.rgb) * (0.92 + 0.16 * derau(p * 0.02)), p);
 	ALBEDO = mix(dasar, vec3(0.36, 0.5, 0.64), fres * 0.35);
 	ROUGHNESS = 0.18;
 	SPECULAR = 0.42;
