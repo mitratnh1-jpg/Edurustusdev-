@@ -45,6 +45,8 @@ var bab_gua: BabGua
 var bab_perut: BabPerut
 var bab_jantung: BabJantung
 var bab_bawah: BabBawah
+var pulang: Kepulangan
+var pusat: PusatKampung
 var udara: WorldEnvironment
 var udara_luar: Environment
 var matahari: DirectionalLight3D
@@ -104,6 +106,15 @@ func _ready() -> void:
 	for b: BabBawah in [bab_gua, bab_perut, bab_jantung]:
 		add_child(b)
 		b.selesai.connect(_saat_bab_bawah_selesai)
+	pulang = Kepulangan.new()
+	add_child(pulang)
+	pulang.siapkan(self)
+	pulang.tiba.connect(_mulai_kampung.bind(true))
+	pusat = PusatKampung.new()
+	add_child(pusat)
+	pusat.siapkan(self)
+	pusat.buka_bab.connect(buka_bab)
+	pusat.ganti_karakter.connect(_ganti_karakter)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -263,7 +274,10 @@ func mulai_balapan(id: String) -> void:
 	hud.ke_menu.connect(func() -> void:
 		_bersihkan_balapan()
 		_tampil_menu())
-	hud.petualangan.connect(mulai_petualangan)
+	var pulang_kampung := Petualangan.muat().babak == "kampung"
+	if pulang_kampung:
+		hud.tombol_petualangan.text = Istilah.PENUTUP
+	hud.petualangan.connect(mulai_petualangan.bind("kampung" if pulang_kampung else ""))
 	sentuh = TouchControls.new()
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
@@ -381,6 +395,10 @@ func _bersihkan_jalan() -> void:
 	kamera_jalan = null
 	layar = null
 	mode_jalan = false
+	if pulang != null:
+		pulang.berhenti()
+	if pusat != null:
+		pusat.berhenti()
 	if bab_bawah != null:
 		bab_bawah.berhenti()
 		bab_bawah = null
@@ -564,8 +582,14 @@ func _loncat_ke(babak: String) -> void:
 			layar.umumkan("Perjalanan dilanjutkan", "Candi sudah dijelajahi. Ikuti papan dan panah kuning ke Dermaga Hulu, lalu tekan NAIK PERAHU.", 5.5)
 		"sungai":
 			_mulai_pelayaran_dari_simpanan()
-		"pulau", "gua", "perut", "jantung":
-			var lanjutan: BabBawah = {"pulau": bab_gua, "gua": bab_perut, "perut": bab_jantung}.get(babak)
+		"kampung":
+			_mulai_kampung(false)
+		"jantung":
+			_mulai_pulang()
+		"ulang_sungai":
+			_mulai_balap_sungai()
+		"pulau", "gua", "perut", "ulang_gua":
+			var lanjutan: BabBawah = {"pulau": bab_gua, "ulang_gua": bab_gua, "gua": bab_perut, "perut": bab_jantung}.get(babak)
 			if lanjutan != null and (babak != "pulau" or BabBawah.misi_tersimpan(petualangan, lanjutan.kunci()) in range(1, 5)):
 				_mulai_bawah(lanjutan)
 				return
@@ -824,11 +848,41 @@ func _saat_bab_bawah_selesai() -> void:
 	layar.tujuan("")
 	var lanjut: BabBawah = {"gua": bab_perut, "perut": bab_jantung}.get(bab_bawah.kunci())
 	var berikut: String = Istilah.bab(Petualangan.LANJUTAN.get(bab_bawah.kunci(), "jantung"))
-	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\n%s\nPertanyaan tepat langsung: %d/%d  ·  Mengulang: %d kali\n%s\n\n%s" % [Istilah.bab(bab_bawah.kunci()), bab_bawah.rekap(), bab_bawah.jawab_benar, bab_bawah.jawab_soal, bab_bawah.jumlah_ulang(), petualangan.ringkasan(), ("Berikutnya: %s." if lanjut != null else "%s menyusul.") % berikut], "Lanjutkan" if lanjut != null else "Kembali ke pulau", "Kembali ke pulau" if lanjut != null else "")
-	if lanjut != null:
-		_pilihan_akhir(_mulai_bawah.bind(lanjut), _kembali_ke_pulau)
+	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\n%s\nPertanyaan tepat langsung: %d/%d  ·  Mengulang: %d kali\n%s\n\nBerikutnya: %s." % [Istilah.bab(bab_bawah.kunci()), bab_bawah.rekap(), bab_bawah.jawab_benar, bab_bawah.jawab_soal, bab_bawah.jumlah_ulang(), petualangan.ringkasan(), berikut], "Lanjutkan" if lanjut != null else "Pulang ke kampung", "Kembali ke pulau")
+	_pilihan_akhir(_mulai_bawah.bind(lanjut) if lanjut != null else _dari_jantung, _kembali_ke_pulau)
+
+func _dari_jantung() -> void:
+	await _gelapkan()
+	if karakter == null or bab_bawah == null:
+		return
+	bab_bawah.berhenti()
+	bab_bawah = null
+	_bawah_tanah(false)
+	if petualangan.babak == "kampung":
+		_mulai_kampung(false)
 	else:
-		_pilihan_akhir(_kembali_ke_pulau)
+		_mulai_pulang()
+
+func _mulai_pulang() -> void:
+	pulang.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara)
+
+func _mulai_kampung(sambutan: bool) -> void:
+	pusat.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, sambutan)
+
+func buka_bab(id: String) -> void:
+	var pemain := sheet_pemain
+	intro_aktif = id == "balap"
+	mulai_balapan(pemain)
+	if id != "balap":
+		mulai_petualangan({"sungai": "dermaga", "laut": "sungai", "pulau": "laut", "gua": "ulang_gua", "perut": "gua", "jantung": "perut"}.get(id, id))
+
+func _ganti_karakter(id: String) -> void:
+	var simpanan := Petualangan.muat()
+	simpanan.karakter = DaftarKarakter.sah(id)
+	simpanan.simpan()
+	intro_aktif = false
+	mulai_balapan(id)
+	mulai_petualangan("kampung")
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
@@ -842,6 +896,8 @@ func _process(_dt: float) -> void:
 	if babak_laut != null and babak_laut.tahap != "mati":
 		return
 	if pelayaran != null and pelayaran.tahap != "mati":
+		return
+	if pulang.aktif or pusat.aktif:
 		return
 	if bab_bawah != null:
 		if not bab_bawah.sibuk:

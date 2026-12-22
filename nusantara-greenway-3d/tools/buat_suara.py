@@ -448,3 +448,24 @@ def tenggelam():
 simpan("mesin_perahu.wav", mesin_perahu(), 0.7)
 simpan("gigit.wav", gigit(), 0.85)
 simpan("tenggelam.wav", tenggelam(), 0.75)
+
+
+def tepuk():
+    acak = np.random.default_rng(45)
+    n = int(SR * 3.4)
+    x = np.zeros(n)
+    bising = bandpass(acak.standard_normal(SR), 1500, 1700)
+    for orang in range(16):
+        jeda = acak.uniform(0.17, 0.27)
+        kuat = acak.uniform(0.35, 1.0)
+        waktu = acak.uniform(0.0, 0.35)
+        while waktu < 3.1:
+            i = int(waktu * SR)
+            panjang = min(int(SR * 0.05), n - i)
+            asal = acak.integers(0, SR - panjang)
+            x[i:i + panjang] += bising[asal:asal + panjang] * np.exp(-np.arange(panjang) / SR * 95) * kuat
+            waktu += jeda * acak.uniform(0.88, 1.12)
+    return x * selimut(n, 0.12, 1.2)
+
+
+simpan("tepuk.wav", tepuk(), 0.8)

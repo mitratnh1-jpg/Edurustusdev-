@@ -4,8 +4,8 @@ extends RefCounted
 const BERKAS := "user://petualangan.json"
 const BERKAS_TULIS := "user://petualangan.tulis.json"
 const BERKAS_CADANGAN := "user://petualangan.cadangan.json"
-const BABAK := ["balap", "candi", "dermaga", "sungai", "laut", "pulau", "gua", "perut", "jantung"]
-const LANJUTAN := {"sungai": "laut", "laut": "pulau", "pulau": "gua", "gua": "perut", "perut": "jantung"}
+const BABAK := ["balap", "candi", "dermaga", "sungai", "laut", "pulau", "gua", "perut", "jantung", "kampung"]
+const LANJUTAN := {"sungai": "laut", "laut": "pulau", "pulau": "gua", "gua": "perut", "perut": "jantung", "jantung": "kampung"}
 const BATAS_ANGKA := 1000000
 const BATAS_SUMBER := 200
 const PENGETAHUAN_TEPAT := 10
@@ -146,4 +146,4 @@ func bisa_dilanjutkan() -> bool:
 	return babak != "balap"
 
 func nama_lanjutan() -> String:
-	return Istilah.bab(LANJUTAN.get(babak, babak))
+	return Istilah.KAMPUNG if babak == "kampung" else Istilah.bab(LANJUTAN.get(babak, babak))

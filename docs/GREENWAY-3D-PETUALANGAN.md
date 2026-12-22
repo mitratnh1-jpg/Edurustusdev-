@@ -55,6 +55,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 | M7 | Bab 6, Gua Terlarang: lima misi dalam gua ([catatan](GREENWAY-3D-GUA.md)) | selesai |
 | M8 | Bab 7, Dunia di Perut Bumi: sungai, danau, hutan kristal, kota yang hilang, dan gerbang ([catatan](GREENWAY-3D-PERUT-BUMI.md)) | selesai |
 | M9 | Bab 8, Rahasia Jantung Bumi: balai altar, lautan inti, ujian penjaga, peninggalan terakhir, dan lolos dari reruntuhan ([catatan](GREENWAY-3D-JANTUNG-BUMI.md)) | selesai |
+| M10 | Kembali ke Kampung Nusantara: pelayaran pulang, penyambutan, penghargaan, dan kampung sebagai pusat ([catatan](GREENWAY-3D-KEPULANGAN.md)) | selesai |
 
 Catatan teknis tiap milestone ditambahkan ke dokumen ini saat dikerjakan.
 

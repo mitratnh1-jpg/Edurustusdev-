@@ -51,6 +51,8 @@ const BELUM_TEPAT := "Jawaban belum tepat."
 const PETUNJUK_BELAJAR := "Petunjuk belajar"
 
 static func bab(id: String) -> String:
+	if id == "kampung":
+		return PENUTUP
 	if not BAB.has(id):
 		return id
 	return "Bab %d — %s" % [BAB[id][0], BAB[id][1]]
