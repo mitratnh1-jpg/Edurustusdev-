@@ -17,6 +17,9 @@ var titik_tuju := 0
 var lantai_min := INF
 var waktu_jalan := 0.0
 var jalan_i := -1
+var langkah := 0
+var t_langkah := 0.0
+var catat := {}
 
 func _initialize() -> void:
 	if FileAccess.file_exists(Petualangan.BERKAS):
@@ -182,7 +185,15 @@ func _physics_process(dt: float) -> bool:
 		cek(main.petualangan.babak == "laut", "babak petualangan tercatat laut")
 		cek(main.jelajah_pulau.aktif, "jelajah pulau dimulai")
 		cek(main.layar.panel_akhir.visible == false, "tidak ada panel menghalangi")
-		tahap = 4
+		tahap = 30
+		langkah = 0
+		t_langkah = 0.0
+		return false
+	if tahap == 30:
+		if _uji_rintangan(dt):
+			tahap = 4
+			var k2: KarakterJalan = main.karakter
+			k2.tempatkan(p.turun, 0.0)
 		waktu = 0.0
 		waktu_jalan = 0.0
 		return false
@@ -191,13 +202,27 @@ func _physics_process(dt: float) -> bool:
 		var k: KarakterJalan = main.karakter
 		waktu += dt
 		_jawab(j.panel)
+		_jawab(main.rintangan_pulau.panel)
+		if j.tamat:
+			var g0: Vector3 = p.titik["gua_depan"]
+			var ag: Vector3 = p.titik["arah_gua"]
+			catat["masuk"] = maxf(float(catat.get("masuk", 0.0)), Vector2(k.global_position.x - g0.x, k.global_position.z - g0.z).dot(Vector2(ag.x, ag.z)))
+		if main.rintangan_pulau.sibuk:
+			main.layar.stik_arah = Vector2.ZERO
+			return false
+		var rp: RintanganPulau = main.rintangan_pulau
+		var sj := rp.jarak_jalan(k.global_position)
+		if sj.x > RintanganPulau.LUMPUR.x - 1.5 and sj.x < RintanganPulau.LUMPUR.y + 0.5 and absf(sj.y) < 5.0:
+			k.tempatkan(rp.titik(RintanganPulau.LUMPUR.y + 1.5) + Vector3.UP * 0.3, k.hadap)
+			jalan_i = -1
 		lantai_min = minf(lantai_min, k.global_position.y - p.tinggi(k.global_position.x, k.global_position.z))
 		if j.sibuk:
 			main.layar.stik_arah = Vector2.ZERO
 			return false
 		if j.tamat:
 			cek(j.jumlah_keping() == 3, "3 keping pengetahuan terkumpul")
-			cek(main.petualangan.artefak.size() >= 3, "keping tersimpan sebagai artefak (%d)" % main.petualangan.artefak.size())
+			cek(main.petualangan.artefak.size() >= 5, "keping dan rahasia tersimpan sebagai artefak (%d)" % main.petualangan.artefak.size())
+			cek(main.rintangan_pulau.kotak_dibuka >= 3, "kotak pertanyaan pulau dibuka di jalan (%d)" % main.rintangan_pulau.kotak_dibuka)
 			cek(main.petualangan.babak == "pulau", "babak petualangan tercatat pulau")
 			cek(lantai_min > -0.5, "karakter tidak menembus medan pulau (%.2f)" % lantai_min)
 			var pt := p.pintu_gua.position
@@ -233,9 +258,146 @@ func _physics_process(dt: float) -> bool:
 		return false
 	if tahap == 5:
 		waktu += dt
-		if waktu > 5.0:
-			cek(main.layar.panel_akhir.visible, "panel Mystery Island tampil")
+		main.layar.stik_arah = Vector2.ZERO
+		if waktu > 1.0 and waktu - dt <= 1.0:
+			cek(float(catat.get("masuk", 0.0)) > 0.3, "karakter berjalan masuk ke mulut gua (%.2f m)" % float(catat.get("masuk", 0.0)))
+			cek(main.layar.layar_hitam.color.a > 0.95, "layar menggelap saat masuk gua")
+			cek(main.layar.panel_akhir.visible, "panel Pulau Misteri selesai tampil")
+			var teks: String = main.layar.teks_akhir.text
+			cek(teks.contains("Kerang emas: 5/5") and teks.contains("Peti kuno: ditemukan"), "rekap pulau mencatat kerang dan peti")
+			cek(teks.contains("Gua Misteri menyusul"), "rekap menyebut petualangan gua berikutnya")
+			main.layar.lanjut_ditekan.emit()
+		if waktu > 3.0:
+			var k: KarakterJalan = main.karakter
+			var g: Vector3 = p.titik["gua_depan"]
+			cek(not main.layar.panel_akhir.visible and main.layar.layar_hitam.color.a < 0.1, "setelah Lanjut, layar terang dan panel tertutup")
+			cek(not k.terkunci and k.global_position.distance_to(g) < 3.5, "karakter kembali di depan gua dan bisa berjalan")
 			_selesai()
+	return false
+
+func _uji_rintangan(dt: float) -> bool:
+	var rp: RintanganPulau = main.rintangan_pulau
+	var rh: RahasiaPulau = main.rahasia_pulau
+	var p: PulauMisteri = main.lingkungan.pulau
+	var k: KarakterJalan = main.karakter
+	t_langkah += dt
+	_jawab(rp.panel)
+	match langkah:
+		0:
+			cek(rp.kepiting.size() == 3 and rp.kelapa.size() == 3 and rp.batu.size() == 3 and rp.kotak.size() == 4, "rintangan pulau: 3 kepiting, 3 kelapa, 3 batu bergulir, 4 kotak")
+			cek(rp.get_node_or_null("RawaLumpur") != null and rp.visible, "rawa lumpur terbangun dan rintangan tampil")
+			cek(p.kosong.size() > 20, "ruas rintangan dikosongkan dari pohon (%d titik)" % p.kosong.size())
+			cek(rh.kerang.size() == 5 and rh.peti != null, "5 kerang emas dan peti kuno ada di pulau")
+			var s := (RintanganPulau.LUMPUR.x + RintanganPulau.LUMPUR.y) / 2.0
+			k.tempatkan(rp.titik(s) + rp.samping(s) * 2.0 + Vector3.UP * 0.2, 0.0)
+			main.layar.stik_arah = Vector2.ZERO
+			langkah = 1
+			t_langkah = 0.0
+		1:
+			if t_langkah > 0.8 and t_langkah - dt <= 0.8:
+				catat["lambat"] = k.pengali_laju
+			if int(rp.kena["lumpur"]) >= 1 and not rp.sibuk and t_langkah > 1.0:
+				var sj := rp.jarak_jalan(k.global_position)
+				cek(float(catat.get("lambat", 1.0)) < 0.5, "lumpur memperlambat langkah (x%.2f)" % float(catat.get("lambat", 1.0)))
+				cek(sj.x < RintanganPulau.LUMPUR.x, "terlalu lama di lumpur: kembali ke tepi rawa (s %.1f)" % sj.x)
+				var d0: Array = RintanganPulau.TUNGGUL[0]
+				var a := rp.di_tanah(rp.titik(float(d0[0])) + rp.samping(float(d0[0])) * float(d0[1]))
+				k.tempatkan(a + Vector3.UP * (RintanganPulau.TINGGI_TUNGGUL + 0.15), 0.0)
+				langkah = 2
+				t_langkah = 0.0
+			elif t_langkah > 5.0:
+				cek(false, "lumpur menenggelamkan pemain")
+				langkah = 2
+				t_langkah = 0.0
+		2:
+			var d1: Array = RintanganPulau.TUNGGUL[1]
+			var b := rp.di_tanah(rp.titik(float(d1[0])) + rp.samping(float(d1[0])) * float(d1[1]))
+			if t_langkah > 0.4 and t_langkah < 0.45:
+				k.minta_lompat = true
+			if t_langkah > 0.4:
+				var dd := Vector2(b.x - k.global_position.x, b.z - k.global_position.z)
+				var arah3 := Vector3(dd.x, 0, dd.y).normalized()
+				var yaw: float = k.yaw_kamera
+				var depan := Vector3(-sin(yaw), 0, -cos(yaw))
+				var kanan := Vector3(cos(yaw), 0, -sin(yaw))
+				var kuat := clampf(dd.length() * 0.9, 0.0, 1.0) if dd.length() > 0.15 else 0.0
+				main.layar.stik_arah = Vector2(arah3.dot(kanan), -arah3.dot(depan)) * kuat
+			if t_langkah > 2.2:
+				main.layar.stik_arah = Vector2.ZERO
+				var dd2 := Vector2(b.x - k.global_position.x, b.z - k.global_position.z)
+				cek(dd2.length() < 0.6 and k.global_position.y > b.y + RintanganPulau.TINGGI_TUNGGUL - 0.15, "bisa melompat dari tunggul ke tunggul (jarak %.2f, tinggi %.2f)" % [dd2.length(), k.global_position.y - b.y])
+				langkah = 3
+				t_langkah = 0.0
+		3:
+			var c: Dictionary = rp.kepiting[1]
+			var node: Node3D = c["node"]
+			if t_langkah < 0.1:
+				k.tempatkan(node.global_position + Vector3.UP * 0.1, 0.0)
+			if int(rp.kena["kepiting"]) >= 1:
+				cek(true, "kepiting menjepit dan memantulkan pemain")
+				langkah = 4
+				t_langkah = 0.0
+			elif t_langkah > 2.0:
+				cek(false, "kepiting menjepit pemain")
+				langkah = 4
+				t_langkah = 0.0
+		4:
+			var b0: Dictionary = rp.batu[0]
+			var tb := fmod(rp.waktu + float(b0["fase"]), RintanganPulau.PERIODE_BATU)
+			if not catat.has("taruh_batu") and tb > 0.75 and tb < 0.85:
+				catat["taruh_batu"] = true
+				k.tempatkan(rp.titik(float(b0["s"])) + Vector3.UP * 0.2, 0.0)
+			var nb: MeshInstance3D = b0["node"]
+			if nb.visible:
+				catat["jarak_batu"] = minf(float(catat.get("jarak_batu", INF)), Vector2(k.global_position.x - (b0["pos"] as Vector3).x, k.global_position.z - (b0["pos"] as Vector3).z).length())
+			if int(rp.kena["batu"]) >= 1:
+				cek(true, "batu bergulir menabrak pemain")
+				langkah = 5
+				t_langkah = 0.0
+			elif t_langkah > 8.0:
+				cek(false, "batu bergulir menabrak pemain (terdekat %.2f, jeda %.2f, sibuk %s)" % [float(catat.get("jarak_batu", INF)), rp.jeda_kena, rp.sibuk])
+				langkah = 5
+				t_langkah = 0.0
+		5:
+			var kl: Dictionary = rp.kelapa[0]
+			if String(kl["tahap"]) == "tunggu" and not catat.has("dekat_kelapa"):
+				catat["dekat_kelapa"] = true
+				k.tempatkan((kl["bawah"] as Vector3) + Vector3(3.0, 0.3, 0), 0.0)
+			if String(kl["tahap"]) == "goyang":
+				catat["bayang"] = (kl["bayang"] as Node3D).visible
+				k.tempatkan((kl["bawah"] as Vector3) + Vector3.UP * 0.2, k.hadap)
+			if int(rp.kena["kelapa"]) >= 1:
+				cek(bool(catat.get("bayang", false)), "bayangan muncul sebelum kelapa jatuh")
+				cek(true, "kelapa jatuh mengenai pemain yang diam di bawahnya")
+				langkah = 6
+				t_langkah = 0.0
+			elif t_langkah > 9.0:
+				cek(false, "kelapa jatuh mengenai pemain")
+				langkah = 6
+				t_langkah = 0.0
+		6:
+			var i := int(t_langkah / 0.35)
+			if i < rh.kerang.size():
+				var q: Vector3 = rh.kerang[i]["pos"]
+				k.tempatkan(q + Vector3.UP * 0.3, 0.0)
+			elif t_langkah > 2.2:
+				cek(rh.kerang_terkumpul() == 5 and main.petualangan.artefak.has("kalung_kerang"), "5 kerang emas terkumpul jadi Kalung Kerang (%d)" % rh.kerang_terkumpul())
+				var tuju := rh.pos_peti + rh.hadap_peti * 1.3
+				k.tempatkan(Vector3(tuju.x, p.tinggi(tuju.x, tuju.z) + 0.3, tuju.z), 0.0)
+				langkah = 7
+				t_langkah = 0.0
+		7:
+			if rh.dekat_peti and t_langkah > 0.5 and not catat.has("buka"):
+				catat["buka"] = true
+				cek(main.layar.aksi_teks == "BUKA PETI", "tombol BUKA PETI muncul di dekat peti")
+				main.layar.aksi_ditekan.emit()
+			if catat.has("buka") and not rh.sibuk:
+				cek(rh.peti_terbuka and main.petualangan.artefak.has("kompas_kuno"), "peti kuno terbuka: Kompas Kuno didapat")
+				cek(not k.terkunci, "pemain bisa berjalan lagi setelah membuka peti")
+				return true
+			if t_langkah > 8.0:
+				cek(false, "peti kuno bisa dibuka (dekat %s)" % rh.dekat_peti)
+				return true
 	return false
 
 func _selesai() -> void:

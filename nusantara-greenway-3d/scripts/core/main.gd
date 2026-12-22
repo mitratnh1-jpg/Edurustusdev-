@@ -37,6 +37,8 @@ var babak_sungai: BabakSungai
 var balap_sungai: BalapSungai
 var babak_laut: BabakLaut
 var jelajah_pulau: JelajahPulau
+var rintangan_pulau: RintanganPulau
+var rahasia_pulau: RahasiaPulau
 
 func _ready() -> void:
 	Huruf.pasang()
@@ -71,6 +73,12 @@ func _ready() -> void:
 	jelajah_pulau = JelajahPulau.new()
 	add_child(jelajah_pulau)
 	jelajah_pulau.bangun(lingkungan.pulau)
+	rintangan_pulau = RintanganPulau.new()
+	add_child(rintangan_pulau)
+	rintangan_pulau.bangun(lingkungan.pulau, lingkungan.vegetasi)
+	rahasia_pulau = RahasiaPulau.new()
+	add_child(rahasia_pulau)
+	rahasia_pulau.bangun(lingkungan.pulau)
 	tabrakan = KartTabrakan.new()
 	add_child(tabrakan)
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
@@ -281,6 +289,10 @@ func _bersihkan_jalan() -> void:
 		babak_laut.berhenti()
 	if jelajah_pulau != null:
 		jelajah_pulau.berhenti()
+	if rintangan_pulau != null:
+		rintangan_pulau.berhenti()
+	if rahasia_pulau != null:
+		rahasia_pulau.berhenti()
 
 func mulai_petualangan() -> void:
 	if mode_jalan or kart == null:
@@ -486,21 +498,25 @@ func _saat_laut_selesai() -> void:
 		return
 	babak_laut.berhenti()
 	jelajah_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	rintangan_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
+	rahasia_pulau.mulai(karakter, kamera_jalan, layar, petualangan, suara)
 	if not jelajah_pulau.selesai.is_connected(_saat_pulau_selesai):
 		jelajah_pulau.selesai.connect(_saat_pulau_selesai)
 	layar.umumkan("Babak 6: Mystery Island", "Selamat datang di Pulau Misteri! Kumpulkan 3 keping pengetahuan di prasasti, air terjun, dan reruntuhan untuk membuka Gua Misteri.", 6.5)
 
 func _saat_pulau_selesai() -> void:
-	await get_tree().create_timer(4.0).timeout
 	if layar == null or petualangan == null:
 		return
-	layar.tampil_akhir("[center][b]Babak 6: Mystery Island[/b][/center]\nKamu menyeberangi laut, merapat di dermaga Pulau Misteri, mengumpulkan 3 keping pengetahuan, dan membuka Gua Misteri.\nKeping terkumpul: %d  ·  XP petualangan: %d\n\nTekan Lanjut untuk terus menjelajah pulau. Isi gua dan area rahasia menunggu di petualangan berikutnya." % [jelajah_pulau.jumlah_keping(), petualangan.xp])
+	var peti := "ditemukan" if petualangan.artefak.has("kompas_kuno") else "belum ditemukan"
+	layar.tampil_akhir("[center][b]Pulau Misteri selesai![/b][/center]\nKamu melewati kepiting, kelapa jatuh, rawa lumpur, dan batu bergulir, mengumpulkan 3 keping pengetahuan, lalu masuk ke Gua Misteri.\nKeping pengetahuan: %d/3  ·  Kotak pertanyaan benar: %d/%d\nKerang emas: %d/%d  ·  Peti kuno: %s\nXP petualangan: %d\n\nPetualangan di dalam Gua Misteri menyusul. Tekan Jelajahi lagi untuk kembali ke pulau dan mencari rahasia yang tersisa." % [jelajah_pulau.jumlah_keping(), rintangan_pulau.kotak_benar, rintangan_pulau.kotak.size(), rahasia_pulau.kerang_terkumpul(), RahasiaPulau.JUMLAH_KERANG, peti, petualangan.xp])
 	if not layar.lanjut_ditekan.is_connected(_tutup_panel_akhir):
 		layar.lanjut_ditekan.connect(_tutup_panel_akhir, CONNECT_ONE_SHOT)
 
 func _tutup_panel_akhir() -> void:
 	if layar != null:
 		layar.panel_akhir.visible = false
+	if jelajah_pulau != null and jelajah_pulau.tamat:
+		jelajah_pulau.kembali_dari_gua()
 
 func _process(_dt: float) -> void:
 	if not mode_jalan or karakter == null or layar == null or jalur == null:
@@ -514,7 +530,8 @@ func _process(_dt: float) -> void:
 	if babak_laut != null and babak_laut.tahap != "mati":
 		return
 	if jelajah_pulau != null and (jelajah_pulau.aktif or jelajah_pulau.tamat):
-		layar.tujuan(jelajah_pulau.teks_tujuan(karakter.global_position))
+		if not jelajah_pulau.sibuk:
+			layar.tujuan(jelajah_pulau.teks_tujuan(karakter.global_position) + "  ·  " + rahasia_pulau.teks())
 		return
 	if jalur.sudah_sampai and jelajah != null:
 		layar.tujuan(jelajah.teks_tujuan(karakter.global_position))

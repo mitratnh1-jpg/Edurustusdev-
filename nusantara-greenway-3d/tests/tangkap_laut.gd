@@ -6,6 +6,10 @@ var tahap := 0
 var tunggu := 0
 var keluar := "/tmp/claude-0/s/584849897831/scratchpad/"
 var kam: Camera3D
+var foto := {}
+
+func ada_foto(n: String) -> bool:
+	return foto.has(n)
 
 func _initialize() -> void:
 	if FileAccess.file_exists(Petualangan.BERKAS):
@@ -77,6 +81,7 @@ func _process(_dt: float) -> bool:
 		return false
 	_jawab(l.panel)
 	_jawab(main.jelajah_pulau.panel)
+	_jawab(main.rintangan_pulau.panel)
 	if l.perahu != null and (l.tahap == "muara" or l.tahap == "laut"):
 		main.layar.stik_arah = l.perahu.arah_ke(l.awal_laut if l.tahap == "muara" else p.tambat, 10.0)
 	else:
@@ -168,5 +173,72 @@ func _process(_dt: float) -> bool:
 				_lihat(d2["kamera"], d2["lihat"], 60.0)
 			if tunggu == 150:
 				_simpan("sorot_runtuh")
+				_lepas()
+				var rp: RintanganPulau = main.rintangan_pulau
+				var m := rp.arah(10.0)
+				k.tempatkan(rp.titik(10.0) + Vector3.UP * 0.3, atan2(m.x, m.z))
+				main.kamera_jalan.ikuti(k, main.kamera_jalan.global_transform, atan2(-m.x, -m.z), 0.1)
+			if tunggu == 175:
+				_simpan("kepiting")
+				var rp: RintanganPulau = main.rintangan_pulau
+				var s0 := 63.5
+				var kn := rp.samping(s0)
+				_lihat(rp.titik(s0) - rp.arah(s0) * 9.0 + kn * 3.0 + Vector3.UP * 3.0, rp.titik(s0) + Vector3.UP * 2.5, 62.0)
+				for d in rp.kelapa:
+					(d["bayang"] as Node3D).visible = true
+			if tunggu == 185:
+				_simpan("kelapa")
+				var rp: RintanganPulau = main.rintangan_pulau
+				var s1 := (RintanganPulau.LUMPUR.x + RintanganPulau.LUMPUR.y) / 2.0
+				_lihat(rp.titik(RintanganPulau.LUMPUR.x - 6.0) + Vector3.UP * 4.0 + rp.samping(s1) * 2.0, rp.titik(s1), 60.0)
+			if tunggu == 195:
+				_simpan("lumpur")
+			if tunggu > 195 and tunggu < 400 and not ada_foto("batu"):
+				var rp: RintanganPulau = main.rintangan_pulau
+				var b0: Dictionary = rp.batu[1]
+				var q := rp.titik(float(b0["s"]))
+				_lihat(q - rp.arah(float(b0["s"])) * 12.0 + Vector3.UP * 4.0, q + Vector3.UP, 60.0)
+				var tb := fmod(rp.waktu + float(b0["fase"]), RintanganPulau.PERIODE_BATU)
+				if tb > 0.9 and tb < 1.5:
+					_simpan("batu")
+					foto["batu"] = true
+					tunggu = 400
+			if tunggu == 402:
+				var rh: RahasiaPulau = main.rahasia_pulau
+				_lihat(rh.pos_peti + rh.hadap_peti * 3.2 + rh.hadap_peti.cross(Vector3.UP) * 1.5 + Vector3.UP * 1.9, rh.pos_peti + Vector3.UP * 0.4, 60.0)
+			if tunggu == 412:
+				_simpan("peti")
+				var rh: RahasiaPulau = main.rahasia_pulau
+				var q: Vector3 = rh.kerang[0]["pos"]
+				var ke_pusat := (p.pusat - q)
+				ke_pusat.y = 0.0
+				ke_pusat = ke_pusat.normalized()
+				_lihat(q - ke_pusat * 3.0 + Vector3.UP * 1.6, q + Vector3.UP * 0.5, 60.0)
+			if tunggu == 422:
+				_simpan("kerang")
+				_lepas()
+				var j: JelajahPulau = main.jelajah_pulau
+				for i in 3:
+					j.titik[i]["selesai"] = true
+					j.penanda[i].visible = false
+				p.buka_gua(1.0)
+				j.gua_terbuka = true
+				j.penanda[3].visible = true
+				var g: Vector3 = j.titik[3]["pos"]
+				var ag: Vector3 = p.titik["arah_gua"]
+				k.tempatkan(g - ag * 6.0 + Vector3.UP * 0.3, atan2(ag.x, ag.z))
+				main.kamera_jalan.ikuti(k, main.kamera_jalan.global_transform, atan2(-ag.x, -ag.z), 0.1)
+			if tunggu == 440:
+				_simpan("gua_depan_pemain")
+				var g: Vector3 = main.jelajah_pulau.titik[3]["pos"]
+				k.tempatkan(g + Vector3.UP * 0.3, k.hadap)
+			if tunggu > 440 and main.jelajah_pulau.tamat and main.jelajah_pulau.sibuk and not ada_foto("masuk") and main.layar.layar_hitam.color.a < 0.05 and tunggu > 446:
+				_simpan("masuk_gua")
+				foto["masuk"] = true
+			if main.layar.panel_akhir.visible and not ada_foto("rekap"):
+				foto["rekap"] = true
+				tunggu = 900
+			if tunggu == 906:
+				_simpan("rekap")
 				quit()
 	return false
