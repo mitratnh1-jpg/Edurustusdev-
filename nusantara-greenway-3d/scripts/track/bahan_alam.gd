@@ -778,6 +778,75 @@ void fragment() {
 	m.set_shader_parameter("warna", warna)
 	return m
 
+static func lereng_gunung() -> ShaderMaterial:
+	return _buat("lereng_gunung", "shader_type spatial;
+varying vec3 dunia;
+" + DERAU + "
+void vertex() { dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float petak = derau(dunia.xz * 0.045);
+	float tajuk = derau(dunia.xz * 0.3 + dunia.y * 0.21);
+	float liuk = UV.x + (petak - 0.5) * 0.5;
+	float bongkah = derau(vec2(liuk * 5.0, UV.y * 9.0));
+	float guratan = derau(vec2(liuk * 8.0, UV.y * 3.4)) * 0.4 + bongkah * 0.25 + derau(vec2(liuk * 21.0, UV.y * 13.0)) * 0.35;
+	float punggung = COLOR.g;
+	float naik = COLOR.r + (petak - 0.5) * 0.16 + (punggung - 0.6) * 0.2 + (guratan - 0.5) * 0.1;
+	vec3 kebun = mix(vec3(0.13, 0.24, 0.05), vec3(0.3, 0.33, 0.11), smoothstep(0.35, 0.65, petak));
+	kebun *= 0.86 + 0.14 * sin(dunia.y * 2.6 + petak * 5.0);
+	vec3 hutan = mix(vec3(0.045, 0.11, 0.035), vec3(0.14, 0.24, 0.07), tajuk * 0.65 + bongkah * 0.35);
+	vec3 sabana = mix(vec3(0.12, 0.16, 0.06), vec3(0.32, 0.27, 0.12), guratan * 0.7 + punggung * 0.3);
+	vec3 abu = mix(vec3(0.15, 0.135, 0.13), vec3(0.5, 0.46, 0.42), smoothstep(0.2, 0.85, guratan * 0.6 + punggung * 0.4));
+	vec3 warna = mix(kebun, hutan, smoothstep(0.07, 0.17, naik));
+	warna = mix(warna, sabana, smoothstep(0.42, 0.6, naik) * min(COLOR.b * 2.0, 1.0));
+	warna = mix(warna, abu, smoothstep(0.5, 0.66, naik) * max(COLOR.b * 2.0 - 1.0, 0.0));
+	ALBEDO = warna * mix(0.55, 1.05, punggung) * mix(0.55, 1.5, COLOR.a);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.1;
+}
+")
+
+static func awan_lereng() -> ShaderMaterial:
+	return _buat("awan_lereng", "shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+" + DERAU + "
+void fragment() {
+	vec2 p = vec2(UV.x * 22.0 + TIME * 0.035, UV.y * 2.6);
+	float gumpal = derau(p) * 0.55 + derau(p * 2.3 + 4.0) * 0.3 + derau(p * 5.1 + 9.0) * 0.15;
+	float pita = 1.0 - pow(abs(UV.y * 2.0 - 1.0), 1.6);
+	float ujung = smoothstep(0.06, 0.44, UV.x) * smoothstep(0.94, 0.56, UV.x);
+	float sela = derau(vec2(UV.x * 6.0 + TIME * 0.01, 3.0));
+	float isi = gumpal + pita * 0.62 + sela * 0.35 - 1.32 + ujung * 0.42;
+	ALBEDO = mix(vec3(0.62, 0.7, 0.8), vec3(1.0, 0.99, 0.97), clamp(UV.y * 0.75 + gumpal * 0.45, 0.0, 1.0));
+	ALPHA = smoothstep(0.0, 0.32, isi) * smoothstep(0.0, 0.7, ujung) * pita * 0.92;
+}
+")
+
+static func asap_kawah() -> ShaderMaterial:
+	return _buat("asap_kawah", "shader_type spatial;
+render_mode unshaded, depth_draw_never, shadows_disabled;
+varying vec2 acak;
+varying vec2 arah;
+" + DERAU + "
+void vertex() {
+	float besar = length(MODEL_MATRIX[0].xyz);
+	vec2 sumbu = normalize(MODEL_MATRIX[0].xy + vec2(0.0001, 0.0));
+	acak = INSTANCE_CUSTOM.xy * 7.0 + sumbu * 3.0;
+	arah = sumbu;
+	mat4 hadap = mat4(INV_VIEW_MATRIX[0] * besar, INV_VIEW_MATRIX[1] * besar, INV_VIEW_MATRIX[2] * besar, MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = VIEW_MATRIX * hadap;
+	COLOR = COLOR;
+}
+void fragment() {
+	vec2 q = UV * 2.0 - 1.0;
+	float r = length(q);
+	float n = derau(q * 1.7 + acak) * 0.6 + derau(q * 4.1 + acak * 2.0) * 0.4;
+	float bola = r + (n - 0.5) * 0.75;
+	float terang = clamp(0.62 - q.y * 0.42 - q.x * 0.25 + (n - 0.5) * 0.7, 0.0, 1.0);
+	ALBEDO = COLOR.rgb * mix(vec3(0.6, 0.62, 0.68), vec3(1.05, 1.03, 1.0), terang);
+	ALPHA = COLOR.a * smoothstep(0.86, 0.6, bola) * step(r, 1.0);
+}
+")
+
 static func langit() -> ShaderMaterial:
 	var m := _buat("langit", "shader_type sky;
 " + DERAU + "

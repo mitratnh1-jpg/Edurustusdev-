@@ -36,10 +36,21 @@ Catatan teknis untuk perombakan tampilan lintasan `nusantara-greenway-3d`. Semua
 | Kampung Nusantara | Di dalam lintasan, dekat jembatan merah | Delapan rumah adat dari Sumatra sampai Papua, masjid tajug, dua warung, dan gapura. Lihat [GREENWAY-3D-KAMPUNG-NUSANTARA.md](GREENWAY-3D-KAMPUNG-NUSANTARA.md). |
 | Candi bertingkat dengan stupa | Bukit di sisi utara (sudut 1,75 rad, radius 300 m) | Berdiri di atas batur batu 56 × 56 m yang tertanam ke dalam bukit, dengan tangga di keempat sisi, jadi tidak tampak melayang. Di atasnya enam teras persegi, tiga teras bundar dengan stupa terawang kecil, dan stupa induk. |
 | Sawah terasering | Sisi selatan | Bergantian antara padi hijau, padi muda, dan petak tergenang (alfa warna titik < 1 berarti air, yang lebih licin dan memantulkan langit). Ada gubuk dan orang-orangan sawah bercaping. |
-| Gunung api berasap | Di belakang sawah | Kerucut cekung dengan kawah dan puncak gundul. Asapnya `CPUParticles3D` (26 partikel) yang hanyut kena angin. |
-| Pegunungan dan perbukitan | Sekeliling | Gunung berpuncak membulat dan berlereng tak rata, ditambah cincin bukit di cakrawala. |
+| Gunung api berasap | Di belakang sawah | Kerucut cekung berpuncak abu dengan kawah yang bibirnya terbuka ke arah lintasan, alur lahar, sabuk awan, dan asap. Lihat bagian [Gunung ala Indonesia](#gunung-ala-indonesia). |
+| Pegunungan dan perbukitan | Sekeliling | Empat gunung tetangga dengan bentuk berbeda, ditambah bukit hijau yang lebih rendah. |
 | Kelapa, pisang, bambu, trembesi | Dekat jalan dan desa, tersebar di padang | Daun kelapa menyirip dan daun pisang sobek dibuat oleh shader `daun_tropis` dengan `discard`, tanpa tekstur. Daun ikut bergoyang. |
 | Tiang listrik | Tiap 28 titik | Ditambah palang dan isolator. |
+
+## Gunung ala Indonesia
+
+Mengikuti foto rujukan dari pemilik (Semeru, Merapi, Merbabu, Sumbing, Sindoro). Foto hanya dipakai sebagai acuan bentuk dan tidak disimpan di repo.
+
+- **Berkas:** `scripts/track/gunung_nusantara.gd` (`GunungNusantara`). Semua gunung latar digabung ke satu `ArrayMesh`, jadi satu kali gambar. Tiap gunung berupa bidang tinggi pada kisi kutub: lereng cekung yang makin curam ke puncak, punggungan dan alur dari derau, lalu bibir kawah atau puncak ganda.
+- **Gunung api** (`TINGGI_API` 215 m, 620 m dari pusat) punya bibir kawah bergerigi dengan celah menghadap lintasan, sabuk awan di pinggang (`awan_lereng`), dan asap putih bergumpal (`asap_kawah`, `CPUParticles3D` 34 partikel).
+- **Tetangga** (`JAJARAN`): kerucut lancip ala Sindoro, punggungan lebar ala Merbabu, puncak tumpul ala Sumbing, dan gunung rendah berhutan dengan puncak ganda.
+- **Warna** dari shader `lereng_gunung`: kebun berteras di kaki, hutan di tengah, sabana di atas, lalu abu dan batu di puncak. Batasnya mengikuti punggungan, jadi tidak berupa garis lurus.
+- **Gunung sumber sungai** dan **gunung Pulau Misteri** memakai profil cekung yang sama. Gunung pulau sekarang 46 m.
+- **Beban:** 24.194 segitiga untuk semua gunung latar dan 2.472 untuk gunung sumber, sudah tanpa sisi yang tidak pernah terlihat dari lintasan. Jarak pandang kamera naik menjadi 1100 m supaya gunung tidak terpotong.
 
 ## Jembatan pelengkung merah
 
@@ -51,7 +62,7 @@ Terinspirasi dari jembatan pelengkung baja merah di jalan tol Jawa (foto rujukan
 - **Pelengkung.** Dua pelengkung (`TINGGI_PELENGKUNG` 22 m, profil `sin^0,75`) yang condong dari jarak 10 m di kaki ke 6,2 m di puncak. Lima balok lintang dan bresing silang menghubungkan keduanya di bagian atas. Bahan merah sedikit metalik.
 - **Kabel penggantung.** Kabel putih dari pelengkung ke tepi dek setiap 2 titik lintasan, kira-kira 60 kabel.
 - **Papan nama.** "JEMBATAN NUSANTARA" berdiri di depan jembatan.
-- **Sungai.** Air cokelat selebar 20 m dengan tepian tanah 29 m. Shader `sungai` membuat riak bergerak dengan normal dari derau dan sedikit fresnel. Hulu sungai ada di gunung sumber (`JARI_SUMBER` 85 m, tinggi 85 m) sekitar 300 m dari jembatan. `_gunung(..., lembah)` memotong lembah berbentuk V ke arah sungai: kolom titik gunung disejajarkan dengan arah lembah, derau dimatikan di dasar lembah, dan tinggi dasar mengikuti `EnvironmentBuilder.tinggi_dasar_lembah`, jadi aliran bisa diletakkan tepat di dasarnya. Dari kepala lembah ada air terjun kecil (shader `air_terjun`) di dinding curam, lalu alur air selebar 3 sampai 5 m turun ke kaki gunung. Dari situ sungai berliuk dan melebar halus dari 5 m ke 20 m di jembatan. Gunung lain yang akan menimpa sungai atau gunung sumber tidak dibuat (`_menimpa_sungai`). Setelah jembatan merah, sungai berbelok di dalam lingkaran lintasan (kurva Catmull-Rom `_hilir`, menjauhi jalan) lalu keluar lagi di bawah jembatan kabel dan bermuara ke laut. Lebarnya 20 m di jembatan merah, 34 m di jembatan kabel, lalu melebar sampai 84 m di mulut muara. Pohon tidak ditanam di sungai (`Jembatan.hindari`).
+- **Sungai.** Air cokelat selebar 20 m dengan tepian tanah 29 m. Shader `sungai` membuat riak bergerak dengan normal dari derau dan sedikit fresnel. Hulu sungai ada di gunung sumber (`JARI_SUMBER` 85 m, tinggi 56 m) sekitar 300 m dari jembatan. `GunungNusantara` memotong lembah berbentuk V ke arah sungai: kolom titik gunung disejajarkan dengan arah lembah, derau dimatikan di dasar lembah, dan tinggi dasar mengikuti `GunungNusantara.tinggi_lembah`, jadi aliran bisa diletakkan tepat di dasarnya. Dari kepala lembah ada air terjun kecil (shader `air_terjun`) di dinding curam, lalu alur air selebar 3 sampai 5 m turun ke kaki gunung. Dari situ sungai berliuk dan melebar halus dari 5 m ke 20 m di jembatan. Gunung lain yang akan menimpa sungai atau gunung sumber tidak dibuat (`_menimpa_sungai`). Setelah jembatan merah, sungai berbelok di dalam lingkaran lintasan (kurva Catmull-Rom `_hilir`, menjauhi jalan) lalu keluar lagi di bawah jembatan kabel dan bermuara ke laut. Lebarnya 20 m di jembatan merah, 34 m di jembatan kabel, lalu melebar sampai 84 m di mulut muara. Pohon tidak ditanam di sungai (`Jembatan.hindari`).
 - **Deret kotak pertanyaan 1** ada di 0,28 panjang lintasan supaya tidak jatuh di jembatan.
 
 ## Jembatan kabel (gaya jembatan selat)

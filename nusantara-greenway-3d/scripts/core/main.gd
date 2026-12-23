@@ -178,7 +178,7 @@ func _kamera_menu(ya: bool) -> void:
 		return
 	if kamera_menu == null:
 		kamera_menu = Camera3D.new()
-		kamera_menu.far = 900.0
+		kamera_menu.far = 1100.0
 		kamera_menu.fov = 58.0
 		add_child(kamera_menu)
 	var maju := trek.teruskan(14)
@@ -266,7 +266,7 @@ func mulai_balapan(id: String) -> void:
 	kamera = KartCamera.new()
 	add_child(kamera)
 	kamera.current = true
-	kamera.far = 600.0
+	kamera.far = 1100.0
 	kamera.ikuti(kart)
 	hud = RaceHud.new()
 	add_child(hud)
@@ -486,7 +486,7 @@ func mulai_petualangan(loncat := "") -> void:
 	karakter.ekspresi = "gembira"
 	kamera_jalan = KameraPerahu.new()
 	add_child(kamera_jalan)
-	kamera_jalan.far = 600.0
+	kamera_jalan.far = 1100.0
 	kamera_jalan.current = true
 	kamera_jalan.global_transform = Transform3D(Basis(), pandang).looking_at(lihat, Vector3.UP)
 	var awal_kamera := kamera_jalan.global_transform

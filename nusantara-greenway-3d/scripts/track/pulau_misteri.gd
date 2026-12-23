@@ -3,7 +3,7 @@ extends Node3D
 
 const JARI := 95.0
 const JARAK_PANTAI := 1800.0
-const TINGGI_GUNUNG := 38.0
+const TINGGI_GUNUNG := 46.0
 const CINCIN := 46
 const SEKTOR := 128
 const RUAS_BATAS := 1.25
@@ -81,7 +81,11 @@ func tinggi_dasar(x: float, z: float) -> float:
 		h = 1.1 + 3.4 * smoothstep(0.86, 0.55, d) + _bukit(x, z) * smoothstep(0.86, 0.62, d)
 	var dp := Vector2(x - puncak.x, z - puncak.z)
 	var sp := atan2(dp.y, dp.x)
-	var g := TINGGI_GUNUNG * exp(-dp.length_squared() / pow(JARI * 0.3, 2.0)) * (1.0 + 0.09 * sin(sp * 5.0 + 0.4))
+	var jauh := dp.length() / (JARI * 0.3)
+	var lereng := exp(-pow(maxf(jauh, 0.12), 1.35))
+	var kawah := 0.09 * (1.0 - smoothstep(0.0, 0.14, jauh)) + 0.12 * exp(-pow(angle_difference(sp, sudut_dermaga + 0.35) / 0.4, 2.0)) * smoothstep(0.0, 0.1, jauh) * (1.0 - smoothstep(0.2, 0.6, jauh))
+	var alur := 1.0 - absf(sin(sp * 6.0 + 0.4 + 0.5 * sin(jauh * 4.0 + sp * 2.0)))
+	var g := TINGGI_GUNUNG * (lereng - kawah - 0.13 * alur * smoothstep(0.12, 0.45, jauh) * (1.0 - smoothstep(0.75, 1.35, jauh)))
 	return h + g * smoothstep(1.02, 0.8, d)
 
 func tinggi(x: float, z: float) -> float:
