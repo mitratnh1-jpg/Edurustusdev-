@@ -1,7 +1,7 @@
 import { AturanAktif } from './components/AturanAktif';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Car, Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
-import { bukaGreenway, mulaiTugasGreenway, POLA_TUGAS, riwayatTugasGreenway, soalGreenway } from './greenway3d';
+import { Car, Link2, Pencil, Play, Plus, Share2 } from 'lucide-react';
+import { bukaGreenway, HASH_EKSPEDISI, mulaiTugasGreenway, POLA_TUGAS, riwayatTugasGreenway, soalGreenway } from './greenway3d';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
 import { MulaiEditor, type JalurEditor } from './components/MulaiEditor';
@@ -93,6 +93,7 @@ const PlansView = lazy(() => import('./components/PlansView').then(m => ({ defau
 const JoinView = lazy(() => import('./components/JoinView').then(m => ({ default: m.JoinView })));
 const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ default: m.SharePanel })));
 const StudentLinkView = lazy(() => import('./components/StudentLinkView').then(m => ({ default: m.StudentLinkView })));
+const EkspedisiMuridView = lazy(() => import('./components/EkspedisiMuridView').then(m => ({ default: m.EkspedisiMuridView })));
 const LinkPanel = lazy(() => import('./components/LinkPanel').then(m => ({ default: m.LinkPanel })));
 const TugasView = lazy(() => import('./components/TugasView').then(m => ({ default: m.TugasView })));
 const WorldMapView = lazy(() => import('./components/WorldMapView').then(m => ({ default: m.WorldMapView })));
@@ -159,7 +160,7 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
 export function App() {
   const [showKredit] = useState(() => new URLSearchParams(window.location.search).get('kredit') === '1');
   const [kartPrototype] = useState(() => new URLSearchParams(window.location.search).get('kart') === 'prototipe');
-  const [studentHash] = useState(() => (window.location.hash.startsWith(HASH_MURID) ? window.location.hash : ''));
+  const [studentHash] = useState(() => ([HASH_MURID, HASH_EKSPEDISI].some(h => window.location.hash.startsWith(h)) ? window.location.hash : ''));
   const [{ tugasToken, tugas3d }] = useState(() => {
     const m = POLA_TUGAS.exec(window.location.hash);
     return { tugasToken: m ? m[1] : '', tugas3d: Boolean(m?.[2]) };
@@ -169,7 +170,7 @@ export function App() {
   const [linkGame, setLinkGame] = useState<GameRecord | null>(null);
   const [appMode, setAppMode] = useState<AppMode>('checking');
   const [freeOnly, setFreeOnly] = useState(false);
-  const [shareGame, setShareGame] = useState<GameRecord | null>(null);
+  const [shareGame, setShareGame] = useState<GameRecord | 'ekspedisi' | null>(null);
   const [teacherAuthed, setTeacherAuthed] = useState(false);
   const [quota, setQuota] = useState<TeacherQuota | null>(null);
   const [apiGames, setApiGames] = useState<GameRecord[]>([]);
@@ -351,6 +352,12 @@ export function App() {
     } catch (err) {
       setApiError(err instanceof Error ? err.message : 'Gagal memuat data server.');
     }
+  }, []);
+
+  useEffect(() => {
+    const ganti = () => { if (/^#(main|ekspedisi|tugas)\b/.test(window.location.hash)) window.location.reload(); };
+    window.addEventListener('hashchange', ganti);
+    return () => window.removeEventListener('hashchange', ganti);
   }, []);
 
   useEffect(() => {
@@ -908,7 +915,7 @@ export function App() {
   if (studentHash) {
     return (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><PanelSkeleton /></div>}>
-        <StudentLinkView hash={studentHash} />
+        {studentHash.startsWith(HASH_MURID) ? <StudentLinkView hash={studentHash} /> : <EkspedisiMuridView hash={studentHash} />}
       </Suspense>
     );
   }
@@ -1221,17 +1228,18 @@ export function App() {
                     <span className="text-xs text-zinc-600 line-clamp-2">{gc.description}</span>
                   </button>
                 ))}
-                <a
-                  href="/game/greenway-3d/"
-                  target="_blank"
-                  rel="noopener"
-                  className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0 relative"
-                >
-                  <span className="absolute top-2 right-2 rounded-full bg-[#fde047] border border-[#1b216a] px-1.5 py-0.5 text-[9px] font-black text-[#1b216a]">BARU 3D</span>
-                  <GenreArt genre="kart-racing" />
-                  <span className="font-extrabold text-sm text-[#080b14] break-words">Ekspedisi Nusantara</span>
-                  <span className="text-xs text-zinc-600 line-clamp-2">Petualangan 3D lima bab: balap kart, candi, sungai, kapal, dan pulau, dengan soal di sepanjang jalan. Tombol mobil di kartu game Kart Racing atau Quiz Racing mengirim soal Anda ke sini.</span>
-                </a>
+                <div className="gs-card p-3 hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0 relative">
+                  <a href="/game/greenway-3d/" target="_blank" rel="noopener" className="flex flex-1 flex-col gap-2 min-w-0 text-left">
+                    <span className="absolute top-2 right-2 rounded-full bg-[#fde047] border border-[#1b216a] px-1.5 py-0.5 text-[9px] font-black text-[#1b216a]">BARU 3D</span>
+                    <GenreArt genre="kart-racing" />
+                    <span className="font-extrabold text-sm text-[#080b14] break-words">Ekspedisi Nusantara</span>
+                    <span className="text-xs text-zinc-600 line-clamp-2">Petualangan 3D delapan bab: balap kart, candi, sungai, kapal, dan pulau, dengan soal di sepanjang jalan. Tombol mobil di kartu game Kart Racing atau Quiz Racing mengirim soal Anda ke sini.</span>
+                  </a>
+                  <button type="button" onClick={() => setShareGame('ekspedisi')} className="gs-btn-secondary w-full px-2 py-2 text-xs inline-flex items-center justify-center gap-1.5">
+                    <Link2 className="w-4 h-4 shrink-0" />
+                    <span>Bagikan ke murid</span>
+                  </button>
+                </div>
               </div>
             </section>
 
@@ -1239,7 +1247,7 @@ export function App() {
               <p className="min-w-0 break-words">
                 <b>{TIER_LABEL[tier]}</b>
                 {tier === 'free'
-                  ? ': versi mandiri tanpa akun dan tanpa server. Semua game 2D terbuka: Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing, juga Petualangan Dunia dengan level 2D. 1 game tersimpan di peramban ini. Unduh berkas HTML game untuk murid; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email. Game 3D (Mystery Island 3D dan Kart Racing) khusus paket PRO.'
+                  ? ': versi mandiri tanpa akun dan tanpa server. Semua game 2D terbuka: Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing, juga Petualangan Dunia dengan level 2D. 1 game tersimpan di peramban ini. Bagikan game lewat satu tautan; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email. Game 3D (Mystery Island 3D dan Kart Racing) khusus paket PRO.'
                   : tier === 'terbatas'
                     ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka dengan tautan tugas di server, tanpa game 3D dan ruang kelas.'
                     : tier === 'pro'
@@ -1373,10 +1381,10 @@ export function App() {
                                 type="button"
                                 onClick={() => setShareGame(g)}
                                 className="gs-btn-secondary p-2"
-                                aria-label={`Unduh HTML ${g.title} untuk murid`}
-                                title="Unduh HTML untuk murid"
+                                aria-label={`Bagikan ${g.title} ke murid`}
+                                title="Bagikan tautan ke murid"
                               >
-                                <Download className="w-4 h-4" />
+                                <Link2 className="w-4 h-4" />
                               </button>
                             )}
                             <button

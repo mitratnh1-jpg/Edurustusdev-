@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import { X } from 'lucide-react';
 import { normEmail, normGrup, normWa, urlExec } from '../../perangkat-ajar/materi/utils/kirimHasil';
-import { NAMA_GENRE_2D, adaJalur, bacaKirimGuru, buatHtmlMandiri, namaBerkas, rapikanKirim, simpanKirimGuru, skripGameAppsScript, type KirimGame } from '../kirimNilai';
+import { NAMA_GENRE_2D, adaJalur, bacaKirimGuru, buatTautanMurid, rapikanKirim, simpanKirimGuru, skripGameAppsScript, type KirimGame } from '../kirimNilai';
 import { resolveGenre } from '../contentAdapter';
+import { buatTautanEkspedisi, JUDUL_EKSPEDISI } from '../greenway3d';
 import type { GameRecord } from '../types';
 
 interface SharePanelProps {
-  game: GameRecord;
+  game: GameRecord | 'ekspedisi';
   onClose: () => void;
 }
+
+const MAKS_QR = 2300;
 
 async function salinTeks(teks: string): Promise<boolean> {
   try {
@@ -23,12 +27,31 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
   const [isian, setIsian] = useState<Partial<KirimGame>>(() => bacaKirimGuru());
   const [pesan, setPesan] = useState('');
   const kirim = useMemo(() => rapikanKirim(isian), [isian]);
-  const [mengunduh, setMengunduh] = useState(false);
+  const [tautan, setTautan] = useState('');
+  const [qrTampil, setQrTampil] = useState(false);
+  const [qr, setQr] = useState('');
+  const ekspedisi = game === 'ekspedisi';
   const ubah = (patch: Partial<KirimGame>) => setIsian(prev => ({ ...prev, ...patch }));
 
   useEffect(() => {
     simpanKirimGuru(isian);
   }, [isian]);
+
+  useEffect(() => {
+    let batal = false;
+    (game === 'ekspedisi' ? buatTautanEkspedisi(kirim) : buatTautanMurid(game, kirim)).then(t => { if (!batal) setTautan(t); });
+    return () => { batal = true; };
+  }, [game, kirim]);
+
+  useEffect(() => {
+    setQr('');
+    if (!qrTampil || !tautan || tautan.length > MAKS_QR) return;
+    let batal = false;
+    QRCode.toDataURL(tautan, { width: 960, margin: 2, errorCorrectionLevel: 'L', color: { dark: '#080b14', light: '#ffffff' } })
+      .then(g => { if (!batal) setQr(g); })
+      .catch(() => { if (!batal) setPesan('Kode QR gagal dibuat. Pakai tautannya.'); });
+    return () => { batal = true; };
+  }, [qrTampil, tautan]);
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -47,9 +70,9 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
       <div className="gs-scroll-panel w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Unduh game untuk murid · {game.config.campaign ? 'Petualangan Dunia' : NAMA_GENRE_2D[resolveGenre(game.config, game.genre)] || 'Game'}</p>
-            <h2 id="gs-share-title" className="text-lg font-extrabold text-[#080b14] leading-tight mt-0.5 break-words">{game.title}</h2>
-            <p className="text-xs text-zinc-600 mt-1">Satu berkas HTML mandiri. Murid membukanya di peramban, tanpa server Rutusdev Edu dan bisa tanpa internet.</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Bagikan ke murid · {ekspedisi ? 'Petualangan 3D' : game.config.campaign ? 'Petualangan Dunia' : NAMA_GENRE_2D[resolveGenre(game.config, game.genre)] || 'Game'}</p>
+            <h2 id="gs-share-title" className="text-lg font-extrabold text-[#080b14] leading-tight mt-0.5 break-words">{ekspedisi ? JUDUL_EKSPEDISI : game.title}</h2>
+            <p className="text-xs text-zinc-600 mt-1">Murid membuka satu tautan dan bermain langsung di situs ini, tanpa akun dan tanpa mengunduh berkas.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="w-9 h-9 rounded-xl bg-red-600 text-white hover:bg-red-700 inline-flex items-center justify-center shrink-0">
             <X className="w-4 h-4" />
@@ -62,7 +85,7 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
             <p className="text-xs text-zinc-600 mt-0.5">Isi satu atau lebih. Murid menekan tombol kirim setelah selesai bermain; yang kosong tidak tampil.</p>
           </div>
           <label className="block text-xs font-semibold text-zinc-700">
-            Nama guru penerima
+            Nama guru (tampil ke murid)
             <input className="gs-input mt-1" maxLength={80} value={isian.namaGuru || ''} onChange={e => ubah({ namaGuru: e.target.value })} placeholder="Contoh: Bu Rina" />
           </label>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -105,40 +128,32 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
           </details>
         </section>
 
-        <section className="space-y-2" aria-labelledby="gs-share-unduh">
-          <h3 id="gs-share-unduh" className="text-sm font-bold">Berkas game</h3>
+        <section className="space-y-2" aria-labelledby="gs-share-tautan">
+          <h3 id="gs-share-tautan" className="text-sm font-bold">Tautan murid</h3>
           {!adaJalur(kirim) && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">Belum ada jalur kirim nilai. Murid tetap bisa bermain, tetapi nilainya tidak sampai ke Anda.</p>
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">Belum ada tujuan nilai. Murid tetap bisa bermain, tetapi harus memilih sendiri ke mana nilainya dikirim.</p>
           )}
           <button
             type="button"
-            disabled={mengunduh}
+            disabled={!tautan}
             className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-60"
-            onClick={async () => {
-              setMengunduh(true);
-              setPesan('');
-              try {
-                const html = await buatHtmlMandiri(game, kirim);
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-                a.download = namaBerkas(game.title);
-                a.click();
-                window.setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-                setPesan('Berkas HTML terunduh. Kirim berkas itu ke murid.');
-              } catch (err) {
-                setPesan(err instanceof Error ? err.message : 'Gagal membuat berkas.');
-              } finally {
-                setMengunduh(false);
-              }
-            }}
+            onClick={async () => setPesan((await salinTeks(tautan)) ? 'Tautan tersalin. Tempel di grup kelas.' : 'Gagal menyalin. Izinkan akses papan klip.')}
           >
-            {mengunduh ? 'Menyiapkan berkas...' : 'Unduh HTML game'}
+            Salin tautan murid
           </button>
+          <button type="button" aria-expanded={qrTampil} className="gs-btn-secondary w-full py-2.5 text-sm" onClick={() => setQrTampil(v => !v)}>
+            {qrTampil ? 'Tutup kode QR' : 'Tampilkan kode QR'}
+          </button>
+          {qrTampil && (tautan.length > MAKS_QR
+            ? <p className="text-xs text-zinc-700">Soal game ini terlalu banyak untuk satu kode QR. Bagikan tautannya saja.</p>
+            : qr
+              ? <img src={qr} alt="Kode QR tautan murid" width={960} height={960} className="w-full h-auto rounded-xl border border-[#e5e0da] bg-white" />
+              : <div className="gs-skeleton w-full aspect-square" />)}
           {pesan && <p role="status" className="text-xs font-semibold text-emerald-800">{pesan}</p>}
           <ul className="list-disc pl-4 text-[11px] text-zinc-600 space-y-0.5">
-            <li>Kirim berkas lewat grup WhatsApp, Google Drive, atau LMS sekolah. Murid membukanya di Chrome, Edge, Firefox, atau Safari.</li>
-            <li>Isi jalur kirim nilai di atas sebelum mengunduh; jalur itu ikut tersimpan di berkas.</li>
-            <li>Kunci jawaban ada di dalam berkas dan nilai dihitung di perangkat murid. Pakai untuk latihan, bukan ujian. Untuk nilai yang diperiksa server, gunakan paket PRO.</li>
+            <li>{ekspedisi ? 'Tujuan nilai' : 'Soal dan tujuan nilai'} ada di dalam tautan, tidak disimpan di server. Bila Anda mengubahnya, salin tautan yang baru.</li>
+            <li>Nomor WhatsApp dan email Anda bisa dibaca siapa pun yang memegang tautan. Bagikan hanya ke kelas Anda.</li>
+            <li>{ekspedisi ? 'Soal memakai kuis Nusantara bawaan game. ' : 'Kunci jawaban ada di dalam tautan. '}Nilai dihitung di perangkat murid, jadi pakai untuk latihan, bukan ujian. Untuk nilai yang diperiksa server, gunakan tautan tugas paket PRO.</li>
           </ul>
         </section>
       </div>

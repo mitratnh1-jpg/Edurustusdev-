@@ -94,8 +94,8 @@ const LANGKAH_FREE = [
   { judul: 'Pilih game 2D', isi: 'Adventure Quest, Sort & Match, Mystery Escape, atau Quiz Racing. Bisa juga Petualangan Dunia dengan level 2D.', Gambar: GambarPilih },
   { judul: 'Pilih cara mengisi', isi: 'Edit manual, Isi prompt (salin prompt AI, tempel jawabannya, tekan Terapkan), atau Pakai template. Lalu Simpan.', Gambar: Gambar1 },
   { judul: 'Coba mainkan', isi: 'Tekan Mainkan untuk mencoba sebagai murid. Ubah soal yang kurang pas sebelum dibagikan.', Gambar: GambarDunia },
-  { judul: 'Isi jalur nilai', isi: 'Tekan ikon Unduh di kartu game. Isi WhatsApp, email, grup kelas, atau URL Apps Script Google Spreadsheet.', Gambar: Gambar3 },
-  { judul: 'Bagikan HTML', isi: 'Unduh berkas HTML dan kirim ke murid. Murid bermain di peramban lalu mengirim nilai lewat jalur yang Anda isi.', Gambar: Gambar4 },
+  { judul: 'Isi jalur nilai', isi: 'Tekan ikon tautan di kartu game. Isi WhatsApp, email, grup kelas, atau URL Apps Script Google Spreadsheet.', Gambar: Gambar3 },
+  { judul: 'Bagikan tautan', isi: 'Salin tautan murid atau tampilkan kode QR. Murid bermain di situs ini lalu mengirim nilai lewat jalur yang Anda isi.', Gambar: Gambar4 },
 ];
 
 export function TutorialFree({ open = false }: { open?: boolean }) {

@@ -89,11 +89,11 @@ const jawab = (questionId, correct, lain = {}) => M.recordQuestionAttempt({ game
 {
   const misi = M.parseMateriMarkdown(M.contohMarkdown('platform')).missions;
   const game = { id: 'x', templateId: 't', genre: 'platform', title: 'Uji', subject: '', className: '', instructions: '', theme: 'hutan', durationMin: 10, status: 'published', createdAt: '', updatedAt: '', config: { genre: 'platform', theme: 'hutan', worldWidth: 2000, stars: [], missions: misi } };
-  const baca = g => { const t = M.buatTautanMurid(g, { mode: 'wa', wa: '6281234567890', url: '', email: '', grup: '', nama: '' }); return M.bacaTautanMurid(t.slice(t.indexOf('#'))); };
-  ok(baca(game)?.game.config.missions[0].prasyarat?.options.length === 3, 'tautan murid Free membawa bantuan belajar');
+  const baca = async g => { const t = await M.buatTautanMurid(g, { mode: 'wa', wa: '6281234567890', url: '', email: '', grup: '', nama: '' }); return M.bacaTautanMurid(t.slice(t.indexOf('#'))); };
+  ok((await baca(game))?.game.config.missions[0].prasyarat?.options.length === 3, 'tautan murid Free membawa bantuan belajar');
   const besar = { prompt: 'x'.repeat(240), options: ['a', 'b', 'c', 'd'].map(h => h.repeat(100)), correctIndex: 0 };
   const penuh = { ...game, config: { ...game.config, missions: Array.from({ length: 20 }, (_, i) => ({ ...misi[0], id: `p${i}`, prompt: 'y'.repeat(320), explanation: 'z'.repeat(280), options: ['a', 'b', 'c', 'd'].map(h => h.repeat(120)), prasyarat: besar, penjelasan: 'k'.repeat(400), penguatan: besar })) } };
-  ok(baca(penuh)?.game.config.missions.length === 20, 'tautan yang terlalu panjang tetap terbuka tanpa bantuan belajar');
+  ok((await baca(penuh))?.game.config.missions.length === 20, 'tautan yang terlalu panjang tetap terbuka tanpa bantuan belajar');
   const s = M.soalGreenway(misi)[0];
   ok(s.prasyarat.pilihan.length === 3 && s.konsep && s.penguatan.benar === 0, 'game 3D menerima bantuan belajar');
 }

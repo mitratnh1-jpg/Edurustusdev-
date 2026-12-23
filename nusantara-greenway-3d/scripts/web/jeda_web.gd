@@ -5,6 +5,7 @@ const SELANG := 200
 
 static var _halaman: JavaScriptObject
 static var dijeda := false
+static var kirim_uji: Callable
 
 var jeda := false
 var skala_awal := 1.0
@@ -38,6 +39,22 @@ static func simpanan(kunci: String) -> String:
 static func catat_xp(n: int) -> void:
 	if halaman() != null:
 		halaman().catatXp(n)
+
+static func catat_nilai(tepat: int, dibantu: int, bab: int) -> void:
+	if halaman() != null and halaman().catatNilai != null:
+		halaman().catatNilai(tepat, dibantu, bab)
+
+static func dari_guru() -> bool:
+	return halaman() != null and halaman().dariGuru != null and int(halaman().dariGuru()) == 1
+
+static func bisa_kirim() -> bool:
+	return kirim_uji.is_valid() or (halaman() != null and halaman().bisaKirim != null and int(halaman().bisaKirim()) == 1)
+
+static func kirim_nilai() -> void:
+	if kirim_uji.is_valid():
+		kirim_uji.call()
+	elif halaman() != null:
+		halaman().kirimNilai()
 
 static func kurangi_gerak() -> bool:
 	return halaman() != null and int(halaman().kurangiGerak()) == 1

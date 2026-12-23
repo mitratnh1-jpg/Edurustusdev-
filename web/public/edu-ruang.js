@@ -53,7 +53,7 @@
     made = build();
     if (f) f.parentNode.insertBefore(made, f.nextSibling); else document.body.appendChild(made);
   }
-  if (FREE && !APPH && !top && window.top === window && !(APP === 'game-studio' && /^#(main|tugas)=/.test(location.hash))) {
+  if (FREE && !APPH && !top && window.top === window && !(APP === 'game-studio' && /^#(main=|tugas=|ekspedisi)/.test(location.hash))) {
     var run = function () {
       var q = false;
       document.documentElement.classList.add('edu-free-ft');

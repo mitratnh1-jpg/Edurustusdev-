@@ -59,6 +59,7 @@ func _ready() -> void:
 	baris.add_theme_constant_override("separation", 20)
 	kolom.add_child(baris)
 	var simpanan := Petualangan.muat()
+	simpanan.kabari_web()
 	kerudung = DaftarKarakter.berkerudung(simpanan.karakter)
 	for j: Dictionary in DaftarKarakter.JENJANG:
 		baris.add_child(_kelompok(j))
@@ -91,6 +92,8 @@ func _ready() -> void:
 	var info := _teks("Kuis dari guru: %s (%d soal)" % [data["judul"], (data["soal"] as Array).size()] if data.get("dari_guru", false) else "Kuis Nusantara: %d soal tentang Indonesia, berbeda di tiap babak. Guru bisa mengirim kuis dari Game Studio." % BankSoal.jumlah_bawaan(), 18, Color(0.86, 0.91, 1.0))
 	if TugasGuru.aktif():
 		info.text = TugasGuru.ringkasan()
+	elif JedaWeb.dari_guru():
+		info.text = "Tekan Keluar kapan saja untuk melihat nilai dan mengirimnya ke guru."
 	info.add_theme_font_override("font", ThemeDB.fallback_font)
 	info.custom_minimum_size = Vector2(600, 0)
 	kolom.add_child(info)

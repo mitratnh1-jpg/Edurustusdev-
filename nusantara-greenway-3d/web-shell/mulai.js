@@ -64,6 +64,35 @@
 	try { tugas = JSON.parse(sessionStorage.getItem(KUNCI_TUGAS) || 'null'); } catch (e) {}
 	if (!tugas || !/^[a-z0-9]{40}$/.test(tugas.token) || !Array.isArray(tugas.soal) || !tugas.soal.length || !tugas.dijawab) tugas = null;
 	if (tugas && /^\/tools\/game-studio\/#tugas=[a-z0-9]{32}&versi=3d$/.test(tugas.kembali)) document.getElementById('keluar').href = tugas.kembali;
+	const KUNCI_HASIL = 'edu.greenway.hasil';
+	const HALAMAN_NILAI = '/tools/game-studio/#ekspedisi';
+	let tautanGuru = '';
+	let nilai = {};
+	try { tautanGuru = String((JSON.parse(sessionStorage.getItem('edu.greenway.kirim') || 'null') || {}).kembali || ''); } catch (e) {}
+	if (tugas || !/^\/tools\/game-studio\/#ekspedisi(=(z\.)?[A-Za-z0-9_-]{1,2000})?$/.test(tautanGuru)) tautanGuru = '';
+	if (tautanGuru) document.getElementById('keluar').href = tautanGuru;
+	try { nilai = JSON.parse(sessionStorage.getItem(KUNCI_HASIL) || 'null') || {}; } catch (e) {}
+	function bulat(n, maks) { return Math.min(maks, Math.max(0, Math.round(Number(n)) || 0)); }
+	let detik = bulat(nilai.detik, 86400);
+	function simpanNilai() {
+		if (tugas || nilai.tepat === undefined) return;
+		nilai.detik = bulat(detik, 86400);
+		try { sessionStorage.setItem(KUNCI_HASIL, JSON.stringify(nilai)); } catch (e) {}
+	}
+	setInterval(function () { if (!gw.jeda && !document.hidden) detik++; }, 1000);
+	window.addEventListener('pagehide', simpanNilai);
+	gw.catatNilai = function (tepat, dibantu, bab) {
+		nilai = { tepat: bulat(tepat, 1000), dibantu: bulat(dibantu, 1000), bab: bulat(bab, 8) };
+		if (!nilai.tepat && !nilai.dibantu) detik = 0;
+		simpanNilai();
+	};
+	gw.dariGuru = function () { return tautanGuru ? 1 : 0; };
+	gw.bisaKirim = function () { return tugas ? 0 : 1; };
+	gw.kirimNilai = function () {
+		if (tugas) return;
+		simpanNilai();
+		location.assign(tautanGuru || HALAMAN_NILAI);
+	};
 	function simpanTugas() { try { sessionStorage.setItem(KUNCI_TUGAS, JSON.stringify(tugas)); } catch (e) {} }
 	function habis(tambah) {
 		return tugas.soal.every(function (s) { return s.id === tambah || !!tugas.dijawab[s.id]; });
@@ -266,7 +295,6 @@
 	function tahap(pesan) {
 		teks.textContent = pesan;
 		progres.style.display = 'none';
-		document.getElementById('status-putar').style.display = 'block';
 	}
 	function tungguSiap(lanjut) {
 		const batas = performance.now() + 15000;
@@ -275,6 +303,7 @@
 			else setTimeout(cek, 50);
 		})();
 	}
+	const JUDUL = document.title;
 	engine.startGame({
 		onProgress: function (sekarang, total) {
 			if (sekarang > 0 && total > 0) {
@@ -285,6 +314,11 @@
 		}
 	}).then(function () {
 		tahap('Menyiapkan pemandangan...');
-		tungguSiap(function () { status.remove(); siapMain(); });
+		tungguSiap(function () {
+			document.title = JUDUL;
+			document.getElementById('-gd-engine-icon').href = '/favicon.svg';
+			status.remove();
+			siapMain();
+		});
 	}, function (e) { console.error(e); gagal('Game gagal dimuat: ' + (e && e.message ? e.message : e)); });
 })();

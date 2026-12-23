@@ -25,11 +25,11 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - **Halaman Free berisi game 2D dan tanpa harga.** (Sejak migrasi `0044_game_studio_free_2d.sql` Free membuka keempat game 2D; game 3D tetap PRO. Panduan 5 langkah `TutorialFree` tampil di halaman Free.) Pada tingkat `free` (`tier === 'free'` di `App.tsx`) tab **Paket** tidak ditampilkan dan tidak bisa dirender, sehingga tidak ada harga, perbandingan paket, atau daftar game paket lain. Kartu Pilih Game, filter, Katalog Template, pilihan Jenis Permainan, teks Editor, kolom Petunjuk dan Kategori Konsep (khusus game lain), serta prompt AI di Rancang Cepat semuanya hanya memuat Quiz Racing. Petualangan Dunia muncul di Free dengan semua level dipaksa Quiz Racing (`allowedGenres` Free hanya `quiz-racing`). Tab Paket tetap ada untuk PRO Terbatas ke atas, dan kartu Paket Free di sana tidak memuat harga.
 - **Template game siap main** (`web/src/game-studio/templateMisi.ts`, dipakai `templates.ts`): kesembilan template berisi 8 pos misi bermateri (matematika, bahasa Inggris, kelistrikan SMK, sains lab, budaya Nusantara, escape lab, racing bahasa Inggris, pulau 3D) dengan pilihan unik, kunci tersebar, dan pembahasan; Sort & Match berisi 10 item dan 4 misi kategori jaringan. Posisi `x` diatur `susunMisi()` dan lebar dunia `lebarDunia()` (maks. 3600) agar tetap dalam batas klem server (`worldWidth` 1600–3600, `x` 240 sampai `worldWidth - 260`). Isi misi hanya ada di klien; D1 `edu_game_templates` cukup tema dan lebar dunia. Uji: `npm run test:template`.
 - **Kirim nilai Paket Free** (`web/src/game-studio/kirimNilai.ts`, `components/SharePanel.tsx`, `components/StudentLinkView.tsx`):
-  - Guru menekan ikon Bagikan di kartu game, mengisi jalur kirim (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menyalin tautan murid. Jalur kirim disimpan di `localStorage rutusdev.game-studio.kirim.v1`.
-  - Tautan berbentuk `/tools/game-studio/#main=<base64url JSON>`. Bagian `#` tidak pernah dikirim ke server. Isi tautan disanitasi ulang saat dibuka (genre 2D apa saja lewat kunci `g` beserta konfigurasinya: `ww`, `st` bintang Adventure, `sm`/`sc`/`si` Sort & Match, `el` nyawa Escape; data lama tanpa `g` dibaca sebagai Quiz Racing; maks. 20 soal, teks dipotong, jalur kirim divalidasi dengan `normWa`, `normEmail`, `normGrup`, `urlExec` dari `perangkat-ajar/materi/utils/kirimHasil.ts`).
+  - Guru menekan ikon tautan di kartu game, mengisi jalur kirim (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menyalin tautan murid. Jalur kirim disimpan di `localStorage rutusdev.game-studio.kirim.v1`.
+  - Tautan berbentuk `/tools/game-studio/#main=z.<JSON terkompres, base64url>`. Bagian `#` tidak pernah dikirim ke server. Isi tautan disanitasi ulang saat dibuka (genre 2D apa saja lewat kunci `g` beserta konfigurasinya: `ww`, `st` bintang Adventure, `sm`/`sc`/`si` Sort & Match, `el` nyawa Escape; data lama tanpa `g` dibaca sebagai Quiz Racing; maks. 20 soal, teks dipotong, jalur kirim divalidasi dengan `normWa`, `normEmail`, `normGrup`, `urlExec` dari `perangkat-ajar/materi/utils/kirimHasil.ts`).
   - Murid mengisi nama dan kelas, bermain, lalu mengirim ringkasan: ke Spreadsheet guru (POST `rutus-game-submit` ke Apps Script milik guru, kode dari tombol "Salin kode Apps Script"; Apps Script menolak isian berbentuk rumus dan kiriman ganda), WhatsApp guru, grup WhatsApp, atau email. Ringkasan mencatat percobaan ke berapa.
   - Kunci jawaban ikut di tautan dan nilai dihitung di perangkat murid, jadi jalur ini untuk latihan, bukan ujian.
-  - `edu-ruang.js` tidak memasang footer Free dan chatbot pada tautan murid (`#main=`).
+  - `edu-ruang.js` tidak memasang footer Free dan chatbot pada tautan murid (`#main=` dan `#ekspedisi`).
 - **Header** `/tools/game-studio*` di `web/public/_headers`: `frame-ancestors 'self'` dan `X-Frame-Options: SAMEORIGIN` agar bisa dibuka di ruang kerja `/akun/`, `connect-src` mengizinkan `script.google.com` untuk Apps Script.
 - **Tampilan Quiz Racing:** hitung mundur 3-2-1-GO, kontrol geser (kiri/kanan pindah jalur, ke atas Turbo) dan ketuk sisi layar, getar perangkat (`buzz` di `audio.ts`, juga dipakai game lain saat benar, salah, finis, dan membuka kunci), serpihan kerucut, guncangan layar, kilatan, garis kecepatan dan cahaya tepi saat Turbo, teks melayang (+poin, COMBO, Nyaris!), combo jawaban benar berturut-turut memperpanjang Turbo, konfeti di garis finis, serta lingkungan pohon, bunga, dan pita checkpoint. Semua efek gerak dikurangi bila perangkat memakai setelan kurangi gerakan. `roundRect` memakai cadangan `rect` untuk peramban lama.
 - **Lisensi per aplikasi** (misalnya hanya Quiz Studio) tidak membuka Game Studio dan dihitung Paket Free di server.
@@ -39,18 +39,38 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - Paket `gamesolo` (Rp10.000) dan `gameclass` (Rp25.000) sudah ada di Supabase tetapi `active = false`, jadi belum bisa dibeli. Add-on kapasitas 30/50/100 murid dihapus; batas kelas sementara 40 murid untuk semua paket berkelas (`MAX_ROOM_PLAYERS`, juga batas atas `max_players` yang bisa diubah admin).
 - Di `/akun/`, kartu Game Studio terbuka untuk PRO Terbatas, Paket PRO, dan Paket Khusus Game, dengan label paket masing-masing (`gameTierLabel` di `web/src/akun/lib.ts`). Kartu tidak tampil di aplikasi Android karena host app belum melayani `/tools/game-studio/`.
 
-## Paket Free: unduh HTML mandiri
+## Bagikan ke murid: satu tautan
 
-- Guru Free menekan ikon unduh di kartu game, mengisi jalur kirim nilai (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menekan **Unduh HTML game**. Tautan `#main=` tidak lagi ditawarkan di tampilan (tautan lama tetap bisa dibuka).
-- Berkas dibuat di peramban guru (`buatHtmlMandiri` di `kirimNilai.ts`): `pemain.js` (bundel IIFE React + Quiz Racing + CSS, sekitar 500 KB) disisipkan bersama data game dalam satu berkas `.html`. Bisa dibuka murid langsung dari berkas, tanpa server dan tanpa internet; internet hanya dipakai saat murid mengirim nilai.
-- `pemain.js` dibangun otomatis oleh plugin `pemainGame` di `web/vite.config.ts` setelah build utama (`dist/tools/game-studio/pemain.js`), jadi perintah build tidak berubah.
-- Data di berkas disanitasi ulang saat dibuka (`rapikanDataMurid`). Kunci jawaban ada di dalam berkas, jadi untuk latihan, bukan ujian.
+Game tidak lagi diunduh sebagai berkas HTML. Murid dan guru bermain di situs. Berkas yang dulu sudah diunduh tetap bisa dipakai karena isinya mandiri.
+
+- Guru menekan ikon tautan di kartu game (atau **Bagikan ke murid** di kartu Ekspedisi Nusantara), mengisi tujuan nilai, lalu menekan **Salin tautan murid** atau **Tampilkan kode QR**.
+- Halamannya selalu satu: `/tools/game-studio/`. Soal dan tujuan nilai ada setelah tanda `#`, yang tidak pernah dikirim peramban ke server. Tidak ada tabel, API, atau halaman baru.
+- Isi tautan dikompres di peramban guru (`padat.ts`: `CompressionStream`, ditandai `z.`). Game 8 soal turun dari sekitar 4.200 menjadi 1.800 karakter sehingga muat di kode QR (batas `MAKS_QR` 2.300). Pembukanya ditulis sendiri dan bekerja di peramban lama. Tautan lama tanpa `z.` tetap terbuka.
+- Bila guru mengubah soal atau tujuan nilai, tautannya berubah dan harus dibagikan ulang.
+
+| Tautan | Isi | Halaman murid |
+| --- | --- | --- |
+| `#main=…` | Soal game 2D dan tujuan nilai | `StudentLinkView.tsx` |
+| `#ekspedisi=…` | Tujuan nilai untuk game 3D (soal memakai kuis Nusantara bawaan) | `EkspedisiMuridView.tsx` |
+| `#ekspedisi` | Kosong; murid memilih penerima sendiri | `EkspedisiMuridView.tsx` |
+| `#tugas=…` | Token tugas PRO, dinilai server | `TugasView.tsx` |
+
+### Pengamanan
+
+- **Tujuan terlihat sebelum kirim.** `TujuanNilai` (`KirimNilai.tsx`) menampilkan nama guru, nomor WhatsApp, email, dan jenis tujuan di halaman awal dan tepat di atas tombol kirim, dengan catatan bahwa isinya tidak diperiksa Rutusdev Edu. Siapa pun bisa membuat tautan dengan nama guru orang lain, jadi murid harus bisa melihat tujuannya.
+- **Isi tautan dianggap tidak tepercaya.** Semua teks dipotong dan ditampilkan sebagai teks biasa. Tujuan hanya diterima bila berbentuk nomor telepon, satu alamat email, `https://chat.whatsapp.com/KODE`, atau `https://script.google.com/macros/s/…/exec`. Huruf pembalik arah tulisan dibuang.
+- **Batas ukuran.** Tautan maksimal 60.000 karakter dan hasil buka kompresi maksimal 200.000 byte.
+- **Kirim hanya saat murid menekan tombol.** Spreadsheet dikirim langsung dari peramban ke Apps Script milik guru; WhatsApp dan email membuka aplikasi murid. Tidak ada yang lewat server Rutusdev Edu.
+- **Tautan baru di tab yang sama** memuat ulang halaman supaya nilai tidak terkirim ke tujuan lama.
+- **Batasnya:** kunci jawaban ada di dalam tautan dan nilai dihitung di perangkat murid. Pakai untuk latihan. Nomor dan email guru terbaca oleh pemegang tautan. Nilai resmi memakai tautan tugas PRO.
+
+Uji: `npm run test:kirim`.
 
 ## Kontrol, layar penuh, orientasi
 
 - **Tombol atau Sentuh Jentik** untuk semua game, disimpan bersama di `localStorage rutusdev.game-studio.prefs.v1` (`controls.ts`, `ControlModeSwitch.tsx`): Adventure (sudah ada), Quiz Racing (geser pindah jalur, geser atas Turbo, ketuk sisi layar), Mystery Escape (jentik ke objek berikutnya, jentik atas memeriksa), Sort & Match (jentik kartu ke arah kotak kelompok), Pulau 3D (separuh kiri joystick mengambang, separuh kanan putar kamera, jentik atas lompat). Getar mengikuti setelan getar.
 - **Joystick Quiz Racing memakai kemudi analog** (posisi lateral kontinu dengan momentum, zona mati, batas jalan, dan karakter per kendaraan). Detail dan angka ada di `docs/QUIZ-RACING-2.md`; Tombol dan Jentik tetap memakai pindah jalur.
-- **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, berkas HTML Free). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali; permainan lalu berlanjut sendiri. Pemeriksaan pertama menunggu 1,2 detik supaya layar penuh yang masih dibuka tidak menjeda game di awal. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
+- **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, tautan murid). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali; permainan lalu berlanjut sendiri. Pemeriksaan pertama menunggu 1,2 detik supaya layar penuh yang masih dibuka tidak menjeda game di awal. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
 - **Orientasi bebas:** tidak dikunci. Varian Tailwind `pendek` (landscape dengan tinggi maksimal 560 px) membuat panel mulai dua kolom dan Sort & Match berdampingan (kartu dan kotak kelompok).
 - **Tombol kembali:** game, editor, dan tab masuk riwayat peramban; tombol kembali ponsel menutup game atau editor dan kembali ke halaman sebelumnya. Tombol Kembali di dalam game langsung keluar.
 

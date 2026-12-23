@@ -12,7 +12,7 @@ export const FREE = [
   ['Quiz Studio', '/tools/quiz-studio/', 'Kuis Basic dan Connected Apps Script'],
   ['Worksheet Studio', '/tools/worksheet-studio/', 'Lembar kerja interaktif'],
   ['Learning Media Studio', '/tools/learning-media-studio/', 'Media pembelajaran'],
-  ['Game Studio', '/tools/game-studio/', 'Paket Free: semua game 2D, unduh HTML'],
+  ['Game Studio', '/tools/game-studio/', 'Paket Free: semua game 2D, tautan murid'],
   ['SADIRA MANDIRI', '/tools/sadira/#mandiri', 'Antrean rapor di Google Apps Script sendiri'],
 ];
 
