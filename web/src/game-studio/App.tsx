@@ -1,7 +1,7 @@
 import { AturanAktif } from './components/AturanAktif';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Car, Link2, Pencil, Play, Plus, Share2 } from 'lucide-react';
-import { bukaGreenway, HASH_EKSPEDISI, mulaiTugasGreenway, POLA_TUGAS, riwayatTugasGreenway, soalGreenway } from './greenway3d';
+import { BookOpenCheck, Car, Link2, Pencil, Play, Plus } from 'lucide-react';
+import { bukaGreenway, HASH_EKSPEDISI, JUDUL_EKSPEDISI, mulaiTugasGreenway, pasangSoalGreenway, PETUNJUK_EKSPEDISI, POLA_TUGAS, riwayatTugasGreenway, soalGreenway } from './greenway3d';
 import { GameCanvas } from './components/GameCanvas';
 import { SessionSetupModal } from './components/SessionSetupModal';
 import { MulaiEditor, type JalurEditor } from './components/MulaiEditor';
@@ -13,7 +13,7 @@ import { FullscreenGuard } from './components/FullscreenGuard';
 import { readStoredDifficulty, saveStoredDifficulty } from './difficulty';
 import { BIOMES, GAME_TEMPLATES, GENRE_CATALOG } from './templates';
 import { resolveGenre } from './contentAdapter';
-import { genresForTier, minTierLabel, TIER_LABEL } from './access';
+import { bisaNusantara, genresForTier, minTierLabel, TIER_LABEL } from './access';
 import { bisaMandiri, HASH_MURID } from './kirimNilai';
 import {
   buildLevelGameRecord,
@@ -43,6 +43,7 @@ import {
   upsertGame,
 } from './storage';
 import {
+  ApiError,
   createGameApi,
   createRoomApi,
   deleteGameApi,
@@ -190,7 +191,7 @@ export function App() {
   const [campaign, setCampaign] = useState<CampaignSession | null>(null);
   const [editorKind, setEditorKind] = useState<'game' | 'campaign'>('game');
   const [editorMode, setEditorMode] = useState<'manual' | 'prompt'>('manual');
-  const [mulai, setMulai] = useState<{ genre: GameGenre | null } | null>(null);
+  const [mulai, setMulai] = useState<{ genre: GameGenre | 'nusantara' | null } | null>(null);
   const [pendingGame, setPendingGame] = useState<GameRecord | null>(null);
   const [startingSession, setStartingSession] = useState(false);
   const [difficultyPref, setDifficultyPref] = useState<DifficultyLevel>(() => readStoredDifficulty());
@@ -205,7 +206,9 @@ export function App() {
       : appMode;
   const tier: GameTier = freeOnly ? 'free' : appMode === 'local' ? 'pro' : appMode === 'api' && teacherAuthed && quota ? quota.tier : 'free';
   const allowedGenres = genresForTier(tier, quota?.limits.genres);
+  const canNusantara = bisaNusantara(allowedGenres);
   const gameAllowed = (g: GameRecord) => {
+    if (g.config.nusantara && !canNusantara) return false;
     if (!allowedGenres.includes(resolveGenre(g.config, g.genre))) return false;
     return !isCampaignGame(g) || campaignGenres(g).every(x => allowedGenres.includes(x));
   };
@@ -350,6 +353,7 @@ export function App() {
       });
       setApiError('');
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setTeacherAuthed(false);
       setApiError(err instanceof Error ? err.message : 'Gagal memuat data server.');
     }
   }, []);
@@ -448,7 +452,7 @@ export function App() {
   }, [templateList.length]);
   const activeRoomsCount = rooms.filter(r => r.status === 'waiting' || r.status === 'running').length;
 
-  async function handleSaveGame(game: GameRecord) {
+  async function handleSaveGame(game: GameRecord, bagikan = false) {
     if (dataMode === 'api') {
       try {
         const exists = apiGames.some(g => g.id === game.id);
@@ -458,6 +462,7 @@ export function App() {
         setEditingGame(null);
         setTab('library');
         flash('Permainan disimpan ke server.');
+        if (bagikan) setShareGame(game);
       } catch (err) {
         flash(err instanceof Error ? err.message : 'Gagal menyimpan permainan.');
       }
@@ -479,6 +484,7 @@ export function App() {
     setEditingGame(null);
     setTab('library');
     flash('Permainan disimpan di peramban lokal.');
+    if (bagikan) setShareGame(game);
   }
 
   async function handleDeleteGame(gameId: string) {
@@ -824,7 +830,7 @@ export function App() {
       title: `${tpl.name}`,
       subject,
       className,
-      instructions: defaultInstructionsForGenre(tpl.genre),
+      instructions: tpl.config.nusantara ? PETUNJUK_EKSPEDISI : defaultInstructionsForGenre(tpl.genre),
       theme: tpl.theme,
       durationMin: 20,
       status: 'published',
@@ -837,6 +843,11 @@ export function App() {
     setTab('editor');
   }
 
+  function mulaiNusantara() {
+    const tpl = GAME_TEMPLATES.find(t => t.id === 'tpl-nusantara');
+    if (tpl) pakaiTemplate({ ...tpl, id: 'tpl-race-english', name: 'Soal Nusantara', genre: 'quiz-racing', config: { ...tpl.config, nusantara: true } }, 'IPS');
+  }
+
   function pilihJalur(jalur: JalurEditor) {
     const g = mulai?.genre || null;
     setMulai(null);
@@ -846,7 +857,8 @@ export function App() {
       window.setTimeout(() => document.getElementById('gs-katalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
       return;
     }
-    if (g) handleStartGenre(g);
+    if (g === 'nusantara') mulaiNusantara();
+    else if (g) handleStartGenre(g);
     else {
       setEditingGame(null);
       setEditorKind('game');
@@ -1165,8 +1177,8 @@ export function App() {
         )}
         {mulai && (
           <MulaiEditor
-            judul={mulai.genre ? `Buat ${GENRE_CATALOG.find(x => x.id === mulai.genre)?.name || 'game'}` : 'Buat Game Baru'}
-            templateKeterangan={appMode === 'api'
+            judul={mulai.genre === 'nusantara' ? `Edit soal ${JUDUL_EKSPEDISI}` : mulai.genre ? `Buat ${GENRE_CATALOG.find(x => x.id === mulai.genre)?.name || 'game'}` : 'Buat Game Baru'}
+            templateKeterangan={mulai.genre === 'nusantara' ? undefined : appMode === 'api'
               ? 'Buka Library Template di Akun: template per mapel dan kelas, termasuk Sort & Match untuk semua mapel.'
               : 'Pilih dari katalog template siap pakai di halaman Permainan.'}
             onPilih={pilihJalur}
@@ -1229,15 +1241,21 @@ export function App() {
                   </button>
                 ))}
                 <div className="gs-card p-3 hover:border-[#0369a1] transition-colors flex flex-col gap-2 min-w-0 relative">
-                  <a href="/game/greenway-3d/" target="_blank" rel="noopener" className="flex flex-1 flex-col gap-2 min-w-0 text-left">
+                  <a href="/game/greenway-3d/" target="_blank" rel="noopener" onClick={() => pasangSoalGreenway(null)} className="flex flex-1 flex-col gap-2 min-w-0 text-left">
                     <span className="absolute top-2 right-2 rounded-full bg-[#fde047] border border-[#1b216a] px-1.5 py-0.5 text-[9px] font-black text-[#1b216a]">BARU 3D</span>
                     <GenreArt genre="kart-racing" />
                     <span className="font-extrabold text-sm text-[#080b14] break-words">Ekspedisi Nusantara</span>
-                    <span className="text-xs text-zinc-600 line-clamp-2">Petualangan 3D delapan bab: balap kart, candi, sungai, kapal, dan pulau, dengan soal di sepanjang jalan. Tombol mobil di kartu game Kart Racing atau Quiz Racing mengirim soal Anda ke sini.</span>
+                    <span className="text-xs text-zinc-600 line-clamp-2">Petualangan 3D delapan bab: balap kart, candi, sungai, kapal, dan pulau, dengan 159 soal bawaan. {canNusantara ? 'Soalnya bisa Anda ganti lewat editor.' : 'Editor soalnya ada di Paket PRO.'}</span>
                   </a>
+                  {canNusantara && (
+                    <button type="button" onClick={() => setMulai({ genre: 'nusantara' })} className="gs-btn-primary w-full px-2 py-2 text-xs inline-flex items-center justify-center gap-1.5">
+                      <Pencil className="w-4 h-4 shrink-0" />
+                      <span>Edit soal</span>
+                    </button>
+                  )}
                   <button type="button" onClick={() => setShareGame('ekspedisi')} className="gs-btn-secondary w-full px-2 py-2 text-xs inline-flex items-center justify-center gap-1.5">
                     <Link2 className="w-4 h-4 shrink-0" />
-                    <span>Bagikan ke murid</span>
+                    <span>{canNusantara ? 'Bagikan versi bawaan' : 'Bagikan ke murid'}</span>
                   </button>
                 </div>
               </div>
@@ -1247,11 +1265,11 @@ export function App() {
               <p className="min-w-0 break-words">
                 <b>{TIER_LABEL[tier]}</b>
                 {tier === 'free'
-                  ? ': versi mandiri tanpa akun dan tanpa server. Semua game 2D terbuka: Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing, juga Petualangan Dunia dengan level 2D. 1 game tersimpan di peramban ini. Bagikan game lewat satu tautan; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email. Game 3D (Mystery Island 3D dan Kart Racing) khusus paket PRO.'
+                  ? ': versi mandiri tanpa akun dan tanpa server. Semua game 2D terbuka: Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing, juga Petualangan Dunia dengan level 2D. 1 game tersimpan di peramban ini. Bagikan game lewat satu tautan; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email. Ekspedisi Nusantara bisa dimainkan dan dibagikan dengan soal bawaan. Game 3D (Mystery Island 3D dan Kart Racing) dan editor soal Ekspedisi Nusantara khusus paket PRO.'
                   : tier === 'terbatas'
                     ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka dengan tautan tugas di server, tanpa game 3D dan ruang kelas.'
                     : tier === 'pro'
-                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk game 3D Mystery Island 3D dan Kart Racing, serta ruang kelas.')
+                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk game 3D Mystery Island 3D dan Kart Racing, editor soal Ekspedisi Nusantara, serta ruang kelas.')
                       : tier === 'solo'
                         ? ': paket khusus game, semua game untuk permainan mandiri.'
                         : ': paket khusus game, semua game dan ruang kelas bersama.'}
@@ -1333,10 +1351,10 @@ export function App() {
                           style={{ background: isCamp ? 'linear-gradient(135deg, #2e49d9, #1b216a)' : `linear-gradient(135deg, ${gGenre === 'platform' ? biome.accent : gMeta.accent}, #0f172a)` }}
                         >
                           <span className="pointer-events-none absolute -right-3 -bottom-4 rotate-[-5deg] drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]">
-                            <GenreArt genre={isCamp ? 'petualangan' : gGenre} className="w-32 h-24 opacity-95" />
+                            <GenreArt genre={isCamp ? 'petualangan' : g.config.nusantara ? 'kart-racing' : gGenre} className="w-32 h-24 opacity-95" />
                           </span>
                           <span className="relative text-[11px] font-semibold opacity-95 max-w-[68%] break-words">
-                            {isCamp ? `Petualangan Dunia · ${worlds} dunia` : `${gMeta.name} · ${biome.label}`}
+                            {g.config.nusantara ? `${JUDUL_EKSPEDISI} 3D` : isCamp ? `Petualangan Dunia · ${worlds} dunia` : `${gMeta.name} · ${biome.label}`}
                           </span>
                           <h3 className="relative text-base font-extrabold leading-tight line-clamp-2 max-w-[68%] break-words">{g.title}</h3>
                         </div>
@@ -1348,13 +1366,13 @@ export function App() {
                           <div className="flex items-center gap-2 pt-2 border-t border-[#e5e0da]/80">
                             <button
                               type="button"
-                              onClick={() => openSessionSetup(g)}
+                              onClick={() => (g.config.nusantara ? bukaGreenway(g.title, g.config.missions, g.config.aturan) : openSessionSetup(g))}
                               className="gs-btn-primary flex-1 py-2 text-sm inline-flex items-center justify-center gap-1.5"
                             >
                               <Play className="w-4 h-4" />
                               <span>Mainkan</span>
                             </button>
-                            {!isCamp && (gGenre === 'kart-racing' || gGenre === 'quiz-racing') && soalGreenway(g.config.missions).length > 0 && (
+                            {canNusantara && !g.config.nusantara && !isCamp && (gGenre === 'kart-racing' || gGenre === 'quiz-racing') && soalGreenway(g.config.missions).length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => bukaGreenway(g.title, g.config.missions, g.config.aturan)}
@@ -1363,28 +1381,6 @@ export function App() {
                                 title="Main versi 3D (Ekspedisi Nusantara) dengan soal game ini"
                               >
                                 <Car className="w-4 h-4" />
-                              </button>
-                            )}
-                            {dataMode === 'api' && (quota?.limits.links || 0) > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setLinkGame(g)}
-                                className="gs-btn-secondary p-2"
-                                aria-label={`Tautan tugas ${g.title}`}
-                                title="Tautan tugas bertoken"
-                              >
-                                <Share2 className="w-4 h-4" />
-                              </button>
-                            )}
-                            {dataMode === 'local' && (isCamp ? campaignGenres(g).every(bisaMandiri) : bisaMandiri(gGenre)) && (
-                              <button
-                                type="button"
-                                onClick={() => setShareGame(g)}
-                                className="gs-btn-secondary p-2"
-                                aria-label={`Bagikan ${g.title} ke murid`}
-                                title="Bagikan tautan ke murid"
-                              >
-                                <Link2 className="w-4 h-4" />
                               </button>
                             )}
                             <button
@@ -1401,6 +1397,32 @@ export function App() {
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {(g.config.nusantara || (isCamp ? campaignGenres(g).every(bisaMandiri) : bisaMandiri(gGenre))) && (
+                              <button
+                                type="button"
+                                onClick={() => setShareGame(g)}
+                                className="gs-btn-secondary flex-1 basis-36 px-2 py-2 text-xs inline-flex items-center justify-center gap-1.5"
+                                aria-label={`Bagikan ke murid: ${g.title}`}
+                                title="Bagikan tautan ke murid"
+                              >
+                                <Link2 className="w-4 h-4 shrink-0" />
+                                <span>Bagikan ke murid</span>
+                              </button>
+                            )}
+                            {dataMode === 'api' && (quota?.limits.links || 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setLinkGame(g)}
+                                className="gs-btn-secondary flex-1 basis-36 px-2 py-2 text-xs inline-flex items-center justify-center gap-1.5"
+                                aria-label={`Tugas dinilai server: ${g.title}`}
+                                title="Tautan tugas bertoken, nilai masuk ke laporan"
+                              >
+                                <BookOpenCheck className="w-4 h-4 shrink-0" />
+                                <span>Tugas dinilai server</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </article>
@@ -1471,7 +1493,8 @@ export function App() {
                 initialGame={editingGame}
                 onSave={handleSaveGame}
                 onPreview={rec => {
-                  if (dataMode === 'api') {
+                  if (rec.config.nusantara) bukaGreenway(rec.title, rec.config.missions, rec.config.aturan);
+                  else if (dataMode === 'api') {
                     setPlaySession({
                       game: { ...rec, config: { ...rec.config, difficulty: difficultyPref } },
                       mode: 'solo',
@@ -1541,7 +1564,7 @@ export function App() {
 
       {linkGame && (
         <Suspense fallback={null}>
-          <LinkPanel game={linkGame} onClose={() => setLinkGame(null)} />
+          <LinkPanel game={linkGame} boleh3d={canNusantara} onClose={() => setLinkGame(null)} />
         </Suspense>
       )}
 

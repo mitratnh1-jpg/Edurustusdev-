@@ -1,5 +1,6 @@
 import { ringkasAturan } from '../aturanGuru';
 import { AturanGuruEditor } from './AturanGuruEditor';
+import { bisaMandiri } from '../kirimNilai';
 import { useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -9,6 +10,7 @@ import {
   ChevronUp,
   Eye,
   FileSpreadsheet,
+  Link2,
   Plus,
   Save,
   Trash2,
@@ -49,7 +51,7 @@ import { RancangMateri } from './RancangMateri';
 interface AdventureBuilderProps {
   initialGame?: GameRecord | null;
   allowedGenres?: GameGenre[];
-  onSave: (game: GameRecord) => void;
+  onSave: (game: GameRecord, bagikan?: boolean) => void;
   onCancel: () => void;
 }
 
@@ -309,7 +311,9 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
     });
   }
 
-  function handleSave() {
+  const bisaDibagikan = campaign.worlds.every(w => w.levels.every(l => bisaMandiri(l.genre)));
+
+  function handleSave(bagikan = false) {
     if (title.trim().length < 3) {
       setError('Judul kampanye minimal 3 karakter.');
       return;
@@ -328,7 +332,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
       return;
     }
     setError('');
-    onSave(buildDraftRecord());
+    onSave(buildDraftRecord(), bagikan);
   }
 
   if (!dipilih) {
@@ -410,9 +414,19 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
             <Eye className="w-4 h-4" />
             <span>Pratinjau Peta</span>
           </button>
+          {bisaDibagikan && (
+            <button
+              type="button"
+              onClick={() => handleSave(true)}
+              className="gs-btn-secondary min-h-[44px] px-3.5 text-sm inline-flex items-center gap-1.5"
+            >
+              <Link2 className="w-4 h-4" />
+              <span>Simpan dan bagikan ke murid</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={handleSave}
+            onClick={() => handleSave()}
             className="gs-btn-primary min-h-[44px] px-4 text-sm inline-flex items-center gap-1.5"
           >
             <Save className="w-4 h-4" />

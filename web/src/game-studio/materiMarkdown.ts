@@ -14,7 +14,7 @@ export interface RancanganMateri {
 const bersih = (v: string, n: number) => v.replace(/<[^>]*>/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const uid = (p: string, i: number) => `${p}${i + 1}-${Math.random().toString(36).slice(2, 7)}`;
 
-export type JenisPrompt = GameGenre | 'petualangan';
+export type JenisPrompt = GameGenre | 'petualangan' | 'nusantara';
 
 type Label = 'Istilah' | 'Kategori' | 'Petunjuk' | 'Pembahasan' | 'Prasyarat' | 'Penjelasan konsep' | 'Penguatan';
 
@@ -28,6 +28,7 @@ const LABEL: Record<JenisPrompt, Label[]> = {
   'mystery-island-3d': ['Istilah', 'Pembahasan', ...BANTUAN],
   'kart-racing': ['Istilah', 'Pembahasan', ...BANTUAN],
   petualangan: ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan', ...BANTUAN],
+  nusantara: ['Istilah', 'Pembahasan', ...BANTUAN],
 };
 
 const CONTOH_SOAL: { tanya: string; opsi: string[]; benar: number; kelompok: string; isi: Record<Label, string> }[] = [
@@ -105,6 +106,12 @@ const ALUR: Record<JenisPrompt, string[]> = {
     'Game: Mystery Island 3D (murid menjelajah pulau dan membuka gerbang dengan menjawab soal).',
     'Istilah dipakai sebagai nama gerbang atau tugu (1 sampai 3 kata).',
     'Urutkan dari mudah ke sulit.',
+  ],
+  nusantara: [
+    'Game: Ekspedisi Nusantara 3D (petualangan delapan bab: balap kart, candi, sungai, kapal, dan pulau; soal muncul acak di sepanjang jalan).',
+    'Soal pendek, paling banyak 20 kata. Pilihan jawaban paling banyak 5 kata.',
+    'Setiap soal harus bisa dijawab sendiri tanpa bergantung pada soal lain karena urutannya diacak.',
+    'Istilah adalah label topik singkat (1 sampai 3 kata) dan tidak boleh berisi jawaban.',
   ],
   petualangan: [
     'Game: Petualangan Dunia (soal dibagi otomatis ke beberapa dunia berurutan; dunia awal mudah, dunia akhir paling menantang).',

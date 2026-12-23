@@ -106,11 +106,13 @@ const hashDari = u => u.slice(u.indexOf('#'));
 {
   const url = await M.buatTautanEkspedisi(guru);
   const hash = hashDari(url);
-  ok(JSON.stringify(M.bacaTautanEkspedisi(hash)) === JSON.stringify(guru) && url.length < 600, 'tautan game 3D membawa tujuan nilai dan tetap pendek');
-  ok(M.bacaTautanEkspedisi('#ekspedisi') && !M.adaJalur(M.bacaTautanEkspedisi('#ekspedisi')), 'tanpa tautan guru, murid memilih penerima sendiri');
+  ok(JSON.stringify(M.bacaTautanEkspedisi(hash)) === JSON.stringify({ kirim: guru, kuis: null }) && url.length < 600, 'tautan game 3D membawa tujuan nilai dan tetap pendek');
+  ok(M.bacaTautanEkspedisi('#ekspedisi') && !M.adaJalur(M.bacaTautanEkspedisi('#ekspedisi').kirim), 'tanpa tautan guru, murid memilih penerima sendiri');
   ok(['#ekspedisi=', '#ekspedisix', '#ekspedisi=z.@@', `#ekspedisi=${b64({ v: 1 })}`, `#ekspedisi=${b64({ v: 9, c: {} })}`, `#ekspedisi=${'A'.repeat(5000)}`].every(h => M.bacaTautanEkspedisi(h) === null), 'tautan 3D rusak ditolak');
   gudang.set('edu.greenway.tugas', 'x');
-  ok(M.mainEkspedisi(hash, 'Ani', '7A') && tuju === '/game/greenway-3d/' && !gudang.has('edu.greenway.tugas') && M.pemainEkspedisi().nama === 'Ani', 'identitas disimpan di tab murid lalu game dibuka');
+  gudang.set('edu.greenway.kuis', 'soal lama');
+  ok(await M.mainEkspedisi(hash, 'Ani', '7A') && tuju === '/game/greenway-3d/' && !gudang.has('edu.greenway.tugas') && M.pemainEkspedisi().nama === 'Ani', 'identitas disimpan di tab murid lalu game dibuka');
+  ok(!gudang.has('edu.greenway.kuis'), 'tautan versi bawaan membuang soal lama di perangkat');
   ok(M.hasilEkspedisi() === null, 'belum ada hasil sebelum soal dijawab');
 
   const mulaiGame = async (isi = {}) => {
@@ -138,6 +140,30 @@ const hashDari = u => u.slice(u.indexOf('#'));
     const b = await mulaiGame({ 'edu.greenway.kirim': JSON.stringify({ kembali }) });
     b.gw.kirimNilai();
     ok(b.keluar.href === '/' && tuju === '/tools/game-studio/#ekspedisi', `alamat kembali asing ditolak: ${kembali.slice(0, 20)}`);
+  }
+  {
+    const soal = Array.from({ length: 25 }, (_, i) => ({ ...T.config.missions[i % T.config.missions.length], id: `n${i}`, prompt: `Soal ke-${i + 1}: ${'uraian panjang '.repeat(12)}`, explanation: 'Pembahasan. '.repeat(15) }));
+    const set = { ...game, title: 'Pahlawan Daerah', config: { ...T.config, nusantara: true, missions: soal, aturan: { mainUlang: 'dibatasi' } } };
+    const panjang = hashDari(await M.buatTautanEkspedisi(guru, set));
+    const d = M.bacaTautanEkspedisi(panjang);
+    ok(d.kuis.judul === 'Pahlawan Daerah' && d.kuis.missions.length === 20 && d.kuis.aturan.mainUlang === 'dibatasi' && d.kirim.wa === guru.wa, 'tautan editor Nusantara membawa soal, aturan, dan tujuan nilai');
+    ok(d.kuis.missions.every((m, i) => m.prompt === soal[i].prompt.trim() && m.correctIndex === soal[i].correctIndex && JSON.stringify(m.options) === JSON.stringify(soal[i].options)), 'soal dan kunci sama dengan isi editor');
+    ok(await M.mainEkspedisi(panjang, 'Ani', '7A'), 'murid memulai dari tautan berisi soal');
+    const kuis = JSON.parse(gudang.get('edu.greenway.kuis'));
+    ok(kuis.judul === 'Pahlawan Daerah' && kuis.soal.length === 20 && kuis.aturan.mainUlang === 'dibatasi', 'soal guru dipasang ke game 3D');
+    const g = await mulaiGame();
+    ok(g.gw.dariGuru() === 1 && g.keluar.href.length < 700, 'alamat kembali tetap pendek walau tautan soal panjang');
+    const pendek = g.keluar.href.slice(g.keluar.href.indexOf('#'));
+    ok(M.hashLengkap(pendek) === panjang && M.hashLengkap('#ekspedisi') === '#ekspedisi', 'halaman hasil memakai lagi tautan guru yang lengkap');
+    ok(M.bacaTautanEkspedisi(pendek) === null, 'alamat kembali tanpa catatan tab tidak diam-diam memakai soal bawaan');
+    const jahat = { v: 1, c: {}, k: { t: '\u202e<b>Judul</b>', m: [{ prompt: '\u202eApa?', options: ['A\u0000', 'B'], correctIndex: 9, jahat: 1 }, { prompt: 'x' }, 5, { prompt: 'Sah atau tidak?', options: ['Ya', 'Bukan'], correctIndex: 1 }] } };
+    const bersih = M.bacaTautanEkspedisi(`#ekspedisi=${b64(jahat)}`).kuis;
+    ok(bersih.missions.length === 2 && bersih.missions[0].correctIndex === 1 && bersih.missions[0].options[0] === 'A' && !('jahat' in bersih.missions[0]) && !bersih.judul.includes('\u202e'), 'isi tautan Nusantara dibersihkan dan soal rusak dibuang');
+    ok([{ m: [] }, { t: 'x' }, 7, { m: 'x' }].every(k => M.bacaTautanEkspedisi(`#ekspedisi=${b64({ v: 1, c: {}, k })}`) === null), 'tautan soal yang rusak ditolak, bukan diganti soal bawaan');
+    const enam = { ...game, genre: 'sort-match', config: { ...T.config, genre: 'sort-match', missions: [], sortCategories: ['A', 'B', 'C', 'D', 'E', 'F'], sortItems: [0, 1, 2, 3, 4, 5].map(i => ({ id: `s${i}`, label: `Kartu ${i}`, categoryIndex: i, points: 100 })) } };
+    const s = M.bacaTautanMurid(hashDari(await M.buatTautanMurid(enam, guru))).game.config;
+    ok(s.sortCategories.length === 6 && s.sortItems.at(-1).categoryIndex === 5, 'enam kategori Sort & Match utuh di tautan walau tanpa soal cadangan');
+    ok(M.rapikanDataMurid({ v: 1, g: 'sort-match', m: [], sc: ['A'], si: [] }) === null && M.rapikanDataMurid({ v: 1, g: 'platform', m: [] }) === null, 'tautan tanpa isi tetap ditolak');
   }
   const t = await mulaiGame({ 'edu.greenway.kirim': JSON.stringify({ kembali: `/tools/game-studio/${hash}` }), 'edu.greenway.tugas': JSON.stringify({ token: 'a'.repeat(40), soal: [{ id: 'a' }], dijawab: {}, kembali: `/tools/game-studio/#tugas=${'b'.repeat(32)}&versi=3d` }) });
   gudang.delete('edu.greenway.hasil');

@@ -173,6 +173,7 @@ export interface GameConfig {
   difficulty?: DifficultyLevel;
   campaign?: CampaignConfig;
   aturan?: Partial<AturanGuru>;
+  nusantara?: boolean;
 }
 
 export interface GameTemplate {

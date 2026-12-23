@@ -5,7 +5,7 @@ export type JalurEditor = 'manual' | 'prompt' | 'template';
 
 interface MulaiEditorProps {
   judul: string;
-  templateKeterangan: string;
+  templateKeterangan?: string;
   onPilih: (jalur: JalurEditor) => void;
   onTutup: () => void;
 }
@@ -37,7 +37,7 @@ export function MulaiEditor({ judul, templateKeterangan, onPilih, onTutup }: Mul
           </button>
         </div>
         <div className="grid gap-2.5">
-          {JALUR.map(({ id, nama, ket, Ikon }, i) => (
+          {JALUR.filter(j => j.id !== 'template' || templateKeterangan).map(({ id, nama, ket, Ikon }, i) => (
             <button key={id} ref={i === 0 ? pertama : undefined} type="button" onClick={() => onPilih(id)} className="gs-card p-3 text-left hover:border-[#0369a1] transition-colors flex items-start gap-3 min-w-0">
               <span className="w-9 h-9 rounded-xl bg-[#e0f2fe] text-[#0369a1] inline-flex items-center justify-center shrink-0"><Ikon className="w-4 h-4" /></span>
               <span className="min-w-0">
