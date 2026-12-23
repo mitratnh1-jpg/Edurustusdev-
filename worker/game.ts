@@ -13,7 +13,7 @@ type SoalBantuRaw = { prompt: string; options: string[]; correctIndex: number };
 type CampaignLevelRaw = { levelId: string; title: string; missionBrief: string; genre: GameGenre; questionIds: string[]; difficulty?: string; rewardStars: number; sortMode?: SortMode; raceVehicle?: RaceVehicle; escapeLives?: number; isFinalMission?: boolean };
 type CampaignWorldRaw = { worldId: string; order: number; title: string; description: string; themeId: string; gameTheme: string; accent: string; missionGoal: string; unlockRule: { type: string; minPct?: number }; reward: { badgeTitle: string; bonusStars: number; icon: string }; levels: CampaignLevelRaw[] };
 type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; pack?: string; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
-type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang'; campaign?: CampaignRaw; aturan?: Row };
+type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang'; campaign?: CampaignRaw; aturan?: Row; nusantara?: true };
 
 const GENRES = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing']);
 const SORT_MODES = new Set(['classic', 'timed', 'challenge']);
@@ -131,6 +131,7 @@ const genresOf = (configJson: string): GameGenre[] => {
     const out = new Set<GameGenre>([GENRES.has(String(c?.genre || '')) ? String(c.genre) as GameGenre : 'platform']);
     const worlds = Array.isArray((c?.campaign as Row | undefined)?.worlds) ? (c.campaign as Row).worlds as Row[] : [];
     for (const w of worlds) for (const l of Array.isArray(w?.levels) ? w.levels as Row[] : []) if (GENRES.has(String(l?.genre || ''))) out.add(String(l.genre) as GameGenre);
+    if (c?.nusantara === true) out.add('kart-racing');
     return Array.from(out);
   } catch {
     return ['platform'];
@@ -244,7 +245,7 @@ const genreDenied = (limit: TierLimit, tier: GameTier, genre: GameGenre) => limi
   : json({ error: 'upgrade', detail: genre === 'mystery-island-3d'
     ? `Mystery Island 3D hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
     : genre === 'kart-racing'
-    ? `Kart Racing hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
+    ? `Kart Racing dan editor Ekspedisi Nusantara hanya untuk Paket PRO dan Paket Khusus Game. Paket Anda: ${TIER_NAME[tier]}.`
     : `Jenis game ini tidak termasuk ${TIER_NAME[tier]}. Game 3D (Mystery Island 3D, Kart Racing) khusus Paket PRO.` }, 402);
 
 const SETTING_TTL_MS = 30_000;
@@ -340,7 +341,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
   const obj = raw as Row;
   const genre: GameGenre = GENRES.has(String(obj.genre || '')) ? (String(obj.genre) as GameGenre) : 'platform';
   const theme = THEMES.has(String(obj.theme || fallbackTheme)) ? String(obj.theme || fallbackTheme) : 'hutan';
-  const worldWidth = Math.max(1600, Math.min(3600, Math.round(Number(obj.worldWidth) || 2200)));
+  const worldWidth = Math.max(1600, Math.min(12000, Math.round(Number(obj.worldWidth) || 2200)));
   const mList = Array.isArray(obj.missions) ? obj.missions : [];
   if (genre !== 'sort-match' && (mList.length < 1 || mList.length > 20)) return { ok: false, err: 'Jumlah misi harus antara 1 sampai 20.' };
   if (mList.length > 20) return { ok: false, err: 'Jumlah misi maksimal 20.' };
@@ -436,6 +437,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
     ...(sortCategories.length ? { sortMode, sortCategories, sortItems } : {}),
     ...(genre === 'mystery-escape' ? { escapeLives } : {}),
     ...(genre === 'quiz-racing' ? { raceVehicle } : {}),
+    ...(genre === 'quiz-racing' && obj.nusantara === true ? { nusantara: true as const } : {}),
     ...(genre === 'mystery-island-3d' ? { islandQuality } : {}),
     ...(campaign ? { campaign } : {}),
     ...(aturan ? { aturan } : {}),

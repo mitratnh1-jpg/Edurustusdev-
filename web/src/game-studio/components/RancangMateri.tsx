@@ -9,6 +9,7 @@ const NAMA_ALUR: Record<JenisPrompt, string> = {
   'mystery-island-3d': 'Mystery Island 3D',
   'kart-racing': 'Kart Racing',
   petualangan: 'Petualangan Dunia',
+  nusantara: 'Ekspedisi Nusantara 3D',
 };
 
 interface RancangMateriProps {

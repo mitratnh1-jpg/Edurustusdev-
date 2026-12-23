@@ -17,15 +17,15 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 | --- | --- | --- | --- | ---: | ---: | --- |
 | Paket Free | `free` | Tanpa akun, atau akun tanpa hak akses aktif | Semua game 2D (Adventure Quest, Sort & Match, Mystery Escape, Quiz Racing) dan Petualangan Dunia dengan level 2D; game 3D tidak | 1 (di peramban) | Tanpa server | Tidak |
 | Paket PRO | `terbatas` (PRO Terbatas) | PRO Gratis (`entitlement.trial = true`) | 4 game 2D | 2 | 30 | Tidak |
-| Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk game 3D Mystery Island 3D dan Kart Racing | 10 | 600 | 40 murid, 1 ruang, 90 menit, 4 sesi kelas per bulan |
+| Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk game 3D Mystery Island 3D dan Kart Racing, serta editor soal Ekspedisi Nusantara | 10 | 600 | 40 murid, 1 ruang, 90 menit, 4 sesi kelas per bulan |
 | Paket Khusus Game | `solo` (Paket Game Solo) | Fitur `game_studio_solo` (plan `gamesolo`) | Semua | 5 | 300 | Tidak |
 | Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 40 murid, 1 ruang, 90 menit, 20 sesi kelas per bulan (belum dijual) |
 
 - **Paket Free tidak memakai server.** Tanpa token akun dan petunjuk ruang kerja PRO (`localStorage edu.ruang` berisi `game-studio`), `App.tsx` langsung masuk mode Free dan tidak memanggil `/api/game/*` sama sekali (termasuk probe `templates`). Semua game 2D tampil sebagai game (ditambah kartu Petualangan Dunia yang levelnya semua Quiz Racing), maks. 1 game, tersimpan di localStorage. Game contoh (`demo-*`) tidak dihitung dan diganti saat Free menyimpan game pertamanya. Di server, tingkat `free` ditolak untuk semua permintaan tulis (402) dan batasnya 0 game, 0 sesi, jadi akun tanpa PRO pun tidak menulis ke D1.
 - **Halaman Free berisi game 2D dan tanpa harga.** (Sejak migrasi `0044_game_studio_free_2d.sql` Free membuka keempat game 2D; game 3D tetap PRO. Panduan 5 langkah `TutorialFree` tampil di halaman Free.) Pada tingkat `free` (`tier === 'free'` di `App.tsx`) tab **Paket** tidak ditampilkan dan tidak bisa dirender, sehingga tidak ada harga, perbandingan paket, atau daftar game paket lain. Kartu Pilih Game, filter, Katalog Template, pilihan Jenis Permainan, teks Editor, kolom Petunjuk dan Kategori Konsep (khusus game lain), serta prompt AI di Rancang Cepat semuanya hanya memuat Quiz Racing. Petualangan Dunia muncul di Free dengan semua level dipaksa Quiz Racing (`allowedGenres` Free hanya `quiz-racing`). Tab Paket tetap ada untuk PRO Terbatas ke atas, dan kartu Paket Free di sana tidak memuat harga.
-- **Template game siap main** (`web/src/game-studio/templateMisi.ts`, dipakai `templates.ts`): kesembilan template berisi 8 pos misi bermateri (matematika, bahasa Inggris, kelistrikan SMK, sains lab, budaya Nusantara, escape lab, racing bahasa Inggris, pulau 3D) dengan pilihan unik, kunci tersebar, dan pembahasan; Sort & Match berisi 10 item dan 4 misi kategori jaringan. Posisi `x` diatur `susunMisi()` dan lebar dunia `lebarDunia()` (maks. 3600) agar tetap dalam batas klem server (`worldWidth` 1600–3600, `x` 240 sampai `worldWidth - 260`). Isi misi hanya ada di klien; D1 `edu_game_templates` cukup tema dan lebar dunia. Uji: `npm run test:template`.
+- **Template game siap main** (`web/src/game-studio/templateMisi.ts`, dipakai `templates.ts`): kesembilan template berisi 8 pos misi bermateri (matematika, bahasa Inggris, kelistrikan SMK, sains lab, budaya Nusantara, escape lab, racing bahasa Inggris, pulau 3D) dengan pilihan unik, kunci tersebar, dan pembahasan; Sort & Match berisi 10 item dan 4 misi kategori jaringan. Posisi `x` diatur `susunMisi()` dan lebar dunia `lebarDunia()` (maks. 3600) agar tetap dalam batas klem server (`worldWidth` 1600–12000, `x` 240 sampai `worldWidth - 260`). Isi misi hanya ada di klien; D1 `edu_game_templates` cukup tema dan lebar dunia. Uji: `npm run test:template`.
 - **Kirim nilai Paket Free** (`web/src/game-studio/kirimNilai.ts`, `components/SharePanel.tsx`, `components/StudentLinkView.tsx`):
-  - Guru menekan ikon tautan di kartu game, mengisi jalur kirim (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menyalin tautan murid. Jalur kirim disimpan di `localStorage rutusdev.game-studio.kirim.v1`.
+  - Guru menekan **Bagikan ke murid** di kartu game atau editor, mengisi jalur kirim (WhatsApp guru, grup WhatsApp, email, URL Apps Script `/exec`), lalu menyalin tautan murid. Jalur kirim disimpan di `localStorage rutusdev.game-studio.kirim.v1`.
   - Tautan berbentuk `/tools/game-studio/#main=z.<JSON terkompres, base64url>`. Bagian `#` tidak pernah dikirim ke server. Isi tautan disanitasi ulang saat dibuka (genre 2D apa saja lewat kunci `g` beserta konfigurasinya: `ww`, `st` bintang Adventure, `sm`/`sc`/`si` Sort & Match, `el` nyawa Escape; data lama tanpa `g` dibaca sebagai Quiz Racing; maks. 20 soal, teks dipotong, jalur kirim divalidasi dengan `normWa`, `normEmail`, `normGrup`, `urlExec` dari `perangkat-ajar/materi/utils/kirimHasil.ts`).
   - Murid mengisi nama dan kelas, bermain, lalu mengirim ringkasan: ke Spreadsheet guru (POST `rutus-game-submit` ke Apps Script milik guru, kode dari tombol "Salin kode Apps Script"; Apps Script menolak isian berbentuk rumus dan kiriman ganda), WhatsApp guru, grup WhatsApp, atau email. Ringkasan mencatat percobaan ke berapa.
   - Kunci jawaban ikut di tautan dan nilai dihitung di perangkat murid, jadi jalur ini untuk latihan, bukan ujian.
@@ -43,17 +43,27 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 
 Game tidak lagi diunduh sebagai berkas HTML. Murid dan guru bermain di situs. Berkas yang dulu sudah diunduh tetap bisa dipakai karena isinya mandiri.
 
-- Guru menekan ikon tautan di kartu game (atau **Bagikan ke murid** di kartu Ekspedisi Nusantara), mengisi tujuan nilai, lalu menekan **Salin tautan murid** atau **Tampilkan kode QR**.
+- Guru menekan **Bagikan ke murid** di kartu game, atau **Simpan dan bagikan ke murid** di editor, mengisi tujuan nilai, lalu menekan **Salin tautan murid** atau **Tampilkan kode QR**.
 - Halamannya selalu satu: `/tools/game-studio/`. Soal dan tujuan nilai ada setelah tanda `#`, yang tidak pernah dikirim peramban ke server. Tidak ada tabel, API, atau halaman baru.
 - Isi tautan dikompres di peramban guru (`padat.ts`: `CompressionStream`, ditandai `z.`). Game 8 soal turun dari sekitar 4.200 menjadi 1.800 karakter sehingga muat di kode QR (batas `MAKS_QR` 2.300). Pembukanya ditulis sendiri dan bekerja di peramban lama. Tautan lama tanpa `z.` tetap terbuka.
+- Tombolnya tampil di semua paket untuk game 2D, Petualangan Dunia 2D, dan soal Ekspedisi Nusantara. Akun dengan jatah tautan juga punya **Tugas dinilai server**: token, batas murid, dan nilai resmi di laporan.
 - Bila guru mengubah soal atau tujuan nilai, tautannya berubah dan harus dibagikan ulang.
 
 | Tautan | Isi | Halaman murid |
 | --- | --- | --- |
 | `#main=…` | Soal game 2D dan tujuan nilai | `StudentLinkView.tsx` |
-| `#ekspedisi=…` | Tujuan nilai untuk game 3D (soal memakai kuis Nusantara bawaan) | `EkspedisiMuridView.tsx` |
+| `#ekspedisi=…` | Tujuan nilai untuk game 3D, dan soal guru bila dibuat di editor PRO (kunci `k`; tanpa `k` memakai kuis bawaan) | `EkspedisiMuridView.tsx` |
 | `#ekspedisi` | Kosong; murid memilih penerima sendiri | `EkspedisiMuridView.tsx` |
 | `#tugas=…` | Token tugas PRO, dinilai server | `TugasView.tsx` |
+
+### Editor soal Ekspedisi Nusantara (PRO)
+
+- Keputusan pemilik (23 Desember 2026): hanya guru PRO yang bisa mengubah soal game Nusantara. Paket Free dan PRO Terbatas memainkan dan membagikan versi bawaan saja, jadi tombol mobil "Main versi 3D" juga tidak tampil di sana.
+- Guru membuka **Edit soal** di kartu Ekspedisi Nusantara, atau memilih Ekspedisi Nusantara 3D di Jenis Permainan. Editornya `EditorView.tsx` yang sama, tanpa isian yang tidak dipakai game 3D. Tersedia isi manual dan prompt AI, paling banyak 20 soal. **Coba di game 3D** membuka game dengan soal yang sedang ditulis.
+- Tersimpan di akun sebagai game Quiz Racing dengan penanda `nusantara: true` di `config_json`, jadi tidak perlu migrasi D1. `sanitizeConfig` hanya menerima nilai `true` pada Quiz Racing. `genresOf` menghitungnya sebagai game khusus PRO (`kart-racing`), sehingga simpan, tautan, dan sesi ditolak bila paketnya tidak cukup.
+- Tautan statisnya memuat soal. Halaman murid memasang soal ke `edu.greenway.kuis`, sedangkan tautan versi bawaan dan kartu game menghapus kunci itu supaya soal lama tidak ikut terpakai.
+- Alamat kembali untuk game dibuat pendek, dan tautan lengkapnya disimpan di `sessionStorage` (`penuh` di `edu.greenway.kirim`). `mulai.js` di game tidak perlu diubah.
+- Pembatasan paket dijaga server untuk simpan dan tugas. Tautan statis tidak lewat server, jadi isinya tidak bisa diperiksa paketnya saat murid membuka.
 
 ### Pengamanan
 

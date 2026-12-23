@@ -112,7 +112,7 @@ Bonus podium hanya berlaku untuk game Kart Racing dan balapan pertama yang seles
 
 ## Kirim nilai ke guru (tanpa server)
 
-1. Guru membagikan tautan `#ekspedisi=…` dari kartu Ekspedisi Nusantara di Game Studio (lihat `docs/GAME-STUDIO.md`, bagian "Bagikan ke murid").
+1. Guru membagikan tautan `#ekspedisi=…` dari kartu Ekspedisi Nusantara atau dari editor soalnya (PRO) di Game Studio (lihat `docs/GAME-STUDIO.md`, bagian "Bagikan ke murid").
 2. Murid mengisi nama dan kelas, melihat tujuan nilai, lalu bermain. Nama, kelas, dan alamat kembali disimpan di `sessionStorage` `edu.greenway.kirim`.
 3. Setiap kemajuan disimpan, `Petualangan.kabari_web()` memanggil `gw.catatNilai(tepat, dibantu, bab)`. `mulai.js` menyimpannya di `sessionStorage` `edu.greenway.hasil`.
 4. Tombol merah **Keluar**, atau **Kirim nilai ke guru** di penghargaan akhir dan Balai Kampung, membuka halaman Game Studio yang berisi hasil dan tombol kirim.

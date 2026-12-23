@@ -1,24 +1,29 @@
 import { ringkasAturan } from '../aturanGuru';
 import { AturanGuruEditor } from './AturanGuruEditor';
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Play, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Link2, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { RancangMateri } from './RancangMateri';
 import { BIOMES, buildAutoStars, GAME_TEMPLATES, GENRE_CATALOG, VEHICLE_OPTIONS } from '../templates';
 import { missionsToSortDraft, resolveGenre } from '../contentAdapter';
 import { rapikanMisiRemedial, remedialBelumLengkap } from '../remedial';
 import { BantuanBelajarEditor } from './BantuanBelajarEditor';
 import { makeId, sanitizeText } from '../storage';
+import { bisaNusantara } from '../access';
+import { bisaMandiri } from '../kirimNilai';
+import { JUDUL_EKSPEDISI, PETUNJUK_EKSPEDISI } from '../greenway3d';
 import type { GameGenre, GameRecord, GameTheme, Mission, MissionKind, RaceVehicle, SortItem, SortMode } from '../types';
 
 interface EditorViewProps {
   initialGame: GameRecord | null;
-  onSave: (game: GameRecord) => void;
+  onSave: (game: GameRecord, bagikan?: boolean) => void;
   onPreview: (game: GameRecord) => void;
   onDelete?: (gameId: string) => void;
   onCancel: () => void;
   allowedGenres: GameGenre[];
   mode?: 'manual' | 'prompt';
 }
+
+const MAKS_POS = 20;
 
 function daftarNama(names: string[]): string {
   if (names.length <= 1) return names[0] || '';
@@ -43,7 +48,9 @@ function makeBlankMission(index: number, worldWidth: number): Mission {
 
 export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel, allowedGenres, mode = 'manual' }: EditorViewProps) {
   const genreList = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
-  const hanyaBalap = allowedGenres.every(g => g === 'quiz-racing');
+  const bolehNusantara = bisaNusantara(allowedGenres);
+  const [nusantara, setNusantara] = useState(bolehNusantara && Boolean(initialGame?.config.nusantara));
+  const hanyaBalap = nusantara || allowedGenres.every(g => g === 'quiz-racing');
   const tplList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
   const baseTpl = tplList[0] || GAME_TEMPLATES[0];
   const [id] = useState(initialGame?.id || makeId('g'));
@@ -84,8 +91,16 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  function pilihNusantara() {
+    setNusantara(true);
+    setGenre('quiz-racing');
+    setInstructions(PETUNJUK_EKSPEDISI);
+  }
+
   function switchGenre(nextGenre: GameGenre) {
+    setNusantara(false);
     setGenre(nextGenre);
+    if (instructions === PETUNJUK_EKSPEDISI) setInstructions('Jawab semua soal dengan teliti.');
     if (nextGenre === 'sort-match' && sortItems.length === 0 && missions.length > 0) {
       const draft = missionsToSortDraft(missions);
       setSortCategories(draft.categories);
@@ -101,6 +116,8 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
       setInstructions('Jelajahi lima kawasan pulau Nusantara 3D, selesaikan pos misi dan teka-teki untuk membuka gerbang, lalu capai peti harta di puncak mercusuar.');
     }
   }
+
+  const maksTanya = nusantara ? 300 : 320;
 
   function buildRecord(): GameRecord | null {
     const cleanTitle = sanitizeText(title, 80);
@@ -145,7 +162,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
     const placedMissions = missions.map((m, i) => ({
       ...rapikanMisiRemedial(m),
       title: sanitizeText(m.title, 60) || `Pos ${i + 1}`,
-      prompt: sanitizeText(m.prompt, 320),
+      prompt: sanitizeText(m.prompt, maksTanya),
       options: m.kind === 'tf'
         ? ['Benar', 'Salah']
         : m.options.map(o => sanitizeText(o, 120)).filter(Boolean).slice(0, 4),
@@ -197,6 +214,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
         escapeLives: safeLives,
         raceVehicle,
         islandQuality,
+        ...(nusantara ? { nusantara: true } : {}),
         ...(ringkasAturan(aturan) ? { aturan: ringkasAturan(aturan) } : {}),
       },
       createdAt: initialGame?.createdAt || now,
@@ -230,10 +248,12 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-extrabold text-[#080b14]">
-            {initialGame ? 'Ubah Permainan' : 'Buat Permainan Baru'}
+            {nusantara ? `Editor ${JUDUL_EKSPEDISI}` : initialGame ? 'Ubah Permainan' : 'Buat Permainan Baru'}
           </h2>
           <p className="text-sm text-zinc-600">
-            {genreList.length > 1
+            {nusantara
+              ? 'Soal Anda menggantikan kuis bawaan di kedelapan bab game 3D.'
+              : genreList.length > 1
               ? `Satu bank materi dapat dimainkan sebagai ${daftarNama(genreList.map(gc => gc.name))}.`
               : `Isi bank materi, lalu mainkan sebagai ${genreList[0]?.name || 'Quiz Racing'}.`}
           </p>
@@ -251,8 +271,21 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
             className="gs-btn-secondary px-4 py-2 text-sm inline-flex items-center gap-1.5"
           >
             <Play className="w-4 h-4" />
-            <span>Pratinjau</span>
+            <span>{nusantara ? 'Coba di game 3D' : 'Pratinjau'}</span>
           </button>
+          {(nusantara || bisaMandiri(genre)) && (
+            <button
+              type="button"
+              onClick={() => {
+                const rec = buildRecord();
+                if (rec) onSave(rec, true);
+              }}
+              className="gs-btn-secondary px-4 py-2 text-sm inline-flex items-center gap-1.5"
+            >
+              <Link2 className="w-4 h-4" />
+              <span>Simpan dan bagikan ke murid</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -275,7 +308,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
 
       {mode === 'prompt' && <RancangMateri
         terbuka
-        genre={genre}
+        genre={nusantara ? 'nusantara' : genre}
         subject={subject}
         className={className}
         onSubject={setSubject}
@@ -306,7 +339,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {genreList.map(gc => {
-            const active = genre === gc.id;
+            const active = !nusantara && genre === gc.id;
             return (
               <button
                 key={gc.id}
@@ -326,6 +359,23 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
               </button>
             );
           })}
+          {bolehNusantara && (
+            <button
+              type="button"
+              onClick={pilihNusantara}
+              className={`rounded-xl border p-3 text-left transition-colors ${
+                nusantara
+                  ? 'border-[#080b14] bg-[#080b14] text-white'
+                  : 'border-[#e5e0da] bg-[#fcfbfa] text-[#080b14] hover:border-[#0369a1]'
+              }`}
+            >
+              <span className="block w-8 h-1 rounded-full mb-2" style={{ background: nusantara ? '#38bdf8' : '#1b216a' }} />
+              <span className="block text-sm font-extrabold">{JUDUL_EKSPEDISI} 3D</span>
+              <span className={`block text-xs mt-1 ${nusantara ? 'text-zinc-300' : 'text-zinc-600'}`}>
+                Petualangan delapan bab: kart, candi, sungai, kapal, dan pulau
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -337,6 +387,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
             <input
               id="gs-title"
               className="gs-input"
+              maxLength={80}
               placeholder="Contoh: Latihan Pecahan Kelas VII"
               value={title}
               onChange={e => setTitle(e.target.value)}
@@ -361,6 +412,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
               onChange={e => setClassName(e.target.value)}
             />
           </div>
+          {!nusantara && <>
           <div>
             <label className="block text-xs font-semibold text-zinc-700 mb-1" htmlFor="gs-theme">Latar Dunia</label>
             <select
@@ -395,6 +447,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
               onChange={e => setInstructions(e.target.value)}
             />
           </div>
+          </>}
           {genre === 'mystery-escape' && (
             <div>
               <label className="block text-xs font-semibold text-zinc-700 mb-1" htmlFor="gs-lives">Energi Penyelidikan (berkurang saat salah, pulih setelah memperkuat konsep)</label>
@@ -409,7 +462,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
               />
             </div>
           )}
-          {genre === 'quiz-racing' && (
+          {genre === 'quiz-racing' && !nusantara && (
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-zinc-700 mb-1" htmlFor="gs-vehicle">Kendaraan Default</label>
               <select
@@ -602,22 +655,24 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
       <div className="gs-kartu-biru p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-bold">Bank Materi / Pos Misi ({missions.length})</h3>
+            <h3 className="text-base font-bold">Bank Materi / Pos Misi ({missions.length}/{MAKS_POS})</h3>
             <p className="text-xs text-zinc-600">
-              {genre === 'sort-match'
+              {nusantara
+                ? 'Soal muncul acak di sepanjang perjalanan dan diulang setelah semuanya terpakai.'
+                : genre === 'sort-match'
                 ? 'Opsional: simpan soal cadangan agar game ini juga bisa langsung dimainkan dalam genre Adventure, Escape Room, atau Quiz Racing.'
                 : 'Klik pos misi untuk membuka atau menutup editor soal. Isi kategori dan petunjuk bila ingin dipakai lintas genre.'}
             </p>
           </div>
           <button
             type="button"
-            disabled={missions.length >= 12}
+            disabled={missions.length >= MAKS_POS}
             onClick={() => {
               const nm = makeBlankMission(missions.length, 2400);
               setMissions(prev => [...prev, nm]);
               setExpandedId(nm.id);
             }}
-            className="gs-btn-secondary px-3.5 py-2 text-sm inline-flex items-center gap-1.5"
+            className="gs-btn-secondary px-3.5 py-2 text-sm inline-flex items-center gap-1.5 disabled:opacity-40"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Pos</span>
@@ -713,6 +768,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
                       <textarea
                         rows={2}
                         className="gs-input"
+                        maxLength={maksTanya}
                         value={m.prompt}
                         onChange={e => updateMission(m.id, { prompt: e.target.value })}
                       />
@@ -733,6 +789,8 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
                             />
                             <input
                               className="gs-input !py-1.5 text-sm"
+                              maxLength={120}
+                              aria-label={`Pilihan ${oIdx + 1}`}
                               disabled={m.kind === 'tf'}
                               value={opt}
                               onChange={e => {
@@ -773,6 +831,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
                       <label className="block text-xs font-semibold text-zinc-700 mb-1">Pembahasan Singkat</label>
                       <input
                         className="gs-input"
+                        maxLength={280}
                         placeholder="Muncul setelah murid menjawab."
                         value={m.explanation || ''}
                         onChange={e => updateMission(m.id, { explanation: e.target.value })}

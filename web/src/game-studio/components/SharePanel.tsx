@@ -30,7 +30,7 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
   const [tautan, setTautan] = useState('');
   const [qrTampil, setQrTampil] = useState(false);
   const [qr, setQr] = useState('');
-  const ekspedisi = game === 'ekspedisi';
+  const bawaan = game === 'ekspedisi';
   const ubah = (patch: Partial<KirimGame>) => setIsian(prev => ({ ...prev, ...patch }));
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
 
   useEffect(() => {
     let batal = false;
-    (game === 'ekspedisi' ? buatTautanEkspedisi(kirim) : buatTautanMurid(game, kirim)).then(t => { if (!batal) setTautan(t); });
+    (game === 'ekspedisi' ? buatTautanEkspedisi(kirim) : game.config.nusantara ? buatTautanEkspedisi(kirim, game) : buatTautanMurid(game, kirim)).then(t => { if (!batal) setTautan(t); });
     return () => { batal = true; };
   }, [game, kirim]);
 
@@ -70,8 +70,8 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
       <div className="gs-scroll-panel w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Bagikan ke murid · {ekspedisi ? 'Petualangan 3D' : game.config.campaign ? 'Petualangan Dunia' : NAMA_GENRE_2D[resolveGenre(game.config, game.genre)] || 'Game'}</p>
-            <h2 id="gs-share-title" className="text-lg font-extrabold text-[#080b14] leading-tight mt-0.5 break-words">{ekspedisi ? JUDUL_EKSPEDISI : game.title}</h2>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Bagikan ke murid · {bawaan || game.config.nusantara ? 'Petualangan 3D' : game.config.campaign ? 'Petualangan Dunia' : NAMA_GENRE_2D[resolveGenre(game.config, game.genre)] || 'Game'}</p>
+            <h2 id="gs-share-title" className="text-lg font-extrabold text-[#080b14] leading-tight mt-0.5 break-words">{bawaan ? JUDUL_EKSPEDISI : game.title}</h2>
             <p className="text-xs text-zinc-600 mt-1">Murid membuka satu tautan dan bermain langsung di situs ini, tanpa akun dan tanpa mengunduh berkas.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="w-9 h-9 rounded-xl bg-red-600 text-white hover:bg-red-700 inline-flex items-center justify-center shrink-0">
@@ -151,9 +151,9 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
               : <div className="gs-skeleton w-full aspect-square" />)}
           {pesan && <p role="status" className="text-xs font-semibold text-emerald-800">{pesan}</p>}
           <ul className="list-disc pl-4 text-[11px] text-zinc-600 space-y-0.5">
-            <li>{ekspedisi ? 'Tujuan nilai' : 'Soal dan tujuan nilai'} ada di dalam tautan, tidak disimpan di server. Bila Anda mengubahnya, salin tautan yang baru.</li>
+            <li>{bawaan ? 'Tujuan nilai' : 'Soal dan tujuan nilai'} ada di dalam tautan, tidak disimpan di server. Bila Anda mengubahnya, salin tautan yang baru.</li>
             <li>Nomor WhatsApp dan email Anda bisa dibaca siapa pun yang memegang tautan. Bagikan hanya ke kelas Anda.</li>
-            <li>{ekspedisi ? 'Soal memakai kuis Nusantara bawaan game. ' : 'Kunci jawaban ada di dalam tautan. '}Nilai dihitung di perangkat murid, jadi pakai untuk latihan, bukan ujian. Untuk nilai yang diperiksa server, gunakan tautan tugas paket PRO.</li>
+            <li>{bawaan ? 'Soal memakai kuis Nusantara bawaan game. ' : 'Kunci jawaban ada di dalam tautan. '}Nilai dihitung di perangkat murid, jadi pakai untuk latihan, bukan ujian. Untuk nilai yang diperiksa server, gunakan tautan tugas paket PRO.</li>
           </ul>
         </section>
       </div>

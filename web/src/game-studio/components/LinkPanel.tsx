@@ -13,6 +13,7 @@ const KeHadirGame = lazy(() => import('./KeHadirGame').then(m => ({ default: m.K
 
 interface LinkPanelProps {
   game: GameRecord;
+  boleh3d: boolean;
   onClose: () => void;
 }
 
@@ -31,14 +32,14 @@ async function salinTeks(teks: string): Promise<boolean> {
   }
 }
 
-export function LinkPanel({ game, onClose }: LinkPanelProps) {
+export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
   const [links, setLinks] = useState<LinkRow[]>([]);
   const [batas, setBatas] = useState({ links: 0, link_sessions: 0 });
   const [memuat, setMemuat] = useState(true);
   const [hari, setHari] = useState(7);
   const [maks, setMaks] = useState(0);
   const [kode, setKode] = useState('');
-  const [versi3d, setVersi3d] = useState(false);
+  const [versi3d, setVersi3d] = useState(Boolean(game.config.nusantara));
   const [baru, setBaru] = useState<{ url: string; title: string } | null>(null);
   const [laporan, setLaporan] = useState<LinkReport | null>(null);
   const baris = useMemo(() => (laporan ? barisLaporan(laporan) : []), [laporan]);
@@ -70,7 +71,7 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const bisa3d = !isCampaignGame(game) && genreGreenway(resolveGenre(game.config, game.genre)) && game.config.missions.length > 0;
+  const bisa3d = boleh3d && !isCampaignGame(game) && genreGreenway(resolveGenre(game.config, game.genre)) && game.config.missions.length > 0;
   const urlDari = (token: string) => `${window.location.origin}/tools/game-studio/#tugas=${token}${bisa3d && versi3d ? '&versi=3d' : ''}`;
 
   async function jalankan(fn: () => Promise<void>) {

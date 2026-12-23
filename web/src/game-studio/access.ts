@@ -21,6 +21,8 @@ export const TIER_LABEL: Record<GameTier, string> = {
   class: 'Paket Game Class',
 };
 
+export const bisaNusantara = (genres: GameGenre[]) => genres.includes('kart-racing');
+
 export function genresForTier(tier: GameTier, fromServer?: string[]): GameGenre[] {
   if (Array.isArray(fromServer) && fromServer.length) {
     const ok = fromServer.filter((g): g is GameGenre => (ALL_GENRES as string[]).includes(g));

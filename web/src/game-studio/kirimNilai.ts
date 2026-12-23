@@ -52,7 +52,7 @@ const MAX_HASH = 60_000;
 const MAX_ISI = 200_000;
 const TANDA_PADAT = 'z.';
 
-const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
+export const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
 const intIn = (v: unknown, min: number, max: number, d: number) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
@@ -124,7 +124,7 @@ export function bukaData(kemasan: string): unknown {
   }
 }
 
-function rapikanMisi(raw: unknown, i: number): Mission | null {
+export function rapikanMisi(raw: unknown, i: number): Mission | null {
   if (!raw || typeof raw !== 'object') return null;
   const m = raw as Record<string, unknown>;
   const kind = m.kind === 'tf' ? 'tf' : 'mcq';
@@ -280,7 +280,6 @@ export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: Kir
   const raw = input as Record<string, unknown>;
   if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.m)) return null;
   const missions = (raw.m as unknown[]).slice(0, 20).map(rapikanMisi).filter((m): m is Mission => Boolean(m));
-  if (!missions.length) return null;
   const theme = (Object.keys(BIOMES) as GameTheme[]).includes(raw.th as GameTheme) ? raw.th as GameTheme : 'nusantara';
   const vehicle = VEHICLE_OPTIONS.some(v => v.id === raw.rv) ? raw.rv as RaceVehicle : 'mobil';
   const difficulty: DifficultyLevel = raw.d === 'easy' || raw.d === 'hard' ? raw.d : 'medium';
@@ -295,13 +294,14 @@ export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: Kir
         return { id: SAFE_ID.test(String(o.id)) ? String(o.id) : `s${i + 1}`, x: intIn(o.x, 0, 12000, 300 + i * 200), y: intIn(o.y, 0, 2000, 420), value: intIn(o.value, 1, 100, 10) };
       })
     : buildAutoStars(worldWidth, missions);
-  const sortCategories = genre === 'sort-match' && Array.isArray(raw.sc) ? (raw.sc as unknown[]).map(c => clip(c, 40)).filter(Boolean).slice(0, 4) : [];
+  const sortCategories = genre === 'sort-match' && Array.isArray(raw.sc) ? (raw.sc as unknown[]).map(c => clip(c, 40)).filter(Boolean).slice(0, 6) : [];
   const sortItems: SortItem[] = genre === 'sort-match' && Array.isArray(raw.si)
     ? (raw.si as unknown[]).slice(0, 40).map((x, i) => {
         const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
         return { id: SAFE_ID.test(String(o.id)) ? String(o.id) : `it${i + 1}`, label: clip(o.label, 80), categoryIndex: intIn(o.categoryIndex, 0, Math.max(0, sortCategories.length - 1), 0), points: intIn(o.points, 10, 1000, 100), explanation: clip(o.explanation, 280) };
       }).filter(it => it.label)
     : [];
+  if (!missions.length && (sortCategories.length < 2 || sortItems.length < 2)) return null;
   return {
     game: {
       id: 'tautan-murid',
