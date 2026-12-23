@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CetakTab, IdentitasSekolahGuru, DataMasterItem, DataSoalItem, KartuSoalValidation } from '../types';
+import { CetakTab, IdentitasSekolahGuru, DataMasterItem, DataSoalItem } from '../types';
 import { NaskahSoalCetakView } from './NaskahSoalCetakView';
 import { KartuSoalView } from './KartuSoalView';
 import { KisiKisiView } from './KisiKisiView';
@@ -13,8 +13,6 @@ interface CetakViewProps {
   soalList: DataSoalItem[];
   currentSoalNo: number;
   onSelectSoalNo: (no: number) => void;
-  validationData: KartuSoalValidation;
-  onUpdateValidation: (no: number, val: Partial<KartuSoalValidation[number]>) => void;
 }
 
 const TABS: { id: CetakTab; label: string }[] = [
@@ -73,8 +71,6 @@ export const CetakView: React.FC<CetakViewProps> = ({
   soalList,
   currentSoalNo,
   onSelectSoalNo,
-  validationData,
-  onUpdateValidation,
 }) => {
   const [arah, setArah] = useState<PilihanArah>('otomatis');
   const arahAktif = arah === 'otomatis' ? ARAH_OTOMATIS[tab] : arah;
@@ -144,8 +140,6 @@ export const CetakView: React.FC<CetakViewProps> = ({
           soalList={soalList}
           currentSoalNo={currentSoalNo}
           onSelectSoalNo={onSelectSoalNo}
-          validationData={validationData}
-          onUpdateValidation={onUpdateValidation}
         />
       )}
       {tab === 'kisi' && <KisiKisiView identitas={identitas} masterList={masterList} soalList={soalList} />}

@@ -107,35 +107,51 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         return;
       }
 
-      const current =
-        session.id === activeSession?.id
-          ? sessionRecords
-          : await recordsApi.loadSessionRecords(session.id);
-      const studentIds = new Set(students.map((st) => st.id));
+      let current: AttendanceRecord[];
+      try {
+        current = await recordsApi.loadSessionRecords(session.id);
+      } catch {
+        showToast('Presensi belum termuat', 'Periksa sambungan, lalu coba lagi. Belum ada yang diubah.');
+        return;
+      }
+      const terisi = new Set(current.map((r) => r.studentId));
+      const kosong = students.filter((std) => !terisi.has(std.id));
+      const sudah = students.length - kosong.length;
+      if (kosong.length === 0) {
+        showToast('Presensi sudah terisi', 'Semua murid sudah punya status. Ketuk H, S, I, A, atau D untuk mengubahnya.');
+        return;
+      }
       const now = new Date().toISOString();
+      const tambahan: AttendanceRecord[] = kosong.map((std) => ({
+        id: newId(),
+        sessionId: session.id,
+        studentId: std.id,
+        status: 'H',
+        keterangan: '',
+        updatedAt: now,
+      }));
 
-      const allHadir: AttendanceRecord[] = students.map((std) => {
-        const existing = current.find((r) => r.studentId === std.id);
-        return {
-          id: existing?.id || newId(),
-          sessionId: session.id,
-          studentId: std.id,
-          status: 'H',
-          keterangan: existing?.status === 'H' ? existing.keterangan || '' : '',
-          updatedAt: now,
-        };
-      });
-      const merged = [...current.filter((r) => !studentIds.has(r.studentId)), ...allHadir];
+      const cls = activeClass;
+      void recordsApi.saveRecordsBatch(cls.id, session.id, tambahan);
+      void syncSession({ session, records: [...current, ...tambahan], students });
 
-      void recordsApi.saveRecordsBatch(activeClass.id, session.id, allHadir);
-      void syncSession({ session, records: merged, students });
-
+      const urungkan = async () => {
+        const kini = await recordsApi.loadSessionRecords(session.id);
+        const ids = kini.filter((r) => r.updatedAt === now && r.status === 'H').map((r) => r.studentId);
+        if (ids.length === 0 || !(await recordsApi.hapusRecords(cls.id, session.id, ids))) return;
+        const dibuang = new Set(ids);
+        void syncSession({ session, records: kini.filter((r) => !dibuang.has(r.studentId)), students });
+        showToast('Dikembalikan', `${ids.length} murid kembali belum diisi.`);
+      };
       showToast(
-        'Semua Murid Hadir (100%)',
-        `Presensi pertemuan Ke-${session.pertemuanKe} (${students.length} murid) berhasil diset 100% Hadir & disinkronkan ke Agenda Mengajar.`
+        `${kosong.length} murid ditandai hadir`,
+        sudah
+          ? `${sudah} murid yang sudah punya status tidak diubah.`
+          : `Presensi pertemuan ke-${session.pertemuanKe} terisi untuk semua murid.`,
+        { label: 'Urungkan', onClick: () => void urungkan() }
       );
     },
-    [activeClass, activeSession, students, sessionRecords, recordsApi, syncSession, showToast]
+    [activeClass, activeSession, students, recordsApi, syncSession, showToast]
   );
 
   const createNewSession = useCallback(
@@ -230,7 +246,6 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       if (!target) return;
       const ok = await sessionsApi.deleteSession(target);
       if (!ok) return;
-      // Sesi aktif otomatis jatuh ke sesi pertama yang tersisa (diturunkan di useWorkspace).
       showToast('Sesi Absen Dihapus', `Pertemuan Ke-${target.pertemuanKe} telah dihapus dari sistem.`);
     },
     [sessions, sessionsApi, showToast]
@@ -276,7 +291,10 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         school: schoolName,
         ...snapshot,
       });
-      showToast('Backup JSON Berhasil Diunduh', 'Seluruh database berhasil diekspor secara aman.');
+      showToast(
+        'Cadangan JSON berhasil diunduh',
+        `${snapshot.classes.length} kelas, ${snapshot.students.length} murid, ${snapshot.sessions.length} sesi, ${snapshot.attendanceRecords.length} presensi, ${snapshot.journals.length} agenda, ${snapshot.finances.length} transaksi.`
+      );
     } catch (err) {
       showToast(
         'Gagal Membuat Backup',

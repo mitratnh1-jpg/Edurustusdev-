@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ActiveTab, CetakTab, IdentitasSekolahGuru, DataMasterItem, DataSoalItem, KartuSoalValidation, DataImpor, ModeImpor } from './types';
+import { ActiveTab, CetakTab, IdentitasSekolahGuru, DataMasterItem, DataSoalItem, DataImpor, ModeImpor } from './types';
 import { bentukTesDariSoal } from './utils/bentukTes';
 import { adalahFotoUnggahan, bersihkanDaftarMedia } from './utils/media';
 import { defaultIdentitas, defaultMasterList, defaultSoalList } from './data/defaultData';
@@ -68,7 +68,6 @@ export function App() {
   const [identitas, setIdentitas] = useState<IdentitasSekolahGuru>(muatIdentitas);
   const [masterList, setMasterList] = useState<DataMasterItem[]>(muatMaster);
   const [soalList, setSoalList] = useState<DataSoalItem[]>(muatSoal);
-  const [validationData, setValidationData] = useState<KartuSoalValidation>(() => muatLokal('kumer_validationData', {}));
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
     typeof window !== 'undefined' && !isApp() && window.location.hash === '#donasi' ? 'donasi' : 'beranda'
@@ -100,7 +99,6 @@ export function App() {
   useEffect(() => { simpanLokal('kumer_identitas', identitas); }, [identitas]);
   useEffect(() => { simpanLokal('kumer_masterList', masterList); }, [masterList]);
   useEffect(() => { simpanLokal('kumer_soalList', soalList); }, [soalList]);
-  useEffect(() => { simpanLokal('kumer_validationData', validationData); }, [validationData]);
 
   // Halaman donasi memakai riwayat browser: tombol/gestur kembali dari donasi menuju Beranda, bukan menutup situs.
   const tabTujuanRef = useRef<ActiveTab | null>(null);
@@ -201,9 +199,6 @@ export function App() {
     showNotification('Data Soal tersimpan.');
   };
 
-  const handleUpdateValidation = (no: number, val: Partial<KartuSoalValidation[number]>) => {
-    setValidationData((prev) => ({ ...prev, [no]: { ...(prev[no] || {}), ...val } }));
-  };
 
   const handleReset = () => {
     const kosong = modeRuang();
@@ -211,7 +206,6 @@ export function App() {
       setIdentitas(defaultIdentitas);
       setMasterList(kosong ? [] : defaultMasterList);
       setSoalList(kosong ? [] : defaultSoalList);
-      setValidationData({});
       setCurrentSoalNo(1);
       showNotification(kosong ? 'Semua data dikosongkan.' : 'Identitas dikosongkan, soal dikembalikan ke contoh.');
     }
@@ -330,8 +324,6 @@ export function App() {
             soalList={soalList}
             currentSoalNo={currentSoalNo}
             onSelectSoalNo={setCurrentSoalNo}
-            validationData={validationData}
-            onUpdateValidation={handleUpdateValidation}
           />
         )}
       </main>

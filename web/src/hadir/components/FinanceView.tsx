@@ -137,6 +137,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     setTxStudentId('');
   };
 
+  const handleDelete = (tx: FinanceTransaction) => {
+    const nama = tx.studentName ? `, ${tx.studentName}` : '';
+    if (window.confirm(`Hapus ${tx.tipe.toLowerCase()} Rp ${tx.nominal.toLocaleString('id-ID')} (${tx.keterangan}${nama}, ${tglPendek(tx.tanggal)})? Saldo dihitung ulang dan catatan ini tidak bisa dikembalikan.`)) {
+      onDeleteTransaction(tx.id);
+    }
+  };
+
   if (!activeClass) {
     return (
       <div className="bg-white rounded-2xl p-8 border border-[#e5e0da] shadow-sm text-center max-w-xl mx-auto my-6">
@@ -344,7 +351,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     </td>
                     <td className="py-3 px-2 text-center">
                       <button
-                        onClick={() => onDeleteTransaction(tx.id)}
+                        onClick={() => handleDelete(tx)}
+                        aria-label={`Hapus transaksi ${tx.keterangan}`}
                         className="p-1.5 rounded-xl bg-[#fee2e2] hover:bg-[#fca5a5] text-rose-950 border border-[#e5e0da] shadow-sm transition-all cursor-pointer"
                         title="Hapus Transaksi"
                       >

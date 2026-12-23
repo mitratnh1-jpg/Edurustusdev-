@@ -1,18 +1,16 @@
 import { getSupabase } from '../lib/supabase';
+import { ambilSemua } from './semuaBaris';
 import { FinanceTransaction } from '../types';
 
 export async function fetchFinances(userId: string, classId?: string): Promise<FinanceTransaction[]> {
   const supabase = getSupabase();
-  let query = supabase.from('finances').select('*, students(nama)').eq('user_id', userId);
-  if (classId) query = query.eq('class_id', classId);
-  const { data, error } = await query.order('tanggal', { ascending: false });
+  const data = await ambilSemua((dari, sampai) => {
+    let query = supabase.from('finances').select('*, students(nama)').eq('user_id', userId);
+    if (classId) query = query.eq('class_id', classId);
+    return query.order('tanggal', { ascending: false }).order('id').range(dari, sampai);
+  }, 'Gagal memuat data keuangan.');
 
-  if (error) {
-    console.error('[financeService] fetchFinances error:', error);
-    throw new Error(error.message || 'Gagal memuat data keuangan.');
-  }
-
-  return (data || []).map((row: any) => ({
+  return data.map((row: any) => ({
     id: row.id,
     tanggal: row.tanggal,
     classId: row.class_id,

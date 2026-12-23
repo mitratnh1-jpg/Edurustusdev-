@@ -2,6 +2,20 @@
 
 ## Ringkasan
 
+- **Perbaikan temuan audit: gelombang 1 dan 2.**
+  - **Tagihan:** tab tagihan guru tampil lagi, lengkap dengan isi paket. Batas "hingga 200 murid terdaftar" disebut di kartu harga, keranjang, dan faktur.
+  - **SADIRA Free** dan **Ruang Kelas Game Studio** (murid masuk dengan kode dari HP) berjalan lagi.
+  - **Hadir:** rekap mengikuti periode, murid yang belum diabsen tidak lagi ditulis Hadir, "Ganti Seluruh Murid" menjaga presensi dan nilai murid yang cocok, hapus kelas dan kas menyebut akibatnya, satu rumus nilai untuk layar, cetak, dan Excel. **Aturan nilai:** kosong berarti belum dinilai, 0 berarti nol. Nilai akhir sebagian murid bisa berubah. Catatan: `docs/HADIR.md`.
+  - **Assessment Studio:** kunci jawaban cetak dan Excel benar untuk soal Sesuai/Tidak Sesuai; kartu soal tidak lagi mencetak analisis yang belum dihitung.
+  - **Admin dan pencarian:** media yang tidak dipakai bisa dihapus, pencarian dengan kalimat panjang dan pencarian pengguna admin berjalan. Tautan Karya membuka tab Karya.
+  - **Kesehatan server:** batas D1 dan database cloud mengikuti paket (`D1_LIMIT_MB`, `CLOUD_DB_LIMIT_MB`, bawaan 500 MB). Pemeriksaan yang gagal tidak lagi tampil Sehat.
+  - **Cadangan:** workflow mingguan untuk D1 dan database cloud ke bucket R2 privat, terenkripsi, dengan uji pulih. Skrip pulih database cloud diperbaiki. Baris D1 yang sangat panjang kini bisa dipulihkan.
+  - **Uji otomatis:** `.github/workflows/uji.yml` di setiap pull request. Uji baru: `test:cepat`, `test:d1`, `test:token`, `test:kesehatan`, `test:sql`, `test:pulih:cloud`, `test:cadangan`, `test:hadir:e2e`, `test:sadira:e2e`, `test:studio:e2e`, `test:akun:e2e`.
+  - **Privasi:** kebijakan privasi dan panel tautan menjelaskan bahwa daftar nama kelas ikut di halaman tautan bila guru memilih kelas.
+  - Standar audit proyek: `docs/STANDAR-AUDIT.md`.
+  - **Migrasi database cloud:** `20270105000000_edu_perbaikan_tagihan.sql`. Boleh dijalankan sebelum atau sesudah deploy. Tanpa migrasi D1, tanpa dependensi baru.
+  - **Beban server:** hanya cadangan mingguan yang membaca seluruh D1 dan database cloud sekali seminggu, ditambah ruang R2 untuk 90 hari cadangan. "Ganti Seluruh Murid" dan rekap membaca data per halaman, jadi kelas besar memakai beberapa permintaan lebih banyak.
+  - **Pasang:** buat bucket dan empat secret (`docs/BACKUP-RESTORE.md`, bagian Jadwal otomatis), jalankan migrasi, deploy Worker dan web bersamaan.
 - **Slide dikendalikan guru, 12 gaya slide baru, dan slide yang selalu lolos pemeriksa.**
   - Cara **Langsung di kelas**: slide tampil di ponsel murid dan berpindah mengikuti guru. Panel kontrol guru menampilkan jawaban murid seketika, per slide, per soal, dan per murid. Layar kelas untuk proyektor terpisah dari panel. Cara standar tidak berubah dan tidak punya kendali guru.
   - Gaya baru: Neobrutalis, Papan tulis, Buku catatan, Komik, Retro 70-an, Majalah, Neon malam, Pastel lembut, Cetak biru, Alam, Batik Nusantara, Piksel.

@@ -1,4 +1,4 @@
-import { rp, type Plan } from './lib';
+import { batasMurid, rp, type Plan } from './lib';
 
 const STUDIOS = ['lesson-planner', 'quiz-studio', 'worksheet-studio', 'assessment-studio', 'learning-media-studio'];
 
@@ -14,7 +14,7 @@ export function PlanInfo({ p }: { p: Plan }) {
         {p.kind === 'app' ? (
           <>
             <li>Hanya {p.name} terbuka di ruang kerja akun</li>
-            {p.features.includes('hadir') ? <li>Kelas tanpa batas</li> : <li>Cadangan cloud {p.docs_limit} berkas, penyimpanan {p.storage_mb / 1024} GB</li>}
+            {p.features.includes('hadir') ? <li>{batasMurid(p)}</li> : <li>Cadangan cloud {p.docs_limit} berkas, penyimpanan {p.storage_mb / 1024} GB</li>}
             {p.submissions_month > 0 && <li>{p.submissions_month} kiriman murid per bulan</li>}
           </>
         ) : (
@@ -23,7 +23,7 @@ export function PlanInfo({ p }: { p: Plan }) {
             <li>Cadangan cloud {p.docs_limit} berkas per guru</li>
             <li>Penyimpanan {p.storage_mb >= 1024 ? p.storage_mb / 1024 + ' GB' : p.storage_mb + ' MB'} per guru</li>
             <li>{p.submissions_month} kiriman kuis/lembar kerja murid per bulan</li>
-            {p.features.includes('hadir') ? <li>Hadir: kelas tanpa batas</li> : <li>Hadir belum termasuk</li>}
+            {p.features.includes('hadir') ? <li>Hadir: {batasMurid(p).replace(/^./, c => c.toLowerCase())}</li> : <li>Hadir belum termasuk</li>}
             {p.seats > 1 && <li>Undang guru lewat email; data tiap guru terpisah</li>}
           </>
         )}

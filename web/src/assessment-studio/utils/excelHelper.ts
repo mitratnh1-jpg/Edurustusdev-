@@ -1,3 +1,4 @@
+import { tataKunci } from './kunciSoal';
 import * as XLSX from 'xlsx';
 import { CONTOH_SOAL, CONTOH_MASTER } from './soalFormat';
 import { bacaIdentitasDariPasangan, identitasKePasangan } from './identitasFormat';
@@ -137,15 +138,18 @@ export async function parseExcelFile(file: File): Promise<{
   identitas?: Partial<IdentitasSekolahGuru>;
   masterList?: DataMasterItem[];
   soalList?: DataSoalItem[];
+  peringatan: string[];
 }> {
   const data = await file.arrayBuffer();
+  const peringatan: string[] = [];
   const wb = XLSX.read(data, { type: 'array' });
 
   const result: {
     identitas?: Partial<IdentitasSekolahGuru>;
     masterList?: DataMasterItem[];
     soalList?: DataSoalItem[];
-  } = {};
+    peringatan: string[];
+  } = { peringatan };
 
   const sheetNames = wb.SheetNames;
 
@@ -177,7 +181,7 @@ export async function parseExcelFile(file: File): Promise<{
     rawData.forEach((row, index) => {
       // Find keys flexibly
       const no = Number(row['No'] || row['No.'] || row['No. Soal'] || row['Nomor'] || index + 1);
-      const kunciRaw = String(row['Kunci'] || row['Kunci Jawaban'] || row['KUNCI'] || 'A').trim();
+      const kunciRaw = String(row['Kunci'] || row['Kunci Jawaban'] || row['KUNCI'] || '').trim();
       const rumusanSoal = String(row['Rumusan Butir Soal'] || row['Soal'] || row['Butir Soal'] || row['Pertanyaan'] || row['Stimulus'] || '').trim();
       
       const pilihanA = String(row['Pilihan A / Pernyataan 1'] || row['Pilihan A'] || row['Pernyataan 1'] || row['A'] || row['a'] || '').trim();
@@ -188,42 +192,19 @@ export async function parseExcelFile(file: File): Promise<{
       
       const bentukRaw = String(row['Bentuk Soal'] || row['Tipe Soal'] || row['Bentuk / Tipe Soal'] || row['Jenis Soal'] || '').toLowerCase();
       
-      // Determine question type according to TKA specifications
-      let tipeSoal: TipePilihanGanda = 'PG_SEDERHANA';
-      if (bentukRaw.includes('mcma') || bentukRaw.includes('multiple') || bentukRaw.includes('kompleks mcma') || bentukRaw.includes('lima')) {
-        tipeSoal = 'PGK_MCMA';
-      } else if (bentukRaw.includes('kategori') || bentukRaw.includes('3 pernyataan') || bentukRaw.includes('tiga pernyataan') || bentukRaw.includes('benar/salah') || bentukRaw.includes('b/s')) {
-        tipeSoal = 'PGK_KATEGORI';
-      } else {
-        // Smart inference from key
-        const upperKunci = kunciRaw.toUpperCase();
-        if (upperKunci.includes(',') || upperKunci.includes(';') || (upperKunci.length >= 2 && upperKunci.includes('A') && upperKunci.includes('C'))) {
-          tipeSoal = 'PGK_MCMA';
-        } else if (upperKunci.includes('BENAR') || upperKunci.includes('SALAH') || upperKunci.includes('B-S') || upperKunci.includes('SESUAI')) {
-          tipeSoal = 'PGK_KATEGORI';
-        } else if (!pilihanD && !pilihanE && pilihanA && pilihanB && pilihanC) {
-          tipeSoal = 'PGK_KATEGORI';
-        }
-      }
-
-      // Kategori labels if provided
       const kategoriRaw = String(row['Kategori Respon (Kolom 1 / Kolom 2)'] || row['Kategori'] || '').trim();
-      let kategoriLabel1 = 'Benar';
-      let kategoriLabel2 = 'Salah';
-      if (kategoriRaw.includes('/')) {
-        const parts = kategoriRaw.split('/');
-        kategoriLabel1 = parts[0]?.trim() || 'Benar';
-        kategoriLabel2 = parts[1]?.trim() || 'Salah';
-      }
+      const jumlahOpsi = [pilihanA, pilihanB, pilihanC, pilihanD, pilihanE].filter((x) => x && x !== '-').length;
+      const { tipe: tipeSoal, kunci, label1: kategoriLabel1, label2: kategoriLabel2, peringatan: catatanKunci } = tataKunci(`Soal ${no}`, bentukRaw, kunciRaw, kategoriRaw, jumlahOpsi);
 
       const skor = Number(row['Skor'] || (tipeSoal === 'PGK_MCMA' ? 3 : tipeSoal === 'PGK_KATEGORI' ? 3 : 2));
       const pembahasan = String(row['Pembahasan'] || row['Pembahasan / Dimensi'] || row['Pembahasan / Keterangan'] || row['Keterangan'] || '').trim();
 
       if (rumusanSoal || pilihanA) {
+        peringatan.push(...catatanKunci);
         parsedSoal.push({
           no,
           tipeSoal,
-          kunci: kunciRaw || 'A',
+          kunci,
           rumusanSoal,
           pilihanA,
           pilihanB,

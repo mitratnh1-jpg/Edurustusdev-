@@ -22,6 +22,18 @@ import {
   PrintConfig,
 } from '../types';
 import { PrintableDocument } from './PrintableDocument';
+import { daftarPeriode, rekapPresensi, sesiPeriode } from '../utils/periodeRekap';
+
+const warnaPredikat = (p: number | null) =>
+  p === null
+    ? 'bg-slate-100 text-slate-700 border-[#e5e0da]'
+    : p < 75
+      ? 'bg-[#fee2e2] text-rose-950 border-[#e5e0da]'
+      : p < 85
+        ? 'bg-[#fef9c3] text-amber-950 border-[#e5e0da]'
+        : p < 95
+          ? 'bg-[#e0f2fe] text-sky-950 border-[#e5e0da]'
+          : 'bg-[#dcfce7] text-slate-900 border-[#e5e0da]';
 
 interface MonthlyRecapViewProps {
   activeClass?: ClassRoom | null;
@@ -45,19 +57,13 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
   printConfig,
 }) => {
   const unduh = useUnduhExcel();
-  const [selectedPeriod, setSelectedPeriod] = useState<string>('Bulan Ini');
+  const [pilihan, setPilihan] = useState('bulan-ini');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortMode, setSortMode] = useState<'no' | 'az' | 'za'>('no');
   const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
 
-  const periodPills = [
-    { label: 'Triwulan 1', val: 'Triwulan 1' },
-    { label: 'Triwulan 2', val: 'Triwulan 2' },
-    { label: 'Bulan Ini (Okt)', val: 'Bulan Ini' },
-    { label: 'Bulan Lalu (Sep)', val: 'Bulan Lalu' },
-    { label: 'Semester Ganjil', val: 'Gasal' },
-    { label: 'Satu Tahun Penuh', val: '1 Tahun' },
-  ];
+  const periodPills = useMemo(() => daftarPeriode(activeClass), [activeClass]);
+  const periode = periodPills.find((p) => p.val === pilihan) ?? periodPills[0];
 
   // Class-specific students & sessions (strictly filtered by activeClass.id)
   const classStudents = useMemo(() => {
@@ -67,58 +73,13 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
 
   const classSessions = useMemo(() => {
     if (!activeClass) return [];
-    return sessions.filter((s) => s.classId === activeClass.id);
-  }, [sessions, activeClass?.id]);
+    return sesiPeriode(sessions.filter((s) => s.classId === activeClass.id), periode);
+  }, [sessions, activeClass?.id, periode]);
 
-  // Aggregation per student
-  const studentRecaps = useMemo(() => {
-    return classStudents.map((std) => {
-      let h = 0;
-      let s = 0;
-      let i = 0;
-      let a = 0;
-      let d = 0;
-
-      // Filter attendance records for active class and this student
-      attendanceRecords
-        .filter((rec) => rec.studentId === std.id && classSessions.some((sess) => sess.id === rec.sessionId))
-        .forEach((rec) => {
-          if (rec.status === 'H') h++;
-          else if (rec.status === 'S') s++;
-          else if (rec.status === 'I') i++;
-          else if (rec.status === 'A') a++;
-          else if (rec.status === 'D') d++;
-        });
-
-      const totalPresenceOpportunities = h + s + i + a + d || 1;
-      const percentage = Math.round((h / totalPresenceOpportunities) * 100);
-
-      let keterangan = 'Sangat Baik';
-      let ketBg = 'bg-[#dcfce7] text-slate-900 border-[#e5e0da]';
-      if (percentage < 75) {
-        keterangan = 'Perlu Perhatian Khusus';
-        ketBg = 'bg-[#fee2e2] text-rose-950 border-[#e5e0da]';
-      } else if (percentage < 85) {
-        keterangan = 'Cukup Baik';
-        ketBg = 'bg-[#fef9c3] text-amber-950 border-[#e5e0da]';
-      } else if (percentage < 95) {
-        keterangan = 'Baik';
-        ketBg = 'bg-[#e0f2fe] text-sky-950 border-[#e5e0da]';
-      }
-
-      return {
-        student: std,
-        h,
-        s,
-        i,
-        a,
-        d,
-        percentage,
-        keterangan,
-        ketBg,
-      };
-    });
-  }, [classStudents, classSessions, attendanceRecords]);
+  const studentRecaps = useMemo(
+    () => rekapPresensi(classStudents, classSessions, attendanceRecords),
+    [classStudents, classSessions, attendanceRecords]
+  );
 
   // Overall class recap metrics
   const overallMetrics = useMemo(() => {
@@ -163,10 +124,13 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
 
   const handleExportExcel = () => {
     const baris: Sel[][] = [
+      ['REKAP PRESENSI MURID'],
+      ['Periode', `${periode.label}, ${overallMetrics.totalSesi} pertemuan`],
+      [],
       ['NO', 'NISN', 'NAMA MURID', 'L/P', 'KELAS', 'HADIR', 'SAKIT', 'IZIN', 'ALPA', 'DISPEN', 'PERSENTASE', 'KETERANGAN'],
-      ...filteredRecaps.map((r, idx): Sel[] => [idx + 1, r.student.nisn || '', r.student.nama, r.student.gender, activeClass?.nama || 'Kelas', r.h, r.s, r.i, r.a, r.d, `${r.percentage}%`, r.keterangan || '']),
+      ...filteredRecaps.map((r, idx): Sel[] => [idx + 1, r.student.nisn || '', r.student.nama, r.student.gender, activeClass?.nama || 'Kelas', r.h, r.s, r.i, r.a, r.d, r.percentage === null ? '-' : `${r.percentage}%`, r.keterangan]),
     ];
-    unduh(`Rekap_Presensi_${activeClass?.nama || 'Kelas'}_${selectedPeriod}`, [{ nama: 'Rekap Presensi', baris, lebar: lebarKolom(baris) }]);
+    unduh(`Rekap_Presensi_${activeClass?.nama || 'Kelas'}_${periode.label}`, [{ nama: 'Rekap Presensi', baris, lebar: lebarKolom(baris.slice(3)) }]);
   };
 
   if (!activeClass) {
@@ -209,7 +173,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
                 {activeClass.nama}
               </span>
               <span>•</span>
-              <span className="font-bold text-slate-700">Periode: {selectedPeriod}</span>
+              <span className="font-bold text-slate-700">Periode: {periode.label}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Rekap presensi
@@ -238,9 +202,10 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
               {periodPills.map((p) => (
                 <button
                   key={p.val}
-                  onClick={() => setSelectedPeriod(p.val)}
+                  onClick={() => setPilihan(p.val)}
+                  aria-pressed={periode.val === p.val}
                   className={`px-3 py-1.5 rounded-2xl text-xs font-bold transition-all cursor-pointer border border-[#e5e0da] ${
-                    selectedPeriod === p.val
+                    periode.val === p.val
                       ? 'bg-[#dcfce7] text-slate-950 shadow-sm'
                       : 'bg-white hover:bg-[#f4f1ee] text-slate-700 shadow-sm'
                   }`}
@@ -252,6 +217,12 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
           </div>
         </div>
       </div>
+
+      {classSessions.length === 0 && (
+        <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
+          Belum ada pertemuan pada periode {periode.label}. Pilih periode lain untuk melihat rekap.
+        </p>
+      )}
 
       {/* 6 Metric Tallies Grid in Pastel Neobrutalism */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -475,10 +446,10 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
                     </span>
                   </td>
                   <td className="py-3 px-3 text-center font-mono font-bold text-slate-900 whitespace-nowrap">
-                    {item.percentage}%
+                    {item.percentage === null ? '-' : `${item.percentage}%`}
                   </td>
                   <td className="py-3 px-3 text-center whitespace-nowrap min-w-[160px]">
-                    <span className={`inline-block px-2.5 py-1 rounded-xl border text-[10px] font-bold shadow-sm max-w-full truncate align-middle ${item.ketBg}`}>
+                    <span className={`inline-block px-2.5 py-1 rounded-xl border text-[10px] font-bold shadow-sm max-w-full truncate align-middle ${warnaPredikat(item.percentage)}`}>
                       {item.keterangan}
                     </span>
                   </td>
@@ -499,7 +470,8 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
         schoolName={schoolName}
         printConfig={printConfig}
         students={students}
-        sessions={sessions}
+        sessions={classSessions}
+        periodeLabel={periode.label}
         attendanceRecords={attendanceRecords}
       />
     </div>

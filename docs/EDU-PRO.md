@@ -413,13 +413,23 @@ Jalur instan terpasang sendiri (migrasi `20270104000000_edu_notif_otomatis.sql`)
 
 Uji: `npm run test:notif` (Worker) dan `supabase/tests/edu_notif_otomatis.sql` (setelah `stub_auth.sql` dan semua migrasi; hasil `NOTIF OTOMATIS: semua uji lulus`).
 
+## Perbaikan tagihan (migrasi `20270105000000_edu_perbaikan_tagihan.sql`)
+
+- `edu.order_json` mengembalikan rincian `items`, sehingga tab Tagihan dan faktur menampilkan isi paket. Halaman Akun juga tahan terhadap tagihan tanpa rincian, jadi aman bila web terbit lebih dulu.
+- `edu.plans_json` mengembalikan `students_cap`. Kartu harga, keranjang, dan faktur menyebut "hingga 200 murid terdaftar", dan pesan penolakan Hadir menunjuk Lisensi Hadir untuk murid tanpa batas.
+- Fungsi lama `edu_order_create` dihapus; semua pembelian lewat `edu_checkout`.
+- Hak `truncate`, `references`, dan `trigger` pada tabel `public` dicabut dari `anon` dan `authenticated`.
+- Uji: `npm run test:sql` (`supabase/tests/edu_perbaikan_tagihan.sql`) dan `npm run test:akun:e2e`.
+- Mundur: jalankan ulang definisi `edu.order_json`, `edu.plans_json`, dan `hadir_student_limit` dari migrasi sebelumnya. Tidak ada data yang diubah.
+
 ## Panel Kesehatan server
 
 - `GET /api/admin/edu/health` (`worker/health.ts`), tampil di bagian atas laporan Edu PRO (`web/src/admin/EduHealth.tsx`).
-- **D1:** ukuran database (dari `meta.size_after` atau analitik Cloudflare) terhadap 10 GB, jumlah jawaban, sesi game, cadangan yang masih di D1, tautan murid, dan aktivitas 24 jam.
+- **D1:** ukuran database (dari `meta.size_after` atau analitik Cloudflare) terhadap batas paket (`D1_LIMIT_MB` di `vars`, bawaan 500 MB), jumlah jawaban, sesi game, cadangan yang masih di D1, tautan murid, dan aktivitas 24 jam.
 - **Database cloud:** ukuran database, 12 tabel terbesar, koneksi terhadap `max_connections`, kueri aktif terlama, rasio cache, jumlah akun dan pendaftar 24 jam, lewat `server_edu_report('health')` (hanya service_role).
 - **Cloudflare (opsional):** permintaan dan galat Worker, CPU p99, kueri dan baris D1, ukuran D1, serta isi R2 selama 24 jam lewat GraphQL Analytics, disimpan 5 menit per isolate. Aktifkan dengan API token berizin **Account Analytics: Read** saja: `npx wrangler secret put CF_ANALYTICS_TOKEN` dan `npx wrangler secret put CF_ACCOUNT_ID`. `D1_DATABASE_ID` dan `R2_BUCKET` ada di `vars`.
-- **Ambang:** D1 ≥ 70% peringatan, ≥ 85% kritis; koneksi database cloud ≥ 80%; galat Worker > 2%; kueri aktif ≥ 30 detik; rasio cache < 95%; ≥ 300 pendaftar per hari; > 5000 kuis dimulai belum dikirim.
+- **Ambang:** ukuran D1 dan ukuran database cloud ≥ 70% peringatan, ≥ 85% kritis; D1 tidak bisa dibaca kritis; database cloud tidak bisa diperiksa peringatan; koneksi database cloud ≥ 80%; galat Worker > 2%; kueri aktif ≥ 30 detik; rasio cache < 95%; ≥ 300 pendaftar per hari; > 5000 kuis dimulai belum dikirim.
+- **Batas mengikuti paket:** bawaan `D1_LIMIT_MB` dan `CLOUD_DB_LIMIT_MB` di `wrangler.jsonc` adalah 500, sesuai paket gratis. Bila sudah Workers berbayar isi `D1_LIMIT_MB` 10240, dan bila database cloud sudah berbayar isi `CLOUD_DB_LIMIT_MB` 8192, lalu deploy. Uji: `npm run test:kesehatan`.
 - **Peringatan harian:** cron 02.00 WIB menulis satu notifikasi `health` per hari ke lonceng admin bila status bukan Sehat.
 - **Tidak terpantau dari panel:** tagihan, egress, dan MAU database cloud butuh token akses pribadi akun penyedia yang berhak penuh atas semua proyek, jadi sengaja tidak disimpan di Worker. Pasang batas belanja dan notifikasi pemakaian di dasbor penyedia.
 

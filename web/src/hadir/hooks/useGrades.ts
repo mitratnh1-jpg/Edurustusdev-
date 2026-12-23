@@ -65,15 +65,30 @@ export function useGrades(activeClass: ClassRoom | null, enabled = true) {
   // Saat berpindah kelas / hook dilepas, nilai yang masih menunggu disimpan langsung ditulis (tidak dibuang).
   useEffect(() => {
     const timers = persistTimers.current;
-    return () => {
-      const pendingIds = Array.from(timers.keys());
-      pendingIds.forEach((studentId) => {
-        const timer = timers.get(studentId);
-        if (timer) clearTimeout(timer);
+    const simpanSisa = () => {
+      Array.from(timers.keys()).forEach((studentId) => {
+        clearTimeout(timers.get(studentId));
         timers.delete(studentId);
         const latest = queryClient.getQueryData<GradeRecord[]>(key)?.find((g) => g.studentId === studentId);
         if (latest) void settle(persistGrade(latest));
       });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') simpanSisa();
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (timers.size === 0) return;
+      simpanSisa();
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', simpanSisa);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', simpanSisa);
+      simpanSisa();
     };
   }, [key, queryClient, persistGrade]);
 

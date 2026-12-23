@@ -1,4 +1,5 @@
 import { getSupabase } from '../lib/supabase';
+import { ambilSemua } from './semuaBaris';
 import { Student } from '../types';
 
 /**
@@ -9,16 +10,13 @@ const STUDENT_COLUMNS = 'id,nisn,no_urut,nama,gender,class_id,kontak_ortu,catata
 
 export async function fetchStudents(userId: string, classId?: string): Promise<Student[]> {
   const supabase = getSupabase();
-  let query = supabase.from('students').select(STUDENT_COLUMNS).eq('user_id', userId);
-  if (classId) query = query.eq('class_id', classId);
-  const { data, error } = await query.order('no_urut', { ascending: true });
+  const data = await ambilSemua((dari, sampai) => {
+    let query = supabase.from('students').select(STUDENT_COLUMNS).eq('user_id', userId);
+    if (classId) query = query.eq('class_id', classId);
+    return query.order('no_urut', { ascending: true }).order('id').range(dari, sampai);
+  }, 'Gagal memuat data murid.');
 
-  if (error) {
-    console.error('[studentService] fetchStudents error:', error);
-    throw new Error(error.message || 'Gagal memuat data murid.');
-  }
-
-  return (data || []).map((row) => ({
+  return data.map((row) => ({
     id: row.id,
     nisn: row.nisn,
     noUrut: Number(row.no_urut) || 1,
@@ -162,6 +160,45 @@ export async function updateStudentsBatch(students: Student[], userId?: string):
     console.error('[studentService] updateStudentsBatch error:', error);
     if (error?.code === 'P0001') throw new Error(error.message);
     return false;
+  }
+  return true;
+}
+
+const PER_KIRIM = 50;
+
+export interface IsiMurid {
+  presensi: number;
+  nilai: number;
+  tabungan: number;
+}
+
+export async function countStudentData(studentIds: string[]): Promise<IsiMurid> {
+  const supabase = getSupabase();
+  const hitung = async (tabel: string) => {
+    let n = 0;
+    for (let i = 0; i < studentIds.length; i += PER_KIRIM) {
+      const { count, error } = await supabase
+        .from(tabel)
+        .select('id', { count: 'exact', head: true })
+        .in('student_id', studentIds.slice(i, i + PER_KIRIM));
+      if (error) throw new Error('Jumlah presensi dan nilai belum bisa dihitung. Coba lagi sebentar.');
+      n += count ?? 0;
+    }
+    return n;
+  };
+  const [presensi, nilai, tabungan] = await Promise.all([hitung('attendance_records'), hitung('grades'), hitung('finances')]);
+  return { presensi, nilai, tabungan };
+}
+
+export async function deleteStudents(studentIds: string[]): Promise<boolean> {
+  const supabase = getSupabase();
+  for (let i = 0; i < studentIds.length; i += PER_KIRIM) {
+    const { error } = await supabase.from('students').delete().in('id', studentIds.slice(i, i + PER_KIRIM));
+    if (error) {
+      console.error('[studentService] deleteStudents error:', error);
+      if (error?.code === 'P0001') throw new Error(error.message);
+      return false;
+    }
   }
   return true;
 }

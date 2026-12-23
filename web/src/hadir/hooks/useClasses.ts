@@ -67,11 +67,14 @@ export function useClasses() {
       queryClient.removeQueries({ queryKey: queryKeys.classRecords(s, classId) });
       queryClient.invalidateQueries({ queryKey: recordsPrefix(s) });
       queryClient.invalidateQueries({ queryKey: queryKeys.journals(s) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.schedules(s) });
       queryClient.invalidateQueries({ queryKey: queryKeys.studentCount(s) });
       showToast('Rombel Dihapus', `Kelas ${target?.nama || ''} telah dihapus.`);
     },
-    onError: (err) =>
-      showToast('Gagal Menghapus Rombel', errorMessage(err, 'Tidak dapat menghapus kelas dari database cloud.')),
+    onError: (err) => {
+      void queryClient.invalidateQueries();
+      showToast('Gagal Menghapus Rombel', errorMessage(err, 'Tidak dapat menghapus kelas dari database cloud.'));
+    },
   });
 
   const addClass = useCallback(
@@ -87,8 +90,11 @@ export function useClasses() {
     [deleteMutation.mutateAsync]
   );
 
+  const hitungIsi = useCallback((classId: string) => repo!.classes.countData(classId), [repo]);
+
   return {
     classes: query.data ?? EMPTY_CLASSES,
+    hitungIsi,
     isLoading: query.isLoading,
     addClass,
     editClass,

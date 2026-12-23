@@ -1,4 +1,4 @@
-import { type Env, type Row, json, uuid, clip, likeEsc, nowIso } from './util';
+import { type Env, type Row, json, uuid, clip, nowIso } from './util';
 import { MEDIA_KEY_RE } from '../shared/md';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -76,12 +76,11 @@ export async function uploadMedia(req: Request, env: Env, email: string): Promis
 }
 
 export async function mediaInUse(env: Env, key: string): Promise<boolean> {
-  const like = '%' + likeEsc(key) + '%';
   const qs = [
-    ['articles', 'cover_key = ?1 OR body_md LIKE ?2 ESCAPE \'\\\''], ['guides', 'cover_key = ?1 OR body_md LIKE ?2 ESCAPE \'\\\''],
-    ['applications', 'cover_key = ?1 OR icon_key = ?1 OR description_md LIKE ?2 ESCAPE \'\\\''], ['learning_resources', 'file_key = ?1'],
+    ['articles', 'cover_key = ?1 OR instr(body_md, ?1) > 0'], ['guides', 'cover_key = ?1 OR instr(body_md, ?1) > 0'],
+    ['applications', 'cover_key = ?1 OR icon_key = ?1 OR instr(description_md, ?1) > 0'], ['learning_resources', 'file_key = ?1'],
   ];
-  for (const [t, w] of qs) { const r = await env.DB.prepare(`SELECT 1 AS x FROM ${t} WHERE ${w} LIMIT 1`).bind(key, like).first(); if (r) return true; }
+  for (const [t, w] of qs) { const r = await env.DB.prepare(`SELECT 1 AS x FROM ${t} WHERE ${w} LIMIT 1`).bind(key).first(); if (r) return true; }
   return false;
 }
 

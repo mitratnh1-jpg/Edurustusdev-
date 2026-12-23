@@ -169,7 +169,8 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
     try {
       const nama = file.name.toLowerCase();
       if (nama.endsWith('.xlsx') || nama.endsWith('.xls') || nama.endsWith('.csv')) {
-        terapkan(await parseExcelFile(file), file.name);
+        const h = await parseExcelFile(file);
+        terapkan(h, file.name, h.peringatan);
       } else if (nama.endsWith('.json')) {
         terapkan(await parseJsonFile(file), file.name);
       } else if (nama.endsWith('.docx') || nama.endsWith('.md') || nama.endsWith('.markdown') || nama.endsWith('.txt')) {

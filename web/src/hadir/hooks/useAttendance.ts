@@ -277,6 +277,26 @@ export function useAttendanceRecords({
     [saveBatchMutation.mutateAsync]
   );
 
+  const hapusRecords = useCallback(
+    (targetClassId: string, targetSessionId: string, studentIds: string[]) => {
+      const ids = new Set(studentIds);
+      ids.forEach((id) => pending.current.delete(`${targetSessionId}:${id}`));
+      patchCaches(targetClassId, targetSessionId, (list) => list.filter((r) => r.sessionId !== targetSessionId || !ids.has(r.studentId)));
+      const run = () => repo!.records.removeMany(targetSessionId, studentIds);
+      const next = writeChain.current.then(run, run);
+      writeChain.current = next.catch(() => undefined);
+      return next.then(
+        () => true,
+        (err) => {
+          invalidateRecords(targetClassId, targetSessionId);
+          showToast('Presensi belum dikembalikan', errorMessage(err, 'Periksa sambungan, lalu ubah status murid satu per satu.'));
+          return false;
+        }
+      );
+    },
+    [repo, patchCaches, invalidateRecords, showToast]
+  );
+
   /** Sesi baru: isi cache sesi langsung (mis. "semua hadir") tanpa fetch tambahan. */
   const seedSessionRecords = useCallback(
     (targetSessionId: string, records: AttendanceRecord[]) => {
@@ -305,6 +325,7 @@ export function useAttendanceRecords({
     isClassLoading: classQuery.isLoading,
     saveRecord,
     saveRecordsBatch,
+    hapusRecords,
     seedSessionRecords,
     loadSessionRecords,
   };

@@ -47,7 +47,7 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
         <button
           onClick={onSetAllHadir}
           className="px-3 py-1.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] text-white text-xs font-bold flex items-center gap-1.5 transition-all border border-[#e5e0da] shadow-sm cursor-pointer shrink-0"
-          title="Tandai semua murid hadir"
+          title="Tandai hadir murid yang belum diisi"
         >
           <CheckCircle2 className="w-3.5 h-3.5 text-slate-950" />
           <span>Semua Hadir</span>

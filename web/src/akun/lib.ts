@@ -94,7 +94,7 @@ export const APP_NAMES: Record<string, string> = {
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
 export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null };
-export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number };
+export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; students_cap?: number | null };
 export type Period = 'quarter' | 'semester' | 'year';
 export type OrderItem = { plan: string; name: string; period: Period | 'month'; months: number; amount: number; school_id: string | null; school_name: string | null };
 export type Order = { order_id: string; reference: string; items: OrderItem[]; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; submitted_at: string | null; review_note: string | null; created_at: string; expires_at: string };
@@ -103,6 +103,13 @@ export type Sadira = { status: 'active' | 'pending' | 'suspended' | 'admin' | 'n
 export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira; hadir_students?: number; trial?: Trial | null };
 export type TrialCaps = { classes: number; attendance_sessions: number; journals: number; finances: number };
 export type Trial = TrialCaps & { students_used: number; students_cap: number; caps: TrialCaps };
+export const rapikanMe = (m: Me): Me => ({ ...m, orders: (m.orders || []).map(o => ({ ...o, items: o.items || [] })) });
+export const batasMurid = (p: Pick<Plan, 'features' | 'students_cap' | 'seats'>): string => {
+  if (!p.features.includes('hadir')) return '';
+  if (p.students_cap === null) return 'Kelas dan murid tanpa batas';
+  if (!p.students_cap) return 'Kelas tanpa batas';
+  return `Hingga ${p.students_cap} murid terdaftar${p.seats > 1 ? ' per guru' : ''}, kelas tanpa batas`;
+};
 export type Usage = { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number; submissions_total?: number; month: string };
 export type Cloud = { entitlement: Ent; usage: Usage };
 

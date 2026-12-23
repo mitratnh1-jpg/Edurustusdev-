@@ -54,6 +54,9 @@
     "SADIRA_PUBLIC_KEY": "sb_publishable_FUdb2cn8VW2qkq9ECMN5MQ_83_qF5Sh",
     // Panel Kesehatan Server: penyaring analitik Cloudflare. CF_ACCOUNT_ID dan CF_ANALYTICS_TOKEN (izin Account Analytics: Read) diatur sebagai Secret: npx wrangler secret put CF_ANALYTICS_TOKEN
     "D1_DATABASE_ID": "819aa97b-4d5c-48d0-b62f-c549ae92c63c",
-    "R2_BUCKET": "rutusdev-edu-media"
+    "R2_BUCKET": "rutusdev-edu-media",
+    // Batas ukuran untuk peringatan panel Kesehatan (MB). Paket gratis: 500. Bila naik paket: D1 berbayar 10240, database cloud berbayar 8192.
+    "D1_LIMIT_MB": "500",
+    "CLOUD_DB_LIMIT_MB": "500"
   }
 }

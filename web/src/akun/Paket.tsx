@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { PERIODS, rp, rpc, tgl, type Cloud, type Me, type Order } from './lib';
+import { batasMurid, PERIODS, rp, rpc, tgl, type Cloud, type Me, type Order } from './lib';
 import { Pay, STATUS } from './Bayar';
 import { Catalog } from './Cart';
 import Sadira from './Sadira';
 
-const what = (o: Order) => o.items.map(i => `${i.name} · ${PERIODS.find(p => p.id === i.period)?.label || i.months + ' bulan'}${i.school_name ? ' · ' + i.school_name : ''}`).join(', ');
+const what = (o: Order) => o.items.map(i => `${i.name} · ${PERIODS.find(p => p.id === i.period)?.label || i.months + ' bulan'}${i.school_name ? ' · ' + i.school_name : ''}`).join(', ') || 'Paket Rutusdev Edu';
 
 export default function Paket({ me, reload, pick, onPaid }: { me: Me; cloud: Cloud | null; reload: (fresh?: boolean) => Promise<void>; pick?: string; onPaid: () => void }) {
   useEffect(() => {
@@ -28,6 +28,7 @@ export default function Paket({ me, reload, pick, onPaid }: { me: Me; cloud: Clo
                   <h3 className="font-semibold min-w-0">{what(o)} <span className="font-mono text-xs text-neutral-600">{o.reference}</span></h3>
                   <span className={`text-xs border rounded px-2 py-1 ${cls}`}>{label}</span>
                 </div>
+                {me.plans.filter(p => batasMurid(p) && o.items.some(i => i.plan === p.code)).map(p => <p key={p.code} className="mt-1 text-sm text-neutral-700">{p.name}: {batasMurid(p).replace(/^./, c => c.toLowerCase())}</p>)}
                 {o.status === 'pending' && <Pay o={o} reload={async () => { await r(); onPaid(); }} />}
                 {o.status === 'submitted' && <p className="mt-2 text-sm text-neutral-700">Konfirmasi transfer {rp(o.total_amount)} dari {o.sender_name} sudah diterima. {e.provisional ? `Akses sementara aktif sampai ${tgl(new Date(new Date(o.submitted_at || o.created_at).getTime() + 3 * 864e5).toISOString())} atau sampai admin selesai memverifikasi mutasi. Bila transfer tidak ditemukan, akses sementara dicabut.` : 'Aplikasi terbuka setelah admin memverifikasi mutasi.'}</p>}
                 {o.status === 'pending' && <button type="button" className="rt-btn rt-btn-sm rt-btn-danger mt-3" onClick={async () => { if (confirm('Batalkan tagihan ' + o.reference + '?')) { try { await rpc('edu_order_cancel', { p_order_id: o.order_id }); await r(); } catch (err) { alert(err instanceof Error ? err.message : String(err)); } } }}>Batalkan tagihan</button>}

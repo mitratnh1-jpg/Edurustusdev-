@@ -6,6 +6,7 @@ import { useAttendanceRecords, useAttendanceSessions } from './useAttendance';
 import { useGrades } from './useGrades';
 import { useFinances } from './useFinances';
 import { useJournals } from './useJournals';
+import { sesiBawaan } from '../utils/periodeRekap';
 
 /** Jenis data yang bisa dimuat lazy. `profile` dan `classes` selalu dimuat dan tidak termasuk di sini. */
 export type DataNeed =
@@ -71,7 +72,7 @@ export function useWorkspace({ activeTab, whatsAppOpen }: WorkspaceOptions) {
   const { sessions } = sessionsApi;
 
   const activeSession: AttendanceSession | null = useMemo(
-    () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null,
+    () => sessions.find((s) => s.id === activeSessionId) ?? sesiBawaan(sessions),
     [sessions, activeSessionId]
   );
 
