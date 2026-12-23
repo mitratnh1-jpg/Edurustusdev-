@@ -6,6 +6,7 @@ const SESSION_COLUMNS =
   'id,class_id,pertemuan_ke,tanggal,mapel,jam_pelajaran,materi,kegiatan,catatan_kegiatan,created_at';
 const RECORD_COLUMNS = 'id,session_id,student_id,status,keterangan,updated_at';
 const BATCH_CHUNK_SIZE = 200;
+const HAPUS_PER_KIRIM = 50;
 
 export async function fetchAttendanceSessions(
   userId: string,
@@ -165,6 +166,22 @@ export async function updateAttendanceSession(session: AttendanceSession): Promi
     console.error('[attendanceService] updateAttendanceSession error:', error);
     if (error?.code === 'P0001') throw new Error(error.message);
     return false;
+  }
+  return true;
+}
+
+export async function deleteAttendanceRecords(sessionId: string, studentIds: string[]): Promise<boolean> {
+  const supabase = getSupabase();
+  for (let i = 0; i < studentIds.length; i += HAPUS_PER_KIRIM) {
+    const { error } = await supabase
+      .from('attendance_records')
+      .delete()
+      .eq('session_id', sessionId)
+      .in('student_id', studentIds.slice(i, i + HAPUS_PER_KIRIM));
+    if (error) {
+      console.error('[attendanceService] deleteAttendanceRecords error:', error);
+      return false;
+    }
   }
   return true;
 }

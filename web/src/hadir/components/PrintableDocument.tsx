@@ -21,6 +21,7 @@ import {
   TUT_WURI_LOGO_URL,
 } from '../utils/printConfig';
 import { tglAngka, tglPanjang } from '../../lib/tanggal';
+import { rekapPresensi, sesiBawaan } from '../utils/periodeRekap';
 
 export type PrintableDocumentType =
   | 'attendance'
@@ -45,6 +46,8 @@ interface PrintableDocumentProps {
   grades?: GradeRecord[];
   journals?: JournalEntry[];
   financeTransactions?: FinanceTransaction[];
+  periodeLabel?: string;
+  alat?: React.ReactNode;
 }
 
 export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
@@ -62,6 +65,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   grades = [],
   journals = [],
   financeTransactions = [],
+  periodeLabel,
+  alat,
 }) => {
   // Use passed printConfig or load from storage
   const cfg = printConfig || getSavedPrintConfig(schoolName);
@@ -192,7 +197,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   const renderDocumentContent = () => {
     switch (type) {
       case 'attendance': {
-        const activeSess = session || sessions[0];
+        const activeSess = session || sesiBawaan(sessions);
         const recordsMap = new Map<string, AttendanceRecord>();
         if (activeSess) {
           attendanceRecords
@@ -260,7 +265,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   <td className="font-semibold py-0.5">Topik / Materi</td>
                   <td className="py-0.5">:</td>
                   <td className="py-0.5 italic">
-                    {activeSess?.catatan || 'Praktikum dan Pembelajaran Tatap Muka'}
+                    {activeSess?.catatan || activeSess?.materi || '-'}
                   </td>
                 </tr>
               </tbody>
@@ -320,33 +325,18 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <div>Alfa (A): {alpaCount}</div>
                 <div>% Kehadiran: {percent}%</div>
               </div>
+              {dispenCount + belumDiabsen > 0 && (
+                <p className="mt-1 text-center font-semibold">
+                  Dispen (D): {dispenCount} • Belum diisi: {belumDiabsen}
+                </p>
+              )}
             </div>
           </div>
         );
       }
 
       case 'recap': {
-        const studentRecaps = students.map((std) => {
-          let h = 0;
-          let s = 0;
-          let i = 0;
-          let a = 0;
-          let d = 0;
-
-          attendanceRecords
-            .filter((rec) => rec.studentId === std.id && sessions.some((sess) => sess.id === rec.sessionId))
-            .forEach((rec) => {
-              if (rec.status === 'H') h++;
-              else if (rec.status === 'S') s++;
-              else if (rec.status === 'I') i++;
-              else if (rec.status === 'A') a++;
-              else if (rec.status === 'D') d++;
-            });
-
-          const total = h + s + i + a + d || 1;
-          const percentage = Math.round((h / total) * 100);
-          return { student: std, h, s, i, a, d, percentage };
-        });
+        const studentRecaps = rekapPresensi(students, sessions, attendanceRecords);
 
         return (
           <div className="text-black bg-white">
@@ -356,6 +346,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </h2>
               <p className="text-xs font-semibold mt-1">
                 Tahun Ajaran {printableClass.tahunAjaran} • Semester {printableClass.semester}
+                {periodeLabel ? ` • Periode: ${periodeLabel}` : ''}
               </p>
             </div>
 
@@ -413,14 +404,10 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     <td className="border border-black py-1 px-1 font-mono">{item.a}</td>
                     <td className="border border-black py-1 px-1 font-mono">{item.d}</td>
                     <td className="border border-black py-1 px-1 font-mono font-bold">
-                      {item.percentage}%
+                      {item.percentage === null ? '-' : `${item.percentage}%`}
                     </td>
                     <td className="border border-black py-1 px-2 text-left text-[10px]">
-                      {item.percentage >= 90
-                        ? 'Sangat Baik'
-                        : item.percentage >= 80
-                        ? 'Baik'
-                        : 'Perlu Pembinaan'}
+                      {item.keterangan}
                     </td>
                   </tr>
                 ))}
@@ -855,6 +842,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 )}
               </div>
             </div>
+
+            {alat && <div className="px-4 py-3 border-b border-[#e5e0da] bg-white no-print">{alat}</div>}
 
             {/* Paper Scroll Area for live screen preview */}
             <div className="print-scroll-container flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200/80 flex justify-center">

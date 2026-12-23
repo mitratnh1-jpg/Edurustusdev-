@@ -141,10 +141,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ activeClass, students,
       )}
       <Suspense fallback={null}>
         {formJadwal && activeClass && <JadwalForm classes={[activeClass]} mapelBawaan={mapelBawaan} sibuk={sibuk} onClose={() => setFormJadwal(false)} onSimpan={onSimpanJadwal} />}
-        {tempelJadwal && <JadwalTempel classes={classes} jumlahSekarang={jadwal.length} mapelBawaan={mapelBawaan} sibuk={sibuk} onClose={() => setTempelJadwal(false)} onSimpan={onTambahBanyakJadwal} />}
+        {tempelJadwal && <JadwalTempel classes={classes} jadwal={jadwal} mapelBawaan={mapelBawaan} sibuk={sibuk} onClose={() => setTempelJadwal(false)} onSimpan={onTambahBanyakJadwal} />}
       </Suspense>
       {parser && activeClass && (
-        <StudentImportModal isOpen onClose={() => setParser(false)} activeClass={activeClass} existingCount={students.length} onImportStudents={(rows, m) => { onImport(rows, m); setParser(false); }} />
+        <StudentImportModal isOpen onClose={() => setParser(false)} activeClass={activeClass} existing={students} onImportStudents={(rows, m) => { onImport(rows, m); setParser(false); }} />
       )}
     </section>
   );

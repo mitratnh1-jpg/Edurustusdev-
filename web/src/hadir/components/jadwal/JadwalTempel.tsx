@@ -7,7 +7,7 @@ import { DANGER, PRI, SEC } from '../common/btn';
 
 interface Props {
   classes: ClassRoom[];
-  jumlahSekarang: number;
+  jadwal: Jadwal[];
   mapelBawaan: string;
   sibuk: boolean;
   onClose: () => void;
@@ -26,7 +26,10 @@ Kamis\t07:00-08:20\tVIII B\tMatematika\tR.7`;
 
 const F = 'w-full min-w-0 px-2.5 py-1.5 rounded-xl border border-[#e5e0da] bg-white font-bold text-[16px] sm:text-xs focus:outline-none';
 
-export const JadwalTempel: React.FC<Props> = ({ classes, jumlahSekarang, mapelBawaan, sibuk, onClose, onSimpan }) => {
+const kunci = (j: Omit<Jadwal, 'id'>) => [j.hari, j.mulai.slice(0, 5), j.selesai.slice(0, 5), j.kelas, j.mapel].join('|').toLowerCase().replace(/\s+/g, ' ');
+
+export const JadwalTempel: React.FC<Props> = ({ classes, jadwal, mapelBawaan, sibuk, onClose, onSimpan }) => {
+  const jumlahSekarang = jadwal.length;
   const presets = useJamPresets();
   const [teks, setTeks] = useState('');
   const [hasil, setHasil] = useState<HasilBaca | null>(null);
@@ -55,13 +58,18 @@ export const JadwalTempel: React.FC<Props> = ({ classes, jumlahSekarang, mapelBa
   const ubahKelas = (i: number, v: string) => { const ref = cocokKelas(v, kelas); ubah(i, { kelas: v, classId: ref?.id ?? null }); };
   const sah = rows.filter((r) => sahJadwal(r) && r.kelas.trim());
   const tidakSah = rows.length - sah.length;
+  const unik = sah.filter((r, i) => sah.findIndex((x) => kunci(x) === kunci(r)) === i);
+  const sudahAda = new Set(jadwal.map(kunci));
+  const tambahan = unik.filter((r) => !sudahAda.has(kunci(r)));
 
   const simpan = async (ganti: boolean) => {
     setErr('');
+    const dipakai = ganti ? unik : tambahan;
     if (!sah.length) { setErr('Belum ada baris yang lengkap.'); return; }
-    if ((ganti ? 0 : jumlahSekarang) + sah.length > MAKS_JADWAL) { setErr(`Jadwal maksimal ${MAKS_JADWAL} baris. Sekarang ada ${jumlahSekarang} baris.`); return; }
-    if (ganti && !window.confirm(`Ganti semua jadwal? ${jumlahSekarang} baris lama dihapus dan diganti ${sah.length} baris baru.`)) return;
-    const data = sah.map(({ baris: _b, catatanBaca: _c, ...j }) => ({ ...j, kelas: j.kelas.trim(), mapel: j.mapel.trim() }));
+    if (!dipakai.length) { setErr('Semua baris ini sudah ada di jadwal Anda.'); return; }
+    if ((ganti ? 0 : jumlahSekarang) + dipakai.length > MAKS_JADWAL) { setErr(`Jadwal maksimal ${MAKS_JADWAL} baris. Sekarang ada ${jumlahSekarang} baris.`); return; }
+    if (ganti && !window.confirm(`Ganti semua jadwal? ${jumlahSekarang} baris lama dihapus dan diganti ${dipakai.length} baris baru.`)) return;
+    const data = dipakai.map(({ baris: _b, catatanBaca: _c, ...j }) => ({ ...j, kelas: j.kelas.trim(), mapel: j.mapel.trim() }));
     if (await onSimpan(data, ganti)) onClose();
   };
 
@@ -94,7 +102,7 @@ export const JadwalTempel: React.FC<Props> = ({ classes, jumlahSekarang, mapelBa
 
         {hasil && rows.length > 0 && (
           <section aria-label="Hasil baca" className="space-y-2">
-            <p className="text-xs font-bold text-slate-700" role="status">{sah.length} baris siap disimpan{tidakSah ? `, ${tidakSah} perlu diperbaiki` : ''}.</p>
+            <p className="text-xs font-bold text-slate-700" role="status">{sah.length} baris siap disimpan{tidakSah ? `, ${tidakSah} perlu diperbaiki` : ''}.{tambahan.length < sah.length ? ` ${sah.length - tambahan.length} baris sama dengan jadwal yang sudah ada atau ganda, jadi tidak ditambahkan.` : ''}</p>
             <ul className="space-y-2">
               {rows.map((r, i) => {
                 const bad = !sahJadwal(r) || !r.kelas.trim();
@@ -134,7 +142,7 @@ export const JadwalTempel: React.FC<Props> = ({ classes, jumlahSekarang, mapelBa
         {sah.length > 0 && (
           <div className="flex flex-wrap justify-end gap-2 pt-1 border-t border-slate-100">
             {jumlahSekarang > 0 && <button type="button" disabled={sibuk} className={DANGER} onClick={() => void simpan(true)}>Ganti semua jadwal</button>}
-            <button type="button" disabled={sibuk} className={PRI} onClick={() => void simpan(false)}>{sibuk ? 'Menyimpan...' : `Tambahkan ${sah.length} baris`}</button>
+            <button type="button" disabled={sibuk} className={PRI} onClick={() => void simpan(false)}>{sibuk ? 'Menyimpan...' : `Tambahkan ${tambahan.length} baris`}</button>
           </div>
         )}
       </div>

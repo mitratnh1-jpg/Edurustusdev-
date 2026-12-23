@@ -16,6 +16,7 @@ import {
 import { PRI, SEC } from './common/btn';
 import { Student, ClassRoom } from '../types';
 import { StudentImportModal } from './StudentImportModal';
+import type { BarisImpor } from '../utils/imporMurid';
 import { useUnduhExcel } from '../hooks/useUnduhExcel';
 import { lebarKolom, type Sel } from '../utils/unduhExcel';
 
@@ -29,7 +30,7 @@ interface StudentManagementViewProps {
   onOpenClassManagement?: () => void;
   schoolName: string;
   onAddStudentsBatch?: (
-    newStudents: Omit<Student, 'id' | 'noUrut'>[],
+    newStudents: BarisImpor[],
     mode: 'append' | 'replace'
   ) => void;
 }
@@ -429,7 +430,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         activeClass={activeClass}
-        existingCount={students.length}
+        existing={classStudents}
         onImportStudents={(newStudents, mode) => {
           if (onAddStudentsBatch) {
             onAddStudentsBatch(newStudents, mode);

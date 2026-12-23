@@ -46,7 +46,7 @@ export const ME = {
 
 const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range' };
 
-export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000, jeda = 0, init } = {}) {
+export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000, jeda = 0, init, gagalHapus } = {}) {
   const c = await b.newContext({ viewport: { width: lebar, height: tinggi }, serviceWorkers: 'block', acceptDownloads: true });
   await c.addInitScript(([k, v, a]) => { localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); localStorage.setItem('edu.alur', a); }, [`sb-${REF}-auth-token`, JSON.stringify(sesi), JSON.stringify(SEMUA)]);
   if (init) await c.addInitScript(init);
@@ -73,7 +73,14 @@ export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000
       const hal = baris.slice(dari, dari + banyak);
       return satu ? (hal[0] ? J(hal[0]) : J({ code: 'PGRST116' }, 406)) : J(hal, 200, h);
     }
-    if (m === 'DELETE') { const id = (u.searchParams.get('id') || '').slice(3); tulis.push({ m, t, id }); db[t] = isi.filter(x => x.id !== id); return J([]); }
+    if (m === 'DELETE') {
+      const syarat = [...u.searchParams].filter(([, v]) => /^(eq\.|in\.\()/.test(v)).map(([k, v]) => [k, new Set(v.startsWith('eq.') ? [v.slice(3)] : v.slice(4, -1).split(',').map(x => x.replace(/"/g, '')))]);
+      if (gagalHapus?.(t, u)) { tulis.push({ m, t, gagal: true }); return r.abort(); }
+      const buang = isi.filter(x => syarat.length && syarat.every(([k, s]) => s.has(String(x[k]))));
+      tulis.push({ m, t, id: buang[0]?.id, ids: buang.map(x => x.id) });
+      db[t] = isi.filter(x => !buang.includes(x));
+      return J([]);
+    }
     const kirim = [].concat(q.postDataJSON());
     tulis.push({ m, t, isi: kirim });
     if (m === 'PATCH') { const id = (u.searchParams.get('id') || '').slice(3); isi.forEach(x => { if (x.id === id) Object.assign(x, kirim[0]); }); return J([]); }

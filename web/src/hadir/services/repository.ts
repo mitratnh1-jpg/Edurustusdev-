@@ -19,7 +19,7 @@ import {
   TeacherProfile,
 } from '../types';
 import { fetchProfile, updateProfile } from './profileService';
-import { fetchClasses, createClass, updateClass, deleteClass } from './classService';
+import { fetchClasses, createClass, updateClass, deleteClassWithNotes, countClassData, type IsiKelas } from './classService';
 import {
   fetchStudents,
   createStudent,
@@ -28,12 +28,16 @@ import {
   updateStudent,
   updateStudentsBatch,
   deleteStudent,
+  deleteStudents,
+  countStudentData,
+  type IsiMurid,
 } from './studentService';
 import {
   fetchAttendanceSessions,
   createAttendanceSession,
   updateAttendanceSession,
   deleteAttendanceSession,
+  deleteAttendanceRecords,
   fetchAttendanceRecords,
   upsertAttendanceRecord,
   upsertAttendanceRecordsBatch,
@@ -66,6 +70,7 @@ export interface Repository {
     create(cls: ClassRoom): Promise<ClassRoom>;
     update(cls: ClassRoom): Promise<ClassRoom>;
     remove(classId: string): Promise<void>;
+    countData(classId: string): Promise<IsiKelas>;
   };
   students: {
     listByClass(classId: string): Promise<Student[]>;
@@ -76,6 +81,7 @@ export interface Repository {
     updateBatch(students: Student[]): Promise<void>;
     remove(studentId: string): Promise<void>;
     removeMany(studentIds: string[]): Promise<void>;
+    countData(studentIds: string[]): Promise<IsiMurid>;
   };
   sessions: {
     listByClass(classId: string): Promise<AttendanceSession[]>;
@@ -87,6 +93,7 @@ export interface Repository {
     listBySessions(sessionIds: string[]): Promise<AttendanceRecord[]>;
     upsert(record: AttendanceRecord): Promise<AttendanceRecord>;
     upsertBatch(records: AttendanceRecord[]): Promise<void>;
+    removeMany(sessionId: string, studentIds: string[]): Promise<void>;
   };
   grades: {
     listByClass(classId: string): Promise<GradeRecord[]>;
@@ -160,8 +167,9 @@ function createSupabaseRepository(userId: string): Repository {
         return cls;
       },
       remove: async (classId) => {
-        ensureOk(await deleteClass(classId), 'Gagal menghapus kelas.');
+        ensureOk(await deleteClassWithNotes(classId), 'Kelas belum terhapus seluruhnya. Periksa sambungan, lalu coba lagi.');
       },
+      countData: (classId) => countClassData(classId),
     },
     students: {
       listByClass: (classId) => fetchStudents(userId, classId),
@@ -184,9 +192,9 @@ function createSupabaseRepository(userId: string): Repository {
         ensureOk(await deleteStudent(studentId), 'Gagal menghapus murid.');
       },
       removeMany: async (studentIds) => {
-        const results = await Promise.all(studentIds.map((id) => deleteStudent(id)));
-        ensureOk(results.every(Boolean), 'Sebagian murid lama gagal dihapus.');
+        ensureOk(await deleteStudents(studentIds), 'Sebagian murid lama gagal dihapus.');
       },
+      countData: (studentIds) => countStudentData(studentIds),
     },
     sessions: {
       listByClass: (classId) => fetchAttendanceSessions(userId, classId),
@@ -206,6 +214,9 @@ function createSupabaseRepository(userId: string): Repository {
         ensure(await upsertAttendanceRecord(record), 'Gagal menyimpan presensi.'),
       upsertBatch: async (records) => {
         ensureOk(await upsertAttendanceRecordsBatch(records), 'Gagal menyimpan presensi massal.');
+      },
+      removeMany: async (sessionId, studentIds) => {
+        ensureOk(await deleteAttendanceRecords(sessionId, studentIds), 'Presensi belum bisa dikembalikan.');
       },
     },
     grades: {
@@ -297,7 +308,21 @@ function createDemoRepository(): Repository {
         demo.updateCollection('grades', (list) => list.filter((g) => g.classId !== classId));
         demo.updateCollection('journals', (list) => list.filter((j) => j.classId !== classId));
         demo.updateCollection('finances', (list) => list.filter((t) => t.classId !== classId));
-        demo.updateCollection('schedules', (list) => list.map((j) => (j.classId === classId ? { ...j, classId: null } : j)));
+        demo.updateCollection('schedules', (list) => list.filter((j) => j.classId !== classId));
+      },
+      countData: async (classId) => {
+        const isi = demo.readDemoSnapshot();
+        const sesi = new Set(isi.sessions.filter((x) => x.classId === classId).map((x) => x.id));
+        const milik = (list: { classId?: string | null }[]) => list.filter((x) => x.classId === classId).length;
+        return {
+          murid: milik(isi.students),
+          pertemuan: sesi.size,
+          presensi: isi.attendance.filter((r) => sesi.has(r.sessionId)).length,
+          nilai: milik(isi.grades),
+          kas: milik(isi.finances),
+          jurnal: milik(isi.journals),
+          jadwal: milik(isi.schedules),
+        };
       },
     },
     students: {
@@ -333,6 +358,15 @@ function createDemoRepository(): Repository {
         demo.updateCollection('attendance', (list) => list.filter((r) => !ids.has(r.studentId)));
         demo.updateCollection('grades', (list) => list.filter((g) => !ids.has(g.studentId)));
       },
+      countData: async (studentIds) => {
+        const ids = new Set(studentIds);
+        const isi = demo.readDemoSnapshot();
+        return {
+          presensi: isi.attendance.filter((r) => ids.has(r.studentId)).length,
+          nilai: isi.grades.filter((g) => ids.has(g.studentId)).length,
+          tabungan: isi.finances.filter((t) => t.studentId && ids.has(t.studentId)).length,
+        };
+      },
     },
     sessions: {
       listByClass: async (classId) =>
@@ -363,6 +397,10 @@ function createDemoRepository(): Repository {
       },
       upsertBatch: async (records) => {
         demo.updateCollection('attendance', (list) => upsertRecords(list, records));
+      },
+      removeMany: async (sessionId, studentIds) => {
+        const ids = new Set(studentIds);
+        demo.updateCollection('attendance', (list) => list.filter((r) => r.sessionId !== sessionId || !ids.has(r.studentId)));
       },
     },
     grades: {

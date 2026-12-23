@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   X,
   FileSpreadsheet,
@@ -16,14 +16,17 @@ import * as XLSX from 'xlsx';
 import { Student, ClassRoom } from '../types';
 import { useUnduhExcel } from '../hooks/useUnduhExcel';
 import type { Sel } from '../utils/unduhExcel';
+import { useDataSource } from '../hooks/useDataSource';
+import { rencanaImpor, type BarisImpor } from '../utils/imporMurid';
+import type { IsiMurid } from '../services/studentService';
 
 interface StudentImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   activeClass: ClassRoom;
-  existingCount: number;
+  existing: Student[];
   onImportStudents: (
-    newStudents: Omit<Student, 'id' | 'noUrut'>[],
+    newStudents: BarisImpor[],
     mode: 'append' | 'replace'
   ) => void;
 }
@@ -32,6 +35,7 @@ interface ParsedStudentRow {
   nisn: string;
   nama: string;
   gender: 'L' | 'P';
+  genderAda: boolean;
   kontakOrtu: string;
   catatan: string;
   originalRowNumber: number;
@@ -41,7 +45,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   isOpen,
   onClose,
   activeClass,
-  existingCount,
+  existing,
   onImportStudents,
 }) => {
   const unduh = useUnduhExcel();
@@ -51,6 +55,11 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   const [fileName, setFileName] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const { repo } = useDataSource();
+  const [isi, setIsi] = useState<IsiMurid | null>(null);
+  const [isiGagal, setIsiGagal] = useState(false);
+  const [ulang, setUlang] = useState(0);
+  const [setuju, setSetuju] = useState(false);
 
   // Helper to normalize gender
   const parseGender = (raw: string): 'L' | 'P' => {
@@ -61,14 +70,12 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
     return 'L'; // Default to L
   };
 
-  // Helper to extract NISN or generate fallback
-  const cleanNisn = (raw: string, index: number): string => {
+  const cleanNisn = (raw: string): string => {
     const digitsOnly = raw.replace(/\D/g, '');
     if (digitsOnly.length >= 8 && digitsOnly.length <= 12) {
       return digitsOnly;
     }
-    // Fallback standard 10-digit NISN format
-    return `00${(10000000 + index).toString()}`;
+    return '';
   };
 
   // Helper to parse rows of 2D string matrix
@@ -122,6 +129,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       let nama = '';
       let nisn = '';
       let gender: 'L' | 'P' = 'L';
+      let genderAda = false;
       let kontak = '';
       let catatan = '';
 
@@ -129,6 +137,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
         nama = cells[colNama] || '';
         nisn = colNisn >= 0 ? cells[colNisn] || '' : '';
         gender = colGender >= 0 ? parseGender(cells[colGender] || '') : 'L';
+        genderAda = colGender >= 0 && Boolean(cells[colGender]);
         kontak = colKontak >= 0 ? cells[colKontak] || '' : '';
         catatan = colCatatan >= 0 ? cells[colCatatan] || '' : '';
       } else {
@@ -179,6 +188,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
         nama = foundNamaIdx >= 0 ? cells[foundNamaIdx] : cells[1] || cells[0] || '';
         nisn = foundNisnIdx >= 0 ? cells[foundNisnIdx] : '';
         gender = foundGenderIdx >= 0 ? parseGender(cells[foundGenderIdx]) : 'L';
+        genderAda = foundGenderIdx >= 0;
         kontak = foundKontakIdx >= 0 ? cells[foundKontakIdx] : '';
       }
 
@@ -187,8 +197,9 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
 
       parsed.push({
         nama,
-        nisn: cleanNisn(nisn, rowIdx + 1),
+        nisn: cleanNisn(nisn),
         gender,
+        genderAda,
         kontakOrtu: kontak || '',
         catatan,
         originalRowNumber: rowIdx + (isHeader ? 2 : 1),
@@ -228,6 +239,28 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       return [];
     }
   }, [rawText]);
+
+  const rencana = useMemo(
+    () => (importMode === 'replace' && parsedStudents.length > 0 ? rencanaImpor(existing, parsedStudents.map(({ originalRowNumber: _n, ...b }) => b)) : null),
+    [importMode, parsedStudents, existing]
+  );
+  const kunciHilang = rencana ? rencana.hilang.map((s) => s.id).join(',') : '';
+  useEffect(() => {
+    setIsi(null);
+    setIsiGagal(false);
+    setSetuju(false);
+    if (!isOpen || !repo || !kunciHilang) return;
+    let batal = false;
+    const t = setTimeout(() => {
+      repo.students.countData(kunciHilang.split(',')).then(
+        (x) => { if (!batal) setIsi(x); },
+        () => { if (!batal) setIsiGagal(true); }
+      );
+    }, 400);
+    return () => { batal = true; clearTimeout(t); };
+  }, [isOpen, repo, kunciHilang, ulang]);
+  const perluSetuju = Boolean(kunciHilang);
+  const bolehImpor = parsedStudents.length > 0 && (!perluSetuju || (Boolean(isi) && setuju));
 
   // Handler for Excel file (.xlsx, .xls, .csv)
   const handleFileUpload = (file: File) => {
@@ -284,11 +317,13 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       return;
     }
 
-    const payload = parsedStudents.map((s) => ({
+    if (!bolehImpor) return;
+
+    const payload: BarisImpor[] = parsedStudents.map((s) => ({
       nisn: s.nisn,
       nama: s.nama,
       gender: s.gender,
-      classId: activeClass.id,
+      genderAda: s.genderAda,
       kontakOrtu: s.kontakOrtu,
       catatan: s.catatan || 'Diimpor dari Excel',
     }));
@@ -570,7 +605,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                 <div>
                   <p className="font-bold text-slate-900">Metode Penggabungan Data:</p>
                   <p className="text-[11px] text-slate-500 font-medium">
-                    Saat ini kelas {activeClass.nama} memiliki {existingCount} murid terdaftar.
+                    Saat ini kelas {activeClass.nama} memiliki {existing.length} murid terdaftar.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -596,6 +631,38 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                   </button>
                 </div>
               </div>
+
+              {rencana && (
+                <div className={`p-3 rounded-2xl border text-xs space-y-2 ${perluSetuju ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-[#dcfce7] border-[#e5e0da] text-slate-900'}`}>
+                  <p className="font-bold">
+                    {rencana.perbarui.length} murid cocok dan tetap memakai presensi serta nilainya, {rencana.baru.length} murid baru ditambahkan, {rencana.hilang.length} murid dihapus.
+                  </p>
+                  {perluSetuju && (
+                    <>
+                      <p className="break-words">
+                        Tidak ada di daftar baru: {rencana.hilang.slice(0, 8).map((s) => s.nama).join(', ')}
+                        {rencana.hilang.length > 8 ? `, dan ${rencana.hilang.length - 8} murid lain` : ''}.
+                      </p>
+                      {isi ? (
+                        <label className="flex items-start gap-2 font-bold cursor-pointer">
+                          <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} className="mt-0.5 w-4 h-4 shrink-0" />
+                          <span>
+                            Saya setuju menghapus {rencana.hilang.length} murid itu beserta {isi.presensi} presensi dan {isi.nilai} baris nilai.
+                            {isi.tabungan > 0 ? ` ${isi.tabungan} transaksi tabungan tetap ada tanpa nama murid.` : ''} Data yang dihapus tidak bisa dikembalikan.
+                          </span>
+                        </label>
+                      ) : isiGagal ? (
+                        <p role="alert" className="flex flex-wrap items-center gap-2 font-bold">
+                          Jumlah presensi dan nilai belum bisa dihitung.
+                          <button type="button" onClick={() => setUlang((n) => n + 1)} className="px-2.5 py-1 rounded-xl bg-white border border-rose-300 cursor-pointer">Coba lagi</button>
+                        </p>
+                      ) : (
+                        <p role="status">Menghitung presensi dan nilai yang ikut terhapus.</p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -611,11 +678,11 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
 
           <button
             onClick={handleCommitImport}
-            disabled={parsedStudents.length === 0}
+            disabled={!bolehImpor}
             className={`px-5 py-2.5 rounded-2xl border border-[#e5e0da] text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-              parsedStudents.length > 0
+              bolehImpor
                 ? 'bg-[#0369a1] hover:bg-[#0284c7] text-white shadow-sm  '
-                : 'bg-slate-200 text-slate-400 border-slate-400 cursor-not-allowed'
+                : 'bg-slate-200 text-slate-600 border-slate-400 cursor-not-allowed'
             }`}
           >
             <span>Impor {parsedStudents.length > 0 ? `${parsedStudents.length} Murid` : 'Data'} Sekarang</span>

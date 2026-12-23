@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { ClassRoom } from '../types';
 import { TINGKAT_GROUPS, isKnownTingkat, isSekolahDasar } from '../utils/fase';
+import type { IsiKelas } from '../services/classService';
+
+const rapi = (v: string) => v.trim().replace(/\s+/g, ' ').toLowerCase();
 
 interface ClassManagementModalProps {
   isOpen: boolean;
@@ -23,6 +26,7 @@ interface ClassManagementModalProps {
   onAddClass: (newClass: Omit<ClassRoom, 'id'>) => void;
   onEditClass: (updatedClass: ClassRoom) => void;
   onDeleteClass: (classId: string) => void;
+  onHitungIsi: (classId: string) => Promise<IsiKelas>;
   startAdd?: boolean;
 }
 
@@ -35,11 +39,16 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
   onAddClass,
   onEditClass,
   onDeleteClass,
+  onHitungIsi,
   startAdd,
 }) => {
   const [viewState, setViewState] = useState<'list' | 'add' | 'edit'>('list');
   const [editingClass, setEditingClass] = useState<ClassRoom | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [isiKelas, setIsiKelas] = useState<IsiKelas | null>(null);
+  const [isiGagal, setIsiGagal] = useState(false);
+  const [ketikNama, setKetikNama] = useState('');
+  const [gandaDisetujui, setGandaDisetujui] = useState(false);
 
   // Form States
   const [formNama, setFormNama] = useState('');
@@ -62,7 +71,26 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
     setFormKkm('');
     setFormFormatifCount('');
     setErrorMsg(null);
+    setGandaDisetujui(false);
   };
+
+  const mulaiHapus = (clsId: string) => {
+    setDeleteConfirmId(clsId);
+    setKetikNama('');
+    setIsiKelas(null);
+    setIsiGagal(false);
+    onHitungIsi(clsId).then(setIsiKelas, () => setIsiGagal(true));
+  };
+
+  const kelasKembar = classes.find(
+    (c) =>
+      c.id !== (viewState === 'edit' ? editingClass?.id : '') &&
+      rapi(formNama) !== '' &&
+      rapi(c.nama) === rapi(formNama) &&
+      rapi(c.mapel) === rapi(formMapel) &&
+      rapi(c.tahunAjaran || '') === rapi(formTahunAjaran) &&
+      c.semester === formSemester
+  );
 
   const handleOpenAdd = () => {
     resetForm();
@@ -71,6 +99,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
 
   const handleOpenEdit = (cls: ClassRoom) => {
     setEditingClass(cls);
+    setGandaDisetujui(false);
     setFormNama(cls.nama);
     setFormTingkat(cls.tingkat || '10');
     setFormJurusan(cls.jurusan || 'Kejuruan');
@@ -91,6 +120,12 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
     }
     if (!formMapel.trim()) {
       setErrorMsg('Mata pelajaran wajib diisi.');
+      return;
+    }
+
+    if (kelasKembar && !gandaDisetujui) {
+      setErrorMsg(`Kelas ${kelasKembar.nama} untuk mapel, tahun ajaran, dan semester yang sama sudah ada. Tekan simpan sekali lagi bila memang ingin dua kelas yang sama.`);
+      setGandaDisetujui(true);
       return;
     }
 
@@ -213,7 +248,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                     return (
                       <div
                         key={cls.id}
-                        className={`p-3.5 rounded-2xl border border-[#e5e0da] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        className={`p-3.5 rounded-2xl border border-[#e5e0da] transition-all flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 ${
                           isActive
                             ? 'bg-[#dcfce7] shadow-sm'
                             : 'bg-white hover:bg-[#f4f1ee] shadow-sm'
@@ -270,37 +305,62 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
 
-                        {isConfirmingDelete ? (
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => handleDelete(cls.id)}
-                              className="px-2 py-1 rounded-xl bg-rose-600 text-white border border-[#e5e0da] text-[10px] font-bold cursor-pointer"
-                            >
-                              Yakin?
-                            </button>
-                            <button
-                              onClick={() => setDeleteConfirmId(null)}
-                              className="px-2 py-1 rounded-xl bg-slate-200 text-slate-800 border border-[#e5e0da] text-[10px] font-bold cursor-pointer"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        ) : (
+                        {!isConfirmingDelete && (
                           <button
                             onClick={() => {
                               if (classes.length <= 1) {
                                 alert('Minimal harus ada 1 kelas terdaftar.');
                                 return;
                               }
-                              setDeleteConfirmId(cls.id);
+                              mulaiHapus(cls.id);
                             }}
                             className="p-1.5 rounded-xl bg-[#fee2e2] hover:bg-[#fca5a5] border border-[#e5e0da] text-rose-950 cursor-pointer shadow-sm"
                             title="Hapus Kelas"
+                            aria-label={`Hapus kelas ${cls.nama}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
+                      {isConfirmingDelete && (
+                        <div className="basis-full w-full rounded-2xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-950 space-y-2">
+                          {isiKelas ? (
+                            <p className="font-bold break-words">
+                              Menghapus kelas {cls.nama} juga menghapus {isiKelas.murid} murid, {isiKelas.pertemuan} pertemuan, {isiKelas.presensi} presensi, {isiKelas.nilai} baris nilai, {isiKelas.kas} transaksi kas dan tabungan, {isiKelas.jurnal} jurnal, dan {isiKelas.jadwal} jadwal. Data tidak bisa dikembalikan. Unduh cadangan JSON dari menu bila masih diperlukan.
+                            </p>
+                          ) : isiGagal ? (
+                            <p role="alert" className="font-bold">Isi kelas belum bisa dihitung. Periksa sambungan, lalu coba lagi.</p>
+                          ) : (
+                            <p role="status">Menghitung isi kelas.</p>
+                          )}
+                          {isiKelas && (
+                            <label className="block font-bold">
+                              Ketik {cls.nama} untuk menghapus
+                              <input
+                                value={ketikNama}
+                                onChange={(e) => setKetikNama(e.target.value)}
+                                autoComplete="off"
+                                className="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-rose-300 text-[16px] sm:text-xs font-bold text-slate-900"
+                              />
+                            </label>
+                          )}
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <button type="button" onClick={() => setDeleteConfirmId(null)} className="px-3 py-1.5 rounded-xl bg-white border border-[#e5e0da] font-bold text-slate-900 cursor-pointer">Batal</button>
+                            {isiGagal ? (
+                              <button type="button" onClick={() => mulaiHapus(cls.id)} className="px-3 py-1.5 rounded-xl bg-[#0369a1] text-white font-bold cursor-pointer">Coba lagi</button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!isiKelas || rapi(ketikNama) !== rapi(cls.nama)}
+                                onClick={() => handleDelete(cls.id)}
+                                className="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed"
+                              >
+                                Hapus kelas
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 }))}

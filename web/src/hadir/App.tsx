@@ -279,6 +279,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         onAddClass={addClass}
         onEditClass={classesApi.editClass}
         onDeleteClass={classesApi.deleteClass}
+        onHitungIsi={classesApi.hitungIsi}
       />
 
       <Footer />
