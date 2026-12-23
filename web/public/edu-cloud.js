@@ -316,7 +316,7 @@
     function rdraw() {
       rbox.textContent = ''; var sel = rsel();
       var judul = function (n) { return 'Kelas dari Hadir' + (n ? ' (' + n + ' kelas dipilih)' : ' (belum dipilih)'); };
-      rbox.append(h('summary', { text: judul(sel.length) }), h('p', { class: 'edc-help', text: 'Pilih kelas Hadir yang boleh membuka tautan ini. Murid memilih kelas dan namanya dari daftar, jadi nilai masuk ke kelas yang benar. Nama kelas di halaman murid bisa Anda ubah sebelum dibagikan. Hanya nama dan nomor absen yang ikut di tautan.' }));
+      rbox.append(h('summary', { text: judul(sel.length) }), h('p', { class: 'edc-help', text: 'Pilih kelas Hadir yang boleh membuka tautan ini. Murid memilih kelas dan namanya dari daftar, jadi nilai masuk ke kelas yang benar. Nama kelas di halaman murid bisa Anda ubah sebelum dibagikan. Hanya nama dan nomor absen yang ikut di tautan, dan daftar itu bisa dibaca siapa pun yang punya tautannya. Untuk murid SD, sebaiknya jangan pilih kelas: murid mengetik namanya sendiri.' }));
       var list = h('div', { class: 'edc-ros-l' }, [h('p', { class: 'edc-help', text: 'Memuat kelas Hadir…' })]); rbox.append(list);
       rest('classes?select=id,nama_kelas&order=nama_kelas').then(function (ks) {
         list.textContent = '';

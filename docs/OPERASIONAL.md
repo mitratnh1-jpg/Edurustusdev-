@@ -14,11 +14,17 @@ Prompt Studio → AI eksternal → tempel hasil → formulir terisi sebagai draf
 HTML publik: `max-age=60, s-maxage=300` + Cache API. Simpan di admin membuang URL terkait di lokasi Worker; isi secret `CF_ZONE_ID` + `CF_API_TOKEN` (izin Cache Purge) untuk membuang di seluruh jaringan: `npx wrangler secret put CF_API_TOKEN`.
 
 ## Backup/restore
-`.github/workflows/d1-backup.yml` (ekspor terenkripsi mingguan). **Uji restore** ke D1 staging: `wrangler d1 execute rutusdev-edu-staging --remote --file d1.sql`. R2: atur lifecycle/replikasi sesuai kebutuhan.
+`.github/workflows/d1-backup.yml` mencadangkan D1 dan database cloud tiap minggu ke bucket R2 privat, terenkripsi, lalu mencoba memulihkannya. Workflow ini gagal sampai bucket dan empat secret dipasang; langkahnya di `docs/BACKUP-RESTORE.md` bagian **Jadwal otomatis**.
+
+## Uji otomatis
+`.github/workflows/uji.yml` berjalan di setiap pull request dan setiap perubahan di `main`: pemeriksaan tipe dan ikon, build, uji cepat (`npm run test:cepat`), semua migrasi dan uji SQL di PostgreSQL 17 (`npm run test:sql`, `npm run test:pulih:cloud`), serta uji peramban SADIRA Free, Hadir, Assessment Studio, Game Studio, dan halaman Akun. Agar perubahan yang gagal uji tidak bisa masuk, pemilik repo perlu mengaktifkan perlindungan branch: Settings, Branches, Add rule untuk `main`, Require status checks, lalu pilih tiga pekerjaan **Uji**.
 
 ## Checklist rilis (belum dijalankan; wajib sebelum mengumumkan)
 - [ ] `npm install && npm run typecheck && npm run build && npm run test:smoke && npm run check:release`
+- [ ] Workflow **Uji** hijau, atau `npm run test:cepat && npm run test:sql && npm run test:pulih:cloud` lulus di komputer sendiri
 - [ ] Migrasi lokal & staging berulang tanpa galat
+- [ ] Cadangan terbaru ada sebelum migrasi (`docs/BACKUP-RESTORE.md`)
+- [ ] Struktur database cloud sama dengan repo: `DATABASE_URL='…' LOKAL_URL='postgresql://postgres@localhost/postgres' bash scripts/cek-struktur.sh` menjawab `SAMA`. Skrip ini hanya membaca database cloud.
 - [ ] Access: 4 uji di `CLOUDFLARE-ACCESS.md`; JWT salah/tanpa AUD/kedaluwarsa ditolak
 - [ ] Upload: batas ukuran, MIME, file private tidak bisa diakses publik
 - [ ] `curl -s https://edu.rutusdev.com/apps/quiz-studio/ | grep -E "<title|canonical|ld\+json"` (HTML mentah berisi SEO)
