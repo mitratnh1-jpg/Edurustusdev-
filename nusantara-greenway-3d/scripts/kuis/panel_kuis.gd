@@ -2,6 +2,7 @@ class_name PanelKuis
 extends CanvasLayer
 
 signal dijawab(benar: bool)
+signal bantuan_selesai
 
 const WAKTU := 15.0
 const WAKTU_MAKS := 60.0
@@ -26,8 +27,7 @@ var aktif := false
 var menunggu_lanjut := 0.0
 var hasil_benar := false
 var pemutar: AudioStreamPlayer
-var teks_hadiah := Istilah.TENAGA + "."
-var teks_hadiah_ulang := "Kamu berhasil setelah memakai petunjuk."
+var teks_hadiah := ""
 var teks_lanjut := "Lanjut balapan"
 var gulir: ScrollContainer
 var isi: VBoxContainer
@@ -35,6 +35,17 @@ var kisi: GridContainer
 var gulir_ke_balikan := 0
 var rapikan := 0
 var salah_kali := 0
+var dilewati := false
+var tahap := "utama"
+var tahap_berikut := ""
+var dicoba: Array = []
+var salah_dukungan: Array[int] = []
+var urutan: Array[int] = []
+var tanpa_waktu := false
+var hanya_bantuan := false
+var kabar_nilai := false
+var judul_soal := ""
+var label_antar: Label
 var menunggu_server := -1
 var gagal_kirim := 0
 var sisa_gulir := 0.0
@@ -81,6 +92,8 @@ func _ready() -> void:
 	isi.add_theme_constant_override("separation", 12)
 	gulir.add_child(isi)
 	isi.minimum_size_changed.connect(_atur_tinggi)
+	label_antar = _label(19, Color("92400e"))
+	isi.add_child(label_antar)
 	label_tanya = _label(30, Tema.TINTA)
 	label_tanya.add_theme_font_override("font", Huruf.tebal_lengkap())
 	isi.add_child(label_tanya)
@@ -98,7 +111,7 @@ func _ready() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 24)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.pressed.connect(_pilih.bind(i))
+		b.pressed.connect(_tekan.bind(i))
 		kisi.add_child(b)
 		b.add_theme_font_override("font", Huruf.tebal_lengkap())
 		_beri_lencana(b, i)
@@ -121,12 +134,11 @@ func _ready() -> void:
 	add_child(pemutar)
 
 func _fokus_awal() -> Control:
-	if not aktif:
-		return tombol_lanjut
-	for b in tombol:
-		if b.visible and not b.disabled:
-			return b
-	return null
+	if aktif:
+		for b in tombol:
+			if b.visible and not b.disabled:
+				return b
+	return tombol_lanjut if tombol_lanjut.visible else null
 
 func _pindah_fokus() -> void:
 	for b in tombol:
@@ -184,6 +196,7 @@ func _atur_tinggi() -> void:
 	var lebar_isi := kotak.custom_minimum_size.x - gaya.get_minimum_size().x - 10.0
 	label_tanya.custom_minimum_size.x = lebar_isi
 	label_balikan.custom_minimum_size.x = lebar_isi
+	label_antar.custom_minimum_size.x = lebar_isi
 	for b in tombol:
 		b.custom_minimum_size.x = floorf((lebar_isi - 12.0) / 2.0)
 	var tetap := gaya.get_minimum_size().y
@@ -229,36 +242,34 @@ func _bunyi(nama: String) -> void:
 	pemutar.play()
 
 func tampil(s: Dictionary, judul: String) -> void:
-	s = TugasGuru.pilih(s)
-	soal = s
+	var catatan := BantuanBelajar.baca()
+	soal = TugasGuru.pilih(s) if catatan.is_empty() else catatan["soal"]
+	judul_soal = judul
 	menunggu_server = -1
 	gagal_kirim = 0
-	label_judul.text = judul
-	label_tanya.text = str(s["tanya"])
-	label_tanya.add_theme_font_size_override("font_size", ukuran_tanya(label_tanya.text))
-	var pilihan: Array = s["pilihan"]
-	var terpanjang := 0
-	for p in pilihan:
-		terpanjang = maxi(terpanjang, str(p).length())
-	for i in tombol.size():
-		var b := tombol[i]
-		b.visible = i < pilihan.size()
-		b.disabled = false
-		b.focus_mode = Control.FOCUS_ALL
-		_rupa(b, "TombolJawab")
-		b.add_theme_font_size_override("font_size", 24 if terpanjang <= 40 else (20 if terpanjang <= 80 else 17))
-		if b.visible:
-			b.text = str(pilihan[i])
-	label_balikan.text = ""
-	salah_kali = 0
-	tombol_lanjut.visible = false
-	tombol_lanjut.text = teks_lanjut
-	sisa = waktu_soal(s)
-	bilah_waktu.max_value = sisa
+	salah_kali = int(catatan.get("salah", 0))
+	dicoba = catatan.get("dicoba", [])
+	dilewati = false
+	hanya_bantuan = false
+	kabar_nilai = false
+	tanpa_waktu = salah_kali > 0
 	aktif = true
+	_buka(str(catatan.get("tahap", "utama")))
+	_munculkan()
+
+func tampil_bantuan(s: Dictionary, judul: String, salah: int) -> void:
+	soal = s
+	judul_soal = judul
+	menunggu_server = -1
+	salah_kali = salah
+	dilewati = false
+	hanya_bantuan = true
+	aktif = true
+	_buka("prasyarat")
+	_munculkan()
+
+func _munculkan() -> void:
 	visible = true
-	gulir.scroll_vertical = 0
-	gulir_ke_balikan = 0
 	rapikan = 6
 	_atur_tinggi()
 	latar.modulate.a = 0.0
@@ -267,17 +278,87 @@ func tampil(s: Dictionary, judul: String) -> void:
 	get_tree().paused = true
 	_bunyi("gerbang")
 
+func _isi_langkah() -> Dictionary:
+	match tahap:
+		"prasyarat":
+			return BantuanBelajar.dasar(soal)
+		"penjelasan":
+			return {"tanya": BantuanBelajar.penjelasan(soal, salah_kali), "pilihan": []}
+		"penguatan":
+			return soal["penguatan"]
+	return soal
+
+func _buka(ke: String) -> void:
+	if ke == "penguatan" and not soal.has("penguatan"):
+		ke = "utama"
+	tahap = ke
+	tahap_berikut = ""
+	salah_dukungan.clear()
+	var daftar := BantuanBelajar.langkah(soal)
+	var bantu := tahap != "utama"
+	label_judul.text = "Langkah %d dari %d  ·  %s" % [daftar.find(tahap) + 1, daftar.size(), BantuanBelajar.JUDUL[tahap]] if bantu else judul_soal
+	label_antar.visible = bantu or salah_kali > 0
+	label_antar.text = BantuanBelajar.PENGANTAR[tahap]
+	var isi_langkah := _isi_langkah()
+	label_tanya.text = str(isi_langkah["tanya"])
+	label_tanya.add_theme_font_size_override("font_size", ukuran_tanya(label_tanya.text))
+	var pilihan: Array = isi_langkah["pilihan"]
+	kisi.visible = not pilihan.is_empty()
+	urutan.assign(BantuanBelajar.acak(pilihan.size()) if bantu or salah_kali > 0 else range(pilihan.size()))
+	var terpanjang := 0
+	for p in pilihan:
+		terpanjang = maxi(terpanjang, str(p).length())
+	for n in tombol.size():
+		var b := tombol[n]
+		b.visible = n < pilihan.size()
+		b.disabled = false
+		b.focus_mode = Control.FOCUS_ALL
+		_rupa(b, "TombolJawab")
+		b.add_theme_font_size_override("font_size", 24 if terpanjang <= 40 else (20 if terpanjang <= 80 else 17))
+		if b.visible:
+			b.text = str(pilihan[urutan[n]]) + (" (sudah dicoba)" if not bantu and salah_kali > 2 and dicoba.has(urutan[n]) else "")
+	label_balikan.text = ""
+	tombol_lanjut.visible = false
+	tombol_lanjut.text = teks_lanjut
+	sisa = waktu_soal(soal)
+	bilah_waktu.max_value = sisa
+	bilah_waktu.visible = not bantu and not tanpa_waktu
+	if tahap == "penjelasan":
+		_tawarkan(BantuanBelajar.langkah(soal).back() if soal.has("penguatan") else "utama")
+	gulir.scroll_vertical = 0
+	gulir_ke_balikan = 0
+	rapikan = 4
+	_atur_tinggi()
+	_pindah_fokus()
+
+func _tawarkan(ke: String) -> void:
+	tahap_berikut = ke
+	tombol_lanjut.text = BantuanBelajar.JUDUL[ke] if ke != "utama" else "Kembali ke tantangan utama"
+	tombol_lanjut.visible = true
+	if not hanya_bantuan:
+		BantuanBelajar.simpan(soal, ke, salah_kali, dicoba)
+
+func _balikan(teks: String, warna: Color) -> void:
+	label_balikan.add_theme_color_override("font_color", warna)
+	label_balikan.text = teks
+	_atur_tinggi()
+	_pindah_fokus()
+	_tunjukkan_balikan()
+
+func _tombol_untuk(i: int) -> Button:
+	return tombol[urutan.find(i)]
+
+func _tekan(n: int) -> void:
+	if n < urutan.size():
+		_pilih(urutan[n])
+
 func _kirim(i: int) -> void:
 	menunggu_server = i
 	for b in tombol:
 		b.disabled = true
 	tombol_lanjut.visible = false
-	label_balikan.add_theme_color_override("font_color", Color("0369a1"))
-	label_balikan.text = "Memeriksa jawaban..."
-	_atur_tinggi()
-	_pindah_fokus()
-	_tunjukkan_balikan()
-	TugasGuru.jawab(str(soal["id"]), i)
+	_balikan("Memeriksa jawaban...", Color("0369a1"))
+	TugasGuru.jawab(str(soal["id"]), i, bool(soal["sudah"]))
 
 func _cek_kiriman() -> void:
 	var h := TugasGuru.kiriman(soal)
@@ -286,89 +367,117 @@ func _cek_kiriman() -> void:
 	var i := menunggu_server
 	menunggu_server = -1
 	if not h.get("gagal", false):
-		for j in tombol.size():
-			tombol[j].disabled = false
-		_pilih(i)
-		if not aktif and not TugasGuru.hasil.is_empty() and typeof(h.get("hasil")) == TYPE_DICTIONARY:
-			label_balikan.text += "\nSemua soal tugas sudah terjawab. " + TugasGuru.nilai()
-			menunggu_lanjut = waktu_baca(label_balikan.text, 4.5)
-			bilah_waktu.max_value = menunggu_lanjut
-			_atur_tinggi()
+		gagal_kirim = 0
+		kabar_nilai = kabar_nilai or typeof(h.get("hasil")) == TYPE_DICTIONARY
+		_nilai_utama(i, soal.has("benar") and i == int(soal["benar"]))
 		return
-	label_balikan.add_theme_color_override("font_color", Color("b45309"))
 	var pesan := str(h.get("pesan", ""))
 	if h.get("mati", false):
-		label_balikan.text = (pesan if pesan != "" else "Tugas ini sudah ditutup.") + " Kamu tetap bisa melanjutkan permainan."
+		BantuanBelajar.hapus()
 		_lewati()
-		menunggu_lanjut = waktu_baca(label_balikan.text, 6.0)
-		bilah_waktu.max_value = menunggu_lanjut
-	else:
-		gagal_kirim += 1
-		label_balikan.text = (pesan if pesan != "" else "Internet terputus, jawabanmu belum terkirim.") + " Pilih lagi jawabanmu untuk mengirim ulang."
-		for b in tombol:
-			b.disabled = false
-		sisa = waktu_soal(soal)
-		bilah_waktu.max_value = sisa
-		tombol_lanjut.visible = gagal_kirim >= 2
-		tombol_lanjut.text = "Lewati dulu"
-	_atur_tinggi()
-	_pindah_fokus()
-	_tunjukkan_balikan()
+		_balikan((pesan if pesan != "" else "Tugas ini sudah ditutup.") + " Kamu tetap bisa melanjutkan permainan.", Color("b45309"))
+		_tunggu_baca(6.0)
+		return
+	gagal_kirim += 1
+	for b in tombol:
+		b.disabled = false
+	sisa = waktu_soal(soal)
+	bilah_waktu.max_value = sisa
+	tombol_lanjut.visible = gagal_kirim >= 2
+	tombol_lanjut.text = "Lewati dulu"
+	_balikan((pesan if pesan != "" else "Internet terputus, jawabanmu belum terkirim.") + " Pilih lagi jawabanmu untuk mengirim ulang.", Color("b45309"))
 
 func _lewati() -> void:
 	aktif = false
 	hasil_benar = false
+	dilewati = true
 	salah_kali = maxi(salah_kali, 1)
+	tombol_lanjut.text = teks_lanjut
 	tombol_lanjut.visible = true
 
-func _pilih(i: int) -> void:
-	if not aktif or menunggu_server >= 0:
-		return
-	if not soal.has("benar") and i >= 0:
-		_kirim(i)
-		return
-	var benar_i := int(soal.get("benar", -2))
-	if i != benar_i:
-		_beri_petunjuk(i)
-		return
-	aktif = false
-	hasil_benar = salah_kali == 0
-	for j in tombol.size():
-		tombol[j].disabled = true
-		if j == benar_i:
-			_rupa(tombol[j], "TombolBenar")
-	var jelas := str(soal.get("penjelasan", ""))
-	label_balikan.add_theme_color_override("font_color", Color("166534"))
-	label_balikan.text = "%s %s %s" % [Istilah.JAWABAN_TEPAT, teks_hadiah if salah_kali == 0 else teks_hadiah_ulang, jelas]
-	_bunyi("benar")
-	tombol_lanjut.visible = true
-	menunggu_lanjut = waktu_baca(label_balikan.text, 4.5)
+func _tunggu_baca(dasar: float) -> void:
+	menunggu_lanjut = waktu_baca(label_balikan.text, dasar)
+	bilah_waktu.visible = true
 	bilah_waktu.max_value = menunggu_lanjut
 	gaya_waktu.bg_color = Color("0284c7")
 	_atur_tinggi()
-	_pindah_fokus()
-	_tunjukkan_balikan()
 
-func _beri_petunjuk(i: int) -> void:
-	salah_kali += 1
-	if i >= 0:
-		tombol[i].disabled = true
-		_rupa(tombol[i], "TombolSalah")
-	var jelas := str(soal.get("penjelasan", ""))
-	label_balikan.add_theme_color_override("font_color", Color("b45309"))
-	var awal := "Waktu habis. " if i < 0 else Istilah.BELUM_TEPAT + " Pilihan itu sudah dicoret. "
-	if salah_kali >= 2 and jelas != "":
-		label_balikan.text = awal + "%s: %s %s!" % [Istilah.PETUNJUK_BELAJAR, jelas, Istilah.COBA_LAGI]
+func _pilih(i: int) -> void:
+	if not aktif or menunggu_server >= 0 or tahap_berikut != "":
+		return
+	if tahap != "utama":
+		_pilih_dukungan(i)
+	elif soal.has("benar"):
+		_nilai_utama(i, i == int(soal["benar"]))
 	else:
-		label_balikan.text = awal + "Baca lagi soalnya pelan-pelan. %s!" % Istilah.COBA_LAGI
-	sisa = waktu_soal(soal) + float(label_balikan.text.length()) / BACA_PER_DETIK
-	bilah_waktu.max_value = sisa
+		_kirim(i)
+
+func _tandai(i: int, jenis: String, kunci_semua: bool) -> void:
+	for b in tombol:
+		b.disabled = b.disabled or kunci_semua
+	_tombol_untuk(i).disabled = true
+	_rupa(_tombol_untuk(i), jenis)
+
+func _pilih_dukungan(i: int) -> void:
+	if i < 0 or salah_dukungan.has(i):
+		return
+	if i == int(_isi_langkah()["benar"]):
+		_tandai(i, "TombolBenar", true)
+		_bunyi("benar")
+		_tawarkan("penjelasan" if tahap == "prasyarat" else "utama")
+		_balikan("Benar! " + ("Konsep dasarnya sudah kamu ingat." if tahap == "prasyarat" else "Tantangan utama terbuka kembali."), Color("166534"))
+		return
+	salah_dukungan.append(i)
+	_tandai(i, "TombolSalah", false)
 	_bunyi("salah")
-	_atur_tinggi()
-	_pindah_fokus()
-	_tunjukkan_balikan()
+	_balikan("%s %s" % [Istilah.BELUM_TEPAT, BantuanBelajar.penjelasan(soal, 1) if tahap == "penguatan" else BantuanBelajar.petunjuk(soal, salah_dukungan.size(), soal.get("prasyarat", {}))], Color("b45309"))
+
+func _nilai_utama(i: int, tepat: bool) -> void:
+	if not tepat:
+		salah_kali += 1
+		if not dicoba.has(i):
+			dicoba.append(i)
+		tanpa_waktu = true
+		bilah_waktu.visible = false
+		_tandai(i, "TombolSalah", true)
+		_bunyi("salah")
+		_tawarkan("prasyarat")
+		_balikan("%s Tidak apa-apa, kita pelajari bersama lalu coba lagi." % Istilah.BELUM_TEPAT, Color("b45309"))
+		return
+	aktif = false
+	hasil_benar = salah_kali == 0
+	BantuanBelajar.hapus()
+	_tandai(i, "TombolBenar", true)
+	_bunyi("benar")
+	tombol_lanjut.visible = true
+	tombol_lanjut.text = teks_lanjut
+	var bagian: Array[String] = [Istilah.JAWABAN_TEPAT, Istilah.pengalaman(Petualangan.muat().sisa_soal(soal, salah_kali))]
+	if salah_kali > 0:
+		bagian.insert(1, "Pemahaman diperkuat.")
+	elif teks_hadiah != "":
+		bagian.append(teks_hadiah)
+	bagian.append(str(soal.get("penjelasan", "")))
+	var teks := " ".join(bagian).strip_edges()
+	if kabar_nilai and not TugasGuru.hasil.is_empty():
+		teks += "\nSemua soal tugas sudah terjawab. " + TugasGuru.nilai()
+	_balikan(teks, Color("166534"))
+	_tunggu_baca(4.5)
+
+func _waktu_habis() -> void:
+	tanpa_waktu = true
+	bilah_waktu.visible = false
+	_balikan("Waktunya habis, tidak apa-apa. Baca lagi soalnya pelan-pelan, sekarang tanpa batas waktu.", Color("b45309"))
 
 func _lanjut() -> void:
+	if aktif and visible and tahap_berikut != "":
+		if tahap_berikut == "utama" and hanya_bantuan:
+			aktif = false
+			visible = false
+			get_tree().paused = false
+			bantuan_selesai.emit()
+		else:
+			_buka(tahap_berikut)
+		return
 	if aktif and visible and menunggu_server < 0 and gagal_kirim >= 2 and tombol_lanjut.visible:
 		_lewati()
 	if aktif or not visible:
@@ -395,11 +504,13 @@ func _process(dt: float) -> void:
 	if aktif and menunggu_server >= 0:
 		_cek_kiriman()
 	elif aktif:
+		if not bilah_waktu.visible:
+			return
 		sisa -= dt
 		bilah_waktu.value = maxf(sisa, 0.0)
 		gaya_waktu.bg_color = Color("16a34a").lerp(Color("dc2626"), smoothstep(0.55, 0.9, 1.0 - sisa / maxf(bilah_waktu.max_value, 0.1)))
 		if sisa <= 0.0:
-			_pilih(-1)
+			_waktu_habis()
 	elif menunggu_lanjut > 0.0:
 		menunggu_lanjut -= dt
 		bilah_waktu.value = maxf(menunggu_lanjut, 0.0)

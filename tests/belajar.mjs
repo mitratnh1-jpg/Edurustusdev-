@@ -42,6 +42,20 @@ const jawab = (questionId, correct, lain = {}) => M.recordQuestionAttempt({ game
   ok(M.computeLevelInfo(0).title === 'Penjelajah Pemula' && M.computeLevelInfo(50000).title === 'Legenda Pengetahuan' && M.computeLevelInfo(50000).pct === 100, 'gelar awal dan level tertinggi');
 }
 {
+  const awal = M.getMasteryState().knowledgeXp;
+  gudang.set('edu.greenway.xp', '400');
+  const N = await muat('greenway1');
+  ok(N.getMasteryState().knowledgeXp === awal + 400 && N.getMasteryState().xpGreenway === 400, 'XP game 3D masuk ke level bersama');
+  gudang.set('edu.greenway.xp', '450');
+  const O = await muat('greenway2');
+  ok(O.getMasteryState().knowledgeXp === awal + 450, 'hanya selisih XP game 3D yang ditambahkan');
+  gudang.set('edu.greenway.xp', 'rusak');
+  const P = await muat('greenway3');
+  ok(P.getMasteryState().knowledgeXp === awal + 450, 'catatan XP 3D yang rusak atau lebih kecil diabaikan');
+  gudang.delete('edu.greenway.xp');
+  M = P;
+}
+{
   ok(M.awardXpOnce('s:rahasia:1', 'skill', M.XP_RULES.rahasiaEdukatif).totalDelta === 25 && M.awardXpOnce('s:rahasia:1', 'skill', 25).totalDelta === 0, 'benda edukatif 25 XP, sekali saja');
   for (let i = 0; i < 1600; i++) M.awardXpOnce(`s:uji:${i}`, 'skill', 0);
   ok(jawab('langsung', true).knowledgeDelta === 0, 'pemangkasan catatan hadiah tidak membuka lagi hadiah soal');

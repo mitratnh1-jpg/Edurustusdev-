@@ -120,7 +120,7 @@ func _physics_process(dt: float) -> bool:
 		if j.tamat:
 			var p := Petualangan.muat()
 			cek(p.babak == "dermaga", "babak candi selesai dan progres maju ke dermaga")
-			cek(p.xp >= 50 + 4 * JelajahCandi.XP_TITIK + JelajahCandi.XP_SELESAI, "XP jelajah tersimpan (%d)" % p.xp)
+			cek(p.xp >= Petualangan.XP_MISI + 4 * Petualangan.XP_BENDA + 100, "XP jelajah tersimpan (%d)" % p.xp)
 			cek(not j.penanda[0].visible and not j.penanda[3].visible, "penanda hilang setelah diperiksa")
 			tahap = 4
 			waktu = 0.0

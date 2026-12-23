@@ -111,7 +111,7 @@ func _tanya_baru() -> void:
 	var judul := Tema.judul("Mulai %s?" % Istilah.PERJALANAN_BARU, 28, Tema.TINTA)
 	judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kolom.add_child(judul)
-	var isi := _teks("Bab yang sudah dibuka, benda peninggalan, dan poin di perangkat ini akan dihapus. Ini tidak bisa dibatalkan.", 20, Tema.TINTA)
+	var isi := _teks("Bab yang sudah dibuka dan benda peninggalan di perangkat ini akan dihapus. Poin Pengalaman dan tingkatmu tetap tersimpan.", 20, Tema.TINTA)
 	isi.custom_minimum_size = Vector2(520, 0)
 	kolom.add_child(isi)
 	var deret := HBoxContainer.new()

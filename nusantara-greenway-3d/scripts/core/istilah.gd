@@ -46,9 +46,8 @@ const PERAHU := "Kondisi Perahu"
 const PENGALAMAN := "Poin Pengalaman"
 const PENGALAMAN_PENDEK := "Pengalaman"
 const PENGETAHUAN := "Poin Pengetahuan"
-const JAWABAN_TEPAT := "Jawaban tepat!"
-const BELUM_TEPAT := "Jawaban belum tepat."
-const PETUNJUK_BELAJAR := "Petunjuk belajar"
+const JAWABAN_TEPAT := "Benar!"
+const BELUM_TEPAT := "Belum tepat."
 
 static func bab(id: String) -> String:
 	if id == "kampung":
@@ -64,7 +63,7 @@ static func mode(id: String) -> String:
 	return String(BAB[id][2]) if BAB.has(id) else ""
 
 static func pengalaman(n: int) -> String:
-	return "+%d %s." % [n, PENGALAMAN] if n > 0 else "%s bagian ini sudah penuh." % PENGALAMAN
+	return "+%d %s." % [n, PENGALAMAN] if n > 0 else "%s untuk ini sudah kamu dapatkan." % PENGALAMAN
 
 static func tenaga(detik: float) -> String:
 	return "%s %d detik." % [TENAGA, int(detik)]

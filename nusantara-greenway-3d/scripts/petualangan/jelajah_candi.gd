@@ -15,8 +15,6 @@ const TEBAL_JALAN := Vector2(0.04, 0.08)
 const TINGGI_ANAK := 0.26
 const SUDUT_TANGGA_BAWAH := 32.0
 const RADIUS_TITIK := 1.6
-const XP_TITIK := 20
-const XP_SELESAI := 30
 const BATU := Color("8e8679")
 const BATU_GELAP := Color("5c564d")
 const EMAS := Color("fbbf24")
@@ -511,7 +509,6 @@ func periksa(i: int) -> void:
 	if s.is_empty():
 		_saat_dijawab(false)
 		return
-	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_TITIK, "candi.titik%d" % i) if petualangan != null else XP_TITIK)
 	panel.tampil(s, "Kuis Candi · Titik %d dari %d" % [i + 1, titik.size()])
 
 func _saat_dijawab(benar: bool) -> void:
@@ -522,9 +519,8 @@ func _saat_dijawab(benar: bool) -> void:
 	titik[i]["selesai"] = true
 	penanda[i].visible = false
 	if petualangan != null:
-		if not panel.soal.is_empty():
-			petualangan.catat_jawaban(benar)
-		petualangan.tambah_xp(Petualangan.bagian(XP_TITIK, panel.salah_kali), "candi.titik%d" % i)
+		petualangan.catat_panel(panel)
+		petualangan.tambah_xp(Petualangan.XP_BENDA, "candi.titik%d" % i)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	if pemain != null:
@@ -540,9 +536,9 @@ func _saat_dijawab(benar: bool) -> void:
 func _tamatkan() -> void:
 	tamat = true
 	aktif = false
-	var dapat := XP_SELESAI
+	var dapat := Petualangan.XP_MISI
 	if petualangan != null:
-		dapat = petualangan.tambah_xp(XP_SELESAI, "candi.selesai")
+		dapat = petualangan.tambah_xp(Petualangan.XP_MISI, "candi.selesai")
 		petualangan.capai("dermaga")
 	if suara != null:
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")

@@ -35,6 +35,10 @@ static func kabari_menu(ya: bool) -> void:
 static func simpanan(kunci: String) -> String:
 	return str(halaman().simpanan(kunci)) if halaman() != null else ""
 
+static func catat_xp(n: int) -> void:
+	if halaman() != null:
+		halaman().catatXp(n)
+
 static func tepi_aman() -> PackedFloat64Array:
 	return str(halaman().aman()).split_floats(",") if halaman() != null else PackedFloat64Array()
 

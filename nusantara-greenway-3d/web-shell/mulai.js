@@ -5,6 +5,7 @@
 		sudahSiap: false,
 		siap: function () { gw.sudahSiap = true; },
 		menu: function (ya) { document.body.classList.toggle('menu', !!ya); },
+		catatXp: function (n) { try { if (Number(n) > Number(localStorage.getItem('edu.greenway.xp') || 0)) localStorage.setItem('edu.greenway.xp', String(Math.floor(Number(n)))); } catch (e) {} },
 		simpanan: function (kunci) { try { return localStorage.getItem(kunci) || ''; } catch (e) { return ''; } },
 		aman: function () {
 			const g = getComputedStyle(document.documentElement);
@@ -59,18 +60,20 @@
 			soal: tugas.soal.map(function (s) { return Object.assign({ id: s.id, tanya: s.tanya, pilihan: s.pilihan, sudah: !!tugas.dijawab[s.id] }, tugas.dijawab[s.id] || {}); })
 		});
 	};
-	gw.jawabTugas = function (id, pilihan) {
+	gw.jawabTugas = function (id, pilihan, ulang) {
 		gw.hasilTugas = '';
 		if (!tugas) return;
 		mengirim = true;
-		kirim({ type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }, 1).then(function (h) {
+		kirim(ulang ? { type: 'answer', missionId: id, answerIndex: pilihan, ulang: true } : { type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }, 1).then(function (h) {
 			mengirim = false;
 			const f = h.data.feedback;
 			if (h.kode === 200 && f) {
-				tugas.dijawab[id] = { benar: f.correctIndex, penjelasan: f.explanation || '' };
-				catatHasil(h.data);
+				const tepat = f.correct === true;
+				if (tepat || !tugas.dijawab[id]) tugas.dijawab[id] = tepat ? { benar: f.correctIndex, penjelasan: f.explanation || '' } : {};
+				if (!ulang || h.data.finished_at) catatHasil(h.data);
 				simpanTugas();
-				gw.hasilTugas = JSON.stringify({ id: id, benar: f.correctIndex, tepat: !!f.correct, penjelasan: f.explanation || '', hasil: tugas.hasil || null });
+				if (h.data.already && !ulang && !tepat) return gw.jawabTugas(id, pilihan, true);
+				gw.hasilTugas = JSON.stringify({ id: id, benar: tepat ? f.correctIndex : -1, tepat: tepat, penjelasan: tepat ? f.explanation || '' : '', bantuan: f.remedial || null, hasil: tugas.hasil || null });
 				return;
 			}
 			const mati = [401, 404, 409, 410].indexOf(h.kode) >= 0 && h.data.error !== 'busy';

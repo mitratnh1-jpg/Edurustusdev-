@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Alat := preload("res://tests/alat_soal.gd")
+
 const TANGGA := [Vector3(0, 3.0, 0.3), Vector3(0, 1.0, -4.8), Vector3(1.9, 1.0, -4.6), Vector3(1.9, 1.0, 2.6), Vector3(1.9, 1.0, -4.6), Vector3(0, 1.0, -5.0), Vector3(0, 3.4, 2.4), Vector3(2.0, 3.4, 2.0), Vector3(2.0, 3.4, -3.8), Vector3(1.1, 3.4, -6.6), Vector3(0, 3.4, -8.3), Vector3(0.6, 3.4, -9.6)]
 
 var main: Node3D
@@ -55,8 +57,8 @@ func _salah_dulu(v: Pelayaran) -> void:
 	v.panel._pilih((b + 1) % n)
 	cek(v.panel.visible and v.panel.aktif and v.panel.salah_kali == 1, "jawaban salah tidak membuka jawaban, murid boleh mencoba lagi")
 	cek(v.panel.tombol[(b + 1) % n].disabled and not v.panel.label_balikan.text.contains(str(v.panel.soal["pilihan"][b])), "pilihan salah dicoret dan jawaban benar tidak dibocorkan")
-	v.panel._pilih((b + 2) % n)
-	cek(v.panel.label_balikan.text.begins_with(Istilah.BELUM_TEPAT) and v.panel.label_balikan.text.contains("Petunjuk"), "salah kedua kali memberi petunjuk")
+	Alat.tuntaskan_bantuan(v.panel)
+	cek(v.panel.tahap == "utama", "setelah bantuan, soal utama terbuka lagi")
 
 func _physics_process(dt: float) -> bool:
 	frame += 1
@@ -208,6 +210,7 @@ func _physics_process(dt: float) -> bool:
 		if langkah == 0:
 			v.panel._pilih(1 - int(v.panel.soal["benar"]))
 			cek(v.panel.aktif and v.panel.salah_kali == 1, "soal Benar/Salah juga bisa dicoba lagi")
+			Alat.tuntaskan_bantuan(v.panel)
 		_jawab_benar(v)
 		langkah += 1
 		tahap = 8
@@ -247,7 +250,9 @@ func _physics_process(dt: float) -> bool:
 		cek(v.peti_node[pegang].global_position.distance_to(main.karakter.global_position) < 3.0, "peti terbawa di atas kepala murid")
 		_aksi()
 		if langkah == 0:
-			cek(v.peti_salah[pegang] and int(v.tugas["muatan"]) == 0, "peti salah ditandai merah tanpa membuka jawaban")
+			cek(v.panel.visible and v.panel.hanya_bantuan and int(v.tugas["muatan"]) == 0, "peti salah membuka bantuan belajar")
+			Alat.tuntaskan_bantuan(v.panel)
+			cek(not v.panel.visible and not paused and not v.pemain.terkunci and v.salah_muatan == 1, "setelah bantuan, murid kembali memilih peti")
 		langkah += 1
 		tahap = 10
 		waktu = 0.0

@@ -17,7 +17,7 @@ Aturan ini berlaku di semua game Game Studio. Sumbernya dokumen pemilik "Rutusde
 - XP tidak pernah berkurang. Hadiah dicatat dengan kunci unik (`awardXpOnce`, `recordQuestionAttempt` di `masteryEngine.ts`). Kunci hadiah soal tidak ikut dipangkas.
 - XP, skor sesi, energi, dan koin adalah empat hal terpisah. Nilai guru tetap memakai skor, bukan XP.
 - Tingkat: 0 Penjelajah Pemula, 300 Penjelajah Muda, 800 Petualang, 1500 Petualang Cerdas, 2500 Ahli Tantangan, 4000 Penjelajah Hebat, 6000 Master Nusantara, 9000 Legenda Pengetahuan.
-- XP dan tingkat tersimpan di perangkat murid (`localStorage` `rutusdev_mastery_xp_v1`). Tidak ada akun murid dan tidak ada kiriman XP ke server.
+- XP dan tingkat tersimpan di perangkat murid (`localStorage` `rutusdev_mastery_xp_v1`), dan sama di semua game termasuk game 3D. Tidak ada akun murid dan tidak ada kiriman XP ke server.
 
 ## Alur setelah jawaban salah
 
@@ -36,6 +36,8 @@ Aturan ini berlaku di semua game Game Studio. Sumbernya dokumen pemilik "Rutusde
 | Sort & Match | Kartu kembali ke meja, kartu yang sudah benar tetap. Setelah tiga kali salah atau energi habis, bantuan muncul. |
 | Mystery Escape | Mekanisme tertahan. Energi habis membuka bantuan, lalu energi pulih. |
 | Mystery Island, Adventure Quest | Pos misi ditahan, posisi dan cerita tetap. |
+
+| Nusantara Greenway 3D | Soal tetap terbuka di panel yang sama, dunia di belakangnya berhenti. Bab, posisi, dan benda tetap. |
 
 Tidak ada layar kalah. Sort & Match mode waktu masih bisa berakhir karena waktu habis.
 
@@ -61,6 +63,21 @@ Tiga kolom opsional pada setiap soal, disimpan di `config_json` yang sudah ada, 
 - Tautan murid Free membawa kolom ini. Kalau tautannya jadi melebihi batas, bantuan belajar dilepas dan soal utamanya tetap terkirim.
 - Pembersihan di peramban ada di `rapikanSoalBantu`; di Worker di `bersihkanBantu`. Isinya ditampilkan sebagai teks biasa, tidak pernah sebagai HTML.
 
+## Game 3D
+
+Kodenya di `scripts/kuis/bantuan_belajar.gd`, `panel_kuis.gd`, dan `scripts/petualangan/petualangan.gd`.
+
+| Kejadian di game 3D | XP |
+| --- | --- |
+| Soal di kotak, titik candi, keping, tali, kerang sandi, peti | 100, 75, atau 50, sekali per soal |
+| Tamat bab (gerbang candi, candi, balap sungai, tiba di pulau, pulau, gua, perut bumi, jantung bumi, pulang) | 150 |
+| Titik candi, keping, kerang emas, peti kuno, peti bersandi | 25 |
+| Latihan perahu selesai, dua besar balap sungai, kalung kerang, sampai di dermaga laut, empat tantangan kapal | 50 |
+
+- Soal yang sama dikenali dari isi pertanyaan dan pilihannya, jadi soal yang muncul di dua bab hanya memberi XP sekali. Soal yang dilewati karena gangguan internet tidak memberi XP.
+- Game 3D selalu memakai pertanyaan cara berpikir bila `prasyarat` kosong, karena catatan soal yang dikuasai ada di halaman web.
+- XP game 3D ditulis ke `edu.greenway.xp`. `masteryEngine.ts` menambahkan selisihnya ke XP bersama dan mencatatnya di `xpGreenway`, jadi tidak terhitung dua kali. Game 3D membaca XP game lain dari catatan yang sama untuk menghitung tingkat.
+
 ## Server
 
 - Soal dikirim tanpa kunci, pembahasan, dan bantuan belajar. Setelah salah, server hanya mengirim bantuan belajar (`remedial`) dengan `correctIndex: -1` dan `explanation: ''`. Kunci dan pembahasan baru dikirim setelah benar.
@@ -71,4 +88,4 @@ Tiga kolom opsional pada setiap soal, disimpan di `config_json` yang sudah ada, 
 
 ## Uji
 
-`npm run test:belajar` (XP, tingkat, catatan bantuan, pembaca prompt, tautan), `npm run test:game` (kunci tersembunyi dan `ulang`), `npm run test:race`.
+`npm run test:belajar` (XP, tingkat, catatan bantuan, pembaca prompt, tautan), `npm run test:game` (kunci tersembunyi dan `ulang`), `npm run test:race`. Untuk game 3D: `tests/smoke_belajar.gd`, `smoke_tugas.gd`, `smoke_panel.gd`, `smoke_simpanan.gd`.

@@ -47,6 +47,7 @@ export interface XpAwardResult {
 export interface MasteryState {
   knowledgeXp: number;
   skillXp: number;
+  xpGreenway: number;
   rewardIds: Record<string, true>;
   questions: Record<string, QuestionMasteryRecord>;
   achievements: AchievementId[];
@@ -160,6 +161,7 @@ export const TINGKAT_PEMAIN = [
 ] as const;
 
 const STORAGE_KEY = 'rutusdev_mastery_xp_v1';
+const KUNCI_XP_GREENWAY = 'edu.greenway.xp';
 
 type Listener = (state: MasteryState) => void;
 const listeners = new Set<Listener>();
@@ -169,6 +171,7 @@ function emptyState(): MasteryState {
   return {
     knowledgeXp: 0,
     skillXp: 0,
+    xpGreenway: 0,
     rewardIds: {},
     questions: {},
     achievements: [],
@@ -186,6 +189,7 @@ function sanitizeState(raw: unknown): MasteryState {
   return {
     knowledgeXp: Math.max(0, Math.floor(Number(obj.knowledgeXp) || 0)),
     skillXp: Math.max(0, Math.floor(Number(obj.skillXp) || 0)),
+    xpGreenway: Math.max(0, Math.floor(Number(obj.xpGreenway) || 0)),
     rewardIds: obj.rewardIds && typeof obj.rewardIds === 'object' ? { ...obj.rewardIds } : {},
     questions: obj.questions && typeof obj.questions === 'object' ? { ...obj.questions } : {},
     achievements: Array.isArray(obj.achievements)
@@ -199,6 +203,14 @@ function sanitizeState(raw: unknown): MasteryState {
   };
 }
 
+function gabungGreenway(st: MasteryState): MasteryState {
+  const xp = Math.min(1_000_000, Math.floor(Number(window.localStorage.getItem(KUNCI_XP_GREENWAY)) || 0));
+  if (xp <= st.xpGreenway) return st;
+  const next = { ...st, knowledgeXp: st.knowledgeXp + xp - st.xpGreenway, xpGreenway: xp };
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  return next;
+}
+
 export function getMasteryState(): MasteryState {
   if (memoryState) return memoryState;
   if (typeof window === 'undefined') {
@@ -207,7 +219,7 @@ export function getMasteryState(): MasteryState {
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    memoryState = sanitizeState(raw ? JSON.parse(raw) : null);
+    memoryState = gabungGreenway(sanitizeState(raw ? JSON.parse(raw) : null));
   } catch {
     memoryState = emptyState();
   }
@@ -674,6 +686,7 @@ export function importMasteryState(raw: unknown): MasteryState {
   const next: MasteryState = {
     knowledgeXp: Math.max(cur.knowledgeXp, inc.knowledgeXp),
     skillXp: Math.max(cur.skillXp, inc.skillXp),
+    xpGreenway: Math.max(cur.xpGreenway, inc.xpGreenway),
     rewardIds: mergedRewards,
     questions: mergedQuestions,
     achievements: mergedAch,

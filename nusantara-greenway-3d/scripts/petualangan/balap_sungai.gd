@@ -10,8 +10,6 @@ const LAJUR_START := [-4.8, -1.6, 1.6, 4.8]
 const SELANG_START := 4.2
 const WARNA := {"rutu": Color("1d6fa5"), "kira": Color("d9468f"), "arka": Color("c0392b"), "dina": Color("8b5cf6")}
 const NAMA_TAHAP := ["Hulu ke Jembatan Lengkung", "Jembatan Lengkung ke Jembatan Kabel", "Jembatan Kabel ke Muara"]
-const XP_PERINGKAT := [60, 40, 30, 20]
-const XP_BENAR := 10
 const LAMA_TURBO := 3.0
 const PERBAIKAN_ETAPE := 25.0
 
@@ -326,9 +324,10 @@ func _pemain_finis() -> void:
 	pemain.kunci = true
 	var urut := peringkat()
 	peringkat_pemain = urut.find(pemain) + 1
-	var xp := xp_hasil()
 	if petualangan != null:
-		petualangan.tambah_xp(xp, "sungai.balap")
+		petualangan.tambah_xp(Petualangan.XP_MISI, "sungai.balap")
+		if peringkat_pemain <= 2:
+			petualangan.tambah_xp(Petualangan.XP_BONUS, "sungai.juara")
 		petualangan.capai("sungai")
 		if layar != null:
 			layar.xp(petualangan.xp)
@@ -337,9 +336,6 @@ func _pemain_finis() -> void:
 		suara.bunyi("selesai", -4.0)
 		suara.bunyi("suara_yey" if peringkat_pemain <= 2 else "suara_hehe", -4.0, 1.0, "Suara")
 	selesai.emit(peringkat_pemain)
-
-func xp_hasil() -> int:
-	return XP_PERINGKAT[clampi(peringkat_pemain - 1, 0, 3)] + benar * XP_BENAR + salah * (XP_BENAR / 2)
 
 func _saat_menabrak(kuat: float, p: Perahu) -> void:
 	if p != pemain:
@@ -438,7 +434,8 @@ func _saat_dijawab(hasil: bool) -> void:
 		return
 	menunggu_kuis = false
 	if petualangan != null:
-		petualangan.catat_jawaban(hasil)
+		petualangan.catat_panel(panel)
+		layar.xp(petualangan.xp)
 	if hasil:
 		benar += 1
 		pemain.beri_turbo(LAMA_TURBO)

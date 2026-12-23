@@ -85,7 +85,7 @@ func _physics_process(dt: float) -> bool:
 				var p := Petualangan.muat()
 				cek(p.babak == "jantung", "babak jantung bumi tersimpan")
 				cek(BabJantung.misi_tersimpan(p, "jantung") == 5, "kelima misi tercatat")
-				cek(p.xp >= 300 + 5 * BabJantung.XP_MISI + BabJantung.XP_SELESAI, "pengalaman tersimpan (%d)" % p.xp)
+				cek(p.xp >= 300 + Petualangan.XP_MISI + 100, "pengalaman tersimpan (%d)" % p.xp)
 				cek(soal >= 6, "enam pertanyaan dijawab (%d)" % soal)
 				cek(luar_maks < 0.4, "pemain tidak menembus dinding (%.2f m)" % luar_maks)
 				cek(uji_altar, "altar yang salah memberi petunjuk dan benda tetap dibawa")

@@ -4,7 +4,6 @@ extends Node3D
 signal buka_bab(id: String)
 signal ganti_karakter(id: String)
 
-const XP_TIBA := 50
 const JARAK_AKSI := 2.8
 const U_MIN := -29
 const U_MAKS := 100
@@ -362,7 +361,7 @@ func _sambutan() -> void:
 		return
 	a.selesai()
 	layar.waktu_spanduk = minf(layar.waktu_spanduk, 0.1)
-	petualangan.tambah_xp(XP_TIBA, "pulang.selesai")
+	petualangan.tambah_xp(Petualangan.XP_MISI, "pulang.selesai")
 	petualangan.capai("kampung")
 	penghargaan(_setelah_penghargaan)
 

@@ -7,7 +7,13 @@ const BERKAS_CADANGAN := "user://petualangan.cadangan.json"
 const BABAK := ["balap", "candi", "dermaga", "sungai", "laut", "pulau", "gua", "perut", "jantung", "kampung"]
 const LANJUTAN := {"sungai": "laut", "laut": "pulau", "pulau": "gua", "gua": "perut", "perut": "jantung", "jantung": "kampung"}
 const BATAS_ANGKA := 1000000
-const BATAS_SUMBER := 200
+const BATAS_SUMBER := 2000
+const XP_SOAL := [100, 75, 50]
+const XP_MISI := 150
+const XP_BENDA := 25
+const XP_BONUS := 50
+const KUNCI_XP_WEB := "rutusdev_mastery_xp_v1"
+const TINGKAT := [[0, "Penjelajah Pemula"], [300, "Penjelajah Muda"], [800, "Petualang"], [1500, "Petualang Cerdas"], [2500, "Ahli Tantangan"], [4000, "Penjelajah Hebat"], [6000, "Master Nusantara"], [9000, "Legenda Pengetahuan"]]
 const PENGETAHUAN_TEPAT := 10
 const PENGETAHUAN_DIBANTU := 5
 
@@ -18,6 +24,7 @@ var artefak: Array[String] = []
 var karakter := "rutu"
 var xp_dasar := 0
 var xp_sumber: Dictionary = {}
+var xp_lama: Dictionary = {}
 var tepat := 0
 var dibantu := 0
 var adegan: Array[String] = []
@@ -38,6 +45,14 @@ static func _baca(jalur: String) -> Dictionary:
 		return {}
 	return pengurai.data if typeof(pengurai.data) == TYPE_DICTIONARY else {}
 
+static func _sumber(v: Variant) -> Dictionary:
+	var hasil := {}
+	if typeof(v) == TYPE_DICTIONARY:
+		for kunci: Variant in v:
+			if typeof(kunci) == TYPE_STRING and hasil.size() < BATAS_SUMBER:
+				hasil[kunci] = _angka(v[kunci])
+	return hasil
+
 static func muat() -> Petualangan:
 	var p := Petualangan.new()
 	var d := _baca(BERKAS)
@@ -55,9 +70,8 @@ static func muat() -> Petualangan:
 				p.artefak.append(a)
 	if typeof(d.get("xp_sumber")) == TYPE_DICTIONARY:
 		p.xp_dasar = _angka(d.get("xp_dasar"))
-		for kunci: Variant in d["xp_sumber"]:
-			if typeof(kunci) == TYPE_STRING and p.xp_sumber.size() < BATAS_SUMBER:
-				p.xp_sumber[kunci] = _angka(d["xp_sumber"][kunci])
+		p.xp_sumber = _sumber(d["xp_sumber"])
+		p.xp_lama = _sumber(d.get("xp_lama"))
 	else:
 		p.xp_dasar = _angka(d.get("xp"))
 	if typeof(d.get("adegan")) == TYPE_ARRAY:
@@ -70,16 +84,23 @@ static func muat() -> Petualangan:
 	return p
 
 static func mulai_baru() -> void:
+	var lama := muat()
 	for jalur: String in [BERKAS, BERKAS_TULIS, BERKAS_CADANGAN]:
 		if FileAccess.file_exists(jalur):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(jalur))
-	Petualangan.new().simpan()
+	BantuanBelajar.hapus()
+	var baru := Petualangan.new()
+	baru.xp_dasar = lama.xp_dasar
+	for kunci: String in lama.xp_lama.keys() + lama.xp_sumber.keys():
+		baru.xp_lama[kunci] = lama._pernah(kunci)
+	baru._jumlahkan()
+	baru.simpan()
 
 func simpan() -> void:
 	var f := FileAccess.open(BERKAS_TULIS, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "tepat": tepat, "dibantu": dibantu, "adegan": adegan}))
+	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "xp_lama": xp_lama, "tepat": tepat, "dibantu": dibantu, "adegan": adegan}))
 	f.close()
 	var arah := DirAccess.open("user://")
 	if arah == null:
@@ -87,6 +108,7 @@ func simpan() -> void:
 	if not _baca(BERKAS).is_empty():
 		arah.rename(BERKAS, BERKAS_CADANGAN)
 	arah.rename(BERKAS_TULIS, BERKAS)
+	JedaWeb.catat_xp(xp)
 
 func capai(b: String) -> bool:
 	if BABAK.find(b) <= BABAK.find(babak):
@@ -103,28 +125,56 @@ func catat_adegan(id: String) -> void:
 		adegan.append(id)
 		simpan()
 
+func _pernah(sumber: String) -> int:
+	return maxi(int(xp_sumber.get(sumber, 0)), int(xp_lama.get(sumber, 0)))
+
 func _jumlahkan() -> void:
 	xp = xp_dasar
 	for kunci: String in xp_sumber:
-		xp += int(xp_sumber[kunci])
-
-static func bagian(n: int, salah_kali: int) -> int:
-	return n if salah_kali <= 0 else mini(maxi(n / (1 + salah_kali), 3), n)
+		xp += _pernah(kunci)
+	for kunci: String in xp_lama:
+		if not xp_sumber.has(kunci):
+			xp += int(xp_lama[kunci])
 
 func sisa_xp(n: int, sumber: String) -> int:
-	return maxi(n - int(xp_sumber.get(sumber, 0)), 0)
+	return maxi(n - _pernah(sumber), 0)
 
-func tambah_xp(n: int, sumber := "") -> int:
-	var tambah := n if sumber == "" else sisa_xp(n, sumber)
-	if tambah <= 0:
+func tambah_xp(n: int, sumber: String) -> int:
+	var tambah := sisa_xp(n, sumber)
+	if xp_sumber.has(sumber) and tambah <= 0:
 		return 0
-	if sumber == "":
-		xp_dasar += tambah
-	else:
-		xp_sumber[sumber] = int(xp_sumber.get(sumber, 0)) + tambah
+	xp_sumber[sumber] = maxi(n, int(xp_sumber.get(sumber, 0)))
 	_jumlahkan()
 	simpan()
 	return tambah
+
+static func kunci_soal(soal: Dictionary) -> String:
+	return "soal." + BantuanBelajar.kunci(soal)
+
+func sisa_soal(soal: Dictionary, salah_kali: int) -> int:
+	return 0 if _pernah(kunci_soal(soal)) > 0 else int(XP_SOAL[clampi(salah_kali, 0, 2)])
+
+func catat_soal(soal: Dictionary, salah_kali: int) -> int:
+	catat_jawaban(salah_kali == 0)
+	var dapat := sisa_soal(soal, salah_kali)
+	return tambah_xp(dapat, kunci_soal(soal)) if dapat > 0 else 0
+
+func catat_panel(panel: PanelKuis) -> int:
+	return 0 if panel.dilewati or panel.soal.is_empty() else catat_soal(panel.soal, panel.salah_kali)
+
+static func xp_web() -> int:
+	var isi := JedaWeb.simpanan(KUNCI_XP_WEB)
+	var d: Variant = JSON.parse_string(isi) if isi != "" else null
+	return maxi(_angka(d.get("knowledgeXp")) + _angka(d.get("skillXp")) - _angka(d.get("xpGreenway")), 0) if typeof(d) == TYPE_DICTIONARY else 0
+
+static func tingkat(jumlah: int) -> int:
+	var n := 0
+	while n < TINGKAT.size() and jumlah >= int(TINGKAT[n][0]):
+		n += 1
+	return n
+
+static func nama_tingkat(n: int) -> String:
+	return String(TINGKAT[clampi(n, 1, TINGKAT.size()) - 1][1])
 
 func catat_jawaban(langsung: bool) -> void:
 	if langsung:
@@ -132,9 +182,6 @@ func catat_jawaban(langsung: bool) -> void:
 	else:
 		dibantu += 1
 	simpan()
-
-static func catat_lepas(langsung: bool) -> void:
-	muat().catat_jawaban(langsung)
 
 func pengetahuan() -> int:
 	return tepat * PENGETAHUAN_TEPAT + dibantu * PENGETAHUAN_DIBANTU

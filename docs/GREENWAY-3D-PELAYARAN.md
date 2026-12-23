@@ -12,7 +12,7 @@ Alur petualangan: Balapan → Candi → Dermaga Hulu → River Adventure → **T
 | --- | --- |
 | `scripts/petualangan/kapal_pinisi.gd` | `KapalPinisi`: model dan tabrakan kapal |
 | `scripts/petualangan/pelayaran.gd` | `Pelayaran`: alur babak, awak, tantangan, badai, UI misi |
-| `scripts/kuis/panel_kuis.gd` | Panel soal dengan petunjuk dan coba lagi |
+| `scripts/kuis/panel_kuis.gd` | Panel soal dengan bantuan belajar |
 | `scripts/core/main.gd` | `_mulai_babak_laut`, `_naik_kapal`, `_saat_pelayaran_selesai` |
 | `tests/smoke_pelayaran.gd` | Uji seluruh babak dari naik kapal sampai turun di pulau |
 | `tests/smoke_kapal.gd` | Uji naik kapal langsung dari balap sungai: tubuh pemain terlihat, arah jalan, dan kamera di dek, palka, ruang kapten, serta dekat tiang |
@@ -71,15 +71,9 @@ Tiap awak punya papan nama dan tanda **!** kuning yang melayang bila masih ada t
 
 Semua soal diambil dari bank soal guru (`BankSoal.muat()`), sama seperti kotak pertanyaan di babak lain. Jadi materi pelajaran apa pun bisa dipakai.
 
-### Jawaban salah: petunjuk dan coba lagi
+### Jawaban salah
 
-Berlaku di semua babak lewat `PanelKuis`:
-
-- Jawaban salah **tidak** membuka jawaban benar. Pilihan yang salah dicoret dan dinonaktifkan, lalu murid mencoba lagi.
-- Salah pertama: "Baca lagi soalnya pelan-pelan, lalu coba lagi!"
-- Salah kedua dan seterusnya: petunjuk dari kolom `penjelasan` soal.
-- Waktu habis juga dihitung sebagai salah, lalu waktu diisi ulang.
-- XP penuh bila benar langsung. Bila ada salah, XP dibagi (1 + jumlah salah), minimal 3.
+Memakai bantuan belajar yang sama dengan bab lain, lihat [GREENWAY-3D-EKSPEDISI.md](GREENWAY-3D-EKSPEDISI.md).
 
 ### 1. Navigasi bersama kapten (Captain Challenge)
 
@@ -91,14 +85,14 @@ Tiga tiang tali di dek (penunjuk kuning mengarah ke tiang berikutnya). **TARIK T
 
 ### 3. Menata muatan (Cargo Puzzle)
 
-Di palka, papan tugas Bima menampilkan soal guru. Peti hanya diberi huruf besar A–D, sedangkan isi pilihannya ditulis di papan tugas supaya jawaban panjang tetap terbaca dan tidak saling menimpa. Pilihan yang sudah salah hilang dari papan. Murid **ANGKAT PETI** yang jawabannya benar (peti terbawa di atas kepala, langkah sedikit melambat), lalu **LETAKKAN** di **RAK MUATAN**.
+Di palka, papan tugas Bima menampilkan soal guru. Peti hanya diberi huruf besar A–D, sedangkan isi pilihannya ditulis di papan tugas supaya jawaban panjang tetap terbaca dan tidak saling menimpa. Murid **ANGKAT PETI** yang jawabannya benar (peti terbawa di atas kepala, langkah sedikit melambat), lalu **LETAKKAN** di **RAK MUATAN**.
 
-- Peti salah kembali ke tempatnya dengan label merah. Setelah dua kesalahan, muncul petunjuk dari `penjelasan`.
+- Peti salah kembali ke tempatnya dan bantuan belajar terbuka. Setelah selesai, murid memilih lagi dari semua peti dengan huruf yang diacak ulang.
 - Tiga ronde, tiap ronde soal baru. Peti yang benar menumpuk di rak.
 
 ### 4. Rahasia: peti bersandi (Mystery Cabin, opsional)
 
-Tiga kerang bercahaya bertanda **?** tersembunyi di kapal: di haluan, di sudut palka, dan di dekat kemudi. **PERIKSA** → soal guru → angka sandi tampil di kerang. Peti bersandi di sudut ruang kapten dibuka dengan tiga angka itu (urut haluan, palka, kemudi). Peti memberi **+60 XP** dan artefak **Petunjuk Pulau** (`petunjuk_pulau`), gulungan tentang Gua Misteri.
+Tiga kerang bercahaya bertanda **?** tersembunyi di kapal: di haluan, di sudut palka, dan di dekat kemudi. **PERIKSA** → soal guru → angka sandi tampil di kerang. Peti bersandi di sudut ruang kapten dibuka dengan tiga angka itu (urut haluan, palka, kemudi). Peti memberi **+25 XP** dan artefak **Petunjuk Pulau** (`petunjuk_pulau`), gulungan tentang Gua Misteri.
 
 Tantangan ini tidak wajib dan bisa dikerjakan kapan saja sebelum kapal tiba.
 
@@ -135,12 +129,10 @@ Rute ±1.680 m. Dengan tantangan, satu pelayaran makan waktu sekitar 5–10 meni
 
 | Sumber | XP |
 | --- | --- |
-| Navigasi (soal + kompas) | 20 + 20 |
-| Tiap tali, peti, palka, gulung layar | 15 |
-| Tiap kerang sandi | 5 |
-| Kemudi melewati badai | 40 (20 bila ada tabrakan) |
-| Peti bersandi | 60 |
-| Tiba di pulau | 50 |
+| Tiap soal, termasuk soal peti | 100, 75, atau 50 |
+| Arah kompas, tiga layar, tiga muatan, kemudi melewati badai | 50 masing-masing |
+| Peti bersandi | 25 |
+| Tiba di pulau | 150 |
 
 Simpanan: tantangan yang selesai dicatat sebagai artefak (`kapal_navigasi`, `kapal_layar`, `kapal_muatan`, `petunjuk_pulau`). Bila murid keluar di tengah pelayaran, **Lanjutkan Petualangan: The Great Voyage** membuka kapal lagi dari muara, dan tantangan yang sudah selesai tidak diulang. Saat tiba, babak tercatat `laut`.
 

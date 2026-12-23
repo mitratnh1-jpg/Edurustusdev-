@@ -1,6 +1,6 @@
 # Greenway 3D: Petualangan Nusantara (rencana dan status)
 
-Nama yang tampil di layar, petunjuk belajar, dan simpanan dijelaskan di [GREENWAY-3D-EKSPEDISI.md](GREENWAY-3D-EKSPEDISI.md). Nama bab dan "XP" di dokumen ini adalah nama lama atau nama internal.
+Nama yang tampil di layar, petunjuk belajar, dan simpanan dijelaskan di [GREENWAY-3D-EKSPEDISI.md](GREENWAY-3D-EKSPEDISI.md). Nama bab dan "XP" di dokumen ini adalah nama lama atau nama internal. **Besaran XP di semua bab mengikuti [ATURAN-BELAJAR.md](ATURAN-BELAJAR.md)**: soal 100/75/50, tamat bab 150, benda 25, tantangan bonus 50, masing-masing sekali.
 
 Alur bersambung dalam satu dunia: **Nusantara Race → Candi Borobudur → Dermaga hulu → River Adventure (di bawah Jembatan Nusantara, lalu di bawah Jembatan Samudra) → Laut → Mystery Island.** Pemain memakai karakter yang sama dari awal sampai akhir. Kendaraannya berganti dari kart ke jalan kaki, lalu ke perahu.
 
@@ -30,7 +30,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 - **Kuis untuk semua mata pelajaran.** Permintaan pemilik (21 Des 2026): desain kuis harus cocok untuk semua mapel.
   - Soal di semua babak hanya diambil dari bank soal guru (`BankSoal`, diisi dari misi Game Studio). Tidak ada soal yang dikunci ke tempat tertentu. Candi, sungai, dan pulau hanya latar dan tempat soal muncul, jadi kuis Matematika, PAI, atau Bahasa Inggris tetap masuk akal di candi.
   - Fakta tentang tempat (misalnya tahun pembangunan Borobudur) tampil sebagai info wisata di spanduk, bukan sebagai soal, dan tidak dinilai.
-  - Jawaban benar memberi XP. Jawaban yang belum tepat memberi petunjuk dan kesempatan mencoba lagi.
+  - Jawaban benar memberi XP. Jawaban yang belum tepat membuka bantuan belajar.
   - Detail teknis ada di bagian "Kuis lintas mata pelajaran" di bawah.
 - **Progres.** `Petualangan` menyimpan babak, XP, koin, dan artefak di `user://petualangan.json`. Pemain melanjutkan dari babak terakhir.
 - **Kontrol.** Satu stik kiri untuk bergerak, tombol aksi kontekstual ("Lompat", "Naik Perahu", "Periksa"), keyboard WASD atau panah plus Spasi dan F. Gamepad dan daftar lengkap ada di `docs/GREENWAY-3D-KONTROL.md`.
@@ -70,7 +70,7 @@ Catatan teknis tiap milestone ditambahkan ke dokumen ini saat dikerjakan.
 4. Model berdiri muncul di kursi dan melompat melewati dinding pembatas ke pelataran (busur 2,4 m, 0,95 detik), dengan bunyi `lompat` lalu `mendarat`.
 5. Kamera berpindah dari kamera balap ke `KameraJalan` dengan pembauran 1,4 detik.
 
-Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu, lalu sampai di gerbang candi bentar "KAWASAN CANDI". Di gerbang pemain mendapat +50 XP dan fakta singkat tentang Borobudur, lalu panel "Babak 2" muncul.
+Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu, lalu sampai di gerbang candi bentar "KAWASAN CANDI". Di gerbang pemain mendapat fakta singkat tentang Borobudur, lalu panel "Babak 2" muncul.
 
 | Berkas | Isi |
 |---|---|
@@ -112,9 +112,9 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 4. Tiap titik yang dimasuki menjalankan urutan ini:
    - karakter berhenti dan kamera menyorot obyeknya (`KameraJalan.sorot`);
    - spanduk menampilkan info wisata, yang tidak dinilai;
-   - kuis dari bank soal guru muncul (judul "Kuis Candi · Titik n dari 4"). Jawaban tepat memberi +20 XP, jawaban setelah petunjuk memberi sebagian;
+   - kuis dari bank soal guru muncul (judul "Kuis Candi · Titik n dari 4"). jawaban salah membuka bantuan belajar;
    - kamera kembali mengikuti pemain.
-5. Setelah keempat titik diperiksa, pemain mendapat +30 XP, progres maju ke babak `dermaga`, dan panel "Babak 2 selesai" tampil dengan petunjuk ke dermaga dan sungai.
+5. Setelah keempat titik diperiksa, progres maju ke babak `dermaga`, dan panel "Babak 2 selesai" tampil dengan petunjuk ke dermaga dan sungai.
 
 | Titik | Tempat | Info wisata |
 |---|---|---|
@@ -178,8 +178,8 @@ Setelah panel "Babak 2 selesai" ditutup dengan tombol Lanjut, `main._mulai_babak
 - **Alur main**:
   1. Berjalan ke ujung dermaga.
   2. Tekan tombol jingga **NAIK PERAHU** (F/Enter di papan ketik). Karakter melompat ke kursi.
-  3. Kamera berganti ke `KameraPerahu`, tombol LOMPAT disembunyikan, dan pemain mendapat +20 XP.
-  4. Kemudikan perahu ke tiga pelampung bernomor di hilir; cincin emas menandai yang berikutnya. Tiap pelampung +10 XP. Selesai semuanya +30 XP, `petualangan.capai("dermaga")`, lalu panel "Babak 3 selesai".
+  3. Kamera berganti ke `KameraPerahu`, tombol LOMPAT disembunyikan.
+  4. Kemudikan perahu ke tiga pelampung bernomor di hilir; cincin emas menandai yang berikutnya. Selesai semuanya: `petualangan.capai("dermaga")`, lalu panel "Babak 3 selesai".
   5. Dekat dermaga muncul tombol **TURUN** untuk kembali ke darat.
 
 Saat di perahu, karakter tetap hidup: `KarakterJalan.naik_ke()` menempelkan model ke kursi. Sejak M4 karakter memegang gagang mesin dan badannya miring mengikuti belokan. Napas dan wajah tetap jalan, dan pemain kaget ketika perahu menabrak.
@@ -243,8 +243,8 @@ Setelah panel "Babak 3 selesai" ditutup dengan Lanjut, `main._mulai_balap_sungai
   Panjang total sekitar 450 m.
 - **Titik ulang**: tiap garis etape menyimpan posisi semua perahu dan memperbaiki lambung pemain +25.
 - **Tenggelam**: kalau perahu pemain tenggelam, layar menggelap dan semua perahu kembali ke posisi awal etape itu. Lalu hitung mundur lagi. Bot yang tenggelam muncul lagi sedikit di belakang posisinya, tanpa mengulang etape.
-- **Kuis**: satu deret 3 kotak pertanyaan di tiap etape. Jawaban benar memberi TURBO 3 detik dan +10 XP; jawaban setelah petunjuk memberi +5 XP tanpa turbo. Bot yang mengambil kotak mendapat turbo dengan peluang 55%.
-- **Hasil**: XP posisi 60/40/30/20 ditambah XP jawaban benar, lalu `petualangan.capai("sungai")`. Panel hasil menampilkan urutan finis.
+- **Kuis**: satu deret 3 kotak pertanyaan di tiap etape. Jawaban benar langsung memberi TURBO 3 detik; jawaban setelah bantuan tanpa turbo. Bot yang mengambil kotak mendapat turbo dengan peluang 55%.
+- **Hasil**: XP tamat bab, ditambah bonus bila masuk dua besar, lalu `petualangan.capai("sungai")`. Panel hasil menampilkan urutan finis.
 - **HUD** (`hud_sungai.gd`): posisi, etape, sisa jarak, daftar urutan, bar lambung, bar turbo, dan angka hitung mundur.
 - **Koordinat sungai**: `AlurSungai` (`alur_sungai.gd`) memberi jarak sepanjang sungai dari hulu (`s`) dan posisi melintang (`lintang`). Koordinat ini dipakai untuk urutan, etape, bot, dan rintangan.
 
@@ -321,12 +321,12 @@ Alur babak:
 1. **Pembukaan.** Kamera menyorot Pulau Misteri dari belakang perahu selama ±3,6 detik. Jarak pandang kamera dinaikkan ke 2.400 m agar pulau terlihat dari muara.
 2. **Keluar muara.** Saat perahu sudah 6 m melewati garis pantai, `perahu.laut` menyala. Arus sungai berhenti, batas sungai diganti batas laut (`BabakLaut._batas`): perahu tidak bisa kembali ke sungai, tidak bisa keluar lebih dari 230 m dari jalur, dan tidak bisa naik ke pulau (`PulauMisteri.batas_perahu`).
 3. **Ombak.** `OmbakLaut` (`scripts/petualangan/ombak_laut.gd`) adalah petak air 192 m yang mengikuti perahu. Isinya tiga gelombang sinus dengan arah dan panjang berbeda (24, 13, dan 7 m). Petak ini selalu sedikit di atas laut utama, sehingga lembah ombak tidak memperlihatkan laut datar di bawahnya, dan tingginya memudar ke nol di tepi petak. Perahu memakai rumus yang sama (`OmbakLaut.tinggi`) untuk apung, angguk, dan oleng, sehingga gerak perahu cocok dengan air yang terlihat. Tinggi ombak naik dari ±0,1 m di muara ke ±1 m di tengah laut, lalu turun lagi dekat pulau. Kamera ikut menjauh sampai 3,2 m dan sedikit lebih tinggi saat ombak besar.
-4. **Kotak pertanyaan.** Ada tiga deret kotak (di 24%, 48%, dan 72% jarak). Jawaban benar memberi TURBO 3 detik dan +10 XP. Laju perahu tidak dipotong.
+4. **Kotak pertanyaan.** Ada tiga deret kotak (di 24%, 48%, dan 72% jarak). Jawaban benar memberi TURBO 3 detik. Laju perahu tidak dipotong.
 5. **Pelampung merah putih** menandai jalur tiap 55 m. Pelampung ikut naik-turun dengan ombak dan bisa ditabrak tanpa merusak lambung.
 6. **Lumba-lumba.** Saat ombak sudah besar dan perahu melaju, lumba-lumba melompat di samping perahu dengan cipratan dan suara. Pertama kali muncul, tampil info singkat tentang lumba-lumba.
 7. **Setengah jalan** menjadi titik ulang: lambung +25. Jika perahu tenggelam (lambung habis atau terbalik), layar meredup dan perahu kembali ke titik ulang terakhir.
 8. **Karang.** 16 gugus karang mengelilingi pulau, kecuali di depan dermaga. Menabrak karang merusak lambung dan memunculkan peringatan untuk masuk lewat jalur pelampung.
-9. **Merapat.** Di dekat ujung dermaga dengan laju di bawah 5,5 m/s, tombol MERAPAT muncul. Perahu ditambatkan, karakter turun ke dek dermaga, +50 XP, dan progres maju ke babak `laut`.
+9. **Merapat.** Di dekat ujung dermaga dengan laju di bawah 5,5 m/s, tombol MERAPAT muncul. Perahu ditambatkan, karakter turun ke dek dermaga, dan progres maju ke babak `laut`.
 
 HUD memakai `HudSungai` dalam mode satu pemain (`judul_solo`): judul "Pulau Misteri", sisa jarak, lambung, dan turbo.
 
@@ -349,9 +349,9 @@ Isi pulau:
 Penjelajahan diatur oleh `JelajahPulau` (`scripts/petualangan/jelajah_pulau.gd`):
 
 1. Tiga cincin emas bernomor menandai keping pengetahuan: **Prasasti Pantai**, **Air Terjun Tersembunyi**, dan **Reruntuhan Kuno**. Teks tujuan di atas layar menunjuk keping terdekat beserta jaraknya.
-2. Setiap cincin memicu sorotan kamera dan info singkat, lalu kuis dari bank soal guru. Jawaban benar memberi +15 XP. Setelah dijawab, keping tercatat sebagai artefak (`keping_prasasti`, `keping_air`, `keping_kristal`).
+2. Setiap cincin memicu sorotan kamera dan info singkat, lalu kuis dari bank soal guru. Setelah dijawab, keping tercatat sebagai artefak (`keping_prasasti`, `keping_air`, `keping_kristal`).
 3. Setelah tiga keping terkumpul, kamera menyorot gua dan pintu batu turun perlahan. Cahaya toska keluar, dan cincin "?" muncul di mulut gua.
-4. Masuk ke cincin gua memulai adegan akhir. Kamera berpindah ke belakang-samping, dan karakter berjalan sendiri masuk ke mulut gua (`KarakterJalan.arah_paksa`). Layar menggelap, lalu pemain mendapat +60 XP dan progres maju ke babak `pulau`.
+4. Masuk ke cincin gua memulai adegan akhir. Kamera berpindah ke belakang-samping, dan karakter berjalan sendiri masuk ke mulut gua (`KarakterJalan.arah_paksa`). Layar menggelap, lalu progres maju ke babak `pulau`.
 5. Di atas layar hitam muncul rekap **Pulau Misteri selesai!** berisi keping pengetahuan, kotak pertanyaan yang dijawab benar, kerang emas, peti kuno, dan XP. Rekap juga menawarkan **Masuki gua** untuk memulai Bab 6.
 6. Tombol **Jelajahi pulau** menutup rekap. Layar kembali terang, dan karakter berdiri di depan gua menghadap keluar (`JelajahPulau.kembali_dari_gua`), jadi pemain bisa mencari rahasia yang tersisa.
 
@@ -378,7 +378,7 @@ Sekitar 4 m sebelum setiap rintangan muncul spanduk peringatan. Rintangan yang m
 | Rawa lumpur | 173–183 | Rawa lumpur selebar 7 m, dipagari batu berlumut. Di dalam lumpur laju turun ke 30%. Jika lebih dari 1,8 detik di lumpur, karakter tenggelam dan dikembalikan ke tepi rawa. Empat tunggul kayu (tinggi 0,5 m) bisa dipakai melompat menyeberang. |
 | Batu bergulir | 196, 205, 214 | Batu (jari-jari 0,85 m) menggelinding melintasi jalan tiap 4,6 detik dengan jeda berbeda. |
 
-Empat kotak pertanyaan berada di s 45, 74, 162, dan 228. Jawaban benar memberi +15 XP. Kuisnya diambil dari bank soal guru, sama seperti di candi.
+Empat kotak pertanyaan berada di s 45, 74, 162, dan 228. Kuisnya diambil dari bank soal guru, sama seperti di candi.
 
 ![Kepiting](img/pulau-kepiting.jpg)
 ![Kelapa jatuh](img/pulau-kelapa.jpg)
@@ -389,8 +389,8 @@ Empat kotak pertanyaan berada di s 45, 74, 162, dan 228. Jawaban benar memberi +
 
 `RahasiaPulau` (`scripts/petualangan/rahasia_pulau.gd`) berisi dua rahasia di luar jalan utama:
 
-- **Peti kuno** berada di samping kolam air terjun (`PulauMisteri.titik["peti"]`). Info keping Air Terjun memberi petunjuk ("ada sesuatu yang berkilau…"). Di dekat peti muncul tombol **BUKA PETI**. Saat dibuka, kamera menyorot, tutup peti terangkat, dan Kompas Kuno melayang keluar. Pemain mendapat +40 XP, artefak `kompas_kuno`, dan fakta tentang navigasi pelaut Nusantara.
-- **Lima kerang emas** tersebar di pantai di sekeliling pulau. Setiap kerang berputar, mengambang, dan berkilau. Mengambil satu kerang memberi +5 XP. Jika kelimanya terkumpul, pemain mendapat +25 XP, artefak `kalung_kerang`, dan fakta tentang cangkang kerang.
+- **Peti kuno** berada di samping kolam air terjun (`PulauMisteri.titik["peti"]`). Info keping Air Terjun memberi petunjuk ("ada sesuatu yang berkilau…"). Di dekat peti muncul tombol **BUKA PETI**. Saat dibuka, kamera menyorot, tutup peti terangkat, dan Kompas Kuno melayang keluar. Pemain mendapat 25 XP, artefak `kompas_kuno`, dan fakta tentang navigasi pelaut Nusantara.
+- **Lima kerang emas** tersebar di pantai di sekeliling pulau. Setiap kerang berputar, mengambang, dan berkilau. Mengambil satu kerang memberi 25 XP. Jika kelimanya terkumpul, pemain mendapat bonus 50 XP, artefak `kalung_kerang`, dan fakta tentang cangkang kerang.
 
 Jumlah kerang tampil di teks tujuan. Rahasia yang sudah didapat tersimpan dan tidak muncul lagi saat babak diulang.
 
@@ -436,7 +436,7 @@ Permintaan pemilik (21 Des 2026): jalan dari parkir ke gerbang candi harus menan
 | Urutan | Rintangan | Cara melewati | Kalau gagal |
 |---|---|---|---|
 | 8% | Batang kayu melintang (tinggi 0,72 m, padat) | Lompat | Tertahan di depan kayu |
-| 13% | Kotak pertanyaan 1 | Disentuh, lalu jawab kuis | Tidak ada XP |
+| 13% | Kotak pertanyaan 1 | Disentuh, lalu jawab kuis | Bantuan belajar |
 | 22,5% dan 28,5% | Kayu bergulir dari lereng bukit, menyeberang jalan | Tunggu sampai lewat, atau lompat | Terdorong ke belakang, kontrol tetap di tangan pemain |
 | 37,5% | Palang berputar 1,7 rad/s (lengan 1,95 m, setinggi lutut) | Lompat saat lengan mendekat | Terpental, wajah terkejut, suara "aduh" |
 | 47,5% | Kotak pertanyaan 2 | | |
@@ -447,7 +447,7 @@ Permintaan pemilik (21 Des 2026): jalan dari parkir ke gerbang candi harus menan
 | 88–97% | Halaman gerbang: tiga batu injak | Injak berurutan dari kaki ke puncak candi | Urutan diulang, petunjuk muncul |
 
 - **Petunjuk.** Sekitar 7 m sebelum tiap rintangan muncul spanduk singkat ("Batang kayu!", "Palang berputar!", "Parit air!") dan suara "ayo".
-- **Kotak pertanyaan.** Memakai `KotakPertanyaan` dari balapan dan `PanelKuis` dengan soal dari bank soal guru (`BankSoal`). Jawaban benar memberi +15 XP. Teks tombolnya "Lanjut berjalan". Kotak tidak muncul lagi setelah dibuka.
+- **Kotak pertanyaan.** Memakai `KotakPertanyaan` dari balapan dan `PanelKuis` dengan soal dari bank soal guru (`BankSoal`). Teks tombolnya "Lanjut berjalan". Kotak tidak muncul lagi setelah dibuka.
 - **Air.** Tanah di bawah parit tetap rata. Pemain dianggap jatuh ke air kalau ia berpijak di dalam parit dan kakinya di bawah 0,32 m. Ia lalu dikembalikan ke titik periksa terakhir sebelum parit.
 - **Tabrakan.** Kayu, tiang palang, dan batu ada di layer 6, layer yang sama dengan jalan dan candi. Lengan palang tidak punya tubuh fisika; benturannya dihitung dari jarak tegak lurus ke lengan.
 - **Kelayakan.** Puncak lompatan 1,40 m. Jarak antarbatu terjauh 2,06 m, sedangkan jangkauan satu lompatan ±4,2 m.
@@ -482,7 +482,7 @@ Dua ekspresi baru juga tersedia untuk pengemudi kart, `senyum` dan `penasaran`, 
 - **Huruf.** Font bawaan Godot tidak punya huruf Arab, aksara Jawa, dan sebagian simbol matematika (→, ∠, ∫). `Huruf.pasang()` (`scripts/ui/huruf.gd`, dipanggil di awal `main._ready`) menambahkan cadangan ke font bawaan: Noto Sans Math, Noto Naskh Arabic, dan Noto Sans Javanese (`assets/huruf/`, lisensi SIL OFL, sekitar 1,6 MB). Font cadangan ini berlaku untuk semua Label, Button, dan Label3D. Teks Arab otomatis ditulis dari kanan ke kiri dengan harakat.
 - **Waktu.** Soal pendek mendapat 15 detik. Soal yang panjang (soal plus pilihan lebih dari 120 huruf) mendapat tambahan 1 detik per 12 huruf, paling lama 60 detik (`PanelKuis.waktu_soal`). Bank soal juga menerima kolom opsional `"waktu"` (5–60 detik) per soal, misalnya untuk soal hitungan.
 - **Ukuran teks.** Huruf soal 30, 25, atau 21 pt tergantung panjang soal (`PanelKuis.ukuran_tanya`). Huruf pilihan 24, 20, atau 17 pt tergantung pilihan terpanjang. Soal bacaan 300 huruf dengan pilihan 120 huruf muat di layar HP 640×360 karena isi panel bisa digulir.
-- **Teks konteks.** `PanelKuis.teks_hadiah` dan `teks_lanjut` bisa diganti per babak. Di balapan teksnya "Tenaga Tambahan." dan "Lanjut balapan". Di babak jalan kaki dan perahu nanti teksnya XP dan "Lanjut".
+- **Teks konteks.** `PanelKuis.teks_hadiah` dan `teks_lanjut` bisa diganti per babak. Di balapan teksnya "Tenaga Tambahan." dan "Lanjut balapan". Di babak jalan kaki dan perahu nanti teksnya kosong dan "Lanjut".
 - **Belum didukung:** soal bergambar (diagram IPA, bangun datar) dan huruf Jepang/Mandarin. Keduanya perlu perubahan di Game Studio dan ukuran unduhan bertambah besar. Kalau dibutuhkan, dicatat untuk milestone berikutnya.
 - **Tes.** `tests/tangkap_kuis_mapel.gd` (dengan `xvfb-run`) memeriksa ketersediaan huruf, waktu adaptif, batas waktu dari guru, dan bahwa panel muat di layar. Tes ini juga memotret contoh soal Matematika, PAI, Bahasa Jawa, dan bacaan IPS.
 

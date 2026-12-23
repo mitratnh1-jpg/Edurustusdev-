@@ -34,8 +34,9 @@ Sekarang `mulai.js` menyediakan satu objek `window.gw`, dan game mengambilnya de
 | `simpanan(kunci)` | `JedaWeb.simpanan()` | membaca `localStorage` (kuis dari guru) |
 | `aman()` | `JedaWeb.tepi_aman()` | jarak aman dari poni layar |
 | `tugas()` | `TugasGuru.aktif()` | soal tugas dari tautan guru, tanpa token sesi |
-| `jawabTugas(id, pilihan)` | `TugasGuru.jawab()` | mengirim satu jawaban ke server |
-| `hasilTugas` | `TugasGuru.kiriman()` | balasan server untuk jawaban terakhir (JSON) |
+| `jawabTugas(id, pilihan, ulang)` | `TugasGuru.jawab()` | mengirim satu jawaban ke server; `ulang` hanya memeriksa, tidak mengubah nilai |
+| `hasilTugas` | `TugasGuru.kiriman()` | balasan server untuk jawaban terakhir (JSON). `benar` bernilai -1 dan `penjelasan` kosong bila jawabannya salah; isi bantuan ada di `bantuan` |
+| `catatXp(n)` | `JedaWeb.catat_xp()` | menulis XP game 3D ke `edu.greenway.xp` di perangkat |
 | `balapTugas(mulai, tempat)` | `TugasGuru.balap()` | menahan penutupan tugas selama balapan agar bonus podium ikut dihitung |
 
 `tests/smoke_jeda_web.gd` gagal bila ada skrip yang memakai `JavaScriptBridge.eval` lagi. **Uji browser harus memakai header CSP yang sama dengan `_headers`**, supaya masalah seperti ini terlihat sebelum tayang.

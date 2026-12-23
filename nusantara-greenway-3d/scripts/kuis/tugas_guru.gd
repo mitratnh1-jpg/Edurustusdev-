@@ -96,14 +96,14 @@ static func pilih(s: Dictionary) -> Dictionary:
 		return baru
 	return s if s.has("benar") else terbuka()
 
-static func jawab(id: String, pilihan: int) -> void:
+static func jawab(id: String, pilihan: int, ulang := false) -> void:
 	hasil_uji = {}
 	if pengirim_uji.is_valid():
-		pengirim_uji.call(id, pilihan)
+		pengirim_uji.call(id, pilihan, ulang)
 		return
 	var h := _jembatan()
 	if h != null:
-		h.jawabTugas(id, pilihan)
+		h.jawabTugas(id, pilihan, ulang)
 
 static func kiriman(soal: Dictionary) -> Dictionary:
 	var h: Dictionary = hasil_uji
@@ -116,9 +116,13 @@ static func kiriman(soal: Dictionary) -> Dictionary:
 	if h.get("gagal", false):
 		mati = mati or bool(h.get("mati", false))
 		return h
-	soal["benar"] = clampi(int(h.get("benar", 0)), 0, (soal["pilihan"] as Array).size() - 1)
-	soal["penjelasan"] = str(h.get("penjelasan", ""))
 	soal["sudah"] = true
+	var benar := int(h.get("benar", -1))
+	if h.get("tepat", false) and benar >= 0 and benar < (soal["pilihan"] as Array).size():
+		soal["benar"] = benar
+		soal["penjelasan"] = str(h.get("penjelasan", ""))
+	else:
+		soal.merge(BantuanBelajar.rapikan(h.get("bantuan"), "penjelasan"), true)
 	if typeof(h.get("hasil")) == TYPE_DICTIONARY:
 		hasil = h["hasil"]
 	return h

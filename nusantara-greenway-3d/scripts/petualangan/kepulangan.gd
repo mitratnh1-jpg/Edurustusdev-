@@ -3,7 +3,6 @@ extends Node3D
 
 signal tiba
 
-const XP_TAHAP := 20
 const BARANG := ["Ransel perbekalan", "Lentera", "Tali panjat"]
 const JARAK_AMBIL := 2.2
 const LAJU_PULANG := 11.0
@@ -165,7 +164,7 @@ func _keluar_tahap() -> void:
 			_lepas_kart()
 
 func _catat(kunci: String) -> void:
-	petualangan.tambah_xp(XP_TAHAP, kunci)
+	petualangan.tambah_xp(0, kunci)
 	layar.xp(petualangan.xp)
 	if suara != null:
 		suara.bunyi("benar", -6.0)

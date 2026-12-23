@@ -3,9 +3,6 @@ extends Node3D
 
 signal selesai
 
-const XP_MISI := 20
-const XP_SOAL := 15
-const XP_SELESAI := 60
 const JATUH_DALAM := 4.5
 const JARI_AWAS := 1.15
 const LAMA_AWAS := 1.25
@@ -248,7 +245,7 @@ func _awalan() -> String:
 	return "%d/%d %s" % [misi + 1, daftar_misi().size(), daftar_misi()[misi][0]]
 
 func _selesaikan_misi() -> void:
-	var dapat := petualangan.tambah_xp(XP_MISI, kunci_misi(kunci(), misi))
+	petualangan.tambah_xp(0, kunci_misi(kunci(), misi))
 	petualangan.simpan()
 	layar.xp(petualangan.xp)
 	layar.tanpa_penunjuk()
@@ -260,7 +257,7 @@ func _selesaikan_misi() -> void:
 	titik_cek = _awal_misi(misi)
 	cek_x = 0.0
 	_saat_misi_baru()
-	_umumkan_misi(Istilah.pengalaman(dapat))
+	_umumkan_misi("Misi selesai.")
 
 func _buka_gerbang(i: int) -> void:
 	if suara != null:
@@ -318,7 +315,6 @@ func _tanya(judul: String, kunci: String, lanjut: Callable) -> void:
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	pemain.ekspresi = "fokus"
-	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_SOAL, kunci))
 	panel.tampil(s, judul)
 
 func _saat_dijawab(benar: bool) -> void:
@@ -327,8 +323,7 @@ func _saat_dijawab(benar: bool) -> void:
 	jawab_soal += 1
 	if benar:
 		jawab_benar += 1
-	petualangan.catat_jawaban(benar)
-	petualangan.tambah_xp(Petualangan.bagian(XP_SOAL, panel.salah_kali), kunci_soal)
+	petualangan.catat_panel(panel)
 	layar.xp(petualangan.xp)
 	pemain.ekspresi = "santai"
 	pemain.reaksi("gembira", 1.8)
@@ -349,7 +344,7 @@ func _kabut(pekat: float) -> void:
 			env.fog_density = pekat
 
 func _catat_tamat() -> void:
-	petualangan.tambah_xp(XP_SELESAI, kunci() + ".selesai")
+	petualangan.tambah_xp(Petualangan.XP_MISI, kunci() + ".selesai")
 	petualangan.capai(kunci())
 	layar.xp(petualangan.xp)
 	pemain.reaksi("gembira", 3.0)

@@ -1,4 +1,4 @@
-# Ekspedisi Nusantara: istilah, petunjuk belajar, dan simpanan
+# Ekspedisi Nusantara: istilah, bantuan belajar, dan simpanan
 
 Game 3D ini tampil dengan judul **Ekspedisi Nusantara**, anak judul "Rahasia di Balik Jejak Peradaban". Nama folder, kelas, variabel, dan `config/name` di `project.godot` tetap memakai nama lama. `config/name` menentukan letak simpanan di peramban, jadi mengubahnya akan menghilangkan perjalanan murid.
 
@@ -19,16 +19,20 @@ Semua istilah ada di satu berkas: `scripts/core/istilah.gd` (`Istilah`). `Istila
 
 Yang berubah di layar: TURBO menjadi Tenaga Tambahan, DRIFT menjadi SELIP, etape menjadi Tahap, km/j menjadi km/jam, XP menjadi Poin Pengalaman. Angka FPS tidak lagi tampil.
 
-## Petunjuk belajar dan coba lagi
+## Bantuan belajar
 
-Berlaku di semua bab lewat `scripts/kuis/panel_kuis.gd`:
+Berlaku di semua bab lewat `scripts/kuis/panel_kuis.gd`. Aturan lengkapnya ada di [ATURAN-BELAJAR.md](ATURAN-BELAJAR.md).
 
-1. Jawaban belum tepat dicoret. Panel tidak memberi tahu jawaban yang tepat dan meminta murid membaca soal lagi.
-2. Belum tepat dua kali: penjelasan soal tampil sebagai petunjuk belajar.
-3. Murid mencoba sampai tepat. Waktu habis dihitung sebagai satu kali belum tepat, lalu waktu diulang.
-4. Laju kart dan perahu tidak dipotong. Jawaban tepat pada percobaan pertama memberi Tenaga Tambahan; jawaban setelah petunjuk tidak.
+1. Jawaban belum tepat dicoret. Jawaban benar tidak ditandai. Satu tombol muncul: **Periksa konsep dasar**.
+2. Langkah bantuan tampil satu per satu di panel yang sama: soal prasyarat, penjelasan konsep, soal penguatan (dilewati jika kosong), lalu soal utama dengan urutan pilihan baru.
+3. Salah di soal bantu memberi petunjuk dan murid tetap di langkah itu. Salah lagi di soal utama berarti satu putaran bantuan lagi dengan isi yang lebih banyak.
+4. Waktu habis tidak dihitung salah. Soal tetap terbuka tanpa batas waktu. Selama dan setelah bantuan juga tidak ada batas waktu.
+5. Laju kart dan perahu tidak dipotong. Tepat pada percobaan pertama memberi Tenaga Tambahan; jawaban setelah bantuan tidak.
 
-Sinyal `dijawab(benar)` berarti "tepat pada percobaan pertama". Jumlah percobaan yang belum tepat ada di `panel.salah_kali`. Poin Pengalaman setelah petunjuk dihitung `Petualangan.bagian(n, salah_kali)`: dibagi jumlah percobaan, paling sedikit 3.
+- Isi langkah disusun `scripts/kuis/bantuan_belajar.gd` (`BantuanBelajar`). Soal lama tanpa isi bantuan memakai pertanyaan cara berpikir, dan pembahasannya dipakai sebagai penjelasan dengan sebutan jawaban disamarkan.
+- Langkah yang sedang berjalan ditulis ke `user://bantuan.json`. Kalau game tertutup, soal pertama yang muncul berikutnya adalah soal itu, di langkah yang sama. Catatan dibuang bila soalnya sudah diganti guru.
+- Sinyal `dijawab(benar)` berarti "tepat pada percobaan pertama". `panel.salah_kali` adalah jumlah putaran bantuan, `panel.dilewati` benar bila soal dilewati karena gangguan internet. Poin dicatat dengan `Petualangan.catat_panel(panel)`.
+- `panel.tampil_bantuan(soal, judul, salah)` hanya menjalankan langkah bantuan, lalu mengirim sinyal `bantuan_selesai`. Dipakai teka-teki peti di kapal.
 
 ## Ukuran panel soal
 
@@ -43,10 +47,10 @@ Sinyal `dijawab(benar)` berarti "tepat pada percobaan pertama". Jumlah percobaan
 
 - Tulisan baru masuk ke `petualangan.tulis.json`, simpanan yang masih terbaca dipindah ke `petualangan.cadangan.json`, lalu berkas baru menggantikannya. Bila simpanan rusak, cadangan dipakai. Bila keduanya rusak, perjalanan mulai dari Bab 1 tanpa galat.
 - Nilai kosong, tipe yang salah, angka negatif, dan karakter yang tidak dikenal diganti nilai aman.
-- Poin Pengalaman dicatat per sumber (`xp_sumber`, misalnya `candi.titik2`). Main ulang hanya menambah selisih bila hasilnya lebih baik, jadi poin tidak berlipat.
-- Poin Pengetahuan terpisah dari Poin Pengalaman dan hasil balapan: 10 untuk jawaban tepat langsung (`tepat`), 5 setelah petunjuk (`dibantu`). Soal di balapan juga dihitung.
+- Poin Pengalaman dicatat per sumber (`xp_sumber`, misalnya `candi.titik2`, dan satu kunci per soal), masing-masing sekali. Poinnya sesuai [ATURAN-BELAJAR.md](ATURAN-BELAJAR.md).
+- Poin Pengetahuan terpisah dari Poin Pengalaman dan hasil balapan: 10 untuk jawaban tepat langsung (`tepat`), 5 setelah bantuan (`dibantu`). Soal di balapan juga dihitung.
 - Simpanan lama tetap terbaca; XP lama masuk ke `xp_dasar`.
 
-Menu menampilkan **Lanjutkan** dan **Perjalanan Baru** (merah) bila ada simpanan. Perjalanan Baru meminta persetujuan dulu, lalu menghapus simpanan dan cadangan.
+Menu menampilkan **Lanjutkan** dan **Perjalanan Baru** (merah) bila ada simpanan. Perjalanan Baru meminta persetujuan dulu, lalu mengulang bab, artefak, dan koin. Poin Pengalaman dan tingkat tetap ada: poin lama pindah ke `xp_lama`, dan menyelesaikan hal yang sama lagi tidak menambah poin.
 
 Uji: `tests/smoke_simpanan.gd` dan `tests/smoke_kuis.gd`.

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Alat := preload("res://tests/alat_soal.gd")
+
 var gagal := 0
 var kirim: Array = []
 var panel: PanelKuis
@@ -16,7 +18,7 @@ func _balas(isi: Dictionary) -> void:
 	TugasGuru.hasil_uji = isi
 
 func _initialize() -> void:
-	TugasGuru.pengirim_uji = func(id: String, i: int) -> void: kirim.append([id, i])
+	TugasGuru.pengirim_uji = func(id: String, i: int, ulang: bool) -> void: kirim.append([id, i, ulang])
 	TugasGuru.siapkan("bukan json")
 	cek(not TugasGuru.aktif(), "catatan tugas rusak diabaikan")
 	TugasGuru.siapkan(JSON.stringify({"judul": "Tugas IPA", "hasil": null, "mati": false, "soal": [
@@ -29,6 +31,7 @@ func _initialize() -> void:
 	cek(bank.get("tugas", false) and (bank["soal"] as Array).size() == 3 and TugasGuru.terjawab() == 1, "soal tugas dipakai di semua bab")
 	cek(not (bank["soal"][0] as Dictionary).has("benar"), "kunci jawaban tidak ada di game sebelum dijawab")
 	cek(TugasGuru.terbuka().has("benar"), "tugas tanpa kunci memakai soal contoh untuk peti kapal")
+	BantuanBelajar.hapus()
 	panel = PanelKuis.new()
 	root.add_child(panel)
 	panel.dijawab.connect(func(b: bool) -> void: hasil_lanjut.append(b))
@@ -42,15 +45,20 @@ func _langkah() -> void:
 	panel.tampil(a, "Uji")
 	panel._pilih(2)
 	panel._pilih(1)
-	cek(kirim == [["a", 2]] and panel.menunggu_server == 2, "satu ketukan mengirim satu permintaan")
+	cek(kirim == [["a", 2, false]] and panel.menunggu_server == 2, "satu ketukan mengirim satu permintaan")
 	var sisa := panel.sisa
 	panel._process(0.5)
 	cek(panel.aktif and is_equal_approx(panel.sisa, sisa), "waktu soal berhenti selama jawaban diperiksa")
-	_balas({"id": "a", "benar": 1, "tepat": false, "penjelasan": "Karena dua."})
+	_balas({"id": "a", "benar": -1, "tepat": false, "penjelasan": "", "bantuan": {"prasyarat": {"prompt": "Dasar A?", "options": ["x", "y"], "correctIndex": 1}, "penjelasan": "Konsep A."}})
 	panel._process(0.1)
-	cek(panel.aktif and panel.tombol[2].disabled and not panel.tombol[1].disabled and panel.salah_kali == 1, "jawaban belum tepat memberi petunjuk")
+	cek(panel.aktif and panel.salah_kali == 1 and not a.has("benar") and a["konsep"] == "Konsep A.", "jawaban belum tepat membuka bantuan, kunci tetap di server")
+	Alat.tuntaskan_bantuan(panel)
+	cek(kirim.size() == 1, "soal bantuan diperiksa di perangkat tanpa permintaan")
 	panel._pilih(1)
-	cek(kirim.size() == 1 and not panel.aktif and panel.tombol_lanjut.visible, "coba lagi diperiksa di perangkat tanpa permintaan baru")
+	cek(kirim.back() == ["a", 1, true] and panel.menunggu_server == 1, "coba lagi diperiksa server sebagai ulangan")
+	_balas({"id": "a", "benar": 1, "tepat": true, "penjelasan": "Karena dua."})
+	panel._process(0.1)
+	cek(not panel.aktif and panel.tombol_lanjut.visible and panel.label_balikan.text.contains("Karena dua."), "pembahasan baru tampil setelah benar")
 	panel._lanjut()
 	cek(hasil_lanjut == [false], "hasil dilaporkan ke permainan")
 	panel.tampil(a, "Uji")
@@ -73,7 +81,7 @@ func _langkah() -> void:
 	panel._lanjut()
 	cek(hasil_lanjut == [false, false, true] and TugasGuru.ringkasan().contains("selesai"), "tugas ditandai selesai")
 	kirim.clear()
-	panel.tampil(c, "Uji")
+	panel.tampil(a, "Uji")
 	panel._pilih(int(panel.soal["benar"]))
 	cek(kirim.is_empty() and not panel.aktif, "soal ulangan setelah tugas selesai tidak menyentuh server")
 	panel._lanjut()

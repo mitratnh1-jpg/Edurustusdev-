@@ -626,7 +626,7 @@ func _saat_sampai_gerbang() -> void:
 		return
 	karakter.reaksi("gembira", 2.5)
 	rintangan.berhenti()
-	var dapat := petualangan.tambah_xp(50, "candi.gerbang")
+	var dapat := petualangan.tambah_xp(Petualangan.XP_MISI, "candi.gerbang")
 	layar.xp(petualangan.xp)
 	if suara != null:
 		suara.bunyi("gerbang", -4.0)

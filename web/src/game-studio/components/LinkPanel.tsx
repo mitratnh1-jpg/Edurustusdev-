@@ -253,7 +253,7 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
                     <tr className="border-b border-[#e5e0da] text-left text-zinc-600">
                       <th className="py-1.5 pr-2">Nama</th>
                       <th className="py-1.5 pr-2">Kelas</th>
-                      <th className="py-1.5 pr-2">XP</th>
+                      <th className="py-1.5 pr-2">Skor</th>
                       <th className="py-1.5 pr-2">Benar</th>
                       <th className="py-1.5 pr-2">Durasi</th>
                       <th className="py-1.5">Selesai</th>

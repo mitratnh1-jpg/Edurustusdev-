@@ -6,6 +6,7 @@ signal kedua_ditekan
 signal ke_menu
 signal aksi_ditekan
 
+const LAMA_NAIK := 5.0
 const RUANG_KELUAR := 194.0
 
 var karakter: KarakterJalan
@@ -16,6 +17,9 @@ var kotak_tujuan: PanelContainer
 var isi_tujuan := ""
 var kotak_xp: PanelContainer
 var label_xp: Label
+var xp_web := -1
+var xp_terakhir := 0
+var tingkat := 0
 var spanduk: PanelContainer
 var teks_spanduk: Label
 var sub_spanduk: Label
@@ -72,7 +76,7 @@ func _ready() -> void:
 	kotak_xp.add_theme_stylebox_override("panel", Tema.gaya(Color(0.6, 0.38, 0.02, 0.88), 18, Color(1, 1, 1, 0.25), 1, 6, 16, 4))
 	kotak_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(kotak_xp)
-	label_xp = Tema.judul("%s 0" % Istilah.PENGALAMAN_PENDEK, 18)
+	label_xp = Tema.judul("", 18)
 	kotak_xp.add_child(label_xp)
 	get_viewport().size_changed.connect(_tata)
 	_tata()
@@ -223,7 +227,18 @@ func _gambar_penunjuk() -> void:
 	kanvas.draw_polyline(titik, Tema.EMAS, 2.0, true)
 
 func xp(nilai: int) -> void:
-	label_xp.text = "%s %d" % [Istilah.PENGALAMAN_PENDEK, nilai]
+	if xp_web < 0:
+		xp_web = Petualangan.xp_web()
+	var n := Petualangan.tingkat(nilai + xp_web)
+	var teks := "Tingkat %d  ·  %s %d" % [n, Istilah.PENGALAMAN_PENDEK, nilai + xp_web]
+	label_xp.text = teks
+	if tingkat > 0 and n > tingkat:
+		label_xp.text = "Naik ke Tingkat %d: %s!" % [n, Petualangan.nama_tingkat(n)]
+		get_tree().create_timer(LAMA_NAIK).timeout.connect(func() -> void:
+			if is_instance_valid(label_xp) and tingkat == n:
+				xp(xp_terakhir))
+	tingkat = n
+	xp_terakhir = nilai
 	kotak_xp.reset_size()
 
 func umumkan(judul: String, isi: String, lama := 4.5) -> void:

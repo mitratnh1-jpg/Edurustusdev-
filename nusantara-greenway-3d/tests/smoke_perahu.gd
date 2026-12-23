@@ -146,7 +146,6 @@ func _physics_process(dt: float) -> bool:
 			cek(not main.karakter.is_physics_processing(), "fisika jalan karakter mati saat di perahu")
 			cek(main.kamera_jalan.perahu == b.perahu, "kamera mengikuti perahu")
 			cek(main.layar.tanpa_lompat, "tombol LOMPAT disembunyikan saat mendayung")
-			cek(main.petualangan.xp >= BabakSungai.XP_NAIK, "XP naik perahu diberikan")
 			tahap = 3
 			waktu = 0.0
 		elif waktu > 3.0:

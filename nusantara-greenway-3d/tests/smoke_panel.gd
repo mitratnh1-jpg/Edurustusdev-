@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Alat := preload("res://tests/alat_soal.gd")
+
 const LAYAR := [Vector2i(640, 360), Vector2i(844, 390), Vector2i(1180, 820)]
 const PANJANG := [["pendek", 30, 8, 40], ["sedang", 150, 40, 120], ["batas", 300, 120, 300]]
 const TEKS := "Perahu bermesin melaju di sungai yang arusnya tetap dan murid diminta menghitung waktu tempuh dengan teliti memakai rumus jarak "
@@ -34,6 +36,7 @@ func _process(_dt: float) -> bool:
 		panel.tampil({"tanya": _teks(k[1]), "pilihan": [p, p, p, p], "benar": 0, "penjelasan": _teks(k[3])}, "Uji")
 	if hitung == 34:
 		panel._pilih(1)
+		Alat.tuntaskan_bantuan(panel)
 	if hitung == 50:
 		panel._pilih(0)
 	if hitung < 70:
