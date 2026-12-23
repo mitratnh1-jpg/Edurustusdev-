@@ -5,6 +5,8 @@ const FOLDER := "res://assets/audio/"
 const SUARA_REAKSI := {
 	"aduh": "suara_aduh",
 	"kaget": "suara_kaget",
+	"menang": "suara_yey",
+	"podium": "suara_yey",
 	"senang": "suara_yey",
 	"semangat": "suara_ayo",
 	"tertawa": "suara_hehe",
@@ -73,6 +75,13 @@ func _pemutar(nama: String, bus: String) -> AudioStreamPlayer:
 	p.play()
 	return p
 
+func muat_semua() -> int:
+	for berkas in DirAccess.get_files_at(FOLDER):
+		var nama := berkas.trim_suffix(".remap").trim_suffix(".import")
+		if nama.ends_with(".wav") or nama.ends_with(".ogg"):
+			_stream(nama.get_basename())
+	return simpanan.size()
+
 static func daftarkan_sampel() -> int:
 	if not OS.has_feature("web"):
 		return 0
@@ -90,6 +99,7 @@ static func daftarkan_sampel() -> int:
 func _ready() -> void:
 	siapkan_bus()
 	daftarkan_sampel()
+	muat_semua()
 	mesin = _pemutar("mesin", "Mesin")
 	gesekan = _pemutar("drift", "SFX")
 	angin = _pemutar("angin", "SFX")

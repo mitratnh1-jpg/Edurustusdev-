@@ -374,6 +374,7 @@ func _adegan_kapal() -> void:
 	var a := adegan
 	kamera.sorot(_kamera_buritan(), 0.01)
 	ikut_kapal = true
+	PetaBayangan.ikuti(pelayaran.kapal.visual)
 	layar.umumkan("Selamat tinggal, %s" % Istilah.PULAU, "Kapal Ekspedisi Nusantara berlayar pulang.", 4.0)
 	await a.tunggu(5.0)
 	if s != sesi:
@@ -384,6 +385,7 @@ func _adegan_kapal() -> void:
 		return
 	a.selesai()
 	ikut_kapal = false
+	PetaBayangan.ikuti(null)
 	_bebaskan()
 	kamera.ikuti(pemain, kamera.global_transform, pelayaran.kapal.yaw(), 1.6)
 	pelayaran.kapal.ramah_kamera(kamera)
@@ -415,7 +417,7 @@ func _buka_catatan() -> void:
 	pemain.terkunci = true
 	layar.atur_aksi("")
 	layar.set_process_input(false)
-	layar.stik_arah = Vector2.ZERO
+	layar.lepas_sentuhan()
 	ui.buka("Catatan Perjalanan", _catatan_tutup)
 	for c: Array in CATATAN:
 		ui.baris(c[0], c[1])
@@ -557,6 +559,7 @@ func _mulai_jalan() -> void:
 	pemain.batas = Callable()
 	pemain.set_physics_process(false)
 	layar.kanvas.visible = false
+	layar.lepas_sentuhan()
 	layar.set_process_input(false)
 	var kart: KartController = dunia.kart
 	idx_kart = AWAL_KART

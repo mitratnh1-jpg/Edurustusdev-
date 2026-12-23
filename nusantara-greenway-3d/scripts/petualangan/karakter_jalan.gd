@@ -16,6 +16,10 @@ const PINGGUL_DUDUK := 0.44
 const MASKER_PIJAK := 1 | (1 << 5) | (1 << 7)
 const PEKAT_BAYANGAN := 0.6
 const TANGAN_KANAN := 0
+const TUNGGU_HINDAR := 0.12
+const BANTU_TANJAKAN := 1.75
+const TINGGI_BIBIR := 0.32
+const JARAK_HINDAR := [0.25, 0.65, 1.0]
 const LAMA_GERAK := {"salam": 1.9, "tunjuk": 2.6, "tersandung": 0.85}
 
 var sheet := "rutu"
@@ -24,6 +28,7 @@ var minta_lompat := false
 var yaw_kamera := 0.0
 var terkunci := false
 var pengali_laju := 1.0
+var pengali_lompat := 1.0
 var arah_paksa := Vector3.ZERO
 var batas: Callable
 var visual: Node3D
@@ -75,6 +80,14 @@ var fase_dayung := 0.0
 var kemudi_perahu := 0.0
 var terkunci_sudut := 0.0
 var gerak := ""
+var tertahan := 0.0
+var hindar := Vector3.ZERO
+var sisa_hindar := 0.0
+var waktu_rayakan := 0.0
+var kadar_rayakan := 0.0
+var fase_rayakan := 0.0
+var tangan_angkat := 2
+var membawa := false
 var waktu_gerak := 0.0
 var arah_gerak := Vector3.ZERO
 
@@ -158,6 +171,26 @@ func reaksi(nama: String, lama := 1.0) -> void:
 	sela = nama
 	sisa_sela = lama
 
+func rayakan(lama: float, tangan := 2) -> void:
+	reaksi("gembira", lama)
+	waktu_rayakan = lama
+	tangan_angkat = tangan
+
+func _rayakan(dt: float) -> float:
+	waktu_rayakan = maxf(waktu_rayakan - dt, 0.0)
+	var sebelum := kadar_rayakan
+	kadar_rayakan = move_toward(kadar_rayakan, 1.0 if waktu_rayakan > 0.0 or membawa else 0.0, dt * 4.0)
+	if waktu_rayakan > 0.0:
+		fase_rayakan += dt * 9.0
+	elif membawa:
+		tangan_angkat = 2
+		fase_rayakan = 0.0
+	var kadar := smoothstep(0.0, 1.0, kadar_rayakan)
+	if kadar > 0.0 or sebelum > 0.0:
+		for i in tangan_angkat:
+			tubuh.angkat_tangan(i, kadar, fase_rayakan)
+	return kadar
+
 func lakukan(nama: String, ke := Vector3.INF) -> void:
 	if not LAMA_GERAK.has(nama):
 		return
@@ -238,7 +271,14 @@ func _pasang_bayangan() -> void:
 	var n := normal_bayang
 	var x := n.cross(Vector3.FORWARD).normalized()
 	var skala := 1.0 - jauh * 0.13
-	var tb := Transform3D(Basis(x, n.cross(x).normalized(), n).scaled(Vector3.ONE * skala), Vector3(p.x, p.y - jauh, p.z) + n * (0.035 if n.y > 0.97 else 0.07))
+	var panjang := 1.0
+	var geser := Vector3.ZERO
+	var arah := PetaBayangan.arah_jatuh()
+	if arah != Vector3.ZERO and not ubah_tampil.is_valid():
+		x = (arah - n * arah.dot(n)).normalized()
+		panjang = 1.75
+		geser = x * (0.42 + jauh * 0.6)
+	var tb := Transform3D(Basis(x * skala * panjang, n.cross(x).normalized() * skala, n), Vector3(p.x, p.y - jauh, p.z) + geser + n * (0.035 if n.y > 0.97 else 0.07))
 	bayangan.global_transform = ubah_tampil.call(tb) if ubah_tampil.is_valid() else tb
 	(bayangan.material_override as StandardMaterial3D).albedo_color.a = PEKAT_BAYANGAN * (1.0 - jauh * 0.17)
 
@@ -305,6 +345,9 @@ func _physics_process(dt: float) -> void:
 	var mau := (kanan * masuk.x + depan * -masuk.y) * LARI * pengali_laju
 	if arah_paksa != Vector3.ZERO:
 		mau = arah_paksa * LARI * 0.45
+	elif sisa_hindar > 0.0 and mau.length() > 1.0:
+		sisa_hindar -= dt
+		mau = mau * 0.35 + hindar * mau.length() * 0.65
 	var datar := Vector3(velocity.x, 0, velocity.z)
 	var laju := PERCEPATAN if mau.length() > 0.1 else PENGEREMAN
 	if not is_on_floor():
@@ -327,7 +370,7 @@ func _physics_process(dt: float) -> void:
 			berat = 1.12
 		velocity.y -= GRAVITASI * berat * dt
 	if simpan_lompat > 0.0 and not terkunci and not sudah_lompat and lama_udara <= TOLERANSI_TEPI:
-		velocity.y = LOMPAT
+		velocity.y = LOMPAT * pengali_lompat
 		di_udara = true
 		sudah_lompat = true
 		simpan_lompat = 0.0
@@ -335,7 +378,12 @@ func _physics_process(dt: float) -> void:
 	simpan_lompat = maxf(simpan_lompat - dt, 0.0)
 	laju_jatuh = minf(laju_jatuh, velocity.y)
 	var sebelum := global_position
+	var bantu := _bantu_tanjakan()
+	velocity.x *= bantu
+	velocity.z *= bantu
 	move_and_slide()
+	velocity.x /= bantu
+	velocity.z /= bantu
 	_lepas_sudut(mau, sebelum, dt)
 	if batas.is_valid():
 		var tepat: Vector3 = batas.call(global_position)
@@ -367,8 +415,55 @@ func _physics_process(dt: float) -> void:
 	hadap_kini = hadap
 	_ukur_tanah()
 
+func _bantu_tanjakan() -> float:
+	if not is_on_floor() or velocity.y > 0.1:
+		return 1.0
+	var n := get_floor_normal()
+	if n.y > 0.985 or velocity.x * n.x + velocity.z * n.z >= 0.0:
+		return 1.0
+	var datar := Vector2(velocity.x, velocity.z).normalized()
+	var miring := absf(datar.dot(Vector2(n.x, n.z).normalized()))
+	return lerpf(1.0, minf(1.0 / (n.y * n.y), BANTU_TANJAKAN), miring)
+
+func _naik_bibir(maju: Vector3) -> bool:
+	var naik := Vector3.UP * TINGGI_BIBIR
+	var langkah := maju * 0.25
+	if test_move(global_transform, naik) or test_move(global_transform.translated(naik), langkah):
+		return false
+	var c := KinematicCollision3D.new()
+	if not test_move(global_transform.translated(naik + langkah), -naik * 1.1, c):
+		return false
+	var tinggi := TINGGI_BIBIR + c.get_travel().y
+	if c.get_normal().y < cos(floor_max_angle) or tinggi < 0.02:
+		return false
+	global_position += langkah + Vector3.UP * (tinggi + 0.01)
+	return true
+
+func _hindari_tiang(mau: Vector3, dt: float) -> void:
+	if mau.length() < 1.0 or not is_on_wall() or not is_on_floor() or kecepatan_datar() > mau.length() * 0.15:
+		tertahan = 0.0
+		return
+	if _naik_bibir(mau.normalized()):
+		tertahan = 0.0
+		return
+	tertahan += dt
+	if tertahan < TUNGGU_HINDAR:
+		return
+	tertahan = 0.0
+	var maju := mau.normalized()
+	var samping := maju.cross(Vector3.UP)
+	var t := global_transform.translated(Vector3.UP * 0.06)
+	for jauh: float in JARAK_HINDAR:
+		for sisi: float in [-1.0, 1.0]:
+			var geser := samping * sisi * jauh
+			if not test_move(t, geser) and not test_move(t.translated(geser), maju * 0.7):
+				hindar = samping * sisi
+				sisa_hindar = 0.12 + jauh * 0.35
+				return
+
 func _lepas_sudut(mau: Vector3, sebelum: Vector3, dt: float) -> void:
 	var pindah := Vector2(global_position.x - sebelum.x, global_position.z - sebelum.z).length()
+	_hindari_tiang(mau, dt)
 	if mau.length() < 1.0 or kecepatan_datar() < 1.0 or is_on_wall() or pindah > kecepatan_datar() * dt * 0.1:
 		terkunci_sudut = 0.0
 		return
@@ -417,6 +512,7 @@ func _animasi_dayung(dt: float) -> void:
 			tubuh.atur_lengan(i, -0.55 + napas * 0.03, -0.55, -0.1)
 		else:
 			tubuh.atur_lengan(i, -0.55 + kemudi_perahu * 0.18, -0.55, 0.2 + kemudi_perahu * 0.15)
+	_rayakan(dt)
 	tubuh.genggam(0.5)
 	tubuh.atur_rok(sudut_kaki, sudut_lutut)
 	tubuh.atur_kain(dt, Vector2(kemudi_perahu * 0.3, 0.15 + dayung_gas * 0.6 + sin(fase_dayung * 0.5) * 0.12 * dayung_gas))
@@ -577,6 +673,7 @@ func _animasi(dt: float) -> void:
 		if kuat > 0.0:
 			_gerak_lengan(i, kuat)
 		tubuh.atur_lengan(i, sudut_lengan[i], sudut_siku[i], buka_lengan[i])
+	_rayakan(dt)
 	tubuh.genggam(0.15 + 0.7 * r)
 	tubuh.atur_rok(sudut_kaki, sudut_lutut, baur_udara * maxf(-naik_turun, 0.0) * 0.3)
 	tubuh.atur_kain(dt, Vector2(laju_putar * 0.12, r * (0.5 + sin(fase * 2.0) * 0.35) - naik_turun * baur_udara * 0.8 - laju_pegas * 0.25))

@@ -15,6 +15,7 @@ static var pola := -2
 var sisa := UMUR
 
 static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = []) -> Pemanasan:
+	PetaBayangan.pindai_nanti()
 	if kamera == null or akar == null:
 		return null
 	var bahan := {}

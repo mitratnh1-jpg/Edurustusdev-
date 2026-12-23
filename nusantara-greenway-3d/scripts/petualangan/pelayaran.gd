@@ -7,6 +7,9 @@ const JARAK_KELUAR := 36.0
 const JARAK_LABUH := 60.0
 const LAJU_DEK := 0.78
 const LAJU_BAWA := 0.62
+const LOMPAT_BAWA := 0.45
+const TINGGI_BAWA := 1.86
+const TINGGI_PETI := 0.8
 const LAJU_SAUH := 0.0
 const LAJU_LAYAR := 6.0
 const LAJU_BADAI := 5.0
@@ -395,6 +398,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	panel_arah.visible = false
 	panel_sandi.visible = false
 	bilah_lambung.get_parent().visible = false
+	PetaBayangan.ikuti(kapal.visual)
 	tahap = "jelajah"
 	if _sudah("laut.badai") and not tugas["kemudi"]:
 		_mulai_badai()
@@ -436,6 +440,7 @@ func berhenti() -> void:
 	if suasana != null:
 		suasana.berhenti()
 	tahap = "mati"
+	PetaBayangan.ikuti(null)
 	set_physics_process(false)
 	set_process(false)
 	_pulihkan_cuaca()
@@ -456,7 +461,9 @@ func berhenti() -> void:
 	if pemain != null:
 		pemain.batas = Callable()
 		pemain.ubah_tampil = Callable()
+		pemain.membawa = false
 		pemain.pengali_laju = 1.0
+		pemain.pengali_lompat = 1.0
 		pemain.terkunci = false
 
 func _physics_process(dt: float) -> void:
@@ -503,7 +510,7 @@ func _laju_sasaran() -> float:
 	if kemudi.dipegang:
 		return kemudi.laju_bebas()
 	if tugas["kemudi"]:
-		return LAJU_AKHIR
+		return minf(LAJU_AKHIR, maxf(2.0, (panjang - jarak) * 0.2))
 	return LAJU_LAYAR
 
 func siap_berlayar() -> bool:
@@ -552,9 +559,10 @@ func _process(dt: float) -> void:
 		(a["tanda"] as Label3D).position.y = float(a["tinggi_tanda"]) + sin(waktu * 3.0) * (0.03 if kunci == "kapten" else 0.08)
 	for i in tanda_node.size():
 		tanda_node[i].rotation.y += dt * 1.5
+	pemain.membawa = bawaan >= 0
 	if bawaan >= 0:
 		var p := pemain.posisi_tampil()
-		peti_node[bawaan].global_transform = Transform3D(Basis(Vector3.UP, pemain.hadap), p + Vector3.UP * 1.95)
+		peti_node[bawaan].global_transform = Transform3D(Basis(Vector3.UP, pemain.hadap), p + Vector3.UP * TINGGI_BAWA)
 	_atur_badai(dt)
 	if kemudi.dipegang:
 		kemudi.atur_kamera(dt)
@@ -1097,11 +1105,15 @@ func _angkat(i: int) -> void:
 	if suara != null:
 		suara.bunyi("lompat", -10.0, 0.8)
 	pemain.pengali_laju = LAJU_BAWA
+	pemain.pengali_lompat = LOMPAT_BAWA
+	(peti_node[i].get_node("Label") as Label3D).visible = false
 
 func _letakkan() -> void:
 	var i := bawaan
 	bawaan = -1
 	pemain.pengali_laju = LAJU_DEK
+	pemain.pengali_lompat = 1.0
+	(peti_node[i].get_node("Label") as Label3D).visible = true
 	if i == int(soal_muatan.get("benar", -1)):
 		tugas["muatan"] = int(tugas["muatan"]) + 1
 		tumpukan = int(tugas["muatan"])
@@ -1140,7 +1152,7 @@ func _isi_kartu() -> void:
 		if i >= pilihan.size():
 			continue
 		label_pilihan[i].text = "%s. %s" % [char(65 + i), pilihan[i]]
-	label_petunjuk.text = "Letakkan peti di RAK MUATAN" if bawaan >= 0 else "Angkat peti jawaban yang benar"
+	label_petunjuk.text = "Letakkan peti %s di RAK MUATAN" % char(65 + bawaan) if bawaan >= 0 else "Angkat peti jawaban yang benar"
 
 func _saat_bantuan_selesai() -> void:
 	pemain.terkunci = false
@@ -1151,9 +1163,11 @@ func _saat_bantuan_selesai() -> void:
 
 func _kembalikan_peti(i: int) -> void:
 	peti_node[i].transform = Transform3D(Basis(), PETI[i])
+	(peti_node[i].get_node("Label") as Label3D).visible = true
 	bawaan = -1
 	_segarkan_padat()
 	pemain.pengali_laju = LAJU_DEK
+	pemain.pengali_lompat = 1.0
 
 func _segarkan_padat() -> void:
 	for i in tabrak_peti.size():
@@ -1349,7 +1363,7 @@ func _ambil_cuaca() -> void:
 	for n in get_tree().get_nodes_in_group(TouchControls.GRUP_MATAHARI):
 		if n is DirectionalLight3D:
 			matahari.append(n)
-			energi_asli.append((n as DirectionalLight3D).light_energy)
+			energi_asli.append(KualitasAdaptif.energi_dasar(n))
 
 func _pulihkan_cuaca() -> void:
 	if env != null and not env_asli.is_empty():
@@ -1359,7 +1373,7 @@ func _pulihkan_cuaca() -> void:
 		env.background_energy_multiplier = env_asli["langit"]
 	for i in matahari.size():
 		if is_instance_valid(matahari[i]):
-			matahari[i].light_energy = energi_asli[i]
+			matahari[i].light_energy = energi_asli[i] * KualitasAdaptif.kali_matahari(matahari[i])
 
 func _atur_badai(dt: float) -> void:
 	var f := kemajuan()
@@ -1395,7 +1409,7 @@ func _atur_badai(dt: float) -> void:
 		env.background_energy_multiplier = lerpf(env_asli["langit"], 0.35, badai_f) + kilat * 0.8
 	for i in matahari.size():
 		if is_instance_valid(matahari[i]):
-			matahari[i].light_energy = lerpf(energi_asli[i], energi_asli[i] * 0.25, badai_f) + kilat * 0.6
+			matahari[i].light_energy = (lerpf(energi_asli[i], energi_asli[i] * 0.25, badai_f) + kilat * 0.6) * KualitasAdaptif.kali_matahari(matahari[i])
 
 func _guncang(kuat: float) -> void:
 	if kamera is KameraPerahu:

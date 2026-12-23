@@ -315,7 +315,7 @@ func _bebas() -> void:
 func _kunci() -> void:
 	sibuk = true
 	pemain.terkunci = true
-	layar.stik_arah = Vector2.ZERO
+	layar.lepas_sentuhan()
 	layar.atur_aksi("")
 	layar.tanpa_penunjuk()
 

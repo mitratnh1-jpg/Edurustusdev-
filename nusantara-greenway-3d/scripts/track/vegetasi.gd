@@ -5,6 +5,8 @@ const GRUP_HEMAT := "kurangi_hemat"
 const PETAK := 110.0
 const JARAK_TAMPAK := 360.0
 const JARAK_RINCI := 135.0
+const KALI_JARAK := [1.0, 0.8, 0.65, 0.52, 0.4]
+const SISA_TANAM := [1.0, 1.0, 0.7, 0.55, 0.4]
 const SELA_RINCI := 6.0
 
 var trek: TrackBuilder
@@ -144,19 +146,27 @@ static func pasang_petak(induk: Node3D, meshes: Array, isi: Array, pusat: Vector
 	jauh.visibility_range_begin_margin = SELA_RINCI
 	jauh.visibility_range_end = tampak
 	jauh.visibility_range_end_margin = 15.0
+	rinci.set_meta(PetaBayangan.META, false)
+	jauh.set_meta(PetaBayangan.META, bayangan)
 	var kotak := rinci.multimesh.get_aabb()
 	for mmi: MultiMeshInstance3D in [rinci, jauh]:
 		mmi.custom_aabb = kotak
 		if utuh != null:
 			mmi.visibility_parent = mmi.get_path_to(utuh)
 
-static func terapkan_hemat(pohon: SceneTree, hemat: bool) -> void:
+static func terapkan_hemat(pohon: SceneTree, tingkat: int) -> void:
+	var t := clampi(tingkat, 0, KALI_JARAK.size() - 1)
 	for n in pohon.get_nodes_in_group(GRUP_HEMAT):
 		var mmi := n as MultiMeshInstance3D
 		if mmi == null or mmi.multimesh == null:
 			continue
 		var penuh := mmi.multimesh.instance_count
-		mmi.multimesh.visible_instance_count = int(penuh * 0.55) if hemat else -1
+		mmi.multimesh.visible_instance_count = int(ceilf(penuh * SISA_TANAM[t])) if t > 1 else -1
+		if not mmi.has_meta("jarak_asli"):
+			mmi.set_meta("jarak_asli", Vector2(mmi.visibility_range_begin, mmi.visibility_range_end))
+		var asli: Vector2 = mmi.get_meta("jarak_asli")
+		mmi.visibility_range_begin = asli.x * KALI_JARAK[t]
+		mmi.visibility_range_end = asli.y * KALI_JARAK[t]
 
 func _gabung(permukaan: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()

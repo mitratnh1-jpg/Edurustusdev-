@@ -1,20 +1,22 @@
 class_name KapalPinisi
 extends Node3D
 
-const DEK_Y := 3.4
+const DEK_Y := 4.2
 const PALKA_Y := 0.5
 const BURITAN := -13.0
 const HALUAN := 14.0
 const LEBAR := 4.4
 const LEBAR_BURITAN := 4.0
 const KABIN_DEPAN := -7.5
-const KABIN_ATAP := 6.1
+const KABIN_ATAP := 6.95
 const LUBANG_X := 1.4
 const LUBANG_Z0 := -4.5
 const LUBANG_Z1 := 1.0
 const PALKA_Z0 := -11.0
 const PALKA_Z1 := 4.5
 const PALKA_X := 3.5
+const BALOK_PALKA := DEK_Y - 0.48
+const NAIK_TIANG := DEK_Y - 3.4
 const TIANG := [6.0, -5.8]
 const KEMUDI := Vector3(2.3, DEK_Y, -5.7)
 const LENTERA := [Vector3(-2.7, DEK_Y - 0.62, -1.0), Vector3(2.7, DEK_Y - 0.62, 2.7), Vector3(-2.7, DEK_Y - 0.62, -6.2), Vector3(2.7, DEK_Y - 0.62, -8.8), Vector3(2.2, DEK_Y + 2.1, -10.5), Vector3(-2.2, DEK_Y + 2.1, -10.5)]
@@ -450,24 +452,24 @@ func _bangun_kemudi(st: SurfaceTool) -> void:
 		Rakit.tabung(st, [roda + arah * 0.6, roda + arah * 0.66, roda + arah * 0.76, roda + arah * 0.79], [0.024, 0.036, 0.03, 0.0], 6, KAYU_MUDA)
 
 func _bangun_tiang(st: SurfaceTool) -> void:
-	var tinggi_tiang := [22.0, 19.0]
+	var tinggi_tiang := [22.0 + NAIK_TIANG, 19.0 + NAIK_TIANG]
 	for i in TIANG.size():
 		var z: float = TIANG[i]
 		var dasar := DEK_Y if z > KABIN_DEPAN else KABIN_ATAP
 		Rakit.tabung(st, [Vector3(0, dasar - 0.2, z), Vector3(0, tinggi_tiang[i], z)], [0.24, 0.14], 10, KAYU_MUDA)
-		Rakit.balok(st, Vector3(0, 8.2 + float(i) * 0.4, z), Vector3(0, 8.2 + float(i) * 0.4, z - 6.2), 0.14, 0.14, KAYU, Vector3.UP)
-		Rakit.balok(st, Vector3(0, 16.5 - float(i) * 1.5, z), Vector3(0, 17.8 - float(i) * 1.5, z - 6.0), 0.12, 0.12, KAYU, Vector3.UP)
+		Rakit.balok(st, Vector3(0, 8.2 + NAIK_TIANG + float(i) * 0.4, z), Vector3(0, 8.2 + NAIK_TIANG + float(i) * 0.4, z - 6.2), 0.14, 0.14, KAYU, Vector3.UP)
+		Rakit.balok(st, Vector3(0, 16.5 + NAIK_TIANG - float(i) * 1.5, z), Vector3(0, 17.8 + NAIK_TIANG - float(i) * 1.5, z - 6.0), 0.12, 0.12, KAYU, Vector3.UP)
 		for s: float in [-1.0, 1.0]:
 			var kaki := Vector3(s * (lebar_di(z - 1.0) - 0.15), tinggi_sisi(z - 1.0) + 0.95, z - 1.0)
 			Rakit.balok(st, kaki, Vector3(0, tinggi_tiang[i] - 1.0, z), 0.04, 0.04, Color("3b3024"), Vector3(0, 0, 1))
-	Rakit.balok(st, Vector3(0, 21.0, TIANG[0]), Vector3(0, tinggi_sisi(HALUAN) + 1.0, HALUAN + 6.4), 0.04, 0.04, Color("3b3024"), Vector3.RIGHT)
-	Rakit.balok(st, Vector3(0, 18.0, TIANG[1]), Vector3(0, 20.5, TIANG[0]), 0.04, 0.04, Color("3b3024"), Vector3.RIGHT)
+	Rakit.balok(st, Vector3(0, 21.0 + NAIK_TIANG, TIANG[0]), Vector3(0, tinggi_sisi(HALUAN) + 1.0, HALUAN + 6.4), 0.04, 0.04, Color("3b3024"), Vector3.RIGHT)
+	Rakit.balok(st, Vector3(0, 18.0 + NAIK_TIANG, TIANG[1]), Vector3(0, 20.5 + NAIK_TIANG, TIANG[0]), 0.04, 0.04, Color("3b3024"), Vector3.RIGHT)
 	var kain := Rakit.bahan_warna(0.95, true)
 	var rancangan := [
-		[[Vector3(0, 16.3, TIANG[0] - 0.3), Vector3(0, 17.6, TIANG[0] - 6.0), Vector3(0, 8.4, TIANG[0] - 6.0), Vector3(0, 8.4, TIANG[0] - 0.3)]],
-		[[Vector3(0, 14.8, TIANG[1] - 0.3), Vector3(0, 16.1, TIANG[1] - 5.8), Vector3(0, 8.8, TIANG[1] - 5.8), Vector3(0, 8.8, TIANG[1] - 0.3)]],
-		[[Vector3(0, 20.6, TIANG[0] + 0.4), Vector3(0, 8.6, TIANG[0] + 1.0), Vector3(0, 8.2, HALUAN - 0.5)]],
-		[[Vector3(0, 21.0, TIANG[0] + 0.6), Vector3(0, 8.8, HALUAN), Vector3(0, tinggi_sisi(HALUAN) + 1.3, HALUAN + 6.0)]],
+		[[Vector3(0, 16.3 + NAIK_TIANG, TIANG[0] - 0.3), Vector3(0, 17.6 + NAIK_TIANG, TIANG[0] - 6.0), Vector3(0, 8.4 + NAIK_TIANG, TIANG[0] - 6.0), Vector3(0, 8.4 + NAIK_TIANG, TIANG[0] - 0.3)]],
+		[[Vector3(0, 14.8 + NAIK_TIANG, TIANG[1] - 0.3), Vector3(0, 16.1 + NAIK_TIANG, TIANG[1] - 5.8), Vector3(0, 8.8 + NAIK_TIANG, TIANG[1] - 5.8), Vector3(0, 8.8 + NAIK_TIANG, TIANG[1] - 0.3)]],
+		[[Vector3(0, 20.6 + NAIK_TIANG, TIANG[0] + 0.4), Vector3(0, 8.6 + NAIK_TIANG, TIANG[0] + 1.0), Vector3(0, 8.2 + NAIK_TIANG, HALUAN - 0.5)]],
+		[[Vector3(0, 21.0 + NAIK_TIANG, TIANG[0] + 0.6), Vector3(0, 8.8 + NAIK_TIANG, HALUAN), Vector3(0, tinggi_sisi(HALUAN) + 1.3, HALUAN + 6.0)]],
 	]
 	for r in rancangan:
 		var titik_layar: Array = r[0]
@@ -505,5 +507,5 @@ func _bangun_tiang(st: SurfaceTool) -> void:
 	Rakit.kotak(bf, Transform3D(Basis(), Vector3(0, -0.25, -0.6)), Vector3(0.03, 0.5, 1.2), Color.WHITE)
 	bendera.mesh = Rakit.selesai(bf)
 	bendera.material_override = Rakit.bahan_warna(0.9)
-	bendera.position = Vector3(0, 21.6, TIANG[0])
+	bendera.position = Vector3(0, 21.6 + NAIK_TIANG, TIANG[0])
 	visual.add_child(bendera)

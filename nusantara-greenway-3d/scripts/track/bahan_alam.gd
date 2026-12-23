@@ -14,6 +14,13 @@ vec2 derau2(vec2 p) { return texture(tekstur_derau, letak_derau(p)).rg; }
 vec2 derau_tajam(vec2 p) { return textureLod(tekstur_derau, letak_derau(p), 0.0).rg; }
 vec3 linier(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 "
+const DERAU_RINGAN := "
+uniform sampler2D tekstur_derau : filter_linear_mipmap, repeat_enable, hint_default_white;
+float derau(vec2 p) { return 0.5; }
+vec2 derau2(vec2 p) { return vec2(0.5); }
+vec2 derau_tajam(vec2 p) { return vec2(0.5, 0.0); }
+vec3 linier(vec3 c) { return c * c; }
+"
 const RIAK := "
 uniform sampler2D tekstur_riak : filter_linear_mipmap, repeat_enable, hint_normal;
 vec2 lereng(vec2 p) { return texture(tekstur_riak, p / 32.0).rg * 2.0 - 1.0; }
@@ -29,6 +36,7 @@ vec3 helai_rumput(vec2 p, float kuat) {
 
 static var _cache := {}
 static var _program := {}
+static var ringan := false
 static var _derau: ImageTexture
 static var _riak: ImageTexture
 
@@ -64,13 +72,29 @@ static func tekstur_riak() -> ImageTexture:
 		_riak = ImageTexture.create_from_image(gambar)
 	return _riak
 
+static func _versi_ringan(kode: String) -> String:
+	return kode if kode.begins_with("shader_type sky") else kode.replace(DERAU, DERAU_RINGAN)
+
+static func ringankan(ya: bool) -> void:
+	if ya == ringan:
+		return
+	ringan = ya
+	for kode: String in _program:
+		var isi := PetaBayangan.sisipkan(kode) if PetaBayangan.terima(kode) else kode
+		var baru := _versi_ringan(isi) if ya else isi
+		if _program[kode].code != baru:
+			_program[kode].code = baru
+
 static func _buat(kunci: String, kode: String) -> ShaderMaterial:
 	if _cache.has(kunci):
 		return _cache[kunci]
+	var terima := PetaBayangan.terima(kode)
 	if not _program.has(kode):
 		var s := Shader.new()
-		s.code = kode
+		s.code = PetaBayangan.sisipkan(kode) if terima else kode
 		_program[kode] = s
+		if ringan:
+			s.code = _versi_ringan(s.code)
 	var m := ShaderMaterial.new()
 	m.shader = _program[kode]
 	if kode.contains("tekstur_derau"):
@@ -81,6 +105,8 @@ static func _buat(kunci: String, kode: String) -> ShaderMaterial:
 		if kode.contains("tekstur_" + nama):
 			m.set_shader_parameter("tekstur_" + nama, load("res://assets/bahan/%s.res" % nama))
 	_cache[kunci] = m
+	if terima:
+		PetaBayangan.daftar(m)
 	return m
 
 static func aspal() -> ShaderMaterial:

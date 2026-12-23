@@ -24,8 +24,8 @@ Alur petualangan: Balapan → Candi → Dermaga Hulu → River Adventure → **T
 Model dibuat lewat kode dengan `Rakit`, tanpa aset baru. Ukurannya ±27 m dari buritan ke haluan dan 8,8 m lebarnya (`LEBAR`), 8 m di buritan. Sumbu +Z lokal adalah arah haluan.
 
 - **Lambung** melengkung: lunas cokelat tua, badan cokelat kayu, garis merah, dan pinggiran krem. Haluan meruncing dengan cucur (bowsprit) panjang.
-- **Dek** dari papan kayu (tinggi 3,4 m di atas air) dengan pagar dan tiang pagar di sepanjang tepi. Pinggiran haluan naik 1 m, jadi sisi dalamnya ditutup dinding kayu dari dek sampai bibir lambung (`TEBAL_SISI`) dengan bibir di atasnya. Tiang pagar berdiri di bibir itu, tidak melayang.
-- **Lubang palka** di tengah dek, dengan tangga landai (±26°) turun ke **palka** (lantai 0,5 m, ruang 7 × 15,5 m, langit-langit ±2,9 m). Di palka ada balok langit-langit, lentera, tempat tidur susun awak, tong, rak muatan bergaris kuning, dan peti-peti.
+- **Dek** dari papan kayu (tinggi 4,2 m di atas air) dengan pagar dan tiang pagar di sepanjang tepi. Pinggiran haluan naik 1 m, jadi sisi dalamnya ditutup dinding kayu dari dek sampai bibir lambung (`TEBAL_SISI`) dengan bibir di atasnya. Tiang pagar berdiri di bibir itu, tidak melayang.
+- **Lubang palka** di tengah dek, dengan tangga landai (±26°) turun ke **palka** (lantai 0,5 m, ruang 7 × 15,5 m, langit-langit ±3,7 m). Di palka ada balok langit-langit, lentera, tempat tidur susun awak, tong, rak muatan bergaris kuning, dan peti-peti.
 - **Ruang kapten** di buritan: dinding krem, jendela, pintu terbuka, meja peta (peta, laut, pulau, kompas kuningan), dan papan peta di dinding. Atap kabin menjadi alas tiang belakang.
 - **Kemudi** beruji delapan di depan kabin; karakter berdiri di belakangnya menghadap haluan.
 - **Dua tiang** dengan layar gaff krem, dua layar haluan segitiga, tali-temali, dan bendera merah putih yang berkibar.
@@ -58,7 +58,7 @@ Di balap sungai karakter duduk lewat `naik_ke(kursi)`, sehingga tubuhnya digamba
 - Tiang layar tidak membuat kamera melompat ke kepala karakter. Saat karakter berhenti dan tiang menutupinya, kamera bergeser ke samping.
 - Di dalam palka dan ruang kapten, `ruang_kamera` memberi tahu kamera bahwa ruangnya tertutup dan setinggi apa atapnya. Kamera memeriksa jalan dengan bola berjari-jari 0,25 m (`JARI_KAMERA`), tidak naik melewati langit-langit, dan ikut goyang kapal, jadi tidak pernah berada di luar dinding. Bila kamera terlalu dekat ke badan (0,85 m), badan disembunyikan sesaat. Bila ruang sempit, kamera mencari arah yang lebih lega.
 - Permukaan laut tidak digambar selama kamera di palka, karena lantai palka lebih rendah daripada ombak.
-- Laju berjalan di kapal 78% (`LAJU_DEK`), dan 62% saat membawa peti (`LAJU_BAWA`).
+- Laju berjalan di kapal 78% (`LAJU_DEK`), dan 62% saat membawa peti (`LAJU_BAWA`). Peti bertumpu di kepala dengan kedua tangan terangkat. Lompatan saat membawa peti lebih rendah (`LOMPAT_BAWA`) supaya peti tidak menembus balok langit-langit.
 
 ## Awak kapal
 

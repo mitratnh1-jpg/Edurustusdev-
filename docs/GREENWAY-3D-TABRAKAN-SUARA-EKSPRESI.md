@@ -73,7 +73,7 @@ Delapan lagu karya sendiri, dibuat dengan sintesis di `tools/buat_musik.py` (num
 | Boost dari drift | semangat | `ayo` |
 | Menyalip (posisi naik, stabil 0,5 detik) | gembira | `hehe` |
 | Disalip (pemain) | tegang | tanpa suara |
-| Selesai posisi 1–2 / di bawahnya | gembira / kecewa | `yey` / `yah` |
+| Selesai posisi 1 / 2 / di bawahnya | gembira, dua tangan terangkat 6,5 detik / gembira, satu tangan 4 detik / kecewa | `yey` / `yey` / `yah` |
 
 `KartController.reaksi(jenis)` mengatur prioritas dan jeda supaya tidak berisik. Kuis memakai reaksi `senang`.
 
@@ -110,3 +110,7 @@ Karakter dulu bisa menembus pagar, tembok, gerbang, semak, batu, warga, rumah, d
 Papan rapuh di gua dan Jantung Bumi dihitung terinjak dalam jarak 0,56 m (`INJAK_PAPAN`), sejauh tepi papan masih menahan badan. Sebelumnya 0,4 m, sehingga berdiri di sambungan dua papan membuat papan tidak pernah runtuh.
 
 **Uji.** `tests/smoke_tembus.gd` mencari semua titik yang bisa dipijak di jalur candi, dermaga, kampung, Perut Bumi, Jantung Bumi, dan sebagian pulau, lalu gagal bila badan karakter masuk ke benda yang terlihat di lebih dari 9 titik. Uji ini juga memastikan warga padat, tempat kampung dan kerang emas bisa didatangi, dan jalan setapak pulau tidak tertutup. Tepi benda yang tersentuh sedikit masih dibiarkan.
+
+## Perayaan juara
+
+`KartRig.rayakan()` dan `KarakterJalan.rayakan()` mengangkat tangan lewat `TubuhMurid.angkat_tangan()`. Di balap kart dan lomba perahu kamera berputar ke depan karakter, kecuali bila sakelar kurangi gerak menyala. Kepala karakter besar, jadi lengan dipanjangkan sedikit menurut ukuran badan (`jangkau_raya`) supaya tangannya terlihat. Lawan yang juara juga merayakan. Uji: `smoke_juara`.

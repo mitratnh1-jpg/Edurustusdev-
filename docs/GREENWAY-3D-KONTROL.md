@@ -78,3 +78,15 @@ Cara mencobanya tanpa gamepad: di Playwright, ganti `navigator.getGamepads` deng
 ## Yang belum diuji
 
 Gamepad diuji dengan masukan tiruan di Godot dan di Chromium, bukan gamepad sungguhan. Peramban baru mengenali gamepad setelah satu tombolnya ditekan. Tombol Mulai di halaman (untuk layar penuh dan suara) tetap perlu diketuk, diklik, atau Enter.
+
+## Stik yang macet dan karakter yang tersangkut (23 Des 2026)
+
+- **Stik dilepas** setiap kali permainan dijeda, panel hasil terbuka, atau aplikasi ditinggal (`lepas_sentuhan()`). Dulu jari yang diangkat saat layar soal terbuka tidak tercatat, sehingga stik tetap mengarah ke satu sisi.
+- **Kapal dekat pulau**: kapten mengambil alih kemudi sebelum ruang geser menyempit, dan murid diberi tahu. Dulu kapal ditarik ke tengah melawan stik.
+- **Menanjak** secepat di tanah rata sampai kemiringan sekitar 40 derajat (`_bantu_tanjakan()`). Dulu naik tangga terasa berat.
+- **Bibir lantai** setinggi paling banyak 32 cm dinaiki sendiri (`_naik_bibir()`).
+- **Tiang dan benda sempit**: bila murid berjalan lurus ke tiang, karakter mengelak ke sisi yang kosong (`_hindari_tiang()`). Tembok lebar tetap menahan.
+
+Jangan menyalakan `floor_constant_speed` pada karakter. Setelan itu membuat bibir dermaga di Bab 7 menahan karakter sepenuhnya.
+
+Uji: `smoke_joystick` dan `smoke_tanjakan`.

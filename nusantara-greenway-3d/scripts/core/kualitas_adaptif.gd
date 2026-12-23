@@ -3,10 +3,11 @@ extends Node
 
 signal bayangan_diganti
 
-enum Mode { OTOMATIS, TINGGI, HEMAT }
-enum Laju { DIAM, TENANG, MAIN, IRIT }
+enum Mode { OTOMATIS, TINGGI, HEMAT, RENDAH }
+enum Laju { DIAM, TENANG, MAIN, IRIT, RENDAH, PENUH }
 
-const TINGKAT_MAKS := 3
+const TINGKAT_MAKS := 4
+const TINGKAT_HEMAT := 3
 const BERKAS := "user://kualitas.cfg"
 const BERKAS_PENGATURAN := "user://pengaturan.cfg"
 const TAHAN := 1.0e9
@@ -19,18 +20,21 @@ const UJI_JENDELA := 0.9
 const UJI_TUNGGU := 0.8
 const UJI_JEDA := 0.5
 const UJI_BEBAN := 1.2
+const UJI_BEBAN_SENTUH := 1.45
 const UJI_SAAT_INTRO := 1.4
-const JAGA_JENDELA := 2.0
+const JAGA_JENDELA := 1.3
 const JAGA_JEDA := 3.0
 const JAGA_AWAL := 2.5
 const UNTUNG_MIN := 0.93
 const LONGGAR_TERBATAS := 1.25
 const TINGKAT_TERBATAS := 2
-const SKALA := [1.0, 0.85, 0.72, 0.62]
-const PIKSEL_SENTUH := [1.6e6, 1.3e6, 0.95e6, 0.65e6]
-const PIKSEL_MEJA := [3.0e6, 2.1e6, 1.5e6, 1.0e6]
-const JAUH_BALAP := [80.0, 55.0, 40.0, 25.0]
-const JAUH_JALAN := [40.0, 32.0, 26.0, 20.0]
+const SKALA := [1.0, 0.85, 0.72, 0.62, 0.5]
+const PIKSEL_SENTUH := [1.6e6, 1.3e6, 0.95e6, 0.65e6, 0.4e6]
+const PIKSEL_MEJA := [3.0e6, 2.1e6, 1.5e6, 1.0e6, 0.6e6]
+const JAUH_BALAP := [80.0, 55.0, 40.0, 25.0, 25.0]
+const JAUH_JALAN := [40.0, 32.0, 26.0, 20.0, 20.0]
+const ENERGI_SATU_LINTASAN := 2.3
+const ENERGI_BENDA := 1.3
 const JAUH_SENTUH := Vector2(50.0, 30.0)
 
 static var mode := Mode.OTOMATIS
@@ -40,6 +44,7 @@ static var bayangan_dekat := false
 static var beban := 1.0
 static var pola_bayangan := -1
 static var dunia_siap := false
+static var paksa_sentuh := false
 
 var jeda := TAHAN
 var contoh := PackedFloat32Array()
@@ -69,7 +74,7 @@ static func muat() -> void:
 	var atur := ConfigFile.new()
 	if atur.load(BERKAS_PENGATURAN) == OK:
 		var cadangan := Mode.HEMAT if bool(atur.get_value("grafik", "hemat", false)) else Mode.OTOMATIS
-		mode = clampi(int(atur.get_value("grafik", "mode", cadangan)), 0, 2) as Mode
+		mode = clampi(int(atur.get_value("grafik", "mode", cadangan)), 0, Mode.size() - 1) as Mode
 
 static func simpan() -> void:
 	var cfg := ConfigFile.new()
@@ -91,7 +96,7 @@ static func uji(vp: Viewport) -> void:
 	aktif.ukur_awal = 0.0
 	aktif.jeda = UJI_TUNGGU
 	aktif._kosongkan()
-	beban = UJI_BEBAN
+	beban = beban_uji()
 	terapkan(vp, false)
 
 static func ke_balapan(vp: Viewport) -> void:
@@ -116,7 +121,11 @@ func laju_layar() -> int:
 		return Laju.DIAM
 	if (Engine.get_main_loop() as SceneTree).paused:
 		return Laju.TENANG
-	return Laju.IRIT if mode == Mode.HEMAT else Laju.MAIN
+	if tingkat_efektif() >= TINGKAT_MAKS:
+		return Laju.RENDAH
+	if mode == Mode.HEMAT:
+		return Laju.IRIT
+	return Laju.PENUH if tingkat_efektif() == 0 else Laju.MAIN
 
 static func nama_mode() -> String:
 	match mode:
@@ -124,6 +133,8 @@ static func nama_mode() -> String:
 			return "Grafik: Tinggi"
 		Mode.HEMAT:
 			return "Grafik: Hemat"
+		Mode.RENDAH:
+			return "Grafik: Rendah"
 	return "Grafik: Otomatis"
 
 static func tingkat_efektif() -> int:
@@ -131,6 +142,8 @@ static func tingkat_efektif() -> int:
 		Mode.TINGGI:
 			return 0
 		Mode.HEMAT:
+			return TINGKAT_HEMAT
+		Mode.RENDAH:
 			return TINGKAT_MAKS
 	return tingkat
 
@@ -161,26 +174,46 @@ static func terapkan(vp: Viewport, ganti_bayangan := true) -> void:
 	var t := tingkat_efektif()
 	var sentuh := layar_sentuh()
 	vp.scaling_3d_scale = beban * skala_gambar(t, vp.get_window().size if vp.get_window() != null else Vector2i(vp.get_visible_rect().size), sentuh)
-	vp.mesh_lod_threshold = [1.5, 2.5, 4.0, 6.0][t] if sentuh else [1.0, 1.5, 3.0, 5.0][t]
+	vp.mesh_lod_threshold = [1.5, 2.5, 4.0, 6.0, 9.0][t] if sentuh else [1.0, 1.5, 3.0, 5.0, 8.0][t]
 	vp.msaa_3d = Viewport.MSAA_2X if t <= (0 if sentuh else 1) else Viewport.MSAA_DISABLED
+	if ganti_bayangan:
+		BahanAlam.ringankan(t >= TINGKAT_MAKS)
 	var pohon := vp.get_tree()
 	if pohon == null:
 		return
 	if ganti_bayangan:
 		RenderingServer.directional_shadow_atlas_set_size(2048 if sentuh or t >= 2 else 4096, true)
+	var peta := pakai_peta() and t < TINGKAT_MAKS
 	for n in pohon.get_nodes_in_group(TouchControls.GRUP_MATAHARI):
 		var lampu := n as DirectionalLight3D
 		if lampu == null:
 			continue
 		if ganti_bayangan:
-			lampu.shadow_enabled = t < 3
+			lampu.shadow_enabled = t < 3 and not pakai_peta()
 			lampu.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if t == 0 and not sentuh else DirectionalLight3D.SHADOW_ORTHOGONAL
 		lampu.directional_shadow_max_distance = jauh_bayangan(t, sentuh)
-		pola_bayangan = int(lampu.directional_shadow_mode) if lampu.shadow_enabled else -1
-	Vegetasi.terapkan_hemat(pohon, t >= 2)
+		lampu.light_energy = energi_dasar(lampu) * kali_matahari(lampu)
+		peta = peta and not lampu.shadow_enabled
+		PetaBayangan.terangi(1.0 if lampu.shadow_enabled else ENERGI_SATU_LINTASAN / ENERGI_BENDA)
+		pola_bayangan = int(lampu.directional_shadow_mode) if lampu.shadow_enabled else (-2 if BahanAlam.ringan else -1)
+	if PetaBayangan.aktif != null:
+		PetaBayangan.aktif.balap = not bayangan_dekat
+		PetaBayangan.aktif.atur(peta, t)
+	Vegetasi.terapkan_hemat(pohon, t)
+
+static func pakai_peta() -> bool:
+	return layar_sentuh() or tingkat_efektif() >= 3
+
+static func kali_matahari(lampu: DirectionalLight3D) -> float:
+	return 1.0 if lampu.shadow_enabled else ENERGI_BENDA
+
+static func energi_dasar(lampu: DirectionalLight3D) -> float:
+	if not lampu.has_meta("energi_dasar"):
+		lampu.set_meta("energi_dasar", lampu.light_energy)
+	return float(lampu.get_meta("energi_dasar"))
 
 static func layar_sentuh() -> bool:
-	return OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile") or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
+	return paksa_sentuh or OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile") or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
 
 static func skala_gambar(t: int, ukuran: Vector2i, sentuh: bool) -> float:
 	var batas: float = (PIKSEL_SENTUH if sentuh else PIKSEL_MEJA)[t]
@@ -243,6 +276,12 @@ func _kosongkan() -> void:
 	contoh.clear()
 	kumpul = 0.0
 
+static func beban_uji() -> float:
+	return UJI_BEBAN_SENTUH if layar_sentuh() and tingkat < 2 else UJI_BEBAN
+
+static func turun(langkah: int) -> int:
+	return mini(tingkat + langkah, TINGKAT_HEMAT if tingkat < TINGKAT_HEMAT else TINGKAT_MAKS)
+
 func _nilai_uji(rata: float) -> void:
 	if ukur_awal <= 0.0:
 		ukur_awal = rata
@@ -254,7 +293,9 @@ func _nilai_uji(rata: float) -> void:
 			tingkat = TINGKAT_TERBATAS
 		_selesai_uji()
 	else:
-		tingkat = mini(tingkat + (2 if rata > SANGAT_LAMBAT else 1), TINGKAT_MAKS)
+		tingkat = turun(2 if rata > SANGAT_LAMBAT else 1)
+		if beban > 1.0:
+			beban = beban_uji()
 		jeda = UJI_JEDA
 		terapkan(get_viewport())
 
@@ -275,7 +316,7 @@ func _nilai_jaga(rata: float) -> void:
 	if lambat_beruntun < 2 and not parah:
 		return
 	lambat_beruntun = 0
-	tingkat = mini(tingkat + (2 if parah else 1), TINGKAT_MAKS)
+	tingkat = turun(2 if parah else 1)
 	jeda = JAGA_JEDA
 	terapkan(get_viewport(), false)
 	simpan()

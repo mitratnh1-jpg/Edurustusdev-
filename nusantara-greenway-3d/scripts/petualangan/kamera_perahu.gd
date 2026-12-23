@@ -16,6 +16,7 @@ var fov_dasar := 70.0
 var siap_fov := false
 var tambah_jarak := 0.0
 var tambah_sudut := 0.0
+var putar_juara := 0.0
 
 func guncang(kuat: float) -> void:
 	if not tenang():
@@ -23,6 +24,7 @@ func guncang(kuat: float) -> void:
 
 func ikuti_perahu(p: Perahu, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	perahu = p
+	putar_juara = 0.0
 	if not siap_fov:
 		fov_dasar = fov
 		siap_fov = true
@@ -40,6 +42,7 @@ func lepas_kendaraan() -> void:
 	perahu = null
 	tambah_jarak = 0.0
 	tambah_sudut = 0.0
+	putar_juara = 0.0
 	guncang_kuat = 0.0
 	if siap_fov:
 		fov = fov_dasar
@@ -56,7 +59,7 @@ func _process(dt: float) -> void:
 		putar(0.0, angguk_manual * 0.8 * dt)
 	var laju := perahu.kecepatan.length()
 	if tunda_ikut <= 0.0:
-		var belakang := perahu.yaw + PI
+		var belakang := perahu.yaw + PI + putar_juara
 		yaw = lerp_angle(yaw, belakang, 1.0 - exp(-(2.6 if laju > 0.6 else 1.0) * dt))
 	var fov_mau := fov_dasar + clampf(laju / 16.0, 0.0, 1.0) * 6.0 + (7.0 if perahu.waktu_turbo > 0.0 else 0.0)
 	fov = lerpf(fov, fov_mau, 1.0 - exp(-4.0 * dt))

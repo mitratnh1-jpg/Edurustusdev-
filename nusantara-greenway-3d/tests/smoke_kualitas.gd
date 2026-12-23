@@ -1,10 +1,10 @@
 extends SceneTree
 
-const HP_CEPAT := [0.0167, 0.0167, 0.0167, 0.0167]
-const HP_SEDANG := [0.024, 0.0168, 0.0167, 0.0167]
-const HP_LAMBAT := [0.05, 0.044, 0.031, 0.0185]
-const HP_SANGAT_LAMBAT := [0.36, 0.3, 0.2, 0.14]
-const HP_DIBATASI := [0.0333, 0.0333, 0.0333, 0.0333]
+const HP_CEPAT := [0.0167, 0.0167, 0.0167, 0.0167, 0.0333]
+const HP_SEDANG := [0.024, 0.0168, 0.0167, 0.0167, 0.0333]
+const HP_LAMBAT := [0.05, 0.044, 0.031, 0.0185, 0.0333]
+const HP_SANGAT_LAMBAT := [0.36, 0.3, 0.2, 0.14, 0.09]
+const HP_DIBATASI := [0.0333, 0.0333, 0.0333, 0.0333, 0.0333]
 
 var gagal := 0
 
@@ -70,7 +70,7 @@ func _initialize() -> void:
 	k = _baru()
 	KualitasAdaptif.uji(root)
 	lama = _jalan(k, HP_SANGAT_LAMBAT, 30.0)
-	cek(KualitasAdaptif.tingkat == 3 and not k.menguji, "HP sangat lambat tetap dinilai (%.1f dtk)" % lama)
+	cek(KualitasAdaptif.tingkat == 4 and not k.menguji, "HP sangat lambat turun ke grafik Rendah (%.1f dtk)" % lama)
 
 	_hapus()
 	k = _baru()
@@ -83,7 +83,7 @@ func _initialize() -> void:
 	cek(KualitasAdaptif.tingkat == KualitasAdaptif.TINGKAT_TERBATAS, "30 fps yang tetap tidak dianggap lambat")
 	for i in 200:
 		k.catat(0.055)
-	cek(KualitasAdaptif.tingkat == 3, "lebih lambat dari batas browser tetap ditangani")
+	cek(KualitasAdaptif.tingkat >= 3, "lebih lambat dari batas browser tetap ditangani")
 
 	_hapus()
 	k = _baru()
@@ -99,10 +99,10 @@ func _initialize() -> void:
 	cek(KualitasAdaptif.tingkat == 0, "pindah aplikasi sebentar tidak menurunkan gambar")
 	for i in 90:
 		k.catat(0.024)
-	cek(KualitasAdaptif.tingkat == 0, "lambat dua detik belum cukup")
+	cek(KualitasAdaptif.tingkat == 0, "lambat sesaat belum cukup")
 	for i in 90:
 		k.catat(0.024)
-	cek(KualitasAdaptif.tingkat == 1, "lambat empat detik menurunkan satu tingkat")
+	cek(KualitasAdaptif.tingkat == 1, "lambat beruntun menurunkan satu tingkat")
 	var cfg := ConfigFile.new()
 	cek(cfg.load(KualitasAdaptif.BERKAS) == OK and int(cfg.get_value("otomatis", "tingkat", -1)) == 1, "tingkat terakhir disimpan")
 
@@ -117,11 +117,21 @@ func _initialize() -> void:
 	KualitasAdaptif.mulai_jaga()
 	cek(not k.menguji and is_equal_approx(k.jeda, KualitasAdaptif.JAGA_AWAL), "setelah start hanya menjaga")
 
+	KualitasAdaptif.paksa_sentuh = true
+	KualitasAdaptif.tingkat = 0
+	cek(KualitasAdaptif.beban_uji() >= 1.4, "di HP, grafik terbaik hanya dipakai kalau tenaganya masih longgar")
+	KualitasAdaptif.tingkat = 3
+	cek(KualitasAdaptif.beban_uji() < 1.3, "HP lemah tidak dijatuhkan ke Rendah karena uji terlalu berat")
+	KualitasAdaptif.paksa_sentuh = false
 	KualitasAdaptif.atur_mode(KualitasAdaptif.Mode.TINGGI, root)
 	cek(KualitasAdaptif.tingkat_efektif() == 0, "mode Tinggi mengikuti pilihan pemain")
 	KualitasAdaptif.atur_mode(KualitasAdaptif.Mode.HEMAT, root)
 	cek(KualitasAdaptif.tingkat_efektif() == 3, "mode Hemat mengikuti pilihan pemain")
-	for t in 4:
+	KualitasAdaptif.atur_mode(KualitasAdaptif.Mode.RENDAH, root)
+	cek(KualitasAdaptif.tingkat_efektif() == 4 and BahanAlam.ringan, "mode Rendah mengikuti pilihan pemain dan memakai bahan ringan")
+	KualitasAdaptif.atur_mode(KualitasAdaptif.Mode.HEMAT, root)
+	cek(not BahanAlam.ringan, "keluar dari mode Rendah mengembalikan bahan penuh")
+	for t in 5:
 		var hp := KualitasAdaptif.skala_gambar(t, Vector2i(2556, 1179), true)
 		var tablet := KualitasAdaptif.skala_gambar(t, Vector2i(2732, 2048), true)
 		cek(hp <= 1.0 and hp >= 0.35 and tablet <= hp, "skala tingkat %d: HP %.2f, tablet %.2f" % [t, hp, tablet])
@@ -138,7 +148,12 @@ func _initialize() -> void:
 	paused = true
 	cek(k.laju_layar() == KualitasAdaptif.Laju.TENANG, "saat membaca soal atau peta, laju diturunkan")
 	paused = false
-	cek(k.laju_layar() == KualitasAdaptif.Laju.MAIN, "saat bermain, laju kembali penuh")
+	cek(k.laju_layar() == KualitasAdaptif.Laju.PENUH, "HP cepat bermain dengan laju penuh")
+	KualitasAdaptif.tingkat = 1
+	cek(k.laju_layar() == KualitasAdaptif.Laju.MAIN, "HP menengah bermain 60 gambar per detik")
+	KualitasAdaptif.tingkat = 4
+	cek(k.laju_layar() == KualitasAdaptif.Laju.RENDAH, "grafik Rendah memakai 30 gambar per detik yang tetap")
+	KualitasAdaptif.tingkat = 0
 	KualitasAdaptif.mode = KualitasAdaptif.Mode.HEMAT
 	cek(k.laju_layar() == KualitasAdaptif.Laju.IRIT, "mode Hemat memakai laju irit")
 	_hapus()

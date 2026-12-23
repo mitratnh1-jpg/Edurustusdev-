@@ -198,7 +198,7 @@ func _ganti_mode() -> void:
 	kanvas.queue_redraw()
 
 func _ganti_grafik() -> void:
-	KualitasAdaptif.atur_mode((KualitasAdaptif.mode + 1) % 3, get_viewport())
+	KualitasAdaptif.atur_mode((KualitasAdaptif.mode + 1) % KualitasAdaptif.Mode.size(), get_viewport())
 	hemat = KualitasAdaptif.mode == KualitasAdaptif.Mode.HEMAT
 	_segarkan_teks()
 	_simpan()
@@ -240,7 +240,7 @@ func _muat() -> void:
 	kontrol.mode = DriveInput.Mode.MANUAL
 	hemat = bool(cfg.get_value("grafik", "hemat", false))
 	var cadangan := KualitasAdaptif.Mode.HEMAT if hemat else KualitasAdaptif.Mode.OTOMATIS
-	KualitasAdaptif.mode = clampi(int(cfg.get_value("grafik", "mode", cadangan)), 0, 2) as KualitasAdaptif.Mode
+	KualitasAdaptif.mode = clampi(int(cfg.get_value("grafik", "mode", cadangan)), 0, KualitasAdaptif.Mode.size() - 1) as KualitasAdaptif.Mode
 	suara_aktif = bool(cfg.get_value("suara", "aktif", true))
 	AudioServer.set_bus_mute(0, not suara_aktif)
 	PemutarMusik.nyala = bool(cfg.get_value("suara", "musik", true))
@@ -312,16 +312,26 @@ func _input(event: InputEvent) -> void:
 			stik_posisi = d.position
 			_hitung_stik()
 			kanvas.queue_redraw()
+		elif not d.index in [stik_jari, jari_gas, jari_rem, jari_drift]:
+			_sentuh_turun(d.index, d.position)
 
 func kemudi(ya: bool) -> void:
 	tampil = ya
 	if not ya:
-		for jari: int in [stik_jari, jari_gas, jari_rem, jari_drift]:
-			if jari != -1:
-				_sentuh_naik(jari)
+		lepas_sentuhan()
 	kanvas.queue_redraw()
 
+func lepas_sentuhan() -> void:
+	for jari: int in [stik_jari, jari_gas, jari_rem, jari_drift]:
+		if jari != -1:
+			_sentuh_naik(jari)
+
+func _notification(apa: int) -> void:
+	if kontrol != null and apa in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		lepas_sentuhan()
+
 func _sentuh_turun(indeks: int, p: Vector2) -> void:
+	_sentuh_naik(indeks)
 	if not tampil or di_pengaturan(p):
 		return
 	if jari_gas == -1 and _di_dalam("gas", p):

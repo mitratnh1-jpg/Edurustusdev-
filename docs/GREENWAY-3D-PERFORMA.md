@@ -80,22 +80,52 @@ Yang dikerjakan:
 
 ## Grafik otomatis
 
-`scripts/core/kualitas_adaptif.gd` (`KualitasAdaptif`). Tombol grafik punya tiga pilihan: **Otomatis** (bawaan), **Tinggi**, **Hemat**. Pilihan disimpan di `user://pengaturan.cfg`.
+`scripts/core/kualitas_adaptif.gd` (`KualitasAdaptif`). Tombol grafik punya empat pilihan: **Otomatis** (bawaan), **Tinggi**, **Hemat**, **Rendah**. Pilihan disimpan di `user://pengaturan.cfg`.
 
-Dalam mode Otomatis, kemampuan HP diuji **sekali di menu**, dengan dunia 3D sungguhan di belakangnya dan beban gambar dinaikkan 1,2 kali. Bila lebih lambat dari 51 bingkai per detik, tingkat turun lalu diuji lagi. Hasilnya disimpan di `user://kualitas.cfg`, jadi balapan langsung mulai dengan tingkat yang benar. Pada pembukaan berikutnya pengujian mulai satu tingkat lebih tinggi, sehingga HP yang tadinya panas bisa kembali ke grafik lebih baik.
+Dalam mode Otomatis, kemampuan HP diuji **sekali di menu**, dengan dunia 3D sungguhan di belakangnya dan beban gambar dinaikkan 1,2 kali. Di layar sentuh, tingkat 0 dan 1 diuji dengan beban 1,45 kali (`UJI_BEBAN_SENTUH`), supaya grafik terbaik hanya dipakai HP yang tenaganya masih longgar setelah panas. Bila lebih lambat dari 51 bingkai per detik, tingkat turun lalu diuji lagi. Hasilnya disimpan di `user://kualitas.cfg`, jadi balapan langsung mulai dengan tingkat yang benar. Pada pembukaan berikutnya pengujian mulai satu tingkat lebih tinggi, sehingga HP yang tadinya panas bisa kembali ke grafik lebih baik.
 
 Bila browser membatasi laju gambar (misalnya 30 bingkai per detik saat mode hemat baterai), menurunkan grafik tidak menolong. Keadaan ini dikenali karena laju tidak membaik walau tingkat sudah turun; tingkatnya lalu dikembalikan ke 2.
 
-Selama bermain, laju dijaga tiap 2 detik. Tingkat turun setelah dua pengukuran lambat berturut-turut, atau langsung bila sangat lambat. Tidak ada pengukuran selama intro, hitung mundur, dan jeda.
+Selama bermain, laju dijaga tiap 1,3 detik. Tingkat turun setelah dua pengukuran lambat berturut-turut, atau langsung bila sangat lambat. Tidak ada pengukuran selama intro, hitung mundur, dan jeda.
 
 | Tingkat | Piksel 3D paling banyak (sentuh / komputer) | Bayangan balap / jalan kaki | Lainnya |
 |---|---|---|---|
 | 0 | 1,6 juta / 3,0 juta | 80 m / 40 m (sentuh 50 m / 30 m) | tepi dihaluskan 2× |
 | 1 | 1,3 juta / 2,1 juta | 55 m / 32 m | tepi dihaluskan 2× hanya di komputer |
-| 2 | 0,95 juta / 1,5 juta | 40 m / 26 m | tanaman 55% |
+| 2 | 0,95 juta / 1,5 juta | 40 m / 26 m | tanaman 70% |
 | 3 (Hemat) | 0,65 juta / 1,0 juta | mati | tanaman 55% |
+| 4 (Rendah) | 0,4 juta / 0,6 juta | mati | tanaman 40%, pola permukaan disederhanakan, 30 gambar per detik |
 
-Peta bayangan 2048 di layar sentuh, 4096 di komputer. Layar sentuh selalu memakai satu irisan bayangan. `shadow_normal_bias` 2,0 supaya tiang yang disinari miring tidak bergaris.
+Kolom bayangan di atas berlaku di komputer. Layar sentuh memakai bayangan rekaman (bagian berikutnya). `shadow_normal_bias` 2,0 supaya tiang yang disinari miring tidak bergaris.
+
+### Bayangan rekaman di layar sentuh (23 Des 2026)
+
+Dulu semua benda digambar ulang ke peta bayangan pada **setiap** gambar, dan matahari dihitung dalam lintasan gambar kedua. `scripts/core/peta_bayangan.gd` (`PetaBayangan`) menggantinya di layar sentuh:
+
+- Bayangan benda yang diam (pohon, bangunan, tembok) direkam **sekali**, lalu dipakai sampai kamera berpindah jauh. `smoke_bayangan` memeriksa bahwa saat kart diam rekaman tidak diulang terus.
+- Matahari dihitung dalam satu lintasan. Kekuatannya disesuaikan lewat `ENERGI_SATU_LINTASAN` dan `ENERGI_BENDA`, supaya terangnya sama dengan versi komputer.
+- Kart dan karakter bergerak, jadi tidak direkam. Keduanya memakai bayangan lembut di tanah yang jatuh menjauhi matahari (`PetaBayangan.arah_jatuh()`).
+- Di kapal, rekaman ikut bergerak bersama kapal (`PetaBayangan.ikuti()`).
+- Tingkat 0 memakai tepi bayangan 3×3 yang lembut, tingkat 1 sampai 3 empat titik, tingkat 4 tanpa rekaman.
+
+`BahanAlam` menyisipkan kode ini ke semua bahan yang terkena cahaya. Bahan baru lewat `BahanAlam._buat()` ikut dengan sendirinya.
+
+Kesalahan yang pernah terjadi: rumus kilap sempat memakai kekuatan yang sama untuk semua bahan, sehingga sungai dan lumpur tampak putih menyilaukan. Sekarang kilap mengikuti `SPECULAR` dan `ROUGHNESS` tiap bahan.
+
+Hasil ukur di komputer tanpa kartu grafis, 600×400, versi lama dan baru bergantian, tingkat 0:
+
+| Yang diukur | Lama | Baru |
+|---|---|---|
+| Halaman gerbang candi, draw call | 194 | 165 |
+| Halaman gerbang candi, segitiga | 317.633 | 230.362 |
+| Waktu gambar rata-rata balap dan candi | 171 ms | 163 ms |
+| Gerbang candi 1200×800 tanpa penghalus tepi | 87–90 ms | 80–82 ms |
+
+Penghematan di tingkat tertinggi jadi sekitar 5–10%, tidak besar. Tingkat 4 kira-kira empat kali lebih ringan daripada tingkat 0. Angka ini hanya untuk perbandingan. Laju dan suhu di HP belum diukur.
+
+### Tersendat saat bunyi pertama
+
+Semua bunyi dibaca saat game dibuka (`AudioManager.muat_semua()`). Dulu tiap bunyi dibaca dari penyimpanan saat pertama dipakai, misalnya bunyi gerbang candi terbuka.
 
 ### Tersendat saat akan start dan sesudah start (22 Des 2026)
 

@@ -331,7 +331,12 @@ func _pemain_finis() -> void:
 		petualangan.capai("sungai")
 		if layar != null:
 			layar.xp(petualangan.xp)
-	karakter.reaksi("gembira" if peringkat_pemain <= 2 else "kecewa", 3.0)
+	if peringkat_pemain <= 2:
+		karakter.rayakan(6.0, 3 - peringkat_pemain)
+		if kamera != null and not KameraPerahu.tenang():
+			kamera.putar_juara = 2.5
+	else:
+		karakter.reaksi("kecewa", 3.0)
 	if suara != null:
 		suara.bunyi("selesai", -4.0)
 		suara.bunyi("suara_yey" if peringkat_pemain <= 2 else "suara_hehe", -4.0, 1.0, "Suara")

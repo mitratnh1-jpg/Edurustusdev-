@@ -32,9 +32,12 @@ signal tabrak(kekuatan: float)
 signal benturan(kekuatan: float, titik: Vector3, normal: Vector3, lawan: Node)
 signal bereaksi(jenis: String)
 
+const TANGAN_RAYAKAN := {"menang": 2, "podium": 1}
 const REAKSI := {
 	"aduh": ["terkejut", 1.1, 3],
 	"kaget": ["terkejut", 0.9, 2],
+	"menang": ["gembira", 6.5, 4],
+	"podium": ["gembira", 4.0, 4],
 	"senang": ["gembira", 1.6, 2],
 	"semangat": ["semangat", 1.2, 1],
 	"tertawa": ["gembira", 1.3, 1],
@@ -118,7 +121,10 @@ func reaksi(jenis: String) -> void:
 	jeda_reaksi = maxf(float(data[1]), 1.0)
 	prioritas_reaksi = prioritas
 	if visual is KartRig:
-		(visual as KartRig).tunjukkan(data[0], data[1])
+		if TANGAN_RAYAKAN.has(jenis):
+			(visual as KartRig).rayakan(TANGAN_RAYAKAN[jenis], data[1])
+		else:
+			(visual as KartRig).tunjukkan(data[0], data[1])
 	bereaksi.emit(jenis)
 
 func saat_benturan(kekuatan: float, titik: Vector3, normal: Vector3, lawan: Node) -> void:
