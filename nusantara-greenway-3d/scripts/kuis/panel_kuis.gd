@@ -44,6 +44,7 @@ var dicoba: Array = []
 var salah_dukungan: Array[int] = []
 var urutan: Array[int] = []
 var tanpa_waktu := false
+var otomatis := 0.0
 var hanya_bantuan := false
 var kabar_nilai := false
 var judul_soal := ""
@@ -282,6 +283,7 @@ func tampil_bantuan(s: Dictionary, judul: String, salah: int) -> void:
 	_munculkan()
 
 func _munculkan() -> void:
+	otomatis = 0.0
 	visible = true
 	rapikan = 6
 	_atur_tinggi()
@@ -351,6 +353,7 @@ func _buka(ke: String) -> void:
 
 func _tawarkan(ke: String) -> void:
 	tahap_berikut = ke
+	otomatis = 0.0
 	tombol_lanjut.text = BantuanBelajar.JUDUL[ke] if ke != "utama" else "Kembali ke tantangan utama"
 	tombol_lanjut.visible = true
 	if not hanya_bantuan:
@@ -444,6 +447,7 @@ func _pilih_dukungan(i: int) -> void:
 		_bunyi("benar")
 		_tawarkan("penjelasan" if tahap == "prasyarat" else "utama")
 		_balikan("Benar! " + ("Konsep dasarnya sudah kamu ingat." if tahap == "prasyarat" else "Tantangan utama terbuka kembali."), Color("166534"))
+		otomatis = waktu_baca(label_balikan.text, 3.5)
 		return
 	salah_dukungan.append(i)
 	_tandai(i, "TombolSalah", false)
@@ -464,6 +468,7 @@ func _nilai_utama(i: int, tepat: bool) -> void:
 		_bunyi("salah")
 		_tawarkan(BantuanBelajar.langkah(soal)[0])
 		_balikan("%s Tidak apa-apa, kita pelajari bersama lalu coba lagi." % Istilah.BELUM_TEPAT, Color("b45309"))
+		otomatis = waktu_baca(label_balikan.text, 4.0)
 		return
 	aktif = false
 	hasil_benar = salah_kali == 0
@@ -508,6 +513,7 @@ func _lanjut() -> void:
 			get_tree().paused = false
 			bantuan_selesai.emit()
 		else:
+			otomatis = 0.0
 			_buka(tahap_berikut)
 		return
 	if aktif and visible and menunggu_server < 0 and gagal_kirim >= 2 and tombol_lanjut.visible:
@@ -536,6 +542,10 @@ func _process(dt: float) -> void:
 		sisa_gulir -= int(sisa_gulir)
 	if aktif and menunggu_server >= 0:
 		_cek_kiriman()
+	elif aktif and otomatis > 0.0:
+		otomatis -= dt
+		if otomatis <= 0.0:
+			_lanjut()
 	elif aktif:
 		if not bilah_waktu.visible:
 			return

@@ -9,6 +9,15 @@ signal aksi_ditekan
 const LAMA_NAIK := 5.0
 const RUANG_KELUAR := 194.0
 
+const KERAS_ADEGAN := -6.0
+const NADA_ADEGAN := {
+	"dramatis": ["Tanah bergetar...", "Pintu masuk tertutup!", "Dinding jebol, air masuk!", "Lari!", "Penjaga Rahasia terbangun", "Awas buaya!"],
+	"misteri": ["Masuk ke Gua Terlarang...", "Dunia di Perut Bumi", "Rahasia Jantung Bumi", "Relief kuno terbuka", "Prasasti Jantung Bumi", "Peti kuno!", "Pintu batu bergetar..."],
+	"bahagia": ["Layar terkembang!", "Muatan rapi!", "Gerbang terbuka!", "Sandi terpecahkan!", "Semua petunjuk bersatu!", "Ujian Penjaga selesai!", "Kalung Kerang Emas!", "Gerbang Akhir terbuka!", "Lumba-lumba!"],
+}
+const LANJUT_MIN := 5.0
+const LANJUT_MAKS := 12.0
+
 var karakter: KarakterJalan
 var kamera: KameraJalan
 var kanvas: Control
@@ -43,9 +52,16 @@ var tikus_putar := false
 var aksi_teks := ""
 var aksi_jari := -1
 var gaya_aksi := Tema.gaya(Color("d97706"), 30, Color(1, 1, 1, 0.55), 2, 8, 0, 0)
+var pedal_jari := {}
+var teks_lanjut := ""
+var peta: PetaNavigasi
+var suara: AudioManager
+var sisa_lanjut := 0.0
+var nama_gas := "GAS"
 var tanpa_lompat := false:
 	set(nilai):
 		tanpa_lompat = nilai
+		pedal_jari.clear()
 		if kanvas != null:
 			kanvas.queue_redraw()
 
@@ -78,6 +94,9 @@ func _ready() -> void:
 	add_child(kotak_xp)
 	label_xp = Tema.judul("", 18)
 	kotak_xp.add_child(label_xp)
+	peta = PetaNavigasi.new()
+	peta.layar = self
+	add_child(peta)
 	get_viewport().size_changed.connect(_tata)
 	_tata()
 	layar_hitam = ColorRect.new()
@@ -95,6 +114,18 @@ func _tata() -> void:
 	var aman := Tema.aman()
 	kotak_tujuan.position = Vector2(16 + aman.x, 14 + aman.y)
 	_susun_tujuan()
+	if peta != null:
+		peta.tata()
+	kanvas.queue_redraw()
+
+func lepas_sentuhan() -> void:
+	stik_jari = -1
+	stik_arah = Vector2.ZERO
+	putar_jari = -1
+	lompat_jari = -1
+	aksi_jari = -1
+	pedal_jari.clear()
+	tikus_putar = false
 	kanvas.queue_redraw()
 
 func _bangun_spanduk() -> void:
@@ -202,8 +233,9 @@ func arah_penunjuk() -> Vector2:
 	if d.length() < 0.5:
 		return Vector2.ZERO
 	d = d.normalized()
-	var depan := Vector3(-sin(kamera.yaw), 0.0, -cos(kamera.yaw))
-	var kanan := Vector3(cos(kamera.yaw), 0.0, -sin(kamera.yaw))
+	var putar := kamera.global_rotation.y if kamera.sorotan else kamera.yaw
+	var depan := Vector3(-sin(putar), 0.0, -cos(putar))
+	var kanan := Vector3(cos(putar), 0.0, -sin(putar))
 	return Vector2(d.dot(kanan), -d.dot(depan)).normalized()
 
 func _gambar_penunjuk() -> void:
@@ -250,17 +282,40 @@ func umumkan(judul: String, isi: String, lama := 4.5) -> void:
 	spanduk.pivot_offset = Vector2(spanduk.size.x / 2.0, 0.0)
 	spanduk.scale = Vector2(0.92, 0.92)
 	create_tween().tween_property(spanduk, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	waktu_spanduk = lama
+	waktu_spanduk = maxf(lama, Ucapan.lama(isi)) if Ucapan.ucapkan(judul, isi) else lama
+	_nada_adegan(judul)
 
-func tampil_akhir(teks: String, lanjut := "Jelajahi lagi", kedua := "") -> void:
+func _nada_adegan(judul: String) -> void:
+	if suara == null:
+		return
+	for nama: String in NADA_ADEGAN:
+		if (NADA_ADEGAN[nama] as Array).has(judul):
+			suara.bunyi(nama, KERAS_ADEGAN)
+
+func tampil_akhir(teks: String, lanjut := "Lanjut sekarang", kedua := "") -> void:
 	teks_akhir.text = teks
-	tombol_lanjut.text = lanjut
+	teks_lanjut = lanjut
+	if suara != null:
+		suara.bunyi("fanfare", KERAS_ADEGAN)
+	sisa_lanjut = clampf(2.5 + float(teks.length()) / 32.0, LANJUT_MIN, LANJUT_MAKS)
+	_tulis_lanjut()
 	tombol_kedua.text = kedua
 	tombol_kedua.visible = kedua != ""
 	teks_akhir.custom_minimum_size = Vector2(clampf(get_viewport().get_visible_rect().size.x - 120.0, 300.0, 780.0), 0)
 	panel_akhir.visible = true
 	panel_akhir.reset_size()
 	Tema.muncul(panel_akhir)
+
+func _tulis_lanjut() -> void:
+	tombol_lanjut.text = "%s (%d)" % [teks_lanjut, ceili(sisa_lanjut)]
+
+func _hitung_lanjut(dt: float) -> void:
+	if not panel_akhir.visible or sisa_lanjut <= 0.0:
+		return
+	sisa_lanjut -= dt
+	_tulis_lanjut()
+	if sisa_lanjut <= 0.0:
+		lanjut_ditekan.emit()
 
 func gelap(nilai: float) -> void:
 	layar_hitam.color.a = clampf(nilai, 0.0, 1.0)
@@ -283,8 +338,7 @@ func atur_aksi(teks: String) -> void:
 func kotak_aksi() -> Rect2:
 	var s := _skala()
 	var ukuran := Vector2(230.0, 70.0) * s
-	var pl := posisi_lompat()
-	var pusat := pl if tanpa_lompat else pl - Vector2(0, radius_lompat() + 70.0 * s)
+	var pusat := posisi_lompat() - Vector2(0, radius_lompat() + (64.0 if tanpa_lompat else 70.0) * s)
 	pusat.x = minf(pusat.x, get_viewport().get_visible_rect().size.x - ukuran.x / 2.0 - 16.0 * s)
 	return Rect2(pusat - ukuran / 2.0, ukuran)
 
@@ -294,6 +348,23 @@ func _tekan_aksi() -> void:
 
 func radius_lompat() -> float:
 	return 78.0 * _skala()
+
+func posisi_rem() -> Vector2:
+	return posisi_lompat() + Vector2(-168.0, 44.0) * _skala()
+
+func radius_rem() -> float:
+	return 58.0 * _skala()
+
+func _pedal_di(p: Vector2) -> int:
+	if not tanpa_lompat:
+		return 0
+	if p.distance_to(posisi_lompat()) <= radius_lompat() * 1.25:
+		return -1
+	return 1 if p.distance_to(posisi_rem()) <= radius_rem() * 1.25 else 0
+
+func pedal() -> float:
+	var injak := pedal_jari.values()
+	return 1.0 if injak.has(1) else (-1.0 if injak.has(-1) else 0.0)
 
 func jari_stik() -> float:
 	return 92.0 * _skala()
@@ -313,9 +384,14 @@ func _input(event: InputEvent) -> void:
 		if e.pressed:
 			if TouchControls.di_pengaturan(e.position):
 				return
+			if peta.daerah_mini().has_point(e.position):
+				peta.buka()
+				return
 			if aksi_teks != "" and aksi_jari == -1 and kotak_aksi().grow(14.0).has_point(e.position):
 				aksi_jari = e.index
 				_tekan_aksi()
+			elif _pedal_di(e.position) != 0:
+				pedal_jari[e.index] = _pedal_di(e.position)
 			elif not tanpa_lompat and lompat_jari == -1 and e.position.distance_to(posisi_lompat()) <= radius_lompat() * 1.2:
 				lompat_jari = e.index
 				karakter.minta_lompat = true
@@ -331,6 +407,7 @@ func _input(event: InputEvent) -> void:
 			if e.index == stik_jari:
 				stik_jari = -1
 				stik_arah = Vector2.ZERO
+			pedal_jari.erase(e.index)
 			if e.index == putar_jari:
 				putar_jari = -1
 			if e.index == lompat_jari:
@@ -344,6 +421,11 @@ func _input(event: InputEvent) -> void:
 			stik_posisi = d.position
 			_hitung_stik()
 			kanvas.queue_redraw()
+		elif pedal_jari.has(d.index):
+			var injak := _pedal_di(d.position)
+			if injak != 0 and injak != pedal_jari[d.index]:
+				pedal_jari[d.index] = injak
+				kanvas.queue_redraw()
 		elif d.index == putar_jari and kamera != null:
 			var g := (d.position - putar_terakhir).limit_length(60.0)
 			putar_terakhir = d.position
@@ -351,6 +433,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var m := event as InputEventMouseButton
 		if m.pressed and TouchControls.di_pengaturan(m.position):
+			return
+		if m.pressed and m.button_index == MOUSE_BUTTON_LEFT and peta.daerah_mini().has_point(m.position):
+			peta.buka()
 			return
 		if m.pressed and m.button_index == MOUSE_BUTTON_LEFT and aksi_teks != "" and kotak_aksi().has_point(m.position):
 			_tekan_aksi()
@@ -365,6 +450,8 @@ func _input(event: InputEvent) -> void:
 func _hitung_stik() -> void:
 	var r := jari_stik()
 	stik_arah = ((stik_posisi - stik_pusat) / r).limit_length(1.0)
+	if tanpa_lompat:
+		stik_arah.y = 0.0
 	if stik_arah.length() < 0.12:
 		stik_arah = Vector2.ZERO
 
@@ -376,13 +463,22 @@ func arah_tombol() -> Vector2:
 		var dorong := Input.get_axis("perahu_gas", "perahu_rem")
 		if absf(dorong) > absf(arah.y):
 			arah.y = dorong
+	return arah if tanpa_lompat else arah.limit_length(1.0)
+
+func arah_gerak() -> Vector2:
+	var arah := arah_tombol() + stik_arah
+	if tanpa_lompat:
+		return Vector2(clampf(arah.x, -1.0, 1.0), clampf(arah.y + pedal(), -1.0, 1.0))
 	return arah.limit_length(1.0)
 
 func _process(dt: float) -> void:
+	_hitung_lanjut(dt)
 	if karakter == null:
 		return
 	var bebas := not PengawasInput.sibuk()
-	karakter.arah_masuk = (arah_tombol() + stik_arah).limit_length(1.0) if not panel_akhir.visible else Vector2.ZERO
+	karakter.arah_masuk = arah_gerak() if not panel_akhir.visible else Vector2.ZERO
+	if bebas and not panel_akhir.visible and Input.is_action_just_pressed("buka_peta"):
+		peta.buka()
 	if bebas and Input.is_action_just_pressed("jalan_lompat") and not tanpa_lompat:
 		karakter.minta_lompat = true
 	if bebas and Input.is_action_just_pressed("jalan_aksi"):
@@ -420,6 +516,13 @@ func _gambar() -> void:
 		Tema.teks_tengah(kanvas, ka.get_center(), aksi_teks, ua)
 		Tema.lencana_tombol(kanvas, Vector2(ka.position.x + 6.0 * s, ka.position.y + 4.0 * s), PengawasInput.petunjuk("jalan_aksi"), int(19.0 * s))
 	if tanpa_lompat:
+		var injak := pedal()
+		Tema.bulatan(kanvas, posisi_lompat(), radius_lompat(), Color("16a34a"), injak < 0.0)
+		Tema.teks_tengah(kanvas, posisi_lompat(), nama_gas, int(28.0 * s))
+		Tema.lencana_tombol(kanvas, posisi_lompat() + Vector2(0, radius_lompat() * 0.62), PengawasInput.petunjuk("perahu_gas"), int(19.0 * s))
+		Tema.bulatan(kanvas, posisi_rem(), radius_rem(), Color("b91c1c"), injak > 0.0)
+		Tema.teks_tengah(kanvas, posisi_rem(), "REM", int(22.0 * s))
+		Tema.lencana_tombol(kanvas, posisi_rem() + Vector2(0, radius_rem() * 0.62), PengawasInput.petunjuk("perahu_rem"), int(17.0 * s))
 		return
 	Tema.bulatan(kanvas, posisi_lompat(), radius_lompat(), Color("0284c7"), lompat_jari != -1)
 	Tema.teks_tengah(kanvas, posisi_lompat(), "LOMPAT", int(24.0 * s))

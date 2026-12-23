@@ -46,7 +46,7 @@ static func cara_perahu() -> String:
 			return "%s untuk gas, %s untuk rem, stik kiri untuk berbelok." % [petunjuk("perahu_gas"), petunjuk("perahu_rem")]
 		Alat.PAPAN:
 			return "Tombol W untuk gas, S untuk rem, A dan D untuk berbelok."
-	return "Dorong stik ke atas untuk gas, ke kiri atau kanan untuk berbelok."
+	return "Tahan tombol GAS untuk melaju, REM untuk pelan atau mundur, dan geser stik untuk berbelok."
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS

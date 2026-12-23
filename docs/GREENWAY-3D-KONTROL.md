@@ -16,7 +16,8 @@ Semua pasangan ada di satu tabel: `PetaTombol.KONTEKS` di `scripts/core/peta_tom
 | Lompat | Spasi | A | LOMPAT |
 | Tombol aksi (Periksa, Naik Perahu) | F atau Enter | X | tombol jingga |
 | Kamera | Q/E, PageUp/PageDown | stik kanan, LB/RB | geser sisi kanan layar |
-| Gas, mundur perahu | W/S | RT/LT, stik kiri | GAS, stik |
+| Gas, rem perahu dan kapal | W/S | RT/LT, stik kiri | GAS, REM (di kapal: LAJU, REM) |
+| Buka peta | M | Y | ketuk peta kecil |
 | Lewati adegan | Enter | B | tombol Lewati |
 | Pengaturan | P | Start | ikon pengaturan |
 | Pilih, kembali di menu dan soal | Enter, Escape/Hapus | A, B | ketuk |
@@ -25,6 +26,7 @@ Semua pasangan ada di satu tabel: `PetaTombol.KONTEKS` di `scripts/core/peta_tom
 - Tombol berlaku untuk semua gamepad (`device = -1`).
 - Lencana kecil di tombol layar menyebut tombol gamepad atau papan ketik sesuai alat yang terakhir dipakai. Gamepad Sony memakai nama Silang, Bulat, Kotak, Segitiga.
 - Kembali ke lintasan menaruh kart di tengah jalan pada titik kemajuan terakhir dan menghadap arah balap. Dulu kart dilempar ke garis start dengan arah lama. Jedanya 1 detik.
+- Balap perahu memakai pedal **GAS** dan **REM** di layar, sama seperti kart. Perahu tidak melaju sendiri; stik hanya untuk berbelok.
 - Menambah aksi: tambahkan satu baris di `KONTEKS`. `tests/smoke_kontrol.gd` menolak aksi tanpa papan ketik atau gamepad, dan tombol yang bentrok dalam satu konteks. `perahu` aktif bersama `jalan`, jadi keduanya diperiksa bersama.
 
 ## Fokus panel

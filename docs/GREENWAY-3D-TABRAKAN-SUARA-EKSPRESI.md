@@ -25,14 +25,39 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 - `audio_manager.gd`: bus `Mesin`, `SFX`, `Suara` plus pembatas di Master. Mesin rival memakai `AudioStreamPlayer3D` dengan efek Doppler. Bunyi benturan berasal dari sinyal kejadian (bukan tebakan dari turunnya kecepatan), volumenya mengikuti kekuatan, nadanya diacak sedikit. Benturan antar rival terdengar posisional.
 - Nada suara karakter: RUTU 1,0, ARKA 0,86, KIRA 1,2, DINA 1,13.
 - Bunyi gaya balap: `kotak_pecah` (kotak pertanyaan ditabrak; 2D untuk pemain, 3D untuk rival), `lajur_turbo` (lewat lajur hijau), `lambat` (tidak lagi dipakai sejak laju tidak dipotong), dan `api_turbo` (loop raungan api knalpot, −7 dB selama turbo, pitch ikut kecepatan, diatur `AudioManager`).
+- Bunyi suasana: `lonceng_kapal`, `kepak_layar`, `ombak_hantam`, `guntur`, `laut_kapal`, `badai`, `derit_kayu`, `camar`, `terompet_badai`, `karang`, `dramatis`, `misteri`, `bahagia`, `fanfare`. Semuanya punya isi di atas 150 Hz supaya terdengar di pengeras suara HP, dan disimpan sebagai `.ogg` supaya unduhan tetap kecil (`AudioManager` memilih `.ogg` bila ada).
 - Bunyi baru selalu disimpan di akhir `buat_suara.py` supaya urutan RNG tetap dan file lama tidak berubah.
+
+- Nada adegan: `LayarJalan.NADA_ADEGAN` memasangkan judul pengumuman dengan `dramatis` (gempa, banjir, gua runtuh), `misteri` (gua, relief kuno, peti), atau `bahagia` (tugas selesai). Panel akhir babak memakai `fanfare`. Mengganti judul berarti mengganti daftar ini; `tests/smoke_suasana.gd` gagal bila ada judul yang tidak lagi dipakai.
 
 ## Musik latar
 
-- Tiga lagu karya sendiri, dibuat dengan sintesis di `tools/buat_musik.py` (numpy dan ffmpeg): `balap` (27 detik), `jelajah` (38 detik), `tegang` (30 detik). Warna bunyinya bilah logam, suling, gendang, dan gong. Tidak ada rekaman atau contoh bunyi pihak lain, jadi tidak ada lisensi luar.
-- Berkas ada di `assets/audio/musik/*.ogg`, total sekitar 0,7 MB. Ujung lagu menyambung ke awalnya karena nada ditulis melingkar.
-- `scripts/core/pemutar_musik.gd` memilih lagu dari `main._musik_babak()`: menu dan jalan kaki memakai `jelajah`, balap kart dan balap perahu memakai `balap`, badai dan bab bawah tanah memakai `tegang`. Lagu dimuat saat pertama dibutuhkan.
-- Musik mengecil 9 dB saat panel soal terbuka. Tombol **Musik** di Pengaturan terpisah dari tombol **Suara**, dan tersimpan di perangkat.
+Delapan lagu karya sendiri, dibuat dengan sintesis di `tools/buat_musik.py` (numpy dan ffmpeg). Tidak ada rekaman atau contoh bunyi pihak lain, jadi tidak ada lisensi luar. Berkas ada di `assets/audio/musik/*.ogg`, total sekitar 1,8 MB. Ujung lagu menyambung ke awalnya karena nada ditulis melingkar.
+
+| Lagu | Suasana | Dipakai di |
+|---|---|---|
+| `jelajah` | tenang | menu, jalan ke candi, candi, dermaga |
+| `balap` | cepat, bersemangat | balap kart, balap perahu |
+| `laut` | berangkat, lapang | kapal besar, pelayaran pulang |
+| `badai` | cepat, gesekan tegang | badai dan kemudi di antara karang |
+| `pulau` | ringan, bilah bambu | Pulau Rahasia |
+| `gua` | pelan, tetes air | misi tenang di bab bawah tanah |
+| `tegang` | mendesak | misi berbahaya di bab bawah tanah (`misi_tegang()`) |
+| `kampung` | gembira | Kampung Nusantara, kedatangan, panel hasil balapan |
+
+- `scripts/core/pemutar_musik.gd` memilih lagu dari `main._musik_babak()`. Lagu dimuat saat pertama dibutuhkan.
+- **Suara latar** (`latar_hutan`, `latar_gua`) memakai pemutar yang sama lewat `main._latar_babak()`, di bus SFX, jadi tetap terdengar saat musik dimatikan. Di laut tidak dipakai karena `SuaraLaut` sudah mengisi.
+- Musik mengecil 9 dB saat panel soal terbuka atau tokoh berbicara. Tombol **Musik** di Pengaturan terpisah dari tombol **Suara**, dan tersimpan di perangkat.
+
+## Suara tokoh
+
+- Dialog dibacakan dengan suara Indonesia bawaan perangkat (`speechSynthesis` di `web-shell/mulai.js`, fungsi `gw.ucap`). Tidak ada unduhan dan tidak ada permintaan ke server game.
+- Tinggi nada, laju, dan jenis suara tiap tokoh ada di `Ucapan.TOKOH` (`scripts/core/ucapan.gd`). Karakter murid memakai nada dari `DaftarKarakter`.
+- `LayarJalan.umumkan()` membacakan teks bila judulnya nama tokoh. Judul biasa tidak dibacakan. Spanduk bertahan lebih lama saat teks dibacakan.
+- Petunjuk belok di peta dibacakan sebagai `Pemandu Peta`, paling sering tiap 7 detik dan tidak memotong tokoh.
+- Suara yang ada di perangkat didahulukan daripada suara daring. Bila perangkat tidak punya suara Indonesia, suara Melayu dipakai; bila itu juga tidak ada, hanya teks yang tampil.
+- Ucapan berhenti saat soal terbuka, saat halaman disembunyikan, dan saat gerbang layar penuh muncul. Tombol **Suara tokoh** di Pengaturan mematikannya; tombol **Suara** juga mematikannya.
+- Kualitas suara tergantung perangkat dan perlu didengar langsung di HP murid.
 
 ## Api turbo dari knalpot
 

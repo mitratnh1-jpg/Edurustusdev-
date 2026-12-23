@@ -134,6 +134,7 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 
 - **Relief.** Setiap dinding teras diisi panel relief: Buddha di relung berbingkai tiang, deretan tokoh, dan sulur bunga. Komposisinya mengikuti foto acuan pemilik. Foto itu hanya acuan; bentuk dan warnanya dibuat sendiri dengan Blender (`tools/blender/relief/`, dijalankan berurutan dari `r1_dasar.py` sampai `r7_ringan.py`), lalu dipanggang menjadi `assets/candi/relief_warna.png` dan `relief_normal.png`.
 - **Tiga tingkat rincian.** Dua panel di titik jelajah memakai mesh 2.599 segitiga, panel dalam jarak 62 m memakai 359 segitiga, dan panel yang lebih jauh memakai bidang datar. Mesh dibuat ulang dengan `godot --headless --path . -s tools/buat_relief.gd`.
+- **Ukiran stupa.** Stupa induk, stupa berterawang, dan stupa kecil di pagar memakai satu gambar ukiran (`assets/candi/ukiran_stupa.png`, dibuat `tools/buat_ukiran_stupa.py`): kelopak padma, manik, sulur, untaian bunga, tumpal, ceplok, simbar, dan susunan batu. Bentuk tiap sabuk ada di tabel `RINCI_*` di `hiasan_candi.gd`. Stupa induk Borobudur yang asli lebih polos; ukiran ini tafsiran seni atas permintaan pemilik.
 - **Stupa.** 36 stupa berterawang mengelilingi stupa induk. Lubang belah ketupat digambar oleh bahan `BahanAlam.stupa()`, bukan geometri. Stupa kecil berjajar di tepi teras.
 - **Tabrakan.** Bentuk tabrakan stupa terpisah dan lebih sederhana daripada bentuk yang terlihat.
 
@@ -502,6 +503,12 @@ Yang disimpan: babak terjauh (`babak`), XP, koin, artefak (keping pengetahuan, k
 Menu pembalap (`MenuKarakter`) menampilkan tombol **Lanjutkan Petualangan** bila ada simpanan. `main.lanjutkan_petualangan()` menyiapkan dunia dengan pembalap tersimpan, lalu `mulai_petualangan(babak)` melompat langsung ke titik di atas tanpa balapan ulang (`_loncat_ke`). Diuji di `smoke_lanjut` (empat titik lanjut; pembalap, XP, dan keping dipulihkan; pemain bisa langsung bergerak).
 
 Di menu yang sama, saklar untuk mematikan gerbang pengetahuan sudah dihapus: soal edukasi selalu wajib.
+
+## Sesi berlanjut sendiri
+
+- Panel akhir babak menghitung mundur 5 sampai 12 detik (sesuai panjang teks) lalu lanjut sendiri. Angkanya tertulis di tombol. Panel hasil balap kart menunggu 12 detik.
+- Panel soal lanjut sendiri setelah jawaban benar. Langkah penjelasan saat murid salah tetap menunggu tombol, supaya sempat dibaca.
+- Satu konfirmasi dipertahankan: "Perjalanan Baru" di menu, karena menghapus kemajuan.
 
 ## Perahu tersangkut
 

@@ -27,6 +27,7 @@ var hemat := false
 var tombol_grafik: Button
 var tombol_suara: Button
 var tombol_musik: Button
+var tombol_tokoh: Button
 var tombol_guncang: Button
 var tombol_pulih: Button
 var suara_aktif := true
@@ -95,7 +96,9 @@ func _bangun_bilah_atas() -> void:
 	tombol_musik.pressed.connect(_ganti_musik)
 	tombol_guncang = Button.new()
 	tombol_guncang.pressed.connect(_ganti_guncang)
-	for b: Button in [tombol_pulih, tombol_grafik, tombol_guncang, tombol_suara, tombol_musik]:
+	tombol_tokoh = Button.new()
+	tombol_tokoh.pressed.connect(_ganti_tokoh)
+	for b: Button in [tombol_pulih, tombol_grafik, tombol_guncang, tombol_suara, tombol_musik, tombol_tokoh]:
 		b.custom_minimum_size = Vector2(LEBAR_TOMBOL, 58)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 20)
@@ -108,6 +111,7 @@ func _bangun_bilah_atas() -> void:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			jajar.add_child(b)
 		kolom.add_child(jajar)
+	kolom.add_child(tombol_tokoh)
 	var baris := HBoxContainer.new()
 	baris.add_theme_constant_override("separation", 10)
 	kolom.add_child(baris)
@@ -184,6 +188,7 @@ func _segarkan_teks() -> void:
 	tombol_grafik.text = KualitasAdaptif.nama_mode()
 	tombol_suara.text = "Suara: Hidup" if suara_aktif else "Suara: Mati"
 	tombol_musik.text = "Musik: Hidup" if PemutarMusik.nyala else "Musik: Mati"
+	tombol_tokoh.text = "Suara tokoh: Hidup" if Ucapan.nyala else "Suara tokoh: Mati"
 	tombol_guncang.text = "Guncangan: Mati" if KameraPerahu.kurangi_guncang else "Guncangan: Hidup"
 
 func _ganti_mode() -> void:
@@ -201,11 +206,18 @@ func _ganti_grafik() -> void:
 func _ganti_suara() -> void:
 	suara_aktif = not suara_aktif
 	AudioServer.set_bus_mute(0, not suara_aktif)
+	Ucapan.hentikan()
 	_segarkan_teks()
 	_simpan()
 
 func _ganti_musik() -> void:
 	PemutarMusik.nyala = not PemutarMusik.nyala
+	_segarkan_teks()
+	_simpan()
+
+func _ganti_tokoh() -> void:
+	Ucapan.nyala = not Ucapan.nyala
+	Ucapan.hentikan()
 	_segarkan_teks()
 	_simpan()
 
@@ -232,6 +244,7 @@ func _muat() -> void:
 	suara_aktif = bool(cfg.get_value("suara", "aktif", true))
 	AudioServer.set_bus_mute(0, not suara_aktif)
 	PemutarMusik.nyala = bool(cfg.get_value("suara", "musik", true))
+	Ucapan.nyala = bool(cfg.get_value("suara", "tokoh", true))
 	KameraPerahu.kurangi_guncang = bool(cfg.get_value("kamera", "tenang", KameraPerahu.kurangi_guncang))
 	KualitasAdaptif.terapkan(get_viewport())
 
@@ -243,6 +256,7 @@ func _simpan() -> void:
 	cfg.set_value("grafik", "mode", KualitasAdaptif.mode)
 	cfg.set_value("suara", "aktif", suara_aktif)
 	cfg.set_value("suara", "musik", PemutarMusik.nyala)
+	cfg.set_value("suara", "tokoh", Ucapan.nyala)
 	cfg.set_value("kamera", "tenang", KameraPerahu.kurangi_guncang)
 	cfg.save(BERKAS_PENGATURAN)
 

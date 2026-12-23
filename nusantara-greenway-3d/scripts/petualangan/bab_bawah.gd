@@ -89,6 +89,12 @@ func rekap() -> String:
 func udara() -> Environment:
 	return BahanGua.udara()
 
+func misi_tegang() -> Array:
+	return []
+
+func musik() -> String:
+	return "tegang" if misi_tegang().has(misi) else "gua"
+
 func jumlah_ulang() -> int:
 	return int(ulang.get("jatuh", 0)) + int(ulang.get("banjir", 0)) + int(ulang.get("penjaga", 0)) + int(ulang.get("runtuh", 0))
 

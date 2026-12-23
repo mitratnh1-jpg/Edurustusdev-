@@ -1,6 +1,6 @@
 extends SceneTree
 
-const DAFTAR := ["dek", "kapten", "kuis", "kompas", "luar", "palka", "peti", "sandi", "badai", "kemudi", "tiba"]
+const DAFTAR := ["dek", "kapten", "kuis", "kompas", "luar", "palka", "peti", "sandi", "nakhoda", "gerbang", "badai", "kemudi", "gelombang", "tiba"]
 
 var main: Node3D
 var frame := 0
@@ -47,7 +47,7 @@ func _siapkan(nama: String, v: Pelayaran) -> void:
 		"luar":
 			v._pilih_arah(v.arah_pulau())
 			for k in 3:
-				v._saat_dijawab_kode("tali_%d" % k, true, 0)
+				v._saat_dijawab_kode("tali_%d" % k)
 			bidik = [Vector3(26, 9, 30), Vector3(0, 7, 0)]
 			tunggu = 90
 		"palka":
@@ -60,7 +60,25 @@ func _siapkan(nama: String, v: Pelayaran) -> void:
 		"sandi":
 			_ke(v, Pelayaran.PETI_RAHASIA + Vector3(-0.6, 0, 1.0))
 			v._buka_sandi()
+		"nakhoda":
+			v.panel_sandi.visible = false
+			v.tugas["muatan"] = 3
+			v.kemudi.pegang()
+			v.jarak = float(v.kemudi.gerbang[1]["d"]) - 70.0
+			v.geser = 4.0
+			PengawasInput.alat = PengawasInput.Alat.SENTUH
+			tunggu = 200
+		"gerbang":
+			v.jarak = float(v.kemudi.gerbang[2]["d"]) - 60.0
+			v.geser = float(v.kemudi.gerbang[2]["g"])
+			v.laju = 12.0
+			tunggu = 235
+		"gelombang":
+			v.jarak = float(v.karang[1]["d"]) + 13.0
+			v.geser = float(v.karang[1]["g"])
+			tunggu = 60
 		"badai":
+			v.kemudi.lepas()
 			v.panel_sandi.visible = false
 			main.karakter.terkunci = false
 			v.tugas["muatan"] = 3
@@ -74,6 +92,10 @@ func _siapkan(nama: String, v: Pelayaran) -> void:
 			tunggu = 200
 		"tiba":
 			v._selesai_kemudi()
+			v.panel.visible = false
+			paused = false
+			v.sedang = ""
+			v.kemudi.lepas()
 			v.jarak = v.panjang - 60.0
 			_ke(v, Vector3(-1.6, KapalPinisi.DEK_Y, 7.5), false)
 			tunggu = 240

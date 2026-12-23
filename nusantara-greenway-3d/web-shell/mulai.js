@@ -19,11 +19,42 @@
 				window.speechSynthesis.speak(u);
 			} catch (e) {}
 		},
+		ucap: function (teks, nada, laju, jenis) {
+			try {
+				if (!gw.bisaBaca()) return 0;
+				window.speechSynthesis.cancel();
+				if (!teks || gw.jeda) return 0;
+				const suara = pilihSuara(jenis);
+				if (!suara && window.speechSynthesis.getVoices().length) return 0;
+				(String(teks).slice(0, 700).match(/[^.!?]+[.!?]*/g) || []).forEach(function (kalimat) {
+					const u = new SpeechSynthesisUtterance(kalimat.trim());
+					if (suara) u.voice = suara;
+					u.lang = suara ? suara.lang : 'id-ID';
+					u.pitch = Math.min(2, Math.max(0.1, Number(nada) || 1));
+					u.rate = Math.min(1.5, Math.max(0.6, Number(laju) || 1));
+					window.speechSynthesis.speak(u);
+				});
+				return 1;
+			} catch (e) { return 0; }
+		},
+		sedangUcap: function () { return gw.bisaBaca() && window.speechSynthesis.speaking ? 1 : 0; },
 		aman: function () {
 			const g = getComputedStyle(document.documentElement);
 			return ['--sal', '--sat', '--sar', '--sab'].map(function (n) { return parseFloat(g.getPropertyValue(n)) || 0; }).join(',');
 		}
 	};
+	const CIRI_SUARA = { l: /male_|\bmale\b|ardi|andika|pria|laki/i, p: /female|gadis|damayanti|wanita|perempuan/i };
+	function pilihSuara(jenis) {
+		const semua = window.speechSynthesis.getVoices();
+		let calon = semua.filter(function (v) { return /^(id|in)([-_]|$)/i.test(v.lang); });
+		if (!calon.length) calon = semua.filter(function (v) { return /^ms([-_]|$)/i.test(v.lang); });
+		const dekat = calon.filter(function (v) { return v.localService; });
+		if (dekat.length) calon = dekat;
+		const ciri = CIRI_SUARA[jenis];
+		return calon.find(function (v) { return ciri && ciri.test(v.name) && !(jenis === 'l' && /female/i.test(v.name)); }) || calon[0] || null;
+	}
+	function hentikanUcap() { try { window.speechSynthesis.cancel(); } catch (e) {} }
+	try { if (gw.bisaBaca()) window.speechSynthesis.getVoices(); } catch (e) {}
 	const asli = window.fetch.bind(window);
 	const KUNCI_TUGAS = 'edu.greenway.tugas';
 	const BATAS_KIRIM = 6000;
@@ -161,7 +192,8 @@
 	}
 	function bukaJikaMain() { if (!gw.jeda) bukaSuara(); }
 	['pointerup', 'touchend', 'keydown', 'click'].forEach(function (n) { window.addEventListener(n, bukaJikaMain, true); });
-	document.addEventListener('visibilitychange', function () { if (!document.hidden) bukaJikaMain(); });
+	document.addEventListener('visibilitychange', function () { if (document.hidden) hentikanUcap(); else bukaJikaMain(); });
+	window.addEventListener('pagehide', hentikanUcap);
 	const akar = document.documentElement;
 	const bisaPenuh = !!(akar.requestFullscreen || akar.webkitRequestFullscreen);
 	function sedangPenuh() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
@@ -181,6 +213,7 @@
 		gerbangTeks.textContent = teks;
 		gerbang.style.display = 'flex';
 		gw.jeda = 1;
+		hentikanUcap();
 		KONTEKS.forEach(function (c) { if (c.state === 'running') c.suspend().catch(function () {}); });
 	}
 	function tutupGerbang() {

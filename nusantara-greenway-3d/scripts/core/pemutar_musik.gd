@@ -15,12 +15,18 @@ var pemutar: AudioStreamPlayer
 var kini := ""
 var tuju := ""
 var redup := false
+var bus := "Musik"
+var ikut_sakelar := true
+var kuat := 0.0
 var tunggu := 0.0
 
-static func pasang(induk: Node, pemilih: Callable) -> PemutarMusik:
+static func pasang(induk: Node, pemilih: Callable, nama := "PemutarMusik", lewat := "Musik", keras := 0.0) -> PemutarMusik:
 	var m := PemutarMusik.new()
-	m.name = "PemutarMusik"
+	m.name = nama
 	m.pilih = pemilih
+	m.bus = lewat
+	m.ikut_sakelar = lewat == "Musik"
+	m.kuat = keras
 	induk.add_child(m)
 	return m
 
@@ -32,7 +38,7 @@ func _ready() -> void:
 		nyala = bool(cfg.get_value("suara", "musik", true))
 		AudioServer.set_bus_mute(0, not bool(cfg.get_value("suara", "aktif", true)))
 	pemutar = AudioStreamPlayer.new()
-	pemutar.bus = "Musik"
+	pemutar.bus = bus
 	pemutar.volume_db = SENYAP
 	add_child(pemutar)
 
@@ -61,12 +67,12 @@ func _process(dt: float) -> void:
 	tunggu -= dt
 	if tunggu <= 0.0:
 		tunggu = SELANG
-		tuju = String(pilih.call()) if nyala and pilih.is_valid() else ""
-		redup = _kuis_terbuka()
+		tuju = String(pilih.call()) if (nyala or not ikut_sakelar) and pilih.is_valid() else ""
+		redup = _kuis_terbuka() or JedaWeb.sedang_ucap()
 	if kini != tuju:
 		if kini != "" and pemutar.volume_db > SENYAP + 0.5:
 			pemutar.volume_db = move_toward(pemutar.volume_db, SENYAP, -SENYAP / LAMA_KELUAR * dt)
 			return
 		_ganti(tuju)
 	if kini != "":
-		pemutar.volume_db = move_toward(pemutar.volume_db, REDUP if redup else 0.0, -SENYAP / LAMA_MASUK * dt)
+		pemutar.volume_db = move_toward(pemutar.volume_db, kuat + (REDUP if redup else 0.0), -SENYAP / LAMA_MASUK * dt)

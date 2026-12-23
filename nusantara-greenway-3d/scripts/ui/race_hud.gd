@@ -5,6 +5,7 @@ signal ulangi
 signal ke_menu
 signal petualangan
 
+const LAMA_HASIL := 12.0
 var kart: KartController
 var race: RaceManager
 var trek: TrackBuilder
@@ -29,6 +30,11 @@ var batas_min := Vector2.ZERO
 var batas_ukuran := Vector2.ONE
 var panel_hasil: PanelContainer
 var tombol_petualangan: Button
+var sisa_lanjut := 0.0
+var teks_lanjut := "":
+	set(nilai):
+		teks_lanjut = nilai
+		tombol_petualangan.text = nilai
 var teks_hasil: RichTextLabel
 var waktu_mundur := 0.0
 var label_emosi: Label
@@ -336,7 +342,7 @@ func _bangun_hasil() -> void:
 	teks_hasil.custom_minimum_size = Vector2(420, 220)
 	kolom.add_child(teks_hasil)
 	tombol_petualangan = Button.new()
-	tombol_petualangan.text = "%s: %s" % [Istilah.LANJUTKAN, Istilah.nama_bab("candi")]
+	teks_lanjut = "%s: %s" % [Istilah.LANJUTKAN, Istilah.nama_bab("candi")]
 	tombol_petualangan.theme_type_variation = "TombolEmas"
 	tombol_petualangan.pressed.connect(func() -> void: petualangan.emit())
 	kolom.add_child(tombol_petualangan)
@@ -384,6 +390,17 @@ func format_waktu(d: float) -> String:
 	var menit := int(d / 60.0)
 	return "%d:%05.2f" % [menit, d - menit * 60.0]
 
+func _tulis_lanjut() -> void:
+	tombol_petualangan.text = "%s (%d)" % [teks_lanjut, ceili(sisa_lanjut)]
+
+func _hitung_lanjut(dt: float) -> void:
+	if not panel_hasil.is_visible_in_tree() or sisa_lanjut <= 0.0:
+		return
+	sisa_lanjut -= dt
+	_tulis_lanjut()
+	if sisa_lanjut <= 0.0:
+		petualangan.emit()
+
 func _tampil_hasil() -> void:
 	var t := "[center][b]Hasil balapan[/b][/center]\n"
 	for p in race.urutan():
@@ -396,6 +413,8 @@ func _tampil_hasil() -> void:
 	teks_hasil.text = t
 	for n: Control in [gerigi, label_emosi]:
 		n.visible = false
+	sisa_lanjut = LAMA_HASIL
+	_tulis_lanjut()
 	panel_hasil.visible = true
 	panel_hasil.reset_size()
 	Tema.muncul(panel_hasil)
@@ -415,6 +434,7 @@ func emosi() -> Array:
 	return ["Santai", Color("86efac")]
 
 func _process(dt: float) -> void:
+	_hitung_lanjut(dt)
 	if kart == null or race == null:
 		return
 	if not gerigi.is_visible_in_tree() and waktu_intro <= 0.0:

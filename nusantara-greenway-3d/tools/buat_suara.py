@@ -1,4 +1,5 @@
 import math
+import subprocess
 import wave
 
 import numpy as np
@@ -6,6 +7,8 @@ import numpy as np
 SR = 22050
 rng = np.random.default_rng(7)
 KELUAR = "assets/audio/"
+SUASANA = ("lonceng_kapal", "kepak_layar", "ombak_hantam", "guntur", "laut_kapal", "badai", "derit_kayu", "camar", "terompet_badai", "dramatis", "karang", "fanfare", "bahagia", "misteri")
+MAMPAT = {n + ".wav": n + ".ogg" for n in SUASANA} | {n + ".wav": "musik/latar_" + n + ".ogg" for n in ("hutan", "gua")}
 
 
 def simpan(nama, x, puncak=0.89):
@@ -14,6 +17,9 @@ def simpan(nama, x, puncak=0.89):
     if m > 0:
         x = x / m * puncak
     data = (np.clip(x, -1.0, 1.0) * 32767).astype("<i2")
+    if nama in MAMPAT:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-c:a", "libvorbis", "-q:a", "3", KELUAR + MAMPAT[nama]], input=data.tobytes(), check=True)
+        return
     with wave.open(KELUAR + nama, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -469,3 +475,227 @@ def tepuk():
 
 
 simpan("tepuk.wav", tepuk(), 0.8)
+
+acak_kisah = np.random.default_rng(91)
+
+
+def derau(n):
+    return acak_kisah.standard_normal(n)
+
+
+def lonceng_kapal():
+    tt = t(1.9)
+    x = np.zeros(len(tt))
+    for mulai, kuat in ((0.0, 1.0), (0.28, 0.85)):
+        k = np.clip(tt - mulai, 0, None)
+        for f, a, luruh in ((740, 1.0, 2.6), (1482, 0.6, 3.6), (2190, 0.45, 5.0), (2980, 0.3, 7.5), (4020, 0.16, 11.0)):
+            x += np.sin(2 * math.pi * f * k) * np.exp(-k * luruh) * a * kuat * (tt >= mulai)
+    return x * selimut(len(tt), 0.001, 0.3)
+
+
+def kepak_layar():
+    tt = t(0.95)
+    n = len(tt)
+    x = np.zeros(n)
+    for mulai, kuat in ((0.0, 1.0), (0.17, 0.6), (0.33, 0.42), (0.52, 0.25)):
+        k = np.clip(tt - mulai, 0, None)
+        aktif = tt >= mulai
+        x += bandpass(derau(n), 420, 520) * np.exp(-k * 19) * aktif * kuat * 2.0
+        x += np.sin(2 * math.pi * (88 * k - 60 * k ** 2)) * np.exp(-k * 24) * aktif * kuat * 0.8
+    x += bandpass(derau(n), 1600, 1800) * np.exp(-tt * 5) * 0.12
+    return x * selimut(n, 0.002, 0.2)
+
+
+def ombak_hantam():
+    tt = t(2.2)
+    n = len(tt)
+    debum = np.sin(2 * math.pi * (58 * tt - 9 * tt ** 2)) * np.exp(-tt * 4.2)
+    pecah = bandpass(derau(n), np.interp(tt, [0, 0.25, 2.2], [500, 1700, 700]), 1900) * np.interp(tt, [0, 0.12, 0.5, 2.2], [0.1, 1.0, 0.5, 0.0])
+    surut = lowpass(derau(n), 0.12) * np.interp(tt, [0, 0.5, 1.1, 2.2], [0, 0.4, 0.55, 0.0])
+    return (debum * 1.1 + pecah * 0.75 + surut * 0.7) * selimut(n, 0.004, 0.4)
+
+
+def guntur():
+    tt = t(3.8)
+    n = len(tt)
+    retak = highpass(derau(n), 0.25) * np.exp(-tt * 16) * (0.5 + 0.5 * (derau(n) > 0.4))
+    coklat = highpass(np.cumsum(derau(n)), 0.004)
+    gulung = lowpass(coklat, 0.045)
+    gulung /= np.max(np.abs(gulung))
+    bentuk = np.zeros(n)
+    for mulai, kuat, luruh in ((0.02, 1.0, 1.9), (0.5, 0.7, 2.2), (1.05, 0.85, 1.7), (1.8, 0.4, 1.5)):
+        k = np.clip(tt - mulai, 0, None)
+        bentuk += (1 - np.exp(-k * 30)) * np.exp(-k * luruh) * kuat
+    sub = np.sin(2 * math.pi * (46 * tt - 3 * tt ** 2)) * np.exp(-tt * 1.8)
+    tengah = bandpass(derau(n), np.interp(tt, [0, 0.6, 3.8], [520, 300, 210]), 260)
+    tengah = tengah / np.max(np.abs(tengah)) * (0.65 + 0.35 * np.sin(2 * math.pi * 6.5 * tt + 2 * np.sin(tt * 5)))
+    x = retak * 0.7 + gulung * bentuk * 0.75 + tengah * bentuk * 1.5 + sub * 0.35
+    return np.tanh(x * 1.3) * selimut(n, 0.001, 1.0)
+
+
+def laut_kapal():
+    n = int(SR * 4.0)
+    silang = int(SR * 0.6)
+    total = n + silang
+    tt = np.arange(total) / SR
+    ayun = 0.55 + 0.45 * np.sin(2 * math.pi * tt / 2.0) ** 2
+    dasar = bandpass(derau(total), 380, 520) * ayun * 1.5
+    buih = bandpass(derau(total), 1500, 1700) * (0.35 + 0.65 * np.clip(np.sin(2 * math.pi * tt / 2.0 + 0.8), 0, 1)) * 0.3
+    gemuruh = lowpass(lowpass(derau(total), 0.02), 0.02) * 2.5
+    return lingkar(dasar + buih + gemuruh, n, silang)
+
+
+def badai():
+    n = int(SR * 5.0)
+    silang = int(SR * 0.7)
+    total = n + silang
+    tt = np.arange(total) / SR
+    naik = 620 + 260 * np.sin(2 * math.pi * tt / 5.0) + 110 * np.sin(2 * math.pi * tt / 1.7 + 1.0)
+    lolong = bandpass(derau(total), naik, 70) * (0.6 + 0.4 * np.sin(2 * math.pi * tt / 2.5))
+    lolong2 = bandpass(derau(total), naik * 1.52, 90) * (0.5 + 0.5 * np.sin(2 * math.pi * tt / 5.0 + 2.0)) * 0.5
+    coklat = highpass(np.cumsum(derau(total)), 0.003)
+    gemuruh = lowpass(coklat, 0.05)
+    gemuruh /= np.max(np.abs(gemuruh))
+    hujan = highpass(derau(total), 0.35) * 0.1
+    lolong /= np.max(np.abs(lolong))
+    lolong2 /= np.max(np.abs(lolong2))
+    deru = bandpass(derau(total), 340, 380)
+    deru /= np.max(np.abs(deru))
+    return lingkar(gemuruh * 0.3 + deru * (0.7 + 0.3 * np.sin(2 * math.pi * tt / 2.5)) * 0.6 + lolong * 0.45 + lolong2 * 0.25 + hujan, n, silang)
+
+
+def derit_kayu():
+    tt = t(1.0)
+    n = len(tt)
+    laju = np.interp(tt, [0, 0.35, 0.7, 1.0], [26, 48, 38, 20])
+    fase = np.cumsum(laju / SR)
+    klik = (np.diff(np.floor(fase), prepend=0) > 0).astype(float) * (0.7 + 0.3 * derau(n))
+    x = bandpass(klik, 460, 90) + bandpass(klik, 930, 130) * 0.7 + bandpass(klik, 1720, 220) * 0.35
+    return x * np.sin(math.pi * np.clip(tt / 1.0, 0, 1)) ** 0.7
+
+
+def camar():
+    n = int(SR * 1.8)
+    x = np.zeros(n)
+    for mulai, lama, tinggi in ((0.0, 0.42, 1.0), (0.52, 0.3, 1.08), (0.9, 0.26, 1.05), (1.24, 0.24, 0.98)):
+        m = int(SR * lama)
+        s = np.linspace(0, 1, m)
+        f = np.interp(s, [0, 0.18, 0.55, 1], [900, 1650, 1420, 950]) * tinggi
+        fase = np.cumsum(2 * math.pi * f / SR)
+        suara_c = np.sin(fase) + 0.55 * np.sin(2 * fase) + 0.4 * np.sin(3 * fase) + 0.12 * derau(m)
+        i = int(SR * mulai)
+        x[i:i + m] += suara_c * np.sin(math.pi * s) ** 0.6
+    return x
+
+
+def tiup(frek, dur, serang=0.05, terang=5):
+    tt = t(dur)
+    x = np.zeros(len(tt))
+    getar = 1 + 0.004 * np.sin(2 * math.pi * 5.2 * tt) * np.clip(tt / 0.3, 0, 1)
+    fase = np.cumsum(2 * math.pi * frek * getar / SR)
+    for k in range(1, terang + 1):
+        x += np.sin(k * fase) / k * (1 - np.exp(-tt * (22 / k)))
+    return x * selimut(len(tt), serang, min(0.18, dur * 0.5))
+
+
+def tabuh(f0=95, luruh=7.0, dur=0.7):
+    tt = t(dur)
+    kulit = lowpass(derau(len(tt)), 0.3) * np.exp(-tt * 38)
+    badan = np.sin(2 * math.pi * (f0 * 2.3 * tt - f0 * 0.6 * tt ** 2)) * np.exp(-tt * luruh * 1.6)
+    return np.sin(2 * math.pi * (f0 * tt - f0 * 0.25 * tt ** 2)) * np.exp(-tt * luruh) * 0.7 + badan * 0.6 + kulit * 0.9
+
+
+def gong_besar(f=65, dur=3.0):
+    tt = t(dur)
+    x = np.zeros(len(tt))
+    for r, a, l in ((1.0, 1.0, 1.1), (1.51, 0.5, 1.5), (2.02, 0.55, 1.7), (2.74, 0.32, 2.5), (3.4, 0.2, 3.4), (4.6, 0.12, 5.0)):
+        x += np.sin(2 * math.pi * f * r * tt + 0.4 * np.sin(2 * math.pi * 2.1 * tt)) * a * np.exp(-tt * l)
+    return x * selimut(len(tt), 0.004, 0.5)
+
+
+def terompet_badai():
+    return campur(3.2, (0.0, gong_besar(55, 3.1) * 0.9), (0.0, tabuh(70, 5.0) * 1.0), (0.25, tabuh(70, 5.0) * 0.6),
+                  (0.0, tiup(146.8, 1.3, 0.12, 9) * 0.6), (0.0, tiup(220.0, 1.3, 0.12, 9) * 0.5),
+                  (1.35, tiup(138.6, 1.7, 0.1, 9) * 0.65), (1.35, tiup(207.7, 1.7, 0.1, 9) * 0.55), (1.35, tabuh(62, 4.0) * 1.0))
+
+
+def dramatis():
+    return campur(2.4, (0.0, gong_besar(58, 2.4) * 1.0), (0.0, tabuh(80, 6.0) * 0.9), (0.18, tabuh(80, 6.0) * 0.5), (0.36, tabuh(74, 5.0) * 0.9),
+                  (0.36, tiup(293.7, 1.6, 0.08, 7) * 0.5), (0.36, tiup(311.1, 1.6, 0.08, 7) * 0.45), (0.36, tiup(73.4, 1.8, 0.08, 8) * 0.4))
+
+
+def karang():
+    tt = t(1.3)
+    n = len(tt)
+    debum = np.sin(2 * math.pi * (64 * tt - 14 * tt ** 2)) * np.exp(-tt * 7)
+    x = debum * 1.1
+    for _ in range(16):
+        i = int(acak_kisah.uniform(0.0, 0.6) * SR)
+        m = int(SR * 0.09)
+        s = np.arange(m) / SR
+        x[i:i + m] += bandpass(derau(m), acak_kisah.uniform(500, 1800), 500) * np.exp(-s * 45) * acak_kisah.uniform(0.4, 1.0) * 1.6
+    return x * selimut(n, 0.002, 0.4)
+
+
+def fanfare():
+    nada = {"d": 293.7, "fis": 370.0, "a": 440.0, "d2": 587.3, "g": 392.0, "b": 493.9}
+    p = []
+    for w, daftar, lama in ((0.0, ("d", "a"), 0.16), (0.17, ("d", "a"), 0.16), (0.34, ("fis", "a"), 0.3), (0.67, ("g", "b"), 0.3), (1.0, ("fis", "a", "d2"), 1.3)):
+        for nn in daftar:
+            p.append((w, tiup(nada[nn], lama, 0.015, 6) * 0.42))
+        p.append((w, tabuh(98, 9.0) * 0.6))
+    for k, f in enumerate((1174.7, 1480.0, 1760.0, 2349.3)):
+        p.append((1.0 + k * 0.09, lonceng(f, 1.0, 4.0) * 0.28))
+    p.append((1.0, gong_besar(73.4, 1.6) * 0.45))
+    return campur(2.6, *p)
+
+
+def bahagia():
+    p = [(k * 0.085, lonceng(f, 0.9, 5.0) * a) for k, (f, a) in enumerate(((587.3, 0.7), (740.0, 0.7), (880.0, 0.75), (1174.7, 0.9), (1480.0, 0.55)))]
+    return campur(1.4, *p, (0.0, tabuh(140, 14.0, 0.4) * 0.35), (0.17, tabuh(180, 18.0, 0.3) * 0.3), (0.34, tabuh(140, 14.0, 0.4) * 0.4))
+
+
+def misteri():
+    p = [(w, lonceng(f, 1.6, 2.4) * 0.5) for w, f in ((0.0, 659.3), (0.22, 698.5), (0.44, 987.8), (0.74, 932.3))]
+    return campur(2.6, *p, (0.0, tiup(82.4, 2.2, 0.5, 4) * 0.35), (0.0, tiup(123.5, 2.2, 0.6, 4) * 0.2))
+
+
+def hutan():
+    n = int(SR * 6.0)
+    silang = int(SR * 0.5)
+    total = n + silang
+    tt = np.arange(total) / SR
+    daun = bandpass(derau(total), 900, 1300) * (0.6 + 0.4 * np.sin(2 * math.pi * tt / 3.0)) * 0.22
+    serangga = np.sin(2 * math.pi * 4300 * tt) * np.clip(np.sin(2 * math.pi * 17 * tt), 0, 1) * (0.5 + 0.5 * np.sin(2 * math.pi * tt / 2.0)) * 0.05
+    x = daun + serangga
+    for mulai, f, ulang in ((0.5, 2500, 3), (2.2, 3100, 4), (3.7, 2100, 2), (4.7, 2800, 3)):
+        for k in range(ulang):
+            i = int(SR * (mulai + k * 0.17))
+            m = int(SR * 0.11)
+            s = np.linspace(0, 1, m)
+            ff = f * (1 + 0.22 * np.sin(math.pi * s * 1.4))
+            x[i:i + m] += np.sin(np.cumsum(2 * math.pi * ff / SR)) * np.sin(math.pi * s) * 0.16
+    return lingkar(x, n, silang)
+
+
+def gua():
+    n = int(SR * 6.0)
+    silang = int(SR * 0.8)
+    total = n + silang
+    tt = np.arange(total) / SR
+    dengung = lowpass(lowpass(derau(total), 0.02), 0.02) * 1.6 + bandpass(derau(total), 300, 160) * 0.8 + np.sin(2 * math.pi * 61 * tt) * 0.05 * (0.6 + 0.4 * np.sin(2 * math.pi * tt / 3.0))
+    x = dengung
+    for mulai, f in ((0.6, 1300), (1.9, 1750), (3.1, 1100), (4.4, 1500)):
+        for gema in range(5):
+            i = int(SR * (mulai + gema * 0.16))
+            m = int(SR * 0.14)
+            s = np.arange(m) / SR
+            x[i:i + m] += np.sin(2 * math.pi * (f * s + f * 1.6 * s ** 2)) * np.exp(-s * 38) * 0.3 * 0.55 ** gema
+    return lingkar(x, n, silang)
+
+
+for nama, buat, puncak in (("lonceng_kapal", lonceng_kapal, 0.7), ("kepak_layar", kepak_layar, 0.8), ("ombak_hantam", ombak_hantam, 0.9), ("guntur", guntur, 0.95),
+                           ("laut_kapal", laut_kapal, 0.7), ("badai", badai, 0.85), ("derit_kayu", derit_kayu, 0.7), ("camar", camar, 0.6),
+                           ("terompet_badai", terompet_badai, 0.92), ("dramatis", dramatis, 0.92), ("karang", karang, 0.92), ("fanfare", fanfare, 0.88),
+                           ("bahagia", bahagia, 0.8), ("misteri", misteri, 0.75), ("hutan", hutan, 0.5), ("gua", gua, 0.6)):
+    simpan(nama + ".wav", buat(), puncak)

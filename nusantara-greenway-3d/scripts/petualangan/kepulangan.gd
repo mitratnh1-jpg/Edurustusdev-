@@ -272,6 +272,7 @@ func _proses_pulau() -> void:
 	if diambil < barang.size():
 		var tuju := barang[diambil].global_position
 		layar.penunjuk(tuju)
+		_pandu(tuju, BARANG[diambil])
 		layar.tujuan("Ambil %s (%d/%d)  ·  %d m" % [String(BARANG[diambil]).to_lower(), diambil, barang.size(), int(_datar(p, tuju))])
 		for i in range(diambil, barang.size()):
 			if i == diambil and _datar(p, barang[i].global_position) < JARAK_AMBIL:
@@ -283,9 +284,18 @@ func _proses_pulau() -> void:
 				return
 		return
 	layar.penunjuk(pulau.turun)
+	_pandu(pulau.turun, "Dermaga")
 	var jauh := _datar(p, pulau.turun)
 	layar.tujuan("Naik kapal di dermaga  ·  %d m" % int(jauh))
 	layar.atur_aksi("NAIK KAPAL" if jauh < 4.0 else "")
+
+func _pandu(tuju: Vector3, nama: String) -> void:
+	var peta := layar.peta
+	if not peta.aktif():
+		peta.pasang(PetaNavigasi.data_pulau(pulau), petualangan)
+	if Engine.get_physics_frames() % 10 == 0:
+		var p := PetaNavigasi.datar(pemain.global_position)
+		peta.perbarui(pemain.global_position, Vector3(sin(pemain.hadap), 0, cos(pemain.hadap)), PetaNavigasi.rute_jalan(peta.data["jalan"], p, PetaNavigasi.datar(tuju)), nama)
 
 static func _datar(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
@@ -296,6 +306,7 @@ func _transform_pulang(d: float) -> Transform3D:
 	return Transform3D(Basis.looking_at(pelayaran.maju_rute, Vector3.UP), pos)
 
 func _mulai_kapal() -> void:
+	layar.peta.lepas()
 	dunia._atur_tampak("laut")
 	dunia.rintangan_pulau.visible = false
 	dunia.rahasia_pulau.visible = false
@@ -651,3 +662,11 @@ func _process(dt: float) -> void:
 			_proses_dermaga()
 		"jalan":
 			_proses_jalan()
+
+func musik() -> String:
+	match tahap:
+		"kapal":
+			return "laut"
+		"pulau", "":
+			return "pulau"
+	return "kampung"
