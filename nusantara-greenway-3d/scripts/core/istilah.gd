@@ -18,6 +18,7 @@ const PENUTUP := "Kembali ke Kampung Nusantara"
 
 const MULAI := "Mulai"
 const LANJUTKAN := "Lanjutkan"
+const KIRIM_NILAI := "Kirim nilai ke guru"
 const PERJALANAN_BARU := "Perjalanan Baru"
 const PILIH_PEMBALAP := "Pilih penjelajah"
 const COBA_LAGI := "Coba Lagi"

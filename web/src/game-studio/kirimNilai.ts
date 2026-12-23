@@ -2,6 +2,7 @@ import { ringkasAturan } from './aturanGuru';
 import { normEmail, normGrup, normWa, urlExec } from '../perangkat-ajar/materi/utils/kirimHasil';
 import { WORLD_THEMES } from './campaign';
 import { GENRES_2D } from './access';
+import { mekarkan, padatkan } from './padat';
 import { rapikanRemedial } from './remedial';
 import { BIOMES, buildAutoStars, VEHICLE_OPTIONS } from './templates';
 import type { CampaignConfig, CampaignLevel, CampaignReward, CampaignWorld, DifficultyLevel, GameGenre, GameRecord, GameTheme, Mission, RaceVehicle, SortItem, SortMode, StarItem, WorldThemeId } from './types';
@@ -41,14 +42,17 @@ export interface HasilMurid {
   soal: number;
   detik: number;
   percobaan: number;
+  catatan?: string;
 }
 
 export const KIRIM_KOSONG: KirimGame = { namaGuru: '', wa: '', grup: '', email: '', skrip: '' };
 export const HASH_MURID = '#main=';
 const KIRIM_KEY = 'rutusdev.game-studio.kirim.v1';
 const MAX_HASH = 60_000;
+const MAX_ISI = 200_000;
+const TANDA_PADAT = 'z.';
 
-const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
+const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
 const intIn = (v: unknown, min: number, max: number, d: number) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
@@ -56,11 +60,11 @@ const intIn = (v: unknown, min: number, max: number, d: number) => {
 
 export function rapikanKirim(k: Partial<KirimGame> | null | undefined): KirimGame {
   return {
-    namaGuru: clip(k?.namaGuru, 80),
-    wa: normWa(k?.wa),
-    grup: normGrup(k?.grup),
-    email: normEmail(k?.email),
-    skrip: urlExec(k?.skrip),
+    namaGuru: clip(k?.namaGuru, 80).replace(/\s+/g, ' '),
+    wa: normWa(clip(k?.wa, 40)),
+    grup: normGrup(clip(k?.grup, 200)),
+    email: normEmail(clip(k?.email, 200)),
+    skrip: urlExec(clip(k?.skrip, 400)),
   };
 }
 
@@ -90,19 +94,34 @@ export function simpanKirimGuru(k: Partial<KirimGame>): void {
   }
 }
 
-function keBase64Url(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+function keBase64Url(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function dariBase64Url(s: string): string {
+function dariBase64Url(s: string): Uint8Array {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  return bytes;
+}
+
+export async function kemasData(data: unknown): Promise<string> {
+  const isi = new TextEncoder().encode(JSON.stringify(data));
+  const padat = await padatkan(isi);
+  return padat ? TANDA_PADAT + keBase64Url(padat) : keBase64Url(isi);
+}
+
+export function bukaData(kemasan: string): unknown {
+  if (kemasan.length > MAX_HASH) return null;
+  try {
+    const isi = kemasan.startsWith(TANDA_PADAT) ? mekarkan(dariBase64Url(kemasan.slice(TANDA_PADAT.length)), MAX_ISI) : dariBase64Url(kemasan);
+    return JSON.parse(new TextDecoder().decode(isi));
+  } catch {
+    return null;
+  }
 }
 
 function rapikanMisi(raw: unknown, i: number): Mission | null {
@@ -247,19 +266,14 @@ export function dataMurid(game: GameRecord, kirim: KirimGame, bantuan = true): R
   };
 }
 
-export function buatTautanMurid(game: GameRecord, kirim: KirimGame): string {
-  const hash = (bantuan: boolean) => `${HASH_MURID}${keBase64Url(JSON.stringify(dataMurid(game, kirim, bantuan)))}`;
-  const lengkap = hash(true);
-  return `${window.location.origin}/tools/game-studio/${lengkap.length > MAX_HASH ? hash(false) : lengkap}`;
+export async function buatTautanMurid(game: GameRecord, kirim: KirimGame): Promise<string> {
+  const lengkap = await kemasData(dataMurid(game, kirim));
+  const isi = lengkap.length > MAX_HASH ? await kemasData(dataMurid(game, kirim, false)) : lengkap;
+  return `${window.location.origin}/tools/game-studio/${HASH_MURID}${isi}`;
 }
 
 export function bacaTautanMurid(hash: string): { game: GameRecord; kirim: KirimGame } | null {
-  if (!hash.startsWith(HASH_MURID) || hash.length > MAX_HASH) return null;
-  try {
-    return rapikanDataMurid(JSON.parse(dariBase64Url(hash.slice(HASH_MURID.length))));
-  } catch {
-    return null;
-  }
+  return hash.startsWith(HASH_MURID) ? rapikanDataMurid(bukaData(hash.slice(HASH_MURID.length))) : null;
 }
 
 export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: KirimGame } | null {
@@ -325,6 +339,20 @@ export function jam(detik: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+export function nomorWa(wa: string): string {
+  const [kode, sisa] = wa.startsWith('62') ? ['+62 ', wa.slice(2)] : ['+', wa];
+  return kode + sisa.replace(/(\d{3})(\d{1,4})?(\d+)?/, (_, a, b, c) => [a, b, c].filter(Boolean).join('-'));
+}
+
+export function daftarTujuan(k: KirimGame): [string, string][] {
+  return ([
+    ['WhatsApp', k.wa && nomorWa(k.wa)],
+    ['Email', k.email],
+    ['Grup WhatsApp', k.grup && 'kamu pilih sendiri grup kelasmu'],
+    ['Google Spreadsheet', k.skrip && 'milik pembuat tautan ini'],
+  ] as [string, string][]).filter(([, v]) => v);
+}
+
 export function teksHasil(judul: string, h: HasilMurid, jenis = 'Quiz Racing'): string {
   return [
     `HASIL GAME ${jenis.toUpperCase()}`,
@@ -335,7 +363,8 @@ export function teksHasil(judul: string, h: HasilMurid, jenis = 'Quiz Racing'): 
     `Benar: ${h.benar} dari ${h.soal} soal`,
     `Salah: ${h.salah}`,
     `Waktu: ${jam(h.detik)}`,
-    `Percobaan ke: ${h.percobaan}`,
+    ...(h.percobaan > 0 ? [`Percobaan ke: ${h.percobaan}`] : []),
+    ...(h.catatan ? [h.catatan] : []),
     'Dihitung di peramban murid.',
   ].join('\n');
 }
@@ -351,7 +380,7 @@ export function tautanWaPilih(teks: string): string {
 export function tautanEmail(email: string, judul: string, h: HasilMurid, teks: string): string {
   const subjek = `[GAME] [${(h.kelas || '-').toUpperCase()}] [${judul.slice(0, 60).toUpperCase()}] ${h.nama}`;
   const isi = `Yth. Bapak/Ibu Guru,\n\nBerikut hasil game saya:\n\n${teks}`;
-  return `mailto:${email}?subject=${encodeURIComponent(subjek)}&body=${encodeURIComponent(isi)}`;
+  return `mailto:${encodeURIComponent(email).replace('%40', '@')}?subject=${encodeURIComponent(subjek)}&body=${encodeURIComponent(isi)}`;
 }
 
 export async function kirimKeSpreadsheet(url: string, judul: string, h: HasilMurid): Promise<boolean> {
@@ -429,8 +458,8 @@ function doPost(e) {
     var cache = CacheService.getScriptCache();
     if (!cache.get(kunci)) {
       sheet_().appendRow([new Date(), aman_(d.game, 120), aman_(d.nama, 60), aman_(d.kelas, 30),
-        angka_(d.skor, 100000), angka_(d.skorMaks, 100000), angka_(d.benar, 100), angka_(d.salah, 100),
-        angka_(d.soal, 100), angka_(d.detik, 86400), angka_(d.percobaan, 1000)]);
+        angka_(d.skor, 100000), angka_(d.skorMaks, 100000), angka_(d.benar, 1000), angka_(d.salah, 1000),
+        angka_(d.soal, 1000), angka_(d.detik, 86400), angka_(d.percobaan, 1000)]);
       cache.put(kunci, '1', 21600);
     }
     return json_({ ok: true });
@@ -441,35 +470,4 @@ function doPost(e) {
   }
 }
 `;
-}
-
-const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-export async function buatHtmlMandiri(game: GameRecord, kirim: KirimGame): Promise<string> {
-  const res = await fetch('/tools/game-studio/pemain.js', { cache: 'no-cache' });
-  if (!res.ok) throw new Error('Mesin game belum tersedia. Muat ulang halaman lalu coba lagi.');
-  const js = (await res.text()).replace(/<\/script/gi, '<\\/script');
-  const data = JSON.stringify(dataMurid(game, kirim)).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-  const judul = escHtml(game.title || 'Game');
-  return `<!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
-<title>${judul} | Rutusdev Edu Game Studio</title>
-</head>
-<body class="bg-[#fcfbfa] text-[#080b14] antialiased">
-<noscript>Game ini membutuhkan JavaScript. Buka berkas di peramban Chrome, Edge, Firefox, atau Safari.</noscript>
-<div id="root"></div>
-<script type="application/json" id="rutus-game-data">${data}</script>
-<script>${js}</script>
-</body>
-</html>
-`;
-}
-
-export function namaBerkas(judul: string): string {
-  const dasar = judul.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'game';
-  return `game-${dasar}.html`;
 }

@@ -1,10 +1,15 @@
 import type { LinkResult } from './api';
 import { ringkasAturan, type AturanGuru } from './aturanGuru';
+import { bukaData, kemasData, rapikanKirim, type HasilMurid, type KirimGame } from './kirimNilai';
 import { rapikanRemedial } from './remedial';
 import type { GameGenre, Mission, SoalBantu } from './types';
 
 export const KUNCI_GREENWAY = 'edu.greenway.kuis';
 export const KUNCI_TUGAS_GREENWAY = 'edu.greenway.tugas';
+export const KUNCI_KIRIM_GREENWAY = 'edu.greenway.kirim';
+export const KUNCI_HASIL_GREENWAY = 'edu.greenway.hasil';
+export const HASH_EKSPEDISI = '#ekspedisi';
+export const JUDUL_EKSPEDISI = 'Ekspedisi Nusantara';
 export const MAKS_SOAL_GREENWAY = 40;
 export const POLA_TUGAS = /^#tugas=([a-z0-9]{32})(&versi=3d)?$/;
 
@@ -114,6 +119,7 @@ export function mulaiTugasGreenway(t: MulaiTugasGreenway): boolean {
     hasil: null,
   };
   try {
+    sessionStorage.removeItem(KUNCI_KIRIM_GREENWAY);
     sessionStorage.setItem(KUNCI_TUGAS_GREENWAY, JSON.stringify(isi));
   } catch {
     return false;
@@ -125,4 +131,69 @@ export function mulaiTugasGreenway(t: MulaiTugasGreenway): boolean {
 export function riwayatTugasGreenway(linkToken: string): { nama: string; kelas: string; hasil: LinkResult | null } {
   const d = catatanTugas(linkToken);
   return { nama: String(d?.nama || ''), kelas: String(d?.kelas || ''), hasil: d?.hasil || null };
+}
+
+const POLA_KEMBALI = /^#ekspedisi=(z\.)?[A-Za-z0-9_-]{1,2000}$/;
+const POIN_TEPAT = 10;
+const POIN_DIBANTU = 5;
+const MAKS_JAWABAN = 1000;
+const JUMLAH_BAB = 8;
+
+const bulat = (v: unknown, maks: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(maks, Math.max(0, n)) : 0;
+};
+
+export async function buatTautanEkspedisi(kirim: KirimGame): Promise<string> {
+  return `${window.location.origin}/tools/game-studio/${HASH_EKSPEDISI}=${await kemasData({ v: 1, c: kirim })}`;
+}
+
+export function bacaTautanEkspedisi(hash: string): KirimGame | null {
+  if (hash === HASH_EKSPEDISI) return rapikanKirim(null);
+  if (!POLA_KEMBALI.test(hash)) return null;
+  const d = bukaData(hash.slice(HASH_EKSPEDISI.length + 1)) as { v?: unknown; c?: unknown } | null;
+  return d && d.v === 1 && d.c && typeof d.c === 'object' ? rapikanKirim(d.c as Partial<KirimGame>) : null;
+}
+
+export function pemainEkspedisi(): { nama: string; kelas: string } {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(KUNCI_KIRIM_GREENWAY) || 'null') as { nama?: unknown; kelas?: unknown } | null;
+    return { nama: String(d?.nama ?? '').slice(0, 60), kelas: String(d?.kelas ?? '').slice(0, 30) };
+  } catch {
+    return { nama: '', kelas: '' };
+  }
+}
+
+export function mainEkspedisi(hash: string, nama: string, kelas: string): boolean {
+  try {
+    sessionStorage.removeItem(KUNCI_TUGAS_GREENWAY);
+    sessionStorage.setItem(KUNCI_KIRIM_GREENWAY, JSON.stringify({ nama: nama.slice(0, 60), kelas: kelas.slice(0, 30), kembali: `/tools/game-studio/${POLA_KEMBALI.test(hash) ? hash : HASH_EKSPEDISI}` }));
+  } catch {
+    return false;
+  }
+  window.location.assign('/game/greenway-3d/');
+  return true;
+}
+
+export function hasilEkspedisi(): Omit<HasilMurid, 'nama' | 'kelas'> | null {
+  let d: Record<string, unknown> | null = null;
+  try {
+    d = JSON.parse(sessionStorage.getItem(KUNCI_HASIL_GREENWAY) || 'null') as Record<string, unknown> | null;
+  } catch {
+    d = null;
+  }
+  const benar = bulat(d?.tepat, MAKS_JAWABAN);
+  const salah = bulat(d?.dibantu, MAKS_JAWABAN);
+  const soal = benar + salah;
+  if (!soal) return null;
+  return {
+    skor: benar * POIN_TEPAT + salah * POIN_DIBANTU,
+    skorMaks: soal * POIN_TEPAT,
+    benar,
+    salah,
+    soal,
+    detik: bulat(d?.detik, 86_400),
+    percobaan: 0,
+    catatan: `Sampai Bab ${Math.max(1, bulat(d?.bab, JUMLAH_BAB))} dari ${JUMLAH_BAB}. Soal yang dijawab setelah petunjuk dihitung salah pada percobaan pertama.`,
+  };
 }

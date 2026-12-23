@@ -15,6 +15,13 @@ var panel_ke := 0
 var kart_kencang := 0.0
 var sumber := {}
 var di_dermaga := false
+var terkirim := 0
+
+func _tombol_kirim(ui: LayarPulang) -> Button:
+	for b: Node in ui.badan.find_children("*", "Button", true, false):
+		if (b as Button).text == Istilah.KIRIM_NILAI:
+			return b
+	return null
 
 func cek(kondisi: bool, nama: String) -> void:
 	print(("LULUS " if kondisi else "GAGAL ") + nama)
@@ -115,7 +122,19 @@ func _physics_process(dt: float) -> bool:
 				q.tepat = 19
 				q.dibantu = 1
 				cek(Pencapaian.gelar(q)[0] == "Penjelajah Cerdas", "gelar berbeda untuk murid yang menguasai materi")
+				cek(_tombol_kirim(ps.ui) == null and not p.bisa_kirim_nilai(), "tanpa halaman web tombol kirim nilai tidak tampil")
 				ps.ui.tutup_panel()
+				JedaWeb.kirim_uji = func() -> void: terkirim += 1
+				for buka: Callable in [ps.penghargaan.bind(ps._bebas), ps._buka_balai]:
+					buka.call()
+					var b := _tombol_kirim(ps.ui)
+					cek(b != null, "tombol kirim nilai tampil")
+					if b != null:
+						b.pressed.emit()
+					ps.ui.tutup_panel()
+				cek(terkirim == 2, "tombol kirim nilai membuka halaman kirim")
+				cek(not Petualangan.new().bisa_kirim_nilai(), "tombol tidak tampil sebelum ada soal yang dijawab")
+				JedaWeb.kirim_uji = Callable()
 				cek(not ps.sibuk and not main.karakter.terkunci, "murid bisa berjalan lagi di kampung")
 				langkah = 3
 				waktu = 0.0

@@ -47,7 +47,7 @@ Dulu game langsung jalan begitu selesai dimuat, tanpa ketukan dari pemain. Audio
 
 ## Alur sekarang
 
-1. Layar muat menampilkan tiga tahap: unduhan (dengan bilah kemajuan), "Membangun dunia Nusantara...", lalu "Menyiapkan pemandangan..." (dengan putaran). Tahap terakhir menunggu `gw.siap()`, yang dipanggil `JedaWeb.kabari_siap()` setelah semua shader dipanaskan, paling lama 15 detik.
+1. Layar muat menampilkan tiga tahap: unduhan (dengan bilah kemajuan), "Membangun dunia Nusantara...", lalu "Menyiapkan pemandangan..." (bilah kemajuan hilang). Latarnya biru cerah Rutusdev, dengan logo Rutusdev Edu di atas judul dan lambang "r" yang berputar selama ketiga tahap; layar "Siap balapan!" memakai latar yang sama. Logonya dipakai langsung dari `web/public/` (`logo-rutusdev-edu-dark.png`, `logo-mark-dark.svg`, `favicon.svg`), jadi tidak ada salinan baru. Biru paling terang dibatasi `#2f6df0` supaya tulisan putih tetap terbaca (4,6:1). Tag ikon tab memakai id `-gd-engine-icon` agar mesin Godot tidak menambah ikonnya sendiri; `mulai.js` mengembalikan ikon dan judul tab setelah game siap. Tahap terakhir menunggu `gw.siap()`, yang dipanggil `JedaWeb.kabari_siap()` setelah semua shader dipanaskan, paling lama 15 detik.
 2. Setelah itu muncul layar **"Siap balapan!"** dengan tombol **Main (Layar Penuh)**.
 3. Ketukan pada tombol itu melakukan tiga hal dalam satu gestur:
    - membuka kunci audio: `resume()` semua AudioContext, `navigator.audioSession.type = 'playback'` (Safari baru), atau memutar `<audio>` senyap sebagai cadangan agar tombol senyap iPhone tidak membisukan game;
@@ -107,3 +107,16 @@ Bonus podium hanya berlaku untuk game Kart Racing dan balapan pertama yang seles
   - `fullscreenElement` terisi;
   - setelah `exitFullscreen()`, layar jeda tampil, `gw.jeda` bernilai 1, dan AudioContext `suspended`;
   - ketukan lagi membuat layar penuh dan suara kembali.
+
+## Kirim nilai ke guru (tanpa server)
+
+1. Guru membagikan tautan `#ekspedisi=…` dari kartu Ekspedisi Nusantara di Game Studio (lihat `docs/GAME-STUDIO.md`, bagian "Bagikan ke murid").
+2. Murid mengisi nama dan kelas, melihat tujuan nilai, lalu bermain. Nama, kelas, dan alamat kembali disimpan di `sessionStorage` `edu.greenway.kirim`.
+3. Setiap kemajuan disimpan, `Petualangan.kabari_web()` memanggil `gw.catatNilai(tepat, dibantu, bab)`. `mulai.js` menyimpannya di `sessionStorage` `edu.greenway.hasil`.
+4. Tombol merah **Keluar**, atau **Kirim nilai ke guru** di penghargaan akhir dan Balai Kampung, membuka halaman Game Studio yang berisi hasil dan tombol kirim.
+
+Skor memakai nilai Pengetahuan: 10 per soal tepat langsung, 5 per soal yang dijawab setelah petunjuk. Hitungannya mengikuti simpanan di perangkat, jadi perangkat yang dipakai bergantian perlu **Perjalanan Baru**.
+
+Game sendiri tidak mengirim apa pun ke luar. CSP `/game/greenway-3d/*` tetap `connect-src 'self'`, dan alamat kembali hanya diterima bila berbentuk `/tools/game-studio/#ekspedisi…`. Pada tugas PRO (`edu.greenway.tugas`) form ini mati karena nilai dicatat server.
+
+Skrip Apps Script yang dipasang sebelum 23 Desember 2026 membatasi jumlah soal 100 per kiriman. Murid 3D yang menjawab lebih dari itu perlu guru memasang ulang kode dari tombol **Salin kode Apps Script**.

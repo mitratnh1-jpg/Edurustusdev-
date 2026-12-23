@@ -381,6 +381,8 @@ func penghargaan(tutup: Callable) -> void:
 		ui.teks("Gelar lain yang didapat: %s" % ", ".join(gelar.slice(1)))
 	for r: Array in Pencapaian.rapor(petualangan):
 		ui.baris(r[0], r[1])
+	if petualangan.bisa_kirim_nilai():
+		ui.tombol(Istilah.KIRIM_NILAI, JedaWeb.kirim_nilai, "TombolEmas")
 	ui.tombol("Jelajahi kampung", ui.tutup_panel, "TombolUtama")
 	ui.tampil()
 
@@ -402,6 +404,8 @@ func _buka_balai() -> void:
 	_panel("Balai Kampung")
 	ui.teks("Gelarmu: %s" % Pencapaian.gelar(petualangan)[0], 23, Color("fde68a"))
 	ui.tombol("Lihat peta tua", _lihat_peta, "TombolEmas")
+	if petualangan.bisa_kirim_nilai():
+		ui.tombol(Istilah.KIRIM_NILAI, JedaWeb.kirim_nilai)
 	for r: Array in Pencapaian.rapor(petualangan):
 		ui.baris(r[0], r[1])
 	var sisa := Pencapaian.tantangan_sisa(petualangan)

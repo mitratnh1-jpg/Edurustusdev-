@@ -108,7 +108,14 @@ func simpan() -> void:
 	if not _baca(BERKAS).is_empty():
 		arah.rename(BERKAS, BERKAS_CADANGAN)
 	arah.rename(BERKAS_TULIS, BERKAS)
+	kabari_web()
+
+func kabari_web() -> void:
 	JedaWeb.catat_xp(xp)
+	JedaWeb.catat_nilai(tepat, dibantu, Pencapaian.bab_selesai(self))
+
+func bisa_kirim_nilai() -> bool:
+	return tepat + dibantu > 0 and JedaWeb.bisa_kirim()
 
 func capai(b: String) -> bool:
 	if BABAK.find(b) <= BABAK.find(babak):
