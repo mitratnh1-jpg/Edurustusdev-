@@ -174,6 +174,7 @@ func _bangun_bayangan() -> void:
 	add_child(bayangan)
 
 func tempatkan(pos: Vector3, arah: float) -> void:
+	tumpangan = null
 	global_position = pos
 	hadap = arah
 	velocity = Vector3.ZERO

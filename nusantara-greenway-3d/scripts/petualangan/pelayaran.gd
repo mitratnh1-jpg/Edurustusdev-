@@ -5,6 +5,8 @@ signal selesai
 
 const JARAK_KELUAR := 36.0
 const JARAK_LABUH := 60.0
+const LAJU_DEK := 0.78
+const LAJU_BAWA := 0.62
 const LAJU_SAUH := 0.0
 const LAJU_AWAL := 3.5
 const LAJU_LAYAR := 6.0
@@ -172,9 +174,10 @@ func _buat_awak(kunci: String) -> Dictionary:
 		"caping":
 			Rakit.tabung(st, [Vector3(0, 1.84, -0.05), Vector3(0, 1.9, -0.05), Vector3(0, 2.42, -0.05)], [0.92, 0.9, 0.04], 16, Color("d6b26a"))
 	Rakit.pasang(akar, st, Rakit.bahan_warna(0.8))
-	var rapat := Gabung.rapatkan(akar)
-	if rapat != null and akar.find_child("Bayang", true, false) != null:
-		rapat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bayang := akar.find_child("Bayang", true, false)
+	if bayang != null:
+		bayang.free()
+	Gabung.rapatkan(akar)
 	var nama := Label3D.new()
 	nama.text = String(d["nama"])
 	nama.font_size = 30
@@ -375,10 +378,12 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	pemain.lantai_y = -1000.0
 	pemain.tempatkan(kapal.titik(Vector3(1.0, KapalPinisi.DEK_Y + 0.15, 9.5)), kapal.yaw() + PI)
 	pemain.terkunci = false
+	pemain.pengali_laju = LAJU_DEK
 	if kamera != null:
 		var luar := kapal.titik(Vector3(22, 12, 26))
 		var awal_t := Transform3D(Basis(), luar).looking_at(kapal.titik(Vector3(0, 5, 0)), Vector3.UP)
 		kamera.ikuti(pemain, awal_t, kapal.yaw(), 2.6)
+		kapal.ramah_kamera(kamera)
 		kamera.far = 2400.0
 	layar.tanpa_lompat = false
 	layar.atur_aksi("")
@@ -418,6 +423,7 @@ func berhenti() -> void:
 	if pemain != null:
 		pemain.batas = Callable()
 		pemain.ubah_tampil = Callable()
+		pemain.pengali_laju = 1.0
 		pemain.terkunci = false
 
 func _physics_process(dt: float) -> void:
@@ -770,6 +776,7 @@ func _bangun_ui() -> void:
 	isi_kartu.add_child(label_petunjuk)
 	kotak_misi = PanelContainer.new()
 	kotak_misi.add_theme_stylebox_override("panel", Tema.kaca())
+	kotak_misi.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	kotak_misi.anchor_left = 1.0
 	kotak_misi.anchor_right = 1.0
 	kotak_misi.offset_left = -300.0 * s
@@ -985,12 +992,12 @@ func _angkat(i: int) -> void:
 	bawaan = i
 	if suara != null:
 		suara.bunyi("lompat", -10.0, 0.8)
-	pemain.pengali_laju = 0.75
+	pemain.pengali_laju = LAJU_BAWA
 
 func _letakkan() -> void:
 	var i := bawaan
 	bawaan = -1
-	pemain.pengali_laju = 1.0
+	pemain.pengali_laju = LAJU_DEK
 	if i == int(soal_muatan.get("benar", -1)):
 		tugas["muatan"] = int(tugas["muatan"]) + 1
 		tumpukan = int(tugas["muatan"])
@@ -1041,7 +1048,7 @@ func _jumlah_salah_peti() -> int:
 func _kembalikan_peti(i: int) -> void:
 	peti_node[i].transform = Transform3D(Basis(), PETI[i])
 	bawaan = -1
-	pemain.pengali_laju = 1.0
+	pemain.pengali_laju = LAJU_DEK
 
 func _atur_tumpukan() -> void:
 	for c in rak_node.get_children():

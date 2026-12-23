@@ -376,6 +376,7 @@ func _adegan_kapal() -> void:
 	ikut_kapal = false
 	_bebaskan()
 	kamera.ikuti(pemain, kamera.global_transform, pelayaran.kapal.yaw(), 1.6)
+	pelayaran.kapal.ramah_kamera(kamera)
 
 func _proses_kapal(dt: float) -> void:
 	var k := pelayaran.kapal
