@@ -136,7 +136,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	layar = ly
 	petualangan = pt
 	suara = sr
-	bank = BankSoal.muat()
+	bank = BankSoal.muat(kunci())
 	antrean.clear()
 	if panel == null:
 		panel = PanelKuis.new()
@@ -297,10 +297,7 @@ func _ulangi(sebab: String) -> void:
 	tw2.tween_method(layar.gelap, 1.0, 0.0, 0.5)
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	return {} if antrean.is_empty() else antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func _buka_kotak(i: int) -> void:
 	kotak[i].ambil()

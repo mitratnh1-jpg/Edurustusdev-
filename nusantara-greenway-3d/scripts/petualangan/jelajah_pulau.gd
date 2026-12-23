@@ -111,7 +111,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	layar = ly
 	petualangan = pt
 	suara = sr
-	bank = BankSoal.muat()
+	bank = BankSoal.muat("pulau")
 	antrean.clear()
 	kristal = pulau.get_node_or_null("Kristal") as Node3D
 	if panel == null:
@@ -175,12 +175,7 @@ func teks_tujuan(pos: Vector3) -> String:
 	return "Keping pengetahuan %d/3: %s  ·  %d m" % [jumlah_keping(), titik[i]["judul"], int(pos.distance_to(titik[i]["pos"]))]
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	if antrean.is_empty():
-		return {}
-	return antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func _process(dt: float) -> void:
 	waktu += dt

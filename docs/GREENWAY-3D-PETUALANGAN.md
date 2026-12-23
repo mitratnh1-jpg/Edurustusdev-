@@ -28,7 +28,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 - **Karakter.** Enam murid SD, SMP, dan SMA dengan satu rangka yang sama untuk kart dan jalan kaki, dengan pilihan kerudung untuk murid perempuan. Animasi lari, lompat, naik, dan turun dihitung di Godot. Lihat [KARAKTER-MURID.md](KARAKTER-MURID.md).
 - **Kamera.** Kamera balap → kamera jalan kaki third-person (orbit dengan geser layar atau stik kanan) → kamera ikut perahu. Pergantian kamera selalu dibaurkan, tidak dipotong.
 - **Kuis untuk semua mata pelajaran.** Permintaan pemilik (21 Des 2026): desain kuis harus cocok untuk semua mapel.
-  - Soal di semua babak hanya diambil dari bank soal guru (`BankSoal`, diisi dari misi Game Studio). Tidak ada soal yang dikunci ke tempat tertentu. Candi, sungai, dan pulau hanya latar dan tempat soal muncul, jadi kuis Matematika, PAI, atau Bahasa Inggris tetap masuk akal di candi.
+  - Soal di semua babak diambil dari bank soal guru (`BankSoal`, diisi dari misi Game Studio). Hanya bila guru belum mengirim soal, dipakai soal bawaan Nusantara yang berbeda tiap babak ([GREENWAY-3D-SOAL-NUSANTARA.md](GREENWAY-3D-SOAL-NUSANTARA.md)). Tidak ada soal yang dikunci ke tempat tertentu. Candi, sungai, dan pulau hanya latar dan tempat soal muncul, jadi kuis Matematika, PAI, atau Bahasa Inggris tetap masuk akal di candi.
   - Fakta tentang tempat (misalnya tahun pembangunan Borobudur) tampil sebagai info wisata di spanduk, bukan sebagai soal, dan tidak dinilai.
   - Jawaban benar memberi XP. Jawaban yang belum tepat membuka bantuan belajar.
   - Detail teknis ada di bagian "Kuis lintas mata pelajaran" di bawah.

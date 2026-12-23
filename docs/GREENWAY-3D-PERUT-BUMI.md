@@ -12,7 +12,7 @@ Bab ini dimulai setelah Bab 6 selesai (tombol "Lanjutkan" di panel rekap) atau d
 | Cari Peninggalan Tersembunyi | Mencari 3 peninggalan di reruntuhan kota sambil menghindari pandangan 2 penjaga (kura-kura kristal, satwa fiktif). | Kembali ke awal kota. Peninggalan yang sudah diambil tetap tersimpan, dan penjaga berjalan lebih pelan. |
 | Temukan Gerbang Jantung Bumi | Menyeberangi jembatan bercelah dengan 2 kristal ayun, lalu memasang peninggalan di gerbang. | Kembali ke awal atau tengah jembatan. |
 
-Ada tiga kotak pertanyaan dan satu pertanyaan di gerbang. Soalnya sama dengan babak lain: soal guru kalau ada, kalau tidak soal bawaan. Jawaban salah memberi petunjuk dan boleh diulang.
+Ada tiga kotak pertanyaan dan satu pertanyaan di gerbang. Soalnya sama dengan babak lain: soal guru kalau ada, kalau tidak soal bawaan kelompok "Gunung Api dan Kekayaan Bumi" ([GREENWAY-3D-SOAL-NUSANTARA.md](GREENWAY-3D-SOAL-NUSANTARA.md)). Jawaban salah memberi petunjuk dan boleh diulang.
 
 Peradaban di kota yang hilang, peninggalannya, dan penjaganya adalah karangan untuk cerita. Fakta yang muncul saat menyalakan teratai, membuka pintu cahaya, dan menemukan peninggalan adalah pengetahuan umum.
 

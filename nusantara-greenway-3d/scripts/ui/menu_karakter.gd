@@ -88,8 +88,7 @@ func _ready() -> void:
 		kolom.add_child(deret)
 		kolom.add_child(_teks(simpanan.ringkasan(), 18, Color("bbf7d0")))
 	var data := BankSoal.muat()
-	var jumlah: int = (data["soal"] as Array).size()
-	var info := _teks(("Kuis dari guru: %s (%d soal)" if data.get("dari_guru", false) else "%s (%d soal). Guru bisa mengirim kuis dari Game Studio.") % [data["judul"], jumlah], 18, Color(0.86, 0.91, 1.0))
+	var info := _teks("Kuis dari guru: %s (%d soal)" % [data["judul"], (data["soal"] as Array).size()] if data.get("dari_guru", false) else "Kuis Nusantara: %d soal tentang Indonesia, berbeda di tiap babak. Guru bisa mengirim kuis dari Game Studio." % BankSoal.jumlah_bawaan(), 18, Color(0.86, 0.91, 1.0))
 	if TugasGuru.aktif():
 		info.text = TugasGuru.ringkasan()
 	info.add_theme_font_override("font", ThemeDB.fallback_font)
