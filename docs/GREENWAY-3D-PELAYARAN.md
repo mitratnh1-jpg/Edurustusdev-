@@ -12,7 +12,7 @@ Alur petualangan: Balapan → Candi → Dermaga Hulu → River Adventure → **T
 | --- | --- |
 | `scripts/petualangan/kapal_pinisi.gd` | `KapalPinisi`: model dan tabrakan kapal |
 | `scripts/petualangan/pelayaran.gd` | `Pelayaran`: alur babak, awak, tantangan, badai, UI misi |
-| `scripts/kuis/panel_kuis.gd` | Mode `coba_lagi` untuk soal di kapal |
+| `scripts/kuis/panel_kuis.gd` | Panel soal dengan petunjuk dan coba lagi |
 | `scripts/core/main.gd` | `_mulai_babak_laut`, `_naik_kapal`, `_saat_pelayaran_selesai` |
 | `tests/smoke_pelayaran.gd` | Uji seluruh babak dari naik kapal sampai turun di pulau |
 | `tests/smoke_kapal.gd` | Uji naik kapal langsung dari balap sungai: tubuh pemain terlihat, arah jalan, dan kamera di dek, palka, ruang kapten, serta dekat tiang |
@@ -73,15 +73,13 @@ Semua soal diambil dari bank soal guru (`BankSoal.muat()`), sama seperti kotak p
 
 ### Jawaban salah: petunjuk dan coba lagi
 
-Di kapal, `PanelKuis.coba_lagi = true`:
+Berlaku di semua babak lewat `PanelKuis`:
 
 - Jawaban salah **tidak** membuka jawaban benar. Pilihan yang salah dicoret dan dinonaktifkan, lalu murid mencoba lagi.
 - Salah pertama: "Baca lagi soalnya pelan-pelan, lalu coba lagi!"
 - Salah kedua dan seterusnya: petunjuk dari kolom `penjelasan` soal.
 - Waktu habis juga dihitung sebagai salah, lalu waktu diisi ulang.
 - XP penuh bila benar langsung. Bila ada salah, XP dibagi (1 + jumlah salah), minimal 3.
-
-Babak lain tetap memakai perilaku lama (jawaban benar ditunjukkan).
 
 ### 1. Navigasi bersama kapten (Captain Challenge)
 
