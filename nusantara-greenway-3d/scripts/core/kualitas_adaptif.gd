@@ -4,6 +4,7 @@ extends Node
 signal bayangan_diganti
 
 enum Mode { OTOMATIS, TINGGI, HEMAT }
+enum Laju { DIAM, TENANG, MAIN, IRIT }
 
 const TINGKAT_MAKS := 3
 const BERKAS := "user://kualitas.cfg"
@@ -38,6 +39,7 @@ static var aktif: KualitasAdaptif
 static var bayangan_dekat := false
 static var beban := 1.0
 static var pola_bayangan := -1
+static var dunia_siap := false
 
 var jeda := TAHAN
 var contoh := PackedFloat32Array()
@@ -48,12 +50,14 @@ var ukur_awal := 0.0
 var batas := LAMBAT
 var lambat_beruntun := 0
 var detik_lalu := 0
+var laju_kini := -1
 
 static func pasang(induk: Node) -> KualitasAdaptif:
 	var k := KualitasAdaptif.new()
 	k.name = "KualitasAdaptif"
 	induk.add_child(k)
 	aktif = k
+	dunia_siap = false
 	muat()
 	return k
 
@@ -104,6 +108,15 @@ static func mulai_jaga(detik := JAGA_AWAL) -> void:
 	if aktif.menguji:
 		aktif._selesai_uji()
 	tunda(detik)
+
+func laju_layar() -> int:
+	if menguji or not dunia_siap:
+		return Laju.MAIN
+	if JedaWeb.dijeda:
+		return Laju.DIAM
+	if (Engine.get_main_loop() as SceneTree).paused:
+		return Laju.TENANG
+	return Laju.IRIT if mode == Mode.HEMAT else Laju.MAIN
 
 static func nama_mode() -> String:
 	match mode:
@@ -188,6 +201,10 @@ func _process(_dt: float) -> void:
 	var kini := Time.get_ticks_usec()
 	var dt := float(kini - detik_lalu) / 1.0e6
 	detik_lalu = kini
+	var laju := laju_layar()
+	if laju != laju_kini:
+		laju_kini = laju
+		JedaWeb.laju(laju)
 	if mode != Mode.OTOMATIS:
 		return
 	if not menguji and (get_tree().paused or Engine.time_scale <= 0.0 or not get_window().has_focus()):

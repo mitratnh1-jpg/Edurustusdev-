@@ -33,6 +33,10 @@ static func kabari_menu(ya: bool) -> void:
 	if halaman() != null:
 		halaman().menu(ya)
 
+static func laju(n: int) -> void:
+	if halaman() != null and halaman().laju != null:
+		halaman().laju(n)
+
 static func simpanan(kunci: String) -> String:
 	return str(halaman().simpanan(kunci)) if halaman() != null else ""
 

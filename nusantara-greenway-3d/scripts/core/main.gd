@@ -104,6 +104,7 @@ func _langkah_dunia() -> void:
 	(langkah_dunia.pop_front() as Callable).call()
 	if langkah_dunia.is_empty():
 		dunia_siap = true
+		KualitasAdaptif.dunia_siap = true
 		_atur_tampak("balap")
 
 func _tuntaskan_dunia() -> void:

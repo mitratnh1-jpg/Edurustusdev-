@@ -118,7 +118,7 @@ const hashDari = u => u.slice(u.indexOf('#'));
     const keluar = { href: '/' };
     const kabar = {};
     const lokasi = { assign: u => { tuju = u; } };
-    const w = { fetch: async () => ({}), addEventListener: (k, f) => { (kabar[k] ||= []).push(f); }, matchMedia: () => ({ matches: false }) };
+    const w = { fetch: async () => ({}), requestAnimationFrame() {}, addEventListener: (k, f) => { (kabar[k] ||= []).push(f); }, matchMedia: () => ({ matches: false }) };
     const kode = readFileSync(resolve(import.meta.dirname, '../nusantara-greenway-3d/web-shell/mulai.js'), 'utf8').replace(/__PCK__|__WASM__/g, '1');
     for (const [k, v] of Object.entries(isi)) gudang.set(k, v);
     vm.runInNewContext(kode, { window: w, document: { getElementById: id => (id === 'keluar' ? keluar : el), addEventListener() {}, documentElement: {}, body: el }, sessionStorage: penyimpanan, localStorage: penyimpanan, location: lokasi, navigator: {}, setInterval() {}, setTimeout() {}, console, performance, DecompressionStream: undefined, URL, Blob });

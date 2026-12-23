@@ -1,7 +1,18 @@
 (function () {
 	const UKURAN = { 'index.pck': __PCK__, 'index.wasm': __WASM__ };
+	const BATAS_KANVAS = 2.4e6;
+	const JARAK_GAMBAR = [95, 28, 10.5, 12.6];
+	const LAJU_MAIN = 2;
+	let jarakGambar = JARAK_GAMBAR[LAJU_MAIN];
+	let gambarLalu = 0;
 	const gw = window.gw = {
 		jeda: 1,
+		laju: function (n) { jarakGambar = JARAK_GAMBAR[n] || JARAK_GAMBAR[LAJU_MAIN]; },
+		rasio: function () {
+			const asli = window.devicePixelRatio || 1;
+			if (!window.matchMedia('(pointer: coarse)').matches) return asli;
+			return Math.min(asli, Math.max(1, Math.sqrt(BATAS_KANVAS / Math.max(1, window.innerWidth * window.innerHeight))));
+		},
 		sudahSiap: false,
 		siap: function () { gw.sudahSiap = true; },
 		menu: function (ya) { document.body.classList.toggle('menu', !!ya); },
@@ -55,6 +66,20 @@
 	}
 	function hentikanUcap() { try { window.speechSynthesis.cancel(); } catch (e) {} }
 	try { if (gw.bisaBaca()) window.speechSynthesis.getVoices(); } catch (e) {}
+	const bingkaiLayar = window.requestAnimationFrame.bind(window);
+	let antrean = [];
+	function lukis(t) {
+		if (t - gambarLalu < jarakGambar) return bingkaiLayar(lukis);
+		gambarLalu = t;
+		const giliran = antrean;
+		antrean = [];
+		giliran.forEach(function (gambar) {
+			try { gambar(t); } catch (e) { setTimeout(function () { throw e; }); }
+		});
+	}
+	window.requestAnimationFrame = function (gambar) {
+		if (antrean.push(gambar) === 1) bingkaiLayar(lukis);
+	};
 	const asli = window.fetch.bind(window);
 	const KUNCI_TUGAS = 'edu.greenway.tugas';
 	const BATAS_KIRIM = 6000;
@@ -259,6 +284,7 @@
 	function tutupGerbang() {
 		gerbang.style.display = 'none';
 		gw.jeda = 0;
+		gw.laju(LAJU_MAIN);
 		hidupkanKonteks();
 		const kanvas = document.getElementById('canvas');
 		if (kanvas) kanvas.focus();
