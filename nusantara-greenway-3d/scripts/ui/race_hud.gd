@@ -269,7 +269,7 @@ func _bangun_daftar() -> void:
 		nomor.custom_minimum_size = Vector2(16, 0)
 		nomor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var gambar := TextureRect.new()
-		gambar.texture = load("res://assets/characters/%s-potret.webp" % p.sheet)
+		gambar.texture = DaftarKarakter.potret(p.sheet)
 		gambar.custom_minimum_size = Vector2(36, 36)
 		gambar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		gambar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

@@ -17,6 +17,8 @@ const ORANG := {
 	"budi": {"nama": "Budi", "model": "warga_l", "baju": "f08a2c", "aksen": "7a3a12", "celana": "2f6db5", "rambut": "2a1b14", "alas": "e8e4da", "besar": 0.86},
 	"wulan": {"nama": "Wulan", "model": "warga_p", "baju": "f7e08a", "aksen": "d6453b", "celana": "d6453b", "rambut": "2a1b14", "pita": "2f8f6b", "alas": "e8e4da", "besar": 0.84},
 	"yosef": {"nama": "Yosef", "model": "warga_l2", "baju": "7ac043", "aksen": "f5f0dc", "celana": "5e3d24", "rambut": "17110f", "alas": "e8e4da", "besar": 0.88},
+	"awak_sari": {"nama": "Awak Sari", "model": "warga_p", "baju": "f3f1e6", "aksen": "dc2626", "celana": "1e3a5f", "rambut": "1c1717", "pita": "dc2626", "alas": "3b2a1e"},
+	"awak_bima": {"nama": "Awak Bima", "model": "warga_l", "baju": "3a78a8", "aksen": "f3ead2", "celana": "3a2a20", "rambut": "2a1b14", "alas": "3b2a1e", "topi": "caping"},
 	"laras": {"nama": "Laras", "model": "warga_p", "baju": "8f6bd1", "aksen": "f7e08a", "celana": "4b3a86", "rambut": "3a241a", "pita": "f08a2c", "alas": "e8e4da", "besar": 0.9},
 }
 
@@ -40,6 +42,24 @@ static func buat(id: String, bernama := false) -> Warga:
 	w.fase = float(hash(id) % 628) / 100.0
 	w._bangun(bernama)
 	return w
+
+static func patung(id: String) -> Node3D:
+	var m := _mesh(id)
+	var akar := Node3D.new()
+	akar.scale = Vector3.ONE * float((ORANG[id] as Dictionary).get("besar", 1.0))
+	var tubuh := MeshInstance3D.new()
+	tubuh.mesh = m[0]
+	tubuh.scale = Vector3.ONE * KarakterJalan.SKALA
+	akar.add_child(tubuh)
+	var tangan := MeshInstance3D.new()
+	tangan.mesh = m[1]
+	tangan.transform = m[2]
+	tubuh.add_child(tangan)
+	if m[3] != null:
+		var pakaian := MeshInstance3D.new()
+		pakaian.mesh = m[3]
+		akar.add_child(pakaian)
+	return akar
 
 static func nama(id: String) -> String:
 	return ORANG[id]["nama"]

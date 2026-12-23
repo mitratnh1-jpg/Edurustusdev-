@@ -38,7 +38,7 @@ def bahan(nama, kasar):
     return m
 
 
-BAHAN = {'kulit': 0.62, 'kain': 0.82, 'rambut': 0.5, 'mata': 0.28, 'kulit_sepatu': 0.55, 'mulut': 0.6}
+BAHAN = {'kulit': 0.62, 'kain': 0.82, 'rambut': 0.5, 'mata': 0.28, 'iris': 0.28, 'kulit_sepatu': 0.55, 'mulut': 0.6}
 
 
 def jaring(nama, titik, muka, warna, jenis, koleksi=None):

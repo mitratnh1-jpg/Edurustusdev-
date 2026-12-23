@@ -25,7 +25,7 @@ Jembatan Hutan (kayu dan tali) dari dokumen awal menjadi pilihan tambahan untuk 
 
 ## Sistem bersama
 
-- **Karakter.** Model RUTU berdiri dibuat dari skrip Blender yang sama dengan pengemudi kart (`tools/blender/rutu/k8_berdiri.py`), jadi wajah, rambut, dan seragamnya sama. Lengan dan kaki adalah objek terpisah berporos di bahu dan pinggul. Animasi lari, lompat, naik, dan turun dibuat prosedural di Godot. Ekspresi wajah memakai bagian wajah yang sama dengan di kart.
+- **Karakter.** Enam murid SD, SMP, dan SMA dengan satu rangka yang sama untuk kart dan jalan kaki, dengan pilihan kerudung untuk murid perempuan. Animasi lari, lompat, naik, dan turun dihitung di Godot. Lihat [KARAKTER-MURID.md](KARAKTER-MURID.md).
 - **Kamera.** Kamera balap → kamera jalan kaki third-person (orbit dengan geser layar atau stik kanan) → kamera ikut perahu. Pergantian kamera selalu dibaurkan, tidak dipotong.
 - **Kuis untuk semua mata pelajaran.** Permintaan pemilik (21 Des 2026): desain kuis harus cocok untuk semua mapel.
   - Soal di semua babak hanya diambil dari bank soal guru (`BankSoal`, diisi dari misi Game Studio). Tidak ada soal yang dikunci ke tempat tertentu. Candi, sungai, dan pulau hanya latar dan tempat soal muncul, jadi kuis Matematika, PAI, atau Bahasa Inggris tetap masuk akal di candi.
@@ -75,8 +75,8 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 | Berkas | Isi |
 |---|---|
 | `scripts/petualangan/petualangan.gd` (`Petualangan`) | Babak (`balap`, `candi`, `dermaga`, `sungai`, `laut`, `pulau`), XP, koin, artefak, karakter. Disimpan di `user://petualangan.json`. `capai()` hanya maju, tidak pernah mundur. |
-| `scripts/petualangan/karakter_jalan.gd` (`KarakterJalan`) | `CharacterBody3D` dengan kapsul 0,38 × 1,7 m. Lari 6,2 m/s, lompat 8,2 m/s, gravitasi 24. Arah gerak relatif ke `yaw_kamera`. Animasi prosedural pada `DR_Body`, `DR_Arm_L/R`, `DR_Leg_L/R` (ayun kaki dan lengan berlawanan, badan naik-turun dan condong, pose lompat), wajah lewat `WajahRutu`. Sinyal `melangkah` dan `mendarat` dipakai untuk bunyi. `batas` (Callable) menahan pemain di koridor. |
-| `scripts/petualangan/wajah_rutu.gd` (`WajahRutu`) | Ekspresi wajah (alis, mata berkedip, mulut, angguk, geleng) yang dulu ada di `KartModel`, sekarang dipakai bersama oleh kart dan karakter jalan kaki. |
+| `scripts/petualangan/karakter_jalan.gd` (`KarakterJalan`) | `CharacterBody3D` dengan kapsul 0,38 × 1,7 m. Lari 6,2 m/s, lompat 8,2 m/s, gravitasi 24. Arah gerak relatif ke `yaw_kamera`. Animasi prosedural pada rangka lewat `TubuhMurid` (ayun kaki dan lengan berlawanan, badan naik-turun dan condong, pose lompat), wajah lewat `WajahMurid`. Sinyal `melangkah` dan `mendarat` dipakai untuk bunyi. `batas` (Callable) menahan pemain di koridor. |
+| `scripts/petualangan/wajah_murid.gd` (`WajahMurid`) | Ekspresi wajah (alis, mata berkedip, mulut, angguk, geleng) yang dulu ada di `KartModel`, sekarang dipakai bersama oleh kart dan karakter jalan kaki. |
 | `scripts/petualangan/kamera_jalan.gd` (`KameraJalan`) | Orbit orang ketiga dengan jarak 6,2 m dan sasaran 1,55 m di atas kaki. Geser layar atau tetikus memutar kamera (`putar`). Setelah 1,6 detik tanpa sentuhan, kamera kembali pelan ke belakang arah lari. Sinar ke lapisan 1 memendekkan jarak supaya kamera tidak menembus dinding. |
 | `scripts/petualangan/layar_jalan.gd` (`LayarJalan`) | Stik 2D di separuh kiri layar, geser separuh kanan untuk kamera, tombol LOMPAT. Keyboard: WASD/panah, Spasi, Q/E untuk kamera. Juga berisi teks tujuan dan jarak, XP, spanduk pengumuman, panel akhir babak, dan layar gelap untuk transisi. |
 | Kamera tiba-tiba dari atas saat melompat | Di HP, peramban juga mengirim klik tetikus tiruan untuk setiap sentuhan. Ketukan pada tombol LOMPAT (yang ada di separuh kanan layar) dulu ikut dibaca sebagai tetikus kiri yang ditahan di separuh kanan, sehingga gerakan jari berikutnya memutar kamera, sering ke atas. `LayarJalan._input` kini mengabaikan semua event tetikus dari sentuhan (`DEVICE_ID_EMULATION`) dan semua event tetikus dalam 1 detik setelah ada sentuhan. Lonjakan geser kamera per event juga dibatasi 60 px supaya satu sentakan jari tidak membalik kamera. Diuji di `smoke_rintangan` (sentuh LOMPAT plus tetikus tiruan tidak mengubah yaw atau pitch). |
@@ -86,7 +86,7 @@ Dari sana pemain menuruni tangga batu, berjalan di jalan setapak berpagar bambu,
 
 **Suara.** `AudioManager.diam` mematikan mesin, angin, dan api turbo selama jalan kaki. Bunyi baru (disintesis di akhir `tools/buat_suara.py`): `langkah`, `lompat`, `mendarat`.
 
-**Model.** `tools/blender/rutu/k8_berdiri.py` membuka `k5_<warna>.blend`, menghapus kart dan anggota tubuh posisi duduk, lalu membuat badan berdiri. Hasilnya `assets/models/rutu_<biru|pink|merah>_berdiri.glb` (17–18 ribu segitiga). Setelah GLB berubah, jalankan `tools/rapatkan_model.gd`; game memakai hasilnya di `assets/models/rapat/`. Lihat `docs/BLENDER-RUTU-KART.md`.
+**Model.** Dibuat di `tools/blender/murid/`, lalu dipadatkan `tools/bangun_murid.gd` ke `assets/models/rapat/murid_<kode>.scn`. Lihat [KARAKTER-MURID.md](KARAKTER-MURID.md).
 
 **Tes.** `tests/smoke_petualangan.gd` memeriksa:
 - jalur dibangun, dan parkir tidak di jembatan
@@ -465,7 +465,7 @@ Permintaan pemilik: kawasan candi lebih rinci, dengan ketinggian tanah yang berb
 
 ## Karakter yang hidup
 
-Wajah dan tubuh RUTU (`WajahRutu`, `KarakterJalan`) tidak lagi datar:
+Wajah dan tubuh RUTU (`WajahMurid`, `KarakterJalan`) tidak lagi datar:
 
 - **Kedip.** Kelopak menutup lalu membuka dalam 0,16 detik, setiap 1,8–5 detik, kadang dua kali berturut-turut.
 - **Lirik.** Mata bergeser sedikit ke arah acak setiap 0,6–2,8 detik. Saat diam lebih dari 1,2 detik, kepala ikut menoleh dan mata mendahului.

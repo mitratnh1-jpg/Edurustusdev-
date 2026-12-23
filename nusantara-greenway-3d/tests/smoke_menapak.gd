@@ -46,12 +46,9 @@ func _ukur_kaki() -> void:
 		return
 	var rendah := INF
 	var sisa := [INF, INF]
-	for i in k.kaki.size():
-		var c := cos(k.sudut_lutut[i])
-		var s := sin(k.sudut_lutut[i])
-		for t: Vector3 in [KarakterJalan.TUMIT, KarakterJalan.JARI_KAKI]:
-			var y := t.y - KarakterJalan.LUTUT
-			var p := k.kaki[i].global_transform * Vector3(0.0, y * c - t.z * s + KarakterJalan.LUTUT, y * s + t.z * c)
+	for i in 2:
+		for t: Vector3 in [k.tubuh.tumit, k.tubuh.jari]:
+			var p := k.titik_kaki(i, t)
 			var h := _tanah(p)
 			if not h.is_empty():
 				rendah = minf(rendah, p.y - k.tinggi_pijakan(h))

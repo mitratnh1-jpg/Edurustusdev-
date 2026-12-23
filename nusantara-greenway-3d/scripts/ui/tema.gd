@@ -240,3 +240,21 @@ static func judul(teks: String, ukuran: int, warna := Color.WHITE) -> Label:
 	l.add_theme_font_size_override("font_size", ukuran)
 	l.add_theme_color_override("font_color", warna)
 	return l
+
+static func sakelar_kerudung(aktif: bool, saat_ubah: Callable) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.add_theme_font_override("font", Huruf.tebal())
+	b.button_pressed = aktif
+	b.custom_minimum_size = Vector2(340, 52)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.add_theme_font_size_override("font_size", 20)
+	var tulis := func(ya: bool) -> void:
+		b.text = "Kerudung murid perempuan: %s" % ("Ya" if ya else "Tidak")
+		b.theme_type_variation = "TombolBenar" if ya else ""
+	tulis.call(aktif)
+	b.toggled.connect(func(ya: bool) -> void:
+		tulis.call(ya)
+		saat_ubah.call(ya))
+	hidupkan(b)
+	return b

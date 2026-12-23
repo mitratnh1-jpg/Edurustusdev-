@@ -31,9 +31,9 @@ const TANDA := [Vector3(0.0, KapalPinisi.DEK_Y, 12.2), Vector3(-2.3, KapalPinisi
 const PETI_RAHASIA := Vector3(2.3, KapalPinisi.DEK_Y, -12.2)
 const LUBANG := Vector3(0.0, KapalPinisi.DEK_Y, 1.8)
 const AWAK := {
-	"kapten": {"nama": "Kapten Daeng", "model": "rutu_merah_berdiri", "pos": Vector3(-1.4, KapalPinisi.DEK_Y, -11.2), "topi": "kapten"},
-	"sari": {"nama": "Awak Sari", "model": "rutu_pink_berdiri", "pos": Vector3(-1.6, KapalPinisi.DEK_Y, 6.6), "topi": "ikat"},
-	"bima": {"nama": "Awak Bima", "model": "rutu_biru_berdiri", "pos": Vector3(1.9, KapalPinisi.PALKA_Y, -6.2), "topi": "caping"},
+	"kapten": {"nama": "Kapten Daeng", "warga": "daeng", "pos": Vector3(-1.4, KapalPinisi.DEK_Y, -11.2)},
+	"sari": {"nama": "Awak Sari", "warga": "awak_sari", "pos": Vector3(-1.6, KapalPinisi.DEK_Y, 6.6)},
+	"bima": {"nama": "Awak Bima", "warga": "awak_bima", "pos": Vector3(1.9, KapalPinisi.PALKA_Y, -6.2)},
 }
 
 var jembatan: Jembatan
@@ -152,26 +152,7 @@ func _buat_awak(kunci: String) -> Dictionary:
 	akar.name = "Awak_" + kunci
 	kapal.visual.add_child(akar)
 	akar.position = d["pos"]
-	var berkas := KarakterJalan.FOLDER + String(d["model"]) + ".scn"
-	if ResourceLoader.exists(berkas):
-		var model: Node3D = (load(berkas) as PackedScene).instantiate()
-		model.scale = Vector3.ONE * KarakterJalan.SKALA * (1.08 if kunci == "kapten" else 1.0)
-		akar.add_child(model)
-	var st := Rakit.baru()
-	match String(d["topi"]):
-		"kapten":
-			Rakit.tabung(st, [Vector3(0, 1.88, -0.03), Vector3(0, 2.08, -0.05)], [0.56, 0.58], 16, Color("1e293b"))
-			Rakit.tabung(st, [Vector3(0, 2.08, -0.05), Vector3(0, 2.2, -0.05), Vector3(0, 2.36, -0.07)], [0.58, 0.7, 0.6], 16, Color("f8f8f4"))
-			Rakit.kotak(st, Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, 1.88, 0.6)), Vector3(0.7, 0.05, 0.3), Color("0f172a"))
-			Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 2.02, 0.54)), Vector3(0.16, 0.16, 0.05), Color("d4a017"))
-		"ikat":
-			Rakit.tabung(st, [Vector3(0, 1.7, 0.0), Vector3(0, 1.78, 0.0)], [0.41, 0.41], 14, Color("dc2626"))
-		"caping":
-			Rakit.tabung(st, [Vector3(0, 1.84, -0.05), Vector3(0, 1.9, -0.05), Vector3(0, 2.42, -0.05)], [0.92, 0.9, 0.04], 16, Color("d6b26a"))
-	Rakit.pasang(akar, st, Rakit.bahan_warna(0.8))
-	var bayang := akar.find_child("Bayang", true, false)
-	if bayang != null:
-		bayang.free()
+	akar.add_child(Warga.patung(d["warga"]))
 	Gabung.rapatkan(akar)
 	var nama := Label3D.new()
 	nama.text = String(d["nama"])

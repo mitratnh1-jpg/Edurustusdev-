@@ -7,15 +7,31 @@ const JENJANG := [
 	{"nama": "SMP", "ciri": "Paling cepat dan lincah", "warna": Color("f472b6"), "isi": ["kira", "bayu"]},
 	{"nama": "SMA/SMK", "ciri": "Berat dan stabil", "warna": Color("f87171"), "isi": ["arka", "laras"]},
 ]
+const AKHIRAN_KERUDUNG := "_k"
 const DATA := {
-	"rutu": {"nama": "RUTU", "jenis": "Laki-laki", "berdiri": "rutu_biru_berdiri", "kart": "rutu_biru", "kepala": false, "stat": "rutu", "nada": 1.0},
-	"tari": {"nama": "TARI", "jenis": "Perempuan", "berdiri": "rutu_biru_p_berdiri", "kart": "rutu_biru", "kepala": true, "stat": "rutu", "nada": 1.22},
-	"kira": {"nama": "KIRA", "jenis": "Perempuan", "berdiri": "rutu_pink_berdiri", "kart": "rutu_pink", "kepala": false, "stat": "kira", "nada": 1.2},
-	"bayu": {"nama": "BAYU", "jenis": "Laki-laki", "berdiri": "rutu_pink_l_berdiri", "kart": "rutu_pink", "kepala": true, "stat": "kira", "nada": 0.94},
-	"arka": {"nama": "ARKA", "jenis": "Laki-laki", "berdiri": "rutu_merah_berdiri", "kart": "rutu_merah", "kepala": false, "stat": "arka", "nada": 0.86},
-	"laras": {"nama": "LARAS", "jenis": "Perempuan", "berdiri": "rutu_merah_p_berdiri", "kart": "rutu_merah", "kepala": true, "stat": "arka", "nada": 1.1},
-	"dina": {"nama": "DINA", "jenis": "Perempuan", "berdiri": "rutu_pink_berdiri", "kart": "rutu_hijau", "kepala": false, "stat": "dina", "nada": 1.13},
+	"rutu": {"nama": "RUTU", "jenis": "Laki-laki", "jenjang": "sd", "kart": "rutu_biru", "stat": "rutu", "nada": 1.0},
+	"tari": {"nama": "TARI", "jenis": "Perempuan", "jenjang": "sd", "kart": "rutu_biru", "stat": "rutu", "nada": 1.22},
+	"tari_k": {"nama": "TARI", "jenis": "Perempuan", "jenjang": "sd", "kart": "rutu_biru", "stat": "rutu", "nada": 1.22},
+	"kira": {"nama": "KIRA", "jenis": "Perempuan", "jenjang": "smp", "kart": "rutu_pink", "stat": "kira", "nada": 1.2},
+	"kira_k": {"nama": "KIRA", "jenis": "Perempuan", "jenjang": "smp", "kart": "rutu_pink", "stat": "kira", "nada": 1.2},
+	"bayu": {"nama": "BAYU", "jenis": "Laki-laki", "jenjang": "smp", "kart": "rutu_pink", "stat": "kira", "nada": 0.94},
+	"arka": {"nama": "ARKA", "jenis": "Laki-laki", "jenjang": "sma", "kart": "rutu_merah", "stat": "arka", "nada": 0.86},
+	"laras": {"nama": "LARAS", "jenis": "Perempuan", "jenjang": "sma", "kart": "rutu_merah", "stat": "arka", "nada": 1.1},
+	"laras_k": {"nama": "LARAS", "jenis": "Perempuan", "jenjang": "sma", "kart": "rutu_merah", "stat": "arka", "nada": 1.1},
+	"dina": {"nama": "DINA", "jenis": "Perempuan", "jenjang": "smp", "kart": "rutu_hijau", "stat": "dina", "nada": 1.13},
 }
+
+static func bisa_kerudung(id: String) -> bool:
+	return DATA.has(polos(id) + AKHIRAN_KERUDUNG)
+
+static func berkerudung(id: String) -> bool:
+	return id.ends_with(AKHIRAN_KERUDUNG)
+
+static func polos(id: String) -> String:
+	return id.trim_suffix(AKHIRAN_KERUDUNG)
+
+static func dengan_kerudung(id: String, ya: bool) -> String:
+	return polos(id) + AKHIRAN_KERUDUNG if ya and bisa_kerudung(id) else polos(id)
 
 static func ada(id: String) -> bool:
 	return DATA.has(id)
@@ -28,6 +44,9 @@ static func ambil(id: String, kunci: String) -> Variant:
 
 static func nama(id: String) -> String:
 	return ambil(id, "nama")
+
+static func potret(id: String) -> Texture2D:
+	return load("res://assets/characters/%s-potret.webp" % sah(id))
 
 static func dasar(id: String) -> String:
 	return ambil(id, "stat")

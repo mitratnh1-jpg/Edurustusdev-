@@ -74,6 +74,8 @@ Perbedaan yang masih ada: ekor kuda pink lebih tinggi dan tegak dari gambar; ram
 
 ## Status di game
 
+**Kart** pink, merah, biru, dan hijau di halaman ini masih dipakai. **Pengemudi dan karakter berdiri** sudah diganti murid baru di [KARAKTER-MURID.md](KARAKTER-MURID.md); `tools/rapatkan_model.gd` melewati `DR_Driver`, kecuali untuk siluet bayangan kart. Tiga model berdiri lama disimpan di `tools/warga_asal/` sebagai bahan `tools/bangun_warga.gd` dan tidak ikut diekspor.
+
 Model pink, merah dan biru dipakai `KartRig` di Nusantara Greenway 3D (lihat `docs/GREENWAY-3D-TABRAKAN-SUARA-EKSPRESI.md`). Model ungu `rutu_kart.glb` belum dipakai di game.
 
 ## Versi berdiri untuk petualangan jalan kaki
@@ -110,6 +112,4 @@ Tiap jenjang punya dua karakter. Yang baru memakai palet dan badan pasangannya, 
 
 Pakai kode itu di `RUTU_KARAKTER`. `RUTU_LIHAT=face,f34` membatasi sudut yang dirender. `pemilih.py keluaran.png <tahap> <sudut,...> <karakter ...>` menyusun hasil render beberapa karakter berdampingan.
 
-Game hanya menyimpan versi berdiri dari ketiganya. Saat naik kart, `KartModel` mengambil kart pasangannya lalu menukar `DR_HeadPivot` dengan kepala dari versi berdiri. Cara ini menghemat unduhan karena badan dan kart sama persis.
-
-`potret.py` merender potret menu dan papan peringkat dari `k5_<kode>.blend` (320 px, lalu diperkecil ke 256 px WebP). `RUTU_HIJAU=1` dengan `RUTU_KARAKTER=pink` membuat potret DINA.
+Bagian ini catatan versi lama. Kepala, badan, dan potret di game sekarang berasal dari `tools/blender/murid/`.

@@ -10,9 +10,11 @@ MURID = {
     'kira': dict(nama='KIRA', jenjang='smp', jenis='p', kulit='EDC09A', rambut='33201A', ujung='6A4534', gaya='ekor', tas='D9488A', aksen='E8579A', sepatu='23262F', bahu=0.226, dada=0.165, bawahan='rok'),
     'arka': dict(nama='ARKA', jenjang='sma', jenis='l', kulit='C68F64', rambut='17110F', ujung='3A2C27', gaya='tekstur', tas='3A3F4B', aksen='D2412F', sepatu='1D2027', bahu=0.29, dada=0.2, bawahan='panjang'),
     'laras': dict(nama='LARAS', jenjang='sma', jenis='p', kulit='E2AE85', rambut='1B1312', ujung='43302A', gaya='panjang', tas='8A4B2E', aksen='D2412F', sepatu='1D2027', bahu=0.248, dada=0.178, bawahan='rok'),
+    'dina': dict(nama='DINA', jenjang='smp', jenis='p', kulit='D9A67C', rambut='1E1412', ujung='46302A', gaya='bob', tas='3F9E4D', aksen='7CC242', sepatu='23262F', bahu=0.226, dada=0.165, bawahan='rok'),
 }
 URUT = ['rutu', 'tari', 'bayu', 'kira', 'arka', 'laras']
 KERUDUNG = ['tari_k', 'kira_k', 'laras_k']
+PESAING = ['dina']
 
 
 RAMBUT = {'b': 'bob'}

@@ -425,15 +425,17 @@ func _buka_papan() -> void:
 		ui.tombol(Istilah.bab(id), _pergi.bind(id), "", kisi)
 	ui.tampil()
 
-func _buka_bengkel() -> void:
+func _buka_bengkel(kerudung := DaftarKarakter.berkerudung(petualangan.karakter)) -> void:
 	_panel("Bengkel")
 	ui.teks("Pilih penjelajah dan kart yang akan dipakai.")
+	ui.badan.add_child(Tema.sakelar_kerudung(kerudung, func(ya: bool) -> void: _buka_bengkel.call_deferred(ya)))
 	var kisi := ui.kisi(3)
 	for j: Dictionary in DaftarKarakter.JENJANG:
-		for id: String in j["isi"]:
+		for p: String in j["isi"]:
+			var id := DaftarKarakter.dengan_kerudung(p, kerudung)
 			var st := KartStats.dari_berkas("res://data/kart_stats/%s.json" % DaftarKarakter.dasar(id))
 			var b := ui.tombol("%s%s\nKecepatan %d  ·  Tarikan %d\nBelok %d" % [DaftarKarakter.nama(id), " (dipakai)" if id == petualangan.karakter else "", roundi(st.kecepatan_maks * 3.6), roundi(st.akselerasi), roundi(st.belok_maks * 10.0)], _pilih_karakter.bind(id), "TombolUtama" if id == petualangan.karakter else "", kisi)
-			b.icon = load("res://assets/characters/%s-potret.webp" % id)
+			b.icon = DaftarKarakter.potret(id)
 			b.custom_minimum_size = Vector2(0, 104)
 			b.add_theme_font_size_override("font_size", 18)
 			b.add_theme_constant_override("icon_max_width", 76)

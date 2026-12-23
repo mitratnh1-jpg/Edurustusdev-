@@ -1,6 +1,7 @@
 extends SceneTree
 
-const SUMBER := "res://assets/models/rapat/"
+const SUMBER := "res://tools/warga_asal/"
+const HASIL := "res://assets/models/rapat/"
 const DAFTAR := {"warga_l": "rutu_biru_berdiri", "warga_p": "rutu_merah_p_berdiri", "warga_l2": "rutu_pink_l_berdiri"}
 const SASARAN := 5200
 const SASARAN_LENGAN := 420
@@ -35,8 +36,8 @@ func _bangun(nama: String, asal: String) -> void:
 	l.owner = baru
 	var paket := PackedScene.new()
 	paket.pack(baru)
-	var galat := ResourceSaver.save(paket, SUMBER + nama + ".scn", ResourceSaver.FLAG_COMPRESS)
-	print("WARGA %s galat %d badan %d lengan %d ukuran %d" % [nama, galat, badan.mesh.get_faces().size() / 3, l.mesh.get_faces().size() / 3, FileAccess.get_file_as_bytes(SUMBER + nama + ".scn").size()])
+	var galat := ResourceSaver.save(paket, HASIL + nama + ".scn", ResourceSaver.FLAG_COMPRESS)
+	print("WARGA %s galat %d badan %d lengan %d ukuran %d" % [nama, galat, badan.mesh.get_faces().size() / 3, l.mesh.get_faces().size() / 3, FileAccess.get_file_as_bytes(HASIL + nama + ".scn").size()])
 	model.queue_free()
 	baru.queue_free()
 

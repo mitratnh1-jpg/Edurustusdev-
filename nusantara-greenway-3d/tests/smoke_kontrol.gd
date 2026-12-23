@@ -108,6 +108,9 @@ func _jalankan() -> void:
 	cek(fokus() == menu.kartu[1], "arah kanan pindah ke kartu kedua")
 	await sentuh()
 	cek(fokus() == null, "sentuhan menghilangkan bingkai fokus")
+	menu.tombol_kerudung.button_pressed = true
+	cek(menu.potret["tari"].texture == DaftarKarakter.potret("tari_k") and menu.potret["rutu"].texture == DaftarKarakter.potret("rutu"), "sakelar kerudung mengganti potret murid perempuan saja")
+	menu.tombol_kerudung.button_pressed = false
 	await ketuk(JOY_BUTTON_DPAD_LEFT)
 	await ketuk(JOY_BUTTON_DPAD_LEFT)
 	await jeda(30)

@@ -1,6 +1,6 @@
 # Sistem karakter murid Rutusdev Edu
 
-Rancangan karakter murid SD, SMP, dan SMA. Bentuknya asli, dibuat lewat kode Blender di `tools/blender/murid/`, tanpa aset pihak lain. **Belum dipasang di game.** Game masih memakai karakter di [BLENDER-RUTU-KART.md](BLENDER-RUTU-KART.md); penggantian menunggu persetujuan pemilik.
+Rancangan karakter murid SD, SMP, dan SMA. Bentuknya asli, dibuat lewat kode Blender di `tools/blender/murid/`, tanpa aset pihak lain. Keenam murid sudah menggantikan karakter lama di Ekspedisi Nusantara, baik di kart maupun saat berjalan kaki.
 
 ![Lembar desain karakter](img/karakter-murid.jpg)
 
@@ -16,6 +16,7 @@ Satu murid disusun berurutan: jenjang, jenis kelamin, rambut atau kerudung, lalu
 | `kira` | KIRA | SMP | ekor kuda | rok panjang biru tua |
 | `arka` | ARKA | SMA | tekstur atas | celana panjang abu-abu |
 | `laras` | LARAS | SMA | panjang, bando | rok panjang abu-abu |
+| `dina` | DINA | SMP | bob | rok panjang biru tua (hanya lawan balapan) |
 
 Akhiran `_k` berarti berkerudung dan berlengan panjang (`tari_k`, `kira_k`, `laras_k`). Akhiran `_b` berarti rambut bob. Keduanya pilihan tampilan untuk murid yang sama, bukan karakter baru.
 
@@ -50,18 +51,52 @@ Dari `tools/blender/murid/` (keluaran masuk ke `out/`, tidak ikut repo):
 | `MURID=rutu,tari xvfb-run -a blender -b -P lembar.py` | gambar untuk lembar desain |
 | `python3 lembar_html.py` | `out/lembar.html`, lalu difoto dengan Playwright |
 | `xvfb-run -a blender -b -P ekspor.py` | GLB ringan di `out/glb/` |
+| `xvfb-run -a blender -b -P potret_game.py` | potret 512 px di `out/potret/`, lalu dikecilkan ke 256 px di `assets/characters/` |
 
-## Uji di Godot 4.3
+## Di dalam game
 
-Sembilan GLB (enam murid dan tiga pilihan berkerudung) dimuat di Godot 4.3 dengan renderer Compatibility, lalu digerakkan dalam pose berdiri, berlari, dan duduk.
+![Murid di game](img/karakter-murid-game.jpg)
 
-- Nama dan urutan 44 tulang sama di semua GLB.
-- Yang tampil bersamaan 25.500 sampai 26.500 (berambut) atau sekitar 24.000 (berkerudung) segitiga per karakter, 1,3 sampai 1,4 MB per GLB sebelum dipadatkan, dan 12 sampai 14 kali gambar.
-- Rambut, seragam, kerudung, tas, dan tiap ekspresi adalah mesh terpisah sehingga bisa diganti atau dilepas.
+Setelah GLB dibuat ulang, jalankan dari `nusantara-greenway-3d/`:
 
-Yang belum selesai sebelum dipakai di game:
+`godot --headless --path . -s tools/bangun_murid.gd -- <folder out/glb>`
 
-- Karakter game sekarang 17.000 sampai 18.000 segitiga dan sekitar 0,4 MB. Model baru perlu diringankan lagi dan digabung bahannya.
-- `KarakterJalan`, `KartModel`, dan `WajahRutu` masih memakai susunan lama (`DR_Body`, `DR_Arm_L`, dan seterusnya), jadi perlu disesuaikan ke rangka.
-- Saat duduk, ujung sepatu masih menembus tepi depan rok.
-- Belum diukur di HP atau tablet.
+Hasilnya `assets/models/rapat/murid_<kode>.scn`, satu berkas per tampilan (440 sampai 510 KB):
+
+| Bagian | Isi |
+| --- | --- |
+| `Badan` | tubuh, seragam, rambut atau kerudung, dan tas dalam satu mesh dan satu bahan (`rutu.tres`) |
+| `Bayang` | mesh kasar 5.400 sampai 6.500 segitiga, hanya untuk bayangan. Tanpa ini tiap karakter digambar penuh lagi untuk bayangan |
+| `Kepala/Wajah_*` | tujuh wajah, hanya satu yang tampil |
+
+| Skrip | Tugas |
+| --- | --- |
+| `tubuh_murid.gd` (`TubuhMurid`) | memutar tulang: kaki, lengan, genggaman, rok, ayunan rambut, kerudung, dan tas |
+| `wajah_murid.gd` (`WajahMurid`) | memilih wajah, berkedip, melirik, menoleh |
+| `karakter_jalan.gd` | gerak jalan, lari, lompat, dayung, melambai, tersandung |
+| `kart_model.gd` | mendudukkan murid di kart; tangannya mengikuti putaran setir. Tas disembunyikan supaya tidak menembus kursi |
+| `daftar_karakter.gd` | nama, kart, data balap, dan pasangan berkerudung |
+
+- **Kerudung adalah pilihan tampilan.** Sakelar "Kerudung murid perempuan" ada di layar pemilihan dan di Bengkel kampung. Nama, kart, dan kemampuan tidak berubah. Pilihan tersimpan sebagai kode `tari_k`, `kira_k`, atau `laras_k`, jadi simpanan lama tetap terbaca.
+- **Arah permukaan.** `ekspor.py` menyeragamkan arah semua permukaan sebelum diringankan. Tanpa langkah itu rambut, rok, dan mulut terlihat berlubang.
+- **Rok punya lapisan dalam** di bagian bawah supaya tidak tembus pandang saat kaki terangkat.
+
+## Beban
+
+Diukur di komputer uji dengan GPU perangkat lunak, 915 x 412, dua kali tiap versi. Angka waktu hanya untuk membandingkan, bukan perkiraan FPS di HP.
+
+| Babak | Karakter lama | Karakter baru |
+| --- | --- | --- |
+| Balapan, 4 kart | 373 draw call, 318 ribu segitiga, 74 sampai 78 ms | 360 draw call, 330 ribu segitiga, 67 sampai 69 ms |
+| Jalan kaki | 234 draw call, 246 ribu segitiga, 61 sampai 64 ms | 225 draw call, 248 ribu segitiga, 59 sampai 61 ms |
+
+Satu karakter tampil dengan 15.300 sampai 16.500 segitiga termasuk wajah.
+
+## Yang diuji
+
+- `tests/smoke_karakter.gd`: model, potret, dan data tiap tampilan; kerudung bisa dipakai dan dilepas; lengan membuka saat melompat.
+- `tests/smoke_menapak.gd`: telapak kaki menempel tanah dan anak tangga.
+- `tests/smoke_kontrol.gd`: sakelar kerudung hanya mengganti potret murid perempuan.
+- Pose berdiri, lari, lompat, duduk mendayung, melambai, menoleh, dan menyetir diperiksa lewat gambar.
+
+Belum diukur di HP atau tablet sungguhan.

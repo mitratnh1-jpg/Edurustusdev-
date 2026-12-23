@@ -72,7 +72,7 @@ func _physics_process(dt: float) -> bool:
 		main.mulai_petualangan()
 	if tahap == 0 and main.karakter != null and main.karakter.is_physics_processing():
 		var k: KarakterJalan = main.karakter
-		cek(k.model != null and k.lengan.size() == 2 and k.kaki.size() == 2, "model berdiri dimuat dengan lengan dan kaki terpisah")
+		cek(k.tubuh != null and k.tubuh.rangka.get_bone_count() > 30 and k.tubuh.tempat_wajah.get_child_count() == 7, "model murid dimuat dengan rangka dan tujuh wajah")
 		cek(k.sheet == "kira", "karakter jalan sama dengan karakter yang dipilih")
 		var rig: KartRig = main.kart.visual
 		cek(rig.model == null or not rig.model.pengemudi.visible, "pengemudi di kart disembunyikan setelah turun")

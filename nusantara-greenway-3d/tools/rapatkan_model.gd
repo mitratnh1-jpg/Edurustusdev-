@@ -11,8 +11,6 @@ const HIJAU := {
 const LEMBUT := ["MAT_Skin", "MAT_Shirt", "MAT_Bottom", "MAT_Hair", "MAT_Sock", "MAT_Blush", "MAT_Tie"]
 const DAFTAR := [
 	["rutu_biru", "rutu_biru", {}], ["rutu_merah", "rutu_merah", {}], ["rutu_pink", "rutu_pink", {}], ["rutu_pink", "rutu_hijau", HIJAU],
-	["rutu_biru_p_berdiri", "rutu_biru_p_berdiri", {}], ["rutu_pink_l_berdiri", "rutu_pink_l_berdiri", {}], ["rutu_merah_p_berdiri", "rutu_merah_p_berdiri", {}],
-	["rutu_biru_berdiri", "rutu_biru_berdiri", {}], ["rutu_merah_berdiri", "rutu_merah_berdiri", {}], ["rutu_pink_berdiri", "rutu_pink_berdiri", {}],
 ]
 
 var bahan: ShaderMaterial
@@ -35,7 +33,7 @@ func _rapatkan(asal: String, nama: String, ganti: Dictionary) -> void:
 	_salin(akar, baru, baru, ganti)
 	var bayang := MeshInstance3D.new()
 	bayang.name = "Bayang"
-	bayang.mesh = _bayang(baru)
+	bayang.mesh = _bayang(akar)
 	bayang.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	baru.add_child(bayang)
 	bayang.owner = baru
@@ -86,7 +84,7 @@ func _bayang(akar: Node3D) -> ArrayMesh:
 
 func _salin(dari: Node, ke: Node, pemilik: Node, ganti: Dictionary) -> void:
 	for a in dari.get_children():
-		if not (a is Node3D):
+		if not (a is Node3D) or a.name == "DR_Driver":
 			continue
 		var n: Node3D
 		if a is MeshInstance3D:

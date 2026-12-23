@@ -5,6 +5,7 @@ uniform float tekuk = 0.0;
 uniform float sendi_y = -100.0;
 uniform float sendi_z = 0.0;
 uniform float lebar_sendi = 0.09;
+uniform vec2 lirik = vec2(0.0);
 
 varying float pancar;
 varying float bulu;
@@ -15,6 +16,7 @@ vec3 linear_dari_srgb(vec3 c) {
 }
 
 void vertex() {
+	VERTEX.xy += lirik * step(COLOR.a, 0.5);
 	if (tekuk != 0.0) {
 		float a = tekuk * smoothstep(sendi_y + lebar_sendi, sendi_y - lebar_sendi, VERTEX.y);
 		float c = cos(a);

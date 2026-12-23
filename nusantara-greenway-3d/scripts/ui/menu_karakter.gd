@@ -13,6 +13,9 @@ var ringkas := false
 var kartu: Array[Button] = []
 var tombol_lanjut: Button
 var tombol_batal: Button
+var tombol_kerudung: Button
+var kerudung := false
+var potret := {}
 
 func _enter_tree() -> void:
 	JedaWeb.kabari_menu(true)
@@ -55,9 +58,12 @@ func _ready() -> void:
 	baris.alignment = BoxContainer.ALIGNMENT_CENTER
 	baris.add_theme_constant_override("separation", 20)
 	kolom.add_child(baris)
+	var simpanan := Petualangan.muat()
+	kerudung = DaftarKarakter.berkerudung(simpanan.karakter)
 	for j: Dictionary in DaftarKarakter.JENJANG:
 		baris.add_child(_kelompok(j))
-	var simpanan := Petualangan.muat()
+	tombol_kerudung = Tema.sakelar_kerudung(kerudung, _atur_kerudung)
+	kolom.add_child(tombol_kerudung)
 	if simpanan.bisa_dilanjutkan():
 		var lanjut := Button.new()
 		lanjut.theme_type_variation = "TombolEmas"
@@ -141,6 +147,11 @@ func _tutup_konfirmasi() -> void:
 		konfirmasi.queue_free()
 		konfirmasi = null
 
+func _atur_kerudung(ya: bool) -> void:
+	kerudung = ya
+	for id: String in potret:
+		(potret[id] as TextureRect).texture = DaftarKarakter.potret(DaftarKarakter.dengan_kerudung(id, ya))
+
 func _teks(isi: String, ukuran: int, warna: Color) -> Label:
 	var l := Label.new()
 	l.text = isi
@@ -176,7 +187,7 @@ func _kartu(id: String, warna: Color) -> Button:
 	tombol.name = id.capitalize()
 	tombol.theme_type_variation = "TombolKartu"
 	tombol.custom_minimum_size = Vector2(LEBAR_KARTU, 184 if ringkas else 236)
-	tombol.pressed.connect(func() -> void: dipilih.emit(id))
+	tombol.pressed.connect(func() -> void: dipilih.emit(DaftarKarakter.dengan_kerudung(id, kerudung)))
 	Tema.hidupkan(tombol)
 	var isi := VBoxContainer.new()
 	isi.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -189,7 +200,8 @@ func _kartu(id: String, warna: Color) -> Button:
 	isi.add_theme_constant_override("separation", 0 if ringkas else 4)
 	tombol.add_child(isi)
 	var gambar := TextureRect.new()
-	gambar.texture = load("res://assets/characters/%s-potret.webp" % id)
+	gambar.texture = DaftarKarakter.potret(DaftarKarakter.dengan_kerudung(id, kerudung))
+	potret[id] = gambar
 	gambar.custom_minimum_size = Vector2.ONE * (104.0 if ringkas else 136.0)
 	gambar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gambar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

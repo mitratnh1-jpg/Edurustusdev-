@@ -125,17 +125,17 @@ def bangun(k, kep, nama):
             ri = (0.082 if p else 0.074) * E['iris'] * (1 - 0.06 * dw)
             kz = 0.90
             tua, muda, terang = lin('2A130B'), lin('5E3016'), lin('A8622E')
-            bag.append(B.kipas('i0', io, lingkar(io, ri * 1.0, tepi, kx=kz), 0.0075, tua, 'mata', 4, 0.003))
+            bag.append(B.kipas('i0', io, lingkar(io, ri * 1.0, tepi, kx=kz), 0.0075, tua, 'iris', 4, 0.003))
 
             def wi(x, z, f):
                 g = (z - io[1]) / ri
                 return campur(campur(muda, terang, halus(-g * 1.3 + 0.15)), tua, halus(g * 1.4 - 0.1))
-            bag.append(B.kipas('i1', io, lingkar(io, ri * 0.86, tepi, kx=kz), 0.0095, wi, 'mata', 7, 0.003))
-            bag.append(B.kipas('i2', io, lingkar(io, ri * 0.50, tepi, kx=kz), 0.0125, lin('0D0706'), 'mata', 4, 0.002))
+            bag.append(B.kipas('i1', io, lingkar(io, ri * 0.86, tepi, kx=kz), 0.0095, wi, 'iris', 7, 0.003))
+            bag.append(B.kipas('i2', io, lingkar(io, ri * 0.50, tepi, kx=kz), 0.0125, lin('0D0706'), 'iris', 4, 0.002))
             for hx, hz, hr in ((-0.024, 0.030, 0.0205), (0.026, -0.026, 0.0095)):
                 h0 = (io[0] + hx, io[1] + hz * E['buka'] * (0.75 if E['atas'] < 0.6 else 1))
                 if jarak_tepi(h0, 1.57, tepi) < 1 and jarak_tepi(h0, -1.57, tepi) < 1:
-                    bag.append(B.kipas('h', h0, lingkar(h0, hr, tepi, 20), 0.016, lin('FFFFFF'), 'mata', 2, 0.001))
+                    bag.append(B.kipas('h', h0, lingkar(h0, hr, tepi, 20), 0.016, lin('FFFFFF'), 'iris', 2, 0.001))
             N = len(tepi)
             ats = [tepi[i % N] for i in range(-1, N // 2 + 2)]
             if s > 0:
