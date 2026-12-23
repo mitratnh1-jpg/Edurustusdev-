@@ -228,9 +228,8 @@ func _buat_pegunungan() -> void:
 			continue
 		var o := {"pusat": p, "jari": jari, "tinggi": tinggi, "benih": benih}
 		if i == GUNUNG_TERJUN:
-			o["tinggi"] = 58.0
-			o["lembah"] = a + PI
-			gunung_terjun = {"pusat": p, "jari": jari, "tinggi": 58.0, "arah": -Vector3(cos(a), 0, sin(a))}
+			gunung_terjun = {"pusat": p, "jari": jari, "tinggi": 74.0, "arah": -Vector3(cos(a), 0, sin(a)), "benih": benih, "bertingkat": true, "rapat": GunungTerjun.JARANG}
+			continue
 		g.tambah(o)
 	var a_api := tengah + 0.32
 	var puncak := Vector3(cos(a_api) * 620.0, dasar_y - 3.0, sin(a_api) * 620.0)
@@ -294,20 +293,10 @@ func _cincin_bukit(st: SurfaceTool, rng: RandomNumberGenerator) -> void:
 func _buat_air_terjun() -> void:
 	if gunung_terjun.is_empty():
 		return
-	var arah: Vector3 = gunung_terjun["arah"]
-	var jalur := []
-	var lebar := []
-	for j in range(2, 11):
-		var t := float(j) / 12.0
-		var dalam := smoothstep(0.18, 0.5, t)
-		jalur.append(gunung_terjun["pusat"] + arah * float(gunung_terjun["jari"]) * t + Vector3.UP * (GunungNusantara.tinggi_lembah(gunung_terjun["tinggi"], t) + lerpf(0.7, 6.0, dalam)))
-		lebar.append(lerpf(1.4, 6.0, dalam))
-	var mi := MeshInstance3D.new()
-	mi.mesh = Rakit.pita_air(jalur, lebar, arah.cross(Vector3.UP).normalized())
-	mi.material_override = BahanAlam.air_terjun()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.name = "AirTerjunTeras"
-	add_child(mi)
+	var g := GunungTerjun.new()
+	g.name = "GunungTerjunTeras"
+	add_child(g)
+	g.bangun(gunung_terjun["pusat"], gunung_terjun["arah"], gunung_terjun)
 
 func _papan_nama(teks: String, t: Transform3D, ukuran := 64, warna := Color("b91c1c")) -> void:
 	for balik in [false, true]:

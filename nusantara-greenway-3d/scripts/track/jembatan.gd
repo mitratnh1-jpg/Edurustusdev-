@@ -11,7 +11,7 @@ const LEBAR_TEPIAN := 29.0
 const PANJANG_HULU := 300.0
 const LEBAR_HULU := 5.0
 const JARI_SUMBER := 85.0
-const TINGGI_SUMBER := 56.0
+const TINGGI_SUMBER := 64.0
 const MERAH := Color("d21f1f")
 const BETON := Color("c4c1b8")
 const BETON_GELAP := Color("8f8c85")
@@ -311,41 +311,11 @@ func _buat_hulu() -> void:
 	var keluar := Vector3(cos(lembah), 0, sin(lembah))
 	penanda["gunung_sumber"] = pusat
 	hindari.append(Vector3(pusat.x, pusat.z, JARI_SUMBER * 0.85))
-	if lingkungan != null:
-		var g := GunungNusantara.new()
-		g.name = "GunungSumber"
-		add_child(g)
-		g.tambah({"pusat": pusat, "jari": JARI_SUMBER, "tinggi": TINGGI_SUMBER, "benih": 4.4, "lembah": lembah, "sisi": 72, "cincin": 18})
-		g.selesai()
-	var anak := Rakit.baru()
-	var cincin := 12
-	var titik_alur: Array[Vector3] = []
-	for j in range(cincin, 5, -1):
-		var t := float(j) / float(cincin)
-		titik_alur.append(pusat + keluar * JARI_SUMBER * t + Vector3.UP * (GunungNusantara.tinggi_lembah(TINGGI_SUMBER, t) + 0.45))
-	var samping := keluar.cross(Vector3.UP).normalized()
-	for i in titik_alur.size() - 1:
-		var a := titik_alur[i]
-		var b := titik_alur[i + 1]
-		var wa := lerpf(LEBAR_HULU, 3.0, float(i) / float(titik_alur.size() - 1)) / 2.0
-		var wb := lerpf(LEBAR_HULU, 3.0, float(i + 1) / float(titik_alur.size() - 1)) / 2.0
-		Rakit.segi4(anak, a - samping * wa, b - samping * wb, b + samping * wb, a + samping * wa, Vector3.UP, Color.WHITE)
-	var m_anak := Rakit.pasang(self, anak, BahanAlam.sungai())
-	m_anak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var jalur_terjun := []
-	var lebar_terjun := []
-	for j in [2, 3, 4, 5, 6]:
-		var t := float(j) / float(cincin)
-		var dalam := smoothstep(0.18, 0.5, t)
-		jalur_terjun.append(pusat + keluar * JARI_SUMBER * t + Vector3.UP * (GunungNusantara.tinggi_lembah(TINGGI_SUMBER, t) + lerpf(0.7, 2.6, dalam)))
-		lebar_terjun.append(lerpf(1.2, 3.4, dalam))
-	var m_terjun := MeshInstance3D.new()
-	m_terjun.mesh = Rakit.pita_air(jalur_terjun, lebar_terjun, samping)
-	m_terjun.material_override = BahanAlam.air_terjun()
-	m_terjun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m_terjun.name = "AirTerjunHulu"
-	add_child(m_terjun)
-	penanda["mata_air"] = jalur_terjun[1]
+	var g := GunungTerjun.new()
+	g.name = "GunungSumber"
+	add_child(g)
+	g.bangun(pusat, keluar, {"jari": JARI_SUMBER, "tinggi": TINGGI_SUMBER, "benih": 4.4, "lebar_hulu": LEBAR_HULU})
+	penanda["mata_air"] = g.puncak_air()
 
 func _buat_laut() -> void:
 	var y := trek.tanah_y()

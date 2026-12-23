@@ -11,6 +11,7 @@ const RUAS_KOSONG := [[10.0, 32.0, 4.0], [54.0, 74.0, 5.5], [170.0, 186.0, 7.0],
 const LEBAR_DERMAGA := 3.2
 const PANJANG_LAUT_DERMAGA := 26.0
 const TINGGI_DEK := 1.0
+const MUKA_TEBING := 6.4
 const BATU := Color("8a8478")
 const LUMUT := Color("5f6f45")
 const SIAN := Color("5ee6e0")
@@ -170,6 +171,10 @@ func bangun(t: TrackBuilder, j: Jembatan, veg: Vegetasi, tepi: TepianSungai) -> 
 	_bangun_reruntuhan()
 	_bangun_gua()
 	_bangun_karang()
+	var ke_tebing := Vector3(puncak.x - (titik["kolam"] as Vector3).x, 0, puncak.z - (titik["kolam"] as Vector3).z).normalized()
+	for k in 3:
+		var qt: Vector3 = titik["kolam"] + ke_tebing * (9.0 + float(k) * 6.0)
+		kosong.append(Vector4(qt.x, 0, qt.z, 9.0))
 	_tanam(veg, tepi)
 	var laut := BahanAlam.laut()
 	laut.set_shader_parameter("pulau", Vector2(pusat.x, pusat.z))
@@ -526,51 +531,57 @@ func _bangun_prasasti() -> void:
 
 func _bangun_air_terjun() -> void:
 	var kolam: Vector3 = titik["kolam"]
+	var acak := RandomNumberGenerator.new()
+	acak.seed = 7272
 	var ke := Vector3(puncak.x - kolam.x, 0, puncak.z - kolam.z).normalized()
-	var atas := kolam + ke * 24.0
+	var kn := ke.cross(Vector3.UP).normalized()
 	var y_air := kolam.y + 0.45
-	var air := Rakit.baru()
-	var n := 24
-	for i in n:
-		var t0 := float(i) / float(n)
-		var t1 := float(i + 1) / float(n)
-		var a0 := Vector3(kolam.x + cos(TAU * t0) * 6.4, y_air, kolam.z + sin(TAU * t0) * 6.4)
-		var a1 := Vector3(kolam.x + cos(TAU * t1) * 6.4, y_air, kolam.z + sin(TAU * t1) * 6.4)
-		Rakit.segi3(air, Vector3(kolam.x, y_air, kolam.z), a1, a0, Vector3.UP, Color(0.25, 0.62, 0.6))
-	var mi := Rakit.pasang(self, air, BahanAlam.laut())
+	var bibir := kolam + ke * (MUKA_TEBING + 2.6)
+	var y_bibir := _tebing_terjun(kolam, ke, kn, acak)
+	var air := SurfaceTool.new()
+	air.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 24:
+		for s: float in [-1.0, float(i + 1), float(i)]:
+			var th := TAU * s / 24.0
+			var luar := Vector2.ZERO if s < 0.0 else Vector2(cos(th), sin(th))
+			air.set_normal(Vector3.UP)
+			air.set_uv(luar)
+			air.add_vertex(Vector3(kolam.x, y_air, kolam.z) + (kn * luar.x - ke * luar.y) * 6.6)
+	var mi := Rakit.pasang(self, air, BahanAlam.kolam_terjun())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "KolamAirTerjun"
-	var kn := ke.cross(Vector3.UP).normalized()
-	var langkah := 12
-	var jalur: Array[Vector3] = []
-	for i in langkah + 1:
-		var q := atas.lerp(kolam + ke * 4.5, float(i) / float(langkah))
-		jalur.append(Vector3(q.x, maxf(tinggi(q.x, q.z) + 0.5, y_air + 0.05), q.z))
-	var lebar := []
-	for i in langkah + 1:
-		lebar.append(lerpf(1.3, 2.1, float(i) / float(langkah)))
-	var mt := MeshInstance3D.new()
-	mt.mesh = Rakit.pita_air(jalur, lebar, kn)
-	mt.material_override = BahanAlam.air_terjun()
-	mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mt.name = "AirTerjunPulau"
-	add_child(mt)
+	var jatuh: Array[Vector3] = [Vector3(bibir.x, y_bibir + 0.12, bibir.z) + ke * 3.0, Vector3(bibir.x, y_bibir + 0.12, bibir.z)]
+	var lebar := [0.6, 0.75]
+	var kaki := kolam + ke * (MUKA_TEBING - 1.2)
+	for i in range(1, 9):
+		var t := float(i) / 8.0
+		var q := bibir.lerp(kaki, pow(t, 0.5))
+		jatuh.append(Vector3(q.x, lerpf(y_bibir, y_air + 0.05, t), q.z))
+		lebar.append(lerpf(0.8, 2.1, pow(t, 0.8)))
+	var untai: Array[Vector3] = []
+	var lebar_untai := []
+	for i in range(3, 10):
+		var t := float(i - 3) / 6.0
+		untai.append(jatuh[i] + kn * (lerpf(1.0, 2.3, pow(t, 0.6)) + 0.12 * sin(t * 9.0)) + ke * 0.3)
+		lebar_untai.append(lerpf(0.1, 0.34, t))
+	for a: Array in [[jatuh, lebar, "AirTerjunPulau"], [untai, lebar_untai, "UntaiAirTerjun"]]:
+		var mt := MeshInstance3D.new()
+		mt.mesh = Rakit.pita_air(a[0], a[1], kn)
+		mt.material_override = BahanAlam.air_terjun()
+		mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mt.name = a[2]
+		add_child(mt)
 	var st := Rakit.baru()
-	for i in 14:
-		var sudut := TAU * float(i) / 14.0
-		var q := kolam + Vector3(cos(sudut), 0, sin(sudut)) * rng.randf_range(6.6, 7.6)
-		Rakit.gumpal(st, Vector3(q.x, tinggi(q.x, q.z) + 0.1, q.z), Vector3(rng.randf_range(0.6, 1.1), rng.randf_range(0.4, 0.8), rng.randf_range(0.6, 1.1)), BATU.lerp(LUMUT, rng.randf() * 0.6), rng)
-	for i in jalur.size():
-		if i % 2 == 1:
-			continue
-		for s: float in [-1.0, 1.0]:
-			var q := jalur[i] + kn * s * rng.randf_range(2.4, 3.2)
-			Rakit.gumpal(st, Vector3(q.x, tinggi(q.x, q.z) + 0.3, q.z), Vector3.ONE * rng.randf_range(0.9, 1.6), BATU.darkened(0.1).lerp(LUMUT, 0.3), rng)
+	for i in 20:
+		var sudut := acak.randf() * TAU
+		var q := kolam + Vector3(cos(sudut), 0, sin(sudut)) * acak.randf_range(6.3, 7.9)
+		var besar := acak.randf_range(0.3, 1.0) * acak.randf_range(0.7, 1.2)
+		Rakit.gumpal(st, Vector3(q.x, tinggi(q.x, q.z) + besar * 0.1, q.z), Vector3(besar * acak.randf_range(0.9, 1.5), besar * 0.7, besar), BATU.lerp(LUMUT, acak.randf() * 0.6), acak)
 	Rakit.pasang(self, st, BahanAlam.batu(0.95))
 	var kabut := CPUParticles3D.new()
 	kabut.amount = 18
 	kabut.lifetime = 1.6
-	kabut.position = kolam + ke * 4.8 + Vector3.UP * 0.6
+	kabut.position = kaki + Vector3.UP * 0.7
 	kabut.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	kabut.emission_sphere_radius = 1.4
 	kabut.direction = Vector3.UP
@@ -583,7 +594,54 @@ func _bangun_air_terjun() -> void:
 	kabut.mesh = EfekBenturan.butiran(1.4, Color(1, 1, 1, 0.45))
 	kabut.visibility_aabb = AABB(Vector3(-6, -2, -6), Vector3(12, 8, 12))
 	add_child(kabut)
-	titik["air_terjun_atas"] = jalur[0]
+	titik["air_terjun_atas"] = jatuh[1]
+
+func _tebing_terjun(kolam: Vector3, ke: Vector3, kn: Vector3, acak: RandomNumberGenerator) -> float:
+	var kolom := 27
+	var baris := 15
+	var pos := PackedVector3Array()
+	var war := PackedColorArray()
+	var y_atas := 0.0
+	var sulur := Rakit.baru()
+	for j in baris:
+		for i in kolom:
+			var l := lerpf(-13.0, 13.0, float(i) / float(kolom - 1))
+			var muka := MUKA_TEBING - 1.3 * exp(-pow((absf(l) - 4.6) / 1.8, 2.0)) + 5.0 * smoothstep(5.5, 11.0, absf(l)) + 0.35 * sin(l * 2.3 + 1.0)
+			var s := muka + float(j) * 0.22 if j < 9 else muka + 1.76 + pow(float(j - 8) / 6.0, 1.3) * 16.0
+			var q := kolam + ke * s + kn * l
+			var dasar := tinggi(q.x, q.z)
+			var ujung := kolam + ke * (MUKA_TEBING + 17.0) + kn * l
+			var puncak_t := kolam.y + (tinggi(ujung.x, ujung.z) - kolam.y) * 0.82 + 0.5 * sin(l * 1.1 + 2.0) - 1.4 * exp(-pow(l / 1.3, 2.0))
+			var naik := pow(clampf(float(j) / 8.0, 0.0, 1.0), 0.85)
+			var bentuk := lerpf(kolam.y - 0.6, puncak_t, naik) + maxf(s - muka - 1.76, 0.0) * 0.12
+			var y := lerpf(dasar - 0.5, maxf(bentuk, dasar - 0.5), 1.0 - smoothstep(6.0, 12.5, absf(l)))
+			pos.append(Vector3(q.x, y, q.z) + ke * 0.3 * sin(float(j) * 1.9 + l * 1.3) * (1.0 if j < 8 else 0.0))
+			var basah := exp(-pow(l / 3.4, 2.0))
+			var hijau := smoothstep(0.72, 1.0, float(j) / 8.0) + 0.5 * smoothstep(4.0, 9.0, absf(l)) + 0.25 * sin(l * 1.7 + float(j) * 0.8)
+			var w := Color("6b5a44").lerp(Color("8f6f49"), 0.5 + 0.5 * sin(l * 0.9 + float(j) * 0.5)).lerp(Color("4d6f33"), clampf(hijau, 0.0, 1.0)).lerp(Color("2b2c27"), basah * 0.85)
+			war.append(w)
+			if i == kolom / 2 and j == 9:
+				y_atas = y
+			if j >= 3 and j <= 11 and absf(l) > 2.8 and absf(l) < 9.0 and acak.randf() < 0.42:
+				var besar := acak.randf_range(0.55, 1.25)
+				Rakit.rimbun(sulur, pos[pos.size() - 1] - ke * 0.1, Vector3(besar, besar * acak.randf_range(0.7, 1.4), besar), Color("4a8433").lerp(Color("6fa544"), acak.randf()), acak, 1.6, 4, 7, 7)
+	var faces := PackedVector3Array()
+	var st := Rakit.baru()
+	for j in baris - 1:
+		for i in kolom - 1:
+			var a := j * kolom + i
+			for t: Array in [[a, a + 1, a + kolom + 1], [a, a + kolom + 1, a + kolom]]:
+				for k: int in t:
+					st.set_color(war[k])
+					st.set_smooth_group(0)
+					st.add_vertex(pos[k])
+					faces.append(pos[k])
+	st.generate_normals()
+	var tebing := Rakit.pasang(self, st, BahanAlam.batu(0.9, true, 0.95))
+	tebing.name = "TebingAirTerjun"
+	Rakit.pasang(self, sulur, BahanAlam.vegetasi(false)).name = "SulurTebing"
+	_tabrak_cekung(faces)
+	return y_atas
 
 func _bangun_reruntuhan() -> void:
 	var st := Rakit.baru()

@@ -1,7 +1,6 @@
 class_name GunungNusantara
 extends Node3D
 
-const LEBAR_LEMBAH := 0.21
 const TITIK_PANDANG := [Vector3(300, 20, 0), Vector3(-300, 20, 0), Vector3(0, 20, 300), Vector3(0, 20, -260), Vector3(0, 60, 0)]
 const ABU := 1.0
 const SABANA := 0.5
@@ -22,12 +21,6 @@ func _init() -> void:
 
 static func profil_bukit(t: float) -> float:
 	return 0.35 * pow(1.0 - t, 1.6) + 0.65 * pow(cos(t * PI / 2.0), 2.0)
-
-static func _ambang_lembah(t: float) -> float:
-	return 1.0 - 0.65 * smoothstep(0.2, 0.5, t)
-
-static func tinggi_lembah(tinggi: float, t: float) -> float:
-	return tinggi * profil_bukit(t) * _ambang_lembah(t)
 
 static func _tinggi_api(a: float, t: float, o: Dictionary) -> float:
 	var bibir: float = o.get("bibir", 0.06)
@@ -61,10 +54,7 @@ func tambah(o: Dictionary) -> void:
 	var api: bool = o.get("api", false)
 	var puncak: float = o.get("puncak", HUTAN)
 	var dalam_alur: float = o.get("alur", 0.15)
-	var lembah: float = o.get("lembah", -100.0)
 	var belakang := atan2(pusat.z, pusat.x)
-	if lembah > -50.0:
-		belakang = lembah + PI
 	var ke_mata := -Vector3(pusat.x, 0, pusat.z).normalized()
 	var cahaya := (ke_mata.cross(Vector3.UP) * 0.8 + Vector3.UP * 0.6).normalized()
 	var awal := pos.size()
@@ -73,13 +63,12 @@ func tambah(o: Dictionary) -> void:
 		for s in sisi + 1:
 			var a := belakang + TAU * float(s) / float(sisi)
 			var g := _alur(a, t, b)
-			var f := exp(-pow(angle_difference(a, lembah) / LEBAR_LEMBAH, 2.0)) if lembah > -50.0 else 0.0
-			var tepi := 1.0 + (0.07 * sin(a * 3.0 + b) + 0.05 * sin(a * 7.0 + b * 2.3)) * t * (1.0 - f)
-			var h := _tinggi_api(a, t, o) if api else profil_bukit(t) * lerpf(1.0, _ambang_lembah(t), f)
+			var tepi := 1.0 + (0.07 * sin(a * 3.0 + b) + 0.05 * sin(a * 7.0 + b * 2.3)) * t
+			var h := _tinggi_api(a, t, o) if api else profil_bukit(t)
 			var kuat := smoothstep(0.02, 0.24, t) * (1.0 - smoothstep(0.5, 1.0, t))
-			h -= dalam_alur * kuat * (1.0 - f) * (0.62 * (1.0 - g.x) + 0.38 * (1.0 - g.y) * smoothstep(0.1, 0.4, t))
+			h -= dalam_alur * kuat * (0.62 * (1.0 - g.x) + 0.38 * (1.0 - g.y) * smoothstep(0.1, 0.4, t))
 			if not api:
-				h += 0.05 * sin(a * 2.0 + b) * smoothstep(0.0, 0.3, t) * (1.0 - t) * (1.0 - f)
+				h += 0.05 * sin(a * 2.0 + b) * smoothstep(0.0, 0.3, t) * (1.0 - t)
 			var p := pusat + Vector3(cos(a) * jari * t * tepi, 0, sin(a) * jari * t * tepi)
 			if api:
 				h *= clampf(-Jembatan.jarak_laut(p.x, p.z) / 90.0, 0.0, 1.0)
