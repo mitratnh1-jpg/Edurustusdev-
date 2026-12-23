@@ -28,7 +28,7 @@ interface Props {
   exitLabel?: string;
   game?: GameRecord;
   difficulty?: KartDifficulty;
-  onSubmitAnswer?: (missionId: string, answerIndex: number) => Promise<AnswerFeedback>;
+  onSubmitAnswer?: (missionId: string, answerIndex: number, ulang?: boolean) => Promise<AnswerFeedback>;
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete?: (snap: EngineSnapshot, maxScore: number) => void;
   holdPause?: boolean;
@@ -199,7 +199,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
                   completedRef.current = true;
                   const t = tallyRef.current;
                   t.elapsedSec = e.result.totalTime;
-                  awardXpOnce(`s:kart-finish:${gameId}`, 'skill', XP_RULES.areaComplete, { cleanRace: t.wrong <= 1 });
+                  awardXpOnce(`s:kart-finish:${gameId}`, 'skill', XP_RULES.misiSelesai, { cleanRace: t.wrong <= 1 });
                   callbacksRef.current.onComplete?.({ ...buildSnapshot(t, 'finished'), racePlace: e.result.place }, t.maxScore);
                 }
               }

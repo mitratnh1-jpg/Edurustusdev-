@@ -51,7 +51,7 @@ export const DIFFICULTY_OPTIONS: DifficultyOption[] = [
     id: 'easy',
     label: 'Mudah',
     englishLabel: 'Easy',
-    description: 'Tempo santai, waktu & nyawa ekstra, petunjuk tersedia.',
+    description: 'Tempo santai, waktu & energi ekstra, petunjuk tersedia.',
     accent: '#047857',
     badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-300',
   },
@@ -67,7 +67,7 @@ export const DIFFICULTY_OPTIONS: DifficultyOption[] = [
     id: 'hard',
     label: 'Sulit',
     englishLabel: 'Hard',
-    description: 'Tempo lebih cepat, waktu & nyawa ketat, tanpa petunjuk.',
+    description: 'Tempo lebih cepat, waktu & energi ketat, tanpa petunjuk.',
     accent: '#b45309',
     badgeClass: 'bg-amber-50 text-amber-950 border-amber-300',
   },
@@ -201,12 +201,12 @@ export function difficultySummaryForGenre(
 ): string {
   const p = getDifficultyProfile(level);
   if (genre === 'sort-match') {
-    return `Mode Timed: ${p.sortMatch.timedSeconds} detik · Mode Challenge: ${p.sortMatch.challengeLives} nyawa.`;
+    return `Mode Timed: ${p.sortMatch.timedSeconds} detik · Mode Challenge: ${p.sortMatch.challengeLives} energi.`;
   }
   if (genre === 'mystery-escape') {
     const lives = escapeLivesForDifficulty(baseEscapeLives, level);
     const hintText = p.mysteryEscape.showHints ? 'petunjuk tersedia' : 'tanpa petunjuk';
-    return `${lives} nyawa · ${hintText} · skor ulang ${Math.round(p.mysteryEscape.retryMultiplier * 100)}%.`;
+    return `${lives} energi · ${hintText} · skor ulang ${Math.round(p.mysteryEscape.retryMultiplier * 100)}%.`;
   }
   if (genre === 'quiz-racing') {
     const pace = level === 'easy' ? 'Santai' : level === 'hard' ? 'Cepat' : 'Standar';

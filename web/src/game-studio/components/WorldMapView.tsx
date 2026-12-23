@@ -749,7 +749,7 @@ export function WorldMapView({
           gameId={game.id}
           candidates={reviewCandidates}
           title="Pos Review Adaptif Kampanye"
-          subtitle="Ulas soal yang sempat keliru di peta petualangan untuk meraih XP Pengetahuan dan status Dikuasai."
+          subtitle="Ulas soal yang sempat keliru di peta petualangan agar statusnya naik menjadi Dikuasai."
           onComplete={() => setShowAdaptiveReview(false)}
           onSkip={() => setShowAdaptiveReview(false)}
         />

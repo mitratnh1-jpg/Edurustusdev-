@@ -99,7 +99,7 @@ interface QuizRacingGameProps {
   onDifficultyChange?: (level: DifficultyLevel) => void;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
   onToggleMute: () => void;
-  onSubmitAnswer?: (missionId: string, answerIndex: number) => Promise<AnswerFeedback>;
+  onSubmitAnswer?: (missionId: string, answerIndex: number, ulang?: boolean) => Promise<AnswerFeedback>;
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
@@ -1252,7 +1252,7 @@ export function QuizRacingGame({
             );
             if (driftEvent?.type === 'release') {
               recordDrift(raceStatsRef.current, driftEvent.perfect);
-              if (driftEvent.perfect) awardXpOnce(driftXpKey(game.id, zoneIdxRef.current), 'skill', XP_RULES.racingDriftSkill);
+              if (driftEvent.perfect) awardXpOnce(driftXpKey(game.id, 0), 'skill', XP_RULES.tantanganBonus);
               boostChargeRef.current = Math.min(3, +(boostChargeRef.current + driftEvent.charge * 0.6).toFixed(2));
               sound.boost();
               spawnTag(
@@ -1326,7 +1326,7 @@ export function QuizRacingGame({
           if (isChase && !r.overtaken && distRef.current > r.z + 60 && distRef.current > trackLength * 0.8) {
             r.overtaken = true;
             raceStatsRef.current.bossBeaten = true;
-            awardXpOnce(`s:race-boss:${game.id}`, 'skill', XP_RULES.racingBossSkill);
+            awardXpOnce(`s:race-boss:${game.id}`, 'skill', XP_RULES.tantanganBonus);
             const bonus = 50;
             scoreRef.current += bonus;
             setScore(scoreRef.current);
@@ -1438,7 +1438,6 @@ export function QuizRacingGame({
             boostChargeRef.current = Math.min(3, +(boostChargeRef.current + (star.kind === 'data' ? 0.3 : 0.25)).toFixed(2));
             sound.collect();
             vibrate(9);
-            awardXpOnce(`s:race-coin:${game.id}:${Math.round(star.z)}:${star.lane}`, 'skill', XP_RULES.secretCollect);
             const sx = pProj.left + (pProj.roadW / 3) * (star.lane + 0.5);
             const isData = star.kind === 'data';
             if (isData) raceStatsRef.current.bonusRoute++;
@@ -1484,16 +1483,15 @@ export function QuizRacingGame({
                   sound.boost();
                   if (nextStreak >= 2) sound.combo(nextStreak);
                   if (nextStreak === 3 || nextStreak % 5 === 0) sound.cheer();
-                  recordQuestionAttempt({
+                  const xp = recordQuestionAttempt({
                     gameId: game.id,
                     questionId: m.id,
                     category: m.category || m.title,
                     correct: true,
                   });
-                  awardXpOnce(`s:race-gate:${game.id}:${m.id}`, 'skill', XP_RULES.racingGateSkill);
                   spawnCheckpointBurst(pProj.centerX, playerY - 44 * vehScaleBase, dpr, false);
                   spawnTag(`BENAR +${m.points}`, pProj.centerX, playerY - 72 * vehScaleBase, '#a7f3d0');
-                  showDriveToast(true, `Gerbang ${i + 1} Benar!`, `+${m.points} poin · +100 Knowledge XP`);
+                  showDriveToast(true, `Gerbang ${i + 1} Benar!`, xp.knowledgeDelta > 0 ? `+${m.points} poin · +${xp.knowledgeDelta} XP Pengetahuan` : `+${m.points} poin`);
                 } else {
                   streakRef.current = 0;
                   setStreak(0);
@@ -1507,6 +1505,8 @@ export function QuizRacingGame({
                     questionId: m.id,
                     category: m.category || m.title,
                     correct: false,
+                    remedial: m,
+                    pilihan: optIdx,
                   });
                   const prevWrong = gateWrongCountsRef.current.get(m.id) || 0;
                   gateWrongCountsRef.current.set(m.id, prevWrong + 1);
@@ -2818,11 +2818,8 @@ export function QuizRacingGame({
       status: 'finished',
     };
     const finishMedal = medalFor(elapsedSec, timeTargets(trackLength, diffProfile.quizRacing.cruiseSpeed, handlingFor(vehicle).paceMult));
-    const medalFraction = medalXpFraction(finishMedal);
-    if (medalFraction > 0) {
-      awardXpOnce(`s:race-time-${finishMedal}:${game.id}`, 'skill', Math.round(XP_RULES.racingTimeSkill * medalFraction));
-    }
-    awardXpOnce(`s:race-finish:${game.id}`, 'skill', XP_RULES.areaComplete, { cleanRace: wrongCount <= 1 });
+    if (medalXpFraction(finishMedal) > 0) awardXpOnce(`s:race-time:${game.id}`, 'skill', XP_RULES.tantanganBonus);
+    awardXpOnce(`s:race-finish:${game.id}`, 'skill', XP_RULES.misiSelesai, { cleanRace: wrongCount <= 1 });
     onProgress?.(snap);
     onComplete(snap, maxScore);
   }, [phase]);
@@ -2865,8 +2862,9 @@ export function QuizRacingGame({
           questionId: activeMission.id,
           category: activeMission.category || activeMission.title,
           correct: res.correct,
+          remedial: res.remedial,
+          pilihan: idx,
         });
-        if (res.correct) awardXpOnce(`s:race-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.racingGateSkill);
         res.correct ? sound.boost() : sound.wrong();
       } catch (err) {
         setPickedIndex(null);
@@ -2884,8 +2882,9 @@ export function QuizRacingGame({
       questionId: activeMission.id,
       category: activeMission.category || activeMission.title,
       correct: ok,
+      remedial: activeMission,
+      pilihan: idx,
     });
-    if (ok) awardXpOnce(`s:race-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.racingGateSkill);
     setFeedback({
       missionId: activeMission.id,
       correct: ok,
@@ -3635,7 +3634,7 @@ export function QuizRacingGame({
                   onClick={continueRace}
                   className="gs-btn-primary px-6 py-2.5 text-sm font-extrabold min-h-[44px]"
                 >
-                  {feedback.correct ? 'Lanjut Balapan' : 'Mulai Pemulihan'}
+                  {feedback.correct ? 'Lanjut Balapan' : 'Periksa konsep dasar'}
                 </button>
               </div>
             )}
@@ -3833,8 +3832,8 @@ export function QuizRacingGame({
           gameId={game.id}
           missedMission={recoveryMission}
           allMissions={missions}
-          apiMode={Boolean(onSubmitAnswer)}
-          contextLabel={recoveryGateIdx >= 0 ? `Recovery Zone · Gerbang ${recoveryGateIdx + 1}` : 'Recovery Zone'}
+          periksaUlang={onSubmitAnswer ? (id, i) => onSubmitAnswer(id, i, true) : undefined}
+          contextLabel={recoveryGateIdx >= 0 ? `Momentum ditahan · Gerbang ${recoveryGateIdx + 1}` : 'Momentum ditahan'}
           onRecovered={() => {
             const recoveredId = recoveryMission.id;
             gateOutcomeRef.current.set(recoveredId, 'ok');
@@ -3845,7 +3844,7 @@ export function QuizRacingGame({
             sound.boost();
             setRecoveryMission(null);
             setRecoveryGateIdx(-1);
-            showDriveToast(true, 'Momentum Pulih!', 'Gerbang terbuka & turbo pemulihan aktif');
+            showDriveToast(true, 'Momentum Pulih!', 'Pemahaman diperkuat. Turbo aktif lagi.');
             if (onSubmitAnswer) {
               const nextDone = answeredRef.current + 1;
               answeredRef.current = nextDone;

@@ -559,6 +559,32 @@ r = await call(`/api/game/solo/${islandSessionId}/progress`, {
 j = await r.json();
 ok(r.status === 200 && j.score === 100 && j.feedback?.correct === true, 'mystery-island-3d memvalidasi checkpoint di server');
 
+{
+  const bantu = { prompt: 'Tiga ditambah satu?', options: ['<b>4</b>', '', '3'], correctIndex: 0 };
+  const isi = sampleGamePayload('Remedial server');
+  isi.config.missions[0] = { ...isi.config.missions[0], prasyarat: bantu, penjelasan: 'Menjumlahkan berarti <script>menggabungkan</script> dua bilangan.', penguatan: { prompt: 'Rusak', options: ['satu'], correctIndex: 3 } };
+  let q = await call('/api/game/games', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(isi) });
+  let d = await q.json();
+  const idGame = d.game?.id || d.id;
+  q = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ gameId: idGame }) });
+  d = await q.json();
+  ok(q.status === 201 && !('prasyarat' in d.config.missions[0]) && !('penjelasan' in d.config.missions[0]) && !('penguatan' in d.config.missions[0]), 'bahan remedial tidak dikirim bersama soal');
+  const sid = d.sessionId;
+  const kirim = async body => { const x = await call(`/api/game/solo/${sid}/progress`, { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(body) }); return { st: x.status, j: await x.json() }; };
+  let h = await kirim({ type: 'answer', missionId: 'm1', answerIndex: 1, ulang: true });
+  ok(h.st === 400 || h.st === 409, 'mencoba ulang ditolak sebelum soal pernah dijawab');
+  h = await kirim({ type: 'answer', missionId: 'm1', answerIndex: 0 });
+  ok(h.st === 200 && h.j.feedback.correct === false && h.j.feedback.correctIndex === -1 && h.j.feedback.explanation === '', 'jawaban keliru tidak membuka kunci dan pembahasan');
+  ok(h.j.feedback.remedial?.prasyarat?.options.length === 2 && h.j.feedback.remedial.prasyarat.correctIndex === 0 && h.j.feedback.remedial.penjelasan.length > 0 && !h.j.feedback.remedial.penguatan, 'bahan remedial dikirim setelah keliru, soal bantu yang rusak dibuang');
+  const skor = h.j.score;
+  h = await kirim({ type: 'answer', missionId: 'm1', answerIndex: 2, ulang: true });
+  ok(h.st === 200 && h.j.feedback.correct === false && h.j.feedback.correctIndex === -1 && h.j.score === skor, 'coba ulang yang keliru tetap tidak membuka kunci');
+  h = await kirim({ type: 'answer', missionId: 'm1', answerIndex: 1, ulang: true });
+  ok(h.st === 200 && h.j.feedback.correct === true && h.j.feedback.correctIndex === 1 && h.j.feedback.pointsEarned === 0 && h.j.score === skor, 'coba ulang yang benar membuka gerbang tanpa mengubah nilai guru');
+  h = await kirim({ type: 'answer', missionId: 'm1', answerIndex: 1 });
+  ok(h.j.score === skor, 'jawaban kedua tanpa tanda ulang tidak menambah skor');
+}
+
 const campMission = (id, title, category, correctIndex = 0) => ({ id, title, category, kind: 'mcq', prompt: `Konsep ${title} termasuk kelompok apa?`, options: ['A', 'B', 'C', 'D'], correctIndex, points: 100, explanation: `${title} termasuk ${category}.`, x: 480, y: 520 });
 const campaignPayload = (title, levelGenres) => ({
   template_id: 'tpl-hutan',

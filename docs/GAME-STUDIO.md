@@ -64,12 +64,12 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 ## Rancang cepat dari materi
 
 - Di Editor jalur Isi prompt (`RancangMateri.tsx`, `materiMarkdown.ts`): guru mengisi mata pelajaran, kelas, materi, dan jumlah soal, menyalin prompt AI, lalu menempel jawaban AI atau menulis Markdown sendiri dan menekan **Terapkan ke game**.
-- Format: `# Judul`, `Mapel:`, `Kelas:`, `## Soal` dengan `1. pertanyaan`, `- [x] benar`, `- [ ] pilihan`, `> Pembahasan:`, `> Petunjuk:`, serta `## Kelompok` dengan `### Nama kelompok` dan `- item` untuk Sort & Match. Parser hanya membaca teks (tag HTML dibuang, panjang dipotong, maks. 20 soal, 6 kelompok, 30 kartu) dan memberi peringatan bila format kurang tepat.
+- Format: `# Judul`, `Mapel:`, `Kelas:`, `## Soal` dengan `1. pertanyaan`, `- [x] benar`, `- [ ] pilihan`, `> Pembahasan:`, `> Petunjuk:`, bantuan belajar opsional (`> Prasyarat:`, `> Penjelasan konsep:`, `> Penguatan:`, lihat `docs/ATURAN-BELAJAR.md`), serta `## Kelompok` dengan `### Nama kelompok` dan `- item` untuk Sort & Match. Parser hanya membaca teks (tag HTML dibuang, panjang dipotong, maks. 20 soal, 6 kelompok, 30 kartu) dan memberi peringatan bila format kurang tepat.
 
 ## Petualangan Dunia dan Mystery Escape baru
 
 - Kartu **Petualangan Dunia** di Pilih Game (Free, PRO Terbatas, dan PRO; level mengikuti genre paket) menggabungkan beberapa game menjadi peta dunia: dunia, level, bintang, lencana, dan Misi Terakhir. Konfigurasinya disimpan di `config.campaign` pada `edu_games.config_json`, jadi tanpa migrasi D1. Tiap level memakai ulang game yang sudah ada (`buildLevelGameRecord`), dan progres tampilan murid ada di `localStorage`.
-- Mystery Escape kini punya lima ruang bertema, inventaris, benda tersembunyi, teka-teki, Pemulihan Konsep (jawaban salah tidak membuka kunci), XP Pengetahuan dan XP Keterampilan, karakter laki-laki atau perempuan dengan kemampuan sama, serta progres yang bertahan setelah muat ulang.
+- Mystery Escape kini punya lima ruang bertema, inventaris, benda tersembunyi, teka-teki, energi yang habis membuka bantuan belajar (bukan game over; lihat `docs/ATURAN-BELAJAR.md`), XP Pengetahuan dan XP Keterampilan, karakter laki-laki atau perempuan dengan kemampuan sama, serta progres yang bertahan setelah muat ulang.
 - Prompt AI di Rancang Cepat kini per alur game dan tegas: AI diminta membalas Markdown saja, tanpa pengantar atau penutup, dan ditutup `## Selesai`, sehingga siap salin tempel. Penguraian tetap menerima jawaban AI yang kurang patuh.
 - Nilai tautan tugas bisa dimasukkan ke kolom nilai Hadir (lihat bagian berikut).
 - Rincian: `docs/GAME-WORLD-SYSTEM.md`. Acuan standar kualitas: `docs/REFERENSI-GAME-STUDIO.md`.

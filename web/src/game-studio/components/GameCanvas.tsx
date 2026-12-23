@@ -40,6 +40,7 @@ import {
   recordQuestionAttempt,
   XP_RULES,
 } from '../masteryEngine';
+import { bacaRemedial } from '../remedial';
 import { DualXpBadge } from './MasteryBadges';
 import { AdaptiveReviewModal } from './AdaptiveReviewModal';
 import { RecoveryChallengePanel } from './RecoveryChallengePanel';
@@ -126,7 +127,7 @@ interface GameCanvasProps {
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
   onToggleMute: () => void;
   onAvatarChange?: (avatar: AvatarId) => void;
-  onSubmitAnswer?: (missionId: string, answerIndex: number) => Promise<AnswerFeedback>;
+  onSubmitAnswer?: (missionId: string, answerIndex: number, ulang?: boolean) => Promise<AnswerFeedback>;
   onStarCollect?: (starsCount: number) => void;
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
@@ -330,6 +331,10 @@ export function GameCanvas({
       onOpenMission: mission => {
         clearAllPointers();
         dismissTutorial();
+        if (bacaRemedial(game.id, mission.id) && !getMasteryState().practiceMode) {
+          setRecoveryMission(mission);
+          return;
+        }
         setActiveMission(mission);
         setShowHint(false);
         setHintLevel(0);
@@ -339,7 +344,6 @@ export function GameCanvas({
       },
       onStarCollect: starsCollected => {
         vibrate(14);
-        awardXpOnce(`s:adv-star:${game.id}:${starsCollected}`, 'skill', XP_RULES.secretCollect);
         starCbRef.current?.(starsCollected);
         if (engine) progressCbRef.current?.(engine.getSnapshot());
       },
@@ -348,7 +352,7 @@ export function GameCanvas({
       },
       onSkillEvent: (kind, id, message) => {
         vibrate(18);
-        const pts = kind === 'puzzle' ? XP_RULES.puzzleComplete : XP_RULES.secretCollect;
+        const pts = kind === 'puzzle' ? XP_RULES.tantanganBonus : XP_RULES.rahasiaEdukatif;
         awardXpOnce(`s:adv-${kind}:${game.id}:${id}`, 'skill', pts);
         showStoryBanner(message, 'clue');
         if (engine) progressCbRef.current?.(engine.getSnapshot());
@@ -356,7 +360,7 @@ export function GameCanvas({
       onFinish: finalSnap => {
         clearAllPointers();
         vibrate([30, 40, 60]);
-        awardXpOnce(`s:adv-finish:${game.id}`, 'skill', XP_RULES.areaComplete);
+        awardXpOnce(`s:adv-finish:${game.id}`, 'skill', XP_RULES.misiSelesai);
         const candidates = pickAdaptiveReviewCandidates(game.id, game.config.missions, 2);
         if (candidates.length > 0) {
           setPendingFinalSnap(finalSnap);
@@ -551,8 +555,9 @@ export function GameCanvas({
           category: activeMission.category || activeMission.title,
           correct: res.correct,
           hintLevel,
+          remedial: res.remedial,
+          pilihan: idx,
         });
-        if (res.correct) awardXpOnce(`s:adv-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.puzzleComplete);
         vibrate(res.correct ? [18, 28, 30] : 40);
       } catch (err) {
         setPickedIndex(null);
@@ -576,8 +581,9 @@ export function GameCanvas({
       category: activeMission.category || activeMission.title,
       correct: ok,
       hintLevel,
+      remedial: activeMission,
+      pilihan: idx,
     });
-    if (ok) awardXpOnce(`s:adv-gate:${game.id}:${activeMission.id}`, 'skill', XP_RULES.puzzleComplete);
     vibrate(ok ? [18, 28, 30] : 40);
     if (!ok) {
       setRetryCounts(prev => ({ ...prev, [activeMission.id]: prevTries + 1 }));
@@ -1291,7 +1297,7 @@ export function GameCanvas({
                     onClick={retryMissionLocal}
                     className="gs-btn-primary px-5 py-2 text-sm"
                   >
-                    {getMasteryState().practiceMode ? 'Coba lagi' : 'Mulai Pemulihan'}
+                    {getMasteryState().practiceMode ? 'Coba lagi' : 'Periksa konsep dasar'}
                   </button>
                 </>
               )}
@@ -1301,7 +1307,7 @@ export function GameCanvas({
                   onClick={continueAfterMission}
                   className="gs-btn-primary px-5 py-2 text-sm"
                 >
-                  {feedback.correct ? 'Lanjutkan petualangan' : 'Mulai Pemulihan'}
+                  {feedback.correct ? 'Lanjutkan petualangan' : 'Periksa konsep dasar'}
                 </button>
               )}
             </div>
@@ -1370,7 +1376,7 @@ export function GameCanvas({
           gameId={game.id}
           missedMission={recoveryMission}
           allMissions={game.config.missions}
-          apiMode={Boolean(onSubmitAnswer)}
+          periksaUlang={onSubmitAnswer ? (id, i) => onSubmitAnswer(id, i, true) : undefined}
           contextLabel={`Gerbang Terkunci · ${recoveryMission.title}`}
           onRecovered={() => {
             const m = recoveryMission;
@@ -1383,7 +1389,7 @@ export function GameCanvas({
             }
             const current = engineRef.current?.getSnapshot();
             if (current) progressCbRef.current?.(current);
-            showStoryBanner('Gerbang terbuka! Pemahaman berhasil dipulihkan.', 'clue');
+            showStoryBanner('Gerbang terbuka! Pemahaman diperkuat.', 'clue');
           }}
           onCancel={() => {
             engineRef.current?.closeMissionWithoutAnswer();
@@ -1396,9 +1402,9 @@ export function GameCanvas({
         <AdaptiveReviewModal
           gameId={game.id}
           candidates={reviewCandidates}
-          apiMode={Boolean(onSubmitAnswer)}
+          periksaUlang={onSubmitAnswer ? (id, i) => onSubmitAnswer(id, i, true) : undefined}
           title="Pos Review Adaptif Sebelum Gerbang Akhir"
-          subtitle="Tuntaskan review singkat soal yang pernah keliru untuk meraih +70 Knowledge XP dan status Mastered."
+          subtitle="Ulas singkat soal yang pernah keliru agar statusnya naik menjadi Dikuasai."
           onComplete={() => {
             const finalSnap = pendingFinalSnap;
             setReviewCandidates([]);

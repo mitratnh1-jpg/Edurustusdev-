@@ -69,7 +69,7 @@ export function DualXpBadge({ compact = false }: { compact?: boolean }) {
               Level {lvl.level} · {lvl.title}
             </p>
             <p className="text-[11px] font-semibold text-slate-600 tabular-nums">
-              {totalXp} Total XP ({lvl.currentLevelXp}/{lvl.nextLevelXp} ke Lv.{lvl.level + 1})
+              {totalXp} XP {lvl.nextLevelXp > 0 ? `(${lvl.currentLevelXp}/${lvl.nextLevelXp} ke Lv.${lvl.level + 1})` : '(level tertinggi)'}
             </p>
           </div>
         </div>

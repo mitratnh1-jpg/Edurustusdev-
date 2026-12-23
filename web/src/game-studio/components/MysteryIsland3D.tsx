@@ -80,7 +80,6 @@ import {
   jejakCahaya,
   keadaanAwal,
   kemajuanTeka,
-  levelDari,
   pulihkanTeka,
   putarArca,
   putarCermin,
@@ -103,6 +102,10 @@ import {
 } from '../engine3d/fisikaPulau';
 import { buatAnimator } from '../engine3d/animasiPenjelajah';
 import { SENSITIVITAS, bacaPengaturanKamera, simpanPengaturanKamera, type PengaturanKamera } from '../engine3d/pengaturanKamera';
+import { awardXpOnce, computeLevelInfo, getMasteryState, recordQuestionAttempt, XP_RULES } from '../masteryEngine';
+import { useMasteryState } from './MasteryBadges';
+import { bacaRemedial } from '../remedial';
+import { RecoveryChallengePanel } from './RecoveryChallengePanel';
 import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, Mission } from '../types';
 
 interface MysteryIsland3DProps {
@@ -116,7 +119,7 @@ interface MysteryIsland3DProps {
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
   onToggleMute: () => void;
   onAvatarChange?: (avatar: AvatarId) => void;
-  onSubmitAnswer?: (missionId: string, answerIndex: number) => Promise<AnswerFeedback>;
+  onSubmitAnswer?: (missionId: string, answerIndex: number, ulang?: boolean) => Promise<AnswerFeedback>;
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
@@ -237,6 +240,9 @@ export function MysteryIsland3D({
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [perkuat, setPerkuat] = useState<Mission | null>(null);
+  const mastery = useMasteryState();
+  const tingkat = computeLevelInfo(mastery.knowledgeXp + mastery.skillXp);
   const [submitErr, setSubmitErr] = useState('');
   const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
   const [bannerMsg, setBannerMsg] = useState('');
@@ -281,7 +287,7 @@ export function MysteryIsland3D({
   solvedRef.current = solvedMap;
   pausedRef.current = paused;
   finishedRef.current = finished;
-  const tertutup = Boolean(activeMission || dialog || jurnal || ulasan);
+  const tertutup = Boolean(activeMission || perkuat || dialog || jurnal || ulasan);
   modalOpenRef.current = tertutup;
   qualityRef.current = quality;
   avatarRef.current = avatarId;
@@ -305,7 +311,8 @@ export function MysteryIsland3D({
     bannerTimerRef.current = window.setTimeout(() => setBannerMsg(''), 1800 + msg.length * 32);
   }
 
-  function catat(xp: number, pesan: string, ubah?: (k: KoleksiPulau) => void) {
+  function catat(xp: number, pesan: string, ubah?: (k: KoleksiPulau) => void, hadiah?: { id: string; xp: number }) {
+    const dapat = hadiah ? awardXpOnce(`s:pulau-${hadiah.id}:${game.id}`, 'skill', hadiah.xp) : null;
     const k = petRef.current as KeadaanPetualangan;
     const lama = koleksiRef.current;
     const baru: KoleksiPulau = { ...lama, xp: lama.xp + xp, lencana: [...lama.lencana], satwa: [...lama.satwa], rahasia: [...lama.rahasia], artefak: [...lama.artefak], sesi: { game: game.id, teka: [...k.teka] } };
@@ -320,11 +327,10 @@ export function MysteryIsland3D({
     setKoleksi(baru);
     simpanKoleksi(baru);
     setVersi(v => v + 1);
-    const naik = levelDari(baru.xp);
     const teks = [
       pesan,
-      xp > 0 ? `+${xp} XP jelajah` : '',
-      naik.level > levelDari(lama.xp).level ? `Naik ke level ${naik.level}: ${naik.gelar}` : '',
+      dapat && dapat.totalDelta > 0 ? `+${dapat.totalDelta} XP` : '',
+      dapat?.leveledUp ? `Naik ke level ${dapat.newLevel}` : '',
       lencanaBaru.length ? `Lencana ${lencanaBaru.map(l => l.nama).join(', ')}` : '',
     ].filter(Boolean).join(' · ');
     if (teks) showBanner(teks);
@@ -346,7 +352,7 @@ export function MysteryIsland3D({
     reactionRef.current = { kind: 'celebrate', until: performance.now() + 1650 };
     const sisa = zones[bab].missions.filter(m => !solvedRef.current[m.id]).length;
     const berikut = KAWASAN[bab + 1];
-    catat(60, `${JUDUL_TEKA[bab]}: berhasil`, b => { b.artefak[bab] = true; });
+    catat(60, `${JUDUL_TEKA[bab]}: berhasil`, b => { b.artefak[bab] = true; }, { id: `teka-${bab}`, xp: XP_RULES.tantanganBonus });
     bukaDialog(ARTEFAK[bab].nama, 'Artefak ditemukan', [
       ARTEFAK[bab].cerita,
       sisa > 0
@@ -419,12 +425,12 @@ export function MysteryIsland3D({
     } else if (jenis === 'rahasia') {
       k.rahasia = k.rahasia.map((v, n) => v || n === i);
       sound.star();
-      catat(40, 'Tempat rahasia ditemukan', b => { b.rahasia[i] = true; });
+      catat(40, 'Tempat rahasia ditemukan', b => { b.rahasia[i] = true; }, { id: `rahasia-${i}`, xp: XP_RULES.rahasiaEdukatif });
       bukaDialog(HARTA_RAHASIA[i].nama, 'Tempat rahasia', [HARTA_RAHASIA[i].cerita]);
     } else if (jenis === 'amati') {
       k.satwa = k.satwa.map((v, n) => v || n === i);
       sound.collect();
-      catat(20, `${SATWA[i].nama} tercatat di jurnal`, b => { b.satwa[i] = true; });
+      catat(20, `${SATWA[i].nama} tercatat di jurnal`, b => { b.satwa[i] = true; }, { id: `satwa-${i}`, xp: XP_RULES.rahasiaEdukatif });
       bukaDialog(SATWA[i].nama, 'Satwa Nusantara', [SATWA[i].cerita]);
     } else if (jenis === 'peti') {
       adeganRef.current?.kembalikanPeti();
@@ -1142,6 +1148,10 @@ export function MysteryIsland3D({
   }, [layout, zones, restartKey, game.config.missions.length]);
 
   function openCheckpoint(m: Mission) {
+    if (!getMasteryState().practiceMode && bacaRemedial(game.id, m.id)) {
+      setPerkuat(m);
+      return;
+    }
     setActiveMission(m);
     setPickedIndex(null);
     setShowHint(false);
@@ -1171,8 +1181,45 @@ export function MysteryIsland3D({
     setFinished(true);
     setActiveMission(null);
     sound.win();
-    catat(120, 'Ekspedisi tuntas');
+    catat(120, 'Misi selesai', undefined, { id: 'tuntas', xp: XP_RULES.misiSelesai });
     onCompleteRef.current(makeSnap('finished'), maxScore);
+  }
+
+  function simpanUlasan(id: string, kunci: number) {
+    kunciUlasRef.current[id] = kunci;
+    const cp = layout.checkpoints.find(c => c.mission.id === id);
+    if (cp) catatKeliru(pet, id, cp.z);
+  }
+
+  function bukaPos(id: string, nextScore: number, nextCorrect: number, nextWrong: number, poin: number) {
+    const nextSolved = { ...solvedRef.current, [id]: true };
+    const nextUnlocked = babTerbuka(zones, nextSolved, pet.teka);
+    const terbuka = nextUnlocked > unlockedZones ? `Gerbang menuju ${KAWASAN[nextUnlocked - 1].tempat} terbuka!` : '';
+    setScore(nextScore);
+    setCorrectCount(nextCorrect);
+    setSolvedMap(nextSolved);
+    if (terbuka) {
+      sound.unlock();
+      showBanner(terbuka);
+    }
+    onProgressRef.current?.(makeSnap('mission', nextScore, nextCorrect, nextWrong, Object.keys(nextSolved).length));
+    if (poin > 0) catat(poin, terbuka);
+  }
+
+  function mulaiPerkuat() {
+    const m = activeMission;
+    setActiveMission(null);
+    setFeedback(null);
+    setPickedIndex(null);
+    setPerkuat(m);
+  }
+
+  function selesaiPerkuat(m: Mission, kunci: number) {
+    setPerkuat(null);
+    simpanUlasan(m.id, kunci);
+    reactionRef.current = { kind: 'celebrate', until: performance.now() + 1650 };
+    const poin = onSubmitAnswer ? 0 : Math.max(40, Math.round(m.points * diffProfile.retryMultiplier));
+    bukaPos(m.id, scoreRef.current + poin, correctRef.current + (onSubmitAnswer ? 0 : 1), wrongRef.current, 15);
   }
 
   async function handleAnswer(idx: number) {
@@ -1202,43 +1249,35 @@ export function MysteryIsland3D({
         };
       }
       setFeedback(fb);
-      if (!fb.correct) {
-        const cp = layout.checkpoints.find(c => c.mission.id === activeMission.id);
-        if (fb.correctIndex >= 0) kunciUlasRef.current[activeMission.id] = fb.correctIndex;
-        if (cp && fb.correctIndex >= 0) catatKeliru(pet, activeMission.id, cp.z);
-      }
+      recordQuestionAttempt({
+        gameId: game.id,
+        questionId: activeMission.id,
+        category: activeMission.category || activeMission.title,
+        correct: fb.correct,
+        remedial: fb.remedial || activeMission,
+        pilihan: idx,
+      });
+      if (!fb.correct && fb.correctIndex >= 0) simpanUlasan(activeMission.id, fb.correctIndex);
 
-      if (!onSubmitAnswer && !fb.correct) {
+      if (!fb.correct && (allowRestart || !getMasteryState().practiceMode)) {
         const nextWrong = wrongRef.current + 1;
         setRetryCounts(prev => ({ ...prev, [activeMission.id]: (prev[activeMission.id] || 0) + 1 }));
         setWrongCount(nextWrong);
         reactionRef.current = { kind: 'hurt', until: performance.now() + 900 };
         sound.wrong();
-        onProgressRef.current?.(makeSnap('mission', scoreRef.current, correctRef.current, nextWrong, Object.keys(solvedRef.current).length));
+        if (typeof fb.serverScore === 'number') setScore(fb.serverScore);
+        onProgressRef.current?.(makeSnap('mission', fb.serverScore ?? scoreRef.current, correctRef.current, nextWrong, Object.keys(solvedRef.current).length));
         return;
       }
 
       const nextScore = typeof fb.serverScore === 'number' ? fb.serverScore : scoreRef.current + fb.pointsEarned;
       const nextCorrect = fb.correct ? correctRef.current + 1 : correctRef.current;
       const nextWrong = fb.correct ? wrongRef.current : wrongRef.current + 1;
-      const nextSolved = { ...solvedRef.current, [activeMission.id]: true };
-      const prevUnlocked = unlockedZones;
-      const nextUnlocked = babTerbuka(zones, nextSolved, pet.teka);
-
-      setScore(nextScore);
-      setCorrectCount(nextCorrect);
       setWrongCount(nextWrong);
-      setSolvedMap(nextSolved);
       reactionRef.current = { kind: fb.correct ? 'celebrate' : 'hurt', until: performance.now() + (fb.correct ? 1650 : 900) };
       if (fb.correct) sound.correct();
       else sound.wrong();
-
-      if (nextUnlocked > prevUnlocked) {
-        sound.unlock();
-        showBanner(`Gerbang menuju ${KAWASAN[nextUnlocked - 1].tempat} terbuka!`);
-      }
-      onProgressRef.current?.(makeSnap('mission', nextScore, nextCorrect, nextWrong, Object.keys(nextSolved).length));
-      if (fb.correct) catat(15, nextUnlocked > prevUnlocked ? `Gerbang menuju ${KAWASAN[nextUnlocked - 1].tempat} terbuka` : '');
+      bukaPos(activeMission.id, nextScore, nextCorrect, nextWrong, fb.correct ? 15 : 0);
     } catch (err) {
       setSubmitErr(err instanceof Error ? err.message : 'Gagal memeriksa jawaban.');
       setPickedIndex(null);
@@ -1367,12 +1406,14 @@ export function MysteryIsland3D({
     setFinished(false);
     setPaused(false);
     setActiveMission(null);
+    setPerkuat(null);
     setRetryCounts({});
     setBannerMsg('');
     setRestartKey(k => k + 1);
   }
 
-  const bolehUlang = Boolean(feedback && !feedback.correct && !onSubmitAnswer);
+  const bolehUlang = Boolean(feedback && !feedback.correct && allowRestart && mastery.practiceMode);
+  const perluPerkuat = Boolean(feedback && !feedback.correct && !mastery.practiceMode);
   const totalAttempts = correctCount + wrongCount;
   const perluDipelajari = game.config.missions.filter(m => pet.ulasan.some(u => u.id === m.id && !u.tuntas)).slice(0, 5);
   const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 0;
@@ -1652,6 +1693,20 @@ export function MysteryIsland3D({
         </div>
       )}
 
+      {perkuat && (
+        <div className="fixed inset-0 z-30">
+          <RecoveryChallengePanel
+            gameId={game.id}
+            missedMission={perkuat}
+            allMissions={game.config.missions}
+            contextLabel="Pos misi ditahan sebentar"
+            periksaUlang={onSubmitAnswer ? (id, i) => onSubmitAnswer(id, i, true) : undefined}
+            onRecovered={({ pilihan }) => selesaiPerkuat(perkuat, pilihan)}
+            onCancel={() => setPerkuat(null)}
+          />
+        </div>
+      )}
+
       {activeMission && (
         <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/70 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           <div className="gs-scroll-panel w-full max-w-lg rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-xl">
@@ -1695,7 +1750,7 @@ export function MysteryIsland3D({
             <div className="grid gap-2">
               {activeMission.options.map((opt, idx) => {
                 const isPicked = pickedIndex === idx;
-                const isRight = feedback && !bolehUlang && idx === feedback.correctIndex;
+                const isRight = feedback?.correct && idx === feedback.correctIndex;
                 const isWrong = feedback && isPicked && !feedback.correct;
                 const cls = isRight
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-950 gs-shine'
@@ -1725,14 +1780,14 @@ export function MysteryIsland3D({
                 <p className={`text-sm font-bold ${feedback.correct ? 'text-emerald-800' : 'text-amber-800'}`}>
                   {feedback.correct
                     ? `Benar! +${feedback.pointsEarned} poin. Checkpoint aktif!`
-                    : !onSubmitAnswer
-                      ? 'Belum tepat — checkpoint masih terkunci! Coba lagi.'
-                      : 'Belum tepat. Simak pembahasannya:'}
+                    : perluPerkuat
+                      ? 'Belum tepat. Mari periksa konsep dasarnya.'
+                      : 'Belum tepat. Baca lagi soalnya, lalu coba pilihan lain.'}
                 </p>
-                {(bolehUlang ? activeMission.hint : feedback.explanation) && (
-                  <p className="text-xs sm:text-sm text-zinc-700">{bolehUlang ? `Petunjuk: ${activeMission.hint}` : feedback.explanation}</p>
+                {(feedback.correct ? feedback.explanation : activeMission.hint) && (
+                  <p className="text-xs sm:text-sm text-zinc-700">{feedback.correct ? feedback.explanation : `Petunjuk: ${activeMission.hint}`}</p>
                 )}
-                {bolehUlang ? (
+                {bolehUlang || perluPerkuat ? (
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -1743,10 +1798,10 @@ export function MysteryIsland3D({
                     </button>
                     <button
                       type="button"
-                      onClick={retryMissionLocal}
+                      onClick={perluPerkuat ? mulaiPerkuat : retryMissionLocal}
                       className="gs-btn-primary flex-1 py-2.5 text-sm"
                     >
-                      Coba Lagi
+                      {perluPerkuat ? 'Periksa konsep dasar' : 'Coba lagi'}
                     </button>
                   </div>
                 ) : (
@@ -1888,9 +1943,9 @@ export function MysteryIsland3D({
               {correctCount} benar · {wrongCount} perlu latihan · {missionsDone}/{missionsTotal} checkpoint
             </p>
             <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-left text-xs text-amber-950">
-              <p className="font-extrabold">Level {levelDari(koleksi.xp).level} · {levelDari(koleksi.xp).gelar}</p>
+              <p className="font-extrabold">Level {tingkat.level} · {tingkat.title}</p>
               <p className="mt-0.5">
-                {pet.xp} XP jelajah · {pet.satwa.filter(Boolean).length} dari {SATWA.length} satwa · {pet.rahasia.filter(Boolean).length} dari {HARTA_RAHASIA.length} tempat rahasia · {koleksi.lencana.length} dari {LENCANA.length} lencana
+                {pet.xp} poin jelajah · {pet.satwa.filter(Boolean).length} dari {SATWA.length} satwa · {pet.rahasia.filter(Boolean).length} dari {HARTA_RAHASIA.length} tempat rahasia · {koleksi.lencana.length} dari {LENCANA.length} lencana
               </p>
             </div>
             {perluDipelajari.length > 0 && (

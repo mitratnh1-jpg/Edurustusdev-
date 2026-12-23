@@ -63,7 +63,10 @@ import {
   startRoomApi,
   startSoloApi,
   updateGameApi,
+  type ProgressPayload,
+  type ProgressResponse,
 } from './api';
+import { bacaRemedial, sesiDenganRemedial } from './remedial';
 import { startPolling } from './polling';
 import type { JoinedSessionPayload } from './components/JoinView';
 import type {
@@ -256,10 +259,16 @@ export function App() {
     else setCampaign(null);
   };
 
+  function siapkanRemedial(ps: PlaySession): PlaySession {
+    if (!useServerGradingFor(ps)) return ps;
+    const sisa = sesiDenganRemedial(ps.game.id, ps.initialProgress?.answeredIds || []);
+    return ps.initialProgress ? { ...ps, initialProgress: { ...ps.initialProgress, answeredIds: sisa } } : ps;
+  }
+
   function startPlay(ps: PlaySession) {
     const camp = ps.game.config.campaign;
     if (!camp || !isCampaignGame(ps.game)) {
-      setPlaySession(ps);
+      setPlaySession(siapkanRemedial(ps));
       return;
     }
     const answered = ps.initialProgress?.answeredIds || [];
@@ -274,12 +283,12 @@ export function App() {
     const rec = buildLevelGameRecord(base.game, world, level, base.difficulty);
     const ids = new Set(rec.config.missions.map(m => m.id));
     const done = campaign.answered.filter(id => ids.has(id));
-    setPlaySession({
+    setPlaySession(siapkanRemedial({
       ...base,
       game: { ...rec, config: { ...rec.config, difficulty: base.difficulty } },
       campaignRef: { worldId: world.worldId, levelId: level.levelId },
       initialProgress: done.length ? { score: 0, correctCount: 0, wrongCount: 0, answeredIds: done } : undefined,
-    });
+    }));
   }
 
   function noteAnswered(id: string) {
@@ -616,66 +625,27 @@ export function App() {
 
   flushStarsRef.current = flushStars;
 
-  async function handleSubmitAnswer(missionId: string, answerIndex: number): Promise<AnswerFeedback> {
+  async function kirimJawaban(id: string, payload: ProgressPayload): Promise<AnswerFeedback> {
     flushStars();
-    if (playSession?.linkToken) {
-      const res = await linkProgressApi(playSession.linkToken, { type: 'answer', missionId, answerIndex });
-      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
-      noteAnswered(missionId);
-      return { ...res.feedback, serverScore: res.score };
-    }
-    if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
-      const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
-        type: 'answer',
-        missionId,
-        answerIndex,
-      });
-      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
-      noteAnswered(missionId);
-      return { ...res.feedback, serverScore: res.score };
-    }
-    if (playSession?.mode === 'solo' && playSession.apiSessionId) {
-      const res = await sendSoloProgressApi(playSession.apiSessionId, {
-        type: 'answer',
-        missionId,
-        answerIndex,
-      });
-      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
-      noteAnswered(missionId);
-      return { ...res.feedback, serverScore: res.score };
-    }
-    throw new Error('Sesi server tidak aktif.');
+    const ps = playSession;
+    let res: ProgressResponse;
+    if (ps?.linkToken) res = await linkProgressApi(ps.linkToken, payload);
+    else if (ps?.mode === 'class' && ps.roomCode && ps.studentToken) res = await sendRoomProgressApi(ps.roomCode, ps.studentToken, payload);
+    else if (ps?.mode === 'solo' && ps.apiSessionId) res = await sendSoloProgressApi(ps.apiSessionId, payload);
+    else throw new Error('Sesi server tidak aktif.');
+    if (!res.feedback) throw new Error('Respon server tidak lengkap.');
+    noteAnswered(id);
+    return { ...res.feedback, serverScore: res.score };
   }
 
-  async function handleSubmitSort(itemId: string, categoryIndex: number): Promise<AnswerFeedback> {
-    flushStars();
-    if (playSession?.linkToken) {
-      const res = await linkProgressApi(playSession.linkToken, { type: 'sort', itemId, categoryIndex });
-      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
-      noteAnswered(itemId);
-      return { ...res.feedback, serverScore: res.score };
-    }
-    if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
-      const res = await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, {
-        type: 'sort',
-        itemId,
-        categoryIndex,
-      });
-      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
-      noteAnswered(itemId);
-      return { ...res.feedback, serverScore: res.score };
-    }
-    if (playSession?.mode === 'solo' && playSession.apiSessionId) {
-      const res = await sendSoloProgressApi(playSession.apiSessionId, {
-        type: 'sort',
-        itemId,
-        categoryIndex,
-      });
-      if (!res.feedback) throw new Error('Respon server tidak lengkap.');
-      noteAnswered(itemId);
-      return { ...res.feedback, serverScore: res.score };
-    }
-    throw new Error('Sesi server tidak aktif.');
+  const perluUlang = (id: string) => Boolean(playSession && bacaRemedial(playSession.game.id, id));
+
+  function handleSubmitAnswer(missionId: string, answerIndex: number, ulang = perluUlang(missionId)): Promise<AnswerFeedback> {
+    return kirimJawaban(missionId, { type: 'answer', missionId, answerIndex, ...(ulang ? { ulang: true as const } : {}) });
+  }
+
+  function handleSubmitSort(itemId: string, categoryIndex: number, ulang = perluUlang(itemId)): Promise<AnswerFeedback> {
+    return kirimJawaban(itemId, { type: 'sort', itemId, categoryIndex, ...(ulang ? { ulang: true as const } : {}) });
   }
 
   function sendStars(starsCount: number) {

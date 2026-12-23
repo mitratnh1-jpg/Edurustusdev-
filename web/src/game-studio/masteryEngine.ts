@@ -1,4 +1,5 @@
-import type { GameGenre, Mission, QuestionTelemetryEntry } from './types';
+import { hapusRemedial, mulaiRemedial } from './remedial';
+import type { GameGenre, Mission, QuestionTelemetryEntry, RemedialIsi } from './types';
 
 export type MasteryStatus = 'unseen' | 'learning' | 'recovered' | 'mastered';
 
@@ -95,19 +96,18 @@ export interface GameMasterySummary {
 }
 
 export const XP_RULES = {
-  firstCorrect: 100,
-  recoveredCorrect: 60,
-  reviewCorrect: 30,
-  masteryConfirm: 40,
-  puzzleComplete: 30,
-  secretCollect: 20,
-  areaComplete: 50,
-  worldComplete: 150,
-  racingGateSkill: 25,
-  racingDriftSkill: 15,
-  racingBossSkill: 40,
-  racingTimeSkill: 20,
+  soalLangsung: 100,
+  soalSatuSiklus: 75,
+  soalDuaSiklus: 50,
+  misiSelesai: 150,
+  rahasiaEdukatif: 25,
+  tantanganBonus: 50,
 } as const;
+
+export function xpSoalUtama(siklusRemedial: number): number {
+  if (siklusRemedial <= 0) return XP_RULES.soalLangsung;
+  return siklusRemedial === 1 ? XP_RULES.soalSatuSiklus : XP_RULES.soalDuaSiklus;
+}
 
 export const ACHIEVEMENTS: AchievementMeta[] = [
   {
@@ -148,16 +148,16 @@ export const ACHIEVEMENTS: AchievementMeta[] = [
   },
 ];
 
-const LEVEL_TITLES = [
-  'Penjelajah Muda',
-  'Pemula Cerdas',
-  'Perangkai Konsep',
-  'Analis Tangguh',
-  'Penjaga Ilmu',
-  'Arsitek Solusi',
-  'Pakar Strategi',
-  'Master Petualang',
-];
+export const TINGKAT_PEMAIN = [
+  { xp: 0, gelar: 'Penjelajah Pemula' },
+  { xp: 300, gelar: 'Penjelajah Muda' },
+  { xp: 800, gelar: 'Petualang' },
+  { xp: 1500, gelar: 'Petualang Cerdas' },
+  { xp: 2500, gelar: 'Ahli Tantangan' },
+  { xp: 4000, gelar: 'Penjelajah Hebat' },
+  { xp: 6000, gelar: 'Master Nusantara' },
+  { xp: 9000, gelar: 'Legenda Pengetahuan' },
+] as const;
 
 const STORAGE_KEY = 'rutusdev_mastery_xp_v1';
 
@@ -248,15 +248,14 @@ export function computeLevelInfo(totalXp: number): {
   pct: number;
 } {
   const safeXp = Math.max(0, Math.floor(totalXp));
-  const level = 1 + Math.floor(Math.sqrt(safeXp / 150));
-  const baseXp = (level - 1) * (level - 1) * 150;
-  const nextXp = level * level * 150;
-  const span = Math.max(1, nextXp - baseXp);
-  const pct = Math.max(0, Math.min(100, Math.round(((safeXp - baseXp) / span) * 100)));
-  const title = LEVEL_TITLES[Math.min(LEVEL_TITLES.length - 1, level - 1)];
+  let i = TINGKAT_PEMAIN.length - 1;
+  while (i > 0 && safeXp < TINGKAT_PEMAIN[i].xp) i--;
+  const baseXp = TINGKAT_PEMAIN[i].xp;
+  const span = i + 1 < TINGKAT_PEMAIN.length ? TINGKAT_PEMAIN[i + 1].xp - baseXp : 0;
+  const pct = span > 0 ? Math.max(0, Math.min(100, Math.floor(((safeXp - baseXp) / span) * 100))) : 100;
   return {
-    level,
-    title,
+    level: i + 1,
+    title: TINGKAT_PEMAIN[i].gelar,
     currentLevelXp: safeXp - baseXp,
     nextLevelXp: span,
     pct,
@@ -291,6 +290,13 @@ function qKey(gameId: string, questionId: string): string {
   return `${gameId}::${questionId}`;
 }
 
+const kunciHadiahSoal = (gameId: string, questionId: string) => `k:main:${gameId}:${questionId}`;
+
+export function hadiahSoalSudahDiberi(gameId: string, questionId: string): boolean {
+  const ids = getMasteryState().rewardIds;
+  return ['main', 'first', 'rec', 'rev'].some(j => ids[`k:${j}:${gameId}:${questionId}`]);
+}
+
 export function awardXpOnce(
   rewardId: string,
   kind: 'knowledge' | 'skill',
@@ -312,9 +318,9 @@ export function awardXpOnce(
   }
   const safeAmt = Math.max(0, Math.round(amount));
   const rewardIds = { ...cur.rewardIds, [rewardId]: true as const };
-  const rewardKeys = Object.keys(rewardIds);
+  const rewardKeys = Object.keys(rewardIds).filter(k => k.startsWith('s:'));
   if (rewardKeys.length > 1500) {
-    for (let i = 0; i < rewardKeys.length - 1500; i++) delete rewardIds[rewardKeys[i]];
+    for (const k of rewardKeys.slice(0, rewardKeys.length - 1500)) delete rewardIds[k];
   }
   const nextBase: MasteryState = {
     ...cur,
@@ -385,6 +391,8 @@ export function recordQuestionAttempt(params: {
   isReviewRecall?: boolean;
   hintLevel?: number;
   timeSpentSec?: number;
+  remedial?: RemedialIsi;
+  pilihan?: number;
 }): XpAwardResult {
   const cur = getMasteryState();
   const key = qKey(params.gameId, params.questionId);
@@ -402,22 +410,14 @@ export function recordQuestionAttempt(params: {
   let reviewSuccessCount = prev?.reviewSuccessCount || 0;
   let masteryConfirmed = prev?.masteryConfirmed || false;
 
-  let knowledgeDelta = 0;
-  let rewardId: string | null = null;
+  const rewardId = kunciHadiahSoal(params.gameId, params.questionId);
+  const knowledgeDelta = params.correct && !hadiahSoalSudahDiberi(params.gameId, params.questionId) ? xpSoalUtama(wrongAttempts) : 0;
 
   if (params.isReviewRecall) {
     if (params.correct) {
       reviewSuccessCount += 1;
       masteryConfirmed = true;
       status = 'mastered';
-      rewardId = `k:rev:${params.gameId}:${params.questionId}`;
-      if (!cur.rewardIds[rewardId]) {
-        knowledgeDelta = XP_RULES.reviewCorrect;
-        const confirmId = `k:mas:${params.gameId}:${params.questionId}`;
-        if (!cur.rewardIds[confirmId]) {
-          knowledgeDelta += XP_RULES.masteryConfirm;
-        }
-      }
     } else {
       status = 'learning';
     }
@@ -425,17 +425,9 @@ export function recordQuestionAttempt(params: {
     if (firstAttemptCorrect === null) {
       firstAttemptCorrect = true;
       status = safeHint === 0 ? 'recovered' : 'learning';
-      rewardId = `k:first:${params.gameId}:${params.questionId}`;
-      if (!cur.rewardIds[rewardId]) {
-        knowledgeDelta = safeHint === 0 ? XP_RULES.firstCorrect : Math.max(55, XP_RULES.firstCorrect - safeHint * 15);
-      }
     } else if (params.isRecoveryRetry || wrongAttempts > 0) {
       recoverySuccessCount += 1;
       status = 'recovered';
-      rewardId = `k:rec:${params.gameId}:${params.questionId}`;
-      if (!cur.rewardIds[rewardId]) {
-        knowledgeDelta = XP_RULES.recoveredCorrect;
-      }
     } else {
       if (safeHint === 0 && totalAttempts >= 2) {
         status = 'mastered';
@@ -448,11 +440,10 @@ export function recordQuestionAttempt(params: {
   }
 
   const nextRewardIds = { ...cur.rewardIds };
-  if (rewardId && knowledgeDelta > 0) {
-    nextRewardIds[rewardId] = true;
-    if (params.isReviewRecall && params.correct) {
-      nextRewardIds[`k:mas:${params.gameId}:${params.questionId}`] = true;
-    }
+  if (knowledgeDelta > 0) nextRewardIds[rewardId] = true;
+  if (params.correct) hapusRemedial(params.gameId, params.questionId);
+  else if (!params.isReviewRecall) {
+    mulaiRemedial(params.gameId, params.questionId, params.remedial, params.pilihan);
   }
 
   const nextRec: QuestionMasteryRecord = {
@@ -492,7 +483,7 @@ export function recordQuestionAttempt(params: {
     knowledgeDelta,
     skillDelta: 0,
     totalDelta: knowledgeDelta,
-    duplicate: Boolean(rewardId && knowledgeDelta === 0),
+    duplicate: params.correct && knowledgeDelta === 0,
     leveledUp: newLevel > prevLevel,
     newLevel,
     newAchievements,
@@ -500,7 +491,7 @@ export function recordQuestionAttempt(params: {
 }
 
 function tokenize(text: string): Set<string> {
-  const stop = new Set(['yang', 'dan', 'atau', 'dari', 'pada', 'adalah', 'untuk', 'dengan', 'dalam', 'akan', 'tidak', 'apa', 'mana', 'siapa', 'bagaimana']);
+  const stop = new Set(['yang', 'dan', 'atau', 'dari', 'pada', 'adalah', 'untuk', 'dengan', 'dalam', 'akan', 'tidak', 'apa', 'mana', 'siapa', 'bagaimana', 'termasuk', 'kategori', 'manakah']);
   return new Set(
     text
       .toLowerCase()

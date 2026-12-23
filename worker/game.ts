@@ -8,7 +8,8 @@ type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
 type TierLimit = { games: number; templates: number; monthly_sessions: number; multiplayer: boolean; max_players: number; active_rooms: number; room_minutes: number; links: number; link_sessions: number; class_sessions_month: number; genres: GameGenre[] };
 type MissionKind = 'mcq' | 'tf';
 type SortItemRaw = { id: string; label: string; categoryIndex: number; points: number; explanation: string };
-type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; x: number; y: number };
+type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; prasyarat?: SoalBantuRaw; penjelasan?: string; penguatan?: SoalBantuRaw; x: number; y: number };
+type SoalBantuRaw = { prompt: string; options: string[]; correctIndex: number };
 type CampaignLevelRaw = { levelId: string; title: string; missionBrief: string; genre: GameGenre; questionIds: string[]; difficulty?: string; rewardStars: number; sortMode?: SortMode; raceVehicle?: RaceVehicle; escapeLives?: number; isFinalMission?: boolean };
 type CampaignWorldRaw = { worldId: string; order: number; title: string; description: string; themeId: string; gameTheme: string; accent: string; missionGoal: string; unlockRule: { type: string; minPct?: number }; reward: { badgeTitle: string; bonusStars: number; icon: string }; levels: CampaignLevelRaw[] };
 type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; pack?: string; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
@@ -285,6 +286,35 @@ function getLimits(env: Env): Promise<Record<GameTier, TierLimit>> {
   });
 }
 
+function bersihkanBantu(raw: unknown): SoalBantuRaw | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const b = raw as Row;
+  const prompt = clip(b.prompt, 240);
+  const isi = Array.isArray(b.options) ? b.options.slice(0, 4).map((x: unknown) => clip(x, 100)) : [];
+  const kunci = Number(b.correctIndex);
+  if (prompt.length < 4 || !Number.isInteger(kunci) || !isi[kunci]) return null;
+  const options = isi.filter(Boolean);
+  if (options.length < 2) return null;
+  return { prompt, options, correctIndex: isi.slice(0, kunci).filter(Boolean).length };
+}
+
+function bantuanBelajar(raw: Row): Pick<MissionRaw, 'prasyarat' | 'penjelasan' | 'penguatan'> {
+  const prasyarat = bersihkanBantu(raw?.prasyarat);
+  const penjelasan = clip(raw?.penjelasan, 400);
+  const penguatan = bersihkanBantu(raw?.penguatan);
+  return { ...(prasyarat ? { prasyarat } : {}), ...(penjelasan ? { penjelasan } : {}), ...(penguatan ? { penguatan } : {}) };
+}
+
+function umpanBalik(id: string, ok: boolean, kunci: number, explanation: string, poin: number, bantuan: Partial<MissionRaw> = {}): Row {
+  if (ok) return { missionId: id, correct: true, correctIndex: kunci, explanation, pointsEarned: poin };
+  const remedial = {
+    ...(bantuan.prasyarat ? { prasyarat: bantuan.prasyarat } : {}),
+    ...(bantuan.penjelasan ? { penjelasan: bantuan.penjelasan } : {}),
+    ...(bantuan.penguatan ? { penguatan: bantuan.penguatan } : {}),
+  };
+  return { missionId: id, correct: false, correctIndex: -1, explanation: '', pointsEarned: 0, ...(Object.keys(remedial).length ? { remedial } : {}) };
+}
+
 function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: GameConfig; rawJson: string } | { ok: false; err: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, err: 'Konfigurasi permainan tidak valid.' };
   const obj = raw as Row;
@@ -327,6 +357,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
       explanation: clip(m?.explanation, 280),
       ...(hint ? { hint } : {}),
       ...(category ? { category } : {}),
+      ...bantuanBelajar(m),
       x,
       y,
     });
@@ -587,7 +618,8 @@ function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row, 
     const ans = Number(b.answerIndex);
     const mission = cfg.missions.find(m => m.id === mid);
     if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return { err: 'Jawaban tidak valid.' };
-    const fb = (ok: boolean) => ({ missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 });
+    const fb = (ok: boolean, poin = mission.points) => umpanBalik(mid, ok, mission.correctIndex, mission.explanation, poin, mission);
+    if (b.ulang === true) return answered[mid] ? { already: fb(ans === mission.correctIndex, 0) } : { err: 'Jawab soal ini dulu.' };
     if (answered[mid]) return { already: fb(answered[mid].correct) };
     const ok = ans === mission.correctIndex;
     answered[mid] = { answerIndex: ans, correct: ok };
@@ -602,7 +634,8 @@ function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row, 
     const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
     const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
     if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return { err: 'Pengelompokan tidak valid.' };
-    const fb = (ok: boolean) => ({ missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 });
+    const fb = (ok: boolean, poin = item.points) => umpanBalik(itemId, ok, item.categoryIndex, item.explanation, poin);
+    if (b.ulang === true) return answered[itemId] ? { already: fb(catIdx === item.categoryIndex, 0) } : { err: 'Kelompokkan kartu ini dulu.' };
     if (answered[itemId]) return { already: fb(answered[itemId].correct) };
     const ok = catIdx === item.categoryIndex;
     answered[itemId] = { answerIndex: catIdx, correct: ok };
@@ -770,7 +803,7 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     if (String(sess.status) === 'completed') {
       if (b.type === 'finish') return json({ ok: true, already: true, ...linkResult(sess) });
       const sent = JSON.parse(String(sess.answered_json || '{}')) as Answered;
-      const doneCfg = b.type === 'answer' && sent[clip(b.missionId, 32)] ? await linkForProgress(env, String(sess.link_id)) : null;
+      const doneCfg = (b.type === 'answer' && sent[clip(b.missionId, 32)]) || (b.type === 'sort' && sent[clip(b.itemId, 32)]) ? await linkForProgress(env, String(sess.link_id)) : null;
       if (doneCfg) {
         const again = gradeStep(doneCfg, sent, { score: 0, correct: 0, wrong: 0, stars: 0 }, b);
         if (again.already) return json({ ok: true, already: true, ...linkResult(sess), feedback: again.already });
@@ -1062,6 +1095,10 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const ans = Number(b.answerIndex);
       const mission = cfg.missions.find(m => m.id === mid);
       if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return bad('Jawaban tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[mid]) return bad('Jawab soal ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(mid, ans === mission.correctIndex, mission.correctIndex, mission.explanation, 0, mission) });
+      }
       if (answered[mid]) {
         return json({
           already: true,
@@ -1071,13 +1108,13 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
           wrong_count: wrongCount,
           missions_done: Object.keys(answered).length,
           missions_total: totalTasks,
-          feedback: { missionId: mid, correct: answered[mid].correct, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: answered[mid].correct ? mission.points : 0 },
+          feedback: umpanBalik(mid, answered[mid].correct, mission.correctIndex, mission.explanation, mission.points, mission),
         });
       }
       const ok = ans === mission.correctIndex;
       answered[mid] = { answerIndex: ans, correct: ok };
       if (ok) { score += mission.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 };
+      feedback = umpanBalik(mid, ok, mission.correctIndex, mission.explanation, mission.points, mission);
     } else if (b.type === 'sort') {
       const itemId = clip(b.itemId, 32);
       const catIdx = Number(b.categoryIndex);
@@ -1086,6 +1123,10 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
       const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
       if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[itemId]) return bad('Kelompokkan kartu ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(itemId, catIdx === item.categoryIndex, item.categoryIndex, item.explanation, 0) });
+      }
       if (answered[itemId]) {
         return json({
           already: true,
@@ -1095,13 +1136,13 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
           wrong_count: wrongCount,
           missions_done: Object.keys(answered).length,
           missions_total: totalTasks,
-          feedback: { missionId: itemId, correct: answered[itemId].correct, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: answered[itemId].correct ? item.points : 0 },
+          feedback: umpanBalik(itemId, answered[itemId].correct, item.categoryIndex, item.explanation, item.points),
         });
       }
       const ok = catIdx === item.categoryIndex;
       answered[itemId] = { answerIndex: catIdx, correct: ok };
       if (ok) { score += item.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 };
+      feedback = umpanBalik(itemId, ok, item.categoryIndex, item.explanation, item.points);
     } else if (b.type === 'star') {
       const starCount = Math.max(0, Math.min(cfg.stars.length, Math.round(Number(b.starsCount) || 0)));
       if (starCount > starsCollected) {
@@ -1277,11 +1318,15 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const ans = Number(b.answerIndex);
       const mission = cfg.missions.find(m => m.id === mid);
       if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return bad('Jawaban tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[mid]) return bad('Jawab soal ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(mid, ans === mission.correctIndex, mission.correctIndex, mission.explanation, 0, mission) });
+      }
       if (answered[mid]) return json({ already: true, correct: answered[mid].correct, score, correct_count: correctCount, wrong_count: wrongCount });
       const ok = ans === mission.correctIndex;
       answered[mid] = { answerIndex: ans, correct: ok };
       if (ok) { score += mission.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 };
+      feedback = umpanBalik(mid, ok, mission.correctIndex, mission.explanation, mission.points, mission);
     } else if (b.type === 'sort') {
       const itemId = clip(b.itemId, 32);
       const catIdx = Number(b.categoryIndex);
@@ -1290,11 +1335,15 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
       const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
       if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[itemId]) return bad('Kelompokkan kartu ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(itemId, catIdx === item.categoryIndex, item.categoryIndex, item.explanation, 0) });
+      }
       if (answered[itemId]) return json({ already: true, correct: answered[itemId].correct, score, correct_count: correctCount, wrong_count: wrongCount });
       const ok = catIdx === item.categoryIndex;
       answered[itemId] = { answerIndex: catIdx, correct: ok };
       if (ok) { score += item.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 };
+      feedback = umpanBalik(itemId, ok, item.categoryIndex, item.explanation, item.points);
     } else if (b.type === 'star') {
       const starCount = Math.max(0, Math.min(cfg.stars.length, Math.round(Number(b.starsCount) || 0)));
       if (starCount > starsCollected) {

@@ -252,15 +252,6 @@ export function acakPilihan(jumlah: number, benih: number): number[] {
   return urut;
 }
 
-const AMBANG = [0, 120, 300, 560, 900, 1350, 1900, 2600, 3500, 4600];
-const GELAR = ['Penjelajah Baru', 'Pengamat Pantai', 'Perintis Hutan', 'Pembaca Jejak', 'Juru Peta', 'Penjaga Sungai', 'Sahabat Rimba', 'Penjaga Candi', 'Kapten Ekspedisi', 'Legenda Pulau'];
-export function levelDari(xp: number): { level: number; gelar: string; kini: number; perlu: number } {
-  let i = 0;
-  while (i < AMBANG.length - 1 && xp >= AMBANG[i + 1]) i++;
-  const atas = AMBANG[i + 1] ?? AMBANG[i];
-  return { level: i + 1, gelar: GELAR[i], kini: xp - AMBANG[i], perlu: Math.max(0, atas - AMBANG[i]) };
-}
-
 export interface KoleksiPulau {
   xp: number;
   lencana: string[];

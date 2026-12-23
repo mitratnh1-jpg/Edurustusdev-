@@ -1,4 +1,5 @@
-import type { GameGenre, Mission, SortItem } from './types';
+import { rapikanSoalBantu } from './remedial';
+import type { GameGenre, Mission, SoalBantu, SortItem } from './types';
 
 export interface RancanganMateri {
   title: string;
@@ -15,16 +16,18 @@ const uid = (p: string, i: number) => `${p}${i + 1}-${Math.random().toString(36)
 
 export type JenisPrompt = GameGenre | 'petualangan';
 
-type Label = 'Istilah' | 'Kategori' | 'Petunjuk' | 'Pembahasan';
+type Label = 'Istilah' | 'Kategori' | 'Petunjuk' | 'Pembahasan' | 'Prasyarat' | 'Penjelasan konsep' | 'Penguatan';
+
+const BANTUAN: Label[] = ['Prasyarat', 'Penjelasan konsep', 'Penguatan'];
 
 const LABEL: Record<JenisPrompt, Label[]> = {
-  'quiz-racing': ['Istilah', 'Pembahasan'],
-  platform: ['Istilah', 'Petunjuk', 'Pembahasan'],
-  'mystery-escape': ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan'],
+  'quiz-racing': ['Istilah', 'Pembahasan', ...BANTUAN],
+  platform: ['Istilah', 'Petunjuk', 'Pembahasan', ...BANTUAN],
+  'mystery-escape': ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan', ...BANTUAN],
   'sort-match': ['Kategori', 'Pembahasan'],
-  'mystery-island-3d': ['Istilah', 'Pembahasan'],
-  'kart-racing': ['Istilah', 'Pembahasan'],
-  petualangan: ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan'],
+  'mystery-island-3d': ['Istilah', 'Pembahasan', ...BANTUAN],
+  'kart-racing': ['Istilah', 'Pembahasan', ...BANTUAN],
+  petualangan: ['Istilah', 'Kategori', 'Petunjuk', 'Pembahasan', ...BANTUAN],
 };
 
 const CONTOH_SOAL: { tanya: string; opsi: string[]; benar: number; kelompok: string; isi: Record<Label, string> }[] = [
@@ -33,14 +36,14 @@ const CONTOH_SOAL: { tanya: string; opsi: string[]; benar: number; kelompok: str
     opsi: ['Belalang', 'Padi', 'Ular', 'Elang'],
     benar: 1,
     kelompok: 'Produsen',
-    isi: { Istilah: 'Produsen', Kategori: 'Peran Makhluk Hidup', Petunjuk: 'Cari makhluk hidup yang membuat makanannya sendiri.', Pembahasan: 'Padi membuat makanan sendiri lewat fotosintesis.' },
+    isi: { Istilah: 'Produsen', Kategori: 'Peran Makhluk Hidup', Petunjuk: 'Cari makhluk hidup yang membuat makanannya sendiri.', Pembahasan: 'Padi membuat makanan sendiri lewat fotosintesis.', Prasyarat: 'Proses tumbuhan membuat makanan dengan bantuan cahaya disebut ... | [x] Fotosintesis | [ ] Pernapasan | [ ] Penguapan', 'Penjelasan konsep': 'Produsen adalah makhluk hidup yang membuat makanannya sendiri, sedangkan konsumen memakan makhluk hidup lain.', Penguatan: 'Manakah yang membuat makanannya sendiri di kolam? | [x] Ganggang | [ ] Ikan | [ ] Katak' },
   },
   {
     tanya: 'Belalang termasuk konsumen tingkat pertama.',
     opsi: ['Benar', 'Salah'],
     benar: 0,
     kelompok: 'Konsumen',
-    isi: { Istilah: 'Konsumen I', Kategori: 'Peran Makhluk Hidup', Petunjuk: 'Perhatikan apa yang dimakan belalang.', Pembahasan: 'Belalang memakan tumbuhan secara langsung.' },
+    isi: { Istilah: 'Konsumen I', Kategori: 'Peran Makhluk Hidup', Petunjuk: 'Perhatikan apa yang dimakan belalang.', Pembahasan: 'Belalang memakan tumbuhan secara langsung.', Prasyarat: 'Makhluk hidup yang memakan makhluk hidup lain disebut ... | [x] Konsumen | [ ] Produsen | [ ] Pengurai', 'Penjelasan konsep': 'Konsumen tingkat pertama memakan produsen, konsumen tingkat kedua memakan konsumen tingkat pertama.', Penguatan: 'Kambing memakan rumput, maka kambing adalah konsumen tingkat ... | [x] Pertama | [ ] Kedua | [ ] Ketiga' },
   },
 ];
 
@@ -133,6 +136,10 @@ export function buatPromptAi(opts: { materi: string; subject: string; className:
     '- Pilihan salah harus masuk akal (miskonsepsi umum), bukan asal.',
     '- Jangan pakai pilihan "semua benar", "semua salah", atau "A dan B".',
     petunjuk ? '- Petunjuk dan Pembahasan masing-masing tepat 1 kalimat. Petunjuk tidak boleh menyebut jawaban.' : '- Pembahasan tepat 1 kalimat.',
+    ...(label.includes('Prasyarat') ? [
+      '- Prasyarat adalah soal lebih mudah tentang konsep dasar yang dibutuhkan. Penguatan adalah soal setara dengan contoh atau angka berbeda. Keduanya satu baris: pertanyaan, lalu 3 pilihan dipisah tanda |, jawaban benar diawali [x] dan yang lain [ ].',
+      '- Penjelasan konsep 1 sampai 2 kalimat. Prasyarat, Penjelasan konsep, dan Penguatan tidak boleh menyebut jawaban soal utama.',
+    ] : []),
     sort ? '- Isi juga bagian Kelompok sesuai alur game di atas.' : '- Jangan menulis bagian Kelompok.',
     '',
     'ATURAN KELUARAN (WAJIB DIPATUHI, GURU AKAN MENYALIN JAWABANMU APA ADANYA)',
@@ -158,6 +165,14 @@ export function buatPromptAi(opts: { materi: string; subject: string; className:
   ].join('\n');
 }
 
+function bacaSoalBantu(baris: string): SoalBantu | undefined {
+  const [tanya, ...sisa] = baris.split('|');
+  const pilihan = sisa.map(x => /^\s*(?:\[\s*([xX✓✔]?)\s*\])?\s*(.*)$/.exec(x) || ['', '', '']);
+  const benar = pilihan.map((p, i) => (p[1] ? i : -1)).filter(i => i >= 0);
+  if (benar.length !== 1) return undefined;
+  return rapikanSoalBantu({ prompt: tanya, options: pilihan.map(p => p[2]), correctIndex: benar[0] });
+}
+
 export function parseMateriMarkdown(md: string): RancanganMateri {
   const out: RancanganMateri = { title: '', subject: '', className: '', missions: [], categories: [], items: [], warnings: [] };
   const lines = md
@@ -167,7 +182,7 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
     .map(l => l.replace(/^\s*```.*$/, '').replace(/\*\*/g, '').replace(/^\s*\\?([#>*-])/, '$1'))
     .slice(0, 900);
   let bagian: 'soal' | 'kelompok' | 'lain' = 'soal';
-  let cur: { prompt: string; options: string[]; correct: number[]; explanation: string; hint: string; term: string; category: string } | null = null;
+  let cur: { prompt: string; options: string[]; correct: number[]; explanation: string; hint: string; term: string; category: string; prasyarat?: SoalBantu; penjelasan?: string; penguatan?: SoalBantu } | null = null;
   let kategori = -1;
   const tutup = () => {
     if (!cur) return;
@@ -192,6 +207,9 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
         explanation: cur.explanation,
         hint: cur.hint || undefined,
         ...(cur.category ? { category: cur.category } : {}),
+        ...(cur.prasyarat ? { prasyarat: cur.prasyarat } : {}),
+        ...(cur.penjelasan ? { penjelasan: cur.penjelasan } : {}),
+        ...(cur.penguatan ? { penguatan: cur.penguatan } : {}),
         x: 500 + i * 440,
         y: 520,
       });
@@ -246,6 +264,13 @@ export function parseMateriMarkdown(md: string): RancanganMateri {
     if ((m = /^[A-Ea-e][.)]\s+(.+)$/.exec(line))) { cur.options.push(bersih(m[1], 120)); continue; }
     if ((m = /^>\s*istilah\s*:\s*(.+)$/i.exec(line))) { cur.term = bersih(m[1], 56); continue; }
     if ((m = /^>\s*kategori\s*:\s*(.+)$/i.exec(line))) { cur.category = bersih(m[1], 48); continue; }
+    if ((m = /^>\s*(prasyarat|penguatan)\s*:\s*(.+)$/i.exec(line))) {
+      const jenis = m[1].toLowerCase() as 'prasyarat' | 'penguatan';
+      cur[jenis] = bacaSoalBantu(m[2]);
+      if (!cur[jenis]) out.warnings.push(`Soal ${out.missions.length + 1}: baris ${m[1]} dilewati. Tulis pertanyaan | [x] jawaban benar | [ ] pilihan lain.`);
+      continue;
+    }
+    if ((m = /^>\s*penjelasan konsep\s*:\s*(.+)$/i.exec(line))) { cur.penjelasan = bersih(m[1], 400); continue; }
     if ((m = /^>\s*(pembahasan|penjelasan)\s*:\s*(.+)$/i.exec(line))) { cur.explanation = bersih(m[2], 280); continue; }
     if ((m = /^>\s*petunjuk\s*:\s*(.+)$/i.exec(line))) { cur.hint = bersih(m[1], 200); continue; }
     if ((m = /^>\s*(.+)$/.exec(line))) { cur.explanation = bersih(`${cur.explanation} ${m[1]}`, 280); continue; }

@@ -1,5 +1,6 @@
 import type { LinkResult } from './api';
-import type { GameGenre, Mission } from './types';
+import { rapikanRemedial } from './remedial';
+import type { GameGenre, Mission, SoalBantu } from './types';
 
 export const KUNCI_GREENWAY = 'edu.greenway.kuis';
 export const KUNCI_TUGAS_GREENWAY = 'edu.greenway.tugas';
@@ -13,6 +14,26 @@ export interface SoalGreenway {
   pilihan: string[];
   benar: number;
   penjelasan: string;
+  konsep?: string;
+  prasyarat?: SoalBantuGreenway;
+  penguatan?: SoalBantuGreenway;
+}
+
+export interface SoalBantuGreenway {
+  tanya: string;
+  pilihan: string[];
+  benar: number;
+}
+
+const bantuGreenway = (s: SoalBantu): SoalBantuGreenway => ({ tanya: s.prompt, pilihan: s.options, benar: s.correctIndex });
+
+export function bantuanGreenway(mentah: unknown): Pick<SoalGreenway, 'konsep' | 'prasyarat' | 'penguatan'> {
+  const r = rapikanRemedial(mentah);
+  return {
+    ...(r.penjelasan ? { konsep: r.penjelasan } : {}),
+    ...(r.prasyarat ? { prasyarat: bantuGreenway(r.prasyarat) } : {}),
+    ...(r.penguatan ? { penguatan: bantuGreenway(r.penguatan) } : {}),
+  };
 }
 
 export function soalGreenway(missions: Mission[]): SoalGreenway[] {
@@ -24,6 +45,7 @@ export function soalGreenway(missions: Mission[]): SoalGreenway[] {
       pilihan: m.options.slice(0, 4).map(o => String(o).slice(0, 120)),
       benar: m.correctIndex as number,
       penjelasan: (m.explanation || '').slice(0, 300),
+      ...bantuanGreenway(m),
     }));
 }
 

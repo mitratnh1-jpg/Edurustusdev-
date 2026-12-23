@@ -53,7 +53,7 @@ import {
 } from '../masteryEngine';
 import { DualXpBadge } from './MasteryBadges';
 import { RecoveryChallengePanel } from './RecoveryChallengePanel';
-import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, Mission, SortMode } from '../types';
+import type { AnswerFeedback, AvatarId, DifficultyLevel, EngineSnapshot, GameRecord, Mission, SortItem, SortMode } from '../types';
 
 interface SortMatchGameProps {
   game: GameRecord;
@@ -66,7 +66,7 @@ interface SortMatchGameProps {
   onDifficultyChange?: (level: DifficultyLevel) => void;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
   onToggleMute: () => void;
-  onSubmitSort?: (itemId: string, categoryIndex: number) => Promise<AnswerFeedback>;
+  onSubmitSort?: (itemId: string, categoryIndex: number, ulang?: boolean) => Promise<AnswerFeedback>;
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
@@ -193,7 +193,7 @@ export function SortMatchGame({
   const modeLabels: Record<SortMode, string> = {
     classic: 'Classic',
     timed: `Timed (${timedLimit} dtk)`,
-    challenge: `Challenge (${diffProfile.sortMatch.challengeLives} nyawa)`,
+    challenge: `Challenge (${diffProfile.sortMatch.challengeLives} energi)`,
   };
   const deck = useMemo(() => deriveSortDeck(game.config), [game.config]);
   const arenaTheme = useMemo(
@@ -311,7 +311,7 @@ export function SortMatchGame({
     [selectedId, remaining],
   );
   const maxLives = diffProfile.sortMatch.challengeLives;
-  const livesLeft = Math.max(0, maxLives - wrongCount);
+  const [energi, setEnergi] = useState(maxLives);
   const timeLeft = Math.max(0, timedLimit - elapsedSec);
   const isMemory = variant === 'memory' && allowRestart;
   const totalMemoryPairs = Math.floor(memoryCards.length / 2);
@@ -372,7 +372,7 @@ export function SortMatchGame({
     if (timedOut) setFailedOut(true);
     sound.win();
     spawnBurst();
-    awardXpOnce(`s:sort-done:${game.id}`, 'skill', XP_RULES.puzzleComplete);
+    if (!timedOut) awardXpOnce(`s:sort-done:${game.id}`, 'skill', XP_RULES.misiSelesai);
     const snap = makeSnap(nextScore, nextCorrect, nextWrong, nextDone, true);
     onProgress?.(snap);
     onComplete(snap, maxScore);
@@ -441,6 +441,22 @@ export function SortMatchGame({
     });
   }
 
+  function soalKartu(it: SortItem): Mission {
+    return {
+      id: it.id,
+      title: it.label,
+      kind: 'mcq',
+      prompt: `Termasuk kategori manakah "${it.label}"?`,
+      options: deck.categories,
+      correctIndex: it.categoryIndex,
+      points: it.points || 100,
+      explanation: it.explanation || '',
+      category: 'Klasifikasi',
+      x: 0,
+      y: 0,
+    };
+  }
+
   async function placeItem(itemId: string, catIdx: number) {
     if (busy || finished || paused || placed[itemId]) return;
     const item = order.find(x => x.id === itemId);
@@ -468,7 +484,7 @@ export function SortMatchGame({
         };
       }
 
-      if (!onSubmitSort && !fb.correct) {
+      if (!fb.correct) {
         const nextWrong = wrongCount + 1;
         const itemWrongTries = (wrongAttempts[item.id] || 0) + 1;
         setWrongCount(nextWrong);
@@ -486,106 +502,66 @@ export function SortMatchGame({
           category: 'Klasifikasi',
           correct: false,
           hintLevel: hintLevels[item.id] || 0,
+          pilihan: catIdx,
         });
         const hints = getProgressiveHints({
           title: item.label,
           prompt: `Kelompokkan "${item.label}" ke kategori yang tepat.`,
           options: deck.categories,
-          explanation: fb.explanation,
+          explanation: item.explanation || '',
           category: game.title,
         });
         setBanner({
           ok: false,
-          text: 'Kartu kembali — periksa hubungannya!',
+          text: 'Belum tepat. Kartu kembali, periksa hubungannya.',
           detail: itemWrongTries >= 2 ? hints.level2 : hints.level1,
         });
-        if (itemWrongTries >= 2 && !getMasteryState().practiceMode) {
-          setRecoveryMission({
-            id: item.id,
-            title: item.label,
-            kind: 'mcq',
-            prompt: `Termasuk kategori manakah "${item.label}"?`,
-            options: deck.categories,
-            correctIndex: typeof item.categoryIndex === 'number' ? item.categoryIndex : 0,
-            points: item.points || 100,
-            explanation: item.explanation || '',
-            category: 'Klasifikasi',
-            x: 0,
-            y: 0,
-          });
-        }
-        const snap = makeSnap(score, correctCount, nextWrong, doneCount, false);
-        onProgress?.(snap);
-        if (sortMode === 'challenge' && nextWrong >= maxLives) {
-          setFailedOut(true);
-          finishRun(score, correctCount, nextWrong, doneCount, true);
-        }
+        const sisaEnergi = sortMode === 'challenge' ? Math.max(0, energi - 1) : energi;
+        setEnergi(sisaEnergi);
+        if (sisaEnergi <= 0 || (itemWrongTries >= 2 && !getMasteryState().practiceMode)) setRecoveryMission(soalKartu(item));
+        if (typeof fb.serverScore === 'number') setScore(fb.serverScore);
+        onProgress?.(makeSnap(fb.serverScore ?? score, correctCount, nextWrong, doneCount, false));
         return;
       }
 
       const nextScore = typeof fb.serverScore === 'number' ? fb.serverScore : score + fb.pointsEarned;
-      const nextCorrect = correctCount + (fb.correct ? 1 : 0);
-      const nextWrong = wrongCount + (fb.correct ? 0 : 1);
-      const nextPlaced = { ...placed, [item.id]: { categoryIndex: fb.correctIndex, correct: fb.correct } };
+      const nextCorrect = correctCount + 1;
+      const nextWrong = wrongCount;
+      const nextPlaced = { ...placed, [item.id]: { categoryIndex: fb.correctIndex, correct: true } };
       const nextDone = Object.keys(nextPlaced).length;
 
       setPlaced(nextPlaced);
       setScore(nextScore);
       setCorrectCount(nextCorrect);
-      setWrongCount(nextWrong);
 
       recordQuestionAttempt({
         gameId: game.id,
         questionId: item.id,
-        category: deck.categories[fb.correctIndex] || 'Klasifikasi',
-        correct: fb.correct,
+        category: 'Klasifikasi',
+        correct: true,
         hintLevel: hintLevels[item.id] || 0,
       });
 
-      if (fb.correct) {
-        const nextStreak = streak + 1;
-        setStreak(nextStreak);
-        setBestStreak(b => Math.max(b, nextStreak));
-        sound.snap();
-        if (nextStreak >= 2) sound.combo(nextStreak);
-        else sound.correct();
-        pulseBin(fb.correctIndex, true);
-        spawnBurst();
-        awardXpOnce(`s:sort-item:${game.id}:${item.id}`, 'skill', 10);
-        buzz([14, 24, 14]);
-        triggerMascot('celebrate', 1150);
-        setBanner({
-          ok: true,
-          text: nextStreak >= 2 ? `Hebat! Kombo x${nextStreak} (+${fb.pointsEarned})` : `Benar! +${fb.pointsEarned} poin`,
-          detail: fb.explanation || `${item.label} masuk ke ${deck.categories[fb.correctIndex]}!`,
-        });
-      } else {
-        setStreak(0);
-        pulseBin(catIdx, false);
-        sound.wrong();
-        buzz([36, 28, 36]);
-        triggerMascot('hurt', 850);
-        const hints = getProgressiveHints({
-          title: item.label,
-          prompt: `Kelompokkan "${item.label}" ke kategori yang tepat.`,
-          options: deck.categories,
-          category: game.title,
-        });
-        setBanner({
-          ok: false,
-          text: 'Belum tepat — pahami konsep kategori!',
-          detail: hints.level2,
-        });
-      }
+      const nextStreak = streak + 1;
+      setStreak(nextStreak);
+      setBestStreak(b => Math.max(b, nextStreak));
+      sound.snap();
+      if (nextStreak >= 2) sound.combo(nextStreak);
+      else sound.correct();
+      pulseBin(fb.correctIndex, true);
+      spawnBurst();
+      buzz([14, 24, 14]);
+      triggerMascot('celebrate', 1150);
+      setBanner({
+        ok: true,
+        text: nextStreak >= 2 ? `Hebat! Kombo x${nextStreak} (+${fb.pointsEarned})` : `Benar! +${fb.pointsEarned} poin`,
+        detail: fb.explanation || `${item.label} masuk ke ${deck.categories[fb.correctIndex]}!`,
+      });
 
       const snap = makeSnap(nextScore, nextCorrect, nextWrong, nextDone, false);
       onProgress?.(snap);
 
-      const outOfLives = sortMode === 'challenge' && nextWrong >= maxLives;
-      if (outOfLives) {
-        setFailedOut(true);
-        finishRun(nextScore, nextCorrect, nextWrong, nextDone, true);
-      } else if (nextDone >= totalItems) {
+      if (nextDone >= totalItems) {
         window.setTimeout(() => {
           finishRun(nextScore, nextCorrect, nextWrong, nextDone, false);
         }, 420);
@@ -666,10 +642,11 @@ export function SortMatchGame({
       setFlippedUids([]);
       setMemoryShakeUids([]);
       setMemoryLock(false);
-      if (sortMode === 'challenge' && nextWrong >= maxLives) {
-        setFailedOut(true);
-        finishRun(score, correctCount, nextWrong, matchedPairs.length, true);
-      }
+      if (sortMode !== 'challenge') return;
+      const sisaEnergi = Math.max(0, energi - 1);
+      setEnergi(sisaEnergi);
+      const kartu = deck.items.find(it => it.id === card.pairId);
+      if (sisaEnergi <= 0 && kartu) setRecoveryMission(soalKartu(kartu));
     }, 680);
   }
 
@@ -746,6 +723,7 @@ export function SortMatchGame({
     setPaused(false);
     setFinished(false);
     setFailedOut(false);
+    setEnergi(maxLives);
     setBanner(null);
     if (startNow) setPhase('playing');
   }
@@ -826,8 +804,8 @@ export function SortMatchGame({
             )}
             {sortMode === 'challenge' && phase === 'playing' && (
               <span className="inline-flex items-center gap-1 text-[#be123c] text-xs font-black tabular-nums shrink-0">
-                <Heart className="w-3.5 h-3.5 fill-[#ff8c79] text-[#be123c]" />
-                {livesLeft}
+                <Heart className="w-3.5 h-3.5 fill-[#ff8c79] text-[#be123c]" aria-label="Energi" />
+                {energi}/{maxLives}
               </span>
             )}
           </div>
@@ -1501,7 +1479,7 @@ export function SortMatchGame({
               ))}
             </div>
             <p className="mt-2 text-xs font-black text-[#059669]">
-              {failedOut ? 'Sesi berakhir' : isMemory ? 'Semua pasangan ketemu!' : 'Level selesai!'}
+              {failedOut ? 'Waktu habis' : isMemory ? 'Semua pasangan ketemu!' : 'Level selesai!'}
             </p>
             <h3 className="mt-1 text-2xl font-black text-[#0f2942]">{game.title}</h3>
             <p className="mt-0.5 text-sm font-semibold text-slate-600">{playerName}</p>
@@ -1561,26 +1539,19 @@ export function SortMatchGame({
         <RecoveryChallengePanel
           gameId={game.id}
           missedMission={recoveryMission}
-          allMissions={deck.items.map(it => ({
-            id: it.id,
-            title: it.label,
-            kind: 'mcq' as const,
-            prompt: `Termasuk kategori manakah "${it.label}"?`,
-            options: deck.categories,
-            correctIndex: typeof it.categoryIndex === 'number' ? it.categoryIndex : 0,
-            points: it.points || 100,
-            explanation: it.explanation || '',
-            category: 'Klasifikasi',
-            x: 0,
-            y: 0,
-          }))}
-          contextLabel="Pemulihan Klasifikasi Kartu"
-          onRecovered={() => {
+          allMissions={deck.items.map(soalKartu)}
+          periksaUlang={onSubmitSort ? (id, i) => onSubmitSort(id, i, true) : undefined}
+          contextLabel="Kartu ditahan sebentar"
+          onRecovered={({ pilihan }) => {
             const recoveredItem = deck.items.find(it => it.id === recoveryMission.id);
             setRecoveryMission(null);
-            if (!recoveredItem) return;
-            const targetCat = typeof recoveredItem.categoryIndex === 'number' ? recoveredItem.categoryIndex : 0;
-            const earned = Math.max(40, Math.round((recoveredItem.points || 100) * 0.6));
+            setEnergi(maxLives);
+            if (!recoveredItem || isMemory) {
+              setBanner({ ok: true, text: 'Pemahaman diperkuat', detail: 'Energi pulih. Lanjutkan mencari pasangan kartu.' });
+              return;
+            }
+            const targetCat = pilihan;
+            const earned = onSubmitSort ? 0 : Math.max(40, Math.round((recoveredItem.points || 100) * 0.6));
             const nextScore = score + earned;
             const nextCorrect = correctCount + 1;
             const nextPlaced = { ...placed, [recoveredItem.id]: { categoryIndex: targetCat, correct: true } };
@@ -1593,7 +1564,7 @@ export function SortMatchGame({
             triggerMascot('celebrate', 1000);
             setBanner({
               ok: true,
-              text: `Berhasil dipulihkan! +${earned} poin`,
+              text: earned > 0 ? `Pemahaman diperkuat! +${earned} poin` : 'Pemahaman diperkuat!',
               detail: recoveredItem.explanation || `${recoveredItem.label} berhasil diklasifikasikan!`,
             });
             const snap = makeSnap(nextScore, nextCorrect, wrongCount, nextDone, false);
