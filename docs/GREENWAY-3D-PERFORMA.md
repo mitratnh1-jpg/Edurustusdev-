@@ -104,7 +104,7 @@ Dulu semua benda digambar ulang ke peta bayangan pada **setiap** gambar, dan mat
 
 - Bayangan benda yang diam (pohon, bangunan, tembok) direkam **sekali**, lalu dipakai sampai kamera berpindah jauh. `smoke_bayangan` memeriksa bahwa saat kart diam rekaman tidak diulang terus.
 - Matahari dihitung dalam satu lintasan. Kekuatannya disesuaikan lewat `ENERGI_SATU_LINTASAN` dan `ENERGI_BENDA`, supaya terangnya sama dengan versi komputer.
-- Kart dan karakter bergerak, jadi tidak direkam. Keduanya memakai bayangan lembut di tanah yang jatuh menjauhi matahari (`PetaBayangan.arah_jatuh()`).
+- Kart, karakter, dan warga bergerak, jadi tidak direkam. Semuanya memakai bayangan lembut di tanah yang jatuh menjauhi matahari (`PetaBayangan.arah_jatuh()`).
 - Di kapal, rekaman ikut bergerak bersama kapal (`PetaBayangan.ikuti()`).
 - Tingkat 0 memakai tepi bayangan 3×3 yang lembut, tingkat 1 sampai 3 empat titik, tingkat 4 tanpa rekaman.
 
@@ -122,6 +122,30 @@ Hasil ukur di komputer tanpa kartu grafis, 600×400, versi lama dan baru bergant
 | Gerbang candi 1200×800 tanpa penghalus tepi | 87–90 ms | 80–82 ms |
 
 Penghematan di tingkat tertinggi jadi sekitar 5–10%, tidak besar. Tingkat 4 kira-kira empat kali lebih ringan daripada tingkat 0. Angka ini hanya untuk perbandingan. Laju dan suhu di HP belum diukur.
+
+### Bayangan direkam sedikit demi sedikit (24 Des 2026)
+
+Pemilik melaporkan versi Android sering macet saat berjalan di jalan candi. Sebabnya bukan mode luring: kode permainan tidak memakai internet. Seluruh peta bayangan (2048²) direkam ulang dalam **satu** gambar setiap sekitar 14 m, sehingga satu gambar itu jauh lebih berat daripada yang lain. Kompilasi shader sudah diperiksa dan tidak terjadi saat berjalan.
+
+- Peta dibagi 16 petak (`PETAK` 4×4). Satu petak direkam per gambar ke peta cadangan, lalu kedua peta ditukar setelah semuanya selesai.
+- Penyesuaian benda dicicil 48 benda per gambar (`SELARAS`).
+- Peta penuh dalam satu gambar hanya dipakai saat babak dimulai atau murid berpindah jauh (`rekam()`).
+- `Sprite2D` penyalin petak memakai `PHYSICS_INTERPOLATION_MODE_OFF`. Tanpa itu, posisinya terlambat satu gambar dan petak bergeser satu kolom.
+
+Hasil di komputer uji tanpa kartu grafis (hanya untuk perbandingan, bukan angka HP):
+
+| Jalan candi | Dulu | Sekarang |
+|---|---|---|
+| Panggilan gambar terbanyak | 375 | 324 |
+| Segitiga terbanyak | 665 ribu | 579 ribu |
+| Waktu gambar terlama | 338 ms | 300 ms |
+| Panggilan gambar terbanyak saat balapan | 502 | 424 |
+
+Peta hasil cicilan berbeda 21 titik dari sekitar 4,2 juta titik peta sekali rekam.
+
+- Lima gambar di atas 40 ms dalam 1,3 detik dihitung lambat walau rata-ratanya cepat (`banyak_patah()`), jadi mutu turun lebih awal.
+- Mode Otomatis di layar sentuh dibatasi 60 gambar per detik. Mode Tinggi tetap boleh sampai 90.
+- Panel Pengaturan di HP menampilkan baris **Kelancaran** (`teks_kelancaran()`).
 
 ### Tersendat saat bunyi pertama
 

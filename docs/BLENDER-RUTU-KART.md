@@ -74,7 +74,7 @@ Perbedaan yang masih ada: ekor kuda pink lebih tinggi dan tegak dari gambar; ram
 
 ## Status di game
 
-Halaman ini catatan versi lama. Kart sudah diganti [KART-ARCADE.md](KART-ARCADE.md), pengemudi dan karakter berdiri sudah diganti [KARAKTER-MURID.md](KARAKTER-MURID.md). Tiga model berdiri lama disimpan di `tools/warga_asal/` sebagai bahan `tools/bangun_warga.gd` dan tidak ikut diekspor. Model ungu `rutu_kart.glb` tidak dipakai di game.
+Halaman ini catatan versi lama. Kart sudah diganti [KART-ARCADE.md](KART-ARCADE.md), pengemudi dan karakter berdiri sudah diganti [KARAKTER-MURID.md](KARAKTER-MURID.md). Model ungu `rutu_kart.glb` tidak dipakai di game.
 
 ## Versi berdiri untuk petualangan jalan kaki
 

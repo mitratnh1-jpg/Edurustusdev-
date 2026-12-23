@@ -361,6 +361,7 @@ func mulai_balapan(id: String) -> void:
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
 	sentuh.pulih.connect(func() -> void: kart.pulihkan())
+	sentuh.boleh_pulih = func() -> bool: return is_instance_valid(kart) and kart.is_physics_processing() and not kart.terkunci and kart.ai == null
 	race.pemain_selesai.connect(func() -> void:
 		kart.ai = RivalController.new(trek, 0.8, 0.0)
 		sentuh.kemudi(false))

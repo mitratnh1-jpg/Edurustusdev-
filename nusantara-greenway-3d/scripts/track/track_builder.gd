@@ -3,6 +3,7 @@ extends Node3D
 
 const LEBAR := 15.0
 const TINGGI_DINDING := 1.4
+const TEBAL_BIBIR := 0.18
 const JUMLAH_TITIK := 16
 const JEMBATAN_MULAI := 0.2
 const JEMBATAN_RUAS := 34
@@ -188,11 +189,14 @@ func _buat_dinding() -> void:
 		var dasar: float = sisi * (LEBAR / 2.0 + 0.5)
 		var mesh := _pita(dasar, dasar, 0.0, TINGGI_DINDING, warna_fn)
 		_tambah_mesh(mesh, BahanAlam.dinding(), true, true)
-		var atas := _pita(dasar - 0.18, dasar + 0.18, TINGGI_DINDING, TINGGI_DINDING, func(_i): return Color("9a9a96"))
+		var atas := _pita(dasar - TEBAL_BIBIR, dasar + TEBAL_BIBIR, TINGGI_DINDING, TINGGI_DINDING, func(_i): return Color("9a9a96"))
 		var m := _bahan(Color(1, 1, 1), 0.8, true)
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
 		_tambah_mesh(atas, m, false, false, false)
+		var bibir := Penghalang.badan(self)
+		for tepi: float in [-TEBAL_BIBIR, TEBAL_BIBIR]:
+			Penghalang.muka(bibir, _pita(dasar + tepi, dasar + tepi, 0.0, TINGGI_DINDING, func(_i): return Color.WHITE).get_faces())
 
 func _buat_lereng() -> void:
 	var st := SurfaceTool.new()

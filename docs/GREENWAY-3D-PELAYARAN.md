@@ -70,7 +70,7 @@ Tiga awak memakai model karakter RUTU yang sama dengan pembalap, dengan penanda 
 | Awak Sari | pink | ikat kepala merah | dek depan | layar dan tali |
 | Awak Bima | biru | caping | palka | muatan |
 
-Tiap awak punya papan nama dan tanda **!** kuning yang melayang bila masih ada tugas darinya. Awak menoleh ke murid saat didekati. Bayangan awak memakai bentuk tubuhnya sendiri; bentuk bayangan kasar `Bayang` menembus permukaan dan membuat rambut serta baju tampak belang. Tombol aksi menjadi **BICARA**, dan dialognya berubah sesuai tahap.
+Tiap awak punya papan nama dan tanda **!** kuning yang melayang bila masih ada tugas darinya. Awak menoleh ke murid saat didekati. Awak memakai kelas `Warga`, dengan bayangan lembut di bawah kaki. Tombol aksi menjadi **BICARA**, dan dialognya berubah sesuai tahap.
 
 ## Tantangan
 

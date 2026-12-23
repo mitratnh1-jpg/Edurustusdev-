@@ -169,8 +169,8 @@ func _buat_awak(kunci: String) -> Dictionary:
 	akar.name = "Awak_" + kunci
 	kapal.visual.add_child(akar)
 	akar.position = d["pos"]
-	var tubuh := Warga.patung_jalan(d["warga"])
-	akar.add_child(tubuh[0])
+	var tubuh := Warga.buat(d["warga"])
+	akar.add_child(tubuh)
 	var nama := Label3D.new()
 	nama.text = String(d["nama"])
 	nama.font_size = 30
@@ -605,14 +605,7 @@ func _gerak_awak(kunci: String, a: Dictionary, murid: Vector3, dt: float) -> voi
 	(tabrak_awak[kunci] as CollisionShape3D).position = node.position + Vector3.UP * 0.95
 	a["ayun"] = move_toward(float(a["ayun"]), clampf(laju_awak / LAJU_AWAK, 0.0, 1.5), 5.0 * dt)
 	a["fase"] = float(a["fase"]) + laju_awak * LANGKAH_AWAK * dt
-	var bagian: Array[Node3D] = a["tubuh"]
-	var ayun := float(a["ayun"])
-	var langkah := sin(float(a["fase"]))
-	bagian[1].rotation.x = langkah * Warga.AYUN_KAKI * ayun
-	bagian[2].rotation.x = -langkah * Warga.AYUN_KAKI * ayun
-	var turun := Warga.TINGGI_PINGGUL * KarakterJalan.SKALA * (1.0 - cos(langkah * Warga.AYUN_KAKI * ayun))
-	bagian[0].position.y = -turun * bagian[0].scale.y + (sin(waktu * 1.9 + bagian[0].scale.y * 40.0) * 0.004 + 0.004)
-	bagian[0].rotation = Vector3(0.05 * ayun, langkah * 0.09 * ayun, cos(float(a["fase"])) * 0.025 * ayun)
+	(a["tubuh"] as Warga).berjalan(float(a["ayun"]), float(a["fase"]))
 
 func _awak_punya_tugas(kunci: String) -> bool:
 	match kunci:

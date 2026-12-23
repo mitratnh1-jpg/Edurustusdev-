@@ -18,6 +18,8 @@ Permintaan pemilik (22 Des 2026): tampilan halus, UI tidak kaku dan kotak, objek
 - Badan kart (`Sasis`) mengayun terpisah dari roda: miring di tikungan, mengangguk saat gas atau rem, dan memantul saat mendarat.
 - Arah kart yang digambar (`arah_tampil()`) ikut diinterpolasi seperti posisinya.
 
+Kart sempat tampak melayang walau bannya menyentuh jalan. Bayangannya lebar, merata, dan bergeser 0,3 m, jadi tidak ada bagian gelap di bawah ban. Sekarang `Rakit.bahan_bayangan_kart()` menggambar bayangan seukuran kart dengan bagian gelap tepat di bawah keempat ban (`TAPAK_KART`), tetap satu gambar per kart. Bila letak ban di model kart berubah, sesuaikan `TAPAK_KART`.
+
 ## Kaki menapak dan lompatan
 
 - Model berdiri punya lutut dan siku. Kaki kiri dan kanan dihitung sendiri-sendiri: tinggi tanah diukur di bawah tumit dan ujung kaki, lalu pinggul dan lutut ditekuk supaya telapak tepat di permukaan.

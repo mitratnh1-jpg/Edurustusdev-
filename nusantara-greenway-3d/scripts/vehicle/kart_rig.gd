@@ -7,7 +7,7 @@ const LEBAR_RODA := 0.24
 const PUTAR_KEMUDI_MAKS := 0.48
 const MIRING_MAKS := 0.12
 const SKALA_MODEL := 1.12
-const PEKAT_BAYANGAN := 0.7
+const PEKAT_BAYANGAN := 0.86
 
 const WARNA_RAMBUT := "39251f"
 const WARNA_KULIT := "f2c5a5"
@@ -298,7 +298,7 @@ func _bangun_efek() -> void:
 	percikan.gravity = Vector3(0, -3.0, 0)
 	bayangan = MeshInstance3D.new()
 	var kuad := QuadMesh.new()
-	kuad.size = Vector2(4.0, 5.0)
+	kuad.size = Rakit.UKURAN_BAYANGAN_KART
 	bayangan.mesh = kuad
 	bayangan.material_override = Rakit.bahan_bayangan_kart(PEKAT_BAYANGAN)
 	bayangan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -428,7 +428,7 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 	var jauh := clampf(global_position.y - tinggi_tanah, 0.0, 6.0)
 	var nb := normal_tanah
 	var db := (maju - nb * maju.dot(nb)).normalized()
-	bayangan.global_transform = Transform3D(Basis(db.cross(nb).normalized(), db, nb).scaled(Vector3.ONE * (1.0 - jauh * 0.09)), Vector3(global_position.x, global_position.y - jauh, global_position.z) + nb * 0.045 + PetaBayangan.arah_jatuh() * (0.3 + jauh * 0.6))
+	bayangan.global_transform = Transform3D(Basis(db.cross(nb).normalized(), db, nb).scaled(Vector3.ONE * (1.0 - jauh * 0.09)), Vector3(global_position.x, global_position.y - jauh, global_position.z) + nb * 0.045 + PetaBayangan.arah_jatuh() * (0.06 + jauh * 0.6))
 	(bayangan.material_override as StandardMaterial3D).albedo_color.a = PEKAT_BAYANGAN * (1.0 - jauh * 0.14)
 	kuat_turbo = lerpf(kuat_turbo, 0.5 * kedip if boost else 0.0, 1.0 - exp(-16.0 * dt))
 	EfekBenturan.terangkan(cahaya_turbo, kuat_turbo * (1.0 - jauh * 0.16))

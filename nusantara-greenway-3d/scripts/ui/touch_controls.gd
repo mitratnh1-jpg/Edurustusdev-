@@ -30,6 +30,10 @@ var tombol_musik: Button
 var tombol_tokoh: Button
 var tombol_guncang: Button
 var tombol_pulih: Button
+var tombol_jeda: Button
+var layar_jeda: Jeda
+var label_lancar: Label
+var boleh_pulih := Callable()
 var suara_aktif := true
 var lingkup_atur: Dictionary = {}
 static var pemilik: TouchControls
@@ -92,18 +96,26 @@ func _bangun_bilah_atas() -> void:
 	tombol_pulih = Button.new()
 	tombol_pulih.text = Istilah.PULIH
 	tombol_pulih.pressed.connect(_pulihkan)
+	tombol_jeda = Button.new()
+	tombol_jeda.text = Istilah.JEDA
+	tombol_jeda.pressed.connect(_jeda)
 	tombol_musik = Button.new()
 	tombol_musik.pressed.connect(_ganti_musik)
 	tombol_guncang = Button.new()
 	tombol_guncang.pressed.connect(_ganti_guncang)
 	tombol_tokoh = Button.new()
 	tombol_tokoh.pressed.connect(_ganti_tokoh)
-	for b: Button in [tombol_pulih, tombol_grafik, tombol_guncang, tombol_suara, tombol_musik, tombol_tokoh]:
+	for b: Button in [tombol_jeda, tombol_pulih, tombol_grafik, tombol_guncang, tombol_suara, tombol_musik, tombol_tokoh]:
 		b.custom_minimum_size = Vector2(LEBAR_TOMBOL, 58)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 20)
 		Tema.hidupkan(b)
-	kolom.add_child(tombol_pulih)
+	var atas := HBoxContainer.new()
+	atas.add_theme_constant_override("separation", 10)
+	for b: Button in [tombol_jeda, tombol_pulih]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		atas.add_child(b)
+	kolom.add_child(atas)
 	for pasang: Array in [[tombol_grafik, tombol_guncang], [tombol_suara, tombol_musik]]:
 		var jajar := HBoxContainer.new()
 		jajar.add_theme_constant_override("separation", 10)
@@ -133,14 +145,28 @@ func _bangun_bilah_atas() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 26)
 		Tema.hidupkan(b)
-	lingkup_atur = PengawasInput.daftar(panel, func() -> Control: return tombol_pulih if tombol_pulih.visible else tombol_grafik, _buka_atur, false)
+	label_lancar = Label.new()
+	label_lancar.add_theme_font_size_override("font_size", 15)
+	label_lancar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_lancar.visible = OS.has_feature("mobile")
+	kolom.add_child(label_lancar)
+	lingkup_atur = PengawasInput.daftar(panel, func() -> Control: return tombol_jeda, _buka_atur, false)
+	layar_jeda = Jeda.new()
+	lapis_atur.add_child(layar_jeda)
 	_segarkan_teks()
 
 func _pulihkan() -> void:
 	_buka_atur()
 	pulih.emit()
 
+func _jeda() -> void:
+	_buka_atur()
+	layar_jeda.mulai()
+
 func buka_lewat_tombol() -> void:
+	if layar_jeda.visible:
+		layar_jeda.lanjutkan()
+		return
 	if not panel.visible:
 		_fokus_atur(true)
 	_buka_atur()
@@ -167,7 +193,8 @@ func _buka_atur() -> void:
 	panel.visible = not panel.visible
 	tombol_atur.queue_redraw()
 	if panel.visible:
-		tombol_pulih.visible = tampil
+		tombol_pulih.visible = tampil and boleh_pulih.is_valid() and boleh_pulih.call()
+		label_lancar.text = KualitasAdaptif.teks_kelancaran()
 		panel.reset_size()
 		_tata()
 		Tema.muncul(panel, 0.92, 0.2)

@@ -109,6 +109,23 @@ func _initialize() -> void:
 	_hapus()
 	k = _baru()
 	KualitasAdaptif.uji(root)
+	_jalan(k, HP_CEPAT, 20.0)
+	KualitasAdaptif.mulai_jaga(0.0)
+	for i in 400:
+		k.catat(0.055 if i % 9 == 0 else 0.0167)
+	cek(KualitasAdaptif.tingkat >= 1, "sendatan yang terus berulang menurunkan mutu walau rata-ratanya cepat")
+	for i in 400:
+		k._catat_kelancaran(0.05 if i == 5 else 0.0167)
+	KualitasAdaptif.dunia_siap = true
+	k.menguji = false
+	for i in 400:
+		k._catat_kelancaran(0.05 if i == 5 else 0.0167)
+	cek(absf(k.kelancaran.x - 59.0) < 2.0 and absf(k.kelancaran.y - 50.0) < 1.0, "Pengaturan menampilkan angka kelancaran yang benar (%s)" % KualitasAdaptif.teks_kelancaran())
+	KualitasAdaptif.dunia_siap = false
+
+	_hapus()
+	k = _baru()
+	KualitasAdaptif.uji(root)
 	k.catat(1.0)
 	KualitasAdaptif.ke_balapan(root)
 	cek(k.menguji and is_equal_approx(KualitasAdaptif.beban, 1.0), "mulai balapan saat uji: uji diteruskan selama intro tanpa beban tambahan")
@@ -149,6 +166,12 @@ func _initialize() -> void:
 	cek(k.laju_layar() == KualitasAdaptif.Laju.TENANG, "saat membaca soal atau peta, laju diturunkan")
 	paused = false
 	cek(k.laju_layar() == KualitasAdaptif.Laju.PENUH, "HP cepat bermain dengan laju penuh")
+	KualitasAdaptif.paksa_sentuh = true
+	cek(k.laju_layar() == KualitasAdaptif.Laju.MAIN, "di HP, mode Otomatis dibatasi 60 gambar per detik supaya tidak cepat panas")
+	KualitasAdaptif.mode = KualitasAdaptif.Mode.TINGGI
+	cek(k.laju_layar() == KualitasAdaptif.Laju.PENUH, "di HP, laju penuh hanya bila pemain memilih Tinggi")
+	KualitasAdaptif.mode = KualitasAdaptif.Mode.OTOMATIS
+	KualitasAdaptif.paksa_sentuh = false
 	KualitasAdaptif.tingkat = 1
 	cek(k.laju_layar() == KualitasAdaptif.Laju.MAIN, "HP menengah bermain 60 gambar per detik")
 	KualitasAdaptif.tingkat = 4

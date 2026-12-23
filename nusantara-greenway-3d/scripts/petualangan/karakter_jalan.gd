@@ -20,6 +20,16 @@ const TUNGGU_HINDAR := 0.12
 const BANTU_TANJAKAN := 1.75
 const TINGGI_BIBIR := 0.32
 const JARAK_HINDAR := [0.25, 0.65, 1.0]
+const JARI_KAPSUL := 0.46
+const JARI_SEMPIT := 0.38
+const CELAH_LEGA := 0.06
+const TINGGI_KAPSUL := 1.95
+const JARI_TUBUH := 0.54
+const JARI_PANTAU := 0.9
+const PANTAU_BAWAH := 0.38
+const PANTAU_ATAS := 1.75
+const REM_DINDING := 9.0
+const DORONG_MAKS := 2.4
 const LAMA_GERAK := {"salam": 1.9, "tunjuk": 2.6, "tersandung": 0.85}
 
 var sheet := "rutu"
@@ -82,6 +92,12 @@ var terkunci_sudut := 0.0
 var gerak := ""
 var tertahan := 0.0
 var hindar := Vector3.ZERO
+var kapsul: CapsuleShape3D
+var sempit := false
+var pantau: PhysicsShapeQueryParameters3D
+var dekat_benda: Array[Dictionary] = []
+var direm_benda := false
+var sesak := 0.0
 var sisa_hindar := 0.0
 var waktu_rayakan := 0.0
 var kadar_rayakan := 0.0
@@ -107,11 +123,11 @@ func _ready() -> void:
 	floor_snap_length = 0.6
 	floor_max_angle = deg_to_rad(50.0)
 	var bentuk := CollisionShape3D.new()
-	var kapsul := CapsuleShape3D.new()
-	kapsul.radius = 0.38
-	kapsul.height = 1.7
+	kapsul = CapsuleShape3D.new()
+	kapsul.radius = JARI_KAPSUL
+	kapsul.height = TINGGI_KAPSUL
 	bentuk.shape = kapsul
-	bentuk.position = Vector3(0, 0.85, 0)
+	bentuk.position = Vector3(0, TINGGI_KAPSUL / 2.0, 0)
 	add_child(bentuk)
 	visual = Node3D.new()
 	visual.top_level = true
@@ -377,6 +393,7 @@ func _physics_process(dt: float) -> void:
 		laju_pegas += 1.5
 	simpan_lompat = maxf(simpan_lompat - dt, 0.0)
 	laju_jatuh = minf(laju_jatuh, velocity.y)
+	_jaga_jarak(mau)
 	var sebelum := global_position
 	var bantu := _bantu_tanjakan()
 	velocity.x *= bantu
@@ -385,6 +402,7 @@ func _physics_process(dt: float) -> void:
 	velocity.x /= bantu
 	velocity.z /= bantu
 	_lepas_sudut(mau, sebelum, dt)
+	_menjauh(dt)
 	if batas.is_valid():
 		var tepat: Vector3 = batas.call(global_position)
 		if not tepat.is_equal_approx(global_position):
@@ -415,6 +433,79 @@ func _physics_process(dt: float) -> void:
 	hadap_kini = hadap
 	_ukur_tanah()
 
+func _pantau() -> void:
+	dekat_benda.clear()
+	if pantau == null:
+		var tabung := CylinderShape3D.new()
+		tabung.radius = JARI_PANTAU
+		tabung.height = PANTAU_ATAS - PANTAU_BAWAH
+		pantau = PhysicsShapeQueryParameters3D.new()
+		pantau.shape = tabung
+		pantau.collision_mask = collision_mask
+		pantau.exclude = [get_rid()]
+	pantau.transform = Transform3D(Basis(), global_position + Vector3.UP * (PANTAU_ATAS + PANTAU_BAWAH) * 0.5)
+	var titik := get_world_3d().direct_space_state.collide_shape(pantau, 24)
+	for i in range(0, titik.size() - 1, 2):
+		var keluar := titik[i + 1] - titik[i]
+		var dalam := keluar.length()
+		var datar := Vector2(keluar.x, keluar.z).length()
+		if dalam < 0.001 or keluar.y > dalam * 0.6 or datar < dalam * 0.45:
+			continue
+		var n := Vector3(keluar.x, 0, keluar.z) / datar
+		var sela := JARI_PANTAU - minf(dalam * dalam / datar, JARI_PANTAU) - JARI_TUBUH
+		var sama := false
+		for b in dekat_benda:
+			if (b["n"] as Vector3).dot(n) > 0.92:
+				sama = true
+				if sela < float(b["sela"]):
+					b["n"] = n
+					b["sela"] = sela
+				break
+		if not sama:
+			dekat_benda.append({"n": n, "sela": sela})
+	_ukur_celah()
+
+func _ukur_celah() -> void:
+	var celah := INF
+	for i in dekat_benda.size():
+		for j in i:
+			if (dekat_benda[i]["n"] as Vector3).dot(dekat_benda[j]["n"]) < -0.25:
+				celah = minf(celah, float(dekat_benda[i]["sela"]) + float(dekat_benda[j]["sela"]))
+	sempit = celah < CELAH_LEGA
+	var jari := clampf(JARI_TUBUH + celah * 0.5 - 0.05, JARI_SEMPIT, JARI_KAPSUL) if sempit else JARI_KAPSUL
+	if absf(kapsul.radius - jari) > 0.004:
+		kapsul.radius = jari
+
+func _jaga_jarak(mau: Vector3) -> void:
+	direm_benda = false
+	_pantau()
+	if dekat_benda.is_empty() or sempit or arah_paksa != Vector3.ZERO or mau.length() < 0.5:
+		return
+	if not test_move(global_transform.translated(Vector3.UP * TINGGI_BIBIR), mau.normalized() * 0.8):
+		return
+	for b in dekat_benda:
+		var n: Vector3 = b["n"]
+		var masuk := -(velocity.x * n.x + velocity.z * n.z)
+		var boleh := maxf(float(b["sela"]), 0.0) * REM_DINDING
+		if masuk > boleh:
+			velocity += n * (masuk - boleh)
+			direm_benda = true
+
+func _menjauh(dt: float) -> void:
+	var dorong := Vector3.ZERO
+	var paling := 0.0
+	for b in dekat_benda:
+		var kurang := -float(b["sela"])
+		paling = maxf(paling, kurang + JARI_PANTAU - JARI_TUBUH)
+		if kurang > 0.0:
+			dorong += (b["n"] as Vector3) * kurang
+	sesak = clampf(paling / (JARI_PANTAU - JARI_TUBUH), 0.0, 1.0)
+	if arah_paksa != Vector3.ZERO or dorong.length() < 0.004:
+		return
+	var geser := (dorong * (1.0 - exp(-12.0 * dt))).limit_length(DORONG_MAKS * dt)
+	if not test_move(global_transform.translated(Vector3.UP * 0.05), geser):
+		global_position += geser
+
 func _bantu_tanjakan() -> float:
 	if not is_on_floor() or velocity.y > 0.1:
 		return 1.0
@@ -440,7 +531,7 @@ func _naik_bibir(maju: Vector3) -> bool:
 	return true
 
 func _hindari_tiang(mau: Vector3, dt: float) -> void:
-	if mau.length() < 1.0 or not is_on_wall() or not is_on_floor() or kecepatan_datar() > mau.length() * 0.15:
+	if mau.length() < 1.0 or not (is_on_wall() or direm_benda) or not is_on_floor() or kecepatan_datar() > mau.length() * 0.15:
 		tertahan = 0.0
 		return
 	if _naik_bibir(mau.normalized()):
@@ -456,7 +547,7 @@ func _hindari_tiang(mau: Vector3, dt: float) -> void:
 	for jauh: float in JARAK_HINDAR:
 		for sisi: float in [-1.0, 1.0]:
 			var geser := samping * sisi * jauh
-			if not test_move(t, geser) and not test_move(t.translated(geser), maju * 0.7):
+			if not test_move(t, geser) and not test_move(t.translated(geser), maju * 0.85):
 				hindar = samping * sisi
 				sisa_hindar = 0.12 + jauh * 0.35
 				return
@@ -671,7 +762,7 @@ func _animasi(dt: float) -> void:
 		sudut_siku[i] = lerpf(siku, -0.6, baur_udara)
 		buka_lengan[i] = lerpf(buka, ub, baur_udara)
 		if kuat > 0.0:
-			_gerak_lengan(i, kuat)
+			_gerak_lengan(i, kuat if gerak == "tersandung" else kuat * (1.0 - sesak))
 		tubuh.atur_lengan(i, sudut_lengan[i], sudut_siku[i], buka_lengan[i])
 	_rayakan(dt)
 	tubuh.genggam(0.15 + 0.7 * r)

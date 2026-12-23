@@ -6,6 +6,7 @@ signal alat_ganti
 enum Alat { SENTUH, TIKUS, PAPAN, GAMEPAD }
 
 const JEDA_TERIMA := 0.35
+const LANGKAH_BEKU := 1.0 / 60.0
 const AMBANG_SUMBU := 0.5
 const AKSI_ARAH := ["ui_left", "ui_right", "ui_up", "ui_down", "ui_focus_next", "ui_focus_prev"]
 
@@ -122,7 +123,7 @@ func _pulihkan_fokus() -> void:
 		fokuskan()
 
 func _process(dt: float) -> void:
-	tahan_terima = maxf(tahan_terima - dt, 0.0)
+	tahan_terima = maxf(tahan_terima - (dt if Engine.time_scale > 0.0 else LANGKAH_BEKU), 0.0)
 	_segarkan()
 
 func _kenali(event: InputEvent) -> void:

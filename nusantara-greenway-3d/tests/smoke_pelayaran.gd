@@ -106,9 +106,9 @@ func _physics_process(dt: float) -> bool:
 		cek(v.tahap == "jelajah", "babak pelayaran dimulai (%s)" % v.tahap)
 		var tidak_utuh := 0
 		for kunci: String in v.awak:
-			if (v.awak[kunci]["tubuh"] as Array).size() != 3 or (v.awak[kunci]["tubuh"][1] as MeshInstance3D).mesh.get_faces().size() < 90:
+			if (v.awak[kunci]["tubuh"] as Warga).tubuh.paha.size() != 2 or (v.awak[kunci]["tubuh"] as Warga).wajah.muka.size() < 6:
 				tidak_utuh += 1
-		cek(tidak_utuh == 0, "tiap awak punya dua kaki yang bisa melangkah")
+		cek(tidak_utuh == 0, "tiap awak punya dua kaki yang bisa melangkah dan wajah yang bisa berubah")
 		awak_awal = v.awak["sari"]["pos"]
 		cek(v.kapal.di_atas_kapal(main.karakter.global_position), "murid naik ke dek kapal pinisi")
 		cek(v.panjang > 1400.0, "rute kapal ke pulau panjang (%.0f m)" % v.panjang)
@@ -483,7 +483,7 @@ func _physics_process(dt: float) -> bool:
 
 func _pantau_awak(v: Pelayaran) -> void:
 	awak_jauh = maxf(awak_jauh, (v.awak["sari"]["pos"] as Vector3).distance_to(awak_awal))
-	awak_ayun = maxf(awak_ayun, absf((v.awak["sari"]["tubuh"][1] as Node3D).rotation.x))
+	awak_ayun = maxf(awak_ayun, absf((v.awak["sari"]["tubuh"] as Warga).sudut_kaki[0]))
 	guncang_badai = maxf(guncang_badai, main.kamera_jalan.guncang_kuat)
 	if frame % 10 != 0:
 		return

@@ -152,7 +152,7 @@ func _jalankan() -> void:
 	sumbu(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	await ketuk(JOY_BUTTON_START)
 	await jeda(3)
-	cek(main.sentuh.panel.visible and fokus() == main.sentuh.tombol_pulih, "Start membuka pengaturan dengan fokus")
+	cek(main.sentuh.panel.visible and fokus() == main.sentuh.tombol_jeda, "Start membuka pengaturan dengan fokus")
 	await ketuk(JOY_BUTTON_DPAD_DOWN)
 	cek(fokus() != null and fokus() == main.sentuh.tombol_grafik, "arah bawah pindah di pengaturan")
 	await ketuk(JOY_BUTTON_B)
@@ -174,11 +174,13 @@ func _jalankan() -> void:
 			await ketuk(JOY_BUTTON_Y)
 		else:
 			main.sentuh._buka_atur()
+			cek(main.sentuh.tombol_pulih.visible, "tombol kembali ke lintasan tampil saat balapan")
 			main.sentuh.tombol_pulih.pressed.emit()
 			await jeda(2)
 		var maju: Vector3 = main.trek.teruskan(main.race.pemain().idx)
 		var jauh: float = k.global_position.distance_to(main.trek.titik[main.race.pemain().idx])
 		cek(absi(main.race.pemain().idx - tujuan) < 6 and jauh < 2.5 and Vector3(-sin(k.heading), 0, -cos(k.heading)).dot(maju) > 0.9, "kembali ke lintasan lewat %s (%.1f m dari tengah)" % [cara, jauh])
+	await _uji_jeda("balapan")
 	var kuis: KuisBalap = main.kuis
 	kuis.panel.tampil({"tanya": "2 + 2 = ?", "pilihan": ["3", "4", "5", "6"], "benar": 3, "penjelasan": "Uji.", "petunjuk": "Hitung."}, "Uji")
 	await jeda(4)
@@ -233,6 +235,7 @@ func _uji_jalan() -> void:
 	cek(p.global_position.y > y + 0.4, "A melompat")
 	tombol(JOY_BUTTON_A, false)
 	await jeda(50)
+	await _uji_jeda("jalan kaki")
 	var yaw: float = main.kamera_jalan.yaw
 	sumbu(JOY_AXIS_RIGHT_X, 1.0)
 	await jeda(20)
@@ -285,6 +288,30 @@ func _uji_jalan() -> void:
 	cek(PengawasInput.sibuk() and main.layar.panel_akhir.is_ancestor_of(fokus()), "panel akhir babak bisa dipakai dengan gamepad")
 	main.layar.panel_akhir.visible = false
 	await jeda(3)
+
+func _uji_jeda(saat: String) -> void:
+	var sn: TouchControls = main.sentuh
+	var jalan_kaki := saat != "balapan"
+	var tubuh: Node3D = main.karakter if jalan_kaki else main.kart
+	for cara in ["sentuh", "B", "Start"]:
+		sn.buka_lewat_tombol()
+		await jeda(14)
+		cek(sn.tombol_jeda.visible and sn.tombol_pulih.visible != jalan_kaki, "%s: tombol Jeda ada, tombol kembali ke lintasan hanya saat balapan" % saat)
+		sn.tombol_jeda.pressed.emit()
+		await jeda(3)
+		if jalan_kaki:
+			sumbu(JOY_AXIS_LEFT_Y, -1.0)
+		var awal := tubuh.global_position
+		await jeda(40)
+		sumbu(JOY_AXIS_LEFT_Y, 0.0)
+		cek(paused and Engine.time_scale == 0.0 and sn.layar_jeda.visible and not sn.panel.visible and tubuh.global_position.distance_to(awal) < 0.001, "%s: Jeda menghentikan permainan" % saat)
+		if cara == "sentuh":
+			sn.layar_jeda.tombol.pressed.emit()
+		else:
+			await ketuk(JOY_BUTTON_B if cara == "B" else JOY_BUTTON_START)
+		await jeda(3)
+		cek(not paused and Engine.time_scale == 1.0 and not sn.layar_jeda.visible and not PengawasInput.sibuk(), "%s: permainan lanjut lagi lewat %s" % [saat, cara])
+		await jeda(30)
 
 func _uji_adegan() -> void:
 	var p: KarakterJalan = main.karakter

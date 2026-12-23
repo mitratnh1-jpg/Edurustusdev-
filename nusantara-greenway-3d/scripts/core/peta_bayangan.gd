@@ -9,6 +9,11 @@ const DALAM := 240.0
 const MAJU := 0.24
 const GESER_MAKS := 0.13
 const PERIKSA := 24
+const PETAK := 4
+const SELARAS := 48
+const JAUH_MENDESAK := 0.4
+const NAIK_BIASA := 24.0
+const NAIK_MENDESAK := 70.0
 const GERAK_MAKS := 5
 const HALUS_SAMPAI := 1
 const JEDA_REKAM := 350
@@ -94,6 +99,12 @@ var balap := true
 var jangkar: Node3D
 var matahari: DirectionalLight3D
 var layar: SubViewport
+var papan: Array[SubViewport] = []
+var salinan: Array[Sprite2D] = []
+var depan := 0
+var petak := -1
+var selaras := -1
+var baru := {}
 var kamera: Camera3D
 var bahan: ShaderMaterial
 var benda: Array[Dictionary] = []
@@ -144,8 +155,8 @@ static func _tambah_akhir(kode: String, fungsi: String, isi: String) -> String:
 
 static func daftar(m: ShaderMaterial) -> void:
 	_penerima.append(m)
-	if aktif != null and aktif.layar != null:
-		m.set_shader_parameter(NAMA_PETA, aktif.layar.get_texture())
+	if aktif != null and not aktif.papan.is_empty():
+		m.set_shader_parameter(NAMA_PETA, aktif.papan[aktif.depan].get_texture())
 
 static func pasang(induk: Node, lampu: DirectionalLight3D) -> PetaBayangan:
 	siapkan_global()
@@ -200,20 +211,40 @@ func atur(ya: bool, t: int) -> void:
 	if not ya:
 		_bebaskan()
 		_padamkan()
+		_batal()
 		if layar != null:
-			layar.queue_free()
+			papan[1].queue_free()
+			papan.clear()
+			salinan.clear()
 			layar = null
 		for m in _penerima:
 			m.set_shader_parameter(NAMA_PETA, null)
 		return
+	_batal()
 	_siapkan_layar()
 	pusat = Vector3.INF
 	if benda.is_empty():
 		tunda_pindai = true
 
 func _siapkan_layar() -> void:
-	var u: int = UKURAN[mini(tingkat, 3)]
+	var u := ukuran()
 	if layar == null:
+		depan = 0
+		for i in 2:
+			var v := SubViewport.new()
+			v.name = "Papan%d" % i
+			v.disable_3d = true
+			v.gui_disable_input = true
+			v.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+			v.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+			v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			v.size = Vector2i(u, u)
+			var gambar := Sprite2D.new()
+			gambar.centered = false
+			gambar.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			v.add_child(gambar)
+			papan.append(v)
+			salinan.append(gambar)
 		layar = SubViewport.new()
 		layar.name = "Perekam"
 		layar.own_world_3d = true
@@ -233,10 +264,21 @@ func _siapkan_layar() -> void:
 		kamera.environment = env
 		layar.size = Vector2i(u, u)
 		layar.add_child(kamera)
-		add_child(layar)
-		for m in _penerima:
-			m.set_shader_parameter(NAMA_PETA, layar.get_texture())
-	layar.size = Vector2i(u, u)
+		papan[0].add_child(layar)
+		papan[1].add_child(papan[0])
+		add_child(papan[1])
+		for g in salinan:
+			g.texture = layar.get_texture()
+		_pasang_peta()
+	for v in papan:
+		v.size = Vector2i(u, u)
+
+func ukuran() -> int:
+	return UKURAN[mini(tingkat, 3)]
+
+func _pasang_peta() -> void:
+	for m in _penerima:
+		m.set_shader_parameter(NAMA_PETA, papan[depan].get_texture())
 
 func lebar() -> float:
 	return LEBAR[mini(tingkat, 3)] * (LEBAR_BALAP if balap else 1.0)
@@ -251,6 +293,7 @@ func pindai() -> void:
 	if not nyala or layar == null:
 		return
 	_bebaskan()
+	_batal()
 	_kumpulkan(get_parent(), layar.world_3d.scenario if layar.world_3d != null else layar.find_world_3d().scenario)
 	kotor = true
 
@@ -263,7 +306,7 @@ func _kumpulkan(n: Node, dunia: RID) -> void:
 			var rid := RenderingServer.instance_create2(dasar, dunia)
 			RenderingServer.instance_geometry_set_material_override(rid, bahan.get_rid())
 			RenderingServer.instance_geometry_set_cast_shadows_setting(rid, RenderingServer.SHADOW_CASTING_SETTING_OFF)
-			benda.append({"rid": rid, "n": n, "t": Transform3D(), "tampak": true, "gerak": 0, "ikut": false})
+			benda.append({"rid": rid, "n": n, "t": Transform3D(), "tampak": true, "terekam": true, "gerak": 0, "ikut": false})
 			RenderingServer.instance_set_transform(rid, Transform3D())
 	for c in n.get_children():
 		_kumpulkan(c, dunia)
@@ -284,6 +327,7 @@ func atur_jangkar(n: Node3D) -> void:
 	jangkar = n
 	for b in benda:
 		b["gerak"] = 0
+	_batal()
 	kotor = true
 	pusat = Vector3.INF
 
@@ -310,10 +354,18 @@ func _process(_dt: float) -> void:
 		var balik := jangkar.global_transform.affine_inverse()
 		fokus = jangkar.global_position
 		arah = (balik.basis * arah).normalized()
-		if arah.dot(arah_rekam) < SUDUT_JANGKAR:
+		if petak < 0 and selaras < 0 and arah.dot(arah_rekam) < SUDUT_JANGKAR:
 			kotor = true
-	if kotor and Time.get_ticks_msec() - rekam_terakhir > JEDA_REKAM or not pusat.is_finite() or Vector2(fokus.x - pusat.x, fokus.z - pusat.z).length() > lebar() * GESER_MAKS and jangkar == null or absf(fokus.y - pusat.y) > 24.0:
-		rekam(fokus, arah)
+	var geser := 0.0 if jangkar != null else Vector2(fokus.x - pusat.x, fokus.z - pusat.z).length() / lebar()
+	var naik := absf(fokus.y - pusat.y)
+	if not pusat.is_finite() or geser > JAUH_MENDESAK or naik > NAIK_MENDESAK:
+		rekam(fokus)
+	elif petak >= 0 or selaras >= 0:
+		_lanjutkan(fokus)
+	elif kotor and Time.get_ticks_msec() - rekam_terakhir > JEDA_REKAM or geser > GESER_MAKS or naik > NAIK_BIASA:
+		kotor = false
+		selaras = 0
+		_lanjutkan(fokus)
 	RenderingServer.global_shader_parameter_set(NAMA_LETAK, Projection(letak * jangkar.global_transform.affine_inverse() if jangkar != null else letak))
 
 func _periksa() -> void:
@@ -337,8 +389,9 @@ func _periksa() -> void:
 			b["gerak"] = int(b["gerak"]) + 1
 			kotor = true
 
-func _sesuaikan() -> void:
-	for b in benda:
+func _sesuaikan(dari: int, sampai: int) -> void:
+	for i in range(dari, mini(sampai, benda.size())):
+		var b := benda[i]
 		if not is_instance_valid(b["n"]):
 			RenderingServer.instance_set_visible(b["rid"], false)
 			b["ikut"] = false
@@ -348,31 +401,84 @@ func _sesuaikan() -> void:
 		b["ikut"] = ikut
 		var tampak := n.is_visible_in_tree()
 		b["tampak"] = tampak
-		RenderingServer.instance_set_visible(b["rid"], tampak and ikut and int(b["gerak"]) <= GERAK_MAKS)
+		var terekam := tampak and ikut and int(b["gerak"]) <= GERAK_MAKS
+		if terekam != b["terekam"]:
+			b["terekam"] = terekam
+			RenderingServer.instance_set_visible(b["rid"], terekam)
 		if tampak and ikut:
-			b["t"] = _letak_benda(n)
-			RenderingServer.instance_set_transform(b["rid"], n.global_transform)
+			var t := _letak_benda(n)
+			if t != b["t"]:
+				b["t"] = t
+				RenderingServer.instance_set_transform(b["rid"], t)
 
-func rekam(fokus: Vector3, arah: Vector3) -> void:
+func _batal() -> void:
+	petak = -1
+	selaras = -1
+	baru = {}
+
+func rekam(fokus: Vector3) -> void:
+	_batal()
 	kotor = false
-	rekam_terakhir = Time.get_ticks_msec()
-	arah_rekam = arah
+	_sesuaikan(0, benda.size())
+	_rancang(fokus)
+	_lukis(0, 1)
+	_tukar()
+
+func _lanjutkan(fokus: Vector3) -> void:
+	if selaras >= 0:
+		_sesuaikan(selaras, selaras + SELARAS)
+		selaras += SELARAS
+		if selaras < benda.size():
+			return
+		selaras = -1
+		petak = 0
+		_rancang(fokus)
+	if petak < PETAK * PETAK:
+		_lukis(petak, PETAK)
+		petak += 1
+	else:
+		_tukar()
+
+func _rancang(fokus: Vector3) -> void:
 	var l := lebar()
+	var butir := l / float(ukuran())
 	var sumbu := matahari.global_basis.orthonormalized()
-	var butir := l / float(layar.size.x)
-	var di := sumbu.inverse() * fokus
+	var pangkal := fokus
+	if jangkar != null:
+		var balik := jangkar.global_transform.affine_inverse()
+		sumbu = (balik.basis * sumbu).orthonormalized()
+		pangkal = balik * fokus
+	var di := sumbu.inverse() * pangkal
 	di.x = snappedf(di.x, butir)
 	di.y = snappedf(di.y, butir)
-	pusat = fokus
-	_sesuaikan()
-	kamera.size = l
-	kamera.global_transform = Transform3D(sumbu, sumbu * di + sumbu.z * TINGGI_KAMERA)
+	var mata := Transform3D(sumbu, sumbu * di + sumbu.z * TINGGI_KAMERA)
+	var skala := Transform3D(Basis.from_scale(Vector3(1.0 / l, -1.0 / l, -1.0 / DALAM)), Vector3(0.5, 0.5, 0.0))
+	baru = {"pusat": fokus, "arah": sumbu.z, "mata": mata, "lebar": l, "letak": skala * mata.affine_inverse(), "atur": Vector4(2.0 if tingkat < HALUS_SAMPAI else 1.0, float(ukuran()), 0.1 / DALAM, butir * 1.6 + 0.03)}
+
+func _lukis(ke: int, bagi: int) -> void:
+	var sisi := ukuran() / bagi
+	if layar.size.x != sisi:
+		layar.size = Vector2i(sisi, sisi)
+	var kotak := Vector2(ke % bagi, ke / bagi)
+	var l: float = baru["lebar"]
+	var geser := ((kotak + Vector2(0.5, 0.5)) / float(bagi) - Vector2(0.5, 0.5)) * l
+	var mata: Transform3D = baru["mata"]
+	kamera.size = l / float(bagi)
+	kamera.global_transform = mata.translated_local(Vector3(geser.x, -geser.y, 0.0))
 	kamera.force_update_transform()
 	RenderingServer.camera_set_transform(kamera.get_camera_rid(), kamera.global_transform)
-	var skala := Transform3D(Basis.from_scale(Vector3(1.0 / l, -1.0 / l, -1.0 / DALAM)), Vector3(0.5, 0.5, 0.0))
-	letak = skala * kamera.global_transform.affine_inverse()
-	if jangkar != null:
-		letak = letak * jangkar.global_transform
 	layar.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var belakang := 1 - depan
+	salinan[belakang].position = kotak * float(sisi)
+	papan[belakang].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _tukar() -> void:
+	depan = 1 - depan
+	pusat = baru["pusat"]
+	arah_rekam = baru["arah"]
+	letak = baru["letak"]
+	rekam_terakhir = Time.get_ticks_msec()
 	jumlah_rekam += 1
-	RenderingServer.global_shader_parameter_set(NAMA_ATUR, Vector4(2.0 if tingkat < HALUS_SAMPAI else 1.0, float(layar.size.x), 0.1 / DALAM, butir * 1.6 + 0.03))
+	_pasang_peta()
+	RenderingServer.global_shader_parameter_set(NAMA_ATUR, baru["atur"])
+	_batal()

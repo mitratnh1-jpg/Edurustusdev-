@@ -26,6 +26,9 @@ const JAGA_JENDELA := 1.3
 const JAGA_JEDA := 3.0
 const JAGA_AWAL := 2.5
 const UNTUNG_MIN := 0.93
+const PATAH := 0.04
+const PATAH_BANYAK := 5
+const JENDELA_CATATAN := 5.0
 const LONGGAR_TERBATAS := 1.25
 const TINGKAT_TERBATAS := 2
 const SKALA := [1.0, 0.85, 0.72, 0.62, 0.5]
@@ -56,6 +59,10 @@ var batas := LAMBAT
 var lambat_beruntun := 0
 var detik_lalu := 0
 var laju_kini := -1
+var hitung_gambar := 0
+var hitung_waktu := 0.0
+var hitung_lama := 0.0
+var kelancaran := Vector2.ZERO
 
 static func pasang(induk: Node) -> KualitasAdaptif:
 	var k := KualitasAdaptif.new()
@@ -125,7 +132,7 @@ func laju_layar() -> int:
 		return Laju.RENDAH
 	if mode == Mode.HEMAT:
 		return Laju.IRIT
-	return Laju.PENUH if tingkat_efektif() == 0 else Laju.MAIN
+	return Laju.PENUH if mode == Mode.TINGGI or (tingkat == 0 and not layar_sentuh()) else Laju.MAIN
 
 static func nama_mode() -> String:
 	match mode:
@@ -238,6 +245,8 @@ func _process(_dt: float) -> void:
 	if laju != laju_kini:
 		laju_kini = laju
 		JedaWeb.laju(laju)
+	if not get_tree().paused:
+		_catat_kelancaran(dt)
 	if mode != Mode.OTOMATIS:
 		return
 	if not menguji and (get_tree().paused or Engine.time_scale <= 0.0 or not get_window().has_focus()):
@@ -245,6 +254,29 @@ func _process(_dt: float) -> void:
 		_kosongkan()
 		return
 	catat(dt)
+
+func _catat_kelancaran(dt: float) -> void:
+	if menguji or not dunia_siap or dt > TERPUTUS * 5.0:
+		return
+	hitung_gambar += 1
+	hitung_waktu += dt
+	hitung_lama = maxf(hitung_lama, dt)
+	if hitung_waktu >= JENDELA_CATATAN:
+		kelancaran = Vector2(float(hitung_gambar) / hitung_waktu, hitung_lama * 1000.0)
+		hitung_gambar = 0
+		hitung_waktu = 0.0
+		hitung_lama = 0.0
+
+static func teks_kelancaran() -> String:
+	if aktif == null or aktif.kelancaran.x <= 0.0:
+		return "Kelancaran: belum terukur"
+	return "Kelancaran: %d gambar/detik, terlama %d ms (mutu %d dari %d)" % [roundi(aktif.kelancaran.x), roundi(aktif.kelancaran.y), TINGKAT_MAKS + 1 - tingkat_efektif(), TINGKAT_MAKS + 1]
+
+static func banyak_patah(isi: PackedFloat32Array) -> bool:
+	var n := 0
+	for dt in isi:
+		n += int(dt > PATAH)
+	return n >= PATAH_BANYAK
 
 func catat(dt: float) -> void:
 	if jeda > 0.0:
@@ -257,6 +289,8 @@ func catat(dt: float) -> void:
 	if kumpul < (UJI_JENDELA if menguji else JAGA_JENDELA) or contoh.size() < SAMPEL_MIN:
 		return
 	var rata := rerata(contoh)
+	if not menguji and banyak_patah(contoh):
+		rata = maxf(rata, batas * 1.01)
 	_kosongkan()
 	if menguji:
 		_nilai_uji(rata)

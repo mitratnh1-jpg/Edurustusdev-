@@ -111,6 +111,30 @@ Papan rapuh di gua dan Jantung Bumi dihitung terinjak dalam jarak 0,56 m (`INJAK
 
 **Uji.** `tests/smoke_tembus.gd` mencari semua titik yang bisa dipijak di jalur candi, dermaga, kampung, Perut Bumi, Jantung Bumi, dan sebagian pulau, lalu gagal bila badan karakter masuk ke benda yang terlihat di lebih dari 9 titik. Uji ini juga memastikan warga padat, tempat kampung dan kerang emas bisa didatangi, dan jalan setapak pulau tidak tertutup. Tepi benda yang tersentuh sedikit masih dibiarkan.
 
+### Tubuh tidak menembus benda (24 Des 2026)
+
+Dulu kapsul tabrakan lebih kecil dari badan, sehingga lengan, tas, dan rok masuk ke dinding.
+
+- Kapsul murid 0,46 m × 1,95 m (`JARI_KAPSUL`, `TINGGI_KAPSUL`).
+- `_pantau()` mencari benda dalam 0,9 m. `_jaga_jarak()` mengerem sebelum menempel, dan `_menjauh()` mendorong badan keluar pelan-pelan bila masih terlalu dekat.
+- Ayunan lengan mengecil saat sempit (`sesak`).
+- Di celah sempit, misalnya antara dua tiang teras, kapsul mengecil sampai 0,38 m (`_ukur_celah()`). Tanpa itu murid tersangkut di teras balai.
+- Bibir tembok lintasan, batu gua yang menonjol, dan warga ikut padat.
+- Warga jangan ditaruh di antara dua tiang atau di jalan setapak. Kepala Kampung pernah menutup jalan ke Bengkel.
+
+`tests/smoke_tubuh.gd` mendorong sekitar 1.300 murid ke benda di enam tempat, lalu menghitung yang masuk lebih dari 12 cm:
+
+| Tempat | Dulu | Sekarang |
+|---|---|---|
+| Candi | 7 | 0 |
+| Dermaga | 0 | 1 |
+| Kampung | 14 | 3 |
+| Pulau | 4 | 0 |
+| Perut bumi | 38 | 10 |
+| Jantung bumi | 2 | 0 |
+
+Sisa di Perut Bumi berada di dinding gua yang bergelombang.
+
 ## Perayaan juara
 
 `KartRig.rayakan()` dan `KarakterJalan.rayakan()` mengangkat tangan lewat `TubuhMurid.angkat_tangan()`. Di balap kart dan lomba perahu kamera berputar ke depan karakter, kecuali bila sakelar kurangi gerak menyala. Kepala karakter besar, jadi lengan dipanjangkan sedikit menurut ukuran badan (`jangkau_raya`) supaya tangannya terlihat. Lawan yang juara juga merayakan. Uji: `smoke_juara`.
