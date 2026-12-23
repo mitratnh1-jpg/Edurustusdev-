@@ -33,6 +33,9 @@ var laju_air := LAJU_AIR
 func kunci() -> String:
 	return "gua"
 
+func misi_tegang() -> Array:
+	return [1, 2, 4]
+
 func daftar_misi() -> Array:
 	return MISI
 

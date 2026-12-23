@@ -1,3 +1,4 @@
+import { ringkasAturan } from './aturanGuru';
 import { normEmail, normGrup, normWa, urlExec } from '../perangkat-ajar/materi/utils/kirimHasil';
 import { WORLD_THEMES } from './campaign';
 import { GENRES_2D } from './access';
@@ -225,6 +226,7 @@ export function dataMurid(game: GameRecord, kirim: KirimGame, bantuan = true): R
     th: game.theme,
     rv: game.config.raceVehicle || 'mobil',
     d: game.config.difficulty || 'medium',
+    ...(ringkasAturan(game.config.aturan) ? { at: ringkasAturan(game.config.aturan) } : {}),
     ...(game.config.campaign ? { cp: game.config.campaign } : {}),
     m: game.config.missions.map(m => ({
       id: m.id,
@@ -270,6 +272,7 @@ export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: Kir
   const difficulty: DifficultyLevel = raw.d === 'easy' || raw.d === 'hard' ? raw.d : 'medium';
   const now = new Date().toISOString();
   const campaign = rapikanKampanye(raw.cp, missions);
+  const aturan = ringkasAturan(raw.at);
   const genre = genre2d(raw.g);
   const worldWidth = intIn(raw.ww, 1200, 12000, Math.max(1950, 600 + missions.length * 420));
   const stars: StarItem[] = genre !== 'platform' ? [] : Array.isArray(raw.st) && raw.st.length
@@ -308,6 +311,7 @@ export function rapikanDataMurid(input: unknown): { game: GameRecord; kirim: Kir
         ...(genre === 'sort-match' ? { sortMode: SORT_MODES.includes(raw.sm as SortMode) ? raw.sm as SortMode : 'classic', ...(sortCategories.length >= 2 && sortItems.length ? { sortCategories, sortItems } : {}) } : {}),
         ...(genre === 'mystery-escape' ? { escapeLives: intIn(raw.el, 1, 9, 3) } : {}),
         ...(campaign ? { campaign } : {}),
+        ...(aturan ? { aturan } : {}),
       },
       createdAt: now,
       updatedAt: now,

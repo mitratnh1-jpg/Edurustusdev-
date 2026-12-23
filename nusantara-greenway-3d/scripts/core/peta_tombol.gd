@@ -19,6 +19,7 @@ const KONTEKS := {
 		"jalan_kiri": {"papan": [KEY_A, KEY_LEFT], "tombol": [JOY_BUTTON_DPAD_LEFT], "sumbu": [[JOY_AXIS_LEFT_X, -1.0]]},
 		"jalan_kanan": {"papan": [KEY_D, KEY_RIGHT], "tombol": [JOY_BUTTON_DPAD_RIGHT], "sumbu": [[JOY_AXIS_LEFT_X, 1.0]]},
 		"jalan_lompat": {"papan": [KEY_SPACE], "tombol": [JOY_BUTTON_A], "sumbu": []},
+		"buka_peta": {"papan": [KEY_M], "tombol": [JOY_BUTTON_Y], "sumbu": []},
 		"jalan_aksi": {"papan": [KEY_F, KEY_ENTER], "tombol": [JOY_BUTTON_X], "sumbu": []},
 		"kamera_kiri": {"papan": [KEY_Q], "tombol": [JOY_BUTTON_LEFT_SHOULDER], "sumbu": [[JOY_AXIS_RIGHT_X, -1.0]]},
 		"kamera_kanan": {"papan": [KEY_E], "tombol": [JOY_BUTTON_RIGHT_SHOULDER], "sumbu": [[JOY_AXIS_RIGHT_X, 1.0]]},

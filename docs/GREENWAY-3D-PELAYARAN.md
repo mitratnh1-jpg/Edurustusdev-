@@ -12,6 +12,8 @@ Alur petualangan: Balapan → Candi → Dermaga Hulu → River Adventure → **T
 | --- | --- |
 | `scripts/petualangan/kapal_pinisi.gd` | `KapalPinisi`: model dan tabrakan kapal |
 | `scripts/petualangan/pelayaran.gd` | `Pelayaran`: alur babak, awak, tantangan, badai, UI misi |
+| `scripts/petualangan/kemudi_kapal.gd` | `KemudiKapal`: kapal dikemudikan murid, gerbang pelampung, peti soal, kayu hanyut, tiupan angin, buih |
+| `scripts/petualangan/suara_laut.gd` | `SuaraLaut`: air di lambung, badai, guntur, derit kayu, camar |
 | `scripts/kuis/panel_kuis.gd` | Panel soal dengan bantuan belajar |
 | `scripts/core/main.gd` | `_mulai_babak_laut`, `_naik_kapal`, `_saat_pelayaran_selesai` |
 | `tests/smoke_pelayaran.gd` | Uji seluruh babak dari naik kapal sampai turun di pulau |
@@ -96,14 +98,25 @@ Tiga kerang bercahaya bertanda **?** tersembunyi di kapal: di haluan, di sudut p
 
 Tantangan ini tidak wajib dan bisa dikerjakan kapan saja sebelum kapal tiba.
 
+### Mengemudikan kapal
+
+Setelah arah kompas benar, murid boleh memegang kemudi kapan saja (tombol PEGANG KEMUDI di roda kemudi, LEPAS KEMUDI untuk kembali berjalan). Bila tidak dipegang, kapal tetap berlayar pelan sendiri, jadi tugas di dek tetap bisa dikerjakan.
+
+- **Laju:** meluncur 5 m/s, LAJU 13 m/s, REM 1,5 m/s, dengan angin buritan 17 m/s.
+- **Gerbang pelampung** tiap 95 m, merah di kiri dan hijau di kanan. Gerbang yang dilewati memberi angin buritan 5 detik; beruntun dihitung.
+- **Peti pertanyaan terapung** ada di setiap gerbang ketiga. Jawaban tepat memberi angin 10 detik.
+- **Kayu hanyut** memperlambat kapal. **Tiupan angin** tiap 6 sampai 9 detik mendorong kapal ke samping, dan murid harus melawannya.
+- **Suara** mengikuti keadaan: air di lambung mengikuti laju, derit kayu, camar saat cerah. Badai dibuka dengan terompet dan guntur, disusul deru angin, petir yang terdengar 0,25 sampai 1,1 detik setelah kilat, dan ombak menghantam lambung.
+
 ### 5. Badai (Storm Survival)
 
 Kapal menunggu di 42% rute sampai layar dan muatan beres. Setelah itu, di 45% rute badai datang:
 
-- Langit dan cahaya meredup, kabut menebal, hujan turun, kilat sesekali menyala dengan suara gemuruh. Ombak naik ke ±1 m dan kapal oleng lebih kuat.
+- Langit dan cahaya meredup, kabut menebal, hujan turun, kilat sesekali menyala dengan suara gemuruh. Ombak naik ke ±1,5 m dan kapal oleng jauh lebih kuat.
 - **Keputusan 1:** TUTUP PALKA (soal guru). Tutup kanvas dipasang di atas lubang palka. Bila murid masih di tangga, ia dipindah ke dek.
 - **Keputusan 2:** GULUNG LAYAR bersama Sari (soal guru). Layar utama digulung setengah.
-- **Kemudi:** PEGANG KEMUDI. Kamera pindah ke belakang atas kapal. Stik kiri/kanan (atau A/D) menggeser kapal sejauh 420 m melewati deretan karang yang berjarak 58 m. Tiap deret punya satu celah selebar ±11 m yang ditandai dua pelampung merah putih, bergantian di kanan dan kiri, sehingga diam di satu posisi tidak bisa melewati semuanya. Tiap tabrakan mengurangi lambung 25. Bila lambung habis, kapten menambal lambung dan bagian kemudi diulang dari awal (tanpa hukuman lain).
+- **Kemudi:** PEGANG KEMUDI. Kamera berada di belakang kapal sehingga nakhoda dan haluan terlihat. Stik membelokkan kapal, LAJU dan REM mengatur kecepatan. Rute badai sejauh 420 m melewati deretan karang berjarak 58 m. Tiap deret punya satu celah selebar ±11 m yang ditandai dua pelampung merah putih, bergantian di kanan dan kiri. Tiap tabrakan mengurangi lambung 25. Bila lambung habis, kapten menambal lambung dan bagian kemudi diulang dari awal (tanpa hukuman lain).
+- **Pertanyaan di tengah badai:** gelombang raksasa datang setelah deret karang ke-2 dan ke-5 (`DERET_SOAL`). Jawaban tepat membelah ombak: lambung ditambal 10 dan angin mereda 7 detik.
 
 Setelah karang terlewati, badai reda, layar dikembangkan lagi, dan kapal melaju 8 m/s ke pulau.
 
@@ -120,7 +133,7 @@ Kapal berlabuh 60 m sebelum dermaga pulau. Panel rekap menampilkan jawaban benar
 | Tiga layar naik | 6 m/s |
 | Di 42% rute, layar atau muatan belum beres | berhenti menunggu |
 | Badai (sebelum kemudi) | 2 m/s |
-| Kemudi melewati karang | 7 m/s |
+| Kemudi dipegang | 1,5 sampai 17 m/s sesuai LAJU, REM, dan angin |
 | Setelah badai | 8 m/s |
 
 Rute ±1.680 m. Dengan tantangan, satu pelayaran makan waktu sekitar 5–10 menit (perkiraan dari tabel laju: ±5,5 menit berlayar tanpa henti, ditambah waktu mengerjakan tantangan).
@@ -143,7 +156,11 @@ Simpanan: tantangan yang selesai dicatat sebagai artefak (`kapal_navigasi`, `kap
 - **Papan tugas** muatan saat murid berada di palka.
 - **Bilah lambung** di bawah layar saat memegang kemudi.
 
+- **Peta kecil** dan petunjuk belok muncul setelah tugas navigasi selesai ([catatan](GREENWAY-3D-NAVIGASI.md)).
+
 ## Uji
+
+`tests/smoke_lanjut.gd` memeriksa lanjutan di tengah badai dan setelah badai.
 
 `tests/smoke_pelayaran.gd` menjalankan seluruh babak: naik kapal, berjalan di dek, jatuh ke laut lalu kembali, navigasi dengan dua jawaban salah dan arah salah, kapal ikut membawa murid, kapal menunggu di 42%, tiga tali, peti salah lalu tiga peti benar, kerang dan sandi salah/benar, badai (hujan, ombak, gelap), palka, gulung layar, kemudi dengan satu tabrakan karang, tiba, simpanan artefak, dan turun di dermaga pulau. Murid juga dijalankan dengan stik (bukan dipindah langsung) menuruni tangga palka, ke dekat peti, naik lagi, lalu masuk ruang kapten.
 
@@ -151,9 +168,23 @@ Simpanan: tantangan yang selesai dicatat sebagai artefak (`kapal_navigasi`, `kap
 
 Gambar: `tests/tangkap_pelayaran.gd` (dengan `xvfb-run`, argumen folder keluaran setelah `--`).
 
+## Kemajuan badai tersimpan
+
+- Tahap badai dicatat di `petualangan.adegan`: `laut.badai` (badai mulai), `laut.palka`, `laut.gulung`, `laut.kemudi` (badai lewat). Tidak ada format simpanan baru, jadi simpanan lama tetap terbaca.
+- Bila murid keluar di tengah badai, kapal muncul lagi di 45% rute dengan palka dan layar sesuai pekerjaan terakhir. Bila keluar setelah badai, kapal melanjutkan dari titik setelah karang.
+- Tanda dihapus saat kapal tiba di pulau (`lupakan_adegan`) supaya bab bisa diulang utuh dari Kampung Nusantara.
+- Palka terbuka lagi setelah badai, sehingga kerang di palka tetap bisa diambil.
+
+## Awak berjalan
+
+- `Warga.patung_jalan()` memisahkan segitiga kaki dari model awak menjadi dua mesh berporos di pinggul (tinggi 0,56). Model aslinya tidak diubah.
+- Tiap awak punya `rute` di `AWAK`. Mereka berjalan 1,15 m/s, berhenti 1,6 sampai 4,2 detik di tiap titik, dan berhenti lalu menoleh bila murid mendekat (3,4 m). Saat badai mereka kembali ke pos.
+- Tombol tugas (tali, peti, kerang) didahulukan daripada BICARA, karena awak bisa lewat di dekat tugas.
+
+## Guncangan kamera
+
+Guntur 0,42, gelombang besar 0,3 tiap 2,4 sampai 4,6 detik, karang 0,85 (`KameraPerahu.guncang`). Tombol **Guncangan** di Pengaturan mematikan guncangan di semua babak dan di balap kart. Nilai awalnya mengikuti setelan "kurangi gerakan" di perangkat.
+
 ## Yang belum ada
 
-- Kemajuan badai tidak disimpan. Bila murid keluar saat badai, kapal berangkat lagi dari muara dengan navigasi, layar, dan muatan sudah beres.
-- Guncangan kamera saat badai belum dibuat (yang ada: oleng kapal, kilat, hujan, ombak).
 - Kapal tidak naik-turun mengikuti ombak; hanya oleng dan angguk visual. Lantai tabrakan tetap datar supaya murid tidak tergelincir.
-- Awak belum punya animasi berjalan; mereka berdiri di pos masing-masing dan menoleh ke murid.

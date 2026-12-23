@@ -1,3 +1,4 @@
+import { aturanAktif, penaltiRingan } from './aturanGuru';
 import type { DifficultyLevel, GameGenre } from './types';
 
 const DIFFICULTY_STORAGE_KEY = 'rutusdev.game-studio.difficulty.v1';
@@ -178,9 +179,42 @@ export const DIFFICULTY_PROFILES: Record<DifficultyLevel, DifficultyProfile> = {
   },
 };
 
+const profilTeratur = new Map<string, DifficultyProfile>();
+
 export function getDifficultyProfile(level?: DifficultyLevel): DifficultyProfile {
-  if (level === 'easy' || level === 'hard' || level === 'medium') return DIFFICULTY_PROFILES[level];
-  return DIFFICULTY_PROFILES.medium;
+  const id: DifficultyLevel = level === 'easy' || level === 'hard' ? level : 'medium';
+  const dasar = DIFFICULTY_PROFILES[id];
+  const { petunjuk, penalti, waktuTambahan } = aturanAktif();
+  const ringan = penaltiRingan();
+  if (petunjuk === 'standar' && !ringan && !waktuTambahan) return dasar;
+  const kunci = [id, petunjuk, penalti, ringan, waktuTambahan].join('|');
+  const ada = profilTeratur.get(kunci);
+  if (ada) return ada;
+  const petunjukTampil = (bawaan: boolean) => (petunjuk === 'mati' ? false : petunjuk === 'intensif' ? true : bawaan);
+  const ulang = (n: number) => (ringan ? Math.max(0.9, n) : n);
+  const tetapRingan = penalti === 'ringan';
+  const baru: DifficultyProfile = {
+    ...dasar,
+    platform: { ...dasar.platform, showHints: petunjukTampil(dasar.platform.showHints), retryMultiplier: ulang(dasar.platform.retryMultiplier) },
+    sortMatch: {
+      timedSeconds: Math.round(dasar.sortMatch.timedSeconds * (waktuTambahan ? 1.5 : 1)),
+      challengeLives: dasar.sortMatch.challengeLives + (tetapRingan ? 2 : 0),
+    },
+    mysteryEscape: {
+      ...dasar.mysteryEscape,
+      extraLives: dasar.mysteryEscape.extraLives + (tetapRingan ? 1 : 0),
+      showHints: petunjukTampil(dasar.mysteryEscape.showHints),
+      retryMultiplier: ulang(dasar.mysteryEscape.retryMultiplier),
+    },
+    quizRacing: {
+      ...dasar.quizRacing,
+      slowDuration: ringan ? dasar.quizRacing.slowDuration * 0.5 : dasar.quizRacing.slowDuration,
+      slowSpeed: ringan ? Math.round(dasar.quizRacing.slowSpeed * 1.3) : dasar.quizRacing.slowSpeed,
+    },
+    island3d: { ...dasar.island3d, showHints: petunjukTampil(dasar.island3d.showHints), retryMultiplier: ulang(dasar.island3d.retryMultiplier) },
+  };
+  profilTeratur.set(kunci, baru);
+  return baru;
 }
 
 export function getDifficultyOption(level?: DifficultyLevel): DifficultyOption {

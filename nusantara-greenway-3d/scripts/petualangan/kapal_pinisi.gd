@@ -37,6 +37,7 @@ var kini := Transform3D.IDENTITY
 var layar_kain: Array[MeshInstance3D] = []
 var naik_layar: Array[float] = []
 var goyang := 0.0
+var miring := 0.0
 var dasar_tampil := Transform3D.IDENTITY
 var waktu := 0.0
 var bendera: MeshInstance3D
@@ -137,7 +138,7 @@ func _process(dt: float) -> void:
 	var f := Engine.get_physics_interpolation_fraction()
 	var t := lalu.interpolate_with(kini, f) if lalu.origin.distance_squared_to(kini.origin) < 100.0 else kini
 	dasar_tampil = t
-	var g := Basis(Vector3(0, 0, 1), sin(waktu * 0.9) * 0.02 * goyang) * Basis(Vector3(1, 0, 0), sin(waktu * 0.7 + 1.0) * 0.012 * goyang)
+	var g := Basis(Vector3(0, 0, 1), sin(waktu * 0.9) * 0.02 * goyang + miring) * Basis(Vector3(1, 0, 0), sin(waktu * 0.7 + 1.0) * 0.012 * goyang)
 	visual.global_transform = Transform3D(t.basis * g, t.origin)
 	for i in layar_kain.size():
 		var s := layar_kain[i]

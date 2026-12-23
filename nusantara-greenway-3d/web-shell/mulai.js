@@ -7,11 +7,54 @@
 		menu: function (ya) { document.body.classList.toggle('menu', !!ya); },
 		catatXp: function (n) { try { if (Number(n) > Number(localStorage.getItem('edu.greenway.xp') || 0)) localStorage.setItem('edu.greenway.xp', String(Math.floor(Number(n)))); } catch (e) {} },
 		simpanan: function (kunci) { try { return localStorage.getItem(kunci) || ''; } catch (e) { return ''; } },
+		kurangiGerak: function () { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0; },
+		bisaBaca: function () { return 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window ? 1 : 0; },
+		bacakan: function (teks) {
+			try {
+				window.speechSynthesis.cancel();
+				if (!teks) return;
+				const u = new SpeechSynthesisUtterance(String(teks).slice(0, 1200));
+				u.lang = 'id-ID';
+				u.rate = 0.95;
+				window.speechSynthesis.speak(u);
+			} catch (e) {}
+		},
+		ucap: function (teks, nada, laju, jenis) {
+			try {
+				if (!gw.bisaBaca()) return 0;
+				window.speechSynthesis.cancel();
+				if (!teks || gw.jeda) return 0;
+				const suara = pilihSuara(jenis);
+				if (!suara && window.speechSynthesis.getVoices().length) return 0;
+				(String(teks).slice(0, 700).match(/[^.!?]+[.!?]*/g) || []).forEach(function (kalimat) {
+					const u = new SpeechSynthesisUtterance(kalimat.trim());
+					if (suara) u.voice = suara;
+					u.lang = suara ? suara.lang : 'id-ID';
+					u.pitch = Math.min(2, Math.max(0.1, Number(nada) || 1));
+					u.rate = Math.min(1.5, Math.max(0.6, Number(laju) || 1));
+					window.speechSynthesis.speak(u);
+				});
+				return 1;
+			} catch (e) { return 0; }
+		},
+		sedangUcap: function () { return gw.bisaBaca() && window.speechSynthesis.speaking ? 1 : 0; },
 		aman: function () {
 			const g = getComputedStyle(document.documentElement);
 			return ['--sal', '--sat', '--sar', '--sab'].map(function (n) { return parseFloat(g.getPropertyValue(n)) || 0; }).join(',');
 		}
 	};
+	const CIRI_SUARA = { l: /male_|\bmale\b|ardi|andika|pria|laki/i, p: /female|gadis|damayanti|wanita|perempuan/i };
+	function pilihSuara(jenis) {
+		const semua = window.speechSynthesis.getVoices();
+		let calon = semua.filter(function (v) { return /^(id|in)([-_]|$)/i.test(v.lang); });
+		if (!calon.length) calon = semua.filter(function (v) { return /^ms([-_]|$)/i.test(v.lang); });
+		const dekat = calon.filter(function (v) { return v.localService; });
+		if (dekat.length) calon = dekat;
+		const ciri = CIRI_SUARA[jenis];
+		return calon.find(function (v) { return ciri && ciri.test(v.name) && !(jenis === 'l' && /female/i.test(v.name)); }) || calon[0] || null;
+	}
+	function hentikanUcap() { try { window.speechSynthesis.cancel(); } catch (e) {} }
+	try { if (gw.bisaBaca()) window.speechSynthesis.getVoices(); } catch (e) {}
 	const asli = window.fetch.bind(window);
 	const KUNCI_TUGAS = 'edu.greenway.tugas';
 	const BATAS_KIRIM = 6000;
@@ -26,6 +69,11 @@
 		return tugas.soal.every(function (s) { return s.id === tambah || !!tugas.dijawab[s.id]; });
 	}
 	function tunda(ms) { return new Promise(function (ya) { setTimeout(ya, ms); }); }
+	function denganBantuan(isi) {
+		const milik = tugas.bantuan || {};
+		const n = JSON.stringify(milik).length;
+		return n > 2 && n < 1200 ? Object.assign({ bantuan: milik }, isi) : isi;
+	}
 	function kirim(isi, sisa) {
 		const batal = new AbortController();
 		const jam = setTimeout(function () { batal.abort(); }, BATAS_KIRIM);
@@ -45,7 +93,7 @@
 	function tutupTugas() {
 		if (!tugas || tugas.hasil || tugas.mati || mengirim || !habis()) return;
 		mengirim = true;
-		kirim({ type: 'finish', place: tugas.tempat }, 1).then(function (h) {
+		kirim(denganBantuan({ type: 'finish', place: tugas.tempat }), 1).then(function (h) {
 			mengirim = false;
 			if (h.kode === 200) { catatHasil(h.data); simpanTugas(); }
 		});
@@ -64,12 +112,13 @@
 		gw.hasilTugas = '';
 		if (!tugas) return;
 		mengirim = true;
-		kirim(ulang ? { type: 'answer', missionId: id, answerIndex: pilihan, ulang: true } : { type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }, 1).then(function (h) {
+		kirim(ulang ? { type: 'answer', missionId: id, answerIndex: pilihan, ulang: true } : denganBantuan({ type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }), 1).then(function (h) {
 			mengirim = false;
 			const f = h.data.feedback;
 			if (h.kode === 200 && f) {
 				const tepat = f.correct === true;
 				if (tepat || !tugas.dijawab[id]) tugas.dijawab[id] = tepat ? { benar: f.correctIndex, penjelasan: f.explanation || '' } : {};
+				if (!tepat) { tugas.bantuan = tugas.bantuan || {}; tugas.bantuan[id] = Math.min(20, (tugas.bantuan[id] || 0) + 1); }
 				if (!ulang || h.data.finished_at) catatHasil(h.data);
 				simpanTugas();
 				if (h.data.already && !ulang && !tepat) return gw.jawabTugas(id, pilihan, true);
@@ -143,7 +192,8 @@
 	}
 	function bukaJikaMain() { if (!gw.jeda) bukaSuara(); }
 	['pointerup', 'touchend', 'keydown', 'click'].forEach(function (n) { window.addEventListener(n, bukaJikaMain, true); });
-	document.addEventListener('visibilitychange', function () { if (!document.hidden) bukaJikaMain(); });
+	document.addEventListener('visibilitychange', function () { if (document.hidden) hentikanUcap(); else bukaJikaMain(); });
+	window.addEventListener('pagehide', hentikanUcap);
 	const akar = document.documentElement;
 	const bisaPenuh = !!(akar.requestFullscreen || akar.webkitRequestFullscreen);
 	function sedangPenuh() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
@@ -163,6 +213,7 @@
 		gerbangTeks.textContent = teks;
 		gerbang.style.display = 'flex';
 		gw.jeda = 1;
+		hentikanUcap();
 		KONTEKS.forEach(function (c) { if (c.state === 'running') c.suspend().catch(function () {}); });
 	}
 	function tutupGerbang() {

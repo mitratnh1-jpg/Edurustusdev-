@@ -16,10 +16,20 @@ var lambung_turun := false
 var badai_gelap := false
 var dipilih := -1
 var tangga_beres := false
+var awak_awal := Vector3.ZERO
+var awak_jauh := 0.0
+var awak_ayun := 0.0
+var awak_nabrak := 0
+var guncang_badai := 0.0
+
+var soal_badai := 0
+var lewat_awal := 0
+var laju_puncak := 0.0
 
 func _initialize() -> void:
-	if FileAccess.file_exists(Petualangan.BERKAS):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Petualangan.BERKAS))
+	for jalur: String in [Petualangan.BERKAS, Petualangan.BERKAS_CADANGAN]:
+		if FileAccess.file_exists(jalur):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(jalur))
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 
@@ -69,6 +79,8 @@ func _physics_process(dt: float) -> bool:
 		main.mulai_petualangan()
 	var v: Pelayaran = main.pelayaran
 	var p: PulauMisteri = main.lingkungan.pulau
+	if tahap > 2 and tahap < 20:
+		_pantau_awak(v)
 	if tahap == 0 and main.karakter != null and main.karakter.is_physics_processing() and not main.karakter.terkunci:
 		main.jalur.pemain = null
 		main.jalur.sudah_sampai = true
@@ -91,6 +103,12 @@ func _physics_process(dt: float) -> bool:
 		var jarak := Jembatan.jarak_laut(p.pusat.x, p.pusat.z) - PulauMisteri.JARI
 		cek(jarak > 1500.0, "Pulau Misteri jauh di seberang laut (%.0f m dari pantai)" % jarak)
 		cek(v.tahap == "jelajah", "babak pelayaran dimulai (%s)" % v.tahap)
+		var tidak_utuh := 0
+		for kunci: String in v.awak:
+			if (v.awak[kunci]["tubuh"] as Array).size() != 3 or (v.awak[kunci]["tubuh"][1] as MeshInstance3D).mesh.get_faces().size() < 90:
+				tidak_utuh += 1
+		cek(tidak_utuh == 0, "tiap awak punya dua kaki yang bisa melangkah")
+		awak_awal = v.awak["sari"]["pos"]
 		cek(v.kapal.di_atas_kapal(main.karakter.global_position), "murid naik ke dek kapal pinisi")
 		cek(v.panjang > 1400.0, "rute kapal ke pulau panjang (%.0f m)" % v.panjang)
 		cek(main.kamera_jalan.far >= 2000.0, "kamera bisa melihat pulau (far %.0f)" % main.kamera_jalan.far)
@@ -312,6 +330,7 @@ func _physics_process(dt: float) -> bool:
 		waktu += dt
 		if waktu < 0.2:
 			return false
+		cek((v.awak["sari"]["pos"] as Vector3).distance_to(Pelayaran.AWAK["sari"]["pos"]) < 0.2, "Awak Sari kembali ke posnya saat badai")
 		cek(v._pilihan_aksi()[1] == "gulung", "tombol GULUNG LAYAR saat badai")
 		_aksi()
 		_jawab_benar(v)
@@ -342,6 +361,11 @@ func _physics_process(dt: float) -> bool:
 		waktu += dt
 		if env_gelap(v):
 			badai_gelap = true
+		if v.panel.visible and v.panel.aktif:
+			soal_badai += 1
+			cek(v.sedang == "gelombang" and v.kemudi.dipegang, "pertanyaan muncul saat mengemudi di badai")
+			_jawab_benar(v)
+			cek(v.pemain.terkunci and v.tahap == "kemudi", "setelah menjawab, murid tetap memegang kemudi")
 		var depan: Dictionary = {}
 		for k in v.karang:
 			if float(k["d"]) > v.jarak - 14.0:
@@ -359,20 +383,53 @@ func _physics_process(dt: float) -> bool:
 		if v.tahap == "jelajah" and v.tugas["kemudi"]:
 			main.layar.stik_arah = Vector2.ZERO
 			cek(lambung_turun, "menabrak karang mengurangi lambung")
-			cek(v.lambung == 75.0, "murid berhasil melewati semua celah berikutnya (lambung %.0f)" % v.lambung)
+			cek(soal_badai == Pelayaran.DERET_SOAL.size(), "dua pertanyaan di tengah badai (%d)" % soal_badai)
+			cek(v.lambung == minf(75.0 + Pelayaran.TAMBAL * soal_badai, 100.0), "murid berhasil melewati semua celah berikutnya (lambung %.0f)" % v.lambung)
+			cek(v.kemudi.dipegang, "murid tetap menjadi nakhoda setelah badai")
+			for n: String in ["terompet_badai", "ombak_hantam", "guntur", "derit_kayu", "karang", "fanfare"]:
+				cek(int(main.suara.jumlah_bunyi.get(n, 0)) > 0, "suara badai: %s" % n)
 			cek(badai_gelap, "langit gelap saat badai")
+			cek(guncang_badai > 0.2, "kamera berguncang saat badai (%.2f)" % guncang_badai)
+			cek(v._sudah("laut.kemudi") and Petualangan.muat().pernah("laut.kemudi"), "badai yang sudah dilewati tersimpan")
+			cek(not v.tutup_palka.visible, "palka terbuka lagi setelah badai")
+			cek(awak_jauh > 2.0 and awak_ayun > 0.3, "awak berjalan di dek (%.1f m, ayun kaki %.2f)" % [awak_jauh, awak_ayun])
+			cek(awak_nabrak == 0, "jalur awak bebas dari tiang, meja, dan dinding (%d)" % awak_nabrak)
 			cek(waktu < 150.0, "tantangan kemudi selesai dalam %.0f s" % waktu)
-			v.jarak = v.panjang - 3.0
-			tahap = 20
+			var gd := v.kemudi.gerbang_depan()
+			v.jarak = float(gd["d"]) - 45.0
+			lewat_awal = v.kemudi.lewat
+			tahap = 23
 			waktu = 0.0
 		elif waktu > 200.0:
 			cek(false, "tantangan kemudi tidak selesai")
 			tahap = 99
 		return false
+	if tahap == 23:
+		waktu += dt
+		if v.panel.visible and v.panel.aktif:
+			_jawab_benar(v)
+		var gd := v.kemudi.gerbang_depan()
+		if not gd.is_empty():
+			main.layar.stik_arah = Vector2(clampf((float(gd["g"]) - v.geser) * 0.4 - v.laju_geser * 0.15, -1.0, 1.0), 0)
+		laju_puncak = maxf(laju_puncak, v.laju)
+		if v.kemudi.lewat >= lewat_awal + 2 or waktu > 40.0:
+			cek(v.kemudi.lewat >= lewat_awal + 2, "murid mengemudikan kapal melewati dua gerbang pelampung (%d) dalam %.0f s" % [v.kemudi.lewat, waktu])
+			cek(laju_puncak > 14.0, "gerbang memberi angin buritan (%.1f m/s)" % laju_puncak)
+			main.layar.stik_arah = Vector2.ZERO
+			cek(v._pilihan_aksi()[1] == "lepas", "tombol LEPAS KEMUDI tersedia")
+			_aksi()
+			cek(not v.kemudi.dipegang and not v.pemain.terkunci and not main.layar.tanpa_lompat, "murid bisa melepas kemudi dan berjalan lagi")
+			cek(v._pilihan_aksi()[1] == "pegang", "kemudi bisa dipegang lagi")
+			_aksi()
+			v.jarak = v.panjang - 3.0
+			tahap = 20
+			waktu = 0.0
+		return false
 	if tahap == 20:
 		waktu += dt
 		if v.tahap == "tiba" and main.layar.panel_akhir.visible:
 			cek(main.petualangan.babak == "laut", "kemajuan tersimpan: babak laut selesai")
+			cek(not Pelayaran.TANDA_BADAI.any(main.petualangan.pernah), "tanda badai dibersihkan supaya bab bisa diulang utuh")
 			for a in ["kapal_navigasi", "kapal_layar", "kapal_muatan", "petunjuk_pulau"]:
 				cek(main.petualangan.artefak.has(a), "artefak %s tersimpan" % a)
 			main.layar.lanjut_ditekan.emit()
@@ -409,6 +466,24 @@ func _physics_process(dt: float) -> bool:
 		print("SELESAI gagal=%d" % gagal)
 		quit()
 	return false
+
+func _pantau_awak(v: Pelayaran) -> void:
+	awak_jauh = maxf(awak_jauh, (v.awak["sari"]["pos"] as Vector3).distance_to(awak_awal))
+	awak_ayun = maxf(awak_ayun, absf((v.awak["sari"]["tubuh"][1] as Node3D).rotation.x))
+	guncang_badai = maxf(guncang_badai, main.kamera_jalan.guncang_kuat)
+	if frame % 10 != 0:
+		return
+	for kunci: String in v.awak:
+		var d: Vector3 = v.awak[kunci]["pos"]
+		var q := PhysicsShapeQueryParameters3D.new()
+		var b := SphereShape3D.new()
+		b.radius = 0.22
+		q.shape = b
+		q.collision_mask = 1 << 5
+		q.transform = Transform3D(Basis(), v.kapal.titik(d + Vector3.UP * 0.6))
+		if not v.kapal.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			awak_nabrak += 1
+			print("INFO %s tersangkut di %s" % [kunci, d])
 
 func env_gelap(v: Pelayaran) -> bool:
 	return v.badai_f > 0.9

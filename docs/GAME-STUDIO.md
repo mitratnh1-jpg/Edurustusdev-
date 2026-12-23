@@ -50,7 +50,7 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 
 - **Tombol atau Sentuh Jentik** untuk semua game, disimpan bersama di `localStorage rutusdev.game-studio.prefs.v1` (`controls.ts`, `ControlModeSwitch.tsx`): Adventure (sudah ada), Quiz Racing (geser pindah jalur, geser atas Turbo, ketuk sisi layar), Mystery Escape (jentik ke objek berikutnya, jentik atas memeriksa), Sort & Match (jentik kartu ke arah kotak kelompok), Pulau 3D (separuh kiri joystick mengambang, separuh kanan putar kamera, jentik atas lompat). Getar mengikuti setelan getar.
 - **Joystick Quiz Racing memakai kemudi analog** (posisi lateral kontinu dengan momentum, zona mati, batas jalan, dan karakter per kendaraan). Detail dan angka ada di `docs/QUIZ-RACING-2.md`; Tombol dan Jentik tetap memakai pindah jalur.
-- **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, berkas HTML Free). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
+- **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, berkas HTML Free). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali; permainan lalu berlanjut sendiri. Pemeriksaan pertama menunggu 1,2 detik supaya layar penuh yang masih dibuka tidak menjeda game di awal. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
 - **Orientasi bebas:** tidak dikunci. Varian Tailwind `pendek` (landscape dengan tinggi maksimal 560 px) membuat panel mulai dua kolom dan Sort & Match berdampingan (kartu dan kotak kelompok).
 - **Tombol kembali:** game, editor, dan tab masuk riwayat peramban; tombol kembali ponsel menutup game atau editor dan kembali ke halaman sebelumnya. Tombol Kembali di dalam game langsung keluar.
 
@@ -104,6 +104,10 @@ Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polany
 - **Endpoint:** guru `GET/POST /api/game/links`, `POST /api/game/links/:id/close`, `POST /api/game/links/:id/rotate`, `GET /api/game/links/:id/report`; murid `POST /api/game/t/info`, `POST /api/game/t/start`, `POST /api/game/t/progress`.
 - **Versi Ekspedisi Nusantara 3D:** untuk game Kart Racing dan Quiz Racing (bukan kampanye), guru bisa mencentang "Buka di Ekspedisi Nusantara 3D". Tautannya sama, hanya diberi akhiran `&versi=3d`, jadi tidak ada kolom database baru. Murid tetap bisa memilih versi 2D ringan. Setelah `t/start`, `greenway3d.ts` menulis soal (tanpa kunci) dan token sesi ke `sessionStorage` (`edu.greenway.tugas`), lalu membuka game di tab yang sama. Catatan itu hilang saat tab ditutup. Alur di dalam game ada di `GREENWAY-3D-WEB.md`.
 - **Batasan yang disadari:** tautan tetap bisa diteruskan ke orang lain dan kode kelas juga bisa dibagikan; token mencegah tebakan alamat, bukan membuktikan identitas murid. Tutup atau buat ulang token bila laporan menunjukkan lonjakan yang tidak wajar.
+
+## Pengaturan guru dan laporan belajar
+
+Aturannya ada di `docs/ATURAN-BELAJAR.md`. Pengaturan tersimpan di `config.aturan` tanpa migrasi D1. Laporan belajar ada di `LinkPanel` (tautan tugas) dan `RoomView` (ruang kelas), lengkap dengan unduhan Excel.
 
 ## Jatah sesi ruang kelas dan paket sesi tambahan
 
@@ -163,7 +167,7 @@ Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polany
 - `POST /api/game/rooms/:code/heartbeat` — pembaruan status aktif peserta (jendela 10 menit).
 - `POST /api/game/rooms/:code/progress` — validasi jawaban, bintang, batas skor maksimal, dan penyelesaian di server.
 - `GET /api/game/rooms/:code/snapshot` — papan skor dan progres kelas.
-- `POST /api/game/rooms/:code/start`, `finish`, `kick`, `GET report` — kontrol ruang khusus pemilik.
+- `POST /api/game/rooms/:code/start`, `finish`, `kick`, `GET report` — kontrol ruang khusus pemilik. `GET report` juga menerima id ruang.
 - `GET /api/game/results` — riwayat hasil guru.
 - `GET /api/admin/game/overview`, `POST /api/admin/game/config`, dan `GET|POST /api/admin/game/credits` — kontrol admin pusat.
 

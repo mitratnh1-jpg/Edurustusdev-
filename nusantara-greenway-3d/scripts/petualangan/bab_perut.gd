@@ -47,6 +47,9 @@ var dijelaskan_danau := false
 func kunci() -> String:
 	return "perut"
 
+func misi_tegang() -> Array:
+	return [4]
+
 func daftar_misi() -> Array:
 	return MISI
 

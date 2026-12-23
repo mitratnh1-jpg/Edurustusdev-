@@ -10,7 +10,7 @@ const SUARA_REAKSI := {
 	"tertawa": "suara_hehe",
 	"sedih": "suara_yah",
 }
-const BUS := {"Mesin": -3.0, "SFX": 0.0, "Suara": 1.5}
+const BUS := {"Mesin": -3.0, "SFX": 0.0, "Suara": 1.5, "Musik": -13.0}
 
 var kart: KartController
 var race: RaceManager
@@ -46,7 +46,13 @@ func _stream(nama: String, loop := false) -> AudioStream:
 	var kunci := nama + ("#loop" if loop else "")
 	if simpanan.has(kunci):
 		return simpanan[kunci]
-	var s: AudioStream = load(FOLDER + nama + ".wav")
+	var mampat := FOLDER + nama + ".ogg"
+	var s: AudioStream = load(mampat if ResourceLoader.exists(mampat) else FOLDER + nama + ".wav")
+	if loop and s is AudioStreamOggVorbis:
+		s = s.duplicate()
+		(s as AudioStreamOggVorbis).loop = true
+		if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(s):
+			AudioServer.register_stream_as_sample(s)
 	if loop and s is AudioStreamWAV:
 		var w := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -73,7 +79,7 @@ static func daftarkan_sampel() -> int:
 	var n := 0
 	for berkas in DirAccess.get_files_at(FOLDER):
 		var nama := berkas.trim_suffix(".remap").trim_suffix(".import")
-		if not nama.ends_with(".wav"):
+		if not (nama.ends_with(".wav") or nama.ends_with(".ogg")):
 			continue
 		var s := load(FOLDER + nama) as AudioStream
 		if s != null and not AudioServer.is_stream_registered_as_sample(s):

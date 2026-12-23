@@ -60,6 +60,8 @@ func _ready() -> void:
 	JedaWeb.pasang(self)
 	KualitasAdaptif.pasang(self)
 	PengawasInput.pasang(self)
+	PemutarMusik.pasang(self, _musik_babak)
+	PemutarMusik.pasang(self, _latar_babak, "SuaraLatar", "SFX", -13.0)
 	_siapkan_lingkungan()
 	trek = TrackBuilder.new()
 	add_child(trek)
@@ -147,6 +149,36 @@ func _atur_tampak(babak: String) -> void:
 		if k != kart:
 			k.visible = not jalan
 			k.process_mode = Node.PROCESS_MODE_DISABLED if jalan else Node.PROCESS_MODE_INHERIT
+
+func _musik_babak() -> String:
+	if menu != null:
+		return "jelajah"
+	if not mode_jalan:
+		return "kampung" if hud != null and hud.panel_hasil.visible else "balap"
+	if bab_bawah != null:
+		return bab_bawah.musik()
+	if pulang.aktif:
+		return pulang.musik()
+	if pusat.aktif:
+		return "kampung"
+	if pelayaran.tahap != "mati":
+		return "badai" if pelayaran.tahap in ["badai", "kemudi"] else "laut"
+	if babak_laut.tahap != "mati":
+		return "laut"
+	if balap_sungai.tahap != "mati":
+		return "balap"
+	return "pulau" if jelajah_pulau.aktif or jelajah_pulau.tamat else "jelajah"
+
+func _latar_babak() -> String:
+	if menu != null or not mode_jalan:
+		return ""
+	if bab_bawah != null:
+		return "latar_gua"
+	if pelayaran.tahap != "mati" or babak_laut.tahap != "mati" or balap_sungai.tahap != "mati" or babak_sungai.tahap != "mati":
+		return ""
+	if pulang.aktif:
+		return "" if pulang.musik() == "laut" else "latar_hutan"
+	return "latar_hutan"
 
 func _saat_posisi_berubah(p: RaceManager.Pembalap, lama: int, baru: int) -> void:
 	if baru < lama:
@@ -277,7 +309,7 @@ func mulai_balapan(id: String) -> void:
 		_tampil_menu())
 	var pulang_kampung := Petualangan.muat().babak == "kampung"
 	if pulang_kampung:
-		hud.tombol_petualangan.text = Istilah.PENUTUP
+		hud.teks_lanjut = Istilah.PENUTUP
 	hud.petualangan.connect(mulai_petualangan.bind("kampung" if pulang_kampung else ""))
 	sentuh = TouchControls.new()
 	add_child(sentuh)
@@ -441,6 +473,7 @@ func mulai_petualangan(loncat := "") -> void:
 	petualangan.karakter = sheet_pemain
 	petualangan.capai("candi")
 	layar = LayarJalan.new()
+	layar.suara = suara
 	add_child(layar)
 	layar.gelap(0.0)
 	var tw := create_tween()
@@ -715,7 +748,7 @@ func _mulai_babak_laut() -> void:
 
 func _mulai_pelayaran_dari_simpanan() -> void:
 	_naik_kapal()
-	layar.umumkan(Istilah.bab("laut"), "Tantangan kapal yang sudah selesai tetap tersimpan. Temui awak kapal yang punya tanda seru.", 5.5)
+	layar.umumkan(Istilah.bab("laut"), pelayaran.pesan_lanjut(), 5.5)
 
 func _naik_kapal() -> void:
 	karakter.set_physics_process(true)

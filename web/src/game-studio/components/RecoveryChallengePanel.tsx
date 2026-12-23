@@ -1,3 +1,5 @@
+import { aturanAktif, pembahasanTampil } from '../aturanGuru';
+import { BantuSoal } from './BantuSoal';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Brain, Check, CheckCircle2, Lightbulb, Lock, RotateCcw, X } from 'lucide-react';
 import { sound } from '../audio';
@@ -43,12 +45,13 @@ const JUDUL_TAHAP: Record<TahapRemedial, string> = {
 
 const PENGANTAR: Record<TahapRemedial, string> = {
   prasyarat: 'Belum tepat. Mari periksa konsep dasarnya. Coba pecahkan petunjuk ini terlebih dahulu.',
-  penjelasan: 'Bagus. Baca penjelasan ini pelan-pelan, lalu lanjutkan.',
+  penjelasan: 'Baca penjelasan ini pelan-pelan, lalu lanjutkan.',
   penguatan: 'Uji pemahamanmu dengan satu soal singkat.',
   utama: 'Kamu sudah lebih dekat. Sekarang coba tantangan utamanya lagi.',
 };
 
 function susunTahap(isi: RemedialIsi): TahapRemedial[] {
+  if (aturanAktif().remedial === 'singkat') return ['penjelasan', 'utama'];
   return isi.penguatan ? ['prasyarat', 'penjelasan', 'penguatan', 'utama'] : ['prasyarat', 'penjelasan', 'utama'];
 }
 
@@ -78,7 +81,7 @@ export function RecoveryChallengePanel({
   const [catatan, setCatatan] = useState(awal);
   const isi = useMemo<RemedialIsi>(() => ({ ...isiLokal, ...catatan.isi }), [isiLokal, catatan.isi]);
   const daftarTahap = useMemo(() => susunTahap(isi), [isi]);
-  const [tahap, setTahap] = useState<TahapRemedial>(() => (daftarTahap.includes(awal.tahap) ? awal.tahap : 'utama'));
+  const [tahap, setTahap] = useState<TahapRemedial>(() => (daftarTahap.includes(awal.tahap) ? awal.tahap : awal.tahap === 'prasyarat' ? daftarTahap[0] : 'utama'));
   const [selesai, setSelesai] = useState(false);
   const [salahDukungan, setSalahDukungan] = useState<number[]>([]);
   const [dukunganBenar, setDukunganBenar] = useState(false);
@@ -95,7 +98,10 @@ export function RecoveryChallengePanel({
   const pilihanDasar = useMemo(() => pickRecoveryQuestion(gameId, missedMission, allMissions), [gameId, missedMission, allMissions]);
   const soal = tahap === 'penguatan' && isi.penguatan ? isi.penguatan : soalDasar(isi, pilihanDasar);
   const urutan = useMemo(
-    () => urutanAcak(tahap === 'utama' ? missedMission.options.length : soal.options.length),
+    () => {
+      const jumlah = tahap === 'utama' ? missedMission.options.length : soal.options.length;
+      return aturanAktif().acakUlang ? urutanAcak(jumlah) : Array.from({ length: jumlah }, (_, i) => i);
+    },
     [tahap, catatan.siklus, missedMission.id, missedMission.options.length, soal.options.length],
   );
   const penjelasan = isi.penjelasan || petunjukBertahap.level2;
@@ -176,14 +182,14 @@ export function RecoveryChallengePanel({
       sound.correct();
       benarRef.current = idx;
       setXpTerakhir(xp);
-      setUlasan(balik?.explanation || missedMission.explanation || '');
+      setUlasan(pembahasanTampil(gameId, missedMission.id, balik?.explanation || missedMission.explanation, 'remedial'));
       setSelesai(true);
       return;
     }
     sound.wrong();
     const baru = bacaRemedial(gameId, missedMission.id) || mulaiRemedial(gameId, missedMission.id, balik?.remedial || isiLokal, idx);
     setCatatan(baru);
-    setTahap('prasyarat');
+    setTahap(daftarTahap[0]);
     setSalahDukungan([]);
     setDukunganBenar(false);
     setPesan('');
@@ -306,6 +312,7 @@ export function RecoveryChallengePanel({
         {!selesai && tahap === 'utama' && (
           <div className="space-y-3">
             <p className="text-sm sm:text-base font-bold text-[#0f2942] leading-snug break-words">{missedMission.prompt}</p>
+            <BantuSoal misi={missedMission} terjawab={selesai} tanpaWaktu />
             {petunjuk > 0 && (
               <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs font-semibold text-indigo-950 space-y-1">
                 <p>{petunjukBertahap.level1}</p>
@@ -324,7 +331,7 @@ export function RecoveryChallengePanel({
                 ),
               )}
             </div>
-            {petunjuk < 3 && (
+            {petunjuk < 3 && aturanAktif().petunjuk !== 'mati' && (
               <button
                 type="button"
                 onClick={bukaPetunjuk}

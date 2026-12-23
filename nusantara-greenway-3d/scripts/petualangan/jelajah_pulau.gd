@@ -128,6 +128,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	sibuk = false
 	tamat = false
 	titik_aktif = -1
+	layar.peta.pasang(PetaNavigasi.data_pulau(pulau), petualangan)
 	set_physics_process(true)
 
 func pulihkan() -> void:
@@ -147,6 +148,8 @@ func berhenti() -> void:
 	sibuk = false
 	pemain = null
 	kamera = null
+	if is_instance_valid(layar):
+		layar.peta.lepas()
 	layar = null
 	set_physics_process(false)
 	for p in penanda:
@@ -164,21 +167,12 @@ func jumlah_keping() -> int:
 func teks_tujuan(pos: Vector3) -> String:
 	if tamat:
 		return "Pulau Rahasia selesai. Gua Terlarang sudah terbuka."
-	if gua_terbuka:
-		var g: Vector3 = titik[3]["pos"]
-		return "Masuki Gua Terlarang  ·  %d m" % int(pos.distance_to(g))
-	var terdekat := -1
-	var jarak := INF
-	for i in 3:
-		if titik[i]["selesai"]:
-			continue
-		var d := pos.distance_to(titik[i]["pos"])
-		if d < jarak:
-			jarak = d
-			terdekat = i
-	if terdekat < 0:
+	var i := _tujuan_kini(pos)
+	if i < 0:
 		return ""
-	return "Keping pengetahuan %d/3: %s  ·  %d m" % [jumlah_keping(), titik[terdekat]["judul"], int(jarak)]
+	if gua_terbuka:
+		return "Masuki Gua Terlarang  ·  %d m" % int(pos.distance_to(titik[i]["pos"]))
+	return "Keping pengetahuan %d/3: %s  ·  %d m" % [jumlah_keping(), titik[i]["judul"], int(pos.distance_to(titik[i]["pos"]))]
 
 func _ambil_soal() -> Dictionary:
 	if antrean.is_empty():
@@ -200,10 +194,36 @@ func _process(dt: float) -> void:
 		kristal.rotation.y += dt * 0.9
 		kristal.position.y = (pulau.titik["kristal"] as Vector3).y + sin(waktu * 1.7) * 0.15
 
+func _tujuan_kini(pos: Vector3) -> int:
+	if tamat:
+		return -1
+	if gua_terbuka:
+		return 3
+	var pilih := -1
+	var jarak := INF
+	for i in 3:
+		if not titik[i]["selesai"] and pos.distance_to(titik[i]["pos"]) < jarak:
+			jarak = pos.distance_to(titik[i]["pos"])
+			pilih = i
+	return pilih
+
+func _pandu(pos: Vector3) -> void:
+	var peta := layar.peta
+	if not peta.aktif():
+		return
+	var muka := Vector3(sin(pemain.hadap), 0, cos(pemain.hadap))
+	var i := _tujuan_kini(pos)
+	if i < 0:
+		peta.perbarui(pos, muka, PackedVector2Array(), "")
+		return
+	peta.perbarui(pos, muka, PetaNavigasi.rute_jalan(peta.data["jalan"], PetaNavigasi.datar(pos), PetaNavigasi.datar(titik[i]["pos"])), titik[i]["judul"])
+
 func _physics_process(_dt: float) -> void:
 	if not aktif or sibuk or pemain == null:
 		return
 	var pos := pemain.global_position
+	if Engine.get_physics_frames() % 10 == 0:
+		_pandu(pos)
 	for i in titik.size():
 		if titik[i]["selesai"] or not penanda[i].visible:
 			continue
@@ -324,6 +344,7 @@ func _tamatkan() -> void:
 	if suara != null:
 		suara.bunyi("angin", -6.0, 0.6)
 	if layar != null:
+		layar.peta.lepas()
 		layar.tujuan("")
 		layar.umumkan("Masuk ke Gua Terlarang...", "Udara di dalam gua terasa dingin dan lembap.", 3.0)
 	var adegan := Adegan.mulai(self, "pulau.masuk_gua", petualangan, kamera)

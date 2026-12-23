@@ -1,3 +1,5 @@
+import type { AturanGuru } from './aturanGuru';
+
 export type GameGenre = 'platform' | 'sort-match' | 'mystery-escape' | 'quiz-racing' | 'mystery-island-3d' | 'kart-racing';
 export type SortMode = 'classic' | 'timed' | 'challenge';
 export type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
@@ -170,6 +172,7 @@ export interface GameConfig {
   islandQuality?: 'ringan' | 'seimbang';
   difficulty?: DifficultyLevel;
   campaign?: CampaignConfig;
+  aturan?: Partial<AturanGuru>;
 }
 
 export interface GameTemplate {

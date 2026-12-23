@@ -56,6 +56,9 @@ var kuat_inti := 0.0
 func kunci() -> String:
 	return "jantung"
 
+func misi_tegang() -> Array:
+	return [1, 2, 4]
+
 func daftar_misi() -> Array:
 	return MISI
 

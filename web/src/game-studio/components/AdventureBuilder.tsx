@@ -1,3 +1,5 @@
+import { ringkasAturan } from '../aturanGuru';
+import { AturanGuruEditor } from './AturanGuruEditor';
 import { useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -83,6 +85,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
   const [subject, setSubject] = useState(initialGame?.subject || 'Umum');
   const [className, setClassName] = useState(initialGame?.className || '');
   const [durationMin, setDurationMin] = useState(initialGame?.durationMin || 40);
+  const [aturan, setAturan] = useState(initialGame?.config.aturan);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialGame?.config.difficulty || 'medium');
   const [missions, setMissions] = useState<Mission[]>(starterMissions);
   const [includeFinal, setIncludeFinal] = useState(
@@ -143,6 +146,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
         })),
         stars: [],
         difficulty,
+        ...(ringkasAturan(aturan) ? { aturan: ringkasAturan(aturan) } : {}),
         campaign: {
           ...campaign,
           mode: builderMode,
@@ -468,6 +472,8 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
             />
           )}
       </section>
+
+      <AturanGuruEditor nilai={aturan} onUbah={setAturan} />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

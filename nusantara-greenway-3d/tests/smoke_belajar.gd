@@ -14,9 +14,12 @@ func cek(kondisi: bool, nama: String) -> void:
 	if not kondisi:
 		gagal += 1
 
-func _kuis(soal: Array) -> void:
+func _kuis(soal: Array, aturan: Variant = null) -> void:
 	var f := FileAccess.open(BankSoal.BERKAS_UJI, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"judul": "Uji", "soal": soal}))
+	var isi := {"judul": "Uji", "soal": soal}
+	if aturan != null:
+		isi["aturan"] = aturan
+	f.store_string(JSON.stringify(isi))
 	f.close()
 
 func _bersih() -> void:
@@ -133,6 +136,41 @@ func _angka() -> void:
 	cek(range(8).all(func(i: int) -> bool: return Petualangan.tingkat(batas[i]) == i + 1 and (i == 0 or Petualangan.tingkat(batas[i] - 1) == i)) and Petualangan.nama_tingkat(8) == "Legenda Pengetahuan", "delapan tingkat sesuai aturan")
 	cek(BantuanBelajar.samarkan("Air mengalir. AIR itu cair.", ["air"]) == "konsep terkait mengalir. konsep terkait itu cair.", "penyamaran hanya kata utuh")
 
+func _aturan() -> void:
+	_bersih()
+	_kuis([LENGKAP, LAMA], {"petunjuk": "intensif", "waktuSoal": 90, "waktuTambahan": true, "remedial": "singkat", "acakUlang": false, "teksBesar": true, "kurangiGerak": true, "pembahasan": "misi"})
+	var bank: Array = BankSoal.muat()["soal"]
+	panel.tampil(bank[0], "Uji")
+	cek(panel.bilah_waktu.visible and is_equal_approx(panel.sisa, 135.0), "batas waktu guru 90 detik ditambah 50%%: %.0f" % panel.sisa)
+	cek(panel.label_antar.visible and panel.label_antar.text.contains("kata kunci"), "petunjuk intensif langsung tampil")
+	cek(panel.tombol[0].get_theme_font_size("font_size") == 30, "teks pilihan membesar")
+	cek(KameraPerahu.tenang(), "guru bisa mengurangi guncangan")
+	panel._pilih(2)
+	panel._lanjut()
+	cek(panel.tahap == "penjelasan" and not _bocor(panel.label_tanya.text), "bantuan singkat: penjelasan tanpa kunci jawaban")
+	panel._lanjut()
+	cek(panel.tahap == "utama" and panel.urutan == [0, 1, 2, 3], "langsung mencoba lagi, urutan pilihan tidak diacak")
+	panel._pilih(1)
+	cek(not panel.label_balikan.text.contains("stomata"), "pembahasan ditahan sampai semua soal selesai")
+	panel._lanjut()
+	panel.tampil(bank[1], "Uji")
+	panel._pilih(1)
+	cek(panel.label_balikan.text.contains("stomata") and panel.label_balikan.text.contains("tidak habis"), "pembahasan semua soal tampil di soal terakhir")
+	panel._lanjut()
+	_kuis([LENGKAP], {"petunjuk": "mati", "pembahasan": "remedial"})
+	bank = BankSoal.muat()["soal"]
+	panel.tampil(bank[0], "Uji")
+	cek(not panel.bilah_waktu.visible and not panel.label_antar.visible, "batas waktu mati dan petunjuk mati")
+	panel._pilih(1)
+	cek(not panel.label_balikan.text.contains("stomata"), "pembahasan hanya setelah bantuan belajar")
+	panel._lanjut()
+	_kuis([LENGKAP], {"petunjuk": 5, "waktuSoal": "x", "acakUlang": "tidak", "remedial": "lainnya"})
+	BankSoal.muat()
+	cek(AturanGuru.pilih("petunjuk") == "standar" and AturanGuru.ya("acakUlang") and AturanGuru.pilih("remedial") == "wajib", "aturan rusak kembali ke bawaan")
+	_kuis([LENGKAP, LAMA])
+	BankSoal.muat()
+	cek(not KameraPerahu.tenang() and not AturanGuru.ada, "tanpa aturan memakai bawaan")
+
 func _process(_dt: float) -> bool:
 	frame += 1
 	if frame < 5:
@@ -140,6 +178,7 @@ func _process(_dt: float) -> bool:
 	_alur()
 	_lama()
 	_pulih()
+	_aturan()
 	_angka()
 	_bersih()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(BankSoal.BERKAS_UJI))

@@ -297,6 +297,42 @@ void fragment() {
 }
 ")
 
+static func stupa_ukir() -> ShaderMaterial:
+	var m := _buat("stupa_ukir", "shader_type spatial;
+uniform sampler2D ukiran : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec3 letak;
+varying vec3 sumbu_x;
+varying vec3 sumbu_y;
+varying flat float ragam;
+" + DERAU + WARNA_BENDA.replace("kontras", "1.15") + "
+void vertex() {
+	letak = VERTEX;
+	ragam = floor(COLOR.a * 16.0 + 0.5);
+	vec3 samping = normalize(cross(NORMAL, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0));
+	sumbu_x = (MODELVIEW_MATRIX * vec4(samping, 0.0)).xyz;
+	sumbu_y = (MODELVIEW_MATRIX * vec4(cross(samping, NORMAL), 0.0)).xyz;
+	COLOR.rgb = warna_benda(COLOR.rgb, OUTPUT_IS_SRGB);
+}
+void fragment() {
+	float n = derau(letak.xy * 2.2 + letak.z * 1.7) * 0.6 + derau(letak.zy * 7.0 + letak.x * 3.1) * 0.4;
+	vec3 warna = COLOR.rgb * (0.78 + 0.44 * n);
+	float lumut = smoothstep(0.55, 0.85, derau(letak.xz * 1.7 + letak.y * 1.1 + 3.0) * 0.55 + derau(letak.xy * 4.6 + letak.z * 3.7) * 0.45);
+	if (ragam < 7.5) {
+		vec3 u = texture(ukiran, vec2(UV.x * 0.25, (ragam + 0.0625 + (1.0 - clamp(UV.y, 0.0, 1.0)) * 0.875) / 8.0)).rgb;
+		vec2 k = u.rg * 2.0 - 1.0;
+		float z = sqrt(max(1.0 - dot(k, k), 0.05));
+		NORMAL = normalize(normalize(sumbu_x) * k.x * 1.25 + normalize(sumbu_y) * k.y * 1.25 + NORMAL * z);
+		warna *= mix(ragam > 6.5 ? 0.62 : 0.34, ragam > 6.5 ? 1.16 : 1.32, u.b);
+		lumut *= 1.25 - u.b;
+	}
+	ALBEDO = mix(warna, warna * vec3(0.72, 0.92, 0.55), lumut * 0.6);
+	ROUGHNESS = 0.94;
+	SPECULAR = 0.22;
+}
+")
+	m.set_shader_parameter("ukiran", load("res://assets/candi/ukiran_stupa.png"))
+	return m
+
 static func batu(kasar := 0.94, dua_sisi := false, lumut := 0.55) -> ShaderMaterial:
 	var m := _buat("batu_%.2f_%s_%.2f" % [kasar, dua_sisi, lumut], "shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx" + (", cull_disabled" if dua_sisi else "") + ";

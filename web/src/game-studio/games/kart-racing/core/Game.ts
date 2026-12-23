@@ -3,6 +3,8 @@ import type { KarakterId } from '../config/karakter';
 import { InputState, attachKeyboard } from '../controls/inputState';
 import { RaceScene } from '../scenes/RaceScene';
 import type { TrackDefinition } from '../track/trackPath';
+import { temaLintasan } from '../track/tema';
+import type { TampilanGarasi } from '../learning/Garasi';
 import type { KartDifficulty } from '../config/difficulty';
 import type { ChallengeOutcome, KartGameBridge, KartGameCallbacks, RaceMode } from './GameEvents';
 
@@ -15,6 +17,7 @@ export interface KartGameOptions {
   reducedMotion: boolean;
   mode: RaceMode;
   difficulty: KartDifficulty;
+  garasi?: TampilanGarasi;
 }
 
 export function createKartGame(opts: KartGameOptions): KartGameBridge {
@@ -26,7 +29,7 @@ export function createKartGame(opts: KartGameOptions): KartGameBridge {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: opts.parent,
-    backgroundColor: '#7cc36a',
+    backgroundColor: temaLintasan(opts.track.id).latar,
     scale: { mode: Phaser.Scale.NONE, width: Math.round(cssW() * dpr), height: Math.round(cssH() * dpr) },
     audio: { noAudio: true },
     disableContextMenu: true,
@@ -48,7 +51,7 @@ export function createKartGame(opts: KartGameOptions): KartGameBridge {
   window.addEventListener('orientationchange', fit);
   queueMicrotask(fit);
   const detach = attachKeyboard(opts.input);
-  game.scene.add('RaceScene', scene, true, { dpr, track: opts.track, karakter: opts.karakter, input: opts.input, callbacks: opts.callbacks, reducedMotion: opts.reducedMotion, mode: opts.mode, difficulty: opts.difficulty });
+  game.scene.add('RaceScene', scene, true, { dpr, track: opts.track, karakter: opts.karakter, input: opts.input, callbacks: opts.callbacks, reducedMotion: opts.reducedMotion, mode: opts.mode, difficulty: opts.difficulty, garasi: opts.garasi });
   if (import.meta.env.DEV) Object.assign(window, { __kartScene: scene });
   return {
     start: () => scene.resetRace(),

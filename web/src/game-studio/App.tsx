@@ -1,3 +1,4 @@
+import { AturanAktif } from './components/AturanAktif';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Car, Download, Pencil, Play, Plus, Share2 } from 'lucide-react';
 import { bukaGreenway, mulaiTugasGreenway, POLA_TUGAS, riwayatTugasGreenway, soalGreenway } from './greenway3d';
@@ -870,7 +871,7 @@ export function App() {
           namaAwal={riwayat3d.nama}
           kelasAwal={riwayat3d.kelas}
           onStart={t => {
-            if (t.versi3d && mulaiTugasGreenway({ linkToken: tugasToken, sessionToken: t.sessionToken, title: t.title, nama: t.nama, kelas: t.kelas, missions: t.config.missions, answeredIds: t.progress.answered_ids })) return;
+            if (t.versi3d && mulaiTugasGreenway({ linkToken: tugasToken, sessionToken: t.sessionToken, title: t.title, nama: t.nama, kelas: t.kelas, missions: t.config.missions, answeredIds: t.progress.answered_ids, aturan: t.config.aturan })) return;
             const now = new Date().toISOString();
             const genre = resolveGenre(t.config, t.config.genre);
             startPlay({
@@ -1092,9 +1093,13 @@ export function App() {
         />
       );
     };
-    return ps.studentToken || ps.linkToken
-      ? <FullscreenGuard>{held => renderGame(held)}</FullscreenGuard>
-      : renderGame(false);
+    return (
+      <AturanAktif aturan={ps.game.config.aturan}>
+        {ps.studentToken || ps.linkToken
+          ? <FullscreenGuard>{held => renderGame(held)}</FullscreenGuard>
+          : renderGame(false)}
+      </AturanAktif>
+    );
   }
 
   return (
@@ -1344,7 +1349,7 @@ export function App() {
                             {!isCamp && (gGenre === 'kart-racing' || gGenre === 'quiz-racing') && soalGreenway(g.config.missions).length > 0 && (
                               <button
                                 type="button"
-                                onClick={() => bukaGreenway(g.title, g.config.missions)}
+                                onClick={() => bukaGreenway(g.title, g.config.missions, g.config.aturan)}
                                 className="gs-btn-secondary p-2"
                                 aria-label={`Main ${g.title} di Ekspedisi Nusantara`}
                                 title="Main versi 3D (Ekspedisi Nusantara) dengan soal game ini"

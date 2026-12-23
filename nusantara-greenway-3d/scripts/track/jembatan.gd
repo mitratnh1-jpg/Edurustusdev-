@@ -335,8 +335,9 @@ func _buat_laut() -> void:
 			if r == 2 and int(t / langkah) % 4 != 0:
 				continue
 			var tt := t2 if r < 2 else minf(t + langkah * 4.0, 1500.0)
-			var p00 := Jembatan.titik_pantai(t, y + 0.28, a0[0])
-			var p01 := Jembatan.titik_pantai(tt, y + 0.28, a0[0])
+			var tindih := 24.0 if r == 2 else 0.0
+			var p00 := Jembatan.titik_pantai(t, y + 0.28 - tindih * 0.001, a0[0] - tindih)
+			var p01 := Jembatan.titik_pantai(tt, y + 0.28 - tindih * 0.001, a0[0] - tindih)
 			var p10 := Jembatan.titik_pantai(t, y + 0.28, a1[0])
 			var p11 := Jembatan.titik_pantai(tt, y + 0.28, a1[0])
 			var n3 := [Vector3.UP, Vector3.UP, Vector3.UP]

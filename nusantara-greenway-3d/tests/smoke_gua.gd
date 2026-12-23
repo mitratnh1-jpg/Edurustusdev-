@@ -70,7 +70,7 @@ func _physics_process(dt: float) -> bool:
 					cek(main.bab_gua.gua == null, "gua baru dibangun saat dimasuki, tidak menambah beban awal")
 				_tuju(main.jelajah_pulau.titik[3]["pos"])
 			if main.layar != null and main.layar.panel_akhir.visible:
-				cek(main.layar.tombol_lanjut.text == "Masuki gua" and main.layar.tombol_kedua.visible, "akhir pulau menawarkan masuk gua atau kembali menjelajah")
+				cek(main.layar.tombol_lanjut.text.begins_with("Masuki gua") and main.layar.tombol_kedua.visible, "akhir pulau menawarkan masuk gua atau kembali menjelajah")
 				main.layar.stik_arah = Vector2.ZERO
 				main.layar.tombol_lanjut.pressed.emit()
 				tahap = 1
@@ -103,7 +103,7 @@ func _physics_process(dt: float) -> bool:
 				cek(luar_maks < 0.4, "pemain tidak menembus dinding (%.2f m)" % luar_maks)
 				cek(uji_banjir and b.laju_air < BabGua.LAJU_AIR, "tersusul air mengulang misi dengan air lebih pelan")
 				cek(uji_jatuh, "jatuh ke jurang mengulang dari titik lanjut")
-				cek(main.layar.tombol_lanjut.text == "Lanjutkan" and main.layar.tombol_kedua.visible, "akhir gua menawarkan Bab 7 atau kembali ke pulau")
+				cek(main.layar.tombol_lanjut.text.begins_with("Lanjutkan (") and main.layar.tombol_kedua.visible, "akhir gua menawarkan Bab 7 atau kembali ke pulau")
 				main.layar.tombol_kedua.pressed.emit()
 				tahap = 4
 				waktu = 0.0

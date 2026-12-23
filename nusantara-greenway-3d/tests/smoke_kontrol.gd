@@ -11,6 +11,19 @@ var main: Node3D
 var gagal := 0
 var bingkai := 0
 
+func jari(ly: LayarJalan, i: int, p: Vector2, tekan: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = p
+	e.pressed = tekan
+	ly._input(e)
+
+func geser_jari(ly: LayarJalan, i: int, p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = p
+	ly._input(e)
+
 func _initialize() -> void:
 	Petualangan.mulai_baru()
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
@@ -249,6 +262,17 @@ func _uji_jalan() -> void:
 	cek(main.layar.arah_tombol().y < -0.9 and PengawasInput.alat == PengawasInput.Alat.PAPAN, "W tetap menjadi gas perahu")
 	papan(KEY_W, false)
 	await jeda(3)
+	var ly: LayarJalan = main.layar
+	jari(ly, 5, ly.posisi_lompat(), true)
+	jari(ly, 6, Vector2(180.0, 420.0), true)
+	geser_jari(ly, 6, Vector2(180.0 + ly.jari_stik(), 420.0 - ly.jari_stik()))
+	cek(ly.arah_gerak().y < -0.9 and ly.arah_gerak().x > 0.6, "tombol GAS dan stik bisa bersamaan")
+	jari(ly, 5, ly.posisi_lompat(), false)
+	cek(absf(ly.arah_gerak().y) < 0.05, "tanpa tombol GAS perahu tidak melaju walau stik didorong ke atas")
+	jari(ly, 5, ly.posisi_rem(), true)
+	cek(ly.arah_gerak().y > 0.9, "tombol REM memperlambat perahu")
+	jari(ly, 5, ly.posisi_rem(), false)
+	jari(ly, 6, Vector2(180.0, 420.0), false)
 	main.layar.tanpa_lompat = false
 	p.lakukan("tersandung")
 	await jeda(12)

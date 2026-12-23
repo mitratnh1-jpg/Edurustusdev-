@@ -9,9 +9,35 @@ const AWAL := 2.2 + LEBAR_PANEL / 2.0
 const JARAK_RINCI := 62.0
 const LANGKAH_STUPA := 2.4
 const PROFIL_LANGKAN := [Vector2(0.4, 0), Vector2(0.38, 0.18), Vector2(0.31, 0.2), Vector2(0.34, 0.45), Vector2(0.24, 0.7), Vector2(0.1, 0.78), Vector2(0, 1.1)]
-const PROFIL_ALAS := [Vector2(1.34, 0), Vector2(1.38, 0.1), Vector2(1.3, 0.2), Vector2(1.36, 0.3), Vector2(1.24, 0.42)]
 const PROFIL_GENTA := [Vector2(1.2, 0.42), Vector2(1.23, 0.7), Vector2(1.2, 1.1), Vector2(1.08, 1.5), Vector2(0.84, 1.84), Vector2(0.5, 2.05)]
-const PROFIL_HARMIKA := [Vector2(0.5, 2.05), Vector2(0.44, 2.08), Vector2(0.42, 2.34), Vector2(0.3, 2.36), Vector2(0.17, 2.5), Vector2(0.13, 3.0), Vector2(0, 3.12)]
+enum Ukir { PADMA, MANIK, SULUR, UNTAIAN, TUMPAL, CEPLOK, SIMBAR, BATA, LICIN, GELAP }
+const RINCI_LANGKAN := [
+	[0.42, 0.0, 0.42, 0.1, Ukir.LICIN, 1], [0.42, 0.1, 0.33, 0.24, Ukir.PADMA, 12], [0.33, 0.24, 0.35, 0.3, Ukir.MANIK, 20],
+	[0.3, 0.3, 0.345, 0.5, Ukir.UNTAIAN, 8], [0.345, 0.5, 0.25, 0.7, Ukir.TUMPAL, 10], [0.25, 0.7, 0.13, 0.78, Ukir.PADMA, 8],
+	[0.17, 0.78, 0.17, 0.87, Ukir.CEPLOK, 8], [0.12, 0.87, 0.08, 1.0, Ukir.MANIK, 8], [0.08, 1.0, 0.0, 1.22, Ukir.LICIN, 1]]
+const RINCI_ALAS := [
+	[1.36, 0.0, 1.38, 0.07, Ukir.LICIN, 1], [1.38, 0.07, 1.25, 0.2, Ukir.PADMA, 36], [1.25, 0.2, 1.25, 0.24, Ukir.LICIN, 1],
+	[1.25, 0.24, 1.35, 0.37, Ukir.PADMA, 36], [1.35, 0.37, 1.22, 0.42, Ukir.LICIN, 1]]
+const RINCI_PUNCAK := [
+	[0.99, 1.68, 0.95, 1.77, Ukir.MANIK, 44], [0.93, 1.78, 0.53, 2.07, Ukir.PADMA, 18], [0.56, 2.05, 0.56, 2.1, Ukir.LICIN, 1],
+	[0.44, 2.1, 0.44, 2.3, Ukir.CEPLOK, 12], [0.54, 2.3, 0.54, 2.36, Ukir.LICIN, 1], [0.54, 2.36, 0.3, 2.38, Ukir.LICIN, 1],
+	[0.3, 2.38, 0.17, 2.5, Ukir.PADMA, 10], [0.2, 2.5, 0.2, 2.56, Ukir.LICIN, 1], [0.15, 2.56, 0.12, 2.78, Ukir.LICIN, 1],
+	[0.17, 2.78, 0.17, 2.83, Ukir.LICIN, 1], [0.12, 2.83, 0.0, 3.16, Ukir.LICIN, 1]]
+const RINCI_INDUK := [
+	[4.4, 0.0, 4.48, 0.08, Ukir.LICIN, 1], [4.42, 0.08, 4.42, 0.5, Ukir.CEPLOK, 60], [4.5, 0.5, 4.5, 0.58, Ukir.LICIN, 1],
+	[4.5, 0.58, 4.15, 0.66, Ukir.LICIN, 1], [4.1, 0.66, 3.95, 1.05, Ukir.GELAP, 1], [4.08, 1.05, 4.08, 1.19, Ukir.MANIK, 90],
+	[3.95, 1.19, 4.05, 1.62, Ukir.GELAP, 1], [4.1, 1.62, 4.0, 1.7, Ukir.LICIN, 1], [3.86, 1.7, 3.94, 2.25, Ukir.SULUR, 40],
+	[4.02, 2.25, 4.02, 2.34, Ukir.LICIN, 1], [3.95, 2.34, 3.98, 2.86, Ukir.SIMBAR, 44], [3.98, 2.86, 3.9, 3.54, Ukir.BATA, 20],
+	[4.02, 3.54, 4.0, 3.68, Ukir.MANIK, 88], [3.88, 3.68, 3.56, 4.58, Ukir.UNTAIAN, 24], [3.68, 4.58, 3.62, 4.7, Ukir.MANIK, 80],
+	[3.46, 4.7, 3.08, 5.24, Ukir.TUMPAL, 32], [3.08, 5.24, 2.62, 5.68, Ukir.BATA, 18], [2.72, 5.68, 2.6, 5.78, Ukir.LICIN, 1],
+	[2.56, 5.74, 1.62, 6.3, Ukir.PADMA, 20], [1.75, 6.28, 1.75, 6.36, Ukir.LICIN, 1]]
+const RINCI_PAYUNG := [
+	[0.98, 7.42, 0.92, 7.5, Ukir.MANIK, 28], [0.88, 7.5, 0.5, 7.72, Ukir.PADMA, 14], [0.36, 7.72, 0.32, 7.95, Ukir.LICIN, 1],
+	[0.32, 7.93, 0.86, 7.97, Ukir.LICIN, 1], [0.86, 7.97, 0.84, 8.07, Ukir.MANIK, 26], [0.84, 8.07, 0.3, 8.22, Ukir.PADMA, 14],
+	[0.26, 8.22, 0.24, 8.42, Ukir.LICIN, 1], [0.24, 8.4, 0.64, 8.44, Ukir.LICIN, 1], [0.64, 8.44, 0.62, 8.53, Ukir.MANIK, 20],
+	[0.62, 8.53, 0.22, 8.66, Ukir.PADMA, 12], [0.19, 8.66, 0.18, 8.84, Ukir.LICIN, 1], [0.18, 8.82, 0.44, 8.85, Ukir.LICIN, 1],
+	[0.44, 8.85, 0.42, 8.93, Ukir.MANIK, 14], [0.42, 8.93, 0.14, 9.04, Ukir.PADMA, 10], [0.12, 9.04, 0.2, 9.2, Ukir.LICIN, 1],
+	[0.2, 9.2, 0.0, 9.62, Ukir.LICIN, 1]]
 const BATU_TERANG := Color("a39a89")
 const BATU := Color("8a8175")
 const BATU_GELAP := Color("6b6358")
@@ -44,6 +70,8 @@ func bangun(dasar: Vector3, sisi_depan: int) -> PackedVector3Array:
 	var bahan := BahanAlam.relief()
 	var tiang := Rakit.baru()
 	var th := JelajahCandi.TINGGI_TERAS
+	var langkan_rinci := _mesh_rinci(RINCI_LANGKAN, 10)
+	var langkan_jauh := _mesh_langkan()
 	var pilihan := {}
 	for d: Vector2 in [Vector2(0, 8.0), Vector2(3, -8.0)]:
 		pilihan[int(d.x)] = panel_terdekat(int(d.x), d.y)
@@ -88,7 +116,8 @@ func bangun(dasar: Vector3, sisi_depan: int) -> PackedVector3Array:
 		_kelompok(jauh, bahan, isi, pusat, 0.0, JARAK_RINCI, nada)
 		nada.seed = 40 + sisi
 		_kelompok(bidang, bahan, isi, pusat, JARAK_RINCI, 0.0, nada)
-		_kelompok(_mesh_langkan(), BahanAlam.batu(0.94), langkan, pusat, 0.0, 105.0, null)
+		_kelompok(langkan_rinci, BahanAlam.stupa_ukir(), langkan, pusat, 0.0, JARAK_RINCI, null)
+		_kelompok(langkan_jauh, BahanAlam.batu(0.94), langkan, pusat, JARAK_RINCI, 105.0, null)
 	Rakit.pasang(self, tiang, BahanAlam.batu(0.94)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pasang_stupa(dasar + Vector3.UP * th * float(JelajahCandi.JUMLAH_TERAS))
 	return Rakit.selesai(padat).get_faces()
@@ -125,6 +154,95 @@ func _mesh_langkan() -> ArrayMesh:
 	Rakit.selesai(st, mesh)
 	return mesh
 
+func _mesh_rinci(cincin: Array, sisi: int) -> ArrayMesh:
+	var st := Rakit.baru()
+	_ukir(st, Transform3D.IDENTITY, cincin, sisi)
+	var mesh := ArrayMesh.new()
+	Rakit.selesai(st, mesh)
+	return mesh
+
+func _ukir(st: SurfaceTool, t: Transform3D, cincin: Array, sisi: int) -> void:
+	for k in cincin.size():
+		var c: Array = cincin[k]
+		var a := Vector2(c[0], c[1])
+		var b := Vector2(c[2], c[3])
+		if k > 0:
+			var lalu: Array = cincin[k - 1]
+			var dari := Vector2(lalu[2], lalu[3])
+			if dari.distance_to(a) > 0.012:
+				_ruas_ukir(st, t, dari, a, Ukir.LICIN, 1, sisi)
+		_ruas_ukir(st, t, a, b, c[4], c[5], sisi)
+
+func _ruas_ukir(st: SurfaceTool, t: Transform3D, a: Vector2, b: Vector2, motif: int, ulang: int, sisi: int) -> void:
+	var lereng := (b - a).normalized()
+	var nada := BATU_TERANG if motif == Ukir.LICIN else (BATU_GELAP.darkened(0.22) if motif == Ukir.GELAP else BATU_TERANG.lerp(BATU, 0.35))
+	st.set_color(Color(nada, float(motif) / 16.0))
+	for i in sisi:
+		var titik := []
+		for d: Array in [[a, i, 0.0], [b, i, 1.0], [b, i + 1, 1.0], [a, i + 1, 0.0]]:
+			var q: Vector2 = d[0]
+			var u := float(d[1]) / float(sisi)
+			var ke := Vector3(cos(TAU * u), 0.0, sin(TAU * u))
+			titik.append([t * (ke * q.x + Vector3.UP * q.y), (t.basis * (ke * lereng.y + Vector3.UP * -lereng.x)).normalized(), Vector2(-u * float(ulang), d[2])])
+		_segi_ukir(st, titik, a.x > 0.001, b.x > 0.001)
+
+func _segi_ukir(st: SurfaceTool, titik: Array, bawah := true, atas := true) -> void:
+	var tiga := []
+	if atas:
+		tiga.append([0, 1, 2])
+	if bawah:
+		tiga.append([0, 2, 3] if atas else [0, 1, 3])
+	for m: Array in tiga:
+		var p: Vector3 = titik[m[0]][0]
+		if ((titik[m[1]][0] as Vector3) - p).cross((titik[m[2]][0] as Vector3) - p).dot(titik[m[0]][1]) > 0.0:
+			m.reverse()
+		for j: int in m:
+			if (titik[j] as Array).size() > 3:
+				st.set_color(Color(BATU_TERANG * float(titik[j][3]), float(Ukir.LICIN) / 16.0))
+			st.set_normal(titik[j][1])
+			st.set_uv(titik[j][2])
+			st.add_vertex(titik[j][0])
+
+func _kelopak(st: SurfaceTool, t: Transform3D, jumlah: int, pangkal: Vector2, ujung: Vector2, mekar: float, tebal: float, geser := 0.0) -> void:
+	var naik := ujung - pangkal
+	var keluar := Vector2(absf(naik.y), -naik.x * signf(naik.y)).normalized()
+	var lebar := TAU * maxf(pangkal.x, ujung.x) / float(jumlah) * 0.5
+	for i in jumlah:
+		var sudut := TAU * (float(i) + geser) / float(jumlah)
+		var ke := Vector3(cos(sudut), 0.0, sin(sudut))
+		var samping := Vector3(-sin(sudut), 0.0, cos(sudut))
+		var kisi := []
+		for v in 5:
+			var f := float(v) / 4.0
+			var w: float = [0.86, 1.0, 0.94, 0.66, 0.0][v] * lebar
+			var baris := []
+			for u in 5:
+				var g := float(u) / 2.0 - 1.0
+				var inti := pangkal + naik * f + keluar * (mekar * f * f + tebal * (1.0 - g * g) * (1.0 - 0.45 * f) + (tebal * 0.35 if u == 2 else 0.0))
+				baris.append(ke * inti.x + Vector3.UP * inti.y + samping * g * w)
+			kisi.append(baris)
+		for v in 4:
+			for u in 4:
+				var p := [kisi[v][u], kisi[v + 1][u], kisi[v + 1][u + 1], kisi[v][u + 1]]
+				var titik := []
+				for j in 4:
+					var g := float(u + (1 if j > 1 else 0)) / 2.0 - 1.0
+					var f := float(v + (1 if j == 1 or j == 2 else 0)) / 4.0
+					var n := (ke * keluar.x + Vector3.UP * keluar.y + samping * g * 0.9).normalized()
+					titik.append([t * (p[j] as Vector3), (t.basis * n).normalized(), Vector2.ZERO, lerpf(1.08, 0.74, g * g) * lerpf(0.76, 1.08, f)])
+				_segi_ukir(st, titik)
+
+func _harmika(st: SurfaceTool, t: Transform3D) -> void:
+	for d: Array in [[2.5, 6.42, 0.12], [2.32, 6.52, 0.08], [2.32, 7.2, 0.08], [2.52, 7.3, 0.14], [2.2, 7.4, 0.08]]:
+		Rakit.kotak_halus(st, t * Transform3D(Basis(), Vector3(0, d[1], 0)), Vector3(d[0], d[2], d[0]), Color(BATU_TERANG, 0.5), 0.03)
+	st.set_color(Color(BATU_TERANG.lerp(BATU, 0.35), float(Ukir.CEPLOK) / 16.0))
+	for k in 4:
+		var b := t.basis * Basis(Vector3.UP, PI / 2.0 * float(k))
+		var titik := []
+		for d: Array in [[-1.08, 6.55, 0.0, 0.0], [-1.08, 7.17, 0.0, 1.0], [1.08, 7.17, 3.0, 1.0], [1.08, 6.55, 3.0, 0.0]]:
+			titik.append([t.origin + b * Vector3(d[0], d[1], 1.08), b.z.normalized(), Vector2(d[2], d[3])])
+		_segi_ukir(st, titik)
+
 func _pasang_stupa(atas: Vector3) -> void:
 	var isi := []
 	var hadap := JelajahCandi.hadap()
@@ -138,21 +256,23 @@ func _pasang_stupa(atas: Vector3) -> void:
 	for bagian in 2:
 		var st := Rakit.baru()
 		if bagian == 0:
-			Rakit.putar(st, Transform3D.IDENTITY, PROFIL_ALAS, 20, BATU, BATU_TERANG)
-			Rakit.putar(st, Transform3D.IDENTITY, PROFIL_HARMIKA, 10, BATU_TERANG, BATU)
+			_ukir(st, Transform3D.IDENTITY, RINCI_ALAS, 20)
+			_ukir(st, Transform3D.IDENTITY, RINCI_PUNCAK, 14)
 		else:
 			_genta(st)
 		var mesh := ArrayMesh.new()
 		Rakit.selesai(st, mesh)
 		var mmi := Vegetasi.pasang_kelompok(self, mesh, isi, atas, false)
 		mmi.remove_from_group(Vegetasi.GRUP_HEMAT)
-		mmi.material_override = BahanAlam.batu(0.94) if bagian == 0 else BahanAlam.stupa()
+		mmi.material_override = BahanAlam.stupa_ukir() if bagian == 0 else BahanAlam.stupa()
 	var besar := Rakit.baru()
 	var t := Transform3D(hadap, atas + Vector3.UP * naik)
-	Rakit.putar(besar, t, [Vector2(4.4, 0), Vector2(4.5, 0.3), Vector2(4.25, 0.5), Vector2(4.45, 0.75), Vector2(4.5, 0.95), Vector2(4.05, 1.25), Vector2(3.85, 1.35), Vector2(3.95, 2.2), Vector2(3.86, 3.4), Vector2(3.4, 4.7), Vector2(2.5, 5.8), Vector2(1.55, 6.3)], 32, BATU, BATU_TERANG)
-	Rakit.kotak_halus(besar, t * Transform3D(Basis(), Vector3(0, 6.75, 0)), Vector3(2.3, 1.0, 2.3), BATU_TERANG, 0.08, 2)
-	Rakit.putar(besar, t, [Vector2(0.95, 7.2), Vector2(0.9, 7.35), Vector2(0.62, 7.6), Vector2(0.5, 8.4), Vector2(0.34, 9.1), Vector2(0, 9.4)], 12, BATU_TERANG, BATU)
-	Rakit.pasang(self, besar, BahanAlam.batu(0.94))
+	_ukir(besar, t, RINCI_INDUK, 48)
+	_kelopak(besar, t, 28, Vector2(4.02, 1.05), Vector2(4.24, 0.64), 0.1, 0.07)
+	_kelopak(besar, t, 28, Vector2(3.98, 1.2), Vector2(4.1, 1.66), 0.22, 0.08, 0.5)
+	_harmika(besar, t)
+	_ukir(besar, t, RINCI_PAYUNG, 20)
+	Rakit.pasang(self, besar, BahanAlam.stupa_ukir())
 
 func _genta(st: SurfaceTool) -> void:
 	var sisi := 24

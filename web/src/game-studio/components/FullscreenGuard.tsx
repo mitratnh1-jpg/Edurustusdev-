@@ -2,21 +2,24 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { bisaLayarPenuh, keluarLayarPenuh, masukLayarPenuh, sedangLayarPenuh } from '../layarPenuh';
 
+const TUNGGU_LAYAR_PENUH_MS = 1200;
+
 interface FullscreenGuardProps {
   children: (held: boolean) => ReactNode;
 }
 
 export function FullscreenGuard({ children }: FullscreenGuardProps) {
   const didukung = bisaLayarPenuh();
-  const [penuh, setPenuh] = useState(() => !didukung || sedangLayarPenuh());
+  const [penuh, setPenuh] = useState(true);
 
   useEffect(() => {
     if (!didukung) return;
     const cek = () => setPenuh(sedangLayarPenuh());
     document.addEventListener('fullscreenchange', cek);
     document.addEventListener('webkitfullscreenchange', cek);
-    cek();
+    const tunggu = window.setTimeout(cek, TUNGGU_LAYAR_PENUH_MS);
     return () => {
+      window.clearTimeout(tunggu);
       document.removeEventListener('fullscreenchange', cek);
       document.removeEventListener('webkitfullscreenchange', cek);
       keluarLayarPenuh();

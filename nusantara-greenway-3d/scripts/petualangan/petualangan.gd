@@ -125,6 +125,12 @@ func catat_adegan(id: String) -> void:
 		adegan.append(id)
 		simpan()
 
+func lupakan_adegan(ids: Array) -> void:
+	var sisa: Array[String] = adegan.filter(func(id: String) -> bool: return not ids.has(id))
+	if sisa.size() != adegan.size():
+		adegan = sisa
+		simpan()
+
 func _pernah(sumber: String) -> int:
 	return maxi(int(xp_sumber.get(sumber, 0)), int(xp_lama.get(sumber, 0)))
 

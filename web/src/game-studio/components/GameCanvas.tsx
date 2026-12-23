@@ -1,3 +1,6 @@
+import { bolehMainUlang, pembahasanTampil } from '../aturanGuru';
+import { BantuSoal } from './BantuSoal';
+import { RingkasanPemain } from './RingkasanPemain';
 import { useEffect, useRef, useState } from 'react';
 import { useHideAssistant } from '../hideAssistant';
 import {
@@ -180,7 +183,7 @@ export function GameCanvas({
   });
   const [paused, setPaused] = useState(false);
   useEffect(() => {
-    if (holdPause) setPaused(true);
+    setPaused(holdPause);
   }, [holdPause]);
   const [prefs, updatePrefs] = useControlPrefs();
   const [showIntro, setShowIntro] = useState(() => !(initialProgress?.answeredIds?.length));
@@ -666,6 +669,7 @@ export function GameCanvas({
   const accuracy = totalAttempts > 0 ? Math.round((snap.correctCount / totalAttempts) * 100) : 0;
   const ratingStars = accuracy >= 90 ? 3 : accuracy >= 60 ? 2 : 1;
   const allowRestart = !onSubmitAnswer;
+  const bahas = feedback?.correct ? pembahasanTampil(game.id, feedback.missionId, feedback.explanation) : '';
   const controlsActive = !paused && !showIntro && !activeMission && snap.status !== 'finished';
   const sz = SIZE_MAP[prefs.size];
 
@@ -1123,7 +1127,7 @@ export function GameCanvas({
             </div>
 
             <div className="flex gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button
                   type="button"
                   onClick={handleRestart}
@@ -1172,6 +1176,7 @@ export function GameCanvas({
             <p className="mt-2 text-base sm:text-lg font-bold text-[#080b14] leading-snug">
               {activeMission.prompt}
             </p>
+            <BantuSoal misi={activeMission} terjawab={Boolean(feedback) || submitting} />
             {showHint && hintLevel > 0 && !feedback && diffProfile.platform.showHints && (() => {
               const ph = getProgressiveHints(activeMission);
               return (
@@ -1258,8 +1263,8 @@ export function GameCanvas({
                 {feedback.correct && (
                   <p className="mt-1 text-xs font-semibold text-emerald-800">{story.effect}</p>
                 )}
-                {feedback.correct && feedback.explanation && (
-                  <p className="mt-1 text-zinc-700">{feedback.explanation}</p>
+                {bahas && (
+                  <p className="mt-1 text-zinc-700">{bahas}</p>
                 )}
                 {!feedback.correct && (
                   <p className="mt-1 text-xs text-amber-900">
@@ -1356,9 +1361,10 @@ export function GameCanvas({
             <div className="mt-4">
               <DualXpBadge />
             </div>
+            <RingkasanPemain gameId={game.id} misi={game.config.missions} />
 
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 py-2.5 text-sm">
                   Main lagi
                 </button>

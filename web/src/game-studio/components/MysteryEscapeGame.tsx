@@ -1,3 +1,6 @@
+import { bolehMainUlang, kurangiGerak, pembahasanTampil } from '../aturanGuru';
+import { BantuSoal } from './BantuSoal';
+import { RingkasanPemain } from './RingkasanPemain';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHideAssistant } from '../hideAssistant';
 import {
@@ -502,6 +505,7 @@ export function MysteryEscapeGame({
   const [hintLevel, setHintLevel] = useState(0);
   const [pickedIndex, setPickedIndex] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
+  const bahas = feedback?.correct ? pembahasanTampil(game.id, feedback.missionId, feedback.explanation) : '';
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -525,7 +529,7 @@ export function MysteryEscapeGame({
   const doorOpenProgressRef = useRef(0);
   const roomRevealTimeRef = useRef(0);
   const reducedMotionRef = useRef(
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    kurangiGerak(),
   );
 
   const currentRoom = rooms[roomIdx] || rooms[0];
@@ -624,7 +628,7 @@ export function MysteryEscapeGame({
   const vibrate = (ms: number | number[]) => buzz(ms);
 
   useEffect(() => {
-    if (holdPause) setPaused(true);
+    setPaused(holdPause);
   }, [holdPause]);
 
   useEffect(() => {
@@ -1229,7 +1233,7 @@ export function MysteryEscapeGame({
         const ly = floorY - Math.max(122, h * 0.195);
         ctx.save();
         ctx.font = `800 ${Math.max(11, Math.round(h * 0.019))}px "Plus Jakarta Sans", sans-serif`;
-        const tw = Math.min(w * 0.44, ctx.measureText(labelText).width + 24);
+        const tw = Math.min(w - 24, ctx.measureText(labelText).width + 24);
         const clampedX = Math.max(tw / 2 + 12, Math.min(w - tw / 2 - 12, labelX));
         ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
         ctx.strokeStyle = labelAccent;
@@ -2539,6 +2543,7 @@ export function MysteryEscapeGame({
                 <p className="mt-3 text-base sm:text-lg font-bold text-[#080b14] leading-snug break-words">
                   {activeMission.prompt}
                 </p>
+                <BantuSoal misi={activeMission} terjawab={Boolean(feedback) || submitting} />
 
                 {hintLevel > 0 && !feedback && diffProfile.mysteryEscape.showHints && (() => {
                   const ph = getProgressiveHints(activeMission);
@@ -2625,7 +2630,7 @@ export function MysteryEscapeGame({
                     ? `Kunci ditemukan! (+${feedback.pointsEarned} poin)`
                     : 'Kode belum tepat — mekanisme pintu masih terkunci!'}
                 </p>
-                {feedback.correct && feedback.explanation && <p className="mt-1 text-zinc-700">{feedback.explanation}</p>}
+                {bahas && <p className="mt-1 text-zinc-700">{bahas}</p>}
                 {!feedback.correct && (
                   <p className="mt-1 text-xs text-amber-900">
                     Mari periksa konsep dasarnya. Energi penyelidikan pulih setelah kamu menyelesaikannya.
@@ -2722,7 +2727,7 @@ export function MysteryEscapeGame({
               )}
             </div>
             <div className="flex gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 min-h-[44px] py-2 text-sm inline-flex items-center justify-center gap-1.5">
                   <RotateCcw className="w-4 h-4" />
                   <span>Ulangi</span>
@@ -2772,8 +2777,9 @@ export function MysteryEscapeGame({
             <div className="mt-4">
               <DualXpBadge />
             </div>
+            <RingkasanPemain gameId={game.id} misi={game.config.missions} />
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 min-h-[44px] py-2.5 text-sm">
                   Main lagi
                 </button>

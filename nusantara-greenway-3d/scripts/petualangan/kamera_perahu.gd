@@ -5,6 +5,11 @@ const JARAK_PERAHU := 8.6
 const TINGGI_FOKUS := 1.4
 const SUDUT_PERAHU := 0.34
 
+static var kurangi_guncang := false
+
+static func tenang() -> bool:
+	return kurangi_guncang or AturanGuru.ya("kurangiGerak")
+
 var perahu: Perahu
 var guncang_kuat := 0.0
 var fov_dasar := 70.0
@@ -13,7 +18,8 @@ var tambah_jarak := 0.0
 var tambah_sudut := 0.0
 
 func guncang(kuat: float) -> void:
-	guncang_kuat = maxf(guncang_kuat, clampf(kuat, 0.0, 1.0))
+	if not tenang():
+		guncang_kuat = maxf(guncang_kuat, clampf(kuat, 0.0, 1.0))
 
 func ikuti_perahu(p: Perahu, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	perahu = p
