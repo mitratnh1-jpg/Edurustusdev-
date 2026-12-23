@@ -4,11 +4,15 @@ extends Node3D
 const FOLDER := "res://assets/models/rapat/"
 const JARI_BELAKANG := 0.3
 const JARI_DEPAN := 0.28
-const SUMBU_SETIR := Vector3(0.0, 0.766, 0.643)
+const SUMBU_SETIR := Vector3(0.0, 0.669, -0.743)
 const PEGAS_MAKS := 0.11
 const KURSI := Vector3(0.0, 0.47, -0.3)
 const SKALA_DUDUK := {"sd": 1.0, "smp": 0.95, "sma": 0.92}
+const TEKUK_LUTUT := {"sd": 1.0, "smp": 0.58, "sma": 0.24}
 const JARI_SETIR := 0.2
+const PUTAR_SETIR := 1.3
+const PUTAR_TANGAN := 0.42
+const CONDONG := 0.16
 
 var sheet := "rutu"
 var akar: Node3D
@@ -48,24 +52,29 @@ func _dudukkan() -> void:
 	pengemudi.name = "Pengemudi"
 	pengemudi.position = KURSI
 	sasis.add_child(pengemudi)
-	var skala: float = SKALA_DUDUK[DaftarKarakter.ambil(sheet, "jenjang")]
+	var jenjang: String = DaftarKarakter.ambil(sheet, "jenjang")
+	var skala: float = SKALA_DUDUK[jenjang]
+	sudut_betis = [TEKUK_LUTUT[jenjang], TEKUK_LUTUT[jenjang]]
 	tubuh.scale = Vector3.ONE * skala
 	tubuh.position.y = -tubuh.pinggul * skala
 	pengemudi.add_child(tubuh)
-	tubuh.atur_batang(0.06, 0.0, 0.0, 0.0)
+	tubuh.atur_batang(CONDONG, 0.0, 0.0, 0.0)
 	for i in 2:
 		tubuh.atur_kaki(i, sudut_paha[i], sudut_betis[i], 0.15)
 	tubuh.atur_rok(sudut_paha, sudut_betis)
+	if jenjang == "sma":
+		tubuh.ringkas_rok(0.3)
 	tubuh.genggam(0.9)
 	tubuh.simpan_tas()
 	wajah.siapkan(tubuh)
 
 func _pegang_setir() -> void:
 	var ke := tubuh.transform.affine_inverse() * pengemudi.transform.affine_inverse()
+	var genggaman := Basis(SUMBU_SETIR, kemudi_tangan * PUTAR_TANGAN)
 	for i in 2:
 		var tanda := -1.0 if i == 0 else 1.0
-		var titik := setir.position + setir.basis * (setir_dasar.inverse() * Vector3(tanda * JARI_SETIR, 0.03, -0.02))
-		tubuh.raih(i, ke * titik - Vector3(0, -0.02, 0.05), Vector3(tanda * 0.6, -1.0, -0.2))
+		var titik := setir.position + genggaman * Vector3(tanda * JARI_SETIR, 0.0, 0.0)
+		tubuh.raih(i, ke * (titik + SUMBU_SETIR * 0.03), Vector3(tanda * 0.6, -1.0, -0.2))
 
 func _init(id := "rutu") -> void:
 	sheet = id
@@ -150,7 +159,7 @@ func perbarui(dt: float, kemudi: float, kecepatan: float, ekspresi: String, rem:
 		roda[i].position = dasar_posisi[i] + Vector3.UP * pegas_roda[i]
 		roda[i].basis = Basis(Vector3.UP, belok) * Basis(Vector3.RIGHT, putar_roda[i]) * dasar_roda[i]
 	if setir != null:
-		setir.basis = Basis(SUMBU_SETIR, kemudi * 1.3) * setir_dasar
+		setir.basis = Basis(SUMBU_SETIR, kemudi * PUTAR_SETIR) * setir_dasar
 	if pengemudi != null:
 		pengemudi.rotation.z = lerpf(pengemudi.rotation.z, -miring * 1.4, 1.0 - exp(-6.0 * dt))
 	if bahan_rem != null:

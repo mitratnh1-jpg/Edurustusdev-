@@ -68,15 +68,13 @@ Tahapan di `tools/blender/rutu/` (jalankan per karakter, misalnya `RUTU_KARAKTER
 
 `kcmp.py` membuat gambar banding 2×2 referensi dan model setiap tahap (`out/<tahap>_<karakter>_cmp.png`).
 
-GLB game (`nusantara-greenway-3d/assets/models/rutu_pink.glb`, `rutu_merah.glb`, `rutu_biru.glb`, sekitar 43–45 ribu segitiga) berisi `SM_Kart_Body`, empat `SM_Wheel_*`, `SM_Steering`, `DR_Driver` (badan, pivot pinggul) dan `DR_HeadPivot` (kepala dan rambut, pivot leher) dengan anak `DR_Eye_L`, `DR_Eye_R`, `DR_Brow_L`, `DR_Brow_R`, `DR_Mouth` yang terpisah supaya ekspresi bisa digerakkan di game.
+GLB versi lama (`rutu_pink.glb`, `rutu_merah.glb`, `rutu_biru.glb`, sekitar 43–45 ribu segitiga, sudah dihapus dari repo) berisi `SM_Kart_Body`, empat `SM_Wheel_*`, `SM_Steering`, `DR_Driver` (badan, pivot pinggul) dan `DR_HeadPivot` (kepala dan rambut, pivot leher) dengan anak `DR_Eye_L`, `DR_Eye_R`, `DR_Brow_L`, `DR_Brow_R`, `DR_Mouth` yang terpisah supaya ekspresi bisa digerakkan di game.
 
 Perbedaan yang masih ada: ekor kuda pink lebih tinggi dan tegak dari gambar; rambut belakang biru sedikit bergelombang; bodi kart lebih kotak dari ilustrasi; cipratan cat di referensi disederhanakan menjadi garis; pada kart biru garis merah tengah melintasi lencana R; huruf R samping sedikit tertutup pita sidepod.
 
 ## Status di game
 
-**Kart** pink, merah, biru, dan hijau di halaman ini masih dipakai. **Pengemudi dan karakter berdiri** sudah diganti murid baru di [KARAKTER-MURID.md](KARAKTER-MURID.md); `tools/rapatkan_model.gd` melewati `DR_Driver`, kecuali untuk siluet bayangan kart. Tiga model berdiri lama disimpan di `tools/warga_asal/` sebagai bahan `tools/bangun_warga.gd` dan tidak ikut diekspor.
-
-Model pink, merah dan biru dipakai `KartRig` di Nusantara Greenway 3D (lihat `docs/GREENWAY-3D-TABRAKAN-SUARA-EKSPRESI.md`). Model ungu `rutu_kart.glb` belum dipakai di game.
+Halaman ini catatan versi lama. Kart sudah diganti [KART-ARCADE.md](KART-ARCADE.md), pengemudi dan karakter berdiri sudah diganti [KARAKTER-MURID.md](KARAKTER-MURID.md). Tiga model berdiri lama disimpan di `tools/warga_asal/` sebagai bahan `tools/bangun_warga.gd` dan tidak ikut diekspor. Model ungu `rutu_kart.glb` tidak dipakai di game.
 
 ## Versi berdiri untuk petualangan jalan kaki
 

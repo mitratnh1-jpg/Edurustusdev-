@@ -1,17 +1,8 @@
 extends SceneTree
 
-const FOLDER := "res://assets/models/"
 const TUJUAN := "res://assets/models/rapat/"
-const HIJAU := {
-	"MAT_pink_body": "7cc242", "MAT_pink_fender": "7cc242", "MAT_pink_sidepod": "7cc242",
-	"MAT_pink_tail": "7cc242", "MAT_pink_wing": "7cc242", "MAT_pink_spine": "e2479c",
-	"MAT_pink_band": "e2479c", "MAT_pink_plate_band": "e2479c", "MAT_pink_rim": "f2c230",
-	"MAT_pink_letter": "4c9a1c",
-}
-const LEMBUT := ["MAT_Skin", "MAT_Shirt", "MAT_Bottom", "MAT_Hair", "MAT_Sock", "MAT_Blush", "MAT_Tie"]
-const DAFTAR := [
-	["rutu_biru", "rutu_biru", {}], ["rutu_merah", "rutu_merah", {}], ["rutu_pink", "rutu_pink", {}], ["rutu_pink", "rutu_hijau", HIJAU],
-]
+const KASAR_BAYANG := 0.07
+const SUSUT_BAYANG := 0.03
 
 var bahan: ShaderMaterial
 
@@ -20,17 +11,24 @@ func _process(_dt: float) -> bool:
 	bahan.shader = load("res://assets/bahan/rutu.gdshader")
 	ResourceSaver.save(bahan, "res://assets/bahan/rutu.tres")
 	bahan = load("res://assets/bahan/rutu.tres")
-	for d in DAFTAR:
-		_rapatkan(d[0], d[1], d[2])
+	var folder: String = OS.get_cmdline_user_args()[0]
+	for berkas in DirAccess.get_files_at(folder):
+		if berkas.ends_with(".glb"):
+			_rapatkan(folder.path_join(berkas), berkas.get_basename())
 	return true
 
-func _rapatkan(asal: String, nama: String, ganti: Dictionary) -> void:
-	var akar: Node3D = (load(FOLDER + asal + ".glb") as PackedScene).instantiate()
+func _rapatkan(asal: String, nama: String) -> void:
+	var dok := GLTFDocument.new()
+	var keadaan := GLTFState.new()
+	if dok.append_from_file(asal, keadaan) != OK:
+		push_error("GLB tidak terbaca: " + asal)
+		return
+	var akar := dok.generate_scene(keadaan) as Node3D
 	root.add_child(akar)
 	akar.name = nama
 	var baru := Node3D.new()
 	baru.name = nama
-	_salin(akar, baru, baru, ganti)
+	_salin(akar, baru, baru)
 	var bayang := MeshInstance3D.new()
 	bayang.name = "Bayang"
 	bayang.mesh = _bayang(akar)
@@ -48,8 +46,6 @@ func _bayang(akar: Node3D) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for mi: MeshInstance3D in akar.find_children("*", "MeshInstance3D", true, false):
-		if mi.name in ["DR_Eye_L", "DR_Eye_R", "DR_Brow_L", "DR_Brow_R", "DR_Mouth"]:
-			continue
 		var t := mi.transform
 		var p := mi.get_parent()
 		while p != akar:
@@ -59,13 +55,15 @@ func _bayang(akar: Node3D) -> ArrayMesh:
 			var arr := mi.mesh.surface_get_arrays(s)
 			var titik: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var i: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var arah: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 			var satuan := {}
 			var peta := PackedInt32Array()
-			for q in titik:
-				var kunci := (t * q).snapped(Vector3.ONE * 0.05)
+			for n in titik.size():
+				var q := t * titik[n] - (t.basis * arah[n]).normalized() * SUSUT_BAYANG
+				var kunci := q.snapped(Vector3.ONE * KASAR_BAYANG)
 				if not satuan.has(kunci):
 					satuan[kunci] = v.size()
-					v.append(kunci)
+					v.append(q)
 				peta.append(satuan[kunci])
 			for k in range(0, i.size(), 3):
 				var a := peta[i[k]]
@@ -82,14 +80,14 @@ func _bayang(akar: Node3D) -> ArrayMesh:
 	print("  bayang segitiga ", idx.size() / 3)
 	return m
 
-func _salin(dari: Node, ke: Node, pemilik: Node, ganti: Dictionary) -> void:
+func _salin(dari: Node, ke: Node, pemilik: Node) -> void:
 	for a in dari.get_children():
-		if not (a is Node3D) or a.name == "DR_Driver":
+		if not (a is Node3D) or a.name == "DR_Siluet":
 			continue
 		var n: Node3D
 		if a is MeshInstance3D:
 			var mi := MeshInstance3D.new()
-			mi.mesh = _gabung(a as MeshInstance3D, ganti)
+			mi.mesh = _gabung(a as MeshInstance3D)
 			n = mi
 		else:
 			n = Node3D.new()
@@ -97,9 +95,9 @@ func _salin(dari: Node, ke: Node, pemilik: Node, ganti: Dictionary) -> void:
 		n.transform = (a as Node3D).transform
 		ke.add_child(n)
 		n.owner = pemilik
-		_salin(a, n, pemilik, ganti)
+		_salin(a, n, pemilik)
 
-func _gabung(mi: MeshInstance3D, ganti: Dictionary) -> Mesh:
+func _gabung(mi: MeshInstance3D) -> Mesh:
 	var v := PackedVector3Array()
 	var nr := PackedVector3Array()
 	var w := PackedColorArray()
@@ -114,17 +112,16 @@ func _gabung(mi: MeshInstance3D, ganti: Dictionary) -> Mesh:
 		if m.resource_name == "MAT_Taillight":
 			rem.append([arr, m])
 			continue
-		var c: Color = Color(ganti[m.resource_name]) if ganti.has(m.resource_name) else m.albedo_color
+		var c: Color = m.albedo_color
 		var titik: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var dasar := v.size()
 		v.append_array(titik)
 		nr.append_array(arr[Mesh.ARRAY_NORMAL])
 		var pancar := m.emission_energy_multiplier if m.emission_enabled else 0.0
-		var bulu := 0.35 if m.resource_name in LEMBUT else 0.0
 		for i in titik.size():
 			w.append(c)
 			uv.append(Vector2(m.roughness, m.metallic))
-			uv2.append(Vector2(pancar, bulu))
+			uv2.append(Vector2(pancar, 0.0))
 		if arr[Mesh.ARRAY_INDEX] != null:
 			for i: int in arr[Mesh.ARRAY_INDEX]:
 				idx.append(dasar + i)

@@ -41,7 +41,17 @@ func _uji() -> void:
 		await process_frame
 		var bagian := ["Rangka", "Badan", "Kepala", "Wajah_santai", "Wajah_kedip", "SM_Kart_Body", "SM_Steering"]
 		cek(bagian.all(func(n: String) -> bool: return km.find_children(n, "Node3D", true, false).size() == 1), "%s: bagian pengemudi dan kart lengkap" % id)
-		cek(_segitiga(km) < 48000, "%s: kart %d segitiga" % [id, _segitiga(km)])
+		cek(_segitiga(km) < 36000, "%s: kart %d segitiga" % [id, _segitiga(km)])
+		for belok: float in [0.0, 1.0, -1.0]:
+			km.perbarui(1.0 / 60.0, belok, 5.0, "santai", false, 0.0)
+			var jauh := 0.0
+			var pusat := km.setir.global_position
+			for i in 2:
+				var tangan := km.tubuh.rangka.global_transform * km.tubuh.rangka.get_bone_global_pose(km.tubuh.tangan[i]).origin
+				var geser := km.sasis.global_basis.inverse() * (tangan - pusat)
+				var tegak := geser.dot(KartModel.SUMBU_SETIR)
+				jauh = maxf(jauh, Vector2((geser - KartModel.SUMBU_SETIR * tegak).length() - KartModel.JARI_SETIR, tegak).length())
+			cek(jauh < 0.12, "%s: tangan di lingkar setir saat belok %.0f (selisih %.3f)" % [id, belok, jauh])
 		km.free()
 		var k := KarakterJalan.new(id)
 		root.add_child(k)

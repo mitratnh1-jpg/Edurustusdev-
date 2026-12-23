@@ -47,7 +47,7 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 
 ## Model 3D di game
 
-`scripts/vehicle/kart_model.gd` memuat GLB dari `assets/models/`: RUTU memakai `rutu_biru`, KIRA `rutu_pink`, ARKA `rutu_merah`, DINA `rutu_pink` yang diwarnai ulang hijau. Roda berputar sesuai kecepatan (sudut putar dan belok disimpan terpisah supaya roda depan tidak goyang), roda depan dan setir berbelok, badan pengemudi miring, kepala menoleh ke arah belokan, mata berkedip, alis dan mulut digerakkan per ekspresi (mulut dibalik untuk cemberut), lampu rem menyala. Bila GLB tidak ada, rig lama berbasis gambar 2D tetap dipakai. `rutu_kart.glb` (ungu) dikecualikan dari ekspor web.
+`scripts/vehicle/kart_model.gd` memuat kart dari `assets/models/rapat/` sesuai kolom `kart` di `daftar_karakter.gd`, lalu mendudukkan murid di dalamnya (lihat [KART-ARCADE.md](KART-ARCADE.md)). Roda berputar sesuai kecepatan (sudut putar dan belok disimpan terpisah supaya roda depan tidak goyang), roda depan dan setir berbelok, badan pengemudi miring, kepala menoleh ke arah belokan, mata berkedip, wajah berganti per ekspresi, lampu rem menyala. Bila model tidak ada, rig lama berbasis gambar 2D tetap dipakai. `rutu_kart.glb` (ungu) dikecualikan dari ekspor web.
 
 ## Tes
 

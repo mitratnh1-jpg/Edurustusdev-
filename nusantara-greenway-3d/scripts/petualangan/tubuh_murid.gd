@@ -120,6 +120,10 @@ func atur_lengan(i: int, sudut: float, siku: float, buka: float) -> void:
 func simpan_tas() -> void:
 	rangka.set_bone_pose_scale(nomor["Tas"], Vector3.ONE * 0.01)
 
+func ringkas_rok(skala: float) -> void:
+	for i in ARAH_ROK if berrok else 0:
+		rangka.set_bone_pose_scale(nomor["Rok%dB" % i], Vector3.ONE * skala)
+
 func genggam(kuat: float) -> void:
 	for i in 2:
 		putar(jemari[i], Quaternion(Vector3.FORWARD, (-1.0 if i == 0 else 1.0) * kuat))
@@ -157,7 +161,7 @@ func atur_kain(dt: float, dorong: Vector2) -> void:
 	putar_nama("RambutBelakang", Quaternion.IDENTITY.slerp(tegak, 0.35) * q)
 	putar_nama("KerudungDepan", Quaternion(Vector3.RIGHT, -maxf(-ayun_kain.y, 0.0) * 0.8))
 	putar_nama("KerudungBelakang", Quaternion(Vector3.RIGHT, maxf(ayun_kain.y, 0.0) * 0.8))
-	putar_nama("Tas", q)
+	putar_nama("Tas", q if rangka.get_bone_parent(nomor["Tas"]) != nomor["Chest"] else Quaternion.IDENTITY.slerp(q, 0.12))
 
 func sentak(kuat: float) -> void:
 	laju_kain += Vector2(randf_range(-2.0, 2.0), -4.0) * kuat

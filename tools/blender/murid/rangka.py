@@ -56,7 +56,7 @@ def bangun(d, k):
     tl('RambutBelakang', a, a + V((0, 0.12, -0.45)) * k.s, 'Head')
     tl('KerudungDepan', (0, -0.12, zb + 0.04), (0, -T['t'] - 0.03, zb - 0.15), 'Chest')
     tl('KerudungBelakang', (0, 0.15, zb + 0.04), (0, T['t'] + 0.05, zb - 0.15), 'Chest')
-    tl('Tas', (T['b'] if d['selempang'] else 0, 0.05 if d['selempang'] else T['t'], zp + 0.1), (T['b'] if d['selempang'] else 0, 0.05 if d['selempang'] else T['t'] + 0.1, zp - 0.05), 'Hips')
+    tl('Tas', (T['b'] if d['selempang'] else 0, 0.05 if d['selempang'] else T['t'], zp + 0.1), (T['b'] if d['selempang'] else 0, 0.05 if d['selempang'] else T['t'] + 0.1, zp - 0.05), 'Hips' if d['selempang'] else 'Chest')
     if True:
         zw, zh = zp + 0.02, 0.11
         for i in range(ARAH_ROK):
@@ -172,7 +172,7 @@ def ikat(d, k, rig, T):
 
     def tas(p):
         if not d['selempang']:
-            return {'Chest': 1.0} if p.y > T['t'] * 0.8 else batang(p)
+            return {'Tas': 1.0} if p.y > T['t'] * 0.8 else batang(p)
         if p.x > T['b'] * 0.98:
             return {'Tas': 1.0}
         return batang(p)
