@@ -7,6 +7,7 @@ const JATUH_DALAM := 4.5
 const JARI_AWAS := 1.15
 const LAMA_AWAS := 1.25
 const PAPAN_KEMBALI := 6.0
+const INJAK_PAPAN := 0.56
 const TAHAN_PAPAN := 1.1
 
 var ruang: RuangGua
@@ -460,7 +461,7 @@ func _gerakkan_papan(dt: float) -> void:
 		var p := ruang.papan[i]
 		var t := float(p["injak"])
 		if t < 0.0:
-			if di > 0.0 and absf(float(p["s"]) - di) < 0.4 and not p["kukuh"]:
+			if di > 0.0 and absf(float(p["s"]) - di) < INJAK_PAPAN and not p["kukuh"]:
 				p["injak"] = 0.0
 				if suara != null and i % 3 == 0:
 					suara.bunyi("benturan", -18.0, 2.2)

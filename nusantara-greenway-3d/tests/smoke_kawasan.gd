@@ -154,8 +154,10 @@ func _physics_process(dt: float) -> bool:
 				tahap = 6
 				waktu = 0.0
 		6:
-			_stik(r.titik(r.total) + r.arah(r.total - 1.0) * 8.0 - k.global_position)
-			if sampai or waktu > 6.0:
+			var lurus: Vector3 = k.global_position - r.titik(r.total)
+			lurus -= r.arah(r.total - 1.0) * lurus.dot(r.arah(r.total - 1.0))
+			_stik((r.titik(r.total - 5.0) if Vector2(lurus.x, lurus.z).length() > 0.8 else r.titik(r.total) + r.arah(r.total - 1.0) * 8.0) - k.global_position)
+			if sampai or waktu > 9.0:
 				cek(sampai and not teka.aktif, "pemain masuk kawasan candi lewat gerbang yang terbuka")
 				print("SELESAI gagal=%d" % gagal)
 				return true

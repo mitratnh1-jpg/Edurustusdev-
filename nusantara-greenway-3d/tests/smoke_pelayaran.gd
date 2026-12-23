@@ -2,7 +2,7 @@ extends SceneTree
 
 const Alat := preload("res://tests/alat_soal.gd")
 
-const TANGGA := [Vector3(0, 3.0, 0.3), Vector3(0, 1.0, -4.8), Vector3(1.9, 1.0, -4.6), Vector3(1.9, 1.0, 2.6), Vector3(1.9, 1.0, -4.6), Vector3(0, 1.0, -5.0), Vector3(0, 3.4, 2.4), Vector3(2.0, 3.4, 2.0), Vector3(2.0, 3.4, -3.8), Vector3(1.1, 3.4, -6.6), Vector3(0, 3.4, -8.3), Vector3(0.6, 3.4, -9.6)]
+const TANGGA := [Vector3(0, 3.0, 0.3), Vector3(0, 0.5, -5.4), Vector3(1.95, 0.5, -5.2), Vector3(1.95, 0.5, 2.6), Vector3(1.95, 0.5, -5.2), Vector3(0, 0.5, -5.5), Vector3(0, 3.4, 2.4), Vector3(2.3, 3.4, 2.0), Vector3(2.3, 3.4, -4.4), Vector3(1.1, 3.4, -6.6), Vector3(0, 3.4, -8.3), Vector3(0.6, 3.4, -9.6)]
 
 var main: Node3D
 var frame := 0
@@ -159,24 +159,21 @@ func _physics_process(dt: float) -> bool:
 		var sudut := rad_to_deg(atan2(d.x, -d.z))
 		cek(absf(wrapf(sudut - benar * 45.0, -180.0, 180.0)) <= 22.6, "arah benar sesuai letak pulau (%s, %.0f°)" % [Pelayaran.ARAH[benar], sudut])
 		v._pilih_arah(benar)
-		cek(v.tugas["navigasi"] and not v.panel_arah.visible, "navigasi selesai, kapal angkat sauh")
+		cek(v.tugas["navigasi"] and not v.panel_arah.visible, "navigasi selesai")
 		tahap = 6
 		waktu = 0.0
 		return false
 	if tahap == 6:
 		waktu += dt
 		if waktu > 3.0:
-			cek(v.laju > 1.0 and v.jarak > 1.0, "kapal berlayar setelah navigasi (%.1f m/s)" % v.laju)
-			var lk := v.kapal.lokal(main.karakter.global_position)
-			cek(lk.distance_to(KapalPinisi.MEJA_PETA + Vector3(0, 0, 1.2)) < 1.0, "murid ikut bergerak bersama kapal (geser %.2f m)" % lk.distance_to(KapalPinisi.MEJA_PETA + Vector3(0, 0, 1.2)))
-			v.jarak = v.panjang * Pelayaran.BATAS_TUNGGU + 2.0
+			cek(v.laju < 0.01 and v.jarak < 0.01 and v._pilihan_aksi()[1] != "pegang", "kapal tetap bersauh sebelum layar terkembang dan muatan rapi (%.1f m/s)" % v.laju)
 			tahap = 7
 			waktu = 0.0
 		return false
 	if tahap == 7:
 		waktu += dt
 		if waktu > 3.0:
-			cek(v._laju_sasaran() == 0.0 and v.laju < 1.0, "kapal menunggu sampai layar dan muatan beres")
+			cek(v._laju_sasaran() == 0.0 and not v.siap_berlayar(), "kapal menunggu sampai layar dan muatan beres")
 			langkah = 0
 			tahap = 8
 			waktu = 0.0
@@ -197,6 +194,7 @@ func _physics_process(dt: float) -> bool:
 			return false
 		cek(v._jumlah_layar() == 3, "tiga tali layar ditarik")
 		cek(v.kapal.naik_layar[0] > 0.9 and v.kapal.naik_layar[3] > 0.9, "layar terkembang")
+		cek(v._laju_sasaran() == 0.0 and v.jarak < 0.01, "layar terkembang saja belum cukup, soal muatan harus dijawab")
 		langkah = 0
 		tahap = 10
 		return false
@@ -241,7 +239,9 @@ func _physics_process(dt: float) -> bool:
 		waktu = 0.0
 		if int(v.tugas["muatan"]) >= 3:
 			cek(v.tumpukan == 3, "tiga peti tersusun di rak")
-			tahap = 13
+			_ke(v, Vector3(1.4, KapalPinisi.DEK_Y, 9.0))
+			tahap = 130
+			waktu = 0.0
 			return false
 		var benar := int(v.soal_muatan["benar"])
 		var pilih := benar if langkah > 0 else (benar + 1) % (v.soal_muatan["pilihan"] as Array).size()
@@ -274,6 +274,14 @@ func _physics_process(dt: float) -> bool:
 		langkah += 1
 		tahap = 10
 		waktu = 0.0
+		return false
+	if tahap == 130:
+		waktu += dt
+		if waktu > 3.0:
+			cek(v.laju > 1.0 and v.jarak > 1.0, "kapal berlayar setelah layar terkembang dan semua soal terjawab (%.1f m/s)" % v.laju)
+			var lk := v.kapal.lokal(main.karakter.global_position)
+			cek(lk.distance_to(Vector3(1.4, KapalPinisi.DEK_Y, 9.0)) < 0.6, "murid ikut bergerak bersama kapal (%s)" % lk)
+			tahap = 13
 		return false
 	if tahap == 13:
 		for i in 3:

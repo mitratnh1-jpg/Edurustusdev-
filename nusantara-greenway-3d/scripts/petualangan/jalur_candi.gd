@@ -39,6 +39,7 @@ var terbuka := true
 var daun_pintu: Array[Node3D] = []
 var cabang_tengah := PackedVector3Array()
 var muka_jalan := PackedVector3Array()
+var muka_pagar := PackedVector3Array()
 var jembatan: JembatanGoyang
 
 static func tinggi_bukit(f: float) -> float:
@@ -342,6 +343,7 @@ func _pagar_bambu(st: SurfaceTool, a: Vector3, c: Vector3, sisa: float) -> float
 	var pj := arah.length()
 	arah = arah.normalized()
 	var ujung := arah * 0.035
+	Penghalang.dinding(muka_pagar, a, c, 0.1, 1.05)
 	for tinggi_palang: float in [0.45, 0.85]:
 		Rakit.balok(st, a - ujung + Vector3.UP * tinggi_palang, c + ujung + Vector3.UP * tinggi_palang, 0.07, 0.07, Color(BAMBU, 0.95))
 	var d := sisa
@@ -358,6 +360,7 @@ func _tembok_halaman(st: SurfaceTool, a: Vector3, c: Vector3, k: int) -> void:
 	var b := Basis(Vector3.UP.cross(z).normalized(), Vector3.UP, z)
 	var tengah := (a + c) / 2.0
 	var pj := a.distance_to(c) + 0.12
+	Penghalang.dinding(muka_pagar, a, c, 0.6, 1.0)
 	Rakit.kotak(st, Transform3D(b, tengah + Vector3.UP * 0.4), Vector3(0.42, 0.95, pj), Color(BATU, 0.5))
 	Rakit.kotak(st, Transform3D(b, tengah + Vector3.UP * 0.93), Vector3(0.6, 0.14, pj), BATU_TERANG)
 	if k % 3 == 0:
@@ -398,6 +401,7 @@ func _bangun_pintu() -> void:
 			Rakit.kotak(kayu, Transform3D(Basis(Vector3.BACK, PI / 4.0), Vector3(lebar / 2.0, y, 0)), Vector3(0.52, 0.52, 0.2), Color("c9a24a"))
 			Rakit.kotak(kayu, Transform3D(Basis(Vector3.BACK, PI / 4.0), Vector3(lebar / 2.0, y, 0)), Vector3(0.3, 0.3, 0.26), Color("8a2f1f"))
 		Rakit.pasang(engsel, kayu, BahanAlam.kayu(0.8))
+		Penghalang.kotak(Penghalang.badan(engsel), Transform3D(Basis(), Vector3(lebar / 2.0, 1.4, 0)), Vector3(lebar - 0.02, 2.7, 0.2))
 		daun_pintu.append(engsel)
 	rancangan["basis_pintu"] = [daun_pintu[0].basis, daun_pintu[1].basis]
 	atur_pintu(true, 0.0)
@@ -540,9 +544,23 @@ func _bangun_tabrakan() -> void:
 	alas.shape = bentuk_jalan
 	badan.add_child(alas)
 	add_child(badan)
+	_bangun_penghalang(badan)
 	var basis_tangga := Basis(Vector3.UP.cross(keluar), Vector3.UP, keluar)
 	var anak: int = rancangan["anak"]
 	KarakterJalan.tandai_tangga(badan, Transform3D(basis_tangga, a1), w * 2.0, PIJAK, (y_jalan - y_tanah) / float(anak), anak, 0.045)
+
+func _bangun_penghalang(badan: StaticBody3D) -> void:
+	var tipis := Penghalang.badan(self)
+	Penghalang.muka(tipis, muka_pagar)
+	for p in jembatan.tiang():
+		Penghalang.tabung(tipis, p, 0.15, 1.35)
+	var g: Vector3 = rancangan["gerbang"]
+	var sm: Vector3 = (rancangan["arah_gerbang"] as Vector3).cross(Vector3.UP)
+	for s: float in [-1.0, 1.0]:
+		var x := sm * s
+		var t := Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), g + x * (LEBAR_JALAN / 2.0 + 0.4) + Vector3.DOWN * 0.3)
+		Penghalang.kotak(badan, t.translated_local(Vector3(2.3, 0.5, 0)), Vector3(4.6, 1.0, 4.0))
+		Penghalang.kotak(badan, t.translated_local(Vector3(2.1, 4.0, 0)), Vector3(4.2, 6.0, 3.44))
 
 func batasi(pos: Vector3) -> Vector3:
 	var hasil := _jepit(pos)

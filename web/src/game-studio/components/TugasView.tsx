@@ -165,7 +165,7 @@ export function TugasView({ token, hasil, tawarkan3d, namaAwal, kelasAwal, onSta
                 <legend className="text-xs font-semibold text-zinc-700">Versi game</legend>
                 <div className="grid sm:grid-cols-2 gap-2">
                   {[
-                    { nilai: false, judul: 'Ekspedisi Nusantara 3D', isi: 'Unduhan sekitar 23 MB. Paling lancar di HP atau tablet baru.' },
+                    { nilai: false, judul: 'Ekspedisi Nusantara 3D', isi: 'Unduhan sekitar 22 MB. Paling lancar di HP atau tablet baru.' },
                     { nilai: true, judul: 'Versi 2D ringan', isi: 'Untuk HP lama atau internet lambat. Soalnya sama.' },
                   ].map(v => (
                     <label key={v.judul} className={`flex items-start gap-2 rounded-xl border p-3 min-w-0 cursor-pointer ${ringan === v.nilai ? 'border-[#0369a1] bg-sky-50' : 'border-[#e5e0da] bg-white'}`}>

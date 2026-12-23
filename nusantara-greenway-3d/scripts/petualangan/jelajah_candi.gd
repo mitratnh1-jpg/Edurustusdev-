@@ -3,6 +3,7 @@ extends Node3D
 
 signal selesai
 
+const TINGGI_TEPI := 0.3
 const JARI_BATUR := 33.0
 const TINGGI_BATUR := 8.6
 const TINGGI_TERAS := 2.6
@@ -234,7 +235,7 @@ func _bangun_tangga(st: SurfaceTool) -> void:
 			var warna := BATU if j % 2 == 0 else BATU.darkened(0.06)
 			Rakit.kotak(st, Transform3D(basis, titik_sumbu(tengah_r, dasar + tinggi / 2.0)), Vector3(w, tinggi, pijak + 0.02), warna)
 			for s: float in [-1.0, 1.0]:
-				Rakit.kotak(st, Transform3D(basis, titik_sumbu(tengah_r, dasar + (tinggi + 0.3) / 2.0, s * (w / 2.0 + 0.17))), Vector3(0.34, tinggi + 0.3, pijak + 0.02), BATU_GELAP)
+				Rakit.kotak(st, Transform3D(basis, titik_sumbu(tengah_r, dasar + (tinggi + TINGGI_TEPI) / 2.0, s * (w / 2.0 + 0.17))), Vector3(0.34, tinggi + TINGGI_TEPI, pijak + 0.02), BATU_GELAP)
 
 func _bangun_tabrakan() -> void:
 	var segi := PackedVector3Array()
@@ -254,6 +255,15 @@ func _bangun_tabrakan() -> void:
 			var p0 := titik_sumbu(a.x, dasar, s * w)
 			var q0 := titik_sumbu(b.x, dasar, s * w)
 			segi.append_array([p0, q0, p, p, q0, q])
+			var d := s * _lebar_ruas(k) / 2.0
+			var naik := Vector3.UP * TINGGI_TEPI
+			var pd := titik_sumbu(a.x, a.y, d)
+			var qd := titik_sumbu(b.x, b.y, d)
+			for t: Array in [[pd, qd], [p, q], [pd, p], [qd, q]]:
+				var m: Vector3 = t[0]
+				var n: Vector3 = t[1]
+				segi.append_array([m, n, n + naik, m, n + naik, m + naik])
+			segi.append_array([pd + naik, qd + naik, q + naik, pd + naik, q + naik, p + naik])
 	var badan := StaticBody3D.new()
 	badan.collision_layer = 0
 	badan.set_collision_layer_value(6, true)

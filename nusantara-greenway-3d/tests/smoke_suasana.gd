@@ -51,8 +51,10 @@ func _berkas() -> void:
 
 func _ada_di_kode(teks: String) -> bool:
 	for f in DirAccess.get_files_at("res://scripts/petualangan"):
-		if f.ends_with(".gd") and f != "layar_jalan.gd" and FileAccess.get_file_as_string("res://scripts/petualangan/" + f).contains("umumkan(\"" + teks):
-			return true
+		if f.ends_with(".gd") and f != "layar_jalan.gd":
+			var isi := FileAccess.get_file_as_string("res://scripts/petualangan/" + f)
+			if isi.contains("umumkan(\"" + teks) or isi.contains("_kabari_tugas(\"" + teks):
+				return true
 	return false
 
 func _ucapan() -> void:

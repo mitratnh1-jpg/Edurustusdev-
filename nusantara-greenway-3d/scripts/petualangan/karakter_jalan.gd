@@ -90,6 +90,7 @@ func _ready() -> void:
 	collision_mask = 0
 	set_collision_mask_value(1, true)
 	set_collision_mask_value(6, true)
+	set_collision_mask_value(Penghalang.LAPIS, true)
 	floor_snap_length = 0.6
 	floor_max_angle = deg_to_rad(50.0)
 	var bentuk := CollisionShape3D.new()

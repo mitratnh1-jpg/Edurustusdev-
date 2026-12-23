@@ -144,6 +144,24 @@ Fisika berjalan 60 kali per detik dengan interpolasi visual. Kalau satu frame te
 
 Hasil pengukuran saat balapan (desktop, tanpa grafis): biaya per kart lawan sekitar 0,4 ms per langkah fisika, hampir seluruhnya di mesin fisika (bola kart terhadap bentuk trek), sedangkan skrip kart, AI, dan visualnya di bawah 0,15 ms. Node petualangan yang menunggu di peta hanya menjalankan animasi kecil atau langsung berhenti di awal fungsinya, jadi mematikannya tidak memberi penghematan berarti.
 
+## Pemuatan awal lebih cepat (23 Des 2026)
+
+| Komputer uji, peramban tanpa kartu grafis | Sebelum | Sesudah |
+| --- | --- | --- |
+| Sampai tombol mulai muncul (rata-rata 3 kali) | 23,2 detik | 17,2 detik |
+| Dengan prosesor diperlambat 4 kali (1 kali) | 45,4 detik | 35,4 detik |
+| Program shader sebelum menu | 563 | 401 (248 di antaranya kosong) |
+| `index.pck` | 15,5 MB | 13,5 MB |
+
+Angka ini tanpa hambatan jaringan dan belum diukur di HP atau tablet sungguhan.
+
+- **Dunia dibangun bertahap di web.** Lintasan dan menu siap lebih dulu. Candi, sungai, kapal, pulau, dan gua dibangun satu langkah per bingkai setelah tombol mulai muncul (`main.langkah_dunia`). Bila murid menekan mulai sebelum selesai, sisanya dituntaskan saat itu juga (`_tuntaskan_dunia`).
+- **Shader yang sama dipakai bersama.** `BahanAlam` menyimpan satu objek `Shader` per kode, sehingga tidak dikompilasi berulang.
+- **Varian peta cahaya dilewati.** Godot 4.3 mengompilasi varian shader dengan peta cahaya (lightmap) untuk setiap bahan, padahal game ini tidak memakainya. `web-shell/mulai.js` menggantinya dengan shader kosong. Pemeriksaan di balapan dan enam babak menunjukkan varian kosong itu tidak pernah dipakai menggambar. **Bila suatu saat `LightmapGI` ditambahkan, hapus bagian `kosong` di `mulai.js`,** karena benda dengan peta cahaya tidak akan terlihat.
+- **Gambar yang tidak dipakai tidak ikut diekspor** (`exclude_filter` di `export_presets.cfg`).
+
+Uji: `tests/smoke_muat_bertahap.gd`.
+
 ## Pengujian
 
 - Semua smoke test lulus. Dua tes baru: `smoke_kualitas` (HP cepat, sedang, lambat, sangat lambat, dan browser yang dibatasi 30 bingkai per detik) dan `smoke_menapak` (ban, kaki, lompatan; jalankan dengan `--fixed-fps 60`).

@@ -160,7 +160,7 @@ func _buat_buih() -> CPUParticles3D:
 	return p
 
 func boleh() -> bool:
-	return not dipegang and v.tahap == "jelajah" and bool(v.tugas["navigasi"])
+	return not dipegang and v.tahap == "jelajah" and v.siap_berlayar()
 
 func pegang() -> void:
 	dipegang = true

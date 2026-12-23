@@ -28,6 +28,7 @@ vec3 helai_rumput(vec2 p, float kuat) {
 "
 
 static var _cache := {}
+static var _program := {}
 static var _derau: ImageTexture
 static var _riak: ImageTexture
 
@@ -66,10 +67,12 @@ static func tekstur_riak() -> ImageTexture:
 static func _buat(kunci: String, kode: String) -> ShaderMaterial:
 	if _cache.has(kunci):
 		return _cache[kunci]
-	var s := Shader.new()
-	s.code = kode
+	if not _program.has(kode):
+		var s := Shader.new()
+		s.code = kode
+		_program[kode] = s
 	var m := ShaderMaterial.new()
-	m.shader = s
+	m.shader = _program[kode]
 	if kode.contains("tekstur_derau"):
 		m.set_shader_parameter("tekstur_derau", tekstur_derau())
 	if kode.contains("tekstur_riak"):

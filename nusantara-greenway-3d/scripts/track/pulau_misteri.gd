@@ -43,6 +43,7 @@ var pintu_gua: Node3D
 var pandang: Array[Vector3] = []
 var kosong: Array[Vector4] = []
 var cahaya_gua: Node3D
+var badan_tipis: StaticBody3D
 var badan_tabrak: StaticBody3D
 var jumlah := {}
 var rng := RandomNumberGenerator.new()
@@ -355,6 +356,21 @@ func _tabrak_tabung(p: Vector3, jari: float, tinggi_t: float) -> void:
 	cs.position = p + Vector3.UP * tinggi_t / 2.0
 	badan_tabrak.add_child(cs)
 
+func _penghalang() -> StaticBody3D:
+	if badan_tipis == null:
+		badan_tipis = Penghalang.badan(self)
+	return badan_tipis
+
+func _halangi_tanaman(jenis: String, mesh: Mesh, t: Transform3D) -> void:
+	if jenis == "pisang":
+		Penghalang.tabung(_penghalang(), t.origin, 0.24, 2.2)
+		return
+	var kotak := mesh.get_aabb()
+	var s := t.basis.get_scale().x
+	var tengah := t * kotak.get_center()
+	var jari := minf(kotak.size.x, kotak.size.z) * s * (0.42 if jenis == "batu" else 0.3)
+	Penghalang.tabung(_penghalang(), Vector3(tengah.x, t.origin.y - 0.3, tengah.z), jari, kotak.end.y * s * 0.9 + 0.3)
+
 func _bangun_jalan() -> void:
 	var st := Rakit.baru()
 	var jalur := PackedVector3Array()
@@ -577,7 +593,7 @@ func _bangun_air_terjun() -> void:
 		var q := kolam + Vector3(cos(sudut), 0, sin(sudut)) * acak.randf_range(6.3, 7.9)
 		var besar := acak.randf_range(0.3, 1.0) * acak.randf_range(0.7, 1.2)
 		Rakit.gumpal(st, Vector3(q.x, tinggi(q.x, q.z) + besar * 0.1, q.z), Vector3(besar * acak.randf_range(0.9, 1.5), besar * 0.7, besar), BATU.lerp(LUMUT, acak.randf() * 0.6), acak)
-	Rakit.pasang(self, st, BahanAlam.batu(0.95))
+	Penghalang.muka(_penghalang(), Rakit.pasang(self, st, BahanAlam.batu(0.95)).mesh.get_faces())
 	var kabut := CPUParticles3D.new()
 	kabut.amount = 18
 	kabut.lifetime = 1.6
@@ -678,7 +694,8 @@ func _bangun_reruntuhan() -> void:
 		Rakit.kotak(st, Transform3D(b, q + Vector3.UP * 0.2), Vector3(1.5, 0.4, 1.5), BATU.darkened(0.15))
 		if ht > 4.0:
 			Rakit.kotak(st, Transform3D(b, q + Vector3.UP * (ht + 0.2)), Vector3(1.4, 0.4, 1.4), BATU)
-		_tabrak_tabung(q, 0.65, ht)
+		_tabrak_tabung(q, 0.72, ht)
+		Penghalang.kotak(_penghalang(), Transform3D(b, q + Vector3.UP * 0.2), Vector3(1.5, 0.4, 1.5))
 	var gerbang := p + masuk * 9.5
 	for s: float in [-1.0, 1.0]:
 		var q := gerbang + b.x * s * 2.6
@@ -694,7 +711,9 @@ func _bangun_reruntuhan() -> void:
 		if Vector2(q.x - p.x, q.z - p.z).length() < 6.0:
 			continue
 		var r := Basis(Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(0.2, 1.2))
-		Rakit.kotak(st, Transform3D(r, Vector3(q.x, tinggi(q.x, q.z) + 0.35, q.z)), Vector3(1.6, 0.7, 0.9), BATU.lerp(LUMUT, 0.4))
+		var letak := Transform3D(r, Vector3(q.x, tinggi(q.x, q.z) + 0.35, q.z))
+		Rakit.kotak(st, letak, Vector3(1.6, 0.7, 0.9), BATU.lerp(LUMUT, 0.4))
+		Penghalang.kotak(_penghalang(), letak, Vector3(1.6, 0.7, 0.9))
 	Rakit.pasang(self, st, BahanAlam.batu(0.95)).name = "Reruntuhan"
 	var aksara := BahanAlam.aksara(SIAN, 1.0, 2.0)
 	for i in 6:
@@ -772,7 +791,9 @@ func _bangun_gua() -> void:
 	for i in 8:
 		var q := mulut + ke * rng.randf_range(1.0, 4.0) + kn * rng.randf_range(-4.5, 4.5) + Vector3.UP * rng.randf_range(3.0, 5.5)
 		Rakit.gumpal(st, q, Vector3.ONE * rng.randf_range(1.3, 2.2), BATU.darkened(0.15), rng)
-	Rakit.pasang(self, st, BahanAlam.batu(0.95)).name = "MulutGua"
+	var mulut_gua := Rakit.pasang(self, st, BahanAlam.batu(0.95))
+	mulut_gua.name = "MulutGua"
+	_tabrak_cekung(mulut_gua.mesh.get_faces())
 	var gelap := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 2.7
@@ -951,6 +972,8 @@ func _tanam(veg: Vegetasi, tepi: TepianSungai) -> void:
 			(daftar[n % daftar.size()] as Array).append(Transform3D(b.scaled(Vector3(s, s, s)), q + Vector3.DOWN * 0.15))
 			if k == "kelapa" or k == "rindang":
 				_tabrak_tabung(q, 0.35 if k == "kelapa" else 0.55, 3.0)
+			else:
+				_halangi_tanaman(k, meshes[k][0][n % daftar.size()], daftar[n % daftar.size()].back())
 			n += 1
 		jumlah[k] = n
 	for k in meshes:
