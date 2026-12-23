@@ -181,8 +181,8 @@ await guru.click('text=Tampilkan QR dan kode');
 
 await murid[1].reload(); await murid[1].fill('#ikNama', 'Budi').catch(() => { }); await murid[1].click('#ikForm button[type=submit]').catch(() => { });
 ok(await tunggu(async () => /Latihan dua/.test(await judul(murid[1])) && /Terkirim|Jawabanmu|Venus/.test(await dek(murid[1]).textContent('.s.on')), 9000), 'muat ulang ponsel: kembali ke slide guru dan jawaban lama pulih');
-await murid[0].context().setOffline(true); await sleep(800); await guru.click('[aria-label="Slide berikutnya"]'); await murid[0].context().setOffline(false);
-ok(await tunggu(async () => (await judul(murid[0])) === (await judul(murid[2])), 20000), 'sambung ulang: ponsel menyusul slide guru');
+const slideLama = await judul(murid[2]); await murid[0].context().setOffline(true); await sleep(800); await guru.click('[aria-label="Slide berikutnya"]'); await murid[0].context().setOffline(false);
+ok(await tunggu(async () => { const j = await judul(murid[2]); return j !== slideLama && (await judul(murid[0])) === j; }, 20000), 'sambung ulang: ponsel menyusul slide guru');
 await dek(murid[2]).fill('.s.on textarea', 'Saya paham fotosintesis').catch(() => console.log('DBG refleksi', '')); await dek(murid[2]).locator('.s.on .kb-kirim').first().click();
 await guru.click('role=tab[name="Slide ini"]');
 ok(await tunggu(async () => (await guru.textContent('[data-panel-kendali]')).includes('Saya paham fotosintesis')), 'refleksi murid masuk ke panel guru');
