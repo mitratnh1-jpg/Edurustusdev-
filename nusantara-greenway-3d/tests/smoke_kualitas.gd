@@ -126,6 +126,22 @@ func _initialize() -> void:
 		var tablet := KualitasAdaptif.skala_gambar(t, Vector2i(2732, 2048), true)
 		cek(hp <= 1.0 and hp >= 0.35 and tablet <= hp, "skala tingkat %d: HP %.2f, tablet %.2f" % [t, hp, tablet])
 	_hapus()
+	k = _baru()
+	cek(k.laju_layar() == KualitasAdaptif.Laju.MAIN, "laju penuh selama dunia dibangun")
+	KualitasAdaptif.dunia_siap = true
+	JedaWeb.dijeda = true
+	cek(k.laju_layar() == KualitasAdaptif.Laju.DIAM, "di balik gerbang layar penuh, gambar hampir berhenti")
+	KualitasAdaptif.uji(root)
+	cek(k.laju_layar() == KualitasAdaptif.Laju.MAIN, "saat menguji HP, laju tidak dibatasi")
+	k.menguji = false
+	JedaWeb.dijeda = false
+	paused = true
+	cek(k.laju_layar() == KualitasAdaptif.Laju.TENANG, "saat membaca soal atau peta, laju diturunkan")
+	paused = false
+	cek(k.laju_layar() == KualitasAdaptif.Laju.MAIN, "saat bermain, laju kembali penuh")
+	KualitasAdaptif.mode = KualitasAdaptif.Mode.HEMAT
+	cek(k.laju_layar() == KualitasAdaptif.Laju.IRIT, "mode Hemat memakai laju irit")
+	_hapus()
 	KualitasAdaptif.mode = KualitasAdaptif.Mode.OTOMATIS
 	print("SELESAI gagal=%d" % gagal)
 	quit(1 if gagal > 0 else 0)

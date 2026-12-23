@@ -42,6 +42,7 @@
     "test:kart": "node tests/kart-racing.mjs && node tests/kart-rivals.mjs && node tests/kart-learning.mjs && node tests/kart-lintasan.mjs",
     "test:belajar": "node tests/belajar.mjs",
     "test:kirim": "node tests/kirim-nilai.mjs",
+    "test:laju": "node tests/laju-gambar.mjs",
     "test:pulau": "node tests/pulau-fisika.mjs",
     "test:race": "node tests/racing-physics.mjs && node tests/racing-road.mjs && node tests/racing-feel.mjs && node tests/racing-rival.mjs && node tests/racing-challenge.mjs",
     "test:characters": "node tests/game-studio-characters.mjs",

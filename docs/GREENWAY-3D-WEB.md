@@ -29,6 +29,8 @@ Sekarang `mulai.js` menyediakan satu objek `window.gw`, dan game mengambilnya de
 | `window.gw` | Pemanggil | Guna |
 |---|---|---|
 | `jeda` (0/1) | `JedaWeb._process` | halaman meminta game berhenti |
+| `laju(n)` | `JedaWeb.laju()` | jarak antar gambar: 0 dijeda, 1 membaca soal, 2 bermain, 3 mode Hemat ([alasan](GREENWAY-3D-PERFORMA.md#hp-cepat-panas-23-des-2026)) |
+| `rasio()` | `index.js` mesin | rasio piksel kanvas, dibatasi di layar sentuh |
 | `siap()` | `JedaWeb.kabari_siap()` | dunia dan shader sudah siap |
 | `menu(ya)` | `JedaWeb.kabari_menu()` | tombol Keluar pindah ke pojok kiri saat menu tampil |
 | `simpanan(kunci)` | `JedaWeb.simpanan()` | membaca `localStorage` (kuis dari guru) |

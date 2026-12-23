@@ -162,6 +162,27 @@ Angka ini tanpa hambatan jaringan dan belum diukur di HP atau tablet sungguhan.
 
 Uji: `tests/smoke_muat_bertahap.gd`.
 
+## HP cepat panas (23 Des 2026)
+
+Pemilik melaporkan Xiaomi 11 Ultra (layar 3200 × 1440, 120 Hz) agak panas. Penyebab yang ditemukan, semuanya di luar isi dunia 3D:
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Kanvas dibuat ulang (layar 914 × 411, rasio 3,5) | di setiap gambar | sekali saat dibuka |
+| Ukuran kanvas di layar itu | 3199 × 1438 (4,6 juta piksel) | 2310 × 1038 (2,4 juta) |
+| Gambar per detik di layar 120 Hz | sampai 120 | 60 |
+| Saat membaca soal atau peta penuh | sama dengan bermain | sekitar 30 |
+| Saat dijeda di layar "Main (Layar Penuh)" | sama dengan bermain | sekitar 10 |
+
+Resolusi 3D, bayangan, dan penghalusan tepi tidak diturunkan. Suhu belum diukur di HP; angka di atas berasal dari peramban uji dan simulasi layar.
+
+- **Kanvas dibuat ulang tiap gambar.** Mesin web Godot 4.3 membandingkan lebar kanvas (bilangan bulat) dengan lebar layar × rasio piksel (sering pecahan, misalnya 393 × 2,75 = 1080,75). Keduanya tidak pernah sama, jadi kanvas dialokasikan ulang terus. `ekspor-web.sh` menambal `index.js` hasil ekspor (`ganti_mesin`). Bila versi Godot diganti dan kodenya berubah, ekspor berhenti dengan pesan, bukan diam-diam tanpa tambalan.
+- **Batas piksel kanvas.** `gw.rasio()` di `mulai.js` membatasi kanvas 2,4 juta piksel (`BATAS_KANVAS`), hanya di layar sentuh. Tulisan dan tombol mengikuti ukuran ini, sedangkan dunia 3D punya batas sendiri (tabel tingkat grafik di atas).
+- **Batas laju.** `mulai.js` membungkus `requestAnimationFrame` dan melewatkan giliran yang terlalu rapat (`JARAK_GAMBAR`). Jaraknya dihitung dari waktu, bukan jumlah giliran, supaya HP yang butuh 10 milidetik per gambar tidak jatuh ke 40. Semua pemakai `requestAnimationFrame` dilayani pada gambar yang sama, supaya tidak ada yang kehabisan giliran. Layar 90 Hz tetap 90 karena 60 tidak bisa dibagi rata di sana dan akan terasa patah-patah. Mode Hemat memakai 45 di layar 90 Hz.
+- **Siapa yang memilih laju.** `KualitasAdaptif.laju_layar()`: penuh selama dunia dibangun dan HP diuji, hampir berhenti saat dijeda halaman, tenang saat game berhenti untuk soal atau peta, dan penuh saat bermain. Tombol Main mengembalikan laju penuh seketika.
+
+Uji: `npm run test:laju` (laju di layar 60, 90, 120, dan 144 Hz, batas piksel, dan kanvas yang hanya dibuat sekali) dan `tests/smoke_kualitas.gd`.
+
 ## Pengujian
 
 - Semua smoke test lulus. Dua tes baru: `smoke_kualitas` (HP cepat, sedang, lambat, sangat lambat, dan browser yang dibatasi 30 bingkai per detik) dan `smoke_menapak` (ban, kaki, lompatan; jalankan dengan `--fixed-fps 60`).
