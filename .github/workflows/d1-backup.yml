@@ -1,24 +1,109 @@
-name: Backup D1 mingguan
-# Ekspor D1 ke artefak terenkripsi. Secrets: CLOUDFLARE_API_TOKEN (izin D1 Edit), CLOUDFLARE_ACCOUNT_ID, BACKUP_PASSPHRASE.
-# Simpan juga salinan di penyimpanan terpisah dan UJI RESTORE (docs/OPERASIONAL.md).
+name: Cadangan mingguan
 on:
   schedule: [{ cron: '17 19 * * 0' }]
   workflow_dispatch:
 permissions: { contents: read }
+concurrency: { group: cadangan, cancel-in-progress: false }
+env: { BUCKET: rutusdev-edu-cadangan, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' }
+defaults: { run: { shell: bash } }
 jobs:
-  backup:
+  d1:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Periksa secret
+        env:
+          CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}'
+          CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}'
+          P: '${{ secrets.BACKUP_PASSPHRASE }}'
+        run: |
+          for k in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID P; do
+            if [ -z "${!k}" ]; then echo "::error::Secret untuk cadangan belum lengkap. Lihat docs/BACKUP-RESTORE.md bagian Jadwal otomatis."; exit 1; fi
+          done
+          [ "${#P}" -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE minimal 20 karakter."; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm i --no-save wrangler@4 --ignore-scripts
+      - run: npm ci --ignore-scripts
       - name: Ekspor D1
-        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
-        run: npx wrangler d1 export rutusdev-edu --remote --output=d1.sql
-      - name: Enkripsi
-        env: { P: '${{ secrets.BACKUP_PASSPHRASE }}' }
-        run: gpg --batch --yes --pinentry-mode loopback --passphrase "$P" -c -o "d1-$(date +%F).sql.gpg" d1.sql && rm d1.sql
-      - uses: actions/upload-artifact@v4
-        with: { name: d1-backup, path: 'd1-*.sql.gpg', retention-days: 90 }
+        env:
+          CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}'
+          CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}'
+        run: |
+          mkdir -p "$RUNNER_TEMP/c" && npx wrangler d1 export rutusdev-edu --remote --output="$RUNNER_TEMP/c/mentah.sql"
+          test -s "$RUNNER_TEMP/c/mentah.sql"
+      - name: Siapkan agar bisa dipulihkan
+        id: siap
+        continue-on-error: true
+        run: node scripts/pecah-sql.mjs "$RUNNER_TEMP/c/mentah.sql" "$RUNNER_TEMP/c/d1.sql"
+      - name: Enkripsi dan simpan ke bucket privat
+        env:
+          CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}'
+          CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}'
+          P: '${{ secrets.BACKUP_PASSPHRASE }}'
+        run: |
+          f="d1-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.gpg"
+          gzip -c "$RUNNER_TEMP/c/d1.sql" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 -c -o "$RUNNER_TEMP/c/$f" 3<<< "$P"
+          npx wrangler r2 object put "$BUCKET/d1/$f" --file="$RUNNER_TEMP/c/$f" --remote > /dev/null
+          echo "Tersimpan: d1/$f ($(stat -c %s "$RUNNER_TEMP/c/$f") byte)" >> "$GITHUB_STEP_SUMMARY"
+          echo "f=$f" >> "$GITHUB_ENV"
+      - name: Uji pulih dari berkas yang tersimpan
+        env:
+          CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}'
+          CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}'
+          P: '${{ secrets.BACKUP_PASSPHRASE }}'
+        run: |
+          npx wrangler r2 object get "$BUCKET/d1/$f" --file="$RUNNER_TEMP/c/ambil.gpg" --remote > /dev/null
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 -d -o "$RUNNER_TEMP/c/ambil.sql.gz" "$RUNNER_TEMP/c/ambil.gpg" 3<<< "$P" 2> /dev/null
+          gunzip "$RUNNER_TEMP/c/ambil.sql.gz"
+          rm -rf .wrangler/state
+          npx wrangler d1 execute rutusdev-edu --local --file="$RUNNER_TEMP/c/ambil.sql" -y > /dev/null 2>&1 || { echo "::error::Cadangan tersimpan, tetapi gagal dipulihkan ke database kosong."; exit 1; }
+          npx wrangler d1 export rutusdev-edu --local --output="$RUNNER_TEMP/c/balik.sql" > /dev/null
+          a="$(grep -c '^INSERT INTO' "$RUNNER_TEMP/c/mentah.sql" || true)"; b="$(grep -c '^INSERT INTO' "$RUNNER_TEMP/c/balik.sql" || true)"
+          echo "Baris asal $a, baris sesudah pulih $b" >> "$GITHUB_STEP_SUMMARY"
+          [ "$a" = "$b" ] || { echo "::error::Jumlah baris sesudah pulih berbeda ($a dan $b)."; exit 1; }
+      - name: Gagalkan bila ada baris yang tidak bisa dipecah
+        if: steps.siap.outcome == 'failure'
+        run: echo "::error::Ada baris yang terlalu panjang untuk dipulihkan otomatis. Lihat langkah Siapkan." && exit 1
+      - name: Hapus berkas sementara
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/c" .wrangler/state
+  database-cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Periksa secret
+        env:
+          CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}'
+          CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}'
+          P: '${{ secrets.BACKUP_PASSPHRASE }}'
+          DATABASE_URL: '${{ secrets.CLOUD_DATABASE_URL }}'
+        run: |
+          for k in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID P DATABASE_URL; do
+            if [ -z "${!k}" ]; then echo "::error::Secret untuk cadangan belum lengkap. Lihat docs/BACKUP-RESTORE.md bagian Jadwal otomatis."; exit 1; fi
+          done
+          [ "${#P}" -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE minimal 20 karakter."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - name: Cadangkan database cloud
+        env:
+          DATABASE_URL: '${{ secrets.CLOUD_DATABASE_URL }}'
+        run: |
+          mkdir -p "$RUNNER_TEMP/c"
+          docker run --rm -e DATABASE_URL -v "$PWD/scripts:/s:ro" -v "$RUNNER_TEMP/c:/keluar" postgres:17 bash /s/cloud-backup.sh /keluar > /dev/null 2> "$RUNNER_TEMP/galat" || { echo "::error::Cadangan database cloud gagal. Jalankan scripts/cloud-backup.sh dari komputer admin untuk melihat sebabnya."; exit 1; }
+          docker run --rm -v "$RUNNER_TEMP/c:/keluar:ro" postgres:17 bash -c 'for f in /keluar/*.dump; do pg_restore --list "$f" > /dev/null || exit 1; done'
+      - name: Enkripsi dan simpan ke bucket privat
+        env:
+          CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}'
+          CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}'
+          P: '${{ secrets.BACKUP_PASSPHRASE }}'
+        run: |
+          f="cloud-$(date -u +%Y%m%dT%H%M%SZ).tar.gpg"
+          tar -C "$RUNNER_TEMP/c" -c . | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 -c -o "$RUNNER_TEMP/$f" 3<<< "$P"
+          npx wrangler r2 object put "$BUCKET/cloud/$f" --file="$RUNNER_TEMP/$f" --remote > /dev/null
+          echo "Tersimpan: cloud/$f ($(stat -c %s "$RUNNER_TEMP/$f") byte)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Hapus berkas sementara
+        if: always()
+        run: sudo rm -rf "$RUNNER_TEMP/c" "$RUNNER_TEMP/galat" "$RUNNER_TEMP"/cloud-*.gpg

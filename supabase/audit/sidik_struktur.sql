@@ -1,0 +1,15 @@
+with ns as (select oid, nspname from pg_namespace where nspname in ('public','edu','sadira')),
+fn as (select 'fungsi' j, n.nspname s, p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' o,
+  md5(regexp_replace(p.prosrc,'\s+',' ','g')||p.prosecdef::text||coalesce(array_to_string(p.proconfig,','),'')||p.provolatile::text) h from pg_proc p join ns n on n.oid=p.pronamespace),
+ax as (select 'hak_fungsi' j, n.nspname s, p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' o,
+  concat(has_function_privilege('anon',p.oid,'execute'),has_function_privilege('authenticated',p.oid,'execute'),has_function_privilege('service_role',p.oid,'execute')) h from pg_proc p join ns n on n.oid=p.pronamespace),
+tb as (select 'kolom' j, n.nspname s, c.relname o, md5(string_agg(a.attname||' '||format_type(a.atttypid,a.atttypmod)||a.attnotnull::text||coalesce(pg_get_expr(d.adbin,d.adrelid),''),',' order by a.attname)) h
+  from pg_class c join ns n on n.oid=c.relnamespace join pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped left join pg_attrdef d on d.adrelid=c.oid and d.adnum=a.attnum where c.relkind in ('r','v') group by 1,2,3),
+rl as (select 'rls' j, n.nspname s, c.relname o, c.relrowsecurity::text||c.relforcerowsecurity::text h from pg_class c join ns n on n.oid=c.relnamespace where c.relkind='r'),
+po as (select 'policy' j, schemaname s, tablename||'.'||policyname o, md5(cmd||permissive||roles::text||coalesce(qual,'')||coalesce(with_check,'')) h from pg_policies where schemaname in ('public','edu','sadira')),
+gr as (select 'hak_tabel' j, n.nspname s, c.relname o, (select string_agg(r||':'||concat_ws('',case when has_table_privilege(r,c.oid,'select') then 'S' end,case when has_table_privilege(r,c.oid,'insert') then 'I' end,case when has_table_privilege(r,c.oid,'update') then 'U' end,case when has_table_privilege(r,c.oid,'delete') then 'D' end,case when n.nspname='public' and has_table_privilege(r,c.oid,'truncate') then 'T' end),' ' order by r) from unnest(array['anon','authenticated']) r) h from pg_class c join ns n on n.oid=c.relnamespace where c.relkind in ('r','v')),
+tg as (select 'pemicu' j, n.nspname s, c.relname||'.'||t.tgname o, md5(pg_get_triggerdef(t.oid)||t.tgenabled::text) h from pg_trigger t join pg_class c on c.oid=t.tgrelid join ns n on n.oid=c.relnamespace where not t.tgisinternal),
+ix as (select 'indeks' j, schemaname s, tablename||'.'||indexname o, md5(indexdef) h from pg_indexes where schemaname in ('public','edu','sadira')),
+co as (select 'kendala' j, n.nspname s, c.relname||'.'||k.conname o, md5(pg_get_constraintdef(k.oid)) h from pg_constraint k join pg_class c on c.oid=k.conrelid join ns n on n.oid=c.relnamespace where k.contype<>'n'),
+al as (select * from fn union all select * from ax union all select * from tb union all select * from rl union all select * from po union all select * from gr union all select * from tg union all select * from ix union all select * from co)
+select sidik from (select concat_ws(' ', j, s, o, coalesce(nullif(h, ''), '-')) as sidik from al) q order by sidik collate "C";

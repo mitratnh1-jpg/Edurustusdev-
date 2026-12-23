@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addToCart, getCart, newKey, PERIODS, priceOf, rp, rpc, saving, setCart, type CartItem, type Ent, type Me, type Order, type Period, type Plan } from './lib';
+import { addToCart, batasMurid, getCart, newKey, PERIODS, priceOf, rp, rpc, saving, setCart, type CartItem, type Ent, type Me, type Order, type Period, type Plan } from './lib';
 import { PlanInfo, SadiraInfo } from './Plans';
 
 export function useCart(): CartItem[] {
@@ -108,6 +108,7 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
           <li key={p.code} className="py-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-center">
             <div className="min-w-0">
               <p className="font-semibold">{p.name} <span className="rt-label">{p.kind === 'app' ? 'lisensi aplikasi' : p.seats > 1 ? p.seats + ' kursi pengguna' : 'terintegrasi'}</span></p>
+              {batasMurid(p) && <p className="text-sm text-neutral-700">Hadir: {batasMurid(p).replace(/^./, c => c.toLowerCase())}</p>}
               {p.seats > 1 && step === 'checkout' && (
                 <div className="mt-2 max-w-md">
                   <label htmlFor={'sk-' + p.code} className="text-sm font-medium">Sekolah</label>

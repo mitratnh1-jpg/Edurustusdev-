@@ -1,8 +1,9 @@
+import { jawabanKategori } from '../utils/kunciSoal';
 import React, { useState, useEffect, useCallback } from 'react';
 import { kurikulumFase } from '../utils/jenjang';
 import { getTempatTanggal } from '../utils/tempatTanggal';
 import { formatNomorTtd } from '../utils/nomorPegawai';
-import { IdentitasSekolahGuru, DataMasterItem, DataSoalItem, KartuSoalValidation } from '../types';
+import { IdentitasSekolahGuru, DataMasterItem, DataSoalItem } from '../types';
 import { KurikulumMerdekaLogo } from './Logos';
 import { MediaStimulusRenderer } from './MediaStimulusRenderer';
 import { KopDokumenResmi } from './KopDokumenResmi';
@@ -15,8 +16,6 @@ interface KartuSoalViewProps {
   soalList: DataSoalItem[];
   currentSoalNo: number;
   onSelectSoalNo: (no: number) => void;
-  validationData: KartuSoalValidation;
-  onUpdateValidation: (no: number, val: Partial<KartuSoalValidation[number]>) => void;
 }
 
 export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
@@ -26,8 +25,6 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
   soalList,
   currentSoalNo,
   onSelectSoalNo,
-  validationData,
-  onUpdateValidation,
 }) => {
   const [printAllMode, setPrintAllMode] = useState(false);
 
@@ -56,17 +53,7 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
     skor: 2
   };
 
-  const currentVal = validationData[currentSoalNo] || {
-    jumlahSiswa: 36,
-    dayaPembeda: '0.45 (Baik)',
-    proporsiA: 10,
-    proporsiB: 65,
-    proporsiC: 15,
-    proporsiD: 10,
-    proporsiE: 0,
-    validatorStatus: 'Diterima',
-    validatorCatatan: 'Sesuai dengan capaian pembelajaran dan indikator'
-  };
+  const isianKosong = '....................';
 
   // ---- Paksa setiap kartu soal muat 1 halaman A4 (portrait atau landscape) ----
   // Area cetak A4 = 210x297 mm dikurangi margin @page (10mm atas/bawah, 12mm kiri/kanan)
@@ -361,9 +348,9 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
                         { no: 2, text: soal.pilihanB },
                         { no: 3, text: soal.pilihanC },
                       ].map(({ no, text }, idx) => {
-                        const parts = soal.kunci.split(',').map(p => p.trim());
-                        const answer = parts[idx] || (soal.kunci.includes('B') && !soal.kunci.includes('Salah') ? 'Benar' : 'Benar');
-                        const isLabel1 = answer.toLowerCase().includes('benar') || answer.toLowerCase().includes('sesuai') || answer.toLowerCase() === 'b' || answer.toLowerCase() === 'ya';
+                        const jawab = jawabanKategori(soal)[idx];
+                        const isLabel1 = jawab === 1;
+                        const isLabel2 = jawab === 2;
                         
                         return (
                           <tr key={no} className="hover:bg-slate-50">
@@ -372,8 +359,8 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
                             <td className={`p-2 border-r border-slate-300 text-center ${isLabel1 ? 'bg-emerald-100 font-bold text-emerald-900' : 'text-slate-400'}`}>
                               {isLabel1 ? '● ' + (soal.kategoriLabel1 || 'Benar') : '○'}
                             </td>
-                            <td className={`p-2 text-center ${!isLabel1 ? 'bg-rose-100 font-bold text-rose-900' : 'text-slate-400'}`}>
-                              {!isLabel1 ? '● ' + (soal.kategoriLabel2 || 'Salah') : '○'}
+                            <td className={`p-2 text-center ${isLabel2 ? 'bg-rose-100 font-bold text-rose-900' : 'text-slate-400'}`}>
+                              {isLabel2 ? '● ' + (soal.kategoriLabel2 || 'Salah') : '○'}
                             </td>
                           </tr>
                         );
@@ -415,17 +402,15 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
             </div>
             <div>
               <span className="text-slate-500">Daya Pembeda:</span>{' '}
-              <strong className="text-slate-900">{currentVal.dayaPembeda || '0.42 (Baik)'}</strong>
+              <strong className="text-slate-900">{isianKosong}</strong>
             </div>
             <div>
               <span className="text-slate-500">Jumlah Murid Uji:</span>{' '}
-              <strong className="text-slate-900">{currentVal.jumlahSiswa || 36}</strong>
+              <strong className="text-slate-900">{isianKosong}</strong>
             </div>
             <div>
               <span className="text-slate-500">Status Validator:</span>{' '}
-              <span className="font-bold text-emerald-700 px-1.5 py-0.5 bg-emerald-100 rounded">
-                {currentVal.validatorStatus || 'Diterima'}
-              </span>
+              <strong className="text-slate-900">{isianKosong}</strong>
             </div>
           </div>
         </div>

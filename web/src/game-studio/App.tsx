@@ -212,6 +212,7 @@ export function App() {
     if (!allowedGenres.includes(resolveGenre(g.config, g.genre))) return false;
     return !isCampaignGame(g) || campaignGenres(g).every(x => allowedGenres.includes(x));
   };
+  const joinMode: AppMode = freeOnly || (joinCode !== '' && !store.rooms.some(r => r.code === joinCode)) ? 'api' : appMode;
   const canCampaign = allowedGenres.length > 0;
   const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
   const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || tier !== 'free') && (item.id !== 'plans' || tier !== 'free'));
@@ -417,7 +418,7 @@ export function App() {
   }, [dataMode, tab, apiRooms[0]?.code]);
 
   useEffect(() => {
-    if (appMode !== 'api' || playSession?.mode !== 'class' || !playSession.roomCode || !playSession.studentToken) return;
+    if (playSession?.mode !== 'class' || !playSession.roomCode || !playSession.studentToken) return;
     const code = playSession.roomCode;
     const token = playSession.studentToken;
     let lastBeat = Date.now();
@@ -430,7 +431,7 @@ export function App() {
     };
     const timer = window.setInterval(beat, 15_000);
     return () => window.clearInterval(timer);
-  }, [appMode, playSession, flash]);
+  }, [playSession, flash]);
 
   const allGames = dataMode === 'api' ? apiGames : store.games;
   const games = allGames.filter(gameAllowed);
@@ -694,7 +695,7 @@ export function App() {
   }
 
   function handleProgress(snap: EngineSnapshot) {
-    if (appMode === 'local' && playSession?.mode === 'class' && playSession.roomCode && playSession.participantId) {
+    if (!playSession?.studentToken && playSession?.mode === 'class' && playSession.roomCode && playSession.participantId) {
       updateParticipantProgress(playSession.roomCode, playSession.participantId, {
         score: snap.score,
         missionsDone: snap.missionsDone,
@@ -872,7 +873,7 @@ export function App() {
     if (tpl) handleUseTemplate(tpl.id);
   }
 
-  const useServerGradingFor = (ps?: PlaySession | null) => Boolean(ps?.linkToken) || (appMode === 'api' && Boolean(ps?.apiSessionId || ps?.studentToken));
+  const useServerGradingFor = (ps?: PlaySession | null) => Boolean(ps?.linkToken) || Boolean(ps?.apiSessionId || ps?.studentToken);
   const useServerGrading = useServerGradingFor(playSession);
   const filteredGames = genreFilter === 'all'
     ? games
@@ -1550,7 +1551,7 @@ export function App() {
             )}
             {tab === 'join' && (
               <JoinView
-                mode={appMode}
+                mode={joinMode}
                 initialCode={joinCode}
                 onJoined={handleJoinedRoom}
                 onBack={() => setTab('library')}

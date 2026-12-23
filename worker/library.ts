@@ -1,4 +1,4 @@
-import { type Env, type Row, json, clientIp, esc, fmtDate, nowIso, likeEsc } from './util';
+import { type Env, type Row, json, clientIp, esc, fmtDate, nowIso } from './util';
 import { entitlement, rid, type Ent, type EduUser } from './edu';
 import type { Page } from './layout';
 
@@ -163,7 +163,7 @@ export async function libPublic(req: Request, env: Env, ctx: ExecutionContext, s
     if (app) { where.push('i.app = ?'); args.push(app); }
     if (level) { where.push('i.level = ?'); args.push(level); }
     if (subject) { where.push('i.subject = ? COLLATE NOCASE'); args.push(subject); }
-    if (text) { const l = '%' + likeEsc(text) + '%'; where.push("(i.title LIKE ? ESCAPE '\\' OR i.topic LIKE ? ESCAPE '\\' OR i.tags LIKE ? ESCAPE '\\')"); args.push(l, l, l); }
+    if (text) { where.push('(instr(lower(i.title), lower(?)) > 0 OR instr(lower(i.topic), lower(?)) > 0 OR instr(lower(i.tags), lower(?)) > 0)'); args.push(text, text, text); }
     const r = await env.DB.prepare(`${SELECT_PUB} WHERE ${where.join(' AND ')} ORDER BY ${sort === 'populer' ? 'i.uses DESC, i.published_at DESC' : 'i.published_at DESC'} LIMIT ? OFFSET ?`).bind(...args, PER + 1, (page - 1) * PER).all<Row>();
     const rows = r.results || [];
     return json({ items: rows.slice(0, PER).map(pub), page, more: rows.length > PER }, 200, H);

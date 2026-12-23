@@ -111,20 +111,6 @@ export interface DataSoalItem {
   mediaPosition?: 'above' | 'below';
 }
 
-export interface KartuSoalValidation {
-  [soalNo: number]: {
-    jumlahSiswa?: number;
-    dayaPembeda?: string;
-    proporsiA?: number;
-    proporsiB?: number;
-    proporsiC?: number;
-    proporsiD?: number;
-    proporsiE?: number;
-    validatorStatus?: 'Diterima' | 'Revisi' | 'Ditolak';
-    validatorCatatan?: string;
-  };
-}
-
 export type ActiveTab =
   | 'beranda'
   | 'identitas'

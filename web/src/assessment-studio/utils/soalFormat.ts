@@ -1,3 +1,4 @@
+import { tataKunci } from './kunciSoal';
 import { DataMasterItem, DataSoalItem, DeepLearningDimension, LevelKognitif, TipePilihanGanda } from '../types';
 
 /**
@@ -67,22 +68,6 @@ const gabungBaris = (b?: string[]) =>
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-const POSITIF = ['b', 'benar', 'sesuai', 'ya', 'true', 'betul'];
-const NEGATIF = ['s', 'salah', 'tidak', 'tidak sesuai', 'tidak benar', 'bukan', 'false', 'tidak betul'];
-
-function tebakTipe(tipeRaw: string, kunciRaw: string): TipePilihanGanda {
-  const t = tipeRaw.toLowerCase();
-  if (t) {
-    if (/kategori|benar\s*\/\s*salah|\bb\s*\/\s*s\b|3\s*pernyataan|tiga/.test(t)) return 'PGK_KATEGORI';
-    if (/mcma|kompleks|multiple|lebih dari satu|5\s*pernyataan|lima/.test(t)) return 'PGK_MCMA';
-    return 'PG_SEDERHANA';
-  }
-  const k = kunciRaw.toLowerCase();
-  if (/benar|salah|sesuai/.test(k) || /^[bs](\s*[-,/]\s*[bs]){2}$/.test(k)) return 'PGK_KATEGORI';
-  if (/[a-e]\s*(,|;|dan|&)\s*[a-e]/i.test(kunciRaw) || /[1-5]\s*(,|;|dan)\s*[1-5]/.test(k)) return 'PGK_MCMA';
-  return 'PG_SEDERHANA';
-}
-
 function bacaLevel(raw: string): LevelKognitif {
   const t = raw.toLowerCase();
   if (t.includes('l1') || t.includes('lots') || t.includes('rendah')) return 'L1 (LOTS)';
@@ -102,31 +87,6 @@ function bacaKesukaran(raw: string): 'Mudah' | 'Sedang' | 'HOTS / Sukar' {
   if (t.includes('mudah')) return 'Mudah';
   if (t.includes('sukar') || t.includes('hots') || t.includes('sulit')) return 'HOTS / Sukar';
   return 'Sedang';
-}
-
-function bacaKunciMcma(raw: string): string[] {
-  const hurufDariAngka = ['A', 'B', 'C', 'D', 'E'];
-  const set = new Set<string>();
-  raw.split(/[,;/&\s]+|\bdan\b/i).forEach((tok) => {
-    const t = tok.trim();
-    if (/^[A-Ea-e]$/.test(t)) set.add(t.toUpperCase());
-    else if (/^[1-5]$/.test(t)) set.add(hurufDariAngka[Number(t) - 1]);
-  });
-  return [...set].sort();
-}
-
-function bacaKunciKategori(raw: string, label1: string, label2: string): string[] {
-  return raw
-    .split(/[,;/\-–]|\bdan\b/i)
-    .map((x) => x.trim().toLowerCase())
-    .filter(Boolean)
-    .map((tok) => {
-      if (tok === label1.toLowerCase()) return label1;
-      if (tok === label2.toLowerCase()) return label2;
-      if (NEGATIF.includes(tok)) return label2;
-      if (POSITIF.includes(tok)) return label1;
-      return '';
-    });
 }
 
 /** Membaca teks Markdown / hasil ekstrak Word menjadi daftar soal + daftar peringatan. */
@@ -210,7 +170,6 @@ export function parseSoalTeks(teks: string): HasilParseSoal {
     const jumlahOpsi = opsiTeks.filter(Boolean).length;
     const tipeRaw = gabungBaris(b.field.tipe);
     const kunciRaw = gabungBaris(b.field.kunci);
-    const tipe = tebakTipe(tipeRaw, kunciRaw);
 
     if (!rumusan) {
       peringatan.push(`${nama} dilewati: isian "Soal:" kosong.`);
@@ -221,41 +180,8 @@ export function parseSoalTeks(teks: string): HasilParseSoal {
       return;
     }
 
-    let kunci = '';
-    let label1 = 'Benar';
-    let label2 = 'Salah';
-
-    if (tipe === 'PGK_KATEGORI') {
-      const labelRaw = gabungBaris(b.field.label);
-      if (labelRaw.includes('/')) {
-        const [a, c] = labelRaw.split('/');
-        label1 = a.trim() || label1;
-        label2 = c.trim() || label2;
-      } else if (/sesuai/i.test(kunciRaw)) {
-        label1 = 'Sesuai';
-        label2 = 'Tidak Sesuai';
-      } else if (/\bya\b/i.test(kunciRaw)) {
-        label1 = 'Ya';
-        label2 = 'Tidak';
-      }
-      if (jumlahOpsi !== 3) peringatan.push(`${nama}: tipe Benar/Salah sebaiknya 3 pernyataan (A, B, C), terbaca ${jumlahOpsi}.`);
-      const hasil = bacaKunciKategori(kunciRaw, label1, label2);
-      const tiga = [0, 1, 2].map((i) => hasil[i] || '');
-      if (tiga.some((x) => !x)) {
-        peringatan.push(`${nama}: kunci Benar/Salah belum lengkap (butuh 3 jawaban, contoh: Benar, Salah, Benar). Periksa lewat tombol Edit.`);
-      }
-      kunci = tiga.map((x) => x || label1).join(', ');
-    } else if (tipe === 'PGK_MCMA') {
-      const huruf = bacaKunciMcma(kunciRaw);
-      if (huruf.length === 0) peringatan.push(`${nama}: kunci belum terbaca (contoh: A, C, E). Diisi A, periksa lewat tombol Edit.`);
-      if (jumlahOpsi !== 5) peringatan.push(`${nama}: tipe MCMA sebaiknya 5 pernyataan (A-E), terbaca ${jumlahOpsi}.`);
-      kunci = (huruf.length ? huruf : ['A']).join(', ');
-    } else {
-      const m = kunciRaw.match(/[A-Ea-e]/);
-      if (!m) peringatan.push(`${nama}: kunci belum terbaca (tulis satu huruf A-E). Diisi A, periksa lewat tombol Edit.`);
-      kunci = m ? m[0].toUpperCase() : 'A';
-      if (jumlahOpsi < 5) peringatan.push(`${nama}: hanya ${jumlahOpsi} pilihan terbaca (standar A-E).`);
-    }
+    const { tipe, kunci, label1, label2, peringatan: catatanKunci } = tataKunci(nama, tipeRaw, kunciRaw, gabungBaris(b.field.label), jumlahOpsi);
+    peringatan.push(...catatanKunci);
 
     const skorRaw = parseInt(gabungBaris(b.field.skor), 10);
     const skor = !isNaN(skorRaw) && skorRaw > 0 ? skorRaw : tipe === 'PG_SEDERHANA' ? 2 : 3;

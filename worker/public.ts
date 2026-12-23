@@ -1,6 +1,6 @@
 // Halaman publik server-rendered: HTML sudah berisi konten, title, description, canonical, Open Graph, dan JSON-LD tanpa JavaScript.
 import { appTutorial } from './app-tutorial';
-import { type Env, type Row, esc, fmtDate, lines, likeEsc, originOf, nowIso, pageNum } from './util';
+import { type Env, type Row, esc, fmtDate, lines, originOf, nowIso, pageNum } from './util';
 import { renderMd, plain } from '../shared/md';
 import { layout, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, type Settings, type Page, type Crumb } from './layout';
 import { SERVICES, DELETE_SERVICE, REPORT_SERVICE, contactEnabled } from './contact';
@@ -236,9 +236,9 @@ ${tg.length ? `<p class="tags">${tg.map(t => `<span class="chip">${esc(t.name)}<
     let rows: Row[] = [];
     if (q.length >= 2) {
       if (env.RATE_LIMITER_PUBLIC && !(await env.RATE_LIMITER_PUBLIC.limit({ key: 's:' + (req.headers.get('CF-Connecting-IP') || '') })).success) return new Response('Terlalu banyak permintaan', { status: 429, headers: { 'Retry-After': '60' } });
-      const like = '%' + likeEsc(q) + '%', one = (t: string, kind: string, base: string, sum: string) => `SELECT '${kind}' AS kind, '${base}' AS base, title, slug, ${sum} AS excerpt FROM ${t} WHERE ${pubWhere(t)} AND (title LIKE ?2 ESCAPE '\\' OR ${sum} LIKE ?2 ESCAPE '\\')`;
+      const one = (t: string, kind: string, base: string, sum: string) => `SELECT '${kind}' AS kind, '${base}' AS base, title, slug, ${sum} AS excerpt FROM ${t} WHERE ${pubWhere(t)} AND (instr(lower(title), lower(?2)) > 0 OR instr(lower(${sum}), lower(?2)) > 0)`;
       const sql = [one('applications', 'Aplikasi', '/apps', 'COALESCE(tagline, summary)'), one('guides', 'Panduan', '/guides', 'summary'), one('articles', 'Artikel', '/articles', 'excerpt')].map(s => s.replace(/\?(?!2)/g, '?1')).join(' UNION ALL ');
-      rows = (await env.DB.prepare(`${sql} LIMIT 30`).bind(now, like).all<Row>()).results || [];
+      rows = (await env.DB.prepare(`${sql} LIMIT 30`).bind(now, q).all<Row>()).results || [];
       ctx.waitUntil(bump(env, 'search_submitted')); if (!rows.length) ctx.waitUntil(bump(env, 'search_no_results'));
     }
     return out({ title: `Cari${q ? `: ${q}` : ''} | ${SITE}`, desc: 'Cari aplikasi, panduan, dan artikel.', path: '/search/', noindex: true,
