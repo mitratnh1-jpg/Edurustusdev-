@@ -136,7 +136,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	layar = ly
 	petualangan = pt
 	suara = sr
-	bank = BankSoal.muat()
+	bank = BankSoal.muat("kapal")
 	antrean.clear()
 	benar = 0
 	salah = 0
@@ -281,12 +281,7 @@ func _amp_sasaran() -> float:
 	return a * lerpf(0.4, 1.0, clampf(dd / 70.0, 0.0, 1.0))
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	if antrean.is_empty():
-		return {}
-	return antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func _physics_process(dt: float) -> void:
 	if tahap == "mati" or perahu == null:

@@ -330,7 +330,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	layar = ly
 	petualangan = pt
 	suara = sr
-	bank = BankSoal.muat()
+	bank = BankSoal.muat("pulau")
 	antrean.clear()
 	if panel == null:
 		panel = PanelKuis.new()
@@ -571,12 +571,7 @@ func _tenggelam_lumpur(s: float) -> void:
 	sibuk = false
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	if antrean.is_empty():
-		return {}
-	return antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func _buka_kotak(kp: KotakPertanyaan) -> void:
 	kp.ambil()

@@ -321,7 +321,7 @@ func mulai_balapan(id: String) -> void:
 	if kuis_aktif:
 		kuis = KuisBalap.new()
 		add_child(kuis)
-		kuis.siapkan(trek, race, kart, BankSoal.muat())
+		kuis.siapkan(trek, race, kart, BankSoal.muat("balap"))
 		hud.kuis = kuis
 		TugasGuru.balap(true)
 		race.pemain_selesai.connect(func() -> void: TugasGuru.balap(false, race.pemain().posisi))

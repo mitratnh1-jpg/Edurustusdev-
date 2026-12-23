@@ -5,18 +5,17 @@ const KUNCI_WEB := "edu.greenway.kuis"
 const BERKAS_UJI := "user://kuis.json"
 const MAKS_SOAL := 40
 
-const CONTOH := [
-	{"tanya": "Sawah terasering di lereng bukit berguna untuk...", "pilihan": ["Menahan air dan mencegah longsor", "Mempercepat aliran air ke sungai", "Menghias pemandangan saja", "Mengeringkan tanah"], "benar": 0, "penjelasan": "Teras menahan air sehingga tanah tidak mudah terkikis."},
-	{"tanya": "Sistem irigasi tradisional Bali yang diakui UNESCO bernama...", "pilihan": ["Subak", "Sasi", "Awig-awig", "Lubuk larangan"], "benar": 0, "penjelasan": "Subak mengatur pembagian air sawah secara adil."},
-	{"tanya": "Gas yang diserap tumbuhan saat fotosintesis adalah...", "pilihan": ["Oksigen", "Karbon dioksida", "Nitrogen", "Hidrogen"], "benar": 1, "penjelasan": "Tumbuhan menyerap CO2 dan melepaskan oksigen."},
-	{"tanya": "Sampah organik paling baik diolah menjadi...", "pilihan": ["Kompos", "Plastik daur ulang", "Abu bakaran", "Timbunan di sungai"], "benar": 0, "penjelasan": "Sampah organik terurai menjadi pupuk kompos."},
-	{"tanya": "Energi berikut yang terbarukan adalah...", "pilihan": ["Batu bara", "Minyak bumi", "Tenaga surya", "Gas alam"], "benar": 2, "penjelasan": "Sinar matahari tidak habis dipakai."},
-	{"tanya": "Hutan bakau (mangrove) melindungi pantai dari...", "pilihan": ["Abrasi", "Kekeringan", "Gempa bumi", "Kabut asap"], "benar": 0, "penjelasan": "Akar bakau meredam ombak sehingga pantai tidak terkikis."},
-	{"tanya": "Benar atau salah: membuang sampah ke sungai bisa menyebabkan banjir.", "pilihan": ["Benar", "Salah"], "benar": 0, "penjelasan": "Sampah menyumbat aliran sungai dan saluran air."},
-	{"tanya": "Hewan yang membantu penyerbukan bunga padi dan buah adalah...", "pilihan": ["Lebah", "Tikus", "Ulat", "Wereng"], "benar": 0, "penjelasan": "Lebah memindahkan serbuk sari antarbunga."},
-]
+const BERKAS_NUSANTARA := "res://data/kuis/nusantara.json"
+const BERKAS_TERPAKAI := "user://soal_bawaan.json"
 
-static func muat() -> Dictionary:
+static var sesi := "balap"
+static var kumpulan: Dictionary = {}
+static var terpakai: Dictionary = {}
+static var terpakai_termuat := false
+
+static func muat(babak := "") -> Dictionary:
+	if babak != "" and nusantara().has(babak):
+		sesi = babak
 	var data := _muat()
 	AturanGuru.pasang(data)
 	return data
@@ -31,9 +30,87 @@ static func _muat() -> Dictionary:
 		mentah = FileAccess.get_file_as_string(BERKAS_UJI)
 	var data := urai(mentah)
 	if data.is_empty():
-		return {"judul": "Kuis contoh: Alam Nusantara", "soal": CONTOH.duplicate(true), "dari_guru": false}
+		return bawaan(sesi)
 	data["dari_guru"] = true
 	return data
+
+static func nusantara() -> Dictionary:
+	if kumpulan.is_empty():
+		var isi: Variant = JSON.parse_string(FileAccess.get_file_as_string(BERKAS_NUSANTARA))
+		if typeof(isi) != TYPE_DICTIONARY:
+			return {}
+		for babak: String in isi:
+			var daftar: Array = []
+			for baris: Array in isi[babak]["soal"]:
+				daftar.append(_susun(baris))
+			kumpulan[babak] = {"judul": str(isi[babak]["judul"]), "soal": daftar}
+	return kumpulan
+
+static func _susun(baris: Array) -> Dictionary:
+	var opsi: Array = baris.slice(1, baris.size() - 2)
+	var tepat: Variant = opsi.pop_front()
+	var letak := absi(str(baris[0]).hash()) % (opsi.size() + 1)
+	opsi.insert(letak, tepat)
+	return {"tanya": str(baris[0]), "pilihan": opsi, "benar": letak, "penjelasan": str(baris[-2]), "konsep": str(baris[-1])}
+
+static func bawaan(babak: String) -> Dictionary:
+	var isi: Dictionary = nusantara().get(babak, {"judul": "Kuis Nusantara", "soal": []})
+	return {"judul": isi["judul"], "soal": (isi["soal"] as Array).duplicate(true), "dari_guru": false, "babak": babak}
+
+static func jumlah_bawaan() -> int:
+	var n := 0
+	for babak: String in nusantara():
+		n += (kumpulan[babak]["soal"] as Array).size()
+	return n
+
+static func semua_soal() -> Array:
+	var data := muat()
+	if not data.has("babak"):
+		return data["soal"]
+	var hasil: Array = []
+	for babak: String in nusantara():
+		hasil.append_array(bawaan(babak)["soal"])
+	return hasil
+
+static func cadangan() -> Dictionary:
+	return _belum_terpakai(bawaan(sesi))
+
+static func ambil(antrean: Array, bank: Dictionary) -> Dictionary:
+	if antrean.is_empty():
+		if bank.has("babak"):
+			return _belum_terpakai(bank)
+		antrean.assign(bank.get("soal", []))
+		antrean.shuffle()
+	return {} if antrean.is_empty() else antrean.pop_back()
+
+static func _belum_terpakai(bank: Dictionary) -> Dictionary:
+	var daftar: Array = bank["soal"]
+	if daftar.is_empty():
+		return {}
+	_muat_terpakai()
+	var babak := str(bank["babak"])
+	var sudah: Array = terpakai[babak] if typeof(terpakai.get(babak)) == TYPE_ARRAY else []
+	var sisa := daftar.filter(func(s: Dictionary) -> bool: return not sudah.has(BantuanBelajar.kunci(s)))
+	if sisa.is_empty():
+		sudah = sudah.slice(-1)
+		sisa = daftar.filter(func(s: Dictionary) -> bool: return not sudah.has(BantuanBelajar.kunci(s)))
+	var pilihan: Dictionary = sisa.pick_random()
+	sudah.append(BantuanBelajar.kunci(pilihan))
+	terpakai[babak] = sudah
+	var f := FileAccess.open(BERKAS_TERPAKAI, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(terpakai))
+	return pilihan
+
+static func _muat_terpakai() -> void:
+	if terpakai_termuat:
+		return
+	terpakai_termuat = true
+	if not FileAccess.file_exists(BERKAS_TERPAKAI):
+		return
+	var pengurai := JSON.new()
+	if pengurai.parse(FileAccess.get_file_as_string(BERKAS_TERPAKAI)) == OK and typeof(pengurai.data) == TYPE_DICTIONARY:
+		terpakai = pengurai.data
 
 static func urai(mentah: String) -> Dictionary:
 	if mentah.strip_edges() == "":

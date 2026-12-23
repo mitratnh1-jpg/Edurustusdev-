@@ -49,12 +49,7 @@ func total() -> int:
 	return benar + salah
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	if antrean.is_empty():
-		return {}
-	return antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func jumlah_kotak() -> int:
 	var n := 0

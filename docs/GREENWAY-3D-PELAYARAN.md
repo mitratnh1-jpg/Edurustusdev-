@@ -71,7 +71,7 @@ Tiap awak punya papan nama dan tanda **!** kuning yang melayang bila masih ada t
 
 ## Tantangan
 
-Semua soal diambil dari bank soal guru (`BankSoal.muat()`), sama seperti kotak pertanyaan di babak lain. Jadi materi pelajaran apa pun bisa dipakai.
+Semua soal diambil dari bank soal guru, atau kelompok bawaan "Bahari Nusantara" bila guru belum mengirim soal (`BankSoal.muat("kapal")`), sama seperti kotak pertanyaan di babak lain. Jadi materi pelajaran apa pun bisa dipakai.
 
 ### Jawaban salah
 

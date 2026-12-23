@@ -145,7 +145,7 @@ static func baca() -> Dictionary:
 	var sah := pengurai.parse(FileAccess.get_file_as_string(BERKAS)) == OK and typeof(pengurai.data) == TYPE_DICTIONARY
 	var d: Dictionary = pengurai.data if sah else {}
 	if JUDUL.has(str(d.get("tahap", ""))):
-		for s: Dictionary in BankSoal.muat()["soal"]:
+		for s: Dictionary in BankSoal.semua_soal():
 			if kunci(s) != str(d.get("kunci", "")):
 				continue
 			if s.has("id") and TugasGuru.mati:

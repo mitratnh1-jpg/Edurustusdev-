@@ -402,7 +402,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	layar = ly
 	petualangan = pt
 	suara = sr
-	bank = BankSoal.muat()
+	bank = BankSoal.muat("candi")
 	antrean.clear()
 	if panel == null:
 		panel = PanelKuis.new()
@@ -451,12 +451,7 @@ func teks_tujuan(pos: Vector3) -> String:
 	return "Jelajahi candi %d/%d: %s  ·  %d m" % [jumlah_selesai(), titik.size(), titik[i]["judul"], int(pos.distance_to(p))]
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	if antrean.is_empty():
-		return {}
-	return antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func _process(dt: float) -> void:
 	waktu += dt

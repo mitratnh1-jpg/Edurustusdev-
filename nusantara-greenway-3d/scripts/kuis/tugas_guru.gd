@@ -84,7 +84,7 @@ static func _acak(saring: Callable) -> Dictionary:
 
 static func terbuka() -> Dictionary:
 	var s := _acak(func(x: Dictionary) -> bool: return x.has("benar"))
-	return s if not s.is_empty() else BankSoal.CONTOH.pick_random().duplicate(true)
+	return s if not s.is_empty() else BankSoal.cadangan()
 
 static func pilih(s: Dictionary) -> Dictionary:
 	if not s.has("id") or not aktif():

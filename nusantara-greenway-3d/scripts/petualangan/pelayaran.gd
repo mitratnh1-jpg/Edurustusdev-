@@ -309,7 +309,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	layar = ly
 	petualangan = pt
 	suara = sr
-	bank = BankSoal.muat()
+	bank = BankSoal.muat("kapal")
 	antrean.clear()
 	umum_tunggu = false
 	if panel == null:
@@ -718,12 +718,7 @@ func _bicara(kunci: String) -> void:
 		suara.bunyi("suara_hehe", -9.0, 1.0, "Suara")
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	if antrean.is_empty():
-		return {}
-	return antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func tanya_kapal(kode: String, judul: String) -> void:
 	_tanya(kode, judul)

@@ -90,9 +90,9 @@ Godot mematikan satu lintasan gambar tambahan (depth prepass) bila nama GPU meng
 2. Pilihan pertama dikirim ke server. Tombol dikunci, waktu berhenti, dan tertulis "Memeriksa jawaban...".
 3. Balasan server berisi kunci dan pembahasan soal itu. Petunjuk dan coba lagi sesudahnya berjalan di perangkat.
 4. Bila sambungan putus, `mulai.js` mengirim ulang satu kali. Bila tetap gagal, murid bisa memilih lagi; setelah dua kali gagal muncul "Lewati dulu" supaya murid tidak tersangkut. Soal yang dilewati muncul lagi nanti.
-5. Setelah semua soal terjawab, soal diulang dari yang kuncinya sudah diketahui tanpa menyentuh server. Bila tautan ditutup guru (401, 404, 409, 410), game memakai soal contoh.
+5. Setelah semua soal terjawab, soal diulang dari yang kuncinya sudah diketahui tanpa menyentuh server. Bila tautan ditutup guru (401, 404, 409, 410), game memakai soal bawaan.
 
-Peti muatan di bab pelayaran perlu kunci sejak awal, jadi hanya memakai soal yang sudah terjawab atau soal contoh. Token sesi hanya dipegang `mulai.js`; tidak pernah diberikan ke game. Tombol Keluar kembali ke halaman tugas, dan hasil akhir tampil di sana.
+Peti muatan di bab pelayaran perlu kunci sejak awal, jadi hanya memakai soal yang sudah terjawab atau soal bawaan. Token sesi hanya dipegang `mulai.js`; tidak pernah diberikan ke game. Tombol Keluar kembali ke halaman tugas, dan hasil akhir tampil di sana.
 
 Bonus podium hanya berlaku untuk game Kart Racing dan balapan pertama yang selesai sebelum tugas ditutup; server tetap menolak podium di bawah 70 detik.
 

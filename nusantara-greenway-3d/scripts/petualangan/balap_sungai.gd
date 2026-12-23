@@ -125,7 +125,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	layar = ly
 	petualangan = pt
 	suara = sr
-	bank = BankSoal.muat()
+	bank = BankSoal.muat("sungai")
 	antrean.clear()
 	benar = 0
 	salah = 0
@@ -405,12 +405,7 @@ func _ulang_etape() -> void:
 	_mulai_hitung()
 
 func _ambil_soal() -> Dictionary:
-	if antrean.is_empty():
-		antrean = (bank.get("soal", []) as Array).duplicate()
-		antrean.shuffle()
-	if antrean.is_empty():
-		return {}
-	return antrean.pop_back()
+	return BankSoal.ambil(antrean, bank)
 
 func _saat_kotak(p: Perahu, _kp: KotakPertanyaan) -> void:
 	if p != pemain:
