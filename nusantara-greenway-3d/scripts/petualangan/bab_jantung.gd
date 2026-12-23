@@ -567,7 +567,7 @@ func _misi_lari(dt: float) -> void:
 func _tamatkan() -> void:
 	sibuk = true
 	runtuh_jalan = false
-	petualangan.tambah_xp(XP_MISI, kunci_misi("jantung", 4))
+	petualangan.tambah_xp(0, kunci_misi("jantung", 4))
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	pemain.ekspresi = "gembira"

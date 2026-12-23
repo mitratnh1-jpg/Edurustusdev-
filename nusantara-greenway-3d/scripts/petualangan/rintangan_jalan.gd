@@ -4,7 +4,6 @@ extends Node3D
 signal kena_rintangan(jenis: String)
 
 const LEBAR := 3.4
-const XP_KOTAK := 15
 const TINGGI_KAYU := 0.72
 const JARI_KAYU := 0.36
 const PANJANG_PALANG := 1.95
@@ -562,7 +561,6 @@ func _buka_kotak(kp: KotakPertanyaan) -> void:
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	pemain.ekspresi = "fokus"
-	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_KOTAK, "jalan.kotak%d" % kotak_dibuka) if petualangan != null else XP_KOTAK)
 	panel.tampil(s, "Kotak Pertanyaan %d dari %d" % [kotak_dibuka, kotak.size()])
 
 func _saat_dijawab(benar: bool) -> void:
@@ -570,8 +568,7 @@ func _saat_dijawab(benar: bool) -> void:
 		sibuk = false
 		return
 	if petualangan != null:
-		petualangan.catat_jawaban(benar)
-		petualangan.tambah_xp(Petualangan.bagian(XP_KOTAK, panel.salah_kali), "jalan.kotak%d" % kotak_dibuka)
+		petualangan.catat_panel(panel)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	pemain.ekspresi = "santai"

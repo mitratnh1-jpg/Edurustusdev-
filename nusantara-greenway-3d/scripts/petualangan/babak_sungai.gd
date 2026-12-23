@@ -3,9 +3,6 @@ extends Node3D
 
 signal selesai
 
-const XP_NAIK := 20
-const XP_PELAMPUNG := 10
-const XP_SELESAI := 30
 const JARI_PELAMPUNG := 3.4
 const JARAK_TURUN := 4.2
 const JUMLAH_PELAMPUNG := 3
@@ -208,8 +205,6 @@ func _periksa_pelampung() -> void:
 		return
 	diambil[k] = true
 	jumlah_diambil += 1
-	var dapat := petualangan.tambah_xp(XP_PELAMPUNG, "dermaga.pelampung%d" % jumlah_diambil)
-	layar.xp(petualangan.xp)
 	perahu.percik(0.5, p)
 	if suara != null:
 		suara.bunyi("benar", -6.0, 1.0 + 0.08 * jumlah_diambil)
@@ -217,12 +212,12 @@ func _periksa_pelampung() -> void:
 		_selesai()
 	else:
 		pemain.reaksi("gembira", 1.6)
-		layar.umumkan("Pelampung %d/%d" % [jumlah_diambil, JUMLAH_PELAMPUNG], "%s Lanjut ke pelampung berikutnya di hilir." % Istilah.pengalaman(dapat), 2.6)
+		layar.umumkan("Pelampung %d/%d" % [jumlah_diambil, JUMLAH_PELAMPUNG], "Bagus! Lanjut ke pelampung berikutnya di hilir.", 2.6)
 
 func _selesai() -> void:
 	tamat = true
 	pemain.reaksi("gembira", 3.0)
-	var dapat := petualangan.tambah_xp(XP_SELESAI, "dermaga.selesai")
+	var dapat := petualangan.tambah_xp(Petualangan.XP_BONUS, "dermaga.selesai")
 	petualangan.capai("dermaga")
 	layar.xp(petualangan.xp)
 	if suara != null:
@@ -279,9 +274,7 @@ func _naik() -> void:
 	tahap = "dayung"
 	if not pernah_naik:
 		pernah_naik = true
-		var dapat := petualangan.tambah_xp(XP_NAIK, "dermaga.naik")
-		layar.xp(petualangan.xp)
-		layar.umumkan("Naik perahu!", "%s %s Lewati %d pelampung di hilir." % [Istilah.pengalaman(dapat), PengawasInput.cara_perahu(), JUMLAH_PELAMPUNG], 6.0)
+		layar.umumkan("Naik perahu!", "%s Lewati %d pelampung di hilir." % [PengawasInput.cara_perahu(), JUMLAH_PELAMPUNG], 6.0)
 
 func _turun() -> void:
 	tahap = "turun"

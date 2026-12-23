@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { RancangMateri } from './RancangMateri';
 import { BIOMES, buildAutoStars, GAME_TEMPLATES, GENRE_CATALOG, VEHICLE_OPTIONS } from '../templates';
 import { missionsToSortDraft, resolveGenre } from '../contentAdapter';
+import { rapikanMisiRemedial, remedialBelumLengkap } from '../remedial';
+import { BantuanBelajarEditor } from './BantuanBelajarEditor';
 import { makeId, sanitizeText } from '../storage';
 import type { GameGenre, GameRecord, GameTheme, Mission, MissionKind, RaceVehicle, SortItem, SortMode } from '../types';
 
@@ -130,8 +132,15 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
     }
 
     const worldWidth = Math.max(1950, 700 + missions.length * 460);
+    for (let i = 0; i < missions.length; i++) {
+      const kurang = remedialBelumLengkap(missions[i]);
+      if (kurang) {
+        setError(`${kurang} di Pos ${i + 1} belum lengkap. Isi pertanyaan, minimal 2 pilihan, dan jawaban benarnya, atau kosongkan semuanya.`);
+        return null;
+      }
+    }
     const placedMissions = missions.map((m, i) => ({
-      ...m,
+      ...rapikanMisiRemedial(m),
       title: sanitizeText(m.title, 60) || `Pos ${i + 1}`,
       prompt: sanitizeText(m.prompt, 320),
       options: m.kind === 'tf'
@@ -384,7 +393,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
           </div>
           {genre === 'mystery-escape' && (
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1" htmlFor="gs-lives">Jumlah Nyawa Escape</label>
+              <label className="block text-xs font-semibold text-zinc-700 mb-1" htmlFor="gs-lives">Energi Penyelidikan (berkurang saat salah, pulih setelah memperkuat konsep)</label>
               <input
                 id="gs-lives"
                 type="number"
@@ -456,7 +465,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
               >
                 <option value="classic">Mode Classic</option>
                 <option value="timed">Mode Timed (90 dtk)</option>
-                <option value="challenge">Mode Challenge (3 nyawa)</option>
+                <option value="challenge">Mode Challenge (energi terbatas)</option>
               </select>
             </div>
           </div>
@@ -763,6 +772,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
                         onChange={e => updateMission(m.id, { explanation: e.target.value })}
                       />
                     </div>
+                    <BantuanBelajarEditor misi={m} onUbah={patch => updateMission(m.id, patch)} />
                   </div>
                 )}
               </div>

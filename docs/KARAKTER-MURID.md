@@ -1,0 +1,102 @@
+# Sistem karakter murid Rutusdev Edu
+
+Rancangan karakter murid SD, SMP, dan SMA. Bentuknya asli, dibuat lewat kode Blender di `tools/blender/murid/`, tanpa aset pihak lain. Keenam murid sudah menggantikan karakter lama di Ekspedisi Nusantara, baik di kart maupun saat berjalan kaki.
+
+![Lembar desain karakter](img/karakter-murid.jpg)
+
+## Susunan pilihan
+
+Satu murid disusun berurutan: jenjang, jenis kelamin, rambut atau kerudung, lalu pakaian dan perlengkapan.
+
+| Kode | Nama | Jenjang | Rambut | Bawahan |
+| --- | --- | --- | --- | --- |
+| `rutu` | RUTU | SD | jabrik | celana pendek merah |
+| `tari` | TARI | SD | kuncir dua | rok panjang merah |
+| `bayu` | BAYU | SMP | belah samping | celana pendek biru tua |
+| `kira` | KIRA | SMP | ekor kuda | rok panjang biru tua |
+| `arka` | ARKA | SMA | tekstur atas | celana panjang abu-abu |
+| `laras` | LARAS | SMA | panjang, bando | rok panjang abu-abu |
+| `dina` | DINA | SMP | bob | rok panjang biru tua (hanya lawan balapan) |
+
+Akhiran `_k` berarti berkerudung dan berlengan panjang (`tari_k`, `kira_k`, `laras_k`). Akhiran `_b` berarti rambut bob. Keduanya pilihan tampilan untuk murid yang sama, bukan karakter baru.
+
+- Rok lipit sampai mata kaki untuk semua jenjang.
+- Kerudung putih menutup rambut dan leher, dengan lis warna seragam dan bros bunga. Wajah tidak tertutup.
+- SD berkepala besar dan berbadan pendek, SMP lebih seimbang, SMA berkaki lebih panjang (`JENJANG` di `murid.py`).
+- Ekspresi: santai, senang, terkejut, fokus, sedih, semangat, dan kedip.
+
+## Rangka
+
+Semua tampilan memakai rangka yang sama: 44 tulang dengan nama dan urutan sama.
+
+| Bagian | Tulang |
+| --- | --- |
+| Badan | `Root`, `Hips`, `Spine`, `Chest`, `Neck`, `Head` |
+| Lengan | `Left/RightUpperArm`, `LowerArm`, `Hand`, `Fingers`, `Thumb` |
+| Kaki | `Left/RightUpperLeg`, `LowerLeg`, `Foot` |
+| Rambut dan kerudung | `RambutLeft`, `RambutRight`, `RambutBelakang`, `KerudungDepan`, `KerudungBelakang` |
+| Rok | `Rok0A` sampai `Rok7B`, delapan sisi dengan dua ruas |
+| Tas | `Tas` |
+
+`Left` berada di sumbu +X. Karakter menghadap +Z di Godot. Fungsi `rok()` di `rangka.py` menghitung tulang rok dari sudut paha dan lutut, sehingga rok mengikuti kaki saat berjalan, berlari, melompat, dan duduk.
+
+## Menjalankan
+
+Dari `tools/blender/murid/` (keluaran masuk ke `out/`, tidak ikut repo):
+
+| Perintah | Hasil |
+| --- | --- |
+| `MURID=tari_k TAHAP=3 xvfb-run -a blender -b -P buat.py` | satu karakter dari beberapa sudut |
+| `MURID=kira POSE=berlari,duduk xvfb-run -a blender -b -P uji_pose.py` | uji gerak |
+| `MURID=rutu,tari xvfb-run -a blender -b -P lembar.py` | gambar untuk lembar desain |
+| `python3 lembar_html.py` | `out/lembar.html`, lalu difoto dengan Playwright |
+| `xvfb-run -a blender -b -P ekspor.py` | GLB ringan di `out/glb/` |
+| `xvfb-run -a blender -b -P potret_game.py` | potret 512 px di `out/potret/`, lalu dikecilkan ke 256 px di `assets/characters/` |
+
+## Di dalam game
+
+![Murid di game](img/karakter-murid-game.jpg)
+
+Setelah GLB dibuat ulang, jalankan dari `nusantara-greenway-3d/`:
+
+`godot --headless --path . -s tools/bangun_murid.gd -- <folder out/glb>`
+
+Hasilnya `assets/models/rapat/murid_<kode>.scn`, satu berkas per tampilan (440 sampai 510 KB):
+
+| Bagian | Isi |
+| --- | --- |
+| `Badan` | tubuh, seragam, rambut atau kerudung, dan tas dalam satu mesh dan satu bahan (`rutu.tres`) |
+| `Bayang` | mesh kasar 5.400 sampai 6.500 segitiga, hanya untuk bayangan. Tanpa ini tiap karakter digambar penuh lagi untuk bayangan |
+| `Kepala/Wajah_*` | tujuh wajah, hanya satu yang tampil |
+
+| Skrip | Tugas |
+| --- | --- |
+| `tubuh_murid.gd` (`TubuhMurid`) | memutar tulang: kaki, lengan, genggaman, rok, ayunan rambut, kerudung, dan tas |
+| `wajah_murid.gd` (`WajahMurid`) | memilih wajah, berkedip, melirik, menoleh |
+| `karakter_jalan.gd` | gerak jalan, lari, lompat, dayung, melambai, tersandung |
+| `kart_model.gd` | mendudukkan murid di kart; tangannya mengikuti putaran setir. Tas disembunyikan supaya tidak menembus kursi |
+| `daftar_karakter.gd` | nama, kart, data balap, dan pasangan berkerudung |
+
+- **Kerudung adalah pilihan tampilan.** Sakelar "Kerudung murid perempuan" ada di layar pemilihan dan di Bengkel kampung. Nama, kart, dan kemampuan tidak berubah. Pilihan tersimpan sebagai kode `tari_k`, `kira_k`, atau `laras_k`, jadi simpanan lama tetap terbaca.
+- **Arah permukaan.** `ekspor.py` menyeragamkan arah semua permukaan sebelum diringankan. Tanpa langkah itu rambut, rok, dan mulut terlihat berlubang.
+- **Rok punya lapisan dalam** di bagian bawah supaya tidak tembus pandang saat kaki terangkat.
+
+## Beban
+
+Diukur di komputer uji dengan GPU perangkat lunak, 915 x 412, dua kali tiap versi. Angka waktu hanya untuk membandingkan, bukan perkiraan FPS di HP.
+
+| Babak | Karakter lama | Karakter baru |
+| --- | --- | --- |
+| Balapan, 4 kart | 373 draw call, 318 ribu segitiga, 74 sampai 78 ms | 360 draw call, 330 ribu segitiga, 67 sampai 69 ms |
+| Jalan kaki | 234 draw call, 246 ribu segitiga, 61 sampai 64 ms | 225 draw call, 248 ribu segitiga, 59 sampai 61 ms |
+
+Satu karakter tampil dengan 15.300 sampai 16.500 segitiga termasuk wajah.
+
+## Yang diuji
+
+- `tests/smoke_karakter.gd`: model, potret, dan data tiap tampilan; kerudung bisa dipakai dan dilepas; lengan membuka saat melompat.
+- `tests/smoke_menapak.gd`: telapak kaki menempel tanah dan anak tangga.
+- `tests/smoke_kontrol.gd`: sakelar kerudung hanya mengganti potret murid perempuan.
+- Pose berdiri, lari, lompat, duduk mendayung, melambai, menoleh, dan menyetir diperiksa lewat gambar.
+
+Belum diukur di HP atau tablet sungguhan.

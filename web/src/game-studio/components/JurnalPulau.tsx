@@ -1,3 +1,5 @@
+import { computeLevelInfo } from '../masteryEngine';
+import { useMasteryState } from './MasteryBadges';
 import { useState } from 'react';
 import { BookOpen, CheckCircle2, Lock, MapPin, Medal, PawPrint, X } from 'lucide-react';
 import type { IslandZoneStage } from '../contentAdapter';
@@ -9,7 +11,6 @@ import {
   LENCANA,
   SATWA,
   kemajuanTeka,
-  levelDari,
   type KeadaanPetualangan,
   type KoleksiPulau,
 } from '../engine3d/petualanganPulau';
@@ -48,7 +49,8 @@ const WARNA_PETA = ['#f3dca4', '#8fcf86', '#b7d8a0', '#d9cfae', '#a9d3a0'];
 
 export function JurnalPulau({ keadaan, koleksi, zona, pos, selesai, babBuka, pemain, onPergi, onTutup }: Props) {
   const [tab, setTab] = useState<(typeof TAB)[number]['id']>('peta');
-  const lv = levelDari(koleksi.xp);
+  const mastery = useMasteryState();
+  const lv = computeLevelInfo(mastery.knowledgeXp + mastery.skillXp);
   const petaUtuh = keadaan.teka[0];
 
   return (
@@ -57,9 +59,9 @@ export function JurnalPulau({ keadaan, koleksi, zona, pos, selesai, babBuka, pem
         <div className="flex items-start gap-3 px-4 pt-3 pb-2 border-b border-[#e5e0da]">
           <div className="min-w-0 flex-1">
             <h3 className="text-base sm:text-lg font-extrabold text-[#080b14] leading-tight">Jurnal Penjelajah</h3>
-            <p className="text-xs text-zinc-700 mt-0.5">Level {lv.level} · {lv.gelar}{lv.perlu > 0 ? ` · ${lv.kini}/${lv.perlu} XP jelajah` : ' · level tertinggi'}</p>
+            <p className="text-xs text-zinc-700 mt-0.5">Level {lv.level} · {lv.title}{lv.nextLevelXp > 0 ? ` · ${lv.currentLevelXp}/${lv.nextLevelXp} XP` : ' · level tertinggi'}</p>
             <div className="mt-1.5 h-1.5 rounded-full bg-[#e5e0da] overflow-hidden">
-              <div className="h-full bg-[#0f766e]" style={{ width: `${lv.perlu > 0 ? Math.round((lv.kini / lv.perlu) * 100) : 100}%` }} />
+              <div className="h-full bg-[#0f766e]" style={{ width: `${lv.pct}%` }} />
             </div>
           </div>
           <button type="button" onClick={onTutup} aria-label="Tutup jurnal" className="min-h-[44px] min-w-[44px] rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white inline-flex items-center justify-center shrink-0">
@@ -188,7 +190,7 @@ export function JurnalPulau({ keadaan, koleksi, zona, pos, selesai, babBuka, pem
               })}
             </ul>
           )}
-          <p className="mt-3 text-[11px] text-zinc-700">XP jelajah, lencana, dan koleksi tersimpan di perangkat ini dan tidak mengubah nilai soal.</p>
+          <p className="mt-3 text-[11px] text-zinc-700">XP, lencana, dan koleksi tersimpan di perangkat ini dan tidak mengubah nilai soal.</p>
         </div>
       </div>
     </div>

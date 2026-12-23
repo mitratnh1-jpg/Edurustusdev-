@@ -1,6 +1,7 @@
 import { normEmail, normGrup, normWa, urlExec } from '../perangkat-ajar/materi/utils/kirimHasil';
 import { WORLD_THEMES } from './campaign';
 import { GENRES_2D } from './access';
+import { rapikanRemedial } from './remedial';
 import { BIOMES, buildAutoStars, VEHICLE_OPTIONS } from './templates';
 import type { CampaignConfig, CampaignLevel, CampaignReward, CampaignWorld, DifficultyLevel, GameGenre, GameRecord, GameTheme, Mission, RaceVehicle, SortItem, SortMode, StarItem, WorldThemeId } from './types';
 
@@ -125,6 +126,7 @@ function rapikanMisi(raw: unknown, i: number): Mission | null {
     explanation: clip(m.explanation, 280),
     hint: clip(m.hint, 200) || undefined,
     category: clip(m.category, 60) || undefined,
+    ...rapikanRemedial(m),
     x: intIn(m.x, 0, 12000, 500 + i * 400),
     y: intIn(m.y, 0, 2000, 520),
   };
@@ -206,7 +208,7 @@ function rapikanKampanye(raw: unknown, missions: Mission[]): CampaignConfig | un
   };
 }
 
-export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, unknown> {
+export function dataMurid(game: GameRecord, kirim: KirimGame, bantuan = true): Record<string, unknown> {
   const cfg = game.config;
   const g = genre2d(cfg.genre || game.genre, 'platform');
   return {
@@ -235,6 +237,7 @@ export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, un
       explanation: m.explanation || '',
       hint: m.hint || '',
       ...(m.category ? { category: m.category } : {}),
+      ...(bantuan ? rapikanRemedial(m) : {}),
       x: m.x,
       y: m.y,
     })),
@@ -243,7 +246,9 @@ export function dataMurid(game: GameRecord, kirim: KirimGame): Record<string, un
 }
 
 export function buatTautanMurid(game: GameRecord, kirim: KirimGame): string {
-  return `${window.location.origin}/tools/game-studio/${HASH_MURID}${keBase64Url(JSON.stringify(dataMurid(game, kirim)))}`;
+  const hash = (bantuan: boolean) => `${HASH_MURID}${keBase64Url(JSON.stringify(dataMurid(game, kirim, bantuan)))}`;
+  const lengkap = hash(true);
+  return `${window.location.origin}/tools/game-studio/${lengkap.length > MAX_HASH ? hash(false) : lengkap}`;
 }
 
 export function bacaTautanMurid(hash: string): { game: GameRecord; kirim: KirimGame } | null {

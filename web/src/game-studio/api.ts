@@ -227,7 +227,7 @@ export async function startSoloApi(gameId: string, playerName: string): Promise<
   );
 }
 
-interface ProgressResponse {
+export interface ProgressResponse {
   ok?: boolean;
   already?: boolean;
   score: number;
@@ -240,8 +240,8 @@ interface ProgressResponse {
 }
 
 export type ProgressPayload =
-  | { type: 'answer'; missionId: string; answerIndex: number }
-  | { type: 'sort'; itemId: string; categoryIndex: number }
+  | { type: 'answer'; missionId: string; answerIndex: number; ulang?: true }
+  | { type: 'sort'; itemId: string; categoryIndex: number; ulang?: true }
   | { type: 'star'; starsCount: number }
   | { type: 'race'; place: number }
   | { type: 'finish' };

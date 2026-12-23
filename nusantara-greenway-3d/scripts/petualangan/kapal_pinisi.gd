@@ -19,6 +19,7 @@ const KEMUDI := Vector3(2.3, DEK_Y, -5.7)
 const LENTERA := [Vector3(-2.3, DEK_Y - 0.62, -1.0), Vector3(2.3, DEK_Y - 0.62, 2.5), Vector3(-2.3, DEK_Y - 0.62, -5.5), Vector3(2.2, DEK_Y + 2.1, -10.5), Vector3(-2.2, DEK_Y + 2.1, -10.5)]
 const MEJA_PETA := Vector3(0.0, DEK_Y, -11.0)
 const PAPAN := 0.5
+const TEBAL_SISI := 0.2
 const KACA := Color(0.435, 0.718, 0.847, 0.2)
 const KAYU := Color("5b3a22")
 const KAYU_TUA := Color("3a2616")
@@ -29,6 +30,7 @@ const MERAH := Color("c81e1e")
 const KAIN := Color("f3ead2")
 
 var badan: AnimatableBody3D
+var badan_tiang: AnimatableBody3D
 var visual: Node3D
 var lalu := Transform3D.IDENTITY
 var kini := Transform3D.IDENTITY
@@ -41,14 +43,8 @@ var bendera: MeshInstance3D
 
 func _ready() -> void:
 	process_priority = 10
-	badan = AnimatableBody3D.new()
-	badan.name = "BadanKapal"
-	badan.sync_to_physics = false
-	badan.collision_layer = 0
-	badan.set_collision_layer_value(6, true)
-	badan.collision_mask = 0
-	add_child(badan)
-	badan.top_level = true
+	badan = _buat_badan("BadanKapal")
+	badan_tiang = _buat_badan("BadanTiang")
 	visual = Node3D.new()
 	visual.name = "VisualKapal"
 	visual.top_level = true
@@ -60,6 +56,22 @@ func _ready() -> void:
 	_bangun_kabin(st)
 	_bangun_tiang(st)
 	Rakit.pasang(visual, st, BahanAlam.kayu(0.8))
+
+func _buat_badan(nama: String) -> AnimatableBody3D:
+	var b := AnimatableBody3D.new()
+	b.name = nama
+	b.sync_to_physics = false
+	b.collision_layer = 0
+	b.set_collision_layer_value(6, true)
+	b.collision_mask = 0
+	add_child(b)
+	b.top_level = true
+	return b
+
+func ramah_kamera(k: KameraJalan) -> void:
+	k.sempit = true
+	k.abaikan = [badan_tiang.get_rid()]
+	k.tiang = func() -> Array: return TIANG.map(func(z: float) -> Vector3: return titik(Vector3(0, DEK_Y, z)))
 
 func ikut_goyang(t: Transform3D) -> Transform3D:
 	return visual.global_transform * dasar_tampil.affine_inverse() * t
@@ -79,12 +91,14 @@ func tempatkan(t: Transform3D) -> void:
 	kini = t
 	dasar_tampil = t
 	badan.global_transform = t
+	badan_tiang.global_transform = t
 	visual.global_transform = t
 
 func gerak_ke(t: Transform3D) -> void:
 	lalu = kini
 	kini = t
 	badan.global_transform = t
+	badan_tiang.global_transform = t
 
 func titik(lokal: Vector3) -> Vector3:
 	return kini * lokal
@@ -188,7 +202,7 @@ func _bangun_tabrakan() -> void:
 		c.height = 12.0
 		cs.shape = c
 		cs.position = Vector3(0, DEK_Y + 6.0, z)
-		badan.add_child(cs)
+		badan_tiang.add_child(cs)
 
 func _garis_tepi() -> Array:
 	var hasil: Array = []
@@ -215,7 +229,7 @@ func _bangun_lambung(st: SurfaceTool) -> void:
 			var yy := lerpf(lunas, atas, tingkat[k])
 			cincin.append(Vector3(w * lebar_f[k], yy, z))
 		stasiun.append(cincin)
-		z += 1.0 if z < HALUAN - 1.5 else 0.5
+		z += 1.0 if z < 5.0 else 0.5
 	for i in stasiun.size() - 1:
 		var c0: Array = stasiun[i]
 		var c1: Array = stasiun[i + 1]
@@ -238,6 +252,17 @@ func _bangun_lambung(st: SurfaceTool) -> void:
 				var c := Vector3(p2.x * s, p2.y, p2.z)
 				var d := Vector3(p3.x * s, p3.y, p3.z)
 				Rakit.segi4(st, a, b, c, d, Vector3(s, 0, 0), warna, [Vector2(a.z, a.y), Vector2(b.z, b.y), Vector2(c.z, c.y), Vector2(d.z, d.y)])
+	for i in stasiun.size() - 1:
+		var p: Vector3 = stasiun[i][0]
+		var q: Vector3 = stasiun[i + 1][0]
+		var dp := maxf(p.x - TEBAL_SISI, 0.0)
+		var dq := maxf(q.x - TEBAL_SISI, 0.0)
+		for s: float in [-1.0, 1.0]:
+			var a := Vector3(dp * s, p.y, p.z)
+			var b := Vector3(dq * s, q.y, q.z)
+			Rakit.segi4(st, Vector3(a.x, DEK_Y - 0.02, a.z), Vector3(b.x, DEK_Y - 0.02, b.z), b, a, Vector3(-s, 0, 0), Color(KAYU, PAPAN), [Vector2(p.z, DEK_Y), Vector2(q.z, DEK_Y), Vector2(q.z, q.y), Vector2(p.z, p.y)])
+			Rakit.segi4(st, a, b, Vector3(q.x * s, q.y, q.z), Vector3(p.x * s, p.y, p.z), Vector3.UP, KAYU_TUA)
+	Rakit.kotak(st, Transform3D(Basis(), Vector3(0, DEK_Y + 0.38, HALUAN - 0.6)), Vector3(0.42, 0.8, 0.34), KAYU_TUA)
 	var buritan: Array = stasiun[0]
 	for k in buritan.size() - 1:
 		var a: Vector3 = buritan[k]
@@ -381,7 +406,7 @@ func _bangun_tiang(st: SurfaceTool) -> void:
 		Rakit.balok(st, Vector3(0, 8.2 + float(i) * 0.4, z), Vector3(0, 8.2 + float(i) * 0.4, z - 6.2), 0.14, 0.14, KAYU, Vector3.UP)
 		Rakit.balok(st, Vector3(0, 16.5 - float(i) * 1.5, z), Vector3(0, 17.8 - float(i) * 1.5, z - 6.0), 0.12, 0.12, KAYU, Vector3.UP)
 		for s: float in [-1.0, 1.0]:
-			var kaki := Vector3(s * (lebar_di(z - 1.0) - 0.15), DEK_Y + 0.9, z - 1.0)
+			var kaki := Vector3(s * (lebar_di(z - 1.0) - 0.15), tinggi_sisi(z - 1.0) + 0.95, z - 1.0)
 			Rakit.balok(st, kaki, Vector3(0, tinggi_tiang[i] - 1.0, z), 0.04, 0.04, Color("3b3024"), Vector3(0, 0, 1))
 	Rakit.balok(st, Vector3(0, 21.0, TIANG[0]), Vector3(0, tinggi_sisi(HALUAN) + 1.0, HALUAN + 6.4), 0.04, 0.04, Color("3b3024"), Vector3.RIGHT)
 	Rakit.balok(st, Vector3(0, 18.0, TIANG[1]), Vector3(0, 20.5, TIANG[0]), 0.04, 0.04, Color("3b3024"), Vector3.RIGHT)

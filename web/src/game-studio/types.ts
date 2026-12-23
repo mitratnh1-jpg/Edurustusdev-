@@ -27,7 +27,19 @@ export interface SortItem {
   explanation?: string;
 }
 
-export interface Mission {
+export interface SoalBantu {
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+}
+
+export interface RemedialIsi {
+  prasyarat?: SoalBantu;
+  penjelasan?: string;
+  penguatan?: SoalBantu;
+}
+
+export interface Mission extends RemedialIsi {
   id: string;
   title: string;
   kind: MissionKind;
@@ -49,6 +61,7 @@ export interface AnswerFeedback {
   explanation: string;
   pointsEarned: number;
   serverScore?: number;
+  remedial?: RemedialIsi;
 }
 
 export interface TeacherQuota {

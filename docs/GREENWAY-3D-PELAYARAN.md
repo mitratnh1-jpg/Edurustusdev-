@@ -12,25 +12,27 @@ Alur petualangan: Balapan → Candi → Dermaga Hulu → River Adventure → **T
 | --- | --- |
 | `scripts/petualangan/kapal_pinisi.gd` | `KapalPinisi`: model dan tabrakan kapal |
 | `scripts/petualangan/pelayaran.gd` | `Pelayaran`: alur babak, awak, tantangan, badai, UI misi |
-| `scripts/kuis/panel_kuis.gd` | Mode `coba_lagi` untuk soal di kapal |
+| `scripts/kuis/panel_kuis.gd` | Panel soal dengan bantuan belajar |
 | `scripts/core/main.gd` | `_mulai_babak_laut`, `_naik_kapal`, `_saat_pelayaran_selesai` |
 | `tests/smoke_pelayaran.gd` | Uji seluruh babak dari naik kapal sampai turun di pulau |
+| `tests/smoke_kapal.gd` | Uji naik kapal langsung dari balap sungai: tubuh pemain terlihat, arah jalan, dan kamera di dek, palka, ruang kapten, serta dekat tiang |
 
 ## Kapal pinisi
 
 Model dibuat lewat kode dengan `Rakit`, tanpa aset baru. Ukurannya ±27 m dari buritan ke haluan dan 7,2 m lebarnya. Sumbu +Z lokal adalah arah haluan.
 
 - **Lambung** melengkung: lunas cokelat tua, badan cokelat kayu, garis merah, dan pinggiran krem. Haluan meruncing dengan cucur (bowsprit) panjang.
-- **Dek** dari papan kayu (tinggi 3,4 m di atas air) dengan pagar dan tiang pagar di sepanjang tepi.
+- **Dek** dari papan kayu (tinggi 3,4 m di atas air) dengan pagar dan tiang pagar di sepanjang tepi. Pinggiran haluan naik 1 m, jadi sisi dalamnya ditutup dinding kayu dari dek sampai bibir lambung (`TEBAL_SISI`) dengan bibir di atasnya. Tiang pagar berdiri di bibir itu, tidak melayang.
 - **Lubang palka** di tengah dek, dengan tangga landai (±26°) turun ke **palka** (lantai 1,0 m). Di palka ada balok langit-langit, lentera, rak muatan bergaris kuning, dan peti-peti.
 - **Ruang kapten** di buritan: dinding krem, jendela, pintu terbuka, meja peta (peta, laut, pulau, kompas kuningan), dan papan peta di dinding. Atap kabin menjadi alas tiang belakang.
 - **Kemudi** beruji delapan di depan kabin; karakter berdiri di belakangnya menghadap haluan.
 - **Dua tiang** dengan layar gaff krem, dua layar haluan segitiga, tali-temali, dan bendera merah putih yang berkibar.
 - **Layar bisa naik-turun** (`atur_layar(i, f)`): layar menggulung ke atas sesuai nilai 0–1.
 
-Kapal menggerakkan dua bagian:
+Kapal menggerakkan tiga bagian:
 
-- `badan`: `AnimatableBody3D` di layer 6 berisi semua tabrakan (lantai dek, tangga, lantai palka, dinding palka, pagar, dinding kabin, atap, meja, kemudi, tiang). Badan dipindah di langkah fisika (`gerak_ke`).
+- `badan`: `AnimatableBody3D` di layer 6 berisi semua tabrakan (lantai dek, tangga, lantai palka, dinding palka, pagar, dinding kabin, atap, meja, kemudi). Badan dipindah di langkah fisika (`gerak_ke`).
+- `badan_tiang`: tabrakan dua tiang layar. Dipisah supaya kamera bisa mengabaikannya.
 - `visual`: model yang diinterpolasi di `_process` dengan pecahan fisika, plus goyang kecil (oleng dan angguk) yang membesar saat badai.
 
 Karakter berdiri di atas `badan`. `Pelayaran` memindahkan karakter bersama kapal setiap langkah fisika (posisi lokal dipertahankan), dan `platform_floor_layers` karakter dimatikan selama pelayaran supaya kecepatan kapal tidak terhitung dua kali. Setelah turun, nilainya dipulihkan.
@@ -38,6 +40,20 @@ Karakter berdiri di atas `badan`. `Pelayaran` memindahkan karakter bersama kapal
 `badan` tidak ikut bergoyang. Karena itu karakter digambar lewat `kapal.ikut_goyang(t)`, supaya kakinya tetap menempel di dek yang terlihat. Tangga palka ditandai `KarakterJalan.tandai_tangga` supaya kaki pas di anak tangga.
 
 `batasi(pos)` menahan karakter di dalam kapal (dan di dalam palka bila berada di bawah dek). Bila karakter tetap jatuh keluar, ia dikembalikan ke dek dengan pesan "Hati-hati!".
+
+### Turun dari perahu balap
+
+Di balap sungai karakter duduk lewat `naik_ke(kursi)`, sehingga tubuhnya digambar di kursi perahu. `KarakterJalan.tempatkan()` sekarang selalu melepas `tumpangan`. Tanpa itu, murid yang naik kapal langsung dari balap sungai hanya melihat kamera berjalan: tubuhnya tertinggal di sungai, 305 m dari kapal (terukur di `smoke_kapal`). Murid yang melanjutkan dari simpanan tidak terkena, karena itu uji lama tidak menangkapnya.
+
+### Kendali dan kamera di kapal
+
+`kapal.ramah_kamera(kamera)` menyalakan mode `sempit` pada `KameraJalan`. `ikuti()` mematikannya lagi, jadi babak lain tidak berubah.
+
+- Menahan stik ke bawah berjalan lurus ke arah kamera. Dulu kamera ikut berputar sehingga karakter berbelok sendiri.
+- Setelah berjalan ke arah kamera lalu berhenti 0,3 detik, kamera pindah ke belakang karakter. Geseran jari murid membatalkannya.
+- Bila langit-langit menghalangi (palka, ruang kapten), kamera turun dulu sebelum mendekat.
+- Tiang layar tidak membuat kamera melompat ke kepala karakter. Saat karakter berhenti dan tiang menutupinya, kamera bergeser ke samping.
+- Laju berjalan di kapal 78% (`LAJU_DEK`), dan 62% saat membawa peti (`LAJU_BAWA`).
 
 ## Awak kapal
 
@@ -49,23 +65,15 @@ Tiga awak memakai model karakter RUTU yang sama dengan pembalap, dengan penanda 
 | Awak Sari | pink | ikat kepala merah | dek depan | layar dan tali |
 | Awak Bima | biru | caping | palka | muatan |
 
-Tiap awak punya papan nama dan tanda **!** kuning yang melayang bila masih ada tugas darinya. Awak menoleh ke murid saat didekati. Tombol aksi menjadi **BICARA**, dan dialognya berubah sesuai tahap.
+Tiap awak punya papan nama dan tanda **!** kuning yang melayang bila masih ada tugas darinya. Awak menoleh ke murid saat didekati. Bayangan awak memakai bentuk tubuhnya sendiri; bentuk bayangan kasar `Bayang` menembus permukaan dan membuat rambut serta baju tampak belang. Tombol aksi menjadi **BICARA**, dan dialognya berubah sesuai tahap.
 
 ## Tantangan
 
 Semua soal diambil dari bank soal guru (`BankSoal.muat()`), sama seperti kotak pertanyaan di babak lain. Jadi materi pelajaran apa pun bisa dipakai.
 
-### Jawaban salah: petunjuk dan coba lagi
+### Jawaban salah
 
-Di kapal, `PanelKuis.coba_lagi = true`:
-
-- Jawaban salah **tidak** membuka jawaban benar. Pilihan yang salah dicoret dan dinonaktifkan, lalu murid mencoba lagi.
-- Salah pertama: "Baca lagi soalnya pelan-pelan, lalu coba lagi!"
-- Salah kedua dan seterusnya: petunjuk dari kolom `penjelasan` soal.
-- Waktu habis juga dihitung sebagai salah, lalu waktu diisi ulang.
-- XP penuh bila benar langsung. Bila ada salah, XP dibagi (1 + jumlah salah), minimal 3.
-
-Babak lain tetap memakai perilaku lama (jawaban benar ditunjukkan).
+Memakai bantuan belajar yang sama dengan bab lain, lihat [GREENWAY-3D-EKSPEDISI.md](GREENWAY-3D-EKSPEDISI.md).
 
 ### 1. Navigasi bersama kapten (Captain Challenge)
 
@@ -77,14 +85,14 @@ Tiga tiang tali di dek (penunjuk kuning mengarah ke tiang berikutnya). **TARIK T
 
 ### 3. Menata muatan (Cargo Puzzle)
 
-Di palka, papan tugas Bima menampilkan soal guru. Peti hanya diberi huruf besar A–D, sedangkan isi pilihannya ditulis di papan tugas supaya jawaban panjang tetap terbaca dan tidak saling menimpa. Pilihan yang sudah salah hilang dari papan. Murid **ANGKAT PETI** yang jawabannya benar (peti terbawa di atas kepala, langkah sedikit melambat), lalu **LETAKKAN** di **RAK MUATAN**.
+Di palka, papan tugas Bima menampilkan soal guru. Peti hanya diberi huruf besar A–D, sedangkan isi pilihannya ditulis di papan tugas supaya jawaban panjang tetap terbaca dan tidak saling menimpa. Murid **ANGKAT PETI** yang jawabannya benar (peti terbawa di atas kepala, langkah sedikit melambat), lalu **LETAKKAN** di **RAK MUATAN**.
 
-- Peti salah kembali ke tempatnya dengan label merah. Setelah dua kesalahan, muncul petunjuk dari `penjelasan`.
+- Peti salah kembali ke tempatnya dan bantuan belajar terbuka. Setelah selesai, murid memilih lagi dari semua peti dengan huruf yang diacak ulang.
 - Tiga ronde, tiap ronde soal baru. Peti yang benar menumpuk di rak.
 
 ### 4. Rahasia: peti bersandi (Mystery Cabin, opsional)
 
-Tiga kerang bercahaya bertanda **?** tersembunyi di kapal: di haluan, di sudut palka, dan di dekat kemudi. **PERIKSA** → soal guru → angka sandi tampil di kerang. Peti bersandi di sudut ruang kapten dibuka dengan tiga angka itu (urut haluan, palka, kemudi). Peti memberi **+60 XP** dan artefak **Petunjuk Pulau** (`petunjuk_pulau`), gulungan tentang Gua Misteri.
+Tiga kerang bercahaya bertanda **?** tersembunyi di kapal: di haluan, di sudut palka, dan di dekat kemudi. **PERIKSA** → soal guru → angka sandi tampil di kerang. Peti bersandi di sudut ruang kapten dibuka dengan tiga angka itu (urut haluan, palka, kemudi). Peti memberi **+25 XP** dan artefak **Petunjuk Pulau** (`petunjuk_pulau`), gulungan tentang Gua Misteri.
 
 Tantangan ini tidak wajib dan bisa dikerjakan kapan saja sebelum kapal tiba.
 
@@ -121,12 +129,10 @@ Rute ±1.680 m. Dengan tantangan, satu pelayaran makan waktu sekitar 5–10 meni
 
 | Sumber | XP |
 | --- | --- |
-| Navigasi (soal + kompas) | 20 + 20 |
-| Tiap tali, peti, palka, gulung layar | 15 |
-| Tiap kerang sandi | 5 |
-| Kemudi melewati badai | 40 (20 bila ada tabrakan) |
-| Peti bersandi | 60 |
-| Tiba di pulau | 50 |
+| Tiap soal, termasuk soal peti | 100, 75, atau 50 |
+| Arah kompas, tiga layar, tiga muatan, kemudi melewati badai | 50 masing-masing |
+| Peti bersandi | 25 |
+| Tiba di pulau | 150 |
 
 Simpanan: tantangan yang selesai dicatat sebagai artefak (`kapal_navigasi`, `kapal_layar`, `kapal_muatan`, `petunjuk_pulau`). Bila murid keluar di tengah pelayaran, **Lanjutkan Petualangan: The Great Voyage** membuka kapal lagi dari muara, dan tantangan yang sudah selesai tidak diulang. Saat tiba, babak tercatat `laut`.
 

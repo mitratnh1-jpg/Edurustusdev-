@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Alat := preload("res://tests/alat_soal.gd")
+
 var main: Node3D
 var frame := 0
 var gagal := 0
@@ -17,6 +19,7 @@ func _initialize() -> void:
 	f.close()
 	var scene: PackedScene = load("res://scenes/main/main.tscn")
 	main = scene.instantiate()
+	BantuanBelajar.hapus()
 	root.add_child(main)
 
 func cek(kondisi: bool, nama: String) -> void:
@@ -73,8 +76,9 @@ func _physics_process(_dt: float) -> bool:
 		var salah_i := (int(s2["benar"]) + 1) % n
 		kecepatan_sebelum = main.kart.kecepatan
 		main.kuis.panel._pilih(salah_i)
-		cek(main.kuis.panel.aktif and not main.kuis.panel.tombol_lanjut.visible, "jawaban belum tepat tidak menutup soal")
+		cek(main.kuis.panel.aktif and main.kuis.panel.tahap_berikut == "prasyarat", "jawaban belum tepat membuka bantuan belajar")
 		cek(main.kuis.panel.tombol[salah_i].disabled and not main.kuis.panel.label_balikan.text.contains(str(s2["pilihan"][int(s2["benar"])])), "pilihan salah dicoret, jawaban tepat tidak dibuka")
+		Alat.tuntaskan_bantuan(main.kuis.panel)
 		main.kuis.panel._pilih(int(s2["benar"]))
 		cek(main.kuis.panel.tombol_lanjut.visible, "setelah petunjuk murid bisa menjawab dan lanjut")
 		main.kuis.panel._lanjut()

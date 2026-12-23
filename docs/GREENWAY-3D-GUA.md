@@ -12,7 +12,7 @@ Bab ini dimulai dari tombol **Masuki gua** di rekap Bab 5. Pemain menyelesaikan 
 | 4. Pecahkan Sandi Kuno | Injak Gunung, Air, Daun, Rumah sesuai cerita daur air, lalu jawab satu pertanyaan | urutan diulang, petunjuk kedua lebih jelas |
 | 5. Selamatkan Diri dari Banjir | Lari ke atas. Air menjaga jarak paling jauh 3,8 m di bawah pemain | misi diulang, air 15% lebih pelan |
 
-Ada tiga kotak pertanyaan di jalan dan satu pertanyaan di pintu sandi. Tidak ada pertanyaan saat batu jatuh di dekat pemain atau saat banjir. Tiap misi memberi 20 XP, pertanyaan 15 XP, dan tamat bab 60 XP. XP yang sama tidak dihitung dua kali.
+Ada tiga kotak pertanyaan di jalan dan satu pertanyaan di pintu sandi. Tidak ada pertanyaan saat batu jatuh di dekat pemain atau saat banjir. Soal memberi 100, 75, atau 50 XP dan tamat bab 150 XP. Misi di dalam bab hanya dicatat sebagai kemajuan, tanpa XP.
 
 Adegan gempa, dinding jebol, dan akhir memakai `Adegan`, jadi bisa dilewati setelah pernah ditonton.
 

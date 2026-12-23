@@ -3,7 +3,6 @@ extends Node3D
 
 signal kena_rintangan(jenis: String)
 
-const XP_KOTAK := 15
 const KOTAK := [45.0, 74.0, 162.0, 228.0]
 const KEPITING := [[15.0, 1.9, 0.0], [21.0, 2.5, 2.1], [27.0, 1.6, 4.0]]
 const KELAPA := [[58.0, 1.0], [63.5, -1.0], [69.0, 1.0]]
@@ -592,7 +591,6 @@ func _buka_kotak(kp: KotakPertanyaan) -> void:
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO
 	pemain.ekspresi = "fokus"
-	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_KOTAK, "pulau.kotak%d" % kotak_dibuka) if petualangan != null else XP_KOTAK)
 	panel.tampil(s, "Kotak Pertanyaan %d dari %d" % [kotak_dibuka, kotak.size()])
 
 func _saat_dijawab(benar: bool) -> void:
@@ -602,8 +600,7 @@ func _saat_dijawab(benar: bool) -> void:
 	if benar:
 		kotak_benar += 1
 	if petualangan != null:
-		petualangan.catat_jawaban(benar)
-		petualangan.tambah_xp(Petualangan.bagian(XP_KOTAK, panel.salah_kali), "pulau.kotak%d" % kotak_dibuka)
+		petualangan.catat_panel(panel)
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
 	pemain.ekspresi = "santai"

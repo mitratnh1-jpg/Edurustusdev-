@@ -241,7 +241,7 @@ func _physics_process(dt: float) -> bool:
 				cek(r.kena_guling == 0, "kayu bergulir bisa dilewati dengan menunggu")
 				cek(main.jalur.terbuka and r.teka.langkah == 3, "gerbang terbuka setelah tiga batu diinjak berurutan")
 				cek(r.jatuh_air <= 1, "batu loncatan bisa dilalui tanpa jatuh berulang")
-				cek(main.petualangan.xp >= xp_awal + RintanganJalan.XP_KOTAK * r.kotak.size(), "XP kotak pertanyaan bertambah")
+				cek(main.petualangan.xp >= xp_awal + 100, "XP kotak pertanyaan bertambah")
 				cek(not r.aktif, "rintangan berhenti setelah gerbang")
 				print("SELESAI gagal=%d" % gagal)
 				return true

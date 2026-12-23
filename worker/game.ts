@@ -8,7 +8,8 @@ type RaceVehicle = 'mobil' | 'motor' | 'roket' | 'sepeda';
 type TierLimit = { games: number; templates: number; monthly_sessions: number; multiplayer: boolean; max_players: number; active_rooms: number; room_minutes: number; links: number; link_sessions: number; class_sessions_month: number; genres: GameGenre[] };
 type MissionKind = 'mcq' | 'tf';
 type SortItemRaw = { id: string; label: string; categoryIndex: number; points: number; explanation: string };
-type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; x: number; y: number };
+type MissionRaw = { id: string; title: string; kind: MissionKind; prompt: string; options: string[]; correctIndex: number; points: number; explanation: string; hint?: string; category?: string; prasyarat?: SoalBantuRaw; penjelasan?: string; penguatan?: SoalBantuRaw; x: number; y: number };
+type SoalBantuRaw = { prompt: string; options: string[]; correctIndex: number };
 type CampaignLevelRaw = { levelId: string; title: string; missionBrief: string; genre: GameGenre; questionIds: string[]; difficulty?: string; rewardStars: number; sortMode?: SortMode; raceVehicle?: RaceVehicle; escapeLives?: number; isFinalMission?: boolean };
 type CampaignWorldRaw = { worldId: string; order: number; title: string; description: string; themeId: string; gameTheme: string; accent: string; missionGoal: string; unlockRule: { type: string; minPct?: number }; reward: { badgeTitle: string; bonusStars: number; icon: string }; levels: CampaignLevelRaw[] };
 type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; pack?: string; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
@@ -252,6 +253,7 @@ const settingCache = new Map<string, { exp: number; value: unknown }>();
 export function resetGameCache(): void {
   settingCache.clear();
   roomCache.clear();
+  linkCache.clear();
 }
 
 async function cachedSetting<T>(env: Env, key: string, parse: (raw: string | null) => T): Promise<T> {
@@ -282,6 +284,35 @@ function getLimits(env: Env): Promise<Record<GameTier, TierLimit>> {
       return DEFAULT_LIMITS;
     }
   });
+}
+
+function bersihkanBantu(raw: unknown): SoalBantuRaw | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const b = raw as Row;
+  const prompt = clip(b.prompt, 240);
+  const isi = Array.isArray(b.options) ? b.options.slice(0, 4).map((x: unknown) => clip(x, 100)) : [];
+  const kunci = Number(b.correctIndex);
+  if (prompt.length < 4 || !Number.isInteger(kunci) || !isi[kunci]) return null;
+  const options = isi.filter(Boolean);
+  if (options.length < 2) return null;
+  return { prompt, options, correctIndex: isi.slice(0, kunci).filter(Boolean).length };
+}
+
+function bantuanBelajar(raw: Row): Pick<MissionRaw, 'prasyarat' | 'penjelasan' | 'penguatan'> {
+  const prasyarat = bersihkanBantu(raw?.prasyarat);
+  const penjelasan = clip(raw?.penjelasan, 400);
+  const penguatan = bersihkanBantu(raw?.penguatan);
+  return { ...(prasyarat ? { prasyarat } : {}), ...(penjelasan ? { penjelasan } : {}), ...(penguatan ? { penguatan } : {}) };
+}
+
+function umpanBalik(id: string, ok: boolean, kunci: number, explanation: string, poin: number, bantuan: Partial<MissionRaw> = {}): Row {
+  if (ok) return { missionId: id, correct: true, correctIndex: kunci, explanation, pointsEarned: poin };
+  const remedial = {
+    ...(bantuan.prasyarat ? { prasyarat: bantuan.prasyarat } : {}),
+    ...(bantuan.penjelasan ? { penjelasan: bantuan.penjelasan } : {}),
+    ...(bantuan.penguatan ? { penguatan: bantuan.penguatan } : {}),
+  };
+  return { missionId: id, correct: false, correctIndex: -1, explanation: '', pointsEarned: 0, ...(Object.keys(remedial).length ? { remedial } : {}) };
 }
 
 function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: GameConfig; rawJson: string } | { ok: false; err: string } {
@@ -326,6 +357,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
       explanation: clip(m?.explanation, 280),
       ...(hint ? { hint } : {}),
       ...(category ? { category } : {}),
+      ...bantuanBelajar(m),
       x,
       y,
     });
@@ -586,7 +618,8 @@ function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row, 
     const ans = Number(b.answerIndex);
     const mission = cfg.missions.find(m => m.id === mid);
     if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return { err: 'Jawaban tidak valid.' };
-    const fb = (ok: boolean) => ({ missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 });
+    const fb = (ok: boolean, poin = mission.points) => umpanBalik(mid, ok, mission.correctIndex, mission.explanation, poin, mission);
+    if (b.ulang === true) return answered[mid] ? { already: fb(ans === mission.correctIndex, 0) } : { err: 'Jawab soal ini dulu.' };
     if (answered[mid]) return { already: fb(answered[mid].correct) };
     const ok = ans === mission.correctIndex;
     answered[mid] = { answerIndex: ans, correct: ok };
@@ -601,7 +634,8 @@ function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row, 
     const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
     const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
     if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return { err: 'Pengelompokan tidak valid.' };
-    const fb = (ok: boolean) => ({ missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 });
+    const fb = (ok: boolean, poin = item.points) => umpanBalik(itemId, ok, item.categoryIndex, item.explanation, poin);
+    if (b.ulang === true) return answered[itemId] ? { already: fb(catIdx === item.categoryIndex, 0) } : { err: 'Kelompokkan kartu ini dulu.' };
     if (answered[itemId]) return { already: fb(answered[itemId].correct) };
     const ok = catIdx === item.categoryIndex;
     answered[itemId] = { answerIndex: catIdx, correct: ok };
@@ -638,6 +672,18 @@ const linkResult = (sess: Row) => ({
   duration_sec: Number(sess.duration_sec),
   finished_at: sess.finished_at ? String(sess.finished_at) : null,
 });
+
+const LINK_TTL_MS = 5_000;
+const linkCache = new Map<string, { at: number; cfg: GameConfig | null }>();
+async function linkForProgress(env: Env, linkId: string): Promise<GameConfig | null> {
+  const hit = linkCache.get(linkId);
+  if (hit && Date.now() - hit.at < LINK_TTL_MS) return hit.cfg;
+  const link = await env.DB.prepare('SELECT status, config_snapshot FROM edu_game_links WHERE id = ?').bind(linkId).first<Row>();
+  const cfg = link && String(link.status) === 'active' ? JSON.parse(String(link.config_snapshot)) as GameConfig : null;
+  if (linkCache.size > 200) linkCache.clear();
+  linkCache.set(linkId, { at: Date.now(), cfg });
+  return cfg;
+}
 
 async function findLink(env: Env, token: string): Promise<{ link?: Row; res?: Response }> {
   if (!LINK_TOKEN_RE.test(token)) return { res: json({ error: 'notfound', detail: 'Tautan tugas tidak valid.' }, 404) };
@@ -756,12 +802,17 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     if (!sess) return json({ error: 'unauthorized', detail: 'Sesi tidak ditemukan. Buka ulang tautan dari guru.' }, 401);
     if (String(sess.status) === 'completed') {
       if (b.type === 'finish') return json({ ok: true, already: true, ...linkResult(sess) });
+      const sent = JSON.parse(String(sess.answered_json || '{}')) as Answered;
+      const doneCfg = (b.type === 'answer' && sent[clip(b.missionId, 32)]) || (b.type === 'sort' && sent[clip(b.itemId, 32)]) ? await linkForProgress(env, String(sess.link_id)) : null;
+      if (doneCfg) {
+        const again = gradeStep(doneCfg, sent, { score: 0, correct: 0, wrong: 0, stars: 0 }, b);
+        if (again.already) return json({ ok: true, already: true, ...linkResult(sess), feedback: again.already });
+      }
       return json({ error: 'done', detail: 'Permainan ini sudah selesai dan nilainya tersimpan.' }, 409);
     }
     if (String(sess.status) !== 'running' || Date.parse(String(sess.expires_at)) < Date.now()) return json({ error: 'closed', detail: 'Waktu sesi sudah habis.' }, 410);
-    const link = await env.DB.prepare('SELECT status, expires_at, config_snapshot FROM edu_game_links WHERE id = ?').bind(String(sess.link_id)).first<Row>();
-    if (!link || String(link.status) !== 'active') return json({ error: 'closed', detail: 'Guru sudah menutup tautan ini.' }, 410);
-    const cfg = JSON.parse(String(link.config_snapshot)) as GameConfig;
+    const cfg = await linkForProgress(env, String(sess.link_id));
+    if (!cfg) return json({ error: 'closed', detail: 'Guru sudah menutup tautan ini.' }, 410);
     const answered = JSON.parse(String(sess.answered_json || '{}')) as Answered;
     const st: GradeState = { score: Number(sess.score), correct: Number(sess.correct_count), wrong: Number(sess.wrong_count), stars: Number(sess.stars_collected) };
     const step = gradeStep(cfg, answered, st, b, String(sess.started_at));
@@ -771,15 +822,16 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     if (step.already) {
       return json({ already: true, correct: step.already.correct, score: st.score, max_score: maxAllowed, correct_count: st.correct, wrong_count: st.wrong, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: step.already });
     }
+    if (b.type !== 'race' && b.place !== undefined) gradeStep(cfg, answered, st, { type: 'race', place: b.place }, String(sess.started_at));
     st.score = Math.max(0, Math.min(maxAllowed, st.score));
     const now = nowIso();
-    if (b.type === 'finish') {
+    if (b.type === 'finish' || (b.type === 'answer' && b.finish === true && Object.keys(answered).length >= totalTasks)) {
       const sec = Math.max(1, Math.min(10_800, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000)));
       const done = await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ?, status = 'completed', finished_at = ?, duration_sec = ? WHERE id = ? AND status = 'running'")
         .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, now, sec, String(sess.id)).run();
       if (done.meta.changes) await env.DB.prepare('UPDATE edu_game_links SET results_count = results_count + 1 WHERE id = ?').bind(String(sess.link_id)).run();
       const fresh = await env.DB.prepare('SELECT * FROM edu_game_link_sessions WHERE id = ?').bind(String(sess.id)).first<Row>();
-      return json({ ok: true, already: !done.meta.changes, ...linkResult(fresh || sess) });
+      return json({ ok: true, already: !done.meta.changes, ...linkResult(fresh || sess), ...(step.feedback ? { feedback: step.feedback } : {}) });
     }
     const upd = await env.DB.prepare("UPDATE edu_game_link_sessions SET answered_json = ?, score = ?, correct_count = ?, wrong_count = ?, stars_collected = ? WHERE id = ? AND status = 'running' AND answered_json = ? AND score = ? AND stars_collected = ?")
       .bind(JSON.stringify(answered), st.score, st.correct, st.wrong, st.stars, String(sess.id), String(sess.answered_json || '{}'), Number(sess.score), Number(sess.stars_collected)).run();
@@ -1043,6 +1095,10 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const ans = Number(b.answerIndex);
       const mission = cfg.missions.find(m => m.id === mid);
       if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return bad('Jawaban tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[mid]) return bad('Jawab soal ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(mid, ans === mission.correctIndex, mission.correctIndex, mission.explanation, 0, mission) });
+      }
       if (answered[mid]) {
         return json({
           already: true,
@@ -1052,13 +1108,13 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
           wrong_count: wrongCount,
           missions_done: Object.keys(answered).length,
           missions_total: totalTasks,
-          feedback: { missionId: mid, correct: answered[mid].correct, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: answered[mid].correct ? mission.points : 0 },
+          feedback: umpanBalik(mid, answered[mid].correct, mission.correctIndex, mission.explanation, mission.points, mission),
         });
       }
       const ok = ans === mission.correctIndex;
       answered[mid] = { answerIndex: ans, correct: ok };
       if (ok) { score += mission.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 };
+      feedback = umpanBalik(mid, ok, mission.correctIndex, mission.explanation, mission.points, mission);
     } else if (b.type === 'sort') {
       const itemId = clip(b.itemId, 32);
       const catIdx = Number(b.categoryIndex);
@@ -1067,6 +1123,10 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
       const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
       if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[itemId]) return bad('Kelompokkan kartu ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(itemId, catIdx === item.categoryIndex, item.categoryIndex, item.explanation, 0) });
+      }
       if (answered[itemId]) {
         return json({
           already: true,
@@ -1076,13 +1136,13 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
           wrong_count: wrongCount,
           missions_done: Object.keys(answered).length,
           missions_total: totalTasks,
-          feedback: { missionId: itemId, correct: answered[itemId].correct, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: answered[itemId].correct ? item.points : 0 },
+          feedback: umpanBalik(itemId, answered[itemId].correct, item.categoryIndex, item.explanation, item.points),
         });
       }
       const ok = catIdx === item.categoryIndex;
       answered[itemId] = { answerIndex: catIdx, correct: ok };
       if (ok) { score += item.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 };
+      feedback = umpanBalik(itemId, ok, item.categoryIndex, item.explanation, item.points);
     } else if (b.type === 'star') {
       const starCount = Math.max(0, Math.min(cfg.stars.length, Math.round(Number(b.starsCount) || 0)));
       if (starCount > starsCollected) {
@@ -1258,11 +1318,15 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const ans = Number(b.answerIndex);
       const mission = cfg.missions.find(m => m.id === mid);
       if (!mission || !Number.isInteger(ans) || ans < 0 || ans >= mission.options.length) return bad('Jawaban tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[mid]) return bad('Jawab soal ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(mid, ans === mission.correctIndex, mission.correctIndex, mission.explanation, 0, mission) });
+      }
       if (answered[mid]) return json({ already: true, correct: answered[mid].correct, score, correct_count: correctCount, wrong_count: wrongCount });
       const ok = ans === mission.correctIndex;
       answered[mid] = { answerIndex: ans, correct: ok };
       if (ok) { score += mission.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: mid, correct: ok, correctIndex: mission.correctIndex, explanation: mission.explanation, pointsEarned: ok ? mission.points : 0 };
+      feedback = umpanBalik(mid, ok, mission.correctIndex, mission.explanation, mission.points, mission);
     } else if (b.type === 'sort') {
       const itemId = clip(b.itemId, 32);
       const catIdx = Number(b.categoryIndex);
@@ -1271,11 +1335,15 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const catCount = fromCampaign ? fromCampaign.catCount : Array.isArray(cfg.sortCategories) ? cfg.sortCategories.length : 0;
       const item = fromCampaign ? fromCampaign.item : sortItems.find(it => it.id === itemId);
       if (!item || !Number.isInteger(catIdx) || catIdx < 0 || catIdx >= Math.max(2, catCount)) return bad('Pengelompokan tidak valid.');
+      if (b.ulang === true) {
+        if (!answered[itemId]) return bad('Kelompokkan kartu ini dulu.');
+        return json({ already: true, score, correct_count: correctCount, wrong_count: wrongCount, missions_done: Object.keys(answered).length, missions_total: totalTasks, feedback: umpanBalik(itemId, catIdx === item.categoryIndex, item.categoryIndex, item.explanation, 0) });
+      }
       if (answered[itemId]) return json({ already: true, correct: answered[itemId].correct, score, correct_count: correctCount, wrong_count: wrongCount });
       const ok = catIdx === item.categoryIndex;
       answered[itemId] = { answerIndex: catIdx, correct: ok };
       if (ok) { score += item.points; correctCount += 1; } else { wrongCount += 1; }
-      feedback = { missionId: itemId, correct: ok, correctIndex: item.categoryIndex, explanation: item.explanation, pointsEarned: ok ? item.points : 0 };
+      feedback = umpanBalik(itemId, ok, item.categoryIndex, item.explanation, item.points);
     } else if (b.type === 'star') {
       const starCount = Math.max(0, Math.min(cfg.stars.length, Math.round(Number(b.starsCount) || 0)));
       if (starCount > starsCollected) {
@@ -1419,6 +1487,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
     if (!link) return json({ error: 'notfound', detail: 'Tautan tidak ditemukan.' }, 404);
     if (seg[2] === 'close' && method === 'POST') {
       await env.DB.prepare("UPDATE edu_game_links SET status = 'closed', closed_at = COALESCE(closed_at, ?) WHERE id = ?").bind(nowIso(), String(link.id)).run();
+      linkCache.delete(String(link.id));
       return json({ ok: true, status: 'closed' });
     }
     if (seg[2] === 'rotate' && method === 'POST') {
@@ -1429,6 +1498,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       const token = rid(32);
       await env.DB.prepare('UPDATE edu_game_links SET token_hash = ?, token_hint = ?, rotated_at = ?, config_snapshot = ?, title = ? WHERE id = ?')
         .bind(await sha256(token), token.slice(0, 4) + '…', nowIso(), snapshot, game ? String(game.title) : String(link.title), String(link.id)).run();
+      linkCache.delete(String(link.id));
       return json({ ok: true, token, expires_at: String(link.expires_at) });
     }
     if (seg[2] === 'report' && method === 'GET') {

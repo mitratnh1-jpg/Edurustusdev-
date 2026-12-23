@@ -42,7 +42,7 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 ### Knowledge Racing
 - Satu mode: Knowledge Racing (3 gerbang soal per putaran, 9 soal per balapan). Gerbang dipicu oleh jarak tempuh, jadi soal edukasi tidak bisa dilewati. Free Racing (tanpa soal) sudah dihapus.
 - Mesin balap tidak tahu isi soal. Saat melewati gerbang, scene membekukan seluruh simulasi (waktu balap berhenti) dan mengirim event `learning:challenge`. React menampilkan `KnowledgePanel`, lalu memanggil `resolveChallenge`.
-- Jawaban memakai kontrak yang sama dengan Quiz Racing: `onSubmitAnswer` bila ada (validasi server), kalau tidak dinilai lokal. `recordQuestionAttempt` dan `awardXpOnce` (kunci `s:kart-gate:<gameId>:<soal>` dan `s:kart-finish:<gameId>`) memastikan XP tidak dobel. Tidak ada sistem XP baru.
+- Jawaban memakai kontrak yang sama dengan Quiz Racing: `onSubmitAnswer` bila ada (validasi server), kalau tidak dinilai lokal. `recordQuestionAttempt` dan `awardXpOnce` (kunci `s:kart-gate:<gameId>:<soal>` dan `s:kart-finish:<gameId>`) memastikan XP tidak dobel. Tidak ada sistem XP baru. Nilai XP dan alur bantuan belajar mengikuti `docs/ATURAN-BELAJAR.md`.
 - Benar: energi turbo plus boost. Salah: `RecoveryChallengePanel` yang sudah ada (kecuali mode latihan), berhasil pulih memberi boost pemulihan, gagal atau dilewati memperlambat 1,2 dtk.
 - `onProgress` dipanggil setiap jawaban dan `onComplete` sekali saat finis, dengan `EngineSnapshot` lewat `learning/ProgressAdapter.ts`.
 - Tanpa prop `game`, prototipe memakai 6 soal contoh umum (`learning/sampleMissions.ts`).

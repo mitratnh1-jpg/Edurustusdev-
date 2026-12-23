@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, X } from 'lucide-react';
-import { getMasteryState, recordQuestionAttempt, awardXpOnce, XP_RULES } from '../../../masteryEngine';
+import { ArrowRight, Check, X } from 'lucide-react';
+import { getMasteryState, recordQuestionAttempt } from '../../../masteryEngine';
 import { RecoveryChallengePanel } from '../../../components/RecoveryChallengePanel';
 import { gradeLocal } from '../learning/QuestionAdapter';
 import type { ChallengeOutcome } from '../core/GameEvents';
@@ -11,7 +11,7 @@ interface Props {
   mission: Mission;
   allMissions: Mission[];
   gateLabel: string;
-  onSubmitAnswer?: (missionId: string, answerIndex: number) => Promise<AnswerFeedback>;
+  onSubmitAnswer?: (missionId: string, answerIndex: number, ulang?: boolean) => Promise<AnswerFeedback>;
   onAnswered: (correct: boolean, points: number) => void;
   onDone: (outcome: ChallengeOutcome) => void;
 }
@@ -50,8 +50,7 @@ export function KnowledgePanel({ gameId, mission, allMissions, gateLabel, onSubm
       const g = gradeLocal(mission, idx);
       res = { missionId: mission.id, correct: g.correct, correctIndex: g.correctIndex, explanation: mission.explanation || '', pointsEarned: g.correct ? mission.points : 0 };
     }
-    recordQuestionAttempt({ gameId, questionId: mission.id, category: mission.category || mission.title, correct: res.correct });
-    if (res.correct) awardXpOnce(`s:kart-gate:${gameId}:${mission.id}`, 'skill', XP_RULES.racingGateSkill);
+    recordQuestionAttempt({ gameId, questionId: mission.id, category: mission.category || mission.title, correct: res.correct, remedial: res.remedial || mission, pilihan: idx });
     setFeedback(res);
     onAnswered(res.correct, res.pointsEarned);
   }
@@ -69,8 +68,8 @@ export function KnowledgePanel({ gameId, mission, allMissions, gateLabel, onSubm
         gameId={gameId}
         missedMission={mission}
         allMissions={allMissions}
-        apiMode={Boolean(onSubmitAnswer)}
-        contextLabel={`Recovery Zone · ${gateLabel}`}
+        periksaUlang={onSubmitAnswer ? (id, i) => onSubmitAnswer(id, i, true) : undefined}
+        contextLabel={`Turbo ditahan · ${gateLabel}`}
         onRecovered={() => onDone('recovered')}
         onCancel={() => onDone('wrong')}
       />
@@ -93,12 +92,12 @@ export function KnowledgePanel({ gameId, mission, allMissions, gateLabel, onSubm
           {mission.options.map((o, i) => {
             let tone = 'border-[#e5e0da] bg-white';
             if (feedback) {
-              if (i === feedback.correctIndex) tone = 'border-emerald-600 bg-emerald-50';
-              else if (i === picked) tone = 'border-red-600 bg-red-50';
+              if (i === picked) tone = feedback.correct ? 'border-emerald-600 bg-emerald-50' : 'border-amber-600 bg-amber-50';
             } else if (i === picked) tone = 'border-[#0369a1] bg-sky-50';
             return (
-              <button key={i} type="button" disabled={!!feedback || busy} onClick={() => choose(i)} className={`w-full text-left rounded-xl border-2 px-3 py-2.5 text-sm font-semibold text-[#080b14] break-words ${tone}`}>
-                {o}
+              <button key={i} type="button" disabled={!!feedback || busy} onClick={() => choose(i)} className={`w-full text-left rounded-xl border-2 px-3 py-2.5 text-sm font-semibold text-[#080b14] flex items-center justify-between gap-2 ${tone}`}>
+                <span className="min-w-0 break-words">{o}</span>
+                {feedback && i === picked && (feedback.correct ? <Check className="w-4 h-4 shrink-0" aria-label="Benar" /> : <X className="w-4 h-4 shrink-0" aria-label="Belum tepat" />)}
               </button>
             );
           })}
@@ -106,13 +105,13 @@ export function KnowledgePanel({ gameId, mission, allMissions, gateLabel, onSubm
         {error && <p className="text-xs font-semibold text-red-700">{error}</p>}
         {feedback && (
           <div className={`rounded-xl p-3 text-sm ${feedback.correct ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}>
-            <p className="font-black">{feedback.correct ? 'Benar! Turbo menunggu.' : 'Belum tepat.'}</p>
-            {feedback.explanation && <p className="mt-1 text-xs leading-relaxed">{feedback.explanation}</p>}
+            <p className="font-black">{feedback.correct ? 'Benar! Turbo menunggu.' : 'Belum tepat. Mari periksa konsep dasarnya.'}</p>
+            {feedback.correct && feedback.explanation && <p className="mt-1 text-xs leading-relaxed">{feedback.explanation}</p>}
           </div>
         )}
         {feedback && (
           <button type="button" className="gs-btn-primary w-full px-4 py-2.5 text-sm inline-flex items-center justify-center gap-1" onClick={next}>
-            {feedback.correct ? 'Lanjut balapan' : 'Lanjut'}
+            {feedback.correct || getMasteryState().practiceMode ? 'Lanjut balapan' : 'Periksa konsep dasar'}
             <ArrowRight className="w-4 h-4" />
           </button>
         )}

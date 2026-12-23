@@ -68,6 +68,7 @@ import {
   recordQuestionAttempt,
   XP_RULES,
 } from '../masteryEngine';
+import { bacaRemedial } from '../remedial';
 import { DualXpBadge, useMasteryState } from './MasteryBadges';
 import { AdaptiveReviewModal } from './AdaptiveReviewModal';
 import { RecoveryChallengePanel } from './RecoveryChallengePanel';
@@ -84,7 +85,7 @@ interface MysteryEscapeGameProps {
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
   onToggleMute: () => void;
   onAvatarChange?: (avatar: AvatarId) => void;
-  onSubmitAnswer?: (missionId: string, answerIndex: number) => Promise<AnswerFeedback>;
+  onSubmitAnswer?: (missionId: string, answerIndex: number, ulang?: boolean) => Promise<AnswerFeedback>;
   onProgress?: (snap: EngineSnapshot) => void;
   onComplete: (snap: EngineSnapshot, maxScore: number) => void;
   onExit: () => void;
@@ -481,7 +482,7 @@ export function MysteryEscapeGame({
   elapsedRef.current = elapsedSec;
   const [paused, setPaused] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [outOfLives, setOutOfLives] = useState(false);
+  const [energi, setEnergi] = useState(maxLives);
   const [nearbyTarget, setNearbyTarget] = useState<NearbyTarget | null>(null);
   const [storyMsg, setStoryMsg] = useState('');
   const storyTimerRef = useRef<number | null>(null);
@@ -536,7 +537,6 @@ export function MysteryEscapeGame({
     : 0;
   const roomRemainingCount = Math.max(0, (currentRoom?.missions.length || 0) - roomDoneCount);
   const roomUnlocked = Boolean(currentRoom && roomDoneCount >= currentRoom.missions.length);
-  const livesLeft = Math.max(0, maxLives - wrongCount);
   const maxScore = maxScoreOfGame(game.config);
   const masteredCount = useMemo(
     () =>
@@ -585,7 +585,6 @@ export function MysteryEscapeGame({
     recoveryMission,
     reviewActive: reviewCandidates.length > 0,
     finished,
-    outOfLives,
     avatarId,
     objectPositions,
     hiddenProps,
@@ -604,7 +603,6 @@ export function MysteryEscapeGame({
     recoveryMission,
     reviewActive: reviewCandidates.length > 0,
     finished,
-    outOfLives,
     avatarId,
     objectPositions,
     hiddenProps,
@@ -1250,8 +1248,7 @@ export function MysteryEscapeGame({
       const px = w * playerXRef.current;
       const scale = Math.max(1.05, Math.min(1.68, h / 460));
       let pose: CharacterPose = 'idle';
-      if (st.outOfLives) pose = 'defeat';
-      else if (st.finished || (reactionRef.current.pose === 'celebrate' && reactionRef.current.until > nowMs)) pose = 'celebrate';
+      if (st.finished || (reactionRef.current.pose === 'celebrate' && reactionRef.current.until > nowMs)) pose = 'celebrate';
       else if (reactionRef.current.pose === 'hurt' && reactionRef.current.until > nowMs) pose = 'hurt';
       else if (reactionRef.current.pose === 'interact' && reactionRef.current.until > nowMs) pose = 'interact';
       else if (st.activeMission || st.recoveryMission) pose = 'think';
@@ -1395,17 +1392,13 @@ export function MysteryEscapeGame({
     };
   }, [rooms, biome.platformTop, allowRestart, diffProfile.mysteryEscape.moveSpeedMult]);
 
-  function finishGame(nextScore: number, nextCorrect: number, nextWrong: number, nextDone: number, failed = false) {
+  function finishGame(nextScore: number, nextCorrect: number, nextWrong: number, nextDone: number) {
     if (completedRef.current) return;
     completedRef.current = true;
     setFinished(true);
-    setOutOfLives(failed);
-    if (failed) sound.scream(0.9);
-    else {
-      sound.win();
-      sound.cheer();
-    }
-    if (!failed) awardXpOnce(`s:esc-finish:${game.id}`, 'skill', XP_RULES.areaComplete);
+    sound.win();
+    sound.cheer();
+    awardXpOnce(`s:esc-finish:${game.id}`, 'skill', XP_RULES.misiSelesai);
     const snap: EngineSnapshot = {
       score: nextScore,
       stars: nextCorrect,
@@ -1431,6 +1424,10 @@ export function MysteryEscapeGame({
     sound.open();
     setRoomBriefingOpen(false);
     setShowJournal(false);
+    if (bacaRemedial(game.id, m.id) && !getMasteryState().practiceMode) {
+      setRecoveryMission(m);
+      return;
+    }
     setActiveMission(m);
     setActiveProfile(profile);
     setSeqProgress(0);
@@ -1452,7 +1449,6 @@ export function MysteryEscapeGame({
     vibrate(12);
     setRoomChainScanned(prev => ({ ...prev, [prevRoomIndex]: true }));
     setInventory(prev => (prev.some(it => it.roomIndex === prevRoomIndex) ? prev : [...prev, generated]));
-    awardXpOnce(`s:esc-chain-scan:${game.id}:${prevRoomIndex}`, 'skill', 10);
     showStory(`Pemindaian arsip memulihkan ${generated.name} (${generated.chainCode}) dari Ruang ${prevRoomIndex + 1}!`);
   }
 
@@ -1466,9 +1462,9 @@ export function MysteryEscapeGame({
       setInventory(prev => (prev.some(it => it.id === hp.rewardItem!.id) ? prev : [...prev, hp.rewardItem!]));
       setRecentCollectedId(hp.rewardItem.id);
       window.setTimeout(() => setRecentCollectedId(cur => (cur === hp.rewardItem!.id ? null : cur)), 900);
-      awardXpOnce(`s:esc-item:${game.id}:${hp.id}`, 'skill', hp.bonusXp);
+      const xpBenda = awardXpOnce(`s:esc-item:${game.id}:${hp.id}`, 'skill', XP_RULES.rahasiaEdukatif).skillDelta;
       reactionRef.current = { pose: 'interact', until: performance.now() + 750 };
-      spawnFxBurst(hp.normX, 'collect', `+${hp.bonusXp} SK`);
+      spawnFxBurst(hp.normX, 'collect', xpBenda > 0 ? `+${xpBenda} XP` : 'Ditemukan');
       showStory(hp.clueText);
       return;
     }
@@ -1489,18 +1485,13 @@ export function MysteryEscapeGame({
       if (hp.requiresPrevRoomIndex !== undefined && !hasPrevChain) {
         scanPreviousRoomChain(hp.requiresPrevRoomIndex);
       }
-      const extraChainXp = hp.requiresPrevRoomIndex !== undefined && hasPrevChain ? 10 : 0;
       sound.combo(2);
       vibrate(18);
       setCollectedPropIds(prev => ({ ...prev, [hp.id]: true }));
-      awardXpOnce(`s:esc-secret:${game.id}:${hp.id}`, 'skill', hp.bonusXp + extraChainXp);
+      const xpRahasia = awardXpOnce(`s:esc-secret:${game.id}:${hp.id}`, 'skill', XP_RULES.rahasiaEdukatif).skillDelta;
       reactionRef.current = { pose: 'celebrate', until: performance.now() + 1100 };
-      spawnFxBurst(hp.normX, 'success', `+${hp.bonusXp + extraChainXp} SK`);
-      showStory(
-        extraChainXp > 0
-          ? `${hp.clueText} (+${extraChainXp} SK Bonus Rantai Antar Ruang)`
-          : hp.clueText,
-      );
+      spawnFxBurst(hp.normX, 'success', xpRahasia > 0 ? `+${xpRahasia} XP` : 'Terbuka');
+      showStory(hp.clueText);
     }
   }
 
@@ -1511,7 +1502,7 @@ export function MysteryEscapeGame({
       playerXRef.current = 0.09;
       targetXRef.current = null;
     } else {
-      finishGame(score, correctCount, wrongCount, doneCount, false);
+      finishGame(score, correctCount, wrongCount, doneCount);
     }
   }
 
@@ -1601,11 +1592,13 @@ export function MysteryEscapeGame({
           category: activeMission.category || activeMission.title,
           correct: res.correct,
           hintLevel,
+          remedial: res.remedial,
+          pilihan: idx,
         });
         if (res.correct) {
-          awardXpOnce(`s:esc-clue:${game.id}:${activeMission.id}`, 'skill', XP_RULES.puzzleComplete);
           spawnFxBurst(missionNormX, 'success', 'Kunci Aktif!');
         } else {
+          setEnergi(e => Math.max(0, e - 1));
           propShakeRef.current[activeMission.id] = performance.now();
           setModalShakeKey(k => k + 1);
           spawnFxBurst(missionNormX, 'fail', 'Terkunci');
@@ -1644,11 +1637,13 @@ export function MysteryEscapeGame({
       category: activeMission.category || activeMission.title,
       correct: ok,
       hintLevel,
+      remedial: activeMission,
+      pilihan: idx,
     });
     if (ok) {
-      awardXpOnce(`s:esc-clue:${game.id}:${activeMission.id}`, 'skill', XP_RULES.puzzleComplete);
       spawnFxBurst(missionNormX, 'success', 'Kunci Aktif!');
     } else {
+      setEnergi(e => Math.max(0, e - 1));
       propShakeRef.current[activeMission.id] = performance.now();
       setModalShakeKey(k => k + 1);
       spawnFxBurst(missionNormX, 'fail', 'Belum Tepat');
@@ -1673,7 +1668,7 @@ export function MysteryEscapeGame({
 
   function retryMissionLocal() {
     if (!activeMission) return;
-    if (!getMasteryState().practiceMode) {
+    if (!getMasteryState().practiceMode || energi <= 0) {
       const m = activeMission;
       setActiveMission(null);
       setActiveProfile(null);
@@ -1685,14 +1680,6 @@ export function MysteryEscapeGame({
     }
     const nextWrong = wrongCount + 1;
     setWrongCount(nextWrong);
-    if (nextWrong >= maxLives) {
-      setActiveMission(null);
-      setActiveProfile(null);
-      setPickedIndex(null);
-      setFeedback(null);
-      finishGame(score, correctCount, nextWrong, doneCount, true);
-      return;
-    }
     setPickedIndex(null);
     setFeedback(null);
     setSubmitError('');
@@ -1700,7 +1687,7 @@ export function MysteryEscapeGame({
 
   function continueAfterMission() {
     if (!activeMission || !feedback) return;
-    if (!feedback.correct && !getMasteryState().practiceMode && !allowRestart) {
+    if (!feedback.correct && !allowRestart && (!getMasteryState().practiceMode || energi <= 0)) {
       const m = activeMission;
       setActiveMission(null);
       setActiveProfile(null);
@@ -1716,11 +1703,7 @@ export function MysteryEscapeGame({
       setActiveProfile(null);
       setPickedIndex(null);
       setFeedback(null);
-      if (nextWrong >= maxLives) {
-        finishGame(score, correctCount, nextWrong, doneCount, true);
-      } else {
-        showStory(`Mekanisme belum terbuka! Kesempatan tersisa ${Math.max(0, maxLives - nextWrong)}.`);
-      }
+      showStory('Mekanisme masih tertahan. Buka lagi kapan saja untuk memeriksa konsep dasarnya.');
       return;
     }
 
@@ -1767,10 +1750,6 @@ export function MysteryEscapeGame({
       status: 'playing',
     };
     onProgress?.(snap);
-
-    if (nextWrong >= maxLives) {
-      finishGame(nextScore, nextCorrect, nextWrong, nextDone, true);
-    }
   }
 
   function setMovePointer(dir: 'left' | 'right', e: React.PointerEvent<HTMLButtonElement>) {
@@ -1887,7 +1866,7 @@ export function MysteryEscapeGame({
     setElapsedSec(0);
     setPaused(false);
     setFinished(false);
-    setOutOfLives(false);
+    setEnergi(maxLives);
     setActiveMission(null);
     setActiveProfile(null);
     setRecoveryMission(null);
@@ -1904,7 +1883,7 @@ export function MysteryEscapeGame({
 
   const totalAttempts = correctCount + wrongCount;
   const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 0;
-  const ratingStars = outOfLives ? 1 : accuracy >= 90 ? 3 : accuracy >= 60 ? 2 : 1;
+  const ratingStars = accuracy >= 90 ? 3 : accuracy >= 60 ? 2 : 1;
   const controlsActive = !paused && !showJournal && !activeMission && !recoveryMission && !finished;
   const sz = CTRL_SIZE[prefs.size];
 
@@ -2033,14 +2012,14 @@ export function MysteryEscapeGame({
             </span>
             <span className="inline-flex items-center gap-1 text-emerald-300">
               <Zap className="w-3.5 h-3.5" />
-              {mastery.skillXp} SK
+              {mastery.skillXp} XP keterampilan
             </span>
             <span className="hidden sm:inline-flex items-center gap-1 text-cyan-200">
-              KM {masteredCount}
+              {masteredCount} dikuasai
             </span>
             <span className="inline-flex items-center gap-1 text-rose-300">
-              <Heart className="w-3.5 h-3.5 fill-rose-300" />
-              {livesLeft}
+              <Heart className="w-3.5 h-3.5 fill-rose-300" aria-label="Energi" />
+              {energi}/{maxLives}
             </span>
             <span className="font-bold text-white/95">{diffOption.label}</span>
           </div>
@@ -2649,7 +2628,7 @@ export function MysteryEscapeGame({
                 {feedback.correct && feedback.explanation && <p className="mt-1 text-zinc-700">{feedback.explanation}</p>}
                 {!feedback.correct && (
                   <p className="mt-1 text-xs text-amber-900">
-                    Selesaikan pemulihan konsep untuk menemukan kembali logika kodenya.
+                    Mari periksa konsep dasarnya. Energi penyelidikan pulih setelah kamu menyelesaikannya.
                   </p>
                 )}
               </div>
@@ -2674,12 +2653,12 @@ export function MysteryEscapeGame({
                     Tutup
                   </button>
                   <button type="button" onClick={retryMissionLocal} className="gs-btn-primary min-h-[44px] px-5 py-2 text-sm">
-                    {getMasteryState().practiceMode ? 'Coba lagi' : 'Mulai Pemulihan'}
+                    {getMasteryState().practiceMode ? 'Coba lagi' : 'Periksa konsep dasar'}
                   </button>
                 </>
               ) : (
                 <button type="button" onClick={continueAfterMission} className="gs-btn-primary min-h-[44px] px-5 py-2 text-sm">
-                  {feedback.correct ? 'Lanjutkan' : 'Mulai Pemulihan'}
+                  {feedback.correct ? 'Lanjutkan' : 'Periksa konsep dasar'}
                 </button>
               )}
             </div>
@@ -2769,7 +2748,7 @@ export function MysteryEscapeGame({
               ))}
             </div>
             <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-emerald-700">
-              {outOfLives ? 'Kesempatan habis' : 'Berhasil keluar dari ruangan!'}
+              Berhasil keluar dari ruangan!
             </p>
             <h3 className="mt-1 text-2xl font-extrabold text-[#080b14]">{game.title}</h3>
             <p className="mt-0.5 text-sm text-zinc-600">{playerName}</p>
@@ -2893,12 +2872,13 @@ export function MysteryEscapeGame({
           gameId={game.id}
           missedMission={recoveryMission}
           allMissions={game.config.missions}
-          apiMode={Boolean(onSubmitAnswer)}
-          contextLabel={`Mekanisme Terkunci · ${recoveryMission.title}`}
+          periksaUlang={onSubmitAnswer ? (id, i) => onSubmitAnswer(id, i, true) : undefined}
+          contextLabel={`Mekanisme ditahan · ${recoveryMission.title}`}
           onRecovered={() => {
             const m = recoveryMission;
             const missionNormX = objectPositions.find(o => o.mission.id === m.id)?.normX ?? 0.5;
             setRecoveryMission(null);
+            setEnergi(maxLives);
             const nextSolved = { ...solvedMap, [m.id]: allowRestart ? true : false };
             const earned = allowRestart ? Math.max(40, Math.round(m.points * diffProfile.mysteryEscape.retryMultiplier)) : 0;
             const nextScore = score + earned;
@@ -2942,7 +2922,7 @@ export function MysteryEscapeGame({
         <AdaptiveReviewModal
           gameId={game.id}
           candidates={reviewCandidates}
-          apiMode={Boolean(onSubmitAnswer)}
+          periksaUlang={onSubmitAnswer ? (id, i) => onSubmitAnswer(id, i, true) : undefined}
           title="Pos Review Adaptif Antar Ruang"
           subtitle="Ulas kembali soal yang sempat keliru di ruangan ini sebelum melangkah ke gerbang berikutnya."
           onComplete={() => {

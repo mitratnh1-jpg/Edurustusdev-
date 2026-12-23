@@ -358,7 +358,7 @@ func _adegan_banjir() -> void:
 func _tamatkan() -> void:
 	sibuk = true
 	air_naik = false
-	petualangan.tambah_xp(XP_MISI, kunci_misi("gua", 4))
+	petualangan.tambah_xp(0, kunci_misi("gua", 4))
 	pemain.pengali_laju = 1.0
 	pemain.terkunci = true
 	pemain.velocity = Vector3.ZERO

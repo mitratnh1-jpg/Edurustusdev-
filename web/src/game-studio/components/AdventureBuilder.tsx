@@ -28,6 +28,8 @@ import {
 } from '../campaign';
 import { makeId } from '../storage';
 import { GENRE_CATALOG, VEHICLE_OPTIONS } from '../templates';
+import { rapikanMisiRemedial } from '../remedial';
+import { BantuanBelajarEditor } from './BantuanBelajarEditor';
 import type {
   CampaignConfig,
   CampaignWorld,
@@ -134,7 +136,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
         theme: firstWorld?.gameTheme || 'hutan',
         worldWidth: 2400,
         missions: missions.map((m, i) => ({
-          ...m,
+          ...rapikanMisiRemedial(m),
           id: m.id || `q${i + 1}`,
           title: m.title.trim() || `Soal ${i + 1}`,
           prompt: m.prompt.trim() || `Pertanyaan ${i + 1}`,
@@ -884,6 +886,7 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
                       </div>
                     ))}
                   </div>
+                  <BantuanBelajarEditor misi={m} onUbah={patch => setMissions(prev => prev.map((x, xi) => (xi === i ? { ...x, ...patch } : x)))} />
                 </div>
               ))}
             </div>

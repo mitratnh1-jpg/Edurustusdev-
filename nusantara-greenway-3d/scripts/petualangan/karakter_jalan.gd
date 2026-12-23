@@ -4,7 +4,6 @@ extends CharacterBody3D
 signal mendarat(kuat: float)
 signal melangkah
 
-const FOLDER := "res://assets/models/rapat/"
 const SKALA := 0.9
 const LARI := 6.2
 const PERCEPATAN := 26.0
@@ -13,13 +12,8 @@ const GRAVITASI := 24.0
 const LOMPAT := 8.2
 const TOLERANSI_TEPI := 0.12
 const SIMPAN_LOMPAT := 0.14
-const PINGGUL := 0.56
+const PINGGUL_DUDUK := 0.44
 const MASKER_PIJAK := 1 | (1 << 5) | (1 << 7)
-const LUTUT := -0.27
-const SIKU := -0.24
-const TUMIT := Vector3(0, -0.56, -0.09)
-const JARI_KAKI := Vector3(0, -0.56, 0.17)
-const JARAK_KAKI := 0.12
 const PEKAT_BAYANGAN := 0.6
 const TANGAN_KANAN := 0
 const LAMA_GERAK := {"salam": 1.9, "tunjuk": 2.6, "tersandung": 0.85}
@@ -33,17 +27,11 @@ var pengali_laju := 1.0
 var arah_paksa := Vector3.ZERO
 var batas: Callable
 var visual: Node3D
-var model: Node3D
-var badan: Node3D
-var lengan: Array[Node3D] = []
-var kaki: Array[Node3D] = []
-var dasar: Dictionary = {}
-var wajah := WajahRutu.new()
+var tubuh: TubuhMurid
+var wajah := WajahMurid.new()
 var ekspresi := "santai"
 var hadap := 0.0
 var fase := 0.0
-var bahan_kaki: Array[ShaderMaterial] = []
-var bahan_lengan: Array[ShaderMaterial] = []
 var sudut_kaki: Array[float] = [0.0, 0.0]
 var sudut_lutut: Array[float] = [0.0, 0.0]
 var sudut_lengan: Array[float] = [0.0, 0.0]
@@ -94,10 +82,7 @@ func _init(id := "rutu") -> void:
 	sheet = id
 
 static func tersedia(id: String) -> bool:
-	return DaftarKarakter.ada(id) and ResourceLoader.exists(_jalur(id))
-
-static func _jalur(id: String) -> String:
-	return FOLDER + str(DaftarKarakter.ambil(id, "berdiri")) + ".scn"
+	return DaftarKarakter.ada(id) and ResourceLoader.exists(TubuhMurid.jalur(id))
 
 func _ready() -> void:
 	collision_layer = 0
@@ -119,31 +104,10 @@ func _ready() -> void:
 	add_child(visual)
 	mendarat.connect(_saat_mendarat)
 	if tersedia(sheet):
-		var paket: PackedScene = load(_jalur(sheet))
-		model = paket.instantiate()
-		var bayang := model.get_node_or_null("Bayang")
-		if bayang != null:
-			model.remove_child(bayang)
-			bayang.free()
-		model.scale = Vector3.ONE * SKALA
-		model.position = Vector3(0, 0, 0.22 * SKALA)
-		visual.add_child(model)
-		badan = model.find_child("DR_Body", true, false) as Node3D
-		for n in ["DR_Arm_L", "DR_Arm_R"]:
-			var b := model.find_child(n, true, false) as Node3D
-			if b != null:
-				lengan.append(b)
-		for n in ["DR_Leg_L", "DR_Leg_R"]:
-			var b := model.find_child(n, true, false) as Node3D
-			if b != null:
-				kaki.append(b)
-		for b: Node3D in [badan] + lengan + kaki:
-			if b != null:
-				dasar[b] = b.transform
-		wajah.siapkan(model)
-		for mi in model.find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_siapkan_sendi()
+		tubuh = TubuhMurid.buat(sheet)
+		tubuh.scale = Vector3.ONE * SKALA
+		visual.add_child(tubuh)
+		wajah.siapkan(tubuh)
 	_bangun_bayangan()
 	posisi_aman = global_position
 	pos_lalu = global_position
@@ -151,17 +115,6 @@ func _ready() -> void:
 	hadap_lalu = hadap
 	hadap_kini = hadap
 	visual.global_transform = Transform3D(Basis(Vector3.UP, hadap), global_position)
-
-func _siapkan_sendi() -> void:
-	for pasangan in [[kaki, bahan_kaki, LUTUT], [lengan, bahan_lengan, SIKU]]:
-		for b: Node3D in pasangan[0]:
-			var mi := b as MeshInstance3D
-			var bhn: ShaderMaterial = null
-			if mi != null and mi.mesh.surface_get_material(0) is ShaderMaterial:
-				bhn = mi.mesh.surface_get_material(0).duplicate() as ShaderMaterial
-				bhn.set_shader_parameter("sendi_y", float(pasangan[2]))
-				mi.set_surface_override_material(0, bhn)
-			(pasangan[1] as Array).append(bhn)
 
 func _bangun_bayangan() -> void:
 	bayangan = MeshInstance3D.new()
@@ -174,6 +127,7 @@ func _bangun_bayangan() -> void:
 	add_child(bayangan)
 
 func tempatkan(pos: Vector3, arah: float) -> void:
+	tumpangan = null
 	global_position = pos
 	hadap = arah
 	velocity = Vector3.ZERO
@@ -208,6 +162,8 @@ func lakukan(nama: String, ke := Vector3.INF) -> void:
 		return
 	gerak = nama
 	waktu_gerak = 0.0
+	if nama == "tersandung" and tubuh != null:
+		tubuh.sentak(1.0)
 	arah_gerak = Vector3.ZERO
 	if ke != Vector3.INF:
 		var d := ke - global_position
@@ -235,9 +191,9 @@ func _gerak_lengan(i: int, kuat: float) -> void:
 	match gerak:
 		"salam":
 			if i == TANGAN_KANAN:
-				sudut = -0.55
+				sudut = -0.35
 				siku = -0.15
-				buka = 2.5 + sin(waktu_gerak * 11.0) * 0.26
+				buka = 1.62 + sin(waktu_gerak * 11.0) * 0.24
 		"tunjuk":
 			if i == TANGAN_KANAN:
 				sudut = -1.5
@@ -325,14 +281,14 @@ func _sela_telapak(i: int, pos: Vector3, b: Basis) -> float:
 	if sinar_kaki == null:
 		sinar_kaki = PhysicsRayQueryParameters3D.create(pos, pos, MASKER_PIJAK, [get_rid()])
 	var sela := INF
-	for titik: Vector3 in [TUMIT, JARI_KAKI]:
+	for titik: Vector3 in [tubuh.tumit, tubuh.jari]:
 		var l := _letak_telapak(i, titik)
-		var p := pos + b * Vector3((-JARAK_KAKI if i == 0 else JARAK_KAKI) * SKALA, 0, l.y * SKALA)
+		var p := pos + b * Vector3((-tubuh.setengah_pinggul if i == 0 else tubuh.setengah_pinggul) * SKALA, 0, l.y * SKALA)
 		sinar_kaki.from = p + Vector3.UP * 0.8
 		sinar_kaki.to = p + Vector3.DOWN * 0.8
 		var kena := ruang.intersect_ray(sinar_kaki)
 		if not kena.is_empty():
-			sela = minf(sela, l.x + PINGGUL - (tinggi_pijakan(kena) - pos.y) / SKALA)
+			sela = minf(sela, l.x + tubuh.pinggul - (tinggi_pijakan(kena) - pos.y) / SKALA)
 	return sela if sela < INF else _tinggi_telapak(i)
 
 func arah_maju() -> Vector3:
@@ -449,21 +405,20 @@ func _animasi_dayung(dt: float) -> void:
 	lelah = clampf(lelah - 0.02 * dt, 0.0, 1.0)
 	napas_fase += dt * TAU * lerpf(0.27, 0.45, dayung_gas)
 	var napas := sin(napas_fase)
-	var miring := lerpf(0.0, kemudi_perahu * 0.22, 1.0)
-	if badan != null:
-		var tb: Transform3D = dasar[badan]
-		var condong := 0.05 - dayung_gas * 0.08
-		badan.transform = Transform3D(Basis(Vector3(0, 0, 1), miring) * Basis(Vector3.RIGHT, condong) * tb.basis * Basis.from_scale(Vector3(1.0 + 0.012 * napas, 1.0 + 0.024 * napas, 1.0 + 0.012 * napas)), tb.origin + Vector3(0, -0.12 + getar, 0))
-	for i in kaki.size():
-		var tk: Transform3D = dasar[kaki[i]]
-		kaki[i].transform = Transform3D(Basis(Vector3.RIGHT, -1.45) * tk.basis, tk.origin)
-		_tekuk(bahan_kaki, i, 1.15)
-	for i in lengan.size():
-		var tl: Transform3D = dasar[lengan[i]]
-		var sudut := -0.55 + kemudi_perahu * 0.18 if i == 1 else -0.25 + napas * 0.03
-		var buka := 0.2 + kemudi_perahu * 0.15 if i == 1 else -0.3
-		lengan[i].transform = Transform3D(Basis(Vector3.FORWARD, buka) * Basis(Vector3.RIGHT, sudut) * tl.basis, tl.origin)
-		_tekuk(bahan_lengan, i, -0.55)
+	if tubuh == null:
+		return
+	tubuh.atur_batang(0.05 - dayung_gas * 0.08, 0.0, -kemudi_perahu * 0.22, PINGGUL_DUDUK - tubuh.pinggul + getar, Vector3(1.0 + 0.012 * napas, 1.0 + 0.024 * napas, 1.0 + 0.012 * napas))
+	for i in 2:
+		sudut_kaki[i] = -1.45
+		sudut_lutut[i] = 1.15
+		tubuh.atur_kaki(i, sudut_kaki[i], sudut_lutut[i], 0.1)
+		if i == TANGAN_KANAN:
+			tubuh.atur_lengan(i, -0.55 + napas * 0.03, -0.55, -0.1)
+		else:
+			tubuh.atur_lengan(i, -0.55 + kemudi_perahu * 0.18, -0.55, 0.2 + kemudi_perahu * 0.15)
+	tubuh.genggam(0.5)
+	tubuh.atur_rok(sudut_kaki, sudut_lutut)
+	tubuh.atur_kain(dt, Vector2(kemudi_perahu * 0.3, 0.15 + dayung_gas * 0.6 + sin(fase_dayung * 0.5) * 0.12 * dayung_gas))
 	wajah.bebas_toleh = dayung_gas < 0.1
 	wajah.perbarui(dt, _pilih_ekspresi(dt, dayung_gas * 0.75, false), 0.0, 0.0)
 
@@ -472,22 +427,20 @@ func animasi_manual(dt: float, udara: bool) -> void:
 	_animasi(dt)
 	paksa_udara = false
 
-func _tekuk(daftar: Array[ShaderMaterial], i: int, sudut: float) -> void:
-	if i < daftar.size() and daftar[i] != null:
-		daftar[i].set_shader_parameter("tekuk", sudut)
+func titik_kaki(i: int, titik: Vector3) -> Vector3:
+	var l := _letak_telapak(i, titik)
+	return visual.global_transform * (Vector3(-tubuh.setengah_pinggul if i == 0 else tubuh.setengah_pinggul, l.x + tubuh.pinggul + turun_badan, l.y) * SKALA)
 
 func _letak_telapak(i: int, titik: Vector3) -> Vector2:
-	var c := cos(sudut_kaki[i])
-	var s := sin(sudut_kaki[i])
-	var cl := cos(sudut_lutut[i])
-	var sl := sin(sudut_lutut[i])
-	var y := titik.y - LUTUT
-	var y1 := y * cl - titik.z * sl + LUTUT
-	var z1 := y * sl + titik.z * cl
-	return Vector2(y1 * c - z1 * s, y1 * s + z1 * c)
+	var m := _mata_kaki(i)
+	var p := Vector2(titik.y - tubuh.pergelangan, titik.z).rotated(m) + Vector2(tubuh.pergelangan - tubuh.lutut, 0.0)
+	return (p.rotated(sudut_lutut[i]) + Vector2(tubuh.lutut, 0.0)).rotated(sudut_kaki[i])
+
+func _mata_kaki(i: int) -> float:
+	return clampf(-(sudut_kaki[i] + sudut_lutut[i]) * 0.6, -0.35, 0.3)
 
 func _tinggi_telapak(i: int) -> float:
-	return minf(_letak_telapak(i, TUMIT).x, _letak_telapak(i, JARI_KAKI).x) + PINGGUL
+	return minf(_letak_telapak(i, tubuh.tumit).x, _letak_telapak(i, tubuh.jari).x) + tubuh.pinggul
 
 func _angkat_kaki(i: int, perlu: float) -> void:
 	var pinggul := sudut_kaki[i]
@@ -507,8 +460,6 @@ func _angkat_kaki(i: int, perlu: float) -> void:
 	sudut_lutut[i] = lutut + atas * 1.2
 
 func _pijakkan(dt: float, r: float, lari: float, udara: bool) -> void:
-	if kaki.size() < 2:
-		return
 	var tegak := absf(cos(fase))
 	var bebas := -INF
 	for i in 2:
@@ -548,6 +499,8 @@ func _pijakkan(dt: float, r: float, lari: float, udara: bool) -> void:
 			angkat_kaki[i] += masih
 
 func _animasi(dt: float) -> void:
+	if tubuh == null:
+		return
 	_majukan_gerak(dt)
 	var kuat := kuat_gerak()
 	var v := kecepatan_datar()
@@ -557,7 +510,7 @@ func _animasi(dt: float) -> void:
 	baur_udara = lerpf(baur_udara, 1.0 if udara else 0.0, 1.0 - exp(-(13.0 if udara else 18.0) * dt))
 	var ayunan := lerpf(0.42, 0.92, r) * smoothstep(0.02, 0.18, r)
 	if not udara:
-		fase += dt * v / (lerpf(0.42, 0.92, r) * PINGGUL * SKALA)
+		fase += dt * v / (lerpf(0.42, 0.92, r) * tubuh.pinggul * SKALA)
 	lelah = clampf(lelah + (r * 0.09 - 0.05) * dt, 0.0, 1.0)
 	napas_fase += dt * TAU * lerpf(0.27, 0.62, lelah)
 	var napas := sin(napas_fase) * (1.0 - r * 0.7)
@@ -577,7 +530,7 @@ func _animasi(dt: float) -> void:
 	miring_belok = lerpf(miring_belok, clampf(laju_putar * 0.05, -0.2, 0.2) * r, 1.0 - exp(-7.0 * dt))
 	var naik_turun := clampf(velocity.y / LOMPAT, -1.0, 1.0) if not paksa_udara else 0.4
 	var melipat := 1.0 - absf(naik_turun)
-	for i in kaki.size():
+	for i in 2:
 		var f := fase + (0.0 if i == 0 else PI)
 		var tumpu := maxf(cos(f), 0.0)
 		var ayun := maxf(-cos(f), 0.0)
@@ -597,43 +550,35 @@ func _animasi(dt: float) -> void:
 		sudut_kaki[i] = lerpf(pinggul, up, baur_udara)
 		sudut_lutut[i] = lerpf(lutut, ul, baur_udara)
 	_pijakkan(dt, r, lari, udara)
-	var tubuh := Basis()
-	if badan != null:
-		var tb: Transform3D = dasar[badan]
-		var condong := lerpf(0.17 * r, 0.1 * naik_turun, baur_udara) + jongkok * 1.1
-		if gerak == "tersandung":
-			condong += kuat * (0.5 + sin(waktu_gerak * 14.0) * 0.12)
-		elif gerak == "salam":
-			condong += kuat * 0.06
-		var goyang := sin(napas_fase * 0.37) * 0.035 if tetap else 0.0
-		var pinggang := sin(fase) * 0.09 * r * (1.0 - baur_udara)
-		var ulur := pegas_lompat * 0.35
-		var skala := Vector3(1.0 + 0.012 * napas - ulur * 0.5, 1.0 + 0.02 * napas + ulur, 1.0 + 0.012 * napas - ulur * 0.5)
-		visual.basis = visual.basis * Basis(Vector3.FORWARD, -miring_belok)
-		tubuh = Basis(Vector3.UP, pinggang) * Basis(Vector3.FORWARD, goyang) * Basis(Vector3.RIGHT, condong) * Basis.from_scale(skala)
-		badan.transform = Transform3D(tubuh * tb.basis, tb.origin + Vector3(0, turun_badan, 0))
-	var balik := Transform3D(tubuh.inverse(), Vector3.ZERO)
-	for i in kaki.size():
-		var tk: Transform3D = dasar[kaki[i]]
-		kaki[i].transform = balik * Transform3D(Basis(Vector3.RIGHT, sudut_kaki[i]) * tk.basis, tk.origin)
-		_tekuk(bahan_kaki, i, sudut_lutut[i])
-	for i in lengan.size():
+	var condong := lerpf(0.17 * r, 0.1 * naik_turun, baur_udara) + jongkok * 1.1
+	if gerak == "tersandung":
+		condong += kuat * (0.5 + sin(waktu_gerak * 14.0) * 0.12)
+	elif gerak == "salam":
+		condong += kuat * 0.06
+	var goyang := sin(napas_fase * 0.37) * 0.035 if tetap else 0.0
+	var pinggang := sin(fase) * 0.09 * r * (1.0 - baur_udara)
+	var ulur := pegas_lompat * 0.35
+	visual.basis = visual.basis * Basis(Vector3.FORWARD, -miring_belok)
+	tubuh.atur_batang(condong, pinggang, goyang, turun_badan, Vector3(1.0 + 0.012 * napas - ulur * 0.5, 1.0 + 0.02 * napas + ulur, 1.0 + 0.012 * napas - ulur * 0.5))
+	for i in 2:
+		tubuh.atur_kaki(i, sudut_kaki[i], sudut_lutut[i], _mata_kaki(i))
+	for i in 2:
 		var f := fase + (PI if i == 0 else 0.0)
 		var tanda := 1.0 if i == TANGAN_KANAN else -1.0
 		var sudut := sin(f) * ayunan * 0.85 + napas * 0.04 * (1.0 - r) - 0.12 * r
-		var siku := -lerpf(0.12, 1.25, r) - maxf(-sin(f), 0.0) * 0.35 * r
-		var buka := (0.09 + napas * 0.025 * (1.0 - r) + 0.05 * r) * tanda
+		var siku := -lerpf(0.0, 1.05, r) - maxf(-sin(f), 0.0) * 0.35 * r
+		var buka := (-0.1 + napas * 0.025 * (1.0 - r) + 0.08 * r) * tanda
 		var us := lerpf(-0.7, -1.5, maxf(naik_turun, 0.0)) if naik_turun >= 0.0 else lerpf(-0.7, -1.15, -naik_turun)
-		var ub := (0.35 + 0.45 * maxf(-naik_turun, 0.0) + 0.15 * melipat) * tanda
+		var ub := (0.25 + 0.45 * maxf(-naik_turun, 0.0) + 0.15 * melipat) * tanda
 		sudut_lengan[i] = lerpf(sudut, us, baur_udara)
 		sudut_siku[i] = lerpf(siku, -0.6, baur_udara)
 		buka_lengan[i] = lerpf(buka, ub, baur_udara)
 		if kuat > 0.0:
 			_gerak_lengan(i, kuat)
-		var tl: Transform3D = dasar[lengan[i]]
-		var asal := tl.origin + Vector3(0, napas * 0.008, 0)
-		lengan[i].transform = Transform3D(Basis(Vector3.FORWARD, buka_lengan[i]) * Basis(Vector3.RIGHT, sudut_lengan[i]) * tl.basis, asal)
-		_tekuk(bahan_lengan, i, sudut_siku[i])
+		tubuh.atur_lengan(i, sudut_lengan[i], sudut_siku[i], buka_lengan[i])
+	tubuh.genggam(0.15 + 0.7 * r)
+	tubuh.atur_rok(sudut_kaki, sudut_lutut, baur_udara * maxf(-naik_turun, 0.0) * 0.3)
+	tubuh.atur_kain(dt, Vector2(laju_putar * 0.12, r * (0.5 + sin(fase * 2.0) * 0.35) - naik_turun * baur_udara * 0.8 - laju_pegas * 0.25))
 	wajah.bebas_toleh = tetap and diam > 1.2
 	wajah.perbarui(dt, _pilih_ekspresi(dt, r, udara), 0.0, -0.05 * r)
 

@@ -13,6 +13,7 @@ func _tulis(jalur: String, teks: String) -> void:
 	f.close()
 
 func _initialize() -> void:
+	_tulis(Petualangan.BERKAS, "{}")
 	Petualangan.mulai_baru()
 	cek(not Petualangan.muat().bisa_dilanjutkan(), "perjalanan baru mulai dari Bab 1")
 	for teks: String in ["", "{", "null", "[]", "12", "{\"babak\":null,\"xp\":null,\"koin\":\"x\",\"artefak\":null,\"karakter\":null}", "{\"babak\":\"candi\",\"xp\":-5,\"artefak\":[null,3,\"a\",\"a\"],\"karakter\":\"zz\",\"xp_sumber\":{\"a\":null}}"]:
@@ -32,8 +33,7 @@ func _initialize() -> void:
 	_tulis(Petualangan.BERKAS, "{rusak")
 	var c := Petualangan.muat()
 	cek(c.xp >= 321 and c.babak == "laut", "simpanan rusak dipulihkan dari cadangan (%d)" % c.xp)
-	cek(Petualangan.bagian(25, 0) == 25 and Petualangan.bagian(25, 1) == 12 and Petualangan.bagian(25, 9) == 3 and Petualangan.bagian(2, 5) == 2, "poin setelah petunjuk tetap ada")
 	Petualangan.mulai_baru()
-	cek(Petualangan.muat().xp == 0 and not FileAccess.file_exists(Petualangan.BERKAS_CADANGAN), "Perjalanan Baru menghapus simpanan dan cadangan")
+	cek(Petualangan.muat().babak == "balap" and Petualangan.muat().artefak.is_empty() and Petualangan.muat().xp == c.xp and not FileAccess.file_exists(Petualangan.BERKAS_CADANGAN), "Perjalanan Baru menghapus bab dan benda, poin tetap")
 	print("SELESAI gagal=%d" % gagal)
 	quit()

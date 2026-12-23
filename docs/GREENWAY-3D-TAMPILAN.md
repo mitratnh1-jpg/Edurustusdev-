@@ -48,7 +48,7 @@ Semua bahan dibuat di `scripts/track/bahan_alam.gd`. Alfa warna titik dipakai se
 ## Bentuk
 
 - `Rakit.kotak()` otomatis membulatkan sudut kotak yang sisi tertipisnya 7 cm atau lebih. Warna dengan alfa di bawah 1 menghasilkan kotak biasa, jadi alfa 0,99 dipakai bila sudutnya harus tajam.
-- `Rakit.pita_air(jalur, lebar, samping)` membuat air terjun yang mengikuti lereng. Dipakai di sawah terasering, hulu sungai, dan pulau.
+- `Rakit.pita_air(jalur, lebar, samping)` membuat pita air mengikuti jalur. Dipakai untuk air terjun dan sungai berbatu di `GunungTerjun` dan pulau.
 - `Rakit.suar_tuju()` membuat cincin dan sinar tanda tujuan yang tepinya memudar.
 - Percikan dan asap memakai `EfekBenturan.butiran()` (titik lembut yang selalu menghadap kamera), bukan kotak.
 

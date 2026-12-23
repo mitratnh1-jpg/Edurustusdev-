@@ -17,6 +17,8 @@ const CONTOH := [
 ]
 
 static func muat() -> Dictionary:
+	if TugasGuru.aktif():
+		return TugasGuru.data
 	var mentah := ""
 	if OS.has_feature("web"):
 		mentah = JedaWeb.simpanan(KUNCI_WEB)
@@ -50,6 +52,7 @@ static func urai(mentah: String) -> Dictionary:
 		if benar >= opsi.size():
 			continue
 		var butir := {"tanya": str(s.get("tanya", "")).left(300), "pilihan": opsi, "benar": benar, "penjelasan": str(s.get("penjelasan", "")).left(300)}
+		butir.merge(BantuanBelajar.rapikan(s))
 		if s.has("waktu"):
 			butir["waktu"] = clampi(int(s["waktu"]), 5, 60)
 		bersih.append(butir)

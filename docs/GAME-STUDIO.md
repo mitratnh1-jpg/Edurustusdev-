@@ -64,12 +64,12 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 ## Rancang cepat dari materi
 
 - Di Editor jalur Isi prompt (`RancangMateri.tsx`, `materiMarkdown.ts`): guru mengisi mata pelajaran, kelas, materi, dan jumlah soal, menyalin prompt AI, lalu menempel jawaban AI atau menulis Markdown sendiri dan menekan **Terapkan ke game**.
-- Format: `# Judul`, `Mapel:`, `Kelas:`, `## Soal` dengan `1. pertanyaan`, `- [x] benar`, `- [ ] pilihan`, `> Pembahasan:`, `> Petunjuk:`, serta `## Kelompok` dengan `### Nama kelompok` dan `- item` untuk Sort & Match. Parser hanya membaca teks (tag HTML dibuang, panjang dipotong, maks. 20 soal, 6 kelompok, 30 kartu) dan memberi peringatan bila format kurang tepat.
+- Format: `# Judul`, `Mapel:`, `Kelas:`, `## Soal` dengan `1. pertanyaan`, `- [x] benar`, `- [ ] pilihan`, `> Pembahasan:`, `> Petunjuk:`, bantuan belajar opsional (`> Prasyarat:`, `> Penjelasan konsep:`, `> Penguatan:`, lihat `docs/ATURAN-BELAJAR.md`), serta `## Kelompok` dengan `### Nama kelompok` dan `- item` untuk Sort & Match. Parser hanya membaca teks (tag HTML dibuang, panjang dipotong, maks. 20 soal, 6 kelompok, 30 kartu) dan memberi peringatan bila format kurang tepat.
 
 ## Petualangan Dunia dan Mystery Escape baru
 
 - Kartu **Petualangan Dunia** di Pilih Game (Free, PRO Terbatas, dan PRO; level mengikuti genre paket) menggabungkan beberapa game menjadi peta dunia: dunia, level, bintang, lencana, dan Misi Terakhir. Konfigurasinya disimpan di `config.campaign` pada `edu_games.config_json`, jadi tanpa migrasi D1. Tiap level memakai ulang game yang sudah ada (`buildLevelGameRecord`), dan progres tampilan murid ada di `localStorage`.
-- Mystery Escape kini punya lima ruang bertema, inventaris, benda tersembunyi, teka-teki, Pemulihan Konsep (jawaban salah tidak membuka kunci), XP Pengetahuan dan XP Keterampilan, karakter laki-laki atau perempuan dengan kemampuan sama, serta progres yang bertahan setelah muat ulang.
+- Mystery Escape kini punya lima ruang bertema, inventaris, benda tersembunyi, teka-teki, energi yang habis membuka bantuan belajar (bukan game over; lihat `docs/ATURAN-BELAJAR.md`), XP Pengetahuan dan XP Keterampilan, karakter laki-laki atau perempuan dengan kemampuan sama, serta progres yang bertahan setelah muat ulang.
 - Prompt AI di Rancang Cepat kini per alur game dan tegas: AI diminta membalas Markdown saja, tanpa pengantar atau penutup, dan ditutup `## Selesai`, sehingga siap salin tempel. Penguraian tetap menerima jawaban AI yang kurang patuh.
 - Nilai tautan tugas bisa dimasukkan ke kolom nilai Hadir (lihat bagian berikut).
 - Rincian: `docs/GAME-WORLD-SYSTEM.md`. Acuan standar kualitas: `docs/REFERENSI-GAME-STUDIO.md`.
@@ -102,6 +102,7 @@ Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polany
 - **Pantauan lonjakan:** laporan guru menampilkan jumlah murid masuk 10 menit dan 1 jam terakhir, dengan peringatan bila 10 menit terakhir mencapai 30 atau separuh batas tautan. Admin (`GET /api/admin/game/overview`) melihat tautan aktif, sesi 24 jam, dan tautan dengan 30 murid atau lebih dalam 10 menit.
 - **Retensi:** sesi berjalan yang lewat 3 jam ditandai `expired`; tautan yang habis masa berlaku ditutup otomatis; sesi dan tautan dihapus 180 hari setelahnya (`gameCleanup`). Hapus akun menghapus semua data Game Studio akun itu (`purgeUser`).
 - **Endpoint:** guru `GET/POST /api/game/links`, `POST /api/game/links/:id/close`, `POST /api/game/links/:id/rotate`, `GET /api/game/links/:id/report`; murid `POST /api/game/t/info`, `POST /api/game/t/start`, `POST /api/game/t/progress`.
+- **Versi Ekspedisi Nusantara 3D:** untuk game Kart Racing dan Quiz Racing (bukan kampanye), guru bisa mencentang "Buka di Ekspedisi Nusantara 3D". Tautannya sama, hanya diberi akhiran `&versi=3d`, jadi tidak ada kolom database baru. Murid tetap bisa memilih versi 2D ringan. Setelah `t/start`, `greenway3d.ts` menulis soal (tanpa kunci) dan token sesi ke `sessionStorage` (`edu.greenway.tugas`), lalu membuka game di tab yang sama. Catatan itu hilang saat tab ditutup. Alur di dalam game ada di `GREENWAY-3D-WEB.md`.
 - **Batasan yang disadari:** tautan tetap bisa diteruskan ke orang lain dan kode kelas juga bisa dibagikan; token mencegah tebakan alamat, bukan membuktikan identitas murid. Tutup atau buat ulang token bila laporan menunjukkan lonjakan yang tidak wajar.
 
 ## Jatah sesi ruang kelas dan paket sesi tambahan
@@ -127,6 +128,22 @@ Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polany
 - **Gerbang kode salah:** rute publik (`t/*`, `rooms/:kode`, `join`, `heartbeat`, `progress`, `snapshot`) mencatat setiap 404/401 dan kode akses salah lewat `RATE_LIMITER_MISS` (60 per menit per IP). Melewati batas itu, IP diblokir 60 detik (429) sebelum menyentuh D1. Ini menutup celah batas per kode ruang yang bisa dilewati dengan kode acak. Info ruang yang tidak ditemukan di-cache 20 detik di Cache API.
 - **Belum dikerjakan:** penghematan beacon kunjungan (`visit.js`, `worker/traffic.ts`).
 - **Simulasi:** `node scripts/simulasi-kelas.mjs <alamat>` memainkan satu kelas dengan 40 murid virtual terhadap server lokal (butuh ruang yang sudah dibuat guru dan dimulai; lihat kepala berkas).
+
+## Efisiensi beban server (tautan tugas)
+
+- **Satu permintaan per soal.** Tidak ada polling dan tidak ada heartbeat. Murid yang salah lalu mencoba lagi diperiksa di perangkatnya sendiri, karena kunci soal itu sudah dikirim server bersama hasil jawaban pertama.
+- **Permintaan penutup digabung.** `type: 'answer'` boleh membawa `finish: true` dan `place`; sesi selesai di permintaan yang sama bila semua soal sudah terjawab. Bila belum, `finish` diabaikan.
+- **Isi tautan di-cache 5 detik per isolate** (`linkForProgress`, maks. 500 tautan), jadi jawaban satu kelas tidak membaca konfigurasi yang sama berulang-ulang. Tutup tautan dan buat ulang token menghapus cache isolate yang menerimanya; isolate lain menyusul paling lama 5 detik.
+- **Kirim ulang aman.** Bila sambungan putus setelah jawaban terakhir tersimpan, permintaan ulang mendapat hasil yang sama, bukan 409.
+- **Pengukuran** (Worker asli dengan SQLite di memori, 40 murid, 20 soal, tanpa jawaban ulang, semua permintaan berurutan cepat sehingga cache selalu terpakai):
+
+| | Permintaan | Kueri baca | Kueri tulis |
+|---|---|---|---|
+| Sebelum | 960 | 2.040 | 1.000 |
+| Sesudah | 880 | 1.081 | 920 |
+
+  Di kelas sungguhan jawaban datang tersebar, jadi pembacaan tautan bertambah paling banyak satu per 5 detik per isolate (240 dalam 20 menit untuk satu isolate).
+- **Cara yang lebih hemat tetapi tidak dipakai:** mengirim semua jawaban sekaligus di akhir hanya butuh sekitar 3 permintaan per murid. Syaratnya kunci jawaban harus ada di peramban murid sejak awal, sehingga bisa dibaca, dan semua jawaban hilang bila HP mati sebelum selesai.
 
 ## Database & Migrasi
 

@@ -4,8 +4,6 @@ extends Node3D
 signal selesai
 
 const RADIUS_TITIK := 1.8
-const XP_TITIK := 15
-const XP_SELESAI := 60
 const EMAS := Color("fbbf24")
 const SIAN := Color("5ee6e0")
 
@@ -246,7 +244,6 @@ func periksa(i: int) -> void:
 	if s.is_empty():
 		_saat_dijawab(false)
 		return
-	panel.teks_hadiah = Istilah.pengalaman(petualangan.sisa_xp(XP_TITIK, "pulau.keping%d" % i) if petualangan != null else XP_TITIK)
 	panel.tampil(s, "Kuis Pulau · Keping %d dari 3" % (i + 1))
 
 func _saat_dijawab(benar: bool) -> void:
@@ -257,9 +254,8 @@ func _saat_dijawab(benar: bool) -> void:
 	titik[i]["selesai"] = true
 	penanda[i].visible = false
 	if petualangan != null:
-		if not panel.soal.is_empty():
-			petualangan.catat_jawaban(benar)
-		petualangan.tambah_xp(Petualangan.bagian(XP_TITIK, panel.salah_kali), "pulau.keping%d" % i)
+		petualangan.catat_panel(panel)
+		petualangan.tambah_xp(Petualangan.XP_BENDA, "pulau.keping%d" % i)
 		var keping: String = titik[i]["keping"]
 		if not petualangan.artefak.has(keping):
 			petualangan.artefak.append(keping)
@@ -344,7 +340,7 @@ func _tamatkan() -> void:
 		pemain.arah_paksa = Vector3.ZERO
 		pemain.velocity = Vector3.ZERO
 	if petualangan != null:
-		petualangan.tambah_xp(XP_SELESAI, "pulau.selesai")
+		petualangan.tambah_xp(Petualangan.XP_MISI, "pulau.selesai")
 		petualangan.capai("pulau")
 	if suara != null:
 		suara.bunyi("selesai", -4.0)

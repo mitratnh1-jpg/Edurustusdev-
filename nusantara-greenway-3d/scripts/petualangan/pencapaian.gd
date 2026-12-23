@@ -65,7 +65,8 @@ static func rapor(p: Petualangan) -> Array:
 	var soal := p.tepat + p.dibantu
 	return [
 		["Bab diselesaikan", "%d dari %d" % [bab_selesai(p), JUMLAH_BAB]],
-		[Istilah.PENGALAMAN, str(p.xp)],
+		["Tingkat", "%d · %s" % [Petualangan.tingkat(p.xp + Petualangan.xp_web()), Petualangan.nama_tingkat(Petualangan.tingkat(p.xp + Petualangan.xp_web()))]],
+		[Istilah.PENGALAMAN, str(p.xp + Petualangan.xp_web())],
 		[Istilah.PENGETAHUAN, str(p.pengetahuan())],
 		["Benda Peninggalan", "%d dari %d" % [peninggalan(p), PENINGGALAN.size()]],
 		["Misi diselesaikan", "%d dari %d" % [misi(p), MISI.size()]],

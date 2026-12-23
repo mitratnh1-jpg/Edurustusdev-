@@ -178,7 +178,7 @@ func _kamera_menu(ya: bool) -> void:
 		return
 	if kamera_menu == null:
 		kamera_menu = Camera3D.new()
-		kamera_menu.far = 900.0
+		kamera_menu.far = 1100.0
 		kamera_menu.fov = 58.0
 		add_child(kamera_menu)
 	var maju := trek.teruskan(14)
@@ -199,6 +199,7 @@ func _bersihkan_balapan() -> void:
 	_tutup_adegan_intro()
 	get_tree().paused = false
 	_bersihkan_jalan()
+	TugasGuru.balap(false)
 	for n in [kamera, hud, sentuh, race, suara, kuis]:
 		if n != null:
 			n.queue_free()
@@ -265,7 +266,7 @@ func mulai_balapan(id: String) -> void:
 	kamera = KartCamera.new()
 	add_child(kamera)
 	kamera.current = true
-	kamera.far = 600.0
+	kamera.far = 1100.0
 	kamera.ikuti(kart)
 	hud = RaceHud.new()
 	add_child(hud)
@@ -290,6 +291,8 @@ func mulai_balapan(id: String) -> void:
 		add_child(kuis)
 		kuis.siapkan(trek, race, kart, BankSoal.muat())
 		hud.kuis = kuis
+		TugasGuru.balap(true)
+		race.pemain_selesai.connect(func() -> void: TugasGuru.balap(false, race.pemain().posisi))
 	suara = AudioManager.new()
 	add_child(suara)
 	suara.ikat(kart, race, karts, tabrakan)
@@ -483,7 +486,7 @@ func mulai_petualangan(loncat := "") -> void:
 	karakter.ekspresi = "gembira"
 	kamera_jalan = KameraPerahu.new()
 	add_child(kamera_jalan)
-	kamera_jalan.far = 600.0
+	kamera_jalan.far = 1100.0
 	kamera_jalan.current = true
 	kamera_jalan.global_transform = Transform3D(Basis(), pandang).looking_at(lihat, Vector3.UP)
 	var awal_kamera := kamera_jalan.global_transform
@@ -623,7 +626,7 @@ func _saat_sampai_gerbang() -> void:
 		return
 	karakter.reaksi("gembira", 2.5)
 	rintangan.berhenti()
-	var dapat := petualangan.tambah_xp(50, "candi.gerbang")
+	var dapat := petualangan.tambah_xp(Petualangan.XP_MISI, "candi.gerbang")
 	layar.xp(petualangan.xp)
 	if suara != null:
 		suara.bunyi("gerbang", -4.0)

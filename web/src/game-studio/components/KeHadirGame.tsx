@@ -224,7 +224,7 @@ export function KeHadirGame({ linkId, title, sessions }: KeHadirGameProps) {
                 <thead>
                   <tr className="border-b border-[#e5e0da] text-left text-zinc-600">
                     <th className="py-1.5 pr-2">Nama di game</th>
-                    <th className="py-1.5 pr-2">XP</th>
+                    <th className="py-1.5 pr-2">Skor</th>
                     <th className="py-1.5 pr-2">Nilai</th>
                     <th className="py-1.5 pr-2">Murid di Hadir</th>
                     <th className="py-1.5">Nilai di Hadir</th>

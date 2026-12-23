@@ -49,7 +49,7 @@ Melewati adegan tidak melompati isinya: kamera langsung ke posisi akhir, soal te
 
 `DaftarKarakter` (`scripts/core/daftar_karakter.gd`) memuat jenjang, nama, model, data kart, dan nada suara. Dua karakter dalam satu jenjang memakai data kart yang sama, jadi tidak ada yang lebih unggul. Tiga lawan selalu berwarna kart lain.
 
-Model TARI, BAYU, dan LARAS dijelaskan di `docs/BLENDER-RUTU-KART.md`. Potret tujuh karakter dirender dari model 3D.
+Model murid dan sakelar "Kerudung murid perempuan" dijelaskan di `docs/KARAKTER-MURID.md`. Semua potret dirender dari model 3D.
 
 ## Gerak baru
 

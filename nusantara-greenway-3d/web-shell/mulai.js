@@ -5,6 +5,7 @@
 		sudahSiap: false,
 		siap: function () { gw.sudahSiap = true; },
 		menu: function (ya) { document.body.classList.toggle('menu', !!ya); },
+		catatXp: function (n) { try { if (Number(n) > Number(localStorage.getItem('edu.greenway.xp') || 0)) localStorage.setItem('edu.greenway.xp', String(Math.floor(Number(n)))); } catch (e) {} },
 		simpanan: function (kunci) { try { return localStorage.getItem(kunci) || ''; } catch (e) { return ''; } },
 		aman: function () {
 			const g = getComputedStyle(document.documentElement);
@@ -12,6 +13,82 @@
 		}
 	};
 	const asli = window.fetch.bind(window);
+	const KUNCI_TUGAS = 'edu.greenway.tugas';
+	const BATAS_KIRIM = 6000;
+	let tugas = null;
+	let balap = false;
+	let mengirim = false;
+	try { tugas = JSON.parse(sessionStorage.getItem(KUNCI_TUGAS) || 'null'); } catch (e) {}
+	if (!tugas || !/^[a-z0-9]{40}$/.test(tugas.token) || !Array.isArray(tugas.soal) || !tugas.soal.length || !tugas.dijawab) tugas = null;
+	if (tugas && /^\/tools\/game-studio\/#tugas=[a-z0-9]{32}&versi=3d$/.test(tugas.kembali)) document.getElementById('keluar').href = tugas.kembali;
+	function simpanTugas() { try { sessionStorage.setItem(KUNCI_TUGAS, JSON.stringify(tugas)); } catch (e) {} }
+	function habis(tambah) {
+		return tugas.soal.every(function (s) { return s.id === tambah || !!tugas.dijawab[s.id]; });
+	}
+	function tunda(ms) { return new Promise(function (ya) { setTimeout(ya, ms); }); }
+	function kirim(isi, sisa) {
+		const batal = new AbortController();
+		const jam = setTimeout(function () { batal.abort(); }, BATAS_KIRIM);
+		return asli('/api/game/t/progress', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tugas.token }, body: JSON.stringify(isi), signal: batal.signal, keepalive: true }).then(function (r) {
+			return r.json().then(function (d) { return { kode: r.status, data: d || {} }; });
+		}).catch(function () { return { kode: 0, data: {} }; }).then(function (h) {
+			clearTimeout(jam);
+			const ulangi = h.kode === 0 || h.kode >= 500 || (h.kode === 409 && h.data.error === 'busy');
+			return ulangi && sisa > 0 ? tunda(300 + Math.random() * 400).then(function () { return kirim(isi, sisa - 1); }) : h;
+		});
+	}
+	function catatHasil(d) {
+		delete tugas.tempat;
+		if (!d.finished_at) return;
+		tugas.hasil = { score: d.score, max_score: d.max_score, correct_count: d.correct_count, wrong_count: d.wrong_count, missions_done: d.missions_done, missions_total: d.missions_total, duration_sec: d.duration_sec, finished_at: d.finished_at };
+	}
+	function tutupTugas() {
+		if (!tugas || tugas.hasil || tugas.mati || mengirim || !habis()) return;
+		mengirim = true;
+		kirim({ type: 'finish', place: tugas.tempat }, 1).then(function (h) {
+			mengirim = false;
+			if (h.kode === 200) { catatHasil(h.data); simpanTugas(); }
+		});
+	}
+	gw.hasilTugas = '';
+	gw.tugas = function () {
+		if (!tugas) return '';
+		return JSON.stringify({
+			judul: tugas.judul,
+			mati: !!tugas.mati,
+			hasil: tugas.hasil || null,
+			soal: tugas.soal.map(function (s) { return Object.assign({ id: s.id, tanya: s.tanya, pilihan: s.pilihan, sudah: !!tugas.dijawab[s.id] }, tugas.dijawab[s.id] || {}); })
+		});
+	};
+	gw.jawabTugas = function (id, pilihan, ulang) {
+		gw.hasilTugas = '';
+		if (!tugas) return;
+		mengirim = true;
+		kirim(ulang ? { type: 'answer', missionId: id, answerIndex: pilihan, ulang: true } : { type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }, 1).then(function (h) {
+			mengirim = false;
+			const f = h.data.feedback;
+			if (h.kode === 200 && f) {
+				const tepat = f.correct === true;
+				if (tepat || !tugas.dijawab[id]) tugas.dijawab[id] = tepat ? { benar: f.correctIndex, penjelasan: f.explanation || '' } : {};
+				if (!ulang || h.data.finished_at) catatHasil(h.data);
+				simpanTugas();
+				if (h.data.already && !ulang && !tepat) return gw.jawabTugas(id, pilihan, true);
+				gw.hasilTugas = JSON.stringify({ id: id, benar: tepat ? f.correctIndex : -1, tepat: tepat, penjelasan: tepat ? f.explanation || '' : '', bantuan: f.remedial || null, hasil: tugas.hasil || null });
+				return;
+			}
+			const mati = [401, 404, 409, 410].indexOf(h.kode) >= 0 && h.data.error !== 'busy';
+			if (mati) { tugas.mati = true; simpanTugas(); }
+			gw.hasilTugas = JSON.stringify({ id: id, gagal: true, mati: mati, pesan: h.kode && h.kode < 500 ? String(h.data.detail || '') : '' });
+		});
+	};
+	gw.balapTugas = function (mulai, tempat) {
+		balap = !!mulai;
+		if (balap || !tugas) return;
+		if (tempat >= 1 && tempat <= 3 && !tugas.hasil) { tugas.tempat = tempat; simpanTugas(); }
+		tutupTugas();
+	};
+	document.addEventListener('visibilitychange', function () { if (document.hidden) tutupTugas(); });
+	tutupTugas();
 	window.fetch = function (input, init) {
 		const url = typeof input === 'string' ? input : input.url;
 		if (/index\.wasm(\?.*)?$/.test(url) && typeof DecompressionStream === 'function') {

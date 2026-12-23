@@ -38,7 +38,7 @@ const M = await import(out);
 {
   ok(M.formatRaceClock(0) === '00:00' && M.formatRaceClock(65) === '01:05' && M.formatRaceClock(3599.6) === '60:00' && M.formatRaceClock(-5) === '00:00', 'format jam balapan');
   ok(M.driftXpKey('g1', 0) === 's:race-drift:g1:0' && M.driftXpKey('g1', 4) === 's:race-drift:g1:4' && M.driftXpKey('g1', 9) === 's:race-drift:g1:4' && M.driftXpKey('g1', -2) === 's:race-drift:g1:0', 'kunci XP drift paling banyak lima per game (satu per zona), tidak bisa diulang-ulang');
-  ok(M.XP_RULES.racingDriftSkill > 0 && M.XP_RULES.racingBossSkill > M.XP_RULES.racingDriftSkill && M.XP_RULES.racingTimeSkill > 0, 'aturan XP tantangan balap terdaftar di mesin XP yang sama');
+  ok(M.XP_RULES.tantanganBonus === 50 && M.XP_RULES.misiSelesai === 150 && M.XP_RULES.rahasiaEdukatif === 25, 'aturan XP tantangan balap terdaftar di mesin XP yang sama');
 }
 
 console.log(`\n${pass} lulus, ${fail} gagal`);

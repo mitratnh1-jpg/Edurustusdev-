@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Brain, CheckCircle2, Lightbulb, RotateCcw, X } from 'lucide-react';
 import { sound } from '../audio';
 import { getProgressiveHints, recordQuestionAttempt } from '../masteryEngine';
-import type { Mission } from '../types';
+import type { AnswerFeedback, Mission } from '../types';
 
 interface AdaptiveReviewModalProps {
   gameId: string;
   candidates: Mission[];
-  apiMode?: boolean;
+  periksaUlang?: (soalId: string, pilihan: number) => Promise<AnswerFeedback>;
   title?: string;
   subtitle?: string;
   onComplete: (summary: { reviewedCount: number; masteredCount: number; xpEarned: number }) => void;
@@ -17,7 +17,7 @@ interface AdaptiveReviewModalProps {
 export function AdaptiveReviewModal({
   gameId,
   candidates,
-  apiMode = false,
+  periksaUlang,
   title = 'Pos Review Adaptif',
   subtitle = 'Ulas singkat soal yang pernah keliru agar pemahaman makin kuat dan naik status Dikuasai.',
   onComplete,
@@ -29,6 +29,8 @@ export function AdaptiveReviewModal({
   const [feedbackText, setFeedbackText] = useState('');
   const [showConceptHint, setShowConceptHint] = useState(false);
   const [xpEarned, setXpEarned] = useState(0);
+  const [memeriksa, setMemeriksa] = useState(false);
+  const [ulasan, setUlasan] = useState('');
   const [masteredCount, setMasteredCount] = useState(0);
   const [finishedReview, setFinishedReview] = useState(false);
   const [startMs, setStartMs] = useState(() => Date.now());
@@ -38,40 +40,27 @@ export function AdaptiveReviewModal({
 
   if (!current && !finishedReview) return null;
 
-  function handleAnswerOption(optIdx: number) {
-    if (!current || solvedCurrent) return;
+  async function handleAnswerOption(optIdx: number) {
+    if (!current || solvedCurrent || memeriksa) return;
     setPicked(optIdx);
     const spentSec = Math.max(1, Math.round((Date.now() - startMs) / 1000));
-    const expected = typeof current.correctIndex === 'number' ? current.correctIndex : null;
-
-    if (apiMode || expected === null) {
-      if (optIdx !== 0) {
-        sound.wrong();
-        setShowConceptHint(true);
-        setFeedbackText('Pilih strategi pemahaman konsep yang paling tepat sebelum menandai soal ini selesai.');
+    let ok = optIdx === current.correctIndex;
+    let teks = current.explanation || '';
+    if (periksaUlang) {
+      setMemeriksa(true);
+      try {
+        const balik = await periksaUlang(current.id, optIdx);
+        ok = balik.correct;
+        teks = balik.explanation;
+      } catch {
+        setPicked(null);
+        setFeedbackText('Jawaban belum terkirim. Periksa koneksi internet, lalu pilih lagi.');
+        setMemeriksa(false);
         return;
       }
-      const res = recordQuestionAttempt({
-        gameId,
-        questionId: current.id,
-        category: current.category || current.title,
-        correct: true,
-        isReviewRecall: true,
-        timeSpentSec: spentSec,
-      });
-      sound.correct();
-      setSolvedCurrent(true);
-      setXpEarned(x => x + res.knowledgeDelta);
-      setMasteredCount(c => c + 1);
-      setFeedbackText(
-        res.knowledgeDelta > 0
-          ? `Mantap! Status soal ini naik ke Dikuasai (+${res.knowledgeDelta} XP Pengetahuan).`
-          : 'Mantap! Pemahaman konsep terkonfirmasi dikuasai.',
-      );
-      return;
+      setMemeriksa(false);
     }
-
-    const ok = optIdx === expected;
+    setUlasan(teks);
     const res = recordQuestionAttempt({
       gameId,
       questionId: current.id,
@@ -109,15 +98,6 @@ export function AdaptiveReviewModal({
       setFinishedReview(true);
     }
   }
-
-  const useApiConceptChoices = apiMode || typeof current?.correctIndex !== 'number';
-  const apiChoices = useMemo(() => {
-    if (!current || !hints) return [];
-    return [
-      `Saya meninjau ulang kata kunci "${current.title}" dan memahami konsep intinya`,
-      'Saya hanya menebak jawaban tanpa membaca ulang konsepnya',
-    ];
-  }, [current, hints]);
 
   return (
     <div
@@ -195,7 +175,7 @@ export function AdaptiveReviewModal({
               {current.prompt}
             </p>
 
-            {(showConceptHint || useApiConceptChoices) && hints && (
+            {(showConceptHint) && hints && (
               <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs text-indigo-950 space-y-1">
                 <p className="font-extrabold inline-flex items-center gap-1">
                   <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
@@ -206,7 +186,7 @@ export function AdaptiveReviewModal({
             )}
 
             <div className="grid gap-2">
-              {(useApiConceptChoices ? apiChoices : current.options).map((opt, oIdx) => {
+              {current.options.map((opt, oIdx) => {
                 const chosen = picked === oIdx;
                 const wrongNow = chosen && !solvedCurrent && feedbackText.length > 0;
                 const rightNow = chosen && solvedCurrent;
@@ -214,8 +194,8 @@ export function AdaptiveReviewModal({
                   <button
                     key={`${current.id}-rev-${oIdx}`}
                     type="button"
-                    disabled={solvedCurrent}
-                    onClick={() => handleAnswerOption(oIdx)}
+                    disabled={solvedCurrent || memeriksa}
+                    onClick={() => void handleAnswerOption(oIdx)}
                     className={`min-h-[46px] w-full text-left rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2.5 ${
                       rightNow
                         ? 'bg-emerald-50 border-emerald-600 text-emerald-950'
@@ -248,8 +228,8 @@ export function AdaptiveReviewModal({
                 )}
                 <div className="space-y-1">
                   <p>{feedbackText}</p>
-                  {solvedCurrent && current.explanation && (
-                    <p className="text-slate-700 font-medium">{current.explanation}</p>
+                  {solvedCurrent && ulasan && (
+                    <p className="text-slate-700 font-medium">{ulasan}</p>
                   )}
                 </div>
               </div>

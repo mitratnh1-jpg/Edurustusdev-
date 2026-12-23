@@ -38,6 +38,7 @@ func siapkan(t: TrackBuilder, r: RaceManager, pemain: KartController, data: Dict
 			isi.append(k)
 		deret.append(isi)
 	panel = PanelKuis.new()
+	panel.teks_hadiah = Istilah.TENAGA + "."
 	add_child(panel)
 	panel.dijawab.connect(_saat_dijawab)
 
@@ -94,7 +95,10 @@ func _tanya() -> void:
 	panel.tampil(s, "%s  ·  Kotak Pertanyaan %d" % [judul(), nomor])
 
 func _saat_dijawab(hasil: bool) -> void:
-	Petualangan.catat_lepas(hasil)
+	Petualangan.muat().catat_panel(panel)
+	if panel.dilewati:
+		skor_berubah.emit()
+		return
 	if hasil:
 		benar += 1
 		kart.waktu_boost = maxf(kart.waktu_boost, 2.4)

@@ -4,8 +4,15 @@ extends Node3D
 const FOLDER := "res://assets/models/rapat/"
 const JARI_BELAKANG := 0.3
 const JARI_DEPAN := 0.28
-const SUMBU_SETIR := Vector3(0.0, 0.766, 0.643)
+const SUMBU_SETIR := Vector3(0.0, 0.669, -0.743)
 const PEGAS_MAKS := 0.11
+const KURSI := Vector3(0.0, 0.47, -0.3)
+const SKALA_DUDUK := {"sd": 1.0, "smp": 0.95, "sma": 0.92}
+const TEKUK_LUTUT := {"sd": 1.0, "smp": 0.58, "sma": 0.24}
+const JARI_SETIR := 0.2
+const PUTAR_SETIR := 1.3
+const PUTAR_TANGAN := 0.42
+const CONDONG := 0.16
 
 var sheet := "rutu"
 var akar: Node3D
@@ -26,39 +33,58 @@ var bayang: MeshInstance3D
 var dasar_posisi: Array[Vector3] = []
 var pegas_roda: Array[float] = []
 var target_pegas: Array[float] = []
-var wajah := WajahRutu.new()
+var tubuh: TubuhMurid
+var kemudi_tangan := INF
+var sudut_paha: Array[float] = [-1.42, -1.42]
+var sudut_betis: Array[float] = [1.0, 1.0]
+var wajah := WajahMurid.new()
 
 static func tersedia(id: String) -> bool:
-	return DaftarKarakter.ada(id) and ResourceLoader.exists(_jalur(id, "kart"))
+	return DaftarKarakter.ada(id) and ResourceLoader.exists(_jalur(id)) and ResourceLoader.exists(TubuhMurid.jalur(id))
 
-static func _jalur(id: String, bagian: String) -> String:
-	return FOLDER + str(DaftarKarakter.ambil(id, bagian)) + ".scn"
+static func _jalur(id: String) -> String:
+	return FOLDER + str(DaftarKarakter.ambil(id, "kart")) + ".scn"
 
-func _ganti_kepala() -> void:
-	if not DaftarKarakter.ambil(sheet, "kepala") or not ResourceLoader.exists(_jalur(sheet, "berdiri")):
-		return
-	var lama := akar.find_child("DR_HeadPivot", true, false) as Node3D
-	var sumber := (load(_jalur(sheet, "berdiri")) as PackedScene).instantiate()
-	var baru := sumber.find_child("DR_HeadPivot", true, false) as Node3D
-	var induk := lama.get_parent()
-	baru.get_parent().remove_child(baru)
-	baru.owner = null
-	baru.transform = lama.transform
-	induk.remove_child(lama)
-	lama.free()
-	sumber.free()
-	induk.add_child(baru)
+func _dudukkan() -> void:
+	tubuh = TubuhMurid.buat(sheet)
+	tubuh.rangka.get_node("Bayang").free()
+	pengemudi = Node3D.new()
+	pengemudi.name = "Pengemudi"
+	pengemudi.position = KURSI
+	sasis.add_child(pengemudi)
+	var jenjang: String = DaftarKarakter.ambil(sheet, "jenjang")
+	var skala: float = SKALA_DUDUK[jenjang]
+	sudut_betis = [TEKUK_LUTUT[jenjang], TEKUK_LUTUT[jenjang]]
+	tubuh.scale = Vector3.ONE * skala
+	tubuh.position.y = -tubuh.pinggul * skala
+	pengemudi.add_child(tubuh)
+	tubuh.atur_batang(CONDONG, 0.0, 0.0, 0.0)
+	for i in 2:
+		tubuh.atur_kaki(i, sudut_paha[i], sudut_betis[i], 0.15)
+	tubuh.atur_rok(sudut_paha, sudut_betis)
+	if jenjang == "sma":
+		tubuh.ringkas_rok(0.3)
+	tubuh.genggam(0.9)
+	tubuh.simpan_tas()
+	wajah.siapkan(tubuh)
+
+func _pegang_setir() -> void:
+	var ke := tubuh.transform.affine_inverse() * pengemudi.transform.affine_inverse()
+	var genggaman := Basis(SUMBU_SETIR, kemudi_tangan * PUTAR_TANGAN)
+	for i in 2:
+		var tanda := -1.0 if i == 0 else 1.0
+		var titik := setir.position + genggaman * Vector3(tanda * JARI_SETIR, 0.0, 0.0)
+		tubuh.raih(i, ke * (titik + SUMBU_SETIR * 0.03), Vector3(tanda * 0.6, -1.0, -0.2))
 
 func _init(id := "rutu") -> void:
 	sheet = id
 
 func _ready() -> void:
-	var paket: PackedScene = load(_jalur(sheet, "kart"))
+	var paket: PackedScene = load(_jalur(sheet))
 	if paket == null:
 		return
 	akar = paket.instantiate()
 	add_child(akar)
-	_ganti_kepala()
 	for n in ["SM_Wheel_FL", "SM_Wheel_FR", "SM_Wheel_RL", "SM_Wheel_RR"]:
 		var r := akar.find_child(n, true, false) as Node3D
 		if r == null:
@@ -75,17 +101,16 @@ func _ready() -> void:
 	setir = akar.find_child("SM_Steering", true, false) as Node3D
 	if setir != null:
 		setir_dasar = setir.basis
-	pengemudi = akar.find_child("DR_Driver", true, false) as Node3D
-	wajah.siapkan(akar)
 	sasis = Node3D.new()
 	sasis.name = "Sasis"
 	akar.add_child(sasis)
-	for n in ["SM_Kart_Body", "SM_Steering", "DR_Driver", "Bayang"]:
+	for n in ["SM_Kart_Body", "SM_Steering", "Bayang"]:
 		var bagian := akar.find_child(n, true, false) as Node3D
 		if bagian != null and bagian.get_parent() == akar:
 			akar.remove_child(bagian)
 			bagian.owner = null
 			sasis.add_child(bagian)
+	_dudukkan()
 	bayang = sasis.get_node_or_null("Bayang") as MeshInstance3D
 	_bayangan_ringan(bayang != null)
 	_siapkan_bahan()
@@ -134,12 +159,18 @@ func perbarui(dt: float, kemudi: float, kecepatan: float, ekspresi: String, rem:
 		roda[i].position = dasar_posisi[i] + Vector3.UP * pegas_roda[i]
 		roda[i].basis = Basis(Vector3.UP, belok) * Basis(Vector3.RIGHT, putar_roda[i]) * dasar_roda[i]
 	if setir != null:
-		setir.basis = Basis(SUMBU_SETIR, kemudi * 1.3) * setir_dasar
+		setir.basis = Basis(SUMBU_SETIR, kemudi * PUTAR_SETIR) * setir_dasar
 	if pengemudi != null:
 		pengemudi.rotation.z = lerpf(pengemudi.rotation.z, -miring * 1.4, 1.0 - exp(-6.0 * dt))
 	if bahan_rem != null:
 		bahan_rem.emission_energy_multiplier = 3.5 if rem else 1.0
-	wajah.perbarui(dt, ekspresi, -kemudi * 0.22)
+	if pengemudi.visible:
+		if absf(kemudi - kemudi_tangan) > 0.004:
+			kemudi_tangan = kemudi
+			_pegang_setir()
+		var laju := clampf(kecepatan / 25.0, 0.0, 1.0)
+		tubuh.atur_kain(dt, Vector2(-kemudi * 0.35, laju * (0.7 + sin(total_putar * 1.7) * 0.18)))
+		wajah.perbarui(dt, ekspresi, -kemudi * 0.22)
 
 func goyang_kepala(kuat: float) -> void:
 	wajah.goyang(kuat)

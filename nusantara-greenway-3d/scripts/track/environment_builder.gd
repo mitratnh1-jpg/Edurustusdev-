@@ -162,15 +162,17 @@ func _orang_sawah(st: SurfaceTool, t: Transform3D) -> void:
 	Rakit.kotak(st, t * Transform3D(Basis(), Vector3(0, 1.35, 0)), Vector3(0.6, 0.7, 0.25), Color("2f5f9a"))
 	Rakit.putar(st, t * Transform3D(Basis(), Vector3(0, 1.95, 0)), [Vector2(0.55, 0), Vector2(0.0, 0.32)], 10, Color("d8c07a"))
 
-const LEBAR_LEMBAH := 0.21
 const GUNUNG_TERJUN := 3
 const BIBIR_TERAS := Color("5c8a2c")
+const TINGGI_API := 215.0
+const JAJARAN := [
+	{"sudut": 4.12, "jarak": 660.0, "jari": 330.0, "tinggi": 150.0, "benih": 1.7, "bibir": 0.05, "gerigi": 0.008, "lengkung": 1.85, "puncak": GunungNusantara.SABANA},
+	{"sudut": 5.42, "jarak": 660.0, "jari": 215.0, "tinggi": 118.0, "benih": 6.1, "bibir": 0.09, "gerigi": 0.05, "lengkung": 1.5, "puncak": GunungNusantara.SABANA},
+	{"sudut": 3.2, "jarak": 650.0, "jari": 310.0, "tinggi": 128.0, "benih": 4.4, "bibir": 0.08, "gerigi": 0.035, "lengkung": 1.6, "puncak": GunungNusantara.SABANA},
+	{"sudut": 2.45, "jarak": 640.0, "jari": 270.0, "tinggi": 82.0, "benih": 8.3, "bibir": 0.16, "gerigi": 0.12, "lengkung": 1.35, "puncak": GunungNusantara.HUTAN},
+]
 
-static func tinggi_dasar_lembah(tinggi: float, t: float) -> float:
-	var h := tinggi * (0.45 * (1.0 - pow(t, 1.2)) + 0.55 * pow(cos(t * PI / 2.0), 2.0))
-	return h * (1.0 - 0.65 * smoothstep(0.2, 0.5, t))
-
-func _gunung(st: SurfaceTool, pusat: Vector3, jari: float, tinggi: float, kawah: bool, benih: float, gundul: float, lembah := -100.0, polos := false) -> void:
+func _bukit_rumput(st: SurfaceTool, pusat: Vector3, jari: float, tinggi: float, benih: float) -> void:
 	var cincin := 12
 	var sisi := 30
 	var grid := []
@@ -178,30 +180,11 @@ func _gunung(st: SurfaceTool, pusat: Vector3, jari: float, tinggi: float, kawah:
 		var t := float(j) / float(cincin)
 		var baris := []
 		for s in sisi:
-			var a := TAU * float(s) / float(sisi) + (lembah if lembah > -50.0 else 0.0)
+			var a := TAU * float(s) / float(sisi)
 			var n := sin(a * 3.0 + benih) * 0.14 + sin(a * 7.0 + benih * 2.3) * 0.08 + sin(a * 13.0 + benih * 0.7 + t * 2.0) * 0.04 + absf(sin(a * 5.0 + t * 3.0 + benih)) * 0.1 - 0.05
-			var f := 0.0
-			if lembah > -50.0:
-				f = exp(-pow(angle_difference(a, lembah) / LEBAR_LEMBAH, 2.0))
-				n *= 1.0 - f
-			var r: float
-			var h: float
-			if kawah:
-				r = lerpf(jari * 0.07, jari, t)
-				h = tinggi * pow(1.0 - t, 1.45)
-			else:
-				r = jari * t
-				h = tinggi * (0.45 * (1.0 - pow(t, 1.2)) + 0.55 * pow(cos(t * PI / 2.0), 2.0))
-				h *= 1.0 - 0.65 * f * smoothstep(0.2, 0.5, t)
-			r *= 1.0 + n * t
-			h *= 1.0 + n * 0.6 * (1.0 - t)
-			var fraksi := h / tinggi
-			var w := Color("35591f").lerp(Color("4a7a30"), clampf(fraksi * 1.4 + n, 0.0, 1.0))
-			if polos:
-				w = Color.WHITE.darkened(0.12 * clampf(0.5 - n * 2.0, 0.0, 1.0))
-			if fraksi > gundul:
-				w = w.lerp(Color("5e544b"), clampf((fraksi - gundul) / 0.12, 0.0, 1.0))
-			baris.append([pusat + Vector3(cos(a) * r, h, sin(a) * r), w])
+			var r := jari * t * (1.0 + n * t)
+			var h := tinggi * (0.45 * (1.0 - pow(t, 1.2)) + 0.55 * pow(cos(t * PI / 2.0), 2.0)) * (1.0 + n * 0.6 * (1.0 - t))
+			baris.append([pusat + Vector3(cos(a) * r, h, sin(a) * r), Color.WHITE.darkened(0.12 * clampf(0.5 - n * 2.0, 0.0, 1.0))])
 		grid.append(baris)
 	var normal := []
 	for j in cincin + 1:
@@ -212,9 +195,7 @@ func _gunung(st: SurfaceTool, pusat: Vector3, jari: float, tinggi: float, kawah:
 			var dalam: Vector3 = grid[maxi(j - 1, 0)][s][0]
 			var luar: Vector3 = grid[mini(j + 1, cincin)][s][0]
 			var n := (kanan - kiri).cross(luar - dalam).normalized()
-			if n.y < 0.0:
-				n = -n
-			baris.append(n)
+			baris.append(-n if n.y < 0.0 else n)
 		normal.append(baris)
 	for j in cincin:
 		for s in sisi:
@@ -225,16 +206,11 @@ func _gunung(st: SurfaceTool, pusat: Vector3, jari: float, tinggi: float, kawah:
 				var p1: Array = idx[tri[1]]
 				var p2: Array = idx[tri[2]]
 				Rakit.segi3_halus(st, [grid[p0[0]][p0[1]], grid[p1[0]][p1[1]], grid[p2[0]][p2[1]]], [normal[p0[0]][p0[1]], normal[p1[0]][p1[1]], normal[p2[0]][p2[1]]])
-	if kawah:
-		var dalam := pusat + Vector3(0, tinggi - 9.0, 0)
-		for s in sisi:
-			var s2 := (s + 1) % sisi
-			var a: Array = grid[0][s]
-			var b: Array = grid[0][s2]
-			Rakit.segi3(st, a[0], b[0], dalam, Vector3.UP, Color("3d3530"))
 
 func _buat_pegunungan() -> void:
-	var st := Rakit.baru()
+	var g := GunungNusantara.new()
+	g.name = "GunungNusantara"
+	add_child(g)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var tengah := (SUDUT_AWAL + SUDUT_AKHIR) / 2.0
@@ -245,34 +221,43 @@ func _buat_pegunungan() -> void:
 			continue
 		var r := tepi_teras + rng.randf_range(45.0, 80.0)
 		var jari := rng.randf_range(70.0, 95.0)
-		var tinggi := rng.randf_range(55.0, 95.0)
+		var tinggi := rng.randf_range(26.0, 44.0)
 		var benih := rng.randf() * 10.0
 		var p := Vector3(cos(a) * r, dasar_y - 2.0, sin(a) * r)
 		if _menimpa_sungai(p, jari):
 			continue
+		var o := {"pusat": p, "jari": jari, "tinggi": tinggi, "benih": benih}
 		if i == GUNUNG_TERJUN:
-			gunung_terjun = {"pusat": p, "jari": jari, "tinggi": tinggi, "arah": -Vector3(cos(a), 0, sin(a))}
-		_gunung(st, p, jari, tinggi, false, benih, 2.0, a + PI if i == GUNUNG_TERJUN else -100.0)
+			gunung_terjun = {"pusat": p, "jari": jari, "tinggi": 74.0, "arah": -Vector3(cos(a), 0, sin(a)), "benih": benih, "bertingkat": true, "rapat": GunungTerjun.JARANG}
+			continue
+		g.tambah(o)
 	var a_api := tengah + 0.32
-	var puncak := Vector3(cos(a_api) * 470.0, dasar_y - 3.0, sin(a_api) * 470.0)
-	_gunung(st, puncak, 175.0, 175.0, true, 3.3, 0.62)
-	penanda["gunung_api"] = puncak + Vector3(0, 175.0, 0)
+	var puncak := Vector3(cos(a_api) * 620.0, dasar_y - 3.0, sin(a_api) * 620.0)
+	g.tambah({"pusat": puncak, "jari": 360.0, "tinggi": TINGGI_API, "benih": 3.3, "api": true, "celah": a_api + PI + 0.12, "gerigi": 0.02, "alur": 0.075, "puncak": GunungNusantara.ABU, "sisi": 128, "cincin": 28})
+	penanda["gunung_api"] = puncak + Vector3(0, TINGGI_API, 0)
+	for m: Dictionary in JAJARAN:
+		var o := m.duplicate()
+		o.merge({"pusat": Vector3(cos(m["sudut"]) * m["jarak"], dasar_y - 3.0, sin(m["sudut"]) * m["jarak"]), "api": true, "alur": 0.085, "sisi": 84, "cincin": 18})
+		g.tambah(o)
 	for i in 9:
 		var a := SUDUT_AKHIR + 0.5 + float(i) * (TAU - (SUDUT_AKHIR - SUDUT_AWAL) - 1.0) / 8.0
 		if absf(fposmod(a, TAU) - SUDUT_CANDI) < 0.3:
 			continue
 		var r := rng.randf_range(390.0, 440.0)
 		var jari := rng.randf_range(60.0, 90.0)
-		var tinggi := rng.randf_range(28.0, 55.0)
+		var tinggi := rng.randf_range(20.0, 38.0)
 		var benih := rng.randf() * 10.0
 		var p := Vector3(cos(a) * r, dasar_y - 2.0, sin(a) * r)
 		if _menimpa_sungai(p, jari):
 			continue
-		_gunung(st, p, jari, tinggi, false, benih, 2.0)
+		g.tambah({"pusat": p, "jari": jari, "tinggi": tinggi, "benih": benih})
+	g.selesai()
+	g.awan_lereng(puncak, 205.0, TINGGI_API * 0.33, 46.0)
+	asap_gunung = g.asap(penanda["gunung_api"] - Vector3(0, 14.0, 0))
+	var st := Rakit.baru()
 	_cincin_bukit(st, rng)
-	var gunung := Rakit.pasang(self, st, BahanAlam.tanah_warna())
-	gunung.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_buat_asap(penanda["gunung_api"])
+	var bukit := Rakit.pasang(self, st, BahanAlam.tanah_warna())
+	bukit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _menimpa_sungai(p: Vector3, jari: float) -> bool:
 	if Jembatan.jarak_laut(p.x, p.z) + jari * 0.75 > -20.0:
@@ -305,58 +290,13 @@ func _cincin_bukit(st: SurfaceTool, rng: RandomNumberGenerator) -> void:
 		Rakit.segi3(st, dalam[s], dalam[s2], luar[s2], arah + Vector3.UP * 300.0, Color("3f6a34"))
 		Rakit.segi3(st, dalam[s], luar[s2], luar[s], arah + Vector3.UP * 300.0, Color("4a7440"))
 
-func _buat_asap(titik: Vector3) -> void:
-	var p := CPUParticles3D.new()
-	p.amount = 26
-	p.lifetime = 18.0
-	p.preprocess = 18.0
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 7.0
-	p.direction = Vector3.UP
-	p.spread = 12.0
-	p.initial_velocity_min = 3.5
-	p.initial_velocity_max = 5.5
-	p.gravity = Vector3(1.6, 0.4, 0.6)
-	p.damping_min = 0.05
-	p.damping_max = 0.1
-	p.scale_amount_min = 24.0
-	p.scale_amount_max = 32.0
-	var kurva := Curve.new()
-	kurva.add_point(Vector2(0, 0.45))
-	kurva.add_point(Vector2(1, 2.6))
-	p.scale_amount_curve = kurva
-	var g := Gradient.new()
-	g.set_color(0, Color(0.55, 0.53, 0.52, 0.0))
-	g.set_color(1, Color(0.85, 0.85, 0.86, 0.0))
-	g.add_point(0.12, Color(0.5, 0.48, 0.47, 0.7))
-	g.add_point(0.6, Color(0.78, 0.78, 0.8, 0.45))
-	p.color_ramp = g
-	var q := QuadMesh.new()
-	q.size = Vector2(1, 1)
-	p.mesh = q
-	p.material_override = EfekBenturan.bahan_asap()
-	p.position = titik + Vector3(0, 4.0, 0)
-	p.visibility_aabb = AABB(Vector3(-150, -20, -150), Vector3(300, 200, 300))
-	asap_gunung = p
-	add_child(p)
-
 func _buat_air_terjun() -> void:
 	if gunung_terjun.is_empty():
 		return
-	var arah: Vector3 = gunung_terjun["arah"]
-	var jalur := []
-	var lebar := []
-	for j in range(2, 11):
-		var t := float(j) / 12.0
-		var dalam := smoothstep(0.18, 0.5, t)
-		jalur.append(gunung_terjun["pusat"] + arah * float(gunung_terjun["jari"]) * t + Vector3.UP * (tinggi_dasar_lembah(gunung_terjun["tinggi"], t) + lerpf(0.7, 6.0, dalam)))
-		lebar.append(lerpf(1.4, 6.0, dalam))
-	var mi := MeshInstance3D.new()
-	mi.mesh = Rakit.pita_air(jalur, lebar, arah.cross(Vector3.UP).normalized())
-	mi.material_override = BahanAlam.air_terjun()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.name = "AirTerjunTeras"
-	add_child(mi)
+	var g := GunungTerjun.new()
+	g.name = "GunungTerjunTeras"
+	add_child(g)
+	g.bangun(gunung_terjun["pusat"], gunung_terjun["arah"], gunung_terjun)
 
 func _papan_nama(teks: String, t: Transform3D, ukuran := 64, warna := Color("b91c1c")) -> void:
 	for balik in [false, true]:
@@ -388,7 +328,7 @@ func _buat_candi() -> void:
 	var st := Rakit.baru()
 	var st_bukit := Rakit.baru()
 	var st_badan := Rakit.baru()
-	_gunung(st_bukit, Vector3(pusat.x, dasar_y - 1.0, pusat.z), 90.0, 9.0, false, 1.2, 2.0, -100.0, true)
+	_bukit_rumput(st_bukit, Vector3(pusat.x, dasar_y - 1.0, pusat.z), 90.0, 9.0, 1.2)
 	var bukit := Rakit.pasang(self, st_bukit, BahanAlam.rumput())
 	bukit.name = "BukitCandi"
 	bukit_candi = bukit.mesh.get_faces()

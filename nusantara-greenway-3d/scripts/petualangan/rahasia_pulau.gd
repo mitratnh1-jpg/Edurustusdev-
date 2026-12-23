@@ -2,9 +2,6 @@ class_name RahasiaPulau
 extends Node3D
 
 const JUMLAH_KERANG := 5
-const XP_KERANG := 5
-const XP_KALUNG := 25
-const XP_PETI := 40
 const RADIUS_KERANG := 1.25
 const RADIUS_PETI := 1.9
 const SUDUT_KERANG := [0.95, 2.05, 3.0, -1.05, -2.3]
@@ -232,15 +229,15 @@ func _ambil_kerang(d: Dictionary) -> void:
 	ledak.emitting = true
 	get_tree().create_timer(2.0).timeout.connect(ledak.queue_free)
 	var n := kerang_terkumpul()
-	var dapat := XP_KERANG
+	var dapat := Petualangan.XP_BENDA
 	if petualangan != null:
-		dapat = petualangan.tambah_xp(XP_KERANG, "pulau.kerang%d" % n)
+		dapat = petualangan.tambah_xp(Petualangan.XP_BENDA, "pulau.kerang%d" % n)
 	if suara != null:
 		suara.bunyi("benar", -5.0, 1.0 + float(n) * 0.06)
 	pemain.reaksi("gembira", 0.8)
 	if n >= JUMLAH_KERANG:
 		if petualangan != null:
-			dapat = petualangan.tambah_xp(XP_KALUNG, "pulau.kalung")
+			dapat = petualangan.tambah_xp(Petualangan.XP_BONUS, "pulau.kalung")
 			if not petualangan.artefak.has("kalung_kerang"):
 				petualangan.artefak.append("kalung_kerang")
 				petualangan.simpan()
@@ -278,9 +275,9 @@ func buka_peti() -> void:
 	var adegan := Adegan.mulai(self, "pulau.peti", petualangan, kamera)
 	await adegan.tuntas(tw)
 	kilau.emitting = false
-	var dapat := XP_PETI
+	var dapat := Petualangan.XP_BENDA
 	if petualangan != null:
-		dapat = petualangan.tambah_xp(XP_PETI, "pulau.peti")
+		dapat = petualangan.tambah_xp(Petualangan.XP_BENDA, "pulau.peti")
 		if not petualangan.artefak.has("kompas_kuno"):
 			petualangan.artefak.append("kompas_kuno")
 			petualangan.simpan()

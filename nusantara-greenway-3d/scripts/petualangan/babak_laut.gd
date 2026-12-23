@@ -6,8 +6,6 @@ signal selesai
 const BARIS_KUIS := [0.24, 0.48, 0.72]
 const LAJUR_KUIS := [-9.0, 0.0, 9.0]
 const LAMA_TURBO := 3.0
-const XP_BENAR := 10
-const XP_SAMPAI := 50
 const JARAK_KELUAR := 6.0
 const LEBAR_AREA := 230.0
 const AMP_MAKS := 1.05
@@ -376,8 +374,7 @@ func _saat_dijawab(hasil: bool) -> void:
 		return
 	menunggu_kuis = false
 	if petualangan != null:
-		petualangan.catat_jawaban(hasil)
-		petualangan.tambah_xp(Petualangan.bagian(XP_BENAR, panel.salah_kali), "laut.kotak%d" % (benar + salah + 1))
+		petualangan.catat_panel(panel)
 		layar.xp(petualangan.xp)
 	if hasil:
 		benar += 1
@@ -478,9 +475,8 @@ func _merapat() -> void:
 	kamera.lepas_kendaraan()
 	kamera.ikuti(karakter, kamera.global_transform, atan2(pulau.arah_dermaga.x, pulau.arah_dermaga.z), 1.3)
 	layar.tanpa_lompat = false
-	var xp := XP_SAMPAI
 	if petualangan != null:
-		petualangan.tambah_xp(xp, "laut.sampai")
+		petualangan.tambah_xp(Petualangan.XP_BONUS, "laut.sampai")
 		petualangan.capai("laut")
 		layar.xp(petualangan.xp)
 	if suara != null:

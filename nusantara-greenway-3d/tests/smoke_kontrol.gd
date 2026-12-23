@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Alat := preload("res://tests/alat_soal.gd")
+
 const SANDINGAN := {
 	"balap": ["umum"], "jalan": ["umum"], "perahu": ["jalan", "umum"], "adegan": ["umum"], "menu": ["umum"],
 }
@@ -106,6 +108,9 @@ func _jalankan() -> void:
 	cek(fokus() == menu.kartu[1], "arah kanan pindah ke kartu kedua")
 	await sentuh()
 	cek(fokus() == null, "sentuhan menghilangkan bingkai fokus")
+	menu.tombol_kerudung.button_pressed = true
+	cek(menu.potret["tari"].texture == DaftarKarakter.potret("tari_k") and menu.potret["rutu"].texture == DaftarKarakter.potret("rutu"), "sakelar kerudung mengganti potret murid perempuan saja")
+	menu.tombol_kerudung.button_pressed = false
 	await ketuk(JOY_BUTTON_DPAD_LEFT)
 	await ketuk(JOY_BUTTON_DPAD_LEFT)
 	await jeda(30)
@@ -172,9 +177,18 @@ func _jalankan() -> void:
 	cek(kuis.panel.aktif and kuis.panel.salah_kali == 0, "A yang masih tertahan saat soal muncul tidak langsung menjawab")
 	await jeda(30)
 	await ketuk(JOY_BUTTON_A)
-	cek(kuis.panel.salah_kali == 1 and fokus() == kuis.panel.tombol[1], "jawaban salah memindah fokus ke pilihan yang tersisa")
-	await ketuk(JOY_BUTTON_DPAD_DOWN)
-	cek(fokus() == kuis.panel.tombol[3], "D-pad bawah ke pilihan keempat")
+	cek(kuis.panel.salah_kali == 1 and fokus() == kuis.panel.tombol_lanjut, "jawaban salah memindah fokus ke Periksa konsep dasar")
+	await jeda(30)
+	await ketuk(JOY_BUTTON_A)
+	cek(kuis.panel.tahap == "prasyarat" and fokus() == kuis.panel.tombol[0], "A membuka soal prasyarat dengan fokus di pilihan pertama")
+	Alat.tuntaskan_bantuan(kuis.panel)
+	await jeda(4)
+	var tujuan_benar := kuis.panel.urutan.find(3)
+	if tujuan_benar % 2 == 1:
+		await ketuk(JOY_BUTTON_DPAD_RIGHT)
+	if tujuan_benar >= 2:
+		await ketuk(JOY_BUTTON_DPAD_DOWN)
+	cek(fokus() == kuis.panel.tombol[tujuan_benar], "D-pad mencapai pilihan benar setelah diacak")
 	await ketuk(JOY_BUTTON_A)
 	cek(not kuis.panel.aktif and fokus() == kuis.panel.tombol_lanjut, "jawaban benar memberi fokus tombol Lanjut")
 	await jeda(30)
