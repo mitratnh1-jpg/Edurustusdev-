@@ -13,12 +13,17 @@ var intro_total := 0.0
 var intro_sisa := 0.0
 var intro_pusat := Vector3.ZERO
 var intro_sudut := 0.0
+var juara_total := 0.0
+var juara_sisa := 0.0
 
 signal intro_selesai
 
 func _init() -> void:
 	process_priority = 10
 
+const SUDUT_JUARA := 2.55
+const JARAK_JUARA := 5.4
+const TINGGI_JUARA := 1.9
 const JARAK_INTRO := 8.5
 const TINGGI_INTRO := 1.3
 const LENGKUNG_INTRO := 2.2
@@ -58,6 +63,26 @@ func _pasang_intro(u: float) -> void:
 	look_at(lihat, Vector3.UP)
 	fov = lerpf(52.0, 68.0, e)
 
+func sorot_juara(durasi: float) -> void:
+	if KameraPerahu.tenang() or target == null:
+		return
+	juara_total = durasi
+	juara_sisa = durasi
+
+func _pasang_juara(dt: float) -> void:
+	juara_sisa = maxf(juara_sisa - dt, 0.0)
+	var lewat := juara_total - juara_sisa
+	var e := smoothstep(0.0, 1.5, lewat) * smoothstep(0.0, 1.3, juara_sisa)
+	yaw = lerp_angle(yaw, target.arah_tampil(), 1.0 - exp(-4.2 * dt))
+	var pusat := _pusat_kart()
+	var sudut := yaw + SUDUT_JUARA * e
+	var biasa := _posisi_ideal() - pusat
+	var r := lerpf(Vector2(biasa.x, biasa.z).length(), JARAK_JUARA, e)
+	global_position = pusat + Vector3(sin(sudut), 0, cos(sudut)) * r + Vector3.UP * lerpf(biasa.y, TINGGI_JUARA, e)
+	var maju := Vector3(-sin(yaw), 0, -cos(yaw))
+	look_at((pusat + maju * 3.0 + Vector3.UP * 1.4).lerp(pusat + Vector3.UP * 1.35, e), Vector3.UP)
+	fov = lerpf(fov, lerpf(70.0, 56.0, e), 1.0 - exp(-5.0 * dt))
+
 func guncang(jumlah: float) -> void:
 	if not KameraPerahu.tenang():
 		trauma = minf(trauma + maxf(jumlah, 0.0), 1.0)
@@ -94,6 +119,9 @@ func _process(dt: float) -> void:
 			global_position = _posisi_ideal()
 			_arahkan()
 			intro_selesai.emit()
+		return
+	if juara_sisa > 0.0:
+		_pasang_juara(dt)
 		return
 	yaw = lerp_angle(yaw, target.arah_tampil(), 1.0 - exp(-4.2 * dt))
 	global_position = global_position.lerp(_posisi_ideal(), 1.0 - exp(-11.0 * dt))

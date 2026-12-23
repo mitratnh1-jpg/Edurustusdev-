@@ -1,7 +1,7 @@
 (function () {
-	const UKURAN = { 'index.pck': 13539872, 'index.wasm': 35376909 };
+	const UKURAN = { 'index.pck': 14363008, 'index.wasm': 35376909 };
 	const BATAS_KANVAS = 2.4e6;
-	const JARAK_GAMBAR = [95, 28, 10.5, 12.6];
+	const JARAK_GAMBAR = [95, 28, 10.5, 12.6, 30, 10.5];
 	const LAJU_MAIN = 2;
 	let jarakGambar = JARAK_GAMBAR[LAJU_MAIN];
 	let gambarLalu = 0;

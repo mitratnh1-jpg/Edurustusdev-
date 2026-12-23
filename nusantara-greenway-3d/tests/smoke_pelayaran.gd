@@ -2,7 +2,7 @@ extends SceneTree
 
 const Alat := preload("res://tests/alat_soal.gd")
 
-const TANGGA := [Vector3(0, 3.0, 0.3), Vector3(0, 0.5, -5.4), Vector3(1.95, 0.5, -5.2), Vector3(1.95, 0.5, 2.6), Vector3(1.95, 0.5, -5.2), Vector3(0, 0.5, -5.5), Vector3(0, 3.4, 2.4), Vector3(2.3, 3.4, 2.0), Vector3(2.3, 3.4, -4.4), Vector3(1.1, 3.4, -6.6), Vector3(0, 3.4, -8.3), Vector3(0.6, 3.4, -9.6)]
+const TANGGA := [Vector3(0, KapalPinisi.DEK_Y - 0.4, 0.3), Vector3(0, 0.5, -5.4), Vector3(1.95, 0.5, -5.2), Vector3(1.95, 0.5, 2.6), Vector3(1.95, 0.5, -5.2), Vector3(0, 0.5, -5.5), Vector3(0, KapalPinisi.DEK_Y, 2.4), Vector3(2.3, KapalPinisi.DEK_Y, 2.0), Vector3(2.3, KapalPinisi.DEK_Y, -4.4), Vector3(1.1, KapalPinisi.DEK_Y, -6.6), Vector3(0, KapalPinisi.DEK_Y, -8.3), Vector3(0.6, KapalPinisi.DEK_Y, -9.6)]
 
 var main: Node3D
 var frame := 0
@@ -23,6 +23,7 @@ var awak_nabrak := 0
 var guncang_badai := 0.0
 
 var soal_badai := 0
+var peti_puncak := 0.0
 var lewat_awal := 0
 var laju_puncak := 0.0
 
@@ -105,9 +106,9 @@ func _physics_process(dt: float) -> bool:
 		cek(v.tahap == "jelajah", "babak pelayaran dimulai (%s)" % v.tahap)
 		var tidak_utuh := 0
 		for kunci: String in v.awak:
-			if (v.awak[kunci]["tubuh"] as Array).size() != 3 or (v.awak[kunci]["tubuh"][1] as MeshInstance3D).mesh.get_faces().size() < 90:
+			if (v.awak[kunci]["tubuh"] as Warga).tubuh.paha.size() != 2 or (v.awak[kunci]["tubuh"] as Warga).wajah.muka.size() < 6:
 				tidak_utuh += 1
-		cek(tidak_utuh == 0, "tiap awak punya dua kaki yang bisa melangkah")
+		cek(tidak_utuh == 0, "tiap awak punya dua kaki yang bisa melangkah dan wajah yang bisa berubah")
 		awak_awal = v.awak["sari"]["pos"]
 		cek(v.kapal.di_atas_kapal(main.karakter.global_position), "murid naik ke dek kapal pinisi")
 		cek(v.panjang > 1400.0, "rute kapal ke pulau panjang (%.0f m)" % v.panjang)
@@ -261,10 +262,15 @@ func _physics_process(dt: float) -> bool:
 		waktu = 0.0
 		return false
 	if tahap == 12:
+		if waktu == 0.0:
+			peti_puncak = -INF
+			main.karakter.minta_lompat = true
 		waktu += dt
-		if waktu < 0.2:
-			return false
 		var pegang := v.bawaan
+		peti_puncak = maxf(peti_puncak, (v.kapal.visual.global_transform.affine_inverse() * v.peti_node[pegang].global_position).y + Pelayaran.TINGGI_PETI)
+		if waktu < 0.9:
+			return false
+		cek(peti_puncak < KapalPinisi.BALOK_PALKA - 0.1, "peti yang dibawa tidak menembus langit-langit palka, juga saat melompat (puncak %.2f, balok %.2f)" % [peti_puncak, KapalPinisi.BALOK_PALKA])
 		cek(v.peti_node[pegang].global_position.distance_to(main.karakter.global_position) < 3.0, "peti terbawa di atas kepala murid")
 		_aksi()
 		if langkah == 0:
@@ -477,7 +483,7 @@ func _physics_process(dt: float) -> bool:
 
 func _pantau_awak(v: Pelayaran) -> void:
 	awak_jauh = maxf(awak_jauh, (v.awak["sari"]["pos"] as Vector3).distance_to(awak_awal))
-	awak_ayun = maxf(awak_ayun, absf((v.awak["sari"]["tubuh"][1] as Node3D).rotation.x))
+	awak_ayun = maxf(awak_ayun, absf((v.awak["sari"]["tubuh"] as Warga).sudut_kaki[0]))
 	guncang_badai = maxf(guncang_badai, main.kamera_jalan.guncang_kuat)
 	if frame % 10 != 0:
 		return

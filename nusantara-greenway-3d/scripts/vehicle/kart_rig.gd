@@ -7,7 +7,7 @@ const LEBAR_RODA := 0.24
 const PUTAR_KEMUDI_MAKS := 0.48
 const MIRING_MAKS := 0.12
 const SKALA_MODEL := 1.12
-const PEKAT_BAYANGAN := 0.7
+const PEKAT_BAYANGAN := 0.86
 
 const WARNA_RAMBUT := "39251f"
 const WARNA_KULIT := "f2c5a5"
@@ -44,6 +44,8 @@ var kuat_turbo := 0.0
 var fase_api := 0.0
 var lampu_rem: Array[MeshInstance3D] = []
 var bayangan: MeshInstance3D
+var tangan_angkat := 0
+var waktu_rayakan := 0.0
 var asap: CPUParticles3D
 var percikan: CPUParticles3D
 var bahan: Dictionary = {}
@@ -296,9 +298,9 @@ func _bangun_efek() -> void:
 	percikan.gravity = Vector3(0, -3.0, 0)
 	bayangan = MeshInstance3D.new()
 	var kuad := QuadMesh.new()
-	kuad.size = Vector2(2.7, 3.5)
+	kuad.size = Rakit.UKURAN_BAYANGAN_KART
 	bayangan.mesh = kuad
-	bayangan.material_override = Rakit.bahan_bayangan(PEKAT_BAYANGAN)
+	bayangan.material_override = Rakit.bahan_bayangan_kart(PEKAT_BAYANGAN)
 	bayangan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bayangan.top_level = true
 	add_child(bayangan)
@@ -326,6 +328,11 @@ func kejut(kekuatan := 6.0, _oleh_kart := false) -> void:
 	goyang = clampf(kekuatan / 10.0, 0.25, 1.0)
 	if model != null:
 		model.goyang_kepala(goyang)
+
+func rayakan(tangan: int, lama: float) -> void:
+	tangan_angkat = tangan
+	waktu_rayakan = lama
+	tunjukkan("gembira", lama)
 
 func tunjukkan(nama: String, durasi: float) -> void:
 	ekspresi_paksa = nama
@@ -421,14 +428,16 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 	var jauh := clampf(global_position.y - tinggi_tanah, 0.0, 6.0)
 	var nb := normal_tanah
 	var db := (maju - nb * maju.dot(nb)).normalized()
-	bayangan.global_transform = Transform3D(Basis(db.cross(nb).normalized(), db, nb).scaled(Vector3.ONE * (1.0 - jauh * 0.09)), Vector3(global_position.x, global_position.y - jauh, global_position.z) + nb * 0.045)
+	bayangan.global_transform = Transform3D(Basis(db.cross(nb).normalized(), db, nb).scaled(Vector3.ONE * (1.0 - jauh * 0.09)), Vector3(global_position.x, global_position.y - jauh, global_position.z) + nb * 0.045 + PetaBayangan.arah_jatuh() * (0.06 + jauh * 0.6))
 	(bayangan.material_override as StandardMaterial3D).albedo_color.a = PEKAT_BAYANGAN * (1.0 - jauh * 0.14)
 	kuat_turbo = lerpf(kuat_turbo, 0.5 * kedip if boost else 0.0, 1.0 - exp(-16.0 * dt))
 	EfekBenturan.terangkan(cahaya_turbo, kuat_turbo * (1.0 - jauh * 0.16))
 	if cahaya_turbo.visible:
 		cahaya_turbo.global_transform = Transform3D(bayangan.global_basis.orthonormalized(), bayangan.global_position - db * 1.9 * SKALA + nb * 0.03)
 	ekspresi = _pilih_ekspresi(drift, boost, kecepatan, rem)
+	waktu_rayakan = maxf(waktu_rayakan - dt, 0.0)
 	if model != null:
+		model.rayakan = tangan_angkat if waktu_rayakan > 0.0 else 0
 		model.perbarui(dt, kemudi_visual, kecepatan / SKALA / SKALA_MODEL, ekspresi, rem, miring)
 	else:
 		_terapkan_ekspresi(ekspresi, dt)

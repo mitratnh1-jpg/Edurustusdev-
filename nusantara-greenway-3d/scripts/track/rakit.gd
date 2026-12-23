@@ -522,6 +522,7 @@ static func pasang(induk: Node, st: SurfaceTool, bahan: Material) -> MeshInstanc
 	induk.add_child(mi)
 	return mi
 
+static var _kotak_lembut: ImageTexture
 static var _bulat_lembut: GradientTexture2D
 
 static func bahan_bayangan(pekat := 0.62) -> StandardMaterial3D:
@@ -541,6 +542,26 @@ static func bahan_bayangan(pekat := 0.62) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = _bulat_lembut
 	m.albedo_color = Color(0.05, 0.07, 0.12, pekat)
+	return m
+
+const UKURAN_BAYANGAN_KART := Vector2(3.2, 3.8)
+const TAPAK_KART := [Vector3(0.745, -0.638, 0.14), Vector3(0.798, 0.617, 0.18)]
+
+static func bahan_bayangan_kart(pekat: float) -> StandardMaterial3D:
+	if _kotak_lembut == null:
+		var gambar := Image.create(96, 114, false, Image.FORMAT_LA8)
+		for y in 114:
+			for x in 96:
+				var p := Vector2((float(x) + 0.5) / 96.0 - 0.5, (float(y) + 0.5) / 114.0 - 0.5) * UKURAN_BAYANGAN_KART
+				var luar := (Vector2(absf(p.x), absf(p.y)) - Vector2(0.62, 0.92)).max(Vector2.ZERO).length()
+				var terang := 1.0 - 0.72 * pow(1.0 - smoothstep(0.0, 0.92, luar), 1.4)
+				for r: Vector3 in TAPAK_KART:
+					var d := (Vector2(absf(p.x) - r.x, p.y - r.y).abs() - Vector2(r.z, 0.1)).max(Vector2.ZERO).length()
+					terang *= 1.0 - 0.9 * (1.0 - smoothstep(0.0, 0.26, d))
+				gambar.set_pixel(x, y, Color(1, 1, 1, 1.0 - terang))
+		_kotak_lembut = ImageTexture.create_from_image(gambar)
+	var m := bahan_bayangan(pekat)
+	m.albedo_texture = _kotak_lembut
 	return m
 
 static func samping_jalan(titik: PackedVector3Array, k: int) -> Vector3:

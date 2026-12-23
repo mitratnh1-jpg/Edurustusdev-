@@ -302,7 +302,7 @@ func _tampil_tanda(ya: bool) -> void:
 func _susun_penghuni() -> void:
 	for d: Array in PENGHUNI:
 		_taruh(d[0], d[1], d[2], d[3])
-	_taruh("kepala", 10.7, 3.0, "diam")
+	_taruh("kepala", 10.7, 1.9, "diam")
 	_taruh("daeng", 45.0, 2.7, "diam")
 
 func _bebas() -> void:
@@ -315,7 +315,7 @@ func _bebas() -> void:
 func _kunci() -> void:
 	sibuk = true
 	pemain.terkunci = true
-	layar.stik_arah = Vector2.ZERO
+	layar.lepas_sentuhan()
 	layar.atur_aksi("")
 	layar.tanpa_penunjuk()
 

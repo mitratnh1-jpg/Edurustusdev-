@@ -8,6 +8,8 @@ const KELING := LANTAI + LENGKUNG
 const POTONG := 26
 const RUANG_JALAN := 0.72
 const JENDELA := 14
+const BATU_RENDAH := 0.35
+const BATU_TINGGI := 2.4
 
 var kendali: Array = []
 var s_kendali := PackedFloat32Array()
@@ -219,6 +221,7 @@ func bangun_dinding(tutup_akhir := true, tutup_awal := true) -> void:
 	add_child(badan)
 	var dinding := StaticBody3D.new()
 	dinding.collision_layer = BahanGua.LAPIS_DINDING
+	dinding.set_collision_layer_value(Penghalang.LAPIS, true)
 	dinding.collision_mask = 0
 	add_child(dinding)
 	var k0 := 0
@@ -318,7 +321,27 @@ func pasang_batu(st: SurfaceTool, pahat := false, induk: Node3D = null) -> MeshI
 	mi.mesh = baru
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(induk if induk != null else self as Node3D).add_child(mi)
+	if induk == null:
+		_padatkan(baru)
 	return mi
+
+func _padatkan(mesh: ArrayMesh) -> void:
+	var kotak := mesh.get_aabb()
+	var ingat := terakhir
+	_cari(kotak.get_center(), 0, pos.size() - 2)
+	var jangkau := int(kotak.size.length() * 0.5 / JARAK) + 3
+	var dari := maxi(terakhir - jangkau, 0)
+	var ke := mini(terakhir + jangkau, pos.size() - 2)
+	Penghalang.muka(_tipis(), Penghalang.saring(mesh.get_faces(), func(a: Vector3, b: Vector3, c: Vector3) -> bool:
+		_cari((a + b + c) / 3.0, dari, ke)
+		var alas := pos[terakhir].y
+		return maxf(a.y, maxf(b.y, c.y)) > alas + BATU_RENDAH and minf(a.y, minf(b.y, c.y)) < alas + BATU_TINGGI))
+	terakhir = ingat
+
+func _tipis() -> StaticBody3D:
+	if badan_tipis == null:
+		badan_tipis = Penghalang.badan(self)
+	return badan_tipis
 
 func gundukan(st: SurfaceTool, p: Vector3, jari: Vector3, padat := false) -> void:
 	Rakit.gumpal(st, p, jari, Color.WHITE, rng, 6, 10)
@@ -375,9 +398,7 @@ func kristal(p: Vector3, tegak: Vector3, besar: float, warna: Color, jari := 0.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if tegak.normalized().y > 0.5 and besar > 1.2:
 		var batas := p.y + 2.4
-		if badan_tipis == null:
-			badan_tipis = Penghalang.badan(self)
-		Penghalang.muka(badan_tipis, Penghalang.saring(mi.mesh.get_faces(), func(a: Vector3, d: Vector3, e: Vector3) -> bool: return minf(a.y, minf(d.y, e.y)) < batas))
+		Penghalang.muka(_tipis(), Penghalang.saring(mi.mesh.get_faces(), func(a: Vector3, d: Vector3, e: Vector3) -> bool: return minf(a.y, minf(d.y, e.y)) < batas))
 	tambah_pendar(p + tegak.normalized() * besar * 0.45, warna, besar * 3.4)
 	if jari > 0.0:
 		tambah_lampu(p + tegak.normalized() * besar * 0.7, warna, jari, kuat)

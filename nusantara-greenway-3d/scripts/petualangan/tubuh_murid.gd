@@ -7,6 +7,7 @@ const ARAH_ROK := 8
 const PEGAS_KAIN := 90.0
 const REDAM_KAIN := 9.0
 const LIPAT_ROK := 0.55
+const JANGKAU_RAYA := 0.8
 
 var rangka: Skeleton3D
 var badan: MeshInstance3D
@@ -19,6 +20,7 @@ var tumit := Vector3(0, -0.56, -0.09)
 var jari := Vector3(0, -0.56, 0.17)
 var tinggi := 2.0
 var berrok := false
+var jangkau_raya := 1.2
 var kiri: Array[Quaternion] = []
 var kanan: Array[Quaternion] = []
 var nomor: Dictionary = {}
@@ -83,6 +85,8 @@ func _bangun(model: Node3D) -> void:
 	tumit = Vector3(0, t.y - p.y, t.x - p.z)
 	jari = Vector3(0, t.y - p.y, t.z - p.z)
 	pinggang_dasar = rangka.get_bone_pose_position(nomor["Hips"])
+	var bahu := rangka.get_bone_global_rest(lengan_atas[0]).origin
+	jangkau_raya = clampf((JANGKAU_RAYA - absf(bahu.x)) / bahu.distance_to(rangka.get_bone_global_rest(tangan[0]).origin), 1.15, 1.5)
 
 static func _sumbu(arah: float) -> Vector3:
 	return Vector3.DOWN.cross(Vector3(sin(arah), 0, cos(arah))).normalized()
@@ -116,6 +120,21 @@ func atur_lengan(i: int, sudut: float, siku: float, buka: float) -> void:
 	putar(lengan_atas[i], Quaternion(Vector3.FORWARD, buka) * Quaternion(Vector3.RIGHT, sudut))
 	putar(lengan_bawah[i], Quaternion(Vector3.RIGHT, siku))
 	putar(tangan[i], Quaternion.IDENTITY)
+
+func angkat_tangan(i: int, kadar: float, fase: float) -> void:
+	if kadar <= 0.0:
+		rangka.set_bone_pose_scale(lengan_atas[i], Vector3.ONE)
+		return
+	var tanda := 1.0 if i == 0 else -1.0
+	var awal: Array[Quaternion] = [rangka.get_bone_pose_rotation(lengan_atas[i]), rangka.get_bone_pose_rotation(lengan_bawah[i]), rangka.get_bone_pose_rotation(tangan[i])]
+	var ayun := sin(fase + float(i) * 0.7)
+	putar(lengan_atas[i], Quaternion(Vector3.FORWARD, (lerpf(1.9, 1.66, (jangkau_raya - 1.15) / 0.35) + ayun * 0.1) * tanda))
+	putar(lengan_bawah[i], Quaternion(Vector3.FORWARD, (0.62 - ayun * 0.3) * tanda))
+	putar(tangan[i], Quaternion.IDENTITY)
+	rangka.set_bone_pose_scale(lengan_atas[i], Vector3.ONE * lerpf(1.0, jangkau_raya, kadar))
+	var tulang: Array[int] = [lengan_atas[i], lengan_bawah[i], tangan[i]]
+	for n in 3:
+		rangka.set_bone_pose_rotation(tulang[n], awal[n].slerp(rangka.get_bone_pose_rotation(tulang[n]), kadar))
 
 func simpan_tas() -> void:
 	rangka.set_bone_pose_scale(nomor["Tas"], Vector3.ONE * 0.01)

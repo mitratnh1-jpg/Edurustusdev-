@@ -60,10 +60,9 @@ var sisa_lanjut := 0.0
 var nama_gas := "GAS"
 var tanpa_lompat := false:
 	set(nilai):
-		tanpa_lompat = nilai
-		pedal_jari.clear()
-		if kanvas != null:
-			kanvas.queue_redraw()
+		if tanpa_lompat != nilai:
+			tanpa_lompat = nilai
+			lepas_sentuhan()
 
 static func daftarkan_aksi() -> void:
 	PetaTombol.daftarkan()
@@ -126,7 +125,35 @@ func lepas_sentuhan() -> void:
 	aksi_jari = -1
 	pedal_jari.clear()
 	tikus_putar = false
+	if kanvas != null:
+		kanvas.queue_redraw()
+
+func _notification(apa: int) -> void:
+	if apa in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		lepas_sentuhan()
+
+func _lepas_jari(indeks: int) -> void:
+	if indeks == stik_jari:
+		stik_jari = -1
+		stik_arah = Vector2.ZERO
+	pedal_jari.erase(indeks)
+	if indeks == putar_jari:
+		putar_jari = -1
+	if indeks == lompat_jari:
+		lompat_jari = -1
+	if indeks == aksi_jari:
+		aksi_jari = -1
 	kanvas.queue_redraw()
+
+func _mulai_stik(indeks: int, p: Vector2) -> void:
+	stik_jari = indeks
+	stik_pusat = p
+	stik_posisi = p
+	_hitung_stik()
+	kanvas.queue_redraw()
+
+func _jari_dikenal(indeks: int) -> bool:
+	return indeks in [stik_jari, putar_jari, lompat_jari, aksi_jari] or pedal_jari.has(indeks)
 
 func _bangun_spanduk() -> void:
 	spanduk = PanelContainer.new()
@@ -370,6 +397,8 @@ func jari_stik() -> float:
 	return 92.0 * _skala()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed:
+		_lepas_jari((event as InputEventScreenTouch).index)
 	if karakter == null or panel_akhir.visible:
 		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
@@ -382,6 +411,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
+			_lepas_jari(e.index)
 			if TouchControls.di_pengaturan(e.position):
 				return
 			if peta.daerah_mini().has_point(e.position):
@@ -396,24 +426,10 @@ func _input(event: InputEvent) -> void:
 				lompat_jari = e.index
 				karakter.minta_lompat = true
 			elif stik_jari == -1 and e.position.x < u.x * 0.5:
-				stik_jari = e.index
-				stik_pusat = e.position
-				stik_posisi = e.position
-				_hitung_stik()
+				_mulai_stik(e.index, e.position)
 			elif putar_jari == -1:
 				putar_jari = e.index
 				putar_terakhir = e.position
-		else:
-			if e.index == stik_jari:
-				stik_jari = -1
-				stik_arah = Vector2.ZERO
-			pedal_jari.erase(e.index)
-			if e.index == putar_jari:
-				putar_jari = -1
-			if e.index == lompat_jari:
-				lompat_jari = -1
-			if e.index == aksi_jari:
-				aksi_jari = -1
 		kanvas.queue_redraw()
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
@@ -430,6 +446,12 @@ func _input(event: InputEvent) -> void:
 			var g := (d.position - putar_terakhir).limit_length(60.0)
 			putar_terakhir = d.position
 			kamera.putar(g.x * 0.006, g.y * 0.002)
+		elif not _jari_dikenal(d.index) and not TouchControls.di_pengaturan(d.position):
+			if _pedal_di(d.position) != 0:
+				pedal_jari[d.index] = _pedal_di(d.position)
+				kanvas.queue_redraw()
+			elif stik_jari == -1 and d.position.x < u.x * 0.5:
+				_mulai_stik(d.index, d.position)
 	elif event is InputEventMouseButton:
 		var m := event as InputEventMouseButton
 		if m.pressed and TouchControls.di_pengaturan(m.position):

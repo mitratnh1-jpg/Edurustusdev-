@@ -100,3 +100,20 @@ Satu karakter tampil dengan 15.300 sampai 16.500 segitiga termasuk wajah.
 - Pose berdiri, lari, lompat, duduk mendayung, melambai, menoleh, dan menyetir diperiksa lewat gambar.
 
 Belum diukur di HP atau tablet sungguhan.
+
+## Warga dan awak kapal
+
+![Warga dan awak kapal](img/warga-kampung.jpg)
+
+Warga memakai tubuh murid dengan warna baju, topi, dan kain sendiri, jadi wajahnya halus, bisa berkedip, melirik, melambai, bersorak, berbicara, dan berjalan.
+
+- Susunan tiap orang ada di `ORANG` di `scripts/petualangan/warga.gd`: `tubuh` (kode murid), warna, `topi`, `kumis`, `sarung`, `besar`.
+- `tools/bangun_warga.gd` menghitung warna dan bentuknya sekali, lalu menyimpannya di `assets/models/warga/` (sekitar 1 MB untuk 12 orang). Di HP tinggal dimuat, tidak dihitung. Jalankan ulang setelah `ORANG` atau model murid berubah. Alat ini butuh layar:
+
+```
+xvfb-run -a godot --rendering-driver opengl3 --path . -s tools/bangun_warga.gd
+```
+
+- Tas disembunyikan. Rambut di bawah topi diratakan supaya tidak tembus.
+- Gerak dihitung tiap gambar hanya dalam 9 m. Lebih jauh atau di belakang kamera, geraknya dihitung lebih jarang (`_selang()`).
+- `tests/smoke_suasana.gd` memeriksa bahwa berkas tiap orang cocok dengan model tubuhnya.

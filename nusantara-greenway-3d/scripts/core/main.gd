@@ -81,6 +81,7 @@ func _ready() -> void:
 	if not bertahap:
 		_tuntaskan_dunia()
 	_tampil_menu()
+	PetaBayangan.pasang(self, matahari)
 	KualitasAdaptif.terapkan(get_viewport())
 	_panaskan().selesai.connect(_dasar_hangat)
 	KualitasAdaptif.aktif.bayangan_diganti.connect(_panaskan)
@@ -360,6 +361,7 @@ func mulai_balapan(id: String) -> void:
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
 	sentuh.pulih.connect(func() -> void: kart.pulihkan())
+	sentuh.boleh_pulih = func() -> bool: return is_instance_valid(kart) and kart.is_physics_processing() and not kart.terkunci and kart.ai == null
 	race.pemain_selesai.connect(func() -> void:
 		kart.ai = RivalController.new(trek, 0.8, 0.0)
 		sentuh.kemudi(false))
@@ -375,7 +377,7 @@ func mulai_balapan(id: String) -> void:
 	suara.ikat(kart, race, karts, tabrakan)
 	kamera.doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP
 	race.posisi_berubah.connect(_saat_posisi_berubah)
-	race.pemain_selesai.connect(func() -> void: kart.reaksi("senang" if race.pemain().posisi <= 2 else "sedih"))
+	race.pemain_selesai.connect(_rayakan_finis)
 	lajur = LajurTurbo.new()
 	race.add_child(lajur)
 	lajur.bangun(trek, race)
@@ -405,6 +407,12 @@ func mulai_balapan(id: String) -> void:
 		adegan_intro.lewat.connect(kamera.lewati_intro)
 	else:
 		race.mulai_hitung_mundur(3.0)
+
+func _rayakan_finis() -> void:
+	var urutan := race.urutan_selesai.size()
+	kart.reaksi("menang" if urutan == 1 else ("podium" if urutan == 2 else "sedih"))
+	if urutan <= 2:
+		kamera.sorot_juara(5.6 if urutan == 1 else 3.6)
 
 func _saat_intro_selesai() -> void:
 	_tutup_adegan_intro()

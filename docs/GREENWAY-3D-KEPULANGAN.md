@@ -46,7 +46,7 @@ Penguasaan materi dihitung dari jawaban tepat dibagi semua soal yang dijawab. Ka
 - `scripts/petualangan/pusat_kampung.gd` (`PusatKampung`): penyambutan, tempat-tempat di kampung, dan adegan peta tua.
 - `scripts/petualangan/layar_pulang.gd` (`LayarPulang`): panel yang bisa digulir, satu kolom dan lebih besar di layar tegak.
 - `scripts/petualangan/pencapaian.gd` (`Pencapaian`): benda, misi, tantangan, dan gelar.
-- `scripts/petualangan/warga.gd` (`Warga`): warga kampung. Model ringkasnya dibuat oleh `tools/bangun_warga.gd` dari model karakter yang sudah ada.
+- `scripts/petualangan/warga.gd` (`Warga`): warga kampung dan awak kapal. Tubuh, rangka, dan wajahnya memakai model murid, lihat [KARAKTER-MURID.md](KARAKTER-MURID.md#warga-dan-awak-kapal).
 - `assets/audio/tepuk.wav`: suara tepuk tangan buatan sendiri dari `tools/buat_suara.py`.
 
 Kampung, jembatan, dermaga, kapal, dan pulau memakai tempat yang sudah ada. Tabrakan tanah dan rumah kampung baru aktif saat murid berjalan di sana.

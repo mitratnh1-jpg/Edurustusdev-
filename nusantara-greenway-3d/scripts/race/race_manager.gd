@@ -106,6 +106,8 @@ func _perbarui_kemajuan() -> void:
 			urutan_selesai.append(p)
 			if p == pemain():
 				pemain_selesai.emit()
+			elif urutan_selesai.size() == 1:
+				p.kart.reaksi("menang")
 
 func _urutkan() -> void:
 	var urut := pembalap.duplicate()

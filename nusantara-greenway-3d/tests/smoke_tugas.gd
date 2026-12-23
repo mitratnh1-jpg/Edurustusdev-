@@ -102,5 +102,6 @@ func _process(_dt: float) -> bool:
 	if frame == 5:
 		_langkah()
 		print("SELESAI gagal=%d" % gagal)
+		TugasGuru.pengirim_uji = Callable()
 		quit(1 if gagal > 0 else 0)
 	return false

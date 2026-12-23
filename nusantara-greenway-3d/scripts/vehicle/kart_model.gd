@@ -38,6 +38,9 @@ var kemudi_tangan := INF
 var sudut_paha: Array[float] = [-1.42, -1.42]
 var sudut_betis: Array[float] = [1.0, 1.0]
 var wajah := WajahMurid.new()
+var rayakan := 0
+var kadar_rayakan: Array[float] = [0.0, 0.0]
+var fase_rayakan := 0.0
 
 static func tersedia(id: String) -> bool:
 	return DaftarKarakter.ada(id) and ResourceLoader.exists(_jalur(id)) and ResourceLoader.exists(TubuhMurid.jalur(id))
@@ -165,12 +168,33 @@ func perbarui(dt: float, kemudi: float, kecepatan: float, ekspresi: String, rem:
 	if bahan_rem != null:
 		bahan_rem.emission_energy_multiplier = 3.5 if rem else 1.0
 	if pengemudi.visible:
-		if absf(kemudi - kemudi_tangan) > 0.004:
+		var merayakan := _majukan_rayakan(dt)
+		if merayakan or absf(kemudi - kemudi_tangan) > 0.004:
 			kemudi_tangan = kemudi
 			_pegang_setir()
+		if merayakan:
+			_angkat_tangan()
 		var laju := clampf(kecepatan / 25.0, 0.0, 1.0)
 		tubuh.atur_kain(dt, Vector2(-kemudi * 0.35, laju * (0.7 + sin(total_putar * 1.7) * 0.18)))
 		wajah.perbarui(dt, ekspresi, -kemudi * 0.22)
+
+func _majukan_rayakan(dt: float) -> bool:
+	var ada := false
+	for i in 2:
+		var tuju := 1.0 if rayakan > (0 if i == 0 else 1) else 0.0
+		ada = ada or kadar_rayakan[i] > 0.0 or tuju > 0.0
+		kadar_rayakan[i] = move_toward(kadar_rayakan[i], tuju, dt * (4.5 if tuju > 0.0 else 2.8))
+	if ada:
+		fase_rayakan += dt * 9.0
+	return ada
+
+func _angkat_tangan() -> void:
+	var kuat := 0.0
+	for i in 2:
+		var k := smoothstep(0.0, 1.0, kadar_rayakan[i])
+		tubuh.angkat_tangan(i, k, fase_rayakan)
+		kuat = maxf(kuat, k)
+	tubuh.atur_batang(lerpf(CONDONG, -0.06, kuat), 0.0, sin(fase_rayakan * 0.5) * 0.09 * kuat, absf(sin(fase_rayakan * 0.5)) * 0.05 * kuat)
 
 func goyang_kepala(kuat: float) -> void:
 	wajah.goyang(kuat)

@@ -11,6 +11,8 @@ const BATAS := 27.0
 const SELANG := 95.0
 const SETENGAH := 9.0
 const LAMBUNG_KAPAL := 4.6
+const LAJU_PULIH := 2.0
+const JARAK_MERAPAT := 130.0
 const HEMBUS_JEDA := Vector2(6.0, 9.0)
 const HEMBUS_LAMA := 1.5
 const HEMBUS_KUAT := 5.5
@@ -160,7 +162,10 @@ func _buat_buih() -> CPUParticles3D:
 	return p
 
 func boleh() -> bool:
-	return not dipegang and v.tahap == "jelajah" and v.siap_berlayar()
+	return not dipegang and v.tahap == "jelajah" and v.siap_berlayar() and not merapat()
+
+func merapat() -> bool:
+	return v.panjang - v.jarak <= JARAK_MERAPAT
 
 func pegang() -> void:
 	dipegang = true
@@ -191,14 +196,17 @@ func lepas() -> void:
 func laju_bebas() -> float:
 	var gas := -v.layar.arah_gerak().y
 	var mau := lerpf(LAJU_LUNCUR, LAJU_GAS, gas) if gas >= 0.0 else lerpf(LAJU_LUNCUR, LAJU_REM, -gas)
-	return minf(LAJU_ANGIN if angin > 0.0 else mau, maxf(2.0, (v.panjang - v.jarak) * 0.2))
+	return LAJU_ANGIN if angin > 0.0 else mau
 
 func laju_badai() -> float:
 	var gas := -v.layar.arah_gerak().y
 	return Pelayaran.LAJU_BADAI + 2.0 + (gas * 3.5 if gas > 0.0 else gas * 3.0)
 
 func gerak(dt: float) -> void:
-	var batas := Pelayaran.BATAS_GESER if v.tahap == "kemudi" else minf(BATAS, maxf((v.panjang - v.jarak - 10.0) * 0.25, 0.0))
+	if dipegang and v.tahap == "jelajah" and merapat():
+		lepas()
+		v.layar.umumkan("Kapten Daeng", "Pulau Rahasia sudah dekat! Kapten mengambil alih kemudi dan merapatkan kapal ke dermaga. Kamu bebas berjalan di dek.", 6.0)
+	var batas := maxf(Pelayaran.BATAS_GESER if v.tahap == "kemudi" else BATAS, absf(v.geser) - 2.0 * dt)
 	if dipegang and v.sedang == "":
 		var kuat := 9.0 if v.tahap == "kemudi" else LAJU_SAMPING * clampf(v.laju / 6.0, 0.25, 1.0)
 		v.laju_geser = move_toward(v.laju_geser, clampf(v.layar.arah_gerak().x, -1.0, 1.0) * kuat, (14.0 if v.tahap == "kemudi" else 9.0) * dt)
@@ -208,9 +216,10 @@ func gerak(dt: float) -> void:
 		if absf(v.geser) >= batas:
 			v.laju_geser = 0.0
 	else:
-		v.laju_geser = move_toward(v.laju_geser, 0.0, 12.0 * dt)
+		var pulih := 0.0 if dipegang else clampf(-v.geser * 0.35, -LAJU_PULIH, LAJU_PULIH) * (2.0 if merapat() else 1.0)
+		v.laju_geser = move_toward(v.laju_geser, pulih, 12.0 * dt)
 		if not dipegang:
-			v.geser = move_toward(v.geser, 0.0, 2.0 * dt)
+			v.geser += v.laju_geser * dt
 	haluan = lerpf(haluan, clampf(atan2(v.laju_geser, maxf(v.laju, 4.0)) * 0.62, -0.5, 0.5), 1.0 - exp(-2.4 * dt))
 	angin = maxf(angin - dt, 0.0)
 	buih.global_position = v.kapal.titik(Vector3(0, 0, KapalPinisi.BURITAN - 1.0)) + Vector3.UP * (0.16 + v.amp * 0.55)

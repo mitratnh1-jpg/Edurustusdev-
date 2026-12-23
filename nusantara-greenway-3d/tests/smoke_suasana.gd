@@ -62,6 +62,15 @@ func _ucapan() -> void:
 	for id: String in Warga.ORANG:
 		if Ucapan.suara_untuk(Warga.nama(id)).is_empty():
 			tanpa.append(id)
+	var usang := PackedStringArray()
+	for id: String in Warga.ORANG:
+		var asal := (load(TubuhMurid.jalur(Warga.ORANG[id]["tubuh"])) as PackedScene).instantiate()
+		var titik := ((asal.get_node("Rangka/Badan") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		asal.free()
+		var warna: PackedByteArray = (load(Warga.jalur(id)) as Resource).get_meta("warna", PackedByteArray()) if ResourceLoader.exists(Warga.jalur(id)) else PackedByteArray()
+		if warna.is_empty() or warna.size() != titik * 20:
+			usang.append(id)
+	cek(usang.is_empty(), "warna warga cocok dengan model tubuhnya %s" % str(usang))
 	for id: String in DaftarKarakter.DATA:
 		if Ucapan.suara_untuk(DaftarKarakter.nama(id)).is_empty():
 			tanpa.append(id)

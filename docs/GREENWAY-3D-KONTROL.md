@@ -11,7 +11,8 @@ Semua pasangan ada di satu tabel: `PetaTombol.KONTEKS` di `scripts/core/peta_tom
 | Belok kart | A/D atau ←/→ | stik kiri, D-pad | stik di layar |
 | Gas, rem kart | W/S atau ↑/↓ | RT/A, LT/B | GAS, REM |
 | Selip | Spasi | X atau RB | SELIP |
-| Kembali ke lintasan | R | Y | Pengaturan → Kembali ke lintasan |
+| Kembali ke lintasan (hanya saat balapan) | R | Y | Pengaturan → Kembali ke lintasan |
+| Jeda | P lalu Jeda | Start lalu Jeda | Pengaturan → Jeda |
 | Jalan | WASD atau panah | stik kiri, D-pad | stik di layar |
 | Lompat | Spasi | A | LOMPAT |
 | Tombol aksi (Periksa, Naik Perahu) | F atau Enter | X | tombol jingga |
@@ -26,6 +27,8 @@ Semua pasangan ada di satu tabel: `PetaTombol.KONTEKS` di `scripts/core/peta_tom
 - Tombol berlaku untuk semua gamepad (`device = -1`).
 - Lencana kecil di tombol layar menyebut tombol gamepad atau papan ketik sesuai alat yang terakhir dipakai. Gamepad Sony memakai nama Silang, Bulat, Kotak, Segitiga.
 - Kembali ke lintasan menaruh kart di tengah jalan pada titik kemajuan terakhir dan menghadap arah balap. Dulu kart dilempar ke garis start dengan arah lama. Jedanya 1 detik.
+- Tombol Kembali ke lintasan hanya tampil saat balapan kart. Saat berjalan kaki tombol itu dulu hanya memindahkan kart yang sedang diparkir, jadi tampak tidak berfungsi.
+- **Jeda** (`scripts/ui/jeda.gd`) menghentikan permainan dan menampilkan "Permainan dijeda" dengan satu tombol **Lanjutkan**. Setelah dilanjutkan, tombol yang sama tidak terbaca dua kali (`PengawasInput.LANGKAH_BEKU`).
 - Balap perahu memakai pedal **GAS** dan **REM** di layar, sama seperti kart. Perahu tidak melaju sendiri; stik hanya untuk berbelok.
 - Menambah aksi: tambahkan satu baris di `KONTEKS`. `tests/smoke_kontrol.gd` menolak aksi tanpa papan ketik atau gamepad, dan tombol yang bentrok dalam satu konteks. `perahu` aktif bersama `jalan`, jadi keduanya diperiksa bersama.
 
@@ -78,3 +81,15 @@ Cara mencobanya tanpa gamepad: di Playwright, ganti `navigator.getGamepads` deng
 ## Yang belum diuji
 
 Gamepad diuji dengan masukan tiruan di Godot dan di Chromium, bukan gamepad sungguhan. Peramban baru mengenali gamepad setelah satu tombolnya ditekan. Tombol Mulai di halaman (untuk layar penuh dan suara) tetap perlu diketuk, diklik, atau Enter.
+
+## Stik yang macet dan karakter yang tersangkut (23 Des 2026)
+
+- **Stik dilepas** setiap kali permainan dijeda, panel hasil terbuka, atau aplikasi ditinggal (`lepas_sentuhan()`). Dulu jari yang diangkat saat layar soal terbuka tidak tercatat, sehingga stik tetap mengarah ke satu sisi.
+- **Kapal dekat pulau**: kapten mengambil alih kemudi sebelum ruang geser menyempit, dan murid diberi tahu. Dulu kapal ditarik ke tengah melawan stik.
+- **Menanjak** secepat di tanah rata sampai kemiringan sekitar 40 derajat (`_bantu_tanjakan()`). Dulu naik tangga terasa berat.
+- **Bibir lantai** setinggi paling banyak 32 cm dinaiki sendiri (`_naik_bibir()`).
+- **Tiang dan benda sempit**: bila murid berjalan lurus ke tiang, karakter mengelak ke sisi yang kosong (`_hindari_tiang()`). Tembok lebar tetap menahan.
+
+Jangan menyalakan `floor_constant_speed` pada karakter. Setelan itu membuat bibir dermaga di Bab 7 menahan karakter sepenuhnya.
+
+Uji: `smoke_joystick` dan `smoke_tanjakan`.
