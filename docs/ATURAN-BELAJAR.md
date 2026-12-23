@@ -1,6 +1,6 @@
 # Aturan belajar: XP, bantuan belajar, dan energi
 
-Aturan ini berlaku di semua game Game Studio. Sumbernya dokumen pemilik "Rutusdev Edu: Aturan Game, XP, Remedial, dan Alur Permainan v1.0", tahap pertama. Pengaturan guru dan laporan rinci (tahap ketiga) belum dibuat.
+Aturan ini berlaku di semua game Game Studio. Sumbernya dokumen pemilik "Rutusdev Edu: Aturan Game, XP, Remedial, dan Alur Permainan v1.0".
 
 ## XP
 
@@ -78,6 +78,37 @@ Kodenya di `scripts/kuis/bantuan_belajar.gd`, `panel_kuis.gd`, dan `scripts/petu
 - Game 3D selalu memakai pertanyaan cara berpikir bila `prasyarat` kosong, karena catatan soal yang dikuasai ada di halaman web.
 - XP game 3D ditulis ke `edu.greenway.xp`. `masteryEngine.ts` menambahkan selisihnya ke XP bersama dan mencatatnya di `xpGreenway`, jadi tidak terhitung dua kali. Game 3D membaca XP game lain dari catatan yang sama untuk menghitung tingkat.
 
+## Pengaturan guru
+
+Diisi di Editor pada bagian "Aturan belajar dan aksesibilitas" (tertutup di awal). Kode: `aturanGuru.ts`, `AturanGuruEditor.tsx`, `BantuSoal.tsx`; di game 3D `scripts/kuis/aturan_guru.gd`.
+
+| Kolom `aturan` | Pilihan (bawaan di depan) |
+| --- | --- |
+| `pembahasan` | `benar`, `remedial` (hanya setelah bantuan belajar), `misi` (dikumpulkan sampai misi selesai) |
+| `petunjuk` | `standar`, `mati`, `intensif` |
+| `waktuSoal` | 0 (tanpa batas) atau 15 sampai 300 detik; standar 60 |
+| `penalti` | `standar`, `ringan`, `adaptif` (meringan setelah dua kali salah berturut-turut) |
+| `remedial` | `wajib` (empat langkah), `singkat` (penjelasan lalu soal utama) |
+| `acakUlang`, `bonusCepat` | aktif |
+| `mainUlang` | `bebas`, `dibatasi` (satu kali tamat per perangkat pada tautan Free) |
+| `teksBesar`, `bacakan`, `waktuTambahan` (50 persen), `kurangiGerak` | mati |
+
+- Hanya nilai yang berbeda dari bawaan yang disimpan. Game lama tanpa `aturan` berjalan seperti sebelumnya. Worker menyaring ulang isinya di `bersihkanAturan`.
+- Tidak ada pengaturan yang mengubah XP. Remedial tidak bisa dimatikan, hanya dipersingkat, jadi murid selalu punya jalan untuk berhasil.
+- Kunci jawaban tidak tampil sebelum murid berhasil, apa pun pilihannya.
+- Waktu habis menampilkan petunjuk dan tidak dihitung salah.
+- Batas `mainUlang` ada di perangkat murid, jadi menghapus data peramban membukanya lagi. Tautan tugas PRO tetap dibatasi server.
+- Di game 3D, `penalti`, `mainUlang`, dan `bonusCepat` tidak berpengaruh. `waktuSoal` 0 berarti tanpa batas waktu untuk soal guru; kolom `waktu` pada satu soal tetap menang.
+
+## Laporan guru
+
+`laporan.ts` menyusun laporan di peramban guru: persen tepat pada jawaban pertama, jumlah bantuan belajar, waktu rata-rata, soal dari yang paling sering keliru beserta pengecohnya, topik yang sering memerlukan bantuan, dan murid yang mungkin perlu didampingi (di bawah 60 persen, minimal tiga jawaban atau semua soal bila kurang dari tiga).
+
+- Beban server: jumlah bantuan belajar menumpang pada penyimpanan jawaban berikutnya, jadi tidak ada tulisan D1 tambahan. Laporan dibaca hanya saat guru membukanya, tanpa polling. Laporan ruang memakai indeks `edu_game_sessions_room_token_idx` dan paling banyak 200 murid.
+- Guru hanya melihat tautan dan ruang miliknya. Akun lain mendapat 404.
+- Bantuan belajar pada soal terakhir tercatat minimal 1, karena tidak ada jawaban sesudahnya yang membawa jumlah sebenarnya.
+- Daftar pendampingan adalah petunjuk awal, bukan penilaian akhir.
+
 ## Server
 
 - Soal dikirim tanpa kunci, pembahasan, dan bantuan belajar. Setelah salah, server hanya mengirim bantuan belajar (`remedial`) dengan `correctIndex: -1` dan `explanation: ''`. Kunci dan pembahasan baru dikirim setelah benar.
@@ -88,4 +119,4 @@ Kodenya di `scripts/kuis/bantuan_belajar.gd`, `panel_kuis.gd`, dan `scripts/petu
 
 ## Uji
 
-`npm run test:belajar` (XP, tingkat, catatan bantuan, pembaca prompt, tautan), `npm run test:game` (kunci tersembunyi dan `ulang`), `npm run test:race`. Untuk game 3D: `tests/smoke_belajar.gd`, `smoke_tugas.gd`, `smoke_panel.gd`, `smoke_simpanan.gd`.
+`npm run test:belajar` (XP, tingkat, catatan bantuan, pembaca prompt, tautan, pengaturan guru, laporan, klasemen), `npm run test:game` (kunci tersembunyi, `ulang`, penyaringan `aturan`, laporan), `npm run test:race`. Untuk game 3D: `tests/smoke_belajar.gd`, `smoke_tugas.gd`, `smoke_panel.gd`, `smoke_simpanan.gd`.

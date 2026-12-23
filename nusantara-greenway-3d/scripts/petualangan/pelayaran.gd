@@ -29,11 +29,16 @@ const PETI := [Vector3(2.1, KapalPinisi.PALKA_Y, 3.2), Vector3(0.7, KapalPinisi.
 const RAK := Vector3(0.0, KapalPinisi.PALKA_Y, -6.0)
 const TANDA := [Vector3(0.0, KapalPinisi.DEK_Y, 12.2), Vector3(-2.3, KapalPinisi.PALKA_Y, -6.4), Vector3(3.0, KapalPinisi.DEK_Y, -7.3)]
 const PETI_RAHASIA := Vector3(2.3, KapalPinisi.DEK_Y, -12.2)
+const TANDA_BADAI := ["laut.badai", "laut.palka", "laut.gulung", "laut.kemudi"]
+const JARAK_DIAM := 3.4
+const LAJU_AWAK := 1.15
+const LAJU_AWAK_BADAI := 2.6
+const LANGKAH_AWAK := 5.6
 const LUBANG := Vector3(0.0, KapalPinisi.DEK_Y, 1.8)
 const AWAK := {
-	"kapten": {"nama": "Kapten Daeng", "warga": "daeng", "pos": Vector3(-1.4, KapalPinisi.DEK_Y, -11.2)},
-	"sari": {"nama": "Awak Sari", "warga": "awak_sari", "pos": Vector3(-1.6, KapalPinisi.DEK_Y, 6.6)},
-	"bima": {"nama": "Awak Bima", "warga": "awak_bima", "pos": Vector3(1.9, KapalPinisi.PALKA_Y, -6.2)},
+	"kapten": {"nama": "Kapten Daeng", "warga": "daeng", "pos": Vector3(-1.4, KapalPinisi.DEK_Y, -11.2), "rute": [Vector3(-1.4, KapalPinisi.DEK_Y, -11.2), Vector3(-1.5, KapalPinisi.DEK_Y, -8.8), Vector3(1.4, KapalPinisi.DEK_Y, -8.8), Vector3(-1.5, KapalPinisi.DEK_Y, -8.8)]},
+	"sari": {"nama": "Awak Sari", "warga": "awak_sari", "pos": Vector3(-1.6, KapalPinisi.DEK_Y, 6.6), "rute": [Vector3(-1.6, KapalPinisi.DEK_Y, 6.6), Vector3(-1.5, KapalPinisi.DEK_Y, 9.4), Vector3(-1.6, KapalPinisi.DEK_Y, 6.6), Vector3(-1.9, KapalPinisi.DEK_Y, 1.8)]},
+	"bima": {"nama": "Awak Bima", "warga": "awak_bima", "pos": Vector3(1.9, KapalPinisi.PALKA_Y, -6.2), "rute": [Vector3(1.9, KapalPinisi.PALKA_Y, -6.2), Vector3(2.0, KapalPinisi.PALKA_Y, -2.4), Vector3(2.0, KapalPinisi.PALKA_Y, 1.2), Vector3(2.0, KapalPinisi.PALKA_Y, -2.4)]},
 }
 
 var jembatan: Jembatan
@@ -83,6 +88,7 @@ var jeda_tabrak := 0.0
 var hujan: CPUParticles3D
 var kilat := 0.0
 var tunggu_kilat := 4.0
+var tunggu_gelombang := 2.0
 var env: Environment
 var env_asli := {}
 var matahari: Array[DirectionalLight3D] = []
@@ -152,8 +158,8 @@ func _buat_awak(kunci: String) -> Dictionary:
 	akar.name = "Awak_" + kunci
 	kapal.visual.add_child(akar)
 	akar.position = d["pos"]
-	akar.add_child(Warga.patung(d["warga"]))
-	Gabung.rapatkan(akar)
+	var tubuh := Warga.patung_jalan(d["warga"])
+	akar.add_child(tubuh[0])
 	var nama := Label3D.new()
 	nama.text = String(d["nama"])
 	nama.font_size = 30
@@ -175,7 +181,7 @@ func _buat_awak(kunci: String) -> Dictionary:
 		tanda.offset = Vector2(165, 0)
 	tanda.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	akar.add_child(tanda)
-	return {"node": akar, "tanda": tanda, "papan": nama, "pos": d["pos"], "nama": d["nama"], "tinggi_tanda": 2.55 if kunci == "kapten" else 3.15}
+	return {"node": akar, "tubuh": tubuh, "tuju": 0, "henti": randf_range(1.0, 3.0), "fase": 0.0, "ayun": 0.0, "tanda": tanda, "papan": nama, "pos": d["pos"], "nama": d["nama"], "tinggi_tanda": 2.55 if kunci == "kapten" else 3.15}
 
 func _mesh_peti(warna: Color) -> ArrayMesh:
 	var st := Rakit.baru()
@@ -324,7 +330,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 		(tanda_node[i].get_node("Label") as Label3D).text = "?"
 		tanda_node[i].visible = not tugas["rahasia"]
 	peti_rahasia.visible = true
-	jarak = 0.0
+	_pulihkan_badai()
 	laju = 0.0
 	geser = 0.0
 	laju_geser = 0.0
@@ -343,10 +349,13 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 		for s: int in TALI_LAYAR[i]:
 			kapal.atur_layar(s, 1.0 if tugas["layar"][i] else 0.0)
 			kapal.layar_kain[s].scale.y = 1.0 if tugas["layar"][i] else 0.06
-	tutup_palka.visible = false
-	tutup_tabrak.disabled = true
+	tutup_palka.visible = tugas["palka"]
+	tutup_tabrak.disabled = not tugas["palka"]
+	if tugas["gulung"] and not tugas["kemudi"]:
+		for i in [0, 1]:
+			kapal.atur_layar(i, 0.45)
 	kapal.goyang = 0.3
-	kapal.tempatkan(_transform_rute(0.0, 0.0))
+	kapal.tempatkan(_transform_rute(jarak, 0.0))
 	kapal.visible = true
 	ombak.visible = true
 	pemain.batas = kapal.batasi
@@ -372,9 +381,37 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	panel_sandi.visible = false
 	bilah_lambung.get_parent().visible = false
 	tahap = "jelajah"
+	if _sudah("laut.badai") and not tugas["kemudi"]:
+		_mulai_badai()
 	set_physics_process(true)
 	set_process(true)
 	_segarkan_misi()
+
+func _sudah(tanda: String) -> bool:
+	return petualangan != null and petualangan.pernah(tanda)
+
+func _ingat(tanda: String) -> void:
+	if petualangan != null:
+		petualangan.catat_adegan(tanda)
+
+func _pulihkan_badai() -> void:
+	jarak = 0.0
+	if not (tugas["navigasi"] and _tugas_awak_beres() and _sudah("laut.badai")):
+		return
+	jarak = panjang * MULAI_BADAI
+	tugas["palka"] = _sudah("laut.palka")
+	tugas["gulung"] = _sudah("laut.gulung")
+	if _sudah("laut.kemudi"):
+		tugas["kemudi"] = true
+		tugas["palka"] = false
+		jarak += PANJANG_KEMUDI
+
+func pesan_lanjut() -> String:
+	if tugas["kemudi"]:
+		return "Badai sudah kamu lewati. Kapal melanjutkan perjalanan ke Pulau Rahasia."
+	if tahap == "badai":
+		return "Badai belum reda! Selesaikan tugas yang tersisa, lalu pegang kemudi melewati karang."
+	return "Tantangan kapal yang sudah selesai tetap tersimpan. Temui awak kapal yang punya tanda seru."
 
 func berhenti() -> void:
 	if tahap == "mati":
@@ -467,9 +504,7 @@ func _process(dt: float) -> void:
 		var a: Dictionary = awak[kunci]
 		var node: Node3D = a["node"]
 		var ke := kapal.visual.global_transform.affine_inverse() * pemain.posisi_tampil()
-		var arah := Vector2(ke.x - node.position.x, ke.z - node.position.z)
-		if arah.length() < 7.0:
-			node.rotation.y = lerp_angle(node.rotation.y, atan2(arah.x, arah.y), 1.0 - exp(-4.0 * dt))
+		_gerak_awak(kunci, a, ke, dt)
 		var selantai := absf(ke.y - node.position.y) < 1.6
 		var cukup_jauh := kamera == null or kamera.global_position.distance_to(node.global_position + Vector3.UP * 1.8) > 2.6
 		(a["papan"] as Label3D).visible = selantai and cukup_jauh
@@ -488,6 +523,42 @@ func _process(dt: float) -> void:
 	kotak_misi.visible = not ada_pesan and not panel_arah.visible and not panel_sandi.visible
 	if ada_pesan:
 		kartu.visible = false
+
+func _gerak_awak(kunci: String, a: Dictionary, murid: Vector3, dt: float) -> void:
+	var node: Node3D = a["node"]
+	var arah := Vector2(murid.x - node.position.x, murid.z - node.position.z)
+	var siaga := tahap == "badai" or tahap == "kemudi"
+	var rute: Array = AWAK[kunci]["rute"]
+	var tuju: Vector3 = rute[0] if siaga else rute[a["tuju"]]
+	var ke := Vector2(tuju.x - node.position.x, tuju.z - node.position.z)
+	var didekati := arah.length() < JARAK_DIAM and absf(murid.y - node.position.y) < 1.6
+	var laju_awak := 0.0
+	if ke.length() < 0.08:
+		a["henti"] = float(a["henti"]) - dt
+		if float(a["henti"]) <= 0.0 and not siaga:
+			a["henti"] = randf_range(1.6, 4.2)
+			a["tuju"] = (int(a["tuju"]) + 1) % rute.size()
+	elif siaga or not didekati:
+		laju_awak = LAJU_AWAK_BADAI if siaga else LAJU_AWAK
+	var hadap := node.rotation.y
+	if laju_awak > 0.0:
+		var maju := ke.normalized() * minf(laju_awak * dt, ke.length())
+		node.position += Vector3(maju.x, 0, maju.y)
+		hadap = atan2(ke.x, ke.y)
+	elif arah.length() < 7.0:
+		hadap = atan2(arah.x, arah.y)
+	node.rotation.y = lerp_angle(node.rotation.y, hadap, 1.0 - exp(-6.0 * dt))
+	a["pos"] = node.position
+	a["ayun"] = move_toward(float(a["ayun"]), clampf(laju_awak / LAJU_AWAK, 0.0, 1.5), 5.0 * dt)
+	a["fase"] = float(a["fase"]) + laju_awak * LANGKAH_AWAK * dt
+	var bagian: Array[Node3D] = a["tubuh"]
+	var ayun := float(a["ayun"])
+	var langkah := sin(float(a["fase"]))
+	bagian[1].rotation.x = langkah * Warga.AYUN_KAKI * ayun
+	bagian[2].rotation.x = -langkah * Warga.AYUN_KAKI * ayun
+	var turun := Warga.TINGGI_PINGGUL * KarakterJalan.SKALA * (1.0 - cos(langkah * Warga.AYUN_KAKI * ayun))
+	bagian[0].position.y = -turun * bagian[0].scale.y + (sin(waktu * 1.9 + bagian[0].scale.y * 40.0) * 0.004 + 0.004)
+	bagian[0].rotation = Vector3(0.05 * ayun, langkah * 0.09 * ayun, cos(float(a["fase"])) * 0.025 * ayun)
 
 func _awak_punya_tugas(kunci: String) -> bool:
 	match kunci:
@@ -515,13 +586,10 @@ func _pilihan_aksi() -> Array:
 	if tahap == "badai":
 		if not tugas["palka"] and _dekat(LUBANG, 2.6):
 			return ["TUTUP PALKA", "palka"]
-		if not tugas["gulung"] and _dekat(AWAK["sari"]["pos"], 2.6):
+		if not tugas["gulung"] and _dekat(awak["sari"]["pos"], 2.6):
 			return ["GULUNG LAYAR", "gulung"]
 		if not tugas["kemudi"] and tugas["palka"] and tugas["gulung"] and _dekat(KapalPinisi.KEMUDI, 2.4):
 			return ["PEGANG KEMUDI", "kemudi"]
-	for kunci: String in awak:
-		if _dekat(awak[kunci]["pos"]):
-			return ["BICARA", "bicara_" + kunci]
 	if tahap != "badai":
 		for i in TALI.size():
 			if not tugas["layar"][i] and _dekat(TALI[i], 1.8):
@@ -545,6 +613,9 @@ func _pilihan_aksi() -> Array:
 				return ["PERIKSA", "tanda_%d" % i]
 		if _dekat(PETI_RAHASIA, 1.8):
 			return ["BUKA PETI", "rahasia"]
+	for kunci: String in awak:
+		if _dekat(awak[kunci]["pos"]):
+			return ["BICARA", "bicara_" + kunci]
 	return ["", ""]
 
 static func MejaPeta() -> Vector3:
@@ -683,6 +754,7 @@ func _saat_dijawab_kode(kode: String) -> void:
 		layar.umumkan("Angka %s: %d" % [urut[i], sandi[i]], "Ingat angka ini. Peti bersandi ada di kabin kapten.", 4.5)
 	elif kode == "palka":
 		tugas["palka"] = true
+		_ingat("laut.palka")
 		tutup_palka.visible = true
 		tutup_tabrak.disabled = false
 		if kapal.lokal(pemain.global_position).y < KapalPinisi.DEK_Y - 0.3:
@@ -691,6 +763,7 @@ func _saat_dijawab_kode(kode: String) -> void:
 		_cek_badai()
 	elif kode == "gulung":
 		tugas["gulung"] = true
+		_ingat("laut.gulung")
 		for s in [0, 1]:
 			kapal.atur_layar(s, 0.45)
 		layar.umumkan("Layar digulung", "Kapal lebih stabil. Sekarang cepat ke kemudi di samping kabin!", 3.5)
@@ -1176,8 +1249,7 @@ func _mulai_badai() -> void:
 	tahap = "badai"
 	badai_f = 0.0
 	hujan.emitting = true
-	tugas["palka"] = false
-	tugas["gulung"] = false
+	_ingat("laut.badai")
 	if suara != null:
 		suara.bunyi("angin", -3.0, 0.8)
 	layar.umumkan("Badai datang!", "Langit gelap dan ombak meninggi. Tutup palka, gulung layar, lalu pegang kemudi melewati karang!", 6.5)
@@ -1227,8 +1299,15 @@ func _atur_badai(dt: float) -> void:
 		if tunggu_kilat <= 0.0:
 			tunggu_kilat = randf_range(3.5, 7.0)
 			kilat = 1.0
+			_guncang(0.42)
 			if suara != null:
 				suara.bunyi("benturan", -8.0, 0.45)
+		tunggu_gelombang -= dt
+		if tunggu_gelombang <= 0.0:
+			tunggu_gelombang = randf_range(2.4, 4.6)
+			_guncang(0.3 * badai_f)
+			if suara != null:
+				suara.bunyi("riak", -7.0, 0.62)
 	if env != null and not env_asli.is_empty():
 		env.fog_density = lerpf(env_asli["fog"], 0.0035, badai_f)
 		env.fog_light_color = (env_asli["warna"] as Color).lerp(Color(0.32, 0.36, 0.42), badai_f)
@@ -1237,6 +1316,10 @@ func _atur_badai(dt: float) -> void:
 	for i in matahari.size():
 		if is_instance_valid(matahari[i]):
 			matahari[i].light_energy = lerpf(energi_asli[i], energi_asli[i] * 0.25, badai_f) + kilat * 0.6
+
+func _guncang(kuat: float) -> void:
+	if kamera is KameraPerahu:
+		(kamera as KameraPerahu).guncang(kuat)
 
 func _mulai_kemudi() -> void:
 	tahap = "kemudi"
@@ -1315,6 +1398,7 @@ func _proses_kemudi(dt: float) -> void:
 			lambung -= 25.0
 			bilah_lambung.value = lambung
 			kilat = 0.6
+			_guncang(0.85)
 			if suara != null:
 				suara.bunyi("benturan", -3.0, 0.7)
 			pemain.reaksi("terkejut", 1.2)
@@ -1338,8 +1422,11 @@ func _proses_kemudi(dt: float) -> void:
 
 func _selesai_kemudi() -> void:
 	tugas["kemudi"] = true
+	_ingat("laut.kemudi")
 	tahap = "jelajah"
 	_hapus_karang()
+	tutup_palka.visible = false
+	tutup_tabrak.disabled = true
 	bilah_lambung.get_parent().visible = false
 	layar.tanpa_lompat = false
 	pemain.terkunci = false
@@ -1357,6 +1444,7 @@ func _tiba() -> void:
 	layar.atur_aksi("")
 	_beri_xp(Petualangan.XP_MISI, "tiba")
 	petualangan.capai("laut")
+	petualangan.lupakan_adegan(TANDA_BADAI)
 	var lencana := "Lencana Pelayaran" if _tugas_awak_beres() and tugas["navigasi"] and tugas["kemudi"] else "-"
 	var petunjuk := "ditemukan" if tugas["rahasia"] else "belum ditemukan"
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKapal Ekspedisi Nusantara berlabuh di Pulau Rahasia.\nTantangan selesai: navigasi, layar, muatan, badai.\nJawaban tepat langsung: %d  ·  Poin Pengalaman pelayaran: %d\nLencana: %s  ·  Petunjuk Pulau (peti bersandi): %s\n%s\n\nBerikutnya: %s. Turun dari kapal dan jelajahi pulau." % [Istilah.bab("laut"), benar, xp_dapat, lencana, petunjuk, petualangan.ringkasan(), Istilah.bab("pulau")])
@@ -1412,7 +1500,7 @@ func _segarkan_tujuan() -> void:
 				ke = LUBANG
 			elif not tugas["gulung"]:
 				teks = "Badai! Gulung layar bersama Awak Sari"
-				ke = AWAK["sari"]["pos"]
+				ke = awak["sari"]["pos"]
 			else:
 				teks = "Badai! Pegang kemudi di samping kabin"
 				ke = KapalPinisi.KEMUDI

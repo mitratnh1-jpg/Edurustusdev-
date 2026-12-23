@@ -27,6 +27,13 @@ Skill yang dipakai: `game-feel`, `godot-physics`, `physics-tuning`, `audio-desig
 - Bunyi gaya balap: `kotak_pecah` (kotak pertanyaan ditabrak; 2D untuk pemain, 3D untuk rival), `lajur_turbo` (lewat lajur hijau), `lambat` (tidak lagi dipakai sejak laju tidak dipotong), dan `api_turbo` (loop raungan api knalpot, −7 dB selama turbo, pitch ikut kecepatan, diatur `AudioManager`).
 - Bunyi baru selalu disimpan di akhir `buat_suara.py` supaya urutan RNG tetap dan file lama tidak berubah.
 
+## Musik latar
+
+- Tiga lagu karya sendiri, dibuat dengan sintesis di `tools/buat_musik.py` (numpy dan ffmpeg): `balap` (27 detik), `jelajah` (38 detik), `tegang` (30 detik). Warna bunyinya bilah logam, suling, gendang, dan gong. Tidak ada rekaman atau contoh bunyi pihak lain, jadi tidak ada lisensi luar.
+- Berkas ada di `assets/audio/musik/*.ogg`, total sekitar 0,7 MB. Ujung lagu menyambung ke awalnya karena nada ditulis melingkar.
+- `scripts/core/pemutar_musik.gd` memilih lagu dari `main._musik_babak()`: menu dan jalan kaki memakai `jelajah`, balap kart dan balap perahu memakai `balap`, badai dan bab bawah tanah memakai `tegang`. Lagu dimuat saat pertama dibutuhkan.
+- Musik mengecil 9 dB saat panel soal terbuka. Tombol **Musik** di Pengaturan terpisah dari tombol **Suara**, dan tersimpan di perangkat.
+
 ## Api turbo dari knalpot
 
 - `KartRig._buat_jet` memasang dua kerucut api aditif di ujung tiap knalpot (model (±0,13; 0,3; −1,11) × `SKALA_MODEL`), mengarah ke belakang. Shader `bahan_jet` memakai jarak dari `VERTEX.y` untuk gradasi kuning → oranye → merah dan berkedip.

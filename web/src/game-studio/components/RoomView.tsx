@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import * as XLSX from 'xlsx';
 import { Copy, Download, Play, Plus, Square, UserX, Users } from 'lucide-react';
@@ -6,6 +6,9 @@ import { tglPendek } from '../../lib/tanggal';
 import { GENRE_CATALOG } from '../templates';
 import { resolveGenre } from '../contentAdapter';
 import type { AppMode, ClassQuota, GameRecord, RoomRecord } from '../types';
+
+const LaporanRuang = lazy(() => import('./LaporanRuang').then(m => ({ default: m.LaporanRuang })));
+const DasborTurnamen = lazy(() => import('./DasborTurnamen').then(m => ({ default: m.DasborTurnamen })));
 
 interface RoomViewProps {
   mode: AppMode;
@@ -369,6 +372,17 @@ export function RoomView({
             )}
           </div>
         </div>
+      )}
+
+      {activeRoom && mode === 'api' && teacherAuthed && (
+        <Suspense fallback={<div className="gs-skeleton h-24 w-full" />}>
+          <LaporanRuang key={activeRoom.id} roomId={activeRoom.id} />
+        </Suspense>
+      )}
+      {rooms.length > 0 && (mode === 'local' || teacherAuthed) && (
+        <Suspense fallback={<div className="gs-skeleton h-16 w-full" />}>
+          <DasborTurnamen mode={mode} games={games} rooms={rooms} />
+        </Suspense>
       )}
     </div>
   );

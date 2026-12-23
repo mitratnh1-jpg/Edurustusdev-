@@ -2,6 +2,11 @@ class_name Warga
 extends Node3D
 
 const FOLDER := "res://assets/models/rapat/"
+const TINGGI_PINGGUL := 0.56
+const BATAS_KAKI := 0.655
+const LEBAR_KAKI := 0.24
+const SUMBU_KAKI := -0.2
+const AYUN_KAKI := 0.52
 const PETA := {
 	"warga_l": {"f6f6fa": "baju", "2f5fbf": "aksen", "d73129": "celana", "b72729": "celana", "492d1e": "rambut", "2a2e3c": "alas"},
 	"warga_p": {"f6f6fa": "baju", "2f5fbf": "aksen", "263789": "celana", "2b4695": "celana", "1c1717": "rambut", "d1222b": "pita", "2a2e3c": "alas"},
@@ -18,7 +23,7 @@ const ORANG := {
 	"wulan": {"nama": "Wulan", "model": "warga_p", "baju": "f7e08a", "aksen": "d6453b", "celana": "d6453b", "rambut": "2a1b14", "pita": "2f8f6b", "alas": "e8e4da", "besar": 0.84},
 	"yosef": {"nama": "Yosef", "model": "warga_l2", "baju": "7ac043", "aksen": "f5f0dc", "celana": "5e3d24", "rambut": "17110f", "alas": "e8e4da", "besar": 0.88},
 	"awak_sari": {"nama": "Awak Sari", "model": "warga_p", "baju": "f3f1e6", "aksen": "dc2626", "celana": "1e3a5f", "rambut": "1c1717", "pita": "dc2626", "alas": "3b2a1e"},
-	"awak_bima": {"nama": "Awak Bima", "model": "warga_l", "baju": "3a78a8", "aksen": "f3ead2", "celana": "3a2a20", "rambut": "2a1b14", "alas": "3b2a1e", "topi": "caping"},
+	"awak_bima": {"nama": "Awak Bima", "model": "warga_l", "baju": "3a78a8", "aksen": "f3ead2", "celana": "3a2a20", "rambut": "2a1b14", "alas": "3b2a1e", "topi": "caping", "besar": 0.92},
 	"laras": {"nama": "Laras", "model": "warga_p", "baju": "8f6bd1", "aksen": "f7e08a", "celana": "4b3a86", "rambut": "3a241a", "pita": "f08a2c", "alas": "e8e4da", "besar": 0.9},
 }
 
@@ -60,6 +65,50 @@ static func patung(id: String) -> Node3D:
 		pakaian.mesh = m[3]
 		akar.add_child(pakaian)
 	return akar
+
+static func patung_jalan(id: String) -> Array[Node3D]:
+	var akar := patung(id)
+	var tubuh := akar.get_child(0) as MeshInstance3D
+	var bagian := _pisah_kaki(tubuh.mesh)
+	tubuh.mesh = bagian[0]
+	var kaki: Array[Node3D] = [akar]
+	for i in 2:
+		var k := MeshInstance3D.new()
+		k.name = "Kaki%d" % i
+		k.mesh = bagian[i + 1]
+		k.position = Vector3(0, TINGGI_PINGGUL, SUMBU_KAKI) * KarakterJalan.SKALA
+		k.scale = Vector3.ONE * KarakterJalan.SKALA
+		kaki.append(k)
+	Gabung.rapatkan(akar)
+	akar.add_child(kaki[1])
+	akar.add_child(kaki[2])
+	return kaki
+
+static func _pisah_kaki(mesh: ArrayMesh) -> Array[ArrayMesh]:
+	var isi := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = isi[Mesh.ARRAY_VERTEX]
+	var urut: PackedInt32Array = isi[Mesh.ARRAY_INDEX]
+	var pecah: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	for t in range(0, urut.size(), 3):
+		var a := v[urut[t]]
+		var b := v[urut[t + 1]]
+		var c := v[urut[t + 2]]
+		var tengah := (a + b + c) / 3.0
+		var kaki := maxf(a.y, maxf(b.y, c.y)) < BATAS_KAKI and maxf(absf(a.x), maxf(absf(b.x), absf(c.x))) < LEBAR_KAKI
+		var ke := (1 if tengah.x < 0.0 else 2) if kaki else 0
+		for k in 3:
+			pecah[ke].append(urut[t + k])
+	var hasil: Array[ArrayMesh] = []
+	for i in 3:
+		var potong := isi.duplicate()
+		potong[Mesh.ARRAY_INDEX] = pecah[i]
+		if i > 0:
+			potong[Mesh.ARRAY_VERTEX] = Transform3D(Basis(), Vector3(0, -TINGGI_PINGGUL, -SUMBU_KAKI)) * v
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, potong)
+		m.surface_set_material(0, Gabung.bahan())
+		hasil.append(m)
+	return hasil
 
 static func nama(id: String) -> String:
 	return ORANG[id]["nama"]

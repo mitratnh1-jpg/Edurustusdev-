@@ -1,3 +1,4 @@
+import { catatHasilJawaban } from './aturanGuru';
 import { hapusRemedial, mulaiRemedial } from './remedial';
 import type { GameGenre, Mission, QuestionTelemetryEntry, RemedialIsi } from './types';
 
@@ -406,6 +407,7 @@ export function recordQuestionAttempt(params: {
   remedial?: RemedialIsi;
   pilihan?: number;
 }): XpAwardResult {
+  catatHasilJawaban(params.correct);
   const cur = getMasteryState();
   const key = qKey(params.gameId, params.questionId);
   const prev = cur.questions[key];

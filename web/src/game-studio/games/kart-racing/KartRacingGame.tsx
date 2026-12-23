@@ -1,10 +1,12 @@
+import { bolehMainUlang, kurangiGerak } from '../../aturanGuru';
+import { RingkasanPemain } from '../../components/RingkasanPemain';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Hand, Joystick, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { buzz, sound } from '../../audio';
 import { CTRL_MODE_LABEL, nextCtrlMode, useControlPrefs } from '../../controls';
 import { ControlModeSwitch } from '../../components/ControlModeSwitch';
 import { useHideAssistant } from '../../hideAssistant';
-import { awardXpOnce, XP_RULES } from '../../masteryEngine';
+import { awardXpOnce, computeLevelInfo, getMasteryState, XP_RULES } from '../../masteryEngine';
 import type { AnswerFeedback, EngineSnapshot, GameRecord, Mission } from '../../types';
 import { getAvatarProfile, saveAvatarProfile } from '../../avatarProfile';
 import { EMOTION_COLOR, EMOTION_LABEL } from './core/Emotion';
@@ -19,7 +21,10 @@ import { QuestionQueue } from './learning/QuestionAdapter';
 import { buildSnapshot, type LearningTally } from './learning/ProgressAdapter';
 import { SAMPLE_MISSIONS } from './learning/sampleMissions';
 import { awardRace, loadRaceProgress, saveRaceProgress, type RaceAward, type RaceProgressRecord } from './learning/RaceProgression';
-import { GREEN_VALLEY } from './track/greenValley';
+import { bacaGarasi, barangBaru, simpanGarasi, tampilanGarasi, type PilihanGarasi } from './learning/Garasi';
+import { DAFTAR_LINTASAN } from './track/tema';
+import { GarasiPanel } from './ui/GarasiPanel';
+import { PilihLintasan } from './ui/PilihLintasan';
 import { KnowledgePanel } from './ui/KnowledgePanel';
 import { RaceHUD, fmtTime } from './ui/RaceHUD';
 
@@ -35,6 +40,7 @@ interface Props {
 }
 
 const MUTE_KEY = 'rutusdev.game-studio.kart-muted.v1';
+const LINTASAN_KEY = 'rutusdev.game-studio.kart-lintasan.v1';
 
 const DIFF_LABEL: Record<KartDifficulty, string> = { easy: 'Mudah', medium: 'Sedang', hard: 'Sulit' };
 
@@ -47,6 +53,19 @@ const EMPTY_TALLY: LearningTally = { correct: 0, wrong: 0, asked: 0, planned: 0,
 
 function bacaProfilKarakter(): KarakterId {
   try { return getAvatarProfile().karakter; } catch { return 'rutu'; }
+}
+
+function bacaLintasan(): string {
+  try {
+    return localStorage.getItem(LINTASAN_KEY) || DAFTAR_LINTASAN[0].def.id;
+  } catch {
+    return DAFTAR_LINTASAN[0].def.id;
+  }
+}
+
+function tingkatPemain(): number {
+  const m = getMasteryState();
+  return computeLevelInfo(m.knowledgeXp + m.skillXp).level;
 }
 
 export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty = 'medium', onSubmitAnswer, onProgress, onComplete, holdPause = false }: Props) {
@@ -67,6 +86,13 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   const [level, setLevel] = useState<KartDifficulty>(difficulty);
   const profilKarakter = useMemo(bacaProfilKarakter, []);
   const [started, setStarted] = useState(false);
+  const [idLintasan, setIdLintasan] = useState(bacaLintasan);
+  const pilihan = useMemo(() => DAFTAR_LINTASAN.find(l => l.def.id === idLintasan) || DAFTAR_LINTASAN[0], [idLintasan]);
+  const lintasan = pilihan.def;
+  const tingkat = useMemo(tingkatPemain, [started]);
+  const [garasi, setGarasi] = useState<PilihanGarasi>(() => bacaGarasi(tingkatPemain()));
+  const [hadiah, setHadiah] = useState<string[]>([]);
+  const tingkatAwal = useRef(tingkat);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<RaceResult | null>(null);
@@ -91,7 +117,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   }, [gameId]);
   callbacksRef.current = { onProgress, onComplete };
 
-  const reducedMotion = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
+  const reducedMotion = useMemo(kurangiGerak, []);
 
   const setPause = useCallback((p: boolean) => {
     pausedRef.current = p;
@@ -152,11 +178,13 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
 
   const resetLearning = useCallback(() => {
     queueRef.current = new QuestionQueue(missions, Date.now() & 0xffff);
-    tallyRef.current = { ...EMPTY_TALLY, planned: GREEN_VALLEY.knowledgeGates.length * GREEN_VALLEY.laps };
+    tallyRef.current = { ...EMPTY_TALLY, planned: lintasan.knowledgeGates.length * lintasan.laps };
+    tingkatAwal.current = tingkatPemain();
+    setHadiah([]);
     completedRef.current = false;
     seenRef.current = new Set();
     setQuestion(null);
-  }, [missions]);
+  }, [missions, lintasan]);
 
   useEffect(() => {
     if (!started || !karakter || !hostRef.current) return;
@@ -173,7 +201,8 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
         if (cancelled || !hostRef.current) return;
         const bridge = createKartGame({
           parent: hostRef.current,
-          track: GREEN_VALLEY,
+          track: lintasan,
+          garasi: tampilanGarasi(garasi),
           karakter,
           input,
           reducedMotion,
@@ -200,6 +229,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
                   const t = tallyRef.current;
                   t.elapsedSec = e.result.totalTime;
                   awardXpOnce(`s:kart-finish:${gameId}`, 'skill', XP_RULES.misiSelesai, { cleanRace: t.wrong <= 1 });
+                  setHadiah(barangBaru(tingkatAwal.current, tingkatPemain()));
                   callbacksRef.current.onComplete?.({ ...buildSnapshot(t, 'finished'), racePlace: e.result.place }, t.maxScore);
                 }
               }
@@ -218,7 +248,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
       bridgeRef.current = null;
       input.releaseAll();
     };
-  }, [started, karakter, mode, level, input, reducedMotion, resetLearning, gameId]);
+  }, [started, karakter, mode, level, input, reducedMotion, resetLearning, gameId, lintasan, garasi]);
 
   useEffect(() => {
     const auto = () => {
@@ -236,7 +266,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   }, [setPause]);
 
   useEffect(() => {
-    if (holdPause && bridgeRef.current && !pausedRef.current) setPause(true);
+    if (bridgeRef.current && pausedRef.current !== holdPause) setPause(holdPause);
   }, [holdPause, setPause]);
 
   const restart = () => {
@@ -284,7 +314,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wide text-[#0369a1]">{game ? 'Kart Racing' : 'Prototipe'}</p>
               <h1 className="text-xl font-black text-[#080b14] break-words">Rutusdev Kart Racing</h1>
-              <p className="text-sm text-zinc-600 mt-1">{GREEN_VALLEY.name}, {GREEN_VALLEY.laps} putaran, 3 rival.</p>
+              <p className="text-sm text-zinc-600 mt-1">{lintasan.name}, {lintasan.laps} putaran, 3 rival.</p>
             </div>
             <button type="button" onClick={onExit} className="gs-btn-danger p-2 shrink-0" aria-label="Tutup">
               <X className="w-4 h-4" />
@@ -304,6 +334,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             <p className="text-sm font-bold text-[#080b14]">Knowledge Racing</p>
             <p className="text-[11px] font-medium text-zinc-600">3 gerbang soal edukasi wajib di setiap putaran. Jawaban benar memberi turbo.</p>
           </div>
+          <PilihLintasan nilai={lintasan.id} onPilih={id => { setIdLintasan(id); try { localStorage.setItem(LINTASAN_KEY, id); } catch { void 0; } }} />
           <div>
             <p className="text-xs font-bold text-zinc-700 mb-1.5">Tingkat rival</p>
             <div className="grid grid-cols-3 gap-2">
@@ -314,6 +345,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
               ))}
             </div>
           </div>
+          <GarasiPanel nilai={garasi} tingkat={tingkat} onUbah={p => { setGarasi(p); simpanGarasi(p); }} />
           <ControlModeSwitch
             flickHint="Jentik kiri atau kanan di layar untuk berbelok, lepas jari untuk lurus. Jentik ke atas untuk Turbo. Gas otomatis."
             buttonsHint="Tombol panah kiri dan kanan besar di kiri bawah. Gas otomatis, tahan REM untuk mengerem."
@@ -343,7 +375,7 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
   const blocking = paused || hud.phase !== 'racing' || !!result || !!question;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#7cc36a] overflow-hidden touch-none select-none" style={{ touchAction: 'none' }}>
+    <div className="fixed inset-0 z-50 overflow-hidden touch-none select-none" style={{ touchAction: 'none', background: pilihan.warna[0] }}>
       <div ref={hostRef} className="absolute inset-0" />
       {ready && <RaceHUD hud={hud} karakter={karakter} />}
       <div className="absolute right-2 top-2 z-30 flex flex-col items-end gap-2 sm:flex-row">
@@ -433,8 +465,10 @@ export function KartRacingGame({ onExit, exitLabel = 'Keluar', game, difficulty 
             {result.mode === 'knowledge' && (
               <p className="text-xs text-zinc-700">Soal benar {tallyRef.current.correct} dari {tallyRef.current.asked}. XP tercatat satu kali per soal dan per balapan.</p>
             )}
-            <button type="button" className="gs-btn-primary w-full px-4 py-2.5 text-sm" onClick={restart}>Balap lagi</button>
-            <button type="button" className="gs-btn-secondary w-full px-4 py-2.5 text-sm" onClick={backToMenu}>Menu pilihan</button>
+            {hadiah.length > 0 && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-xs font-bold text-emerald-900">Terbuka di garasi: {hadiah.join(', ')}.</p>}
+            {result.mode === 'knowledge' && <RingkasanPemain gameId={gameId} misi={missions} level />}
+            {bolehMainUlang() && <button type="button" className="gs-btn-primary w-full px-4 py-2.5 text-sm" onClick={restart}>Balap lagi</button>}
+            {bolehMainUlang() && <button type="button" className="gs-btn-secondary w-full px-4 py-2.5 text-sm" onClick={backToMenu}>Menu pilihan</button>}
             <button type="button" className="gs-btn-danger w-full px-4 py-2.5 text-sm" onClick={onExit}>{exitLabel}</button>
           </div>
         </div>

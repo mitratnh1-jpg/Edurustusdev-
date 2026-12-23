@@ -10,7 +10,7 @@ const SUARA_REAKSI := {
 	"tertawa": "suara_hehe",
 	"sedih": "suara_yah",
 }
-const BUS := {"Mesin": -3.0, "SFX": 0.0, "Suara": 1.5}
+const BUS := {"Mesin": -3.0, "SFX": 0.0, "Suara": 1.5, "Musik": -13.0}
 
 var kart: KartController
 var race: RaceManager

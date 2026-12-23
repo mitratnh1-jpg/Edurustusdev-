@@ -1,3 +1,5 @@
+import { ringkasAturan } from '../aturanGuru';
+import { AturanGuruEditor } from './AturanGuruEditor';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { RancangMateri } from './RancangMateri';
@@ -71,6 +73,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
   ));
   const [escapeLives, setEscapeLives] = useState<number>(initialGame?.config.escapeLives || 3);
   const [raceVehicle, setRaceVehicle] = useState<RaceVehicle>(initialGame?.config.raceVehicle || 'mobil');
+  const [aturan, setAturan] = useState(initialGame?.config.aturan);
   const [islandQuality, setIslandQuality] = useState<'ringan' | 'seimbang'>(initialGame?.config.islandQuality || 'seimbang');
   const [missions, setMissions] = useState<Mission[]>(
     initialGame?.config.missions
@@ -194,6 +197,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
         escapeLives: safeLives,
         raceVehicle,
         islandQuality,
+        ...(ringkasAturan(aturan) ? { aturan: ringkasAturan(aturan) } : {}),
       },
       createdAt: initialGame?.createdAt || now,
       updatedAt: now,
@@ -436,6 +440,8 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
           )}
         </div>
       </div>
+
+      <AturanGuruEditor nilai={aturan} onUbah={setAturan} />
 
       {genre === 'sort-match' && (
         <div className="gs-kartu-biru p-5 space-y-4">

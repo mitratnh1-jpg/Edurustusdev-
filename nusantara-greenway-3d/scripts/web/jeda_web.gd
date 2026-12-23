@@ -39,6 +39,16 @@ static func catat_xp(n: int) -> void:
 	if halaman() != null:
 		halaman().catatXp(n)
 
+static func kurangi_gerak() -> bool:
+	return halaman() != null and int(halaman().kurangiGerak()) == 1
+
+static func bisa_baca() -> bool:
+	return halaman() != null and int(halaman().bisaBaca()) == 1
+
+static func bacakan(teks: String) -> void:
+	if halaman() != null:
+		halaman().bacakan(teks)
+
 static func tepi_aman() -> PackedFloat64Array:
 	return str(halaman().aman()).split_floats(",") if halaman() != null else PackedFloat64Array()
 

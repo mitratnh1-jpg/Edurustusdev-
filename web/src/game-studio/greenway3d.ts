@@ -1,4 +1,5 @@
 import type { LinkResult } from './api';
+import { ringkasAturan, type AturanGuru } from './aturanGuru';
 import { rapikanRemedial } from './remedial';
 import type { GameGenre, Mission, SoalBantu } from './types';
 
@@ -49,11 +50,11 @@ export function soalGreenway(missions: Mission[]): SoalGreenway[] {
     }));
 }
 
-export function bukaGreenway(judul: string, missions: Mission[]): boolean {
+export function bukaGreenway(judul: string, missions: Mission[], aturan?: Partial<AturanGuru>): boolean {
   const soal = soalGreenway(missions);
   if (soal.length === 0) return false;
   try {
-    localStorage.setItem(KUNCI_GREENWAY, JSON.stringify({ judul: judul.slice(0, 80), soal, at: Date.now() }));
+    localStorage.setItem(KUNCI_GREENWAY, JSON.stringify({ judul: judul.slice(0, 80), soal, aturan: ringkasAturan(aturan) || {}, at: Date.now() }));
   } catch {
     return false;
   }
@@ -68,6 +69,7 @@ interface TugasGreenway {
   token: string;
   kembali: string;
   soal: { id: string; tanya: string; pilihan: string[] }[];
+  aturan: Partial<AturanGuru>;
   dijawab: Record<string, { benar?: number; penjelasan?: string }>;
   hasil: LinkResult | null;
 }
@@ -80,6 +82,7 @@ export interface MulaiTugasGreenway {
   kelas: string;
   missions: { id: string; prompt: string; title: string; options: string[] }[];
   answeredIds: string[];
+  aturan?: Partial<AturanGuru>;
 }
 
 const alamatTugas = (linkToken: string) => `/tools/game-studio/#tugas=${linkToken}&versi=3d`;
@@ -106,6 +109,7 @@ export function mulaiTugasGreenway(t: MulaiTugasGreenway): boolean {
       tanya: (m.prompt || m.title || '').slice(0, 320),
       pilihan: m.options.slice(0, 4).map(o => String(o).slice(0, 120)),
     })),
+    aturan: ringkasAturan(t.aturan) || {},
     dijawab: Object.fromEntries(t.answeredIds.map(id => [id, lama[id] || {}])),
     hasil: null,
   };

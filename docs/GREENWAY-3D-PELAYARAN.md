@@ -145,15 +145,31 @@ Simpanan: tantangan yang selesai dicatat sebagai artefak (`kapal_navigasi`, `kap
 
 ## Uji
 
+`tests/smoke_lanjut.gd` memeriksa lanjutan di tengah badai dan setelah badai.
+
 `tests/smoke_pelayaran.gd` menjalankan seluruh babak: naik kapal, berjalan di dek, jatuh ke laut lalu kembali, navigasi dengan dua jawaban salah dan arah salah, kapal ikut membawa murid, kapal menunggu di 42%, tiga tali, peti salah lalu tiga peti benar, kerang dan sandi salah/benar, badai (hujan, ombak, gelap), palka, gulung layar, kemudi dengan satu tabrakan karang, tiba, simpanan artefak, dan turun di dermaga pulau. Murid juga dijalankan dengan stik (bukan dipindah langsung) menuruni tangga palka, ke dekat peti, naik lagi, lalu masuk ruang kapten.
 
 `tests/smoke_pintu.gd` masuk pintu ruang kapten 240 kali dari titik yang berbeda dan memastikan karakter tidak tersangkut.
 
 Gambar: `tests/tangkap_pelayaran.gd` (dengan `xvfb-run`, argumen folder keluaran setelah `--`).
 
+## Kemajuan badai tersimpan
+
+- Tahap badai dicatat di `petualangan.adegan`: `laut.badai` (badai mulai), `laut.palka`, `laut.gulung`, `laut.kemudi` (badai lewat). Tidak ada format simpanan baru, jadi simpanan lama tetap terbaca.
+- Bila murid keluar di tengah badai, kapal muncul lagi di 45% rute dengan palka dan layar sesuai pekerjaan terakhir. Bila keluar setelah badai, kapal melanjutkan dari titik setelah karang.
+- Tanda dihapus saat kapal tiba di pulau (`lupakan_adegan`) supaya bab bisa diulang utuh dari Kampung Nusantara.
+- Palka terbuka lagi setelah badai, sehingga kerang di palka tetap bisa diambil.
+
+## Awak berjalan
+
+- `Warga.patung_jalan()` memisahkan segitiga kaki dari model awak menjadi dua mesh berporos di pinggul (tinggi 0,56). Model aslinya tidak diubah.
+- Tiap awak punya `rute` di `AWAK`. Mereka berjalan 1,15 m/s, berhenti 1,6 sampai 4,2 detik di tiap titik, dan berhenti lalu menoleh bila murid mendekat (3,4 m). Saat badai mereka kembali ke pos.
+- Tombol tugas (tali, peti, kerang) didahulukan daripada BICARA, karena awak bisa lewat di dekat tugas.
+
+## Guncangan kamera
+
+Guntur 0,42, gelombang besar 0,3 tiap 2,4 sampai 4,6 detik, karang 0,85 (`KameraPerahu.guncang`). Tombol **Guncangan** di Pengaturan mematikan guncangan di semua babak dan di balap kart. Nilai awalnya mengikuti setelan "kurangi gerakan" di perangkat.
+
 ## Yang belum ada
 
-- Kemajuan badai tidak disimpan. Bila murid keluar saat badai, kapal berangkat lagi dari muara dengan navigasi, layar, dan muatan sudah beres.
-- Guncangan kamera saat badai belum dibuat (yang ada: oleng kapal, kilat, hujan, ombak).
 - Kapal tidak naik-turun mengikuti ombak; hanya oleng dan angguk visual. Lantai tabrakan tetap datar supaya murid tidak tergelincir.
-- Awak belum punya animasi berjalan; mereka berdiri di pos masing-masing dan menoleh ke murid.

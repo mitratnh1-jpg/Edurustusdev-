@@ -1,3 +1,4 @@
+import { kurangiGerak } from '../aturanGuru';
 import { useEffect, useRef } from 'react';
 import {
   type CharacterPose,
@@ -49,7 +50,7 @@ export function CharacterCompanion({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const reduced = kurangiGerak();
     const animState = createCharacterAnimState();
     let raf = 0;
     let last = performance.now();

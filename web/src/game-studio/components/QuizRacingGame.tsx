@@ -1,3 +1,6 @@
+import { aturanAktif, bolehMainUlang, kurangiGerak, naikRuntun, pembahasanTampil } from '../aturanGuru';
+import { BantuSoal } from './BantuSoal';
+import { RingkasanPemain } from './RingkasanPemain';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHideAssistant } from '../hideAssistant';
 import {
@@ -478,7 +481,7 @@ export function QuizRacingGame({
   }, [missions, onSubmitAnswer]);
 
   const reducedMotion = useMemo(
-    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+    kurangiGerak,
     [],
   );
 
@@ -487,7 +490,7 @@ export function QuizRacingGame({
   const [countdownNum, setCountdownNum] = useState(3);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
-    if (holdPause) setPaused(true);
+    setPaused(holdPause);
   }, [holdPause]);
   const [score, setScore] = useState(initialProgress?.score || 0);
   const [correctCount, setCorrectCount] = useState(initialProgress?.correctCount || 0);
@@ -1473,7 +1476,7 @@ export function QuizRacingGame({
                 setAnsweredCount(nextDone);
                 gateOutcomeRef.current.set(m.id, ok ? 'ok' : 'wrong');
                 if (ok) {
-                  const nextStreak = streakRef.current + 1;
+                  const nextStreak = naikRuntun(streakRef.current);
                   streakRef.current = nextStreak;
                   setStreak(nextStreak);
                   boostTimerRef.current = 1.95;
@@ -1482,7 +1485,7 @@ export function QuizRacingGame({
                   sound.checkpoint();
                   sound.boost();
                   if (nextStreak >= 2) sound.combo(nextStreak);
-                  if (nextStreak === 3 || nextStreak % 5 === 0) sound.cheer();
+                  if (nextStreak === 3 || (nextStreak > 0 && nextStreak % 5 === 0)) sound.cheer();
                   const xp = recordQuestionAttempt({
                     gameId: game.id,
                     questionId: m.id,
@@ -2818,7 +2821,7 @@ export function QuizRacingGame({
       status: 'finished',
     };
     const finishMedal = medalFor(elapsedSec, timeTargets(trackLength, diffProfile.quizRacing.cruiseSpeed, handlingFor(vehicle).paceMult));
-    if (medalXpFraction(finishMedal) > 0) awardXpOnce(`s:race-time:${game.id}`, 'skill', XP_RULES.tantanganBonus);
+    if (aturanAktif().bonusCepat && medalXpFraction(finishMedal) > 0) awardXpOnce(`s:race-time:${game.id}`, 'skill', XP_RULES.tantanganBonus);
     awardXpOnce(`s:race-finish:${game.id}`, 'skill', XP_RULES.misiSelesai, { cleanRace: wrongCount <= 1 });
     onProgress?.(snap);
     onComplete(snap, maxScore);
@@ -2928,7 +2931,7 @@ export function QuizRacingGame({
     setWrongCount(nextWrong);
     setAnsweredCount(nextDone);
     if (feedback.correct) {
-      const nextStreak = streak + 1;
+      const nextStreak = naikRuntun(streak);
       setStreak(nextStreak);
       if (nextStreak >= 2) sound.combo(nextStreak);
       boostTimerRef.current = 2.1;
@@ -3019,6 +3022,7 @@ export function QuizRacingGame({
   const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
   const ratingStars = accuracy >= 90 ? 3 : accuracy >= 60 ? 2 : 1;
   const raceTargets = timeTargets(trackLength, diffProfile.quizRacing.cruiseSpeed, handlingFor(vehicle).paceMult);
+  const bahas = feedback?.correct ? pembahasanTampil(game.id, feedback.missionId, feedback.explanation) : '';
   const raceMedal = medalFor(elapsedSec, raceTargets);
   const raceStats = raceStatsRef.current;
   const finishPlace = accuracy >= 80 ? 'Juara 1' : accuracy >= 50 ? 'Posisi 2' : 'Posisi 3';
@@ -3570,6 +3574,7 @@ export function QuizRacingGame({
             <p className="mt-2 text-base sm:text-lg font-extrabold text-[#080b14] leading-snug">
               {activeMission.prompt}
             </p>
+            <BantuSoal misi={activeMission} terjawab={Boolean(feedback) || submitting} />
             {submitError && (
               <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
                 {submitError}
@@ -3624,7 +3629,7 @@ export function QuizRacingGame({
                     ? `Turbo aktif! (+${feedback.pointsEarned} poin & +1 Turbo)`
                     : 'Gerbang terkunci! Kendaraan melambat — pulihkan pemahaman dulu untuk membuka jalur.'}
                 </p>
-                {feedback.correct && feedback.explanation && <p className="mt-1 text-zinc-700">{feedback.explanation}</p>}
+                {bahas && <p className="mt-1 text-zinc-700">{bahas}</p>}
               </div>
             )}
             {feedback && (
@@ -3730,7 +3735,7 @@ export function QuizRacingGame({
               </div>
             </div>
             <div className="flex gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button
                   type="button"
                   onClick={handleRestart}
@@ -3786,7 +3791,7 @@ export function QuizRacingGame({
               </div>
             </div>
             <div className="mt-3 gs-sand p-3 text-left text-xs space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
+              {aturanAktif().bonusCepat && <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-zinc-800">Target waktu</span>
                 <span
                   className={`font-extrabold ${
@@ -3795,10 +3800,10 @@ export function QuizRacingGame({
                 >
                   {MEDAL_LABEL[raceMedal]}
                 </span>
-              </div>
-              <p className="text-[11px] text-zinc-600">
+              </div>}
+              {aturanAktif().bonusCepat && <p className="text-[11px] text-zinc-600">
                 Emas ≤ {formatRaceClock(raceTargets.goldSec)} · Perak ≤ {formatRaceClock(raceTargets.silverSec)} · Perunggu ≤ {formatRaceClock(raceTargets.bronzeSec)}
-              </p>
+              </p>}
               <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1 text-[11px] text-zinc-700 tabular-nums">
                 <span>Drift sempurna: <b>{raceStats.perfectDrifts}</b>/{raceStats.drifts}</span>
                 <span>Near miss: <b>{raceStats.nearMisses}</b></span>
@@ -3809,8 +3814,9 @@ export function QuizRacingGame({
             <div className="mt-4">
               <DualXpBadge />
             </div>
+            <RingkasanPemain gameId={game.id} misi={missions} />
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button
                   type="button"
                   onClick={handleRestart}

@@ -13,7 +13,7 @@ type SoalBantuRaw = { prompt: string; options: string[]; correctIndex: number };
 type CampaignLevelRaw = { levelId: string; title: string; missionBrief: string; genre: GameGenre; questionIds: string[]; difficulty?: string; rewardStars: number; sortMode?: SortMode; raceVehicle?: RaceVehicle; escapeLives?: number; isFinalMission?: boolean };
 type CampaignWorldRaw = { worldId: string; order: number; title: string; description: string; themeId: string; gameTheme: string; accent: string; missionGoal: string; unlockRule: { type: string; minPct?: number }; reward: { badgeTitle: string; bonusStars: number; icon: string }; levels: CampaignLevelRaw[] };
 type CampaignRaw = { campaignId: string; version: number; mode: 'auto' | 'custom'; pack?: string; allowQuestionReuse: boolean; includeFinalMission: boolean; worlds: CampaignWorldRaw[] };
-type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang'; campaign?: CampaignRaw };
+type GameConfig = { genre?: GameGenre; theme: string; worldWidth: number; missions: MissionRaw[]; stars: { id: string; x: number; y: number; value: number }[]; sortMode?: SortMode; sortCategories?: string[]; sortItems?: SortItemRaw[]; escapeLives?: number; raceVehicle?: RaceVehicle; islandQuality?: 'ringan' | 'seimbang'; campaign?: CampaignRaw; aturan?: Row };
 
 const GENRES = new Set(['platform', 'sort-match', 'mystery-escape', 'quiz-racing', 'mystery-island-3d', 'kart-racing']);
 const SORT_MODES = new Set(['classic', 'timed', 'challenge']);
@@ -305,6 +305,26 @@ function bantuanBelajar(raw: Row): Pick<MissionRaw, 'prasyarat' | 'penjelasan' |
   return { ...(prasyarat ? { prasyarat } : {}), ...(penjelasan ? { penjelasan } : {}), ...(penguatan ? { penguatan } : {}) };
 }
 
+const ATURAN_PILIHAN: Record<string, string[]> = {
+  pembahasan: ['remedial', 'misi'],
+  petunjuk: ['mati', 'intensif'],
+  penalti: ['ringan', 'adaptif'],
+  remedial: ['singkat'],
+  mainUlang: ['dibatasi'],
+};
+const ATURAN_SAKLAR: Record<string, boolean> = { acakUlang: false, bonusCepat: false, teksBesar: true, bacakan: true, waktuTambahan: true, kurangiGerak: true };
+
+function bersihkanAturan(raw: unknown): Row | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Row;
+  const out: Row = {};
+  for (const [k, isi] of Object.entries(ATURAN_PILIHAN)) if (isi.includes(String(r[k]))) out[k] = String(r[k]);
+  for (const [k, v] of Object.entries(ATURAN_SAKLAR)) if (r[k] === v) out[k] = v;
+  const detik = Math.round(Number(r.waktuSoal));
+  if (Number.isFinite(detik) && detik > 0) out.waktuSoal = Math.max(15, Math.min(300, detik));
+  return Object.keys(out).length ? out : undefined;
+}
+
 function umpanBalik(id: string, ok: boolean, kunci: number, explanation: string, poin: number, bantuan: Partial<MissionRaw> = {}): Row {
   if (ok) return { missionId: id, correct: true, correctIndex: kunci, explanation, pointsEarned: poin };
   const remedial = {
@@ -405,6 +425,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
   const raceVehicle: RaceVehicle = VEHICLES.has(String(obj.raceVehicle || '')) ? (String(obj.raceVehicle) as RaceVehicle) : 'mobil';
   const islandQuality: 'ringan' | 'seimbang' = obj.islandQuality === 'ringan' ? 'ringan' : 'seimbang';
   const campaign = sanitizeCampaign(obj.campaign, missions);
+  const aturan = bersihkanAturan(obj.aturan);
 
   const cfg: GameConfig = {
     genre,
@@ -417,6 +438,7 @@ function sanitizeConfig(raw: unknown, fallbackTheme: string): { ok: true; cfg: G
     ...(genre === 'quiz-racing' ? { raceVehicle } : {}),
     ...(genre === 'mystery-island-3d' ? { islandQuality } : {}),
     ...(campaign ? { campaign } : {}),
+    ...(aturan ? { aturan } : {}),
   };
   const rawJson = JSON.stringify(cfg);
   if (rawJson.length > MAX_CONFIG_BYTES) return { ok: false, err: 'Konfigurasi terlalu besar (maks. 100 KB).' };
@@ -436,6 +458,7 @@ function publicConfig(cfg: GameConfig) {
     ...(cfg.raceVehicle ? { raceVehicle: cfg.raceVehicle } : {}),
     ...(cfg.islandQuality ? { islandQuality: cfg.islandQuality } : {}),
     ...(cfg.campaign ? { campaign: cfg.campaign } : {}),
+    ...(cfg.aturan ? { aturan: cfg.aturan } : {}),
     missions: cfg.missions.map(m => ({
       id: m.id,
       title: m.title,
@@ -609,7 +632,27 @@ const ACCESS_CODE_RE = /^[A-Z0-9]{4,12}$/;
 const LINK_SESSION_MS = 3 * 3600_000;
 const LINK_BURST_PER_MIN = 40;
 
-type Answered = Record<string, { answerIndex: number; correct: boolean }>;
+type Answered = Record<string, { answerIndex: number; correct: boolean; bantuan?: number }>;
+
+function catatBantuan(answered: Answered, raw: unknown): void {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  for (const [id, n] of Object.entries(raw as Row).slice(0, 60)) {
+    const j = Object.prototype.hasOwnProperty.call(answered, id) ? answered[id] : undefined;
+    const kali = Math.round(Number(n));
+    if (j && !j.correct && Number.isFinite(kali) && kali > 0) j.bantuan = Math.max(j.bantuan || 0, Math.min(20, kali));
+  }
+}
+
+function soalLaporan(cfg: GameConfig): Row[] {
+  const kartu = (cfg.sortItems || []).map(it => ({ id: it.id, topik: cfg.sortCategories?.[it.categoryIndex] || 'Pengelompokan', soal: it.label, pilihan: cfg.sortCategories || [], kunci: it.categoryIndex }));
+  const punya = new Set(kartu.map(k => k.id));
+  return [...kartu, ...cfg.missions.filter(m => !punya.has(m.id)).map(m => ({ id: m.id, topik: m.category || m.title, soal: m.prompt, pilihan: m.options, kunci: m.correctIndex }))];
+}
+
+function jawabanLaporan(raw: unknown): Row {
+  const answered = JSON.parse(String(raw || '{}')) as Answered;
+  return Object.fromEntries(Object.entries(answered).map(([id, j]) => [id, [j.answerIndex, j.correct ? 1 : 0, j.correct ? 0 : j.bantuan || 1]]));
+}
 type GradeState = { score: number; correct: number; wrong: number; stars: number };
 
 function gradeStep(cfg: GameConfig, answered: Answered, st: GradeState, b: Row, startedAt = ''): { err?: string; already?: Row; feedback?: Row } {
@@ -816,6 +859,7 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
     const answered = JSON.parse(String(sess.answered_json || '{}')) as Answered;
     const st: GradeState = { score: Number(sess.score), correct: Number(sess.correct_count), wrong: Number(sess.wrong_count), stars: Number(sess.stars_collected) };
     const step = gradeStep(cfg, answered, st, b, String(sess.started_at));
+    if (!step.already) catatBantuan(answered, b.bantuan);
     if (step.err) return bad(step.err);
     const maxAllowed = maxScoreOf(cfg);
     const totalTasks = totalTasksOf(cfg);
@@ -1156,6 +1200,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
         starsCollected = 1;
       }
     }
+    catatBantuan(answered, b.bantuan);
     const maxAllowed = maxScoreOf(cfg);
     score = Math.max(0, Math.min(maxAllowed, score));
     const now = nowIso();
@@ -1402,7 +1447,9 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
 
   if (seg[0] === 'rooms' && seg[1] && ['start', 'finish', 'kick', 'report'].includes(seg[2] || '')) {
     const code = seg[1].toUpperCase();
-    const room = await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE code_hash = ? AND uid = ?').bind(await sha256(code), user.uid).first<Row>();
+    const room = seg[2] === 'report' && /^[0-9a-f-]{36}$/i.test(seg[1])
+      ? await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE id = ? AND uid = ?').bind(seg[1].toLowerCase(), user.uid).first<Row>()
+      : await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE code_hash = ? AND uid = ?').bind(await sha256(code), user.uid).first<Row>();
     if (!room) return json({ error: 'notfound', detail: 'Ruang tidak ditemukan atau bukan milik akun ini.' }, 404);
     if (seg[2] === 'start' && method === 'POST') {
       if (String(room.status) === 'running') return json({ ok: true, status: 'running' });
@@ -1431,8 +1478,16 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       return json({ ok: true });
     }
     if (seg[2] === 'report' && method === 'GET') {
-      const rows = await env.DB.prepare('SELECT id, nickname, avatar, status, score, missions_done, missions_total, correct_count, wrong_count, joined_at, last_seen_at FROM edu_game_participants WHERE room_id = ? ORDER BY score DESC, nickname ASC').bind(String(room.id)).all<Row>();
-      return json({ room: { id: room.id, title: room.title, status: room.status, max_players: room.max_players, created_at: room.created_at, ended_at: room.ended_at }, participants: rows.results || [] });
+      const rows = await env.DB.prepare("SELECT p.id, p.nickname, p.avatar, p.status, p.score, p.missions_done, p.missions_total, p.correct_count, p.wrong_count, p.joined_at, p.last_seen_at, s.answered_json, s.started_at AS mulai, s.finished_at AS tamat FROM edu_game_participants p LEFT JOIN edu_game_sessions s ON s.room_id = p.room_id AND s.token_hash = p.token_hash WHERE p.room_id = ? AND p.status != 'kicked' ORDER BY p.score DESC, p.nickname ASC LIMIT 200").bind(String(room.id)).all<Row>();
+      return json({
+        room: { id: room.id, title: room.title, status: room.status, max_players: room.max_players, created_at: room.created_at, ended_at: room.ended_at },
+        soal: soalLaporan(JSON.parse(String(room.config_snapshot)) as GameConfig),
+        participants: (rows.results || []).map(({ answered_json, mulai, tamat, ...p }) => ({
+          ...p,
+          duration_sec: mulai && tamat ? Math.max(1, Math.min(7200, Math.round((Date.parse(String(tamat)) - Date.parse(String(mulai))) / 1000))) : 0,
+          jawaban: jawabanLaporan(answered_json),
+        })),
+      });
     }
   }
 
@@ -1513,6 +1568,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       return json({
         link: { id: String(link.id), title: String(link.title), status: String(link.status), max_sessions: Number(link.max_sessions), sessions_count: Number(link.sessions_count), results_count: Number(link.results_count), expires_at: String(link.expires_at) },
         monitor: { starts_10m: starts10, starts_1h: Number((s60.results?.[0] as Row | undefined)?.n || 0), spike: starts10 >= Math.max(30, Math.ceil(Number(link.max_sessions) * 0.5)) },
+        soal: soalLaporan(JSON.parse(String(link.config_snapshot)) as GameConfig),
         sessions: ((rows.results || []) as Row[]).map(r => ({
           player_name: String(r.player_name),
           class_name: String(r.class_name),
@@ -1523,6 +1579,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
           wrong_count: Number(r.wrong_count),
           missions_done: Object.keys(JSON.parse(String(r.answered_json || '{}'))).length,
           missions_total: Number(r.missions_total),
+          jawaban: jawabanLaporan(r.answered_json),
           duration_sec: Number(r.duration_sec),
           started_at: String(r.started_at),
           finished_at: r.finished_at ? String(r.finished_at) : null,

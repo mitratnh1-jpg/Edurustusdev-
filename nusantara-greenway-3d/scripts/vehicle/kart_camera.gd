@@ -59,7 +59,8 @@ func _pasang_intro(u: float) -> void:
 	fov = lerpf(52.0, 68.0, e)
 
 func guncang(jumlah: float) -> void:
-	trauma = minf(trauma + maxf(jumlah, 0.0), 1.0)
+	if not KameraPerahu.tenang():
+		trauma = minf(trauma + maxf(jumlah, 0.0), 1.0)
 
 func ikuti(kart: KartController) -> void:
 	target = kart

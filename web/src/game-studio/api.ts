@@ -1,3 +1,4 @@
+import type { BarisLaporan, SoalLaporan } from './laporan';
 import type {
   AnswerFeedback,
   AvatarId,
@@ -246,6 +247,18 @@ export type ProgressPayload =
   | { type: 'race'; place: number }
   | { type: 'finish' };
 
+const siklusBantuan = new Map<string, Record<string, number>>();
+
+async function kirimProgres<T extends ProgressResponse>(kunci: string, payload: ProgressPayload, kirim: (body: string) => Promise<T>): Promise<T> {
+  const milik = siklusBantuan.get(kunci) || {};
+  const bantuan = JSON.stringify(milik);
+  const ikut = !('ulang' in payload) && bantuan.length > 2 && bantuan.length < 1200;
+  const res = await kirim(JSON.stringify(ikut ? { ...payload, bantuan: milik } : payload));
+  const id = 'missionId' in payload ? payload.missionId : 'itemId' in payload ? payload.itemId : '';
+  if (id && res.feedback && !res.feedback.correct) siklusBantuan.set(kunci, { ...milik, [id]: Math.min(20, (milik[id] || 0) + 1) });
+  return res;
+}
+
 export async function sendSoloProgressApi(
   sessionId: string,
   payload: ProgressPayload,
@@ -422,6 +435,25 @@ export async function finishRoomApi(code: string): Promise<void> {
   await reqJson(`rooms/${encodeURIComponent(code.toUpperCase())}/finish`, { method: 'POST' }, token);
 }
 
+export interface RoomReport {
+  room: { id: string; title: string; status: string; created_at: string };
+  soal: SoalLaporan[];
+  baris: BarisLaporan[];
+}
+
+export async function roomReportApi(id: string): Promise<RoomReport> {
+  const d = await reqJson<{
+    room: RoomReport['room'];
+    soal: SoalLaporan[];
+    participants: { nickname: string; status: string; score: number; missions_done: number; missions_total: number; duration_sec: number; jawaban: BarisLaporan['jawaban'] }[];
+  }>(`rooms/${encodeURIComponent(id)}/report`, { method: 'GET' }, readTeacherToken());
+  return {
+    room: d.room,
+    soal: d.soal || [],
+    baris: (d.participants || []).map(p => ({ nama: p.nickname, kelas: '', selesai: p.status === 'finished', skor: Number(p.score), dijawab: Number(p.missions_done), soal: Number(p.missions_total), detik: Number(p.duration_sec), jawaban: p.jawaban || {} })),
+  };
+}
+
 export async function kickParticipantApi(code: string, participantId: string): Promise<void> {
   const token = readTeacherToken();
   await reqJson(
@@ -471,11 +503,11 @@ export async function sendRoomProgressApi(
   studentToken: string,
   payload: ProgressPayload,
 ): Promise<ProgressResponse> {
-  const res = await reqJson<ProgressResponse>(
+  const res = await kirimProgres(studentToken, payload, body => reqJson<ProgressResponse>(
     `rooms/${encodeURIComponent(code.toUpperCase())}/progress`,
-    { method: 'POST', body: JSON.stringify(payload) },
+    { method: 'POST', body },
     studentToken,
-  );
+  ));
   lastActivityAt = Date.now();
   return res;
 }
@@ -510,6 +542,7 @@ export interface LinkSessionRow {
   wrong_count: number;
   missions_done: number;
   missions_total: number;
+  jawaban?: BarisLaporan['jawaban'];
   duration_sec: number;
   started_at: string;
   finished_at: string | null;
@@ -518,6 +551,7 @@ export interface LinkSessionRow {
 export interface LinkReport {
   link: { id: string; title: string; status: string; max_sessions: number; sessions_count: number; results_count: number; expires_at: string };
   monitor: { starts_10m: number; starts_1h: number; spike: boolean };
+  soal?: SoalLaporan[];
   sessions: LinkSessionRow[];
 }
 
@@ -574,5 +608,5 @@ export async function linkStartApi(body: { token: string; nama: string; kelas: s
 }
 
 export async function linkProgressApi(sessionToken: string, payload: ProgressPayload): Promise<ProgressResponse & Partial<LinkResult>> {
-  return reqJson('t/progress', { method: 'POST', body: JSON.stringify(payload) }, sessionToken);
+  return kirimProgres(sessionToken, payload, body => reqJson<ProgressResponse & Partial<LinkResult>>('t/progress', { method: 'POST', body }, sessionToken));
 }

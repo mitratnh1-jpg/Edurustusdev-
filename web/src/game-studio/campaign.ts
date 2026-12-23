@@ -779,6 +779,7 @@ export function buildLevelGameRecord(
     missions: spacedMissions,
     stars: level.genre === 'platform' ? buildAutoStars(worldWidth, spacedMissions) : [],
     difficulty: level.difficulty || parentGame.config.difficulty || fallbackDifficulty,
+    ...(parentGame.config.aturan ? { aturan: parentGame.config.aturan } : {}),
   };
 
   if (cfg.genre === 'sort-match' && !canSortSlice(spacedMissions)) {

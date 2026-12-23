@@ -14,8 +14,9 @@ var sudah_jatuh := false
 var jatuh_lalu := 0
 
 func _initialize() -> void:
-	if FileAccess.file_exists(Petualangan.BERKAS):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Petualangan.BERKAS))
+	for berkas: String in [Petualangan.BERKAS, Petualangan.BERKAS_CADANGAN]:
+		if FileAccess.file_exists(berkas):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(berkas))
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 

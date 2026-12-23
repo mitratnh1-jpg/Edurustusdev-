@@ -16,7 +16,7 @@ const dir = mkdtempSync(join(tmpdir(), 'belajar-'));
 const akar = process.cwd() + '/web/src/game-studio';
 const muat = async nama => {
   const masuk = join(dir, `${nama}.ts`);
-  writeFileSync(masuk, `export * from '${akar}/masteryEngine';\nexport * from '${akar}/remedial';\nexport { parseMateriMarkdown, contohMarkdown, buatPromptAi } from '${akar}/materiMarkdown';\nexport { buatTautanMurid, bacaTautanMurid } from '${akar}/kirimNilai';\nexport { soalGreenway } from '${akar}/greenway3d';`);
+  writeFileSync(masuk, `export * from '${akar}/masteryEngine';\nexport * from '${akar}/remedial';\nexport { parseMateriMarkdown, contohMarkdown, buatPromptAi } from '${akar}/materiMarkdown';\nexport { buatTautanMurid, bacaTautanMurid } from '${akar}/kirimNilai';\nexport { soalGreenway } from '${akar}/greenway3d';\nexport * from '${akar}/aturanGuru';\nexport { getDifficultyProfile } from '${akar}/difficulty';\nexport * from '${akar}/laporan';`);
   const keluar = join(dir, `${nama}.mjs`);
   await build({ entryPoints: [masuk], bundle: true, outfile: keluar, format: 'esm', platform: 'node', logLevel: 'error', jsx: 'automatic', define: { 'import.meta.env': '{}' } });
   return import(keluar);
@@ -96,6 +96,50 @@ const jawab = (questionId, correct, lain = {}) => M.recordQuestionAttempt({ game
   ok(baca(penuh)?.game.config.missions.length === 20, 'tautan yang terlalu panjang tetap terbuka tanpa bantuan belajar');
   const s = M.soalGreenway(misi)[0];
   ok(s.prasyarat.pilihan.length === 3 && s.konsep && s.penguatan.benar === 0, 'game 3D menerima bantuan belajar');
+}
+{
+  ok(M.ringkasAturan(M.ATURAN_BAWAAN) === undefined && M.ringkasAturan(undefined) === undefined, 'aturan bawaan tidak ikut disimpan');
+  ok(M.lengkapiAturan({ waktuSoal: 3 }).waktuSoal === 15 && M.lengkapiAturan({ waktuSoal: 9999 }).waktuSoal === 300 && M.lengkapiAturan({ waktuSoal: 'x', petunjuk: 'lain' }).petunjuk === 'standar', 'nilai aturan yang aneh dikembalikan ke batas atau bawaan');
+  M.pasangAturan({ petunjuk: 'mati', waktuSoal: 60, waktuTambahan: true });
+  ok(M.batasWaktuSoal() === 90, 'waktu tambahan memperpanjang batas waktu 50 persen');
+  ok(['platform', 'mysteryEscape', 'island3d'].every(g => ['easy', 'medium', 'hard'].every(l => M.getDifficultyProfile(l)[g].showHints === false)), 'petunjuk mati berlaku di semua tingkat');
+  M.pasangAturan({ petunjuk: 'intensif' });
+  ok(M.getDifficultyProfile('hard').platform.showHints === true, 'petunjuk intensif berlaku di tingkat sulit');
+  M.pasangAturan({ penalti: 'adaptif' });
+  const biasa = M.penaltiRingan();
+  M.catatHasilJawaban(false); M.catatHasilJawaban(false);
+  const meringan = M.penaltiRingan();
+  M.catatHasilJawaban(true);
+  ok(!biasa && meringan && !M.penaltiRingan(), 'penalti adaptif meringan setelah dua kali salah lalu kembali');
+  M.pasangAturan({ pembahasan: 'remedial' });
+  ok(M.pembahasanTampil('gx', 's1', 'isi') === '' && M.pembahasanTampil('gx', 's1', 'isi', 'remedial') === 'isi', 'pembahasan bisa ditampilkan hanya setelah bantuan belajar');
+  M.pasangAturan({ pembahasan: 'misi', bonusCepat: false, mainUlang: 'dibatasi' });
+  ok(M.pembahasanTampil('gy', 's1', 'isi', 'remedial') === '' && M.pembahasanAkhir('gy').get('s1') === 'isi', 'pembahasan bisa ditunda sampai misi selesai');
+  ok(M.naikRuntun(4) === 0 && !M.bolehMainUlang(), 'kombo dan main ulang mengikuti aturan guru');
+  const xp = M.getMasteryState().knowledgeXp;
+  jawab('aturan-xp', false);
+  ok(jawab('aturan-xp', true).knowledgeDelta === 75 && M.getMasteryState().knowledgeXp === xp + 75, 'aturan guru tidak mengubah XP');
+  M.pasangAturan(undefined);
+  ok(M.getDifficultyProfile('medium').platform.showHints === M.getDifficultyProfile().platform.showHints && M.bolehMainUlang(), 'tanpa aturan guru semua kembali ke bawaan');
+}
+{
+  const soal = [1, 2, 3, 4].map(i => ({ id: `q${i}`, topik: i < 3 ? 'Pecahan' : 'Sudut', soal: `Soal ${i}`, pilihan: ['A', 'B', 'C'], kunci: 0 }));
+  const orang = (nama, jawaban, lain = {}) => ({ nama, kelas: '7A', selesai: true, skor: 0, dijawab: 4, soal: 4, detik: 100, jawaban, ...lain });
+  const l = M.susunLaporan(soal, [
+    orang('Ani', { q1: [0, 1, 0], q2: [0, 1, 0], q3: [0, 1, 0], q4: [1, 0, 1] }),
+    orang('Beni', { q1: [2, 0, 3], q2: [2, 0, 2], q3: [0, 1, 0], q4: [1, 0, 1] }, { detik: 300 }),
+    orang('Caca', { q1: [2, 0, 1], asing: [0, 1, 0] }, { selesai: false, detik: 0 }),
+  ]);
+  ok(l.murid === 3 && l.selesai === 2 && l.rataDetik === 200 && l.persenTepat === 44, 'laporan menghitung murid, waktu, dan jawaban tepat pertama');
+  ok(l.soal[0].id === 'q4' && l.soal[0].persen === 0 && l.soal.find(s => s.id === 'q1').pengecoh.teks === 'C', 'soal paling sering keliru berada di atas beserta pengecohnya');
+  ok(l.topik[0].nama === 'Pecahan' && l.topik[0].bantuan === 6, 'topik yang sering butuh bantuan belajar berada di atas');
+  ok(l.dampingi.length === 1 && l.dampingi[0].nama === 'Beni', 'murid di bawah 60 persen disarankan didampingi, murid dengan sedikit jawaban tidak dinilai');
+  ok(M.susunLaporan(soal, []).persenTepat === 0 && M.lembarLaporan(M.susunLaporan(soal, [])).length === 0, 'laporan kosong tidak rusak');
+  const t = M.susunTurnamen([
+    [{ nama: 'Ani', skor: 300, selesai: true }, { nama: 'Beni', skor: 200, selesai: true }, { nama: 'Caca', skor: 500, selesai: false }],
+    [{ nama: 'beni ', skor: 400, selesai: true }, { nama: 'Ani', skor: 400, selesai: true }, { nama: 'Dodi', skor: 100, selesai: true }],
+  ]);
+  ok(t[0].nama === 'Ani' && t[0].poin === 20 && t[1].poin === 18 && t[1].ronde.join() === '2,1' && t[2].poin === 6 && t.length === 3, 'turnamen menjumlah poin antar ronde, nilai sama berbagi peringkat, yang belum selesai tidak dihitung');
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

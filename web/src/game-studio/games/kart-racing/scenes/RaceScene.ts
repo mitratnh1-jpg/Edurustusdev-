@@ -11,7 +11,10 @@ import { worldToScreen } from '../core/isoProjection';
 import { pickEmotion, settleEmotion, type Emotion } from '../core/Emotion';
 import { drawEmote } from './emotes';
 import { bantuKemudi } from '../controls/bantuKemudi';
-import { buildNusantaraProps, drawNusantaraBridge, drawNusantaraGround, drawNusantaraLandmarks, drawNusantaraProps, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
+import { drawNusantaraBridge, drawNusantaraWaterCrossing } from '../track/NusantaraEnvironment';
+import { temaLintasan, type TemaLintasan } from '../track/tema';
+import { gambarBendera, gambarLampuKolong } from './hiasanKart';
+import { GARASI_BAWAAN, tampilanGarasi, type TampilanGarasi } from '../learning/Garasi';
 import { LapisanStatis } from '../track/lapisanStatis';
 import { MUKA_KOTAK, RODA_FASE, RODA_KOTAK, SPRITE_FRAME, SPRITE_POROS_Y, mukaFrame, rodaFrame, rodaLaju, spriteFrame, spriteSheetName } from '../config/sprites';
 import { asetKart } from '../../../karakterBersama';
@@ -28,6 +31,7 @@ export interface RaceSceneData {
   reducedMotion: boolean;
   mode: RaceMode;
   difficulty: KartDifficulty;
+  garasi?: TampilanGarasi;
 }
 
 interface Particle {
@@ -90,6 +94,9 @@ function mulberry(seed: number): () => number {
 export class RaceScene extends Phaser.Scene {
   private data0!: RaceSceneData;
   private track!: Track;
+  private tema!: TemaLintasan;
+  private garasi: TampilanGarasi = tampilanGarasi(GARASI_BAWAAN);
+  private bawahGfx!: Phaser.GameObjects.Graphics;
   private racers: Racer[] = [];
   private player!: Racer;
   private items!: ItemSystem;
@@ -135,6 +142,8 @@ export class RaceScene extends Phaser.Scene {
 
   init(data: RaceSceneData): void {
     this.data0 = data;
+    this.tema = temaLintasan(data.track.id);
+    if (data.garasi) this.garasi = data.garasi;
   }
 
   preload(): void {
@@ -148,12 +157,13 @@ export class RaceScene extends Phaser.Scene {
   create(): void {
     this.track = buildTrack(this.data0.track);
     this.items = new ItemSystem(this.track);
-    this.cameras.main.setBackgroundColor(0x86c765);
-    this.lapisan = new LapisanStatis(this, 0, 0x86c765);
+    this.cameras.main.setBackgroundColor(this.tema.latar);
+    this.lapisan = new LapisanStatis(this, 0, this.tema.latar);
     const g = this.lapisan.grafis;
     this.propGfx = this.add.graphics().setDepth(3);
     this.decorGfx = g;
     this.drawTrack(g);
+    this.bawahGfx = this.add.graphics().setDepth(4.4);
     this.kartGfx = this.add.graphics().setDepth(5.9);
     this.fxGfx = this.add.graphics().setDepth(6);
     this.ambienceGfx = this.add.graphics().setDepth(4.5);
@@ -287,7 +297,8 @@ export class RaceScene extends Phaser.Scene {
     const curb = 16;
     const rnd = mulberry(7);
 
-    const fields = drawNusantaraGround(g, t);
+    const tema = this.tema;
+    const fields = tema.tanah(g, t);
 
     for (const sc of t.def.shortcuts) {
       const steps = 40;
@@ -303,11 +314,11 @@ export class RaceScene extends Phaser.Scene {
           [b.x + b.nx * w * half, b.y + b.ny * w * half],
           [b.x + b.nx * w * (half + e(u1)), b.y + b.ny * w * (half + e(u1))],
           [a.x + a.nx * w * (half + e(u0)), a.y + a.ny * w * (half + e(u0))],
-        ], i % 2 ? 0xd6b36a : 0xcfa95e);
+        ], tema.pintas[(i + 1) % 2]);
       }
     }
 
-    const bridgeS = drawNusantaraWaterCrossing(g, t);
+    const bridgeS = drawNusantaraWaterCrossing(g, t, tema.air);
     this.bridgeS = bridgeS;
 
     for (let i = 0; i < m; i++) {
@@ -319,7 +330,7 @@ export class RaceScene extends Phaser.Scene {
         [b.x - b.nx * half, b.y - b.ny * half],
         [a.x - a.nx * half, a.y - a.ny * half],
       ];
-      this.poly(g, road, i % 2 ? 0x4b5563 : 0x475160);
+      this.poly(g, road, tema.jalan[(i + 1) % 2]);
       const red = Math.floor(i / 3) % 2 === 0;
       for (const side of [1, -1]) {
         const open = t.limit(a.s, side) > half + 1;
@@ -330,7 +341,7 @@ export class RaceScene extends Phaser.Scene {
           [b.x + b.nx * side * (half + curb), b.y + b.ny * side * (half + curb)],
           [a.x + a.nx * side * (half + curb), a.y + a.ny * side * (half + curb)],
         ];
-        this.poly(g, c, red ? 0xdc2626 : 0xf8fafc);
+        this.poly(g, c, tema.tepi[red ? 0 : 1]);
       }
       if (i % 4 < 2) {
         const w = 4;
@@ -338,7 +349,7 @@ export class RaceScene extends Phaser.Scene {
           [a.x + a.nx * w, a.y + a.ny * w], [b.x + b.nx * w, b.y + b.ny * w],
           [b.x - b.nx * w, b.y - b.ny * w], [a.x - a.nx * w, a.y - a.ny * w],
         ];
-        this.poly(g, dash, 0xf8fafc, 0.85);
+        this.poly(g, dash, tema.garis, 0.85);
       }
     }
 
@@ -364,6 +375,10 @@ export class RaceScene extends Phaser.Scene {
       const a = worldToScreen(x, y);
       g.fillStyle(0x000000, 0.18);
       g.fillEllipse(a.sx, a.sy + 8, obstacle.kind === 'log' ? 48 : 36, 17);
+      if (tema.rintangan) {
+        tema.rintangan(g, obstacle.kind, a.sx, a.sy);
+        continue;
+      }
       if (obstacle.kind === 'log') {
         g.fillStyle(0x8b5a2b, 1);
         g.fillRoundedRect(a.sx - 25, a.sy - 5, 50, 13, 6);
@@ -377,7 +392,7 @@ export class RaceScene extends Phaser.Scene {
       }
     }
 
-    drawNusantaraBridge(g, t, bridgeS);
+    drawNusantaraBridge(g, t, bridgeS, tema.jembatan);
 
     const s0 = t.pointAt(0);
     const cols = 10;
@@ -425,8 +440,7 @@ export class RaceScene extends Phaser.Scene {
       }
     }
 
-    drawNusantaraProps(this.decorGfx, t, buildNusantaraProps(t, fields));
-    drawNusantaraLandmarks(this.decorGfx, t);
+    tema.dekor(this.decorGfx, t, fields);
   }
 
   private spawn(p: Omit<Particle, 'life'>): void {
@@ -444,11 +458,16 @@ export class RaceScene extends Phaser.Scene {
       this.spawn({ x: rx - Math.sin(k.heading) * k.driftDir * -10, y: ry + Math.cos(k.heading) * k.driftDir * -10, z: 4, vx: -k.vx * 0.1 + (Math.random() - 0.5) * 30, vy: -k.vy * 0.1 + (Math.random() - 0.5) * 30, vz: 20 + Math.random() * 20, max: 0.5, color: k.driftTier > 0 ? TIER_COLORS[k.driftTier] : 0xd1d5db, size: k.driftTier > 0 ? 4 : 7 });
     }
     if (k.boostTimer > 0 && Math.random() < rate + 0.2) {
-      this.spawn({ x: rx, y: ry, z: 6 + k.z, vx: -Math.cos(k.heading) * 160 + (Math.random() - 0.5) * 40, vy: -Math.sin(k.heading) * 160 + (Math.random() - 0.5) * 40, vz: 10, max: 0.35, color: Math.random() < 0.5 ? 0xfb923c : 0xfde047, size: 6 });
+      this.spawn({ x: rx, y: ry, z: 6 + k.z, vx: -Math.cos(k.heading) * 160 + (Math.random() - 0.5) * 40, vy: -Math.sin(k.heading) * 160 + (Math.random() - 0.5) * 40, vz: 10, max: 0.35, color: this.warnaJejak(r), size: 6 });
     }
     if (k.onDirt && k.speed > 120 && Math.random() < rate * 0.6) {
       this.spawn({ x: rx, y: ry, z: 2, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, vz: 25, max: 0.45, color: 0xb89256, size: 5 });
     }
+  }
+
+  private warnaJejak(r: Racer): number {
+    const w = r.isPlayer ? this.garasi.jejak : tampilanGarasi(GARASI_BAWAAN).jejak;
+    return w[Math.random() < 0.5 ? 0 : w.length - 1];
   }
 
   private order(): Racer[] {
@@ -765,7 +784,7 @@ export class RaceScene extends Phaser.Scene {
       const x = p.x + p.nx * side * (offset + sway) + Math.cos(phase * 0.7) * 24;
       const y = p.y + p.ny * side * (offset + sway) + Math.sin(phase) * 20;
       const q = worldToScreen(x, y, 12 + Math.sin(phase * 1.4) * 5);
-      const color = [0x65a30d, 0x84cc16, 0xfacc15][i % 3];
+      const color = this.tema.melayang[i % 3];
       g.fillStyle(color, 0.68);
       g.fillEllipse(q.sx, q.sy, 8 + (i % 3), 4);
       g.lineStyle(1, 0x365314, 0.35);
@@ -791,7 +810,7 @@ export class RaceScene extends Phaser.Scene {
         village.y + Math.sin(phase * 1.2) * (100 + i * 5),
         30 + Math.sin(phase * 2) * 8,
       );
-      g.fillStyle(0xfef08a, 0.25 + (Math.sin(phase * 2) + 1) * 0.25);
+      g.fillStyle(this.tema.kunang, 0.25 + (Math.sin(phase * 2) + 1) * 0.25);
       g.fillCircle(q.sx, q.sy, 2.2);
     }
     // A few directional leaves announce the active valley gust without flooding the screen.
@@ -940,6 +959,11 @@ export class RaceScene extends Phaser.Scene {
       g.fillEllipse(cx, cy, w, w * 0.96);
     }
     if (visible && (r.isPlayer || em !== 'santai' && em !== 'fokus')) drawEmote(g, em, cx, atas - 14, this.clock, r.isPlayer ? 1 : 0.8);
+    if (r.isPlayer && visible) {
+      const gerak = this.data0.reducedMotion ? 0 : this.clock;
+      if (this.garasi.lampu.length) gambarLampuKolong(this.bawahGfx, ground.sx, ground.sy, scale, this.garasi.lampu, gerak);
+      if (this.garasi.bendera) gambarBendera(g, this.bawahGfx, st, scale, this.garasi.bendera, gerak);
+    }
     if (r.isPlayer) {
       g.fillStyle(0xffffff, 1);
       g.fillTriangle(cx - 7, atas - 13, cx + 7, atas - 13, cx, atas - 3);
@@ -1034,6 +1058,10 @@ export class RaceScene extends Phaser.Scene {
       const pulse = 0.75 + (Math.sin(this.clock * 3) + 1) * 0.12;
       pg.fillStyle(0x000000, 0.2);
       pg.fillEllipse(a.sx, a.sy + 8, 54, 18);
+      if (this.tema.rintangan) {
+        this.tema.rintangan(pg, obstacle.kind, a.sx, a.sy);
+        continue;
+      }
       pg.fillStyle(0x8b5a2b, 1);
       pg.fillRoundedRect(a.sx - 27, a.sy - 6, 54, 14, 6);
       pg.lineStyle(3, 0xd6a66b, pulse);
@@ -1098,6 +1126,7 @@ export class RaceScene extends Phaser.Scene {
 
     const g = this.kartGfx;
     g.clear();
+    this.bawahGfx.clear();
     const draws = this.racers.map(r => ({ r, st: this.lerpState(r) })).sort((a, b) => worldToScreen(a.st.x, a.st.y).sy - worldToScreen(b.st.x, b.st.y).sy);
     for (const d of draws) this.drawKart(g, d.r, d.st);
 

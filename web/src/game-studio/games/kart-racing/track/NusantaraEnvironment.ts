@@ -1,4 +1,4 @@
-import * as Phaser from 'phaser';
+import type * as Phaser from 'phaser';
 import type { Track } from './trackPath';
 import { worldToScreen } from '../core/isoProjection';
 
@@ -63,23 +63,27 @@ function drawWaterfall(g: Phaser.GameObjects.Graphics, x: number, y: number): vo
   for (let i = 0; i < 4; i++) ellipse(g, x - 48 + i * 30, y + 8, 18, 7, 0xdaf8ff, 0.7);
 }
 
+export interface WarnaAir { dalam: number; terang: number; riak: number }
+export interface WarnaJembatan { papan: [number, number]; pagar: [number, number] }
+
+export const AIR_NUSANTARA: WarnaAir = { dalam: 0x168fc0, terang: 0x39b9d7, riak: 0xa4efff };
+export const JEMBATAN_NUSANTARA: WarnaJembatan = { papan: [0xb87945, 0x9a633b], pagar: [0x70452e, 0xd69a5e] };
+
 /** Paint a shallow river beneath the road; the road is drawn afterwards. */
-export function drawNusantaraWaterCrossing(g: Phaser.GameObjects.Graphics, track: Track): number {
+export function drawNusantaraWaterCrossing(g: Phaser.GameObjects.Graphics, track: Track, warna: WarnaAir = AIR_NUSANTARA): number {
   const s = track.length * 0.43;
   const p = track.pointAt(s);
   const q = worldToScreen(p.x, p.y);
-  ellipse(g, q.sx, q.sy, 620, 250, 0x168fc0, 0.9);
-  ellipse(g, q.sx, q.sy, 560, 190, 0x39b9d7, 0.9);
-  g.lineStyle(5, 0xa4efff, 0.75);
+  ellipse(g, q.sx, q.sy, 620, 250, warna.dalam, 0.9);
+  ellipse(g, q.sx, q.sy, 560, 190, warna.terang, 0.9);
+  g.lineStyle(5, warna.riak, 0.75);
   for (let i = -2; i <= 2; i++) g.lineBetween(q.sx - 220, q.sy + i * 28, q.sx + 220, q.sy + i * 28 + 10);
   return s;
 }
 
 /** Decorative wooden deck and rails aligned to the track tangent. */
-export function drawNusantaraBridge(g: Phaser.GameObjects.Graphics, track: Track, s: number): void {
+export function drawNusantaraBridge(g: Phaser.GameObjects.Graphics, track: Track, s: number, warna: WarnaJembatan = JEMBATAN_NUSANTARA): void {
   const p = track.pointAt(s);
-  const a = worldToScreen(p.x - p.tx * 120, p.y - p.ty * 120);
-  const b = worldToScreen(p.x + p.tx * 120, p.y + p.ty * 120);
   const nx = p.nx;
   const ny = p.ny;
   const half = track.def.halfWidth + 12;
@@ -91,21 +95,24 @@ export function drawNusantaraBridge(g: Phaser.GameObjects.Graphics, track: Track
     const p1 = worldToScreen(p.x + p.tx * v + nx * half, p.y + p.ty * v + ny * half);
     const p2 = worldToScreen(p.x + p.tx * v - nx * half, p.y + p.ty * v - ny * half);
     const p3 = worldToScreen(p.x + p.tx * u - nx * half, p.y + p.ty * u - ny * half);
-    g.fillStyle(i % 2 ? 0x9a633b : 0xb87945, 1);
+    g.fillStyle(warna.papan[i % 2], 1);
     g.beginPath();
     g.moveTo(p0.sx, p0.sy); g.lineTo(p1.sx, p1.sy); g.lineTo(p2.sx, p2.sy); g.lineTo(p3.sx, p3.sy);
     g.closePath(); g.fillPath();
   }
   for (const side of [-1, 1]) {
-    const x1 = a.sx + (worldToScreen(p.x + nx * side * (half + 10), p.y + ny * side * (half + 10)).sx - a.sx);
-    const y1 = a.sy + (worldToScreen(p.x + nx * side * (half + 10), p.y + ny * side * (half + 10)).sy - a.sy);
-    const x2 = b.sx + (worldToScreen(p.x + nx * side * (half + 10), p.y + ny * side * (half + 10)).sx - b.sx);
-    const y2 = b.sy + (worldToScreen(p.x + nx * side * (half + 10), p.y + ny * side * (half + 10)).sy - b.sy);
-    g.lineStyle(9, 0x70452e, 1); g.lineBetween(x1, y1 - 18, x2, y2 - 18);
-    g.lineStyle(5, 0xd69a5e, 1); g.lineBetween(x1, y1 - 18, x2, y2 - 18);
+    const off = side * (half + 2);
+    const a = worldToScreen(p.x - p.tx * 120 + nx * off, p.y - p.ty * 120 + ny * off);
+    const b = worldToScreen(p.x + p.tx * 120 + nx * off, p.y + p.ty * 120 + ny * off);
+    const x1 = a.sx;
+    const y1 = a.sy;
+    const x2 = b.sx;
+    const y2 = b.sy;
+    g.lineStyle(9, warna.pagar[0], 1); g.lineBetween(x1, y1 - 18, x2, y2 - 18);
+    g.lineStyle(5, warna.pagar[1], 1); g.lineBetween(x1, y1 - 18, x2, y2 - 18);
     for (let i = 0; i <= 4; i++) {
       const f = i / 4; const x = x1 + (x2 - x1) * f; const y = y1 + (y2 - y1) * f;
-      g.fillStyle(0x70452e, 1); g.fillRect(x - 4, y - 24, 8, 27);
+      g.fillStyle(warna.pagar[0], 1); g.fillRect(x - 4, y - 24, 8, 27);
     }
   }
 }

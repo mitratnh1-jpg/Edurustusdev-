@@ -17,6 +17,11 @@ const CONTOH := [
 ]
 
 static func muat() -> Dictionary:
+	var data := _muat()
+	AturanGuru.pasang(data)
+	return data
+
+static func _muat() -> Dictionary:
 	if TugasGuru.aktif():
 		return TugasGuru.data
 	var mentah := ""
@@ -60,4 +65,7 @@ static func urai(mentah: String) -> Dictionary:
 			break
 	if bersih.is_empty():
 		return {}
-	return {"judul": str(data.get("judul", "Kuis dari guru")).left(80), "soal": bersih}
+	var hasil := {"judul": str(data.get("judul", "Kuis dari guru")).left(80), "soal": bersih}
+	if typeof(data.get("aturan")) == TYPE_DICTIONARY:
+		hasil["aturan"] = data["aturan"]
+	return hasil

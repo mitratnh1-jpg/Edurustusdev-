@@ -1,3 +1,5 @@
+import { pembahasanTampil } from '../../../aturanGuru';
+import { BantuSoal } from '../../../components/BantuSoal';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { getMasteryState, recordQuestionAttempt } from '../../../masteryEngine';
@@ -55,6 +57,8 @@ export function KnowledgePanel({ gameId, mission, allMissions, gateLabel, onSubm
     onAnswered(res.correct, res.pointsEarned);
   }
 
+  const bahas = feedback?.correct ? pembahasanTampil(gameId, feedback.missionId, feedback.explanation) : '';
+
   function next() {
     if (!feedback) return;
     if (feedback.correct) onDone('correct');
@@ -88,6 +92,7 @@ export function KnowledgePanel({ gameId, mission, allMissions, gateLabel, onSubm
             <X className="w-4 h-4" />
           </button>
         </div>
+        <BantuSoal misi={mission} terjawab={Boolean(feedback) || busy} />
         <div className="grid gap-2">
           {mission.options.map((o, i) => {
             let tone = 'border-[#e5e0da] bg-white';
@@ -106,7 +111,7 @@ export function KnowledgePanel({ gameId, mission, allMissions, gateLabel, onSubm
         {feedback && (
           <div className={`rounded-xl p-3 text-sm ${feedback.correct ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}>
             <p className="font-black">{feedback.correct ? 'Benar! Turbo menunggu.' : 'Belum tepat. Mari periksa konsep dasarnya.'}</p>
-            {feedback.correct && feedback.explanation && <p className="mt-1 text-xs leading-relaxed">{feedback.explanation}</p>}
+            {bahas && <p className="mt-1 text-xs leading-relaxed">{bahas}</p>}
           </div>
         )}
         {feedback && (

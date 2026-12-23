@@ -7,6 +7,18 @@
 		menu: function (ya) { document.body.classList.toggle('menu', !!ya); },
 		catatXp: function (n) { try { if (Number(n) > Number(localStorage.getItem('edu.greenway.xp') || 0)) localStorage.setItem('edu.greenway.xp', String(Math.floor(Number(n)))); } catch (e) {} },
 		simpanan: function (kunci) { try { return localStorage.getItem(kunci) || ''; } catch (e) { return ''; } },
+		kurangiGerak: function () { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0; },
+		bisaBaca: function () { return 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window ? 1 : 0; },
+		bacakan: function (teks) {
+			try {
+				window.speechSynthesis.cancel();
+				if (!teks) return;
+				const u = new SpeechSynthesisUtterance(String(teks).slice(0, 1200));
+				u.lang = 'id-ID';
+				u.rate = 0.95;
+				window.speechSynthesis.speak(u);
+			} catch (e) {}
+		},
 		aman: function () {
 			const g = getComputedStyle(document.documentElement);
 			return ['--sal', '--sat', '--sar', '--sab'].map(function (n) { return parseFloat(g.getPropertyValue(n)) || 0; }).join(',');
@@ -26,6 +38,11 @@
 		return tugas.soal.every(function (s) { return s.id === tambah || !!tugas.dijawab[s.id]; });
 	}
 	function tunda(ms) { return new Promise(function (ya) { setTimeout(ya, ms); }); }
+	function denganBantuan(isi) {
+		const milik = tugas.bantuan || {};
+		const n = JSON.stringify(milik).length;
+		return n > 2 && n < 1200 ? Object.assign({ bantuan: milik }, isi) : isi;
+	}
 	function kirim(isi, sisa) {
 		const batal = new AbortController();
 		const jam = setTimeout(function () { batal.abort(); }, BATAS_KIRIM);
@@ -45,7 +62,7 @@
 	function tutupTugas() {
 		if (!tugas || tugas.hasil || tugas.mati || mengirim || !habis()) return;
 		mengirim = true;
-		kirim({ type: 'finish', place: tugas.tempat }, 1).then(function (h) {
+		kirim(denganBantuan({ type: 'finish', place: tugas.tempat }), 1).then(function (h) {
 			mengirim = false;
 			if (h.kode === 200) { catatHasil(h.data); simpanTugas(); }
 		});
@@ -64,12 +81,13 @@
 		gw.hasilTugas = '';
 		if (!tugas) return;
 		mengirim = true;
-		kirim(ulang ? { type: 'answer', missionId: id, answerIndex: pilihan, ulang: true } : { type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }, 1).then(function (h) {
+		kirim(ulang ? { type: 'answer', missionId: id, answerIndex: pilihan, ulang: true } : denganBantuan({ type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }), 1).then(function (h) {
 			mengirim = false;
 			const f = h.data.feedback;
 			if (h.kode === 200 && f) {
 				const tepat = f.correct === true;
 				if (tepat || !tugas.dijawab[id]) tugas.dijawab[id] = tepat ? { benar: f.correctIndex, penjelasan: f.explanation || '' } : {};
+				if (!tepat) { tugas.bantuan = tugas.bantuan || {}; tugas.bantuan[id] = Math.min(20, (tugas.bantuan[id] || 0) + 1); }
 				if (!ulang || h.data.finished_at) catatHasil(h.data);
 				simpanTugas();
 				if (h.data.already && !ulang && !tepat) return gw.jawabTugas(id, pilihan, true);

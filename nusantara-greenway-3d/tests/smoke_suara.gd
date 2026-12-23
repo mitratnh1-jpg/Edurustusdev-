@@ -61,6 +61,17 @@ func _physics_process(_dt: float) -> bool:
 		cek(vokal >= 1, "suara karakter bereaksi (%d) %s" % [vokal, str(jb)])
 		cek(main.suara.angin.volume_db > -60.0, "suara angin terdengar saat melaju")
 		cek(main.suara != null, "pengelola suara dibuat")
+		var m := main.get_node("PemutarMusik") as PemutarMusik
+		cek(m.kini == "balap" and m.pemutar.playing and m.pemutar.volume_db > -1.0, "musik balap diputar (%s, %.1f dB)" % [m.kini, m.pemutar.volume_db])
+		for nama in ["balap", "jelajah", "tegang"]:
+			var lagu := load(PemutarMusik.FOLDER + nama + ".ogg") as AudioStreamOggVorbis
+			cek(lagu != null and lagu.get_length() > 25.0, "musik %s ada (%.1f detik)" % [nama, lagu.get_length()])
+		PemutarMusik.nyala = false
+		m._process(1.0)
+		m._process(1.0)
+		m._process(1.0)
+		cek(m.kini == "" and not m.pemutar.playing, "musik bisa dimatikan sendiri")
+		PemutarMusik.nyala = true
 		cek(main.suara.mesin.playing, "suara mesin menyala")
 		cek(efek_pernah, "efek suara (hitung mundur) terputar")
 		cek(main.suara.mesin.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "mesin berulang")

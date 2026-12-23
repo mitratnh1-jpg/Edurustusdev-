@@ -361,6 +361,23 @@ j = await r.json();
 ok(r.status === 200 && j.sessions.length === 2 && j.link.results_count === 1 && j.monitor.starts_10m === 2 && j.monitor.spike === false, 'laporan guru memuat sesi, hasil, dan pantauan lonjakan');
 r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_CLASS) });
 ok(r.status === 404, 'guru lain tidak bisa membuka laporan tautan');
+{
+  const tulis = () => db.prepare('SELECT total_changes() AS n').get().n;
+  const awal = tulis();
+  await prog(citraToken, { type: 'answer', missionId: 'm1', answerIndex: 0 });
+  const tanpa = tulis() - awal;
+  const lagi = tulis();
+  await prog(citraToken, { type: 'answer', missionId: 'm2', answerIndex: 1, bantuan: { m1: 3, m2: 500, zz: 4, __proto__: 9, constructor: 2 } });
+  const dengan = tulis() - lagi;
+  ok(dengan <= tanpa, `catatan bantuan belajar tidak menambah tulisan D1 (${tanpa} lalu ${dengan})`);
+  r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_PRO) });
+  j = await r.json();
+  const citra = j.sessions.find(x => x.player_name === 'Citra');
+  ok(j.soal.length === 2 && j.soal[0].kunci === 1 && JSON.stringify(citra.jawaban) === JSON.stringify({ m1: [0, 0, 3], m2: [1, 0, 20] }), 'laporan memuat soal, jawaban pertama, dan jumlah bantuan yang dibatasi');
+  await prog(citraToken, { type: 'answer', missionId: 'm1', answerIndex: 1, ulang: true, bantuan: { m1: 9 } });
+  r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_PRO) });
+  ok((await r.json()).sessions.find(x => x.player_name === 'Citra').jawaban.m1[2] === 3, 'mencoba ulang tidak menulis ke D1');
+}
 
 const tugasMisi = Array.from({ length: 20 }, (_, i) => ({ id: `k${i + 1}`, title: `Soal ${i + 1}`, kind: 'mcq', prompt: `Soal nomor ${i + 1}?`, options: ['A', 'B', 'C', 'D'], correctIndex: i % 4, points: 100, explanation: `Pembahasan ${i + 1}`, x: 400, y: 520 }));
 r = await call('/api/game/games', { method: 'POST', headers: auth(T_SOLO), body: JSON.stringify({ template_id: 'tpl-hutan', title: 'Kart Tugas', subject: 'IPA', duration_min: 20, config: { genre: 'kart-racing', theme: 'hutan', worldWidth: 2200, missions: tugasMisi, stars: [] } }) });
@@ -585,6 +602,16 @@ ok(r.status === 200 && j.score === 100 && j.feedback?.correct === true, 'mystery
   ok(h.j.score === skor, 'jawaban kedua tanpa tanda ulang tidak menambah skor');
 }
 
+{
+  const isi = sampleGamePayload('Aturan guru');
+  isi.config.aturan = { pembahasan: 'misi', petunjuk: '<b>', penalti: 'standar', waktuSoal: 5000, teksBesar: true, acakUlang: true, kurangiGerak: 'ya', jahat: 'x', remedial: 'mati' };
+  let q = await call('/api/game/games', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(isi) });
+  let d = await q.json();
+  q = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ gameId: d.game?.id || d.id }) });
+  d = await q.json();
+  ok(q.status === 201 && JSON.stringify(d.config.aturan) === JSON.stringify({ pembahasan: 'misi', teksBesar: true, waktuSoal: 300 }), 'aturan guru disaring: hanya nilai yang dikenal dan bukan bawaan');
+}
+
 const campMission = (id, title, category, correctIndex = 0) => ({ id, title, category, kind: 'mcq', prompt: `Konsep ${title} termasuk kelompok apa?`, options: ['A', 'B', 'C', 'D'], correctIndex, points: 100, explanation: `${title} termasuk ${category}.`, x: 480, y: 520 });
 const campaignPayload = (title, levelGenres) => ({
   template_id: 'tpl-hutan',
@@ -720,6 +747,22 @@ ok(kp.st === 200 && kp.j.score === 160, 'turnamen: bonus hanya sekali');
 kp = await kartRoomProg({ type: 'finish' });
 ok(kp.st === 200, 'turnamen: murid menyelesaikan balapan');
 await call(`/api/game/rooms/${kartRoom}/finish`, { method: 'POST', headers: auth(T_CLASS) });
+{
+  const idRuang = db.prepare("SELECT room_id AS id FROM edu_game_sessions WHERE player_name = 'Pembalap'").get().id;
+  r = await call(`/api/game/rooms/${idRuang}/report`, { headers: auth(T_CLASS) });
+  j = await r.json();
+  const baris = j.participants?.find(x => x.nickname === 'Pembalap');
+  ok(r.status === 200 && j.soal.length === 2 && baris?.jawaban.k2[1] === 1 && baris.duration_sec >= 190, 'turnamen: laporan ruang memuat jawaban per soal dan lama bermain');
+  ok(!('answered_json' in baris) && !('token_hash' in baris), 'laporan ruang tidak memuat data mentah atau token');
+  r = await call(`/api/game/rooms/${kartRoom}/report`, { headers: auth(T_CLASS) });
+  ok(r.status === 200, 'laporan ruang tetap bisa dibuka dengan kode');
+  r = await call(`/api/game/rooms/${idRuang}/report`, { headers: auth(T_PRO) });
+  ok(r.status === 404, 'guru lain tidak bisa membuka laporan ruang lewat id');
+  r = await call(`/api/game/rooms/${idRuang}/report`);
+  ok(r.status === 401, 'laporan ruang wajib masuk akun');
+  r = await call(`/api/game/rooms/${idRuang}/finish`, { method: 'POST', headers: auth(T_CLASS) });
+  ok(r.status === 404, 'id ruang hanya berlaku untuk laporan');
+}
 
 r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: sortGameId }) });
 j = await r.json();

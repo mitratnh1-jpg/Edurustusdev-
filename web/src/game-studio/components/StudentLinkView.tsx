@@ -1,3 +1,5 @@
+import { lengkapiAturan } from '../aturanGuru';
+import { AturanAktif } from './AturanAktif';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { masukLayarPenuh } from '../layarPenuh';
 import { FullscreenGuard } from './FullscreenGuard';
@@ -26,20 +28,42 @@ interface StudentLinkViewProps {
   offline?: boolean;
 }
 
+const KUNCI_TAMAT = 'rutusdev.game-studio.tamat.v1';
+
+function bacaTamat(kunci: string): HasilMurid | null {
+  try {
+    const h = (JSON.parse(localStorage.getItem(KUNCI_TAMAT) || '{}') as Record<string, HasilMurid>)[kunci];
+    return h && typeof h.nama === 'string' && [h.skor, h.skorMaks, h.benar, h.salah, h.soal, h.detik, h.percobaan].every(Number.isFinite) ? h : null;
+  } catch {
+    return null;
+  }
+}
+
+function simpanTamat(kunci: string, h: HasilMurid): void {
+  try {
+    const lama = Object.entries(JSON.parse(localStorage.getItem(KUNCI_TAMAT) || '{}') as Record<string, HasilMurid>).filter(([k]) => k !== kunci).slice(-19);
+    localStorage.setItem(KUNCI_TAMAT, JSON.stringify(Object.fromEntries([...lama, [kunci, h]])));
+  } catch {
+    return;
+  }
+}
+
 const clip = (v: string, n: number) => v.replace(/\s+/g, ' ').trim().slice(0, n);
 
 export function StudentLinkView({ hash = '', raw, offline = false }: StudentLinkViewProps) {
   const data = useMemo(() => (raw !== undefined ? rapikanDataMurid(raw) : bacaTautanMurid(hash)), [hash, raw]);
   const [nama, setNama] = useState('');
   const [kelas, setKelas] = useState(() => data?.game.className || '');
-  const [tahap, setTahap] = useState<'isi' | 'peta' | 'main' | 'hasil'>('isi');
-  const [hasil, setHasil] = useState<HasilMurid | null>(null);
+  const sekaliMain = lengkapiAturan(data?.game.config.aturan).mainUlang === 'dibatasi';
+  const kunciTamat = data ? `${data.game.title}|${data.game.config.missions.map(m => m.prompt).join('|')}`.split('').reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36) : '';
+  const [hasil, setHasil] = useState<HasilMurid | null>(() => (sekaliMain ? bacaTamat(kunciTamat) : null));
+  const [tahap, setTahap] = useState<'isi' | 'peta' | 'main' | 'hasil'>(hasil ? 'hasil' : 'isi');
   const [percobaan, setPercobaan] = useState(0);
   const [muted, setMuted] = useState(false);
   const [avatar, setAvatar] = useState<AvatarId>('penjelajah');
   const [pesan, setPesan] = useState('');
   const [kirimGs, setKirimGs] = useState<'idle' | 'proses' | 'ok' | 'gagal'>('idle');
-  const [punyaHasil, setPunyaHasil] = useState(false);
+  const [punyaHasil, setPunyaHasil] = useState(Boolean(hasil));
   const [progres, setProgres] = useState<CampaignProgressState | null>(null);
   const [levelAktif, setLevelAktif] = useState<{ world: CampaignWorld; level: CampaignLevel } | null>(null);
   const [detikKampanye, setDetikKampanye] = useState(0);
@@ -76,7 +100,7 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
   function catatHasil(skor: number, skorMaks: number, benar: number, salah: number, detik: number) {
     const ke = percobaan + 1;
     setPercobaan(ke);
-    setHasil({
+    const baru: HasilMurid = {
       nama: clip(nama, 60),
       kelas: clip(kelas, 30),
       skor: Math.max(0, Math.round(skor)),
@@ -86,7 +110,9 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
       soal,
       detik,
       percobaan: ke,
-    });
+    };
+    setHasil(baru);
+    if (sekaliMain) simpanTamat(kunciTamat, baru);
     setKirimGs('idle');
     setPesan('');
     setPunyaHasil(true);
@@ -178,6 +204,7 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
   if (tahap === 'main') {
     const gameAktif = kamp && levelAktif ? buildLevelGameRecord(game, levelAktif.world, levelAktif.level, game.config.difficulty) : game;
     return (
+      <AturanAktif aturan={gameAktif.config.aturan}>
       <FullscreenGuard>{held => (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#fcfbfa] p-6"><div className="gs-skeleton h-40 w-full max-w-md" /></div>}>
         {(() => {
@@ -200,6 +227,7 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
         })()}
       </Suspense>
       )}</FullscreenGuard>
+      </AturanAktif>
     );
   }
 
@@ -289,7 +317,8 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
               {pesan && <p role="status" className="text-xs font-semibold text-emerald-800">{pesan}</p>}
             </div>
 
-            <button type="button" onClick={() => {
+            {sekaliMain && <p className="text-xs font-semibold text-zinc-800">Guru mengatur game ini untuk satu kali main sampai selesai.</p>}
+            {!sekaliMain && <button type="button" onClick={() => {
               if (kamp && progres) {
                 masukLayarPenuh();
                 setProgres(resetCampaignProgress(kamp, progres.playerKey));
@@ -299,7 +328,7 @@ export function StudentLinkView({ hash = '', raw, offline = false }: StudentLink
               }
               masukLayarPenuh();
               setTahap('main');
-            }} className="gs-btn-secondary w-full py-2.5 text-sm">Main lagi</button>
+            }} className="gs-btn-secondary w-full py-2.5 text-sm">Main lagi</button>}
             <p className="text-[11px] text-zinc-600">Nilai dihitung di perangkat ini. Ringkasan mencatat percobaan ke berapa.</p>
           </section>
         )}

@@ -32,6 +32,10 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 ### Lintasan
 - `track/trackPath.ts`: garis tengah spline tertutup, batas, 4 checkpoint berurutan, 3 putaran. Checkpoint tidak bisa dilompati dan balik arah tidak dihitung.
 - `track/greenValley.ts`: 2 ramp, 1 shortcut tanah di sisi dalam tikungan (hemat sekitar 12 persen jarak, hanya menguntungkan bila memakai turbo), 15 kotak item, 3 gerbang pengetahuan per putaran.
+- **Tiga lintasan** (`track/tema.ts`): Nusantara Greenway, Kota Neon (`track/kotaNeon.ts`, kota malam), dan Rimba Candi (`track/rimbaCandi.ts`, hutan, candi, stupa). Semuanya terbuka untuk semua murid. Pilihan disimpan di `rutusdev.game-studio.kart-lintasan.v1`; id yang tidak dikenal kembali ke Greenway.
+- Satu tema berisi lintasan, warna jalan, tepi, tanah, air, jembatan, dan pemandangan. Untuk menambah lintasan: buat berkas data baru, daftarkan di `DAFTAR_LINTASAN`, lalu jalankan `npm run test:kart`.
+- Rintangan bergerak memakai id `log-village-1` di semua lintasan karena uji dan mesin balap mengenalinya lewat id itu.
+- Pagar jembatan digambar di sepanjang kedua sisi jalan. Sebelumnya garis pagar menyusut menjadi satu titik.
 - Proyeksi isometrik diagonal (`core/isoProjection.ts`). Fisika memakai koordinat dunia 2D, layar hanya hasil proyeksi.
 
 ### Rival, item, peringkat
@@ -54,7 +58,15 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 - Migrasi D1 `0041_game_studio_kart` (lihat `docs/migrasi/0041_game_studio_kart.md`) menambahkan genre ke batas paket dan daftar genre aktif yang tersimpan di D1. Tanpa migrasi, nilai lama di D1 menolak Kart Racing.
 - Bila `edu_game_settings.enabled_genres` tidak memuat `kart-racing`, katalog menandainya nonaktif.
 
+## Garasi
+
+- `learning/Garasi.ts` dan `ui/GarasiPanel.tsx`: lampu kolong, jejak drift, dan bendera, 16 barang yang terbuka menurut tingkat XP belajar 1 sampai 8.
+- Hanya hiasan. Tidak ada barang yang mengubah laju, kemudi, energi, atau XP, jadi murid baru tidak dirugikan.
+- Pilihan disimpan di perangkat (`rutusdev.game-studio.kart-garasi.v1`). Barang yang belum terbuka selalu dikembalikan ke bawaan saat dibaca. Tidak ada data ke server.
+
 ## Turnamen kelas
+
+- **Klasemen antar ronde** (`DasborTurnamen.tsx`, `susunTurnamen` di `laporan.ts`): guru memilih sampai 6 ruang Kart Racing sebagai ronde. Poin 10, 8, 6, 5, 4, 3, 2, 1. Nilai sama berbagi peringkat. Hanya murid yang selesai yang dihitung, dan murid dicocokkan dari nama panggilan. Hasil bisa diunduh ke Excel. Laporan ruang dibaca satu per satu hanya saat guru menekan "Tampilkan klasemen".
 
 - Memakai alur ruang kelas yang sudah ada: kode ruang, nama panggilan, guru menekan mulai, papan skor berdasarkan skor. Tidak ada WebSocket dan tidak ada sinkronisasi posisi: tiap murid membalap di perangkatnya sendiri.
 - Di mode server (ruang kelas, solo berbayar, tautan), Kart Racing memaksa mode Knowledge Racing dan jawaban dinilai server lewat `onSubmitAnswer`. Soal yang sama tidak dihitung dua kali di sisi murid (server sudah menolak hitung ganda).
@@ -88,13 +100,12 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 
 ## Belum dibuat
 
-- Dasbor guru khusus turnamen (papan skor ruang kelas yang ada tetap dipakai).
 - Animasi badan khusus (drift, turbo, lompat, tabrakan) untuk karakter; item dan jebakan masih digambar geometris.
-- Dua lintasan lain (Neon City Rush, Jungle Temple Run), Garage dan unlockable.
 - Pengujian di perangkat Android, tablet, dan PWA nyata.
 
 ## Pengujian
 
+- `tests/kart-lintasan.mjs` (ikut `test:kart`): bentuk ketiga lintasan, jarak gerbang, ramp, rintangan, pemandangan tidak menutup jalan, balapan simulasi sampai finis, dan garasi.
 - `npm run test:kart`: fisika, lintasan, putaran, lompat, shortcut, respawn (39), rival, tabrakan, item (28), gerbang pengetahuan, antrean soal, snapshot (16).
 - Uji browser (Playwright) memakai kait `window.__kartScene` yang hanya ada saat mode pengembangan.
 

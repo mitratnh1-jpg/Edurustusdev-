@@ -44,6 +44,8 @@ static func _teks(v: Variant, batas: int) -> String:
 	return String(v).strip_edges().left(batas) if typeof(v) == TYPE_STRING else ""
 
 static func langkah(soal: Dictionary) -> Array[String]:
+	if AturanGuru.pilih("remedial") == "singkat":
+		return ["penjelasan"]
 	var hasil: Array[String] = ["prasyarat", "penjelasan"]
 	if soal.has("penguatan"):
 		hasil.append("penguatan")
@@ -102,6 +104,8 @@ static func petunjuk(soal: Dictionary, tingkat: int, dibaca := {}) -> String:
 
 static func penjelasan(soal: Dictionary, siklus: int) -> String:
 	var isi: Array[String] = [str(soal.get("konsep", petunjuk(soal, 2)))]
+	if AturanGuru.pilih("petunjuk") == "mati":
+		return isi[0]
 	if siklus >= 2:
 		isi.append(petunjuk(soal, 1))
 	if siklus >= 3:

@@ -1,12 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { tglAngka, tglPendek } from '../../lib/tanggal';
 import { closeLinkApi, createLinkApi, linkReportApi, listLinksApi, rotateLinkApi, type LinkReport, type LinkRow } from '../api';
 import { isCampaignGame } from '../campaign';
 import { resolveGenre } from '../contentAdapter';
 import { genreGreenway } from '../greenway3d';
+import { lembarLaporan, susunLaporan, type BarisLaporan } from '../laporan';
 import type { GameRecord } from '../types';
 
+const LaporanBelajarPanel = lazy(() => import('./LaporanBelajarPanel').then(m => ({ default: m.LaporanBelajarPanel })));
 const KeHadirGame = lazy(() => import('./KeHadirGame').then(m => ({ default: m.KeHadirGame })));
 
 interface LinkPanelProps {
@@ -17,6 +19,7 @@ interface LinkPanelProps {
 const HARI = [1, 3, 7, 14, 30];
 const jamWib = (iso: string) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 const durasi = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const barisLaporan = (l: LinkReport): BarisLaporan[] => l.sessions.map(s => ({ nama: s.player_name, kelas: s.class_name, selesai: s.status === 'completed', skor: s.score, dijawab: s.missions_done, soal: s.missions_total, detik: s.duration_sec, jawaban: s.jawaban || {} }));
 const STATUS: Record<LinkRow['status'], string> = { active: 'Aktif', closed: 'Ditutup', expired: 'Habis masa berlaku' };
 
 async function salinTeks(teks: string): Promise<boolean> {
@@ -38,6 +41,7 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
   const [versi3d, setVersi3d] = useState(false);
   const [baru, setBaru] = useState<{ url: string; title: string } | null>(null);
   const [laporan, setLaporan] = useState<LinkReport | null>(null);
+  const baris = useMemo(() => (laporan ? barisLaporan(laporan) : []), [laporan]);
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState('');
   const [galat, setGalat] = useState('');
@@ -131,6 +135,7 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
     const ws = XLSX.utils.json_to_sheet(baris.length ? baris : [{ Info: 'Belum ada murid yang masuk.' }]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Nilai Game');
+    for (const l of lembarLaporan(susunLaporan(laporan.soal || [], barisLaporan(laporan)))) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(l.baris), l.nama);
     XLSX.writeFile(wb, `nilai-${laporan.link.title.replace(/[^\w-]+/g, '-').slice(0, 40)}.xlsx`);
   }
 
@@ -273,6 +278,16 @@ export function LinkPanel({ game, onClose }: LinkPanelProps) {
                   </tbody>
                 </table>
               </div>
+            )}
+            {laporan.sessions.length > 0 && laporan.soal && (
+              <details className="rounded-xl border border-[#e5e0da] bg-[#fffdf7]">
+                <summary className="cursor-pointer px-3 py-3 text-sm font-bold text-[#080b14]">Laporan belajar per soal</summary>
+                <div className="px-3 pb-3">
+                  <Suspense fallback={<div className="gs-skeleton h-24 w-full" />}>
+                    <LaporanBelajarPanel soal={laporan.soal} baris={baris} />
+                  </Suspense>
+                </div>
+              </details>
             )}
             <Suspense fallback={<div className="gs-skeleton h-24 w-full" />}>
               <KeHadirGame key={laporan.link.id} linkId={laporan.link.id} title={laporan.link.title} sessions={laporan.sessions} />

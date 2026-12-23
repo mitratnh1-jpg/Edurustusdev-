@@ -1,3 +1,5 @@
+import { aturanAktif, bolehMainUlang, kurangiGerak, naikRuntun, pembahasanTampil } from '../aturanGuru';
+import { RingkasanPemain } from './RingkasanPemain';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHideAssistant } from '../hideAssistant';
 import {
@@ -189,7 +191,8 @@ export function SortMatchGame({
   const timedLimit = diffProfile.sortMatch.timedSeconds;
   const allowRestart = !onSubmitSort;
   const hasResume = Boolean(initialProgress?.answeredIds && initialProgress.answeredIds.length > 0);
-  const hintStart = difficulty === 'easy' ? 3 : difficulty === 'hard' ? 1 : 2;
+  const aturPetunjuk = aturanAktif().petunjuk;
+  const hintStart = aturPetunjuk === 'mati' ? 0 : (difficulty === 'easy' ? 3 : difficulty === 'hard' ? 1 : 2) + (aturPetunjuk === 'intensif' ? 3 : 0);
   const modeLabels: Record<SortMode, string> = {
     classic: 'Classic',
     timed: `Timed (${timedLimit} dtk)`,
@@ -242,7 +245,7 @@ export function SortMatchGame({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
-    if (holdPause) setPaused(true);
+    setPaused(holdPause);
   }, [holdPause]);
   const [finished, setFinished] = useState(false);
   const [failedOut, setFailedOut] = useState(false);
@@ -264,7 +267,7 @@ export function SortMatchGame({
   const dragOriginRef = useRef<{ id: string; startX: number; startY: number; startT: number; moved: boolean } | null>(null);
 
   const reducedMotion = useMemo(
-    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+    kurangiGerak,
     [],
   );
 
@@ -542,7 +545,7 @@ export function SortMatchGame({
         hintLevel: hintLevels[item.id] || 0,
       });
 
-      const nextStreak = streak + 1;
+      const nextStreak = naikRuntun(streak);
       setStreak(nextStreak);
       setBestStreak(b => Math.max(b, nextStreak));
       sound.snap();
@@ -555,7 +558,7 @@ export function SortMatchGame({
       setBanner({
         ok: true,
         text: nextStreak >= 2 ? `Hebat! Kombo x${nextStreak} (+${fb.pointsEarned})` : `Benar! +${fb.pointsEarned} poin`,
-        detail: fb.explanation || `${item.label} masuk ke ${deck.categories[fb.correctIndex]}!`,
+        detail: pembahasanTampil(game.id, item.id, fb.explanation) || `${item.label} masuk ke ${deck.categories[fb.correctIndex]}!`,
       });
 
       const snap = makeSnap(nextScore, nextCorrect, nextWrong, nextDone, false);
@@ -594,7 +597,7 @@ export function SortMatchGame({
     }
 
     if (first.pairId === card.pairId) {
-      const nextStreak = streak + 1;
+      const nextStreak = naikRuntun(streak);
       const bonus = nextStreak >= 2 ? 20 : 0;
       const earned = 100 + bonus;
       const nextScore = score + earned;
@@ -991,7 +994,7 @@ export function SortMatchGame({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {allowRestart && !isMemory && remaining.length > 0 && (
+              {allowRestart && !isMemory && hintStart > 0 && remaining.length > 0 && (
                 <button
                   type="button"
                   disabled={hintCharges <= 0 || busy}
@@ -1423,7 +1426,7 @@ export function SortMatchGame({
                   <span className="w-9 text-right tabular-nums font-bold">{muted ? '0%' : `${volume}%`}</span>
                 </label>
               </div>
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <div className="space-y-1.5">
                   <span className="block text-xs font-bold text-slate-700">Mode Tantangan</span>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -1446,7 +1449,7 @@ export function SortMatchGame({
               )}
             </div>
             <div className="flex gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button
                   type="button"
                   onClick={() => handleRestart()}
@@ -1504,8 +1507,9 @@ export function SortMatchGame({
             <div className="mt-4">
               <DualXpBadge />
             </div>
+            <RingkasanPemain gameId={game.id} misi={deck.items.map(soalKartu)} />
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button
                   type="button"
                   onClick={() => handleRestart()}
@@ -1514,7 +1518,7 @@ export function SortMatchGame({
                   Main lagi
                 </button>
               )}
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button
                   type="button"
                   onClick={() => handleRestart(sortMode, variant === 'sort' ? 'memory' : 'sort')}
@@ -1565,7 +1569,7 @@ export function SortMatchGame({
             setBanner({
               ok: true,
               text: earned > 0 ? `Pemahaman diperkuat! +${earned} poin` : 'Pemahaman diperkuat!',
-              detail: recoveredItem.explanation || `${recoveredItem.label} berhasil diklasifikasikan!`,
+              detail: pembahasanTampil(game.id, recoveredItem.id, recoveredItem.explanation, 'remedial') || `${recoveredItem.label} berhasil diklasifikasikan!`,
             });
             const snap = makeSnap(nextScore, nextCorrect, wrongCount, nextDone, false);
             onProgress?.(snap);

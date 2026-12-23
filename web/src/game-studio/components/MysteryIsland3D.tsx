@@ -1,3 +1,6 @@
+import { bolehMainUlang, pembahasanTampil } from '../aturanGuru';
+import { BantuSoal } from './BantuSoal';
+import { RingkasanPemain } from './RingkasanPemain';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHideAssistant } from '../hideAssistant';
 import * as THREE from 'three';
@@ -207,7 +210,7 @@ export function MysteryIsland3D({
   const [floatJoy, setFloatJoy] = useState<{ x: number; y: number } | null>(null);
   const orbitStartRef = useRef<{ x: number; y: number; t: number } | null>(null);
   useEffect(() => {
-    if (holdPause) setPaused(true);
+    setPaused(holdPause);
   }, [holdPause]);
   const [finished, setFinished] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
@@ -1412,6 +1415,7 @@ export function MysteryIsland3D({
     setRestartKey(k => k + 1);
   }
 
+  const bahas = feedback?.correct ? pembahasanTampil(game.id, feedback.missionId, feedback.explanation) : '';
   const bolehUlang = Boolean(feedback && !feedback.correct && allowRestart && mastery.practiceMode);
   const perluPerkuat = Boolean(feedback && !feedback.correct && !mastery.practiceMode);
   const totalAttempts = correctCount + wrongCount;
@@ -1740,6 +1744,7 @@ export function MysteryIsland3D({
             <p className="text-sm sm:text-base font-medium text-[#080b14] leading-relaxed">
               {activeMission.prompt}
             </p>
+            <BantuSoal misi={activeMission} terjawab={Boolean(feedback)} />
 
             {submitErr && (
               <p className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
@@ -1784,8 +1789,8 @@ export function MysteryIsland3D({
                       ? 'Belum tepat. Mari periksa konsep dasarnya.'
                       : 'Belum tepat. Baca lagi soalnya, lalu coba pilihan lain.'}
                 </p>
-                {(feedback.correct ? feedback.explanation : activeMission.hint) && (
-                  <p className="text-xs sm:text-sm text-zinc-700">{feedback.correct ? feedback.explanation : `Petunjuk: ${activeMission.hint}`}</p>
+                {(feedback.correct ? bahas : diffProfile.showHints && activeMission.hint) && (
+                  <p className="text-xs sm:text-sm text-zinc-700">{feedback.correct ? bahas : `Petunjuk: ${activeMission.hint}`}</p>
                 )}
                 {bolehUlang || perluPerkuat ? (
                   <div className="flex flex-wrap gap-2">
@@ -1900,7 +1905,7 @@ export function MysteryIsland3D({
               <button type="button" onClick={() => setPaused(false)} className="gs-btn-primary py-2.5 text-sm">
                 Lanjut Bermain
               </button>
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary py-2 text-sm inline-flex items-center justify-center gap-1.5">
                   <RotateCcw className="w-4 h-4" />
                   <span>Ulangi dari Dermaga</span>
@@ -1948,6 +1953,7 @@ export function MysteryIsland3D({
                 {pet.xp} poin jelajah · {pet.satwa.filter(Boolean).length} dari {SATWA.length} satwa · {pet.rahasia.filter(Boolean).length} dari {HARTA_RAHASIA.length} tempat rahasia · {koleksi.lencana.length} dari {LENCANA.length} lencana
               </p>
             </div>
+            <RingkasanPemain gameId={game.id} misi={game.config.missions} benda={{ jumlah: pet.rahasia.filter(Boolean).length, dari: HARTA_RAHASIA.length, nama: 'Benda rahasia ditemukan' }} level />
             {perluDipelajari.length > 0 && (
               <div className="rounded-xl bg-white border border-[#e5e0da] px-3 py-2.5 text-left text-xs text-[#080b14]">
                 <p className="font-extrabold">Pelajari lagi</p>
@@ -1957,7 +1963,7 @@ export function MysteryIsland3D({
               </div>
             )}
             <div className="flex flex-wrap gap-2 pt-2">
-              {allowRestart && (
+              {allowRestart && bolehMainUlang() && (
                 <button type="button" onClick={handleRestart} className="gs-btn-secondary flex-1 py-2.5 text-sm">
                   Main Lagi
                 </button>

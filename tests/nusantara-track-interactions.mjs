@@ -13,7 +13,7 @@ const checks = [
   ['shortcut entry grants a one-time boost', /inSc && !r\.lastInShortcut[\s\S]*k\.boostTimer = Math\.max\(k\.boostTimer, 0\.42\)/.test(scene)],
   ['shortcut entry also restores a small energy amount', /k\.turboEnergy = Math\.min\(1, k\.turboEnergy \+ 0\.12\)/.test(scene)],
   ['shortcut reward is not repeatedly granted while inside', /r\.lastInShortcut = inSc/.test(scene)],
-  ['bridge remains aligned to the track environment', /drawNusantaraWaterCrossing\(g, t\)/.test(scene) && /const s = track\.length \* 0\.43/.test(track)],
+  ['bridge remains aligned to the track environment', /drawNusantaraWaterCrossing\(g, t, tema\.air\)/.test(scene) && /const s = track\.length \* 0\.43/.test(track)],
 ];
 for (const [name, ok] of checks) { assert.ok(ok, name); console.log(`PASS ${name}`); }
 console.log(`\n${checks.length} assertions passed.`);

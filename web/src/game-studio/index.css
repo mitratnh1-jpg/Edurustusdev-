@@ -830,3 +830,16 @@ html.gs-playing .bot-card {
   border: 1px solid rgba(56, 189, 248, 0.55);
   border-radius: 16px;
 }
+
+html.gs-teks-besar .gs-scroll-panel .text-xs { font-size: 0.95rem; line-height: 1.4; }
+html.gs-teks-besar .gs-scroll-panel .text-sm { font-size: 1.1rem; line-height: 1.45; }
+html.gs-teks-besar .gs-scroll-panel .text-base { font-size: 1.25rem; line-height: 1.45; }
+html.gs-teks-besar .gs-scroll-panel .text-lg { font-size: 1.35rem; line-height: 1.4; }
+
+html.gs-kurangi-gerak *,
+html.gs-kurangi-gerak *::before,
+html.gs-kurangi-gerak *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

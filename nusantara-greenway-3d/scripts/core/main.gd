@@ -60,6 +60,7 @@ func _ready() -> void:
 	JedaWeb.pasang(self)
 	KualitasAdaptif.pasang(self)
 	PengawasInput.pasang(self)
+	PemutarMusik.pasang(self, _musik_babak)
 	_siapkan_lingkungan()
 	trek = TrackBuilder.new()
 	add_child(trek)
@@ -147,6 +148,13 @@ func _atur_tampak(babak: String) -> void:
 		if k != kart:
 			k.visible = not jalan
 			k.process_mode = Node.PROCESS_MODE_DISABLED if jalan else Node.PROCESS_MODE_INHERIT
+
+func _musik_babak() -> String:
+	if menu != null or not mode_jalan:
+		return "jelajah" if menu != null else "balap"
+	if bab_bawah != null or pelayaran.tahap in ["badai", "kemudi"]:
+		return "tegang"
+	return "balap" if balap_sungai.tahap != "mati" else "jelajah"
 
 func _saat_posisi_berubah(p: RaceManager.Pembalap, lama: int, baru: int) -> void:
 	if baru < lama:
@@ -715,7 +723,7 @@ func _mulai_babak_laut() -> void:
 
 func _mulai_pelayaran_dari_simpanan() -> void:
 	_naik_kapal()
-	layar.umumkan(Istilah.bab("laut"), "Tantangan kapal yang sudah selesai tetap tersimpan. Temui awak kapal yang punya tanda seru.", 5.5)
+	layar.umumkan(Istilah.bab("laut"), pelayaran.pesan_lanjut(), 5.5)
 
 func _naik_kapal() -> void:
 	karakter.set_physics_process(true)

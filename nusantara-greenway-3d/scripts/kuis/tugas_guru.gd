@@ -40,6 +40,8 @@ static func siapkan(mentah: String) -> void:
 	if bersih.is_empty():
 		return
 	data = {"judul": str(isi.get("judul", "Tugas dari guru")).left(80), "soal": bersih, "dari_guru": true, "tugas": true}
+	if typeof(isi.get("aturan")) == TYPE_DICTIONARY:
+		data["aturan"] = isi["aturan"]
 	mati = bool(isi.get("mati", false))
 	if typeof(isi.get("hasil")) == TYPE_DICTIONARY:
 		hasil = isi["hasil"]
