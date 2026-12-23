@@ -18,7 +18,7 @@ const TEMPAT := [
 	{"id": "papan", "nama": "Papan Perjalanan", "aksi": "BACA PAPAN", "u": -0.5, "warna": Color("60a5fa")},
 	{"id": "balai", "nama": "Balai Kampung", "aksi": "MASUK BALAI", "u": 7.5, "warna": Color("facc15")},
 	{"id": "bengkel", "nama": "Bengkel", "aksi": "BUKA BENGKEL", "u": 24.5, "warna": Color("fb923c")},
-	{"id": "pemandu", "nama": "Rumah Pemandu", "aksi": "TEMUI PEMANDU", "u": 43.0, "warna": Color("4ade80")},
+	{"id": "pemandu", "nama": "Rumah Pemandu", "aksi": "TEMUI PEMANDU", "u": 43.0, "ds": 0.6, "warna": Color("4ade80")},
 	{"id": "dermaga", "nama": "Dermaga", "aksi": "KE DERMAGA", "u": 72.0, "warna": Color("38bdf8")},
 ]
 const PENGHUNI := [
@@ -63,6 +63,8 @@ var titik: Array[Vector3] = []
 var tanda: Array[Node3D] = []
 var warga := {}
 var badan: StaticBody3D
+var badan_tipis: StaticBody3D
+var tabrak_kart: StaticBody3D
 var peta: Node3D
 var adegan: Adegan
 var warna_asli := Color.WHITE
@@ -80,6 +82,7 @@ func _bangun() -> void:
 	trek = dunia.trek
 	badan = StaticBody3D.new()
 	add_child(badan)
+	badan_tipis = Penghalang.badan(self)
 	var tanah := CollisionShape3D.new()
 	tanah.shape = (kampung.get_node("Tanah") as MeshInstance3D).mesh.create_trimesh_shape()
 	badan.add_child(tanah)
@@ -92,7 +95,7 @@ func _bangun() -> void:
 	for i in TEMPAT.size():
 		var t: Dictionary = TEMPAT[i]
 		var u: float = t["u"]
-		var p := kampung.di_tanah(u, kampung.jalur(u) + 2.2)
+		var p := kampung.di_tanah(u, kampung.jalur(u) + float(t.get("ds", 2.2)))
 		titik.append(p)
 		var akar := Node3D.new()
 		add_child(akar)
@@ -115,7 +118,21 @@ func _bangun() -> void:
 		tanda.append(akar)
 		if t["id"] == "papan":
 			_buat_papan(st, u)
-	Rakit.pasang(self, st, Rakit.bahan_warna(0.85))
+	var papan := Rakit.pasang(self, st, Rakit.bahan_warna(0.85))
+	Penghalang.muka(badan_tipis, papan.global_transform * papan.mesh.get_faces())
+	_padatkan_kampung()
+
+func _padatkan_kampung() -> void:
+	var batas_atas := kampung.dasar_y + 6.5
+	var pusat := kampung.titik(36.0, 20.0)
+	var dekat := func(p: Vector3, q: Vector3, r: Vector3) -> bool:
+		return minf(p.y, minf(q.y, r.y)) < batas_atas and Vector2(p.x - pusat.x, p.z - pusat.z).length_squared() < 8100.0
+	for mi: MeshInstance3D in [trek.lereng, kampung.get_node("Kayu"), kampung.get_node("Batu"), kampung.get_node("Ukiran"), kampung.get_node("Atap")]:
+		Penghalang.muka(badan_tipis, Penghalang.saring(mi.global_transform * mi.mesh.get_faces(), dekat))
+	var pohon := kampung.tanaman()
+	for jenis: String in pohon:
+		for t: Transform3D in pohon[jenis]:
+			Penghalang.tabung(badan_tipis, t.origin, {"kelapa": 0.3, "pisang": 0.24, "rindang": 0.5}[jenis], 2.6)
 
 func _silinder(p: Vector3, jari: float) -> void:
 	var c := CollisionShape3D.new()
@@ -155,6 +172,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	sibuk = true
 	visible = true
 	badan.collision_layer = 1 | (1 << 5)
+	badan_tipis.set_collision_layer_value(Penghalang.LAPIS, true)
 	ui = LayarPulang.new()
 	add_child(ui)
 	for d: Array in PENGHUNI:
@@ -179,6 +197,8 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	var pt_kart := kampung.di_tanah(-29.0, kampung.jalur(-29.0) + 0.6)
 	kart.tempatkan(Transform3D(Basis(), pt_kart + Vector3.UP * 0.4), atan2(-maju.x, -maju.z))
 	kart.terkunci = true
+	tabrak_kart = Penghalang.badan(kart)
+	Penghalang.kotak(tabrak_kart, Transform3D(Basis(), Vector3.UP * 0.6), Vector3(1.6, 1.3, 2.6))
 	if not layar.aksi_ditekan.is_connected(_saat_aksi):
 		layar.aksi_ditekan.connect(_saat_aksi)
 	set_process(true)
@@ -208,6 +228,8 @@ func berhenti() -> void:
 	set_process(false)
 	_tampil_tanda(true)
 	badan.collision_layer = 0
+	badan_tipis.collision_layer = 0
+	tabrak_kart.queue_free()
 	dunia.matahari.light_color = warna_asli
 	if is_instance_valid(adegan):
 		adegan.batal()
@@ -257,7 +279,7 @@ func batasi(p: Vector3) -> Vector3:
 
 func _warga(id: String, bernama := false) -> Warga:
 	if not warga.has(id):
-		var w := Warga.buat(id, bernama)
+		var w := Warga.buat(id, bernama).padatkan()
 		add_child(w)
 		w.visible = false
 		warga[id] = w
@@ -280,7 +302,7 @@ func _tampil_tanda(ya: bool) -> void:
 func _susun_penghuni() -> void:
 	for d: Array in PENGHUNI:
 		_taruh(d[0], d[1], d[2], d[3])
-	_taruh("kepala", 9.4, 2.7, "diam")
+	_taruh("kepala", 10.7, 3.0, "diam")
 	_taruh("daeng", 45.0, 2.7, "diam")
 
 func _bebas() -> void:

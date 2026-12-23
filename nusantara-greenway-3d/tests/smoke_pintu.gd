@@ -24,7 +24,7 @@ func _physics_process(dt: float) -> bool:
 	if n < 0 and frame < 210:
 		var vv: Pelayaran = main.pelayaran
 		vv.tugas["navigasi"] = true
-		vv.jarak = vv.panjang * Pelayaran.BATAS_TUNGGU + 2.0
+		vv.jarak = vv.panjang * 0.42
 		return false
 	if n < 0:
 		_mulai()

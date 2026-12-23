@@ -95,3 +95,18 @@ Delapan lagu karya sendiri, dibuat dengan sintesis di `tools/buat_musik.py` (num
 - Rival yang menabrak kotak mendapat boost dengan peluang 55 % supaya persaingan tetap seimbang.
 - HUD menampilkan “Kuis x/y benar”, layar hasil menampilkan rekap kuis.
 - Tes: `tests/smoke_kuis.gd`. Tes lama mematikan kuis (`main.menu.kuis_aktif = false`) supaya balapan tidak dijeda.
+
+## Benda padat di babak jalan kaki
+
+Karakter dulu bisa menembus pagar, tembok, gerbang, semak, batu, warga, rumah, dan kristal, karena hanya lantai dan dinding besar yang punya tabrakan. Sekarang benda itu menahan karakter di semua babak jalan kaki.
+
+- `Penghalang` (`scripts/petualangan/penghalang.gd`) membuat tabrakan kotak, tabung, dinding, atau permukaan dari model yang sudah ada.
+- **Lapisan 1 dan 6:** tanah dan benda besar. Menahan karakter dan kamera.
+- **Lapisan 7 (`Penghalang.LAPIS`):** benda tipis atau kecil. Menahan karakter, tetapi kamera boleh melewatinya supaya tidak melompat-lompat di dekat pagar.
+- Rumput, pakis, bunga, air, sulur, cahaya, dan kotak pertanyaan sengaja tetap bisa dilewati.
+- Tabrakan Kampung Nusantara baru dibuat saat kampung pertama kali dikunjungi, jadi tidak menambah waktu muat awal, dan dimatikan saat balapan.
+- Menaruh warga atau benda baru: sisakan celah minimal 1 m, atau rapatkan ke dinding. Celah yang lebih sempit dari badan membuat murid terjepit.
+
+Papan rapuh di gua dan Jantung Bumi dihitung terinjak dalam jarak 0,56 m (`INJAK_PAPAN`), sejauh tepi papan masih menahan badan. Sebelumnya 0,4 m, sehingga berdiri di sambungan dua papan membuat papan tidak pernah runtuh.
+
+**Uji.** `tests/smoke_tembus.gd` mencari semua titik yang bisa dipijak di jalur candi, dermaga, kampung, Perut Bumi, Jantung Bumi, dan sebagian pulau, lalu gagal bila badan karakter masuk ke benda yang terlihat di lebih dari 9 titik. Uji ini juga memastikan warga padat, tempat kampung dan kerang emas bisa didatangi, dan jalan setapak pulau tidak tertutup. Tepi benda yang tersentuh sedikit masih dibiarkan.

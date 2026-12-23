@@ -13,7 +13,7 @@ const KERAS_ADEGAN := -6.0
 const NADA_ADEGAN := {
 	"dramatis": ["Tanah bergetar...", "Pintu masuk tertutup!", "Dinding jebol, air masuk!", "Lari!", "Penjaga Rahasia terbangun", "Awas buaya!"],
 	"misteri": ["Masuk ke Gua Terlarang...", "Dunia di Perut Bumi", "Rahasia Jantung Bumi", "Relief kuno terbuka", "Prasasti Jantung Bumi", "Peti kuno!", "Pintu batu bergetar..."],
-	"bahagia": ["Layar terkembang!", "Muatan rapi!", "Gerbang terbuka!", "Sandi terpecahkan!", "Semua petunjuk bersatu!", "Ujian Penjaga selesai!", "Kalung Kerang Emas!", "Gerbang Akhir terbuka!", "Lumba-lumba!"],
+	"bahagia": ["Angkat sauh!", "Layar terkembang!", "Muatan rapi!", "Gerbang terbuka!", "Sandi terpecahkan!", "Semua petunjuk bersatu!", "Ujian Penjaga selesai!", "Kalung Kerang Emas!", "Gerbang Akhir terbuka!", "Lumba-lumba!"],
 }
 const LANJUT_MIN := 5.0
 const LANJUT_MAKS := 12.0

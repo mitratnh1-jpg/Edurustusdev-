@@ -459,13 +459,13 @@ func _mulai_dermaga() -> void:
 		var k := maxi(n - 1 - i / 2, 1)
 		var maju := (jalan[k - 1] - jalan[k]).normalized()
 		var sisi := maju.cross(Vector3.UP) * (3.3 if i % 2 == 0 else -3.3)
-		var w := Warga.buat(WARGA_DERMAGA[i])
+		var w := Warga.buat(WARGA_DERMAGA[i]).padatkan()
 		isi_tahap.add_child(w)
 		w.taruh(_tapak(jalan[k] + sisi + maju * (0.8 if i % 2 == 0 else -0.6)), 0.0)
 		w.lihat = pemain
 		w.gaya = "lambai" if i % 3 != 2 else "sorak"
 		warga.append(w)
-	kepala = Warga.buat("kepala", true)
+	kepala = Warga.buat("kepala", true).padatkan()
 	isi_tahap.add_child(kepala)
 	var ujung: Vector3 = r["ujung"]
 	var ke_darat := (jalan[n] - ujung).normalized()

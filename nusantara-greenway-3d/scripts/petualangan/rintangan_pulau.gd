@@ -254,7 +254,7 @@ func _bangun_lumpur() -> void:
 			Rakit.gumpal(dinding, q + Vector3.UP * 0.9, Vector3(j, 1.15, j), BATU.lerp(Color("4f6b2a"), rng.randf() * 0.4), rng, 3, 6)
 			_tabrak_tabung(q, 0.9, 2.4)
 	Rakit.pasang(self, kayu, BahanAlam.kayu(0.9))
-	Rakit.pasang(self, dinding, BahanAlam.batu(0.95))
+	Penghalang.muka(Penghalang.badan(self), Rakit.pasang(self, dinding, BahanAlam.batu(0.95)).mesh.get_faces())
 	gelembung = CPUParticles3D.new()
 	gelembung.amount = 14
 	gelembung.lifetime = 1.4

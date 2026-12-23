@@ -68,6 +68,13 @@ func _kelompok(st: SurfaceTool, n: int, bahan: Material) -> MultiMesh:
 	mmi.custom_aabb = kotak.grow(2.0)
 	return mm
 
+func tiang() -> PackedVector3Array:
+	var hasil := PackedVector3Array()
+	for ujung: Transform3D in [dasar[0], dasar[dasar.size() - 1]]:
+		for sisi: float in [-1.0, 1.0]:
+			hasil.append(ujung.origin + ujung.basis.x * sisi * (LEBAR / 2.0 + 0.08))
+	return hasil
+
 func muka() -> PackedVector3Array:
 	var hasil := PackedVector3Array()
 	var w := LEBAR / 2.0 + 0.2

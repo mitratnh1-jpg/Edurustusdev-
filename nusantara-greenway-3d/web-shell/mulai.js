@@ -186,6 +186,17 @@
 			if (nama !== 0x1F01 || !/^webkit/i.test(isi)) return isi;
 			return (this.getExtension('WEBGL_debug_renderer_info') && ambil.call(this, 0x9246)) || isi;
 		};
+		const kosong = new WeakSet();
+		const isiShader = GL.shaderSource;
+		const statusShader = GL.getShaderParameter;
+		GL.shaderSource = function (shader, kode) {
+			const bawaan = kode.indexOf('#define MAX_FORWARD_LIGHTS') >= 0 && !/^#define DISABLE_LIGHTMAP$/m.test(kode);
+			if (bawaan) kosong.add(shader);
+			isiShader.call(this, shader, bawaan ? '#version 300 es\nvoid main() {}\n' : kode);
+		};
+		GL.getShaderParameter = function (shader, nama) {
+			return nama === 0x8B81 && kosong.has(shader) ? true : statusShader.call(this, shader, nama);
+		};
 	}
 	const KONTEKS = [];
 	const AC = window.AudioContext || window.webkitAudioContext;

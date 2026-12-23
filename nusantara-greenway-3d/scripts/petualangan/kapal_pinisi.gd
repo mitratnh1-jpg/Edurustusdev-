@@ -2,21 +2,22 @@ class_name KapalPinisi
 extends Node3D
 
 const DEK_Y := 3.4
-const PALKA_Y := 1.0
+const PALKA_Y := 0.5
 const BURITAN := -13.0
 const HALUAN := 14.0
-const LEBAR := 3.6
+const LEBAR := 4.4
+const LEBAR_BURITAN := 4.0
 const KABIN_DEPAN := -7.5
 const KABIN_ATAP := 6.1
-const LUBANG_X := 1.15
-const LUBANG_Z0 := -4.0
+const LUBANG_X := 1.4
+const LUBANG_Z0 := -4.5
 const LUBANG_Z1 := 1.0
-const PALKA_Z0 := -7.0
-const PALKA_Z1 := 4.0
-const PALKA_X := 2.8
+const PALKA_Z0 := -11.0
+const PALKA_Z1 := 4.5
+const PALKA_X := 3.5
 const TIANG := [6.0, -5.8]
 const KEMUDI := Vector3(2.3, DEK_Y, -5.7)
-const LENTERA := [Vector3(-2.3, DEK_Y - 0.62, -1.0), Vector3(2.3, DEK_Y - 0.62, 2.5), Vector3(-2.3, DEK_Y - 0.62, -5.5), Vector3(2.2, DEK_Y + 2.1, -10.5), Vector3(-2.2, DEK_Y + 2.1, -10.5)]
+const LENTERA := [Vector3(-2.7, DEK_Y - 0.62, -1.0), Vector3(2.7, DEK_Y - 0.62, 2.7), Vector3(-2.7, DEK_Y - 0.62, -6.2), Vector3(2.7, DEK_Y - 0.62, -8.8), Vector3(2.2, DEK_Y + 2.1, -10.5), Vector3(-2.2, DEK_Y + 2.1, -10.5)]
 const MEJA_PETA := Vector3(0.0, DEK_Y, -11.0)
 const PAPAN := 0.5
 const TEBAL_SISI := 0.2
@@ -31,6 +32,7 @@ const KAIN := Color("f3ead2")
 
 var badan: AnimatableBody3D
 var badan_tiang: AnimatableBody3D
+var badan_tipis: AnimatableBody3D
 var visual: Node3D
 var lalu := Transform3D.IDENTITY
 var kini := Transform3D.IDENTITY
@@ -46,6 +48,7 @@ func _ready() -> void:
 	process_priority = 10
 	badan = _buat_badan("BadanKapal")
 	badan_tiang = _buat_badan("BadanTiang")
+	badan_tipis = _buat_badan("BadanTipis", Penghalang.LAPIS)
 	visual = Node3D.new()
 	visual.name = "VisualKapal"
 	visual.top_level = true
@@ -56,14 +59,15 @@ func _ready() -> void:
 	_bangun_dek(st)
 	_bangun_kabin(st)
 	_bangun_tiang(st)
+	_bangun_isi_palka(st)
 	Rakit.pasang(visual, st, BahanAlam.kayu(0.8))
 
-func _buat_badan(nama: String) -> AnimatableBody3D:
+func _buat_badan(nama: String, lapis := 6) -> AnimatableBody3D:
 	var b := AnimatableBody3D.new()
 	b.name = nama
 	b.sync_to_physics = false
 	b.collision_layer = 0
-	b.set_collision_layer_value(6, true)
+	b.set_collision_layer_value(lapis, true)
 	b.collision_mask = 0
 	add_child(b)
 	b.top_level = true
@@ -71,15 +75,33 @@ func _buat_badan(nama: String) -> AnimatableBody3D:
 
 func ramah_kamera(k: KameraJalan) -> void:
 	k.sempit = true
+	k.ruang = ruang_kamera
+	k.goyang = ikut_goyang
 	k.abaikan = [badan_tiang.get_rid()]
 	k.tiang = func() -> Array: return TIANG.map(func(z: float) -> Vector3: return titik(Vector3(0, DEK_Y, z)))
+
+func di_palka(p: Vector3) -> bool:
+	return absf(p.x) < PALKA_X + 0.1 and p.z > PALKA_Z0 - 0.1 and p.z < PALKA_Z1 + 0.1 and p.y < DEK_Y - 0.2
+
+func ruang_kamera(fokus: Vector3) -> Dictionary:
+	var p := lokal(fokus)
+	var y := p.y - KameraJalan.TINGGI_SASARAN
+	if p.z > BURITAN and p.z < KABIN_DEPAN and y > DEK_Y - 0.3 and absf(p.x) < lebar_di(KABIN_DEPAN):
+		return {"dalam": 0.0, "atap": INF, "tutup": true}
+	if not di_palka(Vector3(p.x, y, p.z)):
+		return {}
+	var dalam := smoothstep(DEK_Y - 0.2, DEK_Y - 1.5, y)
+	var atap := p.y + lerpf(1.9, 0.5, dalam)
+	if y < DEK_Y - 1.5:
+		atap = lerpf(DEK_Y + 0.55, DEK_Y - 0.4, clampf((DEK_Y - 1.5 - y) / 0.9, 0.0, 1.0))
+	return {"dalam": dalam, "atap": fokus.y + atap - p.y, "tutup": y < DEK_Y - 1.2}
 
 func ikut_goyang(t: Transform3D) -> Transform3D:
 	return visual.global_transform * dasar_tampil.affine_inverse() * t
 
 static func lebar_di(z: float) -> float:
 	if z <= 5.0:
-		return lerpf(3.2, LEBAR, clampf((z - BURITAN) / 4.0, 0.0, 1.0))
+		return lerpf(LEBAR_BURITAN, LEBAR, clampf((z - BURITAN) / 4.0, 0.0, 1.0))
 	var u := clampf((z - 5.0) / (HALUAN - 5.0), 0.0, 1.0)
 	return LEBAR * sqrt(maxf(1.0 - u * u, 0.0))
 
@@ -93,6 +115,7 @@ func tempatkan(t: Transform3D) -> void:
 	dasar_tampil = t
 	badan.global_transform = t
 	badan_tiang.global_transform = t
+	badan_tipis.global_transform = t
 	visual.global_transform = t
 
 func gerak_ke(t: Transform3D) -> void:
@@ -100,6 +123,7 @@ func gerak_ke(t: Transform3D) -> void:
 	kini = t
 	badan.global_transform = t
 	badan_tiang.global_transform = t
+	badan_tipis.global_transform = t
 
 func titik(lokal: Vector3) -> Vector3:
 	return kini * lokal
@@ -148,13 +172,20 @@ func _process(dt: float) -> void:
 	if bendera != null:
 		bendera.rotation.y = sin(waktu * 5.0) * 0.18
 
-func _kotak(pos: Vector3, ukuran: Vector3, basis := Basis()) -> void:
+func _kotak(pos: Vector3, ukuran: Vector3, basis := Basis()) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = ukuran
 	cs.shape = b
 	cs.transform = Transform3D(basis, pos)
 	badan.add_child(cs)
+	return cs
+
+func padat(pos: Vector3, ukuran: Vector3) -> CollisionShape3D:
+	return Penghalang.kotak(badan_tipis, Transform3D(Basis(), pos + Vector3.UP * ukuran.y / 2.0), ukuran)
+
+func padat_orang(pos: Vector3) -> CollisionShape3D:
+	return Penghalang.tabung(badan_tipis, pos, 0.34, 1.9)
 
 func _bangun_tabrakan() -> void:
 	var tebal := 0.3
@@ -218,7 +249,7 @@ func _garis_tepi() -> Array:
 
 func _bangun_lambung(st: SurfaceTool) -> void:
 	var tingkat := [1.0, 0.82, 0.76, 0.62, 0.42, 0.24, 0.1, 0.0]
-	var lebar_f := [1.0, 0.99, 0.98, 0.95, 0.85, 0.62, 0.32, 0.0]
+	var lebar_f := [1.0, 0.99, 0.985, 0.97, 0.92, 0.72, 0.38, 0.0]
 	var z := BURITAN
 	var stasiun: Array = []
 	while z <= HALUAN + 0.01:
@@ -283,7 +314,8 @@ func _bangun_dek(st: SurfaceTool) -> void:
 		var w1 := maxf(lebar_di(zc) - 0.03, 0.0)
 		Rakit.segi4(st, Vector3(-w0, DEK_Y, zb), Vector3(w0, DEK_Y, zb), Vector3(w1, DEK_Y, zc), Vector3(-w1, DEK_Y, zc), Vector3.UP, Color(KAYU_DEK, PAPAN), [Vector2(zb, -w0), Vector2(zb, w0), Vector2(zc, w1), Vector2(zc, -w1)])
 		zb += 0.5
-	_lantai(st, -LEBAR + 0.3, LEBAR - 0.3, BURITAN, LUBANG_Z0, DEK_Y, KAYU_DEK)
+	_lantai(st, -LEBAR_BURITAN + 0.02, LEBAR_BURITAN - 0.02, BURITAN, KABIN_DEPAN, DEK_Y, KAYU_DEK)
+	_lantai(st, -LEBAR + 0.05, LEBAR - 0.05, KABIN_DEPAN, LUBANG_Z0, DEK_Y, KAYU_DEK)
 	for s: float in [-1.0, 1.0]:
 		_lantai(st, minf(s * LUBANG_X, s * (LEBAR - 0.05)), maxf(s * LUBANG_X, s * (LEBAR - 0.05)), LUBANG_Z0, LUBANG_Z1, DEK_Y, KAYU_DEK)
 		Rakit.kotak(st, Transform3D(Basis(), Vector3(s * (LUBANG_X + 0.1), DEK_Y + 0.4, (LUBANG_Z0 + LUBANG_Z1) / 2.0)), Vector3(0.2, 0.8, LUBANG_Z1 - LUBANG_Z0), KAYU)
@@ -345,6 +377,25 @@ func _bangun_dek(st: SurfaceTool) -> void:
 			var arah := Vector3(cos(PI / 2.0 * float(k) + PI / 4.0), 0, sin(PI / 2.0 * float(k) + PI / 4.0)) * 0.115
 			Rakit.balok(st, lampu + arah - Vector3.UP * 0.13, lampu + arah + Vector3.UP * 0.13, 0.018, 0.018, besi)
 		Rakit.tabung(st, [lampu - Vector3.UP * 0.12, lampu - Vector3.UP * 0.05, lampu + Vector3.UP * 0.06, lampu + Vector3.UP * 0.12], [0.07, 0.1, 0.1, 0.06], 10, Color("ffc266", 0.0))
+
+func _bangun_isi_palka(st: SurfaceTool) -> void:
+	var besi := Color("3a2f28")
+	var tong := [Vector3(-2.95, PALKA_Y, 1.6), Vector3(-2.95, PALKA_Y, 0.6), Vector3(2.95, PALKA_Y, -10.4), Vector3(2.0, PALKA_Y, -10.45)]
+	for t: Vector3 in tong:
+		Rakit.putar(st, Transform3D(Basis(), t), [Vector2(0.33, 0.0), Vector2(0.42, 0.32), Vector2(0.42, 0.62), Vector2(0.33, 0.95), Vector2(0.0, 0.95)], 12, KAYU_MUDA)
+		for y: float in [0.2, 0.72]:
+			Rakit.tabung(st, [t + Vector3.UP * y, t + Vector3.UP * (y + 0.06)], [0.405, 0.41], 12, besi)
+		_kotak(t + Vector3.UP * 0.5, Vector3(0.72, 1.0, 0.72))
+	for s: float in [-1.0, 1.0]:
+		for z: float in ([-8.6, -6.4] if s < 0.0 else [-6.4]):
+			var tengah := Vector3(s * (PALKA_X - 0.45), PALKA_Y, z)
+			for y: float in [0.42, 1.5]:
+				Rakit.kotak(st, Transform3D(Basis(), tengah + Vector3(0, y, 0)), Vector3(0.86, 0.1, 1.9), KAYU)
+				Rakit.kotak_halus(st, Transform3D(Basis(), tengah + Vector3(0, y + 0.13, 0)), Vector3(0.78, 0.16, 1.8), KRIM, 0.06)
+				Rakit.kotak_halus(st, Transform3D(Basis(), tengah + Vector3(0, y + 0.19, 0.35)), Vector3(0.8, 0.08, 1.1), Color("2f6f8f"), 0.03)
+			for sz: float in [-0.95, 0.95]:
+				Rakit.kotak(st, Transform3D(Basis(), tengah + Vector3(-s * 0.4, 0.95, sz)), Vector3(0.09, 1.9, 0.09), KAYU_TUA)
+			_kotak(tengah + Vector3(0, 0.95, 0), Vector3(0.9, 1.9, 2.0))
 
 func _jendela(st: SurfaceTool, t: Transform3D, ukuran: Vector2, bingkai: Color) -> void:
 	var w := ukuran.x / 2.0

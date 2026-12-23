@@ -104,13 +104,14 @@ func bangun(dasar: Vector3, sisi_depan: int) -> PackedVector3Array:
 					Rakit.kotak(tiang, Transform3D(b, dasar + b * Vector3(x * arah, y + 2.16, s + 0.12)), Vector3(SELA + 0.08, 0.14, 0.3), Color(BATU_TERANG, 0.95))
 			for arah: float in [-1.0, 1.0]:
 				var lebar := s - 1.9
+				Rakit.kotak(padat, Transform3D(b, dasar + b * Vector3((1.9 + lebar / 2.0) * arah, y + 1.15, s + 0.07)), Vector3(lebar, 2.3, 0.16), Color(BATU, 0.95))
 				Rakit.kotak(tiang, Transform3D(b, dasar + b * Vector3((1.9 + lebar / 2.0) * arah, y + 0.05, s + 0.1)), Vector3(lebar, 0.12, 0.26), Color(BATU_GELAP, 0.95))
 			var n := int((s - 2.6) / LANGKAH_STUPA)
 			for j in n + 1:
 				for arah: float in [-1.0, 1.0]:
 					var kaki := dasar + b * Vector3((s - float(j) * LANGKAH_STUPA) * arah, y + th + 0.01, s - 0.08)
 					langkan.append(Transform3D(b, kaki))
-					Rakit.kotak(padat, Transform3D(b, kaki + Vector3.UP * 0.5), Vector3(0.6, 1.0, 0.6), Color(BATU, 0.95))
+					Rakit.kotak(padat, Transform3D(b, kaki + Vector3.UP * 0.5), Vector3(0.84, 1.0, 0.84), Color(BATU, 0.95))
 		var nada := RandomNumberGenerator.new()
 		nada.seed = 40 + sisi
 		_kelompok(jauh, bahan, isi, pusat, 0.0, JARAK_RINCI, nada)

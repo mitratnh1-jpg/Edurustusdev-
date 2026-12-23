@@ -51,12 +51,12 @@ func _siapkan(nama: String, v: Pelayaran) -> void:
 			bidik = [Vector3(26, 9, 30), Vector3(0, 7, 0)]
 			tunggu = 90
 		"palka":
-			bidik = [Vector3(-2.2, 2.7, -3.6), Vector3(0.9, 1.4, -6.6)]
+			bidik = [Vector3(-2.8, 2.5, -3.2), Vector3(1.4, 1.0, -8.6)]
 			_ke2(v)
 			tunggu = 300
 		"peti":
 			main.karakter.tempatkan(v.kapal.titik(Vector3(1.9, KapalPinisi.PALKA_Y + 0.1, 1.2)), v.kapal.yaw())
-			bidik = [Vector3(2.2, 2.7, -1.5), Vector3(0.6, 1.7, 3.2)]
+			bidik = [Vector3(2.8, 2.5, -1.2), Vector3(0.4, 1.0, 3.8)]
 		"sandi":
 			_ke(v, Pelayaran.PETI_RAHASIA + Vector3(-0.6, 0, 1.0))
 			v._buka_sandi()

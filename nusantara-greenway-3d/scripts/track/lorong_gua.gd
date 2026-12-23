@@ -18,6 +18,7 @@ var lebar := PackedFloat32Array()
 var tinggi := PackedFloat32Array()
 var dalam := PackedFloat32Array()
 var panjang := PackedFloat32Array()
+var badan_tipis: StaticBody3D
 var total := 0.0
 var lampu: Array[Dictionary] = []
 var remang := Color(0.075, 0.08, 0.11)
@@ -372,6 +373,11 @@ func kristal(p: Vector3, tegak: Vector3, besar: float, warna: Color, jari := 0.0
 		_prisma(st, Transform3D(b * miring, p + b * geser), r, t)
 	var mi := Rakit.pasang(self, st, BahanGua.kristal(warna))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if tegak.normalized().y > 0.5 and besar > 1.2:
+		var batas := p.y + 2.4
+		if badan_tipis == null:
+			badan_tipis = Penghalang.badan(self)
+		Penghalang.muka(badan_tipis, Penghalang.saring(mi.mesh.get_faces(), func(a: Vector3, d: Vector3, e: Vector3) -> bool: return minf(a.y, minf(d.y, e.y)) < batas))
 	tambah_pendar(p + tegak.normalized() * besar * 0.45, warna, besar * 3.4)
 	if jari > 0.0:
 		tambah_lampu(p + tegak.normalized() * besar * 0.7, warna, jari, kuat)

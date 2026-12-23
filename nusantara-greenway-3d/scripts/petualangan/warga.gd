@@ -219,6 +219,10 @@ func _bangun(bernama: bool) -> void:
 		papan.visibility_range_end = 30.0
 		add_child(papan)
 
+func padatkan() -> Warga:
+	Penghalang.tabung(Penghalang.badan(self), Vector3.ZERO, 0.34 * float((ORANG[kunci] as Dictionary).get("besar", 1.0)), 1.8)
+	return self
+
 func taruh(pos: Vector3, arah: float) -> void:
 	visible = true
 	global_position = pos

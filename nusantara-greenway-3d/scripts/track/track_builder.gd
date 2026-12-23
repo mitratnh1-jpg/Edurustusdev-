@@ -10,6 +10,7 @@ const KABEL_AWAL := 40
 const KABEL_RUAS := 64
 const ISI_PETAK := 12
 
+var lereng: MeshInstance3D
 var kurva := Curve3D.new()
 var titik: PackedVector3Array = PackedVector3Array()
 var jumlah := 0
@@ -222,6 +223,7 @@ func _buat_lereng() -> void:
 	mi.material_override = BahanAlam.rumput()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	lereng = mi
 
 func _buat_garis_start() -> void:
 	var st := SurfaceTool.new()

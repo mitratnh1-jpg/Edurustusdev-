@@ -4,6 +4,8 @@ const FAKTOR_RIVAL := [1.0, 0.95, 0.9]
 const JALUR_RIVAL := [3.5, 0.0, -3.5]
 const GRID_RIVAL := [12, 9, 5]
 
+static var bertahap := OS.has_feature("web")
+
 var trek: TrackBuilder
 var kart: KartController
 var kamera: KartCamera
@@ -22,6 +24,7 @@ var adegan_intro: Adegan
 var lajur: LajurTurbo
 var efek: EfekBenturan
 var dunia_siap := false
+var langkah_dunia: Array[Callable] = []
 var lingkungan: EnvironmentBuilder
 var jalur: JalurCandi
 var jelajah: JelajahCandi
@@ -69,18 +72,63 @@ func _ready() -> void:
 	lingkungan = EnvironmentBuilder.new()
 	add_child(lingkungan)
 	lingkungan.bangun(trek)
+	tabrakan = KartTabrakan.new()
+	add_child(tabrakan)
+	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
+	efek = EfekBenturan.new()
+	add_child(efek)
+	langkah_dunia = [_bangun_jalan_candi, _bangun_taman, _bangun_candi, _bangun_sungai, _bangun_pelayaran, _bangun_isi_pulau, _bangun_bab_akhir]
+	if not bertahap:
+		_tuntaskan_dunia()
+	_tampil_menu()
+	KualitasAdaptif.terapkan(get_viewport())
+	_panaskan().selesai.connect(_dasar_hangat)
+	KualitasAdaptif.aktif.bayangan_diganti.connect(_panaskan)
+
+func _dasar_hangat() -> void:
+	JedaWeb.kabari_siap()
+	if langkah_dunia.is_empty():
+		_dunia_hangat()
+		return
+	while not langkah_dunia.is_empty():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		_langkah_dunia()
+	if menu != null:
+		_panaskan().selesai.connect(_dunia_hangat)
+
+func _langkah_dunia() -> void:
+	if langkah_dunia.is_empty():
+		return
+	(langkah_dunia.pop_front() as Callable).call()
+	if langkah_dunia.is_empty():
+		dunia_siap = true
+		_atur_tampak("balap")
+
+func _tuntaskan_dunia() -> void:
+	while not langkah_dunia.is_empty():
+		_langkah_dunia()
+
+func _bangun_jalan_candi() -> void:
 	jalur = JalurCandi.new()
 	add_child(jalur)
 	jalur.bangun(trek, lingkungan)
+
+func _bangun_taman() -> void:
 	taman = TamanCandi.new()
 	add_child(taman)
 	taman.bangun(trek, lingkungan, jalur)
+
+func _bangun_candi() -> void:
 	rintangan = RintanganJalan.new()
 	add_child(rintangan)
 	rintangan.bangun(jalur, taman)
 	jelajah = JelajahCandi.new()
 	add_child(jelajah)
 	jelajah.bangun(trek, lingkungan, jalur)
+
+func _bangun_sungai() -> void:
 	babak_sungai = BabakSungai.new()
 	add_child(babak_sungai)
 	babak_sungai.bangun(trek, lingkungan.jembatan)
@@ -90,9 +138,13 @@ func _ready() -> void:
 	babak_laut = BabakLaut.new()
 	add_child(babak_laut)
 	babak_laut.bangun(trek, lingkungan.jembatan, lingkungan.pulau)
+
+func _bangun_pelayaran() -> void:
 	pelayaran = Pelayaran.new()
 	add_child(pelayaran)
 	pelayaran.bangun(lingkungan.jembatan, lingkungan.pulau)
+
+func _bangun_isi_pulau() -> void:
 	jelajah_pulau = JelajahPulau.new()
 	add_child(jelajah_pulau)
 	jelajah_pulau.bangun(lingkungan.pulau)
@@ -102,6 +154,8 @@ func _ready() -> void:
 	rahasia_pulau = RahasiaPulau.new()
 	add_child(rahasia_pulau)
 	rahasia_pulau.bangun(lingkungan.pulau)
+
+func _bangun_bab_akhir() -> void:
 	bab_gua = BabGua.new()
 	bab_perut = BabPerut.new()
 	bab_jantung = BabJantung.new()
@@ -117,24 +171,13 @@ func _ready() -> void:
 	pusat.siapkan(self)
 	pusat.buka_bab.connect(buka_bab)
 	pusat.ganti_karakter.connect(_ganti_karakter)
-	tabrakan = KartTabrakan.new()
-	add_child(tabrakan)
-	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
-	efek = EfekBenturan.new()
-	add_child(efek)
-	dunia_siap = true
-	_atur_tampak("balap")
-	_tampil_menu()
-	KualitasAdaptif.terapkan(get_viewport())
-	_panaskan().selesai.connect(_dunia_hangat)
 
 func _panaskan() -> Pemanasan:
 	return Pemanasan.jalankan(self, get_viewport().get_camera_3d(), [KartRig.bahan_jet(), LajurTurbo.bahan(), EfekBenturan.contoh_kilau_jalan(), Gabung.bahan(), Gabung.bahan(true)])
 
 func _dunia_hangat() -> void:
-	KualitasAdaptif.aktif.bayangan_diganti.connect(_panaskan)
-	KualitasAdaptif.uji(get_viewport())
-	JedaWeb.kabari_siap()
+	if menu != null:
+		KualitasAdaptif.uji(get_viewport())
 
 func _atur_tampak(babak: String) -> void:
 	var jalan := babak != "balap"
@@ -267,6 +310,7 @@ func _titik_lintasan(indeks: int, sisi: float, naik: float) -> Array:
 	return [Transform3D(Basis(), posisi), atan2(-maju.x, -maju.z)]
 
 func mulai_balapan(id: String) -> void:
+	_tuntaskan_dunia()
 	if menu != null:
 		kuis_aktif = menu.kuis_aktif
 		menu.queue_free()

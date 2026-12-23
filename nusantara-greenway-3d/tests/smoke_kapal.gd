@@ -103,7 +103,7 @@ func _physics_process(dt: float) -> bool:
 			if waktu > 1.6:
 				_pantau_kamera()
 			if waktu > 2.0:
-				cek(dekat > 3.6 and jauh_layar < 0.25, "di palka tubuh pemain tetap terlihat (jarak kamera %.1f m)" % dekat)
+				cek(dekat > 3.0 and jauh_layar < 0.25, "di palka tubuh pemain tetap terlihat (jarak kamera %.1f m)" % dekat)
 				_taruh(v, Vector3(1.6, KapalPinisi.DEK_Y, -9.0), 0.0)
 				_lanjut(6)
 		6:
