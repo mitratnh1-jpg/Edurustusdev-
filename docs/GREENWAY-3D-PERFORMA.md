@@ -277,7 +277,7 @@ Laporan pemilik: mobil terasa kasar saat mendarat dari lompatan.
 | Perubahan ayunan badan per gambar | 4,11° | 0,76° |
 | Sentakan tinggi kamera per gambar | 0,088 m | 0,019 m |
 
-**Lawan disetel ulang.** Lawan tidak pernah selip, sehingga perbaikan ini membuatnya 5–6% lebih cepat per putaran, sedangkan pemain uji hanya 1–3%. `FAKTOR_RIVAL` diturunkan dari 1,0/0,95/0,9 ke 0,97/0,907/0,86 supaya selisihnya kembali. Hasil pemain otomatis tiga putaran: selisih ke lawan terdepan 7,4 detik (lama), 1,2 detik (sebelum disetel), 6,6 detik (sekarang).
+**Lawan disetel ulang.** Perbaikan ini membuat lawan 5–6% lebih cepat per putaran, sedangkan pemain uji hanya 1–3%. `FAKTOR_RIVAL` diturunkan dari 1,0/0,95/0,9 ke 0,97/0,907/0,86 supaya selisihnya kembali. Hasil pemain otomatis tiga putaran: selisih ke lawan terdepan 7,4 detik (lama), 1,2 detik (sebelum disetel), 6,6 detik (sekarang).
 
 Uji: `tests/smoke_mendarat.gd` (kode lama gagal di 4 dari 6 pemeriksaan).
 
