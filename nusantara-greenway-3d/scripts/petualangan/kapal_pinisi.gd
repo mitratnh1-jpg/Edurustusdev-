@@ -22,6 +22,8 @@ const KEMUDI := Vector3(2.3, DEK_Y, -5.7)
 const LENTERA := [Vector3(-2.7, DEK_Y - 0.62, -1.0), Vector3(2.7, DEK_Y - 0.62, 2.7), Vector3(-2.7, DEK_Y - 0.62, -6.2), Vector3(2.7, DEK_Y - 0.62, -8.8), Vector3(2.2, DEK_Y + 2.1, -10.5), Vector3(-2.2, DEK_Y + 2.1, -10.5)]
 const MEJA_PETA := Vector3(0.0, DEK_Y, -11.0)
 const PAPAN := 0.5
+const TETES := 0.35
+const SERAMBI := 0.3
 const TEBAL_SISI := 0.2
 const KACA := Color(0.435, 0.718, 0.847, 0.2)
 const KAYU := Color("5b3a22")
@@ -84,6 +86,44 @@ func ramah_kamera(k: KameraJalan) -> void:
 
 func di_palka(p: Vector3) -> bool:
 	return absf(p.x) < PALKA_X + 0.1 and p.z > PALKA_Z0 - 0.1 and p.z < PALKA_Z1 + 0.1 and p.y < DEK_Y - 0.2
+
+func di_kabin(p: Vector3) -> bool:
+	return p.z > BURITAN and p.z < KABIN_DEPAN and p.y > DEK_Y - 0.3 and p.y < KABIN_ATAP and absf(p.x) < lebar_di(KABIN_DEPAN)
+
+func keteduhan(titik_dunia: Vector3) -> float:
+	var p := visual.global_transform.affine_inverse() * titik_dunia
+	if p.y < DEK_Y - 0.2 and p.z > BURITAN and p.z < HALUAN and absf(p.x) < LEBAR:
+		return 1.0
+	return 0.75 if di_kabin(p) else 0.0
+
+static func bahan_hujan() -> ShaderMaterial:
+	var m := BahanAlam._buat("hujan_kapal", "shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+uniform mat4 ke_kapal;
+uniform vec4 kabin;
+uniform vec4 lambung;
+uniform vec2 atap;
+uniform vec4 warna : source_color;
+void vertex() {
+	vec3 pusat = (ke_kapal * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	float sisi = abs(pusat.x);
+	float di_kabin = step(kabin.x, pusat.z) * step(pusat.z, kabin.y) * step(sisi, kabin.z) * step(pusat.y, atap.x);
+	float di_lambung = step(lambung.x, pusat.z) * step(pusat.z, lambung.y) * step(sisi, lambung.z) * step(pusat.y, atap.y);
+	float jatuh = 1.0 - max(di_kabin, di_lambung);
+	vec3 kanan = normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(kanan, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(cross(kanan, vec3(0.0, 1.0, 0.0)), 0.0), MODEL_MATRIX[3]);
+	VERTEX *= jatuh;
+}
+void fragment() {
+	ALBEDO = warna.rgb;
+	ALPHA = warna.a;
+}
+")
+	m.set_shader_parameter("kabin", Vector4(BURITAN, KABIN_DEPAN + SERAMBI, lebar_di(KABIN_DEPAN) + 0.2, 0.0))
+	m.set_shader_parameter("lambung", Vector4(BURITAN, HALUAN - 3.0, LEBAR, 0.0))
+	m.set_shader_parameter("atap", Vector2(KABIN_ATAP + TETES, DEK_Y + TETES))
+	m.set_shader_parameter("warna", Color(0.8, 0.85, 0.95, 0.45))
+	return m
 
 func ruang_kamera(fokus: Vector3) -> Dictionary:
 	var p := lokal(fokus)

@@ -312,6 +312,7 @@ func _hutan_cahaya() -> void:
 		cermin.append({"rupa": n, "pos": p, "arah": atan2(-ke.x, -ke.z), "putar": PUTAR_AWAL[i], "sudut": 0.0})
 	for i in 4:
 		var mi := MeshInstance3D.new()
+		mi.name = "Sinar%d" % i
 		var c := CylinderMesh.new()
 		c.top_radius = 0.075
 		c.bottom_radius = 0.075

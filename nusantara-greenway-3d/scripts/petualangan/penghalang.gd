@@ -1,11 +1,12 @@
 class_name Penghalang
 
 const LAPIS := 7
+const LAPIS_KAMERA := 8
 
-static func badan(induk: Node3D) -> StaticBody3D:
+static func badan(induk: Node3D, lapis := LAPIS) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.collision_layer = 0
-	b.set_collision_layer_value(LAPIS, true)
+	b.set_collision_layer_value(lapis, true)
 	b.collision_mask = 0
 	b.add_to_group("penghalang")
 	induk.add_child(b)

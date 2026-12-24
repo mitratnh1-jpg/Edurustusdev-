@@ -10,6 +10,7 @@ const RUANG_JALAN := 0.72
 const JENDELA := 14
 const BATU_RENDAH := 0.35
 const BATU_TINGGI := 2.4
+const TINGGI_KAMERA := 5.2
 
 var kendali: Array = []
 var s_kendali := PackedFloat32Array()
@@ -21,6 +22,7 @@ var tinggi := PackedFloat32Array()
 var dalam := PackedFloat32Array()
 var panjang := PackedFloat32Array()
 var badan_tipis: StaticBody3D
+var badan_atas: StaticBody3D
 var total := 0.0
 var lampu: Array[Dictionary] = []
 var remang := Color(0.075, 0.08, 0.11)
@@ -332,11 +334,17 @@ func _padatkan(mesh: ArrayMesh) -> void:
 	var jangkau := int(kotak.size.length() * 0.5 / JARAK) + 3
 	var dari := maxi(terakhir - jangkau, 0)
 	var ke := mini(terakhir + jangkau, pos.size() - 2)
-	Penghalang.muka(_tipis(), Penghalang.saring(mesh.get_faces(), func(a: Vector3, b: Vector3, c: Vector3) -> bool:
-		_cari((a + b + c) / 3.0, dari, ke)
-		var alas := pos[terakhir].y
-		return maxf(a.y, maxf(b.y, c.y)) > alas + BATU_RENDAH and minf(a.y, minf(b.y, c.y)) < alas + BATU_TINGGI))
+	var segi := mesh.get_faces()
+	Penghalang.muka(_tipis(), Penghalang.saring(segi, _setinggi.bind(dari, ke, BATU_RENDAH, BATU_TINGGI)))
+	if badan_atas == null:
+		badan_atas = Penghalang.badan(self, Penghalang.LAPIS_KAMERA)
+	Penghalang.muka(badan_atas, Penghalang.saring(segi, _setinggi.bind(dari, ke, BATU_TINGGI, TINGGI_KAMERA)))
 	terakhir = ingat
+
+func _setinggi(a: Vector3, b: Vector3, c: Vector3, dari: int, ke: int, rendah: float, atas: float) -> bool:
+	_cari((a + b + c) / 3.0, dari, ke)
+	var alas := pos[terakhir].y
+	return maxf(a.y, maxf(b.y, c.y)) > alas + rendah and minf(a.y, minf(b.y, c.y)) < alas + atas
 
 func _tipis() -> StaticBody3D:
 	if badan_tipis == null:
