@@ -9,7 +9,7 @@ import { EduTrial, TrialUser } from './EduTrial';
 import { EduLapor } from './EduLapor';
 import { aturan, blokir, CentangBlokir, DaftarBlokir } from './Blokir';
 
-type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null; submitted_at?: string | null };
+type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null; submitted_at?: string | null; klaim_lama?: number };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
 type PlanRow = { code: string; name: string; seats: number; kind: string; active: boolean; monthly_price: number; docs_limit: number; storage_mb: number; submissions_month: number; year_price?: number; year_first_price?: number; year_discount_months?: number; year_discount_once?: boolean };
 type Audit = { at: string; actor: string; action: string; email?: string | null; school_name?: string | null; detail: Row };
@@ -52,6 +52,7 @@ function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
       <div><dt>Pengirim</dt><dd>{o.sender_name ? `${o.sender_name} · ${o.transfer_date || '—'}` : 'Belum dilaporkan'}</dd></div>
       {o.status === 'pending' && <div><dt>Batas bayar</dt><dd>{fmt(o.expires_at)}</dd></div>}
     </dl>
+    {o.status === 'submitted' && !!o.klaim_lama && <p className="err">Akun ini pernah melapor transfer {o.klaim_lama} kali tanpa pembayaran yang disetujui, jadi akses sementara tidak diberikan untuk tagihan ini. Cocokkan mutasi dengan teliti.</p>}
     {o.status === 'expired' && <p className="dim">Tagihan ini kedaluwarsa otomatis 14 hari setelah guru melapor transfer. Kode unik sudah dibebaskan; konfirmasi hanya bila mutasi benar-benar ada.</p>}
     <div className="fld"><label htmlFor={'ea-' + o.order_id}>Nominal di mutasi bank (wajib saat konfirmasi)</label><input id={'ea-' + o.order_id} inputMode="numeric" maxLength={14} value={amt} onChange={e => setAmt(e.target.value)} placeholder="Ketik dari mutasi, contoh 690777" /></div>
     <div className="fld"><label htmlFor={'en-' + o.order_id}>Catatan (wajib saat menolak)</label><input id={'en-' + o.order_id} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: mutasi 15/12 pukul 09.12" /></div>

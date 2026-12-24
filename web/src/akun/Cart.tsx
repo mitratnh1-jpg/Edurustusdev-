@@ -156,7 +156,9 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
       {step === 'checkout' && (
         <div className="mt-4 rt-card-sand p-4 space-y-3">
           <p className="text-sm"><b>Metode pembayaran:</b> transfer Bank Mandiri ke rekening admin Rutusdev Edu, satu transfer untuk seluruh keranjang.</p>
-          <p className="text-sm text-neutral-700">Setelah Anda menekan <b>Saya sudah transfer</b>, aplikasi di keranjang langsung terbuka di ruang kerja selama 7 hari dengan batas rendah (5 cadangan, 100 MB, 100 kiriman murid) sambil admin mencocokkan mutasi. Setelah diverifikasi, masa aktif dan kuota penuh berlaku. Bila transfer tidak ditemukan, akses sementara dicabut.</p>
+          {me?.sementara_habis
+            ? <p className="text-sm text-neutral-700">Setelah Anda menekan <b>Saya sudah transfer</b>, admin mencocokkan mutasi. Masa aktif dan kuota penuh berlaku setelah transfer diverifikasi. Akses sementara 7 hari tidak diberikan lagi karena sudah pernah dipakai pada tagihan yang belum disetujui.</p>
+            : <p className="text-sm text-neutral-700">Setelah Anda menekan <b>Saya sudah transfer</b>, aplikasi di keranjang langsung terbuka di ruang kerja selama 7 hari dengan batas rendah (5 cadangan, 100 MB, 100 kiriman murid) sambil admin mencocokkan mutasi. Setelah diverifikasi, masa aktif dan kuota penuh berlaku. Bila transfer tidak ditemukan, akses sementara dicabut.</p>}
           <label className="flex gap-2 items-start text-sm"><input type="checkbox" className="mt-1" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Saya memahami ketentuan di atas serta <a className="underline" href="/terms/" target="_blank" rel="noopener">ketentuan penggunaan</a>.</span></label>
           {msg && <p role="alert" className="text-sm text-red-800">{msg}</p>}
           <button type="button" className="rt-btn rt-btn-primary w-full !py-3" disabled={busy} onClick={pay}>{busy ? 'Membuat tagihan…' : `Buat tagihan ${rp(total)} + kode unik`}</button>

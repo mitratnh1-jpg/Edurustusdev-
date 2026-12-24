@@ -98,7 +98,7 @@ export type OrderItem = { plan: string; name: string; period: Period | 'month'; 
 export type Order = { order_id: string; reference: string; items: OrderItem[]; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; submitted_at: string | null; review_note: string | null; created_at: string; expires_at: string };
 export type School = { school_id: string; name: string; capacity: number; seats: { email: string; owner: boolean }[]; invites: string[] };
 export type Sadira = { status: 'active' | 'pending' | 'suspended' | 'admin' | 'none'; price: number };
-export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira; hadir_students?: number; trial?: Trial | null; year_discount_months?: number };
+export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira; hadir_students?: number; trial?: Trial | null; year_discount_months?: number; sementara_habis?: boolean };
 export type TrialCaps = { classes: number; attendance_sessions: number; journals: number; finances: number };
 export type Trial = TrialCaps & { students_used: number; students_cap: number; caps: TrialCaps };
 export const rapikanMe = (m: Me): Me => ({ ...m, plans: (m.plans || []).map(p => m.year_discount_months === undefined ? p : { ...p, year_first_price: p.year_price - p.monthly_price * m.year_discount_months }), orders: (m.orders || []).map(o => ({ ...o, items: o.items || [] })) });
