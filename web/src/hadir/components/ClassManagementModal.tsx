@@ -188,7 +188,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true" aria-labelledby="kelas-judul">
       <div className="bg-white w-full max-w-2xl rounded-2xl border border-[#e5e0da] shadow-xl flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header Modal */}
         <div className="p-4 sm:p-5 bg-white border-b border-[#e5e0da] flex items-center justify-between">
@@ -197,7 +197,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+              <h2 id="kelas-judul" className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 {viewState === 'list' && 'Kelola Kelas & Rombel Belajar'}
                 {viewState === 'add' && 'Tambah Rombel / Kelas Baru'}
                 {viewState === 'edit' && `Edit Rombel ${editingClass?.nama}`}
@@ -236,7 +236,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                 </span>
                 <button
                   onClick={handleOpenAdd}
-                  className="px-3.5 py-1.5 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Tambah Rombel Baru</span>
@@ -254,7 +254,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                     <button
                       type="button"
                       onClick={handleOpenAdd}
-                      className="px-4 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       <span>+ Buat Rombel Pertama</span>
@@ -514,7 +514,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                 <button
                   type="submit"
                   disabled={sibuk}
-                  className="disabled:opacity-60 px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
+                  className="disabled:opacity-60 px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
                 >
                   {sibuk ? 'Menyimpan...' : viewState === 'add' ? 'Simpan Rombel Baru' : 'Perbarui Kelas'}
                 </button>

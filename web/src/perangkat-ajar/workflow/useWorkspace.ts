@@ -24,7 +24,7 @@ import {
   GeneratedPerangkatAjar,
   LampiranMedia,
 } from '../rpp/types';
-import { unduhExcelTerpadu } from '../rpp/utils/excelParser';
+import { pesanBerkas } from '../../lib/berkas';
 import { loadStored, saveStored, clearAllStored, getStoredSizeKb } from '../rpp/utils/persistence';
 import type { PromptFormData } from '../materi/types';
 import {
@@ -531,8 +531,12 @@ export function useWorkspace() {
   };
 
   // Satu-satunya unduhan Excel: template kosong bila belum ada data, data Anda bila sudah ada
-  const handleDownloadExcel = () => {
-    const jenis = unduhExcelTerpadu(identity, currentModulAjarList, currentAtpList);
+  const handleDownloadExcel = async () => {
+    const jenis = await import('../rpp/utils/excelParser').then((m) => m.unduhExcelTerpadu(identity, currentModulAjarList, currentAtpList)).catch((err: unknown) => {
+      showNotification(pesanBerkas(err, 'Excel belum terunduh. Coba lagi beberapa saat lagi.'));
+      return null;
+    });
+    if (!jenis) return;
     showNotification(
       jenis === 'template'
         ? 'Template Excel ATP dan RPP berhasil diunduh. Isi, lalu unggah kembali.'

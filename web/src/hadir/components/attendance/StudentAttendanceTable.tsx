@@ -46,7 +46,7 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
       <div className="flex items-center gap-2 flex-wrap">
         <button
           onClick={onSetAllHadir}
-          className="px-3 py-1.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] text-white text-xs font-bold flex items-center gap-1.5 transition-all border border-[#e5e0da] shadow-sm cursor-pointer shrink-0"
+          className="px-3 py-1.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold flex items-center gap-1.5 transition-all border border-[#e5e0da] shadow-sm cursor-pointer shrink-0"
           title="Tandai hadir murid yang belum diisi"
         >
           <CheckCircle2 className="w-3.5 h-3.5 text-slate-950" />
@@ -115,7 +115,7 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
         <tbody className="divide-y-2 divide-slate-100">
           {filteredStudents.length === 0 ? (
             <tr>
-              <td colSpan={6} className="py-10 text-center text-slate-500 font-bold bg-[#f4f1ee]/30">
+              <td colSpan={6} className="py-10 text-center text-slate-600 font-bold bg-[#f4f1ee]/30">
                 <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm text-slate-700 font-bold">
                   {searchQuery ? 'Tidak ada murid yang sesuai pencarian' : 'Belum Ada Murid di Kelas Ini'}

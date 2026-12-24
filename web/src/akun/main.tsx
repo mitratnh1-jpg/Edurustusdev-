@@ -3,6 +3,9 @@ import './index.css';
 import '../perangkat-ajar/styles/rutus.css';
 import App from './App';
 import { installApp } from '../lib/appMode';
+import { pasangFokusDialog } from '../lib/fokusDialog';
+
+pasangFokusDialog();
 
 installApp();
 

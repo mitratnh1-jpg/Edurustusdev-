@@ -124,7 +124,7 @@ export const RiskScoringView: React.FC<RiskScoringViewProps> = ({
               type="button"
               onClick={handleApplyAllDescriptions}
               disabled={sibuk}
-              className="px-3.5 py-2 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] text-white border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+              className="px-3.5 py-2 rounded-2xl bg-[#0369a1] hover:bg-[#075985] text-white border border-[#e5e0da] shadow-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
             >
               <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
               <span>{sibuk ? 'Menyimpan...' : 'Isi catatan rapor'}</span>
@@ -212,7 +212,7 @@ export const RiskScoringView: React.FC<RiskScoringViewProps> = ({
                     <h3 className="font-bold text-sm text-slate-900 leading-tight">
                       {pred.studentName}
                     </h3>
-                    <p className="text-[10px] text-slate-500 font-mono mt-0.5 font-medium">
+                    <p className="text-[10px] text-slate-600 font-mono mt-0.5 font-medium">
                       NISN: {pred.nisn || 'belum diisi'}
                     </p>
                   </div>
@@ -266,10 +266,10 @@ export const RiskScoringView: React.FC<RiskScoringViewProps> = ({
 
       {/* Formula Modal */}
       {showFormulaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="hitung-judul">
           <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl border border-[#e5e0da] space-y-4 animate-in zoom-in-95">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900">Cara menghitung</h3>
+              <h3 id="hitung-judul" className="font-bold text-base text-slate-900">Cara menghitung</h3>
               <button
                 type="button"
                 aria-label="Tutup"

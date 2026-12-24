@@ -251,11 +251,23 @@
       var last = st.cur === st.order.length - 1, next = last ? el('button', { type: 'button', class: 'qs-btn pri', onclick: confirmSubmit }, 'Kumpulkan') : el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { st.cur++; render(); } }, 'Berikutnya');
       ui.body.append(card, el('div', { class: 'qs-step' }, prev, next), last ? null : el('button', { type: 'button', class: 'qs-btn qs-quick', onclick: confirmSubmit }, 'Kumpulkan sekarang')); paintNav(); centerNav(); if (ui.painted) toTop(); ui.painted = true; save();
     }
+    function jebakFokus(ov, tutup) {
+      var asal = document.activeElement, awal = ov.querySelector('[data-awal]') || ov.querySelector('button') || ov, lepas = ov.remove;
+      ov.tabIndex = -1; ov.style.outline = 'none';
+      ov.remove = function () { lepas.call(ov); if (asal && asal.isConnected && asal !== document.body) asal.focus({ preventScroll: true }); };
+      ov.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && tutup) { e.preventDefault(); ov.remove(); return; }
+        if (e.key !== 'Tab') return;
+        var bs = [].slice.call(ov.querySelectorAll('button')), i = bs.indexOf(document.activeElement);
+        e.preventDefault(); (bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length] || ov).focus();
+      });
+      awal.focus({ preventScroll: true });
+    }
     function confirmSubmit() {
       var blank = 0; st.order.forEach(function (id) { if (!answered(id)) blank++; });
-      var ov = el('div', { class: 'qs-overlay', role: 'dialog', 'aria-modal': 'true' }, el('div', {}, el('h2', {}, 'Kumpulkan jawaban?'), el('p', {}, blank ? blank + ' soal belum dijawab. Setelah dikumpulkan, jawaban tidak dapat diubah.' : 'Semua soal sudah dijawab. Setelah dikumpulkan, jawaban tidak dapat diubah.'),
-        el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { ov.remove(); submit('manual'); } }, 'Ya, kumpulkan'), el('button', { type: 'button', class: 'qs-btn', onclick: function () { ov.remove(); } }, 'Kembali')));
-      rootEl.append(ov);
+      var ov = el('div', { class: 'qs-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Kumpulkan jawaban?' }, el('div', {}, el('h2', {}, 'Kumpulkan jawaban?'), el('p', {}, blank ? blank + ' soal belum dijawab. Setelah dikumpulkan, jawaban tidak dapat diubah.' : 'Semua soal sudah dijawab. Setelah dikumpulkan, jawaban tidak dapat diubah.'),
+        el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { ov.remove(); submit('manual'); } }, 'Ya, kumpulkan'), el('button', { type: 'button', class: 'qs-btn', 'data-awal': '', onclick: function () { ov.remove(); } }, 'Kembali')));
+      rootEl.append(ov); jebakFokus(ov, true);
     }
 
     // ---------- Exam Guard ----------
@@ -287,13 +299,13 @@
       var strict = G.policy === 'strict' && st.violations >= (G.warning_threshold || 3);
       if (strict && G.action === 'auto_submit') { log('warning_shown', 'ambang tercapai'); st.warnings++; log('attempt_auto_submitted'); submit('auto'); return; }
       st.warnings++; log('warning_shown', 'kejadian ke-' + st.violations);
-      var msg = 'Halaman sempat tidak aktif atau layar penuh berakhir. Kejadian ini dicatat dalam laporan aktivitas.', ov = el('div', { class: 'qs-overlay', role: 'alertdialog', 'aria-modal': 'true' }), box = el('div', {}, el('h2', {}, 'Pemberitahuan'), el('p', {}, msg));
+      var msg = 'Halaman sempat tidak aktif atau layar penuh berakhir. Kejadian ini dicatat dalam laporan aktivitas.', ov = el('div', { class: 'qs-overlay', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'Pemberitahuan' }), box = el('div', {}, el('h2', {}, 'Pemberitahuan'), el('p', {}, msg));
       if (strict && G.action === 'freeze') {
         frozen = true; if (root.EDU_SUARA) root.EDU_SUARA.henti(); log('freeze_applied'); var s = 30, p = el('p', { class: 'qs-timer' }, 'Dijeda ' + s + ' detik'), iv = setInterval(function () { s--; p.textContent = 'Dijeda ' + s + ' detik'; if (s <= 0) { clearInterval(iv); frozen = false; ov.remove(); } }, 1000); box.append(p);
       } else {
         box.append(el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { ov.remove(); if (guardOn && shell.requestFullscreen && !document.fullscreenElement) shell.requestFullscreen().catch(function () { }); } }, 'Mengerti'));
       }
-      ov.append(box); rootEl.append(ov);
+      ov.append(box); rootEl.append(ov); jebakFokus(ov, false);
     }
 
     // ---------- Submit & laporan ----------

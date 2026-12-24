@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { semuaHasil } from './hasil';
 
 export type Link = { kind: string; ref: string; collector: string; title: string; class_id: string; class_name: string; kolom: string; auto: number; synced_at: string };
 export type Kelas = { id: string; nama: string; formatif: number; tp: Record<string, string> };
@@ -138,7 +139,7 @@ export async function sinkronOtomatis(sb: SupabaseClient, uid: string, api: Api,
     try {
       const results = l.kind === 'game'
         ? kirimanGame(l.ref, await laporanGame(sb, l.ref))
-        : (await api<{ results: Kiriman[] }>(`collectors/${l.collector}/results?ref=${encodeURIComponent(l.ref)}`)).results;
+        : await semuaHasil<Kiriman>(api, l.collector, { ref: l.ref, ringkas: '1' });
       const rows = results.filter(r => r.kind === l.kind && !r.kembar && skor(r) != null && (l.kind === 'game' || !r.cls || norm(r.cls) === norm(l.class_name)));
       if (!rows.length) continue;
       const [murid, nilai] = await Promise.all([muridHadir(sb, l.class_id), nilaiHadir(sb, l.class_id)]);

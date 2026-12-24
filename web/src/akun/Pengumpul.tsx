@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, apiJson, db, jam, type Ent } from './lib';
 import { cocokkan, kelasHadir, kolomList, muridHadir, nilaiDi, nilaiHadir, norm, simpan, sinkronOtomatis, skor, terapkan, type Kelas, type Link, type Murid, type Nilai } from './nilaiHadir';
+import { semuaHasil } from './hasil';
 import { Skeleton } from './Skel';
 
 type Col = { id: string; label: string; active: number; created_at: string; results: number; quizzes: number };
@@ -116,7 +117,8 @@ function Hasil({ c }: { c: Col }) {
   const [buka, setBuka] = useState('');
   const [kabar, setKabar] = useState('');
   const [mandek, setMandek] = useState<Res[]>([]);
-  useEffect(() => { apiJson<{ results: Res[] }>(`collectors/${c.id}/results?semua=1`).then(d => { setAll(d.results.filter(r => r.status !== 'issued')); setMandek(d.results.filter(r => r.status === 'issued')); }).catch(e => setErr(e.message)); }, [c.id]);
+  const [termuat, setTermuat] = useState(0);
+  useEffect(() => { semuaHasil<Res>(apiJson, c.id, { semua: '1' }, setTermuat).then(d => { setAll(d.filter(r => r.status !== 'issued')); setMandek(d.filter(r => r.status === 'issued')); }).catch(e => setErr(e.message)); }, [c.id]);
   const ulang = async (r: Res) => {
     const mulai = r.status === 'issued';
     if (!confirm(mulai ? `Beri ${r.name} kesempatan memulai kuis lagi? Pengerjaan yang belum dikirim di perangkatnya tidak bisa dikumpulkan lagi.` : `Beri ${r.name} kesempatan mengerjakan lagi? Nilai yang sekarang tidak dihitung lagi dan hilang dari daftar ini. Unduh CSV dulu bila masih diperlukan.`)) return;
@@ -142,7 +144,7 @@ function Hasil({ c }: { c: Col }) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `hasil-${(judul ? (all?.find(r => jj(r) === judul)?.title || 'kegiatan') : c.label).replace(/[^\w-]+/g, '-').toLowerCase()}${kls ? '-' + kls.replace(/[^\w-]+/g, '-').toLowerCase() : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   if (err) return <p role="alert" className="text-sm text-red-800 mt-3">{err}</p>;
-  if (!rows || !all) return <div className="mt-3"><Skeleton /></div>;
+  if (!rows || !all) return <div className="mt-3">{termuat > 0 && <p role="status" className="mb-2 text-sm text-neutral-700">Memuat kiriman, {termuat} sudah siap…</p>}<Skeleton /></div>;
   if (!all.length && !mandek.length) return <p className="mt-3 text-sm text-neutral-700">Belum ada kiriman murid.</p>;
   return (
     <div className="mt-3">

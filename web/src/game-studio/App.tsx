@@ -1234,7 +1234,7 @@ export function App() {
         )}
 
         {appMode === 'checking' ? (
-          <PanelSkeleton />
+          <div className="min-h-screen"><PanelSkeleton /></div>
         ) : tab === 'library' ? (
           <div className="space-y-8">
             <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

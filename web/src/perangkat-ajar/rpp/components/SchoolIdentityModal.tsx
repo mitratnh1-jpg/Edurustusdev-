@@ -237,7 +237,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print" role="dialog" aria-modal="true" aria-labelledby="identitas-judul">
       <div className="bg-[#FFFDF7] neo-box-lg max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 relative animate-in fade-in zoom-in-95 duration-150">
         <div className="keluar-lekat">
         <button
@@ -255,7 +255,7 @@ export const SchoolIdentityModal: React.FC<SchoolIdentityModalProps> = ({
             <School className="w-4 h-4 text-black" />
           </div>
           <div>
-            <h3 className="font-display font-black text-xl text-neutral-900">
+            <h3 id="identitas-judul" className="font-display font-black text-xl text-neutral-900">
               Identitas Satuan Pendidikan & Guru
             </h3>
             <p className="text-xs text-neutral-600">

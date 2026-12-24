@@ -62,7 +62,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   setToast(null);
                   onClick();
                 }}
-                className="mt-1.5 px-3 py-1.5 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] text-white text-xs font-bold cursor-pointer"
+                className="mt-1.5 px-3 py-1.5 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold cursor-pointer"
               >
                 {toast.action.label}
               </button>

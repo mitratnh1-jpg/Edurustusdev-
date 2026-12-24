@@ -1,4 +1,5 @@
 import { GalatBerkas, pesanBerkas } from '../../lib/berkas';
+import { siapkanExcel } from '../../lib/excel';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -110,6 +111,8 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
   const [nKat, setNKat] = useState(2);
   const [promptDisalin, setPromptDisalin] = useState(false);
 
+  useEffect(() => { if (isOpen) siapkanExcel(); }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -207,14 +210,16 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
   };
 
   // ---------------------------------------------------------------- UNDUH
+  const gagalUnduh = (err: unknown) => setStatus({ type: 'error', text: 'Excel belum terunduh', details: pesanBerkas(err, 'Coba lagi beberapa saat lagi.') });
+
   const unduhTemplate = (f: FormatBerkas) => {
-    if (f === 'excel') downloadTemplateExcel({ ...defaultIdentitas });
+    if (f === 'excel') downloadTemplateExcel({ ...defaultIdentitas }).catch(gagalUnduh);
     else if (f === 'word') void unduhWordDariTeks(buatTemplateTerpadu(), 'TEMPLATE_KISI_KARTU_SOAL.docx', 'Template Kisi-Kisi dan Soal');
     else unduhTeks('TEMPLATE_KISI_KARTU_SOAL.md', buatTemplateTerpadu());
   };
 
   const unduhDataSaya = (f: FormatBerkas) => {
-    if (f === 'excel') exportToExcel(identitas, masterList, soalList);
+    if (f === 'excel') exportToExcel(identitas, masterList, soalList).catch(gagalUnduh);
     else if (f === 'word') void unduhWordDariTeks(buatTeksTerpadu(identitas, masterList, soalList), 'KISI_KARTU_SOAL_SAYA.docx', 'Kisi-Kisi dan Soal');
     else unduhTeks('KISI_KARTU_SOAL_SAYA.md', buatTeksTerpadu(identitas, masterList, soalList));
   };

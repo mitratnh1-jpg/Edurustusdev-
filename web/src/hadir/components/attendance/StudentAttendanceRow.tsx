@@ -103,7 +103,7 @@ export const StudentAttendanceRow = React.memo(function StudentAttendanceRow({
     <input type="text" aria-label={`Keterangan ${student.nama}`} placeholder="Keterangan" value={currentKet} onChange={(e) => handleKetChange(e.target.value)} onBlur={flushKet} className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-[#e5e0da] bg-[#f4f1ee] text-slate-900 font-bold focus:bg-white focus:outline-none placeholder:text-slate-400" />
   );
   const wa = (
-    <button type="button" onClick={() => onOpenWhatsAppModal(student)} className="px-2.5 py-1.5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0" title="Kirim WA ke wali murid">
+    <button type="button" onClick={() => onOpenWhatsAppModal(student)} className="px-2.5 py-1.5 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0" title="Kirim WA ke wali murid">
       <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" /><span>WA</span>
     </button>
   );

@@ -1,5 +1,6 @@
 import { api, APP_NAMES, db } from './lib';
 import { Zip } from './zip';
+import { semuaHasil } from './hasil';
 
 type Baris = Record<string, any>;
 const HADIR: [string, string][] = [['classes', 'kelas'], ['students', 'murid'], ['attendance_sessions', 'sesi-presensi'], ['attendance_records', 'presensi'], ['grades', 'nilai'], ['journals', 'jurnal'], ['finances', 'kas'], ['teaching_schedules', 'jadwal-mengajar'], ['profiles', 'profil-guru']];
@@ -71,8 +72,7 @@ async function awan(z: Zip, gagal: string[], kabar: (s: string) => void): Promis
     if (!Number(x.results)) continue;
     kabar(`Mengambil jawaban murid ${x.label || ''}`);
     try {
-      const h = await (await ambil(`collectors/${x.id}/results`)).json() as { results?: Baris[] };
-      const rows = h.results || [];
+      const rows = await semuaHasil<Baris & { id: string }>(async p => (await ambil(p)).json(), String(x.id), {}, j => kabar(`Mengambil jawaban murid ${x.label || ''}, ${j} kiriman`));
       z.tambah('jawaban-murid', String(x.label || x.id), '.csv', keCsv(rows.map(r => ({ nama: r.name, kelas: r.cls, nomor: r.num, judul: r.title, jenis: r.kind, nilai: r.result?.score, perlu_dicek: r.kembar ? 'Nama sama dari perangkat lain' : '', waktu: r.created_at }))));
       z.tambah('jawaban-murid', String(x.label || x.id), '.json', JSON.stringify(rows, null, 1));
       if (Number(x.results) > rows.length) gagal.push(`Sebagian jawaban murid ${x.label || ''} (hanya ${rows.length} terbaru dari ${x.results})`);

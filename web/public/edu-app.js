@@ -107,7 +107,12 @@
     });
     sheet.append(box);
     sheet.addEventListener('click', function (e) { if (e.target === sheet) tutup(); });
-    sheet.addEventListener('keydown', function (e) { if (e.key === 'Escape') tutup(); });
+    sheet.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { tutup(); return; }
+      if (e.key !== 'Tab') return;
+      var fs = sheet.querySelectorAll('button,a[href]'), awal = fs[0], akhir = fs[fs.length - 1], di = D.activeElement;
+      if (e.shiftKey ? di === awal || !sheet.contains(di) : di === akhir || !sheet.contains(di)) { e.preventDefault(); (e.shiftKey ? akhir : awal).focus(); }
+    });
     D.body.append(sheet);
     btn.setAttribute('aria-expanded', 'true');
     x.focus();

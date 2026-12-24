@@ -39,7 +39,7 @@ export const DeepLearningAnalyzerModal: React.FC<DeepLearningAnalyzerModalProps>
   const l3Hots = masterList.filter(m => m.levelKognitif === 'L3 (HOTS)').length;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overscroll-contain bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overscroll-contain bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-labelledby="analitik-judul">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl border border-slate-200 overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Header */}
         <div className="px-6 py-4 bg-obsidian text-white flex items-center justify-between">
@@ -49,7 +49,7 @@ export const DeepLearningAnalyzerModal: React.FC<DeepLearningAnalyzerModalProps>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base tracking-tight">Distribusi & Analitik Asesmen</h3>
+                <h3 id="analitik-judul" className="font-bold text-base tracking-tight">Distribusi & Analitik Asesmen</h3>
                 <span className="text-[10px] bg-sky text-obsidian font-black px-2 py-0.5 rounded-full">
                   Kemendikdasmen
                 </span>

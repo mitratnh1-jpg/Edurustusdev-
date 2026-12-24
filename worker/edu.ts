@@ -429,11 +429,7 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     const own = await env.DB.prepare('SELECT id FROM edu_collectors WHERE id = ? AND uid = ?').bind(id, uid).first<Row>();
     if (!own) return json({ error: 'notfound', detail: 'Pengumpul tidak ditemukan.' }, 404);
     if (m === 'GET' && seg[2] === 'results') {
-      const par = new URL(req.url).searchParams, ref = clip(par.get('ref'), 100), saring = par.get('semua') === '1' ? "status <> 'void'" : "status NOT IN ('issued', 'void')";
-      const r = await (ref
-        ? env.DB.prepare(`SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at, name_key, token_hash FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND ${saring} ORDER BY created_at DESC LIMIT 3000`).bind(id, ref)
-        : env.DB.prepare(`SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at, name_key, token_hash FROM edu_attempts WHERE collector = ? AND ${saring} ORDER BY created_at DESC LIMIT 3000`).bind(id)).all<Row>();
-      return json({ results: tandaiKembar(r.results || []).map(x => ({ ...x, result: x.result ? JSON.parse(x.result) : null })) });
+      return json(await halamanHasil(env, id, new URL(req.url).searchParams));
     }
     if (m === 'POST' && seg[2] === 'ulang') {
       const d = await readJson(req, 500), at = s(d?.id, 100);
@@ -512,16 +508,27 @@ function cleanAnswers(raw: unknown, keyList: KeyItem[]): Record<string, string[]
 
 const MAKS_SENAMA = 3;
 const sidikPerangkat = async (v: unknown): Promise<string> => typeof v === 'string' && /^[a-z0-9]{24,64}$/.test(v) ? sha256('perangkat|' + v) : '';
-export function tandaiKembar(rows: Row[]): Row[] {
-  const grup = new Map<string, { n: number; alat: Set<string> }>(), kunci = (x: Row) => [x.kind, x.quiz_id, x.name_key].join('\u0000'), selesai = (x: Row) => x.status !== 'issued' && x.status !== 'void';
-  for (const x of rows) if (selesai(x)) {
-    const g = grup.get(kunci(x)) || { n: 0, alat: new Set<string>() };
-    g.n++; g.alat.add(x.kind === 'quiz' ? String(x.token_hash || '').split('.')[1] || '' : String(x.token_hash || '')); grup.set(kunci(x), g);
+const HASIL_BARIS = 500, HASIL_BARIS_RINGKAS = 1000, HASIL_UKURAN = 4_000_000;
+const KEMBAR = `(a.status NOT IN ('issued', 'void') AND (SELECT CASE WHEN a.kind = 'quiz' THEN COUNT(DISTINCT CASE WHEN instr(COALESCE(b.token_hash, ''), '.') > 0 THEN substr(b.token_hash, instr(b.token_hash, '.') + 1) ELSE '' END) ELSE COUNT(*) END
+  FROM edu_attempts b WHERE b.collector = a.collector AND b.quiz_id = a.quiz_id AND b.name_key = a.name_key AND b.kind = a.kind AND b.status NOT IN ('issued', 'void')) > 1)`;
+
+export async function halamanHasil(env: Env, id: string, par: URLSearchParams): Promise<{ results: Row[]; lanjut: string | null }> {
+  const ref = clip(par.get('ref'), 100), ringkas = par.get('ringkas') === '1', dariHal = clip(par.get('dari'), 300), pisah = dariHal.indexOf('|'), waktu = dariHal.slice(0, Math.max(0, pisah)), akhir = dariHal.slice(pisah + 1);
+  const syarat = ['a.collector = ?', par.get('semua') === '1' ? "a.status <> 'void'" : "a.status NOT IN ('issued', 'void')"], isi: unknown[] = [id];
+  if (ref) { syarat.push('a.quiz_id = ?'); isi.push(ref); }
+  if (waktu && akhir) { syarat.push('(a.created_at, a.id) < (?, ?)'); isi.push(waktu, akhir); }
+  const dari = `FROM edu_attempts a WHERE ${syarat.join(' AND ')} ORDER BY a.created_at DESC, a.id DESC LIMIT ?`;
+  let ambil = HASIL_BARIS_RINGKAS;
+  if (!ringkas) {
+    const ukur = (await env.DB.prepare(`SELECT LENGTH(a.result) AS n ${dari}`).bind(...isi, HASIL_BARIS).all<Row>()).results || [];
+    let jumlah = 0; ambil = 0;
+    for (const x of ukur) { jumlah += Number(x.n) || 0; if (ambil && jumlah > HASIL_UKURAN) break; ambil++; }
+    if (!ambil) return { results: [], lanjut: null };
   }
-  return rows.map(({ name_key: _n, token_hash: _t, ...x }) => {
-    const g = selesai(x) ? grup.get(kunci({ ...x, name_key: _n })) : undefined;
-    return g && (x.kind === 'quiz' ? g.alat.size > 1 : g.n > 1) ? { ...x, kembar: true } : x;
-  });
+  const hasil = ringkas ? "CASE WHEN json_valid(a.result) THEN json_object('score', json_extract(a.result, '$.score')) END" : 'a.result';
+  const rows = (await env.DB.prepare(`SELECT a.id, a.kind, a.quiz_id, a.version, a.title, a.name, a.cls, a.num, a.status, ${hasil} AS result, a.created_at, ${KEMBAR} AS kembar ${dari}`).bind(...isi, ambil + 1).all<Row>()).results || [];
+  const lagi = rows.length > ambil, bagian = lagi ? rows.slice(0, ambil) : rows, ujung = bagian[bagian.length - 1];
+  return { results: bagian.map(({ kembar, ...x }) => ({ ...x, result: x.result ? JSON.parse(x.result) : null, ...(kembar ? { kembar: true } : {}) })), lanjut: lagi ? `${ujung.created_at}|${ujung.id}` : null };
 }
 
 const nilaiSah = (v: unknown): number | null => { const n = v == null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(100, n)) * 100) / 100 : null; };

@@ -101,7 +101,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setDropdownOpen(false);
                       onOpenClassManagement();
                     }}
-                    className="w-full py-1.5 px-3 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                    className="w-full py-1.5 px-3 rounded-xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                   >
                     <span>Kelola atau tambah kelas</span>
                   </button>

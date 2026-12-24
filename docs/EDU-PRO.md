@@ -165,7 +165,7 @@ Semua rute guru memakai `Authorization: Bearer <token akun>`. Token diverifikasi
 | `GET/PUT/DELETE /api/edu/docs/:app/:slot` | Cadangan gzip ≤ 1,5 MB; `X-Base-Version` untuk deteksi bentrok (409), `X-Force` untuk menimpa |
 | `GET/POST /api/edu/files`, `DELETE /api/edu/files/:key` | Gambar ≤ 750 KB setelah dikompres, PDF dan MP3 ≤ 5 MB ke R2; disajikan di `/media/edu/<kunci>` (tautan acak, `private, max-age=86400`, `noindex`, `no-referrer`) |
 | `GET/POST /api/edu/collectors` | Pengumpul hasil |
-| `GET /api/edu/collectors/:id/results` | Hasil murid |
+| `GET /api/edu/collectors/:id/results` | Hasil murid, per halaman (lihat "Hasil murid per halaman") |
 | `POST /api/edu/collectors/:id/token`, `POST /api/edu/collectors/:id/active`, `DELETE /api/edu/collectors/:id` | Token admin baru, aktif/nonaktif, hapus |
 | `POST /api/edu/q/:id` (publik) | Endpoint murid untuk kuis dan lembar kerja |
 | `GET/POST /api/edu/pages`, `DELETE /api/edu/pages/:id` | Tautan murid: unggah HTML ≤ 5 MB (`Content-Type: text/html`, `X-App`, `X-Title`, `X-Page` untuk memperbarui), maks. 50 per guru, dihitung dalam kuota penyimpanan |
@@ -339,6 +339,21 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Worksheet: id tautan disimpan di lembar (`ws.page`). Quiz: `localStorage` `edu.quizstudio.pages` per id kuis. Slide materi: `localStorage` `edu.pages.slide` per kunci unit.
 - Pengumpul dibuat otomatis lalu dipakai ulang (`edu.ws.procol`, `edu.quizstudio.procol`). Quiz mendaftarkan kunci jawaban sebelum unggah; bila token admin tidak cocok, token baru diminta lewat `POST /api/edu/collectors/:id/token` lalu dicoba sekali lagi.
 - Halaman berjalan di origin buram (sandbox), jadi `localStorage`/IndexedDB situs tidak bisa diakses dari lembar murid. Kiriman ke `/api/edu/q/:id` tetap jalan karena endpoint itu memakai CORS `*`.
+
+## Hasil murid per halaman
+
+`GET /api/edu/collectors/:id/results` menjawab `{ results, lanjut }`. Satu jawaban memuat paling banyak 500 kiriman atau sekitar 4 MB isi, mana yang lebih dulu tercapai. Jadi pengumpul dengan ribuan kiriman besar tidak lagi dibaca sekaligus oleh server.
+
+| Parameter | Arti |
+| --- | --- |
+| `ref` | Hanya kiriman untuk satu lembar, kuis, atau unit |
+| `dari` | Isi `lanjut` dari jawaban sebelumnya. Kosong berarti halaman pertama |
+| `ringkas=1` | Tanpa isi jawaban, hanya data nilai. Sampai 1.000 kiriman per halaman |
+| `semua=1` | Sertakan kiriman kembar yang ditandai |
+
+- `lanjut` bernilai `null` pada halaman terakhir.
+- Halaman web mengambil semua halaman satu per satu lewat `semuaHasil()` di `web/src/akun/hasil.ts`, dan `load()` di `web/public/edu-cloud.js`. Selama memuat, guru melihat jumlah kiriman yang sudah siap.
+- Penandaan nama kembar dihitung database dari seluruh kiriman, bukan dari satu halaman, sehingga hasilnya tetap sama.
 
 ## Rekap cloud di studio
 

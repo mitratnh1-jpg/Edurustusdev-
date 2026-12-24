@@ -19,7 +19,7 @@ export const JournalSummaryCards: React.FC<JournalSummaryCardsProps> = ({ filter
         <p className="text-2xl font-bold text-slate-950 font-mono mt-0.5">
           {filteredJournals.length}
         </p>
-        <span className="text-[10px] font-bold text-slate-500">pertemuan KBM</span>
+        <span className="text-[10px] font-bold text-slate-600">pertemuan KBM</span>
       </div>
 
       <div className="bg-[#e0f2fe] rounded-2xl p-3 border border-[#e5e0da] shadow-sm">
