@@ -1,3 +1,4 @@
+import { GalatBerkas, pesanBerkas } from '../../lib/berkas';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -135,7 +136,7 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
     const nSoal = data.soalList?.length || 0;
 
     if (nIdentitas + nMaster + nSoal === 0) {
-      throw new Error(
+      throw new GalatBerkas(
         'Tidak ada data yang terbaca. Pakai template dari tab Unduh agar judul kolom dan isiannya sesuai, lalu isi dan unggah lagi.'
       );
     }
@@ -178,12 +179,12 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
         const h = parseTeksTerpadu(teks);
         terapkan({ identitas: h.identitas, masterList: h.masterList, soalList: h.soalList }, file.name, h.peringatan);
       } else if (nama.endsWith('.doc')) {
-        throw new Error('File .doc (Word lama) belum bisa dibaca. Buka di Word, lalu Simpan Sebagai .docx.');
+        throw new GalatBerkas('File .doc (Word lama) belum bisa dibaca. Buka di Word, lalu Simpan Sebagai .docx.');
       } else {
-        throw new Error('Format file belum didukung. Pakai .xlsx, .docx, .md, atau .txt.');
+        throw new GalatBerkas('Format file belum didukung. Pakai .xlsx, .docx, .md, atau .txt.');
       }
     } catch (err: any) {
-      setStatus({ type: 'error', text: 'Gagal membaca file', details: err?.message || 'Terjadi kesalahan saat memproses file.' });
+      setStatus({ type: 'error', text: 'Gagal membaca file', details: pesanBerkas(err, 'Berkas rusak, terpotong, atau bukan berkas Assessment Studio. Simpan ulang dari aplikasi asalnya, lalu coba lagi.') });
     } finally {
       setIsProcessing(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -201,7 +202,7 @@ export const IntegratedUploadModal: React.FC<IntegratedUploadModalProps> = ({
       terapkan({ identitas: h.identitas, masterList: h.masterList, soalList: h.soalList }, 'teks yang ditempel', h.peringatan);
       setTeksTempel('');
     } catch (err: any) {
-      setStatus({ type: 'error', text: 'Teks belum bisa dibaca', details: err?.message });
+      setStatus({ type: 'error', text: 'Teks belum bisa dibaca', details: pesanBerkas(err, 'Periksa lagi teks yang ditempel. Pastikan seluruh jawaban AI ikut tersalin.') });
     }
   };
 

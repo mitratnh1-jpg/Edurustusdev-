@@ -7,6 +7,7 @@ import {
   SchoolIdentity,
   ModulAjarData,
 } from '../types';
+import { GalatBerkas, pesanBerkas } from '../../../lib/berkas';
 import { getLangkahKegiatanAwal, langkahToExcelCell } from './kegiatanAwal';
 import { butirToExcelCell, parseButir } from '../../materi/utils/apersepsiMateri';
 import { CONTOH_LKPD, gabungKolomLkpd, LKPD_KOLOM, lkpdKeKolom, parseLkpd } from '../../materi/utils/lkpd';
@@ -80,6 +81,8 @@ export const RPP_TEMPLATE_WIDTHS: number[] = [8, 28, 45, 45, 35, 35, 16, 8, 8, 1
  * Mengurai isi lembar kerja (array of arrays) menjadi baris CP/ATP/RPP.
  * Dipisahkan dari pembacaan berkas agar bisa diuji tanpa peramban.
  */
+const TANPA_KOLOM = 'Berkas ini tidak memuat kolom rencana pembelajaran. Pakai template Excel dari halaman ini, atau pastikan ada baris judul dengan kolom Elemen, Capaian Pembelajaran, dan Lingkup Materi Pokok.';
+
 export interface DefaultUnggahan {
   fase?: string;
   kelas?: string;
@@ -143,7 +146,7 @@ export function bacaMeta(rows: any[][]): { mapel: string; kelas: string; fase: s
 
 export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = {}): ParsedExcelResult {
   if (!rawAoA || rawAoA.length === 0) {
-    throw new Error('File Excel kosong atau tidak terbaca.');
+    throw new GalatBerkas('Berkas Excel ini kosong. Isi dulu template dari halaman ini, lalu unggah lagi.');
   }
 
   let headerRowIndex = -1;
@@ -254,18 +257,8 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
     }
   }
 
-  // Fallback for default CP layout if no header found
-  if (headerRowIndex === -1) {
-    headerRowIndex = 0;
-    colMap = {
-      no: 0,
-      elemen: 1,
-      cp: 2,
-      materi: 3,
-      jp: 4,
-    };
-    isRppFormat = false;
-  }
+  const kolomInti = ['elemen', 'cp', 'materi', 'tp'].filter((k) => colMap[k] !== undefined);
+  if (headerRowIndex === -1 || kolomInti.length < 2) throw new GalatBerkas(TANPA_KOLOM);
 
   const cpRows: ExcelRawRow[] = [];
   const rppRows: ExcelRppRawRow[] = [];
@@ -418,7 +411,7 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
   }
 
   if (cpRows.length === 0) {
-    throw new Error('Tidak ada data yang dapat diekstrak dari file Excel. Isi minimal kolom Elemen, CP, Lingkup Materi Pokok, dan Alokasi Waktu (JP) pada lembar pertama.');
+    throw new GalatBerkas('Tidak ada data yang dapat diekstrak dari file Excel. Isi minimal kolom Elemen, CP, Lingkup Materi Pokok, dan Alokasi Waktu (JP) pada lembar pertama.');
   }
 
   return {
@@ -458,11 +451,11 @@ export async function parseExcelFile(file: File, defaults: DefaultUnggahan = {})
 
         resolve(parseWorksheetRows(rawAoA, defaults));
       } catch (err: any) {
-        reject(new Error(err.message || 'Gagal memproses file Excel'));
+        reject(new GalatBerkas(pesanBerkas(err, 'Berkas Excel tidak dapat dibaca. Simpan ulang sebagai .xlsx, lalu coba lagi.')));
       }
     };
 
-    reader.onerror = () => reject(new Error('Gagal membaca file dari disk'));
+    reader.onerror = () => reject(new GalatBerkas('Berkas tidak dapat dibaca. Pilih ulang berkasnya.'));
     reader.readAsBinaryString(file);
   });
 }

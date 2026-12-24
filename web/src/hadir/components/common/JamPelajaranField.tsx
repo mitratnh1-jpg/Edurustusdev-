@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { JamPresetManager } from './JamPresetManager';
-import { formatJamPreset, useJamPresets } from '../../utils/jamPresets';
+import { formatJamPreset, tanpaZona, useJamPresets } from '../../utils/jamPresets';
 
 interface JamPelajaranFieldProps {
   label: string;
@@ -27,7 +27,7 @@ export const JamPelajaranField: React.FC<JamPelajaranFieldProps> = ({
   const presets = useJamPresets();
   const [managerOpen, setManagerOpen] = useState(false);
 
-  const matched = value !== '' ? presets.find((p) => formatJamPreset(p) === value) : undefined;
+  const matched = value !== '' ? presets.find((p) => formatJamPreset(p) === tanpaZona(value)) : undefined;
 
   // Nilai lama / hasil ketikan yang tidak cocok dengan preset ditampilkan sebagai teks biasa.
   const [manualMode, setManualMode] = useState(() => value.trim() !== '' && !matched);
@@ -59,7 +59,7 @@ export const JamPelajaranField: React.FC<JamPelajaranFieldProps> = ({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             className={fieldClass}
-            placeholder="Contoh: 07.15 - 09.15 WIB"
+            placeholder="Contoh: 07.15 - 09.15"
           />
           {presets.length > 0 && (
             <button

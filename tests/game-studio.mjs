@@ -351,7 +351,7 @@ ok(j.completed === true && j.result.score === 100, 'perangkat yang sudah selesai
 
 r = await pub('start', { token: linkToken, nama: 'Citra', kelas: '7A', clientKey: 'perangkat-citra-0001', code: 'KELAS7A' });
 j = await r.json();
-const citraToken = j.sessionToken;
+let citraToken = j.sessionToken;
 ok(r.status === 201, 'murid kedua mendapat sesi sendiri');
 r = await pub('start', { token: linkToken, nama: 'Dodi', kelas: '7A', clientKey: 'perangkat-dodi-0001', code: 'KELAS7A' });
 ok(r.status === 409, 'batas jumlah murid per tautan ditegakkan');
@@ -377,6 +377,33 @@ ok(r.status === 404, 'guru lain tidak bisa membuka laporan tautan');
   await prog(citraToken, { type: 'answer', missionId: 'm1', answerIndex: 1, ulang: true, bantuan: { m1: 9 } });
   r = await call(`/api/game/links/${linkId}/report`, { headers: auth(T_PRO) });
   ok((await r.json()).sessions.find(x => x.player_name === 'Citra').jawaban.m1[2] === 3, 'mencoba ulang tidak menulis ke D1');
+}
+
+{
+  const kursi = () => db.prepare('SELECT sessions_count AS n FROM edu_game_links WHERE id = ?').get(linkId).n;
+  const semula = kursi();
+  const lalu = new Date(Date.now() - 1000).toISOString();
+  for (const status of ['running', 'expired']) {
+    db.prepare("UPDATE edu_game_link_sessions SET status = ?, expires_at = ? WHERE link_id = ? AND player_name = 'Citra'").run(status, lalu, linkId);
+    r = await pub('start', { token: linkToken, nama: 'Citra', kelas: '7A', clientKey: 'perangkat-citra-0001', code: 'KELAS7A' });
+    j = await r.json();
+    ok(r.status === 200 && j.resumed === true && j.progress.answered_ids.length === 2 && Date.parse(j.expires_at) > Date.now(), `sesi tugas yang habis waktu (${status}) dilanjutkan dengan jawaban lama`);
+  }
+  citraToken = j.sessionToken;
+  r = await prog(citraToken, { type: 'answer', missionId: 'm1', answerIndex: 1, ulang: true });
+  ok(r.status === 200, 'token sesi lanjutan berlaku');
+  ok(kursi() === semula, 'melanjutkan sesi tidak memakai kursi murid lain');
+}
+
+{
+  const hitungan = t => db.prepare(t).get(U_TRIAL).n, serentak = (path, body) => Promise.all(Array.from({ length: 6 }, () => call(path, { method: 'POST', headers: auth(T_TRIAL), body: JSON.stringify(body) }).then(x => x.status)));
+  db.prepare("UPDATE edu_game_links SET status = 'closed' WHERE uid = ?").run(U_TRIAL);
+  let st = await serentak('/api/game/links', { gameId: trialGameId });
+  ok(st.filter(x => x === 201).length === 1 && hitungan("SELECT COUNT(*) AS n FROM edu_game_links WHERE uid = ? AND status = 'active'") === 1, 'membuat tautan bersamaan tidak melewati batas');
+  st = await serentak('/api/game/games', { ...sampleGamePayload('Serentak'), title: 'Serentak' });
+  const aktif = hitungan("SELECT COUNT(*) AS n FROM edu_games WHERE uid = ? AND status != 'archived'"), kuotaT = await (await call('/api/game/quota', { headers: auth(T_TRIAL) })).json();
+  ok(st.every(x => x === 201 || x === 409) && aktif <= (kuotaT.limits?.games ?? kuotaT.limit?.games ?? 2), `menyimpan game bersamaan tidak melewati batas (${aktif} aktif)`);
+  db.prepare("DELETE FROM edu_games WHERE uid = ? AND title = 'Serentak'").run(U_TRIAL);
 }
 
 const tugasMisi = Array.from({ length: 20 }, (_, i) => ({ id: `k${i + 1}`, title: `Soal ${i + 1}`, kind: 'mcq', prompt: `Soal nomor ${i + 1}?`, options: ['A', 'B', 'C', 'D'], correctIndex: i % 4, points: 100, explanation: `Pembahasan ${i + 1}`, x: 400, y: 520 }));
@@ -454,6 +481,16 @@ db.prepare("INSERT INTO edu_game_sessions (id, game_id, room_id, uid, mode, play
 db.prepare("INSERT INTO edu_game_results (id, game_id, room_id, session_id, uid, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at) VALUES ('r-old', ?, 'rm-old', 's-old', ?, 'class', 'Lama', 100, 200, 1, 0, 1, 1, 60, ?)").run(classGameId, U_CLASS, oldDate);
 
 await gameCleanup(env);
+{
+  const tua = new Date(Date.now() - 40 * 864e5).toISOString(), baru = new Date(Date.now() - 5 * 864e5).toISOString();
+  const isi = db.prepare("INSERT INTO edu_games (id, uid, template_id, title, subject, theme, duration_min, config_json, status, created_at, updated_at) VALUES (?, ?, 'tpl-hutan', 'Arsip', 'Umum', 'hutan', 15, '{}', ?, ?, ?)");
+  isi.run('g-arsip-lama', U_CLASS, 'archived', tua, tua); isi.run('g-arsip-baru', U_CLASS, 'archived', tua, baru); isi.run('g-lama-aktif', U_CLASS, 'published', tua, tua); isi.run('g-arsip-berhasil', U_CLASS, 'archived', tua, tua);
+  db.prepare("INSERT INTO edu_game_links (id, game_id, uid, token_hash, token_hint, title, config_snapshot, status, max_sessions, created_at, expires_at) VALUES ('l-arsip', 'g-arsip-berhasil', ?, 'hash-arsip', 'x', 'Arsip', '{}', 'closed', 5, ?, ?)").run(U_CLASS, tua, tua);
+  await gameCleanup(env);
+  const sisa = db.prepare("SELECT id FROM edu_games WHERE id LIKE 'g-%' ORDER BY id").all().map(x => x.id).join();
+  ok(sisa === 'g-arsip-baru,g-arsip-berhasil,g-lama-aktif', 'game terhapus lebih dari 30 hari dibersihkan, yang masih punya tautan atau hasil murid dipertahankan');
+  db.prepare("DELETE FROM edu_games WHERE id LIKE 'g-%'").run();
+}
 const leftOldRoom = db.prepare("SELECT COUNT(*) AS n FROM edu_game_rooms WHERE id = 'rm-old'").get().n;
 const leftOldPart = db.prepare("SELECT COUNT(*) AS n FROM edu_game_participants WHERE id = 'p-old'").get().n;
 const leftOldSess = db.prepare("SELECT COUNT(*) AS n FROM edu_game_sessions WHERE id = 's-old'").get().n;
@@ -787,8 +824,18 @@ await call(`/api/game/rooms/${kartRoom}/finish`, { method: 'POST', headers: auth
   ok(r.status === 404, 'guru lain tidak bisa membuka laporan ruang lewat id');
   r = await call(`/api/game/rooms/${idRuang}/report`);
   ok(r.status === 401, 'laporan ruang wajib masuk akun');
-  r = await call(`/api/game/rooms/${idRuang}/finish`, { method: 'POST', headers: auth(T_CLASS) });
-  ok(r.status === 404, 'id ruang hanya berlaku untuk laporan');
+  r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: kartGameId, duration_min: 30 }) });
+  const baru = await r.json();
+  r = await call(`/api/game/rooms/${baru.id}/start`, { method: 'POST', headers: auth(T_PRO) });
+  ok(r.status === 404, 'guru lain tidak bisa memulai ruang lewat id');
+  r = await call(`/api/game/rooms/${baru.id}/start`, { method: 'POST', headers: auth(T_CLASS) });
+  ok(r.status === 200 && (await r.json()).status === 'running', 'pemilik memulai ruang lewat id tanpa kode lengkap');
+  r = await call(`/api/game/rooms/${baru.id}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname: 'Tamu', avatar: 'penjelajah' }) });
+  ok(r.status >= 400, 'id ruang tidak dapat dipakai murid untuk masuk');
+  r = await call(`/api/game/rooms/${baru.id}/finish`, { method: 'POST', headers: auth(T_PRO) });
+  ok(r.status === 404, 'guru lain tidak bisa menutup ruang lewat id');
+  r = await call(`/api/game/rooms/${baru.id}/finish`, { method: 'POST', headers: auth(T_CLASS) });
+  ok(r.status === 200 && db.prepare('SELECT status FROM edu_game_rooms WHERE id = ?').get(baru.id).status === 'closed', 'pemilik menutup ruang lewat id tanpa kode lengkap');
 }
 
 r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: sortGameId }) });

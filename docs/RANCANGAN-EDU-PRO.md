@@ -18,7 +18,7 @@ Dokumen ini mencatat apa yang diambil dari kedua PDF rancangan dan apa yang diub
 | 6 | Pembayaran | Transfer Bank Mandiri dengan kode unik. Edu memakai 500–999, SADIRA PRO memakai 1–499, sehingga nominal tidak pernah bentrok. Konfirmasi dari `/admin`. |
 | 7 | Lokasi data | Paket, tagihan, kursi, dan hak akses ada di skema `edu` database cloud, bersama identitas. Cadangan studio, hasil murid, dan berkas ada di D1/R2. |
 | 8 | Sinkron | Tanpa outbox. Worker membaca hak akses langsung dan menembolok 10 menit di D1; konfirmasi admin menghapus tembolok. |
-| 9 | Hadir gratis | 2 kelas. Kelas tanpa batas untuk PRO Guru Complete dan PRO Sekolah. |
+| 9 | Hadir gratis | Semula 2 kelas; sejak migrasi `20270106000000` akun tanpa paket memakai batas PRO Gratis (lihat `EDU-PRO.md`). Kelas tanpa batas untuk PRO Guru Complete dan PRO Sekolah. |
 | 10 | Retensi | Jawaban murid disimpan 180 hari. Masa tenggang 30 hari setelah paket berakhir. Cadangan dan berkas dihapus 120 hari setelah paket berakhir. |
 | 11 | Fitur gratis | Semua studio tetap gratis dan lokal tanpa akun, termasuk Basic Quiz dan Connected Apps Script. PRO hanya menambah cadangan cloud, pengumpul hasil tanpa Apps Script, berkas cloud, dan Hadir tanpa batas. |
 

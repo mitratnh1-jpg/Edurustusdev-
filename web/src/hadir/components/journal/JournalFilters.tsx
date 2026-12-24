@@ -1,11 +1,14 @@
 import React from 'react';
 import { Search } from 'lucide-react';
 import { ClassRoom } from '../../types';
+import { tglPanjang } from '../../../lib/tanggal';
 
 interface JournalFiltersProps {
   classes: ClassRoom[];
   filterClass: string;
   onFilterClassChange: (value: string) => void;
+  pilihanBulan: string[];
+  pilihanSemester: string[];
   filterMonth: string;
   onFilterMonthChange: (value: string) => void;
   filterSemester: string;
@@ -14,10 +17,14 @@ interface JournalFiltersProps {
   onSearchChange: (value: string) => void;
 }
 
+const namaBulan = (b: string) => tglPanjang(`${b}-01`).slice(2);
+
 export const JournalFilters: React.FC<JournalFiltersProps> = ({
   classes,
   filterClass,
   onFilterClassChange,
+  pilihanBulan,
+  pilihanSemester,
   filterMonth,
   onFilterMonthChange,
   filterSemester,
@@ -37,7 +44,9 @@ export const JournalFilters: React.FC<JournalFiltersProps> = ({
         >
           <option value="Semua">Semua Kelas</option>
           {classes.map((c) => (
-            <option key={c.id} value={c.nama}>{c.nama}</option>
+            <option key={c.id} value={c.id}>
+              {c.nama}{classes.some((x) => x.id !== c.id && x.nama === c.nama) ? ` (${c.mapel})` : ''}
+            </option>
           ))}
         </select>
       </div>
@@ -52,9 +61,9 @@ export const JournalFilters: React.FC<JournalFiltersProps> = ({
           className="w-full px-3 py-1.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold text-slate-900 focus:outline-none"
         >
           <option value="Semua">Semua Bulan</option>
-          <option value="10">Oktober 2026</option>
-          <option value="09">September 2026</option>
-          <option value="08">Agustus 2026</option>
+          {pilihanBulan.map((b) => (
+            <option key={b} value={b}>{namaBulan(b)}</option>
+          ))}
         </select>
       </div>
 
@@ -68,8 +77,9 @@ export const JournalFilters: React.FC<JournalFiltersProps> = ({
           className="w-full px-3 py-1.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold text-slate-900 focus:outline-none"
         >
           <option value="Semua">Semua Semester</option>
-          <option value="2026/2027 (Ganjil)">2026/2027 (Ganjil)</option>
-          <option value="2026/2027 (Genap)">2026/2027 (Genap)</option>
+          {pilihanSemester.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
         </select>
       </div>
 

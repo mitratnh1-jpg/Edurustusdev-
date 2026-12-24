@@ -6,21 +6,26 @@ import { formatJamPreset, getJamPresets } from '../../utils/jamPresets';
 import { hariIniIso } from '../../../lib/tanggal';
 import { HARI, berikutnya, rentang, saranUntuk } from '../../../lib/jadwal';
 import { useJadwal } from '../../hooks/useJadwal';
+import { useSimpanForm } from '../../hooks/useSimpanForm';
+import { nomorBerikutnya } from '../../services/journalSync';
 
 interface NewJournalModalProps {
+  journals: JournalEntry[];
   classes: ClassRoom[];
   teacher: TeacherProfile;
   onClose: () => void;
-  onAddJournal: (entry: Omit<JournalEntry, 'id'>) => void;
+  onAddJournal: (entry: Omit<JournalEntry, 'id'>) => unknown;
 }
 
 /** Formulir "Catat Agenda Baru"; state formulir lokal dan di-reset tiap modal dibuka. */
-export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teacher, onClose, onAddJournal }) => {
+export const NewJournalModal: React.FC<NewJournalModalProps> = ({ journals, classes, teacher, onClose, onAddJournal }) => {
+  const { sibuk, simpan } = useSimpanForm(onClose);
   const [newTanggal, setNewTanggal] = useState(hariIniIso());
   const { jadwal } = useJadwal();
-  const [newClassId, setNewClassId] = useState(() => { const b = berikutnya(jadwal); return (b?.classId && classes.some((c) => c.id === b.classId) ? b.classId : classes[0]?.id) || 'class-1'; });
-  const [newMapel, setNewMapel] = useState(classes[0]?.mapel || '');
-  const [newPertemuan, setNewPertemuan] = useState<number>(1);
+  const [newClassId, setNewClassId] = useState(() => { const b = berikutnya(jadwal); return (b?.classId && classes.some((c) => c.id === b.classId) ? b.classId : classes[0]?.id) || ''; });
+  const [newMapel, setNewMapel] = useState(() => classes.find((c) => c.id === newClassId)?.mapel || '');
+  const [nomorDiisi, setNomorDiisi] = useState<number | null>(null);
+  const newPertemuan = nomorDiisi ?? nomorBerikutnya(journals, newClassId, newMapel);
   const [newJam, setNewJam] = useState(
     () => (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || ''
   );
@@ -44,12 +49,13 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
     if (!newMateri.trim()) return;
 
     const targetClass = classes.find((c) => c.id === newClassId);
-    const className = targetClass?.nama || 'X TO 4';
+    if (!targetClass) return;
+    const className = targetClass.nama;
     const combinedMateriKegiatan = newKegiatan.trim()
       ? `${newMateri.trim()} — ${newKegiatan.trim()}`
       : newMateri.trim();
 
-    onAddJournal({
+    void simpan(() => onAddJournal({
       tanggal: newTanggal,
       pendidik: teacher.name,
       mapel: newMapel,
@@ -60,11 +66,9 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
       materiKegiatan: combinedMateriKegiatan,
       materi: newMateri.trim(),
       kegiatan: newKegiatan.trim(),
-      absensiCatatan: newCatatanAbsen.trim() || 'Nihil / Seluruh murid hadir tertib.',
-      semester: `${targetClass?.tahunAjaran || '2026/2027'} (${targetClass?.semester || 'Ganjil'})`,
-    });
-
-    onClose();
+      absensiCatatan: newCatatanAbsen.trim(),
+      semester: `${targetClass.tahunAjaran} (${targetClass.semester})`,
+    }));
   };
 
   return (
@@ -86,7 +90,9 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
           </div>
           <button
             onClick={() => onClose()}
-            className="p-1.5 rounded-xl bg-[#fee2e2] border border-[#e5e0da] text-rose-900 cursor-pointer"
+            type="button"
+            aria-label="Tutup"
+            className="p-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -116,6 +122,7 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
                 onChange={(e) => {
                   setNewClassId(e.target.value);
                   disentuh.current = false;
+                  setNomorDiisi(null);
                   const target = classes.find((c) => c.id === e.target.value);
                   if (target) setNewMapel(target.mapel);
                 }}
@@ -138,7 +145,7 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
                 min={1}
                 required
                 value={newPertemuan}
-                onChange={(e) => setNewPertemuan(Math.max(1, parseInt(e.target.value) || 1))}
+                onChange={(e) => setNomorDiisi(Math.max(1, parseInt(e.target.value) || 1))}
                 className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
                 placeholder="Contoh: 1"
               />
@@ -179,20 +186,20 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
               value={newMateri}
               onChange={(e) => setNewMateri(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
-              placeholder="Contoh: Prosedur Keselamatan Kerja & Pengoperasian Alat Praktik"
+              placeholder="Contoh: Teks prosedur, bagian 2"
             />
           </div>
 
           <div>
             <label className="block font-bold text-slate-800 mb-1">
-              Kegiatan Pembelajaran & Praktikum
+              Kegiatan Pembelajaran
             </label>
             <textarea
               rows={2}
               value={newKegiatan}
               onChange={(e) => setNewKegiatan(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none resize-none font-medium"
-              placeholder="Contoh: Demonstrasi interaktif, simulasi praktik kelompok, dan evaluasi formatif mandiri..."
+              placeholder="Contoh: Penjelasan singkat, diskusi kelompok, lalu latihan soal"
             />
           </div>
 
@@ -205,7 +212,7 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
               value={newCatatanAbsen}
               onChange={(e) => setNewCatatanAbsen(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none font-medium"
-              placeholder="Contoh: Hadir lengkap 100% atau 1 murid izin"
+              placeholder="Boleh dikosongkan, contoh: 1 murid izin"
             />
           </div>
 
@@ -219,10 +226,11 @@ export const NewJournalModal: React.FC<NewJournalModalProps> = ({ classes, teach
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer flex items-center gap-1.5"
+              disabled={sibuk}
+              className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
-              <span>Simpan Agenda</span>
+              <span>{sibuk ? 'Menyimpan...' : 'Simpan Agenda'}</span>
             </button>
           </div>
         </form>

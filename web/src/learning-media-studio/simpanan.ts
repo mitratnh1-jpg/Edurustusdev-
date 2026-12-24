@@ -8,6 +8,10 @@ export const KUNCI_LMS = 'edu.lms.v1';
 /** Kunci unit untuk riwayat revisi slide (slideRiwayat) agar tidak bertabrakan dengan unit Lesson Planner. */
 export const KUNCI_REVISI_LMS = 'lms-deck';
 
+export const kunciMateri = (d: { kid?: string } | null | undefined): string => d?.kid || KUNCI_REVISI_LMS;
+export const kidBaru = (): string => `lms-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const KID = /^lms-[a-z0-9]{6,30}$/;
+
 export type JalurAwal = 'ai' | 'tulis' | 'contoh';
 
 /** Jalur penerima nilai murid. Bentuknya sengaja sama dengan pengaturan kuis Lesson Planner agar KirimNilaiPanel dan kirimDariQuiz dipakai apa adanya. */
@@ -30,6 +34,7 @@ export interface DataStudio {
   /** Jalur yang dipilih di layar awal; 'ai' membuat panel AI langsung terbuka. */
   jalur: JalurAwal;
   kirim: DataKirim;
+  kid?: string;
 }
 
 const teks = (v: unknown, maks: number): string => (typeof v === 'string' ? v.slice(0, maks) : '');
@@ -46,7 +51,7 @@ export function bacaDataStudio(mentah: string | null): DataStudio | null {
     const jalur: JalurAwal = d.jalur === 'ai' || d.jalur === 'contoh' ? d.jalur : 'tulis';
     const k = (d.kirim && typeof d.kirim === 'object' ? d.kirim : {}) as Partial<DataKirim>;
     const kirim: DataKirim = { namaGuru: teks(k.namaGuru, 80), waGuru: teks(k.waGuru, 30), waGrup: teks(k.waGrup, 120), emailGuru: teks(k.emailGuru, 120), appScriptUrl: teks(k.appScriptUrl, 300) };
-    return { v: 1, judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), slides, opsi: { ...DECK_AWAL, ...(d.opsi && typeof d.opsi === 'object' ? d.opsi : {}) }, jalur, kirim };
+    return { v: 1, judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), slides, opsi: { ...DECK_AWAL, ...(d.opsi && typeof d.opsi === 'object' ? d.opsi : {}) }, jalur, kirim, ...(KID.test(String(d.kid || '')) ? { kid: String(d.kid) } : {}) };
   } catch { return null; }
 }
 
@@ -87,13 +92,13 @@ export function ambilTemplateSlide(): TemplateSlide | null {
 
 export function dataDariTemplate(t: TemplateSlide): DataStudio {
   const slides = rapikanSemua(drafDariTeksKaya(t.teks).draf).map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi }));
-  return { v: 1, judul: t.judul || 'Media pembelajaran', mapel: t.mapel, kelas: t.kelas, slides, opsi: DECK_AWAL, jalur: 'tulis', kirim: KIRIM_DATA_KOSONG };
+  return { v: 1, judul: t.judul || 'Media pembelajaran', mapel: t.mapel, kelas: t.kelas, slides, opsi: DECK_AWAL, jalur: 'tulis', kirim: KIRIM_DATA_KOSONG, kid: kidBaru() };
 }
 
 export type Identitas = { judul: string; mapel: string; kelas: string };
 
 const keData = (slides: Slide[], m: Identitas): DataStudio | null => slides.length
-  ? { v: 1, judul: m.judul.trim().slice(0, 120) || 'Media pembelajaran', mapel: m.mapel.trim().slice(0, 80), kelas: m.kelas.trim().slice(0, 30), slides, opsi: DECK_AWAL, jalur: 'tulis', kirim: KIRIM_DATA_KOSONG }
+  ? { v: 1, judul: m.judul.trim().slice(0, 120) || 'Media pembelajaran', mapel: m.mapel.trim().slice(0, 80), kelas: m.kelas.trim().slice(0, 30), slides, opsi: DECK_AWAL, jalur: 'tulis', kirim: KIRIM_DATA_KOSONG, kid: kidBaru() }
   : null;
 
 export function dataDariBaris(baris: unknown[][], m: Identitas): DataStudio | null {

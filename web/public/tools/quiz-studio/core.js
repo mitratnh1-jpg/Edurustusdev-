@@ -224,8 +224,8 @@
     var errors = [];
     if (!d || typeof d !== 'object') return { error: 'Berkas bukan kuis yang valid.' };
     if (Array.isArray(d.questions) && !d.schema_version) return { quiz: QS.fromV1(d), migrated: 'v1' };
-    if (d.schema_version !== 2) { if (d.schema_version > 2) return { error: 'Versi schema ' + d.schema_version + ' belum didukung oleh Quiz Studio ini.' }; return { error: 'Berkas tidak memiliki schema_version 2.' }; }
-    if (!d.quiz || typeof d.quiz !== 'object' || !Array.isArray(d.questions)) return { error: 'Struktur kuis tidak lengkap (quiz / questions).' };
+    if (d.schema_version !== 2) { if (d.schema_version > 2) return { error: 'Berkas ini dibuat dengan Quiz Studio versi lebih baru. Muat ulang halaman, lalu coba lagi.' }; return { error: 'Berkas ini bukan kuis dari Quiz Studio. Pilih berkas hasil Ekspor JSON atau Cadangkan semua.' }; }
+    if (!d.quiz || typeof d.quiz !== 'object' || !Array.isArray(d.questions)) return { error: 'Isi berkas kuis ini tidak lengkap. Ekspor ulang dari Quiz Studio, lalu coba lagi.' };
     var base = QS.blankQuiz(), m = d.quiz, s = QS.defaultSettings();
     var q = base.quiz;
     q.id = str(m.id, 80) || q.id; q.title = str(m.title, 120); q.subject = str(m.subject, 80); q.class_label = str(m.class_label, 60); q.school = str(m.school, 120); q.fase = str(m.fase, 1); q.cp = str(m.cp, 4000); q.version = Math.max(1, parseInt(m.version, 10) || 1); q.registered_hash = str(m.registered_hash, 20);
@@ -467,31 +467,37 @@
   // ---------- Pembaca ZIP/DOCX/XLSX minimal (tanpa pustaka; memakai DecompressionStream bawaan peramban) ----------
   function u16(b, o) { return b[o] | (b[o + 1] << 8); }
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function galat(m) { var e = new Error(m); e.guru = true; return e; }
+  QS.pesanImpor = function (e) {
+    if (e && e.guru) return e.message;
+    if (typeof console !== 'undefined') console.warn('impor kuis', e);
+    return 'Berkas tidak dapat dibaca. Mungkin berkasnya rusak atau terpotong. Simpan ulang dari aplikasi asalnya, lalu coba lagi.';
+  };
   QS.unzip = function (buf) {
     var b = new Uint8Array(buf), eocd = -1, i;
     for (i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (u32(b, i) === 0x06054b50) { eocd = i; break; }
-    if (eocd < 0) return Promise.reject(new Error('Bukan berkas ZIP/Office yang valid.'));
+    if (eocd < 0) return Promise.reject(galat('Berkas ini bukan Word (.docx) atau Excel (.xlsx) yang utuh. Buka di Word atau Excel, simpan ulang, lalu coba lagi.'));
     var n = u16(b, eocd + 10), off = u32(b, eocd + 16), files = {}, total = 0;
     for (i = 0; i < n; i++) {
       if (u32(b, off) !== 0x02014b50) break;
       var method = u16(b, off + 10), csz = u32(b, off + 20), usz = u32(b, off + 24), nl = u16(b, off + 28), el = u16(b, off + 30), cl = u16(b, off + 32), lo = u32(b, off + 42);
       var name = new TextDecoder().decode(b.subarray(off + 46, off + 46 + nl)); off += 46 + nl + el + cl;
       if (!/^(word\/document\.xml|xl\/sharedStrings\.xml|xl\/worksheets\/sheet\d+\.xml|xl\/workbook\.xml)$/.test(name)) continue;
-      total += usz; if (usz > 20e6 || total > 40e6) return Promise.reject(new Error('Berkas terlalu besar setelah diekstrak.'));
+      total += usz; if (usz > 20e6 || total > 40e6) return Promise.reject(galat('Isi berkas terlalu besar. Kurangi gambar di dalamnya, atau bagi menjadi beberapa berkas.'));
       var ds = lo + 30 + u16(b, lo + 26) + u16(b, lo + 28); files[name] = { method: method, data: b.subarray(ds, ds + csz) };
     }
     var names = Object.keys(files), out = {};
     return Promise.all(names.map(function (nm) {
       var f = files[nm];
       if (f.method === 0) { out[nm] = new TextDecoder().decode(f.data); return; }
-      if (f.method !== 8) throw new Error('Metode kompresi tidak didukung.');
+      if (f.method !== 8) throw galat('Berkas ini disimpan dengan cara yang tidak didukung. Simpan ulang dari Word atau Excel.');
       var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(f.data); w.close();
       return new Response(ds.readable).arrayBuffer().then(function (ab) { out[nm] = new TextDecoder().decode(ab); });
     })).then(function () { return out; });
   };
   function unxml(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, function (_, d) { return String.fromCodePoint(+d); }).replace(/&#x([0-9a-f]+);/gi, function (_, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/&amp;/g, '&'); }
   QS.docxToText = function (files) {
-    var xml = files['word/document.xml']; if (!xml) throw new Error('word/document.xml tidak ditemukan.');
+    var xml = files['word/document.xml']; if (!xml) throw galat('Berkas ini bukan dokumen Word. Simpan ulang sebagai .docx.');
     var paras = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || [];
     return paras.map(function (p) {
       var t = p.replace(/<w:tab\/>/g, '\t').replace(/<w:br[^>]*\/>/g, '\n').replace(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>/g, function (_, x) { return '\u0001' + x + '\u0002'; }).replace(/<[^>]+>/g, '');
@@ -503,7 +509,7 @@
     var ss = [], sx = files['xl/sharedStrings.xml'];
     if (sx) (sx.match(/<si>[\s\S]*?<\/si>/g) || []).forEach(function (si) { ss.push(unxml((si.match(/<t(?: [^>]*)?>[\s\S]*?<\/t>/g) || []).map(function (t) { return t.replace(/<[^>]+>/g, ''); }).join(''))); });
     var sheets = Object.keys(files).filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); }).sort(function (a, b) { return parseInt(a.replace(/\D/g, ''), 10) - parseInt(b.replace(/\D/g, ''), 10); });
-    if (!sheets.length) throw new Error('Lembar kerja tidak ditemukan.');
+    if (!sheets.length) throw galat('Berkas ini tidak memuat lembar Excel. Simpan ulang sebagai .xlsx.');
     var rows = [];
     (files[sheets[0]].match(/<row[ >][\s\S]*?<\/row>/g) || []).forEach(function (r) {
       var row = [];
@@ -521,15 +527,15 @@
   // Titik masuk impor: File -> {title, questions, warnings, format}
   QS.importFile = function (file) {
     var name = (file.name || '').toLowerCase(), ext = name.split('.').pop();
-    if (file.size > 10e6) return Promise.reject(new Error('Berkas lebih dari 10 MB.'));
+    if (file.size > 10e6) return Promise.reject(galat('Berkas lebih dari 10 MB.'));
     function fin(r, fmt) { r.format = fmt; return r; }
-    if (ext === 'json') return file.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error('JSON tidak dapat dibaca: ' + e.message); } var n = QS.normalize(d); if (n.error) throw new Error(n.error); return { title: n.quiz.quiz.title, questions: n.quiz.questions, warnings: n.warnings || [], format: 'JSON', whole: n.quiz }; });
+    if (ext === 'json') return file.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw galat('Berkas ini rusak atau terpotong. Ekspor ulang dari Quiz Studio, lalu coba lagi.'); } if (d && d.backup === true && Array.isArray(d.quizzes)) { var isi = d.quizzes.slice(0, 1000).map(function (x) { try { return QS.normalize(x).quiz || null; } catch (e) { return null; } }).filter(Boolean); if (!isi.length) throw galat('Cadangan ini tidak memuat kuis.'); return { format: 'Cadangan', backup: isi, dilewati: d.quizzes.length - isi.length, questions: [], warnings: [] }; } var n = QS.normalize(d); if (n.error) throw galat(n.error); return { title: n.quiz.quiz.title, questions: n.quiz.questions, warnings: n.warnings || [], format: 'JSON', whole: n.quiz }; });
     if (ext === 'csv') return file.text().then(function (t) { var r = QS.rowsToQuestions(QS.parseCSV(t)); return fin(r, 'CSV'); });
     if (ext === 'txt' || ext === 'md' || ext === 'markdown') return file.text().then(function (t) { return fin(QS.parseMarkdown(t), ext === 'txt' ? 'TXT' : 'Markdown'); });
     if (ext === 'docx') return file.arrayBuffer().then(QS.unzip).then(function (f) { var r = QS.parseMarkdown(QS.docxToText(f)); r.warnings.unshift('DOCX dibaca sebagai paragraf teks; tabel dan gambar tidak diimpor.'); return fin(r, 'DOCX'); });
     if (ext === 'xlsx') return file.arrayBuffer().then(QS.unzip).then(function (f) { return fin(QS.rowsToQuestions(QS.xlsxToRows(f)), 'XLSX'); });
-    if (ext === 'pdf') return Promise.reject(new Error('Impor PDF belum tersedia di versi ini. Salin teks dari PDF lalu tempel pada tab Markdown, atau simpan sebagai DOCX/TXT. PDF hasil pindai membutuhkan OCR.'));
-    return Promise.reject(new Error('Format .' + ext + ' tidak didukung. Gunakan DOCX, XLSX, CSV, TXT, Markdown, atau JSON.'));
+    if (ext === 'pdf') return Promise.reject(galat('Impor PDF belum tersedia di versi ini. Salin teks dari PDF lalu tempel pada tab Markdown, atau simpan sebagai DOCX/TXT. PDF hasil pindai membutuhkan OCR.'));
+    return Promise.reject(galat('Format .' + ext + ' tidak didukung. Gunakan DOCX, XLSX, CSV, TXT, Markdown, atau JSON.'));
   };
 
   // ---------- Laporan ----------

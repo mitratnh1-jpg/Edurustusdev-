@@ -34,7 +34,7 @@ metrics,
  *${schoolName}*
  Kelas: ${activeClass ? `${activeClass.nama} | ${activeClass.mapel}` : '-'}
  Tanggal: ${activeSession ? tglPanjang(activeSession.tanggal, true) : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
- Materi: ${activeSession?.materi || 'Kurikulum Merdeka'}
+ Materi: ${activeSession?.materi || '-'}
 ━━━━━━━━━━━━━━━━━━
 📊 *Statistik Kehadiran:*
 • Total Murid: ${classStudents.length}
@@ -53,7 +53,7 @@ absentList.length > 0
 }
 
 ━━━━━━━━━━━━━━━━━━
-_Laporan resmi dibuat via Sistem Kurikulum Merdeka Hadir (Tersinkronisasi Otomatis ke Agenda Mengajar)._`;
+_Dibuat dengan Hadir, edu.rutusdev.com_`;
   return text;
 }
 

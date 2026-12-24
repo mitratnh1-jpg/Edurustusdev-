@@ -106,12 +106,27 @@ function Hasil({ c }: { c: Col }) {
   const [err, setErr] = useState('');
   const [judul, setJudul] = useState('');
   const [kls, setKls] = useState('');
-  useEffect(() => { apiJson<{ results: Res[] }>(`collectors/${c.id}/results`).then(d => setAll(d.results)).catch(e => setErr(e.message)); }, [c.id]);
+  const [buka, setBuka] = useState('');
+  const [kabar, setKabar] = useState('');
+  const [mandek, setMandek] = useState<Res[]>([]);
+  useEffect(() => { apiJson<{ results: Res[] }>(`collectors/${c.id}/results?semua=1`).then(d => { setAll(d.results.filter(r => r.status !== 'issued')); setMandek(d.results.filter(r => r.status === 'issued')); }).catch(e => setErr(e.message)); }, [c.id]);
+  const ulang = async (r: Res) => {
+    const mulai = r.status === 'issued';
+    if (!confirm(mulai ? `Beri ${r.name} kesempatan memulai kuis lagi? Pengerjaan yang belum dikirim di perangkatnya tidak bisa dikumpulkan lagi.` : `Beri ${r.name} kesempatan mengerjakan lagi? Nilai yang sekarang tidak dihitung lagi dan hilang dari daftar ini. Unduh CSV dulu bila masih diperlukan.`)) return;
+    setBuka(r.id); setKabar('');
+    try {
+      await apiJson(`collectors/${c.id}/ulang`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id }) });
+      setAll(a => a && a.filter(x => x.id !== r.id)); setMandek(a => a.filter(x => x.id !== r.id));
+      setKabar(`${r.name} sudah bisa mengerjakan lagi lewat tautan yang sama.`);
+    } catch (e) { setKabar(e instanceof Error ? e.message : String(e)); }
+    setBuka('');
+  };
   const kk = (v: string) => (v || '').trim().toUpperCase().replace(/\s+/g, ' ') || '-';
   const jj = (r: Res) => r.kind + '|' + r.quiz_id;
   const daftarJudul = all ? [...new Map(all.map(r => [jj(r), (r.kind === 'quiz' ? 'Kuis' : r.kind === 'materi' ? 'Materi' : 'Lembar kerja') + ': ' + (r.title || 'Tanpa judul')])).entries()] : [];
   const daftarKelas = all ? [...new Set(all.filter(r => !judul || jj(r) === judul).map(r => kk(r.cls)))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true })) : [];
   const rows = all ? all.filter(r => (!judul || jj(r) === judul) && (!kls || kk(r.cls) === kls)) : null;
+  const belum = mandek.filter(r => (!judul || jj(r) === judul) && (!kls || kk(r.cls) === kls));
   const csv = () => {
     if (!rows || !rows.length) return;
     const head = ['waktu', 'jenis', 'judul', 'nama', 'kelas', 'nomor', 'nilai', 'benar', 'salah', 'kosong', 'menunggu_dinilai', 'status', 'durasi_detik', 'peringatan', 'jawaban'];
@@ -121,7 +136,7 @@ function Hasil({ c }: { c: Col }) {
   };
   if (err) return <p role="alert" className="text-sm text-red-800 mt-3">{err}</p>;
   if (!rows || !all) return <div className="mt-3"><Skeleton /></div>;
-  if (!all.length) return <p className="mt-3 text-sm text-neutral-700">Belum ada kiriman murid.</p>;
+  if (!all.length && !mandek.length) return <p className="mt-3 text-sm text-neutral-700">Belum ada kiriman murid.</p>;
   return (
     <div className="mt-3">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -141,21 +156,37 @@ function Hasil({ c }: { c: Col }) {
         <span className="text-xs text-neutral-600">{rows.length} kiriman ditampilkan. PDF dan Excel per kegiatan ada di Rekap studio.</span>
       </div>
       <div className="mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
-        <table className="w-full text-sm min-w-[560px]">
-          <thead><tr className="text-left rt-label"><th className="py-2 pr-3">Nama</th><th className="pr-3">Kelas</th><th className="pr-3">Judul</th><th className="pr-3">Nilai</th><th className="pr-3">Status</th><th>Waktu</th></tr></thead>
+        <table className="w-full text-sm min-w-[720px]">
+          <thead><tr className="text-left rt-label"><th className="py-2 pr-3">Nama</th><th className="pr-3">Kelas</th><th className="pr-3">Judul</th><th className="pr-3">Nilai</th><th className="pr-3">Status</th><th className="pr-3">Waktu</th><th><span className="sr-only">Tindakan</span></th></tr></thead>
           <tbody className="divide-y divide-[#e5e0da]">
             {rows.slice(0, 300).map(r => (
               <tr key={r.id}>
                 <td className="py-2 pr-3">{r.name}</td><td className="pr-3">{r.cls}</td><td className="pr-3">{r.title}</td>
                 <td className="pr-3 font-semibold">{r.result?.score ?? (r.result?.manual_pending ? 'Dinilai guru' : '-')}</td>
                 <td className="pr-3">{r.kind === 'worksheet' ? 'Lembar kerja' : r.kind === 'materi' ? 'Materi' : r.status.replace('_late', ' (terlambat)').replace('auto_submitted', 'otomatis').replace('submitted', 'terkirim').replace('timeout', 'waktu habis')}</td>
-                <td>{jam(r.created_at)}</td>
+                <td className="pr-3">{jam(r.created_at)}</td>
+                <td><button type="button" className="rt-btn rt-btn-sm rt-btn-danger whitespace-nowrap" disabled={buka === r.id} aria-label={`Beri ${r.name} kesempatan lagi`} onClick={() => ulang(r)}>Beri kesempatan lagi</button></td>
               </tr>
             ))}
           </tbody>
         </table>
         {rows.length > 300 && <p className="mt-2 text-xs text-neutral-600">Tabel menampilkan 300 kiriman terbaru. CSV berisi semuanya ({rows.length}).</p>}
       </div>
+      {kabar && <p role="status" className="mt-2 text-sm text-neutral-800">{kabar}</p>}
+      {belum.length > 0 && (
+        <details className="mt-4 rounded-xl border border-[#e5e0da] bg-[#f4f1ee] p-3">
+          <summary className="cursor-pointer font-semibold">Sudah mulai, belum mengumpulkan ({belum.length})</summary>
+          <p className="mt-2 text-sm text-neutral-700">Murid di daftar ini sudah membuka kuis, tetapi jawabannya belum sampai. Minta mereka membuka tautan yang sama di perangkat yang sama, lalu menekan Lanjutkan. Bila itu tidak bisa, beri kesempatan memulai lagi. Daftar ini menampilkan dua hari terakhir.</p>
+          <ul className="mt-2 divide-y divide-[#e5e0da]">
+            {belum.slice(0, 200).map(r => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span className="min-w-0 break-words"><b>{r.name}</b>{r.cls ? ` · ${r.cls}` : ''} · {r.title} · mulai {jam(r.created_at)}</span>
+                <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" disabled={buka === r.id} aria-label={`Beri ${r.name} kesempatan mulai lagi`} onClick={() => ulang(r)}>Beri kesempatan lagi</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {judul && rows.length > 0 ? <KeHadir key={judul} c={c} rows={rows} title={rows[0].title} /> : <p className="mt-3 text-xs text-neutral-600">Pilih satu kegiatan untuk memasukkan nilainya ke Hadir.</p>}
     </div>
   );

@@ -32,9 +32,9 @@ interface AttendanceViewProps {
   onUpdateRecord: (studentId: string, status: AttendanceStatus, keterangan?: string) => void;
   onSetAllHadir: (session?: AttendanceSession) => void;
   onSaveToCloud: () => void;
-  onCreateNewSession: (customData?: NewSessionInput) => void;
-  onUpdateSession?: (session: AttendanceSession) => void;
-  onDeleteSession?: (sessionId: string) => void;
+  onCreateNewSession: (customData?: NewSessionInput) => unknown;
+  onUpdateSession?: (session: AttendanceSession) => unknown;
+  onDeleteSession?: (sessionId: string) => unknown;
   onDeleteStudent?: (studentId: string) => void;
   onOpenWhatsAppModal: (targetStudent?: Student) => void;
   onOpenClassManagement?: () => void;
@@ -176,6 +176,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       <CreateSessionModal
         activeClass={activeClass}
         nextSessionNumber={nextSessionNumber}
+        sessions={classSessions}
         onClose={() => { setIsCreateModalOpen(false); setAwal(null); }}
         onSubmit={onCreateNewSession}
         awal={awal}
@@ -277,6 +278,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       {isEditSessionModalOpen && onUpdateSession && (
         <EditSessionModal
           session={activeSession}
+          sessions={classSessions}
           onClose={() => setIsEditSessionModalOpen(false)}
           onSubmit={onUpdateSession}
           onDeleteSession={onDeleteSession}

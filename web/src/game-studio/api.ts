@@ -425,14 +425,41 @@ export async function fetchRoomSnapshotApi(code: string): Promise<{
   };
 }
 
-export async function startRoomApi(code: string): Promise<void> {
-  const token = readTeacherToken();
-  await reqJson(`rooms/${encodeURIComponent(code.toUpperCase())}/start`, { method: 'POST' }, token);
+const KODE_RUANG = 'gs.kodeRuang';
+const KODE_UTUH = /^[A-HJ-NP-Z2-9]{8}$/;
+type KodeTersimpan = Record<string, { kode: string; habis: number }>;
+
+function bacaKode(): KodeTersimpan {
+  try {
+    const d = JSON.parse(localStorage.getItem(KODE_RUANG) || '{}') as KodeTersimpan;
+    return Object.fromEntries(Object.entries(d || {}).filter(([, v]) => v && KODE_UTUH.test(String(v.kode)) && Number(v.habis) > Date.now()));
+  } catch { return {}; }
 }
 
-export async function finishRoomApi(code: string): Promise<void> {
+export function simpanKodeRuang(id: string, kode: string, expiresAt: string): void {
+  try { localStorage.setItem(KODE_RUANG, JSON.stringify({ ...bacaKode(), [id]: { kode, habis: Date.parse(expiresAt) || Date.now() + 90 * 60_000 } })); } catch { return; }
+}
+
+export function kodeRuangTersimpan(id: string): string {
+  return bacaKode()[id]?.kode || '';
+}
+
+export function hapusKodeRuang(id: string): void {
+  try {
+    const d = bacaKode();
+    delete d[id];
+    if (Object.keys(d).length) localStorage.setItem(KODE_RUANG, JSON.stringify(d)); else localStorage.removeItem(KODE_RUANG);
+  } catch { return; }
+}
+
+export async function startRoomApi(id: string): Promise<void> {
   const token = readTeacherToken();
-  await reqJson(`rooms/${encodeURIComponent(code.toUpperCase())}/finish`, { method: 'POST' }, token);
+  await reqJson(`rooms/${encodeURIComponent(id)}/start`, { method: 'POST' }, token);
+}
+
+export async function finishRoomApi(id: string): Promise<void> {
+  const token = readTeacherToken();
+  await reqJson(`rooms/${encodeURIComponent(id)}/finish`, { method: 'POST' }, token);
 }
 
 export interface RoomReport {
@@ -454,10 +481,10 @@ export async function roomReportApi(id: string): Promise<RoomReport> {
   };
 }
 
-export async function kickParticipantApi(code: string, participantId: string): Promise<void> {
+export async function kickParticipantApi(id: string, participantId: string): Promise<void> {
   const token = readTeacherToken();
   await reqJson(
-    `rooms/${encodeURIComponent(code.toUpperCase())}/kick`,
+    `rooms/${encodeURIComponent(id)}/kick`,
     { method: 'POST', body: JSON.stringify({ participantId }) },
     token,
   );

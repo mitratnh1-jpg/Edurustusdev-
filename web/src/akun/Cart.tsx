@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addToCart, batasMurid, getCart, newKey, PERIODS, priceOf, rp, rpc, saving, setCart, type CartItem, type Ent, type Me, type Order, type Period, type Plan } from './lib';
+import { addToCart, batasMurid, getCart, ketTahunan, newKey, PERIODS, potonganTahun, priceOf, rp, rpc, saving, setCart, type CartItem, type Ent, type Me, type Order, type Period, type Plan } from './lib';
 import { PlanInfo, SadiraInfo } from './Plans';
 
 export function useCart(): CartItem[] {
@@ -130,12 +130,13 @@ export function CartView({ plans, me, onLogin, onDone }: { plans: Plan[]; me: Me
               </label>
             ) : <span className="text-sm text-neutral-700">{PERIODS.find(x => x.id === i.period)?.label}</span>}
             <div className="flex items-center gap-3 justify-between sm:justify-end">
-              <span className="font-semibold">{rp(priceOf(p, i.period))}</span>
+              <span className="font-semibold">{rp(priceOf(p, i.period))}{potonganTahun(p, i.period) > 0 && <span className="block text-xs font-normal text-neutral-700">Sudah dipotong {rp(potonganTahun(p, i.period))}</span>}</span>
               {step === 'cart' && <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={() => setCart(cart.filter(x => x.plan !== p.code))} aria-label={'Hapus ' + p.name}>Hapus</button>}
             </div>
           </li>
         ))}
       </ul>
+      {rows.some(r => r.i.period === 'year') && <p className="text-sm text-neutral-700">{ketTahunan(plans, me)}</p>}
       {step === 'cart' && hemat && (
         <div className="mt-3 rt-card-sand p-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm min-w-0">

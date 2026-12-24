@@ -99,17 +99,19 @@ Dijual sejak migrasi `20261226000000_edu_harga_persetujuan.sql`:
 
 | Kode | Nama | Bulanan | 3 bulan | 6 bulan | 12 bulan | Guru | Cadangan | Penyimpanan | Kiriman murid/bulan | Hadir |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `guru` | PRO Guru | Rp29.000 | Rp87.000 | Rp174.000 | Rp249.000 (`year_price`) | 1 | 20 | 1 GB | 1.200 | Kelas tanpa batas, maks. 200 murid terdaftar |
-| `school20` | PRO Sekolah 20 | Rp249.000 | Rp747.000 | Rp1.494.000 | Rp2.490.000 | 20 | 20/guru | 1 GB/guru | 1.200/guru | Kelas tanpa batas, maks. 200 murid terdaftar per guru |
+| `guru` | PRO Guru | Rp29.000 | Rp87.000 | Rp174.000 | Rp348.000, pembayaran tahunan pertama Rp319.000 | 1 | 20 | 1 GB | 1.200 | Kelas tanpa batas, maks. 200 murid terdaftar |
+| `school20` | PRO Sekolah 20 | Rp249.000 | Rp747.000 | Rp1.494.000 | Rp2.988.000, pembayaran tahunan pertama Rp2.739.000 | 20 | 20/guru | 1 GB/guru | 1.200/guru | Kelas tanpa batas, maks. 200 murid terdaftar per guru |
 
-- `edu.plans.year_price` (opsional) menimpa rumus 12 bulan = 10 × bulanan; dipakai `edu.plans_json()` dan `edu_checkout`. Mengubah harga bulanan lewat admin tidak mengubah `year_price`.
+- **Harga 12 bulan = 12 × harga bulanan**, sejak migrasi `20270106000000_edu_blokir_diskon_tahun.sql`. Kolom lama `edu.plans.year_price` tidak dibaca lagi, jadi mengubah harga bulanan otomatis mengubah harga tahunan.
+- **Potongan pembayaran tahunan:** bawaan 1 × harga bulanan, **satu kali per akun**. Disimpan di `edu.meta` (`tahun_diskon_bulan` 0–6, `tahun_diskon_sekali` 0/1) dan diubah di `/admin` → Edu PRO → **Produk dan harga** → **Potongan pembayaran 12 bulan**. Potongan dianggap terpakai bila akun punya tagihan tahunan berpotongan yang masih berjalan atau sudah lunas; tagihan yang ditolak, dibatalkan, atau kedaluwarsa mengembalikan haknya. Nilainya dicatat di `edu.order_items.discount`. `edu_checkout` memakai kunci per akun, sehingga dua checkout bersamaan tidak memakai potongan dua kali.
+- `edu.plans_json()` mengembalikan `year_price` (12 ×), `year_first_price`, `year_discount_months`, dan `year_discount_once`. `edu_me` mengembalikan `year_discount_months` milik akun itu (0 bila sudah dipakai). Halaman Akun selalu memakai angka dari server, jadi tetap benar sebelum migrasi dipasang.
 - `edu.plans.students_cap` (opsional) membatasi murid **terdaftar** di Hadir untuk paket berbayar (`edu.paid_students_cap`, dicek trigger `hadir_student_limit` dengan advisory lock). Berbeda dari PRO Gratis, murid yang dihapus membuka slot lagi. Bila salah satu paket aktif yang mencakup Hadir tidak punya batas (misalnya Lisensi PRO Hadir), murid tanpa batas.
 - Paket lama `studio`, `complete`, `school10`, `school30` dinonaktifkan dari katalog (tercatat di `edu.price_log`). Langganan yang sudah berjalan tetap memakai batas paket lamanya sampai berakhir, tetapi tidak bisa dibeli atau diperpanjang lagi.
 
 - Harga ada di tabel `edu.plans`. Ubah lewat `/admin` → Edu PRO → **Produk dan harga** (aksi `plan_update`: wajib alasan, memeriksa harga lama, mencatat sebelum/sesudah di `edu.price_log` dan `edu.audit`, menaikkan versi katalog `edu.meta`). Jangan ubah harga langsung dengan SQL kecuali darurat.
-- Periode 3, 6, dan 12 bulan (12 bulan = `year_price`, atau 10 bulan bila kosong). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
+- Periode 3, 6, dan 12 bulan (12 × bulanan, dikurangi potongan pembayaran tahunan). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
 - SADIRA PRO tetap terpisah: Rp20.000 per sesi antrean rapor (`sadira.price_per_use()`, diubah dari Rp50.000 oleh migrasi `20261223000000_sadira_harga.sql`; tagihan yang sudah dibuat tetap memakai harga lamanya).
-- Tanpa paket, Hadir gratis untuk 2 kelas. Kelas ke-3 ditolak oleh trigger `hadir_class_limit`. Kelas yang sudah ada tidak pernah dihapus.
+- Tanpa paket aktif, Hadir memakai batas PRO Gratis (`edu.batas_gratis`). Paket aktif tanpa Hadir dan masa tenggang tetap maksimal 2 kelas. Kelas yang sudah ada tidak pernah dihapus.
 
 ## Pembayaran (transfer Bank Mandiri)
 
@@ -228,13 +230,30 @@ Penghapusan dibatasi per putaran, jadi D1 tidak terkunci lama.
 - Setelah **Saya sudah transfer**, halaman Akun memanggil `reload(true)` (`/api/edu/me?fresh=1`) sehingga Worker melewati tembolok. Konfirmasi, penolakan, perpanjangan, pencabutan, dan penangguhan admin menghapus tembolok hak akses pengguna terkait.
 - Saat database cloud tidak terjangkau, Worker memakai tembolok hak akses paling lama 60 menit untuk membuka/menyimpan cadangan. Tindakan sensitif (checkout, perubahan paket, pencabutan, penangguhan) langsung ke database dan gagal tertutup.
 
+## Pembayaran atau pengajuan ditolak
+
+- **Ditolak biasa:** akun tetap bisa masuk dan membeli paket. Haknya hanya PRO Gratis. Akun yang pembayarannya ditolak langsung berstatus PRO Gratis (trigger `edu_gratis_setelah_ditolak`, berlaku juga untuk penolakan lama). Akun yang pengajuan PRO Gratis-nya ditolak hanya memakai Hadir dengan batas PRO Gratis, tanpa penyimpanan cloud.
+- **Ditolak karena indikasi kecurangan:** admin mencentang **blokir email** di formulir tolak, atau menekan **Blokir email** di detail pelanggan. Alasan wajib dan tercatat di audit.
+  - Email itu tidak bisa masuk, mendaftar lagi, atau dipakai sebagai email baru akun lain. Variasi titik dan `+tag` Gmail dianggap sama.
+  - Hak akses langsung `none` + `suspended` + `blocked`. Data tidak dihapus.
+  - Yang disimpan di `edu.email_blokir` adalah sidik SHA-256 email dan petunjuk tersamar, bukan emailnya. Sidik tetap ada walaupun akunnya dihapus, supaya blokir tidak bisa dilewati dengan menghapus akun.
+  - Email admin tidak bisa diblokir.
+  - Buka lewat **Email yang diblokir** di panel Edu PRO.
+- Alurnya ada di Worker (`POST /api/admin/edu/aturan`): halaman masuk dikunci dulu, baru dicatat di database. Bila pencatatan gagal, kuncinya dilepas lagi, jadi tidak ada keadaan setengah jadi. RPC `server_edu_aturan` hanya untuk `service_role`.
+- Sesi yang sedang terbuka saat diblokir bisa bertahan sampai tokennya habis (paling lama sekitar satu jam). Selama itu data baru ditolak, dan halaman Akun mengeluarkan pengguna begitu dimuat ulang.
+
+## Ekspor data
+
+Tombol **Unduh ekspor data** membuat satu ZIP di peramban (`web/src/akun/ekspor.ts`, `zip.ts`, tanpa dependensi): tabel Hadir (CSV + JSON, dengan nama kelas dan murid), isi cadangan cloud, jawaban murid, dan berkas unggahan. Bagian yang gagal diambil disebut di layar dan di `TIDAK-LENGKAP.txt` di dalam ZIP. Tidak ada penyimpanan di server. Permintaan baca bertambah satu per cadangan, pengumpul, dan berkas, hanya saat tombol ditekan.
+
 ## Panel admin Edu PRO
 
 1. **Ringkasan bisnis** (`overview.metrics`): pelanggan aktif, kontrak aktif (pemegang × paket), guru ber-PRO, kursi sekolah terpakai/kapasitas/sisa, pelanggan baru 30 hari, pendapatan 30 hari dan bulan berjalan, perpanjangan 30 hari, kontrak berakhir ≤14 hari, tagihan menunggu, akun ditangguhkan.
 2. **Pelanggan dan pengguna:** daftar semua akun dari `server_edu_users` (`POST /api/admin/edu/users`, aksi `list` dengan `q`, `state` ∈ all/pending/trial/paid/ended/rejected/free/suspended/sadira, `page` 0–1000, 50 per halaman; aksi `export` maks. 10.000 baris CSV). Status dihitung `edu.user_state` langsung dari tabel tanpa memanggil `edu.entitlement` per akun. Kolom: email, nama, cara masuk, tanggal daftar, masuk terakhir, status, paket, kelas/murid Hadir, status SADIRA PRO, sesi SADIRA gratis, total bayar, sekolah. Cari email, nama, atau nama sekolah (pola `like` di-escape), buka detail (`user_detail` + pemakaian penyimpanan D1), lalu:
-   - **Perpanjang** guru atau kontrak sekolah (`extend`: paket, hari 1–400, alasan wajib, kunci idempoten).
+   - **Perpanjang** guru atau kontrak sekolah (`extend`: paket, hari 1–400, alasan wajib, kunci idempoten: kunci dibuat saat formulir dibuka dan baru diganti setelah berhasil, jadi menekan ulang sesudah koneksi putus tidak menambah masa aktif dua kali).
    - **Cabut akses** (`revoke`): mengakhiri langganan sekarang; data tidak dihapus, akun masuk masa tenggang lalu retensi.
-   - **Tangguhkan / buka tangguhan** (`suspend`/`unsuspend`, tabel `edu.accounts`): hak akses menjadi `none` + `suspended`, checkout ditolak trigger `edu_orders_guard`, ekspor/unduh cadangan ditolak; data tetap disimpan sesuai retensi.
+   - **Tangguhkan / buka tangguhan** (`suspend`/`unsuspend`, tabel `edu.accounts`): hak akses menjadi `none` + `suspended`, checkout ditolak trigger `edu_orders_guard`, ekspor/unduh cadangan ditolak; data tetap disimpan sesuai retensi. Membuka tangguhan juga membuka blokir email.
+   - **Blokir email** (indikasi kecurangan), lihat bagian di bawah.
    - **Ekspor data pelanggan** (JSON) dan **Ekspor semua (CSV)** (`customers_export`, sel diawali `= + - @` dinetralkan).
 3. **Pembayaran:** verifikasi transfer, tolak dengan alasan, akses pilot (`grant`, alasan wajib).
 4. **Produk dan harga:** ubah harga, kuota, nama, status jual dengan konfirmasi sebelum/sesudah.
@@ -421,6 +440,14 @@ Uji: `npm run test:notif` (Worker) dan `supabase/tests/edu_notif_otomatis.sql` (
 - Hak `truncate`, `references`, dan `trigger` pada tabel `public` dicabut dari `anon` dan `authenticated`.
 - Uji: `npm run test:sql` (`supabase/tests/edu_perbaikan_tagihan.sql`) dan `npm run test:akun:e2e`.
 - Mundur: jalankan ulang definisi `edu.order_json`, `edu.plans_json`, dan `hadir_student_limit` dari migrasi sebelumnya. Tidak ada data yang diubah.
+
+## Ketahanan saat database cloud terganggu
+
+- Token guru tetap diperiksa. Bila daftar kunci belum termuat, server menjawab 503 (coba lagi), bukan 401, sehingga guru tidak tampak keluar.
+- Paket yang terakhir diketahui tetap dipakai: paket berbayar sampai 24 jam, lainnya sampai 1 jam. Sesudahnya server menjawab 503.
+- Cadangan cloud, percobaan kuis, dan sesi Interaksi Kelas memeriksa batas di dalam perintah tulisnya. Dua perangkat yang menyimpan bersamaan: satu berhasil, yang lain diberi tahu ada versi lebih baru.
+- Peta situs menjawab 503 dengan `Retry-After` bila database tidak tersedia.
+- Uji: `npm run test:ketahanan`.
 
 ## Panel Kesehatan server
 

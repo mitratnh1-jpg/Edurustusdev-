@@ -42,6 +42,11 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
    - Soal yang ikut: `[Jajak]`, `[Terbuka]`, `[Curah]`, serta latihan pilihan ganda, isian, uraian, menjodohkan, dan refleksi. Kunci jawaban tidak dikirim ke ponsel murid sebelum guru menampilkannya.
    - Slide dikunci saat sesi dimulai. Bila guru mengedit slide sesudahnya, panel memberi tahu bahwa sesi baru diperlukan.
 
+   - **Kunci kelas:** perangkat baru tidak bisa masuk; murid yang sudah bergabung tetap bisa menyambung lagi.
+   - **Keluarkan** (tab Per murid, merah, dengan konfirmasi): jawaban murid itu terhapus dan perangkatnya tidak bisa masuk lagi ke sesi yang sama.
+   - Kursi murid yang terputus lebih dari satu menit tanpa jawaban dipakai murid lain. Sambungan yang belum memperkenalkan diri diputus setelah 5 detik dan tidak menghabiskan kursi.
+   - Bila ringkasan gagal disimpan saat sesi diakhiri, server mencoba lagi sendiri dan panel memberi tahu guru.
+
 4. **Riwayat sesi langsung**: daftar 30 sesi terakhir. Tiap sesi bisa dibuka ringkasannya, diekspor sebagai CSV (UTF-8, aman dari injeksi rumus spreadsheet), atau dihapus. Riwayat terhapus otomatis setelah 365 hari.
 
 ## Jatah (paket PRO)

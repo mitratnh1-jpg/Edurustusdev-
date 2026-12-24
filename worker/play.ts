@@ -1,4 +1,4 @@
-import { type Env, type Row, json } from './util';
+import { type Env, type Row, json, readText } from './util';
 import { okOrigin } from './app-host';
 import { sadiraCall, sadiraConfig } from './sadira-admin';
 import { eduUser, entitlement, sha256 } from './edu';
@@ -111,7 +111,7 @@ async function rtdn(req: Request, env: Env): Promise<Response> {
   const want = String(env.PLAY_RTDN_TOKEN || ''), got = new URL(req.url).searchParams.get('token') || '';
   if (want.length < 24 || !eq(got, want)) return json({ error: 'unauthorized' }, 401);
   if (!playReady(env)) return off();
-  const t = await req.text(); if (t.length > 20_000) return json({ error: 'size' }, 413);
+  const t = await readText(req, 60_000); if (t === null || t.length > 20_000) return json({ error: 'size' }, 413);
   let n: Row;
   try { const m = JSON.parse(t) as Row; n = JSON.parse(atob(String(m?.message?.data || ''))) as Row; } catch { return new Response(null, { status: 204 }); }
   if (n.packageName !== playPackage(env)) return new Response(null, { status: 204 });
@@ -142,7 +142,7 @@ export async function handlePlay(req: Request, env: Env, p: string): Promise<Res
 
   if (sub === 'intent' && m === 'POST') {
     if (!playReady(env)) return off();
-    const t = await req.text(); if (t.length > 1000) return json({ error: 'size' }, 413);
+    const t = await readText(req, 3_000); if (t === null || t.length > 1000) return json({ error: 'size' }, 413);
     let b: Row; try { b = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
     const product = String(b?.product || '');
     if (!PRODUCT_RE.test(product)) return json({ error: 'invalid', detail: 'Produk tidak valid.' }, 400);
@@ -154,7 +154,7 @@ export async function handlePlay(req: Request, env: Env, p: string): Promise<Res
 
   if (sub === 'verify' && m === 'POST') {
     if (!playReady(env)) return off();
-    const t = await req.text(); if (t.length > 4000) return json({ error: 'size' }, 413);
+    const t = await readText(req, 12_000); if (t === null || t.length > 4000) return json({ error: 'size' }, 413);
     let b: Row; try { b = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
     const token = String(b?.token || ''), product = String(b?.product || ''), intent = String(b?.intent || '');
     if (!TOKEN_RE.test(token) || (product && !PRODUCT_RE.test(product)) || (intent && !INTENT_RE.test(intent))) return json({ error: 'invalid', detail: 'Data pembelian tidak valid.' }, 400);

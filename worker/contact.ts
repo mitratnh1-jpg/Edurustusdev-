@@ -1,7 +1,7 @@
 // Formulir kontak publik: POST /api/public/contact.
 // Lapisan pertahanan: Origin wajib sama → JSON saja + batas ukuran → rate limit per IP → honeypot → validasi allowlist →
 // Turnstile (verifikasi server-side) → batas harian global → INSERT terparameter. Tanpa IP/UA yang disimpan. Tidak ada email keluar.
-import { type Env, json, uuid, nowIso, clientIp, isLocal } from './util';
+import { type Env, json, uuid, nowIso, clientIp, isLocal, readText } from './util';
 import { okOrigin } from './app-host';
 
 export const SERVICES: Record<string, string> = {
@@ -39,7 +39,7 @@ export async function handleContact(req: Request, env: Env, ctx: ExecutionContex
   if (Number(req.headers.get('Content-Length') || 0) > 8_000) return err('size', 413);
   const ip = clientIp(req);
   if (env.RATE_LIMITER_CONTACT && !(await env.RATE_LIMITER_CONTACT.limit({ key: ip })).success) return json({ error: 'rate' }, 429, { 'Retry-After': '60' });
-  const t = await req.text(); if (t.length > 8_000) return err('size', 413);
+  const t = await readText(req, 24_000); if (t === null || t.length > 8_000) return err('size', 413);
   let d: Record<string, unknown>; try { const x = JSON.parse(t); if (!x || typeof x !== 'object' || Array.isArray(x)) throw 0; d = x; } catch { return err('json', 400); }
 
   if (typeof d.website === 'string' && d.website) return json({ ok: true }, 201); // honeypot terisi → pura-pura sukses, tidak disimpan

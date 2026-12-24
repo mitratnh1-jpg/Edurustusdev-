@@ -17,8 +17,8 @@ interface RoomViewProps {
   activePlayersCount?: number;
   teacherAuthed: boolean;
   onCreateRoom: (game: GameRecord, durationMin: number, maxPlayers: number) => void;
-  onSetStatus: (code: string, status: RoomRecord['status']) => void;
-  onKick: (code: string, participantId: string) => void;
+  onSetStatus: (room: RoomRecord, status: RoomRecord['status']) => void;
+  onKick: (room: RoomRecord, participantId: string) => void;
   onOpenJoinDemo: (code: string) => void;
   classQuota?: ClassQuota | null;
 }
@@ -196,7 +196,7 @@ export function RoomView({
         </div>
       ) : (
         <div className="grid lg:grid-cols-3 gap-5">
-          <div className="gs-card p-5 space-y-4">
+          <div className="min-w-0 gs-card p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-xs font-semibold text-[#0369a1]">
@@ -253,17 +253,19 @@ export function RoomView({
                   </button>
                 </div>
               ) : (
-                <p className="text-[11px] text-zinc-600">
-                  Kode penuh hanya ditampilkan saat ruang baru dibuat karena server menyimpan hash kode.
+                <p className="text-xs text-zinc-600">
+                  {activeRoom.status === 'waiting' || activeRoom.status === 'running'
+                    ? 'Kode lengkap hanya ada di perangkat tempat ruang ini dibuat. Dari perangkat ini Anda tetap dapat memulai atau menutup ruang. Untuk mendapat kode baru, tutup ruang ini lalu buat ruang baru.'
+                    : 'Ruang ini sudah selesai, jadi kodenya tidak dipakai lagi.'}
                 </p>
               )}
             </div>
 
             <div className="grid gap-2">
-              {activeRoom.status === 'waiting' && canShareFullCode && (
+              {activeRoom.status === 'waiting' && (
                 <button
                   type="button"
-                  onClick={() => onSetStatus(activeRoom.code, 'running')}
+                  onClick={() => onSetStatus(activeRoom, 'running')}
                   className="gs-btn-primary py-2 text-sm inline-flex items-center justify-center gap-1.5"
                 >
                   <Play className="w-4 h-4" />
@@ -288,10 +290,10 @@ export function RoomView({
                 <Download className="w-4 h-4" />
                 <span>Ekspor Rekap Excel</span>
               </button>
-              {(activeRoom.status === 'waiting' || activeRoom.status === 'running') && canShareFullCode && (
+              {(activeRoom.status === 'waiting' || activeRoom.status === 'running') && (
                 <button
                   type="button"
-                  onClick={() => onSetStatus(activeRoom.code, 'closed')}
+                  onClick={() => onSetStatus(activeRoom, 'closed')}
                   className="gs-btn-danger py-2 text-sm inline-flex items-center justify-center gap-1.5"
                 >
                   <Square className="w-4 h-4" />
@@ -301,7 +303,7 @@ export function RoomView({
             </div>
           </div>
 
-          <div className="lg:col-span-2 gs-card p-5 space-y-4">
+          <div className="lg:col-span-2 min-w-0 gs-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold">Papan Skor & Progres Murid</h3>
@@ -323,7 +325,7 @@ export function RoomView({
                 <table className="w-full text-sm border-collapse">
                   <thead>
                     <tr className="border-b border-[#e5e0da] text-left text-xs text-zinc-600">
-                      <th className="py-2 pr-3">#</th>
+                      <th className="hidden sm:table-cell py-2 pr-3">#</th>
                       <th className="py-2 pr-3">Murid</th>
                       <th className="py-2 pr-3">Progres</th>
                       <th className="py-2 pr-3 text-right">Skor</th>
@@ -336,9 +338,9 @@ export function RoomView({
                       const pct = p.missionsTotal > 0 ? Math.round((p.missionsDone / p.missionsTotal) * 100) : 0;
                       return (
                         <tr key={p.id} className="border-b border-[#e5e0da]/70 last:border-0">
-                          <td className="py-2.5 pr-3 font-mono text-xs">{idx + 1}</td>
+                          <td className="hidden sm:table-cell py-2.5 pr-3 font-mono text-xs">{idx + 1}</td>
                           <td className="py-2.5 pr-3 font-semibold">{p.nickname}</td>
-                          <td className="py-2.5 pr-3 min-w-[140px]">
+                          <td className="py-2.5 pr-3 min-w-20 sm:min-w-[140px]">
                             <div className="flex items-center gap-2">
                               <div className="flex-1 h-2 rounded-full bg-[#e5e0da] overflow-hidden">
                                 <div className="h-full bg-[#0369a1]" style={{ width: `${pct}%` }} />
@@ -351,11 +353,12 @@ export function RoomView({
                             {p.status === 'finished' ? 'Selesai' : 'Aktif'}
                           </td>
                           <td className="py-2.5 text-right">
-                            {canShareFullCode && (
+                            {(activeRoom.status === 'waiting' || activeRoom.status === 'running') && (
                               <button
                                 type="button"
-                                onClick={() => onKick(activeRoom.code, p.id)}
+                                onClick={() => onKick(activeRoom, p.id)}
                                 className="gs-btn-danger px-2 py-1 text-xs inline-flex items-center gap-1"
+                                aria-label={`Keluarkan ${p.nickname}`}
                                 title="Keluarkan murid"
                               >
                                 <UserX className="w-3.5 h-3.5" />

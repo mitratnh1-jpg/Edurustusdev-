@@ -18,6 +18,7 @@ import type {
   ModulAjarData,
   SchoolIdentity,
 } from '../rpp/types';
+import { kunciJudul } from './suntingan';
 import type { MateriState, WorkflowUnit } from './types';
 
 // ---------------------------------------------------------------------------
@@ -26,8 +27,7 @@ import type { MateriState, WorkflowUnit } from './types';
 
 /** Normalisasi judul materi menjadi kunci penyimpanan yang stabil terhadap urutan baris. */
 export function unitKeyOf(judul: string, index: number): string {
-  const k = (judul || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  return k || `unit-${index + 1}`;
+  return kunciJudul(judul, index);
 }
 
 /** Tentukan butir ATP ini milik unit (indeks modul) yang mana. Mengembalikan -1 bila tidak bisa dipastikan. */
@@ -67,7 +67,7 @@ export function buildUnits(
   return modulList.map((modul, index) => ({
     nomor: index + 1,
     index,
-    key: unitKeyOf(modul.judulMateri, index),
+    key: modul.kunci || unitKeyOf(modul.judulMateri, index),
     judul: modul.judulMateri || `Unit ${index + 1}`,
     elemen: modul.elemenTerkait || '',
     jp: modul.alokasiWaktuMateri || '',

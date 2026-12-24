@@ -100,25 +100,16 @@ export interface TeacherProfile {
   jabatan?: string;
 }
 
-/**
- * Hasil Risk Scoring murid (heuristik client-side, bukan model machine learning).
- */
+export type RiskLevel = 'Aman' | 'Rendah' | 'Sedang' | 'Tinggi' | 'Belum ada data';
+
 export interface RiskPrediction {
   studentId: string;
   studentName: string;
   nisn: string;
-  riskScore: number; // 0 to 100
-  riskLevel: 'Aman' | 'Rendah' | 'Sedang' | 'Tinggi';
-  predictedFinalGrade: number;
-  predictedAttendanceRate: number;
-  dropoutRiskPercent: number;
-  remedialRiskPercent: number;
-  featureWeights: {
-    attendanceConsistency: number;
-    formatifMomentum: number;
-    varianceRisk: number;
-    unexcusedAbsencePenalty: number;
-  };
+  riskScore: number;
+  riskLevel: RiskLevel;
+  nilai: number | null;
+  kehadiran: number | null;
   keyFactors: string[];
   suggestedAction: string;
   autoReportDescription: string;

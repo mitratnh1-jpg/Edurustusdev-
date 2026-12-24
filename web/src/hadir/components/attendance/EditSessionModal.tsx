@@ -3,32 +3,37 @@ import { X, Edit2, Calendar, Clock, BookOpen, Layers, Save, RotateCcw, Trash2, C
 import { AttendanceSession } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
 import { tglPanjang } from '../../../lib/tanggal';
+import { useSimpanForm } from '../../hooks/useSimpanForm';
+import { NomorKembar } from './NomorKembar';
 
 interface EditSessionModalProps {
   session: AttendanceSession;
+  sessions: AttendanceSession[];
   onClose: () => void;
-  onSubmit: (updated: AttendanceSession) => void;
-  onDeleteSession?: (sessionId: string) => void;
+  onSubmit: (updated: AttendanceSession) => unknown;
+  onDeleteSession?: (sessionId: string) => unknown;
 }
 
 /** Edit manual sesi absen yang sudah diinput; state formulir diisi dari sesi saat modal dipasang. */
 export const EditSessionModal: React.FC<EditSessionModalProps> = ({
   session: activeSession,
+  sessions,
   onClose,
   onSubmit,
   onDeleteSession,
 }) => {
+  const { sibuk, simpan } = useSimpanForm(onClose);
   const [editPertemuan, setEditPertemuan] = useState<number>(activeSession.pertemuanKe);
   const [editTanggal, setEditTanggal] = useState<string>(activeSession.tanggal);
   const [editMapel, setEditMapel] = useState<string>(activeSession.mapel);
-  const [editJam, setEditJam] = useState<string>(activeSession.jamPelajaran || '07.15 - 09.15 WIB');
+  const [editJam, setEditJam] = useState<string>(activeSession.jamPelajaran || '');
   const [editMateri, setEditMateri] = useState<string>(activeSession.materi || '');
   const [editKegiatan, setEditKegiatan] = useState<string>(activeSession.kegiatan || '');
   const [editCatatan, setEditCatatan] = useState<string>(activeSession.catatan || '');
 
   const handleSubmitEditSession = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({
+    void simpan(() => onSubmit({
       ...activeSession,
       pertemuanKe: editPertemuan,
       tanggal: editTanggal,
@@ -40,8 +45,7 @@ export const EditSessionModal: React.FC<EditSessionModalProps> = ({
         editMateri.trim() && editKegiatan.trim()
           ? `${editMateri.trim()} — ${editKegiatan.trim()}`
           : editMateri.trim() || editCatatan,
-    });
-    onClose();
+    }));
   };
 
   return (
@@ -63,7 +67,9 @@ export const EditSessionModal: React.FC<EditSessionModalProps> = ({
           </div>
           <button
             onClick={() => onClose()}
-            className="p-1.5 rounded-xl bg-[#fee2e2] border border-[#e5e0da] text-rose-900 cursor-pointer"
+            type="button"
+            aria-label="Tutup"
+            className="p-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -120,6 +126,8 @@ export const EditSessionModal: React.FC<EditSessionModalProps> = ({
             />
           </div>
 
+          <NomorKembar sessions={sessions} pertemuanKe={editPertemuan} mapel={editMapel} kecuali={activeSession.id} />
+
           <div>
             <label className="block font-bold text-slate-800 mb-1">
               Materi yang Diajarkan *
@@ -136,32 +144,32 @@ export const EditSessionModal: React.FC<EditSessionModalProps> = ({
 
           <div>
             <label className="block font-bold text-slate-800 mb-1">
-              Kegiatan Pembelajaran & Praktikum
+              Kegiatan Pembelajaran
             </label>
             <textarea
               rows={2}
               value={editKegiatan}
               onChange={(e) => setEditKegiatan(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none resize-none font-medium"
-              placeholder="Uraikan metode, diskusi, atau praktikum..."
+              placeholder="Contoh: Penjelasan singkat, diskusi kelompok, lalu latihan soal"
             />
           </div>
 
-          <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+          <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
             {onDeleteSession && (
               <button
                 type="button"
+                disabled={sibuk}
                 onClick={() => {
                   if (
                     window.confirm(
-                      `Hapus sesi pertemuan Ke-${activeSession.pertemuanKe} (${tglPanjang(activeSession.tanggal)}) beserta riwayat absensinya?`
+                      `Hapus sesi pertemuan Ke-${activeSession.pertemuanKe} (${tglPanjang(activeSession.tanggal)}) beserta presensinya? Agenda otomatisnya ikut dihapus, agenda yang Anda tulis sendiri tetap.`
                     )
                   ) {
-                    onDeleteSession(activeSession.id);
-                    onClose();
+                    void simpan(() => onDeleteSession(activeSession.id));
                   }
                 }}
-                className="px-3 py-2 rounded-xl bg-[#fee2e2] hover:bg-[#fca5a5] text-rose-950 border border-[#e5e0da] font-bold flex items-center gap-1 cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold disabled:opacity-60 flex items-center gap-1 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Hapus Sesi</span>
@@ -178,10 +186,11 @@ export const EditSessionModal: React.FC<EditSessionModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer flex items-center gap-1.5"
+                disabled={sibuk}
+                className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
               >
                 <CheckCircle2 className="w-4 h-4 text-slate-900" />
-                <span>Simpan & Sinkronkan</span>
+                <span>{sibuk ? 'Menyimpan...' : 'Simpan & Sinkronkan'}</span>
               </button>
             </div>
           </div>

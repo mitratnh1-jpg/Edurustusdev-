@@ -6,7 +6,7 @@ import { tglPendek } from '../../../lib/tanggal';
 interface JournalTableProps {
   filteredJournals: JournalEntry[];
   onEdit: (journal: JournalEntry) => void;
-  onDeleteJournal?: (id: string) => void;
+  onDeleteJournal?: (id: string) => unknown;
 }
 
 /** Tabel utama Jurnal Mengajar. */
@@ -14,11 +14,8 @@ export const JournalTable: React.FC<JournalTableProps> = ({ filteredJournals, on
   <div className="bg-white border border-[#e5e0da] rounded-2xl shadow-sm overflow-hidden">
     <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-white">
       <h3 className="text-sm sm:text-base font-bold text-slate-900">
-        Daftar Agenda Pembelajaran Terjadwal ({filteredJournals.length} Pertemuan)
+        Daftar agenda mengajar ({filteredJournals.length} pertemuan)
       </h3>
-      <span className="text-xs font-mono font-bold bg-[#dcfce7] border border-[#e5e0da] px-2.5 py-0.5 rounded-full text-slate-900 shadow-sm">
-        EDIT MANUAL AKTIF
-      </span>
     </div>
 
     <div className="overflow-x-auto">
@@ -29,7 +26,7 @@ export const JournalTable: React.FC<JournalTableProps> = ({ filteredJournals, on
             <th className="py-3 px-3 w-28">TANGGAL</th>
             <th className="py-3 px-3 min-w-[150px] max-w-[200px]">KELAS & SESI</th>
             <th className="py-3 px-3 w-28 whitespace-nowrap">JAM KBM</th>
-            <th className="py-3 px-4 min-w-[280px]">MATERI & KEGIATAN TP MERDEKA</th>
+            <th className="py-3 px-4 min-w-[280px]">MATERI & KEGIATAN</th>
             <th className="py-3 px-4 min-w-[200px]">CATATAN PRESENSI MURID</th>
             <th className="py-3 px-3 min-w-[100px] text-center whitespace-nowrap">AKSI EDIT</th>
           </tr>
@@ -63,7 +60,7 @@ export const JournalTable: React.FC<JournalTableProps> = ({ filteredJournals, on
                 {j.materiKegiatan}
               </td>
               <td className="py-3 px-4 text-slate-600 italic">
-                {j.absensiCatatan}
+                {j.absensiCatatan || '-'}
               </td>
               <td className="py-3 px-3 text-center">
                 <div className="flex items-center justify-center gap-1.5">

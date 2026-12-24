@@ -79,6 +79,22 @@ r = await call('/articles/cara-membuat-kuis/'); t = await r.text();
 ok(r.status===200 && t.includes('&lt;script&gt;') && !t.includes('<script>alert') && !t.includes('href="javascript') && t.includes('"Article"') && t.includes('Coba alatnya'), 'artikel SSR aman XSS + JSON-LD + kartu aplikasi');
 r = await post('/api/admin/articles',{title:'Dup',slug:'cara-membuat-kuis'}); ok(r.status===409, 'slug duplikat → 409');
 r = await post('/api/admin/articles/'+aid,{slug:'cara-bikin-kuis'},'PUT'); ok(r.status===200, 'ubah slug');
+for (const title of [undefined, '', '   ', '\u0000 \u200b'.slice(1, 2), 5, {}, []]) { r = await post('/api/admin/articles',{title,slug:'judul-salah'}); ok(r.status===400, 'judul tidak sah ' + JSON.stringify(title) + ' ditolak dengan 400'); }
+{
+  const buka = async () => (await (await call('/api/admin/articles/'+aid)).json()).updated_at;
+  const versi = await buka(); await new Promise(z => setTimeout(z, 5));
+  r = await post('/api/admin/articles/'+aid,{excerpt:'Dari admin pertama.',versi_dibuka:versi},'PUT'); const d = await r.json();
+  ok(r.status===200 && d.updated_at !== versi && d.updated_at === await buka(), 'simpan mengembalikan versi baru');
+  r = await post('/api/admin/articles/'+aid,{excerpt:'Dari admin kedua.',versi_dibuka:versi},'PUT');
+  ok(r.status===409 && (await r.json()).error==='changed' && (await (await call('/api/admin/articles/'+aid)).json()).excerpt==='Dari admin pertama.', 'simpan dari versi lama ditolak, perubahan rekan tidak hilang');
+  r = await post('/api/admin/articles/'+aid,{excerpt:'Lanjutan.',versi_dibuka:d.updated_at},'PUT'); ok(r.status===200, 'simpan berikutnya dari versi terbaru diterima');
+}
+{
+  const mati = { ...env, DB: { prepare() { throw new Error('D1 mati'); }, async batch() { throw new Error('D1 mati'); } } }, asli = console.error; console.error = () => {};
+  const x = await w.fetch(new Request('http://localhost:8787/sitemap.xml'), mati, ctx); console.error = asli;
+  ok(x.status===503 && x.headers.get('Retry-After')==='300', 'sitemap saat database mati menjawab 503');
+}
+for (const p of ['/media/%E0%A4%A', '/media/%']) { r = await call(p); ok(r.status===404, 'alamat media rusak ' + p + ' menjawab 404'); }
 r = await call('/articles/cara-membuat-kuis/'); ok(r.status===301 && r.headers.get('location').endsWith('/articles/cara-bikin-kuis/'), 'slug lama → 301 ke baru');
 r = await post('/api/admin/articles',{title:'Jadwal',slug:'jadwal',status:'scheduled',published_at:new Date(Date.now()-1000).toISOString()}); ok(r.status===403||r.status===400, 'scheduled masa lalu ditolak');
 const fut=new Date(Date.now()+3600e3).toISOString();

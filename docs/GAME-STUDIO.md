@@ -215,3 +215,12 @@ Frontend (`web/src/game-studio/api.ts`) membedakan secara tegas dua mode tanpa m
 - Kode ruang dan token murid disimpan dalam bentuk hash SHA-256.
 - `gameCleanup()` menghapus hasil, sesi (berjalan kedaluwarsa & selesai > 180 hari), peserta (> 180 hari), dan ruang tertutup (> 180 hari).
 - Pengujian otomatis Worker + SQLite tersedia di `tests/game-studio.mjs` (`npm run test:game`).
+- Game yang dihapus guru dibersihkan permanen setelah 30 hari, kecuali masih punya tautan, ruang, atau hasil murid.
+- Batas jumlah game, ruang aktif, dan tautan ditegakkan di dalam satu perintah tulis, jadi permintaan bersamaan tidak melewatinya.
+- Kuota murid ruang kelas dihitung saat murid pertama kali mengirim jawaban atau progres, bukan saat memasukkan kode.
+
+## Ruang kelas setelah halaman dimuat ulang
+
+- Kode lengkap ruang disimpan di perangkat pembuatnya sampai ruang berakhir, karena server hanya menyimpan hash-nya. Perangkat lain milik guru menampilkan awalan kode, tetapi tetap bisa memulai, menutup, dan mengeluarkan murid (memakai id ruang).
+- Murid yang membuka lagi tautan tugas setelah 3 jam melanjutkan sesinya selama 3 jam berikutnya tanpa memakan jatah murid baru.
+- Murid boleh mulai bermain sebelum guru menekan Mulai, jadi skor ruang kelas adalah skor latihan, bukan nilai resmi.

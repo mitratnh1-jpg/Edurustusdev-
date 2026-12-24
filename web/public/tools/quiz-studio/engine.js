@@ -42,7 +42,7 @@
   function run(rootEl, pkg, opts) {
     opts = opts || {};
     var Q = pkg.quiz, questions = pkg.questions, G = Q.exam_guard || {}, guardOn = !!G.enabled && !opts.preview, C = Q.collect || { mode: 'basic' };
-    var connected = C.mode === 'connected' && !!C.endpoint && !opts.preview, KEY = 'qs.att.' + Q.id + '.v' + (Q.version || 1);
+    var connected = C.mode === 'connected' && !!C.endpoint && !opts.preview, VER = Q.version || 1, KEY = 'qs.att.' + Q.id + '.v' + VER, ARSIP = 'qs.arsip.' + Q.id;
     var st = null, timerId = null, saveId = null, offset = 0, last = 0, ui = {}, finished = false, hiddenAt = 0, handlers = [], frozen = false;
     rootEl.textContent = ''; var screen = el('div', {}), shell = el('div', { class: 'qs-shell' }, screen, footer()); rootEl.append(shell); rootEl = screen; rootEl.classList.add('qs-root');
 
@@ -58,7 +58,22 @@
       if (!st || st.events.length >= 400) { if (st) st.dropped = (st.dropped || 0) + 1; return; }
       st.events.push({ type: type, at: QS.isoLocal(new Date(now())), sequence: ++st.seq, t_ms: Math.round(performance.now() - st.perf0), detail: detail || '' }); save();
     }
-    function save() { if (st && !opts.preview) lsSet(KEY, st); }
+    function save() { if (st && !opts.preview) lsSet('qs.att.' + Q.id + '.v' + (st.q_version || VER), st); }
+    function tertunda(p) { return !!(p && p.student && p.answers && p.order && (p.status === 'running' || (connected && p.status === 'submitted' && !p.server_result))); }
+    function arsip() { var a = lsGet(ARSIP); return Array.isArray(a) ? a.filter(tertunda) : []; }
+    function daftarTertunda() {
+      var out = [], i, p; if (opts.preview) return out;
+      for (i = VER; i >= 1 && i > VER - 60; i--) { p = lsGet('qs.att.' + Q.id + '.v' + i); if (tertunda(p) && (i === VER || connected)) out.push(p); }
+      arsip().forEach(function (x) { if ((x.q_version === VER || connected) && !out.some(function (y) { return y.attempt_id === x.attempt_id; })) out.push(x); });
+      return out;
+    }
+    function simpanLama(kecuali) {
+      if (opts.preview) return;
+      var a = arsip(), p = lsGet(KEY);
+      if (tertunda(p) && p.attempt_id !== kecuali) a.unshift(p);
+      a = a.filter(function (x, i) { return x.attempt_id !== kecuali && a.findIndex(function (y) { return y.attempt_id === x.attempt_id; }) === i; }).slice(0, 8);
+      if (a.length) lsSet(ARSIP, a); else lsDel(ARSIP);
+    }
 
     function post(action, body) {
       var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 25000); body.action = action;
@@ -66,23 +81,33 @@
     }
 
     // ---------- Intro ----------
-    function intro() {
+    function intro(lain) { lain = lain === true;
       rootEl.textContent = ''; rootEl.classList.remove('qs-run');
       var prev = !opts.preview && lsGet(KEY), name = el('input', { type: 'text', id: 'qs-name', maxlength: 80, autocomplete: 'name' }), kls = el('input', { type: 'text', id: 'qs-class', maxlength: 40 }), num = el('input', { type: 'text', id: 'qs-num', maxlength: 8, inputmode: 'numeric' }), err = el('p', { class: 'qs-bad', 'aria-live': 'polite' });
       var idn = Q.identity || {};
       var info = [Q.duration_seconds ? 'Durasi: ' + Math.round(Q.duration_seconds / 60) + ' menit' : 'Tanpa batas waktu', questions.length + ' soal', questions.some(function (q) { return q.video; }) ? questions.filter(function (q) { return q.video; }).length + ' soal berisi video (perlu internet)' : '', Q.attempt_limit ? 'Batas percobaan: ' + Q.attempt_limit : 'Percobaan tidak dibatasi'].filter(Boolean).join(' | ');
       rootEl.append(el('h1', {}, Q.title || 'Kuis'), el('p', { class: 'qs-muted' }, info));
       if (opts.preview) rootEl.append(el('div', { class: 'qs-notice' }, 'Mode pratinjau: pengawasan dan pengiriman hasil dinonaktifkan.'));
-      if (prev && prev.status === 'submitted' && prev.report && Q.attempt_limit === 1) { rootEl.append(el('div', { class: 'qs-notice' }, 'Kuis ini sudah dikumpulkan dari perangkat ini.'), el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { st = prev; showResult(prev.report, prev.server_result); } }, 'Lihat hasil')); return; }
-      if (prev && prev.status === 'running' && prev.q_version === (Q.version || 1)) {
-        rootEl.append(el('div', { class: 'qs-card' }, el('b', {}, 'Ada pengerjaan yang belum selesai atas nama ' + (prev.student.name || '-') + '.'), el('br'), el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { resume(prev); } }, 'Lanjutkan'), el('button', { type: 'button', class: 'qs-btn qs-danger', onclick: function () { lsDel(KEY); intro(); } }, 'Mulai baru')));
-        return;
+      if (!lain && !opts.preview) {
+        var tunda = daftarTertunda(), selesai = prev && prev.status === 'submitted' && prev.report && Q.attempt_limit === 1 && !tertunda(prev);
+        if (selesai) rootEl.append(el('div', { class: 'qs-card' }, el('b', {}, 'Kuis ini sudah dikumpulkan dari perangkat ini atas nama ' + (prev.student.name || '-') + '.'), el('br'), el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { st = prev; showResult(prev.report, prev.server_result); } }, 'Lihat hasil')));
+        tunda.forEach(function (p) {
+          var siapa = (p.student.name || '-') + (p.student['class'] ? ' (' + p.student['class'] + ')' : ''), jalan = p.status === 'running', sama = (p.q_version || 1) === VER;
+          rootEl.append(el('div', { class: 'qs-card' }, el('b', {}, !jalan ? 'Jawaban atas nama ' + siapa + ' belum terkirim ke guru.' : sama ? 'Ada pengerjaan yang belum selesai atas nama ' + siapa + '.' : 'Guru sudah memperbarui kuis ini. Jawaban atas nama ' + siapa + ' dari versi sebelumnya masih tersimpan.'), el('br'),
+            el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { if (jalan && sama) resume(p); else kirimLama(p); } }, !jalan ? 'Kirim sekarang' : sama ? 'Lanjutkan' : 'Kirim jawaban itu')));
+        });
+        if (selesai || tunda.length) {
+          rootEl.append(el('p', { class: 'qs-muted' }, 'Bukan namamu, atau ingin mulai dari awal? Jawaban di atas tetap tersimpan.' + (Q.attempt_limit === 1 && !opts.preview ? ' Tiap murid hanya boleh mengerjakan 1 kali.' : '')), el('button', { type: 'button', class: 'qs-btn', onclick: function () { intro(true); } }, 'Isi nama baru'));
+          return;
+        }
       }
       var f = el('div', { class: 'qs-card' }, el('div', { class: 'qs-fld' }, el('label', { for: 'qs-name' }, 'Nama lengkap'), name), idn.ask_class !== false ? el('div', { class: 'qs-fld' }, el('label', { for: 'qs-class' }, 'Kelas'), kls) : null, idn.ask_number ? el('div', { class: 'qs-fld' }, el('label', { for: 'qs-num' }, 'Nomor absen (opsional)'), num) : null, err);
       var go = el('button', { type: 'button', class: 'qs-btn pri qs-start' }, 'Mulai mengerjakan');
       go.addEventListener('click', function () {
         var s = { name: name.value.trim(), 'class': kls.value.trim(), number: num.value.trim() };
         if (!s.name) { err.textContent = 'Isi nama terlebih dahulu.'; return; } if (idn.ask_class !== false && !s['class']) { err.textContent = 'Isi kelas terlebih dahulu.'; return; }
+        var sendiri = daftarTertunda().filter(function (p) { return Q.attempt_limit && (p.q_version || 1) === VER && samaNama(p.student, s); })[0];
+        if (sendiri) { err.textContent = 'Pengerjaan atas nama ini masih tersimpan. '; err.append(el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { if (sendiri.status === 'running') resume(sendiri); else kirimLama(sendiri); } }, sendiri.status === 'running' ? 'Lanjutkan pengerjaan itu' : 'Kirim jawaban itu')); return; }
         go.disabled = true; err.textContent = '';
         var fsP = guardOn && shell.requestFullscreen ? shell.requestFullscreen().then(function () { return 'ok'; }, function () { return 'denied'; }) : Promise.resolve(guardOn ? 'unsupported' : 'skip');
         fsP.then(function (fs) {
@@ -112,7 +137,7 @@
       if (mins) rules.push('Waktu ' + mins + ' menit. Timer tetap berjalan walau halaman ditutup. Saat waktu habis, jawaban dikumpulkan otomatis.');
       if (lim) rules.push('Batas percobaan: ' + lim + ' kali.');
       if (Q.shuffle) rules.push('Urutan soal diacak, bisa berbeda dengan teman.');
-      if (!opts.preview) rules.push('Jawaban tersimpan otomatis. Bila halaman tertutup, buka lagi tautan yang sama di perangkat dan peramban yang sama, lalu pilih Lanjutkan.');
+      if (!opts.preview) rules.push('Jawaban tersimpan otomatis. Bila halaman tertutup atau termuat ulang, buka lagi tautan yang sama di perangkat dan peramban yang sama, lalu pilih Lanjutkan.');
       if (connected) rules.push('Perlu internet saat mulai dan saat mengumpulkan. Jangan tutup halaman ketika hasil sedang dikirim.');
       var nAud = questions.filter(function (q) { return q.audio; }).length; if (nAud) rules.push(nAud + ' soal listening. Siapkan pengeras suara atau earphone, lalu tekan Putar audio. Audio boleh diulang.');
       if (nVid) rules.push(nVid + ' soal berisi video dan perlu internet. Tekan Putar video, video diputar di dalam kuis.');
@@ -133,13 +158,19 @@
     function begin(student, fs, srv) {
       var order = questions.map(function (q) { return q.id; });
       if (Q.shuffle) for (var i = order.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
-      var t0 = Date.now(); offset = 0; var deadline = Q.duration_seconds ? t0 + Q.duration_seconds * 1000 : 0, aid = 'att-' + t0.toString(36) + Math.random().toString(36).slice(2, 8), token = '';
+      simpanLama(''); var t0 = Date.now(); offset = 0; var deadline = Q.duration_seconds ? t0 + Q.duration_seconds * 1000 : 0, aid = 'att-' + t0.toString(36) + Math.random().toString(36).slice(2, 8), token = '';
       if (srv) { offset = (srv.now_ms || t0) - t0; t0 = srv.started_at_ms || t0; aid = srv.attempt_id; token = srv.token; deadline = srv.deadline_ms || 0; }
       st = { q_version: Q.version || 1, status: 'running', attempt_id: aid, token: token, student: student, order: order, cur: 0, answers: {}, events: [], seq: 0, dropped: 0, started_ms: t0, started_iso: QS.isoLocal(new Date(t0)), deadline_ms: deadline, offset: offset, perf0: performance.now(), hidden_ms: 0, warnings: 0, violations: 0, clock_source: srv ? 'server' : 'client', fs: fs };
       log('attempt_started'); if (fs === 'denied') log('fullscreen_denied'); if (fs === 'unsupported') log('fullscreen_unsupported'); if (fs === 'ok') log('fullscreen_enter');
       mount();
     }
+    function samaNama(a, b) { function n(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); } return n(a.name) === n(b.name) && n(a['class']) === n(b['class']); }
+    function kirimLama(p) {
+      simpanLama(p.attempt_id); st = p; offset = st.offset || 0; st.perf0 = performance.now(); finished = true;
+      if (st.status === 'running') { st.status = 'submitted'; st.reason = 'manual'; } save(); send(st.reason || 'manual');
+    }
     function resume(prev) {
+      simpanLama(prev.attempt_id);
       st = prev; offset = st.offset || 0; st.perf0 = performance.now() - ((st.events[st.events.length - 1] || {}).t_ms || 0);
       if (guardOn && shell.requestFullscreen) shell.requestFullscreen().catch(function () { });
       log('attempt_resumed'); mount();
@@ -147,7 +178,7 @@
 
     // ---------- Pengerjaan ----------
     function qById(id) { for (var i = 0; i < questions.length; i++) if (questions[i].id === id) return questions[i]; }
-    function answered(id) { return QS.isAnswered(qById(id), st.answers[id]); }
+    function answered(id) { var q = qById(id), a = st.answers[id]; return q ? QS.isAnswered(q, a) : !!(a && a.some(Boolean)); }
     function mount() {
       finished = false; ui.painted = false; rootEl.textContent = ''; rootEl.classList.add('qs-run');
       ui.timer = el('span', { class: 'qs-timer', 'aria-live': 'off' }); ui.prog = el('span', { class: 'qs-muted' });
@@ -260,7 +291,7 @@
       var essays = questions.filter(function (q) { return q.type === 'essay'; }).map(function (q) { return { prompt: q.prompt, answer: String((st.answers[q.id] || [''])[0] || '') }; });
       var answeredN = 0; st.order.forEach(function (id) { if (answered(id)) answeredN++; });
       var dur = srv && srv.duration_seconds != null ? srv.duration_seconds : Math.round((ended - st.started_ms) / 1000), res = srv || null;
-      var rep = { report_version: 1, quiz_id: Q.id, quiz_title: Q.title, quiz_version: Q.version || 1, attempt_id: st.attempt_id, student: { name: st.student.name, 'class': st.student['class'], number: st.student.number },
+      var rep = { report_version: 1, quiz_id: Q.id, quiz_title: Q.title, quiz_version: st.q_version || VER, attempt_id: st.attempt_id, student: { name: st.student.name, 'class': st.student['class'], number: st.student.number },
         timing: { started_at: st.started_iso, submitted_at: QS.isoLocal(new Date(ended)), duration_seconds: dur, active_seconds: Math.max(0, Math.round(dur - st.hidden_ms / 1000)), hidden_seconds: Math.round(st.hidden_ms / 1000), clock_source: st.clock_source },
         result: { score: res ? res.score : (connected ? null : g.score), total_questions: questions.length, answered: answeredN, unanswered: questions.length - answeredN, correct: res ? res.correct : (connected ? null : g.correct), wrong: res ? res.wrong : (connected ? null : g.wrong), manual_pending: res && res.manual_pending != null ? res.manual_pending : essays.length, status: reason === 'timeout' ? 'timeout' : (reason === 'auto' ? 'auto_submitted' : 'submitted'), scoring_source: res ? 'apps_script' : (connected ? 'pending_server' : 'browser') },
         essays: essays, activity_summary: QS.summarizeEvents(st.events), events: st.events.map(function (e) { return { type: e.type, at: e.at, sequence: e.sequence, detail: e.detail }; }), events_dropped: st.dropped || 0, exam_guard_policy: guardOn ? G.policy : 'off' };
@@ -276,29 +307,47 @@
     }
     function send(reason) {
       rootEl.textContent = ''; rootEl.classList.remove('qs-run'); rootEl.append(el('div', { class: 'qs-card' }, el('h2', {}, 'Mengirim hasil...'), el('p', { class: 'qs-muted' }, 'Jangan tutup halaman ini sampai konfirmasi muncul.')));
-      post('submit', { quiz_id: Q.id, quiz_version: Q.version || 1, attempt_id: st.attempt_id, token: st.token, reason: reason, answers: st.answers, events: st.events.map(function (e) { return { type: e.type, at: e.at, sequence: e.sequence, detail: e.detail }; }), client: { started_at: st.started_iso, submitted_at: QS.isoLocal(), hidden_seconds: Math.round(st.hidden_ms / 1000), summary: QS.summarizeEvents(st.events) } }).then(function (r) {
+      post('submit', { quiz_id: Q.id, quiz_version: st.q_version || VER, attempt_id: st.attempt_id, token: st.token, reason: reason, answers: st.answers, events: st.events.map(function (e) { return { type: e.type, at: e.at, sequence: e.sequence, detail: e.detail }; }), client: { started_at: st.started_iso, submitted_at: QS.isoLocal(), hidden_seconds: Math.round(st.hidden_ms / 1000), summary: QS.summarizeEvents(st.events) } }).then(function (r) {
         if (r.ok && r.result) { st.server_result = r.result; st.report = buildReport(r.result, reason); save(); showResult(st.report, r.result); }
         else { st.report = buildReport(null, reason); save(); showResult(st.report, null, r); }
       });
     }
 
     // ---------- Hasil ----------
-    function mood(sc) {
+    function mood(sc, sisa) {
+      if (sc != null && sisa) return ['\ud83d\udcdd', 'Jawabanmu sudah diterima.', sisa + ' soal uraian belum dinilai guru. Nilai ini masih sementara dan bisa berubah.'];
       if (sc == null) return ['\ud83d\udcdd', 'Jawabanmu sudah diterima.', 'Sebagian jawaban dinilai guru. Nilai akhir menyusul.'];
       sc = Number(sc);
       return sc >= 90 ? ['\ud83c\udfc6', 'Luar biasa!', 'Hasil kerjamu sangat baik. Pertahankan!'] : sc >= 75 ? ['\ud83c\udf89', 'Hebat!', 'Kamu sudah menguasai sebagian besar materi.'] : sc >= 60 ? ['\ud83d\udc4d', 'Bagus!', 'Sedikit lagi. Ulangi bagian yang belum tepat.'] : ['\ud83d\udcaa', 'Tetap semangat!', 'Pelajari lagi materinya. Kamu pasti bisa.'];
+    }
+    function teksJawaban() {
+      var o = ['JAWABAN KUIS: ' + (Q.title || 'Kuis'), 'Nama: ' + (st.student.name || '-') + ' | Kelas: ' + (st.student['class'] || '-'), 'Mulai: ' + st.started_iso, ''];
+      st.order.forEach(function (id, i) {
+        var q = qById(id), a = (st.answers[id] || []).map(String), t = a.filter(Boolean).join('; ');
+        if (q && q.type === 'matching') t = QS.matchParts(q).lefts.map(function (l, k) { return l + ' = ' + (a[k] || '-'); }).join('; ');
+        else if (q && q.options) t = a.map(function (x) { var p = q.options.filter(function (y) { return y.id === x; })[0]; return p ? x + '. ' + p.text : x; }).join('; ');
+        o.push((i + 1) + '. ' + (q ? q.prompt : 'Soal versi sebelumnya'), 'Jawaban: ' + (t || '(kosong)'), '');
+      });
+      return o.join('\n');
+    }
+    function salin(t, cb) {
+      function cad() { var ta = el('textarea', {}), ok = false; ta.value = t; document.body.append(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); cb(ok); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { cb(true); }, cad); else cad();
     }
     function cloudResult(rep, srv, failure) {
       rootEl.textContent = ''; rootEl.classList.remove('qs-run');
       rootEl.append(el('h1', {}, rep.quiz_title || 'Kuis'), el('p', { class: 'qs-muted' }, rep.student.name + (rep.student['class'] ? ' / ' + rep.student['class'] : '')));
       if (failure || !srv) {
-        rootEl.append(el('div', { class: 'qs-card qs-done' }, el('div', { class: 'qs-emo', 'aria-hidden': 'true' }, '\u23f3'), el('p', { class: 'qs-done-t' }, 'Nilai belum terkirim'), el('p', { class: 'qs-muted' }, (failure && failure.message ? failure.message + ' ' : '') + 'Jawabanmu tersimpan. Periksa internet, lalu tekan Kirim ulang.'),
-          el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { send(st.reason || 'manual'); } }, 'Kirim ulang')));
+        var buntu = failure && (failure.code === 'expired' || failure.code === 'attempt_limit' || failure.code === 'invalid'), kabar = el('p', { class: 'qs-muted', 'aria-live': 'polite' });
+        rootEl.append(el('div', { class: 'qs-card qs-done' }, el('div', { class: 'qs-emo', 'aria-hidden': 'true' }, '\u23f3'), el('p', { class: 'qs-done-t' }, 'Nilai belum terkirim'), el('p', { class: 'qs-muted' }, (failure && failure.message ? failure.message + ' ' : '') + 'Jawabanmu tersimpan di perangkat ini. ' + (buntu ? 'Unduh jawaban di bawah, lalu serahkan ke guru.' : 'Periksa internet, lalu tekan Kirim ulang.')),
+          buntu ? null : el('button', { type: 'button', class: 'qs-btn pri', onclick: function () { send(st.reason || 'manual'); } }, 'Kirim ulang'),
+          el('button', { type: 'button', class: 'qs-btn' + (buntu ? ' pri' : ''), onclick: function () { dl('jawaban-' + (st.student.name || 'murid').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.txt', 'text/plain', teksJawaban()); kabar.textContent = 'Berkas jawaban diunduh.'; } }, 'Unduh jawaban'),
+          el('button', { type: 'button', class: 'qs-btn', onclick: function () { salin(teksJawaban(), function (ok) { kabar.textContent = ok ? 'Jawaban tersalin. Tempel di pesan ke guru.' : 'Belum bisa menyalin. Pakai Unduh jawaban.'; }); } }, 'Salin jawaban'), kabar));
         return;
       }
-      var R = srv, m = mood(R.score);
+      var R = srv, m = mood(R.score, R.manual_pending);
       rootEl.append(el('div', { class: 'qs-card qs-done' }, el('div', { class: 'qs-emo', 'aria-hidden': 'true' }, m[0]), el('p', { class: 'qs-done-t' }, m[1]),
-        el('p', { class: 'qs-done-n' }, R.score == null ? 'Menunggu penilaian guru' : el('span', {}, el('b', {}, String(R.score)), ' / 100')), el('p', { class: 'qs-muted' }, m[2]),
+        el('p', { class: 'qs-done-n' }, R.score == null ? 'Menunggu penilaian guru' : el('span', {}, R.manual_pending ? 'Nilai sementara ' : '', el('b', {}, String(R.score)), ' / 100')), el('p', { class: 'qs-muted' }, m[2]),
         el('p', { class: 'qs-muted' }, 'Benar ' + (R.correct || 0) + ' · Salah ' + (R.wrong || 0) + (R.manual_pending ? ' · Dinilai guru ' + R.manual_pending : ''))),
         el('div', { class: 'qs-notice' }, 'Nilai sudah diterima guru. Jawaban tidak bisa diubah lagi.'));
     }

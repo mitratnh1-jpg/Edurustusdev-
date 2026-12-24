@@ -18,7 +18,7 @@ import {
   Student,
   TeacherProfile,
 } from '../types';
-import { fetchProfile, updateProfile } from './profileService';
+import { fetchProfile, updateProfile, type HasilSimpanProfil } from './profileService';
 import { fetchClasses, createClass, updateClass, deleteClassWithNotes, countClassData, type IsiKelas } from './classService';
 import {
   fetchStudents,
@@ -62,7 +62,7 @@ export interface FullSnapshot {
 export interface Repository {
   profile: {
     get(): Promise<TeacherProfile | null>;
-    update(profile: TeacherProfile): Promise<TeacherProfile>;
+    update(profile: TeacherProfile): Promise<HasilSimpanProfil>;
   };
   classes: {
     list(): Promise<ClassRoom[]>;
@@ -152,10 +152,7 @@ function createSupabaseRepository(userId: string): Repository {
   return {
     profile: {
       get: () => fetchProfile(userId),
-      update: async (profile) => {
-        ensureOk(await updateProfile(userId, profile), 'Gagal menyimpan profil.');
-        return profile;
-      },
+      update: (profile) => updateProfile(userId, profile),
     },
     classes: {
       list: () => fetchClasses(userId),
@@ -267,7 +264,7 @@ function createDemoRepository(): Repository {
       get: async () => demo.readTeacher(),
       update: async (profile) => {
         demo.writeTeacher(profile);
-        return profile;
+        return { profil: profile, belumTersimpan: [] };
       },
     },
     classes: {

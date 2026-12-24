@@ -14,6 +14,8 @@ import {
 import { ClassRoom } from '../types';
 import { TINGKAT_GROUPS, isKnownTingkat, isSekolahDasar } from '../utils/fase';
 import type { IsiKelas } from '../services/classService';
+import { useSimpanForm } from '../hooks/useSimpanForm';
+import { kkmSah } from '../utils/kkm';
 
 const rapi = (v: string) => v.trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -23,9 +25,9 @@ interface ClassManagementModalProps {
   classes: ClassRoom[];
   activeClass?: ClassRoom | null;
   onSelectClass: (cls: ClassRoom) => void;
-  onAddClass: (newClass: Omit<ClassRoom, 'id'>) => void;
-  onEditClass: (updatedClass: ClassRoom) => void;
-  onDeleteClass: (classId: string) => void;
+  onAddClass: (newClass: Omit<ClassRoom, 'id'>) => unknown;
+  onEditClass: (updatedClass: ClassRoom) => unknown;
+  onDeleteClass: (classId: string) => unknown;
   onHitungIsi: (classId: string) => Promise<IsiKelas>;
   startAdd?: boolean;
 }
@@ -61,7 +63,17 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
   const [formFormatifCount, setFormFormatifCount] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const { sibuk, simpan } = useSimpanForm(() => {
+    if (deleteConfirmId) {
+      setDeleteConfirmId(null);
+      return;
+    }
+    setViewState('list');
+    if (viewState === 'add') onClose();
+  });
+
   const resetForm = () => {
+    setDeleteConfirmId(null);
     setFormNama('');
     setFormTingkat('10');
     setFormJurusan('');
@@ -98,11 +110,12 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
   };
 
   const handleOpenEdit = (cls: ClassRoom) => {
+    setDeleteConfirmId(null);
     setEditingClass(cls);
     setGandaDisetujui(false);
     setFormNama(cls.nama);
     setFormTingkat(cls.tingkat || '10');
-    setFormJurusan(cls.jurusan || 'Kejuruan');
+    setFormJurusan(cls.jurusan || '');
     setFormMapel(cls.mapel);
     setFormTahunAjaran(cls.tahunAjaran);
     setFormSemester(cls.semester);
@@ -123,6 +136,17 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
       return;
     }
 
+    const kolom = Number(formFormatifCount || 5);
+    if (formKkm.trim() && !kkmSah(formKkm)) {
+      setErrorMsg('KKM diisi angka bulat 1 sampai 100.');
+      return;
+    }
+    if (!Number.isInteger(kolom) || kolom < 1 || kolom > 15) {
+      setErrorMsg('Jumlah kolom formatif diisi 1 sampai 15.');
+      return;
+    }
+    setErrorMsg(null);
+
     if (kelasKembar && !gandaDisetujui) {
       setErrorMsg(`Kelas ${kelasKembar.nama} untuk mapel, tahun ajaran, dan semester yang sama sudah ada. Tekan simpan sekali lagi bila memang ingin dua kelas yang sama.`);
       setGandaDisetujui(true);
@@ -130,7 +154,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
     }
 
     if (viewState === 'add') {
-      onAddClass({
+      void simpan(() => onAddClass({
         nama: formNama.trim(),
         tingkat: formTingkat.trim(),
         jurusan: isSekolahDasar(formTingkat) ? 'Umum' : formJurusan.trim(),
@@ -138,12 +162,10 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
         tahunAjaran: formTahunAjaran.trim(),
         semester: formSemester,
         kkm: Number(formKkm) || 75,
-        formatifCount: Number(formFormatifCount) || 5,
-      });
-      setViewState('list');
-      onClose();
+        formatifCount: kolom,
+      }));
     } else if (viewState === 'edit' && editingClass) {
-      onEditClass({
+      void simpan(() => onEditClass({
         ...editingClass,
         nama: formNama.trim(),
         tingkat: formTingkat.trim(),
@@ -152,15 +174,13 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
         tahunAjaran: formTahunAjaran.trim(),
         semester: formSemester,
         kkm: Number(formKkm) || 75,
-        formatifCount: Number(formFormatifCount) || 5,
-      });
-      setViewState('list');
+        formatifCount: kolom,
+      }));
     }
   };
 
   const handleDelete = (clsId: string) => {
-    onDeleteClass(clsId);
-    setDeleteConfirmId(null);
+    void simpan(() => onDeleteClass(clsId));
   };
 
   useEffect(() => { if (isOpen && startAdd) handleOpenAdd(); }, [isOpen, startAdd]);
@@ -326,7 +346,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                         <div className="basis-full w-full rounded-2xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-950 space-y-2">
                           {isiKelas ? (
                             <p className="font-bold break-words">
-                              Menghapus kelas {cls.nama} juga menghapus {isiKelas.murid} murid, {isiKelas.pertemuan} pertemuan, {isiKelas.presensi} presensi, {isiKelas.nilai} baris nilai, {isiKelas.kas} transaksi kas dan tabungan, {isiKelas.jurnal} jurnal, dan {isiKelas.jadwal} jadwal. Data tidak bisa dikembalikan. Unduh cadangan JSON dari menu bila masih diperlukan.
+                              Menghapus kelas {cls.nama} juga menghapus {isiKelas.murid} murid, {isiKelas.pertemuan} pertemuan, {isiKelas.presensi} presensi, {isiKelas.nilai} baris nilai, {isiKelas.kas} transaksi kas dan tabungan, {isiKelas.jurnal} jurnal, dan {isiKelas.jadwal} jadwal. Data tidak bisa dikembalikan. Unduh arsip dari menu bila masih diperlukan.
                             </p>
                           ) : isiGagal ? (
                             <p role="alert" className="font-bold">Isi kelas belum bisa dihitung. Periksa sambungan, lalu coba lagi.</p>
@@ -351,11 +371,11 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                             ) : (
                               <button
                                 type="button"
-                                disabled={!isiKelas || rapi(ketikNama) !== rapi(cls.nama)}
+                                disabled={sibuk || !isiKelas || rapi(ketikNama) !== rapi(cls.nama)}
                                 onClick={() => handleDelete(cls.id)}
                                 className="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed"
                               >
-                                Hapus kelas
+                                {sibuk ? 'Menghapus...' : 'Hapus kelas'}
                               </button>
                             )}
                           </div>
@@ -418,7 +438,7 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                     required
                     value={formMapel}
                     onChange={(e) => setFormMapel(e.target.value)}
-                    placeholder="Contoh: Dasar-dasar Kejuruan Desain Komunikasi Visual"
+                    placeholder="Contoh: Matematika"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-[#e5e0da] text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
@@ -456,7 +476,8 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
                   </label>
                   <input
                     type="number"
-                    min="50"
+                    min="1"
+                    step="1"
                     max="100"
                     value={formKkm}
                     onChange={(e) => setFormKkm(e.target.value)}
@@ -492,9 +513,10 @@ export const ClassManagementModal: React.FC<ClassManagementModalProps> = ({
 
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
+                  disabled={sibuk}
+                  className="disabled:opacity-60 px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
                 >
-                  {viewState === 'add' ? 'Simpan Rombel Baru' : 'Perbarui Kelas'}
+                  {sibuk ? 'Menyimpan...' : viewState === 'add' ? 'Simpan Rombel Baru' : 'Perbarui Kelas'}
                 </button>
               </div>
             </form>

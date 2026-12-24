@@ -13,6 +13,9 @@ import { useDataSource } from './useDataSource';
 import { upsertRecordInList } from './useAttendance';
 import { useJournalSync } from './useJournals';
 import { newId } from './mutationUtils';
+import { combineMateriKegiatan } from '../services/journalSync';
+import { getSavedPrintConfig } from '../utils/printConfig';
+import { getJamPresets } from '../utils/jamPresets';
 import type { Workspace } from './useWorkspace';
 import { tglPanjang, hariIniIso } from '../../lib/tanggal';
 
@@ -45,7 +48,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
   const { sessions } = sessionsApi;
   const { sessionRecords, saveRecord } = recordsApi;
 
-  const { syncSession, syncAllClasses, syncSessionId } = useJournalSync(teacherName, classes);
+  const { syncSession, syncAllClasses, syncSessionId, hapusAgendaSesi } = useJournalSync(teacherName, classes);
 
   /* ---------------- Presensi ---------------- */
 
@@ -156,13 +159,13 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
   );
 
   const createNewSession = useCallback(
-    async (custom?: NewSessionInput) => {
+    async (custom?: NewSessionInput): Promise<boolean> => {
       if (!activeClass) {
         showToast(
           'Pilih Rombel Terlebih Dahulu',
           'Silakan pilih atau buat rombel kelas sebelum membuat sesi presensi.'
         );
-        return;
+        return false;
       }
       const nextNumber =
         custom?.pertemuanKe || sessions.reduce((max, s) => Math.max(max, s.pertemuanKe), 0) + 1;
@@ -178,17 +181,15 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         mapel: custom?.mapel || activeClass.mapel,
         materi,
         kegiatan,
-        jamPelajaran: custom?.jamPelajaran || '07:15 - 09:15 WIB',
+        jamPelajaran: custom?.jamPelajaran || '',
         catatan:
           custom?.catatan ||
-          (materi
-            ? `${materi} — ${kegiatan}`
-            : `Pertemuan Ke-${nextNumber} - Pembelajaran Tatap Muka & Praktikum`),
+          combineMateriKegiatan(materi, kegiatan),
         createdAt: new Date().toISOString(),
       };
 
       const created = await sessionsApi.createSession(draft);
-      if (!created) return;
+      if (!created) return false;
       selectSession(created);
 
       const now = new Date().toISOString();
@@ -211,45 +212,54 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       void syncSession({ session: created, records: initialRecords, students }, { immediate: true });
 
       showToast(
-        'Sesi Absen Baru & Agenda Mengajar Terbentuk',
-        `Pertemuan Ke-${nextNumber} (${tanggal}) ${
-          materi ? 'materi "' + materi + '"' : ''
-        } otomatis tersinkronisasi ke Agenda Mengajar.`
+        'Pertemuan baru tersimpan',
+        `Pertemuan ke-${nextNumber} (${tglPanjang(tanggal)}) tersimpan. Agendanya menyusul di menu Jurnal.`
       );
+      return true;
     },
     [activeClass, sessions, students, sessionsApi, recordsApi, syncSession, selectSession, showToast]
   );
 
   const updateSession = useCallback(
-    async (updated: AttendanceSession) => {
+    async (updated: AttendanceSession): Promise<boolean> => {
+      const asal = sessions.find((x) => x.id === updated.id);
       const saved = await sessionsApi.updateSession(updated);
-      if (!saved) return;
+      if (!saved) return false;
+      showToast(
+        'Pertemuan diperbarui',
+        `Pertemuan ke-${saved.pertemuanKe} (${tglPanjang(saved.tanggal)}) tersimpan. Agendanya ikut disesuaikan, catatan yang Anda tulis sendiri tetap.`
+      );
       const records =
         saved.id === activeSession?.id
           ? sessionRecords
-          : await recordsApi.loadSessionRecords(saved.id);
-      void syncSession({ session: saved, records, students }, { immediate: true });
-      showToast(
-        'Sesi Absen & Agenda Diperbarui',
-        `Data Pertemuan Ke-${saved.pertemuanKe} (${tglPanjang(saved.tanggal)}) berhasil disimpan dan disinkronkan ke Agenda Mengajar.`
-      );
+          : await recordsApi.loadSessionRecords(saved.id).catch(() => null);
+      if (records) void syncSession({ session: saved, records, students, asal }, { immediate: true });
+      return true;
     },
-    [sessionsApi, activeSession?.id, sessionRecords, recordsApi, syncSession, students, showToast]
+    [sessions, sessionsApi, activeSession?.id, sessionRecords, recordsApi, syncSession, students, showToast]
   );
 
   const deleteSession = useCallback(
-    async (sessionId: string) => {
+    async (sessionId: string): Promise<boolean> => {
       if (sessions.length <= 1) {
         showToast('Perhatian', 'Minimal harus tersisa 1 sesi pertemuan pada rombel ini.');
-        return;
+        return false;
       }
       const target = sessions.find((s) => s.id === sessionId);
-      if (!target) return;
+      if (!target) return false;
       const ok = await sessionsApi.deleteSession(target);
-      if (!ok) return;
-      showToast('Sesi Absen Dihapus', `Pertemuan Ke-${target.pertemuanKe} telah dihapus dari sistem.`);
+      if (!ok) return false;
+      const agenda = await hapusAgendaSesi(target, sessions);
+      const lanjut = {
+        dihapus: ' Agenda otomatisnya ikut dihapus.',
+        disimpan: ' Agendanya memuat tulisan Anda, jadi tetap ada di menu Jurnal.',
+        gagal: ' Agendanya belum terhapus. Hapus sendiri lewat menu Jurnal.',
+        'tidak-ada': '',
+      }[agenda];
+      showToast('Pertemuan dihapus', `Pertemuan ke-${target.pertemuanKe} dan presensinya sudah dihapus.${lanjut}`);
+      return true;
     },
-    [sessions, sessionsApi, showToast]
+    [sessions, sessionsApi, hapusAgendaSesi, showToast]
   );
 
   /* ---------------- Nilai ---------------- */
@@ -270,11 +280,15 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
   /* ---------------- Jurnal ---------------- */
 
   const syncAllAttendanceToJournals = useCallback(async () => {
-    await syncAllClasses();
-    showToast(
-      'Agenda Mengajar Tersinkronisasi',
-      'Seluruh data kehadiran murid berhasil diperbarui ke buku jurnal agenda.'
-    );
+    let gagal = 0;
+    try {
+      gagal = await syncAllClasses();
+    } catch {
+      showToast('Presensi belum bisa dibaca', 'Periksa sambungan, lalu coba lagi. Agenda yang ada tidak berubah.');
+      return;
+    }
+    if (gagal > 0) showToast('Sebagian agenda belum tersimpan', `${gagal} pertemuan belum masuk ke jurnal. Periksa sambungan, lalu coba lagi.`);
+    else showToast('Agenda sudah sesuai presensi', 'Kehadiran terbaru sudah masuk ke jurnal. Catatan yang Anda tulis sendiri tetap.');
     // Daftar jurnal bisa berubah di server; pastikan tampilan sama dengan sumber data.
     await queryClient.invalidateQueries({ queryKey: ['journals'] });
   }, [syncAllClasses, showToast, queryClient]);
@@ -289,18 +303,20 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       const snapshot = await repo.snapshot();
       downloadJsonBackup({
         exportDate: new Date().toISOString(),
-        developer: '@hndx07',
         school: schoolName,
+        profile: await repo.profile.get(),
+        printSettings: getSavedPrintConfig(schoolName),
+        lessonHours: getJamPresets(),
         ...snapshot,
       });
       showToast(
-        'Cadangan JSON berhasil diunduh',
-        `${snapshot.classes.length} kelas, ${snapshot.students.length} murid, ${snapshot.sessions.length} sesi, ${snapshot.attendanceRecords.length} presensi, ${snapshot.journals.length} agenda, ${snapshot.finances.length} transaksi.`
+        'Arsip data terunduh',
+        `Untuk disimpan sendiri, tidak bisa dimuat kembali ke Hadir. Isi: ${snapshot.classes.length} kelas, ${snapshot.students.length} murid, ${snapshot.sessions.length} sesi, ${snapshot.attendanceRecords.length} presensi, ${snapshot.journals.length} agenda, ${snapshot.finances.length} transaksi.`
       );
     } catch (err) {
       showToast(
-        'Gagal Membuat Backup',
-        err instanceof Error && err.message ? err.message : 'Tidak dapat memuat data untuk backup.'
+        'Arsip belum dibuat',
+        err instanceof Error && err.message ? err.message : 'Data belum bisa dimuat. Coba lagi sebentar.'
       );
     }
   }, [repo, antrean, schoolName, showToast]);

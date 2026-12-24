@@ -1,5 +1,5 @@
 // Traffic pengunjung: dari mana (sumber) dan lokasi (negara/provinsi/kota). Hanya hitungan agregat per hari.
-import { type Env, type Row, json, originOf, clientIp, clip } from './util';
+import { type Env, type Row, json, originOf, clientIp, clip, readText } from './util';
 import { okOrigin } from './app-host';
 
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|curl|wget|python/i;
@@ -28,7 +28,7 @@ async function countVisit(env: Env, day: string, country: string, region: string
 export async function handleVisit(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
   if (env.RATE_LIMITER_EVENT && !(await env.RATE_LIMITER_EVENT.limit({ key: 'v:' + clientIp(req) })).success) return json({ error: 'rate' }, 429);
-  const t = await req.text(); if (t.length > 600) return json({ error: 'size' }, 413);
+  const t = await readText(req, 1800); if (t === null || t.length > 600) return json({ error: 'size' }, 413);
   let d: any; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
   const path = String(d?.p || '');
   if (!/^\/[A-Za-z0-9\-_./]{0,120}$/.test(path) || /^\/(admin|api)(\/|$)/.test(path)) return json({ error: 'invalid' }, 400);

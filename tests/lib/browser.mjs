@@ -71,6 +71,7 @@ export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000
     }
     if (u.pathname.includes('/rpc/edu_me')) return J(ME);
     if (u.pathname.includes('/auth/v1/user')) return J(sesi.user);
+    if (u.pathname.includes('/auth/v1/logout')) return r.fulfill({ status: 204, headers: HEAD });
     if (u.pathname.includes('/rpc/')) return J({});
     const isi = (db[t] ||= []);
     const satu = /vnd\.pgrst\.object/.test(q.headers().accept || '');

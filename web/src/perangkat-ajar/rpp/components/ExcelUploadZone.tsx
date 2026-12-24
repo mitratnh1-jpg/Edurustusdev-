@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { pesanBerkas } from '../../../lib/berkas';
 import {
   UploadCloud,
   FileSpreadsheet,
@@ -18,7 +19,7 @@ interface ExcelUploadZoneProps {
   rawRows: ExcelRawRow[];
   rppRows?: ExcelRppRawRow[];
   currentMode: 'cp' | 'rpp';
-  onExcelUploaded: (result: ParsedExcelResult) => void;
+  onExcelUploaded: (result: ParsedExcelResult) => boolean;
   onRawRowsUpdated: (newRows: ExcelRawRow[]) => void;
   onRppRowsUpdated: (newRppRows: ExcelRppRawRow[]) => void;
   onSelectSample: (sample: MajorSample) => void;
@@ -30,6 +31,9 @@ interface ExcelUploadZoneProps {
   /** false = kartu unduh template disembunyikan (sudah ada di langkah 2 pada Langkah 1); area unggah memakai lebar penuh. */
   tampilkanUnduh?: boolean;
 }
+
+const tanyaHapus = (materi: string | undefined, index: number): boolean =>
+  window.confirm(`Hapus Unit ${index + 1}${materi ? `: ${materi}` : ''}? ATP dan RPP unit ini ikut terhapus.`);
 
 export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
   rawRows,
@@ -64,13 +68,14 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
 
     try {
       const result = await parseExcelFile(file, defaults);
+      if (!onExcelUploaded(result)) return;
       setLastFileName(file.name);
       setEditorTab(result.fileType === 'rpp' ? 'rpp' : 'cp');
-      onExcelUploaded(result);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Format file tidak sesuai.');
+      setErrorMessage(pesanBerkas(err, 'Berkas Excel tidak dapat dibaca. Simpan ulang sebagai .xlsx, lalu coba lagi.'));
     } finally {
       setIsLoading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -109,6 +114,7 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
       alert('Minimal harus terdapat 1 data Elemen/Capaian Pembelajaran.');
       return;
     }
+    if (!tanyaHapus(rawRows[index]?.materi, index)) return;
     const updated = rawRows.filter((_, i) => i !== index);
     onRawRowsUpdated(updated);
   };
@@ -160,6 +166,7 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
       alert('Minimal harus terdapat 1 data Unit RPP.');
       return;
     }
+    if (!tanyaHapus(activeRppList[index]?.materi, index)) return;
     const updated = activeRppList.filter((_, i) => i !== index);
     onRppRowsUpdated(updated);
   };

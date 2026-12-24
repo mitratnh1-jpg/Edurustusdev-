@@ -42,22 +42,36 @@ export function useTeacherProfile() {
 
   const mutation = useMutation({
     mutationFn: (updated: TeacherProfile) => repo!.profile.update(updated),
-    onSuccess: (saved) => {
-      queryClient.setQueryData(key, saved);
-      showToast('Profil Berhasil Diperbarui', 'Data identitas pendidik telah tersimpan ke sistem.');
+    onSuccess: ({ profil, belumTersimpan }) => {
+      queryClient.setQueryData(key, profil);
+      if (belumTersimpan.length) {
+        showToast('Profil tersimpan sebagian', `Belum bisa disimpan: ${belumTersimpan.join(', ')}. Database cloud perlu diperbarui admin dulu.`);
+      } else {
+        showToast('Profil tersimpan', 'Data guru sudah diperbarui.');
+      }
     },
     onError: (err) =>
       showToast('Gagal Memperbarui Profil', errorMessage(err, 'Tidak dapat menyimpan profil ke database cloud.')),
   });
+
+  const updateTeacher = useCallback(
+    async (updated: TeacherProfile): Promise<TeacherProfile | null> => {
+      if (!query.isSuccess) {
+        showToast('Profil belum termuat', 'Isian belum disimpan agar data lama tidak tertimpa. Tunggu sebentar, lalu simpan lagi.');
+        void query.refetch();
+        return null;
+      }
+      const hasil = await settle(mutation.mutateAsync(updated));
+      return hasil && hasil.profil;
+    },
+    [mutation.mutateAsync, query.isSuccess, query.refetch, showToast]
+  );
 
   return {
     teacher,
     /** Nama sekolah dari database (hanya mode Supabase); dipakai menyinkronkan `schoolName`. */
     remoteSchool: !isDemo ? query.data?.school || null : null,
     isLoading: query.isLoading,
-    updateTeacher: useCallback(
-      (updated: TeacherProfile) => settle(mutation.mutateAsync(updated)),
-      [mutation.mutateAsync]
-    ),
+    updateTeacher,
   };
 }

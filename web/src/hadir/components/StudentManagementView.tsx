@@ -18,13 +18,14 @@ import { Student, ClassRoom } from '../types';
 import { StudentImportModal } from './StudentImportModal';
 import type { BarisImpor } from '../utils/imporMurid';
 import { useUnduhExcel } from '../hooks/useUnduhExcel';
+import { useSimpanForm } from '../hooks/useSimpanForm';
 import { lebarKolom, type Sel } from '../utils/unduhExcel';
 
 interface StudentManagementViewProps {
   activeClass?: ClassRoom | null;
   students: Student[];
-  onAddStudent: (student: Omit<Student, 'id' | 'noUrut'>) => void;
-  onEditStudent: (student: Student) => void;
+  onAddStudent: (student: Omit<Student, 'id' | 'noUrut'>) => unknown;
+  onEditStudent: (student: Student) => unknown;
   onDeleteStudent: (id: string) => void;
   onSaveToCloud?: () => void;
   onOpenClassManagement?: () => void;
@@ -32,7 +33,7 @@ interface StudentManagementViewProps {
   onAddStudentsBatch?: (
     newStudents: BarisImpor[],
     mode: 'append' | 'replace'
-  ) => void;
+  ) => unknown;
 }
 
 export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
@@ -49,6 +50,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<'no' | 'az' | 'za'>('no');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { sibuk, simpan } = useSimpanForm(() => setIsModalOpen(false));
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
 
@@ -95,7 +97,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
 
   const handleOpenAdd = () => {
     setEditingStudent(null);
-    setFormNisn(`00${Math.floor(10000000 + Math.random() * 90000000)}`);
+    setFormNisn('');
     setFormNama('');
     setFormGender('L');
     setFormKontak('');
@@ -117,27 +119,16 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
     e.preventDefault();
     if (!activeClass || !formNama.trim()) return;
 
-    if (editingStudent) {
-      onEditStudent({
-        ...editingStudent,
-        nisn: formNisn,
-        nama: formNama,
-        gender: formGender,
-        kontakOrtu: formKontak,
-        catatan: formCatatan,
-      });
-    } else {
-      onAddStudent({
-        nisn: formNisn,
-        nama: formNama,
-        gender: formGender,
-        classId: activeClass.id,
-        kontakOrtu: formKontak,
-        catatan: formCatatan,
-      });
-    }
-
-    setIsModalOpen(false);
+    const isi = {
+      nisn: formNisn.trim(),
+      nama: formNama.trim(),
+      gender: formGender,
+      kontakOrtu: formKontak.trim(),
+      catatan: formCatatan.trim(),
+    };
+    void simpan(() =>
+      editingStudent ? onEditStudent({ ...editingStudent, ...isi }) : onAddStudent({ ...isi, classId: activeClass.id })
+    );
   };
 
   const handleExportExcel = () => {
@@ -272,7 +263,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                       {student.noUrut || idx + 1}
                     </td>
                   <td className="py-3 px-4 font-mono font-bold text-slate-600">
-                    {student.nisn}
+                    {student.nisn || <span className="text-[11px] font-sans text-amber-900">Belum diisi</span>}
                   </td>
                   <td className="py-3 px-4 font-bold text-slate-900">
                     {student.nama}
@@ -330,8 +321,10 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                 {editingStudent ? 'Edit Data Murid' : 'Tambah Murid Baru'}
               </h3>
               <button
+                type="button"
+                aria-label="Tutup"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-xl bg-[#fee2e2] border border-[#e5e0da] text-rose-900 cursor-pointer"
+                className="p-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -340,11 +333,14 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
             <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-slate-800 mb-1">
-                  NISN
+                  NISN (boleh menyusul)
                 </label>
                 <input
                   type="text"
-                  required
+                  inputMode="numeric"
+                  pattern={editingStudent && formNisn === editingStudent.nisn ? undefined : '[0-9]{8,12}'}
+                  title="8 sampai 12 angka"
+                  placeholder="10 angka dari data sekolah"
                   value={formNisn}
                   onChange={(e) => setFormNisn(e.target.value)}
                   className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-mono font-bold focus:bg-white focus:outline-none"
@@ -415,9 +411,10 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer"
+                  disabled={sibuk}
+                  className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer disabled:opacity-60"
                 >
-                  {editingStudent ? 'Simpan Perubahan' : 'Tambahkan'}
+                  {sibuk ? 'Menyimpan...' : editingStudent ? 'Simpan Perubahan' : 'Tambahkan'}
                 </button>
               </div>
             </form>
@@ -431,11 +428,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
         onClose={() => setIsImportModalOpen(false)}
         activeClass={activeClass}
         existing={classStudents}
-        onImportStudents={(newStudents, mode) => {
-          if (onAddStudentsBatch) {
-            onAddStudentsBatch(newStudents, mode);
-          }
-        }}
+        onImportStudents={(newStudents, mode) => onAddStudentsBatch?.(newStudents, mode)}
       />
     </div>
   );

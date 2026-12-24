@@ -53,7 +53,7 @@ export function untukKelas(list: Jadwal[], kelas: KelasRef): Jadwal[] {
 
 export function jamTeks(j: Pick<Jadwal, 'mulai' | 'selesai'>, presets: JamRef[] = []): string {
   const a = presets.findIndex(p => p.start === j.mulai), b = presets.findIndex(p => p.end === j.selesai);
-  const waktu = rentang(j) + ' WIB';
+  const waktu = rentang(j);
   if (a < 0 || b < a) return waktu;
   const la = presets[a].label.trim(), lb = presets[b].label.trim();
   if (!la) return waktu;

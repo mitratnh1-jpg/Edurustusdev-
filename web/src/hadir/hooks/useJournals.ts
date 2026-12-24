@@ -15,6 +15,8 @@ import {
   buildAttendanceNote,
   createJournalFromSession,
   findJournalForSession,
+  jurnalOtomatisMurni,
+  jurnalSama,
   mergeSessionIntoJournal,
 } from '../services/journalSync';
 
@@ -106,6 +108,7 @@ export interface JournalSyncRequest {
   records: AttendanceRecord[];
   /** Murid kelas yang bersangkutan. */
   students: Student[];
+  asal?: AttendanceSession;
 }
 
 /**
@@ -126,6 +129,8 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
 
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(new Map<string, JournalSyncRequest>());
+  const asalTertunda = useRef(new Map<string, AttendanceSession>());
+  const gagal = useRef(0);
 
   const run = useCallback(
     async (req: JournalSyncRequest) => {
@@ -133,6 +138,8 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
       if (!r) return;
       const key = queryKeys.journals(sc);
       const { session } = req;
+      const asal = asalTertunda.current.get(session.id) ?? req.asal;
+      if (asal) asalTertunda.current.set(session.id, asal);
 
       const journals = await queryClient.ensureQueryData({
         queryKey: key,
@@ -143,24 +150,32 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
         req.students.filter((st) => st.classId === session.classId),
         req.records.filter((rec) => rec.sessionId === session.id)
       );
-      const existing = findJournalForSession(journals, session);
+      const sesiKelas = queryClient.getQueryData<AttendanceSession[]>(queryKeys.sessions(sc, session.classId)) ?? [];
+      const existing = findJournalForSession(journals, session, asal, sesiKelas);
 
       if (existing) {
-        const updated = mergeSessionIntoJournal(existing, session, note);
+        const updated = mergeSessionIntoJournal(existing, session, note, asal);
+        if (jurnalSama(existing, updated)) {
+          asalTertunda.current.delete(session.id);
+          return;
+        }
         queryClient.setQueryData<JournalEntry[]>(key, (prev) =>
           (prev ?? []).map((j) => (j.id === updated.id ? updated : j))
         );
         try {
           await r.journals.update(updated);
+          asalTertunda.current.delete(session.id);
         } catch (err) {
+          gagal.current++;
           console.warn('[useJournalSync] Gagal memperbarui agenda:', err);
           queryClient.invalidateQueries({ queryKey: key });
+          if (asal) showToast('Agenda belum ikut berubah', 'Pertemuan sudah tersimpan, tetapi agendanya belum. Tekan "Ambil dari presensi" di menu Jurnal saat sambungan pulih.');
         }
         return;
       }
 
       const cls = classList.find((c) => c.id === session.classId);
-      const entry = createJournalFromSession(newId(), session, cls, teacher, note);
+      const entry = createJournalFromSession(session.id, session, cls, teacher, note);
       // Masuk cache lebih dulu agar sinkronisasi berikutnya menemukan agenda ini.
       queryClient.setQueryData<JournalEntry[]>(key, (prev) => [entry, ...(prev ?? [])]);
       try {
@@ -168,11 +183,14 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
         queryClient.setQueryData<JournalEntry[]>(key, (prev) =>
           (prev ?? []).map((j) => (j.id === entry.id ? created : j))
         );
+        asalTertunda.current.delete(session.id);
       } catch (err) {
+        gagal.current++;
         console.warn('[useJournalSync] Gagal membuat agenda:', err);
         queryClient.setQueryData<JournalEntry[]>(key, (prev) =>
           (prev ?? []).filter((j) => j.id !== entry.id)
         );
+        queryClient.invalidateQueries({ queryKey: key });
         showToast('Agenda Belum Tersinkron', 'Agenda mengajar otomatis tidak tersimpan ke database cloud.');
       }
     },
@@ -181,7 +199,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
 
   const enqueue = useCallback(
     (req: JournalSyncRequest): Promise<void> => {
-      pending.current.set(req.session.id, req);
+      pending.current.set(req.session.id, { ...req, asal: pending.current.get(req.session.id)?.asal ?? req.asal });
       queue.current = queue.current.then(async () => {
         const next = pending.current.get(req.session.id);
         if (!next) return;
@@ -189,6 +207,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
         try {
           await run(next);
         } catch (err) {
+          gagal.current++;
           console.warn('[useJournalSync] Sinkronisasi gagal:', err);
         }
       });
@@ -227,7 +246,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
   const syncSession = useCallback(
     (req: JournalSyncRequest, options?: { immediate?: boolean }): Promise<void> => {
       const sessionId = req.session.id;
-      waiting.current.set(sessionId, req);
+      waiting.current.set(sessionId, { ...req, asal: waiting.current.get(sessionId)?.asal ?? req.asal });
       if (options?.immediate) return release(sessionId);
 
       const existing = timers.current.get(sessionId);
@@ -273,7 +292,8 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
   /** Sinkronkan seluruh sesi di SEMUA kelas (aksi manual dari tab Jurnal). */
   const syncAllClasses = useCallback(async () => {
     const { classes: classList, scope: sc, repo: r } = latest.current;
-    if (!r) return;
+    if (!r) return 0;
+    gagal.current = 0;
     for (const cls of classList) {
       const [students, sessions] = await Promise.all([
         queryClient.ensureQueryData({
@@ -294,7 +314,39 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
       });
     }
     await queue.current;
+    return gagal.current;
   }, [queryClient, syncSession]);
+
+  const hapusAgendaSesi = useCallback(
+    async (session: AttendanceSession, sesiKelas: AttendanceSession[]): Promise<'dihapus' | 'disimpan' | 'tidak-ada' | 'gagal'> => {
+      const id = session.id;
+      const timer = timers.current.get(id);
+      if (timer !== undefined) clearTimeout(timer);
+      timers.current.delete(id);
+      waiting.current.delete(id);
+      pending.current.delete(id);
+      asalTertunda.current.delete(id);
+      (resolvers.current.get(id) ?? []).forEach((fn) => fn());
+      resolvers.current.delete(id);
+      await queue.current;
+      const { scope: sc, repo: r } = latest.current;
+      if (!r) return 'tidak-ada';
+      const key = queryKeys.journals(sc);
+      try {
+        const journals = await queryClient.ensureQueryData({ queryKey: key, queryFn: () => r.journals.list() });
+        const agenda = findJournalForSession(journals, session, undefined, sesiKelas);
+        if (!agenda) return 'tidak-ada';
+        if (!jurnalOtomatisMurni(agenda, session)) return 'disimpan';
+        await r.journals.remove(agenda.id);
+        queryClient.setQueryData<JournalEntry[]>(key, (prev) => (prev ?? []).filter((j) => j.id !== agenda.id));
+        return 'dihapus';
+      } catch (err) {
+        console.warn('[useJournalSync] Gagal menghapus agenda:', err);
+        return 'gagal';
+      }
+    },
+    [queryClient]
+  );
 
   const syncSessionId = useCallback(async (classId: string, sessionId: string) => {
     const { scope: sc, repo: r } = latest.current;
@@ -308,5 +360,5 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
     if (session && !waiting.current.has(sessionId)) await syncSession({ session, records, students }, { immediate: true });
   }, [queryClient, syncSession]);
 
-  return { syncSession, syncAllClasses, syncSessionId };
+  return { syncSession, syncAllClasses, syncSessionId, hapusAgendaSesi };
 }

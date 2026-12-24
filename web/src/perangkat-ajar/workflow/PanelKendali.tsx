@@ -6,11 +6,11 @@ import { namaKelas, type PertanyaanKelas } from '../materi/utils/interaksiKelas'
 interface Jawab { i: number; u?: number; n: string; x: string; h: 0 | 1; s: 0 | 1 }
 interface Kendali { o: 0 | 1; r: 0 | 1; kk: 0 | 1; l?: 0 | 1; sr?: 0 | 1; sisa: number; bt?: number; h?: number[]; b?: number[]; n?: number; mr?: number; tepat?: number }
 interface Keadaan {
-  n: number; cap: number; exp: number; anon: 0 | 1; mod: 0 | 1; ro: 0 | 1; sn: 0 | 1; pos: number; bebas: 0 | 1; jeda: 0 | 1; qr: 0 | 1; akt: string[];
+  n: number; cap: number; exp: number; anon: 0 | 1; mod: 0 | 1; ro: 0 | 1; sn: 0 | 1; pos: number; bebas: 0 | 1; jeda: 0 | 1; qr: 0 | 1; ku?: 0 | 1; akt: string[];
   q: Record<string, Kendali>; qs: PertanyaanKelas[]; nm: string[]; on: number[];
   a: Record<string, Record<number, Jawab>>; v: Record<string, Record<number, number[]>>;
 }
-type Paket = Omit<Keadaan, 'a' | 'v' | 'qs' | 'nm'> & { t: string; full: 0 | 1; qs?: PertanyaanKelas[]; nm?: string[]; a: Record<string, Jawab[]>; v: Record<string, Record<number, number[]>> };
+type Paket = Omit<Keadaan, 'a' | 'v' | 'qs' | 'nm'> & { t: string; tunda?: 1; full: 0 | 1; qs?: PertanyaanKelas[]; nm?: string[]; a: Record<string, Jawab[]>; v: Record<string, Record<number, number[]>> };
 type Pesan = Record<string, unknown>;
 export interface SesiKendali { ws: string; kunci: string; kode: string; gabung: string }
 
@@ -28,7 +28,7 @@ function gabungPaket(lama: Keadaan | null, d: Paket): Keadaan {
   return { ...d, q, a, v, qs: d.qs ?? dasar.qs, nm: d.nm ?? dasar.nm };
 }
 
-function useKendali(sesi: SesiKendali, onSelesai: () => void) {
+function useKendali(sesi: SesiKendali, onSelesai: (tunda?: boolean) => void) {
   const [st, setSt] = useState<Keadaan | null>(null);
   const [kon, setKon] = useState('Menyambung…');
   const ws = useRef<WebSocket | null>(null);
@@ -44,7 +44,7 @@ function useKendali(sesi: SesiKendali, onSelesai: () => void) {
         if (e.data === 'pong') return;
         let d: Paket;
         try { d = JSON.parse(String(e.data)) as Paket; } catch { return; }
-        if (d.t === 'sg') { setKon(''); setSt((l) => gabungPaket(l, d)); } else if (d.t === 'end') { hidup = false; selesai.current(); }
+        if (d.t === 'sg') { setKon(''); setSt((l) => gabungPaket(l, d)); } else if (d.t === 'end') { hidup = false; selesai.current(!!d.tunda); }
       };
       w.onclose = (e) => {
         window.clearInterval(ping);
@@ -157,7 +157,10 @@ const KartuJawaban: React.FC<{ q: PertanyaanKelas; st: Keadaan; nama: (u: number
   );
 };
 
-const DaftarMurid: React.FC<{ st: Keadaan; nama: (u: number) => string }> = ({ st, nama }) => {
+const DaftarMurid: React.FC<{ st: Keadaan; nama: (u: number) => string; kirim: (o: Pesan) => void }> = ({ st, nama, kirim }) => {
+  const keluarkan = (u: number) => {
+    if (window.confirm(`Keluarkan ${nama(u)} dari kelas ini? Jawabannya ikut terhapus dan perangkatnya tidak bisa masuk lagi ke sesi ini.`)) kirim({ t: 'kick', u, n: st.nm[u] });
+  };
   const berkunci = st.qs.filter(punyaKunci).length;
   if (st.anon) return <p className="text-sm text-neutral-800">Sesi ini anonim penuh. Jawaban hanya bisa dilihat per soal, tidak per murid.</p>;
   if (!st.nm.length) return <p className="text-sm text-neutral-800">Belum ada murid yang bergabung.</p>;
@@ -178,6 +181,7 @@ const DaftarMurid: React.FC<{ st: Keadaan; nama: (u: number) => string }> = ({ s
                 {j.ada ? j.teks.map((t, i) => <p key={i} className="break-words">{t}</p>) : <p className="text-neutral-600">Belum menjawab</p>}
               </li>))}
             </ul>
+            <button type="button" className="rt-btn rt-btn-sm rt-btn-danger mt-2" onClick={() => keluarkan(u)}>Keluarkan {nama(u)}</button>
           </details>
         </li>);
     })}</ul>
@@ -203,7 +207,7 @@ const Cermin: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 export const PanelKendali: React.FC<{
   sesi: SesiKendali; slide: SlideKelas[]; layar: React.ReactNode; info: string;
-  onBukaJendela: () => void; onDiSini: () => void; onAkhiri: () => void; yakinAkhiri: boolean; onSelesai: () => void; onPeserta: (n: number) => void;
+  onBukaJendela: () => void; onDiSini: () => void; onAkhiri: () => void; yakinAkhiri: boolean; onSelesai: (tunda?: boolean) => void; onPeserta: (n: number) => void;
 }> = ({ sesi, slide, layar, info, onBukaJendela, onDiSini, onAkhiri, yakinAkhiri, onSelesai, onPeserta }) => {
   const { st, kon, kirim } = useKendali(sesi, onSelesai);
   const [tab, setTab] = useState<'slide' | 'semua' | 'murid'>('slide');
@@ -266,7 +270,9 @@ export const PanelKendali: React.FC<{
             <Saklar aktif={!!st.jeda} onClick={() => kirim({ t: 'z', v: !st.jeda })}>Jeda layar murid</Saklar>
             <Saklar aktif={!!st.bebas} onClick={() => kirim({ t: 'b', v: !st.bebas })}>Boleh buka slide sebelumnya</Saklar>
             <Saklar aktif={!!st.ro} onClick={() => kirim({ t: 'ro', v: !st.ro })}>Murid hanya melihat</Saklar>
+            <Saklar aktif={!!st.ku} onClick={() => kirim({ t: 'ku', v: !st.ku })}>Kunci kelas</Saklar>
           </div>
+          {!!st.ku && <p className="text-[11px] text-neutral-700">Kelas dikunci: perangkat baru tidak bisa masuk. Murid yang sudah bergabung tetap bisa menyambung lagi.</p>}
           <p className="text-xs font-bold text-neutral-900 pt-1">Layar kelas</p>
           <div className="flex flex-wrap gap-1.5">
             <Saklar aktif={!!st.qr} onClick={() => kirim({ t: 'qr', v: !st.qr })}>Tampilkan QR dan kode</Saklar>
@@ -281,7 +287,7 @@ export const PanelKendali: React.FC<{
           {([['slide', 'Slide ini'], ['semua', 'Semua soal'], ['murid', 'Per murid']] as const).map(([k, n]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-10 rounded-lg text-xs font-bold ${tab === k ? 'bg-[#0369a1] text-white' : 'text-neutral-900 hover:bg-stone-100'}`}>{n}</button>))}
         </div>
-        {tab === 'murid' ? <DaftarMurid st={st} nama={nama} />
+        {tab === 'murid' ? <DaftarMurid st={st} nama={nama} kirim={kirim} />
           : soal.length ? soal.map((q) => <KartuJawaban key={q.id} q={q} st={st} nama={nama} kirim={kirim} />)
             : <p className="text-sm text-neutral-800 bg-white border-2 border-dashed border-stone-400 rounded-xl p-4">{tab === 'semua' ? 'Sesi ini tidak memiliki soal.' : 'Slide ini tidak memiliki soal. Murid melihat slide yang sama di ponselnya.'}</p>}
       </div>

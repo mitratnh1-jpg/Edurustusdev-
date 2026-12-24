@@ -27,7 +27,9 @@ Jawaban umum untuk formulir:
 | Jenis data | Kategori Play | Contoh kolom | Tujuan | Disimpan di | Wajib/opsional | Dibagikan | Transit terenkripsi | Bisa dihapus | Retensi |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Email guru | Info pribadi: Email | `auth.users.email`, `profiles.email` | Akun, masuk, komunikasi tagihan | SB | Wajib | Tidak | Ya | Ya, hapus akun | Selama akun ada |
+| Sidik email akun yang diblokir karena indikasi kecurangan | Info pribadi: Email (sidik SHA-256 dan petunjuk tersamar) | `edu.email_blokir` | Pencegahan penipuan, keamanan | SB | Hanya bila admin memblokir | Tidak | Ya | Dihapus saat blokir dibuka | Sampai blokir dibuka, termasuk setelah akun dihapus |
 | Nama guru, NIP, foto profil | Info pribadi: Nama, ID pengguna lain | `profiles.nama_lengkap`, `nip`, `avatar_url` | Fungsi aplikasi (kop cetak, jurnal) | SB | Opsional | Tidak | Ya | Ya | Selama akun ada |
+| NUPTK, nomor WhatsApp, mata pelajaran, jabatan, dan bio guru | Info pribadi: ID pengguna lain, Telepon, lainnya | `profiles.nuptk`, `phone`, `mapel_utama`, `jabatan`, `bio` | Fungsi aplikasi (profil guru) | SB | Opsional | Tidak | Ya | Ya, kosongkan kolomnya atau hapus akun | Selama akun ada |
 | Nama sekolah | Info pribadi: lainnya | `profiles.nama_sekolah`, `edu.schools` | Fungsi aplikasi, paket sekolah | SB | Opsional | Tidak | Ya | Ya | Selama akun ada |
 | Data murid (nama, NISN, nomor absen, jenis kelamin, kontak orang tua, catatan) | Info pribadi: Nama, Telepon, lainnya | `public.students` | Fungsi aplikasi (daftar kelas) | SB | Diisi guru | Tidak | Ya | Ya, hapus murid/kelas atau hapus akun | Selama akun ada |
 | Presensi | Aktivitas aplikasi: lainnya | `attendance_sessions`, `attendance_records` | Fungsi aplikasi | SB | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
@@ -36,6 +38,7 @@ Jawaban umum untuk formulir:
 | Jadwal mengajar (hari, jam, kelas, mapel, ruang) | Aktivitas aplikasi: lainnya | `teaching_schedules`; salinan sementara di `sessionStorage` peramban (`edu.jadwal.saran`, 10 menit) | Fungsi aplikasi | SB | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
 | Kas kelas | Info keuangan: lainnya | `finances` | Fungsi aplikasi | SB | Diisi guru | Tidak | Ya | Ya | Selama akun ada |
 | Jawaban murid (nama, kelas, nomor absen, jawaban) | Info pribadi: Nama; Aktivitas aplikasi | D1 `edu_attempts` | Penilaian otomatis | CF (D1) | Diisi murid lewat tautan guru | Tidak | Ya | Ya | 180 hari (`ATTEMPT_RETENTION_DAYS`, cron `eduCleanup`) |
+| Draf jawaban murid yang belum dikirim | Tidak dikumpulkan | IndexedDB `rutu-murid` di peramban murid (halaman `/s/ID`) | Melanjutkan pekerjaan setelah halaman termuat ulang | Tidak ada | Diisi murid lewat tautan guru | Tidak | Tidak keluar dari perangkat | Ya | 30 hari, dihapus saat halaman dibuka lagi |
 | Cadangan cloud dokumen | File dan dokumen | D1 `edu_docs` | Cadangan atas permintaan guru | CF (D1) | Opsional | Tidak | Ya | Ya | Dihapus 120 hari setelah paket berakhir |
 | Berkas unggahan, halaman dibagikan | Foto dan video; File dan dokumen | R2 `edu/…`, D1 `edu_files`, `edu_pages` | Fungsi aplikasi | CF (R2, D1) | Opsional | Tidak | Ya | Ya | Dihapus 120 hari setelah paket berakhir |
 | Tagihan (paket, nominal, nama pengirim, tanggal transfer, status) | Info keuangan: riwayat pembelian | `edu.orders`, `edu.subscriptions` | Pengelolaan akun, verifikasi pembayaran | SB | Hanya bila membeli (di web) | Tidak | Ya | Ya, ikut hapus akun | Selama akun ada |

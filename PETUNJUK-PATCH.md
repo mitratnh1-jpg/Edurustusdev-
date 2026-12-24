@@ -2,6 +2,42 @@
 
 ## Ringkasan
 
+- **Kelas langsung, ruang game, server, dan komputer bersama.**
+  - **Interaksi Kelas:** guru bisa mengunci kelas dan mengeluarkan peserta. Sambungan asing tidak lagi menghabiskan kursi, dan ringkasan yang gagal disimpan dicoba lagi.
+  - **Ruang game:** tetap bisa dibagikan, dimulai, dan ditutup setelah halaman dimuat ulang. Tampilan di HP tidak lagi terpotong. Kuota dihitung saat murid mulai bermain.
+  - **Komputer bersama:** naskah studio dipisahkan per akun. Saat Keluar, guru bisa menghapus naskah dari perangkat.
+  - **Pustaka:** lembar detail kini tampil lengkap dengan latar dan tombol tutup merah.
+  - **Server:** gangguan database cloud tidak membuat guru tampak keluar atau kehilangan PRO. Batas paket tidak terlewati oleh permintaan bersamaan.
+  - **Hapus akun:** dilaporkan berhasil hanya bila karya pustaka, jatah sesi, dan catatan kegiatan ikut terhapus.
+  - **Hadir:** memilih menu saat panduan awal kini dijelaskan alasannya.
+  - **Kiriman besar:** ditolak sebelum seluruh isinya dibaca server.
+  - **Panel admin:** draf artikel tidak hilang, dan dua admin tidak saling menimpa.
+  - Tanpa migrasi baru dan tanpa dependensi baru. **Deploy:** Worker dan web bersamaan. Dokumen: `docs/INTERAKSI-KELAS.md`, `docs/GAME-STUDIO.md`, `docs/SIMPAN-STUDIO.md`, `docs/EDU-PRO.md`, `docs/EDITOR-KONTEN.md`. Uji: `npm run test:live`, `test:game`, `test:ketahanan`, `test:akun:e2e`, `test:admin:e2e`.
+- **Hadir: isian guru tidak hilang dan angkanya sesuai data.**
+  - **Formulir:** pertemuan, jurnal, murid, kas, kelas, nilai, dan profil tetap terbuka bila gagal disimpan.
+  - **Jurnal:** agenda otomatis tidak kembar dan tidak menimpa tulisan guru. Saringan bulan bekerja, dan yang dicetak sama dengan yang tampil.
+  - **Impor murid:** baris yang dilewati disebutkan, NISN tidak lagi dibuat acak.
+  - **Murid perlu perhatian:** dihitung dari nilai dan presensi yang ada, dengan penjelasan cara menghitung.
+  - **Profil guru:** NUPTK, nomor WhatsApp, mapel, jabatan, dan bio ikut tersimpan.
+  - **Migrasi database cloud:** `supabase/migrations/20270107000000_hadir_profil_lengkap.sql`, sesudah `20270106000000`. Cadangkan dulu. Sebelum dipasang, lima kolom profil itu belum tersimpan dan Hadir memberi tahu guru. Dokumen: `docs/HADIR.md`. Uji: `npm run test:hadir`, `test:hadir:e2e`, `test:jadwal`, `test:sql`.
+- **Aturan paket: ditolak, blokir email, harga 12 bulan, dan ekspor.**
+  - **Ditolak:** akun yang pembayaran atau pengajuannya ditolak hanya mendapat batas PRO Gratis.
+  - **Indikasi kecurangan:** admin bisa memblokir email saat menolak atau dari detail pelanggan. Email itu tidak bisa masuk atau mendaftar lagi sampai blokirnya dibuka.
+  - **Harga 12 bulan:** 12 × harga bulanan, dengan potongan satu kali per akun (bawaan 1 bulan, bisa diubah di panel admin).
+  - **Perpanjangan admin:** menekan ulang sesudah koneksi putus tidak menambah masa aktif dua kali.
+  - **Ekspor data:** satu ZIP berisi data Hadir, isi cadangan, jawaban murid, dan berkas.
+  - **Migrasi database cloud:** `supabase/migrations/20270106000000_edu_blokir_diskon_tahun.sql`, sesudah `20270105000000_edu_perbaikan_tagihan.sql`. Cadangkan dulu. Situs tetap jalan sebelum migrasi dipasang; harga baru dan blokir baru aktif sesudahnya. Dokumen: `docs/EDU-PRO.md`. Uji: `npm run test:sql`, `test:edu`, `test:akun:e2e`.
+- **Studio tidak lagi membuang pekerjaan guru.**
+  - **Lesson Planner:** mengganti identitas atau tabel tidak membuang suntingan RPP. Unggahan baru bertanya dulu dan bisa diurungkan. Berkas yang bukan rencana ditolak.
+  - **Dua tab:** studio memberi tahu bila berkas yang sama diubah di tab lain, dan tidak saling menimpa.
+  - **Assessment Studio:** menghapus satu soal tidak menggeser pasangan indikatornya. Kisi-kisi ringkas memuat semua indikator.
+  - **Cadangan:** kuis dan lembar kerja bisa dipulihkan tanpa menggandakan. Berkas rusak dijelaskan dengan bahasa biasa.
+  - **Game Studio:** Pratinjau tidak mengosongkan editor, dan keluar dari editor bertanya dulu.
+  - Tanpa migrasi, tanpa dependensi baru, tanpa beban server. Dokumen: `docs/SIMPAN-STUDIO.md`. Uji: `npm run test:suntingan`, `npm run test:simpan:e2e`.
+- **Jawaban murid tidak hilang lagi saat halaman termuat ulang.**
+  - **Murid:** kuis, LKPD, dan materi dari tautan murid tersimpan di perangkat dan bisa dilanjutkan. Uraian panjang sampai utuh ke guru. Nilai disebut sementara selama uraian belum dinilai. Bila kiriman gagal, jawaban bisa diunduh.
+  - **Guru:** Ruang pengumpulan menampilkan murid yang sudah mulai tetapi belum mengumpulkan, dengan tombol **Beri kesempatan lagi**. Setiap media baru punya tautan dan rekap sendiri.
+  - **Beban server:** satu permintaan Worker tambahan per pembukaan halaman murid. Dokumen: `docs/DRAF-JAWABAN-MURID.md`. Uji: `npm run test:tautan:e2e`.
 - **Hadir tidak kehilangan presensi dan nilai, dan aplikasi Android lebih siap untuk Play.**
   - **Hadir:** presensi dan nilai yang gagal disimpan tetap ada di perangkat dan dikirim ulang otomatis, dengan bilah penanda di bawah layar. Nilai yang diisi di HP tidak lagi tertimpa halaman yang terbuka di laptop. Batasannya ditulis di `docs/HADIR.md`, bagian Antrean simpan.
   - **Aplikasi Android:** kebijakan privasi, syarat, hapus akun, lapor, dan kontak tampil di dalam aplikasi tanpa menu web, tautan paket, atau donasi. Versi web tidak berubah.

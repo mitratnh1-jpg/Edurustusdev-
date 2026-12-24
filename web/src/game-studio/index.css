@@ -1,4 +1,5 @@
 @import "tailwindcss" source("./");
+@source "../perangkat-ajar/workflow/GulirPanah.tsx";
 
 @custom-variant pendek (@media (orientation: landscape) and (max-height: 560px));
 

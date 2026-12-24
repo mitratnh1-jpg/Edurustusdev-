@@ -1,4 +1,4 @@
-import { type Env, type Row, json, uuid, clip, nowIso } from './util';
+import { type Env, type Row, json, uuid, clip, nowIso, readBytes } from './util';
 import { MEDIA_KEY_RE } from '../shared/md';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -50,8 +50,8 @@ export async function uploadMedia(req: Request, env: Env, email: string): Promis
   const q = new URL(req.url).searchParams;
   const len = Number(req.headers.get('Content-Length') || 0);
   if (len > MAX_BYTES) return json({ error: 'size', detail: 'Maksimal 5 MB.' }, 413);
-  const buf = new Uint8Array(await req.arrayBuffer());
-  if (!buf.length || buf.length > MAX_BYTES) return json({ error: 'size', detail: 'Ukuran berkas harus 1 byte–5 MB.' }, 413);
+  const isi = await readBytes(req, MAX_BYTES), buf = new Uint8Array(isi || new ArrayBuffer(0));
+  if (!buf.length) return json({ error: 'size', detail: 'Ukuran berkas harus 1 byte–5 MB.' }, 413);
   const kind = sniff(buf, (q.get('ext') || '').toLowerCase());
   if (!kind) return json({ error: 'type', detail: 'Hanya PNG, JPG, WebP, GIF, PDF, DOCX, PPTX, atau XLSX.' }, 415);
   if (kind.image && kind.mime !== 'image/gif') {
@@ -86,7 +86,8 @@ export async function mediaInUse(env: Env, key: string): Promise<boolean> {
 
 // Penyajian publik: hanya kunci yang tercatat di D1 dan berstatus public. Berkas private hanya untuk admin terverifikasi (isAdmin).
 export async function serveMedia(req: Request, env: Env, ctx: ExecutionContext, isAdmin: () => Promise<boolean>): Promise<Response> {
-  const key = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''));
+  let key = '';
+  try { key = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, '')); } catch { key = ''; }
   if (!MEDIA_KEY_RE.test(key)) return new Response('Not found', { status: 404 });
   const cache = caches.default, ck = new Request(new URL(req.url).origin + '/' + key);
   const hit = req.method === 'GET' ? await cache.match(ck) : undefined;

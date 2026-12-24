@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Edit2, Trash2, X } from 'lucide-react';
 import { ClassRoom, JournalEntry } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
+import { useSimpanForm } from '../../hooks/useSimpanForm';
 
 function splitMateriKegiatan(j: JournalEntry): { materi: string; kegiatan: string } {
   if (j.materi && j.kegiatan) return { materi: j.materi, kegiatan: j.kegiatan };
@@ -16,8 +17,8 @@ interface EditJournalModalProps {
   journal: JournalEntry;
   classes: ClassRoom[];
   onClose: () => void;
-  onUpdateJournal?: (entry: JournalEntry) => void;
-  onDeleteJournal?: (id: string) => void;
+  onUpdateJournal?: (entry: JournalEntry) => unknown;
+  onDeleteJournal?: (id: string) => unknown;
 }
 
 /** Edit manual agenda mengajar; state formulir diisi dari agenda saat modal dipasang. */
@@ -28,6 +29,7 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
   onUpdateJournal,
   onDeleteJournal,
 }) => {
+  const { sibuk, simpan } = useSimpanForm(onClose);
   const initial = splitMateriKegiatan(editingJournal);
   const [editTanggal, setEditTanggal] = useState(editingJournal.tanggal);
   const [editClassId, setEditClassId] = useState(editingJournal.classId);
@@ -38,7 +40,7 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
   const [editMateri, setEditMateri] = useState(initial.materi);
   const [editKegiatan, setEditKegiatan] = useState(initial.kegiatan);
   const [editCatatanAbsen, setEditCatatanAbsen] = useState(editingJournal.absensiCatatan || '');
-  const [editSemester, setEditSemester] = useState(editingJournal.semester || '2026/2027 (Ganjil)');
+  const [editSemester, setEditSemester] = useState(editingJournal.semester || '');
 
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +52,7 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
       ? `${editMateri.trim()} — ${editKegiatan.trim()}`
       : editMateri.trim();
 
-    onUpdateJournal({
+    void simpan(() => onUpdateJournal({
       ...editingJournal,
       tanggal: editTanggal,
       classId: editClassId,
@@ -63,8 +65,7 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
       kegiatan: editKegiatan.trim(),
       absensiCatatan: editCatatanAbsen.trim(),
       semester: editSemester,
-    });
-    onClose();
+    }));
   };
 
   return (
@@ -86,7 +87,9 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
           </div>
           <button
             onClick={() => onClose()}
-            className="p-1.5 rounded-xl bg-[#fee2e2] border border-[#e5e0da] text-rose-900 cursor-pointer"
+            type="button"
+            aria-label="Tutup"
+            className="p-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -182,7 +185,7 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
 
           <div>
             <label className="block font-bold text-slate-800 mb-1">
-              Kegiatan Pembelajaran & Praktikum
+              Kegiatan Pembelajaran
             </label>
             <textarea
               rows={2}
@@ -206,17 +209,17 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
             />
           </div>
 
-          <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+          <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
             {onDeleteJournal && (
               <button
                 type="button"
+                disabled={sibuk}
                 onClick={() => {
                   if (window.confirm('Hapus agenda mengajar ini?')) {
-                    onDeleteJournal(editingJournal.id);
-                    onClose();
+                    void simpan(() => onDeleteJournal(editingJournal.id));
                   }
                 }}
-                className="px-3 py-2 rounded-xl bg-[#fee2e2] hover:bg-[#fca5a5] text-rose-950 border border-[#e5e0da] font-bold flex items-center gap-1 cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold disabled:opacity-60 flex items-center gap-1 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Hapus</span>
@@ -233,10 +236,11 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer flex items-center gap-1.5"
+                disabled={sibuk}
+                className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
               >
                 <CheckCircle2 className="w-4 h-4 text-slate-900" />
-                <span>Simpan Perubahan</span>
+                <span>{sibuk ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
               </button>
             </div>
           </div>

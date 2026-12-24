@@ -95,9 +95,9 @@ function copySafeNode(node: Node, output: DocumentFragment | HTMLElement): void 
 export function sanitizeHtmlPreview(raw: string): string {
   if (typeof window === 'undefined' || typeof document === 'undefined' || !raw.trim()) return '';
   const parsed = new DOMParser().parseFromString(raw, 'text/html');
-  const output = document.createDocumentFragment();
+  const output = document.createElement('div');
   parsed.body.childNodes.forEach((node) => copySafeNode(node, output));
-  return Array.from(output.childNodes).map((node) => (node as HTMLElement).outerHTML || node.textContent || '').join('');
+  return output.innerHTML;
 }
 
 /** Sanitasi khusus embed video: iframe hanya dari YouTube/Vimeo yang diizinkan. */

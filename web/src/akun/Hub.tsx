@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BRAND, catalog, rp, SERVICES, TAGLINE, type Catalog as Cat, type Flow } from './lib';
+import { BRAND, catalog, rp, SERVICES, TAGLINE, type Catalog as Cat, type Flow, ketTahunan } from './lib';
 import { Login } from './Login';
 import { PlanInfo } from './Plans';
 import { Footer } from './Footer';
@@ -67,7 +67,7 @@ function Prices({ cat }: { cat: Cat }) {
   return (
     <details className="rt-card p-5">
       <summary className="cursor-pointer font-semibold">Lihat harga paket berbayar</summary>
-      <p className="mt-2 text-sm text-neutral-700">Harga per bulan. Paket dibeli 3, 6, atau 12 bulan (12 bulan lebih hemat). Masuk untuk memesan dan checkout.</p>
+      <p className="mt-2 text-sm text-neutral-700">Harga per bulan. Paket dibeli 3, 6, atau 12 bulan. {ketTahunan(cat.plans)} Masuk untuk memesan dan checkout.</p>
       <ul className="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">{show.map(p => <li key={p.code} className="rt-card-sand p-4"><PlanInfo p={p} /></li>)}</ul>
       {apps.length > 0 && <p className="mt-3 text-sm text-neutral-700">Lisensi PRO per Aplikasi: {apps.map(p => `${p.name} ${rp(p.monthly_price)}`).join(', ')} per bulan. SADIRA PRO {rp(cat.sadira_price)}/sesi.</p>}
     </details>
@@ -95,7 +95,7 @@ export function Hub({ flow, notice, info }: { flow: Flow; notice?: string; info?
     </header>
     <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
       {!app && <div className="mt-4"><ProGratis /></div>}
-      <div className={app ? 'mt-4' : 'mt-6'} id="masuk">
+      <div className={app ? 'mt-4' : 'mt-6'}>
         <Login notice={notice} note={note} info={info} />
       </div>
       {app && <div className="mt-6"><ProGratis ringkas /></div>}

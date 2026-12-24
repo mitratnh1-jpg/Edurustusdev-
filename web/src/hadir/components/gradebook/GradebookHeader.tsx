@@ -6,7 +6,6 @@ import { PRI, SEC } from '../common/btn';
 interface GradebookHeaderProps {
   activeClass: ClassRoom;
   formatifColumns: number;
-  onFormatifColumnsChange: (count: number) => void;
   computedStats: {
     classAverage: string;
     tuntasCount: number;

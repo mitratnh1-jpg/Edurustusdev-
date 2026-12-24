@@ -12,7 +12,7 @@ Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
   - Tabel Hadir ada di skema `public` dan dilindungi RLS per guru.
   - Fungsi dan nama tabel kedua produk tidak bertabrakan.
 - Paket Edu PRO, tagihan, dan hak akses ada di skema `edu` pada proyek yang sama (lihat `docs/EDU-PRO.md`), jadi tidak perlu sinkronisasi hak akses.
-  - **Hadir gratis untuk 2 kelas.** Trigger `hadir_class_limit` pada `public.classes` menolak kelas ke-3 bila guru tidak punya fitur `hadir`, dengan pesan "Hadir gratis maksimal 2 kelas…".
+  - **Tanpa paket aktif** (belum berlangganan, pengajuan atau pembayaran ditolak, atau paket sudah berakhir) Hadir memakai batas **PRO Gratis**: kelas, murid, sesi presensi, jurnal, dan kas dihitung dengan aturan yang sama (`edu.batas_gratis`). Data lama tetap bisa dibuka dan diubah. Paket aktif yang tidak mencakup Hadir dan masa tenggang tetap maksimal 2 kelas (trigger `hadir_class_limit`).
   - Paket ketengan Hadir (Rp50.000/bulan), PRO Guru Complete, PRO Sekolah 10, dan PRO Sekolah 30 membuka kelas tanpa batas. Pengguna berbayar membuka Hadir di ruang kerja `/akun/#app/hadir`. Kelas yang sudah ada tidak dihapus saat paket berakhir.
 - SSO lintas produk ditunda. Login cukup memakai sesi database cloud yang sama.
 
@@ -171,3 +171,18 @@ Setiap perubahan presensi dan nilai masuk antrean di perangkat (`web/src/hadir/s
 - **Hapus kelas dan transaksi kas** menampilkan akibatnya sebelum dijalankan.
 - Data contoh memakai nama rekaan.
 - Uji: `npm run test:hadir` dan `npm run test:hadir:e2e`.
+
+## Formulir, jurnal, dan profil (24 Desember 2026)
+
+- **Formulir tidak menutup sebelum data tersimpan.** Semua formulir memakai `hooks/useSimpanForm.ts`: hasil `null` atau `false` berarti gagal, jendela dan isiannya tetap. Tombol simpan terkunci selama proses, jadi tekan dua kali tidak menyimpan dua kali.
+- **Agenda otomatis** (`services/journalSync.ts`) memakai id yang sama dengan pertemuannya. Agenda lama dicocokkan lewat tanggal dan nomor sebelum diubah. Tulisan guru pada materi dan catatan tidak ditimpa; hanya bagian catatan kehadiran otomatis yang diperbarui. Menghapus pertemuan hanya ikut menghapus agenda yang belum ditulisi guru.
+- **Nomor pertemuan** melanjutkan nomor terbesar di kelas dan mapel yang sama. Nomor kembar hanya diberi tahu, tidak dilarang.
+- **Impor murid** (`utils/bacaMurid.ts`) mengenali kolom dari judulnya, menampilkan semua baris, dan menyebut baris yang dilewati. NISN yang tidak sah dikosongkan. NISN tanpa nol di depan dianggap sama. NISN tidak lagi dibuat acak; NISN acak dari versi lama tidak bisa dikenali otomatis dan perlu dibetulkan guru.
+- **Nomor WhatsApp** (`utils/nomorWa.ts`) diubah ke bentuk 62. Nomor yang tidak sah tidak membuka WhatsApp.
+- **Murid perlu perhatian** (`services/riskScoringService.ts`): skor 0 sampai 100 dari nilai di bawah KKM (35 + 1,5 per angka, paling banyak 70), alpa (paling banyak 60), sakit dan izin di atas 10% pertemuan (paling banyak 15), dan formatif yang turun (paling banyak 10). Tinggi mulai 60, sedang 35, rendah 15. Murid tanpa nilai dan presensi berstatus "Belum ada data".
+- **Catatan rapor otomatis** hanya mengisi yang kosong. Mengganti yang sudah ada perlu persetujuan dan bisa diurungkan.
+- **Profil guru:** NUPTK, nomor WhatsApp, mapel utama, jabatan, dan bio disimpan sesudah `supabase/migrations/20270107000000_hadir_profil_lengkap.sql` dipasang. Sebelum itu, Hadir menyebut kolom yang belum tersimpan. Profil tidak bisa disimpan selama data lamanya belum termuat.
+- **Ganti semua jadwal** menambah baris baru dulu, lalu menghapus yang lama. Bila jumlah keduanya lebih dari 100 baris, urutannya terbalik dan jadwal lama dikembalikan kalau gagal.
+- **Jam pelajaran** disimpan tanpa " WIB" karena sekolah bisa memakai WITA atau WIT. Nilai lama yang memuat zona tetap terbaca.
+- **Arsip data (JSON)** hanya untuk disimpan sendiri. Hadir tidak punya fitur memuatnya kembali.
+- **Uji:** `npm run test:hadir`, `test:hadir:e2e` (termasuk `tests/e2e-hadir-formulir.mjs`), `test:jadwal`, `test:sql`.

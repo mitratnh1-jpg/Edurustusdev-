@@ -150,6 +150,10 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const needSetup = !workspace.isInitialLoading && (classes.length === 0 || needStudents || needJadwal);
   useEffect(() => { if (needSetup) setSetupOn(true); }, [needSetup]);
   const inSetup = needSetup || setupOn;
+  const pilihTab = useCallback((t: ActiveTab) => {
+    if (inSetup) { showToast('Selesaikan langkah awal dulu', 'Buat kelas, isi daftar murid, lalu isi jadwal. Menu ini terbuka sesudahnya.'); return; }
+    setActiveTab(t);
+  }, [inSetup, showToast]);
   const openWhatsApp = useCallback((target?: Student) => {
     setTargetStudentWA(target);
     setIsWhatsAppModalOpen(true);
@@ -174,11 +178,13 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const addClass = async (input: Omit<ClassRoom, 'id'>) => {
     const created = await classesApi.addClass(input);
     if (created) selectClass(created);
+    return created;
   };
 
   const updateTeacher = async (updated: Parameters<TeacherProfileApi['updateTeacher']>[0]) => {
     const saved = await profileApi.updateTeacher(updated);
     if (saved?.school) printSettings.setSchoolName(saved.school);
+    return saved;
   };
 
   return (
@@ -204,7 +210,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={pilihTab}
         activeClass={activeClass}
         onSwitchClass={switchToNextClass}
         onOpenClassManagement={openClassManagement}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Plus, Search, Flame } from 'lucide-react';
 import { Student, GradeRecord, ClassRoom, TeacherProfile, PrintConfig } from '../types';
 import { PrintableDocument } from './PrintableDocument';
@@ -19,7 +19,7 @@ interface GradebookViewProps {
   onOpenClassManagement?: () => void;
   schoolName: string;
   teacher?: TeacherProfile;
-  onUpdateClass?: (updatedClass: ClassRoom) => void;
+  onUpdateClass?: (updatedClass: ClassRoom) => unknown;
   printConfig?: PrintConfig;
 }
 export const GradebookView: React.FC<GradebookViewProps> = ({
@@ -36,21 +36,12 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
   printConfig,
 }) => {
   const unduh = useUnduhExcel();
-  const [formatifColumns, setFormatifColumns] = useState<number>(activeClass?.formatifCount || 5);
+  const formatifColumns = activeClass?.formatifCount || 5;
+  const tpTitles: Record<number, string> = activeClass?.tpTitles || {};
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<'no' | 'az' | 'za'>('az');
   const [editingTpTitle, setEditingTpTitle] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
-  const [currentKkm, setCurrentKkm] = useState<number>(activeClass?.kkm || 75);
-  const [tpTitles, setTpTitles] = useState<Record<number, string>>(
-    () => activeClass?.tpTitles || {}
-  );
-
-  useEffect(() => {
-    setTpTitles(activeClass?.tpTitles || {});
-    setFormatifColumns(activeClass?.formatifCount || 5);
-    setCurrentKkm(activeClass?.kkm || 75);
-  }, [activeClass?.id, activeClass?.tpTitles, activeClass?.formatifCount, activeClass?.kkm]);
 
   // Class-specific students (strictly filtered by activeClass.id)
   const classStudents = useMemo(() => {
@@ -112,22 +103,11 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
     );
   }
 
-  const handleSaveSettings = () => {
-    onUpdateClass?.({
-      ...activeClass,
-      formatifCount: formatifColumns,
-      kkm: currentKkm,
-      tpTitles,
-    });
-    setEditingTpTitle(false);
-  };
-
   return (
     <div className="space-y-5 sm:space-y-6">
       <GradebookHeader
         activeClass={activeClass}
         formatifColumns={formatifColumns}
-        onFormatifColumnsChange={setFormatifColumns}
         computedStats={computedStats}
         settingsOpen={editingTpTitle}
         onToggleSettings={() => setEditingTpTitle((open) => !open)}
@@ -224,7 +204,7 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
                   PREDIKAT
                 </th>
                 <th className="py-2.5 px-4 min-w-[280px] border-l border-[#e5e0da]">
-                  CATATAN CAPAIAN KOMPETENSI MERDEKA
+                  CATATAN RAPOR
                 </th>
               </tr>
             </thead>
@@ -262,14 +242,8 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
       {editingTpTitle && (
         <GradeSettingsModal
           activeClass={activeClass}
-          formatifColumns={formatifColumns}
-          onFormatifColumnsChange={setFormatifColumns}
-          currentKkm={currentKkm}
-          onKkmChange={setCurrentKkm}
-          tpTitles={tpTitles}
-          onTpTitlesChange={setTpTitles}
           onClose={() => setEditingTpTitle(false)}
-          onSave={handleSaveSettings}
+          onSave={(isi) => onUpdateClass?.({ ...activeClass, ...isi })}
         />
       )}
 

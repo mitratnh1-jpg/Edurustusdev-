@@ -103,7 +103,7 @@ export async function createAttendanceSession(
 
   const materi = session.materi || '';
   const kegiatan = session.kegiatan || '';
-  const jamPelajaran = session.jamPelajaran || '07:15 - 09:15 WIB';
+  const jamPelajaran = session.jamPelajaran || '';
   const catatanKegiatan = materi && kegiatan ? `${materi} — ${kegiatan}` : materi || session.catatan || '';
 
   const { data, error } = await supabase

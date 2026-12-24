@@ -79,6 +79,7 @@ fieldset{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;paddin
 .banner{background:#fff4ef;color:#9a3412;border:1px solid #ffcab5;border-radius:12px;padding:12px 16px}
 code{font-family:var(--mono);background:var(--sand);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px;word-break:break-all}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}
+.draf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--sand);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 16px}.draf p{margin:0;flex:1 1 220px;min-width:0}
 .imp{background:var(--sand);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:16px}.imp textarea{margin:10px 0}.rep{margin-top:10px;padding-left:18px;font-size:13px}
 .log{list-style:none;padding:0}
 .mrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -169,6 +170,7 @@ code{font-family:var(--mono);background:var(--sand);border:1px solid var(--line)
 .sp-chips button{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--rose)}.sp-chips button:hover{background:#fff1f2;color:var(--rose)}
 .sp-assign{margin-top:10px}.sp-assign select{flex:1 1 220px;width:auto;min-width:0}
 .sp-add>summary{cursor:pointer;margin-top:14px;font-weight:500;color:var(--blue)}.sp-add .form{margin-top:10px}
+.cek{display:flex;align-items:flex-start;gap:10px;margin-top:12px;cursor:pointer}.cek input{flex:none;margin-top:4px}
 details.box.sp-add>summary{margin-top:0;font:500 18px var(--head);color:var(--txt)}details.box.sp-add[open]>summary{margin-bottom:10px}
 .sp-paid{background:#dcf2e8;color:var(--ok)}.sp-submitted{background:#e6f3fb;color:#0c3a57}.sp-pending{background:#fff7e7;color:#5d3f0c}
 .sp-order .sp-who b{font:600 19px var(--mono)}.sp-order .fld{margin-top:4px}.sp-find{max-width:420px;margin-top:10px}

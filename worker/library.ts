@@ -1,4 +1,4 @@
-import { type Env, type Row, json, clientIp, esc, fmtDate, nowIso } from './util';
+import { type Env, type Row, json, clientIp, esc, fmtDate, nowIso, readText } from './util';
 import { entitlement, rid, type Ent, type EduUser } from './edu';
 import type { Page } from './layout';
 
@@ -245,7 +245,7 @@ export async function handleLib(req: Request, env: Env, ctx: ExecutionContext, u
       });
     }
     if (m === 'PUT') {
-      let d: Row; try { d = await req.json(); } catch { return bad('Data profil tidak valid.'); }
+      const d = await bacaObjek(req, 8_000); if (!d) return bad('Data profil tidak valid.');
       const name = cleanLine(d.name, 60), school = cleanLine(d.school, 120), bio = cleanText(d.bio, 300);
       if (name.length < 3) return bad('Nama tampil minimal 3 huruf.');
       if (PII.test(name + ' ' + school + ' ' + bio)) return bad('Jangan cantumkan email atau nomor telepon di profil.');
@@ -352,7 +352,7 @@ export async function handleLib(req: Request, env: Env, ctx: ExecutionContext, u
 
   if (act === 'report' && m === 'POST') {
     if (env.RATE_LIMITER_CONTACT && !(await env.RATE_LIMITER_CONTACT.limit({ key: 'librep:' + uid })).success) return json({ error: 'rate', detail: 'Terlalu banyak laporan. Tunggu sebentar.' }, 429);
-    let d: Row; try { d = await req.json(); } catch { return bad('Laporan tidak valid.'); }
+    const d = await bacaObjek(req, 8_000); if (!d) return bad('Laporan tidak valid.');
     const reason = String(d.reason || ''); if (!REASONS.includes(reason)) return bad('Pilih alasan laporan.');
     const it = await env.DB.prepare("SELECT id, uid, status FROM lib_items WHERE id = ? AND status = 'published'").bind(id).first<Row>();
     if (!it) return bad('Karya tidak ditemukan.', 404);
@@ -421,6 +421,10 @@ export async function handleLib(req: Request, env: Env, ctx: ExecutionContext, u
   return json({ error: 'notfound' }, 404);
 }
 
+async function bacaObjek(req: Request, max: number): Promise<Row | null> {
+  try { const d = JSON.parse((await readText(req, max)) || ''); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; }
+}
+
 async function deleteItem(env: Env, id: string, version: number) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM lib_items WHERE id = ?').bind(id),
@@ -432,15 +436,27 @@ async function deleteItem(env: Env, id: string, version: number) {
 }
 
 export async function purgeLibrary(env: Env, uid: string): Promise<void> {
-  const r = await env.DB.prepare('SELECT id, version FROM lib_items WHERE uid = ? LIMIT 2000').bind(uid).all<Row>().catch(() => ({ results: [] as Row[] }));
-  for (const x of r.results || []) await deleteItem(env, String(x.id), Number(x.version));
-  await env.DB.batch([
-    env.DB.prepare('UPDATE lib_items SET favs = MAX(0, favs - 1) WHERE id IN (SELECT item FROM lib_favorites WHERE uid = ?)').bind(uid),
-    env.DB.prepare('DELETE FROM lib_favorites WHERE uid = ?').bind(uid),
-    env.DB.prepare('DELETE FROM lib_uses WHERE uid = ?').bind(uid),
-    env.DB.prepare('DELETE FROM lib_reports WHERE uid = ?').bind(uid),
-    env.DB.prepare('DELETE FROM lib_authors WHERE uid = ?').bind(uid),
-  ]).catch(e => console.error('lib purge', e instanceof Error ? e.message : 'x'));
+  try {
+    for (let round = 0; round < 50; round++) {
+      const r = await env.DB.prepare('SELECT id, version FROM lib_items WHERE uid = ? LIMIT 200').bind(uid).all<Row>();
+      const rows = r.results || [];
+      if (!rows.length) break;
+      await env.MEDIA.delete(rows.map(x => pkgKey(String(x.id), Number(x.version))));
+      for (const x of rows) await deleteItem(env, String(x.id), Number(x.version));
+    }
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM lib_items WHERE uid = ?').bind(uid).first<Row>();
+    if (Number(left?.n || 0) > 0) throw new Error('library purge incomplete');
+    await env.DB.batch([
+      env.DB.prepare('UPDATE lib_items SET favs = MAX(0, favs - 1) WHERE id IN (SELECT item FROM lib_favorites WHERE uid = ?)').bind(uid),
+      env.DB.prepare('DELETE FROM lib_favorites WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM lib_uses WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM lib_reports WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM lib_authors WHERE uid = ?').bind(uid),
+      env.DB.prepare('DELETE FROM lib_audit WHERE actor = ?').bind(uid),
+    ]);
+  } catch (e) {
+    if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
 }
 
 export async function libExport(env: Env, uid: string): Promise<Row[]> {

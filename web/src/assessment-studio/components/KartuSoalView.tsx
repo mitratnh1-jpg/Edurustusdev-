@@ -18,6 +18,9 @@ interface KartuSoalViewProps {
   onSelectSoalNo: (no: number) => void;
 }
 
+const masterKosong = (no: number) =>
+  ({ no, elemen: '', capaianPembelajaran: '', ipk: '', materi: '', indikatorSoal: '', bentukTes: '', levelKognitif: '', deepLearningDimension: '', tingkatKesukaran: '' }) as unknown as DataMasterItem;
+
 export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
   orientasi = 'portrait',
   identitas,
@@ -28,18 +31,7 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
 }) => {
   const [printAllMode, setPrintAllMode] = useState(false);
 
-  const activeMaster = masterList.find(m => m.no === currentSoalNo) || masterList[0] || {
-    no: currentSoalNo,
-    elemen: 'Membaca - Memirsa',
-    capaianPembelajaran: 'By the end of Phase F...',
-    ipk: 'Indikator Pencapaian Kompetensi',
-    materi: 'Materi Soal',
-    indikatorSoal: 'Indikator Butir Soal',
-    bentukTes: 'Pilihan Ganda',
-    levelKognitif: 'L2 (MOTS)',
-    deepLearningDimension: 'Mindful Learning',
-    tingkatKesukaran: 'Sedang'
-  };
+  const activeMaster = masterList.find(m => m.no === currentSoalNo) || masterKosong(currentSoalNo);
 
   const activeSoal = soalList.find(s => s.no === currentSoalNo) || soalList[0] || {
     no: currentSoalNo,
@@ -495,7 +487,7 @@ export const KartuSoalView: React.FC<KartuSoalViewProps> = ({
       {printAllMode ? (
         <div className="space-y-8 print:space-y-0">
           {soalList.map((s) => {
-            const m = masterList.find(x => x.no === s.no) || masterList[0];
+            const m = masterList.find(x => x.no === s.no) || masterKosong(s.no);
             return renderSingleCard(s, m, true);
           })}
         </div>

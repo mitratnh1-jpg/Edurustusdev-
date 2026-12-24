@@ -287,8 +287,25 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
     setTimeout(() => setUploadSuccess(null), 3000);
   };
 
+  const berubah = !!currentModul && JSON.stringify(editedModul) !== JSON.stringify(currentModul);
+
   const handleSave = () => {
     onSaveModul(editedModul, activeUnitIdx);
+    onClose();
+  };
+
+  const pindahUnit = (idx: number) => {
+    if (idx === activeUnitIdx) return;
+    if (berubah) onSaveModul(editedModul, activeUnitIdx);
+    setActiveUnitIdx(idx);
+  };
+
+  const tutup = () => {
+    if (berubah && window.confirm(`Simpan perubahan RPP Unit ${activeUnitIdx + 1} sebelum menutup?\n\nPilih OK untuk menyimpan, atau Batal untuk membuang perubahan.`)) {
+      onSaveModul(editedModul, activeUnitIdx);
+    } else if (berubah) {
+      setEditedModul(JSON.parse(JSON.stringify(currentModul)));
+    }
     onClose();
   };
 
@@ -321,7 +338,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
               <span>Simpan Perubahan</span>
             </button>
             <button
-              onClick={onClose}
+              onClick={tutup}
               className="tombol-keluar"
               title="Tutup"
             >
@@ -339,7 +356,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
               {modulList.map((m, idx) => (
                 <button
                   key={m.id}
-                  onClick={() => setActiveUnitIdx(idx)}
+                  onClick={() => pindahUnit(idx)}
                   className={`px-3 py-1 rounded-lg text-xs font-black transition-all border ${
                     activeUnitIdx === idx
                       ? 'bg-amber-400 text-black border-black shadow-[2px_2px_0px_#000]'
@@ -1402,7 +1419,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={onClose}
+              onClick={tutup}
               className="px-4 py-2 bg-white hover:bg-neutral-200 border-2 border-black rounded-xl text-xs font-bold"
             >
               Batal

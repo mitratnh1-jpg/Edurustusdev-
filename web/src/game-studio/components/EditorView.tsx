@@ -1,6 +1,6 @@
 import { ringkasAturan } from '../aturanGuru';
 import { AturanGuruEditor } from './AturanGuruEditor';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Link2, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { RancangMateri } from './RancangMateri';
 import { BIOMES, buildAutoStars, GAME_TEMPLATES, GENRE_CATALOG, VEHICLE_OPTIONS } from '../templates';
@@ -19,6 +19,8 @@ interface EditorViewProps {
   onPreview: (game: GameRecord) => void;
   onDelete?: (gameId: string) => void;
   onCancel: () => void;
+  draf?: GameRecord | null;
+  onDraf: (rec: GameRecord) => void;
   allowedGenres: GameGenre[];
   mode?: 'manual' | 'prompt';
 }
@@ -46,7 +48,8 @@ function makeBlankMission(index: number, worldWidth: number): Mission {
   };
 }
 
-export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel, allowedGenres, mode = 'manual' }: EditorViewProps) {
+export function EditorView({ initialGame: gameAwal, draf, onDraf, onSave, onPreview, onDelete, onCancel, allowedGenres, mode = 'manual' }: EditorViewProps) {
+  const [initialGame] = useState(draf || gameAwal);
   const genreList = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
   const bolehNusantara = bisaNusantara(allowedGenres);
   const [nusantara, setNusantara] = useState(bolehNusantara && Boolean(initialGame?.config.nusantara));
@@ -90,6 +93,17 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    onDraf({
+      id, templateId, genre, title, subject, className, instructions, theme, durationMin, status: 'published',
+      config: {
+        ...(initialGame?.config || baseTpl.config), genre, theme, missions, sortMode, sortCategories, sortItems, escapeLives, raceVehicle, islandQuality, aturan, nusantara: nusantara || undefined,
+      },
+      createdAt: initialGame?.createdAt || '',
+      updatedAt: initialGame?.updatedAt || '',
+    });
+  }, [genre, title, subject, className, instructions, theme, durationMin, missions, sortMode, sortCategories, sortItems, escapeLives, raceVehicle, islandQuality, aturan, nusantara]);
 
   function pilihNusantara() {
     setNusantara(true);
@@ -248,7 +262,7 @@ export function EditorView({ initialGame, onSave, onPreview, onDelete, onCancel,
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-extrabold text-[#080b14]">
-            {nusantara ? `Editor ${JUDUL_EKSPEDISI}` : initialGame ? 'Ubah Permainan' : 'Buat Permainan Baru'}
+            {nusantara ? `Editor ${JUDUL_EKSPEDISI}` : gameAwal ? 'Ubah Permainan' : 'Buat Permainan Baru'}
           </h2>
           <p className="text-sm text-zinc-600">
             {nusantara

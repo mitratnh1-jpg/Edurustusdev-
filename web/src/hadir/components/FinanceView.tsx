@@ -17,6 +17,9 @@ import { FinanceTransaction, Student, ClassRoom, TeacherProfile, PrintConfig } f
 import { PrintableDocument } from './PrintableDocument';
 import { PRI, SEC } from './common/btn';
 import { tglPendek, hariIniIso } from '../../lib/tanggal';
+import { useSimpanForm } from '../hooks/useSimpanForm';
+
+const NOMINAL_MAKS = 1_000_000_000;
 
 interface FinanceViewProps {
   activeClass?: ClassRoom | null;
@@ -25,8 +28,8 @@ interface FinanceViewProps {
   teacher: TeacherProfile;
   schoolName?: string;
   printConfig?: PrintConfig;
-  onAddTransaction: (tx: Omit<FinanceTransaction, 'id'>) => void;
-  onDeleteTransaction: (id: string) => void;
+  onAddTransaction: (tx: Omit<FinanceTransaction, 'id'>) => unknown;
+  onDeleteTransaction: (id: string) => unknown;
   onSaveToCloud?: () => void;
   onOpenClassManagement?: () => void;
 }
@@ -52,6 +55,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [txKeterangan, setTxKeterangan] = useState('');
   const [txNominal, setTxNominal] = useState('');
   const [txStudentId, setTxStudentId] = useState('');
+  const [txTanggal, setTxTanggal] = useState(hariIniIso);
+  const { sibuk, simpan } = useSimpanForm(() => {
+    setIsModalOpen(false);
+    setTxKeterangan('');
+    setTxNominal('');
+    setTxStudentId('');
+  });
 
   // Calculations
   const metrics = useMemo(() => {
@@ -108,10 +118,25 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     return finances.filter((t) => t.kategori === 'Tabungan Siswa');
   }, [finances, activeTab]);
 
+  const bukaForm = () => {
+    setTxTanggal(hariIniIso());
+    if (activeTab === 'tabungan') setTxCategory('Tabungan Siswa');
+    else setTxCategory('Kas Kelas');
+    setIsModalOpen(true);
+  };
+
+  const nominalAngka = Number(txNominal);
+  const saldoMurid = studentSavings.find((s) => s.student.id === txStudentId)?.saldo ?? 0;
+  const tarikTabungan = txCategory === 'Tabungan Siswa' && txType === 'Pengeluaran' && Boolean(txStudentId);
+  const lebihSaldo = tarikTabungan && nominalAngka > saldoMurid;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const nom = Number(txNominal);
-    if (!activeClass || !nom || nom <= 0 || !txKeterangan.trim()) return;
+    const nom = nominalAngka;
+    if (!activeClass || !Number.isInteger(nom) || nom < 1 || nom > NOMINAL_MAKS || !txKeterangan.trim()) return;
+    if (!txTanggal || txTanggal > hariIniIso()) return;
+    if (txCategory === 'Tabungan Siswa' && !txStudentId) return;
+    if (lebihSaldo) return;
 
     let studentName = undefined;
     if (txCategory === 'Tabungan Siswa' && txStudentId) {
@@ -119,22 +144,17 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       studentName = std?.nama;
     }
 
-    onAddTransaction({
-      tanggal: hariIniIso(),
+    void simpan(() => onAddTransaction({
+      tanggal: txTanggal,
       classId: activeClass.id,
       tipe: txType,
       kategori: txCategory,
-      keterangan: txKeterangan,
+      keterangan: txKeterangan.trim(),
       nominal: nom,
       pencatat: teacher.name,
       studentId: txCategory === 'Tabungan Siswa' ? txStudentId : undefined,
       studentName,
-    });
-
-    setIsModalOpen(false);
-    setTxKeterangan('');
-    setTxNominal('');
-    setTxStudentId('');
+    }));
   };
 
   const handleDelete = (tx: FinanceTransaction) => {
@@ -195,7 +215,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setIsModalOpen(true)} className={PRI}><Plus className="w-4 h-4" aria-hidden="true" />Catat transaksi</button>
+            <button type="button" onClick={bukaForm} className={PRI}><Plus className="w-4 h-4" aria-hidden="true" />Catat transaksi</button>
             <button type="button" onClick={() => setShowPrintModal(true)} className={SEC}><Printer className="w-4 h-4" aria-hidden="true" />Cetak</button>
           </div>
         </div>
@@ -419,8 +439,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 Catat Transaksi Keuangan Baru
               </h3>
               <button
+                type="button"
+                aria-label="Tutup"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-xl bg-[#fee2e2] border border-[#e5e0da] text-rose-900 cursor-pointer"
+                className="p-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -469,30 +491,60 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
                   >
                     <option value="">-- Pilih Murid --</option>
-                    {students.map((s) => (
+                    {classStudents.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.noUrut}. {s.nama} ({s.nisn})
+                        {s.noUrut}. {s.nama}{s.nisn ? ` (${s.nisn})` : ''}
                       </option>
                     ))}
                   </select>
                 </div>
               )}
 
-              <div>
-                <label className="block font-bold text-slate-800 mb-1">
-                  Nominal (Rupiah) *
-                </label>
-                <input
-                  type="number"
-                  min="1000"
-                  step="1000"
-                  required
-                  placeholder="Contoh: 25000"
-                  value={txNominal}
-                  onChange={(e) => setTxNominal(e.target.value)}
-                  className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-mono font-bold focus:bg-white focus:outline-none"
-                />
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="kas-nominal" className="block font-bold text-slate-800 mb-1">
+                    Nominal (Rupiah) *
+                  </label>
+                  <input
+                    id="kas-nominal"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max={NOMINAL_MAKS}
+                    step="1"
+                    required
+                    aria-invalid={lebihSaldo}
+                    aria-describedby={tarikTabungan ? 'kas-saldo' : undefined}
+                    placeholder="Contoh: 25000"
+                    value={txNominal}
+                    onChange={(e) => setTxNominal(e.target.value)}
+                    className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-mono font-bold focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="kas-tanggal" className="block font-bold text-slate-800 mb-1">
+                    Tanggal *
+                  </label>
+                  <input
+                    id="kas-tanggal"
+                    type="date"
+                    required
+                    max={hariIniIso()}
+                    value={txTanggal}
+                    onChange={(e) => setTxTanggal(e.target.value)}
+                    className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none"
+                  />
+                </div>
               </div>
+              {tarikTabungan && (
+                <p
+                  id="kas-saldo"
+                  role={lebihSaldo ? 'alert' : 'status'}
+                  className={`rounded-xl px-3 py-1.5 font-bold ${lebihSaldo ? 'bg-rose-50 text-rose-900' : 'bg-[#f4f1ee] text-slate-700'}`}
+                >
+                  Saldo tabungan Rp {saldoMurid.toLocaleString('id-ID')}.{lebihSaldo ? ' Penarikan tidak boleh melebihi saldo.' : ''}
+                </p>
+              )}
 
               <div>
                 <label className="block font-bold text-slate-800 mb-1">
@@ -518,9 +570,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer"
+                  disabled={sibuk}
+                  className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer disabled:opacity-60"
                 >
-                  Simpan Transaksi
+                  {sibuk ? 'Menyimpan...' : 'Simpan Transaksi'}
                 </button>
               </div>
             </form>

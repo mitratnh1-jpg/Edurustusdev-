@@ -8,7 +8,7 @@ export interface RencanaImpor {
   hilang: Student[];
 }
 
-const nisnSah = (v: string) => (/^\d{8,12}$/.test(v) && !/^0010000\d{3}$/.test(v) ? v : '');
+const nisnSah = (v: string) => (/^\d{8,12}$/.test(v) && !/^0010000\d{3}$/.test(v) ? v.padStart(10, '0') : '');
 const kunciNama = (v: string) => v.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function petaTunggal<T>(list: T[], kunci: (x: T) => string): Map<string, T> {

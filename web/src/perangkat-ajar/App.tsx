@@ -174,6 +174,11 @@ export default function App() {
         >
           <Check className="w-4 h-4 text-[#38BDF8] shrink-0" />
           <span>{ws.notification}</span>
+          {ws.urungkan && (
+            <button type="button" onClick={ws.urungkan} className="shrink-0 min-h-[36px] rounded-lg border border-white/60 px-3 font-bold text-white hover:bg-white/10">
+              Urungkan
+            </button>
+          )}
         </div>
       )}
 

@@ -70,7 +70,7 @@ export const JS_LIVE = String.raw`
 var L=window.AX_LIVE,R=document.getElementById('ax');if(!R||(L&&L.murid))return;
 var C=[].slice.call(R.querySelectorAll('.lv[data-lq]'));if(!C.length&&!(L&&L.ws))return;
 if(!L||!L.ws){standar();return}
-function standar(){var J={};
+function standar(){var J={},P={};
 function E0(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 C.forEach(function(c){var id=c.getAttribute('data-lq'),t=c.getAttribute('data-lt'),h=c.querySelector('.lv-cat'),q=c.querySelector('.lv-q').textContent;
 if(CFG.lv){if(h)h.textContent='Untuk dilihat dan didiskusikan bersama guru.';return}
@@ -82,15 +82,18 @@ var kb=null;if(kk.length){kb=E0('button',null,'Lihat kunci');kb.type='button';kb
 function pilih(i){var k=pl.indexOf(String(i));if(multi){if(k>=0)pl.splice(k,1);else pl.push(String(i))}else pl=[String(i)];
 li.forEach(function(x,j){x.setAttribute('aria-pressed',pl.indexOf(String(j))>=0?'true':'false')});
 info.textContent=pl.length?'Pilihanmu: '+pl.map(function(j){return String.fromCharCode(65+ +j)}).join(', '):'';if(kb)kb.disabled=!pl.length;
-J[id]=pl.length?{t:'j',q:q,x:pl.map(function(j){return String.fromCharCode(65+ +j)+'. '+li[j].querySelector('.lv-t').textContent}).join('; ')}:null}
+J[id]=pl.length?{t:'j',q:q,p:pl.slice(),x:pl.map(function(j){return String.fromCharCode(65+ +j)+'. '+li[j].querySelector('.lv-t').textContent}).join('; ')}:null}
+P[id]=function(v){(Array.isArray(v)?v:[]).forEach(function(k){if(li[+k]&&pl.indexOf(String(k))<0)pilih(+k)})};
 li.forEach(function(x,i){x.setAttribute('role','button');x.setAttribute('tabindex','0');x.setAttribute('aria-pressed','false');x.onclick=function(){pilih(i)};x.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pilih(i)}}});
 c.querySelector('.lv-o').setAttribute('aria-label',multi?'Pilih satu atau lebih jawaban':'Pilih satu jawaban')}
 else if(t==='b'){var ta=E0('textarea','lv-ta');ta.maxLength=280;ta.rows=3;ta.setAttribute('aria-label','Jawabanmu');ta.placeholder='Maksimal 280 karakter';var n=E0('p','lv-hit','0/280');
-ta.oninput=function(){n.textContent=ta.value.length+'/280';var v=ta.value.trim();J[id]=v?{t:'b',q:q,x:v}:null};sd.appendChild(ta);sd.appendChild(n)}
+ta.oninput=function(){n.textContent=ta.value.length+'/280';var v=ta.value.trim();J[id]=v?{t:'b',q:q,p:v,x:v}:null};P[id]=function(v){ta.value=String(v||'').slice(0,280);ta.oninput()};sd.appendChild(ta);sd.appendChild(n)}
 else{var row=E0('div','lv-ir'),ip=E0('input','lv-ta');ip.maxLength=80;ip.setAttribute('aria-label','Satu ide singkat');ip.placeholder='Satu kata atau frasa';var tb=E0('button',null,'Tambah ide');tb.type='button';var ls=E0('div','lv-cl lv-cl0'),ide=[];
-function tambah(){var v=ip.value.replace(/\s+/g,' ').trim();if(!v||ide.length>=5)return;ide.push(v);ip.value='';var sp=E0('span',null,v);sp.style.fontSize='18px';sp.style.color=['#c81d32','#1d4ed8','#a8530a','#047857','#6d28d9'][ide.length%5];ls.appendChild(sp);J[id]={t:'c',q:q,x:ide.join('; ')};if(ide.length>=5){ip.disabled=true;tb.disabled=true;tb.textContent='Maks. 5 ide'}}
-tb.onclick=tambah;ip.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();tambah()}};row.appendChild(ip);row.appendChild(tb);sd.appendChild(row);sd.appendChild(ls)}});
-window.AXlv=function(){var o=[],k,NM={j:'Jajak Pendapat',b:'Jawaban Terbuka',c:'Curah Pendapat'};for(k in J)if(J[k])o.push(NM[J[k].t]+': '+J[k].q.slice(0,90)+' - '+J[k].x.slice(0,250));return o}}
+function tambah(){var v=ip.value.replace(/\s+/g,' ').trim();if(!v||ide.length>=5)return;ide.push(v);ip.value='';var sp=E0('span',null,v);sp.style.fontSize='18px';sp.style.color=['#c81d32','#1d4ed8','#a8530a','#047857','#6d28d9'][ide.length%5];ls.appendChild(sp);J[id]={t:'c',q:q,p:ide.slice(),x:ide.join('; ')};if(ide.length>=5){ip.disabled=true;tb.disabled=true;tb.textContent='Maks. 5 ide'}}
+P[id]=function(v){(Array.isArray(v)?v:[]).slice(0,5).forEach(function(k){ip.value=String(k).slice(0,80);tambah()})};tb.onclick=tambah;ip.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();tambah()}};row.appendChild(ip);row.appendChild(tb);sd.appendChild(row);sd.appendChild(ls)}});
+window.AXlvd=function(){var o=[],k;for(k in J)if(J[k])o.push({id:k,q:J[k].q,a:J[k].x,p:J[k].p});return o};
+window.AXlvp=function(a){(a||[]).forEach(function(x){if(x&&P[x.id])P[x.id](x.p)})};
+window.AXlv=function(){var o=[],k,NM={j:'Jajak Pendapat',b:'Jawaban Terbuka',c:'Curah Pendapat'};for(k in J)if(J[k])o.push(NM[J[k].t]+': '+J[k].q.slice(0,90)+' - '+J[k].x);return o}}
 R.classList.add('lvh');
 var ws=null,st=null,A={},tunda=1000,gagal=0,hidup=true,geser=false,ping=0,yakin=0,buka={};
 var WARNA=['#c81d32','#1d4ed8','#a8530a','#047857','#6d28d9','#be185d','#0e7490','#4d7c0f'];

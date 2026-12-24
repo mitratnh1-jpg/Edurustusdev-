@@ -7,6 +7,7 @@ import { errorMessage } from './mutationUtils';
 import { urut, type Jadwal } from '../../lib/jadwal';
 
 const EMPTY: Jadwal[] = [];
+const BATAS_JADWAL = 100;
 type Baru = Omit<Jadwal, 'id'>;
 
 export function useJadwal(enabled = true) {
@@ -34,12 +35,28 @@ export function useJadwal(enabled = true) {
 
   const addMany = useMutation({
     mutationFn: async ({ rows, ganti }: { rows: Baru[]; ganti: boolean }) => {
-      const lama = ganti ? query.data ?? (await repo!.schedules.list()) : [];
-      if (ganti && lama.length) await repo!.schedules.remove(lama.map((x) => x.id));
+      if (!ganti) return { rows: await repo!.schedules.addMany(rows), ganti };
+      const lama = await repo!.schedules.list();
+      const idLama = lama.map((x) => x.id);
+      if (lama.length + rows.length <= BATAS_JADWAL) {
+        const baru = await repo!.schedules.addMany(rows);
+        if (!lama.length) return { rows: baru, ganti };
+        try {
+          await repo!.schedules.remove(idLama);
+        } catch {
+          const batal = await repo!.schedules.remove(baru.map((x) => x.id)).then(() => true, () => false);
+          throw new Error(batal
+            ? 'Jadwal lama belum bisa diganti dan tetap utuh. Coba lagi beberapa saat lagi.'
+            : 'Jadwal baru sudah masuk, tetapi jadwal lama belum terhapus. Hapus baris yang tidak dipakai, atau coba ganti lagi.');
+        }
+        return { rows: baru, ganti };
+      }
+      await repo!.schedules.remove(idLama);
       try {
         return { rows: await repo!.schedules.addMany(rows), ganti };
       } catch (e) {
-        if (ganti && lama.length) await repo!.schedules.addMany(lama.map(({ id: _id, ...x }) => x)).catch(() => undefined);
+        const pulih = await repo!.schedules.addMany(lama.map(({ id: _id, ...x }) => x)).then(() => true, () => false);
+        if (!pulih) throw new Error('Jadwal baru belum tersimpan dan jadwal lama belum bisa dikembalikan. Tempel ulang jadwal setelah sambungan stabil.');
         throw e;
       }
     },

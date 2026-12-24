@@ -32,6 +32,7 @@ export function createQueryClient(): QueryClient {
         refetchOnWindowFocus: false,
       },
       mutations: {
+        networkMode: 'always',
         retry: 0,
       },
     },

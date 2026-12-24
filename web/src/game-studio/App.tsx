@@ -46,6 +46,9 @@ import {
   ApiError,
   createGameApi,
   createRoomApi,
+  hapusKodeRuang,
+  kodeRuangTersimpan,
+  simpanKodeRuang,
   deleteGameApi,
   fetchGamesApi,
   fetchResultsApi,
@@ -217,6 +220,29 @@ export function App() {
   const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
   const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || tier !== 'free') && (item.id !== 'plans' || tier !== 'free'));
 
+  const drafRef = useRef<{ kunci: string; awal: string; kini: string; rec: GameRecord | null } | null>(null);
+  const catatDraf = (kunci: string, kini: string, rec: GameRecord | null) => {
+    const lama = drafRef.current;
+    drafRef.current = { kunci, awal: lama?.kunci === kunci && lama.awal ? lama.awal : kini, kini, rec };
+  };
+  const adaSuntingan = () => Boolean(drafRef.current && drafRef.current.kini !== drafRef.current.awal);
+  const bolehTinggalkan = () => {
+    if (adaSuntingan() && !window.confirm('Game ini punya perubahan yang belum disimpan.\n\nTinggalkan editor dan buang perubahannya?')) return false;
+    drafRef.current = null;
+    return true;
+  };
+  const kunciEditor = editorKind === 'campaign' ? `petualangan-${editingGame?.id || 'baru'}` : `${editingGame?.id || 'baru'}-${editorMode}`;
+
+  useEffect(() => {
+    const tahan = (e: BeforeUnloadEvent) => {
+      if (!adaSuntingan()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', tahan);
+    return () => window.removeEventListener('beforeunload', tahan);
+  }, []);
+
   const navRef = useRef({ play: false, map: false, tab: 'library' as TabId });
   const starQueue = useRef({ latest: 0, sent: 0, timer: 0 });
   const flushStarsRef = useRef<() => void>(() => undefined);
@@ -246,6 +272,10 @@ export function App() {
         return;
       }
       if (navRef.current.tab !== 'library') {
+        if (!bolehTinggalkan()) {
+          window.history.pushState({ gs: 'tab' }, '');
+          return;
+        }
         setEditingGame(null);
         setTab('library');
       }
@@ -335,9 +365,11 @@ export function App() {
         const fullCodes = new Map(prev.filter(x => /^[A-HJ-NP-Z2-9]{8}$/.test(x.code)).map(x => [x.id, x]));
         return rm.map(row => {
           const kept = fullCodes.get(row.id);
-          return kept || {
+          const selesai = row.status === 'closed' || row.status === 'finished';
+          if (selesai) hapusKodeRuang(row.id);
+          return kept ? { ...kept, status: row.status, expiresAt: row.expires_at } : {
             id: row.id,
-            code: row.code_hint,
+            code: (!selesai && kodeRuangTersimpan(row.id)) || row.code_hint,
             gameId: row.game_id,
             title: row.title,
             status: row.status,
@@ -460,6 +492,7 @@ export function App() {
         if (exists) await updateGameApi(game);
         else await createGameApi(game);
         await loadApiTeacherData();
+        drafRef.current = null;
         setEditingGame(null);
         setTab('library');
         flash('Permainan disimpan ke server.');
@@ -482,6 +515,7 @@ export function App() {
     const dasar = contohFree.reduce((acc, g) => removeGame(acc, g.id), store);
     const next = upsertGame(dasar, game);
     setStore(next);
+    drafRef.current = null;
     setEditingGame(null);
     setTab('library');
     flash('Permainan disimpan di peramban lokal.');
@@ -493,6 +527,7 @@ export function App() {
       try {
         await deleteGameApi(gameId);
         await loadApiTeacherData();
+        drafRef.current = null;
         setEditingGame(null);
         setTab('library');
         flash('Permainan diarsipkan di server.');
@@ -503,6 +538,7 @@ export function App() {
     }
     const next = removeGame(store, gameId);
     setStore(next);
+    drafRef.current = null;
     setEditingGame(null);
     setTab('library');
     flash('Permainan dihapus.');
@@ -512,6 +548,7 @@ export function App() {
     if (dataMode === 'api') {
       try {
         const created = await createRoomApi(game.id, durationMin);
+        simpanKodeRuang(created.id, created.code, created.expiresAt);
         setApiRooms(prev => [created, ...prev.filter(r => r.id !== created.id)]);
         setActivePlayersCount(0);
         flash(`Ruang ${created.code} siap dibagikan.`);
@@ -525,12 +562,15 @@ export function App() {
     flash('Ruang lokal baru berhasil dibuat (sinkron antar tab).');
   }
 
-  async function handleSetRoomStatus(code: string, status: RoomRecord['status']) {
+  async function handleSetRoomStatus(room: RoomRecord, status: RoomRecord['status']) {
     if (dataMode === 'api') {
       try {
-        if (status === 'running') await startRoomApi(code);
-        else if (status === 'closed' || status === 'finished') await finishRoomApi(code);
-        setApiRooms(prev => prev.map(r => (r.code === code ? { ...r, status } : r)));
+        if (status === 'running') await startRoomApi(room.id);
+        else if (status === 'closed' || status === 'finished') {
+          await finishRoomApi(room.id);
+          hapusKodeRuang(room.id);
+        }
+        setApiRooms(prev => prev.map(r => (r.id === room.id ? { ...r, status } : r)));
         fetchTeacherQuota().then(setQuota).catch(() => undefined);
         flash(status === 'running' ? 'Sesi kelas dimulai.' : 'Ruang kelas ditutup.');
       } catch (err) {
@@ -538,15 +578,15 @@ export function App() {
       }
       return;
     }
-    setStore(setRoomStatus(store, code, status));
+    setStore(setRoomStatus(store, room.code, status));
   }
 
-  async function handleKick(code: string, participantId: string) {
+  async function handleKick(room: RoomRecord, participantId: string) {
     if (dataMode === 'api') {
       try {
-        await kickParticipantApi(code, participantId);
+        await kickParticipantApi(room.id, participantId);
         setApiRooms(prev => prev.map(r => (
-          r.code === code
+          r.id === room.id
             ? { ...r, participants: r.participants.filter(p => p.id !== participantId) }
             : r
         )));
@@ -556,7 +596,7 @@ export function App() {
       }
       return;
     }
-    setStore(kickParticipant(store, code, participantId));
+    setStore(kickParticipant(store, room.code, participantId));
   }
 
   function openSessionSetup(game: GameRecord) {
@@ -1153,6 +1193,7 @@ export function App() {
                   if (tab !== 'editor') setMulai({ genre: null });
                   return;
                 }
+                if (!bolehTinggalkan()) return;
                 setTab(item.id);
               }}
               className={`min-w-0 truncate text-center px-2 sm:px-4 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap sm:shrink-0 transition-colors ${
@@ -1480,7 +1521,9 @@ export function App() {
                 initialGame={editingGame}
                 allowedGenres={allowedGenres.filter(x => x !== 'mystery-island-3d')}
                 onSave={handleSaveGame}
+                onIsi={isi => catatDraf(kunciEditor, isi, null)}
                 onCancel={() => {
+                  if (!bolehTinggalkan()) return;
                   setEditingGame(null);
                   setEditorKind('game');
                   setTab('library');
@@ -1489,7 +1532,7 @@ export function App() {
             )}
             {tab === 'editor' && editorKind !== 'campaign' && (
               <EditorView
-                key={`${editingGame?.id || 'baru'}-${editorMode}`}
+                key={kunciEditor}
                 mode={editorMode}
                 initialGame={editingGame}
                 onSave={handleSaveGame}
@@ -1508,7 +1551,10 @@ export function App() {
                   }
                 }}
                 onDelete={editingGame ? handleDeleteGame : undefined}
+                draf={drafRef.current?.kunci === kunciEditor ? drafRef.current.rec : null}
+                onDraf={rec => catatDraf(kunciEditor, JSON.stringify(rec), rec)}
                 onCancel={() => {
+                  if (!bolehTinggalkan()) return;
                   setEditingGame(null);
                   setTab('library');
                 }}

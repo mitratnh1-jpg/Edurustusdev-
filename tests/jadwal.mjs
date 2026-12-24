@@ -64,15 +64,15 @@ ok(J.jadwalHari(L, 4).map(x => x.id).join() === 'a,b', 'jadwal hari Kamis urut j
 ok(J.status(L[0], kamis) === 'selesai' && J.status(L[1], kamis) === 'nanti' && J.status(L[1], new Date(2026, 11, 17, 10, 30)) === 'berlangsung', 'status jadwal');
 ok(J.berikutnya(L, kamis)?.id === 'b' && J.berikutnya(L, new Date(2026, 11, 17, 7, 30))?.id === 'a', 'jadwal berikutnya');
 ok(J.untukKelas(L, { id: 'k2', nama: 'IX A' }).map(x => x.id).join() === 'b,c' && J.untukKelas(L, { id: 'k1', nama: 'VIII B' }).length === 1, 'jadwal per kelas lewat id atau nama');
-ok(J.jamTeks({ mulai: '07:00', selesai: '08:20' }, PRESET) === 'Jam ke-1 s.d. Jam ke-2 (07.00 - 08.20 WIB)' && J.jamTeks({ mulai: '07:00', selesai: '07:40' }, PRESET) === 'Jam ke-1 (07.00 - 07.40 WIB)' && J.jamTeks({ mulai: '13:00', selesai: '14:00' }, PRESET) === '13.00 - 14.00 WIB', 'teks jam untuk sesi presensi');
+ok(J.jamTeks({ mulai: '07:00', selesai: '08:20' }, PRESET) === 'Jam ke-1 s.d. Jam ke-2 (07.00 - 08.20)' && J.jamTeks({ mulai: '07:00', selesai: '07:40' }, PRESET) === 'Jam ke-1 (07.00 - 07.40)' && J.jamTeks({ mulai: '13:00', selesai: '14:00' }, PRESET) === '13.00 - 14.00', 'teks jam untuk sesi presensi');
 ok(J.dariBaris({ id: 'x', class_id: null, hari: 2, jam_mulai: '07:00:00', jam_selesai: '08:20:00', kelas: null, mapel: 'A', ruang: null, catatan: null }).mulai === '07:00', 'baris database dipetakan');
 
 ok(J.hariIso('2026-12-18') === 5 && J.hariIso('x') === 0, 'hariIso: 18 Desember 2026 hari Jumat');
 const S = [{ id: 'p', classId: 'k1', hari: 5, mulai: '07:00', selesai: '07:40', kelas: 'VIII B', mapel: '', ruang: '', catatan: '' }, { id: 'q', classId: 'k1', hari: 5, mulai: '10:00', selesai: '10:40', kelas: 'VIII B', mapel: 'Geometri', ruang: '', catatan: '' }];
 let sr = J.saranUntuk(S, KELAS[0], '2026-12-18', PRESET, new Date(2026, 11, 18, 9, 0));
-ok(sr?.jadwal.id === 'q' && sr.mapel === 'Geometri' && sr.jam === '10.00 - 10.40 WIB', 'saran sesi hari ini memilih jadwal berikutnya');
+ok(sr?.jadwal.id === 'q' && sr.mapel === 'Geometri' && sr.jam === '10.00 - 10.40', 'saran sesi hari ini memilih jadwal berikutnya');
 sr = J.saranUntuk(S, KELAS[0], '2026-12-25', PRESET, new Date(2026, 11, 18, 9, 0));
-ok(sr?.jadwal.id === 'p' && sr.mapel === 'Matematika' && sr.jam === 'Jam ke-1 (07.00 - 07.40 WIB)', 'saran tanggal lain memakai jadwal pertama dan mapel kelas');
+ok(sr?.jadwal.id === 'p' && sr.mapel === 'Matematika' && sr.jam === 'Jam ke-1 (07.00 - 07.40)', 'saran tanggal lain memakai jadwal pertama dan mapel kelas');
 ok(J.saranUntuk(S, KELAS[1], '2026-12-18', PRESET) === null, 'kelas tanpa jadwal tidak diberi saran');
 
 const outP = path.join(path.dirname(out), 'pg.mjs');
