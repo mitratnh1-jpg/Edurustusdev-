@@ -15,6 +15,18 @@ Catatan teknis untuk perombakan tampilan lintasan `nusantara-greenway-3d`. Semua
 | `scripts/core/main.gd` `_siapkan_lingkungan` | Langit, kabut, tonemap, matahari dengan bayangan. |
 | `tests/tangkap_pemandangan.gd` | Mengambil 10 foto (`pm_start`, `pm_jalan`, `pm_desa`, `pm_sawah`, `pm_candi`, `pm_udara`, `pm_bendera`, `pm_jembatan_dekat`, `pm_jembatan_udara`, `pm_sungai`) ke scratchpad. |
 
+## Sirkuit
+
+Sejak 0.6.0 satu putaran panjangnya 1.457 m (dulu 868 m), tetap 3 putaran.
+
+- `scripts/track/jalur_sirkuit.gd` mempertahankan titik 0 sampai 345 dari lintasan lama (garis start, jembatan, kampung) dan menyambungnya dengan ruas baru lewat bukit sawah, puncak, dan pantai.
+- Sekitar 20 tikungan melengkung, yang paling sempit berjari-jari sekitar 21 m. Tanjakan paling terjal 29 persen, turunan 43 persen.
+- Tiga lompatan: Sawah, Puncak, dan Pantai. Satu jalan bergelombang tiga gundukan.
+- `scripts/track/rambu_sirkuit.gd` memasang panah tikungan, garis di bibir lompatan, serta papan "TANJAKAN TERJAL", "TURUNAN TERJAL", dan "AWAS LOMPATAN".
+- `KartCamera` menjaga tingginya paling sedikit 1,7 m di atas jalan di belakang kart, supaya tidak masuk ke jalan di turunan curam.
+- Kotak pertanyaan dan lajur turbo tidak diletakkan di tempat mendarat.
+- Lawan mengerem lebih ringan di tikungan (`REM_TIKUNG` 0,3) supaya jaraknya dengan pemain tetap mirip lintasan lama.
+
 ## Jalan
 
 - Pita aspal kini selebar `LEBAR + 1.2` dan memakai UV: `UV.x` 0 sampai 1 melintang jalan, `UV.y` jarak tempuh dalam meter (`TrackBuilder.jarak`).
@@ -73,7 +85,7 @@ Terinspirasi dari jembatan pelengkung baja merah di jalan tol Jawa (foto rujukan
 - **Pelengkung.** Dua pelengkung (`TINGGI_PELENGKUNG` 22 m, profil `sin^0,75`) yang condong dari jarak 10 m di kaki ke 6,2 m di puncak. Lima balok lintang dan bresing silang menghubungkan keduanya di bagian atas. Bahan merah sedikit metalik.
 - **Kabel penggantung.** Kabel putih dari pelengkung ke tepi dek setiap 2 titik lintasan, kira-kira 60 kabel.
 - **Papan nama.** "JEMBATAN NUSANTARA" berdiri di depan jembatan.
-- **Sungai.** Air cokelat selebar 20 m dengan tepian tanah 29 m. Shader `sungai` membuat riak bergerak dengan normal dari derau dan sedikit fresnel. Hulu sungai ada di gunung sumber (`JARI_SUMBER` 85 m, `TINGGI_SUMBER` 64 m) sekitar 300 m dari jembatan, dibuat oleh [`GunungTerjun`](#gunung-dengan-air-terjun). Dari situ sungai berliuk dan melebar halus dari 5 m ke 20 m di jembatan. Gunung lain yang akan menimpa sungai atau gunung sumber tidak dibuat (`_menimpa_sungai`). Setelah jembatan merah, sungai berbelok di dalam lingkaran lintasan (kurva Catmull-Rom `_hilir`, menjauhi jalan) lalu keluar lagi di bawah jembatan kabel dan bermuara ke laut. Lebarnya 20 m di jembatan merah, 34 m di jembatan kabel, lalu melebar sampai 84 m di mulut muara. Pohon tidak ditanam di sungai (`Jembatan.hindari`).
+- **Sungai.** Air cokelat selebar 20 m dengan tepian tanah 29 m. Shader `sungai` membuat riak bergerak dengan normal dari derau dan sedikit fresnel. Hulu sungai ada di gunung sumber (`JARI_SUMBER` 85 m, `TINGGI_SUMBER` 64 m) di sebelah barat bukit candi. Sejak 0.5.0 sungai memutari bukit itu (`KELOK_HULU`), panjangnya 1.316 m dari hulu ke laut. Gunungnya dibuat oleh [`GunungTerjun`](#gunung-dengan-air-terjun). Dari situ sungai berliuk dan melebar halus dari 5 m ke 23 m di ruas balap, lalu 20 m di jembatan. Gunung lain yang akan menimpa sungai atau gunung sumber tidak dibuat (`_menimpa_sungai`). Setelah jembatan merah, sungai berbelok di dalam lingkaran lintasan (kurva Catmull-Rom `_hilir`, menjauhi jalan) lalu keluar lagi di bawah jembatan kabel dan bermuara ke laut. Lebarnya 20 m di jembatan merah, 34 m di jembatan kabel, lalu melebar sampai 84 m di mulut muara. Pohon tidak ditanam di sungai (`Jembatan.hindari`).
 - **Deret kotak pertanyaan 1** ada di 0,28 panjang lintasan supaya tidak jatuh di jembatan.
 
 ## Jembatan kabel (gaya jembatan selat)

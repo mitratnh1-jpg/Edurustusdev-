@@ -101,7 +101,7 @@ func _physics_process(dt: float) -> bool:
 				cek(BabGua.misi_tersimpan(p, "gua") == 5, "kelima misi tercatat")
 				cek(soal >= 4, "empat pertanyaan dijawab (%d)" % soal)
 				cek(luar_maks < 0.4, "pemain tidak menembus dinding (%.2f m)" % luar_maks)
-				cek(uji_banjir and b.laju_air < BabGua.LAJU_AIR, "tersusul air mengulang misi dengan air lebih pelan")
+				cek(uji_banjir and b.laju_air < BabGua.LAJU_AIR * JalurEkspedisi.angka("kejar"), "tersusul air mengulang misi dengan air lebih pelan")
 				cek(uji_jatuh, "jatuh ke jurang mengulang dari titik lanjut")
 				cek(main.layar.tombol_lanjut.text.begins_with("Lanjutkan (") and main.layar.tombol_kedua.visible, "akhir gua menawarkan Bab 7 atau kembali ke pulau")
 				main.layar.tombol_kedua.pressed.emit()

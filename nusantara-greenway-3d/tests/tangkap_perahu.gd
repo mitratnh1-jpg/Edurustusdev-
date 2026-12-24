@@ -4,7 +4,7 @@ var main: Node3D
 var frame := 0
 var tahap := 0
 var tunggu := 0
-var keluar := "/tmp/claude-0/s/584849897831/scratchpad/"
+var keluar := "user://"
 var kam: Camera3D
 
 func _initialize() -> void:

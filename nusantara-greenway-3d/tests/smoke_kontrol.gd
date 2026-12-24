@@ -26,6 +26,7 @@ func geser_jari(ly: LayarJalan, i: int, p: Vector2) -> void:
 
 func _initialize() -> void:
 	Petualangan.mulai_baru()
+	Petualangan.muat().catat_adegan("kendali.kart")
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	_jalankan()
@@ -129,7 +130,16 @@ func _jalankan() -> void:
 	await jeda(30)
 	await ketuk(JOY_BUTTON_A)
 	await jeda(5)
-	cek(main.menu == null and main.kart != null, "tombol A memilih karakter dan memulai balapan")
+	var pilihan := main.find_children("*", "PilihJalur", true, false)
+	cek(pilihan.size() == 1 and main.menu != null, "tombol A memilih karakter lalu membuka pilihan jalur")
+	await ketuk(JOY_BUTTON_DPAD_RIGHT)
+	cek(fokus() == pilihan[0].kartu[2] or fokus() == pilihan[0].kartu[1], "kartu jalur bisa difokus dengan gamepad")
+	while fokus() != pilihan[0].kartu[1]:
+		await ketuk(JOY_BUTTON_DPAD_LEFT)
+	await ketuk(JOY_BUTTON_A)
+	await jeda(5)
+	cek(JalurEkspedisi.kini == JalurEkspedisi.PENJELAJAH and Petualangan.muat().jalur == JalurEkspedisi.PENJELAJAH, "jalur yang dipilih tersimpan")
+	cek(main.menu == null and main.kart != null, "memilih jalur memulai balapan")
 	cek(not PengawasInput.sibuk(), "kontrol kembali ke permainan")
 	cek(is_instance_valid(main.adegan_intro) and main.adegan_intro.tombol.visible, "adegan pembuka punya tombol Lewati")
 	cek(main.adegan_intro.tombol.text.contains("(B)"), "tombol Lewati menyebut tombol gamepad: %s" % main.adegan_intro.tombol.text)

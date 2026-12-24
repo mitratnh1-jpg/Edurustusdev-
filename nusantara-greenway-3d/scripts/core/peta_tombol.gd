@@ -35,6 +35,7 @@ const KONTEKS := {
 	},
 	"umum": {
 		"pengaturan": {"papan": [KEY_P], "tombol": [JOY_BUTTON_START], "sumbu": []},
+		"petunjuk": {"papan": [KEY_H], "tombol": [JOY_BUTTON_BACK], "sumbu": []},
 	},
 	"menu": {
 		"ui_accept": {"papan": [KEY_ENTER, KEY_SPACE], "tombol": [JOY_BUTTON_A], "sumbu": []},
@@ -44,11 +45,11 @@ const KONTEKS := {
 const NAMA_PAPAN := {KEY_SPACE: "Spasi", KEY_ENTER: "Enter", KEY_LEFT: "←", KEY_RIGHT: "→", KEY_UP: "↑", KEY_DOWN: "↓", KEY_BACKSPACE: "Hapus"}
 const NAMA_TOMBOL := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
-	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_START: "Start", JOY_BUTTON_BACK: "Select",
 }
 const NAMA_TOMBOL_PS := {
 	JOY_BUTTON_A: "Silang", JOY_BUTTON_B: "Bulat", JOY_BUTTON_X: "Kotak", JOY_BUTTON_Y: "Segitiga",
-	JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1", JOY_BUTTON_START: "Options",
+	JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1", JOY_BUTTON_START: "Options", JOY_BUTTON_BACK: "Share",
 }
 
 static func daftarkan() -> void:

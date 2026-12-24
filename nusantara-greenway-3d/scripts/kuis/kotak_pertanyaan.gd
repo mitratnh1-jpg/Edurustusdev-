@@ -4,6 +4,7 @@ extends Node3D
 const UKURAN := 1.7
 const JARI_SENTUH := 2.0
 const MUNCUL_LAGI := 4.0
+const JAUH_RINCI := 60.0
 
 var aktif := true
 var sisa_muncul := 0.0
@@ -14,6 +15,7 @@ var pecahan: CPUParticles3D
 static var _bahan_kaca: StandardMaterial3D
 static var _bahan_rangka: StandardMaterial3D
 static var _mesh_kotak: ArrayMesh
+static var _mesh_jauh: ArrayMesh
 static var _kilau: QuadMesh
 
 static func _bahan() -> void:
@@ -34,6 +36,7 @@ static func _bahan() -> void:
 	_bahan_rangka.emission_energy_multiplier = 0.7
 	_bahan_rangka.roughness = 0.28
 	_mesh_kotak = _bangun_mesh()
+	_mesh_jauh = _bangun_mesh_jauh()
 	_kilau = EfekBenturan.butiran(0.55, Color("ffdf6b"), true)
 
 static func _bangun_mesh() -> ArrayMesh:
@@ -81,6 +84,49 @@ static func _bangun_mesh() -> ArrayMesh:
 	mesh.surface_set_material(2, _bahan_kaca)
 	return mesh
 
+static func _bangun_mesh_jauh() -> ArrayMesh:
+	var h := UKURAN / 2.0
+	var d := h - 0.1
+	var kaca := Rakit.baru()
+	Rakit.kotak(kaca, Transform3D.IDENTITY, Vector3.ONE * (UKURAN - 0.14), Color(1, 1, 1, 0.99))
+	var rangka := Rakit.baru()
+	for a in 3:
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var ukuran := Vector3.ONE * 0.16
+				ukuran[a] = UKURAN
+				var pos := Vector3.ZERO
+				pos[(a + 1) % 3] = sx * d
+				pos[(a + 2) % 3] = sy * d
+				Rakit.kotak_tumpul(rangka, Transform3D(Basis(), pos), ukuran, Color("fcc21f"), 0.02)
+	var teks := TextMesh.new()
+	teks.text = "?"
+	teks.font = Huruf.tebal()
+	teks.font_size = 96
+	teks.pixel_size = 0.0125
+	teks.depth = 0.0
+	teks.curve_step = 10.0
+	for sisi in 4:
+		var b := Basis(Vector3.UP, PI / 2.0 * float(sisi))
+		for sf in teks.get_surface_count():
+			var huruf := teks.surface_get_arrays(sf)
+			var titik: PackedVector3Array = huruf[Mesh.ARRAY_VERTEX]
+			for k: int in huruf[Mesh.ARRAY_INDEX]:
+				rangka.set_normal(b.z)
+				rangka.set_color(Color("fff7c2"))
+				rangka.set_uv(Vector2.ZERO)
+				rangka.add_vertex(b * (titik[k] + Vector3(0, 0, h - 0.02)))
+	var bahan := StandardMaterial3D.new()
+	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bahan.vertex_color_use_as_albedo = true
+	bahan.vertex_color_is_srgb = true
+	var mesh := ArrayMesh.new()
+	Rakit.selesai(rangka, mesh)
+	mesh.surface_set_material(0, bahan)
+	Rakit.selesai(kaca, mesh)
+	mesh.surface_set_material(1, _bahan_kaca)
+	return mesh
+
 func _notification(apa: int) -> void:
 	if apa == NOTIFICATION_VISIBILITY_CHANGED:
 		set_process(is_visible_in_tree())
@@ -92,7 +138,13 @@ func _ready() -> void:
 	var tubuh := MeshInstance3D.new()
 	tubuh.mesh = _mesh_kotak
 	tubuh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tubuh.visibility_range_end = JAUH_RINCI
 	inti.add_child(tubuh)
+	var jauh := MeshInstance3D.new()
+	jauh.mesh = _mesh_jauh
+	jauh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	jauh.visibility_range_begin = JAUH_RINCI
+	inti.add_child(jauh)
 	pecahan = CPUParticles3D.new()
 	pecahan.emitting = false
 	pecahan.one_shot = true

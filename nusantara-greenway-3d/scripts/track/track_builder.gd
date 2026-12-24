@@ -5,11 +5,16 @@ const LEBAR := 15.0
 const TINGGI_DINDING := 1.4
 const TEBAL_BIBIR := 0.18
 const JUMLAH_TITIK := 16
-const JEMBATAN_MULAI := 0.2
+const JEMBATAN_AWAL := 132
 const JEMBATAN_RUAS := 34
 const KABEL_AWAL := 40
 const KABEL_RUAS := 64
 const ISI_PETAK := 12
+const DESA := 218
+const TINGGI_PENGAMAN := 11.0
+const AMAN_SEBELUM := 18
+const AMAN_SESUDAH := 52
+const AMAN_GELOMBANG := 48
 
 var lereng: MeshInstance3D
 var kurva := Curve3D.new()
@@ -21,6 +26,8 @@ var jembatan_awal := 0
 var jembatan_akhir := 0
 var kabel_awal := 0
 var kabel_akhir := 0
+var bibir: Array[Dictionary] = []
+var gelombang := 0
 var _titik_bebas := PackedVector3Array()
 var _petak_bebas := PackedVector3Array()
 
@@ -28,6 +35,7 @@ func bangun() -> void:
 	_buat_kurva()
 	_buat_jalan()
 	_buat_dinding()
+	_buat_pengaman()
 	_buat_garis_start()
 	_buat_lereng()
 	_buat_tanah()
@@ -48,12 +56,15 @@ func _buat_kurva() -> void:
 	var arah0 := (kontrol[1] - kontrol[JUMLAH_TITIK - 1]) / 6.0
 	kurva.add_point(awal, -arah0, arah0)
 	kurva.bake_interval = 2.0
-	titik = kurva.get_baked_points()
+	var sirkuit := JalurSirkuit.susun(kurva.get_baked_points())
+	titik = sirkuit["titik"]
+	bibir = sirkuit["bibir"]
+	gelombang = sirkuit["gelombang"]
 	jumlah = titik.size() - 1
-	batas_bawah = 1000.0
+	batas_bawah = JalurSirkuit.BATAS_BAWAH
 	for p in titik:
 		batas_bawah = minf(batas_bawah, p.y)
-	jembatan_awal = int(jumlah * JEMBATAN_MULAI)
+	jembatan_awal = JEMBATAN_AWAL
 	jembatan_akhir = jembatan_awal + JEMBATAN_RUAS
 	kabel_awal = KABEL_AWAL
 	kabel_akhir = KABEL_AWAL + KABEL_RUAS
@@ -197,6 +208,29 @@ func _buat_dinding() -> void:
 		var bibir := Penghalang.badan(self)
 		for tepi: float in [-TEBAL_BIBIR, TEBAL_BIBIR]:
 			Penghalang.muka(bibir, _pita(dasar + tepi, dasar + tepi, 0.0, TINGGI_DINDING, func(_i): return Color.WHITE).get_faces())
+
+func zona_lompat(i: int) -> bool:
+	for b in bibir:
+		var u := i - int(b["idx"])
+		if u >= -AMAN_SEBELUM and u <= AMAN_SESUDAH:
+			return true
+	return i >= gelombang - 4 and i <= gelombang + AMAN_GELOMBANG
+
+func _buat_pengaman() -> void:
+	var segi := PackedVector3Array()
+	var naik := Vector3.UP * TINGGI_PENGAMAN
+	for i in jumlah:
+		if not zona_lompat(i):
+			continue
+		var j := (i + 1) % jumlah
+		for sisi: float in [-1.0, 1.0]:
+			var a := titik[i] + kanan(i) * sisi * (LEBAR / 2.0 + 0.5)
+			var b := titik[j] + kanan(j) * sisi * (LEBAR / 2.0 + 0.5)
+			segi.append_array([a, b, b + naik, a, b + naik, a + naik])
+	var badan := StaticBody3D.new()
+	badan.name = "PengamanLompat"
+	add_child(badan)
+	Penghalang.muka(badan, segi)
 
 func _buat_lereng() -> void:
 	var st := SurfaceTool.new()

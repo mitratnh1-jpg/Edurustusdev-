@@ -28,6 +28,8 @@ Semua pasangan ada di satu tabel: `PetaTombol.KONTEKS` di `scripts/core/peta_tom
 - Lencana kecil di tombol layar menyebut tombol gamepad atau papan ketik sesuai alat yang terakhir dipakai. Gamepad Sony memakai nama Silang, Bulat, Kotak, Segitiga.
 - Kembali ke lintasan menaruh kart di tengah jalan pada titik kemajuan terakhir dan menghadap arah balap. Dulu kart dilempar ke garis start dengan arah lama. Jedanya 1 detik.
 - Tombol Kembali ke lintasan hanya tampil saat balapan kart. Saat berjalan kaki tombol itu dulu hanya memindahkan kart yang sedang diparkir, jadi tampak tidak berfungsi.
+- Bila gas atau rem ditekan 3 detik tetapi kart tidak bergerak, tombol "Kembali ke lintasan" muncul di atas spidometer selama 8 detik (`TouchControls.tombol_macet`).
+- Cara mengemudi dan cara berjalan ditampilkan sekali saja, dicatat sebagai `kendali.kart` dan `kendali.jalan` di simpanan. Isinya mengikuti alat yang dipakai: sentuh, gamepad, atau papan ketik (`PengawasInput.cara_kart()` dan `cara_jalan()`). Hitung mundur pertama menunggu paling lama 7 detik atau sampai gas ditekan.
 - **Jeda** (`scripts/ui/jeda.gd`) menghentikan permainan dan menampilkan "Permainan dijeda" dengan satu tombol **Lanjutkan**. Setelah dilanjutkan, tombol yang sama tidak terbaca dua kali (`PengawasInput.LANGKAH_BEKU`).
 - Balap perahu memakai pedal **GAS** dan **REM** di layar, sama seperti kart. Perahu tidak melaju sendiri; stik hanya untuk berbelok.
 - Menambah aksi: tambahkan satu baris di `KONTEKS`. `tests/smoke_kontrol.gd` menolak aksi tanpa papan ketik atau gamepad, dan tombol yang bentrok dalam satu konteks. `perahu` aktif bersama `jalan`, jadi keduanya diperiksa bersama.

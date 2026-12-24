@@ -3,7 +3,7 @@ extends SceneTree
 var main: Node3D
 var frame := 0
 var tahap := 0
-var keluar := "/tmp/claude-0/s/584849897831/scratchpad/"
+var keluar := "user://"
 
 func _initialize() -> void:
 	var scene: PackedScene = load("res://scenes/main/main.tscn")
@@ -51,13 +51,13 @@ func _process(_dt: float) -> bool:
 		frame = 0
 	if tahap == 4 and frame == 25:
 		_simpan("kotak")
-		_taruh(int(main.trek.jumlah * LajurTurbo.POSISI[0]) - 9, -3.6, 0.0)
+		_taruh(int(LajurTurbo.INDEKS[0]) - 9, -3.6, 0.0)
 		tahap = 5
 		frame = 0
 	if tahap == 5 and frame == 25:
 		_simpan("lajur")
 		main.kart.terkunci = false
-		_taruh(int(main.trek.jumlah * 0.43), 0.0, 0.0)
+		_taruh(285, 0.0, 0.0)
 		main.kart.waktu_boost = 30.0
 		main.kart.kecepatan = main.kart.stats.boost_kecepatan
 		tahap = 6

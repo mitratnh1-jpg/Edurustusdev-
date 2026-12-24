@@ -265,7 +265,7 @@ func _adegan_pulau(awal: Vector3, ke: Vector3, samping: Vector3) -> void:
 	_bebaskan()
 	var tuju := barang[0].global_position - pemain.global_position
 	kamera.ikuti(pemain, kamera.global_transform, atan2(-tuju.x, -tuju.z), 1.1)
-	layar.umumkan("Saatnya pulang", "Ambil 3 perlengkapan yang tertinggal di jalan menuju pantai, lalu naik kapal di dermaga.", 5.5)
+	layar.umumkan("Saatnya pulang", "%s" % JalurEkspedisi.kata("Ikuti panah kuning dan ambil 3 perlengkapan yang tertinggal di jalan menuju pantai, lalu naik kapal di dermaga.", "Ambil 3 perlengkapan yang tertinggal di jalan menuju pantai, lalu naik kapal di dermaga.", "3 perlengkapan tertinggal di jalan menuju pantai. Temukan, lalu naik kapal."), 5.5)
 
 func _proses_pulau() -> void:
 	var p := pemain.global_position
@@ -273,7 +273,7 @@ func _proses_pulau() -> void:
 		var tuju := barang[diambil].global_position
 		layar.penunjuk(tuju)
 		_pandu(tuju, BARANG[diambil])
-		layar.tujuan("Ambil %s (%d/%d)  ·  %d m" % [String(BARANG[diambil]).to_lower(), diambil, barang.size(), int(_datar(p, tuju))])
+		layar.tujuan("Ambil %s (%d/%d)  ·  %d m" % [String(BARANG[diambil]).to_lower(), diambil, barang.size(), int(_datar(p, tuju))], "pulang.barang")
 		for i in range(diambil, barang.size()):
 			if i == diambil and _datar(p, barang[i].global_position) < JARAK_AMBIL:
 				barang[i].visible = false
@@ -286,7 +286,7 @@ func _proses_pulau() -> void:
 	layar.penunjuk(pulau.turun)
 	_pandu(pulau.turun, "Dermaga")
 	var jauh := _datar(p, pulau.turun)
-	layar.tujuan("Naik kapal di dermaga  ·  %d m" % int(jauh))
+	layar.tujuan("Naik kapal di dermaga  ·  %d m" % int(jauh), "pulang.kapal")
 	layar.atur_aksi("NAIK KAPAL" if jauh < 4.0 else "")
 
 func _pandu(tuju: Vector3, nama: String) -> void:
@@ -408,7 +408,7 @@ func _proses_kapal(dt: float) -> void:
 		return
 	var meja := k.titik(MEJA)
 	var dekat := _datar(pemain.global_position, meja) < JARAK_MEJA
-	layar.tujuan("Buka catatan perjalanan di meja peninggalan")
+	layar.tujuan("Buka catatan perjalanan di meja peninggalan", "pulang.catatan")
 	layar.penunjuk(meja)
 	layar.atur_aksi("BACA CATATAN" if dekat else "")
 
@@ -421,7 +421,7 @@ func _buka_catatan() -> void:
 	ui.buka("Catatan Perjalanan", _catatan_tutup)
 	for c: Array in CATATAN:
 		ui.baris(c[0], c[1])
-	ui.teks("Benda peninggalan di meja: %d dari %d. Semua akan dipajang di Galeri Peninggalan." % [Pencapaian.peninggalan(petualangan), Pencapaian.PENINGGALAN.size()], 22, Color("fde68a"))
+	ui.teks("Benda peninggalan di meja: %d dari %d. Semua akan dipajang di Galeri Peninggalan." % [Pencapaian.peninggalan(petualangan), Pencapaian.PENINGGALAN.size()], 22, Tema.TINTA_JUDUL)
 	ui.tombol("Tutup catatan", ui.tutup_panel, "TombolUtama")
 	ui.tampil()
 
@@ -548,7 +548,7 @@ func _proses_dermaga() -> void:
 	var tuju: Vector3 = dunia.kart.global_position
 	var jauh := _datar(pemain.global_position, tuju)
 	layar.penunjuk(tuju)
-	layar.tujuan("Pulanglah ke %s  ·  %d m" % [Istilah.KAMPUNG, int(jauh)])
+	layar.tujuan("Pulanglah ke %s  ·  %d m" % [Istilah.KAMPUNG, int(jauh)], "pulang.kart")
 	layar.atur_aksi("NAIK KART" if jauh < 4.2 else "")
 
 func _mulai_jalan() -> void:
@@ -590,7 +590,7 @@ func _proses_jalan() -> void:
 	if i < AWAL_KART - 12 or i > LEWAT_KART:
 		idx_kart = AWAL_KART
 		kart.pulihkan()
-	layar.tujuan("Lewati jembatan merah  ·  %d m" % maxi(int(float(AKHIR_KART - i) * 1.05), 0))
+	layar.tujuan("Lewati jembatan merah  ·  %d m" % maxi(int(float(AKHIR_KART - i) * 1.05), 0), "pulang.jalan")
 	if i >= AKHIR_KART and i < LEWAT_KART:
 		sibuk = true
 		kart.terkunci = true

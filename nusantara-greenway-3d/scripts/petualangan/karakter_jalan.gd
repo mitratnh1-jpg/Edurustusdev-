@@ -16,6 +16,11 @@ const PINGGUL_DUDUK := 0.44
 const MASKER_PIJAK := 1 | (1 << 5) | (1 << 7)
 const PEKAT_BAYANGAN := 0.6
 const TANGAN_KANAN := 0
+const LAJU_DIAM := 0.25
+const NAIK_DIAM := 0.36
+const JARAK_SIKAP := [0.05, 0.09, 0.13, 0.17]
+const ARAH_SIKAP := 12
+const JEDA_SIKAP := 0.25
 const TUNGGU_HINDAR := 0.12
 const BANTU_TANJAKAN := 1.75
 const TINGGI_BIBIR := 0.32
@@ -55,6 +60,11 @@ var buka_lengan: Array[float] = [0.0, 0.0]
 var angkat_kaki: Array[float] = [0.0, 0.0]
 var turun_tanah := 0.0
 var turun_badan := 0.0
+var geser_sikap := Vector3.ZERO
+var sasaran_sikap := Vector3.ZERO
+var letak_sikap := Vector3.INF
+var hadap_sikap := 0.0
+var tunggu_sikap := 0.0
 var sinar_kaki: PhysicsRayQueryParameters3D
 var pegas_lompat := 0.0
 var laju_pegas := 0.0
@@ -168,6 +178,9 @@ func tempatkan(pos: Vector3, arah: float) -> void:
 	hadap_kini = arah
 	angkat_kaki = [0.0, 0.0]
 	turun_tanah = 0.0
+	geser_sikap = Vector3.ZERO
+	sasaran_sikap = Vector3.ZERO
+	letak_sikap = Vector3.INF
 	if visual != null:
 		visual.global_transform = Transform3D(Basis(Vector3.UP, arah), pos)
 
@@ -272,7 +285,8 @@ func _process(dt: float) -> void:
 		bayangan.visible = false
 		_animasi_dayung(dt)
 		return
-	var t := Transform3D(Basis(Vector3.UP, hadap_tampil()), posisi_tampil())
+	_atur_sikap(dt)
+	var t := Transform3D(Basis(Vector3.UP, hadap_tampil()), posisi_tampil() + geser_sikap)
 	visual.global_transform = ubah_tampil.call(t) if ubah_tampil.is_valid() else t
 	_pasang_bayangan()
 	if is_physics_processing():
@@ -347,6 +361,61 @@ func _sela_telapak(i: int, pos: Vector3, b: Basis) -> float:
 		if not kena.is_empty():
 			sela = minf(sela, l.x + tubuh.pinggul - (tinggi_pijakan(kena) - pos.y) / SKALA)
 	return sela if sela < INF else _tinggi_telapak(i)
+
+func _tanah_diam(pos: Vector3, b: Basis) -> PackedFloat32Array:
+	var ruang := get_world_3d().direct_space_state
+	if sinar_kaki == null:
+		sinar_kaki = PhysicsRayQueryParameters3D.create(pos, pos, MASKER_PIJAK, [get_rid()])
+	var hasil := PackedFloat32Array()
+	for i in 2:
+		for titik: Vector3 in [tubuh.tumit, tubuh.jari]:
+			var p := pos + b * Vector3((-tubuh.setengah_pinggul if i == 0 else tubuh.setengah_pinggul) * SKALA, 0, titik.z * SKALA)
+			sinar_kaki.from = p + Vector3.UP * 0.8
+			sinar_kaki.to = p + Vector3.DOWN * 0.8
+			var kena := ruang.intersect_ray(sinar_kaki)
+			hasil.append(-0.8 if kena.is_empty() else tinggi_pijakan(kena) - pos.y)
+	return hasil
+
+static func _nilai_sikap(tanah: PackedFloat32Array) -> float:
+	return absf(maxf(tanah[0], tanah[1]) - maxf(tanah[2], tanah[3])) * 10.0 + absf(tanah[0] - tanah[1]) + absf(tanah[2] - tanah[3])
+
+func _muat_sikap(g: Vector3) -> bool:
+	for d in dekat_benda:
+		var masuk := -g.dot(d["n"])
+		if masuk > 0.0 and masuk > float(d["sela"]) - 0.02:
+			return false
+	return true
+
+func _cari_sikap() -> void:
+	sasaran_sikap = Vector3.ZERO
+	var b := Basis(Vector3.UP, hadap)
+	var tanah := _tanah_diam(global_position, b)
+	if absf(maxf(tanah[0], tanah[1]) - maxf(tanah[2], tanah[3])) < 0.05:
+		return
+	var terbaik := _nilai_sikap(tanah) - 0.3
+	for jarak: float in JARAK_SIKAP:
+		for n in ARAH_SIKAP:
+			var g := Vector3(sin(TAU * n / ARAH_SIKAP), 0, cos(TAU * n / ARAH_SIKAP)) * jarak
+			if not _muat_sikap(g):
+				continue
+			var nilai := _nilai_sikap(_tanah_diam(global_position + g, b)) + jarak
+			if nilai < terbaik:
+				terbaik = nilai
+				sasaran_sikap = g
+
+func _atur_sikap(dt: float) -> void:
+	if tubuh == null:
+		return
+	tunggu_sikap = maxf(tunggu_sikap - dt, 0.0)
+	if not is_physics_processing() or not is_on_floor() or kecepatan_datar() > LAJU_DIAM:
+		sasaran_sikap = Vector3.ZERO
+		letak_sikap = Vector3.INF
+	elif tunggu_sikap <= 0.0 and (letak_sikap == Vector3.INF or letak_sikap.distance_to(global_position) > 0.02 or absf(angle_difference(hadap_sikap, hadap)) > 0.05):
+		letak_sikap = global_position
+		hadap_sikap = hadap
+		tunggu_sikap = JEDA_SIKAP
+		_cari_sikap()
+	geser_sikap = geser_sikap.lerp(sasaran_sikap, 1.0 - exp(-9.0 * dt))
 
 func arah_maju() -> Vector3:
 	return Vector3(sin(hadap), 0, cos(hadap))
@@ -666,17 +735,21 @@ func _pijakkan(dt: float, r: float, lari: float, udara: bool) -> void:
 		angkat_kaki = [0.0, 0.0]
 		turun_badan = (langkah + turun_tanah) * (1.0 - baur_udara)
 		return
-	var pos := posisi_tampil()
+	var pos := posisi_tampil() + geser_sikap
 	var b := Basis(Vector3.UP, hadap_tampil())
 	var sela: Array[float] = [0.0, 0.0]
 	var beda := 0.0
 	var bobot := 0.0
+	var rendah := INF
 	for i in 2:
 		sela[i] = _sela_telapak(i, pos, b)
 		var w := maxf(cos(fase + PI * float(i)), 0.0) + 0.001
 		beda += w * (_tinggi_telapak(i) - sela[i])
 		bobot += w
-	turun_tanah = lerpf(turun_tanah, clampf(beda / bobot, -0.3, 0.06), 1.0 - exp(-14.0 * dt))
+		rendah = minf(rendah, _tinggi_telapak(i) - sela[i])
+	var diam_kaki := 1.0 - smoothstep(0.02, 0.18, r)
+	var sasaran := lerpf(clampf(beda / bobot, -0.3, 0.06), clampf(rendah, -0.3, NAIK_DIAM), diam_kaki)
+	turun_tanah = lerpf(turun_tanah, sasaran, 1.0 - exp(-14.0 * dt))
 	turun_badan = (langkah + turun_tanah) * (1.0 - baur_udara)
 	for i in 2:
 		angkat_kaki[i] = maxf(-(sela[i] + turun_badan), angkat_kaki[i] - 2.6 * dt)
@@ -684,6 +757,8 @@ func _pijakkan(dt: float, r: float, lari: float, udara: bool) -> void:
 			angkat_kaki[i] = 0.0
 			continue
 		_angkat_kaki(i, angkat_kaki[i])
+		if diam_kaki > 0.5:
+			continue
 		var masih := -(_sela_telapak(i, pos, b) + turun_badan)
 		if masih > 0.003:
 			_angkat_kaki(i, masih)

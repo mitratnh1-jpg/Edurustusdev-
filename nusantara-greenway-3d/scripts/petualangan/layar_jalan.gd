@@ -5,6 +5,7 @@ signal lanjut_ditekan
 signal kedua_ditekan
 signal ke_menu
 signal aksi_ditekan
+signal ganti_jalur
 
 const LAMA_NAIK := 5.0
 const RUANG_KELUAR := 194.0
@@ -15,8 +16,11 @@ const NADA_ADEGAN := {
 	"misteri": ["Masuk ke Gua Terlarang...", "Dunia di Perut Bumi", "Rahasia Jantung Bumi", "Relief kuno terbuka", "Prasasti Jantung Bumi", "Peti kuno!", "Pintu batu bergetar..."],
 	"bahagia": ["Angkat sauh!", "Layar terkembang!", "Muatan rapi!", "Gerbang terbuka!", "Sandi terpecahkan!", "Semua petunjuk bersatu!", "Ujian Penjaga selesai!", "Kalung Kerang Emas!", "Gerbang Akhir terbuka!", "Lumba-lumba!"],
 }
-const LANJUT_MIN := 5.0
-const LANJUT_MAKS := 12.0
+const LANJUT_MIN := 8.0
+const LANJUT_MAKS := 45.0
+const LEBAR_SPANDUK := 560.0
+const SISI_SPANDUK := 334.0
+const LEBAR_KABAR := 520.0
 
 var karakter: KarakterJalan
 var kamera: KameraJalan
@@ -33,10 +37,19 @@ var spanduk: PanelContainer
 var teks_spanduk: Label
 var sub_spanduk: Label
 var waktu_spanduk := 0.0
+var kotak_kabar: PanelContainer
+var teks_kabar: Label
+var waktu_kabar := 0.0
+var pemandu: PemanduMisi
+var satuan := RegEx.create_from_string("(\\d) m\\b")
+var buang_jarak := RegEx.create_from_string("  ·  \\d+ m\\b")
+var panah_lalu := true
+var tahan_lanjut := false
 var panel_akhir: PanelContainer
 var teks_akhir: RichTextLabel
 var tombol_lanjut: Button
 var tombol_kedua: Button
+var tombol_jalur: Button
 var layar_hitam: ColorRect
 var stik_jari := -1
 var stik_pusat := Vector2.ZERO
@@ -104,7 +117,11 @@ func _ready() -> void:
 	layar_hitam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(layar_hitam)
 	_bangun_spanduk()
+	_bangun_kabar()
 	_bangun_akhir()
+	pemandu = PemanduMisi.new()
+	pemandu.layar = self
+	add_child(pemandu)
 	PengawasInput.daftar(panel_akhir, func() -> Control: return tombol_lanjut)
 	if is_instance_valid(PengawasInput.aktif):
 		PengawasInput.aktif.alat_ganti.connect(kanvas.queue_redraw)
@@ -160,24 +177,49 @@ func _bangun_spanduk() -> void:
 	spanduk.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	spanduk.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	spanduk.offset_top = 74
-	spanduk.add_theme_stylebox_override("panel", Tema.gaya(Color(0.055, 0.09, 0.19, 0.9), 26, Color(0.99, 0.83, 0.3, 0.55), 2, 16, 28, 11))
+	spanduk.add_theme_stylebox_override("panel", Tema.kertas(30.0, 16.0, true))
 	spanduk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var kolom := VBoxContainer.new()
 	teks_spanduk = Label.new()
 	teks_spanduk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	teks_spanduk.add_theme_font_override("font", Huruf.tebal())
-	teks_spanduk.add_theme_font_size_override("font_size", 28)
-	teks_spanduk.add_theme_color_override("font_color", Color("fde68a"))
+	teks_spanduk.add_theme_font_override("font", Huruf.kuno())
+	teks_spanduk.add_theme_font_size_override("font_size", 31)
+	teks_spanduk.add_theme_color_override("font_color", Tema.TINTA_JUDUL)
 	kolom.add_child(teks_spanduk)
 	sub_spanduk = Label.new()
 	sub_spanduk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub_spanduk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub_spanduk.custom_minimum_size = Vector2(560, 0)
+	sub_spanduk.custom_minimum_size = Vector2(LEBAR_SPANDUK, 0)
 	sub_spanduk.add_theme_font_size_override("font_size", 20)
+	sub_spanduk.add_theme_color_override("font_color", Tema.TINTA)
 	kolom.add_child(sub_spanduk)
 	spanduk.add_child(kolom)
 	spanduk.visible = false
 	add_child(spanduk)
+
+func _bangun_kabar() -> void:
+	kotak_kabar = PanelContainer.new()
+	kotak_kabar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	kotak_kabar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	kotak_kabar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	kotak_kabar.add_theme_stylebox_override("panel", Tema.kertas(26.0, 15.0, true))
+	kotak_kabar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	teks_kabar = Tema.judul("", 19, Tema.TINTA)
+	teks_kabar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kotak_kabar.add_child(teks_kabar)
+	kotak_kabar.visible = false
+	add_child(kotak_kabar)
+
+func kabar(isi: String, lama := 2.6) -> void:
+	Tema.lipat(teks_kabar, isi, LEBAR_KABAR)
+	kotak_kabar.visible = true
+	kotak_kabar.modulate.a = 1.0
+	var ukuran := kotak_kabar.get_combined_minimum_size()
+	kotak_kabar.offset_left = -ukuran.x * 0.5
+	kotak_kabar.offset_right = ukuran.x * 0.5
+	kotak_kabar.offset_bottom = -22.0 - Tema.aman().w
+	kotak_kabar.offset_top = kotak_kabar.offset_bottom - ukuran.y
+	waktu_kabar = lama
 
 func _bangun_akhir() -> void:
 	panel_akhir = PanelContainer.new()
@@ -207,7 +249,10 @@ func _bangun_akhir() -> void:
 	menu.text = "Pilih karakter"
 	menu.pressed.connect(func() -> void: ke_menu.emit())
 	baris.add_child(menu)
-	for b: Button in [tombol_lanjut, tombol_kedua, menu]:
+	tombol_jalur = Button.new()
+	tombol_jalur.pressed.connect(func() -> void: ganti_jalur.emit())
+	kolom.add_child(tombol_jalur)
+	for b: Button in [tombol_lanjut, tombol_kedua, menu, tombol_jalur]:
 		b.custom_minimum_size = Vector2(0, 58)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 21)
@@ -215,10 +260,22 @@ func _bangun_akhir() -> void:
 	panel_akhir.add_child(kolom)
 	add_child(panel_akhir)
 
-func tujuan(teks: String) -> void:
-	if isi_tujuan == teks:
+func catat_ulang() -> void:
+	if pemandu.petualangan != null:
+		pemandu.petualangan.catat_bab("ulang")
+	pemandu.gagal()
+
+func peringatan(judul: String, isi: String, lama := 3.2) -> void:
+	if JalurEkspedisi.kini == JalurEkspedisi.PENAKLUK:
+		kabar(judul, lama)
+	else:
+		umumkan(judul, isi, lama)
+
+func tujuan(teks: String, bantuan := "") -> void:
+	if isi_tujuan == teks and pemandu.bantuan == bantuan:
 		return
 	isi_tujuan = teks
+	pemandu.catat(teks, bantuan)
 	_susun_tujuan()
 	kanvas.queue_redraw()
 
@@ -227,7 +284,8 @@ func _susun_tujuan() -> void:
 	var ukuran := label_tujuan.get_theme_font_size("font_size")
 	var muat := get_viewport().get_visible_rect().size.x * 0.5 - kotak_tujuan.position.x - RUANG_KELUAR
 	var baris := PackedStringArray([""])
-	for kata in isi_tujuan.split(" "):
+	var isi := isi_tujuan if JalurEkspedisi.nilai("jarak") else buang_jarak.sub(isi_tujuan, "", true)
+	for kata in satuan.sub(isi, "$1\u00a0m", true).replace("  ·  ", "\u00a0·\u00a0").split(" "):
 		var akhir := baris.size() - 1
 		var coba := kata if baris[akhir] == "" else baris[akhir] + " " + kata
 		if baris[akhir] != "" and huruf.get_string_size(coba, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x > muat:
@@ -267,7 +325,7 @@ func arah_penunjuk() -> Vector2:
 
 func _gambar_penunjuk() -> void:
 	var arah := arah_penunjuk()
-	if arah == Vector2.ZERO:
+	if arah == Vector2.ZERO or not pemandu.panah_tampak():
 		return
 	var r := 25.0
 	var ukuran := kotak_tujuan.get_combined_minimum_size()
@@ -302,6 +360,7 @@ func xp(nilai: int) -> void:
 
 func umumkan(judul: String, isi: String, lama := 4.5) -> void:
 	teks_spanduk.text = judul
+	sub_spanduk.custom_minimum_size.x = clampf(get_viewport().get_visible_rect().size.x - (SISI_SPANDUK + Tema.aman().x) * 2.0, 360.0, LEBAR_SPANDUK)
 	sub_spanduk.text = isi
 	spanduk.visible = true
 	spanduk.reset_size()
@@ -324,20 +383,27 @@ func tampil_akhir(teks: String, lanjut := "Lanjut sekarang", kedua := "") -> voi
 	teks_lanjut = lanjut
 	if suara != null:
 		suara.bunyi("fanfare", KERAS_ADEGAN)
-	sisa_lanjut = clampf(2.5 + float(teks.length()) / 32.0, LANJUT_MIN, LANJUT_MAKS)
+	sisa_lanjut = clampf(PanelKuis.waktu_baca(teks_akhir.get_parsed_text(), LANJUT_MIN), LANJUT_MIN, LANJUT_MAKS)
 	_tulis_lanjut()
 	tombol_kedua.text = kedua
 	tombol_kedua.visible = kedua != ""
+	tombol_jalur.visible = false
+	tahan_lanjut = false
 	teks_akhir.custom_minimum_size = Vector2(clampf(get_viewport().get_visible_rect().size.x - 120.0, 300.0, 780.0), 0)
 	panel_akhir.visible = true
 	panel_akhir.reset_size()
 	Tema.muncul(panel_akhir)
 
+func tawarkan_jalur() -> void:
+	tombol_jalur.text = "Bab berikutnya: %s  ·  Ganti" % JalurEkspedisi.nama()
+	tombol_jalur.visible = true
+	panel_akhir.reset_size()
+
 func _tulis_lanjut() -> void:
 	tombol_lanjut.text = "%s (%d)" % [teks_lanjut, ceili(sisa_lanjut)]
 
 func _hitung_lanjut(dt: float) -> void:
-	if not panel_akhir.visible or sisa_lanjut <= 0.0:
+	if not panel_akhir.visible or sisa_lanjut <= 0.0 or tahan_lanjut:
 		return
 	sisa_lanjut -= dt
 	_tulis_lanjut()
@@ -495,8 +561,15 @@ func arah_gerak() -> Vector2:
 
 func _process(dt: float) -> void:
 	_hitung_lanjut(dt)
+	if waktu_kabar > 0.0:
+		waktu_kabar -= dt
+		kotak_kabar.modulate.a = clampf(waktu_kabar / 0.5, 0.0, 1.0)
+		kotak_kabar.visible = waktu_kabar > 0.0
 	if karakter == null:
 		return
+	if penunjuk_aktif and panah_lalu != pemandu.panah_tampak():
+		panah_lalu = not panah_lalu
+		kanvas.queue_redraw()
 	var bebas := not PengawasInput.sibuk()
 	karakter.arah_masuk = arah_gerak() if not panel_akhir.visible else Vector2.ZERO
 	if bebas and not panel_akhir.visible and Input.is_action_just_pressed("buka_peta"):

@@ -159,7 +159,7 @@ func di_halaman(pos: Vector3) -> bool:
 	return Vector2(pos.x - pusat.x, pos.z - pusat.z).length() < 6.5
 
 func teks_tujuan() -> String:
-	return "Teka-teki gerbang: injak batu dari kaki ke puncak candi  ·  %d dari 3" % langkah
+	return JalurEkspedisi.kata("Teka-teki gerbang: injak batu dari kaki ke puncak candi", "Teka-teki gerbang: injak batu sesuai tingkat candi", "Teka-teki gerbang: temukan urutan tiga batu") + "  ·  %d dari 3" % langkah
 
 func _nyala(d: Dictionary, ya: bool) -> void:
 	d["nyala"] = ya
@@ -196,7 +196,7 @@ func _injak(i: int) -> void:
 			suara.bunyi("benar", -6.0, 0.85 + 0.15 * float(langkah))
 		if langkah < 3:
 			if layar != null:
-				layar.umumkan("%s: %s" % [URUTAN[i], ARTI[i]], "Benar. Cari tingkat berikutnya, satu langkah lebih tinggi.", 3.2)
+				layar.umumkan("%s: %s" % [URUTAN[i], ARTI[i]], JalurEkspedisi.kata("Benar. Berikutnya: %s, %s." % [URUTAN[langkah], ARTI[langkah]], "Benar. Cari tingkat berikutnya, satu langkah lebih tinggi.", "Benar. Cari batu berikutnya."), 3.2)
 			return
 		aktif = false
 		if suara != null:
@@ -215,7 +215,10 @@ func _injak(i: int) -> void:
 		suara.bunyi("salah", -8.0)
 	if layar == null:
 		return
-	if salah == 1:
+	layar.pemandu.gagal()
+	if JalurEkspedisi.kini == JalurEkspedisi.PENAKLUK:
+		layar.umumkan("Belum tepat, coba lagi", "Amati bagian candi yang menyala di tiap batu.", 4.0)
+	elif salah == 1 and JalurEkspedisi.kini != JalurEkspedisi.PEMANDU:
 		layar.umumkan("Belum tepat, coba lagi", "Bayangkan kamu mendaki candi: mulai dari kaki, lalu naik sampai puncak.", 4.0)
 	else:
 		layar.umumkan("Petunjuk urutan", "Kamadhatu di kaki, Rupadhatu di teras persegi, Arupadhatu di puncak.", 5.0)

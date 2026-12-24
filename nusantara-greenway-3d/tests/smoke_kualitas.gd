@@ -179,6 +179,9 @@ func _initialize() -> void:
 	KualitasAdaptif.tingkat = 0
 	KualitasAdaptif.mode = KualitasAdaptif.Mode.HEMAT
 	cek(k.laju_layar() == KualitasAdaptif.Laju.IRIT, "mode Hemat memakai laju irit")
+	var fungsi := RegEx.create_from_string("(?:float|vec2|vec3) (\\w+)\\(")
+	var hilang := fungsi.search_all(BahanAlam.DERAU).filter(func(m: RegExMatch) -> bool: return not BahanAlam.DERAU_RINGAN.contains(m.get_string(0)))
+	cek(hilang.is_empty(), "grafik Rendah punya semua fungsi bahan yang dipakai grafik biasa")
 	_hapus()
 	KualitasAdaptif.mode = KualitasAdaptif.Mode.OTOMATIS
 	print("SELESAI gagal=%d" % gagal)

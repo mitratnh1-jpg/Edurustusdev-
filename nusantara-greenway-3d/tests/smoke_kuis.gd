@@ -59,6 +59,7 @@ func _physics_process(_dt: float) -> bool:
 		cek(not paused, "balapan lanjut setelah menjawab")
 		cek(main.kuis.benar == 1, "jawaban benar dihitung")
 		cek(main.kart.waktu_boost > 0.0, "jawaban benar memberi turbo")
+		cek(main.hud.label_turbo.text.begins_with(Istilah.TENAGA_SERU) and main.hud.label_syarat.text == "", "langsung tepat: tulisan hadiah tanpa syarat (%s)" % main.hud.label_turbo.text)
 		var kosong := 0
 		for k: KotakPertanyaan in main.kuis.deret[0]:
 			if not k.aktif:
@@ -81,8 +82,11 @@ func _physics_process(_dt: float) -> bool:
 		Alat.tuntaskan_bantuan(main.kuis.panel)
 		main.kuis.panel._pilih(int(s2["benar"]))
 		cek(main.kuis.panel.tombol_lanjut.visible, "setelah petunjuk murid bisa menjawab dan lanjut")
+		cek(main.kuis.panel.label_balikan.text.contains(Istilah.SYARAT_TENAGA), "panel menjelaskan kenapa tidak ada tenaga tambahan")
+		main.kart.waktu_boost = 0.0
 		main.kuis.panel._lanjut()
 		cek(main.kuis.salah == 1 and main.kuis.benar == 1, "jawaban setelah petunjuk dicatat terpisah")
+		cek(main.hud.label_turbo.text == Istilah.BENAR_DIBANTU and main.hud.label_syarat.text == Istilah.SYARAT_TENAGA and main.kart.waktu_boost == 0.0, "setelah dibantu: tulisan, syarat, dan hadiah sesuai")
 		cek(is_equal_approx(main.kart.kecepatan, kecepatan_sebelum), "laju kart tidak dipotong")
 		var catatan := Petualangan.muat()
 		cek(catatan.tepat >= 1 and catatan.dibantu >= 1, "Poin Pengetahuan tersimpan (%d)" % catatan.pengetahuan())

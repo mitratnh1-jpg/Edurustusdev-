@@ -8,6 +8,7 @@ const RUSAK_BUAYA := 30.0
 const RUSAK_TOMAN := 25.0
 const JARI_PERAHU := 1.35
 const JANGKAU_BUAYA := 13.0
+const BAGIAN_JANGKAU := 0.4
 const LAJU_BUAYA := 6.8
 const LAMA_SERBU := 2.2
 const JARAK_TOMAN := 30.0
@@ -15,22 +16,36 @@ const LAMA_TANDA := 1.1
 const LAMA_LOMPAT := 1.35
 const TINGGI_LOMPAT := 2.6
 const ZONA_SEPI := 9.0
+const BELAKANG_TIDUR := 45.0
+const DEPAN_TIDUR := 165.0
+const JAUH_BUIH := 150.0
+const POLA_TAHAP := [
+	{"urut": ["batu", "kayu", "batu"], "jarak": [28.0, 35.0], "lorong": 5.0},
+	{"urut": ["buaya", "batu", "kayu", "buaya", "batu"], "jarak": [25.0, 31.0], "lorong": 4.6},
+	{"urut": ["toman", "batu", "kayu", "toman", "buaya"], "jarak": [22.0, 28.0], "lorong": 4.4},
+	{"urut": ["batu", "buaya", "toman", "kayu", "batu"], "jarak": [19.0, 25.0], "lorong": 4.2},
+	{"urut": ["toman", "batu", "buaya", "kayu", "batu", "toman"], "jarak": [16.0, 21.0], "lorong": 4.0},
+]
 
 var alur: AlurSungai
 var perahu: Array[Perahu] = []
 var suara: AudioManager
 var batu: Array[Dictionary] = []
+var celah_sempit: Array[Dictionary] = []
 var kayu: Array[Dictionary] = []
 var buaya: Array[Dictionary] = []
 var toman: Array[Dictionary] = []
 var kotak: Array[KotakPertanyaan] = []
 var deret_kotak: Array[float] = []
 var aktif := false
+var tetap: Array[Dictionary] = []
+var jaga_awal := -INF
+var jaga_akhir := INF
 var rng := RandomNumberGenerator.new()
 var waktu := 0.0
 var bahan_buih: StandardMaterial3D
 
-func bangun(a: AlurSungai, s_awal: float, s_akhir: float, s_kotak: Array[float], s_sepi: Array[float]) -> void:
+func bangun(a: AlurSungai, s_tahap: Array[float], s_akhir: float, s_kotak: Array[float], s_sepi: Array[float]) -> void:
 	alur = a
 	rng.seed = 7_17_45
 	deret_kotak = s_kotak
@@ -41,18 +56,24 @@ func bangun(a: AlurSungai, s_awal: float, s_akhir: float, s_kotak: Array[float],
 	bahan_buih.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bahan_buih.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var st_batu := Rakit.baru()
-	var urutan := ["batu", "kayu", "buaya", "batu", "toman", "batu", "kayu", "buaya", "batu", "toman"]
-	var s := s_awal + 34.0
-	var k := 0
-	while s < s_akhir - 26.0:
-		var sepi := false
-		for q in s_kotak + s_sepi:
-			if absf(s - float(q)) < ZONA_SEPI:
-				sepi = true
-		if not sepi:
+	for n in s_tahap.size():
+		var pola: Dictionary = POLA_TAHAP[mini(n, POLA_TAHAP.size() - 1)]
+		var urutan: Array = pola["urut"]
+		var selang: Array = pola["jarak"]
+		var batas: float = s_tahap[n + 1] if n + 1 < s_tahap.size() else s_akhir - 26.0
+		var s := s_tahap[n] + (50.0 if n == 0 else 18.0)
+		var k := 0
+		while s < batas - 6.0:
+			var sepi := false
+			for q in s_kotak + s_sepi:
+				if absf(s - float(q)) < ZONA_SEPI:
+					sepi = true
+			if sepi:
+				s += ZONA_SEPI
+				continue
 			match urutan[k % urutan.size()]:
 				"batu":
-					_tanam_batu(st_batu, s)
+					_tanam_batu(st_batu, s, pola["lorong"])
 				"kayu":
 					_tanam_kayu(s)
 				"buaya":
@@ -60,7 +81,7 @@ func bangun(a: AlurSungai, s_awal: float, s_akhir: float, s_kotak: Array[float],
 				"toman":
 					_tanam_toman(s)
 			k += 1
-		s += rng.randf_range(17.0, 24.0)
+			s += rng.randf_range(selang[0], selang[1])
 	var mi := Rakit.pasang(self, st_batu, BahanAlam.batu(0.95))
 	mi.name = "BatuSungai"
 	for sk in s_kotak:
@@ -77,6 +98,10 @@ func pakai(daftar: Array[Perahu], sr: AudioManager) -> void:
 	for p in perahu:
 		for b in batu:
 			p.tambah_rintangan(b["p"], b["p"], b["r"], 1.0)
+		for c in celah_sempit:
+			p.tambah_rintangan(c["a"], c["b"], c["w"], 1.0)
+		for b in tetap:
+			p.tambah_rintangan(b["a"], b["b"], b["w"], 0.4)
 	aktif = true
 
 func pulihkan() -> void:
@@ -98,20 +123,28 @@ func _buih(induk: Node3D, ukuran: float) -> MeshInstance3D:
 	bidang.size = Vector2(ukuran, ukuran)
 	bidang.material = bahan_buih
 	m.mesh = bidang
+	m.visibility_range_end = JAUH_BUIH
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	induk.add_child(m)
 	return m
 
-func _tanam_batu(st: SurfaceTool, s: float) -> void:
+func _tanam_batu(st: SurfaceTool, s: float, lorong: float) -> void:
 	var w := alur.lebar_di(s)
 	var batas := w / 2.0 - 3.0
-	var celah := rng.randf_range(-0.3, 0.3) * w
-	var jumlah := 2 if w < 24.0 else 3
-	for n in jumlah:
-		var lintang := clampf(celah + (float(n) - float(jumlah - 1) / 2.0) * rng.randf_range(6.5, 8.5), -batas, batas)
+	var tengah := rng.randf_range(-0.28, 0.28) * w
+	for n in 3:
 		var r := rng.randf_range(0.8, 1.5)
+		var sisi := -1.0 if n == 0 else 1.0
+		if n == 2:
+			sisi = -signf(tengah)
+		var lintang := tengah + sisi * (lorong + r + rng.randf_range(0.0, 1.4) + (3.6 if n == 2 else 0.0))
+		if absf(lintang) > batas:
+			continue
 		var sb := s + rng.randf_range(-3.0, 3.0)
 		var p := alur.posisi(sb, lintang)
+		for lain in batu:
+			if p.distance_to(lain["p"]) < r + float(lain["r"]) + Perahu.JARI_TABRAK + 0.4:
+				celah_sempit.append({"a": lain["p"], "b": p, "w": minf(r, lain["r"])})
 		batu.append({"p": p, "r": r, "s": sb, "l": lintang})
 		var warna := Color("7d776c").lerp(Color("5f5a52"), rng.randf())
 		Rakit.gumpal(st, p + Vector3.UP * 0.05, Vector3(r * 1.05, r * 0.75, r), warna, rng, 4, 7)
@@ -190,7 +223,7 @@ func _tanam_buaya(s: float) -> void:
 	riak.position = Vector3(0, 0.12, 0.3)
 	riak.scale = Vector3(0.5, 1.0, 1.0)
 	var hadap := atan2(-alur.kanan(s).x * sisi, -alur.kanan(s).z * sisi)
-	buaya.append({"node": node, "rumah": rumah, "p": rumah, "yaw": hadap, "yaw_rumah": hadap, "tahap": "intai", "jeda": 0.0, "waktu": 0.0, "sasaran": null, "s": s, "naik": -0.22, "gigit": 0.0, "i": alur.proyeksi(rumah)["i"], "l": lintang})
+	buaya.append({"node": node, "rumah": rumah, "p": rumah, "yaw": hadap, "yaw_rumah": hadap, "tahap": "intai", "jeda": 0.0, "waktu": 0.0, "sasaran": null, "s": s, "naik": -0.22, "gigit": 0.0, "i": alur.proyeksi(rumah)["i"], "l": lintang, "jangkau": minf(JANGKAU_BUAYA, w * BAGIAN_JANGKAU)})
 	node.global_position = rumah
 
 func _model_toman() -> Node3D:
@@ -240,11 +273,14 @@ func _physics_process(dt: float) -> void:
 	if not aktif or alur == null:
 		return
 	waktu += dt
+	_atur_jaga()
 	_proses_kayu(dt)
 	_proses_buaya(dt)
 	_proses_toman(dt)
-	for kp in kotak:
-		if not kp.aktif:
+	for i in kotak.size():
+		var kp := kotak[i]
+		kp.visible = _jaga(deret_kotak[i / 3])
+		if not kp.aktif or not kp.visible:
 			continue
 		for p in perahu:
 			if not p.tenggelam and kp.kena(p.global_position + Vector3.UP * 1.2):
@@ -254,9 +290,23 @@ func _physics_process(dt: float) -> void:
 				kotak_kena.emit(p, kp)
 				break
 
+func _atur_jaga() -> void:
+	jaga_awal = INF
+	jaga_akhir = -INF
+	for p in perahu:
+		var s := alur.s_idx(p.idx_kini)
+		jaga_awal = minf(jaga_awal, s - BELAKANG_TIDUR)
+		jaga_akhir = maxf(jaga_akhir, s + DEPAN_TIDUR)
+
+func _jaga(s: float) -> bool:
+	return s > jaga_awal and s < jaga_akhir
+
 func _proses_kayu(dt: float) -> void:
 	for k in kayu:
-		var s: float = k["s"] + Perahu.ARUS * dt
+		(k["node"] as Node3D).visible = _jaga(k["s"])
+		if not (k["node"] as Node3D).visible:
+			continue
+		var s: float = k["s"] + Perahu.laju_arus() * dt
 		if s > float(k["s1"]):
 			s = k["s0"]
 		k["s"] = s
@@ -290,6 +340,9 @@ func _proses_kayu(dt: float) -> void:
 func _proses_buaya(dt: float) -> void:
 	for c in buaya:
 		var node: Node3D = c["node"]
+		node.visible = _jaga(c["s"])
+		if not node.visible:
+			continue
 		var p: Vector3 = c["p"]
 		c["jeda"] = maxf(float(c["jeda"]) - dt, 0.0)
 		var naik_mau := -0.1
@@ -300,7 +353,7 @@ func _proses_buaya(dt: float) -> void:
 				p = p.lerp(c["rumah"], 1.0 - exp(-0.8 * dt))
 				if float(c["jeda"]) <= 0.0:
 					var terdekat: Perahu = null
-					var jarak := JANGKAU_BUAYA
+					var jarak: float = c["jangkau"]
 					for b in perahu:
 						if b.tenggelam:
 							continue
@@ -324,10 +377,10 @@ func _proses_buaya(dt: float) -> void:
 				if d.length() > 0.01:
 					c["yaw"] = lerp_angle(float(c["yaw"]), atan2(d.x, d.z), 1.0 - exp(-6.0 * dt))
 				var maju := Vector3(sin(float(c["yaw"])), 0, cos(float(c["yaw"])))
-				p += maju * LAJU_BUAYA * dt
+				p += maju * LAJU_BUAYA * JalurEkspedisi.angka("laju_bahaya") * dt
 				var jarak := Vector2(b.global_position.x - p.x, b.global_position.z - p.z).length()
 				if jarak < 2.1 and not b.tenggelam:
-					b.hantam(maju * 2.5, RUSAK_BUAYA, 1.2 * (1.0 if randf() < 0.5 else -1.0))
+					b.hantam(maju * 2.5, RUSAK_BUAYA * JalurEkspedisi.angka("rusak"), 1.2 * (1.0 if randf() < 0.5 else -1.0))
 					b.percik(1.0, p)
 					b.menabrak.emit(0.9)
 					diserang.emit(b, "buaya")
@@ -368,6 +421,8 @@ func _proses_buaya(dt: float) -> void:
 
 func _proses_toman(dt: float) -> void:
 	for t in toman:
+		if not _jaga(t["s"]):
+			continue
 		t["jeda"] = maxf(float(t["jeda"]) - dt, 0.0)
 		var s: float = t["s"]
 		var node: Node3D = t["node"]
@@ -390,7 +445,7 @@ func _proses_toman(dt: float) -> void:
 						break
 			"tanda":
 				t["waktu"] = float(t["waktu"]) + dt
-				var f := float(t["waktu"]) / LAMA_TANDA
+				var f := float(t["waktu"]) / (LAMA_TANDA * JalurEkspedisi.angka("awas"))
 				tanda.scale = Vector3.ONE * (0.6 + 0.6 * fmod(f * 3.0, 1.0))
 				if f >= 1.0:
 					t["tahap"] = "lompat"
@@ -415,7 +470,7 @@ func _proses_toman(dt: float) -> void:
 						var d := Vector2(b.global_position.x - pos.x, b.global_position.z - pos.z).length()
 						if d < 1.9:
 							(t["kena"] as Array).append(b)
-							b.hantam(arah * 3.5, RUSAK_TOMAN, 2.2 * signf(arah.dot(b.maju().cross(Vector3.UP)) + 0.001))
+							b.hantam(arah * 3.5, RUSAK_TOMAN * JalurEkspedisi.angka("rusak"), 2.2 * signf(arah.dot(b.maju().cross(Vector3.UP)) + 0.001))
 							b.percik(1.0, pos)
 							b.menabrak.emit(1.0)
 							diserang.emit(b, "toman")
@@ -440,15 +495,21 @@ func _cipratan(t: Dictionary, p: Vector3) -> void:
 
 func bahaya() -> Array[Dictionary]:
 	var hasil: Array[Dictionary] = []
+	for b in tetap:
+		if _jaga(b["s"]):
+			hasil.append(b)
 	for b in batu:
-		hasil.append({"s": b["s"], "l": b["l"], "r": float(b["r"]) + 0.6})
+		if _jaga(b["s"]):
+			hasil.append({"s": b["s"], "l": b["l"], "r": float(b["r"]) + 0.6})
 	for k in kayu:
+		if not _jaga(k["s"]):
+			continue
 		hasil.append({"s": k["s"], "l": k["lintang"], "r": float(k["panjang"]) / 2.0 + 0.4})
 	for c in buaya:
-		if String(c["tahap"]) != "mundur":
+		if String(c["tahap"]) != "mundur" and _jaga(c["s"]):
 			hasil.append({"s": c["s"], "l": c["l"], "r": 3.5})
 	for t in toman:
-		if String(t["tahap"]) != "tunggu":
+		if String(t["tahap"]) != "tunggu" and _jaga(t["s"]):
 			var s: float = t["s"]
 			for f: float in [0.0, 0.5, 1.0]:
 				hasil.append({"s": s, "l": lerpf(float(t["dari"]), float(t["ke"]), f), "r": 2.4})

@@ -2,6 +2,7 @@ class_name Pelayaran
 extends Node3D
 
 signal selesai
+signal tamat(isi: String)
 
 const JARAK_KELUAR := 36.0
 const JARAK_LABUH := 60.0
@@ -17,11 +18,14 @@ const LAJU_AKHIR := 8.0
 const MULAI_BADAI := 0.45
 const PANJANG_KEMUDI := 420.0
 const JARAK_DERET := 58.0
-const JARAK_KARANG := 12.5
 const BATAS_GESER := 30.0
 const JARI_TABRAK := 6.8
 const LAMBUNG_PENUH := 100.0
 const TAMBAL := 10.0
+const RUSAK_KARANG := 25.0
+const LEWAT_KARANG := 16.0
+const JARAK_MENDUNG := 90.0
+const MENDUNG := 0.16
 const DERET_SOAL := [1, 4]
 const JARAK_SAPA := 2.4
 const ARAH := ["Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Daya", "Barat", "Barat Laut"]
@@ -85,6 +89,7 @@ var tutup_palka: Node3D
 var tutup_tabrak: CollisionShape3D
 var peti_rahasia: Node3D
 var karang: Array[Dictionary] = []
+var mendung_dikabari := false
 var wadah_karang: Node3D
 var lambung := LAMBUNG_PENUH
 var kemudi_mulai := 0.0
@@ -315,7 +320,7 @@ func _buat_tutup_palka() -> void:
 	tutup_tabrak.disabled = true
 	kapal.badan.add_child(tutup_tabrak)
 
-func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
+func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager, segar := false) -> void:
 	pemain = k
 	kamera = kam
 	layar = ly
@@ -332,7 +337,9 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	if ui == null:
 		_bangun_ui()
 	tugas = {"navigasi": false, "layar": [false, false, false], "muatan": 0, "tanda": [false, false, false], "rahasia": false, "palka": false, "gulung": false, "kemudi": false}
-	if petualangan != null:
+	if petualangan != null and segar:
+		petualangan.lupakan_adegan(TANDA_BADAI)
+	elif petualangan != null:
 		tugas["navigasi"] = petualangan.artefak.has("kapal_navigasi")
 		if petualangan.artefak.has("kapal_layar"):
 			tugas["layar"] = [true, true, true]
@@ -356,6 +363,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	amp = 0.25
 	lambung = LAMBUNG_PENUH
 	badai_f = 0.0
+	mendung_dikabari = false
 	benar = 0
 	xp_dapat = 0
 	sedang = ""
@@ -855,7 +863,7 @@ func _bangun_ui() -> void:
 	add_child(ui)
 	var s := Tema.skala(get_viewport())
 	kartu = PanelContainer.new()
-	kartu.add_theme_stylebox_override("panel", Tema.gaya(Color(0.055, 0.09, 0.19, 0.9), 20, Color(0.99, 0.83, 0.3, 0.55), 2, 8, 14, 9))
+	kartu.add_theme_stylebox_override("panel", Tema.kertas(22.0 * s, 16.0 * s, true))
 	kartu.anchor_left = 0.5
 	kartu.anchor_right = 0.5
 	kartu.offset_left = -330.0 * s
@@ -865,7 +873,7 @@ func _bangun_ui() -> void:
 	var isi_kartu := VBoxContainer.new()
 	isi_kartu.add_theme_constant_override("separation", int(5 * s))
 	kartu.add_child(isi_kartu)
-	label_kartu = Tema.judul("", int(18 * s))
+	label_kartu = Tema.judul("", int(18 * s), Tema.TINTA)
 	label_kartu.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label_kartu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	isi_kartu.add_child(label_kartu)
@@ -879,24 +887,26 @@ func _bangun_ui() -> void:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_theme_font_size_override("font_size", int(17 * s))
-		l.add_theme_stylebox_override("normal", Tema.gaya(Color(1, 1, 1, 0.1), 12, Color(0, 0, 0, 0), 0, 0, 12, 3))
+		l.add_theme_stylebox_override("normal", Tema.gaya(Color("fff6de"), 8, Color("9a6b3a"), 1, 0, 12, 3))
+		l.add_theme_color_override("font_color", Tema.TINTA)
 		kisi.add_child(l)
 		label_pilihan.append(l)
-	label_petunjuk = Tema.judul("", int(16 * s), Tema.EMAS)
+	label_petunjuk = Tema.judul("", int(16 * s), Tema.TINTA_JUDUL)
 	label_petunjuk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	isi_kartu.add_child(label_petunjuk)
 	kotak_misi = PanelContainer.new()
-	kotak_misi.add_theme_stylebox_override("panel", Tema.kaca())
+	kotak_misi.add_theme_stylebox_override("panel", Tema.kertas(20.0, 16.0, true))
 	kotak_misi.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	kotak_misi.anchor_left = 1.0
 	kotak_misi.anchor_right = 1.0
-	kotak_misi.offset_left = -300.0 * s
-	kotak_misi.offset_right = -14.0 * s
+	kotak_misi.offset_left = -300.0 * s - Tema.aman().z
+	kotak_misi.offset_right = -14.0 * s - Tema.aman().z
 	kotak_misi.offset_top = 120.0 * s
 	ui.add_child(kotak_misi)
 	label_misi = Label.new()
+	label_misi.add_theme_color_override("font_color", Tema.TINTA)
 	label_misi.add_theme_font_override("font", Huruf.biasa())
-	label_misi.add_theme_font_size_override("font_size", int(16 * s))
+	label_misi.add_theme_font_size_override("font_size", maxi(int(19 * s), 17))
 	kotak_misi.add_child(label_misi)
 	var wadah_bilah := VBoxContainer.new()
 	wadah_bilah.anchor_left = 0.5
@@ -940,7 +950,7 @@ func _bangun_panel_arah(s: float) -> Control:
 	akar.mouse_filter = Control.MOUSE_FILTER_STOP
 	var kotak := PanelContainer.new()
 	kotak.name = "Kotak"
-	kotak.add_theme_stylebox_override("panel", Tema.gaya(Color("fbf3dd"), 28, Color("b98a55"), 3, 22, 24, 18))
+	kotak.add_theme_stylebox_override("panel", Tema.kertas())
 	kotak.custom_minimum_size = Vector2(640.0 * s, 0)
 	var tengahkan := CenterContainer.new()
 	tengahkan.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -998,7 +1008,7 @@ func _bangun_panel_arah(s: float) -> Control:
 	balikan.name = "Balikan"
 	balikan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	balikan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	balikan.add_theme_color_override("font_color", Color("9a3412"))
+	balikan.add_theme_color_override("font_color", Tema.TINTA_JUDUL)
 	balikan.add_theme_font_size_override("font_size", int(18 * s))
 	v.add_child(balikan)
 	return akar
@@ -1151,7 +1161,7 @@ func _isi_kartu() -> void:
 		if i >= pilihan.size():
 			continue
 		label_pilihan[i].text = "%s. %s" % [char(65 + i), pilihan[i]]
-	label_petunjuk.text = "Letakkan peti %s di RAK MUATAN" % char(65 + bawaan) if bawaan >= 0 else "Angkat peti jawaban yang benar"
+	label_petunjuk.text = JalurEkspedisi.kata("Letakkan peti %s di RAK MUATAN", "Letakkan peti %s di RAK MUATAN", "Peti %s terangkat") % char(65 + bawaan) if bawaan >= 0 else "Angkat peti jawaban yang benar"
 
 func _saat_bantuan_selesai() -> void:
 	pemain.terkunci = false
@@ -1195,7 +1205,7 @@ func _bangun_panel_sandi(s: float) -> Control:
 	akar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var kotak := PanelContainer.new()
 	kotak.name = "Kotak"
-	kotak.add_theme_stylebox_override("panel", Tema.gaya(Color("3b2412"), 28, Color("c9a227"), 3, 22, 26, 18))
+	kotak.add_theme_stylebox_override("panel", Tema.kertas())
 	kotak.custom_minimum_size = Vector2(460.0 * s, 0)
 	var tengahkan := CenterContainer.new()
 	tengahkan.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1209,7 +1219,7 @@ func _bangun_panel_sandi(s: float) -> Control:
 	judul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	judul.add_theme_font_size_override("font_size", int(19 * s))
-	judul.add_theme_color_override("font_color", Color("fde68a"))
+	judul.add_theme_color_override("font_color", Tema.TINTA)
 	v.add_child(judul)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1230,7 +1240,7 @@ func _bangun_panel_sandi(s: float) -> Control:
 		l.text = "0"
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", int(44 * s))
-		l.add_theme_color_override("font_color", Color.WHITE)
+		l.add_theme_color_override("font_color", Tema.TINTA)
 		kol.add_child(l)
 		label_sandi.append(l)
 		var turun := Button.new()
@@ -1267,7 +1277,7 @@ func _bangun_panel_sandi(s: float) -> Control:
 	bal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bal.add_theme_font_size_override("font_size", int(17 * s))
-	bal.add_theme_color_override("font_color", Color("fca5a5"))
+	bal.add_theme_color_override("font_color", Tema.TINTA_JUDUL)
 	v.add_child(bal)
 	return akar
 
@@ -1342,7 +1352,7 @@ func _mulai_badai() -> void:
 	if suara != null:
 		suara.bunyi("terompet_badai", -4.0)
 		suara.bunyi("guntur", -4.0)
-	layar.umumkan("Badai datang!", "Langit gelap dan ombak meninggi. Tutup palka, gulung layar, lalu pegang kemudi melewati karang!", 6.5)
+	layar.umumkan("Badai datang!", JalurEkspedisi.kata("Palka terbuka: air masuk ke muatan. Layar terkembang: kapal sulit dikendalikan. Kemudi lepas: kapal hanyut ke karang. Bereskan tiga hal itu berurutan!", "Air masuk lewat palka, layar menarik kapal, dan kemudi lepas. Bereskan ketiganya!", "Periksa kapal dari bawah sampai atas. Apa yang harus dibereskan dulu?"), 9.0 if JalurEkspedisi.kini == JalurEkspedisi.PEMANDU else 6.0)
 	_segarkan_misi()
 
 func _ambil_cuaca() -> void:
@@ -1376,7 +1386,11 @@ func _atur_badai(dt: float) -> void:
 	if (tahap == "jelajah") and f >= MULAI_BADAI and _tugas_awak_beres() and not tugas["kemudi"]:
 		_mulai_badai()
 	var aktif := tahap == "badai" or tahap == "kemudi"
-	badai_f = move_toward(badai_f, 1.0 if aktif else 0.0, dt / 3.0)
+	var mendung := MENDUNG * clampf(1.0 - (panjang * MULAI_BADAI - jarak) / JARAK_MENDUNG, 0.0, 1.0) if tahap == "jelajah" and not tugas["kemudi"] and siap_berlayar() else 0.0
+	if mendung > 0.0 and not mendung_dikabari and JalurEkspedisi.kini == JalurEkspedisi.PEMANDU:
+		mendung_dikabari = true
+		layar.umumkan("Langit mulai gelap", "Badai sudah dekat. Nanti tutup palka dulu, gulung layar bersama Sari, lalu pegang kemudi.", 6.0)
+	badai_f = move_toward(badai_f, 1.0 if aktif else mendung, dt / 3.0)
 	amp = lerpf(0.35 if _jumlah_layar() > 0 else 0.25, 1.5, badai_f)
 	kapal.goyang = 0.3 + badai_f * 2.6
 	if hujan != null:
@@ -1451,7 +1465,7 @@ func _buat_karang() -> void:
 		for k in range(-4, 5):
 			if k == 0:
 				continue
-			var g := celah + signf(k) * JARAK_KARANG + (float(k) - signf(k)) * 10.5
+			var g := celah + signf(k) * JalurEkspedisi.angka("celah_karang") + (float(k) - signf(k)) * 10.5
 			if absf(g) > BATAS_GESER + JARI_TABRAK:
 				continue
 			_taruh_laut(bentuk[rng.randi() % 3], bahan, d, g, rng.randf() * TAU)
@@ -1487,10 +1501,10 @@ func _proses_kemudi(dt: float) -> void:
 		if k["kena"]:
 			continue
 		var dd: float = float(k["d"]) - jarak
-		if absf(dd) < 14.0 and absf(float(k["g"]) - geser) > JARAK_KARANG - JARI_TABRAK and jeda_tabrak <= 0.0:
+		if absf(dd) < 14.0 and absf(float(k["g"]) - geser) > JalurEkspedisi.angka("celah_karang") - JARI_TABRAK and jeda_tabrak <= 0.0:
 			k["kena"] = true
 			jeda_tabrak = 1.0
-			lambung -= 25.0
+			lambung -= RUSAK_KARANG * JalurEkspedisi.angka("rusak")
 			bilah_lambung.value = lambung
 			kilat = 0.6
 			_guncang(0.85)
@@ -1500,15 +1514,26 @@ func _proses_kemudi(dt: float) -> void:
 			pemain.reaksi("terkejut", 1.2)
 			if lambung <= 0.0:
 				layar.umumkan("Lambung bocor!", "Kapten Daeng menambal lambung. Coba kemudikan lagi, hindari karang!", 4.5)
-				jarak = kemudi_mulai
-				lambung = LAMBUNG_PENUH
-				bilah_lambung.value = lambung
-				geser = 0.0
-				for kk in karang:
-					kk["kena"] = false
+				_ulang_karang()
 				return
 	if jarak - kemudi_mulai >= PANJANG_KEMUDI:
 		_selesai_kemudi()
+
+func _ulang_karang() -> void:
+	layar.catat_ulang()
+	var balik := {"d": kemudi_mulai, "g": 0.0}
+	if int(JalurEkspedisi.nilai("titik_ulang")) == 0:
+		for k in karang:
+			if float(k["d"]) + LEWAT_KARANG < jarak:
+				balik = {"d": float(k["d"]) + LEWAT_KARANG, "g": k["g"]}
+	jarak = balik["d"]
+	geser = balik["g"]
+	laju_geser = 0.0
+	lambung = LAMBUNG_PENUH
+	bilah_lambung.value = lambung
+	kemudi.tenangkan(4.0)
+	for k in karang:
+		k["kena"] = float(k["d"]) < jarak
 
 func _selesai_kemudi() -> void:
 	tugas["kemudi"] = true
@@ -1537,7 +1562,7 @@ func _tiba() -> void:
 	petualangan.lupakan_adegan(TANDA_BADAI)
 	var lencana := "Lencana Pelayaran" if _tugas_awak_beres() and tugas["navigasi"] and tugas["kemudi"] else "-"
 	var petunjuk := "ditemukan" if tugas["rahasia"] else "belum ditemukan"
-	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKapal Ekspedisi Nusantara berlabuh di Pulau Rahasia.\nTantangan selesai: navigasi, layar, muatan, badai.\nJawaban tepat langsung: %d  ·  Poin Pengalaman pelayaran: %d\nLencana: %s  ·  Petunjuk Pulau (peti bersandi): %s\n%s\n\nBerikutnya: %s. Turun dari kapal dan jelajahi pulau." % [Istilah.bab("laut"), benar, xp_dapat, lencana, petunjuk, petualangan.ringkasan(), Istilah.bab("pulau")])
+	tamat.emit("[center][b]%s selesai[/b][/center]\nKapal Ekspedisi Nusantara berlabuh di Pulau Rahasia.\nTantangan selesai: navigasi, layar, muatan, badai.\nJawaban tepat langsung: %d  ·  Poin Pengalaman pelayaran: %d\nLencana: %s  ·  Petunjuk Pulau (peti bersandi): %s\n%s\n\nBerikutnya: %s. Turun dari kapal dan jelajahi pulau." % [Istilah.bab("laut"), benar, xp_dapat, lencana, petunjuk, petualangan.ringkasan() + "%s", Istilah.bab("pulau")])
 	if not layar.lanjut_ditekan.is_connected(_turun):
 		layar.lanjut_ditekan.connect(_turun, CONNECT_ONE_SHOT)
 
@@ -1563,16 +1588,16 @@ func _segarkan_tujuan() -> void:
 	match tahap:
 		"jelajah":
 			if not tugas["navigasi"]:
-				teks = "Temui Kapten Daeng di ruang kapten (buritan)"
+				teks = JalurEkspedisi.kata("Temui Kapten Daeng di ruang kapten (buritan)", "Temui Kapten Daeng di ruang kapten", "Tentukan arah kapal")
 				ke = MejaPeta()
 			elif _jumlah_layar() < 3:
-				teks = "Tarik 3 tali layar di dek (%d/3)" % _jumlah_layar()
+				teks = JalurEkspedisi.kata("Tarik 3 tali layar di dek (%d/3)", "Kembangkan layar (%d/3)", "Kembangkan layar (%d/3)") % _jumlah_layar()
 				for i in TALI.size():
 					if not tugas["layar"][i]:
 						ke = TALI[i]
 						break
 			elif int(tugas["muatan"]) < 3:
-				teks = "Rapikan muatan di palka (%d/3)" % int(tugas["muatan"])
+				teks = JalurEkspedisi.kata("Rapikan muatan di palka (%d/3)", "Rapikan muatan di palka (%d/3)", "Seimbangkan muatan kapal (%d/3)") % int(tugas["muatan"])
 				ke = LUBANG if kapal.lokal(pemain.global_position).y > KapalPinisi.DEK_Y - 0.8 else (RAK if bawaan >= 0 else PETI[0])
 			elif kemudi.dipegang:
 				var gd := kemudi.gerbang_depan()
@@ -1585,13 +1610,13 @@ func _segarkan_tujuan() -> void:
 				_isi_kartu()
 		"badai":
 			if not tugas["palka"]:
-				teks = "Badai! Tutup palka (lubang tangga di dek)"
+				teks = JalurEkspedisi.kata("Badai 1/3: tutup palka supaya air tidak masuk", "Badai 1/3: hentikan air yang masuk", "Selamatkan kapal dari badai (0/3)")
 				ke = LUBANG
 			elif not tugas["gulung"]:
-				teks = "Badai! Gulung layar bersama Awak Sari"
+				teks = JalurEkspedisi.kata("Badai 2/3: gulung layar bersama Awak Sari", "Badai 2/3: gulung layar", "Selamatkan kapal dari badai (1/3)")
 				ke = awak["sari"]["pos"]
 			else:
-				teks = "Badai! Pegang kemudi di samping kabin"
+				teks = JalurEkspedisi.kata("Badai 3/3: pegang kemudi supaya tidak kena karang", "Badai 3/3: pegang kemudi", "Selamatkan kapal dari badai (2/3)")
 				ke = KapalPinisi.KEMUDI
 		"kemudi":
 			teks = "Lewati celah di antara pelampung!  ·  %d m lagi sampai badai reda" % int(maxf(PANJANG_KEMUDI - (jarak - kemudi_mulai), 0.0))
@@ -1599,7 +1624,7 @@ func _segarkan_tujuan() -> void:
 			teks = "Kapal berlabuh di Pulau Rahasia"
 	if tahap == "jelajah" and teks.begins_with("Berlayar") and not tugas["rahasia"]:
 		teks += "  ·  Rahasia: cari 3 kerang bercahaya"
-	layar.tujuan("Tujuan: " + teks)
+	layar.tujuan("Tujuan: " + teks, _bantuan())
 	_pandu_peta()
 	if kemudi.dipegang:
 		var g := kemudi.titik_tuju()
@@ -1611,6 +1636,22 @@ func _segarkan_tujuan() -> void:
 		layar.penunjuk(kapal.titik(ke))
 	else:
 		layar.tanpa_penunjuk()
+
+func _bantuan() -> String:
+	match tahap:
+		"jelajah":
+			if not tugas["navigasi"]:
+				return "laut.navigasi"
+			if _jumlah_layar() < 3:
+				return "laut.layar"
+			if int(tugas["muatan"]) < 3:
+				return "laut.muatan"
+			return "laut.kemudi" if kemudi.dipegang else "laut.pegang"
+		"badai":
+			return "laut.badai"
+		"kemudi":
+			return "laut.celah"
+	return ""
 
 func _pandu_peta() -> void:
 	var peta := layar.peta
@@ -1626,22 +1667,36 @@ func _pandu_peta() -> void:
 	var gerbang := []
 	for g in kemudi.gerbang:
 		if not g["lalu"]:
-			gerbang.append([PetaNavigasi.datar(kemudi._titik(g["d"], float(g["g"]) - KemudiKapal.SETENGAH)), PetaNavigasi.datar(kemudi._titik(g["d"], float(g["g"]) + KemudiKapal.SETENGAH))])
+			gerbang.append([PetaNavigasi.datar(kemudi._titik(g["d"], float(g["g"]) - KemudiKapal.setengah())), PetaNavigasi.datar(kemudi._titik(g["d"], float(g["g"]) + KemudiKapal.setengah()))])
 	peta.data["gerbang"] = gerbang
 	peta.perbarui(p, kapal.maju(), kemudi.rute_depan(), "Pulau Rahasia")
+
+func _misi_sekarang() -> String:
+	if not tugas["navigasi"]:
+		return "navigasi"
+	if _jumlah_layar() < 3:
+		return "layar"
+	if int(tugas["muatan"]) < 3:
+		return "muatan"
+	return "badai"
 
 func _segarkan_misi() -> void:
 	if label_misi == null:
 		return
-	var c := func(b: bool) -> String: return "✔" if b else "•"
 	var n_tanda := 0
 	for b: bool in tugas["tanda"]:
 		if b:
 			n_tanda += 1
-	var baris := Istilah.nama_bab("laut").to_upper() + "\n"
-	baris += "%s Navigasi bersama kapten\n" % c.call(tugas["navigasi"])
-	baris += "%s Layar terkembang %d/3\n" % [c.call(_jumlah_layar() == 3), _jumlah_layar()]
-	baris += "%s Muatan rapi %d/3\n" % [c.call(int(tugas["muatan"]) >= 3), mini(int(tugas["muatan"]), 3)]
-	baris += "%s Hadapi badai\n" % c.call(tugas["kemudi"])
-	baris += "%s Rahasia: peti bersandi (%d/3 angka)" % [c.call(tugas["rahasia"]), 3 if tugas["rahasia"] else n_tanda]
-	label_misi.text = baris
+	var sekarang := _misi_sekarang()
+	var butir := func(id: String, beres: bool, nama: String) -> String: return "%s %s\n" % ["✔" if beres else ("›" if id == sekarang else "•"), nama]
+	var baris := "MISI WAJIB\n"
+	baris += butir.call("navigasi", tugas["navigasi"], "Tentukan arah kapal")
+	baris += butir.call("layar", _jumlah_layar() == 3, "Kembangkan layar %d/3" % _jumlah_layar())
+	baris += butir.call("muatan", int(tugas["muatan"]) >= 3, "Rapikan muatan %d/3" % mini(int(tugas["muatan"]), 3))
+	if tahap == "badai" or tahap == "kemudi" or tugas["kemudi"]:
+		baris += butir.call("badai", tugas["kemudi"], "Hadapi badai")
+	else:
+		baris += "Terkunci: Hadapi badai\n"
+	baris += "MISI TAMBAHAN\n"
+	baris += butir.call("rahasia", tugas["rahasia"], "Peti bersandi, angka %d/3" % (3 if tugas["rahasia"] else n_tanda))
+	label_misi.text = baris.strip_edges()

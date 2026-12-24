@@ -95,7 +95,7 @@ func bangun(jal: JalurCandi, tmn: TamanCandi) -> void:
 	var s_parit: float = r["parit"] * total
 	parit = Vector2(s_parit, s_parit + PANJANG_PARIT)
 	_bangun_parit(st, badan, s_parit)
-	_cek(s_parit - 2.0, "Parit air!", "Lompat dari batu ke batu, atau ambil jalan ke kanan lewat jembatan gantung.")
+	_cek(s_parit - 2.0, "Ada dua jalan di depan", "Lurus: lompat dari batu ke batu di atas parit. Kanan: lewat jembatan gantung. Keduanya sampai ke gerbang.", float(r["kotak"][1]) * total - 5.5, 6.0)
 	Rakit.pasang(self, st, BahanAlam.batu(0.92))
 	Rakit.pasang(self, kayu, BahanAlam.kayu(0.92))
 	for f: float in r["kotak"]:
@@ -143,9 +143,9 @@ func _basis(s: float) -> Basis:
 	var maju := arah(s)
 	return Basis(maju.cross(Vector3.UP), Vector3.UP, -maju)
 
-func _cek(s: float, judul: String, isi: String) -> void:
+func _cek(s: float, judul: String, isi: String, mulai_s := -1.0, lama := 3.2) -> void:
 	titik_cek.append(maxf(s, 1.0))
-	petunjuk.append({"s": s - 4.0, "judul": judul, "isi": isi, "sudah": false})
+	petunjuk.append({"s": mulai_s if mulai_s >= 0.0 else s - 4.0, "judul": judul, "isi": isi, "lama": lama, "sudah": false})
 
 func _bangun_kayu(st: SurfaceTool, badan: StaticBody3D, s: float) -> void:
 	var b := _basis(s)
@@ -443,6 +443,7 @@ func berhenti() -> void:
 		panel.visible = false
 
 func _process(dt: float) -> void:
+	dt *= JalurEkspedisi.angka("laju_bahaya")
 	waktu += dt
 	for p in palang:
 		p["sudut"] = fmod(float(p["sudut"]) + float(p["laju"]) * dt, TAU)
@@ -474,7 +475,7 @@ func _tampilkan_petunjuk(s: float) -> void:
 		if not p["sudah"] and s > float(p["s"]) and s < float(p["s"]) + 6.0:
 			p["sudah"] = true
 			if layar != null:
-				layar.umumkan(p["judul"], p["isi"], 3.2)
+				layar.peringatan(p["judul"], p["isi"], p["lama"])
 			if suara != null:
 				suara.bunyi("suara_ayo", -8.0, 1.0, "Suara")
 
@@ -508,14 +509,12 @@ func _cek_palang(p: Dictionary, pos: Vector3, dt: float) -> void:
 		suara.bunyi("suara_aduh", -4.0, randf_range(0.95, 1.08), "Suara")
 
 func titik_aman(s: float) -> float:
-	var hasil := 0.5
-	for c in titik_cek:
-		if c < s:
-			hasil = c
-	return hasil
+	return JalurEkspedisi.titik_ulang(titik_cek, s, 0.5)
 
 func _jatuh_ke_air(s: float) -> void:
 	jatuh_air += 1
+	if layar != null:
+		layar.catat_ulang()
 	kena_rintangan.emit("air")
 	cipratan.global_position = pemain.global_position + Vector3.UP * 0.2
 	cipratan.restart()

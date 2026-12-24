@@ -22,8 +22,9 @@ var t_langkah := 0.0
 var catat := {}
 
 func _initialize() -> void:
-	if FileAccess.file_exists(Petualangan.BERKAS):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Petualangan.BERKAS))
+	for jalur: String in [Petualangan.BERKAS, Petualangan.BERKAS_CADANGAN]:
+		if FileAccess.file_exists(jalur):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(jalur))
 	var scene: PackedScene = load("res://scenes/main/main.tscn")
 	main = scene.instantiate()
 	root.add_child(main)

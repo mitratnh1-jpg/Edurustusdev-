@@ -21,6 +21,7 @@ func cek(kondisi: bool, nama: String) -> void:
 func _physics_process(_dt: float) -> bool:
 	frame += 1
 	if frame == 3:
+		Petualangan.muat().catat_adegan("kendali.kart")
 		main.menu.kuis_aktif = false
 		main.mulai_balapan("rutu")
 		cek(main.kamera.intro_berjalan(), "intro kamera berjalan")

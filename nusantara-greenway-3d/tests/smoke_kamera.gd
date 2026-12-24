@@ -24,6 +24,9 @@ var bola := SphereShape3D.new()
 var geser := Vector2.ZERO
 
 func _initialize() -> void:
+	RenderingServer.render_loop_enabled = false
+	if DisplayServer.get_name() == "headless":
+		print("INFO tanpa layar: tanaman berkelompok tidak diperiksa")
 	bola.radius = JARI_LENSA
 	wajar = ["KolamAirTerjun", "AirTerjun", "rintangan_jalan.gd/@Node3D", "kotak_pertanyaan.gd", "Kabut", "taman_candi.gd/@MultiMesh", "pusat_kampung.gd/@Node3D", "jantung_bumi.gd/@Node3D", "gua_terlarang.gd/@Node3D", "perut_bumi.gd/@Node3D", "Sinar"]
 	babak_uji = Array(OS.get_environment("BABAK").split(",")) if OS.get_environment("BABAK") != "" else ["candi", "dermaga", "kampung", "pulau", "bawahgua", "bawahperut", "bawahjantung"]

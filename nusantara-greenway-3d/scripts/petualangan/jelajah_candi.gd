@@ -33,6 +33,14 @@ var profil: Array[Vector2] = []
 var jalan := PackedVector3Array()
 var muka_dekat := PackedVector3Array()
 var muka_jalan := PackedVector3Array()
+const PETUNJUK := [
+	"Relief menggambarkan kapal kayu bercadik. Ada yang berlayar jauh dari sini.",
+	"Ukiran di lorong menunjuk ke bawah, mengikuti aliran air.",
+	"Dari celah stupa terlihat sungai berkelok di kejauhan.",
+	"Di puncak terpahat sebuah pulau di seberang laut.",
+]
+const KESIMPULAN := "Empat petunjuk bersatu: ikuti sungai sampai ke laut, lalu berlayar ke pulau di seberang."
+
 var titik: Array[Dictionary] = []
 var penanda: Array[Node3D] = []
 var pemain: KarakterJalan
@@ -154,7 +162,7 @@ func bangun(t: TrackBuilder, ling: EnvironmentBuilder, jal: JalurCandi) -> void:
 	var st := Rakit.baru()
 	_bangun_jalan(st)
 	_bangun_tangga(st)
-	Rakit.pasang(self, st, BahanAlam.batu(0.92, true))
+	MeshJauh.siapkan(Rakit.pasang(self, st, BahanAlam.batu(0.92, true)))
 	_bangun_tabrakan()
 	_rancang_titik()
 	_bangun_penanda()
@@ -422,10 +430,21 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	for i in titik.size():
 		titik[i]["selesai"] = false
 		penanda[i].visible = true
+		JalurEkspedisi.atur_suar(penanda[i])
 	aktif = true
 	sibuk = false
 	tamat = false
 	titik_aktif = -1
+
+func pulihkan() -> void:
+	if petualangan == null or petualangan.babak != "candi":
+		return
+	for i in titik.size():
+		if petualangan.xp_sumber.has("candi.titik%d" % i):
+			titik[i]["selesai"] = true
+			penanda[i].visible = false
+	if jumlah_selesai() == titik.size():
+		_tamatkan()
 
 func berhenti() -> void:
 	aktif = false
@@ -450,6 +469,29 @@ func titik_berikut(pos: Vector3) -> int:
 		if not titik[i]["selesai"]:
 			return i
 	return -1
+
+func arah_tuju(pos: Vector3) -> Vector3:
+	var i := titik_berikut(pos)
+	if i < 0:
+		return Vector3.INF
+	var p: Vector3 = titik[i]["pos"]
+	var d := pos - c
+	if Vector2(d.x, d.z).length() > JARI_AREA:
+		var dekat := 0
+		for k in jalan.size():
+			if jalan[k].distance_squared_to(pos) < jalan[dekat].distance_squared_to(pos):
+				dekat = k
+		return jalan[mini(dekat + 2, jalan.size() - 1)]
+	if absf(p.y - pos.y) < 1.2:
+		return p
+	var lantai := 0
+	for k in profil.size():
+		if absf(profil[k].y - pos.y) < absf(profil[lantai].y - pos.y):
+			lantai = k
+	if absf(d.dot(samping)) > 1.5:
+		return titik_sumbu(profil[lantai].x + 0.8, pos.y)
+	var berikut := clampi(lantai + (1 if p.y > pos.y else -1), 0, profil.size() - 1)
+	return titik_sumbu(profil[berikut].x, profil[berikut].y)
 
 func teks_tujuan(pos: Vector3) -> String:
 	if tamat:
@@ -537,6 +579,8 @@ func _saat_dijawab(benar: bool) -> void:
 	sibuk = false
 	if jumlah_selesai() == titik.size():
 		_tamatkan()
+	elif layar != null:
+		layar.umumkan("Potongan petunjuk %d dari %d" % [jumlah_selesai(), titik.size()], PETUNJUK[i], 5.0)
 
 func _tamatkan() -> void:
 	tamat = true
@@ -549,5 +593,5 @@ func _tamatkan() -> void:
 		suara.bunyi("suara_yey", -4.0, 1.0, "Suara")
 	if layar != null and petualangan != null:
 		layar.xp(petualangan.xp)
-		layar.umumkan("Candi selesai dijelajahi!", "%s Dari puncak terlihat sungai di kejauhan. Perjalanan berikutnya: turun ke dermaga hulu." % Istilah.pengalaman(dapat), 6.0)
+		layar.umumkan("Candi selesai dijelajahi!", "%s %s" % [Istilah.pengalaman(dapat), KESIMPULAN], 6.0)
 	selesai.emit()

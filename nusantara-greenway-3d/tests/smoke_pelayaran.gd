@@ -363,11 +363,25 @@ func _physics_process(dt: float) -> bool:
 		for posisi in range(-30, 31):
 			var aman := true
 			for k in v.karang:
-				if absf(float(k["g"]) - posisi) > Pelayaran.JARAK_KARANG - Pelayaran.JARI_TABRAK:
+				if absf(float(k["g"]) - posisi) > JalurEkspedisi.angka("celah_karang") - Pelayaran.JARI_TABRAK:
 					aman = false
 			if aman:
 				lolos_diam += 1
 		cek(lolos_diam == 0, "diam di satu posisi tidak bisa melewati semua karang (%d posisi)" % lolos_diam)
+		var jalur_uji := JalurEkspedisi.kini
+		var lewat: float = float(v.karang[1]["d"]) + Pelayaran.LEWAT_KARANG
+		var balik := []
+		for j in 3:
+			JalurEkspedisi.atur(j)
+			v.jarak = lewat + 1.0
+			v._ulang_karang()
+			balik.append(v.jarak)
+		cek(is_equal_approx(balik[0], lewat) and is_equal_approx(balik[1], v.kemudi_mulai) and is_equal_approx(balik[2], v.kemudi_mulai), "karang badai: Pemandu lanjut setelah deret terakhir, jalur lain dari awal badai")
+		JalurEkspedisi.atur(jalur_uji)
+		v.jarak = v.kemudi_mulai
+		v.geser = 0.0
+		for k in v.karang:
+			k["kena"] = false
 		tahap = 19
 		waktu = 0.0
 		return false
@@ -398,7 +412,7 @@ func _physics_process(dt: float) -> bool:
 			main.layar.stik_arah = Vector2.ZERO
 			cek(lambung_turun, "menabrak karang mengurangi lambung")
 			cek(soal_badai == Pelayaran.DERET_SOAL.size(), "dua pertanyaan di tengah badai (%d)" % soal_badai)
-			cek(v.lambung == minf(75.0 + Pelayaran.TAMBAL * soal_badai, 100.0), "murid berhasil melewati semua celah berikutnya (lambung %.0f)" % v.lambung)
+			cek(is_equal_approx(v.lambung, minf(100.0 - Pelayaran.RUSAK_KARANG * JalurEkspedisi.angka("rusak") + Pelayaran.TAMBAL * soal_badai, 100.0)), "murid berhasil melewati semua celah berikutnya (lambung %.0f)" % v.lambung)
 			cek(v.kemudi.dipegang, "murid tetap menjadi nakhoda setelah badai")
 			for n: String in ["terompet_badai", "ombak_hantam", "guntur", "derit_kayu", "karang", "fanfare"]:
 				cek(int(main.suara.jumlah_bunyi.get(n, 0)) > 0, "suara badai: %s" % n)

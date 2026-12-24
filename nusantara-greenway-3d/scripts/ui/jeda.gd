@@ -32,7 +32,7 @@ func _ready() -> void:
 	var kolom := VBoxContainer.new()
 	kolom.add_theme_constant_override("separation", 16)
 	kartu.add_child(kolom)
-	var judul := Tema.judul(Istilah.DIJEDA, 28)
+	var judul := Tema.judul_kuno(Istilah.DIJEDA, 32)
 	judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kolom.add_child(judul)
 	tombol = Button.new()

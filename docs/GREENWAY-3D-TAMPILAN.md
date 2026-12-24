@@ -4,13 +4,25 @@ Permintaan pemilik (22 Des 2026): tampilan halus, UI tidak kaku dan kotak, objek
 
 ## Tema UI
 
-`scripts/ui/tema.gd` (`Tema`) memasang satu tema untuk semua layar lewat `Tema.pasang()` di `main._ready()`: panel membulat berwarna malam transparan, tombol membulat dengan bibir bawah yang turun saat ditekan, bayangan lembut, dan cincin emas untuk fokus. Panel dan tombol baru cukup memakai `Tema.gaya()` atau `Tema.kaca()`; jangan membuat `StyleBoxFlat` bersudut tajam sendiri.
+`scripts/ui/tema.gd` (`Tema`) memasang satu tema untuk semua layar lewat `Tema.pasang()` di `main._ready()`: kartu kertas tua (lihat bawah), papan ukur membulat berwarna malam transparan, tombol membulat dengan bibir bawah yang turun saat ditekan, bayangan lembut, dan cincin emas untuk fokus. Panel dan tombol baru cukup memakai `Tema.gaya()` atau `Tema.kaca()`; jangan membuat `StyleBoxFlat` bersudut tajam sendiri.
 
 - `Tema.sesuaikan_layar()` memperbesar UI 1,18 kali di layar yang pendek (HP) dan menjauhkan tombol dari poni layar.
 - Panel akhir babak memakai dua tombol bersebelahan supaya tidak terpotong di HP mendatar.
 - Kotak tujuan di kiri atas pecah menjadi dua baris bila teksnya panjang, supaya tidak menyentuh tombol Keluar di tengah atas. Tanda XP dan spanduk ikut bergeser ke bawah.
 - Tombol sentuh disembunyikan selama intro balapan. Di menu, tombol Keluar pindah ke pojok kiri supaya tidak menutupi judul.
 - Saat balapan selesai, tombol sentuh, spidometer, dan tombol pengaturan disembunyikan supaya tidak menutupi panel hasil. "Main lagi" membuat HUD baru, jadi semuanya muncul lagi.
+
+### Kartu kertas tua
+
+Permintaan pemilik (24 Des 2026): kartu tampak seperti kertas vintage zaman abad pertengahan. Berlaku untuk kartu jalur, kartu penjelajah, panel soal, peta, pengaturan, jeda, hasil, balai kampung, papan misi kapal, dan pengumuman.
+
+- `Tema.kertas()` memberi kertas bertepi sobek dan gosong dengan bingkai garis ganda. Untuk kotak pendek pakai `Tema.kertas(isi_x, isi_y, true)`. `PanelContainer`, `PanelKertas`, dan `TombolKartu` sudah memakainya.
+- Gambarnya dibuat `tools/buat_kertas.py` (`python3 tools/buat_kertas.py`), 126 KB dan 37 KB, bagian tengahnya bisa diulang tanpa sambungan.
+- Huruf Almendra karya Ana Sanfelippo dari paket `@fontsource/almendra` 5.3.1, lisensi SIL OFL 1.1 di `assets/huruf/OFL-Almendra.txt`.
+- Judul memakai `Tema.judul_kuno()` (huruf Almendra). Isi, soal, dan pilihan jawaban tetap memakai huruf biasa supaya mudah dibaca dan lambang pelajaran tetap tampil.
+- Warna tulisan di atas kertas: `TINTA`, `TINTA_MUDA`, `TINTA_JUDUL`, `TINTA_HIJAU`. Warna lain diubah dulu dengan `Tema.tinta_dari(warna)`. `KERTAS_GELAP` adalah bagian kertas paling gelap di luar tepi, dipakai untuk menghitung kontras.
+- Papan ukur saat melaju (peringkat, spidometer, peta kecil, tujuan, garis lomba) sengaja tetap gelap transparan supaya jalan di belakangnya terlihat.
+- `tests/smoke_kartu.gd` memeriksa kontras paling sedikit 4,5:1 dan tulisan tidak melewati bingkai.
 
 ## Ban menapak
 

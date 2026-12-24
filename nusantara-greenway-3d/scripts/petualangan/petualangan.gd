@@ -28,6 +28,12 @@ var xp_lama: Dictionary = {}
 var tepat := 0
 var dibantu := 0
 var adegan: Array[String] = []
+var jalur := JalurEkspedisi.kini
+var berjalan: Dictionary = {}
+var catatan: Dictionary = {}
+var detik := 0.0
+var mencatat := false
+var tertunda: Dictionary = {}
 
 static func _angka(v: Variant) -> int:
 	if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
@@ -51,6 +57,49 @@ static func _sumber(v: Variant) -> Dictionary:
 		for kunci: Variant in v:
 			if typeof(kunci) == TYPE_STRING and hasil.size() < BATAS_SUMBER:
 				hasil[kunci] = _angka(v[kunci])
+	return hasil
+
+static func _hasil(v: Variant) -> Dictionary:
+	if typeof(v) != TYPE_DICTIONARY:
+		return {}
+	var d := {}
+	for kunci: String in ["waktu", "ulang", "petunjuk", "tepat", "soal", "posisi", "utuh", "kali"]:
+		d[kunci] = _angka(v.get(kunci))
+	d["tepat"] = mini(d["tepat"], d["soal"])
+	return d
+
+static func _catatan(v: Variant) -> Dictionary:
+	var hasil := {}
+	if typeof(v) != TYPE_DICTIONARY:
+		return hasil
+	for bab: String in JalurEkspedisi.BAB:
+		if typeof(v.get(bab)) != TYPE_DICTIONARY:
+			continue
+		var isi := {}
+		for j in JalurEkspedisi.PROFIL.size():
+			var r := _hasil(v[bab].get(str(j)))
+			if int(r.get("kali", 0)) > 0:
+				isi[str(j)] = r
+		if not isi.is_empty():
+			hasil[bab] = isi
+	return hasil
+
+static func _berjalan(v: Variant) -> Dictionary:
+	if typeof(v) != TYPE_DICTIONARY or not JalurEkspedisi.BAB.has(_teks(v.get("bab"), "")):
+		return {}
+	var d := _hasil(v)
+	d["bab"] = v["bab"]
+	d["jalur"] = JalurEkspedisi.sah(v.get("jalur"))
+	return d
+
+static func _tertunda(v: Variant) -> Dictionary:
+	var hasil := {}
+	if typeof(v) != TYPE_DICTIONARY:
+		return hasil
+	for bab: String in JalurEkspedisi.BAB:
+		var r := _berjalan(v.get(bab))
+		if r.get("bab") == bab:
+			hasil[bab] = r
 	return hasil
 
 static func muat() -> Petualangan:
@@ -80,6 +129,10 @@ static func muat() -> Petualangan:
 				p.adegan.append(a)
 	p.tepat = _angka(d.get("tepat"))
 	p.dibantu = _angka(d.get("dibantu"))
+	p.jalur = JalurEkspedisi.sah(d.get("jalur"), JalurEkspedisi.kini)
+	p.catatan = _catatan(d.get("catatan"))
+	p.berjalan = _berjalan(d.get("berjalan"))
+	p.tertunda = _tertunda(d.get("tertunda"))
 	p._jumlahkan()
 	return p
 
@@ -93,6 +146,8 @@ static func mulai_baru() -> void:
 	baru.xp_dasar = lama.xp_dasar
 	for kunci: String in lama.xp_lama.keys() + lama.xp_sumber.keys():
 		baru.xp_lama[kunci] = lama._pernah(kunci)
+	baru.jalur = lama.jalur
+	baru.catatan = lama.catatan
 	baru._jumlahkan()
 	baru.simpan()
 
@@ -100,7 +155,7 @@ func simpan() -> void:
 	var f := FileAccess.open(BERKAS_TULIS, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "xp_lama": xp_lama, "tepat": tepat, "dibantu": dibantu, "adegan": adegan}))
+	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "xp_lama": xp_lama, "tepat": tepat, "dibantu": dibantu, "adegan": adegan, "jalur": jalur, "berjalan": berjalan, "tertunda": tertunda, "catatan": catatan}))
 	f.close()
 	var arah := DirAccess.open("user://")
 	if arah == null:
@@ -123,6 +178,88 @@ func capai(b: String) -> bool:
 	babak = b
 	simpan()
 	return true
+
+func pilih_jalur(j: int) -> void:
+	jalur = JalurEkspedisi.sah(j)
+	JalurEkspedisi.atur(jalur)
+	simpan()
+
+func mulai_bab(bab: String, sambungan := false) -> void:
+	mencatat = true
+	detik = 0.0
+	if not berjalan.is_empty() and berjalan["bab"] != bab:
+		tertunda[berjalan["bab"]] = berjalan
+		berjalan = {}
+	if sambungan and tertunda.has(bab):
+		berjalan = tertunda[bab]
+	tertunda.erase(bab)
+	if sambungan and not berjalan.is_empty():
+		jalur = int(berjalan["jalur"])
+		JalurEkspedisi.atur(jalur)
+		return
+	berjalan = catatan_kosong(bab, jalur, not (sambungan and _ada_kemajuan(bab)))
+	simpan()
+
+func _ada_kemajuan(bab: String) -> bool:
+	var awalan: String = {"sungai": "dermaga.", "laut": "kapal."}.get(bab, bab + ".")
+	return xp_sumber.keys().any(func(k: String) -> bool: return k.begins_with(awalan))
+
+static func catatan_kosong(bab: String, j: int, utuh: bool) -> Dictionary:
+	return {"bab": bab, "jalur": j, "utuh": int(utuh), "waktu": 0, "ulang": 0, "petunjuk": 0, "tepat": 0, "soal": 0, "posisi": 0}
+
+func tambah_waktu(dt: float) -> void:
+	if not mencatat or berjalan.is_empty():
+		return
+	detik += dt
+	if detik >= 1.0:
+		berjalan["waktu"] = int(berjalan["waktu"]) + int(detik)
+		detik -= floorf(detik)
+
+func catat_bab(kunci: String) -> void:
+	if mencatat and not berjalan.is_empty():
+		berjalan[kunci] = int(berjalan.get(kunci, 0)) + 1
+		simpan()
+
+func selesaikan_bab(bab: String, posisi := 0) -> Dictionary:
+	if not mencatat or berjalan.get("bab") != bab:
+		return {}
+	var r := berjalan
+	r["posisi"] = posisi
+	berjalan = {}
+	return rekam(r)
+
+func rekam(r: Dictionary) -> Dictionary:
+	var bab: String = r["bab"]
+	var kunci := str(r["jalur"])
+	if not catatan.has(bab):
+		catatan[bab] = {}
+	var lama: Dictionary = catatan[bab].get(kunci, {})
+	catatan[bab][kunci] = _gabung(lama, r)
+	simpan()
+	return {"kini": r, "lama": lama}
+
+func hasil_bab(bab: String, j: int) -> Dictionary:
+	return (catatan.get(bab, {}) as Dictionary).get(str(j), {})
+
+func bab_di_jalur(j: int) -> int:
+	var n := 0
+	for bab: String in JalurEkspedisi.BAB:
+		n += int(not hasil_bab(bab, j).is_empty())
+	return n
+
+static func _gabung(lama: Dictionary, r: Dictionary) -> Dictionary:
+	var baru := lama.duplicate()
+	baru["kali"] = int(lama.get("kali", 0)) + 1
+	if int(r.get("utuh", 1)) == 0:
+		return baru
+	var pertama := int(lama.get("utuh", 0)) == 0
+	baru["utuh"] = int(lama.get("utuh", 0)) + 1
+	for k: String in ["waktu", "ulang", "petunjuk", "posisi"]:
+		baru[k] = int(r[k]) if pertama else mini(int(lama[k]), int(r[k]))
+	if pertama or int(lama["soal"]) == 0 or (int(r["soal"]) > 0 and int(r["tepat"]) * int(lama["soal"]) >= int(lama["tepat"]) * int(r["soal"])):
+		baru["tepat"] = int(r["tepat"])
+		baru["soal"] = int(r["soal"])
+	return baru
 
 func pernah(id: String) -> bool:
 	return adegan.has(id)
@@ -190,6 +327,9 @@ static func nama_tingkat(n: int) -> String:
 	return String(TINGKAT[clampi(n, 1, TINGKAT.size()) - 1][1])
 
 func catat_jawaban(langsung: bool) -> void:
+	if mencatat and not berjalan.is_empty():
+		berjalan["soal"] = int(berjalan["soal"]) + 1
+		berjalan["tepat"] = int(berjalan["tepat"]) + int(langsung)
 	if langsung:
 		tepat += 1
 	else:

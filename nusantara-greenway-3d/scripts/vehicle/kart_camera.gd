@@ -2,6 +2,8 @@ class_name KartCamera
 extends Camera3D
 
 var target: KartController
+var trek: TrackBuilder
+var idx_trek := 0
 var yaw := 0.0
 var jarak := 5.6
 var tinggi := 2.9
@@ -21,6 +23,9 @@ signal intro_selesai
 func _init() -> void:
 	process_priority = 10
 
+const DI_ATAS_JALAN := 1.7
+const RENTANG_TREK := 12
+const JAUH_TREK := 14.0
 const SUDUT_JUARA := 2.55
 const JARAK_JUARA := 5.4
 const TINGGI_JUARA := 1.9
@@ -91,6 +96,8 @@ func ikuti(kart: KartController) -> void:
 	target = kart
 	top_level = true
 	yaw = kart.heading
+	if trek != null:
+		idx_trek = trek.indeks_terdekat(kart.global_position)
 	global_position = _posisi_ideal()
 	_arahkan()
 
@@ -101,7 +108,19 @@ func _posisi_ideal() -> Vector3:
 	var belakang := Vector3(sin(yaw), 0, cos(yaw))
 	var pusat := _pusat_kart()
 	var tambahan := clampf(target.kecepatan / target.stats.kecepatan_maks, 0.0, 1.4) * 1.6 + tarik_turbo * 1.3
-	return pusat + belakang * (jarak + tambahan) + Vector3.UP * (tinggi - tarik_turbo * 0.35)
+	var hasil := pusat + belakang * (jarak + tambahan) + Vector3.UP * (tinggi - tarik_turbo * 0.35)
+	hasil.y = maxf(hasil.y, _jalan_di(hasil) + DI_ATAS_JALAN)
+	return hasil
+
+func _jalan_di(p: Vector3) -> float:
+	if trek == null or trek.jumlah == 0:
+		return -INF
+	idx_trek = trek.indeks_terdekat(p, posmod(idx_trek - RENTANG_TREK, trek.jumlah), RENTANG_TREK * 2 + 1)
+	var a := trek.titik[idx_trek]
+	if Vector2(p.x - a.x, p.z - a.z).length_squared() > JAUH_TREK * JAUH_TREK:
+		idx_trek = trek.indeks_terdekat(p)
+		return -INF
+	return a.y
 
 func _arahkan() -> void:
 	var maju := Vector3(-sin(yaw), 0, -cos(yaw))

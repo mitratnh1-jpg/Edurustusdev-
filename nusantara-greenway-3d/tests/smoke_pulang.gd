@@ -3,6 +3,7 @@ extends SceneTree
 var main: Node3D
 var frame := 0
 var gagal := 0
+var jalur_ditanya := 0
 var langkah := 0
 var waktu := 0.0
 var total := 0.0
@@ -189,7 +190,12 @@ func _physics_process(dt: float) -> bool:
 				langkah = 8
 				waktu = 0.0
 		8:
+			for n in main.get_children():
+				if n is PilihJalur and not n.is_queued_for_deletion():
+					jalur_ditanya += 1
+					(n as PilihJalur).pilih(JalurEkspedisi.kini)
 			if waktu > 6.0:
+				cek(jalur_ditanya == 1, "papan perjalanan menanyakan jalur sebelum mengulang bab")
 				cek(not ps.aktif and not ps.visible and main.bab_gua.aktif and main.bab_gua.misi == 0, "papan perjalanan membuka Bab 6 dari awal")
 				cek(Petualangan.muat().babak == "kampung", "mengulang bab tidak menurunkan simpanan")
 				main._bersihkan_balapan()

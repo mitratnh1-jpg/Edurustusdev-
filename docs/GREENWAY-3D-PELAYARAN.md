@@ -1,4 +1,4 @@
-# Greenway 3D: The Great Voyage (Babak 5)
+# Bab 4: Rahasia Kapal Tua (The Great Voyage)
 
 Setelah River Adventure, murid naik **Kapal Ekspedisi Nusantara**, sebuah kapal pinisi, lalu berlayar hampir 2 km ke Pulau Misteri. Kapal ini bukan sekadar kendaraan. Murid berjalan bebas di dek, masuk ruang kapten dan palka, berbicara dengan awak, dan menyelesaikan tantangan supaya kapal bisa melaju.
 
@@ -116,6 +116,8 @@ Setelah kapal angkat sauh (navigasi, tiga layar, tiga muatan), murid boleh memeg
 Di 45% rute badai datang:
 
 - Langit dan cahaya meredup, kabut menebal, hujan turun, kilat sesekali menyala dengan suara gemuruh. Ombak naik ke ±1,5 m dan kapal oleng jauh lebih kuat.
+- Hujan tidak turun di kabin dan di bawah dek. `KapalPinisi.bahan_hujan()` mengecilkan tetes yang berada di dalam ruang kapal, dihitung terhadap kapal sehingga tetap benar saat oleng. Hujan dan laut di luar tetap terlihat dari pintu dan lubang tangga.
+- Terang kilat diredupkan 85 persen saat kamera di palka dan 64 persen di kabin (`KapalPinisi.keteduhan()`). Uji: `tests/smoke_hujan.gd`, perlu layar.
 - **Keputusan 1:** TUTUP PALKA (soal guru). Tutup kanvas dipasang di atas lubang palka. Bila murid masih di tangga, ia dipindah ke dek.
 - **Keputusan 2:** GULUNG LAYAR bersama Sari (soal guru). Layar utama digulung setengah.
 - **Kemudi:** PEGANG KEMUDI. Kamera berada di belakang kapal sehingga nakhoda dan haluan terlihat. Stik membelokkan kapal, LAJU dan REM mengatur kecepatan. Rute badai sejauh 420 m melewati deretan karang berjarak 58 m. Tiap deret punya satu celah selebar ±11 m yang ditandai dua pelampung merah putih, bergantian di kanan dan kiri. Tiap tabrakan mengurangi lambung 25. Bila lambung habis, kapten menambal lambung dan bagian kemudi diulang dari awal (tanpa hukuman lain).

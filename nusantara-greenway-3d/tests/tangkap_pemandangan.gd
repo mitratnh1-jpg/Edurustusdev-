@@ -45,7 +45,7 @@ func _process(_dt: float) -> bool:
 		var dari := Vector3(cos(mid) * 150.0, trek.tanah_y() + 12.0, sin(mid) * 150.0)
 		antre.append(["sawah", dari, Vector3(g.x, trek.tanah_y() + 50.0, g.z)])
 		var d: Vector3 = env.penanda["desa"]
-		var i := int(trek.jumlah * 0.33)
+		var i := TrackBuilder.DESA
 		antre.append(["desa", trek.titik[i] - trek.teruskan(i) * 30.0 + Vector3.UP * 3.0, d + Vector3.UP * 4.0])
 		var c2: Vector3 = env.penanda["candi"]
 		var arah := Vector3(c2.x, 0, c2.z).normalized()
@@ -84,12 +84,12 @@ func _process(_dt: float) -> bool:
 		antre.append(["pantai", pantai, pantai + ke_laut * 100.0 + Vector3(-ke_laut.z, 0, ke_laut.x) * 70.0 + Vector3.DOWN * 2.0])
 		antre.append(["muara", muara - ke_laut * 40.0 + Vector3(-ke_laut.z, 0, ke_laut.x) * 90.0 + Vector3.UP * 22.0, tengah_k + Vector3.DOWN * 10.0])
 		antre.append(["laut_udara", Vector3(0, 260.0, 0) - ke_laut * 120.0, muara + ke_laut * 80.0])
-		var j := int(trek.jumlah * 0.12)
+		var j := 79
 		antre.append(["jalan", trek.titik[j] + trek.kanan(j) * 3.0 + Vector3.UP * 1.6, trek.titik[j + 14] + Vector3.UP * 1.0])
 	if tunggu > 0:
 		tunggu -= 1
 		if tunggu == 0:
-			root.get_viewport().get_texture().get_image().save_png("/tmp/claude-0/s/584849897831/scratchpad/pm_%s.png" % nama)
+			root.get_viewport().get_texture().get_image().save_png("user://pm_%s.png" % nama)
 		return false
 	if antre.is_empty():
 		return true

@@ -3,8 +3,10 @@ extends CanvasLayer
 
 signal ulangi
 signal ke_menu
+signal ganti_jalur
 signal petualangan
 
+const LEBAR_KENDALI := 480.0
 const LAMA_HASIL := 12.0
 var kart: KartController
 var race: RaceManager
@@ -29,6 +31,9 @@ var peta: Control
 var batas_min := Vector2.ZERO
 var batas_ukuran := Vector2.ONE
 var panel_hasil: PanelContainer
+var tombol_jalur: Button
+var tahan_lanjut := false
+var rekap := Callable()
 var tombol_petualangan: Button
 var sisa_lanjut := 0.0
 var teks_lanjut := "":
@@ -50,6 +55,10 @@ var sub_intro: Label
 var waktu_intro := 0.0
 var label_turbo: Label
 var waktu_turbo := 0.0
+var label_syarat: Label
+var kotak_kendali: PanelContainer
+var label_kendali: Label
+var waktu_kendali := 0.0
 
 const MERAH_LAMPU := Color("ff2a2a")
 const HIJAU_LAMPU := Color("27e36a")
@@ -139,6 +148,15 @@ func ikat(k: KartController, r: RaceManager, t: TrackBuilder) -> void:
 	label_turbo.add_theme_font_size_override("font_size", 46)
 	_garis(label_turbo, 12)
 	add_child(label_turbo)
+	label_syarat = Label.new()
+	label_syarat.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	label_syarat.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label_syarat.position.y = 254
+	label_syarat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_syarat.add_theme_font_size_override("font_size", 21)
+	_garis(label_syarat, 8)
+	add_child(label_syarat)
+	_bangun_kendali()
 	_bangun_lampu()
 	_bangun_intro()
 	_bangun_daftar()
@@ -159,7 +177,7 @@ func _tata() -> void:
 	if daftar:
 		daftar.position = Vector2(16 + aman.x, kartu.position.y + kartu.get_combined_minimum_size().y + 8.0)
 	if peta:
-		peta.position = Vector2(u.x - 176 - aman.z, 86 + aman.y)
+		peta.position = Vector2(u.x - 176 - aman.z, TouchControls.BATAS_LENCANA + aman.y)
 	if papan_lampu:
 		papan_lampu.position = Vector2((u.x - papan_lampu.size.x) / 2.0, 84)
 	if pita_atas:
@@ -251,12 +269,37 @@ func mode_intro(aktif: bool, judul := "", sub := "") -> void:
 	else:
 		waktu_intro = 0.45
 
-func tampil_turbo(teks: String, warna: Color) -> void:
+func _bangun_kendali() -> void:
+	kotak_kendali = PanelContainer.new()
+	kotak_kendali.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	kotak_kendali.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	kotak_kendali.add_theme_stylebox_override("panel", Tema.kertas(28.0, 18.0, true))
+	kotak_kendali.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label_kendali = Tema.judul("", 21, Tema.TINTA)
+	label_kendali.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kotak_kendali.add_child(label_kendali)
+	kotak_kendali.visible = false
+	add_child(kotak_kendali)
+
+func tampil_kendali(teks: String, lama: float) -> void:
+	Tema.lipat(label_kendali, teks, LEBAR_KENDALI)
+	waktu_kendali = lama
+	kotak_kendali.visible = true
+	kotak_kendali.modulate.a = 1.0
+	var ukuran := kotak_kendali.get_combined_minimum_size()
+	kotak_kendali.offset_left = -ukuran.x * 0.5
+	kotak_kendali.offset_right = ukuran.x * 0.5
+	kotak_kendali.offset_top = 14.0 + Tema.aman().y
+	kotak_kendali.offset_bottom = kotak_kendali.offset_top + ukuran.y
+
+func tampil_turbo(teks: String, warna: Color, syarat := "") -> void:
 	label_turbo.text = teks
+	label_syarat.text = syarat
+	label_syarat.modulate.a = 1.0
 	label_turbo.add_theme_color_override("font_color", warna)
 	label_turbo.modulate.a = 1.0
 	label_turbo.scale = Vector2.ONE * 1.3
-	waktu_turbo = 1.1
+	waktu_turbo = 1.1 if syarat == "" else 3.2
 
 func _bangun_daftar() -> void:
 	daftar = VBoxContainer.new()
@@ -346,17 +389,24 @@ func _bangun_hasil() -> void:
 	tombol_petualangan.theme_type_variation = "TombolEmas"
 	tombol_petualangan.pressed.connect(func() -> void: petualangan.emit())
 	kolom.add_child(tombol_petualangan)
+	tombol_jalur = Button.new()
+	tombol_jalur.pressed.connect(func() -> void: ganti_jalur.emit())
+	kolom.add_child(tombol_jalur)
+	var jajar := HBoxContainer.new()
+	jajar.add_theme_constant_override("separation", 10)
+	kolom.add_child(jajar)
 	var ulang := Button.new()
 	ulang.text = "Ulangi balapan"
 	ulang.theme_type_variation = "TombolUtama"
 	ulang.pressed.connect(func() -> void: ulangi.emit())
-	kolom.add_child(ulang)
+	jajar.add_child(ulang)
 	var menu := Button.new()
 	menu.text = Istilah.PILIH_PEMBALAP
 	menu.pressed.connect(func() -> void: ke_menu.emit())
-	kolom.add_child(menu)
-	for b: Button in [tombol_petualangan, ulang, menu]:
+	jajar.add_child(menu)
+	for b: Button in [tombol_petualangan, tombol_jalur, ulang, menu]:
 		b.custom_minimum_size = Vector2(0, 58)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 21)
 		Tema.hidupkan(b)
 	panel_hasil.add_child(kolom)
@@ -394,12 +444,15 @@ func _tulis_lanjut() -> void:
 	tombol_petualangan.text = "%s (%d)" % [teks_lanjut, ceili(sisa_lanjut)]
 
 func _hitung_lanjut(dt: float) -> void:
-	if not panel_hasil.is_visible_in_tree() or sisa_lanjut <= 0.0:
+	if not panel_hasil.is_visible_in_tree() or sisa_lanjut <= 0.0 or tahan_lanjut:
 		return
 	sisa_lanjut -= dt
 	_tulis_lanjut()
 	if sisa_lanjut <= 0.0:
 		petualangan.emit()
+
+func segarkan_jalur() -> void:
+	tombol_jalur.text = "%s  ·  Ganti" % JalurEkspedisi.nama()
 
 func _tampil_hasil() -> void:
 	var t := "[center][b]Hasil balapan[/b][/center]\n"
@@ -410,7 +463,10 @@ func _tampil_hasil() -> void:
 	t += "\nPutaran tercepat kamu: %s" % (format_waktu(race.pemain().terbaik) if race.pemain().terbaik > 0.0 else "-")
 	if kuis != null:
 		t += "\nJawaban tepat langsung: %d dari %d  ·  setelah petunjuk: %d (%s)" % [kuis.benar, kuis.total(), kuis.salah, kuis.judul()]
+	if rekap.is_valid():
+		t += "\n" + String(rekap.call())
 	teks_hasil.text = t
+	segarkan_jalur()
 	for n: Control in [gerigi, label_emosi]:
 		n.visible = false
 	sisa_lanjut = LAMA_HASIL
@@ -469,8 +525,13 @@ func _process(dt: float) -> void:
 	if waktu_turbo > 0.0:
 		waktu_turbo -= dt
 		label_turbo.modulate.a = clampf(waktu_turbo / 0.4, 0.0, 1.0)
+		label_syarat.modulate.a = label_turbo.modulate.a
 		label_turbo.pivot_offset = label_turbo.size / 2.0
 		label_turbo.scale = label_turbo.scale.lerp(Vector2.ONE, 1.0 - exp(-10.0 * dt))
+	if waktu_kendali > 0.0:
+		waktu_kendali -= dt
+		kotak_kendali.modulate.a = clampf(waktu_kendali / 0.4, 0.0, 1.0)
+		kotak_kendali.visible = waktu_kendali > 0.0
 	if waktu_mundur > 0.0:
 		waktu_mundur -= dt
 		label_mundur.modulate.a = clampf(waktu_mundur / 0.25, 0.0, 1.0)

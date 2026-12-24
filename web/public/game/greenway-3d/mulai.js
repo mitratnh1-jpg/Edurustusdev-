@@ -1,5 +1,5 @@
 (function () {
-	const UKURAN = { 'index.pck': 14366688, 'index.wasm': 35376909 };
+	const UKURAN = { 'index.pck': 14513904, 'index.wasm': 35376909 };
 	const BATAS_KANVAS = 2.4e6;
 	const JARAK_GAMBAR = [95, 28, 10.5, 12.6, 30, 10.5];
 	const LAJU_MAIN = 2;

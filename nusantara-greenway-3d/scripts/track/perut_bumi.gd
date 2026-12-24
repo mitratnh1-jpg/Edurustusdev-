@@ -492,7 +492,7 @@ func _satu_penjaga(a: Vector3, b: Vector3) -> Dictionary:
 	seru.visible = false
 	n.add_child(seru)
 	n.position = a
-	return {"rupa": n, "a": a, "b": b, "kaki": kaki, "pandang": m, "seru": seru, "lalu": a, "kini": a, "hadap": 0.0, "hadap_lalu": 0.0, "ke_b": true, "jeda": 0.0, "langkah": 0.0, "curiga": 0.0}
+	return {"rupa": n, "a": a, "b": b, "kaki": kaki, "pandang": m, "kerucut": pandang, "seru": seru, "lalu": a, "kini": a, "hadap": 0.0, "hadap_lalu": 0.0, "ke_b": true, "jeda": 0.0, "langkah": 0.0, "curiga": 0.0}
 
 func _jembatan() -> void:
 	var a := float(s["jembatan_a"])

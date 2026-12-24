@@ -7,6 +7,10 @@ const SELA := 0.34
 const LANGKAH := LEBAR_PANEL + SELA
 const AWAL := 2.2 + LEBAR_PANEL / 2.0
 const JARAK_RINCI := 62.0
+const JARAK_STUPA := 150.0
+const JARAK_TIANG := 240.0
+const SELA_STUPA := 6.0
+const RUAS_JAUH := 0.11
 const LANGKAH_STUPA := 2.4
 const PROFIL_LANGKAN := [Vector2(0.4, 0), Vector2(0.38, 0.18), Vector2(0.31, 0.2), Vector2(0.34, 0.45), Vector2(0.24, 0.7), Vector2(0.1, 0.78), Vector2(0, 1.1)]
 const PROFIL_GENTA := [Vector2(1.2, 0.42), Vector2(1.23, 0.7), Vector2(1.2, 1.1), Vector2(1.08, 1.5), Vector2(0.84, 1.84), Vector2(0.5, 2.05)]
@@ -119,7 +123,9 @@ func bangun(dasar: Vector3, sisi_depan: int) -> PackedVector3Array:
 		_kelompok(bidang, bahan, isi, pusat, JARAK_RINCI, 0.0, nada)
 		_kelompok(langkan_rinci, BahanAlam.stupa_ukir(), langkan, pusat, 0.0, JARAK_RINCI, null)
 		_kelompok(langkan_jauh, BahanAlam.batu(0.94), langkan, pusat, JARAK_RINCI, 105.0, null)
-	Rakit.pasang(self, tiang, BahanAlam.batu(0.94)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pilar := Rakit.pasang(self, tiang, BahanAlam.batu(0.94))
+	pilar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pilar.visibility_range_end = JARAK_TIANG
 	_pasang_stupa(dasar + Vector3.UP * th * float(JelajahCandi.JUMLAH_TERAS))
 	return Rakit.selesai(padat).get_faces()
 
@@ -254,29 +260,49 @@ func _pasang_stupa(atas: Vector3) -> void:
 			var a := TAU * (float(i) + 0.5) / float(c[1])
 			var ke := hadap * Vector3(cos(a), 0, sin(a))
 			isi.append(Transform3D(Basis(Vector3.UP, atan2(ke.x, ke.z)), atas + ke * float(c[0]) + Vector3.UP * naik))
-	for bagian in 2:
-		var st := Rakit.baru()
-		if bagian == 0:
-			_ukir(st, Transform3D.IDENTITY, RINCI_ALAS, 20)
-			_ukir(st, Transform3D.IDENTITY, RINCI_PUNCAK, 14)
-		else:
-			_genta(st)
-		var mesh := ArrayMesh.new()
-		Rakit.selesai(st, mesh)
-		var mmi := Vegetasi.pasang_kelompok(self, mesh, isi, atas, false)
-		mmi.remove_from_group(Vegetasi.GRUP_HEMAT)
-		mmi.material_override = BahanAlam.stupa_ukir() if bagian == 0 else BahanAlam.stupa()
-	var besar := Rakit.baru()
+	for jauh: bool in [false, true]:
+		for bagian in 2:
+			var st := Rakit.baru()
+			if bagian == 0:
+				_ukir(st, Transform3D.IDENTITY, _ringkas(RINCI_ALAS) if jauh else RINCI_ALAS, 8 if jauh else 20)
+				_ukir(st, Transform3D.IDENTITY, _ringkas(RINCI_PUNCAK) if jauh else RINCI_PUNCAK, 6 if jauh else 14)
+			else:
+				_genta(st, 8 if jauh else 24)
+			var mesh := ArrayMesh.new()
+			Rakit.selesai(st, mesh)
+			var mmi := Vegetasi.pasang_kelompok(self, mesh, isi, atas, false)
+			mmi.remove_from_group(Vegetasi.GRUP_HEMAT)
+			mmi.material_override = BahanAlam.stupa_ukir() if bagian == 0 else BahanAlam.stupa()
+			_batasi(mmi, jauh)
 	var t := Transform3D(hadap, atas + Vector3.UP * naik)
-	_ukir(besar, t, RINCI_INDUK, 48)
-	_kelopak(besar, t, 28, Vector2(4.02, 1.05), Vector2(4.24, 0.64), 0.1, 0.07)
-	_kelopak(besar, t, 28, Vector2(3.98, 1.2), Vector2(4.1, 1.66), 0.22, 0.08, 0.5)
-	_harmika(besar, t)
-	_ukir(besar, t, RINCI_PAYUNG, 20)
-	Rakit.pasang(self, besar, BahanAlam.stupa_ukir())
+	for jauh: bool in [false, true]:
+		var besar := Rakit.baru()
+		_ukir(besar, t, _ringkas(RINCI_INDUK) if jauh else RINCI_INDUK, 16 if jauh else 48)
+		if not jauh:
+			_kelopak(besar, t, 28, Vector2(4.02, 1.05), Vector2(4.24, 0.64), 0.1, 0.07)
+			_kelopak(besar, t, 28, Vector2(3.98, 1.2), Vector2(4.1, 1.66), 0.22, 0.08, 0.5)
+		_harmika(besar, t)
+		_ukir(besar, t, _ringkas(RINCI_PAYUNG) if jauh else RINCI_PAYUNG, 8 if jauh else 20)
+		_batasi(Rakit.pasang(self, besar, BahanAlam.stupa_ukir()), jauh)
 
-func _genta(st: SurfaceTool) -> void:
-	var sisi := 24
+func _batasi(g: GeometryInstance3D, jauh: bool) -> void:
+	if jauh:
+		g.visibility_range_begin = JARAK_STUPA
+		g.visibility_range_begin_margin = SELA_STUPA
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		g.visibility_range_end = JARAK_STUPA
+		g.visibility_range_end_margin = SELA_STUPA
+
+func _ringkas(cincin: Array) -> Array:
+	var hasil := []
+	for i in cincin.size():
+		var c: Array = cincin[i]
+		if i == 0 or i == cincin.size() - 1 or Vector2(c[0], c[1]).distance_to(Vector2(c[2], c[3])) > RUAS_JAUH:
+			hasil.append(c)
+	return hasil
+
+func _genta(st: SurfaceTool, sisi: int) -> void:
 	for k in PROFIL_GENTA.size() - 1:
 		var a: Vector2 = PROFIL_GENTA[k]
 		var b: Vector2 = PROFIL_GENTA[k + 1]

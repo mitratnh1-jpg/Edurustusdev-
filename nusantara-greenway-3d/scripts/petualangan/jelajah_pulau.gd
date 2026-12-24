@@ -7,6 +7,13 @@ const RADIUS_TITIK := 1.8
 const EMAS := Color("fbbf24")
 const SIAN := Color("5ee6e0")
 
+const ARTI_KEPING := [
+	"Keping ini berisi petunjuk peradaban: siapa yang pernah tinggal di pulau.",
+	"Keping ini melambangkan sumber kehidupan: air yang menghidupi pulau.",
+	"Keping ini jejak peradaban yang hilang: ke mana mereka menyimpan rahasianya.",
+]
+const JARAK_ARAH := 9.0
+
 var pulau: PulauMisteri
 var titik: Array[Dictionary] = []
 var penanda: Array[Node3D] = []
@@ -68,7 +75,7 @@ func _rancang_titik() -> void:
 		"lihat": r + Vector3.UP * 2.0,
 		"kamera": r + masuk * 9.0 + masuk.cross(Vector3.UP) * 3.0 + Vector3.UP * 4.5,
 		"judul": "Reruntuhan Kuno",
-		"fakta": "Ukiran pada tiang-tiang ini menyala saat didekati. Kumpulkan tiga keping pengetahuan untuk membuka pintu batu Gua Terlarang.",
+		"fakta": "Ukiran pada tiang-tiang ini menyala saat didekati. Dulu ada peradaban yang tinggal di sini, lalu menghilang.",
 		"keping": "keping_kristal",
 	})
 	var gd: Vector3 = pulau.titik["gua_depan"]
@@ -122,6 +129,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	for i in titik.size():
 		titik[i]["selesai"] = false
 		penanda[i].visible = i < 3
+		JalurEkspedisi.atur_suar(penanda[i])
 	pulau.buka_gua(0.0)
 	gua_terbuka = false
 	aktif = true
@@ -150,6 +158,7 @@ func berhenti() -> void:
 	kamera = null
 	if is_instance_valid(layar):
 		layar.peta.lepas()
+		layar.tanpa_penunjuk()
 	layar = null
 	set_physics_process(false)
 	for p in penanda:
@@ -163,6 +172,11 @@ func jumlah_keping() -> int:
 		if titik[i]["selesai"]:
 			n += 1
 	return n
+
+func teks_bantuan() -> String:
+	if tamat:
+		return ""
+	return "pulau.gua" if gua_terbuka else "pulau.keping"
 
 func teks_tujuan(pos: Vector3) -> String:
 	if tamat:
@@ -210,8 +224,12 @@ func _pandu(pos: Vector3) -> void:
 	var i := _tujuan_kini(pos)
 	if i < 0:
 		peta.perbarui(pos, muka, PackedVector2Array(), "")
+		layar.tanpa_penunjuk()
 		return
-	peta.perbarui(pos, muka, PetaNavigasi.rute_jalan(peta.data["jalan"], PetaNavigasi.datar(pos), PetaNavigasi.datar(titik[i]["pos"])), titik[i]["judul"])
+	var rute := PetaNavigasi.rute_jalan(peta.data["jalan"], PetaNavigasi.datar(pos), PetaNavigasi.datar(titik[i]["pos"]))
+	peta.perbarui(pos, muka, rute, titik[i]["judul"])
+	var ke := PetaNavigasi.di_jarak(rute, JARAK_ARAH)
+	layar.penunjuk(Vector3(ke.x, pos.y, ke.y))
 
 func _physics_process(_dt: float) -> void:
 	if not aktif or sibuk or pemain == null:
@@ -285,7 +303,7 @@ func _saat_dijawab(benar: bool) -> void:
 		kamera.ikuti(pemain, kamera.global_transform, kamera.yaw, 1.0)
 	sibuk = false
 	if layar != null and jumlah_keping() < 3:
-		layar.umumkan("Keping pengetahuan %d/3" % jumlah_keping(), "Cari keping berikutnya di pulau ini.", 3.0)
+		layar.umumkan("Keping pengetahuan %d/3" % jumlah_keping(), ARTI_KEPING[i], 5.0)
 	if jumlah_keping() == 3:
 		_buka_gua()
 
@@ -298,7 +316,7 @@ func _buka_gua() -> void:
 	if kamera != null:
 		kamera.sorot(Transform3D(Basis(), d["kamera"]).looking_at(d["lihat"], Vector3.UP), 1.6)
 	if layar != null:
-		layar.umumkan("Pintu batu bergetar...", "Tiga keping pengetahuan sudah terkumpul. Gua Terlarang terbuka!", 5.0)
+		layar.umumkan("Pintu batu bergetar...", "Petunjuk peradaban, sumber kehidupan, dan jejak yang hilang kini bersatu. Gua Terlarang terbuka!", 5.0)
 	if suara != null:
 		suara.bunyi("gerbang", -2.0, 0.7)
 	var adegan := Adegan.mulai(self, "pulau.buka_gua", petualangan, kamera)
@@ -340,6 +358,7 @@ func _tamatkan() -> void:
 		suara.bunyi("angin", -6.0, 0.6)
 	if layar != null:
 		layar.peta.lepas()
+		layar.tanpa_penunjuk()
 		layar.tujuan("")
 		layar.umumkan("Masuk ke Gua Terlarang...", "Udara di dalam gua terasa dingin dan lembap.", 3.0)
 	var adegan := Adegan.mulai(self, "pulau.masuk_gua", petualangan, kamera)

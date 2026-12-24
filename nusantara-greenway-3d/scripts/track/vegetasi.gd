@@ -5,6 +5,7 @@ const GRUP_HEMAT := "kurangi_hemat"
 const PETAK := 110.0
 const JARAK_TAMPAK := 360.0
 const JARAK_RINCI := 135.0
+const JARAK_SILUET := 175.0
 const KALI_JARAK := [1.0, 0.8, 0.65, 0.52, 0.4]
 const SISA_TANAM := [1.0, 1.0, 0.7, 0.55, 0.4]
 const SELA_RINCI := 6.0
@@ -15,6 +16,7 @@ var rng := RandomNumberGenerator.new()
 var jumlah_tanam := {}
 var kampung: KampungNusantara
 var tanaman_kampung := {}
+var siluet := {}
 
 func bangun(t: TrackBuilder, zona_hindari: Array, desa: KampungNusantara) -> void:
 	trek = t
@@ -27,6 +29,13 @@ func bangun(t: TrackBuilder, zona_hindari: Array, desa: KampungNusantara) -> voi
 	var pisang := Rakit.dua_rinci(func() -> Array: return [_mesh_pisang(2.4), _mesh_pisang(1.9)])
 	var rindang := Rakit.dua_rinci(func() -> Array: return [_mesh_rindang(false, benih[0]), _mesh_rindang(false, benih[1]), _mesh_rindang(true)])
 	var bambu := Rakit.dua_rinci(func() -> Array: return [_mesh_bambu(10), _mesh_bambu(8)])
+	siluet = {
+		"kelapa": Rakit.siluet_dari(func() -> Mesh: return _mesh_kelapa(9.5, 0.9)),
+		"pisang": Rakit.siluet_dari(func() -> Mesh: return _mesh_pisang(2.4)),
+		"rindang": Rakit.siluet_dari(func() -> Mesh: return _mesh_rindang(false, benih[0])),
+		"lebar": Rakit.siluet_dari(func() -> Mesh: return _mesh_rindang(true)),
+		"bambu": Rakit.siluet_dari(func() -> Mesh: return _mesh_bambu(10)),
+	}
 	_tanam("kelapa", kelapa, 84, 0.5, 22.0, 0.85, 1.15)
 	_tanam("pisang", pisang, 54, 0.5, 18.0, 0.9, 1.25)
 	_tanam("rindang", rindang, 120, 8.0, 300.0, 0.8, 1.3)
@@ -76,7 +85,7 @@ func _tanam(nama: String, meshes: Array, total: int, dekat: float, jauh: float, 
 			per[n % ragam].append(Transform3D(b, Vector3(x, trek.tanah_y() - 0.15, z)))
 		n += 1
 	jumlah_tanam[nama] = n
-	_pasang(meshes, per)
+	_pasang(nama, meshes, per)
 
 func _tanam_pantai(meshes: Array, total: int) -> void:
 	var ragam: int = meshes[0].size()
@@ -106,9 +115,10 @@ func _tanam_pantai(meshes: Array, total: int) -> void:
 		per[n % ragam].append(Transform3D(b, p))
 		n += 1
 	jumlah_tanam["kelapa_pantai"] = n
-	_pasang(meshes, per)
+	_pasang("kelapa", meshes, per)
 
-func _pasang(meshes: Array, per: Array) -> void:
+func _pasang(nama: String, meshes: Array, per: Array) -> void:
+	var jauh := {}
 	for k in per.size():
 		var petak := {}
 		for t: Transform3D in per[k]:
@@ -117,8 +127,24 @@ func _pasang(meshes: Array, per: Array) -> void:
 				petak[kunci] = []
 			petak[kunci].append(t)
 		for kunci: Vector2i in petak:
-			var pusat := Vector3((kunci.x + 0.5) * PETAK, trek.tanah_y(), (kunci.y + 0.5) * PETAK)
-			pasang_petak(self, [meshes[0][k], meshes[1][k]], petak[kunci], pusat, JARAK_RINCI, JARAK_TAMPAK, true)
+			pasang_petak(self, [meshes[0][k], meshes[1][k]], petak[kunci], _pusat_petak(kunci), JARAK_RINCI, JARAK_SILUET, true)
+			var bentuk := [kunci, "lebar" if nama == "rindang" and k == per.size() - 1 else nama]
+			if not jauh.has(bentuk):
+				jauh[bentuk] = []
+			var isi: Array = petak[kunci]
+			for i in isi.size():
+				jauh[bentuk].append([float(i) / float(isi.size()), isi[i]])
+	for bentuk: Array in jauh:
+		jauh[bentuk].sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var mmi := pasang_kelompok(self, siluet[bentuk[1]], jauh[bentuk].map(func(a: Array) -> Transform3D: return a[1]), _pusat_petak(bentuk[0]), false)
+		mmi.visibility_range_begin = JARAK_SILUET
+		mmi.visibility_range_begin_margin = SELA_RINCI
+		mmi.visibility_range_end = JARAK_TAMPAK
+		mmi.visibility_range_end_margin = 15.0
+		mmi.set_meta(PetaBayangan.META, false)
+
+func _pusat_petak(kunci: Vector2i) -> Vector3:
+	return Vector3((kunci.x + 0.5) * PETAK, trek.tanah_y(), (kunci.y + 0.5) * PETAK)
 
 static func pasang_kelompok(induk: Node3D, mesh: Mesh, isi: Array, pusat: Vector3, bayangan: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()

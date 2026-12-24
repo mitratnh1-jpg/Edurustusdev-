@@ -2,9 +2,13 @@ class_name TouchControls
 extends CanvasLayer
 
 signal pulih
+signal petunjuk
 
 const BERKAS_PENGATURAN := "user://pengaturan.cfg"
 const LEBAR_TOMBOL := 208
+const LAMA_MACET := 3.0
+const LAJU_MACET := 1.2
+const LAMA_TAWAR := 8.0
 
 var kontrol: DriveInput
 var kanvas: Control
@@ -34,14 +38,26 @@ var tombol_jeda: Button
 var layar_jeda: Jeda
 var label_lancar: Label
 var boleh_pulih := Callable()
+var laju_kart := Callable()
+var tombol_macet: Button
+var tombol_petunjuk: Button
+const BATAS_LENCANA := 114.0
+
+var lencana: PanelContainer
+var label_jalur: Label
+var boleh_petunjuk := Callable()
+var lama_macet := 0.0
+var sisa_tawar := 0.0
 var suara_aktif := true
 var lingkup_atur: Dictionary = {}
 static var pemilik: TouchControls
 static var daerah_tombol := Rect2()
 static var daerah_panel := Rect2()
+static var daerah_macet := Rect2()
+static var daerah_petunjuk := Rect2()
 
 static func di_pengaturan(p: Vector2) -> bool:
-	return daerah_tombol.has_point(p) or daerah_panel.has_point(p)
+	return daerah_tombol.has_point(p) or daerah_petunjuk.has_point(p) or daerah_panel.has_point(p) or daerah_macet.has_point(p)
 
 func pasang(drive: DriveInput) -> void:
 	kontrol = drive
@@ -79,13 +95,46 @@ func _bangun_bilah_atas() -> void:
 	tombol_atur.pressed.connect(_buka_atur)
 	Tema.hidupkan(tombol_atur)
 	lapis_atur.add_child(tombol_atur)
+	tombol_petunjuk = Button.new()
+	tombol_petunjuk.custom_minimum_size = Vector2(60, 60)
+	tombol_petunjuk.focus_mode = Control.FOCUS_NONE
+	tombol_petunjuk.tooltip_text = "Petunjuk"
+	tombol_petunjuk.visible = false
+	for keadaan in ["normal", "hover", "pressed"]:
+		tombol_petunjuk.add_theme_stylebox_override(keadaan, bulat)
+	tombol_petunjuk.draw.connect(_gambar_petunjuk)
+	tombol_petunjuk.pressed.connect(func() -> void: petunjuk.emit())
+	Tema.hidupkan(tombol_petunjuk)
+	lapis_atur.add_child(tombol_petunjuk)
+	lencana = PanelContainer.new()
+	lencana.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lencana.add_theme_stylebox_override("panel", Tema.gaya(Tema.MALAM, 13, Tema.GARIS, 1, 4, 10, 2))
+	var isi_lencana := HBoxContainer.new()
+	isi_lencana.add_theme_constant_override("separation", 6)
+	isi_lencana.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lencana.add_child(isi_lencana)
+	var puncak := Control.new()
+	puncak.custom_minimum_size = Vector2(26, 15)
+	puncak.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	puncak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	puncak.draw.connect(func() -> void: JalurEkspedisi.gambar_puncak(puncak, Rect2(Vector2.ZERO, puncak.size), JalurEkspedisi.kini))
+	isi_lencana.add_child(puncak)
+	label_jalur = Label.new()
+	label_jalur.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label_jalur.size_flags_vertical = Control.SIZE_FILL
+	label_jalur.add_theme_font_size_override("font_size", 15)
+	label_jalur.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	isi_lencana.add_child(label_jalur)
+	lapis_atur.add_child(lencana)
+	segarkan_jalur()
+	get_tree().process_frame.connect(_segarkan_petunjuk)
 	panel = PanelContainer.new()
 	panel.visible = false
 	lapis_atur.add_child(panel)
 	var kolom := VBoxContainer.new()
 	kolom.add_theme_constant_override("separation", 12)
 	panel.add_child(kolom)
-	kolom.add_child(Tema.judul("Pengaturan", 24))
+	kolom.add_child(Tema.judul_kuno("Pengaturan", 28))
 	tombol_mode = Button.new()
 	tombol_mode.visible = false
 	kolom.add_child(tombol_mode)
@@ -135,6 +184,7 @@ func _bangun_bilah_atas() -> void:
 	label_sensitivitas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label_sensitivitas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label_sensitivitas.add_theme_font_size_override("font_size", 19)
+	label_sensitivitas.add_theme_color_override("font_color", Tema.TINTA)
 	baris.add_child(label_sensitivitas)
 	var tambah := Button.new()
 	tambah.text = "+"
@@ -147,13 +197,76 @@ func _bangun_bilah_atas() -> void:
 		Tema.hidupkan(b)
 	label_lancar = Label.new()
 	label_lancar.add_theme_font_size_override("font_size", 15)
+	label_lancar.add_theme_color_override("font_color", Tema.TINTA_MUDA)
 	label_lancar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label_lancar.visible = OS.has_feature("mobile")
 	kolom.add_child(label_lancar)
+	tombol_macet = Button.new()
+	tombol_macet.custom_minimum_size = Vector2(290, 60)
+	tombol_macet.focus_mode = Control.FOCUS_NONE
+	tombol_macet.theme_type_variation = "TombolEmas"
+	tombol_macet.add_theme_font_size_override("font_size", 21)
+	tombol_macet.visible = false
+	tombol_macet.pressed.connect(func() -> void:
+		_tawarkan(false)
+		pulih.emit())
+	Tema.hidupkan(tombol_macet)
+	lapis_atur.add_child(tombol_macet)
 	lingkup_atur = PengawasInput.daftar(panel, func() -> Control: return tombol_jeda, _buka_atur, false)
 	layar_jeda = Jeda.new()
 	lapis_atur.add_child(layar_jeda)
 	_segarkan_teks()
+
+func segarkan_jalur() -> void:
+	label_jalur.text = JalurEkspedisi.nama().trim_prefix("Jalur ")
+	lencana.reset_size()
+	for c in lencana.find_children("*", "Control", true, false):
+		(c as Control).queue_redraw()
+	_tata()
+
+func _segarkan_petunjuk() -> void:
+	if panel == null or not is_inside_tree():
+		return
+	lencana.visible = not panel.visible and not PengawasInput.sibuk()
+	var ya: bool = lencana.visible and boleh_petunjuk.is_valid() and boleh_petunjuk.call()
+	if ya and Input.is_action_just_pressed("petunjuk"):
+		petunjuk.emit()
+	if ya == tombol_petunjuk.visible:
+		return
+	tombol_petunjuk.visible = ya
+	daerah_petunjuk = Rect2(tombol_petunjuk.position, tombol_petunjuk.size).grow(8.0) if ya else Rect2()
+
+func _gambar_petunjuk() -> void:
+	var c := tombol_petunjuk.size / 2.0
+	Tema.teks_tengah(tombol_petunjuk, c, "?", 36, Tema.EMAS)
+	Tema.lencana_tombol(tombol_petunjuk, c + Vector2(0, 26), PengawasInput.petunjuk("petunjuk"), 16)
+
+func _tawarkan(ya: bool) -> void:
+	lama_macet = 0.0
+	sisa_tawar = LAMA_TAWAR if ya else 0.0
+	tombol_macet.visible = ya
+	if ya:
+		var tombol := PengawasInput.petunjuk("reset")
+		tombol_macet.text = Istilah.PULIH + ("  (%s)" % tombol if tombol != "" else "")
+		tombol_macet.reset_size()
+		_tata()
+	else:
+		daerah_macet = Rect2()
+
+func _process(dt: float) -> void:
+	if tombol_macet == null or not laju_kart.is_valid():
+		return
+	var boleh: bool = tampil and not panel.visible and boleh_pulih.is_valid() and boleh_pulih.call()
+	var laju := absf(float(laju_kart.call())) if boleh else 0.0
+	if tombol_macet.visible:
+		sisa_tawar -= dt
+		if not boleh or sisa_tawar <= 0.0 or laju > LAJU_MACET * 4.0:
+			_tawarkan(false)
+		return
+	var menekan := kontrol.throttle > 0.3 or kontrol.brake > 0.3
+	lama_macet = lama_macet + dt if boleh and menekan and laju < LAJU_MACET else 0.0
+	if lama_macet > LAMA_MACET:
+		_tawarkan(true)
 
 func _pulihkan() -> void:
 	_buka_atur()
@@ -207,6 +320,8 @@ func _exit_tree() -> void:
 		return
 	daerah_tombol = Rect2()
 	daerah_panel = Rect2()
+	daerah_macet = Rect2()
+	daerah_petunjuk = Rect2()
 
 func _segarkan_teks() -> void:
 	tombol_mode.text = kontrol.nama_mode()
@@ -317,7 +432,15 @@ func _tata() -> void:
 	tombol_atur.position = Vector2(u.x - 74.0 - aman.z, 12.0 + aman.y)
 	tombol_atur.size = Vector2(60, 60)
 	daerah_tombol = Rect2(tombol_atur.position, tombol_atur.size).grow(10.0)
-	if panel.visible:
+	tombol_petunjuk.position = tombol_atur.position - Vector2(80, 0)
+	tombol_petunjuk.size = Vector2(60, 60)
+	if daerah_petunjuk.has_area():
+		daerah_petunjuk = Rect2(tombol_petunjuk.position, tombol_petunjuk.size).grow(8.0)
+	lencana.position = Vector2(u.x - 14.0 - aman.z - lencana.get_combined_minimum_size().x, 77.0 + aman.y)
+	if tombol_macet != null and tombol_macet.visible:
+		tombol_macet.position = Vector2((u.x - tombol_macet.size.x) * 0.5, u.y - 236.0 * _skala() - tombol_macet.size.y - aman.w)
+		daerah_macet = Rect2(tombol_macet.position, tombol_macet.size).grow(8.0)
+	if panel != null and panel.visible:
 		panel.position = Vector2(u.x - panel.size.x - 14.0 - aman.z, 84.0 + aman.y)
 		daerah_panel = Rect2(panel.position, panel.size).grow(8.0)
 

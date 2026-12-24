@@ -164,6 +164,7 @@ func _bangun_medan() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "MedanCandi"
 	mi.mesh = mesh
+	MeshJauh.siapkan(mi)
 	mi.material_override = BahanAlam.rumput()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)

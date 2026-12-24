@@ -41,7 +41,7 @@ func _process(_dt: float) -> bool:
 		panel.tampil(SAMPEL[indeks][1], "Kuis contoh · %s" % SAMPEL[indeks][0])
 	if frame == 40:
 		if not DisplayServer.get_name().contains("headless"):
-			root.get_viewport().get_texture().get_image().save_png("/tmp/claude-0/s/584849897831/scratchpad/km_%s.png" % SAMPEL[indeks][0])
+			root.get_viewport().get_texture().get_image().save_png("user://km_%s.png" % SAMPEL[indeks][0])
 		var tinggi := panel.kotak.size.y
 		cek(tinggi < 700.0, "panel %s muat di layar (tinggi %.0f)" % [SAMPEL[indeks][0], tinggi])
 		indeks += 1

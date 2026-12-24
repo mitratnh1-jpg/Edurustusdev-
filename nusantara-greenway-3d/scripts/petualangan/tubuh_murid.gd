@@ -8,6 +8,12 @@ const PEGAS_KAIN := 90.0
 const REDAM_KAIN := 9.0
 const LIPAT_ROK := 0.55
 const JANGKAU_RAYA := 0.8
+const SELA_ROK := 0.035
+const KEMBANG_BAWAH := 0.55
+const MEKAR_TAMBAH := 0.1
+const TEBAL_KAKI := 0.06
+const SELA_DUDUK := 0.04
+const DUDUK_TAMBAH := 0.3
 
 var rangka: Skeleton3D
 var badan: MeshInstance3D
@@ -35,6 +41,9 @@ var jemari := PackedInt32Array()
 var rok_a := PackedInt32Array()
 var rok_b := PackedInt32Array()
 var sumbu_rok: Array[Vector3] = []
+var engsel_atas := PackedVector2Array()
+var ruas_atas := PackedVector2Array()
+var ruas_bawah := PackedVector2Array()
 var ayun_kain := Vector2.ZERO
 var laju_kain := Vector2.ZERO
 var putar_kepala := Quaternion.IDENTITY
@@ -81,12 +90,111 @@ func _bangun(model: Node3D) -> void:
 	setengah_pinggul = absf(p.x)
 	lutut = l.y - p.y
 	pergelangan = k.y - p.y
+	_ukur_rok(model.get_meta("tepi_rok", PackedVector2Array()), p)
 	var t: Vector3 = model.get_meta("telapak")
 	tumit = Vector3(0, t.y - p.y, t.x - p.z)
 	jari = Vector3(0, t.y - p.y, t.z - p.z)
 	pinggang_dasar = rangka.get_bone_pose_position(nomor["Hips"])
 	var bahu := rangka.get_bone_global_rest(lengan_atas[0]).origin
 	jangkau_raya = clampf((JANGKAU_RAYA - absf(bahu.x)) / bahu.distance_to(rangka.get_bone_global_rest(tangan[0]).origin), 1.15, 1.5)
+
+func _ukur_rok(tepi: PackedVector2Array, pangkal: Vector3) -> void:
+	for i in tepi.size():
+		var f := TAU * float(i) / float(ARAH_ROK)
+		var arah := Vector3(sin(f), 0, cos(f))
+		var a := rangka.get_bone_global_rest(rok_a[i]).origin
+		var b := rangka.get_bone_global_rest(rok_b[i]).origin
+		var pa := Vector2(a.dot(arah), a.y - pangkal.y)
+		var pb := Vector2(b.dot(arah), b.y - pangkal.y)
+		engsel_atas.append(pa)
+		ruas_atas.append(pb - pa)
+		ruas_bawah.append(Vector2(tepi[i].x, tepi[i].y - pangkal.y) - pb)
+
+func titik_kaki(i: int, titik: Vector3, sudut: float, tekuk: float) -> Vector3:
+	var m := clampf(-(sudut + tekuk) * 0.6, -0.35, 0.3)
+	var p := Vector2(titik.y - pergelangan, titik.z).rotated(m) + Vector2(pergelangan - lutut, 0.0)
+	p = (p.rotated(tekuk) + Vector2(lutut, 0.0)).rotated(sudut)
+	return Vector3(titik.x + (-setengah_pinggul if i == 0 else setengah_pinggul), p.x, p.y)
+
+func titik_dorong(sudut: Array[float], tekuk: Array[float]) -> PackedVector3Array:
+	var hasil := PackedVector3Array()
+	for i in 2:
+		for titik: Vector3 in [jari, jari + Vector3(0, 0.08, -0.03), tumit + Vector3(0, 0.05, 0), Vector3(0, pergelangan + 0.08, -0.07), Vector3(0, pergelangan + 0.1, 0.06)]:
+			hasil.append(titik_kaki(i, titik, sudut[i], tekuk[i]))
+		var dengkul := Vector2(lutut, 0.07).rotated(sudut[i])
+		hasil.append(Vector3(hasil[-1].x, dengkul.x, dengkul.y))
+	return hasil
+
+static func _putar_rok(v: Vector2, sudut: float) -> Vector2:
+	return Vector2(v.x * cos(sudut) - v.y * sin(sudut), v.y * cos(sudut) + v.x * sin(sudut))
+
+func _dorong_rok(i: int, titik: PackedVector3Array, a: float, b: float) -> Vector2:
+	var f := TAU * float(i) / float(ARAH_ROK)
+	var arah := Vector2(sin(f), cos(f))
+	var batas := a + MEKAR_TAMBAH
+	for _n in 3:
+		var tengah := engsel_atas[i] + _putar_rok(ruas_atas[i], a)
+		var tepi := tengah + _putar_rok(ruas_bawah[i], a + b)
+		var kurang_a := 0.0
+		var kurang_b := 0.0
+		for p in titik:
+			var datar := Vector2(p.x, p.z)
+			var jauh := datar.length()
+			if p.y < tepi.y - 0.02 or p.y > engsel_atas[i].y - 0.08 or jauh < 0.02:
+				continue
+			var beda := rad_to_deg(absf(datar.angle_to(arah)))
+			if beda > 67.5:
+				continue
+			var perlu := jauh * (1.0 + 0.08 * beda / 22.5 if beda <= 22.5 else lerpf(1.08, 0.35, (beda - 22.5) / 45.0)) + SELA_ROK
+			if p.y < tengah.y:
+				var ada := lerpf(tengah.x, tepi.x, clampf((tengah.y - p.y) / maxf(tengah.y - tepi.y, 0.02), 0.0, 1.0))
+				kurang_b = maxf(kurang_b, (perlu - ada) / maxf(tengah.y - p.y, 0.12))
+			else:
+				var ada := lerpf(engsel_atas[i].x, tengah.x, clampf((engsel_atas[i].y - p.y) / maxf(engsel_atas[i].y - tengah.y, 0.02), 0.0, 1.0))
+				kurang_a = maxf(kurang_a, (perlu - ada) / maxf(engsel_atas[i].y - p.y, 0.12))
+		if kurang_a <= 0.002 and kurang_b <= 0.002:
+			break
+		var naik_b := minf(kurang_b, maxf(KEMBANG_BAWAH - b, 0.0))
+		b += naik_b
+		a = minf(a + maxf(kurang_a, (kurang_b - naik_b) * 0.5), batas)
+	return Vector2(a, b)
+
+func titik_pangkuan(sudut: Array[float], tekuk: Array[float]) -> PackedVector3Array:
+	var hasil := PackedVector3Array()
+	for i in 2:
+		var x := -setengah_pinggul if i == 0 else setengah_pinggul
+		for t: float in [0.6, 0.8, 1.0]:
+			var paha := Vector2(lutut * t, TEBAL_KAKI).rotated(sudut[i])
+			hasil.append(Vector3(x, paha.x, paha.y))
+		for t: float in [0.25, 0.5, 0.75, 0.95]:
+			var betis := (Vector2((pergelangan - lutut) * t, TEBAL_KAKI).rotated(tekuk[i]) + Vector2(lutut, 0.0)).rotated(sudut[i])
+			hasil.append(Vector3(x, betis.x, betis.y))
+	return hasil
+
+static func _arah_rok(v: Vector2) -> float:
+	return atan2(v.x, -v.y)
+
+func _tutup_pangkuan(i: int, titik: PackedVector3Array, a: float, b: float) -> Vector2:
+	var f := TAU * float(i) / float(ARAH_ROK)
+	var arah := Vector2(sin(f), cos(f))
+	var atas := ruas_atas[i].length()
+	var batas_a := a + DUDUK_TAMBAH
+	var batas_b := b + 1.0
+	for p in titik:
+		var v := Vector2(Vector2(p.x, p.z).dot(arah), p.y) - engsel_atas[i]
+		var jauh := v.length()
+		if v.x > 0.08 and jauh <= atas:
+			a = maxf(a, minf(_arah_rok(v) + asin(minf(SELA_DUDUK / jauh, 1.0)) - _arah_rok(ruas_atas[i]), batas_a))
+	var tengah := engsel_atas[i] + _putar_rok(ruas_atas[i], a)
+	for p in titik:
+		var letak := Vector2(Vector2(p.x, p.z).dot(arah), p.y)
+		if letak.distance_to(engsel_atas[i]) <= atas:
+			continue
+		var v := letak - tengah
+		var jauh := v.length()
+		if jauh > 0.08:
+			b = maxf(b, minf(_arah_rok(v) + asin(minf(SELA_DUDUK / jauh, 1.0)) - _arah_rok(ruas_bawah[i]) - a, batas_b))
+	return Vector2(a, b)
 
 static func _sumbu(arah: float) -> Vector3:
 	return Vector3.DOWN.cross(Vector3(sin(arah), 0, cos(arah))).normalized()
@@ -193,6 +301,8 @@ func atur_rok(sudut: Array[float], tekuk: Array[float], kembang := 0.0) -> void:
 	var duduk: float = maxf(0.0, minf(p[0], p[1]) - 20.0)
 	var lipat: float = minf(l[0], l[1]) if duduk > 0.0 else 0.0
 	var paling: float = maxf(absf(p[0]), absf(p[1]))
+	var dorong := titik_dorong(sudut, tekuk) if duduk <= 0.0 and not ruas_bawah.is_empty() else PackedVector3Array()
+	var pangkuan := titik_pangkuan(sudut, tekuk) if duduk > 0.0 and not ruas_bawah.is_empty() else PackedVector3Array()
 	for i in ARAH_ROK:
 		var f := TAU * float(i) / float(ARAH_ROK)
 		var cs := cos(f)
@@ -215,6 +325,15 @@ func atur_rok(sudut: Array[float], tekuk: Array[float], kembang := 0.0) -> void:
 			a = maxf(4.0 if paling > 20.0 else 0.0, a)
 		var w := smoothstep(0.0, 1.0, (0.75 - cs) / 0.75) if duduk > 0.0 else 0.0
 		var sisa := smoothstep(0.0, 1.0, cs + 1.0)
+		if not dorong.is_empty():
+			var pas := _dorong_rok(i, dorong, deg_to_rad(a), deg_to_rad(b))
+			a = rad_to_deg(pas.x)
+			b = rad_to_deg(pas.y)
+		elif cs > 0.1 and not pangkuan.is_empty():
+			var pas := _tutup_pangkuan(i, pangkuan, deg_to_rad(a), deg_to_rad(b))
+			a = rad_to_deg(pas.x)
+			b = rad_to_deg(pas.y)
+			w = 0.0
 		var kibas := maxf(-(ayun_kain.x * sn + ayun_kain.y * cs) * 0.35, 0.0) + kembang
 		var qa := Quaternion(sumbu_rok[i], deg_to_rad(a * (1.0 - w)) + kibas)
 		var qb := Quaternion(sumbu_rok[i], deg_to_rad(b * (1.0 - w)) + kibas)

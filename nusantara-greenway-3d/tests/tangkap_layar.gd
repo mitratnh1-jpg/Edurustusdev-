@@ -55,8 +55,8 @@ func _physics_process(_dt: float) -> bool:
 		main.race.urutan_selesai.append(main.race.pemain())
 	if frame == 1530:
 		var img2 := root.get_viewport().get_texture().get_image()
-		img2.save_png("/tmp/claude-0/s/584849897831/scratchpad/gh.png")
+		img2.save_png("user://gh.png")
 	if frame == 620:
 		var img := root.get_viewport().get_texture().get_image()
-		img.save_png("/tmp/claude-0/s/584849897831/scratchpad/gt%d.png" % int(root.get_visible_rect().size.y))
+		img.save_png("user://gt%d.png" % int(root.get_visible_rect().size.y))
 	return frame >= 1532

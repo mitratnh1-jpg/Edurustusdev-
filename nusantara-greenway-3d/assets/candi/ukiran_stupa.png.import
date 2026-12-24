@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/ukiran_stupa.png-0.ctex"
+uid="uid://b5vgdlyhx2drv"
+path="res://.godot/imported/ukiran_stupa.png-eda70d307d4fae7cbb6abdd28fa518b3.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/candi/ukiran_stupa.png"
-dest_files=["res://.godot/imported/ukiran_stupa.png-5230842fbc1228d83037048b4ef60bdb.ctex"]
+dest_files=["res://.godot/imported/ukiran_stupa.png-eda70d307d4fae7cbb6abdd28fa518b3.ctex"]
 
 [params]
 

@@ -194,7 +194,7 @@ func bangun(t: TrackBuilder, lingkungan: EnvironmentBuilder) -> void:
 	_bangun_pagar(st)
 	_bangun_gerbang(st, lingkungan)
 	_bangun_pintu()
-	Rakit.pasang(self, st, BahanAlam.batu(0.92, true))
+	MeshJauh.siapkan(Rakit.pasang(self, st, BahanAlam.batu(0.92, true)))
 	_bangun_lentera()
 	_bangun_papan()
 	_bangun_tabrakan()

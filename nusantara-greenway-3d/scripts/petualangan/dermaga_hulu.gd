@@ -9,6 +9,8 @@ const PANGKAL_PAPAN := 0.41
 const BAGIAN_TANJAK := 0.25
 const TEBAL_PAPAN := 0.08
 const JARAK_NAIK := 2.4
+const JANGKAU_IDX := 40
+const JANGKAU_LATIHAN := 14
 const KAYU := Color("8a6239")
 const KAYU_GELAP := Color("5e3f22")
 const KAYU_TERANG := Color("a77c4c")
@@ -31,14 +33,11 @@ static func rancang(t: TrackBuilder, j: Jembatan) -> Dictionary:
 	var y := t.tanah_y()
 	var terbaik := -1
 	var jarak_min := INF
-	var n := j.jalur_sungai.size()
-	for i in range(2, n - 3):
+	for i in range(j.idx_lengkung, j.idx_lengkung + JANGKAU_IDX):
 		var q := j.jalur_sungai[i]
 		if Vector2(q.x - pusat_lengkung.x, q.z - pusat_lengkung.z).length() < 70.0:
 			continue
 		if t.jarak_bebas(q.x, q.z) < 45.0:
-			continue
-		if i < n / 2:
 			continue
 		var d := Vector2(q.x - g.x, q.z - g.z).length()
 		if d < jarak_min:

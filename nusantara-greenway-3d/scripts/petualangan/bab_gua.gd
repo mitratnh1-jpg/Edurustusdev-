@@ -8,11 +8,20 @@ const MISI := [
 	["Pecahkan Sandi Kuno", "Injak empat batu sesuai urutan cerita: \"" + GuaTerlarang.CERITA + "\""],
 	["Selamatkan Diri dari Banjir", "Lari ke atas menuju cahaya sebelum air menyusul!"],
 ]
+const RINCIAN := {
+	0: ["Nyalakan 3 obor untuk membuka pintu batu. Ikuti panah kuning ke tiap obor, lalu tekan NYALAKAN OBOR.", "Pintu batu terkunci. Terangi lorong ini."],
+	1: ["Lingkaran merah di lantai menandai tempat batu jatuh. Menyingkirlah sebelum batunya jatuh.", "Perhatikan lantai sebelum melangkah."],
+	2: ["Papan jembatan rapuh, jadi lari lurus tanpa berhenti. Lalu tunggu batu bergerak mendekat dan lompat ke tengahnya.", "Jembatan tua tidak kuat menahan beban lama."],
+	3: ["Injak empat batu sesuai urutan cerita: \"" + GuaTerlarang.CERITA + "\" Mulai dari gambar gunung.", "Injak empat batu sesuai perjalanan air."],
+	4: ["Lari ke atas menuju cahaya sebelum air menyusul! Lompati batu yang menghalangi.", "Keluar sebelum air menyusul!"],
+}
+const TENGAH_BANJIR := 0.5
 const FAKTA := [
 	"Stalaktit menggantung dari langit-langit gua, stalagmit tumbuh dari lantai. Keduanya terbentuk dari mineral yang dibawa tetesan air.",
 	"Kelelawar mengenali jalan dalam gelap dengan mendengar pantulan suaranya sendiri. Kemampuan ini disebut ekolokasi.",
 	"Banyak gua terbentuk karena air hujan yang sedikit asam melarutkan batu kapur sangat pelan, selama ribuan tahun.",
 ]
+const KUTIP := "\"" + GuaTerlarang.CERITA + "\""
 const JARAK_OBOR := 2.7
 const LAJU_AIR := 0.55
 const LAJU_AIR_MIN := 0.34
@@ -39,6 +48,9 @@ func misi_tegang() -> Array:
 func daftar_misi() -> Array:
 	return MISI
 
+func rincian() -> Dictionary:
+	return RINCIAN
+
 func rekap() -> String:
 	return "Kamu menyalakan tiga obor, menghindari bebatuan runtuh, menyeberangi jurang, memecahkan sandi daur air, dan lolos dari banjir."
 
@@ -52,7 +64,7 @@ func _buat_ruang() -> void:
 
 func _siapkan() -> void:
 	air_naik = false
-	laju_air = LAJU_AIR
+	laju_air = LAJU_AIR * JalurEkspedisi.angka("kejar")
 	salah_sandi = 0
 	injak_sandi = -1
 	gua.bah.visible = false
@@ -87,6 +99,9 @@ func _atur_batas() -> void:
 		lorong.s_maks = float(s["gerbang1"]) - 1.1
 	elif misi < 4 and float(gua.pintu[1]["buka"]) < 0.9:
 		lorong.s_maks = float(s["gerbang2"]) - 1.1
+
+func teks_bantuan() -> String:
+	return "" if tamat or not aktif else "gua.%d" % misi
 
 func teks_tujuan() -> String:
 	if tamat or not aktif:
@@ -151,18 +166,18 @@ func _adegan_awal() -> void:
 	pemain.terkunci = false
 	kamera.ikuti(pemain, kamera.global_transform, atan2(-m.x, -m.z), 1.1)
 	sibuk = false
-	layar.umumkan("Pintu masuk tertutup!", "Cari jalan keluar lain. Misi 1 dari %d: %s. %s" % [MISI.size(), MISI[0][0], MISI[0][1]], 6.0)
+	layar.umumkan("Pintu masuk tertutup!", "Cari jalan keluar lain. Misi 1 dari %d: %s. %s" % [MISI.size(), MISI[0][0], isi_misi(0)], 6.0)
 
 func _tampilkan(_dt: float) -> void:
 	gua.tampilkan_landasan()
 	for b in gua.bongkah:
 		if String(b["tahap"]) == "awas":
-			var f := 1.0 - float(b["t"]) / LAMA_AWAS
+			var f := 1.0 - float(b["t"]) / lama_awas()
 			(b["tanda"] as Node3D).scale = Vector3.ONE * lerpf(0.55, 1.0, f)
 			(b["bayang"] as Node3D).scale = Vector3.ONE * lerpf(0.25, 1.0, f * f)
 
 func _gerakkan(dt: float) -> void:
-	gua.gerakkan_landasan(waktu)
+	gua.gerakkan_landasan(waktu * JalurEkspedisi.angka("laju_bahaya"))
 	_gerakkan_papan(dt)
 	_gerakkan_bongkah(dt)
 	_gerakkan_sandi(dt)
@@ -170,7 +185,7 @@ func _gerakkan(dt: float) -> void:
 	if air_naik and pemain != null:
 		if not sibuk:
 			air += laju_air * dt
-			air = maxf(air, minf(pemain.global_position.y - JARAK_AIR - LONGGAR_AIR * float(ulang.get("banjir", 0)), air + 2.0 * dt))
+			air = maxf(air, minf(pemain.global_position.y - JARAK_AIR - LONGGAR_AIR * JalurEkspedisi.angka("longgar") * float(ulang.get("banjir", 0)), air + 2.0 * dt))
 		gua.bah.position.y = air
 
 func _jalankan(dt: float, pos: Vector3) -> void:
@@ -181,16 +196,22 @@ func _jalankan(dt: float, pos: Vector3) -> void:
 			if letak.x > float(s["gerbang1"]) + 2.0:
 				_selesaikan_misi()
 		1:
+			layar.penunjuk(lorong.titik(minf(letak.x + 6.0, float(s["runtuh_b"]) + 2.0), 0.0, 1.6))
 			_jatuhkan_batu(dt, float(s["runtuh_a"]), float(s["runtuh_b"]), 0.95)
 			if letak.x > float(s["runtuh_b"]) + 2.0:
 				_selesaikan_misi()
 		2:
+			layar.penunjuk(lorong.titik(float(s["tiang"]) if titik_cek < float(s["tiang"]) - 1.0 else float(s["tepi_b"]) + 2.0, 0.0, 1.6))
 			if absf(letak.x - float(s["tiang"])) < 2.0 and pemain.is_on_floor() and titik_cek < float(s["tiang"]) - 1.0:
-				titik_cek = float(s["tiang"])
+				_titik_ulang(float(s["tiang"]))
 			if letak.x > float(s["tepi_b"]) + 1.5 and pemain.is_on_floor():
 				_selesaikan_misi()
 		3:
 			_misi_sandi(pos)
+			if sandi_pecah:
+				layar.penunjuk(lorong.titik(float(s["gerbang2"]) + 3.0, 0.0, 1.6))
+			else:
+				layar.tanpa_penunjuk()
 			if sandi_pecah and letak.x > float(s["gerbang2"]) + 2.5:
 				_selesaikan_misi()
 		4:
@@ -209,7 +230,7 @@ func _saat_ulang(sebab: String) -> void:
 	if sebab == "banjir":
 		air_naik = false
 		gua.bah.visible = false
-		laju_air = maxf(laju_air * 0.85, LAJU_AIR_MIN)
+		laju_air = JalurEkspedisi.longgarkan(laju_air, 0.85, LAJU_AIR_MIN)
 		layar.umumkan("Ayo coba lagi", "Air kini naik lebih pelan. Terus maju dan lompati batu yang menghalangi.", 4.0)
 	elif titik_cek > float(gua.s["tepi_a"]):
 		layar.umumkan("Ayo coba lagi", "Tunggu batu mendekat ke tengah, lalu lompat sambil berlari.", 4.0)
@@ -288,7 +309,7 @@ func _misi_sandi(pos: Vector3) -> void:
 		if suara != null:
 			suara.bunyi("benar", -6.0, 0.8 + 0.12 * float(langkah_sandi))
 		if langkah_sandi < 4:
-			layar.umumkan("%s: tepat!" % GuaTerlarang.SIMBOL[kini], "Berikutnya? \"" + GuaTerlarang.CERITA + "\"", 5.0)
+			layar.umumkan("%s: tepat!" % GuaTerlarang.SIMBOL[kini], JalurEkspedisi.kata("Berikutnya: %s. " % GuaTerlarang.SIMBOL[langkah_sandi] + KUTIP, "Berikutnya? " + KUTIP, "Lanjutkan ke batu berikutnya."), 5.0)
 			return
 		_tanya("Pertanyaan Penjaga Sandi", "gua.sandi", _sandi_terjawab)
 		return
@@ -296,8 +317,11 @@ func _misi_sandi(pos: Vector3) -> void:
 	_reset_sandi(false)
 	if suara != null:
 		suara.bunyi("salah", -8.0)
-	if salah_sandi == 1:
-		layar.umumkan("Belum tepat, coba lagi", "Di mana hujan turun lebih dulu? \"" + GuaTerlarang.CERITA + "\"", 6.0)
+	layar.pemandu.gagal()
+	if JalurEkspedisi.kini == JalurEkspedisi.PENAKLUK:
+		layar.umumkan("Belum tepat, coba lagi", "Semua batu padam. Pikirkan perjalanan air dari awal sampai akhir.", 5.0)
+	elif salah_sandi == 1 and JalurEkspedisi.kini == JalurEkspedisi.PENJELAJAH:
+		layar.umumkan("Belum tepat, coba lagi", "Di mana hujan turun lebih dulu? " + KUTIP, 6.0)
 	else:
 		layar.umumkan("Petunjuk urutan", "Hujan turun di gunung, mengalir sebagai air, menghijaukan daun, lalu menghidupi rumah.", 5.5)
 
@@ -308,12 +332,16 @@ func _sandi_terjawab() -> void:
 
 func _misi_banjir(dt: float, pos: Vector3) -> void:
 	var s := gua.s
+	layar.penunjuk(lorong.titik(minf(letak.x + 6.0, float(s["bah_b"]) + 1.0), 0.0, 1.6))
 	if not air_naik:
 		if letak.x > float(s["bah_a"]):
 			_mulai_banjir()
 		return
 	_jatuhkan_batu(dt, float(s["bah_a"]) + 8.0, float(s["bah_b"]) - 6.0, 2.3)
 	pemain.pengali_laju = 0.72 if air > pos.y + NAIK_PANGGUL else 1.0
+	var tengah := lerpf(float(s["bah_a"]), float(s["bah_b"]), TENGAH_BANJIR)
+	if int(JalurEkspedisi.nilai("titik_ulang")) == 0 and letak.x > tengah and titik_cek < tengah and pemain.is_on_floor():
+		_titik_ulang(letak.x)
 	if letak.x > float(s["bah_b"]):
 		_tamatkan()
 	elif air > pos.y + DALAM_TERSUSUL:
