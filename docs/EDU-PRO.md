@@ -501,3 +501,13 @@ Keluar menghapus sesi di layanan akun. Sejak migrasi ini, setiap permintaan guru
 - **Memeriksa:** `select setconfig from pg_db_role_setting where setrole = 'authenticator'::regrole;`
 
 Uji: `supabase/tests/edu_sesi_keluar.sql`, `npm run test:token`, `tests/e2e-sesi-keluar.mjs` (bagian dari `test:akun:e2e`).
+
+## Uji akses pengunjung tanpa akun
+
+Dua uji menjaga agar perubahan baru tidak membuka data ke pengunjung yang belum masuk. Keduanya memakai database lokal kosong dan berjalan otomatis di setiap PR.
+
+- **Database cloud:** `supabase/tests/audit_anon.sql` (bagian dari `npm run test:sql`), 15 pemeriksaan. Isinya daftar fungsi yang boleh dipanggil pengunjung, hak tabel dan kolom, pembatas baris, jalur pencarian fungsi, serta masukan berbahaya ke semua fungsi antrean publik.
+- **Server situs:** `npm run test:suntikan` (`tests/suntikan.mjs`, juga bagian dari `test:cepat`). Setiap masukan membawa penanda. Uji gagal bila penanda itu muncul di teks perintah D1, bukan sebagai isian, atau bila ada galat database, jawaban 500, atau HTML mentah.
+
+**Menambah fungsi untuk pengunjung:** beri hak secara eksplisit di migrasi, lalu tambahkan namanya ke daftar di baris pertama `audit_anon.sql`. Fungsi yang tidak ada di daftar membuat uji gagal.
+**Menambah alamat publik di Worker:** tambahkan alamatnya ke `tests/suntikan.mjs`. Nilai dari pengunjung selalu lewat `bind()`.
