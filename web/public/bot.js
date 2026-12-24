@@ -5,7 +5,7 @@
   var LOCAL = [
     { q: 'Apa beda paket Free dan PRO?', a: 'Paket Free berisi aplikasi mandiri tanpa akun, datanya tersimpan di perangkat Anda. Paket PRO terintegrasi di Akun Rutusdev Edu (/akun/): satu akun untuk aplikasi yang dibeli, cadangan cloud, ruang kerja, dan pengumpul jawaban murid. Hadir (absensi) hanya ada di paket PRO.' },
     { q: 'Berapa harga paket PRO?', price: true },
-    { q: 'Bagaimana cara membayar?', a: 'Pilih paket di /akun/, masukkan ke keranjang, lalu checkout. Transfer Bank Mandiri ke rekening admin Rutusdev Edu sesuai nominal tagihan, kemudian tekan "Saya sudah transfer". Akses sementara 7 hari langsung terbuka sampai admin memverifikasi.' },
+    { q: 'Bagaimana cara membayar?', a: 'Pilih paket di /akun/, masukkan ke keranjang, lalu checkout. Transfer Bank Mandiri ke rekening admin Rutusdev Edu sesuai nominal tagihan, kemudian tekan "Saya sudah transfer". Akses sementara 7 hari terbuka sampai admin memverifikasi, sekali saja sampai ada pembayaran yang disetujui.' },
     { q: 'Aplikasi apa saja yang tersedia?', a: 'Lesson Planner, Quiz Studio, Worksheet Studio, Assessment Studio, Learning Media Studio, dan SADIRA untuk rapor. Semuanya bisa dicoba gratis di /apps/. Hadir untuk absensi kelas tersedia di paket PRO.' }
   ];
   function el(t, c, txt) { var e = d.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
