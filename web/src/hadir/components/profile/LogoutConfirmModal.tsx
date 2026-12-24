@@ -13,7 +13,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
   onCancel,
   onConfirm,
 }) => (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150" role="alertdialog" aria-modal="true" aria-labelledby="keluar-judul">
         <div className="w-full max-w-md bg-white border border-[#e5e0da] rounded-2xl p-6 shadow-xl relative animate-in zoom-in-95 duration-200">
           {/* Header tag */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#fef9c3] border border-[#e5e0da] text-[10px] font-mono font-bold text-slate-900 shadow-sm mb-4">
@@ -21,7 +21,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
             <span>KONFIRMASI LOG OUT</span>
           </div>
 
-          <h3 className="text-xl font-bold text-slate-900 tracking-tight leading-snug">
+          <h3 id="keluar-judul" className="text-xl font-bold text-slate-900 tracking-tight leading-snug">
             Yakin Ingin Keluar dari Sesi Pendidik?
           </h3>
           <p className="text-xs text-slate-600 mt-2 leading-relaxed">
@@ -37,6 +37,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
           <div className="mt-6 flex items-center justify-end gap-3">
             <button
               type="button"
+              data-tutup=""
               onClick={onCancel}
               className="px-4 py-2.5 rounded-2xl bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-800 cursor-pointer"
             >

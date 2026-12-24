@@ -34,10 +34,11 @@ export const JournalFilters: React.FC<JournalFiltersProps> = ({
 }) => (
     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 text-xs">
       <div>
-        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+        <label htmlFor="jurnal-kelas" className="block text-[11px] font-bold text-slate-700 mb-1">
           FILTER KELAS
         </label>
         <select
+          id="jurnal-kelas"
           value={filterClass}
           onChange={(e) => onFilterClassChange(e.target.value)}
           className="w-full px-3 py-1.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold text-slate-900 focus:outline-none"
@@ -52,10 +53,11 @@ export const JournalFilters: React.FC<JournalFiltersProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+        <label htmlFor="jurnal-bulan" className="block text-[11px] font-bold text-slate-700 mb-1">
           BULAN KEGIATAN
         </label>
         <select
+          id="jurnal-bulan"
           value={filterMonth}
           onChange={(e) => onFilterMonthChange(e.target.value)}
           className="w-full px-3 py-1.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold text-slate-900 focus:outline-none"
@@ -68,10 +70,11 @@ export const JournalFilters: React.FC<JournalFiltersProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+        <label htmlFor="jurnal-semester" className="block text-[11px] font-bold text-slate-700 mb-1">
           SEMESTER
         </label>
         <select
+          id="jurnal-semester"
           value={filterSemester}
           onChange={(e) => onFilterSemesterChange(e.target.value)}
           className="w-full px-3 py-1.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold text-slate-900 focus:outline-none"
@@ -84,12 +87,13 @@ export const JournalFilters: React.FC<JournalFiltersProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+        <label htmlFor="jurnal-cari" className="block text-[11px] font-bold text-slate-700 mb-1">
           CARI MATERI TP
         </label>
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
+            id="jurnal-cari"
             type="text"
             placeholder="Kata kunci materi..."
             value={searchQuery}

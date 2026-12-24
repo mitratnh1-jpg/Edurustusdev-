@@ -1,4 +1,5 @@
-import * as XLSX from 'xlsx';
+import type { WorkBook } from 'xlsx';
+import { muatExcel, type PustakaExcel } from '../../../lib/excel';
 import {
   ExcelRawRow,
   ExcelRppRawRow,
@@ -434,6 +435,7 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
  * 2. 'rpp' : Format RPP Terintegrasi (Lengkap dengan CP, ATP, Materi, Metode, Sintaks Pembelajaran, dan Asesmen)
  */
 export async function parseExcelFile(file: File, defaults: DefaultUnggahan = {}): Promise<ParsedExcelResult> {
+  const XLSX = await muatExcel();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
@@ -601,7 +603,7 @@ export function bangunLembarUtama(identity: Partial<SchoolIdentity> | null | und
   ];
 }
 
-function tambahLembarPendamping(wb: XLSX.WorkBook) {
+function tambahLembarPendamping(XLSX: PustakaExcel, wb: WorkBook) {
   const petunjuk: any[][] = [
     ['PETUNJUK PENGISIAN'],
     ['Hanya satu template untuk ATP dan RPP. Kolom bertanda Wajib harus diisi; kolom Opsional boleh kosong.'],
@@ -630,18 +632,19 @@ const namaBerkas = (s: string | undefined): string => (s || '').replace(/[^a-zA-
  * - Belum ada unit: unduh template (kosong, siap diisi).
  * - Sudah ada unit: unduh data Anda dalam format yang sama (bisa diedit lalu diunggah kembali).
  */
-export function unduhExcelTerpadu(
+export async function unduhExcelTerpadu(
   identity: SchoolIdentity,
   modulList: ModulAjarData[] = [],
   atpList?: AlurTujuanPembelajaranItem[]
-): 'template' | 'data' {
+): Promise<'template' | 'data'> {
+  const XLSX = await muatExcel();
   const wb = XLSX.utils.book_new();
   const adaData = modulList.length > 0;
   const rows = adaData ? bangunBarisData(modulList, identity, atpList) : [];
   const ws = XLSX.utils.aoa_to_sheet(bangunLembarUtama(identity, rows));
   ws['!cols'] = RPP_TEMPLATE_WIDTHS.map((wch) => ({ wch }));
   XLSX.utils.book_append_sheet(wb, ws, 'ATP_RPP');
-  tambahLembarPendamping(wb);
+  tambahLembarPendamping(XLSX, wb);
 
   if (adaData) {
     const nama = [namaBerkas(identity.mataPelajaran), namaBerkas(identity.schoolName)].filter(Boolean).join('_');

@@ -71,7 +71,7 @@ function gOn(x,e,f){x.addEventListener(e,f);G.ls.push([x,e,f])}
 function gOff(){G.live=false;G.ls.forEach(function(l){l[0].removeEventListener(l[1],l[2])});G.ls=[];if(G.ov){G.ov.remove();G.ov=null}if(fsEl()){var x=document.exitFullscreen||document.webkitExitFullscreen;if(x)try{x.call(document)}catch(e){}}}
 function gWarn(t,k){var nw=Date.now();if(nw-G.t>1500){G.v++;G[k]++}G.t=nw;persist();if(G.ov)G.ov.remove();var b=h('button',{type:'button',class:'we-btn we-y'},fsEl()||!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)?'Lanjutkan mengerjakan':'Kembali ke layar penuh');
 G.ov=h('div',{class:'we-guard',role:'alertdialog','aria-modal':'true','aria-labelledby':'we-gt'},h('div',{class:'we-card'},h('h2',{id:'we-gt'},'Tetap di lembar kerja'),h('p',{},t),h('p',{class:'we-help'},'Tercatat '+G.v+' kali keluar dari lembar. Catatan ini ikut terkirim ke guru.'),b));
-b.onclick=function(){fsGo().then(function(){if(G.ov){G.ov.remove();G.ov=null}})};document.body.append(G.ov);b.focus()}
+b.onclick=function(){fsGo().then(function(){if(G.ov){G.ov.remove();G.ov=null}})};G.ov.onkeydown=function(e){if(e.key==='Tab'){e.preventDefault();b.focus()}};document.body.append(G.ov);b.focus()}
 function guard(){if(!G.on||G.live)return;G.live=true;
 gOn(document,'visibilitychange',function(){if(document.hidden)gWarn('Anda membuka aplikasi atau tab lain. Selama mengerjakan, tetap di halaman ini.','hid')});
 function fsx(){if(!fsEl()&&!G.ov)gWarn('Anda keluar dari layar penuh. Tekan tombol di bawah untuk kembali.','fs')}

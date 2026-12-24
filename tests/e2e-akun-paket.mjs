@@ -27,4 +27,37 @@ for (const lebar of [1280, 360, 320]) for (const [nama, orders, cap] of [['fungs
   ok(!galat.length, `${nama}, ${lebar} px: tanpa galat ${galat.join('; ')}`);
   await c.close();
 }
+{
+  const gis = `window.google={accounts:{id:{initialize(){},cancel(){},renderButton(el,o){
+    window.__gambar=(window.__gambar||0)+1;
+    el.innerHTML='';
+    const luar=document.createElement('div'),bingkai=document.createElement('iframe');
+    luar.style.cssText='position:relative';
+    bingkai.style.cssText='display:block;position:relative;top:0;left:0;height:44px;width:'+(o.width+20)+'px;border:0;margin:-2px -10px';
+    bingkai.srcdoc='<body style="margin:0"><div style="box-sizing:border-box;margin:2px 10px;height:40px;width:'+o.width+'px;border:1px solid #dadce0;border-radius:4px;font:500 14px sans-serif">Login sebagai Guru</div>';
+    luar.append(bingkai);el.append(luar);
+  }}}};`;
+  const ukur = p => p.evaluate(() => {
+    const f = document.querySelector('.au-gis iframe').getBoundingClientRect(), k = document.querySelector('.au-gis > div').getBoundingClientRect(), i = document.querySelector('#em').getBoundingClientRect();
+    const d = document.querySelector('.au-gis iframe').contentDocument.querySelector('div').getBoundingClientRect();
+    const kiri = f.left + d.left, kanan = f.left + d.right;
+    return { utuh: kiri >= k.left - .5 && kanan <= k.right + .5 && d.right <= f.width + .5, rata: Math.abs((kiri + kanan) / 2 - (i.left + i.right) / 2) <= 1, penuh: Math.abs(d.width - Math.min(400, Math.floor(i.width))) <= 1, luber: document.documentElement.scrollWidth - innerWidth };
+  });
+  const c = await b.newContext({ viewport: { width: 763, height: 1100 }, serviceWorkers: 'block' });
+  await c.route(u => !u.href.startsWith(ORIGIN), r => r.request().url().startsWith('https://accounts.google.com/gsi/client') ? r.fulfill({ contentType: 'text/javascript', body: gis }) : r.fulfill({ body: '' }));
+  const p = await c.newPage();
+  for (const mode of ['masuk', 'daftar']) {
+    await p.setViewportSize({ width: 763, height: 1100 });
+    await p.goto(ORIGIN + '/akun/');
+    await p.waitForSelector('.au-gis iframe');
+    if (mode === 'daftar') { await p.click('.au-ghost'); await p.waitForSelector('#pw2'); await p.waitForSelector('.au-gis iframe'); }
+    for (const w of [763, 1280, 1024, 700, 390, 320]) {
+      await p.setViewportSize({ width: w, height: 900 });
+      await p.waitForTimeout(500);
+      const x = await ukur(p);
+      ok(x.utuh && x.rata && x.penuh && x.luber <= 0, `Tombol Google utuh dan rata (${mode}, ${w} px) ${JSON.stringify(x)}`);
+    }
+  }
+  await c.close();
+}
 await selesai(b);

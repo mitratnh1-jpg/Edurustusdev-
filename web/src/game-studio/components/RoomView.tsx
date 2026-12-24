@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import * as XLSX from 'xlsx';
 import { Copy, Download, Play, Plus, Square, UserX, Users } from 'lucide-react';
 import { tglPendek } from '../../lib/tanggal';
+import { muatExcel } from '../../lib/excel';
+import { pesanBerkas } from '../../lib/berkas';
 import { GENRE_CATALOG } from '../templates';
 import { resolveGenre } from '../contentAdapter';
 import type { AppMode, ClassQuota, GameRecord, RoomRecord } from '../types';
@@ -48,6 +49,7 @@ export function RoomView({
   const [activeCode, setActiveCode] = useState(rooms[0]?.code || '');
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState('');
+  const [galatExcel, setGalatExcel] = useState('');
 
   const activeRoom = rooms.find(r => r.code === activeCode) || rooms[0] || null;
   const canShareFullCode = Boolean(activeRoom && /^[A-HJ-NP-Z2-9]{8}$/.test(activeRoom.code));
@@ -74,7 +76,8 @@ export function RoomView({
     }).catch(() => undefined);
   }
 
-  function exportRoomExcel(room: RoomRecord) {
+  async function exportRoomExcel(room: RoomRecord) {
+    setGalatExcel('');
     const rows = room.participants
       .filter(p => p.status !== 'kicked')
       .sort((a, b) => b.score - a.score)
@@ -89,6 +92,8 @@ export function RoomView({
         Salah: p.wrongCount,
         Bintang: p.starsCollected,
       }));
+    const XLSX = await muatExcel().catch((e: unknown) => { setGalatExcel(pesanBerkas(e, 'Excel belum terunduh. Coba lagi.')); return null; });
+    if (!XLSX) return;
     const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Belum ada murid bergabung.' }]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Rekap Ruang');
@@ -301,6 +306,7 @@ export function RoomView({
                 </button>
               )}
             </div>
+            {galatExcel && <p role="alert" className="mt-2 text-sm text-rose-800">{galatExcel}</p>}
           </div>
 
           <div className="lg:col-span-2 min-w-0 gs-card p-5 space-y-4">

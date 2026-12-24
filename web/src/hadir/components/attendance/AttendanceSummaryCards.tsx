@@ -65,7 +65,7 @@ export const AttendanceSummaryCards: React.FC<AttendanceSummaryCardsProps> = ({
         <button
           type="button"
           onClick={onCopyReport}
-          className="px-3 py-1.5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          className="px-3 py-1.5 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           title="Kirim rekap presensi pertemuan ini lewat WhatsApp"
         >
           <Send className="w-3.5 h-3.5" aria-hidden="true" />

@@ -23,7 +23,7 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({ activeCl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true" aria-labelledby="atur-nilai-judul">
       <div className="bg-white w-full max-w-xl rounded-2xl border border-[#e5e0da] shadow-xl flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="p-4 sm:p-5 bg-white border-b border-[#e5e0da] flex items-center justify-between">
@@ -32,7 +32,7 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({ activeCl
               <Sliders className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+              <h2 id="atur-nilai-judul" className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 Atur Kolom TP & Bobot Penilaian
               </h2>
               <p className="text-xs text-slate-600 font-medium">
@@ -147,7 +147,7 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({ activeCl
             type="button"
             onClick={terapkan}
             disabled={sibuk || !kkmBenar}
-            className="disabled:opacity-60 px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
+            className="disabled:opacity-60 px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
           >
             {sibuk ? 'Menyimpan...' : 'Simpan & Terapkan'}
           </button>

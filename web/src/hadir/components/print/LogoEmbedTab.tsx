@@ -51,7 +51,7 @@ export const LogoEmbedTab: React.FC<LogoEmbedTabProps> = ({ formData, parsedLogo
       <div className="space-y-3 min-w-0">
         <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => pilih(e.target.files?.[0])} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => ref.current?.click()} className="px-3.5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => ref.current?.click()} className="px-3.5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60">
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />{busy ? 'Mengunggah…' : url ? 'Ganti logo' : 'Unggah logo'}
           </button>
           {url && (

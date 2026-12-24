@@ -804,7 +804,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         {printTarget && createPortal(paperSheet, printTarget)}
 
         {/* Live On-Screen Modal Preview (hidden when printing) */}
-        <div className="print-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150 no-print">
+        <div className="print-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150 no-print" role="dialog" aria-modal="true" aria-labelledby="cetak-judul">
           <div className="print-modal-dialog bg-white rounded-2xl max-w-4xl w-full max-h-[95vh] flex flex-col shadow-xl border border-[#e5e0da] overflow-hidden my-auto no-print">
             {/* Modal Header */}
             <div className="p-4 bg-[#f4f1ee] border-b border-[#e5e0da] flex items-center justify-between no-print">
@@ -813,7 +813,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   📄
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">
+                  <h3 id="cetak-judul" className="text-base font-black text-slate-900">
                     Kertas Dokumen Siap Cetak (Formal A4 Putih Bersih)
                   </h3>
                   <p className="text-xs text-slate-600 font-medium">
@@ -836,6 +836,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     onClick={onClose}
                     className="p-2 rounded-2xl bg-[#fee2e2] hover:bg-[#fca5a5] text-rose-950 border-2 border-slate-900 shadow-[2px_2px_0px_#1e293b] cursor-pointer"
                     title="Tutup Pratinjau"
+                    aria-label="Tutup pratinjau"
                   >
                     <X className="w-4 h-4" />
                   </button>

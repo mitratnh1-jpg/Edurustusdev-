@@ -9,11 +9,13 @@ export const GuidelineModal: React.FC<GuidelineModalProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print" role="dialog" aria-modal="true" aria-labelledby="pedoman-judul">
       <div className="bg-[#FFFDF7] neo-box-lg max-w-3xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 relative">
         <div className="keluar-lekat">
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Tutup"
           className="tombol-keluar"
         >
           <X className="w-5 h-5" />
@@ -25,7 +27,7 @@ export const GuidelineModal: React.FC<GuidelineModalProps> = ({ isOpen, onClose 
             <BookOpen className="w-5 h-5 text-black" />
           </div>
           <div>
-            <h3 className="font-display font-black text-xl text-neutral-900">
+            <h3 id="pedoman-judul" className="font-display font-black text-xl text-neutral-900">
               Landasan Regulasi & Pendekatan Pedagogis
             </h3>
             <p className="text-xs text-neutral-600">

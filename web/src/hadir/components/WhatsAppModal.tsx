@@ -167,7 +167,7 @@ ${schoolName}`;
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true" aria-labelledby="wa-judul">
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl border border-[#e5e0da] overflow-hidden">
         {/* Header - Vintage Postmodern Neobrutalist */}
         <div className="p-4 sm:p-5 bg-[#f4f1ee] border-b border-[#e5e0da] flex items-center justify-between">
@@ -177,7 +177,7 @@ ${schoolName}`;
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                <h3 id="wa-judul" className="text-base sm:text-lg font-bold text-slate-900">
                   Notifikasi WhatsApp Orang Tua
                 </h3>
                 <span className="text-[10px] bg-[#dcfce7] border border-[#e5e0da] text-slate-900 px-2 py-0.2 rounded-full font-mono font-bold shadow-sm">
@@ -282,7 +282,7 @@ ${schoolName}`;
               onClick={handleSendWA}
               disabled={tahan}
               type="button"
-              className="px-4 py-2.5 rounded-2xl bg-[#16a34a] hover:bg-[#15803d] text-sm font-bold text-white flex items-center gap-1.5 cursor-pointer disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed"
+              className="px-4 py-2.5 rounded-2xl bg-[#15803d] hover:bg-[#166534] text-sm font-bold text-white flex items-center gap-1.5 cursor-pointer disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Kirim WA</span>

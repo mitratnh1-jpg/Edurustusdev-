@@ -93,7 +93,7 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
         {onOpenClassManagement && (
           <button
             onClick={onOpenClassManagement}
-            className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-xs text-white cursor-pointer inline-flex items-center gap-2"
+            className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm font-bold text-xs text-white cursor-pointer inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>+ Buat Rombel Pertama</span>
@@ -182,7 +182,7 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
                   return (
                     <th key={i} className="py-2.5 px-2 w-16 text-center border-l border-slate-200" title={label}>
                       <div>F-{tpNum}</div>
-                      <div className="text-[9px] text-slate-500 font-mono truncate max-w-[60px] mx-auto">
+                      <div className="text-[9px] text-slate-600 font-mono truncate max-w-[60px] mx-auto">
                         {label}
                       </div>
                     </th>
@@ -211,7 +211,7 @@ export const GradebookView: React.FC<GradebookViewProps> = ({
             <tbody className="divide-y-2 divide-slate-100">
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={formatifColumns + 8} className="py-10 text-center text-slate-500 font-bold bg-[#f4f1ee]/30">
+                  <td colSpan={formatifColumns + 8} className="py-10 text-center text-slate-600 font-bold bg-[#f4f1ee]/30">
                     <p className="text-sm text-slate-700 font-bold">
                       {searchQuery ? 'Tidak ada murid yang sesuai pencarian' : 'Belum Ada Murid Terdaftar di Kelas Ini'}
                     </p>

@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { App } from './App';
 import { isApp } from '../lib/appMode';
+import { pasangFokusDialog } from '../lib/fokusDialog';
+
+pasangFokusDialog({ escape: false });
 
 const root = document.getElementById('root');
 if (isApp()) {

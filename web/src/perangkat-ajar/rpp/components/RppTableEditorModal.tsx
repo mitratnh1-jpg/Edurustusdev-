@@ -310,7 +310,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs no-print overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs no-print overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="editor-rpp-judul">
       <div className="bg-[#FFFDF7] neo-box-lg max-w-6xl w-full h-[94dvh] flex flex-col relative animate-in fade-in zoom-in-95 duration-150 border-[3px] border-black shadow-[8px_8px_0px_#000]">
         
         {/* Top Header */}
@@ -320,7 +320,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
               <Table className="w-5 h-5 text-black" />
             </div>
             <div>
-              <h3 className="font-display font-black text-lg sm:text-xl text-neutral-900 leading-tight">
+              <h3 id="editor-rpp-judul" className="font-display font-black text-lg sm:text-xl text-neutral-900 leading-tight">
                 Editor Input Tabel RPP & Lampiran (Foto)
               </h3>
               <p className="text-xs text-neutral-700">
@@ -340,6 +340,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
             <button
               onClick={tutup}
               className="tombol-keluar"
+              aria-label="Tutup"
               title="Tutup"
             >
               <X className="w-5 h-5" />

@@ -196,7 +196,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         {onOpenClassManagement && (
           <button
             onClick={onOpenClassManagement}
-            className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-xs text-white cursor-pointer inline-flex items-center gap-2"
+            className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm font-bold text-xs text-white cursor-pointer inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>+ Buat Rombel Pertama</span>
@@ -221,7 +221,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         </p>
         <button
           onClick={() => setIsCreateModalOpen(true)}
-          className="px-5 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] text-white font-bold text-xs border border-[#e5e0da] shadow-sm cursor-pointer inline-flex items-center gap-2 transition-all"
+          className="px-5 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] text-white font-bold text-xs border border-[#e5e0da] shadow-sm cursor-pointer inline-flex items-center gap-2 transition-all"
         >
           <Plus className="w-4 h-4" />
           <span>Buat Pertemuan Pertama & Agenda</span>

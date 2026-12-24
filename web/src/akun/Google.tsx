@@ -42,6 +42,8 @@ export function GoogleButton({ clientId, text, onToken, onFail }: { clientId: st
 
   useEffect(() => {
     let live = true;
+    let tunda = 0;
+    let pantau: ResizeObserver | null = null;
     (async () => {
       try {
         const g = await load();
@@ -57,14 +59,24 @@ export function GoogleButton({ clientId, text, onToken, onFail }: { clientId: st
           use_fedcm_for_button: true,
           callback: (r: { credential?: string }) => r.credential ? cb.current.onToken(r.credential, raw) : cb.current.onFail(),
         });
-        const w = Math.max(200, Math.min(400, Math.floor(box.current.clientWidth || 320)));
-        g.accounts.id.renderButton(box.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular', text, logo_alignment: 'center', width: w, locale: 'id' });
+        const el = box.current;
+        let lebar = 0;
+        const gambar = () => {
+          const w = Math.max(200, Math.min(400, Math.floor(el.clientWidth || 320)));
+          if (!live || w === lebar) return;
+          lebar = w;
+          el.replaceChildren();
+          g.accounts.id.renderButton(el, { type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular', text, logo_alignment: 'center', width: w, locale: 'id' });
+        };
+        gambar();
+        pantau = new ResizeObserver(() => { clearTimeout(tunda); tunda = window.setTimeout(gambar, 150); });
+        pantau.observe(el);
         setReady(true);
       } catch {
         if (live) cb.current.onFail();
       }
     })();
-    return () => { live = false; window.google?.accounts?.id?.cancel(); };
+    return () => { live = false; clearTimeout(tunda); pantau?.disconnect(); window.google?.accounts?.id?.cancel(); };
   }, [clientId, text]);
 
   return <div className="au-gis" aria-busy={!ready}><div ref={box} /></div>;
