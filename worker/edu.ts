@@ -1,4 +1,4 @@
-import { type Env, type Row, json, clip, clientIp, nowIso, missBlocked, noteMiss, esc } from './util';
+import { type Env, type Row, json, clip, clientIp, nowIso, missBlocked, noteMiss, esc, readBytes, readText } from './util';
 import { APP_HOST, okOrigin } from './app-host';
 import { bingkai, sisipDraf } from './draf-murid';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
@@ -296,8 +296,8 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (!canApp(e, app)) return need(e, app);
       const len = Number(req.headers.get('Content-Length') || 0);
       if (len > MAX_DOC) return bad('Cadangan terlalu besar (maks. 1,5 MB setelah dipadatkan). Kurangi gambar yang disisipkan langsung.', 413);
-      const body = await req.arrayBuffer();
-      if (!body.byteLength || body.byteLength > MAX_DOC) return bad('Cadangan kosong atau terlalu besar (maks. 1,5 MB setelah dipadatkan).', 413);
+      const body = await readBytes(req, MAX_DOC);
+      if (!body?.byteLength) return bad('Cadangan kosong atau terlalu besar (maks. 1,5 MB setelah dipadatkan).', 413);
       const b = new Uint8Array(body, 0, 2); if (b[0] !== 0x1f || b[1] !== 0x8b) return bad('Format cadangan tidak dikenal.');
       let title = ''; try { title = clip(decodeURIComponent(req.headers.get('X-Title') || ''), 80); } catch { title = ''; }
       const base = Number(req.headers.get('X-Base-Version') || 0), force = req.headers.get('X-Force') === '1';
@@ -335,8 +335,8 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (!ext) return bad('Jenis berkas tidak didukung. Pakai PNG, JPG, WEBP, GIF, PDF, atau MP3.', 415);
       const img = type.startsWith('image/'), lim = img ? MAX_IMG : MAX_FILE, limTxt = img ? 'gambar maks. 750 KB setelah dikompres' : 'maks. 5 MB';
       if (Number(req.headers.get('Content-Length') || 0) > lim) return bad(`Berkas terlalu besar (${limTxt}).`, 413);
-      const body = await req.arrayBuffer();
-      if (!body.byteLength || body.byteLength > lim) return bad(`Berkas kosong atau terlalu besar (${limTxt}).`, 413);
+      const body = await readBytes(req, lim);
+      if (!body?.byteLength) return bad(`Berkas kosong atau terlalu besar (${limTxt}).`, 413);
       const sn = sniff(new Uint8Array(body, 0, Math.min(body.byteLength, 65536)), type);
       if (!sn.ok) return bad('Isi berkas tidak sesuai jenisnya.', 415);
       if (img && (!sn.w || !sn.h || sn.w > MAX_PX || sn.h > MAX_PX)) return bad(`Ukuran gambar maks. ${MAX_PX} piksel per sisi. Unggah lewat halaman Akun agar dikompres otomatis.`, 413);
@@ -445,23 +445,8 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
   return json({ error: 'notfound' }, 404);
 }
 
-async function readText(req: Request, max: number): Promise<string | null> {
-  if (Number(req.headers.get('Content-Length') || 0) > max) return null;
-  if (!req.body) return '';
-  const rd = req.body.getReader(), dec = new TextDecoder();
-  let n = 0, out = '';
-  for (;;) {
-    const { done, value } = await rd.read();
-    if (done) break;
-    n += value.byteLength;
-    if (n > max) { await rd.cancel().catch(() => undefined); return null; }
-    out += dec.decode(value, { stream: true });
-  }
-  return out + dec.decode();
-}
-
 async function readJson(req: Request, max: number): Promise<Row | null> {
-  const t = await req.text(); if (!t || t.length > max) return null;
+  const t = await readText(req, max * 3); if (!t || t.length > max) return null;
   try { const d = JSON.parse(t); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; }
 }
 
@@ -982,6 +967,8 @@ export async function purgeUser(env: Env, uid: string, origin?: string): Promise
   } catch (e) {
     if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
   }
+  try { await env.DB.prepare('DELETE FROM edu_game_class_credits WHERE uid = ?').bind(uid).run(); }
+  catch (e) { if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e; }
 }
 
 const BAN_LAMA = '876000h', KUNCI_GAGAL = 'Layanan masuk belum bisa dihubungi, jadi belum ada yang diubah. Coba lagi beberapa saat.';
@@ -1100,8 +1087,8 @@ async function pages(req: Request, env: Env, ctx: ExecutionContext, uid: string,
     if (!canApp(e, app)) return need(e, app);
     if ((req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase() !== 'text/html') return bad('Isi harus berupa HTML.', 415);
     if (Number(req.headers.get('Content-Length') || 0) > MAX_PAGE) return bad('Lembar terlalu besar (maks. 5 MB). Kecilkan atau kurangi gambar.', 413);
-    const body = await req.arrayBuffer();
-    if (!body.byteLength || body.byteLength > MAX_PAGE) return bad('Lembar kosong atau terlalu besar (maks. 5 MB).', 413);
+    const body = await readBytes(req, MAX_PAGE);
+    if (!body?.byteLength) return bad('Lembar kosong atau terlalu besar (maks. 5 MB).', 413);
     const head = new TextDecoder().decode(new Uint8Array(body, 0, Math.min(body.byteLength, 2048))).trimStart().toLowerCase();
     if (!/<!doctype html|<html[\s>]/.test(head)) return bad('Isi bukan dokumen HTML.', 415);
     let title = ''; try { title = clip(decodeURIComponent(req.headers.get('X-Title') || ''), 120); } catch { title = ''; }

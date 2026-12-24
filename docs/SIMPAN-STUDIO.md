@@ -32,6 +32,18 @@ Soal dan baris Data Master berpasangan lewat nomor. Menghapus satu nomor menghap
 
 Isi editor dicatat selama guru mengetik, jadi **Pratinjau** tidak mengosongkannya. Meninggalkan editor (Batal, Kembali, pindah tab, tombol kembali peramban, tutup halaman) bertanya dulu bila ada perubahan. Draf ini belum disimpan permanen; guru tetap harus menekan Simpan Game. Panel pembuka permainan punya tombol **Keluar dari permainan**.
 
+## Naskah terpisah per akun
+
+Berlaku di `/akun/`, pintu semua studio PRO (`web/src/akun/naskah.ts`).
+
+- Naskah studio di perangkat punya pemilik (`edu.naskah.pemilik`). Naskah lama yang belum bertanda menjadi milik akun pertama yang masuk.
+- Saat akun lain masuk di peramban yang sama, naskah, tautan murid, dan bank soal pemilik sebelumnya dipindahkan ke lemari `edu-naskah-akun` (IndexedDB). Isinya kembali saat pemiliknya masuk lagi.
+- Pemindahan yang terputus dilanjutkan pada pembukaan berikutnya. Isi lemari baru dihapus sesudah naskah terpasang kembali.
+- Bila peramban menolak pemindahan, studio tidak dibuka dan guru diberi tombol **Coba lagi**.
+- **Keluar** menawarkan dua pilihan bila ada naskah: simpan di perangkat ini, atau hapus (untuk komputer bersama). Data Hadir dan cadangan cloud tidak ikut terhapus.
+- Bila akun keluar tanpa menghapus, naskahnya masih bisa dibuka lewat versi Free di peramban itu sampai akun lain masuk.
+- Kunci simpan baru di studio harus ditambahkan ke `AWALAN` atau `BASIS` di `naskah.ts`.
+
 ## Uji
 
-`npm run test:suntingan` (penggabungan RPP) dan `npm run test:simpan:e2e` (peramban).
+`npm run test:suntingan` (penggabungan RPP) dan `npm run test:simpan:e2e` (peramban). Naskah per akun: `node tests/e2e-naskah-akun.mjs` (bagian dari `npm run test:akun:e2e`).

@@ -441,6 +441,14 @@ Uji: `npm run test:notif` (Worker) dan `supabase/tests/edu_notif_otomatis.sql` (
 - Uji: `npm run test:sql` (`supabase/tests/edu_perbaikan_tagihan.sql`) dan `npm run test:akun:e2e`.
 - Mundur: jalankan ulang definisi `edu.order_json`, `edu.plans_json`, dan `hadir_student_limit` dari migrasi sebelumnya. Tidak ada data yang diubah.
 
+## Ketahanan saat database cloud terganggu
+
+- Token guru tetap diperiksa. Bila daftar kunci belum termuat, server menjawab 503 (coba lagi), bukan 401, sehingga guru tidak tampak keluar.
+- Paket yang terakhir diketahui tetap dipakai: paket berbayar sampai 24 jam, lainnya sampai 1 jam. Sesudahnya server menjawab 503.
+- Cadangan cloud, percobaan kuis, dan sesi Interaksi Kelas memeriksa batas di dalam perintah tulisnya. Dua perangkat yang menyimpan bersamaan: satu berhasil, yang lain diberi tahu ada versi lebih baru.
+- Peta situs menjawab 503 dengan `Retry-After` bila database tidak tersedia.
+- Uji: `npm run test:ketahanan`.
+
 ## Panel Kesehatan server
 
 - `GET /api/admin/edu/health` (`worker/health.ts`), tampil di bagian atas laporan Edu PRO (`web/src/admin/EduHealth.tsx`).

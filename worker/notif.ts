@@ -1,4 +1,4 @@
-import { type Env, type Row, json, nowIso, originOf, isLocal } from './util';
+import { type Env, type Row, json, nowIso, originOf, isLocal, readText } from './util';
 import { sadiraCall, sadiraConfig } from './sadira-admin';
 
 export const NOTIF_KINDS = ['signup', 'order_new', 'order_submitted', 'order_paid', 'play_purchase', 'sadira_register', 'sadira_payment', 'sub_ended', 'health'] as const;
@@ -79,8 +79,8 @@ export async function handleNotifyHook(req: Request, env: Env, ctx: ExecutionCon
   if (!eq(String(req.headers.get('X-Notify-Key') || ''), secret)) return json({ error: 'unauthorized' }, 401);
   if (env.RATE_LIMITER_PULSE && !(await env.RATE_LIMITER_PULSE.limit({ key: 'notify' })).success) return json({ error: 'rate' }, 429, { 'Retry-After': '60' });
   if (Number(req.headers.get('Content-Length') || 0) > MAX_HOOK) return json({ error: 'size' }, 413);
-  const t = await req.text();
-  if (t.length > MAX_HOOK) return json({ error: 'size' }, 413);
+  const t = await readText(req, MAX_HOOK * 3);
+  if (t === null || t.length > MAX_HOOK) return json({ error: 'size' }, 413);
   let d: unknown; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
   const item = cleanItem(d);
   if (!item) return json({ error: 'invalid' }, 400);

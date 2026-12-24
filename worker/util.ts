@@ -32,6 +32,28 @@ export const fmtDate = (iso: string | null | undefined): string => {
 export const PAGE_RE = /^(?:[1-9]\d{0,2}|1000)$/;
 export const pageNum = (v: string | null): number | null => (v === null ? 1 : PAGE_RE.test(v) ? Number(v) : null);
 
+export async function readBytes(req: Request, max: number): Promise<ArrayBuffer | null> {
+  if (Number(req.headers.get('Content-Length') || 0) > max) return null;
+  if (!req.body) return new ArrayBuffer(0);
+  const rd = req.body.getReader(), parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { await rd.cancel().catch(() => undefined); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.byteLength; }
+  return out.buffer;
+}
+export async function readText(req: Request, max: number): Promise<string | null> {
+  const b = await readBytes(req, max);
+  return b && new TextDecoder().decode(b);
+}
+
 const blocked = new Map<string, number>();
 const MISS_BLOCK_MS = 60_000;
 export const missBlocked = (req: Request): boolean => {

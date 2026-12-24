@@ -1,4 +1,4 @@
-import { clientIp, json, missBlocked, missResponse, noteMiss, type Env, type Row } from './util';
+import { clientIp, json, missBlocked, missResponse, noteMiss, type Env, type Row, readText } from './util';
 import type { Ent } from './edu';
 
 export type LiveQ = { id: string; t: 'j' | 'b' | 'c' | 'p'; x: string; o: string[]; m: 0 | 1; k: number[]; g: 'b' | 'l'; s?: 0 | 1; l?: string[]; kj?: string; ni?: 0 | 1 };
@@ -560,7 +560,7 @@ const tolak = (detail: string, s = 400) => json({ error: 'invalid', detail }, s)
 const ID_RE = /^[a-z0-9]{20}$/;
 
 async function bacaJson(req: Request, max: number): Promise<Row | null> {
-  const t = await req.text();
+  const t = await readText(req, max * 3);
   if (!t || t.length > max) return null;
   try { const d = JSON.parse(t); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; }
 }

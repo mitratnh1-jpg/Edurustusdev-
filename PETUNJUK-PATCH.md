@@ -2,6 +2,17 @@
 
 ## Ringkasan
 
+- **Kelas langsung, ruang game, server, dan komputer bersama.**
+  - **Interaksi Kelas:** guru bisa mengunci kelas dan mengeluarkan peserta. Sambungan asing tidak lagi menghabiskan kursi, dan ringkasan yang gagal disimpan dicoba lagi.
+  - **Ruang game:** tetap bisa dibagikan, dimulai, dan ditutup setelah halaman dimuat ulang. Tampilan di HP tidak lagi terpotong. Kuota dihitung saat murid mulai bermain.
+  - **Komputer bersama:** naskah studio dipisahkan per akun. Saat Keluar, guru bisa menghapus naskah dari perangkat.
+  - **Pustaka:** lembar detail kini tampil lengkap dengan latar dan tombol tutup merah.
+  - **Server:** gangguan database cloud tidak membuat guru tampak keluar atau kehilangan PRO. Batas paket tidak terlewati oleh permintaan bersamaan.
+  - **Hapus akun:** dilaporkan berhasil hanya bila karya pustaka, jatah sesi, dan catatan kegiatan ikut terhapus.
+  - **Hadir:** memilih menu saat panduan awal kini dijelaskan alasannya.
+  - **Kiriman besar:** ditolak sebelum seluruh isinya dibaca server.
+  - **Panel admin:** draf artikel tidak hilang, dan dua admin tidak saling menimpa.
+  - Tanpa migrasi baru dan tanpa dependensi baru. **Deploy:** Worker dan web bersamaan. Dokumen: `docs/INTERAKSI-KELAS.md`, `docs/GAME-STUDIO.md`, `docs/SIMPAN-STUDIO.md`, `docs/EDU-PRO.md`, `docs/EDITOR-KONTEN.md`. Uji: `npm run test:live`, `test:game`, `test:ketahanan`, `test:akun:e2e`, `test:admin:e2e`.
 - **Hadir: isian guru tidak hilang dan angkanya sesuai data.**
   - **Formulir:** pertemuan, jurnal, murid, kas, kelas, nilai, dan profil tetap terbuka bila gagal disimpan.
   - **Jurnal:** agenda otomatis tidak kembar dan tidak menimpa tulisan guru. Saringan bulan bekerja, dan yang dicetak sama dengan yang tampil.

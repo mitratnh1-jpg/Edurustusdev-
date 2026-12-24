@@ -1,4 +1,5 @@
 @import "tailwindcss" source("./");
+@source "../perangkat-ajar/workflow/FloatingSheet.tsx";
 
 @theme {
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -98,3 +99,9 @@ html.edu-app .au-auth.swap .au-side, html.edu-app .au-auth.swap .au-form { anima
 .rt-tabnav-fit .rt-tabnav-arrow { display: none; }
 
 @media (pointer: coarse) { .rt-btn.rt-btn-sm { min-height: 40px; } }
+
+.neo-shadow {
+  box-shadow: 3px 3px 0px #1c1917;
+}
+.tombol-keluar{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;border:2px solid #000!important;background:#dc2626!important;color:#fff!important;box-shadow:2px 2px 0 #000;cursor:pointer}
+.tombol-keluar:hover,.tombol-keluar:active{background:#b91c1c!important}

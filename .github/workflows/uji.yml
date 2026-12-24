@@ -50,4 +50,5 @@ jobs:
       - run: npm run test:simpan:e2e
       - run: npm run test:tautan:e2e
       - run: npm run test:akun:e2e
+      - run: npm run test:admin:e2e
       - run: npm run test:pulih

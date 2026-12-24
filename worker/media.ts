@@ -1,4 +1,4 @@
-import { type Env, type Row, json, uuid, clip, nowIso } from './util';
+import { type Env, type Row, json, uuid, clip, nowIso, readBytes } from './util';
 import { MEDIA_KEY_RE } from '../shared/md';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -50,8 +50,8 @@ export async function uploadMedia(req: Request, env: Env, email: string): Promis
   const q = new URL(req.url).searchParams;
   const len = Number(req.headers.get('Content-Length') || 0);
   if (len > MAX_BYTES) return json({ error: 'size', detail: 'Maksimal 5 MB.' }, 413);
-  const buf = new Uint8Array(await req.arrayBuffer());
-  if (!buf.length || buf.length > MAX_BYTES) return json({ error: 'size', detail: 'Ukuran berkas harus 1 byte–5 MB.' }, 413);
+  const isi = await readBytes(req, MAX_BYTES), buf = new Uint8Array(isi || new ArrayBuffer(0));
+  if (!buf.length) return json({ error: 'size', detail: 'Ukuran berkas harus 1 byte–5 MB.' }, 413);
   const kind = sniff(buf, (q.get('ext') || '').toLowerCase());
   if (!kind) return json({ error: 'type', detail: 'Hanya PNG, JPG, WebP, GIF, PDF, DOCX, PPTX, atau XLSX.' }, 415);
   if (kind.image && kind.mime !== 'image/gif') {

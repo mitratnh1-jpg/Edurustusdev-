@@ -135,4 +135,13 @@ const isiProfil = async p => {
   ok(db.teaching_schedules.every(x => x.hari === 2) && !db.teaching_schedules.some(x => x.id === '44444444-4444-4444-8444-444444444441'), 'ganti jadwal dicoba lagi: hanya jadwal baru yang tersisa');
   await c.close();
 }
+{
+  const { c, p, galat } = await guru(b, { lebar: 320, tinggi: 700, db: { classes: [], students: [] } });
+  await bukaTab(p, /Buku nilai|Nilai/);
+  await p.getByText('Selesaikan langkah awal dulu').first().waitFor({ timeout: 5000 });
+  ok(await p.getByText('Menu ini terbuka sesudahnya', { exact: false }).first().isVisible() && await p.locator('#setup-judul').isVisible(), 'panduan awal: memilih menu dijelaskan alasannya, bukan diam');
+  if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO + '/panduan-awal.png' });
+  ok(galat.length === 0, 'panduan awal: tanpa galat ' + galat.join('; '));
+  await c.close();
+}
 await selesai(b);

@@ -1,6 +1,6 @@
 // API admin (/api/admin/*). Setiap permintaan: JWT Cloudflare Access diverifikasi di Worker (fail-closed) → otorisasi peran → validasi → D1/R2.
 import { verifyAccessRequest } from './access';
-import { type Env, type Row, json, uuid, nowIso, clip, originOf, clientIp, isLocal, pageNum } from './util';
+import { type Env, type Row, json, uuid, nowIso, clip, originOf, clientIp, isLocal, pageNum, readText } from './util';
 import { ENT, ENTITIES, SETTINGS, STATUSES, EDITOR_STATUSES, type Entity, type Field } from '../shared/entities';
 import { SLUG_RE, MEDIA_KEY_RE } from '../shared/md';
 import { uploadMedia, mediaInUse } from './media';
@@ -32,7 +32,7 @@ export async function authenticate(req: Request, env: Env): Promise<Admin | null
 const bad = (detail: string, status = 400) => json({ error: 'invalid', detail }, status);
 async function body(req: Request, max = 400_000): Promise<Row | null> {
   if (Number(req.headers.get('Content-Length') || 0) > max) return null;
-  const t = await req.text(); if (t.length > max) return null;
+  const t = await readText(req, max * 3); if (t === null || t.length > max) return null;
   try { const d = JSON.parse(t); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; }
 }
 async function log(env: Env, email: string, action: string, type: string, id: string | null, meta?: unknown) {

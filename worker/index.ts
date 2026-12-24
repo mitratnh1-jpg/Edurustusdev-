@@ -1,5 +1,5 @@
 // Rutusdev Edu — satu Worker: routing, SSR publik, API admin, media R2, SEO. Pola mengikuti Rutusmaps (Access JWT di Worker, D1, R2).
-import { type Env, json, originOf, clientIp, nowIso, PAGE_RE } from './util';
+import { type Env, json, originOf, clientIp, nowIso, PAGE_RE, readText } from './util';
 import { authenticate, handleAdmin } from './admin';
 import { renderPublic, bump } from './public';
 import { serveMedia } from './media';
@@ -53,7 +53,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p === '/api/public/event' && m === 'POST') { // analitik agregat tanpa PII; hanya nama peristiwa dari allowlist
     if (!okOrigin(env, req, req.headers.get('Origin'))) return json({ error: 'origin' }, 403);
     if (env.RATE_LIMITER_EVENT && !(await env.RATE_LIMITER_EVENT.limit({ key: clientIp(req) })).success) return json({ error: 'rate' }, 429);
-    const t = await req.text(); if (t.length > 300) return json({ error: 'size' }, 413);
+    const t = await readText(req, 900); if (t === null || t.length > 300) return json({ error: 'size' }, 413);
     let d: any; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
     const name = String(d?.name || ''), ref = String(d?.ref || '');
     if (!(EVENT_NAMES as readonly string[]).includes(name) || !/^[a-z0-9-]{0,80}$/.test(ref)) return json({ error: 'invalid' }, 400);

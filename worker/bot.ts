@@ -1,4 +1,4 @@
-import { type Env, json, originOf, clientIp } from './util';
+import { type Env, json, originOf, clientIp, readText } from './util';
 import { plans } from './edu';
 
 const MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
@@ -41,7 +41,7 @@ export async function handleBot(req: Request, env: Env, ctx: ExecutionContext): 
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if (req.headers.get('Origin') !== originOf(env, req)) return json({ error: 'origin' }, 403);
   if (!(req.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) return json({ error: 'type' }, 415);
-  const t = await req.text(); if (t.length > 4000) return json({ error: 'size' }, 413);
+  const t = await readText(req, 12_000); if (t === null || t.length > 4000) return json({ error: 'size' }, 413);
   let d: { q?: unknown; h?: unknown }; try { d = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
   const q = clean(d?.q, 400);
   if (q.length < 2) return json({ error: 'invalid', detail: 'Tulis pertanyaan minimal 2 huruf.' }, 400);

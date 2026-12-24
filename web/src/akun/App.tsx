@@ -11,6 +11,7 @@ import { APP_NOTE, isApp } from '../lib/appMode';
 import { Kuota } from './Kuota';
 import { TabNav } from './TabNav';
 import { Batas } from './Batas';
+import { adaNaskah, hapusNaskah, siapkanNaskah } from './naskah';
 const PlayBilling = lazy(() => import('./PlayBilling').then(m => ({ default: m.PlayBilling })));
 
 const Paket = lazy(() => import('./Paket'));
@@ -19,6 +20,7 @@ const Cadangan = lazy(() => import('./Cadangan'));
 const Pengumpul = lazy(() => import('./Pengumpul'));
 const Berkas = lazy(() => import('./Berkas'));
 const Pustaka = lazy(() => import('./Pustaka'));
+const Keluar = lazy(() => import('./Keluar'));
 const HapusAkun = lazy(() => import('./HapusAkun'));
 const AkunTerhapus = lazy(() => import('./HapusAkun').then(m => ({ default: m.AkunTerhapus })));
 
@@ -65,6 +67,8 @@ export default function App() {
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(false);
   const [tutup, setTutup] = useState('');
+  const [naskah, setNaskah] = useState({ uid: '', beres: false });
+  const [tanyaKeluar, setTanyaKeluar] = useState(false);
   const cart = useCart();
   const urlErr = new URLSearchParams(window.location.search).get('error_description') || new URLSearchParams(window.location.hash.slice(1)).get('error_description') || '';
 
@@ -90,6 +94,10 @@ export default function App() {
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   }, []);
   useEffect(() => { if (session) reload(); else { setMe(null); setCloud(null); } }, [session?.user.id, reload]);
+
+  const uid = session?.user.id || '';
+  const pisahkan = useCallback((id: string) => { setNaskah({ uid: '', beres: false }); siapkanNaskah(id).then(beres => setNaskah({ uid: id, beres })); }, []);
+  useEffect(() => { setTanyaKeluar(false); if (uid) pisahkan(uid); else setNaskah({ uid: '', beres: false }); }, [uid, pisahkan]);
 
   const go = useCallback((r: string, rep = false) => {
     setRoute(r);
@@ -123,9 +131,23 @@ export default function App() {
 
   const e = me?.entitlement, pro = isPro(e);
   const menuPages = TABS.filter(t => t.id === 'pengumpul' || t.id === 'cadangan' || t.id === 'berkas');
-  const nav: MenuNav = { email: session.user.email || '', pages: pro ? menuPages.map(t => ({ id: t.id, label: t.label })) : [], goPage: id => go(id), logout: () => { clearHint(); db().auth.signOut(); } };
+  const keluar = () => { setTanyaKeluar(false); clearHint(); db().auth.signOut(); };
+  const nav: MenuNav = { email: session.user.email || '', pages: pro ? menuPages.map(t => ({ id: t.id, label: t.label })) : [], goPage: id => go(id), logout: () => { adaNaskah().catch(() => false).then(ada => { if (ada) setTanyaKeluar(true); else keluar(); }); } };
+  const lembarKeluar = tanyaKeluar && <Suspense fallback={null}><Keluar tutup={() => { setTanyaKeluar(false); if (naskah.uid !== uid) pisahkan(uid); }} keluar={keluar} hapus={async () => { setNaskah({ uid: '', beres: false }); await new Promise(r => setTimeout(r, 400)); return hapusNaskah(uid); }} /></Suspense>;
   const frameApp = route.startsWith('app/') && me ? APPS.find(a => 'app/' + a.slug === route && canOpen(e, a)) : undefined;
-  if (frameApp) return <Frame key={frameApp.slug} app={frameApp} apps={APPS.filter(a => canOpen(e, a))} go={s => go('app/' + s)} back={() => go('ruang')} nav={nav} trial={!!e?.trial} />;
+  const studio = !!frameApp && frameApp.slug !== 'hadir' && frameApp.slug !== 'sadira';
+  if (studio && naskah.uid !== uid) return <><main className="max-w-5xl mx-auto p-6" aria-busy="true"><Skeleton /></main>{lembarKeluar}</>;
+  if (studio && !naskah.beres) return (
+    <main className="max-w-xl mx-auto p-6">
+      <h1 className="text-xl font-semibold">Naskah akun lain masih ada di perangkat ini</h1>
+      <p className="mt-3 text-sm text-neutral-700">Naskah studio dari akun sebelumnya belum bisa dipisahkan dari akun ini. Tutup tab studio lain, lalu coba lagi.</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="rt-btn rt-btn-primary" onClick={() => pisahkan(uid)}>Coba lagi</button>
+        <button type="button" className="rt-btn" onClick={() => go('ruang')}>Kembali ke Beranda</button>
+      </div>
+    </main>
+  );
+  if (frameApp) return <><Frame key={uid + frameApp.slug} app={frameApp} apps={APPS.filter(a => canOpen(e, a))} go={s => go('app/' + s)} back={() => go('ruang')} nav={nav} trial={!!e?.trial} />{lembarKeluar}</>;
 
   const keep = !e?.suspended && (e?.status === 'grace' || !!e?.delete_at), left = daysLeft(e?.delete_at);
   const wait = !pro && !!e?.trial_pending, app = isApp();
@@ -198,6 +220,7 @@ export default function App() {
     </div>
     <Footer onHapus={() => go('hapus-akun')} />
     {route === 'hapus-akun' && <Suspense fallback={null}><HapusAkun me={me} close={() => go(tab)} onDone={() => { history.replaceState(null, '', '/akun/'); setGone(true); }} /></Suspense>}
+    {lembarKeluar}
     </>
   );
 }

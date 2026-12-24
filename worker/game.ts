@@ -1,4 +1,4 @@
-import { type Env, type Row, json, clip, clientIp, nowIso, uuid, missBlocked, noteMiss, missResponse } from './util';
+import { type Env, type Row, json, clip, clientIp, nowIso, uuid, missBlocked, noteMiss, missResponse, readText } from './util';
 import { eduUser, entitlement, month, rid, sha256, type Ent } from './edu';
 
 type GameTier = 'free' | 'terbatas' | 'pro' | 'solo' | 'class';
@@ -54,8 +54,8 @@ const bad = (detail: string, status = 400) => json({ error: 'invalid', detail },
 
 async function readJson(req: Request, max = 120_000): Promise<Row | null> {
   if (Number(req.headers.get('Content-Length') || 0) > max) return null;
-  const text = await req.text();
-  if (text.length > max) return null;
+  const text = await readText(req, max * 3);
+  if (text === null || text.length > max) return null;
   try {
     const d = JSON.parse(text);
     return d && typeof d === 'object' && !Array.isArray(d) ? d : null;
