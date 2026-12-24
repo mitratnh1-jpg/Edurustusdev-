@@ -141,6 +141,8 @@ Dijual sejak migrasi `20261226000000_edu_harga_persetujuan.sql`:
 
 - Paket sekolah membuat sekolah dan langsung memberi kursi pertama kepada pemiliknya.
 - Pemilik mengundang guru lewat email (`edu_seat_invite`). Undangan diterima otomatis saat guru itu membuka `/akun/` dengan email yang sama.
+- Sejak migrasi `20270109000000_edu_undangan_seragam.sql`, semua undangan disimpan dan dijawab dengan cara yang sama. Kursi baru terisi setelah guru yang diundang membuka `/akun/`. Undangan yang belum diterima tetap memakai satu kursi dan bisa dibatalkan pemilik.
+- Bila paket di `edu_me()` berbeda dari catatan Worker, `/akun/` meminta Worker membaca ulang hak akses satu kali, jadi kursi baru langsung berlaku di studio.
 - Data tiap guru tetap terpisah; pemilik sekolah tidak bisa membuka cadangan guru lain.
 - Kapasitas mengikuti paket sekolah yang aktif.
 
@@ -243,7 +245,7 @@ Penghapusan dibatasi per putaran, jadi D1 tidak terkunci lama.
   - Email admin tidak bisa diblokir.
   - Buka lewat **Email yang diblokir** di panel Edu PRO.
 - Alurnya ada di Worker (`POST /api/admin/edu/aturan`): halaman masuk dikunci dulu, baru dicatat di database. Bila pencatatan gagal, kuncinya dilepas lagi, jadi tidak ada keadaan setengah jadi. RPC `server_edu_aturan` hanya untuk `service_role`.
-- Sesi yang sedang terbuka saat diblokir bisa bertahan sampai tokennya habis (paling lama sekitar satu jam). Selama itu data baru ditolak, dan halaman Akun mengeluarkan pengguna begitu dimuat ulang.
+- Pemblokiran tidak menghapus sesi. Sesi yang sedang terbuka saat diblokir bisa bertahan sampai tokennya habis (paling lama sekitar satu jam). Selama itu data baru ditolak, dan halaman Akun mengeluarkan pengguna begitu dimuat ulang.
 
 ## Ekspor data
 
@@ -329,6 +331,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 
 ## Tautan murid (`/s/:id`)
 
+- **Yang boleh dimuat halaman murid** (`PAGE_CSP` di `worker/edu.ts`): skrip hanya yang ada di dalam berkas, gaya dalam berkas dan Google Fonts, gambar serta media `https:`, sematan video dari daftar tetap, dan kiriman ke situs ini atau Google Apps Script guru. Menambah pustaka dari situs lain ke hasil studio berarti pustaka itu harus disisipkan ke dalam berkas. Aturan berlaku juga untuk tautan lama, tanpa menerbitkan ulang.
+- **Isian kata sandi tidak ditampilkan** di halaman murid (`CSS_AMAN` di `worker/draf-murid.ts`). Kunci keluar atau kode kelas harus memakai isian teks biasa.
 - Semua studio PRO memakai kartu bersama `EDU_CLOUD.share()` dari `web/public/edu-cloud.js`; studio React memakai pembungkus `web/src/perangkat-ajar/workflow/TautanMurid.tsx`.
 - Panduan lipat **Cara murid mengerjakan (5 langkah)** dengan gambar kecil (Buat tautan, Bagikan, Murid membuka, Kerjakan dan kirim, Lihat nilai) tampil di atas kartu, gaya sama dengan tutorial Game Studio. Terbuka pertama kali; status buka/tutup disimpan di `localStorage['edu.alur.murid']`. Karena kartu ini dipakai bersama, panduan muncul di LKPD (Worksheet Studio), Quiz Studio, dan slide materi (`alurMurid` di `web/public/edu-cloud.js`).
 - Kartu: Buat/Perbarui tautan murid, Salin tautan, Bagikan ke WhatsApp, Bagikan lainnya (`navigator.share`), QR otomatis + Unduh QR, Hapus tautan.
@@ -467,3 +471,17 @@ Uji: `npm run test:notif` (Worker) dan `supabase/tests/edu_notif_otomatis.sql` (
 
 - Footer `/akun/` punya tautan merah **Hapus akun** (juga `/akun/#hapus-akun`). Jendelanya meminta ketik `HAPUS` dan menawarkan ekspor data dulu.
 - `DELETE /api/edu/account` menghapus pengguna lewat API admin layanan akun (kunci rahasia Worker), lalu `purgeUser()` menghapus `edu_pages`, `edu_files`, `edu_docs`, `edu_grade_links`, pengumpul beserta jawaban dan konfigurasi kuis, `edu_usage`, `edu_ent`, serta objek R2-nya. Cron harian memakai `purgeUser()` yang sama.
+
+## Sesi berakhir begitu Keluar (migrasi `20270110000000_edu_sesi_keluar.sql`)
+
+Keluar menghapus sesi di layanan akun. Sejak migrasi ini, setiap permintaan guru juga memeriksa apakah sesinya masih ada.
+
+- **Database:** `public.periksa_sesi()` dijalankan sebelum setiap permintaan API (`pgrst.db_pre_request` pada peran `authenticator`). Sesi yang tidak ada dijawab 401 dengan kode `EDU401`. Permintaan tanpa akun, permintaan server, dan token tanpa id sesi tidak diperiksa.
+- **Worker:** `eduUser` memanggil `public.server_sesi` (hanya `service_role`) sesudah token lolos. Jawaban "masih masuk" diingat dua menit per salinan Worker, jadi `/api/edu/*` menolak sesi yang sudah keluar paling lama dua menit kemudian. Bila migrasi belum dipasang, database terganggu, atau jawaban lebih dari 2,5 detik, token tetap diterima sampai masa berlakunya habis.
+- **Aplikasi:** jawaban 401 di `/akun/` dan Hadir memicu `periksaSesi()` (`web/src/lib/sesiAkun.ts`). Sesi yang masih sah disegarkan. Sesi yang dipastikan berakhir dihapus dari perangkat dan guru diminta masuk lagi. Gangguan jaringan tidak mengeluarkan guru. Isian Hadir yang belum terkirim tetap disimpan di perangkat.
+- **Beban:** satu pencarian kunci utama per permintaan database, dan paling banyak satu panggilan ringan per guru per dua menit dari tiap salinan Worker.
+- **Hanya satu fungsi pra-permintaan** yang bisa dipasang per proyek. Migrasi berhenti dengan pesan bila sudah ada yang lain; panggil `public.periksa_sesi()` dari fungsi itu.
+- **Mematikan:** `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`
+- **Memeriksa:** `select setconfig from pg_db_role_setting where setrole = 'authenticator'::regrole;`
+
+Uji: `supabase/tests/edu_sesi_keluar.sql`, `npm run test:token`, `tests/e2e-sesi-keluar.mjs` (bagian dari `test:akun:e2e`).

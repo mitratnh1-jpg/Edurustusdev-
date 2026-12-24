@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+- **Pengamanan akun, undangan sekolah, halaman murid, dan pemberitahuan pembayaran.**
+  - **Keluar:** sesi yang sudah keluar langsung ditolak database, dan paling lama dua menit kemudian oleh server aplikasi. Isian Hadir yang belum terkirim tetap ada di perangkat.
+  - **Undangan paket sekolah:** semua undangan dijawab dengan kalimat yang sama. Guru yang sudah punya akun kini mendapat kursi saat membuka halaman Akun, tidak lagi seketika.
+  - **Halaman murid:** tidak bisa memuat skrip atau gaya dari situs lain selain Google Fonts, dan isian kata sandi tidak ditampilkan. Berlaku juga untuk tautan lama.
+  - **Google Play:** pemberitahuan pembayaran harus bertanda tangan Google. Variabel baru `PLAY_PUSH_EMAIL` menggantikan `PLAY_RTDN_TOKEN` yang tidak dipakai lagi.
+  - **Uji database:** `tests/uji-sql.sh` kini gagal bila ada pemeriksaan yang bernilai salah. Dua uji lama disesuaikan dengan harga dan batas yang berlaku.
+  - **Migrasi database cloud, sesudah `20270108000000`:** `20270109000000_edu_undangan_seragam.sql`, lalu `20270110000000_edu_sesi_keluar.sql`. Cadangkan dulu. Situs tetap jalan sebelum migrasi dipasang, dengan cara lama. Tanpa migrasi D1, tanpa dependensi baru.
+  - Dokumen: `docs/EDU-PRO.md`, `docs/play-store.md`, `docs/BACKUP-RESTORE.md`.
 - **Pengamanan kiriman murid, akses sementara, dan layanan umum.**
   - **Kiriman murid:** nama yang sama dari perangkat lain tidak lagi saling menutup. Keduanya disimpan dan ditandai supaya guru bisa mengecek. Nilai yang ditandai tidak masuk otomatis ke Hadir. Guru perlu memperbarui tautan lama supaya murid melihat peringatannya.
   - **Akses sementara 7 hari:** hanya sekali sampai ada pembayaran yang disetujui.

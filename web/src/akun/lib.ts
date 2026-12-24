@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { isApp } from '../lib/appMode';
+import { periksaSesi } from '../lib/sesiAkun';
 
 type Cfg = { apiUrl?: string; publishableKey?: string; anonKey?: string; turnstileSiteKey?: string; googleClientId?: string };
 declare global { interface Window { SADIRA_PRO_CONFIG?: Cfg } }
@@ -33,15 +34,19 @@ export function friendly(msg: string): string {
 }
 
 export async function rpc<T = any>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await db().rpc(name, args);
+  let { data, error, status } = await db().rpc(name, args);
+  if (status === 401 && await periksaSesi(db())) ({ data, error } = await db().rpc(name, args));
   if (error) throw new Error(friendly(error.message));
   return data as T;
 }
 
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
-  const { data } = await db().auth.getSession();
-  const t = data.session?.access_token || '';
-  const r = await fetch('/api/edu/' + path, { ...init, headers: { ...(init.headers as Record<string, string> || {}), Authorization: 'Bearer ' + t } });
+  const kirim = async () => {
+    const { data } = await db().auth.getSession();
+    return fetch('/api/edu/' + path, { ...init, headers: { ...(init.headers as Record<string, string> || {}), Authorization: 'Bearer ' + (data.session?.access_token || '') } });
+  };
+  let r = await kirim();
+  if (r.status === 401 && await periksaSesi(db())) r = await kirim();
   if (!r.ok) {
     let d: any = null; try { d = await r.json(); } catch { d = null; }
     throw new Error(d?.detail || 'Permintaan gagal (' + r.status + ').');

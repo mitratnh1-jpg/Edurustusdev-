@@ -18,11 +18,19 @@ const RSA = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: ne
 const kunci = async a => crypto.subtle.generateKey(a, true, ['sign', 'verify']);
 const [rs, rsLain, es, esLain] = await Promise.all([kunci(RSA), kunci(RSA), kunci(EC), kunci(EC)]);
 const jwk = async (k, kid, alg) => ({ ...(await crypto.subtle.exportKey('jwk', k.publicKey)), kid, alg, use: 'sig' });
+let cekSesi = 0, sesiMode = 'ada';
+const sesiHidup = new Set();
 const JWKS = { [`https://${TIM}/cdn-cgi/access/certs`]: { keys: [await jwk(rs, 'adm', 'RS256')] }, [`${URLDB}/auth/v1/.well-known/jwks.json`]: { keys: [await jwk(es, 'guru', 'ES256')] } };
 globalThis.fetch = async (u, init = {}) => {
   u = String(u);
   if (JWKS[u]) return Response.json(JWKS[u]);
   if (u === URLDB + '/rest/v1/rpc/server_edu' && JSON.parse(init.body).p_action === 'entitlement') return Response.json({ status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 });
+  if (u === URLDB + '/rest/v1/rpc/server_sesi') {
+    cekSesi++;
+    if (sesiMode === 'lama') return Response.json({ code: 'PGRST202' }, { status: 404 });
+    if (sesiMode === 'macet') return new Promise(() => {});
+    const a = JSON.parse(init.body).p_args; return Response.json({ aktif: a.user_id === UID && sesiHidup.has(a.session_id) });
+  }
   if (u === URLDB + '/auth/v1/user') return new Response('{}', { status: 401 });
   return new Response('{}', { status: 599 });
 };
@@ -66,5 +74,21 @@ const palsuG = {
 };
 ok(await guru(await tanda(es, HG, PG({ aud: ['authenticated'], nbf: kini() }))) === 200, 'guru: tujuan berupa daftar dan waktu mulai sekarang diterima');
 for (const [n, t] of Object.entries(palsuG)) { const s = await guru(t); ok(s === 401, `guru: ${n} ditolak (${s})`); }
+const S1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', S2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', S3 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', S4 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const bersesi = s => tanda(es, HG, PG({ session_id: s, exp: kini() + 3600 }));
+sesiHidup.add(S1).add(S2);
+const t1 = await bersesi(S1), t2 = await bersesi(S2), jamAsli = Date.now;
+ok(await guru(t1) === 200 && await guru(t1) === 200 && cekSesi === 1, `sesi: yang masih masuk diterima, pemeriksaan diingat (${cekSesi} panggilan untuk 2 permintaan)`);
+sesiHidup.delete(S1);
+Date.now = () => jamAsli() + 121_000;
+ok(await guru(t1) === 401, 'sesi: sesudah keluar, token lama ditolak paling lama dua menit kemudian');
+ok(await guru(t2) === 200, 'sesi: perangkat lain yang masih masuk tidak ikut keluar');
+{ const n = cekSesi; ok(await guru(t1) === 401 && cekSesi === n, 'sesi: token yang sudah keluar ditolak tanpa bertanya ulang ke database'); }
+ok(await guru(await bersesi(S3)) === 401, 'sesi: sesi yang tidak pernah ada ditolak');
+sesiMode = 'macet'; sesiHidup.add(S4);
+{ const a = jamAsli(); ok(await guru(await bersesi(S4)) === 200 && jamAsli() - a < 4000, 'sesi: database macet tidak mengunci guru lebih dari beberapa detik'); }
+Date.now = () => jamAsli() + 121_000 + 31_000; sesiMode = 'lama';
+{ const n = cekSesi; ok(await guru(await bersesi(S4)) === 200 && await guru(await bersesi(S3.replace('c', 'e'))) === 200 && cekSesi === n + 1, 'sesi: sebelum migrasi dijalankan, guru tetap bisa masuk dan database tidak ditanya terus'); }
+Date.now = jamAsli;
 console.log(gagal ? `\n${gagal} gagal` : '\nSemua lulus');
 process.exit(gagal ? 1 : 0);

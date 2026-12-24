@@ -63,7 +63,7 @@ async function muatJwks(cfg: { url: string; key: string }): Promise<void> {
   return jwksPending;
 }
 
-async function verifySig(alg: string, jwk: Row, data: Uint8Array, sig: Uint8Array): Promise<boolean> {
+export async function verifySig(alg: string, jwk: Row, data: Uint8Array, sig: Uint8Array): Promise<boolean> {
   try {
     if (alg === 'ES256') {
       const k = await crypto.subtle.importKey('jwk', jwk as JsonWebKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
@@ -82,6 +82,23 @@ export function readClaims(token: string): { head: Row; pay: Row } | null {
   } catch { return null; }
 }
 
+const SESI_MS = 120_000, SESI_TUNGGU = 2500;
+const sesi = new Map<string, { aktif: boolean; sampai: number }>();
+let sesiLewati = 0;
+async function sesiAktif(env: Env, uid: string, pay: Row): Promise<boolean> {
+  const id = String(pay.session_id || '').toLowerCase(); if (!UUID_RE.test(id)) return true;
+  const k = uid + id, kini = Date.now(), ingat = sesi.get(k);
+  if (ingat && ingat.sampai > kini) return ingat.aktif;
+  if (sesiLewati > kini) return true;
+  let jam: ReturnType<typeof setTimeout> | undefined;
+  const r = await Promise.race([sadiraCall(env, SYSTEM, 'cek', { user_id: uid, session_id: id }, 'server_sesi'), new Promise<null>(ok => { jam = setTimeout(() => ok(null), SESI_TUNGGU); })]);
+  if (jam) clearTimeout(jam);
+  if (!r || !r.ok || typeof r.data.aktif !== 'boolean') { sesiLewati = Date.now() + (r && !r.ok && r.status === 400 ? 600_000 : 30_000); return true; }
+  if (sesi.size > 2000) sesi.clear();
+  sesi.set(k, { aktif: r.data.aktif, sampai: r.data.aktif ? Date.now() + SESI_MS : Number(pay.exp) * 1000 });
+  return r.data.aktif;
+}
+
 export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
   const h = req.headers.get('Authorization') || '', t = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   if (!t || t.length > 4096) return null;
@@ -97,10 +114,10 @@ export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
     if (!jwks) throw new LayananSibuk(503);
     const k = jwks.keys.find(x => x.kid === head.kid); if (!k) return null;
     const p = t.split('.');
-    return (await verifySig(head.alg, k, enc.encode(p[0] + '.' + p[1]), b64u(p[2]))) ? { uid, email } : null;
+    return (await verifySig(head.alg, k, enc.encode(p[0] + '.' + p[1]), b64u(p[2]))) && (await sesiAktif(env, uid, pay)) ? { uid, email } : null;
   }
   const key = await sha256(t), hit = seen.get(key);
-  if (hit && hit.until > Date.now()) return { uid: hit.uid, email: hit.email };
+  if (hit && hit.until > Date.now()) return (await sesiAktif(env, uid, pay)) ? { uid: hit.uid, email: hit.email } : null;
   if (missBlocked(req)) throw new LayananSibuk(429);
   const gate = env.RATE_LIMITER_COLLECT || env.RATE_LIMITER_PUBLIC;
   if (gate && !(await gate.limit({ key: 'hs:' + clientIp(req) })).success) throw new LayananSibuk(429);
@@ -1155,9 +1172,9 @@ async function pages(req: Request, env: Env, ctx: ExecutionContext, uid: string,
 const PAGE_CSP = [
   'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads',
   "default-src 'none'",
-  "script-src 'unsafe-inline' https:",
-  "style-src 'unsafe-inline' https:",
-  'font-src data: https:',
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com",
+  'font-src data: https://fonts.gstatic.com',
   'img-src data: blob: https:',
   'media-src data: blob: https:',
   'connect-src https://edu.rutusdev.com wss://edu.rutusdev.com https://script.google.com https://script.googleusercontent.com',
