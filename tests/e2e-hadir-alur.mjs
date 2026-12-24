@@ -21,6 +21,7 @@ const bebas = async (p, m) => { const n = await p.evaluate(() => document.docume
   ok(st() === 'HHHIS', 'Semua Hadir hanya mengisi yang kosong; S dan I tetap');
   await p.getByRole('button', { name: 'Urungkan' }).click();
   await p.getByText('3 murid kembali belum diisi').waitFor({ timeout: 5000 });
+  await p.waitForTimeout(500);
   ok(st() === 'IS', 'Urungkan mengosongkan kembali tiga murid itu saja');
   const baris = p.locator('tr', { hasText: 'Murid Uji 3' }).first();
   await baris.locator('button[title="Kirim WA ke wali murid"]:visible').first().click();

@@ -296,5 +296,17 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
     await queue.current;
   }, [queryClient, syncSession]);
 
-  return { syncSession, syncAllClasses };
+  const syncSessionId = useCallback(async (classId: string, sessionId: string) => {
+    const { scope: sc, repo: r } = latest.current;
+    if (!r || waiting.current.has(sessionId)) return;
+    const [students, sessions, records] = await Promise.all([
+      queryClient.ensureQueryData({ queryKey: queryKeys.students(sc, classId), queryFn: () => r.students.listByClass(classId) }),
+      queryClient.ensureQueryData({ queryKey: queryKeys.sessions(sc, classId), queryFn: () => r.sessions.listByClass(classId) }),
+      r.records.listBySessions([sessionId]),
+    ]);
+    const session = sessions.find((x) => x.id === sessionId);
+    if (session && !waiting.current.has(sessionId)) await syncSession({ session, records, students }, { immediate: true });
+  }, [queryClient, syncSession]);
+
+  return { syncSession, syncAllClasses, syncSessionId };
 }

@@ -46,7 +46,7 @@ export const ME = {
 
 const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range' };
 
-export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000, jeda = 0, init, gagalHapus } = {}) {
+export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000, jeda = 0, init, gagalHapus, gangguan } = {}) {
   const c = await b.newContext({ viewport: { width: lebar, height: tinggi }, serviceWorkers: 'block', acceptDownloads: true });
   await c.addInitScript(([k, v, a]) => { localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); localStorage.setItem('edu.alur', a); }, [`sb-${REF}-auth-token`, JSON.stringify(sesi), JSON.stringify(SEMUA)]);
   if (init) await c.addInitScript(init);
@@ -59,6 +59,16 @@ export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000
     const J = (x, s = 200, h = {}) => r.fulfill({ status: s, contentType: 'application/json', headers: { ...HEAD, ...h }, body: JSON.stringify(x) });
     if (m === 'OPTIONS') return J({});
     if (jeda) await new Promise(z => setTimeout(z, jeda));
+    const rusak = gangguan?.(m, t, u);
+    if (rusak) {
+      tulis.push({ m, t, rusak });
+      if (rusak === 'putus') return r.abort('internetdisconnected');
+      if (rusak === '500') return J({ message: 'galat uji' }, 500);
+      if (rusak === '401') return J({ code: 'PGRST303', message: 'JWT expired' }, 401);
+      if (rusak === 'rusak') return r.fulfill({ status: 200, contentType: 'text/html', headers: HEAD, body: '<html>masuk ke wifi</html>' });
+      if (rusak === 'diam') return;
+      return J({ code: rusak, message: 'Ditolak oleh uji.' }, rusak === '42501' ? 403 : 400);
+    }
     if (u.pathname.includes('/rpc/edu_me')) return J(ME);
     if (u.pathname.includes('/auth/v1/user')) return J(sesi.user);
     if (u.pathname.includes('/rpc/')) return J({});
@@ -84,7 +94,7 @@ export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000
     const kirim = [].concat(q.postDataJSON());
     tulis.push({ m, t, isi: kirim });
     if (m === 'PATCH') { const id = (u.searchParams.get('id') || '').slice(3); isi.forEach(x => { if (x.id === id) Object.assign(x, kirim[0]); }); return J([]); }
-    for (const x of kirim) { const i = isi.findIndex(y => y.id === x.id || (t === 'grades' && y.student_id === x.student_id)); if (i >= 0) isi[i] = { ...isi[i], ...x }; else isi.push(x); }
+    for (const x of kirim) { const i = isi.findIndex(y => y.id === x.id || (t === 'grades' && y.student_id === x.student_id) || (t === 'attendance_records' && y.student_id === x.student_id && y.session_id === x.session_id)); if (i >= 0) isi[i] = { ...isi[i], ...x }; else isi.push(x); }
     return J(satu ? kirim[0] : kirim, 201);
   });
   await c.route(ORIGIN + '/api/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ entitlement: ME.entitlement, usage: { docs: 0, doc_bytes: 0, files: 0, file_bytes: 0, submissions_month: 0, month: '2026-12' } }) }));

@@ -30,7 +30,7 @@ interface ActionsOptions {
 export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavigate }: ActionsOptions) {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
-  const { repo, isDemo } = useDataSource();
+  const { repo, antrean, isDemo } = useDataSource();
   const {
     classes,
     activeClass,
@@ -45,7 +45,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
   const { sessions } = sessionsApi;
   const { sessionRecords, saveRecord } = recordsApi;
 
-  const { syncSession, syncAllClasses } = useJournalSync(teacherName, classes);
+  const { syncSession, syncAllClasses, syncSessionId } = useJournalSync(teacherName, classes);
 
   /* ---------------- Presensi ---------------- */
 
@@ -70,7 +70,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         keterangan,
         updatedAt: new Date().toISOString(),
       };
-      void saveRecord(cls.id, record);
+      saveRecord(cls.id, record);
       void syncSession({
         session,
         records: upsertRecordInList(records, record),
@@ -132,13 +132,14 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       }));
 
       const cls = activeClass;
-      void recordsApi.saveRecordsBatch(cls.id, session.id, tambahan);
+      recordsApi.saveRecordsBatch(cls.id, session.id, tambahan);
       void syncSession({ session, records: [...current, ...tambahan], students });
 
       const urungkan = async () => {
         const kini = await recordsApi.loadSessionRecords(session.id);
-        const ids = kini.filter((r) => r.updatedAt === now && r.status === 'H').map((r) => r.studentId);
-        if (ids.length === 0 || !(await recordsApi.hapusRecords(cls.id, session.id, ids))) return;
+        const ids = kini.filter((r) => Date.parse(r.updatedAt) === Date.parse(now) && r.status === 'H').map((r) => r.studentId);
+        if (ids.length === 0) return;
+        recordsApi.hapusRecords(cls.id, session.id, ids);
         const dibuang = new Set(ids);
         void syncSession({ session, records: kini.filter((r) => !dibuang.has(r.studentId)), students });
         showToast('Dikembalikan', `${ids.length} murid kembali belum diisi.`);
@@ -205,7 +206,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       // Sesi baru: isi cache sesi langsung agar tidak perlu fetch.
       recordsApi.seedSessionRecords(created.id, initialRecords);
       if (initialRecords.length > 0) {
-        void recordsApi.saveRecordsBatch(activeClass.id, created.id, initialRecords);
+        recordsApi.saveRecordsBatch(activeClass.id, created.id, initialRecords);
       }
       void syncSession({ session: created, records: initialRecords, students }, { immediate: true });
 
@@ -284,6 +285,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
     if (!repo) return;
     try {
       // Satu-satunya jalur yang memuat seluruh kelas — hanya saat backup diminta.
+      await antrean?.kirim();
       const snapshot = await repo.snapshot();
       downloadJsonBackup({
         exportDate: new Date().toISOString(),
@@ -301,7 +303,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         err instanceof Error && err.message ? err.message : 'Tidak dapat memuat data untuk backup.'
       );
     }
-  }, [repo, schoolName, showToast]);
+  }, [repo, antrean, schoolName, showToast]);
 
   const refreshData = useCallback(async () => {
     if (isDemo || !repo) {
@@ -309,9 +311,14 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       return;
     }
     showToast('Menyinkronkan...', 'Memuat data terbaru dari database cloud.');
-    await queryClient.invalidateQueries();
-    showToast('Data Telah Disinkronkan', 'Data berhasil diperbarui dari database cloud.');
-  }, [isDemo, repo, queryClient, showToast]);
+    await antrean?.kirim();
+    try {
+      await queryClient.invalidateQueries({}, { throwOnError: true });
+      showToast('Data Telah Disinkronkan', 'Data berhasil diperbarui dari database cloud.');
+    } catch {
+      showToast('Data belum dimuat ulang', 'Periksa sambungan, lalu coba lagi. Yang tampil masih data terakhir.');
+    }
+  }, [isDemo, repo, antrean, queryClient, showToast]);
 
   return {
     updateAttendanceRecord,
@@ -324,5 +331,6 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
     syncAllAttendanceToJournals,
     downloadBackup,
     refreshData,
+    syncSessionId,
   };
 }

@@ -9,7 +9,7 @@ import { errorMessage, newId, settle } from './mutationUtils';
 const EMPTY_CLASSES: ClassRoom[] = [];
 
 export function useClasses() {
-  const { scope, repo } = useDataSource();
+  const { scope, repo, antrean } = useDataSource();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const s = scope ?? 'anon';
@@ -59,6 +59,7 @@ export function useClasses() {
       queryClient.setQueryData<ClassRoom[]>(listKey, (prev) =>
         (prev ?? []).filter((c) => c.id !== classId)
       );
+      antrean?.buang((b) => b.classId === classId);
       // Data turunan kelas ini sudah terhapus (cascade) → buang cache-nya.
       queryClient.removeQueries({ queryKey: queryKeys.students(s, classId) });
       queryClient.removeQueries({ queryKey: queryKeys.sessions(s, classId) });

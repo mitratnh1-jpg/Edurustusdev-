@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, CalendarClock, CalendarCheck, FileSpreadsheet, Users, BookOpen, Wallet, BarChart3, RefreshCw, Download, LogOut, User, Award, AlertTriangle } from 'lucide-react';
 import { ActiveTab, ClassRoom, TeacherProfile } from '../types';
+import { useAntrean } from '../hooks/useAntrean';
 import { modePro } from '../utils/logoUpload';
 
 interface DrawerProps {
@@ -31,7 +32,9 @@ const MENU: { id: ActiveTab; label: string; sub: string; Icon: React.FC<{ classN
 ];
 
 export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, activeTab, onSelectTab, activeClass, onRefreshData, onDownloadBackup, teacher, onLogout }) => {
+  const { keadaan } = useAntrean();
   if (!isOpen) return null;
+  const belum = keadaan.menunggu + keadaan.ditolak;
   const go = (t: ActiveTab) => { onSelectTab(t); onClose(); };
   const act = (f?: () => void) => () => { onClose(); f?.(); };
   const row = 'w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 cursor-pointer transition-colors';
@@ -69,7 +72,7 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, activeTab, onSe
         </nav>
         {onLogout && !modePro() && (
           <div className="p-3 border-t border-[#e5e0da]">
-            <button type="button" onClick={() => { if (window.confirm('Keluar dari Hadir di perangkat ini? Data tetap tersimpan di cloud.')) act(onLogout)(); }} className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer">
+            <button type="button" onClick={() => { if (window.confirm(belum ? `${belum} perubahan belum tersimpan ke cloud. Bila keluar sekarang, isian itu disimpan di perangkat ini dan dikirim saat Anda masuk lagi. Tetap keluar?` : 'Keluar dari Hadir di perangkat ini? Data tetap tersimpan di cloud.')) act(onLogout)(); }} className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer">
               <LogOut className="w-4 h-4" aria-hidden="true" />Keluar
             </button>
           </div>

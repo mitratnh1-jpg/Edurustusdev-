@@ -39,10 +39,9 @@ import {
   deleteAttendanceSession,
   deleteAttendanceRecords,
   fetchAttendanceRecords,
-  upsertAttendanceRecord,
   upsertAttendanceRecordsBatch,
 } from './attendanceService';
-import { fetchGrades, upsertGrade } from './gradeService';
+import { fetchGrades, fetchGradesByStudents, writeGradeColumns } from './gradeService';
 import { fetchJournals, createJournal, updateJournal, deleteJournal } from './journalService';
 import { fetchFinances, createFinance, deleteFinance } from './financeService';
 import * as demo from './demoStore';
@@ -91,14 +90,13 @@ export interface Repository {
   };
   records: {
     listBySessions(sessionIds: string[]): Promise<AttendanceRecord[]>;
-    upsert(record: AttendanceRecord): Promise<AttendanceRecord>;
     upsertBatch(records: AttendanceRecord[]): Promise<void>;
     removeMany(sessionId: string, studentIds: string[]): Promise<void>;
   };
   grades: {
     listByClass(classId: string): Promise<GradeRecord[]>;
-    upsert(grade: GradeRecord): Promise<GradeRecord>;
-    upsertMany(grades: GradeRecord[]): Promise<void>;
+    listByStudents(classId: string, studentIds: string[]): Promise<GradeRecord[]>;
+    tulis(grades: GradeRecord[], kolom: string[]): Promise<void>;
   };
   journals: {
     list(): Promise<JournalEntry[]>;
@@ -210,22 +208,13 @@ function createSupabaseRepository(userId: string): Repository {
     },
     records: {
       listBySessions: (sessionIds) => fetchAttendanceRecords(sessionIds),
-      upsert: async (record) =>
-        ensure(await upsertAttendanceRecord(record), 'Gagal menyimpan presensi.'),
-      upsertBatch: async (records) => {
-        ensureOk(await upsertAttendanceRecordsBatch(records), 'Gagal menyimpan presensi massal.');
-      },
-      removeMany: async (sessionId, studentIds) => {
-        ensureOk(await deleteAttendanceRecords(sessionId, studentIds), 'Presensi belum bisa dikembalikan.');
-      },
+      upsertBatch: (records) => upsertAttendanceRecordsBatch(records),
+      removeMany: (sessionId, studentIds) => deleteAttendanceRecords(sessionId, studentIds),
     },
     grades: {
       listByClass: (classId) => fetchGrades(userId, classId),
-      upsert: async (grade) => ensure(await upsertGrade(userId, grade), 'Gagal menyimpan nilai.'),
-      upsertMany: async (grades) => {
-        const results = await Promise.all(grades.map((g) => upsertGrade(userId, g)));
-        ensureOk(results.every(Boolean), 'Sebagian nilai gagal disimpan.');
-      },
+      listByStudents: (classId, studentIds) => fetchGradesByStudents(userId, classId, studentIds),
+      tulis: (grades, kolom) => writeGradeColumns(userId, grades, kolom),
     },
     journals: {
       list: () => fetchJournals(userId),
@@ -391,10 +380,6 @@ function createDemoRepository(): Repository {
         const ids = new Set(sessionIds);
         return demo.readCollection('attendance').filter((r) => ids.has(r.sessionId));
       },
-      upsert: async (record) => {
-        demo.updateCollection('attendance', (list) => upsertRecords(list, [record]));
-        return record;
-      },
       upsertBatch: async (records) => {
         demo.updateCollection('attendance', (list) => upsertRecords(list, records));
       },
@@ -406,11 +391,11 @@ function createDemoRepository(): Repository {
     grades: {
       listByClass: async (classId) =>
         demo.readCollection('grades').filter((g) => g.classId === classId),
-      upsert: async (grade) => {
-        demo.updateCollection('grades', (list) => upsertGrades(list, [grade]));
-        return grade;
+      listByStudents: async (classId, studentIds) => {
+        const ids = new Set(studentIds);
+        return demo.readCollection('grades').filter((g) => g.classId === classId && ids.has(g.studentId));
       },
-      upsertMany: async (grades) => {
+      tulis: async (grades) => {
         demo.updateCollection('grades', (list) => upsertGrades(list, grades));
       },
     },

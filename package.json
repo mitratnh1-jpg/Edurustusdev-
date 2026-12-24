@@ -28,7 +28,7 @@
     "test:worksheet": "node tests/worksheet-studio.mjs",
     "test:lesson": "node tests/lesson-planner.mjs",
     "test:hadir": "node tests/hadir-nilai.mjs && node tests/hadir-alur.mjs",
-    "test:hadir:e2e": "node tests/e2e-hadir-data.mjs && node tests/e2e-hadir-alur.mjs",
+    "test:hadir:e2e": "node tests/e2e-hadir-data.mjs && node tests/e2e-hadir-alur.mjs && node tests/e2e-hadir-antrean.mjs",
     "test:sadira:e2e": "node tests/e2e-sadira-free.mjs",
     "test:jadwal": "node tests/jadwal.mjs",
     "test:logo": "node tests/hadir-logo.mjs",

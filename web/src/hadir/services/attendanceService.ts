@@ -1,5 +1,6 @@
 import { getSupabase } from '../lib/supabase';
 import { ambilSemua } from './semuaBaris';
+import { batasWaktu, galatSimpan } from './galatSimpan';
 import { AttendanceSession, AttendanceRecord, AttendanceStatus } from '../types';
 
 const SESSION_COLUMNS =
@@ -170,20 +171,17 @@ export async function updateAttendanceSession(session: AttendanceSession): Promi
   return true;
 }
 
-export async function deleteAttendanceRecords(sessionId: string, studentIds: string[]): Promise<boolean> {
+export async function deleteAttendanceRecords(sessionId: string, studentIds: string[]): Promise<void> {
   const supabase = getSupabase();
   for (let i = 0; i < studentIds.length; i += HAPUS_PER_KIRIM) {
-    const { error } = await supabase
+    const { error, status } = await supabase
       .from('attendance_records')
       .delete()
       .eq('session_id', sessionId)
-      .in('student_id', studentIds.slice(i, i + HAPUS_PER_KIRIM));
-    if (error) {
-      console.error('[attendanceService] deleteAttendanceRecords error:', error);
-      return false;
-    }
+      .in('student_id', studentIds.slice(i, i + HAPUS_PER_KIRIM))
+      .abortSignal(batasWaktu());
+    if (error) throw galatSimpan(error, status, 'Presensi belum bisa dikembalikan.');
   }
-  return true;
 }
 
 export async function deleteAttendanceSession(sessionId: string): Promise<boolean> {
@@ -209,72 +207,33 @@ function isConflictTargetError(error: { code?: string; message?: string } | null
 
 async function upsertRows(rows: Record<string, unknown>[]) {
   const supabase = getSupabase();
-  let { error } = await supabase
+  const { error, status } = await supabase
     .from('attendance_records')
-    .upsert(rows, { onConflict: 'session_id,student_id' });
+    .upsert(rows, { onConflict: 'session_id,student_id' })
+    .abortSignal(batasWaktu());
 
-  if (isConflictTargetError(error)) {
-    const fallback = await supabase.from('attendance_records').upsert(rows, { onConflict: 'id' });
-    error = fallback.error;
+  if (error && isConflictTargetError(error)) {
+    const fallback = await supabase
+      .from('attendance_records')
+      .upsert(rows, { onConflict: 'id' })
+      .abortSignal(batasWaktu());
+    return { error: fallback.error, status: fallback.status };
   }
-  return error;
+  return { error, status };
 }
 
-export async function upsertAttendanceRecord(
-  record: Omit<AttendanceRecord, 'id'> & { id?: string }
-): Promise<AttendanceRecord | null> {
-  const id = record.id || crypto.randomUUID();
-  const updatedAt = new Date().toISOString();
-  const keterangan = record.keterangan || '';
-
-  const error = await upsertRows([
-    {
-      id,
-      session_id: record.sessionId,
-      student_id: record.studentId,
-      status: record.status,
-      keterangan,
-      updated_at: updatedAt,
-    },
-  ]);
-
-  if (error) {
-    console.error('[attendanceService] upsertAttendanceRecord error:', error);
-    if (error?.code === 'P0001') throw new Error(error.message);
-    return null;
-  }
-
-  return {
-    id,
-    sessionId: record.sessionId,
-    studentId: record.studentId,
-    status: record.status,
-    keterangan,
-    updatedAt,
-  };
-}
-
-export async function upsertAttendanceRecordsBatch(
-  records: (Omit<AttendanceRecord, 'id'> & { id?: string })[]
-): Promise<boolean> {
-  if (!records || records.length === 0) return true;
-  const updatedAt = new Date().toISOString();
+export async function upsertAttendanceRecordsBatch(records: AttendanceRecord[]): Promise<void> {
   const rows = records.map((r) => ({
-    id: r.id || crypto.randomUUID(),
+    id: r.id,
     session_id: r.sessionId,
     student_id: r.studentId,
     status: r.status,
     keterangan: r.keterangan || '',
-    updated_at: updatedAt,
+    updated_at: r.updatedAt,
   }));
 
   for (let i = 0; i < rows.length; i += BATCH_CHUNK_SIZE) {
-    const error = await upsertRows(rows.slice(i, i + BATCH_CHUNK_SIZE));
-    if (error) {
-      console.error('[attendanceService] upsertAttendanceRecordsBatch error:', error);
-      if (error?.code === 'P0001') throw new Error(error.message);
-      return false;
-    }
+    const { error, status } = await upsertRows(rows.slice(i, i + BATCH_CHUNK_SIZE));
+    if (error) throw galatSimpan(error, status, 'Presensi belum bisa disimpan.');
   }
-  return true;
 }

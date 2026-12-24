@@ -3,14 +3,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { queryKeys } from '../lib/queryKeys';
+import { useDataSource } from './useDataSource';
 import { seedDemoData, cleanupLegacyUserStorage } from '../services/demoStore';
 import { TeacherProfile } from '../types';
+
+const KELUAR_MS = 4000;
 
 /** Alur masuk/keluar: login Supabase, mode Demo, dan logout. */
 export function useAuthFlow() {
   const { userId, setDemoMode, signOut } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const { antrean } = useDataSource();
 
   // Bersihkan sisa kunci localStorage lama per-pengguna (sekali per pengguna).
   useEffect(() => {
@@ -33,13 +37,15 @@ export function useAuthFlow() {
   }, [setDemoMode, showToast]);
 
   const handleLogout = useCallback(async () => {
+    if (antrean) await Promise.race([antrean.kirim(), new Promise((r) => setTimeout(r, KELUAR_MS))]);
+    const sisa = antrean ? antrean.lihat().menunggu + antrean.lihat().ditolak : 0;
     try {
       await signOut();
     } catch (err) {
       console.warn('Logout error:', err);
     }
-    showToast('Sesi Berakhir', 'Anda telah keluar dari akun pendidik secara aman.');
-  }, [signOut, showToast]);
+    showToast('Sesi Berakhir', sisa ? `${sisa} perubahan belum tersimpan. Masuk lagi di perangkat ini untuk mengirimnya.` : 'Anda telah keluar dari akun pendidik secara aman.');
+  }, [antrean, signOut, showToast]);
 
   return { handleLoginSuccess, handleDemoLogin, handleLogout };
 }

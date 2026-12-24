@@ -1,5 +1,6 @@
 import React from 'react';
 import { GradeRecord, Student } from '../../types';
+import type { SelNilai } from '../../services/antrean';
 import { getPredikat } from './gradeCalculations';
 import { KolomDeskripsi, KolomNilai } from './KolomIsian';
 import { hitungNilai } from '../../utils/nilaiAkhir';
@@ -10,7 +11,7 @@ interface GradeRowProps {
   grade: GradeRecord | undefined;
   formatifColumns: number;
   kkm: number;
-  onUpdateGrade: (studentId: string, updatedGrade: Partial<GradeRecord>) => void;
+  onUpdateGrade: (studentId: string, sel: SelNilai) => void;
 }
 
 /** Satu baris matriks nilai murid (React.memo: hanya baris yang datanya berubah yang dirender ulang). */
@@ -30,12 +31,6 @@ export const GradeRow = React.memo(function GradeRow({
   const finalGrade = hasil ? hasil.akhir : null;
 
   const predikat = finalGrade !== null ? getPredikat(finalGrade, kkm) : null;
-
-  const handleFormatifChange = (tpIndex: number, val: number | null) => {
-    const newFormatif = [...(g?.formatif || Array(formatifColumns).fill(null))];
-    newFormatif[tpIndex] = val;
-    onUpdateGrade(student.id, { formatif: newFormatif, updatedAt: new Date().toISOString() });
-  };
 
   return (
       <tr key={student.id} className="hover:bg-[#f4f1ee]/60 transition-colors group">
@@ -57,7 +52,7 @@ export const GradeRow = React.memo(function GradeRow({
               <KolomNilai
                 nilai={val}
                 label={`Formatif ${tpIdx + 1}, ${student.nama}`}
-                onSimpan={(v) => handleFormatifChange(tpIdx, v)}
+                onSimpan={(v) => onUpdateGrade(student.id, { ['f' + tpIdx]: v })}
                 className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white transition-all"
               />
             </td>
@@ -69,7 +64,7 @@ export const GradeRow = React.memo(function GradeRow({
           <KolomNilai
             nilai={g?.sts}
             label={`STS, ${student.nama}`}
-            onSimpan={(v) => onUpdateGrade(student.id, { sts: v, updatedAt: new Date().toISOString() })}
+            onSimpan={(v) => onUpdateGrade(student.id, { sts: v })}
             className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-white"
           />
         </td>
@@ -79,7 +74,7 @@ export const GradeRow = React.memo(function GradeRow({
           <KolomNilai
             nilai={g?.sas}
             label={`SAS, ${student.nama}`}
-            onSimpan={(v) => onUpdateGrade(student.id, { sas: v, updatedAt: new Date().toISOString() })}
+            onSimpan={(v) => onUpdateGrade(student.id, { sas: v })}
             className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-white"
           />
         </td>
