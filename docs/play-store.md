@@ -51,7 +51,7 @@ Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog
 - `web/public/manifest.webmanifest`: "Rutusdev Edu: Hadir Guru", short name "Hadir Guru", `start_url` `/akun/`, standalone, tema `#0369A1` (biru utama versi web), ikon 192/512 biasa dan maskable (`icon-maskable-*.png`).
 - Service worker hanya menyimpan aset statis milik sendiri (`/assets/*` cache-first karena nama berkas ber-hash; CSS, JS, gambar lain stale-while-revalidate) dan halaman `/akun/` sebagai cadangan saat luring, maksimal 120 entri. Tidak pernah menyimpan `/api`, `/media`, `/s`, admin, donasi, permintaan selain GET, atau respons dari asal lain (database cloud). Presensi luring tidak dibuat (belum diputuskan); Hadir tetap butuh koneksi.
 - CSP `/akun*` di `web/public/_headers`: `worker-src 'self'; manifest-src 'self'` (sebelumnya `worker-src 'none'`). Halaman lain tidak berubah.
-- `web/public/.well-known/assetlinks.json`: paket `com.rutusdev.edu.hadir` dengan daftar fingerprint kosong, disajikan `application/json`. Isi fingerprint SHA-256 dari Play App Signing pada fase 4.
+- `web/public/.well-known/assetlinks.json`: paket `com.rutusdev.edu.hadir` disajikan `application/json`, berisi tiga fingerprint SHA-256 dari Play App Signing: sertifikat utama (`deployment_cert.der`) serta pasangan hibrida klasik dan pascakuantum yang disediakan Play untuk Android versi baru. Ketiganya sertifikat publik. Tanpa daftar ini aplikasi tetap jalan tetapi menampilkan bilah alamat.
 
 ### Hapus akun (wajib Play)
 
@@ -143,7 +143,7 @@ Membuat AAB:
 
 Digital Asset Links:
 
-1. Setelah AAB pertama diunggah, salin **SHA-256 certificate fingerprint** dari Play Console → Test and release → App integrity → Play app signing (kunci penandatanganan aplikasi). Tambahkan juga fingerprint kunci unggah bila APK lokal ikut diuji.
+1. Setelah AAB pertama diunggah, salin **SHA-256 certificate fingerprint** dari Play Console → Dilindungi dengan Google Play → perlindungan Play Store → Kelola penandatanganan aplikasi Play. Unduhan `certificates.zip` di halaman itu memuat semua sertifikat; masukkan semuanya (`openssl x509 -inform der -in berkas.der -noout -fingerprint -sha256`). Tambahkan juga fingerprint kunci unggah bila APK lokal ikut diuji.
 2. Isi `sha256_cert_fingerprints` di `web/public/.well-known/assetlinks.json` (format `AB:CD:…`, 32 pasang heksadesimal huruf besar) dan `fingerprints` di `android/twa-manifest.json`, lalu deploy.
 3. `npm run test:release` gagal selama daftar fingerprint kosong atau versi tidak cocok. Jalankan sebelum setiap rilis. `npm run test:android` (bagian dari `test:app`) memeriksa format, API 36, billing, tanpa SDK iklan/analitik, dan tanpa kunci di repo.
 4. Pasang aplikasi dari jalur internal Play, buka, dan pastikan tidak ada bilah alamat (mode tepercaya). Bila bilah alamat muncul, fingerprint atau `assetlinks.json` di host app belum benar.
