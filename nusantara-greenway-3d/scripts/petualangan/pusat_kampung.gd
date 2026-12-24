@@ -11,6 +11,8 @@ const U_AWAL := -5.0
 const U_SAMBUT := -11.0
 const S_MIN := 9.8
 const S_MAKS := 34.0
+const TINGGI_PADAT := 5.0
+const PETAK := 8.0
 const WARNA_SORE := Color("ffdfae")
 const TEMPAT := [
 	{"id": "lapangan", "nama": "Lapangan Kampung", "aksi": "LAPANGAN", "u": -16.0, "warna": Color("f87171")},
@@ -123,10 +125,20 @@ func _bangun() -> void:
 	_padatkan_kampung()
 
 func _padatkan_kampung() -> void:
-	var batas_atas := kampung.dasar_y + 6.5
-	var pusat := kampung.titik(36.0, 20.0)
+	var pusat := kampung.titik((U_MIN + U_MAKS) / 2.0, 20.0)
+	var jauh := 0.0
+	for u: float in [U_MIN, U_MAKS]:
+		for s: float in [S_MIN, S_MAKS]:
+			jauh = maxf(jauh, kampung.titik(u, s).distance_squared_to(pusat))
+	jauh = maxf(jauh, 8100.0)
+	var tinggi := {}
 	var dekat := func(p: Vector3, q: Vector3, r: Vector3) -> bool:
-		return minf(p.y, minf(q.y, r.y)) < batas_atas and Vector2(p.x - pusat.x, p.z - pusat.z).length_squared() < 8100.0
+		if Vector2(p.x - pusat.x, p.z - pusat.z).length_squared() >= jauh:
+			return false
+		var petak := Vector2i((Vector2(p.x, p.z) / PETAK).floor())
+		if not tinggi.has(petak):
+			tinggi[petak] = trek.titik[trek.indeks_terdekat(p)].y + TINGGI_PADAT
+		return minf(p.y, minf(q.y, r.y)) < tinggi[petak]
 	for mi: MeshInstance3D in [trek.lereng, kampung.get_node("Kayu"), kampung.get_node("Batu"), kampung.get_node("Ukiran"), kampung.get_node("Atap")]:
 		Penghalang.muka(badan_tipis, Penghalang.saring(mi.global_transform * mi.mesh.get_faces(), dekat))
 	var pohon := kampung.tanaman()

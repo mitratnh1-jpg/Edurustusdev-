@@ -407,7 +407,10 @@ func _physics_process(dt: float) -> void:
 		var tepat: Vector3 = batas.call(global_position)
 		if not tepat.is_equal_approx(global_position):
 			var geser := tepat - global_position
-			global_position = tepat
+			if test_move(global_transform, geser) and (batas.call(sebelum) as Vector3).distance_to(sebelum) < 0.02:
+				global_position = sebelum
+			else:
+				global_position = tepat
 			var n := Vector3(geser.x, 0, geser.z).normalized()
 			if n != Vector3.ZERO:
 				var v := Vector3(velocity.x, 0, velocity.z)

@@ -184,7 +184,7 @@ func berhenti() -> void:
 	if pemain != null:
 		pemain.pengali_laju = 1.0
 	if kamera != null:
-		kamera.masker = 1 | (1 << 5)
+		kamera.masker = KameraJalan.MASKER
 	if layar != null:
 		layar.atur_aksi("")
 		layar.tanpa_penunjuk()
