@@ -16,6 +16,33 @@ func _segitiga(n: Node) -> int:
 			jumlah += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	return jumlah
 
+func _kulit_tertutup(tubuh: TubuhMurid) -> int:
+	var rapikan := load("res://tools/rapikan_kain.gd") as GDScript
+	var isi := (tubuh.rangka.get_node("Badan") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var titik: PackedVector3Array = isi[Mesh.ARRAY_VERTEX]
+	var warna: PackedColorArray = isi[Mesh.ARRAY_COLOR]
+	var ikut: PackedInt32Array = isi[Mesh.ARRAY_BONES]
+	var bobot: PackedFloat32Array = isi[Mesh.ARRAY_WEIGHTS]
+	var batas := 0.26 if tubuh.berrok else 0.4
+	var jumlah := 0
+	for i in titik.size():
+		if titik[i].y < batas or not rapikan.kulit(warna[i]):
+			continue
+		for q in 4:
+			if bobot[i * 4 + q] > 0.5 and String(tubuh.rangka.get_bone_name(ikut[i * 4 + q])).ends_with("Leg"):
+				jumlah += 1
+	return jumlah
+
+func _kulit_kepala(tubuh: TubuhMurid) -> int:
+	var rapikan := load("res://tools/rapikan_kain.gd") as GDScript
+	var mesh := (tubuh.rangka.get_node("Badan") as MeshInstance3D).mesh as ArrayMesh
+	var tertutup: Dictionary = rapikan.kepala_tertutup(mesh, tubuh.rangka)
+	var urut: PackedInt32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var jumlah := 0
+	for i in range(0, urut.size(), 3):
+		jumlah += int(tertutup.has(urut[i]) and tertutup.has(urut[i + 1]) and tertutup.has(urut[i + 2]))
+	return jumlah
+
 func _initialize() -> void:
 	_uji()
 
@@ -57,6 +84,11 @@ func _uji() -> void:
 		root.add_child(k)
 		await process_frame
 		cek(k.tubuh.tempat_wajah.get_child_count() == 7 and _segitiga(k.tubuh) < 25000, "%s: karakter jalan %d segitiga dengan tujuh wajah" % [id, _segitiga(k.tubuh)])
+		if k.tubuh.berrok or id == "arka":
+			var sisa := _kulit_tertutup(k.tubuh)
+			cek(sisa == 0, "%s: tidak ada kulit kaki di balik kain panjang (%d titik)" % [id, sisa])
+		var kepala := _kulit_kepala(k.tubuh)
+		cek(kepala <= 5, "%s: tidak ada kulit kepala di balik rambut atau kerudung (%d muka)" % [id, kepala])
 		k.lama_udara = 1.0
 		k.velocity.y = -4.0
 		for _i in 30:

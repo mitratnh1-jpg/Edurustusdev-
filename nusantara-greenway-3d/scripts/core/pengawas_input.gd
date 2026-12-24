@@ -49,6 +49,22 @@ static func cara_perahu() -> String:
 			return "Tombol W untuk gas, S untuk rem, A dan D untuk berbelok."
 	return "Tahan tombol GAS untuk melaju, REM untuk pelan atau mundur, dan geser stik untuk berbelok."
 
+static func cara_kart() -> String:
+	match alat:
+		Alat.GAMEPAD:
+			return "%s untuk gas, %s untuk rem, stik kiri untuk berbelok, %s untuk selip di tikungan." % [petunjuk("gas"), petunjuk("rem"), petunjuk("drift")]
+		Alat.PAPAN:
+			return "Tombol W untuk gas, S untuk rem, A dan D untuk berbelok, %s untuk selip di tikungan." % petunjuk("drift")
+	return "Tahan GAS untuk melaju, REM untuk pelan. Geser stik ke kiri atau kanan untuk berbelok."
+
+static func cara_jalan() -> String:
+	match alat:
+		Alat.GAMEPAD:
+			return "Sekarang kamu berjalan: stik kiri untuk berjalan, stik kanan untuk melihat, %s untuk melompat." % petunjuk("jalan_lompat")
+		Alat.PAPAN:
+			return "Sekarang kamu berjalan: W A S D untuk berjalan, %s untuk melompat." % petunjuk("jalan_lompat")
+	return "Sekarang kamu berjalan: stik ke atas untuk maju, geser sisi kanan layar untuk melihat, LOMPAT untuk melompat."
+
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -20

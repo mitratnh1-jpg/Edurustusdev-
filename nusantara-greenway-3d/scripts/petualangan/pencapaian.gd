@@ -21,6 +21,8 @@ const TANTANGAN := [
 	{"id": "kompas_kuno", "nama": "Temukan peti di balik air terjun (Bab 5)"},
 ]
 const JUMLAH_BAB := 8
+const BAB_LENCANA := 4
+const TEKA_TEKI := ["petunjuk_pulau", "kapal_navigasi", "jantung.misi1"]
 const BATAS_CERDAS := 0.8
 const SOAL_CERDAS := 10
 
@@ -53,12 +55,51 @@ static func gelar(p: Petualangan) -> Array[String]:
 	var hasil: Array[String] = ["Penjelajah Tangguh"]
 	if peninggalan(p) == PENINGGALAN.size():
 		hasil.push_front("Pemburu Peninggalan")
-	if punya(p, "petunjuk_pulau") and punya(p, "kapal_navigasi") and punya(p, "jantung.misi1"):
+	if TEKA_TEKI.all(func(id: String) -> bool: return punya(p, id)):
 		hasil.push_front("Pemecah Teka-teki")
 	if p.tepat + p.dibantu >= SOAL_CERDAS and penguasaan(p) >= BATAS_CERDAS:
 		hasil.push_front("Penjelajah Cerdas")
 	if hasil.size() == 4:
 		hasil.push_front("Penjaga Rahasia Nusantara")
+	return hasil
+
+static func gelar_sisa(p: Petualangan) -> Array[String]:
+	var punyaku := gelar(p)
+	var hasil: Array[String] = []
+	if not punyaku.has("Penjelajah Cerdas"):
+		hasil.append("Penjelajah Cerdas: jawab %d soal dengan minimal %d%% langsung tepat (sekarang %d soal, %d%%)" % [SOAL_CERDAS, roundi(BATAS_CERDAS * 100.0), p.tepat + p.dibantu, roundi(penguasaan(p) * 100.0)])
+	if not punyaku.has("Pemecah Teka-teki"):
+		var n := 0
+		for id: String in TEKA_TEKI:
+			n += int(punya(p, id))
+		hasil.append("Pemecah Teka-teki: arah kapal, peti bersandi, dan altar Jantung Bumi (%d dari %d)" % [n, TEKA_TEKI.size()])
+	if not punyaku.has("Pemburu Peninggalan"):
+		hasil.append("Pemburu Peninggalan: temukan semua benda peninggalan (%d dari %d)" % [peninggalan(p), PENINGGALAN.size()])
+	if not punyaku.has("Penjaga Rahasia Nusantara"):
+		hasil.append("Penjaga Rahasia Nusantara: dapatkan ketiga gelar di atas" if hasil.size() == 3 else "Penjaga Rahasia Nusantara: lengkapi semua gelar lain")
+	return hasil
+
+static func _bab_dengan(p: Petualangan, syarat: Callable) -> int:
+	var n := 0
+	for bab: String in JalurEkspedisi.BAB:
+		for j in JalurEkspedisi.PROFIL.size():
+			var r := p.hasil_bab(bab, j)
+			if int(r.get("utuh", 0)) > 0 and syarat.call(r):
+				n += 1
+				break
+	return n
+
+static func lencana(p: Petualangan) -> Array[Dictionary]:
+	var hasil: Array[Dictionary] = []
+	for j in JalurEkspedisi.PROFIL.size():
+		var n := p.bab_di_jalur(j)
+		hasil.append({"nama": JalurEkspedisi.nama(j).replace("Jalur", "Lencana"), "punya": n == JUMLAH_BAB, "isi": "%d dari %d bab di %s" % [n, JUMLAH_BAB, JalurEkspedisi.nama(j)]})
+	var mandiri := _bab_dengan(p, func(r: Dictionary) -> bool: return int(r["petunjuk"]) == 0)
+	hasil.append({"nama": "Lencana Mandiri", "punya": mandiri >= BAB_LENCANA, "isi": "%d dari %d bab tanpa petunjuk" % [mandiri, BAB_LENCANA]})
+	var tangguh := _bab_dengan(p, func(r: Dictionary) -> bool: return int(r["ulang"]) == 0)
+	hasil.append({"nama": "Lencana Langkah Mantap", "punya": tangguh >= BAB_LENCANA, "isi": "%d dari %d bab tanpa mengulang titik" % [tangguh, BAB_LENCANA]})
+	hasil.append({"nama": "Lencana Penjelajah Teliti", "punya": tantangan(p) == TANTANGAN.size(), "isi": "%d dari %d tantangan tambahan" % [tantangan(p), TANTANGAN.size()]})
+	hasil.append({"nama": "Lencana Kolektor", "punya": peninggalan(p) == PENINGGALAN.size(), "isi": "%d dari %d benda peninggalan" % [peninggalan(p), PENINGGALAN.size()]})
 	return hasil
 
 static func rapor(p: Petualangan) -> Array:

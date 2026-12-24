@@ -25,7 +25,7 @@ func _physics_process(_dt: float) -> bool:
 	if frame == 10:
 		_foto(Vector3(cos(4.7) * 160.0, 14.0, sin(4.7) * 160.0), Vector3(cos(4.7) * 300.0, 22.0, sin(4.7) * 300.0), "a")
 	if frame == 14:
-		var i := int(main.trek.jumlah * 0.33)
+		var i := TrackBuilder.DESA
 		var p: Vector3 = main.trek.titik[i] + main.trek.kanan(i) * 12.0 + Vector3.UP * 5.0
 		_foto(p - main.trek.teruskan(i) * 40.0 + Vector3.UP * 8.0, p + main.trek.kanan(i) * 35.0, "b")
 	return frame >= 18
@@ -36,4 +36,4 @@ func _foto(dari: Vector3, ke: Vector3, nama: String) -> void:
 	main.kamera.fov = 70.0
 	await root.get_tree().process_frame
 	await root.get_tree().process_frame
-	root.get_viewport().get_texture().get_image().save_png("/tmp/claude-0/s/584849897831/scratchpad/env_%s.png" % nama)
+	root.get_viewport().get_texture().get_image().save_png("user://env_%s.png" % nama)

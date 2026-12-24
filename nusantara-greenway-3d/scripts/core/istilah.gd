@@ -50,6 +50,9 @@ const PENGALAMAN := "Poin Pengalaman"
 const PENGALAMAN_PENDEK := "Pengalaman"
 const PENGETAHUAN := "Poin Pengetahuan"
 const JAWABAN_TEPAT := "Benar!"
+const BENAR_DIBANTU := "Benar setelah belajar!"
+const SYARAT_TENAGA := "Tenaga Tambahan khusus untuk jawaban yang langsung tepat."
+const TITIK_ULANG := "✔  Titik ulang tersimpan. Kalau gagal, kamu mulai lagi dari sini."
 const BELUM_TEPAT := "Belum tepat."
 
 static func bab(id: String) -> String:

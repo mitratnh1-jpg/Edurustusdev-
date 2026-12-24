@@ -243,3 +243,22 @@ Uji: `npm run test:laju` (laju di layar 60, 90, 120, dan 144 Hz, batas piksel, d
 - Beban gambar dan CPU diukur dengan skrip sementara di `xvfb-run` dengan `--rendering-driver opengl3`.
 - Uji browser (Chromium dengan GPU perangkat lunak, 844×390, CSP yang sama dengan situs): draw call per bingkai saat balapan 1.424–1.790 → 277–321, segitiga 742–856 ribu → 168–195 ribu. Versi baru di sana sudah turun sendiri ke tingkat grafik terendah, jadi angka ini bukan perbandingan pada mutu yang sama. Tombol mulai muncul lebih lambat (5 → 19 detik di browser uji) karena dunia dan shader disiapkan di depan, bukan di tengah permainan.
 - **Belum diuji di HP atau tablet sungguhan.** Laju bingkai di perangkat nyata harus diperiksa pemilik.
+
+## Tikungan pantai saat selip dan turbo (24 Des 2026)
+
+Laporan pemilik: gambar tersendat di tikungan ujung timur saat selip.
+
+- **Sebab.** Di tikungan itu kamera berputar menghadap seluruh pulau, dan semua benda jauh digambar rinci. Saat selip kamera berputar lebih cepat, jadi bebannya melonjak dalam waktu lebih singkat. Asap, percikan, cahaya turbo, gerak kart, dan bayangan tidak menambah beban yang terukur.
+- **Tingkat jauh.** Tanaman lintasan mendapat bentuk ketiga (`Rakit.siluet_dari`) mulai 175 m, digabung satu jenis per petak. Stupa di atas 150 m memakai pahatan ringkas tanpa bayangan. Pilar candi hilang di atas 240 m. Bendera, penjor, dan tiang listrik dipecah per petak 150 m dan hilang di atas 330 m. Pohon di gunung air terjun memakai bentuk sederhana di atas 260 m.
+- **Penyederhanaan otomatis.** `MeshJauh` menghitung tingkat ringan jalan candi, tanggul sungai, jembatan kabel, halaman candi, dan rambu di latar belakang. Di web tanpa utas ini dilewati supaya waktu muat tidak bertambah.
+- **Irama gambar (Android).** Layar 90 dan 144 Hz bermain di 90 dan 72 gambar per detik. Bila HP tidak kuat, `KualitasAdaptif` dulu diam saja sampai rata-ratanya melewati 19,5 ms. Sekarang batasnya mengikuti laju layar: mutu turun satu tingkat dulu, lalu laju turun ke 45 atau 48 yang rata. Layar 60 dan 120 Hz tidak berubah.
+
+Beban di tikungan itu dengan selip, diukur di komputer (segitiga dalam ribu / panggilan gambar):
+
+| Saat | Sebelum | Sesudah |
+|---|---|---|
+| Masuk tikungan | 130 / 220 | 108 / 215 |
+| Tengah | 276 / 310 | 183 / 309 |
+| Keluar tikungan | 404 / 443 | 295 / 431 |
+
+Belum diukur di HP atau tablet sungguhan. Uji: `tests/smoke_jauh.gd`.

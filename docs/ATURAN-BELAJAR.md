@@ -1,4 +1,5 @@
 # Aturan belajar: XP, bantuan belajar, dan energi
+- Tiga jalur ekspedisi (Pemandu, Penjelajah, Penakluk) tidak mengubah soal, bantuan belajar, atau XP. Lihat [GREENWAY-3D-JALUR.md](GREENWAY-3D-JALUR.md).
 
 Aturan ini berlaku di semua game Game Studio. Sumbernya dokumen pemilik "Rutusdev Edu: Aturan Game, XP, Remedial, dan Alur Permainan v1.0".
 

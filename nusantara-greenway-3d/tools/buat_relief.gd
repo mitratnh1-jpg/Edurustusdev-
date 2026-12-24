@@ -1,6 +1,6 @@
 extends SceneTree
 
-const SUMBER := "/../tools/blender/relief/relief.json"
+const SUMBER := "/tools/blender/relief/relief.json"
 const TUJUAN := "res://assets/candi/relief_%s.res"
 const LEBAR := 1.508
 const DALAM := 0.62

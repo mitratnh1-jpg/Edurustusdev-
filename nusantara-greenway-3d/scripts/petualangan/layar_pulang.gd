@@ -51,7 +51,7 @@ func buka(judul: String, tutup := Callable()) -> void:
 	var kepala := HBoxContainer.new()
 	kepala.add_theme_constant_override("separation", 12)
 	kolom.add_child(kepala)
-	var teks_judul := Tema.judul(judul, 27, Tema.EMAS)
+	var teks_judul := Tema.judul_kuno(judul, 31)
 	teks_judul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	teks_judul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kepala.add_child(teks_judul)
@@ -123,7 +123,7 @@ func _bersihkan() -> void:
 	badan = null
 	gulung = null
 
-func teks(isi: String, ukuran := 22, warna := Color(0.9, 0.94, 1.0), induk: Control = null) -> Label:
+func teks(isi: String, ukuran := 22, warna := Tema.TINTA, induk: Control = null) -> Label:
 	var l := Label.new()
 	l.text = isi
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -140,8 +140,8 @@ func baris(kiri: String, kanan: String) -> void:
 	b.add_theme_constant_override("separation", 14)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badan.add_child(b)
-	teks(kiri, 22, Color(0.8, 0.87, 1.0), b).size_flags_stretch_ratio = 0.8
-	var k := teks(kanan, 22, Color.WHITE, b)
+	teks(kiri, 22, Tema.TINTA_MUDA, b).size_flags_stretch_ratio = 0.8
+	var k := teks(kanan, 22, Tema.TINTA, b)
 	k.add_theme_font_override("font", Huruf.tebal())
 
 func kisi(kolom: int) -> GridContainer:
@@ -155,15 +155,15 @@ func kisi(kolom: int) -> GridContainer:
 
 func kartu(judul: String, isi: String, warna: Color, induk: Control) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Tema.gaya(Color(1, 1, 1, 0.08), 16, Color(warna, 0.8), 2, 0, 14, 10))
+	p.add_theme_stylebox_override("panel", Tema.gaya(Color(1, 0.98, 0.9, 0.5), 8, Tema.tinta_dari(warna), 2, 0, 14, 10))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	induk.add_child(p)
 	var k := VBoxContainer.new()
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(k)
-	teks(judul, 22, warna, k).add_theme_font_override("font", Huruf.tebal())
-	teks(isi, 20, Color(0.9, 0.94, 1.0), k)
+	teks(judul, 25, Tema.tinta_dari(warna), k).add_theme_font_override("font", Huruf.kuno())
+	teks(isi, 20, Tema.TINTA, k)
 
 func tombol(judul: String, saat: Callable, gaya := "", induk: Control = null) -> Button:
 	var b := Button.new()

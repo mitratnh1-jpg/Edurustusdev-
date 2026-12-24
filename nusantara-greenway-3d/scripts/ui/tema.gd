@@ -2,12 +2,15 @@ class_name Tema
 extends RefCounted
 
 const MALAM := Color(0.055, 0.09, 0.19, 0.8)
-const MALAM_PADAT := Color(0.06, 0.1, 0.21, 0.96)
 const EMAS := Color("fcd34d")
-const HIJAU := Color("16a34a")
-const BIRU := Color("0284c7")
+const HIJAU := Color("15803d")
+const BIRU := Color("0369a1")
 const KERTAS := Color("fffdf6")
-const TINTA := Color("0f1b3d")
+const TINTA := Color("2f1c0d")
+const TINTA_MUDA := Color("573515")
+const TINTA_JUDUL := Color("7a2410")
+const TINTA_HIJAU := Color("14532d")
+const KERTAS_GELAP := Color("dec694")
 const GARIS := Color(1, 1, 1, 0.16)
 const CSS_KECIL := 500.0
 
@@ -40,6 +43,40 @@ static func gaya(isi: Color, jari := 18, tepi := Color(0, 0, 0, 0), tebal := 0, 
 
 static func kaca(jari := 20) -> StyleBoxFlat:
 	return gaya(MALAM, jari, GARIS, 1, 10)
+
+static func kertas(isi_x := 28.0, isi_y := 22.0, kecil := false, warna := Color.WHITE) -> StyleBoxTexture:
+	var g := StyleBoxTexture.new()
+	g.texture = load("res://assets/ui/kertas_kecil.png" if kecil else "res://assets/ui/kertas.png")
+	g.set_texture_margin_all(32.0 if kecil else 64.0)
+	g.set_expand_margin_all(5.0 if kecil else 8.0)
+	g.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	g.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	g.modulate_color = warna
+	g.content_margin_left = isi_x
+	g.content_margin_right = isi_x
+	g.content_margin_top = isi_y
+	g.content_margin_bottom = isi_y
+	return g
+
+static func _terang(c: Color) -> float:
+	var l := c.srgb_to_linear()
+	return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+
+static func kontras(a: Color, b: Color) -> float:
+	var x := _terang(a) + 0.05
+	var y := _terang(b) + 0.05
+	return maxf(x, y) / minf(x, y)
+
+static func tinta_dari(warna: Color) -> Color:
+	var c := Color.from_hsv(warna.h, minf(warna.s * 1.5, 1.0), warna.v)
+	while kontras(c, KERTAS_GELAP) < 5.0 and c.v > 0.02:
+		c = c.darkened(0.05)
+	return c
+
+static func judul_kuno(teks: String, ukuran: int, warna := TINTA_JUDUL) -> Label:
+	var l := judul(teks, ukuran, warna)
+	l.add_theme_font_override("font", Huruf.kuno())
+	return l
 
 static func _tombol(t: Theme, jenis: String, dasar: Color, teks: Color, jari := 20, tepi := Color(1, 1, 1, 0.18)) -> void:
 	var bawah := dasar.darkened(0.32)
@@ -80,8 +117,8 @@ static func pasang() -> void:
 	terpasang = true
 	var t := Theme.new()
 	t.set_font("font", "Button", Huruf.tebal())
-	_tombol(t, "Button", Color(0.16, 0.24, 0.44, 0.95), Color.WHITE)
-	for v in [["TombolUtama", HIJAU, Color.WHITE], ["TombolEmas", Color("fbbf24"), Color("3b2503")], ["TombolBiru", BIRU, Color.WHITE], ["TombolJawab", Color("e8f1fb"), TINTA], ["TombolMerah", Color("dc2626"), Color.WHITE], ["TombolBenar", Color("15803d"), Color.WHITE], ["TombolSalah", Color("b91c1c"), Color.WHITE]]:
+	_tombol(t, "Button", Color(0.42, 0.25, 0.13, 0.97), Color("fff7e6"))
+	for v in [["TombolUtama", HIJAU, Color.WHITE], ["TombolEmas", Color("fbbf24"), Color("3b2503")], ["TombolBiru", BIRU, Color.WHITE], ["TombolJawab", Color("fff6de"), TINTA], ["TombolMerah", Color("dc2626"), Color.WHITE], ["TombolBenar", Color("15803d"), Color.WHITE], ["TombolSalah", Color("b91c1c"), Color.WHITE]]:
 		t.set_type_variation(v[0], "Button")
 		_tombol(t, v[0], v[1], v[2])
 	for v in ["TombolBenar", "TombolSalah"]:
@@ -89,25 +126,28 @@ static func pasang() -> void:
 		t.set_stylebox("disabled", v, g)
 		t.set_color("font_disabled_color", v, Color.WHITE)
 	t.set_type_variation("TombolKartu", "Button")
-	_tombol(t, "TombolKartu", Color(0.13, 0.2, 0.39, 0.92), Color.WHITE, 26)
-	t.set_stylebox("panel", "PanelContainer", gaya(MALAM_PADAT, 24, GARIS, 1, 18, 24.0, 20.0))
+	_tombol(t, "TombolKartu", KERTAS, TINTA, 10)
+	for v in [["normal", 1.0], ["hover", 1.05], ["pressed", 0.9], ["hover_pressed", 0.9], ["disabled", 0.75]]:
+		t.set_stylebox(v[0], "TombolKartu", kertas(28.0, 22.0, false, Color(v[1], v[1], v[1])))
+	t.set_stylebox("panel", "PanelContainer", kertas())
 	t.set_stylebox("panel", "Panel", kaca())
 	t.set_type_variation("PanelKaca", "PanelContainer")
 	t.set_stylebox("panel", "PanelKaca", kaca())
 	t.set_type_variation("PanelKertas", "PanelContainer")
-	t.set_stylebox("panel", "PanelKertas", gaya(KERTAS, 28, Color(1, 1, 1, 0.9), 2, 24, 28.0, 22.0))
+	t.set_stylebox("panel", "PanelKertas", kertas())
 	t.set_stylebox("background", "ProgressBar", gaya(Color(0.35, 0.42, 0.55, 0.3), 10, Color(0, 0, 0, 0), 0, 0, 0.0, 0.0))
 	t.set_stylebox("fill", "ProgressBar", gaya(Color("22c55e"), 10, Color(0, 0, 0, 0), 0, 0, 0.0, 0.0))
-	t.set_font("bold_font", "RichTextLabel", Huruf.tebal())
+	t.set_font("bold_font", "RichTextLabel", Huruf.kuno())
+	t.set_color("default_color", "RichTextLabel", TINTA)
 	t.set_font_size("normal_font_size", "RichTextLabel", 20)
-	t.set_font_size("bold_font_size", "RichTextLabel", 25)
+	t.set_font_size("bold_font_size", "RichTextLabel", 29)
 	t.set_constant("line_separation", "RichTextLabel", 5)
 	ThemeDB.get_default_theme().merge_with(t)
 
 static func sesuaikan_layar(jendela: Window) -> void:
 	if jendela == null:
 		return
-	var rasio := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
+	var rasio := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") or Perangkat.seluler() else 1.0
 	var css := float(mini(jendela.size.x, jendela.size.y)) / rasio
 	jendela.content_scale_factor = 1.18 if css < CSS_KECIL else 1.0
 	_aman = Vector4.ZERO
@@ -115,6 +155,8 @@ static func sesuaikan_layar(jendela: Window) -> void:
 	if bagian.size() == 4 and jendela.size.x > 0:
 		var ke_ui := rasio * jendela.get_visible_rect().size.x / float(jendela.size.x)
 		_aman = Vector4(bagian[0], bagian[1], bagian[2], bagian[3]) * ke_ui
+	elif jendela.size.x > 0:
+		_aman = Perangkat.tepi_aman() * jendela.get_visible_rect().size.x / float(jendela.size.x)
 
 static func aman() -> Vector4:
 	return _aman
@@ -240,6 +282,22 @@ static func judul(teks: String, ukuran: int, warna := Color.WHITE) -> Label:
 	l.add_theme_font_size_override("font_size", ukuran)
 	l.add_theme_color_override("font_color", warna)
 	return l
+
+static func lipat(l: Label, teks: String, muat: float) -> void:
+	var huruf := l.get_theme_font("font")
+	var ukuran := l.get_theme_font_size("font_size")
+	var baris := PackedStringArray()
+	for bagian in teks.split("\n"):
+		var kini := ""
+		for kata in bagian.split(" "):
+			var coba := kata if kini == "" else kini + " " + kata
+			if kini != "" and huruf.get_string_size(coba, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x > muat:
+				baris.append(kini)
+				kini = kata
+			else:
+				kini = coba
+		baris.append(kini)
+	l.text = "\n".join(baris)
 
 static func sakelar_kerudung(aktif: bool, saat_ubah: Callable) -> Button:
 	var b := Button.new()

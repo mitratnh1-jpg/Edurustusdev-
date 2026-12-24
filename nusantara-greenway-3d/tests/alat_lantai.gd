@@ -123,7 +123,7 @@ func _salin_bentuk(kotak: AABB, abaikan: Array) -> void:
 		var muka := PackedVector3Array()
 		if gi is MultiMeshInstance3D:
 			var mm := (gi as MultiMeshInstance3D).multimesh
-			if mm == null or mm.mesh == null:
+			if mm == null or mm.mesh == null or mm.mesh is QuadMesh or DisplayServer.get_name() == "headless":
 				continue
 			var f := mm.mesh.get_faces()
 			var aabb := mm.mesh.get_aabb()

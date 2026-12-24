@@ -12,8 +12,9 @@ var jauh_layar := 0.0
 var dekat := INF
 
 func _initialize() -> void:
-	if FileAccess.file_exists(Petualangan.BERKAS):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Petualangan.BERKAS))
+	for jalur: String in [Petualangan.BERKAS, Petualangan.BERKAS_CADANGAN]:
+		if FileAccess.file_exists(jalur):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(jalur))
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 
@@ -127,7 +128,8 @@ func _physics_process(dt: float) -> bool:
 
 func _akhiri() -> bool:
 	print("SELESAI gagal=%d" % gagal)
-	if FileAccess.file_exists(Petualangan.BERKAS):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Petualangan.BERKAS))
+	for jalur: String in [Petualangan.BERKAS, Petualangan.BERKAS_CADANGAN]:
+		if FileAccess.file_exists(jalur):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(jalur))
 	quit(1 if gagal > 0 else 0)
 	return true

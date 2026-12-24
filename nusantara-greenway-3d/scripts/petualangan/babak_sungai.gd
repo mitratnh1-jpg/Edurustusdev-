@@ -35,6 +35,7 @@ func bangun(t: TrackBuilder, j: Jembatan) -> void:
 	var r := dermaga.rancangan
 	var hilir: Vector3 = r["hilir"]
 	perahu.siapkan(j, r["air_y"], r["tambat"], atan2(hilir.x, hilir.z))
+	perahu.atur_alur(perahu.idx_min, int(r["idx"]) + DermagaHulu.JANGKAU_LATIHAN)
 	perahu.tambah_rintangan(r["tepi"], r["ujung"], DermagaHulu.LEBAR_DERMAGA / 2.0 + 0.15)
 	_bangun_pelampung()
 	_aktifkan(false)
@@ -110,6 +111,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, l: LayarJalan, p: Petualangan, s
 	batas_lain = batas
 	tahap = "jalan"
 	_aktifkan(true)
+	JalurEkspedisi.atur_suar(dermaga.suar)
 	dermaga.tampilkan_suar(true)
 	pemain.batas = _batasi
 	if not layar.aksi_ditekan.is_connected(_saat_aksi):
@@ -143,6 +145,11 @@ func _batasi(pos: Vector3) -> Vector3:
 		return a
 	var b: Vector3 = batas_lain.call(pos)
 	return a if a.distance_squared_to(pos) <= b.distance_squared_to(pos) else b
+
+func teks_bantuan() -> String:
+	if tahap == "jalan":
+		return "dermaga.jalan"
+	return "" if tamat else "dermaga.pelampung"
 
 func teks_tujuan() -> String:
 	match tahap:
@@ -190,9 +197,11 @@ func _process(dt: float) -> void:
 			_periksa_pelampung()
 		_:
 			layar.atur_aksi("")
-	layar.tujuan(teks_tujuan())
+	layar.tujuan(teks_tujuan(), teks_bantuan())
 	if tahap == "jalan" and pemain != null:
 		layar.penunjuk(dermaga.titik_penunjuk(pemain.global_position))
+	elif tahap == "dayung" and not tamat:
+		layar.penunjuk(posisi_pelampung(_pelampung_berikut()) + Vector3.UP * 1.6)
 	else:
 		layar.tanpa_penunjuk()
 
@@ -274,7 +283,7 @@ func _naik() -> void:
 	tahap = "dayung"
 	if not pernah_naik:
 		pernah_naik = true
-		layar.umumkan("Naik perahu!", "%s Lewati %d pelampung di hilir." % [PengawasInput.cara_perahu(), JUMLAH_PELAMPUNG], 6.0)
+		layar.umumkan("Naik perahu!", "%s %s" % [PengawasInput.cara_perahu(), JalurEkspedisi.kata("Lepas GAS sebelum berbelok tajam. Lewati %d pelampung, mulai dari yang bercincin emas.", "Lewati %d pelampung di hilir.", "Lewati %d pelampung di hilir.") % JUMLAH_PELAMPUNG], 9.0 if JalurEkspedisi.kini == JalurEkspedisi.PEMANDU else 6.0)
 
 func _turun() -> void:
 	tahap = "turun"

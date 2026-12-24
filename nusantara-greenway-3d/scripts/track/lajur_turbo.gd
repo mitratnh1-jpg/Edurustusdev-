@@ -1,7 +1,7 @@
 class_name LajurTurbo
 extends Node3D
 
-const POSISI := [0.38, 0.47, 0.66, 0.74, 0.92]
+const INDEKS := [251, 311, 364, 654, 828]
 const GESER := [-3.6, 3.6, 0.0, -3.6, 3.6]
 const LEBAR := 4.6
 const PANJANG := 10.0
@@ -43,8 +43,8 @@ func bangun(t: TrackBuilder, r: RaceManager) -> void:
 	race = r
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for n in POSISI.size():
-		var i := int(trek.jumlah * POSISI[n])
+	for n in INDEKS.size():
+		var i: int = INDEKS[n]
 		var maju := trek.teruskan(i)
 		var kanan := trek.kanan(i)
 		var atas := kanan.cross(maju).normalized()

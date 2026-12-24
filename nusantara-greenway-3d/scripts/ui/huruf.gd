@@ -10,6 +10,7 @@ const CADANGAN := [
 static var _dasar: Font
 static var _tebal: FontVariation
 static var _tebal_lengkap: FontVariation
+static var _kuno: Font
 
 static func biasa() -> Font:
 	if _dasar == null:
@@ -27,6 +28,13 @@ static func tebal_lengkap() -> Font:
 	if _tebal_lengkap == null:
 		_tebal_lengkap = _varian(ThemeDB.fallback_font)
 	return _tebal_lengkap
+
+static func kuno() -> Font:
+	if _kuno == null:
+		_kuno = load("res://assets/huruf/Almendra-Bold.woff")
+		var cadangan: Array[Font] = [tebal()]
+		_kuno.fallbacks = cadangan
+	return _kuno
 
 static func _varian(dasar: Font) -> FontVariation:
 	var f := FontVariation.new()

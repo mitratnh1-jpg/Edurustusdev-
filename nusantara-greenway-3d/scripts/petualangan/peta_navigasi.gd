@@ -8,6 +8,7 @@ const PILIHAN := ["A", "B", "C", "D"]
 const JEDA_GAMBAR := 0.2
 const LAPIS := 14
 const JEDA_UCAP := 7.0
+const TEPI_ATUR := 68.0
 const LEBAR_SISI := 330.0
 const TEPI_PETA := 22.0
 const SUDUT_BELOK := 0.52
@@ -303,8 +304,9 @@ func _pandu_suara() -> void:
 	Ucapan.ucapkan(Ucapan.PEMANDU, String(perintah["utama"]).replace(" m lagi", " meter lagi"))
 
 func segarkan() -> void:
-	_pandu_suara()
-	kartu.visible = not perintah.is_empty()
+	kartu.visible = not perintah.is_empty() and (int(JalurEkspedisi.nilai("rute")) == 2 or _diarahkan())
+	if kartu.visible:
+		_pandu_suara()
 	if kartu.visible:
 		if teks_utama.text != perintah["utama"]:
 			teks_utama.text = perintah["utama"]
@@ -314,6 +316,12 @@ func segarkan() -> void:
 		ikon.queue_redraw()
 	tata()
 	mini.queue_redraw()
+
+func _diarahkan() -> bool:
+	return layar != null and layar.pemandu.panah_tampak()
+
+func _garis_tampak() -> bool:
+	return int(JalurEkspedisi.nilai("rute")) >= 1 or _diarahkan()
 
 func ukuran_mini() -> float:
 	return clampf(170.0 * layar._skala(), 104.0, 220.0)
@@ -377,7 +385,7 @@ func _gambar_dunia(k: Control, ubah: Transform2D, u: Vector2, besar: bool) -> vo
 	var dermaga: PackedVector2Array = data["dermaga"]
 	if dermaga.size() > 1:
 		k.draw_polyline(ubah * dermaga, Color("8a5a2b"), tebal, true)
-	if rute.size() > 1:
+	if rute.size() > 1 and _garis_tampak():
 		var r := ubah * rute
 		k.draw_polyline(r, RUTE_TEPI, tebal + 3.0, true)
 		k.draw_polyline(r, RUTE, tebal, true)
@@ -390,7 +398,7 @@ func _gambar_dunia(k: Control, ubah: Transform2D, u: Vector2, besar: bool) -> vo
 			continue
 		k.draw_circle(q, 7.0 if besar else 5.0, Color.WHITE, true, -1.0, true)
 		k.draw_circle(q, 5.0 if besar else 3.6, t[2], true, -1.0, true)
-	if tujuan != Vector2.INF:
+	if tujuan != Vector2.INF and (besar or _garis_tampak()):
 		var q := ubah * tujuan
 		var aman := Rect2(Vector2.ZERO, u).grow(-14.0)
 		if aman.has_point(q):
@@ -507,7 +515,7 @@ func _bangun_penuh() -> void:
 	gelap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	penuh.add_child(gelap)
 	kotak = PanelContainer.new()
-	kotak.add_theme_stylebox_override("panel", Tema.gaya(Tema.KERTAS, 24, Color(0, 0, 0, 0.12), 1, 16, 14, 14))
+	kotak.add_theme_stylebox_override("panel", Tema.kertas(24.0, 22.0))
 	penuh.add_child(kotak)
 	var baris := HBoxContainer.new()
 	baris.add_theme_constant_override("separation", 14)
@@ -525,7 +533,7 @@ func _bangun_penuh() -> void:
 	baris.add_child(sisi)
 	var atas := HBoxContainer.new()
 	sisi.add_child(atas)
-	var judul := Tema.judul("Peta", 22, Tema.TINTA)
+	var judul := Tema.judul_kuno("Peta", 26)
 	judul.name = "Judul"
 	judul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	judul.clip_text = true
@@ -545,7 +553,7 @@ func _bangun_penuh() -> void:
 	isi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	isi.add_theme_constant_override("separation", 8)
 	gulir.add_child(isi)
-	info = _label(17, Color("334155"))
+	info = _label(17, Tema.TINTA_MUDA)
 	isi.add_child(info)
 	tanya = _label(19, Tema.TINTA)
 	tanya.add_theme_font_override("font", Huruf.tebal())
@@ -563,7 +571,7 @@ func _bangun_penuh() -> void:
 		b.pressed.connect(_jawab.bind(i))
 		kisi.add_child(b)
 		tombol.append(b)
-	saran = _label(17, Color("9a3412"))
+	saran = _label(17, Tema.TINTA_JUDUL)
 	isi.add_child(saran)
 	var lapis := CanvasLayer.new()
 	lapis.layer = LAPIS
@@ -588,7 +596,10 @@ func _ukur_penuh() -> void:
 	var u := get_viewport().get_visible_rect().size
 	var ruang := Rect2(Vector2(aman.x + 14.0, aman.y + 12.0), u - Vector2(aman.x + aman.z + 28.0, aman.y + aman.w + 24.0))
 	var banding := kotak_dunia.size.x / kotak_dunia.size.y
-	var lebar := minf(ruang.size.x, (ruang.size.y - 28.0 - TEPI_PETA) * banding + TEPI_PETA + LEBAR_SISI + 46.0)
+	var lebar := minf(ruang.size.x, (ruang.size.y - 44.0 - TEPI_PETA) * banding + TEPI_PETA + LEBAR_SISI + 66.0)
+	if ruang.size.x - lebar < TEPI_ATUR * 2.0:
+		ruang.position.y += TEPI_ATUR
+		ruang.size.y -= TEPI_ATUR
 	kotak.position = Vector2(ruang.position.x + (ruang.size.x - lebar) * 0.5, ruang.position.y)
 	kotak.size = Vector2(lebar, ruang.size.y)
 	kanvas.queue_redraw()
@@ -609,7 +620,8 @@ func _susun_latihan() -> void:
 	var total := panjang(rute)
 	var menit := maxf(total / float(data["laju"]) / 60.0, 0.1)
 	var waktu := "kurang dari 1 menit" if menit < 1.0 else "sekitar %d menit" % roundi(menit)
-	info.text = "Kamu di petak %s, menghadap %s.\nTujuan: %s. Ikuti garis biru sejauh %s, %s %s." % [petak(pos), nama_arah(hadap), nama_tujuan, bulat(total), waktu, data["cara"]]
+	info.text = "Kamu di petak %s, menghadap %s.\nTujuan: %s. " % [petak(pos), nama_arah(hadap), nama_tujuan]
+	info.text += "Ikuti garis biru sejauh %s, %s %s." % [bulat(total), waktu, data["cara"]] if _garis_tampak() else "Cari sendiri jalan ke pin merah."
 	for j: String in LATIHAN:
 		if petualangan == null or petualangan.sisa_xp(Petualangan.XP_BENDA, _kunci_latihan(j)) > 0:
 			jenis = j
@@ -655,7 +667,7 @@ func _jawab(i: int) -> void:
 		salah += 1
 		tombol[i].theme_type_variation = "TombolSalah"
 		tombol[i].disabled = true
-		saran.add_theme_color_override("font_color", Color("9a3412"))
+		saran.add_theme_color_override("font_color", Tema.TINTA_JUDUL)
 		var bantu: String = BANTU[jenis]
 		saran.text = "Belum tepat, coba lagi. " + (bantu % bulat(langkah_petak) if bantu.contains("%s") else bantu)
 		_bunyi("salah")
@@ -664,7 +676,7 @@ func _jawab(i: int) -> void:
 		b.disabled = true
 	tombol[i].theme_type_variation = "TombolBenar"
 	var dapat := petualangan.tambah_xp(Petualangan.XP_BENDA, _kunci_latihan(jenis)) if petualangan != null else 0
-	saran.add_theme_color_override("font_color", Color("166534"))
+	saran.add_theme_color_override("font_color", Tema.TINTA_HIJAU)
 	saran.text = "Tepat! %s: %s.%s" % [nama_tujuan, kunci, " +%d %s" % [dapat, Istilah.PENGALAMAN] if dapat > 0 else ""]
 	if petualangan != null:
 		layar.xp(petualangan.xp)

@@ -12,6 +12,8 @@ const BERKAS := "user://kualitas.cfg"
 const BERKAS_PENGATURAN := "user://pengaturan.cfg"
 const TAHAN := 1.0e9
 const LAMBAT := 0.0195
+const LONGGAR_IRAMA := 1.12
+const TINGKAT_IRAMA := 1
 const SANGAT_LAMBAT := 0.03
 const TERPUTUS := 0.6
 const SAMPEL_MIN := 5
@@ -245,6 +247,7 @@ func _process(_dt: float) -> void:
 	if laju != laju_kini:
 		laju_kini = laju
 		JedaWeb.laju(laju)
+		Perangkat.terapkan_laju(laju)
 	if not get_tree().paused:
 		_catat_kelancaran(dt)
 	if mode != Mode.OTOMATIS:
@@ -341,15 +344,34 @@ func _selesai_uji() -> void:
 	simpan()
 	bayangan_diganti.emit()
 
+static func batas_laju(dasar: float, laju: int) -> float:
+	if laju <= 0:
+		return dasar
+	var pas := LONGGAR_IRAMA / float(laju)
+	if Perangkat.bisa_diperlambat(laju):
+		return minf(dasar, pas)
+	return maxf(dasar, pas)
+
 func _nilai_jaga(rata: float) -> void:
-	if rata <= batas or tingkat >= TINGKAT_MAKS:
+	_putuskan(rata, Engine.max_fps if Perangkat.seluler() else 0)
+
+func _putuskan(rata: float, laju: int) -> void:
+	var tenggat := batas_laju(batas, laju)
+	if rata <= tenggat or (tingkat >= TINGKAT_MAKS and rata <= batas):
 		lambat_beruntun = 0
 		return
 	lambat_beruntun += 1
-	var parah := rata > maxf(SANGAT_LAMBAT, batas * 1.5)
+	var parah := rata > maxf(SANGAT_LAMBAT, maxf(batas, tenggat) * 1.5)
 	if lambat_beruntun < 2 and not parah:
 		return
 	lambat_beruntun = 0
+	if rata <= batas and tingkat >= TINGKAT_IRAMA:
+		Perangkat.irama = 1
+		Perangkat.terapkan_laju(Perangkat.kelas_laju)
+		jeda = JAGA_JEDA
+		return
+	if tingkat >= TINGKAT_MAKS:
+		return
 	tingkat = turun(2 if parah else 1)
 	jeda = JAGA_JEDA
 	terapkan(get_viewport(), false)

@@ -18,6 +18,7 @@ const LAMA_GULIR := 2.4
 const TINGGI_KELAPA := 7.4
 const JARI_KEPITING := 0.8
 const LAMA_TENGGELAM := 1.8
+const LAMA_GOYANG := 1.1
 const PASIR := Color("e0c48a")
 const KEPITING_WARNA := Color("e0532c")
 const BATU := Color("7d7468")
@@ -369,6 +370,7 @@ func berhenti() -> void:
 		panel.visible = false
 
 func _process(dt: float) -> void:
+	dt *= JalurEkspedisi.angka("laju_bahaya")
 	waktu += dt
 	for c in kepiting:
 		var node: Node3D = c["node"]
@@ -454,7 +456,7 @@ func _physics_process(dt: float) -> void:
 				layar.umumkan("Terperosok lumpur!", "Cepat lompat ke tunggul terdekat.", 1.6)
 		di_lumpur += dt
 		pemain.pengali_laju = 0.3
-		if di_lumpur > LAMA_TENGGELAM:
+		if di_lumpur > LAMA_TENGGELAM * JalurEkspedisi.angka("tahan"):
 			_tenggelam_lumpur(posisi.x)
 	else:
 		di_lumpur = 0.0
@@ -475,11 +477,11 @@ func _kelapa(d: Dictionary, dt: float) -> void:
 					d["t"] = 1.0
 					return
 				d["tahap"] = "goyang"
-				d["t"] = 1.1
+				d["t"] = LAMA_GOYANG * JalurEkspedisi.angka("awas")
 				bg.visible = true
 		"goyang":
 			d["t"] = float(d["t"]) - dt
-			var f := 1.0 - float(d["t"]) / 1.1
+			var f := 1.0 - float(d["t"]) / (LAMA_GOYANG * JalurEkspedisi.angka("awas"))
 			bg.scale = Vector3.ONE * lerpf(0.35, 1.0, f)
 			buah.position = atas + Vector3(sin(waktu * 40.0) * 0.05, 0, cos(waktu * 37.0) * 0.05)
 			if float(d["t"]) <= 0.0:
@@ -534,21 +536,19 @@ func _tampilkan_petunjuk(s: float) -> void:
 		if not p["sudah"] and s > float(p["s"]) and s < float(p["s"]) + 6.0:
 			p["sudah"] = true
 			if layar != null:
-				layar.umumkan(p["judul"], p["isi"], 3.2)
+				layar.peringatan(p["judul"], p["isi"])
 			if suara != null:
 				suara.bunyi("suara_ayo", -8.0, 1.0, "Suara")
 
 func titik_aman(s: float) -> float:
-	var hasil := 0.5
-	for c in titik_cek:
-		if c < s:
-			hasil = c
-	return hasil
+	return JalurEkspedisi.titik_ulang(titik_cek, s, 0.5)
 
 func _tenggelam_lumpur(s: float) -> void:
 	kena["lumpur"] = int(kena["lumpur"]) + 1
 	kena_rintangan.emit("lumpur")
 	di_lumpur = 0.0
+	if layar != null:
+		layar.catat_ulang()
 	if suara != null:
 		suara.bunyi("cipratan", -3.0, 0.7)
 		suara.bunyi("suara_yah", -5.0, 1.0, "Suara")

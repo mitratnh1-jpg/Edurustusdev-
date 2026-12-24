@@ -1,8 +1,11 @@
 class_name EnvironmentBuilder
 extends Node3D
 
+const PETAK_HIASAN := 150.0
+const JAUH_HIASAN := 330.0
 const SUDUT_AWAL := 3.5
 const SUDUT_AKHIR := 5.9
+const SUDUT_TERAS := 5.55
 const RADIUS_DASAR := 215.0
 const LEBAR_TERAS := 17.0
 const JUMLAH_TERAS := 7
@@ -27,13 +30,14 @@ var jembatan: Jembatan
 var jembatan_kabel: JembatanKabel
 var asap_gunung: CPUParticles3D
 var penanda := {}
+var rambu: RambuSirkuit
 
 static func di_zona_teras(x: float, z: float) -> bool:
 	var r := Vector2(x, z).length()
 	if r < RADIUS_DASAR - 14.0:
 		return false
 	var a := fposmod(atan2(z, x), TAU)
-	return a > SUDUT_AWAL - 0.25 and a < SUDUT_AKHIR + 0.25
+	return a > SUDUT_AWAL - 0.25 and a < SUDUT_TERAS + 0.1
 
 func bangun(t: TrackBuilder) -> void:
 	trek = t
@@ -50,6 +54,9 @@ func bangun(t: TrackBuilder) -> void:
 	_buat_air_terjun()
 	_buat_candi()
 	_buat_gerbang_start()
+	rambu = RambuSirkuit.new()
+	add_child(rambu)
+	rambu.bangun(trek)
 	_buat_penjor()
 	_buat_bendera()
 	_buat_tiang_listrik()
@@ -123,14 +130,14 @@ func _buat_teras() -> void:
 		var r1 := RADIUS_DASAR + float(k) * LEBAR_TERAS
 		var y := dasar_y + 0.5 + float(k) * TINGGI_TERAS
 		var tepi := Color("8a6a3a") if k % 2 == 0 else Color("7a5a30")
-		_sektor(st, r1, r1 + 3.2, SUDUT_AWAL, SUDUT_AKHIR, y + 0.12, Color("4d7a26"), k)
+		_sektor(st, r1, r1 + 3.2, SUDUT_AWAL, SUDUT_TERAS, y + 0.12, Color("4d7a26"), k)
 		var sawah := Color("7fb238") if k % 3 == 0 else Color("4f9a34")
 		var genang := 0.35 if k % 3 == 1 else 1.0
 		if genang < 1.0:
 			sawah = Color(0.42, 0.62, 0.36, genang)
-		_sektor(st, r1 + 3.2, r1 + LEBAR_TERAS - 4.0, SUDUT_AWAL, SUDUT_AKHIR, y, sawah, k)
-		_sektor(st, r1 + LEBAR_TERAS - 4.0, r1 + LEBAR_TERAS - 1.2, SUDUT_AWAL, SUDUT_AKHIR, y - 0.05, Color(0.5, 0.62, 0.66, 0.0), k)
-		_tebing_teras(st, r1, SUDUT_AWAL, SUDUT_AKHIR, y - TINGGI_TERAS, y + 0.12, tepi, k)
+		_sektor(st, r1 + 3.2, r1 + LEBAR_TERAS - 4.0, SUDUT_AWAL, SUDUT_TERAS, y, sawah, k)
+		_sektor(st, r1 + LEBAR_TERAS - 4.0, r1 + LEBAR_TERAS - 1.2, SUDUT_AWAL, SUDUT_TERAS, y - 0.05, Color(0.5, 0.62, 0.66, 0.0), k)
+		_tebing_teras(st, r1, SUDUT_AWAL, SUDUT_TERAS, y - TINGGI_TERAS, y + 0.12, tepi, k)
 	var mi := MeshInstance3D.new()
 	mi.mesh = Rakit.selesai(st)
 	mi.material_override = BahanAlam.tanah_warna()
@@ -140,7 +147,7 @@ func _buat_teras() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 909
 	for k in [1, 3, 5]:
-		var a := lerpf(SUDUT_AWAL + 0.3, SUDUT_AKHIR - 0.3, rng.randf())
+		var a := lerpf(SUDUT_AWAL + 0.3, SUDUT_TERAS - 0.2, rng.randf())
 		var r := RADIUS_DASAR + float(k) * LEBAR_TERAS + 8.0 + sin(a * 9.0 + float(k) * 1.7) * 3.0
 		var y := dasar_y + 0.5 + float(k) * TINGGI_TERAS
 		var hadap := Basis(Vector3.UP, -a + PI / 2.0)
@@ -315,7 +322,7 @@ func _papan_nama(teks: String, t: Transform3D, ukuran := 64, warna := Color("b91
 		add_child(l)
 
 func _buat_desa() -> void:
-	var pusat_idx := int(trek.jumlah * 0.33)
+	var pusat_idx := TrackBuilder.DESA
 	pusat_desa = trek.titik[pusat_idx] + trek.kanan(pusat_idx) * 38.0
 	kampung = KampungNusantara.new()
 	add_child(kampung)
@@ -443,9 +450,6 @@ func _mesh_penjor() -> ArrayMesh:
 	return mesh
 
 func _buat_penjor() -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _mesh_penjor()
 	var daftar: Array[Transform3D] = []
 	for n: int in [-24, -18, -12, -6, 6, 12, 18, 24]:
 		var i := (n + trek.jumlah) % trek.jumlah
@@ -453,38 +457,25 @@ func _buat_penjor() -> void:
 			var x := trek.kanan(i) * sisi
 			var b := Basis(x, Vector3.UP, x.cross(Vector3.UP))
 			daftar.append(Transform3D(b, trek.titik[i] + x * (TrackBuilder.LEBAR / 2.0 + 1.6) + Vector3.DOWN * 0.3))
-	mm.instance_count = daftar.size()
-	for i in daftar.size():
-		mm.set_instance_transform(i, daftar[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	add_child(mmi)
+	_sebar(_mesh_penjor(), daftar)
 	penanda["penjor"] = daftar.size()
 
 func _buat_bendera() -> void:
 	var tiang := Rakit.baru()
 	Rakit.tabung(tiang, [Vector3.ZERO, Vector3(0, 6.2, 0)], [0.07, 0.05], 6, Color("e8e8e4"))
 	Rakit.putar(tiang, Transform3D(Basis(), Vector3(0, 6.2, 0)), [Vector2(0, 0), Vector2(0.12, 0.1), Vector2(0, 0.24)], 8, Color("d4a72c"))
-	var mm_tiang := MultiMesh.new()
-	mm_tiang.transform_format = MultiMesh.TRANSFORM_3D
-	mm_tiang.mesh = Rakit.selesai(tiang)
-	mm_tiang.mesh.surface_set_material(0, Rakit.bahan_warna(0.5))
+	var mesh_tiang := Rakit.selesai(tiang)
+	mesh_tiang.surface_set_material(0, Rakit.bahan_warna(0.5))
 	var kain := QuadMesh.new()
 	kain.size = Vector2(1.8, 1.2)
 	kain.subdivide_width = 10
 	kain.subdivide_depth = 3
 	kain.material = BahanAlam.bendera()
-	var mm_kain := MultiMesh.new()
-	mm_kain.transform_format = MultiMesh.TRANSFORM_3D
-	mm_kain.mesh = kain
 	var logo := QuadMesh.new()
 	logo.size = Vector2(1.8, 1.2)
 	logo.subdivide_width = 10
 	logo.subdivide_depth = 3
 	logo.material = BahanAlam.bendera_logo(load("res://assets/bendera/bendera_rutusdev.png"))
-	var mm_logo := MultiMesh.new()
-	mm_logo.transform_format = MultiMesh.TRANSFORM_3D
-	mm_logo.mesh = logo
 	var tiang_t: Array[Transform3D] = []
 	var kain_t: Array[Transform3D] = []
 	var logo_t: Array[Transform3D] = []
@@ -508,18 +499,9 @@ func _buat_bendera() -> void:
 		logo_t.append(Transform3D(b, dasar2 + Vector3.UP * 4.9 + b.x * 0.93))
 		i += 36
 		n += 1
-	mm_tiang.instance_count = tiang_t.size()
-	mm_kain.instance_count = kain_t.size()
-	mm_logo.instance_count = logo_t.size()
-	for k in tiang_t.size():
-		mm_tiang.set_instance_transform(k, tiang_t[k])
-	for k in kain_t.size():
-		mm_kain.set_instance_transform(k, kain_t[k])
-		mm_logo.set_instance_transform(k, logo_t[k])
-	for mm in [mm_tiang, mm_kain, mm_logo]:
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		add_child(mmi)
+	_sebar(mesh_tiang, tiang_t)
+	_sebar(kain, kain_t)
+	_sebar(logo, logo_t)
 	penanda["bendera"] = kain_t.size()
 	penanda["bendera_rutusdev"] = logo_t.size()
 
@@ -529,10 +511,8 @@ func _buat_tiang_listrik() -> void:
 	Rakit.kotak(st, Transform3D(Basis(), Vector3(0, 8.4, 0)), Vector3(2.2, 0.14, 0.14), Color("57534e"))
 	for x in [-0.9, 0.0, 0.9]:
 		Rakit.putar(st, Transform3D(Basis(), Vector3(x, 8.47, 0)), [Vector2(0.06, 0), Vector2(0.1, 0.1), Vector2(0.06, 0.2), Vector2(0.0, 0.25)], 6, Color("5a8a6a"))
-	var tiang := MultiMesh.new()
-	tiang.transform_format = MultiMesh.TRANSFORM_3D
-	tiang.mesh = Rakit.selesai(st)
-	tiang.mesh.surface_set_material(0, BahanAlam.kayu(0.8))
+	var tiang := Rakit.selesai(st)
+	tiang.surface_set_material(0, BahanAlam.kayu(0.8))
 	var posisi: Array[Transform3D] = []
 	var i := 14
 	while i < trek.jumlah:
@@ -544,9 +524,18 @@ func _buat_tiang_listrik() -> void:
 		var maju := trek.teruskan(i)
 		posisi.append(Transform3D(Basis(Vector3.UP, atan2(maju.x, maju.z)), p))
 		i += 28
-	tiang.instance_count = posisi.size()
-	for n in posisi.size():
-		tiang.set_instance_transform(n, posisi[n])
-	var mm := MultiMeshInstance3D.new()
-	mm.multimesh = tiang
-	add_child(mm)
+	_sebar(tiang, posisi)
+
+func _sebar(mesh: Mesh, daftar: Array[Transform3D]) -> void:
+	var petak := {}
+	for t in daftar:
+		var kunci := Vector2i(floori(t.origin.x / PETAK_HIASAN), floori(t.origin.z / PETAK_HIASAN))
+		if not petak.has(kunci):
+			petak[kunci] = []
+		petak[kunci].append(t)
+	for kunci: Vector2i in petak:
+		var pusat := Vector3((kunci.x + 0.5) * PETAK_HIASAN, dasar_y, (kunci.y + 0.5) * PETAK_HIASAN)
+		var mmi := Vegetasi.pasang_kelompok(self, mesh, petak[kunci], pusat, true)
+		mmi.remove_from_group(Vegetasi.GRUP_HEMAT)
+		mmi.visibility_range_end = JAUH_HIASAN
+		mmi.visibility_range_end_margin = 15.0

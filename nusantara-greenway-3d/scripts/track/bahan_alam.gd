@@ -16,6 +16,7 @@ vec3 linier(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 "
 const DERAU_RINGAN := "
 uniform sampler2D tekstur_derau : filter_linear_mipmap, repeat_enable, hint_default_white;
+vec2 letak_derau(vec2 p) { return (p + 0.5) / 256.0; }
 float derau(vec2 p) { return 0.5; }
 vec2 derau2(vec2 p) { return vec2(0.5); }
 vec2 derau_tajam(vec2 p) { return vec2(0.5, 0.0); }

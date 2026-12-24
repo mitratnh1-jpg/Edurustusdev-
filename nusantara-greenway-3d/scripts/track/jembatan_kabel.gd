@@ -32,6 +32,7 @@ func bangun(t: TrackBuilder) -> void:
 	_buat_lampu_jalan(st)
 	var mi := Rakit.pasang(self, st, BahanAlam.batu(0.85, true, 0.0))
 	mi.name = "JembatanKabel"
+	MeshJauh.siapkan(mi)
 	var m_lampu := StandardMaterial3D.new()
 	m_lampu.albedo_color = Color("ff3020")
 	m_lampu.emission_enabled = true

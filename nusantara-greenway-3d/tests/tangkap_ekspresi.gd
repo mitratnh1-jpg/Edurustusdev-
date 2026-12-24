@@ -1,7 +1,7 @@
 extends SceneTree
 
 const EKSPRESI := ["santai", "fokus", "semangat", "gembira", "terkejut", "tegang", "kecewa"]
-const KELUAR := "/tmp/claude-0/s/584849897831/scratchpad/ekspresi_%s.png"
+const KELUAR := "user://ekspresi_%s.png"
 
 var frame := 0
 var rigs: Array[KartRig] = []

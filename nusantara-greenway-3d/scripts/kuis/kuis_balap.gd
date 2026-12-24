@@ -3,9 +3,8 @@ extends Node
 
 signal skor_berubah
 
-const POSISI_DERET := [0.28, 0.55, 0.82]
+const INDEKS_DERET := [185, 594, 846]
 const GESER_KOTAK := [-4.6, 0.0, 4.6]
-const PELUANG_RIVAL := 0.55
 
 var trek: TrackBuilder
 var race: RaceManager
@@ -27,8 +26,8 @@ func siapkan(t: TrackBuilder, r: RaceManager, pemain: KartController, data: Dict
 	race = r
 	kart = pemain
 	bank = data
-	for i in POSISI_DERET.size():
-		var idx := int(trek.jumlah * POSISI_DERET[i])
+	for i in INDEKS_DERET.size():
+		var idx: int = INDEKS_DERET[i]
 		indeks_deret.append(idx)
 		var isi: Array[KotakPertanyaan] = []
 		for g: float in GESER_KOTAK:
@@ -79,7 +78,7 @@ func _physics_process(_dt: float) -> void:
 						continue
 					dilewati[kunci] = true
 					_tanya()
-				elif randf() < PELUANG_RIVAL:
+				elif randf() < JalurEkspedisi.angka("tenaga_lawan"):
 					p.kart.waktu_boost = maxf(p.kart.waktu_boost, 1.2)
 
 func _tanya() -> void:
@@ -105,5 +104,5 @@ func _saat_dijawab(hasil: bool) -> void:
 		salah += 1
 		kart.reaksi("senang")
 		if hud != null:
-			hud.tampil_turbo(Istilah.JAWABAN_TEPAT, Color("bbf7d0"))
+			hud.tampil_turbo(Istilah.BENAR_DIBANTU, Color("bbf7d0"), Istilah.SYARAT_TENAGA)
 	skor_berubah.emit()

@@ -9,6 +9,7 @@ const LAMA_AWAS := 1.25
 const PAPAN_KEMBALI := 6.0
 const INJAK_PAPAN := 0.56
 const TAHAN_PAPAN := 1.1
+const BATAS_MUNDUR := 3
 
 var ruang: RuangGua
 var lorong: LorongGua
@@ -28,6 +29,8 @@ var misi := 0
 var letak := Vector2.ZERO
 var titik_cek := 0.0
 var cek_x := 0.0
+var jejak: Array[Vector2] = []
+var gagal_cek := 0
 var waktu := 0.0
 var jawab_benar := 0
 var jawab_soal := 0
@@ -47,6 +50,28 @@ func kunci() -> String:
 
 func daftar_misi() -> Array:
 	return []
+
+func rincian() -> Dictionary:
+	return {}
+
+func isi_misi(i: int) -> String:
+	var isi: Array = rincian().get(i, [])
+	var dasar: String = daftar_misi()[i][1]
+	return JalurEkspedisi.kata(isi[0], dasar, isi[1]) if isi.size() == 2 else dasar
+
+func lama_awas() -> float:
+	return LAMA_AWAS * JalurEkspedisi.angka("awas")
+
+func _balik() -> Vector2:
+	if int(JalurEkspedisi.nilai("titik_ulang")) == 2 and not jejak.is_empty() and gagal_cek < BATAS_MUNDUR:
+		return jejak.back()
+	return Vector2(titik_cek, cek_x)
+
+func _tetapkan_cek(s: float) -> void:
+	titik_cek = s
+	cek_x = 0.0
+	jejak.clear()
+	gagal_cek = 0
 
 func _buat_ruang() -> void:
 	pass
@@ -82,6 +107,9 @@ func _adegan_awal() -> void:
 	_umumkan_misi()
 
 func teks_tujuan() -> String:
+	return ""
+
+func teks_bantuan() -> String:
 	return ""
 
 func rekap() -> String:
@@ -165,8 +193,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	kamera.masker |= BahanGua.LAPIS_DINDING
 	if not layar.aksi_ditekan.is_connected(_tekan_aksi):
 		layar.aksi_ditekan.connect(_tekan_aksi)
-	titik_cek = _awal_misi(misi)
-	cek_x = 0.0
+	_tetapkan_cek(_awal_misi(misi))
 	_letakkan(titik_cek, 0.05)
 	set_physics_process(true)
 	set_process(true)
@@ -245,8 +272,8 @@ func _jauh(s: float) -> int:
 
 func _umumkan_misi(awal := "") -> void:
 	if layar != null:
-		var d: Array = daftar_misi()[misi]
-		layar.umumkan("Misi %d dari %d: %s" % [misi + 1, daftar_misi().size(), d[0]], (awal + " " + String(d[1])).strip_edges(), clampf(float(String(d[1]).length()) * 0.075, 5.0, 9.0))
+		var isi := isi_misi(misi)
+		layar.umumkan("Misi %d dari %d: %s" % [misi + 1, daftar_misi().size(), daftar_misi()[misi][0]], (awal + " " + isi).strip_edges(), clampf(float(isi.length()) * 0.075, 5.0, 9.0))
 
 func _awalan() -> String:
 	return "%d/%d %s" % [misi + 1, daftar_misi().size(), daftar_misi()[misi][0]]
@@ -261,10 +288,18 @@ func _selesaikan_misi() -> void:
 	if suara != null:
 		suara.bunyi("benar", -5.0)
 	misi += 1
-	titik_cek = _awal_misi(misi)
-	cek_x = 0.0
+	_tetapkan_cek(_awal_misi(misi))
 	_saat_misi_baru()
 	_umumkan_misi("Misi selesai.")
+
+func _titik_ulang(s: float, x := 0.0) -> void:
+	jejak.append(Vector2(titik_cek, cek_x))
+	gagal_cek = 0
+	titik_cek = s
+	cek_x = x
+	layar.kabar(Istilah.TITIK_ULANG)
+	if suara != null:
+		suara.bunyi("benar", -16.0, 1.35)
 
 func _buka_gerbang(i: int) -> void:
 	if suara != null:
@@ -279,6 +314,8 @@ func _buka_gerbang(i: int) -> void:
 func _ulangi(sebab: String) -> void:
 	sibuk = true
 	ulang[sebab] = int(ulang.get(sebab, 0)) + 1
+	gagal_cek += 1
+	layar.catat_ulang()
 	pemain.terkunci = true
 	pemain.pengali_laju = 1.0
 	if suara != null:
@@ -290,7 +327,8 @@ func _ulangi(sebab: String) -> void:
 	await tw.finished
 	if not aktif:
 		return
-	_letakkan(titik_cek, 0.05, cek_x)
+	var balik := _balik()
+	_letakkan(balik.x, 0.05, balik.y)
 	pemain.reaksi("kecewa", 1.2)
 	sibuk = false
 	_saat_ulang(sebab)
@@ -362,7 +400,7 @@ func _jatuhkan_batu(dt: float, a: float, b: float, jeda: float) -> void:
 	jeda_batu -= dt
 	if jeda_batu > 0.0:
 		return
-	jeda_batu = jeda * rng.randf_range(0.8, 1.25)
+	jeda_batu = jeda * rng.randf_range(0.8, 1.25) / JalurEkspedisi.angka("laju_bahaya")
 	for d in ruang.bongkah:
 		if String(d["tahap"]) != "diam":
 			continue
@@ -382,7 +420,7 @@ func _awasi(d: Dictionary, s: float, x: float) -> void:
 		bawah = kena["position"]
 	d["bawah"] = bawah
 	d["tahap"] = "awas"
-	d["t"] = LAMA_AWAS
+	d["t"] = lama_awas()
 	d["vy"] = 0.0
 	var miring := lorong.titik(minf(s + 0.6, lorong.total), x) - lorong.titik(maxf(s - 0.6, 0.0), x)
 	var n := miring.cross(lorong.kanan(s)).normalized()
@@ -470,7 +508,7 @@ func _gerakkan_papan(dt: float) -> void:
 		p["injak"] = t
 		var badan := p["badan"] as Node3D
 		var asal: Transform3D = p["t"]
-		if t < TAHAN_PAPAN:
+		if t < TAHAN_PAPAN * JalurEkspedisi.angka("tahan"):
 			badan.transform = asal.translated(Vector3(0, -0.03 * minf(t * 6.0, 1.0), 0))
 			(p["rupa"] as Node3D).rotation.z = sin(t * 55.0) * 0.05 * t
 		elif t < PAPAN_KEMBALI:

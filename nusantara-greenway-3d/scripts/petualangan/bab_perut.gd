@@ -8,6 +8,13 @@ const MISI := [
 	["Cari Peninggalan Tersembunyi", "Temukan 3 peninggalan. Jangan masuk ke cahaya pandangan penjaga."],
 	["Temukan Gerbang Jantung Bumi", "Seberangi jembatan batu kuno dan hindari kristal yang berayun."],
 ]
+const RINCIAN := {
+	0: ["Lompati batu di sungai. Batu bercincin biru tenggelam, jadi langsung lompat lagi. Batu tanpa cincin aman.", "Tidak semua batu di sungai kuat menahanmu."],
+	1: ["Naik rakit di dermaga, ikuti panah ke 3 teratai, lalu merapat di dermaga seberang.", "Nyalakan danau ini, lalu sampai ke seberang."],
+	2: ["Tekan PUTAR KRISTAL sampai cahaya mengenai kristal berikutnya. Kristal ketiga harus menyinari batu di atas pintu.", "Bawa cahaya sampai ke batu di atas pintu."],
+	3: ["Ikuti panah ke 3 peninggalan. Jangan masuk ke cahaya pandangan penjaga. Tunggu sampai penjaga berbalik.", "Temukan 3 peninggalan tanpa terlihat penjaga."],
+	4: ["Tunggu kristal berayun menjauh, lalu maju. Lompati celah jembatan, lalu tekan PASANG PENINGGALAN di dekat pintu.", "Seberangi jembatan dan buka gerbangnya."],
+}
 const FAKTA_DANAU := [
 	"Kunang-kunang dan beberapa jenis jamur memancarkan cahayanya sendiri. Kemampuan ini disebut bioluminesensi.",
 	"Sungai bawah tanah banyak terbentuk di daerah batu kapur. Air meresap lewat celah, lalu mengalir di dalam gua.",
@@ -53,6 +60,9 @@ func misi_tegang() -> Array:
 func daftar_misi() -> Array:
 	return MISI
 
+func rincian() -> Dictionary:
+	return RINCIAN
+
 func rekap() -> String:
 	return "Kamu menyusuri sungai bawah tanah, menyalakan teratai di danau bercahaya, membelokkan cahaya di hutan kristal, dan menemukan tiga peninggalan kota yang hilang."
 
@@ -71,7 +81,9 @@ func _buat_ruang() -> void:
 func _siapkan() -> void:
 	di_rakit = false
 	laju_rakit = Vector3.ZERO
-	laju_penjaga = LAJU_PENJAGA
+	laju_penjaga = LAJU_PENJAGA * JalurEkspedisi.angka("kejar")
+	for d in perut.penjaga:
+		(d["kerucut"] as GeometryInstance3D).visibility_range_end = JalurEkspedisi.angka("pandangan")
 	dijelaskan_danau = false
 	perut.tambat_rakit(misi > 1)
 	for i in perut.teratai.size():
@@ -111,6 +123,9 @@ func _atur_batas() -> void:
 			lorong.s_maks = float(s["gerbang%d" % (i + 1)]) - 1.1
 			return
 
+func teks_bantuan() -> String:
+	return "" if tamat or not aktif else "perut.%d" % misi
+
 func teks_tujuan() -> String:
 	if tamat or not aktif:
 		return ""
@@ -122,7 +137,7 @@ func teks_tujuan() -> String:
 		1:
 			return "2/5 Nyalakan teratai  ·  %d/3" % _teratai_menyala() if _teratai_menyala() < 3 else "Merapat di dermaga seberang  ·  %d m" % _jauh(float(s["danau_b"]))
 		2:
-			return "%s  ·  kristal %d/3" % [awal, _kristal_tepat()] if not terang else "%s  ·  pintu %d m" % [awal, _jauh(float(s["gerbang1"]) + 2.0)]
+			return (awal if JalurEkspedisi.kini == JalurEkspedisi.PENAKLUK else "%s  ·  kristal %d/3" % [awal, _kristal_tepat()]) if not terang else "%s  ·  pintu %d m" % [awal, _jauh(float(s["gerbang1"]) + 2.0)]
 		3:
 			return "%s  ·  %d/3" % [awal, _terkumpul()] if _terkumpul() < 3 else "4/5 Lewati pintu kota  ·  %d m" % [_jauh(float(s["gerbang2"]) + 2.0)]
 	return "5/5 Gerbang Jantung Bumi  ·  %d m" % _jauh(float(s["gerbang3"]) - 2.0)
@@ -168,7 +183,7 @@ func _adegan_awal() -> void:
 
 func _saat_ulang(sebab: String) -> void:
 	if sebab == "penjaga":
-		laju_penjaga = maxf(laju_penjaga * 0.88, LAJU_PENJAGA_MIN)
+		laju_penjaga = JalurEkspedisi.longgarkan(laju_penjaga, 0.88, LAJU_PENJAGA_MIN)
 		for d in perut.penjaga:
 			d["curiga"] = 0.0
 		layar.umumkan("Ayo coba lagi", "Bersembunyi di balik tembok. Lewat saat penjaga menoleh ke arah lain.", 4.0)
@@ -180,6 +195,9 @@ func _saat_ulang(sebab: String) -> void:
 		layar.umumkan("Ayo coba lagi", "Tunggu kristal berayun menjauh, lalu lari dan lompati celah jembatan.", 4.0)
 	else:
 		layar.umumkan("Ayo coba lagi", "Dekati dermaga, lalu tekan NAIK RAKIT.", 4.0)
+
+func lama_curiga() -> float:
+	return LAMA_CURIGA * JalurEkspedisi.angka("awas")
 
 func _sudut_cermin(c: Dictionary) -> float:
 	return float(c["arah"]) + PI * 0.5 * float(c["putar"])
@@ -201,7 +219,7 @@ func _tampilkan(dt: float) -> void:
 		var kaki: Array = d["kaki"]
 		for i in 4:
 			(kaki[i] as Node3D).rotation.x = sin(float(d["langkah"]) + (0.0 if i == 0 or i == 3 else PI)) * 0.42
-		var curiga := clampf(float(d["curiga"]) / LAMA_CURIGA, 0.0, 1.0)
+		var curiga := clampf(float(d["curiga"]) / lama_curiga(), 0.0, 1.0)
 		(d["pandang"] as StandardMaterial3D).albedo_color = Color(0.55, 1.0, 0.7, 0.55).lerp(Color(1.0, 0.45, 0.3, 0.8), curiga)
 		(d["seru"] as Node3D).visible = curiga > 0.05
 	if di_rakit and pemain != null:
@@ -217,7 +235,7 @@ func _tampilkan(dt: float) -> void:
 
 func _gerakkan(dt: float) -> void:
 	jeda_bandul = maxf(jeda_bandul - dt, 0.0)
-	perut.ayun_bandul(waktu)
+	perut.ayun_bandul(waktu * JalurEkspedisi.angka("laju_bahaya"))
 	_gerakkan_batu(dt)
 	_gerakkan_penjaga(dt)
 	if di_rakit and not sibuk:
@@ -233,7 +251,7 @@ func _gerakkan_batu(dt: float) -> void:
 			var v := pemain.global_position - p
 			injak = Vector2(v.x, v.z).length() < float(d["r"]) + 0.3 and absf(v.y + float(d["turun"])) < 0.6
 		d["laju"] = float(d["laju"]) + dt if injak else 0.0
-		if injak and float(d["laju"]) > TAHAN_BATU:
+		if injak and float(d["laju"]) > TAHAN_BATU * JalurEkspedisi.angka("tahan"):
 			d["turun"] = minf(float(d["turun"]) + LAJU_TENGGELAM * dt, DALAM_TENGGELAM)
 		elif not injak:
 			d["turun"] = maxf(float(d["turun"]) - 1.3 * dt, 0.0)
@@ -247,7 +265,7 @@ func _jalankan(dt: float, pos: Vector3) -> void:
 				_ulangi("jatuh")
 				return
 			if absf(letak.x - float(s["pulau"])) < 3.0 and pemain.is_on_floor() and titik_cek < float(s["pulau"]) - 2.5:
-				titik_cek = float(s["pulau"]) - 1.0
+				_titik_ulang(float(s["pulau"]) - 1.0)
 			if letak.x > float(s["sungai_b"]) + 3.0:
 				_selesaikan_misi()
 		1:
@@ -455,7 +473,7 @@ func _misi_kota(dt: float, pos: Vector3) -> void:
 			if float(d["curiga"]) <= 0.0 and suara != null:
 				suara.bunyi("suara_kaget", -8.0, 1.0, "Suara")
 			d["curiga"] = float(d["curiga"]) + dt
-			if float(d["curiga"]) > LAMA_CURIGA:
+			if float(d["curiga"]) > lama_curiga():
 				pemain.reaksi("terkejut", 1.0)
 				_ulangi("penjaga")
 				return
@@ -487,7 +505,7 @@ func _misi_kota(dt: float, pos: Vector3) -> void:
 func _misi_jembatan(pos: Vector3) -> void:
 	var s := perut.s
 	if letak.x > float(s["jembatan_cek"]) - 0.8 and titik_cek < float(s["jembatan_cek"]) - 1.0 and pemain.is_on_floor():
-		titik_cek = float(s["jembatan_cek"])
+		_titik_ulang(float(s["jembatan_cek"]))
 	for d in perut.bandul:
 		if jeda_bandul > 0.0 or absf(letak.x - float(d["s"])) > JARI_BANDUL:
 			continue
@@ -505,7 +523,7 @@ func _misi_jembatan(pos: Vector3) -> void:
 	if letak.x > float(s["jembatan_b"]):
 		layar.penunjuk(s["soket"])
 	else:
-		layar.tanpa_penunjuk()
+		layar.penunjuk(lorong.titik(minf(letak.x + 6.0, float(s["jembatan_b"]) + 0.5), 0.0, 1.6))
 
 func _tamatkan() -> void:
 	sibuk = true

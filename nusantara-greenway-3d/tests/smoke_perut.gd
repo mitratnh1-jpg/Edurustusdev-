@@ -93,7 +93,7 @@ func _physics_process(dt: float) -> bool:
 				cek(luar_maks < 0.4, "pemain tidak menembus dinding (%.2f m)" % luar_maks)
 				cek(uji_tenggelam, "batu bercincin tenggelam kalau diinjak terlalu lama")
 				cek(uji_putar, "kristal yang belum tepat tidak membuka pintu")
-				cek(uji_penjaga and b.laju_penjaga < BabPerut.LAJU_PENJAGA, "terlihat penjaga mengulang dari awal kota dengan penjaga lebih pelan")
+				cek(uji_penjaga and b.laju_penjaga < BabPerut.LAJU_PENJAGA * JalurEkspedisi.angka("kejar"), "terlihat penjaga mengulang dari awal kota dengan penjaga lebih pelan")
 				_tulis({"babak": "gua", "karakter": "bayu", "xp_dasar": 300, "xp_sumber": {"perut.misi1": 20, "perut.misi2": 20, "perut.misi3": 20}})
 				main.queue_free()
 				main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()

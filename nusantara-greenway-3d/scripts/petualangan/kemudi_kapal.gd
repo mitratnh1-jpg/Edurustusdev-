@@ -9,13 +9,11 @@ const LAMA_ANGIN := 5.0
 const LAJU_SAMPING := 8.0
 const BATAS := 27.0
 const SELANG := 95.0
-const SETENGAH := 9.0
 const LAMBUNG_KAPAL := 4.6
 const LAJU_PULIH := 2.0
 const JARAK_MERAPAT := 130.0
 const HEMBUS_JEDA := Vector2(6.0, 9.0)
 const HEMBUS_LAMA := 1.5
-const HEMBUS_KUAT := 5.5
 
 var v: Pelayaran
 var dipegang := false
@@ -60,6 +58,9 @@ func siapkan(induk: Pelayaran) -> void:
 			d += SELANG
 			i += 1
 	_bangun()
+
+static func setengah() -> float:
+	return JalurEkspedisi.angka("gerbang_laut")
 
 func _titik(d: float, g: float) -> Vector3:
 	return v.awal + v.maju_rute * d + v.kanan_rute * g
@@ -109,8 +110,8 @@ func _bangun() -> void:
 	var hijau := []
 	var peti := []
 	for g in gerbang:
-		merah.append(Transform3D(dasar, _titik(g["d"], float(g["g"]) - SETENGAH)))
-		hijau.append(Transform3D(dasar, _titik(g["d"], float(g["g"]) + SETENGAH)))
+		merah.append(Transform3D(dasar, _titik(g["d"], float(g["g"]) - setengah())))
+		hijau.append(Transform3D(dasar, _titik(g["d"], float(g["g"]) + setengah())))
 		peti.append(Transform3D(dasar if g["soal"] else Basis.from_scale(Vector3.ONE * 0.001), _titik(g["d"], g["g"])))
 	var batang := []
 	for k in kayu:
@@ -241,7 +242,7 @@ func titik_tuju() -> Vector3:
 func _hembus(dt: float) -> void:
 	if hembus_sisa > 0.0:
 		hembus_sisa -= dt
-		v.geser += hembus_arah * HEMBUS_KUAT * sin(PI * clampf(hembus_sisa / HEMBUS_LAMA, 0.0, 1.0)) * dt
+		v.geser += hembus_arah * JalurEkspedisi.angka("hembus") * sin(PI * clampf(hembus_sisa / HEMBUS_LAMA, 0.0, 1.0)) * dt
 		return
 	hembus_tunggu -= dt
 	if hembus_tunggu <= 0.0:
@@ -251,7 +252,7 @@ func _hembus(dt: float) -> void:
 		v._guncang(0.35)
 		if v.suara != null:
 			v.suara.bunyi("ombak_hantam", -5.0, randf_range(0.9, 1.05))
-		v.layar.umumkan("Angin dari %s!" % ("kiri" if hembus_arah > 0.0 else "kanan"), "Lawan dorongannya: arahkan kapal ke %s." % ("kiri" if hembus_arah > 0.0 else "kanan"), 1.8)
+		v.layar.peringatan("Angin dari %s!" % ("kiri" if hembus_arah > 0.0 else "kanan"), "Lawan dorongannya: arahkan kapal ke %s." % ("kiri" if hembus_arah > 0.0 else "kanan"), 1.8)
 
 func periksa() -> void:
 	for i in gerbang.size():
@@ -261,12 +262,13 @@ func periksa() -> void:
 		g["lalu"] = true
 		if v.jarak - float(g["d"]) > 30.0 or not dipegang:
 			continue
-		if absf(v.geser - float(g["g"])) < SETENGAH - LAMBUNG_KAPAL * 0.5:
+		if absf(v.geser - float(g["g"])) < setengah() - LAMBUNG_KAPAL * 0.5:
 			_lolos(i)
 		else:
 			beruntun = 0
 			if v.suara != null:
-				v.suara.bunyi("lambat", -12.0, 0.9)
+				v.suara.bunyi("lambat", -6.0, 0.9)
+			v.layar.umumkan("Gerbang terlewat", pesan_terlewat(v.geser - float(g["g"])), 4.0)
 	for k in kayu:
 		if k["lalu"] or v.jarak + 12.0 < float(k["d"]):
 			continue
@@ -281,6 +283,9 @@ func periksa() -> void:
 				v.suara.bunyi("benturan", -5.0, 0.6)
 				v.suara.bunyi("suara_kaget", -8.0, 1.0, "Suara")
 			v.layar.umumkan("Menabrak kayu hanyut", "Kapal melambat. Lihat jauh ke depan dan belok lebih awal.", 2.6)
+
+static func pesan_terlewat(beda: float) -> String:
+	return "Kapal terlalu ke %s, jadi tidak dapat angin buritan. Gerbang berikutnya: arahkan kapal ke tengah dari jauh, merah di kiri dan hijau di kanan." % ("kanan" if beda > 0.0 else "kiri")
 
 func _lolos(i: int) -> void:
 	lewat += 1

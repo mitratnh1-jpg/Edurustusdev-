@@ -8,6 +8,14 @@ const MISI := [
 	["Ungkap Rahasia Peradaban", "Naiki altar besar dan sentuh Peninggalan Terakhir."],
 	["Selesaikan Ekspedisi Nusantara", "Selamatkan diri dari Perut Bumi! Lari ke cahaya sebelum runtuhan menyusul."],
 ]
+const RINCIAN := {
+	0: ["Ambil 4 benda petunjuk, lalu pasang di altar sesuai urutan perjalananmu: Roda Kart, Stupa Kecil, Layar Kapal, lalu Kristal Gua.", "Empat benda, empat altar. Ingat perjalananmu dari awal."],
+	1: ["Tunggu batu bergerak mendekat, lalu lompat ke tengahnya. Injak 2 segel cahaya di pulau batu.", "Nyalakan 2 segel cahaya."],
+	2: ["Arca akan mengangkat tangan sebelum menghantam. Lompati gelombang yang datang, lalu jawab pertanyaannya.", "Amati gerakan arca, lalu buktikan kemampuanmu."],
+	3: ["Naiki altar besar di arah panah, lalu tekan SENTUH INTI.", "Datangi tempat tertinggi di ruangan ini."],
+	4: ["Ikuti panah kuning ke cahaya. Lompati lantai yang runtuh dan jangan berbalik.", "Cari jalan keluar sebelum gua runtuh!"],
+}
+const TEMA_UJIAN := ["Ketepatan", "Pemahaman", "Keberanian"]
 const NAMA_LAMBANG := ["Roda Kart", "Stupa Kecil", "Layar Kapal", "Kristal Gua"]
 const PETUNJUK_ALTAR := [
 	"\"Semua berawal dari deru mesin.\"",
@@ -19,7 +27,6 @@ const PESAN_PRASASTI := "\"Banyak orang datang untuk mencari harta. Namun, hanya
 const KATA_AKHIR := "\"Sekarang kita tahu mengapa semua petunjuk membawa kita ke tempat ini. Bukan harta yang paling berharga, melainkan pengetahuan dan kebijaksanaan selama perjalanan.\""
 const JARAK_AMBIL := 2.3
 const JARAK_ALTAR := 2.7
-const LOLOS_PERLU := [2, 3, 4]
 const LAJU_GELOMBANG := [7.0, 8.0, 9.0]
 const JEDA_HANTAM := [2.7, 2.4, 2.1]
 const LAMA_ANGKAT := 0.95
@@ -62,6 +69,9 @@ func misi_tegang() -> Array:
 func daftar_misi() -> Array:
 	return MISI
 
+func rincian() -> Dictionary:
+	return RINCIAN
+
 func rekap() -> String:
 	return "Kamu menyatukan semua petunjuk, membuka Gerbang Akhir, lulus Ujian Penjaga, mengungkap Rahasia Jantung Bumi, dan lolos dari reruntuhan."
 
@@ -90,7 +100,7 @@ func _siapkan() -> void:
 	tenang = misi > 2
 	terungkap = misi > 3
 	runtuh_jalan = false
-	laju_runtuh = LAJU_RUNTUH
+	laju_runtuh = LAJU_RUNTUH * JalurEkspedisi.angka("kejar")
 	jeda_kena = 0.0
 	for i in 4:
 		var d := jantung.lambang[i]
@@ -130,6 +140,9 @@ func _atur_batas() -> void:
 			lorong.s_maks = float(jantung.s["gerbang%d" % (i + 1)]) - 1.1
 			return
 
+func teks_bantuan() -> String:
+	return "" if tamat or not aktif else "jantung.%d" % misi
+
 func teks_tujuan() -> String:
 	if tamat or not aktif:
 		return ""
@@ -142,7 +155,7 @@ func teks_tujuan() -> String:
 		2:
 			if tenang:
 				return "3/5 Lewati Gerbang Penjaga  ·  %d m" % _jauh(float(s["gerbang3"]) + 2.0)
-			return "3/5 Ujian %d/3  ·  lompati %d gelombang" % [mini(ronde + 1, 3), maxi(int(LOLOS_PERLU[mini(ronde, 2)]) - lolos, 0)] if ujian_mulai else "3/5 Dekati Penjaga Rahasia"
+			return "3/5 Ujian %d/3  ·  lompati %d gelombang" % [mini(ronde + 1, 3), maxi(int(JalurEkspedisi.nilai("gelombang")[mini(ronde, 2)]) - lolos, 0)] if ujian_mulai else "3/5 Dekati Penjaga Rahasia"
 		3:
 			return "4/5 Peninggalan Terakhir  ·  %d m" % _jauh(float(s["alas"]))
 	return "Permukaan %d m  ·  runtuhan %d m" % [_jauh(float(s["akhir"])), maxi(int(letak.x - runtuh), 0)] if runtuh_jalan else "5/5 Lari ke pintu yang terbuka!"
@@ -180,9 +193,9 @@ func _adegan_awal() -> void:
 
 func _saat_ulang(sebab: String) -> void:
 	if sebab == "runtuh":
-		laju_runtuh = maxf(laju_runtuh * 0.88, LAJU_RUNTUH_MIN)
+		laju_runtuh = JalurEkspedisi.longgarkan(laju_runtuh, 0.88, LAJU_RUNTUH_MIN)
 	if misi == 4:
-		runtuh = titik_cek - _jarak_runtuh()
+		runtuh = _balik().x - _jarak_runtuh()
 		for i in jantung.papan.size():
 			_pulihkan_papan(i)
 		layar.umumkan("Ayo coba lagi", "Terus berlari di papan rapuh, dan jauhi lingkaran merah di lantai.", 4.0)
@@ -220,7 +233,7 @@ func _tampilkan(dt: float) -> void:
 		jantung.letakkan_ambruk(runtuh, waktu)
 
 func _gerakkan(dt: float) -> void:
-	jantung.gerakkan_landasan(waktu)
+	jantung.gerakkan_landasan(waktu * JalurEkspedisi.angka("laju_bahaya"))
 	jeda_kena = maxf(jeda_kena - dt, 0.0)
 	_gerakkan_papan(dt)
 	_gerakkan_bongkah(dt)
@@ -278,7 +291,7 @@ func _misi_petunjuk(pos: Vector3) -> void:
 		bisa = "PASANG"
 	layar.atur_aksi(bisa)
 	if bawa >= 0:
-		layar.penunjuk((jantung.altar[bawa]["atas"] as Vector3) + Vector3.UP * 0.9 if salah_altar >= 2 else jantung.di("balai", Vector2(44.0, 0.0), 3.0))
+		layar.penunjuk((jantung.altar[bawa]["atas"] as Vector3) + Vector3.UP * 0.9 if _altar_ditunjukkan() else jantung.di("balai", Vector2(44.0, 0.0), 3.0))
 		return
 	var dekat := INF
 	for d in jantung.lambang:
@@ -287,6 +300,9 @@ func _misi_petunjuk(pos: Vector3) -> void:
 			dekat = jauh
 			layar.penunjuk((d["pos"] as Vector3) + Vector3.UP * 2.4)
 
+func _altar_ditunjukkan() -> bool:
+	return layar.pemandu.tingkat >= PetunjukMisi.TINGKAT or (JalurEkspedisi.kini != JalurEkspedisi.PENAKLUK and salah_altar >= JalurEkspedisi.kini + 1)
+
 func _ambil_lambang(i: int) -> void:
 	bawa = i
 	salah_altar = 0
@@ -294,7 +310,7 @@ func _ambil_lambang(i: int) -> void:
 	pemain.reaksi("gembira", 1.0)
 	if suara != null:
 		suara.bunyi("benar", -8.0, 1.1)
-	layar.umumkan(NAMA_LAMBANG[i], "Bawa ke altar yang petunjuknya cocok.", 3.5)
+	layar.umumkan(NAMA_LAMBANG[i], JalurEkspedisi.kata("Bawa ke altar %d, tempat ke-%d dalam perjalananmu." % [i + 1, i + 1], "Bawa ke altar yang petunjuknya cocok.", "Pilih altarnya."), 3.5)
 
 func _pasang_lambang(al: int) -> void:
 	if al != bawa:
@@ -302,7 +318,8 @@ func _pasang_lambang(al: int) -> void:
 		pemain.reaksi("kecewa", 1.0)
 		if suara != null:
 			suara.bunyi("salah", -8.0)
-		layar.umumkan("Belum cocok", "Altar %d: %s Ingat urutan perjalananmu." % [al + 1, PETUNJUK_ALTAR[al]] if salah_altar < 2 else "Ikuti penunjuk kuning ke altar yang cocok untuk %s." % NAMA_LAMBANG[bawa], 5.0)
+		layar.pemandu.gagal()
+		layar.umumkan("Belum cocok", "Ikuti penunjuk kuning ke altar yang cocok untuk %s." % NAMA_LAMBANG[bawa] if _altar_ditunjukkan() else ("Altar %d: %s" + JalurEkspedisi.kata("", " Ingat urutan perjalananmu.", "")) % [al + 1, PETUNJUK_ALTAR[al]], 5.0)
 		return
 	jantung.lambang[bawa]["altar"] = al
 	jantung.altar[al]["isi"] = bawa
@@ -315,7 +332,7 @@ func _pasang_lambang(al: int) -> void:
 	if _terpasang() == 4:
 		lengkap = true
 		layar.tanpa_penunjuk()
-		layar.umumkan("Semua petunjuk bersatu!", "Lintasan, candi, laut, dan gua ternyata satu cerita yang sama.", 5.0)
+		layar.umumkan("Semua petunjuk bersatu!", "Jejak perjalanan, ilmu di candi, jalan laut, dan cahaya bumi: leluhur Nusantara menjaga alam dan pengetahuan bersama. Itulah kunci Jantung Bumi.", 7.0)
 		_buka_gerbang(0)
 
 func _saat_aksi() -> void:
@@ -340,8 +357,7 @@ func _misi_segel(pos: Vector3) -> void:
 			var d: Vector3 = JantungBumi.PULAU_INTI[i]
 			var v := pos - lorong.titik(float(s["pulau%d" % (i + 1)]), d.y)
 			if Vector2(v.x, v.z).length() < d.z and v.y > -0.5 and titik_cek < float(s["pulau%d" % (i + 1)]) - 0.5:
-				titik_cek = float(s["pulau%d" % (i + 1)])
-				cek_x = d.y
+				_titik_ulang(float(s["pulau%d" % (i + 1)]), d.y)
 	for i in 2:
 		var d := jantung.segel[i]
 		var v := (d["pos"] as Vector3) - pos
@@ -362,6 +378,10 @@ func _misi_segel(pos: Vector3) -> void:
 			if not d["nyala"]:
 				layar.penunjuk((d["pos"] as Vector3) + Vector3.UP * 3.4)
 				return
+	elif titik_cek < float(s["pulau3"]) - 0.5:
+		layar.penunjuk(lorong.titik(float(s["pulau3"]), JantungBumi.PULAU_INTI[2].y, 1.6))
+	else:
+		layar.penunjuk(lorong.titik(float(s["gerbang2"]) + 2.5, 0.0, 1.6))
 
 func _bersihkan_gelombang() -> void:
 	for g in jantung.gelombang:
@@ -385,12 +405,12 @@ func _misi_penjaga(dt: float) -> void:
 			if suara != null:
 				suara.bunyi("gesek", -2.0, 0.5)
 			kamera.guncang(0.5)
-			layar.umumkan("Penjaga Rahasia terbangun", "Lompat saat gelombang cahaya sampai di kakimu.", 4.0)
+			layar.umumkan("Penjaga Rahasia terbangun", "Ujian 1, %s: lompat tepat saat gelombang cahaya sampai di kakimu." % TEMA_UJIAN[0], 5.0)
 		return
-	if lolos >= int(LOLOS_PERLU[ronde]):
+	if lolos >= int(JalurEkspedisi.nilai("gelombang")[ronde]):
 		_bersihkan_gelombang()
 		angkat = 0.0
-		_tanya("Ujian Penjaga %d dari 3" % (ronde + 1), "jantung.ujian%d" % (ronde + 1), _ujian_lulus)
+		_tanya("Ujian Penjaga %d dari 3: %s" % [ronde + 1, TEMA_UJIAN[ronde]], "jantung.ujian%d" % (ronde + 1), _ujian_lulus)
 		return
 	jeda_hantam -= dt
 	if jeda_hantam < LAMA_ANGKAT:
@@ -407,7 +427,7 @@ func _hantam() -> void:
 	for g in jantung.gelombang:
 		if float(g["r"]) < 0.0:
 			g["r"] = 2.5
-			g["laju"] = float(LAJU_GELOMBANG[ronde]) * pelan
+			g["laju"] = float(LAJU_GELOMBANG[ronde]) * JalurEkspedisi.angka("laju_bahaya") * pelan
 			g["lewat"] = false
 			(g["rupa"] as Node3D).visible = true
 			return
@@ -455,12 +475,12 @@ func _ujian_lulus() -> void:
 	jeda_hantam = 2.4
 	jantung.dada_menyala(ronde)
 	if ronde < 3:
-		layar.umumkan("Ujian %d lulus" % ronde, "Gelombang berikutnya lebih cepat. Bersiap!", 3.0)
+		layar.umumkan("Ujian %s lulus" % TEMA_UJIAN[ronde - 1], "Berikutnya ujian %s. Gelombangnya lebih cepat, bersiap!" % TEMA_UJIAN[ronde], 3.5)
 		return
 	tenang = true
 	lorong.s_min = 5.0
 	_mata_penjaga()
-	layar.umumkan("Ujian Penjaga selesai!", "Penjaga Rahasia mengakui pengetahuanmu dan membuka jalan.", 5.0)
+	layar.umumkan("Ujian Penjaga selesai!", "Ketepatan, pemahaman, dan keberanianmu terbukti. Penjaga Rahasia membuka jalan.", 5.0)
 	_buka_gerbang(2)
 
 func _ungkap() -> void:
@@ -535,7 +555,7 @@ func _nyala_bertahap(f: float) -> void:
 	jantung.nyalakan_inti(f)
 
 func _jarak_runtuh() -> float:
-	return JARAK_RUNTUH + LONGGAR_RUNTUH * float(ulang.get("runtuh", 0))
+	return JARAK_RUNTUH + LONGGAR_RUNTUH * JalurEkspedisi.angka("longgar") * float(ulang.get("runtuh", 0))
 
 func _misi_lari(dt: float) -> void:
 	var s := jantung.s
@@ -544,16 +564,16 @@ func _misi_lari(dt: float) -> void:
 		if letak.x > float(s["gerbang4"]) + 1.5:
 			runtuh_jalan = true
 			runtuh = letak.x - _jarak_runtuh()
-			titik_cek = float(s["lari_a"])
-			layar.tanpa_penunjuk()
+			_tetapkan_cek(float(s["lari_a"]))
 			jantung.ambruk.visible = true
 			jantung.kepul.emitting = true
 			layar.umumkan("Lari!", "Gua runtuh di belakangmu. Ikuti lorong menuju permukaan.", 3.5)
 		return
+	layar.penunjuk(lorong.titik(minf(letak.x + 7.0, float(s["akhir"])), 0.0, 1.8))
 	runtuh = maxf(runtuh + laju_runtuh * dt, letak.x - _jarak_runtuh())
 	for c: float in [float(s["runtuh1_b"]) + 2.0, float(s["runtuh2"]) - 5.0, float(s["runtuh2_b"]) + 2.0]:
 		if letak.x > c and titik_cek < c and pemain.is_on_floor():
-			titik_cek = c
+			_titik_ulang(c)
 	jeda_getar -= dt
 	if jeda_getar <= 0.0:
 		jeda_getar = rng.randf_range(1.4, 2.4)

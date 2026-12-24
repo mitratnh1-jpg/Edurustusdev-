@@ -89,7 +89,7 @@ func _ready() -> void:
 		kolom.add_child(deret)
 		kolom.add_child(_teks(simpanan.ringkasan(), 18, Color("bbf7d0")))
 	var data := BankSoal.muat()
-	var info := _teks("Kuis dari guru: %s (%d soal)" % [data["judul"], (data["soal"] as Array).size()] if data.get("dari_guru", false) else "Kuis Nusantara: %d soal tentang Indonesia, berbeda di tiap babak. Guru bisa mengirim kuis dari Game Studio." % BankSoal.jumlah_bawaan(), 18, Color(0.86, 0.91, 1.0))
+	var info := _teks("Kuis dari guru: %s (%d soal)" % [data["judul"], (data["soal"] as Array).size()] if data.get("dari_guru", false) else "Kuis Nusantara: %d soal tentang Indonesia, berbeda di tiap babak.%s" % [BankSoal.jumlah_bawaan(), "" if Perangkat.seluler() else " Guru bisa mengirim kuis dari Game Studio."], 18, Color(0.86, 0.91, 1.0))
 	if TugasGuru.aktif():
 		info.text = TugasGuru.ringkasan()
 	elif JedaWeb.dari_guru():
@@ -116,7 +116,7 @@ func _tanya_baru() -> void:
 	var kolom := VBoxContainer.new()
 	kolom.add_theme_constant_override("separation", 14)
 	kotak.add_child(kolom)
-	var judul := Tema.judul("Mulai %s?" % Istilah.PERJALANAN_BARU, 28, Tema.TINTA)
+	var judul := Tema.judul_kuno("Mulai %s?" % Istilah.PERJALANAN_BARU, 32)
 	judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kolom.add_child(judul)
 	var isi := _teks("Bab yang sudah dibuka dan benda peninggalan di perangkat ini akan dihapus. Poin Pengalaman dan tingkatmu tetap tersimpan.", 20, Tema.TINTA)
@@ -188,15 +188,15 @@ func _kartu(id: String, warna: Color) -> Button:
 	var tombol := Button.new()
 	tombol.name = id.capitalize()
 	tombol.theme_type_variation = "TombolKartu"
-	tombol.custom_minimum_size = Vector2(LEBAR_KARTU, 184 if ringkas else 236)
+	tombol.custom_minimum_size = Vector2(LEBAR_KARTU, 190 if ringkas else 244)
 	tombol.pressed.connect(func() -> void: dipilih.emit(DaftarKarakter.dengan_kerudung(id, kerudung)))
 	Tema.hidupkan(tombol)
 	var isi := VBoxContainer.new()
 	isi.set_anchors_preset(Control.PRESET_FULL_RECT)
-	isi.offset_left = 8
-	isi.offset_right = -8
-	isi.offset_top = 6 if ringkas else 12
-	isi.offset_bottom = -8 if ringkas else -14
+	isi.offset_left = 11
+	isi.offset_right = -11
+	isi.offset_top = 14 if ringkas else 18
+	isi.offset_bottom = -18 if ringkas else -20
 	isi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	isi.alignment = BoxContainer.ALIGNMENT_CENTER
 	isi.add_theme_constant_override("separation", 0 if ringkas else 4)
@@ -204,7 +204,7 @@ func _kartu(id: String, warna: Color) -> Button:
 	var gambar := TextureRect.new()
 	gambar.texture = DaftarKarakter.potret(DaftarKarakter.dengan_kerudung(id, kerudung))
 	potret[id] = gambar
-	gambar.custom_minimum_size = Vector2.ONE * (104.0 if ringkas else 136.0)
+	gambar.custom_minimum_size = Vector2(96.0, 96.0) if ringkas else Vector2(110.0, 132.0)
 	gambar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gambar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gambar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -215,9 +215,9 @@ func _kartu(id: String, warna: Color) -> Button:
 	cahaya.draw.connect(func() -> void: cahaya.draw_texture_rect(Tema.sorot(), Rect2(cahaya.size / 2.0 - Vector2(75, 75), Vector2(150, 150)), false, Color(warna, 0.6)))
 	gambar.add_child(cahaya)
 	isi.add_child(gambar)
-	var nama := Tema.judul(DaftarKarakter.nama(id), 24)
+	var nama := Tema.judul_kuno(DaftarKarakter.nama(id), 27)
 	nama.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nama.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	isi.add_child(nama)
-	isi.add_child(_teks(DaftarKarakter.ambil(id, "jenis"), 16, Color(0.88, 0.93, 1.0)))
+	isi.add_child(_teks(DaftarKarakter.ambil(id, "jenis"), 16, Tema.TINTA_MUDA))
 	return tombol

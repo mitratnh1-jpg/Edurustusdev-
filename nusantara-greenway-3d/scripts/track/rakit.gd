@@ -6,6 +6,7 @@ const TERANG_TAJUK := Vector2(0.5, 1.12)
 const URUT_SEGI := [0, 1, 2, 0, 2, 3]
 
 static var ringan := false
+static var siluet := false
 
 static func selesai(st: SurfaceTool, mesh: ArrayMesh = null) -> ArrayMesh:
 	st.index()
@@ -278,6 +279,14 @@ static func dua_rinci(buat: Callable) -> Array:
 	ringan = false
 	return [rinci, jauh]
 
+static func siluet_dari(buat: Callable) -> Mesh:
+	ringan = true
+	siluet = true
+	var mesh: Mesh = buat.call()
+	ringan = false
+	siluet = false
+	return mesh
+
 static func _lewati(rng: RandomNumberGenerator, n: int) -> RandomNumberGenerator:
 	var salin := RandomNumberGenerator.new()
 	salin.seed = rng.seed
@@ -299,6 +308,11 @@ static func tabung(st: SurfaceTool, jalur: Array, jari: Array, sisi: int, warna:
 		if jalur.size() > 3:
 			jalur = _jarangkan(jalur)
 			jari = _jarangkan(jari)
+	if siluet:
+		sisi = 3
+		if maxf(jari[0], jari[jari.size() - 1]) < 0.06 and jalur.size() > 2:
+			jalur = [jalur[0], jalur[jalur.size() - 1]]
+			jari = [jari[0], jari[jari.size() - 1]]
 	var geser := _geser_serat(jalur[0])
 	for k in jalur.size() - 1:
 		var a: Vector3 = jalur[k]
@@ -352,6 +366,8 @@ static func gumpal(st: SurfaceTool, pusat: Vector3, jari: Vector3, warna: Color,
 			return
 		cincin = maxi(2, cincin - 1)
 		sisi = maxi(5, sisi - 2)
+	if siluet and jari.length() < 0.8:
+		return
 	_bulatan(st, pusat, jari, warna, rng, cincin, sisi, 0.08, 1.0, Vector2(0.72, 1.02), 0.0)
 
 static func rimbun(st: SurfaceTool, pusat: Vector3, jari: Vector3, warna: Color, rng: RandomNumberGenerator, petak: float, cincin := 5, sisi := 10, jumbai := 16) -> void:
@@ -362,6 +378,9 @@ static func rimbun(st: SurfaceTool, pusat: Vector3, jari: Vector3, warna: Color,
 		sisi = 7
 		jumbai = 6
 		lebar_jumbai = 1.5
+	if siluet:
+		sisi = 6
+		jumbai = 0
 	_bulatan(st, pusat, jari, warna, rng, cincin, sisi, 0.06, 0.8, TERANG_TAJUK, petak)
 	for k in jumbai:
 		var u := TAU * (float(k) + rng.randf()) / float(jumbai)
@@ -430,7 +449,7 @@ static func _bulatan(st: SurfaceTool, pusat: Vector3, jari: Vector3, warna: Colo
 
 static func daun(st: SurfaceTool, pangkal: Vector3, arah: Vector3, panjang: float, lebar: float, lengkung: float, warna: Color, ruas := 8, lipat := 0.18) -> void:
 	if ringan:
-		ruas = maxi(2, roundi(ruas * 0.4))
+		ruas = 1 if siluet and ruas < 6 else maxi(2, roundi(ruas * 0.4))
 	var datar := Vector3(arah.x, 0, arah.z).normalized()
 	var samping := datar.cross(Vector3.UP).normalized()
 	var naik := arah.y

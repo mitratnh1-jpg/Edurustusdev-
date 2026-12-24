@@ -33,6 +33,7 @@ const KATA_BUKTI := "Kalian telah membuktikan bahwa keberanian, kerja sama, dan 
 const KATA_PETA := "Ada satu hal yang belum kita pahami. Peta ini ternyata menunjukkan tempat lain yang belum pernah dijelajahi siapa pun."
 const KATA_LANJUT := "Sepertinya perjalanan kita belum benar-benar berakhir."
 const KATA_PENUTUP := "Setiap perjalanan meninggalkan jejak.\nSetiap pengetahuan membuka jalan menuju petualangan baru."
+const KATA_GALERI := "Dari relief kapal di candi sampai kristal di dalam bumi, semuanya bercerita hal yang sama: leluhur Nusantara berani berlayar, tekun belajar, dan menjaga alam bersama."
 const KATA_TAMAT := "EKSPEDISI NUSANTARA\n\nPerjalanan Berhasil Diselesaikan!\nTerima kasih telah menjadi bagian dari perjalanan ini.\n\nTamat — Petualangan Utama"
 const BAB_ULANG := ["balap", "candi", "sungai", "laut", "pulau", "gua", "perut", "jantung"]
 const CERITA := [
@@ -410,11 +411,15 @@ func _setelah_penghargaan() -> void:
 func penghargaan(tutup: Callable) -> void:
 	var gelar := Pencapaian.gelar(petualangan)
 	_panel("Ekspedisi Nusantara Berhasil Diselesaikan!", tutup)
-	ui.teks("Gelarmu: %s" % gelar[0], 25, Color("fde68a")).add_theme_font_override("font", Huruf.tebal())
+	ui.teks("Gelarmu: %s" % gelar[0], 28, Tema.TINTA_JUDUL).add_theme_font_override("font", Huruf.kuno())
 	if gelar.size() > 1:
 		ui.teks("Gelar lain yang didapat: %s" % ", ".join(gelar.slice(1)))
+	var lencana := Pencapaian.lencana(petualangan).filter(func(l: Dictionary) -> bool: return l["punya"])
+	if not lencana.is_empty():
+		ui.teks("Lencana: %s" % ", ".join(lencana.map(func(l: Dictionary) -> String: return l["nama"])))
 	for r: Array in Pencapaian.rapor(petualangan):
 		ui.baris(r[0], r[1])
+	ui.teks(JalurEkspedisi.kata("Penguasaan materi dihitung dari soal yang langsung tepat. Gelar, lencana, dan benda peninggalan bisa dilengkapi kapan saja lewat Papan Perjalanan.", "Lengkapi gelar dan lencana lewat Papan Perjalanan.", "Masih ingat urutan perjalananmu? Buktikan lagi lewat Papan Perjalanan."))
 	if petualangan.bisa_kirim_nilai():
 		ui.tombol(Istilah.KIRIM_NILAI, JedaWeb.kirim_nilai, "TombolEmas")
 	ui.tombol("Jelajahi kampung", ui.tutup_panel, "TombolUtama")
@@ -429,6 +434,10 @@ func _pergi(id: String) -> void:
 	ui._bersihkan()
 	buka_bab.emit.call_deferred(id)
 
+func batal_pergi() -> void:
+	if aktif:
+		_bebas()
+
 func _saat_aksi() -> void:
 	if not aktif or sibuk or dekat < 0:
 		return
@@ -436,28 +445,36 @@ func _saat_aksi() -> void:
 
 func _buka_balai() -> void:
 	_panel("Balai Kampung")
-	ui.teks("Gelarmu: %s" % Pencapaian.gelar(petualangan)[0], 23, Color("fde68a"))
+	ui.teks("Gelarmu: %s" % Pencapaian.gelar(petualangan)[0], 23, Tema.TINTA_JUDUL)
 	ui.tombol("Lihat peta tua", _lihat_peta, "TombolEmas")
 	if petualangan.bisa_kirim_nilai():
 		ui.tombol(Istilah.KIRIM_NILAI, JedaWeb.kirim_nilai)
 	for r: Array in Pencapaian.rapor(petualangan):
 		ui.baris(r[0], r[1])
+	ui.teks("Lencana ekspedisi", 22, Tema.TINTA_JUDUL)
+	for l: Dictionary in Pencapaian.lencana(petualangan):
+		ui.baris(l["nama"], ("✔  " if l["punya"] else "") + String(l["isi"]))
+	var gelar_sisa := Pencapaian.gelar_sisa(petualangan)
+	if not gelar_sisa.is_empty():
+		ui.teks("Gelar yang bisa kamu raih", 22, Tema.TINTA_JUDUL)
+		ui.teks("\n".join(gelar_sisa.map(func(n: String) -> String: return "•  " + n)))
 	var sisa := Pencapaian.tantangan_sisa(petualangan)
-	ui.teks("Misi baru dari Kepala Kampung", 22, Tema.EMAS)
+	ui.teks("Misi baru dari Kepala Kampung", 22, Tema.TINTA_JUDUL)
 	ui.teks("Semua tantangan sudah selesai. Coba naikkan penguasaan materi dengan mengulang bab." if sisa.is_empty() else "\n".join(sisa.map(func(n: String) -> String: return "•  " + n)))
 	ui.tampil()
 
 func _buka_galeri() -> void:
 	_panel("Galeri Peninggalan  ·  %d/%d" % [Pencapaian.peninggalan(petualangan), Pencapaian.PENINGGALAN.size()])
+	ui.teks(KATA_GALERI + JalurEkspedisi.kata(" Kartu berwarna adalah benda yang sudah kamu temukan. Kartu lain memberi tahu tempat mencarinya.", "", " Masih ingat di mana kamu menemukan tiap benda?"))
 	var kisi := ui.kisi(2)
 	for d: Dictionary in Pencapaian.PENINGGALAN:
 		var ada := Pencapaian.punya(petualangan, d["id"])
-		ui.kartu(d["nama"], "%s. %s" % [d["asal"], d["cerita"]] if ada else "Belum ditemukan. Cari di: %s." % d["asal"], (d["warna"] as Color).lightened(0.25) if ada else Color(0.72, 0.77, 0.86), kisi)
+		ui.kartu(d["nama"], "%s. %s" % [d["asal"], d["cerita"]] if ada else JalurEkspedisi.kata("Belum ditemukan. Cari di: %s." % d["asal"], "Belum ditemukan. Cari di: %s." % d["asal"], "Belum ditemukan. Ingat lagi perjalananmu."), (d["warna"] as Color).lightened(0.25) if ada else Color(0.72, 0.77, 0.86), kisi)
 	ui.tampil()
 
 func _buka_papan() -> void:
 	_panel("Papan Perjalanan")
-	ui.teks("Pilih bab yang ingin dimainkan lagi. Poin dan benda yang sudah didapat tetap tersimpan.")
+	ui.teks("Pilih bab, lalu pilih jalurnya. Poin dan benda yang sudah didapat tetap tersimpan, dan hasil barumu dibandingkan dengan hasil terbaikmu.")
 	var kisi := ui.kisi(2)
 	for id: String in BAB_ULANG:
 		ui.tombol(Istilah.bab(id), _pergi.bind(id), "", kisi)
@@ -506,9 +523,9 @@ func _cerita(n: int) -> void:
 	halaman = posmod(n, CERITA.size())
 	var c: Array = CERITA[halaman]
 	_panel("Rumah Pemandu  ·  %d/%d" % [halaman + 1, CERITA.size()])
-	ui.teks(c[0], 24, Color("fde68a"))
+	ui.teks(c[0], 24, Tema.TINTA_JUDUL)
 	ui.teks(c[1])
-	ui.teks("Petunjuk: %s" % c[2], 22, Color("bbf7d0"))
+	ui.teks("Petunjuk: %s" % c[2], 22, Tema.TINTA_HIJAU)
 	var deret := HBoxContainer.new()
 	deret.add_theme_constant_override("separation", 12)
 	ui.badan.add_child(deret)
@@ -614,7 +631,7 @@ func _process(dt: float) -> void:
 	if not petualangan.pernah("kampung.peta"):
 		var balai := titik[3]
 		layar.penunjuk(balai)
-		layar.tujuan("Temui Kepala Kampung di Balai  ·  %d m" % int(Kepulangan._datar(p, balai)))
+		layar.tujuan("Temui Kepala Kampung di Balai  ·  %d m" % int(Kepulangan._datar(p, balai)), "kampung.balai")
 	else:
 		layar.tanpa_penunjuk()
-		layar.tujuan(TEMPAT[dekat]["nama"] if dekat >= 0 else Istilah.KAMPUNG)
+		layar.tujuan(TEMPAT[dekat]["nama"] if dekat >= 0 else Istilah.KAMPUNG, "kampung")

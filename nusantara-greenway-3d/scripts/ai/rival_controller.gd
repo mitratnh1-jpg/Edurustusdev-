@@ -1,6 +1,9 @@
 class_name RivalController
 extends RefCounted
 
+const REM_TIKUNG := 0.3
+const REM_TIKUNG_MAKS := 0.19
+
 var trek: TrackBuilder
 var idx := 0
 var faktor_kecepatan := 0.9
@@ -31,7 +34,7 @@ func perbarui(kart: KartController, ctl: DriveInput) -> void:
 	var a := trek.teruskan((idx + 4) % trek.jumlah)
 	var b := trek.teruskan((idx + 30) % trek.jumlah)
 	kurva_depan = acos(clampf(Vector3(a.x, 0, a.z).normalized().dot(Vector3(b.x, 0, b.z).normalized()), -1.0, 1.0))
-	var sasaran := kart.stats.kecepatan_maks * faktor_kecepatan * (1.0 - clampf(kurva_depan * 0.5, 0.0, 0.3)) - rem_hindar
+	var sasaran := kart.stats.kecepatan_maks * faktor_kecepatan * (1.0 - clampf(kurva_depan * REM_TIKUNG, 0.0, REM_TIKUNG_MAKS)) - rem_hindar
 	ctl.throttle = clampf((sasaran - kart.kecepatan) / 3.0, 0.0, 1.0)
 	ctl.brake = clampf((kart.kecepatan - sasaran - 2.0) / 10.0, 0.0, 0.8)
 	ctl.drift = false

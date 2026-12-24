@@ -91,7 +91,7 @@ func _physics_process(dt: float) -> bool:
 				cek(uji_altar, "altar yang salah memberi petunjuk dan benda tetap dibawa")
 				cek(uji_jatuh, "jatuh ke lautan inti mengulang dari pulau batu terakhir")
 				cek(uji_gelombang and b.pelan < 1.0, "kena gelombang mendorong mundur, tidak mengulang, dan gelombang melambat")
-				cek(uji_runtuh and b.laju_runtuh < BabJantung.LAJU_RUNTUH, "tersusul runtuhan mengulang dengan runtuhan lebih pelan")
+				cek(uji_runtuh and b.laju_runtuh < BabJantung.LAJU_RUNTUH * JalurEkspedisi.angka("kejar"), "tersusul runtuhan mengulang dengan runtuhan lebih pelan")
 				_tulis({"babak": "perut", "karakter": "bayu", "xp_dasar": 300, "xp_sumber": {"jantung.misi1": 20, "jantung.misi2": 20, "jantung.misi3": 20}})
 				main.queue_free()
 				main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()

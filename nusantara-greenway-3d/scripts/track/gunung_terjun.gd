@@ -3,6 +3,7 @@ extends Node3D
 
 const BIBIR := 0.2
 const KAKI := 0.27
+const JARAK_RIMBA := 260.0
 const TINGGI_KOLAM := 0.15
 const TINGGI_BIBIR := 0.62
 const LEBAR_CERUK := 0.062
@@ -142,12 +143,12 @@ func _pasang(mesh: Mesh, bahan: Material, nama: String) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func _tajuk() -> ArrayMesh:
+func _tajuk(jauh: bool) -> ArrayMesh:
 	var st := Rakit.baru()
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
 	for b: Array in [[Vector3(0, 0.6, 0), 0.78], [Vector3(0.62, 0.36, 0.2), 0.56], [Vector3(-0.45, 0.34, 0.3), 0.6]]:
-		Rakit._bulatan(st, b[0], Vector3(b[1], float(b[1]) * 0.8, b[1]), Color.WHITE, r, 3, 6, 0.16, 0.9, Vector2(0.5, 1.15), 0.0)
+		Rakit._bulatan(st, b[0], Vector3(b[1], float(b[1]) * 0.8, b[1]), Color.WHITE, r, 2 if jauh else 3, 5 if jauh else 6, 0.16, 0.9, Vector2(0.5, 1.15), 0.0)
 	return Rakit.selesai(st)
 
 func _pohon(jumlah: int) -> void:
@@ -172,21 +173,28 @@ func _pohon(jumlah: int) -> void:
 		isi.append(Transform3D(b, p - Vector3.UP * besar * 0.3))
 		var gelap := lerpf(1.0, 0.72, smoothstep(0.25, 0.08, d) * smoothstep(0.05, 0.2, v))
 		warna.append((HIJAU_TAJUK[rng.randi() % HIJAU_TAJUK.size()] as Color).darkened(1.0 - gelap))
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _tajuk()
-	mm.instance_count = isi.size()
-	for i in isi.size():
-		mm.set_instance_transform(i, isi[i])
-		mm.set_instance_color(i, warna[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = BahanAlam.tajuk_jauh()
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.name = "RimbaTebing"
-	mmi.add_to_group(Vegetasi.GRUP_HEMAT)
-	add_child(mmi)
+	for jauh: bool in [false, true]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = _tajuk(jauh)
+		mm.instance_count = isi.size()
+		for i in isi.size():
+			mm.set_instance_transform(i, isi[i])
+			mm.set_instance_color(i, warna[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = BahanAlam.tajuk_jauh()
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.name = "RimbaTebingJauh" if jauh else "RimbaTebing"
+		mmi.add_to_group(Vegetasi.GRUP_HEMAT)
+		if jauh:
+			mmi.visibility_range_begin = JARAK_RIMBA
+			mmi.visibility_range_begin_margin = 10.0
+		else:
+			mmi.visibility_range_end = JARAK_RIMBA
+			mmi.visibility_range_end_margin = 10.0
+		add_child(mmi)
 
 func _pisang() -> void:
 	var st := Rakit.baru()

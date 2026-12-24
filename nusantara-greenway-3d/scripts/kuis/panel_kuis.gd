@@ -79,7 +79,7 @@ func _ready() -> void:
 	var kepala := HBoxContainer.new()
 	kepala.add_theme_constant_override("separation", 12)
 	kolom.add_child(kepala)
-	label_judul = _label(20, Color("0369a1"))
+	label_judul = _label(20, Tema.TINTA_JUDUL)
 	label_judul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kepala.add_child(label_judul)
 	tombol_baca = Button.new()
@@ -106,7 +106,7 @@ func _ready() -> void:
 	isi.add_theme_constant_override("separation", 12)
 	gulir.add_child(isi)
 	isi.minimum_size_changed.connect(_atur_tinggi)
-	label_antar = _label(19, Color("92400e"))
+	label_antar = _label(19, Tema.TINTA_JUDUL)
 	isi.add_child(label_antar)
 	label_tanya = _label(30, Tema.TINTA)
 	label_tanya.add_theme_font_override("font", Huruf.tebal_lengkap())
@@ -131,7 +131,7 @@ func _ready() -> void:
 		_beri_lencana(b, i)
 		Tema.hidupkan(b)
 		tombol.append(b)
-	label_balikan = _label(22, Color("166534"))
+	label_balikan = _label(22, Tema.TINTA_HIJAU)
 	isi.add_child(label_balikan)
 	tombol_lanjut = Button.new()
 	tombol_lanjut.text = "Lanjut balapan"
@@ -378,7 +378,7 @@ func _kirim(i: int) -> void:
 	for b in tombol:
 		b.disabled = true
 	tombol_lanjut.visible = false
-	_balikan("Memeriksa jawaban...", Color("0369a1"))
+	_balikan("Memeriksa jawaban...", Tema.TINTA_MUDA)
 	TugasGuru.jawab(str(soal["id"]), i, bool(soal["sudah"]))
 
 func _cek_kiriman() -> void:
@@ -396,7 +396,7 @@ func _cek_kiriman() -> void:
 	if h.get("mati", false):
 		BantuanBelajar.hapus()
 		_lewati()
-		_balikan((pesan if pesan != "" else "Tugas ini sudah ditutup.") + " Kamu tetap bisa melanjutkan permainan.", Color("b45309"))
+		_balikan((pesan if pesan != "" else "Tugas ini sudah ditutup.") + " Kamu tetap bisa melanjutkan permainan.", Tema.TINTA_JUDUL)
 		_tunggu_baca(6.0)
 		return
 	gagal_kirim += 1
@@ -406,7 +406,7 @@ func _cek_kiriman() -> void:
 	bilah_waktu.max_value = sisa
 	tombol_lanjut.visible = gagal_kirim >= 2
 	tombol_lanjut.text = "Lewati dulu"
-	_balikan((pesan if pesan != "" else "Internet terputus, jawabanmu belum terkirim.") + " Pilih lagi jawabanmu untuk mengirim ulang.", Color("b45309"))
+	_balikan((pesan if pesan != "" else "Internet terputus, jawabanmu belum terkirim.") + " Pilih lagi jawabanmu untuk mengirim ulang.", Tema.TINTA_JUDUL)
 
 func _lewati() -> void:
 	aktif = false
@@ -446,16 +446,16 @@ func _pilih_dukungan(i: int) -> void:
 		_tandai(i, "TombolBenar", true)
 		_bunyi("benar")
 		_tawarkan("penjelasan" if tahap == "prasyarat" else "utama")
-		_balikan("Benar! " + ("Konsep dasarnya sudah kamu ingat." if tahap == "prasyarat" else "Tantangan utama terbuka kembali."), Color("166534"))
+		_balikan("Benar! " + ("Konsep dasarnya sudah kamu ingat." if tahap == "prasyarat" else "Tantangan utama terbuka kembali."), Tema.TINTA_HIJAU)
 		otomatis = waktu_baca(label_balikan.text, 3.5)
 		return
 	salah_dukungan.append(i)
 	_tandai(i, "TombolSalah", false)
 	_bunyi("salah")
 	if AturanGuru.pilih("petunjuk") == "mati":
-		_balikan("%s Coba pilihan lain." % Istilah.BELUM_TEPAT, Color("b45309"))
+		_balikan("%s Coba pilihan lain." % Istilah.BELUM_TEPAT, Tema.TINTA_JUDUL)
 		return
-	_balikan("%s %s" % [Istilah.BELUM_TEPAT, BantuanBelajar.penjelasan(soal, 1) if tahap == "penguatan" else BantuanBelajar.petunjuk(soal, salah_dukungan.size(), soal.get("prasyarat", {}))], Color("b45309"))
+	_balikan("%s %s" % [Istilah.BELUM_TEPAT, BantuanBelajar.penjelasan(soal, 1) if tahap == "penguatan" else BantuanBelajar.petunjuk(soal, salah_dukungan.size(), soal.get("prasyarat", {}))], Tema.TINTA_JUDUL)
 
 func _nilai_utama(i: int, tepat: bool) -> void:
 	if not tepat:
@@ -467,7 +467,7 @@ func _nilai_utama(i: int, tepat: bool) -> void:
 		_tandai(i, "TombolSalah", true)
 		_bunyi("salah")
 		_tawarkan(BantuanBelajar.langkah(soal)[0])
-		_balikan("%s Tidak apa-apa, kita pelajari bersama lalu coba lagi." % Istilah.BELUM_TEPAT, Color("b45309"))
+		_balikan("%s Tidak apa-apa, kita pelajari bersama lalu coba lagi." % Istilah.BELUM_TEPAT, Tema.TINTA_JUDUL)
 		otomatis = waktu_baca(label_balikan.text, 4.0)
 		return
 	aktif = false
@@ -480,13 +480,15 @@ func _nilai_utama(i: int, tepat: bool) -> void:
 	var bagian: Array[String] = [Istilah.JAWABAN_TEPAT, Istilah.pengalaman(Petualangan.muat().sisa_soal(soal, salah_kali))]
 	if salah_kali > 0:
 		bagian.insert(1, "Pemahaman diperkuat.")
+		if teks_hadiah != "":
+			bagian.append(Istilah.SYARAT_TENAGA)
 	elif teks_hadiah != "":
 		bagian.append(teks_hadiah)
 	bagian.append(AturanGuru.pembahasan(soal, salah_kali, _jumlah_soal()))
 	var teks := " ".join(bagian).strip_edges()
 	if kabar_nilai and not TugasGuru.hasil.is_empty():
 		teks += "\nSemua soal tugas sudah terjawab. " + TugasGuru.nilai()
-	_balikan(teks, Color("166534"))
+	_balikan(teks, Tema.TINTA_HIJAU)
 	_tunggu_baca(4.5)
 
 func _jumlah_soal() -> int:
@@ -503,7 +505,7 @@ func _bacakan() -> void:
 func _waktu_habis() -> void:
 	tanpa_waktu = true
 	bilah_waktu.visible = false
-	_balikan("Waktunya habis, tidak apa-apa. Baca lagi soalnya pelan-pelan, sekarang tanpa batas waktu.", Color("b45309"))
+	_balikan("Waktunya habis, tidak apa-apa. Baca lagi soalnya pelan-pelan, sekarang tanpa batas waktu.", Tema.TINTA_JUDUL)
 
 func _lanjut() -> void:
 	if aktif and visible and tahap_berikut != "":

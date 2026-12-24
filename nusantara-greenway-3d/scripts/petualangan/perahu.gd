@@ -122,7 +122,7 @@ func atur_alur(dari: int, sampai: int) -> void:
 	idx_maks = sampai
 
 func tambah_rintangan(a: Vector3, b: Vector3, setengah_lebar: float, keras := 1.0) -> void:
-	rintang.append({"a": a, "b": b, "w": setengah_lebar, "keras": keras})
+	rintang.append({"a": a, "b": b, "w": setengah_lebar, "keras": keras, "jauh": a.distance_to(b) + setengah_lebar + JARI_TABRAK})
 
 func tempatkan(pos: Vector3, arah: float) -> void:
 	yaw = arah
@@ -508,6 +508,9 @@ func bingkai_sungai(p: Vector3) -> Dictionary:
 	var w := lerpf(sungai.lebar_sungai[i], sungai.lebar_sungai[i + 1], f)
 	return {"i": i, "f": f, "pusat": pusat, "hulu": hulu, "kanan": kanan, "lintang": (Vector2(p.x, p.z) - pusat).dot(kanan), "lebar": w}
 
+static func laju_arus() -> float:
+	return ARUS * JalurEkspedisi.angka("arus")
+
 func _physics_process(dt: float) -> void:
 	if sungai == null:
 		return
@@ -523,7 +526,7 @@ func _physics_process(dt: float) -> void:
 	if not laut:
 		var bs := bingkai_sungai(pos)
 		var hulu: Vector2 = bs["hulu"]
-		arus = Vector3(-hulu.x, 0, -hulu.y) * ARUS
+		arus = Vector3(-hulu.x, 0, -hulu.y) * laju_arus()
 	var fwd := maju()
 	var kanan := fwd.cross(Vector3.UP)
 	var kendali := dikemudi and not kunci
@@ -680,6 +683,8 @@ func _jepit_rintang(pos: Vector3) -> Array:
 	for r in rintang:
 		var a: Vector3 = r["a"]
 		var b: Vector3 = r["b"]
+		if absf(pos.x - a.x) > float(r["jauh"]) or absf(pos.z - a.z) > float(r["jauh"]):
+			continue
 		var ab := Vector2(b.x - a.x, b.z - a.z)
 		var ap := Vector2(pos.x - a.x, pos.z - a.z)
 		var f := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
@@ -690,8 +695,9 @@ func _jepit_rintang(pos: Vector3) -> Array:
 			var n := Vector3(d.x, 0, d.y).normalized()
 			var masuk_v := maxf(-kecepatan.dot(n), 0.0)
 			pos += n * (jarak_min - d.length())
-			kecepatan += n * masuk_v * 1.4
-			kecepatan *= 0.9
+			if masuk_v > 0.0:
+				kecepatan += n * masuk_v * 1.4
+				kecepatan *= 0.9
 			kuat = maxf(kuat, masuk_v)
 			rusak_n = maxf(rusak_n, (masuk_v - 2.0) * 3.6 * float(r.get("keras", 1.0)))
 	return [pos, kuat, rusak_n]

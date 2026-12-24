@@ -8,7 +8,13 @@ const TEPI_DEK := 9.6
 const TEBAL_DEK := 1.9
 const LEBAR_SUNGAI := 20.0
 const LEBAR_TEPIAN := 29.0
-const PANJANG_HULU := 300.0
+const PANJANG_HULU := 270.0
+const LEBAR_LOMBA := 16.0
+const LEBAR_LEGA := 23.0
+const PANJANG_SEMPIT := 60.0
+const PANJANG_LANDAI := 100.0
+const LETAK_KAPAL := [10, 18]
+const KELOK_HULU := [Vector2(20, 418), Vector2(-35, 434), Vector2(-95, 424), Vector2(-146, 386), Vector2(-172, 326), Vector2(-182, 258), Vector2(-212, 205), Vector2(-196, 150), Vector2(-222, 98), Vector2(-262, 62)]
 const LEBAR_HULU := 5.0
 const JARI_SUMBER := 85.0
 const TINGGI_SUMBER := 64.0
@@ -29,6 +35,7 @@ var jalur_sungai: Array[Vector3] = []
 var zona_lain: Array = []
 var lingkungan: EnvironmentBuilder
 var lebar_sungai: Array[float] = []
+var idx_lengkung := 0
 
 func bangun(t: TrackBuilder, zona: Array = [], env: EnvironmentBuilder = null) -> void:
 	trek = t
@@ -250,15 +257,16 @@ func _buat_sungai() -> void:
 		jalur.append(hilir[i])
 		lebar.append(lebar_hilir[i])
 		warna.append(1.0 - smoothstep(-40.0, 30.0, Jembatan.jarak_laut(hilir[i].x, hilir[i].z)))
+	idx_lengkung = jalur.size()
 	var u := -8.0
 	while u <= PANJANG_HULU:
 		var liuk := sin(u * 0.018 + 0.6) * 26.0 * clampf((u - 40.0) / 90.0, 0.0, 1.0)
 		var p := Vector3(pusat.x, y, pusat.z) - dalam * u + maju * liuk
 		jalur.append(p)
-		var g := clampf(u / PANJANG_HULU, 0.0, 1.0)
-		lebar.append(lerpf(LEBAR_SUNGAI, LEBAR_HULU, g * g * (3.0 - 2.0 * g)))
+		lebar.append(lerpf(lerpf(LEBAR_SUNGAI, LEBAR_LOMBA, smoothstep(0.0, PANJANG_LANDAI, u)), LEBAR_LEGA, smoothstep(PANJANG_LANDAI + 20.0, PANJANG_LANDAI + 90.0, u)))
 		warna.append(1.0)
 		u += 6.0
+	_buat_kelok(jalur, lebar, warna)
 	jalur_sungai = jalur
 	lebar_sungai = lebar
 	var air := Rakit.baru()
@@ -300,6 +308,28 @@ func _buat_sungai() -> void:
 	penanda["pusat"] = pusat
 	_buat_laut()
 	_buat_hulu()
+
+func _buat_kelok(jalur: Array[Vector3], lebar: Array[float], warna: Array[float]) -> void:
+	var y := jalur[jalur.size() - 1].y
+	var kontrol: Array[Vector3] = [jalur[jalur.size() - 5], jalur[jalur.size() - 1]]
+	for q: Vector2 in KELOK_HULU:
+		kontrol.append(Vector3(q.x, y, q.y))
+	kontrol.append(kontrol[kontrol.size() - 1] * 2.0 - kontrol[kontrol.size() - 2])
+	var awal := jalur.size()
+	for i in range(1, kontrol.size() - 2):
+		var n := maxi(2, roundi(kontrol[i].distance_to(kontrol[i + 1]) / 6.0))
+		for m in range(1, n + 1):
+			jalur.append(kontrol[i].cubic_interpolate(kontrol[i + 1], kontrol[i - 1], kontrol[i + 2], float(m) / float(n)))
+	var sisa := 0.0
+	var dari_hulu: Array[float] = [0.0]
+	for i in range(jalur.size() - 1, awal, -1):
+		sisa += jalur[i].distance_to(jalur[i - 1])
+		dari_hulu.append(sisa)
+	for i in range(awal, jalur.size()):
+		var d := dari_hulu[jalur.size() - 1 - i]
+		var lega := LEBAR_LEGA + 1.5 * sin(d * 0.021) * (1.0 - smoothstep(sisa - 60.0, sisa, d))
+		lebar.append(lerpf(LEBAR_HULU, lega, smoothstep(0.0, PANJANG_SEMPIT, d)))
+		warna.append(1.0)
 
 func _buat_hulu() -> void:
 	var n := jalur_sungai.size()
@@ -402,14 +432,12 @@ func _buat_perahu(air_y: float) -> void:
 		if dekat_muara and n % 2 == 0:
 			p += a * 60.0
 		letak.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p))
-	var n_sungai := jalur_sungai.size()
-	for f in [0.08, 0.15]:
-		var i := int(float(n_sungai) * f)
+	for i: int in LETAK_KAPAL:
 		var q := jalur_sungai[i]
 		var arah := (jalur_sungai[i + 1] - q).normalized()
 		var samping := arah.cross(Vector3.UP).normalized()
 		var lw := lebar_sungai[i] * 0.28
-		letak.append(Transform3D(Basis(Vector3.UP, atan2(-arah.x, -arah.z) + PI / 2.0), Vector3(q.x, air_y + 0.04, q.z) + samping * lw * (1.0 if f < 0.1 else -1.0)))
+		letak.append(Transform3D(Basis(Vector3.UP, atan2(-arah.x, -arah.z) + PI / 2.0), Vector3(q.x, air_y + 0.04, q.z) + samping * lw * (1.0 if i == LETAK_KAPAL[0] else -1.0)))
 	for k in letak.size():
 		_perahu(st, layar, letak[k], warna[k % warna.size()], k % 2 == 0)
 	var m := Rakit.pasang(self, st, BahanAlam.kayu(0.7, true))

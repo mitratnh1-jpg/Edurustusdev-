@@ -203,6 +203,7 @@ func _bangun_tepi() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "TanggulSungai"
 	add_child(mi)
+	MeshJauh.siapkan(mi)
 
 func _mesh_batu(v: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
