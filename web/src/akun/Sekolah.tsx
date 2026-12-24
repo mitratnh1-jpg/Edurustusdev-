@@ -26,7 +26,7 @@ function Kelola({ s, reload }: { s: School; reload: () => Promise<void> }) {
         ))}
         {s.invites.map(em => (
           <li key={em} className="py-2 flex items-center justify-between gap-2 text-sm">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{em} <span className="text-neutral-600">· menunggu guru masuk pertama kali</span></span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{em} <span className="text-neutral-600">· menunggu guru membuka halaman Akun</span></span>
             <button type="button" className="rt-btn rt-btn-sm rt-btn-danger" onClick={() => remove(em)}>Batalkan</button>
           </li>
         ))}
@@ -37,8 +37,8 @@ function Kelola({ s, reload }: { s: School; reload: () => Promise<void> }) {
           <form className="mt-3 flex flex-col sm:flex-row gap-2" onSubmit={async e => {
             e.preventDefault(); setBusy(true); setMsg(null);
             try {
-              const r = await rpc<{ added?: boolean; invited?: boolean }>('edu_seat_invite', { p_school_id: s.school_id, p_email: email });
-              setMsg({ t: 'ok', s: r.added ? 'Guru ditambahkan. Paket langsung berlaku di akunnya.' : 'Undangan disimpan. Paket berlaku saat guru masuk pertama kali dengan email ini.' });
+              await rpc('edu_seat_invite', { p_school_id: s.school_id, p_email: email });
+              setMsg({ t: 'ok', s: 'Undangan disimpan. Paket berlaku begitu guru masuk dengan email ini dan membuka halaman Akun.' });
               setEmail(''); await reload();
             } catch (err) { setMsg({ t: 'err', s: err instanceof Error ? err.message : String(err) }); }
             setBusy(false);

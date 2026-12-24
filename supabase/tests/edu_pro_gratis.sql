@@ -23,8 +23,8 @@ do $$ begin
   exception when others then insert into hasil values ('menunggu persetujuan: tidak bisa menambah kelas', sqlerrm like '%menunggu persetujuan admin%');
   end;
 end $$;
-insert into hasil select 'katalog: PRO Guru 87rb/3 bln dan 249rb/thn, Sekolah 20 aktif, paket lama nonaktif',
-  exists (select 1 from jsonb_array_elements(public.edu_me() -> 'plans') p where p ->> 'code' = 'guru' and (p ->> 'quarter_price')::int = 87000 and (p ->> 'year_price')::int = 249000)
+insert into hasil select 'katalog: PRO Guru 87rb/3 bln dan 348rb/thn, Sekolah 20 aktif, paket lama nonaktif',
+  exists (select 1 from jsonb_array_elements(public.edu_me() -> 'plans') p where p ->> 'code' = 'guru' and (p ->> 'quarter_price')::int = 87000 and (p ->> 'year_price')::int = 348000)
   and exists (select 1 from jsonb_array_elements(public.edu_me() -> 'plans') p where p ->> 'code' = 'school20' and (p ->> 'seats')::int = 20 and (p ->> 'monthly_price')::int = 249000)
   and not exists (select 1 from jsonb_array_elements(public.edu_me() -> 'plans') p where p ->> 'code' in ('studio', 'complete', 'school10', 'school30'));
 reset role;
@@ -70,7 +70,7 @@ do $$ begin
   begin
     insert into public.students (user_id, class_id, nama) values ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000c002', 'Murid 61');
     insert into hasil values ('murid ke-61 ditolak', false);
-  exception when others then insert into hasil values ('murid ke-61 ditolak', sqlerrm like 'Kuota PRO Gratis 60 murid sudah terpakai%');
+  exception when others then insert into hasil values ('murid ke-61 ditolak', sqlerrm like 'Akun tanpa paket berbayar memakai batas PRO Gratis: 60 murid, sudah terpakai 60 dari 60.%');
   end;
 end $$;
 do $$ begin
@@ -188,7 +188,7 @@ do $$ begin
 end $$;
 
 select public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'guru', 'period', 'year')), 'edu-gratis-0000000001') as o \gset
-insert into hasil select 'checkout PRO Guru tahunan Rp249.000 + kode unik', (:'o'::jsonb ->> 'base_amount')::int = 249000 or (:'o'::jsonb ->> 'total_amount')::int - (:'o'::jsonb ->> 'unique_code')::int = 249000;
+insert into hasil select 'checkout PRO Guru tahunan pertama Rp319.000 + kode unik', (:'o'::jsonb ->> 'total_amount')::int - (:'o'::jsonb ->> 'unique_code')::int = 319000;
 insert into hasil select 'tagihan belum dibayar tetap PRO Gratis', public.edu_me() -> 'entitlement' ->> 'plan' = 'trial';
 reset role;
 set role service_role;

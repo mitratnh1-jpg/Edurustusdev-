@@ -21,6 +21,6 @@ for f in supabase/tests/*.sql; do
   [ "$n" = stub_auth ] && continue
   dropdb --if-exists "$SALIN" 2> /dev/null; sumber="$DASAR"; [ "$n" = hadir_tanpa_tautan_publik ] && sumber="$LAMA"
   createdb -T "$sumber" "$SALIN"
-  if psql -qX -d "$SALIN" -v ON_ERROR_STOP=1 -f "$f" > "$CATAT/u" 2>&1 && ! grep -q 'ADA MASALAH' "$CATAT/u"; then echo "PASS $n"; else gagal=$((gagal + 1)); echo "FAIL $n"; grep -E 'ERROR|ADA MASALAH' "$CATAT/u" | head -5; fi
+  if psql -qX -d "$SALIN" -v ON_ERROR_STOP=1 -f "$f" > "$CATAT/u" 2>&1 && ! grep -qE 'ADA MASALAH|GAGAL' "$CATAT/u"; then echo "PASS $n"; else gagal=$((gagal + 1)); echo "FAIL $n"; grep -E 'ERROR|ADA MASALAH|GAGAL' "$CATAT/u" | head -5; fi
 done
 [ "$gagal" = 0 ] && echo "Semua lulus" || { echo "$gagal gagal"; exit 1; }

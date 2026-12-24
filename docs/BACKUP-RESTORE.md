@@ -30,6 +30,8 @@ Setelah lulus, coba masuk ke `/akun/` staging dengan satu akun uji dan pastikan 
 
 **Pulih darurat di produksi:** di paket berbayar, utamakan pemulihan dari penyedia database cloud. Di paket gratis, buat proyek baru, pulihkan berkas terakhir dengan `cloud-restore-check.sh`, periksa, baru arahkan aplikasi ke proyek itu. Jangan memulihkan langsung ke proyek produksi yang masih berisi.
 
+**Sesudah pulih ke proyek baru:** jalankan ulang `supabase/migrations/20270110000000_edu_sesi_keluar.sql`. Pengaturan peran database tidak ikut dalam berkas cadangan, dan tanpa itu sesi yang sudah keluar tetap diterima database sampai masa berlakunya habis.
+
 **Hasil uji di repo ini (16 Des 2026):** cadangan dari database uji (setelah `edu_pro_smoke.sql`) dipulihkan ke database kosong. `restore_check.sql` lulus, lalu `edu_me()` sebagai guru sekolah tetap mengembalikan paket `school10`.
 
 ## 2. D1

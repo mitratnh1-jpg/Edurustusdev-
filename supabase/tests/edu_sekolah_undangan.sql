@@ -15,8 +15,9 @@ set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}', false);
 insert into hasil select 'pemilik melihat sekolah yang dikelola', jsonb_array_length(public.edu_me() -> 'schools') = 1;
 insert into hasil select 'kapasitas 20 kursi', (public.edu_me() -> 'schools' -> 0 ->> 'capacity')::int = 20;
-insert into hasil select 'undang guru yang sudah terdaftar langsung dapat kursi', public.edu_seat_invite('00000000-0000-0000-0000-00000000500f', 'gurulama@x.id') ->> 'added' = 'true';
-insert into hasil select 'undang email belum terdaftar jadi undangan', public.edu_seat_invite('00000000-0000-0000-0000-00000000500f', 'gurubaru@x.id') ->> 'invited' = 'true';
+insert into hasil select 'jawaban undangan sama untuk email terdaftar dan belum terdaftar', public.edu_seat_invite('00000000-0000-0000-0000-00000000500f', 'GuruLama@x.id') = public.edu_seat_invite('00000000-0000-0000-0000-00000000500f', 'gurubaru@x.id');
+insert into hasil select 'daftar sekolah tidak membedakan email terdaftar', public.edu_me() -> 'schools' -> 0 -> 'invites' = '["gurulama@x.id", "gurubaru@x.id"]'::jsonb and jsonb_array_length(public.edu_me() -> 'schools' -> 0 -> 'seats') = 1;
+insert into hasil select 'undangan ulang dijawab sama', public.edu_seat_invite('00000000-0000-0000-0000-00000000500f', 'gurulama@x.id') = public.edu_seat_invite('00000000-0000-0000-0000-00000000500f', 'gurubaru@x.id');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f4","role":"authenticated"}', false);
 do $$ begin
@@ -28,7 +29,7 @@ do $$ begin
 end $$;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated"}', false);
-insert into hasil select 'guru terundang langsung PRO aktif tanpa persetujuan', e ->> 'status' = 'active' and e ->> 'plan' = 'school20' and not (e ? 'trial_pending') and not coalesce((e ->> 'trial')::boolean, false)
+insert into hasil select 'guru terundang PRO aktif begitu membuka Akun, tanpa persetujuan', e ->> 'status' = 'active' and e ->> 'plan' = 'school20' and not (e ? 'trial_pending') and not coalesce((e ->> 'trial')::boolean, false)
   from (select public.edu_me() -> 'entitlement' e) x;
 insert into hasil select 'guru terundang tidak bisa mengelola kursi', jsonb_array_length(public.edu_me() -> 'schools') = 0 and jsonb_array_length(public.edu_me() -> 'memberships') = 1;
 

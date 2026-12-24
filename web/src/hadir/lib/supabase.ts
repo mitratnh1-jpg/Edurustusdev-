@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getStoredSupabaseConfig } from '../services/supabaseService';
+import { periksaSesi } from '../../lib/sesiAkun';
 
 const BATAS_KEEPALIVE = 12_000;
 let ditutup = false;
@@ -8,10 +9,21 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => { ditutup = true; }, true);
   window.addEventListener('pageshow', () => { ditutup = false; });
 }
-const ambil: typeof fetch = (url, opsi) =>
+const kirim: typeof fetch = (url, opsi) =>
   typeof opsi?.body === 'string' && opsi.body.length < BATAS_KEEPALIVE && (ditutup || document.visibilityState === 'hidden')
     ? fetch(url, { ...opsi, keepalive: true }).catch(() => fetch(url, opsi))
     : fetch(url, opsi);
+
+const JEDA_PERIKSA = 30_000;
+let periksaTerakhir = 0;
+const ambil: typeof fetch = async (url, opsi) => {
+  const r = await kirim(url, opsi);
+  if (r.status === 401 && String(url).includes('/rest/v1/') && Date.now() - periksaTerakhir > JEDA_PERIKSA) {
+    periksaTerakhir = Date.now();
+    setTimeout(() => { if (cachedClient) periksaSesi(cachedClient).catch(() => undefined); }, 0);
+  }
+  return r;
+};
 
 let cachedClient: SupabaseClient | null = null;
 let cachedConfigKey = '';

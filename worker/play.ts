@@ -1,7 +1,7 @@
 import { type Env, type Row, json, readText } from './util';
 import { okOrigin } from './app-host';
 import { sadiraCall, sadiraConfig } from './sadira-admin';
-import { eduUser, entitlement, sha256 } from './edu';
+import { eduUser, entitlement, readClaims, sha256, verifySig } from './edu';
 
 const SYSTEM = 'system@edu.rutusdev.com';
 const API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/';
@@ -21,7 +21,6 @@ let access: { token: string; until: number; who: string } | null = null;
 
 const enc = new TextEncoder();
 const b64url = (b: Uint8Array | string) => btoa(typeof b === 'string' ? b : String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const eq = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
 export function playPackage(env: Env): string {
   const p = String(env.PLAY_PACKAGE || 'com.rutusdev.edu.hadir').trim();
@@ -107,9 +106,44 @@ async function sync(env: Env, token: string, sub: Sub, uid: string | null, state
 
 const off = () => json({ error: 'off', detail: 'Pembelian lewat Google Play belum tersedia.' }, 503);
 
+const CERTS = 'https://www.googleapis.com/oauth2/v3/certs';
+const KUNCI_MS = 3600_000;
+let kunci: { at: number; keys: Row[] } | null = null;
+let kunciCoba = 0;
+let kunciJalan: Promise<void> | null = null;
+async function muatKunci(): Promise<void> {
+  kunciJalan ??= (async () => {
+    kunciCoba = Date.now();
+    try {
+      const r = await fetch(CERTS, { signal: AbortSignal.timeout(5000) });
+      const keys = r.ok ? ((await r.json()) as Row).keys : null;
+      if (Array.isArray(keys) && keys.length) kunci = { at: Date.now(), keys };
+      else kunciCoba -= 55_000;
+    } catch { kunciCoba -= 55_000; }
+  })().finally(() => { kunciJalan = null; });
+  return kunciJalan;
+}
+
+async function pengirimSah(req: Request, env: Env): Promise<200 | 401 | 503> {
+  const surel = String(env.PLAY_PUSH_EMAIL || '').trim().toLowerCase(), h = req.headers.get('Authorization') || '';
+  if (!/^[^\s@]+@[^\s@]+\.gserviceaccount\.com$/.test(surel) || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(h) || h.length > 4096) return 401;
+  const t = h.slice(7), c = readClaims(t); if (!c || !c.head || !c.pay) return 401;
+  const { head, pay } = c, kini = Date.now() / 1000, u = new URL(req.url);
+  if (head.alg !== 'RS256' || typeof head.kid !== 'string' || (pay.iss !== 'https://accounts.google.com' && pay.iss !== 'accounts.google.com')) return 401;
+  if (typeof pay.exp !== 'number' || pay.exp <= kini || typeof pay.iat !== 'number' || pay.iat > kini + 60) return 401;
+  if (pay.aud !== u.origin + u.pathname || pay.email_verified !== true || String(pay.email || '').toLowerCase() !== surel) return 401;
+  const basi = !kunci || Date.now() - kunci.at > KUNCI_MS || !kunci.keys.some(k => k.kid === head.kid);
+  if (basi && (kunciJalan || Date.now() - kunciCoba > 60_000)) await muatKunci();
+  if (!kunci) return 503;
+  const k = kunci.keys.find(x => x.kid === head.kid && x.kty === 'RSA'); if (!k) return 401;
+  const p = t.split('.');
+  return (await verifySig('RS256', k, enc.encode(p[0] + '.' + p[1]), Uint8Array.from(atob(p[2].replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(p[2].length / 4) * 4, '=')), x => x.charCodeAt(0)))) ? 200 : 401;
+}
+
 async function rtdn(req: Request, env: Env): Promise<Response> {
-  const want = String(env.PLAY_RTDN_TOKEN || ''), got = new URL(req.url).searchParams.get('token') || '';
-  if (want.length < 24 || !eq(got, want)) return json({ error: 'unauthorized' }, 401);
+  const sah = await pengirimSah(req, env).catch(() => 401 as const);
+  if (sah === 503) return new Response(null, { status: 503 });
+  if (sah !== 200) return json({ error: 'unauthorized' }, 401);
   if (!playReady(env)) return off();
   const t = await readText(req, 60_000); if (t === null || t.length > 20_000) return json({ error: 'size' }, 413);
   let n: Row;

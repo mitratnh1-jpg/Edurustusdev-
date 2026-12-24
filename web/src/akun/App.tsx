@@ -88,7 +88,10 @@ export default function App() {
   const reload = useCallback(async (fresh = false) => {
     setErr('');
     try {
-      const [m, c] = await Promise.all([rpc<Me>('edu_me'), api('me' + (fresh ? '?fresh=1' : '')).then(r => r.json() as Promise<Cloud>).catch(() => null)]);
+      const ambil = (baru: boolean) => api('me' + (baru ? '?fresh=1' : '')).then(r => r.json() as Promise<Cloud>).catch(() => null);
+      const [m, awal] = await Promise.all([rpc<Me>('edu_me'), ambil(fresh)]);
+      const beda = awal && m.entitlement && (awal.entitlement?.status !== m.entitlement.status || (awal.entitlement?.plan || '') !== (m.entitlement.plan || ''));
+      const c = beda ? await ambil(true) || awal : awal;
       if (m.entitlement?.blocked) { setTutup(BLOKIR); clearHint(); await db().auth.signOut({ scope: 'local' }).catch(() => undefined); return; }
       setMe(rapikanMe(m)); setCloud(c); saveHint(m.entitlement);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }

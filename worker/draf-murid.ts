@@ -61,8 +61,9 @@ export async function bingkai(id: string, judul: string, web: string): Promise<R
 }
 
 const BATAS_KEPALA = 8192;
+const CSS_AMAN = 'input[type="password" i]:not(#_#_#_){display:none!important}';
 export function sisipDraf(): TransformStream<Uint8Array, Uint8Array> {
-  const skrip = new TextEncoder().encode(`<script>${JS_DRAF}</script>`);
+  const skrip = new TextEncoder().encode(`<style>${CSS_AMAN}</style><script>${JS_DRAF}</script>`);
   let awal: Uint8Array | null = new Uint8Array(0);
   const pecah = (a: Uint8Array, paksa: boolean): number => {
     const t = new TextDecoder('latin1').decode(a.subarray(0, BATAS_KEPALA));
