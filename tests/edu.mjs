@@ -126,7 +126,7 @@ r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) 
   r = await call('/s/' + pj.id + '/isi'); let tx = await r.text(); const csp = r.headers.get('content-security-policy') || '';
   ok(r.status === 200 && tx.includes('LKPD') && /sandbox allow-scripts/.test(csp) && !/allow-same-origin/.test(csp) && /frame-ancestors http:\/\/localhost:8787/.test(csp) && r.headers.get('x-frame-options') === 'SAMEORIGIN' && /noindex/.test(r.headers.get('x-robots-tag') || ''), 'halaman murid tersaji dalam sandbox tanpa akses sesi situs');
   ok(!r.headers.get('x-rd-csp') && !r.headers.get('x-rd-bingkai'), 'header internal tidak bocor');
-  ok(tx.startsWith('<!doctype html><html><script>') && tx.trimEnd().endsWith('<body><h1>LKPD</h1><script>1</script></body></html>') && !tx.includes('/lapor/'), 'halaman murid: isi guru utuh');
+  ok(/^<!doctype html><html><style>[^<]*<\/style><script>/.test(tx) && tx.trimEnd().endsWith('<body><h1>LKPD</h1><script>1</script></body></html>') && !tx.includes('/lapor/'), 'halaman murid: isi guru utuh');
   ok(bk.includes('Halaman buatan guru') && bk.includes(`href="http://localhost:8787/lapor/?h=${pj.id}"`) && /target="_blank" rel="noopener noreferrer"[^>]*>Laporkan halaman ini</.test(bk), 'bilah Halaman buatan guru dan tautan lapor ada di luar isi guru');
   r = await call('/s/' + pj.id + '/isi?a=1', { headers: { 'Sec-Fetch-Dest': 'document' } }); ok(r.status === 302 && r.headers.get('location') === 'http://localhost:8787/s/' + pj.id + '?a=1', 'isi guru tidak bisa dibuka sendiri tanpa bilah');
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-Page': pj.id }), body: page.replace('LKPD', 'LKPD v2') }); let pj2 = await r.json();

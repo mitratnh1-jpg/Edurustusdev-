@@ -8,6 +8,7 @@ export async function periksaSesi(klien: SupabaseClient): Promise<boolean> {
   const r = await klien.auth.refreshSession();
   if (r.data.session) return true;
   const galat = r.error as { code?: string; name?: string } | null;
-  if (galat && (BERAKHIR.includes(galat.code || '') || galat.name === 'AuthSessionMissingError')) await klien.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  if (galat && BERAKHIR.includes(galat.code || '')) await klien.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  else if (galat?.name === 'AuthSessionMissingError') await klien.auth.getUser().catch(() => undefined);
   return false;
 }

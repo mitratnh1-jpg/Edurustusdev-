@@ -49,6 +49,22 @@ const isi = () => ({ classes: kelasUji(), students: muridUji(3), attendance_reco
   await c.close();
 }
 
+for (const [masih, nama] of [[true, 'sesi masih ada, guru tetap masuk'], [false, 'sesi memang berakhir, guru keluar']]) {
+  const { c, p } = await guru(b, { db: isi() }), k = { keluar: false, ditolak: 0, segar: 0, tanya: 0 };
+  await cabut(c, k);
+  await c.route(API + '/auth/v1/token**', r => { if (r.request().method() === 'OPTIONS') return r.fallback(); k.segar++; return J(r, {}); });
+  await c.route(API + '/auth/v1/user', r => { if (r.request().method() === 'OPTIONS' || !k.keluar) return r.fallback(); k.tanya++; return masih ? J(r, sesi.user) : J(r, { code: 'session_not_found', error_code: 'session_not_found', message: 'x' }, 403); });
+  await bukaTab(p, /Presensi|Absensi/);
+  const tombol = p.getByRole('group', { name: 'Presensi Murid Uji 1' }).filter({ visible: true }).getByRole('button', { name: 'Sakit' });
+  await tombol.waitFor({ timeout: 10000 });
+  k.keluar = true;
+  await tombol.click();
+  await tunggu(() => k.tanya > 0);
+  await p.waitForTimeout(800);
+  ok(k.segar === 1 && k.tanya > 0 && !!(await adaSesi(p)) === masih, `Hadir, balasan penyegaran tidak lengkap: ${nama}`);
+  await c.close();
+}
+
 for (const lebar of [1280, 320]) {
   const { c, p, galat } = await guru(b, { lebar });
   let undangan = [], fresh = 0;
