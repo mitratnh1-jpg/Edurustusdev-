@@ -1,4 +1,5 @@
 export interface ExcelRawRow {
+  kunci?: string;
   no?: number | string;
   elemen: string;
   capaianPembelajaran: string;
@@ -19,6 +20,7 @@ export interface ExcelRawRow {
  * agar terhubung langsung dengan CP, ATP, materi, metode, sintaks dan asesmen
  */
 export interface ExcelRppRawRow {
+  kunci?: string;
   no?: number | string;
   elemen: string;
   capaianPembelajaran: string;
@@ -199,6 +201,7 @@ export interface AsesmenFormatifRubrik {
  * Format RPP Pendekatan Deep Learning lengkap sesuai dokumen PDF resmi
  */
 export interface ModulAjarData {
+  kunci?: string;
   id: string;
   nomorModul: number;
   judulMateri: string;

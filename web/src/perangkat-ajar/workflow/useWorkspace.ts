@@ -24,10 +24,6 @@ import {
   GeneratedPerangkatAjar,
   LampiranMedia,
 } from '../rpp/types';
-import {
-  generatePerangkatAjar,
-  generatePerangkatAjarFromRpp,
-} from '../rpp/utils/atpAndModulGenerator';
 import { unduhExcelTerpadu } from '../rpp/utils/excelParser';
 import { loadStored, saveStored, clearAllStored, getStoredSizeKb } from '../rpp/utils/persistence';
 import type { PromptFormData } from '../materi/types';
@@ -46,6 +42,8 @@ import {
   sanitizeMateri,
   splitPatch,
 } from './bridge';
+
+import { beriKunci, cpDariRpp, rppDariCp, susun, susunUlang, tandai, type Sumber } from './suntingan';
 
 export type { DataMode, DocumentMode };
 
@@ -144,16 +142,17 @@ function readInitialState() {
     }
 
     const rppRows =
-      Array.isArray(storedRows.rppRows) && storedRows.rppRows.length > 0 ? storedRows.rppRows : undefined;
+      Array.isArray(storedRows.rppRows) && storedRows.rppRows.length > 0 ? beriKunci(storedRows.rppRows) : undefined;
+    const rawRows = beriKunci(storedRows.rawRows);
     const mode: DataMode = storedRows.mode === 'cp' || !rppRows ? 'cp' : 'rpp';
 
     let customPerangkat: GeneratedPerangkatAjar | null = null;
     const storedPerangkat = loadStored<GeneratedPerangkatAjar>('perangkat');
     if (isPerangkatValid(storedPerangkat) && !wasLegacyDemo) {
-      customPerangkat = storedPerangkat;
+      customPerangkat = { ...storedPerangkat, modulAjarList: tandai(storedPerangkat.modulAjarList, mode === 'rpp' && rppRows ? rppRows : rawRows) };
     } else if (mode === 'rpp' && rppRows) {
       // Hasil editan tidak tersedia: susun ulang dari tabel RPP yang tersimpan
-      customPerangkat = generatePerangkatAjarFromRpp(rppRows, identity);
+      customPerangkat = susun({ mode, rawRows, rppRows, identity });
     }
 
     const storedModul = loadStored<ModulAjarData>('modul');
@@ -166,7 +165,7 @@ function readInitialState() {
 
     return {
       identity,
-      rawRows: storedRows.rawRows,
+      rawRows,
       rppRows,
       mode,
       customPerangkat,
@@ -213,9 +212,13 @@ export function useWorkspace() {
   const [rppEditorInitialTab, setRppEditorInitialTab] = useState<'desain' | 'sintaks' | 'eksplorasi' | 'asesmen' | 'lampiran'>('sintaks');
   const [notification, setNotification] = useState<string | null>(null);
 
-  const showNotification = (msg: string) => {
+  const [urungkan, setUrungkan] = useState<(() => void) | null>(null);
+  const notifTimer = useRef<number | undefined>(undefined);
+  const showNotification = (msg: string, urung?: () => void) => {
+    window.clearTimeout(notifTimer.current);
     setNotification(msg);
-    setTimeout(() => setNotification(null), 4000);
+    setUrungkan(urung ? () => urung : null);
+    notifTimer.current = window.setTimeout(() => { setNotification(null); setUrungkan(null); }, urung ? 15000 : 4000);
   };
 
   // ---------------------------------------------------------------------------
@@ -356,7 +359,7 @@ export function useWorkspace() {
     if (customPerangkat) {
       return customPerangkat;
     }
-    return generatePerangkatAjar(rawRows, identity);
+    return susun({ mode: 'cp', rawRows, identity });
   }, [customPerangkat, rawRows, identity]);
 
   const currentAtpList = activePerangkat.atpList;
@@ -366,8 +369,35 @@ export function useWorkspace() {
   const safeModulIndex = Math.min(selectedModulIndex, Math.max(0, currentModulAjarList.length - 1));
   const activeModulAjar = customModulAjar || currentModulAjarList[safeModulIndex] || currentModulAjarList[0];
 
+  const sumberKini: Sumber = { mode: currentDataMode, rawRows, rppRows, identity };
+  const ambilCadangan = () => {
+    const c = { identity, rawRows, rppRows, currentDataMode, customPerangkat, customModulAjar, selectedModulIndex };
+    return () => {
+      setIdentity(c.identity);
+      setRawRows(c.rawRows);
+      setRppRows(c.rppRows);
+      setCurrentDataMode(c.currentDataMode);
+      setCustomPerangkat(c.customPerangkat);
+      setCustomModulAjar(c.customModulAjar);
+      setSelectedModulIndex(c.selectedModulIndex);
+      showNotification('Rencana sebelumnya dikembalikan.');
+    };
+  };
+  const setujuGanti = (jumlah: number, contoh: string[]): boolean => {
+    if (currentModulAjarList.length === 0) return true;
+    const judul = contoh.filter(Boolean).slice(0, 3).join(', ');
+    return window.confirm(
+      `Ganti rencana yang sekarang?\n\nSekarang: ${currentModulAjarList.length} unit (${currentModulAjarList.slice(0, 3).map((m) => m.judulMateri).join(', ')}).\nPengganti: ${jumlah} unit (${judul}).\n\nATP dan RPP yang sudah disunting akan diganti seluruhnya.`
+    );
+  };
+
   // Handle uploaded result from Excel file (template tunggal ATP+RPP, atau format CP lama)
-  const handleExcelUploaded = (result: ParsedExcelResult) => {
+  const handleExcelUploaded = (result: ParsedExcelResult): boolean => {
+    if (!setujuGanti(result.cpRows.length, result.cpRows.map((r) => r.materi))) {
+      showNotification('Rencana yang sekarang tetap dipakai. Berkas tidak dimuat.');
+      return false;
+    }
+    const urung = currentModulAjarList.length > 0 ? ambilCadangan() : undefined;
     // Jenjang: dari keterangan Excel; bila kelasnya jelas SD/SMP tetapi identitas bukan, ikuti kelasnya
     let jenjang = result.detectedJenjang ?? getJenjang(identity);
     const kelasBaru = normalisasiKelas(result.detectedClass);
@@ -385,51 +415,63 @@ export function useWorkspace() {
       semester: result.detectedSemester || identity.semester,
       kategoriMapel: jenjang === 'SMK' && result.detectedCategory ? result.detectedCategory : identity.kategoriMapel,
     };
+    const acuan = currentDataMode === 'rpp' && rppRows ? rppRows : rawRows;
+    const lain = acuan.length > 0 && (updatedIdentity.kelas !== identity.kelas || updatedIdentity.mataPelajaran !== identity.mataPelajaran);
+    const opsiKunci = lain ? { akhiran: `${updatedIdentity.mataPelajaran} ${updatedIdentity.kelas}` } : { acuan };
+    const cpBaru = beriKunci(result.cpRows, opsiKunci);
     setIdentity(updatedIdentity);
-    setRawRows(result.cpRows);
+    setRawRows(cpBaru);
     setCustomModulAjar(null);
     setSelectedModulIndex(0);
 
     if (result.fileType === 'rpp' && result.rppRows && result.rppRows.length > 0) {
-      setRppRows(result.rppRows);
+      const rppBaru = tandai(result.rppRows, cpBaru);
+      setRppRows(rppBaru);
       setCurrentDataMode('rpp');
-      const gen = generatePerangkatAjarFromRpp(result.rppRows, updatedIdentity);
-      setCustomPerangkat(gen);
-      showNotification(`Excel dimuat: ${result.rppRows.length} unit. ATP dan RPP langsung terisi dari kolom yang Anda isi.`);
+      setCustomPerangkat(susun({ mode: 'rpp', rawRows: cpBaru, rppRows: rppBaru, identity: updatedIdentity }));
+      showNotification(`Excel dimuat: ${rppBaru.length} unit. ATP dan RPP langsung terisi dari kolom yang Anda isi.`, urung);
     } else {
       setRppRows(undefined);
       setCurrentDataMode('cp');
       setCustomPerangkat(null);
-      showNotification(`Excel dimuat: ${result.cpRows.length} unit. ATP dan draf RPP disusun otomatis.`);
+      showNotification(`Excel dimuat: ${result.cpRows.length} unit. ATP dan draf RPP disusun otomatis.`, urung);
     }
+    return true;
   };
 
   // Handle manual edits to CP rows
   const handleRawRowsUpdated = (newRows: ExcelRawRow[]) => {
-    setRawRows(newRows);
-    setCustomPerangkat(null);
+    if (currentDataMode === 'rpp' && rppRows) {
+      handleRppRowsUpdated(rppDariCp(newRows, rppRows));
+      return;
+    }
+    const urung = newRows.length < rawRows.length ? ambilCadangan() : undefined;
+    const baru: Sumber = { mode: 'cp', rawRows: beriKunci(newRows, { baru: true }), identity };
+    setRawRows(baru.rawRows);
+    setCustomPerangkat(susunUlang(customPerangkat, sumberKini, baru));
     setCurrentDataMode('cp');
     setCustomModulAjar(null);
-    showNotification(`Tabel CP diperbarui (${newRows.length} baris). Matriks ATP dan RPP disinkronkan ulang.`);
+    showNotification(urung ? 'Satu unit dihapus dari ATP dan RPP.' : `Tabel CP diperbarui (${newRows.length} baris). ATP dan RPP ikut menyesuaikan.`, urung);
   };
 
   // Handle manual edits to integrated RPP rows
   const handleRppRowsUpdated = (newRppRows: ExcelRppRawRow[]) => {
-    setRppRows(newRppRows);
-    const gen = generatePerangkatAjarFromRpp(newRppRows, identity);
-    // Media lampiran tidak ada di Excel: bawa dari data sebelumnya (per urutan unit)
-    gen.modulAjarList.forEach((m, i) => {
-      const lama = customPerangkat?.modulAjarList[i]?.rppFormat.lampiran.media;
-      if (lama && lama.length > 0) m.rppFormat.lampiran.media = lama;
-    });
-    setCustomPerangkat(gen);
+    const urung = newRppRows.length < (rppRows?.length ?? 0) ? ambilCadangan() : undefined;
+    const rppBaru = beriKunci(newRppRows, { baru: true });
+    const baru: Sumber = { mode: 'rpp', rawRows: cpDariRpp(rppBaru), rppRows: rppBaru, identity };
+    setRppRows(rppBaru);
+    setRawRows(baru.rawRows);
+    setCustomPerangkat(currentDataMode === 'rpp' ? susunUlang(customPerangkat, sumberKini, baru) : susun(baru));
     setCurrentDataMode('rpp');
     setCustomModulAjar(null);
-    showNotification(`Tabel RPP Terintegrasi diperbarui (${newRppRows.length} unit). Seluruh dokumen langsung berubah.`);
+    showNotification(urung ? 'Satu unit dihapus dari ATP dan RPP.' : `Tabel RPP diperbarui (${rppBaru.length} unit). Suntingan di editor RPP tetap dipakai.`, urung);
   };
 
   // Handle selecting a sample major
   const handleSelectSample = (sample: MajorSample) => {
+    if (!setujuGanti(sample.rows.length, sample.rows.map((r) => r.materi))) return;
+    const urung = currentModulAjarList.length > 0 ? ambilCadangan() : undefined;
+    const contohCp = beriKunci(sample.rows);
     const updatedIdentity: SchoolIdentity = {
       ...identity,
       jenjang: sample.kategoriMapel === 'kejuruan' ? 'SMK' : getJenjang(identity),
@@ -443,41 +485,35 @@ export function useWorkspace() {
     };
 
     setIdentity(updatedIdentity);
-    setRawRows(sample.rows);
+    setRawRows(contohCp);
     setCustomModulAjar(null);
     setSelectedModulIndex(0);
 
     if (sample.rppRows && sample.rppRows.length > 0) {
-      setRppRows(sample.rppRows);
+      const contohRpp = beriKunci(sample.rppRows);
+      setRppRows(contohRpp);
       setCurrentDataMode('rpp');
-      const gen = generatePerangkatAjarFromRpp(sample.rppRows, updatedIdentity);
-      setCustomPerangkat(gen);
-      showNotification(`Memuat data ${sample.name} dalam Format RPP Terintegrasi.`);
+      setCustomPerangkat(susun({ mode: 'rpp', rawRows: contohCp, rppRows: contohRpp, identity: updatedIdentity }));
+      showNotification(`Memuat data ${sample.name} dalam Format RPP Terintegrasi.`, urung);
     } else {
       setRppRows(undefined);
       setCurrentDataMode('cp');
       setCustomPerangkat(null);
-      showNotification(`Memuat data ${sample.name} dalam Format ATP (Alur Tujuan Pembelajaran).`);
+      showNotification(`Memuat data ${sample.name} dalam Format ATP (Alur Tujuan Pembelajaran).`, urung);
     }
   };
 
   // Handle identity update
   const handleSaveIdentity = (updated: SchoolIdentity, diam = false) => {
     setIdentity(updated);
-    // Perubahan logo/kop saja tidak perlu menyusun ulang perangkat (suntingan RPP tetap utuh).
     const TAMPILAN = ['logoSekolah', 'logoSumber', 'logoKode', 'tanpaKop'];
     const isiBerubah = Object.keys({ ...identity, ...updated }).some(
       (k) => !TAMPILAN.includes(k) && identity[k as keyof SchoolIdentity] !== updated[k as keyof SchoolIdentity]
     );
     if (customPerangkat && !isiBerubah) {
       setCustomPerangkat({ ...customPerangkat, identity: updated });
-    } else if (customPerangkat && rppRows) {
-      const regenerated = generatePerangkatAjarFromRpp(rppRows, updated);
-      // Media dan tautan lampiran tidak ada di Excel: bawa dari data sebelumnya
-      regenerated.modulAjarList.forEach((m, i) => {
-        m.rppFormat.lampiran.media = customPerangkat.modulAjarList[i]?.rppFormat.lampiran.media;
-      });
-      setCustomPerangkat(regenerated);
+    } else if (customPerangkat) {
+      setCustomPerangkat(susunUlang(customPerangkat, sumberKini, { ...sumberKini, identity: updated }));
     }
     if (customModulAjar) {
       setCustomModulAjar({
@@ -741,6 +777,7 @@ export function useWorkspace() {
 
     // notifikasi & penyimpanan
     notification,
+    urungkan,
     showNotification,
     storageStatus,
     savedKb,

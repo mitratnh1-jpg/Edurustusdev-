@@ -10,6 +10,7 @@ import { tipeDiizinkan, bentukBelumTersedia } from '../utils/bentukTes';
 interface DataSoalViewProps {
   soalList: DataSoalItem[];
   onUpdateSoalList: (newList: DataSoalItem[]) => void;
+  onHapusNomor: (no: number) => boolean;
   /** Bentuk Tes yang dicentang guru di halaman Identitas; menentukan tombol tambah soal manual. */
   bentukTes?: string;
   onOpenImpor: () => void;
@@ -39,7 +40,7 @@ const INFO_TIPE: Record<TipePilihanGanda, { judul: string; ket: string; tombol: 
   },
 };
 
-export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSoalList, bentukTes, onOpenImpor, onNavigate }) => {
+export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSoalList, onHapusNomor, bentukTes, onOpenImpor, onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<string>('ALL');
   const [filterKunci, setFilterKunci] = useState<string>('ALL');
@@ -174,9 +175,7 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
   };
 
   const handleDeleteQuestion = (no: number) => {
-    if (!window.confirm(`Hapus butir soal No. ${no}?`)) return;
-    const updated = soalList.filter(s => s.no !== no).map((s, idx) => ({ ...s, no: idx + 1 }));
-    onUpdateSoalList(updated);
+    onHapusNomor(no);
   };
 
   // Helper for toggling MCMA option keys

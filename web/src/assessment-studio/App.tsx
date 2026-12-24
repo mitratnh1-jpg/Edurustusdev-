@@ -5,6 +5,7 @@ import { adalahFotoUnggahan, bersihkanDaftarMedia } from './utils/media';
 import { defaultIdentitas, defaultMasterList, defaultSoalList } from './data/defaultData';
 import { BerandaView } from './components/BerandaView';
 import { isApp } from '../lib/appMode';
+import { duaTab } from '../lib/duaTab';
 import { IdentitasGuruView } from './components/IdentitasGuruView';
 import { DataMasterView } from './components/DataMasterView';
 import { DataSoalView } from './components/DataSoalView';
@@ -89,16 +90,22 @@ export function App() {
   };
 
   // Simpan otomatis ke browser (aman bila penyimpanan penuh, mis. banyak gambar)
-  const simpanLokal = (key: string, value: unknown) => {
+  const isiKini = useRef({ identitas, masterList, soalList });
+  isiKini.current = { identitas, masterList, soalList };
+  const simpanSemua = () => {
+    if (duaTab()?.ditahan('asesmen')) return;
+    const k = isiKini.current;
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem('kumer_identitas', JSON.stringify(k.identitas));
+      localStorage.setItem('kumer_masterList', JSON.stringify(k.masterList));
+      localStorage.setItem('kumer_soalList', JSON.stringify(k.soalList));
+      duaTab()?.tersimpan('asesmen', JSON.stringify(k));
     } catch {
       showNotification('Penyimpanan browser penuh. Hapus gambar yang tidak perlu atau perkecil ukurannya.');
     }
   };
-  useEffect(() => { simpanLokal('kumer_identitas', identitas); }, [identitas]);
-  useEffect(() => { simpanLokal('kumer_masterList', masterList); }, [masterList]);
-  useEffect(() => { simpanLokal('kumer_soalList', soalList); }, [soalList]);
+  useEffect(() => { duaTab()?.buka('asesmen', JSON.stringify(isiKini.current), simpanSemua); }, []);
+  useEffect(() => { simpanSemua(); }, [identitas, masterList, soalList]);
 
   // Halaman donasi memakai riwayat browser: tombol/gestur kembali dari donasi menuju Beranda, bukan menutup situs.
   const tabTujuanRef = useRef<ActiveTab | null>(null);
@@ -199,6 +206,22 @@ export function App() {
     showNotification('Data Soal tersimpan.');
   };
 
+  const hapusNomor = (no: number) => {
+    const soal = soalList.find((s) => s.no === no);
+    const master = masterList.find((m) => m.no === no);
+    const pesan =
+      soal && master
+        ? `Hapus soal No. ${no} beserta Data Master No. ${no}?\n\nKeduanya berpasangan di kartu soal dan kisi-kisi. Nomor sesudahnya bergeser bersama.`
+        : `Hapus ${soal ? 'soal' : 'baris Data Master'} No. ${no}? Nomor sesudahnya bergeser.`;
+    if (!window.confirm(pesan)) return false;
+    const geser = <T extends { no: number }>(daftar: T[]): T[] =>
+      daftar.filter((x) => x.no !== no).map((x) => (x.no > no ? { ...x, no: x.no - 1 } : x));
+    setSoalList(geser(soalList));
+    setMasterList(geser(masterList));
+    setCurrentSoalNo(1);
+    showNotification(soal && master ? `Soal dan Data Master No. ${no} dihapus.` : `No. ${no} dihapus.`);
+    return true;
+  };
 
   const handleReset = () => {
     const kosong = modeRuang();
@@ -303,12 +326,13 @@ export function App() {
           />
         )}
         {activeTab === 'master' && (
-          <DataMasterView masterList={masterList} onUpdateMasterList={handleUpdateMasterList} />
+          <DataMasterView masterList={masterList} onUpdateMasterList={handleUpdateMasterList} onHapusNomor={hapusNomor} />
         )}
         {activeTab === 'soal' && (
           <DataSoalView
             soalList={soalList}
             onUpdateSoalList={handleUpdateSoalList}
+            onHapusNomor={hapusNomor}
             bentukTes={identitas.bentukTes}
             onOpenImpor={() => setIsImporOpen(true)}
             onNavigate={pindah}

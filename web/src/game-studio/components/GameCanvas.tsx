@@ -752,7 +752,8 @@ export function GameCanvas({
                   else setPaused(true);
                 }}
                 aria-label="Kembali"
-                className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                hidden={showIntro}
+                className="pointer-events-auto gs-hud-pill w-11 h-11 rounded-full flex [&[hidden]]:hidden items-center justify-center shrink-0 active:scale-95 transition-transform"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -905,6 +906,9 @@ export function GameCanvas({
             >
               <Play className="w-4 h-4 fill-white" />
               <span>Mulai Petualangan</span>
+            </button>
+            <button type="button" onClick={onExit} className="gs-btn-secondary w-full min-h-[44px] py-2.5 text-sm">
+              Keluar dari permainan
             </button>
           </div>
         </div>

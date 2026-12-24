@@ -14,11 +14,17 @@
   function putQuiz(x) { x.quiz.updated_at = new Date().toISOString(); if (idb) return tx('readwrite', function (s) { return s.put(x); }); var l = K.load('edu.quizstudio.v2.bank', {}); l[x.quiz.id] = x; return K.save('edu.quizstudio.v2.bank', l) ? Promise.resolve() : Promise.reject(new Error('penuh')); }
   function allQuizzes() { if (idb) return tx('readonly', function (s) { return s.getAll(); }); return Promise.resolve(Object.keys(K.load('edu.quizstudio.v2.bank', {})).map(function (k) { return K.load('edu.quizstudio.v2.bank', {})[k]; })); }
   function delQuiz(id) { if (idb) return tx('readwrite', function (s) { return s.delete(id); }); var l = K.load('edu.quizstudio.v2.bank', {}); delete l[id]; K.save('edu.quizstudio.v2.bank', l); return Promise.resolve(); }
+  var TAB = window.EDU_TAB || { buka: function () {}, ditahan: function () { return false; }, tersimpan: function () {} };
+  function kunciTab() { return 'kuis:' + qz.quiz.id; }
+  function isiKuis(x) { return JSON.stringify(x, function (k, v) { return k === 'updated_at' || k === 'created_at' ? undefined : v; }); }
+  function simpanKini() { var x = qz, k = kunciTab(), isi = isiKuis(x); return putQuiz(x).then(function () { TAB.tersimpan(k, isi); K.save(ACTIVE, x.quiz.id); }); }
+  function pantauTab() { TAB.buka(kunciTab(), isiKuis(qz), persist); }
   function persist() {
-    clearTimeout(timer); saveEl.textContent = 'Menyimpan...'; K.started();
-    timer = setTimeout(function () { putQuiz(qz).then(function () { var d = new Date(); saveEl.textContent = 'Tersimpan di perangkat ini · ' + QS.pad(d.getHours()) + ':' + QS.pad(d.getMinutes()); K.save(ACTIVE, qz.quiz.id); }, function () { saveEl.textContent = 'GAGAL menyimpan: penyimpanan peramban penuh/diblokir. Unduh JSON sekarang.'; }); }, 350);
+    clearTimeout(timer); if (TAB.ditahan(kunciTab())) { saveEl.textContent = 'Belum disimpan: berkas ini diubah di tab lain'; return; }
+    saveEl.textContent = 'Menyimpan...'; K.started();
+    timer = setTimeout(function () { if (TAB.ditahan(kunciTab())) return persist(); simpanKini().then(function () { var d = new Date(); saveEl.textContent = 'Tersimpan di perangkat ini · ' + QS.pad(d.getHours()) + ':' + QS.pad(d.getMinutes()); }, function () { saveEl.textContent = 'GAGAL menyimpan: penyimpanan peramban penuh/diblokir. Unduh JSON sekarang.'; }); }, 350);
   }
-  function flush() { clearTimeout(timer); return putQuiz(qz).then(function () { K.save(ACTIVE, qz.quiz.id); }); }
+  function flush() { clearTimeout(timer); if (TAB.ditahan(kunciTab()) && !confirm('Kuis ini juga diubah di tab lain. Simpan versi di tab ini? Pilih Batal untuk memakai versi dari tab lain.')) return Promise.resolve(); return simpanKini(); }
 
   // ---------- Helper UI ----------
   var nomorIsian = 0;
@@ -27,7 +33,7 @@
   function sel(obj, key, opts, after) { var s = h('select', {}, opts.map(function (o) { return h('option', { value: o[0] }, o[1]); })); s.value = String(obj[key]); s.addEventListener('change', function () { var v = s.value; obj[key] = v === 'true' ? true : v === 'false' ? false : v; if (after) after(); persist(); }); return s; }
   function chk(obj, key, label, after) { var c = h('input', { type: 'checkbox' }); c.checked = !!obj[key]; c.addEventListener('change', function () { obj[key] = c.checked; if (after) after(); persist(); }); return h('label', { class: 'qs-chk' }, c, ' ' + label); }
   function msg(text, cls) { return h('p', { class: cls || 'muted', 'aria-live': 'polite' }, text); }
-  function setQuiz(x) { qz = x; imp = null; picking = null; drawAll(); persist(); }
+  function setQuiz(x) { qz = x; pantauTab(); imp = null; picking = null; drawAll(); persist(); }
 
   // ---------- Video soal (YouTube / TikTok / Instagram) ----------
   function videoEditor(qq, changed) {
@@ -187,7 +193,7 @@
   function applyImport(r, replace) { if (r.title && !qz.quiz.title) qz.quiz.title = r.title; var fm = QS.formsOf(qz); if (replace) qz.questions = []; r.questions.forEach(function (x) { x.id = QS.uid('q'); qz.questions.push(x); if (QS.FORMS.indexOf(x.type) > -1 && fm.indexOf(x.type) < 0) fm.push(x.type); }); qz.quiz.forms = QS.FORMS.filter(function (t) { return fm.indexOf(t) > -1; }); imp = null; mdText = ''; tab = 'manual'; persist(); drawAll(); }
   function importTab() {
     var file = h('input', { type: 'file', accept: '.docx,.xlsx,.csv,.txt,.md,.markdown,.json,.pdf', 'aria-label': 'Pilih berkas kuis' }), box = h('div', {});
-    file.addEventListener('change', function () { var f = file.files[0]; if (!f) return; box.textContent = ''; box.append(msg('Membaca ' + f.name + '...')); QS.importFile(f).then(function (r) { imp = r; box.textContent = ''; box.append(h('p', { class: 'muted' }, 'Format terbaca: ' + r.format), previewBox(r, function (rep) { if (r.whole && rep) { var w = r.whole; w.quiz.id = QS.uid('quiz'); setQuiz(w); tab = 'manual'; drawAll(); } else applyImport(r, rep); })); }, function (e) { box.textContent = ''; box.append(msg(e.message, 'bad')); }); });
+    file.addEventListener('change', function () { var f = file.files[0]; if (!f) return; box.textContent = ''; box.append(msg('Membaca ' + f.name + '...')); QS.importFile(f).then(function (r) { box.textContent = ''; if (r.backup) return pulihkan(r).then(function (t) { box.append(msg(t)); }); imp = r; box.append(h('p', { class: 'muted' }, 'Format terbaca: ' + r.format), previewBox(r, function (rep) { if (r.whole && rep) { var w = r.whole; w.quiz.id = QS.uid('quiz'); setQuiz(w); tab = 'manual'; drawAll(); } else applyImport(r, rep); })); }, function (e) { box.textContent = ''; box.append(msg(QS.pesanImpor(e), 'bad')); }); });
     return [h('p', {}, 'Format didukung: DOCX, XLSX, CSV, TXT, Markdown, JSON. File diproses di perangkat Anda; tidak diunggah.'), field('Pilih berkas', file), h('div', { class: 'acts' }, K.btn('Unduh template CSV/Excel', function () { K.download('template-kuis.csv', 'text/csv', QS.csvTemplate()); })), box,
       h('details', {}, h('summary', {}, 'Catatan format'), h('ul', {}, h('li', {}, 'XLSX/CSV: kolom question, type, option_a sampai option_d, answer, explanation, points, pairs. type: multiple_choice, multiple_select, matching, short_answer, essay.'), h('li', {}, 'Pilihan ganda kompleks: answer berisi beberapa huruf, contoh A;C. Menjodohkan: kolom pairs, contoh Kucing=Cat; Anjing=Dog.'), h('li', {}, 'DOCX/TXT: ikuti aturan Markdown (tab sebelah): nomor soal, opsi A./B., baris ANSWER:.'), h('li', {}, 'PDF belum didukung: salin teksnya ke tab Markdown. PDF pindaian butuh OCR dan wajib diperiksa manual.')))];
   }
@@ -209,14 +215,28 @@
       var groups = {}; items.forEach(function (b) { var g = b.quiz.subject || 'Tanpa mata pelajaran'; (groups[g] = groups[g] || []).push(b); });
       Object.keys(groups).sort().forEach(function (g) { list.append(h('h3', {}, g)); groups[g].forEach(function (b) {
         list.append(h('div', { class: 'rowx' }, h('b', {}, b.quiz.title || '(tanpa judul)'), h('small', { class: 'muted' }, b.questions.length + ' soal · diperbarui ' + String(b.quiz.updated_at).slice(0, 10) + (b.quiz.id === qz.quiz.id ? ' · sedang dibuka' : '')),
-          h('div', { class: 'acts' }, K.btn('Buka', function () { flush().then(function () { setQuiz(b); tab = 'manual'; drawAll(); }); }), K.btn('Duplikat', function () { var c = JSON.parse(JSON.stringify(b)); c.quiz.id = QS.uid('quiz'); c.quiz.title += ' (salinan)'; c.quiz.registered_hash = ''; putQuiz(c).then(refreshBank); }), K.btn('Ekspor JSON', function () { K.download((b.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json', 'application/json', JSON.stringify(b, null, 2)); }), K.btn('Hapus', function () { if (b.quiz.id === qz.quiz.id) return alert('Kuis yang sedang dibuka tidak dapat dihapus. Buka kuis lain dahulu.'); if (confirm('Hapus kuis "' + b.quiz.title + '" dari perangkat ini?')) delQuiz(b.quiz.id).then(refreshBank); }))));
+          h('div', { class: 'acts' }, K.btn('Buka', function () { flush().then(allQuizzes).then(function (l) { setQuiz((l || []).filter(function (x) { return x.quiz.id === b.quiz.id; })[0] || b); tab = 'manual'; drawAll(); }); }), K.btn('Duplikat', function () { var c = JSON.parse(JSON.stringify(b)); c.quiz.id = QS.uid('quiz'); c.quiz.title += ' (salinan)'; c.quiz.registered_hash = ''; putQuiz(c).then(refreshBank); }), K.btn('Ekspor JSON', function () { K.download((b.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json', 'application/json', JSON.stringify(b, null, 2)); }), K.btn('Hapus', function () { if (b.quiz.id === qz.quiz.id) return alert('Kuis yang sedang dibuka tidak dapat dihapus. Buka kuis lain dahulu.'); if (confirm('Hapus kuis "' + b.quiz.title + '" dari perangkat ini?')) delQuiz(b.quiz.id).then(refreshBank); }))));
       }); });
     }
     s.addEventListener('input', function () { q = s.value; paint(); });
-    file.addEventListener('change', function () { var f = file.files[0]; if (!f) return; QS.importFile(f).then(function (r) { if (!r.whole) throw new Error('Gunakan tab Import File untuk format selain JSON.'); r.whole.quiz.id = QS.uid('quiz'); return putQuiz(r.whole).then(refreshBank); }).catch(function (e) { alert(e.message); }); });
+    file.addEventListener('change', function () { var f = file.files[0]; if (!f) return; file.value = ''; QS.importFile(f).then(function (r) { if (r.backup) return pulihkan(r).then(function (t) { alert(t); }); if (!r.whole) { alert('Untuk berkas selain JSON, pakai tab Excel / File.'); return; } r.whole.quiz.id = QS.uid('quiz'); return putQuiz(r.whole).then(refreshBank); }).catch(function (e) { alert(QS.pesanImpor(e)); }); });
     paint();
     return [h('div', { class: 'acts' }, K.btn('+ Kuis baru', function () { flush().then(function () { setQuiz(QS.blankQuiz()); tab = 'manual'; drawAll(); }); }, 'btn-sky'), K.btn('Impor JSON', function () { file.click(); }), file, K.btn('Cadangkan semua (JSON)', function () { K.download('cadangan-quiz-studio.json', 'application/json', JSON.stringify({ backup: true, quizzes: bank }, null, 2)); })), field('Cari', s), list,
       h('p', { class: 'privacy' }, 'Kuis tersimpan hanya di peramban ini (' + (idb ? 'IndexedDB' : 'localStorage') + ') dan tidak tersinkron antarperangkat. Menghapus data situs akan menghapus kuis; ekspor JSON secara berkala.')];
+  }
+  function pulihkan(r) {
+    return flush().then(allQuizzes).then(function (l) {
+      var ada = {}, baru = [], beda = [], sama = 0; (l || []).forEach(function (x) { ada[x.quiz.id] = x; });
+      r.backup.forEach(function (x) { var y = ada[x.quiz.id]; if (!y) { baru.push(x); ada[x.quiz.id] = x; } else if (isiKuis(QS.normalize(y).quiz || y) === isiKuis(x)) sama++; else beda.push(x); });
+      var ganti = beda.length > 0 && confirm(beda.length + ' kuis di cadangan sudah ada di perangkat ini dengan isi yang berbeda.\n\nOK: ganti dengan isi cadangan.\nBatal: simpan isi cadangan sebagai salinan, kuis yang sekarang tetap ada.');
+      var kini = null, salinan = 0;
+      beda.forEach(function (x) { if (ganti) { if (x.quiz.id === qz.quiz.id) kini = x; } else { x.quiz.id = QS.uid('quiz'); x.quiz.title = (x.quiz.title || 'Kuis') + ' (dari cadangan)'; x.quiz.registered_hash = ''; salinan++; } });
+      return baru.concat(beda).reduce(function (p, x) { return p.then(function () { return putQuiz(x); }); }, Promise.resolve()).then(refreshBank).then(function () {
+        if (kini) setQuiz(kini);
+        var t = []; if (baru.length) t.push(baru.length + ' kuis dipulihkan'); if (ganti) t.push(beda.length + ' kuis diganti'); if (salinan) t.push(salinan + ' kuis disimpan sebagai salinan'); if (sama) t.push(sama + ' kuis sudah sama'); if (r.dilewati) t.push(r.dilewati + ' kuis rusak dilewati');
+        return t.join(', ') + '. Buka dari tab Bank Soal.';
+      });
+    });
   }
   function refreshBank() { return allQuizzes().then(function (l) { bank = l || []; if (tab === 'bank') drawAll(); }); }
 
@@ -453,7 +473,7 @@
   }).then(function (list) {
     bank = list || []; var act = K.load(ACTIVE, null), found = bank.filter(function (b) { return b.quiz.id === act; })[0];
     if (!found && !bank.length) { var old = K.load(V1, null); if (old && Array.isArray(old.questions) && old.questions.length) { found = QS.fromV1(old); } }
-    var tpl = takeTpl(); qz = tpl || found || bank[0] || QS.blankQuiz(); if (tpl) { tab = 'manual'; step = 'soal'; } drawAll(); if (tpl || (!found && !bank.length)) persist(); else if (found) saveEl.textContent = 'Tersimpan di perangkat ini';
+    var tpl = takeTpl(); qz = tpl || found || bank[0] || QS.blankQuiz(); if (tpl) { tab = 'manual'; step = 'soal'; } drawAll(); if (tpl || (!found && !bank.length)) persist(); else if (found) saveEl.textContent = 'Tersimpan di perangkat ini'; pantauTab();
   }).catch(function () { qz = QS.blankQuiz(); drawAll(); });
-  window.addEventListener('pagehide', function () { if (qz) putQuiz(qz); });
+  window.addEventListener('pagehide', function () { if (qz && !TAB.ditahan(kunciTab())) simpanKini(); });
 })();

@@ -54,6 +54,8 @@
     "test:kart": "node tests/kart-racing.mjs && node tests/kart-rivals.mjs && node tests/kart-learning.mjs && node tests/kart-lintasan.mjs",
     "test:belajar": "node tests/belajar.mjs",
     "test:kirim": "node tests/kirim-nilai.mjs",
+    "test:suntingan": "node tests/suntingan-rpp.mjs",
+    "test:simpan:e2e": "node tests/e2e-simpan-studio.mjs",
     "test:tautan:e2e": "node --experimental-sqlite tests/e2e-tautan-murid.mjs",
     "test:laju": "node tests/laju-gambar.mjs",
     "test:pulau": "node tests/pulau-fisika.mjs",

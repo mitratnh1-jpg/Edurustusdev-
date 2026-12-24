@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Studio tidak lagi membuang pekerjaan guru.**
+  - **Lesson Planner:** mengganti identitas atau tabel tidak membuang suntingan RPP. Unggahan baru bertanya dulu dan bisa diurungkan. Berkas yang bukan rencana ditolak.
+  - **Dua tab:** studio memberi tahu bila berkas yang sama diubah di tab lain, dan tidak saling menimpa.
+  - **Assessment Studio:** menghapus satu soal tidak menggeser pasangan indikatornya. Kisi-kisi ringkas memuat semua indikator.
+  - **Cadangan:** kuis dan lembar kerja bisa dipulihkan tanpa menggandakan. Berkas rusak dijelaskan dengan bahasa biasa.
+  - **Game Studio:** Pratinjau tidak mengosongkan editor, dan keluar dari editor bertanya dulu.
+  - Tanpa migrasi, tanpa dependensi baru, tanpa beban server. Dokumen: `docs/SIMPAN-STUDIO.md`. Uji: `npm run test:suntingan`, `npm run test:simpan:e2e`.
 - **Jawaban murid tidak hilang lagi saat halaman termuat ulang.**
   - **Murid:** kuis, LKPD, dan materi dari tautan murid tersimpan di perangkat dan bisa dilanjutkan. Uraian panjang sampai utuh ke guru. Nilai disebut sementara selama uraian belum dinilai. Bila kiriman gagal, jawaban bisa diunduh.
   - **Guru:** Ruang pengumpulan menampilkan murid yang sudah mulai tetapi belum mengumpulkan, dengan tombol **Beri kesempatan lagi**. Setiap media baru punya tautan dan rekap sendiri.

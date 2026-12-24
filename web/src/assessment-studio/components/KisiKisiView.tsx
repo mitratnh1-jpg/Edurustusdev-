@@ -5,6 +5,7 @@ import { formatNomorTtd } from '../utils/nomorPegawai';
 import { IdentitasSekolahGuru, DataMasterItem, DataSoalItem } from '../types';
 import { KurikulumMerdekaLogo, DeepLearningLogo } from './Logos';
 import { KopDokumenResmi } from './KopDokumenResmi';
+import { ringkasKisi } from '../utils/ringkasKisi';
 import { Printer } from 'lucide-react';
 
 interface KisiKisiViewProps {
@@ -13,6 +14,19 @@ interface KisiKisiViewProps {
   soalList: DataSoalItem[];
 }
 
+const DaftarIsi: React.FC<{ isi: { teks: string; nomor: string }[] }> = ({ isi }) =>
+  isi.length <= 1 ? (
+    <>{isi[0]?.teks}</>
+  ) : (
+    <ul className="space-y-1">
+      {isi.map((x) => (
+        <li key={x.nomor}>
+          {x.teks} <span className="whitespace-nowrap font-semibold">(No. {x.nomor})</span>
+        </li>
+      ))}
+    </ul>
+  );
+
 export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
   identitas,
   masterList,
@@ -20,66 +34,7 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'itemized' | 'grouped'>('grouped');
 
-  // Compute grouped items by Materi & CP
-  const groupedItems = React.useMemo(() => {
-    const groups: {
-      materi: string;
-      elemen: string;
-      cp: string;
-      ipk: string;
-      indikator: string;
-      bentukSoal: string;
-      nomorRentang: string;
-      count: number;
-      levelKognitif: string;
-      deepLearning: string;
-    }[] = [];
-
-    let currentGroup: any = null;
-
-    masterList.forEach((item) => {
-      if (
-        !currentGroup ||
-        currentGroup.materi !== item.materi ||
-        currentGroup.elemen !== item.elemen
-      ) {
-        if (currentGroup) {
-          groups.push({
-            ...currentGroup,
-            nomorRentang: `${String(currentGroup.startNo).padStart(2, '0')} - ${String(currentGroup.endNo).padStart(2, '0')}`,
-            count: currentGroup.endNo - currentGroup.startNo + 1
-          });
-        }
-        currentGroup = {
-          startNo: item.no,
-          endNo: item.no,
-          materi: item.materi,
-          elemen: item.elemen,
-          cp: item.capaianPembelajaran,
-          ipk: item.ipk,
-          indikator: item.indikatorSoal,
-          bentukSoal: item.bentukTes,
-          levelKognitif: item.levelKognitif,
-          deepLearning: item.deepLearningDimension,
-        };
-      } else {
-        currentGroup.endNo = item.no;
-        if (item.levelKognitif === 'L3 (HOTS)') {
-          currentGroup.levelKognitif = 'L3 (HOTS)';
-        }
-      }
-    });
-
-    if (currentGroup) {
-      groups.push({
-        ...currentGroup,
-        nomorRentang: `${String(currentGroup.startNo).padStart(2, '0')} - ${String(currentGroup.endNo).padStart(2, '0')}`,
-        count: currentGroup.endNo - currentGroup.startNo + 1
-      });
-    }
-
-    return groups;
-  }, [masterList]);
+  const groupedItems = React.useMemo(() => ringkasKisi(masterList), [masterList]);
 
   return (
     <div className="space-y-4">
@@ -181,29 +136,29 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
                     <td className="p-2 border border-slate-900 text-center font-bold">{idx + 1}</td>
                     <td className="p-2 border border-slate-900 text-slate-700 text-[11px] leading-relaxed">
                       <strong className="block text-blue-900 font-semibold mb-1">[{group.elemen}]</strong>
-                      {group.cp}
+                      <DaftarIsi isi={group.cp} />
                     </td>
                     <td className="p-2 border border-slate-900 font-medium text-slate-800 leading-snug">
-                      {group.ipk}
+                      <DaftarIsi isi={group.ipk} />
                     </td>
                     <td className="p-2 border border-slate-900 font-bold text-slate-900">
                       {group.materi}
                     </td>
                     <td className="p-2 border border-slate-900 text-slate-700 leading-snug">
-                      {group.indikator}
+                      <DaftarIsi isi={group.indikator} />
                     </td>
                     <td className="p-2 border border-slate-900 text-center text-slate-800">
-                      {group.bentukSoal}
+                      {group.bentukSoal.join(', ')}
                     </td>
                     <td className="p-2 border border-slate-900 text-center font-mono font-bold text-blue-900">
                       {group.nomorRentang}
                     </td>
                     <td className="p-2 border border-slate-900 text-center space-y-1">
                       <span className="block font-bold text-[10px] text-slate-900">
-                        {group.levelKognitif}
+                        {group.levelKognitif.join(', ')}
                       </span>
                       <span className="inline-block px-1.5 py-0.5 rounded text-[9px] bg-slate-100 font-semibold text-slate-700">
-                        {group.deepLearning}
+                        {group.deepLearning.join(', ')}
                       </span>
                     </td>
                   </tr>

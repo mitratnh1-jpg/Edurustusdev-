@@ -1,7 +1,7 @@
 import { ringkasAturan } from '../aturanGuru';
 import { AturanGuruEditor } from './AturanGuruEditor';
 import { bisaMandiri } from '../kirimNilai';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -53,6 +53,7 @@ interface AdventureBuilderProps {
   allowedGenres?: GameGenre[];
   onSave: (game: GameRecord, bagikan?: boolean) => void;
   onCancel: () => void;
+  onIsi: (isi: string) => void;
 }
 
 function makeEmptyQuestion(idx: number): Mission {
@@ -71,7 +72,7 @@ function makeEmptyQuestion(idx: number): Mission {
   };
 }
 
-export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel }: AdventureBuilderProps) {
+export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel, onIsi }: AdventureBuilderProps) {
   const starterMissions = useMemo(
     () =>
       initialGame?.config.missions?.length
@@ -119,6 +120,10 @@ export function AdventureBuilder({ initialGame, allowedGenres, onSave, onCancel 
   const [openWorldId, setOpenWorldId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    onIsi(dipilih ? JSON.stringify([pack, story, title, subject, className, durationMin, aturan, difficulty, missions, includeFinal, worldCount, campaign.worlds]) : '');
+  }, [dipilih, pack, story, title, subject, className, durationMin, aturan, difficulty, missions, includeFinal, worldCount, campaign]);
 
   const duplicates = useMemo(() => findDuplicateQuestionIds(campaign), [campaign]);
 

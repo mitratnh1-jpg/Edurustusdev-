@@ -6,6 +6,7 @@ import { Search, Plus, Trash2, Edit3, Check } from 'lucide-react';
 interface DataMasterViewProps {
   masterList: DataMasterItem[];
   onUpdateMasterList: (newList: DataMasterItem[]) => void;
+  onHapusNomor: (no: number) => boolean;
 }
 
 const levelOptions: LevelKognitif[] = ['L1 (LOTS)', 'L2 (MOTS)', 'L3 (HOTS)'];
@@ -22,7 +23,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
   </label>
 );
 
-export const DataMasterView: React.FC<DataMasterViewProps> = ({ masterList, onUpdateMasterList }) => {
+export const DataMasterView: React.FC<DataMasterViewProps> = ({ masterList, onUpdateMasterList, onHapusNomor }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedElemen, setSelectedElemen] = useState<string>('ALL');
   const [editingNo, setEditingNo] = useState<number | null>(null);
@@ -85,9 +86,7 @@ export const DataMasterView: React.FC<DataMasterViewProps> = ({ masterList, onUp
   };
 
   const deleteRow = (no: number) => {
-    if (!window.confirm(`Hapus baris No. ${no}?`)) return;
-    onUpdateMasterList(masterList.filter((m) => m.no !== no).map((m, i) => ({ ...m, no: i + 1 })));
-    if (editingNo === no) cancelEdit();
+    if (onHapusNomor(no)) cancelEdit();
   };
 
   const renderEditor = (no: number) => (

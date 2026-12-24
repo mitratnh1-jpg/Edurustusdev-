@@ -4,6 +4,7 @@ import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kir
 import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
+import { duaTab } from '../lib/duaTab';
 import { ambilTemplateSlide, CSV_SLIDE, dataDariBaris, dataDariTeks, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, kidBaru, kunciMateri, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
 
 const SlideEditor = lazy(() => import('../perangkat-ajar/workflow/SlideEditor').then((m) => ({ default: m.SlideEditor })));
@@ -63,11 +64,22 @@ export default function App() {
   const [gagalSimpan, setGagalSimpan] = useState(false);
   const tunda = useRef<number | undefined>(undefined);
 
+  const dataKini = useRef(data);
+  dataKini.current = data;
+  const simpanKini = () => {
+    const d = dataKini.current;
+    if (!d || duaTab()?.ditahan('media')) return;
+    const ok = simpanDataStudio(d);
+    setGagalSimpan(!ok);
+    if (ok) duaTab()?.tersimpan('media', JSON.stringify(d));
+  };
+  useEffect(() => { duaTab()?.buka('media', JSON.stringify(dataKini.current), simpanKini); }, []);
+
   // Simpan otomatis setelah jeda singkat.
   useEffect(() => {
     if (!data) return;
     window.clearTimeout(tunda.current);
-    tunda.current = window.setTimeout(() => setGagalSimpan(!simpanDataStudio(data)), 400);
+    tunda.current = window.setTimeout(simpanKini, 400);
     return () => window.clearTimeout(tunda.current);
   }, [data]);
   useEffect(() => {
