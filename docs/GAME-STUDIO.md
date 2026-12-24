@@ -4,22 +4,22 @@ Modul di `/tools/game-studio/` untuk membuat dan memainkan game pembelajaran lin
 
 ## Keputusan Produk & Arsitektur
 
-- **Tanpa Durable Objects** pada versi 1.0: fisika, render, animasi, dan interaksi berjalan sepenuhnya di perangkat murid.
-- **Class Multiplayer berbasis ruang bersama**: sinkronisasi status ruang (`waiting`, `running`, `finished`, `closed`), misi, progres, dan papan skor — tanpa sinkronisasi gerakan avatar real-time.
+- **Semua game dimainkan sendiri, kecuali Ekspedisi Nusantara.** Fisika, render, animasi, dan interaksi berjalan sepenuhnya di perangkat murid.
+- **Main Bersama hanya untuk Ekspedisi Nusantara** (`docs/RUANG-NUSANTARA.md`). Ruang Kelas lama (polling, kode 8 karakter, turnamen kart) dihapus pada 24 Desember 2026. Hasil ruang lama tetap bisa dibuka di tab Main Bersama selama masa simpan 180 hari.
 - **Tidak menggantikan Quiz Studio**: modul terpisah dengan kode, tabel D1, dan route `/api/game/*` sendiri.
-- **Privasi murid**: murid masuk cukup dengan kode ruang acak 8 karakter dan nama panggilan. Tidak meminta email, nomor telepon, atau NIK.
+- **Privasi murid**: murid membuka tautan atau kode, lalu memilih kelas dan namanya dari daftar Hadir. Tanpa daftar, murid mengetik nama. Tidak meminta email, nomor telepon, atau NIK.
 
 ## Paket, Kuota, dan Kapasitas
 
 Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolveTiers`, `mergeLimits`, `genreDenied` di `worker/game.ts`), bukan hanya di tampilan.
 
-| Jalur | Tingkat | Siapa | Game | Game tersimpan | Sesi/bulan | Ruang kelas |
+| Jalur | Tingkat | Siapa | Game | Game tersimpan | Sesi/bulan | Main Bersama |
 | --- | --- | --- | --- | ---: | ---: | --- |
 | Paket Free | `free` | Tanpa akun, atau akun tanpa hak akses aktif | Semua game 2D (Adventure Quest, Sort & Match, Mystery Escape, Quiz Racing) dan Petualangan Dunia dengan level 2D; game 3D tidak | 1 (di peramban) | Tanpa server | Tidak |
 | Paket PRO | `terbatas` (PRO Terbatas) | PRO Gratis (`entitlement.trial = true`) | 4 game 2D | 2 | 30 | Tidak |
-| Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk game 3D Mystery Island 3D dan Kart Racing, serta editor soal Ekspedisi Nusantara | 10 | 600 | 40 murid, 1 ruang, 90 menit, 4 sesi kelas per bulan |
+| Paket PRO | `pro` (Paket PRO) | Paket PRO Terintegrasi berbayar (fitur `studio`, misalnya PRO Guru, PRO Sekolah) | Semua, termasuk game 3D Mystery Island 3D dan Kart Racing, serta editor soal Ekspedisi Nusantara | 10 | 600 | 40 murid, 1 ruang, 90 menit, 4 sesi per bulan |
 | Paket Khusus Game | `solo` (Paket Game Solo) | Fitur `game_studio_solo` (plan `gamesolo`) | Semua | 5 | 300 | Tidak |
-| Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 40 murid, 1 ruang, 90 menit, 20 sesi kelas per bulan (belum dijual) |
+| Paket Khusus Game | `class` (Paket Game Class) | Fitur `game_studio_class` (plan `gameclass`) | Semua | 5 | 600 | 40 murid, 1 ruang, 90 menit, 20 sesi per bulan (belum dijual) |
 
 - **Paket Free tidak memakai server.** Tanpa token akun dan petunjuk ruang kerja PRO (`localStorage edu.ruang` berisi `game-studio`), `App.tsx` langsung masuk mode Free dan tidak memanggil `/api/game/*` sama sekali (termasuk probe `templates`). Semua game 2D tampil sebagai game (ditambah kartu Petualangan Dunia yang levelnya semua Quiz Racing), maks. 1 game, tersimpan di localStorage. Game contoh (`demo-*`) tidak dihitung dan diganti saat Free menyimpan game pertamanya. Di server, tingkat `free` ditolak untuk semua permintaan tulis (402) dan batasnya 0 game, 0 sesi, jadi akun tanpa PRO pun tidak menulis ke D1.
 - **Halaman Free berisi game 2D dan tanpa harga.** (Sejak migrasi `0044_game_studio_free_2d.sql` Free membuka keempat game 2D; game 3D tetap PRO. Panduan 5 langkah `TutorialFree` tampil di halaman Free.) Pada tingkat `free` (`tier === 'free'` di `App.tsx`) tab **Paket** tidak ditampilkan dan tidak bisa dirender, sehingga tidak ada harga, perbandingan paket, atau daftar game paket lain. Kartu Pilih Game, filter, Katalog Template, pilihan Jenis Permainan, teks Editor, kolom Petunjuk dan Kategori Konsep (khusus game lain), serta prompt AI di Rancang Cepat semuanya hanya memuat Quiz Racing. Petualangan Dunia muncul di Free dengan semua level dipaksa Quiz Racing (`allowedGenres` Free hanya `quiz-racing`). Tab Paket tetap ada untuk PRO Terbatas ke atas, dan kartu Paket Free di sana tidak memuat harga.
@@ -34,7 +34,7 @@ Ada tiga jalur yang dibedakan tegas, dan semuanya ditegakkan di server (`resolve
 - **Tampilan Quiz Racing:** hitung mundur 3-2-1-GO, kontrol geser (kiri/kanan pindah jalur, ke atas Turbo) dan ketuk sisi layar, getar perangkat (`buzz` di `audio.ts`, juga dipakai game lain saat benar, salah, finis, dan membuka kunci), serpihan kerucut, guncangan layar, kilatan, garis kecepatan dan cahaya tepi saat Turbo, teks melayang (+poin, COMBO, Nyaris!), combo jawaban benar berturut-turut memperpanjang Turbo, konfeti di garis finis, serta lingkungan pohon, bunga, dan pita checkpoint. Semua efek gerak dikurangi bila perangkat memakai setelan kurangi gerakan. `roundRect` memakai cadangan `rect` untuk peramban lama.
 - **Lisensi per aplikasi** (misalnya hanya Quiz Studio) tidak membuka Game Studio dan dihitung Paket Free di server.
 - **Gabungan hak akses:** bila akun punya lebih dari satu (misalnya Paket PRO + Paket Game Class), batas diambil nilai terbesar dan daftar game digabung. Label paket mengikuti urutan Class, PRO, Solo, Terbatas, Free.
-- **Ruang kelas** hanya bisa dibuat Paket PRO dan Paket Game Class. Bila paket pemilik ruang berakhir, murid tidak bisa bergabung lagi (410).
+- **Main Bersama** hanya bisa dibuka Paket PRO dan Paket Game Class.
 - **Admin** mengubah batas lewat `POST /api/admin/game/config` (`tier_limits`). Nilai divalidasi per tingkat (bilangan bulat dengan batas atas, genre dari daftar yang dikenal) sebelum disimpan.
 - Paket `gamesolo` (Rp10.000) dan `gameclass` (Rp25.000) sudah ada di Supabase tetapi `active = false`, jadi belum bisa dibeli. Add-on kapasitas 30/50/100 murid dihapus; batas kelas sementara 40 murid untuk semua paket berkelas (`MAX_ROOM_PLAYERS`, juga batas atas `max_players` yang bisa diubah admin).
 - Di `/akun/`, kartu Game Studio terbuka untuk PRO Terbatas, Paket PRO, dan Paket Khusus Game, dengan label paket masing-masing (`gameTierLabel` di `web/src/akun/lib.ts`). Kartu tidak tampil di aplikasi Android karena host app belum melayani `/tools/game-studio/`.
@@ -80,7 +80,7 @@ Uji: `npm run test:kirim`.
 
 - **Tombol atau Sentuh Jentik** untuk semua game, disimpan bersama di `localStorage rutusdev.game-studio.prefs.v1` (`controls.ts`, `ControlModeSwitch.tsx`): Adventure (sudah ada), Quiz Racing (geser pindah jalur, geser atas Turbo, ketuk sisi layar), Mystery Escape (jentik ke objek berikutnya, jentik atas memeriksa), Sort & Match (jentik kartu ke arah kotak kelompok), Pulau 3D (separuh kiri joystick mengambang, separuh kanan putar kamera, jentik atas lompat). Getar mengikuti setelan getar.
 - **Joystick Quiz Racing memakai kemudi analog** (posisi lateral kontinu dengan momentum, zona mati, batas jalan, dan karakter per kendaraan). Detail dan angka ada di `docs/QUIZ-RACING-2.md`; Tombol dan Jentik tetap memakai pindah jalur.
-- **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (ruang kelas, tautan tugas, tautan murid). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali; permainan lalu berlanjut sendiri. Pemeriksaan pertama menunggu 1,2 detik supaya layar penuh yang masih dibuka tidak menjeda game di awal. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
+- **Layar penuh wajib untuk murid** (`FullscreenGuard.tsx`, `layarPenuh.ts`): diminta saat murid menekan mulai (tautan tugas, tautan murid). Bila keluar, game dijeda (`holdPause`) dan layar ditutup sampai murid kembali; permainan lalu berlanjut sendiri. Pemeriksaan pertama menunggu 1,2 detik supaya layar penuh yang masih dibuka tidak menjeda game di awal. Di iPhone (Safari tidak mendukung layar penuh elemen) pengaman tidak aktif.
 - **Orientasi bebas:** tidak dikunci. Varian Tailwind `pendek` (landscape dengan tinggi maksimal 560 px) membuat panel mulai dua kolom dan Sort & Match berdampingan (kartu dan kotak kelompok).
 - **Tombol kembali:** game, editor, dan tab masuk riwayat peramban; tombol kembali ponsel menutup game atau editor dan kembali ke halaman sebelumnya. Tombol Kembali di dalam game langsung keluar.
 
@@ -106,14 +106,14 @@ Uji: `npm run test:kirim`.
 
 ## Navigasi dan nilai
 
-Tab: Permainan, Editor, Ruang Kelas (terkunci sesuai paket, tersembunyi di Free), Paket (tersembunyi di Free). Tidak ada tab Laporan dan tombol Gabung Kode; murid masuk lewat tautan atau kode ruang. Hasil murid dan Excel ada di `LinkPanel`.
+Tab: Permainan, Editor, Main Bersama (terkunci sesuai paket, tersembunyi di Free dan mode lokal), Paket (tersembunyi di Free). Murid masuk lewat tautan, atau lewat `/ikut` dengan kode. Hasil murid dan Excel ada di `LinkPanel`.
 
 ## Nilai ke Hadir
 
-XP diubah ke nilai 1-100 lewat `xpKeNilai(xp, xpMaks, {min, target})`: nilai = min + (100 - min) x min(1, XP/XPmaks / (target/100)), dibulatkan, minimal 1. Pengaturan per tautan di `localStorage` `edu.game.konversi.<linkId>`.
+XP diubah ke nilai 0-100 lewat `xpKeNilai(xp, xpMaks, {min, target})`: nilai = min + (100 - min) x min(1, XP/XPmaks / (target/100)), dibulatkan. Pengaturan per tautan atau ruang di `localStorage` `edu.game.konversi.<linkId>`.
 
 
-- Di laporan tautan tugas (`LinkPanel.tsx`, panel `KeHadirGame.tsx`, dimuat malas), guru memilih kelas Hadir dan kolom nilai (`f0` sampai `f14`, `sts`, `sas`), mencocokkan nama murid, lalu menekan **Masukkan N nilai ke Hadir**. Nilai = skor ÷ skor maksimal × 100 dari percobaan selesai terbaik per nama murid.
+- Di laporan tautan tugas (`LinkPanel.tsx`, panel bersama `web/src/lib/KeHadir.tsx`, dimuat malas), guru memilih kelas Hadir dan kolom nilai (`f0` sampai `f14`, `sts`, `sas`), mencocokkan nama murid, lalu menekan **Masukkan N nilai ke Hadir**. Nilai = skor ÷ skor maksimal × 100 dari percobaan selesai terbaik per nama murid.
 - Opsi **otomatis** menyimpan sambungan di `edu_grade_links` (`kind = 'game'`, `ref` dan `collector` = id tautan game). `sinkronOtomatis` di `web/src/akun/nilaiHadir.ts` mengisi kolom kosong dari `GET /api/game/links/:id/report` saat guru membuka Hadir atau Akun (jeda 5 menit). Tidak ada polling, cron, atau tabel baru.
 - Worker (`/api/edu/links`) menerima `kind = 'game'` hanya bila `collector` sama dengan `ref` dan tautan itu milik guru yang sama. Data kelas dan nilai tetap di Supabase (RLS per pengguna); CSP `/tools/game-studio*` mengizinkan `https://*.supabase.co` untuk itu.
 
@@ -137,31 +137,26 @@ Untuk tugas yang dikerjakan murid kapan saja (bukan sesi kelas langsung). Polany
 
 ## Pengaturan guru dan laporan belajar
 
-Aturannya ada di `docs/ATURAN-BELAJAR.md`. Pengaturan tersimpan di `config.aturan` tanpa migrasi D1. Laporan belajar ada di `LinkPanel` (tautan tugas) dan `RoomView` (ruang kelas), lengkap dengan unduhan Excel.
+Aturannya ada di `docs/ATURAN-BELAJAR.md`. Pengaturan tersimpan di `config.aturan` tanpa migrasi D1. Laporan belajar ada di `LinkPanel` (tautan tugas) dan `LaporanRuang` (Main Bersama), lengkap dengan unduhan Excel.
 
-## Jatah sesi ruang kelas dan paket sesi tambahan
+## Jatah sesi Main Bersama dan paket sesi tambahan
 
-- **Satu sesi kelas** = satu ruang yang benar-benar dimulai (guru menekan Mulai, status `running`). Membuat ruang atau menutupnya tanpa mulai tidak memakai jatah. Menekan Mulai dua kali tidak dihitung dua kali.
+- **Satu sesi** = satu ruang yang benar-benar dimulai (guru menekan Mulai, status `running`). Membuat ruang atau menutupnya tanpa mulai tidak memakai jatah. Menekan Mulai dua kali tidak dihitung dua kali.
 - **Jatah bulanan** ada di `tier_limits.<tingkat>.class_sessions_month` (PRO 4, Game Class 20, lainnya 0) dan bisa diubah admin lewat `POST /api/admin/game/config` tanpa deploy. Dihitung di `edu_game_usage.rooms_started` per bulan WIB (`month()`), tidak diakumulasi ke bulan berikutnya.
 - **Atomik:** `chargeClassSession` menaikkan hitungan dengan `UPDATE ... WHERE rooms_started < batas` dan memeriksa `changes`, sehingga dua klik bersamaan tidak melewati batas. Sesi tambahan dipakai setelah jatah bulanan habis, dari paket yang paling cepat kedaluwarsa.
 - **Pengembalian:** bila ruang ditutup (`finish`) dengan kurang dari 2 murid (tidak dikeluarkan), jatah dikembalikan sekali. Sumber pemakaian disimpan di `edu_game_rooms.quota_source` (`monthly:<bulan>` atau `credit:<id>`). Ruang yang kedaluwarsa tanpa ditutup guru oleh `gameCleanup` tidak mengembalikan jatah.
-- **Paket sesi tambahan:** 10 sesi kelas Rp10.000, berlaku 90 hari sejak diaktifkan (`CREDIT_PACK_SESSIONS`, `CREDIT_VALID_DAYS`, `web/src/game-studio/templates.ts` `SESSION_PACK`). Disimpan di tabel `edu_game_class_credits`. Tidak ada pembayaran otomatis: guru membeli lewat WhatsApp admin, lalu admin menambahkan lewat `POST /api/admin/game/credits` dengan isi `{ "uid": "<uid akun guru>", "sessions": 10, "note": "..." }` (admin juga bisa `GET /api/admin/game/credits?uid=...`). Belum ada layar admin; panggilan API memakai sesi admin yang sama dengan `/api/admin/game/config`.
-- Hanya ruang kelas live yang dibatasi. Tugas tautan murid (`t/`) dan sesi solo memakai kuota bulanan masing-masing seperti sebelumnya.
-- `GET /api/game/me` mengembalikan `class_quota` (`limit`, `used`, `monthly_left`, `credits_left`, `remaining`, `credit_expires_at`); tampilannya ada di tab Paket dan di tab Ruang. Membuat ruang ditolak (409) bila `remaining` 0.
+- **Paket sesi tambahan:** 10 sesi Rp10.000, berlaku 90 hari sejak diaktifkan (`CREDIT_PACK_SESSIONS`, `CREDIT_VALID_DAYS`, `web/src/game-studio/templates.ts` `SESSION_PACK`). Disimpan di tabel `edu_game_class_credits`. Tidak ada pembayaran otomatis: guru membeli lewat WhatsApp admin, lalu admin menambahkan lewat `POST /api/admin/game/credits` dengan isi `{ "uid": "<uid akun guru>", "sessions": 10, "note": "..." }` (admin juga bisa `GET /api/admin/game/credits?uid=...`). Belum ada layar admin; panggilan API memakai sesi admin yang sama dengan `/api/admin/game/config`.
+- Hanya Main Bersama yang dibatasi. Tugas tautan murid (`t/`) dan sesi solo memakai kuota bulanan masing-masing seperti sebelumnya.
+- `GET /api/game/me` mengembalikan `class_quota` (`limit`, `used`, `monthly_left`, `credits_left`, `remaining`, `credit_expires_at`); tampilannya ada di tab Paket dan di tab Main Bersama. Membuat ruang ditolak (409) bila `remaining` 0.
 
-## Efisiensi beban server (kelas live)
+## Efisiensi beban server
 
-- **Batas laju:** `RATE_LIMITER_GAME_TOKEN` (60 per menit per token murid, rute `heartbeat` dan `progress`) dan `RATE_LIMITER_GAME_ROOM` (600 per menit per kode ruang, rute `join`, info, dan `snapshot`). Satu WiFi sekolah tidak lagi berbagi satu kunci IP. Rute guru dan tautan tidak berubah. Binding baru ada di `wrangler.jsonc` (namespace 2010 dan 2011); tanpa binding, rute kembali memakai kunci IP lama.
 - **Cache pengaturan:** `module_enabled` dan `tier_limits` disimpan 30 detik di memori isolate (`cachedSetting`). `POST /api/admin/game/config` menghapus cache isolate yang menerimanya; isolate lain menyusul dalam 30 detik, jadi perubahan admin bisa tertunda sampai 30 detik.
-- **Heartbeat:** klien mengirim paling cepat tiap 120 detik dan mereset penghitung setiap progres terkirim (progres sudah memperbarui `last_seen_at`). Server menjalankan satu `UPDATE` bersubkueri pada jalur normal; bila tidak ada baris berubah, jalur lama menentukan 404, 410, atau 401 dengan respons yang sama. Respons jalur normal hanya `{ ok: true }`.
-- **Polling:** ruang tunggu tiap 8 detik dan papan skor guru tiap 10 detik (`web/src/game-studio/polling.ts`): berhenti saat tab tersembunyi dan lanjut saat terlihat lagi, jeda acak 0-1 detik, backoff eksponensial sampai 30 detik saat error atau 429. Info publik ruang (`GET rooms/:code`) di-cache Cache API 3 detik per kode ruang.
-- **Bintang:** klien menggabung event bintang dan mengirim paling cepat tiap 15 detik, serta sebelum jawaban dikirim, saat selesai, dan saat tab disembunyikan. Server memperlakukan `starsCount` sebagai nilai absolut yang hanya naik (tidak dijumlahkan), jadi pengiriman ulang aman.
-- **Indeks:** `0043_game_studio_indeks_kinerja` menambah indeks komposit peserta dan sesi per `(room_id, token_hash)`.
-- **Handler `progress` ruang kelas:** data ruang dan konfigurasi game disimpan 5 detik per isolate (`roomForProgress`, maks. 500 ruang), dan peserta + sesi dibaca dalam satu kueri JOIN. Penutupan ruang oleh guru bisa terlambat terbaca sampai 5 detik.
-- **Jawaban bersamaan:** `UPDATE` sesi (ruang, tautan, dan solo) hanya berlaku bila `answered_json`, `score`, dan `stars_collected` masih sama dengan yang dibaca. Bila dua jawaban dari satu murid tiba bersamaan, yang kalah mendapat 409 `busy`; klien (`reqJson` di `web/src/game-studio/api.ts`) mengulang otomatis sampai dua kali dengan jeda acak 200-500 ms, jadi tidak ada jawaban yang hilang tanpa jejak.
-- **Gerbang kode salah:** rute publik (`t/*`, `rooms/:kode`, `join`, `heartbeat`, `progress`, `snapshot`) mencatat setiap 404/401 dan kode akses salah lewat `RATE_LIMITER_MISS` (60 per menit per IP). Melewati batas itu, IP diblokir 60 detik (429) sebelum menyentuh D1. Ini menutup celah batas per kode ruang yang bisa dilewati dengan kode acak. Info ruang yang tidak ditemukan di-cache 20 detik di Cache API.
+- **Indeks:** `0043_game_studio_indeks_kinerja` menambah indeks komposit peserta dan sesi per `(room_id, token_hash)`, dipakai laporan ruang lama.
+- **Jawaban bersamaan:** `UPDATE` sesi (tautan dan solo) hanya berlaku bila `answered_json`, `score`, dan `stars_collected` masih sama dengan yang dibaca. Bila dua jawaban dari satu murid tiba bersamaan, yang kalah mendapat 409 `busy`; klien (`reqJson` di `web/src/game-studio/api.ts`) mengulang otomatis sampai dua kali dengan jeda acak 200-500 ms, jadi tidak ada jawaban yang hilang tanpa jejak.
+- **Gerbang kode salah:** rute publik (`t/*` dan `/api/ekspedisi/*`) mencatat setiap 404/401 dan kode akses salah lewat `RATE_LIMITER_MISS` (60 per menit per IP). Melewati batas itu, IP diblokir 60 detik (429) sebelum menyentuh D1.
 - **Belum dikerjakan:** penghematan beacon kunjungan (`visit.js`, `worker/traffic.ts`).
-- **Simulasi:** `node scripts/simulasi-kelas.mjs <alamat>` memainkan satu kelas dengan 40 murid virtual terhadap server lokal (butuh ruang yang sudah dibuat guru dan dimulai; lihat kepala berkas).
+- **Simulasi:** `npm run test:ruang` memainkan ruang Nusantara dengan 5, 15, 30, dan 40 murid virtual.
 
 ## Efisiensi beban server (tautan tugas)
 
@@ -190,37 +185,28 @@ Aturannya ada di `docs/ATURAN-BELAJAR.md`. Pengaturan tersimpan di `config.atura
 - `GET /api/game/me` — paket, batas kuota, dan pemakaian guru saat ini.
 - `GET|POST /api/game/games` dan `PUT|DELETE /api/game/games/:id` — CRUD game milik guru.
 - `POST /api/game/solo/start` dan `POST /api/game/solo/:sessionId/progress` — sesi solo tervalidasi server tanpa mengirim `correctIndex`.
-- `GET /api/game/rooms` — daftar ruang terbaru milik guru.
-- `POST /api/game/rooms` — guru membuat ruang kelas.
-- `GET /api/game/rooms/:code` — informasi status ruang publik (`players` & `active_players`).
-- `POST /api/game/rooms/:code/join` — reservasi kursi atomik, cek kuota bulanan pemilik ruang, dukungan `resumeToken`, dan token sementara murid.
-- `POST /api/game/rooms/:code/heartbeat` — pembaruan status aktif peserta (jendela 10 menit).
-- `POST /api/game/rooms/:code/progress` — validasi jawaban, bintang, batas skor maksimal, dan penyelesaian di server.
-- `GET /api/game/rooms/:code/snapshot` — papan skor dan progres kelas.
-- `POST /api/game/rooms/:code/start`, `finish`, `kick`, `GET report` — kontrol ruang khusus pemilik. `GET report` juga menerima id ruang.
+- `GET|POST /api/game/rooms` dan `POST /api/game/rooms/:id/kunci|start|finish`, `GET /api/game/rooms/:id/report` — ruang Nusantara milik guru. Rincian di `docs/RUANG-NUSANTARA.md`.
 - `GET /api/game/results` — riwayat hasil guru.
 - `GET /api/admin/game/overview`, `POST /api/admin/game/config`, dan `GET|POST /api/admin/game/credits` — kontrol admin pusat.
 
 ## Mode Dual (Eksplisit)
 
 Frontend (`web/src/game-studio/api.ts`) membedakan secara tegas dua mode tanpa mencampurnya diam-diam:
-- **Mode API Produksi**: dipakai saat `/api/game/templates` merespons JSON valid. Seluruh game, ruang, jawaban, progres, dan laporan melewati Worker + D1. Guru harus login di `/akun/` untuk mengelola game & ruang; murid cukup memasukkan kode ruang.
-- **Mode Pratinjau Lokal**: dipakai saat dijalankan di dev server Vite tanpa Worker. Data disimpan di `localStorage` dan ruang kelas hanya tersinkron antar tab pada peramban yang sama (`BroadcastChannel`).
+- **Mode API Produksi**: dipakai saat `/api/game/templates` merespons JSON valid. Seluruh game, ruang, jawaban, progres, dan laporan melewati Worker + D1. Guru harus login di `/akun/` untuk mengelola game & ruang; murid tidak perlu akun.
+- **Mode Pratinjau Lokal**: dipakai saat dijalankan di dev server Vite tanpa Worker. Data disimpan di `localStorage`. Main Bersama tidak ada di mode ini.
 
 ## Pengamanan & Retensi Data
 
 - Seluruh query D1 menggunakan parameter terikat (parameterized queries).
-- Kunci jawaban (`correctIndex`) dan pembahasan tidak pernah dikirim sebelum jawaban diperiksa server (baik `solo` maupun `class`), termasuk pada endpoint `templates`.
-- Kapasitas ruang ditegakkan secara **atomik** di D1 menggunakan jendela aktif `last_seen_at` 10 menit, dan peserta yang terputus bisa masuk kembali lewat `resumeToken` tanpa memakan kuota tambahan.
+- Kunci jawaban (`correctIndex`) dan pembahasan tidak pernah dikirim sebelum jawaban diperiksa server (sesi solo, tautan, maupun ruang), termasuk pada endpoint `templates`.
 - Kode ruang dan token murid disimpan dalam bentuk hash SHA-256.
 - `gameCleanup()` menghapus hasil, sesi (berjalan kedaluwarsa & selesai > 180 hari), peserta (> 180 hari), dan ruang tertutup (> 180 hari).
 - Pengujian otomatis Worker + SQLite tersedia di `tests/game-studio.mjs` (`npm run test:game`).
 - Game yang dihapus guru dibersihkan permanen setelah 30 hari, kecuali masih punya tautan, ruang, atau hasil murid.
 - Batas jumlah game, ruang aktif, dan tautan ditegakkan di dalam satu perintah tulis, jadi permintaan bersamaan tidak melewatinya.
-- Kuota murid ruang kelas dihitung saat murid pertama kali mengirim jawaban atau progres, bukan saat memasukkan kode.
 
-## Ruang kelas setelah halaman dimuat ulang
+## Setelah halaman dimuat ulang
 
-- Kode lengkap ruang disimpan di perangkat pembuatnya sampai ruang berakhir, karena server hanya menyimpan hash-nya. Perangkat lain milik guru menampilkan awalan kode, tetapi tetap bisa memulai, menutup, dan mengeluarkan murid (memakai id ruang).
+- Papan guru Main Bersama meminta kunci baru lewat id ruang, jadi bisa dilanjutkan dari perangkat mana pun yang masuk akun yang sama.
 - Murid yang membuka lagi tautan tugas setelah 3 jam melanjutkan sesinya selama 3 jam berikutnya tanpa memakan jatah murid baru.
 - Murid boleh mulai bermain sebelum guru menekan Mulai, jadi skor ruang kelas adalah skor latihan, bukan nilai resmi.

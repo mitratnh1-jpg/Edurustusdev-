@@ -64,16 +64,10 @@ Keputusan: prototipe diluncurkan lewat `?kart=prototipe` di halaman Game Studio.
 - Hanya hiasan. Tidak ada barang yang mengubah laju, kemudi, energi, atau XP, jadi murid baru tidak dirugikan.
 - Pilihan disimpan di perangkat (`rutusdev.game-studio.kart-garasi.v1`). Barang yang belum terbuka selalu dikembalikan ke bawaan saat dibaca. Tidak ada data ke server.
 
-## Turnamen kelas
+## Dimainkan sendiri
 
-- **Klasemen antar ronde** (`DasborTurnamen.tsx`, `susunTurnamen` di `laporan.ts`): guru memilih sampai 6 ruang Kart Racing sebagai ronde. Poin 10, 8, 6, 5, 4, 3, 2, 1. Nilai sama berbagi peringkat. Hanya murid yang selesai yang dihitung, dan murid dicocokkan dari nama panggilan. Hasil bisa diunduh ke Excel. Laporan ruang dibaca satu per satu hanya saat guru menekan "Tampilkan klasemen".
-
-- Memakai alur ruang kelas yang sudah ada: kode ruang, nama panggilan, guru menekan mulai, papan skor berdasarkan skor. Tidak ada WebSocket dan tidak ada sinkronisasi posisi: tiap murid membalap di perangkatnya sendiri.
-- Di mode server (ruang kelas, solo berbayar, tautan), Kart Racing memaksa mode Knowledge Racing dan jawaban dinilai server lewat `onSubmitAnswer`. Soal yang sama tidak dihitung dua kali di sisi murid (server sudah menolak hitung ganda).
-- Bonus podium dinilai server: kiriman `{ type: 'race', place }` dari klien. Peringkat 1, 2, 3 mendapat 60, 40, 20 poin. Syarat: genre `kart-racing`, `place` bilangan bulat 1 sampai 3, waktu sejak sesi dimulai minimal 70 detik, dan hanya sekali per sesi (ditandai kolom `stars_collected`, tanpa kolom baru). Skor maksimum game Kart Racing bertambah 60.
-- Batasan jujur: peringkat balapan dihitung di perangkat murid, jadi murid yang memanipulasi klien bisa mengaku juara 1 dan mendapat paling banyak 60 poin tambahan. Jawaban soal tetap tidak bisa dipalsukan. Bonus ini kecil dan dibatasi waktu minimum; validasi penuh membutuhkan simulasi di server dan tidak dikerjakan.
-- Beban server: tidak ada polling, cron, atau tabel baru. Tambahan hanya satu kiriman `race` per murid per balapan.
-- Murid menutup layar penuh: `holdPause` menjeda balapan.
+- Turnamen kelas dan klasemen antar ronde dihapus pada 24 Desember 2026. Kart Racing dimainkan sendiri lewat tautan tugas. Bermain bersama hanya ada di Ekspedisi Nusantara (`docs/RUANG-NUSANTARA.md`).
+- Di mode server (solo berbayar, tautan), Kart Racing memaksa mode Knowledge Racing dan jawaban dinilai server lewat `onSubmitAnswer`. Soal yang sama tidak dihitung dua kali di sisi murid (server sudah menolak hitung ganda).
 
 ## Pembalap, sprite, dan kontrol (menggantikan implementasi Kenney)
 

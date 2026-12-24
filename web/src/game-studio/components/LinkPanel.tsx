@@ -1,7 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { tglAngka, tglPendek } from '../../lib/tanggal';
-import { closeLinkApi, createLinkApi, linkReportApi, listLinksApi, rotateLinkApi, type LinkReport, type LinkRow } from '../api';
+import type { ModulNilai } from '../../lib/sambungHadir';
+import { PilihKelasHadir } from '../../lib/PilihKelasHadir';
+import { namaMisi, type IdMisi } from '../misiNusantara';
+import { PilihMisi } from './PilihMisi';
+import { closeLinkApi, createLinkApi, linkDaftarApi, linkReportApi, listLinksApi, rotateLinkApi, type LinkReport, type LinkRow } from '../api';
 import { isCampaignGame } from '../campaign';
 import { resolveGenre } from '../contentAdapter';
 import { genreGreenway } from '../greenway3d';
@@ -9,7 +13,7 @@ import { lembarLaporan, susunLaporan, type BarisLaporan } from '../laporan';
 import type { GameRecord } from '../types';
 
 const LaporanBelajarPanel = lazy(() => import('./LaporanBelajarPanel').then(m => ({ default: m.LaporanBelajarPanel })));
-const KeHadirGame = lazy(() => import('./KeHadirGame').then(m => ({ default: m.KeHadirGame })));
+const KeHadir = lazy(() => import('../../lib/KeHadir').then(m => ({ default: m.KeHadir })));
 
 interface LinkPanelProps {
   game: GameRecord;
@@ -40,6 +44,8 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
   const [maks, setMaks] = useState(0);
   const [kode, setKode] = useState('');
   const [versi3d, setVersi3d] = useState(Boolean(game.config.nusantara));
+  const [kelas, setKelas] = useState<string[]>([]);
+  const [misi, setMisi] = useState<IdMisi[]>([]);
   const [baru, setBaru] = useState<{ url: string; title: string } | null>(null);
   const [laporan, setLaporan] = useState<LinkReport | null>(null);
   const baris = useMemo(() => (laporan ? barisLaporan(laporan) : []), [laporan]);
@@ -88,8 +94,13 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
     }
   }
 
+  const ambilDaftar = async () => (kelas.length ? (await import('../../lib/sambungHadir')).daftarDariHadir(kelas) : []);
+  const pilihMisi = bisa3d && versi3d;
+  const susunNilai = useCallback((nh: ModulNilai, k: Parameters<ModulNilai['kirimanGame']>[2]) => (laporan ? nh.kirimanGame(laporan.link.id, laporan.sessions, k) : []), [laporan]);
+
   const buat = () => jalankan(async () => {
-    const r = await createLinkApi({ gameId: game.id, days: hari, max_sessions: maks, access_code: kode.trim() });
+    const daftar = await ambilDaftar();
+    const r = await createLinkApi({ gameId: game.id, days: hari, max_sessions: maks, access_code: kode.trim(), daftar, misi: pilihMisi ? misi : [] });
     setBaru({ url: urlDari(r.token), title: r.title });
     setKode('');
     await muat();
@@ -109,6 +120,11 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
     await muat();
   });
 
+  const perbaruiDaftar = (l: LinkRow) => jalankan(async () => {
+    const r = await linkDaftarApi(l.id, await ambilDaftar());
+    setPesan(`Daftar nama diperbarui: ${r.kelas.join(', ')} (${r.murid} murid). Tautannya tetap sama.`);
+  });
+
   const lihat = (l: LinkRow) => jalankan(async () => {
     setLaporan(await linkReportApi(l.id));
     await muat();
@@ -124,7 +140,7 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
       Status: s.status === 'completed' ? 'Selesai' : s.status === 'running' ? 'Berjalan' : 'Kedaluwarsa',
       XP: s.score,
       'XP Maksimal': s.max_score,
-      'Nilai (1-100)': s.status === 'completed' && s.max_score > 0 ? nh.xpKeNilai(s.score, s.max_score, k) : '',
+      'Nilai (0-100)': s.status === 'completed' && s.max_score > 0 ? nh.xpKeNilai(s.score, s.max_score, k) : '',
       Benar: s.correct_count,
       Salah: s.wrong_count,
       'Soal Dijawab': s.missions_done,
@@ -176,6 +192,7 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
             <h3 id="gs-link-buat" className="text-sm font-bold">Buat tautan baru</h3>
             <span className="text-[11px] text-zinc-600 tabular-nums">{aktif} aktif untuk game ini · maks. {batas.links} tautan aktif di akun</span>
           </div>
+          <PilihKelasHadir kunci={`game.${game.id}`} dipilih={kelas} onUbah={setKelas} />
           <div className="grid sm:grid-cols-3 gap-3">
             <label className="block text-xs font-semibold text-zinc-700 min-w-0">
               Masa berlaku
@@ -201,6 +218,7 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
               </span>
             </label>
           )}
+          {pilihMisi && <PilihMisi dipilih={misi} onUbah={setMisi} />}
           {kode && kode.length < 4 && <p className="text-[11px] font-semibold text-red-700">Kode akses minimal 4 huruf atau angka.</p>}
           <button type="button" disabled={sibuk || memuat || batas.links <= 0 || (kode.length > 0 && kode.length < 4)} onClick={buat} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
             Buat tautan tugas
@@ -229,6 +247,7 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
                     <button type="button" disabled={sibuk} onClick={() => lihat(l)} className="gs-btn-secondary px-3 py-1.5 text-xs">Lihat hasil</button>
                     {l.status === 'active' && (
                       <>
+                        {kelas.length > 0 && <button type="button" disabled={sibuk} onClick={() => perbaruiDaftar(l)} className="gs-btn-secondary px-3 py-1.5 text-xs">Pakai kelas yang dicentang</button>}
                         <button type="button" disabled={sibuk} onClick={() => gantiToken(l)} className="gs-btn-danger px-3 py-1.5 text-xs">Buat ulang token</button>
                         <button type="button" disabled={sibuk} onClick={() => tutup(l)} className="gs-btn-danger px-3 py-1.5 text-xs">Tutup tautan</button>
                       </>
@@ -246,6 +265,7 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
               <h3 id="gs-link-lapor" className="text-sm font-bold">Hasil murid ({laporan.sessions.length})</h3>
               <button type="button" onClick={unduhExcel} disabled={!laporan.sessions.length} className="gs-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">Unduh Excel</button>
             </div>
+            {(laporan.link.kelas?.length || laporan.link.misi?.length) ? <p className="text-xs text-zinc-700 break-words">{laporan.link.kelas?.length ? `Kelas: ${laporan.link.kelas.join(', ')}. ` : ''}{laporan.link.misi?.length ? `Misi: ${namaMisi(laporan.link.misi)}.` : ''}</p> : null}
             <p className={`text-xs ${laporan.monitor.spike ? 'font-semibold text-red-800' : 'text-zinc-600'}`}>
               {laporan.monitor.spike ? 'Lonjakan: ' : ''}{laporan.monitor.starts_10m} murid masuk dalam 10 menit terakhir, {laporan.monitor.starts_1h} dalam 1 jam.
               {laporan.monitor.spike ? ' Bila tidak wajar, buat ulang token atau tutup tautan.' : ''}
@@ -291,7 +311,7 @@ export function LinkPanel({ game, boleh3d, onClose }: LinkPanelProps) {
               </details>
             )}
             <Suspense fallback={<div className="gs-skeleton h-24 w-full" />}>
-              <KeHadirGame key={laporan.link.id} linkId={laporan.link.id} title={laporan.link.title} sessions={laporan.sessions} />
+              <KeHadir key={laporan.link.id} jenis="game" refId={laporan.link.id} title={laporan.link.title} susun={susunNilai} />
             </Suspense>
           </section>
         )}

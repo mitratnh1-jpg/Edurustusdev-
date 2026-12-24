@@ -20,6 +20,6 @@ ganti_mesin 'GodotDisplayScreen.hidpi?window.devicePixelRatio||1:1' 'GodotDispla
 ganti_mesin 'width=window.innerWidth*scale;height=window.innerHeight*scale' 'width=Math.floor(window.innerWidth*scale);height=Math.floor(window.innerHeight*scale)'
 ganti_mesin 'const csw=`${width/scale}px`;const csh=`${height/scale}px`' 'const layar=isFullscreen||wantsFullWindow;const csw=`${layar?window.innerWidth:width/scale}px`;const csh=`${layar?window.innerHeight:height/scale}px`'
 cp index.js index.pck index.audio.worklet.js index.icon.png "$TUJUAN/"
-cp "$ROOT"/web-shell/index.html "$ROOT"/web-shell/mulai.css "$TUJUAN/"
+cp "$ROOT"/web-shell/index.html "$ROOT"/web-shell/mulai.css "$ROOT"/web-shell/ruang.js "$TUJUAN/"
 sed "s/__PCK__/$PCK/;s/__WASM__/$WASM/" "$ROOT/web-shell/mulai.js" > "$TUJUAN/mulai.js"
 ls -la "$TUJUAN"

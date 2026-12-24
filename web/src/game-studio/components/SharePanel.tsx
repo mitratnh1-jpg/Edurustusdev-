@@ -5,7 +5,9 @@ import { normEmail, normGrup, normWa, urlExec } from '../../perangkat-ajar/mater
 import { NAMA_GENRE_2D, adaJalur, bacaKirimGuru, buatTautanMurid, rapikanKirim, simpanKirimGuru, skripGameAppsScript, type KirimGame } from '../kirimNilai';
 import { resolveGenre } from '../contentAdapter';
 import { buatTautanEkspedisi, JUDUL_EKSPEDISI } from '../greenway3d';
+import type { IdMisi } from '../misiNusantara';
 import type { GameRecord } from '../types';
+import { PilihMisi } from './PilihMisi';
 
 interface SharePanelProps {
   game: GameRecord | 'ekspedisi';
@@ -27,6 +29,7 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
   const [isian, setIsian] = useState<Partial<KirimGame>>(() => bacaKirimGuru());
   const [pesan, setPesan] = useState('');
   const kirim = useMemo(() => rapikanKirim(isian), [isian]);
+  const [misi, setMisi] = useState<IdMisi[]>([]);
   const [tautan, setTautan] = useState('');
   const [qrTampil, setQrTampil] = useState(false);
   const [qr, setQr] = useState('');
@@ -39,9 +42,9 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
 
   useEffect(() => {
     let batal = false;
-    (game === 'ekspedisi' ? buatTautanEkspedisi(kirim) : game.config.nusantara ? buatTautanEkspedisi(kirim, game) : buatTautanMurid(game, kirim)).then(t => { if (!batal) setTautan(t); });
+    (game === 'ekspedisi' ? buatTautanEkspedisi(kirim, undefined, misi) : game.config.nusantara ? buatTautanEkspedisi(kirim, game, misi) : buatTautanMurid(game, kirim)).then(t => { if (!batal) setTautan(t); });
     return () => { batal = true; };
-  }, [game, kirim]);
+  }, [game, kirim, misi]);
 
   useEffect(() => {
     setQr('');
@@ -127,6 +130,8 @@ export function SharePanel({ game, onClose }: SharePanelProps) {
             </button>
           </details>
         </section>
+
+        {(bawaan || game.config.nusantara) && <PilihMisi dipilih={misi} onUbah={setMisi} />}
 
         <section className="space-y-2" aria-labelledby="gs-share-tautan">
           <h3 id="gs-share-tautan" className="text-sm font-bold">Tautan murid</h3>

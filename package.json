@@ -41,6 +41,8 @@
     "test:listening": "node tests/listening.mjs",
     "test:interaksi": "node tests/interaksi-kelas.mjs",
     "test:live": "node tests/live-room.mjs",
+    "test:ruang": "node tests/ekspedisi-room.mjs",
+    "test:ruang:e2e": "node tests/e2e-ruang.mjs",
     "test:kendali": "node tests/kelas-kendali.mjs",
     "test:gaya-slide": "node tests/gaya-slide.mjs",
     "test:gaya": "node tests/gaya-tulis.mjs",

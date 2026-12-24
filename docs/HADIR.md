@@ -186,3 +186,11 @@ Setiap perubahan presensi dan nilai masuk antrean di perangkat (`web/src/hadir/s
 - **Jam pelajaran** disimpan tanpa " WIB" karena sekolah bisa memakai WITA atau WIT. Nilai lama yang memuat zona tetap terbaca.
 - **Arsip data (JSON)** hanya untuk disimpan sendiri. Hadir tidak punya fitur memuatnya kembali.
 - **Uji:** `npm run test:hadir`, `test:hadir:e2e` (termasuk `tests/e2e-hadir-formulir.mjs`), `test:jadwal`, `test:sql`.
+
+## Daftar kelas untuk tautan murid (24 Desember 2026)
+
+- **Absen hanya dibuat di Hadir.** Aplikasi lain tidak membuat atau mengubah presensi. Aplikasi lain hanya meminjam daftar nama dan mengirim nilai yang sudah disetujui guru.
+- Alur yang sama di semua kegiatan murid: buat materi, centang kelas Hadir, buat tautan atau kode, murid memilih kelas dan nama, guru memeriksa, lalu nilai masuk ke kolom Hadir.
+- Dipakai oleh Quiz Studio, Worksheet Studio, tautan tugas Game Studio, slide **Langsung di kelas**, dan Main Bersama Ekspedisi Nusantara. Quiz Studio dan Worksheet Studio sudah punya jalurnya sendiri sejak sebelumnya dan tidak diubah; tiga yang lain memakai kode bersama di `web/src/lib/`: `PilihKelasHadir.tsx`, `sambungHadir.ts`, `daftarMurid.ts`, `PilihNama.tsx`, dan `KeHadir.tsx`. Pemeriksaan server ada di `worker/daftar.ts` (paling banyak 12 kelas, 60 murid per kelas, 400 nama).
+- Nilai ditulis dari peramban guru langsung ke Supabase dengan RLS. Worker tidak memegang nilai Hadir.
+- Tautan murid tanpa akun (`#main=` dan `#ekspedisi`) tidak menyentuh server, jadi murid tetap mengetik nama dan nilainya dikirim ke WhatsApp, email, atau Spreadsheet guru.

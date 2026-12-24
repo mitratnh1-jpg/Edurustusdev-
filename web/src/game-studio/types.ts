@@ -7,7 +7,6 @@ export type GameTheme = 'hutan' | 'sekolah' | 'bengkel' | 'laboratorium' | 'nusa
 export type AvatarId = 'penjelajah' | 'cendekia' | 'ilmuwan' | 'teknisi' | 'pemandu';
 export type GameTier = 'free' | 'terbatas' | 'pro' | 'solo' | 'class';
 export type MissionKind = 'mcq' | 'tf';
-export type RoomStatus = 'waiting' | 'running' | 'finished' | 'closed';
 export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 
 export interface GenreMeta {
@@ -88,6 +87,7 @@ export interface TeacherQuota {
   };
   activeGames: number;
   classQuota: ClassQuota | null;
+  ruangNusantara: boolean;
 }
 
 export type AppMode = 'checking' | 'api' | 'local';
@@ -203,25 +203,6 @@ export interface GameRecord {
   updatedAt: string;
 }
 
-export interface Participant {
-  id: string;
-  nickname: string;
-  avatar: AvatarId;
-  status: 'active' | 'finished' | 'kicked';
-  score: number;
-  missionsDone: number;
-  missionsTotal: number;
-  correctCount: number;
-  wrongCount: number;
-  starsCollected: number;
-  knowledgeXp?: number;
-  skillXp?: number;
-  totalXp?: number;
-  level?: number;
-  joinedAt: string;
-  lastSeenAt: string;
-}
-
 export interface QuestionTelemetryEntry {
   missionId: string;
   title?: string;
@@ -253,39 +234,6 @@ export interface QuestionBlindSpotStat {
   recoveryRate: number;
   finalAccuracy: number;
   difficultyTag: 'kritis' | 'perlu-perhatian' | 'dikuasai';
-}
-
-export interface ClassAnalyticsSummary {
-  sessionsAnalyzed: number;
-  questionsTracked: number;
-  avgFirstAttemptAccuracy: number;
-  avgRecoveryRate: number;
-  avgFinalAccuracy: number;
-  hardestCount: number;
-  totalHintsUsed: number;
-}
-
-export interface RoomAnalyticsPayload {
-  summary: ClassAnalyticsSummary;
-  blindSpots: QuestionBlindSpotStat[];
-}
-
-export interface RoomRecord {
-  id: string;
-  code: string;
-  gameId: string;
-  title: string;
-  status: RoomStatus;
-  maxPlayers: number;
-  durationMin: number;
-  createdAt: string;
-  startedAt: string | null;
-  endedAt: string | null;
-  expiresAt: string;
-  configSnapshot: GameConfig;
-  participants: Participant[];
-  xpLeaderboard?: Participant[];
-  analytics?: RoomAnalyticsPayload;
 }
 
 export interface GameResult {
@@ -376,7 +324,6 @@ export interface EngineSnapshot {
 
 export interface StudioStore {
   games: GameRecord[];
-  rooms: RoomRecord[];
   results: GameResult[];
   usage: UsageState;
   muted: boolean;

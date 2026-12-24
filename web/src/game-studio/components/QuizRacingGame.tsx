@@ -95,8 +95,6 @@ interface QuizRacingGameProps {
   game: GameRecord;
   playerName: string;
   avatarId?: AvatarId;
-  mode: 'solo' | 'class';
-  roomCode?: string;
   muted: boolean;
   difficulty?: DifficultyLevel;
   onDifficultyChange?: (level: DifficultyLevel) => void;
@@ -399,8 +397,6 @@ export function QuizRacingGame({
   game,
   playerName,
   avatarId = 'penjelajah',
-  mode,
-  roomCode,
   muted,
   difficulty = 'medium',
   onDifficultyChange,
@@ -3654,7 +3650,7 @@ export function QuizRacingGame({
               <p className="text-xs font-semibold text-[#0369a1]">Balapan dijeda</p>
               <h3 className="text-xl font-extrabold text-[#080b14] mt-0.5 truncate">{game.title}</h3>
               <p className="text-xs text-zinc-600 mt-0.5">
-                {mode === 'class' ? `Ruang ${roomCode || ''}` : 'Single Player'} · {playerName} · {diffOption.label}
+                Single Player · {playerName} · {diffOption.label}
               </p>
             </div>
             <button

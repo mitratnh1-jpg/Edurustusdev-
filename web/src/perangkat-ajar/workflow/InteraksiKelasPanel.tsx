@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, Copy, Download, MessageSquareText, Lightbulb, Monitor, Play, Square, Trash2 } from 'lucide-react';
 import type { Slide } from '../materi/utils/materiHtml';
 import { ambilKelas, ambilLive, CONTOH_LIVE, MAKS_KELAS, MAKS_LIVE, NAMA_LIVE, namaKelas, type JenisLive, type PertanyaanKelas } from '../materi/utils/interaksiKelas';
@@ -7,11 +7,15 @@ import { PanelKendali } from './PanelKendali';
 import { KARTU_BIRU } from './slideKartu';
 import { FloatingSheet } from './FloatingSheet';
 import { tglPanjang } from '../../lib/tanggal';
+import { PilihKelasHadir } from '../../lib/PilihKelasHadir';
+import type { ModulNilai } from '../../lib/sambungHadir';
+
+const KeHadir = lazy(() => import('../../lib/KeHadir').then((m) => ({ default: m.KeHadir })));
 
 type Sesi = { id: string; kode: string; kunci: string; exp: number; gabung: string; ws: string; cap: number; sidik: string };
 type Item = { id: string; code: string; title: string; qn: number; cap: number; created_at: number; ended_at: number | null; peak: number; responses: number; aktif: boolean };
 type Daftar = { items: Item[]; bulan: number; batas: number; murid: number; boleh: boolean };
-type Ringkas = { judul: string; kode: string; created_at: number; ended_at: number | null; summary: null | { peserta: number; puncak: number; soal?: number; berkunci?: number; nilai?: { n: string; j: number; b: number }[]; q: { id: string; t: PertanyaanKelas['t']; s?: 0 | 1; ni?: 0 | 1; m?: 0 | 1; l?: string[]; kj?: string; tepat?: number; x: string; o: string[]; k: number[]; hit?: number[]; tot?: number; pilih?: { n: string; c: number[] }[]; jawab?: { n: string; x: string; h: number; s: number }[] }[] } };
+type Ringkas = { id: string; judul: string; kode: string; created_at: number; ended_at: number | null; summary: null | { peserta: number; puncak: number; soal?: number; berkunci?: number; nilai?: { n: string; j: number; b: number; c?: string }[]; q: { id: string; t: PertanyaanKelas['t']; s?: 0 | 1; ni?: 0 | 1; m?: 0 | 1; l?: string[]; kj?: string; tepat?: number; x: string; o: string[]; k: number[]; hit?: number[]; tot?: number; pilih?: { n: string; c: number[] }[]; jawab?: { n: string; x: string; h: number; s: number }[] }[] } };
 
 const KUNCI_SESI = 'edu.live.sesi';
 const KUNCI_POTRET = 'edu.live.slide';
@@ -71,7 +75,7 @@ function csvDari(r: Ringkas): string {
   }
   if (r.summary?.nilai?.length) {
     b.push([], ['Rekap per murid', '', 'Murid', 'Soal dijawab', 'Jawaban tepat']);
-    for (const n of r.summary.nilai) b.push(['', '', n.n || 'Tanpa nama', `${n.j} dari ${r.summary.soal ?? 0}`, `${n.b} dari ${r.summary.berkunci ?? 0}`]);
+    for (const n of r.summary.nilai) b.push(['', n.c || '', n.n || 'Tanpa nama', `${n.j} dari ${r.summary.soal ?? 0}`, `${n.b} dari ${r.summary.berkunci ?? 0}`]);
   }
   return '\ufeff' + b.map((r) => r.map(csvSel).join(',')).join('\r\n');
 }
@@ -109,6 +113,7 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
   const [sibuk, setSibuk] = useState(false);
   const [anon, setAnon] = useState(false);
   const [cara, setCara] = useState<'langsung' | 'standar'>(() => 'langsung');
+  const [kelas, setKelas] = useState<string[]>([]);
   const [mulaiLihat, setMulaiLihat] = useState(false);
   const [layar, setLayar] = useState(false);
   const [diSini, setDiSini] = useState(false);
@@ -159,8 +164,9 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
   const mulai = async () => {
     setSibuk(true); setInfo('');
     try {
+      const daftarMurid = anon || !kelas.length ? [] : await (await import('../../lib/sambungHadir')).daftarDariHadir(kelas);
       const d = await jsonAtauGalat<{ id: string; kode: string; kunci: string; exp: number; gabung: string; ws: string; cap: number; lama: number }>(
-        await api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ judul: judul.slice(0, 120), qs: semua, deck: deckMurid(htmlGuru), anon, lihat: mulaiLihat }) }));
+        await api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ judul: judul.slice(0, 120), qs: semua, deck: deckMurid(htmlGuru), anon, lihat: mulaiLihat, daftar: daftarMurid }) }));
       const s: Sesi = { id: d.id, kode: d.kode, kunci: d.kunci, exp: d.exp, gabung: d.gabung, ws: d.ws, cap: d.cap, sidik: sidikTeks(htmlGuru) };
       simpanPotret(d.id, htmlGuru);
       setDiSini(false); simpanSesi(s); setSesi(s); setLayar(true); setPeserta(0);
@@ -178,6 +184,8 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
     catch (e) { setInfo(e instanceof Error ? e.message : 'Sesi belum bisa diakhiri.'); }
     simpanSesi(null); setSesi(null); setLayar(false); setPeserta(null); setSibuk(false); void muat();
   };
+
+  const susunNilai = useCallback((nh: ModulNilai) => (lihat?.summary?.berkunci ? nh.kirimanKelas(lihat.id, lihat.created_at, lihat.summary.berkunci, lihat.summary.nilai || []) : []), [lihat]);
 
   const buka = async (id: string) => {
     try { setLihat(await jsonAtauGalat<Ringkas>(await api(`live/${id}`))); } catch (e) { setInfo(e instanceof Error ? e.message : 'Ringkasan belum bisa dibuka.'); }
@@ -273,6 +281,7 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
             <p className="text-xs text-neutral-800">{semua.length ? `${semua.length} pertanyaan ikut: ${semua.length - latihan} slide interaktif, ${latihan} soal latihan dan refleksi.` : 'Slide ini belum punya soal. Murid tetap bisa mengikuti slide.'}{semua.length >= MAKS_KELAS ? ` Paling banyak ${MAKS_KELAS} pertanyaan per sesi; sisanya hanya bisa dilihat.` : ''}</p>
             <label className="flex items-start gap-2 text-xs text-neutral-800"><input type="checkbox" className="mt-0.5" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> Anonim penuh: nama murid tidak dicatat sama sekali (cocok untuk refleksi dan pendapat jujur).</label>
             <label className="flex items-start gap-2 text-xs text-neutral-800"><input type="checkbox" className="mt-0.5" checked={mulaiLihat} onChange={(e) => setMulaiLihat(e.target.checked)} /> Murid hanya melihat: murid melihat slide, pertanyaan, dan hasil di ponsel tanpa bisa menjawab. Bisa diubah kapan saja dari panel kontrol.</label>
+            {!anon && <PilihKelasHadir kunci="live" dipilih={kelas} onUbah={setKelas} />}
             <button type="button" className="rt-btn rt-btn-primary" disabled={sibuk || (daftar ? !daftar.boleh || daftar.bulan >= daftar.batas : false)} onClick={mulai}><Play className="w-4 h-4" aria-hidden />{sibuk ? 'Menyiapkan…' : 'Mulai sesi dan buka panel kontrol'}</button>
           </div>
         )}
@@ -310,8 +319,11 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
           {!!lihat?.summary?.nilai?.length && !!lihat.summary.soal && (
             <article className="rt-card p-3 space-y-2">
               <h4 className="font-semibold text-neutral-900">Rekap per murid</h4>
-              <ul className="grid gap-1 sm:grid-cols-2">{lihat.summary.nilai.map((n, i) => <li key={i} className="text-sm break-words"><b>{n.n || `Murid ${i + 1}`}</b>: {n.j} dari {lihat.summary?.soal} dijawab{lihat.summary?.berkunci ? `, ${n.b} dari ${lihat.summary.berkunci} tepat` : ''}</li>)}</ul>
+              <ul className="grid gap-1 sm:grid-cols-2">{lihat.summary.nilai.map((n, i) => <li key={i} className="text-sm break-words"><b>{n.n || `Murid ${i + 1}`}</b>{n.c ? ` (${n.c})` : ''}: {n.j} dari {lihat.summary?.soal} dijawab{lihat.summary?.berkunci ? `, ${n.b} dari ${lihat.summary.berkunci} tepat` : ''}</li>)}</ul>
             </article>)}
+          {!!lihat?.summary?.nilai?.some((n) => n.n) && (lihat.summary.berkunci
+            ? <Suspense fallback={<div className="h-24 rounded-xl bg-stone-200 animate-pulse" aria-label="Memuat sambungan Hadir" />}><KeHadir key={lihat.id} jenis="live" refId={lihat.id} title={lihat.judul} susun={susunNilai} gaya="rt" /></Suspense>
+            : <p className="text-xs text-neutral-700">Sesi ini tidak punya soal berkunci, jadi tidak ada nilai untuk Hadir.</p>)}
           {!lihat?.summary ? <p className="text-sm">Ringkasan tidak tersedia untuk sesi ini.</p> : lihat.summary.q.map((q) => (
             <article key={q.id} className="rt-card p-3 space-y-2">
               <p className="text-xs font-bold text-neutral-700">{namaKelas(q)}{q.tepat !== undefined && q.k?.length ? ` · ${q.tepat} dari ${q.tot ?? 0} tepat` : ''}</p>

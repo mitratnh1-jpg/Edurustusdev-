@@ -59,6 +59,9 @@ static func terjawab() -> int:
 			n += 1
 	return n
 
+static func belum() -> Array:
+	return (data.get("soal", []) as Array).filter(func(s: Dictionary) -> bool: return not s["sudah"]) if aktif() and not mati else []
+
 static func nilai() -> String:
 	return "Skor %d dari %d sudah tersimpan untuk guru." % [int(hasil.get("score", 0)), int(hasil.get("max_score", 0))]
 

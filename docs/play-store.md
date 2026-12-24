@@ -117,7 +117,7 @@ Rilis pertama **tanpa Game Studio**. Penutupnya ada di tiga tempat dan diuji `te
 Syarat bila kelak Game Studio dimasukkan ke app:
 
 1. **Pembayaran.** Tab Paket (`PlansView.tsx`), harga `TIER_PLANS` dan `SESSION_PACK`, teks "dikonfirmasi admin lewat WhatsApp", dan tautan "Lihat paket di Akun" disembunyikan saat `isApp()`; paket sesi tambahan hanya lewat Google Play Billing atau tidak dijual di app. Perluas `tests/app-no-purchase.mjs` ke Game Studio.
-2. **Tautan murid.** `LinkPanel.tsx`, `RoomView.tsx`, dan `kirimNilai.ts` memakai `window.location.origin`; di app ganti dengan `https://edu.rutusdev.com` agar murid bermain di web (Custom Tab), bukan di host app. Tombol Mainkan di app hanya untuk pratinjau guru.
+2. **Tautan murid.** `LinkPanel.tsx`, `PapanRuang.tsx`, dan `kirimNilai.ts` memakai `window.location.origin`; di app ganti dengan `https://edu.rutusdev.com` agar murid bermain di web (Custom Tab), bukan di host app. Tombol Mainkan di app hanya untuk pratinjau guru.
 3. **Audiens anak.** Game bergaya kartun dengan karakter dan balapan dapat dinilai Play "menarik bagi anak". Listing tetap untuk guru dewasa, screenshot memperlihatkan editor guru, dan murid tidak diarahkan memasang app. Isi ulang kuesioner Target audience dan content rating; jangan masuk program Designed for Families.
 4. **Data safety.** Tambahkan data Game Studio (nama atau nama panggilan murid, kelas, jawaban, nilai, retensi 180 hari) ke `docs/data-safety.md` dan formulir Play.
 5. **Free mandiri.** Unduh HTML, Apps Script, WhatsApp, dan email (jalur Free) tetap tidak tampil di app, sama seperti studio lain.

@@ -126,6 +126,29 @@ for (const [n, st] of Object.entries(stats)) console.log(`STATS ${n} murid: masu
   ok((await masuk(9, 'Baru')).msgs.some(x => x.t === 'kunci') && (await masuk(2, 'Murid 2')).msgs.some(x => x.t === 'st'), 'kelas dikunci: perangkat baru ditolak, murid lama bisa menyambung lagi');
   await akhir(s);
 }
+{
+  const daftar = [{ k: 'VII-A', n: [["Ma'ruf <b>Ali</b>", 1], ['Sari', 2]] }, { k: 'VII-B', n: [['Sari', 1], ['Budi', 2]] }];
+  const s = await init({ cap: 40, daftar }), g = await sock(`${W}/api/live/${s.code}?peran=guru`); g.send(JSON.stringify({ t: 'h', k: KUNCI })); await sleep(200);
+  const d = await (await fetch(`${B}/api/live/${s.code}/daftar`)).json();
+  ok(d.daftar.length === 2 && d.daftar[0].n[0][0] === "Ma'ruf bAli/b" && d.daftar[1].n[1][1] === 2, 'daftar nama Hadir sampai ke murid, tanda HTML dibuang, apostrof tetap');
+  ok((await fetch(`${B}/api/live/${kode()}/daftar`)).status === 404, 'daftar nama untuk kode asing ditolak');
+  const masuk = async (i, k, n) => { const w = await sock(`${W}/api/live/${s.code}`); w.send(JSON.stringify({ t: 'h', p: pid(i), k, n })); await sleep(300); return w; };
+  const a = await masuk(1, 'VII-A', 'Sari'), b = await masuk(2, 'VII-B', 'Sari');
+  ok(a.msgs.some(x => x.t === 'st') && b.msgs.some(x => x.t === 'st'), 'nama sama di kelas berbeda dibedakan');
+  const luar = await masuk(3, 'VII-A', 'Orang Lain'); ok(luar.msgs.some(x => x.t === 'pilih') && luar.closed === 4011 && !luar.msgs.some(x => x.t === 'st'), 'nama di luar daftar ditolak server');
+  const kembar = await masuk(4, 'VII-A', 'Sari'); ok(kembar.msgs.some(x => x.t === 'dipakai') && kembar.closed === 4012, 'nama yang sedang dipakai tidak bisa dipakai perangkat lain');
+  const salah = await masuk(5, 'VII-B', 'Budi'); salah.close(); await sleep(200);
+  const betul = await masuk(5, 'VII-A', "Ma'ruf bAli/b");
+  g.send(JSON.stringify({ t: 'g', q: ['qa1'] })); await sleep(300);
+  a.send(JSON.stringify({ t: 'v', q: 'qa1', c: [0] })); betul.send(JSON.stringify({ t: 'v', q: 'qa1', c: [2] })); await sleep(1300);
+  const nm = [...g.msgs].reverse().find(x => x.nm)?.nm || [];
+  ok(nm.length === 3 && nm.includes('Sari · VII-A') && !nm.some(x => x.startsWith('Budi')), `salah pilih nama lalu pindah tidak meninggalkan peserta kosong (${nm.join(', ')})`);
+  a.close(); await sleep(300); const lagi = await masuk(1, 'VII-A', 'Sari');
+  ok(lagi.msgs.find(x => x.t === 'me')?.v.qa1?.c?.[0] === 0, 'menyambung lagi dengan nama yang sama memulihkan jawaban');
+  const { daftar: _d, ...hasil } = JSON.parse((await akhir(s)).summary);
+  const cari = (n, c) => hasil.nilai.find(x => x.n === n && x.c === c);
+  ok(hasil.kelas.join() === 'VII-A,VII-B' && cari('Sari', 'VII-A').b === 1 && cari('Sari', 'VII-B').j === 0 && cari("Ma'ruf bAli/b", 'VII-A').b === 0, 'ringkasan memuat kelas dan nilai per murid');
+}
 const sc = await init({ cap: 5 });
 const cs = await Promise.all(Array.from({ length: 6 }, () => sock(`${W}/api/live/${sc.code}`)));
 for (let i = 0; i < 6; i++) { cs[i].send(JSON.stringify({ t: 'h', p: 'c' + String(i).padStart(15, '0') })); await sleep(60); }

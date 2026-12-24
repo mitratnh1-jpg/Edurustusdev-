@@ -61,8 +61,6 @@ interface SortMatchGameProps {
   game: GameRecord;
   playerName: string;
   avatarId?: AvatarId;
-  mode: 'solo' | 'class';
-  roomCode?: string;
   muted: boolean;
   difficulty?: DifficultyLevel;
   onDifficultyChange?: (level: DifficultyLevel) => void;
@@ -172,8 +170,6 @@ export function SortMatchGame({
   game,
   playerName,
   avatarId = 'penjelajah',
-  mode,
-  roomCode,
   muted,
   difficulty = 'medium',
   onDifficultyChange,
@@ -1357,7 +1353,7 @@ export function SortMatchGame({
               <p className="text-xs font-black text-[#0284c7]">Permainan dijeda</p>
               <h3 className="text-xl font-black text-[#0f2942] mt-0.5 truncate">{game.title}</h3>
               <p className="text-xs font-semibold text-slate-600 mt-0.5">
-                {mode === 'class' ? `Ruang ${roomCode || ''}` : 'Single Player'} · {playerName}
+                Single Player · {playerName}
                 {onSubmitSort ? ' · Penilaian server' : ' · Nilai di perangkat ini'}
               </p>
             </div>

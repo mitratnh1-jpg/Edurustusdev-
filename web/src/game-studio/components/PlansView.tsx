@@ -10,7 +10,6 @@ interface PlansViewProps {
   quota: TeacherQuota | null;
   gamesCount: number;
   usage: UsageState;
-  activeRooms: number;
 }
 
 const rp = (n: number) => 'Rp' + n.toLocaleString('id-ID');
@@ -35,7 +34,7 @@ function PlanCard({ plan, current }: { plan: TierMeta; current: boolean }) {
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span className="break-words">{plan.genresLabel}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>Maks. {plan.gamesLimit} game tersimpan</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>{plan.monthlySessions > 0 ? `${plan.monthlySessions} sesi permainan per bulan` : 'Sesi di perangkat, tanpa kuota server'}</span></li>
-        <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>{plan.multiplayer ? `Ruang kelas: ${plan.maxPlayers} murid, ${plan.activeRooms} ruang (${plan.roomMinutes} menit)${plan.classSessionsMonth ? `, ${plan.classSessionsMonth} sesi kelas per bulan` : ''}` : 'Single Player saja, tanpa ruang kelas'}</span></li>
+        <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>{plan.multiplayer ? `Main Bersama Ekspedisi Nusantara: ${plan.maxPlayers} murid, ${plan.roomMinutes} menit${plan.classSessionsMonth ? `, ${plan.classSessionsMonth} sesi per bulan` : ''}. Game lain dimainkan sendiri` : 'Semua game dimainkan sendiri, tanpa Main Bersama'}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>Penyimpanan: {plan.storage}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span className="break-words">Tautan tugas bertoken: {plan.linksLabel}</span></li>
         <li className="flex items-start gap-2 min-w-0"><Check className="w-4 h-4 text-[#0369a1] shrink-0 mt-0.5" /><span>Laporan: {plan.reportLabel}</span></li>
@@ -47,7 +46,7 @@ function PlanCard({ plan, current }: { plan: TierMeta; current: boolean }) {
   );
 }
 
-export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }: PlansViewProps) {
+export function PlansView({ mode, tier, quota, gamesCount, usage }: PlansViewProps) {
   const showQuota = mode === 'api' && quota;
   const totalSessions = showQuota
     ? quota.usage.solo_sessions + quota.usage.class_sessions
@@ -85,11 +84,11 @@ export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }:
               {totalSessions}
               {showQuota ? <span className="text-sm font-normal text-zinc-500"> / {quota.limits.monthly_sessions}</span> : null}
             </span>
-            <span className="text-[11px] text-zinc-600">{soloCount} solo · {classCount} kelas</span>
+            <span className="text-[11px] text-zinc-600">{soloCount} mandiri · {classCount} Main Bersama</span>
           </div>
           {showQuota && quota.classQuota && (
             <div className="gs-sand p-3.5">
-              <span className="text-xs text-zinc-600">Sesi ruang kelas bulan ini</span>
+              <span className="text-xs text-zinc-600">Sesi Main Bersama bulan ini</span>
               <span className="block text-xl font-extrabold mt-0.5">
                 {quota.classQuota.used}
                 <span className="text-sm font-normal text-zinc-500"> / {quota.classQuota.limit}</span>
@@ -99,13 +98,6 @@ export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }:
               </span>
             </div>
           )}
-          <div className="gs-sand p-3.5">
-            <span className="text-xs text-zinc-600">Ruang aktif</span>
-            <span className="block text-xl font-extrabold mt-0.5">
-              {activeRooms}
-              {showQuota ? <span className="text-sm font-normal text-zinc-500"> / {quota.limits.active_rooms}</span> : null}
-            </span>
-          </div>
         </div>
       </div>
 
@@ -126,12 +118,12 @@ export function PlansView({ mode, tier, quota, gamesCount, usage, activeRooms }:
       })}
 
       <div className="gs-card p-5 space-y-2">
-        <h3 className="text-base font-bold">Paket Sesi Kelas Tambahan</h3>
+        <h3 className="text-base font-bold">Sesi Main Bersama Tambahan</h3>
         <p className="text-sm text-zinc-700">
-          Satu sesi kelas dihitung saat guru menekan Mulai pada ruang yang berisi minimal 2 murid. Ruang yang ditutup tanpa dimulai atau kurang dari 2 murid mengembalikan jatah. Jatah bulanan tidak dibawa ke bulan berikutnya.
+          Satu sesi dihitung saat guru menekan Mulai pada ruang yang berisi minimal 2 murid. Ruang yang ditutup tanpa dimulai atau kurang dari 2 murid mengembalikan jatah. Jatah bulanan tidak dibawa ke bulan berikutnya.
         </p>
         <p className="text-sm font-bold text-[#080b14]">
-          {SESSION_PACK.sessions} sesi kelas tambahan: {rp(SESSION_PACK.price)} <span className="font-normal text-zinc-600">(berlaku {SESSION_PACK.validDays} hari sejak diaktifkan)</span>
+          {SESSION_PACK.sessions} sesi Main Bersama tambahan: {rp(SESSION_PACK.price)} <span className="font-normal text-zinc-600">(berlaku {SESSION_PACK.validDays} hari sejak diaktifkan)</span>
         </p>
         <p className="text-xs text-zinc-600">Pembelian dikonfirmasi admin lewat WhatsApp di halaman Akun. Sesi tambahan dipakai setelah jatah bulanan habis.</p>
       </div>

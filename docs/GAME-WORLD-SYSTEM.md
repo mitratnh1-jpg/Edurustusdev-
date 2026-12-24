@@ -38,8 +38,8 @@ GameRecord (config.campaign berisi dunia dan level)
 - Level Sort & Match hanya dipakai bila level itu punya minimal 2 kategori nyata dan judul konsep. Selain itu genre otomatis menjadi Mystery Escape (`fitGenre`, `canSortSlice`). Penilaian kartu level Sort & Match dilakukan server dari kategori soal (`campaignSortItem`), jadi mode API tidak pernah mendapat 400.
 - Paket menentukan genre, bukan akses fitur: Free memakai Petualangan Dunia dengan level 2D apa saja, PRO Terbatas hanya level 2D. Level 3D hanya Paket PRO ke atas. Server memeriksa semua genre level (`anyGenreDenied`) saat simpan, mulai solo, buat ruang, buat tautan, dan putar token.
 - Kunci jawaban tetap tidak keluar ke murid: `publicConfig` meneruskan `campaign` tanpa `correctIndex` atau pembahasan.
-- Progres level di perangkat murid hanya tampilan. Yang dinilai server tetap jawaban per soal. Bila murid membuka ulang tautan tugas atau ruang kelas, level yang semua soalnya sudah dijawab ditandai selesai dari `answered_ids` server.
-- Hasil gabungan dikirim sekali saat semua level selesai: ke server (`finish`) pada tautan tugas, ruang kelas, dan solo API, atau ke Laporan lokal pada mode lokal. Level yang belum semua selesai tidak membuat hasil sendiri.
+- Progres level di perangkat murid hanya tampilan. Yang dinilai server tetap jawaban per soal. Bila murid membuka ulang tautan tugas, level yang semua soalnya sudah dijawab ditandai selesai dari `answered_ids` server.
+- Hasil gabungan dikirim sekali saat semua level selesai: ke server (`finish`) pada tautan tugas dan solo API, atau ke Laporan lokal pada mode lokal. Level yang belum semua selesai tidak membuat hasil sendiri.
 - Batas: maks. 8 dunia, 4 level per dunia, 20 soal per game, konfigurasi 100 KB.
 
 ## 3. Mystery Escape baru

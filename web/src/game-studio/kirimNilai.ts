@@ -353,12 +353,15 @@ export function daftarTujuan(k: KirimGame): [string, string][] {
   ] as [string, string][]).filter(([, v]) => v);
 }
 
+export const nilaiRatus = (h: Pick<HasilMurid, 'skor' | 'skorMaks'>) => (h.skorMaks > 0 ? Math.max(0, Math.min(100, Math.round((100 * h.skor) / h.skorMaks))) : 0);
+
 export function teksHasil(judul: string, h: HasilMurid, jenis = 'Quiz Racing'): string {
   return [
     `HASIL GAME ${jenis.toUpperCase()}`,
     `Game: ${judul}`,
     `Nama: ${h.nama || '-'}`,
     `Kelas: ${h.kelas || '-'}`,
+    `Nilai (0-100): ${nilaiRatus(h)}`,
     `Skor: ${h.skor} dari ${h.skorMaks}`,
     `Benar: ${h.benar} dari ${h.soal} soal`,
     `Salah: ${h.salah}`,
@@ -422,7 +425,7 @@ function sheet_() {
   var sh = ss.getSheetByName('Nilai');
   if (!sh) {
     sh = ss.insertSheet('Nilai');
-    sh.appendRow(['Waktu', 'Game', 'Nama', 'Kelas', 'Skor', 'Skor Maks', 'Benar', 'Salah', 'Jumlah Soal', 'Durasi (detik)', 'Percobaan']);
+    sh.appendRow(['Waktu', 'Game', 'Nama', 'Kelas', 'Skor', 'Skor Maks', 'Benar', 'Salah', 'Jumlah Soal', 'Durasi (detik)', 'Percobaan', 'Nilai (0-100)']);
     sh.setFrozenRows(1);
   }
   return sh;
@@ -459,7 +462,8 @@ function doPost(e) {
     if (!cache.get(kunci)) {
       sheet_().appendRow([new Date(), aman_(d.game, 120), aman_(d.nama, 60), aman_(d.kelas, 30),
         angka_(d.skor, 100000), angka_(d.skorMaks, 100000), angka_(d.benar, 1000), angka_(d.salah, 1000),
-        angka_(d.soal, 1000), angka_(d.detik, 86400), angka_(d.percobaan, 1000)]);
+        angka_(d.soal, 1000), angka_(d.detik, 86400), angka_(d.percobaan, 1000),
+        Number(d.skorMaks) > 0 ? angka_(100 * Number(d.skor) / Number(d.skorMaks), 100) : 0]);
       cache.put(kunci, '1', 21600);
     }
     return json_({ ok: true });

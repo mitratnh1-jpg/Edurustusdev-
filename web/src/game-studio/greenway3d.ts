@@ -1,6 +1,7 @@
 import type { LinkResult } from './api';
 import { ringkasAturan, type AturanGuru } from './aturanGuru';
 import { bukaData, clip, kemasData, rapikanKirim, rapikanMisi, type HasilMurid, type KirimGame } from './kirimNilai';
+import { MISI_NUSANTARA, namaMisi, rapikanMisiNusantara, type IdMisi } from './misiNusantara';
 import { rapikanRemedial } from './remedial';
 import type { GameGenre, GameRecord, Mission, SoalBantu } from './types';
 
@@ -90,6 +91,7 @@ interface TugasGreenway {
   aturan: Partial<AturanGuru>;
   dijawab: Record<string, { benar?: number; penjelasan?: string }>;
   hasil: LinkResult | null;
+  misi: IdMisi[];
 }
 
 export interface MulaiTugasGreenway {
@@ -100,6 +102,7 @@ export interface MulaiTugasGreenway {
   kelas: string;
   missions: { id: string; prompt: string; title: string; options: string[] }[];
   answeredIds: string[];
+  misi?: IdMisi[];
   aturan?: Partial<AturanGuru>;
 }
 
@@ -130,6 +133,7 @@ export function mulaiTugasGreenway(t: MulaiTugasGreenway): boolean {
     aturan: ringkasAturan(t.aturan) || {},
     dijawab: Object.fromEntries(t.answeredIds.map(id => [id, lama[id] || {}])),
     hasil: null,
+    misi: rapikanMisiNusantara(t.misi),
   };
   try {
     sessionStorage.removeItem(KUNCI_KIRIM_GREENWAY);
@@ -151,16 +155,15 @@ const HALAMAN_STUDIO = '/tools/game-studio/';
 const POIN_TEPAT = 10;
 const POIN_DIBANTU = 5;
 const MAKS_JAWABAN = 1000;
-const JUMLAH_BAB = 8;
 
 const bulat = (v: unknown, maks: number) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(maks, Math.max(0, n)) : 0;
 };
 
-const hashEkspedisi = async (kirim: KirimGame, k?: unknown) => `${HASH_EKSPEDISI}=${await kemasData({ v: 1, c: kirim, ...(k ? { k } : {}) })}`;
+const hashEkspedisi = async (kirim: KirimGame, k?: unknown, misi: IdMisi[] = []) => `${HASH_EKSPEDISI}=${await kemasData({ v: 1, c: kirim, ...(misi.length ? { l: misi } : {}), ...(k ? { k } : {}) })}`;
 
-export async function buatTautanEkspedisi(kirim: KirimGame, game?: GameRecord): Promise<string> {
+export async function buatTautanEkspedisi(kirim: KirimGame, game?: GameRecord, misi: IdMisi[] = []): Promise<string> {
   const aturan = ringkasAturan(game?.config.aturan);
   const kuis = game && {
     t: game.title,
@@ -173,12 +176,13 @@ export async function buatTautanEkspedisi(kirim: KirimGame, game?: GameRecord): 
       ...rapikanRemedial(m),
     })),
   };
-  return `${window.location.origin}${HALAMAN_STUDIO}${await hashEkspedisi(kirim, kuis)}`;
+  return `${window.location.origin}${HALAMAN_STUDIO}${await hashEkspedisi(kirim, kuis, misi)}`;
 }
 
 export interface TautanEkspedisi {
   kirim: KirimGame;
   kuis: KuisGreenway | null;
+  misi?: IdMisi[];
 }
 
 function rapikanKuis(raw: unknown): KuisGreenway | null {
@@ -192,10 +196,11 @@ function rapikanKuis(raw: unknown): KuisGreenway | null {
 export function bacaTautanEkspedisi(hash: string): TautanEkspedisi | null {
   if (hash === HASH_EKSPEDISI) return { kirim: rapikanKirim(null), kuis: null };
   if (!POLA_TAUTAN.test(hash)) return null;
-  const d = bukaData(hash.slice(HASH_EKSPEDISI.length + 1)) as { v?: unknown; c?: unknown; k?: unknown } | null;
+  const d = bukaData(hash.slice(HASH_EKSPEDISI.length + 1)) as { v?: unknown; c?: unknown; k?: unknown; l?: unknown } | null;
   if (!d || d.v !== 1 || !d.c || typeof d.c !== 'object') return null;
   const kuis = rapikanKuis(d.k);
-  return d.k !== undefined && !kuis ? null : { kirim: rapikanKirim(d.c as Partial<KirimGame>), kuis };
+  const misi = rapikanMisiNusantara(d.l);
+  return d.k !== undefined && !kuis ? null : { kirim: rapikanKirim(d.c as Partial<KirimGame>), kuis, ...(misi.length ? { misi } : {}) };
 }
 
 function catatanMurid(): Record<string, unknown> {
@@ -220,11 +225,11 @@ export function pemainEkspedisi(): { nama: string; kelas: string } {
 export async function mainEkspedisi(hash: string, nama: string, kelas: string): Promise<boolean> {
   const isi = bacaTautanEkspedisi(hash);
   if (!isi) return false;
-  const kembali = isi.kuis ? await hashEkspedisi(isi.kirim, 1) : hash;
+  const kembali = isi.kuis ? await hashEkspedisi(isi.kirim, 1, isi.misi) : hash;
   if (!pasangSoalGreenway(isi.kuis)) return false;
   try {
     sessionStorage.removeItem(KUNCI_TUGAS_GREENWAY);
-    sessionStorage.setItem(KUNCI_KIRIM_GREENWAY, JSON.stringify({ nama: nama.slice(0, 60), kelas: kelas.slice(0, 30), kembali: `${HALAMAN_STUDIO}${kembali}`, penuh: hash }));
+    sessionStorage.setItem(KUNCI_KIRIM_GREENWAY, JSON.stringify({ nama: nama.slice(0, 60), kelas: kelas.slice(0, 30), kembali: `${HALAMAN_STUDIO}${kembali}`, penuh: hash, misi: isi.misi || [] }));
   } catch {
     return false;
   }
@@ -243,6 +248,7 @@ export function hasilEkspedisi(): Omit<HasilMurid, 'nama' | 'kelas'> | null {
   const salah = bulat(d?.dibantu, MAKS_JAWABAN);
   const soal = benar + salah;
   if (!soal) return null;
+  const misi = rapikanMisiNusantara(catatanMurid().misi);
   return {
     skor: benar * POIN_TEPAT + salah * POIN_DIBANTU,
     skorMaks: soal * POIN_TEPAT,
@@ -251,6 +257,6 @@ export function hasilEkspedisi(): Omit<HasilMurid, 'nama' | 'kelas'> | null {
     soal,
     detik: bulat(d?.detik, 86_400),
     percobaan: 0,
-    catatan: `Sampai Bab ${Math.max(1, bulat(d?.bab, JUMLAH_BAB))} dari ${JUMLAH_BAB}. Soal yang dijawab setelah petunjuk dihitung salah pada percobaan pertama.`,
+    catatan: `${misi.length ? `Misi: ${namaMisi(misi)}` : `Sampai Bab ${Math.max(1, bulat(d?.bab, MISI_NUSANTARA.length))} dari ${MISI_NUSANTARA.length}`}. Soal yang dijawab setelah petunjuk dihitung salah pada percobaan pertama.`,
   };
 }
