@@ -1,8 +1,9 @@
 import { type Env, type Row, json, nowIso } from './util';
 import { sadiraCall, sadiraConfig } from './sadira-admin';
 
-const GB = 1024 ** 3, DAY = 864e5;
-const D1_LIMIT = 10 * GB;
+const MB = 1024 ** 2, DAY = 864e5;
+const batas = (v: unknown): number => (Number(v) > 0 ? Number(v) : 500) * MB;
+const sebut = (b: number): string => b >= 1024 * MB ? `${+(b / 1024 / MB).toFixed(1)} GB` : `${Math.round(b / MB)} MB`;
 const CF_TTL_MS = 5 * 60_000;
 const CF_GRAPHQL = 'https://api.cloudflare.com/client/v4/graphql';
 
@@ -16,8 +17,9 @@ const one = async (env: Env, sql: string, ...args: unknown[]): Promise<number> =
 };
 
 async function d1Health(env: Env) {
-  let size = 0;
-  try { const r = await env.DB.prepare('SELECT 1').run(); size = Number((r.meta as Row | undefined)?.size_after) || 0; } catch { size = 0; }
+  const limit = batas(env.D1_LIMIT_MB);
+  let size = 0, gagal = false;
+  try { const r = await env.DB.prepare('SELECT 1').run(); size = Number((r.meta as Row | undefined)?.size_after) || 0; } catch { size = 0; gagal = true; }
   const since = new Date(Date.now() - DAY).toISOString();
   const [attempts, attempts24, open, sessions, sessions24, rooms, links24, docs, docsInline, pages] = await Promise.all([
     one(env, 'SELECT COUNT(*) AS n FROM edu_attempts'),
@@ -31,7 +33,7 @@ async function d1Health(env: Env) {
     one(env, 'SELECT COUNT(*) AS n FROM edu_docs WHERE LENGTH(body) > 0'),
     one(env, 'SELECT COUNT(*) AS n FROM edu_pages'),
   ]);
-  return { size_bytes: size, limit_bytes: D1_LIMIT, pct: size ? size / D1_LIMIT : null, attempts, attempts_24h: attempts24, attempts_open: open, game_sessions: sessions, game_sessions_24h: sessions24, rooms_active: rooms, link_sessions_24h: links24, docs, docs_inline: docsInline, pages };
+  return { size_bytes: size, limit_bytes: limit, pct: size ? size / limit : null, failed: gagal, attempts, attempts_24h: attempts24, attempts_open: open, game_sessions: sessions, game_sessions_24h: sessions24, rooms_active: rooms, link_sessions_24h: links24, docs, docs_inline: docsInline, pages };
 }
 
 async function cfQuery(env: Env, query: string, variables: Row): Promise<{ data?: Row; error?: string }> {
@@ -73,16 +75,22 @@ async function cfHealth(env: Env): Promise<Row> {
   return data;
 }
 
-function judge(d1: Row, db: Row | null, cf: Row): Alert[] {
+function ukuran(area: string, size: number, limit: number, crit: string, warn: string): Alert[] {
+  const p = size / limit, isi = `${area} terisi ${(p * 100).toFixed(1)}% dari batas ${sebut(limit)}. `;
+  return p >= 0.85 ? [{ level: 'crit', area, text: isi + crit }] : p >= 0.7 ? [{ level: 'warn', area, text: isi + warn }] : [];
+}
+
+function judge(d1: Row, db: Row, cf: Row): Alert[] {
   const out: Alert[] = [];
-  const d1Size = Number(cf.d1_size_bytes) || Number(d1.size_bytes) || 0, p = d1Size / D1_LIMIT;
-  if (p >= 0.85) out.push({ level: 'crit', area: 'D1', text: `D1 terisi ${(p * 100).toFixed(1)}% dari batas 10 GB. Turunkan masa simpan jawaban murid sekarang dan hapus data lama.` });
-  else if (p >= 0.7) out.push({ level: 'warn', area: 'D1', text: `D1 terisi ${(p * 100).toFixed(1)}% dari batas 10 GB. Rencanakan pengurangan masa simpan jawaban.` });
+  if (d1.failed) out.push({ level: 'crit', area: 'D1', text: 'D1 tidak bisa dibaca saat pemeriksaan ini. Periksa status Cloudflare dan log Worker.' });
+  out.push(...ukuran('D1', Number(cf.d1_size_bytes) || Number(d1.size_bytes) || 0, Number(d1.limit_bytes), 'Turunkan masa simpan jawaban murid sekarang dan hapus data lama, atau naikkan paket Workers.', 'Rencanakan pengurangan masa simpan jawaban atau kenaikan paket Workers.'));
   if (Number(d1.docs_inline) > 0) out.push({ level: 'ok', area: 'D1', text: `${d1.docs_inline} cadangan lama masih tersimpan di D1. Isinya pindah ke R2 otomatis saat guru menyimpan ulang.` });
   if (Number(d1.attempts_open) > 5000) out.push({ level: 'warn', area: 'Kuis', text: `${d1.attempts_open} pengerjaan kuis dimulai tetapi belum dikirim. Jumlah setinggi ini bisa berarti ada yang membanjiri tombol Mulai.` });
   const cfReq = Number(cf.workers?.requests) || 0, cfErr = Number(cf.workers?.errors) || 0;
   if (cfReq > 1000 && cfErr / cfReq > 0.02) out.push({ level: cfErr / cfReq > 0.05 ? 'crit' : 'warn', area: 'Worker', text: `${(100 * cfErr / cfReq).toFixed(1)}% permintaan Worker gagal dalam 24 jam.` });
-  if (db) {
+  if (db.configured && db.error) out.push({ level: 'warn', area: 'Database cloud', text: 'Kesehatan database cloud tidak bisa diperiksa. Periksa apakah layanannya hidup dan semua migrasi sudah dijalankan.' });
+  if (db.configured && !db.error) {
+    out.push(...ukuran('Database cloud', Number(db.db_bytes) || 0, Number(db.limit_bytes), 'Naikkan paket atau hapus data lama sekarang: bila penuh, guru tidak bisa menyimpan.', 'Rencanakan kenaikan paket atau pembersihan data lama.'));
     const conn = Number(db.connections) || 0, max = Number(db.max_connections) || 0;
     if (max && conn / max >= 0.8) out.push({ level: conn / max >= 0.9 ? 'crit' : 'warn', area: 'Database cloud', text: `Koneksi database cloud ${conn} dari ${max}. Periksa kueri yang macet atau naikkan ukuran instans.` });
     if (Number(db.longest_query_s) >= 30) out.push({ level: 'warn', area: 'Database cloud', text: `Ada kueri aktif selama ${db.longest_query_s} detik.` });
@@ -98,12 +106,12 @@ export async function healthReport(env: Env, actor: string): Promise<Row> {
     sadiraConfig(env) ? sadiraCall(env, actor, 'health', {}, 'server_edu_report') : Promise.resolve(null),
     cfHealth(env),
   ]);
-  const db = supa && supa.ok ? supa.data : null;
+  const db: Row = supa === null ? { configured: false } : supa.ok ? { configured: true, limit_bytes: batas(env.CLOUD_DB_LIMIT_MB), ...supa.data } : { configured: true, error: supa.detail };
   const alerts = judge(d1, db, cf);
   const level: Level = alerts.some(a => a.level === 'crit') ? 'crit' : alerts.some(a => a.level === 'warn') ? 'warn' : 'ok';
   return {
     checked_at: nowIso(), level, alerts, d1, cloudflare: cf,
-    database: supa === null ? { configured: false } : supa.ok ? { configured: true, ...supa.data } : { configured: true, error: supa.detail },
+    database: db,
   };
 }
 

@@ -46,7 +46,7 @@ metrics,
 ${metrics.belumDiisi > 0 ? `• Belum Diisi: ${metrics.belumDiisi}\n` : ''}
 ${
 absentList.length > 0
-  ? `*Murid Yang Tidak Hadir:*\n${absentList.join('\n')}`
+  ? `*Murid Yang Tidak Hadir:*\n${absentList.join('\n')}${metrics.belumDiisi > 0 ? `\n\n_Presensi ${metrics.belumDiisi} murid belum diisi._` : ''}`
   : metrics.belumDiisi > 0
   ? `_Catatan: Masih ada ${metrics.belumDiisi} murid belum diisi presensinya._`
   : '✅ *Semua Murid Hadir Lengkap (100%)*'

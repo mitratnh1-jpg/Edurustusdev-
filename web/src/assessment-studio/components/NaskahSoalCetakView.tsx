@@ -1,3 +1,4 @@
+import { jawabanKategori } from '../utils/kunciSoal';
 import React, { useState } from 'react';
 import { teksKelasSemester } from '../utils/jenjang';
 import { getTempatTanggal } from '../utils/tempatTanggal';
@@ -292,9 +293,9 @@ export const NaskahSoalCetakView: React.FC<NaskahSoalCetakViewProps> = ({
                                 { no: 2, text: item.pilihanB },
                                 { no: 3, text: item.pilihanC },
                               ].map(({ no, text }, idx) => {
-                                const parts = item.kunci.split(',').map(p => p.trim());
-                                const answer = parts[idx] || 'Benar';
-                                const isLabel1 = answer.toLowerCase().includes('benar') || answer.toLowerCase().includes('sesuai') || answer.toLowerCase() === 'b' || answer.toLowerCase() === 'ya';
+                                const jawab = jawabanKategori(item)[idx];
+                                const isLabel1 = jawab === 1;
+                                const isLabel2 = jawab === 2;
 
                                 return (
                                   <tr key={no} className="hover:bg-slate-50">
@@ -303,8 +304,8 @@ export const NaskahSoalCetakView: React.FC<NaskahSoalCetakViewProps> = ({
                                     <td className={`p-1.5 border border-slate-900 text-center ${mode === 'guru' && isLabel1 ? 'bg-emerald-100 font-bold text-emerald-900' : ''}`}>
                                       {mode === 'guru' ? (isLabel1 ? '●' : '○') : '[   ]'}
                                     </td>
-                                    <td className={`p-1.5 border border-slate-900 text-center ${mode === 'guru' && !isLabel1 ? 'bg-rose-100 font-bold text-rose-900' : ''}`}>
-                                      {mode === 'guru' ? (!isLabel1 ? '●' : '○') : '[   ]'}
+                                    <td className={`p-1.5 border border-slate-900 text-center ${mode === 'guru' && isLabel2 ? 'bg-rose-100 font-bold text-rose-900' : ''}`}>
+                                      {mode === 'guru' ? (isLabel2 ? '●' : '○') : '[   ]'}
                                     </td>
                                   </tr>
                                 );

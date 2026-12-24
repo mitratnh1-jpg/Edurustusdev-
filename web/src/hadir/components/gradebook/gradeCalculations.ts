@@ -1,4 +1,5 @@
 import { GradeRecord, Student } from '../../types';
+import { hitungNilai } from '../../utils/nilaiAkhir';
 import { lebarKolom, type Sel, type SheetExcel } from '../../utils/unduhExcel';
 
 /** Predikat Kurikulum Merdeka berdasarkan nilai akhir & KKM. */
@@ -22,24 +23,11 @@ kkm: number
 
   classStudents.forEach((s) => {
     const g = gradesMap.get(s.id);
-    const validFormatif = (g?.formatif || [])
-      .slice(0, formatifColumns)
-      .filter((v): v is number => v !== null && !isNaN(v));
-
-    if (validFormatif.length > 0 || g?.sts !== null || g?.sas !== null) {
-      studentsWithScores++;
-      const formatifAvg = validFormatif.length > 0
-        ? validFormatif.reduce((a, b) => a + b, 0) / validFormatif.length
-        : 0;
-      const sts = g?.sts ?? formatifAvg;
-      const sas = g?.sas ?? formatifAvg;
-      const finalScore = Math.round((formatifAvg * 0.5) + (sts * 0.25) + (sas * 0.25));
-
-      totalScoreSum += finalScore;
-      if (finalScore >= kkm) {
-        tuntasCount++;
-      }
-    }
+    const hasil = hitungNilai(g, formatifColumns);
+    if (!hasil) return;
+    studentsWithScores++;
+    totalScoreSum += hasil.akhir;
+    if (hasil.akhir >= kkm) tuntasCount++;
   });
 
   const classAverage = studentsWithScores > 0 ? (totalScoreSum / studentsWithScores).toFixed(1) : '0';
@@ -69,16 +57,20 @@ export function buildGradesSheets(
 
   filteredStudents.forEach((s, idx) => {
     const g = gradesMap.get(s.id);
-    const validFormatif = (g?.formatif || []).slice(0, formatifColumns).map(v => v ?? '');
-    const angka = validFormatif.filter(v => typeof v === 'number') as number[];
-    const fAvg = angka.reduce((a, b) => a + b, 0) / (angka.length || 1);
-    const sts = g?.sts ?? fAvg;
-    const sas = g?.sas ?? fAvg;
-    const finalScore = Math.round((fAvg * 0.5) + (sts * 0.25) + (sas * 0.25));
-    const pred = getPredikat(finalScore, kkm);
-    const kolomTp: Sel[] = Array.from({ length: formatifColumns }, (_, i) => validFormatif[i] ?? '');
+    const hasil = hitungNilai(g, formatifColumns);
+    const kolomTp: Sel[] = Array.from({ length: formatifColumns }, (_, i) => g?.formatif?.[i] ?? '');
 
-    baris.push([idx + 1, s.nisn || '', s.nama, ...kolomTp, g?.sts ?? '', g?.sas ?? '', finalScore, pred.letter, g?.deskripsi || '']);
+    baris.push([
+      idx + 1,
+      s.nisn || '',
+      s.nama,
+      ...kolomTp,
+      g?.sts ?? '',
+      g?.sas ?? '',
+      hasil ? hasil.akhir : '-',
+      hasil ? getPredikat(hasil.akhir, kkm).letter : '-',
+      g?.deskripsi || '',
+    ]);
   });
 
   return [{ nama: 'Nilai', baris, lebar: lebarKolom(baris) }];

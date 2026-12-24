@@ -1,26 +1,25 @@
 import { getSupabase } from '../lib/supabase';
+import { ambilSemua } from './semuaBaris';
 import { AttendanceSession, AttendanceRecord, AttendanceStatus } from '../types';
 
 const SESSION_COLUMNS =
   'id,class_id,pertemuan_ke,tanggal,mapel,jam_pelajaran,materi,kegiatan,catatan_kegiatan,created_at';
 const RECORD_COLUMNS = 'id,session_id,student_id,status,keterangan,updated_at';
 const BATCH_CHUNK_SIZE = 200;
+const HAPUS_PER_KIRIM = 50;
 
 export async function fetchAttendanceSessions(
   userId: string,
   classId?: string
 ): Promise<AttendanceSession[]> {
   const supabase = getSupabase();
-  let query = supabase.from('attendance_sessions').select(SESSION_COLUMNS).eq('user_id', userId);
-  if (classId) query = query.eq('class_id', classId);
-  const { data, error } = await query.order('pertemuan_ke', { ascending: true });
+  const data = await ambilSemua((dari, sampai) => {
+    let query = supabase.from('attendance_sessions').select(SESSION_COLUMNS).eq('user_id', userId);
+    if (classId) query = query.eq('class_id', classId);
+    return query.order('pertemuan_ke', { ascending: true }).order('id').range(dari, sampai);
+  }, 'Gagal memuat sesi presensi.');
 
-  if (error) {
-    console.error('[attendanceService] fetchAttendanceSessions error:', error);
-    throw new Error(error.message || 'Gagal memuat sesi presensi.');
-  }
-
-  return (data || []).map((row) => {
+  return data.map((row) => {
     let materi = row.materi || '';
     let kegiatan = row.kegiatan || '';
     if (!materi && row.catatan_kegiatan) {
@@ -54,27 +53,19 @@ export async function fetchAttendanceSessions(
 
 // Batas aman: URL PostgREST tidak membengkak dan tiap request di bawah limit 1000 baris.
 const RECORD_SESSION_CHUNK = 20;
-const RECORD_PAGE_SIZE = 1000;
 
 async function fetchRecordRows(sessionIds: string[]) {
   const supabase = getSupabase();
-  const rows: any[] = [];
-  for (let from = 0; ; from += RECORD_PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from('attendance_records')
-      .select(RECORD_COLUMNS)
-      .in('session_id', sessionIds)
-      .order('id', { ascending: true })
-      .range(from, from + RECORD_PAGE_SIZE - 1);
-
-    if (error) {
-      console.error('[attendanceService] fetchAttendanceRecords error:', error);
-      throw new Error(error.message || 'Gagal memuat data presensi.');
-    }
-    rows.push(...(data || []));
-    if (!data || data.length < RECORD_PAGE_SIZE) break;
-  }
-  return rows;
+  return ambilSemua(
+    (dari, sampai) =>
+      supabase
+        .from('attendance_records')
+        .select(RECORD_COLUMNS)
+        .in('session_id', sessionIds)
+        .order('id', { ascending: true })
+        .range(dari, sampai),
+    'Gagal memuat data presensi.'
+  );
 }
 
 /**
@@ -175,6 +166,22 @@ export async function updateAttendanceSession(session: AttendanceSession): Promi
     console.error('[attendanceService] updateAttendanceSession error:', error);
     if (error?.code === 'P0001') throw new Error(error.message);
     return false;
+  }
+  return true;
+}
+
+export async function deleteAttendanceRecords(sessionId: string, studentIds: string[]): Promise<boolean> {
+  const supabase = getSupabase();
+  for (let i = 0; i < studentIds.length; i += HAPUS_PER_KIRIM) {
+    const { error } = await supabase
+      .from('attendance_records')
+      .delete()
+      .eq('session_id', sessionId)
+      .in('student_id', studentIds.slice(i, i + HAPUS_PER_KIRIM));
+    if (error) {
+      console.error('[attendanceService] deleteAttendanceRecords error:', error);
+      return false;
+    }
   }
   return true;
 }

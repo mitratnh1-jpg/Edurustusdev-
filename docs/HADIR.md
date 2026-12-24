@@ -145,3 +145,16 @@ Integrasi:
 - **Jurnal:** formulir jurnal baru memilih kelas yang sedang atau akan diajar hari ini, lalu mengisi mapel dan jam dengan cara yang sama.
 - **Beranda akun:** kartu Jadwal hari ini. Tombolnya menyimpan penanda `edu.jadwal.mulai` di `sessionStorage`, lalu membuka Hadir, di ruang kerja atau di `/tools/hadir/`. Hadir memakai penanda itu sekali. `?jadwal=<id>` atau `?tab=jadwal` di URL Hadir juga bisa dipakai.
 - **Studio:** bila guru sudah masuk, kolom teks berlabel mata pelajaran atau kelas mendapat daftar saran dari jadwal. Saran ini hanya bantuan ketik dan tidak mengubah data studio.
+
+## Aturan nilai dan rekap (23 Desember 2026)
+
+- **Satu rumus** untuk layar, cetak, dan Excel: `web/src/hadir/utils/nilaiAkhir.ts`. Nilai akhir = rata-rata formatif 50%, STS 25%, SAS 25%.
+- **Kosong berarti belum dinilai, 0 berarti nol.** Bagian yang kosong tidak dihitung nol: nilainya memakai rata-rata bagian yang sudah ada. Murid tanpa satu pun nilai tampil sebagai belum dinilai. Akibatnya nilai akhir sebagian murid bisa berbeda dari versi sebelumnya.
+- **Isian** STS, SAS, dan formatif dibatasi 0 sampai 100, menerima koma, dan tersimpan saat halaman ditutup.
+- **Daftar panjang** dibaca berhalaman (`services/semuaBaris.ts`), sehingga kelas dengan lebih dari 1.000 catatan presensi tampil lengkap.
+- **Rekap** hanya menghitung pertemuan dalam periode yang dipilih (`utils/periodeRekap.ts`).
+- **Belum diabsen bukan Hadir.** Pesan WhatsApp dan laporan menyebut murid yang belum diabsen apa adanya. Tombol "Semua Hadir" tidak menimpa Sakit, Izin, dan Alpa tanpa konfirmasi.
+- **Ganti Seluruh Murid** mencocokkan murid lama (`utils/imporMurid.ts`), menyebut jumlah murid, presensi, dan nilai yang akan hilang, dan baru menghapus setelah konfirmasi. Murid yang cocok tetap membawa presensi dan nilainya.
+- **Hapus kelas dan transaksi kas** menampilkan akibatnya sebelum dijalankan.
+- Data contoh memakai nama rekaan.
+- Uji: `npm run test:hadir` dan `npm run test:hadir:e2e`.

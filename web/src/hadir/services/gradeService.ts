@@ -1,18 +1,16 @@
 import { getSupabase } from '../lib/supabase';
+import { ambilSemua } from './semuaBaris';
 import { GradeRecord } from '../types';
 
 export async function fetchGrades(userId: string, classId?: string): Promise<GradeRecord[]> {
   const supabase = getSupabase();
-  let query = supabase.from('grades').select('*').eq('user_id', userId);
-  if (classId) query = query.eq('class_id', classId);
-  const { data, error } = await query;
+  const data = await ambilSemua((dari, sampai) => {
+    let query = supabase.from('grades').select('*').eq('user_id', userId);
+    if (classId) query = query.eq('class_id', classId);
+    return query.order('id').range(dari, sampai);
+  }, 'Gagal memuat data nilai.');
 
-  if (error) {
-    console.error('[gradeService] fetchGrades error:', error);
-    throw new Error(error.message || 'Gagal memuat data nilai.');
-  }
-
-  return (data || []).map((row) => ({
+  return data.map((row) => ({
     id: row.id,
     classId: row.class_id,
     studentId: row.student_id,

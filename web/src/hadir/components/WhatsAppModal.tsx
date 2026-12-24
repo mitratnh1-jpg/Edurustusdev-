@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import {
   MessageCircle,
   ExternalLink,
@@ -8,6 +8,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Student, AttendanceSession, AttendanceRecord, ClassRoom, TeacherProfile } from '../types';
+import { tglPanjang } from '../../lib/tanggal';
 
 interface WhatsAppModalProps {
   isOpen: boolean;
@@ -35,6 +36,12 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
   const [activeTab, setActiveTab] = useState<'group' | 'japri'>(targetStudent ? 'japri' : 'group');
   const [selectedStudentId, setSelectedStudentId] = useState<string>(targetStudent?.id || students[0]?.id || '');
 
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    setActiveTab(targetStudent ? 'japri' : 'group');
+    setSelectedStudentId(targetStudent?.id || '');
+  }, [isOpen, targetStudent?.id]);
+
   if (!isOpen || !activeClass || !activeSession) return null;
 
   const recordsMap = new Map<string, AttendanceRecord>();
@@ -49,12 +56,14 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
     let izin = 0;
     let alpa = 0;
     let dispen = 0;
+    let belum = 0;
     const absentees: string[] = [];
 
     students.forEach((s) => {
       const rec = recordsMap.get(s.id);
-      const st = rec?.status || 'H';
-      if (st === 'H') hadir++;
+      const st = rec?.status;
+      if (!st) belum++;
+      else if (st === 'H') hadir++;
       else if (st === 'S') {
         sakit++;
         absentees.push(`• ${s.nama}: [Sakit]${rec?.keterangan ? ` (${rec.keterangan})` : ''}`);
@@ -75,7 +84,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
 
     return `*LAPORAN PRESENSI KELAS ${activeClass.nama}*
 🏫 *${schoolName}*
-📅 Tanggal: ${new Date(activeSession.tanggal).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+📅 Tanggal: ${tglPanjang(activeSession.tanggal, true)}
 ⏰ Pertemuan: Ke-${activeSession.pertemuanKe} (${activeSession.mapel})
 ━━━━━━━━━━━━━━━━━━
 📊 *Ringkasan Kehadiran:*
@@ -84,9 +93,9 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
 • Sakit (S): ${sakit}
 • Izin (I): ${izin}
 • Alpa (A): ${alpa}
-• Dispen (D): ${dispen}
+• Dispen (D): ${dispen}${belum > 0 ? `\n• Belum diisi: ${belum}` : ''}
 
-${absentees.length > 0 ? `*Daftar Murid Tidak Hadir:*\n${absentees.join('\n')}` : '✅ *Alhamdulillah seluruh murid hadir 100% hari ini.*'}
+${absentees.length > 0 ? `*Daftar Murid Tidak Hadir:*\n${absentees.join('\n')}` : belum > 0 ? `_Presensi ${belum} murid belum diisi._` : '✅ *Alhamdulillah seluruh murid hadir 100% hari ini.*'}
 
 ━━━━━━━━━━━━━━━━━━
 _Laporan otomatis via Sistem Informasi Kurikulum Merdeka @hndx07 (Rutusdev Edu)._
@@ -97,10 +106,16 @@ Salam hangat,
   // Build personal parent message
   const currentStudent = students.find((s) => s.id === selectedStudentId) || students[0];
   const currentRecord = currentStudent ? recordsMap.get(currentStudent.id) : undefined;
-  const currentStatus = currentRecord?.status || 'H';
+  const currentStatus = currentRecord?.status;
+  const belumDiisi = students.filter((s) => !recordsMap.get(s.id)?.status).length;
+  const tahan =
+    activeTab === 'japri'
+      ? !currentStudent || !currentStatus
+      : students.length === 0 || belumDiisi === students.length;
 
   const generateJapriMessage = () => {
     if (!currentStudent) return '';
+    if (!currentStatus) return `Presensi ${currentStudent.nama} pada pertemuan ini belum diisi. Isi dulu H, S, I, A, atau D di tab Presensi, lalu kirim pesannya.`;
 
     let statusText = 'Hadir';
     let detailAdvice = 'mengikuti pembelajaran di kelas dengan baik dan tepat waktu.';
@@ -123,7 +138,7 @@ Yth. Bapak/Ibu Orang Tua / Wali dari ananda *${currentStudent.nama}*,
 
 Kami dari ${schoolName} ingin menginformasikan rekap kehadiran ananda pada hari ini:
 
-• *Tanggal:* ${new Date(activeSession.tanggal).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+• *Tanggal:* ${tglPanjang(activeSession.tanggal, true)}
 • *Kelas:* ${activeClass.nama}
 • *Mata Pelajaran:* ${activeSession.mapel}
 • *Status Kehadiran:* *[${statusText}]*
@@ -139,6 +154,7 @@ ${schoolName}`;
   const currentMessage = activeTab === 'group' ? generateGroupMessage() : generateJapriMessage();
 
   const handleSendWA = () => {
+    if (tahan) return;
     const phone = activeTab === 'japri' && currentStudent?.kontakOrtu ? currentStudent.kontakOrtu : '';
     const cleanPhone = phone.replace(/[^0-9]/g, '');
     const url = cleanPhone
@@ -215,13 +231,13 @@ ${schoolName}`;
                 Pilih Murid Penerima Pesan:
               </label>
               <select
-                value={selectedStudentId}
+                value={currentStudent?.id || ''}
                 onChange={(e) => setSelectedStudentId(e.target.value)}
                 className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-white text-xs font-bold text-slate-900 focus:outline-none"
               >
                 {students.map((s) => {
                   const rec = recordsMap.get(s.id);
-                  const st = rec?.status || 'H';
+                  const st = rec?.status || 'belum diisi';
                   return (
                     <option key={s.id} value={s.id}>
                       {s.noUrut}. {s.nama} [Status: {st}] {s.kontakOrtu ? `(${s.kontakOrtu})` : ''}
@@ -246,13 +262,18 @@ ${schoolName}`;
         {/* Footer Actions */}
         <div className="p-4 bg-[#f4f1ee] border-t border-[#e5e0da] flex items-center justify-between gap-3">
           <p className="text-[11px] text-slate-600 font-medium">
-            WhatsApp terbuka dengan pesan siap kirim.
+            {tahan
+              ? 'Presensi belum diisi, jadi pesan belum bisa dikirim.'
+              : activeTab === 'group' && belumDiisi > 0
+                ? `${belumDiisi} murid belum diisi. Jumlahnya ikut tertulis di pesan.`
+                : 'WhatsApp terbuka dengan pesan siap kirim.'}
           </p>
           <div className="flex items-center gap-2">
             <button
               onClick={handleSendWA}
+              disabled={tahan}
               type="button"
-              className="px-4 py-2.5 rounded-2xl bg-[#16a34a] hover:bg-[#15803d] text-sm font-bold text-white flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-2xl bg-[#16a34a] hover:bg-[#15803d] text-sm font-bold text-white flex items-center gap-1.5 cursor-pointer disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Kirim WA</span>

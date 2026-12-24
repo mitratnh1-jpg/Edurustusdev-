@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { api, appByPath, APPS, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
+import { api, appByPath, APPS, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, rapikanMe, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
 import { FreeList, Hub } from './Hub';
 import { CartView, useCart } from './Cart';
 import { Frame, MenuAkun, Ruang, type MenuNav } from './Ruang';
@@ -83,7 +83,7 @@ export default function App() {
     setErr('');
     try {
       const [m, c] = await Promise.all([rpc<Me>('edu_me'), api('me' + (fresh ? '?fresh=1' : '')).then(r => r.json() as Promise<Cloud>).catch(() => null)]);
-      setMe(m); setCloud(c); saveHint(m.entitlement);
+      setMe(rapikanMe(m)); setCloud(c); saveHint(m.entitlement);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   }, []);
   useEffect(() => { if (session) reload(); else { setMe(null); setCloud(null); } }, [session?.user.id, reload]);

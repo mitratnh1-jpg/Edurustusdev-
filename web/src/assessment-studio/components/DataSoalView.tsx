@@ -1,3 +1,4 @@
+import { jawabanKategori } from '../utils/kunciSoal';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ActiveTab, DataSoalItem, TipePilihanGanda } from '../types';
@@ -196,14 +197,16 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
 
   // Helper for updating Kategori statement key (index 0, 1, 2)
   const updateKategoriKey = (statementIndex: number, value: string) => {
-    let parts = (editBuffer.kunci || 'Benar, Benar, Benar')
-      .split(',')
-      .map(p => p.trim());
-    
-    while (parts.length < 3) parts.push('Benar');
+    const parts = kunciKategori(editBuffer.kategoriLabel1 || 'Benar', editBuffer.kategoriLabel2 || 'Salah');
     parts[statementIndex] = value;
     setEditBuffer({ ...editBuffer, kunci: parts.join(', ') });
   };
+
+  const kunciKategori = (label1: string, label2: string) =>
+    jawabanKategori({ kunci: editBuffer.kunci || '', kategoriLabel1: editBuffer.kategoriLabel1, kategoriLabel2: editBuffer.kategoriLabel2 }).map((j) => (j === 2 ? label2 : label1));
+
+  const gantiLabel = (label1: string, label2: string) =>
+    setEditBuffer({ ...editBuffer, kategoriLabel1: label1, kategoriLabel2: label2, kunci: kunciKategori(label1 || 'Benar', label2 || 'Salah').join(', ') });
 
   // Gambar dari perangkat: diperkecil lalu disimpan di browser sebagai data URL
   const handleUploadGambar = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -480,14 +483,14 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
                     <input
                       type="text"
                       value={editBuffer.kategoriLabel1 || 'Benar'}
-                      onChange={(e) => setEditBuffer({ ...editBuffer, kategoriLabel1: e.target.value })}
+                      onChange={(e) => gantiLabel(e.target.value, editBuffer.kategoriLabel2 || 'Salah')}
                       className="w-16 p-1 text-center bg-white border border-emerald-300 rounded font-bold text-emerald-800"
                     />
                     <span>/</span>
                     <input
                       type="text"
                       value={editBuffer.kategoriLabel2 || 'Salah'}
-                      onChange={(e) => setEditBuffer({ ...editBuffer, kategoriLabel2: e.target.value })}
+                      onChange={(e) => gantiLabel(editBuffer.kategoriLabel1 || 'Benar', e.target.value)}
                       className="w-16 p-1 text-center bg-white border border-emerald-300 rounded font-bold text-rose-800"
                     />
                   </div>
@@ -498,10 +501,9 @@ export const DataSoalView: React.FC<DataSoalViewProps> = ({ soalList, onUpdateSo
                   { idx: 1, field: 'pilihanB', label: 'Pernyataan 2' },
                   { idx: 2, field: 'pilihanC', label: 'Pernyataan 3' },
                 ].map(({ idx, field, label }) => {
-                  const currentParts = (editBuffer.kunci || 'Benar, Benar, Benar').split(',').map(p => p.trim());
-                  const currentVal = currentParts[idx] || editBuffer.kategoriLabel1 || 'Benar';
                   const label1 = editBuffer.kategoriLabel1 || 'Benar';
                   const label2 = editBuffer.kategoriLabel2 || 'Salah';
+                  const currentVal = kunciKategori(label1, label2)[idx];
 
                   return (
                     <div key={idx} className="flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-lg border border-emerald-100">

@@ -5,7 +5,7 @@ import { Icon } from './icons';
 
 type Alert = { level: 'ok' | 'warn' | 'crit'; area: string; text: string };
 type D1 = { size_bytes: number; limit_bytes: number; pct: number | null; attempts: number; attempts_24h: number; attempts_open: number; game_sessions: number; game_sessions_24h: number; rooms_active: number; link_sessions_24h: number; docs: number; docs_inline: number; pages: number };
-type Db = { configured: boolean; error?: string; db_bytes?: number; connections?: number; max_connections?: number; longest_query_s?: number; cache_hit?: number | null; deadlocks?: number; users_total?: number; signups_24h?: number; tables?: { name: string; bytes: number; rows: number }[] };
+type Db = { configured: boolean; error?: string; db_bytes?: number; limit_bytes?: number; connections?: number; max_connections?: number; longest_query_s?: number; cache_hit?: number | null; deadlocks?: number; users_total?: number; signups_24h?: number; tables?: { name: string; bytes: number; rows: number }[] };
 type Cf = { configured: boolean; cached?: boolean; workers?: { requests?: number; errors?: number; subrequests?: number; cpu_p99_us?: number }; d1?: { read_queries?: number; write_queries?: number; rows_read?: number; rows_written?: number }; d1_size_bytes?: number | null; r2?: { objects: number; bytes: number }; errors?: string[] };
 type Health = { checked_at: string; level: 'ok' | 'warn' | 'crit'; alerts: Alert[]; d1: D1; database: Db; cloudflare: Cf };
 
@@ -23,12 +23,12 @@ export function EduHealth() {
   const d1Size = h.cloudflare.d1_size_bytes || h.d1.size_bytes, db = h.database, cf = h.cloudflare;
   const k: [string, string, string, boolean][] = [
     ['Status', LEVEL[h.level], `diperiksa ${fmt(h.checked_at)}`, h.level !== 'ok'],
-    ['D1 terpakai', size(d1Size), d1Size ? `${pc(d1Size, h.d1.limit_bytes)} dari batas 10 GB` : 'ukuran belum terbaca', d1Size / h.d1.limit_bytes >= 0.7],
+    ['D1 terpakai', size(d1Size), d1Size ? `${pc(d1Size, h.d1.limit_bytes)} dari batas ${size(h.d1.limit_bytes)}` : 'ukuran belum terbaca', d1Size / h.d1.limit_bytes >= 0.7],
     ['Aktivitas murid 24 jam', num(h.d1.attempts_24h + h.d1.game_sessions_24h + h.d1.link_sessions_24h), `${num(h.d1.attempts_24h)} kuis/lembar · ${num(h.d1.game_sessions_24h + h.d1.link_sessions_24h)} sesi game · ${num(h.d1.rooms_active)} ruang aktif`, false],
     ['Kuis dimulai belum dikirim', num(h.d1.attempts_open), 'pengerjaan yang masih berjalan', h.d1.attempts_open > 5000],
   ];
   if (db.configured && !db.error) k.push(
-    ['Database cloud', size(db.db_bytes), `${num(db.users_total)} akun · ${num(db.signups_24h)} baru 24 jam`, false],
+    ['Database cloud', size(db.db_bytes), `${db.limit_bytes ? `${pc(db.db_bytes || 0, db.limit_bytes)} dari batas ${size(db.limit_bytes)} · ` : ''}${num(db.users_total)} akun · ${num(db.signups_24h)} baru 24 jam`, !!db.limit_bytes && (db.db_bytes || 0) / db.limit_bytes >= 0.7],
     ['Koneksi database cloud', `${num(db.connections)} / ${num(db.max_connections)}`, `kueri terlama ${num(db.longest_query_s)} detik · cache ${db.cache_hit == null ? '—' : (db.cache_hit * 100).toFixed(1).replace('.', ',') + '%'}`, !!db.max_connections && (db.connections || 0) / db.max_connections >= 0.8],
   );
   if (cf.configured && cf.workers) k.push(

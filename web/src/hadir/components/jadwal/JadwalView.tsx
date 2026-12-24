@@ -137,7 +137,7 @@ export const JadwalView: React.FC<Props> = ({ jadwal, isLoading, error, classes,
 
       <Suspense fallback={null}>
         {form && <JadwalForm awal={form === 'baru' ? null : form} classes={classes} mapelBawaan={mapelBawaan} sibuk={sibuk} onClose={() => setForm(null)} onSimpan={onSimpan} />}
-        {tempel && <JadwalTempel classes={classes} jumlahSekarang={jadwal.length} mapelBawaan={mapelBawaan} sibuk={sibuk} onClose={() => setTempel(false)} onSimpan={onTambahBanyak} />}
+        {tempel && <JadwalTempel classes={classes} jadwal={jadwal} mapelBawaan={mapelBawaan} sibuk={sibuk} onClose={() => setTempel(false)} onSimpan={onTambahBanyak} />}
       </Suspense>
     </div>
   );

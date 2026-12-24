@@ -1,6 +1,6 @@
 // API admin (/api/admin/*). Setiap permintaan: JWT Cloudflare Access diverifikasi di Worker (fail-closed) → otorisasi peran → validasi → D1/R2.
 import { verifyAccessRequest } from './access';
-import { type Env, type Row, json, uuid, nowIso, clip, likeEsc, originOf, clientIp, isLocal, pageNum } from './util';
+import { type Env, type Row, json, uuid, nowIso, clip, originOf, clientIp, isLocal, pageNum } from './util';
 import { ENT, ENTITIES, SETTINGS, STATUSES, EDITOR_STATUSES, type Entity, type Field } from '../shared/entities';
 import { SLUG_RE, MEDIA_KEY_RE } from '../shared/md';
 import { uploadMedia, mediaInUse } from './media';
@@ -194,12 +194,12 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
 
   if (a === 'media') {
     if (method === 'GET' && !b) {
-      const page = (pageNum(q.get('page')) ?? 1), s = clip(q.get('q'), 80), like = '%' + likeEsc(s) + '%';
+      const page = (pageNum(q.get('page')) ?? 1), s = clip(q.get('q'), 80);
       const own = user.role === 'admin' ? '' : "access_level = 'public'";
-      const where = s ? `WHERE (object_key LIKE ?1 ESCAPE '\\' OR alt_text LIKE ?1 ESCAPE '\\')${own ? ' AND ' + own : ''}` : own ? `WHERE ${own}` : '';
-      const stm = (sql: string) => (s ? env.DB.prepare(sql).bind(like) : env.DB.prepare(sql));
+      const where = s ? `WHERE (instr(lower(object_key), lower(?1)) > 0 OR instr(lower(alt_text), lower(?1)) > 0)${own ? ' AND ' + own : ''}` : own ? `WHERE ${own}` : '';
+      const stm = (sql: string) => (s ? env.DB.prepare(sql).bind(s) : env.DB.prepare(sql));
       const [rows, tot] = await Promise.all([
-        env.DB.prepare(`SELECT * FROM media ${where} ORDER BY created_at DESC LIMIT ${PER} OFFSET ${(page - 1) * PER}`).bind(...(s ? [like] : [])).all<Row>(),
+        env.DB.prepare(`SELECT * FROM media ${where} ORDER BY created_at DESC LIMIT ${PER} OFFSET ${(page - 1) * PER}`).bind(...(s ? [s] : [])).all<Row>(),
         stm(`SELECT COUNT(*) AS n FROM media ${where}`).first<Row>()]);
       return json({ rows: rows.results || [], total: tot?.n ?? 0, page, per: PER });
     }
@@ -242,9 +242,9 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     }
     const page = (pageNum(q.get('page')) ?? 1), s = clip(q.get('q'), 80), st = q.get('status') || '';
     const conds: string[] = [], args: unknown[] = [];
-    if (s) { conds.push(`${ent.nameCol} LIKE ? ESCAPE '\\'`); args.push('%' + likeEsc(s) + '%'); }
+    if (s) { conds.push(`instr(lower(${ent.nameCol}), lower(?)) > 0`); args.push(s); }
     if (st && (ent.content || ent.table === 'prompts') && (STATUSES as readonly string[]).includes(st)) { conds.push('status = ?'); args.push(st); }
-    const w = conds.length ? 'WHERE ' + conds.join(' AND ') : '', order = ent.inbox ? 'created_at DESC' : hasUpd ? 'updated_at DESC' : `${ent.nameCol === 'name' && ent.table !== 'admin_users' ? 'name' : pk}`;
+    const w = conds.length ? 'WHERE ' + conds.join(' AND ') : '', order = ent.inbox ? 'created_at DESC' : hasUpd ? 'updated_at DESC' : ent.nameCol === 'name' ? 'name' : pk;
     const [rows, tot] = await Promise.all([
       env.DB.prepare(`SELECT ${pk} AS id, ${ent.cols.join(', ')} FROM ${ent.table} ${w} ORDER BY ${order} LIMIT ${PER} OFFSET ${(page - 1) * PER}`).bind(...args).all<Row>(),
       env.DB.prepare(`SELECT COUNT(*) AS n FROM ${ent.table} ${w}`).bind(...args).first<Row>()]);

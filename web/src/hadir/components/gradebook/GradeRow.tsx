@@ -1,6 +1,8 @@
 import React from 'react';
 import { GradeRecord, Student } from '../../types';
 import { getPredikat } from './gradeCalculations';
+import { KolomDeskripsi, KolomNilai } from './KolomIsian';
+import { hitungNilai } from '../../utils/nilaiAkhir';
 
 interface GradeRowProps {
   student: Student;
@@ -23,24 +25,13 @@ export const GradeRow = React.memo(function GradeRow({
   const g = grade;
   const formatifArr = g?.formatif || Array(formatifColumns).fill(null);
 
-  // Calculations
-  const validFormatif = formatifArr.slice(0, formatifColumns).filter((v): v is number => v !== null && !isNaN(v));
-  const formatifAvg = validFormatif.length > 0
-    ? validFormatif.reduce((a, b) => a + b, 0) / validFormatif.length
-    : 0;
-  const sts = g?.sts ?? (validFormatif.length > 0 ? formatifAvg : null);
-  const sas = g?.sas ?? (validFormatif.length > 0 ? formatifAvg : null);
-
-  const hasAnyScore = validFormatif.length > 0 || sts !== null || sas !== null;
-  const totalSum = hasAnyScore ? Math.round(((sts || 0) + (sas || 0)) / 2) : '-';
-  const finalGrade = hasAnyScore
-    ? Math.round((formatifAvg * 0.5) + ((sts || formatifAvg) * 0.25) + ((sas || formatifAvg) * 0.25))
-    : null;
+  const hasil = hitungNilai(g, formatifColumns);
+  const totalSum = hasil ? hasil.jumlahSumatif : '-';
+  const finalGrade = hasil ? hasil.akhir : null;
 
   const predikat = finalGrade !== null ? getPredikat(finalGrade, kkm) : null;
 
-  const handleFormatifChange = (tpIndex: number, valStr: string) => {
-    const val = valStr === '' ? null : Math.min(100, Math.max(0, Number(valStr)));
+  const handleFormatifChange = (tpIndex: number, val: number | null) => {
     const newFormatif = [...(g?.formatif || Array(formatifColumns).fill(null))];
     newFormatif[tpIndex] = val;
     onUpdateGrade(student.id, { formatif: newFormatif, updatedAt: new Date().toISOString() });
@@ -63,14 +54,11 @@ export const GradeRow = React.memo(function GradeRow({
           const val = formatifArr[tpIdx];
           return (
             <td key={tpIdx} className="py-2 px-1 text-center border-l border-slate-200">
-              <input
-                type="number"
-                min="0"
-                max="100"
-                placeholder="-"
-                value={val !== null && val !== undefined ? val : ''}
-                onChange={(e) => handleFormatifChange(tpIdx, e.target.value)}
-                className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none transition-all"
+              <KolomNilai
+                nilai={val}
+                label={`Formatif ${tpIdx + 1}, ${student.nama}`}
+                onSimpan={(v) => handleFormatifChange(tpIdx, v)}
+                className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white transition-all"
               />
             </td>
           );
@@ -78,33 +66,21 @@ export const GradeRow = React.memo(function GradeRow({
 
         {/* STS */}
         <td className="py-2 px-1 text-center border-l border-[#e5e0da] bg-[#fef9c3]/30">
-          <input
-            type="number"
-            min="0"
-            max="100"
-            placeholder="-"
-            value={g?.sts !== null && g?.sts !== undefined ? g.sts : ''}
-            onChange={(e) => {
-              const val = e.target.value === '' ? null : Number(e.target.value);
-              onUpdateGrade(student.id, { sts: val, updatedAt: new Date().toISOString() });
-            }}
-            className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-white focus:outline-none "
+          <KolomNilai
+            nilai={g?.sts}
+            label={`STS, ${student.nama}`}
+            onSimpan={(v) => onUpdateGrade(student.id, { sts: v, updatedAt: new Date().toISOString() })}
+            className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-white"
           />
         </td>
 
         {/* SAS */}
         <td className="py-2 px-1 text-center border-l border-[#e5e0da] bg-[#fef9c3]/30">
-          <input
-            type="number"
-            min="0"
-            max="100"
-            placeholder="-"
-            value={g?.sas !== null && g?.sas !== undefined ? g.sas : ''}
-            onChange={(e) => {
-              const val = e.target.value === '' ? null : Number(e.target.value);
-              onUpdateGrade(student.id, { sas: val, updatedAt: new Date().toISOString() });
-            }}
-            className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-white focus:outline-none "
+          <KolomNilai
+            nilai={g?.sas}
+            label={`SAS, ${student.nama}`}
+            onSimpan={(v) => onUpdateGrade(student.id, { sas: v, updatedAt: new Date().toISOString() })}
+            className="w-12 py-1 text-center font-mono font-bold text-xs rounded-xl border border-[#e5e0da] bg-white"
           />
         </td>
 
@@ -132,12 +108,11 @@ export const GradeRow = React.memo(function GradeRow({
 
         {/* CATATAN CAPAIAN KOMPETENSI */}
         <td className="py-2 px-4 border-l border-[#e5e0da]">
-          <textarea
-            rows={2}
-            placeholder="Deskripsi pencapaian kompetensi murid..."
-            value={g?.deskripsi || ''}
-            onChange={(e) => onUpdateGrade(student.id, { deskripsi: e.target.value })}
-            className="w-full text-[11px] p-2 rounded-xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none resize-none text-slate-900 font-medium leading-tight"
+          <KolomDeskripsi
+            nilai={g?.deskripsi || ''}
+            label={`Catatan capaian, ${student.nama}`}
+            onSimpan={(deskripsi) => onUpdateGrade(student.id, { deskripsi })}
+            className="w-full text-[11px] p-2 rounded-xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white resize-none text-slate-900 font-medium leading-tight"
           />
         </td>
       </tr>

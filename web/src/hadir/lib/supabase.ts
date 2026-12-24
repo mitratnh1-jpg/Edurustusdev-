@@ -1,6 +1,18 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getStoredSupabaseConfig } from '../services/supabaseService';
 
+const BATAS_KEEPALIVE = 12_000;
+let ditutup = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => { ditutup = true; setTimeout(() => { ditutup = false; }, 3000); }, true);
+  window.addEventListener('pagehide', () => { ditutup = true; }, true);
+  window.addEventListener('pageshow', () => { ditutup = false; });
+}
+const ambil: typeof fetch = (url, opsi) =>
+  typeof opsi?.body === 'string' && opsi.body.length < BATAS_KEEPALIVE && (ditutup || document.visibilityState === 'hidden')
+    ? fetch(url, { ...opsi, keepalive: true }).catch(() => fetch(url, opsi))
+    : fetch(url, opsi);
+
 let cachedClient: SupabaseClient | null = null;
 let cachedConfigKey = '';
 
@@ -34,6 +46,7 @@ export function getSupabase(): SupabaseClient {
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
+      global: { fetch: ambil },
     });
     cachedConfigKey = currentKey;
   } catch (err) {

@@ -5,6 +5,7 @@ import { queryKeys, recordsPrefix } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
 import { errorMessage, newId, settle } from './mutationUtils';
+import { rencanaImpor, type BarisImpor } from '../utils/imporMurid';
 
 const EMPTY_STUDENTS: Student[] = [];
 
@@ -138,49 +139,50 @@ export function useStudents(activeClass: ClassRoom | null, enabled = true) {
 
   const importMutation = useMutation({
     mutationFn: async (input: {
-      students: NewStudentInput[];
+      students: BarisImpor[];
       mode: 'append' | 'replace';
       cls: ClassRoom;
     }) => {
-      const existing = await ensureClassStudents(input.cls.id);
-      const startNo = input.mode === 'replace' ? 0 : existing.length;
-      const formatted: Student[] = input.students.map((st, idx) => ({
-        ...st,
-        id: newId(),
-        classId: input.cls.id,
-        noUrut: startNo + idx + 1,
-      }));
+      const existing =
+        input.mode === 'replace'
+          ? await repo!.students.listByClass(input.cls.id)
+          : await ensureClassStudents(input.cls.id);
+      const rencana = input.mode === 'replace' ? rencanaImpor(existing, input.students) : null;
+      const baru = rencana
+        ? rencana.baru
+        : input.students.map(({ genderAda: _g, ...st }, idx) => ({ ...st, noUrut: existing.length + idx + 1 }));
+      const formatted: Student[] = baru.map((st) => ({ ...st, id: newId(), classId: input.cls.id }));
 
-      const created = await repo!.students.createBatch(formatted);
+      const created = formatted.length > 0 ? await repo!.students.createBatch(formatted) : [];
+      if (!rencana) return { created, daftar: [...existing, ...created], rencana, removedIds: [] as string[], cls: input.cls };
 
-      // "Ganti Seluruh Murid": murid lama dihapus SETELAH murid baru berhasil tersimpan.
-      let removedIds: string[] = [];
-      if (input.mode === 'replace' && existing.length > 0) {
-        removedIds = existing.map((st) => st.id);
-        try {
-          await repo!.students.removeMany(removedIds);
-        } catch (err) {
-          console.warn('[useStudents] Sebagian murid lama gagal dihapus:', err);
-        }
-      }
-      return { created, existing, removedIds, mode: input.mode, cls: input.cls };
+      if (rencana.perbarui.length > 0) await repo!.students.updateBatch(rencana.perbarui);
+      const removedIds = rencana.hilang.map((st) => st.id);
+      if (removedIds.length > 0) await repo!.students.removeMany(removedIds);
+      const daftar = [...rencana.perbarui, ...created].sort((a, b) => a.noUrut - b.noUrut);
+      return { created, daftar, rencana, removedIds, cls: input.cls };
     },
-    onSuccess: ({ created, existing, removedIds, mode, cls }) => {
-      queryClient.setQueryData<Student[]>(
-        queryKeys.students(s, cls.id),
-        mode === 'replace' ? created : [...existing, ...created]
-      );
+    onSuccess: ({ created, daftar, rencana, removedIds, cls }) => {
+      queryClient.setQueryData<Student[]>(queryKeys.students(s, cls.id), daftar);
       queryClient.invalidateQueries({ queryKey: queryKeys.studentCount(s) });
       if (removedIds.length > 0) dropStudentsFromCaches(removedIds);
       showToast(
-        mode === 'replace' ? 'Impor Selesai (Ganti Data)' : 'Impor Selesai (Tambahkan)',
-        mode === 'replace'
-          ? `${created.length} murid berhasil didaftarkan di kelas ${cls.nama}.`
+        rencana ? 'Daftar murid diganti' : 'Impor Selesai (Tambahkan)',
+        rencana
+          ? `Kelas ${cls.nama}: ${rencana.perbarui.length} murid tetap beserta presensi dan nilainya, ${created.length} murid baru, ${removedIds.length} murid dihapus.`
           : `${created.length} murid baru berhasil ditambahkan ke kelas ${cls.nama}.`
       );
     },
-    onError: (err) =>
-      showToast('Gagal Mengimpor Murid', errorMessage(err, 'Tidak dapat menyimpan batch murid ke database cloud.')),
+    onError: (err, { mode, cls }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.students(s, cls.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.studentCount(s) });
+      showToast(
+        mode === 'replace' ? 'Penggantian belum selesai' : 'Gagal Mengimpor Murid',
+        mode === 'replace'
+          ? `${errorMessage(err, 'Sambungan terputus.')} Sebagian perubahan mungkin sudah tersimpan. Periksa daftar murid, lalu ulangi impor yang sama; murid yang cocok tidak akan ganda.`
+          : errorMessage(err, 'Tidak dapat menyimpan batch murid ke database cloud.')
+      );
+    },
   });
 
   const addStudent = useCallback(
@@ -215,7 +217,7 @@ export function useStudents(activeClass: ClassRoom | null, enabled = true) {
   );
 
   const importStudents = useCallback(
-    (students: NewStudentInput[], mode: 'append' | 'replace') => {
+    (students: BarisImpor[], mode: 'append' | 'replace') => {
       if (students.length === 0 || !activeClass) return Promise.resolve(null);
       return settle(importMutation.mutateAsync({ students, mode, cls: activeClass }));
     },

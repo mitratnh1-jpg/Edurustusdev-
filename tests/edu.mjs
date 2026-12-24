@@ -399,7 +399,7 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
 }
 {
   r = await E.handleEduAdmin(env, 'admin@x.id', 'GET', 'health', null); j = await r.json();
-  ok(r.status === 200 && ['ok', 'warn', 'crit'].includes(j.level) && j.d1.attempts >= 0 && j.d1.limit_bytes === 10 * 1024 ** 3 && j.cloudflare.configured === false && Array.isArray(j.alerts), 'panel kesehatan server membaca D1 dan menandai analitik Cloudflare belum aktif');
+  ok(r.status === 200 && ['ok', 'warn', 'crit'].includes(j.level) && j.d1.attempts >= 0 && j.d1.limit_bytes === 500 * 1024 ** 2 && j.cloudflare.configured === false && Array.isArray(j.alerts), 'panel kesehatan server membaca D1 dan menandai analitik Cloudflare belum aktif');
 }
 {
   const prevFetch = globalThis.fetch;

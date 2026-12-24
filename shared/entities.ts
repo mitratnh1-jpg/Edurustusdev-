@@ -3,7 +3,7 @@ export type FieldT = 'text' | 'textarea' | 'md' | 'bool' | 'int' | 'enum' | 'ref
 export type Field = { k: string; label: string; t: FieldT; max?: number; req?: boolean; opts?: string[]; ref?: string; help?: string; ro?: boolean /* hanya-baca di CMS; server mengabaikannya saat simpan */ };
 export type Entity = {
   key: string; table: string; label: string; plural: string; group: 'konten' | 'aplikasi' | 'belajar' | 'prompt' | 'sistem' | 'iklan';
-  fields: Field[]; cols: string[]; nameCol: 'title' | 'name'; pk?: 'id' | 'email';
+  fields: Field[]; cols: string[]; nameCol: 'title' | 'name' | 'email'; pk?: 'id' | 'email';
   content?: boolean;               // punya status editorial + published_at + created_by/updated_at + redirect slug
   publicPath?: string;             // pola path publik; {slug} diganti slug (dipakai redirect & purge)
   adminOnly?: boolean; tags?: boolean;
@@ -104,7 +104,7 @@ export const ENTITIES: Entity[] = [
       { k: 'prompt_type', label: 'Jenis konten', t: 'enum', opts: ['artikel', 'panduan', 'aplikasi', 'sumber-belajar'], req: true },
       { k: 'content_md', label: 'Instruksi dasar', t: 'textarea', max: 20000, req: true },
       { k: 'variables_json', label: 'Variabel (JSON array)', t: 'json', max: 2000 }, st] },
-  { key: 'admin_users', table: 'admin_users', label: 'Pengguna admin', plural: 'Pengguna admin', group: 'sistem', pk: 'email', adminOnly: true, nameCol: 'name' as any, cols: ['email', 'role', 'active'],
+  { key: 'admin_users', table: 'admin_users', label: 'Pengguna admin', plural: 'Pengguna admin', group: 'sistem', pk: 'email', adminOnly: true, nameCol: 'email', cols: ['email', 'role', 'active'],
     fields: [
       { k: 'email', label: 'Email (identitas Cloudflare Access)', t: 'text', max: 200, req: true },
       { k: 'role', label: 'Peran', t: 'enum', opts: ['editor', 'admin'], req: true }, { k: 'active', label: 'Aktif', t: 'bool' }] },
