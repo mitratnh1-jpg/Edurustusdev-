@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClassRoom, GradeRecord, Student } from '../types';
 import { queryKeys } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
-import { errorMessage, newId, settle } from './mutationUtils';
+import { newId } from './mutationUtils';
+import { isiSel, nilaiKosong, type SelNilai } from '../services/antrean';
 import { buildGradeDescription } from '../services/journalSync';
 
 const EMPTY_GRADES: GradeRecord[] = [];
-const GRADE_PERSIST_DEBOUNCE_MS = 500;
+const SEGAR_MS = 30_000;
 
-function replaceGrades(list: GradeRecord[], incoming: GradeRecord[]): GradeRecord[] {
+export function replaceGrades(list: GradeRecord[], incoming: GradeRecord[]): GradeRecord[] {
   const next = [...list];
   incoming.forEach((g) => {
     const idx = next.findIndex((x) => x.studentId === g.studentId && x.classId === g.classId);
@@ -22,7 +23,7 @@ function replaceGrades(list: GradeRecord[], incoming: GradeRecord[]): GradeRecor
 
 /** Nilai untuk SATU kelas; lazy per kelas aktif & tab yang membutuhkannya. */
 export function useGrades(activeClass: ClassRoom | null, enabled = true) {
-  const { scope, repo } = useDataSource();
+  const { scope, repo, antrean } = useDataSource();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const s = scope ?? 'anon';
@@ -34,139 +35,64 @@ export function useGrades(activeClass: ClassRoom | null, enabled = true) {
     queryFn: () => repo!.grades.listByClass(classId),
     enabled: Boolean(scope && repo && classId && enabled),
     meta: { label: 'data nilai' },
+    refetchOnWindowFocus: (q) => (Date.now() - q.state.dataUpdatedAt > SEGAR_MS ? 'always' : false),
   });
   const grades = query.data ?? EMPTY_GRADES;
 
-  // Simpan nilai: cache diperbarui langsung (optimistic) oleh updateGrade; bila gagal, muat ulang dari sumber data.
-  const saveMutation = useMutation({
-    mutationFn: (grade: GradeRecord) => repo!.grades.upsert(grade),
-    onError: (err) => {
-      queryClient.invalidateQueries({ queryKey: key });
-      showToast('Gagal Menyimpan Nilai', errorMessage(err, 'Tidak dapat memperbarui nilai rapor di database cloud.'));
-    },
-  });
-
-  const saveManyMutation = useMutation({
-    mutationFn: async (list: GradeRecord[]) => {
-      await repo!.grades.upsertMany(list);
-      return list;
-    },
-    onSuccess: (list) => {
-      queryClient.setQueryData<GradeRecord[]>(key, (prev) => replaceGrades(prev ?? [], list));
-    },
-    onError: (err) =>
-      showToast('Peringatan Sinkronisasi', errorMessage(err, 'Sebagian deskripsi nilai tidak tersimpan ke cloud.')),
-  });
-
-  // Penyimpanan di-debounce per murid: mengetik angka tidak membuat satu request per ketikan.
-  const persistTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const persistGrade = saveMutation.mutateAsync;
-
-  // Saat berpindah kelas / hook dilepas, nilai yang masih menunggu disimpan langsung ditulis (tidak dibuang).
-  useEffect(() => {
-    const timers = persistTimers.current;
-    const simpanSisa = () => {
-      Array.from(timers.keys()).forEach((studentId) => {
-        clearTimeout(timers.get(studentId));
-        timers.delete(studentId);
-        const latest = queryClient.getQueryData<GradeRecord[]>(key)?.find((g) => g.studentId === studentId);
-        if (latest) void settle(persistGrade(latest));
+  const catat = useCallback(
+    (isi: { studentId: string; sel: SelNilai }[]) => {
+      if (!antrean || !classId || !isi.length) return;
+      const waktu = new Date().toISOString();
+      const kini = new Map((queryClient.getQueryData<GradeRecord[]>(key) ?? []).map((g) => [g.studentId, g]));
+      const butir = isi.map(({ studentId, sel }) => {
+        const sebelum = kini.get(studentId);
+        return { studentId, sel, waktu, sebelum, id: sebelum?.id ?? newId() };
       });
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') simpanSisa();
-    };
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (timers.size === 0) return;
-      simpanSisa();
-      e.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', simpanSisa);
-    return () => {
-      window.removeEventListener('beforeunload', onBeforeUnload);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', simpanSisa);
-      simpanSisa();
-    };
-  }, [key, queryClient, persistGrade]);
-
-  const updateGrade = useCallback(
-    (studentId: string, patch: Partial<GradeRecord>) => {
-      if (!activeClass) return;
-      // Basis diambil dari cache terbaru (bukan closure render) supaya ketikan beruntun tidak saling menimpa.
-      const current = queryClient.getQueryData<GradeRecord[]>(key) ?? [];
-      const existing = current.find((g) => g.studentId === studentId);
-      const now = new Date().toISOString();
-      const target: GradeRecord = existing
-        ? { ...existing, ...patch, updatedAt: now }
-        : {
-            id: newId(),
-            studentId,
-            classId: activeClass.id,
-            formatif: patch.formatif || Array(activeClass.formatifCount).fill(null),
-            sts: patch.sts ?? null,
-            sas: patch.sas ?? null,
-            deskripsi: patch.deskripsi || '',
-            updatedAt: now,
-            ...patch,
-          };
-      queryClient.setQueryData<GradeRecord[]>(key, (prev) => replaceGrades(prev ?? [], [target]));
-
-      const timers = persistTimers.current;
-      const pendingTimer = timers.get(studentId);
-      if (pendingTimer) clearTimeout(pendingTimer);
-      timers.set(
-        studentId,
-        setTimeout(() => {
-          timers.delete(studentId);
-          const latest = queryClient
-            .getQueryData<GradeRecord[]>(key)
-            ?.find((g) => g.studentId === studentId);
-          if (latest) void settle(persistGrade(latest));
-        }, GRADE_PERSIST_DEBOUNCE_MS)
+      antrean.nilai(classId, butir);
+      queryClient.setQueryData<GradeRecord[]>(key, (prev) =>
+        replaceGrades(
+          prev ?? [],
+          butir.map((b) => ({ ...isiSel(b.sebelum ?? nilaiKosong(b.id, classId, b.studentId, waktu), b.sel), updatedAt: waktu }))
+        )
       );
     },
-    [activeClass, queryClient, key, persistGrade]
+    [antrean, classId, queryClient, key]
+  );
+
+  const updateGrade = useCallback(
+    (studentId: string, sel: SelNilai) => catat([{ studentId, sel }]),
+    [catat]
   );
 
   /** Buat deskripsi rapor otomatis untuk seluruh nilai kelas aktif. */
   const generateAllDescriptions = useCallback(
     async (students: Student[]) => {
       const kkm = activeClass?.kkm || 75;
-      const now = new Date().toISOString();
-      const updated = grades.map((g) => {
+      catat(grades.map((g) => {
         const name = students.find((st) => st.id === g.studentId)?.nama || 'Murid';
-        return { ...g, deskripsi: buildGradeDescription(name, g.formatif, kkm), updatedAt: now };
-      });
-      const ok = await settle(saveManyMutation.mutateAsync(updated));
-      if (ok) {
-        showToast(
-          'Deskripsi Merdeka Dibuat Otomatis',
-          'Catatan capaian kompetensi berhasil digenerate untuk seluruh murid.'
-        );
-      }
-      return Boolean(ok);
+        return { studentId: g.studentId, sel: { deskripsi: buildGradeDescription(name, g.formatif, kkm) } };
+      }));
+      await antrean?.kirim();
+      showToast(
+        'Deskripsi Merdeka Dibuat Otomatis',
+        'Catatan capaian kompetensi berhasil digenerate untuk seluruh murid.'
+      );
+      return true;
     },
-    [activeClass?.kkm, grades, saveManyMutation.mutateAsync, showToast]
+    [activeClass?.kkm, antrean, catat, grades, showToast]
   );
 
   /** Terapkan draf deskripsi dari Risk Scoring ke buku nilai. */
   const applyDescriptions = useCallback(
     async (descriptions: Map<string, string>) => {
-      const now = new Date().toISOString();
-      const changed = grades
+      catat(grades
         .filter((g) => descriptions.has(g.studentId))
-        .map((g) => ({ ...g, deskripsi: descriptions.get(g.studentId) as string, updatedAt: now }));
-      if (changed.length > 0) {
-        const ok = await settle(saveManyMutation.mutateAsync(changed));
-        if (!ok) return false;
-      }
+        .map((g) => ({ studentId: g.studentId, sel: { deskripsi: descriptions.get(g.studentId) as string } })));
+      await antrean?.kirim();
       showToast('Deskripsi Draf Diterapkan', 'Draf deskripsi dari Analisis Prediktif telah ditautkan ke Buku Penilaian Rapor.');
       return true;
     },
-    [grades, saveManyMutation.mutateAsync, showToast]
+    [antrean, catat, grades, showToast]
   );
 
   return {

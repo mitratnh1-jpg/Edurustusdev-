@@ -11,6 +11,8 @@ const NOINDEX = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollo
 const BLOCK = [/^\/admin(\/|$)/, /^\/api\/admin(\/|$)/, /^\/donasi(\/|$)/, /^\/api\/edu\/plans\/?$/];
 const PASS = [/^\/api\//, /^\/media\//, /^\/favicon\.ico$/, /^\/\.well-known\//, /^\/security\.txt$/];
 
+const DOC = /^\/(privacy|terms|hapus-akun|lapor|contact)(\/?)$/;
+
 export function appGuard(env: Env, url: URL): Response | null {
   const p = url.pathname;
   if (BLOCK.some(r => r.test(p))) return p.startsWith('/api/') ? json({ error: 'app', detail: 'Tidak tersedia di aplikasi.' }, 403, NOINDEX) : new Response('Tidak tersedia di aplikasi.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...NOINDEX } });
@@ -18,6 +20,8 @@ export function appGuard(env: Env, url: URL): Response | null {
   if (p === '/sitemap.xml' || p === '/feed.xml' || p === '/ads.txt') return new Response('Not found', { status: 404, headers: NOINDEX });
   if (p === '/') return new Response(null, { status: 302, headers: { Location: '/akun/', ...NOINDEX } });
   if (PASS.some(r => r.test(p))) return null;
+  const doc = DOC.exec(p);
+  if (doc) return doc[2] ? null : new Response(null, { status: 301, headers: { Location: p + '/' + url.search, ...NOINDEX } });
   const web = (env.ALLOWED_ORIGIN || 'https://edu.rutusdev.com').replace(/\/$/, '');
   return new Response(null, { status: 301, headers: { Location: web + p + url.search, 'Cache-Control': 'public, max-age=3600' } });
 }

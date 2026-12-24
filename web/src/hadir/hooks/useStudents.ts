@@ -11,7 +11,7 @@ const EMPTY_STUDENTS: Student[] = [];
 
 /** Total murid seluruh kelas (kartu statistik Profil) — hanya angka, bukan seluruh barisnya. */
 export function useStudentCount(enabled = true) {
-  const { scope, repo } = useDataSource();
+  const { scope, repo, antrean } = useDataSource();
   const s = scope ?? 'anon';
   const query = useQuery<number>({
     queryKey: queryKeys.studentCount(s),
@@ -29,7 +29,7 @@ export type NewStudentInput = Omit<Student, 'id' | 'noUrut' | 'classId'>;
  * membutuhkannya sedang aktif) dan sudah ada kelas aktif.
  */
 export function useStudents(activeClass: ClassRoom | null, enabled = true) {
-  const { scope, repo } = useDataSource();
+  const { scope, repo, antrean } = useDataSource();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const s = scope ?? 'anon';
@@ -56,6 +56,7 @@ export function useStudents(activeClass: ClassRoom | null, enabled = true) {
   const dropStudentsFromCaches = useCallback(
     (studentIds: string[]) => {
       const ids = new Set(studentIds);
+      antrean?.buang((b) => ids.has(b.studentId));
       queryClient.setQueriesData<AttendanceRecord[]>({ queryKey: recordsPrefix(s) }, (old) =>
         old ? old.filter((r) => !ids.has(r.studentId)) : old
       );
@@ -63,7 +64,7 @@ export function useStudents(activeClass: ClassRoom | null, enabled = true) {
         old ? old.filter((g) => !ids.has(g.studentId)) : old
       );
     },
-    [queryClient, s]
+    [antrean, queryClient, s]
   );
 
   const addMutation = useMutation({

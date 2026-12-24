@@ -146,6 +146,19 @@ Integrasi:
 - **Beranda akun:** kartu Jadwal hari ini. Tombolnya menyimpan penanda `edu.jadwal.mulai` di `sessionStorage`, lalu membuka Hadir, di ruang kerja atau di `/tools/hadir/`. Hadir memakai penanda itu sekali. `?jadwal=<id>` atau `?tab=jadwal` di URL Hadir juga bisa dipakai.
 - **Studio:** bila guru sudah masuk, kolom teks berlabel mata pelajaran atau kelas mendapat daftar saran dari jadwal. Saran ini hanya bantuan ketik dan tidak mengubah data studio.
 
+## Antrean simpan presensi dan nilai (24 Desember 2026)
+
+Setiap perubahan presensi dan nilai masuk antrean di perangkat (`web/src/hadir/services/antrean.ts`) sampai server menyatakan tersimpan.
+
+- **Gagal simpan tidak menghapus isian.** Koneksi putus, server galat, atau sesi habis: perubahan tetap tampil dan dicoba lagi otomatis (2, 5, 15, 30, lalu 60 detik, juga saat online lagi dan saat halaman dibuka lagi). Bilah "N perubahan belum tersimpan" muncul di bawah layar.
+- **Ditolak server** (misalnya di luar batas): bilah menampilkan alasan, tombol **Coba kirim lagi** dan **Buang**. Satu baris yang ditolak tidak menahan baris lain.
+- **Dua perangkat.** Nilai disimpan per kolom, bukan satu baris utuh. Laptop yang terbuka sejak pagi tidak lagi menimpa nilai yang baru diisi di HP. Nilai dimuat ulang saat jendela dibuka lagi bila datanya lebih dari 30 detik.
+- **Isian lama yang tertahan kalah** dari data server yang lebih baru, dan guru diberi tahu.
+- **Keluar akun** menunggu pengiriman paling lama 4 detik, lalu menyebut jumlah yang belum terkirim. Isian itu tetap di perangkat dan dikirim saat akun yang sama masuk lagi. Isinya kode murid, status, keterangan, dan nilai, tanpa nama murid.
+- **Batas:** perbandingan "lebih baru" memakai jam perangkat. Dua perangkat yang mengubah nilai formatif murid yang sama dalam beberapa detik yang sama masih bisa saling menimpa.
+- **Beban:** nilai memakai satu baca kecil dan satu tulis per kelompok murid, menggantikan satu permintaan per murid. Muat ulang nilai saat jendela dibuka lagi menambah sedikit baca. Tanpa migrasi.
+- Uji: `node tests/e2e-hadir-antrean.mjs` (bagian dari `npm run test:hadir:e2e`).
+
 ## Aturan nilai dan rekap (23 Desember 2026)
 
 - **Satu rumus** untuk layar, cetak, dan Excel: `web/src/hadir/utils/nilaiAkhir.ts`. Nilai akhir = rata-rata formatif 50%, STS 25%, SAS 25%.

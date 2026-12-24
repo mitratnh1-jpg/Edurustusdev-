@@ -7,12 +7,13 @@ import { GradeRow } from './gradebook/GradeRow';
 import { GradeSettingsModal } from './gradebook/GradeSettingsModal';
 import { buildGradesSheets, computeClassStats } from './gradebook/gradeCalculations';
 import { useUnduhExcel } from '../hooks/useUnduhExcel';
+import type { SelNilai } from '../services/antrean';
 
 interface GradebookViewProps {
   activeClass?: ClassRoom | null;
   students: Student[];
   grades: GradeRecord[];
-  onUpdateGrade: (studentId: string, updatedGrade: Partial<GradeRecord>) => void;
+  onUpdateGrade: (studentId: string, sel: SelNilai) => void;
   onGenerateAllDescriptions: () => void;
   onSaveToCloud: () => void;
   onOpenClassManagement?: () => void;

@@ -25,6 +25,8 @@ import { usePrintSettings } from './hooks/usePrintSettings';
 import { useTeacherProfile } from './hooks/useTeacherProfile';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useWorkspaceActions } from './hooks/useWorkspaceActions';
+import { usePengirimAntrean } from './hooks/useAntrean';
+import { PenandaSimpan } from './components/common/PenandaSimpan';
 
 type TeacherProfileApi = ReturnType<typeof useTeacherProfile>;
 type PrintSettingsApi = ReturnType<typeof usePrintSettings>;
@@ -100,6 +102,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
     schoolName,
     onNavigate: setActiveTab,
   });
+  usePengirimAntrean(actions.syncSessionId);
 
   const { classes, activeClass, activeSession, selectClass, classesApi, studentsApi, recordsApi } =
     workspace;
@@ -253,6 +256,8 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         />
         </>}
       </main>
+
+      <PenandaSimpan />
 
       <WhatsAppModal
         isOpen={isWhatsAppModalOpen}

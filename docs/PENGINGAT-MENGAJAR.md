@@ -70,6 +70,8 @@ Otomatis:
 - `node tests/e2e-jadwal.mjs`: kapan tombol tampil dan disembunyikan, lebar 320 px.
 - `tests/android-emulator.mjs` di workflow **Android AAB**, emulator Android 7, 14, dan 16: data rusak ditolak, konfirmasi, izin diberikan dan ditolak, pasang dua kali, notifikasi saat aplikasi tertutup, ketuk notifikasi, pembaruan aplikasi, pindah zona waktu, restart, pengingat yang menyusul, dan mematikan pengingat. Di Android 14 dan 16 jalur TWA dari Chrome ikut diuji.
 
+Bagian izin ditolak menunggu proses aplikasi benar-benar tertutup setelah datanya dihapus, lalu membuka layar pengingat paling banyak tiga kali. Tiap percobaan dicatat di log beserta layar yang sedang aktif, dan pemeriksaan galat aplikasi tetap berjalan, jadi kegagalan aplikasi yang sebenarnya tetap terlihat.
+
 Belum diuji: HP sungguhan. Emulator tidak meniru penghematan baterai merek seperti Xiaomi, Oppo, Vivo, dan Samsung.
 
 ## Menguji di HP
