@@ -1,6 +1,6 @@
 # Header untuk aset statis yang dilayani langsung oleh Workers Assets (tanpa melewati Worker): /tools/*, /edu.css, /assets/*.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' wss://edu.rutusdev.com https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' wss://edu.rutusdev.com https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://sxmwxjbzgzdbksuhvyxe.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -44,7 +44,7 @@
 # Permissions-Policy: picture-in-picture dimatikan dan layar penuh hanya untuk halaman sendiri, agar pemutar tidak bisa dikeluarkan dari kuis.
 /tools/quiz-studio/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://sxmwxjbzgzdbksuhvyxe.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
   ! Permissions-Policy
@@ -55,7 +55,7 @@
 # Tanpa skrip atau gaya inline: seluruh kode ada di berkas terpisah (engine.js, app.js, engine.css, app.css).
 /tools/worksheet-studio/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://sxmwxjbzgzdbksuhvyxe.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
   ! Permissions-Policy
@@ -66,27 +66,27 @@
 # Lesson planner: boleh memuat halaman pratinjau milik sendiri
 /tools/lesson-planner*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss://edu.rutusdev.com https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss://edu.rutusdev.com https://sxmwxjbzgzdbksuhvyxe.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
 # Learning Media Studio: sama dengan Lesson Planner (memuat halaman pratinjau milik sendiri)
 /tools/learning-media-studio*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss://edu.rutusdev.com https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss://edu.rutusdev.com https://sxmwxjbzgzdbksuhvyxe.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'self' https://www.youtube-nocookie.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
 /tools/game-studio*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'none'; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://sxmwxjbzgzdbksuhvyxe.supabase.co https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com; frame-src 'none'; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
 # Hadir: logo kop sekolah boleh dari tautan gambar luar (https)
 /tools/hadir*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://sxmwxjbzgzdbksuhvyxe.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
@@ -123,20 +123,20 @@
 # worker-src 'self' untuk service worker /akun/sw.js yang hanya didaftarkan di host app (app.edu.rutusdev.com).
 /akun*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com https://accounts.google.com/gsi/client; style-src 'self' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://*.supabase.co https://challenges.cloudflare.com https://accounts.google.com/gsi/; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com https://accounts.google.com/gsi/client; style-src 'self' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://sxmwxjbzgzdbksuhvyxe.supabase.co https://challenges.cloudflare.com https://accounts.google.com/gsi/; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! Cache-Control
   Cache-Control: no-cache
 
 # Aplikasi yang dibuka di dalam ruang kerja /akun/: boleh di-iframe hanya oleh halaman sendiri.
 /tools/assessment-studio*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://sxmwxjbzgzdbksuhvyxe.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 
 /tools/sadira/pro*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://script.google.com https://script.googleusercontent.com https://sxmwxjbzgzdbksuhvyxe.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
 /bot.js

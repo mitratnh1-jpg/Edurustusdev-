@@ -92,7 +92,7 @@ Model monetisasi: **konsumsi-saja, lalu Google Play Billing** (lihat bagian Goog
 Halaman `/s/*`, kuis, dan lembar kerja dibuat guru di dalam app lalu dibuka murid, jadi diperlakukan sebagai konten buatan pengguna:
 
 - Aturan konten ada di `/terms/#konten` (data pribadi murid, konten tidak pantas, ujaran kebencian, penipuan, skrip pelacak atau iklan, hak cipta) beserta hak menurunkan konten dan menghentikan akun.
-- Setiap halaman `/s/*` diakhiri tautan **Laporkan halaman ini** yang ditambahkan Worker setelah HTML guru (isi guru tidak diubah). Tautan membuka `/lapor/?h=<kode>`: formulir dengan Turnstile dan batas kontak yang sudah ada; laporan masuk ke Pesan kontak sebagai layanan "lainnya" dengan awalan `[Laporan konten] /s/<kode>`.
+- Setiap halaman `/s/*` punya bilah atas "Halaman buatan guru" dengan tautan **Laporkan halaman ini**. Bilah ada di luar bingkai isi guru, jadi isi guru tidak bisa menutup atau menghapusnya. Tautan membuka `/lapor/?h=<kode>`: formulir dengan Turnstile dan batas kontak yang sudah ada; laporan masuk ke Pesan kontak sebagai layanan "lainnya" dengan awalan `[Laporan konten] /s/<kode>`.
 - Panel admin Edu PRO, bagian **Laporan halaman murid**: tempel alamat atau kode, lihat judul dan akun pemilik, lalu **Turunkan halaman** dengan alasan wajib. Berkas R2, baris D1, dan cache edge dihapus; tindakan tercatat di log aktivitas admin (`edu:takedown`).
 - Langkah manual: tentukan siapa yang memeriksa Pesan kontak berawalan `[Laporan konten]` dan tenggatnya (disarankan 2 hari kerja; konten yang membahayakan murid segera).
 

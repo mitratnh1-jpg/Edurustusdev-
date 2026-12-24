@@ -120,7 +120,10 @@ do $$ begin
   exception when others then insert into hasil values ('sesi presensi ke-41 bulan ini ditolak', sqlerrm like 'Batas PRO Gratis 40 sesi presensi per bulan%diisi ulang%');
   end;
 end $$;
+update public.attendance_sessions set created_at = now() - interval '40 days' where user_id = '00000000-0000-0000-0000-0000000000f1';
+insert into hasil select 'guru tidak bisa memundurkan waktu sesi', (public.edu_me() -> 'trial' ->> 'attendance_sessions')::int = 40;
 reset role;
+select set_config('request.jwt.claims', '', false);
 update public.attendance_sessions set created_at = now() - interval '40 days' where user_id = '00000000-0000-0000-0000-0000000000f1';
 set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}', false);

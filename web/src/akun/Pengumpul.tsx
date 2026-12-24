@@ -4,10 +4,12 @@ import { cocokkan, kelasHadir, kolomList, muridHadir, nilaiDi, nilaiHadir, norm,
 import { Skeleton } from './Skel';
 
 type Col = { id: string; label: string; active: number; created_at: string; results: number; quizzes: number };
-type Res = { id: string; kind: 'quiz' | 'worksheet' | 'materi'; quiz_id: string; title: string; name: string; cls: string; num: string; status: string; created_at: string; result: Record<string, any> | null };
+type Res = { id: string; kind: 'quiz' | 'worksheet' | 'materi'; quiz_id: string; title: string; name: string; cls: string; num: string; status: string; created_at: string; result: Record<string, any> | null; kembar?: boolean };
 
 const url = (id: string) => window.location.origin + '/api/edu/q/' + id;
 const csvCell = (v: unknown) => { const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /^[=+\-@\t\r]/.test(s) ? `"'${s.replace(/"/g, '""')}"` : `"${s.replace(/"/g, '""')}"`; };
+
+const TandaKembar = () => <span className="mt-1 block w-fit rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">Perlu dicek: nama sama</span>;
 
 function KeHadir({ c, rows, title }: { c: Col; rows: Res[]; title: string }) {
   const r0 = rows[0], kind = r0.kind, ref = r0.quiz_id;
@@ -36,7 +38,7 @@ function KeHadir({ c, rows, title }: { c: Col; rows: Res[]; title: string }) {
   }, [kind, ref]);
   const muat = (id: string) => Promise.all([muridHadir(db(), id), nilaiHadir(db(), id)]).then(([m, n]) => { setMurid(m); setNilai(n); return m; });
   const kirim = useMemo(() => { const k = kelas?.find(x => x.id === kid); return rows.filter(r => !k || !r.cls || norm(r.cls) === norm(k.nama)); }, [rows, kid, kelas]);
-  useEffect(() => { if (!kid) { setMurid([]); setNilai([]); return; } muat(kid).then(m => setPilih(cocokkan(kirim, m))).catch(e => setMsg(e.message)); }, [kid, kirim]);
+  useEffect(() => { if (!kid) { setMurid([]); setNilai([]); return; } muat(kid).then(m => setPilih(cocokkan(kirim.filter(r => !r.kembar), m))).catch(e => setMsg(e.message)); }, [kid, kirim]);
   if (!kelas) return msg ? <p className="mt-4 text-sm text-neutral-700">{msg}</p> : null;
   if (!kelas.length) return <p className="mt-4 rt-card-sand p-3 text-sm">Buat kelas dan daftar murid di Hadir dulu agar nilai kegiatan ini bisa masuk ke buku nilai Hadir.</p>;
   const k = kelas.find(x => x.id === kid), kolomOpt = k ? kolomList(k) : [];
@@ -76,13 +78,13 @@ function KeHadir({ c, rows, title }: { c: Col; rows: Res[]; title: string }) {
       {k && <>
         <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={auto} onChange={e => ganti(e.target.checked)} /><span>Masukkan otomatis setiap ada nilai baru. Berjalan saat Anda membuka Ruang pengumpulan atau Hadir, hanya untuk nama yang sama persis dan kolom yang masih kosong.</span></label>
         <label className="mt-2 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={timpa} onChange={e => setTimpa(e.target.checked)} /><span>Timpa nilai yang sudah terisi di kolom ini</span></label>
-        <div className="mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
+        <div className="relative mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
           <table className="w-full text-sm min-w-[520px]">
             <thead><tr className="text-left rt-label"><th className="py-2 pr-3">Nama di kiriman</th><th className="pr-3">Nilai</th><th className="pr-3">Murid di Hadir</th><th>Nilai di Hadir</th></tr></thead>
             <tbody className="divide-y divide-[#e5e0da]">
               {kirim.slice(0, 300).map(r => (
                 <tr key={r.id}>
-                  <td className="py-2 pr-3">{r.name}{r.cls ? <span className="text-neutral-600"> · {r.cls}</span> : null}</td>
+                  <td className="py-2 pr-3">{r.name}{r.cls ? <span className="text-neutral-600"> · {r.cls}</span> : null}{r.kembar && <TandaKembar />}</td>
                   <td className="pr-3 font-semibold">{skor(r) ?? 'Dinilai guru'}</td>
                   <td className="pr-3"><select className="rt-input !py-1" aria-label={`Murid di Hadir untuk ${r.name}`} value={pilih[r.id] || ''} onChange={e => setPilih({ ...pilih, [r.id]: e.target.value })}>
                     <option value="">Lewati</option>
@@ -101,6 +103,11 @@ function KeHadir({ c, rows, title }: { c: Col; rows: Res[]; title: string }) {
   );
 }
 
+const lepasKembar = (a: Res[], r: Res) => {
+  const sama = (x: Res) => x.kind === r.kind && x.quiz_id === r.quiz_id && norm(x.name) === norm(r.name) && norm(x.cls) === norm(r.cls);
+  return a.filter(sama).length > 1 ? a : a.map(x => x.kembar && sama(x) ? { ...x, kembar: undefined } : x);
+};
+
 function Hasil({ c }: { c: Col }) {
   const [all, setAll] = useState<Res[] | null>(null);
   const [err, setErr] = useState('');
@@ -116,7 +123,7 @@ function Hasil({ c }: { c: Col }) {
     setBuka(r.id); setKabar('');
     try {
       await apiJson(`collectors/${c.id}/ulang`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id }) });
-      setAll(a => a && a.filter(x => x.id !== r.id)); setMandek(a => a.filter(x => x.id !== r.id));
+      setAll(a => a && lepasKembar(a.filter(x => x.id !== r.id), r)); setMandek(a => a.filter(x => x.id !== r.id));
       setKabar(`${r.name} sudah bisa mengerjakan lagi lewat tautan yang sama.`);
     } catch (e) { setKabar(e instanceof Error ? e.message : String(e)); }
     setBuka('');
@@ -129,8 +136,8 @@ function Hasil({ c }: { c: Col }) {
   const belum = mandek.filter(r => (!judul || jj(r) === judul) && (!kls || kk(r.cls) === kls));
   const csv = () => {
     if (!rows || !rows.length) return;
-    const head = ['waktu', 'jenis', 'judul', 'nama', 'kelas', 'nomor', 'nilai', 'benar', 'salah', 'kosong', 'menunggu_dinilai', 'status', 'durasi_detik', 'peringatan', 'jawaban'];
-    const body = rows.map(r => { const x = r.result || {}; return [jam(r.created_at), r.kind === 'quiz' ? 'Kuis' : r.kind === 'materi' ? 'Materi' : 'Lembar kerja', r.title, r.name, r.cls, r.num, x.score, x.correct, x.wrong, x.unanswered ?? '', x.manual_pending ?? x.pending ?? '', r.status, x.duration_seconds, x.warnings ?? '', x.answers || x.rows || ''].map(csvCell).join(','); });
+    const head = ['waktu', 'jenis', 'judul', 'nama', 'kelas', 'nomor', 'nilai', 'benar', 'salah', 'kosong', 'menunggu_dinilai', 'status', 'durasi_detik', 'peringatan', 'perlu_dicek', 'jawaban'];
+    const body = rows.map(r => { const x = r.result || {}; return [jam(r.created_at), r.kind === 'quiz' ? 'Kuis' : r.kind === 'materi' ? 'Materi' : 'Lembar kerja', r.title, r.name, r.cls, r.num, x.score, x.correct, x.wrong, x.unanswered ?? '', x.manual_pending ?? x.pending ?? '', r.status, x.duration_seconds, x.warnings ?? '', r.kembar ? 'Nama sama dari perangkat lain' : '', x.answers || x.rows || ''].map(csvCell).join(','); });
     const blob = new Blob(['﻿' + [head.join(','), ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `hasil-${(judul ? (all?.find(r => jj(r) === judul)?.title || 'kegiatan') : c.label).replace(/[^\w-]+/g, '-').toLowerCase()}${kls ? '-' + kls.replace(/[^\w-]+/g, '-').toLowerCase() : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -155,13 +162,14 @@ function Hasil({ c }: { c: Col }) {
         <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={csv}>Unduh CSV (buka di Excel/Spreadsheet)</button>
         <span className="text-xs text-neutral-600">{rows.length} kiriman ditampilkan. PDF dan Excel per kegiatan ada di Rekap studio.</span>
       </div>
-      <div className="mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
+      {rows.some(r => r.kembar) && <p role="note" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><b>Ada kiriman dengan nama dan kelas yang sama dari perangkat berbeda.</b> Tanyakan ke murid mana yang benar, lalu tekan Beri kesempatan lagi pada kiriman yang salah untuk menghapusnya dari daftar. Nilai yang ditandai tidak ikut masuk otomatis ke Hadir.</p>}
+      <div className="relative mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
         <table className="w-full text-sm min-w-[720px]">
           <thead><tr className="text-left rt-label"><th className="py-2 pr-3">Nama</th><th className="pr-3">Kelas</th><th className="pr-3">Judul</th><th className="pr-3">Nilai</th><th className="pr-3">Status</th><th className="pr-3">Waktu</th><th><span className="sr-only">Tindakan</span></th></tr></thead>
           <tbody className="divide-y divide-[#e5e0da]">
             {rows.slice(0, 300).map(r => (
               <tr key={r.id}>
-                <td className="py-2 pr-3">{r.name}</td><td className="pr-3">{r.cls}</td><td className="pr-3">{r.title}</td>
+                <td className="py-2 pr-3">{r.name}{r.kembar && <TandaKembar />}</td><td className="pr-3">{r.cls}</td><td className="pr-3">{r.title}</td>
                 <td className="pr-3 font-semibold">{r.result?.score ?? (r.result?.manual_pending ? 'Dinilai guru' : '-')}</td>
                 <td className="pr-3">{r.kind === 'worksheet' ? 'Lembar kerja' : r.kind === 'materi' ? 'Materi' : r.status.replace('_late', ' (terlambat)').replace('auto_submitted', 'otomatis').replace('submitted', 'terkirim').replace('timeout', 'waktu habis')}</td>
                 <td className="pr-3">{jam(r.created_at)}</td>

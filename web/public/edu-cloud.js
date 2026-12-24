@@ -414,8 +414,8 @@
     function guard(x) { return x.warnings != null ? x.warnings : x.violations; }
     function table() {
       var n = notes();
-      return { hd: ['Waktu', 'Nama', 'Kelas', 'Nomor', 'Judul', 'Nilai otomatis', 'Benar', 'Salah', 'Kosong', 'Perlu dicek', 'Keluar halaman', 'Durasi (menit)', 'Skor guru', 'Catatan guru'],
-        body: rows.map(function (r) { var x = r.result || {}, m = n[r.id] || {}; return [when(r.created_at), r.name, r.cls, r.num, r.title, x.score, x.correct, x.wrong, x.unanswered, x.manual_pending != null ? x.manual_pending : x.pending, guard(x), Math.round((x.duration_seconds || 0) / 60), m.s, m.n]; }) };
+      return { hd: ['Waktu', 'Nama', 'Kelas', 'Nomor', 'Judul', 'Nilai otomatis', 'Benar', 'Salah', 'Kosong', 'Perlu dicek', 'Keluar halaman', 'Durasi (menit)', 'Skor guru', 'Catatan guru', 'Tanda'],
+        body: rows.map(function (r) { var x = r.result || {}, m = n[r.id] || {}; return [when(r.created_at), r.name, r.cls, r.num, r.title, x.score, x.correct, x.wrong, x.unanswered, x.manual_pending != null ? x.manual_pending : x.pending, guard(x), Math.round((x.duration_seconds || 0) / 60), m.s, m.n, r.kembar ? 'Nama sama dari perangkat lain' : '']; }) };
     }
     function fname(ext) { return 'rekap-' + slug(o.title()) + (kls.value ? '-' + slug(kls.value) : '') + '.' + ext; }
     function save(blob, ext) { var u = URL.createObjectURL(blob), a = h('a', { href: u, download: fname(ext) }); document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
@@ -431,7 +431,7 @@
     }
     function pdf() {
       if (!rows.length) return note('Belum ada hasil untuk diunduh.');
-      var t = table(), keep = [1, 2, 3, 5, 6, 7, 9, 10, 12, 13], ttl = o.title() || 'Rekap hasil murid';
+      var t = table(), keep = [1, 2, 3, 5, 6, 7, 9, 10, 12, 13, 14], ttl = o.title() || 'Rekap hasil murid';
       var head = '<tr><th>No</th>' + keep.map(function (i) { return '<th>' + esc(t.hd[i]) + '</th>'; }).join('') + '</tr>';
       var body = t.body.map(function (r, j) { return '<tr><td>' + (j + 1) + '</td>' + keep.map(function (i) { return '<td>' + esc(r[i] == null ? '' : r[i]) + '</td>'; }).join('') + '</tr>'; }).join('');
       var sc = rows.filter(function (r) { return r.result && r.result.score != null; }), avg = sc.length ? Math.round(sc.reduce(function (a, r) { return a + Number(r.result.score); }, 0) / sc.length) : null;
@@ -447,8 +447,9 @@
       if (!rows.length) return out.append(h('p', { class: 'edc-help', text: 'Belum ada kiriman murid. Hasil muncul di sini begitu murid menekan Kirim di tautan murid.' }));
       var sc = rows.filter(function (r) { return r.result && r.result.score != null; }), n = notes();
       out.append(h('p', { class: 'edc-help', text: rows.length + ' kiriman' + (sc.length ? ' · rata-rata nilai otomatis ' + Math.round(sc.reduce(function (a, r) { return a + Number(r.result.score); }, 0) / sc.length) : '') }));
+      if (rows.some(function (r) { return r.kembar; })) out.append(h('p', { class: 'edc-help edc-bad', text: 'Ada kiriman dengan nama dan kelas yang sama dari perangkat berbeda. Tanyakan ke murid mana yang benar, lalu buka Akun, Ruang pengumpulan, dan tekan Beri kesempatan lagi pada kiriman yang salah.' }));
       rows.slice(0, 300).forEach(function (r, i) {
-        var x = r.result || {}, m = n[r.id] || {}, d = h('details', { class: 'edc-res' }, [h('summary', { text: r.name + ' · ' + (r.cls || '-') + ' · ' + score(r) + (guard(x) ? ' · ⚠ ' + guard(x) : '') })]);
+        var x = r.result || {}, m = n[r.id] || {}, d = h('details', { class: 'edc-res' }, [h('summary', { text: (r.kembar ? 'Perlu dicek, nama sama · ' : '') + r.name + ' · ' + (r.cls || '-') + ' · ' + score(r) + (guard(x) ? ' · ⚠ ' + guard(x) : '') })]);
         d.append(h('p', { class: 'edc-help', text: when(r.created_at) + ' · benar ' + (x.correct || 0) + ' · salah ' + (x.wrong || 0) + (x.unanswered ? ' · kosong ' + x.unanswered : '') + ((x.manual_pending || x.pending) ? ' · perlu dicek ' + (x.manual_pending || x.pending) : '') + (guard(x) ? ' · keluar halaman ' + guard(x) + ' kali' : '') }));
         var lines = o.detail ? o.detail(r) : [];
         if (lines.length) d.append(h('ol', { class: 'edc-ans' }, lines.map(function (l) { return h('li', {}, [h('b', { text: l.q }), h('span', { text: l.a || '-' }), l.g ? h('small', { text: l.g }) : null]); })));

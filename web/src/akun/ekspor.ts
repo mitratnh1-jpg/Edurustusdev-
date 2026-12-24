@@ -73,7 +73,7 @@ async function awan(z: Zip, gagal: string[], kabar: (s: string) => void): Promis
     try {
       const h = await (await ambil(`collectors/${x.id}/results`)).json() as { results?: Baris[] };
       const rows = h.results || [];
-      z.tambah('jawaban-murid', String(x.label || x.id), '.csv', keCsv(rows.map(r => ({ nama: r.name, kelas: r.cls, nomor: r.num, judul: r.title, jenis: r.kind, nilai: r.result?.score, waktu: r.created_at }))));
+      z.tambah('jawaban-murid', String(x.label || x.id), '.csv', keCsv(rows.map(r => ({ nama: r.name, kelas: r.cls, nomor: r.num, judul: r.title, jenis: r.kind, nilai: r.result?.score, perlu_dicek: r.kembar ? 'Nama sama dari perangkat lain' : '', waktu: r.created_at }))));
       z.tambah('jawaban-murid', String(x.label || x.id), '.json', JSON.stringify(rows, null, 1));
       if (Number(x.results) > rows.length) gagal.push(`Sebagian jawaban murid ${x.label || ''} (hanya ${rows.length} terbaru dari ${x.results})`);
     } catch { gagal.push(`Jawaban murid ${x.label || ''}`); }

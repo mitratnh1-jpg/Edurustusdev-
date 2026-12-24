@@ -1,4 +1,4 @@
-import { clientIp, json, missBlocked, missResponse, noteMiss, type Env, type Row, readText } from './util';
+import { clientIp, json, missBlocked, missResponse, noteMiss, type Env, type Row, readText, sebaris } from './util';
 import type { Ent } from './edu';
 
 export type LiveQ = { id: string; t: 'j' | 'b' | 'c' | 'p'; x: string; o: string[]; m: 0 | 1; k: number[]; g: 'b' | 'l'; s?: 0 | 1; l?: string[]; kj?: string; ni?: 0 | 1 };
@@ -24,7 +24,7 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).p
 const sha = async (s: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 const sama = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 const acak = (n: number, abjad: string) => { const b = new Uint8Array(n); crypto.getRandomValues(b); let o = ''; for (const x of b) o += abjad[x % abjad.length]; return o; };
-const teks = (v: unknown, n: number) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+const teks = (v: unknown, n: number) => typeof v === 'string' ? sebaris(v, n) : '';
 const awalBulan = (ms = Date.now()) => { const d = new Date(ms + 7 * 3600_000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 7 * 3600_000; };
 
 export function bersihQ(v: unknown): LiveQ[] | null {

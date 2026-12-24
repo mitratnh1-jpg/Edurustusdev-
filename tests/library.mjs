@@ -24,7 +24,7 @@ const L = await import(BUILD + '/worker/library.js');
 
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222', U3 = '33333333-3333-4333-8333-333333333333';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' }) + '.c2lnbmF0dXJl';
+const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' }) + '.c2lnbmF0dXJl';
 const T = { [U1]: jwt(U1), [U2]: jwt(U2), [U3]: jwt(U3) };
 const NONE = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 const PRO = { status: 'active', plan: 'guru', features: ['quiz-studio', 'worksheet-studio', 'learning-media-studio', 'lesson-planner', 'assessment-studio', 'studio'], docs_limit: 20, storage_mb: 1024, submissions_month: 1200 };
@@ -103,7 +103,9 @@ r = await adminGet('reports'); j = await r.json(); ok(j.reports.length === 1 && 
 r = await admin('report_close', { report: j.reports[0].id, status: 'dismissed' }); ok(r.status === 200, 'admin menutup laporan');
 
 r = await call('/api/edu/lib/items/' + id1 + '/withdraw', { method: 'POST', headers: auth(U2) }); ok(r.status === 404, 'guru lain tidak bisa menarik karya');
-r = await call('/api/edu/lib/items/' + id1 + '/withdraw', { method: 'POST', headers: auth(U1) }); ok(r.status === 200, 'pemilik menarik karya');
+const dibuang = [], hapusLama = globalThis.caches.default.delete; globalThis.caches.default.delete = async k => { dibuang.push(new URL(k.url).pathname); return true; };
+r = await call('/api/edu/lib/items/' + id1 + '/withdraw', { method: 'POST', headers: auth(U1) }); ok(r.status === 200, 'pemilik menarik karya'); await new Promise(x => setTimeout(x, 20));
+ok(['/pustaka/', `/pustaka/${id1}/`, '/__lib/item/' + id1, '/__lib/list'].every(x => dibuang.includes(x)), 'karya yang ditarik dibuang dari simpanan sementara'); globalThis.caches.default.delete = hapusLama;
 r = await call('/api/edu/lib/items/' + id1); ok(r.status === 404, 'karya ditarik hilang dari katalog');
 r = await call('/api/edu/lib/items/' + id1 + '/package', { headers: auth(U2) }); ok(r.status === 404, 'karya ditarik tidak bisa diunduh guru lain');
 r = await call('/api/edu/lib/items/' + id1 + '/submit', { method: 'POST', headers: auth(U1) }); ok(r.status === 200, 'ajukan ulang');

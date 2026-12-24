@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new DatabaseSync(':memory:');
 for (const f of ['0001_init','0002_seed_awal','0006_kontak','0009_iklan','0010_traffic','0011_istilah_murid']) db.exec(fs.readFileSync(`${MIG}/${f}.sql`,'utf8'));
+db.exec(fs.readFileSync(`${MIG}/0028_edu_biaya.sql`,'utf8').match(/CREATE TABLE IF NOT EXISTS edu_kv[^;]+;/)[0]);
 db.exec('PRAGMA foreign_keys=ON');
 // D1 tiruan
 const stmt = (sql, args=[]) => ({ sql, args,
@@ -169,6 +170,12 @@ r = await call('/api/public/contact',{method:'POST',headers:{'Content-Type':'app
 r = await call('/api/public/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(good)}); ok(r.status===403, 'tanpa Origin ditolak');
 r = await call('/api/public/contact',{method:'POST',headers:{'Content-Type':'text/plain','Origin':'http://localhost:8787'},body:JSON.stringify(good)}); ok(r.status===415, 'Content-Type bukan JSON ditolak');
 r = await post('/api/public/contact', { ...good, message:'a'.repeat(9000) }); ok(r.status===413, 'payload > 8 KB ditolak');
+{ const n0 = db.prepare('SELECT COUNT(*) n FROM contact_messages').get().n, dari = (ip, b) => call('/api/public/contact', { method:'POST', headers:{ 'Content-Type':'application/json', Origin:'http://localhost:8787', 'CF-Connecting-IP': ip }, body: JSON.stringify({ ...good, ...b }) }); let masuk = 0, i;
+  for (i = 0; i < 20; i++) masuk += (await dari('10.9.9.9', { email:`b${i}@uji.id`, message:'Pesan berulang nomor ' + i })).status === 201 ? 1 : 0;
+  ok(masuk === 15, 'kontak: satu alamat paling banyak 15 pesan per hari'); ok((await dari('10.9.9.8', { email:'lain@uji.id' })).status === 201, 'kontak: alamat lain tetap bisa mengirim'); ok((await dari('10.9.9.9', { email:'hapus2@uji.id', service:'hapus-akun', message:'' })).status === 201, 'kontak: permintaan hapus akun punya jatah sendiri');
+  const isi = db.prepare("INSERT INTO contact_messages (id, name, email, service, message, created_at) VALUES (?, 'x', 'banjir@uji.id', 'lainnya', 'x', ?)"); for (i = 0; i < 200; i++) isi.run('banjir' + i, new Date().toISOString());
+  ok((await dari('10.9.9.7', { email:'penuh@uji.id' })).status === 429, 'kontak: batas harian bersama tetap berlaku'); ok((await dari('10.9.9.7', { email:'hapus3@uji.id', service:'hapus-akun', message:'' })).status === 201, 'kontak: hapus akun dan laporan tetap diterima saat formulir umum penuh');
+  db.prepare("DELETE FROM contact_messages WHERE email = 'banjir@uji.id' OR email LIKE '%@uji.id' AND created_at >= ? AND rowid > ?").run('2000', n0); }
 r = await call('/api/public/contact'); ok(r.status===405, 'GET ke endpoint kontak → 405');
 const prodEnv = { ...env, DEV_ADMIN_EMAIL: undefined, ALLOWED_ORIGIN:'https://edu.rutusdev.com' };
 const prodPost = (e, b) => w.fetch(new Request('https://edu.rutusdev.com/api/public/contact',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://edu.rutusdev.com'},body:JSON.stringify(b)}), e, ctx);
@@ -190,6 +197,8 @@ const mid = j.rows[0].id;
 r = await post('/api/admin/contact_messages', { name:'x' }); ok(r.status===405, 'admin: pesan tidak bisa dibuat manual');
 r = await post('/api/admin/contact_messages/'+mid, { state:'dibaca', note:'Sudah dibalas', message:'DITIMPA', name:'DITIMPA' }, 'PUT'); ok(r.status===200, 'admin: ubah status + catatan');
 m = db.prepare('SELECT * FROM contact_messages WHERE id=?').get(mid); ok(m.state==='dibaca' && m.note==='Sudah dibalas' && m.message!=='DITIMPA' && m.name!=='DITIMPA', 'admin: isi pesan hanya-baca (tidak bisa ditimpa)');
+r = await handleAdmin(mk('/api/admin/activity','GET'),env,ctx,ed,'/api/admin/activity'); ok(r.status===403, 'editor tidak boleh membaca log aktivitas');
+r = await handleAdmin(mk('/api/admin/dashboard','GET'),env,ctx,ed,'/api/admin/dashboard'); { const d = await r.json(); ok(r.status===200 && d.activity.every(x => x.actor_email === ed.email), 'dasbor editor hanya memuat aktivitasnya sendiri'); }
 r = await handleAdmin(mk('/api/admin/contact_messages','GET'),env,ctx,ed,'/api/admin/contact_messages'); ok(r.status===403, 'editor tidak boleh membaca pesan masuk (data pribadi)');
 r = await post('/api/admin/settings',{contact_whatsapp:'abc'},'PUT'); ok(r.status===400, 'nomor WhatsApp invalid ditolak');
 r = await post('/api/admin/settings',{contact_telegram:'https://t.me/x'},'PUT'); ok(r.status===400, 'Telegram harus username, bukan URL');
@@ -204,6 +213,9 @@ for (const q of ['1e999','1e21','2.5','-3','1001','0x2']) { r = await call('/gui
 r = await call('/articles/?page=1e999'); ok(r.status===301, '?page=1e999 di artikel → 301');
 r = await call('/apps/?utm_source=x'); t = await r.text(); ok(r.status===200 && t.includes('rel="canonical" href="http://localhost:8787/apps/"'), 'parameter pelacakan: canonical tetap bersih');
 r = await call('/sitemap.xml'); t = await r.text(); ok(t.includes('/contact/') && t.includes('/tools/quiz-studio/') || t.includes('/contact/'), 'sitemap memuat /contact/');
+{ const dibuang = [], lama = globalThis.caches; globalThis.caches = { default: { ...lama.default, async delete(k){ dibuang.push(k.url); return true; } } };
+  r = await post('/api/admin/articles', { title:'Akan Dihapus', slug:'akan-dihapus', status:'draft' }); const { id } = await r.json(); r = await call('/api/admin/articles/' + id, { method:'DELETE', headers:{ Origin:'http://localhost:8787', 'X-Requested-With':'x', 'Content-Type':'application/json' } }); await new Promise(x => setTimeout(x, 20));
+  ok(r.status===200 && dibuang.includes('http://localhost:8787/articles/akan-dihapus/'), 'hapus artikel membuang alamatnya dari simpanan sementara', r.status); globalThis.caches = lama; }
 r = await handleAdmin(mk('/api/admin/articles','POST',{title:'Draf Editor',slug:'draf-editor',status:'published'}),env,ctx,ed,'/api/admin/articles'); ok(r.status===403,'editor tidak boleh langsung publish');
 r = await handleAdmin(mk('/api/admin/articles','POST',{title:'Draf Editor',slug:'draf-editor',status:'review'}),env,ctx,ed,'/api/admin/articles'); ok(r.status===201,'editor boleh simpan review');
 r = await handleAdmin(mk('/api/admin/articles/'+aid,'PUT',{title:'Ubah'}),env,ctx,ed,'/api/admin/articles/'+aid); ok(r.status===403,'editor tidak boleh ubah konten terbit');

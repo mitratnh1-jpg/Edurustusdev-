@@ -43,6 +43,16 @@
     opts = opts || {};
     var Q = pkg.quiz, questions = pkg.questions, G = Q.exam_guard || {}, guardOn = !!G.enabled && !opts.preview, C = Q.collect || { mode: 'basic' };
     var connected = C.mode === 'connected' && !!C.endpoint && !opts.preview, VER = Q.version || 1, KEY = 'qs.att.' + Q.id + '.v' + VER, ARSIP = 'qs.arsip.' + Q.id;
+    var kunciAlat = '', tetapMulai = false;
+    function kunci() {
+      if (kunciAlat) return kunciAlat;
+      var k = lsGet('qs.kunci.' + Q.id);
+      if (typeof k !== 'string' || !/^[a-z0-9]{32}$/.test(k)) {
+        var b = new Uint8Array(16); crypto.getRandomValues(b); k = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+        lsSet('qs.kunci.' + Q.id, k);
+      }
+      return (kunciAlat = k);
+    }
     var st = null, timerId = null, saveId = null, offset = 0, last = 0, ui = {}, finished = false, hiddenAt = 0, handlers = [], frozen = false;
     rootEl.textContent = ''; var screen = el('div', {}), shell = el('div', { class: 'qs-shell' }, screen, footer()); rootEl.append(shell); rootEl = screen; rootEl.classList.add('qs-root');
 
@@ -113,8 +123,9 @@
         fsP.then(function (fs) {
           if (!connected) return begin(s, fs, null);
           err.textContent = 'Menghubungi server...';
-          return post('start', { quiz_id: Q.id, quiz_version: Q.version || 1, student_name: s.name, student_class: s['class'], student_number: s.number }).then(function (r) {
-            if (!r.ok) { go.disabled = false; err.textContent = r.message || 'Gagal memulai (' + (r.code || 'error') + ').'; if (document.fullscreenElement) document.exitFullscreen(); return; }
+          return post('start', { quiz_id: Q.id, quiz_version: Q.version || 1, student_name: s.name, student_class: s['class'], student_number: s.number, kunci: kunci(), lanjut: tetapMulai ? 1 : 0 }).then(function (r) {
+            tetapMulai = false;
+            if (!r.ok) { go.disabled = false; err.textContent = r.message || 'Gagal memulai (' + (r.code || 'error') + ').'; if (document.fullscreenElement) document.exitFullscreen(); if (r.code === 'nama_terpakai') err.append(el('br'), el('button', { type: 'button', class: 'qs-btn', onclick: function () { tetapMulai = true; go.click(); } }, 'Saya belum mengerjakan, mulai')); return; }
             begin(s, fs, r);
           });
         });

@@ -1,0 +1,52 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const MIG = fileURLToPath(new URL('../migrations', import.meta.url)), BUILD = process.env.SMOKE_BUILD, URLDB = 'https://abcdefghijklmnopqrst.supabase.co';
+const db = new DatabaseSync(':memory:');
+for (const f of fs.readdirSync(MIG).filter(x => x.endsWith('.sql')).sort()) db.exec(fs.readFileSync(`${MIG}/${f}`, 'utf8'));
+db.exec('PRAGMA foreign_keys = OFF');
+let gagal = 0; const ok = (c, m, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c ? '' : ' ' + x)); if (!c) gagal++; };
+const stmt = (sql, a = []) => ({ sql, a, bind: (...b) => stmt(sql, b), async all() { return { results: db.prepare(sql).all(...a) }; }, async first() { return db.prepare(sql).get(...a) ?? null; }, async run() { return { meta: { changes: Number(db.prepare(sql).run(...a).changes) } }; } });
+const R2 = new Map(), DB = { prepare: x => stmt(x), async batch(l) { const o = []; for (const x of l) o.push(/^\s*select/i.test(x.sql) ? await x.all() : await x.run()); return o; } };
+const MEDIA = { async put(k, v) { R2.set(k, v); }, async delete(k) { for (const x of [].concat(k)) R2.delete(x); }, async get() { return null; }, async list() { return { objects: [], truncated: false }; } };
+globalThis.caches = { default: { match: async () => undefined, put: async () => undefined, delete: async () => true } };
+let ended = [], ditanya = [];
+globalThis.fetch = async (u, init = {}) => { const b = init.body ? JSON.parse(init.body) : {}; if (b.p_action !== 'purge_check') return Response.json({ message: 'uji' }, { status: 400 }); ditanya.push(...b.p_args.user_ids); return Response.json(ended.filter(x => b.p_args.user_ids.includes(x))); };
+console.error = () => {};
+const env = { DB, MEDIA, ALLOWED_ORIGIN: 'http://localhost:8787', SADIRA_DB_URL: URLDB, SADIRA_DB_SECRET: 'x'.repeat(40), LIVE_ROOM: { idFromName: x => x, get: () => ({ fetch: async () => Response.json({ ok: true }) }) } };
+const E = await import(BUILD + '/worker/edu.js');
+
+const berUid = db.prepare("SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table' AND p.name = 'uid'").all().map(x => x.name);
+const ikut = ['edu_ent', 'edu_usage', 'edu_game_usage', 'edu_game_sessions', 'edu_game_results', 'edu_game_link_sessions'];
+const belum = berUid.filter(x => ![E.TABEL_PEMILIK, E.TABEL_SELAMA_AKUN, ikut].some(d => d.includes(x)));
+ok(berUid.length > 15 && !belum.length, 'semua tabel yang memuat id guru terdaftar untuk pembersihan', belum.join());
+ok(E.TABEL_PEMILIK.every(x => berUid.includes(x)), 'daftar pembersihan tidak menyebut tabel yang tidak ada');
+
+const isi = (tabel, uid) => {
+  const kol = db.prepare('SELECT name, type, pk, dflt_value AS d, "notnull" AS nn FROM pragma_table_info(?)').all(tabel).filter(k => k.name === 'uid' || k.pk || (k.nn && k.d === null));
+  db.prepare(`INSERT INTO ${tabel} (${kol.map(k => k.name).join()}) VALUES (${kol.map(() => '?').join()})`).run(...kol.map(k => k.name === 'uid' ? uid : /INT|REAL/i.test(k.type) ? 1 : uid.slice(-5) + tabel));
+};
+db.exec('PRAGMA ignore_check_constraints = ON');
+const id = (h, i) => `00000000-0000-0000-0000-0000000${h}` + String(i).padStart(4, '0');
+const habis = berUid.map((t, i) => [t, id('a', i)]), tetap = berUid.map((t, i) => [t, id('b', i)]);
+for (const [t, u] of [...habis, ...tetap]) isi(t, u);
+for (const [t, u] of habis) if (ikut.includes(t)) isi('edu_games', u);
+db.exec('PRAGMA ignore_check_constraints = OFF');
+R2.set('edu/' + id('a', berUid.indexOf('edu_files')).slice(-5) + 'edu_files', 'x');
+ended = habis.map(x => x[1]);
+await E.eduCleanup(env);
+const ada = ([t, u]) => !!db.prepare(`SELECT 1 FROM ${t} WHERE uid = ?`).get(u);
+const sisa = habis.filter(ada).map(x => x[0]).filter(x => !E.TABEL_SELAMA_AKUN.includes(x));
+ok(habis.filter(x => E.TABEL_SELAMA_AKUN.includes(x[0])).every(ada), 'karya dan profil Pustaka tetap ada selama akun ada');
+ok(!sisa.length, 'akun berakhir 120 hari: cadangan, berkas, pengumpul, game, dan sesi langsung terhapus, juga bila hanya punya satu jenis data', sisa.join());
+ok(R2.size === 0, 'berkas akun itu ikut terhapus dari penyimpanan');
+const hilang = tetap.filter(x => !ada(x)).map(x => x[0]).filter(x => x !== 'edu_ent' && x !== 'edu_usage' && x !== 'edu_live');
+ok(!hilang.length, 'akun lain tidak tersentuh', hilang.join());
+ok(tetap.filter(x => E.TABEL_PEMILIK.includes(x[0])).every(x => x[0] === 'edu_live' || ditanya.includes(x[1])), 'setiap pemilik data ditanyakan ke layanan akun sebelum dihapus');
+
+const log = db.prepare("INSERT INTO activity_logs (id, actor_email, action, entity_type, created_at) VALUES (?, 'a@uji.id', 'update', 'articles', ?)");
+log.run('lama', new Date(Date.now() - 740 * 864e5).toISOString()); log.run('baru', new Date(Date.now() - 700 * 864e5).toISOString());
+await E.eduCleanup(env);
+ok(!db.prepare("SELECT 1 FROM activity_logs WHERE id = 'lama'").get() && db.prepare("SELECT 1 FROM activity_logs WHERE id = 'baru'").get(), 'log aktivitas admin disimpan dua tahun');
+console.log(gagal ? `\n${gagal} GAGAL` : '\nSEMUA LULUS');
+process.exit(gagal ? 1 : 0);

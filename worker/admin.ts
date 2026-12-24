@@ -19,6 +19,7 @@ const HAS_UPDATED = new Set(['articles', 'guides', 'applications', 'learning_res
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Otorisasi = JWT valid + (email ada di ADMIN_EMAILS → admin) atau (baris aktif di admin_users → perannya). Selain itu ditolak.
+const BACA_SAJA = new Set(['user_search', 'blokir_daftar', 'pending', 'usage', 'user_detail']);
 export async function authenticate(req: Request, env: Env): Promise<Admin | null> {
   if (isLocal(env) && env.DEV_ADMIN_EMAIL) return { email: env.DEV_ADMIN_EMAIL.toLowerCase(), role: 'admin' };
   const v = await verifyAccessRequest(req, env);
@@ -124,7 +125,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
     const d = isWrite ? await body(req, 20_000) : null;
     const res = await handleEduAdmin(env, user.email, method, b, d, ctx);
-    if (isWrite && res.ok && d && d.action !== 'user_search' && d.action !== 'blokir_daftar' && !(b === 'users' && d.action === 'list') && !(b === 'pages' && d.action === 'info')) {
+    if (isWrite && res.ok && d && !BACA_SAJA.has(String(d.action || b)) && !(b === 'users' && d.action === 'list') && !(b === 'pages' && d.action === 'info')) {
       const args: Row = d.args && typeof d.args === 'object' ? d.args : {};
       await (await log(env, user.email, 'edu:' + clip(d.action || b, 40), 'edu_pro', String(args.order_id || args.user_id || args.school_id || args.email || args.code || args.page || '').slice(0, 80) || null, { total: Number.isInteger(args.expected_total) ? args.expected_total : undefined, plan: clip(args.plan || args.code, 20) || undefined, days: Number.isInteger(args.days) ? args.days : undefined, price: Number.isInteger(args.monthly_price) ? args.monthly_price : undefined, reason: clip(args.reason, 120) || undefined })).run();
     }
@@ -133,7 +134,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (a === 'lib') {
     if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
     const d = isWrite ? await body(req, 20_000) : null;
-    const res = await handleLibAdmin(req, env, user.email, b, d);
+    const res = await handleLibAdmin(req, env, user.email, b, d, ctx);
     if (isWrite && res.ok && d) { const args: Row = d.args && typeof d.args === 'object' ? d.args : {}; await (await log(env, user.email, 'lib:' + clip(d.action, 40), 'pustaka', String(args.id || args.report || args.uid || '').slice(0, 80) || null, { reason: clip(args.reason, 200) || undefined })).run(); }
     return res;
   }
@@ -150,7 +151,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
       out[e.key] = Object.fromEntries((r.results || []).map(x => [x.status, x.n]));
     }
     const media = await env.DB.prepare('SELECT COUNT(*) AS n FROM media').first<Row>();
-    const act = await env.DB.prepare('SELECT actor_email, action, entity_type, entity_id, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 8').all<Row>();
+    const act = await env.DB.prepare('SELECT actor_email, action, entity_type, entity_id, created_at FROM activity_logs WHERE ?1 = 1 OR actor_email = ?2 ORDER BY created_at DESC LIMIT 8').bind(user.role === 'admin' ? 1 : 0, user.email).all<Row>();
     return json({ counts: out, media: media?.n ?? 0, activity: act.results || [] });
   }
   if (a === 'traffic') return json(await trafficReport(env, [7, 30, 90].includes(Number(q.get('days'))) ? Number(q.get('days')) : 30));
@@ -161,6 +162,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     return json({ days, totals: t.results || [], byRef: r.results || [] });
   }
   if (a === 'activity') {
+    if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin.' }, 403);
     const page = (pageNum(q.get('page')) ?? 1);
     const [rows, tot] = await Promise.all([
       env.DB.prepare('SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(PER, (page - 1) * PER).all<Row>(),
@@ -310,8 +312,9 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (method === 'DELETE' && b) {
     if (user.role !== 'admin') return json({ error: 'forbidden', detail: 'Hanya admin yang dapat menghapus.' }, 403);
     if (pk === 'email' && b.toLowerCase() === user.email) return bad('Tidak dapat menghapus akun sendiri.');
+    const lama = ent.publicPath ? await env.DB.prepare(`SELECT slug FROM ${ent.table} WHERE ${pk} = ?`).bind(b).first<Row>() : null;
     try { await env.DB.batch([env.DB.prepare(`DELETE FROM ${ent.table} WHERE ${pk} = ?`).bind(b), await log(env, user.email, 'delete', ent.key, b)]); } catch (err) { return dbErr(err); }
-    purge(env, ctx, req); return json({ ok: true });
+    purge(env, ctx, req, ent.publicPath && lama?.slug ? [ent.publicPath.replace('{slug}', String(lama.slug))] : []); return json({ ok: true });
   }
   return json({ error: 'method' }, 405);
 }

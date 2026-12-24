@@ -62,7 +62,9 @@ const palsuG = {
   'alg none': b64({ alg: 'none', kid: 'guru' }) + '.' + b64(PG()) + '.', 'HS256 dengan kunci publik': await hmac({ ...HG, alg: 'HS256' }, PG(), JSON.stringify(JWKS[`${URLDB}/auth/v1/.well-known/jwks.json`].keys[0])),
   'RS256 memakai kid ES256': await tanda(rs, { ...HG, alg: 'RS256' }, PG()), 'kid tidak dikenal': await tanda(es, { ...HG, kid: 'lain' }, PG()), 'kedaluwarsa': await tanda(es, HG, PG({ exp: kini() - 1 })), 'tanpa exp': await tanda(es, HG, PG({ exp: undefined })),
   'peran anon': await tanda(es, HG, PG({ role: 'anon' })), 'peran service_role': await tanda(es, HG, PG({ role: 'service_role' })), 'sub bukan UUID': await tanda(es, HG, PG({ sub: "1' or '1'='1" })), 'penerbit lain': await tanda(es, HG, PG({ iss: 'https://jahat.invalid/auth/v1' })),
+  'tanpa penerbit': await tanda(es, HG, PG({ iss: undefined })), 'tujuan lain': await tanda(es, HG, PG({ aud: 'layanan-lain' })), 'tanpa tujuan': await tanda(es, HG, PG({ aud: undefined })), 'belum berlaku': await tanda(es, HG, PG({ nbf: kini() + 600 })), 'nbf bukan angka': await tanda(es, HG, PG({ nbf: 'besok' })),
 };
+ok(await guru(await tanda(es, HG, PG({ aud: ['authenticated'], nbf: kini() }))) === 200, 'guru: tujuan berupa daftar dan waktu mulai sekarang diterima');
 for (const [n, t] of Object.entries(palsuG)) { const s = await guru(t); ok(s === 401, `guru: ${n} ditolak (${s})`); }
 console.log(gagal ? `\n${gagal} gagal` : '\nSemua lulus');
 process.exit(gagal ? 1 : 0);

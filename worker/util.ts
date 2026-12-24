@@ -19,7 +19,10 @@ export const json = (d: unknown, s = 200, h: Record<string, string> = {}) =>
 export const nowIso = () => new Date().toISOString();
 export const uuid = () => crypto.randomUUID();
 export const originOf = (env: Env, req: Request) => (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '');
-export const clip = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const KENDALI = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, TAK_TAMPAK = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
+export const teks = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? String(v) : '').replace(KENDALI, '');
+export const sebaris = (v: unknown, max: number): string => teks(v).replace(TAK_TAMPAK, '').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+export const clip = (v: unknown, max: number): string => (typeof v === 'string' ? teks(v).trim().slice(0, max) : '');
 export const clientIp = (req: Request) => req.headers.get('CF-Connecting-IP') || 'unknown';
 export const isLocal = (env: Env) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.ALLOWED_ORIGIN || '');
 // Memecah daftar baris "a | b" menjadi pasangan; dipakai FAQ aplikasi.
@@ -52,6 +55,14 @@ export async function readBytes(req: Request, max: number): Promise<ArrayBuffer 
 export async function readText(req: Request, max: number): Promise<string | null> {
   const b = await readBytes(req, max);
   return b && new TextDecoder().decode(b);
+}
+
+const awalanIp = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
+export async function jatahHarian(env: Env, jenis: string, req: Request, batas: number): Promise<boolean> {
+  const hari = nowIso().slice(0, 10), b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode([hari, jenis, awalanIp(clientIp(req)), env.NOTIFY_SECRET || env.TURNSTILE_SECRET || ''].join('|'))));
+  const k = `jatah:${jenis}:${hari}:` + [...b.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const r = await env.DB.prepare("INSERT INTO edu_kv (k, v, updated_at) VALUES (?, '1', ?) ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1, updated_at = excluded.updated_at WHERE CAST(v AS INTEGER) < ? RETURNING v").bind(k, nowIso(), batas).first<Row>().catch(e => { console.error('jatah', e instanceof Error ? e.message : e); return true; });
+  return !!r;
 }
 
 const blocked = new Map<string, number>();
