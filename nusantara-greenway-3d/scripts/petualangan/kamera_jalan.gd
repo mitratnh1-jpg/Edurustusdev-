@@ -19,6 +19,10 @@ const JARAK_TUBUH := 0.85
 const TUNGGU_SESAK := 0.5
 const JARAK_BALIK := 2.2
 const BATAS_STIK := 0.6
+const MASKER := 1 | (1 << 5) | (1 << (Penghalang.LAPIS - 1)) | (1 << (Penghalang.LAPIS_KAMERA - 1))
+const SELA_LENSA := 0.05
+const LEBAR_BENDA := 0.7
+const WAKTU_DUGA := 0.3
 
 var sasaran: KarakterJalan
 var yaw := 0.0
@@ -34,7 +38,7 @@ var sorotan := false
 var paku := Transform3D.IDENTITY
 var jarak_kini := JARAK
 var titik_intip := Vector3.INF
-var masker := 1 | (1 << 5)
+var masker := MASKER
 var sempit := false
 var pitch_kini := SUDUT_TURUN
 var perlu_pulih := false
@@ -48,6 +52,8 @@ var lama_sesak := 0.0
 var yaw_stik := 0.0
 var stik_tahan := Vector2.ZERO
 var bola := SphereShape3D.new()
+var yaw_lalu := 0.0
+var laju_yaw := 0.0
 
 func ikuti(k: KarakterJalan, awal: Transform3D, arah_yaw: float, durasi := 1.2) -> void:
 	lepas_kendaraan()
@@ -140,23 +146,53 @@ func _jarak_bebas(p: float) -> float:
 	if ruang == null:
 		return JARAK
 	var arah := Vector3(sin(yaw) * cos(p), sin(p), cos(yaw) * cos(p))
-	if kini_ruang.get("tutup", false):
-		return _jarak_ruang(ruang, arah)
-	var q := PhysicsRayQueryParameters3D.create(fokus, fokus + arah * (JARAK + 0.4))
-	q.collision_mask = masker
-	q.exclude = abaikan
-	var kena := ruang.intersect_ray(q)
-	return JARAK if kena.is_empty() else clampf(fokus.distance_to(kena["position"]) - 0.4, 1.4, JARAK)
+	return _jarak_ruang(ruang, arah)
 
 func _jarak_ruang(isi: PhysicsDirectSpaceState3D, arah: Vector3) -> float:
+	var bagian := _sapu(isi, fokus, arah * JARAK)
+	if bagian > 0.0:
+		return maxf(bagian * JARAK - SELA_LENSA, JARAK_DEKAT)
+	return maxf(_jarak_sinar(isi, fokus, arah) - JARI_KAMERA, JARAK_DEKAT)
+
+func _sapu(isi: PhysicsDirectSpaceState3D, asal: Vector3, gerak: Vector3) -> float:
 	bola.radius = JARI_KAMERA
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = bola
-	q.transform = Transform3D(Basis(), fokus)
-	q.motion = arah * JARAK
+	q.transform = Transform3D(Basis(), asal)
+	q.motion = gerak
 	q.collision_mask = masker
 	q.exclude = abaikan
-	return maxf(isi.cast_motion(q)[0] * JARAK - 0.05, JARAK_DEKAT)
+	return isi.cast_motion(q)[0]
+
+func _jarak_sinar(isi: PhysicsDirectSpaceState3D, asal: Vector3, arah: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(asal, asal + arah * JARAK)
+	q.collision_mask = masker
+	q.exclude = abaikan
+	var kena := isi.intersect_ray(q)
+	return JARAK if kena.is_empty() else asal.distance_to(kena["position"])
+
+func _jarak_duga(v: Vector3, dt: float) -> float:
+	laju_yaw = lerpf(laju_yaw, clampf(angle_difference(yaw_lalu, yaw) / maxf(dt, 0.001), -4.0, 4.0), 1.0 - exp(-12.0 * dt))
+	yaw_lalu = yaw
+	if absf(laju_yaw) < 0.15 and v.length_squared() < 1.0:
+		return JARAK
+	var isi := get_world_3d().direct_space_state
+	var y := yaw + laju_yaw * WAKTU_DUGA
+	var asal := fokus + v * WAKTU_DUGA
+	if isi == null or _sapu(isi, fokus, asal - fokus) < 0.99:
+		return JARAK
+	return maxf(_sapu(isi, asal, Vector3(sin(y) * cos(pitch_kini), sin(pitch_kini), cos(y) * cos(pitch_kini)) * JARAK) * JARAK, JARAK_DEKAT)
+
+func _jaga_fokus(kepala: Vector3) -> void:
+	var isi := get_world_3d().direct_space_state
+	var gerak := fokus - kepala
+	if isi != null and gerak.length_squared() > 0.0004:
+		fokus = kepala + gerak * _sapu(isi, kepala, gerak)
+
+func _benda_lebar(arah: Vector3, jarak: float) -> bool:
+	var isi := get_world_3d().direct_space_state
+	var sisi := arah.cross(Vector3.UP).normalized() * LEBAR_BENDA / 2.0
+	return minf(_jarak_sinar(isi, fokus + sisi, arah), _jarak_sinar(isi, fokus - sisi, arah)) < jarak + LEBAR_BENDA
 
 func _di_bawah_atap(jarak: float, p: float) -> float:
 	var atap: float = kini_ruang.get("atap", INF)
@@ -211,6 +247,7 @@ func _process(dt: float) -> void:
 	sasaran.yaw_kamera = yaw if stik_tahan == Vector2.ZERO else yaw_stik
 	var mau_fokus := sasaran.posisi_tampil() + Vector3.UP * TINGGI_SASARAN
 	fokus = mau_fokus if sempit and fokus.distance_squared_to(mau_fokus) > 6.0 else fokus.lerp(mau_fokus, 1.0 - exp(-10.0 * dt))
+	_jaga_fokus(mau_fokus)
 	kini_ruang = ruang.call(fokus) if ruang.is_valid() else {}
 	var tutup: bool = kini_ruang.get("tutup", false)
 	var jarak := _di_bawah_atap(_jarak_bebas(pitch), pitch)
@@ -229,13 +266,14 @@ func _process(dt: float) -> void:
 	else:
 		pitch_kini = pitch
 	var arah := Vector3(sin(yaw) * cos(pitch_kini), sin(pitch_kini), cos(yaw) * cos(pitch_kini))
-	jarak_kini = lerpf(jarak_kini, jarak, 1.0 - exp(-(18.0 if jarak < jarak_kini else 3.0) * dt))
-	if tutup:
-		jarak_kini = minf(jarak_kini, jarak)
+	var duga := minf(jarak, _jarak_duga(v, dt))
+	jarak_kini = lerpf(jarak_kini, duga, 1.0 - exp(-((18.0 if jarak < jarak_kini else 9.0) if duga < jarak_kini else 3.0) * dt))
+	if jarak < jarak_kini and (tutup or sempit or _benda_lebar(arah, jarak)):
+		jarak_kini = jarak
 	var posisi := fokus + arah * jarak_kini
 	var tujuan := Transform3D(Basis(), posisi).looking_at(fokus, Vector3.UP)
+	sasaran.visual.visible = jarak_kini > JARAK_TUBUH
 	if ruang.is_valid():
-		sasaran.visual.visible = not tutup or jarak_kini > JARAK_TUBUH
 		if goyang.is_valid() and float(kini_ruang.get("dalam", 0.0)) > 0.0:
 			tujuan = tujuan.interpolate_with(goyang.call(tujuan), kini_ruang["dalam"])
 	if baur < 1.0:

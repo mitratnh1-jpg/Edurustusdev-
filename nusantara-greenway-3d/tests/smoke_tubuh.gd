@@ -192,6 +192,10 @@ func _nama(n: Node) -> String:
 		p = p.get_parent()
 	return "/".join(a)
 
+func _batasi(p: Vector3) -> Vector3:
+	main.pusat.idx_u = clampi(main.trek.indeks_terdekat(p) - main.pusat.kampung.pangkal, main.pusat.U_MIN, main.pusat.U_MAKS)
+	return main.pusat.batasi(p)
+
 func _pilih() -> void:
 	calon.clear()
 	hasil.clear()
@@ -208,6 +212,8 @@ func _pilih() -> void:
 	s.exclude = [(main.karakter as KarakterJalan).get_rid()]
 	for kunci: Vector2i in lantai:
 		var p: Vector3 = lantai[kunci]
+		if BABAK[ke] == "kampung" and _batasi(p).distance_to(p) > 0.1:
+			continue
 		s.transform = Transform3D(Basis(), p + Vector3.UP * 1.1)
 		var t := ruang.collide_shape(s, 4)
 		if t.size() >= 2:
@@ -228,7 +234,7 @@ func _kerahkan() -> void:
 		var c: Array = calon.pop_back()
 		var k := KarakterJalan.new("laras")
 		main.add_child(k)
-		k.batas = main.karakter.batas
+		k.batas = _batasi if BABAK[ke] == "kampung" else main.karakter.batas
 		k.set_process(false)
 		k.visual.visible = false
 		k.tempatkan((c[0] as Vector3) + Vector3.UP * 0.02, 0.0)

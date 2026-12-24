@@ -37,6 +37,7 @@ const JARAK_DIAM := 3.4
 const LAJU_AWAK := 1.15
 const LAJU_AWAK_BADAI := 2.6
 const LANGKAH_AWAK := 5.6
+const REDAM_KILAT := 0.85
 const LUBANG := Vector3(0.0, KapalPinisi.DEK_Y, 1.8)
 const AWAK := {
 	"kapten": {"nama": "Kapten Daeng", "warga": "daeng", "pos": Vector3(-1.4, KapalPinisi.DEK_Y, -11.2), "rute": [Vector3(-1.4, KapalPinisi.DEK_Y, -11.2), Vector3(-2.0, KapalPinisi.DEK_Y, -9.0)]},
@@ -116,6 +117,8 @@ var tabrak_peti: Array[CollisionShape3D] = []
 var tabrak_rak: CollisionShape3D
 var kemudi: KemudiKapal
 var suasana: SuaraLaut
+var bahan_hujan: ShaderMaterial
+var teduh := 0.0
 
 func bangun(j: Jembatan, p: PulauMisteri) -> void:
 	jembatan = j
@@ -239,6 +242,7 @@ func _buat_peti() -> void:
 	papan.outline_size = 8
 	papan.modulate = Color("fde68a")
 	papan.position = Vector3(0, 2.0, -0.9)
+	papan.double_sided = false
 	rak_node.add_child(papan)
 	kapal.visual.add_child(rak_node)
 	rak_node.position = RAK
@@ -371,8 +375,10 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	kapal.goyang = 0.3
 	kemudi.siapkan(self)
 	kemudi.visible = true
-	if suasana == null and suara != null:
-		suasana = SuaraLaut.pasang(self, suara)
+	if suara != null:
+		if suasana == null:
+			suasana = SuaraLaut.pasang(self, suara)
+		suasana.suara = suara
 	kapal.tempatkan(_transform_rute(jarak, 0.0))
 	kapal.visible = true
 	ombak.visible = true
@@ -1319,13 +1325,10 @@ func _buat_hujan() -> void:
 	hujan.initial_velocity_max = 24.0
 	var qm := QuadMesh.new()
 	qm.size = Vector2(0.025, 0.7)
-	var bh := StandardMaterial3D.new()
-	bh.albedo_color = Color(0.8, 0.85, 0.95, 0.45)
-	bh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bh.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bh.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	qm.material = bh
+	bahan_hujan = KapalPinisi.bahan_hujan()
+	qm.material = bahan_hujan
 	hujan.mesh = qm
+	hujan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hujan.local_coords = false
 	hujan.emitting = false
 	add_child(hujan)
@@ -1378,6 +1381,8 @@ func _atur_badai(dt: float) -> void:
 	kapal.goyang = 0.3 + badai_f * 2.6
 	if hujan != null:
 		hujan.global_position = pemain.posisi_tampil() + Vector3.UP * 10.0
+		if hujan.emitting or badai_f > 0.0:
+			bahan_hujan.set_shader_parameter("ke_kapal", kapal.visual.global_transform.affine_inverse())
 		if not aktif and hujan.emitting and badai_f < 0.3:
 			hujan.emitting = false
 	kilat = maxf(kilat - dt * 3.0, 0.0)
@@ -1395,14 +1400,16 @@ func _atur_badai(dt: float) -> void:
 			_guncang(0.3 * badai_f)
 			if suara != null:
 				suara.bunyi("ombak_hantam", lerpf(-12.0, -6.0, badai_f), randf_range(0.85, 1.05))
+	teduh = move_toward(teduh, kapal.keteduhan(kamera.global_position) if kamera != null else 0.0, dt * 2.5)
+	var kilat_tampak := kilat * (1.0 - teduh * REDAM_KILAT)
 	if env != null and not env_asli.is_empty():
 		env.fog_density = lerpf(env_asli["fog"], 0.0035, badai_f)
 		env.fog_light_color = (env_asli["warna"] as Color).lerp(Color(0.32, 0.36, 0.42), badai_f)
-		env.ambient_light_energy = lerpf(env_asli["ambien"], float(env_asli["ambien"]) * 0.55, badai_f) + kilat * 1.2
+		env.ambient_light_energy = lerpf(env_asli["ambien"], float(env_asli["ambien"]) * 0.55, badai_f) + kilat_tampak * 1.2
 		env.background_energy_multiplier = lerpf(env_asli["langit"], 0.35, badai_f) + kilat * 0.8
 	for i in matahari.size():
 		if is_instance_valid(matahari[i]):
-			matahari[i].light_energy = (lerpf(energi_asli[i], energi_asli[i] * 0.25, badai_f) + kilat * 0.6) * KualitasAdaptif.kali_matahari(matahari[i])
+			matahari[i].light_energy = (lerpf(energi_asli[i], energi_asli[i] * 0.25, badai_f) + kilat_tampak * 0.6) * KualitasAdaptif.kali_matahari(matahari[i])
 
 func _guncang(kuat: float) -> void:
 	if kamera is KameraPerahu:
