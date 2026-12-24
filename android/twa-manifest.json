@@ -31,7 +31,11 @@
   "fullScopeUrl": "https://app.edu.rutusdev.com/",
   "minSdkVersion": 24,
   "orientation": "default",
-  "fingerprints": [],
+  "fingerprints": [
+    { "name": "Play App Signing", "value": "18:62:72:25:2C:BD:CA:CE:43:C1:CD:52:EA:8C:DB:00:6A:2F:AD:D5:DA:0D:8C:49:F9:5B:C2:FB:43:69:33:F0" },
+    { "name": "Play App Signing hibrida klasik", "value": "D4:11:F7:1E:82:A5:E2:2C:A1:9E:8C:BB:4F:EC:4B:4B:D0:84:E5:D1:75:3F:E2:BB:13:2D:07:FB:09:15:38:19" },
+    { "name": "Play App Signing hibrida pascakuantum", "value": "0D:28:4B:E1:0E:FE:9F:76:65:0C:89:58:F7:45:92:CC:7C:66:94:C1:00:63:52:59:FB:97:88:2C:BB:97:DA:23" }
+  ],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "appVersion": "1.1.0"

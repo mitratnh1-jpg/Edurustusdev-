@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Aplikasi Android tampil tanpa bilah alamat.** Web kini mengenali aplikasi Hadir dari Play Store. Tidak perlu versi aplikasi baru; pasang ulang dari Play Store setelah web diperbarui. Tanpa migrasi. Dokumen: `docs/play-store.md`.
 - **Uji akses pengunjung tanpa akun.** Setiap PR kini otomatis memeriksa bahwa pengunjung yang belum masuk tidak bisa membaca data dan masukan berbahaya tidak pernah menjadi perintah database. Tanpa perubahan aplikasi, tanpa migrasi. Dokumen: `docs/EDU-PRO.md`. Uji baru: `npm run test:suntikan` dan `supabase/tests/audit_anon.sql`.
 - **Tombol masuk Google tidak terpotong.** Tepi kanannya kini utuh dan sejajar dengan kolom isian, termasuk setelah tablet diputar.
 - **Kecepatan, papan ketik, dan hasil murid per halaman.**
