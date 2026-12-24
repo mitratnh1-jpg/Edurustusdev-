@@ -48,12 +48,14 @@
       else if (d.t === 'ok') terima(d);
       else if (d.t === 'tolak') { pesan[d.q] = d.s; keDek(); var q = document.querySelector('[data-q="' + d.q + '"] .ik-pesan'); if (q) { q.className = 'ik-pesan ik-tunggu'; q.textContent = d.s; } }
       else if (d.t === 'penuh') { hidup = false; tampilMasuk('Kelas sudah penuh (maksimal ' + d.cap + ' murid). Beri tahu guru.'); }
+      else if (d.t === 'kunci') tampilMasuk('Guru sudah mengunci kelas ini. Minta guru membukanya sebentar bila kamu belum masuk.');
+      else if (d.t === 'keluar') tampilMasuk('Guru mengeluarkan perangkat ini dari kelas. Bicarakan dengan gurumu bila ini keliru.');
       else if (d.t === 'end') selesai();
     };
     ws.onclose = function (e) {
       clearInterval(ping);
       if (!hidup) return;
-      if (e.code === 4029) return;
+      if (e.code === 4029 || e.code === 4009 || e.code === 4010) return;
       if (!buka && !pernah) { tampilMasuk('Kode tidak ditemukan atau sesi sudah berakhir. Periksa kode di layar guru.'); return; }
       if (++gagal > 10) { kon('Terputus', true); tampilMasuk('Sambungan terputus. Sesi mungkin sudah berakhir. Masukkan kode lagi bila guru masih menampilkannya.'); return; }
       kon('Menyambung ulang…', true);

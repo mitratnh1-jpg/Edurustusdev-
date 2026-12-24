@@ -19,7 +19,7 @@ const KEY_RE = /^[A-Za-z0-9-]{16,64}$/;
 const ID_RE = /^[A-Za-z0-9._:-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FILE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3' };
-const MAX_DOC = 1_500_000, MAX_FILE = 5 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX_PX = 2048, ENT_TTL = 600_000, SYSTEM = 'system@edu.rutusdev.com';
+const MAX_DOC = 1_500_000, MAX_FILE = 5 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX_PX = 2048, ENT_TTL = 600_000, ENT_LAIN = 3600_000, ENT_LUNAS = 24 * 3600_000, SYSTEM = 'system@edu.rutusdev.com';
 export const QUIZ_VERSION = '2.1.0';
 
 export type EduUser = { uid: string; email: string };
@@ -39,7 +39,29 @@ const eq = (a: string, b: string) => { if (a.length !== b.length) return false; 
 
 let jwks: { at: number; keys: Row[] } | null = null;
 let jwksTry = 0;
-const seen = new Map<string, { uid: string; email: string; until: number }>();
+let jwksPending: Promise<void> | null = null;
+const seen = new Map<string, { uid: string; email: string; until: number; exp: number }>();
+
+export class LayananSibuk extends Error {
+  constructor(readonly status: 429 | 503) { super('akun ' + status); }
+  jawab(): Response {
+    return json(this.status === 429
+      ? { error: 'rate', detail: 'Terlalu banyak permintaan dari jaringan ini. Tunggu satu menit lalu coba lagi.' }
+      : { error: 'account_unavailable', detail: 'Layanan akun sedang tidak dapat dihubungi. Anda tetap masuk. Coba lagi sebentar.' }, this.status, { 'Retry-After': this.status === 429 ? '60' : '15' });
+  }
+}
+
+async function muatJwks(cfg: { url: string; key: string }): Promise<void> {
+  jwksPending ??= (async () => {
+    jwksTry = Date.now();
+    try {
+      const r = await fetch(cfg.url + '/auth/v1/.well-known/jwks.json', { headers: { apikey: cfg.key }, signal: AbortSignal.timeout(5000) });
+      if (!r.ok) throw new Error('jwks');
+      jwks = { at: Date.now(), keys: ((await r.json()) as Row).keys || [] };
+    } catch { jwksTry = Date.now() - 55_000; }
+  })().finally(() => { jwksPending = null; });
+  return jwksPending;
+}
 
 async function verifySig(alg: string, jwk: Row, data: Uint8Array, sig: Uint8Array): Promise<boolean> {
   try {
@@ -69,31 +91,30 @@ export async function eduUser(req: Request, env: Env): Promise<EduUser | null> {
   if (pay.iss && pay.iss !== cfg.url + '/auth/v1') return null;
   const uid = String(pay.sub).toLowerCase(), email = String(pay.email || '').toLowerCase();
   if (head.alg === 'ES256' || head.alg === 'RS256') {
-    if ((!jwks || Date.now() - jwks.at > 3600_000 || !jwks.keys.some(k => k.kid === head.kid)) && Date.now() - jwksTry > 60_000) {
-      jwksTry = Date.now();
-      try {
-        const r = await fetch(cfg.url + '/auth/v1/.well-known/jwks.json', { headers: { apikey: cfg.key }, signal: AbortSignal.timeout(5000) });
-        if (r.ok) jwks = { at: Date.now(), keys: ((await r.json()) as Row).keys || [] };
-      } catch { /* jaringan */ }
-    }
-    const k = jwks?.keys.find(x => x.kid === head.kid); if (!k) return null;
+    const basi = !jwks || Date.now() - jwks.at > 3600_000 || !jwks.keys.some(k => k.kid === head.kid);
+    if (basi && (jwksPending || Date.now() - jwksTry > 60_000)) await muatJwks(cfg);
+    if (!jwks) throw new LayananSibuk(503);
+    const k = jwks.keys.find(x => x.kid === head.kid); if (!k) return null;
     const p = t.split('.');
     return (await verifySig(head.alg, k, enc.encode(p[0] + '.' + p[1]), b64u(p[2]))) ? { uid, email } : null;
   }
   const key = await sha256(t), hit = seen.get(key);
   if (hit && hit.until > Date.now()) return { uid: hit.uid, email: hit.email };
-  if (missBlocked(req)) return null;
+  if (missBlocked(req)) throw new LayananSibuk(429);
   const gate = env.RATE_LIMITER_COLLECT || env.RATE_LIMITER_PUBLIC;
-  if (gate && !(await gate.limit({ key: 'hs:' + clientIp(req) })).success) return null;
+  if (gate && !(await gate.limit({ key: 'hs:' + clientIp(req) })).success) throw new LayananSibuk(429);
+  const cadangan = () => { if (hit && hit.exp > Date.now()) return { uid: hit.uid, email: hit.email }; throw new LayananSibuk(503); };
+  let r: Response, u: Row;
   try {
-    const r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(5000) });
-    if (!r.ok) { if (r.status === 401 || r.status === 403) await noteMiss(env, req); return null; }
-    const u = (await r.json()) as Row;
-    if (String(u.id || '').toLowerCase() !== uid) { await noteMiss(env, req); return null; }
-    if (seen.size > 500) seen.clear();
-    seen.set(key, { uid, email: String(u.email || email).toLowerCase(), until: Math.min(pay.exp * 1000, Date.now() + 300_000) });
-    return { uid, email: String(u.email || email).toLowerCase() };
-  } catch { return null; }
+    r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(5000) });
+    if (r.status === 429 || r.status >= 500) return cadangan();
+    if (!r.ok) { seen.delete(key); if (r.status === 401 || r.status === 403) await noteMiss(env, req); return null; }
+    u = (await r.json()) as Row;
+  } catch { return cadangan(); }
+  if (String(u.id || '').toLowerCase() !== uid) { await noteMiss(env, req); return null; }
+  if (seen.size > 500) seen.clear();
+  seen.set(key, { uid, email: String(u.email || email).toLowerCase(), until: Math.min(pay.exp * 1000, Date.now() + 300_000), exp: pay.exp * 1000 });
+  return { uid, email: String(u.email || email).toLowerCase() };
 }
 
 const entMem = new Map<string, { at: number; e: Ent }>();
@@ -106,7 +127,14 @@ export async function entitlement(env: Env, uid: string, fresh = false): Promise
   const age = row ? Date.now() - Number(row.checked_at) : Infinity;
   if (row && !fresh && age < ENT_TTL) { const e = JSON.parse(row.data) as Ent; remember(uid, e); return e; }
   const r = await sadiraCall(env, SYSTEM, 'entitlement', { user_id: uid }, 'server_edu');
-  if (!r.ok) return row && age < 6 * ENT_TTL ? JSON.parse(row.data) : NONE;
+  if (!r.ok) {
+    if (row) {
+      const e = JSON.parse(row.data) as Ent, lunas = e.status === 'active' && !e.trial && !e.provisional && !!e.valid_until && Date.parse(e.valid_until) > Date.now();
+      if (age < (lunas ? ENT_LUNAS : ENT_LAIN)) { remember(uid, e); return e; }
+    }
+    if (r.status >= 500) throw new LayananSibuk(503);
+    return NONE;
+  }
   const e = { ...NONE, ...(r.data as Ent) };
   await env.DB.prepare('INSERT INTO edu_ent (uid, data, checked_at) VALUES (?,?,?) ON CONFLICT(uid) DO UPDATE SET data = excluded.data, checked_at = excluded.checked_at').bind(uid, JSON.stringify(e), Date.now()).run();
   remember(uid, e);
@@ -279,9 +307,17 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
       if (u.doc_bytes + u.file_bytes - (Number(cur?.bytes) || 0) + body.byteLength > e.storage_mb * 1048576) return bad('Kapasitas penyimpanan paket Anda penuh. Hapus berkas atau cadangan lama.' + (e.trial ? BUY : ''), 409);
       if (cur && !force && base !== Number(cur.version)) return json({ error: 'conflict', detail: 'Cadangan di cloud lebih baru dari yang Anda buka (disimpan dari perangkat lain). Pulihkan dulu atau timpa dengan sengaja.', version: cur.version }, 409);
       const v = (Number(cur?.version) || 0) + 1, at = nowIso();
-      await env.MEDIA.put(docKey(uid, app, slot), body, { httpMetadata: { contentType: 'application/octet-stream' } });
-      await env.DB.prepare('INSERT INTO edu_docs (uid, app, slot, title, body, bytes, version, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(uid, app, slot) DO UPDATE SET title = excluded.title, body = excluded.body, bytes = excluded.bytes, version = excluded.version, updated_at = excluded.updated_at')
-        .bind(uid, app, slot, title || slot, new Uint8Array(0), body.byteLength, v, at).run();
+      const lama = await env.DB.prepare('SELECT title, bytes, version, updated_at, length(body) AS isi FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?').bind(uid, app, slot).first<Row>();
+      const w = await env.DB.prepare('INSERT INTO edu_docs (uid, app, slot, title, body, bytes, version, updated_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM edu_docs WHERE uid = ? AND app = ? AND slot = ?) OR (SELECT COUNT(*) FROM edu_docs WHERE uid = ?) < ? ON CONFLICT(uid, app, slot) DO UPDATE SET title = excluded.title, bytes = excluded.bytes, version = excluded.version, updated_at = excluded.updated_at WHERE edu_docs.version = ?')
+        .bind(uid, app, slot, title || slot, new Uint8Array(0), body.byteLength, v, at, uid, app, slot, uid, e.docs_limit, Number(cur?.version) || 0).run();
+      if (!w.meta.changes) return json({ error: 'conflict', detail: 'Cadangan lain sedang disimpan dari perangkat lain. Tunggu sebentar, lalu simpan lagi.' }, 409);
+      try { await env.MEDIA.put(docKey(uid, app, slot), body, { httpMetadata: { contentType: 'application/octet-stream' } }); }
+      catch (err) {
+        await (lama ? env.DB.prepare('UPDATE edu_docs SET title = ?, bytes = ?, version = ?, updated_at = ? WHERE uid = ? AND app = ? AND slot = ? AND version = ?').bind(lama.title, lama.bytes, lama.version, lama.updated_at, uid, app, slot, v)
+          : env.DB.prepare('DELETE FROM edu_docs WHERE uid = ? AND app = ? AND slot = ? AND version = ?').bind(uid, app, slot, v)).run();
+        throw err;
+      }
+      if (Number(lama?.isi)) await env.DB.prepare('UPDATE edu_docs SET body = ? WHERE uid = ? AND app = ? AND slot = ? AND version = ?').bind(new Uint8Array(0), uid, app, slot, v).run();
       return json({ ok: true, version: v, updated_at: at, bytes: body.byteLength });
     }
   }
@@ -634,8 +670,9 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     }
     const dur = Number(settings.duration_seconds) || 0, expires = now + (dur ? dur * 1000 : 6 * 3600_000) + 600_000;
     const aid = 'att-' + now.toString(36) + '-' + rid(8), token = rid(48);
-    await env.DB.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, title, token_hash, name_key, name, cls, num, started_ms, expires_ms, status, created_at) VALUES (?,?,'quiz',?,?,?,?,?,?,?,?,?,?,'issued',?)")
-      .bind(aid, id, qid, ver, String(cfg.title), await sha256(token), nameKey, name, kls, s(d.student_number, 8), now, expires, nowIso()).run();
+    const catat = await env.DB.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, title, token_hash, name_key, name, cls, num, started_ms, expires_ms, status, created_at) SELECT ?,?,'quiz',?,?,?,?,?,?,?,?,?,?,'issued',? WHERE ? = 0 OR (SELECT COUNT(*) FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status <> 'void' AND (status <> 'issued' OR version = ?)) < ?")
+      .bind(aid, id, qid, ver, String(cfg.title), await sha256(token), nameKey, name, kls, s(d.student_number, 8), now, expires, nowIso(), limit, id, qid, nameKey, ver, limit).run();
+    if (!catat.meta.changes) return qfail('attempt_limit', 'Batas percobaan untuk nama dan kelas ini sudah tercapai.');
     return qok({ attempt_id: aid, token, started_at_ms: now, now_ms: now, deadline_ms: dur ? now + dur * 1000 : 0, version: QUIZ_VERSION });
   }
   if (a === 'submit') {

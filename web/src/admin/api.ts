@@ -20,7 +20,7 @@ export async function api<T = any>(path: string, o: { method?: string; json?: un
   const r = await call('/api/admin/' + path, { method: o.method || 'GET', body: o.json ? JSON.stringify(o.json) : undefined, headers: o.json ? { 'Content-Type': 'application/json' } : {} });
   if (!(r.headers.get('content-type') || '').includes('application/json')) throw new Error('Respons bukan JSON. Periksa policy Cloudflare Access untuk /api/admin*.');
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.detail || d.error || String(r.status));
+  if (!r.ok) throw Object.assign(new Error(d.detail || d.error || String(r.status)), { kode: String(d.error || '') });
   return d as T;
 }
 

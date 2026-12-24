@@ -19,6 +19,7 @@
     "test:akun:e2e": "node tests/e2e-akun-paket.mjs && node tests/e2e-paket-aturan.mjs",
     "test:cepat": "bash tests/uji-cepat.sh",
     "test:token": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/token.mjs",
+    "test:ketahanan": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/ketahanan.mjs",
     "test:kesehatan": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node tests/kesehatan.mjs",
     "test:sql": "bash tests/uji-sql.sh",
     "test:pulih:cloud": "bash tests/uji-pulih-cloud.sh",

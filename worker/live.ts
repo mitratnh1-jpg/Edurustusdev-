@@ -3,16 +3,18 @@ import type { Ent } from './edu';
 
 export type LiveQ = { id: string; t: 'j' | 'b' | 'c' | 'p'; x: string; o: string[]; m: 0 | 1; k: number[]; g: 'b' | 'l'; s?: 0 | 1; l?: string[]; kj?: string; ni?: 0 | 1 };
 type Ctl = { o: 0 | 1; r: 0 | 1; u: number; g: 'b' | 'l'; kk: 0 | 1; l?: 0 | 1; sr?: 0 | 1 };
-type Meta = { id: string; code: string; hh: string; exp: number; judul: string; cap: number; qs: LiveQ[]; anon: 0 | 1; mod: 0 | 1; ro?: 0 | 1; sn?: 0 | 1; dk?: 0 | 1; pos?: number; mx?: number; bebas?: 0 | 1; jeda?: 0 | 1; qr?: 0 | 1; akt: string[]; c: Record<string, Ctl> };
+type Meta = { id: string; code: string; hh: string; exp: number; judul: string; cap: number; qs: LiveQ[]; anon: 0 | 1; mod: 0 | 1; ro?: 0 | 1; sn?: 0 | 1; dk?: 0 | 1; pos?: number; mx?: number; bebas?: 0 | 1; jeda?: 0 | 1; qr?: 0 | 1; ku?: 0 | 1; blok?: string[]; akt: string[]; c: Record<string, Ctl> };
+type Tunda = { id: string; now: number; pk: number; resp: number; stats: string; sum: string; n: number };
 type Ans = { i: number; p: string; n: string; x: string; h: 0 | 1; s: 0 | 1; w: number };
-type Att = { r: 'g' | 'm'; ok: 0 | 1; p?: string };
+type Att = { r: 'g' | 'm'; ok: 0 | 1; p?: string; w?: number };
 type St = { w: number; wa: number; la: number; aw: number; in: number; out: number; wr: number; j: number; pk: number; bc: number };
 
 export const LIVE_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 const ABJAD = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const UMUR_MS = 90 * 60_000;
 const MAX_Q = 60, MAX_LEN = 280, MAX_LEN_SOAL = 600, MAX_ANS_Q = 600, MAX_AKT = 20, MAX_POS = 200, IDLE_MS = 10_000;
-const MAX_DECK = 1_800_000, KUNCI_DECK = 'zdeck';
+const MAX_DECK = 1_800_000, KUNCI_DECK = 'zdeck', KUNCI_TUNDA = 'hasil';
+const SALAM_MS = 5_000, LEPAS_MS = 60_000, MAX_GURU = 8, MAX_TAMU = 400, MAX_ULANG = 30;
 const BATAS_MURID: Record<'b' | 'c', number> = { b: 2, c: 5 };
 const KUOTA = { coba: { bulan: 8, murid: 40 }, bayar: { bulan: 100, murid: 150 } };
 const APPS = ['learning-media-studio', 'lesson-planner'];
@@ -71,6 +73,9 @@ export function biayaSesi(st: Partial<St> | null): { gbs: number; req: number; u
 export class LiveRoom {
   ctx: DurableObjectState; env: Env;
   meta: Meta | null = null;
+  tunda: Tunda | null = null;
+  pergi = new Map<string, number>();
+  segar = false;
   votes = new Map<string, Record<string, number[]>>();
   ans = new Map<string, Ans[]>();
   names: Record<string, string> = {};
@@ -91,6 +96,7 @@ export class LiveRoom {
     const all = await this.ctx.storage.list<unknown>({ end: 'z' });
     this.meta = (all.get('m') as Meta) || null;
     this.names = (all.get('n') as Record<string, string>) || {};
+    this.tunda = (all.get(KUNCI_TUNDA) as Tunda) || null;
     for (const [k, v] of all) {
       if (k.startsWith('v:')) this.votes.set(k.slice(2), v as Record<string, number[]>);
       else if (k.startsWith('a:')) { const q = k.slice(2, k.lastIndexOf(':')); const l = this.ans.get(q) || []; l.push(v as Ans); this.ans.set(q, l); }
@@ -121,22 +127,69 @@ export class LiveRoom {
     if (!this.meta || Date.now() >= this.meta.exp) return new Response('Sesi tidak ditemukan.', { status: 404 });
     if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Butuh WebSocket.', { status: 426 });
     const guru = u.searchParams.get('peran') === 'guru';
-    const n = this.ctx.getWebSockets(guru ? 'g' : 'm').length;
-    if (guru ? n >= 8 : n >= this.meta.cap + 20) return new Response('Kelas penuh.', { status: 429 });
+    const jenis = guru ? 'g' : 'm', tamu = this.sapu(jenis), n = this.ctx.getWebSockets(jenis).length - tamu.length;
+    if (n >= (guru ? MAX_GURU : this.meta.cap + 20)) return new Response('Kelas penuh.', { status: 429 });
+    if (tamu.length >= MAX_TAMU) this.putus(tamu[0], 4008, 'Terlalu lama');
     const pair = new WebSocketPair(), c = pair[0], s = pair[1];
     this.ctx.acceptWebSocket(s, [guru ? 'g' : 'm']);
-    s.serializeAttachment({ r: guru ? 'g' : 'm', ok: 0 } satisfies Att);
+    s.serializeAttachment({ r: jenis, ok: 0, w: Date.now() } satisfies Att);
+    setTimeout(() => { if (!(s.deserializeAttachment() as Att | null)?.ok) this.putus(s, 4008, 'Terlalu lama'); }, SALAM_MS);
     this.st.j++; this.sentuh();
     return new Response(null, { status: 101, webSocket: c });
   }
 
+  putus(ws: WebSocket, kode: number, sebab: string): void { try { ws.close(kode, sebab); } catch { } }
+
+  sapu(jenis: 'g' | 'm'): WebSocket[] {
+    const sisa: { w: WebSocket; t: number }[] = [];
+    for (const w of this.ctx.getWebSockets(jenis)) {
+      const a = w.deserializeAttachment() as Att | null;
+      if (a?.ok) continue;
+      if (Date.now() - (a?.w || 0) > SALAM_MS) this.putus(w, 4008, 'Terlalu lama');
+      sisa.push({ w, t: a?.w || 0 });
+    }
+    return sisa.sort((x, y) => x.t - y.t).map(x => x.w);
+  }
+
+  lepasKursi(): boolean {
+    const hadir = new Set<string>(), isi = new Set<string>();
+    for (const w of this.ctx.getWebSockets('m')) { const a = w.deserializeAttachment() as Att | null; if (a?.ok && a.p) hadir.add(a.p); }
+    for (const v of this.votes.values()) for (const p of Object.keys(v)) isi.add(p);
+    for (const l of this.ans.values()) for (const y of l) isi.add(y.p);
+    const kosong = Object.keys(this.names).find(p => !hadir.has(p) && !isi.has(p) && Date.now() - (this.pergi.get(p) || 0) > LEPAS_MS);
+    if (!kosong) return false;
+    delete this.names[kosong]; this.pergi.delete(kosong);
+    this.segar = true;
+    return true;
+  }
+
+  async keluarkan(u: unknown, n: unknown): Promise<void> {
+    const m = this.meta!, p = Object.keys(this.names)[Number(u)];
+    if (m.anon || !p || this.names[p] !== n) return;
+    delete this.names[p]; this.pergi.delete(p);
+    m.blok = [...(m.blok || []), p].slice(-300);
+    for (const [q, v] of this.votes) if (Object.hasOwn(v, p)) { delete v[p]; await this.tulis('v:' + q, v); }
+    for (const [q, l] of this.ans) {
+      const buang = l.filter(y => y.p === p);
+      if (!buang.length) continue;
+      this.ans.set(q, l.filter(y => y.p !== p));
+      await this.ctx.storage.delete(buang.map(y => `a:${q}:${y.i}`));
+    }
+    await this.tulis('n', this.names);
+    await this.tulis('m', m);
+    for (const w of this.ctx.getWebSockets('m')) if ((w.deserializeAttachment() as Att | null)?.p === p) { this.kirim(w, { t: 'keluar' }); this.putus(w, 4009, 'Dikeluarkan guru'); }
+    this.segar = true;
+    this.tandai(true, true, 150);
+  }
+
   async init(d: Row): Promise<Response> {
+    if (this.tunda) return json({ error: 'conflict' }, 409);
     if (this.meta && Date.now() < this.meta.exp) return json({ error: 'conflict' }, 409);
     const deck = typeof d.deck === 'string' && d.deck ? enc.encode(d.deck) : null;
     const qs = deck && Array.isArray(d.qs) && !d.qs.length ? [] : bersihQ(d.qs);
     if (!qs || (deck && deck.byteLength > MAX_DECK) || typeof d.id !== 'string' || typeof d.code !== 'string' || typeof d.hh !== 'string') return json({ error: 'invalid' }, 400);
     await this.ctx.storage.deleteAll();
-    this.votes.clear(); this.ans.clear(); this.names = {}; this.ubahA.clear(); this.ubahV.clear();
+    this.votes.clear(); this.ans.clear(); this.names = {}; this.ubahA.clear(); this.ubahV.clear(); this.pergi.clear();
     const now = Date.now();
     this.st = { w: 1, wa: now, la: now, aw: 0, in: 0, out: 0, wr: 0, j: 0, pk: 0, bc: 0 };
     const c: Record<string, Ctl> = {};
@@ -150,6 +203,13 @@ export class LiveRoom {
   }
 
   async alarm(): Promise<void> {
+    if (this.tunda) {
+      const t = this.tunda;
+      if (await this.catat(t) || ++t.n >= MAX_ULANG) { this.tunda = null; await this.ctx.storage.deleteAll(); return; }
+      await this.ctx.storage.put(KUNCI_TUNDA, t);
+      await this.ctx.storage.setAlarm(Date.now() + Math.min(3600_000, 60_000 * 2 ** t.n));
+      return;
+    }
     if (!this.meta) { await this.ctx.storage.deleteAll(); return; }
     if (Date.now() >= this.meta.exp - 1000) await this.akhiri();
     else await this.ctx.storage.setAlarm(this.meta.exp);
@@ -190,8 +250,10 @@ export class LiveRoom {
     }
     const p = String(d.p || '');
     if (!/^[a-z0-9]{12,24}$/.test(p)) { try { ws.close(4000, 'Data tidak sah'); } catch { } return; }
-    if (!(p in this.names)) {
-      if (Object.keys(this.names).length >= m.cap) { this.kirim(ws, { t: 'penuh', cap: m.cap }); try { ws.close(4029, 'Kelas penuh'); } catch { } return; }
+    if (m.blok?.includes(p)) { this.kirim(ws, { t: 'keluar' }); this.putus(ws, 4009, 'Dikeluarkan guru'); return; }
+    if (!Object.hasOwn(this.names, p)) {
+      if (m.ku) { this.kirim(ws, { t: 'kunci' }); this.putus(ws, 4010, 'Kelas dikunci'); return; }
+      if (Object.keys(this.names).length >= m.cap && !this.lepasKursi()) { this.kirim(ws, { t: 'penuh', cap: m.cap }); try { ws.close(4029, 'Kelas penuh'); } catch { } return; }
       this.names[p] = m.anon ? '' : teks(d.n, 40);
       this.dirtyN = true;
       await this.tulis('n', this.names);
@@ -200,6 +262,7 @@ export class LiveRoom {
       if (n && n !== this.names[p]) { this.names[p] = n; this.dirtyN = true; await this.tulis('n', this.names); }
     }
     ws.serializeAttachment({ r: 'm', ok: 1, p } satisfies Att);
+    this.pergi.delete(p);
     this.kirim(ws, this.paketMurid());
     this.kirim(ws, { t: 'me', v: this.milik(p) });
     this.tandai(true, false);
@@ -261,10 +324,10 @@ export class LiveRoom {
   ubah(q: string, i: number): void { const s = this.ubahA.get(q) || new Set<number>(); s.add(i); this.ubahA.set(q, s); }
 
   async kendali(d: Row): Promise<void> {
-    const m = this.meta!, qid = String(d.q || ''), c = m.c[qid], v = d.v ? 1 : 0, soal = !!m.qs.find(x => x.id === qid)?.s;
+    const m = this.meta!, qid = String(d.q || ''), c = Object.hasOwn(m.c, qid) ? m.c[qid] : undefined, v = d.v ? 1 : 0, soal = !!m.qs.find(x => x.id === qid)?.s;
     switch (d.t) {
       case 'g': {
-        const ids = Array.isArray(d.q) ? (d.q as unknown[]).map(String).filter(x => x in m.c).slice(0, MAX_AKT) : [];
+        const ids = Array.isArray(d.q) ? (d.q as unknown[]).map(String).filter(x => Object.hasOwn(m.c, x)).slice(0, MAX_AKT) : [];
         const pos = Number.isInteger(d.p) ? Math.min(MAX_POS, Math.max(0, d.p as number)) : (m.pos || 0);
         if (ids.join() === m.akt.join() && pos === (m.pos || 0)) return;
         m.akt = ids; m.pos = pos; m.mx = Math.max(m.mx || 0, pos); break;
@@ -282,6 +345,8 @@ export class LiveRoom {
       case 'qr': m.qr = v; break;
       case 'm': m.mod = v; break;
       case 'ro': m.ro = v; break;
+      case 'ku': m.ku = v; break;
+      case 'kick': await this.keluarkan(d.u, d.n); return;
       case 'x': case 's': {
         const l = this.ans.get(qid), y = l?.find(z => z.i === Number(d.a));
         if (!y) return;
@@ -349,7 +414,7 @@ export class LiveRoom {
     }
     const on: number[] = [];
     if (!m.anon) for (const w of this.ctx.getWebSockets('m')) { const t = w.deserializeAttachment() as Att | null; const i = t?.ok && t.p ? no.get(t.p) : undefined; if (i !== undefined && !on.includes(i)) on.push(i); }
-    return JSON.stringify({ t: 'sg', full: penuh ? 1 : 0, kode: m.code, judul: m.judul, exp: Math.max(0, m.exp - Date.now()), n, cap: m.cap, anon: m.anon, mod: m.mod, ro: m.ro ? 1 : 0, sn: m.sn ? 1 : 0, dk: m.dk ? 1 : 0, pos: m.pos || 0, mx: m.mx || 0, bebas: m.bebas ? 1 : 0, jeda: m.jeda ? 1 : 0, qr: m.qr ? 1 : 0, akt: m.akt, q, a, v, on, ...(penuh ? { qs: m.qs } : {}), ...(!m.anon && (penuh || this.dirtyN) ? { nm: Object.values(this.names) } : {}) });
+    return JSON.stringify({ t: 'sg', full: penuh ? 1 : 0, kode: m.code, judul: m.judul, exp: Math.max(0, m.exp - Date.now()), n, cap: m.cap, anon: m.anon, mod: m.mod, ro: m.ro ? 1 : 0, sn: m.sn ? 1 : 0, dk: m.dk ? 1 : 0, pos: m.pos || 0, mx: m.mx || 0, bebas: m.bebas ? 1 : 0, jeda: m.jeda ? 1 : 0, qr: m.qr ? 1 : 0, ku: m.ku ? 1 : 0, akt: m.akt, q, a, v, on, ...(penuh ? { qs: m.qs } : {}), ...(!m.anon && (penuh || this.dirtyN) ? { nm: Object.values(this.names) } : {}) });
   }
 
   paketMurid(): string {
@@ -366,7 +431,8 @@ export class LiveRoom {
     if (!this.meta) return;
     this.lastB = Date.now(); this.st.bc++;
     if (this.dirtyG) {
-      const s = this.paketGuru(false);
+      const s = this.paketGuru(this.segar);
+      this.segar = false;
       for (const w of this.ctx.getWebSockets('g')) if ((w.deserializeAttachment() as Att | null)?.ok) this.kirim(w, s);
       this.ubahA.clear(); this.ubahV.clear(); this.dirtyN = false; this.dirtyG = false;
     }
@@ -381,6 +447,8 @@ export class LiveRoom {
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
     try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { }
     this.laju.delete(ws);
+    const p = (ws.deserializeAttachment() as Att | null)?.p;
+    if (p) this.pergi.set(p, Date.now());
     if (this.meta) this.tandai(true, false);
   }
 
@@ -422,9 +490,16 @@ export class LiveRoom {
     return { sum, resp };
   }
 
+  async catat(t: Tunda): Promise<boolean> {
+    try {
+      await this.env.DB.prepare('UPDATE edu_live SET ended_at = ?, peak = ?, responses = ?, stats = ?, summary = ? WHERE id = ? AND summary IS NULL').bind(t.now, t.pk, t.resp, t.stats, t.sum, t.id).run();
+      return true;
+    } catch (e) { console.error('live end', e instanceof Error ? e.message : 'x'); return false; }
+  }
+
   async akhiri(): Promise<Row> {
     const m = this.meta;
-    if (!m) return { ok: false };
+    if (!m) return this.tunda ? { ok: true, tunda: 1 } : { ok: false };
     if (this.tm) { clearTimeout(this.tm); this.tm = 0; }
     this.st.pk = Math.max(this.st.pk, this.peserta());
     const now = Date.now();
@@ -432,13 +507,17 @@ export class LiveRoom {
     const { sum, resp } = this.ringkas(m);
     const stats = JSON.stringify({ ...this.st, biaya: biayaSesi(this.st) });
     this.meta = null;
-    const upd = () => this.env.DB.prepare('UPDATE edu_live SET ended_at = ?, peak = ?, responses = ?, stats = ?, summary = ? WHERE id = ? AND ended_at IS NULL').bind(now, this.st.pk, resp, stats, sum, m.id).run();
-    try { await upd(); } catch { try { await upd(); } catch (e) { console.error('live end', e instanceof Error ? e.message : 'x'); } }
-    for (const w of this.ctx.getWebSockets()) { try { w.send('{"t":"end"}'); w.close(1000, 'Sesi selesai'); } catch { } }
-    this.votes.clear(); this.ans.clear(); this.names = {}; this.ubahA.clear(); this.ubahV.clear(); this.laju.clear();
+    const hasil: Tunda = { id: m.id, now, pk: this.st.pk, resp, stats, sum, n: 0 };
+    this.tunda = hasil;
+    await this.ctx.storage.put(KUNCI_TUNDA, hasil);
+    const aman = await this.catat(hasil) || await this.catat(hasil);
+    for (const w of this.ctx.getWebSockets()) { try { w.send(aman ? '{"t":"end"}' : '{"t":"end","tunda":1}'); w.close(1000, 'Sesi selesai'); } catch { } }
+    this.votes.clear(); this.ans.clear(); this.names = {}; this.ubahA.clear(); this.ubahV.clear(); this.laju.clear(); this.pergi.clear();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
-    return { ok: true, peak: this.st.pk, responses: resp };
+    if (aman) this.tunda = null;
+    else { await this.ctx.storage.put(KUNCI_TUNDA, hasil); await this.ctx.storage.setAlarm(Date.now() + 60_000); }
+    return { ok: true, peak: this.st.pk, responses: resp, ...(aman ? {} : { tunda: 1 }) };
   }
 }
 
@@ -518,7 +597,8 @@ export async function handleLive(req: Request, env: Env, uid: string, e: Ent, se
       const code = acak(6, ABJAD), rid = acak(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
       const ada = await env.DB.prepare('SELECT 1 AS x FROM edu_live WHERE code = ? AND ended_at IS NULL AND expires_at > ?').bind(code, now - 300_000).first<Row>();
       if (ada) continue;
-      await env.DB.prepare('INSERT INTO edu_live (id, uid, code, title, qn, cap, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, uid, code, judul, qs.length, k.murid, now, exp).run();
+      const catat = await env.DB.prepare('INSERT INTO edu_live (id, uid, code, title, qn, cap, created_at, expires_at) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM edu_live WHERE uid = ? AND created_at >= ?) < ?').bind(rid, uid, code, judul, qs.length, k.murid, now, exp, uid, awalBulan(), k.bulan + i).run();
+      if (!catat.meta.changes) return tolak(`Jatah ${k.bulan} sesi Interaksi Kelas bulan ini sudah habis. Jatah baru mulai tanggal 1.`, 429);
       const r = await stubLive(env, code).fetch('https://live/init', { method: 'POST', body: JSON.stringify({ id: rid, code, hh, exp, judul, cap: k.murid, qs, deck, anon: !!d.anon, lihat: !!d.lihat }) });
       if (r.ok) {
         const o = (env.ALLOWED_ORIGIN || new URL(req.url).origin).replace(/\/$/, '');
@@ -542,7 +622,7 @@ export async function handleLive(req: Request, env: Env, uid: string, e: Ent, se
     if (!aktif) return json({ ok: true, sudah: true });
     const r = await akhiriRoom(env, String(row.code));
     if (!r.ok) await env.DB.prepare('UPDATE edu_live SET ended_at = ? WHERE id = ? AND ended_at IS NULL').bind(now, id).run();
-    return json({ ok: true });
+    return json({ ok: true, ...(r.tunda ? { tunda: 1 } : {}) });
   }
   if (m === 'DELETE' && !seg[1]) {
     if (aktif) return tolak('Akhiri sesi dulu sebelum menghapus riwayatnya.', 409);

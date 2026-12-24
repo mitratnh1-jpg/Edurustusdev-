@@ -50,7 +50,7 @@ function validate(ent: Entity, b: Row, partial: boolean, user: Admin): V {
     const empty = r === null || r === undefined || r === '';
     if (empty) { if (f.req) return { err: `${f.label} wajib diisi.` }; vals[f.k] = f.t === 'bool' ? 0 : null; continue; }
     switch (f.t) {
-      case 'text': case 'textarea': case 'md': { const s = clip(r, f.max || 500); if (typeof r === 'string' && r.trim().length > (f.max || 500)) return { err: `${f.label} terlalu panjang (maks ${f.max}).` }; vals[f.k] = s || null; break; }
+      case 'text': case 'textarea': case 'md': { const s = clip(r, f.max || 500); if (typeof r === 'string' && r.trim().length > (f.max || 500)) return { err: `${f.label} terlalu panjang (maks ${f.max}).` }; if (!s && f.req) return { err: `${f.label} wajib diisi.` }; vals[f.k] = s || null; break; }
       case 'slug': if (typeof r !== 'string' || !SLUG_RE.test(r) || r.length > 80) return { err: 'Slug hanya huruf kecil, angka, dan tanda minus (maks 80).' }; vals[f.k] = r; break;
       case 'enum': if (!f.opts?.includes(String(r))) return { err: `${f.label} tidak valid.` }; vals[f.k] = String(r); break;
       case 'int': { const n = Number(r); if (!Number.isInteger(n) || n < -1_000_000 || n > 1_000_000_000) return { err: `${f.label} harus bilangan bulat.` }; vals[f.k] = n; break; }
@@ -85,6 +85,7 @@ function editorial(ent: Entity, final: Row, old: Row | null, user: Admin): strin
 
 const dbErr = (e: unknown): Response => {
   const m = e instanceof Error ? e.message : '';
+  if (/NOT NULL|CHECK constraint/i.test(m)) return bad('Ada kolom wajib yang kosong atau isinya tidak sesuai.');
   if (/UNIQUE/i.test(m)) return json({ error: 'conflict', detail: 'Slug/nilai unik sudah dipakai.' }, 409);
   if (/FOREIGN KEY/i.test(m)) return json({ error: 'conflict', detail: 'Referensi tidak valid atau data masih dipakai.' }, 409);
   console.error('admin db error', m); return json({ error: 'server' }, 500);
@@ -279,6 +280,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
   if (method === 'PUT' && b) {
     const old = await env.DB.prepare(`SELECT * FROM ${ent.table} WHERE ${pk} = ?`).bind(b).first<Row>(); if (!old) return json({ error: 'notfound' }, 404);
     const d = await body(req); if (!d) return bad('Payload tidak valid atau terlalu besar.');
+    if (hasUpd && typeof d.versi_dibuka === 'string' && d.versi_dibuka !== String(old.updated_at || '')) return json({ error: 'changed', detail: 'Konten ini sudah diubah orang lain sejak Anda membukanya. Tulisan Anda masih ada di formulir ini.' }, 409);
     for (const f of ent.fields) if (f.ro) delete d[f.k]; // field hanya-baca (mis. isi pesan) tidak pernah ditimpa dari CMS
     const v = validate(ent, d, true, user); if ('err' in v) return bad(v.err);
     const final = { ...old, ...v.vals }; const e = editorial(ent, final, old, user); if (e) return bad(e, 403);
@@ -302,7 +304,7 @@ export async function handleAdmin(req: Request, env: Env, ctx: ExecutionContext,
     stmts.push(await log(env, user.email, 'update', ent.key, b, { status: final.status, changed: cols.filter(c => c !== 'updated_at') }));
     try { await env.DB.batch(stmts); } catch (err) { return dbErr(err); }
     if (ent.publicPath) extra.push(ent.publicPath.replace('{slug}', String(final.slug)));
-    purge(env, ctx, req, extra); return json({ ok: true });
+    purge(env, ctx, req, extra); return json({ ok: true, updated_at: v.vals.updated_at });
   }
 
   if (method === 'DELETE' && b) {

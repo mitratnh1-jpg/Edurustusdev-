@@ -174,6 +174,7 @@ r = await qpost({ action: 'adminPing', admin_token: 'salah' }); j = await r.json
 const cfg = { quiz_id: 'qz-1', quiz_version: 1, quiz_title: 'IPA', settings: { attempt_limit: 1, show_explanation: true }, answer_key: [{ id: 'a', type: 'multiple_choice', points: 1, key: ['B'] }, { id: 'b', type: 'short_answer', points: 1, key: ['Fotosintesis'] }, { id: 'c', type: 'essay', points: 0, key: [] }] };
 r = await qpost({ action: 'registerQuiz', admin_token: tok, config: cfg }); j = await r.json(); ok(j.ok && j.registered === 3, 'daftarkan kuis');
 r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Budi', student_class: '7A' }); const st = await r.json(); ok(st.ok && st.token.length === 48, 'mulai pengerjaan');
+{ const q = await Promise.all(Array.from({ length: 6 }, () => qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Serentak', student_class: '7A' }).then(x => x.json()))); ok(q.filter(x => x.ok).length === 1 && q.filter(x => x.code === 'attempt_limit').length === 5, 'mulai kuis enam kali bersamaan tetap dihitung satu percobaan'); db.prepare("DELETE FROM edu_attempts WHERE name = 'Serentak'").run(); }
 r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'budi ', student_class: '7a' }); j = await r.json(); ok(!j.ok && j.code === 'attempt_limit', 'batas percobaan');
 r = await qpost({ action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st.attempt_id, token: 'x'.repeat(48), answers: {} }); j = await r.json(); ok(!j.ok, 'token pengerjaan salah ditolak');
 const sub = { action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st.attempt_id, token: st.token, answers: { a: ['B'], b: ['fotosíntesis'], c: ['Jawaban uraian'] }, events: [{ type: 'warning_shown' }] };
@@ -367,6 +368,17 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
     r = await qp({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-x' }, student: { name: 'Cici', class: '7B' } }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: lembar kerja menolak di awal bila kuota habis');
     r = await qp({ format: 'rutus-materi-check', ref: 'm-x', nama: 'Cici', kelas: '7B' }); j = await r.json(); ok(!j.ok && j.code === 'inactive', 'PRO Gratis: materi menolak di awal bila kuota habis'); }
   for (let i = 0; i < 2; i++) await call('/api/edu/docs/lesson-planner/s' + i, { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i }) });
+  {
+    const kirim = (slot, i, base = '0') => call('/api/edu/docs/lesson-planner/' + slot, { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': base }), body: gz({ i }) });
+    db.prepare("DELETE FROM edu_docs WHERE uid = ? AND slot = 's1'").run(U3);
+    let st = (await Promise.all(Array.from({ length: 8 }, (_, i) => kirim('p' + i, i)))).map(x => x.status);
+    ok(st.filter(x => x === 200).length === 1 && db.prepare('SELECT COUNT(*) AS n FROM edu_docs WHERE uid = ?').get(U3).n === 2, 'simpan bersamaan tidak melewati batas jumlah cadangan');
+    st = (await Promise.all([kirim('s0', 'A', '1'), kirim('s0', 'B', '1'), kirim('s0', 'C', '1')])).map(x => x.status).sort();
+    ok(st.join() === '200,409,409' && db.prepare("SELECT version FROM edu_docs WHERE uid = ? AND slot = 's0'").get(U3).version === 2, 'dua perangkat menyimpan bersamaan: satu berhasil, yang lain diberi tahu');
+    const put = env.MEDIA.put, err = console.error; env.MEDIA.put = async () => { throw new Error('R2 mati'); }; console.error = () => {};
+    r = await kirim('s0', 'D', '2'); env.MEDIA.put = put; console.error = err;
+    ok(r.status === 500 && db.prepare("SELECT version FROM edu_docs WHERE uid = ? AND slot = 's0'").get(U3).version === 2 && (await kirim('s0', 'E', '2')).status === 200, 'penyimpanan berkas gagal: versi tidak naik dan simpan ulang berhasil');
+  }
   r = await call('/api/edu/docs/lesson-planner/s9', { method: 'PUT', headers: auth(T3, { 'Content-Type': 'application/octet-stream', 'X-Title': 'x', 'X-Base-Version': '0' }), body: gz({ i: 9 }) }); j = await r.json();
   ok(r.status === 409 && /Batas 2 cadangan/.test(j.detail) && /Beli paket berbayar/.test(j.detail), 'PRO Gratis: batas 2 cadangan menawarkan paket berbayar');
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'trial', { action: 'restore', args: { user_id: U3, amount: 2 } }); ok(r.status === 400, 'PRO Gratis admin: pemulihan wajib alasan');

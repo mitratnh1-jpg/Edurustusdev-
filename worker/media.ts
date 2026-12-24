@@ -86,7 +86,8 @@ export async function mediaInUse(env: Env, key: string): Promise<boolean> {
 
 // Penyajian publik: hanya kunci yang tercatat di D1 dan berstatus public. Berkas private hanya untuk admin terverifikasi (isAdmin).
 export async function serveMedia(req: Request, env: Env, ctx: ExecutionContext, isAdmin: () => Promise<boolean>): Promise<Response> {
-  const key = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''));
+  let key = '';
+  try { key = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, '')); } catch { key = ''; }
   if (!MEDIA_KEY_RE.test(key)) return new Response('Not found', { status: 404 });
   const cache = caches.default, ck = new Request(new URL(req.url).origin + '/' + key);
   const hit = req.method === 'GET' ? await cache.match(ck) : undefined;

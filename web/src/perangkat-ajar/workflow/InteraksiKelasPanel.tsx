@@ -76,7 +76,7 @@ function csvDari(r: Ringkas): string {
   return '\ufeff' + b.map((r) => r.map(csvSel).join(',')).join('\r\n');
 }
 
-const Layar: React.FC<{ html: string; onPesan: (d: { n?: number; selesai?: number }) => void }> = ({ html, onPesan }) => {
+const Layar: React.FC<{ html: string; onPesan: (d: { n?: number; selesai?: number; tunda?: number }) => void }> = ({ html, onPesan }) => {
   const ref = useRef<HTMLIFrameElement>(null);
   const terbaru = useRef(html);
   terbaru.current = html;
@@ -96,6 +96,8 @@ const Layar: React.FC<{ html: string; onPesan: (d: { n?: number; selesai?: numbe
       className="w-full h-full border-0 bg-white" onLoad={() => ref.current?.contentWindow?.postMessage({ html: terbaru.current }, '*')} />
   );
 };
+
+const TUNDA = 'Sesi selesai. Ringkasannya sedang disimpan dan muncul di Riwayat dalam beberapa menit.';
 
 export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htmlGuru: string; onTambah: (s: Slide) => void; lihatSaja: boolean; onLihatSaja: (v: boolean) => void }> = ({ slides, judul, htmlGuru, onTambah, lihatSaja, onLihatSaja }) => {
   const qs = useMemo(() => ambilLive(slides), [slides]);
@@ -125,12 +127,12 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
   }, []);
   useEffect(() => { void muat(); }, [muat]);
   useEffect(() => { if (!sesi) { setQr(''); return; } let hidup = true; qrSvg(sesi.gabung).then((u) => { if (hidup) setQr(u); }).catch(() => setQr('')); return () => { hidup = false; }; }, [sesi]);
-  const pesanLayar = useCallback((d: { n?: number; selesai?: number }) => {
+  const pesanLayar = useCallback((d: { n?: number; selesai?: number; tunda?: number }) => {
     if (typeof d.n === 'number') setPeserta(d.n);
-    if (d.selesai) { simpanSesi(null); setSesi(null); setPeserta(null); setLayar(false); setInfo('Sesi selesai. Ringkasan tersimpan di Riwayat.'); void muat(); }
+    if (d.selesai) { simpanSesi(null); setSesi(null); setPeserta(null); setLayar(false); setInfo(d.tunda ? TUNDA : 'Sesi selesai. Ringkasan tersimpan di Riwayat.'); void muat(); }
   }, [muat]);
 
-  const selesaiPanel = useCallback(() => pesanLayar({ selesai: 1 }), [pesanLayar]);
+  const selesaiPanel = useCallback((tunda?: boolean) => pesanLayar({ selesai: 1, tunda: tunda ? 1 : 0 }), [pesanLayar]);
 
   const htmlSesi = !sesi ? '' : potret.id === sesi.id ? potret.html : htmlGuru;
   const slideKelas = useMemo(() => (htmlSesi ? bacaDeck(htmlSesi).slide : []), [htmlSesi]);
@@ -172,7 +174,7 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
     if (!sesi) return;
     if (!yakinAkhiri) { setYakinAkhiri(true); window.setTimeout(() => setYakinAkhiri(false), 4000); return; }
     setSibuk(true); setYakinAkhiri(false);
-    try { await jsonAtauGalat(await api(`live/${sesi.id}/akhiri`, { method: 'POST' })); setInfo('Sesi diakhiri. Ringkasan tersimpan di Riwayat.'); }
+    try { const r = await jsonAtauGalat<{ tunda?: number }>(await api(`live/${sesi.id}/akhiri`, { method: 'POST' })); setInfo(r.tunda ? TUNDA : 'Sesi diakhiri. Ringkasan tersimpan di Riwayat.'); }
     catch (e) { setInfo(e instanceof Error ? e.message : 'Sesi belum bisa diakhiri.'); }
     simpanSesi(null); setSesi(null); setLayar(false); setPeserta(null); setSibuk(false); void muat();
   };

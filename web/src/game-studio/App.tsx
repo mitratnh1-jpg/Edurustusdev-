@@ -46,6 +46,9 @@ import {
   ApiError,
   createGameApi,
   createRoomApi,
+  hapusKodeRuang,
+  kodeRuangTersimpan,
+  simpanKodeRuang,
   deleteGameApi,
   fetchGamesApi,
   fetchResultsApi,
@@ -362,9 +365,11 @@ export function App() {
         const fullCodes = new Map(prev.filter(x => /^[A-HJ-NP-Z2-9]{8}$/.test(x.code)).map(x => [x.id, x]));
         return rm.map(row => {
           const kept = fullCodes.get(row.id);
-          return kept || {
+          const selesai = row.status === 'closed' || row.status === 'finished';
+          if (selesai) hapusKodeRuang(row.id);
+          return kept ? { ...kept, status: row.status, expiresAt: row.expires_at } : {
             id: row.id,
-            code: row.code_hint,
+            code: (!selesai && kodeRuangTersimpan(row.id)) || row.code_hint,
             gameId: row.game_id,
             title: row.title,
             status: row.status,
@@ -543,6 +548,7 @@ export function App() {
     if (dataMode === 'api') {
       try {
         const created = await createRoomApi(game.id, durationMin);
+        simpanKodeRuang(created.id, created.code, created.expiresAt);
         setApiRooms(prev => [created, ...prev.filter(r => r.id !== created.id)]);
         setActivePlayersCount(0);
         flash(`Ruang ${created.code} siap dibagikan.`);
@@ -556,12 +562,15 @@ export function App() {
     flash('Ruang lokal baru berhasil dibuat (sinkron antar tab).');
   }
 
-  async function handleSetRoomStatus(code: string, status: RoomRecord['status']) {
+  async function handleSetRoomStatus(room: RoomRecord, status: RoomRecord['status']) {
     if (dataMode === 'api') {
       try {
-        if (status === 'running') await startRoomApi(code);
-        else if (status === 'closed' || status === 'finished') await finishRoomApi(code);
-        setApiRooms(prev => prev.map(r => (r.code === code ? { ...r, status } : r)));
+        if (status === 'running') await startRoomApi(room.id);
+        else if (status === 'closed' || status === 'finished') {
+          await finishRoomApi(room.id);
+          hapusKodeRuang(room.id);
+        }
+        setApiRooms(prev => prev.map(r => (r.id === room.id ? { ...r, status } : r)));
         fetchTeacherQuota().then(setQuota).catch(() => undefined);
         flash(status === 'running' ? 'Sesi kelas dimulai.' : 'Ruang kelas ditutup.');
       } catch (err) {
@@ -569,15 +578,15 @@ export function App() {
       }
       return;
     }
-    setStore(setRoomStatus(store, code, status));
+    setStore(setRoomStatus(store, room.code, status));
   }
 
-  async function handleKick(code: string, participantId: string) {
+  async function handleKick(room: RoomRecord, participantId: string) {
     if (dataMode === 'api') {
       try {
-        await kickParticipantApi(code, participantId);
+        await kickParticipantApi(room.id, participantId);
         setApiRooms(prev => prev.map(r => (
-          r.code === code
+          r.id === room.id
             ? { ...r, participants: r.participants.filter(p => p.id !== participantId) }
             : r
         )));
@@ -587,7 +596,7 @@ export function App() {
       }
       return;
     }
-    setStore(kickParticipant(store, code, participantId));
+    setStore(kickParticipant(store, room.code, participantId));
   }
 
   function openSessionSetup(game: GameRecord) {

@@ -10,7 +10,7 @@ import { handleContact } from './contact';
 import { handleBot } from './bot';
 import { handleVisit } from './traffic';
 import { EVENT_NAMES } from '../shared/entities';
-import { handleEdu, serveEduFile, eduCleanup, servePage } from './edu';
+import { handleEdu, serveEduFile, eduCleanup, servePage, LayananSibuk } from './edu';
 import { handlePlay } from './play';
 import { AKUN_HTML, akunPage, appGuard, isAppHost, okOrigin } from './app-host';
 import { handlePulse } from './sadira-pulse';
@@ -33,7 +33,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     try { return await handleAdmin(req, env, ctx, user, p); } catch (e) { console.error('admin error', e instanceof Error ? e.message : e); return json({ error: 'server' }, 500); }
   }
   if (p.startsWith('/api/edu/play/')) {
-    try { return await handlePlay(req, env, p); } catch (e) { console.error('play error', e instanceof Error ? e.message : 'x'); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
+    try { return await handlePlay(req, env, p); } catch (e) { if (e instanceof LayananSibuk) return e.jawab(); console.error('play error', e instanceof Error ? e.message : 'x'); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
   }
   if (p.startsWith('/api/live/') && m === 'GET') {
     try { return await handleLiveWs(req, env, p.slice(10).replace(/\/$/, '').toUpperCase()); } catch (e) { console.error('live error', e instanceof Error ? e.message : 'x'); return json({ error: 'server' }, 500); }
@@ -42,10 +42,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     try { return await handleNotifyHook(req, env, ctx); } catch (e) { console.error('notify error', e instanceof Error ? e.message : 'x'); return json({ error: 'server' }, 500); }
   }
   if (p.startsWith('/api/edu/')) {
-    try { return await handleEdu(req, env, ctx, p); } catch (e) { console.error('edu error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
+    try { return await handleEdu(req, env, ctx, p); } catch (e) { if (e instanceof LayananSibuk) return e.jawab(); console.error('edu error', e instanceof Error ? e.message : e); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
   }
   if (p.startsWith('/api/game/')) {
-    try { return await handleGame(req, env, p); } catch (e) { console.error('game error', e instanceof Error ? e.message : 'x'); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
+    try { return await handleGame(req, env, p); } catch (e) { if (e instanceof LayananSibuk) return e.jawab(); console.error('game error', e instanceof Error ? e.message : 'x'); return json({ error: 'server', detail: 'Terjadi kesalahan server. Coba lagi.' }, 500); }
   }
   if (p === '/api/sadira/pulse') return handlePulse(req, env, ctx, url);
   if (p === '/api/health') return json({ ok: true, time: nowIso() });
@@ -73,7 +73,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (p.startsWith('/media/') && (m === 'GET' || m === 'HEAD')) return serveMedia(req, env, ctx, async () => (await authenticate(req, env))?.role === 'admin');
   if (p === '/favicon.ico') return Response.redirect(originOf(env, req) + '/icon-192.png', 301); // crawler & peramban lama selalu meminta jalur ini
   if (p === '/robots.txt') return robots(env, req);
-  if (p === '/sitemap.xml') return sitemap(env, req);
+  if (p === '/sitemap.xml') {
+    try { return await sitemap(env, req); } catch (e) { console.error('sitemap error', e instanceof Error ? e.message : 'x'); return new Response('Peta situs sedang tidak tersedia. Coba lagi sebentar.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '300', 'Cache-Control': 'no-store' } }); }
+  }
   if (p === '/feed.xml') return feed(env, req);
   if (p === '/ads.txt') return adsTxtRoute(env, req);
   if (p === '/.well-known/security.txt' || p === '/security.txt') return securityTxt(env, req);

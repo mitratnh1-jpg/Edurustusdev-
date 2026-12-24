@@ -89,6 +89,43 @@ ok(tutup, 'setelah selesai kode tidak bisa dipakai; penyimpanan ruang dihapus');
 const stats = { 20: JSON.parse(row.stats) };
 for (const n of [40, 100]) { const s = await sesi(n); stats[n] = JSON.parse((await akhir(s)).stats); }
 for (const [n, st] of Object.entries(stats)) console.log(`STATS ${n} murid: masuk ${st.in} pesan, keluar ${st.out}, tulis ${st.wr}, siaran ${st.bc}, sambungan ${st.j}, puncak ${st.pk}, terjaga ${st.aw} ms`);
+{
+  const s = await init({}), g = await sock(`${W}/api/live/${s.code}?peran=guru`), m = await sock(`${W}/api/live/${s.code}`);
+  g.send(JSON.stringify({ t: 'h', k: KUNCI })); m.send(JSON.stringify({ t: 'h', p: pid(1), n: 'Sari' })); await sleep(200);
+  g.send(JSON.stringify({ t: 'g', q: ['qa1'] })); await sleep(300); m.send(JSON.stringify({ t: 'v', q: 'qa1', c: [0] })); await sleep(300);
+  await fetch(B + '/t/tabel?rusak=1');
+  const r = await (await fetch(B + '/t/end?code=' + s.code)).json(); await sleep(200);
+  ok(r.ok && r.tunda === 1 && g.msgs.some(x => x.t === 'end' && x.tunda === 1), 'database sedang gagal: guru diberi tahu ringkasan masih disimpan');
+  const r2 = await (await fetch(B + '/t/end?code=' + s.code)).json(); ok(r2.ok && r2.tunda === 1, 'mengakhiri dua kali tidak menghapus hasil yang tertunda');
+  await fetch(B + '/t/tabel?rusak=0');
+  let row = null; for (let i = 0; i < 90 && !row?.summary; i++) { await sleep(1000); row = await (await fetch(B + '/t/row?id=' + s.id)).json(); }
+  ok(JSON.parse(row?.summary || '{}').nilai?.[0]?.n === 'Sari' && row.responses === 1, 'hasil kelas tersimpan sendiri setelah database pulih');
+}
+{
+  const s = await init({ cap: 5 }), palsu = await Promise.all(Array.from({ length: 12 }, () => sock(`${W}/api/live/${s.code}?peran=guru`)));
+  let g = null; try { g = await sock(`${W}/api/live/${s.code}?peran=guru`); g.send(JSON.stringify({ t: 'h', k: KUNCI })); } catch { }
+  await sleep(300);
+  ok(g?.msgs.some(x => x.t === 'sg'), 'sambungan guru tanpa kunci tidak menghalangi guru asli');
+  await sleep(5500); ok(palsu.every(w => w.readyState >= 2) && g.readyState === 1, 'sambungan guru tanpa kunci ditutup setelah lima detik, guru asli tetap tersambung');
+  const akhirG = () => ({ ...[...g.msgs].reverse().find(x => x.t === 'sg'), nm: [...g.msgs].reverse().find(x => x.nm)?.nm || [] });
+  g.send(JSON.stringify({ t: 'o', q: 'constructor', v: 1 })); g.send(JSON.stringify({ t: 'g', q: ['constructor', '__proto__', 'qa1'] })); await sleep(1200);
+  ok(akhirG().akt.join() === 'qa1' && g.closed === undefined, 'nama soal di luar daftar diabaikan');
+  const M = []; for (let i = 0; i < 5; i++) { const w = await sock(`${W}/api/live/${s.code}`); w.send(JSON.stringify({ t: 'h', p: pid(i), n: 'Murid ' + i })); M.push(w); }
+  await sleep(300); M[0].send(JSON.stringify({ t: 'v', q: 'qa1', c: [1] })); await sleep(300);
+  M[0].close(); M[1].close(); await sleep(300);
+  const masuk = async (i, n) => { const w = await sock(`${W}/api/live/${s.code}`); w.send(JSON.stringify({ t: 'h', p: pid(i), n })); await sleep(300); return w; };
+  ok((await masuk(7, 'Terlambat')).msgs.some(x => x.t === 'penuh'), 'kursi murid yang baru saja terputus tetap dijaga');
+  await sleep(60500);
+  ok((await masuk(7, 'Terlambat')).msgs.some(x => x.t === 'st'), 'kursi kosong yang belum pernah menjawab dilepas setelah satu menit');
+  ok((await masuk(8, 'Kelebihan')).msgs.some(x => x.t === 'penuh'), 'kursi murid yang sudah menjawab tidak dilepas');
+  await sleep(1200); let k = akhirG(); ok(k.nm.join() === 'Murid 0,Murid 2,Murid 3,Murid 4,Terlambat', 'daftar nama guru ikut diperbarui');
+  g.send(JSON.stringify({ t: 'kick', u: 0, n: 'Bukan Murid 0' })); await sleep(300); g.send(JSON.stringify({ t: 'kick', u: 0, n: 'Murid 0' })); await sleep(600); k = akhirG();
+  ok(k.full && k.nm.length === 4 && !k.nm.includes('Murid 0') && k.q.qa1.n === 0, 'guru mengeluarkan murid: nama dan jawabannya hilang');
+  ok((await masuk(0, 'Murid 0')).msgs.some(x => x.t === 'keluar'), 'perangkat yang dikeluarkan tidak bisa masuk lagi');
+  g.send(JSON.stringify({ t: 'ku', v: 1 })); await sleep(300);
+  ok((await masuk(9, 'Baru')).msgs.some(x => x.t === 'kunci') && (await masuk(2, 'Murid 2')).msgs.some(x => x.t === 'st'), 'kelas dikunci: perangkat baru ditolak, murid lama bisa menyambung lagi');
+  await akhir(s);
+}
 const sc = await init({ cap: 5 });
 const cs = await Promise.all(Array.from({ length: 6 }, () => sock(`${W}/api/live/${sc.code}`)));
 for (let i = 0; i < 6; i++) { cs[i].send(JSON.stringify({ t: 'h', p: 'c' + String(i).padStart(15, '0') })); await sleep(60); }

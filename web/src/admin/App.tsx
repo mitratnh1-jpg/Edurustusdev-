@@ -1,6 +1,7 @@
-import { Suspense, lazy, startTransition, useCallback, useEffect, useState, useTransition } from 'react';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { api, errMsg, setOnExpire, signOut, type Me, type Meta, type Row, type SadiraSummary } from './api';
 import { SkelPage } from './Skel';
+import { bolehPergi } from './draf';
 import { Icon, TAB_ICON } from './icons';
 
 // Tiap halaman admin dimuat malas (potongan kode terpisah) dan diunduh lebih awal saat menu disinggahi.
@@ -32,8 +33,9 @@ export default function App() {
   useEffect(() => { Promise.all([api<Me>('me'), api<Meta>('meta')]).then(([m, t]) => { setMe(m); setMeta(t); }).catch(e => setErr(errMsg(e))); }, []);
   const loadSadira = useCallback(() => { api<SadiraSummary>('sadira/summary').then(setSadira).catch(() => setSadira(null)); api<SadiraSummary>('edu/summary').then(setEdu).catch(() => setEdu(null)); api<{ by_status: Record<string, number> }>('lib/summary').then(x => setLibWait(Number(x.by_status.pending) || 0)).catch(() => setLibWait(0)); }, []);
   useEffect(() => { if (me?.role === 'admin') loadSadira(); }, [me, loadSadira]);
-  useEffect(() => { const f = () => startTransition(() => setTab(location.hash.slice(2) || 'dashboard')); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
-  const go = useCallback((k: string) => { location.hash = '/' + k; setDrawer(false); window.scrollTo(0, 0); }, []);
+  const tabRef = useRef(tab); tabRef.current = tab;
+  useEffect(() => { const f = () => { const k = location.hash.slice(2) || 'dashboard'; if (k === tabRef.current) return; if (!bolehPergi()) { location.hash = '/' + tabRef.current; return; } startTransition(() => setTab(k)); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  const go = useCallback((k: string) => { if (k !== tabRef.current && !bolehPergi()) return; location.hash = '/' + k; setDrawer(false); window.scrollTo(0, 0); }, []);
   if (!me || !meta) return <main className="solo">{err ? <><p className="err">{err}</p><button className="btn" onClick={() => location.reload()}>Coba lagi</button><button className="btn danger" onClick={signOut}>Keluar</button></> : <div className="boot" role="status" aria-busy="true" aria-label="Memuat"><div className="boot-top" /><div className="boot-body"><div className="boot-side"><i className="sk" /><i className="sk" /><i className="sk" /><i className="sk" /></div><div className="boot-main"><i className="sk sk-t" /><i className="sk sk-b" /><i className="sk sk-b" /></div></div></div>}</main>;
   const ent = meta.entities.find(e => e.key === tab);
   const label = (k: string) => LABEL[k] || meta.entities.find(e => e.key === k)?.plural || k;

@@ -782,15 +782,16 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
       if (String(existing.status) === 'completed') {
         return json({ completed: true, player_name: String(existing.player_name), title: String(link.title), result: linkResult(existing) });
       }
-      if (String(existing.status) === 'running' && Date.parse(String(existing.expires_at)) > Date.now()) {
-        await env.DB.prepare('UPDATE edu_game_link_sessions SET token_hash = ? WHERE id = ?').bind(tokenHash, String(existing.id)).run();
+      if (String(existing.status) === 'running' || String(existing.status) === 'expired') {
+        const habis = Date.parse(String(existing.expires_at)) > Date.now() ? String(existing.expires_at) : exp;
+        await env.DB.prepare("UPDATE edu_game_link_sessions SET token_hash = ?, status = 'running', expires_at = ? WHERE id = ? AND status IN ('running', 'expired')").bind(tokenHash, habis, String(existing.id)).run();
         const answered = JSON.parse(String(existing.answered_json || '{}')) as Answered;
         return json({
           resumed: true,
           sessionToken: token,
           title: String(link.title),
           player_name: String(existing.player_name),
-          expires_at: String(existing.expires_at),
+          expires_at: habis,
           config: publicConfig(cfg),
           progress: { score: Number(existing.score), correct_count: Number(existing.correct_count), wrong_count: Number(existing.wrong_count), stars_collected: Number(existing.stars_collected), answered_ids: Object.keys(answered) },
         });
@@ -855,7 +856,7 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
       }
       return json({ error: 'done', detail: 'Permainan ini sudah selesai dan nilainya tersimpan.' }, 409);
     }
-    if (String(sess.status) !== 'running' || Date.parse(String(sess.expires_at)) < Date.now()) return json({ error: 'closed', detail: 'Waktu sesi sudah habis.' }, 410);
+    if (String(sess.status) !== 'running' || Date.parse(String(sess.expires_at)) < Date.now()) return json({ error: 'closed', detail: 'Sesi ini sudah lama terbuka. Buka lagi tautan tugas dari guru untuk melanjutkan. Jawaban yang sudah terkirim tetap tersimpan.' }, 410);
     const cfg = await linkForProgress(env, String(sess.link_id));
     if (!cfg) return json({ error: 'closed', detail: 'Guru sudah menutup tautan ini.' }, 410);
     const answered = JSON.parse(String(sess.answered_json || '{}')) as Answered;
@@ -1042,7 +1043,6 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
       await env.DB.prepare('DELETE FROM edu_game_participants WHERE id = ?').bind(participantId).run().catch(() => undefined);
       throw err;
     }
-    await bumpUsage(env, String(room.uid), 'class_sessions');
     return json({
       resumed: false,
       token,
@@ -1216,6 +1216,8 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
         .bind(score, missionsDone, correctCount, wrongCount, isFinish ? 'finished' : String(p.status), now, String(p.id), String(sess.id), nextJson, score),
     ]);
     if (!sessUpd.meta.changes) return BUSY();
+    const kosong = String(sess.answered_json || '{}') === '{}' && !Number(sess.score) && !Number(sess.stars_collected) && String(sess.status) === 'running';
+    if (kosong && (isFinish || missionsDone > 0 || score > 0 || starsCollected > 0)) await bumpUsage(env, String(room.uid), 'class_sessions');
     if (isFinish) {
       const sec = Math.max(1, Math.min(7200, Math.round((Date.now() - Date.parse(String(sess.started_at))) / 1000)));
       await env.DB.prepare('INSERT INTO edu_game_results (id, game_id, room_id, session_id, uid, mode, player_name, score, max_score, correct_count, wrong_count, missions_done, missions_total, duration_sec, completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET score = excluded.score, correct_count = excluded.correct_count, wrong_count = excluded.wrong_count, missions_done = excluded.missions_done, duration_sec = excluded.duration_sec, completed_at = excluded.completed_at')
@@ -1300,8 +1302,9 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
     if (deniedNew) return deniedNew;
     const id = uuid();
     const now = nowIso();
-    await env.DB.prepare('INSERT INTO edu_games (id, uid, template_id, title, subject, class_name, instructions, theme, duration_min, config_json, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(id, user.uid, templateId, title, clip(b.subject, 50) || 'Umum', clip(b.class_name, 30), clip(b.instructions, 300), clean.cfg.theme, Math.max(5, Math.min(90, Math.round(Number(b.duration_min) || 15))), clean.rawJson, b.status === 'draft' ? 'draft' : 'published', now, now).run();
+    const buat = await env.DB.prepare("INSERT INTO edu_games (id, uid, template_id, title, subject, class_name, instructions, theme, duration_min, config_json, status, created_at, updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM edu_games WHERE uid = ? AND status != 'archived') < ?")
+      .bind(id, user.uid, templateId, title, clip(b.subject, 50) || 'Umum', clip(b.class_name, 30), clip(b.instructions, 300), clean.cfg.theme, Math.max(5, Math.min(90, Math.round(Number(b.duration_min) || 15))), clean.rawJson, b.status === 'draft' ? 'draft' : 'published', now, now, user.uid, limit.games).run();
+    if (!buat.meta.changes) return json({ error: 'quota', detail: `Batas ${limit.games} game aktif untuk ${TIER_NAME[tier]} tercapai.` }, 409);
     return json({ id, ok: true }, 201);
   }
 
@@ -1441,15 +1444,16 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
     const now = nowIso();
     const dur = Math.max(10, Math.min(limit.room_minutes, Math.round(Number(b?.duration_min) || 60)));
     const exp = new Date(Date.now() + dur * 60_000).toISOString();
-    await env.DB.prepare('INSERT INTO edu_game_rooms (id, game_id, uid, code_hash, code_hint, title, status, max_players, duration_min, config_snapshot, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(roomId, String(game.id), user.uid, await sha256(code), code.slice(0, 4) + '••••', String(game.title), 'waiting', limit.max_players, dur, String(game.config_json), now, exp).run();
+    const buka = await env.DB.prepare("INSERT INTO edu_game_rooms (id, game_id, uid, code_hash, code_hint, title, status, max_players, duration_min, config_snapshot, created_at, expires_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM edu_game_rooms WHERE uid = ? AND status IN ('waiting', 'running') AND expires_at > ?) < ?")
+      .bind(roomId, String(game.id), user.uid, await sha256(code), code.slice(0, 4) + '••••', String(game.title), 'waiting', limit.max_players, dur, String(game.config_json), now, exp, user.uid, now, limit.active_rooms).run();
+    if (!buka.meta.changes) return json({ error: 'quota', detail: `Maksimal ${limit.active_rooms} ruang aktif bersamaan. Tutup ruang lama terlebih dahulu.` }, 409);
     await bumpUsage(env, user.uid, 'rooms_created');
     return json({ id: roomId, code, title: String(game.title), max_players: limit.max_players, duration_min: dur, expires_at: exp }, 201);
   }
 
   if (seg[0] === 'rooms' && seg[1] && ['start', 'finish', 'kick', 'report'].includes(seg[2] || '')) {
     const code = seg[1].toUpperCase();
-    const room = seg[2] === 'report' && /^[0-9a-f-]{36}$/i.test(seg[1])
+    const room = /^[0-9a-f-]{36}$/i.test(seg[1])
       ? await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE id = ? AND uid = ?').bind(seg[1].toLowerCase(), user.uid).first<Row>()
       : await env.DB.prepare('SELECT * FROM edu_game_rooms WHERE code_hash = ? AND uid = ?').bind(await sha256(code), user.uid).first<Row>();
     if (!room) return json({ error: 'notfound', detail: 'Ruang tidak ditemukan atau bukan milik akun ini.' }, 404);
@@ -1534,8 +1538,9 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
     const token = rid(32);
     const now = nowIso();
     const exp = new Date(Date.now() + days * 864e5).toISOString();
-    await env.DB.prepare('INSERT INTO edu_game_links (id, game_id, uid, token_hash, token_hint, title, config_snapshot, access_code_hash, status, max_sessions, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(id, String(game.id), user.uid, await sha256(token), token.slice(0, 4) + '…', String(game.title), String(game.config_json), rawCode ? await sha256(`${id}:${rawCode}`) : null, 'active', maxSessions, now, exp).run();
+    const buat = await env.DB.prepare("INSERT INTO edu_game_links (id, game_id, uid, token_hash, token_hint, title, config_snapshot, access_code_hash, status, max_sessions, created_at, expires_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM edu_game_links WHERE uid = ? AND status = 'active' AND expires_at > ?) < ?")
+      .bind(id, String(game.id), user.uid, await sha256(token), token.slice(0, 4) + '…', String(game.title), String(game.config_json), rawCode ? await sha256(`${id}:${rawCode}`) : null, 'active', maxSessions, now, exp, user.uid, now, limit.links).run();
+    if (!buat.meta.changes) return json({ error: 'quota', detail: `Maksimal ${limit.links} tautan aktif untuk ${TIER_NAME[tier]}. Tutup tautan lama terlebih dahulu.` }, 409);
     return json({ id, token, title: String(game.title), max_sessions: maxSessions, expires_at: exp, has_code: Boolean(rawCode) }, 201);
   }
 
@@ -1678,6 +1683,7 @@ export async function gameCleanup(env: Env): Promise<void> {
       env.DB.prepare('DELETE FROM edu_game_link_sessions WHERE started_at < ?').bind(cutoff),
       env.DB.prepare("UPDATE edu_game_links SET status = 'closed', closed_at = COALESCE(closed_at, expires_at) WHERE status = 'active' AND expires_at < ?").bind(now),
       env.DB.prepare('DELETE FROM edu_game_links WHERE expires_at < ?').bind(cutoff),
+      env.DB.prepare("DELETE FROM edu_games WHERE id IN (SELECT id FROM edu_games WHERE status = 'archived' AND updated_at < ? AND id NOT IN (SELECT game_id FROM edu_game_links) AND id NOT IN (SELECT game_id FROM edu_game_rooms) AND id NOT IN (SELECT game_id FROM edu_game_results) LIMIT 200)").bind(new Date(Date.now() - 30 * 864e5).toISOString()),
     ]);
   } catch (e) {
     if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
