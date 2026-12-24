@@ -84,6 +84,11 @@
   .au-form { padding: 24px 14px 20px; }
 }
 html.edu-app .au-auth.swap .au-side, html.edu-app .au-auth.swap .au-form { animation: none; }
+html.edu-app .au-side { position: relative; z-index: 1; }
+html.edu-app .au-side, html.edu-app .au-mark, html.edu-app .au-title, html.edu-app .au-sub, html.edu-app .au-btn, html.edu-app .au-link { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (max-width: 720px) {
+  html.edu-app .au-auth { align-content: start; }
+}
 @media (prefers-reduced-motion: reduce) {
   .au-auth.swap .au-side, .au-auth.swap .au-form { animation: none; }
 }

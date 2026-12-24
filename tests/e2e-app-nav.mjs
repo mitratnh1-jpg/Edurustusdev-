@@ -248,9 +248,11 @@ const NAV = { name: 'Navigasi utama' };
   const y0 = await rel();
   await page.locator('.au-ghost').click();
   await page.waitForTimeout(80);
+  ok(await page.evaluate(() => { const a = document.querySelector('.au-form').getAnimations()[0]; return document.querySelector('.au-title').textContent.startsWith('Masuk') && !!a; }), 'app masuk/daftar: isian lama memudar dulu sebelum diganti');
+  await page.waitForTimeout(170);
   const an = await page.evaluate(() => { const s = document.querySelector('.au-side'); return s.getAnimations().map(a => a.effect.getTiming().duration); });
   const yMid = await rel();
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(250);
   const yHalf = await rel();
   await page.waitForTimeout(900);
   const y1 = await rel();
@@ -265,6 +267,37 @@ const NAV = { name: 'Navigasi utama' };
   await page.locator('.au-ghost').click();
   await page.waitForTimeout(80);
   ok(await page.evaluate(() => document.querySelector('.au-side').getAnimations().every(a => !(a.effect.getTiming().duration >= 800))), 'web: animasi masuk/daftar tidak berubah');
+  await ctx.close();
+}
+
+{
+  const ctx = await ctxOf(800, false), page = await ctx.newPage();
+  await page.route('**/turnstile/**', r => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render:(e,o)=>{window.__ts=o;setTimeout(()=>{const d=document.createElement('div');d.style.height=(o.size==='compact'?140:65)+'px';e.append(d)},300);return 'x'},remove(){},reset(){}}" }));
+  await page.goto(ORIGIN + '/akun/?app=1');
+  await page.locator('.au-side').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(900);
+  for (const mode of ['Buat akun', 'Masuk']) {
+    await page.evaluate(() => {
+      window.__r = [];
+      const lama = document.querySelector('.au-auth'), mulai = performance.now();
+      const ukur = () => {
+        const a = document.querySelector('.au-auth'), s = a.querySelector('.au-side'), f = a.querySelector('.au-form');
+        const ra = a.getBoundingClientRect(), rs = s.getBoundingClientRect(), rf = f.getBoundingClientRect();
+        if (a !== lama) window.__r.push({ h: ra.height, x: rs.left - ra.left, bawah: rs.bottom - ra.bottom, o: +getComputedStyle(f).opacity, tutup: Math.min(rs.right, rf.right) - Math.max(rs.left, rf.left), lebar: rs.width });
+        if (performance.now() - mulai < 1600) requestAnimationFrame(ukur);
+      };
+      requestAnimationFrame(ukur);
+    });
+    await page.locator('.au-ghost').click();
+    await page.waitForTimeout(1800);
+    const r = await page.evaluate(() => window.__r), beda = r.slice(1).map((v, i) => v.h - r[i].h);
+    ok((await page.locator('.au-title').innerText()).startsWith(mode) && r.length > 5, `app tablet: pindah ke ${mode}`);
+    ok(!(beda.some(d => d > 1) && beda.some(d => d < -1)), `app tablet ${mode}: tinggi kartu berubah satu arah, tidak melompat`);
+    ok(r.every(v => Math.abs(v.bawah) <= 3), `app tablet ${mode}: panel tidak terpotong kartu`);
+    ok(r.every(v => v.tutup < v.lebar * .5 || v.o < .1), `app tablet ${mode}: isian baru muncul setelah panel lewat`);
+  }
+  ok(await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.au-side')); return s.zIndex === '1' && s.position === 'relative' && s.userSelect === 'none' && getComputedStyle(document.querySelector('.au-mark')).userSelect === 'none'; }), 'app tablet: panel di atas isian, logo dan judul tidak bisa terpilih');
+  ok(await page.evaluate(() => window.__ts?.language === 'id'), 'kotak verifikasi keamanan berbahasa Indonesia');
   await ctx.close();
 }
 

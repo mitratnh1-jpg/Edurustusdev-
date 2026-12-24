@@ -146,9 +146,19 @@ Digital Asset Links:
 1. Setelah AAB pertama diunggah, salin **SHA-256 certificate fingerprint** dari Play Console → Dilindungi dengan Google Play → perlindungan Play Store → Kelola penandatanganan aplikasi Play. Unduhan `certificates.zip` di halaman itu memuat semua sertifikat; masukkan semuanya (`openssl x509 -inform der -in berkas.der -noout -fingerprint -sha256`). Tambahkan juga fingerprint kunci unggah bila APK lokal ikut diuji.
 2. Isi `sha256_cert_fingerprints` di `web/public/.well-known/assetlinks.json` (format `AB:CD:…`, 32 pasang heksadesimal huruf besar) dan `fingerprints` di `android/twa-manifest.json`, lalu deploy.
 3. `npm run test:release` gagal selama daftar fingerprint kosong atau versi tidak cocok. Jalankan sebelum setiap rilis. `npm run test:android` (bagian dari `test:app`) memeriksa format, API 36, billing, tanpa SDK iklan/analitik, dan tanpa kunci di repo.
-4. Pasang aplikasi dari jalur internal Play, buka, dan pastikan tidak ada bilah alamat (mode tepercaya). Bila bilah alamat muncul, fingerprint atau `assetlinks.json` di host app belum benar.
+4. Pasang aplikasi dari jalur internal Play, buka, dan pastikan tidak ada bilah alamat (mode tepercaya). Bila bilah alamat muncul, periksa dulu apakah Google sudah mengenali aplikasi: buka `https://digitalassetlinks.googleapis.com/v1/assetlinks:check` dengan `source.web.site`, `relation`, nama paket, dan fingerprint. Jawaban `"linked": true` untuk semua fingerprint berarti situs sudah benar dan penyebabnya ada di HP: aplikasi belum ditutup sejak perubahan, Chrome versi lama, atau aplikasi dipasang bukan dari Play Store. Tutup aplikasi, perbarui Chrome, lalu pasang ulang dari Play Store.
 
 Uji manual sebelum rilis: lihat gerbang di bagian Play Billing. `play_billing_on` tetap 0 bila rilis pertama tanpa pembelian.
+
+## Perpindahan Masuk dan Daftar
+
+Berlaku hanya di mode app (`isApp()`), di `web/src/akun/Login.tsx`. Web memakai animasi CSS yang lama.
+
+1. Isian dan isi panel lama memudar 130 ms. Ketukan kedua selama tahap ini diabaikan.
+2. Mode diganti. Panel biru bergeser 820 ms, dengan lengkung sudut dan tinggi kartu berubah dalam irama yang sama. Panel selalu berada di atas isian (`z-index`).
+3. Isian baru muncul setelah panel hampir lewat. Bila bagian atas kartu berada di luar layar, halaman bergulir kembali ke atas kartu.
+
+`Turnstile.tsx` memesan tinggi kotak verifikasi (65 atau 140 piksel) sebelum kotaknya dimuat supaya kartu tidak melompat. Pilihan teks dihapus dan dimatikan pada panel, logo, judul, dan tombol, karena penanda pilih teks Android tertinggal di atas logo. Pengaturan "kurangi gerakan" di HP mematikan seluruh animasi ini. Uji: `tests/e2e-app-nav.mjs`.
 
 ## Navigasi bawah di aplikasi
 
