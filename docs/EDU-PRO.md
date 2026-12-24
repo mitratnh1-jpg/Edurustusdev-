@@ -59,6 +59,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - Aturan sembunyi `edu-free` / `edu-pro` dan gaya ajakan PRO ada di `web/public/edu-head.css` (CSP `style-src 'self'` memblokir `<style>` sisipan). `edu-ruang.js` menautkan `edu-head.css` bila halaman belum memuatnya (SADIRA).
 - Footer seragam jalur Free: `edu-ruang.js` menyembunyikan footer halaman lama (`.edu-ft-old`, bukan footer pratinjau murid) dan menyisipkan `footer.edu-ft` tepat setelahnya: logo Rutusdev Edu, deskripsi versi Free mandiri + kebijakan privasi, tombol biru ♥ **Free to donate** (`/donasi/`, tab baru), `</> developed by @hndx07` dengan ikon kode biru, lalu baris "Ingin lebih mudah dan praktis? Beli paket PRO!" dengan tombol **Akses PRO** ke `/akun/?next=<aplikasi>&pilih=<paket>`. Berlaku di lima studio dan portal SADIRA (MANDIRI); tidak di Hadir, SADIRA PRO, maupun ruang kerja akun (footer PRO lama tetap). Learning Media Studio yang tak punya footer mendapat footer ini di akhir halaman. Jarak bawah footer lama (>24 px, untuk navigasi bawah ponsel) disalin. Tidak dicetak.
 - Turnstile di `/akun/`: bila wadah lebih sempit dari 300 px (layar 320 px), widget memakai ukuran `compact` agar tidak terpotong.
+- Tombol Google di `/akun/` (`web/src/akun/Google.tsx`): bingkai dari Google 20 px lebih lebar dari tombolnya dan digeser margin -10 px, jadi `.au-gis iframe` tidak boleh diberi `max-width: 100%` (tepi kanan terpotong). Tombol digambar ulang bila lebar wadah berubah, misalnya saat tablet diputar. Dijaga `tests/e2e-akun-paket.mjs`.
 - SADIRA tidak menampilkan harga di deskripsi: portal, tutorial, katalog (migrasi D1 0026), dan halaman Akun hanya menawarkan paket PRO dan paket Free. Nominal baru terlihat di tagihan kuota.
 
 ## Header seragam (`web/public/edu-head.css`)
@@ -165,7 +166,7 @@ Semua rute guru memakai `Authorization: Bearer <token akun>`. Token diverifikasi
 | `GET/PUT/DELETE /api/edu/docs/:app/:slot` | Cadangan gzip ≤ 1,5 MB; `X-Base-Version` untuk deteksi bentrok (409), `X-Force` untuk menimpa |
 | `GET/POST /api/edu/files`, `DELETE /api/edu/files/:key` | Gambar ≤ 750 KB setelah dikompres, PDF dan MP3 ≤ 5 MB ke R2; disajikan di `/media/edu/<kunci>` (tautan acak, `private, max-age=86400`, `noindex`, `no-referrer`) |
 | `GET/POST /api/edu/collectors` | Pengumpul hasil |
-| `GET /api/edu/collectors/:id/results` | Hasil murid |
+| `GET /api/edu/collectors/:id/results` | Hasil murid, per halaman (lihat "Hasil murid per halaman") |
 | `POST /api/edu/collectors/:id/token`, `POST /api/edu/collectors/:id/active`, `DELETE /api/edu/collectors/:id` | Token admin baru, aktif/nonaktif, hapus |
 | `POST /api/edu/q/:id` (publik) | Endpoint murid untuk kuis dan lembar kerja |
 | `GET/POST /api/edu/pages`, `DELETE /api/edu/pages/:id` | Tautan murid: unggah HTML ≤ 5 MB (`Content-Type: text/html`, `X-App`, `X-Title`, `X-Page` untuk memperbarui), maks. 50 per guru, dihitung dalam kuota penyimpanan |
@@ -340,6 +341,21 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Pengumpul dibuat otomatis lalu dipakai ulang (`edu.ws.procol`, `edu.quizstudio.procol`). Quiz mendaftarkan kunci jawaban sebelum unggah; bila token admin tidak cocok, token baru diminta lewat `POST /api/edu/collectors/:id/token` lalu dicoba sekali lagi.
 - Halaman berjalan di origin buram (sandbox), jadi `localStorage`/IndexedDB situs tidak bisa diakses dari lembar murid. Kiriman ke `/api/edu/q/:id` tetap jalan karena endpoint itu memakai CORS `*`.
 
+## Hasil murid per halaman
+
+`GET /api/edu/collectors/:id/results` menjawab `{ results, lanjut }`. Satu jawaban memuat paling banyak 500 kiriman atau sekitar 4 MB isi, mana yang lebih dulu tercapai. Jadi pengumpul dengan ribuan kiriman besar tidak lagi dibaca sekaligus oleh server.
+
+| Parameter | Arti |
+| --- | --- |
+| `ref` | Hanya kiriman untuk satu lembar, kuis, atau unit |
+| `dari` | Isi `lanjut` dari jawaban sebelumnya. Kosong berarti halaman pertama |
+| `ringkas=1` | Tanpa isi jawaban, hanya data nilai. Sampai 1.000 kiriman per halaman |
+| `semua=1` | Sertakan kiriman kembar yang ditandai |
+
+- `lanjut` bernilai `null` pada halaman terakhir.
+- Halaman web mengambil semua halaman satu per satu lewat `semuaHasil()` di `web/src/akun/hasil.ts`, dan `load()` di `web/public/edu-cloud.js`. Selama memuat, guru melihat jumlah kiriman yang sudah siap.
+- Penandaan nama kembar dihitung database dari seluruh kiriman, bukan dari satu halaman, sehingga hasilnya tetap sama.
+
 ## Rekap cloud di studio
 
 - `EDU_CLOUD.recap({ title, ref, collector, detail })` dari `web/public/edu-cloud.js` menampilkan kiriman dari `GET /api/edu/collectors/:id/results?ref=<id lembar/kuis/unit>`.
@@ -478,7 +494,7 @@ Keluar menghapus sesi di layanan akun. Sejak migrasi ini, setiap permintaan guru
 
 - **Database:** `public.periksa_sesi()` dijalankan sebelum setiap permintaan API (`pgrst.db_pre_request` pada peran `authenticator`). Sesi yang tidak ada dijawab 401 dengan kode `EDU401`. Permintaan tanpa akun, permintaan server, dan token tanpa id sesi tidak diperiksa.
 - **Worker:** `eduUser` memanggil `public.server_sesi` (hanya `service_role`) sesudah token lolos. Jawaban "masih masuk" diingat dua menit per salinan Worker, jadi `/api/edu/*` menolak sesi yang sudah keluar paling lama dua menit kemudian. Bila migrasi belum dipasang, database terganggu, atau jawaban lebih dari 2,5 detik, token tetap diterima sampai masa berlakunya habis.
-- **Aplikasi:** jawaban 401 di `/akun/` dan Hadir memicu `periksaSesi()` (`web/src/lib/sesiAkun.ts`). Sesi yang masih sah disegarkan. Sesi yang dipastikan berakhir dihapus dari perangkat dan guru diminta masuk lagi. Gangguan jaringan tidak mengeluarkan guru. Isian Hadir yang belum terkirim tetap disimpan di perangkat.
+- **Aplikasi:** jawaban 401 di `/akun/` dan Hadir memicu `periksaSesi()` (`web/src/lib/sesiAkun.ts`). Sesi yang masih sah disegarkan. Sesi yang dipastikan berakhir dihapus dari perangkat dan guru diminta masuk lagi. Bila balasannya tidak jelas, layanan akun ditanya dulu. Gangguan jaringan tidak mengeluarkan guru. Isian Hadir yang belum terkirim tetap disimpan di perangkat.
 - **Beban:** satu pencarian kunci utama per permintaan database, dan paling banyak satu panggilan ringan per guru per dua menit dari tiap salinan Worker.
 - **Hanya satu fungsi pra-permintaan** yang bisa dipasang per proyek. Migrasi berhenti dengan pesan bila sudah ada yang lain; panggil `public.periksa_sesi()` dari fungsi itu.
 - **Mematikan:** `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`

@@ -140,7 +140,7 @@ export const JamPresetManager: React.FC<JamPresetManagerProps> = ({ onClose }) =
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-white cursor-pointer"
+            className="px-4 py-2 rounded-2xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm font-bold text-white cursor-pointer"
           >
             Selesai
           </button>

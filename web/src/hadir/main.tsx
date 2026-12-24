@@ -4,6 +4,9 @@ import '../perangkat-ajar/styles/rutus.css';
 
 document.querySelectorAll<HTMLLinkElement>('link[data-async]').forEach((l) => { l.media = 'all'; });
 import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { pasangFokusDialog } from '../lib/fokusDialog';
+
+pasangFokusDialog();
 
 const root = createRoot(document.getElementById('root')!);
 

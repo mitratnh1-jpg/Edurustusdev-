@@ -69,7 +69,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ activeClass, students,
           <div className="w-14 h-14 rounded-2xl bg-[#0369a1] mx-auto flex items-center justify-center mb-3 text-white"><GraduationCap className="w-7 h-7" /></div>
           <h2 id="setup-judul" className="text-lg font-bold text-slate-900">Langkah 1: buat kelas pertama</h2>
           <p className="text-sm text-slate-600 mt-1 mb-5">Presensi, nilai, jurnal, dan rekap semuanya tersimpan per kelas. Buat kelas dulu, lalu isi daftar muridnya.</p>
-          <button type="button" onClick={onCreateClass} className="px-5 py-3 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] font-bold text-sm text-white min-h-[44px]">Buat kelas</button>
+          <button type="button" onClick={onCreateClass} className="px-5 py-3 rounded-2xl bg-[#0369a1] hover:bg-[#075985] font-bold text-sm text-white min-h-[44px]">Buat kelas</button>
         </div>
       ) : step === 2 ? (
         <div>
@@ -103,14 +103,14 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ activeClass, students,
               </div>
               {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={simpanManual} className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] font-bold text-sm text-white min-h-[44px] disabled:opacity-60">{busy ? 'Menyimpan…' : `Simpan ${nama.length || ''} murid`}</button>
+                <button type="button" disabled={busy} onClick={simpanManual} className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] font-bold text-sm text-white min-h-[44px] disabled:opacity-60">{busy ? 'Menyimpan…' : `Simpan ${nama.length || ''} murid`}</button>
                 <button type="button" onClick={() => { setMode('pilih'); setErr(''); }} className="px-4 py-2.5 rounded-2xl border border-[#e5e0da] font-bold text-sm text-slate-700 min-h-[44px]">Pilih cara lain</button>
               </div>
             </div>
           )}
           <div className="mt-5 border-t border-[#e5e0da] pt-4 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-slate-500">{students.length ? 'Data murid bisa diubah kapan saja di menu Data Murid.' : 'Langkah ini wajib, disusul jadwal mapel, sebelum memakai Hadir.'}</span>
-            <button type="button" disabled={!students.length} onClick={() => setKe3(true)} className="px-5 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] font-bold text-sm text-white min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed">Lanjut: isi jadwal mapel</button>
+            <button type="button" disabled={!students.length} onClick={() => setKe3(true)} className="px-5 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] font-bold text-sm text-white min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed">Lanjut: isi jadwal mapel</button>
           </div>
         </div>
       ) : (

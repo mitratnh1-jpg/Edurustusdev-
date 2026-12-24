@@ -144,14 +144,14 @@ export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: 
       <section aria-labelledby="modul-judul">
         <h2 id="modul-judul" className="text-lg font-semibold">Modul mengajar</h2>
         <p className="text-sm text-neutral-700 mb-3">{e.trial ? 'PRO Gratis membuka semua modul dengan kuota terbatas. Data cloud mengikuti akun Anda.' : 'Modul terbuka di sini tanpa keluar dari akun. Data cloud mengikuti akun Anda.'}</p>
-        <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {studio.map((a, n) => {
             const s = appStatus(e, a), ok = canOpen(e, a);
             if (app && !ok) return null;
             return (
               <li key={a.slug} className={`rt-card p-5 flex flex-col ${ok ? '' : 'bg-neutral-50'}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold">{!app && <span className="text-sky-800">{n + 2}. </span>}{a.name}</h3>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="min-w-0 font-semibold">{!app && <span className="text-sky-800">{n + 2}. </span>}{a.name}</h3>
                   <Badge e={e} a={a} />
                 </div>
                 <p className="mt-1 text-sm text-neutral-700">{a.desc}</p>

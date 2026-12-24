@@ -1705,7 +1705,7 @@ export function MysteryIsland3D({
       )}
 
       {activeMission && (
-        <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/70 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/70 flex items-center justify-center p-3 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-label={activeMission.title}>
           <div className="gs-scroll-panel w-full max-w-lg rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-xl">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -1818,7 +1818,7 @@ export function MysteryIsland3D({
       )}
 
       {paused && !finished && (
-        <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/70 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/70 flex items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Jeda dan pengaturan">
           <div className="gs-scroll-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-4 sm:p-5 space-y-4 shadow-xl">
             <div>
               <h3 className="text-lg font-extrabold text-[#080b14]">Jeda &amp; Pengaturan 3D</h3>
@@ -1913,7 +1913,7 @@ export function MysteryIsland3D({
       )}
 
       {finished && (
-        <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div className="gs-scroll-panel fixed inset-0 z-30 bg-[#080b14]/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Ekspedisi selesai">
           <div className="gs-scroll-panel w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-[#fcfbfa] border border-[#e5e0da] p-5 sm:p-6 text-center space-y-4 shadow-xl">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
               <Trophy className="w-8 h-8" />

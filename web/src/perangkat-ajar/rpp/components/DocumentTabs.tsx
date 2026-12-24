@@ -173,16 +173,18 @@ export const DocumentTabs: React.FC<DocumentTabsProps> = ({
 
       {/* F4 Print Guide Modal */}
       {showF4Guide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print" role="dialog" aria-modal="true" aria-labelledby="dokumen-judul">
           <div className="bg-[#FFFDF7] neo-box-lg max-w-lg w-full p-5 relative animate-in fade-in zoom-in-95 duration-150">
             <button
+              type="button"
               onClick={() => setShowF4Guide(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg bg-neutral-100 hover:bg-rose-100 border-2 border-black"
+              aria-label="Tutup"
+              className="tombol-keluar absolute top-4 right-4"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-display font-black text-lg text-neutral-900 mb-2 flex items-center gap-2">
+            <h3 id="dokumen-judul" className="font-display font-black text-lg text-neutral-900 mb-2 flex items-center gap-2">
               <span>🖨️ Panduan Cetak F4 Landscape (Folio)</span>
             </h3>
 

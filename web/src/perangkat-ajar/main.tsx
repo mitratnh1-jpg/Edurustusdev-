@@ -4,6 +4,9 @@ import { ErrorBoundary } from './ErrorBoundary.tsx';
 import './index.css';
 import './styles/app.css';
 import './styles/rutus.css';
+import { pasangFokusDialog } from '../lib/fokusDialog';
+
+pasangFokusDialog();
 
 // Font non-blokir (lihat index.html): diaktifkan setelah skrip siap.
 document.querySelectorAll<HTMLLinkElement>('link[data-async]').forEach((l) => { l.media = 'all'; });

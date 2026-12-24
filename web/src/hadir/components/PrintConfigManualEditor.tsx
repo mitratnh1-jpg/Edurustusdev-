@@ -235,7 +235,7 @@ export const PrintConfigManualEditor: React.FC<PrintConfigManualEditorProps> = (
           <button
             type="button"
             onClick={() => handleSave()}
-            className="px-6 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] text-xs font-bold text-white flex items-center gap-2 cursor-pointer transition-all"
+            className="px-6 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] text-xs font-bold text-white flex items-center gap-2 cursor-pointer transition-all"
           >
             <Save className="w-4 h-4" aria-hidden="true" />
             <span>Simpan</span>

@@ -1,5 +1,5 @@
 import { tataKunci } from './kunciSoal';
-import * as XLSX from 'xlsx';
+import { muatExcel } from '../../lib/excel';
 import { CONTOH_SOAL, CONTOH_MASTER } from './soalFormat';
 import { bacaIdentitasDariPasangan, identitasKePasangan } from './identitasFormat';
 import { IdentitasSekolahGuru, DataMasterItem, DataSoalItem, JenjangTes, LevelKognitif, DeepLearningDimension, TipePilihanGanda } from '../types';
@@ -32,12 +32,13 @@ export const KOLOM_SOAL = [
   'Pembahasan / Dimensi',
 ];
 
-export function exportToExcel(
+export async function exportToExcel(
   identitas: IdentitasSekolahGuru,
   masterList: DataMasterItem[],
   soalList: DataSoalItem[],
   customFilename?: string
-) {
+): Promise<void> {
+  const XLSX = await muatExcel();
   const wb = XLSX.utils.book_new();
 
   // 1. Sheet IDENTITAS
@@ -130,8 +131,8 @@ export function exportToExcel(
 }
 
 /** Template Excel: identitas kosong + tiga contoh (PG, MCMA, Benar/Salah) lengkap dengan kisi-kisinya. */
-export function downloadTemplateExcel(identitasKosong: IdentitasSekolahGuru) {
-  exportToExcel(identitasKosong, CONTOH_MASTER, CONTOH_SOAL, 'TEMPLATE_KISI_KARTU_SOAL.xlsx');
+export function downloadTemplateExcel(identitasKosong: IdentitasSekolahGuru): Promise<void> {
+  return exportToExcel(identitasKosong, CONTOH_MASTER, CONTOH_SOAL, 'TEMPLATE_KISI_KARTU_SOAL.xlsx');
 }
 
 export async function parseExcelFile(file: File): Promise<{
@@ -140,7 +141,7 @@ export async function parseExcelFile(file: File): Promise<{
   soalList?: DataSoalItem[];
   peringatan: string[];
 }> {
-  const data = await file.arrayBuffer();
+  const [XLSX, data] = await Promise.all([muatExcel(), file.arrayBuffer()]);
   const peringatan: string[] = [];
   const wb = XLSX.read(data, { type: 'array' });
 

@@ -13,10 +13,12 @@ const TAGS = new Set([
 ]);
 
 const ATTRIBUTES = new Set([
-  'alt', 'class', 'colspan', 'controls', 'height', 'href', 'id', 'loading',
-  'name', 'rowspan', 'src', 'srcset', 'target', 'title', 'type', 'value', 'sandbox', 'referrerpolicy',
+  'alt', 'class', 'colspan', 'controls', 'height', 'href', 'loading',
+  'rowspan', 'src', 'srcset', 'target', 'title', 'type', 'value', 'sandbox', 'referrerpolicy',
   'width', 'allow', 'allowfullscreen',
 ]);
+
+const KELAS_MENUTUPI = /(^|:)-?(fixed|absolute|sticky|inset-|z-|top-|bottom-|left-|right-|translate-|w-screen|h-screen)/;
 
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:']);
 const ALLOWED_IFRAME_HOSTS = new Set(['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'youtube-nocookie.com', 'player.vimeo.com', 'vimeo.com']);
@@ -65,6 +67,8 @@ function copySafeNode(node: Node, output: DocumentFragment | HTMLElement): void 
   if ((tag === 'img' || tag === 'video' || tag === 'source') && !isSafeUrl(source.getAttribute('src') || '', 'src')) return;
   if (tag === 'a' && !isSafeUrl(source.getAttribute('href') || '', 'href')) return;
 
+  if (tag === 'input' && !['radio', 'checkbox'].includes((source.getAttribute('type') || '').toLowerCase())) return;
+
   const clean = document.createElement(tag);
   Array.from(source.attributes).forEach((attribute) => {
     const name = attribute.name.toLowerCase();
@@ -73,11 +77,17 @@ function copySafeNode(node: Node, output: DocumentFragment | HTMLElement): void 
     if (name === 'href' || name === 'src' || name === 'srcset') {
       if (!isSafeUrl(value, name)) return;
     }
-    if (name === 'target' && value !== '_blank' && value !== '_self') return;
-    if (name === 'type' && tag === 'input' && value.toLowerCase() !== 'radio' && value.toLowerCase() !== 'checkbox') return;
+    if (name === 'class') {
+      const kelas = value.split(/\s+/).filter((k) => k && !KELAS_MENUTUPI.test(k)).join(' ');
+      if (kelas) clean.setAttribute('class', kelas);
+      return;
+    }
     clean.setAttribute(name, value);
   });
-  if (tag === 'a' && clean.getAttribute('target') === '_blank') clean.setAttribute('rel', 'noreferrer noopener');
+  if (tag === 'a') {
+    clean.setAttribute('target', '_blank');
+    clean.setAttribute('rel', 'noreferrer noopener');
+  }
   if (tag === 'iframe') {
     clean.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
     clean.setAttribute('referrerpolicy', 'no-referrer');

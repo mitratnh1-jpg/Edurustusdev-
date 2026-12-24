@@ -2,6 +2,16 @@
 
 ## Ringkasan
 
+- **Tombol masuk Google tidak terpotong.** Tepi kanannya kini utuh dan sejajar dengan kolom isian, termasuk setelah tablet diputar.
+- **Kecepatan, papan ketik, dan hasil murid per halaman.**
+  - **Lebih cepat dibuka:** Lesson Planner, Assessment Studio, Hadir, dan Game Studio tidak lagi memuat pustaka Excel saat dibuka. Isi halaman juga tidak meloncat saat memuat.
+  - **Hasil murid:** dikirim per halaman, jadi pengumpul dengan ribuan kiriman besar tidak membebani memori server. Tampilan dan ekspor tetap memuat semuanya.
+  - **Dialog:** Tab tetap di dalam jendela, Escape menutup, dan fokus kembali ke tombol asal. Isian yang sudah diketik tidak terbuang oleh Escape.
+  - **Hadir:** tombol hijau dan tulisan abu-abu lebih gelap supaya terbaca. Semua saringan Jurnal punya nama untuk pembaca layar.
+  - **Tombol bantuan:** menepi saat menggulir ke bawah.
+  - **Pratinjau materi:** penyaring HTML lebih ketat. Tautan selalu membuka tab baru.
+  - **Paket kode:** `package-lock.json` kini memuat sidik untuk semua paket. Tidak ada versi yang berubah.
+  - Tanpa migrasi, tanpa dependensi baru. Dokumen: `docs/DIALOG-FOKUS.md`, `docs/EDU-PRO.md`, `docs/CHATBOT.md`. Uji baru: `npm run test:dialog:e2e`.
 - **Pengamanan akun, undangan sekolah, halaman murid, dan pemberitahuan pembayaran.**
   - **Keluar:** sesi yang sudah keluar langsung ditolak database, dan paling lama dua menit kemudian oleh server aplikasi. Isian Hadir yang belum terkirim tetap ada di perangkat.
   - **Undangan paket sekolah:** semua undangan dijawab dengan kalimat yang sama. Guru yang sudah punya akun kini mendapat kursi saat membuka halaman Akun, tidak lagi seketika.

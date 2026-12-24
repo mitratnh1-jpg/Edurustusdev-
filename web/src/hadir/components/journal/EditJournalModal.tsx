@@ -69,7 +69,7 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="jurnal-ubah-judul">
       <div className="w-full max-w-lg bg-white border border-[#e5e0da] rounded-2xl p-6 shadow-xl relative animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
           <div className="flex items-center gap-2">
@@ -77,7 +77,7 @@ export const EditJournalModal: React.FC<EditJournalModalProps> = ({
               <Edit2 className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 id="jurnal-ubah-judul" className="text-base font-bold text-slate-900">
                 Edit Manual Agenda Mengajar
               </h3>
               <p className="text-[11px] text-slate-500 font-medium">

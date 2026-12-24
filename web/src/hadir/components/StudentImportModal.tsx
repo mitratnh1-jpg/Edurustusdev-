@@ -12,7 +12,8 @@ import {
   Trash2,
   Flame,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { muatExcel } from '../../lib/excel';
+import { pesanBerkas } from '../../lib/berkas';
 import { Student, ClassRoom } from '../types';
 import { useUnduhExcel } from '../hooks/useUnduhExcel';
 import type { Sel } from '../utils/unduhExcel';
@@ -98,6 +99,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
         if (teks.includes('\uFFFD')) teks = new TextDecoder('windows-1252').decode(bytes);
         setRawText(teks);
       } else {
+        const XLSX = await muatExcel();
         const buku = XLSX.read(await file.arrayBuffer(), { type: 'array' });
         const lembar = buku.Sheets[buku.SheetNames[0]];
         const mentah = XLSX.utils.sheet_to_json<unknown[]>(lembar, { header: 1, defval: '', raw: true });
@@ -106,8 +108,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       }
       setActiveTab('paste');
     } catch (err) {
-      console.error(err);
-      setErrorMsg('Berkas tidak bisa dibaca. Pastikan berupa .xlsx, .xls, atau .csv.');
+      setErrorMsg(pesanBerkas(err, 'Berkas tidak bisa dibaca. Pastikan berupa .xlsx, .xls, atau .csv.'));
     }
   };
 
@@ -176,7 +177,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true" aria-labelledby="impor-murid-judul">
       <div className="bg-white w-full max-w-3xl rounded-2xl border border-[#e5e0da] shadow-xl flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header Modal */}
         <div className="p-4 sm:p-5 bg-white border-b border-[#e5e0da] flex items-center justify-between">
@@ -186,7 +187,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                <h2 id="impor-murid-judul" className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                   Impor Data Murid dari Excel
                 </h2>
                 <span className="text-[10px] font-mono font-bold bg-[#e0f2fe] text-sky-950 border border-[#e5e0da] px-2 py-0.5 rounded-full shadow-sm">
@@ -498,7 +499,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
             disabled={!bolehImpor || sibuk}
             className={`px-5 py-2.5 rounded-2xl border border-[#e5e0da] text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
               bolehImpor && !sibuk
-                ? 'bg-[#0369a1] hover:bg-[#0284c7] text-white shadow-sm  '
+                ? 'bg-[#0369a1] hover:bg-[#075985] text-white shadow-sm  '
                 : 'bg-slate-200 text-slate-600 border-slate-400 cursor-not-allowed'
             }`}
           >

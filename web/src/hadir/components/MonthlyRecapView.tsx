@@ -146,7 +146,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
         {onOpenClassManagement && (
           <button
             onClick={onOpenClassManagement}
-            className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-xs text-white cursor-pointer inline-flex items-center gap-2"
+            className="px-4 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] border border-[#e5e0da] shadow-sm font-bold text-xs text-white cursor-pointer inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>+ Buat Rombel Pertama</span>
@@ -234,7 +234,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
           <p className="text-2xl font-bold text-slate-950 font-mono mt-0.5">
             {overallMetrics.totalSesi}
           </p>
-          <span className="text-[10px] font-bold text-slate-500">pertemuan KBM</span>
+          <span className="text-[10px] font-bold text-slate-600">pertemuan KBM</span>
         </div>
 
         {/* Hadir */}
@@ -389,7 +389,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
             <tbody className="divide-y-2 divide-slate-100">
               {filteredRecaps.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-10 text-center text-slate-500 font-bold bg-[#f4f1ee]/30">
+                  <td colSpan={12} className="py-10 text-center text-slate-600 font-bold bg-[#f4f1ee]/30">
                     <p className="text-sm text-slate-700 font-bold">
                       {searchQuery ? 'Tidak ada murid yang sesuai pencarian' : 'Belum Ada Murid Terdaftar di Kelas Ini'}
                     </p>

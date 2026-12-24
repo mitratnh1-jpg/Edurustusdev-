@@ -295,7 +295,7 @@ E. PEMERIKSAAN & SERAH TERIMA
 3. Balas maksimal 5 baris: asumsi yang kamu buat dan sel kuning yang perlu saya isi. Ingatkan bahwa file ini diunggah kembali ke aplikasi, lalu slide presentasi tersusun otomatis di Langkah 3 (Materi).`;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 bg-black/70 backdrop-blur-xs no-print">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 bg-black/70 backdrop-blur-xs no-print" role="dialog" aria-modal="true" aria-labelledby="panduan-ai-judul">
       <div className="bg-[#FFFDF7] neo-box-lg max-w-none w-full h-[100dvh] flex flex-col relative animate-in fade-in zoom-in-95 duration-150 border-[3px] border-black shadow-[8px_8px_0px_#000] rounded-none">
         
         {/* Top Header */}
@@ -305,7 +305,7 @@ E. PEMERIKSAAN & SERAH TERIMA
               <FileSpreadsheet className="w-5 h-5 text-black" />
             </div>
             <div>
-              <h3 className="font-display font-black text-lg sm:text-xl text-neutral-900 leading-tight">
+              <h3 id="panduan-ai-judul" className="font-display font-black text-lg sm:text-xl text-neutral-900 leading-tight">
                 Panduan Skema Excel & Generator Prompt untuk Claude ai
               </h3>
               <p className="text-xs text-neutral-700">

@@ -109,15 +109,15 @@ export const JadwalTempel: React.FC<Props> = ({ classes, jadwal, mapelBawaan, si
                 return (
                   <li key={i} className={`rounded-2xl border p-2.5 ${bad ? 'border-rose-300 bg-rose-50' : 'border-[#e5e0da] bg-[#fcfbfa]'}`}>
                     <div className="grid grid-cols-2 sm:grid-cols-[7rem_minmax(0,1fr)_6.5rem_6.5rem_minmax(0,1.4fr)_auto] gap-2 items-end">
-                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-500">Hari</span>
+                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-600">Hari</span>
                         <select aria-label={`Hari baris ${r.baris}`} className={F} value={r.hari} onChange={(e) => ubah(i, { hari: Number(e.target.value) })}>{HARI.slice(1).map((h, k) => <option key={h} value={k + 1}>{h}</option>)}</select></label>
-                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-500">Kelas</span>
+                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-600">Kelas</span>
                         <input className={F} list="jt-kelas" value={r.kelas} maxLength={60} onChange={(e) => ubahKelas(i, e.target.value)} /></label>
-                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-500">Mulai</span>
+                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-600">Mulai</span>
                         <input type="time" className={F} value={r.mulai} onChange={(e) => ubah(i, { mulai: e.target.value })} /></label>
-                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-500">Selesai</span>
+                      <label className="min-w-0"><span className="block text-[10px] font-bold text-slate-600">Selesai</span>
                         <input type="time" className={F} value={r.selesai} onChange={(e) => ubah(i, { selesai: e.target.value })} /></label>
-                      <label className="min-w-0 col-span-2 sm:col-span-1"><span className="block text-[10px] font-bold text-slate-500">Mata pelajaran</span>
+                      <label className="min-w-0 col-span-2 sm:col-span-1"><span className="block text-[10px] font-bold text-slate-600">Mata pelajaran</span>
                         <input className={F} value={r.mapel} maxLength={120} onChange={(e) => ubah(i, { mapel: e.target.value })} /></label>
                       <button type="button" onClick={() => setRows((x) => x.filter((_, k) => k !== i))} className="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer" aria-label={`Buang baris ${r.baris}`}>Buang</button>
                     </div>

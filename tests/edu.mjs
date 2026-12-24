@@ -126,7 +126,7 @@ r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) 
   r = await call('/s/' + pj.id + '/isi'); let tx = await r.text(); const csp = r.headers.get('content-security-policy') || '';
   ok(r.status === 200 && tx.includes('LKPD') && /sandbox allow-scripts/.test(csp) && !/allow-same-origin/.test(csp) && /frame-ancestors http:\/\/localhost:8787/.test(csp) && r.headers.get('x-frame-options') === 'SAMEORIGIN' && /noindex/.test(r.headers.get('x-robots-tag') || ''), 'halaman murid tersaji dalam sandbox tanpa akses sesi situs');
   ok(!r.headers.get('x-rd-csp') && !r.headers.get('x-rd-bingkai'), 'header internal tidak bocor');
-  ok(tx.startsWith('<!doctype html><html><script>') && tx.trimEnd().endsWith('<body><h1>LKPD</h1><script>1</script></body></html>') && !tx.includes('/lapor/'), 'halaman murid: isi guru utuh');
+  ok(/^<!doctype html><html><style>[^<]*<\/style><script>/.test(tx) && tx.trimEnd().endsWith('<body><h1>LKPD</h1><script>1</script></body></html>') && !tx.includes('/lapor/'), 'halaman murid: isi guru utuh');
   ok(bk.includes('Halaman buatan guru') && bk.includes(`href="http://localhost:8787/lapor/?h=${pj.id}"`) && /target="_blank" rel="noopener noreferrer"[^>]*>Laporkan halaman ini</.test(bk), 'bilah Halaman buatan guru dan tautan lapor ada di luar isi guru');
   r = await call('/s/' + pj.id + '/isi?a=1', { headers: { 'Sec-Fetch-Dest': 'document' } }); ok(r.status === 302 && r.headers.get('location') === 'http://localhost:8787/s/' + pj.id + '?a=1', 'isi guru tidak bisa dibuka sendiri tanpa bilah');
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-Page': pj.id }), body: page.replace('LKPD', 'LKPD v2') }); let pj2 = await r.json();
@@ -240,6 +240,19 @@ r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, st
   r = await call(`/api/edu/collectors/${cid}/results?ref=unit-1`, { headers: auth(T1) }); j = await r.json();
   ok(j.results.length === 1 && j.results[0].kind === 'materi' && j.results[0].result.score === 75 && j.results[0].result.pending === 1 && j.results[0].result.rows.length === 2, 'rekap materi terbaca dengan uraian dan refleksi');
   db.prepare('UPDATE edu_usage SET submissions = submissions - 1').run(); }
+{ const isi = db.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, title, token_hash, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?, ?, 'worksheet', 'banyak', 1, 'Banyak', NULL, ?, ?, '7A', '', 0, 0, ?, ?, ?)");
+  const besar = JSON.stringify({ score: 70, rows: [{ n: '1', q: 'q', a: 'J'.repeat(47000) }] }), N = 1203;
+  db.exec('BEGIN'); for (let i = 0; i < N; i++) isi.run('bnyk-' + String(i).padStart(4, '0'), cid, 'murid ' + (i === 1 ? 1100 : i), 'Murid ' + i, i === 5 ? 'issued' : 'submitted', i < 200 ? besar : '{"score":' + (i % 100) + ',"rows":[]}', new Date(Date.UTC(2026, 0, 1) + Math.floor(i / 7) * 1000).toISOString()); db.exec('COMMIT');
+  const jalan = async q => { const semua = [], ukuran = []; let dari = ''; for (let k = 0; k < 60; k++) { const t = await (await call(`/api/edu/collectors/${cid}/results?ref=banyak${q}${dari ? '&dari=' + encodeURIComponent(dari) : ''}`, { headers: auth(T1) })).text(), d = JSON.parse(t); semua.push(...d.results); ukuran.push(t.length); if (!d.lanjut) break; dari = d.lanjut; } return { semua, ukuran }; };
+  let h = await jalan('');
+  ok(h.semua.length === N - 1 && new Set(h.semua.map(x => x.id)).size === N - 1, 'hasil ribuan murid terkirim utuh tanpa dobel lewat beberapa bagian', JSON.stringify([h.semua.length, h.ukuran.length]));
+  ok(h.ukuran.length > 3 && Math.max(...h.ukuran) < 4_500_000, 'setiap bagian hasil dibatasi ukurannya', Math.max(...h.ukuran));
+  ok(h.semua.every((x, i, a) => !i || a[i - 1].created_at >= x.created_at), 'urutan tetap terbaru dahulu antarbagian');
+  ok(h.semua.filter(x => x.kembar).map(x => x.id).sort().join() === 'bnyk-0001,bnyk-1100', 'nama kembar tetap ditandai walau berada di bagian yang berbeda');
+  h = await jalan('&ringkas=1'); ok(h.semua.length === N - 1 && h.ukuran.length === 2 && h.semua.every(x => x.result.score != null && !x.result.rows) && h.semua.filter(x => x.kembar).length === 2, 'sinkron nilai hanya mengambil skor');
+  h = await jalan('&semua=1'); ok(h.semua.length === N && h.semua.filter(x => x.status === 'issued').length === 1, 'pengerjaan yang belum dikumpulkan ikut bila diminta');
+  r = await call(`/api/edu/collectors/${cid}/results?dari=${encodeURIComponent("x'|1")}`, { headers: auth(T1) }); ok(r.status === 200, 'penanda bagian yang aneh tidak menimbulkan galat');
+  db.prepare("DELETE FROM edu_attempts WHERE quiz_id = 'banyak'").run(); }
 r = await qpost({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: 'Ani', student_class: '7A' }); const st2 = await r.json();
 db.prepare("UPDATE edu_usage SET submissions = 3").run();
 r = await qpost({ action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: st2.attempt_id, token: st2.token, answers: {} }); j = await r.json(); ok(j.ok && j.result, 'jawaban dari sesi sah tetap diterima walau kuota habis di tengah ujian');

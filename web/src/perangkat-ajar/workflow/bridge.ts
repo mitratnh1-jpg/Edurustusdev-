@@ -9,8 +9,8 @@ import { isSmk } from '../rpp/utils/jenjang';
 import type { PromptFormData } from '../materi/types';
 import { BLANK_FORM_DATA } from '../materi/data/presets';
 import { barisSoal } from '../materi/utils/soalLatihan';
-import { apersepsiUnit, materiUnit, refleksiUnit } from '../materi/utils/materiHtml';
-import { adaPenandaDalamButir } from '../materi/utils/slideKaya';
+import { apersepsiUnit, materiUnit, refleksiUnit } from '../materi/utils/isiUnit';
+import { adaPenandaDalamButir } from '../materi/utils/penandaKaya';
 import { parseRefleksi, parseRubrik, pecahDaftar } from '../materi/utils/rubrikRefleksi';
 import type {
   AlurTujuanPembelajaranItem,

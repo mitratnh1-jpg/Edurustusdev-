@@ -26,7 +26,7 @@
 .edu-ruang .eh-nav{min-height:46px;padding:5px 8px}
 .edu-ruang .eh-acts:has(.eh-menu){flex:1 1 auto;justify-content:space-between}.edu-ruang .eh-menu{order:-1}.eh-btn.eh-menu{min-width:44px;min-height:44px;padding:0}.eh-btn.eh-menu svg{width:24px;height:24px}.edu-ruang .eh-nav:has(.eh-menu) .eh-sp{display:none}
 .edu-ruang .eh-top{padding-top:8px}
-@media (max-width:640px){.eh-hide-sm{display:none!important}.eh-txt{display:none}}
+@media (max-width:680px){.eh-hide-sm{display:none!important}.eh-txt{display:none}}
 @media (max-width:420px){.eh-hide-xs{display:none!important}.eh-top{padding:8px 8px 0}.eh-nav{gap:8px;padding:7px 8px}.eh-logo{height:22px}.eh-app{padding-left:8px}.eh-app small{display:none}.eh-btn{padding:7px 9px}.eh-acts{gap:6px}}
 @media (max-width:380px){.eh-logo{display:none}.eh-mark{display:block}}
 @media print{.eh-top{display:none!important}}
@@ -100,3 +100,5 @@
 .edu-web-top .ws-main,.edu-web-top .al-main{padding-bottom:1rem!important}
 .edu-web-top .edu-sub-toast{bottom:16px!important}
 }
+@media screen{#root:has(>.sr-only:only-child),body.tool>main.twrap.one{min-height:100vh;min-height:100dvh}}
+@media (max-width:768px){#savestate{display:none!important}}

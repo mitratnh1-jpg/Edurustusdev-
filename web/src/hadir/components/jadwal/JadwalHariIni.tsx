@@ -29,7 +29,7 @@ export const JadwalHariIni: React.FC<Props> = ({ jadwal, classes, onMulai, onLih
               <p className="text-sm font-bold text-slate-900 truncate" title={j.kelas}>{j.kelas}</p>
               <p className="text-[11px] text-slate-600 truncate" title={j.mapel}>{j.mapel || '-'}{j.ruang ? ` · ${j.ruang}` : ''}</p>
               {bisa ? (
-                <button type="button" onClick={() => onMulai(j)} className="mt-2 w-full px-3 py-1.5 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] text-white text-xs font-bold cursor-pointer">Mulai presensi</button>
+                <button type="button" onClick={() => onMulai(j)} className="mt-2 w-full px-3 py-1.5 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold cursor-pointer">Mulai presensi</button>
               ) : (
                 <p className="mt-2 text-xs font-bold text-slate-600">{st === 'selesai' ? 'Selesai' : 'Kelas belum ada di Hadir'}</p>
               )}

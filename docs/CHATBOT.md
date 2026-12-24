@@ -11,6 +11,7 @@ Kartu tanya-jawab mengambang dengan logo bot bergaya Rutusdev Edu (kepala lengku
 | Halaman tanpa pill: ketujuh aplikasi (`/tools/*`) dan `/akun/` | `button.bot-fab` mengambang di pojok kanan bawah (`web/public/bot-fab.js`) | di atas tombol mengambang |
 
 - `bot-fab.js` disisipkan oleh `edu-ruang.js` hanya di tingkat atas. Tidak tampil di dalam iframe ruang kerja, di tautan murid (`#…` atau `?…` selain `?mandiri`), dan di `/akun/#app/<slug>` (aplikasi layar penuh).
+- Tombol mengambang menepi saat halaman digulir ke bawah dan kembali saat digulir ke atas, supaya tidak menutupi isi. Di layar sampai 480 px ukurannya 48 px. Tombol tetap tampak selama sedang difokus papan ketik atau jendelanya terbuka.
 - `/akun/` memuatnya lewat `<script src="/bot-fab.js">` di `web/akun/index.html`.
 - Bila ada bilah `fixed`/`sticky` di bawah layar (misalnya bilah langkah ATP–RPP–Materi–Cetak di Lesson Planner), tombol mengambang dinaikkan 12 px di atasnya.
   - Deteksi memakai `elementsFromPoint` di dua titik dekat pojok kanan bawah.
