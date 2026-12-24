@@ -2,6 +2,10 @@
 
 ## Ringkasan
 
+- **Jawaban murid tidak hilang lagi saat halaman termuat ulang.**
+  - **Murid:** kuis, LKPD, dan materi dari tautan murid tersimpan di perangkat dan bisa dilanjutkan. Uraian panjang sampai utuh ke guru. Nilai disebut sementara selama uraian belum dinilai. Bila kiriman gagal, jawaban bisa diunduh.
+  - **Guru:** Ruang pengumpulan menampilkan murid yang sudah mulai tetapi belum mengumpulkan, dengan tombol **Beri kesempatan lagi**. Setiap media baru punya tautan dan rekap sendiri.
+  - **Beban server:** satu permintaan Worker tambahan per pembukaan halaman murid. Dokumen: `docs/DRAF-JAWABAN-MURID.md`. Uji: `npm run test:tautan:e2e`.
 - **Hadir tidak kehilangan presensi dan nilai, dan aplikasi Android lebih siap untuk Play.**
   - **Hadir:** presensi dan nilai yang gagal disimpan tetap ada di perangkat dan dikirim ulang otomatis, dengan bilah penanda di bawah layar. Nilai yang diisi di HP tidak lagi tertimpa halaman yang terbuka di laptop. Batasannya ditulis di `docs/HADIR.md`, bagian Antrean simpan.
   - **Aplikasi Android:** kebijakan privasi, syarat, hapus akun, lapor, dan kontak tampil di dalam aplikasi tanpa menu web, tautan paket, atau donasi. Versi web tidak berubah.

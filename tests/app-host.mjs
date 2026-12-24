@@ -46,9 +46,12 @@ ok(r.status === 301 && r.headers.get('Location') === 'https://edu.rutusdev.com/a
 for (const p of ['/s/abcdef123456', '/s/abcdef123456/?x=1']) { r = await go(APP, p); ok(r.status === 301 && r.headers.get('Location') === 'https://edu.rutusdev.com' + p, `host app: ${p} dibuka di situs web, bukan di dalam app`); }
 {
   const HTML = '<!doctype html><html><body><h1>LKPD Pecahan</h1></body></html>', asked = [];
-  const e3 = { ...env, MEDIA: { async get(k) { asked.push(k); return k === 'edu/pages/abcdef123456.html' ? { body: new TextEncoder().encode(HTML) } : null; } } };
-  r = await w.fetch(new Request(`https://${WEB}/s/abcdef123456`), e3, ctx); const t = await r.text();
-  ok(r.status === 200 && /text\/html/.test(r.headers.get('Content-Type') || '') && t.startsWith(HTML) && t.includes('href="https://edu.rutusdev.com/lapor/?h=abcdef123456"') && /sandbox allow-scripts/.test(r.headers.get('Content-Security-Policy') || '') && asked[0] === 'edu/pages/abcdef123456.html', 'host web: /s/ disajikan langsung (200, isi guru utuh, tautan lapor, CSP sandbox)');
+  const DB = { prepare: () => ({ bind: id => ({ first: async () => id === 'abcdef123456' ? { title: 'LKPD <Pecahan>' } : null }) }) };
+  const e3 = { ...env, DB, MEDIA: { async get(k) { asked.push(k); return k === 'edu/pages/abcdef123456.html' ? { body: new TextEncoder().encode(HTML) } : null; } } };
+  r = await w.fetch(new Request(`https://${WEB}/s/abcdef123456`), e3, ctx); const bk = await r.text();
+  ok(r.status === 200 && bk.includes('<title>LKPD &lt;Pecahan&gt;</title>') && !asked.length && r.headers.get('X-Frame-Options') === 'DENY', 'host web: /s/ membuka pembungkus dengan judul yang di-escape');
+  r = await w.fetch(new Request(`https://${WEB}/s/abcdef123456/isi`), e3, ctx); const t = await r.text();
+  ok(r.status === 200 && /text\/html/.test(r.headers.get('Content-Type') || '') && t.includes('<body><h1>LKPD Pecahan</h1></body></html>') && t.includes('href="https://edu.rutusdev.com/lapor/?h=abcdef123456"') && /sandbox allow-scripts/.test(r.headers.get('Content-Security-Policy') || '') && asked[0] === 'edu/pages/abcdef123456.html', 'host web: /s/ID/isi disajikan langsung (200, isi guru utuh, tautan lapor, CSP sandbox)');
   r = await w.fetch(new Request(`https://${WEB}/s/zzzzzzzzzzzz`), e3, ctx);
   ok(r.status === 404, 'host web: /s/ yang tidak ada → 404');
 }

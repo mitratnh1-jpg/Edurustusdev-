@@ -345,12 +345,12 @@
         if (quiet && v && v.h === sum) throw { message: 'sama' };
         note(quiet ? 'Memperbarui tautan ke versi terbaru…' : 'Mengunggah…');
         var hd = { 'Content-Type': 'text/html;charset=utf-8', 'X-App': APP, 'X-Title': encodeURIComponent(String(o.title() || A.name).slice(0, 120)) };
-        if (v && v.id) hd['X-Page'] = v.id;
+        if (v && v.id) { hd['X-Page'] = v.id; hd['X-Page-Tetap'] = '1'; }
         return call('pages', { method: 'POST', headers: hd, body: html });
       }).then(function (r) { return r.json(); }).then(function (d) {
         var sel = (function () { try { return localStorage.getItem(was); } catch (e) { return null; } })();
         o.set({ id: d.id, url: d.url, h: sum }); if (sel && rk() !== was) { try { localStorage.setItem(rk(), sel); localStorage.removeItem(was); } catch (e) { } } draw(); note(quiet ? 'Tautan diperbarui otomatis ke versi terbaru. Alamat dan QR tetap sama.' : d.updated ? 'Tautan diperbarui dengan isi terbaru.' : 'Tautan murid siap dibagikan.');
-      }, function (e) { if (e && e.message === 'sama') note(''); else if (e && e.message !== 'batal') note(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Gagal membuat tautan.', true); else note(''); })
+      }, function (e) { if (e && e.message === 'sama') note(''); else if (e && e.code === 410) { o.set(null); draw(); note(e.message, true); } else if (e && e.message !== 'batal') note(e && e.code === 401 ? 'Sesi berakhir. Masuk lagi di halaman Akun.' : (e && e.message) || 'Gagal membuat tautan.', true); else note(''); })
         .then(function () { busy = false; make.disabled = false; });
     }
     make.addEventListener('click', function () { upload(false); });

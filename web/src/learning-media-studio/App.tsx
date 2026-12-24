@@ -4,7 +4,7 @@ import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kir
 import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
-import { ambilTemplateSlide, CSV_SLIDE, dataDariBaris, dataDariTeks, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, KUNCI_REVISI_LMS, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
+import { ambilTemplateSlide, CSV_SLIDE, dataDariBaris, dataDariTeks, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, kidBaru, kunciMateri, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
 
 const SlideEditor = lazy(() => import('../perangkat-ajar/workflow/SlideEditor').then((m) => ({ default: m.SlideEditor })));
 const KirimNilaiPanel = lazy(() => import('../perangkat-ajar/workflow/KirimNilaiPanel').then((m) => ({ default: m.KirimNilaiPanel })));
@@ -13,7 +13,7 @@ const Rangka: React.FC<{ tinggi: string }> = ({ tinggi }) => (
   <div role="status" aria-busy="true" aria-label="Memuat" className={`rounded-lg bg-neutral-200/80 animate-pulse ${tinggi}`}><span className="sr-only">Memuat…</span></div>
 );
 
-const unitDari = (judul: string): UnitMateri => ({ key: KUNCI_REVISI_LMS, judul: judul || 'Media pembelajaran' });
+const unitDari = (judul: string, kunci: string): UnitMateri => ({ key: kunci, judul: judul || 'Media pembelajaran' });
 
 const namaBerkas = (judul: string): string => (judul || 'media').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'media';
 
@@ -78,7 +78,7 @@ export default function App() {
   }, []);
   useEffect(() => { if (!info) return; const t = window.setTimeout(() => setInfo(''), 6000); return () => window.clearTimeout(t); }, [info]);
 
-  const unit = useMemo(() => unitDari(data?.judul ?? ''), [data?.judul]);
+  const unit = useMemo(() => unitDari(data?.judul ?? '', kunciMateri(data)), [data?.judul, data?.kid]);
   const identitas = useMemo<IdentitasMateri>(() => ({ schoolName: '', mataPelajaran: data?.mapel ?? '', kelas: data?.kelas ?? '', fase: '' }), [data?.mapel, data?.kelas]);
   const kirim = useMemo(() => kirimDariQuiz(data?.kirim as Partial<QuizSettings> | undefined, ''), [data?.kirim]);
   const html = useMemo(() => (data ? buildMateriHtml(unit, identitas, data.slides, kirim, data.opsi, {}) : ''), [data, unit, identitas, kirim]);
@@ -89,7 +89,7 @@ export default function App() {
   const mulai = (jalur: JalurAwal) => {
     const j = judul.trim() || (jalur === 'contoh' ? 'Daily Routines' : '');
     if (!j) { setInfo('Isi dulu judul atau topik media Anda.'); return; }
-    setData({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur, kirim: KIRIM_DATA_KOSONG });
+    setData({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur, kirim: KIRIM_DATA_KOSONG, kid: kidBaru() });
   };
   const bacaBerkas = async (f: File) => {
     const id = { judul: judul.trim() || f.name.replace(/\.[^.]+$/, ''), mapel, kelas };
@@ -267,7 +267,7 @@ export default function App() {
               onDownloadHtml={() => unduh(`media-${namaBerkas(data.judul)}.html`, html)}
               htmlBagikan={() => html}
               appBagikan="learning-media-studio"
-              kunciUnit={KUNCI_REVISI_LMS}
+              kunciUnit={kunciMateri(data)}
               konteksAI={[`Topik/judul media: ${data.judul}`, data.mapel && `Mata pelajaran: ${data.mapel}`, data.kelas && `Kelas: ${data.kelas}`].filter(Boolean).join('\n')}
               bukaAI={data.jalur === 'ai'}
               permintaanAwal={data.jalur === 'ai' ? `Buat slide media pembelajaran tentang "${data.judul}"${data.mapel ? ` untuk mata pelajaran ${data.mapel}` : ''}${data.kelas ? ` kelas ${data.kelas}` : ''}.` : undefined}

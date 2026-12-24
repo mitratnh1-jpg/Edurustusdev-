@@ -121,13 +121,15 @@ r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) 
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1), body: 'bukan html' }); ok(r.status === 415, 'isi bukan HTML ditolak');
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1), body: page }); let pj = await r.json();
   ok(r.status === 200 && /^[a-z0-9]{12}$/.test(pj.id) && pj.url === 'http://localhost:8787/s/' + pj.id && R2.has('edu/pages/' + pj.id + '.html'), 'buat tautan murid');
-  r = await call('/s/' + pj.id); let tx = await r.text(); const csp = r.headers.get('content-security-policy') || '';
-  ok(r.status === 200 && tx.includes('LKPD') && /sandbox allow-scripts/.test(csp) && !/allow-same-origin/.test(csp) && /frame-ancestors 'none'/.test(csp) && /noindex/.test(r.headers.get('x-robots-tag') || ''), 'halaman murid tersaji dalam sandbox tanpa akses sesi situs');
-  ok(!r.headers.get('x-rd-csp'), 'header internal CSP tidak bocor');
-  ok(tx.trimEnd().endsWith('</p>') && tx.includes(`href="http://localhost:8787/lapor/?h=${pj.id}"`) && /target="_blank" rel="noopener noreferrer"[^>]*>Laporkan halaman ini</.test(tx) && tx.startsWith('<!doctype html><html><body><h1>LKPD'), 'halaman murid: tautan Laporkan halaman ini ditambahkan di akhir, isi guru utuh');
+  r = await call('/s/' + pj.id); let bk = await r.text(); const bc = r.headers.get('content-security-policy') || '';
+  ok(r.status === 200 && bk.includes('<title>LKPD Pecahan</title>') && !bk.includes('<h1>LKPD') && /script-src 'sha256-/.test(bc) && /frame-ancestors 'none'/.test(bc) && r.headers.get('x-frame-options') === 'DENY' && !r.headers.get('x-rd-csp'), 'alamat murid membuka pembungkus penyimpan draf tanpa isi guru');
+  r = await call('/s/' + pj.id + '/isi'); let tx = await r.text(); const csp = r.headers.get('content-security-policy') || '';
+  ok(r.status === 200 && tx.includes('LKPD') && /sandbox allow-scripts/.test(csp) && !/allow-same-origin/.test(csp) && /frame-ancestors http:\/\/localhost:8787/.test(csp) && r.headers.get('x-frame-options') === 'SAMEORIGIN' && /noindex/.test(r.headers.get('x-robots-tag') || ''), 'halaman murid tersaji dalam sandbox tanpa akses sesi situs');
+  ok(!r.headers.get('x-rd-csp') && !r.headers.get('x-rd-bingkai'), 'header internal tidak bocor');
+  ok(tx.trimEnd().endsWith('</p>') && tx.includes(`href="http://localhost:8787/lapor/?h=${pj.id}"`) && /target="_blank" rel="noopener noreferrer"[^>]*>Laporkan halaman ini</.test(tx) && tx.startsWith('<!doctype html><html><script>') && tx.includes('<body><h1>LKPD</h1><script>1</script></body>'), 'halaman murid: tautan Laporkan halaman ini ditambahkan di akhir, isi guru utuh');
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-Page': pj.id }), body: page.replace('LKPD', 'LKPD v2') }); let pj2 = await r.json();
   ok(pj2.id === pj.id && pj2.updated === true, 'perbarui tautan tetap memakai alamat sama');
-  r = await call('/s/' + pj.id); ok((await r.text()).includes('LKPD v2'), 'isi tautan diperbarui');
+  r = await call('/s/' + pj.id + '/isi'); ok((await r.text()).includes('LKPD v2'), 'isi tautan diperbarui');
   r = await call('/api/edu/pages', { headers: auth(T1) }); let pl = await r.json(); ok(pl.pages.length === 1 && pl.pages[0].title === 'LKPD Pecahan', 'daftar tautan murid');
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'info', args: { page: 'http://localhost:8787/s/' + pj.id } }); j = await r.json();
   ok(r.status === 200 && j.result.id === pj.id && j.result.uid === U1 && j.result.title === 'LKPD Pecahan', 'admin: periksa halaman dari alamat lengkap');
@@ -136,6 +138,8 @@ r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) 
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'takedown', args: { page: pj.id, reason: '' } }); ok(r.status === 400 && R2.has('edu/pages/' + pj.id + '.html'), 'admin: turunkan halaman wajib alasan');
   r = await call('/api/edu/pages/' + pj.id, { method: 'DELETE', headers: auth(T2) }); ok(R2.has('edu/pages/' + pj.id + '.html'), 'guru lain tidak bisa menghapus tautan');
   r = await call('/api/edu/pages/' + pj.id, { method: 'DELETE', headers: auth(T1) }); ok(r.status === 200 && !R2.has('edu/pages/' + pj.id + '.html'), 'hapus tautan murid');
+  r = await call('/s/' + pj.id + '/isi'); ok(r.status === 404, 'isi tautan terhapus tidak tersaji');
+  r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-Page': pj.id, 'X-Page-Tetap': '1' }), body: page }); ok(r.status === 410 && (await r.json()).error === 'gone', 'tautan terhapus tidak diam-diam diganti alamat baru');
   r = await call('/s/' + pj.id); ok(r.status === 404, 'tautan terhapus menampilkan halaman tidak tersedia');
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1), body: page }); const pk = (await r.json()).id;
   r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', 'pages', { action: 'takedown', args: { page: pk, reason: 'memuat data pribadi murid' } }); j = await r.json();
@@ -189,9 +193,9 @@ ok(j.results.length === 2 && j.results.some(x => x.kind === 'quiz' && x.result.a
 r = await call(`/api/edu/collectors/${cid}/results`, { headers: auth(T2) }); ok(r.status !== 200, 'hasil tidak terbaca guru lain');
 r = await call(`/api/edu/collectors/${cid}/results?ref=ws-1`, { headers: auth(T1) }); j = await r.json(); ok(j.results.length === 1 && j.results[0].kind === 'worksheet', 'rekap studio memfilter per lembar');
 ok(j.results[0].result.warnings === 2, 'jumlah keluar halaman mode fokus tersimpan');
-r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, student: { name: 'sari', class: '7a' } }); j = await r.json(); ok(j.ok && j.already && j.result.score === 80, 'cek awal: murid yang sudah mengirim dikenali');
+r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, student: { name: 'sari', class: '7a' } }); j = await r.json(); ok(j.ok && j.already && j.result.score === null && j.result.tercatat === true, 'cek awal: murid yang sudah mengirim dikenali tanpa membuka nilainya');
 r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, student: { name: 'Budi', class: '7A' } }); j = await r.json(); ok(j.ok && j.already === false, 'cek awal: murid baru boleh mulai');
-r = await qpost({ ...ws, attempt: 'ws-1|Sari|2027', result: { ...ws.result, score: 100 } }); j = await r.json(); ok(j.ok && j.already && j.result.score === 80, 'kiriman ulang nama yang sama ditolak, nilai lama dipakai');
+r = await qpost({ ...ws, attempt: 'ws-1|Sari|2027', result: { ...ws.result, score: 100 } }); j = await r.json(); ok(j.ok && j.already && j.result.score === null && db.prepare("SELECT result FROM edu_attempts WHERE collector = ? AND kind = 'worksheet' AND lower(name) = 'sari'").all(cid).map(x => JSON.parse(x.result).score).join() === '80', 'kiriman ulang nama yang sama ditolak, nilai lama tetap di guru');
 { const mt = { format: 'rutus-materi-submit', ref: 'unit-1', app: 'lesson-planner', materi: 'Ekosistem', nama: 'Rina', kelas: '7B', nilai: 75, benar: 3, soal: 4, uraian: ['1. Air penting'], refleksi: ['1. Suka - senang'] };
   r = await qpost(mt); j = await r.json(); ok(j.ok, 'kiriman materi diterima pengumpul cloud');
   r = await qpost(mt); j = await r.json(); ok(j.ok && j.duplicate, 'kiriman materi ganda diabaikan');
@@ -201,7 +205,7 @@ r = await qpost({ ...ws, attempt: 'ws-1|Sari|2027', result: { ...ws.result, scor
     const row = db.prepare("SELECT result FROM edu_attempts WHERE kind = 'materi' AND name = 'Wulan'").get(); const x = JSON.parse(row.result);
     ok(x.pending === 2 && x.rows.length === 3 && x.rows[0].a.includes('produsen'), 'materi: jawaban uraian dan refleksi tersimpan untuk guru');
     db.prepare("DELETE FROM edu_attempts WHERE kind = 'materi' AND name = 'Wulan'").run(); db.prepare('UPDATE edu_usage SET submissions = submissions - 1 WHERE uid = ?').run(U1); }
-  r = await qpost({ ...mt, nilai: 100, uraian: ['1. Ubah jawaban'] }); j = await r.json(); ok(j.ok && j.already && j.result.score === 75, 'materi: kiriman ulang nama yang sama tidak mengubah nilai');
+  r = await qpost({ ...mt, nilai: 100, uraian: ['1. Ubah jawaban'] }); j = await r.json(); ok(j.ok && j.already && j.result.score === null, 'materi: kiriman ulang nama yang sama tidak mengubah atau membuka nilai');
   r = await call(`/api/edu/collectors/${cid}/results?ref=unit-1`, { headers: auth(T1) }); j = await r.json();
   ok(j.results.length === 1 && j.results[0].kind === 'materi' && j.results[0].result.score === 75 && j.results[0].result.pending === 1 && j.results[0].result.rows.length === 2, 'rekap materi terbaca dengan uraian dan refleksi');
   db.prepare('UPDATE edu_usage SET submissions = submissions - 1').run(); }
