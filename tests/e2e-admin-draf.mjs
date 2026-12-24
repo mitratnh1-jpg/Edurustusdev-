@@ -48,7 +48,12 @@ await p.evaluate(() => { location.hash = '/tags'; }); await p.waitForTimeout(300
 ok(dialog.length === 3 && await judul().isVisible() && p.url().endsWith('#/articles'), 'tombol mundur peramban juga bertanya, sekali saja');
 jawab = true; await p.locator('.side').getByRole('button', { name: 'Kategori', exact: true }).click();
 await p.getByRole('heading', { name: 'Kategori' }).waitFor(); ok(dialog.length === 4, 'setuju keluar berpindah menu');
-await p.locator('.side').getByRole('button', { name: 'Artikel', exact: true }).click(); await tambah();
+await p.locator('.side').getByRole('button', { name: 'Artikel', exact: true }).click(); await p.getByRole('button', { name: '+ Tambah' }).waitFor();
+await p.evaluate(() => {
+  for (const n of ['appendChild', 'insertBefore']) { const asli = Node.prototype[n]; Node.prototype[n] = function (...a) { const h = asli.apply(this, a); if (window.saatMuncul === undefined && document.querySelector('#f_title')) window.saatMuncul = !!document.querySelector('.draf'); return h; }; }
+});
+await tambah();
+ok(await p.evaluate(() => window.saatMuncul) === true, 'tawaran draf muncul bersamaan dengan formulir');
 ok(await p.locator('.draf').isVisible() && await judul().inputValue() === '', 'draf ditawarkan, tidak dipasang diam-diam');
 if (FOTO) { await p.setViewportSize({ width: 320, height: 700 }); await p.screenshot({ path: FOTO + '/admin-draf-320.png' }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '320 px tanpa geser samping'); await p.setViewportSize({ width: 1280, height: 850 }); await p.screenshot({ path: FOTO + '/admin-draf-1280.png' }); }
 await p.getByRole('button', { name: 'Pulihkan' }).click();

@@ -38,8 +38,9 @@ export default function Crud({ ent, meta, me, prefill, clearPrefill, onSwitch }:
 
 function Editor({ ent, meta, me, id, prefill, onDone, onSwitch }: { ent: Entity; meta: Meta; me: Me; id: string | null; prefill: Row | null; onDone: () => void; onSwitch: (key: string, fill: Row) => void }) {
   const [v, setV] = useState<Row>({}), [msg, setMsg] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [touchedSlug, setTouched] = useState(false), [loaded, setLoaded] = useState(!id), [imp, setImp] = useState(''), [rep, setRep] = useState<string[]>([]);
-  const [refs, setRefs] = useState<Refs>({}), [versi, setVersi] = useState(''), [awal, setAwal] = useState(''), [draf, setDraf] = useState<Draf | null>(null), [bentrok, setBentrok] = useState(false);
+  const [refs, setRefs] = useState<Refs>({}), [versi, setVersi] = useState(''), [awal, setAwal] = useState(''), [bentrok, setBentrok] = useState(false);
   const berdraf = !!ent.content || ent.table === 'prompts', kunci = kunciDraf(ent.key, id);
+  const [draf, setDraf] = useState<Draf | null>(() => berdraf ? bacaDraf(kunci) : null);
   const isi = (r: Row) => JSON.stringify([ent.fields.map(f => String(r[f.k] ?? '')), ent.tags ? [...(r.tag_ids || [])].sort() : 0]);
   const muat = () => { api<Row>(`${ent.key}/${encodeURIComponent(id || '')}`).then(r => { setV(r); setAwal(isi(r)); setVersi(String(r.updated_at || '')); setTouched(true); setLoaded(true); }).catch(e => setErr(errMsg(e))); };
   useEffect(() => { (async () => { const o: Refs = {}; for (const k of REF_SOURCES) if (ent.fields.some(f => f.ref === k) || (ent.tags && k === 'tags')) o[k] = await api(`${k}?all=1`).catch(() => []); setRefs(o); })(); }, [ent.key]);
