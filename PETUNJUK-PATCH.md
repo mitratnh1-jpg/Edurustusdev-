@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Uji akses pengunjung tanpa akun.** Setiap PR kini otomatis memeriksa bahwa pengunjung yang belum masuk tidak bisa membaca data dan masukan berbahaya tidak pernah menjadi perintah database. Tanpa perubahan aplikasi, tanpa migrasi. Dokumen: `docs/EDU-PRO.md`. Uji baru: `npm run test:suntikan` dan `supabase/tests/audit_anon.sql`.
 - **Tombol masuk Google tidak terpotong.** Tepi kanannya kini utuh dan sejajar dengan kolom isian, termasuk setelah tablet diputar.
 - **Kecepatan, papan ketik, dan hasil murid per halaman.**
   - **Lebih cepat dibuka:** Lesson Planner, Assessment Studio, Hadir, dan Game Studio tidak lagi memuat pustaka Excel saat dibuka. Isi halaman juga tidak meloncat saat memuat.
