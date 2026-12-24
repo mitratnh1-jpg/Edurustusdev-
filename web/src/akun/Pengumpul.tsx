@@ -78,7 +78,7 @@ function KeHadir({ c, rows, title }: { c: Col; rows: Res[]; title: string }) {
       {k && <>
         <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={auto} onChange={e => ganti(e.target.checked)} /><span>Masukkan otomatis setiap ada nilai baru. Berjalan saat Anda membuka Ruang pengumpulan atau Hadir, hanya untuk nama yang sama persis dan kolom yang masih kosong.</span></label>
         <label className="mt-2 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={timpa} onChange={e => setTimpa(e.target.checked)} /><span>Timpa nilai yang sudah terisi di kolom ini</span></label>
-        <div className="mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
+        <div className="relative mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
           <table className="w-full text-sm min-w-[520px]">
             <thead><tr className="text-left rt-label"><th className="py-2 pr-3">Nama di kiriman</th><th className="pr-3">Nilai</th><th className="pr-3">Murid di Hadir</th><th>Nilai di Hadir</th></tr></thead>
             <tbody className="divide-y divide-[#e5e0da]">
@@ -163,7 +163,7 @@ function Hasil({ c }: { c: Col }) {
         <span className="text-xs text-neutral-600">{rows.length} kiriman ditampilkan. PDF dan Excel per kegiatan ada di Rekap studio.</span>
       </div>
       {rows.some(r => r.kembar) && <p role="note" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><b>Ada kiriman dengan nama dan kelas yang sama dari perangkat berbeda.</b> Tanyakan ke murid mana yang benar, lalu tekan Beri kesempatan lagi pada kiriman yang salah untuk menghapusnya dari daftar. Nilai yang ditandai tidak ikut masuk otomatis ke Hadir.</p>}
-      <div className="mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
+      <div className="relative mt-3 overflow-x-auto" role="region" aria-label="Tabel hasil murid" tabIndex={0}>
         <table className="w-full text-sm min-w-[720px]">
           <thead><tr className="text-left rt-label"><th className="py-2 pr-3">Nama</th><th className="pr-3">Kelas</th><th className="pr-3">Judul</th><th className="pr-3">Nilai</th><th className="pr-3">Status</th><th className="pr-3">Waktu</th><th><span className="sr-only">Tindakan</span></th></tr></thead>
           <tbody className="divide-y divide-[#e5e0da]">

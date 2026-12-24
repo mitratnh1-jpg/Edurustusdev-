@@ -2,6 +2,16 @@
 
 ## Ringkasan
 
+- **Pengamanan kiriman murid, akses sementara, dan layanan umum.**
+  - **Kiriman murid:** nama yang sama dari perangkat lain tidak lagi saling menutup. Keduanya disimpan dan ditandai supaya guru bisa mengecek. Nilai yang ditandai tidak masuk otomatis ke Hadir. Guru perlu memperbarui tautan lama supaya murid melihat peringatannya.
+  - **Akses sementara 7 hari:** hanya sekali sampai ada pembayaran yang disetujui.
+  - **PRO Gratis:** batas bulanan Hadir dihitung dari waktu server.
+  - **Asisten dan Kontak:** ada jatah harian per jaringan. Permintaan hapus akun dan laporan halaman punya jatah terpisah.
+  - **Halaman murid:** bilah atas "Halaman buatan guru" dengan tautan lapor.
+  - **Umur data:** cadangan, tautan, game, dan catatan sesi langsung milik akun yang paketnya berakhir lebih dari 120 hari ikut dibersihkan. Karya Pustaka tetap ada selama akun ada. Log aktivitas admin disimpan dua tahun.
+  - **Lain-lain:** pemeriksaan token masuk lebih lengkap. Karya yang ditarik dan artikel yang dihapus lebih cepat hilang. Peta situs menjawab "coba lagi" saat database terganggu.
+  - **Migrasi database cloud:** `supabase/migrations/20270108000000_edu_akses_sementara_sekali.sql`, sesudah `20270107000000`. Cadangkan dulu. Sebelum dipasang, dua aturan (akses sementara dan batas bulanan) masih memakai cara lama.
+  - **Bila proyek database dipindah:** ganti juga alamatnya di `web/public/_headers`. Dokumen: `docs/JATAH-HARIAN.md`, `docs/DRAF-JAWABAN-MURID.md`, `docs/EDU-PRO.md`.
 - **Kelas langsung, ruang game, server, dan komputer bersama.**
   - **Interaksi Kelas:** guru bisa mengunci kelas dan mengeluarkan peserta. Sambungan asing tidak lagi menghabiskan kursi, dan ringkasan yang gagal disimpan dicoba lagi.
   - **Ruang game:** tetap bisa dibagikan, dimulai, dan ditutup setelah halaman dimuat ulang. Tampilan di HP tidak lagi terpotong. Kuota dihitung saat murid mulai bermain.

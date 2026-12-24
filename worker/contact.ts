@@ -1,7 +1,7 @@
 // Formulir kontak publik: POST /api/public/contact.
 // Lapisan pertahanan: Origin wajib sama → JSON saja + batas ukuran → rate limit per IP → honeypot → validasi allowlist →
-// Turnstile (verifikasi server-side) → batas harian global → INSERT terparameter. Tanpa IP/UA yang disimpan. Tidak ada email keluar.
-import { type Env, json, uuid, nowIso, clientIp, isLocal, readText } from './util';
+// Turnstile (verifikasi server-side) → batas harian global → INSERT terparameter. Tanpa IP/UA yang disimpan (hitungan harian memakai sidik acak, lihat docs/JATAH-HARIAN.md). Tidak ada email keluar.
+import { type Env, json, uuid, nowIso, clientIp, isLocal, readText, jatahHarian } from './util';
 import { okOrigin } from './app-host';
 
 export const SERVICES: Record<string, string> = {
@@ -10,6 +10,7 @@ export const SERVICES: Record<string, string> = {
 export const DELETE_SERVICE = 'hapus-akun';
 export const REPORT_SERVICE = 'lapor-konten';
 export const reportPageId = (v: unknown) => /(?:^|\/s\/)([a-z0-9]{12})\/?(?:[?#].*)?$/.exec(String(v || '').trim())?.[1] || '';
+const PER_ALAMAT = 15, BATAS_UMUM = 200, BATAS_PENTING = 400;
 const EMAIL_RE = /^[^\s@<>"',;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const WA_RE = /^\+?[0-9][0-9 ()-]{6,22}[0-9]$/;
 // buang karakter kendali (kecuali \n pada pesan) dan penanda arah teks yang dapat dipakai menipu tampilan
@@ -58,9 +59,11 @@ export async function handleContact(req: Request, env: Env, ctx: ExecutionContex
   if (!isLocal(env) || env.TURNSTILE_SECRET) {
     if (!(await turnstile(env, String(d.token || ''), ip, new URL(origin).host))) return err('captcha', 400);
   }
+  const penting = del || rep;
+  if (!(await jatahHarian(env, penting ? 'lapor' : 'kontak', req, PER_ALAMAT))) return json({ error: 'busy' }, 429, { 'Retry-After': '3600' });
   const since = new Date(Date.now() - 864e5).toISOString();
   const day = await env.DB.prepare('SELECT COUNT(*) AS n FROM contact_messages WHERE created_at >= ?').bind(since).first<{ n: number }>();
-  if ((day?.n ?? 0) >= 200) return json({ error: 'busy' }, 429, { 'Retry-After': '3600' }); // pelindung D1 dari banjir pesan
+  if ((day?.n ?? 0) >= (penting ? BATAS_PENTING : BATAS_UMUM)) return json({ error: 'busy' }, 429, { 'Retry-After': '3600' }); // pelindung D1 dari banjir pesan
   const dup = await env.DB.prepare('SELECT 1 AS x FROM contact_messages WHERE email = ? AND message = ? AND created_at >= ?').bind(email, message, new Date(Date.now() - 6e5).toISOString()).first();
   if (!dup) await env.DB.prepare('INSERT INTO contact_messages (id, name, email, whatsapp, service, message, created_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), name, email, wa || null, del || rep ? 'lainnya' : service, message, nowIso()).run();
   return json({ ok: true }, 201);

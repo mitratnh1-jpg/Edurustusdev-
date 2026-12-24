@@ -51,7 +51,7 @@ for (const p of ['/s/abcdef123456', '/s/abcdef123456/?x=1']) { r = await go(APP,
   r = await w.fetch(new Request(`https://${WEB}/s/abcdef123456`), e3, ctx); const bk = await r.text();
   ok(r.status === 200 && bk.includes('<title>LKPD &lt;Pecahan&gt;</title>') && !asked.length && r.headers.get('X-Frame-Options') === 'DENY', 'host web: /s/ membuka pembungkus dengan judul yang di-escape');
   r = await w.fetch(new Request(`https://${WEB}/s/abcdef123456/isi`), e3, ctx); const t = await r.text();
-  ok(r.status === 200 && /text\/html/.test(r.headers.get('Content-Type') || '') && t.includes('<body><h1>LKPD Pecahan</h1></body></html>') && t.includes('href="https://edu.rutusdev.com/lapor/?h=abcdef123456"') && /sandbox allow-scripts/.test(r.headers.get('Content-Security-Policy') || '') && asked[0] === 'edu/pages/abcdef123456.html', 'host web: /s/ID/isi disajikan langsung (200, isi guru utuh, tautan lapor, CSP sandbox)');
+  ok(r.status === 200 && /text\/html/.test(r.headers.get('Content-Type') || '') && t.includes('<body><h1>LKPD Pecahan</h1></body></html>') && !t.includes('/lapor/') && bk.includes('href="https://edu.rutusdev.com/lapor/?h=abcdef123456"') && /sandbox allow-scripts/.test(r.headers.get('Content-Security-Policy') || '') && asked[0] === 'edu/pages/abcdef123456.html', 'host web: /s/ID/isi disajikan langsung (200, isi guru utuh, tautan lapor, CSP sandbox)');
   r = await w.fetch(new Request(`https://${WEB}/s/zzzzzzzzzzzz`), e3, ctx);
   ok(r.status === 404, 'host web: /s/ yang tidak ada → 404');
 }
@@ -107,6 +107,7 @@ fs.rmSync(dir, { recursive: true, force: true });
   const al = JSON.parse(fs.readFileSync(new URL('.well-known/assetlinks.json', PUB), 'utf8'));
   ok(Array.isArray(al) && al[0].target.namespace === 'android_app' && Array.isArray(al[0].target.sha256_cert_fingerprints), 'PWA: assetlinks.json valid');
   const hd = fs.readFileSync(new URL('_headers', PUB), 'utf8');
+  { const alamat = /apiUrl: '(https:[^']+)'/.exec(fs.readFileSync(new URL('tools/sadira/pro/config.js', PUB), 'utf8'))[1], semua = [...hd.matchAll(/https:\/\/[^\s;]*supabase\.co/g)].map(x => x[0]); ok(semua.length >= 10 && semua.every(x => x === alamat), 'izin sambungan halaman hanya ke alamat database proyek yang dipakai config.js'); }
   ok(/\/\.well-known\/assetlinks\.json\n  Content-Type: application\/json/.test(hd), 'PWA: assetlinks.json disajikan application/json');
   const akunCsp = hd.split('\n/akun*\n')[1].split('\n')[1];
   ok(/worker-src 'self'/.test(akunCsp) && hd.split('\n').filter(l => /^  Content-Security-Policy:.*worker-src 'self'/.test(l)).length === 3 && /\n\/game\/greenway-3d\/\*\n  ! Content-Security-Policy\n  Content-Security-Policy:[^\n]*worker-src 'self' blob:/.test(hd), 'PWA: worker-src self hanya untuk /akun*, Worksheet Studio, dan game Godot Greenway 3D');

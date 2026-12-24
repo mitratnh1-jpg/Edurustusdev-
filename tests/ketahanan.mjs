@@ -27,10 +27,10 @@ globalThis.caches = { default: { async match(r) { const x = simpanan.get(r.url |
 
 const U1 = '11111111-1111-4111-8111-111111111111';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = (sub, tambah = {}) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: 'a@x.id', ...tambah }) + '.c2lnbmF0dXJl';
+const jwt = (sub, tambah = {}) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: 'a@x.id', ...tambah }) + '.c2lnbmF0dXJl';
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const publik = { ...publicKey.export({ format: 'jwk' }), kid: 'uji', alg: 'ES256', use: 'sig' };
-const jwtEs = sub => { const d = b64({ alg: 'ES256', typ: 'JWT', kid: 'uji' }) + '.' + b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: 'b@x.id' }); return d + '.' + sign('sha256', Buffer.from(d), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url'); };
+const jwtEs = sub => { const d = b64({ alg: 'ES256', typ: 'JWT', kid: 'uji' }) + '.' + b64({ sub, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: 'b@x.id' }); return d + '.' + sign('sha256', Buffer.from(d), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url'); };
 let akun = 'sehat', hak = true, kunciHidup = false, ambilKunci = 0;
 const paket = { status: 'active', plan: 'studio', features: ['lesson-planner', 'studio', 'quiz-studio', 'worksheet-studio'], docs_limit: 50, storage_mb: 100, submissions_month: 100, valid_until: new Date(Date.now() + 20 * 864e5).toISOString() };
 globalThis.fetch = async (u, init = {}) => {

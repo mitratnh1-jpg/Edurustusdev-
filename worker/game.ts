@@ -1,4 +1,4 @@
-import { type Env, type Row, json, clip, clientIp, nowIso, uuid, missBlocked, noteMiss, missResponse, readText } from './util';
+import { type Env, type Row, json, clip, clientIp, nowIso, uuid, missBlocked, noteMiss, missResponse, readText, sebaris } from './util';
 import { eduUser, entitlement, month, rid, sha256, type Ent } from './edu';
 
 type GameTier = 'free' | 'terbatas' | 'pro' | 'solo' | 'class';
@@ -798,9 +798,9 @@ async function handleLinkPublic(req: Request, env: Env, action: string, ip: stri
       }
       return json({ error: 'closed', detail: 'Sesi di perangkat ini sudah berakhir.' }, 410);
     }
-    const nama = clip(b.nama, 60).replace(/[<>"'`]/g, '');
+    const nama = sebaris(b.nama, 60).replace(/[<>"'`]/g, '');
     if (nama.length < 2) return bad('Nama minimal 2 huruf.');
-    const kelas = clip(b.kelas, 30).replace(/[<>"'`]/g, '');
+    const kelas = sebaris(b.kelas, 30).replace(/[<>"'`]/g, '');
     const ownerEnt = await entitlement(env, String(link.uid));
     if (ownerEnt.suspended) return json({ error: 'closed', detail: 'Tautan tidak dapat menerima murid saat ini.' }, 403);
     const owner = resolveTiers(ownerEnt);
@@ -1012,7 +1012,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
         });
       }
     }
-    const nickname = clip(b?.nickname, 32).replace(/[<>"'`]/g, '');
+    const nickname = sebaris(b?.nickname, 32).replace(/[<>"'`]/g, '');
     if (nickname.length < 2) return bad('Nama panggilan minimal 2 karakter.');
     const avatar = AVATARS.has(String(b?.avatar || '')) ? String(b?.avatar) : 'penjelajah';
     const ownerEnt = await entitlement(env, String(room.uid));
@@ -1343,7 +1343,7 @@ async function routeGame(req: Request, env: Env, path: string): Promise<Response
     const now = nowIso();
     const exp = new Date(Date.now() + 2 * 3600_000).toISOString();
     await env.DB.prepare('INSERT INTO edu_game_sessions (id, game_id, room_id, uid, mode, player_id, player_name, status, answered_json, score, correct_count, wrong_count, stars_collected, started_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(sessionId, String(game.id), null, user.uid, 'solo', null, clip(b?.playerName, 32) || 'Latihan Guru', 'running', '{}', 0, 0, 0, 0, now, exp).run();
+      .bind(sessionId, String(game.id), null, user.uid, 'solo', null, sebaris(b?.playerName, 32) || 'Latihan Guru', 'running', '{}', 0, 0, 0, 0, now, exp).run();
     await bumpUsage(env, user.uid, 'solo_sessions');
     return json({ sessionId, config: publicConfig(cfg) }, 201);
   }

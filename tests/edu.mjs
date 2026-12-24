@@ -23,7 +23,7 @@ const E = await import(BUILD + '/worker/edu.js');
 
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' }) + '.c2lnbmF0dXJl';
+const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' }) + '.c2lnbmF0dXJl';
 const T1 = jwt(U1), T2 = jwt(U2);
 const ents = { [U1]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 }, [U2]: { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 } };
 const studio = (o = {}) => ({ status: 'active', plan: 'studio', features: ['assessment-studio', 'learning-media-studio', 'lesson-planner', 'quiz-studio', 'studio', 'worksheet-studio'], docs_limit: 2, storage_mb: 1, submissions_month: 3, ...o });
@@ -126,7 +126,9 @@ r = await call('/api/edu/files/' + j.key, { method: 'DELETE', headers: auth(T1) 
   r = await call('/s/' + pj.id + '/isi'); let tx = await r.text(); const csp = r.headers.get('content-security-policy') || '';
   ok(r.status === 200 && tx.includes('LKPD') && /sandbox allow-scripts/.test(csp) && !/allow-same-origin/.test(csp) && /frame-ancestors http:\/\/localhost:8787/.test(csp) && r.headers.get('x-frame-options') === 'SAMEORIGIN' && /noindex/.test(r.headers.get('x-robots-tag') || ''), 'halaman murid tersaji dalam sandbox tanpa akses sesi situs');
   ok(!r.headers.get('x-rd-csp') && !r.headers.get('x-rd-bingkai'), 'header internal tidak bocor');
-  ok(tx.trimEnd().endsWith('</p>') && tx.includes(`href="http://localhost:8787/lapor/?h=${pj.id}"`) && /target="_blank" rel="noopener noreferrer"[^>]*>Laporkan halaman ini</.test(tx) && tx.startsWith('<!doctype html><html><script>') && tx.includes('<body><h1>LKPD</h1><script>1</script></body>'), 'halaman murid: tautan Laporkan halaman ini ditambahkan di akhir, isi guru utuh');
+  ok(tx.startsWith('<!doctype html><html><script>') && tx.trimEnd().endsWith('<body><h1>LKPD</h1><script>1</script></body></html>') && !tx.includes('/lapor/'), 'halaman murid: isi guru utuh');
+  ok(bk.includes('Halaman buatan guru') && bk.includes(`href="http://localhost:8787/lapor/?h=${pj.id}"`) && /target="_blank" rel="noopener noreferrer"[^>]*>Laporkan halaman ini</.test(bk), 'bilah Halaman buatan guru dan tautan lapor ada di luar isi guru');
+  r = await call('/s/' + pj.id + '/isi?a=1', { headers: { 'Sec-Fetch-Dest': 'document' } }); ok(r.status === 302 && r.headers.get('location') === 'http://localhost:8787/s/' + pj.id + '?a=1', 'isi guru tidak bisa dibuka sendiri tanpa bilah');
   r = await call('/api/edu/pages', { method: 'POST', headers: hp(T1, { 'X-Page': pj.id }), body: page.replace('LKPD', 'LKPD v2') }); let pj2 = await r.json();
   ok(pj2.id === pj.id && pj2.updated === true, 'perbarui tautan tetap memakai alamat sama');
   r = await call('/s/' + pj.id + '/isi'); ok((await r.text()).includes('LKPD v2'), 'isi tautan diperbarui');
@@ -207,6 +209,9 @@ r = await qpost({ format: 'rutus-worksheet-check', worksheet: { id: 'ws-1' }, st
   j = await kirim({ ...ws, attempt: 'ws-1|Sari|2030', kunci: K('banjir') }); ok(j.already && (await ambil('ws-1')).length === 3, 'satu nama paling banyak tiga kiriman'); ok(pakai() === awal + 2, 'kiriman yang ditolak tidak memakan kuota guru');
   for (const x of (await ambil('ws-1')).filter(x => x.result.score !== 95)) await call(`/api/edu/collectors/${cid}/ulang`, { method: 'POST', headers: auth(T1, { 'Content-Type': 'application/json' }), body: JSON.stringify({ id: x.id }) });
   h = await ambil('ws-1'); ok(h.length === 1 && !h[0].kembar && h[0].result.score === 95, 'tanda hilang setelah guru menghapus kiriman yang salah');
+  { const aneh = { ...ws, attempt: 'aneh', worksheet: { id: 'ws-aneh', title: 'Lembar\u202eKerja', version: 1e308 }, student: { name: 'Si\u202eti\u200b\n Aminah\u0007', class: { a: 1 } }, rows: [{ n: { x: 1 }, q: 'So\u0000al', a: 'Baris 1\nBaris 2\u2066', g: 'benar' }] };
+    ok((await kirim(aneh)).ok, 'kiriman dengan karakter tersembunyi tetap diterima'); const x = db.prepare("SELECT * FROM edu_attempts WHERE quiz_id = 'ws-aneh'").get(), b = JSON.parse(x.result).rows[0];
+    ok(x.name === 'Siti Aminah' && x.cls === '' && x.title === 'LembarKerja' && x.version === 1e6, 'nama, kelas, dan judul bersih dari penanda arah dan karakter pengendali', JSON.stringify([x.name, x.cls, x.title, x.version])); ok(b.a === 'Baris 1\nBaris 2' && b.q === 'Soal' && !JSON.stringify(b).includes('[object'), 'jawaban tetap berbaris, isi bukan teks tidak ikut', JSON.stringify(b)); }
   db.prepare("DELETE FROM edu_attempts WHERE kind = 'worksheet' AND quiz_id = 'ws-1'").run(); await qpost(ws);
   const mulai = (n, k, x = {}) => kirim({ action: 'start', quiz_id: 'qz-1', quiz_version: 1, student_name: n, student_class: '7A', ...(k ? { kunci: k } : {}), ...x }), kumpul = (s, a) => kirim({ action: 'submit', quiz_id: 'qz-1', quiz_version: 1, attempt_id: s.attempt_id, token: s.token, answers: { a: [a] } });
   const iseng = await mulai('Dewi', K('iseng')); await kumpul(iseng, 'A');
@@ -351,13 +356,19 @@ ok(!db.prepare("SELECT 1 FROM edu_attempts WHERE id = 'old'").get(), 'retensi ja
   r = await bot({ q: '  apa itu quiz studio  ' }); j = await r.json();
   ok(r.status === 200 && j.c === 1 && runs === 1, 'bot: pertanyaan sama dari cache, AI tidak dipanggil');
   r = await bot({ q: 'Lalu bagaimana?', h: [{ r: 'u', t: 'Apa itu Quiz Studio?' }, { r: 'a', t: 'Kuis.' }, { r: 'x', t: '' }] });
-  ok(r.status === 200 && runs === 2 && lastIn.messages.length === 4, 'bot: riwayat dipotong dan dibersihkan');
+  ok(r.status === 200 && runs === 2 && lastIn.messages.length === 3 && lastIn.messages.slice(1).every(x => x.role === 'user'), 'bot: riwayat dipotong, jawaban asisten kiriman peramban diabaikan');
   env.BOT_DAILY = '2';
   r = await bot({ q: 'Pertanyaan ketiga hari ini' }); j = await r.json();
   ok(r.status === 429 && j.error === 'quota' && runs === 2, 'bot: batas harian menghentikan panggilan AI');
   db.prepare("INSERT INTO edu_kv (k, v, updated_at) VALUES ('bot:2020-01-01', '5', '2020-01-01T00:00:00Z')").run();
   await E.eduCleanup(env);
   ok(!db.prepare("SELECT 1 FROM edu_kv WHERE k = 'bot:2020-01-01'").get(), 'bot: penghitung harian lama dibersihkan');
+  env.BOT_DAILY = '400'; const ip = x => ({ 'CF-Connecting-IP': x }); let jawab = 0;
+  for (let i = 0; i < 61; i++) jawab += (await bot({ q: 'Soal nomor ' + i }, ip('10.1.1.1'))).status === 200 ? 1 : 0;
+  ok(jawab === 60, 'bot: satu alamat paling banyak 60 pertanyaan per hari', jawab); ok((await bot({ q: 'Pertanyaan guru lain' }, ip('10.1.1.2'))).status === 200, 'bot: alamat lain tetap dijawab');
+  { let n = 0; for (let i = 0; i < 61; i++) n += (await bot({ q: 'Soal enam ' + i }, ip('2001:db8:1:2:' + i + '::1'))).status === 200 ? 1 : 0; ok(n === 60, 'bot: satu jaringan IPv6 dihitung satu alamat'); }
+  ok(!db.prepare("SELECT k FROM edu_kv WHERE k LIKE 'jatah:%'").all().some(x => /10\.1\.1|2001/.test(x.k)), 'jatah harian tidak menyimpan alamat jaringan');
+  db.prepare("UPDATE edu_kv SET updated_at = '2020-01-01T00:00:00Z' WHERE k LIKE 'jatah:%'").run(); await E.eduCleanup(env); ok(!db.prepare("SELECT 1 FROM edu_kv WHERE k LIKE 'jatah:%'").get(), 'jatah harian lama dibersihkan');
   delete env.AI; delete env.BOT_DAILY; globalThis.caches = prevCaches;
 }
 

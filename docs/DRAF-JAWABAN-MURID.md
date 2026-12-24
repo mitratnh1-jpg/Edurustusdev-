@@ -4,8 +4,8 @@ Halaman murid tampil dalam bingkai terbatas (sandbox tanpa akses ke situs), jadi
 
 ## Alur
 
-1. `/s/ID` menyajikan pembungkus kecil (`worker/draf-murid.ts`, fungsi `bingkai`). Isinya hanya judul dan satu skrip yang dikunci dengan sidik SHA-256 di CSP. Isi buatan guru tidak pernah masuk ke halaman ini.
-2. Pembungkus membuka `/s/ID/isi` di iframe sandbox. CSP sandbox tetap dikirim pada `/isi`, jadi batasnya sama walau alamat itu dibuka langsung. `/isi` hanya boleh dibingkai oleh situs sendiri; pembungkus tidak boleh dibingkai siapa pun.
+1. `/s/ID` menyajikan pembungkus kecil (`worker/draf-murid.ts`, fungsi `bingkai`). Isinya hanya judul, bilah atas "Halaman buatan guru" dengan tautan **Laporkan halaman ini**, dan satu skrip yang dikunci dengan sidik SHA-256 di CSP. Isi buatan guru tidak pernah masuk ke halaman ini.
+2. Pembungkus membuka `/s/ID/isi` di iframe sandbox. CSP sandbox tetap dikirim pada `/isi`, jadi batasnya sama walau alamat itu dibuka langsung. Bila `/isi` dibuka sebagai halaman sendiri, Worker mengalihkan ke `/s/ID` supaya bilahnya selalu ada. `/isi` hanya boleh dibingkai oleh situs sendiri; pembungkus tidak boleh dibingkai siapa pun.
 3. Worker menyisipkan `JS_DRAF` di awal `<head>` isi. Skrip ini mengganti `localStorage` dan `indexedDB` dengan versi yang mengirim data ke pembungkus lewat `postMessage`. Kuis dan LKPD lama ikut terbantu tanpa diterbitkan ulang.
 4. Pembungkus menyimpan ke IndexedDB `rutu-murid`, tabel `draf`, dengan kunci berawalan ID halaman. Satu halaman tidak bisa membaca draf halaman lain.
 
@@ -22,6 +22,17 @@ Batas: umur 30 hari, 1,5 MB untuk data teks, 12 MB per gambar atau lampiran, 60 
 - LKPD: foto dan gambar tidak ikut terkirim. Laporan memberi tombol unduh dan memberi tahu murid agar mengirimkannya sendiri.
 - Materi slide yang terbit sebelum perubahan ini baru menyimpan draf setelah tautannya diperbarui guru.
 
+## Nama yang sama dari perangkat lain
+
+Murid tidak punya akun, jadi nama saja tidak membuktikan siapa yang mengetik. Aturannya:
+
+- Peramban murid membuat kunci acak untuk tautan itu dan mengirimnya bersama jawaban. Server hanya menyimpan sidiknya.
+- Bila nama dan kelas yang sama sudah tercatat dari perangkat lain, murid diberi tahu. Ia bisa tetap lanjut lewat tombol "Saya belum mengirim, mulai" (kuis: "Saya belum mengerjakan, mulai").
+- Kedua kiriman disimpan, paling banyak tiga per nama dan kelas (`MAKS_SENAMA` di `worker/edu.ts`). Tidak ada yang ditimpa.
+- Guru melihat tanda **Perlu dicek: nama sama** di Ruang pengumpulan, Rekap studio, dan CSV. Nilai bertanda tidak masuk otomatis ke Hadir. Setelah guru menekan **Beri kesempatan lagi** pada kiriman yang salah, tandanya hilang.
+- Kiriman bertanda tidak menampilkan pembahasan kepada murid.
+- Tautan dan berkas yang terbit sebelum perubahan ini belum mengirim kunci perangkat. Pengerjaannya tetap diterima seperti dulu. Guru perlu memperbarui tautan supaya peringatan muncul di sisi murid.
+
 ## Sisi guru
 
 - Ruang pengumpulan menampilkan murid yang sudah mulai tetapi belum mengumpulkan, dan tombol "Beri kesempatan lagi" (`POST collectors/:id/ulang`). Percobaan lama ditandai `void` dan tidak dihitung.
@@ -34,4 +45,4 @@ Setiap pembukaan halaman murid memakai satu permintaan Worker tambahan dan palin
 
 ## Uji
 
-`npm run test:tautan:e2e` (peramban sungguhan, semua permintaan diarahkan ke Worker lokal), `npm run test:edu`, `npm run test:app`.
+`npm run test:tautan:e2e` (peramban sungguhan, semua permintaan diarahkan ke Worker lokal), `npm run test:akun:e2e` (tanda nama sama di Ruang pengumpulan), `npm run test:edu`, `npm run test:app`.

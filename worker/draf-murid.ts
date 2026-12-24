@@ -47,13 +47,13 @@ pasang('indexedDB',{open:function(){var r={result:{createObjectStore:function(){
 window.RUTU_DRAF=true;
 })();`;
 
-const CSS = 'html,body{margin:0;height:100%;overflow:hidden;background:#fff}#b{position:fixed;inset:0;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;color:#404040}#b iframe{position:absolute;inset:0;width:100%;height:100%;border:0}';
+const CSS = 'html,body{margin:0;height:100%;overflow:hidden;background:#fff}body{display:flex;flex-direction:column}#t{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;box-sizing:border-box;padding:0 12px;background:#f5f5f5;border-bottom:1px solid #d4d4d4;font:13px/1.3 system-ui,sans-serif;color:#404040}#t a{display:inline-flex;align-items:center;min-height:32px;color:#404040;text-align:right}#t a:focus-visible{outline:2px solid #171717;outline-offset:-2px}@media print{#t{display:none}}#b{position:relative;flex:1;min-height:0;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;color:#404040}#b iframe{position:absolute;inset:0;width:100%;height:100%;border:0}';
 
 let hash: Promise<string> | null = null;
 const sidik = () => hash ??= crypto.subtle.digest('SHA-256', new TextEncoder().encode(JS_BINGKAI)).then(b => btoa(String.fromCharCode(...new Uint8Array(b))));
 
-export async function bingkai(id: string, judul: string): Promise<Response> {
-  return new Response(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${judul}</title><style>${CSS}</style></head><body><main id="b" data-id="${id}"><p role="status">Memuat…</p><noscript><p>Aktifkan JavaScript di peramban untuk membuka lembar ini.</p></noscript></main><script>${JS_BINGKAI}</script></body></html>`, { headers: {
+export async function bingkai(id: string, judul: string, web: string): Promise<Response> {
+  return new Response(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${judul}</title><style>${CSS}</style></head><body><header id="t"><span>Halaman buatan guru</span><a href="${web}/lapor/?h=${id}" target="_blank" rel="noopener noreferrer">Laporkan halaman ini</a></header><main id="b" data-id="${id}"><p role="status">Memuat…</p><noscript><p>Aktifkan JavaScript di peramban untuk membuka lembar ini.</p></noscript></main><script>${JS_BINGKAI}</script></body></html>`, { headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60',
     'X-Rd-Csp': `default-src 'none'; script-src 'sha256-${await sidik()}'; style-src 'unsafe-inline'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`,
     'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'strict-origin',
@@ -61,7 +61,7 @@ export async function bingkai(id: string, judul: string): Promise<Response> {
 }
 
 const BATAS_KEPALA = 8192;
-export function sisipDraf(ekor: Uint8Array): TransformStream<Uint8Array, Uint8Array> {
+export function sisipDraf(): TransformStream<Uint8Array, Uint8Array> {
   const skrip = new TextEncoder().encode(`<script>${JS_DRAF}</script>`);
   let awal: Uint8Array | null = new Uint8Array(0);
   const pecah = (a: Uint8Array, paksa: boolean): number => {
@@ -85,6 +85,6 @@ export function sisipDraf(ekor: Uint8Array): TransformStream<Uint8Array, Uint8Ar
       const i = pecah(a, a.length >= BATAS_KEPALA);
       if (i < 0) awal = a; else keluar(c, a, i);
     },
-    flush(c) { if (awal) keluar(c, awal, pecah(awal, true)); c.enqueue(ekor); },
+    flush(c) { if (awal) keluar(c, awal, pecah(awal, true)); },
   });
 }

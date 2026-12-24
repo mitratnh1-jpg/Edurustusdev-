@@ -21,7 +21,7 @@ const { default: w } = await import(process.env.SMOKE_BUILD + '/worker/index.js'
 
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1' }) + '.c2lnbmF0dXJl';
+const jwt = (sub) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1' }) + '.c2lnbmF0dXJl';
 const T1 = jwt(U1), T2 = jwt(U2);
 const sha = async (s) => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).toString('hex');
 const future = new Date(Date.now() + 30 * 864e5).toISOString();

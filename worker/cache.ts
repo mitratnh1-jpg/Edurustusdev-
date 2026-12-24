@@ -3,7 +3,10 @@ import { type Env, originOf } from './util';
 // bila CF_ZONE_ID + CF_API_TOKEN (secret) diisi, URL yang sama juga dibuang di seluruh jaringan Cloudflare.
 export const PUBLIC_ROOTS = ['/', '/apps/', '/learn/', '/articles/', '/guides/', '/teacher-tools/', '/digital-learning/', '/ai-for-educators/', '/development/', '/sitemap.xml', '/feed.xml'];
 export function purge(env: Env, ctx: ExecutionContext, req: Request, extra: string[] = []): void {
-  const base = originOf(env, req), urls = [...new Set([...PUBLIC_ROOTS, ...extra])].map(p => base + p).slice(0, 30);
+  buang(env, ctx, req, [...PUBLIC_ROOTS, ...extra]);
+}
+export function buang(env: Env, ctx: ExecutionContext, req: Request, jalur: string[]): void {
+  const base = originOf(env, req), urls = [...new Set(jalur)].map(p => base + p).slice(0, 30);
   ctx.waitUntil((async () => {
     const c = caches.default;
     await Promise.all(urls.map(u => c.delete(new Request(u)).catch(() => false)));

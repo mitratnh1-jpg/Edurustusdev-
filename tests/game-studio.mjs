@@ -65,7 +65,7 @@ const U_CLASS = '33333333-3333-4333-8333-333333333333';
 const U_TRIAL = '44444444-4444-4444-8444-444444444444';
 const U_PRO = '55555555-5555-4555-8555-555555555555';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const makeJwt = (sub) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' })}.c2lnbmF0dXJl`;
+const makeJwt = (sub) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, iss: URLDB + '/auth/v1', email: sub.slice(0, 4) + '@x.id' })}.c2lnbmF0dXJl`;
 const T_FREE = makeJwt(U_FREE);
 const T_SOLO = makeJwt(U_SOLO);
 const T_CLASS = makeJwt(U_CLASS);

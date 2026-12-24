@@ -1,4 +1,5 @@
-import { type Env, type Row, json, clientIp, esc, fmtDate, nowIso, readText } from './util';
+import { type Env, type Row, json, clientIp, esc, fmtDate, nowIso, readText, teks } from './util';
+import { buang } from './cache';
 import { entitlement, rid, type Ent, type EduUser } from './edu';
 import type { Page } from './layout';
 
@@ -30,8 +31,8 @@ const bad = (detail: string, s = 400) => json({ error: 'invalid', detail }, s);
 const dayStart = () => new Date(new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) + 'T00:00:00+07:00').toISOString();
 const monthStart = () => new Date(new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7) + '-01T00:00:00+07:00').toISOString();
 
-export const cleanLine = (v: unknown, max: number): string => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const cleanText = (v: unknown, max: number): string => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+export const cleanLine = (v: unknown, max: number): string => teks(v).replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const cleanText = (v: unknown, max: number): string => teks(v).replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 const PII = /[^\s@]+@[^\s@]+\.[a-z]{2,}|(?:\+62|\b0)8\d{8,11}\b/i;
 
 let memo: { at: number; v: Record<string, number> } | null = null;
@@ -128,6 +129,8 @@ const own = (r: Row) => ({ ...pub(r), status: r.status, reason: r.reason, pkg_by
 const parsePrev = (s: unknown): Prev[] => { try { const v = JSON.parse(String(s || '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const edge = () => typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
 const SELECT_PUB = `SELECT i.*, a.name AS author, a.school AS author_school FROM lib_items i JOIN lib_authors a ON a.uid = i.uid`;
+
+const lupaKarya = (env: Env, ctx: ExecutionContext, req: Request, id: string) => buang(env, ctx, req, ['/pustaka/', `/pustaka/${id}/`, `/__lib/item/${id}`, ...['baru', 'populer'].map(x => `/__lib/list?app=&level=&subject=&q=&sort=${x}&page=1`)]);
 
 async function cached(req: Request, ctx: ExecutionContext, key: string, ttl: number, make: () => Promise<Response>): Promise<Response> {
   const c = edge(), k = new Request(new URL(req.url).origin + key);
@@ -397,12 +400,14 @@ export async function handleLib(req: Request, env: Env, ctx: ExecutionContext, u
     await env.DB.prepare("UPDATE lib_items SET title = ?, summary = ?, subject = ?, level = ?, grade = ?, phase = ?, topic = ?, tags = ?, license = ?, status = CASE WHEN status IN ('published', 'rejected') THEN 'pending' ELSE status END, reason = '', updated_at = ? WHERE id = ?")
       .bind(meta.title, meta.summary, meta.subject, meta.level, meta.grade, meta.phase, meta.topic, meta.tags, meta.license, now, id).run();
     await audit(env, uid, 'edit', id);
+    lupaKarya(env, ctx, req, id);
     return json({ ok: true, id });
   }
   if (act === 'withdraw' && m === 'POST') {
     if (!['pending', 'published'].includes(it.status)) return bad('Karya ini tidak sedang terbit.', 409);
     await env.DB.prepare("UPDATE lib_items SET status = 'withdrawn', updated_at = ? WHERE id = ?").bind(nowIso(), id).run();
     await audit(env, uid, 'withdraw', id);
+    lupaKarya(env, ctx, req, id);
     return json({ ok: true, status: 'withdrawn' });
   }
   if (act === 'submit' && m === 'POST') {
@@ -416,6 +421,7 @@ export async function handleLib(req: Request, env: Env, ctx: ExecutionContext, u
   if (!act && m === 'DELETE') {
     await deleteItem(env, id, Number(it.version));
     await audit(env, uid, 'delete', id);
+    lupaKarya(env, ctx, req, id);
     return json({ ok: true });
   }
   return json({ error: 'notfound' }, 404);
@@ -464,7 +470,7 @@ export async function libExport(env: Env, uid: string): Promise<Row[]> {
   return r.results || [];
 }
 
-export async function handleLibAdmin(req: Request, env: Env, actor: string, sub: string | undefined, payload: Row | null): Promise<Response> {
+export async function handleLibAdmin(req: Request, env: Env, actor: string, sub: string | undefined, payload: Row | null, ctx?: ExecutionContext): Promise<Response> {
   const m = req.method, q = new URL(req.url).searchParams;
   if (m === 'GET') {
     if (sub === 'summary') {
@@ -524,6 +530,7 @@ export async function handleLibAdmin(req: Request, env: Env, actor: string, sub:
       await env.DB.prepare("UPDATE lib_items SET status = 'pending', reason = '', updated_at = ? WHERE id = ?").bind(now, id).run();
     }
     await audit(env, actor, action, id, reason);
+    if (ctx) lupaKarya(env, ctx, req, id);
     return json({ ok: true });
   }
   if (action === 'report_close') {
