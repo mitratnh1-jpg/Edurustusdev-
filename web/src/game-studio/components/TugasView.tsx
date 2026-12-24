@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { linkInfoApi, linkStartApi, type LinkResult } from '../api';
 import { genreGreenway } from '../greenway3d';
 import { masukLayarPenuh } from '../layarPenuh';
+import { namaTerdaftar, PilihNama } from '../../lib/PilihNama';
+import { namaMisi, type IdMisi } from '../misiNusantara';
 import type { GameConfig } from '../types';
 
 export interface TugasMulai {
@@ -11,6 +13,7 @@ export interface TugasMulai {
   kelas: string;
   config: GameConfig;
   versi3d: boolean;
+  misi: IdMisi[];
   progress: { score: number; correct_count: number; wrong_count: number; stars_collected: number; answered_ids: string[] };
 }
 
@@ -62,6 +65,22 @@ export function TugasView({ token, hasil, tawarkan3d, namaAwal, kelasAwal, onSta
 
   const bisa3d = tawarkan3d && Boolean(info) && genreGreenway(info?.genre || '');
   const versi3d = bisa3d && !ringan;
+  const daftar = info?.daftar || [];
+  const terkunci = Boolean(info?.berdaftar) && !daftar.length;
+  const terdaftar = daftar.length ? namaTerdaftar(daftar, kelas, nama) : null;
+
+  async function bukaDaftar() {
+    if (sibuk) return;
+    setSibuk(true);
+    setGalat('');
+    try {
+      setInfo(await linkInfoApi(token, kode.trim()));
+    } catch (err) {
+      setGalat(err instanceof Error ? err.message : 'Kode belum bisa diperiksa.');
+    } finally {
+      setSibuk(false);
+    }
+  }
 
   async function mulai() {
     if (sibuk) return;
@@ -69,13 +88,13 @@ export function TugasView({ token, hasil, tawarkan3d, namaAwal, kelasAwal, onSta
     setSibuk(true);
     setGalat('');
     try {
-      const r = await linkStartApi({ token, nama: nama.trim(), kelas: kelas.trim(), code: kode.trim(), clientKey: kunciPerangkat(token) });
+      const r = await linkStartApi({ token, nama: terdaftar?.nama || nama.trim(), kelas: terdaftar?.kelas || kelas.trim(), code: kode.trim(), clientKey: kunciPerangkat(token) });
       if (r.completed === true) {
         setSelesai({ ...r.result, nama: r.player_name });
         return;
       }
       if (r.completed !== false && !('sessionToken' in r)) return;
-      onStart({ sessionToken: r.sessionToken, title: r.title, nama: r.player_name, kelas: kelas.trim(), config: r.config, versi3d, progress: r.progress });
+      onStart({ sessionToken: r.sessionToken, title: r.title, nama: r.player_name, kelas: r.class_name ?? kelas.trim(), config: r.config, versi3d, misi: r.misi || [], progress: r.progress });
     } catch (err) {
       setGalat(err instanceof Error ? err.message : 'Gagal memulai.');
     } finally {
@@ -83,7 +102,7 @@ export function TugasView({ token, hasil, tawarkan3d, namaAwal, kelasAwal, onSta
     }
   }
 
-  const namaOk = nama.trim().length >= 2;
+  const namaOk = info?.berdaftar ? Boolean(terdaftar) : nama.trim().length >= 2;
   const kodeOk = !info?.requires_code || kode.trim().length >= 4;
 
   return (
@@ -145,22 +164,29 @@ export function TugasView({ token, hasil, tawarkan3d, namaAwal, kelasAwal, onSta
             <h2 id="gs-tugas-isi" className="text-base font-bold">Isi identitas</h2>
             {info.full && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">Kuota murid tautan ini sudah penuh. Murid yang sudah mulai di perangkat ini tetap bisa melanjutkan.</p>}
             <div className="grid sm:grid-cols-2 gap-3">
-              <label className="block text-xs font-semibold text-zinc-700 min-w-0">
-                Nama
-                <input className="gs-input mt-1" maxLength={60} autoComplete="name" value={nama} onChange={e => setNama(e.target.value)} placeholder="Nama lengkap" />
-              </label>
-              <label className="block text-xs font-semibold text-zinc-700 min-w-0">
-                Kelas
-                <input className="gs-input mt-1" maxLength={30} value={kelas} onChange={e => setKelas(e.target.value)} placeholder="Contoh: VII-B" />
-              </label>
               {info.requires_code && (
                 <label className="block text-xs font-semibold text-zinc-700 min-w-0 sm:col-span-2">
                   Kode akses dari guru
                   <input className="gs-input mt-1 uppercase" maxLength={12} autoComplete="off" value={kode} onChange={e => { setKode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setGalat(''); }} />
                 </label>
               )}
+              {daftar.length > 0 ? (
+                <PilihNama daftar={daftar} kelas={kelas} nama={nama} onUbah={(k, n) => { setKelas(k); setNama(n); setGalat(''); }} />
+              ) : !info.berdaftar && (
+                <>
+                  <label className="block text-xs font-semibold text-zinc-700 min-w-0">
+                    Nama
+                    <input className="gs-input mt-1" maxLength={60} autoComplete="name" value={nama} onChange={e => setNama(e.target.value)} placeholder="Nama lengkap" />
+                  </label>
+                  <label className="block text-xs font-semibold text-zinc-700 min-w-0">
+                    Kelas
+                    <input className="gs-input mt-1" maxLength={30} value={kelas} onChange={e => setKelas(e.target.value)} placeholder="Contoh: VII-B" />
+                  </label>
+                </>
+              )}
             </div>
-            {bisa3d && (
+            {info.misi && info.misi.length > 0 && versi3d && <p className="text-xs text-zinc-700">Misi: <strong>{namaMisi(info.misi)}</strong>.</p>}
+            {bisa3d && !terkunci && (
               <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold text-zinc-700">Versi game</legend>
                 <div className="grid sm:grid-cols-2 gap-2">
@@ -180,9 +206,15 @@ export function TugasView({ token, hasil, tawarkan3d, namaAwal, kelasAwal, onSta
               </fieldset>
             )}
             {galat && <p role="alert" className="text-xs font-semibold text-red-700">{galat}</p>}
-            <button type="button" disabled={!namaOk || !kodeOk || sibuk} onClick={mulai} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
-              {sibuk ? 'Menyiapkan...' : 'Mulai mengerjakan'}
-            </button>
+            {terkunci ? (
+              <button type="button" disabled={!kodeOk || sibuk} onClick={bukaDaftar} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
+                {sibuk ? 'Memeriksa...' : 'Buka daftar nama'}
+              </button>
+            ) : (
+              <button type="button" disabled={!namaOk || !kodeOk || sibuk} onClick={mulai} className="gs-btn-primary w-full py-2.5 text-sm disabled:opacity-50">
+                {sibuk ? 'Menyiapkan...' : 'Mulai mengerjakan'}
+              </button>
+            )}
             <p className="text-[11px] text-zinc-600">Bila halaman tertutup, buka lagi tautan yang sama di perangkat ini untuk melanjutkan.</p>
           </section>
         )}

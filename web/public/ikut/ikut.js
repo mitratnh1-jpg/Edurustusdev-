@@ -1,8 +1,9 @@
 (function () {
   'use strict';
   var KODE = /^[A-HJ-NP-Z2-9]{6}$/;
+  var GAME = 'edu.greenway.ruang';
   var $ = function (id) { return document.getElementById(id); };
-  var ws = null, kode = '', nama = '', pid = '', hidup = false, tunda = 1000, gagal = 0, pernah = false, ping = 0;
+  var ws = null, kode = '', nama = '', kelas = '', daftar = [], daftarKode = '', daftarJanji = null, pid = '', hidup = false, tunda = 1000, gagal = 0, pernah = false, ping = 0;
   var st = null, milik = {}, pilih = {}, draf = {}, batasWaktu = {}, pesan = {}, timer = 0;
   var dek = '', bingkai = null, dekSiap = false, dekGagal = false, dekMuat = false;
   var WARNA_SOAL = { j: 'Pilihan ganda', b: 'Jawab singkat', p: 'Ayo Cocokkan' };
@@ -37,7 +38,7 @@
     var buka = false;
     ws.onopen = function () {
       buka = true; pernah = true; tunda = 1000; gagal = 0; kon('Tersambung');
-      ws.send(JSON.stringify({ t: 'h', p: pid, n: nama }));
+      ws.send(JSON.stringify({ t: 'h', p: pid, n: nama, k: kelas }));
       clearInterval(ping); ping = setInterval(function () { if (ws && ws.readyState === 1) ws.send('ping'); }, 40000);
     };
     ws.onmessage = function (e) {
@@ -50,12 +51,14 @@
       else if (d.t === 'penuh') { hidup = false; tampilMasuk('Kelas sudah penuh (maksimal ' + d.cap + ' murid). Beri tahu guru.'); }
       else if (d.t === 'kunci') tampilMasuk('Guru sudah mengunci kelas ini. Minta guru membukanya sebentar bila kamu belum masuk.');
       else if (d.t === 'keluar') tampilMasuk('Guru mengeluarkan perangkat ini dari kelas. Bicarakan dengan gurumu bila ini keliru.');
+      else if (d.t === 'pilih') { daftarKode = ''; tampilMasuk('Pilih kelas dan namamu dari daftar.'); muatDaftar(kode); }
+      else if (d.t === 'dipakai') tampilMasuk('Nama itu sedang dipakai di perangkat lain. Periksa lagi namamu, atau beri tahu guru.');
       else if (d.t === 'end') selesai();
     };
     ws.onclose = function (e) {
       clearInterval(ping);
       if (!hidup) return;
-      if (e.code === 4029 || e.code === 4009 || e.code === 4010) return;
+      if (e.code === 4029 || e.code === 4009 || e.code === 4010 || e.code === 4011 || e.code === 4012) return;
       if (!buka && !pernah) { tampilMasuk('Kode tidak ditemukan atau sesi sudah berakhir. Periksa kode di layar guru.'); return; }
       if (++gagal > 10) { kon('Terputus', true); tampilMasuk('Sambungan terputus. Sesi mungkin sudah berakhir. Masukkan kode lagi bila guru masih menampilkannya.'); return; }
       kon('Menyambung ulang…', true);
@@ -244,9 +247,54 @@
     if (habis) gambar();
   }
 
-  function mulai(k, n) {
-    kode = k; nama = n; pid = idPerangkat(); hidup = true; pernah = false; gagal = 0; tunda = 1000; st = null; milik = {}; pilih = {}; draf = {}; batasWaktu = {}; pesan = {}; dek = ''; dekGagal = false; dekMuat = false; tutupDek();
-    simpan('ik.kode', k); simpan('ik.nama', n);
+  function isiPilihan(s, awal, daftarIsi, pilihan) {
+    s.textContent = ''; var o = el('option', null, awal); o.value = '-1'; s.appendChild(o);
+    daftarIsi.forEach(function (x, i) { var p = el('option', null, x); p.value = String(i); s.appendChild(p); });
+    s.value = String(pilihan);
+  }
+
+  function isiNama(pilihan) {
+    var i = +$('ikKelas').value, m = i >= 0 ? daftar[i].n : [];
+    isiPilihan($('ikMurid'), i >= 0 ? 'Pilih namamu' : 'Pilih kelas dulu', m.map(function (x) { return (x[1] ? x[1] + '. ' : '') + x[0]; }), pilihan);
+    $('ikMurid').disabled = i < 0;
+  }
+
+  function pakaiDaftar(d) {
+    daftar = d; var ada = d.length > 0; $('ikOpsi').hidden = keGame(daftarKode);
+    $('ikDaftar').hidden = !ada; $('ikKetik').hidden = ada;
+    if (!ada) return;
+    var ks = ambil('ik.kelas'), ns = ambil('ik.nama'), i = d.length === 1 ? 0 : -1;
+    d.forEach(function (x, j) { if (x.k === ks) i = j; });
+    isiPilihan($('ikKelas'), 'Pilih kelas', d.map(function (x) { return x.k; }), i); $('ikKelas').disabled = d.length === 1;
+    var n = -1; if (i >= 0) d[i].n.forEach(function (x, j) { if (x[0] === ns) n = j; });
+    isiNama(n);
+  }
+
+  function muatDaftar(k) {
+    if (daftarKode === k && daftarJanji) return daftarJanji;
+    daftarKode = k;
+    daftarJanji = fetch((keGame(k) ? '/api/ekspedisi/' : '/api/live/') + k + '/daftar').then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(r.status === 404 ? 'Kode tidak ditemukan atau sesi sudah berakhir. Periksa kode di layar guru.' : d.detail || 'Belum bisa terhubung. Coba lagi sebentar.');
+        if (daftarKode === k) pakaiDaftar(Array.isArray(d.daftar) ? d.daftar : []);
+      });
+    }).catch(function (e) { if (daftarKode === k) { daftarKode = ''; daftarJanji = null; } throw e; });
+    return daftarJanji;
+  }
+
+  function keGame(k) { return k.charAt(0) === 'N'; }
+
+  function masukGame(k, n, kl) {
+    simpan('ik.nama', n); simpan('ik.kelas', kl);
+    try { sessionStorage.removeItem('edu.greenway.tugas'); sessionStorage.removeItem('edu.greenway.kirim'); sessionStorage.setItem(GAME, JSON.stringify({ kode: k, pid: idPerangkat(), nama: n, kelas: kl })); }
+    catch (e) { galat('Peramban menolak menyimpan data sementara. Matikan mode penyamaran lalu coba lagi.'); return; }
+    location.assign('/game/greenway-3d/');
+  }
+
+  function mulai(k, n, kl) {
+    if (keGame(k)) { masukGame(k, n, kl || ''); return; }
+    kode = k; nama = n; kelas = kl || ''; pid = idPerangkat(); hidup = true; pernah = false; gagal = 0; tunda = 1000; st = null; milik = {}; pilih = {}; draf = {}; batasWaktu = {}; pesan = {}; dek = ''; dekGagal = false; dekMuat = false; tutupDek();
+    simpan('ik.kode', k); simpan('ik.nama', n); simpan('ik.kelas', kelas);
     $('ikMasuk').hidden = true; $('ikRuang').hidden = false; $('ikSoal').innerHTML = '';
     kon('Menyambung…', true);
     sambung();
@@ -257,17 +305,25 @@
     var q = new URLSearchParams(location.search).get('k') || '';
     ik.value = (q || ambil('ik.kode')).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     nm.value = ambil('ik.nama');
-    ik.addEventListener('input', function () { var v = ik.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (v !== ik.value) ik.value = v; galat(''); });
+    try { sessionStorage.removeItem(GAME); } catch (e) { }
+    ik.addEventListener('input', function () { var v = ik.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (v !== ik.value) ik.value = v; galat(''); if (KODE.test(v)) muatDaftar(v).catch(function (x) { if (ik.value === v) galat(x.message); }); });
+    $('ikKelas').addEventListener('change', function () { isiNama(-1); galat(''); });
     $('ikForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var k = ik.value.trim().toUpperCase(), n = nm.value.replace(/\s+/g, ' ').trim().slice(0, 40);
       if (!KODE.test(k)) { galat('Kode terdiri dari 6 huruf atau angka, seperti yang tampil di layar guru.'); ik.focus(); return; }
-      mulai(k, n);
+      var tb = e.target.querySelector('button[type=submit]'); tb.disabled = true;
+      muatDaftar(k).then(function () {
+        if (!daftar.length) { if (keGame(k) && n.length < 2) { galat('Tulis namamu dulu.'); nm.focus(); return; } mulai(k, n, ''); return; }
+        var i = +$('ikKelas').value, j = +$('ikMurid').value;
+        if (i < 0 || j < 0) { galat(i < 0 ? 'Pilih kelasmu dulu.' : 'Pilih namamu dari daftar.'); $(i < 0 ? 'ikKelas' : 'ikMurid').focus(); return; }
+        mulai(k, daftar[i].n[j][0], daftar[i].k);
+      }).catch(function (x) { galat(x.message); }).then(function () { tb.disabled = false; });
     });
     $('ikKeluar').addEventListener('click', function () { tampilMasuk(''); });
     $('ikKeluarDek').addEventListener('click', function () { tampilMasuk(''); });
     timer = setInterval(detik, 1000);
-    if (KODE.test(ik.value) && ambil('ik.kode') === ik.value) mulai(ik.value, nm.value.trim());
-    else if (KODE.test(ik.value)) nm.focus();
+    if (KODE.test(ik.value) && ambil('ik.kode') === ik.value) { muatDaftar(ik.value).catch(function () { }); mulai(ik.value, nm.value.trim(), ambil('ik.kelas')); }
+    else if (KODE.test(ik.value)) { muatDaftar(ik.value).catch(function (x) { galat(x.message); }); if (!daftar.length) nm.focus(); }
   });
 })();

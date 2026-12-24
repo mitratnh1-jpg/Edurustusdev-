@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { jam, type HasilMurid } from '../kirimNilai';
+import { jam, nilaiRatus, type HasilMurid } from '../kirimNilai';
 
 export const rapikanIsian = (v: string, n: number) => v.replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -60,9 +60,9 @@ export function AngkaHasil({ hasil }: { hasil: HasilMurid }) {
   return (
     <div className="grid grid-cols-3 gap-2 tabular-nums">
       <div className="gs-sand p-3 min-w-0">
-        <span className="block text-xs text-zinc-600">Skor</span>
-        <span className="block text-xl font-extrabold text-[#0369a1]">{hasil.skor}</span>
-        <span className="block text-[11px] text-zinc-600">dari {hasil.skorMaks}</span>
+        <span className="block text-xs text-zinc-600">Nilai</span>
+        <span className="block text-xl font-extrabold text-[#0369a1]">{nilaiRatus(hasil)}</span>
+        <span className="block text-[11px] text-zinc-600">skor {hasil.skor}/{hasil.skorMaks}</span>
       </div>
       <div className="gs-sand p-3 min-w-0">
         <span className="block text-xs text-zinc-600">Benar</span>

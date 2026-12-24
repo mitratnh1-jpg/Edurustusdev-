@@ -65,10 +65,14 @@ func _ready() -> void:
 		baris.add_child(_kelompok(j))
 	tombol_kerudung = Tema.sakelar_kerudung(kerudung, _atur_kerudung)
 	kolom.add_child(tombol_kerudung)
-	if simpanan.bisa_dilanjutkan():
+	var misi := MisiGuru.aktif()
+	if simpanan.misi_berjalan() if misi else simpanan.bisa_dilanjutkan():
 		var lanjut := Button.new()
 		lanjut.theme_type_variation = "TombolEmas"
 		lanjut.text = "%s: %s (%s)" % [Istilah.LANJUTKAN, simpanan.nama_lanjutan(), DaftarKarakter.nama(simpanan.karakter)]
+		if misi:
+			var berikut := MisiGuru.berikut(simpanan.misi_tamat)
+			lanjut.text = "%s: %s (%s)" % [Istilah.LANJUTKAN, MisiGuru.NAMA[berikut], DaftarKarakter.nama(simpanan.karakter)] if berikut != "" else ("Jawab soal penutup" if not TugasGuru.belum().is_empty() else "Main lagi sebagai latihan")
 		lanjut.custom_minimum_size = Vector2(0, 58)
 		lanjut.add_theme_font_size_override("font_size", 21)
 		lanjut.pressed.connect(func() -> void: lanjutkan.emit())
@@ -85,7 +89,10 @@ func _ready() -> void:
 		deret.alignment = BoxContainer.ALIGNMENT_CENTER
 		deret.add_theme_constant_override("separation", 14)
 		deret.add_child(lanjut)
-		deret.add_child(ulang)
+		if misi:
+			ulang.free()
+		else:
+			deret.add_child(ulang)
 		kolom.add_child(deret)
 		kolom.add_child(_teks(simpanan.ringkasan(), 18, Color("bbf7d0")))
 	var data := BankSoal.muat()
@@ -97,7 +104,7 @@ func _ready() -> void:
 	info.add_theme_font_override("font", ThemeDB.fallback_font)
 	info.custom_minimum_size = Vector2(600, 0)
 	kolom.add_child(info)
-	kolom.add_child(_teks("Gerbang pengetahuan wajib: 3 soal tiap putaran", 18, Color("fde68a")))
+	kolom.add_child(_teks(MisiGuru.judul() if misi else "Gerbang pengetahuan wajib: 3 soal tiap putaran", 18, Color("fde68a")))
 	PengawasInput.daftar(tengah, func() -> Control: return tombol_lanjut if tombol_lanjut != null else kartu[0])
 
 func _tanya_baru() -> void:

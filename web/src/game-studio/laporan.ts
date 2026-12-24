@@ -98,38 +98,3 @@ export function lembarLaporan(l: LaporanBelajar): { nama: string; baris: Record<
     { nama: 'Perlu Didampingi', baris: l.dampingi.map(d => ({ Nama: d.nama, Kelas: d.kelas, Alasan: d.alasan })) },
   ].filter(x => x.baris.length > 0);
 }
-
-export const POIN_PERINGKAT = [10, 8, 6, 5, 4, 3, 2, 1];
-
-export interface PosisiTurnamen {
-  nama: string;
-  poin: number;
-  menang: number;
-  ronde: (number | null)[];
-  skor: number;
-}
-
-export function susunTurnamen(ronde: { nama: string; skor: number; selesai: boolean }[][]): PosisiTurnamen[] {
-  const semua = new Map<string, PosisiTurnamen>();
-  ronde.forEach((peserta, i) => {
-    const terbaik = new Map<string, { nama: string; skor: number }>();
-    for (const p of peserta) {
-      if (!p.selesai) continue;
-      const kunci = p.nama.trim().toLowerCase();
-      const lama = terbaik.get(kunci);
-      if (kunci && (!lama || p.skor > lama.skor)) terbaik.set(kunci, { nama: p.nama.trim(), skor: p.skor });
-    }
-    const urut = [...terbaik.entries()].sort((a, b) => b[1].skor - a[1].skor);
-    let peringkat = 0;
-    urut.forEach(([kunci, p], n) => {
-      if (n === 0 || p.skor < urut[n - 1][1].skor) peringkat = n + 1;
-      const posisi = semua.get(kunci) || { nama: p.nama, poin: 0, menang: 0, ronde: ronde.map(() => null), skor: 0 };
-      posisi.poin += POIN_PERINGKAT[peringkat - 1] || 0;
-      posisi.menang += peringkat === 1 ? 1 : 0;
-      posisi.skor += p.skor;
-      posisi.ronde[i] = peringkat;
-      semua.set(kunci, posisi);
-    });
-  });
-  return [...semua.values()].sort((a, b) => b.poin - a.poin || b.menang - a.menang || b.skor - a.skor || a.nama.localeCompare(b.nama, 'id'));
-}

@@ -115,8 +115,6 @@ interface MysteryIsland3DProps {
   game: GameRecord;
   playerName: string;
   avatarId: AvatarId;
-  mode: 'solo' | 'class';
-  roomCode?: string;
   difficulty?: DifficultyLevel;
   muted: boolean;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
@@ -172,8 +170,6 @@ export function MysteryIsland3D({
   game,
   playerName,
   avatarId,
-  mode,
-  roomCode,
   difficulty = 'medium',
   muted,
   initialProgress,
@@ -1461,9 +1457,6 @@ export function MysteryIsland3D({
           <div className="h-11 px-3 rounded-xl bg-[#080b14]/82 text-white text-xs font-semibold inline-flex items-center gap-1.5 border border-white/15 min-w-0">
             <Compass className="w-3.5 h-3.5 text-sky-300 shrink-0" />
             <span className="truncate max-w-[26vw] sm:max-w-none">{KAWASAN[babKini].tempat}</span>
-            {mode === 'class' && roomCode && (
-              <span className="text-zinc-300 font-mono hidden sm:inline">· {roomCode}</span>
-            )}
           </div>
         </div>
 

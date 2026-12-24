@@ -15,8 +15,8 @@ h1{font-size:1.4rem;margin:0 0 4px;overflow-wrap:anywhere}
 .ik-kecil{font-size:.8rem;margin:12px 0 0}
 label{display:block;font-weight:700;margin:12px 0 4px}
 .ik-opsi{font-weight:400;color:#525252}
-input,textarea{width:100%;font:inherit;font-size:16px;border:2px solid #171717;border-radius:12px;padding:12px;background:#fff;color:#171717}
-input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;border:2px solid #171717;border-radius:12px;padding:12px;background:#fff;color:#171717}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 .ik-kode{font-size:1.8rem;font-weight:900;letter-spacing:.3em;text-transform:uppercase;text-align:center}
 .ik-galat{color:#b91c1c;font-weight:700;min-height:1.2em;margin:10px 0 0}
 .ik-btn{min-height:48px;padding:10px 16px;border:2px solid #171717;border-radius:12px;background:#fff;color:#171717;font:inherit;font-weight:800;cursor:pointer}

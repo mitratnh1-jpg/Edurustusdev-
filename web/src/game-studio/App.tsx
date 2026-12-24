@@ -29,51 +29,33 @@ import {
 } from './campaign';
 import {
   clearResults,
-  createRoom,
-  kickParticipant,
   loadStore,
   makeId,
   recordResult,
   sanitizeText,
   removeGame,
   saveStore,
-  setRoomStatus,
   subscribeStore,
-  updateParticipantProgress,
   upsertGame,
 } from './storage';
 import {
   ApiError,
   createGameApi,
-  createRoomApi,
-  hapusKodeRuang,
-  kodeRuangTersimpan,
-  simpanKodeRuang,
   deleteGameApi,
   fetchGamesApi,
   fetchResultsApi,
-  fetchRoomsApi,
-  fetchRoomSnapshotApi,
   fetchTeacherQuota,
   linkProgressApi,
   type LinkResult,
-  finishRoomApi,
-  heartbeatRoomApi,
-  lastRoomActivity,
-  kickParticipantApi,
   probeGameApi,
   readTeacherToken,
-  sendRoomProgressApi,
   sendSoloProgressApi,
-  startRoomApi,
   startSoloApi,
   updateGameApi,
   type ProgressPayload,
   type ProgressResponse,
 } from './api';
 import { bacaRemedial, sesiDenganRemedial } from './remedial';
-import { startPolling } from './polling';
-import type { JoinedSessionPayload } from './components/JoinView';
 import type {
   CampaignWorld,
   GameTier,
@@ -86,15 +68,13 @@ import type {
   GameRecord,
   GameResult,
   GameTemplate,
-  RoomRecord,
   StudioStore,
   TeacherQuota,
 } from './types';
 
 const EditorView = lazy(() => import('./components/EditorView').then(m => ({ default: m.EditorView })));
-const RoomView = lazy(() => import('./components/RoomView').then(m => ({ default: m.RoomView })));
+const RuangNusantara = lazy(() => import('./components/RuangNusantara').then(m => ({ default: m.RuangNusantara })));
 const PlansView = lazy(() => import('./components/PlansView').then(m => ({ default: m.PlansView })));
-const JoinView = lazy(() => import('./components/JoinView').then(m => ({ default: m.JoinView })));
 const SharePanel = lazy(() => import('./components/SharePanel').then(m => ({ default: m.SharePanel })));
 const StudentLinkView = lazy(() => import('./components/StudentLinkView').then(m => ({ default: m.StudentLinkView })));
 const EkspedisiMuridView = lazy(() => import('./components/EkspedisiMuridView').then(m => ({ default: m.EkspedisiMuridView })));
@@ -113,24 +93,20 @@ function proHint(): boolean {
 }
 const SortMatchGame = lazy(() => import('./components/SortMatchGame').then(m => ({ default: m.SortMatchGame })));
 const MysteryEscapeGame = lazy(() => import('./components/MysteryEscapeGame').then(m => ({ default: m.MysteryEscapeGame })));
-const HEARTBEAT_MS = 120_000;
 const STAR_FLUSH_MS = 15_000;
 const KreditView = lazy(() => import('./components/KreditView').then(m => ({ default: m.KreditView })));
 const KartRacingGame = lazy(() => import('./games/kart-racing').then(m => ({ default: m.KartRacingGame })));
 const QuizRacingGame = lazy(() => import('./components/QuizRacingGame').then(m => ({ default: m.QuizRacingGame })));
 const MysteryIsland3D = lazy(() => import('./components/MysteryIsland3D').then(m => ({ default: m.MysteryIsland3D })));
 
-type TabId = 'library' | 'editor' | 'rooms' | 'plans' | 'join';
+type TabId = 'library' | 'editor' | 'rooms' | 'plans';
 
 interface PlaySession {
   game: GameRecord;
-  mode: 'solo' | 'class';
+  mode: 'solo';
   playerName: string;
   avatarId: AvatarId;
-  roomCode?: string;
-  participantId?: string;
   apiSessionId?: string;
-  studentToken?: string;
   linkToken?: string;
   difficulty: DifficultyLevel;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
@@ -157,7 +133,7 @@ function PanelSkeleton() {
 const NAV_ITEMS: { id: TabId; label: string }[] = [
   { id: 'library', label: 'Permainan' },
   { id: 'editor', label: 'Editor' },
-  { id: 'rooms', label: 'Ruang Kelas' },
+  { id: 'rooms', label: 'Main Bersama' },
   { id: 'plans', label: 'Paket' },
 ];
 
@@ -178,17 +154,11 @@ export function App() {
   const [teacherAuthed, setTeacherAuthed] = useState(false);
   const [quota, setQuota] = useState<TeacherQuota | null>(null);
   const [apiGames, setApiGames] = useState<GameRecord[]>([]);
-  const [apiRooms, setApiRooms] = useState<RoomRecord[]>([]);
   const [apiResults, setApiResults] = useState<GameResult[]>([]);
-  const [activePlayersCount, setActivePlayersCount] = useState<number | undefined>(undefined);
   const [apiError, setApiError] = useState('');
 
   const [store, setStore] = useState<StudioStore>(() => loadStore());
-  const [tab, setTab] = useState<TabId>(() => {
-    const q = new URLSearchParams(window.location.search);
-    return q.get('kode') ? 'join' : 'library';
-  });
-  const [joinCode, setJoinCode] = useState(() => (new URLSearchParams(window.location.search).get('kode') || '').toUpperCase());
+  const [tab, setTab] = useState<TabId>('library');
   const [editingGame, setEditingGame] = useState<GameRecord | null>(null);
   const [playSession, setPlaySession] = useState<PlaySession | null>(null);
   const [campaign, setCampaign] = useState<CampaignSession | null>(null);
@@ -215,10 +185,9 @@ export function App() {
     if (!allowedGenres.includes(resolveGenre(g.config, g.genre))) return false;
     return !isCampaignGame(g) || campaignGenres(g).every(x => allowedGenres.includes(x));
   };
-  const joinMode: AppMode = freeOnly || (joinCode !== '' && !store.rooms.some(r => r.code === joinCode)) ? 'api' : appMode;
   const canCampaign = allowedGenres.length > 0;
-  const canRooms = (appMode === 'local' && !freeOnly) || (dataMode === 'api' && Boolean(quota?.limits.multiplayer));
-  const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || tier !== 'free') && (item.id !== 'plans' || tier !== 'free'));
+  const canRooms = dataMode === 'api' && Boolean(quota?.limits.multiplayer);
+  const navItems = NAV_ITEMS.filter(item => (item.id !== 'rooms' || (dataMode === 'api' && tier !== 'free')) && (item.id !== 'plans' || tier !== 'free'));
 
   const drafRef = useRef<{ kunci: string; awal: string; kini: string; rec: GameRecord | null } | null>(null);
   const catatDraf = (kunci: string, kini: string, rec: GameRecord | null) => {
@@ -308,7 +277,7 @@ export function App() {
       return;
     }
     const answered = ps.initialProgress?.answeredIds || [];
-    const playerKey = sanitizePlayerKey(ps.linkToken ? `t${ps.linkToken.slice(0, 10)}` : ps.playerName, ps.roomCode);
+    const playerKey = sanitizePlayerKey(ps.linkToken ? `t${ps.linkToken.slice(0, 10)}` : ps.playerName);
     const progress = syncAnsweredProgress(camp, loadCampaignProgress(camp, playerKey), answered);
     setCampaign({ base: ps, progress, banner: null, answered });
   }
@@ -347,49 +316,26 @@ export function App() {
     if (!hasToken) {
       setQuota(null);
       setApiGames([]);
-      setApiRooms([]);
       setApiResults([]);
       return;
     }
     try {
-      const [q, g, r, rm] = await Promise.all([
+      const [q, g, r] = await Promise.all([
         fetchTeacherQuota(),
         fetchGamesApi(),
         fetchResultsApi(),
-        fetchRoomsApi(),
       ]);
       setQuota(q);
       setApiGames(g);
       setApiResults(r);
-      setApiRooms(prev => {
-        const fullCodes = new Map(prev.filter(x => /^[A-HJ-NP-Z2-9]{8}$/.test(x.code)).map(x => [x.id, x]));
-        return rm.map(row => {
-          const kept = fullCodes.get(row.id);
-          const selesai = row.status === 'closed' || row.status === 'finished';
-          if (selesai) hapusKodeRuang(row.id);
-          return kept ? { ...kept, status: row.status, expiresAt: row.expires_at } : {
-            id: row.id,
-            code: (!selesai && kodeRuangTersimpan(row.id)) || row.code_hint,
-            gameId: row.game_id,
-            title: row.title,
-            status: row.status,
-            maxPlayers: row.max_players,
-            durationMin: row.duration_min,
-            createdAt: row.created_at,
-            startedAt: null,
-            endedAt: null,
-            expiresAt: row.expires_at,
-            configSnapshot: { theme: 'hutan', worldWidth: 2200, missions: [], stars: [] },
-            participants: [],
-          };
-        });
-      });
       setApiError('');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setTeacherAuthed(false);
       setApiError(err instanceof Error ? err.message : 'Gagal memuat data server.');
     }
   }, []);
+
+  const segarkanKuota = useCallback(() => { fetchTeacherQuota().then(setQuota).catch(() => undefined); }, []);
 
   useEffect(() => {
     const ganti = () => { if (/^#(main|ekspedisi|tugas)\b/.test(window.location.hash)) window.location.reload(); };
@@ -434,40 +380,8 @@ export function App() {
     return subscribeStore(() => setStore(loadStore()));
   }, [dataMode]);
 
-  useEffect(() => {
-    if (dataMode !== 'api' || tab !== 'rooms') return;
-    const target = apiRooms.find(r => /^[A-HJ-NP-Z2-9]{8}$/.test(r.code));
-    if (!target) return;
-    return startPolling(async () => {
-      const snap = await fetchRoomSnapshotApi(target.code);
-      setActivePlayersCount(snap.active_players);
-      setApiRooms(prev => prev.map(r => (
-        r.code === target.code
-          ? { ...r, status: snap.status, participants: snap.leaderboard }
-          : r
-      )));
-    }, 10_000, { immediate: true });
-  }, [dataMode, tab, apiRooms[0]?.code]);
-
-  useEffect(() => {
-    if (playSession?.mode !== 'class' || !playSession.roomCode || !playSession.studentToken) return;
-    const code = playSession.roomCode;
-    const token = playSession.studentToken;
-    let lastBeat = Date.now();
-    const beat = () => {
-      if (Date.now() - Math.max(lastBeat, lastRoomActivity()) < HEARTBEAT_MS) return;
-      lastBeat = Date.now();
-      heartbeatRoomApi(code, token).catch(err => {
-        flash(err instanceof Error ? err.message : 'Koneksi ke ruang terputus.');
-      });
-    };
-    const timer = window.setInterval(beat, 15_000);
-    return () => window.clearInterval(timer);
-  }, [playSession, flash]);
-
   const allGames = dataMode === 'api' ? apiGames : store.games;
   const games = allGames.filter(gameAllowed);
-  const rooms = dataMode === 'api' ? apiRooms : store.rooms;
   const results = dataMode === 'api' ? apiResults : store.results;
   const genreCatalog = GENRE_CATALOG.filter(gc => allowedGenres.includes(gc.id));
   const templateList = GAME_TEMPLATES.filter(t => allowedGenres.includes(t.genre));
@@ -483,7 +397,6 @@ export function App() {
     if (kur && tpl) pakaiTemplate({ ...tpl, name: sanitizeText(tpl.name, 80) }, sanitizeText(d.subject || '', 60) || 'Umum', sanitizeText(d.kelas || '', 20));
     else handleUseTemplate(id);
   }, [templateList.length]);
-  const activeRoomsCount = rooms.filter(r => r.status === 'waiting' || r.status === 'running').length;
 
   async function handleSaveGame(game: GameRecord, bagikan = false) {
     if (dataMode === 'api') {
@@ -544,61 +457,6 @@ export function App() {
     flash('Permainan dihapus.');
   }
 
-  async function handleCreateRoom(game: GameRecord, durationMin: number, maxPlayers: number) {
-    if (dataMode === 'api') {
-      try {
-        const created = await createRoomApi(game.id, durationMin);
-        simpanKodeRuang(created.id, created.code, created.expiresAt);
-        setApiRooms(prev => [created, ...prev.filter(r => r.id !== created.id)]);
-        setActivePlayersCount(0);
-        flash(`Ruang ${created.code} siap dibagikan.`);
-      } catch (err) {
-        flash(err instanceof Error ? err.message : 'Gagal membuat ruang kelas.');
-      }
-      return;
-    }
-    const { store: next } = createRoom(store, game, durationMin, maxPlayers);
-    setStore(next);
-    flash('Ruang lokal baru berhasil dibuat (sinkron antar tab).');
-  }
-
-  async function handleSetRoomStatus(room: RoomRecord, status: RoomRecord['status']) {
-    if (dataMode === 'api') {
-      try {
-        if (status === 'running') await startRoomApi(room.id);
-        else if (status === 'closed' || status === 'finished') {
-          await finishRoomApi(room.id);
-          hapusKodeRuang(room.id);
-        }
-        setApiRooms(prev => prev.map(r => (r.id === room.id ? { ...r, status } : r)));
-        fetchTeacherQuota().then(setQuota).catch(() => undefined);
-        flash(status === 'running' ? 'Sesi kelas dimulai.' : 'Ruang kelas ditutup.');
-      } catch (err) {
-        flash(err instanceof Error ? err.message : 'Gagal mengubah status ruang.');
-      }
-      return;
-    }
-    setStore(setRoomStatus(store, room.code, status));
-  }
-
-  async function handleKick(room: RoomRecord, participantId: string) {
-    if (dataMode === 'api') {
-      try {
-        await kickParticipantApi(room.id, participantId);
-        setApiRooms(prev => prev.map(r => (
-          r.id === room.id
-            ? { ...r, participants: r.participants.filter(p => p.id !== participantId) }
-            : r
-        )));
-        flash('Murid dikeluarkan dari ruang.');
-      } catch (err) {
-        flash(err instanceof Error ? err.message : 'Gagal mengeluarkan murid.');
-      }
-      return;
-    }
-    setStore(kickParticipant(store, room.code, participantId));
-  }
-
   function openSessionSetup(game: GameRecord) {
     if (game.config.difficulty) {
       handleSelectDifficulty(game.config.difficulty);
@@ -641,37 +499,6 @@ export function App() {
     });
   }
 
-  function handleJoinedRoom(payload: JoinedSessionPayload) {
-    const { room, participant, studentToken, initialProgress, difficulty } = payload;
-    const chosenDifficulty = difficulty || difficultyPref;
-    const game: GameRecord = {
-      id: room.gameId,
-      templateId: 'tpl-room',
-      genre: room.configSnapshot.genre,
-      title: room.title,
-      subject: 'Sesi Kelas',
-      className: '',
-      instructions: '',
-      theme: room.configSnapshot.theme,
-      durationMin: room.durationMin,
-      status: 'published',
-      config: { ...room.configSnapshot, difficulty: chosenDifficulty },
-      createdAt: room.createdAt,
-      updatedAt: room.createdAt,
-    };
-    startPlay({
-      game,
-      mode: 'class',
-      playerName: participant.nickname,
-      avatarId: participant.avatar,
-      roomCode: room.code,
-      participantId: participant.id,
-      studentToken,
-      difficulty: chosenDifficulty,
-      initialProgress,
-    });
-  }
-
   function handleToggleMute() {
     const next = { ...store, muted: !store.muted };
     saveStore(next, false);
@@ -685,7 +512,6 @@ export function App() {
     const ps = playSession;
     let res: ProgressResponse;
     if (ps?.linkToken) res = await linkProgressApi(ps.linkToken, payload);
-    else if (ps?.mode === 'class' && ps.roomCode && ps.studentToken) res = await sendRoomProgressApi(ps.roomCode, ps.studentToken, payload);
     else if (ps?.mode === 'solo' && ps.apiSessionId) res = await sendSoloProgressApi(ps.apiSessionId, payload);
     else throw new Error('Sesi server tidak aktif.');
     if (!res.feedback) throw new Error('Respon server tidak lengkap.');
@@ -708,9 +534,7 @@ export function App() {
       linkProgressApi(playSession.linkToken, { type: 'star', starsCount }).catch(() => undefined);
       return;
     }
-    if (playSession?.mode === 'class' && playSession.roomCode && playSession.studentToken) {
-      sendRoomProgressApi(playSession.roomCode, playSession.studentToken, { type: 'star', starsCount }).catch(() => undefined);
-    } else if (playSession?.mode === 'solo' && playSession.apiSessionId) {
+    if (playSession?.mode === 'solo' && playSession.apiSessionId) {
       sendSoloProgressApi(playSession.apiSessionId, { type: 'star', starsCount }).catch(() => undefined);
     }
   }
@@ -732,19 +556,6 @@ export function App() {
     if (starsCount <= q.latest) return;
     q.latest = starsCount;
     if (!q.timer) q.timer = window.setTimeout(flushStars, STAR_FLUSH_MS);
-  }
-
-  function handleProgress(snap: EngineSnapshot) {
-    if (!playSession?.studentToken && playSession?.mode === 'class' && playSession.roomCode && playSession.participantId) {
-      updateParticipantProgress(playSession.roomCode, playSession.participantId, {
-        score: snap.score,
-        missionsDone: snap.missionsDone,
-        correctCount: snap.correctCount,
-        wrongCount: snap.wrongCount,
-        starsCollected: snap.stars,
-        finished: snap.status === 'finished',
-      });
-    }
   }
 
   async function handleComplete(snap: EngineSnapshot, maxScore: number) {
@@ -799,16 +610,11 @@ export function App() {
       }
       return;
     }
-    if (playSession.apiSessionId || playSession.studentToken) {
+    if (playSession.apiSessionId) {
       try {
-        if (playSession.mode === 'class' && playSession.roomCode && playSession.studentToken) {
-          if (racePayload) await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, racePayload);
-          await sendRoomProgressApi(playSession.roomCode, playSession.studentToken, { type: 'finish' });
-        } else if (playSession.mode === 'solo' && playSession.apiSessionId) {
-          if (racePayload) await sendSoloProgressApi(playSession.apiSessionId, racePayload);
-          await sendSoloProgressApi(playSession.apiSessionId, { type: 'finish' });
-          await loadApiTeacherData();
-        }
+        if (racePayload) await sendSoloProgressApi(playSession.apiSessionId, racePayload);
+        await sendSoloProgressApi(playSession.apiSessionId, { type: 'finish' });
+        await loadApiTeacherData();
         flash('Hasil permainan divalidasi dan disimpan di server.');
       } catch (err) {
         flash(err instanceof Error ? err.message : 'Gagal menyimpan hasil akhir.');
@@ -819,7 +625,7 @@ export function App() {
       gameId: total.gameId,
       gameTitle: total.title,
       genre: resolveGenre(playSession.game.config, playSession.game.genre),
-      roomCode: playSession.roomCode || null,
+      roomCode: null,
       mode: playSession.mode,
       playerName: playSession.playerName,
       score: total.score,
@@ -913,7 +719,7 @@ export function App() {
     if (tpl) handleUseTemplate(tpl.id);
   }
 
-  const useServerGradingFor = (ps?: PlaySession | null) => Boolean(ps?.linkToken) || Boolean(ps?.apiSessionId || ps?.studentToken);
+  const useServerGradingFor = (ps?: PlaySession | null) => Boolean(ps?.linkToken) || Boolean(ps?.apiSessionId);
   const useServerGrading = useServerGradingFor(playSession);
   const filteredGames = genreFilter === 'all'
     ? games
@@ -931,7 +737,7 @@ export function App() {
           namaAwal={riwayat3d.nama}
           kelasAwal={riwayat3d.kelas}
           onStart={t => {
-            if (t.versi3d && mulaiTugasGreenway({ linkToken: tugasToken, sessionToken: t.sessionToken, title: t.title, nama: t.nama, kelas: t.kelas, missions: t.config.missions, answeredIds: t.progress.answered_ids, aturan: t.config.aturan })) return;
+            if (t.versi3d && mulaiTugasGreenway({ linkToken: tugasToken, sessionToken: t.sessionToken, title: t.title, nama: t.nama, kelas: t.kelas, missions: t.config.missions, answeredIds: t.progress.answered_ids, misi: t.misi, aturan: t.config.aturan })) return;
             const now = new Date().toISOString();
             const genre = resolveGenre(t.config, t.config.genre);
             startPlay({
@@ -981,8 +787,6 @@ export function App() {
           game={cs.base.game}
           progress={cs.progress}
           playerName={cs.base.playerName}
-          mode={cs.base.mode}
-          roomCode={cs.base.roomCode}
           appMode={appMode}
           avatarId={cs.base.avatarId}
           onAvatarChange={a => {
@@ -1017,14 +821,11 @@ export function App() {
               game={ps.game}
               playerName={ps.playerName}
               avatarId={ps.avatarId}
-              mode={ps.mode}
-              roomCode={ps.roomCode}
               muted={store.muted}
               difficulty={ps.difficulty}
               initialProgress={ps.initialProgress}
               onToggleMute={handleToggleMute}
               onSubmitSort={useServerGrading ? handleSubmitSort : undefined}
-              onProgress={handleProgress}
               onComplete={handleComplete}
               onExit={closePlay}
               holdPause={held}
@@ -1039,8 +840,6 @@ export function App() {
               game={ps.game}
               playerName={ps.playerName}
               avatarId={ps.avatarId}
-              mode={ps.mode}
-              roomCode={ps.roomCode}
               muted={store.muted}
               difficulty={ps.difficulty}
               initialProgress={ps.initialProgress}
@@ -1050,7 +849,6 @@ export function App() {
                 setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
               }}
               onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-              onProgress={handleProgress}
               onComplete={handleComplete}
               onExit={closePlay}
               holdPause={held}
@@ -1065,7 +863,6 @@ export function App() {
               game={ps.game}
               difficulty={ps.difficulty}
               onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-              onProgress={handleProgress}
               onComplete={handleComplete}
               onExit={closePlay}
               holdPause={held}
@@ -1080,8 +877,6 @@ export function App() {
               game={ps.game}
               playerName={ps.playerName}
               avatarId={ps.avatarId}
-              mode={ps.mode}
-              roomCode={ps.roomCode}
               muted={store.muted}
               difficulty={ps.difficulty}
               onDifficultyChange={d => {
@@ -1091,7 +886,6 @@ export function App() {
               initialProgress={ps.initialProgress}
               onToggleMute={handleToggleMute}
               onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-              onProgress={handleProgress}
               onComplete={handleComplete}
               onExit={closePlay}
               holdPause={held}
@@ -1106,8 +900,6 @@ export function App() {
               game={ps.game}
               playerName={ps.playerName}
               avatarId={ps.avatarId}
-              mode={ps.mode}
-              roomCode={ps.roomCode}
               muted={store.muted}
               difficulty={ps.difficulty}
               initialProgress={ps.initialProgress}
@@ -1117,7 +909,6 @@ export function App() {
                 setPlaySession(prev => (prev ? { ...prev, avatarId: a } : prev));
               }}
               onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
-              onProgress={handleProgress}
               onComplete={handleComplete}
               onExit={closePlay}
               holdPause={held}
@@ -1130,8 +921,6 @@ export function App() {
           game={ps.game}
           playerName={ps.playerName}
           avatarId={ps.avatarId}
-          mode={ps.mode}
-          roomCode={ps.roomCode}
           muted={store.muted}
           difficulty={ps.difficulty}
           onDifficultyChange={d => {
@@ -1146,7 +935,6 @@ export function App() {
           }}
           onSubmitAnswer={useServerGrading ? handleSubmitAnswer : undefined}
           onStarCollect={useServerGrading ? handleStarCollect : undefined}
-          onProgress={handleProgress}
           onComplete={handleComplete}
           onExit={closePlay}
               holdPause={held}
@@ -1155,7 +943,7 @@ export function App() {
     };
     return (
       <AturanAktif aturan={ps.game.config.aturan}>
-        {ps.studentToken || ps.linkToken
+        {ps.linkToken
           ? <FullscreenGuard>{held => renderGame(held)}</FullscreenGuard>
           : renderGame(false)}
       </AturanAktif>
@@ -1309,12 +1097,12 @@ export function App() {
                 {tier === 'free'
                   ? ': versi mandiri tanpa akun dan tanpa server. Semua game 2D terbuka: Adventure Quest, Sort & Match, Mystery Escape, dan Quiz Racing, juga Petualangan Dunia dengan level 2D. 1 game tersimpan di peramban ini. Bagikan game lewat satu tautan; nilai dikirim murid ke Spreadsheet (Apps Script), WhatsApp, atau email. Ekspedisi Nusantara bisa dimainkan dan dibagikan dengan soal bawaan. Game 3D (Mystery Island 3D dan Kart Racing) dan editor soal Ekspedisi Nusantara khusus paket PRO.'
                   : tier === 'terbatas'
-                    ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka dengan tautan tugas di server, tanpa game 3D dan ruang kelas.'
+                    ? ': kuota coba dari PRO Gratis. Empat game 2D dan Petualangan Dunia terbuka dengan tautan tugas di server, tanpa game 3D dan Main Bersama.'
                     : tier === 'pro'
-                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk game 3D Mystery Island 3D dan Kart Racing, editor soal Ekspedisi Nusantara, serta ruang kelas.')
+                      ? (appMode === 'local' ? ': pratinjau lokal menampilkan semua game.' : ': semua game terbuka, termasuk game 3D Mystery Island 3D dan Kart Racing, editor soal Ekspedisi Nusantara, dan Main Bersama satu kelas.')
                       : tier === 'solo'
                         ? ': paket khusus game, semua game untuk permainan mandiri.'
-                        : ': paket khusus game, semua game dan ruang kelas bersama.'}
+                        : ': paket khusus game, semua game dan Main Bersama Ekspedisi Nusantara.'}
               </p>
             </div>
 
@@ -1563,28 +1351,12 @@ export function App() {
             )}
             {tab === 'rooms' && !canRooms && (
               <section className="gs-sand p-5 space-y-2">
-                <h2 className="text-lg font-extrabold">Ruang Kelas belum terbuka di paket Anda</h2>
-                <p className="text-sm text-zinc-700">Ruang Kelas dipakai guru untuk mengatur sesi bersama satu kelas dan membuka kode ruang. Fitur ini tersedia di paket PRO dan paket khusus game kelas.</p>
+                <h2 className="text-lg font-extrabold">Main Bersama belum terbuka di paket Anda</h2>
+                <p className="text-sm text-zinc-700">Satu kelas bermain Ekspedisi Nusantara bersamaan dengan peringkat langsung. Tersedia di Paket PRO. Semua game tetap bisa dibagikan lewat tautan.</p>
                 <a href="/akun/" className="gs-btn-primary inline-flex px-4 py-2 text-sm">Lihat paket di Akun</a>
               </section>
             )}
-            {tab === 'rooms' && canRooms && (
-              <RoomView
-                mode={dataMode}
-                games={games}
-                rooms={rooms}
-                activePlayersCount={activePlayersCount}
-                classQuota={quota?.classQuota}
-                teacherAuthed={teacherAuthed}
-                onCreateRoom={handleCreateRoom}
-                onSetStatus={handleSetRoomStatus}
-                onKick={handleKick}
-                onOpenJoinDemo={code => {
-                  setJoinCode(code);
-                  setTab('join');
-                }}
-              />
-            )}
+            {tab === 'rooms' && canRooms && quota && <RuangNusantara games={games} quota={quota} onBerubah={segarkanKuota} onBuatGame={() => setMulai({ genre: 'nusantara' })} />}
             {tab === 'plans' && tier !== 'free' && (
               <PlansView
                 mode={dataMode}
@@ -1592,15 +1364,6 @@ export function App() {
                 quota={quota}
                 gamesCount={games.length}
                 usage={store.usage}
-                activeRooms={activeRoomsCount}
-              />
-            )}
-            {tab === 'join' && (
-              <JoinView
-                mode={joinMode}
-                initialCode={joinCode}
-                onJoined={handleJoinedRoom}
-                onBack={() => setTab('library')}
               />
             )}
           </Suspense>

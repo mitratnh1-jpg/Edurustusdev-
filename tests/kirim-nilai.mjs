@@ -173,7 +173,7 @@ const hashDari = u => u.slice(u.indexOf('#'));
 {
   const kepala = readFileSync(resolve(import.meta.dirname, '../web/public/_headers'), 'utf8');
   const game3d = kepala.split('/game/greenway-3d/*')[1];
-  ok(/script-src 'self' 'wasm-unsafe-eval'; style-src 'self';/.test(game3d) && /connect-src 'self';/.test(game3d) && /form-action 'none'/.test(game3d), 'CSP game 3D tidak dilonggarkan');
+  ok(/script-src 'self' 'wasm-unsafe-eval'; style-src 'self';/.test(game3d) && /connect-src 'self' wss:\/\/edu\.rutusdev\.com;/.test(game3d) && /form-action 'none'/.test(game3d), 'CSP game 3D hanya mengizinkan server sendiri, termasuk ruang main bersama');
 }
 rmSync(dir, { recursive: true, force: true });
 if (!process.exitCode) console.log(`kirim-nilai: ${n} pemeriksaan lulus`);

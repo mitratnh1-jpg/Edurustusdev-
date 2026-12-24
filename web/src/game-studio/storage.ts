@@ -1,10 +1,9 @@
-import type { AvatarId, GameRecord, GameResult, Participant, RoomRecord, StudioStore } from './types';
+import type { GameRecord, GameResult, StudioStore } from './types';
 import { computeLevelInfo, getMasteryState } from './masteryEngine';
 import { createStarterGames } from './templates';
 
 const STORE_KEY = 'rutusdev.game-studio.v1';
 const CHANNEL_NAME = 'rutusdev-game-studio';
-const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function currentMonth(): string {
   const d = new Date();
@@ -18,14 +17,6 @@ export function makeId(prefix = 'g'): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function generateRoomCode(): string {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  let out = '';
-  for (const b of bytes) out += CODE_ALPHA[b % CODE_ALPHA.length];
-  return out;
-}
-
 export function sanitizeText(value: string, maxLen: number): string {
   return value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
 }
@@ -36,7 +27,6 @@ const gameContoh = (g: GameRecord) => typeof g?.id === 'string' && g.id.startsWi
 function emptyStore(): StudioStore {
   return {
     games: modeRuang() ? [] : createStarterGames(),
-    rooms: [],
     results: [],
     usage: { month: currentMonth(), soloSessions: 0, classSessions: 0, roomsCreated: 0 },
     muted: false,
@@ -60,7 +50,6 @@ export function loadStore(): StudioStore {
       games: modeRuang()
         ? (Array.isArray(parsed.games) ? parsed.games.filter(g => !gameContoh(g)) : [])
         : Array.isArray(parsed.games) && parsed.games.length ? parsed.games : createStarterGames(),
-      rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
       results: Array.isArray(parsed.results) ? parsed.results : [],
       usage,
       muted: Boolean(parsed.muted),
@@ -137,159 +126,6 @@ export function upsertGame(store: StudioStore, game: GameRecord): StudioStore {
 
 export function removeGame(store: StudioStore, gameId: string): StudioStore {
   const next = { ...store, games: store.games.filter(g => g.id !== gameId) };
-  saveStore(next);
-  return next;
-}
-
-export function createRoom(store: StudioStore, game: GameRecord, durationMin: number, maxPlayers: number): { store: StudioStore; room: RoomRecord } {
-  const now = Date.now();
-  const dur = Math.max(10, Math.min(90, Math.round(durationMin) || 60));
-  const room: RoomRecord = {
-    id: makeId('rm'),
-    code: generateRoomCode(),
-    gameId: game.id,
-    title: game.title,
-    status: 'waiting',
-    maxPlayers,
-    durationMin: dur,
-    createdAt: new Date(now).toISOString(),
-    startedAt: null,
-    endedAt: null,
-    expiresAt: new Date(now + dur * 60_000).toISOString(),
-    configSnapshot: structuredClone(game.config),
-    participants: [],
-  };
-  const next: StudioStore = {
-    ...store,
-    rooms: [room, ...store.rooms].slice(0, 20),
-    usage: { ...store.usage, roomsCreated: store.usage.roomsCreated + 1 },
-  };
-  saveStore(next);
-  return { store: next, room };
-}
-
-export function setRoomStatus(store: StudioStore, code: string, status: RoomRecord['status']): StudioStore {
-  const now = new Date().toISOString();
-  const next: StudioStore = {
-    ...store,
-    rooms: store.rooms.map(r => {
-      if (r.code !== code) return r;
-      return {
-        ...r,
-        status,
-        startedAt: status === 'running' && !r.startedAt ? now : r.startedAt,
-        endedAt: status === 'closed' || status === 'finished' ? now : r.endedAt,
-      };
-    }),
-  };
-  saveStore(next);
-  return next;
-}
-
-export function joinLocalRoom(
-  code: string,
-  nicknameRaw: string,
-  avatar: AvatarId,
-): { ok: true; room: RoomRecord; participant: Participant } | { ok: false; error: string } {
-  const cleanCode = code.trim().toUpperCase();
-  const nickname = sanitizeText(nicknameRaw, 32).replace(/[<>"'`]/g, '');
-  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(cleanCode)) return { ok: false, error: 'Kode ruang terdiri dari 8 huruf/angka.' };
-  if (nickname.length < 2) return { ok: false, error: 'Nama panggilan minimal 2 karakter.' };
-  const store = loadStore();
-  const room = store.rooms.find(r => r.code === cleanCode);
-  if (!room) return { ok: false, error: 'Kode ruang tidak ditemukan di peramban ini.' };
-  if (room.status === 'closed' || room.status === 'finished' || Date.parse(room.expiresAt) < Date.now()) {
-    return { ok: false, error: 'Ruang sudah ditutup atau masa berlakunya habis.' };
-  }
-  const activeCount = room.participants.filter(p => p.status !== 'kicked').length;
-  if (activeCount >= room.maxPlayers) {
-    return { ok: false, error: `Kapasitas ruang penuh (${room.maxPlayers} murid).` };
-  }
-  const now = new Date().toISOString();
-  const mastery = getMasteryState();
-  const totalXp = mastery.knowledgeXp + mastery.skillXp;
-  const lvl = computeLevelInfo(totalXp).level;
-  const participant: Participant = {
-    id: makeId('p'),
-    nickname,
-    avatar,
-    status: 'active',
-    score: 0,
-    missionsDone: 0,
-    missionsTotal: room.configSnapshot.genre === 'sort-match' && room.configSnapshot.sortItems?.length
-      ? room.configSnapshot.sortItems.length
-      : room.configSnapshot.missions.length,
-    correctCount: 0,
-    wrongCount: 0,
-    starsCollected: 0,
-    knowledgeXp: mastery.knowledgeXp,
-    skillXp: mastery.skillXp,
-    totalXp,
-    level: lvl,
-    joinedAt: now,
-    lastSeenAt: now,
-  };
-  const updatedRoom: RoomRecord = { ...room, participants: [...room.participants, participant] };
-  const next: StudioStore = {
-    ...store,
-    rooms: store.rooms.map(r => (r.code === cleanCode ? updatedRoom : r)),
-    usage: { ...store.usage, classSessions: store.usage.classSessions + 1 },
-  };
-  saveStore(next);
-  return { ok: true, room: updatedRoom, participant };
-}
-
-export function updateParticipantProgress(
-  code: string,
-  participantId: string,
-  patch: Pick<Participant, 'score' | 'missionsDone' | 'correctCount' | 'wrongCount' | 'starsCollected'> & {
-    finished?: boolean;
-    knowledgeXp?: number;
-    skillXp?: number;
-    totalXp?: number;
-    level?: number;
-  },
-): void {
-  const store = loadStore();
-  const now = new Date().toISOString();
-  const mastery = getMasteryState();
-  const nextKnowledge = typeof patch.knowledgeXp === 'number' ? patch.knowledgeXp : mastery.knowledgeXp;
-  const nextSkill = typeof patch.skillXp === 'number' ? patch.skillXp : mastery.skillXp;
-  const nextTotal = typeof patch.totalXp === 'number' ? patch.totalXp : nextKnowledge + nextSkill;
-  const nextLevel = typeof patch.level === 'number' ? patch.level : computeLevelInfo(nextTotal).level;
-  const rooms = store.rooms.map(r => {
-    if (r.code !== code) return r;
-    return {
-      ...r,
-      participants: r.participants.map(p => {
-        if (p.id !== participantId || p.status === 'kicked') return p;
-        return {
-          ...p,
-          score: patch.score,
-          missionsDone: patch.missionsDone,
-          correctCount: patch.correctCount,
-          wrongCount: patch.wrongCount,
-          starsCollected: patch.starsCollected,
-          knowledgeXp: Math.max(p.knowledgeXp || 0, nextKnowledge),
-          skillXp: Math.max(p.skillXp || 0, nextSkill),
-          totalXp: Math.max(p.totalXp || 0, nextTotal),
-          level: Math.max(p.level || 1, nextLevel),
-          status: patch.finished ? 'finished' : p.status,
-          lastSeenAt: now,
-        };
-      }),
-    };
-  });
-  saveStore({ ...store, rooms });
-}
-
-export function kickParticipant(store: StudioStore, code: string, participantId: string): StudioStore {
-  const rooms = store.rooms.map(r => (
-    r.code !== code
-      ? r
-      : { ...r, participants: r.participants.map(p => (p.id === participantId ? { ...p, status: 'kicked' as const } : p)) }
-  ));
-  const next = { ...store, rooms };
   saveStore(next);
   return next;
 }

@@ -86,7 +86,7 @@ const LANGKAH = [
   { judul: 'Pilih game', isi: 'Pilih jenis game, atau Petualangan Dunia untuk merangkai beberapa game dalam satu peta.', Gambar: GambarPilih },
   { judul: 'Pilih cara mengisi', isi: 'Edit manual, Isi prompt (salin prompt AI, tempel jawabannya, tekan Terapkan), atau Pakai template dari Library.', Gambar: Gambar1 },
   { judul: 'Susun dunia', isi: 'Peta tersusun otomatis dari mudah ke sulit. Atur urutan dunia, game, dan lencana, lalu Simpan.', Gambar: GambarDunia },
-  { judul: 'Bagikan ke murid', isi: 'Bagikan ke murid untuk latihan, Tugas dinilai server untuk nilai resmi, atau Ruang Kelas untuk main bersama.', Gambar: Gambar3 },
+  { judul: 'Bagikan ke murid', isi: 'Bagikan ke murid untuk latihan, Tugas dinilai server untuk nilai resmi, atau Main Bersama untuk Ekspedisi Nusantara satu kelas.', Gambar: Gambar3 },
   { judul: 'Nilai ke Hadir', isi: 'Di Lihat hasil, pilih kelas dan kolom nilai Hadir. Nyalakan otomatis agar nilai masuk sendiri.', Gambar: Gambar4 },
 ];
 

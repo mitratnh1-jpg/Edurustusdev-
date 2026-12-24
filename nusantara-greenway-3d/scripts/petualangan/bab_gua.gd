@@ -143,6 +143,8 @@ func _adegan_awal() -> void:
 	if suara != null:
 		suara.bunyi("gerbang", 0.0, 0.5)
 	for i in 4:
+		if not aktif:
+			break
 		kamera.guncang(0.85)
 		await adegan.tunggu(0.35)
 	if not aktif:

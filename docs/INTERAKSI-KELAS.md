@@ -49,6 +49,12 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
 
 4. **Riwayat sesi langsung**: daftar 30 sesi terakhir. Tiap sesi bisa dibuka ringkasannya, diekspor sebagai CSV (UTF-8, aman dari injeksi rumus spreadsheet), atau dihapus. Riwayat terhapus otomatis setelah 365 hari.
 
+## Nama murid dan nilai ke Hadir
+
+- Sebelum memulai sesi langsung, guru bisa mencentang kelas Hadir. Murid lalu memilih kelas dan nama di `/ikut`. Tanpa kelas, nama tetap boleh kosong seperti dulu.
+- Di riwayat sesi, panel **Masukkan nilai ke Hadir** menghitung nilai 0 sampai 100 dari pertanyaan yang punya kunci. Guru memeriksa dan menyetujui sebelum nilai masuk.
+- Sesi ini tidak membuat absen. Rincian di `docs/HADIR.md`.
+
 ## Jatah (paket PRO)
 
 | | Sesi per bulan (WIB) | Murid per sesi |
