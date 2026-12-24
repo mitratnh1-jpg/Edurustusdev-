@@ -14,9 +14,9 @@ interface JournalViewProps {
   journals: JournalEntry[];
   classes: ClassRoom[];
   teacher: TeacherProfile;
-  onAddJournal: (entry: Omit<JournalEntry, 'id'>) => void;
-  onUpdateJournal?: (entry: JournalEntry) => void;
-  onDeleteJournal?: (id: string) => void;
+  onAddJournal: (entry: Omit<JournalEntry, 'id'>) => unknown;
+  onUpdateJournal?: (entry: JournalEntry) => unknown;
+  onDeleteJournal?: (id: string) => unknown;
   onSaveToCloud: () => void;
   schoolName: string;
   onSyncAttendance?: () => void;
@@ -44,12 +44,22 @@ export const JournalView: React.FC<JournalViewProps> = ({
   const [editingJournal, setEditingJournal] = useState<JournalEntry | null>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
 
-  // Filtered journals
+  const kelasDipilih = classes.find((c) => c.id === filterClass) ?? null;
+  const pilihanBulan = useMemo(
+    () => [...new Set(journals.map((j) => (j.tanggal || '').slice(0, 7)).filter((b) => /^\d{4}-\d{2}$/.test(b)))].sort().reverse(),
+    [journals]
+  );
+  const pilihanSemester = useMemo(
+    () => [...new Set(journals.map((j) => (j.semester || '').trim()).filter(Boolean))].sort().reverse(),
+    [journals]
+  );
+
   const filteredJournals = useMemo(() => {
     const q = searchQuery.toLowerCase();
     return journals.filter((j) => {
-      const matchClass = filterClass === 'Semua' || j.className === filterClass;
-      const matchSemester = filterSemester === 'Semua' || j.semester === filterSemester;
+      const matchClass = filterClass === 'Semua' || (j.classId ? j.classId === filterClass : j.className === kelasDipilih?.nama);
+      const matchMonth = filterMonth === 'Semua' || (j.tanggal || '').startsWith(filterMonth);
+      const matchSemester = filterSemester === 'Semua' || (j.semester || '').trim() === filterSemester;
       const matchSearch =
         searchQuery.trim() === '' ||
         j.materiKegiatan.toLowerCase().includes(q) ||
@@ -57,26 +67,28 @@ export const JournalView: React.FC<JournalViewProps> = ({
         String(j.pertemuanKe).toLowerCase().includes(q) ||
         `ke-${j.pertemuanKe}`.toLowerCase().includes(q);
 
-      return matchClass && matchSemester && matchSearch;
+      return matchClass && matchMonth && matchSemester && matchSearch;
     });
-  }, [journals, filterClass, filterSemester, searchQuery]);
+  }, [journals, filterClass, kelasDipilih?.nama, filterMonth, filterSemester, searchQuery]);
 
   return (
     <div className="space-y-5 sm:space-y-6">
       <JournalHeaderCard
         schoolName={schoolName}
-        filterClass={filterClass}
+        filterClass={kelasDipilih?.nama ?? 'Semua'}
         onSaveToCloud={onSaveToCloud}
         onSyncAttendance={onSyncAttendance}
         onCreate={() => setIsModalOpen(true)}
         onExportCsv={() => unduh(`Agenda_Mengajar_${teacher.handle || 'Guru'}`, buildJournalSheets(filteredJournals))}
         onPrint={() => setShowPrintModal(true)}
       >
-        <JournalSummaryCards filteredJournals={filteredJournals} classes={classes} />
+        <JournalSummaryCards filteredJournals={filteredJournals} />
         <JournalFilters
           classes={classes}
           filterClass={filterClass}
           onFilterClassChange={setFilterClass}
+          pilihanBulan={pilihanBulan}
+          pilihanSemester={pilihanSemester}
           filterMonth={filterMonth}
           onFilterMonthChange={setFilterMonth}
           filterSemester={filterSemester}
@@ -95,6 +107,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
 
       {isModalOpen && (
         <NewJournalModal
+          journals={journals}
           classes={classes}
           teacher={teacher}
           onClose={() => setIsModalOpen(false)}
@@ -117,7 +130,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
         type="journal"
         isOpen={showPrintModal}
         onClose={() => setShowPrintModal(false)}
-        activeClass={classes[0]}
+        activeClass={kelasDipilih}
         teacher={teacher}
         schoolName={schoolName}
         printConfig={printConfig}

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Student, AttendanceSession, AttendanceRecord, ClassRoom, TeacherProfile } from '../types';
 import { tglPanjang } from '../../lib/tanggal';
+import { nomorWa } from '../utils/nomorWa';
 
 interface WhatsAppModalProps {
   isOpen: boolean;
@@ -98,7 +99,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
 ${absentees.length > 0 ? `*Daftar Murid Tidak Hadir:*\n${absentees.join('\n')}` : belum > 0 ? `_Presensi ${belum} murid belum diisi._` : '✅ *Alhamdulillah seluruh murid hadir 100% hari ini.*'}
 
 ━━━━━━━━━━━━━━━━━━
-_Laporan otomatis via Sistem Informasi Kurikulum Merdeka @hndx07 (Rutusdev Edu)._
+_Dibuat dengan Hadir, edu.rutusdev.com_
 Salam hangat,
 *${teacher.name}* (Pendidik)`;
   };
@@ -108,10 +109,14 @@ Salam hangat,
   const currentRecord = currentStudent ? recordsMap.get(currentStudent.id) : undefined;
   const currentStatus = currentRecord?.status;
   const belumDiisi = students.filter((s) => !recordsMap.get(s.id)?.status).length;
+  const kontak = activeTab === 'japri' ? (currentStudent?.kontakOrtu || '').trim() : '';
+  const nomor = nomorWa(kontak);
+  const nomorSalah = Boolean(kontak) && kontak !== '-' && !nomor;
   const tahan =
-    activeTab === 'japri'
+    nomorSalah ||
+    (activeTab === 'japri'
       ? !currentStudent || !currentStatus
-      : students.length === 0 || belumDiisi === students.length;
+      : students.length === 0 || belumDiisi === students.length);
 
   const generateJapriMessage = () => {
     if (!currentStudent) return '';
@@ -155,12 +160,10 @@ ${schoolName}`;
 
   const handleSendWA = () => {
     if (tahan) return;
-    const phone = activeTab === 'japri' && currentStudent?.kontakOrtu ? currentStudent.kontakOrtu : '';
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
-    const url = cleanPhone
-      ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(currentMessage)}`
+    const url = nomor
+      ? `https://api.whatsapp.com/send?phone=${nomor}&text=${encodeURIComponent(currentMessage)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(currentMessage)}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -188,7 +191,9 @@ ${schoolName}`;
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-[#fee2e2] border border-[#e5e0da] text-rose-950 hover:bg-[#fca5a5] cursor-pointer"
+            type="button"
+            aria-label="Tutup"
+            className="p-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -262,7 +267,11 @@ ${schoolName}`;
         {/* Footer Actions */}
         <div className="p-4 bg-[#f4f1ee] border-t border-[#e5e0da] flex items-center justify-between gap-3">
           <p className="text-[11px] text-slate-600 font-medium">
-            {tahan
+            {nomorSalah
+              ? `Nomor ${kontak} belum benar. Perbaiki di Data Murid, contoh 081234567890.`
+              : activeTab === 'japri' && currentStatus && !nomor
+              ? 'Nomor wali belum diisi. WhatsApp akan meminta Anda memilih kontak.'
+              : tahan
               ? 'Presensi belum diisi, jadi pesan belum bisa dikirim.'
               : activeTab === 'group' && belumDiisi > 0
                 ? `${belumDiisi} murid belum diisi. Jumlahnya ikut tertulis di pesan.`

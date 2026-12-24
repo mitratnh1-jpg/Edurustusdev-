@@ -519,10 +519,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
       }
 
       case 'journal': {
-        const classJournals = journals.filter(
-          (j) => j.classId === printableClass.id || j.className === printableClass.nama
-        );
-        const listToDisplay = classJournals.length > 0 ? classJournals : journals;
+        const listToDisplay = journals;
+        const semesterJurnal = [...new Set(journals.map((j) => (j.semester || '').trim()).filter(Boolean))].sort().join(', ');
 
         return (
           <div className="text-black bg-white">
@@ -531,7 +529,9 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 BUKU AGENDA & JURNAL MENGAJAR HARIAN PENDIDIK
               </h2>
               <p className="text-xs font-semibold mt-1">
-                Tahun Ajaran {printableClass.tahunAjaran} • Semester {printableClass.semester}
+                {activeClass
+                  ? `Tahun Ajaran ${printableClass.tahunAjaran} • Semester ${printableClass.semester}`
+                  : semesterJurnal && `Tahun Ajaran ${semesterJurnal}`}
               </p>
             </div>
 
@@ -549,10 +549,10 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                 <tr>
                   <td className="font-semibold py-0.5">Kelas / Rombel</td>
                   <td className="py-0.5">:</td>
-                  <td className="py-0.5">{printableClass.nama}</td>
+                  <td className="py-0.5">{activeClass ? printableClass.nama : 'Semua kelas'}</td>
                   <td className="font-semibold py-0.5">NIP / NUPTK</td>
                   <td className="py-0.5">:</td>
-                  <td className="py-0.5">{printableTeacher.nip}</td>
+                  <td className="py-0.5">{printableTeacher.nip || printableTeacher.nuptk || '-'}</td>
                 </tr>
               </tbody>
             </table>
@@ -588,7 +588,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       {j.materiKegiatan}
                     </td>
                     <td className="border border-black py-1 px-3 text-left text-[9px] italic">
-                      {j.absensiCatatan || 'Murid hadir tertib.'}
+                      {j.absensiCatatan || '-'}
                     </td>
                   </tr>
                 ))}

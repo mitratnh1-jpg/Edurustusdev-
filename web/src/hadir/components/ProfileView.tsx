@@ -1,17 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Flame } from 'lucide-react';
 import { TeacherProfile, ClassRoom, PrintConfig } from '../types';
 import { getSavedPrintConfig } from '../utils/printConfig';
 import { PrintConfigManualEditor } from './PrintConfigManualEditor';
 import { ProfileSummaryColumn } from './profile/ProfileSummaryColumn';
 import { ProfileEditForm } from './profile/ProfileEditForm';
+import { useSimpanForm } from '../hooks/useSimpanForm';
 
 interface ProfileViewProps {
   teacher: TeacherProfile;
   schoolName: string;
   classes: ClassRoom[];
   totalStudents: number;
-  onUpdateTeacher: (updated: TeacherProfile) => void;
+  onUpdateTeacher: (updated: TeacherProfile) => unknown;
   onLogout: () => void;
   onShowToast: (title: string, desc: string) => void;
   activeClass?: ClassRoom | null;
@@ -44,8 +45,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   // Form profil (terkontrol); ikut diperbarui bila data profil berubah dari luar
   const [formData, setFormData] = useState<TeacherProfile>({ ...teacher });
   const [isSaved, setIsSaved] = useState(false);
+  const { sibuk, simpan } = useSimpanForm(() => {
+    setIsSaved(true);
+    setTimeout(() => setIsSaved(false), 3000);
+  });
+  const terakhir = useRef(teacher);
   useEffect(() => {
-    setFormData({ ...teacher });
+    const lama = terakhir.current;
+    terakhir.current = teacher;
+    setFormData((form) => (JSON.stringify(form) === JSON.stringify(lama) ? { ...teacher } : form));
   }, [teacher]);
 
   const handleInputChange = (field: keyof TeacherProfile, value: string) => {
@@ -54,10 +62,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    // Toast sukses/gagal ditampilkan oleh hook penyimpanan profil.
-    onUpdateTeacher(formData);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+    void simpan(() => onUpdateTeacher(formData));
   };
 
   return (
@@ -102,6 +107,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <ProfileEditForm
             formData={formData}
             isSaved={isSaved}
+            sibuk={sibuk}
             onChange={handleInputChange}
             onSubmit={handleSaveProfile}
             onReset={() => setFormData({ ...teacher })}

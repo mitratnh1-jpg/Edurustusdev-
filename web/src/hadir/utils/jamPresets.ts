@@ -86,11 +86,12 @@ export function formatClock(time: string): string {
   return time.replace(':', '.');
 }
 
-/** Teks yang disimpan pada sesi/agenda, mis. "Jam ke-1 (07.00 - 08.00 WIB)". */
+export const tanpaZona = (teks: string): string => teks.replace(/ WI(?:B|TA|T)(?=\)?$)/, '');
+
 export function formatJamPreset(preset: JamPreset): string {
   const label = preset.label.trim();
   const range =
-    preset.start && preset.end ? `${formatClock(preset.start)} - ${formatClock(preset.end)} WIB` : '';
+    preset.start && preset.end ? `${formatClock(preset.start)} - ${formatClock(preset.end)}` : '';
   if (label && range) return `${label} (${range})`;
   return label || range;
 }

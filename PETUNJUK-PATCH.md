@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Hadir: isian guru tidak hilang dan angkanya sesuai data.**
+  - **Formulir:** pertemuan, jurnal, murid, kas, kelas, nilai, dan profil tetap terbuka bila gagal disimpan.
+  - **Jurnal:** agenda otomatis tidak kembar dan tidak menimpa tulisan guru. Saringan bulan bekerja, dan yang dicetak sama dengan yang tampil.
+  - **Impor murid:** baris yang dilewati disebutkan, NISN tidak lagi dibuat acak.
+  - **Murid perlu perhatian:** dihitung dari nilai dan presensi yang ada, dengan penjelasan cara menghitung.
+  - **Profil guru:** NUPTK, nomor WhatsApp, mapel, jabatan, dan bio ikut tersimpan.
+  - **Migrasi database cloud:** `supabase/migrations/20270107000000_hadir_profil_lengkap.sql`, sesudah `20270106000000`. Cadangkan dulu. Sebelum dipasang, lima kolom profil itu belum tersimpan dan Hadir memberi tahu guru. Dokumen: `docs/HADIR.md`. Uji: `npm run test:hadir`, `test:hadir:e2e`, `test:jadwal`, `test:sql`.
 - **Aturan paket: ditolak, blokir email, harga 12 bulan, dan ekspor.**
   - **Ditolak:** akun yang pembayaran atau pengajuannya ditolak hanya mendapat batas PRO Gratis.
   - **Indikasi kecurangan:** admin bisa memblokir email saat menolak atau dari detail pelanggan. Email itu tidak bisa masuk atau mendaftar lagi sampai blokirnya dibuka.

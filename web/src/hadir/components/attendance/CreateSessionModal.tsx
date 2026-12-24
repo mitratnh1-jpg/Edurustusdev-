@@ -1,17 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Calendar, Clock, BookOpen, Layers, Flame } from 'lucide-react';
-import { ClassRoom, NewSessionInput } from '../../types';
+import { AttendanceSession, ClassRoom, NewSessionInput } from '../../types';
 import { JamPelajaranField } from '../common/JamPelajaranField';
 import { formatJamPreset, getJamPresets } from '../../utils/jamPresets';
 import { hariIniIso } from '../../../lib/tanggal';
 import { HARI, rentang, saranUntuk } from '../../../lib/jadwal';
 import { useJadwal } from '../../hooks/useJadwal';
+import { useSimpanForm } from '../../hooks/useSimpanForm';
+import { NomorKembar } from './NomorKembar';
 
 interface CreateSessionModalProps {
   activeClass: ClassRoom;
   nextSessionNumber: number;
+  sessions: AttendanceSession[];
   onClose: () => void;
-  onSubmit: (data: NewSessionInput) => void;
+  onSubmit: (data: NewSessionInput) => unknown;
   awal?: { mapel: string; jam: string } | null;
 }
 
@@ -19,15 +22,17 @@ interface CreateSessionModalProps {
 export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
   activeClass,
   nextSessionNumber,
+  sessions,
   onClose,
   onSubmit,
   awal,
 }) => {
+  const { sibuk, simpan } = useSimpanForm(onClose);
   const [createPertemuan, setCreatePertemuan] = useState<number>(nextSessionNumber);
   const [createTanggal, setCreateTanggal] = useState<string>(hariIniIso());
   const [createMapel, setCreateMapel] = useState<string>(awal?.mapel || activeClass.mapel || '');
   const [createJam, setCreateJam] = useState<string>(
-    () => awal?.jam || (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || '07.15 - 09.15 WIB'
+    () => awal?.jam || (getJamPresets()[0] && formatJamPreset(getJamPresets()[0])) || ''
   );
   const { jadwal } = useJadwal();
   const disentuh = useRef(!!awal);
@@ -46,7 +51,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
 
   const handleSubmitCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({
+    void simpan(() => onSubmit({
       pertemuanKe: createPertemuan,
       tanggal: createTanggal,
       mapel: createMapel,
@@ -54,8 +59,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
       kegiatan: createKegiatan.trim(),
       jamPelajaran: createJam.trim(),
       setAllHadir: createStartMode === 'all_hadir',
-    });
-    onClose();
+    }));
   };
 
   return (
@@ -77,7 +81,9 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
           </div>
           <button
             onClick={() => onClose()}
-            className="p-1.5 rounded-xl bg-[#fee2e2] border border-[#e5e0da] text-rose-900 cursor-pointer"
+            type="button"
+            aria-label="Tutup"
+            className="p-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -134,6 +140,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
               onChange={(v) => { disentuh.current = true; setCreateJam(v); }}
             />
           </div>
+          <NomorKembar sessions={sessions} pertemuanKe={createPertemuan} mapel={createMapel} />
           {saran && (
             <p className="text-[11px] font-bold text-sky-900 bg-[#e0f2fe] border border-[#e5e0da] rounded-xl px-3 py-1.5" role="status">
               Sesuai jadwal mengajar: {HARI[saran.jadwal.hari]} {rentang(saran.jadwal)}{saran.jadwal.ruang ? `, ${saran.jadwal.ruang}` : ''}
@@ -144,7 +151,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block font-bold text-slate-800">
-                Materi yang Diajarkan (Kurikulum Merdeka) *
+                Materi yang Diajarkan *
               </label>
               <span className="text-[10px] font-bold text-indigo-900 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
                 Masuk Agenda Mengajar
@@ -156,38 +163,14 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
               value={createMateri}
               onChange={(e) => setCreateMateri(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] font-bold focus:bg-white focus:outline-none placeholder:text-slate-400"
-              placeholder="Contoh: Teks Prosedur Manual & Kosakata Teknik Otomotif"
+              placeholder="Contoh: Teks prosedur, bagian 2"
             />
-            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-              <span className="text-[10px] text-slate-500 font-bold">Saran Cepat:</span>
-              <button
-                type="button"
-                onClick={() => setCreateMateri('Teks Prosedur Manual & Kosakata Teknik Otomotif')}
-                className="text-[10px] bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg border border-slate-300 font-medium"
-              >
-                Teks Prosedur Manual
-              </button>
-              <button
-                type="button"
-                onClick={() => setCreateMateri('Perbaikan & Pemeriksaan Sistem Kelistrikan')}
-                className="text-[10px] bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg border border-slate-300 font-medium"
-              >
-                Sistem Kelistrikan
-              </button>
-              <button
-                type="button"
-                onClick={() => setCreateMateri('K3LH & Budaya Kerja Industri 5R')}
-                className="text-[10px] bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg border border-slate-300 font-medium"
-              >
-                K3LH & Budaya Kerja
-              </button>
-            </div>
           </div>
 
           {/* Kegiatan Pembelajaran */}
           <div>
             <label className="block font-bold text-slate-800 mb-1">
-              Kegiatan Pembelajaran & Praktikum *
+              Kegiatan Pembelajaran *
             </label>
             <textarea
               rows={2}
@@ -195,7 +178,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
               value={createKegiatan}
               onChange={(e) => setCreateKegiatan(e.target.value)}
               className="w-full px-3 py-2 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] focus:bg-white focus:outline-none resize-none font-medium placeholder:text-slate-400"
-              placeholder="Contoh: Demonstrasi instruktur, bedah SOP, dan praktik kelompok di bengkel kerja..."
+              placeholder="Contoh: Penjelasan singkat, diskusi kelompok, lalu latihan soal"
             />
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
               <span className="text-[10px] text-slate-500 font-bold">Contoh Cepat:</span>
@@ -203,7 +186,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                 type="button"
                 onClick={() =>
                   setCreateKegiatan(
-                    'Demonstrasi instruktur, bedah manual book, dan simulasi praktik kelompok'
+                    'Demonstrasi guru, lalu praktik kelompok'
                   )
                 }
                 className="text-[10px] bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg border border-slate-300 font-medium"
@@ -214,7 +197,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                 type="button"
                 onClick={() =>
                   setCreateKegiatan(
-                    'Diskusi kelompok pemecahan studi kasus, presentasi, dan asesmen formatif'
+                    'Diskusi kelompok, presentasi, lalu asesmen formatif'
                   )
                 }
                 className="text-[10px] bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg border border-slate-300 font-medium"
@@ -240,7 +223,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                   className="accent-emerald-700"
                 />
                 <span>
-                  Absen Kosong (Belum Diisi — Sesuai permintaan, tombol "Semua Hadir" ditekan nanti jika perlu)
+                  Kosong dulu, diisi nanti
                 </span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
@@ -267,10 +250,11 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer flex items-center gap-1.5"
+              disabled={sibuk}
+              className="px-5 py-2 rounded-xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm font-bold text-slate-950 cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
             >
               <Flame className="w-4 h-4 text-slate-900" />
-              <span>Buat & Sinkronkan ke Agenda</span>
+              <span>{sibuk ? 'Menyimpan...' : 'Buat & Sinkronkan ke Agenda'}</span>
             </button>
           </div>
         </form>

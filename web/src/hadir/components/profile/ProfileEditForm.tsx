@@ -5,6 +5,7 @@ import { TeacherProfile } from '../../types';
 interface ProfileEditFormProps {
   formData: TeacherProfile;
   isSaved: boolean;
+  sibuk: boolean;
   onChange: (field: keyof TeacherProfile, value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onReset: () => void;
@@ -14,6 +15,7 @@ interface ProfileEditFormProps {
 export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
   formData,
   isSaved,
+  sibuk,
   onChange: handleInputChange,
   onSubmit,
   onReset,
@@ -26,10 +28,10 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Informasi Biodata Pendidik
+                Data guru
               </h3>
               <p className="text-xs text-slate-500 font-medium">
-                Perbarui informasi nama, NIP, kontak, dan instansi Anda
+                Nama, NIP, dan sekolah dipakai di dokumen cetak.
               </p>
             </div>
           </div>
@@ -46,13 +48,14 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Nama Pendidik */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <label htmlFor="profil-name" className="block text-xs font-bold text-slate-800 mb-1.5">
                 Nama Lengkap & Gelar *
               </label>
-              <input
+              <input id="profil-name"
                 type="text"
                 required
                 value={formData.name}
+                maxLength={200}
                 onChange={(e) => handleInputChange('name', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -60,13 +63,14 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
             {/* Email Akun Belajar */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Alamat Email (Akun Belajar) *
+              <label htmlFor="profil-email" className="block text-xs font-bold text-slate-800 mb-1.5">
+                Email untuk dokumen *
               </label>
-              <input
+              <input id="profil-email"
                 type="email"
                 required
                 value={formData.email}
+                maxLength={320}
                 onChange={(e) => handleInputChange('email', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -74,12 +78,13 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
             {/* NIP */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <label htmlFor="profil-nip" className="block text-xs font-bold text-slate-800 mb-1.5">
                 NIP (Nomor Induk Pegawai)
               </label>
-              <input
+              <input id="profil-nip"
                 type="text"
                 value={formData.nip}
+                maxLength={40}
                 onChange={(e) => handleInputChange('nip', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -87,12 +92,13 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
             {/* NUPTK */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <label htmlFor="profil-nuptk" className="block text-xs font-bold text-slate-800 mb-1.5">
                 NUPTK
               </label>
-              <input
+              <input id="profil-nuptk"
                 type="text"
                 value={formData.nuptk || ''}
+                maxLength={40}
                 onChange={(e) => handleInputChange('nuptk', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -100,13 +106,14 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
             {/* Satuan Pendidikan */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <label htmlFor="profil-school" className="block text-xs font-bold text-slate-800 mb-1.5">
                 Satuan Pendidikan (Sekolah) *
               </label>
-              <input
+              <input id="profil-school"
                 type="text"
                 required
                 value={formData.school}
+                maxLength={200}
                 onChange={(e) => handleInputChange('school', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -114,12 +121,13 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
             {/* Mata Pelajaran Utama */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Mata Pelajaran Utama / Kejuruan
+              <label htmlFor="profil-mapelutama" className="block text-xs font-bold text-slate-800 mb-1.5">
+                Mata Pelajaran Utama
               </label>
-              <input
+              <input id="profil-mapelutama"
                 type="text"
                 value={formData.mapelUtama || ''}
+                maxLength={120}
                 onChange={(e) => handleInputChange('mapelUtama', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -127,12 +135,13 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
             {/* Nomor Telepon / WhatsApp */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                No. WhatsApp Pendidik
+              <label htmlFor="profil-phone" className="block text-xs font-bold text-slate-800 mb-1.5">
+                No. WhatsApp
               </label>
-              <input
+              <input id="profil-phone"
                 type="text"
                 value={formData.phone || ''}
+                maxLength={40}
                 onChange={(e) => handleInputChange('phone', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -140,12 +149,13 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
             {/* Status Kepegawaian */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <label htmlFor="profil-jabatan" className="block text-xs font-bold text-slate-800 mb-1.5">
                 Jabatan / Status Kepegawaian
               </label>
-              <input
+              <input id="profil-jabatan"
                 type="text"
                 value={formData.jabatan || ''}
+                maxLength={120}
                 onChange={(e) => handleInputChange('jabatan', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all"
               />
@@ -154,15 +164,16 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
 
           {/* Bio / Deskripsi Pendidik */}
           <div>
-            <label className="block text-xs font-bold text-slate-800 mb-1.5">
-              Bio Singkat / Visi Pembelajaran Merdeka
+            <label htmlFor="profil-bio" className="block text-xs font-bold text-slate-800 mb-1.5">
+              Bio Singkat
             </label>
-            <textarea
+            <textarea id="profil-bio"
               rows={3}
+              maxLength={2000}
               value={formData.bio || ''}
               onChange={(e) => handleInputChange('bio', e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e5e0da] bg-[#f4f1ee] text-xs font-medium text-slate-900 focus:bg-white focus:outline-none transition-all resize-none"
-              placeholder="Tuliskan komitmen atau orientasi capaian pembelajaran Anda..."
+              placeholder="Boleh dikosongkan"
             />
           </div>
 
@@ -173,14 +184,15 @@ export const ProfileEditForm: React.FC<ProfileEditFormProps> = ({
               onClick={() => onReset()}
               className="px-4 py-2.5 rounded-2xl bg-[#fee2e2] hover:bg-[#fca5a5] border border-[#e5e0da] shadow-sm text-xs font-bold text-rose-950 cursor-pointer"
             >
-              Reset Form
+              Batalkan perubahan
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-2xl bg-[#e0f2fe] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-950 flex items-center gap-2 cursor-pointer transition-all"
+              disabled={sibuk}
+              className="disabled:opacity-60 px-5 py-2.5 rounded-2xl bg-[#e0f2fe] hover:bg-[#bae6fd] border border-[#e5e0da] shadow-sm text-xs font-bold text-slate-950 flex items-center gap-2 cursor-pointer transition-all"
             >
               <Save className="w-4 h-4 text-emerald-900" />
-              <span>Simpan Perubahan Profil</span>
+              <span>{sibuk ? 'Menyimpan...' : 'Simpan profil'}</span>
             </button>
           </div>
         </form>

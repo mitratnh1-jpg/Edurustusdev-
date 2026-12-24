@@ -1,3 +1,5 @@
+import { hariIniIso } from '../../lib/tanggal';
+
 export interface SupabaseConfig {
   url: string;
   anonKey: string;
@@ -78,10 +80,10 @@ export function downloadJsonBackup(data: unknown, filename?: string): void {
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = hariIniIso();
   const link = document.createElement('a');
   link.href = url;
-  link.download = filename || `backup-absenhndx-${stamp}.json`;
+  link.download = filename || `arsip-hadir-${stamp}.json`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

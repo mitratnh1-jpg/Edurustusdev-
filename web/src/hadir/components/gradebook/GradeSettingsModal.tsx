@@ -1,31 +1,28 @@
-import React from 'react';
-import { X, Check, Plus, AlertTriangle, Sliders } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Sliders } from 'lucide-react';
 import { ClassRoom } from '../../types';
+import { useSimpanForm } from '../../hooks/useSimpanForm';
+import { kkmSah } from '../../utils/kkm';
 
 interface GradeSettingsModalProps {
   activeClass: ClassRoom;
-  formatifColumns: number;
-  onFormatifColumnsChange: (count: number) => void;
-  currentKkm: number;
-  onKkmChange: (kkm: number) => void;
-  tpTitles: Record<number, string>;
-  onTpTitlesChange: (titles: Record<number, string>) => void;
   onClose: () => void;
-  onSave: () => void;
+  onSave: (isi: Pick<ClassRoom, 'formatifCount' | 'kkm' | 'tpTitles'>) => unknown;
 }
 
-/** Pengaturan jumlah kolom formatif, KKM, dan label capaian per TP. State dipegang GradebookView. */
-export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({
-  activeClass,
-  formatifColumns,
-  onFormatifColumnsChange,
-  currentKkm,
-  onKkmChange,
-  tpTitles,
-  onTpTitlesChange,
-  onClose,
-  onSave,
-}) => (
+export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({ activeClass, onClose, onSave }) => {
+  const [formatifColumns, setFormatifColumns] = useState(activeClass.formatifCount || 5);
+  const [kkm, setKkm] = useState(String(activeClass.kkm || 75));
+  const [tpTitles, setTpTitles] = useState<Record<number, string>>(() => ({ ...activeClass.tpTitles }));
+  const { sibuk, simpan } = useSimpanForm(onClose);
+  const kkmBenar = kkmSah(kkm);
+  const pilihanKolom = [...new Set([3, 4, 5, 6, 8, 10, 12, activeClass.formatifCount || 5])].sort((a, b) => a - b);
+  const terapkan = () => {
+    if (!kkmBenar) return;
+    void simpan(() => onSave({ formatifCount: formatifColumns, kkm: Number(kkm), tpTitles }));
+  };
+
+  return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white w-full max-w-xl rounded-2xl border border-[#e5e0da] shadow-xl flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
@@ -44,8 +41,10 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Tutup"
             onClick={() => onClose()}
-            className="p-2 rounded-2xl bg-[#fee2e2] hover:bg-[#fca5a5] border border-[#e5e0da] shadow-sm text-rose-950 cursor-pointer"
+            className="p-2 rounded-2xl bg-red-600 hover:bg-red-700 shadow-sm text-white cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[2.5]" />
           </button>
@@ -59,11 +58,12 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({
               Jumlah Kolom Formatif (Tujuan Pembelajaran):
             </label>
             <div className="flex items-center gap-2 flex-wrap">
-              {[3, 4, 5, 6, 8, 10, 12].map((num) => (
+              {pilihanKolom.map((num) => (
                 <button
                   key={num}
                   type="button"
-                  onClick={() => onFormatifColumnsChange(num)}
+                  onClick={() => setFormatifColumns(num)}
+                  aria-pressed={formatifColumns === num}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold border border-[#e5e0da] transition-all cursor-pointer ${
                     formatifColumns === num
                       ? 'bg-[#dcfce7] text-slate-950 shadow-sm'
@@ -79,19 +79,26 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({
           {/* KKM Setting */}
           <div className="p-3.5 rounded-2xl bg-white border border-[#e5e0da] shadow-sm flex items-center justify-between gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-800 block">
+              <label htmlFor="nilai-kkm" className="text-xs font-bold text-slate-800 block">
                 KKM / Kriteria Ketercapaian:
               </label>
               <p className="text-[11px] text-slate-500 font-medium">
                 Standar ketuntasan minimal untuk mata pelajaran {activeClass.mapel}.
               </p>
+              {!kkmBenar && (
+                <p role="alert" className="text-[11px] font-bold text-rose-800">Isi angka bulat 1 sampai 100.</p>
+              )}
             </div>
             <input
+              id="nilai-kkm"
               type="number"
-              min="50"
+              inputMode="numeric"
+              min="1"
               max="100"
-              value={currentKkm}
-              onChange={(e) => onKkmChange(Number(e.target.value))}
+              step="1"
+              aria-invalid={!kkmBenar}
+              value={kkm}
+              onChange={(e) => setKkm(e.target.value)}
               className="w-20 px-3 py-1.5 rounded-xl bg-[#f4f1ee] border border-[#e5e0da] text-center text-sm font-bold text-slate-900 font-mono focus:outline-none focus:bg-white"
             />
           </div>
@@ -116,10 +123,8 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({
                       type="text"
                       value={tpTitles[tpNum] || ''}
                       placeholder={`Contoh: Capaian Pembelajaran Materi ${tpNum}`}
-                      onChange={(e) => {
-                        const updated = { ...tpTitles, [tpNum]: e.target.value };
-                        onTpTitlesChange(updated);
-                      }}
+                      maxLength={200}
+                      onChange={(e) => setTpTitles((lama) => ({ ...lama, [tpNum]: e.target.value }))}
                       className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-[#e5e0da] text-xs font-medium text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   </div>
@@ -136,16 +141,18 @@ export const GradeSettingsModal: React.FC<GradeSettingsModalProps> = ({
             onClick={() => onClose()}
             className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-[#e5e0da] text-xs font-bold text-slate-800 cursor-pointer"
           >
-            Tutup
+            Batal
           </button>
           <button
             type="button"
-            onClick={onSave}
-            className="px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
+            onClick={terapkan}
+            disabled={sibuk || !kkmBenar}
+            className="disabled:opacity-60 px-5 py-2 rounded-xl bg-[#0369a1] hover:bg-[#0284c7] border border-[#e5e0da] shadow-sm text-xs font-bold text-white cursor-pointer"
           >
-            Simpan & Terapkan
+            {sibuk ? 'Menyimpan...' : 'Simpan & Terapkan'}
           </button>
         </div>
       </div>
     </div>
 );
+};

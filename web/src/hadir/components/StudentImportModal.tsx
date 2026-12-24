@@ -18,6 +18,8 @@ import { useUnduhExcel } from '../hooks/useUnduhExcel';
 import type { Sel } from '../utils/unduhExcel';
 import { useDataSource } from '../hooks/useDataSource';
 import { rencanaImpor, type BarisImpor } from '../utils/imporMurid';
+import { bacaMurid, tabelKeTeks, teksSel } from '../utils/bacaMurid';
+import { useSimpanForm } from '../hooks/useSimpanForm';
 import type { IsiMurid } from '../services/studentService';
 
 interface StudentImportModalProps {
@@ -28,18 +30,10 @@ interface StudentImportModalProps {
   onImportStudents: (
     newStudents: BarisImpor[],
     mode: 'append' | 'replace'
-  ) => void;
+  ) => unknown;
 }
 
-interface ParsedStudentRow {
-  nisn: string;
-  nama: string;
-  gender: 'L' | 'P';
-  genderAda: boolean;
-  kontakOrtu: string;
-  catatan: string;
-  originalRowNumber: number;
-}
+const daftarBaris = (b: number[]) => (b.length > 8 ? `${b.slice(0, 8).join(', ')}, dan ${b.length - 8} lagi` : b.join(', '));
 
 export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   isOpen,
@@ -61,187 +55,17 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   const [ulang, setUlang] = useState(0);
   const [setuju, setSetuju] = useState(false);
 
-  // Helper to normalize gender
-  const parseGender = (raw: string): 'L' | 'P' => {
-    const val = raw.trim().toUpperCase();
-    if (val.startsWith('P') || val.includes('PEREMPUAN') || val.includes('WANITA') || val === 'F') {
-      return 'P';
-    }
-    return 'L'; // Default to L
-  };
-
-  const cleanNisn = (raw: string): string => {
-    const digitsOnly = raw.replace(/\D/g, '');
-    if (digitsOnly.length >= 8 && digitsOnly.length <= 12) {
-      return digitsOnly;
-    }
-    return '';
-  };
-
-  // Helper to parse rows of 2D string matrix
-  const parseMatrixToStudents = (matrix: string[][]): ParsedStudentRow[] => {
-    if (!matrix || matrix.length === 0) return [];
-
-    // Filter out completely empty rows
-    const nonEmptyRows = matrix.filter((row) =>
-      row.some((cell) => cell !== undefined && cell !== null && cell.toString().trim() !== '')
-    );
-
-    if (nonEmptyRows.length === 0) return [];
-
-    // Check if first row is a header row
-    const firstRowJoined = nonEmptyRows[0].map((c) => (c || '').toString().toLowerCase()).join(' ');
-    const isHeader =
-      firstRowJoined.includes('nama') ||
-      firstRowJoined.includes('nisn') ||
-      firstRowJoined.includes('gender') ||
-      firstRowJoined.includes('jk') ||
-      firstRowJoined.includes('no') ||
-      firstRowJoined.includes('peserta didik');
-
-    let colNisn = -1;
-    let colNama = -1;
-    let colGender = -1;
-    let colKontak = -1;
-    let colCatatan = -1;
-
-    let dataRows = nonEmptyRows;
-
-    if (isHeader) {
-      const headerRow = nonEmptyRows[0].map((c) => (c || '').toString().toLowerCase().trim());
-      headerRow.forEach((h, idx) => {
-        if (h.includes('nisn') || h.includes('induk')) colNisn = idx;
-        else if (h.includes('nama') || h.includes('siswa') || h.includes('murid')) colNama = idx;
-        else if (h.includes('jk') || h.includes('gender') || h.includes('kelamin') || h === 'l/p') colGender = idx;
-        else if (h.includes('hp') || h.includes('wa') || h.includes('kontak') || h.includes('telepon')) colKontak = idx;
-        else if (h.includes('catatan') || h.includes('ket')) colCatatan = idx;
-      });
-      dataRows = nonEmptyRows.slice(1);
-    }
-
-    const parsed: ParsedStudentRow[] = [];
-
-    dataRows.forEach((row, rowIdx) => {
-      // Clean cells
-      const cells = row.map((c) => (c !== undefined && c !== null ? c.toString().trim() : ''));
-      if (cells.every((c) => c === '')) return;
-
-      let nama = '';
-      let nisn = '';
-      let gender: 'L' | 'P' = 'L';
-      let genderAda = false;
-      let kontak = '';
-      let catatan = '';
-
-      if (isHeader && colNama >= 0) {
-        nama = cells[colNama] || '';
-        nisn = colNisn >= 0 ? cells[colNisn] || '' : '';
-        gender = colGender >= 0 ? parseGender(cells[colGender] || '') : 'L';
-        genderAda = colGender >= 0 && Boolean(cells[colGender]);
-        kontak = colKontak >= 0 ? cells[colKontak] || '' : '';
-        catatan = colCatatan >= 0 ? cells[colCatatan] || '' : '';
-      } else {
-        // Heuristic detection based on position and pattern
-        // Typically Excel lists have:
-        // Case A: [No, NISN, Nama, L/P, Kontak...]
-        // Case B: [NISN, Nama, L/P...]
-        // Case C: [Nama, L/P...]
-        // Case D: [No, Nama, L/P...]
-        let foundNamaIdx = -1;
-        let foundNisnIdx = -1;
-        let foundGenderIdx = -1;
-        let foundKontakIdx = -1;
-
-        cells.forEach((cell, idx) => {
-          const digits = cell.replace(/\D/g, '');
-          const upper = cell.toUpperCase();
-
-          // Check for No Urut (1, 2, 3...)
-          if (/^\d{1,3}$/.test(cell) && idx === 0) {
-            return;
-          }
-
-          // Check for NISN (8 to 12 digits)
-          if (digits.length >= 8 && digits.length <= 12 && foundNisnIdx === -1) {
-            foundNisnIdx = idx;
-            return;
-          }
-
-          // Check for Phone (e.g. 08... or +62...)
-          if ((digits.startsWith('08') || digits.startsWith('62')) && digits.length >= 9 && foundKontakIdx === -1) {
-            foundKontakIdx = idx;
-            return;
-          }
-
-          // Check for Gender (L, P, Laki, Perempuan)
-          if ((upper === 'L' || upper === 'P' || upper === 'LAKI-LAKI' || upper === 'PEREMPUAN') && foundGenderIdx === -1) {
-            foundGenderIdx = idx;
-            return;
-          }
-
-          // Otherwise, if it has letters and longer than 2 chars, it could be Name
-          if (/[a-zA-Z]/.test(cell) && cell.length > 2 && foundNamaIdx === -1) {
-            foundNamaIdx = idx;
-          }
-        });
-
-        nama = foundNamaIdx >= 0 ? cells[foundNamaIdx] : cells[1] || cells[0] || '';
-        nisn = foundNisnIdx >= 0 ? cells[foundNisnIdx] : '';
-        gender = foundGenderIdx >= 0 ? parseGender(cells[foundGenderIdx]) : 'L';
-        genderAda = foundGenderIdx >= 0;
-        kontak = foundKontakIdx >= 0 ? cells[foundKontakIdx] : '';
-      }
-
-      // If name is just numbers or empty, skip
-      if (!nama || /^\d+$/.test(nama)) return;
-
-      parsed.push({
-        nama,
-        nisn: cleanNisn(nisn),
-        gender,
-        genderAda,
-        kontakOrtu: kontak || '',
-        catatan,
-        originalRowNumber: rowIdx + (isHeader ? 2 : 1),
-      });
-    });
-
-    return parsed;
-  };
-
-  // Parser for Copas Text (TSV from Excel, CSV, or spaces)
-  const parsedStudents = useMemo(() => {
-    if (!rawText.trim()) return [];
-
-    try {
-      // Split lines
-      const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
-      const matrix: string[][] = [];
-
-      lines.forEach((line) => {
-        // Detect delimiter: Tab (\t) is standard for Excel copas, otherwise comma or semicolon
-        if (line.includes('\t')) {
-          matrix.push(line.split('\t'));
-        } else if (line.includes(';')) {
-          matrix.push(line.split(';'));
-        } else if (line.includes(',')) {
-          // simple CSV split considering quotes
-          matrix.push(line.split(','));
-        } else {
-          // space separated
-          matrix.push(line.split(/\s{2,}/));
-        }
-      });
-
-      return parseMatrixToStudents(matrix);
-    } catch (e) {
-      console.error(e);
-      return [];
-    }
-  }, [rawText]);
+  const hasilBaca = useMemo(() => bacaMurid(rawText), [rawText]);
+  const parsedStudents = hasilBaca.murid;
+  const tanpaGender = parsedStudents.filter((s) => !s.genderAda).length;
+  const { sibuk, simpan } = useSimpanForm(() => {
+    setRawText('');
+    setFileName(null);
+    onClose();
+  });
 
   const rencana = useMemo(
-    () => (importMode === 'replace' && parsedStudents.length > 0 ? rencanaImpor(existing, parsedStudents.map(({ originalRowNumber: _n, ...b }) => b)) : null),
+    () => (importMode === 'replace' && parsedStudents.length > 0 ? rencanaImpor(existing, parsedStudents.map(({ baris: _n, ...b }) => b)) : null),
     [importMode, parsedStudents, existing]
   );
   const kunciHilang = rencana ? rencana.hilang.map((s) => s.id).join(',') : '';
@@ -263,42 +87,28 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   const bolehImpor = parsedStudents.length > 0 && (!perluSetuju || (Boolean(isi) && setuju));
 
   // Handler for Excel file (.xlsx, .xls, .csv)
-  const handleFileUpload = (file: File) => {
+  const handleFileUpload = async (file: File) => {
     setErrorMsg(null);
     setFileName(file.name);
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = e.target?.result;
-        if (!data) return;
-
-        const workbook = XLSX.read(data, { type: 'binary' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const jsonMatrix = XLSX.utils.sheet_to_json<string[]>(worksheet, {
-          header: 1,
-          defval: '',
-        });
-
-        // Convert matrix to TSV string so user can also inspect and edit in textarea if they want
-        const tsv = jsonMatrix
-          .map((row) => (Array.isArray(row) ? row.join('\t') : ''))
-          .join('\n');
-
-        setRawText(tsv);
-        setActiveTab('paste'); // Switch to preview & editor
-      } catch (err) {
-        console.error(err);
-        setErrorMsg('Gagal membaca file Excel. Pastikan format file .xlsx, .xls, atau .csv valid.');
+    try {
+      if (/\.csv$/i.test(file.name)) {
+        const bytes = await file.arrayBuffer();
+        let teks = new TextDecoder('utf-8').decode(bytes);
+        if (teks.includes('\uFFFD')) teks = new TextDecoder('windows-1252').decode(bytes);
+        setRawText(teks);
+      } else {
+        const buku = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const lembar = buku.Sheets[buku.SheetNames[0]];
+        const mentah = XLSX.utils.sheet_to_json<unknown[]>(lembar, { header: 1, defval: '', raw: true });
+        const tampil = XLSX.utils.sheet_to_json<unknown[]>(lembar, { header: 1, defval: '', raw: false });
+        setRawText(tabelKeTeks(mentah.map((baris, i) => baris.map((v, k) => teksSel(v, tampil[i]?.[k])))));
       }
-    };
-
-    reader.onerror = () => {
-      setErrorMsg('Terjadi kesalahan saat membaca file.');
-    };
-
-    reader.readAsBinaryString(file);
+      setActiveTab('paste');
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('Berkas tidak bisa dibaca. Pastikan berupa .xlsx, .xls, atau .csv.');
+    }
   };
 
   // Handle Drag & Drop
@@ -306,7 +116,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileUpload(e.dataTransfer.files[0]);
+      void handleFileUpload(e.dataTransfer.files[0]);
     }
   };
 
@@ -325,11 +135,10 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       gender: s.gender,
       genderAda: s.genderAda,
       kontakOrtu: s.kontakOrtu,
-      catatan: s.catatan || 'Diimpor dari Excel',
+      catatan: s.catatan,
     }));
 
-    onImportStudents(payload, importMode);
-    onClose();
+    void simpan(() => onImportStudents(payload, importMode));
   };
 
   // Sample Template
@@ -503,8 +312,9 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                 className="hidden"
                 onChange={(e) => {
                   if (e.target.files && e.target.files[0]) {
-                    handleFileUpload(e.target.files[0]);
+                    void handleFileUpload(e.target.files[0]);
                   }
+                  e.target.value = '';
                 }}
               />
               <div className="w-14 h-14 rounded-2xl bg-[#dcfce7] border border-[#e5e0da] shadow-sm flex items-center justify-center text-slate-900">
@@ -546,21 +356,35 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700" />
                   <span className="text-xs font-bold text-slate-900">
-                    Pratinjau Hasil Parser: {parsedStudents.length} Murid Ditemukan
+                    Pratinjau: {parsedStudents.length} murid terbaca
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] font-mono">
                   <span className="bg-[#e0f2fe] text-sky-950 border border-[#e5e0da] px-2 py-0.5 rounded-lg font-bold">
-                    L: {parsedStudents.filter((s) => s.gender === 'L').length}
+                    L: {parsedStudents.filter((s) => s.genderAda && s.gender === 'L').length}
                   </span>
                   <span className="bg-[#fce7f3] text-pink-950 border border-[#e5e0da] px-2 py-0.5 rounded-lg font-bold">
-                    P: {parsedStudents.filter((s) => s.gender === 'P').length}
+                    P: {parsedStudents.filter((s) => s.genderAda && s.gender === 'P').length}
                   </span>
                 </div>
               </div>
 
+              {(hasilBaca.dilewati.length > 0 || hasilBaca.nisnDiabaikan.length > 0 || tanpaGender > 0) && (
+                <ul role="status" className="rounded-2xl border border-[#e5e0da] bg-[#fef9c3] px-3.5 py-2.5 text-xs font-bold text-amber-950 space-y-1">
+                  {hasilBaca.dilewati.length > 0 && (
+                    <li>{hasilBaca.dilewati.length} baris dilewati karena nama murid tidak terbaca (baris {daftarBaris(hasilBaca.dilewati)}).</li>
+                  )}
+                  {hasilBaca.nisnDiabaikan.length > 0 && (
+                    <li>NISN di {hasilBaca.nisnDiabaikan.length} baris tidak dipakai karena bukan 8 sampai 12 angka (baris {daftarBaris(hasilBaca.nisnDiabaikan)}).</li>
+                  )}
+                  {tanpaGender > 0 && (
+                    <li>L/P {tanpaGender} murid tidak terbaca. Murid baru sementara dicatat L, murid yang sudah ada tidak diubah.</li>
+                  )}
+                </ul>
+              )}
+
               {/* Table Preview */}
-              <div className="max-h-48 overflow-y-auto rounded-2xl border border-[#e5e0da] shadow-sm bg-white text-xs">
+              <div className="max-h-48 overflow-auto rounded-2xl border border-[#e5e0da] shadow-sm bg-white text-xs">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-[#f4f1ee] text-slate-900 font-bold text-[11px] border-b border-[#e5e0da] sticky top-0">
                     <tr>
@@ -572,30 +396,23 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {parsedStudents.slice(0, 10).map((s, idx) => (
+                    {parsedStudents.map((s, idx) => (
                       <tr key={idx} className="hover:bg-slate-50">
                         <td className="py-1.5 px-3 text-center font-mono font-bold">{idx + 1}</td>
-                        <td className="py-1.5 px-3 font-mono">{s.nisn}</td>
+                        <td className="py-1.5 px-3 font-mono">{s.nisn || '-'}</td>
                         <td className="py-1.5 px-3 font-bold text-slate-900">{s.nama}</td>
                         <td className="py-1.5 px-2 text-center">
                           <span
                             className={`px-1.5 py-0.5 rounded font-mono font-bold text-[10px] ${
-                              s.gender === 'L' ? 'bg-[#e0f2fe] text-sky-950' : 'bg-[#fce7f3] text-pink-950'
+                              !s.genderAda ? 'bg-[#fef9c3] text-amber-950' : s.gender === 'L' ? 'bg-[#e0f2fe] text-sky-950' : 'bg-[#fce7f3] text-pink-950'
                             }`}
                           >
-                            {s.gender}
+                            {s.genderAda ? s.gender : '?'}
                           </span>
                         </td>
-                        <td className="py-1.5 px-3 text-slate-600 font-mono text-[11px]">{s.kontakOrtu}</td>
+                        <td className="py-1.5 px-3 text-slate-600 font-mono text-[11px]">{s.kontakOrtu || '-'}</td>
                       </tr>
                     ))}
-                    {parsedStudents.length > 10 && (
-                      <tr className="bg-[#f8fafc]">
-                        <td colSpan={5} className="py-2 px-3 text-center text-slate-500 font-medium italic">
-                          ... dan {parsedStudents.length - 10} murid lainnya siap diimpor.
-                        </td>
-                      </tr>
-                    )}
                   </tbody>
                 </table>
               </div>
@@ -678,14 +495,14 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
 
           <button
             onClick={handleCommitImport}
-            disabled={!bolehImpor}
+            disabled={!bolehImpor || sibuk}
             className={`px-5 py-2.5 rounded-2xl border border-[#e5e0da] text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-              bolehImpor
+              bolehImpor && !sibuk
                 ? 'bg-[#0369a1] hover:bg-[#0284c7] text-white shadow-sm  '
                 : 'bg-slate-200 text-slate-600 border-slate-400 cursor-not-allowed'
             }`}
           >
-            <span>Impor {parsedStudents.length > 0 ? `${parsedStudents.length} Murid` : 'Data'} Sekarang</span>
+            <span>{sibuk ? 'Mengimpor...' : `Impor ${parsedStudents.length > 0 ? `${parsedStudents.length} murid` : 'data'} sekarang`}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

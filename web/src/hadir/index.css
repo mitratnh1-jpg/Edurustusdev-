@@ -211,3 +211,7 @@
 }
 
 
+
+body:has(.fixed.inset-0) .bot-fab {
+  visibility: hidden;
+}

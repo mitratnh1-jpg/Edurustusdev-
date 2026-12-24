@@ -7,6 +7,7 @@ import { useDataSource } from './useDataSource';
 import { newId } from './mutationUtils';
 import { isiSel, nilaiKosong, type SelNilai } from '../services/antrean';
 import { buildGradeDescription } from '../services/journalSync';
+import { hitungNilai } from '../utils/nilaiAkhir';
 
 const EMPTY_GRADES: GradeRecord[] = [];
 const SEGAR_MS = 30_000;
@@ -64,35 +65,57 @@ export function useGrades(activeClass: ClassRoom | null, enabled = true) {
     [catat]
   );
 
-  /** Buat deskripsi rapor otomatis untuk seluruh nilai kelas aktif. */
-  const generateAllDescriptions = useCallback(
-    async (students: Student[]) => {
-      const kkm = activeClass?.kkm || 75;
-      catat(grades.map((g) => {
-        const name = students.find((st) => st.id === g.studentId)?.nama || 'Murid';
-        return { studentId: g.studentId, sel: { deskripsi: buildGradeDescription(name, g.formatif, kkm) } };
-      }));
-      await antrean?.kirim();
+  const terapkanDeskripsi = useCallback(
+    async (deskripsi: Map<string, string>): Promise<boolean> => {
+      const kini = () => new Map((queryClient.getQueryData<GradeRecord[]>(key) ?? []).map((g) => [g.studentId, (g.deskripsi || '').trim()]));
+      const tulis = async (isi: [string, string][]) => {
+        catat(isi.map(([studentId, teks]) => ({ studentId, sel: { deskripsi: teks } })));
+        await antrean?.kirim();
+      };
+      const lama = kini();
+      const calon = [...deskripsi].filter(([id, teks]) => teks && lama.has(id) && lama.get(id) !== teks);
+      const kosong = calon.filter(([id]) => !lama.get(id));
+      const terisi = calon.filter(([id]) => lama.get(id));
+      if (!calon.length) {
+        const ada = [...deskripsi.values()].some(Boolean);
+        showToast(ada ? 'Catatan sudah sesuai' : 'Belum ada nilai', ada ? 'Semua murid yang sudah dinilai punya catatan.' : 'Isi nilai dulu, lalu buat catatannya.');
+        return ada;
+      }
+      if (kosong.length) await tulis(kosong);
+
+      const ganti = async () => {
+        const sebelum = kini();
+        const sasaran = terisi.filter(([id, teks]) => sebelum.has(id) && sebelum.get(id) !== teks);
+        if (!sasaran.length || !window.confirm(`Ganti catatan ${sasaran.length} murid yang sudah ada dengan catatan otomatis?`)) return;
+        await tulis(sasaran);
+        showToast('Catatan diganti', `Catatan ${sasaran.length} murid diganti.`, {
+          label: 'Urungkan',
+          onClick: () => {
+            const sesudah = kini();
+            void tulis(sasaran.filter(([id, teks]) => sesudah.get(id) === teks).map(([id]) => [id, sebelum.get(id) || '']));
+          },
+        });
+      };
       showToast(
-        'Deskripsi Merdeka Dibuat Otomatis',
-        'Catatan capaian kompetensi berhasil digenerate untuk seluruh murid.'
+        kosong.length ? `Catatan ${kosong.length} murid diisi` : 'Catatan yang ada tidak diubah',
+        terisi.length ? `${terisi.length} murid sudah punya catatan sendiri, jadi dibiarkan.` : 'Baca lagi sebelum dipakai di rapor.',
+        terisi.length ? { label: 'Ganti yang sudah ada', onClick: () => void ganti() } : undefined
       );
       return true;
     },
-    [activeClass?.kkm, antrean, catat, grades, showToast]
+    [antrean, catat, key, queryClient, showToast]
   );
 
-  /** Terapkan draf deskripsi dari Risk Scoring ke buku nilai. */
-  const applyDescriptions = useCallback(
-    async (descriptions: Map<string, string>) => {
-      catat(grades
-        .filter((g) => descriptions.has(g.studentId))
-        .map((g) => ({ studentId: g.studentId, sel: { deskripsi: descriptions.get(g.studentId) as string } })));
-      await antrean?.kirim();
-      showToast('Deskripsi Draf Diterapkan', 'Draf deskripsi dari Analisis Prediktif telah ditautkan ke Buku Penilaian Rapor.');
-      return true;
+  const generateAllDescriptions = useCallback(
+    (students: Student[]) => {
+      const kkm = activeClass?.kkm || 75;
+      const nama = new Map(students.map((st) => [st.id, st.nama]));
+      return terapkanDeskripsi(new Map(grades.map((g) => [
+        g.studentId,
+        buildGradeDescription(nama.get(g.studentId) || 'Murid', hitungNilai(g, activeClass?.formatifCount)?.akhir, kkm),
+      ])));
     },
-    [antrean, catat, grades, showToast]
+    [activeClass?.kkm, activeClass?.formatifCount, grades, terapkanDeskripsi]
   );
 
   return {
@@ -100,6 +123,6 @@ export function useGrades(activeClass: ClassRoom | null, enabled = true) {
     isLoading: query.isLoading,
     updateGrade,
     generateAllDescriptions,
-    applyDescriptions,
+    applyDescriptions: terapkanDeskripsi,
   };
 }

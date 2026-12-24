@@ -35,9 +35,9 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
   ok(await strip.getByText('07.30 - 08.50').isVisible(), 'presensi: jadwal Jumat contoh tampil');
   ok(await overflow(page) <= 0, 'presensi 320 px: tanpa geser samping');
   await strip.getByRole('button', { name: 'Mulai presensi' }).click();
-  const jam = page.locator('input[placeholder="Contoh: 07.15 - 09.15 WIB"]');
+  const jam = page.locator('input[placeholder="Contoh: 07.15 - 09.15"]');
   await jam.waitFor({ timeout: 5000 });
-  ok((await jam.inputValue()) === '07.30 - 08.50 WIB', 'mulai presensi: jam terisi dari jadwal');
+  ok((await jam.inputValue()) === '07.30 - 08.50', 'mulai presensi: jam terisi dari jadwal');
   ok(await page.getByText('Sesuai jadwal mengajar: Jumat 07.30 - 08.50').isVisible(), 'mulai presensi: keterangan sumber jadwal tampil');
   await page.locator('button:has(svg.lucide-x)').first().click();
 
@@ -85,8 +85,8 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
   await page.evaluate(() => sessionStorage.setItem('edu.jadwal.mulai', 'd3a10000-0000-4000-8000-000000000005'));
   await page.reload();
   await page.getByRole('button', { name: /data contoh|mode demo|coba/i }).first().click();
-  const jam2 = page.locator('input[placeholder="Contoh: 07.15 - 09.15 WIB"]');
-  ok(await jam2.waitFor({ timeout: 10000 }).then(async () => (await jam2.inputValue()) === '07.30 - 08.50 WIB', () => false), 'dari Beranda: Hadir membuka formulir presensi jadwal yang dipilih');
+  const jam2 = page.locator('input[placeholder="Contoh: 07.15 - 09.15"]');
+  ok(await jam2.waitFor({ timeout: 10000 }).then(async () => (await jam2.inputValue()) === '07.30 - 08.50', () => false), 'dari Beranda: Hadir membuka formulir presensi jadwal yang dipilih');
   ok(await page.evaluate(() => sessionStorage.getItem('edu.jadwal.mulai')) === null, 'dari Beranda: penanda dipakai sekali');
   await ctx.close();
 }

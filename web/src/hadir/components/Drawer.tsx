@@ -67,7 +67,7 @@ export const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, activeTab, onSe
           <div className="mt-2 pt-2 border-t border-[#e5e0da]">
             <button type="button" onClick={() => go('profil')} aria-current={activeTab === 'profil' ? 'page' : undefined} className={`${row} ${activeTab === 'profil' ? 'bg-[#e0f2fe]' : 'hover:bg-[#f4f1ee]'}`}><User className="w-5 h-5 text-slate-500 shrink-0" /><span className="min-w-0"><span className="block text-sm font-bold leading-tight">Profil dan kop cetak</span><span className="block text-[11px] text-slate-500 truncate">{teacher.name}</span></span></button>
             <button type="button" onClick={act(onRefreshData)} className={`${row} hover:bg-[#f4f1ee]`}><RefreshCw className="w-5 h-5 text-slate-500 shrink-0" /><span className="text-sm font-bold">Muat ulang data</span></button>
-            <button type="button" onClick={act(onDownloadBackup)} className={`${row} hover:bg-[#f4f1ee]`}><Download className="w-5 h-5 text-slate-500 shrink-0" /><span className="text-sm font-bold">Unduh cadangan (JSON)</span></button>
+            <button type="button" onClick={act(onDownloadBackup)} className={`${row} hover:bg-[#f4f1ee]`}><Download className="w-5 h-5 text-slate-500 shrink-0" /><span className="text-sm font-bold">Unduh arsip data (JSON)</span></button>
           </div>
         </nav>
         {onLogout && !modePro() && (

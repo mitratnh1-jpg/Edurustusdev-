@@ -10,7 +10,8 @@ import {
   Student,
 } from '../types';
 
-const DEFAULT_JAM = '07.15 - 09.15 WIB';
+const NOTE_BARU = 'Presensi pertemuan baru dibuka (absen kosong, siap diisi).';
+const rapi = (v?: string) => (v || '').replace(/[()]/g, ' ').replace(/;/g, ',').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 /** Ringkasan kehadiran satu sesi → teks `absensiCatatan` pada jurnal. */
 export function buildAttendanceNote(
@@ -29,10 +30,10 @@ export function buildAttendanceNote(
     if (rec?.status === 'H') hadir++;
     else if (rec?.status === 'S') {
       sakit++;
-      keteranganList.push(`${std.nama} (Sakit${rec.keterangan ? ': ' + rec.keterangan : ''})`);
+      keteranganList.push(`${std.nama} (Sakit${rapi(rec.keterangan) ? ': ' + rapi(rec.keterangan) : ''})`);
     } else if (rec?.status === 'I') {
       izin++;
-      keteranganList.push(`${std.nama} (Izin${rec.keterangan ? ': ' + rec.keterangan : ''})`);
+      keteranganList.push(`${std.nama} (Izin${rapi(rec.keterangan) ? ': ' + rapi(rec.keterangan) : ''})`);
     } else if (rec?.status === 'A') {
       alpa++;
       keteranganList.push(`${std.nama} (Alfa)`);
@@ -44,14 +45,15 @@ export function buildAttendanceNote(
 
   const totalFilled = hadir + sakit + izin + alpa + dispen;
   if (totalFilled === 0) {
-    return 'Presensi pertemuan baru dibuka (absen kosong, siap diisi).';
+    return NOTE_BARU;
   }
-  if (sakit === 0 && izin === 0 && alpa === 0 && dispen === 0) {
+  const kosong = classStudents.length - totalFilled;
+  if (kosong === 0 && hadir === totalFilled) {
     return `Hadir lengkap 100% (${hadir}/${classStudents.length} murid).`;
   }
-  return `H: ${hadir}, S: ${sakit}, I: ${izin}, A: ${alpa}, D: ${dispen}. ${
-    keteranganList.length > 0 ? 'Catatan: ' + keteranganList.join('; ') : ''
-  }`;
+  const belum = kosong > 0 ? `, belum diisi: ${kosong}` : '';
+  const catatan = keteranganList.length > 0 ? ' Catatan: ' + keteranganList.join('; ') : '';
+  return `H: ${hadir}, S: ${sakit}, I: ${izin}, A: ${alpa}, D: ${dispen}${belum}.${catatan}`;
 }
 
 export function combineMateriKegiatan(materi?: string, kegiatan?: string): string {
@@ -61,31 +63,116 @@ export function combineMateriKegiatan(materi?: string, kegiatan?: string): strin
   return m || k;
 }
 
-/** Cari agenda yang sudah ada untuk (kelas, pertemuan ke-N). */
-export function findJournalForSession(
-  journals: JournalEntry[],
-  session: AttendanceSession
-): JournalEntry | undefined {
-  const target = Number(session.pertemuanKe) || 1;
-  return journals.find((j) => j.classId === session.classId && Number(j.pertemuanKe) === target);
+const MURID_CATATAN = String.raw`[^;\n]*? \((?:Sakit|Izin|Alfa|Dispen)(?:: (?:[^()]|\([^()]*\))*)?\)`;
+const NOTE_OTOMATIS = new RegExp(
+  String.raw`Presensi pertemuan baru dibuka \(absen kosong, siap diisi\)\.|Hadir lengkap 100% \(\d+\/\d+ murid\)\.|Nihil \/ Seluruh murid hadir tertib\.|H: \d+, S: \d+, I: \d+, A: \d+, D: \d+(?:, belum diisi: \d+)?\.(?: Catatan: ${MURID_CATATAN}(?:; ${MURID_CATATAN})*)?`
+);
+const MATERI_BAWAAN = /^(?:Pertemuan Ke-\d+ - )?Pembelajaran tatap muka(?: & praktikum)?(?: pertemuan ke-\d+)?$/i;
+
+export const materiBawaan = (pertemuanKe: number): string => `Pembelajaran tatap muka pertemuan ke-${pertemuanKe}`;
+export const materiKosong = (teks?: string): boolean => !(teks || '').trim() || MATERI_BAWAAN.test((teks || '').trim());
+
+const kunciMapel = (v?: string) => (v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const nomor = (v: unknown) => Number(v) || 1;
+const samaMapel = (a?: string, b?: string) => !kunciMapel(a) || !kunciMapel(b) || kunciMapel(a) === kunciMapel(b);
+
+function materiSesi(session: AttendanceSession): string {
+  const isi = combineMateriKegiatan(session.materi, session.kegiatan);
+  if (isi) return isi;
+  return materiKosong(session.catatan) ? '' : (session.catatan || '').trim();
 }
 
-/** Perbarui agenda yang sudah ada dengan data sesi terbaru. */
+export function findJournalForSession(
+  journals: JournalEntry[],
+  session: AttendanceSession,
+  asal?: AttendanceSession,
+  sesiKelas: AttendanceSession[] = []
+): JournalEntry | undefined {
+  const tertaut = journals.find((j) => j.id === session.id);
+  if (tertaut) return tertaut;
+
+  const lain = sesiKelas.filter((x) => x.id !== session.id && x.classId === session.classId);
+  const milikLain = new Set(lain.map((x) => x.id));
+  const kunci = (j: JournalEntry, x: AttendanceSession) =>
+    j.tanggal === x.tanggal && nomor(j.pertemuanKe) === nomor(x.pertemuanKe) && samaMapel(j.mapel, x.mapel);
+  const bebas = journals.filter((j) => j.classId === session.classId && !milikLain.has(j.id));
+
+  for (const acuan of asal ? [asal, session] : [session]) {
+    const persis = bebas.find((j) => kunci(j, acuan));
+    if (!persis) continue;
+    const kembar = lain.filter((x) => kunci(persis, x));
+    const umur = (x: AttendanceSession) => `${x.createdAt || ''}|${x.id}`;
+    if (kembar.every((x) => umur(x) > umur(session))) return persis;
+  }
+  if (!sesiKelas.length) return undefined;
+
+  const longgar = bebas.filter((j) => !lain.some((x) => kunci(j, x)));
+  const satu = (cocok: (tanggal: string, no: number, mapel?: string) => boolean) => {
+    if (lain.some((x) => cocok(x.tanggal, nomor(x.pertemuanKe), x.mapel))) return undefined;
+    const calon = longgar.filter((j) => cocok(j.tanggal, nomor(j.pertemuanKe), j.mapel));
+    return calon.length === 1 ? calon[0] : undefined;
+  };
+  const acuan = asal ?? session;
+  const no = nomor(acuan.pertemuanKe);
+  return (
+    satu((tanggal, _no, mapel) => tanggal === acuan.tanggal && samaMapel(mapel, acuan.mapel)) ??
+    (no > 1 ? satu((_tanggal, n, mapel) => n === no && samaMapel(mapel, acuan.mapel)) : undefined)
+  );
+}
+
+export function gabungCatatanAbsensi(lama: string | undefined, baru: string): string {
+  const teks = (lama || '').trim();
+  if (!teks) return baru;
+  const cocok = NOTE_OTOMATIS.exec(teks);
+  if (!cocok) return teks;
+  return teks.slice(0, cocok.index) + baru + teks.slice(cocok.index + cocok[0].length);
+}
+
 export function mergeSessionIntoJournal(
   existing: JournalEntry,
   session: AttendanceSession,
-  absensiCatatan: string
+  absensiCatatan: string,
+  asal?: AttendanceSession
 ): JournalEntry {
+  const berubah = (f: 'tanggal' | 'mapel' | 'jamPelajaran') => Boolean(asal) && (asal![f] || '') !== (session[f] || '');
+  const pilih = (f: 'tanggal' | 'mapel' | 'jamPelajaran') =>
+    berubah(f) || !existing[f] ? session[f] || existing[f] || '' : existing[f];
+  const isi = materiSesi(session);
+  const lama = (existing.materiKegiatan || '').trim();
+  const gantiMateri = Boolean(isi) && isi !== lama && (materiKosong(lama) || (Boolean(asal) && lama === materiSesi(asal!)));
+  const nomorBerubah = Boolean(asal) && nomor(asal!.pertemuanKe) !== nomor(session.pertemuanKe);
+  const pertemuanKe = nomorBerubah || !existing.pertemuanKe ? nomor(session.pertemuanKe) : existing.pertemuanKe;
   return {
     ...existing,
-    tanggal: session.tanggal,
-    mapel: session.mapel,
-    jamPelajaran: session.jamPelajaran || existing.jamPelajaran || DEFAULT_JAM,
-    materiKegiatan: combineMateriKegiatan(session.materi, session.kegiatan) || existing.materiKegiatan,
-    materi: session.materi || existing.materi,
-    kegiatan: session.kegiatan || existing.kegiatan,
-    absensiCatatan,
+    tanggal: pilih('tanggal'),
+    mapel: pilih('mapel'),
+    jamPelajaran: pilih('jamPelajaran'),
+    pertemuanKe,
+    materiKegiatan: gantiMateri ? isi : materiKosong(lama) ? materiBawaan(pertemuanKe) : lama,
+    materi: gantiMateri ? session.materi : existing.materi,
+    kegiatan: gantiMateri ? session.kegiatan : existing.kegiatan,
+    absensiCatatan: gabungCatatanAbsensi(existing.absensiCatatan, absensiCatatan),
   };
+}
+
+const KOLOM_JURNAL = ['tanggal', 'mapel', 'jamPelajaran', 'pertemuanKe', 'materiKegiatan', 'absensiCatatan'] as const;
+export const jurnalSama = (a: JournalEntry, b: JournalEntry): boolean =>
+  KOLOM_JURNAL.every((f) => String(a[f] ?? '') === String(b[f] ?? ''));
+
+export function jurnalOtomatisMurni(j: JournalEntry, session: AttendanceSession): boolean {
+  const isi = (j.materiKegiatan || '').trim();
+  const catatan = (j.absensiCatatan || '').trim();
+  return (materiKosong(isi) || isi === materiSesi(session)) && !catatan.replace(NOTE_OTOMATIS, '').trim();
+}
+
+export function nomorBerikutnya(
+  daftar: { classId: string; mapel?: string; pertemuanKe: number }[],
+  classId: string,
+  mapel?: string
+): number {
+  return daftar
+    .filter((x) => x.classId === classId && samaMapel(x.mapel, mapel))
+    .reduce((max, x) => Math.max(max, Number(x.pertemuanKe) || 0), 0) + 1;
 }
 
 /** Buat agenda baru dari sebuah sesi. */
@@ -105,11 +192,8 @@ export function createJournalFromSession(
     classId: session.classId,
     className: cls?.nama || 'Kelas',
     pertemuanKe,
-    jamPelajaran: session.jamPelajaran || DEFAULT_JAM,
-    materiKegiatan:
-      combineMateriKegiatan(session.materi, session.kegiatan) ||
-      session.catatan ||
-      `Pembelajaran Tatap Muka & Praktikum Pertemuan Ke-${session.pertemuanKe}`,
+    jamPelajaran: session.jamPelajaran || '',
+    materiKegiatan: materiSesi(session) || materiBawaan(pertemuanKe),
     materi: session.materi,
     kegiatan: session.kegiatan,
     absensiCatatan,
@@ -117,19 +201,9 @@ export function createJournalFromSession(
   };
 }
 
-/** Deskripsi rapor otomatis berdasarkan rata-rata formatif & KKM. */
-export function buildGradeDescription(
-  studentName: string,
-  formatif: (number | null)[],
-  kkm: number
-): string {
-  const valid = (formatif || []).filter((v): v is number => v !== null && !isNaN(v));
-  const avg = valid.length > 0 ? valid.reduce((a, b) => a + b, 0) / valid.length : 75;
-  if (avg >= 88) {
-    return `${studentName} menunjukkan penguasaan SANGAT BAIK pada seluruh capaian TP 1-5 dan memiliki kemandirian praktik yang tinggi.`;
-  }
-  if (avg >= kkm) {
-    return `${studentName} menunjukkan pencapaian yang BAIK dalam ketercapaian tujuan pembelajaran, perlu penguatan ketelitian pada evaluasi akhir.`;
-  }
-  return `${studentName} perlu bimbingan dan pendampingan intensif (remedial) dalam memahami konsep dasar dan keselamatan kerja bengkel.`;
+export function buildGradeDescription(studentName: string, nilai: number | null | undefined, kkm: number): string {
+  if (nilai === null || nilai === undefined) return '';
+  if (nilai < kkm) return `${studentName} memerlukan pendampingan untuk mencapai tujuan pembelajaran yang belum tuntas.`;
+  if (nilai >= Math.max(88, kkm)) return `${studentName} menunjukkan penguasaan yang sangat baik pada tujuan pembelajaran yang telah dinilai.`;
+  return `${studentName} menunjukkan penguasaan yang baik pada tujuan pembelajaran yang telah dinilai dan dapat meningkatkan ketelitiannya.`;
 }

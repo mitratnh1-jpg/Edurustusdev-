@@ -84,7 +84,7 @@ const daftarBaru = 'No\tNISN\tNama Murid\n1\t0000000002\tMurid Uji 2\n2\t\tMurid
 {
   const { c, p, db } = await guru(b, { db: data(), lebar: 360, tinggi: 740 });
   await tempel(p, daftarBaru);
-  const kirim = p.getByRole('button', { name: /Impor 3 Murid/ });
+  const kirim = p.getByRole('button', { name: /Impor 3 murid sekarang/ });
   ok(await kirim.isDisabled(), 'ganti murid: tombol tertahan sebelum setuju');
   const setuju = p.getByText(/Saya setuju menghapus 3 murid itu beserta 0 presensi dan 0 baris nilai/);
   await setuju.waitFor({ timeout: 8000 });
@@ -102,7 +102,7 @@ const daftarBaru = 'No\tNISN\tNama Murid\n1\t0000000002\tMurid Uji 2\n2\t\tMurid
   const { c, p, db } = await guru(b, { db: data(), gagalHapus: t => t === 'students' });
   await tempel(p, daftarBaru);
   await p.getByText(/Saya setuju menghapus 3 murid/).click();
-  await p.getByRole('button', { name: /Impor 3 Murid/ }).click();
+  await p.getByRole('button', { name: /Impor 3 murid sekarang/ }).click();
   ok(await p.getByText('Penggantian belum selesai').waitFor({ timeout: 20000 }).then(() => true, () => false), 'ganti murid: sambungan putus dilaporkan belum selesai');
   await p.waitForTimeout(600);
   ok(db.students.length === 6 && await p.getByText('Murid Uji 5').first().isVisible(), 'ganti murid: layar menampilkan keadaan sebenarnya di server');

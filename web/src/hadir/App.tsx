@@ -174,11 +174,13 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const addClass = async (input: Omit<ClassRoom, 'id'>) => {
     const created = await classesApi.addClass(input);
     if (created) selectClass(created);
+    return created;
   };
 
   const updateTeacher = async (updated: Parameters<TeacherProfileApi['updateTeacher']>[0]) => {
     const saved = await profileApi.updateTeacher(updated);
     if (saved?.school) printSettings.setSchoolName(saved.school);
+    return saved;
   };
 
   return (
